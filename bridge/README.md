@@ -32,8 +32,18 @@ One line is printed for each change of the weight, and one every second otherwis
 Commands typed in the monitor: `t` tare, `s` start the timer, `x` stop it, `r` reset it, `b` ask for the battery, `o` power off
 the scale, `f` forget the pairing keys, `h` help.
 
-The board is configured for an ESP32-S3 with 16 MB of flash and 8 MB of octal PSRAM (the N16R8 modules) and its native USB port
-(the serial line is a USB CDC device). For another board, change the `[env:esp32s3]` section of `platformio.ini`.
+The board is configured for an **ESP32-S3 N16R8** (16 MB of flash, 8 MB of octal PSRAM, Type-C port, BOOT and RST buttons: the
+"ESP32-S3 NANO" boards). Two environments, because the Type-C port can be wired in two ways:
+
+| Environment | When | Serial line |
+|---|---|---|
+| `esp32s3` (default) | the Type-C port is the native USB of the chip | a USB CDC device, no baud rate to set |
+| `esp32s3_uart` | the Type-C port goes through a USB-to-serial chip (CH340, CP210x...) | UART0 at 115200 baud |
+
+If the serial monitor stays empty with the first one, upload the second one (`pio run -e esp32s3_uart -t upload`). The Windows Device
+Manager tells: "USB Serial Device" / "USB JTAG/serial debug unit" is the native USB, "USB-SERIAL CH340" or "CP210x" is a bridge. If an
+upload does not start, hold BOOT, press and release RST, release BOOT, then upload again. The pins are 3.3 V only: never connect a
+5 V signal to them.
 
 ## Live viewer on the PC
 
@@ -147,9 +157,8 @@ confirmed it, so it is not interpreted.
 - **"Securing the link failed"**: the ESP32 may keep pairing keys that the scale no longer knows (after a factory reset of the
   scale). Send `f` in the monitor (or call `forgetBonds()`), then switch the scale off and on.
 - **It connects but no weight comes**: the link is probably not encrypted. Look at the log; tell me what it says.
-- **No serial output**: the native USB port is used (`ARDUINO_USB_CDC_ON_BOOT`). If your board has a USB-to-serial chip, remove the
-  two `ARDUINO_USB_*` build flags. In the monitor, DTR and RTS are not toggled (`monitor_dtr = 0`, `monitor_rts = 0`), which would
-  reset the chip.
+- **No serial output**: the default environment assumes the native USB port. Try `esp32s3_uart` (see above). In the monitor, DTR and
+  RTS are not toggled (`monitor_dtr = 0`, `monitor_rts = 0`), which would reset the chip.
 - **The Basic 3.0 Link** (TES016) is reported by others to use the same protocol; it advertises `Basic3 Link`. Not tested here: give
   its address to `begin()` to try.
 
