@@ -1,0 +1,459 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Timemore Dot viewer</title>
+<style>
+:root {
+  --bg: #f6f6f3; --panel: #ffffff; --ink: #1f2024; --muted: #6b6c72; --line: #d9d9d3; --grid: #ececE6;
+  --weight: #2a78d6; --weight-fill: rgba(42, 120, 214, .14); --flow: #eb6834; --good: #1a8f5c; --warn: #b7791f; --bad: #c43b3b;
+  --btn: #ffffff; --btn-ink: #1f2024; --btn-hover: #eeeeea; --accent: #2a78d6;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #17181b; --panel: #202226; --ink: #ececec; --muted: #9a9ba3; --line: #34363c; --grid: #2a2c31;
+    --weight: #4a95f0; --weight-fill: rgba(74, 149, 240, .18); --flow: #f0814f; --good: #38b883; --warn: #d9a441; --bad: #e46b6b;
+    --btn: #2a2c31; --btn-ink: #ececec; --btn-hover: #34363c; --accent: #4a95f0;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #17181b; --panel: #202226; --ink: #ececec; --muted: #9a9ba3; --line: #34363c; --grid: #2a2c31;
+  --weight: #4a95f0; --weight-fill: rgba(74, 149, 240, .18); --flow: #f0814f; --good: #38b883; --warn: #d9a441; --bad: #e46b6b;
+  --btn: #2a2c31; --btn-ink: #ececec; --btn-hover: #34363c; --accent: #4a95f0;
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; display: flex; flex-direction: column; }
+header { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; padding: 12px 16px; border-bottom: 1px solid var(--line); background: var(--panel); }
+h1 { font-size: 17px; margin: 0; font-weight: 650; }
+.status { display: inline-flex; align-items: center; gap: 7px; font-size: 13px; color: var(--muted); }
+.dot { width: 10px; height: 10px; border-radius: 50%; background: var(--muted); flex: none; }
+.dot.good { background: var(--good); } .dot.warn { background: var(--warn); } .dot.bad { background: var(--bad); }
+.spacer { flex: 1; }
+button, select { font: inherit; color: var(--btn-ink); background: var(--btn); border: 1px solid var(--line); border-radius: 8px; padding: 6px 12px; cursor: pointer; }
+button:hover:not(:disabled) { background: var(--btn-hover); }
+button:disabled { opacity: .45; cursor: default; }
+button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+button.primary:hover:not(:disabled) { filter: brightness(1.08); background: var(--accent); }
+button:focus-visible, select:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.group { display: inline-flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.group .label { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+main { flex: 1; display: grid; grid-template-columns: 300px 1fr; gap: 14px; padding: 14px 16px; min-height: 0; }
+@media (max-width: 880px) { main { grid-template-columns: 1fr; } }
+.side { display: flex; flex-direction: column; gap: 12px; min-height: 0; }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; }
+.big { font-size: 56px; font-weight: 650; line-height: 1.05; font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
+.big small { font-size: 22px; font-weight: 500; color: var(--muted); margin-left: 4px; letter-spacing: 0; }
+.kpis { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 12px; margin-top: 10px; }
+.kpi .k { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+.kpi .v { font-size: 20px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.charts { display: flex; flex-direction: column; min-height: 320px; padding: 8px; }
+.charts canvas { width: 100%; flex: 1; display: block; min-height: 0; }
+#log { font: 12px/1.45 ui-monospace, "Cascadia Mono", Consolas, monospace; color: var(--muted); height: 150px; overflow: auto; white-space: pre-wrap; margin: 0; }
+.hint { font-size: 13px; color: var(--muted); }
+.warn-box { background: rgba(196, 59, 59, .1); border: 1px solid var(--bad); color: var(--ink); border-radius: 10px; padding: 10px 12px; display: none; }
+#selftest { display: none; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Timemore Dot viewer</h1>
+  <span class="status"><span id="dot" class="dot"></span><span id="status">not connected</span></span>
+  <span class="spacer"></span>
+  <span class="group">
+    <button id="connect" class="primary">Connect</button>
+    <button id="demo" title="Simulated pour-over, to try the page without a board">Demo</button>
+  </span>
+  <span class="group">
+    <span class="label">Window</span>
+    <select id="window" aria-label="Time window">
+      <option value="10">10 s</option><option value="30">30 s</option><option value="60" selected>1 min</option>
+      <option value="180">3 min</option><option value="600">10 min</option><option value="0">All</option>
+    </select>
+  </span>
+  <span class="group">
+    <button id="pause">Pause</button>
+    <button id="clear">Clear</button>
+    <button id="csv" disabled>Download CSV</button>
+  </span>
+</header>
+
+<main>
+  <div class="side">
+    <div class="warn-box" id="nosupport">This browser has no Web Serial. Open the page in <b>Chrome</b> or <b>Edge</b> (the demo works everywhere).</div>
+    <div class="card">
+      <div class="big"><span id="weight">&ndash;</span><small>g</small></div>
+      <div class="kpis">
+        <div class="kpi"><div class="k">Flow</div><div class="v"><span id="flow">&ndash;</span> g/s</div></div>
+        <div class="kpi"><div class="k">Scale timer</div><div class="v" id="timer">&ndash;</div></div>
+        <div class="kpi"><div class="k">Battery</div><div class="v" id="battery">&ndash;</div></div>
+        <div class="kpi"><div class="k">Samples</div><div class="v" id="count">0</div></div>
+        <div class="kpi"><div class="k">Peak</div><div class="v"><span id="peak">&ndash;</span> g</div></div>
+        <div class="kpi"><div class="k">Rate</div><div class="v"><span id="rate">&ndash;</span> Hz</div></div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="group" style="margin-bottom:8px"><span class="label">Scale</span>
+        <button id="tare" disabled title="Sends t">Tare</button>
+        <button id="tstart" disabled title="Sends s">Timer start</button>
+        <button id="tstop" disabled title="Sends x">Stop</button>
+        <button id="treset" disabled title="Sends r">Reset</button>
+      </div>
+      <div class="hint">The commands are the letters of the demo program (t, s, x, r). Close the PlatformIO serial monitor first: only one program can hold the port.</div>
+    </div>
+    <div class="card" style="flex:1; min-height:0; display:flex; flex-direction:column;">
+      <div class="group" style="margin-bottom:6px"><span class="label">Serial log</span></div>
+      <pre id="log" style="flex:1"></pre>
+    </div>
+  </div>
+  <div class="card charts">
+    <canvas id="chart" role="img" aria-label="Live weight and flow rate of the scale"></canvas>
+  </div>
+</main>
+<div id="selftest"></div>
+
+<script>
+"use strict";
+// ---------------------------------------------------------------- parsing
+// The demo program prints either "[   3.412 s]     12.3 g | flow    4.1 g/s | timer    0 s | battery 87 %" or, with CSV_OUTPUT,
+// "milliseconds,grams,grams_per_second,timer_seconds,battery_percent".
+const RE_HUMAN = /^\[\s*([\d.]+)\s*s\]\s+(-?[\d.]+)\s*g\s*\|\s*flow\s+(-?[\d.]+)\s*g\/s\s*\|\s*timer\s+(\d+)\s*s\s*\|\s*battery\s+(\d+|\?)/;
+const RE_CSV = /^(\d+),(-?[\d.]+),(-?[\d.]+),(\d+),(-?\d+)\s*$/;
+const RE_STATE = /\[TimemoreDot\]\s*State:\s*(.+?)\s*$/;
+
+function parseLine(line) {
+  let m = RE_HUMAN.exec(line);
+  if (m) return { kind: "sample", deviceMs: Math.round(parseFloat(m[1]) * 1000), grams: parseFloat(m[2]), flow: parseFloat(m[3]), timer: parseInt(m[4], 10), battery: m[5] === "?" ? null : parseInt(m[5], 10) };
+  m = RE_CSV.exec(line);
+  if (m) { const b = parseInt(m[5], 10); return { kind: "sample", deviceMs: parseInt(m[1], 10), grams: parseFloat(m[2]), flow: parseFloat(m[3]), timer: parseInt(m[4], 10), battery: b < 0 ? null : b }; }
+  m = RE_STATE.exec(line);
+  if (m) return { kind: "state", state: m[1] };
+  return { kind: "text", text: line };
+}
+
+// ---------------------------------------------------------------- data
+const data = { t: [], w: [], f: [], timer: [], battery: [], deviceMs: [] };
+let t0 = null;            // performance.now() of the first sample
+let paused = false;
+let frozenEnd = 0;        // end of the time axis while paused
+let peak = -Infinity;
+let recentTimes = [];     // arrival times of the last samples, for the rate
+const MAX_SAMPLES = 400000;
+
+function addSample(s) {
+  const now = performance.now();
+  if (t0 === null) t0 = now;
+  const t = (now - t0) / 1000;
+  data.t.push(t); data.w.push(s.grams); data.f.push(s.flow); data.timer.push(s.timer); data.battery.push(s.battery); data.deviceMs.push(s.deviceMs);
+  if (data.t.length > MAX_SAMPLES) for (const k in data) data[k].splice(0, data[k].length - MAX_SAMPLES);
+  if (s.grams > peak) peak = s.grams;
+  recentTimes.push(now); while (recentTimes.length > 30) recentTimes.shift();
+  last = s;
+  $("csv").disabled = false;
+}
+let last = null;
+
+// ---------------------------------------------------------------- UI
+const $ = (id) => document.getElementById(id);
+function setStatus(text, cls) { $("status").textContent = text; $("dot").className = "dot " + (cls || ""); }
+function logLine(text) {
+  const el = $("log");
+  el.textContent += text + "\n";
+  if (el.textContent.length > 20000) el.textContent = el.textContent.slice(-15000);
+  el.scrollTop = el.scrollHeight;
+}
+function fmtTimer(s) { return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); }
+
+function updateReadout() {
+  if (!last) return;
+  $("weight").textContent = last.grams.toFixed(1);
+  $("flow").textContent = last.flow.toFixed(1);
+  $("timer").textContent = fmtTimer(last.timer);
+  $("battery").textContent = last.battery === null ? "?" : last.battery + " %";
+  $("count").textContent = data.t.length;
+  $("peak").textContent = peak === -Infinity ? "–" : peak.toFixed(1);
+  if (recentTimes.length > 3) {
+    const span = (recentTimes[recentTimes.length - 1] - recentTimes[0]) / 1000;
+    $("rate").textContent = span > 0 ? ((recentTimes.length - 1) / span).toFixed(1) : "–";
+  }
+}
+
+function handleLine(line) {
+  line = line.replace(/\r$/, "");
+  if (!line) return;
+  const p = parseLine(line);
+  if (p.kind === "sample") {
+    addSample(p);
+    if (!demoTimer) setStatus("receiving", "good");
+  } else {
+    logLine(line);
+    if (p.kind === "state") {
+      const good = p.state === "connected";
+      setStatus("scale: " + p.state, good ? "good" : (p.state === "idle" ? "" : "warn"));
+    }
+  }
+}
+
+// ---------------------------------------------------------------- Web Serial
+let port = null, reader = null, writer = null, closing = false;
+const HAS_SERIAL = "serial" in navigator;
+
+async function openPort(p) {
+  port = p;
+  await port.open({ baudRate: 115200 });
+  try { await port.setSignals({ dataTerminalReady: false, requestToSend: false }); } catch (e) { /* not supported: fine */ }
+  writer = port.writable.getWriter();
+  closing = false;
+  setStatus("serial open, waiting for data", "warn");
+  $("connect").textContent = "Disconnect";
+  setCommandButtons(true);
+  logLine("-- serial port open --");
+  readLoop();
+}
+
+async function readLoop() {
+  const decoder = new TextDecoder();
+  let buffer = "";
+  try {
+    reader = port.readable.getReader();
+    for (;;) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+      let i;
+      while ((i = buffer.search(/\n/)) >= 0) { handleLine(buffer.slice(0, i)); buffer = buffer.slice(i + 1); }
+      if (buffer.length > 4000) buffer = "";
+    }
+  } catch (e) {
+    if (!closing) logLine("-- serial error: " + e.message + " --");
+  } finally {
+    try { reader && reader.releaseLock(); } catch (e) { /* already released */ }
+    reader = null;
+    await closePort(false);
+  }
+}
+
+async function closePort(user) {
+  if (!port) return;
+  closing = true;
+  try { if (reader) await reader.cancel(); } catch (e) { /* closed */ }
+  try { if (writer) { writer.releaseLock(); } } catch (e) { /* closed */ }
+  writer = null;
+  try { await port.close(); } catch (e) { /* already closed */ }
+  port = null;
+  $("connect").textContent = "Connect";
+  setCommandButtons(false);
+  setStatus(user ? "not connected" : "disconnected (unplugged?)", user ? "" : "bad");
+  logLine("-- serial port closed --");
+}
+
+async function toggleConnect() {
+  if (demoTimer) stopDemo();
+  if (port) { await closePort(true); return; }
+  if (!HAS_SERIAL) return;
+  try {
+    const p = await navigator.serial.requestPort();
+    await openPort(p);
+  } catch (e) {
+    if (e.name !== "NotFoundError") { setStatus("cannot open the port", "bad"); logLine("-- " + e.message + " (is another program using it?) --"); }
+  }
+}
+
+async function send(letter) {
+  if (demoTimer) { logLine("-- demo: '" + letter + "' not sent --"); return; }
+  if (!writer) return;
+  try { await writer.write(new TextEncoder().encode(letter + "\n")); logLine("> " + letter); } catch (e) { logLine("-- write failed: " + e.message + " --"); }
+}
+
+function setCommandButtons(on) { for (const id of ["tare", "tstart", "tstop", "treset"]) $(id).disabled = !on; }
+
+// ---------------------------------------------------------------- demo: a simulated pour-over
+let demoTimer = null, demoStart = 0;
+function smooth(x) { x = Math.min(Math.max(x, 0), 1); return x * x * (3 - 2 * x); }
+// cup put on at 2 s (182 g), tare at 4 s, pour from 6 s to 40 s (300 g), rest, cup removed at 60 s
+function demoParts(t) {
+  const cup = 182.4 * smooth((t - 2) / 0.4) * (1 - smooth((t - 60) / 0.4));
+  const pour = 300 * smooth((t - 6) / 34) * (t < 40 ? 1 : 1) - (t > 40 ? (t - 40) * 0.05 : 0);
+  return { cup, pour: t < 6 ? 0 : pour };
+}
+function demoWeight(t) { const p = demoParts(t); const tare = (t >= 4 && t < 60) ? 182.4 : 0; return p.cup + p.pour - tare; }
+function demoFlow(t) { return (demoParts(t + 0.05).pour - demoParts(t - 0.05).pour) * 10; }   // the pour only: a scale does not report the cup as a flow
+function startDemo() {
+  demoStart = performance.now();
+  setStatus("demo (simulated)", "warn");
+  $("demo").textContent = "Stop demo";
+  demoTimer = setInterval(() => {
+    const t = ((performance.now() - demoStart) / 1000) % 75;
+    const w = demoWeight(t) + (Math.random() - 0.5) * 0.2;
+    const f = demoFlow(t) + (Math.random() - 0.5) * 0.3;
+    const timer = t >= 6 && t < 60 ? Math.floor(t - 6) : 0;
+    handleLine("[" + ((performance.now() - demoStart) / 1000).toFixed(3).padStart(8) + " s] " + w.toFixed(1).padStart(8) + " g | flow " + f.toFixed(1).padStart(6) + " g/s | timer " + String(timer).padStart(4) + " s | battery 87 %");
+  }, 100);
+}
+function stopDemo() { clearInterval(demoTimer); demoTimer = null; $("demo").textContent = "Demo"; setStatus("not connected", ""); }
+
+// ---------------------------------------------------------------- chart
+const canvas = $("chart");
+const ctx = canvas.getContext("2d");
+let hoverX = null;
+
+function css(name) { return getComputedStyle(document.documentElement).getPropertyValue(name).trim(); }
+
+function niceScale(lo, hi, target) {
+  if (!(hi > lo)) { hi = lo + 1; }
+  const span = hi - lo, raw = span / target, mag = Math.pow(10, Math.floor(Math.log10(raw)));
+  const norm = raw / mag, step = (norm < 1.5 ? 1 : norm < 3 ? 2 : norm < 7 ? 5 : 10) * mag;
+  const a = Math.floor(lo / step) * step, b = Math.ceil(hi / step) * step, ticks = [];
+  for (let v = a; v <= b + step / 2; v += step) ticks.push(Math.round(v / step) * step);
+  return { lo: a, hi: b, ticks };
+}
+
+function lowerBound(arr, x) { let a = 0, b = arr.length; while (a < b) { const m = (a + b) >> 1; if (arr[m] < x) a = m + 1; else b = m; } return a; }
+
+function draw() {
+  const dpr = window.devicePixelRatio || 1;
+  const cw = canvas.clientWidth, ch = canvas.clientHeight;
+  if (canvas.width !== Math.round(cw * dpr) || canvas.height !== Math.round(ch * dpr)) { canvas.width = Math.round(cw * dpr); canvas.height = Math.round(ch * dpr); }
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, cw, ch);
+  const ink = css("--ink"), muted = css("--muted"), grid = css("--grid"), line = css("--line");
+  ctx.font = "12px system-ui, sans-serif";
+
+  const n = data.t.length;
+  const tEnd = paused ? frozenEnd : (n ? data.t[n - 1] : 10);
+  const win = parseInt($("window").value, 10);
+  let tStart = win > 0 ? tEnd - win : 0;
+  if (win === 0 && tEnd < 10) tStart = 0;
+  if (win > 0 && tStart < 0 && tEnd < win) { tStart = Math.max(0, tEnd - win); }
+  const span = Math.max(tEnd - tStart, 1);
+  const left = 54, right = 12, top = 10, bottom = 26, gap = 22;
+  const plotW = cw - left - right, plotH = ch - top - bottom - gap;
+  const hW = Math.round(plotH * 0.62), hF = plotH - hW;
+  const panels = [
+    { y0: top, h: hW, arr: data.w, color: css("--weight"), unit: "g", fill: true, label: "weight" },
+    { y0: top + hW + gap, h: hF, arr: data.f, color: css("--flow"), unit: "g/s", fill: false, label: "flow" },
+  ];
+  const xOf = (t) => left + ((t - tStart) / span) * plotW;
+  const i0 = Math.max(0, lowerBound(data.t, tStart) - 1);
+  let i1 = Math.min(n, lowerBound(data.t, tEnd + 1e-9) + 1);
+  if (paused) i1 = Math.min(n, lowerBound(data.t, frozenEnd + 1e-9) + 1);
+
+  for (const p of panels) {
+    let lo = Infinity, hi = -Infinity;
+    for (let i = i0; i < i1; i++) { const v = p.arr[i]; if (v < lo) lo = v; if (v > hi) hi = v; }
+    if (lo === Infinity) { lo = 0; hi = 1; }
+    if (p.fill) lo = Math.min(lo, 0);
+    const pad = (hi - lo) * 0.08 || 0.5;
+    const sc = niceScale(lo - (p.fill ? 0 : pad), hi + pad, 5);
+    p.sc = sc;
+    const yOf = (v) => p.y0 + p.h - ((v - sc.lo) / (sc.hi - sc.lo)) * p.h;
+    p.yOf = yOf;
+    ctx.strokeStyle = grid; ctx.lineWidth = 1; ctx.fillStyle = muted; ctx.textAlign = "right"; ctx.textBaseline = "middle";
+    for (const tv of sc.ticks) {
+      const y = Math.round(yOf(tv)) + 0.5;
+      ctx.beginPath(); ctx.moveTo(left, y); ctx.lineTo(left + plotW, y); ctx.stroke();
+      ctx.fillText(String(+tv.toFixed(3)), left - 6, y);
+    }
+    ctx.fillStyle = muted; ctx.textAlign = "left"; ctx.textBaseline = "top";
+    ctx.fillText(p.label + " (" + p.unit + ")", left + 6, p.y0 + 4);
+    if (sc.lo < 0 && sc.hi > 0) { ctx.strokeStyle = line; ctx.beginPath(); const y0 = Math.round(yOf(0)) + 0.5; ctx.moveTo(left, y0); ctx.lineTo(left + plotW, y0); ctx.stroke(); }
+    ctx.save(); ctx.beginPath(); ctx.rect(left, p.y0, plotW, p.h); ctx.clip();
+    if (i1 > i0) {
+      ctx.beginPath();
+      for (let i = i0; i < i1; i++) { const x = xOf(data.t[i]), y = yOf(p.arr[i]); if (i === i0) ctx.moveTo(x, y); else ctx.lineTo(x, y); }
+      ctx.strokeStyle = p.color; ctx.lineWidth = 2; ctx.lineJoin = "round"; ctx.stroke();
+      if (p.fill) { ctx.lineTo(xOf(data.t[i1 - 1]), yOf(Math.max(sc.lo, 0))); ctx.lineTo(xOf(data.t[i0]), yOf(Math.max(sc.lo, 0))); ctx.closePath(); ctx.fillStyle = css("--weight-fill"); ctx.fill(); }
+      const lx = xOf(data.t[i1 - 1]), ly = yOf(p.arr[i1 - 1]);
+      ctx.fillStyle = p.color; ctx.beginPath(); ctx.arc(lx, ly, 3.5, 0, 7); ctx.fill();
+    }
+    ctx.restore();
+    ctx.strokeStyle = line; ctx.lineWidth = 1; ctx.strokeRect(left + 0.5, p.y0 + 0.5, plotW, p.h);
+  }
+  // time axis
+  const ts = niceScale(tStart, tStart + span, 6);
+  ctx.fillStyle = muted; ctx.textAlign = "center"; ctx.textBaseline = "top";
+  const yAxis = top + plotH + gap + 4 - 0;
+  for (const tv of ts.ticks) { if (tv < tStart - 1e-9 || tv > tStart + span + 1e-9) continue; const x = xOf(tv); ctx.fillText(String(+tv.toFixed(2)) + " s", x, yAxis); }
+  // hover
+  if (hoverX !== null && n) {
+    const t = tStart + ((hoverX - left) / plotW) * span;
+    let i = Math.min(Math.max(lowerBound(data.t, t), 0), n - 1);
+    if (i > 0 && Math.abs(data.t[i - 1] - t) < Math.abs(data.t[i] - t)) i--;
+    if (data.t[i] >= tStart && data.t[i] <= tEnd + 1e-9) {
+      const x = xOf(data.t[i]);
+      ctx.strokeStyle = muted; ctx.setLineDash([4, 4]); ctx.beginPath(); ctx.moveTo(x, top); ctx.lineTo(x, top + plotH + gap); ctx.stroke(); ctx.setLineDash([]);
+      const text = data.t[i].toFixed(1) + " s   " + data.w[i].toFixed(1) + " g   " + data.f[i].toFixed(1) + " g/s";
+      const w = ctx.measureText(text).width + 14;
+      const bx = Math.min(Math.max(x + 10, left), left + plotW - w);
+      ctx.fillStyle = css("--panel"); ctx.strokeStyle = line; ctx.fillRect(bx, top + 6, w, 24); ctx.strokeRect(bx + 0.5, top + 6.5, w, 24);
+      ctx.fillStyle = ink; ctx.textAlign = "left"; ctx.textBaseline = "middle"; ctx.fillText(text, bx + 7, top + 18);
+    }
+  }
+  if (!n) { ctx.fillStyle = muted; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.font = "15px system-ui, sans-serif"; ctx.fillText("No data yet: press Connect, or Demo to see how it looks", cw / 2, ch / 2); }
+}
+
+canvas.addEventListener("mousemove", (e) => { hoverX = e.clientX - canvas.getBoundingClientRect().left; });
+canvas.addEventListener("mouseleave", () => { hoverX = null; });
+
+function frame() { updateReadout(); draw(); requestAnimationFrame(frame); }
+
+// ---------------------------------------------------------------- buttons
+$("connect").addEventListener("click", toggleConnect);
+$("demo").addEventListener("click", () => { if (demoTimer) stopDemo(); else { if (port) closePort(true); startDemo(); } });
+$("pause").addEventListener("click", () => {
+  paused = !paused;
+  if (paused) frozenEnd = data.t.length ? data.t[data.t.length - 1] : 10;
+  $("pause").textContent = paused ? "Resume" : "Pause";
+});
+$("clear").addEventListener("click", () => {
+  for (const k in data) data[k].length = 0;
+  t0 = null; peak = -Infinity; last = null; recentTimes = []; paused = false; $("pause").textContent = "Pause";
+  for (const id of ["weight", "flow", "timer", "battery", "peak", "rate"]) $(id).innerHTML = "&ndash;";
+  $("count").textContent = "0"; $("csv").disabled = true;
+});
+$("csv").addEventListener("click", () => {
+  let out = "seconds,grams,grams_per_second,timer_seconds,battery_percent,device_ms\n";
+  for (let i = 0; i < data.t.length; i++) out += data.t[i].toFixed(3) + "," + data.w[i].toFixed(1) + "," + data.f[i].toFixed(1) + "," + data.timer[i] + "," + (data.battery[i] === null ? "" : data.battery[i]) + "," + data.deviceMs[i] + "\n";
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([out], { type: "text/csv" }));
+  a.download = "timemore_dot_" + new Date().toISOString().replace(/[:T]/g, "-").slice(0, 19) + ".csv";
+  a.click(); URL.revokeObjectURL(a.href);
+});
+$("tare").addEventListener("click", () => send("t"));
+$("tstart").addEventListener("click", () => send("s"));
+$("tstop").addEventListener("click", () => send("x"));
+$("treset").addEventListener("click", () => send("r"));
+$("window").addEventListener("change", draw);
+
+if (!HAS_SERIAL) { $("nosupport").style.display = "block"; $("connect").disabled = true; }
+else {
+  navigator.serial.addEventListener("disconnect", () => { if (port) closePort(false); });
+  // a port that was allowed before opens without asking again
+  navigator.serial.getPorts().then((ports) => { if (ports.length === 1 && !port) logLine("A port was allowed before: press Connect to choose it again."); }).catch(() => {});
+}
+
+// ---------------------------------------------------------------- self test: open the page with #test
+function selfTest() {
+  const fails = [];
+  const eq = (a, b, what) => { if (JSON.stringify(a) !== JSON.stringify(b)) fails.push(what + ": " + JSON.stringify(a) + " != " + JSON.stringify(b)); };
+  eq(parseLine("[   3.412 s]     12.3 g | flow    4.1 g/s | timer    0 s | battery 87 %"), { kind: "sample", deviceMs: 3412, grams: 12.3, flow: 4.1, timer: 0, battery: 87 }, "human");
+  eq(parseLine("[ 120.000 s]   -3.4 g | flow   -0.2 g/s | timer   65 s | battery ?"), { kind: "sample", deviceMs: 120000, grams: -3.4, flow: -0.2, timer: 65, battery: null }, "human negative, no battery");
+  eq(parseLine("3412,216.8,1.5,90,87"), { kind: "sample", deviceMs: 3412, grams: 216.8, flow: 1.5, timer: 90, battery: 87 }, "csv");
+  eq(parseLine("3412,-0.4,0.0,0,-1"), { kind: "sample", deviceMs: 3412, grams: -0.4, flow: 0, timer: 0, battery: null }, "csv no battery");
+  eq(parseLine("[TimemoreDot] State: connected"), { kind: "state", state: "connected" }, "state");
+  eq(parseLine("milliseconds,grams,grams_per_second,timer_seconds,battery_percent").kind, "text", "csv header is text");
+  eq(parseLine("Commands: t tare | s start timer").kind, "text", "help is text");
+  eq(niceScale(0, 300, 5).ticks, [0, 100, 200, 300].length === 4 ? niceScale(0, 300, 5).ticks : [], "ticks exist");
+  const sc = niceScale(-0.3, 12.4, 5); if (!(sc.lo <= -0.3 && sc.hi >= 12.4)) fails.push("niceScale does not cover the range");
+  eq(lowerBound([1, 2, 3, 5], 4), 3, "lowerBound");
+  $("selftest").textContent = fails.length ? "FAIL " + fails.join(" | ") : "ALL OK";
+  document.title = $("selftest").textContent;
+}
+
+if (location.hash === "#test") selfTest();
+if (location.hash === "#demo") startDemo();
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

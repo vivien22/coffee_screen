@@ -35,6 +35,20 @@ the scale, `f` forget the pairing keys, `h` help.
 The board is configured for an ESP32-S3 with 16 MB of flash and 8 MB of octal PSRAM (the N16R8 modules) and its native USB port
 (the serial line is a USB CDC device). For another board, change the `[env:esp32s3]` section of `platformio.ini`.
 
+## Live viewer on the PC
+
+`tools/dot_viewer.html` is a single page (no install, no network) that draws what the scale reports **in real time**: the weight and
+the flow rate on a scrolling chart, and the weight, flow, scale timer, battery, peak and sample rate as numbers.
+
+1. Flash the demo program and **close the PlatformIO serial monitor** (only one program can hold the port).
+2. Open `tools/dot_viewer.html` in **Chrome or Edge** (it reads the serial port with the Web Serial API) and press **Connect**.
+3. Choose the port of the board. The page reads the lines of the demo program (the text format, or the CSV one with
+   `-DCSV_OUTPUT=1`) and shows the serial log of the library (`scanning`, `connecting`, `connected`...) in the status.
+
+You can choose the time window (10 s to 10 min, or all), pause and resume the chart, hover it for the exact values, send the tare and
+the timer commands with the buttons, and **download everything as a CSV**. The **Demo** button plays a simulated pour-over, to try the
+page without a board. The board may restart when the page opens the port (the library then connects again by itself).
+
 ## Using the library in another project
 
 In the `platformio.ini` of the other project:
@@ -151,6 +165,7 @@ GitHub Actions runs them, and builds the firmware, on every push.
 lib/TimemoreDot/src/TimemoreDotProtocol.*   frames, CRC, parser, decoding (no Arduino: tested on the PC)
 lib/TimemoreDot/src/TimemoreDot.*           the Bluetooth client (NimBLE-Arduino): scan, connect, secure, subscribe, reconnect
 src/main.cpp                                the demo: serial output and commands
+tools/dot_viewer.html                       the live viewer for the PC (Web Serial, one page)
 library.json                                makes the repository usable as a PlatformIO library (lib_deps = the git URL)
 test/                                       the host test
 ```
