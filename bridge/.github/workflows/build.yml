@@ -10,7 +10,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - run: ./test/run.sh
+      - run: sh ./test/run.sh
 
   firmware:
     name: Firmware (ESP32-S3)
