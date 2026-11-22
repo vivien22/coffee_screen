@@ -54,6 +54,10 @@ class TimemoreDot {
     // Where the messages of the library go (state changes, errors), e.g. &Serial. None by default.
     void setLog(Print *log) { log_ = log; }
 
+    // Logs each Bluetooth device that is seen while scanning (address, name, signal, FFF0 service), once each: to find out what the
+    // scale advertises. Needs setLog(). The messages come from the Bluetooth task.
+    void setScanLog(bool on) { scanLog_ = on; seenCount_ = 0; }
+
     // Called for each sample, in the Bluetooth task (see above).
     void onReading(ReadingCallback callback, void *context = nullptr) { callback_ = callback; callbackContext_ = context; }
 
@@ -69,6 +73,9 @@ class TimemoreDot {
 
     // Forgets the pairing keys that the ESP32 keeps (use it if the connection keeps failing after the scale was reset).
     void forgetBonds();
+
+    // How many advertisements the scan has received since begin(): 0 for a long time means the radio or the scan does not work
+    uint32_t advertisementsSeen() const { return advertisements_; }
 
     bool isConnected() const { return state_ == STATE_CONNECTED; }
     State state() const { return state_; }
@@ -125,6 +132,10 @@ class TimemoreDot {
     NimBLEAddress target_;               // the scale that was found
     volatile bool found_ = false;        // set in the scan callback (Bluetooth task), read in update()
     volatile bool disconnected_ = false; // set in the client callback
+    volatile bool scanLog_ = false;      // see setScanLog()
+    volatile uint32_t advertisements_ = 0;
+    std::string seen_[24];               // the addresses already logged
+    volatile uint8_t seenCount_ = 0;
 
     NimBLEClient *client_ = nullptr;
     NimBLERemoteCharacteristic *weightCharacteristic_ = nullptr;

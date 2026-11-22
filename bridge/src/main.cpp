@@ -13,7 +13,7 @@
 static TimemoreDot dot;
 
 static void printHelp() {
-  Serial.println(F("Commands: t tare | s start timer | x stop timer | r reset timer | b battery | o power off | f forget pairing | h help"));
+  Serial.println(F("Commands: t tare | s start timer | x stop timer | r reset timer | b battery | o power off | f forget pairing | v list nearby Bluetooth devices | h help"));
 }
 
 static void printReading(const TimemoreDot::Reading &r) {
@@ -39,6 +39,13 @@ static void handleCommand(char c) {
     case 'b': Serial.println(dot.requestBattery() ? F("Battery requested") : F("Failed (not connected?)")); break;
     case 'o': Serial.println(dot.powerOff() ? F("Power off sent") : F("Failed (not connected?)")); break;
     case 'f': dot.forgetBonds(); break;
+    case 'v': {
+      static bool scanLog = false;
+      scanLog = !scanLog;
+      dot.setScanLog(scanLog);
+      Serial.println(scanLog ? F("Listing the Bluetooth devices that are seen (v again to stop)") : F("Device list off"));
+      break;
+    }
     case 'h': case '?': printHelp(); break;
     default: break;   // newlines and anything else
   }
@@ -73,6 +80,15 @@ void loop() {
       lastGrams = reading.grams;
       lastPrintMs = now;
     }
+  }
+
+  // Not connected: say what it is waiting for, so a monitor opened later still shows the state
+  static uint32_t lastStatusMs = 0;
+  if (!dot.isConnected() && millis() - lastStatusMs >= 5000) {
+    lastStatusMs = millis();
+#if !CSV_OUTPUT
+    Serial.printf("[%8.3f s] waiting for the scale (%s, %lu advertisements seen): switch it on, and close the app on the phone\n", lastStatusMs / 1000.0f, TimemoreDot::stateName(dot.state()), (unsigned long)dot.advertisementsSeen());
+#endif
   }
 
   while (Serial.available()) {

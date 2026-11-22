@@ -36,6 +36,19 @@ bool containsDot(const std::string &name) {
 
 // Bluetooth task: only decides whether this advertisement is the scale; the work is done by update().
 void TimemoreDot::ScanCallbacks::onResult(NimBLEAdvertisedDevice *device) {
+  owner_.advertisements_++;
+  if (owner_.scanLog_) {
+    const std::string address = device->getAddress().toString();
+    bool known = false;
+    for (uint8_t i = 0; i < owner_.seenCount_; i++) {
+      known = known || (owner_.seen_[i] == address);
+    }
+    if (!known && owner_.seenCount_ < 24) {
+      owner_.seen_[owner_.seenCount_++] = address;
+      owner_.log("Seen %s \"%s\" rssi %d%s", address.c_str(), device->getName().c_str(), device->getRSSI(),
+                 device->isAdvertisingService(SERVICE_UUID) ? " service FFF0" : "");
+    }
+  }
   if (owner_.found_) {
     return;
   }
