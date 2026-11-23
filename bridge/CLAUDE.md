@@ -10,6 +10,8 @@
 - The board is the ESP32-S3 NANO N16R8: native USB (no USB-to-serial chip: its SOP-8 footprint is empty), so `Serial` is the USB-Serial-JTAG
   CDC (`ARDUINO_USB_CDC_ON_BOOT=1`); octal PSRAM, so GPIO 35 to 37 are not usable; 3.3 V pins only.
 - The demo (`src/main.cpp`) prints on the serial line: keep it a thin layer on top of the library API.
-- Before telling that something works: build it (`pio run -e esp32s3`) and run `./test/run.sh`. It has not been run against a real
+- `lib/MirrorDisplay` + `src/ScaleScreen.*` (env `esp32s3_hmi`, `-DHMI_MIRROR=1`) draw a virtual 240 x 240 screen sent as `00 MIR` packets mixed with the text; `MirrorProtocol.*` is
+  pure C++ (tested by `test/test_mirror.cpp`) and `tools/hmi_view.html` must decode the same format. Keep `ScaleScreen` on plain Adafruit_GFX (the real GC9A01A later).
+- Before telling that something works: build it (`pio run -e esp32s3` and `-e esp32s3_hmi`) and run `./test/run.sh`. It has not been run against a real
   Dot by the assistant: say so when it matters.
 - Commit only when asked, push only when asked ("pousse"). End commit messages with the `Co-Authored-By` line given by the session.

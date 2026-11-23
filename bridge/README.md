@@ -61,6 +61,20 @@ You can choose the time window (10 s to 10 min, or all), pause and resume the ch
 the timer commands with the buttons, and **download everything as a CSV**. The **Demo** button plays a simulated pour-over, to try the
 page without a board. The board may restart when the page opens the port (the library then connects again by itself).
 
+## Round screen on the PC (mirror, without a display)
+
+`pio run -e esp32s3_hmi -t upload` builds the demo with a **virtual 240 x 240 round screen**, the size of a GC9A01A. `src/ScaleScreen.*`
+draws on it with Adafruit GFX: the weight in large digits, the flow rate, the timer, the connection state, and the battery as a ring
+gauge. The library `lib/MirrorDisplay` is that virtual display: it keeps the picture in PSRAM and sends only the rectangle that changed
+(RGB565 pixels, CRC-16 checked) in the same USB serial line as the text, as packets that start with the bytes `00 'M' 'I' 'R'`.
+
+Open `tools/hmi_view.html` in **Chrome or Edge**, close the serial monitor, press **Connect**: the screen appears in a round bezel
+(1x to 3x, save as PNG, tare button, full redraw), and the text lines of the program go to a log pane. **Demo** shows a made-up screen
+without a board. The command `R` asks the board for the whole screen again.
+
+`ScaleScreen` only needs an `Adafruit_GFX`: with the real GC9A01A, give it that display instead of `MirrorDisplay` and the same code runs.
+Not tested yet on the real board with a switched-on scale (see the status of the Dot test above).
+
 ## Using the library in another project
 
 In the `platformio.ini` of the other project:
@@ -166,7 +180,7 @@ confirmed it, so it is not interpreted.
 
 ## Tests
 
-`./test/run.sh` builds and runs the tests of the protocol on the PC (any `g++`): the command frames are compared with the published
+`./test/run.sh` builds and runs the tests of the protocol and of the mirror packets (CRC, rectangles, differences) on the PC (any `g++`): the command frames are compared with the published
 ones byte for byte (which checks the CRC), the notifications are decoded, and the byte stream is cut, glued and filled with garbage.
 GitHub Actions runs them, and builds the firmware, on every push.
 
@@ -175,7 +189,10 @@ GitHub Actions runs them, and builds the firmware, on every push.
 ```
 lib/TimemoreDot/src/TimemoreDotProtocol.*   frames, CRC, parser, decoding (no Arduino: tested on the PC)
 lib/TimemoreDot/src/TimemoreDot.*           the Bluetooth client (NimBLE-Arduino): scan, connect, secure, subscribe, reconnect
+lib/MirrorDisplay/src/                      the virtual screen (Adafruit GFX) sent over the serial line (env esp32s3_hmi)
 src/main.cpp                                the demo: serial output and commands
+src/ScaleScreen.*                           the round 240 x 240 screen of the scale
+tools/hmi_view.html                         the viewer of that screen for the PC (Web Serial, one page)
 tools/dot_viewer.html                       the live viewer for the PC (Web Serial, one page)
 library.json                                makes the repository usable as a PlatformIO library (lib_deps = the git URL)
 test/                                       the host test

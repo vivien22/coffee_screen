@@ -5,15 +5,25 @@
 
 #include <Arduino.h>
 #include <TimemoreDot.h>
+#ifdef HMI_MIRROR
+#include <MirrorDisplay.h>
+#include "ScaleScreen.h"
+#endif
 
 #ifndef CSV_OUTPUT
 #define CSV_OUTPUT 0
 #endif
 
 static TimemoreDot dot;
+#ifdef HMI_MIRROR
+// The screen of the scale on the PC: the code draws on a (virtual) 240 x 240 display, the viewer tools/hmi_view.html shows it
+static MirrorDisplay mirrorScreen(240, 240);
+static ScaleScreen scaleScreen(mirrorScreen);
+static ScaleModel model;
+#endif
 
 static void printHelp() {
-  Serial.println(F("Commands: t tare | s start timer | x stop timer | r reset timer | b battery | o power off | f forget pairing | v list nearby Bluetooth devices | h help"));
+  Serial.println(F("Commands: t tare | s start timer | x stop timer | r reset timer | b battery | o power off | f forget pairing | v list nearby Bluetooth devices | R redraw the mirror | h help"));
 }
 
 static void printReading(const TimemoreDot::Reading &r) {
@@ -46,6 +56,9 @@ static void handleCommand(char c) {
       Serial.println(scanLog ? F("Listing the Bluetooth devices that are seen (v again to stop)") : F("Device list off"));
       break;
     }
+#ifdef HMI_MIRROR
+    case 'R': mirrorScreen.requestFullFrame(); break;   // the viewer has just connected: send the whole screen
+#endif
     case 'h': case '?': printHelp(); break;
     default: break;   // newlines and anything else
   }
@@ -60,6 +73,13 @@ void setup() {
   Serial.println();
   Serial.println(F("Timemore Dot over Bluetooth LE"));
   printHelp();
+#ifdef HMI_MIRROR
+  if (!mirrorScreen.begin()) {
+    Serial.println(F("Not enough memory for the mirror screen"));
+  } else {
+    Serial.printf("Mirror screen 240 x 240 ready (frame buffers in %s)\n", mirrorScreen.inPsram() ? "PSRAM" : "internal RAM");
+  }
+#endif
   dot.setLog(&Serial);
   dot.begin();   // dot.begin("aa:bb:cc:dd:ee:ff") to use one given scale
 #if CSV_OUTPUT
@@ -75,12 +95,30 @@ void loop() {
   TimemoreDot::Reading reading;
   if (dot.takeReading(reading)) {
     const uint32_t now = millis();
+#ifdef HMI_MIRROR
+    model.grams = reading.grams;
+    model.gramsPerSecond = reading.gramsPerSecond;
+    model.timerSeconds = reading.timerSeconds;
+#endif
     if (reading.grams != lastGrams || now - lastPrintMs >= 1000) {
       printReading(reading);
       lastGrams = reading.grams;
       lastPrintMs = now;
     }
   }
+
+#ifdef HMI_MIRROR
+  static uint32_t lastDrawMs = 0;
+  if (millis() - lastDrawMs >= 50) {   // draw and send the screen 20 times a second at most
+    lastDrawMs = millis();
+    model.connected = dot.isConnected();
+    model.stateText = TimemoreDot::stateName(dot.state());
+    model.battery = dot.batteryPercent();
+    model.nowMs = lastDrawMs;
+    scaleScreen.update(model);
+    mirrorScreen.flush();
+  }
+#endif
 
   // Not connected: say what it is waiting for, so a monitor opened later still shows the state
   static uint32_t lastStatusMs = 0;
