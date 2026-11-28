@@ -33,6 +33,7 @@ header { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; pa
 h1 { margin: 0; font-size: 18px; }
 .status { color: var(--muted); font-size: 13px; }
 .spacer { flex: 1; }
+.filter { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; color: var(--muted); }
 button { font: inherit; padding: 7px 14px; border-radius: 8px; border: 1px solid var(--line); background: var(--panel); color: var(--ink); cursor: pointer; }
 button.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
 button:disabled { opacity: .45; cursor: default; }
@@ -67,6 +68,7 @@ select { font: inherit; padding: 5px 8px; border-radius: 8px; border: 1px solid 
   <h1>Journal of the extractions</h1>
   <span class="status" id="status">not read yet</span>
   <span class="spacer"></span>
+  <label class="filter" title="Hide the extractions stopped by the button, by the lack of water or by the maximum time"><input type="checkbox" id="only-target"> only target reached</label>
   <button id="read" class="primary">Read the journal</button>
   <button id="choose" title="Choose the port of the machine (asked once, then remembered)">Choose the port</button>
   <button id="demo">Example</button>
@@ -296,15 +298,16 @@ function showCurves(entries, found) {
   showCurve();
 }
 
-function show(entries) {
+// entries: what the charts and the table show; all: every extraction read (the cards of the summary count them all)
+function show(entries, all = entries) {
   const have = entries.length > 0;
   for (const id of ["chart-water", "chart-more", "table-card"]) $(id).hidden = !have;
-  const full = entries.filter((e) => e.reason === "TARGET");
-  const last = entries[0];
-  const cards = [["Extractions", have ? String(entries.length) : "0"]];
-  if (have) {
+  const full = all.filter((e) => e.reason === "TARGET");
+  const last = all[0];
+  const cards = [["Extractions", String(all.length)]];
+  if (all.length) {
     cards.push(["Last one", `${last.cup} ml, ${last.dur} s`]);
-    cards.push(["Target reached", `${full.length} of ${entries.length}`]);
+    cards.push(["Target reached", `${full.length} of ${all.length}`]);
     cards.push(["Loss (CAL)", `${f1(last.loss)} ml`]);
     cards.push(["Stop delay", `${last.delay.toFixed(2)} s`]);
   }
@@ -315,6 +318,20 @@ function show(entries) {
   $("rows").innerHTML = entries.map((e) => `<tr><td>#${e.n}</td><td>${END_LABEL[e.reason] || e.reason}, ${PHASE_LABEL[e.phase] || e.phase}</td><td>${e.target}</td><td>${e.pre}</td><td>${e.wait}</td>` +
     `<td>${e.dur} s</td><td>${f1(e.inn)}</td><td>${f1(e.out)}</td><td>${f1(e.net)}</td><td>${f1(e.loss)}</td><td><b>${e.cup}</b></td><td>${e.cal || ""}</td><td>${e.delay.toFixed(2)}</td><td>${e.t0} → ${e.t1} °C</td></tr>`).join("");
 }
+
+// The journal read last, and the filter: only the extractions that reached their target (remembered by the browser)
+let allEntries = [], allCurves = {};
+const ONLY_TARGET_KEY = "journal-only-target";
+try { $("only-target").checked = localStorage.getItem(ONLY_TARGET_KEY) === "1"; } catch (e) { /* no storage: not remembered */ }
+function render() {
+  const list = $("only-target").checked ? allEntries.filter((e) => e.reason === "TARGET") : allEntries;
+  show(list, allEntries);
+  showCurves(list, allCurves);
+}
+$("only-target").addEventListener("change", () => {
+  try { localStorage.setItem(ONLY_TARGET_KEY, $("only-target").checked ? "1" : "0"); } catch (e) { /* not remembered */ }
+  render();
+});
 
 function setStatus(text) { $("status").textContent = text; }
 function showError(text) { $("error").hidden = !text; $("error").textContent = text || ""; }
@@ -363,8 +380,8 @@ async function run() {
       showError("The machine did not answer. Is it the machine on this port (not the programmer or another board), and does it run the version with the serial console?");
     } else {
       const entries = parse(text), found = parseCurves(text);
-      show(entries);
-      showCurves(entries, found);
+      allEntries = entries; allCurves = found;
+      render();
       setStatus(`read at ${new Date().toLocaleTimeString()}: ${entries.length} extraction${entries.length === 1 ? "" : "s"}, ${Object.keys(found).length} with a flow curve`);
     }
   } catch (e) {
@@ -416,9 +433,8 @@ const EXAMPLE_FULL = EXAMPLE.replace("END\n", demoCurve(5, 46, 40, 5, 1.6) + "\n
 
 function loadExample() {
   $("log").textContent = EXAMPLE_FULL;
-  const entries = parse(EXAMPLE_FULL);
-  show(entries);
-  showCurves(entries, parseCurves(EXAMPLE_FULL));
+  allEntries = parse(EXAMPLE_FULL); allCurves = parseCurves(EXAMPLE_FULL);
+  render();
   setStatus("example (not read from the machine)");
 }
 $("demo").addEventListener("click", loadExample);
@@ -445,6 +461,16 @@ function selfTest() {
   if (!$("flow").innerHTML.includes("end of the extraction (46 s)")) fails.push("end marker");
   $("curve-smooth").checked = true; showCurve(); $("curve-smooth").checked = false;
   if (!$("flow").innerHTML.includes("polyline")) fails.push("smooth chart");
+  // the filter: only the extractions that reached their target in the table and the curves, the cards count them all
+  allEntries = e; allCurves = found;
+  const targets = e.filter((x) => x.reason === "TARGET").length, wasChecked = $("only-target").checked;
+  $("only-target").checked = true; render();
+  if ($("rows").children.length !== targets || targets === e.length) fails.push("filter rows " + $("rows").children.length);
+  if (!$("summary").innerHTML.includes(`${targets} of ${e.length}`)) fails.push("filter cards");
+  if ([...$("curve-pick").children].some((o) => e.find((x) => x.n === +o.value && x.reason !== "TARGET"))) fails.push("filter curves");
+  $("only-target").checked = false; render();
+  if ($("rows").children.length !== 6) fails.push("filter off");
+  $("only-target").checked = wasChecked;
   showCurves(e, {});
   if (!$("chart-flow").hidden) fails.push("no curve: card shown");
   show([]);
