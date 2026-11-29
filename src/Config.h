@@ -22,8 +22,8 @@
 // A3, the valve relay, a plain output).
 #define PIN_FLOW_IN       A1
 #define PIN_FLOW_OUT      A2
-// D0 (RX) and D1 (TX): Serial1, the UART of the pump dimmer (DimmerLink, 115200, see "The pump dimmer" in docs/DOCUMENTATION.md); not
-// used by the firmware yet
+// D0 (RX) and D1 (TX): Serial1, the UART of the pump dimmer (DimmerLink, see drivers/PumpDimmer.h and "The pump dimmer" in
+// docs/DOCUMENTATION.md); the pump SSR (PIN_PUMP_RELAY) is after it, between its OUT and the pump
 
 // ---------- CJMCU-111 rotary encoder ----------
 #define ENCODER_STEP      1     // value change per detent
@@ -198,11 +198,20 @@
 #define DEFAULT_FLOW_LIMIT_TENTHS         0      // default: 0 = no limit (0.0 ml/s on the screen), also when the EEPROM is blank
 #define FLOW_LIMIT_MIN_TENTHS             5      // 0.5 ml/s, the lowest limit: the no-flow safety needs 2 ml in 5 s
 #define FLOW_LIMIT_MAX_TENTHS             80     // 8.0 ml/s, the highest limit (the setting goes up in steps of 0.1 ml/s)
-#define FLOW_LIMIT_SLOT_MS                20UL   // one period of the 50 Hz mains: the SSR switches on the zero crossings only
-#define FLOW_LIMIT_WINDOW_MS              1000UL // the flow per click is measured this often
-#define FLOW_LIMIT_START_ML_PER_CLICK     0.20f  // flow per click before the first measure (ml)
-#define FLOW_LIMIT_GAIN                   0.3f   // weight of a new measure in the flow per click
-#define FLOW_LIMIT_MIN_CLICKS             5      // clicks in a window needed for a measure
+#define FLOW_LIMIT_WINDOW_MS              1000UL // the flow In is measured this often, and the level of the pump corrected
+#define FLOW_LIMIT_START_LEVEL            60     // level of the pump (%) at the start of RUNNING, before the first measure (to tune)
+#define FLOW_LIMIT_MIN_LEVEL              25     // the lowest level the limit uses (%): at 20 % the pump was not heard (to measure)
+#define FLOW_LIMIT_GAIN                   5.0f   // correction of the level per window: % per ml/s of difference with the limit
+
+// ---------- The pump: SSR (pin PIN_PUMP_RELAY) after the dimmer (DimmerLink, UART on Serial1), see drivers/PumpDimmer.h ----------
+#define PUMP_LEVEL_FULL                   100    // the level of the pump when it runs without a limit (%)
+#define DIMMER_BAUD                       115200UL
+#define DIMMER_ANSWER_MS                  40UL   // an answer that is not complete by then is lost: the exchange is tried again
+#define DIMMER_RETRY_MS                   100UL  // wait after a lost answer (a silent module is not flooded)
+#define DIMMER_CHECK_MS                   1000UL // the frequency of the mains and the level are read in turn this often
+#define DIMMER_OFFLINE_MS                 3000UL // no good frequency for this long: the dimmer is not ready
+#define DIMMER_RESET_EVERY_MS             10000UL// a module that answers 0 Hz (it started before the mains) is reset at most this often
+#define DIMMER_RESET_WAIT_MS              3000UL // nothing is sent this long after a reset (the module restarts and measures the mains)
 
 #define CALIBRATION_GAIN             0.75f     // 1 = a weighing replaces the loss, 0.75 = converges faster
 #define CALIBRATION_MIN_ML           10

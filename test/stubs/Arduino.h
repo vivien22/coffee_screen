@@ -45,8 +45,12 @@ struct SerialT {
   void println(const char *s) { out += s; out += "\n"; }
   int available() { return (int)in.size(); }
   int read() { if (in.empty()) return -1; const int c = (unsigned char)in[0]; in.erase(0, 1); return c; }
+  // Raw bytes (the frames of the pump dimmer on Serial1) are kept in out too
+  size_t write(const uint8_t *b, size_t n) { out.append((const char *)b, n); return n; }
+  void flush() {}
 };
 extern SerialT Serial;
+extern SerialT Serial1;   // the UART of the pump dimmer (test_pump_dimmer puts its answers in "in")
 // The state of this stand-in (ArduinoStubs.cpp), driven by the tests
 extern unsigned long stubNow;   // what millis() returns
 extern int stubPins[32];        // the level written to each pin by digitalWrite(), read by digitalRead()

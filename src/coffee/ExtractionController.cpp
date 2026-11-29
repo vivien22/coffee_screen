@@ -92,7 +92,7 @@ ExtractionController::ExtractionController(uint8_t pumpPin, uint8_t valvePin, Fl
 void ExtractionController::begin() {
   pinMode(pumpPin_, OUTPUT);
   pinMode(valvePin_, OUTPUT);
-  setPump(false);
+  setPump(0);
   setValve(false);
 }
 
@@ -101,7 +101,7 @@ void ExtractionController::setRefillPump(bool on) {
     return;
   }
   setValve(false);
-  setPump(on);
+  setPump(on ? PUMP_LEVEL_FULL : 0);
 }
 
 // Clears the no-water error (the user did a long push).
@@ -198,7 +198,7 @@ void ExtractionController::finish(uint32_t now) {
     settled_ = false;
     // Nothing is learned from a weak flow.
     // REMINDER (flow_control, decision of the user 2026-11-24, may change): the stop delay is NOT learned while a flow limit
-    // applies. The pump then works by slots, the flow read at the stop is noisy, and the water that comes after a stop is probably
+    // applies. The level of the pump is then lowered, the flow read at the stop is noisy, and the water that comes after a stop is probably
     // partly a fixed volume (pipes), so a delay in seconds learned at a limited flow does not suit the full flow (and the other
     // way round). The delay of the normal extractions is kept as it is. To change later: learn a second delay for the limited mode
     // (another EEPROM value), or stop by a fixed volume. Locked by test/test_flow_limit_learning.cpp.
@@ -234,7 +234,7 @@ void ExtractionController::stop(ExtractionState finalState) {
 
   // Pump first, valve second: the pressure is released to the drip tray once the pump is
   // stopped. Closing the valve before the pump would dead-head it.
-  setPump(false);
+  setPump(0);
   setValve(false);
 
   if (!flushing) {
@@ -259,8 +259,8 @@ uint32_t ExtractionController::phaseLimitMs() const {
 void ExtractionController::update(uint32_t now, uint16_t targetVolumeMl) {
   flow_.update();
 #ifndef FLOW_OUT_SENSOR
-  // The water of the OPV is estimated while the pump runs at full power under pressure (not with the flow limit: the pump is then a
-  // pattern of slots, its flow drops by design), once the pump has settled
+  // The water of the OPV is estimated while the pump runs at full power under pressure (not with the flow limit: the level of the
+  // pump is then lowered, its flow drops by design), once the pump has settled
   const bool fullPressure = (state_ == EXTRACTION_RUNNING && flowLimitMlPerS_ <= 0.0f) || state_ == EXTRACTION_MANUAL;
   outEstimate_.update(now, flow_.getVolumeIn(), fullPressure && (uint32_t)(now - phaseStartedAt_) >= OUT_ESTIMATE_SETTLE_MS);
 #endif
@@ -271,7 +271,7 @@ void ExtractionController::update(uint32_t now, uint16_t targetVolumeMl) {
   }
 
   if (state_ == EXTRACTION_RUNNING && flowLimitMlPerS_ > 0.0f) {
-    setPump(flowLimit_.tick(now, flow_.getVolumeIn()));   // the pump is a pattern of slots: the limit (see coffee/FlowLimit.h)
+    setPump(flowLimit_.tick(now, flow_.getVolumeIn()));   // the level that keeps the flow under the limit (see coffee/FlowLimit.h)
   }
 
   uint8_t flags = flagsOf(state_);
@@ -446,10 +446,12 @@ void ExtractionController::enterPhase(ExtractionState phase, uint32_t now) {
     setValve(valveOpen);
     if (phase == EXTRACTION_RUNNING && flowLimitMlPerS_ > 0.0f) {
       flowLimit_.begin(flowLimitMlPerS_, now, flow_.getVolumeIn());
+      setPump(flowLimit_.level());
+    } else {
+      setPump(PUMP_LEVEL_FULL);
     }
-    setPump(true);
   } else {
-    setPump(false);
+    setPump(0);
     setValve(valveOpen);   // PREINFUSION_WAIT keeps it open: the pressure is held in the puck
   }
 
@@ -465,9 +467,11 @@ void ExtractionController::enterPhase(ExtractionState phase, uint32_t now) {
   DEBUG_PRINT(F("Phase ")); DEBUG_PRINTLN(phase);
 }
 
-// The relays are active high.
-void ExtractionController::setPump(bool on) {
-  digitalWrite(pumpPin_, on ? HIGH : LOW);
+// The relays are active high. The pump SSR is after the dimmer: it is on whenever the pump runs, at any level; the level itself is
+// sent to the dimmer by the machine (pumpLevel()).
+void ExtractionController::setPump(uint8_t level) {
+  pumpLevel_ = level;
+  digitalWrite(pumpPin_, level > 0 ? HIGH : LOW);
 }
 
 void ExtractionController::setValve(bool open) {

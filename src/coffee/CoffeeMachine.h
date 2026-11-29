@@ -16,6 +16,7 @@
 #include "../drivers/CJMCU111.h"
 #include "../drivers/StartButton.h"
 #include "../drivers/FlowSensor.h"
+#include "../drivers/PumpDimmer.h"
 #include "../settings/Settings.h"
 #include "ExtractionJournal.h"
 #include "BoilerRefill.h"
@@ -72,6 +73,7 @@ class CoffeeMachine {
     TemperatureSensor temperature_;
     HeaterController heater_;
     ExtractionController extraction_;
+    PumpDimmer dimmer_;       // the power of the pump (the SSR, after it, is switched by the extraction)
     ScreenController screen_;
     BoilerRefill refill_;     // the refill of the boiler after the steaming mode
 

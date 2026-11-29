@@ -1,6 +1,6 @@
 /*
   ExtractionController: the extraction state machine and its actuators:
-  the pump relay and the 3-way solenoid valve relay.
+  the pump (its SSR and the level of its dimmer, see pumpLevel()) and the 3-way solenoid valve relay.
   It uses the flow sensors to know the volume in the cup (estimated, see Config.h) and the flow
   of the water entering the boiler.
   Knows nothing about the encoder, the heater or the screen.
@@ -172,6 +172,10 @@ class ExtractionController {
     // Flow limit of the main extraction (RUNNING only), ml/s; 0 = no limit. Given before start(). See coffee/FlowLimit.h.
     void setFlowLimit(float mlPerS) { flowLimitMlPerS_ = mlPerS; }
 
+    // The level of the pump (%) the dimmer must apply: 0 when the pump is off (its SSR is off too), PUMP_LEVEL_FULL when it runs
+    // without a limit, the level of the flow limit in RUNNING. The machine gives it to the dimmer (drivers/PumpDimmer.h).
+    uint8_t pumpLevel() const { return pumpLevel_; }
+
     // The delay (seconds of flow) by which the pump is stopped before the target, see coffee/StopDelay.h. The machine gives the
     // saved one at the start-up and saves the new one when stopDelayLearned() says it changed.
     void setStopDelaySeconds(float seconds) { stopDelay_.setSeconds(seconds); }
@@ -231,7 +235,7 @@ class ExtractionController {
     // brought up to date
     void settle(uint32_t now);
 
-    void setPump(bool on);
+    void setPump(uint8_t level);   // the SSR is on for any level above 0
     void setValve(bool open);
 
     uint8_t pumpPin_;
@@ -259,8 +263,9 @@ class ExtractionController {
     float flowCheckMl_;         // volume In at the last progress seen (no-flow safety)
     uint32_t flowCheckAt_;      // time of that progress
 
-    FlowLimit flowLimit_;       // the pump as slots while the limit applies (RUNNING)
+    FlowLimit flowLimit_;       // the level of the pump while the limit applies (RUNNING)
     float flowLimitMlPerS_ = 0.0f;
+    uint8_t pumpLevel_ = 0;     // the level of the pump (%), see pumpLevel()
 
     StopDelay stopDelay_;       // the stop before the target, and the delay it learns
 #ifndef FLOW_OUT_SENSOR

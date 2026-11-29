@@ -49,5 +49,6 @@ void interrupts() {}
 char *itoa(int value, char *text, int) { sprintf(text, "%d", value); return text; }
 
 SerialT Serial;
+SerialT Serial1;
 SPIClass SPI;
 EEPROMClass EEPROM;

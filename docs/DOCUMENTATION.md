@@ -32,7 +32,7 @@ push to brew.
 | **Screen** | GC9A01 round display, 240 x 240 |
 | **Input** | CJMCU-111 rotary encoder with push button |
 | **Temperature** | MAX31865 amplifier + PT100 probe, PID with feedforward on the water flow |
-| **Brewing** | pump relay, 3-way valve relay, flow sensors "In" (A1) and "Out" (A2, OPV return) |
+| **Brewing** | pump (dimmer on `Serial1` and its SSR), 3-way valve relay, flow sensors "In" (A1) and "Out" (A2, OPV return) |
 | **Settings** | saved automatically in the EEPROM |
 
 > [!WARNING]
@@ -107,9 +107,10 @@ is lit while the heater is on. The parameter being edited is shown with **large 
 
 **LIMIT** (AUTO only, right after PRE) limits the flow of the pump during the main extraction, in ml/s with one decimal: `0.0` means no
 limit (the default), then 0.5 to 8.0. It does not apply to the pre-infusion nor to MANUAL. There is no pressure sensor: the flow of the
-pump is measured by the In sensor, the flow that one pulse of the mains gives is worked out from it every second or so, and the pump is
-given just enough pulses to keep the flow at the limit (one pulse per 20 ms at the most: the SSR switches on the zero crossings). While a
-limit applies the stop delay is not learned (see `CLAUDE.md`).
+pump is measured by the In sensor every second, and the power of the pump (the level of its dimmer, see "The pump dimmer") is
+corrected to bring it to the limit: it starts at 60 %, goes down when the flow is above the limit, up when it is below, never under 25 %
+nor above 100 % (`FLOW_LIMIT_START_LEVEL`, `FLOW_LIMIT_MIN_LEVEL`, `FLOW_LIMIT_GAIN`: first values, to tune on the machine). While a limit
+applies the stop delay is not learned (see `CLAUDE.md`).
 
 ### MANUAL mode and errors
 
@@ -496,8 +497,8 @@ Out (ml/s) = 1.10 × (5.15 − flow In)        (0 when the flow In is 5.15 ml/s 
   `OUT_ESTIMATE_GAIN`. The flow In is taken over the last 2 s (`OUT_ESTIMATE_WINDOW_MS`).
 - It applies only while the pump runs at full power in a pressure phase: the main extraction (RUNNING) without a flow limit, and
   MANUAL, from 3 s after the start of the phase (`OUT_ESTIMATE_SETTLE_MS`: the pump that starts gives a low flow that is not the
-  pressure). Not in the pre-infusion (low pressure, the OPV stays closed), nor with a flow limit (the pump works by slots, its flow
-  drops by design and the pressure stays under the OPV).
+  pressure). Not in the pre-infusion (low pressure, the OPV stays closed), nor with a flow limit (the power of the pump is lowered, its
+  flow drops by design and the pressure stays under the OPV).
 - The estimate counts as Out everywhere: the cup volume (In − Out − loss), the stop before the target, the heater feedforward, and
   the journal and its curves (the "out" there is then the estimate).
 - **Fitted on one extraction only** (#2 of the journal, the last one with the Out sensor: 42 s, In 159.2 ml, Out 41.9 ml). Over the
@@ -613,12 +614,12 @@ before the target and learns the delay itself, see [The stop before the target](
 | TFT backlight | D9 |
 | MAX31865 chip select | D6 |
 | Start / stop button (optional) | A0, between A0 and GND (the internal pull-up is used: no resistor) |
-| Pump relay | D4 |
+| Pump SSR (after the dimmer) | D4 |
 | Heater relay | D5 |
 | 3-way valve relay | A3 |
 | Flow sensor In | A1 |
 | Flow sensor Out | A2 |
-| Pump dimmer (DimmerLink, UART) | D0 = RX of the Nano, D1 = TX of the Nano (`Serial1`; wired, not used by the firmware yet: see below) |
+| Pump dimmer (DimmerLink, UART) | D0 = RX of the Nano, D1 = TX of the Nano (`Serial1`, see below) |
 
 The TFT and the MAX31865 share the hardware SPI (SCK D13, MOSI D11, MISO D12), each with its own chip select.
 The pins are defined in `src/Config.h`.
@@ -631,7 +632,7 @@ the pump dimmer; the USB serial of the R4 is separate, so the dimmer does not di
 A GPIO of the R4 gives 8 mA at most: check the current of the display backlight (D9) and of the relay inputs, and use a
 transistor if they need more. (The Nano R3 version, with the same wiring, is on the `r3` branch.)
 
-### The pump dimmer (wired 2026-11-28, in UART since 2026-11-29, not used by the firmware yet)
+### The pump dimmer (wired 2026-11-28, in UART and driven by the firmware since 2026-11-29)
 
 A **RobotDyn DimmerLink** module (UART / I2C, 4 A: it has its own microcontroller, no zero-cross or PWM pin to drive) sets the power of
 the vibration pump (Olab Silent Green K09541, 35 W) by phase angle, 0 to 100 %. Reference: https://github.com/robotdyn-dimmer/DimmerLink.
@@ -649,11 +650,9 @@ the vibration pump (Olab Silent Green K09541, 35 W) by phase angle, 0 to 100 %. 
   command; started without mains, it stays SILENT (tested 2026-11-29: no answer at all, then answers once restarted with the mains
   on). If the mains comes AFTER its 5 V, it starts to answer but gives a mains frequency of 0 Hz (not calibrated): a software reset
   (`02 58`, no answer) with the mains on makes it calibrate, it then gives 50 Hz (tested 2026-11-29). So L / N are powered directly,
-  with no relay or SSR before them, and the firmware checks the frequency (`02 52`) before using the dimmer: no answer or 0 Hz, the
-  pump stays on its cut-off only, and a `02 58` is sent once the mains is there.
-- **The pump cut-off** (the pump SSR on D4, or a relay) goes between OUT and the pump: a dimmer alone does not guarantee that the
-  pump is off. Still to validate: an SSR that switches at the zero crossings may not turn on well on a phase-cut voltage (a relay
-  then).
+  with no relay or SSR before them.
+- **The pump SSR (D4) is between OUT and the pump:** a dimmer alone does not guarantee that the pump is off. Tested on 2026-11-29: SSR
+  off and dimmer at 50 %, the pump stays silent; SSR on, it runs at 50 % then 80 %; SSR off, it stops at once.
 - OUT is the phase cut by the triac; the other terminal of the pump goes straight to the mains N.
 
 **Low-voltage side** (the colours of the author's build), the hardware UART of the Nano R4, crossed:
@@ -677,6 +676,13 @@ the vibration pump (Olab Silent Green K09541, 35 W) by phase angle, 0 to 100 %. 
 - **The mode is kept** in the EEPROM of the module, also after a power cut. It ships in UART; it can be switched to I2C (UART frame
   `02 5B`, address 0x50) and back (I2C register 0x01 = 0x03). In I2C it needed 10 kΩ pull-ups to 5 V on SDA and SCL (no pull-up on
   its SCL), and each read returned the register asked the time before (read twice): UART was kept.
+- **In the firmware** (`src/drivers/PumpDimmer.{h,cpp}`, called by `CoffeeMachine` on every pass): the extraction switches the SSR
+  and gives a level (`ExtractionController::pumpLevel()`: 0 when the pump is off, 100 % when it runs, the level of the flow limit in
+  RUNNING); the driver sends it (`02 53 00 L`) whenever the module has not confirmed it. It never blocks: one exchange at a time, its
+  answer read on the next passes (40 ms at most), a lost or short answer tried again 100 ms later. Every second it reads the frequency
+  and the level in turn: a module that lost its level (it restarted) gets it again, a module that answers 0 Hz (the mains came after
+  its 5 V) is reset (`02 58`, at most every 10 s, nothing sent for 3 s after). A dimmer that does not answer runs nothing: the
+  extraction then stops on its no-flow safety (no water error). Constants `DIMMER_*` and `PUMP_LEVEL_FULL` in `Config.h`.
 - **Check tool:** `tools/dimmer_uart.cpp` (`pio run -e dimmer_uart -t upload`, then a serial monitor at 115200), read only: the state
   of the lines, then frequency and level every 200 ms with the count of complete answers. Flash the machine again afterwards.
 - Tested on the machine (2026-11-28, from an ESP32): 50 % for 2 s then 0 %, and 80 / 50 / 20 / 0 % for 2 s each: the pump runs; at
@@ -821,9 +827,9 @@ src/
   Debug.h                  serial traces
   coffee/
     CoffeeMachine          the application: owns every module, handles the encoder and button actions
-    ExtractionController   extraction state machine, pump / valve relays, safeties, cup volume
+    ExtractionController   extraction state machine, pump (SSR and level) / valve relay, safeties, cup volume
     StopDelay              the stop before the target and the delay it learns (pure logic)
-    FlowLimit              the flow limit of the main extraction: the pump as slots (pure logic)
+    FlowLimit              the flow limit of the main extraction: the level of the pump (pure logic)
     BoilerRefill           the refill of the boiler when the steaming mode is left (pure logic)
     OutEstimate            the water of the OPV estimated from the flow In, without the Out sensor (pure logic)
     ExtractionJournal      the line and the flow curve of the AUTO extraction, for the journal

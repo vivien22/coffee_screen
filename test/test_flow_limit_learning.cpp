@@ -17,7 +17,7 @@ struct Water {
 
   Water() : e(4, 16, f) { e.begin(); e.setLossMl(0); t = 1000; }
 
-  // 10 ms of time. The flow reported by the sensor stays at 5 ml/s (300 ml/min) while the pump runs, whatever the slot: the stop
+  // 10 ms of time. The flow reported by the sensor stays at 5 ml/s (300 ml/min) while the pump runs, whatever its level: the stop
   // is always made at a flow above STOP_LEARN_MIN_ML_PER_S, so only the limit can prevent the learning.
   void step(uint16_t target) {
     t += 10;

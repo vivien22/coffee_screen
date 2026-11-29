@@ -23,6 +23,7 @@ void CoffeeMachine::begin() {
   // Outputs first: heater, pump and valve off.
   heater_.begin();
   extraction_.begin();
+  dimmer_.begin();   // the level 0 is sent on the first passes (the SSR is already off)
 
   const Settings settings = store_.load();
 
@@ -79,6 +80,8 @@ void CoffeeMachine::update() {
     updateExtraction(now);
     updateRefill(now);
   }
+  dimmer_.setLevel(extraction_.pumpLevel());   // the extraction switches the SSR, the dimmer gets the level (drivers/PumpDimmer.h)
+  dimmer_.update(now);
 #if STEAM_TIMEOUT_MINUTES > 0
   if (steaming_ && (uint32_t)(now - lastActivityAt_) >= STEAM_TIMEOUT_MINUTES * 60000UL) {
     leaveSteaming(false);   // forgotten: back to the brewing, without refill (nobody is there)

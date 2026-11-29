@@ -1,14 +1,12 @@
 /*
-  FlowLimit: limits the flow of the pump during the main extraction (RUNNING), without a pressure sensor and without a PI.
+  FlowLimit: limits the flow of the pump during the main extraction (RUNNING), without a pressure sensor.
   The limit is a setting of the user (menu LIMIT, after PRE); 0 means no limit.
 
-  The pump is a vibration pump driven by the mains: the SSR only switches at the zero crossings, so time is cut in slots of
-  one mains period (FLOW_LIMIT_SLOT_MS, 20 ms at 50 Hz). A slot is ON (one click of the pump) or OFF. The ON slots are spread
-  evenly (error diffusion), so the mean power follows the duty.
-
-  The flow per click is not known: it depends on the pressure, which is not measured. It is measured instead, once per
-  window: the water that entered the boiler (In, flow sensor) divided by the clicks of that window. The duty that gives the
-  limit is then limit / (flow per click * clicks per second), capped at 100 %. No PI: the limit is a ceiling, nothing else.
+  The pump runs through the dimmer (drivers/PumpDimmer.h): its power is a level from 0 to 100 %. The flow that a level gives is not
+  known (it depends on the pressure, which is not measured, and the pump does not pump at all below some level): it is measured
+  instead. Once per window (FLOW_LIMIT_WINDOW_MS) the water that entered the boiler (In, flow sensor) gives the flow, and the level
+  is corrected by FLOW_LIMIT_GAIN % per ml/s of difference with the limit, kept between FLOW_LIMIT_MIN_LEVEL and 100 %: a flow
+  under the limit makes the level climb up to 100 % (the limit is a ceiling, the pump is never held back below it).
 
   Pure logic (no Arduino): the time and the volume In are given by the caller, so the test runs on the PC (test/test_flow_limit.cpp).
 */
@@ -22,21 +20,16 @@ class FlowLimit {
     // Start of the RUNNING phase: limitMlPerS is the limit (ml/s, > 0), inMl the volume In of the flow sensor at that moment.
     void begin(float limitMlPerS, uint32_t now, float inMl);
 
-    // Called on every pass of RUNNING. Returns true if the pump is ON now (one slot, see above).
-    bool tick(uint32_t now, float inMl);
+    // Called on every pass of RUNNING. Returns the level of the pump now (%).
+    uint8_t tick(uint32_t now, float inMl);
 
-    float mlPerClick() const { return mlPerClick_; }   // measured flow per click (ml)
-    float duty() const { return duty_; }               // 0..1, the fraction of the slots that are ON
+    uint8_t level() const { return (uint8_t)(level_ + 0.5f); }   // the level of the pump (%)
+    float measuredFlow() const { return flow_; }                  // the flow In of the last window (ml/s)
 
   private:
     float limit_ = 0.0f;          // ml/s
-    float mlPerClick_ = 0.0f;
-    float duty_ = 0.0f;
-    float acc_ = 0.0f;            // error diffusion: the part of a slot not given yet
-    uint32_t slotStart_ = 0;
+    float level_ = 0.0f;          // %
+    float flow_ = 0.0f;
     uint32_t windowStart_ = 0;
     float inAtWindow_ = 0.0f;     // volume In at the start of the window
-    uint16_t clicksWindow_ = 0;   // ON slots in the window
-    bool on_ = false;
 };
-
