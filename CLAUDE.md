@@ -174,7 +174,7 @@ CJMCU-111 encoder, MAX31865 + PT100, PID heater, pump and 3-way valve relays, tw
   pump. `drivers/PumpDimmer`: ONE bus transaction per pass, reads twice (a read answers the register asked before), level written then
   read back, frequency / level checked every second, SILENT after 3 s and 3 failures = pump stopped, extraction error END_DIMMER. The
   letter `d` of the serial console prints its state. Levels: 80 % in the pre-infusion (`PUMP_LEVEL_PREINFUSION`, user 2026-11-29),
-  100 % otherwise, the flow limit in RUNNING. Tool `tools/dimmer_i2c_d0d1.cpp` (U, I, S, F). Docs: "The pump dimmer" in
+  100 % otherwise, the flow limit in RUNNING. Tool `tools/dimmer_i2c_d0d1.cpp` (U, I, S, F, R). Docs: "The pump dimmer" in
   docs/DOCUMENTATION.md; test `test/test_pump_dimmer.cpp` (the stub module of ArduinoStubs.cpp).
 - Ascaso Steel Uno Pro. The PT100 is screwed on the OUTSIDE of the boiler body (thermal paste), not in the water:
   the boiler answers with a delay of 10 s or more, which matters for the PID and the feedforward, and pre-infusion

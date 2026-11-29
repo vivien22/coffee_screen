@@ -10,6 +10,8 @@
 //      character received. SDA held at 0 before a transaction: 9 clocks and a stop are sent (counted: "recoveries").
 //   F  the same as S with 20 reads a second (period 50 ms, never two reads to catch up a late one); the SSR goes off at the 10th bad
 //      read in a row. One line per second, the real rate at the end.
+//   R  pump ON 60 s, valve closed, the level written every 50 ms, from 50 to 100 % and back by steps of 5 %; every 10th write the
+//      level is read back. The SSR goes off at the 10th failure in a row (write not acknowledged, or a read back far from the level).
 // Watchdog: 4 s without a refresh = restart, the SSR opens (pins released).
 #include <Arduino.h>
 #include <WDT.h>
@@ -162,6 +164,135 @@ static bool setLevel(uint8_t level) {
     pause(250);
   }
   return false;
+}
+
+static bool writeLevel(uint8_t level) {
+  stuck = false;
+  i2cStart();
+  const bool ok = i2cWrite(ADDRESS << 1) && i2cWrite(0x10) && i2cWrite(level);
+  i2cStop();
+  return ok && !stuck;
+}
+
+static void ramp() {
+  Serial.println(F("R: I2C ON D0 / D1, PUMP 60 s, VALVE CLOSED, LEVEL 50 <-> 100 % EVERY 50 ms"));
+  i2cBegin();
+  recoveries = 0;
+  const int status = readRegister(0x00);
+  const int before = readRegister(0x20);
+  Serial.print(F("  status "));
+  Serial.print(status);
+  Serial.print(F(", frequency "));
+  Serial.println(before);
+  if (status < 0 || !(status & 1) || before < 45 || before > 65) {
+    Serial.println(F("END: the module is not ready, test not started"));
+    return;
+  }
+  if (!setLevel(50)) {
+    setLevel(0);
+    Serial.println(F("END: level 50 not confirmed, test not started"));
+    return;
+  }
+  Serial.println(F("  level 50 % confirmed, pump in 1 s"));
+  pause(1000);
+  while (Serial.available()) Serial.read();
+  const uint32_t start = millis();
+  digitalWrite(PIN_PUMP_SSR, HIGH);
+  uint32_t nextAt = start + 50;
+  uint32_t lineAt = start + 1000;
+  uint8_t level = 50;
+  int8_t direction = 5;
+  uint16_t writes = 0, writeFails = 0, checks = 0, checkFails = 0, linesWrites = 0, lineFails = 0;
+  uint8_t missed = 0, longest = 0;
+  int lastBack = -1;
+  const __FlashStringHelper *why = F("60 s done");
+  while (millis() - start < RUN_MS) {
+    WDT.refresh();
+    if (Serial.available()) {
+      why = F("stopped by a character");
+      break;
+    }
+    if ((int32_t)(millis() - nextAt) >= 0) {
+      nextAt += 50;
+      if ((int32_t)(millis() - nextAt) >= 0) nextAt = millis() + 50;   // late: no burst
+      level += direction;
+      if (level >= 100) { level = 100; direction = -5; }
+      if (level <= 50) { level = 50; direction = 5; }
+      bool ok = writeLevel(level);
+      writes++;
+      linesWrites++;
+      if (!ok) {
+        writeFails++;
+        lineFails++;
+      } else if (writes % 10 == 0) {
+        delay(2);
+        lastBack = readRegister(0x10);
+        checks++;
+        if (lastBack < 0 || abs(lastBack - (int)level) > 2) {
+          ok = false;
+          checkFails++;
+          lineFails++;
+        }
+      }
+      missed = ok ? 0 : missed + 1;
+      if (missed > longest) longest = missed;
+      if (missed >= 10) {
+        why = F("10 FAILURES IN A ROW");
+        break;
+      }
+    }
+    if ((int32_t)(millis() - lineAt) >= 0) {
+      lineAt += 1000;
+      Serial.print(F("  "));
+      Serial.print((millis() - start) / 1000);
+      Serial.print(F(" s writes "));
+      Serial.print(linesWrites);
+      Serial.print(F(" failures "));
+      Serial.print(lineFails);
+      Serial.print(F(", level now "));
+      Serial.print(level);
+      Serial.print(F(", last read back "));
+      Serial.print(lastBack);
+      Serial.print(F(", recoveries "));
+      Serial.println(recoveries);
+      linesWrites = lineFails = 0;
+    }
+  }
+  digitalWrite(PIN_PUMP_SSR, LOW);
+  const uint32_t ranMs = millis() - start;
+  while (Serial.available()) Serial.read();
+  release(SDA_MASK);
+  release(SCL_MASK);
+  Serial.println(F("  SSR OFF"));
+  pause(1500);
+  const bool zero = setLevel(0);
+  const int statusAfter = readRegister(0x00);
+  const int after = readRegister(0x20);
+  Serial.print(F("  writes "));
+  Serial.print(writes);
+  Serial.print(F(" (not acknowledged "));
+  Serial.print(writeFails);
+  Serial.print(F("), read backs "));
+  Serial.print(checks);
+  Serial.print(F(" (wrong "));
+  Serial.print(checkFails);
+  Serial.print(F("), longest run of failures "));
+  Serial.print(longest);
+  Serial.print(F(", rate "));
+  Serial.print(writes * 1000.0f / ranMs, 1);
+  Serial.println(F(" writes/s"));
+  Serial.print(F("END: "));
+  Serial.print(why);
+  Serial.print(F(", pump on "));
+  Serial.print(ranMs / 1000);
+  Serial.print(F(" s, recoveries "));
+  Serial.print(recoveries);
+  Serial.print(F(" | afterwards: level 0 "));
+  Serial.print(zero ? F("confirmed") : F("NOT CONFIRMED"));
+  Serial.print(F(", status "));
+  Serial.print(statusAfter);
+  Serial.print(F(", frequency "));
+  Serial.println(after);
 }
 
 // ---------- Commands ----------
@@ -399,11 +530,12 @@ void loop() {
       case 'I': checkI2c(); break;
       case 'S': pump(1000, 3); break;
       case 'F': pump(50, 10); break;
+      case 'R': ramp(); break;
       default: break;
     }
   }
   if (millis() - last >= 3000) {
     last = millis();
-    Serial.println(F("idle, all off, nothing sent (U: UART to I2C then check, I: I2C check, S: PUMP 60 s + 1 read/s, F: PUMP 60 s + 20 reads/s)"));
+    Serial.println(F("idle, all off, nothing sent (U: UART to I2C then check, I: I2C check, S: PUMP 60 s + 1 read/s, F: PUMP 60 s + 20 reads/s, R: PUMP 60 s, level 50-100 % every 50 ms)"));
   }
 }

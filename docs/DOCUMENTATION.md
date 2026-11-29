@@ -682,7 +682,8 @@ the vibration pump (Olab Silent Green K09541, 38 W) by phase angle, 0 to 100 %. 
   frequency, `02 53 00 L` level, `02 58` reset); `02 5B` switches it to I2C, register 0x01 = 0x03 back to UART.
   `tools/dimmer_i2c_d0d1.cpp` (`pio run -e dimmer_i2c_d0d1 -t upload`, then a letter on the serial monitor): `U` switches a module in
   UART to I2C (only after a good UART answer), `I` checks it (read only), `S` and `F` run the pump 60 s (valve closed) with 1 or 20
-  reads a second and an automatic stop. Flash the machine again afterwards.
+  reads a second, `R` with the level changed every 50 ms between 50 and 100 % (tested 2026-11-29: 1199 writes, 5 not
+  acknowledged, never 2 in a row, no hang), all with an automatic stop. Flash the machine again afterwards.
 - **The labels are confusing:** the wire first taken for the RX of the module is its TX (= SDA). A module without its 5 V pulls its
   lines to 0.
 - **In the firmware** (`src/drivers/PumpDimmer.{h,cpp}`, called by `CoffeeMachine` on every pass, one bus transaction per pass at most):
