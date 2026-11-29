@@ -677,8 +677,8 @@ the vibration pump (Olab Silent Green K09541, 35 W) by phase angle, 0 to 100 %. 
   `02 5B`, address 0x50) and back (I2C register 0x01 = 0x03). In I2C it needed 10 kΩ pull-ups to 5 V on SDA and SCL (no pull-up on
   its SCL), and each read returned the register asked the time before (read twice): UART was kept.
 - **In the firmware** (`src/drivers/PumpDimmer.{h,cpp}`, called by `CoffeeMachine` on every pass): the extraction switches the SSR
-  and gives a level (`ExtractionController::pumpLevel()`: 0 when the pump is off, 100 % when it runs, the level of the flow limit in
-  RUNNING); the driver sends it (`02 53 00 L`) whenever the module has not confirmed it. It never blocks: one exchange at a time, its
+  and gives a level (`ExtractionController::pumpLevel()`: 0 when the pump is off, 80 % in the pre-infusion (`PUMP_LEVEL_PREINFUSION`),
+  100 % when it runs otherwise, the level of the flow limit in RUNNING); the driver sends it (`02 53 00 L`) whenever the module has not confirmed it. It never blocks: one exchange at a time, its
   answer read on the next passes (40 ms at most), a lost or short answer tried again 100 ms later. Every second it reads the frequency
   and the level in turn: a module that lost its level (it restarted) gets it again, a module that answers 0 Hz (the mains came after
   its 5 V) is reset (`02 58`, at most every 10 s, nothing sent for 3 s after). A dimmer that does not answer runs nothing: the

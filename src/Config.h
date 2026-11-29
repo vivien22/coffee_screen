@@ -205,6 +205,7 @@
 
 // ---------- The pump: SSR (pin PIN_PUMP_RELAY) after the dimmer (DimmerLink, UART on Serial1), see drivers/PumpDimmer.h ----------
 #define PUMP_LEVEL_FULL                   100    // the level of the pump when it runs without a limit (%)
+#define PUMP_LEVEL_PREINFUSION            80     // the level of the pump during the pre-infusion (%), asked by the user 2026-11-29
 #define DIMMER_BAUD                       115200UL
 #define DIMMER_ANSWER_MS                  40UL   // an answer that is not complete by then is lost: the exchange is tried again
 #define DIMMER_RETRY_MS                   100UL  // wait after a lost answer (a silent module is not flooded)

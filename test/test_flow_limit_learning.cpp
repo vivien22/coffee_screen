@@ -44,6 +44,19 @@ struct Water {
 };
 
 int main() {
+  // ---- the level of the pump: PUMP_LEVEL_PREINFUSION in the pre-infusion, PUMP_LEVEL_FULL in RUNNING without a limit, 0 when off
+  {
+    Water w;
+    w.e.setFlowLimit(0.0f);
+    w.f.in = 0;
+    w.e.start(t, 5, 0, 0);
+    CHECK(w.e.state() == EXTRACTION_PREINFUSION && w.e.pumpLevel() == PUMP_LEVEL_PREINFUSION && PUMP == 1);
+    for (int i = 0; i < 2000 && w.e.state() == EXTRACTION_PREINFUSION; i++) w.step(100);
+    CHECK(w.e.state() == EXTRACTION_RUNNING && w.e.pumpLevel() == PUMP_LEVEL_FULL);
+    w.e.stop(EXTRACTION_FINISHED);
+    CHECK(w.e.pumpLevel() == 0 && PUMP == 0);
+  }
+
   // ---- a flow limit applies: the extraction ends, the stop delay is not touched
   {
     Water w;

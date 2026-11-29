@@ -172,7 +172,7 @@ CJMCU-111 encoder, MAX31865 + PT100, PID heater, pump and 3-way valve relays, tw
   pump cut-off goes between OUT and the pump (to validate). No USB print during an exchange (second byte lost). Its TX/RX labels
   confused the user: check the crossing first if it does not answer. Driven by the firmware since 2026-11-29: `drivers/PumpDimmer`
   (non-blocking, level confirmed, frequency / level read in turn, reset on 0 Hz), the extraction gives `pumpLevel()` and switches the
-  SSR. Docs: "The pump dimmer" in docs/DOCUMENTATION.md; test `test/test_pump_dimmer.cpp`; check tool `tools/dimmer_uart.cpp`.
+  SSR. Levels: 80 % in the pre-infusion (`PUMP_LEVEL_PREINFUSION`, user 2026-11-29), 100 % otherwise, the flow limit in RUNNING. Docs: "The pump dimmer" in docs/DOCUMENTATION.md; test `test/test_pump_dimmer.cpp`; check tool `tools/dimmer_uart.cpp`.
 - Ascaso Steel Uno Pro. The PT100 is screwed on the OUTSIDE of the boiler body (thermal paste), not in the water:
   the boiler answers with a delay of 10 s or more, which matters for the PID and the feedforward, and pre-infusion
   changes the disturbance. The probe reads about 5 °C above the water at the grouphead (`TEMPERATURE_OFFSET`); the

@@ -172,8 +172,8 @@ class ExtractionController {
     // Flow limit of the main extraction (RUNNING only), ml/s; 0 = no limit. Given before start(). See coffee/FlowLimit.h.
     void setFlowLimit(float mlPerS) { flowLimitMlPerS_ = mlPerS; }
 
-    // The level of the pump (%) the dimmer must apply: 0 when the pump is off (its SSR is off too), PUMP_LEVEL_FULL when it runs
-    // without a limit, the level of the flow limit in RUNNING. The machine gives it to the dimmer (drivers/PumpDimmer.h).
+    // The level of the pump (%) the dimmer must apply: 0 when the pump is off (its SSR is off too), PUMP_LEVEL_PREINFUSION in the
+    // pre-infusion, PUMP_LEVEL_FULL when it runs without a limit, the level of the flow limit in RUNNING. The machine gives it to the dimmer (drivers/PumpDimmer.h).
     uint8_t pumpLevel() const { return pumpLevel_; }
 
     // The delay (seconds of flow) by which the pump is stopped before the target, see coffee/StopDelay.h. The machine gives the

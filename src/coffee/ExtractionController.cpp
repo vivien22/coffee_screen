@@ -448,7 +448,7 @@ void ExtractionController::enterPhase(ExtractionState phase, uint32_t now) {
       flowLimit_.begin(flowLimitMlPerS_, now, flow_.getVolumeIn());
       setPump(flowLimit_.level());
     } else {
-      setPump(PUMP_LEVEL_FULL);
+      setPump(phase == EXTRACTION_PREINFUSION ? PUMP_LEVEL_PREINFUSION : PUMP_LEVEL_FULL);
     }
   } else {
     setPump(0);
