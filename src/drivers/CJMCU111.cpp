@@ -28,6 +28,8 @@ volatile unsigned long CJMCU111::rotaryPushDuration_ = 0;
 volatile unsigned long CJMCU111::rotaryPressStart_ = 0;
 volatile unsigned long CJMCU111::rotaryPushPressTime_ = 0;
 volatile bool CJMCU111::rotaryPressCandidate_ = false;
+volatile bool CJMCU111::rotaryPressConfirmed_ = false;
+volatile unsigned long CJMCU111::rotaryReleaseAt_ = 0;
 
 volatile unsigned long CJMCU111::isrGxTime_ = 0;
 volatile unsigned long CJMCU111::isrGxLastTime_ = 0;
@@ -69,7 +71,7 @@ void CJMCU111::begin() {
 
 bool CJMCU111::pushHeld(unsigned long &heldMs, unsigned long &pressStartMs) {
   noInterrupts(); // the status (enum) and the time are multi-byte values
-  bool held = rotaryPressCandidate_ && (rotationStatus_ == kRotationStatusStartLorPush);
+  bool held = rotaryPressCandidate_ && rotaryPressConfirmed_ && (rotationStatus_ == kRotationStatusStartLorPush);
   pressStartMs = rotaryPressStart_;
   interrupts();
   heldMs = held ? (millis() - pressStartMs) : 0;
@@ -93,6 +95,8 @@ bool CJMCU111::update(byte &left, byte &right, PushEvent &event) {
     return true;
   }
 
+  poll();
+
   // state of the button first, then the counters: a release between the two is not lost
   unsigned long heldMs = 0;
   unsigned long pressStartMs = 0;
@@ -107,8 +111,8 @@ bool CJMCU111::update(byte &left, byte &right, PushEvent &event) {
       // release of a long push already reported while held: ignore it
       longPushReported_ = false;
       push--;
-    } else if (!held) {
-      // the press ended without a push (rotation while pressed)
+    } else if (!held && rotationStatus_ != kRotationStatusReleasing) {
+      // the press ended without a push (rotation while pressed); while it is releasing, its push is still to come
       longPushReported_ = false;
     }
   }
@@ -178,6 +182,7 @@ bool CJMCU111::read(byte &left, byte &right, byte &push) {
 }
 
 bool CJMCU111::read(byte &left, byte &right, byte &push, unsigned long &pushDurationMs) {
+  poll();
   if (!rotaryInputDetected_) return false;
 
   noInterrupts(); // necessary when reading a multi-byte variable from the ISR
@@ -193,6 +198,48 @@ bool CJMCU111::read(byte &left, byte &right, byte &push, unsigned long &pushDura
   rotaryInputDetected_ = false;
   interrupts();
   return true;
+}
+
+// A push ends (interrupts off): released at releasedAt
+void CJMCU111::countPush(unsigned long releasedAt) {
+  ++rotaryPushCount_;
+  rotaryPushDuration_ = releasedAt - isrGxLastTime_;   // press -> release, msec
+  rotaryPushPressTime_ = isrGxLastTime_;               // time of the press
+  rotaryInputDetected_ = true;
+  rotaryPressCandidate_ = false;
+  rotaryPressConfirmed_ = false;
+}
+
+void CJMCU111::poll() {
+  noInterrupts();
+  const byte a = digitalRead(rotaryPinGa_);
+  const byte b = digitalRead(rotaryPinGb_);
+  const unsigned long now = millis();
+  if (rotationStatus_ == kRotationStatusStartLorPush && rotaryPressCandidate_) {
+    if (LOW == a && HIGH == b) {
+      rotaryPressConfirmed_ = true;   // still down: a real press
+    } else if (HIGH == a && HIGH == b) {
+      // back up, and the interrupt of the release was lost: a push only if a poll had seen it down long enough
+      if (rotaryPressConfirmed_ && (now - isrGxLastTime_) > isrGxDebounceDuration_) {
+        rotationStatus_ = kRotationStatusReleasing;
+        rotaryReleaseAt_ = now;
+      } else {
+        rotationStatus_ = kRotationStatusWaiting;
+        rotaryPressCandidate_ = false;
+        rotaryPressConfirmed_ = false;
+      }
+    }
+  } else if (rotationStatus_ == kRotationStatusReleasing) {
+    if (HIGH == a && HIGH == b) {
+      if (now - rotaryReleaseAt_ >= kReleaseMs) {
+        countPush(rotaryReleaseAt_);   // up long enough: the push is over
+        rotationStatus_ = kRotationStatusWaiting;
+      }
+    } else if (LOW == a && HIGH == b) {
+      rotationStatus_ = kRotationStatusStartLorPush;   // down again (its interrupt lost): the same push goes on
+    }
+  }
+  interrupts();
 }
 
 void CJMCU111::isrGx() {
@@ -219,26 +266,41 @@ void CJMCU111::isrGx() {
         isrGxLastTime_ = isrGxTime_; // debounce
         rotaryPressStart_ = isrGxTime_;
         rotaryPressCandidate_ = true;
+        rotaryPressConfirmed_ = false;
       }
       break;
 
     case kRotationStatusStartLorPush:
       if (HIGH == rotationInputA && HIGH == rotationInputB) {
-        rotationStatus_ = kRotationStatusWaiting;
         // A push is Ga LOW then HIGH again while Gb never moved. If the knob started a left turn
-        // (both LOW) and came back, the candidate was cancelled: it is not a push.
-        const bool wasPress = rotaryPressCandidate_;
-        rotaryPressCandidate_ = false;
-        if (wasPress && (isrGxTime_ - isrGxLastTime_) > isrGxDebounceDuration_) {
-          ++rotaryPushCount_;
-          rotaryPushDuration_ = isrGxTime_ - isrGxLastTime_; // press -> release, msec
-          rotaryPushPressTime_ = isrGxLastTime_;            // time of the press
-          rotaryInputDetected_ = true;
+        // (both LOW) and came back, the candidate was cancelled: it is not a push. Too short: a glitch.
+        // Else it ends once Ga has stayed up kReleaseMs (poll()), a glitch up meanwhile does not cut it in two.
+        if (rotaryPressCandidate_ && (isrGxTime_ - isrGxLastTime_) > isrGxDebounceDuration_) {
+          rotationStatus_ = kRotationStatusReleasing;
+          rotaryReleaseAt_ = isrGxTime_;
+        } else {
+          rotationStatus_ = kRotationStatusWaiting;
+          rotaryPressCandidate_ = false;
+          rotaryPressConfirmed_ = false;
         }
       }
       else if (LOW == rotationInputA && LOW == rotationInputB) {
         rotationStatus_ = kRotationStatusTurningL;
         rotaryPressCandidate_ = false;
+      }
+      break;
+
+    case kRotationStatusReleasing:
+      if (LOW == rotationInputA && HIGH == rotationInputB) {
+        rotationStatus_ = kRotationStatusStartLorPush;   // down again within kReleaseMs: the same push goes on
+      }
+      else if (HIGH == rotationInputA && LOW == rotationInputB) {
+        countPush(rotaryReleaseAt_);                     // a right turn starts: the push is over
+        rotationStatus_ = kRotationStatusStartR;
+      }
+      else if (LOW == rotationInputA && LOW == rotationInputB) {
+        countPush(rotaryReleaseAt_);
+        rotationStatus_ = kRotationStatusWaiting;
       }
       break;
 

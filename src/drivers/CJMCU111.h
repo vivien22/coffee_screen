@@ -7,6 +7,14 @@
   turn started then cancelled is no longer counted as a push; press start time, push duration
   and short / double / long push events added).
 
+  Phantom pushes (2026-11-29, since the pump dimmer: its switching and its UART on D0 / D1 next to the encoder): a glitch on Ga
+  could start a push, and when the interrupt of its end was lost the state stayed "pressed", which update() took for a held
+  (long) push, or the next edge for a push. And a glitch UP while the button was held cut one push in two (a double push read as a
+  triple one or more). Now: a push must last isrGxDebounceDuration_ (30 ms); its release counts only once Ga has stayed up for
+  kReleaseMs (20 ms): Ga down again before that is the same push going on. update() and read() poll the pins (poll()): the poll
+  confirms a press it sees still down, ends the releases, and a press whose pins are back up without an interrupt is counted only
+  if a poll had confirmed it (a real push), else forgotten (a glitch). A held push is reported only once confirmed.
+
   This program is free software: you can redistribute it and/or modify
   it under the terms of the GNU General Public License as published by
   the Free Software Foundation, version 3.
@@ -90,6 +98,7 @@ class CJMCU111 {
       kRotationStatusTurningR, // Ga: LOW, Gb: RISING
       kRotationStatusWaitForFinishL, // Ga: RISING, Gb: LOW
       kRotationStatusWaitForFinishR, // Ga: LOW, Gb RISING
+      kRotationStatusReleasing, // Ga: RISING after a push, Gb: HIGH; the push counts once Ga stayed up kReleaseMs
     };
 
     static volatile RotationInputStatus rotationStatus_;
@@ -102,8 +111,15 @@ class CJMCU111 {
     static volatile unsigned long rotaryPressStart_;   // time (ms) the button was pressed
     static volatile unsigned long rotaryPushPressTime_; // time (ms) the last registered push was pressed
     static volatile bool rotaryPressCandidate_;        // true while Ga stays LOW and Gb HIGH after a fresh press
+    static volatile bool rotaryPressConfirmed_;        // a poll saw the press still down (it is not a glitch)
 
-    static const byte isrGxDebounceDuration_ = 2; // msec
+    static const byte isrGxDebounceDuration_ = 30; // msec: a push shorter than this is a glitch (was 2 in the demo)
+    static const byte kReleaseMs = 20;             // msec: Ga up this long ends a push (shorter: a glitch, the push goes on)
+    static volatile unsigned long rotaryReleaseAt_; // time Ga went up (kRotationStatusReleasing)
+    static void countPush(unsigned long releasedAt);
+
+    // The pins read by the main loop: see the comment at the top. Called by update().
+    static void poll();
 
     static volatile unsigned long isrGxTime_;
     static volatile unsigned long isrGxLastTime_;
