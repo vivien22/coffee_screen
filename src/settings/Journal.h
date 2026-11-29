@@ -32,7 +32,8 @@ enum EndReason : uint8_t {
   END_USER,        // the start / stop button
   END_NO_WATER,    // the no-flow safety: no water entering the boiler
   END_MAX_TIME,    // the maximum duration of an extraction (DURATION_MAX)
-  END_TIMER        // a timed phase elapsed (not used by the AUTO extractions: kept for the numbering)
+  END_TIMER,       // a timed phase elapsed (not used by the AUTO extractions: kept for the numbering)
+  END_DIMMER       // the pump dimmer stopped answering (drivers/PumpDimmer.h, silent)
 };
 
 // 16 bytes, written as they are (packed: the same size on every board)

@@ -22,7 +22,7 @@
 // A3, the valve relay, a plain output).
 #define PIN_FLOW_IN       A1
 #define PIN_FLOW_OUT      A2
-// D0 (RX) and D1 (TX): Serial1, the UART of the pump dimmer (DimmerLink, see drivers/PumpDimmer.h and "The pump dimmer" in
+// D0 (SDA) and D1 (SCL): the software I2C of the pump dimmer (DimmerLink, see platform/DimmerBus.h, drivers/PumpDimmer.h and "The pump dimmer" in
 // docs/DOCUMENTATION.md); the pump SSR (PIN_PUMP_RELAY) is after it, between its OUT and the pump
 
 // ---------- CJMCU-111 rotary encoder ----------
@@ -203,12 +203,16 @@
 #define FLOW_LIMIT_MIN_LEVEL              25     // the lowest level the limit uses (%): at 20 % the pump was not heard (to measure)
 #define FLOW_LIMIT_GAIN                   5.0f   // correction of the level per window: % per ml/s of difference with the limit
 
-// ---------- The pump: SSR (pin PIN_PUMP_RELAY) after the dimmer (DimmerLink, UART on Serial1), see drivers/PumpDimmer.h ----------
+// ---------- The pump: SSR (pin PIN_PUMP_RELAY) after the dimmer (DimmerLink, I2C on D0 / D1), see drivers/PumpDimmer.h ----------
 #define PUMP_LEVEL_FULL                   100    // the level of the pump when it runs without a limit (%)
 #define PUMP_LEVEL_PREINFUSION            80     // the level of the pump during the pre-infusion (%), asked by the user 2026-11-29
-#define DIMMER_BAUD                       115200UL
-#define DIMMER_ANSWER_MS                  40UL   // an answer that is not complete by then is lost: the exchange is tried again
-#define DIMMER_RETRY_MS                   100UL  // wait after a lost answer (a silent module is not flooded)
+#define DIMMER_STEP_MS                    3UL    // between two transactions of an operation (the module needs 2 ms before a read)
+#define DIMMER_SET_WAIT_MS                150UL  // between the write of a level and its read back
+#define DIMMER_LEVEL_TOLERANCE            2      // % between the level set and the one read back (50 reads back 49)
+#define DIMMER_RETRY_MS                   100UL  // after a failed operation
+#define DIMMER_SILENT_MS                  3000UL // no good operation for this long, and...
+#define DIMMER_SILENT_MISSED              3      // ... this many failed in a row: silent, the pump is stopped
+#define DIMMER_SILENT_RETRY_MS            1000UL // silent: the module is still asked, this often
 #define DIMMER_CHECK_MS                   1000UL // the frequency of the mains and the level are read in turn this often
 #define DIMMER_OFFLINE_MS                 3000UL // no good frequency for this long: the dimmer is not ready
 #define DIMMER_RESET_EVERY_MS             10000UL// a module that answers 0 Hz (it started before the mains) is reset at most this often

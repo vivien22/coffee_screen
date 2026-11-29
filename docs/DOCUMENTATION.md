@@ -32,7 +32,7 @@ push to brew.
 | **Screen** | GC9A01 round display, 240 x 240 |
 | **Input** | CJMCU-111 rotary encoder with push button |
 | **Temperature** | MAX31865 amplifier + PT100 probe, PID with feedforward on the water flow |
-| **Brewing** | pump (dimmer on `Serial1` and its SSR), 3-way valve relay, flow sensors "In" (A1) and "Out" (A2, OPV return) |
+| **Brewing** | pump (dimmer in I2C on D0 / D1 and its SSR), 3-way valve relay, flow sensors "In" (A1) and "Out" (A2, OPV return) |
 | **Settings** | saved automatically in the EEPROM |
 
 > [!WARNING]
@@ -619,7 +619,7 @@ before the target and learns the delay itself, see [The stop before the target](
 | 3-way valve relay | A3 |
 | Flow sensor In | A1 |
 | Flow sensor Out | A2 |
-| Pump dimmer (DimmerLink, UART) | D0 = RX of the Nano, D1 = TX of the Nano (`Serial1`, see below) |
+| Pump dimmer (DimmerLink, I2C) | D0 = SDA, D1 = SCL (software I2C, see below) |
 
 The TFT and the MAX31865 share the hardware SPI (SCK D13, MOSI D11, MISO D12), each with its own chip select.
 The pins are defined in `src/Config.h`.
@@ -627,15 +627,15 @@ The pins are defined in `src/Config.h`.
 **Board:** the **Arduino Nano R4** (RA4M1, 5 V I/O). The flow sensors need an external interrupt channel, and A0 has none. That
 is why the flow sensors are on A1 (In) and A2 (Out): A1 and A2 are interrupt channels 6 and 7 of the R4 (checked in the pin table
 of its core); the valve relay is on A3 (a plain output) and A0 is not used. The encoder (D2, D3) is on channels 0 and 1; keep A4
-free (it shares channel 1 with D3) and A5 (channel 2, shared with A3) as interrupt pins. D0 / D1 are the hardware UART (`Serial1`) of
-the pump dimmer; the USB serial of the R4 is separate, so the dimmer does not disturb the upload or the journal.
+free (it shares channel 1 with D3) and A5 (channel 2, shared with A3) as interrupt pins. D0 / D1 are the I2C bus of the pump dimmer (a
+software I2C); the USB serial of the R4 is separate, so the dimmer does not disturb the upload or the journal.
 A GPIO of the R4 gives 8 mA at most: check the current of the display backlight (D9) and of the relay inputs, and use a
 transistor if they need more. (The Nano R3 version, with the same wiring, is on the `r3` branch.)
 
-### The pump dimmer (wired 2026-11-28, in UART and driven by the firmware since 2026-11-29)
+### The pump dimmer (wired 2026-11-28, driven by the firmware in I2C since 2026-11-29)
 
 A **RobotDyn DimmerLink** module (UART / I2C, 4 A: it has its own microcontroller, no zero-cross or PWM pin to drive) sets the power of
-the vibration pump (Olab Silent Green K09541, 35 W) by phase angle, 0 to 100 %. Reference: https://github.com/robotdyn-dimmer/DimmerLink.
+the vibration pump (Olab Silent Green K09541, 38 W) by phase angle, 0 to 100 %. Reference: https://github.com/robotdyn-dimmer/DimmerLink.
 
 **Mains side** (unplug the machine before touching it):
 
@@ -655,40 +655,53 @@ the vibration pump (Olab Silent Green K09541, 35 W) by phase angle, 0 to 100 %. 
   off and dimmer at 50 %, the pump stays silent; SSR on, it runs at 50 % then 80 %; SSR off, it stops at once.
 - OUT is the phase cut by the triac; the other terminal of the pump goes straight to the mains N.
 
-**Low-voltage side** (the colours of the author's build), the hardware UART of the Nano R4, crossed:
+**Low-voltage side** (the colours of the author's build): I2C, address 0x50, on D0 / D1:
 
 | Wire of the module | Role | Nano R4 |
 |---|---|---|
-| yellow | TX of the module | **D0** = RX of the Nano (`Serial1`) |
-| blue | RX of the module | **D1** = TX of the Nano |
+| yellow (TX / SDA) | SDA | **D0** |
+| blue (RX / SCL) | SCL | **D1** |
 | VCC | power | **5 V** |
 | GND | ground | GND (common with the Nano) |
 
-- **115200 baud 8N1.** Commands `02` + code: `02 52` mains frequency (answer `00 32` = 50 Hz, `00 31` = 49 Hz), `02 47 00` level
-  (answer `00` + level), `02 53 00 L` sets the level L (0 to 100 %, answer `00`), `02 43 00 T` curve (0 linear), `02 58` reset.
-  Error answers: `F9` syntax, `FC` not ready, `FD` index, `FE` parameter.
-- **No print on the USB serial during an exchange:** measured on 2026-11-29, 100 / 100 complete answers when nothing is printed while
-  the answer arrives, 89 / 100 when it is (the second byte is lost). Check the length and the `00`, ask again otherwise.
-- **5 V, not 3.3 V:** the I/O of the R4 are 5 V. No pull-up needed in UART (each line is driven by a TX); a 10 kΩ from the blue wire to
-  5 V keeps the input of the module at 1 while the Nano starts or is flashed.
-- **The labels are confusing:** if the module does not answer, check the crossing first (TX of one on RX of the other). A module
-  without its 5 V pulls its lines to 0.
-- **The mode is kept** in the EEPROM of the module, also after a power cut. It ships in UART; it can be switched to I2C (UART frame
-  `02 5B`, address 0x50) and back (I2C register 0x01 = 0x03). In I2C it needed 10 kΩ pull-ups to 5 V on SDA and SCL (no pull-up on
-  its SCL), and each read returned the register asked the time before (read twice): UART was kept.
-- **In the firmware** (`src/drivers/PumpDimmer.{h,cpp}`, called by `CoffeeMachine` on every pass): the extraction switches the SSR
-  and gives a level (`ExtractionController::pumpLevel()`: 0 when the pump is off, 80 % in the pre-infusion (`PUMP_LEVEL_PREINFUSION`),
-  100 % when it runs otherwise, the level of the flow limit in RUNNING); the driver sends it (`02 53 00 L`) whenever the module has not confirmed it. It never blocks: one exchange at a time, its
-  answer read on the next passes (40 ms at most), a lost or short answer tried again 100 ms later. Every second it reads the frequency
-  and the level in turn: a module that lost its level (it restarted) gets it again, a module that answers 0 Hz (the mains came after
-  its 5 V) is reset (`02 58`, at most every 10 s, nothing sent for 3 s after). A dimmer that does not answer runs nothing: the
-  extraction then stops on its no-flow safety (no water error). Constants `DIMMER_*` and `PUMP_LEVEL_FULL` in `Config.h`.
+- **I2C, not UART (2026-11-29).** In UART the module hung (LED stuck on, no answer, back only when its 5 V AND its data wires were
+  unplugged) when it was asked something while the pump ran: in the extractions, often after more than 100 ml; in a test with the
+  valve closed, pump at 100 % and one frame a second, after 12 s; the same test without any frame held 60 s. In I2C, on the same
+  wires, with no snubber and no external pull-up: 60 s with one read a second, then 60 s with 20 reads a second (1200 / 1200 good).
+  The cause (the module firmware, or noise on the UART) is not known; the I2C avoids it.
+- **A software I2C** (`src/platform/DimmerBus.h`, `DimmerBusRenesas.cpp`): the hardware I2C of D0 / D1 has SDA on D1 and SCL on D0,
+  the wrong way round for this wiring. Open drain (a line is pulled to 0 or released), about 15 kHz (the timing of the tests), one
+  transaction of 1 to 2 ms per pass of the loop. A SDA held at 0 is freed (9 clocks, a stop) and counted.
+- **Pull-ups:** the internal ones of the R4 were enough in the tests. **4.7 to 10 kΩ from SDA and from SCL to 5 V are advised** (the
+  module has no pull-up of its own on SCL in I2C). Not 3.3 V: the I/O of the R4 are 5 V.
+- **Its reads answer the register asked by the PREVIOUS read:** write the register address and read twice, keep the second value.
+  Registers: 0x00 status (bit 0 ready), 0x01 command (1 reset, 2 recalibrate, 3 back to UART), 0x02 error, 0x03 version, 0x10 level
+  (0 to 100 %, written in one transaction: register then value; 50 reads back 49), 0x11 curve (0 linear), 0x20 mains frequency, 0x23
+  calibration (1 done).
+- **The mode is kept** in the EEPROM of the module, also after a power cut. It ships in UART (115200 8N1, frames `02` + code: `02 52`
+  frequency, `02 53 00 L` level, `02 58` reset); `02 5B` switches it to I2C, register 0x01 = 0x03 back to UART.
+  `tools/dimmer_i2c_d0d1.cpp` (`pio run -e dimmer_i2c_d0d1 -t upload`, then a letter on the serial monitor): `U` switches a module in
+  UART to I2C (only after a good UART answer), `I` checks it (read only), `S` and `F` run the pump 60 s (valve closed) with 1 or 20
+  reads a second and an automatic stop. Flash the machine again afterwards.
+- **The labels are confusing:** the wire first taken for the RX of the module is its TX (= SDA). A module without its 5 V pulls its
+  lines to 0.
+- **In the firmware** (`src/drivers/PumpDimmer.{h,cpp}`, called by `CoffeeMachine` on every pass, one bus transaction per pass at most):
+  the extraction switches the SSR and gives a level (`ExtractionController::pumpLevel()`: 0 when the pump is off, 80 % in the
+  pre-infusion (`PUMP_LEVEL_PREINFUSION`), 100 % when it runs otherwise, the level of the flow limit in RUNNING); the driver writes it
+  (register 0x10) whenever it differs from the one confirmed, and reads it back 150 ms later. Every second it reads the frequency and
+  the level in turn: a module that lost its level (it restarted) gets it again, a module that answers 0 Hz (the mains came after its
+  5 V) is reset (register 0x01 = 1, at most every 10 s, nothing sent for 3 s after). A failed operation is tried again 100 ms later.
+  Constants `DIMMER_*` and `PUMP_LEVEL_*` in `Config.h`.
+- **A dimmer that does not answer any more:** after 3 s without a good operation and 3 failed in a row the driver is SILENT. The pump
+  stops, the extraction ends in error (reason `DIMMER` in the journal); the module is still asked every second and a good answer ends
+  the silence.
 - **State while the machine runs:** the letter `d` on the USB serial line (115200) answers one line, e.g.
-  `DIMMER ready 1 | 50 Hz 420 ms ago | level 100 % asked 100 % | exchanges 5310 lost 12 | resets 0` (level -1: not confirmed yet).
-- **Check tool:** `tools/dimmer_uart.cpp` (`pio run -e dimmer_uart -t upload`, then a serial monitor at 115200), read only: the state
-  of the lines, then frequency and level every 200 ms with the count of complete answers. Flash the machine again afterwards.
+  `DIMMER I2C ready 1 | 50 Hz 420 ms ago | level 100 % asked 100 % | last answer 120 ms ago | operations 5310 lost 0 | bus recoveries
+  0 | resets 0 | silences 0` (level -1: not confirmed yet; `SILENT` after ready while it is silent).
 - Tested on the machine (2026-11-28, from an ESP32): 50 % for 2 s then 0 %, and 80 / 50 / 20 / 0 % for 2 s each: the pump runs; at
   20 % it was not heard. The level where the vibration pump starts to pump is to be measured (with the In sensor).
+- If the pump disturbs the dimmer again: an RC snubber across the pump, after the SSR (100 nF X2 + 100 to 220 Ω, or 0.33 µF X2 + about
+  165 Ω, 3 W), short wires, the data wires away from the mains.
 
 **Parts:** Arduino Nano R4, GC9A01 round display, CJMCU-111 encoder, MAX31865 board with a PT100, three relays
 (pump, heater, valve; solid state relays in the author's build: a DC-DC one for the pump, an AC one for the heater and one for the

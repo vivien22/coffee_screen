@@ -49,6 +49,38 @@ void interrupts() {}
 char *itoa(int value, char *text, int) { sprintf(text, "%d", value); return text; }
 
 SerialT Serial;
-SerialT Serial1;
+
+// The bus of the pump dimmer (src/platform/DimmerBus.h) with the module of Arduino.h on it
+StubDimmer stubDimmer;
+static bool stubDimmerAcknowledges() {
+  stubDimmer.transactions++;
+  return stubDimmer.present && !(stubDimmer.failEvery && stubDimmer.transactions % stubDimmer.failEvery == 0);
+}
+void dimmerBusBegin() {}
+uint16_t dimmerBusRecoveries() { return 0; }
+bool dimmerBusWrite(const uint8_t *data, uint8_t length) {
+  if (!stubDimmerAcknowledges()) return false;
+  if (length == 1) {
+    stubDimmer.asked = data[0];
+  } else if (length == 2) {
+    stubDimmer.regs[data[0]] = data[1];
+    if (data[0] == 0x10) stubDimmer.levelWrites++;
+    if (data[0] == 0x01 && data[1] == 0x01) {
+      stubDimmer.resets++;
+      stubDimmer.regs[0x10] = 0;
+      stubDimmer.calibrated = stubDimmer.mains;
+    }
+  }
+  return true;
+}
+int dimmerBusRead() {
+  if (!stubDimmerAcknowledges()) return -1;
+  const uint8_t reg = stubDimmer.askedBefore;
+  stubDimmer.askedBefore = stubDimmer.asked;
+  if (stubDimmer.garbage) return 255;
+  if (reg == 0x20) return stubDimmer.calibrated ? 50 : 0;
+  if (reg == 0x10) return stubDimmer.calibrated ? stubDimmer.regs[0x10] - (stubDimmer.regs[0x10] ? stubDimmer.readLess : 0) : 100;
+  return stubDimmer.regs[reg];
+}
 SPIClass SPI;
 EEPROMClass EEPROM;

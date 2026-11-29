@@ -11,6 +11,7 @@ static const char *reasonName(uint8_t reason) {
     case END_NO_WATER: return "NO_WATER";
     case END_MAX_TIME: return "MAX_TIME";
     case END_TIMER:    return "TIMER";
+    case END_DIMMER:   return "DIMMER";
     default:           return "?";
   }
 }

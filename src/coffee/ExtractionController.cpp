@@ -178,6 +178,18 @@ void ExtractionController::endedBy(EndReason reason) {
   }
 }
 
+void ExtractionController::pumpFault() {
+  if (pumpLevel_ == 0) {
+    return;
+  }
+  if (isActive()) {
+    endedBy(END_DIMMER);
+    stop(EXTRACTION_ERROR);
+  } else {
+    setPump(0);   // the refill
+  }
+}
+
 // Normal end of an AUTO extraction (target volume reached, or the user pushed): then the flush, if any.
 void ExtractionController::finish(uint32_t now) {
   if (state_ != EXTRACTION_PREINFUSION &&

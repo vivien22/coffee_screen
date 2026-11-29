@@ -35,6 +35,7 @@ REASONS = {
     "NO_WATER": ("no water (no-flow safety)", "✕", "critical"),
     "MAX_TIME": ("maximum duration", "!", "warning"),
     "TIMER":    ("timer elapsed", "◷", "info"),
+    "DIMMER":   ("the pump dimmer stopped answering", "✕", "critical"),
 }
 PHASES = {"PRE": "pre-infusion", "WAIT": "wait", "RUN": "main extraction"}
 

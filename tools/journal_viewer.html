@@ -109,8 +109,8 @@ select { font: inherit; padding: 5px 8px; border-radius: 8px; border: 1px solid 
 <script>
 "use strict";
 const $ = (id) => document.getElementById(id);
-const END_LABEL = { TARGET: "target reached", USER: "stopped (button)", NO_WATER: "no water", MAX_TIME: "maximum time", TIMER: "timer" };
-const END_SHORT = { TARGET: "target", USER: "button", NO_WATER: "no water", MAX_TIME: "max time", TIMER: "timer" };
+const END_LABEL = { TARGET: "target reached", USER: "stopped (button)", NO_WATER: "no water", MAX_TIME: "maximum time", TIMER: "timer", DIMMER: "dimmer not answering" };
+const END_SHORT = { TARGET: "target", USER: "button", NO_WATER: "no water", MAX_TIME: "max time", TIMER: "timer", DIMMER: "dimmer" };
 const PHASE_LABEL = { PRE: "pre-infusion", WAIT: "wait", RUN: "extraction" };
 const LINE = /#(\d+)\s+(\w+)\s+ended in (\w+)\s+tgt (\d+) pre (\d+) wait (\d+)\s*\|\s*(\d+) s\s*\|\s*in ([\d.]+) out ([\d.]+) net (-?[\d.]+) loss ([\d.]+) cup (\d+)(?: cal (\d+))?\s*\|\s*delay ([\d.]+)\s*\|\s*(\d+) -> (\d+) C/;
 

@@ -82,6 +82,10 @@ void CoffeeMachine::update() {
   }
   dimmer_.setLevel(extraction_.pumpLevel());   // the extraction switches the SSR, the dimmer gets the level (drivers/PumpDimmer.h)
   dimmer_.update(now);
+  if (dimmer_.silent() && extraction_.pumpLevel() > 0) {
+    stopRefill();
+    extraction_.pumpFault();   // the dimmer hung: the pump stops, the extraction ends in error (END_DIMMER)
+  }
   if (console_.dimmerAsked()) {
     dimmer_.printStatus(now);   // the command d of the serial console
   }

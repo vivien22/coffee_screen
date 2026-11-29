@@ -1,152 +1,187 @@
-// PumpDimmer (test): the frames sent to the DimmerLink on Serial1 (kept in Serial1.out by the stub) and what the driver does with the
-// answers the test puts in Serial1.in: level confirmed, lost answers tried again later, frequency and readiness, reset of a module that
-// answers 0 Hz, level sent again to a module that lost it.
+// PumpDimmer (test): the driver against the DimmerLink of ArduinoStubs.cpp (stubDimmer: registers, and a read that answers the register
+// asked the time before, as the real one). Checked: one transaction per pass, the level set and read back, the shifted reads, the
+// frequency and readiness, the level set again after a restart, the reset on 0 Hz, the silence and its end.
 #include <cstdio>
-#include <string>
-#include <initializer_list>
 #include "src/Config.h"
 #include "src/drivers/PumpDimmer.h"
 #include "TestSupport.h"
 
-static std::string frame(std::initializer_list<int> bytes) {
-  std::string s;
-  for (int b : bytes) s += (char)b;
-  return s;
-}
+static unsigned maxPerPass = 0;
 
-static const std::string FREQUENCY = frame({0x02, 0x52});
-static const std::string GET_LEVEL = frame({0x02, 0x47, 0x00});
-static const std::string RESET = frame({0x02, 0x58});
-static std::string setLevel(int level) { return frame({0x02, 0x53, 0x00, level}); }
-
-// The passes of the loop (one every 2 ms) until the driver sends a frame, for maxMs at most. Returns the frame ("" if none), or the one
-// already sent during the passes of answer(); the time is then the time it was sent, the test answers at once.
-static std::string next(PumpDimmer &d, uint32_t maxMs) {
-  if (!Serial1.out.empty()) {
-    const std::string s = Serial1.out;
-    Serial1.out.clear();
-    return s;
-  }
-  for (uint32_t end = t + maxMs; t < end; t += 2) {
+// The passes of the loop (one every stepMs) for ms milliseconds
+static void passes(PumpDimmer &d, uint32_t ms, uint32_t stepMs = 2) {
+  for (uint32_t end = t + ms; t < end; t += stepMs) {
+    const unsigned before = stubDimmer.transactions;
     d.update(t);
-    if (!Serial1.out.empty()) {
-      const std::string s = Serial1.out;
-      Serial1.out.clear();
-      t += 2;
-      return s;
-    }
-  }
-  return "";
-}
-
-// The answer of the module, read on the next passes
-static void answer(PumpDimmer &d, std::initializer_list<int> bytes) {
-  Serial1.in = frame(bytes);
-  for (int i = 0; i < 3; i++, t += 2) {
-    d.update(t);
-  }
-}
-
-// The next check, answered: the frequency given, or the level the module has
-static void answerCheck(PumpDimmer &d, int hz, int moduleLevel) {
-  const std::string s = next(d, DIMMER_CHECK_MS + 10);
-  if (s == FREQUENCY) {
-    answer(d, {0x00, hz});
-  } else if (s == GET_LEVEL) {
-    answer(d, {0x00, moduleLevel});
-  } else {
-    CHECK(false);
+    const unsigned made = stubDimmer.transactions - before;
+    if (made > maxPerPass) maxPerPass = made;
   }
 }
 
 int main() {
-  t = 1000;
-  PumpDimmer d;
-  d.begin();
+  // 1. at start: the level 0 is set (the module had 100), then confirmed by its read back; then the frequency: ready
+  {
+    stubDimmer = StubDimmer();
+    stubDimmer.regs[0x10] = 100;
+    t = 1000;
+    PumpDimmer d;
+    d.begin();
+    CHECK(d.level() == -1 && !d.ready(t));
+    d.update(t);
+    CHECK(stubDimmer.regs[0x10] == 0 && d.level() == -1);   // written at once, not confirmed yet
+    passes(d, DIMMER_SET_WAIT_MS + 100);
+    CHECK(d.level() == 0);
+    CHECK(d.frequency() == 50 && d.ready(t));
 
-  // 1. at start the level 0 is sent first; the answer 00 confirms it
-  CHECK(next(d, 10) == setLevel(0));
-  CHECK(d.level() == -1);
-  answer(d, {0x00});
-  CHECK(d.level() == 0);
+    // 2. a new level is written in a few passes, whatever the check in progress, and confirmed; nothing more is written
+    for (int offset = 0; offset < 30; offset += 3) {
+      passes(d, DIMMER_CHECK_MS + offset);
+      const uint8_t level = stubDimmer.regs[0x10] == 100 ? 80 : 100;
+      d.setLevel(level);
+      passes(d, 40);
+      CHECK(stubDimmer.regs[0x10] == level);
+      passes(d, DIMMER_SET_WAIT_MS + 60);
+      CHECK(d.level() == level);
+    }
+    const unsigned writes = stubDimmer.levelWrites;
+    passes(d, 10000);
+    CHECK(stubDimmer.levelWrites == writes && d.ready(t));
 
-  // 2. then the frequency: 50 Hz, ready
-  CHECK(!d.ready(t));
-  CHECK(next(d, 10) == FREQUENCY);
-  answer(d, {0x00, 50});
-  CHECK(d.frequency() == 50 && d.ready(t));
+    // 3. a new level while the one before waits for its read back: sent at once (the stop of the pump)
+    d.setLevel(60);
+    passes(d, 40);
+    CHECK(stubDimmer.regs[0x10] == 60 && d.level() == -1);
+    d.setLevel(0);
+    d.update(t);
+    CHECK(stubDimmer.regs[0x10] == 0);
+    t += 2;
+    passes(d, DIMMER_SET_WAIT_MS + 100);
+    CHECK(d.level() == 0);
 
-  // 3. a new level: sent at once, before any check; its answer is lost (nothing comes): nothing more is sent for about
-  //    DIMMER_ANSWER_MS + DIMMER_RETRY_MS, then the same frame again
-  d.setLevel(100);
-  CHECK(next(d, 10) == setLevel(100));
-  const uint32_t sentAt = t;
-  CHECK(next(d, 1000) == setLevel(100));
-  printf("level sent again after %lu ms\n", (unsigned long)(t - sentAt));
-  CHECK(t - sentAt >= DIMMER_ANSWER_MS + DIMMER_RETRY_MS - 4 && t - sentAt <= DIMMER_ANSWER_MS + DIMMER_RETRY_MS + 10);
-  answer(d, {0x00});
-  CHECK(d.level() == 100);
+    // 4. the real module reads 49 for 50: confirmed, and not set again at each check
+    stubDimmer.readLess = 1;
+    d.setLevel(50);
+    passes(d, DIMMER_SET_WAIT_MS + 100);
+    CHECK(d.level() == 50);
+    const unsigned writes50 = stubDimmer.levelWrites;
+    passes(d, 10000);
+    CHECK(stubDimmer.levelWrites == writes50);
+    stubDimmer.readLess = 0;
 
-  // 4. the checks come in turn, the level then the frequency: the module has 100 %, nothing to do
-  CHECK(next(d, DIMMER_CHECK_MS + 10) == GET_LEVEL);
-  answer(d, {0x00, 100});
-  CHECK(next(d, DIMMER_CHECK_MS + 10) == FREQUENCY);
-  answer(d, {0x00, 50});
-  CHECK(d.ready(t) && d.level() == 100);
+    // 5. the module restarted (level 0): the level is set again within two checks
+    d.setLevel(80);
+    passes(d, 1000);
+    stubDimmer.regs[0x10] = 0;
+    passes(d, 2 * DIMMER_CHECK_MS + DIMMER_RETRY_MS + 500);
+    CHECK(stubDimmer.regs[0x10] == 80 && d.level() == 80);
 
-  // 5. a short answer (the second byte lost while the USB was written) is not taken
-  CHECK(next(d, DIMMER_CHECK_MS + 10) == GET_LEVEL);
-  answer(d, {0x00});
-  CHECK(next(d, 10).empty());   // (the end of its time)
-  CHECK(d.level() == 100);
-
-  // 6. the module restarted (it gives 0 %): the level is sent again
-  answerCheck(d, 50, 100);
-  CHECK(next(d, DIMMER_CHECK_MS + 10) == GET_LEVEL);
-  answer(d, {0x00, 0});
-  CHECK(d.level() == -1);
-  CHECK(next(d, 10) == setLevel(100));
-  answer(d, {0x00});
-  CHECK(d.level() == 100);
-
-  // 7. the module answers 0 Hz (it started before the mains): it is reset (02 58), nothing is sent for DIMMER_RESET_WAIT_MS, then the
-  //    level again
-  std::string s = next(d, DIMMER_CHECK_MS + 10);
-  if (s == GET_LEVEL) {
-    answer(d, {0x00, 100});
-    s = next(d, DIMMER_CHECK_MS + 10);
-  }
-  CHECK(s == FREQUENCY);
-  answer(d, {0x00, 0});
-  CHECK(d.frequency() == 0);
-  CHECK(next(d, 10) == RESET);
-  const uint32_t resetAt = t;
-  CHECK(d.level() == -1);
-  CHECK(next(d, DIMMER_RESET_WAIT_MS + 100) == setLevel(100));
-  CHECK(t - resetAt >= DIMMER_RESET_WAIT_MS - 10);
-  answer(d, {0x00});
-  CHECK(d.level() == 100);
-
-  //    a second 0 Hz soon after does not reset it again before DIMMER_RESET_EVERY_MS
-  for (int i = 0; i < 4; i++) {
-    answerCheck(d, 0, 100);
-    CHECK(Serial1.out.find(RESET) == std::string::npos);
+    // 6. one lost transaction in four: never silent, the level still follows
+    stubDimmer.failEvery = 4;
+    const uint32_t lossy = t;
+    while (t - lossy < 20000) {
+      passes(d, 100);
+      stubDimmer.failEvery = 4 + (t / 100) % 5;   // (not always the same step of the operation)
+      CHECK(!d.silent());
+    }
+    stubDimmer.failEvery = 0;
+    passes(d, 3000);
+    CHECK(d.level() == 80 && d.ready(t));
   }
 
-  // 8. no good frequency for DIMMER_OFFLINE_MS: not ready; a silent module is not reset (silent is not 0 Hz), it is still asked
-  CHECK(!d.ready(t));
-  int asked = 0;
-  for (int i = 0; i < 6; i++) {
-    s = next(d, DIMMER_CHECK_MS + 10);
-    CHECK(s != RESET);
-    asked += !s.empty();
+  // 7. the module started before the mains: 0 Hz and a level that is never confirmed (100 read back): the 0 Hz is seen all the same,
+  //    the reset is sent once, nothing for DIMMER_RESET_WAIT_MS, then everything is normal
+  {
+    stubDimmer = StubDimmer();
+    stubDimmer.calibrated = false;
+    t = 100000;
+    PumpDimmer d;
+    d.begin();
+    while (stubDimmer.resets == 0 && t < 110000) passes(d, 2);
+    printf("reset after %lu ms\n", (unsigned long)(t - 100000));
+    CHECK(stubDimmer.resets == 1 && t - 100000 < 3000);
+    const unsigned before = stubDimmer.transactions;
+    passes(d, DIMMER_RESET_WAIT_MS - 20);
+    CHECK(stubDimmer.transactions == before && !d.silent());
+    passes(d, 2500);
+    CHECK(d.frequency() == 50 && d.ready(t) && d.level() == 0 && stubDimmer.resets == 1);
   }
-  CHECK(asked >= 5);
 
-  // 9. good again: ready
-  answerCheck(d, 50, 100);
-  answerCheck(d, 50, 100);
-  CHECK(d.frequency() == 50 && d.ready(t));
+  // 8. the mains never comes: reset again, at most every DIMMER_RESET_EVERY_MS; it answers, so it is not silent, only not ready
+  {
+    stubDimmer = StubDimmer();
+    stubDimmer.calibrated = false;
+    stubDimmer.mains = false;
+    t = 200000;
+    PumpDimmer d;
+    d.begin();
+    for (int i = 0; i < 35; i++) {
+      passes(d, 1000);
+      CHECK(!d.silent() && !d.ready(t));
+    }
+    CHECK(stubDimmer.resets >= 2 && stubDimmer.resets <= 4);
+  }
+
+  // 9. the module hangs: silent after DIMMER_SILENT_MS, still asked (slowly); back again: the level is set, ready
+  {
+    stubDimmer = StubDimmer();
+    t = 300000;
+    PumpDimmer d;
+    d.begin();
+    d.setLevel(100);
+    passes(d, 3000);
+    CHECK(d.level() == 100 && d.ready(t) && !d.silent());
+    stubDimmer.present = false;
+    const uint32_t hungAt = t;
+    while (!d.silent() && t - hungAt < 10000) passes(d, 2);
+    printf("silent after %lu ms\n", (unsigned long)(t - hungAt));
+    CHECK(d.silent() && t - hungAt <= DIMMER_SILENT_MS + 500);
+    CHECK(!d.ready(t) && d.level() == -1);
+    const unsigned asked = stubDimmer.transactions;
+    passes(d, 10000);
+    CHECK(d.silent());
+    CHECK(stubDimmer.transactions - asked >= 5 && stubDimmer.transactions - asked <= 10000 / DIMMER_SILENT_RETRY_MS + 2);
+    stubDimmer.present = true;
+    stubDimmer.regs[0x10] = 0;
+    passes(d, DIMMER_SILENT_RETRY_MS + 2 * DIMMER_CHECK_MS + 500);
+    CHECK(!d.silent() && d.level() == 100 && stubDimmer.regs[0x10] == 100 && d.ready(t));
+  }
+
+  // 10. values that make no sense (all 255: noise, or a module that is not awake) are failures: silent, never ready
+  {
+    stubDimmer = StubDimmer();
+    stubDimmer.garbage = true;
+    t = 400000;
+    PumpDimmer d;
+    d.begin();
+    passes(d, DIMMER_SILENT_MS + 1000);
+    CHECK(d.silent() && !d.ready(t) && d.level() == -1);
+  }
+
+  // 11. a pass of the loop that comes 5 s late is not a silence
+  {
+    stubDimmer = StubDimmer();
+    t = 500000;
+    PumpDimmer d;
+    d.begin();
+    passes(d, 3000);
+    t += 5000;
+    passes(d, 2000);
+    CHECK(!d.silent() && d.ready(t) && d.level() == 0);
+  }
+
+  // 12. across the wrap of millis()
+  {
+    stubDimmer = StubDimmer();
+    uint32_t now = 0xFFFFFFFFu - 2000;
+    t = now;
+    PumpDimmer d;
+    d.begin();
+    d.setLevel(100);
+    for (int i = 0; i < 4000; i++, now += 2) d.update(now);
+    CHECK(d.level() == 100 && d.ready(now) && !d.silent());
+  }
+
+  CHECK(maxPerPass == 1);   // never two transactions in a pass: the loop is not held up
 
   if (fails == 0) printf("test_pump_dimmer: ALL OK\n");
   return fails ? 1 : 0;

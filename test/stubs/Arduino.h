@@ -45,12 +45,23 @@ struct SerialT {
   void println(const char *s) { out += s; out += "\n"; }
   int available() { return (int)in.size(); }
   int read() { if (in.empty()) return -1; const int c = (unsigned char)in[0]; in.erase(0, 1); return c; }
-  // Raw bytes (the frames of the pump dimmer on Serial1) are kept in out too
-  size_t write(const uint8_t *b, size_t n) { out.append((const char *)b, n); return n; }
-  void flush() {}
 };
 extern SerialT Serial;
-extern SerialT Serial1;   // the UART of the pump dimmer (test_pump_dimmer puts its answers in "in")
+
+// The pump dimmer behind src/platform/DimmerBus.h (its functions are in ArduinoStubs.cpp): the registers of a DimmerLink at 50 Hz. A
+// read answers the register that was asked at the read before, as the real module does. Tests change the fields.
+struct StubDimmer {
+  bool present = true;        // false: nothing is acknowledged (hung, no power)
+  bool mains = true;          // the mains is there: a reset calibrates
+  bool calibrated = true;     // false: started before the mains, 0 Hz and a level that always reads 100
+  bool garbage = false;       // every byte read is 255
+  int readLess = 0;           // the level reads back this much less (49 for 50)
+  unsigned failEvery = 0;     // one transaction out of this many is not acknowledged (0: none)
+  unsigned transactions = 0, levelWrites = 0, resets = 0;
+  uint8_t regs[256] = {0};
+  uint8_t asked = 0, askedBefore = 0;
+};
+extern StubDimmer stubDimmer;
 // The state of this stand-in (ArduinoStubs.cpp), driven by the tests
 extern unsigned long stubNow;   // what millis() returns
 extern int stubPins[32];        // the level written to each pin by digitalWrite(), read by digitalRead()

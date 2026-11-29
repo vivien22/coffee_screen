@@ -109,6 +109,10 @@ class ExtractionController {
     // finalState: EXTRACTION_FINISHED (stopped by the user) or EXTRACTION_ERROR.
     void stop(ExtractionState finalState);
 
+    // The pump dimmer stopped answering (drivers/PumpDimmer.h): an extraction that runs the pump ends at once in EXTRACTION_ERROR
+    // (reason END_DIMMER in the journal), the refill pump stops. Nothing happens when the pump is off.
+    void pumpFault();
+
     // Call on every loop pass (also updates the flow sensor): sequences the phases,
     // ends the extraction when targetVolumeMl is reached.
     void update(uint32_t now, uint16_t targetVolumeMl);

@@ -16,7 +16,7 @@ ENTRY = re.compile(
     r"\s*\|\s*(?P<dur>\d+) s\s*\|\s*in (?P<inn>[\d.]+) out (?P<out>[\d.]+) net (?P<net>-?[\d.]+) loss (?P<loss>[\d.]+) cup (?P<cup>\d+)"
     r"(?: cal (?P<cal>\d+))?\s*\|\s*delay (?P<delay>[\d.]+)\s*\|\s*(?P<t0>\d+) -> (?P<t1>\d+) C")
 CURVE = re.compile(r"CURVE #(?P<seq>\d+) (?P<step>\d+) ms (?P<count>\d+) \| in (?P<inn>[\d,]*) \| out (?P<out>[\d,]*)")
-REASONS = {"TARGET": "END_TARGET", "USER": "END_USER", "NO_WATER": "END_NO_WATER", "MAX_TIME": "END_MAX_TIME", "TIMER": "END_TIMER"}
+REASONS = {"TARGET": "END_TARGET", "USER": "END_USER", "NO_WATER": "END_NO_WATER", "MAX_TIME": "END_MAX_TIME", "TIMER": "END_TIMER", "DIMMER": "END_DIMMER"}
 PHASES = {"PRE": "EXTRACTION_PREINFUSION", "WAIT": "EXTRACTION_PREINFUSION_WAIT", "RUN": "EXTRACTION_RUNNING"}
 
 
