@@ -167,10 +167,11 @@ CJMCU-111 encoder, MAX31865 + PT100, PID heater, pump and 3-way valve relays, tw
   machine, nothing is saved across a reboot.
 
 ## The machine (what the code cannot tell)
-- Pump dimmer (2026-11-28): RobotDyn DimmerLink, wired on I2C (yellow TX/SDA wire on A4, blue RX/SCL on A5, VCC 5 V, GND), pump SSR
-  kept in series before it on L. Switched to I2C (address 0x50) from an ESP32; I2C reads must be done TWICE (a read returns the register
-  asked the time before). Its TX/RX labels confused the user: swap the wires first if it does not answer. Works (50 %, 80 %); 20 % not
-  heard. NOT used by the firmware yet (pump still on the SSR slots). Docs: "The pump dimmer" in docs/DOCUMENTATION.md.
+- Pump dimmer (2026-11-29): RobotDyn DimmerLink in UART on `Serial1` (yellow = TX of the module on D0 = RX of the Nano, blue = RX of
+  the module on D1, VCC 5 V, GND), 115200. Powered up without the mains on its L / N it is SILENT, and if the mains comes later it answers 0 Hz until a software reset (`02 58`): no relay before its L, the
+  pump cut-off goes between OUT and the pump (to validate). No USB print during an exchange (second byte lost). Its TX/RX labels
+  confused the user: check the crossing first if it does not answer. NOT used by the firmware yet (pump still on the SSR slots). Docs:
+  "The pump dimmer" in docs/DOCUMENTATION.md; check tool `tools/dimmer_uart.cpp`.
 - Ascaso Steel Uno Pro. The PT100 is screwed on the OUTSIDE of the boiler body (thermal paste), not in the water:
   the boiler answers with a delay of 10 s or more, which matters for the PID and the feedforward, and pre-infusion
   changes the disturbance. The probe reads about 5 °C above the water at the grouphead (`TEMPERATURE_OFFSET`); the

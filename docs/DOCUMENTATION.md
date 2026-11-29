@@ -618,7 +618,7 @@ before the target and learns the delay itself, see [The stop before the target](
 | 3-way valve relay | A3 |
 | Flow sensor In | A1 |
 | Flow sensor Out | A2 |
-| Pump dimmer (DimmerLink, I2C) | SDA A4, SCL A5 (wired, not used by the firmware yet: see below) |
+| Pump dimmer (DimmerLink, UART) | D0 = RX of the Nano, D1 = TX of the Nano (`Serial1`; wired, not used by the firmware yet: see below) |
 
 The TFT and the MAX31865 share the hardware SPI (SCK D13, MOSI D11, MISO D12), each with its own chip select.
 The pins are defined in `src/Config.h`.
@@ -626,12 +626,12 @@ The pins are defined in `src/Config.h`.
 **Board:** the **Arduino Nano R4** (RA4M1, 5 V I/O). The flow sensors need an external interrupt channel, and A0 has none. That
 is why the flow sensors are on A1 (In) and A2 (Out): A1 and A2 are interrupt channels 6 and 7 of the R4 (checked in the pin table
 of its core); the valve relay is on A3 (a plain output) and A0 is not used. The encoder (D2, D3) is on channels 0 and 1; keep A4
-free (it shares channel 1 with D3) and A5 (channel 2, shared with A3): as interrupt pins. They are the I2C bus (`Wire`, SDA A4, SCL A5)
-of the pump dimmer, which needs no interrupt.
+free (it shares channel 1 with D3) and A5 (channel 2, shared with A3) as interrupt pins. D0 / D1 are the hardware UART (`Serial1`) of
+the pump dimmer; the USB serial of the R4 is separate, so the dimmer does not disturb the upload or the journal.
 A GPIO of the R4 gives 8 mA at most: check the current of the display backlight (D9) and of the relay inputs, and use a
 transistor if they need more. (The Nano R3 version, with the same wiring, is on the `r3` branch.)
 
-### The pump dimmer (wired 2026-11-28, not used by the firmware yet)
+### The pump dimmer (wired 2026-11-28, in UART since 2026-11-29, not used by the firmware yet)
 
 A **RobotDyn DimmerLink** module (UART / I2C, 4 A: it has its own microcontroller, no zero-cross or PWM pin to drive) sets the power of
 the vibration pump (Olab Silent Green K09541, 35 W) by phase angle, 0 to 100 %. Reference: https://github.com/robotdyn-dimmer/DimmerLink.
@@ -639,39 +639,48 @@ the vibration pump (Olab Silent Green K09541, 35 W) by phase angle, 0 to 100 %. 
 **Mains side** (unplug the machine before touching it):
 
 ```
- Mains L --[fuse / thermostats as before]--> pump SSR (D4) --> dimmer L
-                                                               dimmer OUT --> pump (terminal 1)
- Mains N --+---------------------------------------------------> dimmer N
-           +----------------------------------------------------------------> pump (terminal 2)
+ Mains L --[fuse / thermostats as before]------------------------> dimmer L
+ Mains N --+------------------------------------------------------> dimmer N
+           |                                       dimmer OUT --> [pump cut-off, to be validated] --> pump (terminal 1)
+           +----------------------------------------------------------------------------------------> pump (terminal 2)
 ```
 
-- The pump SSR stays in series, on L BEFORE the dimmer: it cuts the pump whatever the dimmer does (a dimmer alone does not guarantee
-  that it is off). It switches at the zero crossings, so it must not be after the triac.
-- OUT is the phase cut by the triac; the other terminal of the pump goes straight to the mains N (N of the dimmer only feeds it and
-  gives it the zero crossings).
+- **The dimmer must see the mains when it powers up.** At start it measures the mains frequency on its L / N before it obeys any
+  command; started without mains, it stays SILENT (tested 2026-11-29: no answer at all, then answers once restarted with the mains
+  on). If the mains comes AFTER its 5 V, it starts to answer but gives a mains frequency of 0 Hz (not calibrated): a software reset
+  (`02 58`, no answer) with the mains on makes it calibrate, it then gives 50 Hz (tested 2026-11-29). So L / N are powered directly,
+  with no relay or SSR before them, and the firmware checks the frequency (`02 52`) before using the dimmer: no answer or 0 Hz, the
+  pump stays on its cut-off only, and a `02 58` is sent once the mains is there.
+- **The pump cut-off** (the pump SSR on D4, or a relay) goes between OUT and the pump: a dimmer alone does not guarantee that the
+  pump is off. Still to validate: an SSR that switches at the zero crossings may not turn on well on a phase-cut voltage (a relay
+  then).
+- OUT is the phase cut by the triac; the other terminal of the pump goes straight to the mains N.
 
-**Low-voltage side** (the colours of the author's build):
+**Low-voltage side** (the colours of the author's build), the hardware UART of the Nano R4, crossed:
 
 | Wire of the module | Role | Nano R4 |
 |---|---|---|
-| yellow (TX/SDA) | SDA | **A4** |
-| blue (RX/SCL) | SCL | **A5** |
-| VCC | power | **5 V** of the dedicated supply |
+| yellow | TX of the module | **D0** = RX of the Nano (`Serial1`) |
+| blue | RX of the module | **D1** = TX of the Nano |
+| VCC | power | **5 V** |
 | GND | ground | GND (common with the Nano) |
 
-- **5 V, not 3.3 V:** the pull-ups of the module go to its own VCC, and the inputs of the R4 are 5 V. The module already holds the
-  lines high (it has pull-ups); two 4.7 kΩ to 5 V make the bus stronger. Cable of 30 cm at most, away from the mains wires.
-- **The labels of the module are confusing:** the wire that the author first took for its RX is its TX. Every test failed until the
-  two wires were swapped. If the module does not answer, swap them first.
-- **The module ships in UART mode** (115200 baud 8N1, commands `02` + code: `02 52` gives the mains frequency, answered `00 32`).
-  It was switched to I2C once (UART frame `02 5B`), from an ESP32; it keeps the mode, its UART is then off. I2C address **0x50**,
-  100 kHz.
-- **Its I2C reads answer the register asked by the PREVIOUS read**, whatever the wait (10 and 50 ms tried): write the register
-  address and read twice, keep the second value. Registers: 0x00 status (bit 0 ready), 0x02 error, 0x03 version, 0x10 level (0 to
-  100 %, written in one transaction: register then value), 0x11 curve (0 linear), 0x20 mains frequency. Measured on 2026-11-28: status
-  0x01, version 1, 50 Hz; 50 % reads back 49 %.
-- Tested on the machine: 50 % for 2 s then 0 % in UART and in I2C, and 80 / 50 / 20 / 0 % for 2 s each: the pump runs; at 20 % it was
-  not heard. The level where the vibration pump starts to pump is to be measured (with the In sensor).
+- **115200 baud 8N1.** Commands `02` + code: `02 52` mains frequency (answer `00 32` = 50 Hz, `00 31` = 49 Hz), `02 47 00` level
+  (answer `00` + level), `02 53 00 L` sets the level L (0 to 100 %, answer `00`), `02 43 00 T` curve (0 linear), `02 58` reset.
+  Error answers: `F9` syntax, `FC` not ready, `FD` index, `FE` parameter.
+- **No print on the USB serial during an exchange:** measured on 2026-11-29, 100 / 100 complete answers when nothing is printed while
+  the answer arrives, 89 / 100 when it is (the second byte is lost). Check the length and the `00`, ask again otherwise.
+- **5 V, not 3.3 V:** the I/O of the R4 are 5 V. No pull-up needed in UART (each line is driven by a TX); a 10 kΩ from the blue wire to
+  5 V keeps the input of the module at 1 while the Nano starts or is flashed.
+- **The labels are confusing:** if the module does not answer, check the crossing first (TX of one on RX of the other). A module
+  without its 5 V pulls its lines to 0.
+- **The mode is kept** in the EEPROM of the module, also after a power cut. It ships in UART; it can be switched to I2C (UART frame
+  `02 5B`, address 0x50) and back (I2C register 0x01 = 0x03). In I2C it needed 10 kΩ pull-ups to 5 V on SDA and SCL (no pull-up on
+  its SCL), and each read returned the register asked the time before (read twice): UART was kept.
+- **Check tool:** `tools/dimmer_uart.cpp` (`pio run -e dimmer_uart -t upload`, then a serial monitor at 115200), read only: the state
+  of the lines, then frequency and level every 200 ms with the count of complete answers. Flash the machine again afterwards.
+- Tested on the machine (2026-11-28, from an ESP32): 50 % for 2 s then 0 %, and 80 / 50 / 20 / 0 % for 2 s each: the pump runs; at
+  20 % it was not heard. The level where the vibration pump starts to pump is to be measured (with the In sensor).
 
 **Parts:** Arduino Nano R4, GC9A01 round display, CJMCU-111 encoder, MAX31865 board with a PT100, three relays
 (pump, heater, valve; solid state relays in the author's build: a DC-DC one for the pump, an AC one for the heater and one for the
