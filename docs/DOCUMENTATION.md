@@ -683,6 +683,8 @@ the vibration pump (Olab Silent Green K09541, 35 W) by phase angle, 0 to 100 %. 
   and the level in turn: a module that lost its level (it restarted) gets it again, a module that answers 0 Hz (the mains came after
   its 5 V) is reset (`02 58`, at most every 10 s, nothing sent for 3 s after). A dimmer that does not answer runs nothing: the
   extraction then stops on its no-flow safety (no water error). Constants `DIMMER_*` and `PUMP_LEVEL_FULL` in `Config.h`.
+- **State while the machine runs:** the letter `d` on the USB serial line (115200) answers one line, e.g.
+  `DIMMER ready 1 | 50 Hz 420 ms ago | level 100 % asked 100 % | exchanges 5310 lost 12 | resets 0` (level -1: not confirmed yet).
 - **Check tool:** `tools/dimmer_uart.cpp` (`pio run -e dimmer_uart -t upload`, then a serial monitor at 115200), read only: the state
   of the lines, then frequency and level every 200 ms with the count of complete answers. Flash the machine again afterwards.
 - Tested on the machine (2026-11-28, from an ESP32): 50 % for 2 s then 0 %, and 80 / 50 / 20 / 0 % for 2 s each: the pump runs; at

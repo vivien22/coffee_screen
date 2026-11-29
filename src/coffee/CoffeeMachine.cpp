@@ -82,6 +82,9 @@ void CoffeeMachine::update() {
   }
   dimmer_.setLevel(extraction_.pumpLevel());   // the extraction switches the SSR, the dimmer gets the level (drivers/PumpDimmer.h)
   dimmer_.update(now);
+  if (console_.dimmerAsked()) {
+    dimmer_.printStatus(now);   // the command d of the serial console
+  }
 #if STEAM_TIMEOUT_MINUTES > 0
   if (steaming_ && (uint32_t)(now - lastActivityAt_) >= STEAM_TIMEOUT_MINUTES * 60000UL) {
     leaveSteaming(false);   // forgotten: back to the brewing, without refill (nobody is there)

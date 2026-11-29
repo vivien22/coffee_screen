@@ -29,6 +29,7 @@ class PumpDimmer {
     void update(uint32_t now);
 
     bool ready(uint32_t now) const;
+    void printStatus(uint32_t now) const;   // the line of the command d of the serial console (SerialConsole.h)
     uint8_t frequency() const { return frequency_; }   // the last frequency read (Hz), 0 before any
     int16_t level() const { return applied_; }         // the level confirmed by the module (%), -1 if not known
 
@@ -54,4 +55,7 @@ class PumpDimmer {
     bool checkLevel_ = false;       // the next read is the level (else the frequency)
     bool resetDone_ = false;
     uint32_t resetAt_ = 0;
+    uint32_t exchanges_ = 0;        // frames sent that wait for an answer
+    uint32_t lost_ = 0;             // of them, answers lost, short or wrong
+    uint16_t resets_ = 0;           // resets sent (0 Hz)
 };

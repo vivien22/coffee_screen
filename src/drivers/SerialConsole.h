@@ -8,6 +8,9 @@
     p   prints one line of the performance trace (drivers/Perf.h): the longest pass of the loop, the longest drawing and the data flash
         block operations since the last p, e.g. "PERF loop max 12.3 ms | screen max 9.8 ms | flash 3 ops max 45.1 ms", then starts it again
 
+    d   prints one line of the state of the pump dimmer (drivers/PumpDimmer.h), e.g. "DIMMER ready 1 | 50 Hz 420 ms ago | level 100 %
+        asked 100 % | exchanges 5310 lost 12 | resets 0"; the console only notes the letter (dimmerAsked()), the machine prints it
+
   Reading never writes anything. Use tools/journal_view.py --port COM<n> for the charts.
 */
 
@@ -23,7 +26,13 @@ class SerialConsole {
     // Call on every loop pass: answers the commands received since the last pass.
     void update(const Journal &journal);
 
+    // True once after the letter d was received
+    bool dimmerAsked() { const bool asked = dimmerAsked_; dimmerAsked_ = false; return asked; }
+
     // Prints one curve line ("CURVE #12 500 ms 84 | in 0,5,14,20 | out 0,0,0,2", see JournalFormat.h), piece by piece: no line buffer.
     // update() calls it for each curve of the journal; it is public because the journal never gives back an empty curve (the test uses it).
     static void printCurve(uint8_t sequence, uint16_t count, const uint8_t *samples);
+
+  private:
+    bool dimmerAsked_ = false;
 };

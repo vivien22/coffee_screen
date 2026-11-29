@@ -69,6 +69,8 @@ void SerialConsole::update(const Journal &journal) {
       char line[100];
       perfTakeLine(line, sizeof(line));   // the maxima start again from here
       Serial.println((const char *)line);
+    } else if (command == 'd' || command == 'D') {
+      dimmerAsked_ = true;
     }
     // any other character (a newline after the letter, noise) is ignored
   }

@@ -23,6 +23,9 @@ void PumpDimmer::send(Exchange exchange, const uint8_t *frame, uint8_t length, u
     Serial1.read();   // what is left of an answer that came late
   }
   Serial1.write(frame, length);
+  if (answerLength > 0) {
+    exchanges_++;
+  }
   exchange_ = exchange;
   answerLength_ = answerLength;
   received_ = 0;
@@ -50,6 +53,7 @@ void PumpDimmer::finish(uint32_t now) {
           send(EXCHANGE_RESET, RESET, sizeof RESET, 0, now);
           resetDone_ = true;
           resetAt_ = now;
+          resets_++;
           applied_ = -1;   // it restarts at 0 %
           quietUntil_ = now + DIMMER_RESET_WAIT_MS;
           exchange_ = EXCHANGE_NONE;
@@ -67,8 +71,35 @@ void PumpDimmer::finish(uint32_t now) {
   }
   exchange_ = EXCHANGE_NONE;
   if (!ok) {
+    lost_++;
     quietUntil_ = now + DIMMER_RETRY_MS;
   }
+}
+
+void PumpDimmer::printStatus(uint32_t now) const {
+  Serial.print("DIMMER ready ");
+  Serial.print((int)ready(now));
+  Serial.print(" | ");
+  Serial.print((int)frequency_);
+  Serial.print(" Hz");
+  if (frequencyGood_) {
+    Serial.print(" ");
+    Serial.print((unsigned long)(now - frequencyAt_));
+    Serial.print(" ms ago");
+  } else {
+    Serial.print(" (never good)");
+  }
+  Serial.print(" | level ");
+  Serial.print((int)applied_);
+  Serial.print(" % asked ");
+  Serial.print((int)target_);
+  Serial.print(" % | exchanges ");
+  Serial.print((unsigned long)exchanges_);
+  Serial.print(" lost ");
+  Serial.print((unsigned long)lost_);
+  Serial.print(" | resets ");
+  Serial.print((int)resets_);
+  Serial.println("");
 }
 
 void PumpDimmer::update(uint32_t now) {
