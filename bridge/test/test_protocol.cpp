@@ -133,6 +133,11 @@ int main() {
   CHECK(isDotName("TIMEMORE_Dot") && isDotName("TIMEMORE_Dot_1A2B") && isDotName("timemore_dot") && isDotName("TES017") && isDotName("my tes017 scale"));
   CHECK(!isDotName("Timemore Scale") && !isDotName("") && !isDotName(nullptr) && !isDotName("Dot") && !isDotName("XTIMEMORE_Dot"));
 
+  // 7. the name of the Basic 3 (same protocol; the rule of Beanconqueror)
+  CHECK(isBasic3Name("Basic3 Link") && isBasic3Name("BASIC3") && isBasic3Name("Timemore Basic 3") && isBasic3Name("basic 3 link") &&
+        isBasic3Name("TIMEMORE basic"));
+  CHECK(!isBasic3Name("TIMEMORE_Dot") && !isBasic3Name("Basic") && !isBasic3Name("") && !isBasic3Name(nullptr) && !isBasic3Name("Timemore Scale"));
+
   printf(fails ? "%d FAIL\n" : "ALL OK\n", fails);
   return fails != 0;
 }

@@ -154,4 +154,12 @@ bool isDotName(const char *name) {
   return containsLower(name, "timemore_dot", true) || containsLower(name, "tes017", false);
 }
 
+bool isBasic3Name(const char *name) {
+  if (name == nullptr) {
+    return false;
+  }
+  return containsLower(name, "basic3", false) || containsLower(name, "basic 3", false) ||
+         (containsLower(name, "timemore", false) && containsLower(name, "basic", false));
+}
+
 }  // namespace timemore_dot

@@ -22,8 +22,13 @@
       0x01  weight: int32 in tenths of g, flow: int16 in tenths of g/s, timer: uint16 in seconds, then one flags byte
       0x05  battery: a percentage (second payload byte, or the first one if there is only one)
 
-  References: Timemore "Black Mirror SCALE BLE Protocol" v1.0.3 (open-scale-protocol), the Decaid plugin for the Dot, and the Dot
-  driver of esp-arduino-ble-scales as used by GaggiMate (MIT). See README.md.
+  The same frames are used by the Basic 3 (TES016): the Beanconqueror app drives it, and the Dot, with the same code (same service FFF0,
+  same characteristics, same frames, same CRC); isBasic3Name() recognises the name it advertises. The older "Timemore Scale" has another
+  protocol (see README.md, "Other Timemore scales"): it is not handled here.
+
+  References: Timemore "Black Mirror SCALE BLE Protocol" v1.0.3 (open-scale-protocol), the Decaid plugin for the Dot, the Dot
+  driver of esp-arduino-ble-scales as used by GaggiMate (MIT), and the Dot / Basic 3 drivers of Beanconqueror (GPL-3.0: read, not copied).
+  See README.md.
 */
 
 #pragma once
@@ -112,5 +117,9 @@ bool decodeBattery(const Frame &frame, uint8_t &percent);
 
 // The name that the Dot advertises: "TIMEMORE_Dot..." (any case), or the model code "TES017" somewhere in it
 bool isDotName(const char *name);
+
+// The name of the Basic 3 (TES016): contains "basic3" or "basic 3", or "timemore" and "basic" (the rule of Beanconqueror). Same protocol as the
+// Dot; the library does not connect to it by itself (give its address to begin()).
+bool isBasic3Name(const char *name);
 
 }  // namespace timemore_dot

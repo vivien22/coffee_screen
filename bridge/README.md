@@ -166,6 +166,23 @@ It never tares by itself.
 The flags byte (byte 8 of the weight report) is passed on as it is: a reference driver calls it an overload flag, nobody has
 confirmed it, so it is not interpreted.
 
+### Other Timemore scales
+
+The Beanconqueror app (GPL-3.0, `src/classes/devices/`) has three Timemore drivers. Two of them are this protocol; the third is another one:
+
+| Scale | Service / characteristics | Protocol |
+|---|---|---|
+| Dot (TES017), Basic 3 (TES016) | `FFF0`: `FFF1` notifications, `FFF2` commands (write without response) | the frames above: the two drivers are the same code, they only differ by the name they look for |
+| "Timemore Scale" (older, name contains `timemore scale`) | `181D`, notifications on `2A9D`, commands on `553F4E49-BF21-4468-9C6C-0E4FB5B17697` (write with response) | no frames: tare = `00`, timer start / stop / reset = `08` / `09` / `0A`; the notification holds **two weights**, int16 little-endian in tenths of g at bytes 1 to 2 and at bytes 5 to 6 |
+
+What Beanconqueror does at connect (Dot): on Android it asks for an **MTU of 247** (a failure is ignored), subscribes to `FFF1`, waits 500 ms,
+sends "gram", waits 200 ms, sends "standard mode". That is what this library does too (the same pauses), except for the MTU request: a
+frame is 15 bytes, so the default MTU is enough, but a notification may carry several frames and Beanconqueror's parser expects that (so does
+`FrameParser`). `NimBLEDevice::setMTU(247)` before connecting would do the same here; it is not done, to keep what is sent to the scale as it
+was tested. Beanconqueror reads only the weight (and the battery from byte 2 of a `05` report); it ignores the flow, the timer and the
+flags byte (no more information there about its meaning), and it never asks for the battery, never powers the scale off and does no explicit
+bonding (nothing in its code: on Android the pairing may happen by itself when the scale asks for an encrypted link, which an ESP32 client has to do on purpose, as here).
+
 ## Troubleshooting
 
 - **Nothing is found**: the scale must be on and not connected to a phone (a Dot talks to one device at a time). Close the app on
@@ -175,8 +192,9 @@ confirmed it, so it is not interpreted.
 - **It connects but no weight comes**: the link is probably not encrypted. Look at the log; tell me what it says.
 - **No serial output**: the serial line is the native USB of the chip. Open the monitor (or the viewer) after the board has restarted;
   in the monitor, DTR and RTS are not toggled (`monitor_dtr = 0`, `monitor_rts = 0`), which would reset the chip.
-- **The Basic 3.0 Link** (TES016) is reported by others to use the same protocol; it advertises `Basic3 Link`. Not tested here: give
-  its address to `begin()` to try.
+- **The Basic 3 Link** (TES016) uses the same protocol: the Beanconqueror app drives it with exactly the same code as the Dot (same service,
+  same frames, same CRC), which confirms the reports of others. It advertises `Basic3 Link`. Not tested here: give its address to `begin()`
+  to try (`isBasic3Name()` recognises its name, the library does not connect to it by itself).
 
 ## Tests
 
@@ -202,7 +220,8 @@ test/                                       the host test
 
 The protocol is the one of Timemore's published *Black Mirror SCALE BLE Protocol* (v1.0.3,
 [open-scale-protocol](https://github.com/TIMEMORE-COFFEE/open-scale-protocol/)), as used for the Dot by the
-[Decaid plugin](https://github.com/Sofronio/decaid-timemore-dot) and by the Dot driver of
+[Decaid plugin](https://github.com/Sofronio/decaid-timemore-dot), by the Dot and Basic 3 drivers of
+[Beanconqueror](https://github.com/graphefruit/Beanconqueror) (read to compare, nothing copied: it is GPL-3.0) and by the Dot driver of
 [esp-arduino-ble-scales](https://github.com/gaggimate/esp-arduino-ble-scales) as used by
 [GaggiMate](https://github.com/gaggimate/gaggimate). The Bluetooth client follows the structure of that driver (MIT licence,
 Copyright (c) 2023 kstam); the library here is written for the Dot only, without the plugin registry of that project.
