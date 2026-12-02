@@ -2,7 +2,7 @@
   "id": "current_auto",
   "label": "Ascaso AUTO (firmware actuel)",
   "type": "pro",
-  "description": "Extraction AUTO telle que le firmware actuel la fait : pré-infusion par volume, attente, extraction jusqu'au volume cible, puis rinçage avec un appui.",
+  "description": "Extraction AUTO telle que le firmware actuel la fait : pré-infusion par volume, attente, puis extraction jusqu'au volume cible. Pas de rinçage (il sera implémenté autrement).",
   "temperature": 93,
   "utility": false,
   "phases": [
@@ -12,10 +12,18 @@
       "valve": 1,
       "duration": 30,
       "temperature": 0,
-      "transition": { "type": "instant", "duration": 0, "adaptive": false },
+      "transition": {
+        "type": "instant",
+        "duration": 0,
+        "adaptive": false
+      },
       "pump": 80,
       "targets": [
-        { "type": "pumped", "operator": "gte", "value": 10 }
+        {
+          "type": "pumped",
+          "operator": "gte",
+          "value": 10
+        }
       ],
       "_source": "ExtractionController.cpp PREINFUSION : pompe PUMP_LEVEL_PREINFUSION (80 %), fin au volume de pré-infusion (preinfusionMl, défaut 10 ml, max 50) ou au timeout PREINFUSION_TIMEOUT_MS (30 s)",
       "_note": "Le volume compté est In - Out (eau entrée dans la chaudière moins eau de l'OPV), pas le volume dans la tasse. Le type 'pumped' est le plus proche."
@@ -26,7 +34,11 @@
       "valve": 1,
       "duration": 5,
       "temperature": 0,
-      "transition": { "type": "instant", "duration": 0, "adaptive": false },
+      "transition": {
+        "type": "instant",
+        "duration": 0,
+        "adaptive": false
+      },
       "pump": 0,
       "_source": "ExtractionController.cpp PREINFUSION_WAIT : pompe arrêtée, vanne ouverte (pression maintenue), durée = wait (défaut 5 s, max 9 s). Ignorée si la durée est 0.",
       "_note": "Phase sautée si la pré-infusion est 0 ml ou si l'attente est 0 s."
@@ -37,35 +49,21 @@
       "valve": 1,
       "duration": 120,
       "temperature": 0,
-      "transition": { "type": "instant", "duration": 0, "adaptive": false },
+      "transition": {
+        "type": "instant",
+        "duration": 0,
+        "adaptive": false
+      },
       "pump": 100,
       "targets": [
-        { "type": "volumetric", "operator": "gte", "value": 40 }
+        {
+          "type": "volumetric",
+          "operator": "gte",
+          "value": 40
+        }
       ],
       "_source": "ExtractionController.cpp RUNNING : pompe PUMP_LEVEL_FULL (100 %), vanne ouverte, fin quand volume_tasse + anticipation >= cible (anticipation = délai d'arrêt x débit, STOP_DELAY). Sécurité DURATION_MAX = 120 s (END_MAX_TIME, erreur).",
       "_note": "Avec une limite de débit (flowLimit, 0.5 à 8.0 ml/s) la pompe n'est pas à 100 % mais réglée en boucle sur le débit In : on écrirait alors pump: {target:'flow', flow: <limite>, pressure: 0}. Le volume cible est la tasse estimée (In - Out - perte), pas une pesée : le type 'volumetric' est le plus proche, sans balance."
-    },
-    {
-      "name": "Attente du rinçage",
-      "phase": "brew",
-      "valve": 0,
-      "duration": 0,
-      "temperature": 0,
-      "transition": { "type": "instant", "duration": 0, "adaptive": false },
-      "pump": 0,
-      "_source": "ExtractionController.cpp FLUSH_WAIT : pompe arrêtée, vanne FERMÉE, attend un appui court (startFlush). Pas de durée.",
-      "_note": "Le format n'a pas d'étape 'attendre un appui utilisateur' : duration 0 est ici un signal (attendre), pas une durée. À décider dans la machine d'état."
-    },
-    {
-      "name": "Rinçage",
-      "phase": "brew",
-      "valve": 1,
-      "duration": 5,
-      "temperature": 0,
-      "transition": { "type": "instant", "duration": 0, "adaptive": false },
-      "pump": 100,
-      "_source": "ExtractionController.cpp FLUSHING : pompe pleine, vanne ouverte, durée = flush (défaut 5 s, max 9 s). Ignoré si flush = 0.",
-      "_note": "Le volume et la durée de l'extraction ne changent pas pendant le rinçage."
     }
   ],
   "_manual": {
@@ -81,18 +79,16 @@
     "Panne du dimmer : END_DIMMER, arrêt immédiat en erreur.",
     "Durée max : DURATION_MAX = 120 s, arrêt en erreur (END_MAX_TIME)."
   ],
-  "_settings": {
-    "preinfusionMl": "0 a 50 (défaut 10). 0 = pas de pré-infusion ni d'attente",
-    "waitSeconds": "0 a 9 (défaut 5). 0 = pas d'attente",
-    "flushSeconds": "0 a 9 (défaut 5). 0 = pas de rinçage",
-    "targetVolumeMl": "0 a 99 (défaut 40)",
-    "flowLimit": "0 (aucune) ou 0.5 a 8.0 ml/s",
-    "manualSeconds": "0 a 99 (défaut 0)"
-  },
   "_not_expressible": [
     "Arrêt anticipé de la pompe avant la cible (StopDelay, appris sur les extractions).",
     "Perte de volume (loss) soustraite du volume de tasse, corrigée par CAL.",
-    "Pompe en boucle sur le débit (flowLimit) : seulement en note ci-dessus.",
-    "Attente d'un appui utilisateur entre l'extraction et le rinçage (FLUSH_WAIT)."
-  ]
+    "Pompe en boucle sur le débit (flowLimit) : seulement en note dans la phase Extraction."
+  ],
+  "_settings": {
+    "preinfusionMl": "0 a 50 (défaut 10). 0 = pas de pré-infusion ni d'attente",
+    "waitSeconds": "0 a 9 (défaut 5). 0 = pas d'attente",
+    "targetVolumeMl": "0 a 99 (défaut 40)",
+    "flowLimit": "0 (aucune) ou 0.5 a 8.0 ml/s",
+    "manualSeconds": "0 a 99 (défaut 0)"
+  }
 }
