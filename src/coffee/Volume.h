@@ -1,9 +1,9 @@
 /*
-  VolumeSource: where the volume of the extraction comes from. The sequencer of the extraction asks it
+  Volume: where the volume of the extraction comes from. The sequencer of the extraction asks it
   "how much is in the cup?" and "has the target been reached?" and never looks at the flow sensors itself.
 
   Two implementations are planned (see docs/profiles/ARCHITECTURE.md):
-    - FlowEstimateVolume: (In - Out) - loss, from the flow sensors (the current firmware, no scale).
+    - FlowVolume: (In - Out) - loss, from the flow sensors (the current firmware, no scale).
     - ScaleVolume: the weight of a Bluetooth scale (the GaggiMate "volumetric" target).
   The machine chooses one at the start of an extraction: the scale when one is connected.
 
@@ -14,15 +14,15 @@
 #pragma once
 #include <stdint.h>
 
-class VolumeSource {
+class Volume {
   public:
-    virtual ~VolumeSource() {}
+    virtual ~Volume() {}
 
     // A new extraction begins: forget the previous volumes, restart the counters.
     virtual void begin(uint32_t now) = 0;
 
     // Called on every pass of the loop. pumpRunning: the pump is on in the current phase.
-    // flowLimited: the flow limit applies (the stop delay is then not learned: see FlowEstimateVolume).
+    // flowLimited: the flow limit applies (the stop delay is then not learned: see FlowVolume).
     virtual void update(uint32_t now, bool pumpRunning, bool flowLimited) = 0;
 
     // Volume in the cup (ml, or grams for a scale), rounded, never below 0.

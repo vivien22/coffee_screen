@@ -12,13 +12,13 @@ ShotSequencer            machine d'état : pré-infusion, attente, extraction. L
    │            │
    │            └──> PumpOutput    niveau du dimmer (ou consigne de débit via FlowLimit), SSR, vanne
    │
-VolumeSource (interface) "combien dans la tasse ?", "la cible est-elle atteinte ?", "délai d'arrêt"
-   ├── FlowEstimateVolume   In - Out - perte, OutEstimate, StopDelay appris   (aujourd'hui, sans balance)
+Volume (interface) "combien dans la tasse ?", "la cible est-elle atteinte ?", "délai d'arrêt"
+   ├── FlowVolume   In - Out - perte, OutEstimate, StopDelay appris   (aujourd'hui, sans balance)
    └── ScaleVolume          poids de la balance Bluetooth, brewDelay appris   (plus tard)
 ```
 
 Le choix de la source se fait au démarrage d'une extraction : `ScaleVolume` si une balance est connectée,
-sinon `FlowEstimateVolume`. Le profil ne change pas : sa cible `volumetric` s'applique à la source choisie.
+sinon `FlowVolume`. Le profil ne change pas : sa cible `volumetric` s'applique à la source choisie.
 
 ## Délai d'arrêt : l'analogie GaggiMate
 
@@ -38,18 +38,18 @@ sans balance, sur In. Un seul délai partagé mélangerait les deux. Le délai r
 Dans le format, c'est `pump: {target: "flow", flow: <limite>, pressure: 0}` sur la phase d'extraction
 (voir `current_auto_flowlimit.json`). Le séquenceur ne règle pas la pompe lui-même : il donne le niveau
 calculé par `FlowLimit` à `PumpOutput`. Quand la limite s'applique, il prévient la source (`flowLimited = true`),
-et `FlowEstimateVolume` n'apprend pas son délai, comme le fait `ExtractionController::finish()` aujourd'hui.
+et `FlowVolume` n'apprend pas son délai, comme le fait `ExtractionController::finish()` aujourd'hui.
 
 ## Ce qui reste hors format
 
 - Le rinçage : traité autrement, hors de ce profil.
-- La perte (`loss`) et la correction CAL : propres à `FlowEstimateVolume`.
+- La perte (`loss`) et la correction CAL : propres à `FlowVolume`.
 - Le délai d'arrêt et son apprentissage : propres à chaque source.
 
 ## Ordre de migration (un commit par étape, sur la branche `gaggimate-format`)
 
-1. Interfaces `VolumeSource` (fait : `src/coffee/VolumeSource.h`) et table de phases en C++ (pas encore).
-2. `FlowEstimateVolume` : enveloppe le code actuel de `ExtractionController` (volume, `StopDelay`, `OutEstimate`),
+1. Interfaces `Volume` (fait : `src/coffee/Volume.h`) et table de phases en C++ (pas encore).
+2. `FlowVolume` : enveloppe le code actuel de `ExtractionController` (volume, `StopDelay`, `OutEstimate`),
    sans changer le comportement. Les tests existants doivent passer tels quels.
 3. `ShotSequencer` : lit la table de phases et remplace la logique de phases de `ExtractionController`.
 4. `ScaleVolume` et le choix automatique au démarrage.
