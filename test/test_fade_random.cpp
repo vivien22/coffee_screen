@@ -23,7 +23,6 @@ static Settings settings() {
   s.preinfusion = 10;
   s.preinfusionWait = 5;
   s.flush = 5;
-  s.manualSeconds = 0;
   s.flowLimit = 0;
   s.loss = DEFAULT_LOSS_ML;
   s.manual = false;

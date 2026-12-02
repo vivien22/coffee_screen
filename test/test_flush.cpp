@@ -104,16 +104,10 @@ int main(){
     calls.clear(); s2.update(4+6000); CHECK(calls.empty());
   }
   // ---- mode: AUTO by default (blank EEPROM, or EEPROM written before the mode existed), saved at each change
-  memset(EEPROM.mem,0xFF,64); { SettingsStore m; s=m.load(); CHECK(!s.manual && EEPROM.mem[8]==0);
-    SAVE(m,manual,true); s=m.load(); CHECK(s.manual && EEPROM.mem[8]==1);
-    SAVE(m,manual,false); s=m.load(); CHECK(!s.manual);
-    EEPROM.mem[8]=0xFF; s=m.load(); CHECK(!s.manual && s.volume==profileVolumeMl());     // old layout: the byte was never written
-    SAVE(m,manual,true); SAVE(m,volume,33); s=m.load(); CHECK(s.manual && s.volume==33); }
-  // ---- MANUAL time: 0 by default (blank EEPROM, or a value out of range), saved on its own
-  memset(EEPROM.mem,0xFF,64); { SettingsStore m; s=m.load(); CHECK(s.manualSeconds==0 && EEPROM.mem[9]==0);
-    SAVE(m,manualSeconds,30); s=m.load(); CHECK(s.manualSeconds==30 && EEPROM.mem[9]==30);
-    EEPROM.mem[9]=200; s=m.load(); CHECK(s.manualSeconds==0);
-    EEPROM.mem[9]=MANUAL_MAX_SECONDS; s=m.load(); CHECK(s.manualSeconds==MANUAL_MAX_SECONDS); }
+  // the mode is never saved: its two bytes are written as 0, whatever was left there is not used
+  memset(EEPROM.mem,0xFF,64); { SettingsStore m; s=m.load(); CHECK(!s.manual && EEPROM.mem[8]==0 && EEPROM.mem[9]==0);
+    SAVE(m,manual,true); SAVE(m,volume,33); s=m.load(); CHECK(!s.manual && EEPROM.mem[8]==0 && s.volume==33);
+    EEPROM.mem[8]=1; EEPROM.mem[9]=30; s=m.load(); CHECK(!s.manual && s.volume==33); }
   printf(fails?"%d FAIL\n":"ALL OK\n",fails);
   return fails!=0;
 }

@@ -80,8 +80,6 @@ uint16_t profileWaitSeconds() {
   return 0;
 }
 
-ShotProfile makeManualProfile(uint16_t seconds) {
-  ShotProfile profile = PROFILE_MANUAL;
-  profile.phases[0].durationSeconds = seconds;
-  return profile;
+ShotProfile makeManualProfile() {
+  return PROFILE_MANUAL;
 }

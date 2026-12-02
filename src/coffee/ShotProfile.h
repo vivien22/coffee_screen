@@ -98,5 +98,5 @@ uint16_t profileVolumeMl();
 uint16_t profilePreinfusionMl();
 uint16_t profileWaitSeconds();
 
-// The MANUAL profile: one phase, the pump runs until a push, or until seconds have passed if seconds > 0
-ShotProfile makeManualProfile(uint16_t seconds);
+// The MANUAL profile: one phase, the pump runs until a push
+ShotProfile makeManualProfile();

@@ -8,13 +8,9 @@ void ParameterEditor::begin(const Settings &settings) {
   active_ = PARAMETER_VOLUME;
 }
 
-// The parameters that exist in the current mode: the pre-infusion, the limit, the wait and the flush are AUTO only; the MANUAL time
-// is MANUAL only; CAL only after an extraction.
+// CAL is only in the cycle after an extraction
 bool ParameterEditor::available(ActiveParameter parameter) const {
-  if (settings_.manual) {
-    return parameter == PARAMETER_VOLUME || parameter == PARAMETER_MANUAL_TIME || parameter == PARAMETER_TEMPERATURE;
-  }
-  return parameter != PARAMETER_MANUAL_TIME && (parameter != PARAMETER_CALIBRATION || calibrationAvailable_);
+  return parameter != PARAMETER_CALIBRATION || calibrationAvailable_;
 }
 
 ActiveParameter ParameterEditor::next() const {
@@ -38,7 +34,6 @@ bool ParameterEditor::adjust(int16_t delta, bool steaming) {
     case PARAMETER_FLOW_LIMIT:       value = &settings_.flowLimit;       maxValue = FLOW_LIMIT_MAX_TENTHS;         break;
     case PARAMETER_PREINFUSION_WAIT: value = &settings_.preinfusionWait; maxValue = PREINFUSION_WAIT_MAX_SECONDS;  break;
     case PARAMETER_FLUSH:            value = &settings_.flush;           maxValue = FLUSH_MAX_SECONDS;             break;
-    case PARAMETER_MANUAL_TIME:      value = &settings_.manualSeconds;   maxValue = MANUAL_MAX_SECONDS;            break;
     case PARAMETER_CALIBRATION:      value = &calibrationValue_;         maxValue = VOLUME_MAX;                    break;
     default:
       value = steaming ? &settings_.steamingTemperature : &settings_.temperature;

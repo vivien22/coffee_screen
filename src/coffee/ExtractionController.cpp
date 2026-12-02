@@ -11,7 +11,7 @@
 //   PREINFUSION        on    open   its volume (or 30 s)         PREINFUSION_WAIT (RUNNING if the wait is 0)
 //   PREINFUSION_WAIT   off   open   the wait time                RUNNING
 //   RUNNING            on    open   the target volume            finish(): FLUSH_WAIT or FINISHED
-//   MANUAL             on    open   the MANUAL time (0 = never)  FINISHED
+//   MANUAL             on    open   a push                       FINISHED
 //   FLUSH_WAIT         off   closed startFlush() (a push)        FLUSHING          (not in the profile)
 //   FLUSHING           on    open   the flush time               FINISHED          (not in the profile)
 //
@@ -132,17 +132,6 @@ void ExtractionController::startProfile(uint32_t pressTime, const ShotProfile &p
   profile_ = profile;
 
   // The phase timers start now (the pump really starts now), not at the push time.
-  enterProfilePhase(0, millis());
-}
-
-// MANUAL extraction: the pump runs until a push, or until seconds have passed if seconds is not 0.
-void ExtractionController::startManual(uint32_t pressTime, uint16_t seconds) {
-  if (!beginExtraction_(pressTime)) {
-    return;
-  }
-
-  manual_ = true;
-  profile_ = makeManualProfile(seconds);
   enterProfilePhase(0, millis());
 }
 
@@ -357,7 +346,7 @@ void ExtractionController::update(uint32_t now, uint16_t targetVolumeMl) {
       enterProfilePhase(phaseIndex_ + 1, now);   // the next phase of the profile
       flags = flagsOf(state_);
     } else {
-      // The last phase: the MANUAL time, or the end of the flush
+      // The last phase ended by its duration: the end of the flush
       endedBy(END_TIMER);
       stop(EXTRACTION_FINISHED);
       return;
@@ -457,14 +446,14 @@ void ExtractionController::settle(uint32_t now) {
   settled_ = true;
 }
 
-bool ExtractionController::switchToManual(uint32_t now, uint16_t seconds) {
+bool ExtractionController::switchToManual(uint32_t now) {
   if (manual_ || (state_ != EXTRACTION_PREINFUSION && state_ != EXTRACTION_RUNNING)) {
     return false;
   }
   manual_ = true;
-  profile_ = makeManualProfile(seconds);
+  profile_ = makeManualProfile();
   enterProfilePhase(0, now);   // the pump stays on (it is set on again), the valve stays open
-  phaseStartedAt_ = startedAt_;         // the MANUAL time counts from the push, as the duration
+  phaseStartedAt_ = startedAt_;         // the phase counts from the push, as the duration
   DEBUG_PRINTLN(F("Switched to MANUAL"));
   return true;
 }

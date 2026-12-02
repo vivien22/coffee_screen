@@ -29,7 +29,7 @@
       RUNNING            ON     open                      target volume (in the cup) reached
       FLUSH_WAIT         OFF    closed                    startFlush() (short push of the user)
       FLUSHING           ON     open                      flush time elapsed
-      MANUAL             ON     open                      stop() (second push), or the MANUAL time
+      MANUAL             ON     open                      stop() (second push)
 
   The settings given to start(): a pre-infusion volume of 0 skips the whole pre-infusion (the wait
   too), a wait time of 0 skips only PREINFUSION_WAIT, a flush time of 0 skips the whole flush
@@ -90,16 +90,10 @@ class ExtractionController {
     // every pass by the target volume given to update(). Ignored if an extraction is in progress, or the profile has no phase.
     void startProfile(uint32_t pressTime, const ShotProfile &profile, uint16_t flushSeconds);
 
-    // MANUAL mode: pump on and valve open until stop(EXTRACTION_FINISHED), or until seconds have
-    // elapsed if seconds > 0 (then FINISHED too). No target volume, no pre-infusion, no flush.
-    // The volume is In - Out (no loss).
-    // Ignored if an extraction is in progress or after a no-water error.
-    void startManual(uint32_t pressTime, uint16_t seconds);
-
     // An AUTO extraction that is pumping (PREINFUSION or RUNNING) becomes a MANUAL one at once (the long push of the start button): the
-    // pump keeps running, the water counted so far and the duration (from the push) are kept, the MANUAL time counts from the push too.
+    // pump keeps running, the water counted so far and the duration (from the push) are kept, the next push stops it.
     // Returns false (nothing changed) in any other state.
-    bool switchToManual(uint32_t now, uint16_t seconds);
+    bool switchToManual(uint32_t now);
 
     // Normal end of the extraction, from PREINFUSION, PREINFUSION_WAIT or RUNNING: the pump is
     // switched off, then the valve closes, the final values are kept. Next phase is FLUSH_WAIT,
@@ -224,7 +218,7 @@ class ExtractionController {
     ExtractionState stateOfPhase(uint8_t index) const;
     void enterProfilePhase(uint8_t index, uint32_t now);
 
-    // Common part of start() and startManual(): false if no extraction can start
+    // Start of an extraction (startProfile()): false if no extraction can start
     bool beginExtraction_(uint32_t pressTime);
 
     // Enter a phase: set the pump and the valve, restart the phase timer.

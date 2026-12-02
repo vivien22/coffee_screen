@@ -7,7 +7,7 @@
 #include <EEPROM.h>
 #include <string.h>
 
-// EEPROM layout: [magic: 1 byte][temperature: int16][volume: int16][pre-infusion: 1 byte][wait: 1 byte][flush: 1 byte][mode: 1 byte][MANUAL time: 1 byte][loss: float]
+// EEPROM layout: [magic: 1 byte][temperature: int16][volume: int16][pre-infusion: 1 byte][wait: 1 byte][flush: 1 byte][unused: 2 bytes][loss: float]
 // The magic byte only tells a written EEPROM from a blank one. There is no migration of older layouts:
 // change the magic value when the layout changes, the settings then take their defaults once.
 static const uint8_t SETTINGS_MAGIC    = 0xA8;   // 0xA8: the pre-infusion is a volume (ml), it was a time (s)
@@ -17,9 +17,8 @@ static const int ADDR_VOLUME           = ADDR_TEMPERATURE + (int)sizeof(int16_t)
 static const int ADDR_PREINFUSION      = ADDR_VOLUME + (int)sizeof(int16_t);
 static const int ADDR_PREINFUSION_WAIT = ADDR_PREINFUSION + 1;
 static const int ADDR_FLUSH            = ADDR_PREINFUSION_WAIT + 1;
-static const int ADDR_MANUAL           = ADDR_FLUSH + 1;   // 1 = MANUAL, anything else (0, blank 0xFF) = AUTO: no new magic needed
-static const int ADDR_MANUAL_SECONDS   = ADDR_MANUAL + 1;  // a value out of range (blank 0xFF) = 0: no new magic needed
-static const int ADDR_LOSS             = ADDR_MANUAL_SECONDS + 1;   // a blank EEPROM (NaN) or an out of range value = the default
+static const int ADDR_UNUSED           = ADDR_FLUSH + 1;   // 2 bytes (the mode and the MANUAL time before), written as 0
+static const int ADDR_LOSS             = ADDR_UNUSED + 2;          // a blank EEPROM (NaN) or an out of range value = the default
 static const int ADDR_STOP_DELAY       = ADDR_LOSS + (int)sizeof(float);   // same: blank = the default (no new magic needed)
 static const int ADDR_STEAMING_TEMP    = ADDR_STOP_DELAY + (int)sizeof(float);   // int16: blank (-1) or out of range = the default (no new magic needed)
 static const int ADDR_FLOW_LIMIT       = ADDR_STEAMING_TEMP + (int)sizeof(int16_t);   // int16 at 20: blank (-1) = off; before the journal (24)
@@ -40,9 +39,7 @@ Settings SettingsStore::load() const {
     settings.preinfusion = constrain(EEPROM.read(ADDR_PREINFUSION), VALUE_MIN, PREINFUSION_MAX_ML);
     settings.preinfusionWait = constrain(EEPROM.read(ADDR_PREINFUSION_WAIT), VALUE_MIN, PREINFUSION_WAIT_MAX_SECONDS);
     settings.flush = constrain(EEPROM.read(ADDR_FLUSH), VALUE_MIN, FLUSH_MAX_SECONDS);
-    settings.manual = (EEPROM.read(ADDR_MANUAL) == 1);
-    const uint8_t manualSeconds = EEPROM.read(ADDR_MANUAL_SECONDS);
-    settings.manualSeconds = (manualSeconds <= MANUAL_MAX_SECONDS) ? manualSeconds : DEFAULT_MANUAL_SECONDS;
+    settings.manual = false;
     EEPROM.get(ADDR_STEAMING_TEMP, settings.steamingTemperature);
     if (settings.steamingTemperature < VALUE_MIN || settings.steamingTemperature > TEMPERATURE_MAX) {
       settings.steamingTemperature = DEFAULT_STEAMING_TEMPERATURE;
@@ -64,7 +61,6 @@ Settings SettingsStore::load() const {
     settings.preinfusionWait = profileWaitSeconds();
     settings.flush = DEFAULT_FLUSH_SECONDS;
     settings.manual = false;
-    settings.manualSeconds = DEFAULT_MANUAL_SECONDS;
     settings.loss = DEFAULT_LOSS_ML;
     settings.flowLimit = DEFAULT_FLOW_LIMIT_TENTHS;
     save(settings);   // with the magic byte
@@ -87,8 +83,8 @@ void SettingsStore::save(const Settings &settings) const {
   image[ADDR_PREINFUSION] = (uint8_t)settings.preinfusion;
   image[ADDR_PREINFUSION_WAIT] = (uint8_t)settings.preinfusionWait;
   image[ADDR_FLUSH] = (uint8_t)settings.flush;
-  image[ADDR_MANUAL] = settings.manual ? 1 : 0;
-  image[ADDR_MANUAL_SECONDS] = (uint8_t)settings.manualSeconds;
+  image[ADDR_UNUSED] = 0;
+  image[ADDR_UNUSED + 1] = 0;
   memcpy(image + ADDR_LOSS, &settings.loss, sizeof(float));
   memcpy(image + ADDR_STEAMING_TEMP, &settings.steamingTemperature, sizeof(int16_t));
   memcpy(image + ADDR_FLOW_LIMIT, &settings.flowLimit, sizeof(int16_t));

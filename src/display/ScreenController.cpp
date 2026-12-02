@@ -8,7 +8,7 @@
 void ScreenController::begin(const Settings &settings) {
   editor_.begin(settings);
   volumeShown_ = editor_.readyVolume();
-  durationShown_ = editor_.readyDuration();
+  durationShown_ = 0;
   temperatureShown_ = 0.0;
   temperatureErrorShown_ = false;   // the screen is filled again by beginDisplay()
   dirty_ = DIRTY_ALL_VALUES;
@@ -262,9 +262,6 @@ void ScreenController::activate(ActiveParameter next, bool animate, bool modeCha
   if (editor_.active() == PARAMETER_VOLUME) {
     volumeShown_ = editor_.readyVolume();                // the target volume, not the last extraction
   }
-  if (previous == PARAMETER_MANUAL_TIME) {
-    durationShown_ = settings().manualSeconds;    // the time just set is the one that stays shown
-  }
 
   if (!animate || FADE_OUT_MS + FADE_IN_MS == 0 || steaming_) {
     dirty_ |= DIRTY_ALL_VALUES;         // the size of the digits changes
@@ -273,7 +270,7 @@ void ScreenController::activate(ActiveParameter next, bool animate, bool modeCha
 
   if (modeChange) {
     // The rows as they are when the machine is ready in the new mode (showReady() does the same, just after): the fades go to them
-    durationShown_ = editor_.readyDuration();
+    durationShown_ = 0;
     volumeTagShown_ = PHASE_TAG_NONE;
     durationTagShown_ = PHASE_TAG_NONE;
   }
@@ -341,7 +338,7 @@ bool ScreenController::adjustActiveParameter(int16_t delta) {
 }
 
 // The volume and the temperature are drawn whole; a setting shown with its tag (pre-infusion, limit, CAL, wait, flush) only has its number
-// drawn again; the MANUAL time has no tag, its field is drawn whole.
+// drawn again.
 uint8_t ScreenController::dirtyOfSetting(ActiveParameter parameter) const {
   switch (parameter) {
     case PARAMETER_VOLUME:           return DIRTY_VOLUME;
@@ -350,7 +347,6 @@ uint8_t ScreenController::dirtyOfSetting(ActiveParameter parameter) const {
     case PARAMETER_CALIBRATION:      return DIRTY_VOLUME_NUMBER;
     case PARAMETER_PREINFUSION_WAIT:
     case PARAMETER_FLUSH:            return DIRTY_DURATION_NUMBER;
-    case PARAMETER_MANUAL_TIME:      return DIRTY_DURATION;
     default:                         return DIRTY_TEMPERATURE;
   }
 }
@@ -418,7 +414,7 @@ void ScreenController::showExtractionStarted() {
   dirty_ |= DIRTY_VOLUME | DIRTY_DURATION;
 }
 
-// Nothing is going on: the fields show the target volume (0 in MANUAL) and 0 s (the MANUAL time in MANUAL).
+// Nothing is going on: the fields show the target volume (0 in MANUAL) and 0 s.
 void ScreenController::showReady() {
   // The rows that change (their tag, or their number: "27 s" -> "0 s") fade, as at a change of parameter. A row that is in a fade already
   // (a change of mode) goes on with it.
@@ -429,7 +425,7 @@ void ScreenController::showReady() {
   }
 
   volumeShown_ = editor_.readyVolume();   // the target volume, not the last extraction
-  durationShown_ = editor_.readyDuration();
+  durationShown_ = 0;
   volumeTagShown_ = PHASE_TAG_NONE;
   durationTagShown_ = PHASE_TAG_NONE;
   tagBlink_.stop();
@@ -587,9 +583,6 @@ void ScreenController::render(uint32_t now) {
     } else if (editor_.active() == PARAMETER_FLUSH) {
       durationRoll_ = DigitRoll();
       drawDuration(settings().flush, TEXT_SIZE_LARGE, PHASE_TAG_FLUSH, redrawTag);
-    } else if (editor_.active() == PARAMETER_MANUAL_TIME) {
-      durationRoll_ = DigitRoll();
-      drawDuration(settings().manualSeconds, TEXT_SIZE_LARGE, PHASE_TAG_NONE, redrawTag);   // no tag: the clock says it
     } else if (!redrawTag && durationRoll_.requested()) {
       int16_t finished;
       if (durationRoll_.start(now, ROLL_DURATION_MS, finished)) {
@@ -604,7 +597,7 @@ void ScreenController::render(uint32_t now) {
     }
   }
   // The blinking tag, after the duration: it also gives the right state to a tag just redrawn. Not while the duration row shows a setting
-  // (wait, flush, manual time): the tag of that setting, or none, is on the screen.
+  // (wait, flush): the tag of that setting is on the screen.
   if ((dirty & DIRTY_TAG) && durationTagShown_ == PHASE_TAG_FLUSH && rowOf(editor_.active()) != ROW_DURATION) {
     drawPhaseTag(durationTagShown_, tagBlink_.visible());
   }
@@ -671,8 +664,6 @@ ScreenController::RowLook ScreenController::lookOf(Row row, ActiveParameter acti
       look.kind = LOOK_WAIT; look.size = TEXT_SIZE_LARGE; look.tag = PHASE_TAG_PREINFUSION_WAIT; look.value = settings().preinfusionWait;
     } else if (active == PARAMETER_FLUSH) {
       look.kind = LOOK_FLUSH; look.size = TEXT_SIZE_LARGE; look.tag = PHASE_TAG_FLUSH; look.value = settings().flush;
-    } else if (active == PARAMETER_MANUAL_TIME) {
-      look.kind = LOOK_MANUAL; look.size = TEXT_SIZE_LARGE; look.value = settings().manualSeconds;
     } else {
       look.tag = durationTagShown_; look.value = durationShown_;
     }
@@ -729,7 +720,7 @@ ScreenController::Row ScreenController::rowOf(ActiveParameter parameter) {
   if (parameter == PARAMETER_TEMPERATURE) {
     return ROW_TEMPERATURE;
   }
-  if (parameter == PARAMETER_PREINFUSION_WAIT || parameter == PARAMETER_FLUSH || parameter == PARAMETER_MANUAL_TIME) {
+  if (parameter == PARAMETER_PREINFUSION_WAIT || parameter == PARAMETER_FLUSH) {
     return ROW_DURATION;
   }
   return ROW_VOLUME;   // the volume, the calibration, the pre-infusion, the flow limit

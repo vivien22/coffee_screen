@@ -138,93 +138,27 @@ static void temperatureError(){
   printf("temperature error: ok\n");
 }
 // MANUAL mode: a long push switches the mode (saved), a push starts the pump, the next one stops it
-// MANUAL as a mode at rest is no longer reachable on the machine (only by the long push of the start button, see startButton()):
-// the tests of the MANUAL extraction and screen select it directly.
-static void switchMode(CoffeeMachine &m){ m.saveSettings(); m.screen_.toggleMode(); m.saveSettings(); m.resultShown_=false; m.screen_.showReady(); }
+// MANUAL: only by the long push of the start button, the next push stops the pump (see startButton())
 static void manualMode(){
   memset(EEPROM.mem,0xFF,64); SettingsStore st; st.load(); SAVE(st,preinfusion,0); SAVE(st,flush,0);
   CoffeeMachine m; t=1000; m.begin(); calls.clear();
   CHECK(!m.screen_.settings().manual);
   m.handlePush(PUSH_SHORT); CHECK(!m.screen_.settings().manual);   // the short push does not switch the mode
-  SAVE(st,manual,true); SAVE(st,manualSeconds,7);                 // a MANUAL mode and time left in the EEPROM are not used
-  { CoffeeMachine m2; m2.begin(); CHECK(!m2.screen_.settings().manual && m2.screen_.settings().manualSeconds==0); }
-  SAVE(st,manual,false); SAVE(st,manualSeconds,0);
-  switchMode(m); settle(m); CHECK(m.screen_.settings().manual && has("drop(1,1,0,0)"));   // letter M, drop shown
-  m.handleStartButton();                                   // start the pump
-  CHECK(m.extraction_.state()==EXTRACTION_MANUAL && PUMPON && pins[PIN_VALVE_RELAY]==1);
+  m.handleStartButton(); m.switchToManual(t);
+  CHECK(m.extraction_.state()==EXTRACTION_MANUAL && PUMPON && pins[PIN_VALVE_RELAY]==1 && m.screen_.settings().manual);
   m.handleDoublePush(); CHECK(m.extraction_.state()==EXTRACTION_MANUAL);
-  calls.clear(); const unsigned long tStart=t;
+  CHECK(!m.screen_.adjustActiveParameter(5) && m.screen_.settings().volume==profileVolumeMl());   // the volume is not a setting here
+  const unsigned long tStart=t;
   for(int i=0;i<80;i++){ t+=100; m.flow_.in=(t-tStart)*0.003f; m.flow_.out=m.flow_.in*0.1f; m.update(); }   // 8 s at 3 ml/s, 10 % back
   CHECK(m.extraction_.state()==EXTRACTION_MANUAL);                                   // far above the target (40): no stop
   uint16_t vol=m.extraction_.volumeMl(); CHECK(vol>=20 && vol<=22 && m.extraction_.durationSeconds()>=7);
   m.handleStartButton();                                   // stop
   CHECK(m.extraction_.state()==EXTRACTION_FINISHED && !PUMPON && pins[PIN_VALVE_RELAY]==0);
-  calls.clear(); unsigned long t0=t;
-  while(t<t0+RESULT_MS-1700){ t+=100; m.update(); }
-  while(t<t0+RESULT_MS-100){ t+=100; m.update(); }
-  CHECK(!has("dur(0,0,0,1)"));                           // the values stay as long as EXTRACTION_RESULT_DISPLAY_MS
-  while(t<t0+RESULT_MS+300){ t+=100; m.update(); }
-  CHECK(has("dur(0,0,0,1)") && has("vol(0,1,0,1)") && !has("vol(40,1,0,1)"));    // then 0 ml (no target in MANUAL) and 0 s
-  CHECK(!m.screen_.adjustActiveParameter(5) && m.screen_.settings().volume==profileVolumeMl());   // the volume is not a setting here
-  m.handleStartButton(); CHECK(m.extraction_.state()==EXTRACTION_MANUAL);              // ready again
-  m.handleStartButton();                                   // stop: the values of this extraction are shown
-  t+=100; m.update(); calls.clear();
-  switchMode(m);                                // MANUAL -> AUTO: the values are reset at once
-  t+=100; m.update(); CHECK(has("dur(0,0,0,1)") && has("vol(40,1,0,1)"));
-  bool letterA=has("drop(0,1,0,0)");
-  calls.clear(); t+=100; m.update(); while(t<t0+40000){ t+=100; m.update(); } CHECK(!has("dur(0,0,0,1)"));   // and not again later
-  CHECK(!m.screen_.settings().manual && EEPROM.mem[8]==0 && letterA);
-  m.handleStartButton(); CHECK(m.extraction_.state()==EXTRACTION_RUNNING);              // AUTO extraction again
+  t+=100; m.update(); CHECK(!m.screen_.settings().manual);   // AUTO again
+  m.handleStartButton(); CHECK(m.extraction_.state()==EXTRACTION_RUNNING);
   printf("manual mode: ok\n");
 }
-// MANUAL time: the parameters of the mode, the countdown, the stop by itself
-static void manualTime(){
-  memset(EEPROM.mem,0xFF,64); SettingsStore st; st.load(); SAVE(st,preinfusion,0); SAVE(st,flush,0);
-  CoffeeMachine m; t=1000; m.begin(); switchMode(m); calls.clear();
-  CHECK(m.screen_.settings().manual && m.screen_.activeParameter()==PARAMETER_VOLUME);
-  // MANUAL: volume -> MANUAL time -> temperature -> volume (pre-infusion, wait and flush are skipped)
-  m.handleDoublePush(); CHECK(m.screen_.activeParameter()==PARAMETER_MANUAL_TIME);
-  calls.clear(); m.screen_.adjustActiveParameter(7); t+=100; m.update(); CHECK(has("dur(7,1,0,1)") || has("dur(7,1,0,0)"));   // large digits, no tag
-  CHECK(EEPROM.mem[9]==0);                               // not saved while it is edited
-  m.handleDoublePush(); CHECK(m.screen_.activeParameter()==PARAMETER_TEMPERATURE);
-  CHECK(EEPROM.mem[9]==0); settle(m);
-  CHECK(EEPROM.mem[9]==7);                               // saved by the double push that leaves it (a moment later)
-  m.handleDoublePush(); CHECK(m.screen_.activeParameter()==PARAMETER_VOLUME);
-  // AUTO: the MANUAL time is skipped, the others are back
-  switchMode(m); CHECK(!m.screen_.settings().manual);
-  for(int i=0;i<6;i++){ m.handleDoublePush(); CHECK(m.screen_.activeParameter()!=PARAMETER_MANUAL_TIME); }
-  CHECK(m.screen_.activeParameter()==PARAMETER_VOLUME);
-  m.handleDoublePush(); m.handleDoublePush(); m.handleDoublePush();   // pre-infusion, limit, wait
-  switchMode(m);                                // back to MANUAL: the volume is selected again
-  CHECK(m.screen_.settings().manual && m.screen_.activeParameter()==PARAMETER_VOLUME);
-  // the extraction: the time counts down from 7 to 0, then the pump stops by itself
-  calls.clear(); m.handleStartButton(); CHECK(m.extraction_.state()==EXTRACTION_MANUAL);
-  unsigned long t0=t; bool seen7=false, seen1=false;
-  for(int i=0;i<90;i++){ t+=100; m.flow_.in+=0.3f; m.update();
-    if(has("dur(7,0,0,0)")||has("dur(7,0,0,1)")) seen7=true;
-    if(has("dur(1,0,0,0)")||has("dur(1,0,0,1)")) seen1=true;
-    if(m.extraction_.state()!=EXTRACTION_MANUAL) break; }
-  CHECK(seen7 && seen1);
-  CHECK(m.extraction_.state()==EXTRACTION_FINISHED && !PUMPON && pins[PIN_VALVE_RELAY]==0);
-  CHECK(t-t0>=6900 && t-t0<=7300);
-  calls.clear(); t+=100; m.update();
-  // the final values: elapsed time (7 s), kept EXTRACTION_RESULT_DISPLAY_MS
-  { calls.clear(); for(unsigned i=0;i<RESULT_MS/200;i++){ t+=100; m.update(); } CHECK(!has("dur(0,0,0,1)") && !has("dur(7,0,0,1)"));   // the values of the extraction stay
-    calls.clear(); for(unsigned i=0;i<RESULT_MS/200+10;i++){ t+=100; m.update(); }
-    CHECK(has("dur(7,0,0,1)") && !has("dur(0,0,0,1)") && has("vol(0,1,0,1)")); }   // then 0 ml and the MANUAL time (7 s), not 0
-  // the time set stays shown when another parameter is selected, and after a mode change
-  m.handleDoublePush(); CHECK(m.screen_.activeParameter()==PARAMETER_MANUAL_TIME); m.screen_.adjustActiveParameter(3);
-  calls.clear(); m.handleDoublePush(); t+=100; m.update(); CHECK(has("dur(10,0,0,1)"));
-  calls.clear(); switchMode(m); switchMode(m); t+=100; m.update(); CHECK(has("dur(10,0,0,1)"));   // AUTO then MANUAL again
-  m.handleDoublePush(); m.screen_.adjustActiveParameter(-10); m.handleDoublePush(); m.handleDoublePush();
-  // time 0: the old behaviour, the pump runs until the second push, and 0 s is shown
-  settle(m);
-  CHECK(EEPROM.mem[9]==0 && m.screen_.activeParameter()==PARAMETER_VOLUME);
-  m.handleStartButton(); CHECK(m.extraction_.state()==EXTRACTION_MANUAL);
-  for(int i=0;i<300;i++){ t+=100; m.flow_.in+=0.3f; m.update(); } CHECK(m.extraction_.state()==EXTRACTION_MANUAL && PUMPON);
-  printf("manual time: ok\n");
-}
-// Automatic saving: at a double push, at the start of an extraction (the volume) and at a change of mode,
+// Automatic saving: at a double push and at the start of an extraction (the volume),
 // and only what changed is written
 static void autoSave(){
   memset(EEPROM.mem,0xFF,64); SettingsStore st; st.load(); SAVE(st,preinfusion,0); SAVE(st,flush,0);
@@ -252,16 +186,12 @@ static void autoSave(){
   // double pushes without any change write nothing
   m.screen_.adjustActiveParameter(-1); m.handleDoublePush(); settle(m);
   w=EEPROM.writes; ops=EEPROM.blockOps; for(int i=0;i<10;i++) m.handleDoublePush(); settle(m); CHECK(EEPROM.writes==w && EEPROM.blockOps==ops);
-  // a change of mode saves the mode, and what was being edited: the two saves of one push are ONE block operation
-  m.screen_.adjustActiveParameter(2); w=EEPROM.writes; switchMode(m); settle(m);
-  CHECK(EEPROM.mem[8]==1 && EEPROM.writes>=w+1 && EEPROM.blockOps==ops+1);
-  w=EEPROM.writes; switchMode(m); settle(m); CHECK(EEPROM.mem[8]==0 && EEPROM.writes==w+1 && EEPROM.blockOps==ops+2);
   // the store itself: the 22 bytes are ONE block operation, nothing when nothing changed; the stop delay too
   { SettingsStore s; Settings x=s.load(); const int o=EEPROM.blockOps;
     s.save(x); CHECK(EEPROM.blockOps==o);
-    x.volume=x.volume+1; x.temperature=x.temperature+1; x.manual=!x.manual; x.loss=x.loss+1.5f; x.flowLimit=20; s.save(x); CHECK(EEPROM.blockOps==o+1);   // five fields, one operation
+    x.volume=x.volume+1; x.temperature=x.temperature+1; x.loss=x.loss+1.5f; x.flowLimit=20; s.save(x); CHECK(EEPROM.blockOps==o+1);   // four fields, one operation
     s.save(x); CHECK(EEPROM.blockOps==o+1);
-    Settings y=s.load(); CHECK(y.volume==x.volume && y.temperature==x.temperature && y.manual==x.manual && y.loss==x.loss && y.flowLimit==20);
+    Settings y=s.load(); CHECK(y.volume==x.volume && y.temperature==x.temperature && y.loss==x.loss && y.flowLimit==20);
     s.saveStopDelay(0.42f); CHECK(EEPROM.blockOps==o+2); s.saveStopDelay(0.42f); CHECK(EEPROM.blockOps==o+2 && s.loadStopDelay()==0.42f);
     s.save(x); CHECK(EEPROM.blockOps==o+2 && s.loadStopDelay()==0.42f); }   // the settings keep the stop delay as it is
   printf("auto save: ok\n");
@@ -316,10 +246,10 @@ static void calibration(){
   CHECK(m.extraction_.state()==EXTRACTION_FINISHED && !m.extraction_.calibratable());
   gotoParam(m,PARAMETER_FLUSH); for(int i=0;i<2;i++) m.handleDoublePush(); CHECK(m.screen_.activeParameter()!=PARAMETER_CALIBRATION);
   // MANUAL extraction: not offered
-  switchMode(m); m.handleStartButton(); for(int i=0;i<60;i++){ t+=100; m.flow_.in=m.flow_.in+0.3f; m.update(); }
+  m.handleStartButton(); m.switchToManual(t); for(int i=0;i<60;i++){ t+=100; m.flow_.in=m.flow_.in+0.3f; m.update(); }
   m.handleStartButton(); t+=100; m.update(); CHECK(!m.extraction_.calibratable() && !m.screen_.editor_.calibrationAvailable_);
   // the clamp and the validity of the EEPROM value
-  { ScreenController sc; Settings in={93,40,10,5,5,0,50.0f,false}; sc.begin(in); sc.offerCalibration(40); sc.selectNextParameter();
+  { ScreenController sc; Settings in={93,40,10,5,5,50.0f,false}; sc.begin(in); sc.offerCalibration(40); sc.selectNextParameter();
     for(int i=0;i<8 && sc.activeParameter()!=PARAMETER_CALIBRATION;i++) sc.selectNextParameter();
     sc.adjustActiveParameter(-40);   // 0 g in the cup: measured loss = net, 100 -> clamp
     CHECK(sc.applyCalibration(300.0f)==LOSS_MAX_ML); }
@@ -431,12 +361,6 @@ static void startButton(){
   CHECK(SettingsStore().load().preinfusion==3);
   releaseButton(m); pushButton(m); releaseButton(m); pushButton(m); releaseButton(m); pushButton(m); releaseButton(m);
 
-  // MANUAL: a push starts the pump, the next one stops it
-  switchMode(m); CHECK(m.screen_.settings().manual);
-  pushButton(m); CHECK(m.extraction_.state()==EXTRACTION_MANUAL && PUMPON);
-  releaseButton(m); pushButton(m); CHECK(m.extraction_.state()==EXTRACTION_FINISHED && !PUMPON);
-  releaseButton(m); switchMode(m); CHECK(!m.screen_.settings().manual);
-
   // The long push in AUTO: the extraction starts at the push (AUTO), and at LONG_PUSH_MS, the button still held, it becomes a MANUAL one:
   // the pump never stops, the letter is M, the next push stops it, then AUTO is selected again. Not in the journal, the mode never saved.
   {
@@ -464,14 +388,6 @@ static void startButton(){
   CHECK(!m.extraction_.isManual() && !m.screen_.settings().manual);
   pushButton(m); releaseButton(m); pushButton(m); releaseButton(m); pushButton(m); releaseButton(m);   // end, flush, stop flush
   CHECK(!m.extraction_.isActive());
-  // in MANUAL (selected directly) a long push changes nothing: MANUAL stays after the extraction
-  switchMode(m); CHECK(m.screen_.settings().manual);
-  pins[PIN_START_BUTTON]=0; for(int i=0;i<(int)(LONG_PUSH_MS/20)+20;i++){ t+=20; m.flow_.in=m.flow_.in+0.1f; m.update(); }
-  CHECK(m.extraction_.state()==EXTRACTION_MANUAL);
-  releaseButton(m); pushButton(m); releaseButton(m);
-  CHECK(!m.extraction_.isActive() && m.screen_.settings().manual);
-  switchMode(m); CHECK(!m.screen_.settings().manual);
-
   // the weight that was being entered for CAL is validated (the loss is corrected), then the extraction starts
   { memset(EEPROM.mem,0xFF,64); SettingsStore s2; s2.load(); SAVE(s2,preinfusion,0); SAVE(s2,preinfusionWait,0); SAVE(s2,flush,0);
     CoffeeMachine c; t=1000; c.begin(); pins[PIN_START_BUTTON]=1;
@@ -638,12 +554,11 @@ static void journal(){
   CHECK(m.extraction_.hasNoWaterError() && j.read(0,e) && e.reason==END_NO_WATER && e.phase==EXTRACTION_RUNNING && e.sequence==2 && e.inTenths==0);
   m.handleStartButton();                                               // the error is cleared (the start button)
   // 4. MANUAL: not in the journal (only the AUTO extractions are kept)
-  switchMode(m); CHECK(m.screen_.settings().manual);
-  m.handleStartButton(); t0=t;
+  m.handleStartButton(); m.switchToManual(t); t0=t;
   for(int i=0;i<30;i++){ t+=100; m.flow_.in=(t-t0)*0.003f; m.flow_.out=(t-t0)*0.001f; m.update(); }
   m.handleStartButton(); for(int i=0;i<60;i++){ t+=100; m.update(); }
   CHECK(j.read(0,e) && e.reason==END_NO_WATER && !j.read(3,e));
-  switchMode(m); CHECK(!m.screen_.settings().manual);            // AUTO again
+  CHECK(!m.screen_.settings().manual);                                 // AUTO again
   // 5. the maximum duration: the water trickles, the target is never reached
   m.handleStartButton(); t0=t;
   for(int i=0;i<1400 && m.extraction_.state()!=EXTRACTION_ERROR;i++){ t+=100; m.flow_.in=m.flow_.in+0.05f; m.update(); }
@@ -732,4 +647,4 @@ static void stopDelay(){
   { CoffeeMachine m2; t+=1000; m2.begin(); CHECK(m2.extraction_.stopDelaySeconds()==learned); }   // saved, given back at the start
   printf("stop delay: ok\n");
 }
-int main(){ SPI.hook=answer; probeAt(93.0); scenario(0); scenario(3); autoSave(); noWater(); temperatureError(); startup(); manualMode(); manualTime(); calibration(); startButton(); journal(); coldBoiler(); steaming(); steamTimeout(); flashOutsideExtraction(); stopDelay(); standby(); printf(fails?"%d FAIL\n":"ALL OK\n",fails); return fails!=0; }
+int main(){ SPI.hook=answer; probeAt(93.0); scenario(0); scenario(3); autoSave(); noWater(); temperatureError(); startup(); manualMode(); calibration(); startButton(); journal(); coldBoiler(); steaming(); steamTimeout(); flashOutsideExtraction(); stopDelay(); standby(); printf(fails?"%d FAIL\n":"ALL OK\n",fails); return fails!=0; }

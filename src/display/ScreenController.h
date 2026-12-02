@@ -76,7 +76,7 @@ class ScreenController {
     uint8_t calibrationWeight() const { return (uint8_t)editor_.calibrationValue(); }
 
     // Add delta to the selected parameter, kept between VALUE_MIN and its maximum
-    // (VOLUME_MAX, PREINFUSION_MAX_ML, PREINFUSION_WAIT_MAX_SECONDS, FLUSH_MAX_SECONDS, MANUAL_MAX_SECONDS, TEMPERATURE_MAX).
+    // (VOLUME_MAX, PREINFUSION_MAX_ML, PREINFUSION_WAIT_MAX_SECONDS, FLUSH_MAX_SECONDS, TEMPERATURE_MAX).
     // Returns true if the value changed.
     bool adjustActiveParameter(int16_t delta);
 
@@ -98,8 +98,7 @@ class ScreenController {
     void showPreinfusionWait(uint16_t volumeMl, uint16_t secondsLeft);
 
     // Ready for the next extraction: the target volume and a duration of 0 s are shown, no tag.
-    // In MANUAL mode the volume is 0 (no target) and the duration is the MANUAL time (what will be
-    // counted down), 0 if it is 0.
+    // In MANUAL mode the volume is 0 (no target).
     void showReady();
 
     // Flush: the "FLUSH" tag is shown after the duration. While waiting for the push the duration is
@@ -171,7 +170,7 @@ class ScreenController {
     // ROW_MODE is not a row of numbers: it is the letter of the mode (A / M) in the drop, which fades with the rows at a change of mode.
     enum Row : uint8_t { ROW_TEMPERATURE, ROW_VOLUME, ROW_DURATION, ROW_MODE, ROW_COUNT };
     // LOOK_STEAM_SETPOINT: the steaming mode shows the setpoint being set (the measured temperature is LOOK_VALUE): a change between the two fades
-    enum LookKind : uint8_t { LOOK_VALUE, LOOK_ERROR, LOOK_PREINFUSION, LOOK_FLOW_LIMIT, LOOK_CALIBRATION, LOOK_WAIT, LOOK_FLUSH, LOOK_MANUAL,
+    enum LookKind : uint8_t { LOOK_VALUE, LOOK_ERROR, LOOK_PREINFUSION, LOOK_FLOW_LIMIT, LOOK_CALIBRATION, LOOK_WAIT, LOOK_FLUSH,
                               LOOK_STEAM_SETPOINT };
     // What a row shows: kind of the content, size of the digits, tag and number. Two rows with the same kind, size and tag differ only by the number.
     struct RowLook {

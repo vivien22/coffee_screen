@@ -43,7 +43,7 @@ class CoffeeMachine {
     void pollStartButton();    // the start / stop button (START_BUTTON): acts on the push, and on the long push
     void switchToManual(uint32_t now);   // the long push of the start button: the AUTO extraction becomes a MANUAL one
     void handleStartButton();  // extraction running: the push of the encoder; nothing running: keep the settings, volume, start
-    void startExtraction(uint32_t pressTime);   // keep the settings and start the extraction (AUTO or MANUAL)
+    void startExtraction(uint32_t pressTime);   // keep the settings and start the AUTO extraction
     void handlePush(PushEvent pushEvent);   // the push events of the encoder: double and long (a short push does nothing)
     void handleExtractionPush();   // what the start / stop button does while an extraction runs: end it / start the flush / stop the flush
     void handleDoublePush();   // select the next parameter (volume, pre-infusion, wait, flush, temperature); ignored during

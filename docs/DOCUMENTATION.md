@@ -116,7 +116,6 @@ applies the stop delay is not learned (see `CLAUDE.md`).
 
 <table>
 <tr>
-<td align="center"><img src="images/manual-ready.png" width="200"><br><b>MANUAL, ready</b><br>letter M, volume 0</td>
 <td align="center"><img src="images/manual-running.png" width="200"><br><b>MANUAL, running</b><br>In − Out and time</td>
 </tr>
 <tr>
@@ -342,7 +341,7 @@ An entry is 16 bytes (packed: the volumes in tenths of ml, the loss in whole ml,
 
 | Addresses | Content |
 |---|---|
-| 0 .. 21 | the settings (marker, temperature, volume, pre-infusion, wait, flush, mode, MANUAL time, loss, stop delay, steaming temperature, flow limit); 22 and 23 are free |
+| 0 .. 21 | the settings (marker, temperature, volume, pre-infusion, wait, flush, 2 unused bytes, loss, stop delay, steaming temperature, flow limit); 22 and 23 are free |
 | 24 | the next slot of the journal |
 | 25 .. 824 | the 50 entries of the journal (16 bytes each) |
 | 825 .. 8084 | the 20 curves (363 bytes each: the number of the entry, the number of samples, a checksum, then 180 samples of In and Out at most), the curve of the entry n in the slot n modulo 20 |
@@ -411,7 +410,7 @@ stateDiagram-v2
     FLUSHING --> FINISHED: flush over
     RUNNING --> FINISHED: flush = 0
     RUNNING --> MANUAL: start button held 800 ms
-    MANUAL --> FINISHED: push or MANUAL time
+    MANUAL --> FINISHED: push
     RUNNING --> ERROR_NO_WATER: no flow
     RUNNING --> ERROR: too long
 ```
@@ -423,7 +422,7 @@ stateDiagram-v2
 | RUNNING | on | open | the cup volume reaches the target, or a push |
 | FLUSH_WAIT | off | closed | a push |
 | FLUSHING | on | open | the flush time is over (a double push skips it) |
-| MANUAL | on | open | a push, or the MANUAL time |
+| MANUAL | on | open | a push |
 
 A phase whose setting is 0 is skipped. The valve is opened **before** the pump starts and closed **after**
 it stops: the pump never pushes against a closed valve.

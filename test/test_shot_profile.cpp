@@ -59,13 +59,12 @@ int main() {
     CHECK(b.phases[2].pump.mode == PROFILE_PUMP_LEVEL && b.phases[2].find(PROFILE_TARGET_VOLUMETRIC)->value != 99.0f);
   }
 
-  // ---- MANUAL: one phase, pump running, valve open, no target; the time is the setting (0 = none)
+  // ---- MANUAL: one phase, pump running, valve open, no target; no time
   {
-    const ShotProfile p = makeManualProfile(12);
+    const ShotProfile p = makeManualProfile();
     CHECK(p.phaseCount == 1 && p.phases[0].kind == PROFILE_KIND_BREW && p.phases[0].valve == 1);
     CHECK(p.phases[0].pump.mode == PROFILE_PUMP_LEVEL && p.phases[0].pump.level > 0);
-    CHECK(p.phases[0].targetCount == 0 && p.phases[0].durationSeconds == 12);
-    CHECK(makeManualProfile(0).phases[0].durationSeconds == 0);
+    CHECK(p.phases[0].targetCount == 0 && p.phases[0].durationSeconds == 0);
   }
 
   // ---- the defaults of the settings come from the AUTO profile: they must fit in the limits of the screen

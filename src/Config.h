@@ -83,15 +83,13 @@
 #define DEFAULT_FLUSH_SECONDS             5
 
 // Mode: AUTO (volume, pre-infusion, flush), always selected at rest. MANUAL (the pump runs between two pushes) is only reached by the
-// long push of the start button, for one extraction. The MANUAL time (seconds, 0 = until the second push) cannot be set any more: 0.
+// long push of the start button, for one extraction.
 //
 // The settings are saved in EEPROM by the machine, never by the user, and only at these moments (and
 // only the bytes that changed are written, so the EEPROM wears only when a value really changes):
 //   - a double push (the next parameter is selected: the one that was edited is validated),
 //   - the start of an extraction (the volume that was edited is validated).
 // A temperature setpoint is applied to the heater at the same moments.
-#define MANUAL_MAX_SECONDS                99
-#define DEFAULT_MANUAL_SECONDS            0
 
 // ---------- Temperature offset and standby ----------
 // On this coffee machine (Ascaso Steel Uno Pro) the temperature of the boiler probe is higher than the temperature
@@ -244,9 +242,8 @@
 // in the cup. Safety: the pre-infusion ends after the duration of its phase in the profile even if the
 // volume is not reached (flow sensor or pump problem).
 
-// MANUAL mode: the long push of the start button keeps the pump on (valve open), the next push stops it. With a MANUAL
-// time above 0 the pump also stops by itself after that time, and the screen counts it down to 0
-// instead of showing the elapsed time. No target volume, no pre-infusion, no flush. The screen shows the water that stays in the system (In - Out,
+// MANUAL mode: the long push of the start button keeps the pump on (valve open), the next push stops it.
+// No target volume, no pre-infusion, no flush. The screen shows the water that stays in the system (In - Out,
 // without the loss) and the elapsed time; they stay
 // EXTRACTION_RESULT_DISPLAY_MS at the end, like an extraction without flush. The no-flow safety and
 // the DURATION_MAX limit are active.

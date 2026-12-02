@@ -91,7 +91,6 @@
     "preinfusionMl": "0 a 50 (défaut 10). 0 = pas de pré-infusion ni d'attente",
     "waitSeconds": "0 a 9 (défaut 5). 0 = pas d'attente",
     "targetVolumeMl": "0 a 99 (défaut 40)",
-    "flowLimit": "0 (aucune) ou 0.5 a 8.0 ml/s",
-    "manualSeconds": "0 a 99 (défaut 0)"
+    "flowLimit": "0 (aucune) ou 0.5 a 8.0 ml/s"
   }
 }

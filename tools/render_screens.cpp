@@ -31,7 +31,6 @@ static Settings settings(bool manual = false) {
   s.preinfusion = 10;
   s.preinfusionWait = 5;
   s.flush = 5;
-  s.manualSeconds = 0;
   s.flowLimit = 0;
   s.loss = DEFAULT_LOSS_ML;
   s.manual = manual;
@@ -84,9 +83,7 @@ int main(int argc, char **argv) {
   { ScreenController sc; ready(sc); sc.adjustActiveParameter(5); redraw(sc); save("set-volume"); }
 
   // MANUAL mode
-  { ScreenController sc; ready(sc, true); save("manual-ready"); }
   { ScreenController sc; ready(sc, true); sc.showExtractionStarted(); sc.showExtractionProgress(18, 14); redraw(sc); save("manual-running"); }
-  { ScreenController sc; ready(sc, true); sc.selectNextParameter(); sc.adjustActiveParameter(25); redraw(sc); save("manual-time"); }
 
   // Errors
   { ScreenController sc; ready(sc); sc.showTemperatureError(); redraw(sc); save("error-temperature"); }

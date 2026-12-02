@@ -25,11 +25,7 @@ void CoffeeMachine::begin() {
   extraction_.begin();
   dimmer_.begin();   // the level 0 is sent on the first passes (the SSR is already off)
 
-  // MANUAL is only reached by the long push of the start button, for one extraction: a MANUAL mode or time left in the EEPROM
-  // (the encoder could select it before) is not used
-  Settings settings = store_.load();
-  settings.manual = false;
-  settings.manualSeconds = 0;
+  const Settings settings = store_.load();
 
   screen_.begin(settings);   // the welcome picture is shown from here, for WELCOME_MS
 
@@ -246,21 +242,8 @@ void CoffeeMachine::showExtraction(uint32_t now) {
         // Seconds left of the wait, with the "WAIT" tag
         screen_.showPreinfusionWait(extraction_.volumeMl(), extraction_.phaseSecondsLeft());
         break;
-      case EXTRACTION_MANUAL:
-        // MANUAL mode: the time counts down to 0 if a MANUAL time is set, otherwise it runs
-        screen_.showExtractionProgress(extraction_.volumeMl(),
-            extraction_.phaseSecondsLeft() > 0 ? extraction_.phaseSecondsLeft() : extraction_.durationSeconds());
-        break;
-      case EXTRACTION_FLUSH_WAIT:
-        // Waiting for the push: the duration of the extraction stays on the screen, with the "FLUSH" tag
-        screen_.showFlush(extraction_.volumeMl(), extraction_.durationSeconds(), false);
-        break;
-      case EXTRACTION_FLUSHING:
-        // Countdown of the flush, with the blinking "FLUSH" tag
-        screen_.showFlush(extraction_.volumeMl(), extraction_.phaseSecondsLeft(), true);
-        break;
       default:
-        // Main extraction, or final values of an extraction that just stopped
+        // Main extraction (AUTO or MANUAL), or final values of an extraction that just stopped
         screen_.showExtractionProgress(extraction_.volumeMl(), extraction_.durationSeconds());
         break;
     }
@@ -441,22 +424,18 @@ void CoffeeMachine::handleExtractionPush() {
   }
 }
 
-// Starts the extraction with the settings as they are (AUTO or MANUAL), after saving them: what was just set is validated by
+// Starts the AUTO extraction with the settings as they are, after saving them: what was just set is validated by
 // the start (written only if it changed). Used by the start / stop button.
 void CoffeeMachine::startExtraction(uint32_t pressTime) {
   const Settings &settings = screen_.settings();
   saveSettingsNow();   // before the pump starts: it will not be written during the extraction
   calibrationOffered_ = false;   // the previous extraction can no longer be used to calibrate
   screen_.withdrawCalibration();
-  if (settings.manual) {
-    extraction_.startManual(pressTime, settings.manualSeconds);
-  } else {
-    extraction_.setFlowLimit(settings.flowLimit / 10.0f);   // AUTO only: the MANUAL extraction has no target to limit toward
-    extraction_.start(pressTime, settings.preinfusion, settings.preinfusionWait, settings.flush);
-  }
+  extraction_.setFlowLimit(settings.flowLimit / 10.0f);
+  extraction_.start(pressTime, settings.preinfusion, settings.preinfusionWait, settings.flush);
   screen_.showExtractionStarted();
-  // The journal gets this extraction (AUTO only) when its values are final
-  if (extraction_.isActive() && !settings.manual) {
+  // The journal gets this extraction when its values are final
+  if (extraction_.isActive()) {
     journal_.start(pressTime, (uint8_t)(int)(temperature_.celsius() - TEMPERATURE_OFFSET));
   } else {
     journal_.forget();
@@ -491,7 +470,7 @@ void CoffeeMachine::pollStartButton() {
 // The AUTO extraction started by this push becomes a MANUAL one. The mode is shown (letter M) but not saved: AUTO comes back at the end
 // of this extraction. It is not an AUTO extraction any more: it does not go to the journal.
 void CoffeeMachine::switchToManual(uint32_t now) {
-  if (!extraction_.switchToManual(now, screen_.settings().manualSeconds)) {
+  if (!extraction_.switchToManual(now)) {
     return;
   }
   journal_.forget();
