@@ -145,6 +145,9 @@ void TimemoreDot::update() {
         log("Link lost");
         cleanupClient();
         setState(STATE_RETRY_WAIT);
+      } else if (unitGuard_.shouldSendGram(millis())) {
+        log("The scale is not in grams: asking for grams");
+        sendGram();
       }
       break;
 
@@ -287,6 +290,7 @@ bool TimemoreDot::discoverAndSubscribe() {
     return false;
   }
   parser_.reset();
+  unitGuard_.reset();
   battery_ = -1;
   auto callback = [this](NimBLERemoteCharacteristic *, uint8_t *data, size_t length, bool) { onNotify(data, length); };
   // Some stacks mis-report the property bits: try notifications first, then indications, instead of checking them
@@ -300,13 +304,17 @@ bool TimemoreDot::discoverAndSubscribe() {
 // Puts the scale in a known state: grams, standard weighing mode (no tare: the user's tare is kept), then asks for the battery once.
 void TimemoreDot::configureScale() {
   delay(SETTLE_AFTER_SUBSCRIBE_MS);
-  const uint8_t gram = 0x00;
-  sendCommand(CMD_UNIT, &gram, 1);
+  sendGram();
   delay(SETTLE_BETWEEN_COMMANDS_MS);
   const uint8_t standardMode[] = {0x01, 0x00};
   sendCommand(CMD_MODE, standardMode, sizeof(standardMode));
   delay(SETTLE_BETWEEN_COMMANDS_MS);
   requestBattery();
+}
+
+bool TimemoreDot::sendGram() {
+  const uint8_t unit = UNIT_GRAM;
+  return sendCommand(CMD_UNIT, &unit, 1);
 }
 
 // Bluetooth task
@@ -316,7 +324,11 @@ void TimemoreDot::onNotify(const uint8_t *data, size_t length) {
   while (parser_.next(frame)) {
     WeightReport weight;
     uint8_t percent;
+    unitGuard_.onFrame(frame);
     if (decodeWeight(frame, weight)) {
+      if (unitGuard_.wrongUnit()) {
+        continue;   // not grams: the sample is dropped, update() asks for grams
+      }
       Reading copy;
       portENTER_CRITICAL(&lock_);
       reading_.grams = weight.grams;

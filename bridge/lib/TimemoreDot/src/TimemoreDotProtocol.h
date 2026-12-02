@@ -19,7 +19,8 @@
   Class 0x02 is a query: the type names what to read back (0x05 = battery).
 
   Notified on the weight characteristic (FFF1), class 0x01 (spontaneous) or 0x02 (answer to a query):
-      0x01  weight: int32 in tenths of g, flow: int16 in tenths of g/s, timer: uint16 in seconds, then one flags byte
+      0x01  weight: int32 in tenths of g, flow: int16 in tenths of g/s, timer: uint16 in seconds, then one overload byte (1: limit exceeded)
+      0x06  weight unit: 0 gram, 1 ounce (sent when it changes; the library asks for grams again, see UnitGuard)
       0x05  battery: a percentage (second payload byte, or the first one if there is only one)
 
   The same frames are used by the Basic 3 (TES016): the Beanconqueror app drives it, and the Dot, with the same code (same service FFF0,
@@ -64,7 +65,13 @@ enum QueryType : uint8_t {
 
 enum ReportType : uint8_t {
   REPORT_WEIGHT = 0x01,
-  REPORT_BATTERY = 0x05
+  REPORT_BATTERY = 0x05,
+  REPORT_UNIT = 0x06
+};
+
+enum WeightUnit : uint8_t {
+  UNIT_GRAM = 0x00,
+  UNIT_OUNCE = 0x01
 };
 
 enum TimerAction : uint8_t {
@@ -106,7 +113,7 @@ struct WeightReport {
   float grams = 0.0f;
   float gramsPerSecond = 0.0f;   // in grams per second when the unit is gram (the library forces it)
   uint16_t timerSeconds = 0;     // the timer of the scale, in seconds
-  uint8_t flags = 0;             // byte 8 of the payload, 0 if absent; its meaning is not confirmed (a reference driver says overload)
+  uint8_t flags = 0;             // byte 8 of the payload, 0 if absent; overload (1 when the positive or negative limit is exceeded)
 };
 
 // False if the frame is not a weight report
@@ -114,6 +121,26 @@ bool decodeWeight(const Frame &frame, WeightReport &report);
 
 // False if the frame is not a battery report or the value is not a percentage
 bool decodeBattery(const Frame &frame, uint8_t &percent);
+
+// False if the frame is not a unit report (notification or answer to a query) with a known unit
+bool decodeUnit(const Frame &frame, uint8_t &unit);
+
+// Keeps the scale in grams: the weight and the flow are only right in that unit. onFrame() takes every frame of the scale. While
+// wrongUnit() is true the samples must not be used, and the "gram" command must be sent each time shouldSendGram() says so. The
+// guard is released by a "gram" unit report, or by the scale accepting a unit command.
+class UnitGuard {
+  public:
+    static const uint32_t RETRY_MS = 1000;
+    void reset() { wrongUnit_ = false; sent_ = false; }
+    void onFrame(const Frame &frame);
+    bool wrongUnit() const { return wrongUnit_; }
+    bool shouldSendGram(uint32_t nowMs);   // true at once, then every RETRY_MS while the unit is still wrong
+
+  private:
+    volatile bool wrongUnit_ = false;   // set by onFrame() (Bluetooth task), read by the loop
+    bool sent_ = false;
+    uint32_t sentMs_ = 0;
+};
 
 // The name that the Dot advertises: "TIMEMORE_Dot..." (any case), or the model code "TES017" somewhere in it
 bool isDotName(const char *name);

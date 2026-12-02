@@ -129,6 +129,26 @@ int main() {
     parser.reset(); parser.feed(out, n);
     CHECK(parser.next(f) && f.crcValid && f.frameClass == CLASS_COMMAND && f.payloadLength == 1 && f.payload[0] == 1); }
 
+  // the unit: a report of "ounce" blocks the samples and asks for grams until the scale confirms
+  { uint8_t unit = 9; UnitGuard guard;
+    const uint8_t oz[] = {UNIT_OUNCE}, g[] = {UNIT_GRAM}, ok[] = {0x01}, fail[] = {0x00}, odd[] = {0x07};
+    parser.reset();
+    CHECK(!guard.wrongUnit() && !guard.shouldSendGram(0));
+    parser.feed(pkt, notification(CLASS_REPORT, REPORT_UNIT, oz, 1, pkt));
+    CHECK(parser.next(f) && decodeUnit(f, unit) && unit == UNIT_OUNCE);
+    guard.onFrame(f);
+    CHECK(guard.wrongUnit() && guard.shouldSendGram(5000) && !guard.shouldSendGram(5999) && guard.shouldSendGram(6000));
+    parser.feed(pkt, notification(CLASS_COMMAND, CMD_UNIT, fail, 1, pkt));   // refused: still wrong
+    CHECK(parser.next(f) && !decodeUnit(f, unit)); guard.onFrame(f); CHECK(guard.wrongUnit());
+    parser.feed(pkt, notification(CLASS_COMMAND, CMD_UNIT, ok, 1, pkt));     // accepted
+    CHECK(parser.next(f)); guard.onFrame(f); CHECK(!guard.wrongUnit() && !guard.shouldSendGram(6100));
+    parser.feed(pkt, notification(CLASS_REPORT, REPORT_UNIT, oz, 1, pkt));   // changed again: asked at once
+    CHECK(parser.next(f)); guard.onFrame(f); CHECK(guard.shouldSendGram(6200));
+    parser.feed(pkt, notification(CLASS_REPORT, REPORT_UNIT, g, 1, pkt));    // back to gram on the scale
+    CHECK(parser.next(f)); guard.onFrame(f); CHECK(!guard.wrongUnit());
+    parser.feed(pkt, notification(CLASS_REPORT, REPORT_UNIT, odd, 1, pkt));  // unknown value: ignored
+    CHECK(parser.next(f) && !decodeUnit(f, unit)); guard.onFrame(f); CHECK(!guard.wrongUnit()); }
+
   // 6. the name of the scale
   CHECK(isDotName("TIMEMORE_Dot") && isDotName("TIMEMORE_Dot_1A2B") && isDotName("timemore_dot") && isDotName("TES017") && isDotName("my tes017 scale"));
   CHECK(!isDotName("Timemore Scale") && !isDotName("") && !isDotName(nullptr) && !isDotName("Dot") && !isDotName("XTIMEMORE_Dot"));

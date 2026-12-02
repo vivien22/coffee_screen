@@ -121,6 +121,36 @@ bool decodeBattery(const Frame &frame, uint8_t &percent) {
   return true;
 }
 
+bool decodeUnit(const Frame &frame, uint8_t &unit) {
+  if (!isReport(frame) || frame.type != REPORT_UNIT || frame.payloadLength != 1 || frame.payload[0] > UNIT_OUNCE) {
+    return false;
+  }
+  unit = frame.payload[0];
+  return true;
+}
+
+void UnitGuard::onFrame(const Frame &frame) {
+  uint8_t unit;
+  if (decodeUnit(frame, unit)) {
+    wrongUnit_ = (unit != UNIT_GRAM);
+  } else if (frame.frameClass == CLASS_COMMAND && frame.type == CMD_UNIT && frame.payloadLength == 1 && frame.payload[0] == 0x01) {
+    wrongUnit_ = false;   // the scale accepted "gram" (the only unit that is ever written)
+  }
+}
+
+bool UnitGuard::shouldSendGram(uint32_t nowMs) {
+  if (!wrongUnit_) {
+    sent_ = false;
+    return false;
+  }
+  if (sent_ && nowMs - sentMs_ < RETRY_MS) {
+    return false;
+  }
+  sent_ = true;
+  sentMs_ = nowMs;
+  return true;
+}
+
 static char lower(char c) {
   return (c >= 'A' && c <= 'Z') ? (char)(c - 'A' + 'a') : c;
 }

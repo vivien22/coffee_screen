@@ -2,7 +2,8 @@
   TimemoreDot: a Bluetooth LE client for the Timemore Dot (TES017) scale, for the ESP32 (Arduino framework, NimBLE-Arduino 1.4.x).
 
   It looks for the scale, connects, secures the link (the Dot only streams once the link is encrypted), subscribes to the weight
-  notifications, puts the scale in grams, and reconnects by itself when the link is lost. The values are the latest ones received:
+  notifications, puts the scale in grams (again if the unit is changed on the scale: no sample is given meanwhile), and reconnects by itself when
+  the link is lost. The values are the latest ones received:
 
       TimemoreDot dot;
       void setup() { Serial.begin(115200); dot.setLog(&Serial); dot.begin(); }
@@ -41,7 +42,7 @@ class TimemoreDot {
       float grams = 0.0f;
       float gramsPerSecond = 0.0f;   // flow rate (the library puts the scale in grams)
       uint16_t timerSeconds = 0;     // the timer of the scale
-      uint8_t flags = 0;             // byte 8 of the report; its meaning is not confirmed (a reference driver calls it overload)
+      uint8_t flags = 0;             // byte 8 of the report; overload: 1 when a limit of the scale is exceeded
       uint32_t timestampMs = 0;      // millis() when it was received
       uint32_t sequence = 0;         // 1 for the first sample of the session, +1 for each one: tells a new sample
     };
@@ -141,6 +142,7 @@ class TimemoreDot {
     NimBLERemoteCharacteristic *weightCharacteristic_ = nullptr;
     NimBLERemoteCharacteristic *commandCharacteristic_ = nullptr;
     timemore_dot::FrameParser parser_;
+    timemore_dot::UnitGuard unitGuard_;
 
     mutable portMUX_TYPE lock_ = portMUX_INITIALIZER_UNLOCKED;
     Reading reading_;
@@ -154,6 +156,7 @@ class TimemoreDot {
     void cleanupClient();
     bool discoverAndSubscribe();
     void configureScale();
+    bool sendGram();
     void onNotify(const uint8_t *data, size_t length);
     bool sendCommand(uint8_t type, const uint8_t *payload = nullptr, size_t length = 0, uint8_t frameClass = timemore_dot::CLASS_COMMAND);
     void log(const char *format, ...) const;

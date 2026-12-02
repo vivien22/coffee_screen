@@ -155,16 +155,21 @@ scale do not (`00 00`), so the parser trusts the magic bytes and the length only
 
 | Report (class `01`, or `02` for the answer to a query, from `FFF1`) | Payload |
 |---|---|
-| `01` weight | int32 weight in tenths of g, int16 flow in tenths of g/s, uint16 timer in seconds, one flags byte |
-| `05` battery | a percentage (second byte) |
+| `01` weight | int32 weight in tenths of g, int16 flow in tenths of g/s, uint16 timer in seconds, one overload byte |
+| `05` battery | bar count, percentage |
+| `06` unit | 0 gram, 1 ounce (sent when it changes) |
 
 What the library does on connect: it finds the scale (its name is `TIMEMORE_Dot...`, or contains `TES017`; or a name with `dot` and
 the service `FFF0`), connects (three attempts: the scale can keep its end of an old link open), **secures the link** (the Dot only
 streams on an encrypted link: bonding, no PIN), subscribes to `FFF1`, then sends "gram", "standard mode" and one battery query.
 It never tares by itself.
 
-The flags byte (byte 8 of the weight report) is passed on as it is: a reference driver calls it an overload flag, nobody has
-confirmed it, so it is not interpreted.
+The overload byte (byte 8 of the weight report, `Reading::flags`) is 1 when the positive or negative limit of the scale is
+exceeded (official protocol); it is passed on as it is.
+
+If the scale reports that its unit is no longer the gram, the library drops the samples and writes "gram" again (every second until
+the scale confirms). This has not been tried on a real Dot yet. The "standard mode" command (type `08`) is not in the official
+protocol: it comes from the third-party drivers.
 
 ### Other Timemore scales
 
