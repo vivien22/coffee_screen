@@ -80,6 +80,11 @@ inline bool targetReached(const ProfileTarget &target, float value) {
   return target.op == PROFILE_OP_LTE ? value <= target.value : value >= target.value;
 }
 
+// NOT generic: this is the layer that applies the settings of the menu of THIS machine (pre-infusion, wait, flow limit) to the default
+// profile PROFILE_CURRENT_AUTO of Profiles.h. It finds the pre-infusion and the wait by their kind and by whether the pump runs, so it
+// expects the layout of that profile. Any other profile (a GaggiMate JSON loaded on the ESP32) does not go through it: it is given as
+// it is to ExtractionController::startProfile().
+//
 // The AUTO profile for an extraction, from the template (the profile of docs/profiles/current_auto.json):
 //   preinfusionMl: water of the pre-infusion; 0 = no pre-infusion and no wait (both phases are removed)
 //   waitSeconds: the wait after it; 0 = no wait (the phase is removed)
