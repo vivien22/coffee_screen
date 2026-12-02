@@ -118,7 +118,6 @@ applies the stop delay is not learned (see `CLAUDE.md`).
 <tr>
 <td align="center"><img src="images/manual-ready.png" width="200"><br><b>MANUAL, ready</b><br>letter M, volume 0</td>
 <td align="center"><img src="images/manual-running.png" width="200"><br><b>MANUAL, running</b><br>In − Out and time</td>
-<td align="center"><img src="images/manual-time.png" width="200"><br><b>MANUAL time</b><br>0 = until the second push</td>
 </tr>
 <tr>
 <td align="center"><img src="images/error-temperature.png" width="200"><br><b>Probe fault</b><br>ERR, heater off</td>
@@ -144,7 +143,7 @@ The screen moves a little when something changes, and never blinks:
   then the new look fades in in `FADE_IN_MS` = 550 ms, from `FADE_IN_START_PERCENT` = 20 % of the brightness to 100 % (ease-out). Each
   look is drawn at its own size and place: no zoom, the old and the new are never drawn together. When the selection goes to another
   row (temperature, volume, duration), the row that was selected goes back to its normal size at once.
-- **Change of mode** (short push): the drop, its letter A / M and the rows that change fade the same way.
+- **Change of mode** (long push of the start button): the drop, its letter A / M and the rows that change fade the same way.
 - **Phase tags and return to ready** (extraction): a tag that appears or disappears (PRE, WAIT, FLUSH) fades the row it belongs to with the
   same timings and mechanism as a change of parameter (out, then in, no zoom, old and new never drawn together; started only when the
   look of the row changes). So does the return to ready after the result (`showReady()`: "27 s" -> "0 s", the volume of the extraction ->
@@ -173,7 +172,7 @@ The thermometer, the drop and the clock are **16-level** masks (4 bits per pixel
 | Action on the encoder | Effect |
 |---|---|
 | **Turn** | Changes the selected value (not while an extraction runs, except the temperature) |
-| **Short push** | Switches between **AUTO** and **MANUAL** (ignored during an extraction), or clears the "no water" error (the only way to clear it). The start / stop button starts and stops the extraction |
+| **Short push** | Nothing. The start / stop button starts and stops the extraction |
 | **Double push** (two short pushes in 350 ms) | Validates the edited parameter and selects the next one |
 | **Long push** (800 ms) | Enters and leaves the **steaming mode** (nothing going on) |
 
@@ -182,7 +181,7 @@ follows.
 
 ### Two modes
 
-The mode is shown by the letter in the drop: **A** (AUTO) or **M** (MANUAL). It is saved.
+The mode is shown by the letter in the drop: **A** (AUTO) or **M** (MANUAL). The machine is in AUTO; MANUAL is only reached by holding the start button, for one extraction.
 
 **AUTO**: the machine brews a target volume by itself. Parameters, in the order of the double push:
 
@@ -193,10 +192,8 @@ The mode is shown by the letter in the drop: **A** (AUTO) or **M** (MANUAL). It 
 5. **Flush**: duration of the grouphead rinse after the extraction (s, 0 = no flush)
 6. **Temperature**: water setpoint (°C, up to `TEMPERATURE_MAX` = 150: the steaming temperature, 140-145 °C, can be set by hand)
 
-**MANUAL**: the pump runs until you push again, or for a set time. Parameters: **volume** (always 0 at
-rest, it is not a setting here), **MANUAL time** (s, 0 = until the second push; otherwise the time counts
-down to 0 and the extraction stops by itself) and **temperature**. The volume shown is simply In − Out, with
-no loss subtracted.
+**MANUAL**: the pump runs until you push the start button again. Nothing to set. The volume shown is simply
+In − Out, with no loss subtracted.
 
 ### The start / stop button
 
@@ -205,10 +202,10 @@ A second push button, between **A0 and GND** (no resistor: the internal pull-up 
 
 - **Nothing is running**: whatever was being set is **kept** (saved, and the temperature is applied), the **volume** is selected
   again and an extraction starts, whichever parameter the screen was on. If it was CAL, the weight being entered is validated first
-  (the loss is corrected, as the double push does). It starts in AUTO or MANUAL as the mode says.
+  (the loss is corrected, as the double push does). It starts in AUTO.
 - **During an extraction**: it ends it (AUTO: the flush waits; MANUAL: the pump stops); then
   it starts the flush, and the next push stops the flush. If the push is held **at least 800 ms** (`LONG_PUSH_MS`) while in AUTO mode, the extraction becomes MANUAL at that moment (the pump keeps running, the button still held); the letter changes to M. At the end of that extraction, AUTO is selected again, and the mode is not saved.
-- **After a no-water error** it does nothing (the short push of the encoder clears the error); **in standby** the first push only wakes the
+- **After a no-water error** it clears the error and starts nothing (the only way to clear it); **in standby** the first push only wakes the
   machine, like any action.
 - The push counts when the level has stayed 30 ms (`START_BUTTON_DEBOUNCE_MS`), once, however long it is held; a button held at
   power-up does nothing. The encoder works as before.
@@ -245,8 +242,7 @@ The PID keeps running and takes over above that.
 ### After an extraction
 
 The final volume and duration stay on the screen for 30 s (from the end of the extraction in MANUAL mode or without flush,
-from the end of the flush otherwise), then the target values come back (they do not blink). A change of
-mode resets them at once. With a flush, the machine waits for a push to start the rinse.
+from the end of the flush otherwise), then the target values come back (they do not blink). With a flush, the machine waits for a push to start the rinse.
 
 ### The journal of the last extractions
 
@@ -414,7 +410,7 @@ stateDiagram-v2
     FLUSH_WAIT --> FLUSHING: push
     FLUSHING --> FINISHED: flush over
     RUNNING --> FINISHED: flush = 0
-    [*] --> MANUAL: push (MANUAL mode)
+    RUNNING --> MANUAL: start button held 800 ms
     MANUAL --> FINISHED: push or MANUAL time
     RUNNING --> ERROR_NO_WATER: no flow
     RUNNING --> ERROR: too long
@@ -619,7 +615,7 @@ before the target and learns the delay itself, see [The stop before the target](
 
 | Safety | What it does |
 |---|---|
-| **No-flow** | If the water entering the boiler (In sensor) does not increase by 2 ml in 5 s while the pump runs, the extraction stops and the drop blinks. A short push of the encoder clears it (the only way) |
+| **No-flow** | If the water entering the boiler (In sensor) does not increase by 2 ml in 5 s while the pump runs, the extraction stops and the drop blinks. A push of the start button clears it (the only way) |
 | **Maximum duration** | An extraction stops with an error after `DURATION_MAX` seconds (120 by default) |
 | **Pre-infusion timeout** | The pre-infusion ends after 30 s even if its volume is not reached |
 | **Temperature sensor** | MAX31865 fault or implausible value, `SENSOR_FAULT_TOLERANCE` (3) readings in a row (0.75 s): the heater is off and the screen shows **ERR**. One or two stray readings are ignored |

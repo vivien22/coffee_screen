@@ -44,8 +44,7 @@ class CoffeeMachine {
     void switchToManual(uint32_t now);   // the long push of the start button: the AUTO extraction becomes a MANUAL one
     void handleStartButton();  // extraction running: the push of the encoder; nothing running: keep the settings, volume, start
     void startExtraction(uint32_t pressTime);   // keep the settings and start the extraction (AUTO or MANUAL)
-    void handlePush(PushEvent pushEvent);   // the push events of the encoder: short and double (the long push is disabled)
-    void handleShortPush();    // the short push of the encoder: switch between AUTO and MANUAL, or clear the no-water error (ignored during an extraction)
+    void handlePush(PushEvent pushEvent);   // the push events of the encoder: double and long (a short push does nothing)
     void handleExtractionPush();   // what the start / stop button does while an extraction runs: end it / start the flush / stop the flush
     void handleDoublePush();   // select the next parameter (volume, pre-infusion, wait, flush, temperature); ignored during
                                // the extraction, skips the flush if it is waiting or running

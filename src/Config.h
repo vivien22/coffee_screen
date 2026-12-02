@@ -37,9 +37,8 @@
 // stops the extraction. Nothing running: whatever was being set is kept (saved), the volume is selected again and an extraction
 // starts. During an extraction: it ends it (then it starts and stops the flush, or stops MANUAL).
 // A push held LONG_PUSH_MS in AUTO mode turns the extraction it started into a MANUAL one at that moment (the pump keeps running, the
-// button is still held); AUTO is selected again at the end of that extraction (the mode is not saved). The short push of the encoder
-// still switches AUTO / MANUAL for good.
-// Ignored after a no-water error; in standby the first push only wakes the machine. Comment it out if there is no button.
+// button is still held); AUTO is selected again at the end of that extraction (the mode is not saved). It is the only way to MANUAL.
+// After a no-water error a push clears the error (nothing is started); in standby the first push only wakes the machine. Comment it out if there is no button.
 #define START_BUTTON
 #define START_BUTTON_DEBOUNCE_MS  30UL   // the level has to stay this long (ms) to count
 
@@ -83,15 +82,13 @@
 #define FLUSH_MAX_SECONDS                 9
 #define DEFAULT_FLUSH_SECONDS             5
 
-// Mode: AUTO (volume, pre-infusion, flush) or MANUAL (the pump runs between two pushes); a short push
-// switches it (the long push is the steaming mode). AUTO when the EEPROM has never been written.
-// MANUAL time (seconds, 0 = until the second push): setting of the MANUAL mode.
+// Mode: AUTO (volume, pre-infusion, flush), always selected at rest. MANUAL (the pump runs between two pushes) is only reached by the
+// long push of the start button, for one extraction. The MANUAL time (seconds, 0 = until the second push) cannot be set any more: 0.
 //
 // The settings are saved in EEPROM by the machine, never by the user, and only at these moments (and
 // only the bytes that changed are written, so the EEPROM wears only when a value really changes):
 //   - a double push (the next parameter is selected: the one that was edited is validated),
-//   - the start of an extraction (the volume that was edited is validated),
-//   - a change of mode (short push).
+//   - the start of an extraction (the volume that was edited is validated).
 // A temperature setpoint is applied to the heater at the same moments.
 #define MANUAL_MAX_SECONDS                99
 #define DEFAULT_MANUAL_SECONDS            0
@@ -247,7 +244,7 @@
 // in the cup. Safety: the pre-infusion ends after the duration of its phase in the profile even if the
 // volume is not reached (flow sensor or pump problem).
 
-// MANUAL mode: a short push starts the pump (valve open), the next short push stops it. With a MANUAL
+// MANUAL mode: the long push of the start button keeps the pump on (valve open), the next push stops it. With a MANUAL
 // time above 0 the pump also stops by itself after that time, and the screen counts it down to 0
 // instead of showing the elapsed time. No target volume, no pre-infusion, no flush. The screen shows the water that stays in the system (In - Out,
 // without the loss) and the elapsed time; they stay
@@ -262,11 +259,11 @@
 // Keep NO_FLOW_MIN_ML well below the real flow x NO_FLOW_TIMEOUT_MS.
 #define NO_FLOW_TIMEOUT_MS           5000UL
 #define NO_FLOW_MIN_ML               2.0f
-// After a no-flow error the drop icon blinks (DROP_BLINK_MS) until a short push of the encoder resets the error;
+// After a no-flow error the drop icon blinks (DROP_BLINK_MS) until a push of the start button resets the error;
 // a short or double push does nothing meanwhile.
 //
 // Flush: after the extraction, the grouphead is rinsed with hot water.
-//   FLUSH_WAIT        pump OFF + valve closed (waits for a short push)
+//   FLUSH_WAIT        pump OFF + valve closed (waits for a push of the start button)
 //   FLUSHING          pump ON  + valve open   (flush time, set on the screen)
 // The flush time is a setting (0 to FLUSH_MAX_SECONDS, saved in EEPROM):
 //   flush time = 0:  no flush at all (FLUSH_WAIT is skipped too, the extraction ends in FINISHED)
@@ -302,7 +299,7 @@
 #define ROLL_FRAME_MS            30UL
 
 // ---------- Change of parameter and of mode ----------
-// A double push selects the next parameter, a short push changes the mode: the row (temperature, volume or duration) whose look changes (size of
+// A double push selects the next parameter, the long push of the start button changes the mode: the row (temperature, volume or duration) whose look changes (size of
 // the digits, tag, unit), and the drop at a change of mode, fade out in FADE_OUT_MS (the text goes from 100 % to 0 % of its brightness), then the
 // new look fades in in FADE_IN_MS (0 % to 100 %, ease-out), each at its own size and place: no zoom, the old and the new looks are never drawn
 // together. The same two durations for all the fades. The rows that do not change are not touched. When the selection goes to another row

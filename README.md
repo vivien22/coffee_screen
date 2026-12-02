@@ -37,7 +37,7 @@ Built and used every day on an **Ascaso Steel Uno Pro**: it controls the boiler 
 - **Calibrate in one step.** Weigh the cup, type the weight: the machine corrects its estimate of the loss.
 - **Pre-infusion** by volume, with an optional **soak** time, then the extraction, then an optional **flush** of the
   grouphead. Each step can be switched off by setting it to 0.
-- **MANUAL mode**: the pump runs between two pushes (or for a set time), the screen shows the volume and the time.
+- **MANUAL mode**: hold the start button 800 ms: the pump runs until the next push, the screen shows the volume and the time.
 
 ### Temperature
 - **PID boiler control** with a feedforward on the water flow: when cold water enters the boiler the heater anticipates
@@ -74,8 +74,7 @@ No-water detection (the pump stops and the screen says so), maximum duration of 
 |---|---|
 | Turn the knob | changes the setting shown in large digits (volume, pre-infusion, flow limit, wait, flush, temperature) |
 | Double push | validates it and selects the next one |
-| Press the start button | starts the extraction (AUTO or MANUAL); during it, ends it, then starts / stops the flush |
-| Short push of the knob | switches between AUTO and MANUAL, or clears the "no water" error |
+| Press the start button | starts the extraction; during it, ends it, then starts / stops the flush; held 800 ms, switches the extraction to MANUAL; clears the "no water" error |
 | Long push of the knob | enters / leaves the steaming mode |
 
 <table>

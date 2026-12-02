@@ -1,4 +1,4 @@
-// CoffeeMachine.cpp: the main update() pass and the handlers of the encoder actions (short, double, long push).
+// CoffeeMachine.cpp: the main update() pass and the handlers of the encoder actions (double and long push).
 
 #include "CoffeeMachine.h"
 #include "../Config.h"
@@ -25,7 +25,11 @@ void CoffeeMachine::begin() {
   extraction_.begin();
   dimmer_.begin();   // the level 0 is sent on the first passes (the SSR is already off)
 
-  const Settings settings = store_.load();
+  // MANUAL is only reached by the long push of the start button, for one extraction: a MANUAL mode or time left in the EEPROM
+  // (the encoder could select it before) is not used
+  Settings settings = store_.load();
+  settings.manual = false;
+  settings.manualSeconds = 0;
 
   screen_.begin(settings);   // the welcome picture is shown from here, for WELCOME_MS
 
@@ -303,6 +307,9 @@ void CoffeeMachine::pollEncoder() {
   if (!encoder_.update(leftSteps, rightSteps, pushEvent)) {
     return;
   }
+  if (pushEvent == PUSH_SHORT && leftSteps == 0 && rightSteps == 0) {
+    return;   // a short push alone does nothing: it does not even wake the machine up
+  }
 
   lastActivityAt_ = millis();   // any action wakes the machine up...
   if (standby_) {
@@ -319,12 +326,11 @@ void CoffeeMachine::pollEncoder() {
   handlePush(pushEvent);
 }
 
-// What each push of the encoder does. The long push enters and leaves the steaming mode, where the short and the double push
-// do nothing (the temperature is the only thing to set).
+// What each push of the encoder does. The long push enters and leaves the steaming mode, where the double push
+// does nothing (the temperature is the only thing to set).
 void CoffeeMachine::handlePush(PushEvent pushEvent) {
   switch (pushEvent) {
     case PUSH_LONG:   toggleSteaming();   break;
-    case PUSH_SHORT:  if (!steaming_) handleShortPush();  break;
     case PUSH_DOUBLE: if (!steaming_) handleDoublePush(); break;
     default: break;
   }
@@ -404,7 +410,7 @@ void CoffeeMachine::adjustActiveParameter(int16_t delta) {
 void CoffeeMachine::handleExtractionPush() {
   switch (extraction_.state()) {
     case EXTRACTION_ERROR_NO_WATER:
-      // No extraction until the error is cleared by the short push of the encoder
+      // No extraction until the error is cleared by the start button
       break;
 
     case EXTRACTION_PREINFUSION:
@@ -495,7 +501,7 @@ void CoffeeMachine::switchToManual(uint32_t now) {
 
 // The push of the start / stop button:
 //   an extraction is running (or its flush): the push of the encoder (end it, start / stop the flush, stop MANUAL);
-//   after a no-water error: nothing (the long push of the encoder clears it);
+//   after a no-water error: the error is cleared, nothing is started;
 //   nothing is running: whatever was being set is kept, the volume is selected again and an extraction starts.
 void CoffeeMachine::handleStartButton() {
   if (refill_.active()) {   // the push stops the refill of the boiler, nothing else
@@ -504,6 +510,7 @@ void CoffeeMachine::handleStartButton() {
   }
   switch (extraction_.state()) {
     case EXTRACTION_ERROR_NO_WATER:
+      extraction_.clearError();   // the only way to clear it; the next push starts an extraction
       return;
 
     case EXTRACTION_IDLE:
@@ -530,13 +537,13 @@ void CoffeeMachine::handleStartButton() {
 void CoffeeMachine::handleDoublePush() {
   switch (extraction_.state()) {
     case EXTRACTION_ERROR_NO_WATER:
-      return;   // ignored until the error is cleared by a short push of the encoder
+      return;   // ignored until the error is cleared by the start button
 
     case EXTRACTION_PREINFUSION:
     case EXTRACTION_PREINFUSION_WAIT:
     case EXTRACTION_RUNNING:
     case EXTRACTION_MANUAL:
-      // Ignored during the extraction (pre-infusion included): a short push stops it
+      // Ignored during the extraction (pre-infusion included): the start button stops it
       return;
 
     case EXTRACTION_FLUSH_WAIT:
@@ -581,26 +588,4 @@ void CoffeeMachine::applySetpoint() {
   const Settings &settings = screen_.settings();
   heater_.setSetpoint((steaming_ ? settings.steamingTemperature : settings.temperature) + TEMPERATURE_OFFSET);
   heater_.setFullPowerBelow(steaming_ ? STEAM_FULL_POWER_BELOW : 0.0);
-}
-
-// Short push of the encoder: clears the no-water error, or switches between AUTO and MANUAL when nothing is going on.
-void CoffeeMachine::handleShortPush() {
-  // The short push clears the no-water error (the only way to clear it)
-  if (extraction_.hasNoWaterError()) {
-    extraction_.clearError();
-    return;
-  }
-
-  // AUTO <-> MANUAL, only when nothing is going on (no extraction, pre-infusion and flush included)
-  if (extraction_.isActive()) {
-    return;
-  }
-
-  saveSettings();            // a parameter that was being edited is validated too
-  screen_.toggleMode();
-  saveSettings();            // the new mode is saved at every change
-
-  // The values of the last extraction are reset at once, as after EXTRACTION_RESULT_DISPLAY_MS
-  resultShown_ = false;
-  screen_.showReady();
 }
