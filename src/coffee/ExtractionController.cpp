@@ -64,6 +64,8 @@ ExtractionController::ExtractionController(uint8_t pumpPin, uint8_t valvePin, Fl
   pumpPin_(pumpPin),
   valvePin_(valvePin),
   flow_(flow),
+  flowVolume_(flow),
+  volume_(&flowVolume_),
   state_(EXTRACTION_IDLE),
   startedAt_(0),
   phaseStartedAt_(0),
@@ -75,7 +77,6 @@ ExtractionController::ExtractionController(uint8_t pumpPin, uint8_t valvePin, Fl
   preinfusionMlLeft_(0),
   phaseSeconds_{0, (uint8_t)(PREINFUSION_TIMEOUT_MS / 1000UL), 0, 0, 0},
   manual_(false),
-  lossMl_(DEFAULT_LOSS_ML),
   netMl_(0.0f),
   finishedNormally_(false),
   endReason_(END_NONE),
@@ -127,11 +128,7 @@ bool ExtractionController::beginExtraction_(uint32_t pressTime) {
     startedAt_ = now;
   }
 
-  flow_.startExtraction();
-#ifndef FLOW_OUT_SENSOR
-  outEstimate_.reset();
-#endif
-  stopDelay_.cancel();   // a new extraction ends the measure of the previous one
+  volume_->begin();   // the counters restart, the measure of the previous stop ends
   volumeMl_ = 0;
   netMl_ = 0.0f;
   finishedNormally_ = false;
@@ -200,8 +197,8 @@ void ExtractionController::finish(uint32_t now) {
 
   // What the sensors count after the pump stops is measured (see settle()), for the main phase only
   const bool measureTail = (state_ == EXTRACTION_RUNNING);
-  const float netAtStop = netLiveMl();
-  const float rateAtStop = netRateMlPerSec();
+  const float netAtStop = volume_->waterLiveMl();
+  const float rateAtStop = volume_->waterRateMlPerSec();
 
   stop(EXTRACTION_FINISHED);
   finishedNormally_ = true;
@@ -215,7 +212,7 @@ void ExtractionController::finish(uint32_t now) {
     // way round). The delay of the normal extractions is kept as it is. To change later: learn a second delay for the limited mode
     // (another EEPROM value), or stop by a fixed volume. Locked by test/test_flow_limit_learning.cpp.
     const bool learn = rateAtStop >= STOP_LEARN_MIN_ML_PER_S && flowLimitMlPerS_ <= 0.0f;
-    stopDelay_.beginSettle(now, netAtStop, rateAtStop, learn);
+    volume_->beginSettle(now, netAtStop, rateAtStop, learn);
   }
 
   // Flush time 0: no flush, the extraction is over
@@ -250,13 +247,13 @@ void ExtractionController::stop(ExtractionState finalState) {
   setValve(false);
 
   if (!flushing) {
-    flow_.stopExtraction();
+    volume_->end();
 
     // Final values
     durationSeconds_ = (uint16_t)((uint32_t)(millis() - startedAt_) / 1000UL);
     volumeMl_ = cupVolumeMl();
-    finalInMl_ = flow_.getVolumeIn();
-    finalOutMl_ = flow_.getVolumeOut() + estimatedOutMl();
+    finalInMl_ = volume_->inMl();
+    finalOutMl_ = volume_->outMl();
   }
 
   DEBUG_PRINTLN(F("Extraction stopped"));
@@ -269,13 +266,11 @@ uint32_t ExtractionController::phaseLimitMs() const {
 // One pass, in this order: the flow sensor, the duration, the no-flow safety, the end of the phase (from the
 // phase table), the countdowns for the screen, the volume and the target volume, the maximum duration.
 void ExtractionController::update(uint32_t now, uint16_t targetVolumeMl) {
-  flow_.update();
-#ifndef FLOW_OUT_SENSOR
-  // The water of the OPV is estimated while the pump runs at full power under pressure (not with the flow limit: the level of the
-  // pump is then lowered, its flow drops by design), once the pump has settled
+  // The sensors are read (the flow sensor is shared with the rest of the machine). The water of the OPV is estimated while the pump
+  // runs at full power under pressure (not with the flow limit: the level of the pump is then lowered, its flow drops by design),
+  // once the pump has settled
   const bool fullPressure = (state_ == EXTRACTION_RUNNING && flowLimitMlPerS_ <= 0.0f) || state_ == EXTRACTION_MANUAL;
-  outEstimate_.update(now, flow_.getVolumeIn(), fullPressure && (uint32_t)(now - phaseStartedAt_) >= OUT_ESTIMATE_SETTLE_MS);
-#endif
+  volume_->update(now, fullPressure && (uint32_t)(now - phaseStartedAt_) >= OUT_ESTIMATE_SETTLE_MS);
   settle(now);
 
   if (!isActive() || state_ == EXTRACTION_FLUSH_WAIT) {
@@ -310,7 +305,7 @@ void ExtractionController::update(uint32_t now, uint16_t targetVolumeMl) {
   // ----- End of the phase: its duration has elapsed (table), or the pre-infusion volume is reached -----
   const uint32_t limitMs = phaseLimitMs();
   bool phaseOver = (flags & PHASE_TIMED) && limitMs > 0 && (uint32_t)(now - phaseStartedAt_) >= limitMs;
-  if (state_ == EXTRACTION_PREINFUSION && netMl() >= (float)preinfusionMl_) {
+  if (state_ == EXTRACTION_PREINFUSION && volume_->waterMl() >= (float)preinfusionMl_) {
     phaseOver = true;
   }
   if (phaseOver) {
@@ -332,7 +327,7 @@ void ExtractionController::update(uint32_t now, uint16_t targetVolumeMl) {
   phaseSecondsLeft_ = 0;
   preinfusionMlLeft_ = 0;
   if (state_ == EXTRACTION_PREINFUSION) {
-    const float left = (float)preinfusionMl_ - netMl();
+    const float left = (float)preinfusionMl_ - volume_->waterMl();
     preinfusionMlLeft_ = (left > 0.0f) ? (uint16_t)(left + 0.999f) : 0;
   } else if (flags & PHASE_COUNTDOWN) {
     phaseSecondsLeft_ = secondsLeft(phaseLimitMs(), now);
@@ -347,7 +342,7 @@ void ExtractionController::update(uint32_t now, uint16_t targetVolumeMl) {
   // on the target volume.
   // The target is checked on every pass, with the volume counted so far (the pulses not yet converted included), and the pump
   // stops a little BEFORE it: the water that still comes after the stop fills the rest (see StopDelay.h).
-  if (state_ == EXTRACTION_RUNNING && cupVolumeLiveMl() + stopDelay_.anticipationMl(netRateMlPerSec()) >= (float)targetVolumeMl) {
+  if (state_ == EXTRACTION_RUNNING && volume_->cupLiveMl(manual_) + volume_->anticipationMl() >= (float)targetVolumeMl) {
     endedBy(END_TARGET);
     finish(now);
     return;
@@ -382,47 +377,35 @@ float ExtractionController::inflowMlPerSec() {
   if (!isActive()) {
     return 0.0f;
   }
-  const float net = flow_.getInflowRate() - outRateMlPerMin();
-  return (net > 0.0f ? net : 0.0f) / 60.0f;
+  const float net = volume_->waterRateMlPerSec();
+  return net > 0.0f ? net : 0.0f;
 }
 
-// In - Out is the water that stays in the system; the part that does not end in the cup is removed.
+// The volume in the cup (see FlowVolume::cupMl); netMl_ keeps In - Out for the calibration
 uint16_t ExtractionController::cupVolumeMl() {
-  // MANUAL mode: the water that stays in the system, nothing is removed
-  netMl_ = netMl();
-  const float cup = netMl_ - (manual_ ? 0.0f : lossMl_);
-  return (cup > 0.0f) ? (uint16_t)(cup + 0.5f) : 0;
-}
-
-// The same as cupVolumeMl() at this very moment, as a number of millilitres (not rounded, not kept at 0 when negative)
-float ExtractionController::cupVolumeLiveMl() {
-  return netLiveMl() - (manual_ ? 0.0f : lossMl_);
-}
-
-// Flow of the water that stays in the system (In - Out), ml/s. The sensors give ml/min.
-float ExtractionController::netRateMlPerSec() {
-  return (flow_.getInflowRate() - outRateMlPerMin()) / 60.0f;
+  netMl_ = volume_->waterMl();
+  return volume_->cupMl(manual_);
 }
 
 // Called on every pass. After the pump stopped at the end of the main phase, STOP_SETTLE_MS later the water that came after
 // it is known (StopDelay learns from it): the volume of the extraction is brought up to date (it was taken when the pump stopped,
 // before this water).
 void ExtractionController::settle(uint32_t now) {
-  if (!stopDelay_.pending()) {
+  if (!volume_->settlePending()) {
     return;
   }
   // The pump started again (flush) or a new extraction began: the water that comes is not the one of the stop any more
   if (state_ != EXTRACTION_FLUSH_WAIT && state_ != EXTRACTION_FINISHED) {
-    stopDelay_.cancel();
+    volume_->cancelSettle();
     return;
   }
-  if (!stopDelay_.settle(now, netLiveMl())) {
+  if (!volume_->settle(now)) {
     return;
   }
 
   volumeMl_ = cupVolumeMl();   // with the water that came after the stop (also brings netMl_ up to date)
-  finalInMl_ = flow_.getVolumeIn();
-  finalOutMl_ = flow_.getVolumeOut() + estimatedOutMl();
+  finalInMl_ = volume_->inMl();
+  finalOutMl_ = volume_->outMl();
   settled_ = true;
 }
 

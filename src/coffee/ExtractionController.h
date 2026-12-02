@@ -48,8 +48,8 @@
 #include "../drivers/FlowSensor.h"
 #include "../settings/Journal.h"   // EndReason
 #include "FlowLimit.h"             // the flow limit of RUNNING (test, Nano R4)
-#include "StopDelay.h"             // the stop before the target
-#include "OutEstimate.h"           // the water of the OPV without the Out sensor
+#include "Volume.h"               // where the water is counted (the interface)
+#include "FlowVolume.h"           // the water from the flow sensors (the one used on the Nano R4)
 
 // The phases PREINFUSION..MANUAL are described by the phase table of ExtractionController.cpp
 // (one row per phase, in this order): keep them together and in the same order as the table.
@@ -125,14 +125,14 @@ class ExtractionController {
     EndReason endReason() const { return (EndReason)endReason_; }
     uint8_t endPhase() const { return endPhase_; }
     bool isManual() const { return manual_; }
-    float loss() const { return lossMl_; }
+    float loss() const { return volume_->lossMl(); }
     // The water counted by the sensors, final like volumeMl() (not those of a flush)
     float volumeInMl() const { return finalInMl_; }
     float volumeOutMl() const { return finalOutMl_; }
     // The same while the extraction runs (and the water that comes after the stop): the volumes counted since its start, for the curve of
     // the journal
-    float liveInMl() { return flow_.getVolumeIn(); }
-    float liveOutMl() { return flow_.getVolumeOut() + estimatedOutMl(); }
+    float liveInMl() { return volume_->inMl(); }
+    float liveOutMl() { return volume_->outMl(); }
 
     // No-water error: the pump is stopped, the state stays EXTRACTION_ERROR_NO_WATER and start() is
     // ignored until clearError() puts the controller back to IDLE (ignored in any other state).
@@ -171,7 +171,7 @@ class ExtractionController {
 
     // Water that does not end in the cup (puck, backflush), see Config.h: the setting of the user,
     // given by the machine. Used to estimate the volume in the cup.
-    void setLossMl(float ml) { lossMl_ = ml; }
+    void setLossMl(float ml) { volume_->setLossMl(ml); }
 
     // Flow limit of the main extraction (RUNNING only), ml/s; 0 = no limit. Given before start(). See coffee/FlowLimit.h.
     void setFlowLimit(float mlPerS) { flowLimitMlPerS_ = mlPerS; }
@@ -182,12 +182,12 @@ class ExtractionController {
 
     // The delay (seconds of flow) by which the pump is stopped before the target, see coffee/StopDelay.h. The machine gives the
     // saved one at the start-up and saves the new one when stopDelayLearned() says it changed.
-    void setStopDelaySeconds(float seconds) { stopDelay_.setSeconds(seconds); }
-    float stopDelaySeconds() const { return stopDelay_.seconds(); }
-    bool stopDelayLearned() { return stopDelay_.takeChanged(); }
+    void setStopDelaySeconds(float seconds) { volume_->setStopDelaySeconds(seconds); }
+    float stopDelaySeconds() const { return volume_->stopDelaySeconds(); }
+    bool stopDelayLearned() { return volume_->stopDelayLearned(); }
 
     // True while the water that comes after a stop is being measured (STOP_SETTLE_MS): the final volume is not known yet
-    bool settlePending() const { return stopDelay_.pending(); }
+    bool settlePending() const { return volume_->settlePending(); }
     // True once when that measure is over and volumeMl() / netVolumeMl() have been brought to the final values (the screen
     // shows them again)
     bool takeSettled() { const bool was = settled_; settled_ = false; return was; }
@@ -211,29 +211,8 @@ class ExtractionController {
     // Enter a phase: set the pump and the valve, restart the phase timer.
     void enterPhase(ExtractionState phase, uint32_t now);
 
-    // Volume in the cup estimated from the flow sensors: (In - Out) - loss, >= 0 (also keeps In - Out in netMl_)
+    // Volume in the cup from the Volume, >= 0 (also keeps In - Out in netMl_)
     uint16_t cupVolumeMl();
-
-    // The same at this very moment (the pulses not yet converted included), not rounded, can be negative
-    float cupVolumeLiveMl();
-
-    // Flow of In - Out (ml/s)
-    float netRateMlPerSec();
-
-    // In - Out (ml): the volume and the volume at this very moment (the pulses not converted yet included). Out is the Out sensor, or the
-    // estimate without it (see OutEstimate.h)
-    float netMl() { return flow_.getNetVolume() - estimatedOutMl(); }
-    float netLiveMl() { return flow_.getNetVolumeLive() - estimatedOutMl(); }
-    float outRateMlPerMin() { return flow_.getOutflowRate() + estimatedOutRate() * 60.0f; }
-
-    // The estimate of the water of the OPV, 0 with the Out sensor
-#ifdef FLOW_OUT_SENSOR
-    float estimatedOutMl() const { return 0.0f; }
-    float estimatedOutRate() const { return 0.0f; }
-#else
-    float estimatedOutMl() const { return outEstimate_.ml(); }
-    float estimatedOutRate() const { return outEstimate_.rateMlPerS(); }
-#endif
 
     // After finish(): once the water that came after the stop is measured (StopDelay), the final volume of the extraction is
     // brought up to date
@@ -244,7 +223,9 @@ class ExtractionController {
 
     uint8_t pumpPin_;
     uint8_t valvePin_;
-    FlowSensor &flow_;
+    FlowSensor &flow_;          // shared: the no-flow safety and the flow limit read the volume In
+    FlowVolume flowVolume_;     // the only Volume for now (no scale on the Nano R4)
+    Volume *volume_;            // what the sequencer asks about the water: a scale would replace it (see Volume.h)
 
     ExtractionState state_;
     uint32_t startedAt_;        // start of the extraction (push time): total duration
@@ -257,7 +238,6 @@ class ExtractionController {
     uint16_t preinfusionMlLeft_;
     uint8_t phaseSeconds_[5];   // durations of the timed phases (s), indexed by PhaseDuration (see the .cpp)
     bool manual_;               // the extraction in progress (or the last one) is a MANUAL one
-    float lossMl_;              // water that does not end in the cup (setting)
     float netMl_;               // In - Out when volumeMl_ was last computed
     bool finishedNormally_;     // the last extraction ended with finish()
     uint8_t endReason_;         // why it ended (EndReason) and in which phase, see endedBy()
@@ -271,9 +251,5 @@ class ExtractionController {
     float flowLimitMlPerS_ = 0.0f;
     uint8_t pumpLevel_ = 0;     // the level of the pump (%), see pumpLevel()
 
-    StopDelay stopDelay_;       // the stop before the target, and the delay it learns
-#ifndef FLOW_OUT_SENSOR
-    OutEstimate outEstimate_;   // the water of the OPV, estimated from the flow In
-#endif
     bool settled_;              // the water after the stop is measured (given once by takeSettled())
 };

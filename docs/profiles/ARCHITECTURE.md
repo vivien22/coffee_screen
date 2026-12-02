@@ -58,11 +58,15 @@ et `FlowVolume` n'apprend pas son délai, comme le fait `ExtractionController::f
 
 ## Ordre de migration (un commit par étape, sur la branche `gaggimate-format`)
 
-1. Interfaces `Volume` (fait : `src/coffee/Volume.h`) et table de phases en C++ (pas encore).
-2. `FlowVolume` : enveloppe le code actuel de `ExtractionController` (volume, `StopDelay`, `OutEstimate`),
-   sans changer le comportement. Les tests existants doivent passer tels quels.
-3. `ShotSequencer` : lit la table de phases et remplace la logique de phases de `ExtractionController`.
-4. `ScaleVolume` et le choix automatique au démarrage.
+1. Interface `Volume` (`src/coffee/Volume.h`). **Fait.**
+2. `FlowVolume` (`src/coffee/FlowVolume.{h,cpp}`) : reprend de `ExtractionController` le volume (In - Out - perte),
+   `OutEstimate` et `StopDelay`. `ExtractionController` ne parle plus qu'à `Volume`, son interface publique est inchangée.
+   **Fait** : `./test/run.sh` donne exactement les mêmes sorties qu'avant.
+3. Table de phases en C++ (structures de `profile.h` de GaggiMate) et `ShotSequencer` qui la lit à la place de la table
+   `PHASES[]` actuelle.
+4. `ScaleVolume`, la sélection dynamique et la calibration de `FlowVolume` par la balance : **pas avant d'avoir la
+   balance** (le Nano R4 n'a pas de connexion). Rien n'est créé pour l'instant : `ExtractionController` tient un
+   `Volume *` qui pointe sur `FlowVolume`, c'est le seul point à changer.
 
 Chaque étape se vérifie avec `./test/run.sh` et `./tools/check_flash.sh`. Aucune extraction n'est lancée
 sur la machine sans l'accord de l'utilisateur.
