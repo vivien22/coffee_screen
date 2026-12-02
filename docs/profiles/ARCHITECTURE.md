@@ -17,8 +17,18 @@ Volume (interface) "combien dans la tasse ?", "la cible est-elle atteinte ?", "d
    └── ScaleVolume          poids de la balance Bluetooth, brewDelay appris   (plus tard)
 ```
 
-Le choix de la source se fait au démarrage d'une extraction : `ScaleVolume` si une balance est connectée,
-sinon `FlowVolume`. Le profil ne change pas : sa cible `volumetric` s'applique à la source choisie.
+Le choix de la source n'est pas figé au démarrage. Les deux sources tournent en parallèle pendant toute
+l'extraction, et la machine ne fait que choisir laquelle sert à la cible :
+
+- **Hors extraction** : à chaque passage, la source active suit la présence de la balance. Balance connectée
+  et saine : `ScaleVolume`. Sinon : `FlowVolume`. Une connexion ou une déconnexion au repos prend effet tout de suite.
+- **Pendant une extraction** : la source ne change pas, pour que la cible reste comparée à une même mesure.
+  - Déconnexion de la balance en cours de tirage : bascule immédiate sur `FlowVolume`. Comme les deux sources
+    ont compté depuis le départ, la bascule ne saute pas de volume. Un avertissement est affiché.
+  - Connexion de la balance en cours de tirage : ignorée jusqu'à la prochaine extraction (la tare et le point
+    de départ du poids ne sont pas connus).
+
+Le profil ne change pas : sa cible `volumetric` s'applique à la source active.
 
 ## Délai d'arrêt : l'analogie GaggiMate
 
