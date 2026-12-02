@@ -11,6 +11,7 @@
 #include "settings_test.h"
 #include "src/settings/Settings.h"
 #include <SPI.h>
+#include "src/coffee/ShotProfile.h"
 #include "TestSupport.h"
 static const unsigned long RESULT_MS = EXTRACTION_RESULT_DISPLAY_MS;   // how long the values of an extraction stay on the screen (Config.h)
 // The MAX31865 answers the RTD register: the probe is at 93 degrees (PT100, Callendar-Van Dusen) unless a test sets another one
@@ -161,7 +162,7 @@ static void manualMode(){
   CHECK(!has("dur(0,0,0,1)"));                           // the values stay as long as EXTRACTION_RESULT_DISPLAY_MS
   while(t<t0+RESULT_MS+300){ t+=100; m.update(); }
   CHECK(has("dur(0,0,0,1)") && has("vol(0,1,0,1)") && !has("vol(40,1,0,1)"));    // then 0 ml (no target in MANUAL) and 0 s
-  CHECK(!m.screen_.adjustActiveParameter(5) && m.screen_.settings().volume==DEFAULT_VOLUME);   // the volume is not a setting here
+  CHECK(!m.screen_.adjustActiveParameter(5) && m.screen_.settings().volume==profileVolumeMl());   // the volume is not a setting here
   m.handleStartButton(); CHECK(m.extraction_.state()==EXTRACTION_MANUAL);              // ready again
   m.handleStartButton();                                   // stop: the values of this extraction are shown
   t+=100; m.update(); calls.clear();
@@ -230,8 +231,8 @@ static void autoSave(){
   int w=EEPROM.writes;
   // volume: edited, not saved, then saved by the start of the extraction
   CHECK(m.screen_.activeParameter()==PARAMETER_VOLUME);
-  m.screen_.adjustActiveParameter(5); CHECK(savedVolume()==DEFAULT_VOLUME && EEPROM.writes==w);
-  m.handleStartButton(); CHECK(savedVolume()==DEFAULT_VOLUME+5 && EEPROM.writes==w+1 && m.extraction_.isActive());
+  m.screen_.adjustActiveParameter(5); CHECK(savedVolume()==profileVolumeMl() && EEPROM.writes==w);
+  m.handleStartButton(); CHECK(savedVolume()==profileVolumeMl()+5 && EEPROM.writes==w+1 && m.extraction_.isActive());
   m.extraction_.stop(EXTRACTION_FINISHED); w=EEPROM.writes;
   // a start without change writes nothing
   m.handleStartButton(); CHECK(EEPROM.writes==w); m.extraction_.stop(EXTRACTION_FINISHED);
@@ -610,8 +611,8 @@ static void journal(){
   CHECK(!j.read(0,e));                                                 // the pump just stopped: the water that comes after is being counted
   for(int i=0;i<40;i++){ t+=100; m.update(); }
   CHECK(j.read(0,e) && e.reason==END_TARGET && e.phase==EXTRACTION_RUNNING && e.sequence==0);
-  CHECK(e.target==DEFAULT_VOLUME && e.preinfusion==0 && e.wait==0 && e.duration>=(DEFAULT_VOLUME+DEFAULT_LOSS_ML)/3-2 && e.duration<=(DEFAULT_VOLUME+DEFAULT_LOSS_ML)/3+2 && e.outTenths==0 && e.loss==(uint8_t)(DEFAULT_LOSS_ML+0.5f));
-  CHECK(e.cup>=DEFAULT_VOLUME-1 && e.cup<=DEFAULT_VOLUME+2 && e.delay100>0 && e.tempStart>=85 && e.tempStart<=90 && e.tempEnd>=85 && e.tempEnd<=90);
+  CHECK(e.target==profileVolumeMl() && e.preinfusion==0 && e.wait==0 && e.duration>=(profileVolumeMl()+DEFAULT_LOSS_ML)/3-2 && e.duration<=(profileVolumeMl()+DEFAULT_LOSS_ML)/3+2 && e.outTenths==0 && e.loss==(uint8_t)(DEFAULT_LOSS_ML+0.5f));
+  CHECK(e.cup>=profileVolumeMl()-1 && e.cup<=profileVolumeMl()+2 && e.delay100>0 && e.tempStart>=85 && e.tempStart<=90 && e.tempEnd>=85 && e.tempEnd<=90);
   { const float cup=(e.inTenths-e.outTenths)/10.0f-e.loss; CHECK(cup>e.cup-1.0f && cup<e.cup+1.0f); }   // the volumes add up: cup = In - Out - loss
   CHECK(!j.read(1,e));
   for(int i=0;i<50;i++){ t+=100; m.update(); } CHECK(!j.read(1,e));    // written once
@@ -628,7 +629,7 @@ static void journal(){
   m.handleStartButton(); t0=t;
   for(int i=0;i<15;i++){ t+=100; m.flow_.in=(t-t0)*0.003f; m.update(); }
   m.handleStartButton(); for(int i=0;i<40;i++){ t+=100; m.update(); }
-  CHECK(j.read(0,e) && e.reason==END_USER && e.phase==EXTRACTION_RUNNING && e.sequence==1 && e.cup<DEFAULT_VOLUME-20);
+  CHECK(j.read(0,e) && e.reason==END_USER && e.phase==EXTRACTION_RUNNING && e.sequence==1 && e.cup<profileVolumeMl()-20);
   // 3. no water: the pump runs, nothing counted
   m.handleStartButton();
   for(int i=0;i<80;i++){ t+=100; m.update(); }

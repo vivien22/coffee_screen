@@ -5,6 +5,7 @@
 #include "src/coffee/ExtractionController.h"
 #include <cstdio>
 #include <cmath>
+#include "src/coffee/ShotProfile.h"
 #include "TestSupport.h"
 
 #define PUMP pins[4]
@@ -44,15 +45,16 @@ struct Water {
 };
 
 int main() {
-  // ---- the level of the pump: PUMP_LEVEL_PREINFUSION in the pre-infusion, PUMP_LEVEL_FULL in RUNNING without a limit, 0 when off
+  // ---- the level of the pump: the one of the phase in the profile (pre-infusion, RUNNING without a limit), 0 when off
   {
     Water w;
     w.e.setFlowLimit(0.0f);
     w.f.in = 0;
     w.e.start(t, 5, 0, 0);
-    CHECK(w.e.state() == EXTRACTION_PREINFUSION && w.e.pumpLevel() == PUMP_LEVEL_PREINFUSION && PUMP == 1);
+    const ShotProfile profile = makeAutoProfile(5, 5, 0.0f);   // 3 phases: pre-infusion, wait, extraction
+    CHECK(w.e.state() == EXTRACTION_PREINFUSION && w.e.pumpLevel() == profile.phases[0].pump.level && PUMP == 1);
     for (int i = 0; i < 2000 && w.e.state() == EXTRACTION_PREINFUSION; i++) w.step(100);
-    CHECK(w.e.state() == EXTRACTION_RUNNING && w.e.pumpLevel() == PUMP_LEVEL_FULL);
+    CHECK(w.e.state() == EXTRACTION_RUNNING && w.e.pumpLevel() == profile.phases[2].pump.level);
     w.e.stop(EXTRACTION_FINISHED);
     CHECK(w.e.pumpLevel() == 0 && PUMP == 0);
   }

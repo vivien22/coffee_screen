@@ -8,6 +8,7 @@
 #include "src/coffee/ExtractionController.h"
 #include "src/display/ScreenController.h"
 #include <cstdio>
+#include "src/coffee/ShotProfile.h"
 #include "TestSupport.h"
 std::vector<std::string> calls;
 static void L(const char*f,double a=0,int b=0,int c=0,int d=0){char s[80];snprintf(s,80,"%s(%g,%d,%d,%d)",f,a,b,c,d);calls.push_back(s);}
@@ -68,7 +69,7 @@ int main(){
   SAVE(st,flush,0); s=st.load(); CHECK(s.flush==0);
   // unknown magic (old layouts are no longer migrated): defaults
   memset(EEPROM.mem,0xFF,64); EEPROM.mem[0]=0xA6; int16_t tv=91,vv=36; memcpy(EEPROM.mem+1,&tv,2); memcpy(EEPROM.mem+3,&vv,2); EEPROM.mem[5]=7; EEPROM.mem[6]=2;
-  s=st.load(); CHECK(s.temperature==DEFAULT_TEMPERATURE&&s.volume==DEFAULT_VOLUME&&s.preinfusion==10&&s.preinfusionWait==5&&s.flush==5&&EEPROM.mem[0]==0xA8);
+  s=st.load(); CHECK(s.temperature==DEFAULT_TEMPERATURE&&s.volume==profileVolumeMl()&&s.preinfusion==profilePreinfusionMl()&&s.preinfusionWait==profileWaitSeconds()&&s.flush==5&&EEPROM.mem[0]==0xA8);
   s=st.load(); CHECK(s.temperature==DEFAULT_TEMPERATURE&&s.flush==5);   // stable on the next boot
   SAVE(st,temperature,95); SAVE(st,volume,75); SAVE(st,preinfusion,7); SAVE(st,preinfusionWait,0); SAVE(st,flush,9);
   s=st.load(); CHECK(s.temperature==95&&s.volume==75&&s.preinfusion==7&&s.preinfusionWait==0&&s.flush==9);
@@ -106,7 +107,7 @@ int main(){
   memset(EEPROM.mem,0xFF,64); { SettingsStore m; s=m.load(); CHECK(!s.manual && EEPROM.mem[8]==0);
     SAVE(m,manual,true); s=m.load(); CHECK(s.manual && EEPROM.mem[8]==1);
     SAVE(m,manual,false); s=m.load(); CHECK(!s.manual);
-    EEPROM.mem[8]=0xFF; s=m.load(); CHECK(!s.manual && s.volume==DEFAULT_VOLUME);     // old layout: the byte was never written
+    EEPROM.mem[8]=0xFF; s=m.load(); CHECK(!s.manual && s.volume==profileVolumeMl());     // old layout: the byte was never written
     SAVE(m,manual,true); SAVE(m,volume,33); s=m.load(); CHECK(s.manual && s.volume==33); }
   // ---- MANUAL time: 0 by default (blank EEPROM, or a value out of range), saved on its own
   memset(EEPROM.mem,0xFF,64); { SettingsStore m; s=m.load(); CHECK(s.manualSeconds==0 && EEPROM.mem[9]==0);

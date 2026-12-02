@@ -719,7 +719,7 @@ the vibration pump (Olab Silent Green K09541, 38 W) by phase angle, 0 to 100 %. 
   lines to 0.
 - **In the firmware** (`src/drivers/PumpDimmer.{h,cpp}`, called by `CoffeeMachine` on every pass, one bus transaction per pass at most):
   the extraction switches the SSR and gives a level (`ExtractionController::pumpLevel()`: 0 when the pump is off, 80 % in the
-  pre-infusion (`PUMP_LEVEL_PREINFUSION`), 100 % when it runs otherwise, the level of the flow limit in RUNNING); the driver writes it
+  pre-infusion (the level of the phase in the profile, `docs/profiles/current_auto.json`), 100 % when it runs otherwise, the level of the flow limit in RUNNING); the driver writes it
   (register 0x10) whenever it differs from the one confirmed, and reads it back 150 ms later. Every second it reads the frequency and
   the level in turn: a module that lost its level (it restarted) gets it again, a module that answers 0 Hz (the mains came after its
   5 V) is reset (register 0x01 = 1, at most every 10 s, nothing sent for 3 s after). A failed operation is tried again 100 ms later.
@@ -774,8 +774,8 @@ Every pin, limit, timing and tuning constant is in `src/Config.h`, with comments
 | `DEFAULT_TEMPERATURE` / `TEMPERATURE_MAX` | 93 / 150 | Water temperature, °C (BrewingTemp), and the maximum of both temperatures |
 | `DEFAULT_STEAMING_TEMPERATURE` / `STEAM_SETPOINT_SHOW_MS` | 135 / 2000 | Steaming mode: SteamingTemp, °C, and how long the setpoint is shown after a turn (ms) |
 | `TEMPERATURE_OFFSET` | 5 | The probe is hotter than the water at the grouphead of this machine, °C |
-| `DEFAULT_VOLUME` | 40 | Target volume, ml (`VOLUME_MAX` 99) |
-| `DEFAULT_PREINFUSION_ML` / `_WAIT_SECONDS` / `DEFAULT_FLUSH_SECONDS` | 10 / 5 / 5 | AUTO defaults (`WAIT` and `FLUSH` are limited to 9: one digit next to their tag) |
+| `volumetric` target of `current_auto.json` | 40 | Default target volume, ml (`VOLUME_MAX` 99) |
+| pre-infusion and wait of `current_auto.json` / `DEFAULT_FLUSH_SECONDS` | 10 / 5 / 5 | AUTO defaults (`WAIT` and `FLUSH` are limited to 9: one digit next to their tag) |
 | `DEFAULT_LOSS_ML` / `LOSS_MAX_ML` | 50 / 200 | Water that does not end in the cup: the first value, and the limit of what CAL can set |
 | `CALIBRATION_GAIN` | 0.75 | How far a weighing moves the loss (1 = it replaces it) |
 | `ROLL_DURATION_MS` / `FADE_OUT_MS` / `FADE_IN_MS` | 260 / 60 / 550 | Rolling seconds, fade out and fade in of a change of parameter or of mode (0 = instant, see [Fonts and transitions](#fonts-and-transitions)) |

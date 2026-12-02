@@ -2,6 +2,7 @@
 
 #include "Settings.h"
 #include "../Config.h"
+#include "../coffee/ShotProfile.h"
 #include "Flash.h"
 #include <EEPROM.h>
 #include <string.h>
@@ -58,9 +59,9 @@ Settings SettingsStore::load() const {
     // Blank or unknown EEPROM: defaults, written at once
     settings.temperature = DEFAULT_TEMPERATURE;
     settings.steamingTemperature = DEFAULT_STEAMING_TEMPERATURE;
-    settings.volume = DEFAULT_VOLUME;
-    settings.preinfusion = DEFAULT_PREINFUSION_ML;
-    settings.preinfusionWait = DEFAULT_PREINFUSION_WAIT_SECONDS;
+    settings.volume = profileVolumeMl();
+    settings.preinfusion = profilePreinfusionMl();
+    settings.preinfusionWait = profileWaitSeconds();
     settings.flush = DEFAULT_FLUSH_SECONDS;
     settings.manual = false;
     settings.manualSeconds = DEFAULT_MANUAL_SECONDS;

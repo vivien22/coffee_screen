@@ -25,7 +25,7 @@
           "value": 10
         }
       ],
-      "_source": "ExtractionController.cpp PREINFUSION : pompe PUMP_LEVEL_PREINFUSION (80 %), fin au volume de pré-infusion (preinfusionMl, défaut 10 ml, max 50) ou au timeout PREINFUSION_TIMEOUT_MS (30 s)",
+      "_source": "ExtractionController.cpp PREINFUSION : pompe au niveau de la phase, fin au volume de pré-infusion (le réglage de l'utilisateur) ou à la durée de la phase",
       "_note": "Le volume compté est In - Out (eau entrée dans la chaudière moins eau de l'OPV), pas le volume dans la tasse. Le type 'pumped' est le plus proche."
     },
     {

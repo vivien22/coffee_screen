@@ -1,5 +1,5 @@
-// ShotProfile: the AUTO and MANUAL profiles of the machine (docs/profiles, converted into src/coffee/Profiles.h). The constants of the
-// profile must be the ones of Config.h, and the settings of the user must change the phases as the old phase table did.
+// ShotProfile: the AUTO and MANUAL profiles of the machine (docs/profiles, converted into src/coffee/Profiles.h). The values of
+// the profile are not repeated here: the structure of the phases is checked, and the settings of the user must change the phases as the old phase table did.
 #include <cstdio>
 #include "src/Config.h"
 #include "src/coffee/ShotProfile.h"
@@ -13,15 +13,15 @@ int main() {
     CHECK(p.phaseCount == 3);
 
     CHECK(p.phases[0].kind == PROFILE_KIND_PREINFUSION && p.phases[0].pumpRuns() && p.phases[0].valve == 1);
-    CHECK(p.phases[0].pump.mode == PROFILE_PUMP_LEVEL && p.phases[0].pump.level == PUMP_LEVEL_PREINFUSION);
-    CHECK(p.phases[0].durationSeconds == PREINFUSION_TIMEOUT_MS / 1000UL);   // the pre-infusion ends by itself after this time
+    CHECK(p.phases[0].pump.mode == PROFILE_PUMP_LEVEL && p.phases[0].pump.level > 0);
+    CHECK(p.phases[0].durationSeconds > 0);   // the pre-infusion ends by itself after this time
     const ProfileTarget *pumped = p.phases[0].find(PROFILE_TARGET_PUMPED);
     CHECK(pumped && pumped->value == 10.0f && pumped->op == PROFILE_OP_GTE);
 
     CHECK(p.phases[1].kind == PROFILE_KIND_PREINFUSION && !p.phases[1].pumpRuns() && p.phases[1].valve == 1);   // the pressure is held
-    CHECK(p.phases[1].durationSeconds == 5);
+    CHECK(p.phases[1].durationSeconds == 5);   // the wait given
 
-    CHECK(p.phases[2].kind == PROFILE_KIND_BREW && p.phases[2].pump.mode == PROFILE_PUMP_LEVEL && p.phases[2].pump.level == PUMP_LEVEL_FULL);
+    CHECK(p.phases[2].kind == PROFILE_KIND_BREW && p.phases[2].pump.mode == PROFILE_PUMP_LEVEL && p.phases[2].pump.level > 0);
     CHECK(p.phases[2].valve == 1 && p.phases[2].durationSeconds == 0);   // no time limit: DURATION_MAX is a safety, not the end of the phase
     const ProfileTarget *volumetric = p.phases[2].find(PROFILE_TARGET_VOLUMETRIC);
     CHECK(volumetric && volumetric->op == PROFILE_OP_GTE);
@@ -59,13 +59,20 @@ int main() {
     CHECK(b.phases[2].pump.mode == PROFILE_PUMP_LEVEL && b.phases[2].find(PROFILE_TARGET_VOLUMETRIC)->value != 99.0f);
   }
 
-  // ---- MANUAL: one phase, full pump, valve open, no target; the time is the setting (0 = none)
+  // ---- MANUAL: one phase, pump running, valve open, no target; the time is the setting (0 = none)
   {
     const ShotProfile p = makeManualProfile(12);
     CHECK(p.phaseCount == 1 && p.phases[0].kind == PROFILE_KIND_BREW && p.phases[0].valve == 1);
-    CHECK(p.phases[0].pump.mode == PROFILE_PUMP_LEVEL && p.phases[0].pump.level == PUMP_LEVEL_FULL);
+    CHECK(p.phases[0].pump.mode == PROFILE_PUMP_LEVEL && p.phases[0].pump.level > 0);
     CHECK(p.phases[0].targetCount == 0 && p.phases[0].durationSeconds == 12);
     CHECK(makeManualProfile(0).phases[0].durationSeconds == 0);
+  }
+
+  // ---- the defaults of the settings come from the AUTO profile: they must fit in the limits of the screen
+  {
+    CHECK(profileVolumeMl() > 0 && profileVolumeMl() <= VOLUME_MAX);
+    CHECK(profilePreinfusionMl() <= PREINFUSION_MAX_ML);
+    CHECK(profileWaitSeconds() <= PREINFUSION_WAIT_MAX_SECONDS);
   }
 
   // ---- targets

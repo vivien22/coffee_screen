@@ -50,6 +50,36 @@ ShotProfile makeAutoProfile(uint16_t preinfusionMl, uint16_t waitSeconds, float 
   return profile;
 }
 
+uint16_t profileVolumeMl() {
+  for (uint8_t i = 0; i < PROFILE_CURRENT_AUTO.phaseCount; i++) {
+    const ProfileTarget *target = PROFILE_CURRENT_AUTO.phases[i].find(PROFILE_TARGET_VOLUMETRIC);
+    if (target) {
+      return (uint16_t)target->value;
+    }
+  }
+  return 0;
+}
+
+uint16_t profilePreinfusionMl() {
+  for (uint8_t i = 0; i < PROFILE_CURRENT_AUTO.phaseCount; i++) {
+    const ProfilePhase &phase = PROFILE_CURRENT_AUTO.phases[i];
+    const ProfileTarget *target = phase.find(PROFILE_TARGET_PUMPED);
+    if (isPreinfusion(phase) && target) {
+      return (uint16_t)target->value;
+    }
+  }
+  return 0;
+}
+
+uint16_t profileWaitSeconds() {
+  for (uint8_t i = 0; i < PROFILE_CURRENT_AUTO.phaseCount; i++) {
+    if (isWait(PROFILE_CURRENT_AUTO.phases[i])) {
+      return PROFILE_CURRENT_AUTO.phases[i].durationSeconds;
+    }
+  }
+  return 0;
+}
+
 ShotProfile makeManualProfile(uint16_t seconds) {
   ShotProfile profile = PROFILE_MANUAL;
   profile.phases[0].durationSeconds = seconds;

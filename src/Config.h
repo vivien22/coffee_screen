@@ -52,7 +52,7 @@
 #define VOLUME_MAX           99
 #define DURATION_MAX         120     // the software limit of an extraction (s): it stops with an error after that
 #define DEFAULT_TEMPERATURE  93      // used when the EEPROM has never been written
-#define DEFAULT_VOLUME       40
+// The default volume, pre-infusion and wait are not here: they come from the AUTO profile (docs/profiles/current_auto.json).
 // Steaming mode (long push of the encoder): the heater only regulates the steaming temperature (SteamingTemp in the EEPROM,
 // the temperature of the brewing is BrewingTemp), no extraction, the screen shows the temperature alone. The temperature
 // is set with the encoder (shown STEAM_SETPOINT_SHOW_MS after each turn, then the measured one is shown again).
@@ -79,9 +79,7 @@
 #define SETTINGS_SAVE_DELAY_MS        1500UL
 // Pre-infusion: volume (ml) and wait time (seconds). 0 skips the matching step (see docs/DOCUMENTATION.md, "Extraction phases").
 #define PREINFUSION_MAX_ML                50
-#define DEFAULT_PREINFUSION_ML            10
 #define PREINFUSION_WAIT_MAX_SECONDS      9
-#define DEFAULT_PREINFUSION_WAIT_SECONDS  5
 #define FLUSH_MAX_SECONDS                 9
 #define DEFAULT_FLUSH_SECONDS             5
 
@@ -206,10 +204,7 @@
 
 // ---------- The pump: SSR (pin PIN_PUMP_RELAY) after the dimmer (DimmerLink, I2C on D0 / D1), see drivers/PumpDimmer.h ----------
 #define PUMP_LEVEL_FULL                   100    // the level of the pump when it runs without a limit (%)
-// NOTE: the levels below and PREINFUSION_TIMEOUT_MS are applied from the profile (docs/profiles/current_auto.json, converted into
-// coffee/Profiles.h by tools/profile_to_header.py). To change one, change it in the JSON and run the converter; test_shot_profile checks that
-// the profile and these values are the same.
-#define PUMP_LEVEL_PREINFUSION            80     // the level of the pump during the pre-infusion (%), asked by the user 2026-11-29
+// The levels of the pump in the phases of an extraction are not here: they are in the profiles (docs/profiles/*.json).
 #define DIMMER_STEP_MS                    3UL    // between two transactions of an operation (the module needs 2 ms before a read)
 #define DIMMER_SET_WAIT_MS                150UL  // between the write of a level and its read back
 #define DIMMER_LEVEL_TOLERANCE            2      // % between the level set and the one read back (50 reads back 49)
@@ -249,9 +244,8 @@
 //   pre-infusion volume = 0: no pre-infusion at all (the wait is skipped too)
 //   wait time = 0:           only the wait is skipped
 // The pre-infusion volume is the water counted by the flow sensors (In - Out), not the volume
-// in the cup. Safety: the pre-infusion ends after PREINFUSION_TIMEOUT_MS even if the volume is not
-// reached (flow sensor or pump problem).
-#define PREINFUSION_TIMEOUT_MS       30000UL
+// in the cup. Safety: the pre-infusion ends after the duration of its phase in the profile even if the
+// volume is not reached (flow sensor or pump problem).
 
 // MANUAL mode: a short push starts the pump (valve open), the next short push stops it. With a MANUAL
 // time above 0 the pump also stops by itself after that time, and the screen counts it down to 0

@@ -36,7 +36,7 @@
   (FLUSH_WAIT too).
 
   PREINFUSION ends when the pre-infusion volume has entered the boiler (In - Out of the flow
-  sensors, see Config.h), or after PREINFUSION_TIMEOUT_MS. The target volume (in the cup) is
+  sensors, see Config.h), or after the duration of the phase in the profile. The target volume (in the cup) is
   checked in RUNNING only; the water of the pre-infusion is counted in the volume, as it stays in
   the puck. RUNNING also ends after DURATION_MAX seconds, or when stop() is called. The volume and
   the duration of the extraction are final at the end of RUNNING: the flush does not change them.
@@ -185,8 +185,8 @@ class ExtractionController {
     // Flow limit of the main extraction (RUNNING only), ml/s; 0 = no limit. Given before start(). See coffee/FlowLimit.h.
     void setFlowLimit(float mlPerS) { flowLimitMlPerS_ = mlPerS; }
 
-    // The level of the pump (%) the dimmer must apply: 0 when the pump is off (its SSR is off too), PUMP_LEVEL_PREINFUSION in the
-    // pre-infusion, PUMP_LEVEL_FULL when it runs without a limit, the level of the flow limit in RUNNING. The machine gives it to the dimmer (drivers/PumpDimmer.h).
+    // The level of the pump (%) the dimmer must apply: 0 when the pump is off (its SSR is off too), the level of the phase in the
+    // profile (PUMP_LEVEL_FULL in the flush and the refill), the level of the flow limit in RUNNING. The machine gives it to the dimmer (drivers/PumpDimmer.h).
     uint8_t pumpLevel() const { return pumpLevel_; }
 
     // The delay (seconds of flow) by which the pump is stopped before the target, see coffee/StopDelay.h. The machine gives the

@@ -25,7 +25,7 @@
           "value": 10
         }
       ],
-      "_source": "ExtractionController.cpp PREINFUSION : pompe PUMP_LEVEL_PREINFUSION (80 %), fin au volume de pré-infusion (preinfusionMl, défaut 10 ml, max 50) ou au timeout PREINFUSION_TIMEOUT_MS (30 s)",
+      "_source": "ExtractionController.cpp PREINFUSION : pompe au niveau de la phase, fin au volume de pré-infusion (le réglage de l'utilisateur) ou à la durée de la phase",
       "_note": "Le volume compté est In - Out (eau entrée dans la chaudière moins eau de l'OPV), pas le volume dans la tasse. Le type 'pumped' est le plus proche."
     },
     {
@@ -62,7 +62,7 @@
           "value": 40
         }
       ],
-      "_source": "ExtractionController.cpp RUNNING : pompe PUMP_LEVEL_FULL (100 %), vanne ouverte, fin quand volume_tasse + anticipation >= cible (anticipation = délai d'arrêt x débit, STOP_DELAY). Sécurité DURATION_MAX = 120 s (END_MAX_TIME, erreur).",
+      "_source": "ExtractionController.cpp RUNNING : pompe au niveau de la phase, vanne ouverte, fin quand volume_tasse + anticipation >= cible (anticipation = délai d'arrêt x débit, STOP_DELAY). Sécurité DURATION_MAX = 120 s (END_MAX_TIME, erreur).",
       "_note": "Avec une limite de débit (flowLimit, 0.5 à 8.0 ml/s) la pompe n'est pas à 100 % mais réglée en boucle sur le débit In : on écrirait alors pump: {target:'flow', flow: <limite>, pressure: 0}. Le volume cible est la tasse estimée (In - Out - perte), pas une pesée : le type 'volumetric' est le plus proche, sans balance. Duree 0 = pas de limite de phase : les 120 s du firmware (DURATION_MAX) sont un garde-fou qui finit en erreur, pas une fin normale de la phase."
     }
   ],

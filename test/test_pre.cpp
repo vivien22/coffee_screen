@@ -8,6 +8,7 @@
 #include "src/coffee/ExtractionController.h"
 #include "src/display/ScreenController.h"
 #include <cstdio>
+#include "src/coffee/ShotProfile.h"
 #include "TestSupport.h"
 std::vector<std::string> calls;
 static void L(const char*f,double a=0,int b=0,int c=0,int d=0){char s[80];snprintf(s,80,"%s(%g,%d,%d,%d)",f,a,b,c,d);calls.push_back(s);}
@@ -19,6 +20,9 @@ void drawFlowLimit(uint16_t v,bool r){L("limit",v,r);} void drawSteamIcon(){L("s
 #define PUMP pins[4]
 #define VALVE pins[16]
 static bool has(const char*s){ for(auto&c:calls) if(c==s) return true; return false; }
+// The pre-infusion ends by itself after the duration of its phase in the profile
+static const uint32_t preinfusionTimeoutMs = makeAutoProfile(10, 5, 0.0f).phases[0].durationSeconds * 1000UL;
+
 int main(){
   // ---- pre-infusion by volume: 10 ml, then 2 s of wait, then RUNNING
   { FlowSensor f; ExtractionController e(4,16,f); e.begin(); t=0; e.start(0,10,2,0);
@@ -40,16 +44,16 @@ int main(){
   { FlowSensor f; ExtractionController e(4,16,f); e.begin(); t=0; e.start(0,50,0,0);
     f.in=50; t=300; e.update(t,100); CHECK(e.state()==EXTRACTION_RUNNING);                      // 50 - 30 = 20 < 100
     f.in=130; t=600; e.update(t,100); CHECK(e.state()==EXTRACTION_FINISHED && e.volumeMl()==100); }
-  // ---- safety: very low flow (0.5 ml/s: not a no-flow error), the pre-infusion ends after PREINFUSION_TIMEOUT_MS
+  // ---- safety: very low flow (0.5 ml/s: not a no-flow error), the pre-infusion ends after the duration of its phase in the profile
   { FlowSensor f; ExtractionController e(4,16,f); e.begin(); t=0; e.start(0,20,3,0);
-    for(t=250;t<PREINFUSION_TIMEOUT_MS;t+=250){ f.in=t*0.0005f; e.update(t,40); }
+    for(t=250;t<preinfusionTimeoutMs;t+=250){ f.in=t*0.0005f; e.update(t,40); }
     CHECK(e.state()==EXTRACTION_PREINFUSION);
-    t=PREINFUSION_TIMEOUT_MS; f.in=t*0.0005f; e.update(t,40); CHECK(e.state()==EXTRACTION_PREINFUSION_WAIT && PUMP==0); }
+    t=preinfusionTimeoutMs; f.in=t*0.0005f; e.update(t,40); CHECK(e.state()==EXTRACTION_PREINFUSION_WAIT && PUMP==0); }
   // ---- pre-infusion volume 0: neither pre-infusion nor wait
   { FlowSensor f; ExtractionController e(4,16,f); e.begin(); t=0; e.start(0,0,5,0); CHECK(e.state()==EXTRACTION_RUNNING && PUMP==1); }
   // ---- settings
   memset(EEPROM.mem,0xFF,64); SettingsStore st; Settings s=st.load();
-  CHECK(s.preinfusion==DEFAULT_PREINFUSION_ML && s.preinfusion==10 && EEPROM.mem[0]==0xA8);
+  CHECK(s.preinfusion==profilePreinfusionMl() && EEPROM.mem[0]==0xA8);
   SAVE(st,preinfusion,50); s=st.load(); CHECK(s.preinfusion==50);
   EEPROM.mem[5]=200; s=st.load(); CHECK(s.preinfusion==PREINFUSION_MAX_ML);
   EEPROM.mem[6]=77; s=st.load(); CHECK(s.preinfusionWait==PREINFUSION_WAIT_MAX_SECONDS);

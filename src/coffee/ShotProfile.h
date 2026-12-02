@@ -92,5 +92,11 @@ inline bool targetReached(const ProfileTarget &target, float value) {
 // The volume target of the main phase is the one of the settings, given on every pass (see ExtractionController::update()).
 ShotProfile makeAutoProfile(uint16_t preinfusionMl, uint16_t waitSeconds, float flowLimitMlPerS);
 
+// The values of the AUTO profile that are the defaults of the settings (blank EEPROM): the volume in the cup of the main phase,
+// the pumped volume of the pre-infusion and the duration of the wait. 0 if the profile has no such phase.
+uint16_t profileVolumeMl();
+uint16_t profilePreinfusionMl();
+uint16_t profileWaitSeconds();
+
 // The MANUAL profile: one phase, the pump runs until a push, or until seconds have passed if seconds > 0
 ShotProfile makeManualProfile(uint16_t seconds);
