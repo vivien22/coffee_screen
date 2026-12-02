@@ -218,7 +218,7 @@ CJMCU-111 encoder, MAX31865 + PT100, PID heater, pump and 3-way valve relays, tw
   water. The start button stops it; no flash write meanwhile. `STEAM_TIMEOUT_MINUTES` (10) leaves the mode without refill.
 - The local branch `steam-flow-test` (serial `s<n>` / `x`) is a measurement tool only: never merge or push it.
 - 2026-11-26: the Out sensor melted (steam back through the OPV return). `FLOW_OUT_SENSOR` is commented out: A2 not read, and Out is
-  ESTIMATED (`coffee/OutEstimate.h`, 2026-11-28): 1.10 x (5.15 - flow In) in RUNNING without limit and MANUAL, 3 s after the phase
+  ESTIMATED (`coffee/OutEstimate.h`, 2026-11-28): 1.10 x (5.48 - flow In), 5.15 before 2026-12-02, in RUNNING without limit and MANUAL, 3 s after the phase
   starts; fitted on journal extraction #2 only (the user asked to use only that one). The host tests build with -DFLOW_OUT_SENSOR
   (their made up flows), `test_out_estimate` without it. The refill also stops on the drop of In
   (`BOILER_REFILL_IN_DROP`). Planned: a Digmesa Nano Brass Ø1.2 (no divider, ~31 pulses/ml) at the boiler inlet, behind a check
@@ -226,6 +226,9 @@ CJMCU-111 encoder, MAX31865 + PT100, PID heater, pump and 3-way valve relays, tw
 - 2026-12-02: the Digmesa Nano Brass Ø1.2 was tested on the board (pulses counted on A2): it works. It does NOT measure the flow
   in the reverse direction (told by the user): it gives NO pulse, so no interrupt, when the flow is reversed. Water going
   backwards is not seen and cannot be subtracted by the firmware.
+- 2026-12-02, both sensors weighed (`tools/flow_calibration.cpp`, env `flow_calibration`): `FLOW_K_FACTOR_IN` 11.81 (was 12.56),
+  `FLOW_K_FACTOR_OUT` 69.75 (same ratio as before), Digmesa 30.68 pulses/ml. Volumes recorded before that date (journal,
+  CSV, figures in this file) are in the old ml (x 1.064 for the new ones). The loss has to be learned again (CAL).
 
 ## Flow limit of the main extraction
 - `src/coffee/FlowLimit.{h,cpp}`: during RUNNING only (not the pre-infusion, not MANUAL), the level of the pump dimmer. Since

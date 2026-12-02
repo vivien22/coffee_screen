@@ -149,11 +149,12 @@
 
 // ---------- Flow sensors ----------
 // Calibration, in pulses per millilitre. In: water entering the boiler. Out: return of the OPV valve.
-// Out was calibrated against In on 2026-11-19 with the two sensors in series (10 sequences of 100 ml, sequence 6 left out:
-// 74.18 pulses per ml, see docs/DOCUMENTATION.md, "Calibration of the flow sensors").
-// In: 25 runs (pulses against the volume measured at the output), docs/calibration/in_flow_sensor.csv.
-#define FLOW_K_FACTOR_IN             12.56f
-#define FLOW_K_FACTOR_OUT            74.18f
+// In: weighed on 2026-12-02 (cold water, no boiler, 10 runs, 1029 ml), docs/calibration/weighed_2026-12-02.csv. It was 12.56 before
+// (25 runs measured at the output of the machine, docs/calibration/in_flow_sensor.csv).
+// Out: calibrated against In on 2026-11-19 with the two sensors in series (5.906 pulses of Out for one of In), here times the In
+// factor of today. See docs/DOCUMENTATION.md, "Calibration of the flow sensors".
+#define FLOW_K_FACTOR_IN             11.81f
+#define FLOW_K_FACTOR_OUT            69.75f
 // Defined: the Out sensor is connected and works. Commented out (2026-11-26: the sensor melted, steam came back through the OPV return):
 // the input is not read at all, and the water the OPV sends back to the tank is ESTIMATED from the drop of the flow In (see "Without
 // the Out sensor" in docs/DOCUMENTATION.md); the refill of the boiler still sees it full from the drop of In.
@@ -161,7 +162,7 @@
 // The estimate (coffee/OutEstimate.h): Out = GAIN x (FREE_FLOW - flow In), while the pump runs at full power in RUNNING or MANUAL (no
 // flow limit), from OUT_ESTIMATE_SETTLE_MS after the start of the phase. Fitted on extraction #2 of the journal (2026-11-26): over the
 // part where it applies, 35.2 ml estimated, 35.0 measured. Not used with the Out sensor.
-#define OUT_ESTIMATE_FREE_FLOW       5.15f     // ml/s: the flow In of the pump that nothing holds back (measured: 5.0 to 5.2)
+#define OUT_ESTIMATE_FREE_FLOW       5.48f     // ml/s: the flow In of the pump that nothing holds back (5.15 with the old In factor 12.56)
 #define OUT_ESTIMATE_GAIN            1.10f
 #define OUT_ESTIMATE_WINDOW_MS       2000UL    // the flow In is taken over this window
 #define OUT_ESTIMATE_SETTLE_MS       3000UL    // the pump that starts gives a low flow that is not the pressure: not before

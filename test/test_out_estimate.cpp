@@ -20,6 +20,9 @@ static const uint32_t RUN_START_MS = 13500, RUN_END_MS = 42500;
 int main() {
   CHECK(sizeof(IN) == sizeof(OUT));
 
+  // The journal was recorded with an In factor of 12.56 (both curves, Out being calibrated against In): its ml in those of today
+  const float scale = 12.56f / FLOW_K_FACTOR_IN;
+
   // ---- replay of #2: the estimate applies in RUNNING from OUT_ESTIMATE_SETTLE_MS, as ExtractionController does
   {
     OutEstimate e;
@@ -28,10 +31,10 @@ int main() {
     for (int k = 0; k < SAMPLES; k++) {
       for (int step = 0; step < 50; step++) {   // one pass every 10 ms, the water of the sample spread over it
         const uint32_t now = k * 500 + step * 10;
-        in += IN[k] / 10.0f / 50.0f;
+        in += IN[k] * scale / 10.0f / 50.0f;
         const bool active = now >= RUN_START_MS + OUT_ESTIMATE_SETTLE_MS && now < RUN_END_MS;
         e.update(now, in, active);
-        const float out = OUT[k] / 10.0f / 50.0f;
+        const float out = OUT[k] * scale / 10.0f / 50.0f;
         measured += out;
         if (active) measuredActive += out;
       }

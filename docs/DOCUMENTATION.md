@@ -490,10 +490,11 @@ sensor could send noise), and **the water the OPV sends back is estimated** from
 part of it back to the tank. The drop of the flow In below the free flow of the pump tells how much:
 
 ```
-Out (ml/s) = 1.10 × (5.15 − flow In)        (0 when the flow In is 5.15 ml/s or more)
+Out (ml/s) = 1.10 × (5.48 − flow In)        (0 when the flow In is 5.48 ml/s or more)
 ```
 
-- 5.15 ml/s is the flow In when nothing holds the pump back (`OUT_ESTIMATE_FREE_FLOW`, measured 5.0 to 5.2); 1.10 is
+- 5.48 ml/s is the flow In when nothing holds the pump back (`OUT_ESTIMATE_FREE_FLOW`: 5.15 as measured with the old In
+  factor of 12.56, see [Calibration](#-calibration-of-the-flow-sensors); the figures of that extraction below are in the old ml); 1.10 is
   `OUT_ESTIMATE_GAIN`. The flow In is taken over the last 2 s (`OUT_ESTIMATE_WINDOW_MS`).
 - It applies only while the pump runs at full power in a pressure phase: the main extraction (RUNNING) without a flow limit, and
   MANUAL, from 3 s after the start of the phase (`OUT_ESTIMATE_SETTLE_MS`: the pump that starts gives a low flow that is not the
@@ -512,10 +513,37 @@ Out (ml/s) = 1.10 × (5.15 − flow In)        (0 when the flow In is 5.15 ml/s 
 
 ## 📏 Calibration of the flow sensors
 
-### The In sensor against a measured volume
+### Both sensors against a scale (2026-12-02)
 
-The In sensor is the reference of the machine (`FLOW_K_FACTOR_IN` = **12.56 pulses per ml**), and the Out sensor was calibrated
-against it (next section). Its factor comes from this series: **25 runs**, each giving the number of pulses the sensor counted (the
+**Method.** The old In sensor (A1) and a Digmesa Nano Brass Ø1.2 mm without pulse divider (9NB-0120-01A, on A2) were
+wired **in series**: reservoir → In → pump → Digmesa → a cup. Cold water, no boiler, no valve, pump at 100 % (about
+5.1 ml/s). One push of the start button per run (`tools/flow_calibration.cpp`, `pio run -e flow_calibration -t upload`),
+the water of each run weighed: 5 runs of 50 ml and 5 of 140 ml (counted by In with its old factor), after a priming run.
+Grams are turned into ml with a density of 0.998 g/ml. Raw data: [`calibration/weighed_2026-12-02.csv`](calibration/weighed_2026-12-02.csv).
+
+| Runs | Water weighed (ml) | K of In | K of the Digmesa |
+|---|---:|---:|---:|
+| 5 of 50 ml | 274.0 | 11.87 | 30.69 |
+| 5 of 140 ml | 755.3 | 11.79 | 30.67 |
+| **All 10** | **1029.3** | **11.81** | **30.68** |
+
+**Result.**
+
+- `FLOW_K_FACTOR_IN` = **11.81** pulses per ml (standard deviation of one run 0.06, that is 0.5 %).
+- Digmesa Nano Brass: **30.68** pulses per ml (standard deviation of one run 0.15, that is 0.5 %; the datasheet says 31.1).
+  It is not used by the firmware yet. It gives no pulse when the water flows backwards.
+- The factor 12.56 used before (next section) was 6 % higher. That series measured the water at the output of the
+  machine, through the boiler: water counted but not collected would explain it, but this was not verified.
+
+> [!IMPORTANT]
+> The machine now counts 6 % more millilitres for the same pulses: the loss learned before is no longer right,
+> **weigh a few cups (CAL)**. `OUT_ESTIMATE_FREE_FLOW` was converted (5.15 → 5.48 ml/s). A flow limit set before now
+> lets about 6 % less water through at the same setting.
+
+### The In sensor against a measured volume (earlier series, replaced)
+
+This series gave the factor used until 2026-12-02 (**12.56 pulses per ml**), against which the Out sensor was calibrated
+(next section). Its factor came from: **25 runs**, each giving the number of pulses the sensor counted (the
 interrupt service routine increments a counter at every pulse) and the volume of water that came out, measured at the output of the
 machine. The raw data are in [`calibration/in_flow_sensor.csv`](calibration/in_flow_sensor.csv):
 
@@ -529,7 +557,7 @@ machine. The raw data are in [`calibration/in_flow_sensor.csv`](calibration/in_f
 **Result.** The factor is the total number of pulses over the total volume, so that a long run weighs more than a short one:
 
 ```
-K_IN = 55 681 pulses / 4 435.3 ml = 12.554 pulses per ml      -> 12.56 in Config.h
+K_IN = 55 681 pulses / 4 435.3 ml = 12.554 pulses per ml      -> 12.56 (until 2026-12-02)
 ```
 
 - A run is **2 185 to 2 272 pulses** for **173.5 to 183.1 ml** (about 177 ml on average).
@@ -542,8 +570,8 @@ K_IN = 55 681 pulses / 4 435.3 ml = 12.554 pulses per ml      -> 12.56 in Config
 
 ### The Out sensor against the In sensor (2026-11-19)
 
-**Method.** The Out sensor was wired **in series** with the In one, so that both count the same water. The In sensor is taken as
-calibrated (`FLOW_K_FACTOR_IN` 12.56 pulses/ml, see above). A dedicated sketch (the branch `out-calibration`, not the machine firmware)
+**Method.** The Out sensor was wired **in series** with the In one, so that both count the same water. The In sensor was taken as
+calibrated (12.56 pulses/ml at that time, see above; the ml of this section are those). A dedicated sketch (the branch `out-calibration`, not the machine firmware)
 ran **10 sequences of 100 ml** after a push: valve open, pump on until In had counted 100 ml, pump off, the pulses of both sensors
 counted for 2 more seconds (the water still moving), 3 s of pause. The heater and the PID were off, the board was powered by a
 power supply (not a PC), and every sequence was saved in the EEPROM and read afterwards over the serial line.
@@ -570,7 +598,8 @@ K_OUT = 12.56 × 68 549 / 11 606 = 74.18 pulses per ml          (with the 10 seq
 
 - The nine sequences agree: K from 73.66 to 75.01, standard deviation 0.45 (0.6 %). The Out sensor counts **5.9 pulses for one
   of the In sensor** (the placeholder of the code, 50, was 33 % too low).
-- **Applied**: `FLOW_K_FACTOR_OUT` = 74.18 in `Config.h`, and the Out sensor is read: the volume out is measured.
+- **Applied** then: `FLOW_K_FACTOR_OUT` = 74.18. Since 2026-12-02 it is **69.75** (the same ratio of pulses, times the new In
+  factor 11.81).
 - The raw data are kept in [`docs/calibration/`](calibration/) (the table in CSV, and what the board printed).
 - To do it again (a new sensor, a new pump): the sketch of the branch `out-calibration`, with the sensors in series, gives the
   new coefficient in about 15 minutes.
@@ -725,7 +754,7 @@ valve), two flow sensors (In and Out / OPV return), a 5 V power supply (2 A), th
 
 ### Flow sensors and the simulator
 
-The calibration factors, in pulses per millilitre, are `FLOW_K_FACTOR_IN` (12.56) and `FLOW_K_FACTOR_OUT` (**74.18**, measured
+The calibration factors, in pulses per millilitre, are `FLOW_K_FACTOR_IN` (11.81) and `FLOW_K_FACTOR_OUT` (**69.75**, measured
 against In, see [Calibration of the flow sensors](#-calibration-of-the-flow-sensors)).
 
 > [!IMPORTANT]
@@ -762,7 +791,7 @@ Every pin, limit, timing and tuning constant is in `src/Config.h`, with comments
 | `SENSOR_FAULT_TOLERANCE` | 3 | Faulty probe readings in a row before ERR and heater off |
 | `WATCHDOG_MS` | 4000 | The watchdog resets the board if `loop()` is blocked this long, ms (up to about 5500 on the R4). Remove to disable it |
 | `START_BUTTON` / `PIN_START_BUTTON` | on / A0 | The start / stop button (between the pin and GND); `START_BUTTON_DEBOUNCE_MS` 30 |
-| `FLOW_K_FACTOR_IN` / `FLOW_K_FACTOR_OUT` | 12.56 / 74.18 | Pulses per ml of the two flow sensors (Out calibrated against In on 2026-11-19) |
+| `FLOW_K_FACTOR_IN` / `FLOW_K_FACTOR_OUT` | 11.81 / 69.75 | Pulses per ml of the two flow sensors (In weighed on 2026-12-02, Out calibrated against In on 2026-11-19) |
 | `STOP_DELAY_DEFAULT_S` / `STOP_DELAY_MAX_S` / `STOP_DELAY_GAIN` | 0.40 / 1.5 / 0.30 | Stop before the target: first delay, its limit, and how fast it is learned (seconds of flow, see "Cup volume") |
 | `STOP_SETTLE_MS` / `STOP_ANTICIPATION_MAX_ML` | 2000 / 6 | How long after the stop the water that still comes is measured, and the most the pump stops before the target |
 
