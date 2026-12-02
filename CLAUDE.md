@@ -229,6 +229,9 @@ CJMCU-111 encoder, MAX31865 + PT100, PID heater, pump and 3-way valve relays, tw
 - 2026-12-02, both sensors weighed (`tools/flow_calibration.cpp`, env `flow_calibration`): `FLOW_K_FACTOR_IN` 11.81 (was 12.56),
   `FLOW_K_FACTOR_OUT` 69.75 (same ratio as before), Digmesa 30.68 pulses/ml. Volumes recorded before that date (journal,
   CSV, figures in this file) are in the old ml (x 1.064 for the new ones). The loss has to be learned again (CAL).
+- 2026-12-02, later: the user put the Digmesa on A2 just before the OPV valve as the Out sensor: `FLOW_OUT_SENSOR` is ON again,
+  `FLOW_K_FACTOR_OUT` 30.68, the Out estimate is not used (this replaces the plan of a sensor at the boiler inlet). Rated 100 C:
+  steam through the OPV return melted the previous Out sensor.
 
 ## Flow limit of the main extraction
 - `src/coffee/FlowLimit.{h,cpp}`: during RUNNING only (not the pre-infusion, not MANUAL), the level of the pump dimmer. Since

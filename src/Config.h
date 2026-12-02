@@ -151,14 +151,14 @@
 // Calibration, in pulses per millilitre. In: water entering the boiler. Out: return of the OPV valve.
 // In: weighed on 2026-12-02 (cold water, no boiler, 10 runs, 1029 ml), docs/calibration/weighed_2026-12-02.csv. It was 12.56 before
 // (25 runs measured at the output of the machine, docs/calibration/in_flow_sensor.csv).
-// Out: calibrated against In on 2026-11-19 with the two sensors in series (5.906 pulses of Out for one of In), here times the In
-// factor of today. See docs/DOCUMENTATION.md, "Calibration of the flow sensors".
+// Out: the Digmesa Nano Brass 1.2 mm without divider (since 2026-12-02), just before the OPV valve, weighed the same day.
+// See docs/DOCUMENTATION.md, "Calibration of the flow sensors".
 #define FLOW_K_FACTOR_IN             11.81f
-#define FLOW_K_FACTOR_OUT            69.75f
+#define FLOW_K_FACTOR_OUT            30.68f
 // Defined: the Out sensor is connected and works. Commented out (2026-11-26: the sensor melted, steam came back through the OPV return):
 // the input is not read at all, and the water the OPV sends back to the tank is ESTIMATED from the drop of the flow In (see "Without
 // the Out sensor" in docs/DOCUMENTATION.md); the refill of the boiler still sees it full from the drop of In.
-// #define FLOW_OUT_SENSOR
+#define FLOW_OUT_SENSOR
 // The estimate (coffee/OutEstimate.h): Out = GAIN x (FREE_FLOW - flow In), while the pump runs at full power in RUNNING or MANUAL (no
 // flow limit), from OUT_ESTIMATE_SETTLE_MS after the start of the phase. Fitted on extraction #2 of the journal (2026-11-26): over the
 // part where it applies, 35.2 ml estimated, 35.0 measured. Not used with the Out sensor.

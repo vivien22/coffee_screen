@@ -482,9 +482,10 @@ the update.**
 ### Without the Out sensor
 
 On 2026-11-26 the Out sensor melted: in the steaming mode, steam came back from the boiler through the OPV return, where the
-sensor is. Until it is replaced, `FLOW_OUT_SENSOR` is commented out in `Config.h`: the input A2 is not read at all (the broken
-sensor could send noise), and **the water the OPV sends back is estimated** from the flow In (`coffee/OutEstimate.h`). Define
-`FLOW_OUT_SENSOR` again once a working sensor is in place: the estimate is then not used.
+sensor is. It was replaced on 2026-12-02 (the Digmesa, see [Calibration](#-calibration-of-the-flow-sensors)) and
+`FLOW_OUT_SENSOR` is defined again: the estimate below is not used. It applies when `FLOW_OUT_SENSOR` is commented out in
+`Config.h` (no working sensor): the input A2 is then not read at all, and **the water the OPV sends back is estimated** from
+the flow In (`coffee/OutEstimate.h`).
 
 **The estimate.** The vibration pump gives less water as the pressure rises, and once the pressure reaches the OPV, the OPV sends a
 part of it back to the tank. The drop of the flow In below the free flow of the pump tells how much:
@@ -531,7 +532,8 @@ Grams are turned into ml with a density of 0.998 g/ml. Raw data: [`calibration/w
 
 - `FLOW_K_FACTOR_IN` = **11.81** pulses per ml (standard deviation of one run 0.06, that is 0.5 %).
 - Digmesa Nano Brass: **30.68** pulses per ml (standard deviation of one run 0.15, that is 0.5 %; the datasheet says 31.1).
-  It is not used by the firmware yet. It gives no pulse when the water flows backwards.
+  Since 2026-12-02 it is the **Out** sensor (A2), just before the OPV valve. It gives no pulse when the water flows
+  backwards. It is rated for water up to 100 °C.
 - The factor 12.56 used before (next section) was 6 % higher. That series measured the water at the output of the
   machine, through the boiler: water counted but not collected would explain it, but this was not verified.
 
@@ -598,8 +600,8 @@ K_OUT = 12.56 × 68 549 / 11 606 = 74.18 pulses per ml          (with the 10 seq
 
 - The nine sequences agree: K from 73.66 to 75.01, standard deviation 0.45 (0.6 %). The Out sensor counts **5.9 pulses for one
   of the In sensor** (the placeholder of the code, 50, was 33 % too low).
-- **Applied** then: `FLOW_K_FACTOR_OUT` = 74.18. Since 2026-12-02 it is **69.75** (the same ratio of pulses, times the new In
-  factor 11.81).
+- **Applied** then: `FLOW_K_FACTOR_OUT` = 74.18. With the same sensors it would now be **69.75** (the same ratio of pulses,
+  times the new In factor 11.81). That Out sensor melted; the Digmesa (30.68) replaces it since 2026-12-02.
 - The raw data are kept in [`docs/calibration/`](calibration/) (the table in CSV, and what the board printed).
 - To do it again (a new sensor, a new pump): the sketch of the branch `out-calibration`, with the sensors in series, gives the
   new coefficient in about 15 minutes.
@@ -754,8 +756,7 @@ valve), two flow sensors (In and Out / OPV return), a 5 V power supply (2 A), th
 
 ### Flow sensors and the simulator
 
-The calibration factors, in pulses per millilitre, are `FLOW_K_FACTOR_IN` (11.81) and `FLOW_K_FACTOR_OUT` (**69.75**, measured
-against In, see [Calibration of the flow sensors](#-calibration-of-the-flow-sensors)).
+The calibration factors, in pulses per millilitre, are `FLOW_K_FACTOR_IN` (11.81) and `FLOW_K_FACTOR_OUT` (**30.68**), both weighed on 2026-12-02, see [Calibration of the flow sensors](#-calibration-of-the-flow-sensors)).
 
 > [!IMPORTANT]
 > The board reads the **In** sensor (A1: the water entering the boiler) and the **Out** sensor (A2: the return of the OPV
@@ -783,7 +784,7 @@ Every pin, limit, timing and tuning constant is in `src/Config.h`, with comments
 | `STANDBY_MINUTES` | 30 | 0 = no standby |
 | `STEAM_TIMEOUT_MINUTES` | 10 | The steaming mode is left by itself after this long without action (0 = never) |
 | `BOILER_REFILL_MAX_ML` / `_MAX_MS` / `_FULL_RATIO` / `_IN_DROP` | 100 / 30000 / 0.5 / 0.8 | The refill of the boiler when the steaming mode is left: its limits, and the Out / In flow or the drop of In that says it is full |
-| `FLOW_OUT_SENSOR` | commented out | Defined when the Out sensor works; commented out, A2 is not read and Out counts 0 (see [Without the Out sensor](#without-the-out-sensor)) |
+| `FLOW_OUT_SENSOR` | defined | The Out sensor is read (A2); commented out, A2 is not read and the water of the OPV is estimated (see [Without the Out sensor](#without-the-out-sensor)) |
 | `BACKLIGHT_FADE_OUT_MS` / `BACKLIGHT_FADE_IN_MS` | 150 / 250 | Fade of the backlight at the big changes of the screen: steaming mode and standby (0 and 0 = instant) |
 | `WELCOME_MS` | 2000 | The welcome picture stays this long at start-up, ms (0 = no picture, at start-up nor in standby: about 1.2 KB of flash back, 40 bytes more than master then) |
 | `NO_FLOW_TIMEOUT_MS` / `NO_FLOW_MIN_ML` | 5000 / 2 | No-flow safety |
@@ -791,7 +792,7 @@ Every pin, limit, timing and tuning constant is in `src/Config.h`, with comments
 | `SENSOR_FAULT_TOLERANCE` | 3 | Faulty probe readings in a row before ERR and heater off |
 | `WATCHDOG_MS` | 4000 | The watchdog resets the board if `loop()` is blocked this long, ms (up to about 5500 on the R4). Remove to disable it |
 | `START_BUTTON` / `PIN_START_BUTTON` | on / A0 | The start / stop button (between the pin and GND); `START_BUTTON_DEBOUNCE_MS` 30 |
-| `FLOW_K_FACTOR_IN` / `FLOW_K_FACTOR_OUT` | 11.81 / 69.75 | Pulses per ml of the two flow sensors (In weighed on 2026-12-02, Out calibrated against In on 2026-11-19) |
+| `FLOW_K_FACTOR_IN` / `FLOW_K_FACTOR_OUT` | 11.81 / 30.68 | Pulses per ml of the two flow sensors (both weighed on 2026-12-02; Out is the Digmesa) |
 | `STOP_DELAY_DEFAULT_S` / `STOP_DELAY_MAX_S` / `STOP_DELAY_GAIN` | 0.40 / 1.5 / 0.30 | Stop before the target: first delay, its limit, and how fast it is learned (seconds of flow, see "Cup volume") |
 | `STOP_SETTLE_MS` / `STOP_ANTICIPATION_MAX_ML` | 2000 / 6 | How long after the stop the water that still comes is measured, and the most the pump stops before the target |
 
