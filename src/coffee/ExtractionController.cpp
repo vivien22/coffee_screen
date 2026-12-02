@@ -44,6 +44,7 @@ ExtractionController::ExtractionController(uint8_t pumpPin, uint8_t valvePin, Fl
   flushSeconds_(0),
   startedAt_(0),
   phaseStartedAt_(0),
+  phaseStartWaterMl_(0.0f),
   lastVolumeAt_(0),
   volumeMl_(0),
   durationSeconds_(0),
@@ -116,15 +117,19 @@ bool ExtractionController::beginExtraction_(uint32_t pressTime) {
 
 // AUTO extraction: pre-infusion (if its volume is not 0), then the main extraction up to the target volume.
 void ExtractionController::start(uint32_t pressTime, uint16_t preinfusionMl, uint16_t waitSeconds, uint16_t flushSeconds) {
-  if (!beginExtraction_(pressTime)) {
+  // The profile with the settings of the user: a pre-infusion volume of 0 removes the pre-infusion and the wait, a wait of 0 removes the wait
+  startProfile(pressTime, makeAutoProfile(preinfusionMl, waitSeconds, flowLimitMlPerS_), flushSeconds);
+}
+
+// An extraction that runs the phases of a profile in order (AUTO: not MANUAL).
+void ExtractionController::startProfile(uint32_t pressTime, const ShotProfile &profile, uint16_t flushSeconds) {
+  if (profile.phaseCount == 0 || !beginExtraction_(pressTime)) {
     return;
   }
 
   manual_ = false;
   flushSeconds_ = flushSeconds;
-
-  // The profile with the settings of the user: a pre-infusion volume of 0 removes the pre-infusion and the wait, a wait of 0 removes the wait
-  profile_ = makeAutoProfile(preinfusionMl, waitSeconds, flowLimitMlPerS_);
+  profile_ = profile;
 
   // The phase timers start now (the pump really starts now), not at the push time.
   enterProfilePhase(0, millis());
@@ -341,9 +346,9 @@ void ExtractionController::update(uint32_t now, uint16_t targetVolumeMl) {
   const uint32_t limitMs = phaseLimitMs();
   bool phaseOver = (flags & PHASE_TIMED) && limitMs > 0 && (uint32_t)(now - phaseStartedAt_) >= limitMs;
   if (!(flags & PHASE_FLUSH)) {
-    // "pumped": the water that went into the boiler since the start of the extraction (In - Out)
+    // "pumped": the water that went into the boiler (In - Out) since the start of THIS phase, as in GaggiMate
     const ProfileTarget *pumped = profile_.phases[phaseIndex_].find(PROFILE_TARGET_PUMPED);
-    if (pumped && targetReached(*pumped, volume_->waterMl())) {
+    if (pumped && targetReached(*pumped, volume_->waterMl() - phaseStartWaterMl_)) {
       phaseOver = true;
     }
   }
@@ -365,7 +370,7 @@ void ExtractionController::update(uint32_t now, uint16_t targetVolumeMl) {
   preinfusionMlLeft_ = 0;
   if (state_ == EXTRACTION_PREINFUSION) {
     const ProfileTarget *pumped = profile_.phases[phaseIndex_].find(PROFILE_TARGET_PUMPED);
-    const float left = (pumped ? pumped->value : 0.0f) - volume_->waterMl();
+    const float left = (pumped ? pumped->value : 0.0f) - (volume_->waterMl() - phaseStartWaterMl_);
     preinfusionMlLeft_ = (left > 0.0f) ? (uint16_t)(left + 0.999f) : 0;
   } else if (flags & PHASE_COUNTDOWN) {
     phaseSecondsLeft_ = secondsLeft(phaseLimitMs(), now);
@@ -470,6 +475,7 @@ bool ExtractionController::switchToManual(uint32_t now, uint16_t seconds) {
 void ExtractionController::enterPhase(ExtractionState phase, uint32_t now) {
   state_ = phase;
   phaseStartedAt_ = now;
+  phaseStartWaterMl_ = volume_->waterMl();   // the "pumped" target of this phase counts from here
 
   const uint8_t flags = flagsOf(phase);
   const bool valveOpen = (flags & PHASE_VALVE) != 0;

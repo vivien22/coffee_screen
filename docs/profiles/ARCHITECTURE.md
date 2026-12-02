@@ -73,8 +73,9 @@ et `FlowVolume` n'apprend pas son délai, comme le fait `ExtractionController::f
      `brew` est `RUNNING` (`MANUAL` en mode MANUAL).
    - Le rinçage (`FLUSH_WAIT`, `FLUSHING`) n'est pas dans le profil : il reste tel qu'il était, en attendant l'autre manière.
    - Écarts assumés avec le JSON GaggiMate : `duration: 0` sur la phase d'extraction (les 120 s de `DURATION_MAX` sont un
-     garde-fou qui finit en erreur, pas une fin de phase) ; `pumped` compte l'eau In - Out depuis le début de l'extraction,
-     pas depuis le début de la phase ; la cible `volumetric` du profil est remplacée à chaque passage par le volume des réglages.
+     garde-fou qui finit en erreur, pas une fin de phase) ; la cible `volumetric` du profil est remplacée à chaque passage par le
+     volume des réglages. `pumped` compte l'eau In - Out depuis le début **de la phase**, comme GaggiMate (`BrewProcess.h`,
+     `phaseStartedPumped`), pour que les JSON aient le même sens ; `startProfile()` lance n'importe quel profil.
    - Les valeurs de `Config.h` (`PUMP_LEVEL_*`, `PREINFUSION_TIMEOUT_MS`) sont dupliquées dans le JSON : `test_shot_profile`
      vérifie qu'elles sont égales.
 4. `ScaleVolume`, la sélection dynamique et la calibration de `FlowVolume` par la balance : **pas avant d'avoir la

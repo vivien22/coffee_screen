@@ -84,6 +84,12 @@ class ExtractionController {
     // flushSeconds: duration of FLUSHING (0 = no flush).
     void start(uint32_t pressTime, uint16_t preinfusionMl, uint16_t waitSeconds, uint16_t flushSeconds);
 
+    // Start an extraction from any profile (the AUTO one of start() is made by makeAutoProfile()): the phases are run in order from the
+    // first. The targets are those of the GaggiMate format: "pumped" counts the water (In - Out) since the START OF THE PHASE, as
+    // GaggiMate does, so a profile written for it ends its phases at the same moments. The volume target of a brew phase is replaced on
+    // every pass by the target volume given to update(). Ignored if an extraction is in progress, or the profile has no phase.
+    void startProfile(uint32_t pressTime, const ShotProfile &profile, uint16_t flushSeconds);
+
     // MANUAL mode: pump on and valve open until stop(EXTRACTION_FINISHED), or until seconds have
     // elapsed if seconds > 0 (then FINISHED too). No target volume, no pre-infusion, no flush.
     // The volume is In - Out (no loss).
@@ -246,6 +252,7 @@ class ExtractionController {
     uint16_t flushSeconds_;     // the flush time from the settings (0 = no flush)
     uint32_t startedAt_;        // start of the extraction (push time): total duration
     uint32_t phaseStartedAt_;   // start of the current phase: PREINFUSION / PREINFUSION_WAIT / FLUSHING timers
+    float phaseStartWaterMl_;   // In - Out when the current phase started: the "pumped" target counts from there
     uint32_t lastVolumeAt_;
     uint16_t volumeMl_;         // estimated volume in the cup
     uint16_t durationSeconds_;

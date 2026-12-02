@@ -3,6 +3,7 @@
 #include <cstdio>
 #include "src/Config.h"
 #include "src/coffee/ShotProfile.h"
+#include "src/coffee/ExtractionController.h"
 #include "TestSupport.h"
 
 int main() {
@@ -73,6 +74,46 @@ int main() {
     const ProfileTarget lte = { PROFILE_TARGET_PUMPED, PROFILE_OP_LTE, 10.0f };
     CHECK(targetReached(gte, 10.0f) && targetReached(gte, 11.0f) && !targetReached(gte, 9.9f));
     CHECK(targetReached(lte, 10.0f) && targetReached(lte, 9.0f) && !targetReached(lte, 10.1f));
+  }
+
+  // ---- "pumped" counts from the start of the phase (GaggiMate), not from the start of the extraction
+  {
+    // Two pre-infusion phases that end on 10 ml, then 5 ml pumped each (the second one starts with 10 ml already in), then a brew phase
+    ShotProfile custom = makeAutoProfile(10, 5, 0.0f);
+    ProfilePhase second = custom.phases[0];
+    second.find(PROFILE_TARGET_PUMPED)->value = 5.0f;
+    second.name = "Second";
+    custom.phases[3] = custom.phases[2];       // brew
+    custom.phases[2] = second;                 // pre-infusion with 5 ml pumped, after the wait
+    custom.phaseCount = 4;
+
+    FlowSensor f;
+    ExtractionController e(4, 16, f);
+    e.begin();
+    t = 0;
+    e.startProfile(0, custom, 0);
+    CHECK(e.state() == EXTRACTION_PREINFUSION && e.preinfusionMlLeft() == 10);
+
+    f.in = 10.0f; t = 250; e.update(t, 40);                   // phase 1: 10 ml pumped
+    CHECK(e.state() == EXTRACTION_PREINFUSION_WAIT);
+    t = 5300; e.update(t, 40);                                // the wait is over (5 s)
+    CHECK(e.state() == EXTRACTION_PREINFUSION && e.preinfusionMlLeft() == 5);   // 5 left, not 0: 10 ml were already in
+
+    f.in = 14.0f; t = 5600; e.update(t, 40);                  // 4 ml in this phase
+    CHECK(e.state() == EXTRACTION_PREINFUSION && e.preinfusionMlLeft() == 1);
+    f.in = 15.0f; t = 5900; e.update(t, 40);                  // 5 ml in this phase
+    CHECK(e.state() == EXTRACTION_RUNNING);
+  }
+
+  // ---- startProfile(): refused without a phase
+  {
+    FlowSensor f;
+    ExtractionController e(4, 16, f);
+    e.begin();
+    ShotProfile empty = makeAutoProfile(10, 5, 0.0f);
+    empty.phaseCount = 0;
+    e.startProfile(0, empty, 0);
+    CHECK(!e.isActive());
   }
 
   if (fails == 0) {
