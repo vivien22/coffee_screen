@@ -47,7 +47,7 @@
       "name": "Extraction",
       "phase": "brew",
       "valve": 1,
-      "duration": 120,
+      "duration": 0,
       "temperature": 0,
       "transition": {
         "type": "instant",

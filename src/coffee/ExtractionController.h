@@ -50,9 +50,12 @@
 #include "FlowLimit.h"             // the flow limit of RUNNING (test, Nano R4)
 #include "Volume.h"               // where the water is counted (the interface)
 #include "FlowVolume.h"           // the water from the flow sensors (the one used on the Nano R4)
+#include "ShotProfile.h"           // the phases of the extraction (profile in the GaggiMate format)
 
-// The phases PREINFUSION..MANUAL are described by the phase table of ExtractionController.cpp
-// (one row per phase, in this order): keep them together and in the same order as the table.
+// The states PREINFUSION..MANUAL are what the screen and the machine see of the phases of the profile (ShotProfile.h, made by
+// makeAutoProfile() / makeManualProfile()): a pre-infusion phase whose pump runs is PREINFUSION, one whose pump is off is
+// PREINFUSION_WAIT, a brew phase is RUNNING (MANUAL in a MANUAL extraction). FLUSH_WAIT and FLUSHING are not in the profile: the
+// flush is kept as it was and will be done another way. Keep these states together and in this order.
 enum ExtractionState : uint8_t {
   EXTRACTION_IDLE,
   EXTRACTION_PREINFUSION,        // pump on, valve open: the puck is wetted
@@ -202,8 +205,18 @@ class ExtractionController {
     // Seconds left of a phase (rounded up), given its duration
     uint16_t secondsLeft(uint32_t phaseDurationMs, uint32_t now) const;
 
-    // Duration (ms) of the phase in progress, from the phase table; 0 = no time limit
+    // Duration (ms) of the phase in progress, from the profile; 0 = no time limit
     uint32_t phaseLimitMs() const;
+
+    // What the phase in progress does, from the profile (the flush states have their own): the PHASE_* flags of the .cpp,
+    // the duration in seconds, the flow (ml/s) that limits the pump (0 = none)
+    uint8_t flagsOf(ExtractionState phase) const;
+    uint16_t phaseDurationSeconds(ExtractionState phase) const;
+    float phaseFlowLimit() const;
+
+    // The state that shows the phase `index` of the profile, and the entry into it (the pump and the valve are set)
+    ExtractionState stateOfPhase(uint8_t index) const;
+    void enterProfilePhase(uint8_t index, uint32_t now);
 
     // Common part of start() and startManual(): false if no extraction can start
     bool beginExtraction_(uint32_t pressTime);
@@ -228,15 +241,16 @@ class ExtractionController {
     Volume *volume_;            // what the sequencer asks about the water: a scale would replace it (see Volume.h)
 
     ExtractionState state_;
+    ShotProfile profile_;       // the phases of the extraction in progress (a copy, with the settings of the user)
+    uint8_t phaseIndex_;        // the phase of profile_ in progress
+    uint16_t flushSeconds_;     // the flush time from the settings (0 = no flush)
     uint32_t startedAt_;        // start of the extraction (push time): total duration
     uint32_t phaseStartedAt_;   // start of the current phase: PREINFUSION / PREINFUSION_WAIT / FLUSHING timers
     uint32_t lastVolumeAt_;
     uint16_t volumeMl_;         // estimated volume in the cup
     uint16_t durationSeconds_;
     uint16_t phaseSecondsLeft_;
-    uint16_t preinfusionMl_;    // volume of PREINFUSION, from the settings at start()
     uint16_t preinfusionMlLeft_;
-    uint8_t phaseSeconds_[5];   // durations of the timed phases (s), indexed by PhaseDuration (see the .cpp)
     bool manual_;               // the extraction in progress (or the last one) is a MANUAL one
     float netMl_;               // In - Out when volumeMl_ was last computed
     bool finishedNormally_;     // the last extraction ended with finish()
@@ -248,7 +262,7 @@ class ExtractionController {
     uint32_t flowCheckAt_;      // time of that progress
 
     FlowLimit flowLimit_;       // the level of the pump while the limit applies (RUNNING)
-    float flowLimitMlPerS_ = 0.0f;
+    float flowLimitMlPerS_ = 0.0f;   // the setting; put in the profile at start()
     uint8_t pumpLevel_ = 0;     // the level of the pump (%), see pumpLevel()
 
     bool settled_;              // the water after the stop is measured (given once by takeSettled())

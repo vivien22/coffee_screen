@@ -1,0 +1,19 @@
+{
+  "id": "manual",
+  "label": "Ascaso MANUAL",
+  "type": "pro",
+  "description": "Mode MANUAL : pompe pleine et vanne ouverte jusqu'a un appui, ou jusqu'a la duree reglee (0 = sans limite). Pas de cible, pas de pre-infusion. La duree ci-dessous est remplacee par le reglage.",
+  "temperature": 93,
+  "utility": false,
+  "phases": [
+    {
+      "name": "Manual",
+      "phase": "brew",
+      "valve": 1,
+      "duration": 0,
+      "temperature": 0,
+      "transition": { "type": "instant", "duration": 0, "adaptive": false },
+      "pump": 100
+    }
+  ]
+}

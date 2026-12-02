@@ -1,0 +1,57 @@
+// ShotProfile.cpp: the profile of an extraction, made from the constant profiles of Profiles.h and the settings of the user.
+
+#include "ShotProfile.h"
+#include "Profiles.h"
+
+// A phase of the pre-infusion kind whose pump runs is the pre-infusion itself; the one whose pump is off is the wait (the puck soaks).
+static bool isPreinfusion(const ProfilePhase &phase) {
+  return phase.kind == PROFILE_KIND_PREINFUSION && phase.pumpRuns();
+}
+
+static bool isWait(const ProfilePhase &phase) {
+  return phase.kind == PROFILE_KIND_PREINFUSION && !phase.pumpRuns();
+}
+
+ShotProfile makeAutoProfile(uint16_t preinfusionMl, uint16_t waitSeconds, float flowLimitMlPerS) {
+  const ShotProfile &source = PROFILE_CURRENT_AUTO;
+
+  ShotProfile profile = source;
+  profile.phaseCount = 0;
+
+  for (uint8_t i = 0; i < source.phaseCount; i++) {
+    ProfilePhase phase = source.phases[i];
+
+    // No pre-infusion volume: no pre-infusion, and no wait after it either
+    if ((isPreinfusion(phase) || isWait(phase)) && preinfusionMl == 0) {
+      continue;
+    }
+    if (isWait(phase) && waitSeconds == 0) {
+      continue;
+    }
+
+    if (isPreinfusion(phase)) {
+      ProfileTarget *pumped = phase.find(PROFILE_TARGET_PUMPED);
+      if (pumped) {
+        pumped->value = (float)preinfusionMl;
+      }
+    }
+    if (isWait(phase)) {
+      phase.durationSeconds = waitSeconds;
+    }
+    // The flow limit applies to the main extraction only
+    if (phase.kind == PROFILE_KIND_BREW && flowLimitMlPerS > 0.0f) {
+      phase.pump.mode = PROFILE_PUMP_FLOW;
+      phase.pump.flowMlPerS = flowLimitMlPerS;
+    }
+
+    profile.phases[profile.phaseCount++] = phase;
+  }
+
+  return profile;
+}
+
+ShotProfile makeManualProfile(uint16_t seconds) {
+  ShotProfile profile = PROFILE_MANUAL;
+  profile.phases[0].durationSeconds = seconds;
+  return profile;
+}

@@ -1,0 +1,82 @@
+// ShotProfile: the AUTO and MANUAL profiles of the machine (docs/profiles, converted into src/coffee/Profiles.h). The constants of the
+// profile must be the ones of Config.h, and the settings of the user must change the phases as the old phase table did.
+#include <cstdio>
+#include "src/Config.h"
+#include "src/coffee/ShotProfile.h"
+#include "TestSupport.h"
+
+int main() {
+  // ---- the AUTO profile with the usual settings: pre-infusion, wait, main extraction (in this order)
+  {
+    const ShotProfile p = makeAutoProfile(10, 5, 0.0f);
+    CHECK(p.phaseCount == 3);
+
+    CHECK(p.phases[0].kind == PROFILE_KIND_PREINFUSION && p.phases[0].pumpRuns() && p.phases[0].valve == 1);
+    CHECK(p.phases[0].pump.mode == PROFILE_PUMP_LEVEL && p.phases[0].pump.level == PUMP_LEVEL_PREINFUSION);
+    CHECK(p.phases[0].durationSeconds == PREINFUSION_TIMEOUT_MS / 1000UL);   // the pre-infusion ends by itself after this time
+    const ProfileTarget *pumped = p.phases[0].find(PROFILE_TARGET_PUMPED);
+    CHECK(pumped && pumped->value == 10.0f && pumped->op == PROFILE_OP_GTE);
+
+    CHECK(p.phases[1].kind == PROFILE_KIND_PREINFUSION && !p.phases[1].pumpRuns() && p.phases[1].valve == 1);   // the pressure is held
+    CHECK(p.phases[1].durationSeconds == 5);
+
+    CHECK(p.phases[2].kind == PROFILE_KIND_BREW && p.phases[2].pump.mode == PROFILE_PUMP_LEVEL && p.phases[2].pump.level == PUMP_LEVEL_FULL);
+    CHECK(p.phases[2].valve == 1 && p.phases[2].durationSeconds == 0);   // no time limit: DURATION_MAX is a safety, not the end of the phase
+    const ProfileTarget *volumetric = p.phases[2].find(PROFILE_TARGET_VOLUMETRIC);
+    CHECK(volumetric && volumetric->op == PROFILE_OP_GTE);
+    CHECK(p.phases[2].find(PROFILE_TARGET_PUMPED) == 0);
+  }
+
+  // ---- pre-infusion 0: neither the pre-infusion nor the wait, whatever the wait
+  {
+    const ShotProfile p = makeAutoProfile(0, 5, 0.0f);
+    CHECK(p.phaseCount == 1 && p.phases[0].kind == PROFILE_KIND_BREW);
+  }
+
+  // ---- wait 0: only the wait is skipped
+  {
+    const ShotProfile p = makeAutoProfile(20, 0, 0.0f);
+    CHECK(p.phaseCount == 2);
+    CHECK(p.phases[0].pumpRuns() && p.phases[0].find(PROFILE_TARGET_PUMPED)->value == 20.0f);
+    CHECK(p.phases[1].kind == PROFILE_KIND_BREW);
+  }
+
+  // ---- a flow limit puts the main extraction in flow mode, nothing else
+  {
+    const ShotProfile p = makeAutoProfile(10, 5, 2.5f);
+    CHECK(p.phaseCount == 3);
+    CHECK(p.phases[0].pump.mode == PROFILE_PUMP_LEVEL && p.phases[1].pump.mode == PROFILE_PUMP_LEVEL);
+    CHECK(p.phases[2].pump.mode == PROFILE_PUMP_FLOW && p.phases[2].pump.flowMlPerS == 2.5f && p.phases[2].pumpRuns());
+  }
+
+  // ---- the profile of one extraction is a copy: the next one starts from the template again
+  {
+    ShotProfile a = makeAutoProfile(30, 7, 1.0f);
+    a.phases[2].find(PROFILE_TARGET_VOLUMETRIC)->value = 99.0f;
+    const ShotProfile b = makeAutoProfile(10, 5, 0.0f);
+    CHECK(b.phases[0].find(PROFILE_TARGET_PUMPED)->value == 10.0f && b.phases[1].durationSeconds == 5);
+    CHECK(b.phases[2].pump.mode == PROFILE_PUMP_LEVEL && b.phases[2].find(PROFILE_TARGET_VOLUMETRIC)->value != 99.0f);
+  }
+
+  // ---- MANUAL: one phase, full pump, valve open, no target; the time is the setting (0 = none)
+  {
+    const ShotProfile p = makeManualProfile(12);
+    CHECK(p.phaseCount == 1 && p.phases[0].kind == PROFILE_KIND_BREW && p.phases[0].valve == 1);
+    CHECK(p.phases[0].pump.mode == PROFILE_PUMP_LEVEL && p.phases[0].pump.level == PUMP_LEVEL_FULL);
+    CHECK(p.phases[0].targetCount == 0 && p.phases[0].durationSeconds == 12);
+    CHECK(makeManualProfile(0).phases[0].durationSeconds == 0);
+  }
+
+  // ---- targets
+  {
+    const ProfileTarget gte = { PROFILE_TARGET_PUMPED, PROFILE_OP_GTE, 10.0f };
+    const ProfileTarget lte = { PROFILE_TARGET_PUMPED, PROFILE_OP_LTE, 10.0f };
+    CHECK(targetReached(gte, 10.0f) && targetReached(gte, 11.0f) && !targetReached(gte, 9.9f));
+    CHECK(targetReached(lte, 10.0f) && targetReached(lte, 9.0f) && !targetReached(lte, 10.1f));
+  }
+
+  if (fails == 0) {
+    printf("test_shot_profile: ALL OK\n");
+  }
+  return fails;
+}

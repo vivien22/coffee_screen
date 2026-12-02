@@ -5,27 +5,20 @@
 #include "../Debug.h"
 
 // ------------------------------------------------------------
-// Phase table: what each phase does and how it ends. The code below only reads it.
+// The phases come from the profile (ShotProfile.h, Profiles.h, docs/profiles/current_auto.json):
 //
 //   phase              pump  valve  ends on                      then
 //   PREINFUSION        on    open   its volume (or 30 s)         PREINFUSION_WAIT (RUNNING if the wait is 0)
 //   PREINFUSION_WAIT   off   open   the wait time                RUNNING
 //   RUNNING            on    open   the target volume            finish(): FLUSH_WAIT or FINISHED
-//   FLUSH_WAIT         off   closed startFlush() (a push)        FLUSHING
-//   FLUSHING           on    open   the flush time               FINISHED
 //   MANUAL             on    open   the MANUAL time (0 = never)  FINISHED
+//   FLUSH_WAIT         off   closed startFlush() (a push)        FLUSHING          (not in the profile)
+//   FLUSHING           on    open   the flush time               FINISHED          (not in the profile)
 //
-// The volume conditions (PREINFUSION, RUNNING) and the pushes are handled in update() / by the machine.
+// The volume conditions (the pumped volume of PREINFUSION, the volume in the cup of RUNNING) and the pushes are handled in update() /
+// by the machine.
 
-// Which duration limits a phase: index in phaseSeconds_[]
-enum PhaseDuration : uint8_t {
-  DURATION_NONE,                 // always 0: no time limit
-  DURATION_PREINFUSION_TIMEOUT,  // PREINFUSION_TIMEOUT_MS (safety)
-  DURATION_WAIT,                 // setting: wait after the pre-infusion
-  DURATION_FLUSH,                // setting: flush
-  DURATION_MANUAL                // setting: MANUAL time (0 = until the push)
-};
-
+// What a phase does, as flags (from the profile, see flagsOf())
 enum PhaseFlags : uint8_t {
   PHASE_PUMP       = 0x01,   // pump on
   PHASE_VALVE      = 0x02,   // valve open
@@ -35,27 +28,6 @@ enum PhaseFlags : uint8_t {
   PHASE_FLUSH      = 0x20    // after the extraction: its volume and duration are final
 };
 
-struct PhaseRow {
-  uint8_t flags;
-  uint8_t duration;   // PhaseDuration
-  uint8_t next;       // state entered when the duration has elapsed
-};
-
-// One row per phase, from EXTRACTION_PREINFUSION to EXTRACTION_MANUAL (same order as the enum)
-static const PhaseRow PHASES[] PROGMEM = {
-  /* PREINFUSION      */ { PHASE_PUMP | PHASE_VALVE | PHASE_TIMED | PHASE_FLOW_CHECK,                   DURATION_PREINFUSION_TIMEOUT, EXTRACTION_PREINFUSION_WAIT },
-  /* PREINFUSION_WAIT */ { PHASE_VALVE | PHASE_TIMED | PHASE_COUNTDOWN,                                 DURATION_WAIT,                EXTRACTION_RUNNING },
-  /* RUNNING          */ { PHASE_PUMP | PHASE_VALVE | PHASE_FLOW_CHECK,                                 DURATION_NONE,                EXTRACTION_FINISHED },
-  /* FLUSH_WAIT       */ { PHASE_COUNTDOWN | PHASE_FLUSH,                                               DURATION_FLUSH,               EXTRACTION_FLUSHING },
-  /* FLUSHING         */ { PHASE_PUMP | PHASE_VALVE | PHASE_TIMED | PHASE_COUNTDOWN | PHASE_FLUSH,      DURATION_FLUSH,               EXTRACTION_FINISHED },
-  /* MANUAL           */ { PHASE_PUMP | PHASE_VALVE | PHASE_TIMED | PHASE_COUNTDOWN | PHASE_FLOW_CHECK, DURATION_MANUAL,              EXTRACTION_FINISHED },
-};
-
-// Fields of the row of an active phase
-static inline const PhaseRow *rowOf(ExtractionState phase) { return &PHASES[phase - EXTRACTION_PREINFUSION]; }
-static inline uint8_t flagsOf(ExtractionState phase)    { return pgm_read_byte(&rowOf(phase)->flags); }
-static inline uint8_t durationOf(ExtractionState phase) { return pgm_read_byte(&rowOf(phase)->duration); }
-static inline uint8_t nextOf(ExtractionState phase)     { return pgm_read_byte(&rowOf(phase)->next); }
 
 // ------------------------------------------------------------
 
@@ -67,15 +39,16 @@ ExtractionController::ExtractionController(uint8_t pumpPin, uint8_t valvePin, Fl
   flowVolume_(flow),
   volume_(&flowVolume_),
   state_(EXTRACTION_IDLE),
+  profile_(),
+  phaseIndex_(0),
+  flushSeconds_(0),
   startedAt_(0),
   phaseStartedAt_(0),
   lastVolumeAt_(0),
   volumeMl_(0),
   durationSeconds_(0),
   phaseSecondsLeft_(0),
-  preinfusionMl_(0),
   preinfusionMlLeft_(0),
-  phaseSeconds_{0, (uint8_t)(PREINFUSION_TIMEOUT_MS / 1000UL), 0, 0, 0},
   manual_(false),
   netMl_(0.0f),
   finishedNormally_(false),
@@ -148,12 +121,13 @@ void ExtractionController::start(uint32_t pressTime, uint16_t preinfusionMl, uin
   }
 
   manual_ = false;
-  preinfusionMl_ = preinfusionMl;
-  phaseSeconds_[DURATION_WAIT] = (uint8_t)waitSeconds;
-  phaseSeconds_[DURATION_FLUSH] = (uint8_t)flushSeconds;
+  flushSeconds_ = flushSeconds;
+
+  // The profile with the settings of the user: a pre-infusion volume of 0 removes the pre-infusion and the wait, a wait of 0 removes the wait
+  profile_ = makeAutoProfile(preinfusionMl, waitSeconds, flowLimitMlPerS_);
 
   // The phase timers start now (the pump really starts now), not at the push time.
-  enterPhase(preinfusionMl_ > 0 ? EXTRACTION_PREINFUSION : EXTRACTION_RUNNING, millis());
+  enterProfilePhase(0, millis());
 }
 
 // MANUAL extraction: the pump runs until a push, or until seconds have passed if seconds is not 0.
@@ -163,8 +137,8 @@ void ExtractionController::startManual(uint32_t pressTime, uint16_t seconds) {
   }
 
   manual_ = true;
-  phaseSeconds_[DURATION_MANUAL] = (uint8_t)seconds;
-  enterPhase(EXTRACTION_MANUAL, millis());
+  profile_ = makeManualProfile(seconds);
+  enterProfilePhase(0, millis());
 }
 
 // The reason why the extraction ended, with the phase it was in: the first reason is kept
@@ -197,6 +171,7 @@ void ExtractionController::finish(uint32_t now) {
 
   // What the sensors count after the pump stops is measured (see settle()), for the main phase only
   const bool measureTail = (state_ == EXTRACTION_RUNNING);
+  const bool flowLimited = phaseFlowLimit() > 0.0f;   // before stop(): the state changes
   const float netAtStop = volume_->waterLiveMl();
   const float rateAtStop = volume_->waterRateMlPerSec();
 
@@ -211,12 +186,12 @@ void ExtractionController::finish(uint32_t now) {
     // partly a fixed volume (pipes), so a delay in seconds learned at a limited flow does not suit the full flow (and the other
     // way round). The delay of the normal extractions is kept as it is. To change later: learn a second delay for the limited mode
     // (another EEPROM value), or stop by a fixed volume. Locked by test/test_flow_limit_learning.cpp.
-    const bool learn = rateAtStop >= STOP_LEARN_MIN_ML_PER_S && flowLimitMlPerS_ <= 0.0f;
+    const bool learn = rateAtStop >= STOP_LEARN_MIN_ML_PER_S && !flowLimited;
     volume_->beginSettle(now, netAtStop, rateAtStop, learn);
   }
 
   // Flush time 0: no flush, the extraction is over
-  if (phaseSeconds_[DURATION_FLUSH] > 0) {
+  if (flushSeconds_ > 0) {
     enterPhase(EXTRACTION_FLUSH_WAIT, now);
   }
 }
@@ -260,7 +235,67 @@ void ExtractionController::stop(ExtractionState finalState) {
 }
 
 uint32_t ExtractionController::phaseLimitMs() const {
-  return phaseSeconds_[durationOf(state_)] * 1000UL;
+  return phaseDurationSeconds(state_) * 1000UL;
+}
+
+// The duration of a phase (s): the profile's, or the flush time for the two flush states
+uint16_t ExtractionController::phaseDurationSeconds(ExtractionState phase) const {
+  if (phase == EXTRACTION_FLUSH_WAIT || phase == EXTRACTION_FLUSHING) {
+    return flushSeconds_;
+  }
+  return profile_.phases[phaseIndex_].durationSeconds;
+}
+
+// What the phase does. The flush states are not in the profile: they are what they always were.
+uint8_t ExtractionController::flagsOf(ExtractionState phase) const {
+  if (phase == EXTRACTION_FLUSH_WAIT) {
+    return PHASE_COUNTDOWN | PHASE_FLUSH;
+  }
+  if (phase == EXTRACTION_FLUSHING) {
+    return PHASE_PUMP | PHASE_VALVE | PHASE_TIMED | PHASE_COUNTDOWN | PHASE_FLUSH;
+  }
+
+  const ProfilePhase &entry = profile_.phases[phaseIndex_];
+  uint8_t flags = 0;
+  if (entry.pumpRuns()) {
+    flags |= PHASE_PUMP | PHASE_FLOW_CHECK;   // the no-flow safety watches every phase where the pump runs
+  }
+  if (entry.valve) {
+    flags |= PHASE_VALVE;
+  }
+  if (entry.durationSeconds > 0) {
+    flags |= PHASE_TIMED;
+  }
+  if (phase == EXTRACTION_PREINFUSION_WAIT || phase == EXTRACTION_MANUAL) {
+    flags |= PHASE_COUNTDOWN;   // the screen shows the seconds left of these two
+  }
+  return flags;
+}
+
+// The flow (ml/s) the pump is held to in the phase in progress; 0 = the pump runs at its level
+float ExtractionController::phaseFlowLimit() const {
+  if (!isActive() || isFlush()) {
+    return 0.0f;
+  }
+  const ProfilePump &pump = profile_.phases[phaseIndex_].pump;
+  return pump.mode == PROFILE_PUMP_FLOW ? pump.flowMlPerS : 0.0f;
+}
+
+// The state that shows a phase of the profile
+ExtractionState ExtractionController::stateOfPhase(uint8_t index) const {
+  if (manual_) {
+    return EXTRACTION_MANUAL;
+  }
+  const ProfilePhase &entry = profile_.phases[index];
+  if (entry.kind == PROFILE_KIND_PREINFUSION) {
+    return entry.pumpRuns() ? EXTRACTION_PREINFUSION : EXTRACTION_PREINFUSION_WAIT;
+  }
+  return EXTRACTION_RUNNING;
+}
+
+void ExtractionController::enterProfilePhase(uint8_t index, uint32_t now) {
+  phaseIndex_ = index;
+  enterPhase(stateOfPhase(index), now);
 }
 
 // One pass, in this order: the flow sensor, the duration, the no-flow safety, the end of the phase (from the
@@ -269,7 +304,7 @@ void ExtractionController::update(uint32_t now, uint16_t targetVolumeMl) {
   // The sensors are read (the flow sensor is shared with the rest of the machine). The water of the OPV is estimated while the pump
   // runs at full power under pressure (not with the flow limit: the level of the pump is then lowered, its flow drops by design),
   // once the pump has settled
-  const bool fullPressure = (state_ == EXTRACTION_RUNNING && flowLimitMlPerS_ <= 0.0f) || state_ == EXTRACTION_MANUAL;
+  const bool fullPressure = (state_ == EXTRACTION_RUNNING && phaseFlowLimit() <= 0.0f) || state_ == EXTRACTION_MANUAL;
   volume_->update(now, fullPressure && (uint32_t)(now - phaseStartedAt_) >= OUT_ESTIMATE_SETTLE_MS);
   settle(now);
 
@@ -277,7 +312,7 @@ void ExtractionController::update(uint32_t now, uint16_t targetVolumeMl) {
     return;   // FLUSH_WAIT only waits for startFlush()
   }
 
-  if (state_ == EXTRACTION_RUNNING && flowLimitMlPerS_ > 0.0f) {
+  if (phaseFlowLimit() > 0.0f) {
     setPump(flowLimit_.tick(now, flow_.getVolumeIn()));   // the level that keeps the flow under the limit (see coffee/FlowLimit.h)
   }
 
@@ -302,24 +337,26 @@ void ExtractionController::update(uint32_t now, uint16_t targetVolumeMl) {
     }
   }
 
-  // ----- End of the phase: its duration has elapsed (table), or the pre-infusion volume is reached -----
+  // ----- End of the phase: its duration has elapsed (profile), or its pumped volume is reached (the pre-infusion) -----
   const uint32_t limitMs = phaseLimitMs();
   bool phaseOver = (flags & PHASE_TIMED) && limitMs > 0 && (uint32_t)(now - phaseStartedAt_) >= limitMs;
-  if (state_ == EXTRACTION_PREINFUSION && volume_->waterMl() >= (float)preinfusionMl_) {
-    phaseOver = true;
+  if (!(flags & PHASE_FLUSH)) {
+    // "pumped": the water that went into the boiler since the start of the extraction (In - Out)
+    const ProfileTarget *pumped = profile_.phases[phaseIndex_].find(PROFILE_TARGET_PUMPED);
+    if (pumped && targetReached(*pumped, volume_->waterMl())) {
+      phaseOver = true;
+    }
   }
   if (phaseOver) {
-    ExtractionState next = (ExtractionState)nextOf(state_);
-    if (next == EXTRACTION_FINISHED) {
+    if (!(flags & PHASE_FLUSH) && (uint8_t)(phaseIndex_ + 1) < profile_.phaseCount) {
+      enterProfilePhase(phaseIndex_ + 1, now);   // the next phase of the profile
+      flags = flagsOf(state_);
+    } else {
+      // The last phase: the MANUAL time, or the end of the flush
       endedBy(END_TIMER);
       stop(EXTRACTION_FINISHED);
       return;
     }
-    if (next == EXTRACTION_PREINFUSION_WAIT && phaseSeconds_[DURATION_WAIT] == 0) {
-      next = EXTRACTION_RUNNING;   // no soak phase if its duration is 0
-    }
-    enterPhase(next, now);
-    flags = flagsOf(state_);
   }
 
   // ----- Countdowns shown on the screen (rounded up: 5, 4, 3...) -----
@@ -327,7 +364,8 @@ void ExtractionController::update(uint32_t now, uint16_t targetVolumeMl) {
   phaseSecondsLeft_ = 0;
   preinfusionMlLeft_ = 0;
   if (state_ == EXTRACTION_PREINFUSION) {
-    const float left = (float)preinfusionMl_ - volume_->waterMl();
+    const ProfileTarget *pumped = profile_.phases[phaseIndex_].find(PROFILE_TARGET_PUMPED);
+    const float left = (pumped ? pumped->value : 0.0f) - volume_->waterMl();
     preinfusionMlLeft_ = (left > 0.0f) ? (uint16_t)(left + 0.999f) : 0;
   } else if (flags & PHASE_COUNTDOWN) {
     phaseSecondsLeft_ = secondsLeft(phaseLimitMs(), now);
@@ -342,10 +380,15 @@ void ExtractionController::update(uint32_t now, uint16_t targetVolumeMl) {
   // on the target volume.
   // The target is checked on every pass, with the volume counted so far (the pulses not yet converted included), and the pump
   // stops a little BEFORE it: the water that still comes after the stop fills the rest (see StopDelay.h).
-  if (state_ == EXTRACTION_RUNNING && volume_->cupLiveMl(manual_) + volume_->anticipationMl() >= (float)targetVolumeMl) {
-    endedBy(END_TARGET);
-    finish(now);
-    return;
+  // The volume target of the profile is the one of the settings, given on every pass.
+  ProfileTarget *volumetric = (state_ == EXTRACTION_RUNNING) ? profile_.phases[phaseIndex_].find(PROFILE_TARGET_VOLUMETRIC) : 0;
+  if (volumetric) {
+    volumetric->value = (float)targetVolumeMl;
+    if (targetReached(*volumetric, volume_->cupLiveMl(manual_) + volume_->anticipationMl())) {
+      endedBy(END_TARGET);
+      finish(now);
+      return;
+    }
   }
 
   if ((uint32_t)(now - lastVolumeAt_) >= VOLUME_PERIOD_MS) {
@@ -414,14 +457,14 @@ bool ExtractionController::switchToManual(uint32_t now, uint16_t seconds) {
     return false;
   }
   manual_ = true;
-  phaseSeconds_[DURATION_MANUAL] = (uint8_t)seconds;
-  enterPhase(EXTRACTION_MANUAL, now);   // the pump stays on (it is set on again), the valve stays open
+  profile_ = makeManualProfile(seconds);
+  enterProfilePhase(0, now);   // the pump stays on (it is set on again), the valve stays open
   phaseStartedAt_ = startedAt_;         // the MANUAL time counts from the push, as the duration
   DEBUG_PRINTLN(F("Switched to MANUAL"));
   return true;
 }
 
-// Enter a phase: the table gives the state of the pump and of the valve. The valve is opened BEFORE the
+// Enter a phase: the profile gives the state of the pump and of the valve. The valve is opened BEFORE the
 // pump is started, so the pump never pushes against a closed valve. Stopping the pump is the opposite:
 // pump first.
 void ExtractionController::enterPhase(ExtractionState phase, uint32_t now) {
@@ -439,11 +482,14 @@ void ExtractionController::enterPhase(ExtractionState phase, uint32_t now) {
 
   if (flags & PHASE_PUMP) {
     setValve(valveOpen);
-    if (phase == EXTRACTION_RUNNING && flowLimitMlPerS_ > 0.0f) {
-      flowLimit_.begin(flowLimitMlPerS_, now, flow_.getVolumeIn());
+    const float flowLimit = phaseFlowLimit();
+    if (flowLimit > 0.0f) {
+      flowLimit_.begin(flowLimit, now, flow_.getVolumeIn());
       setPump(flowLimit_.level());
+    } else if (phase == EXTRACTION_FLUSHING) {
+      setPump(PUMP_LEVEL_FULL);
     } else {
-      setPump(phase == EXTRACTION_PREINFUSION ? PUMP_LEVEL_PREINFUSION : PUMP_LEVEL_FULL);
+      setPump(profile_.phases[phaseIndex_].pump.level);
     }
   } else {
     setPump(0);
@@ -453,10 +499,11 @@ void ExtractionController::enterPhase(ExtractionState phase, uint32_t now) {
   // What the screen shows at once: the volume of the pre-infusion, the duration of a phase with a countdown
   // (in FLUSH_WAIT: what the flush will last)
   if (phase == EXTRACTION_PREINFUSION) {
-    preinfusionMlLeft_ = preinfusionMl_;
+    const ProfileTarget *pumped = profile_.phases[phaseIndex_].find(PROFILE_TARGET_PUMPED);
+    preinfusionMlLeft_ = pumped ? (uint16_t)pumped->value : 0;
   }
   if (flags & PHASE_COUNTDOWN) {
-    phaseSecondsLeft_ = phaseSeconds_[durationOf(phase)];
+    phaseSecondsLeft_ = phaseDurationSeconds(phase);
   }
 
   DEBUG_PRINT(F("Phase ")); DEBUG_PRINTLN(phase);

@@ -62,8 +62,21 @@ et `FlowVolume` n'apprend pas son délai, comme le fait `ExtractionController::f
 2. `FlowVolume` (`src/coffee/FlowVolume.{h,cpp}`) : reprend de `ExtractionController` le volume (In - Out - perte),
    `OutEstimate` et `StopDelay`. `ExtractionController` ne parle plus qu'à `Volume`, son interface publique est inchangée.
    **Fait** : `./test/run.sh` donne exactement les mêmes sorties qu'avant.
-3. Table de phases en C++ (structures de `profile.h` de GaggiMate) et `ShotSequencer` qui la lit à la place de la table
-   `PHASES[]` actuelle.
+3. Profil au format GaggiMate lu par le contrôleur. **Fait** (même sortie de `./test/run.sh` qu'avant) :
+   - `docs/profiles/current_auto.json` et `manual.json` sont la source ; `tools/profile_to_header.py` les convertit en
+     `src/coffee/Profiles.h` (généré, `test/run.sh` vérifie qu'il est à jour) ; `src/coffee/ShotProfile.{h,cpp}` définit les
+     structures (`ProfilePhase`, `ProfileTarget`, `ProfilePump`) et construit le profil d'une extraction avec les réglages
+     (`makeAutoProfile`, `makeManualProfile`).
+   - `ExtractionController` lit dans le profil la pompe, la vanne, la durée et les cibles de chaque phase. Pas de nouveau
+     fichier de séquenceur : le contrôleur reste le séquenceur, et l'énumération `ExtractionState` reste ce que voient l'écran
+     et la machine. Une phase `preinfusion` dont la pompe tourne est `PREINFUSION`, sans pompe `PREINFUSION_WAIT`, une phase
+     `brew` est `RUNNING` (`MANUAL` en mode MANUAL).
+   - Le rinçage (`FLUSH_WAIT`, `FLUSHING`) n'est pas dans le profil : il reste tel qu'il était, en attendant l'autre manière.
+   - Écarts assumés avec le JSON GaggiMate : `duration: 0` sur la phase d'extraction (les 120 s de `DURATION_MAX` sont un
+     garde-fou qui finit en erreur, pas une fin de phase) ; `pumped` compte l'eau In - Out depuis le début de l'extraction,
+     pas depuis le début de la phase ; la cible `volumetric` du profil est remplacée à chaque passage par le volume des réglages.
+   - Les valeurs de `Config.h` (`PUMP_LEVEL_*`, `PREINFUSION_TIMEOUT_MS`) sont dupliquées dans le JSON : `test_shot_profile`
+     vérifie qu'elles sont égales.
 4. `ScaleVolume`, la sélection dynamique et la calibration de `FlowVolume` par la balance : **pas avant d'avoir la
    balance** (le Nano R4 n'a pas de connexion). Rien n'est créé pour l'instant : `ExtractionController` tient un
    `Volume *` qui pointe sur `FlowVolume`, c'est le seul point à changer.

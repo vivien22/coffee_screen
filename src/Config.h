@@ -206,6 +206,9 @@
 
 // ---------- The pump: SSR (pin PIN_PUMP_RELAY) after the dimmer (DimmerLink, I2C on D0 / D1), see drivers/PumpDimmer.h ----------
 #define PUMP_LEVEL_FULL                   100    // the level of the pump when it runs without a limit (%)
+// NOTE: the levels below and PREINFUSION_TIMEOUT_MS are applied from the profile (docs/profiles/current_auto.json, converted into
+// coffee/Profiles.h by tools/profile_to_header.py). To change one, change it in the JSON and run the converter; test_shot_profile checks that
+// the profile and these values are the same.
 #define PUMP_LEVEL_PREINFUSION            80     // the level of the pump during the pre-infusion (%), asked by the user 2026-11-29
 #define DIMMER_STEP_MS                    3UL    // between two transactions of an operation (the module needs 2 ms before a read)
 #define DIMMER_SET_WAIT_MS                150UL  // between the write of a level and its read back
