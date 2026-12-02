@@ -223,6 +223,8 @@ CJMCU-111 encoder, MAX31865 + PT100, PID heater, pump and 3-way valve relays, tw
   (their made up flows), `test_out_estimate` without it. The refill also stops on the drop of In
   (`BOILER_REFILL_IN_DROP`). Planned: a Digmesa Nano Brass Ø1.2 (no divider, ~31 pulses/ml) at the boiler inlet, behind a check
   valve, measuring In − Out directly: the firmware will then use it as the net flow.
+- 2026-12-02: the Digmesa Nano Brass Ø1.2 was tested on the board (pulses counted on A2): it works. It does NOT measure the flow
+  in the reverse direction (told by the user): water going backwards is not seen, so it cannot be subtracted by the firmware.
 
 ## Flow limit of the main extraction
 - `src/coffee/FlowLimit.{h,cpp}`: during RUNNING only (not the pre-infusion, not MANUAL), the level of the pump dimmer. Since
