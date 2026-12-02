@@ -1,86 +1,92 @@
-# Architecture cible : profils, séquenceur et source de volume
+# Target architecture: profiles, sequencer and volume source
 
-Statut : **proposition**, pas encore codée. Les fichiers `current_auto.json` et `current_auto_flowlimit.json`
-décrivent le comportement actuel dans le format GaggiMate, sans rinçage.
+Status: **proposal**, not coded yet. The files `current_auto.json` and `current_auto_flowlimit.json`
+describe the current behaviour in the GaggiMate format, without the flush.
 
-## Couches
+## Layers
 
 ```
-Profile (données)        phases décrites comme dans GaggiMate (JSON -> table constexpr sur le R4)
+Profile (data)           phases described as in GaggiMate (JSON -> constexpr table on the R4)
    │
-ShotSequencer            machine d'état : pré-infusion, attente, extraction. Lit la table, ne connaît pas les capteurs
+ShotSequencer            state machine: pre-infusion, wait, extraction. Reads the table, knows nothing of the sensors
    │            │
-   │            └──> PumpOutput    niveau du dimmer (ou consigne de débit via FlowLimit), SSR, vanne
+   │            └──> PumpOutput    level of the dimmer (or flow setpoint through FlowLimit), SSR, valve
    │
-Volume (interface) "combien dans la tasse ?", "la cible est-elle atteinte ?", "délai d'arrêt"
-   ├── FlowVolume   In - Out - perte, OutEstimate, StopDelay appris   (aujourd'hui, sans balance)
-   └── ScaleVolume          poids de la balance Bluetooth, brewDelay appris   (plus tard)
+Volume (interface)       "how much in the cup?", "is the target reached?", "stop delay"
+   ├── FlowVolume   In - Out - loss, OutEstimate, learned StopDelay   (today, without a scale)
+   └── ScaleVolume          weight of the Bluetooth scale, learned brewDelay   (later)
 ```
 
-Le choix de la source n'est pas figé au démarrage. Les deux sources tournent en parallèle pendant toute
-l'extraction, et la machine ne fait que choisir laquelle sert à la cible :
+The choice of the source is not fixed at start-up. Both sources run in parallel during the whole
+extraction, and the machine only chooses which one is used for the target:
 
-- **Hors extraction** : à chaque passage, la source active suit la présence de la balance. Balance connectée
-  et saine : `ScaleVolume`. Sinon : `FlowVolume`. Une connexion ou une déconnexion au repos prend effet tout de suite.
-- **Pendant une extraction** : la source ne change pas, pour que la cible reste comparée à une même mesure.
-  - Déconnexion de la balance en cours de tirage : bascule immédiate sur `FlowVolume`. Comme les deux sources
-    ont compté depuis le départ, la bascule ne saute pas de volume. Un avertissement est affiché.
-  - Connexion de la balance en cours de tirage : ignorée jusqu'à la prochaine extraction (la tare et le point
-    de départ du poids ne sont pas connus).
+- **Outside an extraction**: on every pass, the active source follows the presence of the scale. Scale connected
+  and healthy: `ScaleVolume`. Otherwise: `FlowVolume`. A connection or a disconnection at rest takes effect at once.
+- **During an extraction**: the source does not change, so that the target stays compared with the same measure.
+  - Scale disconnected during a shot: immediate switch to `FlowVolume`. As both sources have counted since
+    the start, the switch makes no jump of the volume. A warning is shown.
+  - Scale connected during a shot: ignored until the next extraction (the tare and the starting
+    weight are not known).
 
-Le profil ne change pas : sa cible `volumetric` s'applique à la source active.
+The profile does not change: its `volumetric` target applies to the active source.
 
-## Délai d'arrêt : l'analogie GaggiMate
+## Stop delay: the GaggiMate analogy
 
-GaggiMate n'a pas de « stop delay » nommé, mais il a le même mécanisme :
+GaggiMate has nothing named "stop delay", but it has the same mechanism:
 
-- `brewDelay` (réglage, ms) : la quantité d'eau prévue après l'arrêt vaut `débit × brewDelay`, bornée entre 0 et 8 ml
+- `brewDelay` (setting, ms): the water expected after the stop is `flow × brewDelay`, kept between 0 and 8 ml
   (`BrewProcess::progress`, `predictedAddedVolume`).
-- Après chaque extraction, `VolumetricRateCalculator::getOvershootAdjustMillis` compare le volume réel au volume
-  attendu et corrige `brewDelay` (`Controller.cpp`, `getNewDelayTime`), puis le sauvegarde.
+- After every extraction, `VolumetricRateCalculator::getOvershootAdjustMillis` compares the real volume with the expected
+  one and corrects `brewDelay` (`Controller.cpp`, `getNewDelayTime`), then saves it.
 
-Notre `StopDelay` fait la même chose, en secondes et à partir du débit d'entrée In après l'arrêt, avec un gain de 0,30.
-La différence importante : chaque source apprend son propre délai. Avec une balance, l'erreur se mesure sur le poids ;
-sans balance, sur In. Un seul délai partagé mélangerait les deux. Le délai reste donc **dans la source**, pas dans le séquenceur.
+Our `StopDelay` does the same, in seconds and from the inflow In after the stop, with a gain of 0.30.
+The important difference: each source learns its own delay. With a scale, the error is measured on the weight;
+without a scale, on In. A single shared delay would mix the two. The delay therefore stays **in the source**, not in the sequencer.
 
-## Limite de débit (flowLimit)
+## Flow limit (flowLimit)
 
-Dans le format, c'est `pump: {target: "flow", flow: <limite>, pressure: 0}` sur la phase d'extraction
-(voir `current_auto_flowlimit.json`). Le séquenceur ne règle pas la pompe lui-même : il donne le niveau
-calculé par `FlowLimit` à `PumpOutput`. Quand la limite s'applique, il prévient la source (`flowLimited = true`),
-et `FlowVolume` n'apprend pas son délai, comme le fait `ExtractionController::finish()` aujourd'hui.
+In the format, it is `pump: {target: "flow", flow: <limit>, pressure: 0}` on the extraction phase
+(see `current_auto_flowlimit.json`). The sequencer does not regulate the pump itself: it gives the level
+computed by `FlowLimit` to `PumpOutput`. When the limit applies, it tells the source (`flowLimited = true`),
+and `FlowVolume` does not learn its delay, as `ExtractionController::finish()` does today.
 
-## Ce qui reste hors format
+## What stays outside the format
 
-- Le rinçage : traité autrement, hors de ce profil.
-- La perte (`loss`) et la correction CAL : propres à `FlowVolume`.
-- Le délai d'arrêt et son apprentissage : propres à chaque source.
+- The flush: handled another way, outside this profile.
+- The loss (`loss`) and the CAL correction: specific to `FlowVolume`.
+- The stop delay and its learning: specific to each source.
 
-## Ordre de migration (un commit par étape, sur la branche `gaggimate-format`)
+## Later, on the ESP32: the temperature in the profile
 
-1. Interface `Volume` (`src/coffee/Volume.h`). **Fait.**
-2. `FlowVolume` (`src/coffee/FlowVolume.{h,cpp}`) : reprend de `ExtractionController` le volume (In - Out - perte),
-   `OutEstimate` et `StopDelay`. `ExtractionController` ne parle plus qu'à `Volume`, son interface publique est inchangée.
-   **Fait** : `./test/run.sh` donne exactement les mêmes sorties qu'avant.
-3. Profil au format GaggiMate lu par le contrôleur. **Fait** (même sortie de `./test/run.sh` qu'avant) :
-   - `docs/profiles/current_auto.json` et `manual.json` sont la source ; `tools/profile_to_header.py` les convertit en
-     `src/coffee/Profiles.h` (généré, `test/run.sh` vérifie qu'il est à jour) ; `src/coffee/ShotProfile.{h,cpp}` définit les
-     structures (`ProfilePhase`, `ProfileTarget`, `ProfilePump`) et construit le profil d'une extraction avec les réglages
+- Changing the temperature with the encoder **will modify the JSON of the profile** (`temperature` field) (decided 2026-12-02).
+- Today (Nano R4) `tools/profile_to_header.py` ignores this field: the temperature comes from the settings in EEPROM
+  (`DEFAULT_TEMPERATURE` on a blank EEPROM). Nothing is coded yet.
+
+## Migration order (one commit per step, on the branch `gaggimate-format`)
+
+1. `Volume` interface (`src/coffee/Volume.h`). **Done.**
+2. `FlowVolume` (`src/coffee/FlowVolume.{h,cpp}`): takes over from `ExtractionController` the volume (In - Out - loss),
+   `OutEstimate` and `StopDelay`. `ExtractionController` now only talks to `Volume`, its public interface is unchanged.
+   **Done**: `./test/run.sh` gives exactly the same outputs as before.
+3. GaggiMate-format profile read by the controller. **Done** (same output of `./test/run.sh` as before):
+   - `docs/profiles/current_auto.json` and `manual.json` are the source; `tools/profile_to_header.py` converts them into
+     `src/coffee/Profiles.h` (generated, `test/run.sh` checks that it is up to date); `src/coffee/ShotProfile.{h,cpp}` defines the
+     structures (`ProfilePhase`, `ProfileTarget`, `ProfilePump`) and builds the profile of an extraction with the settings
      (`makeAutoProfile`, `makeManualProfile`).
-   - `ExtractionController` lit dans le profil la pompe, la vanne, la durée et les cibles de chaque phase. Pas de nouveau
-     fichier de séquenceur : le contrôleur reste le séquenceur, et l'énumération `ExtractionState` reste ce que voient l'écran
-     et la machine. Une phase `preinfusion` dont la pompe tourne est `PREINFUSION`, sans pompe `PREINFUSION_WAIT`, une phase
-     `brew` est `RUNNING` (`MANUAL` en mode MANUAL).
-   - Le rinçage (`FLUSH_WAIT`, `FLUSHING`) n'est pas dans le profil : il reste tel qu'il était, en attendant l'autre manière.
-   - Écarts assumés avec le JSON GaggiMate : `duration: 0` sur la phase d'extraction (les 120 s de `DURATION_MAX` sont un
-     garde-fou qui finit en erreur, pas une fin de phase) ; la cible `volumetric` du profil est remplacée à chaque passage par le
-     volume des réglages. `pumped` compte l'eau In - Out depuis le début **de la phase**, comme GaggiMate (`BrewProcess.h`,
-     `phaseStartedPumped`), pour que les JSON aient le même sens ; `startProfile()` lance n'importe quel profil.
-   - Les valeurs de `Config.h` (`PUMP_LEVEL_*`, `PREINFUSION_TIMEOUT_MS`) sont dupliquées dans le JSON : `test_shot_profile`
-     vérifie qu'elles sont égales.
-4. `ScaleVolume`, la sélection dynamique et la calibration de `FlowVolume` par la balance : **pas avant d'avoir la
-   balance** (le Nano R4 n'a pas de connexion). Rien n'est créé pour l'instant : `ExtractionController` tient un
-   `Volume *` qui pointe sur `FlowVolume`, c'est le seul point à changer.
+   - `ExtractionController` reads in the profile the pump, the valve, the duration and the targets of each phase. No new
+     sequencer file: the controller stays the sequencer, and the `ExtractionState` enumeration stays what the screen
+     and the machine see. A `preinfusion` phase whose pump runs is `PREINFUSION`, without the pump `PREINFUSION_WAIT`, a
+     `brew` phase is `RUNNING` (`MANUAL` in MANUAL mode).
+   - The flush (`FLUSH_WAIT`, `FLUSHING`) is not in the profile: it stays as it was, until the other way is there.
+   - Accepted differences from the GaggiMate JSON: `duration: 0` on the extraction phase (the 120 s of `DURATION_MAX` are a
+     safety that ends in an error, not the end of a phase); the `volumetric` target of the profile is replaced on every pass by the
+     volume of the settings. `pumped` counts the water In - Out since the start **of the phase**, as GaggiMate does (`BrewProcess.h`,
+     `phaseStartedPumped`), so that the JSON files have the same meaning; `startProfile()` runs any profile.
+   - The values of the profile (pump levels, maximum duration of the pre-infusion) are written in the JSON only; the default
+     volume, pre-infusion and wait of the settings (blank EEPROM) come from the profile too (`profileVolumeMl()`...).
+4. `ScaleVolume`, the dynamic selection and the calibration of `FlowVolume` by the scale: **not before the scale is
+   there** (the Nano R4 has no connection). Nothing is created for now: `ExtractionController` holds a
+   `Volume *` that points to `FlowVolume`, it is the only point to change.
 
-Chaque étape se vérifie avec `./test/run.sh` et `./tools/check_flash.sh`. Aucune extraction n'est lancée
-sur la machine sans l'accord de l'utilisateur.
+Each step is checked with `./test/run.sh` and `./tools/check_flash.sh`. No extraction is started
+on the machine without the agreement of the user.
