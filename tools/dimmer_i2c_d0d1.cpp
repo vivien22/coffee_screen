@@ -1,9 +1,8 @@
-// dimmer_i2c_d0d1 (flash the machine again afterwards: pio run -t upload): the pump dimmer (DimmerLink) left on D0 (yellow, TX / SDA) and D1 (blue, RX / SCL): switch from UART
-// to I2C, then a SOFTWARE I2C on the same wires (the hardware one of these pins has SDA on D1 and SCL on D0: the wrong way round).
+// dimmer_i2c_d0d1 (flash the machine again afterwards: pio run -t upload): the pump dimmer (DimmerLink) in I2C on D1 (yellow,
+// TX / SDA) and D0 (blue, RX / SCL).
+// A SOFTWARE I2C (the roles of the pins are those of their hardware I2C, SCI2, not used here).
 // Open drain only (a line is pulled to 0 or released, never driven to 1), pull-ups of the R4 on (weak: 10 k to 5 V are advised), about
 // 15 kHz. The heater (D5) and the valve (A3) are always off, the pump SSR (D4) is on during S only. Commands (USB serial, 115200):
-//   U  the frequency is asked in UART (Serial1); after a good answer 02 5B is sent ONCE (the module keeps the mode), the UART is
-//      closed at once, then the I2C check
 //   I  the I2C check alone, read only: lines, scan, registers (each read twice: a read answers the register asked the time before)
 //   S  pump ON 60 s at most at 100 %, valve closed, the frequency read once a second (each read = 4 short transactions). Not started
 //      unless the module is ready, at 45 to 65 Hz, and confirms 100 %. The SSR goes off at the 3rd bad read in a row, or at ANY
@@ -20,8 +19,8 @@ static const uint8_t PIN_PUMP_SSR = 4;
 static const uint32_t RUN_MS = 60000UL;
 static const uint8_t ADDRESS = 0x50;
 static uint16_t recoveries = 0;
-static const uint16_t SDA_MASK = 1u << 1;   // D0 = P301
-static const uint16_t SCL_MASK = 1u << 2;   // D1 = P302
+static const uint16_t SDA_MASK = 1u << 2;   // D1 = P302
+static const uint16_t SCL_MASK = 1u << 1;   // D0 = P301
 static const uint32_t HALF_US = 30;
 static bool stuck = false;                  // SCL did not come back to 1 (no pull-up, or held by the module)
 
@@ -412,7 +411,7 @@ static void pump(uint32_t periodMs, uint8_t maxBad) {
 
 static void checkI2c() {
   i2cBegin();
-  Serial.print(F("I2C on D0 (SDA) / D1 (SCL), read only. Lines with the pull-ups of the R4: SDA "));
+  Serial.print(F("I2C on D1 (SDA) / D0 (SCL), read only. Lines with the pull-ups of the R4: SDA "));
   Serial.print(isHigh(SDA_MASK));
   Serial.print(F(", SCL "));
   Serial.println(isHigh(SCL_MASK));
@@ -463,49 +462,6 @@ static void checkI2c() {
   Serial.println(F("/20 reads"));
 }
 
-static void switchToI2c() {
-  Serial.println(F("U: UART TO I2C ON D0 / D1, PUMP OFF"));
-  Serial1.begin(115200);
-  pause(300);
-  bool answered = false;
-  for (uint8_t attempt = 0; attempt < 5 && !answered; attempt++) {
-    static const uint8_t FREQUENCY[] = {0x02, 0x52};
-    while (Serial1.available()) Serial1.read();
-    Serial1.write(FREQUENCY, sizeof FREQUENCY);
-    uint8_t got[2] = {0xFF, 0xFF};
-    uint8_t count = 0;
-    const uint32_t start = millis();
-    while (millis() - start < 150) {
-      if (Serial1.available()) {
-        const uint8_t b = Serial1.read();
-        if (count < 2) got[count] = b;
-        count++;
-      }
-    }
-    answered = count == 2 && got[0] == 0 && got[1] >= 45 && got[1] <= 65;
-    Serial.print(F("  02 52: "));
-    Serial.print(count);
-    Serial.print(F(" bytes, frequency "));
-    Serial.println(answered ? (int)got[1] : -1);
-    pause(300);
-  }
-  if (!answered) {
-    Serial1.end();
-    pinMode(0, INPUT_PULLUP);
-    pinMode(1, INPUT_PULLUP);
-    Serial.println(F("END: no good UART answer, 02 5B NOT sent (already in I2C? try I)"));
-    return;
-  }
-  static const uint8_t SWITCH_I2C[] = {0x02, 0x5B};
-  Serial1.write(SWITCH_I2C, sizeof SWITCH_I2C);
-  Serial1.flush();
-  delay(2);
-  Serial1.end();
-  i2cBegin();   // D1 is no longer driven: the lines are the open-drain I2C of the module
-  Serial.println(F("  02 5B sent once, UART closed"));
-  pause(1000);
-  checkI2c();
-}
 
 void setup() {
   const uint8_t outputs[] = {4, 5, A3};   // pump SSR, heater, valve: off
@@ -526,7 +482,6 @@ void loop() {
   WDT.refresh();
   if (Serial.available()) {
     switch (Serial.read()) {
-      case 'U': switchToI2c(); break;
       case 'I': checkI2c(); break;
       case 'S': pump(1000, 3); break;
       case 'F': pump(50, 10); break;
@@ -536,6 +491,6 @@ void loop() {
   }
   if (millis() - last >= 3000) {
     last = millis();
-    Serial.println(F("idle, all off, nothing sent (U: UART to I2C then check, I: I2C check, S: PUMP 60 s + 1 read/s, F: PUMP 60 s + 20 reads/s, R: PUMP 60 s, level 50-100 % every 50 ms)"));
+    Serial.println(F("idle, all off, nothing sent (I: I2C check, S: PUMP 60 s + 1 read/s, F: PUMP 60 s + 20 reads/s, R: PUMP 60 s, level 50-100 % every 50 ms)"));
   }
 }

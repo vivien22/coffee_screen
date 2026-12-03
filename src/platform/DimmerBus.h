@@ -1,6 +1,6 @@
 /*
-  DimmerBus: the I2C bus of the pump dimmer, a SOFTWARE I2C on D0 (SDA, yellow wire) and D1 (SCL, blue wire). The hardware I2C of these
-  two pins has SDA on D1 and SCL on D0, the wrong way round. Board specific (DimmerBusRenesas.cpp); the host tests have their own
+  DimmerBus: the I2C bus of the pump dimmer, a SOFTWARE I2C on D1 (SDA, yellow wire) and D0 (SCL, blue wire). These are the roles of the
+  hardware I2C of the two pins (SCI2), not used yet. Board specific (DimmerBusRenesas.cpp); the host tests have their own
   (test/stubs/ArduinoStubs.cpp).
 
   Open drain: a line is pulled to 0 or released, never driven to 1. The internal pull-ups of the R4 are on; 4.7 to 10 k to 5 V on both

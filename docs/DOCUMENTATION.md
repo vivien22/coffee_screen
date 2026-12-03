@@ -645,7 +645,7 @@ before the target and learns the delay itself, see [The stop before the target](
 | 3-way valve relay | A3 |
 | Flow sensor In | A1 |
 | Flow sensor Out | A2 |
-| Pump dimmer (DimmerLink, I2C) | D0 = SDA, D1 = SCL (software I2C, see below) |
+| Pump dimmer (DimmerLink, I2C) | D1 = SDA, D0 = SCL (software I2C, see below) |
 
 The TFT and the MAX31865 share the hardware SPI (SCK D13, MOSI D11, MISO D12), each with its own chip select.
 The pins are defined in `src/Config.h`.
@@ -681,12 +681,12 @@ the vibration pump (Olab Silent Green K09541, 38 W) by phase angle, 0 to 100 %. 
   off and dimmer at 50 %, the pump stays silent; SSR on, it runs at 50 % then 80 %; SSR off, it stops at once.
 - OUT is the phase cut by the triac; the other terminal of the pump goes straight to the mains N.
 
-**Low-voltage side** (the colours of the author's build): I2C, address 0x50, on D0 / D1:
+**Low-voltage side** (the colours of the author's build): I2C, address 0x50, on D0 / D1 (since 2026-12-03):
 
 | Wire of the module | Role | Nano R4 |
 |---|---|---|
-| yellow (TX / SDA) | SDA | **D0** |
-| blue (RX / SCL) | SCL | **D1** |
+| yellow (TX / SDA) | SDA | **D1** |
+| blue (RX / SCL) | SCL | **D0** |
 | VCC | power | **5 V** |
 | GND | ground | GND (common with the Nano) |
 
@@ -695,8 +695,8 @@ the vibration pump (Olab Silent Green K09541, 38 W) by phase angle, 0 to 100 %. 
   valve closed, pump at 100 % and one frame a second, after 12 s; the same test without any frame held 60 s. In I2C, on the same
   wires, with no snubber and no external pull-up: 60 s with one read a second, then 60 s with 20 reads a second (1200 / 1200 good).
   The cause (the module firmware, or noise on the UART) is not known; the I2C avoids it.
-- **A software I2C** (`src/platform/DimmerBus.h`, `DimmerBusRenesas.cpp`): the hardware I2C of D0 / D1 has SDA on D1 and SCL on D0,
-  the wrong way round for this wiring. Open drain (a line is pulled to 0 or released), about 15 kHz (the timing of the tests), one
+- **A software I2C** (`src/platform/DimmerBus.h`, `DimmerBusRenesas.cpp`): the pins have the roles of their hardware I2C (SCI2: SDA on D1, SCL on D0),
+  which is not tried yet; the wires were the other way round until 2026-12-03, and the tests above were made so. Open drain (a line is pulled to 0 or released), about 15 kHz (the timing of the tests), one
   transaction of 1 to 2 ms per pass of the loop. A SDA held at 0 is freed (9 clocks, a stop) and counted.
 - **Pull-ups:** the internal ones of the R4 were enough in the tests. **4.7 to 10 kΩ from SDA and from SCL to 5 V are advised** (the
   module has no pull-up of its own on SCL in I2C). Not 3.3 V: the I/O of the R4 are 5 V.
@@ -705,9 +705,9 @@ the vibration pump (Olab Silent Green K09541, 38 W) by phase angle, 0 to 100 %. 
   (0 to 100 %, written in one transaction: register then value; 50 reads back 49), 0x11 curve (0 linear), 0x20 mains frequency, 0x23
   calibration (1 done).
 - **The mode is kept** in the EEPROM of the module, also after a power cut. It ships in UART (115200 8N1, frames `02` + code: `02 52`
-  frequency, `02 53 00 L` level, `02 58` reset); `02 5B` switches it to I2C, register 0x01 = 0x03 back to UART.
-  `tools/dimmer_i2c_d0d1.cpp` (`pio run -e dimmer_i2c_d0d1 -t upload`, then a letter on the serial monitor): `U` switches a module in
-  UART to I2C (only after a good UART answer), `I` checks it (read only), `S` and `F` run the pump 60 s (valve closed) with 1 or 20
+  frequency, `02 53 00 L` level, `02 58` reset); `02 5B` switches it to I2C, register 0x01 = 0x03 back to UART (`Serial1` needs the TX of the module on D0, so the UART needs the wires the other way round).
+  `tools/dimmer_i2c_d0d1.cpp` (`pio run -e dimmer_i2c_d0d1 -t upload`, then a letter on the serial monitor): `I` checks it (read only), `S`
+  and `F` run the pump 60 s (valve closed) with 1 or 20
   reads a second, `R` with the level changed every 50 ms between 50 and 100 % (tested 2026-11-29: 1199 writes, 5 not
   acknowledged, never 2 in a row, no hang), all with an automatic stop. Flash the machine again afterwards.
 - **The labels are confusing:** the wire first taken for the RX of the module is its TX (= SDA). A module without its 5 V pulls its

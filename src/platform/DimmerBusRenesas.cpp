@@ -4,8 +4,9 @@
 #include <Arduino.h>
 
 static const uint8_t ADDRESS = 0x50;
-static const uint16_t SDA_MASK = 1u << 1;   // D0 = P301
-static const uint16_t SCL_MASK = 1u << 2;   // D1 = P302
+// The same pin roles as the hardware I2C of these pins (SCI2), so that it can be tried without touching the wires
+static const uint16_t SDA_MASK = 1u << 2;   // D1 = P302
+static const uint16_t SCL_MASK = 1u << 1;   // D0 = P301
 static const uint32_t HALF_US = 30;         // half a clock period
 static const uint32_t STUCK_US = 3000;      // SCL released and still at 0 after this: the transaction is given up
 

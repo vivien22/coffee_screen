@@ -1,6 +1,6 @@
 /*
-  PumpDimmer: the dimmer of the pump, a RobotDyn DimmerLink in I2C mode (address 0x50) on the bus of platform/DimmerBus.h (D0 = SDA,
-  D1 = SCL). See "The pump dimmer" in docs/DOCUMENTATION.md. I2C and not UART: in UART the module hung when it was asked something
+  PumpDimmer: the dimmer of the pump, a RobotDyn DimmerLink in I2C mode (address 0x50) on the bus of platform/DimmerBus.h (D1 = SDA,
+  D0 = SCL). See "The pump dimmer" in docs/DOCUMENTATION.md. I2C and not UART: in UART the module hung when it was asked something
   while the pump ran (2026-11-29, after 12 s at one frame a second); in I2C it held 60 s at 20 register reads a second.
 
   The pump SSR is AFTER the dimmer (between its OUT and the pump): the SSR says whether the pump runs, the dimmer at which power. The

@@ -16,7 +16,7 @@ CJMCU-111 encoder, MAX31865 + PT100, PID heater, pump and 3-way valve relays, tw
 - What is board specific lives in `src/platform/`: `Platform.h` / `PlatformRenesas.cpp` (the external interrupts of the flow pulses, the
   watchdog `WATCHDOG_MS`). `src/platform/nano_r4/wiring_private.h` is an empty stand-in that Adafruit_GC9A01A needs. Keep the board
   specific code in that folder.
-- The shared pins: pump SSR D4 (after the dimmer, which is in I2C on D0 SDA / D1 SCL), valve A3, flow In A1, flow Out A2 (A1 = channel 6, A2 = channel 7; D2 / D3 = channels 0 / 1; keep A4 and A5
+- The shared pins: pump SSR D4 (after the dimmer, which is in I2C on D1 SDA / D0 SCL), valve A3, flow In A1, flow Out A2 (A1 = channel 6, A2 = channel 7; D2 / D3 = channels 0 / 1; keep A4 and A5
   free; A0 unused). A GPIO gives 8 mA at most.
 - Kept from the R3 time because they work (they can be simplified, nothing requires it): every text is drawn by `putText()` (do not
   call `tft.print()` / `setFont` / `setCursor`), the icons are stored compressed, `F()` and `pgm_read_*` (no-ops on the R4, the tests
@@ -167,14 +167,14 @@ CJMCU-111 encoder, MAX31865 + PT100, PID heater, pump and 3-way valve relays, tw
   machine, nothing is saved across a reboot.
 
 ## The machine (what the code cannot tell)
-- Pump dimmer (2026-11-29): RobotDyn DimmerLink in I2C (0x50) through a SOFTWARE I2C on D0 = SDA (yellow) / D1 = SCL (blue),
-  `src/platform/DimmerBus*` (the hardware I2C of these pins is the other way round), VCC 5 V. In UART it hung when asked something
+- Pump dimmer (2026-11-29): RobotDyn DimmerLink in I2C (0x50) through a SOFTWARE I2C on D1 = SDA (yellow) / D0 = SCL (blue),
+  `src/platform/DimmerBus*` (wires swapped on 2026-12-03 to the roles of the hardware I2C SCI2, which is not tried yet), VCC 5 V. In UART it hung when asked something
   while the pump ran (S test: 12 s; N test without frames: 60 s held); in I2C it held 60 s at 1 and at 20 reads/s. Powered up without
   the mains on its L / N it answers 0 Hz until a reset (register 0x01 = 1): no relay before its L, the pump SSR is between OUT and the
   pump. `drivers/PumpDimmer`: ONE bus transaction per pass, reads twice (a read answers the register asked before), level written then
   read back, frequency / level checked every second, SILENT after 3 s and 3 failures = pump stopped, extraction error END_DIMMER. The
   letter `d` of the serial console prints its state. Levels: set per phase in `docs/profiles/*.json` (the only place; run `tools/profile_to_header.py` after a change),
-  100 % otherwise, the flow limit in RUNNING. Tool `tools/dimmer_i2c_d0d1.cpp` (U, I, S, F, R). Docs: "The pump dimmer" in
+  100 % otherwise, the flow limit in RUNNING. Tool `tools/dimmer_i2c_d0d1.cpp` (I, S, F, R). Docs: "The pump dimmer" in
   docs/DOCUMENTATION.md; test `test/test_pump_dimmer.cpp` (the stub module of ArduinoStubs.cpp).
 - Ascaso Steel Uno Pro. The PT100 is screwed on the OUTSIDE of the boiler body (thermal paste), not in the water:
   the boiler answers with a delay of 10 s or more, which matters for the PID and the feedforward, and pre-infusion
