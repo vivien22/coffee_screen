@@ -22,6 +22,9 @@
 // A3, the valve relay, a plain output).
 #define PIN_FLOW_IN       A1
 #define PIN_FLOW_OUT      A2
+// Pressure transducer (G1/4, 5 V, 0.5 to 4.5 V for 0 to 1.2 MPa): the pin is only reserved, nothing reads it yet. A7 is a free
+// analog input without an external interrupt.
+#define PIN_PRESSURE      A7
 // D1 (SDA) and D0 (SCL): the hardware I2C of the pump dimmer (DimmerLink, see platform/DimmerBus.h, drivers/PumpDimmer.h and "The pump dimmer" in
 // docs/DOCUMENTATION.md); the pump SSR (PIN_PUMP_RELAY) is after it, between its OUT and the pump
 
