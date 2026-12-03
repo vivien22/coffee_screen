@@ -645,7 +645,7 @@ before the target and learns the delay itself, see [The stop before the target](
 | 3-way valve relay | A3 |
 | Flow sensor In | A1 |
 | Flow sensor Out | A2 |
-| Pump dimmer (DimmerLink, I2C) | D1 = SDA, D0 = SCL (software I2C, see below) |
+| Pump dimmer (DimmerLink, I2C) | D1 = SDA, D0 = SCL (hardware I2C, 10 kΩ pull-ups to 5 V, see below) |
 
 The TFT and the MAX31865 share the hardware SPI (SCK D13, MOSI D11, MISO D12), each with its own chip select.
 The pins are defined in `src/Config.h`.
@@ -654,7 +654,7 @@ The pins are defined in `src/Config.h`.
 is why the flow sensors are on A1 (In) and A2 (Out): A1 and A2 are interrupt channels 6 and 7 of the R4 (checked in the pin table
 of its core); the valve relay is on A3 (a plain output) and A0 is not used. The encoder (D2, D3) is on channels 0 and 1; keep A4
 free (it shares channel 1 with D3) and A5 (channel 2, shared with A3) as interrupt pins. D0 / D1 are the I2C bus of the pump dimmer (a
-software I2C); the USB serial of the R4 is separate, so the dimmer does not disturb the upload or the journal.
+hardware I2C of SCI2); the USB serial of the R4 is separate, so the dimmer does not disturb the upload or the journal.
 A GPIO of the R4 gives 8 mA at most: check the current of the display backlight (D9) and of the relay inputs, and use a
 transistor if they need more. (The Nano R3 version, with the same wiring, is on the `r3` branch.)
 
@@ -695,11 +695,15 @@ the vibration pump (Olab Silent Green K09541, 38 W) by phase angle, 0 to 100 %. 
   valve closed, pump at 100 % and one frame a second, after 12 s; the same test without any frame held 60 s. In I2C, on the same
   wires, with no snubber and no external pull-up: 60 s with one read a second, then 60 s with 20 reads a second (1200 / 1200 good).
   The cause (the module firmware, or noise on the UART) is not known; the I2C avoids it.
-- **A software I2C** (`src/platform/DimmerBus.h`, `DimmerBusRenesas.cpp`): the pins have the roles of their hardware I2C (SCI2: SDA on D1, SCL on D0),
-  which is not tried yet; the wires were the other way round until 2026-12-03, and the tests above were made so. Open drain (a line is pulled to 0 or released), about 15 kHz (the timing of the tests), one
-  transaction of 1 to 2 ms per pass of the loop. A SDA held at 0 is freed (9 clocks, a stop) and counted.
-- **Pull-ups:** the internal ones of the R4 were enough in the tests. **4.7 to 10 kΩ from SDA and from SCL to 5 V are advised** (the
-  module has no pull-up of its own on SCL in I2C). Not 3.3 V: the I/O of the R4 are 5 V.
+- **The hardware I2C of SCI2** (`src/platform/DimmerBus.h`, `DimmerBusRenesas.cpp`; since 2026-12-03, a software I2C before: the
+  tests above were made with it, and with the wires the other way round). 100 kHz through the `Wire` class of the core
+  (`TwoWire(0, 1)`: SCL = D0, SDA = D1), about 0.3 ms a transaction, one per pass of the loop. The core leaves these pins push-pull
+  (wrong values read): the firmware sets them open drain after `begin()`. A transaction not over after 5 ms is given up and the bus
+  opened again; a SDA held at 0 is freed (9 clocks, a stop) and counted. Tried with `tools/dimmer_i2c_hw.cpp` (`pio run -e
+  dimmer_i2c_hw -t upload`): 3000 reads without a failure, levels read back with the mains on; **not yet tested with the pump
+  running**.
+- **Pull-ups are needed:** 10 kΩ from SDA and from SCL to 5 V (tested). The internal ones of the R4 do not hold the lines in this
+  mode, and the module has no pull-up of its own on SCL in I2C. Not 3.3 V: the I/O of the R4 are 5 V.
 - **Its reads answer the register asked by the PREVIOUS read:** write the register address and read twice, keep the second value.
   Registers: 0x00 status (bit 0 ready), 0x01 command (1 reset, 2 recalibrate, 3 back to UART), 0x02 error, 0x03 version, 0x10 level
   (0 to 100 %, written in one transaction: register then value; 50 reads back 49), 0x11 curve (0 linear), 0x20 mains frequency, 0x23

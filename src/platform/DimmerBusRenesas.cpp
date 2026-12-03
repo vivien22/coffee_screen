@@ -2,139 +2,95 @@
 
 #include "DimmerBus.h"
 #include <Arduino.h>
+#include <Wire.h>
 
 static const uint8_t ADDRESS = 0x50;
-// The same pin roles as the hardware I2C of these pins (SCI2), so that it can be tried without touching the wires
-static const uint16_t SDA_MASK = 1u << 2;   // D1 = P302
 static const uint16_t SCL_MASK = 1u << 1;   // D0 = P301
-static const uint32_t HALF_US = 30;         // half a clock period
-static const uint32_t STUCK_US = 3000;      // SCL released and still at 0 after this: the transaction is given up
+static const uint16_t SDA_MASK = 1u << 2;   // D1 = P302
+static const uint32_t TIMEOUT_US = 5000;    // a transaction takes about 0.3 ms: not over after this, it is given up
+static const uint32_t HALF_US = 30;         // half a clock period of the recovery, made by hand
 
-static bool stuck = false;
+static TwoWire bus(0, 1);                   // SCL = D0, SDA = D1: the simple I2C of SCI2
 static uint16_t recoveries = 0;
 
-static void low(uint16_t mask) { R_PORT3->PDR |= mask; }                 // output, and an output of these pins is a 0
-static void release(uint16_t mask) { R_PORT3->PDR &= (uint16_t)~mask; }  // input with its pull-up
 static bool isHigh(uint16_t mask) { return R_PORT3->PIDR & mask; }
 static void half() { delayMicroseconds(HALF_US); }
 
-void dimmerBusBegin() {
-  pinMode(0, INPUT_PULLUP);
-  pinMode(1, INPUT_PULLUP);
-  R_PORT3->PODR &= (uint16_t)~(SDA_MASK | SCL_MASK);
+// A line by hand, the peripheral closed: pulled to 0, or released with its pull-up
+static void low(uint8_t pin) {
+  digitalWrite(pin, LOW);
+  pinMode(pin, OUTPUT);
+  half();
 }
+
+static void release(uint8_t pin) {
+  pinMode(pin, INPUT_PULLUP);
+  half();
+}
+
+// Opens the peripheral (100 kHz). Also used to start again after a transaction that failed.
+static void openBus() {
+  bus.begin();
+  bus.setClock(100000);   // NEEDED (it closes and opens the peripheral again): without it every transaction failed
+  bus.setWireTimeout(TIMEOUT_US);
+
+  // The core leaves the pins of an SCI I2C as push-pull outputs: the R4 and the module would drive the lines against each other
+  // (wrong values read, 2026-12-03). Open drain is set here. The internal pull-ups do not hold the lines then: external ones are
+  // needed (10 k to 5 V).
+  const uint32_t config = IOPORT_CFG_PERIPHERAL_PIN | IOPORT_PERIPHERAL_SCI0_2_4_6_8 | IOPORT_CFG_PULLUP_ENABLE
+                          | IOPORT_CFG_NMOS_ENABLE;
+  R_IOPORT_PinCfg(&g_ioport_ctrl, BSP_IO_PORT_03_PIN_01, config);
+  R_IOPORT_PinCfg(&g_ioport_ctrl, BSP_IO_PORT_03_PIN_02, config);
+}
+
+// The module holds SDA (a clock lost in the middle of a byte): clocks until it lets it go, then a stop
+static void freeBus() {
+  recoveries++;
+  bus.end();
+  release(1);
+  for (uint8_t i = 0; i < 9 && !isHigh(SDA_MASK); i++) {
+    low(0);
+    release(0);
+  }
+  low(0);
+  low(1);
+  release(0);
+  release(1);
+  openBus();
+}
+
+// False if a line stays at 0 (module without its 5 V, no pull-up): nothing is sent then, it would only wait for the timeout
+static bool busIsFree() {
+  if (!isHigh(SDA_MASK)) {
+    freeBus();
+  }
+  return isHigh(SDA_MASK) && isHigh(SCL_MASK);
+}
+
+void dimmerBusBegin() { openBus(); }
 
 uint16_t dimmerBusRecoveries() { return recoveries; }
 
-// SCL released, then waits for it to be at 1 (the module may hold it)
-static void clockUp() {
-  release(SCL_MASK);
-  if (stuck) {
-    return;   // this transaction has already failed: no more waiting
-  }
-  const uint32_t start = micros();
-  while (!isHigh(SCL_MASK)) {
-    if (micros() - start > STUCK_US) {
-      stuck = true;
-      return;
-    }
-  }
-  half();
-}
-
-static void startCondition() {
-  stuck = false;
-  release(SDA_MASK);
-  release(SCL_MASK);
-  half();
-  if (!isHigh(SDA_MASK)) {
-    // The module holds SDA (a clock lost in the middle of a byte): clocks until it lets it go, then a stop
-    recoveries++;
-    for (uint8_t i = 0; i < 9 && !isHigh(SDA_MASK) && !stuck; i++) {
-      low(SCL_MASK);
-      half();
-      clockUp();
-    }
-    low(SCL_MASK);
-    half();
-    low(SDA_MASK);
-    half();
-    clockUp();
-    release(SDA_MASK);
-    half();
-  }
-  clockUp();
-  low(SDA_MASK);
-  half();
-  low(SCL_MASK);
-  half();
-}
-
-// Both lines are free afterwards, whatever happened
-static void stopCondition() {
-  low(SDA_MASK);
-  half();
-  clockUp();
-  release(SDA_MASK);
-  half();
-}
-
-// True if the byte was acknowledged
-static bool writeByte(uint8_t value) {
-  for (uint8_t i = 0; i < 8 && !stuck; i++) {
-    if (value & 0x80) {
-      release(SDA_MASK);
-    } else {
-      low(SDA_MASK);
-    }
-    value <<= 1;
-    half();
-    clockUp();
-    low(SCL_MASK);
-  }
-  release(SDA_MASK);
-  half();
-  clockUp();
-  const bool acknowledged = !isHigh(SDA_MASK);
-  low(SCL_MASK);
-  half();
-  return acknowledged && !stuck;
-}
-
-// One byte, not acknowledged (it is the last one)
-static uint8_t readByte() {
-  uint8_t value = 0;
-  release(SDA_MASK);
-  for (uint8_t i = 0; i < 8 && !stuck; i++) {
-    half();
-    clockUp();
-    value = (uint8_t)((value << 1) | (isHigh(SDA_MASK) ? 1 : 0));
-    low(SCL_MASK);
-  }
-  release(SDA_MASK);
-  half();
-  clockUp();
-  low(SCL_MASK);
-  half();
-  return value;
-}
-
 bool dimmerBusWrite(const uint8_t *data, uint8_t length) {
-  startCondition();
-  bool ok = !stuck && writeByte(ADDRESS << 1);
-  for (uint8_t i = 0; ok && i < length; i++) {
-    ok = writeByte(data[i]);
+  if (!busIsFree()) {
+    return false;
   }
-  stopCondition();
-  return ok && !stuck;
+  bus.beginTransmission(ADDRESS);
+  bus.write(data, length);
+  const bool ok = bus.endTransmission() == 0;
+  if (!ok) {
+    openBus();   // the peripheral may still be in the middle of the transaction that failed
+  }
+  return ok;
 }
 
 int dimmerBusRead() {
-  startCondition();
-  int value = -1;
-  if (!stuck && writeByte((ADDRESS << 1) | 1)) {
-    value = readByte();
+  if (!busIsFree()) {
+    return -1;
   }
-  stopCondition();
-  return stuck ? -1 : value;
+  if (bus.requestFrom(ADDRESS, (size_t)1) != 1) {
+    openBus();
+    return -1;
+  }
+  return bus.read();
 }

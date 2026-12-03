@@ -22,7 +22,7 @@
 // A3, the valve relay, a plain output).
 #define PIN_FLOW_IN       A1
 #define PIN_FLOW_OUT      A2
-// D1 (SDA) and D0 (SCL): the software I2C of the pump dimmer (DimmerLink, see platform/DimmerBus.h, drivers/PumpDimmer.h and "The pump dimmer" in
+// D1 (SDA) and D0 (SCL): the hardware I2C of the pump dimmer (DimmerLink, see platform/DimmerBus.h, drivers/PumpDimmer.h and "The pump dimmer" in
 // docs/DOCUMENTATION.md); the pump SSR (PIN_PUMP_RELAY) is after it, between its OUT and the pump
 
 // ---------- CJMCU-111 rotary encoder ----------

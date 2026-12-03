@@ -167,9 +167,10 @@ CJMCU-111 encoder, MAX31865 + PT100, PID heater, pump and 3-way valve relays, tw
   machine, nothing is saved across a reboot.
 
 ## The machine (what the code cannot tell)
-- Pump dimmer (2026-11-29): RobotDyn DimmerLink in I2C (0x50) through a SOFTWARE I2C on D1 = SDA (yellow) / D0 = SCL (blue),
-  `src/platform/DimmerBus*` (wires swapped on 2026-12-03 to the roles of the hardware I2C SCI2, which is not tried yet), VCC 5 V. In UART it hung when asked something
-  while the pump ran (S test: 12 s; N test without frames: 60 s held); in I2C it held 60 s at 1 and at 20 reads/s. Powered up without
+- Pump dimmer (2026-11-29): RobotDyn DimmerLink in I2C (0x50) through the HARDWARE I2C (SCI2, 100 kHz) on D1 = SDA (yellow) / D0 = SCL (blue),
+  `src/platform/DimmerBus*` (since 2026-12-03, asked by the user; open drain forced after `Wire` begin, external 10 k pull-ups
+  NEEDED; not yet tested with the pump running), VCC 5 V. In UART it hung when asked something
+  while the pump ran (S test: 12 s; N test without frames: 60 s held); in the earlier software I2C it held 60 s at 1 and at 20 reads/s. Powered up without
   the mains on its L / N it answers 0 Hz until a reset (register 0x01 = 1): no relay before its L, the pump SSR is between OUT and the
   pump. `drivers/PumpDimmer`: ONE bus transaction per pass, reads twice (a read answers the register asked before), level written then
   read back, frequency / level checked every second, SILENT after 3 s and 3 failures = pump stopped, extraction error END_DIMMER. The
