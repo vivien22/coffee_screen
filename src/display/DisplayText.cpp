@@ -28,25 +28,27 @@ static const uint8_t *glyphBitmap(const GFXfont *font) {
 }
 
 
-// The fonts are masks of 2 bits per pixel (see Fonts.h): the level of a pixel, 0 (background) to 3 (full color).
+// The fonts are masks of 4 bits per pixel (see Fonts.h): the level of a pixel, 0 (background) to 15 (full color).
+#define TEXT_LEVELS 16
+
 static uint8_t levelAt(const uint8_t *bits, uint16_t pixel) {
-  return (pgm_read_byte(&bits[pixel >> 2]) >> (6 - 2 * (pixel & 3))) & 3;
+  return (pgm_read_byte(&bits[pixel >> 1]) >> (4 - 4 * (pixel & 1))) & 15;
 }
 
-// The 4 colors of a text: COLOR_BG, then a third and two thirds of the way to the color of the text, then the color itself.
-// Computed when a text is drawn (3 channels, 2 levels): nothing is stored. The colors are RGB565, 5 bits of red, 6 of green and
-// 5 of blue: each channel is background + (text - background) * level / 3.
+// The 16 colors of a text: COLOR_BG, then 14 steps toward the color of the text, then the color itself. Computed when a text is
+// drawn: nothing is stored. The colors are RGB565, 5 bits of red, 6 of green and 5 of blue: each channel is
+// background + (text - background) * level / 15.
 static uint16_t blendChannel(uint8_t shift, uint8_t mask, uint16_t foreground, uint8_t level) {
   const int16_t background = (COLOR_BG >> shift) & mask;
   const int16_t text = (foreground >> shift) & mask;
-  return (uint16_t)(background + (text - background) * level / 3);
+  return (uint16_t)(background + (text - background) * level / (TEXT_LEVELS - 1));
 }
 
-static void makePalette(uint16_t foreground, uint16_t palette[4]) {
+static void makePalette(uint16_t foreground, uint16_t palette[TEXT_LEVELS]) {
   if (textBrightness != 255) {
     foreground = (dimChannel(11, 0x1F, foreground) << 11) | (dimChannel(5, 0x3F, foreground) << 5) | dimChannel(0, 0x1F, foreground);
   }
-  for (uint8_t level = 0; level < 4; level++) {
+  for (uint8_t level = 0; level < TEXT_LEVELS; level++) {
     palette[level] = (blendChannel(11, 0x1F, foreground, level) << 11) | (blendChannel(5, 0x3F, foreground, level) << 5) |
                      blendChannel(0, 0x1F, foreground, level);
   }
@@ -70,7 +72,7 @@ struct CellGlyph {
   int16_t shift;
 };
 
-// Draws a digit cell as a block of the zone height, in one burst: the glyph blended with the background (the 4 colors of the
+// Draws a digit cell as a block of the zone height, in one burst: the glyph blended with the background (the 16 colors of the
 // palette) and the background around it. The old character is replaced at once, without a moment where the place is blank (what a
 // erase followed by a print would show). The block is as wide as the cell of the character, and the glyph is centered in it: no
 // glyph goes beyond its cell (tools/generate_fonts.py cuts the 1 or 2 columns that would), so the blocks never overlap.
@@ -145,7 +147,7 @@ void putText(const GFXfont *font, int16_t x, int16_t baseline, uint16_t color, T
   }
   const int16_t width = right - left;
 
-  uint16_t palette[4];
+  uint16_t palette[TEXT_LEVELS];
   makePalette(color, palette);
   uint8_t levels[TEXT_MAX_WIDTH];
   uint16_t line[TEXT_MAX_WIDTH];
@@ -216,7 +218,7 @@ int16_t drawNumber(NumberField &field, const char *text, TextSize size, PhaseTag
   const int16_t shiftUp = rolling ? (int16_t)((uint32_t)zoneHeight * progress / DISPLAY_ROLL_DONE) : 0;
 
   // One block per digit, from left to right
-  uint16_t palette[4];
+  uint16_t palette[TEXT_LEVELS];
   makePalette(COLOR_TEXT, palette);
   int16_t xEnd = x;
   for (uint8_t i = 0; i < length; i++) {

@@ -1,6 +1,6 @@
 /*
   DisplayText: the text engine of the display. Every text of the screen is drawn by putText(), and every number by drawNumber(): the
-  glyphs of Fonts.h (masks of 2 bits per pixel, anti-aliased) blended with the background, sent as blocks that replace what was there.
+  glyphs of Fonts.h (masks of 4 bits per pixel, anti-aliased) blended with the background, sent as blocks that replace what was there.
   The brightness of the texts (setTextBrightness() in Display.h) dims them toward the background (the frames of a fade).
 
   Used by the files of the display only (Display.cpp, DisplayIcons.cpp): the rest of the firmware draws through Display.h.
@@ -11,7 +11,7 @@
 #include "Display.h"
 #include "Fonts.h"
 
-// ---------- Fonts (Poppins Bold, anti-aliased: 4 levels of opacity, see Fonts.h) ----------
+// ---------- Fonts (Poppins Bold, anti-aliased: 16 levels of opacity, see Fonts.h) ----------
 #define FONT_SMALL (&FontSmall)   // digits, small size
 #define FONT_LARGE (&FontLarge)   // digits, large size
 #define FONT_UNIT  (&FontUnit)    // units: C, ml/s, degree sign and heater dot (codes '0'..'6', see Fonts.h)

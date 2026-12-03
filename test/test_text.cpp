@@ -1,5 +1,5 @@
 // The texts of the screen (units, phase tags, "ERR", the mode letter, the heater dot) drawn by putText() of Display.cpp, in the
-// anti-aliased fonts of Fonts.h (4 levels of opacity): where the ink is, in which colors, that nothing goes out of the round screen,
+// anti-aliased fonts of Fonts.h (16 levels of opacity): where the ink is, in which colors, that nothing goes out of the round screen,
 // that the heater dot is erased completely. The strings of F() are in the "flash" of the stub (scrambled, only pgm_read_byte() reads
 // them back, as on the board): a code that reads such a string with *p draws garbage and fails too (that was the white artifacts on
 // the units and on the dot of the heater).
@@ -41,22 +41,23 @@ static int count(uint16_t color) {
   return n;
 }
 
-// The 4 colors of a text of color fg: the background, a third, two thirds, the color (the formula of makePalette() in Display.cpp)
+// The 16 colors of a text of color fg, from the background (0) to the color (15): the formula of makePalette() in DisplayText.cpp
 static uint16_t level(uint16_t fg, int level) {
   uint16_t color = 0;
   const int shifts[3] = {11, 5, 0}, masks[3] = {0x1F, 0x3F, 0x1F};
   for (int c = 0; c < 3; c++) {
     const int bg = (COLOR_BG >> shifts[c]) & masks[c], text = (fg >> shifts[c]) & masks[c];
-    color |= (uint16_t)((bg + (text - bg) * level / 3) << shifts[c]);
+    color |= (uint16_t)((bg + (text - bg) * level / 15) << shifts[c]);
   }
   return color;
 }
 
-// Every pixel of the screen is the background or one of the 3 other colors of the text (an anti-aliased glyph has nothing else)
+// Every pixel of the screen is the background or one of the 15 other colors of the text (an anti-aliased glyph has nothing else)
 static bool onlyColorsOf(uint16_t fg) {
   for (int i = 0; i < 240 * 240; i++) {
-    const uint16_t p = frameBuffer[i];
-    if (p != level(fg, 0) && p != level(fg, 1) && p != level(fg, 2) && p != level(fg, 3)) return false;
+    bool found = false;
+    for (int l = 0; l < 16 && !found; l++) found = frameBuffer[i] == level(fg, l);
+    if (!found) return false;
   }
   return true;
 }
@@ -103,7 +104,7 @@ int main() {
     const int tagX = tags[i].inVolume ? VOLUME_TAG_X : DURATION_TAG_X;
     Ink tag = inkIn(tagX - 2, baseline - 16, 240, baseline + 1);
     CHECK(tag.valid && tag.x0 >= tagX && tag.x1 - tag.x0 <= tags[i].maxWidth && tag.y1 - tag.y0 >= 14);
-    CHECK(count(COLOR_TAG) > 100);                        // the full color is there (4 levels, the heart of the strokes)
+    CHECK(count(COLOR_TAG) > 100);                        // the full color is there (the heart of the strokes)
     CHECK(insideTheRoundScreen());
   }
   beginDisplay(); drawFlowLimit(25, true);                // "LIMIT" (48 px in the old font)
