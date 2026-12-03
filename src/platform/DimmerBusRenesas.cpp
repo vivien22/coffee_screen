@@ -31,7 +31,6 @@ static void release(uint8_t pin) {
 // Opens the peripheral (100 kHz). Also used to start again after a transaction that failed.
 static void openBus() {
   bus.begin();
-  bus.setClock(100000);   // NEEDED (it closes and opens the peripheral again): without it every transaction failed
   bus.setWireTimeout(TIMEOUT_US);
 
   // The core leaves the pins of an SCI I2C as push-pull outputs: the R4 and the module would drive the lines against each other
