@@ -87,8 +87,8 @@ CJMCU-111 encoder, MAX31865 + PT100, PID heater, pump and 3-way valve relays, tw
   `tools/png_to_icon.ps1` (Windows PowerShell, the palette maps each color to a level 0..3, see its header), paste the
   result in `icons_raw.h` and run the script. `test_welcome` checks that the decoder draws the pictures exactly.
   Since 2026-11-24 `icons_raw.h` holds 4-bit pixels (levels 0..15, 15ths of the icon color): the thermometer, drop and clock were smoothed
-  from the old 4-level ones (contour rebuilt at 16 times the resolution); the steam and the welcome picture use only 0, 5, 10, 15 (and
-  `png_to_icon.ps1` writes that 4-bit format too). The token format is described in `tools/compress_icons.cpp` and read by `drawIcon()`.
+  from the old 4-level ones (contour rebuilt at 16 times the resolution); the steam and the welcome picture the same way on 2026-12-03
+  (`png_to_icon.ps1` still writes only the levels 0, 5, 10, 15: a new picture made with it has 4 levels). The token format is described in `tools/compress_icons.cpp` and read by `drawIcon()`.
 
 ## Git rules
 - Commit locally. **Push only when the user says "pousse".** An automatic "Stop hook feedback" about unpushed

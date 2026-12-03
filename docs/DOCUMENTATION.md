@@ -162,7 +162,7 @@ interrupted (a few hundred ms at most, one pass of the loop).
 ### Icons
 
 The thermometer, the drop and the clock are **16-level** masks (4 bits per pixel, `tools/icons_raw.h`, stored compressed in
-`IconsData.h`): their edges are as smooth as the text. The steam and the welcome picture keep their 4 levels.
+`IconsData.h`): their edges are as smooth as the text. So are the steam and the welcome picture.
 
 ---
 
