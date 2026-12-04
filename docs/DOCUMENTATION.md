@@ -168,15 +168,15 @@ The thermometer, the drop and the clock are **16-level** masks (4 bits per pixel
 
 ## 🎛 Using the machine
 
-| Action on the encoder | Effect |
+| Action | Effect |
 |---|---|
-| **Turn** | Changes the selected value (not while an extraction runs, except the temperature) |
-| **Short push** | Nothing. The start / stop button starts and stops the extraction |
-| **Double push** (two short pushes in 350 ms) | Validates the edited parameter and selects the next one |
-| **Long push** (800 ms) | Nothing: the steaming mode has its own switch |
+| **Turn** the encoder | Changes the selected value (not while an extraction runs, except the temperature) |
+| **Short push** of the select button | Nothing. The start / stop button starts and stops the extraction |
+| **Double push** of the select button (two short pushes in 350 ms) | Validates the edited parameter and selects the next one |
+| **Long push** of the select button (800 ms) | Nothing (it only wakes the machine in standby) |
 
-A short push is reported 350 ms after the release, because the machine waits to see whether a second push
-follows.
+The **select button** is a momentary button between **A5 and GND** (internal pull-up, no resistor). It does what the push of the
+encoder did before 2026-12-04; the push of the encoder is not used any more.
 
 ### Two modes
 
@@ -207,7 +207,7 @@ A second push button, between **A0 and GND** (no resistor: the internal pull-up 
 - **After a no-water error** it clears the error and starts nothing (the only way to clear it); **in standby** the first push only wakes the
   machine, like any action.
 - The push counts when the level has stayed 30 ms (`START_BUTTON_DEBOUNCE_MS`), once, however long it is held; a button held at
-  power-up does nothing. The encoder works as before.
+  power-up does nothing.
 
 ### Steaming mode
 
@@ -658,7 +658,8 @@ before the target and learns the delay itself, see [The stop before the target](
 
 | Function | Nano pin |
 |---|---|
-| Encoder (rotation and push button) | Ga D3, Gb D2 (interrupts): the CJMCU-111 signals the push on the same two lines Ga / Gb |
+| Select button (to GND) | A5 |
+| Encoder (rotation; its push is not used) | Ga D3, Gb D2 (interrupts): the CJMCU-111 signals the push on the same two lines Ga / Gb |
 | TFT chip select | D10 |
 | TFT data / command | D7 |
 | TFT reset | D8 |

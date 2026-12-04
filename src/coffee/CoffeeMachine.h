@@ -1,7 +1,7 @@
 /*
   CoffeeMachine: the application. It owns every module and connects them:
 
-      encoder ──> user actions ──> screen / extraction / settings / heater setpoint
+      encoder, buttons ──> user actions ──> screen / extraction / settings / heater setpoint
       temperature sensor ───────> heater controller (+ flow from the extraction)
       extraction, temperature, heater ──> screen
 
@@ -40,12 +40,13 @@ class CoffeeMachine {
 
   private:
     // User actions
-    void pollEncoder();
+    void pollEncoder();        // the turns of the encoder (its push is not used)
+    void pollSelectButton();   // the select button: double push = next parameter, long push = only wakes the machine
     void pollStartButton();    // the start / stop button (START_BUTTON): acts on the push, and on the long push
     void switchToManual(uint32_t now);   // the long push of the start button: the AUTO extraction becomes a MANUAL one
-    void handleStartButton();  // extraction running: the push of the encoder; nothing running: keep the settings, volume, start
+    void handleStartButton();  // extraction running: handleExtractionPush(); nothing running: keep the settings, volume, start
     void startExtraction(uint32_t pressTime);   // keep the settings and start the AUTO extraction
-    void handlePush(PushEvent pushEvent);   // the push events of the encoder: double (a short or a long push does nothing)
+    void handlePush(PushEvent pushEvent);   // the push events of the select button: double (a short or a long push does nothing)
     void handleExtractionPush();   // what the start / stop button does while an extraction runs: end it / start the flush / stop the flush
     void handleDoublePush();   // select the next parameter (volume, pre-infusion, wait, flush, temperature); ignored during
                                // the extraction, skips the flush if it is waiting or running
@@ -81,6 +82,10 @@ class CoffeeMachine {
 
     bool wasExtracting_;   // to show the final values of an extraction
     ExtractionState lastState_ = EXTRACTION_IDLE;   // state seen while the extraction was active (to know if a flush ended)
+    StartButton selectButton_{PIN_SELECT_BUTTON};
+    bool selectLong_ = false;           // the push of the select button that is going on is a long one
+    bool selectShortPending_ = false;   // a first short push was released at selectReleasedAt_
+    uint32_t selectReleasedAt_ = 0;
     SteamSwitch steamSwitch_{PIN_STEAM_SWITCH};
     bool steamAsked_ = false;          // the switch was closed and the steaming mode has not started yet
     bool steaming_ = false;           // steaming mode (see enterSteaming)

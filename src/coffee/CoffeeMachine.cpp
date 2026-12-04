@@ -1,4 +1,4 @@
-// CoffeeMachine.cpp: the main update() pass and the handlers of the user actions (encoder, start button, steam switch).
+// CoffeeMachine.cpp: the main update() pass and the handlers of the user actions (encoder, buttons, steam switch).
 
 #include "CoffeeMachine.h"
 #include "../Config.h"
@@ -46,6 +46,7 @@ void CoffeeMachine::begin() {
 
   screen_.finishWelcome();   // the rest of the time of the picture, then the icons are drawn in the dark
   encoder_.begin();
+  selectButton_.begin();
 #ifdef START_BUTTON
   startButton_.begin();   // a button that is held at power-up does nothing
 #endif
@@ -72,6 +73,7 @@ void CoffeeMachine::update() {
   // Done before reading the clock: an action may start an extraction, whose start time
   // must not be later than "now".
   pollEncoder();
+  pollSelectButton();
   pollStartButton();
   pollSteamSwitch();
 
@@ -102,7 +104,7 @@ void CoffeeMachine::update() {
   temperature_.update(now);
 
 #if STANDBY_MINUTES > 0
-  // An extraction counts as activity (the encoder actions are counted in pollEncoder()).
+  // An extraction counts as activity (the user actions are counted where they are polled).
   if (extraction_.isActive()) {
     lastActivityAt_ = now;
     wakeUp();
@@ -283,18 +285,15 @@ void CoffeeMachine::showExtraction(uint32_t now) {
 // ------------------------------------------------------------
 // User actions
 
-// Reads the encoder and hands each event to its handler. While the machine is in standby, the first action
-// only wakes it up: it is not handled.
+// Reads the turns of the encoder (its push is not used: see pollSelectButton()). While the machine is in standby, the first
+// action only wakes it up: it is not handled.
 void CoffeeMachine::pollEncoder() {
   byte leftSteps = 0;
   byte rightSteps = 0;
-  PushEvent pushEvent = PUSH_NONE;
+  PushEvent pushEvent = PUSH_NONE;   // ignored
 
-  if (!encoder_.update(leftSteps, rightSteps, pushEvent)) {
+  if (!encoder_.update(leftSteps, rightSteps, pushEvent) || (leftSteps == 0 && rightSteps == 0)) {
     return;
-  }
-  if (pushEvent == PUSH_SHORT && leftSteps == 0 && rightSteps == 0) {
-    return;   // a short push alone does nothing: it does not even wake the machine up
   }
 
   lastActivityAt_ = millis();   // any action wakes the machine up...
@@ -307,12 +306,43 @@ void CoffeeMachine::pollEncoder() {
   if (delta != 0) {
     adjustActiveParameter(delta);
   }
-
-  // The encoder library emits at most one push classification per update call.
-  handlePush(pushEvent);
 }
 
-// What each push of the encoder does: only the double push does something, and not in the steaming mode
+// The select button, read on every pass. A double push is two short pushes released within DOUBLE_PUSH_MS; a short push alone
+// does nothing (it does not even wake the machine up), a long push only counts as an action.
+void CoffeeMachine::pollSelectButton() {
+  const uint32_t now = millis();
+  const ButtonEvent event = selectButton_.update(now);
+  PushEvent push = PUSH_NONE;
+
+  if (event == BUTTON_PUSH) {
+    selectLong_ = false;
+  } else if (event == BUTTON_LONG) {
+    selectLong_ = true;
+    selectShortPending_ = false;
+    push = PUSH_LONG;
+  } else if (event == BUTTON_RELEASE && !selectLong_) {
+    if (selectShortPending_ && (uint32_t)(now - selectReleasedAt_) < DOUBLE_PUSH_MS) {
+      selectShortPending_ = false;
+      push = PUSH_DOUBLE;
+    } else {
+      selectShortPending_ = true;
+      selectReleasedAt_ = now;
+    }
+  }
+  if (push == PUSH_NONE) {
+    return;
+  }
+
+  lastActivityAt_ = now;
+  if (standby_) {
+    wakeUp();   // the first action only wakes the machine
+    return;
+  }
+  handlePush(push);
+}
+
+// What each push of the select button does: only the double push does something, and not in the steaming mode
 // (the temperature is the only thing to set).
 void CoffeeMachine::handlePush(PushEvent pushEvent) {
   switch (pushEvent) {
@@ -461,7 +491,7 @@ void CoffeeMachine::handleExtractionPush() {
       extraction_.stop(EXTRACTION_FINISHED);
       break;
 
-    default:   // IDLE, FINISHED, ERROR: the encoder does not start an extraction (the start / stop button does)
+    default:   // IDLE, FINISHED, ERROR: nothing to do here, the extraction is started (the start / stop button does)
       break;
   }
 }

@@ -7,6 +7,7 @@ void StartButton::begin() {
   pinMode(pin_, INPUT_PULLUP);
   raw_ = down_ = (digitalRead(pin_) == LOW);   // a button that is held at power-up does nothing
   longGiven_ = true;                           // (nor its long push)
+  pushGiven_ = false;                          // (nor its release)
 }
 
 ButtonEvent StartButton::update(uint32_t now) {
@@ -20,7 +21,12 @@ ButtonEvent StartButton::update(uint32_t now) {
     if (down_) {
       downAt_ = now;
       longGiven_ = false;
+      pushGiven_ = true;
       return BUTTON_PUSH;
+    }
+    if (pushGiven_) {
+      pushGiven_ = false;
+      return BUTTON_RELEASE;
     }
   }
   if (down_ && !longGiven_ && (uint32_t)(now - downAt_) >= LONG_PUSH_MS) {

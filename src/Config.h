@@ -17,6 +17,9 @@
 #define PIN_VALVE_RELAY   A3
 #define PIN_MAX31865_CS   6
 #define PIN_START_BUTTON  A0    // the start / stop button of the extraction (see START_BUTTON below)
+// The select button (momentary, to GND, internal pull-up): it does what the push of the encoder did (double push = next
+// parameter; held LONG_PUSH_MS = only wakes the machine). The push of the encoder is not used any more. Polled: no interrupt.
+#define PIN_SELECT_BUTTON A5
 // Flow sensors: they need an external interrupt. On the Nano R4, A1 is external interrupt channel 6 and A2 channel 7 (A0 has
 // none; D2 / D3, the encoder, are channels 0 / 1; keep A4 free: it shares channel 1 with D3, and A5: it shares channel 2 with
 // A3, the valve relay, a plain output).
@@ -33,9 +36,8 @@
 // ---------- CJMCU-111 rotary encoder ----------
 #define ENCODER_STEP      1     // value change per detent
 #define LONG_PUSH_MS      800   // a push held this long (ms) is a long push (reported before the release):
-                                // MANUAL with the start button, nothing with the encoder
-#define DOUBLE_PUSH_MS    350   // max delay (ms) between two short pushes for a double push (0 = disabled)
-                                // a short push is reported once this delay has passed
+                                // MANUAL with the start button, nothing with the select button
+#define DOUBLE_PUSH_MS    350   // max delay (ms) between the releases of two short pushes for a double push
 
 // ---------- Start / stop button ----------
 // START_BUTTON: a push button between PIN_START_BUTTON and GND (the internal pull-up is used: no resistor) that only starts and

@@ -49,7 +49,7 @@ Built and used every day on an **Ascaso Steel Uno Pro**: it controls the boiler 
 
 ### Screen and controls
 - **A round 240 x 240 colour screen** (GC9A01) that only redraws what changed: no flicker, even while a value is edited.
-- **One rotary encoder with a push button**: turn to change the value shown in large digits, double push to go to the next
+- **One rotary encoder and a select button**: turn to change the value shown in large digits, double push the button to go to the next
   setting. A separate **start / stop button** brews and stops. There is no "save": the settings are stored in the
   EEPROM a moment (1.5 s) after they are set, never during an extraction.
 - **A welcome picture** at start-up and in standby.
@@ -73,7 +73,7 @@ No-water detection (the pump stops and the screen says so), maximum duration of 
 | You do | The machine does |
 |---|---|
 | Turn the knob | changes the setting shown in large digits (volume, pre-infusion, flow limit, wait, flush, temperature) |
-| Double push | validates it and selects the next one |
+| Double push the select button | validates it and selects the next one |
 | Press the start button | starts the extraction; during it, ends it, then starts / stops the flush; held 800 ms, switches the extraction to MANUAL; clears the "no water" error |
 | Close / open the steam switch | enters / leaves the steaming mode |
 
@@ -99,7 +99,7 @@ No-water detection (the pump stops and the screen says so), maximum duration of 
 |---|---|
 | **Board** | Arduino Nano **R4** (RA4M1). The Nano R3 version is on the [`r3` branch](https://github.com/vivien22/coffee_screen/tree/r3), no longer developed |
 | **Screen** | GC9A01 round display, 240 x 240 |
-| **Input** | CJMCU-111 rotary encoder with push button, and a push button to start / stop |
+| **Input** | CJMCU-111 rotary encoder, a select push button (A5) and a push button to start / stop |
 | **Temperature** | MAX31865 amplifier + PT100 probe |
 | **Water** | pump relay, 3-way valve relay, two flow sensors (In, and Out on the return of the OPV valve) |
 | **Heating** | boiler relay, driven by the PID |

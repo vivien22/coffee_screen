@@ -18,6 +18,9 @@ CJMCU-111 encoder, MAX31865 + PT100, PID heater, pump and 3-way valve relays, tw
   specific code in that folder.
 - The shared pins: pump SSR D4 (after the dimmer, which is in I2C on D1 SDA / D0 SCL), valve A3, flow In A1, flow Out A2 (A1 = channel 6, A2 = channel 7; D2 / D3 = channels 0 / 1; no interrupt on A4
   nor A5; start button A0; steam switch A6; A7 reserved for the pressure transducer, `PIN_PRESSURE`, not read yet). A GPIO gives 8 mA at most.
+- Select button on A5 to GND (asked by the user 2026-12-04): it replaces the push of the encoder, which is not used any more (double
+  push = next parameter, long push = only wakes the machine; `CoffeeMachine::pollSelectButton()`). Where older notes below say "push of
+  the encoder", read: the select button.
 - Kept from the R3 time because they work (they can be simplified, nothing requires it): every text is drawn by `putText()` (do not
   call `tft.print()` / `setFont` / `setCursor`), the icons are stored compressed, `F()` and `pgm_read_*` (no-ops on the R4, the tests
   rely on them), the journal of 50 entries of 16 bytes (since 2026-11-24, to make room for the flow curves).

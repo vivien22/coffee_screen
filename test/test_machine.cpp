@@ -320,6 +320,22 @@ static void startup(){
 // The start / stop button (START_BUTTON): starts and stops the extraction only
 static void pushButton(CoffeeMachine&m){ pins[PIN_START_BUTTON]=0; for(int i=0;i<5;i++){ t+=20; m.update(); } }      // pushed (the pin goes low)
 static void releaseButton(CoffeeMachine&m){ pins[PIN_START_BUTTON]=1; for(int i=0;i<5;i++){ t+=20; m.update(); } }
+static void selectFor(CoffeeMachine&m,int level,int ms){ pins[PIN_SELECT_BUTTON]=level; for(int i=0;i<ms/20;i++){ t+=20; m.update(); } }
+static void selectButton(){
+  memset(EEPROM.mem,0xFF,64); pins[PIN_START_BUTTON]=1; pins[PIN_SELECT_BUTTON]=0;   // held at power-up
+  CoffeeMachine m; t=1000; m.begin();
+  const ActiveParameter first=m.screen_.activeParameter();
+  selectFor(m,1,100); selectFor(m,0,100); selectFor(m,1,600);                       // its release does not count; one short push: nothing
+  CHECK(m.screen_.activeParameter()==first);
+  selectFor(m,0,100); selectFor(m,1,100); selectFor(m,0,100); selectFor(m,1,600);   // double push: the next parameter
+  const ActiveParameter second=m.screen_.activeParameter(); CHECK(second!=first);
+  selectFor(m,0,100); selectFor(m,1,600); selectFor(m,0,100); selectFor(m,1,600);   // two pushes too far apart
+  CHECK(m.screen_.activeParameter()==second);
+  selectFor(m,0,100); selectFor(m,1,100); selectFor(m,0,LONG_PUSH_MS+200); selectFor(m,1,100);   // a long push is not half a double one
+  CHECK(m.screen_.activeParameter()==second && !m.extraction_.isActive());
+  m.standby_=true; selectFor(m,0,100); selectFor(m,1,100); selectFor(m,0,100); selectFor(m,1,600);   // standby: only wakes
+  CHECK(!m.standby_ && m.screen_.activeParameter()==second);
+}
 static void startButton(){
   memset(EEPROM.mem,0xFF,64); SettingsStore st; st.load(); SAVE(st,preinfusion,0); SAVE(st,preinfusionWait,0); SAVE(st,flush,4);
   pins[PIN_START_BUTTON]=1;                                           // released
@@ -730,4 +746,4 @@ static void stopDelay(){
   { CoffeeMachine m2; t+=1000; m2.begin(); CHECK(m2.extraction_.stopDelaySeconds()==learned); }   // saved, given back at the start
   printf("stop delay: ok\n");
 }
-int main(){ SPI.hook=answer; probeAt(93.0); scenario(0); scenario(3); autoSave(); noWater(); temperatureError(); startup(); manualMode(); calibration(); startButton(); journal(); coldBoiler(); steaming(); steamTimeout(); steamSwitch(); flashOutsideExtraction(); stopDelay(); standby(); printf(fails?"%d FAIL\n":"ALL OK\n",fails); return fails!=0; }
+int main(){ selectButton(); SPI.hook=answer; probeAt(93.0); scenario(0); scenario(3); autoSave(); noWater(); temperatureError(); startup(); manualMode(); calibration(); startButton(); journal(); coldBoiler(); steaming(); steamTimeout(); steamSwitch(); flashOutsideExtraction(); stopDelay(); standby(); printf(fails?"%d FAIL\n":"ALL OK\n",fails); return fails!=0; }
