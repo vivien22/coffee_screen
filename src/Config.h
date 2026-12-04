@@ -95,7 +95,7 @@
 #define PREINFUSION_MAX_ML                50
 #define PREINFUSION_WAIT_MAX_SECONDS      9
 // The flush: water through the grouphead on a short push of the select button, for the time of the setting.
-#define FLUSH_MIN_SECONDS                 3
+#define FLUSH_MIN_SECONDS                 1
 #define FLUSH_MAX_SECONDS                 10
 #define DEFAULT_FLUSH_SECONDS             5
 // The warm up of the cup (long push of the select button): this much water (In - Out, ml) into the cup.

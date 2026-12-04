@@ -190,7 +190,7 @@ The mode is shown by the letter in the drop: **A** (AUTO) or **M** (MANUAL). The
 4. **Warm**: water of the cup warming (ml, 30 to 100, 60 by default); in the cycle it comes right after the pre-infusion,
    before the flow limit
 5. **Wait**: soak time after the pre-infusion (s, 0 = no wait)
-6. **Flush**: duration of the grouphead rinse (s, 3 to 10, 5 by default)
+6. **Flush**: duration of the grouphead rinse (s, 1 to 10, 5 by default)
 7. **Temperature**: water setpoint (°C, up to `TEMPERATURE_MAX` = 150: the steaming temperature, 140-145 °C, can be set by hand)
 
 **MANUAL**: the pump runs until you push the start button again. Nothing to set. The volume shown is simply
@@ -815,7 +815,7 @@ Every pin, limit, timing and tuning constant is in `src/Config.h`, with comments
 | `DEFAULT_STEAMING_TEMPERATURE` / `STEAM_SETPOINT_SHOW_MS` | 135 / 2000 | Steaming mode: SteamingTemp, °C, and how long the setpoint is shown after a turn (ms) |
 | `TEMPERATURE_OFFSET` | 5 | The probe is hotter than the water at the grouphead of this machine, °C |
 | `volumetric` target of `current_auto.json` | 40 | Default target volume, ml (`VOLUME_MAX` 99) |
-| pre-infusion and wait of `current_auto.json` / `DEFAULT_FLUSH_SECONDS` | 10 / 5 / 5 | AUTO defaults (`WAIT` up to 9 s; `FLUSH` 3 to 10 s, `FLUSH_MIN_SECONDS` / `FLUSH_MAX_SECONDS`) |
+| pre-infusion and wait of `current_auto.json` / `DEFAULT_FLUSH_SECONDS` | 10 / 5 / 5 | AUTO defaults (`WAIT` up to 9 s; `FLUSH` 1 to 10 s, `FLUSH_MIN_SECONDS` / `FLUSH_MAX_SECONDS`) |
 | `DEFAULT_WARM_ML` / `WARM_MIN_ML` / `WARM_MAX_ML` | 60 / 30 / 100 | Water of the cup warming, ml |
 | `DEFAULT_LOSS_ML` / `LOSS_MAX_ML` | 50 / 200 | Water that does not end in the cup: the first value, and the limit of what CAL can set |
 | `CALIBRATION_GAIN` | 0.75 | How far a weighing moves the loss (1 = it replaces it) |

@@ -36,7 +36,7 @@ Built and used every day on an **Ascaso Steel Uno Pro**: it controls the boiler 
   stops that much earlier next time, so the cup lands on the target.
 - **Calibrate in one step.** Weigh the cup, type the weight: the machine corrects its estimate of the loss.
 - **Pre-infusion** by volume, with an optional **soak** time, then the extraction. Each step before it can be switched off by setting it to 0.
-- **Flush and cup warming** on demand: a push of the select button rinses the grouphead (3 to 10 s), a long push runs
+- **Flush and cup warming** on demand: a push of the select button rinses the grouphead (1 to 10 s), a long push runs
   60 ml (30 to 100) into the cup to warm it.
 - **MANUAL mode**: hold the start button 800 ms: the pump runs until the next push, the screen shows the volume and the time.
 
