@@ -27,15 +27,17 @@ int main() {
 
   // ---- far above the setpoint: a pulse, a rest, a pulse...
   { Rig r; r.begin(); CHECK(r.c.active() && r.c.pumpOn());
-    r.run(COOLDOWN_PULSE_MS - 100); CHECK(r.c.pumpOn());
-    r.run(200); CHECK(r.c.active() && !r.c.pumpOn());                       // the pulse is over: the rest
+    r.run(COOLDOWN_FIRST_PULSE_MS - 100); CHECK(r.c.pumpOn());              // the first pulse is the long one
+    r.run(200); CHECK(r.c.active() && !r.c.pumpOn());                       // it is over: the rest
     r.run(COOLDOWN_REST_MS - 200); CHECK(!r.c.pumpOn());
     r.run(200); CHECK(r.c.active() && r.c.pumpOn());                        // the second pulse
-    CHECK(r.c.waterMl() > 14.0f && r.c.waterMl() < 16.5f); }                // one pulse of 3 s at 5 ml/s
+    CHECK(r.c.waterMl() > 49.0f && r.c.waterMl() < 51.5f);                  // the first pulse: 10 s at 5 ml/s
+    r.run(COOLDOWN_PULSE_MS - 400); CHECK(r.c.pumpOn());                    // the next ones are the short ones
+    r.run(600); CHECK(!r.c.pumpOn()); }
 
   // ---- the probe comes down during the rest: done, the pump is off
   { Rig r; r.begin();
-    r.run(COOLDOWN_PULSE_MS + 500); r.probe = SETPOINT + COOLDOWN_DONE_MARGIN + 0.1f; r.run(500);
+    r.run(COOLDOWN_FIRST_PULSE_MS + 500); r.probe = SETPOINT + COOLDOWN_DONE_MARGIN + 0.1f; r.run(500);
     CHECK(r.c.active());                                                    // a tenth too high: still going
     r.probe = SETPOINT + COOLDOWN_DONE_MARGIN; r.run(50);
     CHECK(!r.c.active() && r.c.end() == COOLDOWN_DONE && !r.c.pumpOn()); }

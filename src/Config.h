@@ -61,13 +61,14 @@
 #define DEFAULT_STEAMING_TEMPERATURE  135    // used when the EEPROM has never been written
 #define STEAM_SETPOINT_SHOW_MS        2000UL
 // Without any action for STEAM_TIMEOUT_MINUTES the steaming mode is left by itself (no cooldown: nobody is there to see the pump run). 0 = never.
-#define STEAM_TIMEOUT_MINUTES         10
+#define STEAM_TIMEOUT_MINUTES         5
 // Leaving the steaming mode with the long push cools the boiler down (coffee/BoilerCooldown.h): the pump pushes cold water through the
 // boiler and out of the grouphead (valve open, into the drip tray) in pulses, until the probe is at most COOLDOWN_DONE_MARGIN above the
 // brewing setpoint. The pulses are short and followed by a rest because the probe is outside the boiler and answers late (10 s or more).
 // First guesses, to tune on the machine: too much undershoot = a larger margin or a longer rest.
 #define COOLDOWN_DONE_MARGIN          2.0f      // degrees C over the setpoint (probe): done under it
-#define COOLDOWN_PULSE_MS             3000UL    // the pump runs this long...
+#define COOLDOWN_FIRST_PULSE_MS       10000UL   // the first pulse is longer: the boiler is far too hot, the probe is slow to show it
+#define COOLDOWN_PULSE_MS             3000UL    // then the pump runs this long...
 #define COOLDOWN_REST_MS              3000UL    // ...then rests this long, so that the probe follows
 #define COOLDOWN_MAX_ML               250.0f    // the steam wand left open: at most this much water
 #define COOLDOWN_MAX_MS               120000UL

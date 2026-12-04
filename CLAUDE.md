@@ -217,10 +217,10 @@ CJMCU-111 encoder, MAX31865 + PT100, PID heater, pump and 3-way valve relays, tw
 - `src/coffee/BoilerCooldown.{h,cpp}` (pure logic, `test_boiler_cooldown`; asked by the user 2026-12-04, it REPLACED `BoilerRefill`, which
   refilled with the valve closed until the OPV sent the water back): leaving the mode with the long push opens the valve and pulses the pump
   (`ExtractionController::setCooldownPump(valveOpen, pumpOn)`: water through the boiler and out of the grouphead, like the flush) until
-  the probe is at most `COOLDOWN_DONE_MARGIN` over the brewing setpoint. Pulses (`COOLDOWN_PULSE_MS` / `_REST_MS`) because the PT100 is
+  the probe is at most `COOLDOWN_DONE_MARGIN` over the brewing setpoint. Pulses (the first one `COOLDOWN_FIRST_PULSE_MS` = 10 s, asked by the user, then `COOLDOWN_PULSE_MS` / `_REST_MS`) because the PT100 is
   outside the boiler and lags 10 s or more. Limits: `COOLDOWN_MAX_ML` 250, `_MAX_MS` 120 s, no water, no probe. No heater feedforward
   meanwhile (`inflowMlPerSec()` is 0 outside an extraction). The start button stops it; no flash write meanwhile. The values are FIRST
-  GUESSES, not tested on the boiler: tune them (and check that the boiler does not undershoot). `STEAM_TIMEOUT_MINUTES` (10) still leaves
+  GUESSES, not tested on the boiler: tune them (and check that the boiler does not undershoot). `STEAM_TIMEOUT_MINUTES` (5 since 2026-12-04, asked by the user; 10 before) still leaves
   the mode WITHOUT cooldown (nobody is there): ask the user if it should cool down too.
 - The local branch `steam-flow-test` (serial `s<n>` / `x`) is a measurement tool only: never merge or push it.
 - 2026-11-26: the Out sensor melted (steam back through the OPV return). `FLOW_OUT_SENSOR` is commented out: A2 not read, and Out is

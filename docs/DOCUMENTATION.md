@@ -229,14 +229,14 @@ The PID keeps running and takes over above that.
   extraction would be far too hot. Leaving the mode with the long push cools it down at once: the valve opens and the pump pushes cold
   water from the tank through the boiler and out of the grouphead into the drip tray (like the flush), until the probe is at most
   2 °C above the brewing setpoint (`COOLDOWN_DONE_MARGIN`). The water that leaves is replaced by the pump, so this also refills what the
-  steam took. The probe is outside the boiler and answers late, so the pump works in pulses: 3 s on, 3 s off (`COOLDOWN_PULSE_MS`,
-  `COOLDOWN_REST_MS`), and the cooldown can end in the middle of a pulse or a rest. The heater gets no feedforward from this water (it
+  steam took. The probe is outside the boiler and answers late, so the pump works in pulses: a first long one of 10 s
+  (`COOLDOWN_FIRST_PULSE_MS`), then 3 s on, 3 s off (`COOLDOWN_PULSE_MS`, `COOLDOWN_REST_MS`), and the cooldown can end in the middle of a pulse or a rest. The heater gets no feedforward from this water (it
   is not an extraction) and stays off while the probe is above its setpoint. It also stops after 250 ml (`COOLDOWN_MAX_ML`: **close the
   steam wand before leaving the mode**, or the water comes out of it), after 120 s, without water (less than 1 ml after 3.5 s) or without
   a valid probe. A push of the start / stop button stops it (and starts nothing), and so does entering the steaming mode again. The data
-  flash is not written while it runs. If the boiler is cool already (a short steaming) the pump does not start. The five values are first
+  flash is not written while it runs. If the boiler is cool already (a short steaming) the pump does not start. The values are first
   guesses to tune on the machine (undershoot: a larger margin or a longer rest).
-- **Forgotten**: after 10 minutes without any action (`STEAM_TIMEOUT_MINUTES`; the start / stop button counts as an action) the
+- **Forgotten**: after 5 minutes without any action (`STEAM_TIMEOUT_MINUTES`; the start / stop button counts as an action) the
   machine leaves the steaming mode by itself, without cooldown (nobody is there to see the pump run): the boiler then cools down by itself.
 
 ![steaming](images/steaming.png)
@@ -786,8 +786,8 @@ Every pin, limit, timing and tuning constant is in `src/Config.h`, with comments
 | `PID_KP` / `PID_KI` / `PID_KD` | 40 / 0.3 / 500 | PID gains, over a 1 s window |
 | `STEAM_FULL_POWER_BELOW` | 1.0 | Steaming mode: full power this many °C under the setpoint |
 | `STANDBY_MINUTES` | 30 | 0 = no standby |
-| `STEAM_TIMEOUT_MINUTES` | 10 | The steaming mode is left by itself after this long without action (0 = never) |
-| `COOLDOWN_DONE_MARGIN` / `_PULSE_MS` / `_REST_MS` | 2.0 / 3000 / 3000 | The cooldown of the boiler when the steaming mode is left: done at this many degrees over the brewing setpoint (probe), the pump pulses |
+| `STEAM_TIMEOUT_MINUTES` | 5 | The steaming mode is left by itself after this long without action (0 = never) |
+| `COOLDOWN_DONE_MARGIN` / `_FIRST_PULSE_MS` / `_PULSE_MS` / `_REST_MS` | 2.0 / 10000 / 3000 / 3000 | The cooldown of the boiler when the steaming mode is left: done at this many degrees over the brewing setpoint (probe), the pump pulses |
 | `COOLDOWN_MAX_ML` / `_MAX_MS` / `_NO_FLOW_MS` | 250 / 120000 / 3500 | Its limits: volume, time, and the time without water after which it stops |
 | `FLOW_OUT_SENSOR` | defined | The Out sensor is read (A2); commented out, A2 is not read and the water of the OPV is estimated (see [Without the Out sensor](#without-the-out-sensor)) |
 | `BACKLIGHT_FADE_OUT_MS` / `BACKLIGHT_FADE_IN_MS` | 150 / 250 | Fade of the backlight at the big changes of the screen: steaming mode and standby (0 and 0 = instant) |

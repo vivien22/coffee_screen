@@ -479,7 +479,7 @@ static void steaming(){
   // the boiler is cooled down at once (the probe is at 140: far above the brewing setpoint): the valve open, the pump in pulses, no extraction
   CHECK(m.cooldown_.active() && PUMPON && pins[PIN_VALVE_RELAY]==1 && !m.extraction_.isActive());
   { const int ops=EEPROM.blockOps;
-    for(int i=0;i<(int)(COOLDOWN_PULSE_MS/100)+5;i++){ t+=100; m.flow_.in+=0.5f; m.update(); }   // the first pulse is over: the pump rests, the valve stays open
+    for(int i=0;i<(int)(COOLDOWN_FIRST_PULSE_MS/100)+5;i++){ t+=100; m.flow_.in+=0.5f; m.update(); }   // the first (long) pulse is over: the pump rests, the valve stays open
     CHECK(m.cooldown_.active() && !PUMPON && pins[PIN_VALVE_RELAY]==1);
     for(int i=0;i<(int)(COOLDOWN_REST_MS/100)+5;i++){ t+=100; m.update(); }                      // the rest is over: the second pulse
     CHECK(m.cooldown_.active() && PUMPON && pins[PIN_VALVE_RELAY]==1 && EEPROM.blockOps==ops);   // nothing is written meanwhile

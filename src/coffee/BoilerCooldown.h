@@ -4,7 +4,7 @@
   (the valve open, like the flush: the water goes to the drip tray) until the probe is back near the brewing setpoint. This also
   refills what the steam took from the boiler: whatever leaves by the grouphead is replaced by the pump.
 
-  The probe is outside the boiler body and answers late (10 s or more), so the pump works in pulses: COOLDOWN_PULSE_MS on, then
+  The probe is outside the boiler body and answers late (10 s or more), so the pump works in pulses: COOLDOWN_FIRST_PULSE_MS on (the first pulse is longer: the boiler is far too hot), then COOLDOWN_PULSE_MS on, then
   COOLDOWN_REST_MS off to let the probe follow, again and again. It is over as soon as the probe is under the setpoint by
   COOLDOWN_DONE_MARGIN or less, and also after COOLDOWN_MAX_ML (the steam wand left open), COOLDOWN_MAX_MS, without water (less than
   COOLDOWN_NO_FLOW_ML after COOLDOWN_NO_FLOW_MS), or without a valid probe.
@@ -38,6 +38,7 @@ class BoilerCooldown {
 
     bool started_ = false;
     bool pumpOn_ = false;
+    bool firstPulse_ = true;   // the first pulse lasts COOLDOWN_FIRST_PULSE_MS
     CooldownEnd end_ = COOLDOWN_STOPPED;
     uint32_t startedAt_ = 0;
     uint32_t phaseAt_ = 0;   // start of the current pulse or rest

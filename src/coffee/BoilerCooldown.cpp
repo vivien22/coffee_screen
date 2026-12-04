@@ -9,6 +9,7 @@ void BoilerCooldown::begin(uint32_t now, float inMl) {
   startedAt_ = phaseAt_ = now;
   in0_ = inMl;
   waterMl_ = 0.0f;
+  firstPulse_ = true;
   pumpOn_ = true;   // the first pulse starts at once (update() ends it at once if the boiler is cool already)
 }
 
@@ -38,8 +39,10 @@ bool BoilerCooldown::update(uint32_t now, float inMl, bool temperatureValid, flo
   } else {
     // Pulses: the pump runs for a pulse, then rests so that the probe can follow the boiler
     const uint32_t inPhase = now - phaseAt_;
-    if (pumpOn_ && inPhase >= COOLDOWN_PULSE_MS) {
+    const uint32_t pulseMs = firstPulse_ ? COOLDOWN_FIRST_PULSE_MS : COOLDOWN_PULSE_MS;
+    if (pumpOn_ && inPhase >= pulseMs) {
       pumpOn_ = false;
+      firstPulse_ = false;
       phaseAt_ = now;
     } else if (!pumpOn_ && inPhase >= COOLDOWN_REST_MS) {
       pumpOn_ = true;
