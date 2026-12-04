@@ -230,7 +230,12 @@ The PID keeps running and takes over above that.
   water from the tank through the boiler and out of the grouphead into the drip tray (like the flush), until the probe is at most
   2 °C above the brewing setpoint (`COOLDOWN_DONE_MARGIN`). The water that leaves is replaced by the pump, so this also refills what the
   steam took. The probe is outside the boiler and answers late, so the pump works in pulses: a first long one of 10 s
-  (`COOLDOWN_FIRST_PULSE_MS`), then 3 s on, 3 s off (`COOLDOWN_PULSE_MS`, `COOLDOWN_REST_MS`), and the cooldown can end in the middle of a pulse or a rest. The heater gets no feedforward from this water (it
+  (`COOLDOWN_FIRST_PULSE_MS`), then 5 s on, 8 s off (`COOLDOWN_PULSE_MS`, `COOLDOWN_REST_MS`), and the cooldown can end in the middle of a pulse or a rest.
+  The lag of the probe was measured on the `pid-tuning` data (`tuning/data` of that branch, 14 runs of 100 ml): it starts to fall 6-9 s (mean
+  7.5 s) after the pump starts, and falls on for 8-11 s after it stops (about 4.4 °C more after 100 ml, the heater being on). So the end is
+  judged on the probe minus what the water of the last 16 s (`COOLDOWN_LAG_MS`) has still to take off (`COOLDOWN_LAG_DEG_PER_ML`, 0.07 °C per ml:
+  a guess above the measured 0.044, the heater being off here and the boiler hotter): it stops before the probe has shown the whole fall.
+  The console prints one line a second while it runs (`Cooldown probe ... anticipated ... recent ml ... pump ...`) to tune these values. The heater gets no feedforward from this water (it
   is not an extraction) and stays off while the probe is above its setpoint. It also stops after 250 ml (`COOLDOWN_MAX_ML`: **close the
   steam wand before leaving the mode**, or the water comes out of it), after 120 s, without water (less than 1 ml after 3.5 s) or without
   a valid probe. A push of the start / stop button stops it (and starts nothing), and so does entering the steaming mode again. The data
@@ -787,8 +792,9 @@ Every pin, limit, timing and tuning constant is in `src/Config.h`, with comments
 | `STEAM_FULL_POWER_BELOW` | 1.0 | Steaming mode: full power this many °C under the setpoint |
 | `STANDBY_MINUTES` | 30 | 0 = no standby |
 | `STEAM_TIMEOUT_MINUTES` | 5 | The steaming mode is left by itself after this long without action (0 = never) |
-| `COOLDOWN_DONE_MARGIN` / `_FIRST_PULSE_MS` / `_PULSE_MS` / `_REST_MS` | 2.0 / 10000 / 3000 / 3000 | The cooldown of the boiler when the steaming mode is left: done at this many degrees over the brewing setpoint (probe), the pump pulses |
+| `COOLDOWN_DONE_MARGIN` / `_FIRST_PULSE_MS` / `_PULSE_MS` / `_REST_MS` | 2.0 / 10000 / 5000 / 8000 | The cooldown of the boiler when the steaming mode is left: done at this many degrees over the brewing setpoint (probe), the pump pulses |
 | `COOLDOWN_MAX_ML` / `_MAX_MS` / `_NO_FLOW_MS` | 250 / 120000 / 3500 | Its limits: volume, time, and the time without water after which it stops |
+| `COOLDOWN_LAG_MS` / `_LAG_DEG_PER_ML` | 16000 / 0.07 | The lag of the probe: the water of this last time still has to cool the boiler by this many degrees per ml |
 | `FLOW_OUT_SENSOR` | defined | The Out sensor is read (A2); commented out, A2 is not read and the water of the OPV is estimated (see [Without the Out sensor](#without-the-out-sensor)) |
 | `BACKLIGHT_FADE_OUT_MS` / `BACKLIGHT_FADE_IN_MS` | 150 / 250 | Fade of the backlight at the big changes of the screen: steaming mode and standby (0 and 0 = instant) |
 | `WELCOME_MS` | 2000 | The welcome picture stays this long at start-up, ms (0 = no picture, at start-up nor in standby: about 1.2 KB of flash back, 40 bytes more than master then) |

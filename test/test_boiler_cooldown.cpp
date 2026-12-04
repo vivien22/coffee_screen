@@ -35,12 +35,23 @@ int main() {
     r.run(COOLDOWN_PULSE_MS - 400); CHECK(r.c.pumpOn());                    // the next ones are the short ones
     r.run(600); CHECK(!r.c.pumpOn()); }
 
-  // ---- the probe comes down during the rest: done, the pump is off
-  { Rig r; r.begin();
-    r.run(COOLDOWN_FIRST_PULSE_MS + 500); r.probe = SETPOINT + COOLDOWN_DONE_MARGIN + 0.1f; r.run(500);
-    CHECK(r.c.active());                                                    // a tenth too high: still going
-    r.probe = SETPOINT + COOLDOWN_DONE_MARGIN; r.run(50);
-    CHECK(!r.c.active() && r.c.end() == COOLDOWN_DONE && !r.c.pumpOn()); }
+  // ---- the probe lags: with 50 ml in the last seconds the probe still has 50 x COOLDOWN_LAG_DEG_PER_ML degrees to fall, the end counts on it
+  { const float target = SETPOINT + COOLDOWN_DONE_MARGIN;
+    Rig r; r.begin(); r.run(COOLDOWN_FIRST_PULSE_MS + 500);                  // the first pulse is over, its water is not seen by the probe yet
+    CHECK(r.c.recentMl() > 49.0f && r.c.recentMl() < 51.5f);
+    const float pending = r.c.recentMl() * COOLDOWN_LAG_DEG_PER_ML;           // about 3.5 degrees
+    r.probe = target + pending + 0.5f; r.run(300);
+    CHECK(r.c.active() && r.c.anticipatedC() > target);                       // a little too hot even when the lag is counted: it goes on
+    r.probe = target + pending - 0.5f; r.run(50);
+    CHECK(!r.c.active() && r.c.end() == COOLDOWN_DONE && !r.c.pumpOn()); }    // the rest of the fall is on its way: over, without waiting
+
+  // ---- the water that went in long ago is seen by the probe: it does not count any more (a pump that gives a trickle, no stop by the lag)
+  { Rig r; r.rate = 0.3f; r.begin(); r.run(COOLDOWN_LAG_MS + 3000);
+    CHECK(r.c.active() && r.c.recentMl() < 0.3f * (COOLDOWN_LAG_MS / 1000.0f) * 0.5f + 1.0f);   // only the pulses of the last 16 s are counted
+    r.probe = SETPOINT + COOLDOWN_DONE_MARGIN + 0.5f; r.run(300);
+    CHECK(r.c.active());                                                      // half a degree too high, and almost nothing pending: still going
+    r.probe = SETPOINT + COOLDOWN_DONE_MARGIN - 0.5f; r.run(50);
+    CHECK(!r.c.active() && r.c.end() == COOLDOWN_DONE); }
 
   // ---- done during a pulse too (the probe was faster than the rest)
   { Rig r; r.begin(); r.run(1000); r.probe = SETPOINT; r.run(50);

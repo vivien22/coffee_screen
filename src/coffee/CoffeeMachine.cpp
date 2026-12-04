@@ -358,6 +358,13 @@ void CoffeeMachine::updateCooldown(uint32_t now) {
   lastActivityAt_ = now;
   const float setpoint = screen_.settings().temperature + TEMPERATURE_OFFSET;
   cooldown_.update(now, flow_.getVolumeIn(), temperature_.isValid(), temperature_.celsius(), setpoint);
+  // One line a second, to tune the COOLDOWN_* values on the machine (the probe, what it will show once the recent water has acted, the water)
+  static uint32_t lastTraceAt = 0;
+  if ((uint32_t)(now - lastTraceAt) >= 1000UL) {
+    lastTraceAt = now;
+    DEBUG_PRINT(F("Cooldown probe ")); DEBUG_PRINT(temperature_.celsius()); DEBUG_PRINT(F(" anticipated ")); DEBUG_PRINT(cooldown_.anticipatedC());
+    DEBUG_PRINT(F(" recent ml ")); DEBUG_PRINT(cooldown_.recentMl()); DEBUG_PRINT(F(" pump ")); DEBUG_PRINTLN(cooldown_.pumpOn());
+  }
   // The valve stays open for the whole cooldown, the pump follows the pulses; both off when it ends
   extraction_.setCooldownPump(cooldown_.active(), cooldown_.pumpOn());
   if (!cooldown_.active()) {

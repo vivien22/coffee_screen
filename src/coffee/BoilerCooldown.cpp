@@ -10,6 +10,11 @@ void BoilerCooldown::begin(uint32_t now, float inMl) {
   in0_ = inMl;
   waterMl_ = 0.0f;
   firstPulse_ = true;
+  recentMl_ = 0.0f;
+  anticipatedC_ = 0.0f;
+  sampleCount_ = 0;
+  sampleNext_ = 0;
+  lastSampleAt_ = now;
   pumpOn_ = true;   // the first pulse starts at once (update() ends it at once if the boiler is cool already)
 }
 
@@ -28,7 +33,7 @@ bool BoilerCooldown::update(uint32_t now, float inMl, bool temperatureValid, flo
 
   if (!temperatureValid) {
     finish(COOLDOWN_NO_PROBE);   // without the probe nobody knows when to stop
-  } else if (probeC <= setpointC + COOLDOWN_DONE_MARGIN) {
+  } else if (recordAndJudge(now, inMl, probeC) <= setpointC + COOLDOWN_DONE_MARGIN) {
     finish(COOLDOWN_DONE);
   } else if (waterMl_ >= COOLDOWN_MAX_ML) {
     finish(COOLDOWN_MAX_VOLUME);
@@ -50,4 +55,31 @@ bool BoilerCooldown::update(uint32_t now, float inMl, bool temperatureValid, flo
     }
   }
   return active();
+}
+
+// Keeps the volume In once a second, and returns what the probe will show once the water pumped in the last COOLDOWN_LAG_MS has
+// taken all it has to take off: the probe minus COOLDOWN_LAG_DEG_PER_ML for each ml of that water (see Config.h for the measures).
+float BoilerCooldown::recordAndJudge(uint32_t now, float inMl, float probeC) {
+  if ((uint32_t)(now - lastSampleAt_) >= 1000UL) {
+    lastSampleAt_ = now;
+    sampleAt_[sampleNext_] = now;
+    sampleMl_[sampleNext_] = inMl;
+    sampleNext_ = (sampleNext_ + 1) % SAMPLES;
+    if (sampleCount_ < SAMPLES) {
+      sampleCount_++;
+    }
+  }
+
+  // The volume at the start of the window: the oldest sample that is not older than COOLDOWN_LAG_MS (or the volume at begin())
+  float before = in0_;
+  for (uint8_t i = 0; i < sampleCount_; i++) {
+    const uint8_t k = (sampleNext_ + SAMPLES - 1 - i) % SAMPLES;   // from the newest to the oldest
+    if ((uint32_t)(now - sampleAt_[k]) > COOLDOWN_LAG_MS) {
+      before = sampleMl_[k];
+      break;
+    }
+  }
+  recentMl_ = inMl - before;
+  anticipatedC_ = probeC - COOLDOWN_LAG_DEG_PER_ML * recentMl_;
+  return anticipatedC_;
 }

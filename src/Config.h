@@ -68,8 +68,14 @@
 // First guesses, to tune on the machine: too much undershoot = a larger margin or a longer rest.
 #define COOLDOWN_DONE_MARGIN          2.0f      // degrees C over the setpoint (probe): done under it
 #define COOLDOWN_FIRST_PULSE_MS       10000UL   // the first pulse is longer: the boiler is far too hot, the probe is slow to show it
-#define COOLDOWN_PULSE_MS             3000UL    // then the pump runs this long...
-#define COOLDOWN_REST_MS              3000UL    // ...then rests this long, so that the probe follows
+#define COOLDOWN_PULSE_MS             5000UL    // then the pump runs this long...
+#define COOLDOWN_REST_MS              8000UL    // ...then rests this long: the probe shows nothing for about 7.5 s after the water starts
+// The probe LAGS (pid-tuning data of 2026-11-17, 100 ml through the boiler: it starts to fall 6-9 s (mean 7.5 s) after the pump starts and
+// falls on for 8-11 s after it stops, about 4.4 C more after 100 ml at 75 C over the inlet). So the end is decided on the probe minus what the
+// water pumped in the last COOLDOWN_LAG_MS has still to take off (COOLDOWN_LAG_DEG_PER_ML per ml, a little above the measured 0.044 because
+// the heater is off here and the boiler is hotter): first guesses, to tune on the machine with the serial trace of the cooldown.
+#define COOLDOWN_LAG_MS               16000UL   // the water pumped during this time is not fully seen by the probe yet (at most 20 s)
+#define COOLDOWN_LAG_DEG_PER_ML       0.07f
 #define COOLDOWN_MAX_ML               250.0f    // the steam wand left open: at most this much water
 #define COOLDOWN_MAX_MS               120000UL
 #define COOLDOWN_NO_FLOW_MS           3500UL    // less than COOLDOWN_NO_FLOW_ML by then: no water, the pump stops

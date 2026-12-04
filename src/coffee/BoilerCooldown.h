@@ -5,8 +5,9 @@
   refills what the steam took from the boiler: whatever leaves by the grouphead is replaced by the pump.
 
   The probe is outside the boiler body and answers late (10 s or more), so the pump works in pulses: COOLDOWN_FIRST_PULSE_MS on (the first pulse is longer: the boiler is far too hot), then COOLDOWN_PULSE_MS on, then
-  COOLDOWN_REST_MS off to let the probe follow, again and again. It is over as soon as the probe is under the setpoint by
-  COOLDOWN_DONE_MARGIN or less, and also after COOLDOWN_MAX_ML (the steam wand left open), COOLDOWN_MAX_MS, without water (less than
+  COOLDOWN_REST_MS off to let the probe follow, again and again. The probe lags (7.5 s before it moves, 8-11 s more after the pump stops),
+  so the end is judged on the probe MINUS the fall still to come from the water pumped in the last COOLDOWN_LAG_MS: it is over as soon
+  as that is under the setpoint by COOLDOWN_DONE_MARGIN or less, and also after COOLDOWN_MAX_ML (the steam wand left open), COOLDOWN_MAX_MS, without water (less than
   COOLDOWN_NO_FLOW_ML after COOLDOWN_NO_FLOW_MS), or without a valid probe.
 
   Pure logic (no Arduino): the time, the volume In, the probe and its setpoint are given by the caller (test/test_boiler_cooldown.cpp).
@@ -15,6 +16,7 @@
 #pragma once
 
 #include <stdint.h>
+#include "../Config.h"
 
 enum CooldownEnd : uint8_t { COOLDOWN_RUNNING, COOLDOWN_DONE, COOLDOWN_MAX_VOLUME, COOLDOWN_MAX_TIME, COOLDOWN_NO_WATER, COOLDOWN_NO_PROBE, COOLDOWN_STOPPED };
 
@@ -32,9 +34,12 @@ class BoilerCooldown {
     bool pumpOn() const { return active() && pumpOn_; }
     CooldownEnd end() const { return end_; }
     float waterMl() const { return waterMl_; }   // the water pumped since begin()
+    float recentMl() const { return recentMl_; }   // the water of the last COOLDOWN_LAG_MS: the probe has not shown it all yet
+    float anticipatedC() const { return anticipatedC_; }   // the probe minus the fall still to come
 
   private:
     void finish(CooldownEnd end) { end_ = end; pumpOn_ = false; }
+    float recordAndJudge(uint32_t now, float inMl, float probeC);
 
     bool started_ = false;
     bool pumpOn_ = false;
@@ -44,4 +49,14 @@ class BoilerCooldown {
     uint32_t phaseAt_ = 0;   // start of the current pulse or rest
     float in0_ = 0.0f;
     float waterMl_ = 0.0f;
+    float recentMl_ = 0.0f;
+    float anticipatedC_ = 0.0f;
+
+    // The volume In once a second over the last COOLDOWN_LAG_MS (a ring), to know how much water went in recently
+    static const uint8_t SAMPLES = COOLDOWN_LAG_MS / 1000UL + 2;
+    uint32_t sampleAt_[SAMPLES];
+    float sampleMl_[SAMPLES];
+    uint8_t sampleCount_ = 0;   // how many are valid
+    uint8_t sampleNext_ = 0;    // where the next one goes
+    uint32_t lastSampleAt_ = 0;
 };
