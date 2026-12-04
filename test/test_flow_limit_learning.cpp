@@ -37,7 +37,7 @@ struct Water {
 
   void run(uint16_t target) {
     f.in = 0; f.out = 0; tail = 0;
-    e.start(t, 0, 0, 0);
+    e.start(t, 0, 0);
     for (int i = 0; i < 9000 && (e.isActive() || e.settlePending()); i++) {
       step(target);
     }
@@ -50,7 +50,7 @@ int main() {
     Water w;
     w.e.setFlowLimit(0.0f);
     w.f.in = 0;
-    w.e.start(t, 5, 0, 0);
+    w.e.start(t, 5, 0);
     const ShotProfile profile = makeAutoProfile(5, 5, 0.0f);   // 3 phases: pre-infusion, wait, extraction
     CHECK(w.e.state() == EXTRACTION_PREINFUSION && w.e.pumpLevel() == profile.phases[0].pump.level && PUMP == 1);
     for (int i = 0; i < 2000 && w.e.state() == EXTRACTION_PREINFUSION; i++) w.step(100);

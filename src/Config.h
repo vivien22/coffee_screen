@@ -17,8 +17,8 @@
 #define PIN_VALVE_RELAY   A3
 #define PIN_MAX31865_CS   6
 #define PIN_START_BUTTON  A0    // the start / stop button of the extraction (see START_BUTTON below)
-// The select button (momentary, to GND, internal pull-up): it does what the push of the encoder did (double push = next
-// parameter; held LONG_PUSH_MS = only wakes the machine). The push of the encoder is not used any more. Polled: no interrupt.
+// The select button (momentary, to GND, internal pull-up): double push = next parameter, short push = flush, held
+// LONG_PUSH_MS = warm up the cup (a push stops either). The push of the encoder is not used any more. Polled: no interrupt.
 #define PIN_SELECT_BUTTON A5
 // Flow sensors: they need an external interrupt. On the Nano R4, A1 is external interrupt channel 6 and A2 channel 7 (A0 has
 // none; D2 / D3, the encoder, are channels 0 / 1; keep A4 free: it shares channel 1 with D3, and A5: it shares channel 2 with
@@ -36,7 +36,7 @@
 // ---------- CJMCU-111 rotary encoder ----------
 #define ENCODER_STEP      1     // value change per detent
 #define LONG_PUSH_MS      800   // a push held this long (ms) is a long push (reported before the release):
-                                // MANUAL with the start button, nothing with the select button
+                                // MANUAL with the start button, warm up with the select button
 #define DOUBLE_PUSH_MS    350   // max delay (ms) between the releases of two short pushes for a double push
 
 // ---------- Start / stop button ----------
@@ -94,8 +94,14 @@
 // Pre-infusion: volume (ml) and wait time (seconds). 0 skips the matching step (see docs/DOCUMENTATION.md, "Extraction phases").
 #define PREINFUSION_MAX_ML                50
 #define PREINFUSION_WAIT_MAX_SECONDS      9
-#define FLUSH_MAX_SECONDS                 9
+// The flush: water through the grouphead on a short push of the select button, for the time of the setting.
+#define FLUSH_MIN_SECONDS                 3
+#define FLUSH_MAX_SECONDS                 10
 #define DEFAULT_FLUSH_SECONDS             5
+// The warm up of the cup (long push of the select button): this much water (In - Out, ml) into the cup.
+#define WARM_MIN_ML                       30
+#define WARM_MAX_ML                       100
+#define DEFAULT_WARM_ML                   60
 
 // Mode: AUTO (volume, pre-infusion, flush), always selected at rest. MANUAL (the pump runs between two pushes) is only reached by the
 // long push of the start button, for one extraction.
@@ -274,11 +280,9 @@
 // After a no-flow error the drop icon blinks (DROP_BLINK_MS) until a push of the start button resets the error;
 // a short or double push does nothing meanwhile.
 //
-// Flush: after the extraction, the grouphead is rinsed with hot water.
-//   FLUSH_WAIT        pump OFF + valve closed (waits for a push of the start button)
-//   FLUSHING          pump ON  + valve open   (flush time, set on the screen)
-// The flush time is a setting (0 to FLUSH_MAX_SECONDS, saved in EEPROM):
-//   flush time = 0:  no flush at all (FLUSH_WAIT is skipped too, the extraction ends in FINISHED)
+// Flush and warm up are not part of an extraction: they are asked with the select button when nothing runs.
+//   FLUSHING          pump ON  + valve open   (flush time, set on the screen; no volume, no safety on the water)
+//   WARMING           pump ON  + valve open   (until the warm up volume, In - Out, has entered; the no-water safety applies)
 
 #define MAX_PRESS_TIME_AGE_MS        5000UL    // older push timestamps are ignored (timer starts "now")
 

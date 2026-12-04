@@ -7,7 +7,7 @@
 #define PUMP pins[4]
 #define VALVE pins[16]
 // MANUAL is reached from an AUTO extraction (the long push of the start button); refused if none can start
-static void manual(ExtractionController &e, unsigned long at){ e.start(at,0,0,0); e.switchToManual(at); }
+static void manual(ExtractionController &e, unsigned long at){ e.start(at,0,0); e.switchToManual(at); }
 int main(){
   { FlowSensor f; ExtractionController e(4,16,f); e.begin(); t=1000; manual(e,1000);
     CHECK(e.state()==EXTRACTION_MANUAL && e.isActive() && PUMP==1 && VALVE==1);
@@ -22,7 +22,7 @@ int main(){
     CHECK(e.state()==EXTRACTION_FINISHED && !e.isActive() && PUMP==0 && VALVE==0);
     CHECK(e.volumeMl()==(uint16_t)(net+0.5f) && e.durationSeconds()==8);
     // finish() has no effect on it, a new normal extraction is back to the normal volume
-    e.start(t,0,0,0); CHECK(e.state()==EXTRACTION_RUNNING); f.in=50; f.out=0; t+=250; e.update(t,500); CHECK(e.volumeMl()==20); }
+    e.start(t,0,0); CHECK(e.state()==EXTRACTION_RUNNING); f.in=50; f.out=0; t+=250; e.update(t,500); CHECK(e.volumeMl()==20); }
   // finish() does not apply to MANUAL
   { FlowSensor f; ExtractionController e(4,16,f); e.begin(); t=0; manual(e,0); e.finish(t);
     CHECK(e.state()==EXTRACTION_MANUAL && PUMP==1); }

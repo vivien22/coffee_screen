@@ -18,6 +18,10 @@ CJMCU-111 encoder, MAX31865 + PT100, PID heater, pump and 3-way valve relays, tw
   specific code in that folder.
 - The shared pins: pump SSR D4 (after the dimmer, which is in I2C on D1 SDA / D0 SCL), valve A3, flow In A1, flow Out A2 (A1 = channel 6, A2 = channel 7; D2 / D3 = channels 0 / 1; no interrupt on A4
   nor A5; start button A0; steam switch A6; A7 reserved for the pressure transducer, `PIN_PRESSURE`, not read yet). A GPIO gives 8 mA at most.
+- Flush and cup warming (asked by the user 2026-12-05): NOT part of an extraction any more (no FLUSH_WAIT; where older notes below
+  speak of the flush after the extraction or of FLUSH_WAIT, this replaces them). Short push of the select button = flush
+  (`flush` setting 3..10 s, default 5), long push = warm up (`EXTRACTION_WARMING`, setting `warm` 30..100 ml, default 60, EEPROM
+  byte 8, menu right after PRE, tag WARM; In - Out without loss, not journalled). A push stops either; double push = next parameter.
 - Select button on A5 to GND (asked by the user 2026-12-04): it replaces the push of the encoder, which is not used any more (double
   push = next parameter, long push = only wakes the machine; `CoffeeMachine::pollSelectButton()`). Where older notes below say "push of
   the encoder", read: the select button.

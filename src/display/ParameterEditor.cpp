@@ -28,12 +28,14 @@ bool ParameterEditor::adjust(int16_t delta, bool steaming) {
 
   int16_t *value;
   int16_t maxValue;
+  int16_t minValue = VALUE_MIN;
   switch (active_) {
     case PARAMETER_VOLUME:           value = &settings_.volume;          maxValue = VOLUME_MAX;                    break;
     case PARAMETER_PREINFUSION:      value = &settings_.preinfusion;     maxValue = PREINFUSION_MAX_ML;            break;
     case PARAMETER_FLOW_LIMIT:       value = &settings_.flowLimit;       maxValue = FLOW_LIMIT_MAX_TENTHS;         break;
     case PARAMETER_PREINFUSION_WAIT: value = &settings_.preinfusionWait; maxValue = PREINFUSION_WAIT_MAX_SECONDS;  break;
-    case PARAMETER_FLUSH:            value = &settings_.flush;           maxValue = FLUSH_MAX_SECONDS;             break;
+    case PARAMETER_WARM:             value = &settings_.warm;            maxValue = WARM_MAX_ML;    minValue = WARM_MIN_ML;       break;
+    case PARAMETER_FLUSH:            value = &settings_.flush;           maxValue = FLUSH_MAX_SECONDS; minValue = FLUSH_MIN_SECONDS; break;
     case PARAMETER_CALIBRATION:      value = &calibrationValue_;         maxValue = VOLUME_MAX;                    break;
     default:
       value = steaming ? &settings_.steamingTemperature : &settings_.temperature;
@@ -41,7 +43,7 @@ bool ParameterEditor::adjust(int16_t delta, bool steaming) {
       break;
   }
 
-  int16_t newValue = constrain(*value + delta, VALUE_MIN, maxValue);
+  int16_t newValue = constrain(*value + delta, minValue, maxValue);
   // The flow limit is 0 (off) or from FLOW_LIMIT_MIN_TENTHS to the maximum: no value in between
   if (active_ == PARAMETER_FLOW_LIMIT && newValue > 0 && newValue < FLOW_LIMIT_MIN_TENTHS) {
     newValue = (delta > 0) ? FLOW_LIMIT_MIN_TENTHS : 0;

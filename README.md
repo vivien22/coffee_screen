@@ -35,8 +35,9 @@ Built and used every day on an **Ascaso Steel Uno Pro**: it controls the boiler 
 - **It learns.** The water keeps coming for a moment after the pump stops: the machine measures it after each extraction and
   stops that much earlier next time, so the cup lands on the target.
 - **Calibrate in one step.** Weigh the cup, type the weight: the machine corrects its estimate of the loss.
-- **Pre-infusion** by volume, with an optional **soak** time, then the extraction, then an optional **flush** of the
-  grouphead. Each step can be switched off by setting it to 0.
+- **Pre-infusion** by volume, with an optional **soak** time, then the extraction. Each step before it can be switched off by setting it to 0.
+- **Flush and cup warming** on demand: a push of the select button rinses the grouphead (3 to 10 s), a long push runs
+  60 ml (30 to 100) into the cup to warm it.
 - **MANUAL mode**: hold the start button 800 ms: the pump runs until the next push, the screen shows the volume and the time.
 
 ### Temperature
@@ -72,9 +73,11 @@ No-water detection (the pump stops and the screen says so), maximum duration of 
 
 | You do | The machine does |
 |---|---|
-| Turn the knob | changes the setting shown in large digits (volume, pre-infusion, flow limit, wait, flush, temperature) |
+| Turn the knob | changes the setting shown in large digits (volume, pre-infusion, warm, flow limit, wait, flush, temperature) |
 | Double push the select button | validates it and selects the next one |
-| Press the start button | starts the extraction; during it, ends it, then starts / stops the flush; held 800 ms, switches the extraction to MANUAL; clears the "no water" error |
+| Push the select button | flushes the grouphead (a push stops it) |
+| Hold the select button | warms the cup with water (a push stops it) |
+| Press the start button | starts the extraction; during it, ends it; held 800 ms, switches the extraction to MANUAL; clears the "no water" error |
 | Close / open the steam switch | enters / leaves the steaming mode |
 
 <table>

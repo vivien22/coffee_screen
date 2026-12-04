@@ -41,15 +41,18 @@ class CoffeeMachine {
   private:
     // User actions
     void pollEncoder();        // the turns of the encoder (its push is not used)
-    void pollSelectButton();   // the select button: double push = next parameter, long push = only wakes the machine
+    void pollSelectButton();   // the select button: double push = next parameter, short = flush, long = warm up
     void pollStartButton();    // the start / stop button (START_BUTTON): acts on the push, and on the long push
     void switchToManual(uint32_t now);   // the long push of the start button: the AUTO extraction becomes a MANUAL one
     void handleStartButton();  // extraction running: handleExtractionPush(); nothing running: keep the settings, volume, start
     void startExtraction(uint32_t pressTime);   // keep the settings and start the AUTO extraction
-    void handlePush(PushEvent pushEvent);   // the push events of the select button: double (a short or a long push does nothing)
-    void handleExtractionPush();   // what the start / stop button does while an extraction runs: end it / start the flush / stop the flush
+    void handlePush(PushEvent pushEvent);   // the pushes of the select button: double, short (flush), long (warm up)
+    void handleExtractionPush();   // what the start / stop button does while something runs: end the extraction, the flush or the warm up
+    void startFlush();         // short push of the select button, nothing running
+    void startWarm();          // long push of the select button, nothing running
+    bool readyForWater();      // a flush or a warm up can start: what was being set is kept, the volume is selected
     void handleDoublePush();   // select the next parameter (volume, pre-infusion, wait, flush, temperature); ignored during
-                               // the extraction, skips the flush if it is waiting or running
+                               // the extraction, a flush or a warm up
     void pollSteamSwitch();    // a move of the steam switch: closed asks for the steaming mode, open leaves it
     void enterSteamingWhenFree(uint32_t now);   // the mode asked for starts once nothing is going on
     void enterSteaming();
@@ -85,6 +88,8 @@ class CoffeeMachine {
     StartButton selectButton_{PIN_SELECT_BUTTON};
     bool selectLong_ = false;           // the push of the select button that is going on is a long one
     bool selectShortPending_ = false;   // a first short push was released at selectReleasedAt_
+    bool selectDown_ = false;
+    bool selectSecond_ = false;         // the push going on started within DOUBLE_PUSH_MS of the first one
     uint32_t selectReleasedAt_ = 0;
     SteamSwitch steamSwitch_{PIN_STEAM_SWITCH};
     bool steamAsked_ = false;          // the switch was closed and the steaming mode has not started yet
@@ -97,7 +102,8 @@ class CoffeeMachine {
     uint32_t lastActivityAt_ = 0;
     uint32_t cooldownTraceAt_ = 0;    // the last trace line of the cooldown (one a second)
     bool calibrationOffered_ = false; // CAL was offered for the last extraction
-    bool resultShown_ = false;        // the values of an extraction without flush are still on the screen
+    bool resultShown_ = false;        // the values of an extraction (or of a warm up) are still on the screen
+    bool resultBeforeFlush_ = false;  // they were when the flush started: they come back at its end
 #ifdef START_BUTTON
     StartButton startButton_{PIN_START_BUTTON};
     bool longPushPending_ = false;    // this push started an AUTO extraction: held LONG_PUSH_MS, it becomes a MANUAL one

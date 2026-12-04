@@ -368,6 +368,7 @@ uint8_t ScreenController::dirtyOfSetting(ActiveParameter parameter) const {
   switch (parameter) {
     case PARAMETER_VOLUME:           return DIRTY_VOLUME;
     case PARAMETER_PREINFUSION:
+    case PARAMETER_WARM:
     case PARAMETER_FLOW_LIMIT:
     case PARAMETER_CALIBRATION:      return DIRTY_VOLUME_NUMBER;
     case PARAMETER_PREINFUSION_WAIT:
@@ -576,6 +577,9 @@ void ScreenController::render(uint32_t now) {
     if (editor_.active() == PARAMETER_PREINFUSION) {
       volumeRoll_ = DigitRoll();   // a setting is drawn as it is: its number does not roll
       drawVolume(settings().preinfusion, TEXT_SIZE_LARGE, PHASE_TAG_PREINFUSION, redrawTag);
+    } else if (editor_.active() == PARAMETER_WARM) {
+      volumeRoll_ = DigitRoll();
+      drawVolume(settings().warm, TEXT_SIZE_LARGE, PHASE_TAG_WARM, redrawTag);
     } else if (editor_.active() == PARAMETER_FLOW_LIMIT) {
       volumeRoll_ = DigitRoll();
       drawFlowLimit(settings().flowLimit, redrawTag);
@@ -677,6 +681,8 @@ ScreenController::RowLook ScreenController::lookOf(Row row, ActiveParameter acti
   } else if (row == ROW_VOLUME) {
     if (active == PARAMETER_PREINFUSION) {
       look.kind = LOOK_PREINFUSION; look.size = TEXT_SIZE_LARGE; look.tag = PHASE_TAG_PREINFUSION; look.value = settings().preinfusion;
+    } else if (active == PARAMETER_WARM) {
+      look.kind = LOOK_WARM; look.size = TEXT_SIZE_LARGE; look.tag = PHASE_TAG_WARM; look.value = settings().warm;
     } else if (active == PARAMETER_FLOW_LIMIT) {
       look.kind = LOOK_FLOW_LIMIT; look.size = TEXT_SIZE_LARGE; look.tag = PHASE_TAG_LIMIT; look.value = settings().flowLimit;
     } else if (active == PARAMETER_CALIBRATION) {

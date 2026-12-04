@@ -122,6 +122,10 @@ static void drawTag(PhaseTag tag, int16_t x, int16_t baseline) {
     putText(FONT_TAG, x, baseline, COLOR_TAG, F("85<56"));   // FontTag codes: L I M I T
     return;
   }
+  if (tag == PHASE_TAG_WARM) {
+    putText(FONT_TAG, x, baseline, COLOR_TAG, F("341<"));   // FontTag codes: W A R M
+    return;
+  }
   // FontTag codes: P R E = "012", C A L = "=48", F L U S H = "789:;", W A I T = "3456"
   putText(FONT_TAG, x, baseline, COLOR_TAG,
           tag == PHASE_TAG_PREINFUSION ? F("012") :
@@ -197,6 +201,11 @@ void drawFlowLimit(uint16_t tenths, bool redrawTag) {
 
 // Duration in seconds, with its tag (WAIT, FLUSH) when there is one.
 void drawDuration(uint16_t value, TextSize size, PhaseTag tag, bool redrawTag, uint8_t progress) {
+  // Two large digits would run into the tag (the flush goes up to 10 s): small ones, as for the three digits of a long value
+  if (tag != PHASE_TAG_NONE && value > 9) {
+    size = TEXT_SIZE_SMALL;
+  }
+
   // The tag already drawn is kept when only the number changes: the zone of the number stops where the
   // tag starts.
   const bool keepTag = (tag != PHASE_TAG_NONE) && !redrawTag;

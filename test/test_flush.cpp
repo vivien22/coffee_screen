@@ -18,74 +18,75 @@ void drawDuration(uint16_t v,TextSize s,PhaseTag g,bool r,uint8_t p){if(p==DISPL
 void clearTemperature(){L("clearTemp");} void clearVolume(){L("clearVol");} void clearDuration(){L("clearDur");}
 void setTextBrightness(uint8_t){} void forgetField(uint8_t){} void repaintField(uint8_t){} void drawHeaterIndicator(bool,bool){} void drawPhaseTag(PhaseTag g,bool v){L("tag",0,g,v);} void drawDrop(bool v,bool m){L("drop",m,v);} void drawModeLetter(bool){} void drawDropFrame(bool){} void drawTemperatureError(){L("temperr");}
 void drawFlowLimit(uint16_t,bool){} void drawSteamIcon(){L("steamicon");} void drawSteamTag(bool c){L("steamtag",c);} void clearScreen(){L("clearscreen");} void drawSteamTemperature(double v,bool e){L("steam",v,e);}
-const char* nm[]={"IDLE","PRE","WAIT","RUN","FLUSH_WAIT","FLUSHING","FIN","ERR"};
+const char* nm[]={"IDLE","PRE","WAIT","RUN","WARM","FLUSHING","FIN","ERR"};
 #define PUMP pins[4]
 #define VALVE pins[16]
 int main(){
-  // ---- flush = 3 s, no pre-infusion: RUN -> (target volume) -> FLUSH_WAIT -> push -> FLUSHING -> FIN
-  { FlowSensor f; ExtractionController e(4,16,f); e.begin(); t=0; e.start(0,0,0,3);
+  // ---- the extraction ends by itself: no flush any more. A flush is asked afterwards and keeps the values of the extraction
+  { FlowSensor f; ExtractionController e(4,16,f); e.begin(); t=0; e.start(0,0,0);
     CHECK(e.state()==EXTRACTION_RUNNING && PUMP==1 && VALVE==1);
-    for(t=0;t<30000;t+=50){ f.vol=t/1000.0f*30; e.update(t,40); if(e.state()==EXTRACTION_FLUSH_WAIT) break; }
-    CHECK(e.state()==EXTRACTION_FLUSH_WAIT); CHECK(PUMP==0 && VALVE==0); CHECK(e.isActive() && e.isFlush());
+    e.startFlush(t,3); CHECK(e.state()==EXTRACTION_RUNNING);                  // ignored during an extraction
+    for(t=0;t<30000;t+=50){ f.vol=t/1000.0f*30; e.update(t,40); if(!e.isActive()) break; }
+    CHECK(e.state()==EXTRACTION_FINISHED && PUMP==0 && VALVE==0);
     { unsigned long ts=t; for(t=ts;t<ts+STOP_SETTLE_MS+500;t+=50) e.update(t,40); }   // the water that comes after the stop is counted
-    uint16_t vol=e.volumeMl(), dur=e.durationSeconds(); CHECK(vol>=40 && vol<=45);
-    CHECK(e.phaseSecondsLeft()==3);                       // shows the flush time
-    unsigned long t0=t;
-    for(t=t0;t<t0+60000;t+=50){ f.vol+=5; e.update(t,40); }   // waits a long time, no timeout, nothing changes
-    CHECK(e.state()==EXTRACTION_FLUSH_WAIT && PUMP==0 && VALVE==0);
-    CHECK(e.volumeMl()==vol && e.durationSeconds()==dur);     // extraction values frozen
-    e.finish(t); CHECK(e.state()==EXTRACTION_FLUSH_WAIT);     // finish ignored in flush
-    e.startFlush(t); CHECK(e.state()==EXTRACTION_FLUSHING && PUMP==1 && VALVE==1);
-    unsigned long t1=t; int seen[4]={0}; 
+    const uint16_t vol=e.volumeMl(), dur=e.durationSeconds(); CHECK(vol>=40 && vol<=45);
+    e.startFlush(t,3); CHECK(e.state()==EXTRACTION_FLUSHING && e.isFlush() && PUMP==1 && VALVE==1);
+    unsigned long t1=t; int seen[4]={0};
     for(;t<t1+10000;t+=50){ f.vol+=5; e.update(t,40); if(e.state()!=EXTRACTION_FLUSHING) break; if(e.phaseSecondsLeft()<=3) seen[e.phaseSecondsLeft()]=1; }
     CHECK(seen[3]&&seen[2]&&seen[1]);                         // 3, 2, 1
     CHECK(e.state()==EXTRACTION_FINISHED && PUMP==0 && VALVE==0 && !e.isActive());
     CHECK(t-t1>=3000 && t-t1<=3100);                          // lasts 3 s
     CHECK(e.volumeMl()==vol && e.durationSeconds()==dur);     // still the extraction values
-    e.startFlush(t); CHECK(e.state()==EXTRACTION_FINISHED);   // startFlush ignored
-  }
-  // ---- flush = 0: bypassed, RUN -> FINISHED directly
-  { FlowSensor f; ExtractionController e(4,16,f); e.begin(); t=0; e.start(0,0,0,0);
-    for(t=0;t<30000;t+=50){ f.vol=t/1000.0f*30; e.update(t,40); if(!e.isActive()) break; }
-    CHECK(e.state()==EXTRACTION_FINISHED && PUMP==0 && VALVE==0); }
-  // ---- user stop (finish) in RUNNING goes to FLUSH_WAIT, in PRE too; flush stopped early; stop() aborts
-  { FlowSensor f; ExtractionController e(4,16,f); e.begin(); t=0; e.start(0,5,5,4);
-    CHECK(e.state()==EXTRACTION_PREINFUSION); t=1000; e.update(t,40); e.finish(t);
-    CHECK(e.state()==EXTRACTION_FLUSH_WAIT && PUMP==0 && VALVE==0);
-    e.startFlush(t); t+=500; e.update(t,40); CHECK(e.state()==EXTRACTION_FLUSHING && e.phaseSecondsLeft()==4);
-    uint16_t d=e.durationSeconds(); e.stop(EXTRACTION_FINISHED); CHECK(e.state()==EXTRACTION_FINISHED && PUMP==0 && VALVE==0 && e.durationSeconds()==d);
-    e.start(t,0,0,4); e.update(t,40); e.finish(t); CHECK(e.state()==EXTRACTION_FLUSH_WAIT);
-    e.stop(EXTRACTION_FINISHED); CHECK(e.state()==EXTRACTION_FINISHED && PUMP==0 && VALVE==0);   // double push: abort, no flush
-    e.start(t,0,0,4); e.update(t,40); e.stop(EXTRACTION_FINISHED); CHECK(e.state()==EXTRACTION_FINISHED); }  // stop() = no flush
+    e.startFlush(t,10); t+=500; e.update(t,40); e.stop(EXTRACTION_FINISHED);                // stopped before its end
+    CHECK(e.state()==EXTRACTION_FINISHED && PUMP==0 && VALVE==0 && e.volumeMl()==vol && e.durationSeconds()==dur); }
+  // ---- a flush when nothing was ever extracted: no reason of end is recorded
+  { FlowSensor f; ExtractionController e(4,16,f); e.begin(); t=0; e.startFlush(t,5); CHECK(e.state()==EXTRACTION_FLUSHING);
+    for(t=0;t<9000;t+=50) e.update(t,40);
+    CHECK(e.state()==EXTRACTION_FINISHED && PUMP==0 && e.endReason()==END_NONE); }
+  // ---- the warm up: pump and valve until the water (In - Out, no loss) has entered
+  { FlowSensor f; ExtractionController e(4,16,f); e.begin(); e.setLossMl(50); t=0; e.startWarm(0,60);
+    CHECK(e.state()==EXTRACTION_WARMING && e.isWarming() && PUMP==1 && VALVE==1 && e.pumpLevel()==PUMP_LEVEL_FULL);
+    for(t=0;t<60000;t+=50){ f.vol=t/1000.0f*5; e.update(t,40); if(!e.isActive()) break; }   // 5 ml/s, the target volume (40) does not matter
+    CHECK(e.state()==EXTRACTION_FINISHED && PUMP==0 && VALVE==0);
+    CHECK(e.volumeMl()>=59 && e.volumeMl()<=60 && e.durationSeconds()>=11 && e.durationSeconds()<=12);
+    CHECK(!e.calibratable() && !e.settlePending() && !e.stopDelayLearned()); }
+  // ---- the warm up without water: the no-water error, then nothing starts
+  { FlowSensor f; ExtractionController e(4,16,f); e.begin(); t=0; e.startWarm(0,60);
+    for(t=0;t<=NO_FLOW_TIMEOUT_MS+500;t+=250) e.update(t,40);
+    CHECK(e.state()==EXTRACTION_ERROR_NO_WATER && PUMP==0 && VALVE==0);
+    e.startFlush(t,5); e.startWarm(t,60); CHECK(e.state()==EXTRACTION_ERROR_NO_WATER && PUMP==0); }
   // ---- ERROR (duration guard) does not go to flush
-  { FlowSensor f; ExtractionController e(4,16,f); e.begin(); t=0; e.start(0,0,0,5);
+  { FlowSensor f; ExtractionController e(4,16,f); e.begin(); t=0; e.start(0,0,0);
     for(t=0;t<1100000;t+=1000){ f.vol=t*0.0005f; e.update(t,999); if(!e.isActive()) break; }
     CHECK(e.state()==EXTRACTION_ERROR && PUMP==0 && VALVE==0); }
-  // ---- valve opens before the pump when the flush starts: checked by order in code (setValve then setPump)
   // ---- settings
   memset(EEPROM.mem,0xFF,64); SettingsStore st; Settings s=st.load();
-  CHECK(s.flush==DEFAULT_FLUSH_SECONDS && s.preinfusion==10 && s.preinfusionWait==5 && EEPROM.mem[0]==0xA8);
-  SAVE(st,flush,8); SAVE(st,preinfusion,2); s=st.load(); CHECK(s.flush==8 && s.preinfusion==2);
-  SAVE(st,flush,0); s=st.load(); CHECK(s.flush==0);
+  CHECK(s.flush==DEFAULT_FLUSH_SECONDS && s.warm==DEFAULT_WARM_ML && s.preinfusion==10 && s.preinfusionWait==5 && EEPROM.mem[0]==0xA8);
+  SAVE(st,flush,8); SAVE(st,preinfusion,2); SAVE(st,warm,100); s=st.load(); CHECK(s.flush==8 && s.preinfusion==2 && s.warm==100);
+  EEPROM.mem[7]=0; EEPROM.mem[8]=0; s=st.load(); CHECK(s.flush==DEFAULT_FLUSH_SECONDS && s.warm==DEFAULT_WARM_ML);   // as the older firmware left them
+  EEPROM.mem[7]=200; EEPROM.mem[8]=200; s=st.load(); CHECK(s.flush==DEFAULT_FLUSH_SECONDS && s.warm==DEFAULT_WARM_ML);
   // unknown magic (old layouts are no longer migrated): defaults
   memset(EEPROM.mem,0xFF,64); EEPROM.mem[0]=0xA6; int16_t tv=91,vv=36; memcpy(EEPROM.mem+1,&tv,2); memcpy(EEPROM.mem+3,&vv,2); EEPROM.mem[5]=7; EEPROM.mem[6]=2;
   s=st.load(); CHECK(s.temperature==DEFAULT_TEMPERATURE&&s.volume==profileVolumeMl()&&s.preinfusion==profilePreinfusionMl()&&s.preinfusionWait==profileWaitSeconds()&&s.flush==5&&EEPROM.mem[0]==0xA8);
   s=st.load(); CHECK(s.temperature==DEFAULT_TEMPERATURE&&s.flush==5);   // stable on the next boot
   SAVE(st,temperature,95); SAVE(st,volume,75); SAVE(st,preinfusion,7); SAVE(st,preinfusionWait,0); SAVE(st,flush,9);
   s=st.load(); CHECK(s.temperature==95&&s.volume==75&&s.preinfusion==7&&s.preinfusionWait==0&&s.flush==9);
-  // clamp
-  EEPROM.mem[7]=200; s=st.load(); CHECK(s.flush==FLUSH_MAX_SECONDS);
   // ---- screen: parameter order and flush display
-  ScreenController sc; Settings in={93,40,5,5,6}; sc.begin(in);
-  ActiveParameter seq[]={PARAMETER_PREINFUSION,PARAMETER_FLOW_LIMIT,PARAMETER_PREINFUSION_WAIT,PARAMETER_FLUSH,PARAMETER_TEMPERATURE,PARAMETER_VOLUME};
-  for(int i=0;i<6;i++){ sc.selectNextParameter(); CHECK(sc.activeParameter()==seq[i]); }
-  sc.selectNextParameter(); sc.selectNextParameter(); sc.selectNextParameter(); sc.selectNextParameter();   // pre, limit, wait, flush
+  ScreenController sc; Settings in={93,40,5,5,6}; in.warm=60; sc.begin(in);
+  ActiveParameter seq[]={PARAMETER_PREINFUSION,PARAMETER_WARM,PARAMETER_FLOW_LIMIT,PARAMETER_PREINFUSION_WAIT,PARAMETER_FLUSH,PARAMETER_TEMPERATURE,PARAMETER_VOLUME};
+  for(int i=0;i<7;i++){ sc.selectNextParameter(); CHECK(sc.activeParameter()==seq[i]); }
+  sc.selectNextParameter(); sc.selectNextParameter();   // pre, warm
+  CHECK(sc.activeParameter()==PARAMETER_WARM);
+  { char b[40]; snprintf(b,40,"vol(60,1,%d,1)",(int)PHASE_TAG_WARM); calls.clear(); sc.update(0); bool ok=false; for(auto&c:calls) if(c==b) ok=true; CHECK(ok); }
+  CHECK(sc.adjustActiveParameter(100) && sc.settings().warm==WARM_MAX_ML && !sc.adjustActiveParameter(1));
+  CHECK(sc.adjustActiveParameter(-100) && sc.settings().warm==WARM_MIN_ML && !sc.adjustActiveParameter(-1));
+  sc.selectNextParameter(); sc.selectNextParameter(); sc.selectNextParameter();   // limit, wait, flush
   CHECK(sc.activeParameter()==PARAMETER_FLUSH);
   calls.clear(); sc.update(0); bool ok=false; for(auto&c:calls) if(c=="dur(6,1,3,1)") ok=true; CHECK(ok);   // 6 s, large, FLUSH tag, tag drawn
   CHECK(sc.adjustActiveParameter(3)); CHECK(sc.settings().flush==9 && sc.settings().preinfusionWait==5);
   calls.clear(); sc.update(1); CHECK(calls.size()==1 && calls[0]=="dur(9,1,3,0)");   // number only
-  CHECK(!sc.adjustActiveParameter(50)); CHECK(sc.settings().flush==9); CHECK(!sc.adjustActiveParameter(1));
-  CHECK(sc.adjustActiveParameter(-50)); CHECK(sc.settings().flush==0);
+  CHECK(sc.adjustActiveParameter(50)); CHECK(sc.settings().flush==FLUSH_MAX_SECONDS); CHECK(!sc.adjustActiveParameter(1));
+  CHECK(sc.adjustActiveParameter(-50)); CHECK(sc.settings().flush==FLUSH_MIN_SECONDS);
   // flush during an extraction: tag appears once, then number-only redraws
   { ScreenController s2; Settings i2={93,40,5,5,5}; s2.begin(i2); s2.update(0);
     s2.showExtractionProgress(40,28); s2.update(1);
@@ -104,10 +105,10 @@ int main(){
     calls.clear(); s2.update(4+6000); CHECK(calls.empty());
   }
   // ---- mode: AUTO by default (blank EEPROM, or EEPROM written before the mode existed), saved at each change
-  // the mode is never saved: its two bytes are written as 0, whatever was left there is not used
-  memset(EEPROM.mem,0xFF,64); { SettingsStore m; s=m.load(); CHECK(!s.manual && EEPROM.mem[8]==0 && EEPROM.mem[9]==0);
-    SAVE(m,manual,true); SAVE(m,volume,33); s=m.load(); CHECK(!s.manual && EEPROM.mem[8]==0 && s.volume==33);
-    EEPROM.mem[8]=1; EEPROM.mem[9]=30; s=m.load(); CHECK(!s.manual && s.volume==33); }
+  // the mode is never saved; the byte left unused is written as 0
+  memset(EEPROM.mem,0xFF,64); { SettingsStore m; s=m.load(); CHECK(!s.manual && EEPROM.mem[8]==DEFAULT_WARM_ML && EEPROM.mem[9]==0);
+    SAVE(m,manual,true); SAVE(m,volume,33); s=m.load(); CHECK(!s.manual && EEPROM.mem[9]==0 && s.volume==33);
+    EEPROM.mem[9]=30; s=m.load(); CHECK(!s.manual && s.volume==33); }
   printf(fails?"%d FAIL\n":"ALL OK\n",fails);
   return fails!=0;
 }

@@ -97,7 +97,7 @@ int main() {
     ExtractionController e(4, 16, f);
     e.begin();
     t = 0;
-    e.startProfile(0, custom, 0);
+    e.startProfile(0, custom);
     CHECK(e.state() == EXTRACTION_PREINFUSION && e.preinfusionMlLeft() == 10);
 
     f.in = 10.0f; t = 250; e.update(t, 40);                   // phase 1: 10 ml pumped
@@ -118,7 +118,7 @@ int main() {
     e.begin();
     ShotProfile empty = makeAutoProfile(10, 5, 0.0f);
     empty.phaseCount = 0;
-    e.startProfile(0, empty, 0);
+    e.startProfile(0, empty);
     CHECK(!e.isActive());
   }
 

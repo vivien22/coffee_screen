@@ -189,9 +189,9 @@ void CoffeeMachine::captureJournal() {
 }
 
 // Nothing that a block operation of the data flash (an erase and a program of 1 KB, some milliseconds) could delay: no extraction,
-// except while it waits for the push that starts the flush (the pump is off and nothing is timed). The stop of the pump must never wait.
+// flush, warm up or cooldown. The stop of the pump must never wait.
 bool CoffeeMachine::flashQuiet() const {
-  return (!extraction_.isActive() || extraction_.state() == EXTRACTION_FLUSH_WAIT) && !cooldown_.active();
+  return !extraction_.isActive() && !cooldown_.active();
 }
 
 // The writes to the data flash that are due: ONE block operation at most per pass (the loop never waits for two), and none while the
@@ -232,13 +232,21 @@ void CoffeeMachine::showExtraction(uint32_t now) {
   // Show the state of the machine; the final values of an extraction are shown once it stopped.
   const bool extracting = extraction_.isActive();
   const bool justStopped = wasExtracting_ && !extracting;
-  const bool flushJustEnded = justStopped && (lastState_ == EXTRACTION_FLUSH_WAIT || lastState_ == EXTRACTION_FLUSHING);
+  const bool flushJustEnded = justStopped && lastState_ == EXTRACTION_FLUSHING;
 
   if (flushJustEnded) {
-    // End of the flush: the values of the extraction are shown again, for EXTRACTION_RESULT_DISPLAY_MS (below)
-    screen_.showExtractionProgress(extraction_.volumeMl(), extraction_.durationSeconds());
+    // End of the flush: what was on the screen comes back (the values of the last extraction for EXTRACTION_RESULT_DISPLAY_MS)
+    if (resultBeforeFlush_) {
+      screen_.showExtractionProgress(extraction_.volumeMl(), extraction_.durationSeconds());
+    } else {
+      screen_.showReady();
+    }
   } else if (extracting || wasExtracting_) {
     switch (extraction_.state()) {
+      case EXTRACTION_FLUSHING:
+        // The seconds left, the tag FLUSH blinking; the volume field keeps what it showed
+        screen_.showFlush(resultBeforeFlush_ ? extraction_.volumeMl() : screen_.settings().volume, extraction_.phaseSecondsLeft(), true);
+        break;
       case EXTRACTION_PREINFUSION:
         // Millilitres left to send, with the "PRE" tag; the duration runs as usual
         screen_.showPreinfusion(extraction_.preinfusionMlLeft(), extraction_.durationSeconds());
@@ -266,9 +274,9 @@ void CoffeeMachine::showExtraction(uint32_t now) {
     }
   }
 
-  // An extraction that ended (without flush, or at the end of the flush, never before it): its values stay
-  // EXTRACTION_RESULT_DISPLAY_MS, then the target volume and 0 s are shown. A new extraction cancels it.
-  if (justStopped) {
+  // An extraction (or a warm up) that ended: its values stay EXTRACTION_RESULT_DISPLAY_MS, then the target volume and 0 s
+  // are shown. A new extraction cancels it.
+  if (justStopped && (!flushJustEnded || resultBeforeFlush_)) {
     resultShownUntil_ = now + EXTRACTION_RESULT_DISPLAY_MS;
     resultShown_ = true;
   }
@@ -308,27 +316,33 @@ void CoffeeMachine::pollEncoder() {
   }
 }
 
-// The select button, read on every pass. A double push is two short pushes released within DOUBLE_PUSH_MS; a short push alone
-// does nothing (it does not even wake the machine up), a long push only counts as an action.
+// The select button, read on every pass. A double push is a second short push that starts within DOUBLE_PUSH_MS of the release of
+// the first; a short push alone is therefore known DOUBLE_PUSH_MS after its release. A long push is known while still held.
 void CoffeeMachine::pollSelectButton() {
   const uint32_t now = millis();
   const ButtonEvent event = selectButton_.update(now);
   PushEvent push = PUSH_NONE;
 
   if (event == BUTTON_PUSH) {
+    selectDown_ = true;
     selectLong_ = false;
+    selectSecond_ = selectShortPending_ && (uint32_t)(now - selectReleasedAt_) < DOUBLE_PUSH_MS;
   } else if (event == BUTTON_LONG) {
     selectLong_ = true;
     selectShortPending_ = false;
     push = PUSH_LONG;
-  } else if (event == BUTTON_RELEASE && !selectLong_) {
-    if (selectShortPending_ && (uint32_t)(now - selectReleasedAt_) < DOUBLE_PUSH_MS) {
+  } else if (event == BUTTON_RELEASE) {
+    selectDown_ = false;
+    if (!selectLong_ && selectSecond_) {
       selectShortPending_ = false;
       push = PUSH_DOUBLE;
-    } else {
+    } else if (!selectLong_) {
       selectShortPending_ = true;
       selectReleasedAt_ = now;
     }
+  } else if (selectShortPending_ && !selectDown_ && (uint32_t)(now - selectReleasedAt_) >= DOUBLE_PUSH_MS) {
+    selectShortPending_ = false;
+    push = PUSH_SHORT;
   }
   if (push == PUSH_NONE) {
     return;
@@ -342,13 +356,59 @@ void CoffeeMachine::pollSelectButton() {
   handlePush(push);
 }
 
-// What each push of the select button does: only the double push does something, and not in the steaming mode
-// (the temperature is the only thing to set).
+// What each push of the select button does (nothing in the steaming mode and its cooldown): double = next parameter; short =
+// flush; long = warm up of the cup. A short push stops a flush or a warm up.
 void CoffeeMachine::handlePush(PushEvent pushEvent) {
-  switch (pushEvent) {
-    case PUSH_DOUBLE: if (!steaming_ && !cooldown_.active()) handleDoublePush(); break;
-    default: break;
+  if (steaming_ || cooldown_.active()) {
+    return;
   }
+  switch (pushEvent) {
+    case PUSH_DOUBLE:
+      handleDoublePush();
+      break;
+    case PUSH_SHORT:
+      if (extraction_.isFlush() || extraction_.isWarming()) {
+        extraction_.stop(EXTRACTION_FINISHED);
+      } else {
+        startFlush();
+      }
+      break;
+    case PUSH_LONG:
+      startWarm();
+      break;
+    default:
+      break;
+  }
+}
+
+bool CoffeeMachine::readyForWater() {
+  if (extraction_.isActive() || extraction_.hasNoWaterError()) {
+    return false;
+  }
+  if (screen_.activeParameter() == PARAMETER_CALIBRATION) {
+    validateCalibration();
+  }
+  screen_.selectVolume();
+  saveSettingsNow();   // before the pump starts: it will not be written while it runs
+  return true;
+}
+
+void CoffeeMachine::startFlush() {
+  if (!readyForWater()) {
+    return;
+  }
+  resultBeforeFlush_ = resultShown_;
+  extraction_.startFlush(millis(), screen_.settings().flush);
+}
+
+// The warm up restarts the counters of the water: not while the water of the last stop is still being counted (2 s).
+void CoffeeMachine::startWarm() {
+  if (extraction_.settlePending() || !readyForWater()) {
+    return;
+  }
+  screen_.withdrawCalibration();
+  extraction_.startWarm(millis(), screen_.settings().warm);
+  screen_.showExtractionStarted();
 }
 
 // A move of the steam switch. Like any action it counts as activity and wakes the machine up; unlike the first push of a
@@ -482,12 +542,9 @@ void CoffeeMachine::handleExtractionPush() {
       extraction_.stop(EXTRACTION_FINISHED);
       break;
 
-    case EXTRACTION_FLUSH_WAIT:
-      extraction_.startFlush(millis());
-      break;
-
     case EXTRACTION_FLUSHING:
-      // Stop the flush before its time
+    case EXTRACTION_WARMING:
+      // Stopped before its end
       extraction_.stop(EXTRACTION_FINISHED);
       break;
 
@@ -504,7 +561,7 @@ void CoffeeMachine::startExtraction(uint32_t pressTime) {
   calibrationOffered_ = false;   // the previous extraction can no longer be used to calibrate
   screen_.withdrawCalibration();
   extraction_.setFlowLimit(settings.flowLimit / 10.0f);
-  extraction_.start(pressTime, settings.preinfusion, settings.preinfusionWait, settings.flush);
+  extraction_.start(pressTime, settings.preinfusion, settings.preinfusionWait);
   screen_.showExtractionStarted();
   // The journal gets this extraction when its values are final
   if (extraction_.isActive()) {
@@ -551,7 +608,7 @@ void CoffeeMachine::switchToManual(uint32_t now) {
 }
 
 // The push of the start / stop button:
-//   an extraction is running (or its flush): the push of the encoder (end it, start / stop the flush, stop MANUAL);
+//   something is running: it is ended (extraction, MANUAL, flush, warm up);
 //   after a no-water error: the error is cleared, nothing is started;
 //   nothing is running: whatever was being set is kept, the volume is selected again and an extraction starts.
 void CoffeeMachine::handleStartButton() {
@@ -584,27 +641,10 @@ void CoffeeMachine::handleStartButton() {
 }
 
 // Double push: validates the parameter being edited and selects the next one (the cycle is in ScreenController.h).
-// Ignored during an extraction; during a flush it stops the flush first. Validating CAL applies the calibration.
+// Ignored while something runs (extraction, flush, warm up). Validating CAL applies the calibration.
 void CoffeeMachine::handleDoublePush() {
-  switch (extraction_.state()) {
-    case EXTRACTION_ERROR_NO_WATER:
-      return;   // ignored until the error is cleared by the start button
-
-    case EXTRACTION_PREINFUSION:
-    case EXTRACTION_PREINFUSION_WAIT:
-    case EXTRACTION_RUNNING:
-    case EXTRACTION_MANUAL:
-      // Ignored during the extraction (pre-infusion included): the start button stops it
-      return;
-
-    case EXTRACTION_FLUSH_WAIT:
-    case EXTRACTION_FLUSHING:
-      // The extraction is over: the flush is skipped / stopped, then the next parameter is selected
-      extraction_.stop(EXTRACTION_FINISHED);
-      break;
-
-    default:
-      break;
+  if (extraction_.isActive() || extraction_.hasNoWaterError()) {
+    return;   // the error: ignored until it is cleared by the start button
   }
   if (screen_.activeParameter() == PARAMETER_CALIBRATION) {
     // The cup weight entered corrects the loss, used by the next extractions

@@ -75,8 +75,8 @@ is lit while the heater is on. The parameter being edited is shown with **large 
 </tr>
 <tr>
 <td align="center"><img src="images/auto-running.png" width="200"><br><b>Extraction</b><br>volume in the cup, time</td>
-<td align="center"><img src="images/auto-result.png" width="200"><br><b>Result</b><br>stays 30 s after the extraction or the flush, then the target comes back</td>
-<td align="center"><img src="images/auto-flush-wait.png" width="200"><br><b>Flush, waiting</b><br>push to rinse the grouphead</td>
+<td align="center"><img src="images/auto-result.png" width="200"><br><b>Result</b><br>stays 30 s after the extraction or the warm up, then the target comes back</td>
+<td></td>
 </tr>
 <tr>
 <td align="center"><img src="images/auto-flushing.png" width="200"><br><b>Flushing</b><br>the tag blinks, countdown</td>
@@ -171,9 +171,9 @@ The thermometer, the drop and the clock are **16-level** masks (4 bits per pixel
 | Action | Effect |
 |---|---|
 | **Turn** the encoder | Changes the selected value (not while an extraction runs, except the temperature) |
-| **Short push** of the select button | Nothing. The start / stop button starts and stops the extraction |
+| **Short push** of the select button | Flush of the grouphead; stops a flush or a warm up (known 350 ms after the release) |
 | **Double push** of the select button (two short pushes in 350 ms) | Validates the edited parameter and selects the next one |
-| **Long push** of the select button (800 ms) | Nothing (it only wakes the machine in standby) |
+| **Long push** of the select button (800 ms) | Warms the cup: water into it, see [below](#flush-and-cup-warming) |
 
 The **select button** is a momentary button between **A5 and GND** (internal pull-up, no resistor). It does what the push of the
 encoder did before 2026-12-04; the push of the encoder is not used any more.
@@ -187,9 +187,11 @@ The mode is shown by the letter in the drop: **A** (AUTO) or **M** (MANUAL). The
 1. **Volume**: target volume in the cup (ml)
 2. **CAL**: weight of the cup (g), only after an extraction, see [calibration](#-cup-volume-and-calibration)
 3. **Pre-infusion**: volume sent at the start to wet the puck (ml, 0 = no pre-infusion)
-4. **Wait**: soak time after the pre-infusion (s, 0 = no wait)
-5. **Flush**: duration of the grouphead rinse after the extraction (s, 0 = no flush)
-6. **Temperature**: water setpoint (°C, up to `TEMPERATURE_MAX` = 150: the steaming temperature, 140-145 °C, can be set by hand)
+4. **Warm**: water of the cup warming (ml, 30 to 100, 60 by default); in the cycle it comes right after the pre-infusion,
+   before the flow limit
+5. **Wait**: soak time after the pre-infusion (s, 0 = no wait)
+6. **Flush**: duration of the grouphead rinse (s, 3 to 10, 5 by default)
+7. **Temperature**: water setpoint (°C, up to `TEMPERATURE_MAX` = 150: the steaming temperature, 140-145 °C, can be set by hand)
 
 **MANUAL**: the pump runs until you push the start button again. Nothing to set. The volume shown is simply
 In − Out, with no loss subtracted.
@@ -202,8 +204,7 @@ A second push button, between **A0 and GND** (no resistor: the internal pull-up 
 - **Nothing is running**: whatever was being set is **kept** (saved, and the temperature is applied), the **volume** is selected
   again and an extraction starts, whichever parameter the screen was on. If it was CAL, the weight being entered is validated first
   (the loss is corrected, as the double push does). It starts in AUTO.
-- **During an extraction**: it ends it (AUTO: the flush waits; MANUAL: the pump stops); then
-  it starts the flush, and the next push stops the flush. If the push is held **at least 800 ms** (`LONG_PUSH_MS`) while in AUTO mode, the extraction becomes MANUAL at that moment (the pump keeps running, the button still held); the letter changes to M. At the end of that extraction, AUTO is selected again, and the mode is not saved.
+- **During an extraction**: it ends it. It also stops a flush or a warm up. If the push is held **at least 800 ms** (`LONG_PUSH_MS`) while in AUTO mode, the extraction becomes MANUAL at that moment (the pump keeps running, the button still held); the letter changes to M. At the end of that extraction, AUTO is selected again, and the mode is not saved.
 - **After a no-water error** it clears the error and starts nothing (the only way to clear it); **in standby** the first push only wakes the
   machine, like any action.
 - The push counts when the level has stayed 30 ms (`START_BUTTON_DEBOUNCE_MS`), once, however long it is held; a button held at
@@ -265,8 +266,19 @@ The PID keeps running and takes over above that.
 
 ### After an extraction
 
-The final volume and duration stay on the screen for 30 s (from the end of the extraction in MANUAL mode or without flush,
-from the end of the flush otherwise), then the target values come back (they do not blink). With a flush, the machine waits for a push to start the rinse.
+The final volume and duration stay on the screen for 30 s, then the target values come back (they do not blink).
+
+### Flush and cup warming
+
+Neither is part of an extraction; both are asked with the select button when nothing runs (not in the steaming mode, nor
+after a no-water error), and a push of either button stops them.
+
+- **Flush** (short push): pump on, valve open for the flush time; the duration field counts down with the tag FLUSH. The
+  values of the last extraction are kept and come back afterwards.
+- **Warm** (long push): pump on, valve open until the warm up volume (In − Out, no loss removed) has entered, the pump
+  stopping a little early as in an extraction. The screen follows the volume and the time as in AUTO, and the result stays
+  30 s. The no-water safety applies. Not in the journal, nothing is learned from it, and CAL is withdrawn. It is refused
+  during the 2 s in which the water of the last stop is still counted.
 
 ### The journal of the last extractions
 
@@ -274,7 +286,7 @@ The machine keeps in its EEPROM a **journal of the last 50 AUTO extractions** (a
 extractions are not kept; an AUTO extraction is, whichever phase it ended in (pre-infusion included). It is there to understand an
 extraction that went wrong (a cup of 12 ml instead of 40): how it ended, and what the sensors counted. Nothing in the machine shows
 or uses it. One entry is made per extraction when its values are final (a few seconds after the stop, the water that still
-comes is then counted) and written to the EEPROM when the extraction, its flush included, is over (never while the pump may have to stop; the
+comes is then counted) and written to the EEPROM when nothing runs any more (never while the pump may have to stop; the
 temperature at the end is the one of that moment), so a power cut in the middle loses that extraction only.
 
 | Field | Meaning |
@@ -366,7 +378,7 @@ An entry is 16 bytes (packed: the volumes in tenths of ml, the loss in whole ml,
 
 | Addresses | Content |
 |---|---|
-| 0 .. 21 | the settings (marker, temperature, volume, pre-infusion, wait, flush, 2 unused bytes, loss, stop delay, steaming temperature, flow limit); 22 and 23 are free |
+| 0 .. 21 | the settings (marker, temperature, volume, pre-infusion, wait, flush, warm, 1 unused byte, loss, stop delay, steaming temperature, flow limit); 22 and 23 are free |
 | 24 | the next slot of the journal |
 | 25 .. 824 | the 50 entries of the journal (16 bytes each) |
 | 825 .. 8084 | the 20 curves (363 bytes each: the number of the entry, the number of samples, a checksum, then 180 samples of In and Out at most), the curve of the entry n in the slot n modulo 20 |
@@ -398,8 +410,7 @@ performance trace):
 - at the end of each extraction: its line and its flow curve in the [journal](#the-journal-of-the-last-extractions), and the learned stop delay.
 
 **Never during an extraction.** The data flash is not written while the pump runs or a timed phase counts (pre-infusion, wait, main
-phase, MANUAL, the flush itself): the stop of the pump must not wait for a block. What is due waits for the end (the journal entry, the stop
-delay and the curve are written once the flush is over, or while the machine waits for the push that starts it, the pump being off), and
+phase, MANUAL, a flush, a warm up): the stop of the pump must not wait for a block. What is due waits for the end, and
 the settings also wait while a fade or a roll of the screen is in progress. At most ONE block operation is done per pass of the loop.
 
 The EEPROM layout is in `src/settings/Settings.cpp`.
@@ -430,10 +441,11 @@ stateDiagram-v2
     PREINFUSION --> PREINFUSION_WAIT: volume sent
     PREINFUSION_WAIT --> RUNNING: wait over
     PREINFUSION --> RUNNING: wait = 0
-    RUNNING --> FLUSH_WAIT: target volume or push
-    FLUSH_WAIT --> FLUSHING: push
+    RUNNING --> FINISHED: target volume or push
+    FINISHED --> FLUSHING: short push of the select button
     FLUSHING --> FINISHED: flush over
-    RUNNING --> FINISHED: flush = 0
+    FINISHED --> WARMING: long push of the select button
+    WARMING --> FINISHED: warm up volume or push
     RUNNING --> MANUAL: start button held 800 ms
     MANUAL --> FINISHED: push
     RUNNING --> ERROR_NO_WATER: no flow
@@ -445,8 +457,8 @@ stateDiagram-v2
 | PREINFUSION | on | open | the pre-infusion volume entered the boiler (30 s safety) |
 | PREINFUSION_WAIT | off | open | the wait time is over |
 | RUNNING | on | open | the cup volume reaches the target, or a push |
-| FLUSH_WAIT | off | closed | a push |
-| FLUSHING | on | open | the flush time is over (a double push skips it) |
+| WARMING | on | open | the warm up volume entered the boiler, or a push |
+| FLUSHING | on | open | the flush time is over, or a push |
 | MANUAL | on | open | a push |
 
 A phase whose setting is 0 is skipped. The valve is opened **before** the pump starts and closed **after**
@@ -490,7 +502,7 @@ down): measured on 100 ml, **2 to 3 ml more** came after the target. So the mach
 - **the delay is learned.** After each extraction that ends in the main phase, the machine keeps measuring for 2 s
   (`STOP_SETTLE_MS`) and compares the water that really came after the stop with what it expected; the delay moves 30 % of the
   way toward the one that would have been right. It is saved in the EEPROM, so the next extractions (and the next days)
-  start from it. Nothing is learned from a weak flow (under 2 ml/s), from the pre-infusion, or when the flush starts inside the
+  start from it. Nothing is learned from a weak flow (under 2 ml/s), from the pre-infusion, or when a flush starts inside the
   2 s;
 - once the 2 s have passed the final volume is brought up to date: the number on the screen is the volume that really
   came, **with** the water of the stop, and so is the one used by CAL.
@@ -803,7 +815,8 @@ Every pin, limit, timing and tuning constant is in `src/Config.h`, with comments
 | `DEFAULT_STEAMING_TEMPERATURE` / `STEAM_SETPOINT_SHOW_MS` | 135 / 2000 | Steaming mode: SteamingTemp, °C, and how long the setpoint is shown after a turn (ms) |
 | `TEMPERATURE_OFFSET` | 5 | The probe is hotter than the water at the grouphead of this machine, °C |
 | `volumetric` target of `current_auto.json` | 40 | Default target volume, ml (`VOLUME_MAX` 99) |
-| pre-infusion and wait of `current_auto.json` / `DEFAULT_FLUSH_SECONDS` | 10 / 5 / 5 | AUTO defaults (`WAIT` and `FLUSH` are limited to 9: one digit next to their tag) |
+| pre-infusion and wait of `current_auto.json` / `DEFAULT_FLUSH_SECONDS` | 10 / 5 / 5 | AUTO defaults (`WAIT` up to 9 s; `FLUSH` 3 to 10 s, `FLUSH_MIN_SECONDS` / `FLUSH_MAX_SECONDS`) |
+| `DEFAULT_WARM_ML` / `WARM_MIN_ML` / `WARM_MAX_ML` | 60 / 30 / 100 | Water of the cup warming, ml |
 | `DEFAULT_LOSS_ML` / `LOSS_MAX_ML` | 50 / 200 | Water that does not end in the cup: the first value, and the limit of what CAL can set |
 | `CALIBRATION_GAIN` | 0.75 | How far a weighing moves the loss (1 = it replaces it) |
 | `ROLL_DURATION_MS` / `FADE_OUT_MS` / `FADE_IN_MS` | 260 / 60 / 550 | Rolling seconds, fade out and fade in of a change of parameter or of mode (0 = instant, see [Fonts and transitions](#fonts-and-transitions)) |

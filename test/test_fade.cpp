@@ -215,11 +215,11 @@ int main() {
     CHECK(sameIn(got, expected, VOLUME_ROW));
   }
 
-  // 4. Up to the temperature (5 pushes): the temperature row and the duration row change their look, the picture ends as it is
+  // 4. Up to the temperature (6 pushes): the temperature row and the duration row change their look, the picture ends as it is
   {
     ScreenController sc;
     ready(sc);
-    for (int i = 0; i < 5; i++) {
+    for (int i = 0; i < 6; i++) {
       sc.selectNextParameter();
       run(sc, TOTAL + 100);
     }
@@ -284,7 +284,7 @@ int main() {
     {
       ScreenController sc;
       ready(sc);
-      for (int i = 0; i < 3; i++) {
+      for (int i = 0; i < 4; i++) {
         sc.selectNextParameter();
         run(sc, TOTAL + 100);
       }
@@ -292,7 +292,7 @@ int main() {
     }
     ScreenController sc;
     ready(sc);
-    for (int i = 0; i < 2; i++) {
+    for (int i = 0; i < 3; i++) {
       sc.selectNextParameter();
       run(sc, TOTAL + 100);
     }

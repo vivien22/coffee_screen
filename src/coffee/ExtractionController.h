@@ -5,20 +5,18 @@
   of the water entering the boiler.
   Knows nothing about the encoder, the heater or the screen.
 
-  Phases of an extraction (the pre-infusion and flush phases are optional, see Config.h):
+  Phases of an extraction (the pre-infusion is optional, see Config.h):
 
-      IDLE ──start()──> PREINFUSION ──> PREINFUSION_WAIT ──> RUNNING ──finish()──> FLUSH_WAIT
-                        (wetting,       (soaking,             (main                (waits for
-                         by volume)      by time)              extraction)          startFlush())
-                                                                                       │
-                                                         FINISHED <── FLUSHING <───────┘
-                                                         (or ERROR)   (rinsing)
+      IDLE ──start()──> PREINFUSION ──> PREINFUSION_WAIT ──> RUNNING ──finish()──> FINISHED
+                        (wetting,       (soaking,             (main                (or ERROR)
+                         by volume)      by time)              extraction)
 
-      finish() is the normal end of the extraction (target volume reached, or stopped by the
-      user): it goes to FLUSH_WAIT, or straight to FINISHED if the flush time is 0.
-      stop() ends everything at once, in any phase, without flush.
-      Safety: no flow while the pump runs (PREINFUSION, RUNNING) for NO_FLOW_TIMEOUT_MS:
-      stop(ERROR_NO_WATER). No extraction can start until clearError() (start button).
+  The flush and the warm up of the cup are NOT part of an extraction: startFlush() and startWarm(), when nothing runs.
+
+      finish() is the normal end of the extraction (target volume reached, or stopped by the user).
+      stop() ends everything at once, in any state.
+      Safety: no flow while the pump runs (PREINFUSION, RUNNING, MANUAL, WARMING) for NO_FLOW_TIMEOUT_MS:
+      stop(ERROR_NO_WATER). Nothing can start until clearError() (start button).
 
       State              Pump   3-way valve               Ends when
       -----------------  -----  ------------------------  --------------------------------
@@ -27,19 +25,18 @@
       PREINFUSION        ON     open (water to the puck)  pre-infusion volume reached
       PREINFUSION_WAIT   OFF    open (pressure is held)   wait time elapsed
       RUNNING            ON     open                      target volume (in the cup) reached
-      FLUSH_WAIT         OFF    closed                    startFlush() (short push of the user)
-      FLUSHING           ON     open                      flush time elapsed
       MANUAL             ON     open                      stop() (second push)
+      WARMING            ON     open                      the warm up volume (In - Out) reached
+      FLUSHING           ON     open                      flush time elapsed
 
   The settings given to start(): a pre-infusion volume of 0 skips the whole pre-infusion (the wait
-  too), a wait time of 0 skips only PREINFUSION_WAIT, a flush time of 0 skips the whole flush
-  (FLUSH_WAIT too).
+  too), a wait time of 0 skips only PREINFUSION_WAIT.
 
   PREINFUSION ends when the pre-infusion volume has entered the boiler (In - Out of the flow
   sensors, see Config.h), or after the duration of the phase in the profile. The target volume (in the cup) is
   checked in RUNNING only; the water of the pre-infusion is counted in the volume, as it stays in
   the puck. RUNNING also ends after DURATION_MAX seconds, or when stop() is called. The volume and
-  the duration of the extraction are final at the end of RUNNING: the flush does not change them.
+  the duration of the extraction are final at the end of RUNNING: a flush does not change them.
 */
 
 #pragma once
@@ -54,14 +51,14 @@
 
 // The states PREINFUSION..MANUAL are what the screen and the machine see of the phases of the profile (ShotProfile.h, made by
 // makeAutoProfile() / makeManualProfile()): a pre-infusion phase whose pump runs is PREINFUSION, one whose pump is off is
-// PREINFUSION_WAIT, a brew phase is RUNNING (MANUAL in a MANUAL extraction). FLUSH_WAIT and FLUSHING are not in the profile: the
-// flush is kept as it was and will be done another way. Keep these states together and in this order.
+// PREINFUSION_WAIT, a brew phase is RUNNING (MANUAL in a MANUAL extraction). WARMING and FLUSHING are not in the profile.
+// Keep these states together and in this order (the journal stores the number of the phase).
 enum ExtractionState : uint8_t {
   EXTRACTION_IDLE,
   EXTRACTION_PREINFUSION,        // pump on, valve open: the puck is wetted
   EXTRACTION_PREINFUSION_WAIT,   // pump off, valve open: the puck soaks
   EXTRACTION_RUNNING,            // pump on, valve open: main extraction
-  EXTRACTION_FLUSH_WAIT,         // pump off, valve closed: waits for a short push to start the flush
+  EXTRACTION_WARMING,            // pump on, valve open: water into the cup to warm it
   EXTRACTION_FLUSHING,           // pump on, valve open: the grouphead is rinsed
   EXTRACTION_MANUAL,             // pump on, valve open, until stop(): MANUAL mode
   EXTRACTION_FINISHED,
@@ -81,14 +78,13 @@ class ExtractionController {
     // pressTime: millis() value of the push that started the extraction (timer start).
     // preinfusionMl: water to send during PREINFUSION (0 = no pre-infusion, the wait is skipped too).
     // waitSeconds: duration of PREINFUSION_WAIT (0 = skipped).
-    // flushSeconds: duration of FLUSHING (0 = no flush).
-    void start(uint32_t pressTime, uint16_t preinfusionMl, uint16_t waitSeconds, uint16_t flushSeconds);
+    void start(uint32_t pressTime, uint16_t preinfusionMl, uint16_t waitSeconds);
 
     // Start an extraction from any profile (the AUTO one of start() is made by makeAutoProfile()): the phases are run in order from the
     // first. The targets are those of the GaggiMate format: "pumped" counts the water (In - Out) since the START OF THE PHASE, as
     // GaggiMate does, so a profile written for it ends its phases at the same moments. The volume target of a brew phase is replaced on
     // every pass by the target volume given to update(). Ignored if an extraction is in progress, or the profile has no phase.
-    void startProfile(uint32_t pressTime, const ShotProfile &profile, uint16_t flushSeconds);
+    void startProfile(uint32_t pressTime, const ShotProfile &profile);
 
     // An AUTO extraction that is pumping (PREINFUSION or RUNNING) becomes a MANUAL one at once (the long push of the start button): the
     // pump keeps running, the water counted so far and the duration (from the push) are kept, the next push stops it.
@@ -96,8 +92,7 @@ class ExtractionController {
     bool switchToManual(uint32_t now);
 
     // Normal end of the extraction, from PREINFUSION, PREINFUSION_WAIT or RUNNING: the pump is
-    // switched off, then the valve closes, the final values are kept. Next phase is FLUSH_WAIT,
-    // or FINISHED if the flush time is 0. Ignored in any other state.
+    // switched off, then the valve closes, the final values are kept. State FINISHED. Ignored in any other state.
     void finish(uint32_t now);
 
     // The valve and the pump of the cooldown of the boiler after the steaming mode (see BoilerCooldown.h): valve open = the water goes
@@ -105,11 +100,15 @@ class ExtractionController {
     // Both false = everything off. Ignored during an extraction.
     void setCooldownPump(bool valveOpen, bool pumpOn);
 
-    // FLUSH_WAIT -> FLUSHING (pump on, valve open for the flush time). Ignored in any other state.
-    void startFlush(uint32_t now);
+    // A flush of the grouphead (pump on, valve open for this time): the values of the last extraction are kept. Ignored while
+    // something runs or after a no-water error.
+    void startFlush(uint32_t now, uint16_t seconds);
 
-    // End the extraction in any phase, flush included, without flush: the pump is switched off,
-    // then the valve closes.
+    // The warm up of the cup: pump on, valve open, until this water (In - Out) has entered. volumeMl() and durationSeconds()
+    // follow it, as in a MANUAL extraction; nothing is learned, no calibration. Ignored while something runs or after a no-water error.
+    void startWarm(uint32_t pressTime, uint16_t ml);
+
+    // End what runs, in any state: the pump is switched off, then the valve closes.
     // finalState: EXTRACTION_FINISHED (stopped by the user) or EXTRACTION_ERROR.
     void stop(ExtractionState finalState);
 
@@ -146,16 +145,13 @@ class ExtractionController {
 
     void clearError();
 
-    // True from start() to the end of the sequence, whatever the phase (pre-infusion and flush
-    // included), even while the pump is stopped (PREINFUSION_WAIT, FLUSH_WAIT).
+    // True while something runs (an extraction, a warm up or a flush), even while the pump is stopped (PREINFUSION_WAIT).
     bool isActive() const {
-      return state_ >= EXTRACTION_PREINFUSION && state_ <= EXTRACTION_MANUAL;   // the phases of the table
+      return state_ >= EXTRACTION_PREINFUSION && state_ <= EXTRACTION_MANUAL;
     }
 
-    // True during FLUSH_WAIT and FLUSHING
-    bool isFlush() const {
-      return state_ == EXTRACTION_FLUSH_WAIT || state_ == EXTRACTION_FLUSHING;
-    }
+    bool isFlush() const { return state_ == EXTRACTION_FLUSHING; }
+    bool isWarming() const { return state_ == EXTRACTION_WARMING; }
 
     // Values of the current (or last) extraction, final from the end of RUNNING. The duration is
     // counted from the push that started the extraction, so it includes the pre-infusion.
@@ -163,8 +159,7 @@ class ExtractionController {
     uint16_t durationSeconds() const { return durationSeconds_; }
 
     // Seconds left in the timed phase in progress, rounded up (5, 4, 3, 2, 1), updated by
-    // update(): PREINFUSION_WAIT, FLUSHING and MANUAL with a time (0 without time: nothing to count down). In FLUSH_WAIT it is the flush time (what the flush
-    // will last): the screen does not show it, it keeps the duration of the extraction. 0 in the
+    // update(): PREINFUSION_WAIT, FLUSHING and MANUAL with a time (0 without time: nothing to count down). 0 in the
     // other states. The screen shows it instead of the duration during these phases.
     uint16_t phaseSecondsLeft() const { return phaseSecondsLeft_; }
 
@@ -184,7 +179,7 @@ class ExtractionController {
     void setFlowLimit(float mlPerS) { flowLimitMlPerS_ = mlPerS; }
 
     // The level of the pump (%) the dimmer must apply: 0 when the pump is off (its SSR is off too), the level of the phase in the
-    // profile (PUMP_LEVEL_FULL in the flush and the cooldown), the level of the flow limit in RUNNING. The machine gives it to the dimmer (drivers/PumpDimmer.h).
+    // profile (PUMP_LEVEL_FULL in the flush, the warm up and the cooldown), the level of the flow limit in RUNNING. The machine gives it to the dimmer (drivers/PumpDimmer.h).
     uint8_t pumpLevel() const { return pumpLevel_; }
 
     // The delay (seconds of flow) by which the pump is stopped before the target, see coffee/StopDelay.h. The machine gives the
@@ -212,7 +207,7 @@ class ExtractionController {
     // Duration (ms) of the phase in progress, from the profile; 0 = no time limit
     uint32_t phaseLimitMs() const;
 
-    // What the phase in progress does, from the profile (the flush states have their own): the PHASE_* flags of the .cpp,
+    // What the phase in progress does, from the profile (the flush and the warm up have their own): the PHASE_* flags of the .cpp,
     // the duration in seconds, the flow (ml/s) that limits the pump (0 = none)
     uint8_t flagsOf(ExtractionState phase) const;
     uint16_t phaseDurationSeconds(ExtractionState phase) const;
@@ -247,7 +242,8 @@ class ExtractionController {
     ExtractionState state_;
     ShotProfile profile_;       // the phases of the extraction in progress (a copy, with the settings of the user)
     uint8_t phaseIndex_;        // the phase of profile_ in progress
-    uint16_t flushSeconds_;     // the flush time from the settings (0 = no flush)
+    uint16_t flushSeconds_;     // the time of the flush in progress
+    uint16_t warmMl_ = 0;       // the water of the warm up in progress
     uint32_t startedAt_;        // start of the extraction (push time): total duration
     uint32_t phaseStartedAt_;   // start of the current phase: PREINFUSION / PREINFUSION_WAIT / FLUSHING timers
     float phaseStartWaterMl_;   // In - Out when the current phase started: the "pumped" target counts from there

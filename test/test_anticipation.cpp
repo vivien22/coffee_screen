@@ -40,15 +40,14 @@ struct Water {
   }
 
   // One extraction up to the target and the settle after it; returns the volume In at the moment the pump stopped
-  float run(uint16_t target, uint8_t flushSeconds = 0) {
+  float run(uint16_t target) {
     f.in = 0; f.out = 0; tail = 0;
-    e.start(t, 0, 0, flushSeconds);
+    e.start(t, 0, 0);
     float atStop = -1;
     for (int i = 0; i < 6000 && (e.isActive() || e.settlePending()); i++) {
       const bool was = (PUMP == 1);
       step(target);
       if (was && PUMP == 0 && atStop < 0) atStop = f.in;
-      if (e.state() == EXTRACTION_FLUSH_WAIT && !e.settlePending()) break;
     }
     return atStop;
   }
@@ -134,36 +133,28 @@ int main() {
     CHECK(w.e.takeSettled());                               // the final volume is still brought up to date
   }
 
-  // ---- the flush starts inside the settle window: the pump runs again, nothing is learned
+  // ---- a flush asked inside the settle window: the pump runs again, nothing is learned
   {
     Water w;
     w.f.in = 0; w.f.out = 0; w.tail = 0;
-    w.e.start(t, 0, 0, 3);
-    for (int i = 0; i < 6000 && w.e.state() != EXTRACTION_FLUSH_WAIT; i++) w.step(100);
-    CHECK(w.e.state() == EXTRACTION_FLUSH_WAIT && w.e.settlePending());
+    w.e.start(t, 0, 0);
+    for (int i = 0; i < 6000 && w.e.state() != EXTRACTION_FINISHED; i++) w.step(100);
+    CHECK(w.e.settlePending());
     for (int i = 0; i < 50; i++) w.step(100);               // 0.5 s
-    w.e.startFlush(t);
+    w.e.startFlush(t, 3);
     for (int i = 0; i < 300; i++) w.step(100);
     CHECK(!w.e.settlePending() && !w.e.stopDelayLearned() && w.e.stopDelaySeconds() == STOP_DELAY_DEFAULT_S);
-  }
-
-  // ---- with a flush the extraction values are final after the settle, in FLUSH_WAIT
-  {
-    Water w;
-    w.run(100, 3);
-    CHECK(w.e.state() == EXTRACTION_FLUSH_WAIT && !w.e.settlePending());
-    CHECK(w.e.volumeMl() == 101);
   }
 
   // ---- a new extraction in the settle window ends the measure
   {
     Water w;
     w.f.in = 0; w.f.out = 0; w.tail = 0;
-    w.e.start(t, 0, 0, 0);
+    w.e.start(t, 0, 0);
     for (int i = 0; i < 6000 && w.e.state() != EXTRACTION_FINISHED; i++) w.step(100);
     CHECK(w.e.settlePending());
     for (int i = 0; i < 30; i++) w.step(100);
-    w.e.start(t, 0, 0, 0);
+    w.e.start(t, 0, 0);
     w.step(100);
     CHECK(!w.e.settlePending() && !w.e.stopDelayLearned());
   }
@@ -172,7 +163,7 @@ int main() {
   {
     Water w;
     w.f.in = 0; w.f.out = 0; w.tail = 0;
-    w.e.start(t, 0, 0, 0);
+    w.e.start(t, 0, 0);
     for (int i = 0; i < 400; i++) w.step(100);              // 4 s: 20 ml
     w.e.finish(t);
     for (int i = 0; i < 400; i++) w.step(100);
@@ -181,7 +172,7 @@ int main() {
   {
     Water w;
     w.f.in = 0; w.f.out = 0; w.tail = 0;
-    w.e.start(t, 10, 0, 0);                                 // pre-infusion of 10 ml
+    w.e.start(t, 10, 0);                                 // pre-infusion of 10 ml
     for (int i = 0; i < 400; i++) w.step(100);
     CHECK(w.e.state() != EXTRACTION_PREINFUSION);           // it ended on its volume ...
     CHECK(!w.e.stopDelayLearned());                         // ... and nothing was learned from it

@@ -14,17 +14,19 @@
 
 // Parameter selected on the screen (large digits), adjusted by the encoder.
 // A double push selects the next one, in the order of this enum, then loops back to the volume.
-// AUTO mode: volume, CAL (only after an extraction), pre-infusion, wait, flush, temperature. Nothing is set in MANUAL (it only
+// AUTO mode: volume, CAL (only after an extraction), pre-infusion, warm, limit, wait, flush, temperature. Nothing is set in MANUAL (it only
 // lasts one extraction).
+// The warm up volume too, with the "WARM" tag.
 // The pre-infusion volume is shown in the volume field with the "PRE" tag; the wait and flush times
 // are shown in the duration field with the "WAIT" / "FLUSH" tag.
 enum ActiveParameter {
   PARAMETER_VOLUME,
   PARAMETER_CALIBRATION,        // AUTO mode, after an extraction: the real weight of the cup (g), corrects the loss
   PARAMETER_PREINFUSION,        // pre-infusion volume (ml)
+  PARAMETER_WARM,               // water of the warm up of the cup (ml)
   PARAMETER_FLOW_LIMIT,         // AUTO, after the pre-infusion: flow limit of the extraction (ml/s, 0.1 steps), 0 = none
   PARAMETER_PREINFUSION_WAIT,   // wait time after the pre-infusion (s)
-  PARAMETER_FLUSH,              // flush time after the extraction (s)
+  PARAMETER_FLUSH,              // flush time (s)
   PARAMETER_TEMPERATURE,
   PARAMETER_COUNT
 };
@@ -39,7 +41,7 @@ class ParameterEditor {
     void select(ActiveParameter parameter) { active_ = parameter; }
 
     // The parameter after the selected one in the cycle of the double push, skipping CAL when there is none:
-    //   volume -> [CAL, only after an extraction] -> pre-infusion -> limit -> wait -> flush -> temperature -> volume
+    //   volume -> [CAL, only after an extraction] -> pre-infusion -> warm -> limit -> wait -> flush -> temperature -> volume
     ActiveParameter next() const;
 
     // AUTO <-> MANUAL (the selected parameter is not changed: the caller selects the volume)
