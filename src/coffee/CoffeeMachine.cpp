@@ -1,4 +1,4 @@
-// CoffeeMachine.cpp: the main update() pass and the handlers of the encoder actions (double and long push).
+// CoffeeMachine.cpp: the main update() pass and the handlers of the user actions (encoder, start button, steam switch).
 
 #include "CoffeeMachine.h"
 #include "../Config.h"
@@ -49,6 +49,7 @@ void CoffeeMachine::begin() {
 #ifdef START_BUTTON
   startButton_.begin();   // a button that is held at power-up does nothing
 #endif
+  steamSwitch_.begin();   // a switch that is closed at power-up does nothing
   lastActivityAt_ = millis();
   screen_.update(millis());
 
@@ -72,6 +73,7 @@ void CoffeeMachine::update() {
   // must not be later than "now".
   pollEncoder();
   pollStartButton();
+  pollSteamSwitch();
 
   const uint32_t now = millis();
 
@@ -91,7 +93,7 @@ void CoffeeMachine::update() {
   }
 #if STEAM_TIMEOUT_MINUTES > 0
   if (steaming_ && (uint32_t)(now - lastActivityAt_) >= STEAM_TIMEOUT_MINUTES * 60000UL) {
-    leaveSteaming();   // forgotten: back to the brewing, through the cooldown as with the long push
+    leaveSteaming();   // forgotten: back to the brewing, through the cooldown as when the switch is opened
   }
 #endif
   writeFlash(now);   // the settings, the journal, the stop delay and the curves that wait for a quiet moment
@@ -120,6 +122,7 @@ void CoffeeMachine::update() {
   if (!steaming_) {
     showExtraction(now);
   }
+  enterSteamingWhenFree(now);   // here: what ended in this pass has been shown and journalled
 
   if (temperature_.isValid()) {
     screen_.showLiveTemperature(now, temperature_.celsius() - TEMPERATURE_OFFSET);
@@ -309,27 +312,47 @@ void CoffeeMachine::pollEncoder() {
   handlePush(pushEvent);
 }
 
-// What each push of the encoder does. The long push enters and leaves the steaming mode, where the double push
-// does nothing (the temperature is the only thing to set).
+// What each push of the encoder does: only the double push does something, and not in the steaming mode
+// (the temperature is the only thing to set).
 void CoffeeMachine::handlePush(PushEvent pushEvent) {
   switch (pushEvent) {
-    case PUSH_LONG:   toggleSteaming();   break;
     case PUSH_DOUBLE: if (!steaming_ && !cooldown_.active()) handleDoublePush(); break;
     default: break;
   }
 }
 
-// The steaming mode (long push, to enter it and to leave it), only when nothing is going on: the heater regulates the steaming
-// temperature, there is no extraction (it is not updated: no volume is read, the start button does nothing), and the screen shows
-// the temperature alone. What was being set is validated first (and the mode of the machine stays as it is).
-void CoffeeMachine::toggleSteaming() {
-  if (extraction_.isActive()) {
+// A move of the steam switch. Like any action it counts as activity and wakes the machine up; unlike the first push of a
+// button, closing it is handled at once (the position of the switch says what is wanted). Opening it leaves the steaming mode,
+// and withdraws a request that was still waiting.
+void CoffeeMachine::pollSteamSwitch() {
+  const uint32_t now = millis();
+  const SwitchEvent event = steamSwitch_.update(now);
+  if (event == SWITCH_NONE) {
     return;
   }
-  if (steaming_) {
+  lastActivityAt_ = now;
+  wakeUp();
+  steamAsked_ = (event == SWITCH_CLOSED);
+  if (!steamAsked_ && steaming_) {
     leaveSteaming();
+  }
+}
+
+// The steaming mode starts only when nothing is going on: no extraction (its flush included), its end shown, and the water
+// that comes after the stop counted (in the steaming mode the extraction is not updated any more).
+void CoffeeMachine::enterSteamingWhenFree(uint32_t now) {
+  if (!steamAsked_ || extraction_.isActive() || wasExtracting_ || extraction_.settlePending()) {
     return;
   }
+  steamAsked_ = false;   // once: after the timeout, the switch has to be moved again
+  lastActivityAt_ = now;
+  enterSteaming();
+}
+
+// The steaming mode (the steam switch): the heater regulates the steaming temperature, there is no extraction (it is not
+// updated: no volume is read, the start button does nothing), and the screen shows the temperature alone. What was being set
+// is validated first (and the mode of the machine stays as it is).
+void CoffeeMachine::enterSteaming() {
   stopCooldown();
   saveSettings();
   steaming_ = true;

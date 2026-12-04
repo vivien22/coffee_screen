@@ -20,6 +20,8 @@ typedef uint8_t byte;
 #define A3 17
 #define A4 18
 #define A5 19
+#define A6 20
+#define A7 21
 // F("...") gives a string of the "flash" of the stub: its characters are scrambled (xor 0x80) and only pgm_read_byte() brings them back,
 // as on the board where a plain read of a flash string gives the RAM at that address. A code that reads such a string with *p fails here.
 const char *stubFlashString(const char *literal);

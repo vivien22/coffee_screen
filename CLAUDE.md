@@ -17,16 +17,19 @@ CJMCU-111 encoder, MAX31865 + PT100, PID heater, pump and 3-way valve relays, tw
   watchdog `WATCHDOG_MS`). `src/platform/nano_r4/wiring_private.h` is an empty stand-in that Adafruit_GC9A01A needs. Keep the board
   specific code in that folder.
 - The shared pins: pump SSR D4 (after the dimmer, which is in I2C on D1 SDA / D0 SCL), valve A3, flow In A1, flow Out A2 (A1 = channel 6, A2 = channel 7; D2 / D3 = channels 0 / 1; no interrupt on A4
-  nor A5; start button A0; A7 reserved for the pressure transducer, `PIN_PRESSURE`, not read yet). A GPIO gives 8 mA at most.
+  nor A5; start button A0; steam switch A6; A7 reserved for the pressure transducer, `PIN_PRESSURE`, not read yet). A GPIO gives 8 mA at most.
 - Kept from the R3 time because they work (they can be simplified, nothing requires it): every text is drawn by `putText()` (do not
   call `tft.print()` / `setFont` / `setCursor`), the icons are stored compressed, `F()` and `pgm_read_*` (no-ops on the R4, the tests
   rely on them), the journal of 50 entries of 16 bytes (since 2026-11-24, to make room for the flow curves).
 
-## Steaming mode (long push of the encoder)
-- Asked by the user 2026-11-19: the long push enters / leaves a steaming mode (`CoffeeMachine::toggleSteaming()`, only when no extraction is
-  active). SteamingTemp (`Settings::steamingTemperature`, EEPROM after the stop delay, blank = 135) and BrewingTemp (`temperature`).
-  `steaming_`: `updateExtraction()` / `showExtraction()` are not called (no volume read), the start button does nothing, short and double
-  pushes are ignored, `saveSettings()` applies the steaming setpoint; the screen (`ScreenController::enterSteaming/leaveSteaming`,
+## Steaming mode (two position switch on A6)
+- Asked by the user 2026-11-19. Since 2026-12-04 (asked by the user) it is selected by a two position switch between A6 and GND
+  (`drivers/SteamSwitch`, internal pull-up, closed = steam) and NOT by the long push of the encoder any more (which does nothing).
+  Only a move counts (not the position at power-up or after the timeout). Closed during an extraction: `steamAsked_`, the mode starts
+  in `enterSteamingWhenFree()` once it is over and settled. A6 chosen to keep A4 / A5 (`Wire`) free; its internal pull-up was not yet
+  checked on the board. The switch was a 230 V one: it must be fully disconnected from the mains. SteamingTemp (`Settings::steamingTemperature`, EEPROM after the stop delay, blank = 135) and BrewingTemp (`temperature`).
+  `steaming_`: `updateExtraction()` / `showExtraction()` are not called (no volume read), the start button does nothing, the pushes of the
+  encoder are ignored, `saveSettings()` applies the steaming setpoint; the screen (`ScreenController::enterSteaming/leaveSteaming`,
   `Display::drawSteamTemperature` / `drawSteamIcon`: thermometer, ICON_STEAM volutes, text STEAM) shows the temperature alone in large digits, the setpoint for `STEAM_SETPOINT_SHOW_MS` after a turn.
   `TEMPERATURE_OFFSET` applies as in the other modes (the user tried without it, then asked to keep it, 2026-11-19). Not saved across a reboot.
 
@@ -153,7 +156,7 @@ CJMCU-111 encoder, MAX31865 + PT100, PID heater, pump and 3-way valve relays, tw
   the heater relay 500 ms at the pump start (made it worse). The pump never depends on the temperature (test `coldBoiler`).
 - The start / stop button (A0 to GND, `START_BUTTON`): nothing running = keep (save) what was being set, select the volume again, start an
   extraction (CAL: validated first); running = the short push of the encoder (end, start / stop the flush, stop MANUAL); no-water error
-  = nothing; standby = wake only. Asked by the user 2026-11-19. The long push of the encoder now enters / leaves the steaming mode (see below); the old actions of the long push (AUTO <-> MANUAL, clear the no-water error) are on the short push (`handleShortPush()`); only the button starts / ends / flushes / stops. Double push unchanged. Since 2026-12-03 (asked by the user) the short push of the encoder does nothing: MANUAL is only reached by the long push of the start button (never saved; the MANUAL time setting was removed), and the start button clears the no-water error.
+  = nothing; standby = wake only. Asked by the user 2026-11-19. The long push of the encoder entered / left the steaming mode until 2026-12-04 (now the steam switch, see below); the old actions of the long push (AUTO <-> MANUAL, clear the no-water error) are on the short push (`handleShortPush()`); only the button starts / ends / flushes / stops. Double push unchanged. Since 2026-12-03 (asked by the user) the short push of the encoder does nothing: MANUAL is only reached by the long push of the start button (never saved; the MANUAL time setting was removed), and the start button clears the no-water error.
 - The pump stops BEFORE the target volume: the volume is checked on every pass with the pulses not yet converted, and
   `volume + stopDelay x flow >= target` stops it (the water of the stop, 2-3 ml at 5 ml/s, fills the rest). `stopDelay` (seconds)
   is learned after every extraction that ends in the main phase (STOP_SETTLE_MS later: water that came / flow at the stop,
@@ -215,7 +218,7 @@ CJMCU-111 encoder, MAX31865 + PT100, PID heater, pump and 3-way valve relays, tw
   it worse (cold water). So no pump "steam assist"; instead full power more than `STEAM_FULL_POWER_BELOW` (1 C) under the setpoint
   (the ~5 C overshoot after it was accepted by the user).
 - `src/coffee/BoilerCooldown.{h,cpp}` (pure logic, `test_boiler_cooldown`; asked by the user 2026-12-04, it REPLACED `BoilerRefill`, which
-  refilled with the valve closed until the OPV sent the water back): leaving the mode with the long push opens the valve and pulses the pump
+  refilled with the valve closed until the OPV sent the water back): leaving the mode (switch opened) opens the valve and pulses the pump
   (`ExtractionController::setCooldownPump(valveOpen, pumpOn)`: water through the boiler and out of the grouphead, like the flush) until
   the probe is at most `COOLDOWN_DONE_MARGIN` over the brewing setpoint. Pulses (the first one `COOLDOWN_FIRST_PULSE_MS` = 10 s, asked by the user, then `COOLDOWN_PULSE_MS` / `_REST_MS`) because the PT100 is
   outside the boiler and lags: measured on the `pid-tuning` data (`tuning/data/*.csv`, 14 runs of 100 ml, valve open, heater ON): 7.5 s of dead time, then it falls on for 8-11 s after the pump stops (+4.4 C per 100 ml); so the end is judged on the probe minus `COOLDOWN_LAG_DEG_PER_ML` x the ml of the last `COOLDOWN_LAG_MS` (0.07: a guess, heater off here). The thermal mass of the boiler is NOT known (energy balance 0.35-1 kJ/K, a fit 2.7-3.7 kJ/K: both poor): the volume needed for 135 -> 98 C could be 50 to 300 ml. A trace line a second (`Cooldown probe ...`) is printed to tune it on the machine. Last step (asked by the user 2026-12-04): once the probe is right, `COOLDOWN_RINSE_MS` = 10 s with the pump on and the valve CLOSED (`valveOpen()` false: water out through the OPV and the Out sensor, to cool that circuit), then the cooldown is over; it needs no probe and also follows a short steaming. Limits: `COOLDOWN_MAX_ML` 300, `_MAX_MS` 140 s, no probe, no water (checked in EVERY pulse: then `ExtractionController::setNoWaterError()`, the

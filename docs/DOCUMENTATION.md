@@ -173,7 +173,7 @@ The thermometer, the drop and the clock are **16-level** masks (4 bits per pixel
 | **Turn** | Changes the selected value (not while an extraction runs, except the temperature) |
 | **Short push** | Nothing. The start / stop button starts and stops the extraction |
 | **Double push** (two short pushes in 350 ms) | Validates the edited parameter and selects the next one |
-| **Long push** (800 ms) | Enters and leaves the **steaming mode** (nothing going on) |
+| **Long push** (800 ms) | Nothing: the steaming mode has its own switch |
 
 A short push is reported 350 ms after the release, because the machine waits to see whether a second push
 follows.
@@ -211,8 +211,17 @@ A second push button, between **A0 and GND** (no resistor: the internal pull-up 
 
 ### Steaming mode
 
-A **long push** of the encoder (800 ms), with nothing going on, enters the steaming mode; another long push leaves it (a long push
-during an extraction does nothing). The machine then only regulates the boiler (PID and heater) at the **steaming temperature**
+The **steam switch** (two positions, between A6 and GND) selects it: closed = steam, open = brewing.
+
+- **Closing it** enters the steaming mode. During an extraction (its flush included) nothing happens at once: the mode starts when it is
+  over and the water that comes after the stop is counted, if the switch is still closed.
+- **Opening it** leaves the mode, through the cooldown (below). Closing it again during the cooldown stops it and enters the mode.
+- **Only a move counts**: closed at power-up, or still closed after the timeout (below), it does nothing until it is opened and closed
+  again. Opening it then only counts as an action.
+- **In standby** a move wakes the machine; closing it also enters the mode.
+- The level has to stay 30 ms to count (`STEAM_SWITCH_DEBOUNCE_MS`).
+
+In the steaming mode the machine only regulates the boiler (PID and heater) at the **steaming temperature**
 (**SteamingTemp**, 135 °C by default, `DEFAULT_STEAMING_TEMPERATURE`); the temperature of the brewing (**BrewingTemp**) is the one of the
 other modes, and both are kept in the EEPROM. The heater is at **full power** as soon as the temperature is more than 1 °C under
 SteamingTemp (`STEAM_FULL_POWER_BELOW`): the steam drawn makes it drop about 12 °C in a few seconds, and the PID alone stayed near 80 %.
@@ -226,7 +235,7 @@ The PID keeps running and takes over above that.
 - **Leaving it**: the brewing setpoint is applied again, the real screen is drawn again in full with the volume selected. The mode is
   not saved: after a reboot the machine is in brewing mode. The standby works as in the other modes.
 - **The cooldown of the boiler**: in the steaming mode the boiler is at 135-145 °C, and the heater cannot take heat away, so the first
-  extraction would be far too hot. Leaving the mode with the long push cools it down at once: the valve opens and the pump pushes cold
+  extraction would be far too hot. Leaving the mode (switch opened) cools it down at once: the valve opens and the pump pushes cold
   water from the tank through the boiler and out of the grouphead into the drip tray (like the flush), until the probe is at most
   2 °C above the brewing setpoint (`COOLDOWN_DONE_MARGIN`). The water that leaves is replaced by the pump, so this also refills what the
   steam took. The probe is outside the boiler and answers late, so the pump works in pulses: a first long one of 10 s
@@ -250,7 +259,7 @@ The PID keeps running and takes over above that.
   and the double push do nothing meanwhile. The real screen comes back when it is over (or stopped). At the start, the water that meets
   the hot boiler spits steam at the grouphead for a few seconds: take the portafilter off, or at least without fresh coffee in it.
 - **Forgotten**: after 5 minutes without any action (`STEAM_TIMEOUT_MINUTES`; the start / stop button counts as an action) the
-  machine leaves the steaming mode by itself, through the cooldown as with the long push (the drip tray gets the water).
+  machine leaves the steaming mode by itself, through the cooldown as when the switch is opened (the drip tray gets the water), even with the switch still closed.
 
 ![steaming](images/steaming.png) ![cooldown](images/cooldown.png)
 
@@ -656,6 +665,7 @@ before the target and learns the delay itself, see [The stop before the target](
 | TFT backlight | D9 |
 | MAX31865 chip select | D6 |
 | Start / stop button (optional) | A0, between A0 and GND (the internal pull-up is used: no resistor) |
+| Steam switch (two positions) | A6, between A6 and GND (internal pull-up: no resistor); closed = steam. Its mains wiring must be removed |
 | Pump SSR (after the dimmer) | D4 |
 | Heater relay | D5 |
 | 3-way valve relay | A3 |
@@ -799,6 +809,7 @@ Every pin, limit, timing and tuning constant is in `src/Config.h`, with comments
 | `PID_KP` / `PID_KI` / `PID_KD` | 40 / 0.3 / 500 | PID gains, over a 1 s window |
 | `STEAM_FULL_POWER_BELOW` | 1.0 | Steaming mode: full power this many °C under the setpoint |
 | `STANDBY_MINUTES` | 30 | 0 = no standby |
+| `PIN_STEAM_SWITCH` / `STEAM_SWITCH_DEBOUNCE_MS` | A6 / 30 | The steam switch (between the pin and GND) |
 | `STEAM_TIMEOUT_MINUTES` | 5 | The steaming mode is left by itself after this long without action (0 = never) |
 | `COOLDOWN_DONE_MARGIN` / `_FIRST_PULSE_MS` / `_PULSE_MS` / `_REST_MS` | 2.0 / 10000 / 5000 / 8000 | The cooldown of the boiler when the steaming mode is left: done at this many degrees over the brewing setpoint (probe), the pump pulses |
 | `COOLDOWN_RINSE_MS` | 10000 | The last step of the cooldown: the pump with the valve closed, through the OPV and the Out sensor |
@@ -921,6 +932,7 @@ src/
   drivers/
     CJMCU111               rotary encoder + push button (short, double, long push)
     StartButton            the start / stop button: debounce, push and long push
+    SteamSwitch            the two position steam switch: debounce, closed and opened
     FlowSensor             flow sensors (pin change interrupt); replaced by a mock or a simulator in the tests
     SerialConsole          the commands of the USB serial line (j = journal, p = performance trace)
     Perf                   the performance trace (longest loop pass, drawing, flash operation), printed by the console command p

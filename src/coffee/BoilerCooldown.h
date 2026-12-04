@@ -1,5 +1,5 @@
 /*
-  BoilerCooldown: when the steaming mode is left (long push) the boiler is at the steaming temperature (135-145 C), far above the
+  BoilerCooldown: when the steaming mode is left (steam switch) the boiler is at the steaming temperature (135-145 C), far above the
   brewing one. The heater cannot take heat away, so cold water from the tank is pumped through the boiler and out of the grouphead
   (the valve open, like the flush: the water goes to the drip tray) until the probe is back near the brewing setpoint. This also
   refills what the steam took from the boiler: whatever leaves by the grouphead is replaced by the pump.

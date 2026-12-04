@@ -42,8 +42,8 @@ Built and used every day on an **Ascaso Steel Uno Pro**: it controls the boiler 
 ### Temperature
 - **PID boiler control** with a feedforward on the water flow: when cold water enters the boiler the heater anticipates
   instead of reacting late. PT100 probe on a MAX31865, with an offset to show the temperature of the water, not of the probe.
-- **Steaming mode**: a long push switches to a dedicated mode: the machine only regulates the boiler at the steaming
-  temperature (135 °C by default), no extraction, the temperature alone on the screen. Another long push goes back.
+- **Steaming mode**: a two position switch selects a dedicated mode: the machine only regulates the boiler at the steaming
+  temperature (135 °C by default), no extraction, the temperature alone on the screen. Opening the switch goes back, through a cooldown of the boiler.
 - **Two saved setpoints**: brewing and steaming temperatures are kept apart.
 - **Standby** after 30 minutes without activity: heater off, a picture on the screen, any action wakes it up.
 
@@ -75,7 +75,7 @@ No-water detection (the pump stops and the screen says so), maximum duration of 
 | Turn the knob | changes the setting shown in large digits (volume, pre-infusion, flow limit, wait, flush, temperature) |
 | Double push | validates it and selects the next one |
 | Press the start button | starts the extraction; during it, ends it, then starts / stops the flush; held 800 ms, switches the extraction to MANUAL; clears the "no water" error |
-| Long push of the knob | enters / leaves the steaming mode |
+| Close / open the steam switch | enters / leaves the steaming mode |
 
 <table>
 <tr>

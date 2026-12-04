@@ -25,13 +25,15 @@
 // Pressure transducer (G1/4, 5 V, 0.5 to 4.5 V for 0 to 1.2 MPa): the pin is only reserved, nothing reads it yet. A7 is a free
 // analog input without an external interrupt.
 #define PIN_PRESSURE      A7
+// The two position switch of the steaming mode (see STEAM_SWITCH_DEBOUNCE_MS below). A6: free, and it leaves A4 / A5 (Wire) alone.
+#define PIN_STEAM_SWITCH  A6
 // D1 (SDA) and D0 (SCL): the hardware I2C of the pump dimmer (DimmerLink, see platform/DimmerBus.h, drivers/PumpDimmer.h and "The pump dimmer" in
 // docs/DOCUMENTATION.md); the pump SSR (PIN_PUMP_RELAY) is after it, between its OUT and the pump
 
 // ---------- CJMCU-111 rotary encoder ----------
 #define ENCODER_STEP      1     // value change per detent
 #define LONG_PUSH_MS      800   // a push held this long (ms) is a long push (reported before the release):
-                                // it enters and leaves the steaming mode
+                                // MANUAL with the start button, nothing with the encoder
 #define DOUBLE_PUSH_MS    350   // max delay (ms) between two short pushes for a double push (0 = disabled)
                                 // a short push is reported once this delay has passed
 
@@ -55,14 +57,16 @@
 #define DURATION_MAX         120     // the software limit of an extraction (s): it stops with an error after that
 #define DEFAULT_TEMPERATURE  93      // used when the EEPROM has never been written
 // The default volume, pre-infusion and wait are not here: they come from the AUTO profile (docs/profiles/current_auto.json).
-// Steaming mode (long push of the encoder): the heater only regulates the steaming temperature (SteamingTemp in the EEPROM,
+// Steaming mode (the steam switch, between PIN_STEAM_SWITCH and GND with the internal pull-up: closed = steam, open = brewing.
+// Only a move of the switch counts: closed at power-up, or still closed after the timeout, it has to be opened and closed again): the heater only regulates the steaming temperature (SteamingTemp in the EEPROM,
 // the temperature of the brewing is BrewingTemp), no extraction, the screen shows the temperature alone. The temperature
 // is set with the encoder (shown STEAM_SETPOINT_SHOW_MS after each turn, then the measured one is shown again).
+#define STEAM_SWITCH_DEBOUNCE_MS      30UL   // the level has to stay this long (ms) to count
 #define DEFAULT_STEAMING_TEMPERATURE  135    // used when the EEPROM has never been written
 #define STEAM_SETPOINT_SHOW_MS        2000UL
-// Without any action for STEAM_TIMEOUT_MINUTES the steaming mode is left by itself (through the cooldown, as with the long push). 0 = never.
+// Without any action for STEAM_TIMEOUT_MINUTES the steaming mode is left by itself (through the cooldown, as when the switch is opened). 0 = never.
 #define STEAM_TIMEOUT_MINUTES         5
-// Leaving the steaming mode with the long push cools the boiler down (coffee/BoilerCooldown.h): the pump pushes cold water through the
+// Leaving the steaming mode (switch opened, or timeout) cools the boiler down (coffee/BoilerCooldown.h): the pump pushes cold water through the
 // boiler and out of the grouphead (valve open, into the drip tray) in pulses, until the probe is at most COOLDOWN_DONE_MARGIN above the
 // brewing setpoint. The pulses are followed by a rest because the probe is outside the boiler and answers late (10 s or more).
 // First guesses, to tune on the machine: too much undershoot = a larger margin or a longer rest.

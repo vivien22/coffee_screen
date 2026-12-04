@@ -15,6 +15,7 @@
 
 #include "../drivers/CJMCU111.h"
 #include "../drivers/StartButton.h"
+#include "../drivers/SteamSwitch.h"
 #include "../drivers/FlowSensor.h"
 #include "../drivers/PumpDimmer.h"
 #include "../settings/Settings.h"
@@ -44,12 +45,14 @@ class CoffeeMachine {
     void switchToManual(uint32_t now);   // the long push of the start button: the AUTO extraction becomes a MANUAL one
     void handleStartButton();  // extraction running: the push of the encoder; nothing running: keep the settings, volume, start
     void startExtraction(uint32_t pressTime);   // keep the settings and start the AUTO extraction
-    void handlePush(PushEvent pushEvent);   // the push events of the encoder: double and long (a short push does nothing)
+    void handlePush(PushEvent pushEvent);   // the push events of the encoder: double (a short or a long push does nothing)
     void handleExtractionPush();   // what the start / stop button does while an extraction runs: end it / start the flush / stop the flush
     void handleDoublePush();   // select the next parameter (volume, pre-infusion, wait, flush, temperature); ignored during
                                // the extraction, skips the flush if it is waiting or running
-    void toggleSteaming();     // the long push: enter / leave the steaming mode (nothing going on)
-    void leaveSteaming();      // back to the brewing through the cooldown of the boiler (the long push, or the mode timed out)
+    void pollSteamSwitch();    // a move of the steam switch: closed asks for the steaming mode, open leaves it
+    void enterSteamingWhenFree(uint32_t now);   // the mode asked for starts once nothing is going on
+    void enterSteaming();
+    void leaveSteaming();      // back to the brewing through the cooldown of the boiler (the switch opened, or the mode timed out)
     void updateCooldown(uint32_t now);
     void stopCooldown();       // stopped from outside: the brewing screen comes back
     void captureJournal();     // the extraction is over: its line for the journal is made (and the recording of its curve stops)
@@ -78,7 +81,9 @@ class CoffeeMachine {
 
     bool wasExtracting_;   // to show the final values of an extraction
     ExtractionState lastState_ = EXTRACTION_IDLE;   // state seen while the extraction was active (to know if a flush ended)
-    bool steaming_ = false;           // steaming mode (see toggleSteaming)
+    SteamSwitch steamSwitch_{PIN_STEAM_SWITCH};
+    bool steamAsked_ = false;          // the switch was closed and the steaming mode has not started yet
+    bool steaming_ = false;           // steaming mode (see enterSteaming)
     bool settingsPending_ = false;    // settings changed (pendingSettings_) and not written yet
     Settings pendingSettings_;        // as they were at the last change: what is being edited afterwards is not saved with them
     uint32_t settingsChangedAt_ = 0;
