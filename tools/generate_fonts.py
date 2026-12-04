@@ -163,8 +163,8 @@ def main():
     units.append(disc(7, 9, 9, -4, -4, 8))          # '5' heater dot: disc of 7 px, centered on the cursor
     units.append(glyph_from_font(slash, "/"))       # '6' slash of "ml/s"
 
-    # Tags: the 14 letters of the words PRE WAIT LIMIT FLUSH CAL STEAM and of the letters of the mode (A, M)
-    tag_letters = "PREWAITFLUSHMC"
+    # Tags: the 17 letters of the words PRE WAIT LIMIT FLUSH CAL STEAM COOLDOWN and of the letters of the mode (A, M)
+    tag_letters = "PREWAITFLUSHMCODN"
     tags = [glyph_from_font(tag, c, TAG_TRACKING) for c in tag_letters]
 
     errs = [glyph_from_font(err_small, c) for c in "ER"]

@@ -94,6 +94,7 @@ int main(int argc, char **argv) {
   { ScreenController sc; ready(sc); sc.enterSteaming(); sc.showLiveTemperature(now_, 131.0); redraw(sc); save("steaming"); }
   { ScreenController sc; ready(sc); sc.enterSteaming(); sc.showLiveTemperature(now_, 96.4); redraw(sc); save("steaming-heating"); }
   { ScreenController sc; ready(sc); sc.enterSteaming(); sc.showTemperatureError(); redraw(sc); save("steaming-error"); }
+  { ScreenController sc; ready(sc); sc.enterSteaming(); sc.leaveSteaming(true); sc.showLiveTemperature(now_, 118.0); redraw(sc); save("cooldown"); }
 
   return 0;
 }

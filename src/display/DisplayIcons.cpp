@@ -128,11 +128,19 @@ void drawIcons() {
 }
 
 // What dresses the steaming screen (drawn once, never touched by the temperature): the thermometer left of the temperature, the
-// volutes of steam above it and the text "STEAM" under it.
+// volutes of steam above it. The text under it is drawSteamTag(): "STEAM", or "COOLDOWN" on the same screen after the steaming.
 void drawSteamIcon() {
   drawIcon(STEAM_ICON_X, STEAM_ICON_Y, ICON_THERMOMETER, ICON_THERMOMETER_WIDTH, ICON_THERMOMETER_HEIGHT);
   drawIcon(STEAM_WISPS_X, STEAM_WISPS_Y, ICON_STEAM, ICON_STEAM_WIDTH, ICON_STEAM_HEIGHT);
-  putText(FONT_TAG, STEAM_TAG_X, STEAM_TAG_BASELINE, COLOR_TAG, F(":624<"));   // FontTag codes: S T E A M
+}
+
+void drawSteamTag(bool cooldown) {
+  tft.fillRect(STEAM_TAG_ZONE_X, STEAM_TAG_ZONE_Y, STEAM_TAG_ZONE_WIDTH, STEAM_TAG_ZONE_HEIGHT, COLOR_BG);
+  if (cooldown) {
+    putText(FONT_TAG, COOLDOWN_TAG_X, STEAM_TAG_BASELINE, COLOR_TAG, F("=>>8?>3@"));   // FontTag codes: C O O L D O W N
+  } else {
+    putText(FONT_TAG, STEAM_TAG_X, STEAM_TAG_BASELINE, COLOR_TAG, F(":624<"));         // FontTag codes: S T E A M
+  }
 }
 
 // The drop icon with the letter of the mode: A (AUTO) or M (MANUAL). Not visible = the icon is erased (blinking).
@@ -167,6 +175,7 @@ void drawDrop(bool, bool) {}
 void drawModeLetter(bool) {}
 void drawDropFrame(bool) {}
 void drawSteamIcon() {}
+void drawSteamTag(bool) {}
 void beginWelcome() {}
 void endWelcome() {}
 void showStandbyPicture() {}

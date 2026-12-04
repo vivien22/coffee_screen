@@ -91,7 +91,7 @@ void CoffeeMachine::update() {
   }
 #if STEAM_TIMEOUT_MINUTES > 0
   if (steaming_ && (uint32_t)(now - lastActivityAt_) >= STEAM_TIMEOUT_MINUTES * 60000UL) {
-    leaveSteaming(false);   // forgotten: back to the brewing, without cooldown (nobody is there)
+    leaveSteaming();   // forgotten: back to the brewing, through the cooldown as with the long push
   }
 #endif
   writeFlash(now);   // the settings, the journal, the stop delay and the curves that wait for a quiet moment
@@ -314,7 +314,7 @@ void CoffeeMachine::pollEncoder() {
 void CoffeeMachine::handlePush(PushEvent pushEvent) {
   switch (pushEvent) {
     case PUSH_LONG:   toggleSteaming();   break;
-    case PUSH_DOUBLE: if (!steaming_) handleDoublePush(); break;
+    case PUSH_DOUBLE: if (!steaming_ && !cooldown_.active()) handleDoublePush(); break;
     default: break;
   }
 }
@@ -327,7 +327,7 @@ void CoffeeMachine::toggleSteaming() {
     return;
   }
   if (steaming_) {
-    leaveSteaming(true);
+    leaveSteaming();
     return;
   }
   stopCooldown();
@@ -337,18 +337,17 @@ void CoffeeMachine::toggleSteaming() {
   saveSettings();   // the setpoint of the mode that starts
 }
 
-// Back to the brewing. cooldown: the boiler is at the steaming temperature, far above the brewing one: cold water goes through it and out
-// of the grouphead in pulses until the probe is near the brewing setpoint (see BoilerCooldown.h). It also refills what the steam took.
-void CoffeeMachine::leaveSteaming(bool cooldown) {
+// Back to the brewing through the cooldown: the boiler is at the steaming temperature, far above the brewing one. Cold water goes through it
+// and out of the grouphead in pulses until the probe is near the brewing setpoint (see BoilerCooldown.h); it also refills what the steam
+// took. The steaming screen stays meanwhile, COOLDOWN in place of STEAM.
+void CoffeeMachine::leaveSteaming() {
   saveSettings();
   steaming_ = false;
-  screen_.leaveSteaming();
   resultShown_ = false;
   saveSettings();   // the brewing setpoint
-  if (cooldown) {
-    cooldown_.begin(millis(), flow_.getVolumeIn());
-    updateCooldown(millis());   // already cool (a short steaming): over at once, the pump never starts
-  }
+  screen_.leaveSteaming(true);
+  cooldown_.begin(millis(), flow_.getVolumeIn());
+  updateCooldown(millis());   // already cool (a short steaming): over at once, the pump never starts
 }
 
 void CoffeeMachine::updateCooldown(uint32_t now) {
@@ -358,17 +357,23 @@ void CoffeeMachine::updateCooldown(uint32_t now) {
   lastActivityAt_ = now;
   const float setpoint = screen_.settings().temperature + TEMPERATURE_OFFSET;
   cooldown_.update(now, flow_.getVolumeIn(), temperature_.isValid(), temperature_.celsius(), setpoint);
-  // One line a second, to tune the COOLDOWN_* values on the machine (the probe, what it will show once the recent water has acted, the water)
-  static uint32_t lastTraceAt = 0;
-  if ((uint32_t)(now - lastTraceAt) >= 1000UL) {
-    lastTraceAt = now;
+
+  // The valve stays open for the whole cooldown, the pump follows the pulses
+  extraction_.setCooldownPump(cooldown_.active(), cooldown_.pumpOn());
+
+  // One line a second, to tune the COOLDOWN_* values on the machine
+  if ((uint32_t)(now - cooldownTraceAt_) >= 1000UL) {
+    cooldownTraceAt_ = now;
     DEBUG_PRINT(F("Cooldown probe ")); DEBUG_PRINT(temperature_.celsius()); DEBUG_PRINT(F(" anticipated ")); DEBUG_PRINT(cooldown_.anticipatedC());
     DEBUG_PRINT(F(" recent ml ")); DEBUG_PRINT(cooldown_.recentMl()); DEBUG_PRINT(F(" pump ")); DEBUG_PRINTLN(cooldown_.pumpOn());
   }
-  // The valve stays open for the whole cooldown, the pump follows the pulses; both off when it ends
-  extraction_.setCooldownPump(cooldown_.active(), cooldown_.pumpOn());
+
   if (!cooldown_.active()) {
     DEBUG_PRINT(F("Cooldown end ")); DEBUG_PRINT((int)cooldown_.end()); DEBUG_PRINT(F(" water ml ")); DEBUG_PRINTLN(cooldown_.waterMl());
+    if (cooldown_.end() == COOLDOWN_NO_WATER) {
+      extraction_.setNoWaterError();   // the drop blinks until the start button, as after an extraction
+    }
+    screen_.endCooldown();
   }
 }
 
@@ -376,6 +381,7 @@ void CoffeeMachine::stopCooldown() {
   if (cooldown_.active()) {
     cooldown_.stop();
     extraction_.setCooldownPump(false, false);
+    screen_.endCooldown();
   }
 }
 
@@ -393,6 +399,9 @@ void CoffeeMachine::adjustActiveParameter(int16_t delta) {
   // the times are read when it starts
   if (screen_.activeParameter() != PARAMETER_TEMPERATURE && extraction_.isActive()) {
     return;
+  }
+  if (cooldown_.active()) {
+    return;   // the cooldown screen shows the temperature alone: nothing to set there
   }
   if (screen_.adjustActiveParameter(delta) && steaming_) {
     saveSettings();   // SteamingTemp is applied to the heater at once and saved when the turning stops

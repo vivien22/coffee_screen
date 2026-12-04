@@ -140,6 +140,9 @@ class ExtractionController {
     // No-water error: the pump is stopped, the state stays EXTRACTION_ERROR_NO_WATER and start() is
     // ignored until clearError() puts the controller back to IDLE (ignored in any other state).
     bool hasNoWaterError() const { return state_ == EXTRACTION_ERROR_NO_WATER; }
+    // The no-water error found by the cooldown of the boiler (BoilerCooldown.h): the same as the one of an extraction. Ignored during an extraction.
+    void setNoWaterError();
+
     void clearError();
 
     // True from start() to the end of the sequence, whatever the phase (pre-infusion and flush

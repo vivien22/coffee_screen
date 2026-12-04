@@ -85,6 +85,12 @@ void ExtractionController::setCooldownPump(bool valveOpen, bool pumpOn) {
   }
 }
 
+void ExtractionController::setNoWaterError() {
+  if (!isActive()) {
+    state_ = EXTRACTION_ERROR_NO_WATER;
+  }
+}
+
 // Clears the no-water error (the user did a long push).
 void ExtractionController::clearError() {
   if (state_ == EXTRACTION_ERROR_NO_WATER) {

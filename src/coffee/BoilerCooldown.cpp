@@ -7,7 +7,7 @@ void BoilerCooldown::begin(uint32_t now, float inMl) {
   started_ = true;
   end_ = COOLDOWN_RUNNING;
   startedAt_ = phaseAt_ = now;
-  in0_ = inMl;
+  in0_ = pulseStartMl_ = inMl;
   waterMl_ = 0.0f;
   firstPulse_ = true;
   recentMl_ = 0.0f;
@@ -39,8 +39,8 @@ bool BoilerCooldown::update(uint32_t now, float inMl, bool temperatureValid, flo
     finish(COOLDOWN_MAX_VOLUME);
   } else if (elapsed >= COOLDOWN_MAX_MS) {
     finish(COOLDOWN_MAX_TIME);
-  } else if (elapsed >= COOLDOWN_NO_FLOW_MS && waterMl_ < COOLDOWN_NO_FLOW_ML) {
-    finish(COOLDOWN_NO_WATER);
+  } else if (pumpOn_ && (uint32_t)(now - phaseAt_) >= COOLDOWN_NO_FLOW_MS && inMl - pulseStartMl_ < COOLDOWN_NO_FLOW_ML) {
+    finish(COOLDOWN_NO_WATER);   // the pump runs and no water comes in: the tank is empty (checked in every pulse, not only the first)
   } else {
     // Pulses: the pump runs for a pulse, then rests so that the probe can follow the boiler
     const uint32_t inPhase = now - phaseAt_;
@@ -52,6 +52,7 @@ bool BoilerCooldown::update(uint32_t now, float inMl, bool temperatureValid, flo
     } else if (!pumpOn_ && inPhase >= COOLDOWN_REST_MS) {
       pumpOn_ = true;
       phaseAt_ = now;
+      pulseStartMl_ = inMl;
     }
   }
   return active();

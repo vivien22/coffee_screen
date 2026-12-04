@@ -49,9 +49,9 @@ class CoffeeMachine {
     void handleDoublePush();   // select the next parameter (volume, pre-infusion, wait, flush, temperature); ignored during
                                // the extraction, skips the flush if it is waiting or running
     void toggleSteaming();     // the long push: enter / leave the steaming mode (nothing going on)
-    void leaveSteaming(bool cooldown);   // cooldown: the boiler is cooled down to the brewing temperature (the long push; not when the mode times out)
+    void leaveSteaming();      // back to the brewing through the cooldown of the boiler (the long push, or the mode timed out)
     void updateCooldown(uint32_t now);
-    void stopCooldown();
+    void stopCooldown();       // stopped from outside: the brewing screen comes back
     void captureJournal();     // the extraction is over: its line for the journal is made (and the recording of its curve stops)
     void validateCalibration();   // CAL validated: the weight goes to the journal (if changed), the loss is corrected
     void updateExtraction(uint32_t now);   // sections 2 and 4 of update()
@@ -85,6 +85,7 @@ class CoffeeMachine {
     bool stopDelayPending_ = false;   // the learned stop delay is to be written
     bool standby_ = false;            // the heater is off after STANDBY_MINUTES without activity
     uint32_t lastActivityAt_ = 0;
+    uint32_t cooldownTraceAt_ = 0;    // the last trace line of the cooldown (one a second)
     bool calibrationOffered_ = false; // CAL was offered for the last extraction
     bool resultShown_ = false;        // the values of an extraction without flush are still on the screen
 #ifdef START_BUTTON

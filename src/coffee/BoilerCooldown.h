@@ -8,7 +8,7 @@
   COOLDOWN_REST_MS off to let the probe follow, again and again. The probe lags (7.5 s before it moves, 8-11 s more after the pump stops),
   so the end is judged on the probe MINUS the fall still to come from the water pumped in the last COOLDOWN_LAG_MS: it is over as soon
   as that is under the setpoint by COOLDOWN_DONE_MARGIN or less, and also after COOLDOWN_MAX_ML (the steam wand left open), COOLDOWN_MAX_MS, without water (less than
-  COOLDOWN_NO_FLOW_ML after COOLDOWN_NO_FLOW_MS), or without a valid probe.
+  COOLDOWN_NO_FLOW_ML after COOLDOWN_NO_FLOW_MS of any pulse: the tank may run dry on the way), or without a valid probe.
 
   Pure logic (no Arduino): the time, the volume In, the probe and its setpoint are given by the caller (test/test_boiler_cooldown.cpp).
 */
@@ -48,6 +48,7 @@ class BoilerCooldown {
     uint32_t startedAt_ = 0;
     uint32_t phaseAt_ = 0;   // start of the current pulse or rest
     float in0_ = 0.0f;
+    float pulseStartMl_ = 0.0f;   // the volume In at the start of the current pulse (no-water check)
     float waterMl_ = 0.0f;
     float recentMl_ = 0.0f;
     float anticipatedC_ = 0.0f;

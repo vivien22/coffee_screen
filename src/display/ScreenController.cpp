@@ -112,14 +112,15 @@ void ScreenController::leaveStandby() {
 // temperature alone.
 void ScreenController::redrawScreen() {
 #ifdef DISPLAY_ICONS
-  if (steaming_) {
+  if (steamScreen()) {
     drawSteamIcon();   // the thermometer stays
+    drawSteamTag(cooldown_);
   } else {
     drawIcons();
     drawDrop(dropBlink_.visible(), settings().manual);
   }
 #endif
-  dirty_ = steaming_ ? (DIRTY_TEMPERATURE | DIRTY_HEATER) : (DIRTY_ALL_VALUES | DIRTY_HEATER);
+  dirty_ = steamScreen() ? (DIRTY_TEMPERATURE | DIRTY_HEATER) : (DIRTY_ALL_VALUES | DIRTY_HEATER);
   temperatureErrorShown_ = false;   // ERR is gone with the rest of the screen
   temperatureKey_ = -1;             // the live temperature is drawn again at once
   volumeRoll_ = DigitRoll();             // the fields are drawn as they are: no roll goes on
@@ -133,15 +134,39 @@ void ScreenController::redrawScreen() {
 // Steaming mode: the screen is cleared, the temperature alone is drawn. The encoder sets the steaming temperature.
 void ScreenController::enterSteaming() {
   steaming_ = true;
+  cooldown_ = false;   // entered again during the cooldown
   steamSetpointShown_ = false;
   editor_.select(PARAMETER_TEMPERATURE);
   temperatureShown_ = liveTemperature_;
   changeScreen();
 }
 
-// Back to the brewing: the volume is selected, the real screen is drawn again in full.
-void ScreenController::leaveSteaming() {
+// Out of the steaming mode. cooldown: the boiler is cooled down first, the steaming screen stays with COOLDOWN in place of STEAM (and the
+// measured temperature), until endCooldown(). Otherwise back to the brewing at once.
+void ScreenController::leaveSteaming(bool cooldown) {
   steaming_ = false;
+  if (!cooldown) {
+    showBrewing();
+    return;
+  }
+  cooldown_ = true;
+  steamSetpointShown_ = false;   // the measured temperature, not the steaming setpoint
+  temperatureShown_ = liveTemperature_;
+  dirty_ |= DIRTY_TEMPERATURE;
+  if (canDraw()) {
+    drawSteamTag(true);   // else the screen being drawn again will have it
+  }
+}
+
+void ScreenController::endCooldown() {
+  if (cooldown_) {
+    showBrewing();
+  }
+}
+
+// Back to the brewing: the volume is selected, the real screen is drawn again in full.
+void ScreenController::showBrewing() {
+  cooldown_ = false;
   activate(PARAMETER_VOLUME);
   showReady();
   changeScreen();
@@ -164,7 +189,7 @@ void ScreenController::update(uint32_t now) {
   }
 #endif
 
-  if (steaming_) {   // the temperature alone: no tag, no drop
+  if (steamScreen()) {   // the temperature alone: no tag, no drop
     if (steamSetpointShown_ && (int32_t)(now - steamSetpointUntil_) >= 0) {
       const RowLook before = lookOf(ROW_TEMPERATURE, editor_.active());
       steamSetpointShown_ = false;      // the setpoint was shown long enough: the measured temperature (or ERR) comes back
@@ -210,7 +235,7 @@ void ScreenController::showNoWater(bool error) {
 // AUTO <-> MANUAL: the letter in the drop changes and the volume is selected again.
 void ScreenController::toggleMode() {
   // The rows whose content changes and the letter of the drop fade, as at a change of parameter (see FADE_OUT_MS in Config.h)
-  const bool animate = dropBlink_.visible() && !steaming_ && canDraw() && FADE_OUT_MS + FADE_IN_MS > 0;
+  const bool animate = dropBlink_.visible() && !steamScreen() && canDraw() && FADE_OUT_MS + FADE_IN_MS > 0;
   finishFades();   // a letter that was fading shows its final look: the next change starts from it
   const bool wasManual = settings().manual;
   editor_.toggleMode();
@@ -263,7 +288,7 @@ void ScreenController::activate(ActiveParameter next, bool animate, bool modeCha
     volumeShown_ = editor_.readyVolume();                // the target volume, not the last extraction
   }
 
-  if (!animate || FADE_OUT_MS + FADE_IN_MS == 0 || steaming_) {
+  if (!animate || FADE_OUT_MS + FADE_IN_MS == 0 || steamScreen()) {
     dirty_ |= DIRTY_ALL_VALUES;         // the size of the digits changes
     return;
   }
@@ -373,7 +398,7 @@ void ScreenController::showLiveTemperature(uint32_t now, double celsius) {
 
   // While the temperature setpoint is edited, the setpoint is shown instead (steaming: for STEAM_SETPOINT_SHOW_MS after the
   // last turn)
-  if (steaming_ ? steamSetpointShown_ : editor_.active() == PARAMETER_TEMPERATURE) {
+  if (steamScreen() ? steamSetpointShown_ : editor_.active() == PARAMETER_TEMPERATURE) {
     return;
   }
 
@@ -519,7 +544,7 @@ void ScreenController::render(uint32_t now) {
   const uint8_t dirty = dirty_ & ~fadingRows();
   dirty_ = DIRTY_NONE;
 
-  if (steaming_) {   // the temperature alone, and the heater dot
+  if (steamScreen()) {   // the temperature alone, and the heater dot
     if (dirty & DIRTY_TEMPERATURE) {
       const bool error = temperatureError_ && !steamSetpointShown_;
       drawSteamTemperature(temperatureShown_, error);
@@ -637,7 +662,7 @@ ScreenController::RowLook ScreenController::lookOf(Row row, ActiveParameter acti
   RowLook look;
   if (row == ROW_MODE) {
     look.value = settings().manual ? 1.0 : 0.0;   // the letter: A (0) or M (1)
-  } else if (row == ROW_TEMPERATURE && steaming_) {
+  } else if (row == ROW_TEMPERATURE && steamScreen()) {
     // The steaming mode: large digits, the setpoint being set or the measured temperature (or ERR)
     look.size = TEXT_SIZE_LARGE;
     look.kind = steamSetpointShown_ ? LOOK_STEAM_SETPOINT : (temperatureError_ ? LOOK_ERROR : LOOK_VALUE);
@@ -692,7 +717,7 @@ void ScreenController::drawLook(Row row, const RowLook &look, uint8_t brightness
     repaintField(row);
   }
   setTextBrightness(brightness);
-  if (row == ROW_TEMPERATURE && steaming_) {
+  if (row == ROW_TEMPERATURE && steamScreen()) {
     drawSteamTemperature(look.value, look.kind == LOOK_ERROR);
     setTextBrightness(255);
     drawHeaterIndicator(heaterShown_, true);   // the zone of the temperature reaches the edge of the dot
@@ -731,7 +756,7 @@ uint8_t ScreenController::dirtyOf(Row row) const {
 }
 
 bool ScreenController::canAnimate() const {
-  return !steaming_ && canDraw() && FADE_OUT_MS + FADE_IN_MS > 0;
+  return !steamScreen() && canDraw() && FADE_OUT_MS + FADE_IN_MS > 0;
 }
 
 bool ScreenController::fadeRow(Row row, const RowLook &before, bool numberToo) {

@@ -146,9 +146,19 @@ int main() {
   drawSteamTemperature(135.0, false); CHECK(inkIn().count == steam135.count);           // and the number again, ERR is gone
   clearScreen(); CHECK(count(COLOR_BG) == 240 * 240);
   // the text "STEAM" of the decoration: 69 px wide at most, centered under the number
-  clearScreen(); drawSteamIcon();
+  clearScreen(); drawSteamIcon(); drawSteamTag(false);
   Ink steamText = inkIn(0, STEAM_TAG_BASELINE - 16, 240, STEAM_TAG_BASELINE + 2);
   CHECK(steamText.valid && steamText.x1 - steamText.x0 <= 69 && steamText.x0 >= 240 - steamText.x1 - 2 && steamText.x0 <= 240 - steamText.x1 + 2);
+  // "COOLDOWN" in its place (STEAM erased), centered too, inside the round screen and inside the zone that is erased
+  drawSteamTag(true);
+  Ink coolText = inkIn(0, STEAM_TAG_BASELINE - 16, 240, STEAM_TAG_BASELINE + 2);
+  printf("COOLDOWN: x %d..%d, y %d..%d\n", coolText.x0, coolText.x1, coolText.y0, coolText.y1);
+  CHECK(coolText.valid && coolText.x1 - coolText.x0 > 100 && coolText.x0 >= 240 - coolText.x1 - 2 && coolText.x0 <= 240 - coolText.x1 + 2);
+  CHECK(coolText.x0 >= STEAM_TAG_ZONE_X && coolText.x1 <= STEAM_TAG_ZONE_X + STEAM_TAG_ZONE_WIDTH);
+  CHECK(coolText.y0 >= STEAM_TAG_ZONE_Y && coolText.y1 <= STEAM_TAG_ZONE_Y + STEAM_TAG_ZONE_HEIGHT);
+  clearScreen(); drawSteamTag(true); const int coolAlone = inkIn(0, 0, 240, 240).count;
+  clearScreen(); drawSteamTag(false); drawSteamTag(true); CHECK(inkIn(0, 0, 240, 240).count == coolAlone);   // nothing of STEAM is left
+  drawSteamTag(false); CHECK(inkIn(0, STEAM_TAG_BASELINE - 16, 240, STEAM_TAG_BASELINE + 2).count == steamText.count);   // and back
 
 #ifdef DISPLAY_ICONS
   // the letter in the drop: A and M differ, are in the same color as the tags, and are centered in the drop

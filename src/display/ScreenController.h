@@ -58,9 +58,13 @@ class ScreenController {
     // the steaming temperature (shown STEAM_SETPOINT_SHOW_MS after each turn, then the measured one again). leaveSteaming()
     // draws the real screen again in full, with the volume selected. Both change the screen through the fade of the backlight (see
     // BACKLIGHT_FADE_OUT_MS): the new screen is drawn by update() once the backlight is off.
+    // leaveSteaming(true) keeps the steaming screen with COOLDOWN in place of STEAM (the boiler is cooled down, see
+    // coffee/BoilerCooldown.h) until endCooldown(), which draws the real screen.
     void enterSteaming();
-    void leaveSteaming();
+    void leaveSteaming(bool cooldown = false);
+    void endCooldown();
     bool steaming() const { return steaming_; }
+    bool coolingDown() const { return cooldown_; }
 
     // Switch between AUTO and MANUAL: the letter in the drop changes (the machine saves the mode).
     // The volume is selected again.
@@ -145,6 +149,9 @@ class ScreenController {
     double temperatureShown_ = 0.0;
 
     bool steaming_ = false;               // steaming mode: only the temperature is shown
+    bool cooldown_ = false;               // the cooldown after it: the same screen, COOLDOWN in place of STEAM
+    bool steamScreen() const { return steaming_ || cooldown_; }
+    void showBrewing();
     bool steamSetpointShown_ = false;     // steaming: the setpoint is shown (just set), not the measured temperature
     uint32_t steamSetpointUntil_ = 0;
     double liveTemperature_ = 0.0;

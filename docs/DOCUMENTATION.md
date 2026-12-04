@@ -237,14 +237,18 @@ The PID keeps running and takes over above that.
   a guess above the measured 0.044, the heater being off here and the boiler hotter): it stops before the probe has shown the whole fall.
   The console prints one line a second while it runs (`Cooldown probe ... anticipated ... recent ml ... pump ...`) to tune these values. The heater gets no feedforward from this water (it
   is not an extraction) and stays off while the probe is above its setpoint. It also stops after 300 ml (`COOLDOWN_MAX_ML`: **close the
-  steam wand before leaving the mode**, or the water comes out of it), after 140 s, without water (less than 1 ml after 3.5 s) or without
-  a valid probe. A push of the start / stop button stops it (and starts nothing), and so does entering the steaming mode again. The data
-  flash is not written while it runs. If the boiler is cool already (a short steaming) the pump does not start. The values are first
-  guesses to tune on the machine (undershoot: a larger margin or a longer rest).
+  steam wand before leaving the mode**, or the water comes out of it), after 140 s, or without a valid probe. **Without water** (less
+  than 1 ml in the first 3.5 s of any pulse: the tank may run dry on the way) it stops and the drop blinks, as after an extraction, until a
+  push of the start / stop button. A push of the start / stop button stops it (and starts nothing), and so does entering the steaming mode
+  again. The data flash is not written while it runs. If the boiler is cool already (a short steaming) the pump does not start. The values
+  are first guesses to tune on the machine (undershoot: a larger margin or a longer rest).
+  **The screen** stays the one of the steaming mode, with COOLDOWN in place of STEAM and the measured temperature; the turns of the encoder
+  and the double push do nothing meanwhile. The real screen comes back when it is over (or stopped). At the start, the water that meets
+  the hot boiler spits steam at the grouphead for a few seconds: take the portafilter off, or at least without fresh coffee in it.
 - **Forgotten**: after 5 minutes without any action (`STEAM_TIMEOUT_MINUTES`; the start / stop button counts as an action) the
-  machine leaves the steaming mode by itself, without cooldown (nobody is there to see the pump run): the boiler then cools down by itself.
+  machine leaves the steaming mode by itself, through the cooldown as with the long push (the drip tray gets the water).
 
-![steaming](images/steaming.png)
+![steaming](images/steaming.png) ![cooldown](images/cooldown.png)
 
 ### After an extraction
 

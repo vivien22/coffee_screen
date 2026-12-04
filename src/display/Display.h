@@ -95,9 +95,10 @@ void drawDropFrame(bool manual);
 // Steaming mode: the screen is cleared (everything gone, the fields are drawn again in full afterwards), then only the
 // temperature is drawn, in large digits in the middle of the screen. error: "ERR" instead (probe fault).
 void clearScreen();
-// The decoration of the steaming screen: the thermometer left of the temperature, volutes above it, "STEAM" under it.
+// The decoration of the steaming screen: the thermometer left of the temperature, volutes above it; drawSteamTag() writes the text under it.
 // Does nothing if DISPLAY_ICONS is not defined.
 void drawSteamIcon();
+void drawSteamTag(bool cooldown);   // "STEAM", or "COOLDOWN" while the boiler is cooled down after it (the zone of the text is erased first)
 void drawSteamTemperature(double value, bool error);
 
 // Draw one value: its zone is erased, then the value and its unit are drawn

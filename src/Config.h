@@ -60,11 +60,11 @@
 // is set with the encoder (shown STEAM_SETPOINT_SHOW_MS after each turn, then the measured one is shown again).
 #define DEFAULT_STEAMING_TEMPERATURE  135    // used when the EEPROM has never been written
 #define STEAM_SETPOINT_SHOW_MS        2000UL
-// Without any action for STEAM_TIMEOUT_MINUTES the steaming mode is left by itself (no cooldown: nobody is there to see the pump run). 0 = never.
+// Without any action for STEAM_TIMEOUT_MINUTES the steaming mode is left by itself (through the cooldown, as with the long push). 0 = never.
 #define STEAM_TIMEOUT_MINUTES         5
 // Leaving the steaming mode with the long push cools the boiler down (coffee/BoilerCooldown.h): the pump pushes cold water through the
 // boiler and out of the grouphead (valve open, into the drip tray) in pulses, until the probe is at most COOLDOWN_DONE_MARGIN above the
-// brewing setpoint. The pulses are short and followed by a rest because the probe is outside the boiler and answers late (10 s or more).
+// brewing setpoint. The pulses are followed by a rest because the probe is outside the boiler and answers late (10 s or more).
 // First guesses, to tune on the machine: too much undershoot = a larger margin or a longer rest.
 #define COOLDOWN_DONE_MARGIN          2.0f      // degrees C over the setpoint (probe): done under it
 #define COOLDOWN_FIRST_PULSE_MS       10000UL   // the first pulse is longer: the boiler is far too hot, the probe is slow to show it
@@ -78,7 +78,7 @@
 #define COOLDOWN_LAG_DEG_PER_ML       0.07f
 #define COOLDOWN_MAX_ML               300.0f    // the steam wand left open: at most this much water
 #define COOLDOWN_MAX_MS               140000UL
-#define COOLDOWN_NO_FLOW_MS           3500UL    // less than COOLDOWN_NO_FLOW_ML by then: no water, the pump stops
+#define COOLDOWN_NO_FLOW_MS           3500UL    // less than COOLDOWN_NO_FLOW_ML by then in a pulse: no water, the pump stops (the drop blinks)
 #define COOLDOWN_NO_FLOW_ML           1.0f
 // The settings are written to the EEPROM this long after the last change (a block of the data flash is erased and programmed, the
 // loop waits for it): turning the encoder in the steaming mode writes once, when the user stops, and never during an extraction.

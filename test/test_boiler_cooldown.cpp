@@ -73,6 +73,14 @@ int main() {
   { Rig r; r.rate = 0.0f; r.begin(); r.run(COOLDOWN_NO_FLOW_MS - 100); CHECK(r.c.active());
     r.run(200); CHECK(!r.c.active() && r.c.end() == COOLDOWN_NO_WATER && !r.c.pumpOn()); }
 
+  // ---- the tank runs dry on the way: the first pulse has water, the second none: it stops in that pulse, after COOLDOWN_NO_FLOW_MS
+  { Rig r; r.begin(); r.run(COOLDOWN_FIRST_PULSE_MS + COOLDOWN_REST_MS + 100); CHECK(r.c.active() && r.c.pumpOn());
+    r.rate = 0.0f; r.run(COOLDOWN_NO_FLOW_MS - 300); CHECK(r.c.active());
+    r.run(400); CHECK(!r.c.active() && r.c.end() == COOLDOWN_NO_WATER && !r.c.pumpOn()); }
+
+  // ---- the rests have no water, of course: no error there
+  { Rig r; r.begin(); r.run(COOLDOWN_FIRST_PULSE_MS + COOLDOWN_REST_MS - 100); CHECK(r.c.active() && !r.c.pumpOn()); }
+
   // ---- the probe fails (not valid): nobody knows when to stop
   { Rig r; r.begin(); r.run(500); r.valid = false; r.step();
     CHECK(!r.c.active() && r.c.end() == COOLDOWN_NO_PROBE && !r.c.pumpOn()); }
