@@ -358,8 +358,8 @@ void CoffeeMachine::updateCooldown(uint32_t now) {
   const float setpoint = screen_.settings().temperature + TEMPERATURE_OFFSET;
   cooldown_.update(now, flow_.getVolumeIn(), temperature_.isValid(), temperature_.celsius(), setpoint);
 
-  // The valve stays open for the whole cooldown, the pump follows the pulses
-  extraction_.setCooldownPump(cooldown_.active(), cooldown_.pumpOn());
+  // The valve stays open for the whole cooldown but its last step (closed, the pump on), the pump follows the pulses; both off at the end
+  extraction_.setCooldownPump(cooldown_.valveOpen(), cooldown_.pumpOn());
 
   // One line a second, to tune the COOLDOWN_* values on the machine
   if ((uint32_t)(now - cooldownTraceAt_) >= 1000UL) {

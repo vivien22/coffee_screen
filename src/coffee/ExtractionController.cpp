@@ -76,12 +76,12 @@ void ExtractionController::setCooldownPump(bool valveOpen, bool pumpOn) {
   if (isActive()) {
     return;
   }
-  if (valveOpen) {
-    setValve(true);
-    setPump(pumpOn ? PUMP_LEVEL_FULL : 0);
+  if (pumpOn) {
+    setValve(valveOpen);
+    setPump(PUMP_LEVEL_FULL);
   } else {
     setPump(0);
-    setValve(false);
+    setValve(valveOpen);
   }
 }
 

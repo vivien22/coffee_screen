@@ -10,6 +10,7 @@ void BoilerCooldown::begin(uint32_t now, float inMl) {
   in0_ = pulseStartMl_ = inMl;
   waterMl_ = 0.0f;
   firstPulse_ = true;
+  rinsing_ = false;
   recentMl_ = 0.0f;
   anticipatedC_ = 0.0f;
   sampleCount_ = 0;
@@ -31,10 +32,21 @@ bool BoilerCooldown::update(uint32_t now, float inMl, bool temperatureValid, flo
   const uint32_t elapsed = now - startedAt_;
   waterMl_ = inMl - in0_;
 
-  if (!temperatureValid) {
+  if (rinsing_) {
+    // The last step needs no probe: it runs its time (water must come in, else the tank is empty)
+    if ((uint32_t)(now - phaseAt_) >= COOLDOWN_RINSE_MS) {
+      finish(COOLDOWN_DONE);
+    } else if ((uint32_t)(now - phaseAt_) >= COOLDOWN_NO_FLOW_MS && inMl - pulseStartMl_ < COOLDOWN_NO_FLOW_ML) {
+      finish(COOLDOWN_NO_WATER);
+    }
+  } else if (!temperatureValid) {
     finish(COOLDOWN_NO_PROBE);   // without the probe nobody knows when to stop
   } else if (recordAndJudge(now, inMl, probeC) <= setpointC + COOLDOWN_DONE_MARGIN) {
-    finish(COOLDOWN_DONE);
+    // Cool enough: the last step, the pump on with the valve closed (the water goes out through the Out sensor), then it is over
+    rinsing_ = true;
+    pumpOn_ = true;
+    phaseAt_ = now;
+    pulseStartMl_ = inMl;
   } else if (waterMl_ >= COOLDOWN_MAX_ML) {
     finish(COOLDOWN_MAX_VOLUME);
   } else if (elapsed >= COOLDOWN_MAX_MS) {

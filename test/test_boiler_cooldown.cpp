@@ -21,6 +21,13 @@ struct Rig {
   uint32_t run(uint32_t ms) { const uint32_t s = now; while (now - s < ms && c.active()) step(); return now - s; }
 };
 
+// The probe is where it must be: the last step comes (valve closed, pump on) and the cooldown ends after COOLDOWN_RINSE_MS
+static void rinseThenDone(Rig &r) {
+  CHECK(r.c.active() && r.c.pumpOn() && !r.c.valveOpen());
+  r.run(COOLDOWN_RINSE_MS - 300); CHECK(r.c.active() && r.c.pumpOn() && !r.c.valveOpen());
+  r.run(400); CHECK(!r.c.active() && r.c.end() == COOLDOWN_DONE && !r.c.pumpOn() && !r.c.valveOpen());
+}
+
 int main() {
   // ---- not started: nothing to do
   { BoilerCooldown c; CHECK(!c.active() && !c.pumpOn() && !c.update(0, 0, true, 140, SETPOINT)); }
@@ -42,8 +49,8 @@ int main() {
     const float pending = r.c.recentMl() * COOLDOWN_LAG_DEG_PER_ML;           // about 3.5 degrees
     r.probe = target + pending + 0.5f; r.run(300);
     CHECK(r.c.active() && r.c.anticipatedC() > target);                       // a little too hot even when the lag is counted: it goes on
-    r.probe = target + pending - 0.5f; r.run(50);
-    CHECK(!r.c.active() && r.c.end() == COOLDOWN_DONE && !r.c.pumpOn()); }    // the rest of the fall is on its way: over, without waiting
+    r.probe = target + pending - 0.5f; r.run(50);                             // the rest of the fall is on its way: no more pulses, the last step
+    rinseThenDone(r); }
 
   // ---- the water that went in long ago is seen by the probe: it does not count any more (a pump that gives a trickle, no stop by the lag)
   { Rig r; r.rate = 0.3f; r.begin(); r.run(COOLDOWN_LAG_MS + 3000);
@@ -51,15 +58,33 @@ int main() {
     r.probe = SETPOINT + COOLDOWN_DONE_MARGIN + 0.5f; r.run(300);
     CHECK(r.c.active());                                                      // half a degree too high, and almost nothing pending: still going
     r.probe = SETPOINT + COOLDOWN_DONE_MARGIN - 0.5f; r.run(50);
-    CHECK(!r.c.active() && r.c.end() == COOLDOWN_DONE); }
+    rinseThenDone(r); }
 
   // ---- done during a pulse too (the probe was faster than the rest)
   { Rig r; r.begin(); r.run(1000); r.probe = SETPOINT; r.run(50);
-    CHECK(!r.c.active() && r.c.end() == COOLDOWN_DONE && !r.c.pumpOn()); }
+    rinseThenDone(r); }
+
+  // ---- the last step: the valve is open until then and closed during it, the water of the pump is counted (it goes out through the Out sensor)
+  { Rig r; r.begin(); CHECK(r.c.valveOpen()); r.run(COOLDOWN_FIRST_PULSE_MS + 500); CHECK(r.c.valveOpen() && !r.c.pumpOn());   // in the rest
+    const float before = r.c.waterMl(); r.probe = SETPOINT; r.run(50);
+    CHECK(!r.c.valveOpen() && r.c.pumpOn());                                                                                   // the last step starts at once
+    r.run(COOLDOWN_RINSE_MS - 100); CHECK(r.c.waterMl() - before > COOLDOWN_RINSE_MS / 1000.0f * r.rate - 3.0f);
+    r.run(200); CHECK(r.c.end() == COOLDOWN_DONE); }
+
+  // ---- no water in the last step: the tank is empty, same error as in a pulse
+  { Rig r; r.probe = SETPOINT; r.begin(); r.step(); CHECK(r.c.active() && !r.c.valveOpen());
+    r.rate = 0.0f; r.run(COOLDOWN_NO_FLOW_MS + 100);
+    CHECK(!r.c.active() && r.c.end() == COOLDOWN_NO_WATER && !r.c.pumpOn()); }
+
+  // ---- stopped during the last step: everything off
+  { Rig r; r.probe = SETPOINT; r.begin(); r.run(2000); r.c.stop();
+    CHECK(!r.c.active() && r.c.end() == COOLDOWN_STOPPED && !r.c.pumpOn() && !r.c.valveOpen()); }
+
 
   // ---- already cool: over at the first pass, the water counted is 0
   { Rig r; r.probe = SETPOINT; r.begin(); r.step();
-    CHECK(!r.c.active() && r.c.end() == COOLDOWN_DONE && r.c.waterMl() < 0.1f); }
+    CHECK(r.c.active() && r.c.waterMl() < 0.1f);                              // (the last step still comes: the Out circuit may be hot as well)
+    r.valid = false; rinseThenDone(r); }
 
   // ---- the steam wand left open: the probe stays hot, at most COOLDOWN_MAX_ML
   { Rig r; r.rate = 8.0f; r.begin(); r.run(COOLDOWN_MAX_MS);   // (a pump at 5 ml/s only gives about 260 ml in COOLDOWN_MAX_MS with the pulses)
@@ -89,7 +114,7 @@ int main() {
   { Rig r; r.begin(); r.run(500); r.c.stop();
     CHECK(!r.c.active() && r.c.end() == COOLDOWN_STOPPED && !r.c.pumpOn());
     r.c.stop(); CHECK(r.c.end() == COOLDOWN_STOPPED);
-    r.begin(); CHECK(r.c.active() && r.c.pumpOn()); r.probe = SETPOINT; r.step(); CHECK(r.c.end() == COOLDOWN_DONE);
+    r.begin(); CHECK(r.c.active() && r.c.pumpOn()); r.probe = SETPOINT; r.step(); r.run(COOLDOWN_RINSE_MS + 100); CHECK(r.c.end() == COOLDOWN_DONE);
     r.c.stop(); CHECK(r.c.end() == COOLDOWN_DONE); }
 
   printf(fails ? "%d FAIL\n" : "ALL OK\n", fails);

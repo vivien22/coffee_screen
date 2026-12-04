@@ -10,6 +10,9 @@
   as that is under the setpoint by COOLDOWN_DONE_MARGIN or less, and also after COOLDOWN_MAX_ML (the steam wand left open), COOLDOWN_MAX_MS, without water (less than
   COOLDOWN_NO_FLOW_ML after COOLDOWN_NO_FLOW_MS of any pulse: the tank may run dry on the way), or without a valid probe.
 
+  Just before it ends (the probe is where it must be) comes a last step of COOLDOWN_RINSE_MS: the pump runs with the valve CLOSED, so the
+  water can only go out through the OPV valve and the Out flow sensor on its return, which it cools (steam came back there once).
+
   Pure logic (no Arduino): the time, the volume In, the probe and its setpoint are given by the caller (test/test_boiler_cooldown.cpp).
 */
 
@@ -32,6 +35,7 @@ class BoilerCooldown {
 
     bool active() const { return end_ == COOLDOWN_RUNNING && started_; }
     bool pumpOn() const { return active() && pumpOn_; }
+    bool valveOpen() const { return active() && !rinsing_; }   // closed during the last step (the rinse of the Out sensor)
     CooldownEnd end() const { return end_; }
     float waterMl() const { return waterMl_; }   // the water pumped since begin()
     float recentMl() const { return recentMl_; }   // the water of the last COOLDOWN_LAG_MS: the probe has not shown it all yet
@@ -44,6 +48,7 @@ class BoilerCooldown {
     bool started_ = false;
     bool pumpOn_ = false;
     bool firstPulse_ = true;   // the first pulse lasts COOLDOWN_FIRST_PULSE_MS
+    bool rinsing_ = false;     // the last step: pump on, valve closed, for COOLDOWN_RINSE_MS
     CooldownEnd end_ = COOLDOWN_STOPPED;
     uint32_t startedAt_ = 0;
     uint32_t phaseAt_ = 0;   // start of the current pulse or rest

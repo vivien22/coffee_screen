@@ -485,8 +485,13 @@ static void steaming(){
     // nothing to set on the cooldown screen: the turns and the double push are ignored
     m.adjustActiveParameter(5); m.handlePush(PUSH_DOUBLE); t+=100; m.update();
     CHECK(m.screen_.settings().temperature==DEFAULT_TEMPERATURE && m.screen_.settings().steamingTemperature==140 && m.screen_.coolingDown());
-    // the probe is back near the setpoint: done, the pump and the valve are off, the real screen in full with the volume selected
+    // the probe is back near the setpoint: the last step (the pump on, the valve CLOSED: the water goes out through the OPV and the Out
+    // sensor), the cooldown screen stays; then done, the pump and the valve are off, the real screen in full with the volume selected
     probeAt(DEFAULT_TEMPERATURE+TEMPERATURE_OFFSET+1);
+    for(int i=0;i<300 && pins[PIN_VALVE_RELAY]==1;i++){ t+=100; if(PUMPON) m.flow_.in+=0.5f; m.update(); }
+    CHECK(m.cooldown_.active() && PUMPON && pins[PIN_VALVE_RELAY]==0 && m.screen_.coolingDown() && !m.extraction_.isActive());
+    for(int i=0;i<(int)(COOLDOWN_RINSE_MS/100)-20;i++){ t+=100; m.flow_.in+=0.5f; m.update(); }
+    CHECK(m.cooldown_.active() && PUMPON && pins[PIN_VALVE_RELAY]==0);
     calls.clear(); for(int i=0;i<300 && m.cooldown_.active();i++){ t+=100; if(PUMPON) m.flow_.in+=0.5f; m.update(); }
     CHECK(!m.cooldown_.active() && m.cooldown_.end()==COOLDOWN_DONE && !PUMPON && pins[PIN_VALVE_RELAY]==0 && !m.extraction_.isActive());
     t+=100; m.update();
@@ -503,10 +508,12 @@ static void steaming(){
   t+=100; m.update(); CHECK(!m.screen_.coolingDown() && m.extraction_.hasNoWaterError());
   pushButton(m); releaseButton(m); CHECK(!m.extraction_.hasNoWaterError() && !m.extraction_.isActive());   // the start button clears it
   probeAt(DEFAULT_TEMPERATURE+TEMPERATURE_OFFSET);
-  // already cool when the mode is left (short steaming): no pump at all
+  // already cool when the mode is left (short steaming): no pulse, only the last step (the valve stays closed)
   for(int i=0;i<100;i++) step(m,100);
   m.handlePush(PUSH_LONG); t+=100; m.update(); CHECK(m.steaming_);
-  m.handlePush(PUSH_LONG); t+=100; m.update(); CHECK(!m.steaming_ && !m.cooldown_.active() && !PUMPON && pins[PIN_VALVE_RELAY]==0 && m.cooldown_.end()==COOLDOWN_DONE);
+  m.handlePush(PUSH_LONG); t+=100; m.update(); CHECK(!m.steaming_ && m.cooldown_.active() && PUMPON && pins[PIN_VALVE_RELAY]==0);
+  for(int i=0;i<(int)(COOLDOWN_RINSE_MS/100)+10;i++){ t+=100; m.flow_.in+=0.5f; m.update(); }
+  CHECK(!m.cooldown_.active() && m.cooldown_.end()==COOLDOWN_DONE && !PUMPON && pins[PIN_VALVE_RELAY]==0);
   // a push of the start button during the cooldown stops it and starts nothing
   probeAt(140); for(int i=0;i<100;i++) step(m,100);
   m.handlePush(PUSH_LONG); t+=100; m.update(); m.handlePush(PUSH_LONG); for(int i=0;i<30;i++){ t+=100; m.flow_.in+=0.5f; m.update(); } CHECK(!m.steaming_ && m.cooldown_.active());
@@ -542,7 +549,7 @@ static void steamTimeout(){
   CHECK(!m.steaming_ && !m.screen_.steaming() && m.screen_.coolingDown() && m.cooldown_.active() && pump && pins[PIN_VALVE_RELAY]==1 && !m.standby_);
   CHECK(m.heater_.setpoint_==DEFAULT_TEMPERATURE+TEMPERATURE_OFFSET && m.heater_.fullPowerBelow_==0.0);
   probeAt(DEFAULT_TEMPERATURE+TEMPERATURE_OFFSET);   // cool: the cooldown ends, the brewing screen comes back
-  for(int s=0;s<30 && m.cooldown_.active();s++){ t+=1000; if(PUMPON) m.flow_.in+=5.0f; m.update(); }
+  for(int s=0;s<60 && m.cooldown_.active();s++){ t+=1000; if(PUMPON) m.flow_.in+=5.0f; m.update(); }
   t+=100; m.update();
   CHECK(!m.cooldown_.active() && m.cooldown_.end()==COOLDOWN_DONE && !PUMPON && !m.screen_.coolingDown() && !m.steaming_);
   printf("steam timeout: ok\n");

@@ -100,8 +100,9 @@ class ExtractionController {
     // or FINISHED if the flush time is 0. Ignored in any other state.
     void finish(uint32_t now);
 
-    // The valve open and the pump at full power or off: the cooldown of the boiler after the steaming mode (the water goes through the
-    // boiler and out of the grouphead, see BoilerCooldown.h). valveOpen false = both off. Ignored during an extraction.
+    // The valve and the pump of the cooldown of the boiler after the steaming mode (see BoilerCooldown.h): valve open = the water goes
+    // through the boiler and out of the grouphead; valve closed with the pump on = out through the OPV and the Out sensor (the last step).
+    // Both false = everything off. Ignored during an extraction.
     void setCooldownPump(bool valveOpen, bool pumpOn);
 
     // FLUSH_WAIT -> FLUSHING (pump on, valve open for the flush time). Ignored in any other state.

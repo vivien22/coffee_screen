@@ -242,6 +242,10 @@ The PID keeps running and takes over above that.
   push of the start / stop button. A push of the start / stop button stops it (and starts nothing), and so does entering the steaming mode
   again. The data flash is not written while it runs. If the boiler is cool already (a short steaming) the pump does not start. The values
   are first guesses to tune on the machine (undershoot: a larger margin or a longer rest).
+  **The last step**: when the probe is where it must be, the pump runs for 10 s more (`COOLDOWN_RINSE_MS`) with the valve CLOSED, so the
+  water can only go out through the OPV valve and the Out flow sensor on its return, which it cools (steam came back there once and melted the
+  previous sensor, the Digmesa is rated 100 °C). It needs no probe, stops the same way without water (the drop blinks) and by a push of the
+  start / stop button; the cooldown screen stays until it is over. It also comes after a short steaming (the boiler already cool).
   **The screen** stays the one of the steaming mode, with COOLDOWN in place of STEAM and the measured temperature; the turns of the encoder
   and the double push do nothing meanwhile. The real screen comes back when it is over (or stopped). At the start, the water that meets
   the hot boiler spits steam at the grouphead for a few seconds: take the portafilter off, or at least without fresh coffee in it.
@@ -797,6 +801,7 @@ Every pin, limit, timing and tuning constant is in `src/Config.h`, with comments
 | `STANDBY_MINUTES` | 30 | 0 = no standby |
 | `STEAM_TIMEOUT_MINUTES` | 5 | The steaming mode is left by itself after this long without action (0 = never) |
 | `COOLDOWN_DONE_MARGIN` / `_FIRST_PULSE_MS` / `_PULSE_MS` / `_REST_MS` | 2.0 / 10000 / 5000 / 8000 | The cooldown of the boiler when the steaming mode is left: done at this many degrees over the brewing setpoint (probe), the pump pulses |
+| `COOLDOWN_RINSE_MS` | 10000 | The last step of the cooldown: the pump with the valve closed, through the OPV and the Out sensor |
 | `COOLDOWN_MAX_ML` / `_MAX_MS` / `_NO_FLOW_MS` | 300 / 140000 / 3500 | Its limits: volume, time, and the time without water after which it stops |
 | `COOLDOWN_LAG_MS` / `_LAG_DEG_PER_ML` | 16000 / 0.07 | The lag of the probe: the water of this last time still has to cool the boiler by this many degrees per ml |
 | `FLOW_OUT_SENSOR` | defined | The Out sensor is read (A2); commented out, A2 is not read and the water of the OPV is estimated (see [Without the Out sensor](#without-the-out-sensor)) |
