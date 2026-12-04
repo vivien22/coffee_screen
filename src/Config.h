@@ -77,7 +77,7 @@
 #define COOLDOWN_LAG_MS               16000UL   // the water pumped during this time is not fully seen by the probe yet (at most 20 s)
 #define COOLDOWN_LAG_DEG_PER_ML       0.07f
 #define COOLDOWN_MAX_ML               300.0f    // the steam wand left open: at most this much water
-#define COOLDOWN_MAX_MS               120000UL
+#define COOLDOWN_MAX_MS               140000UL
 #define COOLDOWN_NO_FLOW_MS           3500UL    // less than COOLDOWN_NO_FLOW_ML by then: no water, the pump stops
 #define COOLDOWN_NO_FLOW_ML           1.0f
 // The settings are written to the EEPROM this long after the last change (a block of the data flash is erased and programmed, the
