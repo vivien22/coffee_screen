@@ -69,7 +69,7 @@
 // Leaving the steaming mode (switch opened, or timeout) cools the boiler down (coffee/BoilerCooldown.h): the pump pushes cold water through the
 // boiler and out of the grouphead (valve open, into the drip tray) in pulses, until the probe is at most COOLDOWN_DONE_MARGIN above the
 // brewing setpoint. The pulses are followed by a rest because the probe is outside the boiler and answers late (10 s or more).
-// First guesses, to tune on the machine: too much undershoot = a larger margin or a longer rest.
+// First guesses that work on the machine (2026-12-04): too much undershoot = a larger margin or a longer rest.
 #define COOLDOWN_DONE_MARGIN          2.0f      // degrees C over the setpoint (probe): done under it
 #define COOLDOWN_FIRST_PULSE_MS       10000UL   // the first pulse is longer: the boiler is far too hot, the probe is slow to show it
 #define COOLDOWN_PULSE_MS             5000UL    // then the pump runs this long...
@@ -77,7 +77,7 @@
 // The probe LAGS (pid-tuning data of 2026-11-17, 100 ml through the boiler: it starts to fall 6-9 s (mean 7.5 s) after the pump starts and
 // falls on for 8-11 s after it stops, about 4.4 C more after 100 ml at 75 C over the inlet). So the end is decided on the probe minus what the
 // water pumped in the last COOLDOWN_LAG_MS has still to take off (COOLDOWN_LAG_DEG_PER_ML per ml, a little above the measured 0.044 because
-// the heater is off here and the boiler is hotter): first guesses, to tune on the machine with the serial trace of the cooldown.
+// the heater is off here and the boiler is hotter): first guesses that work on the machine; the serial trace of the cooldown helps to tune them.
 #define COOLDOWN_LAG_MS               16000UL   // the water pumped during this time is not fully seen by the probe yet (at most 20 s)
 #define COOLDOWN_LAG_DEG_PER_ML       0.07f
 #define COOLDOWN_RINSE_MS             10000UL   // the last step: the pump with the valve CLOSED, so the water goes out through the OPV return and the

@@ -26,8 +26,8 @@ CJMCU-111 encoder, MAX31865 + PT100, PID heater, pump and 3-way valve relays, tw
 - Asked by the user 2026-11-19. Since 2026-12-04 (asked by the user) it is selected by a two position switch between A6 and GND
   (`drivers/SteamSwitch`, internal pull-up, closed = steam) and NOT by the long push of the encoder any more (which does nothing).
   Only a move counts (not the position at power-up or after the timeout). Closed during an extraction: `steamAsked_`, the mode starts
-  in `enterSteamingWhenFree()` once it is over and settled. A6 chosen to keep A4 / A5 (`Wire`) free; its internal pull-up was not yet
-  checked on the board. The switch was a 230 V one: it must be fully disconnected from the mains. SteamingTemp (`Settings::steamingTemperature`, EEPROM after the stop delay, blank = 135) and BrewingTemp (`temperature`).
+  in `enterSteamingWhenFree()` once it is over and settled. A6 chosen to keep A4 / A5 (`Wire`) free; its internal pull-up works: no
+  external part (validated on the machine 2026-12-04). The switch was a 230 V one: it must be fully disconnected from the mains. SteamingTemp (`Settings::steamingTemperature`, EEPROM after the stop delay, blank = 135) and BrewingTemp (`temperature`).
   `steaming_`: `updateExtraction()` / `showExtraction()` are not called (no volume read), the start button does nothing, the pushes of the
   encoder are ignored, `saveSettings()` applies the steaming setpoint; the screen (`ScreenController::enterSteaming/leaveSteaming`,
   `Display::drawSteamTemperature` / `drawSteamIcon`: thermometer, ICON_STEAM volutes, text STEAM) shows the temperature alone in large digits, the setpoint for `STEAM_SETPOINT_SHOW_MS` after a turn.
@@ -227,7 +227,7 @@ CJMCU-111 encoder, MAX31865 + PT100, PID heater, pump and 3-way valve relays, tw
   ignored meanwhile. The letters O, D, N were added to FontTag from the Poppins-Bold.ttf of the cloud machine (a later version: a full
   regeneration changes a few other glyphs, so the 3 glyphs were spliced in and the others kept; `generate_fonts.py` lists them). No heater feedforward
   meanwhile (`inflowMlPerSec()` is 0 outside an extraction). The start button stops it; no flash write meanwhile. The values are FIRST
-  GUESSES, not tested on the boiler: tune them (and check that the boiler does not undershoot). `STEAM_TIMEOUT_MINUTES` (5 since 2026-12-04, asked by the user; 10 before) leaves
+  GUESSES that WORK on the machine (validated by the user 2026-12-04): do not retune them unasked. `STEAM_TIMEOUT_MINUTES` (5 since 2026-12-04, asked by the user; 10 before) leaves
   the mode THROUGH the cooldown too (asked by the user 2026-12-04).
 - The local branch `steam-flow-test` (serial `s<n>` / `x`) is a measurement tool only: never merge or push it.
 - 2026-11-26: the Out sensor melted (steam back through the OPV return). `FLOW_OUT_SENSOR` is commented out: A2 not read, and Out is
