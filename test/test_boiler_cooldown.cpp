@@ -62,7 +62,7 @@ int main() {
     CHECK(!r.c.active() && r.c.end() == COOLDOWN_DONE && r.c.waterMl() < 0.1f); }
 
   // ---- the steam wand left open: the probe stays hot, at most COOLDOWN_MAX_ML
-  { Rig r; r.begin(); r.run(COOLDOWN_MAX_MS);
+  { Rig r; r.rate = 8.0f; r.begin(); r.run(COOLDOWN_MAX_MS);   // (a pump at 5 ml/s only gives about 260 ml in COOLDOWN_MAX_MS with the pulses)
     CHECK(!r.c.active() && r.c.end() == COOLDOWN_MAX_VOLUME && r.c.waterMl() >= COOLDOWN_MAX_ML && r.c.waterMl() < COOLDOWN_MAX_ML + 1.0f); }
 
   // ---- a slow pump (1 ml/s): the time limit comes first

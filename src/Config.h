@@ -76,7 +76,7 @@
 // the heater is off here and the boiler is hotter): first guesses, to tune on the machine with the serial trace of the cooldown.
 #define COOLDOWN_LAG_MS               16000UL   // the water pumped during this time is not fully seen by the probe yet (at most 20 s)
 #define COOLDOWN_LAG_DEG_PER_ML       0.07f
-#define COOLDOWN_MAX_ML               250.0f    // the steam wand left open: at most this much water
+#define COOLDOWN_MAX_ML               300.0f    // the steam wand left open: at most this much water
 #define COOLDOWN_MAX_MS               120000UL
 #define COOLDOWN_NO_FLOW_MS           3500UL    // less than COOLDOWN_NO_FLOW_ML by then: no water, the pump stops
 #define COOLDOWN_NO_FLOW_ML           1.0f
