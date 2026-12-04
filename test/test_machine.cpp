@@ -344,21 +344,27 @@ static void water(){
   memset(EEPROM.mem,0xFF,64); SettingsStore st; st.load(); SAVE(st,preinfusion,0); SAVE(st,preinfusionWait,0); SAVE(st,flush,3);
   CoffeeMachine m; t=1000; m.begin(); calls.clear();
   m.handlePush(PUSH_SHORT); CHECK(m.extraction_.isFlush() && PUMPON && pins[PIN_VALVE_RELAY]==1);
+  for(int i=0;i<15;i++){ t+=100; m.update(); } CHECK(m.screen_.arcTarget_>ARC_SEGMENTS*2/5 && m.screen_.arcTarget_<ARC_SEGMENTS*3/5);   // half of the 3 s
   { ActiveParameter p=m.screen_.activeParameter(); m.selectNextParameter(); CHECK(m.extraction_.isFlush() && m.screen_.activeParameter()==p); }
   for(int i=0;i<40 && m.extraction_.isActive();i++){ t+=100; m.update(); }
   CHECK(!PUMPON && pins[PIN_VALVE_RELAY]==0);
   t+=100; m.update(); CHECK(has("dur(0,0,0,1)") && !m.resultShown_);                // nothing was extracted: back to ready
+  CHECK(m.screen_.arcTarget_==0);
   // the warm up: 60 ml, followed like an extraction, then ready at once
   m.handlePush(PUSH_DOUBLE); CHECK(m.extraction_.isWarming());
   unsigned long t0=t; calls.clear();
-  for(int i=0;i<300 && m.extraction_.isActive();i++){ t+=100; m.flow_.in=(t-t0)*0.005f; m.update(); }
+  uint8_t arcMax=0;
+  for(int i=0;i<300 && m.extraction_.isActive();i++){ t+=100; m.flow_.in=(t-t0)*0.005f; m.update(); if(m.screen_.arcTarget_>arcMax) arcMax=m.screen_.arcTarget_; }
+  CHECK(arcMax>ARC_SEGMENTS*9/10);                                                 // the arc followed the water of the warm up
   CHECK(!PUMPON && m.extraction_.volumeMl()>=59 && m.extraction_.volumeMl()<=60);
   t+=100; m.update(); CHECK(!m.resultShown_ && m.screen_.volumeShown_==m.screen_.settings().volume && m.screen_.durationShown_==0);
   // a flush while the result of an extraction is shown: the result comes back after it
   m.handleStartButton(); t0=t; for(int i=0;i<30;i++){ t+=100; m.flow_.in=(t-t0)*0.003f; m.update(); }
   m.handleStartButton(); for(int i=0;i<30;i++){ t+=100; m.update(); } CHECK(m.resultShown_);
-  m.handlePush(PUSH_SHORT); for(int i=0;i<40 && m.extraction_.isActive();i++){ t+=100; m.update(); }
+  const uint8_t arcOfResult=m.screen_.arcTarget_; CHECK(arcOfResult>0);
+  m.handlePush(PUSH_SHORT); CHECK(m.screen_.arcTarget_==0); for(int i=0;i<40 && m.extraction_.isActive();i++){ t+=100; m.update(); }
   CHECK(m.resultShown_ && m.screen_.volumeShown_==m.extraction_.volumeMl() && m.screen_.durationShown_==m.extraction_.durationSeconds());
+  CHECK(m.screen_.arcTarget_==arcOfResult);                                        // the arc of the extraction is back
   // the start button stops a warm up, it does not start an extraction
   m.handlePush(PUSH_DOUBLE); m.handleStartButton(); CHECK(!m.extraction_.isActive() && !PUMPON);
   // nothing in the steaming mode

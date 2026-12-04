@@ -267,6 +267,16 @@ float ExtractionController::waitElapsedSeconds(uint32_t now) const {
   return total;                                         // the wait is over
 }
 
+float ExtractionController::onDemandProgress(uint32_t now) {
+  float done = 0.0f;
+  if (isFlush() && flushSeconds_ > 0) {
+    done = (uint32_t)(now - phaseStartedAt_) / (flushSeconds_ * 1000.0f);
+  } else if (isWarming() && warmMl_ > 0) {
+    done = (volume_->cupLiveMl(true) + volume_->anticipationMl()) / (float)warmMl_;   // what ends the warm up (see update())
+  }
+  return done < 0.0f ? 0.0f : (done > 1.0f ? 1.0f : done);
+}
+
 uint32_t ExtractionController::phaseLimitMs() const {
   return phaseDurationSeconds(state_) * 1000UL;
 }

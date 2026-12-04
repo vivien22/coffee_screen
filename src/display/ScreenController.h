@@ -100,6 +100,12 @@ class ScreenController {
     // waitSeconds: the seconds of the wait of the pre-infusion that went by (see ARC_WAIT_ML_PER_S): the arc goes on while no water flows.
     void showWaterSent(float netMl, float waitSeconds = 0.0f);
 
+    // The arc of a flush or of a warm up: done goes from 0 to 1, call it on every pass. startFlushArc() empties the ring for a flush and
+    // keeps the one of the extraction, which endFlushArc() puts back when its result comes back on the screen.
+    void showArcProgress(float done);
+    void startFlushArc();
+    void endFlushArc() { arcTarget_ = arcKept_; }
+
     // Pre-infusion: the volume field counts down the millilitres left to send, with the "PRE" tag;
     // the duration of the extraction runs as usual.
     void showPreinfusion(uint16_t mlLeft, uint16_t durationSeconds);
@@ -180,6 +186,7 @@ class ScreenController {
     // update() draws the missing ones a few at a time (stepArc); a smaller target (or the end) erases the ring first.
     uint8_t arcTarget_ = 0;
     uint8_t arcShown_ = 0;
+    uint8_t arcKept_ = 0;    // the ring of the extraction, while a flush uses it
     bool arcErase_ = false;
     void stepArc(uint8_t most);
 

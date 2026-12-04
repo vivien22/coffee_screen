@@ -252,7 +252,16 @@ void ScreenController::showWaterSent(float netMl, float waitSeconds) {
     return;
   }
   const float water = netMl + (waitMl > 0.0f ? waitSeconds * ARC_WAIT_ML_PER_S : 0.0f);
-  const float segments = water <= 0.0f ? 0.0f : water * ARC_SEGMENTS / needed;
+  showArcProgress(water / needed);
+}
+
+void ScreenController::startFlushArc() {
+  arcKept_ = arcTarget_;
+  arcTarget_ = 0;
+}
+
+void ScreenController::showArcProgress(float done) {
+  const float segments = done <= 0.0f ? 0.0f : done * ARC_SEGMENTS;
   const uint8_t target = segments >= ARC_SEGMENTS ? ARC_SEGMENTS : (uint8_t)segments;
   if (target > arcTarget_ || target + 3 < arcTarget_) {   // it only goes back for a real drop (a new extraction), not for the noise of the sensors
     arcTarget_ = target;

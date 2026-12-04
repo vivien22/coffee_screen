@@ -176,6 +176,8 @@ void CoffeeMachine::demoExtraction(uint32_t now) {
     lastPhase = phase;
     if (phase == 0) screen_.showReady();
     if (phase == 1) screen_.showExtractionStarted();
+    if (phase == 5) screen_.startFlushArc();
+    if (phase == 6) screen_.endFlushArc();
   }
   float net = 0.0f;   // water through the machine (In - Out), ml
   switch (phase) {
@@ -202,6 +204,7 @@ void CoffeeMachine::demoExtraction(uint32_t now) {
     case 5:
       net = needed;
       screen_.showFlush((uint16_t)target, (uint16_t)(36.0f - t + 0.99f), true);
+      screen_.showArcProgress((t - 31.0f) / 5.0f);
       break;
     case 6:
       net = needed;
@@ -210,7 +213,7 @@ void CoffeeMachine::demoExtraction(uint32_t now) {
     default:
       break;
   }
-  if (phase >= 1) {
+  if (phase >= 1 && phase != 5) {
     // the seconds of the wait that went by, as the machine gives them (the demo wait lasts 5 s, the setting may differ: it is scaled)
     const float waitDone = phase == 2 ? (t - 7.0f) / 5.0f * settings.preinfusionWait : (phase > 2 ? (float)settings.preinfusionWait : 0.0f);
     screen_.showWaterSent(net, waitDone);
@@ -320,6 +323,7 @@ void CoffeeMachine::showExtraction(uint32_t now) {
     // End of the flush: what was on the screen comes back (the values of the last extraction for EXTRACTION_RESULT_DISPLAY_MS)
     if (resultBeforeFlush_) {
       screen_.showExtractionProgress(extraction_.volumeMl(), extraction_.durationSeconds());
+      screen_.endFlushArc();   // its arc comes back too
     } else {
       screen_.showReady();
     }
@@ -327,8 +331,10 @@ void CoffeeMachine::showExtraction(uint32_t now) {
     screen_.showReady();   // the water of a warm up is not a result to keep on the screen
   } else if (extracting || wasExtracting_) {
     const ExtractionState state = extraction_.state();
-    if (state == EXTRACTION_PREINFUSION || state == EXTRACTION_PREINFUSION_WAIT || state == EXTRACTION_RUNNING) {   // not a flush nor a warm up
+    if (state == EXTRACTION_PREINFUSION || state == EXTRACTION_PREINFUSION_WAIT || state == EXTRACTION_RUNNING) {
       screen_.showWaterSent(extraction_.netVolumeMl(), extraction_.waitElapsedSeconds(now));   // the arc around the screen
+    } else if (state == EXTRACTION_FLUSHING || state == EXTRACTION_WARMING) {
+      screen_.showArcProgress(extraction_.onDemandProgress(now));
     }
     switch (extraction_.state()) {
       case EXTRACTION_FLUSHING:
@@ -534,6 +540,9 @@ void CoffeeMachine::startFlush() {
   }
   resultBeforeFlush_ = resultShown_;
   extraction_.startFlush(millis(), screen_.settings().flush);
+  if (extraction_.isFlush()) {
+    screen_.startFlushArc();   // the arc follows the time of the flush
+  }
 }
 
 // The warm up replaces a flush that is running (the pump keeps running), or starts when nothing runs. It restarts the counters of the

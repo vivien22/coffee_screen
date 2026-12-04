@@ -169,8 +169,8 @@ clockwise and is complete when the water that went through the machine (In - Out
 the cup holds the target: it moves from the first millilitre, even while the cup is still at 0, and it **does not stop during the wait of the
 pre-infusion**: the seconds of the wait count as water at `ARC_WAIT_ML_PER_S` = 4 ml/s, so the circle is made of the target, the loss and
 the wait (`ARC_SEGMENTS` = 240 steps of 1.5 degree,
-`ARC_OUTER_RADIUS` and `ARC_WIDTH` in `Layout.h`; the machine gives the water with `ScreenController::showWaterSent()`). It is 5 px thick, a little darker than the icons (`ARC_BRIGHTNESS_PERCENT` = 80 %), and the rest of the screen is 4 px left of the place it had before the arc, to leave it room. It stays at the end of the extraction (during the display of the result, and a flush asked for then) and goes when the
-screen is ready for the next one. There is none in MANUAL mode (no target), nor in the steaming mode or its cooldown; the flush and the cup warming do not draw it. The pixels of the edge are
+`ARC_OUTER_RADIUS` and `ARC_WIDTH` in `Layout.h`; the machine gives the water with `ScreenController::showWaterSent()`). It is 5 px thick, a little darker than the icons (`ARC_BRIGHTNESS_PERCENT` = 80 %), and the rest of the screen is 4 px left of the place it had before the arc, to leave it room. It stays at the end of the extraction (during the display of the result) and goes when the
+screen is ready for the next one. There is none in MANUAL mode (no target), nor in the steaming mode or its cooldown. The flush and the cup warming use the same arc, over their time and their water: after a flush asked for while a result is shown, the arc of the extraction comes back with it. The pixels of the edge are
 blended with the background, and `update()` draws at most `ARC_SEGMENTS_PER_UPDATE` = 12 segments at a time, so a big jump never
 holds the main loop. The zones of the numbers are never erased over the ring (`eraseZone()` in `DisplayArc.cpp`).
 

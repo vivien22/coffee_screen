@@ -70,7 +70,7 @@ int main(int argc, char **argv) {
   { ScreenController sc; ready(sc); sc.showExtractionStarted(); sc.showPreinfusionWait(10, 4); sc.showWaterSent(40, 1.0f); redraw(sc); save("auto-wait"); }
   { ScreenController sc; ready(sc); sc.showExtractionStarted(); sc.showExtractionProgress(26, 19); sc.showWaterSent(76, 5.0f); redraw(sc); save("auto-running"); }
   { ScreenController sc; ready(sc); sc.showExtractionStarted(); sc.showExtractionProgress(40, 27); sc.showWaterSent(90, 5.0f); redraw(sc); save("auto-result"); }
-  { ScreenController sc; ready(sc); sc.showExtractionStarted(); sc.showFlush(40, 4, true); sc.showWaterSent(90, 5.0f); redraw(sc); save("auto-flushing"); }
+  { ScreenController sc; ready(sc); sc.showExtractionStarted(); sc.showFlush(40, 4, true); sc.showArcProgress(0.2f); redraw(sc); save("auto-flushing"); }
 
   // Settings: a double push selects the next parameter
   { ScreenController sc; ready(sc); sc.selectNextParameter(); redraw(sc); save("set-preinfusion"); }
