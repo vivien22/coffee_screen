@@ -324,12 +324,15 @@ static void water(){
   for(int i=0;i<40 && m.extraction_.isActive();i++){ t+=100; m.update(); }
   CHECK(!PUMPON && pins[PIN_VALVE_RELAY]==0);
   t+=100; m.update(); CHECK(has("dur(0,0,0,1)") && !m.resultShown_);                // nothing was extracted: back to ready
-  // the warm up: 60 ml, shown like an extraction, the result stays
+  // the warm up: 60 ml, followed like an extraction, then ready at once
   m.handlePush(PUSH_LONG); CHECK(m.extraction_.isWarming());
   unsigned long t0=t; calls.clear();
   for(int i=0;i<300 && m.extraction_.isActive();i++){ t+=100; m.flow_.in=(t-t0)*0.005f; m.update(); }
-  CHECK(!PUMPON && m.extraction_.volumeMl()>=59 && m.extraction_.volumeMl()<=60 && m.resultShown_);
-  // a flush while the result is shown: the result comes back after it
+  CHECK(!PUMPON && m.extraction_.volumeMl()>=59 && m.extraction_.volumeMl()<=60);
+  t+=100; m.update(); CHECK(!m.resultShown_ && m.screen_.volumeShown_==m.screen_.settings().volume && m.screen_.durationShown_==0);
+  // a flush while the result of an extraction is shown: the result comes back after it
+  m.handleStartButton(); t0=t; for(int i=0;i<30;i++){ t+=100; m.flow_.in=(t-t0)*0.003f; m.update(); }
+  m.handleStartButton(); for(int i=0;i<30;i++){ t+=100; m.update(); } CHECK(m.resultShown_);
   m.handlePush(PUSH_SHORT); for(int i=0;i<40 && m.extraction_.isActive();i++){ t+=100; m.update(); }
   CHECK(m.resultShown_ && m.screen_.volumeShown_==m.extraction_.volumeMl() && m.screen_.durationShown_==m.extraction_.durationSeconds());
   // the start button stops a warm up, it does not start an extraction

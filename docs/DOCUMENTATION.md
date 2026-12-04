@@ -75,7 +75,7 @@ is lit while the heater is on. The parameter being edited is shown with **large 
 </tr>
 <tr>
 <td align="center"><img src="images/auto-running.png" width="200"><br><b>Extraction</b><br>volume in the cup, time</td>
-<td align="center"><img src="images/auto-result.png" width="200"><br><b>Result</b><br>stays 30 s after the extraction or the warm up, then the target comes back</td>
+<td align="center"><img src="images/auto-result.png" width="200"><br><b>Result</b><br>stays 30 s after the extraction, then the target comes back</td>
 <td></td>
 </tr>
 <tr>
@@ -276,8 +276,8 @@ after a no-water error), and a push of either button stops them.
 - **Flush** (short push): pump on, valve open for the flush time; the duration field counts down with the tag FLUSH. The
   values of the last extraction are kept and come back afterwards.
 - **Warm** (long push): pump on, valve open until the warm up volume (In − Out, no loss removed) has entered, the pump
-  stopping a little early as in an extraction. The screen follows the volume and the time as in AUTO, and the result stays
-  30 s. The no-water safety applies. Not in the journal, nothing is learned from it, and CAL is withdrawn. It is refused
+  stopping a little early as in an extraction. The screen follows the volume and the time as in AUTO; at the end the
+  target volume and 0 s come back at once. The no-water safety applies. Not in the journal, nothing is learned from it, and CAL is withdrawn. It is refused
   during the 2 s in which the water of the last stop is still counted.
 
 ### The journal of the last extractions

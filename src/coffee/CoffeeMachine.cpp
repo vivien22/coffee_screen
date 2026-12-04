@@ -233,6 +233,7 @@ void CoffeeMachine::showExtraction(uint32_t now) {
   const bool extracting = extraction_.isActive();
   const bool justStopped = wasExtracting_ && !extracting;
   const bool flushJustEnded = justStopped && lastState_ == EXTRACTION_FLUSHING;
+  const bool warmJustEnded = justStopped && lastState_ == EXTRACTION_WARMING;
 
   if (flushJustEnded) {
     // End of the flush: what was on the screen comes back (the values of the last extraction for EXTRACTION_RESULT_DISPLAY_MS)
@@ -241,6 +242,8 @@ void CoffeeMachine::showExtraction(uint32_t now) {
     } else {
       screen_.showReady();
     }
+  } else if (warmJustEnded) {
+    screen_.showReady();   // the water of a warm up is not a result to keep on the screen
   } else if (extracting || wasExtracting_) {
     switch (extraction_.state()) {
       case EXTRACTION_FLUSHING:
@@ -274,9 +277,9 @@ void CoffeeMachine::showExtraction(uint32_t now) {
     }
   }
 
-  // An extraction (or a warm up) that ended: its values stay EXTRACTION_RESULT_DISPLAY_MS, then the target volume and 0 s
+  // An extraction that ended: its values stay EXTRACTION_RESULT_DISPLAY_MS, then the target volume and 0 s
   // are shown. A new extraction cancels it.
-  if (justStopped && (!flushJustEnded || resultBeforeFlush_)) {
+  if (justStopped && !warmJustEnded && (!flushJustEnded || resultBeforeFlush_)) {
     resultShownUntil_ = now + EXTRACTION_RESULT_DISPLAY_MS;
     resultShown_ = true;
   }

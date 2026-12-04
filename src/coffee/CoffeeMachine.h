@@ -102,7 +102,7 @@ class CoffeeMachine {
     uint32_t lastActivityAt_ = 0;
     uint32_t cooldownTraceAt_ = 0;    // the last trace line of the cooldown (one a second)
     bool calibrationOffered_ = false; // CAL was offered for the last extraction
-    bool resultShown_ = false;        // the values of an extraction (or of a warm up) are still on the screen
+    bool resultShown_ = false;        // the values of an extraction are still on the screen
     bool resultBeforeFlush_ = false;  // they were when the flush started: they come back at its end
 #ifdef START_BUTTON
     StartButton startButton_{PIN_START_BUTTON};
