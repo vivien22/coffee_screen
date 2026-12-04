@@ -71,12 +71,18 @@ void ExtractionController::begin() {
   setValve(false);
 }
 
-void ExtractionController::setRefillPump(bool on) {
+// The valve is opened before the pump starts and closed after it stops, as in the flush.
+void ExtractionController::setCooldownPump(bool valveOpen, bool pumpOn) {
   if (isActive()) {
     return;
   }
-  setValve(false);
-  setPump(on ? PUMP_LEVEL_FULL : 0);
+  if (valveOpen) {
+    setValve(true);
+    setPump(pumpOn ? PUMP_LEVEL_FULL : 0);
+  } else {
+    setPump(0);
+    setValve(false);
+  }
 }
 
 // Clears the no-water error (the user did a long push).
@@ -151,7 +157,7 @@ void ExtractionController::pumpFault() {
     endedBy(END_DIMMER);
     stop(EXTRACTION_ERROR);
   } else {
-    setPump(0);   // the refill
+    setPump(0);   // the cooldown
   }
 }
 

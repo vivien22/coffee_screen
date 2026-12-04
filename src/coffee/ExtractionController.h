@@ -100,9 +100,9 @@ class ExtractionController {
     // or FINISHED if the flush time is 0. Ignored in any other state.
     void finish(uint32_t now);
 
-    // The pump alone with the valve closed, so the water only goes into the boiler (the refill after the steaming mode, see
-    // BoilerRefill.h). Ignored during an extraction.
-    void setRefillPump(bool on);
+    // The valve open and the pump at full power or off: the cooldown of the boiler after the steaming mode (the water goes through the
+    // boiler and out of the grouphead, see BoilerCooldown.h). valveOpen false = both off. Ignored during an extraction.
+    void setCooldownPump(bool valveOpen, bool pumpOn);
 
     // FLUSH_WAIT -> FLUSHING (pump on, valve open for the flush time). Ignored in any other state.
     void startFlush(uint32_t now);
@@ -113,7 +113,7 @@ class ExtractionController {
     void stop(ExtractionState finalState);
 
     // The pump dimmer stopped answering (drivers/PumpDimmer.h): an extraction that runs the pump ends at once in EXTRACTION_ERROR
-    // (reason END_DIMMER in the journal), the refill pump stops. Nothing happens when the pump is off.
+    // (reason END_DIMMER in the journal), the cooldown pump stops. Nothing happens when the pump is off.
     void pumpFault();
 
     // Call on every loop pass (also updates the flow sensor): sequences the phases,
@@ -180,7 +180,7 @@ class ExtractionController {
     void setFlowLimit(float mlPerS) { flowLimitMlPerS_ = mlPerS; }
 
     // The level of the pump (%) the dimmer must apply: 0 when the pump is off (its SSR is off too), the level of the phase in the
-    // profile (PUMP_LEVEL_FULL in the flush and the refill), the level of the flow limit in RUNNING. The machine gives it to the dimmer (drivers/PumpDimmer.h).
+    // profile (PUMP_LEVEL_FULL in the flush and the cooldown), the level of the flow limit in RUNNING. The machine gives it to the dimmer (drivers/PumpDimmer.h).
     uint8_t pumpLevel() const { return pumpLevel_; }
 
     // The delay (seconds of flow) by which the pump is stopped before the target, see coffee/StopDelay.h. The machine gives the

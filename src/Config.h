@@ -60,22 +60,19 @@
 // is set with the encoder (shown STEAM_SETPOINT_SHOW_MS after each turn, then the measured one is shown again).
 #define DEFAULT_STEAMING_TEMPERATURE  135    // used when the EEPROM has never been written
 #define STEAM_SETPOINT_SHOW_MS        2000UL
-// Without any action for STEAM_TIMEOUT_MINUTES the steaming mode is left by itself (no refill: nobody is there). 0 = never.
+// Without any action for STEAM_TIMEOUT_MINUTES the steaming mode is left by itself (no cooldown: nobody is there to see the pump run). 0 = never.
 #define STEAM_TIMEOUT_MINUTES         10
-// Leaving the steaming mode with the long push refills the boiler (coffee/BoilerRefill.h): the pump at full power, the valve closed,
-// until the OPV sends back BOILER_REFILL_FULL_RATIO of the water (the boiler is full), or one of the limits.
-#define BOILER_REFILL_MAX_ML          100.0f    // the steam wand left open: at most this much water
-#define BOILER_REFILL_MAX_MS          30000UL
-#define BOILER_REFILL_MIN_MS          1500UL   // the boiler is not considered full before
-#define BOILER_REFILL_WINDOW_MS       500UL    // the flows In and Out are compared over this window
-#define BOILER_REFILL_FULL_RATIO      0.5f
-// Also full when the flow In of a window falls to BOILER_REFILL_IN_DROP of the highest one: the pressure rises when the boiler is full
-// (measured 2026-11-26, valve closed: 5.2 ml/s, then 3.2 ml/s once full). It works without the Out sensor. Not below
-// BOILER_REFILL_IN_MIN_ML per window (a trickle of pulses is not a flow).
-#define BOILER_REFILL_IN_DROP         0.8f
-#define BOILER_REFILL_IN_MIN_ML       0.5f
-#define BOILER_REFILL_NO_FLOW_MS      3000UL   // less than BOILER_REFILL_NO_FLOW_ML by then: no water, the pump stops
-#define BOILER_REFILL_NO_FLOW_ML      1.0f
+// Leaving the steaming mode with the long push cools the boiler down (coffee/BoilerCooldown.h): the pump pushes cold water through the
+// boiler and out of the grouphead (valve open, into the drip tray) in pulses, until the probe is at most COOLDOWN_DONE_MARGIN above the
+// brewing setpoint. The pulses are short and followed by a rest because the probe is outside the boiler and answers late (10 s or more).
+// First guesses, to tune on the machine: too much undershoot = a larger margin or a longer rest.
+#define COOLDOWN_DONE_MARGIN          2.0f      // degrees C over the setpoint (probe): done under it
+#define COOLDOWN_PULSE_MS             3000UL    // the pump runs this long...
+#define COOLDOWN_REST_MS              3000UL    // ...then rests this long, so that the probe follows
+#define COOLDOWN_MAX_ML               250.0f    // the steam wand left open: at most this much water
+#define COOLDOWN_MAX_MS               120000UL
+#define COOLDOWN_NO_FLOW_MS           3500UL    // less than COOLDOWN_NO_FLOW_ML by then: no water, the pump stops
+#define COOLDOWN_NO_FLOW_ML           1.0f
 // The settings are written to the EEPROM this long after the last change (a block of the data flash is erased and programmed, the
 // loop waits for it): turning the encoder in the steaming mode writes once, when the user stops, and never during an extraction.
 #define SETTINGS_SAVE_DELAY_MS        1500UL
@@ -153,7 +150,7 @@
 #define FLOW_K_FACTOR_OUT            30.68f
 // Defined: the Out sensor is connected and works. Commented out (2026-11-26: the sensor melted, steam came back through the OPV return):
 // the input is not read at all, and the water the OPV sends back to the tank is ESTIMATED from the drop of the flow In (see "Without
-// the Out sensor" in docs/DOCUMENTATION.md); the refill of the boiler still sees it full from the drop of In.
+// the Out sensor" in docs/DOCUMENTATION.md); the cooldown of the boiler does not need it.
 #define FLOW_OUT_SENSOR
 // The estimate (coffee/OutEstimate.h): Out = GAIN x (FREE_FLOW - flow In), while the pump runs at full power in RUNNING or MANUAL (no
 // flow limit), from OUT_ESTIMATE_SETTLE_MS after the start of the phase. Fitted on extraction #2 of the journal (2026-11-26): over the

@@ -1,0 +1,76 @@
+// BoilerCooldown: after the steaming mode the pump works in pulses until the probe is near the brewing setpoint; it also stops after
+// COOLDOWN_MAX_ML or COOLDOWN_MAX_MS, without water, without a valid probe, or when stopped.
+#include <cstdio>
+#include "src/Config.h"
+#include "src/coffee/BoilerCooldown.h"
+#include "TestSupport.h"
+
+static const float SETPOINT = 98.0f;
+
+struct Rig {
+  BoilerCooldown c;
+  uint32_t now = 1000;
+  float in = 12.0f;          // the volume of the sensor does not start at 0
+  float probe = 140.0f;
+  bool valid = true;
+  float rate = 5.0f;         // ml/s while the pump runs
+
+  void begin() { c.begin(now, in); }
+  // one pass of 10 ms: the water follows the pump
+  void step() { now += 10; if (c.pumpOn()) in += rate * 0.01f; c.update(now, in, valid, probe, SETPOINT); }
+  uint32_t run(uint32_t ms) { const uint32_t s = now; while (now - s < ms && c.active()) step(); return now - s; }
+};
+
+int main() {
+  // ---- not started: nothing to do
+  { BoilerCooldown c; CHECK(!c.active() && !c.pumpOn() && !c.update(0, 0, true, 140, SETPOINT)); }
+
+  // ---- far above the setpoint: a pulse, a rest, a pulse...
+  { Rig r; r.begin(); CHECK(r.c.active() && r.c.pumpOn());
+    r.run(COOLDOWN_PULSE_MS - 100); CHECK(r.c.pumpOn());
+    r.run(200); CHECK(r.c.active() && !r.c.pumpOn());                       // the pulse is over: the rest
+    r.run(COOLDOWN_REST_MS - 200); CHECK(!r.c.pumpOn());
+    r.run(200); CHECK(r.c.active() && r.c.pumpOn());                        // the second pulse
+    CHECK(r.c.waterMl() > 14.0f && r.c.waterMl() < 16.5f); }                // one pulse of 3 s at 5 ml/s
+
+  // ---- the probe comes down during the rest: done, the pump is off
+  { Rig r; r.begin();
+    r.run(COOLDOWN_PULSE_MS + 500); r.probe = SETPOINT + COOLDOWN_DONE_MARGIN + 0.1f; r.run(500);
+    CHECK(r.c.active());                                                    // a tenth too high: still going
+    r.probe = SETPOINT + COOLDOWN_DONE_MARGIN; r.run(50);
+    CHECK(!r.c.active() && r.c.end() == COOLDOWN_DONE && !r.c.pumpOn()); }
+
+  // ---- done during a pulse too (the probe was faster than the rest)
+  { Rig r; r.begin(); r.run(1000); r.probe = SETPOINT; r.run(50);
+    CHECK(!r.c.active() && r.c.end() == COOLDOWN_DONE && !r.c.pumpOn()); }
+
+  // ---- already cool: over at the first pass, the water counted is 0
+  { Rig r; r.probe = SETPOINT; r.begin(); r.step();
+    CHECK(!r.c.active() && r.c.end() == COOLDOWN_DONE && r.c.waterMl() < 0.1f); }
+
+  // ---- the steam wand left open: the probe stays hot, at most COOLDOWN_MAX_ML
+  { Rig r; r.begin(); r.run(COOLDOWN_MAX_MS);
+    CHECK(!r.c.active() && r.c.end() == COOLDOWN_MAX_VOLUME && r.c.waterMl() >= COOLDOWN_MAX_ML && r.c.waterMl() < COOLDOWN_MAX_ML + 1.0f); }
+
+  // ---- a slow pump (1 ml/s): the time limit comes first
+  { Rig r; r.rate = 1.0f; r.begin(); r.run(COOLDOWN_MAX_MS + 1000);
+    CHECK(!r.c.active() && r.c.end() == COOLDOWN_MAX_TIME && r.c.waterMl() < COOLDOWN_MAX_ML); }
+
+  // ---- no water (the tank is empty: no pulse counted): the pump stops
+  { Rig r; r.rate = 0.0f; r.begin(); r.run(COOLDOWN_NO_FLOW_MS - 100); CHECK(r.c.active());
+    r.run(200); CHECK(!r.c.active() && r.c.end() == COOLDOWN_NO_WATER && !r.c.pumpOn()); }
+
+  // ---- the probe fails (not valid): nobody knows when to stop
+  { Rig r; r.begin(); r.run(500); r.valid = false; r.step();
+    CHECK(!r.c.active() && r.c.end() == COOLDOWN_NO_PROBE && !r.c.pumpOn()); }
+
+  // ---- stopped from outside; a stop after the end changes nothing; it can begin again
+  { Rig r; r.begin(); r.run(500); r.c.stop();
+    CHECK(!r.c.active() && r.c.end() == COOLDOWN_STOPPED && !r.c.pumpOn());
+    r.c.stop(); CHECK(r.c.end() == COOLDOWN_STOPPED);
+    r.begin(); CHECK(r.c.active() && r.c.pumpOn()); r.probe = SETPOINT; r.step(); CHECK(r.c.end() == COOLDOWN_DONE);
+    r.c.stop(); CHECK(r.c.end() == COOLDOWN_DONE); }
+
+  printf(fails ? "%d FAIL\n" : "ALL OK\n", fails);
+  return fails != 0;
+}

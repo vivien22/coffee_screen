@@ -468,6 +468,7 @@ static void steaming(){
   m.adjustActiveParameter(1); m.adjustActiveParameter(-1); step(m,100);   // (the setpoint is shown now)
   calls.clear(); for(int i=0;i<(int)(STEAM_SETPOINT_SHOW_MS/100)+15;i++){ t+=100; m.update(); }
   CHECK(!lastSteam().empty() && lastSteam()!="steam(140,0,0,0)");
+  probeAt(140); step(m,1500);   // the boiler is hot from the steam (the probe answers after a while)
   // a long push leaves it: the brewing again (BrewingTemp), the real screen in full, the volume selected
   calls.clear(); m.handlePush(PUSH_LONG); t+=100; m.update();
   CHECK(!m.steaming_ && !m.screen_.steaming() && has("clearscreen(0,0,0,0)") && m.screen_.activeParameter()==PARAMETER_VOLUME);
@@ -475,23 +476,35 @@ static void steaming(){
   { bool temp=false; for(auto&c:calls) temp|=c.rfind("temp(",0)==0||c.rfind("temperr(",0)==0;
     CHECK(has("icons(0,0,0,0)") && has("vol(40,1,0,1)") && has("dur(0,0,0,1)") && temp); }
   CHECK(m.heater_.setpoint_==DEFAULT_TEMPERATURE+TEMPERATURE_OFFSET);
-  // the boiler is refilled at once: the pump, the valve closed, no extraction; it stops when the OPV sends the water back (Out)
-  CHECK(m.refill_.active() && PUMPON && pins[PIN_VALVE_RELAY]==0 && !m.extraction_.isActive());
+  // the boiler is cooled down at once (the probe is at 140: far above the brewing setpoint): the valve open, the pump in pulses, no extraction
+  CHECK(m.cooldown_.active() && PUMPON && pins[PIN_VALVE_RELAY]==1 && !m.extraction_.isActive());
   { const int ops=EEPROM.blockOps;
-    for(int i=0;i<40;i++){ t+=100; m.flow_.in+=0.5f; m.update(); }   // 4 s, 20 ml go into the boiler
-    CHECK(m.refill_.active() && PUMPON && pins[PIN_VALVE_RELAY]==0 && EEPROM.blockOps==ops);   // nothing is written while the pump runs
-    for(int i=0;i<15 && m.refill_.active();i++){ t+=100; m.flow_.in+=0.5f; m.flow_.out+=0.4f; m.update(); }
-    CHECK(!m.refill_.active() && m.refill_.end()==REFILL_FULL && !PUMPON && pins[PIN_VALVE_RELAY]==0 && !m.extraction_.isActive());
+    for(int i=0;i<(int)(COOLDOWN_PULSE_MS/100)+5;i++){ t+=100; m.flow_.in+=0.5f; m.update(); }   // the first pulse is over: the pump rests, the valve stays open
+    CHECK(m.cooldown_.active() && !PUMPON && pins[PIN_VALVE_RELAY]==1);
+    for(int i=0;i<(int)(COOLDOWN_REST_MS/100)+5;i++){ t+=100; m.update(); }                      // the rest is over: the second pulse
+    CHECK(m.cooldown_.active() && PUMPON && pins[PIN_VALVE_RELAY]==1 && EEPROM.blockOps==ops);   // nothing is written meanwhile
+    // the heater does not take the water that goes through for flow to heat: no feedforward, the probe is far above the setpoint
+    CHECK(m.extraction_.inflowMlPerSec()==0.0f && !m.heater_.isOn());
+    // the probe is back near the setpoint: done, the pump and the valve are off, the PID has the brewing setpoint
+    probeAt(DEFAULT_TEMPERATURE+TEMPERATURE_OFFSET+1);
+    for(int i=0;i<300 && m.cooldown_.active();i++){ t+=100; m.update(); }
+    CHECK(!m.cooldown_.active() && m.cooldown_.end()==COOLDOWN_DONE && !PUMPON && pins[PIN_VALVE_RELAY]==0 && !m.extraction_.isActive());
   }
-  // a push of the start button during the refill stops it and starts nothing
+  // already cool when the mode is left (short steaming): no pump at all
+  step(m,1500);
   m.handlePush(PUSH_LONG); t+=100; m.update(); CHECK(m.steaming_);
-  m.handlePush(PUSH_LONG); t+=100; m.update(); CHECK(!m.steaming_ && m.refill_.active() && PUMPON);
-  pushButton(m); CHECK(!m.refill_.active() && m.refill_.end()==REFILL_STOPPED && !PUMPON && !m.extraction_.isActive()); releaseButton(m);
+  m.handlePush(PUSH_LONG); t+=100; m.update(); CHECK(!m.steaming_ && !m.cooldown_.active() && !PUMPON && pins[PIN_VALVE_RELAY]==0 && m.cooldown_.end()==COOLDOWN_DONE);
+  // a push of the start button during the cooldown stops it and starts nothing
+  probeAt(140);
+  m.handlePush(PUSH_LONG); t+=100; m.update(); m.handlePush(PUSH_LONG); for(int i=0;i<30;i++){ t+=100; m.update(); } CHECK(!m.steaming_ && m.cooldown_.active());
+  pushButton(m); CHECK(!m.cooldown_.active() && m.cooldown_.end()==COOLDOWN_STOPPED && !PUMPON && pins[PIN_VALVE_RELAY]==0 && !m.extraction_.isActive()); releaseButton(m);
   CHECK(!m.extraction_.isActive() && !PUMPON);
-  // entering the steaming mode again during the refill stops it
-  m.handlePush(PUSH_LONG); t+=100; m.update(); m.handlePush(PUSH_LONG); t+=100; m.update(); CHECK(!m.steaming_ && m.refill_.active());
-  m.handlePush(PUSH_LONG); t+=100; m.update(); CHECK(m.steaming_ && !m.refill_.active() && !PUMPON);
-  m.handlePush(PUSH_LONG); t+=100; m.update(); pushButton(m); releaseButton(m); CHECK(!m.steaming_ && !m.refill_.active() && !PUMPON);
+  // entering the steaming mode again during the cooldown stops it
+  m.handlePush(PUSH_LONG); t+=100; m.update(); m.handlePush(PUSH_LONG); t+=100; m.update(); CHECK(!m.steaming_ && m.cooldown_.active());
+  m.handlePush(PUSH_LONG); t+=100; m.update(); CHECK(m.steaming_ && !m.cooldown_.active() && !PUMPON && pins[PIN_VALVE_RELAY]==0);
+  // leaving it and pushing the start button at once: the cooldown stops, then an extraction starts
+  m.handlePush(PUSH_LONG); t+=100; m.update(); pushButton(m); releaseButton(m); CHECK(!m.steaming_ && !m.cooldown_.active() && !PUMPON);
+  probeAt(DEFAULT_TEMPERATURE+TEMPERATURE_OFFSET);
   // an extraction works again, and a long push during it does nothing
   pushButton(m); CHECK(m.extraction_.isActive() && PUMPON); releaseButton(m);
   m.handlePush(PUSH_LONG); t+=100; m.update(); CHECK(!m.steaming_ && m.extraction_.isActive());
@@ -500,7 +513,7 @@ static void steaming(){
   { CoffeeMachine m2; t=1000; m2.begin(); m2.handlePush(PUSH_LONG); CHECK(m2.heater_.setpoint_==140+TEMPERATURE_OFFSET); }
   printf("steaming: ok\n");
 }
-// The steaming mode left alone STEAM_TIMEOUT_MINUTES: back to the brewing, without refill (the pump never runs); an action restarts the time
+// The steaming mode left alone STEAM_TIMEOUT_MINUTES: back to the brewing, without cooldown (the pump never runs); an action restarts the time
 static void steamTimeout(){
   memset(EEPROM.mem,0xFF,64);
   pins[PIN_START_BUTTON]=1;
@@ -512,7 +525,7 @@ static void steamTimeout(){
   for(unsigned long s=0;s<STEAM_TIMEOUT_MINUTES*60UL-5;s++){ t+=1000; m.update(); pump|=PUMPON; }
   CHECK(m.steaming_ && !pump);
   for(int s=0;s<10;s++){ t+=1000; m.update(); pump|=PUMPON; }
-  CHECK(!m.steaming_ && !m.screen_.steaming() && !m.refill_.active() && !pump && !m.standby_);
+  CHECK(!m.steaming_ && !m.screen_.steaming() && !m.cooldown_.active() && !pump && !m.standby_);
   CHECK(m.heater_.setpoint_==DEFAULT_TEMPERATURE+TEMPERATURE_OFFSET && m.heater_.fullPowerBelow_==0.0);
   for(int s=0;s<60;s++){ t+=1000; m.update(); pump|=PUMPON; } CHECK(!pump && !m.steaming_);
   printf("steam timeout: ok\n");

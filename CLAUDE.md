@@ -210,19 +210,23 @@ CJMCU-111 encoder, MAX31865 + PT100, PID heater, pump and 3-way valve relays, tw
 - The phase table (one table row per phase) was tried on a branch, saved about 400 B and was merged into `master`
   on 2026-11-17; the user found it harder to read at first.
 
-## Steaming mode: heater, refill, timeout (2026-11-26)
+## Steaming mode: heater, cooldown, timeout (2026-11-26; the refill became a cooldown on 2026-12-04)
 - Measured on the boiler: frothing drops the temperature 12-20 C and the 1100 W heater is the limit; the pump during the steam makes
   it worse (cold water). So no pump "steam assist"; instead full power more than `STEAM_FULL_POWER_BELOW` (1 C) under the setpoint
   (the ~5 C overshoot after it was accepted by the user).
-- `src/coffee/BoilerRefill.{h,cpp}` (pure logic): leaving the mode with the long push refills the boiler, pump at full power and
-  valve closed (`ExtractionController::setRefillPump`), until the Out (OPV return) flow reaches half the In flow, 100 ml, 30 s, or no
-  water. The start button stops it; no flash write meanwhile. `STEAM_TIMEOUT_MINUTES` (10) leaves the mode without refill.
+- `src/coffee/BoilerCooldown.{h,cpp}` (pure logic, `test_boiler_cooldown`; asked by the user 2026-12-04, it REPLACED `BoilerRefill`, which
+  refilled with the valve closed until the OPV sent the water back): leaving the mode with the long push opens the valve and pulses the pump
+  (`ExtractionController::setCooldownPump(valveOpen, pumpOn)`: water through the boiler and out of the grouphead, like the flush) until
+  the probe is at most `COOLDOWN_DONE_MARGIN` over the brewing setpoint. Pulses (`COOLDOWN_PULSE_MS` / `_REST_MS`) because the PT100 is
+  outside the boiler and lags 10 s or more. Limits: `COOLDOWN_MAX_ML` 250, `_MAX_MS` 120 s, no water, no probe. No heater feedforward
+  meanwhile (`inflowMlPerSec()` is 0 outside an extraction). The start button stops it; no flash write meanwhile. The values are FIRST
+  GUESSES, not tested on the boiler: tune them (and check that the boiler does not undershoot). `STEAM_TIMEOUT_MINUTES` (10) still leaves
+  the mode WITHOUT cooldown (nobody is there): ask the user if it should cool down too.
 - The local branch `steam-flow-test` (serial `s<n>` / `x`) is a measurement tool only: never merge or push it.
 - 2026-11-26: the Out sensor melted (steam back through the OPV return). `FLOW_OUT_SENSOR` is commented out: A2 not read, and Out is
   ESTIMATED (`coffee/OutEstimate.h`, 2026-11-28): 1.10 x (5.48 - flow In), 5.15 before 2026-12-02, in RUNNING without limit and MANUAL, 3 s after the phase
   starts; fitted on journal extraction #2 only (the user asked to use only that one). The host tests build with -DFLOW_OUT_SENSOR
-  (their made up flows), `test_out_estimate` without it. The refill also stops on the drop of In
-  (`BOILER_REFILL_IN_DROP`). Planned: a Digmesa Nano Brass Ø1.2 (no divider, ~31 pulses/ml) at the boiler inlet, behind a check
+  (their made up flows), `test_out_estimate` without it. Planned: a Digmesa Nano Brass Ø1.2 (no divider, ~31 pulses/ml) at the boiler inlet, behind a check
   valve, measuring In − Out directly: the firmware will then use it as the net flow.
 - 2026-12-02: the Digmesa Nano Brass Ø1.2 was tested on the board (pulses counted on A2): it works. It does NOT measure the flow
   in the reverse direction (told by the user): it gives NO pulse, so no interrupt, when the flow is reversed. Water going

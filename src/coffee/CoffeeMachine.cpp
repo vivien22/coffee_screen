@@ -78,12 +78,12 @@ void CoffeeMachine::update() {
   // ----- 2. Extraction (not in the steaming mode: no extraction, no volume is read) -----
   if (!steaming_) {
     updateExtraction(now);
-    updateRefill(now);
+    updateCooldown(now);
   }
   dimmer_.setLevel(extraction_.pumpLevel());   // the extraction switches the SSR, the dimmer gets the level (drivers/PumpDimmer.h)
   dimmer_.update(now);
   if (dimmer_.silent() && extraction_.pumpLevel() > 0) {
-    stopRefill();
+    stopCooldown();
     extraction_.pumpFault();   // the dimmer hung: the pump stops, the extraction ends in error (END_DIMMER)
   }
   if (console_.dimmerAsked()) {
@@ -91,7 +91,7 @@ void CoffeeMachine::update() {
   }
 #if STEAM_TIMEOUT_MINUTES > 0
   if (steaming_ && (uint32_t)(now - lastActivityAt_) >= STEAM_TIMEOUT_MINUTES * 60000UL) {
-    leaveSteaming(false);   // forgotten: back to the brewing, without refill (nobody is there)
+    leaveSteaming(false);   // forgotten: back to the brewing, without cooldown (nobody is there)
   }
 #endif
   writeFlash(now);   // the settings, the journal, the stop delay and the curves that wait for a quiet moment
@@ -186,7 +186,7 @@ void CoffeeMachine::captureJournal() {
 // Nothing that a block operation of the data flash (an erase and a program of 1 KB, some milliseconds) could delay: no extraction,
 // except while it waits for the push that starts the flush (the pump is off and nothing is timed). The stop of the pump must never wait.
 bool CoffeeMachine::flashQuiet() const {
-  return (!extraction_.isActive() || extraction_.state() == EXTRACTION_FLUSH_WAIT) && !refill_.active();
+  return (!extraction_.isActive() || extraction_.state() == EXTRACTION_FLUSH_WAIT) && !cooldown_.active();
 }
 
 // The writes to the data flash that are due: ONE block operation at most per pass (the loop never waits for two), and none while the
@@ -330,42 +330,45 @@ void CoffeeMachine::toggleSteaming() {
     leaveSteaming(true);
     return;
   }
-  stopRefill();
+  stopCooldown();
   saveSettings();
   steaming_ = true;
   screen_.enterSteaming();
   saveSettings();   // the setpoint of the mode that starts
 }
 
-// Back to the brewing. refill: the steam took water from the boiler, it is refilled at once (the pump, the valve closed, see
-// BoilerRefill.h), so that the next extraction does not fill it instead of the cup.
-void CoffeeMachine::leaveSteaming(bool refill) {
+// Back to the brewing. cooldown: the boiler is at the steaming temperature, far above the brewing one: cold water goes through it and out
+// of the grouphead in pulses until the probe is near the brewing setpoint (see BoilerCooldown.h). It also refills what the steam took.
+void CoffeeMachine::leaveSteaming(bool cooldown) {
   saveSettings();
   steaming_ = false;
   screen_.leaveSteaming();
   resultShown_ = false;
   saveSettings();   // the brewing setpoint
-  if (refill) {
-    refill_.begin(millis(), flow_.getVolumeIn(), flow_.getVolumeOut());
-    extraction_.setRefillPump(true);
+  if (cooldown) {
+    cooldown_.begin(millis(), flow_.getVolumeIn());
+    updateCooldown(millis());   // already cool (a short steaming): over at once, the pump never starts
   }
 }
 
-void CoffeeMachine::updateRefill(uint32_t now) {
-  if (!refill_.active()) {
+void CoffeeMachine::updateCooldown(uint32_t now) {
+  if (!cooldown_.active()) {
     return;
   }
   lastActivityAt_ = now;
-  if (!refill_.update(now, flow_.getVolumeIn(), flow_.getVolumeOut())) {
-    extraction_.setRefillPump(false);
-    DEBUG_PRINT(F("Refill end ")); DEBUG_PRINT((int)refill_.end()); DEBUG_PRINT(F(" net ml ")); DEBUG_PRINTLN(refill_.netMl());
+  const float setpoint = screen_.settings().temperature + TEMPERATURE_OFFSET;
+  cooldown_.update(now, flow_.getVolumeIn(), temperature_.isValid(), temperature_.celsius(), setpoint);
+  // The valve stays open for the whole cooldown, the pump follows the pulses; both off when it ends
+  extraction_.setCooldownPump(cooldown_.active(), cooldown_.pumpOn());
+  if (!cooldown_.active()) {
+    DEBUG_PRINT(F("Cooldown end ")); DEBUG_PRINT((int)cooldown_.end()); DEBUG_PRINT(F(" water ml ")); DEBUG_PRINTLN(cooldown_.waterMl());
   }
 }
 
-void CoffeeMachine::stopRefill() {
-  if (refill_.active()) {
-    refill_.stop();
-    extraction_.setRefillPump(false);
+void CoffeeMachine::stopCooldown() {
+  if (cooldown_.active()) {
+    cooldown_.stop();
+    extraction_.setCooldownPump(false, false);
   }
 }
 
@@ -483,8 +486,8 @@ void CoffeeMachine::switchToManual(uint32_t now) {
 //   after a no-water error: the error is cleared, nothing is started;
 //   nothing is running: whatever was being set is kept, the volume is selected again and an extraction starts.
 void CoffeeMachine::handleStartButton() {
-  if (refill_.active()) {   // the push stops the refill of the boiler, nothing else
-    stopRefill();
+  if (cooldown_.active()) {   // the push stops the cooldown of the boiler, nothing else
+    stopCooldown();
     return;
   }
   switch (extraction_.state()) {
