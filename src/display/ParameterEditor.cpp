@@ -75,3 +75,13 @@ bool ParameterEditor::applyCalibration(float netMl) {
   calibrationAvailable_ = false;
   return changed;
 }
+
+bool ParameterEditor::calibrateByWeight(float netMl, float weightG) {
+  const float measured = netMl - weightG;
+  if (fabsf(measured - settings_.loss) < SCALE_CALIBRATION_MIN_ML) {
+    return false;   // close enough: no write of the EEPROM
+  }
+  const float loss = settings_.loss + SCALE_CALIBRATION_GAIN * (measured - settings_.loss);
+  settings_.loss = constrain(loss, 0.0f, LOSS_MAX_ML);
+  return true;
+}

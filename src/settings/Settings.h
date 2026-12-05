@@ -36,6 +36,10 @@ static const int SETTINGS_REMOTE_ADDRESS = 8100;
 static const int SETTINGS_REMOTE_SIZE = 7;
 static const int SETTINGS_REMOTE_OLD_SIZE = 6;
 
+// The stop delay learned on the scale (float, seconds; coffee/ScaleVolume.h): after the settings of the phone, out of what
+// journal_clear erases. Blank (NaN) or out of range = SCALE_STOP_DELAY_DEFAULT_S.
+static const int SCALE_STOP_DELAY_ADDRESS = 8130;   // after the log of the restarts (settings/BootLog.h, 8110..8126)
+
 class SettingsStore {
   public:
     Settings load() const;
@@ -52,4 +56,8 @@ class SettingsStore {
 
     float loadStopDelay() const;
     void saveStopDelay(float seconds) const;
+
+    // The same for the delay learned on the weight of the scale (its own place, SCALE_STOP_DELAY_ADDRESS)
+    float loadScaleStopDelay() const;
+    void saveScaleStopDelay(float seconds) const;
 };

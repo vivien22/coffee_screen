@@ -38,7 +38,7 @@ for t in test/test_*.cpp; do
   # the tests that follow the cup volume number by number were written for a loss of 30 ml: the default of the machine is free to change
   case "$n" in test_volume|test_pre|test_manual|test_sim_flow) EXTRA="$EXTRA -DDEFAULT_LOSS_ML=30.0f";; esac
   # sources linked with the test (the test provides the stubs of what it does not link)
-  C="$B/$d/src/coffee/ExtractionController.cpp $B/$d/src/coffee/FlowLimit.cpp $B/$d/src/coffee/BoilerCooldown.cpp $B/$d/src/coffee/StopDelay.cpp $B/$d/src/coffee/OutEstimate.cpp $B/$d/src/coffee/FlowVolume.cpp $B/$d/src/coffee/ShotProfile.cpp"
+  C="$B/$d/src/coffee/ExtractionController.cpp $B/$d/src/coffee/FlowLimit.cpp $B/$d/src/coffee/BoilerCooldown.cpp $B/$d/src/coffee/StopDelay.cpp $B/$d/src/coffee/OutEstimate.cpp $B/$d/src/coffee/FlowVolume.cpp $B/$d/src/coffee/Scale.cpp $B/$d/src/coffee/ScaleVolume.cpp $B/$d/src/coffee/ShotProfile.cpp"
   case "$n" in
     test_remote_settings) C="$B/$d/src/drivers/ConsoleOut.cpp $B/$d/src/settings/RemoteSettings.cpp $B/$d/src/settings/Settings.cpp $B/$d/src/settings/Flash.cpp $B/$d/src/drivers/Perf.cpp $B/$d/src/coffee/ShotProfile.cpp";;
     test_puck_resistance) C="$C $B/$d/src/display/ParameterEditor.cpp";;

@@ -594,6 +594,34 @@ In practice the final volume converges on the target (±0.3 ml in the tests) aft
 learns is now the real one (puck and backflush) and no longer hides the water of the stop: **do a CAL (weigh a cup) after
 the update.**
 
+### With the Bluetooth scale (Timemore Dot)
+
+The Android app (`tools/android/`) looks for the Timemore Dot by itself from its start (Bluetooth permissions asked the first
+time, the address of the scale remembered), connects to it, and once the machine is connected (Connect) sends it every weight of
+the scale on the serial line: `w 36.4` (grams), about 10 a second. The machine never answers these lines. The header of the page
+shows the scale, its weight, and "→ machine" while the weights go to the machine.
+
+An AUTO extraction started while weights arrive (one less than `SCALE_TIMEOUT_MS` ago) is **stopped on the weight in the cup**
+(`coffee/ScaleVolume.h`): the weight at the start is the zero (the cup can be on the scale, tared or not; the app never tares),
+the target volume of the screen is then grams. The flow sensors keep counting beside it: the pre-infusion (in ml or Auto), the
+heater and the arc use In - Out as before.
+
+- **The stop before the target** works as above, on the weight: `weight + delay x flow into the cup >= target`, the flow being
+  the slope of the weight over the last second. The weight comes late (the filter of the scale, Bluetooth, the phone: a few
+  hundred ms) and the puck drips after the stop: the delay takes both and is **learned** the same way, with its own value
+  (`SCALE_STOP_DELAY_*`, first 1.0 s, saved at EEPROM 8130), measured `SCALE_SETTLE_MS` (4 s) after the stop.
+- **The scale lost during the extraction** (no weight for `SCALE_TIMEOUT_MS`, or the weight falls `SCALE_DROP_G` below the start:
+  the cup taken, the scale tared): the extraction goes on at once with the flow sensors (In - Out - loss), never the other way.
+  A cup taken while the drops are measured ends that measure (nothing learned), the result stays the last good weight.
+- **CAL by itself:** after an extraction stopped on the weight, the loss of the flow sensors is corrected with the weight
+  (`measured loss = (In - Out) - weight`, `SCALE_CALIBRATION_GAIN` 0.3, only when it differs by 0.5 ml or more), saved, and the
+  weight goes into the `cal` field of the journal. CAL is not offered for that extraction (a turn over the result sets the
+  volume as usual). The loss still matters for the extractions without the scale.
+- The warm up of the cup counts the water, never the weight. MANUAL (the long push during an AUTO extraction) keeps the weight.
+
+Not tested on the real scale yet: the delay of the Dot through the phone, the Dot's behaviour with the app (the frames are those
+of `esp32_timemore_dot`, cross-checked byte for byte). The screen does not show yet that the scale is used.
+
 ### Without the Out sensor
 
 On 2026-11-26 the Out sensor melted: in the steaming mode, steam came back from the boiler through the OPV return, where the

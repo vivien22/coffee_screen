@@ -39,6 +39,7 @@ ExtractionController::ExtractionController(uint8_t pumpPin, uint8_t valvePin, Fl
   valvePin_(valvePin),
   flow_(flow),
   flowVolume_(flow),
+  scaleVolume_(flowVolume_, scale_),
   volume_(&flowVolume_),
   state_(EXTRACTION_IDLE),
   profile_(),
@@ -102,7 +103,7 @@ void ExtractionController::clearError() {
 
 // Common start: refuses to start during an extraction or after a no-water error, resets the values and the
 // flow sensor, takes the time of the push as the start of the duration.
-bool ExtractionController::beginExtraction_(uint32_t pressTime) {
+bool ExtractionController::beginExtraction_(uint32_t pressTime, bool weigh) {
   if (isActive() || state_ == EXTRACTION_ERROR_NO_WATER) {
     return false;
   }
@@ -116,7 +117,12 @@ bool ExtractionController::beginExtraction_(uint32_t pressTime) {
     startedAt_ = now;
   }
 
-  volume_->begin();   // the counters restart, the measure of the previous stop ends
+  // The source of the cup: the scale if a weight came a moment ago (it is kept to the end, see update()), else the flow sensors.
+  // The measure of the previous stop ends on the source that had it.
+  volume_->cancelSettle();
+  volume_ = (weigh && scaleVolume_.ready(now)) ? (Volume *)&scaleVolume_ : (Volume *)&flowVolume_;
+  scaleLost_ = false;
+  volume_->begin();   // the counters restart
   volumeMl_ = 0;
   netMl_ = 0.0f;
   finishedNormally_ = false;
@@ -139,7 +145,7 @@ void ExtractionController::start(uint32_t pressTime, uint16_t preinfusionMl, uin
 
 // An extraction that runs the phases of a profile in order (AUTO: not MANUAL).
 void ExtractionController::startProfile(uint32_t pressTime, const ShotProfile &profile) {
-  if (profile.phaseCount == 0 || !beginExtraction_(pressTime)) {
+  if (profile.phaseCount == 0 || !beginExtraction_(pressTime, true)) {
     return;
   }
 
@@ -195,7 +201,8 @@ void ExtractionController::finish(uint32_t now) {
     // partly a fixed volume (pipes), so a delay in seconds learned at a limited flow does not suit the full flow (and the other
     // way round). The delay of the normal extractions is kept as it is. To change later: learn a second delay for the limited mode
     // (another EEPROM value), or stop by a fixed volume. Locked by test/test_flow_limit_learning.cpp.
-    const bool learn = rateAtStop >= STOP_LEARN_MIN_ML_PER_S && !flowLimited;
+    // Each source also wants a flow strong enough to learn from (FlowVolume: STOP_LEARN_MIN_ML_PER_S; ScaleVolume: its own, on the weight).
+    const bool learn = !flowLimited;
     volume_->beginSettle(now, netAtStop, rateAtStop, learn);
   }
 
@@ -222,7 +229,7 @@ void ExtractionController::startWarm(uint32_t pressTime, uint16_t ml) {
     flushedPart = onDemandProgress(millis());
     state_ = EXTRACTION_IDLE;   // replaces the flush: the pump and the valve stay on (enterPhase() below)
   }
-  if (!beginExtraction_(pressTime)) {
+  if (!beginExtraction_(pressTime, false)) {
     return;
   }
   carriedMl_ = flushedMl;
@@ -377,6 +384,16 @@ void ExtractionController::update(uint32_t now, uint16_t targetVolumeMl) {
   // once the pump has settled
   const bool fullPressure = (state_ == EXTRACTION_RUNNING && phaseFlowLimit() <= 0.0f) || state_ == EXTRACTION_MANUAL;
   volume_->update(now, fullPressure && (uint32_t)(now - phaseStartedAt_) >= OUT_ESTIMATE_SETTLE_MS);
+
+  // The scale is lost during the extraction (no weight any more, or the cup was taken): it goes on with the flow sensors, which have
+  // counted since the start (no jump of the water; the cup becomes In - Out - loss). Never the other way: the target must stay compared
+  // with the same measure.
+  if (volume_ == &scaleVolume_ && isActive() && !scaleVolume_.healthy(now)) {
+    volume_ = &flowVolume_;
+    scaleLost_ = true;
+    DEBUG_PRINTLN(F("Scale lost: the flow sensors go on"));
+  }
+
   settle(now);
 
   if (!isActive()) {

@@ -280,6 +280,27 @@
 #define STOP_SETTLE_MS               2000UL    // how long after the stop the water that still comes is measured
 #define STOP_LEARN_MIN_ML_PER_S      2.0f      // no learning from an extraction stopped under this flow (too noisy)
 #define STOP_ANTICIPATION_MAX_ML     6.0f      // the pump never stops more than this before the target
+
+// ---------- The scale (a Timemore Dot read by the phone app, which sends "w <grams>" on the serial line: coffee/Scale.h) ----------
+// An AUTO extraction started while the weight arrives is stopped on the WEIGHT in the cup (coffee/ScaleVolume.h, 1 g = 1 ml of the
+// target), the flow sensors still count beside it: if the weight stops coming (phone, Bluetooth) or drops (cup taken), the extraction
+// goes on with them at once. The weight comes ~10 times a second and late (the filter of the scale, Bluetooth, the phone): the stop
+// before the target is learned on the weight, with a delay of its own (it is longer than the one of the flow sensors).
+#define SCALE_TIMEOUT_MS             600UL     // no weight for this long: the scale is not there (the Dot sends one every 100 ms)
+#define SCALE_RATE_WINDOW_MS         1000UL    // the flow into the cup (g/s) is the slope of the weight over this time
+#define SCALE_RATE_MIN_SPAN_MS       300UL     // fewer milliseconds of samples than this: no flow yet (0)
+#define SCALE_EXTRAPOLATE_MAX_MS     150UL     // between two samples the weight goes on at that flow, for this long at most
+#define SCALE_DROP_G                 5.0f      // the weight falls this far below the start: the cup was taken, the scale is left
+#define SCALE_STOP_DELAY_DEFAULT_S   1.00f     // the first delay (the drops after the stop + the lag of the scale), then learned
+#define SCALE_STOP_DELAY_MAX_S       3.0f
+#define SCALE_SETTLE_MS              4000UL    // the weight after the stop is measured this long (the last drops, the lag of the scale)
+#define SCALE_ANTICIPATION_MAX_G     8.0f      // as GaggiMate (8 ml)
+#define SCALE_LEARN_MIN_G_PER_S      0.5f      // nothing is learned from a weaker flow into the cup
+// The loss of the flow sensors is calibrated by the weight after every extraction stopped on the scale (no CAL to enter): it moves
+// this part of the way toward the measured one (In - Out - weight), only when they differ by SCALE_CALIBRATION_MIN_ML at least
+// (no write of the EEPROM for nothing). Gentler than CALIBRATION_GAIN: it happens on every cup, and the puck changes the loss.
+#define SCALE_CALIBRATION_GAIN       0.30f
+#define SCALE_CALIBRATION_MIN_ML     0.5f
 #define EXTRACTION_RESULT_DISPLAY_MS 30000UL   // the volume and duration of an extraction (end of the flush if any) stay on the screen
                                                // this long, then the screen shows the target volume and 0 s again
 

@@ -63,6 +63,7 @@ class CoffeeMachine {
     void stopCooldown();       // stopped from outside: the brewing screen comes back
     void captureJournal();     // the extraction is over: its line for the journal is made (and the recording of its curve stops)
     void validateCalibration();   // CAL validated: the weight goes to the journal (if changed), the loss is corrected
+    void calibrateByWeight();     // the scale weighed the cup: the loss is corrected with the weight, no CAL offered
     void cancelCalibration();     // CAL set directly and not validated: the weight entered is dropped
     void closeDirectCalibration(bool validate);   // end of CAL set over the result, back to the ready screen
     void updateExtraction(uint32_t now);   // sections 2 and 4 of update()
@@ -104,6 +105,7 @@ class CoffeeMachine {
     Settings pendingSettings_;        // as they were at the last change: what is being edited afterwards is not saved with them
     uint32_t settingsChangedAt_ = 0;
     bool stopDelayPending_ = false;   // the learned stop delay is to be written
+    bool scaleStopDelayPending_ = false;   // the same for the one learned on the scale
     bool standby_ = false;            // the heater is off after STANDBY_MINUTES without activity
     uint32_t lastActivityAt_ = 0;
     uint32_t cooldownTraceAt_ = 0;    // the last trace line of the cooldown (one a second)

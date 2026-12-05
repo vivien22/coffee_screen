@@ -880,4 +880,36 @@ static void stopDelay(){
   { CoffeeMachine m2; t+=1000; m2.begin(); CHECK(m2.extraction_.stopDelaySeconds()==learned); }   // saved, given back at the start
   printf("stop delay: ok\n");
 }
-int main(){ selectButton(); SPI.hook=answer; probeAt(93.0); scenario(); water(); autoSave(); noWater(); temperatureError(); startup(); manualMode(); calibration(); directCalibration(); startButton(); journal(); coldBoiler(); remoteSettings(); bootLog(); steaming(); steamTimeout(); steamSwitch(); flashOutsideExtraction(); stopDelay(); standby(); printf(fails?"%d FAIL\n":"ALL OK\n",fails); return fails!=0; }
+// The weights of the scale come on the serial line ("w <grams>", the phone app): the extraction is stopped on the weight, the loss
+// of the flow sensors is calibrated by it (no CAL offered), the weight goes into the journal and the delay learned on the scale is
+// saved and given back at the next start
+static void weighed(){
+  memset(EEPROM.mem,0xFF,sizeof(EEPROM.mem)); SettingsStore st; st.load(); SAVE(st,preinfusion,0); SAVE(st,preinfusionWait,0); SAVE(st,volume,20);
+  CoffeeMachine m; t=1000; m.begin();
+  const float loss=m.extraction_.loss();
+  float cup=0, drip=0;
+  auto weigh=[&](){ if(t%100==0){ char s[24]; snprintf(s,24,"w %.1f\n",120.0f+cup); Serial.in+=s; } };   // a cup of 120 g on the scale
+  for(int i=0;i<50;i++){ t+=10; weigh(); m.update(); }
+  CHECK(m.extraction_.scaleReady(t));
+  m.handleStartButton(); unsigned long t0=t; bool pumped=false;
+  for(int i=0;i<2500;i++){                                               // 5 ml/s of In, 2 g/s into the cup, 3 g of drops after the stop
+    t+=10;
+    if(m.extraction_.isActive()){ m.flow_.in=(t-t0)*0.005f; m.flow_.rate=300; cup+=0.02f; pumped=true; drip=3.0f; }
+    else if(pumped){ m.flow_.rate=0; float d=drip<0.04f?drip:0.04f; cup+=d; drip-=d; }
+    weigh(); m.update();
+  }
+  CHECK(m.extraction_.weighed() && m.extraction_.state()==EXTRACTION_FINISHED);
+  CHECK(m.extraction_.volumeMl()>=19 && m.extraction_.volumeMl()<=22);   // the weight in the cup
+  CHECK(!m.screen_.calibrationAvailable());                               // nothing to enter
+  const float measured=m.extraction_.netVolumeMl()-m.extraction_.volumeMl();
+  const float expected=loss+SCALE_CALIBRATION_GAIN*(measured-loss);
+  CHECK(std::fabs(m.extraction_.loss()-expected)<0.01f);
+  { float saved; EEPROM.get(10,saved); CHECK(std::fabs(saved-expected)<0.01f); }   // ADDR_LOSS: written a moment later
+  JournalEntry e; CHECK(m.journal_.journal().read(0,e) && e.cal==m.extraction_.volumeMl() && e.cup==m.extraction_.volumeMl());
+  const float learned=m.extraction_.scaleStopDelaySeconds();
+  CHECK(learned>SCALE_STOP_DELAY_DEFAULT_S);                              // 3 g at 2 g/s = 1.5 s: it moved toward it
+  { CoffeeMachine m2; t+=1000; m2.begin(); CHECK(m2.extraction_.scaleStopDelaySeconds()==learned); }
+  Serial.in.clear();
+  printf("weighed: ok\n");
+}
+int main(){ selectButton(); SPI.hook=answer; probeAt(93.0); scenario(); water(); autoSave(); noWater(); temperatureError(); startup(); manualMode(); calibration(); directCalibration(); startButton(); journal(); coldBoiler(); remoteSettings(); bootLog(); steaming(); steamTimeout(); steamSwitch(); flashOutsideExtraction(); stopDelay(); weighed(); standby(); printf(fails?"%d FAIL\n":"ALL OK\n",fails); return fails!=0; }

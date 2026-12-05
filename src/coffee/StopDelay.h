@@ -9,6 +9,9 @@
   really came, divided by the flow at the stop, is the delay that would have been right, and the delay moves STOP_DELAY_GAIN of the
   way toward it (kept between 0 and STOP_DELAY_MAX_S). The machine saves it when takeChanged() says it changed.
 
+  The scale (ScaleVolume.h) learns its own delay the same way, on the weight in the cup, with its own limits (SCALE_STOP_* in Config.h):
+  the second constructor gives them. The words "water" and "ml" below are then grams in the cup.
+
   Pure logic (no Arduino): the time, the volumes and the flows are given by the caller (ExtractionController; test/test_anticipation.cpp).
 */
 
@@ -18,7 +21,12 @@
 
 class StopDelay {
   public:
+    // The delay of the flow sensors (STOP_DELAY_*, STOP_SETTLE_MS, STOP_ANTICIPATION_MAX_ML)
     StopDelay();
+
+    // Another source with its own limits: the first delay, the highest one, how long the water after the stop is measured, and the
+    // most that is ever anticipated
+    StopDelay(float defaultSeconds, float maxSeconds, uint32_t settleMs, float maxAnticipation);
 
     void setSeconds(float seconds) { seconds_ = seconds; }   // the saved delay, at start-up
     float seconds() const { return seconds_; }
@@ -49,6 +57,9 @@ class StopDelay {
 
   private:
     float seconds_;
+    float maxSeconds_;
+    uint32_t settleMs_;
+    float maxAnticipation_;
     bool pending_ = false;
     bool learning_ = false;
     bool changed_ = false;

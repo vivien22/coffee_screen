@@ -48,7 +48,9 @@
 #include "../settings/Journal.h"   // EndReason
 #include "FlowLimit.h"             // the flow limit of RUNNING (test, Nano R4)
 #include "Volume.h"               // where the water is counted (the interface)
-#include "FlowVolume.h"           // the water from the flow sensors (the one used on the Nano R4)
+#include "FlowVolume.h"           // the water from the flow sensors
+#include "Scale.h"                // the weights of the Bluetooth scale, sent by the phone app
+#include "ScaleVolume.h"          // the cup weighed by the scale (an AUTO extraction started while it is there)
 #include "ShotProfile.h"           // the phases of the extraction (profile in the GaggiMate format)
 #include "PuckResistance.h"        // the end of the "Auto" pre-infusion
 
@@ -206,11 +208,28 @@ class ExtractionController {
     // profile (PUMP_LEVEL_FULL in the flush, the warm up and the cooldown), the level of the flow limit in RUNNING. The machine gives it to the dimmer (drivers/PumpDimmer.h).
     uint8_t pumpLevel() const { return pumpLevel_; }
 
-    // The delay (seconds of flow) by which the pump is stopped before the target, see coffee/StopDelay.h. The machine gives the
-    // saved one at the start-up and saves the new one when stopDelayLearned() says it changed.
-    void setStopDelaySeconds(float seconds) { volume_->setStopDelaySeconds(seconds); }
+    // The delay (seconds of flow) by which the pump is stopped before the target, see coffee/StopDelay.h. Each source has its own:
+    // the flow sensors and the scale. The machine gives the saved ones at the start-up and saves a new one when ...Learned() says
+    // it changed. stopDelaySeconds(): the one of the source of the last extraction (for the journal).
+    void setStopDelaySeconds(float seconds) { flowVolume_.setStopDelaySeconds(seconds); }
+    float flowStopDelaySeconds() const { return flowVolume_.stopDelaySeconds(); }
+    bool stopDelayLearned() { return flowVolume_.stopDelayLearned(); }
+    void setScaleStopDelaySeconds(float seconds) { scaleVolume_.setStopDelaySeconds(seconds); }
+    float scaleStopDelaySeconds() const { return scaleVolume_.stopDelaySeconds(); }
+    bool scaleStopDelayLearned() { return scaleVolume_.stopDelayLearned(); }
     float stopDelaySeconds() const { return volume_->stopDelaySeconds(); }
-    bool stopDelayLearned() { return volume_->stopDelayLearned(); }
+
+    // ----- The scale (coffee/Scale.h, coffee/ScaleVolume.h) -----
+    // A weight sent by the phone app (grams), received now
+    void scaleSample(float grams, uint32_t now) { scale_.sample(grams, now); }
+    // The scale is there: the next AUTO extraction will be stopped on the weight
+    bool scaleReady(uint32_t now) const { return scaleVolume_.ready(now); }
+    // The current (or last) extraction is measured by the scale, to its end: its volumeMl() is the weight in the cup. False for an
+    // extraction started without the scale, one where the scale was lost (it went on with the flow sensors), the warm up.
+    bool weighed() const { return volume_ == &scaleVolume_; }
+    // The scale was lost during the current (or last) extraction (no weight any more, or the cup was taken): it went on with the flow
+    // sensors
+    bool scaleLost() const { return scaleLost_; }
 
     // True while the water that comes after a stop is being measured (STOP_SETTLE_MS): the final volume is not known yet
     bool settlePending() const { return volume_->settlePending(); }
@@ -241,8 +260,9 @@ class ExtractionController {
     ExtractionState stateOfPhase(uint8_t index) const;
     void enterProfilePhase(uint8_t index, uint32_t now);
 
-    // Start of an extraction (startProfile()): false if no extraction can start
-    bool beginExtraction_(uint32_t pressTime);
+    // Start of an extraction (startProfile(), startWarm()): false if no extraction can start. weigh: the cup is weighed if the scale is
+    // there (the AUTO extractions; the warm up counts the water)
+    bool beginExtraction_(uint32_t pressTime, bool weigh);
 
     // Enter a phase: set the pump and the valve, restart the phase timer.
     void enterPhase(ExtractionState phase, uint32_t now);
@@ -266,8 +286,11 @@ class ExtractionController {
     uint8_t pumpPin_;
     uint8_t valvePin_;
     FlowSensor &flow_;          // shared: the no-flow safety and the flow limit read the volume In
-    FlowVolume flowVolume_;     // the only Volume for now (no scale on the Nano R4)
-    Volume *volume_;            // what the sequencer asks about the water: a scale would replace it (see Volume.h)
+    FlowVolume flowVolume_;     // the water of the flow sensors: always counted
+    Scale scale_;               // the weights sent by the phone app
+    ScaleVolume scaleVolume_;   // the cup weighed (it drives flowVolume_ too)
+    Volume *volume_;            // what the sequencer asks about the water: one of the two, chosen at the start (see Volume.h)
+    bool scaleLost_ = false;    // see scaleLost()
 
     ExtractionState state_;
     ShotProfile profile_;       // the phases of the extraction in progress (a copy, with the settings of the user)

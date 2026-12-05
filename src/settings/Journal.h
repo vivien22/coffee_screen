@@ -10,7 +10,11 @@
     25 .. 824             JOURNAL_COUNT (50) entries of 16 bytes
     825 .. 8084           CURVE_COUNT (20) slots of 3 + 2 x CURVE_SAMPLES (363) bytes: the sequence number of the entry, the number of
                           samples, a checksum, then the samples (In, Out of each, tenths of ml)
-    8085 .. 8191          free
+    8085 .. 8099          free
+    8100 .. 8106          the settings of the phone (settings/Settings.h)
+    8110 .. 8126          the log of the restarts (settings/BootLog.h)
+    8130 .. 8133          the stop delay learned on the scale (settings/Settings.h)
+    the rest              free
   A blank (0xFF) or unknown slot is empty. The curves (the flow In and Out of an extraction, see coffee/FlowRecorder.h) are kept for the
   last CURVE_COUNT extractions. The curve of the entry with sequence number n is in the slot n % CURVE_COUNT (no next slot is stored):
   it is valid only if the header of the slot says n, a number of samples that fits, and the checksum (CRC-8 of the sequence, the count and

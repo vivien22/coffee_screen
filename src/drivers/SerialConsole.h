@@ -15,6 +15,10 @@
     s   the settings (settings/RemoteSettings.h), a LINE: "s" and a newline prints the list, "s <name> <value>" changes one. The
         console only collects the line (takeSettingsLine()), the machine answers it
 
+    w   a weight of the Bluetooth scale, a LINE: "w 36.4" (grams, a dot or a comma, may be negative). The phone app sends one for
+        every weight the scale gives (~10 a second); the console only reads it (takeWeight()), the machine gives it to
+        coffee/Scale.h. The machine NEVER answers it: a host that stops reading can not block the USB write (see ConsoleOut.h).
+
   Only "s <name> <value>" writes anything. Use tools/journal_view.py --port COM<n> for the charts.
 */
 
@@ -44,6 +48,18 @@ class SerialConsole {
       return line_;
     }
 
+    // True once for each weight line received ("w 36.4"), the last one when several came since the previous call: its grams
+    bool takeWeight(float &grams) {
+      if (!weightReady_) return false;
+      weightReady_ = false;
+      grams = weight_;
+      return true;
+    }
+
+    // The number of a weight line: an optional minus, digits, an optional dot or comma and digits; spaces around. False for
+    // anything else (noise, an empty line). Public for the test.
+    static bool parseWeight(const char *text, float &grams);
+
     // Prints one curve line ("CURVE #12 500 ms 84 | in 0,5,14,20 | out 0,0,0,2", see JournalFormat.h), piece by piece: no line buffer.
     // update() calls it for each curve of the journal; it is public because the journal never gives back an empty curve (the test uses it).
     static void printCurve(uint8_t sequence, uint16_t count, const uint8_t *samples);
@@ -54,6 +70,9 @@ class SerialConsole {
 
     char line_[32];
     uint8_t length_ = 0;
-    bool collecting_ = false;   // an s was received: what follows is its line, not commands
+    char collecting_ = 0;       // 's' or 'w' was received: what follows is its line, not commands (0: commands)
     bool lineReady_ = false;
+
+    float weight_ = 0.0f;       // the last weight line (see takeWeight())
+    bool weightReady_ = false;
 };

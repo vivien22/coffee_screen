@@ -79,6 +79,8 @@ class ScreenController {
     void offerCalibration(uint16_t estimateMl) { editor_.offerCalibration(estimateMl); }
     void withdrawCalibration() { editor_.withdrawCalibration(); }
     float applyCalibration(float netMl);
+    // The cup weighed by the scale corrects the loss (ParameterEditor::calibrateByWeight()); true when it changed (the caller saves it)
+    bool calibrateByWeight(float netMl, float weightG) { return editor_.calibrateByWeight(netMl, weightG); }
     void cancelCalibration() { editor_.cancelCalibration(); }   // (the caller selects another parameter)
     bool calibrationAvailable() const { return editor_.calibrationAvailable(); }
     void selectCalibration() { if (editor_.active() != PARAMETER_CALIBRATION) activate(PARAMETER_CALIBRATION, true); }

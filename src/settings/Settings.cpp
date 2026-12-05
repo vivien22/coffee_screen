@@ -162,3 +162,16 @@ float SettingsStore::loadStopDelay() const {
 void SettingsStore::saveStopDelay(float seconds) const {
   flashWrite(ADDR_STOP_DELAY, &seconds, sizeof(seconds));   // one block operation if the value changed, none otherwise
 }
+
+float SettingsStore::loadScaleStopDelay() const {
+  float seconds;
+  EEPROM.get(SCALE_STOP_DELAY_ADDRESS, seconds);
+  if (!(seconds >= 0.0f && seconds <= SCALE_STOP_DELAY_MAX_S)) {   // false for NaN too
+    seconds = SCALE_STOP_DELAY_DEFAULT_S;
+  }
+  return seconds;
+}
+
+void SettingsStore::saveScaleStopDelay(float seconds) const {
+  flashWrite(SCALE_STOP_DELAY_ADDRESS, &seconds, sizeof(seconds));
+}

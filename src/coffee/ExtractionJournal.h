@@ -41,6 +41,11 @@ class ExtractionJournal {
     // The cup weight entered in CAL, in the line of the last extraction (written first if it was not)
     void setLastCal(uint8_t weight);
 
+    // The weight of the cup measured by the scale, in the line that waits for write() (nothing if none waits): no write of its own
+    void setPendingCal(uint8_t weight) {
+      if (writePending_) entry_.cal = weight;
+    }
+
     bool curvePending() const { return journal_.curvePending(); }
     void stepCurve() { journal_.stepCurve(); }
 

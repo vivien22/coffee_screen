@@ -84,6 +84,11 @@ CJMCU-111 encoder, MAX31865 + PT100, PID heater, pump and 3-way valve relays, tw
   `tools/journal_viewer.html` (copied at build: a single viewer; the page talks to the app through `window.AndroidSerial`, hides the raw
   text there, smoothing checked by default everywhere). The page has the Journal / Settings tabs in the browser too (Web Serial, port closed after each command; asked 2026-12-05). No automatic connection nor start at plug-in (asked 2026-12-05): a Connect button (port kept open, `MachineLink`), tabs Journal / Settings. A change of the `j` or `s` answers or of the page needs the app rebuilt:
   `./gradlew assembleDebug` in `tools/android/` with `JAVA_HOME` = `C:/Program Files/Android/Android Studio/jbr`.
+- Bluetooth scale (asked by the user 2026-12-05): the app (`ScaleLink`, `TimemoreProtocol` = port of esp32_timemore_dot, keep
+  both the same) connects to the Timemore Dot by itself and sends `w <grams>` (never answered) while the machine is connected.
+  An AUTO extraction started with fresh weights stops on the weight (`coffee/Scale`, `coffee/ScaleVolume`, Volume step 4 of
+  `docs/profiles/ARCHITECTURE.md`), own learned stop delay (EEPROM 8130, after the boot log 8110..8126), fallback to the flow
+  sensors if the weight stops or drops, loss calibrated by the weight (no CAL offered). Not yet tried with the real scale.
 - Settings from the phone (asked by the user 2026-12-05: the menu's settings, temperature offset, loss, standby, steaming timeout,
   pump level in the pre-infusion): serial LINE `s` / `s <name> <value>` (`src/settings/RemoteSettings.{h,cpp}`, table of names and
   limits; `CoffeeMachine::handleSettingsLine`): refused while anything runs, written at once. `offset`, `standby`, `steamtimeout`,

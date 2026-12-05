@@ -46,6 +46,7 @@ void CoffeeMachine::begin() {
   heater_.setSetpoint(settings.temperature + settings.tempOffset);
   extraction_.setLossMl(settings.loss);
   extraction_.setStopDelaySeconds(store_.loadStopDelay());
+  extraction_.setScaleStopDelaySeconds(store_.loadScaleStopDelay());
 
   if (temperature_.isValid()) {
     screen_.showLiveTemperature(millis(), temperature_.celsius() - screen_.settings().tempOffset);
@@ -78,6 +79,10 @@ void CoffeeMachine::update() {
   if (const char *line = console_.takeSettingsLine()) {
     consoleStart(flashQuiet());
     handleSettingsLine(line);
+  }
+  float grams;
+  if (console_.takeWeight(grams)) {
+    extraction_.scaleSample(grams, millis());   // a weight of the Bluetooth scale, sent by the phone app (coffee/Scale.h)
   }
 
   PerfScope pass(PERF_LOOP);   // the time of this pass, until the end of update()
@@ -185,21 +190,29 @@ void CoffeeMachine::updateExtraction(uint32_t now) {
   if (extraction_.stopDelayLearned()) {
     stopDelayPending_ = true;
   }
+  if (extraction_.scaleStopDelayLearned()) {
+    scaleStopDelayPending_ = true;   // the same, learned on the weight of the scale
+  }
   // The water that came after the stop is counted: the final volume of an extraction without flush is shown again (with a
   // flush the screen already follows it)
   if (extraction_.takeSettled() && extraction_.state() == EXTRACTION_FINISHED && resultShown_) {
     screen_.showExtractionProgress(extraction_.volumeMl(), extraction_.durationSeconds());
   }
 
-  // An extraction that ended normally can be used to calibrate the loss (CAL parameter): offered once
-  if (extraction_.calibratable() && !extraction_.settlePending() && !calibrationOffered_) {
-    calibrationOffered_ = true;
-    screen_.offerCalibration(extraction_.volumeMl());
-  }
-
   // The journal: the extraction is over (how it ended is known) and its volumes are final
   if (journal_.waiting() && extraction_.endReason() != END_NONE && !extraction_.settlePending()) {
     captureJournal();
+  }
+
+  // An extraction that ended normally can be used to calibrate the loss: once. Weighed by the scale, the loss is corrected at once
+  // with the weight (after the line of the journal is made: the weight goes into it); otherwise the CAL parameter is offered.
+  if (extraction_.calibratable() && !extraction_.settlePending() && !calibrationOffered_) {
+    calibrationOffered_ = true;
+    if (extraction_.weighed()) {
+      calibrateByWeight();
+    } else {
+      screen_.offerCalibration(extraction_.volumeMl());
+    }
   }
 
   // The drop icon blinks until the no-water error is cleared
@@ -244,7 +257,10 @@ void CoffeeMachine::writeFlash(uint32_t now) {
     journal_.write();
   } else if (stopDelayPending_) {
     stopDelayPending_ = false;
-    store_.saveStopDelay(extraction_.stopDelaySeconds());
+    store_.saveStopDelay(extraction_.flowStopDelaySeconds());
+  } else if (scaleStopDelayPending_) {
+    scaleStopDelayPending_ = false;
+    store_.saveScaleStopDelay(extraction_.scaleStopDelaySeconds());
   } else if (settingsPending_ && (uint32_t)(now - settingsChangedAt_) >= SETTINGS_SAVE_DELAY_MS) {
     settingsPending_ = false;
     store_.save(pendingSettings_);
@@ -264,6 +280,18 @@ void CoffeeMachine::validateCalibration() {
     journal_.setLastCal(screen_.calibrationWeight());
   }
   extraction_.setLossMl(screen_.applyCalibration(extraction_.netVolumeMl()));
+}
+
+// The scale weighed the cup (the volume of the extraction is its weight): the weight goes into the line of the journal (the CAL
+// field, as a weighing entered by hand), and the loss of the flow sensors is corrected with it, gently (SCALE_CALIBRATION_GAIN), and
+// saved when it changed. Nothing to enter, nothing to validate.
+void CoffeeMachine::calibrateByWeight() {
+  const uint16_t weight = extraction_.volumeMl();
+  journal_.setPendingCal((uint8_t)min(weight, (uint16_t)255));
+  if (screen_.calibrateByWeight(extraction_.netVolumeMl(), (float)weight)) {
+    extraction_.setLossMl(screen_.settings().loss);
+    saveSettings();   // the loss (written by writeFlash() a moment later)
+  }
 }
 
 // CAL set directly and not validated: the weight entered is dropped (nothing in the journal, the loss stays). CAL goes back to the

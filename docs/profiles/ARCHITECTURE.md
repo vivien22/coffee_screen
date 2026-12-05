@@ -84,9 +84,13 @@ and `FlowVolume` does not learn its delay, as `ExtractionController::finish()` d
      `phaseStartedPumped`), so that the JSON files have the same meaning; `startProfile()` runs any profile.
    - The values of the profile (pump levels, maximum duration of the pre-infusion) are written in the JSON only; the default
      volume, pre-infusion and wait of the settings (blank EEPROM) come from the profile too (`profileVolumeMl()`...).
-4. `ScaleVolume`, the dynamic selection and the calibration of `FlowVolume` by the scale: **not before the scale is
-   there** (the Nano R4 has no connection). Nothing is created for now: `ExtractionController` holds a
-   `Volume *` that points to `FlowVolume`, it is the only point to change.
+4. `ScaleVolume`, the dynamic selection and the calibration of `FlowVolume` by the scale. **Done (2026-12-05)**: the phone
+   app reads the Timemore Dot and sends `w <grams>` on the serial line (`coffee/Scale.h`); `ScaleVolume` wraps the
+   `FlowVolume` (both count), `ExtractionController::beginExtraction_()` chooses the source of an AUTO extraction and
+   `update()` falls back to `FlowVolume` when the scale is lost; each learns its own stop delay; the loss is calibrated by the
+   weight after each weighed extraction (`CoffeeMachine::calibrateByWeight()`). Test `test_scale_volume`, `weighed()` of
+   `test_machine`. Differences from the text above: the scale is chosen at the start only (no switch at rest is needed: nothing
+   is counted at rest), no warning on the screen yet.
 
 Each step is checked with `./test/run.sh` and `./tools/check_flash.sh`. No extraction is started
 on the machine without the agreement of the user.

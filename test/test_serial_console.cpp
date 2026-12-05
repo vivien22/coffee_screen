@@ -3,6 +3,7 @@
 // gives what a test puts in Serial.in.
 #include <cstdio>
 #include <cstring>
+#include <cmath>
 #include <string>
 #include "EEPROM.h"
 #include "src/settings/Journal.h"
@@ -85,6 +86,35 @@ int main() {
   console.update(j);
   CHECK(console.takeSettingsLine() == nullptr);
   Serial.in.clear(); Serial.out.clear();
+
+  // ---- the weights of the scale ("w <grams>", sent by the phone app): never answered, the last one of a pass is given, once
+  {
+    float g = -1;
+    CHECK(!console.takeWeight(g));
+    Serial.in = "w 12.3\nw 12.5\n";
+    console.update(j);
+    CHECK(console.takeWeight(g) && std::fabs(g - 12.5f) < 0.001f);
+    CHECK(!console.takeWeight(g));
+    CHECK(Serial.out.empty() && Serial.in.empty());
+    Serial.in = "w 36";                       // a line cut in two USB packets
+    console.update(j);
+    CHECK(!console.takeWeight(g));
+    Serial.in = ",4\r\ns temp 93\n";           // a comma; a settings line right after it is still a line
+    console.update(j);
+    CHECK(console.takeWeight(g) && std::fabs(g - 36.4f) < 0.001f);
+    const char *line = console.takeSettingsLine();
+    CHECK(line != nullptr && std::string(line) == " temp 93");
+    Serial.in = "w abc\n";                     // not a number: nothing
+    console.update(j);
+    CHECK(!console.takeWeight(g));
+
+    CHECK(SerialConsole::parseWeight("-0.7", g) && std::fabs(g + 0.7f) < 0.001f);
+    CHECK(SerialConsole::parseWeight(" 120 ", g) && g == 120.0f);
+    CHECK(SerialConsole::parseWeight("0.05", g) && std::fabs(g - 0.05f) < 0.001f);
+    CHECK(!SerialConsole::parseWeight("", g) && !SerialConsole::parseWeight("-", g) && !SerialConsole::parseWeight("1.2x", g));
+    CHECK(!SerialConsole::parseWeight(".5", g) && !SerialConsole::parseWeight("1 2", g));
+    Serial.in.clear(); Serial.out.clear();
+  }
 
   // an empty journal
   Serial.in = "j";

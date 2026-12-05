@@ -79,6 +79,49 @@ static void printJournal(const Journal &journal) {
   consolePrintln("END");
 }
 
+bool SerialConsole::parseWeight(const char *text, float &grams) {
+  while (*text == ' ') {
+    text++;
+  }
+  bool negative = false;
+  if (*text == '-') {
+    negative = true;
+    text++;
+  }
+
+  // The digits before and after the dot, as whole numbers: no strtod (locale, size), nothing but these characters
+  uint32_t whole = 0, fraction = 0, divisor = 1;
+  uint8_t digits = 0;
+  while (*text >= '0' && *text <= '9' && digits < 6) {
+    whole = whole * 10 + (uint32_t)(*text++ - '0');
+    digits++;
+  }
+  if (digits == 0) {
+    return false;
+  }
+  if (*text == '.' || *text == ',') {
+    text++;
+    uint8_t decimals = 0;
+    while (*text >= '0' && *text <= '9' && decimals < 3) {
+      fraction = fraction * 10 + (uint32_t)(*text++ - '0');
+      divisor *= 10;
+      decimals++;
+    }
+  }
+  while (*text == ' ') {
+    text++;
+  }
+  if (*text != '\0') {
+    return false;   // anything else on the line: not a weight
+  }
+
+  grams = (float)whole + (float)fraction / (float)divisor;
+  if (negative) {
+    grams = -grams;
+  }
+  return true;
+}
+
 void SerialConsole::begin() {
   Serial.begin(115200);
 }
@@ -88,19 +131,32 @@ void SerialConsole::update(const Journal &journal, bool idle) {
     const int command = Serial.read();
     if (collecting_) {
       if (command == '\n' || command == '\r') {
-        collecting_ = false;
-        lineReady_ = true;
         line_[length_] = '\0';
+        const char kind = collecting_;
+        collecting_ = 0;
+        if (kind == 'w') {
+          // A weight: kept for the machine, the reading goes on (they come ~10 a second, no answer is sent)
+          float grams;
+          if (parseWeight(line_, grams)) {
+            weight_ = grams;
+            weightReady_ = true;
+          }
+          continue;
+        }
+        lineReady_ = true;
         return;   // the machine answers it before the next command is read
       }
       if (length_ < sizeof(line_) - 1) {
         line_[length_++] = (char)command;
       } else {
-        collecting_ = false;   // far too long: noise, dropped
+        collecting_ = 0;   // far too long: noise, dropped
       }
     } else if (command == 's' || command == 'S') {
       platformTraceCommand(TRACE_COMMAND_SETTINGS);
-      collecting_ = true;
+      collecting_ = 's';
+      length_ = 0;
+    } else if (command == 'w' || command == 'W') {
+      collecting_ = 'w';   // no trace of this command: it comes 10 times a second
       length_ = 0;
     } else if (command == 'j' || command == 'J') {
       platformTraceCommand(TRACE_COMMAND_JOURNAL);
