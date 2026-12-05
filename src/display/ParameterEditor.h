@@ -13,7 +13,7 @@
 #include "../settings/Settings.h"
 
 // Parameter selected on the screen (large digits), adjusted by the encoder.
-// A double push selects the next one, in the order of this enum, then loops back to the volume.
+// A push in the settings mode selects the next one, in the order of this enum, then loops back to the volume.
 // AUTO mode: volume, CAL (only after an extraction), pre-infusion, warm, limit, wait, flush, temperature. Nothing is set in MANUAL (it only
 // lasts one extraction).
 // The warm up volume too, with the "WARM" tag.

@@ -17,8 +17,9 @@
 #define PIN_VALVE_RELAY   A3
 #define PIN_MAX31865_CS   6
 #define PIN_START_BUTTON  A0    // the start / stop button of the extraction (see START_BUTTON below)
-// The select button (momentary, to GND, internal pull-up): double push = next parameter, short push = flush, held
-// LONG_PUSH_MS = warm up the cup (a push stops either). The push of the encoder is not used any more. Polled: no interrupt.
+// The select button (momentary, to GND, internal pull-up): push = flush (at once), held LONG_PUSH_MS or double push = warm up the
+// cup (a push stops either). Settings mode: a long push of the encoder enters and leaves it (SETTINGS_MODE_TIMEOUT_MS too), the
+// select button then selects the next parameter. Polled: no interrupt.
 #define PIN_SELECT_BUTTON A5
 // Flow sensors: they need an external interrupt. On the Nano R4, A1 is external interrupt channel 6 and A2 channel 7 (A0 has
 // none; D2 / D3, the encoder, are channels 0 / 1; keep A4 free: it shares channel 1 with D3, and A5: it shares channel 2 with
@@ -36,8 +37,9 @@
 // ---------- CJMCU-111 rotary encoder ----------
 #define ENCODER_STEP      1     // value change per detent
 #define LONG_PUSH_MS      800   // a push held this long (ms) is a long push (reported before the release):
-                                // MANUAL with the start button, warm up with the select button
-#define DOUBLE_PUSH_MS    350   // max delay (ms) between the releases of two short pushes for a double push
+                                // MANUAL with the start button, warm up (select), settings mode (encoder)
+#define DOUBLE_PUSH_MS    350   // max delay (ms) from the release of a push to the next one for a double push
+#define SETTINGS_MODE_TIMEOUT_MS 30000UL   // the settings mode is left after this long without any action
 
 // ---------- Start / stop button ----------
 // START_BUTTON: a push button between PIN_START_BUTTON and GND (the internal pull-up is used: no resistor) that only starts and
@@ -94,11 +96,11 @@
 // Pre-infusion: volume (ml) and wait time (seconds). 0 skips the matching step (see docs/DOCUMENTATION.md, "Extraction phases").
 #define PREINFUSION_MAX_ML                50
 #define PREINFUSION_WAIT_MAX_SECONDS      9
-// The flush: water through the grouphead on a short push of the select button, for the time of the setting.
+// The flush: water through the grouphead on a push of the select button, for the time of the setting.
 #define FLUSH_MIN_SECONDS                 1
 #define FLUSH_MAX_SECONDS                 10
 #define DEFAULT_FLUSH_SECONDS             5
-// The warm up of the cup (long push of the select button): this much water (In - Out, ml) into the cup.
+// The warm up of the cup (long or double push of the select button): this much water (In - Out, ml) into the cup.
 #define WARM_MIN_ML                       30
 #define WARM_MAX_ML                       100
 #define DEFAULT_WARM_ML                   60

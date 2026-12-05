@@ -50,7 +50,7 @@ enum PhaseTag : uint8_t {
   PHASE_TAG_FLUSH,             // "FLUSH": the grouphead is rinsed, or waits to be (duration field)
   PHASE_TAG_CALIBRATION        // "CAL": the weight of the cup is entered (volume field)
   , PHASE_TAG_LIMIT              // "LIMIT": the flow limit of the extraction (volume field, test)
-  , PHASE_TAG_WARM               // "WARM": the volume of the warm up of the cup is set (volume field)
+  , PHASE_TAG_WARM               // "WARM": the warm up volume is set (volume field), or the warm up runs (duration field)
 };
 
 // Initialize the screen and fill it with the background color.

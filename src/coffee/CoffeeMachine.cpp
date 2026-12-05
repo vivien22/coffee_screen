@@ -79,6 +79,10 @@ void CoffeeMachine::update() {
 
   const uint32_t now = millis();
 
+  if (settingsMode_ && (uint32_t)(now - lastActivityAt_) >= SETTINGS_MODE_TIMEOUT_MS) {
+    leaveSettingsMode();
+  }
+
   // ----- 2. Extraction (not in the steaming mode: no extraction, no volume is read) -----
   if (!steaming_) {
     updateExtraction(now);
@@ -250,6 +254,10 @@ void CoffeeMachine::showExtraction(uint32_t now) {
         // The seconds left, the tag FLUSH blinking; the volume field keeps what it showed
         screen_.showFlush(resultBeforeFlush_ ? extraction_.volumeMl() : screen_.settings().volume, extraction_.phaseSecondsLeft(), true);
         break;
+      case EXTRACTION_WARMING:
+        // The water and the time as in AUTO, the tag WARM blinking
+        screen_.showWarm(extraction_.volumeMl(), extraction_.durationSeconds());
+        break;
       case EXTRACTION_PREINFUSION:
         // Millilitres left to send, with the "PRE" tag; the duration runs as usual
         screen_.showPreinfusion(extraction_.preinfusionMlLeft(), extraction_.durationSeconds());
@@ -296,14 +304,14 @@ void CoffeeMachine::showExtraction(uint32_t now) {
 // ------------------------------------------------------------
 // User actions
 
-// Reads the turns of the encoder (its push is not used: see pollSelectButton()). While the machine is in standby, the first
-// action only wakes it up: it is not handled.
+// Reads the turns of the encoder and its long push (settings mode; its other pushes are not used). While the machine is in
+// standby, the first action only wakes it up: it is not handled.
 void CoffeeMachine::pollEncoder() {
   byte leftSteps = 0;
   byte rightSteps = 0;
-  PushEvent pushEvent = PUSH_NONE;   // ignored
+  PushEvent pushEvent = PUSH_NONE;
 
-  if (!encoder_.update(leftSteps, rightSteps, pushEvent) || (leftSteps == 0 && rightSteps == 0)) {
+  if (!encoder_.update(leftSteps, rightSteps, pushEvent) || (leftSteps == 0 && rightSteps == 0 && pushEvent != PUSH_LONG)) {
     return;
   }
 
@@ -313,62 +321,80 @@ void CoffeeMachine::pollEncoder() {
     return;                     // ...and is not handled
   }
 
+  if (pushEvent == PUSH_LONG) {
+    toggleSettingsMode();
+    return;
+  }
+
   const int16_t delta = ((int16_t)rightSteps - (int16_t)leftSteps) * ENCODER_STEP;
   if (delta != 0) {
     adjustActiveParameter(delta);
   }
 }
 
-// The select button, read on every pass. A double push is a second short push that starts within DOUBLE_PUSH_MS of the release of
-// the first; a short push alone is therefore known DOUBLE_PUSH_MS after its release. A long push is known while still held.
+// The select button, read on every pass. What a push does depends on the mode:
+//   normal: the flush starts at the push itself (no wait for the release). Held LONG_PUSH_MS, or pushed a second time within
+//           DOUBLE_PUSH_MS of the release, the flush turns into a warm up (the pump keeps running). A push during a flush or a warm
+//           up stops it, and does nothing else.
+//   settings mode (long push of the encoder): a push selects the next parameter, at its release.
 void CoffeeMachine::pollSelectButton() {
   const uint32_t now = millis();
   const ButtonEvent event = selectButton_.update(now);
-  PushEvent push = PUSH_NONE;
+  if (event == BUTTON_NONE) {
+    return;
+  }
 
   if (event == BUTTON_PUSH) {
-    selectDown_ = true;
-    selectLong_ = false;
-    selectSecond_ = selectShortPending_ && (uint32_t)(now - selectReleasedAt_) < DOUBLE_PUSH_MS;
-  } else if (event == BUTTON_LONG) {
-    selectLong_ = true;
-    selectShortPending_ = false;
-    push = PUSH_LONG;
-  } else if (event == BUTTON_RELEASE) {
-    selectDown_ = false;
-    if (!selectLong_ && selectSecond_) {
-      selectShortPending_ = false;
-      push = PUSH_DOUBLE;
-    } else if (!selectLong_) {
-      selectShortPending_ = true;
-      selectReleasedAt_ = now;
+    const bool second = selectFlushClicked_ && (uint32_t)(now - selectReleasedAt_) < DOUBLE_PUSH_MS;
+    selectFlushClicked_ = false;
+    selectHold_ = SELECT_NOTHING;
+    lastActivityAt_ = now;
+    if (standby_) {
+      wakeUp();   // the first action only wakes the machine
+    } else if (settingsMode_) {
+      selectHold_ = SELECT_SETTINGS;
+    } else if (second && extraction_.isFlush()) {
+      handlePush(PUSH_DOUBLE);
+    } else {
+      const bool wasActive = extraction_.isActive();
+      handlePush(PUSH_SHORT);
+      if (!wasActive && extraction_.isFlush()) {
+        selectHold_ = SELECT_FLUSH;
+      }
     }
-  } else if (selectShortPending_ && !selectDown_ && (uint32_t)(now - selectReleasedAt_) >= DOUBLE_PUSH_MS) {
-    selectShortPending_ = false;
-    push = PUSH_SHORT;
+  } else if (event == BUTTON_LONG) {
+    if (selectHold_ == SELECT_FLUSH && extraction_.isFlush()) {   // (not if the start button stopped it meanwhile)
+      selectHold_ = SELECT_NOTHING;
+      lastActivityAt_ = now;
+      handlePush(PUSH_LONG);
+    }
+  } else if (selectHold_ == SELECT_SETTINGS) {   // the release of a short push in the settings mode
+    selectHold_ = SELECT_NOTHING;
+    lastActivityAt_ = now;
+    if (settingsMode_) {
+      handlePush(PUSH_SHORT);
+    }
+  } else if (selectHold_ == SELECT_FLUSH) {      // the release of the push that started a flush: a second push may follow
+    selectHold_ = SELECT_NOTHING;
+    selectFlushClicked_ = true;
+    selectReleasedAt_ = now;
   }
-  if (push == PUSH_NONE) {
-    return;
-  }
-
-  lastActivityAt_ = now;
-  if (standby_) {
-    wakeUp();   // the first action only wakes the machine
-    return;
-  }
-  handlePush(push);
 }
 
-// What each push of the select button does (nothing in the steaming mode and its cooldown): double = next parameter; short =
-// flush; long = warm up of the cup. A short push stops a flush or a warm up.
+// What each push of the select button does (nothing in the steaming mode and its cooldown).
+// Normal mode: short = flush (or stops the flush / warm up), double or long = warm up of the cup.
+// Settings mode: short = next parameter, nothing else.
 void CoffeeMachine::handlePush(PushEvent pushEvent) {
   if (steaming_ || cooldown_.active()) {
     return;
   }
+  if (settingsMode_) {
+    if (pushEvent == PUSH_SHORT) {
+      selectNextParameter();
+    }
+    return;
+  }
   switch (pushEvent) {
-    case PUSH_DOUBLE:
-      handleDoublePush();
-      break;
     case PUSH_SHORT:
       if (extraction_.isFlush() || extraction_.isWarming()) {
         extraction_.stop(EXTRACTION_FINISHED);
@@ -376,12 +402,37 @@ void CoffeeMachine::handlePush(PushEvent pushEvent) {
         startFlush();
       }
       break;
+    case PUSH_DOUBLE:
     case PUSH_LONG:
       startWarm();
       break;
     default:
       break;
   }
+}
+
+// Long push of the encoder: into the settings mode (only when nothing runs: not during an extraction, a flush or a warm up) and out of
+// it. At the entry the parameter after the volume is selected at once, so that the screen shows the mode.
+void CoffeeMachine::toggleSettingsMode() {
+  if (steaming_ || cooldown_.active()) {
+    return;
+  }
+  if (settingsMode_) {
+    leaveSettingsMode();
+  } else if (!extraction_.isActive() && !extraction_.hasNoWaterError()) {
+    settingsMode_ = true;
+    selectNextParameter();
+  }
+}
+
+// Long push of the encoder or SETTINGS_MODE_TIMEOUT_MS without any action: what was being set is kept, the volume is selected again.
+void CoffeeMachine::leaveSettingsMode() {
+  settingsMode_ = false;
+  if (screen_.activeParameter() == PARAMETER_CALIBRATION) {
+    validateCalibration();
+  }
+  screen_.selectVolume();
+  saveSettings();
 }
 
 bool CoffeeMachine::readyForWater() {
@@ -404,9 +455,10 @@ void CoffeeMachine::startFlush() {
   extraction_.startFlush(millis(), screen_.settings().flush);
 }
 
-// The warm up restarts the counters of the water: not while the water of the last stop is still being counted (2 s).
+// The warm up replaces a flush that is running (the pump keeps running), or starts when nothing runs. It restarts the counters of the
+// water: not while the water of the last stop is still being counted (2 s).
 void CoffeeMachine::startWarm() {
-  if (extraction_.settlePending() || !readyForWater()) {
+  if (extraction_.settlePending() || !(extraction_.isFlush() || readyForWater())) {
     return;
   }
   screen_.withdrawCalibration();
@@ -446,6 +498,7 @@ void CoffeeMachine::enterSteamingWhenFree(uint32_t now) {
 // updated: no volume is read, the start button does nothing), and the screen shows the temperature alone. What was being set
 // is validated first (and the mode of the machine stays as it is).
 void CoffeeMachine::enterSteaming() {
+  settingsMode_ = false;
   stopCooldown();
   saveSettings();
   steaming_ = true;
@@ -615,6 +668,7 @@ void CoffeeMachine::switchToManual(uint32_t now) {
 //   after a no-water error: the error is cleared, nothing is started;
 //   nothing is running: whatever was being set is kept, the volume is selected again and an extraction starts.
 void CoffeeMachine::handleStartButton() {
+  settingsMode_ = false;   // the start button leaves the settings mode (what was being set is kept below)
   if (cooldown_.active()) {   // the push stops the cooldown of the boiler, nothing else
     stopCooldown();
     return;
@@ -643,9 +697,9 @@ void CoffeeMachine::handleStartButton() {
   startExtraction(millis());
 }
 
-// Double push: validates the parameter being edited and selects the next one (the cycle is in ScreenController.h).
+// Short push in the settings mode: validates the parameter being edited and selects the next one (the cycle is in ScreenController.h).
 // Ignored while something runs (extraction, flush, warm up). Validating CAL applies the calibration.
-void CoffeeMachine::handleDoublePush() {
+void CoffeeMachine::selectNextParameter() {
   if (extraction_.isActive() || extraction_.hasNoWaterError()) {
     return;   // the error: ignored until it is cleared by the start button
   }

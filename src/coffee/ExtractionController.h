@@ -105,7 +105,8 @@ class ExtractionController {
     void startFlush(uint32_t now, uint16_t seconds);
 
     // The warm up of the cup: pump on, valve open, until this water (In - Out) has entered. volumeMl() and durationSeconds()
-    // follow it, as in a MANUAL extraction; nothing is learned, no calibration. Ignored while something runs or after a no-water error.
+    // follow it, as in a MANUAL extraction; nothing is learned, no calibration. A flush that is running is replaced without stopping the
+    // pump. Ignored while anything else runs or after a no-water error.
     void startWarm(uint32_t pressTime, uint16_t ml);
 
     // End what runs, in any state: the pump is switched off, then the valve closes.

@@ -446,7 +446,7 @@ void ScreenController::showReady() {
   // (a change of mode) goes on with it.
   const bool animate = canAnimate();
   RowLook before[2] = {lookOf(ROW_VOLUME, editor_.active()), lookOf(ROW_DURATION, editor_.active())};
-  if (tagBlink_.blinking() && !tagBlink_.visible() && before[1].tag == PHASE_TAG_FLUSH) {
+  if (tagBlink_.blinking() && !tagBlink_.visible() && blinkingTag(before[1].tag)) {
     before[1].tag = PHASE_TAG_NONE;   // the tag is hidden by its blinking: nothing of it to fade out
   }
 
@@ -491,6 +491,12 @@ void ScreenController::showFlush(uint16_t volumeMl, uint16_t secondsLeft, bool f
   }
 }
 
+// Warm up of the cup: the water and the time, the tag "WARM" blinking.
+void ScreenController::showWarm(uint16_t volumeMl, uint16_t seconds) {
+  showExtractionValues(volumeMl, PHASE_TAG_NONE, seconds, PHASE_TAG_WARM);
+  tagBlink_.start();
+}
+
 // A whole field is redrawn when its tag changes; when only the number changes (countdown,
 // elapsed time, volume), the tag is left alone.
 // A tag that appears or disappears (PRE, WAIT, FLUSH) fades like a change of parameter (the look of the row changes).
@@ -500,7 +506,7 @@ void ScreenController::showExtractionValues(uint16_t volumeValue, PhaseTag volum
   if (animate) {
     before[0] = lookOf(ROW_VOLUME, editor_.active());
     before[1] = lookOf(ROW_DURATION, editor_.active());
-    if (tagBlink_.blinking() && !tagBlink_.visible() && before[1].tag == PHASE_TAG_FLUSH) {
+    if (tagBlink_.blinking() && !tagBlink_.visible() && blinkingTag(before[1].tag)) {
       before[1].tag = PHASE_TAG_NONE;   // the tag is hidden by its blinking: nothing of it to fade out
     }
     finishFades();   // a row that was fading shows its final look: the next change starts from it
@@ -627,7 +633,7 @@ void ScreenController::render(uint32_t now) {
   }
   // The blinking tag, after the duration: it also gives the right state to a tag just redrawn. Not while the duration row shows a setting
   // (wait, flush): the tag of that setting is on the screen.
-  if ((dirty & DIRTY_TAG) && durationTagShown_ == PHASE_TAG_FLUSH && rowOf(editor_.active()) != ROW_DURATION) {
+  if ((dirty & DIRTY_TAG) && blinkingTag(durationTagShown_) && rowOf(editor_.active()) != ROW_DURATION) {
     drawPhaseTag(durationTagShown_, tagBlink_.visible());
   }
   if (dirty & DIRTY_HEATER) {

@@ -40,19 +40,21 @@ class CoffeeMachine {
 
   private:
     // User actions
-    void pollEncoder();        // the turns of the encoder (its push is not used)
-    void pollSelectButton();   // the select button: double push = next parameter, short = flush, long = warm up
+    void pollEncoder();        // the turns of the encoder and its long push
+    void pollSelectButton();   // the select button: flush, warm up, next setting (see the .cpp)
     void pollStartButton();    // the start / stop button (START_BUTTON): acts on the push, and on the long push
     void switchToManual(uint32_t now);   // the long push of the start button: the AUTO extraction becomes a MANUAL one
     void handleStartButton();  // extraction running: handleExtractionPush(); nothing running: keep the settings, volume, start
     void startExtraction(uint32_t pressTime);   // keep the settings and start the AUTO extraction
-    void handlePush(PushEvent pushEvent);   // the pushes of the select button: double, short (flush), long (warm up)
+    void handlePush(PushEvent pushEvent);   // short (flush / next parameter), double or long (warm up)
     void handleExtractionPush();   // what the start / stop button does while something runs: end the extraction, the flush or the warm up
-    void startFlush();         // short push of the select button, nothing running
-    void startWarm();          // long push of the select button, nothing running
+    void startFlush();         // push of the select button, nothing running
+    void startWarm();          // double or long push of the select button: replaces the flush
+    void toggleSettingsMode(); // long push of the encoder
+    void leaveSettingsMode();  // long push of the encoder, or timeout
     bool readyForWater();      // a flush or a warm up can start: what was being set is kept, the volume is selected
-    void handleDoublePush();   // select the next parameter (volume, pre-infusion, wait, flush, temperature); ignored during
-                               // the extraction, a flush or a warm up
+    void selectNextParameter();   // select the next parameter (volume, pre-infusion, wait, flush, temperature); ignored during
+                                  // the extraction, a flush or a warm up
     void pollSteamSwitch();    // a move of the steam switch: closed asks for the steaming mode, open leaves it
     void enterSteamingWhenFree(uint32_t now);   // the mode asked for starts once nothing is going on
     void enterSteaming();
@@ -86,11 +88,12 @@ class CoffeeMachine {
     bool wasExtracting_;   // to show the final values of an extraction
     ExtractionState lastState_ = EXTRACTION_IDLE;   // state seen while the extraction was active (to know if a flush ended)
     StartButton selectButton_{PIN_SELECT_BUTTON};
-    bool selectLong_ = false;           // the push of the select button that is going on is a long one
-    bool selectShortPending_ = false;   // a first short push was released at selectReleasedAt_
-    bool selectDown_ = false;
-    bool selectSecond_ = false;         // the push going on started within DOUBLE_PUSH_MS of the first one
+    // What the push of the select button that is going on may still do (at LONG_PUSH_MS or at its release)
+    enum SelectHold : uint8_t { SELECT_NOTHING, SELECT_FLUSH, SELECT_SETTINGS };
+    SelectHold selectHold_ = SELECT_NOTHING;
+    bool selectFlushClicked_ = false;   // the push that started a flush was released at selectReleasedAt_
     uint32_t selectReleasedAt_ = 0;
+    bool settingsMode_ = false;         // settings mode: the select button goes through the parameters (no flush, no warm up)
     SteamSwitch steamSwitch_{PIN_STEAM_SWITCH};
     bool steamAsked_ = false;          // the switch was closed and the steaming mode has not started yet
     bool steaming_ = false;           // steaming mode (see enterSteaming)

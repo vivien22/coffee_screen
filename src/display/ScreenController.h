@@ -42,7 +42,7 @@ class ScreenController {
     void enterStandby();
     void leaveStandby();
 
-    // Call on every loop pass: blinking of the FLUSH tag and of the drop, redraw of the dirty fields.
+    // Call on every loop pass: blinking of the FLUSH / WARM tag and of the drop, redraw of the dirty fields.
     void update(uint32_t now);
 
     // ----- User actions -----
@@ -110,6 +110,9 @@ class ScreenController {
     // the tag blinks (flushing = true). The volume shown is the one of the extraction.
     void showFlush(uint16_t volumeMl, uint16_t secondsLeft, bool flushing);
 
+    // Warm up of the cup: the volume and the duration, the "WARM" tag blinking after the duration.
+    void showWarm(uint16_t volumeMl, uint16_t seconds);
+
     // No-water error: the drop icon blinks (DROP_BLINK_MS) while true, and is shown again when false.
     // Call it on every pass: it only acts when the value changes.
     void showNoWater(bool error);
@@ -134,6 +137,8 @@ class ScreenController {
     bool canDraw() const;                       // the screen shows what the state describes: no drawing on a screen about to be replaced
     void activate(ActiveParameter next, bool animate = false, bool modeChange = false);   // select a parameter and show it (animate: the rows fade, see FADE_OUT_MS)
     uint8_t dirtyOfSetting(ActiveParameter parameter) const;   // the part of the screen that shows a parameter being set
+    // The tags of the duration field that blink while the water runs
+    static bool blinkingTag(uint8_t tag) { return tag == PHASE_TAG_FLUSH || tag == PHASE_TAG_WARM; }
     void showExtractionValues(uint16_t volumeValue, PhaseTag volumeTag, uint16_t durationValue, PhaseTag durationTag);
 
     ParameterEditor editor_;   // the settings being edited and the parameter selected
@@ -144,7 +149,7 @@ class ScreenController {
     PhaseTag volumeTagShown_ = PHASE_TAG_NONE;     // tag drawn in the volume field
     PhaseTag durationTagShown_ = PHASE_TAG_NONE;   // tag drawn in the duration field
 
-    Blinker tagBlink_{FLUSH_BLINK_MS, false};   // the "FLUSH" tag blinks during FLUSHING
+    Blinker tagBlink_{FLUSH_BLINK_MS, false};   // the "FLUSH" / "WARM" tag blinks during the flush and the warm up
     Blinker dropBlink_{DROP_BLINK_MS, true};    // the drop icon blinks while there is no water (it disappears at once)
     double temperatureShown_ = 0.0;
 

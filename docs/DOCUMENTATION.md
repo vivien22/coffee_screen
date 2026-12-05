@@ -85,7 +85,7 @@ is lit while the heater is on. The parameter being edited is shown with **large 
 </tr>
 </table>
 
-### Settings: the double push cycle
+### Settings: the settings mode cycle
 
 <table>
 <tr>
@@ -138,7 +138,7 @@ The screen moves a little when something changes, and never blinks:
 
 - **Seconds**: during an extraction the digits of the duration roll (the old digit leaves upward, the new one comes up from below,
   `ROLL_DURATION_MS` = 260 ms). The volume does not roll: its digits are replaced at once.
-- **Change of parameter** (double push): the rows whose look changes (size of the digits, tag, unit) fade out in `FADE_OUT_MS` = 60 ms,
+- **Change of parameter** (push in the settings mode): the rows whose look changes (size of the digits, tag, unit) fade out in `FADE_OUT_MS` = 60 ms,
   then the new look fades in in `FADE_IN_MS` = 550 ms, from `FADE_IN_START_PERCENT` = 20 % of the brightness to 100 % (ease-out). Each
   look is drawn at its own size and place: no zoom, the old and the new are never drawn together. When the selection goes to another
   row (temperature, volume, duration), the row that was selected goes back to its normal size at once.
@@ -171,18 +171,20 @@ The thermometer, the drop and the clock are **16-level** masks (4 bits per pixel
 | Action | Effect |
 |---|---|
 | **Turn** the encoder | Changes the selected value (not while an extraction runs, except the temperature) |
-| **Short push** of the select button | Flush of the grouphead; stops a flush or a warm up (known 350 ms after the release) |
-| **Double push** of the select button (two short pushes in 350 ms) | Validates the edited parameter and selects the next one |
-| **Long push** of the select button (800 ms) | Warms the cup: water into it, see [below](#flush-and-cup-warming) |
+| **Push** of the select button | Flush of the grouphead, as soon as the button goes down; stops a flush or a warm up |
+| **Long push** (800 ms) or **double push** (second push within 350 ms of the release) of the select button | Warms the cup: the flush becomes a warm up, see [below](#flush-and-cup-warming) |
+| **Long push** of the encoder (800 ms) | Opens the settings mode (when nothing runs) |
+| **Push** in the settings mode | Validates the edited parameter and selects the next one (at the release); no flush, no warm up |
+| **Long push** of the encoder in the settings mode, or 30 s without any action | Back to the normal mode, volume selected |
 
-The **select button** is a momentary button between **A5 and GND** (internal pull-up, no resistor). It does what the push of the
-encoder did before 2026-12-04; the push of the encoder is not used any more.
+The **select button** is a momentary button between **A5 and GND** (internal pull-up, no resistor). Of the push of the encoder,
+only the long one is used. The start button also leaves the settings mode (what was being set is kept).
 
 ### Two modes
 
 The mode is shown by the letter in the drop: **A** (AUTO) or **M** (MANUAL). The machine is in AUTO; MANUAL is only reached by holding the start button, for one extraction.
 
-**AUTO**: the machine brews a target volume by itself. Parameters, in the order of the double push:
+**AUTO**: the machine brews a target volume by itself. Parameters, in the order of the settings mode:
 
 1. **Volume**: target volume in the cup (ml)
 2. **CAL**: weight of the cup (g), only after an extraction, see [calibration](#-cup-volume-and-calibration)
@@ -203,7 +205,7 @@ A second push button, between **A0 and GND** (no resistor: the internal pull-up 
 
 - **Nothing is running**: whatever was being set is **kept** (saved, and the temperature is applied), the **volume** is selected
   again and an extraction starts, whichever parameter the screen was on. If it was CAL, the weight being entered is validated first
-  (the loss is corrected, as the double push does). It starts in AUTO.
+  (the loss is corrected, as the settings mode does). It starts in AUTO.
 - **During an extraction**: it ends it. It also stops a flush or a warm up. If the push is held **at least 800 ms** (`LONG_PUSH_MS`) while in AUTO mode, the extraction becomes MANUAL at that moment (the pump keeps running, the button still held); the letter changes to M. At the end of that extraction, AUTO is selected again, and the mode is not saved.
 - **After a no-water error** it clears the error and starts nothing (the only way to clear it); **in standby** the first push only wakes the
   machine, like any action.
@@ -229,7 +231,7 @@ SteamingTemp (`STEAM_FULL_POWER_BELOW`): the steam drawn makes it drop about 12 
 The PID keeps running and takes over above that.
 
 - **No extraction**: the extraction is not updated (no volume is read), the pump and the valve stay off, the start / stop button does
-  nothing, and the short and double pushes neither.
+  nothing, and the select button neither.
 - **The screen** shows the temperature alone, in large digits in the middle, with the thermometer icon on its left as in the other modes, three volutes of steam above and the text `STEAM` under, both centered on the screen (no other icon, no volume, no duration); the **heater dot** appears next to the thermometer and blinks with the heater as in the other modes; `ERR` if the probe fails.
 - **The encoder** sets SteamingTemp: the first turn fades the measured temperature out and the setpoint in, as a parameter change does in the other modes; the setpoint stays visible for 2 s after the last turn (`STEAM_SETPOINT_SHOW_MS`), then the measured temperature fades back in with the same transition. It is saved at each change and applied to the heater at once.
 - **The offset** (`TEMPERATURE_OFFSET`) applies as in the other modes: the probe is regulated at SteamingTemp + offset and the screen shows probe − offset.
@@ -257,7 +259,7 @@ The PID keeps running and takes over above that.
   previous sensor, the Digmesa is rated 100 °C). It needs no probe, stops the same way without water (the drop blinks) and by a push of the
   start / stop button; the cooldown screen stays until it is over. It also comes after a short steaming (the boiler already cool).
   **The screen** stays the one of the steaming mode, with COOLDOWN in place of STEAM and the measured temperature; the turns of the encoder
-  and the double push do nothing meanwhile. The real screen comes back when it is over (or stopped). At the start, the water that meets
+  and the select button do nothing meanwhile. The real screen comes back when it is over (or stopped). At the start, the water that meets
   the hot boiler spits steam at the grouphead for a few seconds: take the portafilter off, or at least without fresh coffee in it.
 - **Forgotten**: after 5 minutes without any action (`STEAM_TIMEOUT_MINUTES`; the start / stop button counts as an action) the
   machine leaves the steaming mode by itself, through the cooldown as when the switch is opened (the drip tray gets the water), even with the switch still closed.
@@ -273,9 +275,11 @@ The final volume and duration stay on the screen for 30 s, then the target value
 Neither is part of an extraction; both are asked with the select button when nothing runs (not in the steaming mode, nor
 after a no-water error), and a push of either button stops them.
 
-- **Flush** (short push): pump on, valve open for the flush time; the duration field counts down with the tag FLUSH. The
+- **Flush** (push): pump on, valve open for the flush time; the duration field counts down with the tag FLUSH. The
   values of the last extraction are kept and come back afterwards.
-- **Warm** (long push): pump on, valve open until the warm up volume (In − Out, no loss removed) has entered, the pump
+- **Warm** (long or double push; the pump of the flush started by the push keeps running, the water is counted from the moment the
+  warm up starts;
+  the tag WARM blinks after the duration): pump on, valve open until the warm up volume (In − Out, no loss removed) has entered, the pump
   stopping a little early as in an extraction. The screen follows the volume and the time as in AUTO; at the end the
   target volume and 0 s come back at once. The no-water safety applies. Not in the journal, nothing is learned from it, and CAL is withdrawn. It is refused
   during the 2 s in which the water of the last stop is still counted.
@@ -402,7 +406,7 @@ loop of the machine waits), so the machine writes as little as possible and at q
 several ranges of bytes with ONE block operation, none when nothing changed; the command `p` of the serial console counts them, see the
 performance trace):
 
-- at a double push (the edited parameter is validated), at a change of mode and at each turn of the encoder in the steaming mode
+- at a push in the settings mode (the edited parameter is validated), at a change of mode and at each turn of the encoder in the steaming mode
   (SteamingTemp): the change is applied at once (the heater gets the new setpoint) and **written `SETTINGS_SAVE_DELAY_MS` = 1.5 s after the
   last change**, in one block operation (the 22 bytes of the settings): a series of detents in the steaming mode writes once, when the
   turning stops. A power cut within that second and a half loses the last change;
@@ -442,9 +446,9 @@ stateDiagram-v2
     PREINFUSION_WAIT --> RUNNING: wait over
     PREINFUSION --> RUNNING: wait = 0
     RUNNING --> FINISHED: target volume or push
-    FINISHED --> FLUSHING: short push of the select button
+    FINISHED --> FLUSHING: push of the select button
     FLUSHING --> FINISHED: flush over
-    FINISHED --> WARMING: long push of the select button
+    FLUSHING --> WARMING: long or double push of the select button
     WARMING --> FINISHED: warm up volume or push
     RUNNING --> MANUAL: start button held 800 ms
     MANUAL --> FINISHED: push
@@ -480,8 +484,8 @@ The extraction stops when this reaches the target volume. The loss starts at 50 
 the machine corrects by itself:
 
 1. brew in AUTO, and weigh the cup (1 g = 1 ml),
-2. a double push goes to **CAL**: turn to enter the real weight,
-3. a double push validates, and goes back to the volume (the rest of the cycle is skipped).
+2. in the settings mode (hold the encoder), go to **CAL**: turn to enter the real weight,
+3. a push validates, and goes back to the volume (the rest of the cycle is skipped).
 
 ```
 new loss = loss + 0.75 × (measured loss − loss)       kept between 0 and 200 ml, saved in the EEPROM

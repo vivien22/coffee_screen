@@ -207,6 +207,9 @@ void ExtractionController::startFlush(uint32_t now, uint16_t seconds) {
 
 // Counted like a MANUAL extraction (the water that goes in, no loss removed), ended by its volume (see update())
 void ExtractionController::startWarm(uint32_t pressTime, uint16_t ml) {
+  if (isFlush()) {
+    state_ = EXTRACTION_IDLE;   // replaces the flush: the pump and the valve stay on (enterPhase() below)
+  }
   if (!beginExtraction_(pressTime)) {
     return;
   }

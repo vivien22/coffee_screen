@@ -50,7 +50,7 @@ Built and used every day on an **Ascaso Steel Uno Pro**: it controls the boiler 
 
 ### Screen and controls
 - **A round 240 x 240 colour screen** (GC9A01) that only redraws what changed: no flicker, even while a value is edited.
-- **One rotary encoder and a select button**: turn to change the value shown in large digits, double push the button to go to the next
+- **One rotary encoder and a select button**: turn to change the value shown in large digits, hold the knob, then push the button to go to the next
   setting. A separate **start / stop button** brews and stops. There is no "save": the settings are stored in the
   EEPROM a moment (1.5 s) after they are set, never during an extraction.
 - **A welcome picture** at start-up and in standby.
@@ -74,9 +74,9 @@ No-water detection (the pump stops and the screen says so), maximum duration of 
 | You do | The machine does |
 |---|---|
 | Turn the knob | changes the setting shown in large digits (volume, pre-infusion, warm, flow limit, wait, flush, temperature) |
-| Double push the select button | validates it and selects the next one |
-| Push the select button | flushes the grouphead (a push stops it) |
-| Hold the select button | warms the cup with water (a push stops it) |
+| Push the select button | flushes the grouphead at once (a push stops it) |
+| Hold or double push the select button | warms the cup with water (a push stops it) |
+| Hold the knob | opens the settings mode: the select button goes to the next setting; hold the knob again (or wait 30 s) to leave |
 | Press the start button | starts the extraction; during it, ends it; held 800 ms, switches the extraction to MANUAL; clears the "no water" error |
 | Close / open the steam switch | enters / leaves the steaming mode |
 
