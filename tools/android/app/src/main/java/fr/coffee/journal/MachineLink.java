@@ -12,6 +12,7 @@ import com.hoho.android.usbserial.util.SerialInputOutputManager;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.util.Locale;
 import java.util.regex.Pattern;
 
 /**
@@ -27,6 +28,7 @@ final class MachineLink {
     private static final int BAUD_RATE = 115200;
     private static final long TOTAL_TIMEOUT_MS = 20000;
     private static final long SILENCE_TIMEOUT_MS = 1500;   // an answer that stops before END
+    private static final int WEIGHT_WRITE_TIMEOUT_MS = 200;   // a weight that cannot go is dropped: the next one comes 100 ms later
     private static final Pattern END = Pattern.compile("(?m)^END\\r?$");            // the journal and the list of settings
     private static final Pattern REPLY = Pattern.compile("(?m)^(OK|ERR) .*\\n");   // a change of one setting
 
@@ -130,6 +132,15 @@ final class MachineLink {
         synchronized (received) {
             return received.toString();
         }
+    }
+
+    /**
+     * A weight of the scale for the machine: the line "w 36.4" (src/drivers/SerialConsole.h). No answer: nothing is read. May be called
+     * from another thread than exchange(): the writes of the library are serialised, and the line is one write, never cut by a command.
+     */
+    void sendWeight(float grams) throws IOException {
+        String line = String.format(Locale.ROOT, "w %.1f\n", grams);
+        port.write(line.getBytes(StandardCharsets.US_ASCII), WEIGHT_WRITE_TIMEOUT_MS);
     }
 
     void close() {

@@ -1,5 +1,6 @@
 package fr.coffee.journal;
 
+import android.Manifest;
 import android.annotation.SuppressLint;
 import android.app.Activity;
 import android.app.PendingIntent;
@@ -8,6 +9,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.SharedPreferences;
+import android.content.pm.PackageManager;
 import android.graphics.Insets;
 import android.hardware.usb.UsbDevice;
 import android.hardware.usb.UsbManager;
@@ -23,12 +25,17 @@ import org.json.JSONObject;
 import java.io.IOException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * The page tools/journal_viewer.html of the firmware, with this class as its serial line. Nothing talks to the machine by itself:
  * the page calls AndroidSerial.connect() (the Connect button) and gets linkChanged(connected, message); once connected, read()
  * gives journalReceived(text) or journalFailed(message), settings() and set(name, value) give settingsReceived(text) or
- * settingsFailed(message). Nothing else is ever sent to the machine than j, s and "s <name> <value>".
+ * settingsFailed(message). Nothing else is ever sent to the machine than j, s, "s <name> <value>" and the weights.
+ *
+ * The Bluetooth scale (a Timemore Dot, ScaleLink) is looked for and connected by itself from the start of the app (the permissions
+ * are asked first). Each of its weights goes to the machine as "w <grams>" while the machine is connected (it stops the extraction on
+ * them, src/coffee/ScaleVolume.h); the page gets scaleChanged(state, grams, sending).
  */
 public class MainActivity extends Activity {
 
@@ -38,11 +45,21 @@ public class MainActivity extends Activity {
     private static final String KEY_TIME = "time";
     private static final String JOURNAL = "j";
     private static final String SETTINGS = "s";
+    private static final int ASK_BLUETOOTH = 1;
 
     private WebView web;
     private final ExecutorService serial = Executors.newSingleThreadExecutor();   // everything that touches the port
     private MachineLink link;        // null = not connected; used by the thread "serial" only
     private boolean busy = false;    // used by the UI thread only
+
+    // The scale: its weights are written by their own thread, never behind a command (a journal takes seconds). Only the last weight
+    // waits: one write at a time, the older ones are dropped.
+    private ScaleLink scale;
+    private volatile MachineLink weightLink;   // the link while it is open (set by the thread "serial")
+    private final ExecutorService weights = Executors.newSingleThreadExecutor();
+    private final AtomicBoolean weightQueued = new AtomicBoolean(false);
+    private volatile float latestWeight;
+    private String scaleState = "off";         // UI thread
 
     // The answer to the "allow access to the USB device?" question, and the machine being unplugged (or restarting)
     private final BroadcastReceiver usbReceiver = new BroadcastReceiver() {
@@ -91,10 +108,82 @@ public class MainActivity extends Activity {
         }
 
         web.loadUrl("file:///android_asset/journal_viewer.html");
+
+        scale = new ScaleLink(this, new ScaleLink.Listener() {
+            @Override
+            public void onScaleState(String state) {
+                scaleState = state;
+                call("scaleChanged(" + JSONObject.quote(state) + ", null, false)");
+            }
+
+            @Override
+            public void onWeight(float grams) {
+                sendWeight(grams);
+                call("scaleChanged(" + JSONObject.quote(scaleState) + ", " + grams + ", " + (weightLink != null) + ")");
+            }
+        }, preferences());
+        startScale();
+    }
+
+    // ------------------------------------------------------------ the scale
+
+    private static String[] bluetoothPermissions() {
+        if (Build.VERSION.SDK_INT >= 31) {
+            return new String[] {Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.BLUETOOTH_CONNECT};
+        }
+        return new String[] {Manifest.permission.ACCESS_FINE_LOCATION};   // a Bluetooth search needs it before Android 12
+    }
+
+    // The scale starts once the permissions are there (asked the first time)
+    private void startScale() {
+        for (String permission : bluetoothPermissions()) {
+            if (checkSelfPermission(permission) != PackageManager.PERMISSION_GRANTED) {
+                requestPermissions(bluetoothPermissions(), ASK_BLUETOOTH);
+                return;
+            }
+        }
+        scale.start();
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] results) {
+        super.onRequestPermissionsResult(requestCode, permissions, results);
+        if (requestCode != ASK_BLUETOOTH) {
+            return;
+        }
+        for (int result : results) {
+            if (result != PackageManager.PERMISSION_GRANTED) {
+                scaleState = "no Bluetooth permission";
+                call("scaleChanged(" + JSONObject.quote(scaleState) + ", null, false)");
+                return;
+            }
+        }
+        scale.start();
+    }
+
+    // The weight goes to the machine if it is connected: the last one only, on the thread "weights"
+    private void sendWeight(float grams) {
+        latestWeight = grams;
+        if (weightLink == null || !weightQueued.compareAndSet(false, true)) {
+            return;   // not connected, or a write is already waiting: it will take this weight
+        }
+        weights.execute(() -> {
+            weightQueued.set(false);
+            MachineLink target = weightLink;
+            if (target != null) {
+                try {
+                    target.sendWeight(latestWeight);
+                } catch (IOException ignored) {
+                    // the machine is busy or gone: the next weight comes 100 ms later, a lost line is seen by the commands
+                }
+            }
+        });
     }
 
     @Override
     protected void onDestroy() {
+        scale.stop();
+        weights.shutdown();
         unregisterReceiver(usbReceiver);
         serial.execute(this::closeLink);
         serial.shutdown();
@@ -123,6 +212,7 @@ public class MainActivity extends Activity {
             try {
                 closeLink();
                 link = MachineLink.open(this, device);
+                weightLink = link;
                 runOnUiThread(() -> linkChanged(true, ""));
             } catch (Exception e) {
                 runOnUiThread(() -> linkChanged(false, "Cannot connect: " + e.getMessage()));
@@ -138,6 +228,7 @@ public class MainActivity extends Activity {
     }
 
     private void closeLink() {
+        weightLink = null;
         if (link != null) {
             link.close();
             link = null;

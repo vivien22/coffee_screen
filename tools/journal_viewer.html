@@ -17,7 +17,8 @@
   #demo shows a made up example; #test runs a self test of the parser (the title says ALL OK).
 
   The Android app (tools/android/) shows this same page and reads the serial line for it: window.AndroidSerial. In the app
-  the Connect button opens the line (nothing does it by itself).
+  the Connect button opens the line (nothing does it by itself). The app also reads the Bluetooth scale (a Timemore Dot) and sends
+  its weights to the machine ("w <grams>"): the header shows the scale and its weight (scaleChanged()).
 -->
 <style>
 :root {
@@ -91,6 +92,7 @@ nav button.on { color: var(--ink); font-weight: 600; border-bottom-color: var(--
   <span class="status" id="status">not read yet</span>
   <span class="spacer"></span>
   <label class="filter" title="Hide the extractions stopped by the button, by the lack of water or by the maximum time"><input type="checkbox" id="only-target"> only target reached</label>
+  <span class="status" id="scale" hidden title="The Bluetooth scale: its weights go to the machine, which stops the extraction on them">scale: -</span>
   <button id="connect" class="primary" hidden>Connect</button>
   <button id="read" class="primary">Read the journal</button>
   <button id="choose" title="Choose the port of the machine (asked once, then remembered)">Choose the port</button>
@@ -399,6 +401,14 @@ function linkChanged(isConnected, message) {
   if (!connected) { settingsStatus(message || "not connected: push Connect"); return; }
   if (document.body.classList.contains("settings")) readSettings();
   else APP.read();
+}
+
+// The Bluetooth scale (app only): its state ("searching", "connecting", "connected"...) and the last weight, null without one.
+// sending: the weights go to the machine (it is connected too)
+function scaleChanged(state, grams, sending) {
+  const el = $("scale");
+  el.hidden = false;
+  el.textContent = "scale: " + state + (grams === null ? "" : ` ${grams.toFixed(1)} g`) + (sending ? " → machine" : "");
 }
 
 // ---- the settings of the machine (app only): "SET <name> <value> <min> <max> <default> <lowest>" lines
