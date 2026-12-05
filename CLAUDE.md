@@ -124,7 +124,7 @@ CJMCU-111 encoder, MAX31865 + PT100, PID heater, pump and 3-way valve relays, tw
   Since 2026-11-24 `icons_raw.h` holds 4-bit pixels (levels 0..15, 15ths of the icon color): the thermometer, drop and clock were smoothed
   from the old 4-level ones (contour rebuilt at 16 times the resolution); the steam and the welcome picture the same way on 2026-12-03
   (`png_to_icon.ps1` still writes only the levels 0, 5, 10, 15: a new picture made with it has 4 levels). The token format is described in `tools/compress_icons.cpp` and read by `drawIcon()`.
-- Progress arc (AUTO extraction, branch ui-arc): follows In - Out against target + loss + the wait (`showWaterSent(net, waitSeconds)`, called by `CoffeeMachine::showExtraction` (pre-infusion, wait and RUNNING only, then the settled water; a switch to MANUAL clears it; the flush (its time) and the warm up (its water) use it too through `showArcProgress()`, asked by the user 2026-12-05, and after a flush over a result the ring of the extraction comes back) with
+- Progress arc (AUTO extraction, branch ui-arc): follows In - Out against target + loss + the wait (`showWaterSent(net, waitSeconds)`, called by `CoffeeMachine::showExtraction` (pre-infusion, wait and RUNNING only; a switch to MANUAL clears it; the flush (its time) and the warm up (its water) use it too through `showArcProgress()`, asked by the user 2026-12-05) with
   `ExtractionController::waitElapsedSeconds()`; user choices 2026-11-24: it must move from the start, not with the cup volume, and it must NOT stop during
   the wait of the pre-infusion: the wait counts as water at `ARC_WAIT_ML_PER_S`). `test_arc_progress` checks it. A ring of `ARC_SEGMENTS` along the edge, drawn by `ScreenController::stepArc()`
   (12 segments per `update()`), `drawArcSegments()` / `eraseArc()` in `DisplayArc.cpp`. The zones of the fields are erased by `eraseZone()`,
@@ -132,8 +132,8 @@ CJMCU-111 encoder, MAX31865 + PT100, PID heater, pump and 3-way valve relays, tw
   user) the ring is 8 px thick (inner edge at 112; 80 % of the brightness of the icons, `ARC_BRIGHTNESS_PERCENT`) and EVERYTHING else but the welcome
   picture is reduced to 88 % (fonts, icons, every position of `Layout.h`): the content stays within 100 of the middle, 12 px of room (it was 2).
   The fonts were regenerated with `generate_fonts.py` from a Poppins-Bold.ttf that gives the same glyphs as the previous `Fonts.h`. `test_arc` checks the geometry.
-  Interrupted (asked by the user 2026-12-05): an extraction, flush or warm up stopped before its own end erases the arc at once
-  (`ExtractionController::completed()`, `ScreenController::clearArc()`); an interrupted flush does not bring back the arc of the result.
+  End (asked by the user 2026-12-05): the arc is erased as soon as an extraction, flush or warm up ends, reached or interrupted
+  (`ScreenController::clearArc()`): the result is shown without it, also after a flush over it.
 - A flush that becomes a warm up (asked by the user 2026-12-05): the water of the flush is counted without being shown and is part of the
   warm up volume (`carriedMl_`), its time is part of the duration, and the arc goes on from where the flush had it (`carriedArc_`, no restart, no jump back).
 

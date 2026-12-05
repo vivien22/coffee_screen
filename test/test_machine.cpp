@@ -410,14 +410,16 @@ static void water(){
   m.handleStartButton(); t0=t; for(int i=0;i<30;i++){ t+=100; m.flow_.in=(t-t0)*0.003f; m.update(); }
   CHECK(m.screen_.arcTarget_>0);
   m.handleStartButton(); for(int i=0;i<30;i++){ t+=100; m.update(); } CHECK(m.resultShown_ && m.screen_.arcTarget_==0);   // interrupted: no arc
-  // an extraction that reaches its target keeps its arc with the result
+  // an extraction that reaches its target: its arc goes at once, the result stays without it (also once the last water is counted)
   m.handleStartButton(); t0=t; for(int i=0;i<900 && m.extraction_.isActive();i++){ t+=100; m.flow_.in=(t-t0)*0.003f; m.update(); }
-  for(int i=0;i<30;i++){ t+=100; m.update(); } CHECK(m.extraction_.completed() && m.resultShown_);
-  const uint8_t arcOfResult=m.screen_.arcTarget_; CHECK(arcOfResult>0);
-  m.handlePush(PUSH_SHORT); CHECK(m.screen_.arcTarget_==0); for(int i=0;i<40 && m.extraction_.isActive();i++){ t+=100; m.update(); }
+  t+=100; m.update(); CHECK(m.extraction_.completed() && m.resultShown_ && m.screen_.arcTarget_==0);
+  for(int i=0;i<30;i++){ t+=100; m.flow_.in=m.flow_.in+0.05f; m.update(); } CHECK(m.resultShown_ && m.screen_.arcTarget_==0);
+  // a flush over that result: its own arc, none afterwards
+  m.handlePush(PUSH_SHORT); for(int i=0;i<15;i++){ t+=100; m.update(); } CHECK(m.screen_.arcTarget_>0);
+  for(int i=0;i<40 && m.extraction_.isActive();i++){ t+=100; m.update(); } t+=100; m.update();
   CHECK(m.resultShown_ && m.screen_.volumeShown_==m.extraction_.volumeMl() && m.screen_.durationShown_==m.extraction_.durationSeconds());
-  CHECK(m.screen_.arcTarget_==arcOfResult);                                        // the arc of the extraction is back
-  // an interrupted flush: no arc, neither its own nor the one of the result
+  CHECK(m.screen_.arcTarget_==0);
+  // an interrupted flush: no arc either
   m.handlePush(PUSH_SHORT); for(int i=0;i<15;i++){ t+=100; m.update(); } CHECK(m.screen_.arcTarget_>0);
   m.handleStartButton(); t+=100; m.update(); CHECK(!m.extraction_.isActive() && m.screen_.arcTarget_==0 && m.resultShown_);
   // the start button stops a warm up, it does not start an extraction

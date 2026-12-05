@@ -256,7 +256,6 @@ void ScreenController::showWaterSent(float netMl, float waitSeconds) {
 }
 
 void ScreenController::startFlushArc() {
-  arcKept_ = arcTarget_;
   arcTarget_ = 0;
 }
 
