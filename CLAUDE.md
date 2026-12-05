@@ -186,8 +186,8 @@ CJMCU-111 encoder, MAX31865 + PT100, PID heater, pump and 3-way valve relays, tw
   0 s come back. Same in AUTO and MANUAL; a change of mode resets it.
 - MANUAL: the volume at rest is 0 (it is not a target).
 - CAL comes right after the volume in the double push cycle; validating a weight goes back to the volume.
-- Errors: no water makes the drop blink every 600 ms until a push of the start button (the only way to clear it); a probe fault (3 readings in a row,
-  `SENSOR_FAULT_TOLERANCE`) shows a white, larger "ERR" in place of the temperature (heater off).
+- Errors: no water makes the drop blink every 600 ms until a push of the start button (the only way to clear it); a probe fault (ONE faulty reading, latched until the
+  reboot, asked by the user 2026-12-05; it was 3 in a row before) shows a white, larger "ERR" in place of the temperature (heater off).
 - Relay problems (2026-11-21) are SOLVED and were a POWER SUPPLY issue, not a firmware bug: the screen + backlight on the 5 V of the Nano
   (USB) left the SSR inputs at 3.4 V (turn-on threshold about 3-3.5 V); with a dedicated 5 V supply for the screen, the sensors and the
   MAX31865 everything works (details in `docs/DOCUMENTATION.md`, Hardware). Do not look for a firmware cause for a relay that does not

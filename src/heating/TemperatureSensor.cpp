@@ -73,7 +73,7 @@ static uint8_t baseConfig() {
 TemperatureSensor::TemperatureSensor(uint8_t csPin) :
   csPin_(csPin),
   valid_(false),
-  badReadings_(0),
+  failed_(false),
   filterInitialized_(false),
   filtered_(0.0),
   lastFilterAt_(0),
@@ -115,7 +115,7 @@ void TemperatureSensor::sample(uint32_t now) {
   if (rtdRegister & 0x01) {   // fault flag
     const uint8_t fault = readRegister8(csPin_, REG_FAULT_STATUS);
     writeRegister(csPin_, REG_CONFIG, baseConfig() | CONFIG_FAULT_CLEAR);
-    countBadReading();
+    fail();
     faultBits_ |= fault;
     if (faults_ < 0xFFFF) {
       faults_++;
@@ -130,7 +130,7 @@ void TemperatureSensor::sample(uint32_t now) {
   const float raw = (RTD_C2 * x + RTD_C1) * x + RTD_C0;
 
   if (raw <= VALID_TEMPERATURE_MIN || raw > VALID_TEMPERATURE_MAX) {
-    countBadReading();
+    fail();
     if (outOfRange_ < 0xFFFF) {
       outOfRange_++;
     }
@@ -146,9 +146,8 @@ void TemperatureSensor::sample(uint32_t now) {
     maxTenths_ = tenths;
   }
 
-  badReadings_ = 0;
   filtered_ = filter(raw, now);
-  valid_ = true;
+  valid_ = !failed_;
 }
 
 // The automatic fault detection of the MAX31865: it checks the voltages of the inputs (open or shorted probe, wrong wiring). The
@@ -184,16 +183,11 @@ void TemperatureSensor::takeDiagnosis(char *text, size_t size) {
   faultBits_ = 0;
 }
 
-// A faulty reading: the sensor is declared invalid only after SENSOR_FAULT_TOLERANCE of them in a row, so that a
-// stray reading does not switch the heater off and flash "ERR" on the screen. Until then the last good
-// temperature stays valid.
-void TemperatureSensor::countBadReading() {
-  if (badReadings_ < SENSOR_FAULT_TOLERANCE) {
-    badReadings_++;
-  }
-  if (badReadings_ >= SENSOR_FAULT_TOLERANCE) {
-    valid_ = false;
-  }
+// A faulty reading, even a single one: the temperature is not to be trusted any more, until the next reboot (asked by the user
+// 2026-12-05). The sensor is still read, for the diagnosis of the command p.
+void TemperatureSensor::fail() {
+  failed_ = true;
+  valid_ = false;
 }
 
 // First-order low-pass filter, time constant TEMP_FILTER_TIME_CONSTANT.
