@@ -53,14 +53,15 @@ int main(){
   // ---- a flush that becomes a warm up: its water is counted (not shown) and goes on, so does its progress
   { FlowSensor f; ExtractionController e(4,16,f); e.begin(); e.setLossMl(50); t=0; e.startFlush(0,5);
     for(t=0;t<=1000;t+=50){ f.vol=t/1000.0f*5; e.update(t,40); }
-    CHECK(e.volumeMl()==0);                                    // nothing shown during the flush
+    CHECK(e.volumeMl()==0 && e.durationSeconds()==0);                                    // nothing shown during the flush
     const float before=e.onDemandProgress(t=1000); e.startWarm(t,60);
-    CHECK(e.isWarming() && PUMP==1 && e.volumeMl()==5 && e.onDemandProgress(t)>=before-0.001f && e.onDemandProgress(t)<=before+0.001f);
+    CHECK(e.isWarming() && PUMP==1 && e.volumeMl()==5 && e.durationSeconds()==1 && e.onDemandProgress(t)>=before-0.001f && e.onDemandProgress(t)<=before+0.001f);
     float last=before; bool back=false;
     for(t=1050;t<60000;t+=50){ f.vol=(t-1000)/1000.0f*5; e.update(t,40); if(!e.isActive()) break;   // the counters restarted
       const float p=e.onDemandProgress(t); if(p<last-0.001f) back=true; last=p; }
     CHECK(!back && last>0.97f && e.completed());
-    CHECK(e.volumeMl()>=59 && e.volumeMl()<=60 && t>=12000 && t<=12200); }   // 60 ml in all: 5 of the flush, 55 after it
+    CHECK(e.volumeMl()>=59 && e.volumeMl()<=60 && t>=12000 && t<=12200);   // 60 ml in all: 5 of the flush, 55 after it
+    CHECK(e.durationSeconds()>=12 && e.durationSeconds()<=13); }
   // ---- the warm up without water: the no-water error, then nothing starts
   { FlowSensor f; ExtractionController e(4,16,f); e.begin(); t=0; e.startWarm(0,60);
     for(t=0;t<=NO_FLOW_TIMEOUT_MS+500;t+=250) e.update(t,40);

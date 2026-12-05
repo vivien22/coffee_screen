@@ -288,8 +288,8 @@ after a no-water error), and a push of either button stops them.
 - **Flush** (push): pump on, valve open for the flush time; the duration field counts down with the tag FLUSH. The
   values of the last extraction are kept and come back afterwards.
 - **Warm** (long or double push; the pump of the flush started by the push keeps running, the water of that flush is counted (without
-  being shown) and is part of the warm up volume, and the progress arc goes on from where it was; the duration counts from the
-  start of the warm up;
+  being shown) and is part of the warm up volume, and the progress arc goes on from where it was; the duration also counts from the
+  start of that flush;
   the tag WARM blinks after the duration): pump on, valve open until the warm up volume (In − Out, no loss removed) has entered, the pump
   stopping a little early as in an extraction. The screen follows the volume and the time as in AUTO; at the end the
   target volume and 0 s come back at once. The no-water safety applies. Not in the journal, nothing is learned from it, and CAL is withdrawn. It is refused

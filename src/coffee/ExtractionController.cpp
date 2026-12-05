@@ -212,7 +212,9 @@ void ExtractionController::startFlush(uint32_t now, uint16_t seconds) {
 // Counted like a MANUAL extraction (the water that goes in, no loss removed), ended by its volume (see update())
 void ExtractionController::startWarm(uint32_t pressTime, uint16_t ml) {
   float flushedMl = 0.0f, flushedPart = 0.0f;
-  if (isFlush()) {
+  const bool fromFlush = isFlush();
+  const uint32_t flushStartedAt = phaseStartedAt_;
+  if (fromFlush) {
     // read before the counters restart (beginExtraction_)
     flushedMl = max(volume_->waterLiveMl() - flushStartWaterMl_, 0.0f);
     flushedPart = onDemandProgress(millis());
@@ -224,6 +226,10 @@ void ExtractionController::startWarm(uint32_t pressTime, uint16_t ml) {
   carriedMl_ = flushedMl;
   carriedArc_ = flushedPart;
   volumeMl_ = (uint16_t)(carriedMl_ + 0.5f);
+  if (fromFlush) {
+    startedAt_ = flushStartedAt;   // the time of the flush is part of the duration too
+    durationSeconds_ = (uint16_t)((uint32_t)(millis() - startedAt_) / 1000UL);
+  }
   manual_ = true;
   warmMl_ = ml;
   enterPhase(EXTRACTION_WARMING, millis());
