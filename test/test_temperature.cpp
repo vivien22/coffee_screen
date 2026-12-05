@@ -57,9 +57,9 @@ int main(){
     rtdRegister=(uint16_t)((8000u<<1)|1); t+=SENSOR_PERIOD_MS; s.update(t);
     rtdRegister=0; t+=SENSOR_PERIOD_MS; s.update(t);
     char text[120]; s.takeDiagnosis(text,sizeof(text)); printf("%s\n",text);
-    CHECK(std::string(text)=="PROBE ok | 3 readings, 1 faults (bits 0x00), 1 out of range | 93.0 to 93.0 C | last rtd 0x0000");
+    CHECK(std::string(text)=="PROBE ok | config 0x00 test 0x00 | 3 readings, 1 faults (bits 0x00), 1 out of range | 93.0 to 93.0 C | last rtd 0x0000");
     s.takeDiagnosis(text,sizeof(text));
-    CHECK(std::string(text)=="PROBE ok | 0 readings, 0 faults (bits 0x00), 0 out of range | last rtd 0x0000");
+    CHECK(std::string(text)=="PROBE ok | config 0x00 test 0x00 | 0 readings, 0 faults (bits 0x00), 0 out of range | last rtd 0x0000");
   }
   printf(fails?"%d FAIL\n":"ALL OK\n",fails); return fails!=0;
 }

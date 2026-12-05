@@ -113,7 +113,7 @@ void CoffeeMachine::update() {
   }
   if (console_.perfAsked()) {
     consoleStart(flashQuiet());
-    char probe[120];
+    char probe[160];
     temperature_.takeDiagnosis(probe, sizeof(probe));   // after the line of the performance trace: the probe, then the restarts
     consolePrintln((const char *)probe);
     bootLogPrint();

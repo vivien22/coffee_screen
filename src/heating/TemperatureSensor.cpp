@@ -16,6 +16,9 @@ static const uint8_t CONFIG_BIAS         = 0x80;
 static const uint8_t CONFIG_AUTO_CONVERT = 0x40;   // continuous conversion
 static const uint8_t CONFIG_3WIRE        = 0x10;
 static const uint8_t CONFIG_FAULT_CLEAR  = 0x02;
+static const uint8_t CONFIG_FAULT_TEST   = 0x04;   // automatic fault detection cycle (D3:D2 = 01); both bits go back to 0 at its end
+static const uint8_t CONFIG_FAULT_CYCLE  = 0x0C;
+static const uint8_t CONFIG_FILTER_50HZ  = 0x01;   // rejects the 50 Hz of the mains (France), instead of 60 Hz
 
 // Temperature of a platinum RTD from its resistance: polynomial of degree 2 fitted on the
 // Callendar-Van Dusen equation between 0 and 200 degrees C (it replaces the exact formula and its
@@ -61,7 +64,7 @@ static uint16_t readRegister16(uint8_t csPin, uint8_t reg) {
 }
 
 static uint8_t baseConfig() {
-  return CONFIG_BIAS | CONFIG_AUTO_CONVERT | (RTD_THREE_WIRE ? CONFIG_3WIRE : 0);
+  return CONFIG_BIAS | CONFIG_AUTO_CONVERT | CONFIG_FILTER_50HZ | (RTD_THREE_WIRE ? CONFIG_3WIRE : 0);
 }
 
 // ------------------------------------------------------------
@@ -84,6 +87,8 @@ void TemperatureSensor::begin() {
   digitalWrite(csPin_, HIGH);
   SPI.begin();
 
+  // The filter must not change while the chip converts: first set without the conversion, then the conversion
+  writeRegister(csPin_, REG_CONFIG, (uint8_t)(baseConfig() & ~CONFIG_AUTO_CONVERT));
   writeRegister(csPin_, REG_CONFIG, baseConfig() | CONFIG_FAULT_CLEAR);
   delay(100);   // bias settling + first conversion (setup only)
   sample(millis());
@@ -146,9 +151,25 @@ void TemperatureSensor::sample(uint32_t now) {
   valid_ = true;
 }
 
+// The automatic fault detection of the MAX31865: it checks the voltages of the inputs (open or shorted probe, wrong wiring). The
+// conversion stops for it (a few ms); the next reading comes one conversion later.
+uint8_t TemperatureSensor::testInputs() {
+  const uint8_t config = baseConfig();
+  writeRegister(csPin_, REG_CONFIG, (uint8_t)((config & ~CONFIG_AUTO_CONVERT) | CONFIG_FAULT_TEST));
+  for (uint8_t i = 0; i < 10 && (readRegister8(csPin_, REG_CONFIG) & CONFIG_FAULT_CYCLE) != 0; i++) {
+    delay(1);   // the cycle lasts about 0.5 ms
+  }
+  const uint8_t fault = readRegister8(csPin_, REG_FAULT_STATUS);
+  writeRegister(csPin_, REG_CONFIG, config | CONFIG_FAULT_CLEAR);
+  return fault;
+}
+
 void TemperatureSensor::takeDiagnosis(char *text, size_t size) {
-  const int written = snprintf(text, size, "PROBE %s | %u readings, %u faults (bits 0x%02X), %u out of range", valid_ ? "ok" : "ERR",
-                               (unsigned)readings_, (unsigned)faults_, (unsigned)faultBits_, (unsigned)outOfRange_);
+  const uint8_t config = readRegister8(csPin_, REG_CONFIG);   // what the chip keeps, before the test changes it
+  const uint8_t test = testInputs();
+  const int written = snprintf(text, size, "PROBE %s | config 0x%02X test 0x%02X | %u readings, %u faults (bits 0x%02X), %u out of range",
+                               valid_ ? "ok" : "ERR", (unsigned)config, (unsigned)test, (unsigned)readings_, (unsigned)faults_,
+                               (unsigned)faultBits_, (unsigned)outOfRange_);
   if (written > 0 && (size_t)written < size) {
     char *more = text + written;
     const size_t left = size - written;

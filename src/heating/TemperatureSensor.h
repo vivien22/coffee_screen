@@ -27,7 +27,9 @@ class TemperatureSensor {
     double celsius() const { return filtered_; }
 
     // What the probe gave since the last call, for the command p of the serial console (drivers/SerialConsole.h), then starts again:
-    // "PROBE ok | 40 readings, 0 faults (bits 0x00), 0 out of range | 93.1 to 93.4 C | last rtd 0x2E4C"
+    // "PROBE ok | config 0xC1 test 0x00 | 40 readings, 0 faults (bits 0x00), 0 out of range | 93.1 to 93.4 C | last rtd 0x2E4C"
+    // config: the register read back (0xC1 expected: bias, conversion, 50 Hz; 0xD1 for 3 wires); test: the fault bits found by the
+    // fault detection of the chip, run there (0x00: the inputs are fine).
     // The fault bits are those of the MAX31865 (0x80 RTD high, 0x40 RTD low, 0x20 / 0x10 REFIN-, 0x08 RTDIN-, 0x04 over / under
     // voltage); "last rtd" is the raw register (0x0000 or 0xFFFF: the chip does not answer).
     void takeDiagnosis(char *text, size_t size);
@@ -35,6 +37,7 @@ class TemperatureSensor {
   private:
     void sample(uint32_t now);
     void countBadReading();
+    uint8_t testInputs();
     double filter(double raw, uint32_t now);
 
     uint8_t csPin_;
