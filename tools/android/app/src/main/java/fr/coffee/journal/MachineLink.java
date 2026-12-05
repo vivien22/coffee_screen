@@ -8,6 +8,7 @@ import android.hardware.usb.UsbManager;
 import com.hoho.android.usbserial.driver.UsbSerialDriver;
 import com.hoho.android.usbserial.driver.UsbSerialPort;
 import com.hoho.android.usbserial.driver.UsbSerialProber;
+import com.hoho.android.usbserial.util.SerialInputOutputManager;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -16,6 +17,9 @@ import java.util.regex.Pattern;
 /**
  * The serial line of the machine (115200 baud), open from Connect to Disconnect: sends one command line and returns the answer, up
  * to its last line. Its methods block: they are all called from the same background thread.
+ *
+ * The line is read all the time by a reader of the library (SerialInputOutputManager), as Serial USB Terminal does, never by a
+ * read with a time limit: with those reads the board restarted (2026-12-05), Serial USB Terminal read the same journal without it.
  */
 final class MachineLink {
 
@@ -27,9 +31,27 @@ final class MachineLink {
     private static final Pattern REPLY = Pattern.compile("(?m)^(OK|ERR) .*\\n");   // a change of one setting
 
     private final UsbSerialPort port;
+    private final SerialInputOutputManager reader;
+    private final StringBuilder received = new StringBuilder();   // what the reader got; guarded by itself
+    private volatile Exception readError;
 
     private MachineLink(UsbSerialPort port) {
         this.port = port;
+        reader = new SerialInputOutputManager(port, new SerialInputOutputManager.Listener() {
+            @Override
+            public void onNewData(byte[] data) {
+                // the machine sends plain ASCII: a piece never cuts a character in two
+                synchronized (received) {
+                    received.append(new String(data, StandardCharsets.US_ASCII));
+                }
+            }
+
+            @Override
+            public void onRunError(Exception e) {
+                readError = e;   // the device is gone (unplugged, restarted)
+            }
+        });
+        reader.start();
     }
 
     /** The Arduino plugged into the phone, or null. */
@@ -73,39 +95,45 @@ final class MachineLink {
         return new MachineLink(port);
     }
 
-    String exchange(String command) throws IOException {
+    String exchange(String command) throws IOException, InterruptedException {
         Pattern lastLine = command.startsWith("s ") ? REPLY : END;
-        byte[] buffer = new byte[4096];
 
         // what is left of an earlier answer is not part of this one
-        for (int i = 0; i < 20 && port.read(buffer, 50) > 0; i++) {
-            // dropped
+        synchronized (received) {
+            received.setLength(0);
         }
 
         port.write((command + "\n").getBytes(StandardCharsets.US_ASCII), 1000);
 
-        StringBuilder text = new StringBuilder();
         long start = System.currentTimeMillis();
         long last = start;
+        int length = 0;
         while (System.currentTimeMillis() - start < TOTAL_TIMEOUT_MS) {
-            int count = port.read(buffer, 200);
+            if (readError != null) {
+                throw new IOException(readError.getMessage());
+            }
+            Thread.sleep(20);
             long now = System.currentTimeMillis();
-            if (count > 0) {
-                // the machine sends plain ASCII: a piece never cuts a character in two
-                text.append(new String(buffer, 0, count, StandardCharsets.US_ASCII));
-                last = now;
-                // only the end is looked at: the journal comes in thousands of small pieces, reading must stay fast
-                if (lastLine.matcher(text.substring(Math.max(0, text.length() - 120))).find()) {
+            synchronized (received) {
+                if (received.length() != length) {
+                    length = received.length();
+                    last = now;
+                    // only the end is looked at: the journal is long, the check must stay fast
+                    if (lastLine.matcher(received.substring(Math.max(0, length - 120))).find()) {
+                        break;
+                    }
+                } else if (length > 0 && now - last > SILENCE_TIMEOUT_MS) {
                     break;
                 }
-            } else if (text.length() > 0 && now - last > SILENCE_TIMEOUT_MS) {
-                break;
             }
         }
-        return text.toString();
+        synchronized (received) {
+            return received.toString();
+        }
     }
 
     void close() {
+        reader.stop();
         try {
             port.close();   // also closes the connection
         } catch (IOException ignored) {
