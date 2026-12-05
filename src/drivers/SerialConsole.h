@@ -27,8 +27,9 @@ class SerialConsole {
     // Opens the serial line.
     void begin();
 
-    // Call on every loop pass: answers the commands received since the last pass.
-    void update(const Journal &journal);
+    // Call on every loop pass: answers the commands received since the last pass. idle: nothing runs (no pump), a long answer
+    // may then keep the loop away longer than the watchdog allows.
+    void update(const Journal &journal, bool idle = true);
 
     // True once after the letter d was received
     bool dimmerAsked() { const bool asked = dimmerAsked_; dimmerAsked_ = false; return asked; }

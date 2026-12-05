@@ -11,6 +11,8 @@
 #include "src/drivers/Perf.h"
 #include "TestSupport.h"
 
+extern unsigned long watchdogKicks;   // ArduinoStubs.cpp
+
 static JournalEntry entry(uint8_t reason, uint8_t phase, uint8_t pre, uint8_t duration, uint16_t in, uint16_t out, uint8_t loss,
                           uint8_t cup, uint8_t cal, uint8_t delay100, uint8_t t0, uint8_t t1) {
   JournalEntry e; memset(&e, 0, sizeof(e));
@@ -160,6 +162,18 @@ int main() {
     console.update(j);
     CHECK(Serial.out.find("CURVE #0 ") == std::string::npos && Serial.out.find("CURVE #1 ") == std::string::npos);
     CHECK(Serial.out.find("CURVE #21 500 ms 2 | in 7,9 | out 8,10\n") != std::string::npos);
+  }
+
+  // ---- the watchdog is fed while the journal is sent (a slow host must not reset the board), not while something runs
+  {
+    unsigned long before = watchdogKicks;
+    Serial.out.clear(); Serial.in = "j";
+    console.update(j);
+    CHECK(watchdogKicks - before > 10);        // at least once per entry
+    before = watchdogKicks;
+    Serial.out.clear(); Serial.in = "j";
+    console.update(j, false);                  // not idle
+    CHECK(watchdogKicks == before && Serial.out.find("END") != std::string::npos);
   }
 
   // ---- the command p: one line of the performance trace, then the maxima start again

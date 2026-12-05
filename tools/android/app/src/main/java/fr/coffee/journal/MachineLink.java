@@ -94,7 +94,8 @@ final class MachineLink {
                 // the machine sends plain ASCII: a piece never cuts a character in two
                 text.append(new String(buffer, 0, count, StandardCharsets.US_ASCII));
                 last = now;
-                if (lastLine.matcher(text).find()) {
+                // only the end is looked at: the journal comes in thousands of small pieces, reading must stay fast
+                if (lastLine.matcher(text.substring(Math.max(0, text.length() - 120))).find()) {
                     break;
                 }
             } else if (text.length() > 0 && now - last > SILENCE_TIMEOUT_MS) {

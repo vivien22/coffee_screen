@@ -66,7 +66,7 @@ void CoffeeMachine::begin() {
 //   3. temperature and heater (heater off during standby)
 //   4. what the screen shows, then the drawing of what changed
 void CoffeeMachine::update() {
-  console_.update(journal_.journal());   // answers a command of the serial line (reads only; not counted in the pass: see Perf.h)
+  console_.update(journal_.journal(), flashQuiet());   // answers a command of the serial line (reads only; not counted in the pass: see Perf.h)
   if (const char *line = console_.takeSettingsLine()) {
     handleSettingsLine(line);
   }
