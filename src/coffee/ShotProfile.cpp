@@ -12,7 +12,7 @@ static bool isWait(const ProfilePhase &phase) {
   return phase.kind == PROFILE_KIND_PREINFUSION && !phase.pumpRuns();
 }
 
-ShotProfile makeAutoProfile(uint16_t preinfusionMl, uint16_t waitSeconds, float flowLimitMlPerS) {
+ShotProfile makeAutoProfile(uint16_t preinfusionMl, uint16_t waitSeconds, float flowLimitMlPerS, uint8_t preinfusionPump) {
   const ShotProfile &source = PROFILE_CURRENT_AUTO;
 
   ShotProfile profile = source;
@@ -33,6 +33,10 @@ ShotProfile makeAutoProfile(uint16_t preinfusionMl, uint16_t waitSeconds, float 
       ProfileTarget *pumped = phase.find(PROFILE_TARGET_PUMPED);
       if (pumped) {
         pumped->value = (float)preinfusionMl;
+      }
+      if (preinfusionPump > 0) {   // the level chosen on the phone
+        phase.pump.mode = PROFILE_PUMP_LEVEL;
+        phase.pump.level = preinfusionPump;
       }
     }
     if (isWait(phase)) {

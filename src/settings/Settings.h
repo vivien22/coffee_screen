@@ -19,7 +19,19 @@ struct Settings {
   int16_t steamingTemperature;   // degrees C (SteamingTemp: the setpoint of the steaming mode)
   int16_t flowLimit;             // tenths of ml/s, the flow limit of the main extraction, 0 = off (see coffee/FlowLimit.h)
   int16_t warm;                  // ml, water of the warm up of the cup (long push of the select button)
+
+  // Not on the screen of the machine: changed from the phone (settings/RemoteSettings.h), stored apart (saveRemote())
+  int16_t tempOffset;            // degrees C, the probe reads this much above the water at the grouphead (TEMPERATURE_OFFSET)
+  int16_t standbyMinutes;        // 0 = no standby
+  int16_t steamTimeoutMinutes;   // 0 = the steaming mode is never left by itself
+  int16_t preinfusionPump;       // % of the dimmer during the pre-infusion, 0 = the level of the profile
 };
+
+// Where the settings of the phone are in the EEPROM: after the journal and its curves, in what was free (tools/journal_clear.cpp
+// erases up to here only). A signature, the four values and a checksum: without both (never written: the content of such an area is
+// not known) the four values are the defaults.
+static const int SETTINGS_REMOTE_ADDRESS = 8100;
+static const int SETTINGS_REMOTE_SIZE = 6;
 
 class SettingsStore {
   public:
@@ -32,6 +44,9 @@ class SettingsStore {
 
     // The delay (seconds of flow) by which the pump stops before the target, learned by the machine (STOP_DELAY_* in
     // Config.h). Not a setting of the user: it has its own place, after the loss. A blank EEPROM gives the default.
+    // The settings of the phone (the last four of Settings; load() reads them too). One block operation when they changed.
+    void saveRemote(const Settings &settings) const;
+
     float loadStopDelay() const;
     void saveStopDelay(float seconds) const;
 };

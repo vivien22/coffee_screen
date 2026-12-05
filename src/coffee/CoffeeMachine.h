@@ -71,6 +71,7 @@ class CoffeeMachine {
     void saveSettings();       // the settings are to be saved (written SETTINGS_SAVE_DELAY_MS after the last change) and the setpoint is applied
     void saveSettingsNow();    // the same, written at once (before an extraction starts)
     void applySetpoint();      // the temperature setpoint of the mode to the heater
+    void handleSettingsLine(const char *line);   // the command s of the serial console: list, or change one setting
     void writeFlash(uint32_t now);   // the writes to the data flash that are due, one block operation at most per pass, never during an extraction
     bool flashQuiet() const;   // nothing that a block operation of the flash could delay is going on
     void wakeUp();             // end of the standby: the heater works again, the real screen comes back

@@ -86,6 +86,9 @@ class ExtractionController {
     // every pass by the target volume given to update(). Ignored if an extraction is in progress, or the profile has no phase.
     void startProfile(uint32_t pressTime, const ShotProfile &profile);
 
+    // Level (%) of the pump during the pre-infusion of the next AUTO extractions, 0 = the level of the profile
+    void setPreinfusionPump(uint8_t level) { preinfusionPump_ = level; }
+
     // An AUTO extraction that is pumping (PREINFUSION or RUNNING) becomes a MANUAL one at once (the long push of the start button): the
     // pump keeps running, the water counted so far and the duration (from the push) are kept, the next push stops it.
     // Returns false (nothing changed) in any other state.
@@ -284,6 +287,7 @@ class ExtractionController {
     FlowLimit flowLimit_;       // the level of the pump while the limit applies (RUNNING)
     float flowLimitMlPerS_ = 0.0f;   // the setting; put in the profile at start()
     uint8_t pumpLevel_ = 0;     // the level of the pump (%), see pumpLevel()
+    uint8_t preinfusionPump_ = 0;   // see setPreinfusionPump()
 
     bool settled_;              // the water after the stop is measured (given once by takeSettled())
 };

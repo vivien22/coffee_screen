@@ -26,10 +26,41 @@ static const int ADDR_FLOW_LIMIT       = ADDR_STEAMING_TEMP + (int)sizeof(int16_
 static const int SETTINGS_SIZE         = ADDR_FLOW_LIMIT + (int)sizeof(int16_t);      // 22 bytes, all in the first 1 KB block of the data flash
 static_assert(SETTINGS_SIZE == 22, "the settings area is 0..21: the journal starts at 24 (settings/Journal.h)");
 
+// The settings of the phone: [signature][offset][standby][steaming timeout][pre-infusion pump][checksum]
+static const uint8_t REMOTE_MAGIC = 0x5E;
+
+static uint8_t remoteChecksum(const uint8_t *image) {
+  uint8_t sum = 0;
+  for (int i = 0; i < SETTINGS_REMOTE_SIZE - 1; i++) {
+    sum = (uint8_t)(sum + image[i]);
+  }
+  return (uint8_t)~sum;
+}
+
+// A value out of its limits = the default
+static int16_t within(int value, int minimum, int maximum, int standard) {
+  return (int16_t)((value >= minimum && value <= maximum) ? value : standard);
+}
+
+static void loadRemote(Settings &settings) {
+  uint8_t image[SETTINGS_REMOTE_SIZE];
+  for (int i = 0; i < SETTINGS_REMOTE_SIZE; i++) {
+    image[i] = EEPROM.read(SETTINGS_REMOTE_ADDRESS + i);
+  }
+  const bool written = image[0] == REMOTE_MAGIC && image[SETTINGS_REMOTE_SIZE - 1] == remoteChecksum(image);
+
+  settings.tempOffset = within(written ? image[1] : -1, 0, TEMPERATURE_OFFSET_MAX, TEMPERATURE_OFFSET);
+  settings.standbyMinutes = within(written ? image[2] : -1, 0, STANDBY_MINUTES_MAX, STANDBY_MINUTES);
+  settings.steamTimeoutMinutes = within(written ? image[3] : -1, 0, STEAM_TIMEOUT_MINUTES_MAX, STEAM_TIMEOUT_MINUTES);
+  settings.preinfusionPump = within(written ? image[4] : -1, PREINFUSION_PUMP_MIN, PUMP_LEVEL_FULL, 0);
+}
+
 // Reads the settings. A blank or unknown EEPROM gives the defaults (and writes them); a stored value out of its
 // limits is brought back to the nearest limit.
 Settings SettingsStore::load() const {
   Settings settings;
+
+  loadRemote(settings);
 
   if (EEPROM.read(ADDR_MAGIC) == SETTINGS_MAGIC) {
     // Saved values, clamped to their valid range
@@ -99,6 +130,15 @@ void SettingsStore::save(const Settings &settings) const {
   memcpy(image + ADDR_FLOW_LIMIT, &settings.flowLimit, sizeof(int16_t));
 
   flashWrite(0, image, SETTINGS_SIZE);
+}
+
+void SettingsStore::saveRemote(const Settings &settings) const {
+  uint8_t image[SETTINGS_REMOTE_SIZE] = {
+    REMOTE_MAGIC, (uint8_t)settings.tempOffset, (uint8_t)settings.standbyMinutes, (uint8_t)settings.steamTimeoutMinutes,
+    (uint8_t)settings.preinfusionPump, 0
+  };
+  image[SETTINGS_REMOTE_SIZE - 1] = remoteChecksum(image);
+  flashWrite(SETTINGS_REMOTE_ADDRESS, image, SETTINGS_REMOTE_SIZE);
 }
 
 float SettingsStore::loadStopDelay() const {

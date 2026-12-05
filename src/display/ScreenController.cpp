@@ -302,6 +302,13 @@ void ScreenController::toggleMode() {
   }
 }
 
+void ScreenController::applySettings(const Settings &settings) {
+  selectVolume();
+  editor_.replace(settings);
+  temperatureKey_ = -1;   // the offset may have changed: the temperature is displayed again at once
+  showReady();
+}
+
 // The cup weight entered in CAL is validated (see ParameterEditor::applyCalibration()). Returns the loss.
 float ScreenController::applyCalibration(float netMl) {
   if (editor_.applyCalibration(netMl)) {

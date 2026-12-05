@@ -3,6 +3,8 @@
 #include "CoffeeMachine.h"
 #include "../Config.h"
 #include "../Debug.h"
+#include "../settings/RemoteSettings.h"
+#include <string.h>
 
 // screen_ is set up by begin(): its members are not given a value by the constructor
 // cppcheck-suppress uninitMemberVar
@@ -34,12 +36,12 @@ void CoffeeMachine::begin() {
   temperature_.begin();
   flow_.begin();
 
-  heater_.setSetpoint(settings.temperature + TEMPERATURE_OFFSET);
+  heater_.setSetpoint(settings.temperature + settings.tempOffset);
   extraction_.setLossMl(settings.loss);
   extraction_.setStopDelaySeconds(store_.loadStopDelay());
 
   if (temperature_.isValid()) {
-    screen_.showLiveTemperature(millis(), temperature_.celsius() - TEMPERATURE_OFFSET);
+    screen_.showLiveTemperature(millis(), temperature_.celsius() - screen_.settings().tempOffset);
   } else {
     screen_.showTemperatureError();
   }
@@ -65,6 +67,9 @@ void CoffeeMachine::begin() {
 //   4. what the screen shows, then the drawing of what changed
 void CoffeeMachine::update() {
   console_.update(journal_.journal());   // answers a command of the serial line (reads only; not counted in the pass: see Perf.h)
+  if (const char *line = console_.takeSettingsLine()) {
+    handleSettingsLine(line);
+  }
 
   PerfScope pass(PERF_LOOP);   // the time of this pass, until the end of update()
 
@@ -97,26 +102,24 @@ void CoffeeMachine::update() {
   if (console_.dimmerAsked()) {
     dimmer_.printStatus(now);   // the command d of the serial console
   }
-#if STEAM_TIMEOUT_MINUTES > 0
-  if (steaming_ && (uint32_t)(now - lastActivityAt_) >= STEAM_TIMEOUT_MINUTES * 60000UL) {
+  const uint32_t steamTimeout = (uint32_t)screen_.settings().steamTimeoutMinutes * 60000UL;
+  if (steaming_ && steamTimeout > 0 && (uint32_t)(now - lastActivityAt_) >= steamTimeout) {
     leaveSteaming();   // forgotten: back to the brewing, through the cooldown as when the switch is opened
   }
-#endif
   writeFlash(now);   // the settings, the journal, the stop delay and the curves that wait for a quiet moment
 
   // ----- 3. Temperature, standby and heater -----
   temperature_.update(now);
 
-#if STANDBY_MINUTES > 0
+  const uint32_t standbyAfter = (uint32_t)screen_.settings().standbyMinutes * 60000UL;
   // An extraction counts as activity (the user actions are counted where they are polled).
   if (extraction_.isActive()) {
     lastActivityAt_ = now;
     wakeUp();
-  } else if (!standby_ && (uint32_t)(now - lastActivityAt_) >= STANDBY_MINUTES * 60000UL) {
+  } else if (!standby_ && standbyAfter > 0 && (uint32_t)(now - lastActivityAt_) >= standbyAfter) {
     standby_ = true;
     screen_.enterStandby();   // the welcome picture replaces the screen
   }
-#endif
 
   const bool heating = !standby_ && temperature_.isValid();   // standby: the heater is off (same as a probe error)
   heater_.update(now,
@@ -131,7 +134,7 @@ void CoffeeMachine::update() {
   enterSteamingWhenFree(now);   // here: what ended in this pass has been shown and journalled
 
   if (temperature_.isValid()) {
-    screen_.showLiveTemperature(now, temperature_.celsius() - TEMPERATURE_OFFSET);
+    screen_.showLiveTemperature(now, temperature_.celsius() - screen_.settings().tempOffset);
   } else {
     screen_.showTemperatureError();   // the heater is off (see HeaterController)
   }
@@ -270,7 +273,7 @@ void CoffeeMachine::captureJournal() {
   entry.loss = (uint8_t)constrain(extraction_.loss() + 0.5f, 0.0f, 255.0f);
   entry.cup = (uint8_t)extraction_.volumeMl();
   entry.delay100 = (uint8_t)(extraction_.stopDelaySeconds() * 100.0f + 0.5f);
-  entry.tempEnd = (uint8_t)(int)(temperature_.celsius() - TEMPERATURE_OFFSET);
+  entry.tempEnd = (uint8_t)(int)(temperature_.celsius() - screen_.settings().tempOffset);
   journal_.capture(entry);
 }
 
@@ -621,7 +624,7 @@ void CoffeeMachine::updateCooldown(uint32_t now) {
     return;
   }
   lastActivityAt_ = now;
-  const float setpoint = screen_.settings().temperature + TEMPERATURE_OFFSET;
+  const float setpoint = screen_.settings().temperature + screen_.settings().tempOffset;
   cooldown_.update(now, flow_.getVolumeIn(), temperature_.isValid(), temperature_.celsius(), setpoint);
 
   // The valve stays open for the whole cooldown but its last step (closed, the pump on), the pump follows the pulses; both off at the end
@@ -714,11 +717,12 @@ void CoffeeMachine::startExtraction(uint32_t pressTime) {
   calibrationOffered_ = false;   // the previous extraction can no longer be used to calibrate
   screen_.withdrawCalibration();
   extraction_.setFlowLimit(settings.flowLimit / 10.0f);
+  extraction_.setPreinfusionPump((uint8_t)settings.preinfusionPump);
   extraction_.start(pressTime, settings.preinfusion, settings.preinfusionWait);
   screen_.showExtractionStarted();
   // The journal gets this extraction when its values are final
   if (extraction_.isActive()) {
-    journal_.start(pressTime, (uint8_t)(int)(temperature_.celsius() - TEMPERATURE_OFFSET));
+    journal_.start(pressTime, (uint8_t)(int)(temperature_.celsius() - screen_.settings().tempOffset));
   } else {
     journal_.forget();
   }
@@ -812,6 +816,49 @@ void CoffeeMachine::selectNextParameter() {
   screen_.selectNextParameter();
 }
 
+// The command s of the serial console (settings/RemoteSettings.h). The list can always be read. A change is refused while
+// something runs (extraction, flush, warm up, steaming, cooldown): it is applied and WRITTEN at once, so that "OK" means saved
+// (the phone may be unplugged right after, and it is the only power of the board when the machine is off).
+void CoffeeMachine::handleSettingsLine(const char *line) {
+  char text[32];
+  strncpy(text, line, sizeof(text) - 1);
+  text[sizeof(text) - 1] = '\0';
+  const char *name = strtok(text, " ");
+  if (!name) {
+    printRemoteSettings(screen_.settings());
+    return;
+  }
+  const char *value = strtok(0, " ");
+  if ((line[0] != ' ') || !value || strtok(0, " ")) {
+    Serial.println("ERR syntax: s <name> <value>");
+    return;
+  }
+  if (steaming_ || cooldown_.active() || extraction_.isActive() || wasExtracting_ || extraction_.settlePending()) {
+    Serial.println("ERR busy");
+    return;
+  }
+
+  Settings settings = screen_.settings();
+  switch (setRemoteSetting(settings, name, value)) {
+    case REMOTE_UNKNOWN_NAME:  Serial.println("ERR unknown name");  return;
+    case REMOTE_BAD_VALUE:     Serial.println("ERR bad value");     return;
+    case REMOTE_OUT_OF_RANGE:  Serial.println("ERR out of range");  return;
+    default:                   break;
+  }
+
+  if (journal_.writePending()) {
+    journal_.write();   // the entry first: it was made with the old values
+  }
+  settingsMode_ = false;       // what was being set on the machine is kept (it is in settings), the volume is selected
+  screen_.withdrawCalibration();   // its estimate was made with the old values
+  resultShown_ = false;
+  screen_.applySettings(settings);
+  extraction_.setLossMl(settings.loss);
+  saveSettingsNow();           // applies the setpoint (and its offset) too
+  store_.saveRemote(screen_.settings());
+  printRemoteSetting(screen_.settings(), name);
+}
+
 // The settings are validated: the temperature is applied to the heater at once, and they are to be written to the EEPROM once the
 // user has stopped changing things for SETTINGS_SAVE_DELAY_MS (writeFlash()): a block of the data flash is erased and programmed for
 // each write, and the loop waits for it. What is being edited afterwards is not saved with them: the values are copied here.
@@ -831,6 +878,6 @@ void CoffeeMachine::saveSettingsNow() {
 
 void CoffeeMachine::applySetpoint() {
   const Settings &settings = screen_.settings();
-  heater_.setSetpoint((steaming_ ? settings.steamingTemperature : settings.temperature) + TEMPERATURE_OFFSET);
+  heater_.setSetpoint((steaming_ ? settings.steamingTemperature : settings.temperature) + settings.tempOffset);
   heater_.setFullPowerBelow(steaming_ ? STEAM_FULL_POWER_BELOW : 0.0);
 }

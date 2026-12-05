@@ -120,6 +120,12 @@
 // water at the grouphead: the heater regulates the probe at setpoint + TEMPERATURE_OFFSET and the screen shows
 // probe - TEMPERATURE_OFFSET (degrees C). Set it to 0 if your probe reads the same as the water at the grouphead.
 #define TEMPERATURE_OFFSET   5
+// The offset, the standby, the steaming timeout and the level of the pump in the pre-infusion can be changed from the phone
+// (settings/RemoteSettings.h): TEMPERATURE_OFFSET, STANDBY_MINUTES and STEAM_TIMEOUT_MINUTES are then only the defaults.
+#define TEMPERATURE_OFFSET_MAX     15
+#define STANDBY_MINUTES_MAX        240   // 0 = no standby
+#define STEAM_TIMEOUT_MINUTES_MAX  60    // 0 = never
+#define PREINFUSION_PUMP_MIN       25    // %, the lowest level (0 = the level of the profile): as FLOW_LIMIT_MIN_LEVEL
 
 // Standby: after STANDBY_MINUTES without any action (encoder turn or push, extraction) the heater is switched
 // off and the welcome picture replaces the screen (nothing changes on the screen if WELCOME_MS is 0). Any action wakes

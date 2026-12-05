@@ -60,6 +60,30 @@ int main() {
   console.update(j);
   CHECK(Serial.out.empty() && Serial.in.empty());      // other characters are read and ignored
 
+  // ---- the command s is a line: nothing until its newline, which may come later; its letters are not commands
+  CHECK(console.takeSettingsLine() == nullptr);
+  Serial.in = "s prepu";
+  console.update(j);
+  CHECK(console.takeSettingsLine() == nullptr && Serial.out.empty());
+  Serial.in = "mp 60\r\n";
+  console.update(j);
+  {
+    const char *line = console.takeSettingsLine();
+    CHECK(line != nullptr && std::string(line) == " prepump 60");
+  }
+  CHECK(console.takeSettingsLine() == nullptr && Serial.out.empty());   // given once
+  console.update(j);   // the \n left of \r\n
+  Serial.in = "s\n";
+  console.update(j);
+  {
+    const char *line = console.takeSettingsLine();
+    CHECK(line != nullptr && std::string(line).empty());
+  }
+  Serial.in = "s" + std::string(60, 'x') + "\n";   // far too long: dropped
+  console.update(j);
+  CHECK(console.takeSettingsLine() == nullptr);
+  Serial.in.clear(); Serial.out.clear();
+
   // an empty journal
   Serial.in = "j";
   console.update(j);

@@ -1,0 +1,86 @@
+// The settings of the phone (settings/RemoteSettings.cpp): the list, a change within and outside the limits, and the four that are
+// stored apart (SettingsStore::saveRemote), which a blank EEPROM leaves at their defaults.
+#include <cstdio>
+#include <cstring>
+#include <string>
+#include "EEPROM.h"
+#include "src/settings/RemoteSettings.h"
+#include "src/coffee/ShotProfile.h"
+#include "src/Config.h"
+#include "TestSupport.h"
+
+static bool has(const char *line) { return Serial.out.find(std::string(line) + "\n") != std::string::npos; }
+
+int main() {
+  memset(EEPROM.mem, 0xFF, sizeof(EEPROM.mem));
+  SettingsStore store;
+  Settings s = store.load();   // blank: the defaults
+  CHECK(s.tempOffset == TEMPERATURE_OFFSET && s.standbyMinutes == STANDBY_MINUTES);
+  CHECK(s.steamTimeoutMinutes == STEAM_TIMEOUT_MINUTES && s.preinfusionPump == 0);
+
+  // the list
+  Serial.out.clear();
+  printRemoteSettings(s);
+  CHECK(Serial.out.find("SETTINGS\n") == 0 && has("END"));
+  CHECK(has("SET temp 93 0 150 93 0"));
+  CHECK(has("SET offset 5 0 15 5 0"));
+  CHECK(has("SET prepump 0 0 100 0 25"));
+  CHECK(has("SET flowlimit 0.0 0.0 8.0 0.0 0.5"));
+
+  // changes
+  CHECK(setRemoteSetting(s, "temp", "95") == REMOTE_OK && s.temperature == 95);
+  CHECK(setRemoteSetting(s, "loss", "45.5") == REMOTE_OK && s.loss > 45.45f && s.loss < 45.55f);
+  CHECK(setRemoteSetting(s, "loss", "40,2") == REMOTE_OK && s.loss > 40.15f && s.loss < 40.25f);
+  CHECK(setRemoteSetting(s, "loss", "50") == REMOTE_OK && s.loss == 50.0f);
+  CHECK(setRemoteSetting(s, "flowlimit", "2.5") == REMOTE_OK && s.flowLimit == 25);
+  CHECK(setRemoteSetting(s, "flowlimit", "0") == REMOTE_OK && s.flowLimit == 0);
+  CHECK(setRemoteSetting(s, "offset", "7.0") == REMOTE_OK && s.tempOffset == 7);
+  CHECK(setRemoteSetting(s, "prepump", "60") == REMOTE_OK && s.preinfusionPump == 60);
+  CHECK(setRemoteSetting(s, "standby", "0") == REMOTE_OK && s.standbyMinutes == 0);
+  CHECK(setRemoteSetting(s, "steamtimeout", "12") == REMOTE_OK && s.steamTimeoutMinutes == 12);
+
+  // refused: nothing changes
+  CHECK(setRemoteSetting(s, "temp", "400") == REMOTE_OUT_OF_RANGE && s.temperature == 95);
+  CHECK(setRemoteSetting(s, "temp", "93.5") == REMOTE_BAD_VALUE && s.temperature == 95);
+  CHECK(setRemoteSetting(s, "temp", "-1") == REMOTE_BAD_VALUE);
+  CHECK(setRemoteSetting(s, "temp", "") == REMOTE_BAD_VALUE);
+  CHECK(setRemoteSetting(s, "temp", "9x") == REMOTE_BAD_VALUE);
+  CHECK(setRemoteSetting(s, "temp", "9999999999") == REMOTE_BAD_VALUE);
+  CHECK(setRemoteSetting(s, "flowlimit", "0.3") == REMOTE_OUT_OF_RANGE);
+  CHECK(setRemoteSetting(s, "prepump", "10") == REMOTE_OUT_OF_RANGE && s.preinfusionPump == 60);
+  CHECK(setRemoteSetting(s, "flush", "0") == REMOTE_OUT_OF_RANGE);
+  CHECK(setRemoteSetting(s, "kp", "1") == REMOTE_UNKNOWN_NAME);
+
+  Serial.out.clear();
+  printRemoteSetting(s, "loss");
+  CHECK(Serial.out == "OK loss 50.0\n");
+
+  // stored and read back; the four of the phone have their own write, after the journal and the curves
+  store.save(s);
+  store.saveRemote(s);
+  const Settings back = store.load();
+  CHECK(back.temperature == 95 && back.tempOffset == 7 && back.preinfusionPump == 60);
+  CHECK(back.standbyMinutes == 0 && back.steamTimeoutMinutes == 12);
+  CHECK(SETTINGS_REMOTE_ADDRESS >= 8085 && SETTINGS_REMOTE_ADDRESS + SETTINGS_REMOTE_SIZE <= 8192);
+  const unsigned long ops = EEPROM.blockOps;
+  store.saveRemote(back);
+  CHECK(EEPROM.blockOps == ops);   // unchanged: no write
+
+  // an area never written, whatever it holds (0, 0xFF, noise), or damaged: the defaults
+  for (int fill : {0x00, 0xFF, 0x07}) {
+    memset(EEPROM.mem + SETTINGS_REMOTE_ADDRESS, fill, SETTINGS_REMOTE_SIZE);
+    const Settings d = store.load();
+    CHECK(d.tempOffset == TEMPERATURE_OFFSET && d.standbyMinutes == STANDBY_MINUTES && d.preinfusionPump == 0);
+  }
+  store.saveRemote(back);
+  EEPROM.mem[SETTINGS_REMOTE_ADDRESS + 1] ^= 1;
+  CHECK(store.load().tempOffset == TEMPERATURE_OFFSET);
+
+  // the level of the pre-infusion reaches the profile; 0 leaves the one of the profile
+  const ShotProfile asIs = makeAutoProfile(10, 5, 0.0f), low = makeAutoProfile(10, 5, 0.0f, 60);
+  CHECK(asIs.phases[0].pump.level == 100 && low.phases[0].pump.level == 60);
+  CHECK(low.phases[1].pump.level == 0 && low.phases[2].pump.level == 100);   // the wait and the extraction are not touched
+
+  if (fails == 0) printf("test_remote_settings: ALL OK\n");
+  return fails ? 1 : 0;
+}

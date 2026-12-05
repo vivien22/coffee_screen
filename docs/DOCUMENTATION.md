@@ -342,8 +342,8 @@ remembers the choice.
 
 `tools/android/` is a small app, "Coffee journal", that shows the same page on an Android phone (10 or later) plugged into the board by a
 USB-C data cable; the phone powers the board. It reads the journal as soon as it finds the machine, keeps the last one to look at it
-again without the machine, and **Share** sends its text to another app. It sends the letter `j` and nothing else, and has no access
-to the network. The page is `tools/journal_viewer.html`, copied into the app at every build.
+again without the machine, and **Share** sends its text to another app. **Settings** lists and changes the settings of the machine
+(below). It has no access to the network. The page is `tools/journal_viewer.html`, copied into the app at every build.
 
 Build it with Android Studio (*Open*, the `tools/android` folder) or from that folder with `./gradlew assembleDebug` (`JAVA_HOME` = the
 `jbr` folder of Android Studio, `local.properties` with `sdk.dir=...`), then install `app/build/outputs/apk/debug/app-debug.apk` on
@@ -352,6 +352,29 @@ the phone. A debug APK is signed with the key of the computer that built it: one
 > [!WARNING]
 > Plug the phone with the machine **off and unplugged from the mains**. Never have the 5 V of the machine and the USB 5 V of the
 > phone in parallel (see the power supply note in the hardware section).
+
+#### Settings from the phone
+
+The command `s` of the serial line is a line: `s` and a newline lists the settings, one `SET <name> <value> <min> <max> <default>
+<lowest>` line each between `SETTINGS` and `END`; `s <name> <value>` changes one and answers `OK <name> <value>` once it is applied
+and written, or `ERR <reason>`. A change is refused (`ERR busy`) during an extraction, a flush, a warm up, the steaming mode and
+its cooldown; a value outside its limits is refused (`ERR out of range`). The app is not needed: any serial monitor does.
+
+| Name | Setting | Limits | Default |
+|---|---|---|---|
+| `temp`, `steamtemp` | brewing and steaming temperature, °C | 0 to 150 | 93, 135 |
+| `volume` | volume in the cup, ml | 0 to 99 | the profile (40) |
+| `preml`, `prewait` | pre-infusion volume (ml), wait after it (s) | 0 to 50, 0 to 9 | the profile (10, 5) |
+| `prepump` | level of the pump dimmer in the pre-infusion, % | 0 (the profile) or 25 to 100 | 0 |
+| `flowlimit` | flow limit of the extraction, ml/s | 0 (none) or 0.5 to 8.0 | 0 |
+| `flush`, `warm` | flush (s), cup warming water (ml) | 1 to 10, 30 to 100 | 5, 60 |
+| `offset` | the probe reads this much above the water at the grouphead, °C | 0 to 15 | 5 |
+| `loss` | water that does not end in the cup, ml | 0 to 200 | 50 |
+| `standby`, `steamtimeout` | standby, and end of the steaming mode, after this many minutes without action (0 = never) | 0 to 240, 0 to 60 | 30, 5 |
+
+`prepump`, `offset`, `standby` and `steamtimeout` are only set this way: `TEMPERATURE_OFFSET`, `STANDBY_MINUTES` and
+`STEAM_TIMEOUT_MINUTES` of `Config.h` are their defaults. They are stored from address 8100 of the EEPROM, which
+`journal_clear` leaves alone. A low `prepump` may not move any water: the no-water safety then stops the extraction.
 
 The answer of the machine is `JOURNAL`, one line per extraction, the last one first, then `END`:
 

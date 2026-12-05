@@ -51,6 +51,9 @@ class ScreenController {
 
     void selectNextParameter();
 
+    // Settings changed from the phone while nothing runs: the volume is selected and the screen shows the ready state with them
+    void applySettings(const Settings &settings);
+
     // The volume (the main parameter) is selected again, from whichever parameter was being set (the values stay as they are).
     void selectVolume() { if (activeParameter() != PARAMETER_VOLUME) activate(PARAMETER_VOLUME); }
 

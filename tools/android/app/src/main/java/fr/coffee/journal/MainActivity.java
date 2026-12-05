@@ -23,8 +23,9 @@ import org.json.JSONObject;
 
 /**
  * The page tools/journal_viewer.html of the firmware, with this class as its serial line: the page calls AndroidSerial.read()
- * and gets the answer of the machine in journalReceived(text) or journalFailed(message). Reading only: the only thing
- * ever sent to the machine is the letter j.
+ * and gets the answer of the machine in journalReceived(text) or journalFailed(message). For the settings it calls
+ * settings() or set(name, value) and gets settingsReceived(text) or settingsFailed(message). Nothing else is ever sent to
+ * the machine than j, s and "s <name> <value>".
  */
 public class MainActivity extends Activity {
 
@@ -32,19 +33,22 @@ public class MainActivity extends Activity {
     private static final String PREFERENCES = "journal";
     private static final String KEY_TEXT = "text";
     private static final String KEY_TIME = "time";
+    private static final String JOURNAL = "j";
+    private static final String SETTINGS = "s";
 
     private WebView web;
     private boolean pageReady = false;
     private boolean reading = false;
+    private String waiting = JOURNAL;   // the command that waits for the access to the device
 
     // The answer of the user to the "allow access to the USB device?" question
     private final BroadcastReceiver permissionReceiver = new BroadcastReceiver() {
         @Override
         public void onReceive(Context context, Intent intent) {
             if (intent.getBooleanExtra(UsbManager.EXTRA_PERMISSION_GRANTED, false)) {
-                read();
+                send(waiting);
             } else {
-                fail("Access to the USB device was refused.");
+                fail(waiting, "Access to the USB device was refused.");
             }
         }
     };
@@ -63,7 +67,7 @@ public class MainActivity extends Activity {
             public void onPageFinished(WebView view, String url) {
                 pageReady = true;
                 if (JournalReader.find(MainActivity.this) != null) {
-                    read();   // the machine is already there: no need to push the button
+                    send(JOURNAL);   // the machine is already there: no need to push the button
                 }
             }
         });
@@ -95,7 +99,7 @@ public class MainActivity extends Activity {
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
         if (UsbManager.ACTION_USB_DEVICE_ATTACHED.equals(intent.getAction()) && pageReady) {
-            read();
+            send(JOURNAL);
         }
     }
 
@@ -106,20 +110,21 @@ public class MainActivity extends Activity {
         super.onDestroy();
     }
 
-    // Reads the journal on another thread (several seconds at worst), asking for the access to the device first
-    private void read() {
+    // Sends a command on another thread (several seconds at worst), asking for the access to the device first
+    private void send(String command) {
         if (reading) {
             return;
         }
 
         UsbDevice device = JournalReader.find(this);
         if (device == null) {
-            fail("No machine found. Plug the phone into the Arduino with a USB data cable.");
+            fail(command, "No machine found. Plug the phone into the Arduino with a USB data cable.");
             return;
         }
 
         UsbManager manager = (UsbManager) getSystemService(Context.USB_SERVICE);
         if (!manager.hasPermission(device)) {
+            waiting = command;
             // The intent names our package: required for a mutable PendingIntent since Android 14
             Intent answer = new Intent(ACTION_PERMISSION).setPackage(getPackageName());
             int flags = Build.VERSION.SDK_INT >= 31 ? PendingIntent.FLAG_MUTABLE : 0;
@@ -128,23 +133,30 @@ public class MainActivity extends Activity {
         }
 
         reading = true;
-        call("journalBusy()");
+        if (command.equals(JOURNAL)) {
+            call("journalBusy()");
+        }
 
         new Thread(() -> {
             try {
-                String text = JournalReader.read(this, device);
-                runOnUiThread(() -> finishReading(text));
+                String text = JournalReader.exchange(this, device, command);
+                runOnUiThread(() -> finish(command, text));
             } catch (Exception e) {
                 runOnUiThread(() -> {
                     reading = false;
-                    fail("Cannot read the machine: " + e.getMessage());
+                    fail(command, "Cannot talk to the machine: " + e.getMessage());
                 });
             }
         }).start();
     }
 
-    private void finishReading(String text) {
+    private void finish(String command, String text) {
         reading = false;
+
+        if (!command.equals(JOURNAL)) {
+            call("settingsReceived(" + JSONObject.quote(text) + ")");
+            return;
+        }
 
         // A complete journal is kept, to be looked at again without the machine
         long now = System.currentTimeMillis();
@@ -154,8 +166,9 @@ public class MainActivity extends Activity {
         call("journalReceived(" + JSONObject.quote(text) + ", " + now + ")");
     }
 
-    private void fail(String message) {
-        call("journalFailed(" + JSONObject.quote(message) + ")");
+    private void fail(String command, String message) {
+        String function = command.equals(JOURNAL) ? "journalFailed(" : "settingsFailed(";
+        call(function + JSONObject.quote(message) + ")");
     }
 
     private void call(String javascript) {
@@ -171,7 +184,21 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public void read() {
-            runOnUiThread(MainActivity.this::read);
+            runOnUiThread(() -> send(JOURNAL));
+        }
+
+        @JavascriptInterface
+        public void settings() {
+            runOnUiThread(() -> send(SETTINGS));
+        }
+
+        @JavascriptInterface
+        public void set(String name, String value) {
+            if (name.matches("[a-z]{1,16}") && value.matches("[0-9]{1,6}([.,][0-9])?")) {
+                runOnUiThread(() -> send(SETTINGS + " " + name + " " + value));
+            } else {
+                runOnUiThread(() -> fail(SETTINGS, "Not a number: " + value));
+            }
         }
 
         @JavascriptInterface

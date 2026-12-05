@@ -132,7 +132,7 @@ bool ExtractionController::beginExtraction_(uint32_t pressTime) {
 // AUTO extraction: pre-infusion (if its volume is not 0), then the main extraction up to the target volume.
 void ExtractionController::start(uint32_t pressTime, uint16_t preinfusionMl, uint16_t waitSeconds) {
   // The profile with the settings of the user: a pre-infusion volume of 0 removes the pre-infusion and the wait, a wait of 0 removes the wait
-  startProfile(pressTime, makeAutoProfile(preinfusionMl, waitSeconds, flowLimitMlPerS_));
+  startProfile(pressTime, makeAutoProfile(preinfusionMl, waitSeconds, flowLimitMlPerS_, preinfusionPump_));
 }
 
 // An extraction that runs the phases of a profile in order (AUTO: not MANUAL).

@@ -477,6 +477,29 @@ static void startButton(){
   printf("start button: ok\n");
 }
 // A cold boiler (the heater at full power, the relay on all the time): the pump and the valve work as usual, whatever the temperature
+// The command s of the serial console: a change is applied and written at once, and refused while something runs
+static void remoteSettings(){
+  memset(EEPROM.mem,0xFF,sizeof(EEPROM.mem)); probeAt(90); CoffeeMachine m; t=1000; m.begin(); for(int i=0;i<10;i++){ t+=20; m.update(); }
+  Serial.out.clear(); Serial.in="s offset 8\n"; step(m,20);
+  CHECK(Serial.out=="OK offset 8\n" && m.heater_.setpoint_==DEFAULT_TEMPERATURE+8);
+  Serial.out.clear(); Serial.in="s temp 95\n"; step(m,20);
+  CHECK(Serial.out=="OK temp 95\n" && m.heater_.setpoint_==95+8 && m.screen_.settings().temperature==95);
+  Serial.out.clear(); Serial.in="s loss 44.5\n"; step(m,20);
+  CHECK(Serial.out=="OK loss 44.5\n" && m.extraction_.loss()>44.4f && m.extraction_.loss()<44.6f);
+  { CoffeeMachine m2; m2.begin(); CHECK(m2.screen_.settings().tempOffset==8 && m2.screen_.settings().temperature==95); }   // saved at once
+  Serial.out.clear(); Serial.in="s temp 400\n"; step(m,20); CHECK(Serial.out=="ERR out of range\n" && m.screen_.settings().temperature==95);
+  Serial.out.clear(); Serial.in="s temp\n"; step(m,20); CHECK(Serial.out.find("ERR syntax")==0);
+  Serial.out.clear(); Serial.in="s nothing 1\n"; step(m,20); CHECK(Serial.out=="ERR unknown name\n");
+  // the standby follows the setting: 1 minute
+  Serial.out.clear(); Serial.in="s standby 1\n"; step(m,20);
+  t+=61000; m.update(); CHECK(m.standby_);
+  // while an extraction runs: refused, the list is still given
+  Serial.out.clear(); Serial.in="s standby 0\n"; step(m,20); CHECK(Serial.out=="OK standby 0\n");
+  m.wakeUp(); m.startExtraction(t); step(m,100); CHECK(m.extraction_.isActive());
+  Serial.out.clear(); Serial.in="s temp 90\n"; step(m,20); CHECK(Serial.out=="ERR busy\n" && m.screen_.settings().temperature==95);
+  Serial.out.clear(); Serial.in="s\n"; step(m,20); CHECK(Serial.out.find("SET temp 95 ")!=std::string::npos);
+  memset(EEPROM.mem,0xFF,sizeof(EEPROM.mem));
+}
 static void coldBoiler(){
   for(double probe: {30.0, 60.0, 74.0, 76.0, 93.0}){
     memset(EEPROM.mem,0xFF,64); SettingsStore st; st.load(); SAVE(st,preinfusion,0); SAVE(st,preinfusionWait,0);
@@ -786,4 +809,4 @@ static void stopDelay(){
   { CoffeeMachine m2; t+=1000; m2.begin(); CHECK(m2.extraction_.stopDelaySeconds()==learned); }   // saved, given back at the start
   printf("stop delay: ok\n");
 }
-int main(){ selectButton(); SPI.hook=answer; probeAt(93.0); scenario(); water(); autoSave(); noWater(); temperatureError(); startup(); manualMode(); calibration(); startButton(); journal(); coldBoiler(); steaming(); steamTimeout(); steamSwitch(); flashOutsideExtraction(); stopDelay(); standby(); printf(fails?"%d FAIL\n":"ALL OK\n",fails); return fails!=0; }
+int main(){ selectButton(); SPI.hook=answer; probeAt(93.0); scenario(); water(); autoSave(); noWater(); temperatureError(); startup(); manualMode(); calibration(); startButton(); journal(); coldBoiler(); remoteSettings(); steaming(); steamTimeout(); steamSwitch(); flashOutsideExtraction(); stopDelay(); standby(); printf(fails?"%d FAIL\n":"ALL OK\n",fails); return fails!=0; }

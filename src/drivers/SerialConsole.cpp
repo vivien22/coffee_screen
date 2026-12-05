@@ -63,7 +63,22 @@ void SerialConsole::begin() {
 void SerialConsole::update(const Journal &journal) {
   while (Serial.available() > 0) {
     const int command = Serial.read();
-    if (command == 'j' || command == 'J') {
+    if (collecting_) {
+      if (command == '\n' || command == '\r') {
+        collecting_ = false;
+        lineReady_ = true;
+        line_[length_] = '\0';
+        return;   // the machine answers it before the next command is read
+      }
+      if (length_ < sizeof(line_) - 1) {
+        line_[length_++] = (char)command;
+      } else {
+        collecting_ = false;   // far too long: noise, dropped
+      }
+    } else if (command == 's' || command == 'S') {
+      collecting_ = true;
+      length_ = 0;
+    } else if (command == 'j' || command == 'J') {
       printJournal(journal);
     } else if (command == 'p' || command == 'P') {
       char line[100];

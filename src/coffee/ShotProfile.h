@@ -90,7 +90,8 @@ inline bool targetReached(const ProfileTarget &target, float value) {
 //   waitSeconds: the wait after it; 0 = no wait (the phase is removed)
 //   flowLimitMlPerS: > 0 puts the main extraction in FLOW mode at that flow; 0 = the template's pump
 // The volume target of the main phase is the one of the settings, given on every pass (see ExtractionController::update()).
-ShotProfile makeAutoProfile(uint16_t preinfusionMl, uint16_t waitSeconds, float flowLimitMlPerS);
+//   preinfusionPump: > 0 replaces the level (%) of the pump in the pre-infusion; 0 = the template's
+ShotProfile makeAutoProfile(uint16_t preinfusionMl, uint16_t waitSeconds, float flowLimitMlPerS, uint8_t preinfusionPump = 0);
 
 // The values of the AUTO profile that are the defaults of the settings (blank EEPROM): the volume in the cup of the main phase,
 // the pumped volume of the pre-infusion and the duration of the wait. 0 if the profile has no such phase.

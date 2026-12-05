@@ -37,6 +37,13 @@ class ParameterEditor {
     void begin(const Settings &settings);
 
     const Settings &settings() const { return settings_; }   // working values (may not be saved)
+
+    // Values that come from outside (the phone): they replace the working ones, the mode stays
+    void replace(const Settings &settings) {
+      const bool manual = settings_.manual;
+      settings_ = settings;
+      settings_.manual = manual;
+    }
     ActiveParameter active() const { return active_; }
     void select(ActiveParameter parameter) { active_ = parameter; }
 

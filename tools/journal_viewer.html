@@ -15,7 +15,8 @@
 
   #demo shows a made up example; #test runs a self test of the parser (the title says ALL OK).
 
-  The Android app (tools/android/) shows this same page and reads the serial line for it: window.AndroidSerial.
+  The Android app (tools/android/) shows this same page and reads the serial line for it: window.AndroidSerial. In the app
+  only, the Settings button lists the settings of the machine (command s) and changes them (src/settings/RemoteSettings.h).
 -->
 <style>
 :root {
@@ -63,6 +64,12 @@ select { font: inherit; padding: 5px 8px; border-radius: 8px; border: 1px solid 
 #flow svg { display: block; width: 100%; height: auto; }
 #tip { position: absolute; pointer-events: none; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 6px 9px; font-size: 12px; line-height: 1.5; white-space: nowrap; box-shadow: 0 2px 8px rgba(0,0,0,.18); }
 #log { font: 12px ui-monospace, Consolas, monospace; white-space: pre-wrap; color: var(--muted); max-height: 160px; overflow: auto; margin: 0; }
+body.settings main > :not(#settings-card):not(#error) { display: none !important; }
+body.settings .filter, body.settings #share, body.settings #demo, body.settings #status { display: none !important; }
+.setting { display: grid; grid-template-columns: 1fr auto auto; gap: 6px 8px; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.setting .what { grid-column: 1 / -1; }
+.setting .what b { display: block; font-weight: 600; }
+.setting input { font: inherit; width: 100%; min-width: 0; padding: 7px 10px; border-radius: 8px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); }
 @media (max-width: 600px) {
   header { padding: 10px 12px; }
   header .spacer { flex-basis: 100%; height: 0; }
@@ -82,11 +89,18 @@ select { font: inherit; padding: 5px 8px; border-radius: 8px; border: 1px solid 
   <button id="read" class="primary">Read the journal</button>
   <button id="choose" title="Choose the port of the machine (asked once, then remembered)">Choose the port</button>
   <button id="share" hidden>Share</button>
+  <button id="settings-button" hidden>Settings</button>
   <button id="demo">Example</button>
 </header>
 <main>
   <div class="card msg" id="nosupport" hidden>This browser cannot read a serial port. Open this page in <b>Chrome</b> or <b>Edge</b>.</div>
   <div class="card msg" id="error" hidden></div>
+  <section class="card" id="settings-card" hidden>
+    <h2>Settings of the machine</h2>
+    <p class="note" id="settings-status">not read yet</p>
+    <div id="settings-list"></div>
+    <p><button id="settings-read">Read again</button></p>
+  </section>
   <section class="cards" id="summary"></section>
   <section class="card" id="chart-water" hidden>
     <h2>Where the water went</h2>
@@ -367,6 +381,95 @@ function journalBusy() { showError(""); setStatus("reading..."); $("read").disab
 function journalReceived(text, time) { $("read").disabled = false; showError(""); useAnswer(text, new Date(time)); $("share").hidden = !APP || !APP.savedText(); }
 function journalFailed(message) { $("read").disabled = false; setStatus("cannot read"); showError(message); }
 
+// ---- the settings of the machine (app only): "SET <name> <value> <min> <max> <default> <lowest>" lines
+const SETTING_TEXT = {
+  temp: ["Brewing temperature", "°C"],
+  volume: ["Volume in the cup", "ml"],
+  preml: ["Pre-infusion volume", "ml", "0 = no pre-infusion"],
+  prewait: ["Wait after the pre-infusion", "s", "0 = no wait"],
+  prepump: ["Pump level in the pre-infusion", "%", "0 = the level of the profile. A low level may not pump: no water error"],
+  flowlimit: ["Flow limit of the extraction", "ml/s", "0 = no limit"],
+  flush: ["Flush", "s"],
+  warm: ["Cup warming water", "ml"],
+  steamtemp: ["Steaming temperature", "°C"],
+  offset: ["Temperature offset", "°C", "How much the probe reads above the water at the grouphead"],
+  loss: ["Loss", "ml", "Water that does not end in the cup, also corrected by CAL"],
+  standby: ["Standby after", "min", "0 = never"],
+  steamtimeout: ["Steaming mode left after", "min", "0 = never"]
+};
+const SETTING = /^SET (\w+) ([\d.]+) ([\d.]+) ([\d.]+) ([\d.]+) ([\d.]+)\s*$/;
+function parseSettings(text) {
+  const list = [];
+  for (const raw of text.split(/\r?\n/)) {
+    const m = SETTING.exec(raw);
+    if (m) list.push({ name: m[1], value: m[2], min: m[3], max: m[4], def: m[5], lowest: m[6] });
+  }
+  return list;
+}
+
+function settingsStatus(text, warn) { const p = $("settings-status"); p.textContent = text; p.className = warn ? "msg" : "note"; }
+function settingsBusy(busy) { for (const b of $("settings-card").querySelectorAll("button")) b.disabled = busy || b.dataset.same === "1"; }
+
+function showSettings(list) {
+  $("settings-list").innerHTML = list.map((s) => {
+    const [label, unit, help] = SETTING_TEXT[s.name] || [s.name, ""];
+    const range = +s.lowest ? `0 or ${s.lowest} to ${s.max}` : `${s.min} to ${s.max}`;
+    return `<div class="setting" data-name="${s.name}" data-value="${s.value}">
+      <div class="what"><b>${label}${unit ? ` (${unit})` : ""}</b><span class="note">${help ? help + ". " : ""}${range}, default ${s.def}</span></div>
+      <input type="text" inputmode="decimal" value="${s.value}" aria-label="${label}">
+      <button class="def" data-def="${s.def}">Default</button><button class="primary send" data-same="1" disabled>Save</button></div>`;
+  }).join("");
+}
+
+// The Save button of a row is only there when its value differs from the one of the machine
+function rowChanged(row) {
+  const send = row.querySelector(".send"), same = row.querySelector("input").value.trim().replace(",", ".") === row.dataset.value;
+  send.dataset.same = same ? "1" : "0"; send.disabled = same;
+}
+
+function settingsReceived(text) {
+  settingsBusy(false);
+  const ok = /^OK (\w+) ([\d.]+)/m.exec(text), err = /^ERR (.*?)\s*$/m.exec(text);
+  if (ok) {
+    const row = $("settings-list").querySelector(`[data-name="${ok[1]}"]`);
+    if (row) { row.dataset.value = ok[2]; row.querySelector("input").value = ok[2]; rowChanged(row); }
+    settingsStatus(`${(SETTING_TEXT[ok[1]] || [ok[1]])[0]}: ${ok[2]} saved in the machine`);
+  } else if (err) {
+    settingsStatus(err[1] === "busy" ? "Not changed: the machine is busy (extraction, flush, steam or cooldown)." : `Not changed: ${err[1]}.`, true);
+  } else {
+    const list = parseSettings(text);
+    if (!list.length) { settingsStatus("No answer. The machine needs a firmware with the settings command.", true); return; }
+    showSettings(list);
+    settingsStatus("read from the machine");
+  }
+}
+function settingsFailed(message) { settingsBusy(false); settingsStatus(message, true); }
+
+function readSettings() { settingsBusy(true); settingsStatus("reading..."); APP.settings(); }
+
+function startSettings() {
+  const button = $("settings-button");
+  button.hidden = false;
+  button.addEventListener("click", () => {
+    const open = document.body.classList.toggle("settings");
+    $("settings-card").hidden = !open;
+    button.textContent = open ? "Journal" : "Settings";
+    $("read").hidden = open;
+    if (open) readSettings();
+  });
+  $("settings-read").addEventListener("click", readSettings);
+  $("settings-list").addEventListener("input", (ev) => rowChanged(ev.target.closest(".setting")));
+  $("settings-list").addEventListener("click", (ev) => {
+    const target = ev.target.closest("button");
+    if (!target) return;
+    const row = target.closest(".setting"), input = row.querySelector("input");
+    if (target.classList.contains("def")) { input.value = target.dataset.def; rowChanged(row); return; }
+    settingsBusy(true);
+    settingsStatus("saving...");
+    APP.set(row.dataset.name, input.value.trim());
+  });
+}
+
 // ---- the serial line
 const HAS_SERIAL = "serial" in navigator;
 let port = null;
@@ -498,6 +601,8 @@ function selfTest() {
   if (!$("chart-flow").hidden) fails.push("no curve: card shown");
   show([]);
   if (!$("chart-water").hidden) fails.push("empty state");
+  const settings = parseSettings("SETTINGS\nSET temp 93 0 150 93 0\nSET flowlimit 2.5 0.0 8.0 0.0 0.5\nnoise\nEND\n");
+  if (settings.length !== 2 || settings[1].value !== "2.5" || settings[1].lowest !== "0.5") fails.push("settings " + JSON.stringify(settings));
   document.title = fails.length ? "FAIL " + fails.join(" ; ") : "ALL OK";
 }
 
@@ -511,6 +616,7 @@ else if (location.hash === "#demo") loadExample();
 else if (APP) {
   // the app: no port to choose; the journal read last is shown while the machine is not there
   $("choose").hidden = true;
+  startSettings();
   $("log-card").hidden = true;   // the raw text is not shown on the phone (Share gives it)
   $("share").addEventListener("click", () => APP.share());
   const saved = APP.savedText();

@@ -12,7 +12,10 @@
         100 % asked 100 % | last answer 120 ms ago | operations 5310 lost 0 | bus recoveries 0 | resets 0 | silences 0"; the console
         only notes the letter (dimmerAsked()), the machine prints it
 
-  Reading never writes anything. Use tools/journal_view.py --port COM<n> for the charts.
+    s   the settings (settings/RemoteSettings.h), a LINE: "s" and a newline prints the list, "s <name> <value>" changes one. The
+        console only collects the line (takeSettingsLine()), the machine answers it
+
+  Only "s <name> <value>" writes anything. Use tools/journal_view.py --port COM<n> for the charts.
 */
 
 #pragma once
@@ -30,10 +33,22 @@ class SerialConsole {
     // True once after the letter d was received
     bool dimmerAsked() { const bool asked = dimmerAsked_; dimmerAsked_ = false; return asked; }
 
+    // The rest of a line that started with s, once its newline came ("" or " temp 93"), else 0. Given once.
+    const char *takeSettingsLine() {
+      if (!lineReady_) return 0;
+      lineReady_ = false;
+      return line_;
+    }
+
     // Prints one curve line ("CURVE #12 500 ms 84 | in 0,5,14,20 | out 0,0,0,2", see JournalFormat.h), piece by piece: no line buffer.
     // update() calls it for each curve of the journal; it is public because the journal never gives back an empty curve (the test uses it).
     static void printCurve(uint8_t sequence, uint16_t count, const uint8_t *samples);
 
   private:
     bool dimmerAsked_ = false;
+
+    char line_[32];
+    uint8_t length_ = 0;
+    bool collecting_ = false;   // an s was received: what follows is its line, not commands
+    bool lineReady_ = false;
 };
