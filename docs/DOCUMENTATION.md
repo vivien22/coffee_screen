@@ -356,7 +356,7 @@ the phone. A debug APK is signed with the key of the computer that built it: one
 
 #### Settings from the phone
 
-The command `s` of the serial line is a line: `s` and a newline lists the settings, one `SET <name> <value> <min> <max> <default>
+The tab **Settings** of the app, and of `tools/journal_viewer.html` in Chrome or Edge on a PC, uses the command `s`. It is a line: `s` and a newline lists the settings, one `SET <name> <value> <min> <max> <default>
 <lowest>` line each between `SETTINGS` and `END`; `s <name> <value>` changes one and answers `OK <name> <value>` once it is applied
 and written, or `ERR <reason>`. A change is refused (`ERR busy`) during an extraction, a flush, a warm up, the steaming mode and
 its cooldown; a value outside its limits is refused (`ERR out of range`). The app is not needed: any serial monitor does.

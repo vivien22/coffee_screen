@@ -10,14 +10,14 @@
 
   The machine answers the letter j with "JOURNAL", one line per extraction (the last one first), one "CURVE" line per extraction that has its
   flow curve (the water that went through the In and the Out sensor during each half second) and "END" (src/drivers/SerialConsole.cpp).
-  This page opens the port, sends j, reads up to END, and closes the port again, so that no other program is blocked.
-  It never writes anything to the machine but that letter. Close the serial monitors (PlatformIO, Arduino IDE) first: a port has one user.
+  This page opens the port, sends one command, reads the answer and closes the port again, so that no other program is blocked.
+  The tab Settings lists the settings of the machine (command s) and changes them (src/settings/RemoteSettings.h): the only
+  thing that writes anything. Close the serial monitors (PlatformIO, Arduino IDE) first: a port has one user.
 
   #demo shows a made up example; #test runs a self test of the parser (the title says ALL OK).
 
   The Android app (tools/android/) shows this same page and reads the serial line for it: window.AndroidSerial. In the app
-  only: the Connect button opens the line (nothing does it by itself), and the Settings tab lists the settings of the machine
-  (command s) and changes them (src/settings/RemoteSettings.h).
+  the Connect button opens the line (nothing does it by itself).
 -->
 <style>
 :root {
@@ -132,7 +132,7 @@ nav button.on { color: var(--ink); font-weight: 600; border-bottom-color: var(--
     </tr></thead><tbody id="rows"></tbody></table></div>
   </section>
   <section class="card" id="log-card"><h2>What the machine said</h2><pre id="log">nothing yet</pre></section>
-  <p class="note">The page sends the letter j and nothing else; it closes the port after the answer. If it cannot open the port, close the serial monitors first.</p>
+  <p class="note">The port is closed after each answer. If it cannot be opened, close the serial monitors first.</p>
 </main>
 
 <script>
@@ -468,7 +468,7 @@ function settingsFailed(message) { settingsBusy(false); settingsStatus(message, 
 
 function readSettings() {
   if (!connected) { settingsBusy(false); settingsStatus("not connected: push Connect"); return; }
-  settingsBusy(true); settingsStatus("reading..."); APP.settings();
+  settingsBusy(true); settingsStatus("reading..."); (APP || browserLink).settings();
 }
 
 function showTab(name) {
@@ -481,18 +481,10 @@ function showTab(name) {
   if (open) readSettings();
 }
 
-function startApp() {
+// The tabs and the buttons of the settings (app and browser)
+function startSettings() {
   $("tabs").hidden = false;
   for (const b of $("tabs").children) b.addEventListener("click", () => showTab(b.dataset.tab));
-  $("connect").hidden = false;
-  $("connect").addEventListener("click", () => {
-    $("connect").disabled = true;
-    if (connected) { APP.disconnect(); return; }
-    showError("");
-    APP.connect();
-  });
-  $("read").classList.remove("primary");
-  $("read").disabled = true;
   settingsBusy(false);
   $("settings-read").addEventListener("click", readSettings);
   $("settings-list").addEventListener("input", (ev) => rowChanged(ev.target.closest(".setting")));
@@ -503,27 +495,41 @@ function startApp() {
     if (target.classList.contains("def")) { input.value = target.dataset.def; rowChanged(row); return; }
     settingsBusy(true);
     settingsStatus("saving...");
-    APP.set(row.dataset.name, input.value.trim());
+    (APP || browserLink).set(row.dataset.name, input.value.trim());
   });
+}
+
+function startApp() {
+  startSettings();
+  $("connect").hidden = false;
+  $("connect").addEventListener("click", () => {
+    $("connect").disabled = true;
+    if (connected) { APP.disconnect(); return; }
+    showError("");
+    APP.connect();
+  });
+  $("read").classList.remove("primary");
+  $("read").disabled = true;
 }
 
 // ---- the serial line
 const HAS_SERIAL = "serial" in navigator;
 let port = null;
 
-async function readJournal(p) {
+// Sends one command line and returns the answer, up to the line that "last" matches
+async function exchange(p, command, last) {
   await p.open({ baudRate: 115200 });
   let reader = null, writer = null, text = "";
   try {
     try { await p.setSignals({ dataTerminalReady: true, requestToSend: false }); } catch (e) { /* not needed everywhere */ }
     await new Promise((r) => setTimeout(r, 300));
     writer = p.writable.getWriter();
-    await writer.write(new TextEncoder().encode("j\n"));
+    await writer.write(new TextEncoder().encode(command + "\n"));
     writer.releaseLock(); writer = null;
     reader = p.readable.getReader();
     const decoder = new TextDecoder();
     const stop = Date.now() + 20000;
-    while (Date.now() < stop && !/\bEND\b/.test(text)) {
+    while (Date.now() < stop && !last.test(text)) {
       const timer = new Promise((r) => setTimeout(() => r({ timeout: true }), 1500));
       const got = await Promise.race([reader.read(), timer]);
       if (got.timeout) { if (text) break; else continue; }
@@ -538,17 +544,39 @@ async function readJournal(p) {
   return text;
 }
 
+// A port has one user: the commands of the page wait for each other
+let queue = Promise.resolve();
+function ask(command, last) {
+  const answer = queue.then(() => exchange(port, command, last));
+  queue = answer.catch(() => {});
+  return answer;
+}
+const portError = (e) => "Cannot open the port: " + e.message + ". Close the other programs that use it (serial monitor of PlatformIO or the Arduino IDE), then try again.";
+
+// What the app does for the settings, done with the Web Serial of the browser
+const browserLink = {
+  async send(command, last) {
+    if (!port) { settingsFailed("No port yet: use Choose the port."); return; }
+    try { settingsReceived(await ask(command, last)); } catch (e) { settingsFailed(portError(e)); }
+  },
+  settings() { return this.send("s", /^END\r?$/m); },
+  set(name, value) {
+    if (!/^[0-9]{1,6}([.,][0-9])?$/.test(value)) { settingsFailed("Not a number: " + value); return; }
+    return this.send(`s ${name} ${value}`, /^(OK|ERR) .*\n/m);
+  }
+};
+
 async function run() {
   showError("");
   if (!port) { setStatus("choose the port first"); return; }
   $("read").disabled = true;
   setStatus("reading...");
   try {
-    const text = await readJournal(port);
+    const text = await ask("j", /\bEND\b/);
     useAnswer(text, new Date());
   } catch (e) {
     setStatus("cannot read");
-    showError("Cannot open the port: " + e.message + ". Close the other programs that use it (serial monitor of PlatformIO or the Arduino IDE), then try again.");
+    showError(portError(e));
   } finally {
     $("read").disabled = false;
   }
@@ -560,7 +588,10 @@ async function choose() {
 }
 
 $("read").addEventListener("click", async () => { if (APP) { APP.read(); return; } if (!port && !(await choose())) return; run(); });
-$("choose").addEventListener("click", async () => { if (await choose()) run(); });
+$("choose").addEventListener("click", async () => {
+  if (!(await choose())) return;
+  if (document.body.classList.contains("settings")) readSettings(); else run();
+});
 
 // ---- an example, and the self test
 const EXAMPLE = `JOURNAL
@@ -663,6 +694,12 @@ else if (APP) {
   }
 }
 else if (HAS_SERIAL) {
+  connected = true;   // no Connect button here: the port is opened for each command
+  startSettings();
+  // the first time, opening the tab asks for the port (a click is needed for that)
+  $("tabs").addEventListener("click", async (ev) => {
+    if (ev.target.dataset.tab === "settings" && !port && (await choose())) readSettings();
+  });
   navigator.serial.getPorts().then((ports) => {
     if (ports.length === 1) { port = ports[0]; run(); }   // allowed before: no question asked
     else setStatus(ports.length ? "several ports are allowed: use Choose the port" : "click Read the journal and choose the port of the machine");
