@@ -75,6 +75,7 @@ No-water detection (the pump stops and the screen says so), maximum duration of 
 | You do | The machine does |
 |---|---|
 | Turn the knob | changes the setting shown in large digits (volume, pre-infusion, warm, flow limit, wait, flush, temperature) |
+| Turn the knob while the result of an extraction is shown | enters the weight of the cup (CAL): a push of the select button validates it, anything else (or 5 s without a turn) drops it |
 | Push the select button | flushes the grouphead at once (a push stops it) |
 | Hold or double push the select button | warms the cup with water (a push stops it) |
 | Hold the knob | opens the settings mode: the select button goes to the next setting; hold the knob again (or wait 30 s) to leave |

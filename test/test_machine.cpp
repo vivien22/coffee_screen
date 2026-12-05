@@ -247,10 +247,10 @@ static void directCalibration(){
   const int16_t estimate=m.screen_.editor_.calibrationValue_;
   m.adjustActiveParameter(-3);                          // the first turn selects CAL and counts
   CHECK(m.screen_.activeParameter()==PARAMETER_CALIBRATION && m.screen_.editor_.calibrationValue_==estimate-3 && m.screen_.settings().volume==target);
-  // the 30 s of the result pass: CAL stays, then each turn restarts its own 30 s
-  for(int i=0;i<250;i++) step(m,100);
+  // each turn restarts CALIBRATION_TIMEOUT_MS: CAL stays past the first one
+  for(int i=0;i<(int)(CALIBRATION_TIMEOUT_MS/100)-10;i++) step(m,100);
   m.adjustActiveParameter(30-m.screen_.editor_.calibrationValue_);   // the cup holds 30 g
-  for(int i=0;i<290;i++) step(m,100);
+  for(int i=0;i<(int)(CALIBRATION_TIMEOUT_MS/100)-10;i++) step(m,100);
   CHECK(m.screen_.activeParameter()==PARAMETER_CALIBRATION && m.screen_.settings().loss==before);
   calls.clear(); for(int i=0;i<20;i++) step(m,100);     // time over: dropped, CAL still offered from the estimate
   CHECK(m.screen_.activeParameter()==PARAMETER_VOLUME && !m.directCalibration_ && has("dur(0,0,0,1)"));

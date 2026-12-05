@@ -552,7 +552,7 @@ new loss = loss + 0.75 × (measured loss − loss)       kept between 0 and 200 
 
 **Shortcut, without the settings mode**: while the result is on the screen (30 s), just **turn the encoder**: CAL appears and the
 turn already sets it. It is validated by a push of the **select button** (no flush); the ready screen (target volume, 0 s) then
-comes back. **Nothing else memorises it**: 30 s after the last turn (`CALIBRATION_TIMEOUT_MS`), the start button, the long push of the
+comes back. **Nothing else memorises it**: 5 s after the last turn (`CALIBRATION_TIMEOUT_MS`), the start button, the long push of the
 encoder or the steam switch drop the weight entered. This is for the shortcut only: in the settings mode CAL is validated as before
 (push of the select button, start button, leaving the mode). CAL appears 2 s after the end of the extraction (the water of the stop is counted first): the
 turns made before do nothing. If CAL was not touched while the result was shown, it stays available in the settings mode as above.
