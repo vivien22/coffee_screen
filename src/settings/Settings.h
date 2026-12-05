@@ -25,12 +25,12 @@ struct Settings {
   int16_t standbyMinutes;        // 0 = no standby
   int16_t steamTimeoutMinutes;   // 0 = the steaming mode is never left by itself
   int16_t preinfusionPump;       // % of the dimmer during the pre-infusion, 0 = the level of the profile
-  int16_t preinfusionAutoTimeout;   // s, the longest "Auto" pre-infusion (PREINFUSION_AUTO_TIMEOUT_SECONDS)
+  int16_t preinfusionTimeout;    // s, the timeout of the pre-infusion, in volume as in "Auto" (default: the profile's)
 };
 
 // Where the settings of the phone are in the EEPROM: after the journal and its curves, in what was free (tools/journal_clear.cpp
 // erases up to here only). A signature, the five values and a checksum: without both (never written: the content of such an area is
-// not known) the five values are the defaults. The area of before the "Auto" timeout (2026-12-05: 6 bytes, four values) is still read:
+// not known) the five values are the defaults. The area of before the pre-infusion timeout (2026-12-05: 6 bytes, four values) is still read:
 // its four values are kept, the timeout takes its default.
 static const int SETTINGS_REMOTE_ADDRESS = 8100;
 static const int SETTINGS_REMOTE_SIZE = 7;

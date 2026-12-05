@@ -79,7 +79,7 @@ int main() {
     ExtractionController e(4, 16, f);
     e.begin();
     t = 0;
-    e.setPreinfusionAutoTimeout(60);
+    e.setPreinfusionTimeout(60);
     e.start(0, PREINFUSION_AUTO, 3);
     CHECK(e.state() == EXTRACTION_PREINFUSION && e.preinfusionMlLeft() == 0);
     run(e, f, 8000, 5.0f, 0.0f);                      // 8 s of free flow: the puck takes 40 ml
@@ -98,13 +98,33 @@ int main() {
     ExtractionController e(4, 16, f);
     e.begin();
     t = 0;
-    e.setPreinfusionAutoTimeout(20);
+    e.setPreinfusionTimeout(20);
     e.start(0, PREINFUSION_AUTO, 3);
     run(e, f, 25000, 2.0f, 0.0f);
     CHECK(e.state() == EXTRACTION_FINISHED && t >= 20000 && t <= 20100);
     CHECK(pins[4] == LOW && pins[16] == LOW && e.pumpLevel() == 0);   // pump and valve off
     CHECK(e.endReason() == END_TIMER && e.endPhase() == EXTRACTION_PREINFUSION);
     CHECK(!e.completed() && !e.calibratable());
+  }
+
+  // ---- one timeout for both: without a setting the 30 s of the profile; the setting replaces it, in volume as in "Auto"
+  {
+    CHECK(profilePreinfusionTimeoutSeconds() == 30);
+    CHECK(makeAutoProfile(PREINFUSION_AUTO, 5, 0.0f).phases[0].durationSeconds == 30);
+    CHECK(makeAutoProfile(10, 5, 0.0f).phases[0].durationSeconds == 30);
+    CHECK(makeAutoProfile(10, 5, 0.0f, 0, 45).phases[0].durationSeconds == 45);
+  }
+
+  // ---- in volume, the timeout still goes on to the next phase
+  {
+    FlowSensor f;
+    ExtractionController e(4, 16, f);
+    e.begin();
+    t = 0;
+    e.setPreinfusionTimeout(10);
+    e.start(0, 50, 3);                                // 50 ml never reached at 1 ml/s
+    run(e, f, 15000, 1.0f, 0.0f);
+    CHECK(e.state() == EXTRACTION_PREINFUSION_WAIT && t >= 10000 && t <= 10100);
   }
 
   if (fails == 0) {

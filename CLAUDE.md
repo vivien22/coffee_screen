@@ -37,7 +37,8 @@ CJMCU-111 encoder, MAX31865 + PT100, PID heater, pump and 3-way valve relays, tw
   from the Poppins-Bold.ttf of Google Fonts main, whose digits are identical to ours) by `drawPreinfusionSetting()`. Auto =
   `PROFILE_TARGET_RESISTANCE` in the pre-infusion phase (not a GaggiMate target), ended by `coffee/PuckResistance.h` (In - Out drops
   under 60 % of its peak for 0.5 s, first guesses); at `pretimeout` without it the WHOLE extraction stops (END_TIMER, asked by
-  the user). `pretimeout` is a (phone setting, 5..120 s, default 60, byte 5 of the phone
+  the user). ONE timeout for the pre-infusion in volume and Auto (asked by the user): `pretimeout` (phone setting, 5..120 s, default = the
+  profile's 30 s, replaces the phase duration; in volume the timeout goes on to the next phase; byte 5 of the phone
   area, now 7 bytes; the old 6 byte area is still read). Valid only if the OPV pressure is reached; later the pressure transducer
   will judge it. The screen counts the ml sent UP during Auto. Test `test_puck_resistance`.
 - Select button on A5 to GND (asked by the user 2026-12-04): it replaces the push of the encoder, which is not used any more (double

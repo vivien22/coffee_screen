@@ -8,7 +8,7 @@
 // The phases come from the profile (ShotProfile.h, Profiles.h, docs/profiles/current_auto.json):
 //
 //   phase              pump  valve  ends on                      then
-//   PREINFUSION        on    open   its volume (or 30 s)         PREINFUSION_WAIT (RUNNING if the wait is 0)
+//   PREINFUSION        on    open   its volume (or the timeout)  PREINFUSION_WAIT (RUNNING if the wait is 0)
 //                                   "Auto": the puck resists
 //                                   (at the timeout: stop)
 //   PREINFUSION_WAIT   off   open   the wait time                RUNNING
@@ -134,7 +134,7 @@ bool ExtractionController::beginExtraction_(uint32_t pressTime) {
 // AUTO extraction: pre-infusion (if its volume is not 0), then the main extraction up to the target volume.
 void ExtractionController::start(uint32_t pressTime, uint16_t preinfusionMl, uint16_t waitSeconds) {
   // The profile with the settings of the user: a pre-infusion volume of 0 removes the pre-infusion and the wait, a wait of 0 removes the wait
-  startProfile(pressTime, makeAutoProfile(preinfusionMl, waitSeconds, flowLimitMlPerS_, preinfusionPump_, autoTimeoutSeconds_));
+  startProfile(pressTime, makeAutoProfile(preinfusionMl, waitSeconds, flowLimitMlPerS_, preinfusionPump_, preinfusionTimeout_));
 }
 
 // An extraction that runs the phases of a profile in order (AUTO: not MANUAL).

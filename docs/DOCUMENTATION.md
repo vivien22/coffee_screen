@@ -112,7 +112,7 @@ stays about the same). The firmware watches the flow of the water that stays (In
 pre-infusion ends when it stays under 60 % of the highest flow of the phase for 0.5 s (the first 2 s are not judged:
 `PREINFUSION_AUTO_*` in `Config.h`, first guesses, `coffee/PuckResistance.h`). During it the screen shows the millilitres sent,
 counting up, with PRE. It only works if the pressure of the OPV is reached (a low `prepump` may never open it); otherwise the
-timeout `pretimeout` (set from the phone, 60 s by default) **stops the whole extraction** (pump and valve off, no CAL; journal
+timeout of the pre-infusion `pretimeout` (set from the phone, 30 s by default, the same as in volume) **stops the whole extraction** (pump and valve off, no CAL; journal
 reason TIMER). Later a pressure transducer
 (`PIN_PRESSURE`) will judge it instead. Mind `DURATION_MAX` (120 s from the push): a long Auto pre-infusion leaves less time for
 the extraction. The journal shows the setting as Off / Auto in the viewer (stored 0 / 51).
@@ -388,7 +388,7 @@ its cooldown; a value outside its limits is refused (`ERR out of range`). The ap
 | `volume` | volume in the cup, ml | 0 to 99 | the profile (40) |
 | `preml`, `prewait` | pre-infusion volume (ml; 0 = Off, 51 = Auto), wait after it (s) | 0 to 51, 0 to 9 | the profile (10, 5) |
 | `prepump` | level of the pump dimmer in the pre-infusion, % | 0 (the profile) or 25 to 100 | 0 |
-| `pretimeout` | longest Auto pre-infusion, s | 5 to 120 | 60 |
+| `pretimeout` | timeout of the pre-infusion (volume and Auto), s | 5 to 120 | the profile (30) |
 | `flowlimit` | flow limit of the extraction, ml/s | 0 (none) or 0.5 to 8.0 | 0 |
 | `flush`, `warm` | flush (s), cup warming water (ml) | 1 to 10, 30 to 100 | 5, 60 |
 | `offset` | the probe reads this much above the water at the grouphead, °C | 0 to 15 | 5 |
@@ -396,7 +396,7 @@ its cooldown; a value outside its limits is refused (`ERR out of range`). The ap
 | `standby`, `steamtimeout` | standby, and end of the steaming mode, after this many minutes without action (0 = never) | 0 to 240, 0 to 60 | 30, 5 |
 
 `prepump`, `pretimeout`, `offset`, `standby` and `steamtimeout` are only set this way: `TEMPERATURE_OFFSET`, `STANDBY_MINUTES`,
-`STEAM_TIMEOUT_MINUTES` and `PREINFUSION_AUTO_TIMEOUT_SECONDS` of `Config.h` are their defaults. They are stored from address 8100 of the EEPROM, which
+`STEAM_TIMEOUT_MINUTES` of `Config.h` are their defaults (that of `pretimeout` is the duration of the pre-infusion in the profile). They are stored from address 8100 of the EEPROM, which
 `journal_clear` leaves alone. A low `prepump` may not move any water: the no-water safety then stops the extraction.
 
 The answer of the machine is `JOURNAL`, one line per extraction, the last one first, then `END`:
@@ -530,7 +530,7 @@ stateDiagram-v2
 
 | Phase | Pump | Valve | Ends when |
 |---|---|---|---|
-| PREINFUSION | on | open | the pre-infusion volume entered the boiler (30 s safety); Auto: the puck resists (at `pretimeout` the extraction stops) |
+| PREINFUSION | on | open | the pre-infusion volume entered the boiler, or `pretimeout` (30 s); Auto: the puck resists (at `pretimeout` the extraction stops) |
 | PREINFUSION_WAIT | off | open | the wait time is over |
 | RUNNING | on | open | the cup volume reaches the target, or a push |
 | WARMING | on | open | the warm up volume entered the boiler, or a push |

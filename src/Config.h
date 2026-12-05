@@ -130,10 +130,11 @@
 #define STANDBY_MINUTES_MAX        240   // 0 = no standby
 #define STEAM_TIMEOUT_MINUTES_MAX  60    // 0 = never
 #define PREINFUSION_PUMP_MIN       25    // %, the lowest level (0 = the level of the profile): as FLOW_LIMIT_MIN_LEVEL
-// The longest "Auto" pre-infusion (s), also set from the phone: if the puck did not resist by then, the whole extraction is stopped
-#define PREINFUSION_AUTO_TIMEOUT_SECONDS      60
-#define PREINFUSION_AUTO_TIMEOUT_MIN_SECONDS  5
-#define PREINFUSION_AUTO_TIMEOUT_MAX_SECONDS  120
+// The timeout of the pre-infusion (s), in volume as in "Auto": ONE setting of the phone, its default is the duration of the
+// pre-infusion phase of the profile (30 s). At the timeout a pre-infusion in volume goes on to the next phase; an "Auto" one whose puck
+// did not resist stops the whole extraction.
+#define PREINFUSION_TIMEOUT_MIN_SECONDS       5
+#define PREINFUSION_TIMEOUT_MAX_SECONDS       120
 
 // "Auto" pre-infusion (asked by the user 2026-12-05): the pump runs until the puck resists. While the puck is not full the water goes
 // freely into it (flow In high, nothing through the OPV); once it resists, the pressure rises to the OPV, which opens: the flow In

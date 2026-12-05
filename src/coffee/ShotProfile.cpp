@@ -13,7 +13,7 @@ static bool isWait(const ProfilePhase &phase) {
 }
 
 ShotProfile makeAutoProfile(uint16_t preinfusionMl, uint16_t waitSeconds, float flowLimitMlPerS, uint8_t preinfusionPump,
-                            uint16_t autoTimeoutSeconds) {
+                            uint16_t timeoutSeconds) {
   const ShotProfile &source = PROFILE_CURRENT_AUTO;
 
   ShotProfile profile = source;
@@ -33,14 +33,16 @@ ShotProfile makeAutoProfile(uint16_t preinfusionMl, uint16_t waitSeconds, float 
     if (isPreinfusion(phase)) {
       ProfileTarget *pumped = phase.find(PROFILE_TARGET_PUMPED);
       if (preinfusionMl == PREINFUSION_AUTO) {
-        // "Auto": no volume, the puck tells when it is full; the duration of the phase is the timeout
+        // "Auto": no volume, the puck tells when it is full
         phase.targetCount = 1;
         phase.targets[0].type = PROFILE_TARGET_RESISTANCE;
         phase.targets[0].op = PROFILE_OP_GTE;
         phase.targets[0].value = 0.0f;
-        phase.durationSeconds = autoTimeoutSeconds;
       } else if (pumped) {
         pumped->value = (float)preinfusionMl;
+      }
+      if (timeoutSeconds > 0) {    // the timeout chosen on the phone
+        phase.durationSeconds = timeoutSeconds;
       }
       if (preinfusionPump > 0) {   // the level chosen on the phone
         phase.pump.mode = PROFILE_PUMP_LEVEL;
@@ -86,6 +88,15 @@ uint16_t profilePreinfusionMl() {
 uint16_t profileWaitSeconds() {
   for (uint8_t i = 0; i < PROFILE_CURRENT_AUTO.phaseCount; i++) {
     if (isWait(PROFILE_CURRENT_AUTO.phases[i])) {
+      return PROFILE_CURRENT_AUTO.phases[i].durationSeconds;
+    }
+  }
+  return 0;
+}
+
+uint16_t profilePreinfusionTimeoutSeconds() {
+  for (uint8_t i = 0; i < PROFILE_CURRENT_AUTO.phaseCount; i++) {
+    if (isPreinfusion(PROFILE_CURRENT_AUTO.phases[i])) {
       return PROFILE_CURRENT_AUTO.phases[i].durationSeconds;
     }
   }

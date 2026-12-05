@@ -712,7 +712,7 @@ void CoffeeMachine::startExtraction(uint32_t pressTime) {
   screen_.withdrawCalibration();
   extraction_.setFlowLimit(settings.flowLimit / 10.0f);
   extraction_.setPreinfusionPump((uint8_t)settings.preinfusionPump);
-  extraction_.setPreinfusionAutoTimeout((uint16_t)settings.preinfusionAutoTimeout);
+  extraction_.setPreinfusionTimeout((uint16_t)settings.preinfusionTimeout);
   extraction_.start(pressTime, settings.preinfusion, settings.preinfusionWait);
   screen_.showExtractionStarted();
   // The journal gets this extraction when its values are final

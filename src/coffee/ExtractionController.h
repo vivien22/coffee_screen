@@ -34,7 +34,8 @@
 
   PREINFUSION ends when the pre-infusion volume has entered the boiler (In - Out of the flow
   sensors, see Config.h), or after the duration of the phase in the profile. An "Auto" pre-infusion (volume PREINFUSION_AUTO) ends
-  when the puck resists (PuckResistance.h); at the timeout set on the phone the whole extraction stops (END_TIMER). The target volume (in the cup) is
+  when the puck resists (PuckResistance.h); at its timeout the whole extraction stops (END_TIMER). The timeout is the same in both cases
+  (the duration of the phase, set on the phone). The target volume (in the cup) is
   checked in RUNNING only; the water of the pre-infusion is counted in the volume, as it stays in
   the puck. RUNNING also ends after DURATION_MAX seconds, or when stop() is called. The volume and
   the duration of the extraction are final at the end of RUNNING: a flush does not change them.
@@ -92,8 +93,9 @@ class ExtractionController {
     // Level (%) of the pump during the pre-infusion of the next AUTO extractions, 0 = the level of the profile
     void setPreinfusionPump(uint8_t level) { preinfusionPump_ = level; }
 
-    // The longest "Auto" pre-infusion (s) of the next AUTO extractions (a setting of the phone)
-    void setPreinfusionAutoTimeout(uint16_t seconds) { autoTimeoutSeconds_ = seconds; }
+    // The timeout (s) of the pre-infusion of the next AUTO extractions, in volume as in "Auto" (a setting of the phone), 0 = the
+    // duration of the profile
+    void setPreinfusionTimeout(uint16_t seconds) { preinfusionTimeout_ = seconds; }
 
     // An AUTO extraction that is pumping (PREINFUSION or RUNNING) becomes a MANUAL one at once (the long push of the start button): the
     // pump keeps running, the water counted so far and the duration (from the push) are kept, the next push stops it.
@@ -295,7 +297,7 @@ class ExtractionController {
     float flowLimitMlPerS_ = 0.0f;   // the setting; put in the profile at start()
     uint8_t pumpLevel_ = 0;     // the level of the pump (%), see pumpLevel()
     uint8_t preinfusionPump_ = 0;   // see setPreinfusionPump()
-    uint16_t autoTimeoutSeconds_ = PREINFUSION_AUTO_TIMEOUT_SECONDS;   // see setPreinfusionAutoTimeout()
+    uint16_t preinfusionTimeout_ = 0;   // see setPreinfusionTimeout()
     PuckResistance puck_;       // the end of an "Auto" pre-infusion (a phase with a PROFILE_TARGET_RESISTANCE)
 
     bool settled_;              // the water after the stop is measured (given once by takeSettled())

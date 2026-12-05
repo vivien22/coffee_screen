@@ -92,19 +92,21 @@ inline bool targetReached(const ProfileTarget &target, float value) {
 // The AUTO profile for an extraction, from the template (the profile of docs/profiles/current_auto.json):
 //   preinfusionMl: water of the pre-infusion; 0 = no pre-infusion and no wait (both phases are removed); PREINFUSION_AUTO = "Auto":
 //     the pre-infusion ends when the puck resists (a PROFILE_TARGET_RESISTANCE replaces its pumped volume); after
-//     autoTimeoutSeconds (its duration) without that, the extraction stops
+//     its duration without that, the extraction stops
 //   waitSeconds: the wait after it; 0 = no wait (the phase is removed)
 //   flowLimitMlPerS: > 0 puts the main extraction in FLOW mode at that flow; 0 = the template's pump
 // The volume target of the main phase is the one of the settings, given on every pass (see ExtractionController::update()).
 //   preinfusionPump: > 0 replaces the level (%) of the pump in the pre-infusion; 0 = the template's
+//   timeoutSeconds: > 0 replaces the duration of the pre-infusion (in volume as in "Auto"); 0 = the template's
 ShotProfile makeAutoProfile(uint16_t preinfusionMl, uint16_t waitSeconds, float flowLimitMlPerS, uint8_t preinfusionPump = 0,
-                            uint16_t autoTimeoutSeconds = PREINFUSION_AUTO_TIMEOUT_SECONDS);
+                            uint16_t timeoutSeconds = 0);
 
 // The values of the AUTO profile that are the defaults of the settings (blank EEPROM): the volume in the cup of the main phase,
 // the pumped volume of the pre-infusion and the duration of the wait. 0 if the profile has no such phase.
 uint16_t profileVolumeMl();
 uint16_t profilePreinfusionMl();
 uint16_t profileWaitSeconds();
+uint16_t profilePreinfusionTimeoutSeconds();   // the duration of the pre-infusion phase
 
 // The MANUAL profile: one phase, the pump runs until a push
 ShotProfile makeManualProfile();
