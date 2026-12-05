@@ -93,6 +93,23 @@ int main() {
   eraseArc();
   CHECK(snapshot() == screen);
 
+  // 5. The tags of the duration field stay inside the ring ("WARM" is the widest): drawn whole and by the blinking, nothing in it
+  {
+    const PhaseTag tags[] = {PHASE_TAG_FLUSH, PHASE_TAG_WARM, PHASE_TAG_PREINFUSION_WAIT};
+    for (unsigned t = 0; t < sizeof(tags) / sizeof(tags[0]); t++) {
+      for (int whole = 0; whole < 2; whole++) {
+        clearScreen();
+        if (whole) drawDuration(38, TEXT_SIZE_LARGE, tags[t], true, 255);
+        else       drawPhaseTag(tags[t], true);
+        int inRing = 0;
+        for (int y = 0; y < 240; y++)
+          for (int x = 0; x < 240; x++)
+            if (frameBuffer[y * 240 + x] != COLOR_BG && hypot(x + 0.5 - 120.0, y + 0.5 - 120.0) > ARC_OUTER_RADIUS - ARC_WIDTH - 0.5) inRing++;
+        CHECK(inRing == 0);
+      }
+    }
+  }
+
   if (fails == 0) printf("test_arc: ALL OK\n");
   return fails ? 1 : 0;
 }

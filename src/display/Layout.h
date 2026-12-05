@@ -117,6 +117,7 @@
 // and "FLUSH" would not fit on the round screen there).
 #define DURATION_TAG_X                (DURATION_X + 63)   // left edge of the tag (one pixel left of what it was: FLUSH must stay inside the progress arc)
 #define DURATION_TAG_BASELINE         169                 // baseline of the tag
+#define DURATION_WARM_TAG_X           (DURATION_TAG_X - 7)  // "WARM" is 7 px wider than "FLUSH": it starts further left, to end at the same place
 #define DURATION_TAG_HEIGHT           15                  // height of the letters of the tag (erased when the tag blinks)
 
 // ============================ 3. Icons (compressed 2-bit opacity) ============================

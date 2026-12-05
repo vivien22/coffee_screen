@@ -199,8 +199,14 @@ void drawFlowLimit(uint16_t tenths, bool redrawTag) {
   }
 }
 
+// Left edge of the tag of the duration field
+static int16_t durationTagX(PhaseTag tag) {
+  return tag == PHASE_TAG_WARM ? DURATION_WARM_TAG_X : DURATION_TAG_X;
+}
+
 // Duration in seconds, with its tag (WAIT, FLUSH) when there is one.
 void drawDuration(uint16_t value, TextSize size, PhaseTag tag, bool redrawTag, uint8_t progress) {
+  const int16_t tagX = durationTagX(tag);
   // Two large digits would run into the tag (the flush goes up to 10 s): small ones, as for the three digits of a long value
   if (tag != PHASE_TAG_NONE && value > 9) {
     size = TEXT_SIZE_SMALL;
@@ -211,7 +217,7 @@ void drawDuration(uint16_t value, TextSize size, PhaseTag tag, bool redrawTag, u
   const bool keepTag = (tag != PHASE_TAG_NONE) && !redrawTag;
   int16_t zoneWidth = DURATION_ZONE_WIDTH;
   if (keepTag) {
-    zoneWidth = DURATION_TAG_X - DURATION_ZONE_X;
+    zoneWidth = tagX - DURATION_ZONE_X;
   }
 
   char text[6];
@@ -226,8 +232,8 @@ void drawDuration(uint16_t value, TextSize size, PhaseTag tag, bool redrawTag, u
     // The "s" (or the old one) can be under the tag, in a part of the field that the zone above does not cover: with large digits, and with
     // small ones too (the "s" of a number of two digits reaches x 165, the tag starts at x 158)
     if (keepTag) {
-      eraseZone(DURATION_TAG_X, DURATION_TAG_BASELINE + 1,
-                   DURATION_ZONE_X + DURATION_ZONE_WIDTH - DURATION_TAG_X,
+      eraseZone(tagX, DURATION_TAG_BASELINE + 1,
+                   DURATION_ZONE_X + DURATION_ZONE_WIDTH - tagX,
                    DURATION_ZONE_Y + DURATION_ZONE_HEIGHT - (DURATION_TAG_BASELINE + 1));
     }
 
@@ -235,18 +241,19 @@ void drawDuration(uint16_t value, TextSize size, PhaseTag tag, bool redrawTag, u
   }
 
   if (tag != PHASE_TAG_NONE && redrawTag) {
-    drawTag(tag, DURATION_TAG_X, DURATION_TAG_BASELINE);
+    drawTag(tag, tagX, DURATION_TAG_BASELINE);
   }
 }
 
 // Only the tag (used for the blinking of FLUSH).
 void drawPhaseTag(PhaseTag tag, bool visible) {
+  const int16_t tagX = durationTagX(tag);
   if (visible) {
-    drawTag(tag, DURATION_TAG_X, DURATION_TAG_BASELINE);
+    drawTag(tag, tagX, DURATION_TAG_BASELINE);
   } else {
     // Only the rows of the letters: the number and its unit are not touched
-    eraseZone(DURATION_TAG_X, DURATION_TAG_BASELINE - DURATION_TAG_HEIGHT,
-                 DURATION_ZONE_X + DURATION_ZONE_WIDTH - DURATION_TAG_X, DURATION_TAG_HEIGHT);
+    eraseZone(tagX, DURATION_TAG_BASELINE - DURATION_TAG_HEIGHT,
+                 DURATION_ZONE_X + DURATION_ZONE_WIDTH - tagX, DURATION_TAG_HEIGHT);
   }
 }
 
