@@ -26,6 +26,10 @@ class HeaterController {
     // inflowMlPerSec: flow of the water entering the boiler (0 when nothing flows).
     void update(uint32_t now, bool temperatureValid, double temperature, float inflowMlPerSec);
 
+    // Heater off, in place of update(), while the machine does not want any heat (cooldown of the boiler). The PID forgets what it
+    // had integrated: it starts afresh at the next update().
+    void rest();
+
     bool isOn() const { return on_; }
 
   private:

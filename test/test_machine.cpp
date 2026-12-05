@@ -609,8 +609,13 @@ static void steaming(){
   for(int i=0;i<100;i++) step(m,100);
   steamOn(m); CHECK(m.steaming_);
   steamOff(m); CHECK(!m.steaming_ && m.cooldown_.active() && PUMPON && pins[PIN_VALVE_RELAY]==0);
-  for(int i=0;i<(int)(COOLDOWN_RINSE_MS/100)+10;i++){ t+=100; m.flow_.in+=0.5f; m.update(); }
+  // the heater stays off for the whole cooldown, even with the probe under the brewing setpoint (asked by the user 2026-12-05), then heats again
+  probeAt(DEFAULT_TEMPERATURE+TEMPERATURE_OFFSET-30);   // far enough under it for full power (the PID of the stubs computes nothing)
+  { bool heated=false; for(int i=0;i<(int)(COOLDOWN_RINSE_MS/100)+10;i++){ t+=100; m.flow_.in+=0.5f; m.update(); heated=heated||(m.cooldown_.active() && m.heater_.isOn()); }
+    CHECK(!heated); }
   CHECK(!m.cooldown_.active() && m.cooldown_.end()==COOLDOWN_DONE && !PUMPON && pins[PIN_VALVE_RELAY]==0);
+  { bool heated=false; for(int i=0;i<30;i++){ t+=100; m.update(); heated=heated||m.heater_.isOn(); } CHECK(heated); }
+  probeAt(DEFAULT_TEMPERATURE+TEMPERATURE_OFFSET);
   // a push of the start button during the cooldown stops it and starts nothing
   probeAt(140); for(int i=0;i<100;i++) step(m,100);
   steamOn(m); steamOff(m); for(int i=0;i<30;i++){ t+=100; m.flow_.in+=0.5f; m.update(); } CHECK(!m.steaming_ && m.cooldown_.active());

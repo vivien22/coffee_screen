@@ -37,6 +37,16 @@ void HeaterController::setSetpoint(double celsius) {
   setpoint_ = celsius;
 }
 
+// The PID is put in MANUAL with an output of 0: the next update() either gives full power (far below the setpoint) or restarts the PID
+// from an empty integral (and no old derivative).
+void HeaterController::rest() {
+  pid_.SetMode(MANUAL);
+  output_ = 0;
+  manualMode_ = false;
+  feedforwardMs_ = 0;
+  setRelay(false);
+}
+
 // One pass. The relay is switched on for part of each PID_WINDOW_MS window (time-proportional control):
 //   - invalid temperature (or standby): relay off
 //   - far below the setpoint: full power, the PID stays off so that it cannot wind up

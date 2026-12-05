@@ -257,14 +257,14 @@ The PID keeps running and takes over above that.
   7.5 s) after the pump starts, and falls on for 8-11 s after it stops (about 4.4 °C more after 100 ml, the heater being on). So the end is
   judged on the probe minus what the water of the last 16 s (`COOLDOWN_LAG_MS`) has still to take off (`COOLDOWN_LAG_DEG_PER_ML`, 0.07 °C per ml:
   a guess above the measured 0.044, the heater being off here and the boiler hotter): it stops before the probe has shown the whole fall.
-  The console prints one line a second while it runs (`Cooldown probe ... anticipated ... recent ml ... pump ...`) to tune these values. The heater gets no feedforward from this water (it
-  is not an extraction) and stays off while the probe is above its setpoint. It also stops after 300 ml (`COOLDOWN_MAX_ML`: **close the
+  The console prints one line a second while it runs (`Cooldown probe ... anticipated ... recent ml ... pump ...`) to tune these values. **The heater is off for the whole cooldown**, its last
+  step included (asked 2026-12-05); the PID starts afresh when it is over or stopped. It also stops after 300 ml (`COOLDOWN_MAX_ML`: **close the
   steam wand before leaving the mode**, or the water comes out of it), after 140 s, or without a valid probe. **Without water** (less
   than 1 ml in the first 3.5 s of any pulse: the tank may run dry on the way) it stops and the drop blinks, as after an extraction, until a
   push of the start / stop button. A push of the start / stop button stops it (and starts nothing), and so does entering the steaming mode
   again. The data flash is not written while it runs. If the boiler is cool already (a short steaming) the pump does not start. The values
   started as first guesses and work on the machine (2026-12-04); in case of undershoot: a larger margin or a longer rest.
-  **The last step**: when the probe is where it must be, the pump runs for 10 s more (`COOLDOWN_RINSE_MS`) with the valve CLOSED, so the
+  **The last step**: when the probe is where it must be, the pump runs for 20 s more (`COOLDOWN_RINSE_MS`) with the valve CLOSED, so the
   water can only go out through the OPV valve and the Out flow sensor on its return, which it cools (steam came back there once and melted the
   previous sensor, the Digmesa is rated 100 °C). It needs no probe, stops the same way without water (the drop blinks) and by a push of the
   start / stop button; the cooldown screen stays until it is over. It also comes after a short steaming (the boiler already cool).
@@ -890,7 +890,7 @@ Every pin, limit, timing and tuning constant is in `src/Config.h`, with comments
 | `PIN_STEAM_SWITCH` / `STEAM_SWITCH_DEBOUNCE_MS` | A6 / 30 | The steam switch (between the pin and GND) |
 | `STEAM_TIMEOUT_MINUTES` | 5 | The steaming mode is left by itself after this long without action (0 = never) |
 | `COOLDOWN_DONE_MARGIN` / `_FIRST_PULSE_MS` / `_PULSE_MS` / `_REST_MS` | 2.0 / 10000 / 5000 / 8000 | The cooldown of the boiler when the steaming mode is left: done at this many degrees over the brewing setpoint (probe), the pump pulses |
-| `COOLDOWN_RINSE_MS` | 10000 | The last step of the cooldown: the pump with the valve closed, through the OPV and the Out sensor |
+| `COOLDOWN_RINSE_MS` | 20000 | The last step of the cooldown: the pump with the valve closed, through the OPV and the Out sensor |
 | `COOLDOWN_MAX_ML` / `_MAX_MS` / `_NO_FLOW_MS` | 300 / 140000 / 3500 | Its limits: volume, time, and the time without water after which it stops |
 | `COOLDOWN_LAG_MS` / `_LAG_DEG_PER_ML` | 16000 / 0.07 | The lag of the probe: the water of this last time still has to cool the boiler by this many degrees per ml |
 | `FLOW_OUT_SENSOR` | defined | The Out sensor is read (A2); commented out, A2 is not read and the water of the OPV is estimated (see [Without the Out sensor](#without-the-out-sensor)) |

@@ -84,7 +84,7 @@
 // the heater is off here and the boiler is hotter): first guesses that work on the machine; the serial trace of the cooldown helps to tune them.
 #define COOLDOWN_LAG_MS               16000UL   // the water pumped during this time is not fully seen by the probe yet (at most 20 s)
 #define COOLDOWN_LAG_DEG_PER_ML       0.07f
-#define COOLDOWN_RINSE_MS             10000UL   // the last step: the pump with the valve CLOSED, so the water goes out through the OPV return and the
+#define COOLDOWN_RINSE_MS             20000UL   // the last step: the pump with the valve CLOSED, so the water goes out through the OPV return and the
                                                 // Out sensor (rated 100 C: steam came back there once), which it cools; then the cooldown is over
 #define COOLDOWN_MAX_ML               300.0f    // the steam wand left open: at most this much water
 #define COOLDOWN_MAX_MS               140000UL

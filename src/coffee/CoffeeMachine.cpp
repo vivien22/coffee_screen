@@ -144,10 +144,14 @@ void CoffeeMachine::update() {
 
   const bool heating = !standby_ && temperature_.isValid();   // standby: the heater is off (same as a probe error)
   platformTrace(TRACE_HEATER);
-  heater_.update(now,
-                 heating,
-                 temperature_.celsius(),
-                 extraction_.inflowMlPerSec());
+  if (cooldown_.active()) {
+    heater_.rest();   // the cooldown takes heat away: nothing must give some back, not even in its last step
+  } else {
+    heater_.update(now,
+                   heating,
+                   temperature_.celsius(),
+                   extraction_.inflowMlPerSec());
+  }
 
   // ----- 4. What the screen shows -----
   platformTrace(TRACE_SCREEN);
