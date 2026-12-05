@@ -94,6 +94,9 @@
 // loop waits for it): turning the encoder in the steaming mode writes once, when the user stops, and never during an extraction.
 #define SETTINGS_SAVE_DELAY_MS        1500UL
 // Pre-infusion: volume (ml) and wait time (seconds). 0 skips the matching step (see docs/DOCUMENTATION.md, "Extraction phases").
+// The setting of the pre-infusion: 0 = "Off" (none), PREINFUSION_AUTO = "Auto" (it ends when the puck resists, see below), from
+// PREINFUSION_AUTO + 1 to PREINFUSION_MAX_ML = the volume (ml). The encoder goes Off, Auto, 2 ml, 3 ml...
+#define PREINFUSION_AUTO                  1
 #define PREINFUSION_MAX_ML                50
 #define PREINFUSION_WAIT_MAX_SECONDS      9
 // The flush: water through the grouphead on a push of the select button, for the time of the setting.
@@ -126,6 +129,23 @@
 #define STANDBY_MINUTES_MAX        240   // 0 = no standby
 #define STEAM_TIMEOUT_MINUTES_MAX  60    // 0 = never
 #define PREINFUSION_PUMP_MIN       25    // %, the lowest level (0 = the level of the profile): as FLOW_LIMIT_MIN_LEVEL
+// The longest "Auto" pre-infusion (s), also set from the phone: the next phase starts then even if the puck did not resist
+#define PREINFUSION_AUTO_TIMEOUT_SECONDS      60
+#define PREINFUSION_AUTO_TIMEOUT_MIN_SECONDS  5
+#define PREINFUSION_AUTO_TIMEOUT_MAX_SECONDS  120
+
+// "Auto" pre-infusion (asked by the user 2026-12-05): the pump runs until the puck resists. While the puck is not full the water goes
+// freely into it (flow In high, nothing through the OPV); once it resists, the pressure rises to the OPV, which opens: the flow In
+// drops and the flow Out appears (In + Out stays about the same). Both show in the flow of the water that stays (In - Out), which
+// drops twice as fast as In alone: the pre-infusion ends when that flow falls under PREINFUSION_AUTO_DROP_PERCENT of the highest
+// flow seen in the phase, for PREINFUSION_AUTO_CONFIRM_MS (the sensors give a new flow every FLOW_UPDATE_MS). The first
+// PREINFUSION_AUTO_SETTLE_MS are not judged (the pump starts). It only works if the pressure reaches the one of the OPV (a pump level
+// in the pre-infusion too low never makes it open); later a pressure transducer (PIN_PRESSURE) will judge it instead. First guesses,
+// to tune on the machine with the curves of the journal.
+#define PREINFUSION_AUTO_SETTLE_MS            2000UL
+#define PREINFUSION_AUTO_DROP_PERCENT         60
+#define PREINFUSION_AUTO_CONFIRM_MS           500UL
+#define PREINFUSION_AUTO_MIN_PEAK_ML_PER_S    1.0f    // a lower highest flow is not judged (the pump hardly runs)
 
 // Standby: after STANDBY_MINUTES without any action (encoder turn or push, extraction) the heater is switched
 // off and the welcome picture replaces the screen (nothing changes on the screen if WELCOME_MS is 0). Any action wakes
@@ -267,7 +287,8 @@
 //   RUNNING           pump ON  + valve open   (until the target volume is reached)
 // The pre-infusion volume (0 to PREINFUSION_MAX_ML) and the wait time (0 to PREINFUSION_WAIT_MAX_SECONDS)
 // are settings saved in EEPROM:
-//   pre-infusion volume = 0: no pre-infusion at all (the wait is skipped too)
+//   pre-infusion volume = 0: no pre-infusion at all (the wait is skipped too), shown "Off"
+//   pre-infusion volume = PREINFUSION_AUTO: "Auto", until the puck resists (see PREINFUSION_AUTO_DROP_PERCENT) or the timeout
 //   wait time = 0:           only the wait is skipped
 // The pre-infusion volume is the water counted by the flow sensors (In - Out), not the volume
 // in the cup. Safety: the pre-infusion ends after the duration of its phase in the profile even if the

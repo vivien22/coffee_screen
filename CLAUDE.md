@@ -32,6 +32,13 @@ CJMCU-111 encoder, MAX31865 + PT100, PID heater, pump and 3-way valve relays, tw
   speak of the flush after the extraction or of FLUSH_WAIT, this replaces them). Short push of the select button = flush
   (`flush` setting 1..10 s, default 5), long push = warm up (`EXTRACTION_WARMING`, setting `warm` 30..100 ml, default 60, EEPROM
   byte 8, menu right after PRE, tag WARM; In - Out without loss, not journalled, no 30 s result: ready at once). A push stops either; double push = next parameter.
+- Pre-infusion Off / Auto (asked by the user 2026-12-05): the setting `preinfusion` 0 = "Off", `PREINFUSION_AUTO` (1) = "Auto",
+  2..50 = ml (1 ml no longer exists). The words are drawn with `FontWord` (6 letters, size of the small digits, appended to `Fonts.h`
+  from the Poppins-Bold.ttf of Google Fonts main, whose digits are identical to ours) by `drawPreinfusionSetting()`. Auto =
+  `PROFILE_TARGET_RESISTANCE` in the pre-infusion phase (not a GaggiMate target), ended by `coffee/PuckResistance.h` (In - Out drops
+  under 60 % of its peak for 0.5 s, first guesses) or after `pretimeout` (phone setting, 5..120 s, default 60, byte 5 of the phone
+  area, now 7 bytes; the old 6 byte area is still read). Valid only if the OPV pressure is reached; later the pressure transducer
+  will judge it. The screen counts the ml sent UP during Auto. Test `test_puck_resistance`.
 - Select button on A5 to GND (asked by the user 2026-12-04): it replaces the push of the encoder, which is not used any more (double
   push = next parameter, long push = only wakes the machine; `CoffeeMachine::pollSelectButton()`). Where older notes below say "push of
   the encoder", read: the select button.

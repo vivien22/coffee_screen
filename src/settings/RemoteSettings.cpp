@@ -23,6 +23,7 @@ static const RemoteItem ITEMS[] = {
   {"preml",        &Settings::preinfusion,         1,  VALUE_MIN,         PREINFUSION_MAX_ML,           0},
   {"prewait",      &Settings::preinfusionWait,     1,  VALUE_MIN,         PREINFUSION_WAIT_MAX_SECONDS, 0},
   {"prepump",      &Settings::preinfusionPump,     1,  0,                 PUMP_LEVEL_FULL,              PREINFUSION_PUMP_MIN},
+  {"pretimeout",   &Settings::preinfusionAutoTimeout, 1, PREINFUSION_AUTO_TIMEOUT_MIN_SECONDS, PREINFUSION_AUTO_TIMEOUT_MAX_SECONDS, 0},
   {"flowlimit",    &Settings::flowLimit,           10, 0,                 FLOW_LIMIT_MAX_TENTHS,        FLOW_LIMIT_MIN_TENTHS},
   {"flush",        &Settings::flush,               1,  FLUSH_MIN_SECONDS, FLUSH_MAX_SECONDS,            0},
   {"warm",         &Settings::warm,                1,  WARM_MIN_ML,       WARM_MAX_ML,                  0},
@@ -61,6 +62,7 @@ static int16_t defaultOf(const RemoteItem &item) {
   if (item.field == &Settings::tempOffset) return TEMPERATURE_OFFSET;
   if (item.field == &Settings::standbyMinutes) return STANDBY_MINUTES;
   if (item.field == &Settings::steamTimeoutMinutes) return STEAM_TIMEOUT_MINUTES;
+  if (item.field == &Settings::preinfusionAutoTimeout) return PREINFUSION_AUTO_TIMEOUT_SECONDS;
   return 0;   // prepump: the level of the profile
 }
 

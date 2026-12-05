@@ -9,6 +9,8 @@
 //
 //   phase              pump  valve  ends on                      then
 //   PREINFUSION        on    open   its volume (or 30 s)         PREINFUSION_WAIT (RUNNING if the wait is 0)
+//                                   "Auto": the puck resists
+//                                   (or the timeout)
 //   PREINFUSION_WAIT   off   open   the wait time                RUNNING
 //   RUNNING            on    open   the target volume            finish(): FINISHED
 //   MANUAL             on    open   a push                       FINISHED
@@ -132,7 +134,7 @@ bool ExtractionController::beginExtraction_(uint32_t pressTime) {
 // AUTO extraction: pre-infusion (if its volume is not 0), then the main extraction up to the target volume.
 void ExtractionController::start(uint32_t pressTime, uint16_t preinfusionMl, uint16_t waitSeconds) {
   // The profile with the settings of the user: a pre-infusion volume of 0 removes the pre-infusion and the wait, a wait of 0 removes the wait
-  startProfile(pressTime, makeAutoProfile(preinfusionMl, waitSeconds, flowLimitMlPerS_, preinfusionPump_));
+  startProfile(pressTime, makeAutoProfile(preinfusionMl, waitSeconds, flowLimitMlPerS_, preinfusionPump_, autoTimeoutSeconds_));
 }
 
 // An extraction that runs the phases of a profile in order (AUTO: not MANUAL).
@@ -415,6 +417,11 @@ void ExtractionController::update(uint32_t now, uint16_t targetVolumeMl) {
     if (pumped && targetReached(*pumped, volume_->waterMl() - phaseStartWaterMl_)) {
       phaseOver = true;
     }
+    // "Auto" pre-infusion: the puck resists (the flow In - Out has dropped, see PuckResistance.h)
+    if (profile_.phases[phaseIndex_].find(PROFILE_TARGET_RESISTANCE) && puck_.tick(now, volume_->waterRateMlPerSec())) {
+      DEBUG_PRINT(F("Puck resists, peak ml/s ")); DEBUG_PRINTLN(puck_.peak());
+      phaseOver = true;
+    }
   }
   if (phaseOver) {
     if (!(flags & PHASE_FLUSH) && (uint8_t)(phaseIndex_ + 1) < profile_.phaseCount) {
@@ -437,8 +444,13 @@ void ExtractionController::update(uint32_t now, uint16_t targetVolumeMl) {
   preinfusionMlLeft_ = 0;
   if (state_ == EXTRACTION_PREINFUSION) {
     const ProfileTarget *pumped = profile_.phases[phaseIndex_].find(PROFILE_TARGET_PUMPED);
-    const float left = (pumped ? pumped->value : 0.0f) - (volume_->waterMl() - phaseStartWaterMl_);
-    preinfusionMlLeft_ = (left > 0.0f) ? (uint16_t)(left + 0.999f) : 0;
+    const float sent = volume_->waterMl() - phaseStartWaterMl_;
+    if (pumped) {
+      const float left = pumped->value - sent;
+      preinfusionMlLeft_ = (left > 0.0f) ? (uint16_t)(left + 0.999f) : 0;
+    } else {
+      preinfusionMlLeft_ = (sent > 0.0f) ? (uint16_t)sent : 0;   // "Auto": nothing to count down, the water sent counts up
+    }
   } else if (flags & PHASE_COUNTDOWN) {
     phaseSecondsLeft_ = secondsLeft(phaseLimitMs(), now);
   }
@@ -583,7 +595,8 @@ void ExtractionController::enterPhase(ExtractionState phase, uint32_t now) {
   // What the screen shows at once: the volume of the pre-infusion, the duration of a phase with a countdown
   if (phase == EXTRACTION_PREINFUSION) {
     const ProfileTarget *pumped = profile_.phases[phaseIndex_].find(PROFILE_TARGET_PUMPED);
-    preinfusionMlLeft_ = pumped ? (uint16_t)pumped->value : 0;
+    preinfusionMlLeft_ = pumped ? (uint16_t)pumped->value : 0;   // "Auto": 0 ml sent so far
+    puck_.begin(now);                                          // (used only by a phase that ends when the puck resists)
   }
   if (flags & PHASE_COUNTDOWN) {
     phaseSecondsLeft_ = phaseDurationSeconds(phase);

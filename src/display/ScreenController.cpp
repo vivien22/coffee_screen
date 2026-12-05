@@ -643,7 +643,7 @@ void ScreenController::render(uint32_t now) {
     // Otherwise it shows the volume (or the countdown of the pre-infusion volume).
     if (editor_.active() == PARAMETER_PREINFUSION) {
       volumeRoll_ = DigitRoll();   // a setting is drawn as it is: its number does not roll
-      drawVolume(settings().preinfusion, TEXT_SIZE_LARGE, PHASE_TAG_PREINFUSION, redrawTag);
+      drawPreinfusionSetting(settings().preinfusion, redrawTag);   // "Off", "Auto" or the volume
     } else if (editor_.active() == PARAMETER_WARM) {
       volumeRoll_ = DigitRoll();
       drawVolume(settings().warm, TEXT_SIZE_LARGE, PHASE_TAG_WARM, redrawTag);
@@ -805,6 +805,8 @@ void ScreenController::drawLook(Row row, const RowLook &look, uint8_t brightness
   } else if (row == ROW_VOLUME) {
     if (look.kind == LOOK_FLOW_LIMIT) {
       drawFlowLimit((uint16_t)look.value, true);
+    } else if (look.kind == LOOK_PREINFUSION) {
+      drawPreinfusionSetting((uint16_t)look.value, true);
     } else {
       drawVolume((uint16_t)look.value, (TextSize)look.size, (PhaseTag)look.tag, true);
     }

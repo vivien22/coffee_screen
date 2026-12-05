@@ -167,6 +167,36 @@ void drawVolume(uint16_t value, TextSize size, PhaseTag tag, bool redrawTag, uin
   }
 }
 
+// "Off" and "Auto" are words, not numbers: drawn with putText() (one opaque block, the rectangle of the word), at the size of the small
+// digits and on the baseline of the number. "Auto" (86 px) is wider than the room left of the tag, but its letters stay under the tag
+// (they are lower than the large digits), where the "ml" goes too.
+void drawPreinfusionSetting(uint16_t value, bool redrawTag) {
+  if (value > PREINFUSION_AUTO) {
+    drawVolume(value, TEXT_SIZE_LARGE, PHASE_TAG_PREINFUSION, redrawTag);
+    return;
+  }
+
+  // A frame of a fade over the last one (repaintField): the word covers what it replaces, nothing is erased (it would blink)
+  const bool repaint = volumeField.repaint;
+  volumeField.repaint = false;
+  if (!repaint) {
+    // The number (or the other word) and its "ml" go: up to the tag, and under it (as in drawVolume)
+    eraseZone(VOLUME_ZONE_X, VOLUME_ZONE_Y, redrawTag ? VOLUME_ZONE_WIDTH : VOLUME_TAG_X - VOLUME_ZONE_X, VOLUME_ZONE_HEIGHT);
+    if (!redrawTag) {
+      eraseZone(VOLUME_TAG_X, VOLUME_TAG_BASELINE + 1,
+                VOLUME_ZONE_X + VOLUME_ZONE_WIDTH - VOLUME_TAG_X,
+                VOLUME_ZONE_Y + VOLUME_ZONE_HEIGHT - (VOLUME_TAG_BASELINE + 1));
+    }
+  }
+  volumeField.valid = false;   // the next number is drawn whole, its zone erased first
+
+  putText(FONT_WORD, VOLUME_X, VOLUME_BASELINE, COLOR_TEXT, value == 0 ? F("011") : F("2345"));   // FontWord codes: O f f, A u t o
+
+  if (redrawTag) {
+    drawTag(PHASE_TAG_PREINFUSION, VOLUME_TAG_X, VOLUME_TAG_BASELINE);
+  }
+}
+
 // The flow limit: tenths of ml/s, "2:5 ml/s" (the decimal point is the glyph ':' of FontSmall, as in drawTemperature), in the volume
 // field with the tag LIMIT. The tag is drawn only if redrawTag; the number is drawn again only when it changed (drawNumber).
 void drawFlowLimit(uint16_t tenths, bool redrawTag) {

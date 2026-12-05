@@ -17,13 +17,17 @@
 
 #pragma once
 #include <stdint.h>
+#include "../Config.h"   // PREINFUSION_AUTO
 
 #define PROFILE_MAX_PHASES   4
 #define PROFILE_MAX_TARGETS  3
 
 enum ProfileKind : uint8_t { PROFILE_KIND_PREINFUSION, PROFILE_KIND_BREW };
 enum ProfilePumpMode : uint8_t { PROFILE_PUMP_LEVEL, PROFILE_PUMP_FLOW };
-enum ProfileTargetType : uint8_t { PROFILE_TARGET_PUMPED, PROFILE_TARGET_VOLUMETRIC };
+// PROFILE_TARGET_RESISTANCE is NOT a GaggiMate target: the "Auto" pre-infusion of the menu, made by makeAutoProfile() only (the
+// converter of the JSON never writes it). The phase ends when the puck resists (see PuckResistance.h); its value is not used. With a
+// pressure transducer it would become a GaggiMate "pressure" target.
+enum ProfileTargetType : uint8_t { PROFILE_TARGET_PUMPED, PROFILE_TARGET_VOLUMETRIC, PROFILE_TARGET_RESISTANCE };
 enum ProfileOperator : uint8_t { PROFILE_OP_GTE, PROFILE_OP_LTE };
 
 struct ProfileTarget {
@@ -86,12 +90,15 @@ inline bool targetReached(const ProfileTarget &target, float value) {
 // it is to ExtractionController::startProfile().
 //
 // The AUTO profile for an extraction, from the template (the profile of docs/profiles/current_auto.json):
-//   preinfusionMl: water of the pre-infusion; 0 = no pre-infusion and no wait (both phases are removed)
+//   preinfusionMl: water of the pre-infusion; 0 = no pre-infusion and no wait (both phases are removed); PREINFUSION_AUTO = "Auto":
+//     the pre-infusion ends when the puck resists (a PROFILE_TARGET_RESISTANCE replaces its pumped volume), at the latest after
+//     autoTimeoutSeconds (its duration)
 //   waitSeconds: the wait after it; 0 = no wait (the phase is removed)
 //   flowLimitMlPerS: > 0 puts the main extraction in FLOW mode at that flow; 0 = the template's pump
 // The volume target of the main phase is the one of the settings, given on every pass (see ExtractionController::update()).
 //   preinfusionPump: > 0 replaces the level (%) of the pump in the pre-infusion; 0 = the template's
-ShotProfile makeAutoProfile(uint16_t preinfusionMl, uint16_t waitSeconds, float flowLimitMlPerS, uint8_t preinfusionPump = 0);
+ShotProfile makeAutoProfile(uint16_t preinfusionMl, uint16_t waitSeconds, float flowLimitMlPerS, uint8_t preinfusionPump = 0,
+                            uint16_t autoTimeoutSeconds = PREINFUSION_AUTO_TIMEOUT_SECONDS);
 
 // The values of the AUTO profile that are the defaults of the settings (blank EEPROM): the volume in the cup of the main phase,
 // the pumped volume of the pre-infusion and the duration of the wait. 0 if the profile has no such phase.

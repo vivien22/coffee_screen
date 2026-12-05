@@ -344,7 +344,7 @@ function show(entries, all = entries) {
   if (!have) return;
   $("water").innerHTML = waterChart(entries);
   $("more").innerHTML = moreChart(entries);
-  $("rows").innerHTML = entries.map((e) => `<tr><td>#${e.n}</td><td>${END_LABEL[e.reason] || e.reason}, ${PHASE_LABEL[e.phase] || e.phase}</td><td>${e.target}</td><td>${e.pre}</td><td>${e.wait}</td>` +
+  $("rows").innerHTML = entries.map((e) => `<tr><td>#${e.n}</td><td>${END_LABEL[e.reason] || e.reason}, ${PHASE_LABEL[e.phase] || e.phase}</td><td>${e.target}</td><td>${e.pre === 0 ? "Off" : (e.pre === 1 ? "Auto" : e.pre)}</td><td>${e.wait}</td>` +
     `<td>${e.dur} s</td><td>${f1(e.inn)}</td><td>${f1(e.out)}</td><td>${f1(e.net)}</td><td>${f1(e.loss)}</td><td><b>${e.cup}</b></td><td>${e.cal || ""}</td><td>${e.delay.toFixed(2)}</td><td>${e.t0} → ${e.t1} °C</td></tr>`).join("");
 }
 
@@ -405,9 +405,10 @@ function linkChanged(isConnected, message) {
 const SETTING_TEXT = {
   temp: ["Brewing temperature", "°C"],
   volume: ["Volume in the cup", "ml"],
-  preml: ["Pre-infusion volume", "ml", "0 = no pre-infusion"],
+  preml: ["Pre-infusion volume", "ml", "0 = Off (no pre-infusion), 1 = Auto (until the puck resists)"],
   prewait: ["Wait after the pre-infusion", "s", "0 = no wait"],
   prepump: ["Pump level in the pre-infusion", "%", "0 = the level of the profile. A low level may not pump: no water error"],
+  pretimeout: ["Longest Auto pre-infusion", "s", "Auto ends here if the puck did not resist (the OPV pressure must be reached)"],
   flowlimit: ["Flow limit of the extraction", "ml/s", "0 = no limit"],
   flush: ["Flush", "s"],
   warm: ["Cup warming water", "ml"],

@@ -120,6 +120,9 @@ void drawFlowLimit(uint16_t tenths, bool redrawTag);
 // progress: DISPLAY_ROLL_DONE, or a frame of the roll from the number drawn last (the digits that change leave upward, the new ones come
 // from below); only when the field shows the same look (size, tag) as before.
 void drawVolume(uint16_t value, TextSize size, PhaseTag tag, bool redrawTag, uint8_t progress = DISPLAY_ROLL_DONE);
+// The setting of the pre-infusion in the volume field, with the tag PRE: "Off" (0), "Auto" (PREINFUSION_AUTO), else the volume in
+// large digits as drawVolume(). redrawTag as drawVolume().
+void drawPreinfusionSetting(uint16_t value, bool redrawTag);
 // tag: top right of the field, above the unit, whatever the size of the digits.
 // redrawTag false: only the number and its unit are erased and redrawn, the tag already on the
 // screen is left as it is (use it when only the number changed). true: the whole field is redrawn.
