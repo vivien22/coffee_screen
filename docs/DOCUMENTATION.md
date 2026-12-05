@@ -620,8 +620,8 @@ heater and the arc use In - Out as before.
   hundred ms) and the puck drips after the stop: the delay takes both and is **learned** the same way, with its own value
   (`SCALE_STOP_DELAY_*`, first 1.0 s, saved at EEPROM 8130), measured `SCALE_SETTLE_MS` (5 s) after the stop.
 - **The progress arc** of a weighed extraction: the pre-infusion in ml and its wait each have their own circle (from its start to
-  its end), an "Auto" pre-infusion has none, and the extraction follows the weight of the cup, the full circle at the target (the
-  pump stops a little before it, so the circle is erased before it is quite full).
+  its end), an "Auto" pre-infusion has none, and the extraction follows the weight of the cup, the full circle at the target. The
+  pump stops a little before it: the arc stays and the drops go on filling it, as long as they are measured (`SCALE_SETTLE_MS`).
 - **The learning speed** of the stop delay of the scale is the setting `scalegain` of the app (0.5; 0 = no more learning).
 - **The scale lost during the extraction** (no weight for `SCALE_TIMEOUT_MS`, or the weight falls `SCALE_DROP_G` below the start:
   the cup taken, the scale tared): the extraction goes on at once with the flow sensors (In - Out - loss), never the other way.

@@ -319,9 +319,18 @@ void CoffeeMachine::closeDirectCalibration(bool validate) {
 }
 
 // Section 4 of update(): the state of the extraction on the screen; the final values of an extraction are shown once it stopped.
+// The weight in the cup against the target; without a recent weight the arc stays
+void CoffeeMachine::showWeightArc(uint32_t now) {
+  float grams;
+  const uint16_t target = screen_.settings().volume;
+  if (target > 0 && extraction_.scaleCupGrams(now, grams)) {
+    screen_.showArcProgress(grams / target);
+  }
+}
+
 // The arc of an extraction weighed by the scale (asked by the user 2026-12-05): the pre-infusion (in ml) and the wait each have their
 // own circle, an "Auto" pre-infusion has none, and the extraction goes round with the weight the scale gives, the full circle at the
-// target. (The pump stops a little before the target: the circle is then not full yet.)
+// target. (The pump stops a little before the target: the drops complete the circle, see showExtraction().)
 void CoffeeMachine::showWeighedArc(uint32_t now) {
   const ExtractionState state = extraction_.state();
   if (state != lastState_) {
@@ -329,11 +338,7 @@ void CoffeeMachine::showWeighedArc(uint32_t now) {
   }
 
   if (state == EXTRACTION_RUNNING) {
-    float grams;
-    const uint16_t target = screen_.settings().volume;
-    if (target > 0 && extraction_.scaleCupGrams(now, grams)) {   // without a recent weight the arc stays
-      screen_.showArcProgress(grams / target);
-    }
+    showWeightArc(now);
   } else {
     const float done = extraction_.preinfusionProgress(now);
     if (done >= 0.0f) {
@@ -412,9 +417,24 @@ void CoffeeMachine::showExtraction(uint32_t now) {
         break;
     }
   }
-  // The end, reached or interrupted (extraction, flush, warm up): no arc left on the screen, even while the result stays
+  // The end, reached or interrupted (extraction, flush, warm up): no arc left on the screen, even while the result stays. Except a
+  // weighed extraction stopped in its main phase: its arc goes on filling with the drops, as long as they are measured
+  // (asked by the user 2026-12-05).
   if (justStopped) {
-    screen_.clearArc();
+    arcOnDrops_ = extraction_.weighed() && extraction_.settlePending();
+    if (!arcOnDrops_) {
+      screen_.clearArc();
+    }
+  }
+  if (extracting) {
+    arcOnDrops_ = false;   // the ring belongs to what has just started
+  } else if (arcOnDrops_) {
+    if (extraction_.settlePending()) {
+      showWeightArc(now);
+    } else {
+      arcOnDrops_ = false;
+      screen_.clearArc();
+    }
   }
   wasExtracting_ = extracting;
   if (extracting) {

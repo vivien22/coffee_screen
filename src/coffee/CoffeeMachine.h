@@ -69,6 +69,7 @@ class CoffeeMachine {
     void updateExtraction(uint32_t now);   // sections 2 and 4 of update()
     void showExtraction(uint32_t now);
     void showWeighedArc(uint32_t now);   // the progress arc of an extraction weighed by the scale
+    void showWeightArc(uint32_t now);    // its main phase: the weight in the cup against the target
     void saveSettings();       // the settings are to be saved (written SETTINGS_SAVE_DELAY_MS after the last change) and the setpoint is applied
     void saveSettingsNow();    // the same, written at once (before an extraction starts)
     void applySetpoint();      // the temperature setpoint of the mode to the heater
@@ -107,6 +108,7 @@ class CoffeeMachine {
     uint32_t settingsChangedAt_ = 0;
     bool stopDelayPending_ = false;   // the learned stop delay is to be written
     bool scaleStopDelayPending_ = false;   // the same for the one learned on the scale
+    bool arcOnDrops_ = false;   // the arc of a weighed extraction stays after its stop, while the drops are measured
     uint32_t targetShownUntil_ = 0;   // the target stays on the screen, not the weight of the scale, until then
     bool standby_ = false;            // the heater is off after STANDBY_MINUTES without activity
     uint32_t lastActivityAt_ = 0;

@@ -909,6 +909,14 @@ static void weighedArc(){
   CHECK(waitStart<ARC_SEGMENTS/10 && waitMax>ARC_SEGMENTS*9/10);   // the wait: another one, from the start
   CHECK(runStart<ARC_SEGMENTS/10);                       // the extraction: again from the start...
   CHECK(atHalf-ARC_SEGMENTS/2<=ARC_SEGMENTS/20 && ARC_SEGMENTS/2-atHalf<=ARC_SEGMENTS/20);   // ...half way with half of the target in the cup
+  // the pump has stopped before the target: the arc stays and the drops complete it, then it goes
+  const int atStop=m.screen_.arcTarget_;
+  CHECK(!m.extraction_.isActive() && atStop>ARC_SEGMENTS/2 && atStop<ARC_SEGMENTS);
+  m.flow_.rate=0;
+  for(int i=0;i<200;i++){ t+=10; if(cup<20.5f) cup+=0.02f; weigh(); m.update(); }
+  CHECK(m.extraction_.settlePending() && m.screen_.arcTarget_==ARC_SEGMENTS);
+  for(int i=0;i<400;i++){ t+=10; weigh(); m.update(); }
+  CHECK(!m.extraction_.settlePending() && m.screen_.arcTarget_==0);
   Serial.in.clear();
   printf("weighed arc: ok\n");
 }
