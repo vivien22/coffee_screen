@@ -268,6 +268,14 @@ void ScreenController::showArcProgress(float done) {
 }
 
 // The drop icon blinks while the no-water error lasts, and stays on again once it is cleared.
+void ScreenController::showVolumeInGrams(bool grams) {
+  if (grams == volumeInGrams_) {
+    return;
+  }
+  volumeInGrams_ = grams;
+  dirty_ |= DIRTY_VOLUME;   // another look of the field (drawVolume()): drawn whole, with its new unit
+}
+
 void ScreenController::showNoWater(bool error) {
   if (error) {
     dropBlink_.start();
@@ -707,7 +715,7 @@ void ScreenController::render(uint32_t now) {
 
 // The volume field as it shows the extraction (see render()), with the progress of a roll
 void ScreenController::drawVolumeValue(int16_t value, bool redrawTag, uint8_t progress) {
-  drawVolume(value, editor_.active() == PARAMETER_VOLUME ? TEXT_SIZE_LARGE : TEXT_SIZE_SMALL, volumeTagShown_, redrawTag, progress);
+  drawVolume(value, editor_.active() == PARAMETER_VOLUME ? TEXT_SIZE_LARGE : TEXT_SIZE_SMALL, volumeTag(), redrawTag, progress);
 }
 
 void ScreenController::drawDurationValue(int16_t value, bool redrawTag, uint8_t progress) {
@@ -755,7 +763,7 @@ ScreenController::RowLook ScreenController::lookOf(Row row, ActiveParameter acti
     } else if (active == PARAMETER_CALIBRATION) {
       look.kind = LOOK_CALIBRATION; look.size = TEXT_SIZE_LARGE; look.tag = PHASE_TAG_CALIBRATION; look.value = editor_.calibrationValue();
     } else {
-      look.size = active == PARAMETER_VOLUME ? TEXT_SIZE_LARGE : TEXT_SIZE_SMALL; look.tag = volumeTagShown_; look.value = volumeShown_;
+      look.size = active == PARAMETER_VOLUME ? TEXT_SIZE_LARGE : TEXT_SIZE_SMALL; look.tag = volumeTag(); look.value = volumeShown_;
     }
   } else {
     if (active == PARAMETER_PREINFUSION_WAIT) {

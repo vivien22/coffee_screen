@@ -321,6 +321,18 @@ void CoffeeMachine::showExtraction(uint32_t now) {
   const bool flushJustEnded = justStopped && lastState_ == EXTRACTION_FLUSHING;
   const bool warmJustEnded = justStopped && lastState_ == EXTRACTION_WARMING;
 
+  // The unit of the volume: "g" while the volume shown is a weight. An extraction (and its result, also during the flush after it):
+  // weighed by the scale to its end or not. At rest: the scale is there, so the target is a weight. The warm up counts the water (ml).
+  bool grams;
+  if (extracting && !extraction_.isFlush()) {
+    grams = extraction_.weighed();
+  } else if (resultShown_ || (extraction_.isFlush() && resultBeforeFlush_)) {
+    grams = extraction_.weighed();
+  } else {
+    grams = extraction_.scaleReady(now);
+  }
+  screen_.showVolumeInGrams(grams);
+
   if (flushJustEnded) {
     // End of the flush: what was on the screen comes back (the values of the last extraction for EXTRACTION_RESULT_DISPLAY_MS)
     if (resultBeforeFlush_) {

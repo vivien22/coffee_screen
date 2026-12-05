@@ -136,7 +136,15 @@ class ScreenController {
     // Call it on every pass: it only acts when the value changes.
     void showNoWater(bool error);
 
+    // The volume of the extraction is a weight (the scale): its unit is "g" instead of "ml" wherever the volume field shows the
+    // volume (the target, the cup, the result; not the pre-infusion, the warm up, CAL). Call it on every pass: it only acts when the
+    // value changes, and then draws the field again.
+    void showVolumeInGrams(bool grams);
+
   private:
+    // The tag of the volume field as it is drawn: the one of the phase, or PHASE_TAG_GRAMS for the volume in grams
+    PhaseTag volumeTag() const { return (volumeTagShown_ == PHASE_TAG_NONE && volumeInGrams_) ? PHASE_TAG_GRAMS : volumeTagShown_; }
+
     enum DirtyFlags : uint8_t {
       DIRTY_NONE        = 0,
       DIRTY_VOLUME      = 1 << 0,   // the whole field: number, unit and tag
@@ -166,6 +174,7 @@ class ScreenController {
     int16_t volumeShown_ = 0;
     int16_t durationShown_ = 0;
     PhaseTag volumeTagShown_ = PHASE_TAG_NONE;     // tag drawn in the volume field
+    bool volumeInGrams_ = false;                    // see showVolumeInGrams()
     PhaseTag durationTagShown_ = PHASE_TAG_NONE;   // tag drawn in the duration field
 
     Blinker tagBlink_{FLUSH_BLINK_MS, false};   // the "FLUSH" / "WARM" tag blinks during the flush and the warm up

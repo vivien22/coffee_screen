@@ -889,8 +889,9 @@ static void weighed(){
   const float loss=m.extraction_.loss();
   float cup=0, drip=0;
   auto weigh=[&](){ if(t%100==0){ char s[24]; snprintf(s,24,"w %.1f\n",120.0f+cup); Serial.in+=s; } };   // a cup of 120 g on the scale
+  CHECK(!m.screen_.volumeInGrams_);                                       // no scale yet: ml
   for(int i=0;i<50;i++){ t+=10; weigh(); m.update(); }
-  CHECK(m.extraction_.scaleReady(t));
+  CHECK(m.extraction_.scaleReady(t) && m.screen_.volumeInGrams_);         // the scale is there: the target is in g
   m.handleStartButton(); unsigned long t0=t; bool pumped=false;
   for(int i=0;i<2500;i++){                                               // 5 ml/s of In, 2 g/s into the cup, 3 g of drops after the stop
     t+=10;
@@ -899,6 +900,8 @@ static void weighed(){
     weigh(); m.update();
   }
   CHECK(m.extraction_.weighed() && m.extraction_.state()==EXTRACTION_FINISHED);
+  CHECK(m.screen_.volumeInGrams_);                                        // the result is a weight
+  { bool drawn=false; for(auto&c:calls) if(c.find("vol(")==0 && c.find(",7,")!=std::string::npos) drawn=true; CHECK(drawn); }   // PHASE_TAG_GRAMS
   CHECK(m.extraction_.volumeMl()>=19 && m.extraction_.volumeMl()<=22);   // the weight in the cup
   CHECK(!m.screen_.calibrationAvailable());                               // nothing to enter
   const float measured=m.extraction_.netVolumeMl()-m.extraction_.volumeMl();
@@ -909,6 +912,9 @@ static void weighed(){
   const float learned=m.extraction_.scaleStopDelaySeconds();
   CHECK(learned>SCALE_STOP_DELAY_DEFAULT_S);                              // 3 g at 2 g/s = 1.5 s: it moved toward it
   { CoffeeMachine m2; t+=1000; m2.begin(); CHECK(m2.extraction_.scaleStopDelaySeconds()==learned); }
+  // no weight any more: back to ml once the result is gone
+  for(int i=0;i<4000;i++){ t+=10; m.update(); }
+  CHECK(!m.screen_.volumeInGrams_);
   Serial.in.clear();
   printf("weighed: ok\n");
 }

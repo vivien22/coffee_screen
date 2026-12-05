@@ -94,10 +94,12 @@
 #define VOLUME_X                      84    // left edge of the number
 #define VOLUME_BASELINE               142   // baseline of the number
 #define VOLUME_UNIT_BASELINE          141   // baseline of "ml"
+// baseline of "g" (the volume weighed by the scale): its tail goes 8 px under it, so it is 2 px higher than "ml" to stay in the zone
+#define VOLUME_GRAM_BASELINE          139
 #define VOLUME_ZONE_X                 83    // zone erased before each update: x 83 -> 240 (3 digits max, the drop is not touched)
-#define VOLUME_ZONE_Y                 99    // y 99 -> 145
+#define VOLUME_ZONE_Y                 99    // y 99 -> 147 (the tail of the "g"; the duration zone starts at 148)
 #define VOLUME_ZONE_WIDTH             157
-#define VOLUME_ZONE_HEIGHT            46
+#define VOLUME_ZONE_HEIGHT            49
 #define VOLUME_UNIT_DX                4     // offset of "ml" from the end of the number
 // "PRE" tag (pre-infusion volume): top right of the volume field, above the "ml". Fixed position,
 // small or large digits (up to "50", pre-infusion maximum).

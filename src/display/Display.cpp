@@ -132,11 +132,15 @@ static void drawTag(PhaseTag tag, int16_t x, int16_t baseline) {
           (tag == PHASE_TAG_CALIBRATION ? F("=48") : (tag == PHASE_TAG_FLUSH ? F("789:;") : F("3456"))));
 }
 
-// Volume in ml, with its tag (PRE, CAL...) when there is one. The tag is redrawn only if redrawTag.
+// Volume in ml, with its tag (PRE, CAL...) when there is one. The tag is redrawn only if redrawTag. PHASE_TAG_GRAMS: no tag, the unit
+// is "g" (the weight in the cup); it is another look of the field, so a change between ml and g draws the whole field again.
 void drawVolume(uint16_t value, TextSize size, PhaseTag tag, bool redrawTag, uint8_t progress) {
+  const bool grams = (tag == PHASE_TAG_GRAMS);
+  const bool hasTag = (tag != PHASE_TAG_NONE) && !grams;
+
   // The tag already drawn is kept when only the number changes: the zone of the number stops where the
   // tag starts.
-  const bool keepTag = (tag != PHASE_TAG_NONE) && !redrawTag;
+  const bool keepTag = hasTag && !redrawTag;
   int16_t zoneWidth = VOLUME_ZONE_WIDTH;
   if (keepTag) {
     zoneWidth = VOLUME_TAG_X - VOLUME_ZONE_X;
@@ -146,11 +150,13 @@ void drawVolume(uint16_t value, TextSize size, PhaseTag tag, bool redrawTag, uin
   itoa(value, text, 10);
 
   bool moved;
-  const int16_t xNumberEnd = drawNumber(volumeField, text, size, tag, tag != PHASE_TAG_NONE && redrawTag,
+  const int16_t xNumberEnd = drawNumber(volumeField, text, size, tag, hasTag && redrawTag,
                                         VOLUME_ZONE_X, VOLUME_ZONE_Y, zoneWidth, VOLUME_ZONE_HEIGHT,
                                         VOLUME_X, VOLUME_BASELINE, moved, false, progress);
 
-  if (moved) {
+  if (moved && grams) {
+    putText(FONT_UNIT, xNumberEnd + VOLUME_UNIT_DX, VOLUME_GRAM_BASELINE, COLOR_TEXT, F("7"));   // FontUnit code: g
+  } else if (moved) {
     // The "ml" (small or large digits) can reach under the tag, in a part of the field that the zone
     // above does not cover: erased too, below the tag.
     if (keepTag) {
@@ -162,7 +168,7 @@ void drawVolume(uint16_t value, TextSize size, PhaseTag tag, bool redrawTag, uin
     putText(FONT_UNIT, xNumberEnd + VOLUME_UNIT_DX, VOLUME_UNIT_BASELINE, COLOR_TEXT, F("21"));
   }
 
-  if (tag != PHASE_TAG_NONE && redrawTag) {
+  if (hasTag && redrawTag) {
     drawTag(tag, VOLUME_TAG_X, VOLUME_TAG_BASELINE);
   }
 }
