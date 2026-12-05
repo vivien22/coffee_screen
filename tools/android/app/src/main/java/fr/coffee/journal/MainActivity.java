@@ -210,15 +210,5 @@ public class MainActivity extends Activity {
         public double savedTime() {
             return preferences().getLong(KEY_TIME, 0);
         }
-
-        // Sends the text of the last journal to another app (mail, Drive, Quick Share...)
-        @JavascriptInterface
-        public void share() {
-            Intent send = new Intent(Intent.ACTION_SEND);
-            send.setType("text/plain");
-            send.putExtra(Intent.EXTRA_SUBJECT, "Journal of the coffee machine");
-            send.putExtra(Intent.EXTRA_TEXT, savedText());
-            runOnUiThread(() -> startActivity(Intent.createChooser(send, "Share the journal")));
-        }
     }
 }

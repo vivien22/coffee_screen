@@ -334,7 +334,7 @@ need a pass every few milliseconds). It writes nothing.
 port itself (Web Serial API), sends `j`, and draws the journal: a summary, the water of each extraction, the duration and the temperatures,
 the **flow curves** (below), a table, and the text the machine sent. The first time it asks which port is the machine (then it remembers: the next time the journal is read
 as soon as the page opens). It closes the port after the answer, so nothing stays blocked; close the serial monitors before. The button
-**Example** shows made up extractions without a machine. The box **only target reached** hides, in the charts, the curves and the table, the
+Opened with `#demo` at the end of its address, the page shows made up extractions without a machine. The box **only target reached** hides, in the charts, the curves and the table, the
 extractions that ended otherwise (button, no water, maximum time); the cards of the summary still count them all, and the browser
 remembers the choice.
 
@@ -342,7 +342,7 @@ remembers the choice.
 
 `tools/android/` is a small app, "Coffee journal", that shows the same page on an Android phone (10 or later) plugged into the board by a
 USB-C data cable; the phone powers the board. It reads the journal as soon as it finds the machine, keeps the last one to look at it
-again without the machine, and **Share** sends its text to another app. **Settings** lists and changes the settings of the machine
+again without the machine. **Settings** lists and changes the settings of the machine
 (below). It has no access to the network. The page is `tools/journal_viewer.html`, copied into the app at every build.
 
 Build it with Android Studio (*Open*, the `tools/android` folder) or from that folder with `./gradlew assembleDebug` (`JAVA_HOME` = the

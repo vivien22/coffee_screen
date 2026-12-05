@@ -65,7 +65,7 @@ select { font: inherit; padding: 5px 8px; border-radius: 8px; border: 1px solid 
 #tip { position: absolute; pointer-events: none; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 6px 9px; font-size: 12px; line-height: 1.5; white-space: nowrap; box-shadow: 0 2px 8px rgba(0,0,0,.18); }
 #log { font: 12px ui-monospace, Consolas, monospace; white-space: pre-wrap; color: var(--muted); max-height: 160px; overflow: auto; margin: 0; }
 body.settings main > :not(#settings-card):not(#error) { display: none !important; }
-body.settings .filter, body.settings #share, body.settings #demo, body.settings #status { display: none !important; }
+body.settings .filter, body.settings #status { display: none !important; }
 .setting { display: grid; grid-template-columns: 1fr auto auto; gap: 6px 8px; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--line); }
 .setting .what { grid-column: 1 / -1; }
 .setting .what b { display: block; font-weight: 600; }
@@ -88,9 +88,7 @@ body.settings .filter, body.settings #share, body.settings #demo, body.settings 
   <label class="filter" title="Hide the extractions stopped by the button, by the lack of water or by the maximum time"><input type="checkbox" id="only-target"> only target reached</label>
   <button id="read" class="primary">Read the journal</button>
   <button id="choose" title="Choose the port of the machine (asked once, then remembered)">Choose the port</button>
-  <button id="share" hidden>Share</button>
   <button id="settings-button" hidden>Settings</button>
-  <button id="demo">Example</button>
 </header>
 <main>
   <div class="card msg" id="nosupport" hidden>This browser cannot read a serial port. Open this page in <b>Chrome</b> or <b>Edge</b>.</div>
@@ -378,7 +376,7 @@ function useAnswer(text, when) {
 // ---- the Android app: it reads the serial line itself and calls these
 const APP = window.AndroidSerial || null;
 function journalBusy() { showError(""); setStatus("reading..."); $("read").disabled = true; }
-function journalReceived(text, time) { $("read").disabled = false; showError(""); useAnswer(text, new Date(time)); $("share").hidden = !APP || !APP.savedText(); }
+function journalReceived(text, time) { $("read").disabled = false; showError(""); useAnswer(text, new Date(time)); }
 function journalFailed(message) { $("read").disabled = false; setStatus("cannot read"); showError(message); }
 
 // ---- the settings of the machine (app only): "SET <name> <value> <min> <max> <default> <lowest>" lines
@@ -562,7 +560,6 @@ function loadExample() {
   render();
   setStatus("example (not read from the machine)");
 }
-$("demo").addEventListener("click", loadExample);
 
 function selfTest() {
   const fails = [];
@@ -617,14 +614,12 @@ else if (APP) {
   // the app: no port to choose; the journal read last is shown while the machine is not there
   $("choose").hidden = true;
   startSettings();
-  $("log-card").hidden = true;   // the raw text is not shown on the phone (Share gives it)
-  $("share").addEventListener("click", () => APP.share());
+  $("log-card").hidden = true;   // the raw text is not shown on the phone
   const saved = APP.savedText();
   if (saved) {
     const when = new Date(APP.savedTime());
     useAnswer(saved, when);
     setStatus(`journal of ${when.toLocaleString()}`);
-    $("share").hidden = false;
   }
 }
 else if (HAS_SERIAL) {
