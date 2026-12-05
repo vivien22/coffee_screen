@@ -612,7 +612,8 @@ heater and the arc use In - Out as before.
 - **The stop before the target** works as above, on the weight: `weight + delay x flow into the cup >= target`, the flow being
   the slope of the weight over the last second. The weight comes late (the filter of the scale, Bluetooth, the phone: a few
   hundred ms) and the puck drips after the stop: the delay takes both and is **learned** the same way, with its own value
-  (`SCALE_STOP_DELAY_*`, first 1.0 s, saved at EEPROM 8130), measured `SCALE_SETTLE_MS` (4 s) after the stop.
+  (`SCALE_STOP_DELAY_*`, first 1.0 s, saved at EEPROM 8130), measured `SCALE_SETTLE_MS` (5 s) after the stop. The anticipation is
+  at most `SCALE_ANTICIPATION_MAX_G` = 20 g (8 g at first: water tests ran 6 g over every time).
 - **The scale lost during the extraction** (no weight for `SCALE_TIMEOUT_MS`, or the weight falls `SCALE_DROP_G` below the start:
   the cup taken, the scale tared): the extraction goes on at once with the flow sensors (In - Out - loss), never the other way.
   A cup taken while the drops are measured ends that measure (nothing learned), the result stays the last good weight.

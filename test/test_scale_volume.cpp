@@ -176,6 +176,12 @@ int main() {
     CHECK(s.e.cupWeightGrams() == 0.0f && s.e.volumeMl() == result && s.e.weighed());
   }
 
+  // ---- water at 5 g/s with a scale that lags a lot (the machine of 2026-12-05): the anticipation is not capped too low
+  {
+    StopDelay d(2.5f, SCALE_STOP_DELAY_MAX_S, SCALE_SETTLE_MS, SCALE_ANTICIPATION_MAX_G);
+    CHECK(std::fabs(d.anticipationMl(5.5f) - 13.75f) < 0.01f);
+  }
+
   // ---- the warm up of the cup counts the water, not the weight
   {
     Shot s;

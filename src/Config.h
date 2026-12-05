@@ -292,9 +292,11 @@
 #define SCALE_EXTRAPOLATE_MAX_MS     150UL     // between two samples the weight goes on at that flow, for this long at most
 #define SCALE_DROP_G                 5.0f      // the weight falls this far below the start: the cup was taken, the scale is left
 #define SCALE_STOP_DELAY_DEFAULT_S   1.00f     // the first delay (the drops after the stop + the lag of the scale), then learned
-#define SCALE_STOP_DELAY_MAX_S       3.0f
-#define SCALE_SETTLE_MS              4000UL    // the weight after the stop is measured this long (the last drops, the lag of the scale)
-#define SCALE_ANTICIPATION_MAX_G     8.0f      // as GaggiMate (8 ml)
+#define SCALE_STOP_DELAY_MAX_S       4.0f
+#define SCALE_SETTLE_MS              5000UL    // the weight after the stop is measured this long (the last drops, the lag of the scale)
+// 8 g at first (as GaggiMate): too low. Water tests of 2026-12-05 (journal #107 to #111, no coffee, about 5 g/s): 6 g over the target
+// every time, with the delay learned up to 2 s that this cap did not let act.
+#define SCALE_ANTICIPATION_MAX_G     20.0f
 #define SCALE_LEARN_MIN_G_PER_S      0.5f      // nothing is learned from a weaker flow into the cup
 // The loss of the flow sensors is calibrated by the weight after every extraction stopped on the scale (no CAL to enter): it moves
 // this part of the way toward the measured one (In - Out - weight), only when they differ by SCALE_CALIBRATION_MIN_ML at least
