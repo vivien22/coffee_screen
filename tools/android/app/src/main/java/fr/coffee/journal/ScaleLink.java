@@ -32,8 +32,8 @@ import java.util.UUID;
  * is connected directly, the search is only for a new scale.
  *
  * The order on connection is the one of esp32_timemore_dot (the Dot is picky): notifications on FFF1, 500 ms, "gram", 200 ms,
- * standard weighing mode. Never a tare (the user's tare is kept: the machine takes the weight at the start of the extraction as its
- * zero). Everything runs on the main thread: the Bluetooth callbacks are posted to it.
+ * standard weighing mode. Never a tare on connection (the user's tare is kept: the machine takes the weight at the start of the
+ * extraction as its zero); tare() is only what the user asks with the button. Everything runs on the main thread: the Bluetooth callbacks are posted to it.
  *
  * The permissions (BLUETOOTH_SCAN and BLUETOOTH_CONNECT, the location before Android 12) are asked by MainActivity before start().
  */
@@ -98,6 +98,13 @@ final class ScaleLink {
         stopScan();
         closeGatt();
         setState("off");
+    }
+
+    /** The tare button of the page: ignored without a connected scale */
+    void tare() {
+        if ("connected".equals(state)) {
+            write(TimemoreProtocol.tareCommand());
+        }
     }
 
     // ------------------------------------------------------------ search and connection

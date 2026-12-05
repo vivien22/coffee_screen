@@ -16,7 +16,7 @@
     <application
         android:allowBackup="false"
         android:icon="@drawable/ic_launcher"
-        android:label="Coffee journal"
+        android:label="Ascaso connect"
         android:theme="@android:style/Theme.DeviceDefault.DayNight">
 
         <!-- configChanges: turning the phone keeps the page and the connection. The app does NOT start by itself when the board is

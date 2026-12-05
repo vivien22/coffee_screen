@@ -82,6 +82,7 @@ nav button.on { color: var(--ink); font-weight: 600; border-bottom-color: var(--
 #weight .unit { font-size: 30px; font-weight: 600; color: var(--muted); margin-left: 6px; }
 #weight .where { font-size: 13px; color: var(--muted); margin-top: 6px; }
 #weight .where.sending { color: var(--accent); }
+#tare { margin-top: 10px; min-width: 140px; padding-top: 10px; padding-bottom: 10px; }
 @media (max-width: 600px) {
   header { padding: 10px 12px; }
   header .spacer { flex-basis: 100%; height: 0; }
@@ -93,7 +94,7 @@ nav button.on { color: var(--ink); font-weight: 600; border-bottom-color: var(--
 </style>
 </head>
 <body>
-<div id="weight" hidden><span class="value" id="weight-value">0.0</span><span class="unit">g</span><div class="where" id="weight-where"></div></div>
+<div id="weight" hidden><span class="value" id="weight-value">0.0</span><span class="unit">g</span><div class="where" id="weight-where"></div><button id="tare">Tare</button></div>
 <header>
   <h1>Journal of the extractions</h1>
   <span class="status" id="status">not read yet</span>
@@ -614,6 +615,7 @@ async function choose() {
   return true;
 }
 
+$("tare").addEventListener("click", () => { if (APP) APP.tare(); });
 $("read").addEventListener("click", async () => { if (APP) { APP.read(); return; } if (!port && !(await choose())) return; run(); });
 $("choose").addEventListener("click", async () => {
   if (!(await choose())) return;

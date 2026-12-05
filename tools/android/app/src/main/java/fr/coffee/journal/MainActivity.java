@@ -16,6 +16,7 @@ import android.hardware.usb.UsbManager;
 import android.os.Build;
 import android.os.Bundle;
 import android.view.WindowInsets;
+import android.view.WindowManager;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebView;
 import android.widget.FrameLayout;
@@ -35,7 +36,8 @@ import java.util.concurrent.atomic.AtomicBoolean;
  *
  * The Bluetooth scale (a Timemore Dot, ScaleLink) is looked for and connected by itself from the start of the app (the permissions
  * are asked first). Each of its weights goes to the machine as "w <grams>" while the machine is connected (it stops the extraction on
- * them, src/coffee/ScaleVolume.h); the page gets scaleChanged(state, grams, sending).
+ * them, src/coffee/ScaleVolume.h); the page gets scaleChanged(state, grams, sending) and has a Tare button (AndroidSerial.tare()).
+ * The screen of the phone stays on while the scale is connected.
  */
 public class MainActivity extends Activity {
 
@@ -113,6 +115,11 @@ public class MainActivity extends Activity {
             @Override
             public void onScaleState(String state) {
                 scaleState = state;
+                if (state.equals("connected")) {
+                    getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+                } else {
+                    getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+                }
                 call("scaleChanged(" + JSONObject.quote(state) + ", null, false)");
             }
 
@@ -304,6 +311,11 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public void connect() {
             runOnUiThread(MainActivity.this::connect);
+        }
+
+        @JavascriptInterface
+        public void tare() {
+            runOnUiThread(() -> scale.tare());
         }
 
         @JavascriptInterface

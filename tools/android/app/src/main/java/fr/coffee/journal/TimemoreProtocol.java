@@ -32,6 +32,7 @@ final class TimemoreProtocol {
 
     static final int CMD_UNIT = 0x06;
     static final int CMD_MODE = 0x08;
+    static final int CMD_TARE = 0x0D;
     static final int REPORT_WEIGHT = 0x01;
     static final int REPORT_UNIT = 0x06;
 
@@ -65,6 +66,10 @@ final class TimemoreProtocol {
         out[HEADER_LENGTH + payload.length] = (byte) (crc >> 8);
         out[HEADER_LENGTH + payload.length + 1] = (byte) crc;
         return out;
+    }
+
+    static byte[] tareCommand() {
+        return buildFrame(CLASS_COMMAND, CMD_TARE, new byte[0]);
     }
 
     static byte[] gramCommand() {
