@@ -45,11 +45,12 @@ void bootLogRecord(uint8_t cause, uint8_t trace) {
 
 // " (in <step>, last command <letter>)"
 static void printTrace(uint8_t trace) {
-  static const char *const STEPS[] = {"?", "console", "inputs", "extraction", "dimmer", "flash", "probe", "heater", "screen"};
+  static const char *const STEPS[] = {"?", "console", "inputs", "extraction", "dimmer", "flash", "probe", "heater", "screen",
+                                      "usb room", "usb write", "usb flush", "journal read"};
   static const char *const COMMANDS[] = {"none", "j", "s", "p"};
   const uint8_t step = trace & 0x0F, command = trace >> 4;
   char text[48];
-  snprintf(text, sizeof(text), " (in %s, last command %s)", step < 9 ? STEPS[step] : "?", command < 4 ? COMMANDS[command] : "?");
+  snprintf(text, sizeof(text), " (in %s, last command %s)", step < sizeof(STEPS) / sizeof(STEPS[0]) ? STEPS[step] : "?", command < 4 ? COMMANDS[command] : "?");
   consolePrint((const char *)text);
 }
 

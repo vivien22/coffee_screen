@@ -54,6 +54,7 @@ static void printJournal(const Journal &journal) {
   char line[160];
   uint8_t count = 0;
   for (uint8_t age = 0; age < JOURNAL_COUNT; age++) {
+    platformTrace(TRACE_JOURNAL_READ);
     if (!journal.read(age, entry)) {
       continue;   // an empty slot
     }
@@ -69,6 +70,7 @@ static void printJournal(const Journal &journal) {
   uint8_t samples[CURVE_BYTES];
   uint16_t samplesCount;
   for (uint8_t age = 0; age < JOURNAL_COUNT && age < CURVE_COUNT; age++) {
+    platformTrace(TRACE_JOURNAL_READ);
     if (journal.read(age, entry) && journal.readCurve(entry.sequence, samples, samplesCount)) {
       SerialConsole::printCurve(entry.sequence, samplesCount, samples);
     }

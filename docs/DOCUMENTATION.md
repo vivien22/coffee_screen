@@ -335,7 +335,8 @@ inputs, run at that moment; the raw temperatures, without the offset; the fault 
 last rtd of 0x0000 or 0xFFFF means the chip does not answer). A third line gives why the board restarted, for the last 8 starts, the last
 one first, e.g. `BOOT watchdog, power-on, power-on` (`power-on`, `low voltage`, `watchdog`, `software`, `other (reset button,
 upload)`; kept in the EEPROM from address 8110, one write at each start, `src/settings/BootLog.h`). A restart by the watchdog also says
-where the loop was and which command of the console came last, e.g. `watchdog (in screen, last command j)`. The console does not wait
+where the loop was and which command of the console came last, e.g. `watchdog (in screen, last command j)`; inside the console it names the call: `usb room`, `usb write`, `usb flush` or
+`journal read`. The console does not wait
 for the other end (except the debugging command `d`): when nothing is read any more, the rest of an answer is dropped (`src/drivers/ConsoleOut.h`).
 
 **The simplest way: double-click `tools/read_journal.bat`** (or open `tools/journal_viewer.html` in Chrome or Edge). The page reads the USB serial
