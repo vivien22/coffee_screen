@@ -90,3 +90,9 @@ unsigned long watchdogKicks = 0;
 void platformWatchdogKick() { watchdogKicks++; }
 unsigned char resetCause = 1;   // what the board says about its start (platform/Platform.h)
 unsigned char platformResetCause() { return resetCause; }
+unsigned char traceRegister = 0;   // the register that a reset does not clear
+#include "src/platform/Platform.h"
+void platformTrace(TraceStep step) { traceRegister = (unsigned char)((traceRegister & 0xF0) | step); }
+void platformTraceCommand(TraceCommand command) { traceRegister = (unsigned char)((traceRegister & 0x0F) | (command << 4)); }
+uint8_t platformTraceRead() { return traceRegister; }
+int SerialT::availableForWrite() { if (room == 0) stubNow += 10; return room; }

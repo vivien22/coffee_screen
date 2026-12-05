@@ -60,7 +60,10 @@ CJMCU-111 encoder, MAX31865 + PT100, PID heater, pump and 3-way valve relays, tw
   integers only, same format as before). The letter `p` prints one line of the performance trace (`src/drivers/Perf.{h,cpp}`: longest loop pass,
   longest `screen_.update()`, number and longest time of the data flash block operations, since the previous `p`) and resets it. It says nothing by itself and writes nothing.
   The USB write of the R4 waits without limit for the host: `SerialConsole` feeds the watchdog while it sends the journal (idle only,
-  15 s at most) and sends the curves by pieces of 256 bytes (2026-12-05: reading from a phone rebooted the board). `tools/journal_viewer.html` (double-click `tools/read_journal.bat`: Chrome or Edge, Web Serial, sends `j`, closes the
+  15 s at most) and sends the curves by pieces of 256 bytes (2026-12-05: reading from a phone rebooted the board). Since the same day
+  console text goes through `drivers/ConsoleOut` (never more than `availableForWrite()`, dropped when nothing is read; only the debug
+  command `d` still prints directly): do not use `Serial.print` for the console. `settings/BootLog` + `platformTrace()` (VBTBKR[500]) keep
+  why and where it restarted. `tools/journal_viewer.html` (double-click `tools/read_journal.bat`: Chrome or Edge, Web Serial, sends `j`, closes the
   port, draws; `#test` = self test, `#demo` = example) or `tools/journal_view.py --port COM12` ask and draw. The old sketch `tools/journal_dump.cpp` is gone. Tests: `test_journal`, `test_serial_console` (the stub `Serial` of
   `test/stubs/Arduino.h` keeps `out` and gives `in`) and `journal()` of `test_machine`.
 - Android app (`tools/android/`, asked by the user 2026-12-05, tried on their S26+): Java, usb-serial-for-android, a WebView of

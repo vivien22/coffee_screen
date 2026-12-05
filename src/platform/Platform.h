@@ -19,6 +19,15 @@ enum ResetCause : uint8_t { RESET_POWER_ON = 1, RESET_LOW_VOLTAGE, RESET_WATCHDO
 // The cause of this start, from the reset status flags of the microcontroller, which are cleared: call it once, at start-up.
 uint8_t platformResetCause();
 
+// ---------- Trace for a restart by the watchdog ----------
+// Where the loop is and the last command of the console, in a register that a reset does not clear: after a restart by the watchdog
+// they say where the loop was blocked (settings/BootLog.h). platformTraceRead() gives (command << 4) | step, as they were left.
+enum TraceStep : uint8_t { TRACE_OTHER, TRACE_CONSOLE, TRACE_INPUTS, TRACE_EXTRACTION, TRACE_DIMMER, TRACE_FLASH, TRACE_PROBE, TRACE_HEATER, TRACE_SCREEN };
+enum TraceCommand : uint8_t { TRACE_COMMAND_NONE, TRACE_COMMAND_JOURNAL, TRACE_COMMAND_SETTINGS, TRACE_COMMAND_PERF };
+void platformTrace(TraceStep step);
+void platformTraceCommand(TraceCommand command);
+uint8_t platformTraceRead();
+
 // ---------- Pulses of the flow sensors ----------
 // platformPulsesBegin() sets the inputs PIN_FLOW_IN and PIN_FLOW_OUT (only with FLOW_OUT_SENSOR) as inputs with a pull-up and enables the interrupt that
 // calls flowPulseIn() / flowPulseOut() on each falling edge. The two functions are defined by FlowSensor.cpp and called

@@ -330,7 +330,9 @@ time of the data flash block operations, all since the previous `p`, for example
 `PERF loop max 12.3 ms | screen max 9.8 ms | flash 3 ops max 45.1 ms`. It shows what blocks the loop (the animations and the heater
 need a pass every few milliseconds). It writes nothing. A second line gives why the board restarted, for the last 8 starts, the last
 one first, e.g. `BOOT watchdog, power-on, power-on` (`power-on`, `low voltage`, `watchdog`, `software`, `other (reset button,
-upload)`; kept in the EEPROM from address 8110, one write at each start, `src/settings/BootLog.h`).
+upload)`; kept in the EEPROM from address 8110, one write at each start, `src/settings/BootLog.h`). A restart by the watchdog also says
+where the loop was and which command of the console came last, e.g. `watchdog (in screen, last command j)`. The console does not wait
+for the other end (except the debugging command `d`): when nothing is read any more, the rest of an answer is dropped (`src/drivers/ConsoleOut.h`).
 
 **The simplest way: double-click `tools/read_journal.bat`** (or open `tools/journal_viewer.html` in Chrome or Edge). The page reads the USB serial
 port itself (Web Serial API), sends `j`, and draws the journal: a summary, the water of each extraction, the duration and the temperatures,

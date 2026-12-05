@@ -176,6 +176,20 @@ int main() {
     CHECK(watchdogKicks == before && Serial.out.find("END") != std::string::npos);
   }
 
+  // ---- a host that stops reading: the answer is dropped, nothing waits for it; the next answer is whole again
+  {
+    const unsigned long before = millis();
+    Serial.out.clear(); Serial.in = "j"; Serial.room = 0;
+    console.update(j);
+    CHECK(Serial.out.empty() && millis() - before >= 1000 && millis() - before < 1500);
+    Serial.room = 7; Serial.in = "j";           // a small buffer: the same answer, in pieces
+    console.update(j);
+    const std::string pieces = Serial.out;
+    Serial.room = 1 << 20; Serial.out.clear(); Serial.in = "j";
+    console.update(j);
+    CHECK(!pieces.empty() && pieces == Serial.out);
+  }
+
   // ---- the command p: one line of the performance trace, then the maxima start again
   {
     perfTakeLine(nullptr, 0);   // nothing measured yet in this test: start from zero

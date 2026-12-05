@@ -45,6 +45,10 @@ struct SerialT {
   void print(long v) { out += std::to_string(v); }
   void print(unsigned long v) { out += std::to_string(v); }
   void println(const char *s) { out += s; out += "\n"; }
+  int room = 1 << 20;   // what the USB buffer takes; 0 = the host does not read any more (availableForWrite() then lets the time pass)
+  int availableForWrite();
+  void write(const uint8_t *data, size_t size) { out.append((const char *)data, size); }
+  void flush() {}
   int available() { return (int)in.size(); }
   int read() { if (in.empty()) return -1; const int c = (unsigned char)in[0]; in.erase(0, 1); return c; }
 };

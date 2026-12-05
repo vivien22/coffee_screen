@@ -7,12 +7,14 @@
 #pragma once
 #include <Arduino.h>
 
-// After the settings of the phone (SETTINGS_REMOTE_ADDRESS): [signature][codes, the last first]; journal_clear leaves it alone
+// After the settings of the phone (SETTINGS_REMOTE_ADDRESS): [signature][causes, the last first][their traces]; journal_clear leaves
+// it alone
 static const int BOOT_LOG_ADDRESS = 8110;
 static const uint8_t BOOT_LOG_COUNT = 8;
 
-// Keeps the cause of this start (a code of platformResetCause(), platform/Platform.h). Call it once, at start-up.
-void bootLogRecord(uint8_t cause);
+// Keeps the cause of this start and the trace left before it (platformResetCause(), platformTraceRead(), platform/Platform.h). Call it
+// once, at start-up, before the first platformTrace().
+void bootLogRecord(uint8_t cause, uint8_t trace);
 
-// Prints the line "BOOT <cause>, <cause>..."
+// Prints the line "BOOT <cause>, <cause>..."; a restart by the watchdog says where: "watchdog (in screen, last command j)"
 void bootLogPrint();

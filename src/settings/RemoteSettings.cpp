@@ -3,6 +3,7 @@
 #include "RemoteSettings.h"
 #include "../Config.h"
 #include "../coffee/ShotProfile.h"
+#include "../drivers/ConsoleOut.h"
 #include <stdio.h>
 #include <string.h>
 
@@ -117,7 +118,7 @@ static void formatValue(char *text, size_t size, int16_t value, uint8_t scale) {
 }
 
 void printRemoteSettings(const Settings &settings) {
-  Serial.println("SETTINGS");
+  consolePrintln("SETTINGS");
   for (uint8_t i = 0; i < ITEM_COUNT; i++) {
     const RemoteItem &item = ITEMS[i];
     char value[8], minimum[8], maximum[8], standard[8], lowest[8];
@@ -128,19 +129,19 @@ void printRemoteSettings(const Settings &settings) {
     formatValue(lowest, sizeof(lowest), item.lowest, item.scale);
     char line[80];
     snprintf(line, sizeof(line), "SET %s %s %s %s %s %s", item.name, value, minimum, maximum, standard, lowest);
-    Serial.println((const char *)line);
+    consolePrintln((const char *)line);
   }
-  Serial.println("END");
+  consolePrintln("END");
 }
 
 void printRemoteSetting(const Settings &settings, const char *name) {
   const RemoteItem *item = findItem(name);
   if (!item) {
-    Serial.println("ERR unknown name");
+    consolePrintln("ERR unknown name");
     return;
   }
   char value[8], line[40];
   formatValue(value, sizeof(value), valueOf(settings, *item), item->scale);
   snprintf(line, sizeof(line), "OK %s %s", item->name, value);
-  Serial.println((const char *)line);
+  consolePrintln((const char *)line);
 }

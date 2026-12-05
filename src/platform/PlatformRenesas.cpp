@@ -39,6 +39,32 @@ uint8_t platformResetCause() {
   return RESET_OTHER;
 }
 
+// ---------- Trace for a restart by the watchdog ----------
+// One byte of the backup registers (VBTBKR): kept through a reset while the board is powered. The first ones are used by the
+// bootloader (BOOT_DOUBLE_TAP_DATA), this one is far from them.
+static const int TRACE_REGISTER = 500;
+static uint8_t trace = 0;
+
+static void writeTrace() {
+  R_BSP_RegisterProtectDisable(BSP_REG_PROTECT_OM_LPC_BATT);
+  R_SYSTEM->VBTBKR[TRACE_REGISTER] = trace;
+  R_BSP_RegisterProtectEnable(BSP_REG_PROTECT_OM_LPC_BATT);
+}
+
+void platformTrace(TraceStep step) {
+  trace = (uint8_t)((trace & 0xF0) | step);
+  writeTrace();
+}
+
+void platformTraceCommand(TraceCommand command) {
+  trace = (uint8_t)((trace & 0x0F) | (command << 4));
+  writeTrace();
+}
+
+uint8_t platformTraceRead() {
+  return R_SYSTEM->VBTBKR[TRACE_REGISTER];
+}
+
 // ---------- Pulses of the flow sensors ----------
 // One external interrupt per input, on the falling edge (the inputs have a pull-up). The pins need an interrupt channel:
 // A1 and A2 have one (6 and 7), A0 has none (see PIN_FLOW_IN in Config.h). The pin has to be set as an input BEFORE

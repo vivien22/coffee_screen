@@ -5,6 +5,7 @@
 #include "../Debug.h"
 #include "../settings/RemoteSettings.h"
 #include "../settings/BootLog.h"
+#include "../drivers/ConsoleOut.h"
 #include "../platform/Platform.h"
 #include <string.h>
 
@@ -29,7 +30,9 @@ void CoffeeMachine::begin() {
   extraction_.begin();
   dimmer_.begin();   // the level 0 is sent on the first passes (the SSR is already off)
 
-  bootLogRecord(platformResetCause());   // why the board restarted (command p), before anything draws much current
+  bootLogRecord(platformResetCause(), platformTraceRead());   // why the board restarted (command p), before anything draws much current
+  platformTraceCommand(TRACE_COMMAND_NONE);
+  platformTrace(TRACE_OTHER);
 
   const Settings settings = store_.load();
 
@@ -70,8 +73,10 @@ void CoffeeMachine::begin() {
 //   3. temperature and heater (heater off during standby)
 //   4. what the screen shows, then the drawing of what changed
 void CoffeeMachine::update() {
+  platformTrace(TRACE_CONSOLE);
   console_.update(journal_.journal(), flashQuiet());   // answers a command of the serial line (reads only; not counted in the pass: see Perf.h)
   if (const char *line = console_.takeSettingsLine()) {
+    consoleStart(flashQuiet());
     handleSettingsLine(line);
   }
 
@@ -81,6 +86,7 @@ void CoffeeMachine::update() {
   // The encoder is polled on every pass: its debounce / click state machine needs it.
   // Done before reading the clock: an action may start an extraction, whose start time
   // must not be later than "now".
+  platformTrace(TRACE_INPUTS);
   pollEncoder();
   pollSelectButton();
   pollStartButton();
@@ -93,10 +99,12 @@ void CoffeeMachine::update() {
   }
 
   // ----- 2. Extraction (not in the steaming mode: no extraction, no volume is read) -----
+  platformTrace(TRACE_EXTRACTION);
   if (!steaming_) {
     updateExtraction(now);
     updateCooldown(now);
   }
+  platformTrace(TRACE_DIMMER);
   dimmer_.setLevel(extraction_.pumpLevel());   // the extraction switches the SSR, the dimmer gets the level (drivers/PumpDimmer.h)
   dimmer_.update(now);
   if (dimmer_.silent() && extraction_.pumpLevel() > 0) {
@@ -104,6 +112,7 @@ void CoffeeMachine::update() {
     extraction_.pumpFault();   // the dimmer hung: the pump stops, the extraction ends in error (END_DIMMER)
   }
   if (console_.perfAsked()) {
+    consoleStart(flashQuiet());
     bootLogPrint();   // after the line of the performance trace
   }
   if (console_.dimmerAsked()) {
@@ -113,9 +122,11 @@ void CoffeeMachine::update() {
   if (steaming_ && steamTimeout > 0 && (uint32_t)(now - lastActivityAt_) >= steamTimeout) {
     leaveSteaming();   // forgotten: back to the brewing, through the cooldown as when the switch is opened
   }
+  platformTrace(TRACE_FLASH);
   writeFlash(now);   // the settings, the journal, the stop delay and the curves that wait for a quiet moment
 
   // ----- 3. Temperature, standby and heater -----
+  platformTrace(TRACE_PROBE);
   temperature_.update(now);
 
   const uint32_t standbyAfter = (uint32_t)screen_.settings().standbyMinutes * 60000UL;
@@ -129,12 +140,14 @@ void CoffeeMachine::update() {
   }
 
   const bool heating = !standby_ && temperature_.isValid();   // standby: the heater is off (same as a probe error)
+  platformTrace(TRACE_HEATER);
   heater_.update(now,
                  heating,
                  temperature_.celsius(),
                  extraction_.inflowMlPerSec());
 
   // ----- 4. What the screen shows -----
+  platformTrace(TRACE_SCREEN);
   if (!steaming_) {
     showExtraction(now);
   }
@@ -837,19 +850,19 @@ void CoffeeMachine::handleSettingsLine(const char *line) {
   }
   const char *value = strtok(0, " ");
   if ((line[0] != ' ') || !value || strtok(0, " ")) {
-    Serial.println("ERR syntax: s <name> <value>");
+    consolePrintln("ERR syntax: s <name> <value>");
     return;
   }
   if (steaming_ || cooldown_.active() || extraction_.isActive() || wasExtracting_ || extraction_.settlePending()) {
-    Serial.println("ERR busy");
+    consolePrintln("ERR busy");
     return;
   }
 
   Settings settings = screen_.settings();
   switch (setRemoteSetting(settings, name, value)) {
-    case REMOTE_UNKNOWN_NAME:  Serial.println("ERR unknown name");  return;
-    case REMOTE_BAD_VALUE:     Serial.println("ERR bad value");     return;
-    case REMOTE_OUT_OF_RANGE:  Serial.println("ERR out of range");  return;
+    case REMOTE_UNKNOWN_NAME:  consolePrintln("ERR unknown name");  return;
+    case REMOTE_BAD_VALUE:     consolePrintln("ERR bad value");     return;
+    case REMOTE_OUT_OF_RANGE:  consolePrintln("ERR out of range");  return;
     default:                   break;
   }
 
