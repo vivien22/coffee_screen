@@ -1,0 +1,4 @@
+# the shell script must keep LF line ends, the Windows one CRLF
+gradlew text eol=lf
+*.bat text eol=crlf
+*.jar binary

@@ -60,7 +60,8 @@ The last 50 AUTO extractions are kept in the EEPROM: how each one ended (target 
 counted by the two sensors, the loss, the settings used and, if you weighed the cup in CAL, its weight. For the last 20 of them the flow of the water
 through the In and the Out sensor is recorded every half second too. The machine prints all of it on its USB line, to understand a cup that went wrong
 ([The journal](docs/DOCUMENTATION.md#the-journal-of-the-last-extractions)), and `tools/journal_viewer.html` draws the charts, with the curves of the flow In,
-the flow Out and the volume Out.
+the flow Out and the volume Out. An Android app (`android/`) shows the same page on a phone plugged into the board by USB
+([On a phone](docs/DOCUMENTATION.md#the-journal-on-a-phone)).
 
 ### Safeties
 No-water detection (the pump stops and the screen says so), maximum duration of an extraction, probe fault detection

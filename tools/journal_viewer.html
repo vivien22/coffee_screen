@@ -14,6 +14,8 @@
   It never writes anything to the machine but that letter. Close the serial monitors (PlatformIO, Arduino IDE) first: a port has one user.
 
   #demo shows a made up example; #test runs a self test of the parser (the title says ALL OK).
+
+  The Android app (android/ in this repository) shows this same page and reads the serial line for it: window.AndroidSerial.
 -->
 <style>
 :root {
@@ -61,6 +63,14 @@ select { font: inherit; padding: 5px 8px; border-radius: 8px; border: 1px solid 
 #flow svg { display: block; width: 100%; height: auto; }
 #tip { position: absolute; pointer-events: none; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 6px 9px; font-size: 12px; line-height: 1.5; white-space: nowrap; box-shadow: 0 2px 8px rgba(0,0,0,.18); }
 #log { font: 12px ui-monospace, Consolas, monospace; white-space: pre-wrap; color: var(--muted); max-height: 160px; overflow: auto; margin: 0; }
+@media (max-width: 600px) {
+  header { padding: 10px 12px; }
+  header .spacer { flex-basis: 100%; height: 0; }
+  main { padding: 10px 8px 24px; gap: 10px; }
+  .card { padding: 12px; }
+  .cards { grid-template-columns: repeat(2, 1fr); gap: 8px; }
+  .v { font-size: 19px; }
+}
 </style>
 </head>
 <body>
@@ -71,6 +81,7 @@ select { font: inherit; padding: 5px 8px; border-radius: 8px; border: 1px solid 
   <label class="filter" title="Hide the extractions stopped by the button, by the lack of water or by the maximum time"><input type="checkbox" id="only-target"> only target reached</label>
   <button id="read" class="primary">Read the journal</button>
   <button id="choose" title="Choose the port of the machine (asked once, then remembered)">Choose the port</button>
+  <button id="share" hidden>Share</button>
   <button id="demo">Example</button>
 </header>
 <main>
@@ -90,7 +101,7 @@ select { font: inherit; padding: 5px 8px; border-radius: 8px; border: 1px solid 
     <h2>Flow during an extraction</h2>
     <div class="controls">
       <label>Extraction <select id="curve-pick"></select></label>
-      <label><input type="checkbox" id="curve-smooth"> smooth over 1.5 s</label>
+      <label><input type="checkbox" id="curve-smooth" checked> smooth over 1.5 s</label>
     </div>
     <div class="legend"><span><i style="background:var(--flowin)"></i>flow In (ml/s)</span><span><i style="background:var(--out)"></i>flow Out (ml/s)</span><span><i style="background:var(--out);height:3px;vertical-align:middle"></i>volume Out (ml, lower chart)</span></div>
     <div class="scroll"><div id="flow"></div></div>
@@ -102,7 +113,7 @@ select { font: inherit; padding: 5px 8px; border-radius: 8px; border: 1px solid 
       <th>#</th><th>End</th><th>Target</th><th>Pre</th><th>Wait</th><th>Duration</th><th>In</th><th>Out</th><th>Net</th><th>Loss</th><th>Cup</th><th>CAL</th><th>Delay</th><th>Heat</th>
     </tr></thead><tbody id="rows"></tbody></table></div>
   </section>
-  <section class="card"><h2>What the machine said</h2><pre id="log">nothing yet</pre></section>
+  <section class="card" id="log-card"><h2>What the machine said</h2><pre id="log">nothing yet</pre></section>
   <p class="note">The page sends the letter j and nothing else; it closes the port after the answer. If it cannot open the port, close the serial monitors first.</p>
 </main>
 
@@ -336,6 +347,26 @@ $("only-target").addEventListener("change", () => {
 function setStatus(text) { $("status").textContent = text; }
 function showError(text) { $("error").hidden = !text; $("error").textContent = text || ""; }
 
+// What the machine answered to j, whichever way it was read; "when" is the time it was read
+function useAnswer(text, when) {
+  $("log").textContent = text.replace(/\r/g, "") || "(no answer)";
+  if (!/\bEND\b/.test(text)) {
+    setStatus("no answer");
+    showError("The machine did not answer. Is it the machine on this port (not the programmer or another board), and does it run the version with the serial console?");
+    return;
+  }
+  const entries = parse(text), found = parseCurves(text);
+  allEntries = entries; allCurves = found;
+  render();
+  setStatus(`read at ${when.toLocaleTimeString()}: ${entries.length} extraction${entries.length === 1 ? "" : "s"}, ${Object.keys(found).length} with a flow curve`);
+}
+
+// ---- the Android app: it reads the serial line itself and calls these
+const APP = window.AndroidSerial || null;
+function journalBusy() { showError(""); setStatus("reading..."); $("read").disabled = true; }
+function journalReceived(text, time) { $("read").disabled = false; showError(""); useAnswer(text, new Date(time)); $("share").hidden = !APP || !APP.savedText(); }
+function journalFailed(message) { $("read").disabled = false; setStatus("cannot read"); showError(message); }
+
 // ---- the serial line
 const HAS_SERIAL = "serial" in navigator;
 let port = null;
@@ -374,16 +405,7 @@ async function run() {
   setStatus("reading...");
   try {
     const text = await readJournal(port);
-    $("log").textContent = text.replace(/\r/g, "") || "(no answer)";
-    if (!/\bEND\b/.test(text)) {
-      setStatus("no answer");
-      showError("The machine did not answer. Is it the machine on this port (not the programmer or another board), and does it run the version with the serial console?");
-    } else {
-      const entries = parse(text), found = parseCurves(text);
-      allEntries = entries; allCurves = found;
-      render();
-      setStatus(`read at ${new Date().toLocaleTimeString()}: ${entries.length} extraction${entries.length === 1 ? "" : "s"}, ${Object.keys(found).length} with a flow curve`);
-    }
+    useAnswer(text, new Date());
   } catch (e) {
     setStatus("cannot read");
     showError("Cannot open the port: " + e.message + ". Close the other programs that use it (serial monitor of PlatformIO or the Arduino IDE), then try again.");
@@ -397,7 +419,7 @@ async function choose() {
   return true;
 }
 
-$("read").addEventListener("click", async () => { if (!port && !(await choose())) return; run(); });
+$("read").addEventListener("click", async () => { if (APP) { APP.read(); return; } if (!port && !(await choose())) return; run(); });
 $("choose").addEventListener("click", async () => { if (await choose()) run(); });
 
 // ---- an example, and the self test
@@ -459,7 +481,8 @@ function selfTest() {
   showCurves(e, found);
   if ($("chart-flow").hidden || !$("flow").innerHTML.includes("polyline") || $("curve-pick").children.length !== 3) fails.push("curve chart " + $("curve-pick").children.length);
   if (!$("flow").innerHTML.includes("end of the extraction (46 s)")) fails.push("end marker");
-  $("curve-smooth").checked = true; showCurve(); $("curve-smooth").checked = false;
+  const wasSmooth = $("curve-smooth").checked;
+  $("curve-smooth").checked = true; showCurve(); $("curve-smooth").checked = wasSmooth;
   if (!$("flow").innerHTML.includes("polyline")) fails.push("smooth chart");
   // the filter: only the extractions that reached their target in the table and the curves, the cards count them all
   allEntries = e; allCurves = found;
@@ -479,12 +502,25 @@ function selfTest() {
 }
 
 // ---- start: nothing to do but wait for a click, unless the port of the machine is already allowed (then the journal is read at once)
-if (!HAS_SERIAL) {
+if (!HAS_SERIAL && !APP) {
   $("nosupport").hidden = false; $("read").disabled = true; $("choose").disabled = true;
   setStatus("no serial port in this browser");
 }
 if (location.hash === "#test") selfTest();
 else if (location.hash === "#demo") loadExample();
+else if (APP) {
+  // the app: no port to choose; the journal read last is shown while the machine is not there
+  $("choose").hidden = true;
+  $("log-card").hidden = true;   // the raw text is not shown on the phone (Share gives it)
+  $("share").addEventListener("click", () => APP.share());
+  const saved = APP.savedText();
+  if (saved) {
+    const when = new Date(APP.savedTime());
+    useAnswer(saved, when);
+    setStatus(`journal of ${when.toLocaleString()}`);
+    $("share").hidden = false;
+  }
+}
 else if (HAS_SERIAL) {
   navigator.serial.getPorts().then((ports) => {
     if (ports.length === 1) { port = ports[0]; run(); }   // allowed before: no question asked

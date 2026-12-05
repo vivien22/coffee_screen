@@ -338,6 +338,21 @@ as soon as the page opens). It closes the port after the answer, so nothing stay
 extractions that ended otherwise (button, no water, maximum time); the cards of the summary still count them all, and the browser
 remembers the choice.
 
+#### The journal on a phone
+
+`android/` is a small app, "Coffee journal", that shows the same page on an Android phone (10 or later) plugged into the board by a
+USB-C data cable; the phone powers the board. It reads the journal as soon as it finds the machine, keeps the last one to look at it
+again without the machine, and **Share** sends its text to another app. It sends the letter `j` and nothing else, and has no access
+to the network. The page is `tools/journal_viewer.html`, copied into the app at every build.
+
+Build it with Android Studio (*Open*, the `android` folder) or from that folder with `./gradlew assembleDebug` (`JAVA_HOME` = the
+`jbr` folder of Android Studio, `local.properties` with `sdk.dir=...`), then install `app/build/outputs/apk/debug/app-debug.apk` on
+the phone. A debug APK is signed with the key of the computer that built it: one built elsewhere needs the app uninstalled first.
+
+> [!WARNING]
+> Plug the phone with the machine **off and unplugged from the mains**. Never have the 5 V of the machine and the USB 5 V of the
+> phone in parallel (see the power supply note in the hardware section).
+
 The answer of the machine is `JOURNAL`, one line per extraction, the last one first, then `END`:
 
 ```
