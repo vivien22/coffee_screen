@@ -118,6 +118,7 @@ bool ExtractionController::beginExtraction_(uint32_t pressTime) {
   volumeMl_ = 0;
   netMl_ = 0.0f;
   finishedNormally_ = false;
+  completed_ = false;
   endReason_ = END_NONE;
   finalInMl_ = finalOutMl_ = 0.0f;
   durationSeconds_ = 0;
@@ -202,6 +203,7 @@ void ExtractionController::startFlush(uint32_t now, uint16_t seconds) {
     return;
   }
   flushSeconds_ = seconds;
+  completed_ = false;
   enterPhase(EXTRACTION_FLUSHING, now);
 }
 
@@ -402,6 +404,7 @@ void ExtractionController::update(uint32_t now, uint16_t targetVolumeMl) {
       if (!(flags & PHASE_FLUSH)) {
         endedBy(END_TIMER);
       }
+      completed_ = true;
       stop(EXTRACTION_FINISHED);
       return;
     }
@@ -425,6 +428,7 @@ void ExtractionController::update(uint32_t now, uint16_t targetVolumeMl) {
 
   // The warm up ends on its volume, a little before it as an extraction (the water of the stop fills the rest)
   if (isWarming() && volume_->cupLiveMl(true) + volume_->anticipationMl() >= (float)warmMl_) {
+    completed_ = true;
     stop(EXTRACTION_FINISHED);
     return;
   }
@@ -440,6 +444,7 @@ void ExtractionController::update(uint32_t now, uint16_t targetVolumeMl) {
     volumetric->value = (float)targetVolumeMl;
     if (targetReached(*volumetric, volume_->cupLiveMl(manual_) + volume_->anticipationMl())) {
       endedBy(END_TARGET);
+      completed_ = true;
       finish(now);
       return;
     }

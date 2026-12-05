@@ -154,6 +154,10 @@ class ExtractionController {
     bool isFlush() const { return state_ == EXTRACTION_FLUSHING; }
     bool isWarming() const { return state_ == EXTRACTION_WARMING; }
 
+    // The last thing that ran (extraction, flush or warm up) went to its own end: target volume, time or water reached. False when it was
+    // interrupted (a push, no water, maximum time, dimmer): the progress arc is then erased at once.
+    bool completed() const { return completed_; }
+
     // Values of the current (or last) extraction, final from the end of RUNNING. The duration is
     // counted from the push that started the extraction, so it includes the pre-infusion.
     uint16_t volumeMl() const { return volumeMl_; }
@@ -263,6 +267,7 @@ class ExtractionController {
     bool manual_;               // the extraction in progress (or the last one) is a MANUAL one
     float netMl_;               // In - Out when volumeMl_ was last computed
     bool finishedNormally_;     // the last extraction ended with finish()
+    bool completed_ = false;    // see completed()
     uint8_t endReason_;         // why it ended (EndReason) and in which phase, see endedBy()
     uint8_t endPhase_;
     float finalInMl_;           // In and Out when the volume was last made final (stop() and settle())

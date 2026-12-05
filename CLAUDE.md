@@ -112,6 +112,8 @@ CJMCU-111 encoder, MAX31865 + PT100, PID heater, pump and 3-way valve relays, tw
   user) the ring is 8 px thick (inner edge at 112; 80 % of the brightness of the icons, `ARC_BRIGHTNESS_PERCENT`) and EVERYTHING else but the welcome
   picture is reduced to 88 % (fonts, icons, every position of `Layout.h`): the content stays within 100 of the middle, 12 px of room (it was 2).
   The fonts were regenerated with `generate_fonts.py` from a Poppins-Bold.ttf that gives the same glyphs as the previous `Fonts.h`. `test_arc` checks the geometry.
+  Interrupted (asked by the user 2026-12-05): an extraction, flush or warm up stopped before its own end erases the arc at once
+  (`ExtractionController::completed()`, `ScreenController::clearArc()`); an interrupted flush does not bring back the arc of the result.
 
 ## Git rules
 - Commit locally. **Push only when the user says "pousse".** An automatic "Stop hook feedback" about unpushed

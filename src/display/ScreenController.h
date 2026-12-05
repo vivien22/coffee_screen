@@ -105,6 +105,7 @@ class ScreenController {
     void showArcProgress(float done);
     void startFlushArc();
     void endFlushArc() { arcTarget_ = arcKept_; }
+    void clearArc() { arcTarget_ = 0; }   // an interrupted extraction or flush
 
     // Pre-infusion: the volume field counts down the millilitres left to send, with the "PRE" tag;
     // the duration of the extraction runs as usual.

@@ -360,11 +360,18 @@ static void water(){
   t+=100; m.update(); CHECK(!m.resultShown_ && m.screen_.volumeShown_==m.screen_.settings().volume && m.screen_.durationShown_==0);
   // a flush while the result of an extraction is shown: the result comes back after it
   m.handleStartButton(); t0=t; for(int i=0;i<30;i++){ t+=100; m.flow_.in=(t-t0)*0.003f; m.update(); }
-  m.handleStartButton(); for(int i=0;i<30;i++){ t+=100; m.update(); } CHECK(m.resultShown_);
+  CHECK(m.screen_.arcTarget_>0);
+  m.handleStartButton(); for(int i=0;i<30;i++){ t+=100; m.update(); } CHECK(m.resultShown_ && m.screen_.arcTarget_==0);   // interrupted: no arc
+  // an extraction that reaches its target keeps its arc with the result
+  m.handleStartButton(); t0=t; for(int i=0;i<900 && m.extraction_.isActive();i++){ t+=100; m.flow_.in=(t-t0)*0.003f; m.update(); }
+  for(int i=0;i<30;i++){ t+=100; m.update(); } CHECK(m.extraction_.completed() && m.resultShown_);
   const uint8_t arcOfResult=m.screen_.arcTarget_; CHECK(arcOfResult>0);
   m.handlePush(PUSH_SHORT); CHECK(m.screen_.arcTarget_==0); for(int i=0;i<40 && m.extraction_.isActive();i++){ t+=100; m.update(); }
   CHECK(m.resultShown_ && m.screen_.volumeShown_==m.extraction_.volumeMl() && m.screen_.durationShown_==m.extraction_.durationSeconds());
   CHECK(m.screen_.arcTarget_==arcOfResult);                                        // the arc of the extraction is back
+  // an interrupted flush: no arc, neither its own nor the one of the result
+  m.handlePush(PUSH_SHORT); for(int i=0;i<15;i++){ t+=100; m.update(); } CHECK(m.screen_.arcTarget_>0);
+  m.handleStartButton(); t+=100; m.update(); CHECK(!m.extraction_.isActive() && m.screen_.arcTarget_==0 && m.resultShown_);
   // the start button stops a warm up, it does not start an extraction
   m.handlePush(PUSH_DOUBLE); m.handleStartButton(); CHECK(!m.extraction_.isActive() && !PUMPON);
   // nothing in the steaming mode

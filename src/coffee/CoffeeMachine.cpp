@@ -234,7 +234,9 @@ void CoffeeMachine::updateExtraction(uint32_t now) {
   // flush the screen already follows it)
   if (extraction_.takeSettled() && extraction_.state() == EXTRACTION_FINISHED && resultShown_) {
     screen_.showExtractionProgress(extraction_.volumeMl(), extraction_.durationSeconds());
-    screen_.showWaterSent(extraction_.netVolumeMl(), extraction_.waitElapsedSeconds(now));   // the arc, with that water
+    if (extraction_.completed()) {
+      screen_.showWaterSent(extraction_.netVolumeMl(), extraction_.waitElapsedSeconds(now));   // the arc, with that water
+    }
   }
 
   // An extraction that ended normally can be used to calibrate the loss (CAL parameter): offered once
@@ -358,6 +360,10 @@ void CoffeeMachine::showExtraction(uint32_t now) {
         screen_.showExtractionProgress(extraction_.volumeMl(), extraction_.durationSeconds());
         break;
     }
+  }
+  // Interrupted: no arc left on the screen, even while the result stays (and an interrupted flush does not bring the old one back)
+  if (justStopped && !extraction_.completed()) {
+    screen_.clearArc();
   }
   wasExtracting_ = extracting;
   if (extracting) {
