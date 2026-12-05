@@ -294,6 +294,23 @@ float ExtractionController::waitElapsedSeconds(uint32_t now) const {
   return total;                                         // the wait is over
 }
 
+float ExtractionController::preinfusionProgress(uint32_t now) {
+  float done;
+  if (state_ == EXTRACTION_PREINFUSION) {
+    const ProfilePhase &phase = profile_.phases[phaseIndex_];
+    const ProfileTarget *pumped = phase.find(PROFILE_TARGET_PUMPED);
+    if (phase.find(PROFILE_TARGET_RESISTANCE) || !pumped || pumped->value <= 0.0f) {
+      return -1.0f;   // "Auto"
+    }
+    done = (volume_->waterLiveMl() - phaseStartWaterMl_) / pumped->value;
+  } else if (state_ == EXTRACTION_PREINFUSION_WAIT && phaseLimitMs() > 0) {
+    done = (uint32_t)(now - phaseStartedAt_) / (float)phaseLimitMs();
+  } else {
+    return -1.0f;
+  }
+  return constrain(done, 0.0f, 1.0f);
+}
+
 float ExtractionController::onDemandProgress(uint32_t now) {
   float done = 0.0f;
   if (isFlush() && flushSeconds_ > 0) {

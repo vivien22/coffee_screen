@@ -883,6 +883,36 @@ static void stopDelay(){
 // The weights of the scale come on the serial line ("w <grams>", the phone app): the extraction is stopped on the weight, the loss
 // of the flow sensors is calibrated by it (no CAL offered), the weight goes into the journal and the delay learned on the scale is
 // saved and given back at the next start
+// The arc of a weighed extraction: its own circle for the pre-infusion and for the wait, then the weight against the target
+static void weighedArc(){
+  memset(EEPROM.mem,0xFF,sizeof(EEPROM.mem)); SettingsStore st; st.load(); SAVE(st,preinfusion,10); SAVE(st,preinfusionWait,4); SAVE(st,volume,20);
+  CoffeeMachine m; t=1000; m.begin();
+  float cup=0;
+  auto weigh=[&](){ if(t%100==0){ char s[24]; snprintf(s,24,"w %.1f\n",120.0f+cup); Serial.in+=s; } };
+  for(int i=0;i<50;i++){ t+=10; weigh(); m.update(); }
+  m.handleStartButton(); const unsigned long t0=t; float in=0;
+  int preMax=0, waitStart=-1, waitMax=0, runStart=-1, atHalf=-1;
+  for(int i=0;i<4000 && m.extraction_.isActive();i++){
+    t+=10;
+    const ExtractionState state=m.extraction_.state();
+    if(state==EXTRACTION_PREINFUSION || state==EXTRACTION_RUNNING){ in+=0.05f; m.flow_.in=in; m.flow_.rate=300; }
+    else m.flow_.rate=0;
+    if(state==EXTRACTION_RUNNING) cup+=0.02f;
+    weigh(); m.update();
+    const ExtractionState now=m.extraction_.state(); const int arc=m.screen_.arcTarget_;
+    if(now==EXTRACTION_PREINFUSION) { if(arc>preMax) preMax=arc; }
+    if(now==EXTRACTION_PREINFUSION_WAIT){ if(waitStart<0) waitStart=arc; if(arc>waitMax) waitMax=arc; }
+    if(now==EXTRACTION_RUNNING){ if(runStart<0) runStart=arc; if(atHalf<0 && cup>=10.0f) atHalf=arc; }
+  }
+  (void)t0;
+  CHECK(preMax>ARC_SEGMENTS*9/10);                       // the pre-infusion: its circle
+  CHECK(waitStart<ARC_SEGMENTS/10 && waitMax>ARC_SEGMENTS*9/10);   // the wait: another one, from the start
+  CHECK(runStart<ARC_SEGMENTS/10);                       // the extraction: again from the start...
+  CHECK(atHalf-ARC_SEGMENTS/2<=ARC_SEGMENTS/20 && ARC_SEGMENTS/2-atHalf<=ARC_SEGMENTS/20);   // ...half way with half of the target in the cup
+  Serial.in.clear();
+  printf("weighed arc: ok\n");
+}
+
 static void weighed(){
   memset(EEPROM.mem,0xFF,sizeof(EEPROM.mem)); SettingsStore st; st.load(); SAVE(st,preinfusion,0); SAVE(st,preinfusionWait,0); SAVE(st,volume,20);
   CoffeeMachine m; t=1000; m.begin();
@@ -932,4 +962,4 @@ static void weighed(){
   Serial.in.clear();
   printf("weighed: ok\n");
 }
-int main(){ selectButton(); SPI.hook=answer; probeAt(93.0); scenario(); water(); autoSave(); noWater(); temperatureError(); startup(); manualMode(); calibration(); directCalibration(); startButton(); journal(); coldBoiler(); remoteSettings(); bootLog(); steaming(); steamTimeout(); steamSwitch(); flashOutsideExtraction(); stopDelay(); weighed(); standby(); printf(fails?"%d FAIL\n":"ALL OK\n",fails); return fails!=0; }
+int main(){ selectButton(); SPI.hook=answer; probeAt(93.0); scenario(); water(); autoSave(); noWater(); temperatureError(); startup(); manualMode(); calibration(); directCalibration(); startButton(); journal(); coldBoiler(); remoteSettings(); bootLog(); steaming(); steamTimeout(); steamSwitch(); flashOutsideExtraction(); stopDelay(); weighed(); weighedArc(); standby(); printf(fails?"%d FAIL\n":"ALL OK\n",fails); return fails!=0; }

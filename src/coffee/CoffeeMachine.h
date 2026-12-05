@@ -68,6 +68,7 @@ class CoffeeMachine {
     void closeDirectCalibration(bool validate);   // end of CAL set over the result, back to the ready screen
     void updateExtraction(uint32_t now);   // sections 2 and 4 of update()
     void showExtraction(uint32_t now);
+    void showWeighedArc(uint32_t now);   // the progress arc of an extraction weighed by the scale
     void saveSettings();       // the settings are to be saved (written SETTINGS_SAVE_DELAY_MS after the last change) and the setpoint is applied
     void saveSettingsNow();    // the same, written at once (before an extraction starts)
     void applySetpoint();      // the temperature setpoint of the mode to the heater

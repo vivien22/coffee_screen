@@ -319,6 +319,29 @@ void CoffeeMachine::closeDirectCalibration(bool validate) {
 
 // Section 4 of update(): the state of the extraction on the screen; the final values of an extraction are shown once it stopped.
 void CoffeeMachine::showExtraction(uint32_t now) {
+// The arc of an extraction weighed by the scale (asked by the user 2026-12-05): the pre-infusion (in ml) and the wait each have their
+// own circle, an "Auto" pre-infusion has none, and the extraction goes round with the weight the scale gives, the full circle at the
+// target. (The pump stops a little before the target: the circle is then not full yet.)
+void CoffeeMachine::showWeighedArc(uint32_t now) {
+  const ExtractionState state = extraction_.state();
+  if (state != lastState_) {
+    screen_.clearArc();   // another phase: from the start again
+  }
+
+  if (state == EXTRACTION_RUNNING) {
+    float grams;
+    const uint16_t target = screen_.settings().volume;
+    if (target > 0 && extraction_.scaleCupGrams(now, grams)) {   // without a recent weight the arc stays
+      screen_.showArcProgress(grams / target);
+    }
+  } else {
+    const float done = extraction_.preinfusionProgress(now);
+    if (done >= 0.0f) {
+      screen_.showArcProgress(done);
+    }
+  }
+}
+
   // Show the state of the machine; the final values of an extraction are shown once it stopped.
   const bool extracting = extraction_.isActive();
   const bool justStopped = wasExtracting_ && !extracting;
@@ -357,7 +380,10 @@ void CoffeeMachine::showExtraction(uint32_t now) {
     screen_.showReady();   // the water of a warm up is not a result to keep on the screen
   } else if (extracting || wasExtracting_) {
     const ExtractionState state = extraction_.state();
-    if (state == EXTRACTION_PREINFUSION || state == EXTRACTION_PREINFUSION_WAIT || state == EXTRACTION_RUNNING) {
+    const bool shotPhase = state == EXTRACTION_PREINFUSION || state == EXTRACTION_PREINFUSION_WAIT || state == EXTRACTION_RUNNING;
+    if (shotPhase && extraction_.weighed()) {
+      showWeighedArc(now);
+    } else if (shotPhase) {
       screen_.showWaterSent(extraction_.netVolumeMl(), extraction_.waitElapsedSeconds(now));   // the arc around the screen
     } else if (state == EXTRACTION_FLUSHING || state == EXTRACTION_WARMING) {
       screen_.showArcProgress(extraction_.onDemandProgress(now));

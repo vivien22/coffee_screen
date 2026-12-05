@@ -193,6 +193,10 @@ class ExtractionController {
     // How far the flush (its time) or the warm up (its water) in progress is, 0 to 1; 0 in the other states. For the progress arc.
     float onDemandProgress(uint32_t now);
 
+    // How far the pre-infusion in volume (its water) or its wait (its time) in progress is, 0 to 1; negative in an "Auto"
+    // pre-infusion (nothing tells how far it is) and in the other states. For the progress arc of a weighed extraction.
+    float preinfusionProgress(uint32_t now);
+
     // Flow of the water to heat (ml/s): In - Out, the water that returns through the OPV valve is not heated; never below 0;
     // 0 when no extraction is in progress. The heater uses it as feedforward.
     float inflowMlPerSec();
