@@ -76,7 +76,8 @@ Settings SettingsStore::load() const {
     EEPROM.get(ADDR_VOLUME, settings.volume);
     settings.temperature = constrain(settings.temperature, VALUE_MIN, TEMPERATURE_MAX);
     settings.volume = constrain(settings.volume, VALUE_MIN, VOLUME_MAX);
-    settings.preinfusion = constrain(EEPROM.read(ADDR_PREINFUSION), VALUE_MIN, PREINFUSION_MAX_ML);
+    const int preinfusion = EEPROM.read(ADDR_PREINFUSION);
+    settings.preinfusion = (preinfusion == PREINFUSION_AUTO) ? PREINFUSION_AUTO : constrain(preinfusion, VALUE_MIN, PREINFUSION_MAX_ML);
     settings.preinfusionWait = constrain(EEPROM.read(ADDR_PREINFUSION_WAIT), VALUE_MIN, PREINFUSION_WAIT_MAX_SECONDS);
     settings.flush = EEPROM.read(ADDR_FLUSH);
     if (settings.flush < FLUSH_MIN_SECONDS || settings.flush > FLUSH_MAX_SECONDS) {

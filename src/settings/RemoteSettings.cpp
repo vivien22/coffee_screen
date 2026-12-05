@@ -20,7 +20,7 @@ struct RemoteItem {
 static const RemoteItem ITEMS[] = {
   {"temp",         &Settings::temperature,         1,  VALUE_MIN,         TEMPERATURE_MAX,              0},
   {"volume",       &Settings::volume,              1,  VALUE_MIN,         VOLUME_MAX,                   0},
-  {"preml",        &Settings::preinfusion,         1,  VALUE_MIN,         PREINFUSION_MAX_ML,           0},
+  {"preml",        &Settings::preinfusion,         1,  VALUE_MIN,         PREINFUSION_AUTO,             0},
   {"prewait",      &Settings::preinfusionWait,     1,  VALUE_MIN,         PREINFUSION_WAIT_MAX_SECONDS, 0},
   {"prepump",      &Settings::preinfusionPump,     1,  0,                 PUMP_LEVEL_FULL,              PREINFUSION_PUMP_MIN},
   {"pretimeout",   &Settings::preinfusionAutoTimeout, 1, PREINFUSION_AUTO_TIMEOUT_MIN_SECONDS, PREINFUSION_AUTO_TIMEOUT_MAX_SECONDS, 0},

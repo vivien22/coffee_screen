@@ -75,8 +75,8 @@ int main(int argc, char **argv) {
   // Settings: a double push selects the next parameter
   { ScreenController sc; ready(sc); sc.selectNextParameter(); redraw(sc); save("set-preinfusion"); }
   // The two first notches of the pre-infusion: "Off" (0) and "Auto" (PREINFUSION_AUTO), from the 10 ml of settings()
-  { ScreenController sc; ready(sc); sc.selectNextParameter(); redraw(sc); sc.adjustActiveParameter(-10); redraw(sc); save("set-preinfusion-off"); }
-  { ScreenController sc; ready(sc); sc.selectNextParameter(); redraw(sc); sc.adjustActiveParameter(-9); redraw(sc); save("set-preinfusion-auto"); }
+  { ScreenController sc; ready(sc); sc.selectNextParameter(); redraw(sc); sc.adjustActiveParameter(-11); redraw(sc); save("set-preinfusion-off"); }
+  { ScreenController sc; ready(sc); sc.selectNextParameter(); redraw(sc); sc.adjustActiveParameter(-10); redraw(sc); save("set-preinfusion-auto"); }
   { ScreenController sc; ready(sc); sc.selectNextParameter(); sc.selectNextParameter(); redraw(sc); save("set-warm"); }
   { ScreenController sc; ready(sc); for (int i = 0; i < 3; i++) sc.selectNextParameter(); sc.adjustActiveParameter(25); redraw(sc); save("set-flow-limit"); }
   { ScreenController sc; ready(sc); for (int i = 0; i < 4; i++) sc.selectNextParameter(); redraw(sc); save("set-wait"); }

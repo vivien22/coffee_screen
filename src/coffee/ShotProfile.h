@@ -91,8 +91,8 @@ inline bool targetReached(const ProfileTarget &target, float value) {
 //
 // The AUTO profile for an extraction, from the template (the profile of docs/profiles/current_auto.json):
 //   preinfusionMl: water of the pre-infusion; 0 = no pre-infusion and no wait (both phases are removed); PREINFUSION_AUTO = "Auto":
-//     the pre-infusion ends when the puck resists (a PROFILE_TARGET_RESISTANCE replaces its pumped volume), at the latest after
-//     autoTimeoutSeconds (its duration)
+//     the pre-infusion ends when the puck resists (a PROFILE_TARGET_RESISTANCE replaces its pumped volume); after
+//     autoTimeoutSeconds (its duration) without that, the extraction stops
 //   waitSeconds: the wait after it; 0 = no wait (the phase is removed)
 //   flowLimitMlPerS: > 0 puts the main extraction in FLOW mode at that flow; 0 = the template's pump
 // The volume target of the main phase is the one of the settings, given on every pass (see ExtractionController::update()).

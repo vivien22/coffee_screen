@@ -105,16 +105,17 @@ is lit while the heater is on. The parameter being edited is shown with **large 
 </tr>
 </table>
 
-**PRE**: the encoder at its lowest gives **Off** (no pre-infusion, and no wait), the next notch **Auto**, then a volume from 2 to
+**PRE**: the encoder at its lowest gives **Off** (no pre-infusion, and no wait), the next notch **Auto**, then a volume from 1 to
 50 ml (In - Out). **Auto** (asked 2026-12-05) runs the pump until the puck resists: while the puck fills, the water goes freely
 into it; once it is full the pressure rises up to the OPV, which opens, so the flow In drops and the flow Out appears (In + Out
 stays about the same). The firmware watches the flow of the water that stays (In - Out, which drops twice as fast as In alone): the
 pre-infusion ends when it stays under 60 % of the highest flow of the phase for 0.5 s (the first 2 s are not judged:
 `PREINFUSION_AUTO_*` in `Config.h`, first guesses, `coffee/PuckResistance.h`). During it the screen shows the millilitres sent,
 counting up, with PRE. It only works if the pressure of the OPV is reached (a low `prepump` may never open it); otherwise the
-timeout `pretimeout` (set from the phone, 60 s by default) ends it and the extraction goes on. Later a pressure transducer
+timeout `pretimeout` (set from the phone, 60 s by default) **stops the whole extraction** (pump and valve off, no CAL; journal
+reason TIMER). Later a pressure transducer
 (`PIN_PRESSURE`) will judge it instead. Mind `DURATION_MAX` (120 s from the push): a long Auto pre-infusion leaves less time for
-the extraction. The journal shows the setting as Off / Auto in the viewer (stored 0 / 1).
+the extraction. The journal shows the setting as Off / Auto in the viewer (stored 0 / 51).
 
 **LIMIT** (AUTO only, right after PRE) limits the flow of the pump during the main extraction, in ml/s with one decimal: `0.0` means no
 limit (the default), then 0.5 to 8.0. It does not apply to the pre-infusion nor to MANUAL. There is no pressure sensor: the flow of the
@@ -385,7 +386,7 @@ its cooldown; a value outside its limits is refused (`ERR out of range`). The ap
 |---|---|---|---|
 | `temp`, `steamtemp` | brewing and steaming temperature, °C | 0 to 150 | 93, 135 |
 | `volume` | volume in the cup, ml | 0 to 99 | the profile (40) |
-| `preml`, `prewait` | pre-infusion volume (ml; 0 = Off, 1 = Auto), wait after it (s) | 0 to 50, 0 to 9 | the profile (10, 5) |
+| `preml`, `prewait` | pre-infusion volume (ml; 0 = Off, 51 = Auto), wait after it (s) | 0 to 51, 0 to 9 | the profile (10, 5) |
 | `prepump` | level of the pump dimmer in the pre-infusion, % | 0 (the profile) or 25 to 100 | 0 |
 | `pretimeout` | longest Auto pre-infusion, s | 5 to 120 | 60 |
 | `flowlimit` | flow limit of the extraction, ml/s | 0 (none) or 0.5 to 8.0 | 0 |
@@ -529,7 +530,7 @@ stateDiagram-v2
 
 | Phase | Pump | Valve | Ends when |
 |---|---|---|---|
-| PREINFUSION | on | open | the pre-infusion volume entered the boiler (30 s safety); Auto: the puck resists (`pretimeout` safety) |
+| PREINFUSION | on | open | the pre-infusion volume entered the boiler (30 s safety); Auto: the puck resists (at `pretimeout` the extraction stops) |
 | PREINFUSION_WAIT | off | open | the wait time is over |
 | RUNNING | on | open | the cup volume reaches the target, or a push |
 | WARMING | on | open | the warm up volume entered the boiler, or a push |

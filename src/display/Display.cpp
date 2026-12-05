@@ -171,7 +171,7 @@ void drawVolume(uint16_t value, TextSize size, PhaseTag tag, bool redrawTag, uin
 // digits and on the baseline of the number. "Auto" (86 px) is wider than the room left of the tag, but its letters stay under the tag
 // (they are lower than the large digits), where the "ml" goes too.
 void drawPreinfusionSetting(uint16_t value, bool redrawTag) {
-  if (value > PREINFUSION_AUTO) {
+  if (value != 0 && value != PREINFUSION_AUTO) {
     drawVolume(value, TEXT_SIZE_LARGE, PHASE_TAG_PREINFUSION, redrawTag);
     return;
   }

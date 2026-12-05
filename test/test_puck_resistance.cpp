@@ -1,11 +1,12 @@
 // The "Auto" pre-infusion (asked by the user 2026-12-05): the setting PREINFUSION_AUTO makes a pre-infusion that ends when the puck
-// resists (the flow In - Out drops, coffee/PuckResistance.h), or after its timeout. The detector alone, the profile, and whole
+// resists (the flow In - Out drops, coffee/PuckResistance.h); at its timeout the extraction stops. The detector alone, the profile, and whole
 // extractions with the mock flow sensor (rates in ml/min).
 #include <cstdio>
 #include "src/Config.h"
 #include "src/coffee/PuckResistance.h"
 #include "src/coffee/ShotProfile.h"
 #include "src/coffee/ExtractionController.h"
+#include "src/display/ParameterEditor.h"
 #include "TestSupport.h"
 
 // One pass every 100 ms until `until`: the pump sends inMlPerS through In and outMlPerS through Out
@@ -50,10 +51,26 @@ int main() {
     CHECK(p.phases[0].find(PROFILE_TARGET_PUMPED) == 0 && p.phases[0].find(PROFILE_TARGET_RESISTANCE) != 0);
     CHECK(p.phases[0].durationSeconds == 45);
     CHECK(p.phases[1].durationSeconds == 5 && p.phases[2].kind == PROFILE_KIND_BREW);
-    // the next notch is a volume again, and Off removes the pre-infusion and the wait
-    const ShotProfile two = makeAutoProfile(PREINFUSION_AUTO + 1, 5, 0.0f);
-    CHECK(two.phases[0].find(PROFILE_TARGET_PUMPED)->value == 2.0f && two.phases[0].find(PROFILE_TARGET_RESISTANCE) == 0);
+    // 1 ml is a volume, and Off removes the pre-infusion and the wait
+    const ShotProfile one = makeAutoProfile(1, 5, 0.0f);
+    CHECK(one.phases[0].find(PROFILE_TARGET_PUMPED)->value == 1.0f && one.phases[0].find(PROFILE_TARGET_RESISTANCE) == 0);
     CHECK(makeAutoProfile(0, 5, 0.0f).phaseCount == 1);
+  }
+
+  // ---- the notches of the encoder: Off, Auto, 1 ml, 2 ml... 50 ml
+  {
+    Settings s = {};
+    ParameterEditor editor;
+    editor.begin(s);
+    editor.select(PARAMETER_PREINFUSION);
+    CHECK(!editor.adjust(-1, false));
+    editor.adjust(1, false);   CHECK(editor.settings().preinfusion == PREINFUSION_AUTO);
+    editor.adjust(1, false);   CHECK(editor.settings().preinfusion == 1);
+    editor.adjust(1, false);   CHECK(editor.settings().preinfusion == 2);
+    editor.adjust(-2, false);  CHECK(editor.settings().preinfusion == PREINFUSION_AUTO);
+    editor.adjust(-1, false);  CHECK(editor.settings().preinfusion == 0);
+    editor.adjust(100, false); CHECK(editor.settings().preinfusion == PREINFUSION_MAX_ML);
+    CHECK(!editor.adjust(1, false));
   }
 
   // ---- an extraction: free flow into the puck, then the OPV opens (In drops, Out appears): the wait starts
@@ -75,16 +92,19 @@ int main() {
     CHECK(e.endReason() == END_NONE);
   }
 
-  // ---- the puck never resists (the OPV pressure is not reached): the timeout ends the pre-infusion, the extraction goes on
+  // ---- the puck never resists (the OPV pressure is not reached): the timeout stops the whole extraction
   {
     FlowSensor f;
     ExtractionController e(4, 16, f);
     e.begin();
     t = 0;
     e.setPreinfusionAutoTimeout(20);
-    e.start(0, PREINFUSION_AUTO, 0);                  // no wait: RUNNING next
+    e.start(0, PREINFUSION_AUTO, 3);
     run(e, f, 25000, 2.0f, 0.0f);
-    CHECK(e.state() == EXTRACTION_RUNNING && t >= 20000 && t <= 20100);
+    CHECK(e.state() == EXTRACTION_FINISHED && t >= 20000 && t <= 20100);
+    CHECK(pins[4] == LOW && pins[16] == LOW && e.pumpLevel() == 0);   // pump and valve off
+    CHECK(e.endReason() == END_TIMER && e.endPhase() == EXTRACTION_PREINFUSION);
+    CHECK(!e.completed() && !e.calibratable());
   }
 
   if (fails == 0) {

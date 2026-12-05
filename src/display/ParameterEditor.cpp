@@ -44,6 +44,12 @@ bool ParameterEditor::adjust(int16_t delta, bool steaming) {
   }
 
   int16_t newValue = constrain(*value + delta, minValue, maxValue);
+  // The pre-infusion: the notches of the encoder are not in the order of the values (Off, Auto, 1 ml, 2 ml...)
+  if (active_ == PARAMETER_PREINFUSION) {
+    const int16_t notch = (*value == PREINFUSION_AUTO) ? 1 : (*value == 0 ? 0 : *value + 1);
+    const int16_t turned = constrain(notch + delta, 0, PREINFUSION_MAX_ML + 1);
+    newValue = (turned == 0) ? 0 : (turned == 1 ? PREINFUSION_AUTO : turned - 1);
+  }
   // The flow limit is 0 (off) or from FLOW_LIMIT_MIN_TENTHS to the maximum: no value in between
   if (active_ == PARAMETER_FLOW_LIMIT && newValue > 0 && newValue < FLOW_LIMIT_MIN_TENTHS) {
     newValue = (delta > 0) ? FLOW_LIMIT_MIN_TENTHS : 0;

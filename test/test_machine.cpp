@@ -464,7 +464,7 @@ static void startButton(){
   releaseButton(m); pushButton(m); releaseButton(m);   // end
   CHECK(m.extraction_.state()==EXTRACTION_FINISHED);
   // another parameter (the volume of the pre-infusion) and the same
-  gotoParam(m,PARAMETER_PREINFUSION); m.screen_.adjustActiveParameter(3);
+  gotoParam(m,PARAMETER_PREINFUSION); m.screen_.adjustActiveParameter(4);   // from Off: Auto, 1, 2, 3 ml
   pushButton(m); CHECK(m.screen_.activeParameter()==PARAMETER_VOLUME && m.extraction_.isActive());
   CHECK(SettingsStore().load().preinfusion==3);
   releaseButton(m); pushButton(m); releaseButton(m);

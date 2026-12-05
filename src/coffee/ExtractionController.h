@@ -34,7 +34,7 @@
 
   PREINFUSION ends when the pre-infusion volume has entered the boiler (In - Out of the flow
   sensors, see Config.h), or after the duration of the phase in the profile. An "Auto" pre-infusion (volume PREINFUSION_AUTO) ends
-  when the puck resists (PuckResistance.h), or after the timeout set on the phone. The target volume (in the cup) is
+  when the puck resists (PuckResistance.h); at the timeout set on the phone the whole extraction stops (END_TIMER). The target volume (in the cup) is
   checked in RUNNING only; the water of the pre-infusion is counted in the volume, as it stays in
   the puck. RUNNING also ends after DURATION_MAX seconds, or when stop() is called. The volume and
   the duration of the extraction are final at the end of RUNNING: a flush does not change them.

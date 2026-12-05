@@ -10,7 +10,7 @@
 //   phase              pump  valve  ends on                      then
 //   PREINFUSION        on    open   its volume (or 30 s)         PREINFUSION_WAIT (RUNNING if the wait is 0)
 //                                   "Auto": the puck resists
-//                                   (or the timeout)
+//                                   (at the timeout: stop)
 //   PREINFUSION_WAIT   off   open   the wait time                RUNNING
 //   RUNNING            on    open   the target volume            finish(): FINISHED
 //   MANUAL             on    open   a push                       FINISHED
@@ -417,10 +417,17 @@ void ExtractionController::update(uint32_t now, uint16_t targetVolumeMl) {
     if (pumped && targetReached(*pumped, volume_->waterMl() - phaseStartWaterMl_)) {
       phaseOver = true;
     }
-    // "Auto" pre-infusion: the puck resists (the flow In - Out has dropped, see PuckResistance.h)
-    if (profile_.phases[phaseIndex_].find(PROFILE_TARGET_RESISTANCE) && puck_.tick(now, volume_->waterRateMlPerSec())) {
-      DEBUG_PRINT(F("Puck resists, peak ml/s ")); DEBUG_PRINTLN(puck_.peak());
-      phaseOver = true;
+    // "Auto" pre-infusion: the puck resists (the flow In - Out has dropped, see PuckResistance.h). At its timeout without that, the
+    // whole extraction stops (asked by the user 2026-12-05): no puck, a coarse grind or no OPV pressure
+    if (profile_.phases[phaseIndex_].find(PROFILE_TARGET_RESISTANCE)) {
+      if (puck_.tick(now, volume_->waterRateMlPerSec())) {
+        DEBUG_PRINT(F("Puck resists, peak ml/s ")); DEBUG_PRINTLN(puck_.peak());
+        phaseOver = true;
+      } else if (phaseOver) {
+        endedBy(END_TIMER);
+        stop(EXTRACTION_FINISHED);   // not completed() nor calibratable(): the pump and the valve are off
+        return;
+      }
     }
   }
   if (phaseOver) {
