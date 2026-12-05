@@ -8,6 +8,7 @@ void FlowRecorder::begin(uint32_t now) {
   nextAt_ = now + CURVE_SAMPLE_MS;
   lastIn_ = 0;
   lastOut_ = 0;
+  lastWeight_ = 0;
 }
 
 // The water since the previous sample, in tenths of ml. A volume that goes back (noise) gives 0 and is not counted twice; more than 255
@@ -25,7 +26,13 @@ uint8_t FlowRecorder::takeDelta(float ml, int32_t &last) {
   return (uint8_t)delta;
 }
 
-void FlowRecorder::update(uint32_t now, float inMl, float outMl) {
+void FlowRecorder::appendWeights() {
+  for (uint16_t i = 0; i < curveWeightCount(count_); i++) {
+    samples_[2 * count_ + i] = (uint8_t)weights_[i];
+  }
+}
+
+void FlowRecorder::update(uint32_t now, float inMl, float outMl, const float *weightG) {
   // One sample per interval; if the loop was late, the samples that were due come at once (the water is in the first one)
   while (recording_ && (int32_t)(now - nextAt_) >= 0) {
     if (count_ >= CURVE_SAMPLES) {
@@ -34,6 +41,16 @@ void FlowRecorder::update(uint32_t now, float inMl, float outMl) {
     }
     samples_[2 * count_] = takeDelta(inMl, lastIn_);
     samples_[2 * count_ + 1] = takeDelta(outMl, lastOut_);
+    // The weight goes up and down. A jump larger than a byte holds (the cup moved) is spread over the next samples.
+    if (count_ < CURVE_WEIGHT_SAMPLES) {
+      int32_t delta = 0;
+      if (weightG) {
+        delta = (int32_t)(*weightG * 10.0f + (*weightG < 0 ? -0.5f : 0.5f)) - lastWeight_;
+        delta = constrain(delta, (int32_t)-127, (int32_t)127);
+        lastWeight_ += delta;
+      }
+      weights_[count_] = (int8_t)delta;
+    }
     count_++;
     nextAt_ += CURVE_SAMPLE_MS;
   }

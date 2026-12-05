@@ -42,7 +42,8 @@ enum EndReason : uint8_t {
 
 // 16 bytes, written as they are (packed: the same size on every board)
 struct __attribute__((packed)) JournalEntry {
-  uint8_t reason : 4;    // EndReason
+  uint8_t reason : 3;    // EndReason
+  uint8_t weighed : 1;   // started on the weight of the scale: its curve has the weight too (0 in the entries made before 2026-12-05)
   uint8_t phase : 4;     // ExtractionState it was in when it ended (PREINFUSION, PREINFUSION_WAIT, RUNNING)
   uint8_t target;        // target volume (ml) of the settings
   uint8_t preinfusion;   // pre-infusion volume (ml) of the settings
@@ -66,6 +67,13 @@ static const uint16_t CURVE_BYTES = 2 * CURVE_SAMPLES;         // In and Out of 
 static const uint8_t CURVE_HEADER_SIZE = 3;                    // sequence, number of samples, checksum
 static const uint16_t CURVE_SLOT_SIZE = CURVE_HEADER_SIZE + CURVE_BYTES;
 static const uint16_t CURVE_ADDRESS = 24 + 1 + JOURNAL_COUNT * 16;   // just after the entries of the journal (16 bytes each)
+// The curve of a weighed extraction has the weight too, after the In / Out samples, in the room they leave in the slot: one signed
+// byte per sample, the change of the weight in tenths of g. All of them up to CURVE_BYTES / 3 samples (60 s), fewer in a longer one.
+static const uint16_t CURVE_WEIGHT_SAMPLES = CURVE_BYTES / 3;
+inline uint16_t curveWeightCount(uint16_t count) {
+  const uint16_t room = (uint16_t)(CURVE_BYTES - 2 * count);
+  return count < room ? count : room;
+}
 static_assert(CURVE_ADDRESS + CURVE_COUNT * CURVE_SLOT_SIZE <= 8192, "the journal and the curves must fit in the 8 KB of the EEPROM");
 static_assert(CURVE_SAMPLES < 255, "the number of samples is one byte and 255 (blank) means no curve");
 
@@ -84,7 +92,8 @@ class Journal {
     // The curve of the extraction whose entry has this sequence number (count samples, In and Out of each, see FlowRecorder) goes to its
     // slot (sequence % CURVE_COUNT). samples must stay as it is until stepCurve() has returned false (or flushCurve() was called).
     // Nothing is written here: stepCurve() does it.
-    void beginCurve(uint8_t sequence, const uint8_t *samples, uint16_t count);
+    // weighed: curveWeightCount(count) bytes of weight follow the 2 x count samples
+    void beginCurve(uint8_t sequence, const uint8_t *samples, uint16_t count, bool weighed = false);
     // Writes the next part: ONE block operation of the data flash (the whole curve when its slot is in one block, else the part in the
     // second block, then the part with the header). Returns true while there is more to write.
     bool stepCurve();
@@ -94,7 +103,7 @@ class Journal {
 
     // The curve of the extraction with this sequence number, into samples (CURVE_BYTES bytes). Returns false if there is none (blank,
     // another sequence number, too many samples, wrong checksum).
-    bool readCurve(uint8_t sequence, uint8_t *samples, uint16_t &count) const;
+    bool readCurve(uint8_t sequence, uint8_t *samples, uint16_t &count, bool weighed = false) const;
 
   private:
     enum Stage : uint8_t { STAGE_NONE, STAGE_SECOND_BLOCK, STAGE_FIRST_BLOCK };
@@ -102,7 +111,7 @@ class Journal {
     int address_ = 0;                       // of the slot
     uint8_t header_[CURVE_HEADER_SIZE] = {0, 0, 0};
     const uint8_t *samples_ = nullptr;
-    uint16_t count_ = 0;
+    uint16_t bytes_ = 0;                    // of the samples (and of the weight)
     int boundary_ = 0;                      // the first address of the second block of the slot (when it has two)
     void writePart(int from, int to) const;   // the bytes of the slot between these addresses
 };

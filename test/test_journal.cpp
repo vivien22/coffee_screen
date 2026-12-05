@@ -124,6 +124,14 @@ int main() {
   memset(EEPROM.mem + CURVE_ADDRESS, 0, 8192 - CURVE_ADDRESS);
   { int shown = 0; for (int sequence = 0; sequence < 256; sequence++) shown += j.readCurve((uint8_t)sequence, back, n); CHECK(shown == 0); }
   // nothing to write (no sample), too many samples: no crash, nothing pending
+  // a weighed curve: the weight bytes after the samples are written, checked and read with them
+  for (int weightedCount : {40, 150}) {
+    const uint16_t bytes = (uint16_t)(2 * weightedCount + curveWeightCount(weightedCount));
+    fill(33, CURVE_SAMPLES); j.beginCurve(9, samples, (uint16_t)weightedCount, true); j.flushCurve();
+    memset(back, 0, sizeof(back));
+    CHECK(j.readCurve(9, back, n, true) && n == weightedCount && memcmp(back, samples, bytes) == 0);
+    CHECK(!j.readCurve(9, back, n, false));   // the checksum covers the weight
+  }
   j.beginCurve(1, samples, 0); CHECK(!j.curvePending());
   j.beginCurve(1, samples, CURVE_SAMPLES + 1); CHECK(!j.curvePending());
   // the sequence wraps at 256 (slot 15 for 255, 0 for 0): both curves are there

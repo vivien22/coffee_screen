@@ -24,7 +24,8 @@ class ExtractionJournal {
     void forget();
 
     // Called on every pass: the flow In and Out (does nothing unless an extraction is recorded)
-    void record(uint32_t now, float inMl, float outMl) { recorder_.update(now, inMl, outMl); }
+    // weightG: the weight in the cup since the start, nullptr without one
+    void record(uint32_t now, float inMl, float outMl, const float *weightG = nullptr) { recorder_.update(now, inMl, outMl, weightG); }
 
     // The extraction started waits for its line
     bool waiting() const { return waiting_; }

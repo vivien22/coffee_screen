@@ -122,6 +122,7 @@ bool ExtractionController::beginExtraction_(uint32_t pressTime, bool weigh) {
   volume_->cancelSettle();
   volume_ = (weigh && scaleVolume_.ready(now)) ? (Volume *)&scaleVolume_ : (Volume *)&flowVolume_;
   scaleLost_ = false;
+  startedWeighed_ = (volume_ == &scaleVolume_);
   volume_->begin();   // the counters restart
   volumeMl_ = 0;
   netMl_ = 0.0f;

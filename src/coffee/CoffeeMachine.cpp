@@ -184,7 +184,10 @@ void CoffeeMachine::update() {
 // Section 2 of update(): the extraction (phases, volume, safeties) and what follows from it.
 void CoffeeMachine::updateExtraction(uint32_t now) {
   extraction_.update(now, screen_.settings().volume);
-  journal_.record(now, extraction_.liveInMl(), extraction_.liveOutMl());   // does nothing unless an AUTO extraction is being recorded
+  float cupGrams = 0.0f;
+  const bool haveWeight = extraction_.scaleCupGrams(now, cupGrams);
+  // does nothing unless an AUTO extraction is being recorded
+  journal_.record(now, extraction_.liveInMl(), extraction_.liveOutMl(), haveWeight ? &cupGrams : nullptr);
 
   // The delay of the stop before the target was learned: kept for the next extractions (written by writeFlash())
   if (extraction_.stopDelayLearned()) {
@@ -225,6 +228,7 @@ void CoffeeMachine::captureJournal() {
   const Settings &settings = screen_.settings();
   JournalEntry entry;   // the sequence, the temperature at the start and the weight are set by the journal
   entry.reason = extraction_.endReason();
+  entry.weighed = extraction_.startedWeighed();
   entry.phase = extraction_.endPhase();
   entry.target = settings.volume;
   entry.preinfusion = settings.preinfusion;

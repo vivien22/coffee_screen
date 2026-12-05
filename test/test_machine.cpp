@@ -913,6 +913,12 @@ static void weighed(){
   const float learned=m.extraction_.scaleStopDelaySeconds();
   CHECK(learned>SCALE_STOP_DELAY_DEFAULT_S);                              // 3 g at 2 g/s = 1.5 s: it moved toward it
   { CoffeeMachine m2; t+=1000; m2.begin(); CHECK(m2.extraction_.scaleStopDelaySeconds()==learned); }
+  // the journal knows it was weighed, and its curve has the weight
+  { Journal jj; JournalEntry je; uint8_t cb[CURVE_BYTES]; uint16_t cn=0;
+    for(int i=0;i<800;i++){ t+=10; weigh(); m.update(); }
+    CHECK(jj.read(0,je) && je.weighed && jj.readCurve(je.sequence,cb,cn,true) && cn>0);
+    float sum=0; for(int i=0;i<curveWeightCount(cn);i++) sum+=(int8_t)cb[2*cn+i]/10.0f;
+    CHECK(std::fabs(sum-cup)<1.0f); }
   // at rest too; a turn of the target shows the target for a moment
   for(int i=0;i<3500;i++){ t+=10; weigh(); m.update(); }
   CHECK(m.screen_.weightTenths_!=ScreenController::NO_WEIGHT);

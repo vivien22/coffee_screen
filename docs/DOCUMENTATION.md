@@ -414,6 +414,11 @@ second, in tenths of ml, from the push until the entry is written (the pre-infus
 after the stop; at most `CURVE_SAMPLES` = 180 samples = 90 s: a longer extraction is recorded up to 90 s). They are in the answer of `j`, after the entries, one line per curve
 (the number is the one of its entry; the values are tenths of ml per sample):
 
+**With the scale**, the curve of a weighed extraction also holds the weight in the cup (since the start), and the page draws it in
+place of the volume Out (which stays near 0 without coffee: nothing goes back through the OPV without pressure). It has the weight
+for the first 60 s; a longer extraction has less of it (it shares the slot with In and Out). The extractions made before 2026-12-05
+have no weight.
+
 ```
 CURVE #12 500 ms 84 | in 0,5,14,20,... | out 0,0,0,2,...
 ```

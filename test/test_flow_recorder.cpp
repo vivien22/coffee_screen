@@ -4,7 +4,26 @@
 #include "src/coffee/FlowRecorder.h"
 #include "TestSupport.h"
 
+// The weight of a weighed extraction: changes in tenths of g, appended after the In / Out samples
+static void weight() {
+  FlowRecorder r;
+  r.begin(0);
+  float g = 0.04f;
+  r.update(CURVE_SAMPLE_MS, 1.0f, 0.0f, &g);
+  g = 2.7f;  r.update(2 * CURVE_SAMPLE_MS, 2.0f, 0.0f, &g);
+  r.update(3 * CURVE_SAMPLE_MS, 3.0f, 0.0f, nullptr);            // no recent weight: no change
+  g = 1.5f;  r.update(4 * CURVE_SAMPLE_MS, 3.0f, 0.0f, &g);      // it goes down too
+  g = -30.0f; r.update(5 * CURVE_SAMPLE_MS, 3.0f, 0.0f, &g);     // a jump: spread over the next samples
+  r.update(6 * CURVE_SAMPLE_MS, 3.0f, 0.0f, &g);
+  r.stop();
+  r.appendWeights();
+  const int8_t *w = (const int8_t *)(r.samples() + 2 * r.count());
+  CHECK(r.count() == 6 && w[0] == 0 && w[1] == 27 && w[2] == 0 && w[3] == -12 && w[4] == -127 && w[5] == -127);
+  CHECK(curveWeightCount(120) == 120 && curveWeightCount(150) == 60 && curveWeightCount(CURVE_SAMPLES) == 0);
+}
+
 int main() {
+  weight();
   FlowRecorder r;
   CHECK(!r.recording() && r.count() == 0);
 

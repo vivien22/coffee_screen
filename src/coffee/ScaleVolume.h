@@ -36,6 +36,9 @@ class ScaleVolume : public Volume {
     void update(uint32_t now, bool pressurePhase) override;
     void end() override { flow_.end(); }
 
+    // The weight when the extraction started
+    float tareGrams() const { return tareG_; }
+
     // The water stays the one of the flow sensors
     float waterMl() override { return flow_.waterMl(); }
     float waterLiveMl() override { return flow_.waterLiveMl(); }

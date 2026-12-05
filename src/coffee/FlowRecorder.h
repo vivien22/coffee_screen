@@ -12,6 +12,7 @@
 #pragma once
 #include <Arduino.h>
 #include "../Config.h"
+#include "../settings/Journal.h"
 
 class FlowRecorder {
   public:
@@ -19,7 +20,11 @@ class FlowRecorder {
     void begin(uint32_t now);
 
     // Call on every loop pass with the volumes counted since the start of the extraction (ml). Takes the samples that are due.
-    void update(uint32_t now, float inMl, float outMl);
+    // weightG: the weight in the cup since the start (g), nullptr without a recent one (no change is recorded then)
+    void update(uint32_t now, float inMl, float outMl, const float *weightG = nullptr);
+
+    // A weighed extraction, once stopped: the weight samples are put after the In / Out ones, as the journal stores them
+    void appendWeights();
 
     // No more samples (the curve is kept until the next begin())
     void stop() { recording_ = false; }
@@ -37,4 +42,6 @@ class FlowRecorder {
     int32_t lastIn_ = 0;    // the volumes (tenths of ml) already in the samples
     int32_t lastOut_ = 0;
     static uint8_t takeDelta(float ml, int32_t &last);
+    int8_t weights_[CURVE_WEIGHT_SAMPLES] = {};   // the change of the weight during each sample (tenths of g)
+    int32_t lastWeight_ = 0;                      // the weight (tenths of g) already in the samples
 };

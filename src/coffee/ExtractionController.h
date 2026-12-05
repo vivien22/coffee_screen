@@ -240,6 +240,14 @@ class ExtractionController {
     // scale. scaleShown(): a weight came less than WEIGHT_DISPLAY_TIMEOUT_MS ago.
     bool scaleShown(uint32_t now) const { return scale_.recent(now, WEIGHT_DISPLAY_TIMEOUT_MS); }
     float scaleGrams() const { return scale_.grams(); }
+    // The extraction (current or last) started on the weight, even if the scale was lost since; and then the weight in the cup
+    // since the start, false without a recent one. For the curve of the journal.
+    bool startedWeighed() const { return startedWeighed_; }
+    bool scaleCupGrams(uint32_t now, float &grams) const {
+      if (!startedWeighed_ || !scale_.fresh(now)) return false;
+      grams = scale_.grams() - scaleVolume_.tareGrams();
+      return true;
+    }
 
     // In - Out at the end of the extraction (final like volumeMl()), and whether this extraction can be
     // used to correct the loss: an AUTO extraction ended normally (finish()) that gave at least
@@ -295,6 +303,7 @@ class ExtractionController {
     ScaleVolume scaleVolume_;   // the cup weighed (it drives flowVolume_ too)
     Volume *volume_;            // what the sequencer asks about the water: one of the two, chosen at the start (see Volume.h)
     bool scaleLost_ = false;    // see scaleLost()
+    bool startedWeighed_ = false;   // see startedWeighed()
 
     ExtractionState state_;
     ShotProfile profile_;       // the phases of the extraction in progress (a copy, with the settings of the user)

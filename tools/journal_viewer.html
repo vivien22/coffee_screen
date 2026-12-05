@@ -131,7 +131,7 @@ nav button.on { color: var(--ink); font-weight: 600; border-bottom-color: var(--
       <label>Extraction <select id="curve-pick"></select></label>
       <label><input type="checkbox" id="curve-smooth" checked> smooth over 1.5 s</label>
     </div>
-    <div class="legend"><span><i style="background:var(--flowin)"></i>flow In (ml/s)</span><span><i style="background:var(--out)"></i>flow Out (ml/s)</span><span><i style="background:var(--out);height:3px;vertical-align:middle"></i>volume Out (ml, lower chart)</span></div>
+    <div class="legend"><span><i style="background:var(--flowin)"></i>flow In (ml/s)</span><span><i style="background:var(--out)"></i>flow Out (ml/s)</span><span><i id="low-key" style="background:var(--out);height:3px;vertical-align:middle"></i><span id="low-name">volume Out (ml, lower chart)</span></span></div>
     <div class="scroll"><div id="flow"></div></div>
     <p class="note" id="curve-note"></p>
   </section>
@@ -166,7 +166,9 @@ function parse(text) {
 }
 
 // "CURVE #12 500 ms 84 | in 0,5,14,... | out 0,0,1,..." : the water through In and Out during each sample, in tenths of ml
-const CURVE = /^CURVE #(\d+) (\d+) ms (\d+) \| in ([\d,]*) \| out ([\d,]*)\s*$/;
+// A weighed extraction adds "| weight 0,3,-1...": the change of the weight in the cup during each sample, in tenths of g (the first
+// samples only in a long one)
+const CURVE = /^CURVE #(\d+) (\d+) ms (\d+) \| in ([\d,]*) \| out ([\d,]*)(?: \| weight ([-\d,]*))?\s*$/;
 function parseCurves(text) {
   const curves = {};
   for (const raw of text.split(/\r?\n/)) {
@@ -175,7 +177,7 @@ function parseCurves(text) {
     const list = (t) => (t ? t.split(",").map(Number) : []);
     const inn = list(m[4]), out = list(m[5]);
     if (inn.length !== +m[3] || out.length !== +m[3]) continue;   // damaged line
-    curves[+m[1]] = { n: +m[1], ms: +m[2], inn, out };
+    curves[+m[1]] = { n: +m[1], ms: +m[2], inn, out, weight: m[6] ? list(m[6]) : null };
   }
   return curves;
 }
@@ -252,7 +254,9 @@ function curveSeries(c, smooth) {
   const t = [], vin = [], vout = [];
   let sIn = 0, sOut = 0;
   for (let i = 0; i < n; i++) { t.push((i + 1) * dt); sIn += c.inn[i] / 10; sOut += c.out[i] / 10; vin.push(sIn); vout.push(sOut); }
-  return { dt, n, t, fin, fout, vin, vout };
+  let weight = null, sum = 0;   // the weight in the cup (g), for a weighed extraction
+  if (c.weight) weight = c.weight.map((v) => (sum += v) / 10);
+  return { dt, n, t, fin, fout, vin, vout, weight };
 }
 
 function flowChart(c, entry, smooth) {
@@ -261,23 +265,26 @@ function flowChart(c, entry, smooth) {
   const topA = 12, hA = 190, topB = topA + hA + 34, hB = 130, H = topB + hB + 34;
   const tMax = Math.max(5, d.t[d.n - 1] || 5);
   const tStep = tMax > 60 ? 10 : 5, tEnd = Math.ceil(tMax / tStep) * tStep;
-  const fMax = niceStep(Math.max(1, ...d.fin, ...d.fout) * 1.1), vMax = niceStep(Math.max(1, d.vout[d.n - 1] || 1) * 1.1);
+  // the lower chart: the weight in the cup when the scale weighed it, else the volume Out
+  const low = d.weight || d.vout, lowColor = d.weight ? "var(--cup)" : "var(--out)";
+  const fMax = niceStep(Math.max(1, ...d.fin, ...d.fout) * 1.1), vMax = niceStep(Math.max(1, ...low) * 1.1);
+  const vMin = Math.min(...low, 0) < -1 ? -niceStep(-Math.min(...low)) : 0;
   const x = (t) => left + (t / tEnd) * plotW;
-  const yA = (v) => topA + hA - (v / fMax) * hA, yB = (v) => topB + hB - (v / vMax) * hB;
-  let s = `<svg role="img" aria-label="Flow In and Out and volume Out during the extraction" viewBox="0 0 ${W} ${H}">`;
+  const yA = (v) => topA + hA - (v / fMax) * hA, yB = (v) => topB + hB - ((v - vMin) / (vMax - vMin)) * hB;
+  let s = `<svg role="img" aria-label="Flow In and Out, and weight or volume Out, during the extraction" viewBox="0 0 ${W} ${H}">`;
   for (let t = 0; t <= tEnd; t += tStep) s += `<line class="grid" x1="${x(t)}" x2="${x(t)}" y1="${topA}" y2="${topB + hB}"/><text x="${x(t)}" y="${topB + hB + 16}" text-anchor="middle">${t}</text>`;
   s += `<text x="${left + plotW}" y="${topB + hB + 30}" text-anchor="end">time since the push (s)</text>`;
   for (let i = 0; i <= 4; i++) {
-    const v = (fMax / 4) * i, w = (vMax / 4) * i;
+    const v = (fMax / 4) * i, w = vMin + ((vMax - vMin) / 4) * i;
     s += `<line class="grid" x1="${left}" x2="${W - right}" y1="${yA(v)}" y2="${yA(v)}"/><text x="${left - 6}" y="${yA(v) + 4}" text-anchor="end">${+v.toFixed(1)}</text>`;
     s += `<line class="grid" x1="${left}" x2="${W - right}" y1="${yB(w)}" y2="${yB(w)}"/><text x="${left - 6}" y="${yB(w) + 4}" text-anchor="end">${Math.round(w)}</text>`;
   }
-  s += `<text x="${left}" y="${topA - 2}" >ml/s</text><text x="${left}" y="${topB - 6}">ml (volume Out)</text>`;
+  s += `<text x="${left}" y="${topA - 2}" >ml/s</text><text x="${left}" y="${topB - 6}">${d.weight ? "g (weight in the cup)" : "ml (volume Out)"}</text>`;
   const line = (xs, ys, color, width) => `<polyline fill="none" stroke="${color}" stroke-width="${width}" stroke-linejoin="round" stroke-linecap="round" points="${xs.map((v, i) => `${x(v).toFixed(1)},${ys[i].toFixed(1)}`).join(" ")}"/>`;
   const t0 = [0, ...d.t];
   s += line(t0, [0, ...d.fin].map(yA), "var(--flowin)", 2);
   s += line(t0, [0, ...d.fout].map(yA), "var(--out)", 2);
-  s += line(t0, [0, ...d.vout].map(yB), "var(--out)", 2.5);
+  s += line(t0.slice(0, low.length + 1), [0, ...low].map(yB), lowColor, 2.5);
   if (entry && entry.dur > 0 && entry.dur <= tEnd) {
     s += `<line x1="${x(entry.dur)}" x2="${x(entry.dur)}" y1="${topA}" y2="${topB + hB}" stroke="var(--ink)" stroke-dasharray="4 4" stroke-width="1.2"/>`;
     const late = x(entry.dur) > left + plotW * 0.7;   // the label goes to the left of the line near the right edge
@@ -288,7 +295,7 @@ function flowChart(c, entry, smooth) {
 }
 
 let curves = {}, entriesNow = [], chartState = null;
-function pickLabel(e, n) { return e ? `#${n}: ${END_SHORT[e.reason] || e.reason}, ${e.dur} s, cup ${e.cup} ml` : `#${n}`; }
+function pickLabel(e, n) { return e ? `#${n}: ${END_SHORT[e.reason] || e.reason}, ${e.dur} s, cup ${e.cup} ${curves[n] && curves[n].weight ? "g" : "ml"}` : `#${n}`; }
 
 function showCurve() {
   const pick = $("curve-pick"), n = +pick.value, c = curves[n];
@@ -296,10 +303,13 @@ function showCurve() {
   const entry = entriesNow.find((e) => e.n === n);
   const out = flowChart(c, entry, $("curve-smooth").checked);
   $("flow").innerHTML = out.svg + '<div id="tip" hidden></div>';
+  $("low-key").style.background = out.d.weight ? "var(--cup)" : "var(--out)";
+  $("low-name").textContent = out.d.weight ? "weight in the cup (g, lower chart)" : "volume Out (ml, lower chart)";
   chartState = out;
   const d = out.d, sumIn = d.vin[d.n - 1] || 0, sumOut = d.vout[d.n - 1] || 0;
   const peak = Math.max(0, ...d.fin);
-  $("curve-note").textContent = `From the curve: ${f1(sumIn)} ml in, ${f1(sumOut)} ml out, in flow up to ${peak.toFixed(1)} ml/s, ${d.n} samples of ${c.ms} ms.` +
+  const weighed = d.weight && d.weight.length ? `, ${f1(d.weight[d.weight.length - 1])} g in the cup` : "";
+  $("curve-note").textContent = `From the curve: ${f1(sumIn)} ml in, ${f1(sumOut)} ml out${weighed}, in flow up to ${peak.toFixed(1)} ml/s, ${d.n} samples of ${c.ms} ms.` +
     (entry ? ` The journal says ${f1(entry.inn)} ml in and ${f1(entry.out)} ml out (the curve goes on a little after the end).` : "");
 }
 
@@ -315,7 +325,8 @@ function curveHover(ev) {
   const cx = left + (d.t[i] / tEnd) * plotW;
   cursor.setAttribute("x1", cx); cursor.setAttribute("x2", cx); cursor.setAttribute("visibility", "visible");
   tip.hidden = false;
-  tip.innerHTML = `<b>${d.t[i].toFixed(1)} s</b><br>flow In ${d.fin[i].toFixed(1)} ml/s<br>flow Out ${d.fout[i].toFixed(1)} ml/s<br>volume Out ${d.vout[i].toFixed(1)} ml`;
+  tip.innerHTML = `<b>${d.t[i].toFixed(1)} s</b><br>flow In ${d.fin[i].toFixed(1)} ml/s<br>flow Out ${d.fout[i].toFixed(1)} ml/s<br>` +
+    (!d.weight ? `volume Out ${d.vout[i].toFixed(1)} ml` : i < d.weight.length ? `weight ${d.weight[i].toFixed(1)} g` : "");
   const host = $("flow").getBoundingClientRect();
   const wantLeft = (cx / W) * box.width + 12;
   tip.style.left = Math.min(wantLeft, host.width - tip.offsetWidth - 4) + "px";
