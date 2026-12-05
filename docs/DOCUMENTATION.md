@@ -340,12 +340,12 @@ remembers the choice.
 
 #### The journal on a phone
 
-`android/` is a small app, "Coffee journal", that shows the same page on an Android phone (10 or later) plugged into the board by a
+`tools/android/` is a small app, "Coffee journal", that shows the same page on an Android phone (10 or later) plugged into the board by a
 USB-C data cable; the phone powers the board. It reads the journal as soon as it finds the machine, keeps the last one to look at it
 again without the machine, and **Share** sends its text to another app. It sends the letter `j` and nothing else, and has no access
 to the network. The page is `tools/journal_viewer.html`, copied into the app at every build.
 
-Build it with Android Studio (*Open*, the `android` folder) or from that folder with `./gradlew assembleDebug` (`JAVA_HOME` = the
+Build it with Android Studio (*Open*, the `tools/android` folder) or from that folder with `./gradlew assembleDebug` (`JAVA_HOME` = the
 `jbr` folder of Android Studio, `local.properties` with `sdk.dir=...`), then install `app/build/outputs/apk/debug/app-debug.apk` on
 the phone. A debug APK is signed with the key of the computer that built it: one built elsewhere needs the app uninstalled first.
 

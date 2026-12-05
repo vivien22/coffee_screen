@@ -38,7 +38,7 @@ abstract class CopyViewer : DefaultTask() {
 }
 
 val copyViewer = tasks.register<CopyViewer>("copyViewer") {
-    page.set(rootProject.layout.projectDirectory.file("../tools/journal_viewer.html"))
+    page.set(rootProject.layout.projectDirectory.file("../journal_viewer.html"))
 }
 
 androidComponents {
