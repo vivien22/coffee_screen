@@ -237,6 +237,54 @@ static void calibration(){
   { memset(EEPROM.mem,0xFF,64); CoffeeMachine m3; t=1000; m3.begin(); CHECK(m3.heater_.setpoint_==DEFAULT_TEMPERATURE+TEMPERATURE_OFFSET); }   // regulated on the probe
   printf("calibration: ok\n");
 }
+// CAL set directly: a turn over the result selects it; ONLY the select button memorises it
+static void directCalibration(){
+  memset(EEPROM.mem,0xFF,64); SettingsStore st; st.load(); SAVE(st,preinfusion,0); SAVE(st,preinfusionWait,0);
+  CoffeeMachine m; t=1000; m.begin();
+  const int16_t target=m.screen_.settings().volume;
+  runAuto(m);
+  float net=m.extraction_.netVolumeMl(), before=m.screen_.settings().loss;
+  const int16_t estimate=m.screen_.editor_.calibrationValue_;
+  m.adjustActiveParameter(-3);                          // the first turn selects CAL and counts
+  CHECK(m.screen_.activeParameter()==PARAMETER_CALIBRATION && m.screen_.editor_.calibrationValue_==estimate-3 && m.screen_.settings().volume==target);
+  // the 30 s of the result pass: CAL stays, then each turn restarts its own 30 s
+  for(int i=0;i<250;i++) step(m,100);
+  m.adjustActiveParameter(30-m.screen_.editor_.calibrationValue_);   // the cup holds 30 g
+  for(int i=0;i<290;i++) step(m,100);
+  CHECK(m.screen_.activeParameter()==PARAMETER_CALIBRATION && m.screen_.settings().loss==before);
+  calls.clear(); for(int i=0;i<20;i++) step(m,100);     // time over: dropped, CAL still offered from the estimate
+  CHECK(m.screen_.activeParameter()==PARAMETER_VOLUME && !m.directCalibration_ && has("dur(0,0,0,1)"));
+  CHECK(m.screen_.editor_.calibrationAvailable_ && m.screen_.editor_.calibrationValue_==estimate);
+  settle(m); CHECK(m.screen_.settings().loss==before && savedLoss()==before);
+  { Journal jj; JournalEntry je; CHECK(jj.read(0,je) && je.cal==0); }
+  // the select button validates at once, without a flush
+  runAuto(m); net=m.extraction_.netVolumeMl(); before=m.screen_.settings().loss;
+  m.adjustActiveParameter(35-m.screen_.editor_.calibrationValue_);
+  m.handlePush(PUSH_SHORT);
+  const float expect=before+CALIBRATION_GAIN*((net-35)-before);
+  CHECK(!m.extraction_.isActive() && !PUMPON && m.screen_.activeParameter()==PARAMETER_VOLUME && !m.screen_.editor_.calibrationAvailable_);
+  CHECK(m.screen_.settings().loss>expect-0.01f && m.screen_.settings().loss<expect+0.01f);
+  settle(m); CHECK(savedLoss()>expect-0.01f && savedLoss()<expect+0.01f);
+  { Journal jj; JournalEntry je; CHECK(jj.read(0,je) && je.cal==35); }
+  m.adjustActiveParameter(2); CHECK(m.screen_.settings().volume==target+2);   // the ready screen: the encoder sets the target again
+  m.adjustActiveParameter(-2);
+  // the start button drops it and starts the next extraction
+  runAuto(m); before=m.screen_.settings().loss; m.adjustActiveParameter(-4); m.handleStartButton();
+  CHECK(m.screen_.settings().loss==before);
+  CHECK(m.extraction_.isActive() && m.screen_.activeParameter()==PARAMETER_VOLUME && !m.directCalibration_);
+  m.handleStartButton(); for(int i=0;i<400;i++) step(m,100);
+  // not touched during the result: the encoder sets the target afterwards, CAL is still in the settings cycle
+  runAuto(m); for(int i=0;i<320;i++) step(m,100);
+  m.adjustActiveParameter(1); CHECK(m.screen_.activeParameter()==PARAMETER_VOLUME && m.screen_.settings().volume==target+1);
+  gotoParam(m,PARAMETER_CALIBRATION); CHECK(m.screen_.activeParameter()==PARAMETER_CALIBRATION && !m.directCalibration_);
+  // settings mode: as before, leaving it (long push of the encoder) validates the weight
+  gotoParam(m,PARAMETER_VOLUME); runAuto(m); before=m.screen_.settings().loss; net=m.extraction_.netVolumeMl();
+  m.toggleSettingsMode(); gotoParam(m,PARAMETER_CALIBRATION); m.adjustActiveParameter(35-m.screen_.editor_.calibrationValue_);
+  m.toggleSettingsMode();
+  { const float e=before+CALIBRATION_GAIN*((net-35)-before);
+    CHECK(m.screen_.settings().loss>e-0.01f && m.screen_.settings().loss<e+0.01f && !m.screen_.editor_.calibrationAvailable_); }
+  printf("direct calibration: ok\n");
+}
 static bool startsWith(const std::string &s, const char *prefix);
 static int count(const char*name){ int n=0; for(auto&c:calls) if(c==name) n++; return n; }
 static void standby(){
@@ -828,4 +876,4 @@ static void stopDelay(){
   { CoffeeMachine m2; t+=1000; m2.begin(); CHECK(m2.extraction_.stopDelaySeconds()==learned); }   // saved, given back at the start
   printf("stop delay: ok\n");
 }
-int main(){ selectButton(); SPI.hook=answer; probeAt(93.0); scenario(); water(); autoSave(); noWater(); temperatureError(); startup(); manualMode(); calibration(); startButton(); journal(); coldBoiler(); remoteSettings(); bootLog(); steaming(); steamTimeout(); steamSwitch(); flashOutsideExtraction(); stopDelay(); standby(); printf(fails?"%d FAIL\n":"ALL OK\n",fails); return fails!=0; }
+int main(){ selectButton(); SPI.hook=answer; probeAt(93.0); scenario(); water(); autoSave(); noWater(); temperatureError(); startup(); manualMode(); calibration(); directCalibration(); startButton(); journal(); coldBoiler(); remoteSettings(); bootLog(); steaming(); steamTimeout(); steamSwitch(); flashOutsideExtraction(); stopDelay(); standby(); printf(fails?"%d FAIL\n":"ALL OK\n",fails); return fails!=0; }

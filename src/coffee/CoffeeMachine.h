@@ -63,6 +63,8 @@ class CoffeeMachine {
     void stopCooldown();       // stopped from outside: the brewing screen comes back
     void captureJournal();     // the extraction is over: its line for the journal is made (and the recording of its curve stops)
     void validateCalibration();   // CAL validated: the weight goes to the journal (if changed), the loss is corrected
+    void cancelCalibration();     // CAL set directly and not validated: the weight entered is dropped
+    void closeDirectCalibration(bool validate);   // end of CAL set over the result, back to the ready screen
     void updateExtraction(uint32_t now);   // sections 2 and 4 of update()
 #ifdef ARC_DEMO
     void demoExtraction(uint32_t now);     // env arc_demo: the screen plays an extraction in a loop (nothing is started)
@@ -109,6 +111,8 @@ class CoffeeMachine {
     uint32_t lastActivityAt_ = 0;
     uint32_t cooldownTraceAt_ = 0;    // the last trace line of the cooldown (one a second)
     bool calibrationOffered_ = false; // CAL was offered for the last extraction
+    bool directCalibration_ = false;  // CAL is being set by a turn made over the result (outside the settings mode)
+    uint32_t calibrationTurnedAt_ = 0;   // the last turn of that setting (CALIBRATION_TIMEOUT_MS)
     bool resultShown_ = false;        // the values of an extraction are still on the screen
     bool resultBeforeFlush_ = false;  // they were when the flush started: they come back at its end
 #ifdef START_BUTTON

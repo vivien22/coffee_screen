@@ -242,6 +242,9 @@
 
 #define CALIBRATION_GAIN             0.75f     // 1 = a weighing replaces the loss, 0.75 = converges faster
 #define CALIBRATION_MIN_ML           10
+// A turn made while the result is shown sets CAL directly. Only the select button validates it: this long after the last turn, it
+// is dropped.
+#define CALIBRATION_TIMEOUT_MS       30000UL
 
 // Stop before the target. When the pump stops the water goes on for a moment (the pulses not yet counted, the water in
 // the pipes and the pump slowing down): measured on 2026-11-19, 100 ml of In were followed by 2 to 3 ml more. The pump is

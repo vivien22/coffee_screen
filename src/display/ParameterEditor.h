@@ -73,6 +73,8 @@ class ParameterEditor {
     void offerCalibration(uint16_t estimateMl);
     void withdrawCalibration() { calibrationAvailable_ = false; }
     bool applyCalibration(float netMl);
+    void cancelCalibration() { calibrationValue_ = calibrationStart_; }   // not validated: back to the estimate, still offered
+    bool calibrationAvailable() const { return calibrationAvailable_; }
     bool calibrationChanged() const { return calibrationValue_ != calibrationStart_; }   // a weight was entered in CAL
     int16_t calibrationValue() const { return calibrationValue_; }
 

@@ -97,6 +97,9 @@ void CoffeeMachine::update() {
   if (settingsMode_ && (uint32_t)(now - lastActivityAt_) >= SETTINGS_MODE_TIMEOUT_MS) {
     leaveSettingsMode();
   }
+  if (directCalibration_ && (uint32_t)(now - calibrationTurnedAt_) >= CALIBRATION_TIMEOUT_MS) {
+    closeDirectCalibration(false);   // forgotten: nothing is memorised
+  }
 
   // ----- 2. Extraction (not in the steaming mode: no extraction, no volume is read) -----
   platformTrace(TRACE_EXTRACTION);
@@ -332,7 +335,8 @@ void CoffeeMachine::writeFlash(uint32_t now) {
 }
 
 // The weight entered in CAL is validated: written in the journal (last entry = the extraction CAL was offered for) only if it was
-// changed, then the loss is corrected (the same thing for the double push and for the start button).
+// changed, then the loss is corrected. In the settings mode: push of the select button, start button, leaving the mode. Set directly
+// over a result: the select button ONLY.
 void CoffeeMachine::validateCalibration() {
   if (journal_.writePending()) {
     journal_.write();   // the entry has to be in the journal to receive the weight (no extraction is going on here)
@@ -341,6 +345,25 @@ void CoffeeMachine::validateCalibration() {
     journal_.setLastCal(screen_.calibrationWeight());
   }
   extraction_.setLossMl(screen_.applyCalibration(extraction_.netVolumeMl()));
+}
+
+// CAL set directly and not validated: the weight entered is dropped (nothing in the journal, the loss stays). CAL goes back to the
+// estimate and stays in the cycle of the settings mode.
+void CoffeeMachine::cancelCalibration() {
+  screen_.cancelCalibration();
+}
+
+// End of CAL set directly over the result: validated (select button) or not, then the machine is ready again (target volume and 0 s).
+void CoffeeMachine::closeDirectCalibration(bool validate) {
+  directCalibration_ = false;
+  if (validate) {
+    validateCalibration();
+  } else {
+    cancelCalibration();
+  }
+  screen_.selectVolume();
+  saveSettings();   // the loss
+  screen_.showReady();
 }
 
 // Section 4 of update(): the state of the extraction on the screen; the final values of an extraction are shown once it stopped.
@@ -505,10 +528,15 @@ void CoffeeMachine::pollSelectButton() {
 }
 
 // What each push of the select button does (nothing in the steaming mode and its cooldown).
+// CAL set directly over a result: the push validates it, nothing else (no flush).
 // Normal mode: short = flush (or stops the flush / warm up), double or long = warm up of the cup.
 // Settings mode: short = next parameter, nothing else.
 void CoffeeMachine::handlePush(PushEvent pushEvent) {
   if (steaming_ || cooldown_.active()) {
+    return;
+  }
+  if (directCalibration_) {
+    closeDirectCalibration(true);
     return;
   }
   if (settingsMode_) {
@@ -539,6 +567,9 @@ void CoffeeMachine::handlePush(PushEvent pushEvent) {
 void CoffeeMachine::toggleSettingsMode() {
   if (steaming_ || cooldown_.active()) {
     return;
+  }
+  if (directCalibration_) {
+    closeDirectCalibration(false);   // then the settings mode as from the ready screen
   }
   if (settingsMode_) {
     leaveSettingsMode();
@@ -625,6 +656,9 @@ void CoffeeMachine::enterSteamingWhenFree(uint32_t now) {
 // updated: no volume is read, the start button does nothing), and the screen shows the temperature alone. What was being set
 // is validated first (and the mode of the machine stays as it is).
 void CoffeeMachine::enterSteaming() {
+  if (directCalibration_) {
+    closeDirectCalibration(false);   // not CAL set directly: only the select button validates it
+  }
   settingsMode_ = false;
   stopCooldown();
   saveSettings();
@@ -690,7 +724,22 @@ void CoffeeMachine::wakeUp() {
 }
 
 // A turn of the encoder changes the selected parameter. During an extraction only the temperature can be changed.
+// While the result of an AUTO extraction that ended normally is shown (and outside the settings mode), a turn sets CAL directly.
 void CoffeeMachine::adjustActiveParameter(int16_t delta) {
+  if (!settingsMode_ && resultShown_ && !extraction_.isActive() && !steaming_ && !cooldown_.active()) {
+    if (extraction_.calibratable() && extraction_.settlePending()) {
+      return;   // the water after the stop is still being counted: CAL comes in a moment, the target must not move meanwhile
+    }
+    if (screen_.calibrationAvailable()) {
+      screen_.selectCalibration();
+      directCalibration_ = true;
+      resultShown_ = false;   // its time no longer runs: the result stays as long as CAL is being set
+    }
+  }
+  if (directCalibration_) {
+    calibrationTurnedAt_ = millis();
+  }
+
   // Only the temperature can be changed during an extraction (flush included): the volume and
   // the times are read when it starts
   if (screen_.activeParameter() != PARAMETER_TEMPERATURE && extraction_.isActive()) {
@@ -816,9 +865,12 @@ void CoffeeMachine::handleStartButton() {
       return;
   }
 
-  // The weight that was being entered for CAL is validated like the double push does (the loss is corrected); every other
-  // value is already in the settings, startExtraction() saves them.
-  if (screen_.activeParameter() == PARAMETER_CALIBRATION) {
+  // The weight that was being entered for CAL in the settings mode is validated like the push of the select button does (the loss is
+  // corrected), but not one set directly over the result: it is dropped. Every other value is already in the settings,
+  // startExtraction() saves them.
+  if (directCalibration_) {
+    closeDirectCalibration(false);
+  } else if (screen_.activeParameter() == PARAMETER_CALIBRATION) {
     validateCalibration();
   }
   screen_.selectVolume();
@@ -878,6 +930,7 @@ void CoffeeMachine::handleSettingsLine(const char *line) {
   }
   settingsMode_ = false;       // what was being set on the machine is kept (it is in settings), the volume is selected
   screen_.withdrawCalibration();   // its estimate was made with the old values
+  directCalibration_ = false;
   resultShown_ = false;
   screen_.applySettings(settings);
   extraction_.setLossMl(settings.loss);

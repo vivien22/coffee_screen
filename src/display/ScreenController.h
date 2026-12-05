@@ -79,6 +79,9 @@ class ScreenController {
     void offerCalibration(uint16_t estimateMl) { editor_.offerCalibration(estimateMl); }
     void withdrawCalibration() { editor_.withdrawCalibration(); }
     float applyCalibration(float netMl);
+    void cancelCalibration() { editor_.cancelCalibration(); }   // (the caller selects another parameter)
+    bool calibrationAvailable() const { return editor_.calibrationAvailable(); }
+    void selectCalibration() { if (editor_.active() != PARAMETER_CALIBRATION) activate(PARAMETER_CALIBRATION, true); }
     bool calibrationChanged() const { return editor_.calibrationChanged(); }   // a weight was entered in CAL
     uint8_t calibrationWeight() const { return (uint8_t)editor_.calibrationValue(); }
 

@@ -23,6 +23,11 @@ CJMCU-111 encoder, MAX31865 + PT100, PID heater, pump and 3-way valve relays, tw
   the duration field). Settings mode: entered and left by a long push of the ENCODER (no flush), the select button then = next parameter
   (at its release), no flush or warm up; also left after 30 s without action (`SETTINGS_MODE_TIMEOUT_MS`), the start button or the
   steam switch.
+- Direct CAL (asked by the user 2026-12-05): while the result of a successful AUTO extraction is shown, a turn selects CAL and sets it
+  (no settings mode); the select button (the user calls it the "bouton façade") validates it without a flush. ONLY that button memorises
+  a CAL set this way (to avoid unwanted calibrations): `CALIBRATION_TIMEOUT_MS` (30 s), start button, long push of the encoder and
+  steam switch drop the weight. Ready screen afterwards. CAL in the settings mode behaves as before (the user asked to restore it:
+  start button and leaving the mode validate it). `CoffeeMachine::closeDirectCalibration()` / `cancelCalibration()`.
 - Flush and cup warming (asked by the user 2026-12-05): NOT part of an extraction any more (no FLUSH_WAIT; where older notes below
   speak of the flush after the extraction or of FLUSH_WAIT, this replaces them). Short push of the select button = flush
   (`flush` setting 1..10 s, default 5), long push = warm up (`EXTRACTION_WARMING`, setting `warm` 30..100 ml, default 60, EEPROM

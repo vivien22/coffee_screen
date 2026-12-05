@@ -214,8 +214,8 @@ A second push button, between **A0 and GND** (no resistor: the internal pull-up 
 (`START_BUTTON` in `Config.h`; comment it out if there is no button):
 
 - **Nothing is running**: whatever was being set is **kept** (saved, and the temperature is applied), the **volume** is selected
-  again and an extraction starts, whichever parameter the screen was on. If it was CAL, the weight being entered is validated first
-  (the loss is corrected, as the settings mode does). It starts in AUTO.
+  again and an extraction starts, whichever parameter the screen was on. If it was CAL in the settings mode, the weight being entered is validated first
+  (the loss is corrected); a CAL set directly over the result is dropped. It starts in AUTO.
 - **During an extraction**: it ends it. It also stops a flush or a warm up. If the push is held **at least 800 ms** (`LONG_PUSH_MS`) while in AUTO mode, the extraction becomes MANUAL at that moment (the pump keeps running, the button still held); the letter changes to M. At the end of that extraction, AUTO is selected again, and the mode is not saved.
 - **After a no-water error** it clears the error and starts nothing (the only way to clear it); **in standby** the first push only wakes the
   machine, like any action.
@@ -278,7 +278,8 @@ The PID keeps running and takes over above that.
 
 ### After an extraction
 
-The final volume and duration stay on the screen for 30 s, then the target values come back (they do not blink).
+The final volume and duration stay on the screen for 30 s, then the target values come back (they do not blink). A turn of the
+encoder meanwhile sets CAL (weight of the cup) directly, see [calibration](#-cup-volume-and-calibration).
 
 ### Flush and cup warming
 
@@ -548,6 +549,13 @@ the machine corrects by itself:
 ```
 new loss = loss + 0.75 × (measured loss − loss)       kept between 0 and 200 ml, saved in the EEPROM
 ```
+
+**Shortcut, without the settings mode**: while the result is on the screen (30 s), just **turn the encoder**: CAL appears and the
+turn already sets it. It is validated by a push of the **select button** (no flush); the ready screen (target volume, 0 s) then
+comes back. **Nothing else memorises it**: 30 s after the last turn (`CALIBRATION_TIMEOUT_MS`), the start button, the long push of the
+encoder or the steam switch drop the weight entered. This is for the shortcut only: in the settings mode CAL is validated as before
+(push of the select button, start button, leaving the mode). CAL appears 2 s after the end of the extraction (the water of the stop is counted first): the
+turns made before do nothing. If CAL was not touched while the result was shown, it stays available in the settings mode as above.
 
 CAL is offered only after an AUTO extraction that ended normally and gave at least 10 ml. If you do not
 change the value, nothing changes. The constants are `DEFAULT_LOSS_ML`, `LOSS_MAX_ML`, `CALIBRATION_GAIN`
