@@ -332,10 +332,15 @@ void CoffeeMachine::showExtraction(uint32_t now) {
     grams = extraction_.scaleReady(now);
   }
   screen_.showVolumeInGrams(grams);
-  // A weighed extraction and its result: the weight in the cup, to the tenth, as the scale gives it (up and down)
-  const bool weightShown = extraction_.weighed() &&
-                           ((extracting && !extraction_.isFlush()) || resultShown_ || (extraction_.isFlush() && resultBeforeFlush_));
-  screen_.showWeight(weightShown ? (int16_t)(min(extraction_.cupWeightGrams(), 999.0f) * 10.0f + 0.5f) : -1);
+  // While weights arrive the screen is the display of the scale: its weight, to the tenth, as it is (tare it to read the coffee
+  // alone), in place of the volume. Except while the target is being set: in the settings mode, and a moment after a turn.
+  const bool targetSet = (settingsMode_ && screen_.activeParameter() == PARAMETER_VOLUME) || (int32_t)(targetShownUntil_ - now) > 0;
+  if (extraction_.scaleShown(now) && !targetSet) {
+    const float weight = constrain(extraction_.scaleGrams(), -3000.0f, 3000.0f);
+    screen_.showWeight((int16_t)(weight * 10.0f + (weight < 0 ? -0.5f : 0.5f)));
+  } else {
+    screen_.showWeight(ScreenController::NO_WEIGHT);
+  }
 
   if (flushJustEnded) {
     // End of the flush: what was on the screen comes back (the values of the last extraction for EXTRACTION_RESULT_DISPLAY_MS)
@@ -709,6 +714,9 @@ void CoffeeMachine::adjustActiveParameter(int16_t delta) {
   }
   if (cooldown_.active()) {
     return;   // the cooldown screen shows the temperature alone: nothing to set there
+  }
+  if (screen_.activeParameter() == PARAMETER_VOLUME && !extraction_.isActive()) {
+    targetShownUntil_ = millis() + WEIGHT_TARGET_SHOW_MS;   // the target is seen, then the weight of the scale comes back
   }
   if (screen_.adjustActiveParameter(delta) && steaming_) {
     saveSettings();   // SteamingTemp is applied to the heater at once and saved when the turning stops

@@ -824,7 +824,7 @@ void ScreenController::drawLook(Row row, const RowLook &look, uint8_t brightness
     } else if (look.kind == LOOK_PREINFUSION) {
       drawPreinfusionSetting((uint16_t)look.value, true);
     } else {
-      drawVolume((uint16_t)look.value, (TextSize)look.size, (PhaseTag)look.tag, true);
+      drawVolume((uint16_t)(int32_t)look.value, (TextSize)look.size, (PhaseTag)look.tag, true);   // (a weight can be negative)
     }
   } else {
     drawDuration((uint16_t)look.value, (TextSize)look.size, (PhaseTag)look.tag, true);

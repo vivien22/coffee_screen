@@ -106,6 +106,7 @@ class CoffeeMachine {
     uint32_t settingsChangedAt_ = 0;
     bool stopDelayPending_ = false;   // the learned stop delay is to be written
     bool scaleStopDelayPending_ = false;   // the same for the one learned on the scale
+    uint32_t targetShownUntil_ = 0;   // the target stays on the screen, not the weight of the scale, until then
     bool standby_ = false;            // the heater is off after STANDBY_MINUTES without activity
     uint32_t lastActivityAt_ = 0;
     uint32_t cooldownTraceAt_ = 0;    // the last trace line of the cooldown (one a second)

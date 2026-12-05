@@ -74,6 +74,7 @@ int main(int argc, char **argv) {
   // Weighed by the scale: the volume is in g
   { ScreenController sc; ready(sc); sc.showVolumeInGrams(true); sc.showExtractionStarted(); sc.showExtractionProgress(31, 24); sc.showWeight(314); sc.showWaterSent(70, 5.0f);
     redraw(sc); save("auto-running-weighed"); }
+  { ScreenController sc; ready(sc); sc.showVolumeInGrams(true); sc.showWeight(-1523); redraw(sc); save("scale-negative"); }
 
   // Settings: a double push selects the next parameter
   { ScreenController sc; ready(sc); sc.selectNextParameter(); redraw(sc); save("set-preinfusion"); }

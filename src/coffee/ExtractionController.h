@@ -236,10 +236,10 @@ class ExtractionController {
     // True once when that measure is over and volumeMl() / netVolumeMl() have been brought to the final values (the screen
     // shows them again)
     bool takeSettled() { const bool was = settled_; settled_ = false; return was; }
-    // The weight in the cup (g, never below 0) of the current (or last) extraction, for the screen: it follows the scale all the time,
-    // during the extraction and after it, up AND down (a cup taken shows 0), until a flush (the value stays) or the next extraction.
-    // volumeMl() stays the measured result, which the journal and the calibration use. Only meaningful while weighed().
-    float cupWeightGrams() const { return cupWeightG_; }
+    // The weight of the scale as it is (not counted from the start of an extraction), for the screen used as the display of the
+    // scale. scaleShown(): a weight came less than WEIGHT_DISPLAY_TIMEOUT_MS ago.
+    bool scaleShown(uint32_t now) const { return scale_.recent(now, WEIGHT_DISPLAY_TIMEOUT_MS); }
+    float scaleGrams() const { return scale_.grams(); }
 
     // In - Out at the end of the extraction (final like volumeMl()), and whether this extraction can be
     // used to correct the loss: an AUTO extraction ended normally (finish()) that gave at least
@@ -295,8 +295,6 @@ class ExtractionController {
     ScaleVolume scaleVolume_;   // the cup weighed (it drives flowVolume_ too)
     Volume *volume_;            // what the sequencer asks about the water: one of the two, chosen at the start (see Volume.h)
     bool scaleLost_ = false;    // see scaleLost()
-    bool followWeight_ = false;     // cupWeightG_ follows the scale (see cupWeightGrams())
-    float cupWeightG_ = 0.0f;
 
     ExtractionState state_;
     ShotProfile profile_;       // the phases of the extraction in progress (a copy, with the settings of the user)

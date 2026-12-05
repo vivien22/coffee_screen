@@ -92,6 +92,11 @@ def ring(outer, inner, box, x_offset, y_offset, advance):
     return Glyph(reduce_to_levels(big, box, box), box, box, advance, x_offset, y_offset)
 
 
+def bar(width, height, y_offset, advance):
+    """A horizontal bar (the minus of a negative weight), its top y_offset above the baseline (negative), 1 px in."""
+    return Glyph([LEVELS - 1] * (width * height), width, height, advance, 1, y_offset)
+
+
 def crop_to_cell(g, cell):
     """A digit is drawn as a block of the width of its cell, centered by its advance (as DisplayText.cpp does, with the C division that
     rounds toward zero): the columns of ink that would go beyond the cell (1 or 2 columns at most: the digits of Poppins Bold are
@@ -157,6 +162,10 @@ def main():
     for g in digits_small:
         crop_to_cell(g, DIGIT_CELL_SMALL)
 
+    # The minus of a negative weight (code ';'), at half the height of the digits; the large font has no point: its ':' is a copy
+    point_and_minus = [point, bar(11, 5, -15, 13)]
+    large_extra = [disc(4.8, 5, 5, 0, -5, 5), bar(16, 7, -24, 18)]
+
     # Units: C l m s, then the degree sign and the dot of the heater (both centered on the cursor), then the slash of "ml/s"
     units = [glyph_from_font(unit, c) for c in "Clms"]
     units.append(ring(8, 4.4, 9, -4, -4, 9))        # '4' degree sign: ring of 2 px, 9 px wide, centered on the cursor
@@ -181,10 +190,11 @@ def main():
         out.write("// in the high bits, row after row), 0 = background ... 15 = full color, as the icons of Layout.h.\n")
         out.write("// The glyph tables are those of Adafruit GFX (offset of the mask in bytes, width, height, advance, xOffset, yOffset).\n")
         out.write("#pragma once\n#include <Adafruit_GFX.h>\n\n")
-        write_font(out, "FontSmall", 0x30, digits_small + [point], list("0123456789") + ["':' = decimal point (a disc on the baseline)"],
-                   small.size // SS, "Digits 0-9, small size (the ink of a digit is 26 px high), and the decimal point")
-        write_font(out, "FontLarge", 0x30, digits_large, list("0123456789"),
-                   large.size // SS, "Digits 0-9, large size (41 px high)")
+        write_font(out, "FontSmall", 0x30, digits_small + point_and_minus,
+                   list("0123456789") + ["':' = decimal point (a disc on the baseline)", "';' = minus"],
+                   small.size // SS, "Digits 0-9, small size (the ink of a digit is 26 px high), the decimal point and the minus")
+        write_font(out, "FontLarge", 0x30, digits_large + large_extra, list("0123456789") + ["':' = point (not used)", "';' = minus"],
+                   large.size // SS, "Digits 0-9, large size (41 px high), and the minus")
         write_font(out, "FontUnit", 0x30, units,
                    ["'0' = C", "'1' = l", "'2' = m", "'3' = s", "'4' = degree sign, centered on the cursor",
                     "'5' = dot of the heater, centered on the cursor", "'6' = slash of \"ml/s\"", "'7' = g"],

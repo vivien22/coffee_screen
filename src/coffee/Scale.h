@@ -19,6 +19,8 @@ class Scale {
 
     // A weight came less than SCALE_TIMEOUT_MS ago
     bool fresh(uint32_t now) const;
+    // A weight came less than ageMs ago
+    bool recent(uint32_t now, uint32_t ageMs) const { return count_ > 0 && (uint32_t)(now - sampledAt()) < ageMs; }
 
     // The last weight (g) and when it came; 0 before the first one
     float grams() const;

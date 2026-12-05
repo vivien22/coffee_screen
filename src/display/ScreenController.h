@@ -141,12 +141,13 @@ class ScreenController {
     // value changes, and then draws the field again.
     void showVolumeInGrams(bool grams);
 
-    // The measured weight in tenths of g that the volume field shows in place of the volume of the extraction (during a weighed one
-    // and on its result), -1 = none. Call it on every pass: it only acts when the value changes.
+    // The weight of the scale in tenths of g (it can be negative) that the volume field shows in place of the volume, NO_WEIGHT =
+    // none. A phase that has its tag (PRE) and the settings keep the field. Call it on every pass: it only acts when it changes.
+    static const int16_t NO_WEIGHT = -32767 - 1;
     void showWeight(int16_t tenths);
 
   private:
-    bool weightShown() const { return weightTenths_ >= 0 && volumeTagShown_ == PHASE_TAG_NONE; }
+    bool weightShown() const { return weightTenths_ != NO_WEIGHT && volumeTagShown_ == PHASE_TAG_NONE; }
     // The tag of the volume field as it is drawn: the one of the phase, or PHASE_TAG_GRAMS for the volume in grams
     PhaseTag volumeTag() const {
       return weightShown() ? PHASE_TAG_WEIGHT
@@ -183,7 +184,7 @@ class ScreenController {
     int16_t durationShown_ = 0;
     PhaseTag volumeTagShown_ = PHASE_TAG_NONE;     // tag drawn in the volume field
     bool volumeInGrams_ = false;                    // see showVolumeInGrams()
-    int16_t weightTenths_ = -1;                     // see showWeight()
+    int16_t weightTenths_ = NO_WEIGHT;              // see showWeight()
     PhaseTag durationTagShown_ = PHASE_TAG_NONE;   // tag drawn in the duration field
 
     Blinker tagBlink_{FLUSH_BLINK_MS, false};   // the "FLUSH" / "WARM" tag blinks during the flush and the warm up

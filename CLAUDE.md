@@ -88,7 +88,9 @@ CJMCU-111 encoder, MAX31865 + PT100, PID heater, pump and 3-way valve relays, tw
   both the same) connects to the Timemore Dot by itself and sends `w <grams>` (never answered) while the machine is connected.
   An AUTO extraction started with fresh weights stops on the weight (`coffee/Scale`, `coffee/ScaleVolume`, Volume step 4 of
   `docs/profiles/ARCHITECTURE.md`), own learned stop delay (EEPROM 8130, after the boot log 8110..8126), fallback to the flow
-  sensors if the weight stops or drops, loss calibrated by the weight (no CAL offered). Not yet tried with the real scale.
+  sensors if the weight stops or drops, loss calibrated by the weight (no CAL offered). Water tests of 2026-12-05 ran 6 g over:
+  the anticipation cap went from 8 to 20 g. While weights arrive the screen shows the weight of the scale as it is, tenths and
+  negative included (asked by the user: a scale display; `ScreenController::showWeight`), except while the target is set.
 - Settings from the phone (asked by the user 2026-12-05: the menu's settings, temperature offset, loss, standby, steaming timeout,
   pump level in the pre-infusion): serial LINE `s` / `s <name> <value>` (`src/settings/RemoteSettings.{h,cpp}`, table of names and
   limits; `CoffeeMachine::handleSettingsLine`): refused while anything runs, written at once. `offset`, `standby`, `steamtimeout`,

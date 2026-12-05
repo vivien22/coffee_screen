@@ -43,6 +43,7 @@ static Call randomCall(int field, int lastTag) {
     else            c.tag = (r == 0) ? PHASE_TAG_PREINFUSION_WAIT : (r == 1 ? PHASE_TAG_FLUSH : PHASE_TAG_NONE);
     // Next to a tag, large digits have 2 digits at most (the pre-infusion volume is at most 50 ml): a third one
     // would overlap the tag
+    if (c.tag == PHASE_TAG_WEIGHT && rand() % 3 == 0) c.value = (uint16_t)(int16_t)(rand() % 24000 - 12000);   // negative, 100 g and more
     if (c.tag != PHASE_TAG_NONE && c.tag != PHASE_TAG_GRAMS && c.tag != PHASE_TAG_WEIGHT) c.value %= (field == 1 ? 51 : 11);   // next to a tag: PRE up to 50 ml, WAIT up to 9 s, FLUSH up to 10 s
     // The tag is redrawn when it changes (the controller does it), and sometimes for no reason
     c.redraw = (c.tag != lastTag) || (rand() % 4 == 0);

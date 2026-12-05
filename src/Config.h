@@ -298,6 +298,10 @@
 // every time, with the delay learned up to 2 s that this cap did not let act.
 #define SCALE_ANTICIPATION_MAX_G     20.0f
 #define SCALE_LEARN_MIN_G_PER_S      0.5f      // nothing is learned from a weaker flow into the cup
+// The screen shows the weight of the scale instead of the volume while weights arrive (a scale display). A gap this long ends it;
+// a turn of the target shows the target this long.
+#define WEIGHT_DISPLAY_TIMEOUT_MS    2000UL
+#define WEIGHT_TARGET_SHOW_MS        2000UL
 // The loss of the flow sensors is calibrated by the weight after every extraction stopped on the scale (no CAL to enter): it moves
 // this part of the way toward the measured one (In - Out - weight), only when they differ by SCALE_CALIBRATION_MIN_ML at least
 // (no write of the EEPROM for nothing). Gentler than CALIBRATION_GAIN: it happens on every cup, and the puck changes the loss.

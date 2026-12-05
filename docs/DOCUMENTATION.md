@@ -612,15 +612,18 @@ heater and the arc use In - Out as before.
 - **The stop before the target** works as above, on the weight: `weight + delay x flow into the cup >= target`, the flow being
   the slope of the weight over the last second. The weight comes late (the filter of the scale, Bluetooth, the phone: a few
   hundred ms) and the puck drips after the stop: the delay takes both and is **learned** the same way, with its own value
-  (`SCALE_STOP_DELAY_*`, first 1.0 s, saved at EEPROM 8130), measured `SCALE_SETTLE_MS` (5 s) after the stop. The anticipation is
-  at most `SCALE_ANTICIPATION_MAX_G` = 20 g (8 g at first: water tests ran 6 g over every time).
+  (`SCALE_STOP_DELAY_*`, first 1.0 s, saved at EEPROM 8130), measured `SCALE_SETTLE_MS` (5 s) after the stop.
 - **The scale lost during the extraction** (no weight for `SCALE_TIMEOUT_MS`, or the weight falls `SCALE_DROP_G` below the start:
   the cup taken, the scale tared): the extraction goes on at once with the flow sensors (In - Out - loss), never the other way.
   A cup taken while the drops are measured ends that measure (nothing learned), the result stays the last good weight.
-- **The weight to the tenth:** during a weighed extraction and on its result the screen shows the weight of the cup as the
-  scale gives it ("36.4 g", the decimal in small digits; whole grams from 100 g), up AND down while the result is shown
-  (30 s): a cup taken shows 0.0. A flush keeps the value it had. The target at rest stays in whole grams. The journal, the
-  learned delay and the loss keep the values of the 4 s measure.
+- **The screen is the display of the scale:** while weights arrive (a gap of `WEIGHT_DISPLAY_TIMEOUT_MS` = 2 s ends it) the
+  volume field shows the weight of the scale as it is, to the tenth, negative too ("36.4 g", "-152.3 g"; small digits from
+  100 g, no decimal from 1000 g): at rest, during the extraction and after it. Tare the scale (button of the app) to read the
+  coffee alone. The target is shown while it is set: in the settings mode, and `WEIGHT_TARGET_SHOW_MS` = 2 s after a turn of
+  the encoder. The countdown of the pre-infusion in ml (tag PRE), the settings and the steaming screen keep their place. The
+  extraction is still stopped on the weight counted from its start; the journal and the loss use that.
+- **The anticipation** is at most `SCALE_ANTICIPATION_MAX_G` = 20 g (8 g at first: water tests ran 6 g over every time).
+  ![The screen as the display of the scale](images/scale-negative.png)
 - **CAL by itself:** after an extraction stopped on the weight, the loss of the flow sensors is corrected with the weight
   (`measured loss = (In - Out) - weight`, `SCALE_CALIBRATION_GAIN` 0.3, only when it differs by 0.5 ml or more), saved, and the
   weight goes into the `cal` field of the journal. CAL is not offered for that extraction (a turn over the result sets the

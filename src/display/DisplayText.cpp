@@ -60,7 +60,7 @@ static void makePalette(uint16_t foreground, uint16_t palette[TEXT_LEVELS]) {
 
 // Width of the cell of a character: how far the cursor moves after it.
 static uint8_t advanceOf(const GFXfont *font, char c) {
-  if (c == ':') {
+  if (c == ':' || c == ';') {   // the point and the minus are narrow
     return pgm_read_byte(&glyphOf(font, c)->xAdvance);
   }
   return (font == FONT_SMALL) ? DIGIT_CELL_SMALL : DIGIT_CELL_LARGE;

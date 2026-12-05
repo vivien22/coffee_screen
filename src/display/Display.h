@@ -52,7 +52,7 @@ enum PhaseTag : uint8_t {
   , PHASE_TAG_LIMIT              // "LIMIT": the flow limit of the extraction (volume field, test)
   , PHASE_TAG_WARM               // "WARM": the warm up volume is set (volume field), or the warm up runs (duration field)
   , PHASE_TAG_GRAMS              // no tag, but the unit is "g" instead of "ml": the extraction is weighed by the scale (volume field)
-  , PHASE_TAG_WEIGHT             // the same for a measured weight: the value is in TENTHS of g, shown "36.4 g" (below 100 g)
+  , PHASE_TAG_WEIGHT             // the same for a measured weight: the value is in TENTHS of g (an int16_t, can be negative), "36.4 g" 
 };
 
 // Initialize the screen and fill it with the background color.

@@ -160,20 +160,19 @@ int main() {
     CHECK(s.e.weighed());                                     // still the weight of the extraction (not the flow sensors)
   }
 
-  // ---- the weight shown follows the scale after the extraction, up and down; the measured result does not move
+  // ---- the scale display: the weight as it is (not from the start of the extraction), negative too; gone after a long gap
   {
     Shot s;
-    s.run(36);
-    const uint16_t result = s.e.volumeMl();
-    s.cup += 3.0f;                                            // late drops, after the measure
-    for (int i = 0; i < 100; i++) s.step(36);
-    CHECK(std::fabs(s.e.cupWeightGrams() - s.cup) <= 0.11f);
-    s.offset = 140.0f;                                        // 10 g less: shown too
-    for (int i = 0; i < 100; i++) s.step(36);
-    CHECK(std::fabs(s.e.cupWeightGrams() - (s.cup - 10.0f)) <= 0.11f);
-    s.offset = 0.0f;                                          // the cup is taken: 0
-    for (int i = 0; i < 100; i++) s.step(36);
-    CHECK(s.e.cupWeightGrams() == 0.0f && s.e.volumeMl() == result && s.e.weighed());
+    s.settleScale();
+    CHECK(s.e.scaleShown(t) && std::fabs(s.e.scaleGrams() - 150.0f) < 0.05f);
+    s.offset = -12.3f;
+    for (int i = 0; i < 50; i++) s.step(36);
+    CHECK(std::fabs(s.e.scaleGrams() + 12.3f) < 0.05f);
+    s.scaleOn = false;
+    for (int i = 0; i < 100; i++) s.step(36);                 // 1 s: still shown
+    CHECK(s.e.scaleShown(t));
+    for (int i = 0; i < 150; i++) s.step(36);
+    CHECK(!s.e.scaleShown(t));
   }
 
   // ---- water at 5 g/s with a scale that lags a lot (the machine of 2026-12-05): the anticipation is not capped too low

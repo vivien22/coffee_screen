@@ -902,7 +902,7 @@ static void weighed(){
   CHECK(m.extraction_.weighed() && m.extraction_.state()==EXTRACTION_FINISHED);
   CHECK(m.screen_.volumeInGrams_);                                        // the result is a weight
   { bool drawn=false; for(auto&c:calls) if(c.find("vol(")==0 && c.find(",8,")!=std::string::npos) drawn=true; CHECK(drawn); }   // PHASE_TAG_WEIGHT
-  CHECK(std::abs(m.screen_.weightTenths_-(int)(cup*10.0f+0.5f))<=1);      // the weight to the tenth
+  CHECK(std::abs(m.screen_.weightTenths_-(int)((120.0f+cup)*10.0f+0.5f))<=1);   // the screen is the display of the scale: its weight as it is
   CHECK(m.extraction_.volumeMl()>=19 && m.extraction_.volumeMl()<=22);   // the weight in the cup
   CHECK(!m.screen_.calibrationAvailable());                               // nothing to enter
   const float measured=m.extraction_.netVolumeMl()-m.extraction_.volumeMl();
@@ -913,6 +913,13 @@ static void weighed(){
   const float learned=m.extraction_.scaleStopDelaySeconds();
   CHECK(learned>SCALE_STOP_DELAY_DEFAULT_S);                              // 3 g at 2 g/s = 1.5 s: it moved toward it
   { CoffeeMachine m2; t+=1000; m2.begin(); CHECK(m2.extraction_.scaleStopDelaySeconds()==learned); }
+  // at rest too; a turn of the target shows the target for a moment
+  for(int i=0;i<3500;i++){ t+=10; weigh(); m.update(); }
+  CHECK(m.screen_.weightTenths_!=ScreenController::NO_WEIGHT);
+  m.adjustActiveParameter(1); t+=10; weigh(); m.update();
+  CHECK(m.screen_.weightTenths_==ScreenController::NO_WEIGHT);
+  for(int i=0;i<250;i++){ t+=10; weigh(); m.update(); }
+  CHECK(m.screen_.weightTenths_!=ScreenController::NO_WEIGHT);
   // no weight any more: back to ml once the result is gone
   for(int i=0;i<4000;i++){ t+=10; m.update(); }
   CHECK(!m.screen_.volumeInGrams_);

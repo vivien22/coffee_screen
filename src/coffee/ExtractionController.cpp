@@ -122,8 +122,6 @@ bool ExtractionController::beginExtraction_(uint32_t pressTime, bool weigh) {
   volume_->cancelSettle();
   volume_ = (weigh && scaleVolume_.ready(now)) ? (Volume *)&scaleVolume_ : (Volume *)&flowVolume_;
   scaleLost_ = false;
-  followWeight_ = (volume_ == &scaleVolume_);
-  cupWeightG_ = 0.0f;
   volume_->begin();   // the counters restart
   volumeMl_ = 0;
   netMl_ = 0.0f;
@@ -216,7 +214,6 @@ void ExtractionController::startFlush(uint32_t now, uint16_t seconds) {
   }
   flushSeconds_ = seconds;
   completed_ = false;
-  followWeight_ = false;   // the water of the flush is not the coffee
   flushStartWaterMl_ = volume_->waterLiveMl();   // not a reset: the values of the last extraction are kept
   enterPhase(EXTRACTION_FLUSHING, now);
 }
@@ -398,12 +395,6 @@ void ExtractionController::update(uint32_t now, uint16_t targetVolumeMl) {
   }
 
   settle(now);
-
-  // The weight shown (see cupWeightGrams()); without a recent weight the last one stays
-  if (followWeight_ && scale_.fresh(now)) {
-    const float grams = scaleVolume_.weightGrams();
-    cupWeightG_ = grams > 0.0f ? grams : 0.0f;
-  }
 
   if (!isActive()) {
     return;

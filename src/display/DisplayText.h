@@ -34,7 +34,7 @@ struct NumberField {
   uint8_t tag;      // PhaseTag shown next to it
   bool valid;       // false: the field is not known to show anything (start, or something else was drawn over it)
   bool repaint;     // the next drawing paints number, unit and tag over what is there, without erasing the zone first (repaintField)
-  char text[6];     // the number of the last picture drawn as it is (the old number of a roll), see drawNumber
+  char text[8];     // the number of the last picture drawn as it is (the old number of a roll), see drawNumber
 };
 
 // A glyph of a font. All the fonts start at '0'.

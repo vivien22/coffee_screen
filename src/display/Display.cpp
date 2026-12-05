@@ -147,19 +147,31 @@ void drawVolume(uint16_t value, TextSize size, PhaseTag tag, bool redrawTag, uin
     zoneWidth = VOLUME_TAG_X - VOLUME_ZONE_X;
   }
 
-  // A weight is given in tenths: below 100 g its decimal is shown (the point is the glyph ':'; what follows it is drawn in small
-  // digits, see drawNumber), from 100 g only the grams
-  char text[6];
-  itoa(weight ? value / 10 : value, text, 10);
+  // A weight is given in tenths, signed (an int16_t): the minus is the glyph ';', the point the glyph ':' (what follows it is drawn
+  // in small digits, see drawNumber). From 100 g the whole number is in small digits (large ones do not fit), from 1000 g the
+  // decimal goes.
+  char text[8];
   bool decimal = false;
-  if (weight && value < 1000) {
-    const uint8_t length = strlen(text);
-    text[length] = ':';
-    text[length + 1] = (char)('0' + value % 10);
-    text[length + 2] = 0;
-    decimal = true;
-  } else if (weight) {
-    itoa((value + 5) / 10, text, 10);
+  if (weight) {
+    const int16_t tenths = (int16_t)value;
+    const uint16_t magnitude = (uint16_t)(tenths < 0 ? -tenths : tenths);
+    char *out = text;
+    if (tenths < 0) {
+      *out++ = ';';
+    }
+    decimal = magnitude < 10000;
+    itoa(decimal ? magnitude / 10 : (magnitude + 5) / 10, out, 10);
+    if (decimal) {
+      const uint8_t length = strlen(text);
+      text[length] = ':';
+      text[length + 1] = (char)('0' + magnitude % 10);
+      text[length + 2] = 0;
+    }
+    if (magnitude >= 1000) {
+      size = TEXT_SIZE_SMALL;
+    }
+  } else {
+    itoa(value, text, 10);
   }
 
   bool moved;
