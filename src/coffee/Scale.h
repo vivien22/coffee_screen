@@ -35,8 +35,8 @@ class Scale {
 
   private:
     static const uint8_t SAMPLES = 16;   // 1.6 s at 10 a second: more than the window
-    float grams_[SAMPLES];
-    uint32_t at_[SAMPLES];
+    float grams_[SAMPLES] = {};
+    uint32_t at_[SAMPLES] = {};
     uint8_t newest_ = 0;   // the slot of the last sample
     uint8_t count_ = 0;    // samples kept (SAMPLES at most)
 };
