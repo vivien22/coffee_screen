@@ -119,6 +119,7 @@ bool ExtractionController::beginExtraction_(uint32_t pressTime) {
   netMl_ = 0.0f;
   finishedNormally_ = false;
   completed_ = false;
+  carriedMl_ = carriedArc_ = 0.0f;
   endReason_ = END_NONE;
   finalInMl_ = finalOutMl_ = 0.0f;
   durationSeconds_ = 0;
@@ -204,17 +205,25 @@ void ExtractionController::startFlush(uint32_t now, uint16_t seconds) {
   }
   flushSeconds_ = seconds;
   completed_ = false;
+  flushStartWaterMl_ = volume_->waterLiveMl();   // not a reset: the values of the last extraction are kept
   enterPhase(EXTRACTION_FLUSHING, now);
 }
 
 // Counted like a MANUAL extraction (the water that goes in, no loss removed), ended by its volume (see update())
 void ExtractionController::startWarm(uint32_t pressTime, uint16_t ml) {
+  float flushedMl = 0.0f, flushedPart = 0.0f;
   if (isFlush()) {
+    // read before the counters restart (beginExtraction_)
+    flushedMl = max(volume_->waterLiveMl() - flushStartWaterMl_, 0.0f);
+    flushedPart = onDemandProgress(millis());
     state_ = EXTRACTION_IDLE;   // replaces the flush: the pump and the valve stay on (enterPhase() below)
   }
   if (!beginExtraction_(pressTime)) {
     return;
   }
+  carriedMl_ = flushedMl;
+  carriedArc_ = flushedPart;
+  volumeMl_ = (uint16_t)(carriedMl_ + 0.5f);
   manual_ = true;
   warmMl_ = ml;
   enterPhase(EXTRACTION_WARMING, millis());
@@ -274,7 +283,13 @@ float ExtractionController::onDemandProgress(uint32_t now) {
   if (isFlush() && flushSeconds_ > 0) {
     done = (uint32_t)(now - phaseStartedAt_) / (flushSeconds_ * 1000.0f);
   } else if (isWarming() && warmMl_ > 0) {
-    done = (volume_->cupLiveMl(true) + volume_->anticipationMl()) / (float)warmMl_;   // what ends the warm up (see update())
+    done = (carriedMl_ + volume_->cupLiveMl(true) + volume_->anticipationMl()) / (float)warmMl_;   // what ends the warm up (see update())
+    // After a flush the arc goes on from where it was (no jump back, no restart): the rest of the ring is the rest of the water
+    const float start = carriedMl_ / (float)warmMl_;
+    if (carriedArc_ > 0.0f && start < 1.0f) {
+      const float rest = max(done - start, 0.0f) / (1.0f - start);
+      done = carriedArc_ + rest * (1.0f - carriedArc_);
+    }
   }
   return done < 0.0f ? 0.0f : (done > 1.0f ? 1.0f : done);
 }
@@ -427,7 +442,7 @@ void ExtractionController::update(uint32_t now, uint16_t targetVolumeMl) {
   }
 
   // The warm up ends on its volume, a little before it as an extraction (the water of the stop fills the rest)
-  if (isWarming() && volume_->cupLiveMl(true) + volume_->anticipationMl() >= (float)warmMl_) {
+  if (isWarming() && carriedMl_ + volume_->cupLiveMl(true) + volume_->anticipationMl() >= (float)warmMl_) {
     completed_ = true;
     stop(EXTRACTION_FINISHED);
     return;
@@ -485,7 +500,10 @@ float ExtractionController::inflowMlPerSec() {
 
 // The volume in the cup (see FlowVolume::cupMl); netMl_ keeps In - Out for the calibration
 uint16_t ExtractionController::cupVolumeMl() {
-  netMl_ = volume_->waterMl();
+  netMl_ = volume_->waterMl() + carriedMl_;
+  if (carriedMl_ > 0.0f) {
+    return (uint16_t)(max(netMl_, 0.0f) + 0.5f);   // a warm up after a flush: all the water, no loss
+  }
   return volume_->cupMl(manual_);
 }
 

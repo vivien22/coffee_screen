@@ -91,7 +91,7 @@ class ScreenController {
     // called again (the setpoint is still shown while it is edited). Call it on every pass.
     void showTemperatureError();
     void showHeaterState(bool on);
-    void showExtractionStarted();
+    void showExtractionStarted(bool keepArc = false);   // keepArc: a warm up that goes on from a flush
     void showExtractionProgress(uint16_t volumeMl, uint16_t durationSeconds);
 
     // The progress arc around the screen (AUTO only): netMl is the water that went through the machine (In - Out); the arc is complete when it

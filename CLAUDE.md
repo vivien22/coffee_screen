@@ -114,6 +114,8 @@ CJMCU-111 encoder, MAX31865 + PT100, PID heater, pump and 3-way valve relays, tw
   The fonts were regenerated with `generate_fonts.py` from a Poppins-Bold.ttf that gives the same glyphs as the previous `Fonts.h`. `test_arc` checks the geometry.
   Interrupted (asked by the user 2026-12-05): an extraction, flush or warm up stopped before its own end erases the arc at once
   (`ExtractionController::completed()`, `ScreenController::clearArc()`); an interrupted flush does not bring back the arc of the result.
+- A flush that becomes a warm up (asked by the user 2026-12-05): the water of the flush is counted without being shown and is part of the
+  warm up volume (`carriedMl_`), and the arc goes on from where the flush had it (`carriedArc_`, no restart, no jump back).
 
 ## Git rules
 - Commit locally. **Push only when the user says "pousse".** An automatic "Stop hook feedback" about unpushed

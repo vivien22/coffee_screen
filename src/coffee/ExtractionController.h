@@ -238,6 +238,12 @@ class ExtractionController {
     // Volume in the cup from the Volume, >= 0 (also keeps In - Out in netMl_)
     uint16_t cupVolumeMl();
 
+    // A warm up that replaced a flush goes on from it (all 0 otherwise): the water of the flush, counted without being shown from
+    // flushStartWaterMl_, is part of the warm up, and its progress goes on from the part of the arc the flush had drawn.
+    float flushStartWaterMl_ = 0.0f;
+    float carriedMl_ = 0.0f;      // water of the flush
+    float carriedArc_ = 0.0f;     // progress of the flush (its time), 0 to 1
+
     // After finish(): once the water that came after the stop is measured (StopDelay), the final volume of the extraction is
     // brought up to date
     void settle(uint32_t now);

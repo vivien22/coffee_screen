@@ -558,8 +558,9 @@ void CoffeeMachine::startWarm() {
     return;
   }
   screen_.withdrawCalibration();
+  const bool fromFlush = extraction_.isFlush();
   extraction_.startWarm(millis(), screen_.settings().warm);
-  screen_.showExtractionStarted();
+  screen_.showExtractionStarted(fromFlush);
 }
 
 // A move of the steam switch. Like any action it counts as activity and wakes the machine up; unlike the first push of a

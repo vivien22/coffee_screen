@@ -482,14 +482,16 @@ void ScreenController::showHeaterState(bool on) {
 }
 
 // An extraction starts: volume and duration start again at 0, without tag.
-void ScreenController::showExtractionStarted() {
+void ScreenController::showExtractionStarted(bool keepArc) {
   volumeShown_ = 0;
   durationShown_ = 0;
   volumeTagShown_ = PHASE_TAG_NONE;
   durationTagShown_ = PHASE_TAG_NONE;
   tagBlink_.stop();
   dirty_ |= DIRTY_VOLUME | DIRTY_DURATION;
-  arcTarget_ = 0;   // the ring of the last extraction (if it is still there) goes, the new one starts empty
+  if (!keepArc) {
+    arcTarget_ = 0;   // the ring of the last extraction (if it is still there) goes, the new one starts empty
+  }
 }
 
 // Nothing is going on: the fields show the target volume (0 in MANUAL) and 0 s.
