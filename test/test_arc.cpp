@@ -55,7 +55,7 @@ int main() {
       if (quarter[y * 240 + x] == arcBody) full++;
     }
   }
-  CHECK(ink > 700 && ink < 1200);   // a quarter of a ring of 5 px: about 2 pi 117.5 / 4 x 5 = 920 pixels
+  CHECK(ink > 1200 && ink < 1800);  // a quarter of a ring of 8 px: about 2 pi 116 / 4 x 8 = 1460 pixels
   CHECK(outside == 0);
   CHECK(wrongAngle == 0);
   CHECK(full > ink / 2);            // most of the pixels are of the full color, the edges are blended

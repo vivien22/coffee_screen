@@ -93,28 +93,28 @@ int main() {
   CHECK(degreeAndC.valid && degreeAndC.x1 - degreeAndC.x0 > 18 && degreeAndC.x1 - degreeAndC.x0 < 40);
 
   // the phase tags: orange, nothing else on a screen without icons; each one fits in the round screen, with some margin, and is not
-  // wider than the old pixel font (PRE 36, CAL 36, WAIT 54, FLUSH 62) by more than 5 px
+  // wider than 88 % of what it was before the reduction of 2026-12-05
   struct { PhaseTag tag; bool inVolume; int maxWidth; } tags[4] = {
-    {PHASE_TAG_PREINFUSION, true, 39}, {PHASE_TAG_CALIBRATION, true, 43}, {PHASE_TAG_PREINFUSION_WAIT, false, 57},
-    {PHASE_TAG_FLUSH, false, 65}};
+    {PHASE_TAG_PREINFUSION, true, 34}, {PHASE_TAG_CALIBRATION, true, 38}, {PHASE_TAG_PREINFUSION_WAIT, false, 50},
+    {PHASE_TAG_FLUSH, false, 57}};
   for (int i = 0; i < 4; i++) {
     beginDisplay();
     if (tags[i].inVolume) drawVolume(7, TEXT_SIZE_SMALL, tags[i].tag, true); else drawDuration(4, TEXT_SIZE_SMALL, tags[i].tag, true);
     const int baseline = tags[i].inVolume ? VOLUME_TAG_BASELINE : DURATION_TAG_BASELINE;
     const int tagX = tags[i].inVolume ? VOLUME_TAG_X : DURATION_TAG_X;
     Ink tag = inkIn(tagX - 2, baseline - 16, 240, baseline + 1);
-    CHECK(tag.valid && tag.x0 >= tagX && tag.x1 - tag.x0 <= tags[i].maxWidth && tag.y1 - tag.y0 >= 14);
+    CHECK(tag.valid && tag.x0 >= tagX && tag.x1 - tag.x0 <= tags[i].maxWidth && tag.y1 - tag.y0 >= 12);
     CHECK(count(COLOR_TAG) > 100);                        // the full color is there (the heart of the strokes)
     CHECK(insideTheRoundScreen());
   }
-  beginDisplay(); drawFlowLimit(25, true);                // "LIMIT" (48 px in the old font)
+  beginDisplay(); drawFlowLimit(25, true);                // "LIMIT"
   Ink limit = inkIn(VOLUME_TAG_X - 2, VOLUME_TAG_BASELINE - 16, 240, VOLUME_TAG_BASELINE + 1);
-  CHECK(limit.valid && limit.x1 - limit.x0 <= 54 && insideTheRoundScreen());
+  CHECK(limit.valid && limit.x1 - limit.x0 <= 48 && insideTheRoundScreen());
 
-  // "ERR" of a probe fault: 30 px capitals, in the text color
+  // "ERR" of a probe fault: 26 px capitals, in the text color
   beginDisplay(); drawTemperatureError();
   Ink err = inkIn(TEMPERATURE_ZONE_X, 0, 240, TEMPERATURE_ZONE_Y + TEMPERATURE_ZONE_HEIGHT);
-  CHECK(err.valid && err.x0 >= TEMPERATURE_X && err.x1 - err.x0 > 70 && err.x1 - err.x0 < 84 && err.y1 - err.y0 >= 29 && err.y1 - err.y0 <= 32);
+  CHECK(err.valid && err.x0 >= TEMPERATURE_X && err.x1 - err.x0 > 60 && err.x1 - err.x0 < 74 && err.y1 - err.y0 >= 25 && err.y1 - err.y0 <= 28);
   CHECK(err.y1 == TEMPERATURE_ERROR_BASELINE + 1 || err.y1 == TEMPERATURE_ERROR_BASELINE);
   CHECK(onlyColorsOf(COLOR_TEXT) && insideTheRoundScreen());
 
@@ -142,7 +142,7 @@ int main() {
   drawSteamTemperature(0.0, true);                                                      // ERR alone, centered
   const Ink steamErr = inkIn();
   CHECK(steamErr.count > 1000 && inkIn(0, 0, 240, STEAM_ZONE_Y).count == 0);
-  CHECK(steamErr.x0 >= STEAM_ERROR_X && steamErr.x1 <= 240 - STEAM_ERROR_X + 1 && steamErr.y1 - steamErr.y0 >= 44 && steamErr.y1 - steamErr.y0 <= 47);
+  CHECK(steamErr.x0 >= STEAM_ERROR_X && steamErr.x1 <= 240 - STEAM_ERROR_X + 1 && steamErr.y1 - steamErr.y0 >= 39 && steamErr.y1 - steamErr.y0 <= 42);
   drawSteamTemperature(135.0, false); CHECK(inkIn().count == steam135.count);           // and the number again, ERR is gone
   clearScreen(); CHECK(count(COLOR_BG) == 240 * 240);
   // the text "STEAM" of the decoration: 69 px wide at most, centered under the number

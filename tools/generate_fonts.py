@@ -10,9 +10,9 @@
 #
 # Each glyph is a mask of 4 bits per pixel (16 levels of opacity, as the icons of tools/icons_raw.h): 0 = background, 15 = full color,
 # 2 pixels per byte, the first pixel of a byte in the high bits, the pixels row after row. The glyphs are drawn 8 times larger,
-# reduced by the mean of 8 x 8 pixels, then the opacity is rounded to 16 levels. The sizes are chosen to be those of the pixel fonts
-# that these ones replace (the height of the ink of a digit: 47 px large, 29 px small; of the "l" of the units: 25 px; of the
-# capitals of the tags: 15 px; of the capitals of "ERR": 30 and 45 px), so that the layout of Layout.h does not change.
+# reduced by the mean of 8 x 8 pixels, then the opacity is rounded to 16 levels. The sizes were those of the old pixel
+# fonts, then all reduced to 88 % on 2026-12-05 to leave room inside the progress arc (the height of the ink of a digit: 41 px large,
+# 26 px small; of the "l" of the units: 22 px; of the capitals of the tags: 13 px; of the capitals of "ERR": 26 and 40 px).
 # The structure is the one of Adafruit GFX (GFXfont / GFXglyph); DisplayText.cpp reads the masks itself (the library draws 1 bit fonts).
 #
 # The codes of the characters are the ones of the previous fonts (see the comments of the tables): the glyphs start at '0'.
@@ -21,10 +21,10 @@ from PIL import Image, ImageDraw, ImageFont
 
 SS = 8             # the glyphs are drawn SS times larger, then reduced
 LEVELS = 16        # 4 bits per pixel
-TAG_TRACKING = 0.7  # px taken off the advance of every letter of the tags (the letters of Poppins Bold are a bit wide here)
+TAG_TRACKING = 0.62  # px taken off the advance of every letter of the tags (the letters of Poppins Bold are a bit wide here)
 
-DIGIT_CELL_SMALL = 26   # the cells of Layout.h: no digit may go beyond its cell
-DIGIT_CELL_LARGE = 39
+DIGIT_CELL_SMALL = 23   # the cells of Layout.h: no digit may go beyond its cell
+DIGIT_CELL_LARGE = 34
 
 
 class Face:
@@ -140,18 +140,18 @@ def main():
     path = sys.argv[1]
     target = sys.argv[2] if len(sys.argv) > 2 else "src/display/Fonts.h"
 
-    large = Face(path, "0", 47)
-    small = Face(path, "0", 29)
-    unit = Face(path, "l", 25)
-    slash = Face(path, "/", 21)
-    tag = Face(path, "E", 15)
-    err_small = Face(path, "E", 30)
-    err_large = Face(path, "E", 45)
+    large = Face(path, "0", 41)
+    small = Face(path, "0", 26)
+    unit = Face(path, "l", 22)
+    slash = Face(path, "/", 18)
+    tag = Face(path, "E", 13)
+    err_small = Face(path, "E", 26)
+    err_large = Face(path, "E", 40)
 
     digits_large = [glyph_from_font(large, c) for c in "0123456789"]
     digits_small = [glyph_from_font(small, c) for c in "0123456789"]
     # The decimal point (code ':' after the digits): a disc that sits on the baseline, in the cell of the old one (6 px)
-    point = disc(5.4, 6, 6, 0, -6, 6)
+    point = disc(4.8, 5, 5, 0, -5, 5)
     for g in digits_large:
         crop_to_cell(g, DIGIT_CELL_LARGE)
     for g in digits_small:
@@ -159,8 +159,8 @@ def main():
 
     # Units: C l m s, then the degree sign and the dot of the heater (both centered on the cursor), then the slash of "ml/s"
     units = [glyph_from_font(unit, c) for c in "Clms"]
-    units.append(ring(9, 5, 11, -5, -5, 10))        # '4' degree sign: ring of 2 px, 9 px wide, centered on the cursor
-    units.append(disc(7, 9, 9, -4, -4, 8))          # '5' heater dot: disc of 7 px, centered on the cursor
+    units.append(ring(8, 4.4, 9, -4, -4, 9))        # '4' degree sign: ring of 2 px, 9 px wide, centered on the cursor
+    units.append(disc(6.2, 7, 7, -3, -3, 7))          # '5' heater dot: disc of 7 px, centered on the cursor
     units.append(glyph_from_font(slash, "/"))       # '6' slash of "ml/s"
 
     # Tags: the 17 letters of the words PRE WAIT LIMIT FLUSH CAL STEAM COOLDOWN and of the letters of the mode (A, M)
@@ -177,24 +177,25 @@ def main():
         out.write("// The glyph tables are those of Adafruit GFX (offset of the mask in bytes, width, height, advance, xOffset, yOffset).\n")
         out.write("#pragma once\n#include <Adafruit_GFX.h>\n\n")
         write_font(out, "FontSmall", 0x30, digits_small + [point], list("0123456789") + ["':' = decimal point (a disc on the baseline)"],
-                   small.size // SS, "Digits 0-9, small size (the ink of a digit is 29 px high), and the decimal point")
+                   small.size // SS, "Digits 0-9, small size (the ink of a digit is 26 px high), and the decimal point")
         write_font(out, "FontLarge", 0x30, digits_large, list("0123456789"),
-                   large.size // SS, "Digits 0-9, large size (47 px high)")
+                   large.size // SS, "Digits 0-9, large size (41 px high)")
         write_font(out, "FontUnit", 0x30, units,
                    ["'0' = C", "'1' = l", "'2' = m", "'3' = s", "'4' = degree sign, centered on the cursor",
                     "'5' = dot of the heater, centered on the cursor", "'6' = slash of \"ml/s\""],
-                   unit.size // SS, "Units: C, l, m, s (the \"l\" is 25 px high), the degree sign, the dot of the heater and the slash")
-        out.write("// Phase tag of the duration (\"PRE\", \"WAIT\", \"FLUSH\"), mode letters, \"STEAM\": 15 px capitals, only the 14 letters needed.\n")
-        out.write("// The letters use the consecutive codes '0'..'=' instead of their ASCII codes, so the glyph table has 14 entries:\n")
-        out.write("// '0'=P '1'=R '2'=E '3'=W '4'=A '5'=I '6'=T '7'=F '8'=L '9'=U ':'=S ';'=H '<'=M '='=C (mode letter in the drop: \"4\" = A,\n")
-        out.write("// \"<\" = M; \"=48\" = CAL).   \"PRE\" = \"012\"   \"WAIT\" = \"3456\"   \"FLUSH\" = \"789:;\"   \"LIMIT\" = \"85<56\"   \"STEAM\" = \":624<\"\n")
-        out.write("// The advance of each letter is 0.7 px shorter than the one of the font, so that the words are not wider than the old ones.\n")
+                   unit.size // SS, "Units: C, l, m, s (the \"l\" is 22 px high), the degree sign, the dot of the heater and the slash")
+        out.write('// Phase tag of the duration ("PRE", "WAIT", "FLUSH"), mode letters, "STEAM", "COOLDOWN": 13 px capitals, only the 17 letters needed.\n')
+        out.write("// The letters use the consecutive codes '0'..'@' instead of their ASCII codes, so the glyph table has 17 entries:\n")
+        out.write('// \'0\'=P \'1\'=R \'2\'=E \'3\'=W \'4\'=A \'5\'=I \'6\'=T \'7\'=F \'8\'=L \'9\'=U \':\'=S \';\'=H \'<\'=M \'=\'=C \'>\'=O \'?\'=D \'@\'=N (mode letter in the drop: "4" = A,\n')
+        out.write('// "<" = M; "=48" = CAL).   "PRE" = "012"   "WAIT" = "3456"   "FLUSH" = "789:;"   "LIMIT" = "85<56"   "STEAM" = ":624<"\n')
+        out.write('// "COOLDOWN" = "=>>8?>3@"\n')
+        out.write('// The advance of each letter is 0.62 px shorter than the one of the font, so that the words stay compact.\n')
         write_font(out, "FontTag", 0x30, tags, ["'%s'" % c for c in tag_letters], tag.size // SS,
                    "Tag letters")
         write_font(out, "FontErrorSmall", 0x30, errs, ["'0' = E", "'1' = R"], err_small.size // SS,
-                   "\"ERR\" of a probe fault: 30 px capitals (E = '0', R = '1')")
+                   "\"ERR\" of a probe fault: 26 px capitals (E = '0', R = '1')")
         write_font(out, "FontErrorLarge", 0x30, errl, ["'0' = E", "'1' = R"], err_large.size // SS,
-                   "\"ERR\" of a probe fault in the steaming mode: 45 px capitals (E = '0', R = '1')")
+                   "\"ERR\" of a probe fault in the steaming mode: 40 px capitals (E = '0', R = '1')")
 
     # What the layout needs to know
     def width(glyphs, text, first=0x30):
