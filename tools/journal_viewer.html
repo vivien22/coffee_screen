@@ -18,7 +18,7 @@
 
   The Android app (tools/android/) shows this same page and reads the serial line for it: window.AndroidSerial. In the app
   the Connect button opens the line (nothing does it by itself). The app also reads the Bluetooth scale (a Timemore Dot) and sends
-  its weights to the machine ("w <grams>"): the header shows the scale and its weight (scaleChanged()).
+  its weights to the machine ("w <grams>"): while it is connected its weight is shown large at the top (scaleChanged()).
 -->
 <style>
 :root {
@@ -76,6 +76,12 @@ nav button.on { color: var(--ink); font-weight: 600; border-bottom-color: var(--
 .setting .what { grid-column: 1 / -1; }
 .setting .what b { display: block; font-weight: 600; }
 .setting input { font: inherit; width: 100%; min-width: 0; padding: 7px 10px; border-radius: 8px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); }
+/* The weight of the Bluetooth scale (app only), large, at the top in the middle, while the scale is connected */
+#weight { text-align: center; padding: 10px 12px 8px; background: var(--panel); border-bottom: 1px solid var(--line); line-height: 1; }
+#weight .value { font-size: 72px; font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: -1px; }
+#weight .unit { font-size: 30px; font-weight: 600; color: var(--muted); margin-left: 6px; }
+#weight .where { font-size: 13px; color: var(--muted); margin-top: 6px; }
+#weight .where.sending { color: var(--accent); }
 @media (max-width: 600px) {
   header { padding: 10px 12px; }
   header .spacer { flex-basis: 100%; height: 0; }
@@ -87,6 +93,7 @@ nav button.on { color: var(--ink); font-weight: 600; border-bottom-color: var(--
 </style>
 </head>
 <body>
+<div id="weight" hidden><span class="value" id="weight-value">0.0</span><span class="unit">g</span><div class="where" id="weight-where"></div></div>
 <header>
   <h1>Journal of the extractions</h1>
   <span class="status" id="status">not read yet</span>
@@ -405,10 +412,19 @@ function linkChanged(isConnected, message) {
 
 // The Bluetooth scale (app only): its state ("searching", "connecting", "connected"...) and the last weight, null without one.
 // sending: the weights go to the machine (it is connected too)
+// Connected, the weight is shown large at the top (from its first weight on); otherwise only the state, small, in the header.
 function scaleChanged(state, grams, sending) {
   const el = $("scale");
   el.hidden = false;
-  el.textContent = "scale: " + state + (grams === null ? "" : ` ${grams.toFixed(1)} g`) + (sending ? " → machine" : "");
+  el.textContent = "scale: " + state;
+  const big = $("weight");
+  if (state !== "connected") { big.hidden = true; return; }
+  if (grams === null) return;   // connected, no weight yet: nothing to show
+  big.hidden = false;
+  $("weight-value").textContent = grams.toFixed(1);
+  const where = $("weight-where");
+  where.textContent = sending ? "sent to the machine" : "the machine is not connected";
+  where.classList.toggle("sending", sending);
 }
 
 // ---- the settings of the machine (app only): "SET <name> <value> <min> <max> <default> <lowest>" lines
