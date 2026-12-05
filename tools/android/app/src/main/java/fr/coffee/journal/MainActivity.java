@@ -16,16 +16,19 @@ import android.os.Bundle;
 import android.view.WindowInsets;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebView;
-import android.webkit.WebViewClient;
 import android.widget.FrameLayout;
 
 import org.json.JSONObject;
 
+import java.io.IOException;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+
 /**
- * The page tools/journal_viewer.html of the firmware, with this class as its serial line: the page calls AndroidSerial.read()
- * and gets the answer of the machine in journalReceived(text) or journalFailed(message). For the settings it calls
- * settings() or set(name, value) and gets settingsReceived(text) or settingsFailed(message). Nothing else is ever sent to
- * the machine than j, s and "s <name> <value>".
+ * The page tools/journal_viewer.html of the firmware, with this class as its serial line. Nothing talks to the machine by itself:
+ * the page calls AndroidSerial.connect() (the Connect button) and gets linkChanged(connected, message); once connected, read()
+ * gives journalReceived(text) or journalFailed(message), settings() and set(name, value) give settingsReceived(text) or
+ * settingsFailed(message). Nothing else is ever sent to the machine than j, s and "s <name> <value>".
  */
 public class MainActivity extends Activity {
 
@@ -37,18 +40,22 @@ public class MainActivity extends Activity {
     private static final String SETTINGS = "s";
 
     private WebView web;
-    private boolean pageReady = false;
-    private boolean reading = false;
-    private String waiting = JOURNAL;   // the command that waits for the access to the device
+    private final ExecutorService serial = Executors.newSingleThreadExecutor();   // everything that touches the port
+    private MachineLink link;        // null = not connected; used by the thread "serial" only
+    private boolean busy = false;    // used by the UI thread only
 
-    // The answer of the user to the "allow access to the USB device?" question
-    private final BroadcastReceiver permissionReceiver = new BroadcastReceiver() {
+    // The answer to the "allow access to the USB device?" question, and the machine being unplugged (or restarting)
+    private final BroadcastReceiver usbReceiver = new BroadcastReceiver() {
         @Override
         public void onReceive(Context context, Intent intent) {
-            if (intent.getBooleanExtra(UsbManager.EXTRA_PERMISSION_GRANTED, false)) {
-                send(waiting);
+            if (UsbManager.ACTION_USB_DEVICE_DETACHED.equals(intent.getAction())) {
+                if (MachineLink.find(MainActivity.this) == null) {
+                    disconnect("The machine was unplugged (or restarted).");
+                }
+            } else if (intent.getBooleanExtra(UsbManager.EXTRA_PERMISSION_GRANTED, false)) {
+                connect();
             } else {
-                fail(waiting, "Access to the USB device was refused.");
+                linkChanged(false, "Access to the USB device was refused.");
             }
         }
     };
@@ -62,15 +69,6 @@ public class MainActivity extends Activity {
         web.getSettings().setJavaScriptEnabled(true);   // the only page is ours, from the assets
         web.getSettings().setDomStorageEnabled(true);   // the "only target reached" filter
         web.addJavascriptInterface(new Bridge(), "AndroidSerial");
-        web.setWebViewClient(new WebViewClient() {
-            @Override
-            public void onPageFinished(WebView view, String url) {
-                pageReady = true;
-                if (JournalReader.find(MainActivity.this) != null) {
-                    send(JOURNAL);   // the machine is already there: no need to push the button
-                }
-            }
-        });
 
         // Android 15 draws under the status and navigation bars: the page is kept between them
         FrameLayout root = new FrameLayout(this);
@@ -85,46 +83,35 @@ public class MainActivity extends Activity {
         setContentView(root);
 
         IntentFilter filter = new IntentFilter(ACTION_PERMISSION);
+        filter.addAction(UsbManager.ACTION_USB_DEVICE_DETACHED);
         if (Build.VERSION.SDK_INT >= 33) {
-            registerReceiver(permissionReceiver, filter, Context.RECEIVER_NOT_EXPORTED);
+            registerReceiver(usbReceiver, filter, Context.RECEIVER_NOT_EXPORTED);
         } else {
-            registerReceiver(permissionReceiver, filter);
+            registerReceiver(usbReceiver, filter);
         }
 
         web.loadUrl("file:///android_asset/journal_viewer.html");
     }
 
-    // The machine was plugged in while the app was already open
-    @Override
-    protected void onNewIntent(Intent intent) {
-        super.onNewIntent(intent);
-        if (UsbManager.ACTION_USB_DEVICE_ATTACHED.equals(intent.getAction()) && pageReady) {
-            send(JOURNAL);
-        }
-    }
-
     @Override
     protected void onDestroy() {
-        unregisterReceiver(permissionReceiver);
+        unregisterReceiver(usbReceiver);
+        serial.execute(this::closeLink);
+        serial.shutdown();
         web.destroy();
         super.onDestroy();
     }
 
-    // Sends a command on another thread (several seconds at worst), asking for the access to the device first
-    private void send(String command) {
-        if (reading) {
-            return;
-        }
-
-        UsbDevice device = JournalReader.find(this);
+    // The Connect button: asks for the access to the device if needed, then opens the port
+    private void connect() {
+        UsbDevice device = MachineLink.find(this);
         if (device == null) {
-            fail(command, "No machine found. Plug the phone into the Arduino with a USB data cable.");
+            linkChanged(false, "No machine found. Plug the phone into the Arduino with a USB data cable.");
             return;
         }
 
         UsbManager manager = (UsbManager) getSystemService(Context.USB_SERVICE);
         if (!manager.hasPermission(device)) {
-            waiting = command;
             // The intent names our package: required for a mutable PendingIntent since Android 14
             Intent answer = new Intent(ACTION_PERMISSION).setPackage(getPackageName());
             int flags = Build.VERSION.SDK_INT >= 31 ? PendingIntent.FLAG_MUTABLE : 0;
@@ -132,26 +119,61 @@ public class MainActivity extends Activity {
             return;
         }
 
-        reading = true;
+        serial.execute(() -> {
+            try {
+                closeLink();
+                link = MachineLink.open(this, device);
+                runOnUiThread(() -> linkChanged(true, ""));
+            } catch (Exception e) {
+                runOnUiThread(() -> linkChanged(false, "Cannot connect: " + e.getMessage()));
+            }
+        });
+    }
+
+    private void disconnect(String message) {
+        serial.execute(() -> {
+            closeLink();
+            runOnUiThread(() -> linkChanged(false, message));
+        });
+    }
+
+    private void closeLink() {
+        if (link != null) {
+            link.close();
+            link = null;
+        }
+    }
+
+    // Sends a command on the serial thread (several seconds at worst)
+    private void send(String command) {
+        if (busy) {
+            return;
+        }
+        busy = true;
         if (command.equals(JOURNAL)) {
             call("journalBusy()");
         }
 
-        new Thread(() -> {
+        serial.execute(() -> {
             try {
-                String text = JournalReader.exchange(this, device, command);
+                if (link == null) {
+                    throw new IOException("not connected");
+                }
+                String text = link.exchange(command);
                 runOnUiThread(() -> finish(command, text));
             } catch (Exception e) {
+                closeLink();   // the line is not to be trusted any more: Connect again
                 runOnUiThread(() -> {
-                    reading = false;
+                    busy = false;
                     fail(command, "Cannot talk to the machine: " + e.getMessage());
+                    linkChanged(false, "");
                 });
             }
-        }).start();
+        });
     }
 
     private void finish(String command, String text) {
-        reading = false;
+        busy = false;
 
         if (!command.equals(JOURNAL)) {
             call("settingsReceived(" + JSONObject.quote(text) + ")");
@@ -160,7 +182,7 @@ public class MainActivity extends Activity {
 
         // A complete journal is kept, to be looked at again without the machine
         long now = System.currentTimeMillis();
-        if (JournalReader.complete(text)) {
+        if (MachineLink.complete(text)) {
             preferences().edit().putString(KEY_TEXT, text).putLong(KEY_TIME, now).apply();
         }
         call("journalReceived(" + JSONObject.quote(text) + ", " + now + ")");
@@ -171,8 +193,14 @@ public class MainActivity extends Activity {
         call(function + JSONObject.quote(message) + ")");
     }
 
+    private void linkChanged(boolean connected, String message) {
+        call("linkChanged(" + connected + ", " + JSONObject.quote(message) + ")");
+    }
+
     private void call(String javascript) {
-        web.evaluateJavascript(javascript, null);
+        if (!isDestroyed()) {
+            web.evaluateJavascript(javascript, null);
+        }
     }
 
     private SharedPreferences preferences() {
@@ -181,6 +209,16 @@ public class MainActivity extends Activity {
 
     // What the page can ask. These methods run on a thread of the WebView, not on the UI thread.
     private class Bridge {
+
+        @JavascriptInterface
+        public void connect() {
+            runOnUiThread(MainActivity.this::connect);
+        }
+
+        @JavascriptInterface
+        public void disconnect() {
+            runOnUiThread(() -> MainActivity.this.disconnect(""));
+        }
 
         @JavascriptInterface
         public void read() {

@@ -16,7 +16,8 @@
   #demo shows a made up example; #test runs a self test of the parser (the title says ALL OK).
 
   The Android app (tools/android/) shows this same page and reads the serial line for it: window.AndroidSerial. In the app
-  only, the Settings button lists the settings of the machine (command s) and changes them (src/settings/RemoteSettings.h).
+  only: the Connect button opens the line (nothing does it by itself), and the Settings tab lists the settings of the machine
+  (command s) and changes them (src/settings/RemoteSettings.h).
 -->
 <style>
 :root {
@@ -66,6 +67,10 @@ select { font: inherit; padding: 5px 8px; border-radius: 8px; border: 1px solid 
 #log { font: 12px ui-monospace, Consolas, monospace; white-space: pre-wrap; color: var(--muted); max-height: 160px; overflow: auto; margin: 0; }
 body.settings main > :not(#settings-card):not(#error) { display: none !important; }
 body.settings .filter, body.settings #status { display: none !important; }
+nav { display: flex; background: var(--panel); border-bottom: 1px solid var(--line); }
+nav[hidden] { display: none; }
+nav button { flex: 1; border: 0; border-radius: 0; border-bottom: 3px solid transparent; background: none; color: var(--muted); padding: 11px; }
+nav button.on { color: var(--ink); font-weight: 600; border-bottom-color: var(--accent); }
 .setting { display: grid; grid-template-columns: 1fr auto auto; gap: 6px 8px; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--line); }
 .setting .what { grid-column: 1 / -1; }
 .setting .what b { display: block; font-weight: 600; }
@@ -86,10 +91,11 @@ body.settings .filter, body.settings #status { display: none !important; }
   <span class="status" id="status">not read yet</span>
   <span class="spacer"></span>
   <label class="filter" title="Hide the extractions stopped by the button, by the lack of water or by the maximum time"><input type="checkbox" id="only-target"> only target reached</label>
+  <button id="connect" class="primary" hidden>Connect</button>
   <button id="read" class="primary">Read the journal</button>
   <button id="choose" title="Choose the port of the machine (asked once, then remembered)">Choose the port</button>
-  <button id="settings-button" hidden>Settings</button>
 </header>
+<nav id="tabs" hidden><button data-tab="journal" class="on">Journal</button><button data-tab="settings">Settings</button></nav>
 <main>
   <div class="card msg" id="nosupport" hidden>This browser cannot read a serial port. Open this page in <b>Chrome</b> or <b>Edge</b>.</div>
   <div class="card msg" id="error" hidden></div>
@@ -375,9 +381,25 @@ function useAnswer(text, when) {
 
 // ---- the Android app: it reads the serial line itself and calls these
 const APP = window.AndroidSerial || null;
+let connected = false;
 function journalBusy() { showError(""); setStatus("reading..."); $("read").disabled = true; }
-function journalReceived(text, time) { $("read").disabled = false; showError(""); useAnswer(text, new Date(time)); }
-function journalFailed(message) { $("read").disabled = false; setStatus("cannot read"); showError(message); }
+function journalReceived(text, time) { $("read").disabled = !connected; showError(""); useAnswer(text, new Date(time)); }
+function journalFailed(message) { $("read").disabled = !connected; setStatus("cannot read"); showError(message); }
+
+// The line was opened or closed (the Connect button, the machine unplugged). Once connected, the open tab is read.
+function linkChanged(isConnected, message) {
+  connected = isConnected;
+  const button = $("connect");
+  button.disabled = false;
+  button.textContent = connected ? "Disconnect" : "Connect";
+  button.classList.toggle("primary", !connected);
+  $("read").disabled = !connected;
+  settingsBusy(false);
+  if (message) showError(message); else if (connected) showError("");
+  if (!connected) { settingsStatus(message || "not connected: push Connect"); return; }
+  if (document.body.classList.contains("settings")) readSettings();
+  else APP.read();
+}
 
 // ---- the settings of the machine (app only): "SET <name> <value> <min> <max> <default> <lowest>" lines
 const SETTING_TEXT = {
@@ -406,7 +428,7 @@ function parseSettings(text) {
 }
 
 function settingsStatus(text, warn) { const p = $("settings-status"); p.textContent = text; p.className = warn ? "msg" : "note"; }
-function settingsBusy(busy) { for (const b of $("settings-card").querySelectorAll("button")) b.disabled = busy || b.dataset.same === "1"; }
+function settingsBusy(busy) { for (const b of $("settings-card").querySelectorAll("button")) b.disabled = !connected || busy || b.dataset.same === "1"; }
 
 function showSettings(list) {
   $("settings-list").innerHTML = list.map((s) => {
@@ -422,7 +444,7 @@ function showSettings(list) {
 // The Save button of a row is only there when its value differs from the one of the machine
 function rowChanged(row) {
   const send = row.querySelector(".send"), same = row.querySelector("input").value.trim().replace(",", ".") === row.dataset.value;
-  send.dataset.same = same ? "1" : "0"; send.disabled = same;
+  send.dataset.same = same ? "1" : "0"; send.disabled = same || !connected;
 }
 
 function settingsReceived(text) {
@@ -438,23 +460,40 @@ function settingsReceived(text) {
     const list = parseSettings(text);
     if (!list.length) { settingsStatus("No answer. The machine needs a firmware with the settings command.", true); return; }
     showSettings(list);
+    settingsBusy(false);
     settingsStatus("read from the machine");
   }
 }
 function settingsFailed(message) { settingsBusy(false); settingsStatus(message, true); }
 
-function readSettings() { settingsBusy(true); settingsStatus("reading..."); APP.settings(); }
+function readSettings() {
+  if (!connected) { settingsBusy(false); settingsStatus("not connected: push Connect"); return; }
+  settingsBusy(true); settingsStatus("reading..."); APP.settings();
+}
 
-function startSettings() {
-  const button = $("settings-button");
-  button.hidden = false;
-  button.addEventListener("click", () => {
-    const open = document.body.classList.toggle("settings");
-    $("settings-card").hidden = !open;
-    button.textContent = open ? "Journal" : "Settings";
-    $("read").hidden = open;
-    if (open) readSettings();
+function showTab(name) {
+  const open = name === "settings";
+  if (document.body.classList.contains("settings") === open) return;
+  document.body.classList.toggle("settings", open);
+  $("settings-card").hidden = !open;
+  $("read").hidden = open;
+  for (const b of $("tabs").children) b.classList.toggle("on", b.dataset.tab === name);
+  if (open) readSettings();
+}
+
+function startApp() {
+  $("tabs").hidden = false;
+  for (const b of $("tabs").children) b.addEventListener("click", () => showTab(b.dataset.tab));
+  $("connect").hidden = false;
+  $("connect").addEventListener("click", () => {
+    $("connect").disabled = true;
+    if (connected) { APP.disconnect(); return; }
+    showError("");
+    APP.connect();
   });
+  $("read").classList.remove("primary");
+  $("read").disabled = true;
+  settingsBusy(false);
   $("settings-read").addEventListener("click", readSettings);
   $("settings-list").addEventListener("input", (ev) => rowChanged(ev.target.closest(".setting")));
   $("settings-list").addEventListener("click", (ev) => {
@@ -613,7 +652,8 @@ else if (location.hash === "#demo") loadExample();
 else if (APP) {
   // the app: no port to choose; the journal read last is shown while the machine is not there
   $("choose").hidden = true;
-  startSettings();
+  startApp();
+  setStatus("not connected");
   $("log-card").hidden = true;   // the raw text is not shown on the phone
   const saved = APP.savedText();
   if (saved) {

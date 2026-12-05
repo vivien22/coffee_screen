@@ -13,8 +13,11 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.regex.Pattern;
 
-/** The serial line of the machine (115200 baud): sends one command line and returns the answer, up to its last line. */
-final class JournalReader {
+/**
+ * The serial line of the machine (115200 baud), open from Connect to Disconnect: sends one command line and returns the answer, up
+ * to its last line. Its methods block: they are all called from the same background thread.
+ */
+final class MachineLink {
 
     private static final int VENDOR_ARDUINO = 0x2341;
     private static final int BAUD_RATE = 115200;
@@ -23,7 +26,10 @@ final class JournalReader {
     private static final Pattern END = Pattern.compile("(?m)^END\\r?$");            // the journal and the list of settings
     private static final Pattern REPLY = Pattern.compile("(?m)^(OK|ERR) .*\\n");   // a change of one setting
 
-    private JournalReader() {
+    private final UsbSerialPort port;
+
+    private MachineLink(UsbSerialPort port) {
+        this.port = port;
     }
 
     /** The Arduino plugged into the phone, or null. */
@@ -41,9 +47,8 @@ final class JournalReader {
         return END.matcher(text).find();
     }
 
-    /** Blocks until the answer is there; the access to the device must have been granted. */
-    static String exchange(Context context, UsbDevice device, String command) throws IOException, InterruptedException {
-        Pattern lastLine = command.startsWith("s ") ? REPLY : END;
+    /** Opens the port; the access to the device must have been granted. */
+    static MachineLink open(Context context, UsbDevice device) throws IOException, InterruptedException {
         UsbSerialDriver driver = UsbSerialProber.getDefaultProber().probeDevice(device);
         if (driver == null) {
             throw new IOException("this device is not a serial port");
@@ -61,34 +66,49 @@ final class JournalReader {
             port.setParameters(BAUD_RATE, 8, UsbSerialPort.STOPBITS_1, UsbSerialPort.PARITY_NONE);
             port.setDTR(true);   // without it the R4 keeps its answer for itself
             Thread.sleep(300);
+        } catch (IOException e) {
+            connection.close();
+            throw e;
+        }
+        return new MachineLink(port);
+    }
 
-            port.write((command + "\n").getBytes(StandardCharsets.US_ASCII), 1000);
+    String exchange(String command) throws IOException {
+        Pattern lastLine = command.startsWith("s ") ? REPLY : END;
+        byte[] buffer = new byte[4096];
 
-            StringBuilder text = new StringBuilder();
-            byte[] buffer = new byte[4096];
-            long start = System.currentTimeMillis();
-            long last = start;
-            while (System.currentTimeMillis() - start < TOTAL_TIMEOUT_MS) {
-                int count = port.read(buffer, 200);
-                long now = System.currentTimeMillis();
-                if (count > 0) {
-                    // the machine sends plain ASCII: a piece never cuts a character in two
-                    text.append(new String(buffer, 0, count, StandardCharsets.US_ASCII));
-                    last = now;
-                    if (lastLine.matcher(text).find()) {
-                        break;
-                    }
-                } else if (text.length() > 0 && now - last > SILENCE_TIMEOUT_MS) {
+        // what is left of an earlier answer is not part of this one
+        for (int i = 0; i < 20 && port.read(buffer, 50) > 0; i++) {
+            // dropped
+        }
+
+        port.write((command + "\n").getBytes(StandardCharsets.US_ASCII), 1000);
+
+        StringBuilder text = new StringBuilder();
+        long start = System.currentTimeMillis();
+        long last = start;
+        while (System.currentTimeMillis() - start < TOTAL_TIMEOUT_MS) {
+            int count = port.read(buffer, 200);
+            long now = System.currentTimeMillis();
+            if (count > 0) {
+                // the machine sends plain ASCII: a piece never cuts a character in two
+                text.append(new String(buffer, 0, count, StandardCharsets.US_ASCII));
+                last = now;
+                if (lastLine.matcher(text).find()) {
                     break;
                 }
+            } else if (text.length() > 0 && now - last > SILENCE_TIMEOUT_MS) {
+                break;
             }
-            return text.toString();
-        } finally {
-            try {
-                port.close();   // also closes the connection
-            } catch (IOException ignored) {
-                connection.close();   // the port never opened
-            }
+        }
+        return text.toString();
+    }
+
+    void close() {
+        try {
+            port.close();   // also closes the connection
+        } catch (IOException ignored) {
+            // the device is gone
         }
     }
 }

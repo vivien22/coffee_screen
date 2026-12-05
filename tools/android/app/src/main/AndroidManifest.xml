@@ -10,7 +10,8 @@
         android:label="Coffee journal"
         android:theme="@android:style/Theme.DeviceDefault.DayNight">
 
-        <!-- singleTask and configChanges: plugging the machine in or turning the phone keeps the page and its journal -->
+        <!-- configChanges: turning the phone keeps the page and the connection. The app does NOT start by itself when the board is
+             plugged in. -->
         <activity
             android:name=".MainActivity"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|keyboard"
@@ -21,14 +22,6 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
-
-            <!-- Android offers to open the app when the board is plugged in -->
-            <intent-filter>
-                <action android:name="android.hardware.usb.action.USB_DEVICE_ATTACHED" />
-            </intent-filter>
-            <meta-data
-                android:name="android.hardware.usb.action.USB_DEVICE_ATTACHED"
-                android:resource="@xml/device_filter" />
         </activity>
     </application>
 </manifest>

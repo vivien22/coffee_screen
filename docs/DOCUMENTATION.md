@@ -341,9 +341,10 @@ remembers the choice.
 #### The journal on a phone
 
 `tools/android/` is a small app, "Coffee journal", that shows the same page on an Android phone (10 or later) plugged into the board by a
-USB-C data cable; the phone powers the board. It reads the journal as soon as it finds the machine, keeps the last one to look at it
-again without the machine. **Settings** lists and changes the settings of the machine
-(below). It has no access to the network. The page is `tools/journal_viewer.html`, copied into the app at every build.
+USB-C data cable; the phone powers the board. The app does nothing by itself: it does not start when the board is plugged in, and
+**Connect** opens the serial line (the first time, Android asks to allow the USB device). The tab **Journal** reads the journal and keeps
+the last one, to look at it again without the machine; the tab **Settings** lists and changes the settings of the machine (below).
+The app has no access to the network. The page is `tools/journal_viewer.html`, copied into the app at every build.
 
 Build it with Android Studio (*Open*, the `tools/android` folder) or from that folder with `./gradlew assembleDebug` (`JAVA_HOME` = the
 `jbr` folder of Android Studio, `local.properties` with `sdk.dir=...`), then install `app/build/outputs/apk/debug/app-debug.apk` on
