@@ -113,7 +113,10 @@ void CoffeeMachine::update() {
   }
   if (console_.perfAsked()) {
     consoleStart(flashQuiet());
-    bootLogPrint();   // after the line of the performance trace
+    char probe[120];
+    temperature_.takeDiagnosis(probe, sizeof(probe));   // after the line of the performance trace: the probe, then the restarts
+    consolePrintln((const char *)probe);
+    bootLogPrint();
   }
   if (console_.dimmerAsked()) {
     dimmer_.printStatus(now);   // the command d of the serial console

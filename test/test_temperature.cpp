@@ -4,6 +4,7 @@
 #include "src/heating/TemperatureSensor.h"
 #include <SPI.h>
 #include <cstdio>
+#include <string>
 #include "TestSupport.h"
 // The MAX31865 answers the RTD register (2 bytes after the address): 15 bits of ratio, then the fault bit
 static uint16_t rtdRegister=0; static int byteIndex=0;
@@ -47,6 +48,18 @@ int main(){
         rtdRegister=bad; t+=SENSOR_PERIOD_MS; s.update(t); CHECK(s.isValid());
       }
     }
+  }
+  // The diagnosis of the command p: what came since the last one
+  {
+    const double A=3.9083e-3,B=-5.775e-7; const double r=RNOMINAL*(1+A*93+B*93*93);
+    const uint16_t good=(uint16_t)(((uint16_t)(r/RREF*32768.0+0.5))<<1);
+    rtdRegister=good; TemperatureSensor s(6); t=0; s.begin();
+    rtdRegister=(uint16_t)((8000u<<1)|1); t+=SENSOR_PERIOD_MS; s.update(t);
+    rtdRegister=0; t+=SENSOR_PERIOD_MS; s.update(t);
+    char text[120]; s.takeDiagnosis(text,sizeof(text)); printf("%s\n",text);
+    CHECK(std::string(text)=="PROBE ok | 3 readings, 1 faults (bits 0x00), 1 out of range | 93.0 to 93.0 C | last rtd 0x0000");
+    s.takeDiagnosis(text,sizeof(text));
+    CHECK(std::string(text)=="PROBE ok | 0 readings, 0 faults (bits 0x00), 0 out of range | last rtd 0x0000");
   }
   printf(fails?"%d FAIL\n":"ALL OK\n",fails); return fails!=0;
 }

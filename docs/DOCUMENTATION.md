@@ -328,7 +328,10 @@ The letter `p` prints one line of the **performance trace** (`src/drivers/Perf.{
 loop (`CoffeeMachine::update()`, without the console), the longest drawing (`ScreenController::update()`) and the number and the longest
 time of the data flash block operations, all since the previous `p`, for example
 `PERF loop max 12.3 ms | screen max 9.8 ms | flash 3 ops max 45.1 ms`. It shows what blocks the loop (the animations and the heater
-need a pass every few milliseconds). It writes nothing. A second line gives why the board restarted, for the last 8 starts, the last
+need a pass every few milliseconds). It writes nothing. A second line says what the temperature probe gave since the previous `p`:
+`PROBE ok | 40 readings, 0 faults (bits 0x00), 0 out of range | 93.1 to 93.4 C | last rtd 0x2E4C` (the raw temperatures, without the
+offset; the fault bits of the MAX31865: 0x80 RTD high, 0x40 RTD low, 0x20 / 0x10 REFIN-, 0x08 RTDIN-, 0x04 over / under voltage; a
+last rtd of 0x0000 or 0xFFFF means the chip does not answer). A third line gives why the board restarted, for the last 8 starts, the last
 one first, e.g. `BOOT watchdog, power-on, power-on` (`power-on`, `low voltage`, `watchdog`, `software`, `other (reset button,
 upload)`; kept in the EEPROM from address 8110, one write at each start, `src/settings/BootLog.h`). A restart by the watchdog also says
 where the loop was and which command of the console came last, e.g. `watchdog (in screen, last command j)`. The console does not wait

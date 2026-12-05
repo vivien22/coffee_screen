@@ -4,6 +4,7 @@
 #include "../Config.h"
 #include "../Debug.h"
 #include <SPI.h>
+#include <stdio.h>
 
 // ---------- MAX31865 registers and bits ----------
 static const uint8_t REG_CONFIG       = 0x00;
@@ -101,12 +102,19 @@ void TemperatureSensor::sample(uint32_t now) {
   lastSampleAt_ = now;
 
   const uint16_t rtdRegister = readRegister16(csPin_, REG_RTD_MSB);
+  lastRtd_ = rtdRegister;
+  if (readings_ < 0xFFFF) {
+    readings_++;
+  }
 
   if (rtdRegister & 0x01) {   // fault flag
     const uint8_t fault = readRegister8(csPin_, REG_FAULT_STATUS);
     writeRegister(csPin_, REG_CONFIG, baseConfig() | CONFIG_FAULT_CLEAR);
     countBadReading();
-    (void)fault;   // only used by the debug trace
+    faultBits_ |= fault;
+    if (faults_ < 0xFFFF) {
+      faults_++;
+    }
     DEBUG_PRINT(F("MAX31865 fault: 0x"));
     DEBUG_PRINTLN(fault, HEX);
     return;
@@ -118,12 +126,41 @@ void TemperatureSensor::sample(uint32_t now) {
 
   if (raw <= VALID_TEMPERATURE_MIN || raw > VALID_TEMPERATURE_MAX) {
     countBadReading();
+    if (outOfRange_ < 0xFFFF) {
+      outOfRange_++;
+    }
     return;
+  }
+
+  const int16_t tenths = (int16_t)(raw * 10.0f + 0.5f);
+  const bool first = readings_ - faults_ - outOfRange_ == 1;   // the first accepted reading since the last diagnosis
+  if (first || tenths < minTenths_) {
+    minTenths_ = tenths;
+  }
+  if (first || tenths > maxTenths_) {
+    maxTenths_ = tenths;
   }
 
   badReadings_ = 0;
   filtered_ = filter(raw, now);
   valid_ = true;
+}
+
+void TemperatureSensor::takeDiagnosis(char *text, size_t size) {
+  const int written = snprintf(text, size, "PROBE %s | %u readings, %u faults (bits 0x%02X), %u out of range", valid_ ? "ok" : "ERR",
+                               (unsigned)readings_, (unsigned)faults_, (unsigned)faultBits_, (unsigned)outOfRange_);
+  if (written > 0 && (size_t)written < size) {
+    char *more = text + written;
+    const size_t left = size - written;
+    if (readings_ > faults_ + outOfRange_) {
+      snprintf(more, left, " | %d.%d to %d.%d C | last rtd 0x%04X", minTenths_ / 10, minTenths_ % 10, maxTenths_ / 10, maxTenths_ % 10,
+               (unsigned)lastRtd_);
+    } else {
+      snprintf(more, left, " | last rtd 0x%04X", (unsigned)lastRtd_);
+    }
+  }
+  readings_ = faults_ = outOfRange_ = 0;
+  faultBits_ = 0;
 }
 
 // A faulty reading: the sensor is declared invalid only after SENSOR_FAULT_TOLERANCE of them in a row, so that a

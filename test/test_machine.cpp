@@ -508,7 +508,7 @@ static void bootLog(){
   resetCause=3; traceRegister=(1<<4)|8;                // the watchdog, in the screen, after a j
   CoffeeMachine m; t=1000; m.begin();
   Serial.out.clear(); Serial.in="p"; step(m,20);
-  CHECK(Serial.out.find("PERF ")==0 && Serial.out.find("\nBOOT watchdog (in screen, last command j), power-on\n")!=std::string::npos);
+  CHECK(Serial.out.find("PERF ")==0 && Serial.out.find("\nPROBE ")!=std::string::npos && Serial.out.find("\nBOOT watchdog (in screen, last command j), power-on\n")!=std::string::npos);
   for(int i=0;i<10;i++){ resetCause=2; CoffeeMachine m2; m2.begin(); }   // only the last 8 are kept
   Serial.out.clear(); Serial.in="p"; step(m,20);
   CHECK(Serial.out.find("watchdog")==std::string::npos && Serial.out.find("low voltage")!=std::string::npos);
