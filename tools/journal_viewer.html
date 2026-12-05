@@ -424,7 +424,7 @@ function scaleChanged(state, grams, sending) {
   big.hidden = false;
   $("weight-value").textContent = grams.toFixed(1);
   const where = $("weight-where");
-  where.textContent = sending ? "sent to the machine" : "the machine is not connected";
+  where.textContent = sending ? "Connected to Ascaso" : "the machine is not connected";
   where.classList.toggle("sending", sending);
 }
 
