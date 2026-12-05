@@ -160,27 +160,20 @@ int main() {
     CHECK(s.e.weighed());                                     // still the weight of the extraction (not the flow sensors)
   }
 
-  // ---- after the extraction the volume goes on with the weight, until the weight goes down
+  // ---- the weight shown follows the scale after the extraction, up and down; the measured result does not move
   {
     Shot s;
     s.run(36);
     const uint16_t result = s.e.volumeMl();
     s.cup += 3.0f;                                            // late drops, after the measure
     for (int i = 0; i < 100; i++) s.step(36);
-    CHECK(s.e.volumeMl() >= result + 2 && s.e.takeWeightChanged());
-    const uint16_t last = s.e.volumeMl();
-    s.scaleOn = false;                                        // no weight for a while: it only waits
+    CHECK(std::fabs(s.e.cupWeightGrams() - s.cup) <= 0.11f);
+    s.offset = 140.0f;                                        // 10 g less: shown too
     for (int i = 0; i < 100; i++) s.step(36);
-    s.scaleOn = true;
-    s.cup += 2.0f;
+    CHECK(std::fabs(s.e.cupWeightGrams() - (s.cup - 10.0f)) <= 0.11f);
+    s.offset = 0.0f;                                          // the cup is taken: 0
     for (int i = 0; i < 100; i++) s.step(36);
-    CHECK(s.e.volumeMl() >= last + 1);
-    const uint16_t kept = s.e.volumeMl();
-    s.offset = 100.0f;                                        // the cup is lifted (50 g less): kept
-    for (int i = 0; i < 100; i++) s.step(36);
-    s.offset = 300.0f;                                        // something else on the scale: not followed any more
-    for (int i = 0; i < 100; i++) s.step(36);
-    CHECK(s.e.volumeMl() == kept);
+    CHECK(s.e.cupWeightGrams() == 0.0f && s.e.volumeMl() == result && s.e.weighed());
   }
 
   // ---- the warm up of the cup counts the water, not the weight

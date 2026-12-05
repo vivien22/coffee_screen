@@ -72,7 +72,7 @@ int main(int argc, char **argv) {
   { ScreenController sc; ready(sc); sc.showExtractionStarted(); sc.showExtractionProgress(40, 27); sc.showWaterSent(90, 5.0f); redraw(sc); save("auto-result"); }
   { ScreenController sc; ready(sc); sc.showExtractionStarted(); sc.showFlush(40, 4, true); sc.showArcProgress(0.2f); redraw(sc); save("auto-flushing"); }
   // Weighed by the scale: the volume is in g
-  { ScreenController sc; ready(sc); sc.showVolumeInGrams(true); sc.showExtractionStarted(); sc.showExtractionProgress(31, 24); sc.showWaterSent(70, 5.0f);
+  { ScreenController sc; ready(sc); sc.showVolumeInGrams(true); sc.showExtractionStarted(); sc.showExtractionProgress(31, 24); sc.showWeight(314); sc.showWaterSent(70, 5.0f);
     redraw(sc); save("auto-running-weighed"); }
 
   // Settings: a double push selects the next parameter

@@ -901,7 +901,8 @@ static void weighed(){
   }
   CHECK(m.extraction_.weighed() && m.extraction_.state()==EXTRACTION_FINISHED);
   CHECK(m.screen_.volumeInGrams_);                                        // the result is a weight
-  { bool drawn=false; for(auto&c:calls) if(c.find("vol(")==0 && c.find(",7,")!=std::string::npos) drawn=true; CHECK(drawn); }   // PHASE_TAG_GRAMS
+  { bool drawn=false; for(auto&c:calls) if(c.find("vol(")==0 && c.find(",8,")!=std::string::npos) drawn=true; CHECK(drawn); }   // PHASE_TAG_WEIGHT
+  CHECK(std::abs(m.screen_.weightTenths_-(int)(cup*10.0f+0.5f))<=1);      // the weight to the tenth
   CHECK(m.extraction_.volumeMl()>=19 && m.extraction_.volumeMl()<=22);   // the weight in the cup
   CHECK(!m.screen_.calibrationAvailable());                               // nothing to enter
   const float measured=m.extraction_.netVolumeMl()-m.extraction_.volumeMl();

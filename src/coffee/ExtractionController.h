@@ -236,8 +236,10 @@ class ExtractionController {
     // True once when that measure is over and volumeMl() / netVolumeMl() have been brought to the final values (the screen
     // shows them again)
     bool takeSettled() { const bool was = settled_; settled_ = false; return was; }
-    // True once after volumeMl() followed the weight of a weighed extraction that is over (see followWeight_)
-    bool takeWeightChanged() { const bool was = weightChanged_; weightChanged_ = false; return was; }
+    // The weight in the cup (g, never below 0) of the current (or last) extraction, for the screen: it follows the scale all the time,
+    // during the extraction and after it, up AND down (a cup taken shows 0), until a flush (the value stays) or the next extraction.
+    // volumeMl() stays the measured result, which the journal and the calibration use. Only meaningful while weighed().
+    float cupWeightGrams() const { return cupWeightG_; }
 
     // In - Out at the end of the extraction (final like volumeMl()), and whether this extraction can be
     // used to correct the loss: an AUTO extraction ended normally (finish()) that gave at least
@@ -282,11 +284,6 @@ class ExtractionController {
     // brought up to date
     void settle(uint32_t now);
 
-    // After a weighed extraction volumeMl() goes on with the weight in the cup (the drops do not stop with the measure of
-    // settle()), until the weight goes down (the cup is taken, a tare), a flush or the next extraction. A missing weight only waits.
-    // The journal and the calibration keep the values taken after settle().
-    void followWeight(uint32_t now);
-
     void setPump(uint8_t level);   // the SSR is on for any level above 0
     void setValve(bool open);
 
@@ -298,8 +295,8 @@ class ExtractionController {
     ScaleVolume scaleVolume_;   // the cup weighed (it drives flowVolume_ too)
     Volume *volume_;            // what the sequencer asks about the water: one of the two, chosen at the start (see Volume.h)
     bool scaleLost_ = false;    // see scaleLost()
-    bool followWeight_ = false;     // see followWeight()
-    bool weightChanged_ = false;    // see takeWeightChanged()
+    bool followWeight_ = false;     // cupWeightG_ follows the scale (see cupWeightGrams())
+    float cupWeightG_ = 0.0f;
 
     ExtractionState state_;
     ShotProfile profile_;       // the phases of the extraction in progress (a copy, with the settings of the user)

@@ -616,9 +616,10 @@ heater and the arc use In - Out as before.
 - **The scale lost during the extraction** (no weight for `SCALE_TIMEOUT_MS`, or the weight falls `SCALE_DROP_G` below the start:
   the cup taken, the scale tared): the extraction goes on at once with the flow sensors (In - Out - loss), never the other way.
   A cup taken while the drops are measured ends that measure (nothing learned), the result stays the last good weight.
-- **The result follows the weight:** after a weighed extraction the volume on the screen goes on with the weight in the cup
-  while the result is shown (30 s), until the weight goes down by more than 1 g (cup taken, tare), a flush or the next
-  extraction. The journal, the learned delay and the loss keep the values of the 4 s measure.
+- **The weight to the tenth:** during a weighed extraction and on its result the screen shows the weight of the cup as the
+  scale gives it ("36.4 g", the decimal in small digits; whole grams from 100 g), up AND down while the result is shown
+  (30 s): a cup taken shows 0.0. A flush keeps the value it had. The target at rest stays in whole grams. The journal, the
+  learned delay and the loss keep the values of the 4 s measure.
 - **CAL by itself:** after an extraction stopped on the weight, the loss of the flow sensors is corrected with the weight
   (`measured loss = (In - Out) - weight`, `SCALE_CALIBRATION_GAIN` 0.3, only when it differs by 0.5 ml or more), saved, and the
   weight goes into the `cal` field of the journal. CAL is not offered for that extraction (a turn over the result sets the

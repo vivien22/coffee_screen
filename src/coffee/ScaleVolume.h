@@ -32,6 +32,9 @@ class ScaleVolume : public Volume {
     // The scale can still be trusted for the extraction in progress (see the top of the file)
     bool healthy(uint32_t now) const;
 
+    // The last weight since the start of the extraction, as the scale gives it (can be negative: the cup was taken)
+    float weightGrams() const { return scale_.grams() - tareG_; }
+
     void begin() override;
     void update(uint32_t now, bool pressurePhase) override;
     void end() override { flow_.end(); }

@@ -135,7 +135,8 @@ static void drawTag(PhaseTag tag, int16_t x, int16_t baseline) {
 // Volume in ml, with its tag (PRE, CAL...) when there is one. The tag is redrawn only if redrawTag. PHASE_TAG_GRAMS: no tag, the unit
 // is "g" (the weight in the cup); it is another look of the field, so a change between ml and g draws the whole field again.
 void drawVolume(uint16_t value, TextSize size, PhaseTag tag, bool redrawTag, uint8_t progress) {
-  const bool grams = (tag == PHASE_TAG_GRAMS);
+  const bool weight = (tag == PHASE_TAG_WEIGHT);
+  const bool grams = (tag == PHASE_TAG_GRAMS) || weight;
   const bool hasTag = (tag != PHASE_TAG_NONE) && !grams;
 
   // The tag already drawn is kept when only the number changes: the zone of the number stops where the
@@ -146,13 +147,25 @@ void drawVolume(uint16_t value, TextSize size, PhaseTag tag, bool redrawTag, uin
     zoneWidth = VOLUME_TAG_X - VOLUME_ZONE_X;
   }
 
+  // A weight is given in tenths: below 100 g its decimal is shown (the point is the glyph ':'; what follows it is drawn in small
+  // digits, see drawNumber), from 100 g only the grams
   char text[6];
-  itoa(value, text, 10);
+  itoa(weight ? value / 10 : value, text, 10);
+  bool decimal = false;
+  if (weight && value < 1000) {
+    const uint8_t length = strlen(text);
+    text[length] = ':';
+    text[length + 1] = (char)('0' + value % 10);
+    text[length + 2] = 0;
+    decimal = true;
+  } else if (weight) {
+    itoa((value + 5) / 10, text, 10);
+  }
 
   bool moved;
   const int16_t xNumberEnd = drawNumber(volumeField, text, size, tag, hasTag && redrawTag,
                                         VOLUME_ZONE_X, VOLUME_ZONE_Y, zoneWidth, VOLUME_ZONE_HEIGHT,
-                                        VOLUME_X, VOLUME_BASELINE, moved, false, progress);
+                                        VOLUME_X, VOLUME_BASELINE, moved, decimal, progress);   // (the large digits are kept)
 
   if (moved && grams) {
     putText(FONT_UNIT, xNumberEnd + VOLUME_UNIT_DX, VOLUME_GRAM_BASELINE, COLOR_TEXT, F("7"));   // FontUnit code: g

@@ -221,7 +221,10 @@ int16_t drawNumber(NumberField &field, const char *text, TextSize size, PhaseTag
   uint16_t palette[TEXT_LEVELS];
   makePalette(COLOR_TEXT, palette);
   int16_t xEnd = x;
+  bool decimals = false;   // from the decimal point on, the digits are the small ones (the large font has no point)
   for (uint8_t i = 0; i < length; i++) {
+    decimals = decimals || text[i] == ':';
+    const GFXfont *cellFont = decimals ? FONT_SMALL : font;
     CellGlyph glyphs[2];
     uint8_t count = 0;
     if (rolling && (length != oldLength || text[i] != field.text[i])) {
@@ -232,8 +235,8 @@ int16_t drawNumber(NumberField &field, const char *text, TextSize size, PhaseTag
     } else {
       glyphs[count++] = {text[i], 0};
     }
-    drawCell(font, glyphs, count, xEnd, zoneY, zoneHeight, baseline, palette);
-    xEnd += advanceOf(font, text[i]);
+    drawCell(cellFont, glyphs, count, xEnd, zoneY, zoneHeight, baseline, palette);
+    xEnd += advanceOf(cellFont, text[i]);
   }
 
   moved = !sameLook || xEnd != field.xEnd;

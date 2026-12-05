@@ -195,10 +195,7 @@ void CoffeeMachine::updateExtraction(uint32_t now) {
   }
   // The water that came after the stop is counted: the final volume of an extraction without flush is shown again (with a
   // flush the screen already follows it)
-  // A weighed extraction also goes on with the weight in the cup while its result is shown (both flags are read on every pass)
-  const bool settled = extraction_.takeSettled();
-  const bool weightChanged = extraction_.takeWeightChanged();
-  if ((settled || weightChanged) && extraction_.state() == EXTRACTION_FINISHED && resultShown_) {
+  if (extraction_.takeSettled() && extraction_.state() == EXTRACTION_FINISHED && resultShown_) {
     screen_.showExtractionProgress(extraction_.volumeMl(), extraction_.durationSeconds());
   }
 
@@ -335,6 +332,10 @@ void CoffeeMachine::showExtraction(uint32_t now) {
     grams = extraction_.scaleReady(now);
   }
   screen_.showVolumeInGrams(grams);
+  // A weighed extraction and its result: the weight in the cup, to the tenth, as the scale gives it (up and down)
+  const bool weightShown = extraction_.weighed() &&
+                           ((extracting && !extraction_.isFlush()) || resultShown_ || (extraction_.isFlush() && resultBeforeFlush_));
+  screen_.showWeight(weightShown ? (int16_t)(min(extraction_.cupWeightGrams(), 999.0f) * 10.0f + 0.5f) : -1);
 
   if (flushJustEnded) {
     // End of the flush: what was on the screen comes back (the values of the last extraction for EXTRACTION_RESULT_DISPLAY_MS)
