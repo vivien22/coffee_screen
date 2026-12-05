@@ -19,8 +19,8 @@
         android:label="Ascaso connect"
         android:theme="@android:style/Theme.DeviceDefault.DayNight">
 
-        <!-- configChanges: turning the phone keeps the page and the connection. The app does NOT start by itself when the board is
-             plugged in. -->
+        <!-- configChanges: turning the phone keeps the page and the connection. Plugging the board in opens the app, which connects
+             to it (USB_DEVICE_ATTACHED; Android asks the first time, "always" then also grants the access to the device). -->
         <activity
             android:name=".MainActivity"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|keyboard"
@@ -31,6 +31,13 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+
+            <intent-filter>
+                <action android:name="android.hardware.usb.action.USB_DEVICE_ATTACHED" />
+            </intent-filter>
+            <meta-data
+                android:name="android.hardware.usb.action.USB_DEVICE_ATTACHED"
+                android:resource="@xml/usb_devices" />
         </activity>
     </application>
 </manifest>

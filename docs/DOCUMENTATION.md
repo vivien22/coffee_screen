@@ -362,8 +362,9 @@ remembers the choice.
 #### The journal on a phone
 
 `tools/android/` is a small app, "Ascaso connect", that shows the same page on an Android phone (10 or later) plugged into the board by a
-USB-C data cable; the phone powers the board. The app does nothing by itself: it does not start when the board is plugged in, and
-**Connect** opens the serial line (the first time, Android asks to allow the USB device). The tab **Journal** reads the journal and keeps
+USB-C data cable; the phone powers the board. Plugging the board in opens the app and connects it (the first time Android asks
+whether to open Ascaso connect for this device: "always" also grants the access to it); in an app opened by hand, **Connect** opens
+the serial line. The scale is looked for and connected by itself while the app is open. The tab **Journal** reads the journal and keeps
 the last one, to look at it again without the machine; the tab **Settings** lists and changes the settings of the machine (below).
 The app has no access to the network. The page is `tools/journal_viewer.html`, copied into the app at every build.
 

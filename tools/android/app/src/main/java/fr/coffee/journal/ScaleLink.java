@@ -92,6 +92,19 @@ final class ScaleLink {
         begin();
     }
 
+    /** Starts the search again now, unless the scale is connected (or the link was never started) */
+    void refresh() {
+        if (!running || "connected".equals(state)) {
+            return;
+        }
+        main.removeCallbacksAndMessages(null);
+        stopScan();
+        closeGatt();
+        skipDirect = false;
+        direct = false;
+        begin();
+    }
+
     void stop() {
         running = false;
         main.removeCallbacksAndMessages(null);

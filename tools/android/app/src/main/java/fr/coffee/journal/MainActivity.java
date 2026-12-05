@@ -19,6 +19,7 @@ import android.view.WindowInsets;
 import android.view.WindowManager;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebView;
+import android.webkit.WebViewClient;
 import android.widget.FrameLayout;
 
 import org.json.JSONObject;
@@ -29,8 +30,9 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
- * The page tools/journal_viewer.html of the firmware, with this class as its serial line. Nothing talks to the machine by itself:
- * the page calls AndroidSerial.connect() (the Connect button) and gets linkChanged(connected, message); once connected, read()
+ * The page tools/journal_viewer.html of the firmware, with this class as its serial line. The machine is connected when it is
+ * plugged in (that also opens the app, see the manifest), or by AndroidSerial.connect() (the Connect button of the page, for an app
+ * opened by hand). The page gets linkChanged(connected, message); once connected, read()
  * gives journalReceived(text) or journalFailed(message), settings() and set(name, value) give settingsReceived(text) or
  * settingsFailed(message). Nothing else is ever sent to the machine than j, s, "s <name> <value>" and the weights.
  *
@@ -53,6 +55,8 @@ public class MainActivity extends Activity {
     private final ExecutorService serial = Executors.newSingleThreadExecutor();   // everything that touches the port
     private MachineLink link;        // null = not connected; used by the thread "serial" only
     private boolean busy = false;    // used by the UI thread only
+    private boolean pageReady = false;       // the page can be told about the link (UI thread, as the next one)
+    private boolean pluggedIn = false;       // the board was plugged in and is not connected yet: connect once the page is there
 
     // The scale: its weights are written by their own thread, never behind a command (a journal takes seconds). Only the last weight
     // waits: one write at a time, the older ones are dropped.
@@ -109,7 +113,15 @@ public class MainActivity extends Activity {
             registerReceiver(usbReceiver, filter);
         }
 
+        web.setWebViewClient(new WebViewClient() {
+            @Override
+            public void onPageFinished(WebView view, String url) {
+                pageReady = true;
+                connectIfPluggedIn();
+            }
+        });
         web.loadUrl("file:///android_asset/journal_viewer.html");
+        plugged(getIntent());   // opened by plugging the board in
 
         scale = new ScaleLink(this, new ScaleLink.Listener() {
             @Override
@@ -130,6 +142,39 @@ public class MainActivity extends Activity {
             }
         }, preferences());
         startScale();
+    }
+
+    // ------------------------------------------------------------ the board plugged in
+
+    // The app was already open (singleTask)
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        plugged(intent);
+    }
+
+    private void plugged(Intent intent) {
+        if (intent != null && UsbManager.ACTION_USB_DEVICE_ATTACHED.equals(intent.getAction())) {
+            pluggedIn = true;
+            connectIfPluggedIn();
+        }
+    }
+
+    private void connectIfPluggedIn() {
+        if (pageReady && pluggedIn) {
+            pluggedIn = false;
+            // (the same intent comes back when the app is reopened from the recent apps, without the board: nothing then)
+            if (MachineLink.find(this) != null) {
+                connect();
+            }
+        }
+    }
+
+    // Back to the app: a scale not connected is looked for afresh (Android slows down or stops a search left in the background)
+    @Override
+    protected void onRestart() {
+        super.onRestart();
+        scale.refresh();
     }
 
     // ------------------------------------------------------------ the scale
@@ -198,7 +243,7 @@ public class MainActivity extends Activity {
         super.onDestroy();
     }
 
-    // The Connect button: asks for the access to the device if needed, then opens the port
+    // The Connect button, or the board plugged in: asks for the access to the device if needed, then opens the port
     private void connect() {
         UsbDevice device = MachineLink.find(this);
         if (device == null) {

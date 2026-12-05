@@ -82,7 +82,7 @@ CJMCU-111 encoder, MAX31865 + PT100, PID heater, pump and 3-way valve relays, tw
   `test/stubs/Arduino.h` keeps `out` and gives `in`) and `journal()` of `test_machine`.
 - Android app (`tools/android/`, asked by the user 2026-12-05, tried on their S26+): Java, usb-serial-for-android, a WebView of
   `tools/journal_viewer.html` (copied at build: a single viewer; the page talks to the app through `window.AndroidSerial`, hides the raw
-  text there, smoothing checked by default everywhere). The page has the Journal / Settings tabs in the browser too (Web Serial, port closed after each command; asked 2026-12-05). No automatic connection nor start at plug-in (asked 2026-12-05): a Connect button (port kept open, `MachineLink`), tabs Journal / Settings. A change of the `j` or `s` answers or of the page needs the app rebuilt:
+  text there, smoothing checked by default everywhere). The page has the Journal / Settings tabs in the browser too (Web Serial, port closed after each command; asked 2026-12-05). Plugging the board in opens the app and connects (asked 2026-12-05, REPLACES the "no automatic connection" asked earlier that day); else a Connect button (port kept open, `MachineLink`), tabs Journal / Settings. A change of the `j` or `s` answers or of the page needs the app rebuilt:
   `./gradlew assembleDebug` in `tools/android/` with `JAVA_HOME` = `C:/Program Files/Android/Android Studio/jbr`.
 - Bluetooth scale (asked by the user 2026-12-05): the app (`ScaleLink`, `TimemoreProtocol` = port of esp32_timemore_dot, keep
   both the same) connects to the Timemore Dot by itself and sends `w <grams>` (never answered) while the machine is connected.
