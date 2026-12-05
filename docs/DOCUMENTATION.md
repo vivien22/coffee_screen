@@ -361,7 +361,7 @@ remembers the choice.
 
 #### The journal on a phone
 
-`tools/android/` is a small app, "Coffee journal", that shows the same page on an Android phone (10 or later) plugged into the board by a
+`tools/android/` is a small app, "Ascaso connect", that shows the same page on an Android phone (10 or later) plugged into the board by a
 USB-C data cable; the phone powers the board. The app does nothing by itself: it does not start when the board is plugged in, and
 **Connect** opens the serial line (the first time, Android asks to allow the USB device). The tab **Journal** reads the journal and keeps
 the last one, to look at it again without the machine; the tab **Settings** lists and changes the settings of the machine (below).
@@ -600,7 +600,9 @@ The Android app (`tools/android/`) looks for the Timemore Dot by itself from its
 time, the address of the scale remembered), connects to it, and once the machine is connected (Connect) sends it every weight of
 the scale on the serial line: `w 36.4` (grams), about 10 a second. The machine never answers these lines. While the scale is
 connected the app shows its weight in large digits at the top in the middle, with "sent to the machine" (or "the machine is not
-connected"); the header shows the state of the scale (searching, connecting...).
+connected"); the header shows the state of the scale (searching, connecting...). Under the weight a **Tare** button tares the
+scale (during a weighed extraction a tare makes the machine go on with the flow sensors: tare before). The screen of the phone
+stays on while the scale is connected.
 
 An AUTO extraction started while weights arrive (one less than `SCALE_TIMEOUT_MS` ago) is **stopped on the weight in the cup**
 (`coffee/ScaleVolume.h`): the weight at the start is the zero (the cup can be on the scale, tared or not; the app never tares),
@@ -614,6 +616,9 @@ heater and the arc use In - Out as before.
 - **The scale lost during the extraction** (no weight for `SCALE_TIMEOUT_MS`, or the weight falls `SCALE_DROP_G` below the start:
   the cup taken, the scale tared): the extraction goes on at once with the flow sensors (In - Out - loss), never the other way.
   A cup taken while the drops are measured ends that measure (nothing learned), the result stays the last good weight.
+- **The result follows the weight:** after a weighed extraction the volume on the screen goes on with the weight in the cup
+  while the result is shown (30 s), until the weight goes down by more than 1 g (cup taken, tare), a flush or the next
+  extraction. The journal, the learned delay and the loss keep the values of the 4 s measure.
 - **CAL by itself:** after an extraction stopped on the weight, the loss of the flow sensors is corrected with the weight
   (`measured loss = (In - Out) - weight`, `SCALE_CALIBRATION_GAIN` 0.3, only when it differs by 0.5 ml or more), saved, and the
   weight goes into the `cal` field of the journal. CAL is not offered for that extraction (a turn over the result sets the
