@@ -221,6 +221,7 @@ class ExtractionController {
     void setScaleStopDelaySeconds(float seconds) { scaleVolume_.setStopDelaySeconds(seconds); }
     float scaleStopDelaySeconds() const { return scaleVolume_.stopDelaySeconds(); }
     bool scaleStopDelayLearned() { return scaleVolume_.stopDelayLearned(); }
+    void setScaleLearningGain(float gain) { scaleVolume_.setLearningGain(gain); }
     float stopDelaySeconds() const { return volume_->stopDelaySeconds(); }
 
     // ----- The scale (coffee/Scale.h, coffee/ScaleVolume.h) -----

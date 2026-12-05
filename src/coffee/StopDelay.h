@@ -28,6 +28,8 @@ class StopDelay {
     // most that is ever anticipated
     StopDelay(float defaultSeconds, float maxSeconds, uint32_t settleMs, float maxAnticipation);
 
+    // How far each learning moves the delay (STOP_DELAY_GAIN unless set)
+    void setGain(float gain) { gain_ = gain; }
     void setSeconds(float seconds) { seconds_ = seconds; }   // the saved delay, at start-up
     float seconds() const { return seconds_; }
 
@@ -60,6 +62,7 @@ class StopDelay {
     float maxSeconds_;
     uint32_t settleMs_;
     float maxAnticipation_;
+    float gain_;
     bool pending_ = false;
     bool learning_ = false;
     bool changed_ = false;

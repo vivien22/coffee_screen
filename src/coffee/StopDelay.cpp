@@ -11,7 +11,8 @@ StopDelay::StopDelay(float defaultSeconds, float maxSeconds, uint32_t settleMs, 
   seconds_(defaultSeconds),
   maxSeconds_(maxSeconds),
   settleMs_(settleMs),
-  maxAnticipation_(maxAnticipation) {
+  maxAnticipation_(maxAnticipation),
+  gain_(STOP_DELAY_GAIN) {
 }
 
 float StopDelay::anticipationMl(float netRateMlPerS) const {
@@ -43,7 +44,7 @@ bool StopDelay::settle(uint32_t now, float netMl) {
     const float came = netMl - stopNetMl_;   // the water that came after the stop
     if (came >= 0.0f) {
       const float wanted = constrain(came / stopNetRate_, 0.0f, maxSeconds_);
-      const float next = seconds_ + STOP_DELAY_GAIN * (wanted - seconds_);
+      const float next = seconds_ + gain_ * (wanted - seconds_);
       if (fabsf(next - seconds_) >= 0.005f) {   // not worth a write of the EEPROM below
         seconds_ = next;
         changed_ = true;

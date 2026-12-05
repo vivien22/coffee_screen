@@ -47,6 +47,7 @@ void CoffeeMachine::begin() {
   extraction_.setLossMl(settings.loss);
   extraction_.setStopDelaySeconds(store_.loadStopDelay());
   extraction_.setScaleStopDelaySeconds(store_.loadScaleStopDelay());
+  extraction_.setScaleLearningGain(settings.scaleStopGain / 10.0f);
 
   if (temperature_.isValid()) {
     screen_.showLiveTemperature(millis(), temperature_.celsius() - screen_.settings().tempOffset);
@@ -318,7 +319,6 @@ void CoffeeMachine::closeDirectCalibration(bool validate) {
 }
 
 // Section 4 of update(): the state of the extraction on the screen; the final values of an extraction are shown once it stopped.
-void CoffeeMachine::showExtraction(uint32_t now) {
 // The arc of an extraction weighed by the scale (asked by the user 2026-12-05): the pre-infusion (in ml) and the wait each have their
 // own circle, an "Auto" pre-infusion has none, and the extraction goes round with the weight the scale gives, the full circle at the
 // target. (The pump stops a little before the target: the circle is then not full yet.)
@@ -342,6 +342,7 @@ void CoffeeMachine::showWeighedArc(uint32_t now) {
   }
 }
 
+void CoffeeMachine::showExtraction(uint32_t now) {
   // Show the state of the machine; the final values of an extraction are shown once it stopped.
   const bool extracting = extraction_.isActive();
   const bool justStopped = wasExtracting_ && !extracting;
@@ -795,6 +796,7 @@ void CoffeeMachine::startExtraction(uint32_t pressTime) {
   extraction_.setFlowLimit(settings.flowLimit / 10.0f);
   extraction_.setPreinfusionPump((uint8_t)settings.preinfusionPump);
   extraction_.setPreinfusionTimeout((uint16_t)settings.preinfusionTimeout);
+  extraction_.setScaleLearningGain(settings.scaleStopGain / 10.0f);
   extraction_.start(pressTime, settings.preinfusion, settings.preinfusionWait);
   screen_.showExtractionStarted();
   // The journal gets this extraction when its values are final
@@ -935,6 +937,7 @@ void CoffeeMachine::handleSettingsLine(const char *line) {
   resultShown_ = false;
   screen_.applySettings(settings);
   extraction_.setLossMl(settings.loss);
+  extraction_.setScaleLearningGain(settings.scaleStopGain / 10.0f);
   saveSettingsNow();           // applies the setpoint (and its offset) too
   store_.saveRemote(screen_.settings());
   printRemoteSetting(screen_.settings(), name);

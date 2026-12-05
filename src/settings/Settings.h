@@ -26,15 +26,16 @@ struct Settings {
   int16_t steamTimeoutMinutes;   // 0 = the steaming mode is never left by itself
   int16_t preinfusionPump;       // % of the dimmer during the pre-infusion, 0 = the level of the profile
   int16_t preinfusionTimeout;    // s, the timeout of the pre-infusion, in volume as in "Auto" (default: the profile's)
+  int16_t scaleStopGain;         // tenths, how fast the stop delay of the scale is learned (SCALE_STOP_GAIN_TENTHS)
 };
 
 // Where the settings of the phone are in the EEPROM: after the journal and its curves, in what was free (tools/journal_clear.cpp
-// erases up to here only). A signature, the five values and a checksum: without both (never written: the content of such an area is
-// not known) the five values are the defaults. The area of before the pre-infusion timeout (2026-12-05: 6 bytes, four values) is still read:
-// its four values are kept, the timeout takes its default.
+// erases up to here only). A signature, the six values and a checksum: without both (never written: the content of such an area is
+// not known) the six values are the defaults. The area of before the gain of the scale (2026-12-05: 7 bytes, five values) is still
+// read: its five values are kept, the gain takes its default.
 static const int SETTINGS_REMOTE_ADDRESS = 8100;
-static const int SETTINGS_REMOTE_SIZE = 7;
-static const int SETTINGS_REMOTE_OLD_SIZE = 6;
+static const int SETTINGS_REMOTE_SIZE = 8;
+static const int SETTINGS_REMOTE_OLD_SIZE = 7;
 
 // The stop delay learned on the scale (float, seconds; coffee/ScaleVolume.h): after the settings of the phone, out of what
 // journal_clear erases. Blank (NaN) or out of range = SCALE_STOP_DELAY_DEFAULT_S.

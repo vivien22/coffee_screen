@@ -11,7 +11,7 @@
     825 .. 8084           CURVE_COUNT (20) slots of 3 + 2 x CURVE_SAMPLES (363) bytes: the sequence number of the entry, the number of
                           samples, a checksum, then the samples (In, Out of each, tenths of ml)
     8085 .. 8099          free
-    8100 .. 8106          the settings of the phone (settings/Settings.h)
+    8100 .. 8107          the settings of the phone (settings/Settings.h)
     8110 .. 8126          the log of the restarts (settings/BootLog.h)
     8130 .. 8133          the stop delay learned on the scale (settings/Settings.h)
     the rest              free

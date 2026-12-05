@@ -293,6 +293,10 @@
 #define SCALE_DROP_G                 5.0f      // the weight falls this far below the start: the cup was taken, the scale is left
 #define SCALE_STOP_DELAY_DEFAULT_S   1.00f     // the first delay (the drops after the stop + the lag of the scale), then learned
 #define SCALE_STOP_DELAY_MAX_S       4.0f
+// How far each weighed extraction moves the delay toward the one that would have been right (STOP_DELAY_GAIN for the flow sensors),
+// in tenths; a setting of the phone ("scalegain"), 0 = the delay is not learned any more
+#define SCALE_STOP_GAIN_TENTHS       5
+#define SCALE_STOP_GAIN_MAX_TENTHS   10
 #define SCALE_SETTLE_MS              5000UL    // the weight after the stop is measured this long (the last drops, the lag of the scale)
 // 8 g at first (as GaggiMate): too low. Water tests of 2026-12-05 (journal #107 to #111, no coffee, about 5 g/s): 6 g over the target
 // every time, with the delay learned up to 2 s that this cap did not let act.

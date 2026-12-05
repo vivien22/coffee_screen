@@ -26,8 +26,8 @@ static const int ADDR_FLOW_LIMIT       = ADDR_STEAMING_TEMP + (int)sizeof(int16_
 static const int SETTINGS_SIZE         = ADDR_FLOW_LIMIT + (int)sizeof(int16_t);      // 22 bytes, all in the first 1 KB block of the data flash
 static_assert(SETTINGS_SIZE == 22, "the settings area is 0..21: the journal starts at 24 (settings/Journal.h)");
 
-// The settings of the phone: [signature][offset][standby][steaming timeout][pre-infusion pump][pre-infusion timeout][checksum]
-// (before 2026-12-05 the area had no timeout: [signature][offset][standby][steaming timeout][pre-infusion pump][checksum])
+// The settings of the phone: [signature][offset][standby][steaming timeout][pre-infusion pump][pre-infusion timeout][scale gain][checksum]
+// (the area of before had no gain)
 static const uint8_t REMOTE_MAGIC = 0x5E;
 
 // The checksum of an area of `size` bytes (its last byte): of the bytes before it
@@ -50,17 +50,18 @@ static void loadRemote(Settings &settings) {
     image[i] = EEPROM.read(SETTINGS_REMOTE_ADDRESS + i);
   }
   const bool written = image[0] == REMOTE_MAGIC && image[SETTINGS_REMOTE_SIZE - 1] == remoteChecksum(image, SETTINGS_REMOTE_SIZE);
-  // The area written by the firmware of before the pre-infusion timeout: its four values are kept
+  // The area written by the firmware of before the gain of the scale: its five values are kept
   const bool writtenOld = !written && image[0] == REMOTE_MAGIC &&
                           image[SETTINGS_REMOTE_OLD_SIZE - 1] == remoteChecksum(image, SETTINGS_REMOTE_OLD_SIZE);
-  const bool four = written || writtenOld;
+  const bool five = written || writtenOld;
 
-  settings.tempOffset = within(four ? image[1] : -1, 0, TEMPERATURE_OFFSET_MAX, TEMPERATURE_OFFSET);
-  settings.standbyMinutes = within(four ? image[2] : -1, 0, STANDBY_MINUTES_MAX, STANDBY_MINUTES);
-  settings.steamTimeoutMinutes = within(four ? image[3] : -1, 0, STEAM_TIMEOUT_MINUTES_MAX, STEAM_TIMEOUT_MINUTES);
-  settings.preinfusionPump = within(four ? image[4] : -1, PREINFUSION_PUMP_MIN, PUMP_LEVEL_FULL, 0);
-  settings.preinfusionTimeout = within(written ? image[5] : -1, PREINFUSION_TIMEOUT_MIN_SECONDS,
+  settings.tempOffset = within(five ? image[1] : -1, 0, TEMPERATURE_OFFSET_MAX, TEMPERATURE_OFFSET);
+  settings.standbyMinutes = within(five ? image[2] : -1, 0, STANDBY_MINUTES_MAX, STANDBY_MINUTES);
+  settings.steamTimeoutMinutes = within(five ? image[3] : -1, 0, STEAM_TIMEOUT_MINUTES_MAX, STEAM_TIMEOUT_MINUTES);
+  settings.preinfusionPump = within(five ? image[4] : -1, PREINFUSION_PUMP_MIN, PUMP_LEVEL_FULL, 0);
+  settings.preinfusionTimeout = within(five ? image[5] : -1, PREINFUSION_TIMEOUT_MIN_SECONDS,
                                        PREINFUSION_TIMEOUT_MAX_SECONDS, profilePreinfusionTimeoutSeconds());
+  settings.scaleStopGain = within(written ? image[6] : -1, 0, SCALE_STOP_GAIN_MAX_TENTHS, SCALE_STOP_GAIN_TENTHS);
 }
 
 // Reads the settings. A blank or unknown EEPROM gives the defaults (and writes them); a stored value out of its
@@ -144,7 +145,7 @@ void SettingsStore::save(const Settings &settings) const {
 void SettingsStore::saveRemote(const Settings &settings) const {
   uint8_t image[SETTINGS_REMOTE_SIZE] = {
     REMOTE_MAGIC, (uint8_t)settings.tempOffset, (uint8_t)settings.standbyMinutes, (uint8_t)settings.steamTimeoutMinutes,
-    (uint8_t)settings.preinfusionPump, (uint8_t)settings.preinfusionTimeout, 0
+    (uint8_t)settings.preinfusionPump, (uint8_t)settings.preinfusionTimeout, (uint8_t)settings.scaleStopGain, 0
   };
   image[SETTINGS_REMOTE_SIZE - 1] = remoteChecksum(image, SETTINGS_REMOTE_SIZE);
   flashWrite(SETTINGS_REMOTE_ADDRESS, image, SETTINGS_REMOTE_SIZE);

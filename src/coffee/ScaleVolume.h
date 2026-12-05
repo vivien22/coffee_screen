@@ -36,6 +36,9 @@ class ScaleVolume : public Volume {
     void update(uint32_t now, bool pressurePhase) override;
     void end() override { flow_.end(); }
 
+    // How fast the delay of the stop is learned (a setting of the phone)
+    void setLearningGain(float gain) { stopDelay_.setGain(gain); }
+
     // The weight when the extraction started
     float tareGrams() const { return tareG_; }
 

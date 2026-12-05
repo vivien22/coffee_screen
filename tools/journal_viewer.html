@@ -454,7 +454,8 @@ const SETTING_TEXT = {
   offset: ["Temperature offset", "°C", "How much the probe reads above the water at the grouphead"],
   loss: ["Loss", "ml", "Water that does not end in the cup, also corrected by CAL"],
   standby: ["Standby after", "min", "0 = never"],
-  steamtimeout: ["Steaming mode left after", "min", "0 = never"]
+  steamtimeout: ["Steaming mode left after", "min", "0 = never"],
+  scalegain: ["Learning speed of the stop with the scale", "", "Share of each error corrected at the next extraction; 0 = no more learning"]
 };
 const SETTING = /^SET (\w+) ([\d.]+) ([\d.]+) ([\d.]+) ([\d.]+) ([\d.]+)\s*$/;
 function parseSettings(text) {

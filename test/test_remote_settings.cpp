@@ -27,6 +27,7 @@ int main() {
   CHECK(has("SET prepump 0 0 100 0 25"));
   CHECK(has("SET flowlimit 0.0 0.0 8.0 0.0 0.5"));
   CHECK(has("SET pretimeout 30 5 120 30 0"));
+  CHECK(has("SET scalegain 0.5 0.0 1.0 0.5 0.0"));
   CHECK(s.preinfusionTimeout == profilePreinfusionTimeoutSeconds());
 
   // changes
@@ -60,12 +61,15 @@ int main() {
   printRemoteSetting(s, "loss");
   CHECK(Serial.out == "OK loss 50.0\n");
 
+  CHECK(setRemoteSetting(s, "scalegain", "0.7") == REMOTE_OK && s.scaleStopGain == 7);
+  CHECK(setRemoteSetting(s, "scalegain", "1.1") == REMOTE_OUT_OF_RANGE && s.scaleStopGain == 7);
+
   // stored and read back; the four of the phone have their own write, after the journal and the curves
   store.save(s);
   store.saveRemote(s);
   const Settings back = store.load();
   CHECK(back.temperature == 95 && back.tempOffset == 7 && back.preinfusionPump == 60);
-  CHECK(back.standbyMinutes == 0 && back.steamTimeoutMinutes == 12 && back.preinfusionTimeout == 45);
+  CHECK(back.standbyMinutes == 0 && back.steamTimeoutMinutes == 12 && back.preinfusionTimeout == 45 && back.scaleStopGain == 7);
   CHECK(SETTINGS_REMOTE_ADDRESS >= 8085 && SETTINGS_REMOTE_ADDRESS + SETTINGS_REMOTE_SIZE <= 8110);   // the boot log is at 8110
   const unsigned long ops = EEPROM.blockOps;
   store.saveRemote(back);
@@ -81,18 +85,18 @@ int main() {
   EEPROM.mem[SETTINGS_REMOTE_ADDRESS + 1] ^= 1;
   CHECK(store.load().tempOffset == TEMPERATURE_OFFSET);
 
-  // the area of the firmware of before the pre-infusion timeout (6 bytes: four values and their checksum): the four are kept, the timeout is the
-  // default
+  // the area of the firmware of before the gain of the scale (7 bytes: five values and their checksum): the five are kept, the gain is
+  // the default
   {
-    uint8_t old[6] = {0x5E, 7, 0, 12, 60, 0};
+    uint8_t old[7] = {0x5E, 7, 0, 12, 60, 45, 0};
     uint8_t sum = 0;
-    for (int i = 0; i < 5; i++) sum = (uint8_t)(sum + old[i]);
-    old[5] = (uint8_t)~sum;
-    memcpy(EEPROM.mem + SETTINGS_REMOTE_ADDRESS, old, 6);
-    EEPROM.mem[SETTINGS_REMOTE_ADDRESS + 6] = 0xFF;   // the byte after it, blank
+    for (int i = 0; i < 6; i++) sum = (uint8_t)(sum + old[i]);
+    old[6] = (uint8_t)~sum;
+    memcpy(EEPROM.mem + SETTINGS_REMOTE_ADDRESS, old, 7);
+    EEPROM.mem[SETTINGS_REMOTE_ADDRESS + 7] = 0xFF;   // the byte after it, blank
     const Settings o = store.load();
     CHECK(o.tempOffset == 7 && o.standbyMinutes == 0 && o.steamTimeoutMinutes == 12 && o.preinfusionPump == 60);
-    CHECK(o.preinfusionTimeout == profilePreinfusionTimeoutSeconds());
+    CHECK(o.preinfusionTimeout == 45 && o.scaleStopGain == SCALE_STOP_GAIN_TENTHS);
   }
 
   // the level of the pre-infusion reaches the profile; 0 leaves the one of the profile
