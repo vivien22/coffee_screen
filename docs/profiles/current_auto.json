@@ -17,7 +17,7 @@
         "duration": 0,
         "adaptive": false
       },
-      "pump": 80,
+      "pump": 100,
       "targets": [
         {
           "type": "pumped",

@@ -762,8 +762,8 @@ the vibration pump (Olab Silent Green K09541, 38 W) by phase angle, 0 to 100 %. 
 - **The labels are confusing:** the wire first taken for the RX of the module is its TX (= SDA). A module without its 5 V pulls its
   lines to 0.
 - **In the firmware** (`src/drivers/PumpDimmer.{h,cpp}`, called by `CoffeeMachine` on every pass, one bus transaction per pass at most):
-  the extraction switches the SSR and gives a level (`ExtractionController::pumpLevel()`: 0 when the pump is off, 80 % in the
-  pre-infusion (the level of the phase in the profile, `docs/profiles/current_auto.json`), 100 % when it runs otherwise, the level of the flow limit in RUNNING); the driver writes it
+  the extraction switches the SSR and gives a level (`ExtractionController::pumpLevel()`: 0 when the pump is off, the level of the
+  phase in the profile (`docs/profiles/current_auto.json`: 100 % in the pre-infusion and the extraction), 100 % when it runs otherwise, the level of the flow limit in RUNNING); the driver writes it
   (register 0x10) whenever it differs from the one confirmed, and reads it back 150 ms later. Every second it reads the frequency and
   the level in turn: a module that lost its level (it restarted) gets it again, a module that answers 0 Hz (the mains came after its
   5 V) is reset (register 0x01 = 1, at most every 10 s, nothing sent for 3 s after). A failed operation is tried again 100 ms later.

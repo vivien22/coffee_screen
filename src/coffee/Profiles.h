@@ -7,7 +7,7 @@
 // docs/profiles/current_auto.json
 static const ShotProfile PROFILE_CURRENT_AUTO = {
   "Ascaso AUTO (firmware actuel)", 3, {
-    { "Pre-infusion", PROFILE_KIND_PREINFUSION, 1, 30, { PROFILE_PUMP_LEVEL, 80, 0.0f }, 1, { { PROFILE_TARGET_PUMPED, PROFILE_OP_GTE, 10.0f }, { 0, 0, 0.0f }, { 0, 0, 0.0f } } },
+    { "Pre-infusion", PROFILE_KIND_PREINFUSION, 1, 30, { PROFILE_PUMP_LEVEL, 100, 0.0f }, 1, { { PROFILE_TARGET_PUMPED, PROFILE_OP_GTE, 10.0f }, { 0, 0, 0.0f }, { 0, 0, 0.0f } } },
     { "Attente (trempage)", PROFILE_KIND_PREINFUSION, 1, 5, { PROFILE_PUMP_LEVEL, 0, 0.0f }, 0, { { 0, 0, 0.0f }, { 0, 0, 0.0f }, { 0, 0, 0.0f } } },
     { "Extraction", PROFILE_KIND_BREW, 1, 0, { PROFILE_PUMP_LEVEL, 100, 0.0f }, 1, { { PROFILE_TARGET_VOLUMETRIC, PROFILE_OP_GTE, 40.0f }, { 0, 0, 0.0f }, { 0, 0, 0.0f } } },
     { 0, PROFILE_KIND_BREW, 0, 0, { PROFILE_PUMP_LEVEL, 0, 0.0f }, 0, { { 0, 0, 0.0f }, { 0, 0, 0.0f }, { 0, 0, 0.0f } } }
