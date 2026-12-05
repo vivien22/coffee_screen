@@ -500,6 +500,19 @@ static void remoteSettings(){
   Serial.out.clear(); Serial.in="s\n"; step(m,20); CHECK(Serial.out.find("SET temp 95 ")!=std::string::npos);
   memset(EEPROM.mem,0xFF,sizeof(EEPROM.mem));
 }
+// The causes of the starts are kept, the last first, and printed after the line of p
+extern unsigned char resetCause;
+static void bootLog(){
+  memset(EEPROM.mem,0,sizeof(EEPROM.mem)); probeAt(90);   // an area never written
+  resetCause=1; { CoffeeMachine m; t=1000; m.begin(); }
+  resetCause=3; CoffeeMachine m; t=1000; m.begin();
+  Serial.out.clear(); Serial.in="p"; step(m,20);
+  CHECK(Serial.out.find("PERF ")==0 && Serial.out.find("\nBOOT watchdog, power-on\n")!=std::string::npos);
+  for(int i=0;i<10;i++){ resetCause=2; CoffeeMachine m2; m2.begin(); }   // only the last 8 are kept
+  Serial.out.clear(); Serial.in="p"; step(m,20);
+  CHECK(Serial.out.find("watchdog")==std::string::npos && Serial.out.find("low voltage")!=std::string::npos);
+  resetCause=1; memset(EEPROM.mem,0xFF,sizeof(EEPROM.mem));
+}
 static void coldBoiler(){
   for(double probe: {30.0, 60.0, 74.0, 76.0, 93.0}){
     memset(EEPROM.mem,0xFF,64); SettingsStore st; st.load(); SAVE(st,preinfusion,0); SAVE(st,preinfusionWait,0);
@@ -809,4 +822,4 @@ static void stopDelay(){
   { CoffeeMachine m2; t+=1000; m2.begin(); CHECK(m2.extraction_.stopDelaySeconds()==learned); }   // saved, given back at the start
   printf("stop delay: ok\n");
 }
-int main(){ selectButton(); SPI.hook=answer; probeAt(93.0); scenario(); water(); autoSave(); noWater(); temperatureError(); startup(); manualMode(); calibration(); startButton(); journal(); coldBoiler(); remoteSettings(); steaming(); steamTimeout(); steamSwitch(); flashOutsideExtraction(); stopDelay(); standby(); printf(fails?"%d FAIL\n":"ALL OK\n",fails); return fails!=0; }
+int main(){ selectButton(); SPI.hook=answer; probeAt(93.0); scenario(); water(); autoSave(); noWater(); temperatureError(); startup(); manualMode(); calibration(); startButton(); journal(); coldBoiler(); remoteSettings(); bootLog(); steaming(); steamTimeout(); steamSwitch(); flashOutsideExtraction(); stopDelay(); standby(); printf(fails?"%d FAIL\n":"ALL OK\n",fails); return fails!=0; }

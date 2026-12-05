@@ -4,6 +4,8 @@
 #include "../Config.h"
 #include "../Debug.h"
 #include "../settings/RemoteSettings.h"
+#include "../settings/BootLog.h"
+#include "../platform/Platform.h"
 #include <string.h>
 
 // screen_ is set up by begin(): its members are not given a value by the constructor
@@ -26,6 +28,8 @@ void CoffeeMachine::begin() {
   heater_.begin();
   extraction_.begin();
   dimmer_.begin();   // the level 0 is sent on the first passes (the SSR is already off)
+
+  bootLogRecord(platformResetCause());   // why the board restarted (command p), before anything draws much current
 
   const Settings settings = store_.load();
 
@@ -98,6 +102,9 @@ void CoffeeMachine::update() {
   if (dimmer_.silent() && extraction_.pumpLevel() > 0) {
     stopCooldown();
     extraction_.pumpFault();   // the dimmer hung: the pump stops, the extraction ends in error (END_DIMMER)
+  }
+  if (console_.perfAsked()) {
+    bootLogPrint();   // after the line of the performance trace
   }
   if (console_.dimmerAsked()) {
     dimmer_.printStatus(now);   // the command d of the serial console

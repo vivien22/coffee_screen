@@ -1,0 +1,18 @@
+/*
+  BootLog: why the board restarted, for the last BOOT_LOG_COUNT starts, kept in the EEPROM (a restart cannot be looked at while it
+  happens: powered by a phone, or by nothing at all a moment later). One block operation at each start. The serial command p prints
+  them, the last one first, e.g. "BOOT watchdog, power-on, power-on". Added 2026-12-05 for restarts of the board powered by a phone.
+*/
+
+#pragma once
+#include <Arduino.h>
+
+// After the settings of the phone (SETTINGS_REMOTE_ADDRESS): [signature][codes, the last first]; journal_clear leaves it alone
+static const int BOOT_LOG_ADDRESS = 8110;
+static const uint8_t BOOT_LOG_COUNT = 8;
+
+// Keeps the cause of this start (a code of platformResetCause(), platform/Platform.h). Call it once, at start-up.
+void bootLogRecord(uint8_t cause);
+
+// Prints the line "BOOT <cause>, <cause>..."
+void bootLogPrint();

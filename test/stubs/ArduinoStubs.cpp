@@ -88,3 +88,5 @@ EEPROMClass EEPROM;
 // the watchdog of the board (platform/Platform.h): nothing to feed on the host, the calls are counted
 unsigned long watchdogKicks = 0;
 void platformWatchdogKick() { watchdogKicks++; }
+unsigned char resetCause = 1;   // what the board says about its start (platform/Platform.h)
+unsigned char platformResetCause() { return resetCause; }

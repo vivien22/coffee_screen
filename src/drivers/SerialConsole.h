@@ -6,7 +6,7 @@
         one line per extraction, the last one first, then one "CURVE" line per extraction that has its flow curve, "END")
 
     p   prints one line of the performance trace (drivers/Perf.h): the longest pass of the loop, the longest drawing and the data flash
-        block operations since the last p, e.g. "PERF loop max 12.3 ms | screen max 9.8 ms | flash 3 ops max 45.1 ms", then starts it again
+        block operations since the last p, then a line "BOOT ..." with the causes of the last starts (settings/BootLog.h), e.g. "PERF loop max 12.3 ms | screen max 9.8 ms | flash 3 ops max 45.1 ms", then starts it again
 
     d   prints one line of the state of the pump dimmer (drivers/PumpDimmer.h), e.g. "DIMMER I2C ready 1 | 50 Hz 420 ms ago | level
         100 % asked 100 % | last answer 120 ms ago | operations 5310 lost 0 | bus recoveries 0 | resets 0 | silences 0"; the console
@@ -34,6 +34,9 @@ class SerialConsole {
     // True once after the letter d was received
     bool dimmerAsked() { const bool asked = dimmerAsked_; dimmerAsked_ = false; return asked; }
 
+    // True once after the letter p was received (the machine adds its line about the restarts, settings/BootLog.h)
+    bool perfAsked() { const bool asked = perfAsked_; perfAsked_ = false; return asked; }
+
     // The rest of a line that started with s, once its newline came ("" or " temp 93"), else 0. Given once.
     const char *takeSettingsLine() {
       if (!lineReady_) return 0;
@@ -47,6 +50,7 @@ class SerialConsole {
 
   private:
     bool dimmerAsked_ = false;
+    bool perfAsked_ = false;
 
     char line_[32];
     uint8_t length_ = 0;

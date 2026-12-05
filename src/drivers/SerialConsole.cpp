@@ -120,6 +120,7 @@ void SerialConsole::update(const Journal &journal, bool idle) {
     } else if (command == 'p' || command == 'P') {
       char line[100];
       perfTakeLine(line, sizeof(line));   // the maxima start again from here
+      perfAsked_ = true;
       Serial.println((const char *)line);
     } else if (command == 'd' || command == 'D') {
       dimmerAsked_ = true;

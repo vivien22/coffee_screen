@@ -13,6 +13,12 @@ void platformWatchdogPrepare();
 void platformWatchdogStart();
 void platformWatchdogKick();
 
+// ---------- Why the board restarted ----------
+enum ResetCause : uint8_t { RESET_POWER_ON = 1, RESET_LOW_VOLTAGE, RESET_WATCHDOG, RESET_SOFTWARE, RESET_OTHER };
+
+// The cause of this start, from the reset status flags of the microcontroller, which are cleared: call it once, at start-up.
+uint8_t platformResetCause();
+
 // ---------- Pulses of the flow sensors ----------
 // platformPulsesBegin() sets the inputs PIN_FLOW_IN and PIN_FLOW_OUT (only with FLOW_OUT_SENSOR) as inputs with a pull-up and enables the interrupt that
 // calls flowPulseIn() / flowPulseOut() on each falling edge. The two functions are defined by FlowSensor.cpp and called

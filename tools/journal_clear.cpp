@@ -1,5 +1,5 @@
 // journal_clear: erases the journal of the last extractions and their flow curves (EEPROM addresses 24 to 8099) and nothing else: the
-// settings (addresses 0 to 23, and those of the phone from SETTINGS_REMOTE_ADDRESS) are not touched. Flash it with: pio run -e journal_clear -t upload, then flash the machine again:
+// settings (addresses 0 to 23, and those of the phone from SETTINGS_REMOTE_ADDRESS) and the log of the restarts are not touched. Flash it with: pio run -e journal_clear -t upload, then flash the machine again:
 // pio run -t upload. Needed once when the layout of the journal or of the curves changes (the old ones would be misread).
 #include <Arduino.h>
 #include <EEPROM.h>
