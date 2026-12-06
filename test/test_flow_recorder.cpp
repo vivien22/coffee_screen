@@ -19,7 +19,7 @@ static void weight() {
   r.appendExtras(true, false);
   const int8_t *w = (const int8_t *)(r.samples() + 2 * r.count());
   CHECK(r.count() == 6 && w[0] == 0 && w[1] == 27 && w[2] == 0 && w[3] == -12 && w[4] == -127 && w[5] == -127);
-  CHECK(curveWeightCount(120) == 120 && curveWeightCount(150) == 60 && curveWeightCount(CURVE_SAMPLES) == 0);
+  CHECK(curveWeightCount(120) == 120 && curveWeightCount(CURVE_SAMPLES) == CURVE_SAMPLES);   // every sample (2026-12-06)
 }
 
 // The pressure (2026-12-06): one byte per sample, tenths of bar at its end, appended after the In / Out samples, before the weight
@@ -38,12 +38,16 @@ static void pressure() {
   CHECK(r.count() == 5 && p[0] == 0 && p[1] == 93 && p[2] == 0 && p[3] == 255 && p[4] == 0);
   const int8_t *w = (const int8_t *)(p + curvePressureCount(5));
   CHECK(w[0] == 10 && w[1] == 20 && w[2] == 0);
-  // the room of the slot: pressure and weight of every sample up to 90 samples (45 s), then fewer weights, then fewer pressures
-  CHECK(curvePressureCount(90) == 90 && curveWeightCount(90, true) == 90);
-  CHECK(curvePressureCount(100) == 100 && curveWeightCount(100, true) == 60);
-  CHECK(curvePressureCount(150) == 60 && curveWeightCount(150, true) == 0);
-  CHECK(curvePressureCount(CURVE_SAMPLES) == 0 && curvePressureCount(50, false) == 0);
-  CHECK(curveWeightCount(150, false) == 60);   // without the pressure: as before
+  // the records of variable length (2026-12-06) keep the pressure and the weight of every sample, up to the last one
+  CHECK(curvePressureCount(CURVE_SAMPLES) == CURVE_SAMPLES && curvePressureCount(50, false) == 0);
+  FlowRecorder full;
+  full.begin(0);
+  for (int i = 1; i <= CURVE_SAMPLES + 5; i++) { g = (float)i; bar = 9.0f; full.update(i * CURVE_SAMPLE_MS, i * 0.5f, 0.0f, &g, &bar); }
+  full.stop();
+  full.appendExtras(true, true);
+  const uint8_t *fp = full.samples() + 2 * CURVE_SAMPLES;
+  CHECK(full.count() == CURVE_SAMPLES && fp[0] == 90 && fp[CURVE_SAMPLES - 1] == 90);
+  CHECK(fp[CURVE_SAMPLES] == 10 && fp[2 * CURVE_SAMPLES - 1] == 10);   // the weight: +1 g each sample, to the last
 }
 
 int main() {

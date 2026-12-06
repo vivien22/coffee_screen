@@ -53,7 +53,7 @@ void SerialConsole::printCurve(uint8_t sequence, uint16_t count, const uint8_t *
   }
   if (weighed) {   // the change of the weight during each sample, in tenths of g
     out.add(" | weight ");
-    for (uint16_t i = 0; i < curveWeightCount(count, pressure); i++) {
+    for (uint16_t i = 0; i < curveWeightCount(count); i++) {
       snprintf(piece, sizeof(piece), "%s%d", i > 0 ? "," : "", (int)(int8_t)samples[2 * count + pressures + i]);
       out.add(piece);
     }
@@ -81,13 +81,15 @@ static void printJournal(const Journal &journal) {
     consolePrintln("(no extraction in the journal)");
   }
 
-  // The curves of the last extractions (the flow In and Out), the last one first: the journal keeps the curve of the last CURVE_COUNT
+  // The curves of the last extractions (the flow In and Out...), the last one first: the chain keeps as many as fit (short ones take
+  // less room). Each one comes with its own flags (weighed, pressure), stored in its record.
   uint8_t samples[CURVE_BYTES];
   uint16_t samplesCount;
-  for (uint8_t age = 0; age < JOURNAL_COUNT && age < CURVE_COUNT; age++) {
+  for (uint8_t age = 0; age < JOURNAL_COUNT; age++) {
     platformTrace(TRACE_JOURNAL_READ);
-    if (journal.read(age, entry) && journal.readCurve(entry.sequence, samples, samplesCount, entry.weighed, entry.pressure)) {
-      SerialConsole::printCurve(entry.sequence, samplesCount, samples, entry.weighed, entry.pressure);
+    bool weighed = false, pressure = false;
+    if (journal.read(age, entry) && journal.readCurve(entry.sequence, samples, samplesCount, &weighed, &pressure)) {
+      SerialConsole::printCurve(entry.sequence, samplesCount, samples, weighed, pressure);
     }
   }
 

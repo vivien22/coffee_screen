@@ -32,7 +32,7 @@ void FlowRecorder::appendExtras(bool weighed, bool pressure) {
     samples_[2 * count_ + i] = pressures_[i];
   }
   if (weighed) {
-    for (uint16_t i = 0; i < curveWeightCount(count_, pressure); i++) {
+    for (uint16_t i = 0; i < curveWeightCount(count_); i++) {
       samples_[2 * count_ + pressures + i] = (uint8_t)weights_[i];
     }
   }
@@ -48,17 +48,15 @@ void FlowRecorder::update(uint32_t now, float inMl, float outMl, const float *we
     samples_[2 * count_] = takeDelta(inMl, lastIn_);
     samples_[2 * count_ + 1] = takeDelta(outMl, lastOut_);
     // The weight goes up and down. A jump larger than a byte holds (the cup moved) is spread over the next samples.
-    if (count_ < CURVE_WEIGHT_SAMPLES) {
-      int32_t delta = 0;
-      if (weightG) {
-        delta = (int32_t)(*weightG * 10.0f + (*weightG < 0 ? -0.5f : 0.5f)) - lastWeight_;
-        delta = constrain(delta, (int32_t)-127, (int32_t)127);
-        lastWeight_ += delta;
-      }
-      weights_[count_] = (int8_t)delta;
-      // The pressure at the end of the sample, tenths of bar (0 .. 25.5: the safety stops at 11)
-      pressures_[count_] = bar ? (uint8_t)constrain(*bar * 10.0f + 0.5f, 0.0f, 255.0f) : 0;
+    int32_t delta = 0;
+    if (weightG) {
+      delta = (int32_t)(*weightG * 10.0f + (*weightG < 0 ? -0.5f : 0.5f)) - lastWeight_;
+      delta = constrain(delta, (int32_t)-127, (int32_t)127);
+      lastWeight_ += delta;
     }
+    weights_[count_] = (int8_t)delta;
+    // The pressure at the end of the sample, tenths of bar (0 .. 25.5: the safety stops at 11)
+    pressures_[count_] = bar ? (uint8_t)constrain(*bar * 10.0f + 0.5f, 0.0f, 255.0f) : 0;
     count_++;
     nextAt_ += CURVE_SAMPLE_MS;
   }

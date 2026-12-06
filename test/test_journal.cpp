@@ -1,6 +1,8 @@
 // The journal of the last extractions (Journal.cpp): a ring of JOURNAL_COUNT (50) entries of 16 bytes in the EEPROM, the last one first.
 #include <cstdio>
 #include <cstring>
+#include <cstdlib>
+#include <vector>
 #include "EEPROM.h"
 #include "src/settings/Journal.h"
 #include "TestSupport.h"
@@ -61,106 +63,168 @@ int main() {
   EEPROM.blockOps = 0; j.setLastCal(30); CHECK(EEPROM.blockOps == 1 && j.read(0, e) && e.cal == 30);   // the weight of CAL: one byte, one operation
   j.setLastCal(30); CHECK(EEPROM.blockOps == 1);                                                      // the same weight: nothing written
 
-  // ---- The curves: the flow In and Out of the last CURVE_COUNT extractions, one slot each (sequence % CURVE_COUNT) after the entries
+  // ---- The curves: a chain of records of variable length after the entries (Journal.h), as many as fit, every sample of everything
   memset(EEPROM.mem, 0xFF, sizeof(EEPROM.mem));
-  uint8_t samples[CURVE_BYTES], back[CURVE_BYTES]; uint16_t n;
-  CHECK(!j.readCurve(0, back, n) && !j.readCurve(7, back, n) && !j.readCurve(255, back, n));   // a blank EEPROM: none
+  static uint8_t samples[CURVE_BYTES], back[CURVE_BYTES]; uint16_t n; bool w, p;
+  CHECK(!j.readCurve(0, back, n) && !j.readCurve(7, back, n) && !j.readCurve(255, back, n) && j.curveCount() == 0);   // blank: none
   CHECK(CURVE_ADDRESS == 24 + 1 + JOURNAL_COUNT * (int)sizeof(JournalEntry));                  // right after the entries
-  CHECK(CURVE_ADDRESS == 825 && CURVE_COUNT == 20 && CURVE_SLOT_SIZE == 363);                  // the map of Journal.h
-  CHECK(CURVE_ADDRESS + CURVE_COUNT * CURVE_SLOT_SIZE <= 8192);                                // inside the 8 KB of the R4
-  auto fill = [&](uint8_t seed, uint16_t count) { for (uint16_t i = 0; i < 2 * count; i++) samples[i] = (uint8_t)(seed + i); };
-  auto blocksOf = [&](uint8_t sequence, uint16_t count) {   // the blocks of 1 KB that the slot of that curve touches
-    const int address = CURVE_ADDRESS + (sequence % CURVE_COUNT) * CURVE_SLOT_SIZE, end = address + CURVE_HEADER_SIZE + 2 * count;
-    return (end - 1) / 1024 - address / 1024 + 1; };
-  // one curve: nothing is written by beginCurve(), the last step says there is no more; it is read back as it was, by its sequence
-  fill(10, 84); EEPROM.blockOps = 0;
-  j.beginCurve(7, samples, 84);
+  CHECK(CURVE_ADDRESS == 825 && CURVE_AREA_END == 8100 && CURVE_HEAD_ADDRESS == 22);           // the map of Journal.h
+  CHECK(CURVE_HEADER_SIZE == 6 && CURVE_BYTES == 4 * CURVE_SAMPLES);
+  CHECK(curveDataBytes(60, false, true) == 180 && curveDataBytes(60, true, true) == 240 && curveDataBytes(60, false, false) == 120);
+  auto fill = [&](uint8_t seed, uint16_t bytes) { for (uint16_t i = 0; i < bytes; i++) samples[i] = (uint8_t)(seed + i * 13); };
+  auto head = [&]() { return EEPROM.mem[CURVE_HEAD_ADDRESS] | (EEPROM.mem[CURVE_HEAD_ADDRESS + 1] << 8); };
+
+  // one curve: nothing is written by beginCurve(); it goes at the start of the area; the head moves at the last step only
+  fill(10, curveDataBytes(60, false, true)); EEPROM.blockOps = 0;
+  j.beginCurve(7, samples, 60, false, true);
   CHECK(j.curvePending() && !j.readCurve(7, back, n) && EEPROM.blockOps == 0);
   int steps = 0;
-  while (j.stepCurve()) steps++;
-  CHECK(!j.curvePending() && steps + 1 == blocksOf(7, 84) && EEPROM.blockOps == blocksOf(7, 84));   // one block operation per step
-  CHECK(j.readCurve(7, back, n) && n == 84 && memcmp(back, samples, 2 * 84) == 0);
-  CHECK(!j.readCurve(8, back, n) && !j.readCurve(27, back, n) && !j.readCurve(6, back, n));         // other sequences: not there (27 has the same slot)
+  while (j.stepCurve()) { steps++; CHECK(head() == 0xFFFF); }
+  CHECK(!j.curvePending() && steps == 0 && EEPROM.blockOps == 1);   // 825..1010 and the head: all in block 0, one operation
+  CHECK(head() == CURVE_ADDRESS);
+  w = true; p = false;
+  CHECK(j.readCurve(7, back, n, &w, &p) && n == 60 && !w && p && memcmp(back, samples, curveDataBytes(60, false, true)) == 0);
+  CHECK(!j.readCurve(8, back, n) && !j.readCurve(6, back, n) && j.curveCount() == 1);
   CHECK(!j.stepCurve());                                                                            // nothing pending: nothing done
-  // every slot, with the longest curve: at most two block operations, exactly the blocks it touches, and the header block comes last
-  for (int sequence = 0; sequence < CURVE_COUNT; sequence++) {
-    fill((uint8_t)(sequence * 3), CURVE_SAMPLES);
-    EEPROM.blockOps = 0; j.beginCurve((uint8_t)sequence, samples, CURVE_SAMPLES);
-    const int address = CURVE_ADDRESS + sequence * CURVE_SLOT_SIZE;
-    int ops = 0;
-    do {
-      const bool more = j.stepCurve(); ops++;
-      CHECK(more == j.curvePending());
-      CHECK(EEPROM.blockOps == ops);
-      if (more) CHECK(!j.readCurve((uint8_t)sequence, back, n) && EEPROM.mem[address] == 0xFF);      // the header is not written yet: no curve
-    } while (j.curvePending());
-    CHECK(ops <= 2 && ops == blocksOf((uint8_t)sequence, CURVE_SAMPLES));
-    CHECK(j.readCurve((uint8_t)sequence, back, n) && n == CURVE_SAMPLES && memcmp(back, samples, CURVE_BYTES) == 0);
-  }
-  // the same curve again: nothing changes, nothing is written
-  EEPROM.blockOps = 0; j.beginCurve(5, samples, CURVE_SAMPLES); fill(15, CURVE_SAMPLES); j.beginCurve(5, samples, CURVE_SAMPLES); j.flushCurve();
-  CHECK(EEPROM.blockOps == 0 && j.readCurve(5, back, n));
-  // a shorter curve in the same slot (an older curve with the same slot number, 20 extractions before): replaced, with the new header
-  fill(77, 40); j.beginCurve(25, samples, 40); j.flushCurve();
-  CHECK(j.readCurve(25, back, n) && n == 40 && back[0] == 77 && !j.readCurve(5, back, n));
-  // more of them than the ring holds: only the last CURVE_COUNT remain
-  for (int i = 0; i < 40; i++) { fill((uint8_t)i, CURVE_SAMPLES); j.beginCurve((uint8_t)(100 + i), samples, CURVE_SAMPLES); j.flushCurve(); }
-  for (int age = 0; age < CURVE_COUNT; age++) {
-    CHECK(j.readCurve((uint8_t)(139 - age), back, n) && n == CURVE_SAMPLES && back[0] == (uint8_t)(39 - age) && back[CURVE_BYTES - 1] == (uint8_t)(39 - age + CURVE_BYTES - 1));
-  }
-  CHECK(!j.readCurve(119, back, n) && !j.readCurve(99, back, n));
-  // a power cut in the middle of a curve whose slot has two blocks (the second one is written first): the old curve of the slot is not
-  // valid any more, the new one is not there, the others stay
-  fill(200, CURVE_SAMPLES); j.beginCurve(140, samples, CURVE_SAMPLES);                            // slot 0: the same as 120
-  CHECK(j.stepCurve());                                                                          // the second block only
-  CHECK(!j.readCurve(140, back, n) && !j.readCurve(120, back, n) && j.readCurve(139, back, n) && j.readCurve(121, back, n));
-  j.flushCurve();
-  CHECK(j.readCurve(140, back, n) && n == CURVE_SAMPLES && back[0] == 200);
-  // damaged curves are not shown: a wrong sample, a wrong checksum, another sequence number, a count that is too large or zero
-  fill(1, 50); j.beginCurve(3, samples, 50); j.flushCurve();
-  const int a3 = CURVE_ADDRESS + 3 * CURVE_SLOT_SIZE;
-  CHECK(j.readCurve(3, back, n));
-  EEPROM.mem[a3 + 3 + 10] ^= 1; CHECK(!j.readCurve(3, back, n)); EEPROM.mem[a3 + 3 + 10] ^= 1; CHECK(j.readCurve(3, back, n));      // a sample
-  EEPROM.mem[a3 + 2] ^= 0x10; CHECK(!j.readCurve(3, back, n)); EEPROM.mem[a3 + 2] ^= 0x10; CHECK(j.readCurve(3, back, n));            // the checksum
-  EEPROM.mem[a3 + 1] = CURVE_SAMPLES + 1; CHECK(!j.readCurve(3, back, n)); EEPROM.mem[a3 + 1] = 0; CHECK(!j.readCurve(3, back, n)); EEPROM.mem[a3 + 1] = 50; CHECK(j.readCurve(3, back, n));   // the count
-  EEPROM.mem[a3] = 23; CHECK(!j.readCurve(3, back, n) && !j.readCurve(23, back, n)); EEPROM.mem[a3] = 3; CHECK(j.readCurve(3, back, n));   // another sequence (23 is the same slot, with the checksum of 3)
-  // the layout of an older version (a next slot byte, slots of 362 bytes) or any other data: not a curve
-  for (int i = CURVE_ADDRESS; i < 8192; i++) EEPROM.mem[i] = (uint8_t)(i * 7 + 3);
-  { int shown = 0; for (int sequence = 0; sequence < 256; sequence++) shown += j.readCurve((uint8_t)sequence, back, n); CHECK(shown <= 1); }   // (1 in 256 can pass by chance)
-  memset(EEPROM.mem + CURVE_ADDRESS, 0, 8192 - CURVE_ADDRESS);
-  { int shown = 0; for (int sequence = 0; sequence < 256; sequence++) shown += j.readCurve((uint8_t)sequence, back, n); CHECK(shown == 0); }
-  // nothing to write (no sample), too many samples: no crash, nothing pending
-  // a weighed curve: the weight bytes after the samples are written, checked and read with them
-  for (int weightedCount : {40, 150}) {
-    const uint16_t bytes = (uint16_t)(2 * weightedCount + curveWeightCount(weightedCount));
-    fill(33, CURVE_SAMPLES); j.beginCurve(9, samples, (uint16_t)weightedCount, true); j.flushCurve();
-    memset(back, 0, sizeof(back));
-    CHECK(j.readCurve(9, back, n, true) && n == weightedCount && memcmp(back, samples, bytes) == 0);
-    CHECK(!j.readCurve(9, back, n, false));   // the checksum covers the weight
-  }
-  // a curve with the pressure (and the weight after it): written, checked and read with them, also when the room runs out
-  for (int pressureCount : {40, 100, 150, CURVE_SAMPLES}) {
-    for (bool weighed : {false, true}) {
-      const uint16_t bytes = (uint16_t)(2 * pressureCount + curvePressureCount(pressureCount) +
-                                        (weighed ? curveWeightCount(pressureCount, true) : 0));
-      CHECK(bytes <= CURVE_BYTES);
-      fill(51, CURVE_SAMPLES); j.beginCurve(9, samples, (uint16_t)pressureCount, weighed, true); j.flushCurve();
-      memset(back, 0, sizeof(back));
-      CHECK(j.readCurve(9, back, n, weighed, true) && n == pressureCount && memcmp(back, samples, bytes) == 0);
-      if (curvePressureCount(pressureCount) > 0 && !weighed) {   // (weighed: the weight read in place of the pressure has the same length)
-        CHECK(!j.readCurve(9, back, n, weighed, false));   // the checksum covers the pressure
+  // the next one right after it, whatever its length
+  fill(20, curveDataBytes(3, true, false)); j.beginCurve(8, samples, 3, true, false); j.flushCurve();
+  CHECK(head() == CURVE_ADDRESS + CURVE_HEADER_SIZE + curveDataBytes(60, false, true));
+  CHECK(j.readCurve(8, back, n, &w, &p) && n == 3 && w && !p && j.readCurve(7, back, n) && n == 60 && j.curveCount() == 2);
+  // one that crosses into block 1: that part first, then block 0 with the header and the head
+  fill(30, curveDataBytes(60, false, true)); EEPROM.blockOps = 0; j.beginCurve(9, samples, 60, false, true);
+  CHECK(j.stepCurve() && EEPROM.blockOps == 1 && !j.readCurve(9, back, n));
+  CHECK(!j.stepCurve() && EEPROM.blockOps == 2 && j.readCurve(9, back, n) && j.curveCount() == 3);
+
+  // A model of the chain: the records written (sequence, address, size), and what must be read back. Random lengths, flags, power cuts.
+  struct Rec { uint8_t sequence; int address, size; uint8_t seed; uint16_t count; bool weighed, pressure; std::vector<uint8_t> bytes; };
+  std::vector<Rec> written;   // complete ones, oldest first
+  memset(EEPROM.mem, 0xFF, sizeof(EEPROM.mem));
+  srand(3);
+  int nextAddress = CURVE_ADDRESS;
+  uint8_t sequence = 200;     // goes through 255 -> 0
+  int maxSeen = 0;
+  for (int round = 0; round < 600; round++) {
+    const uint16_t count = (rand() % 4 == 0) ? (uint16_t)(1 + rand() % CURVE_SAMPLES) : (uint16_t)(40 + rand() % 60);
+    const bool weighed = rand() % 3 == 0, pressure = rand() % 4 != 0;
+    const int size = CURVE_HEADER_SIZE + curveDataBytes(count, weighed, pressure);
+    const uint8_t seed = (uint8_t)rand();
+    fill(seed, curveDataBytes(count, weighed, pressure));
+    int address = written.empty() ? CURVE_ADDRESS : nextAddress;
+    if (address + size > CURVE_AREA_END) address = CURVE_ADDRESS;
+    EEPROM.blockOps = 0;
+    j.beginCurve(sequence, samples, count, weighed, pressure);
+    // the blocks it touches: those of the record and the one of the head, each once
+    const int first = address / 1024, last = (address + size - 1) / 1024;
+    const int blocks = (last - first + 1) + (first == 0 ? 0 : 1);
+    const bool cut = blocks > 1 && rand() % 8 == 0;   // (a record written in one operation cannot be cut)
+    if (cut) {
+      // a power cut before the end: the head has not moved, the record is not in the chain; the next one is written at the same place
+      const int before = head();
+      j.stepCurve();
+      CHECK(head() == before);
+      j.beginCurve(sequence, samples, 0);   // drops it (count 0: nothing pending)
+      CHECK(!j.curvePending());
+      // what was overwritten is no longer readable: drop it from the model the same way as a complete one would (below)
+    } else {
+      j.flushCurve();
+      CHECK(EEPROM.blockOps <= blocks && head() == address);   // (fewer when a block already holds the same bytes)
+      written.push_back({sequence, address, size, seed, count, weighed, pressure,
+                         std::vector<uint8_t>(EEPROM.mem + address, EEPROM.mem + address + size)});
+      nextAddress = address + size;
+    }
+
+    // what must be readable: from the newest back, as Journal.cpp walks (contiguous, one wrap, nothing overwritten, 256 at most)
+    std::vector<const Rec *> expected;
+    if (!written.empty()) {
+      const Rec &newest = written.back();
+      const int newestEnd = newest.address + newest.size;
+      bool wrapped = false;
+      for (int i = (int)written.size() - 1; i >= 0 && (int)expected.size() < 256; i--) {
+        const Rec &r = written[i];
+        if (!expected.empty()) {
+          const Rec &newer = *expected.back();
+          if (r.address + r.size != newer.address) {
+            if (newer.address != CURVE_ADDRESS || r.address <= newer.address || wrapped) break;
+            wrapped = true;
+          }
+          if (wrapped && r.address < newestEnd) break;
+        }
+        expected.push_back(&r);
+      }
+      // a record whose bytes were overwritten since by a cut write is damaged: its checksum fails (the model marks it below)
+    }
+    // check every sequence: found exactly when expected and intact, until a record whose header a cut write damaged (the walk may stop
+    // there: older ones may be lost, but nothing wrong is ever read)
+    int found = 0;
+    bool headersIntact = true;
+    for (const Rec *r : expected) {
+      const bool ok = j.readCurve(r->sequence, back, n, &w, &p);
+      fill(r->seed, curveDataBytes(r->count, r->weighed, r->pressure));
+      const bool intact = memcmp(EEPROM.mem + r->address, r->bytes.data(), r->size) == 0;
+      headersIntact = headersIntact && memcmp(EEPROM.mem + r->address, r->bytes.data(), CURVE_HEADER_SIZE) == 0;
+      if (headersIntact) CHECK(ok == intact); else CHECK(!ok || intact);
+      if (ok) {
+        found++;
+        CHECK(n == r->count && w == r->weighed && p == r->pressure && memcmp(back, samples, curveDataBytes(n, w, p)) == 0);
       }
     }
+    if (headersIntact) CHECK(j.curveCount() == found);
+    if (found > maxSeen) maxSeen = found;
+    // a sequence that is not in the chain any more is not found (the one just before the oldest expected)
+    if (!expected.empty() && written.size() > expected.size()) {
+      const uint8_t gone = (uint8_t)(expected.back()->sequence - 1);
+      bool inChain = false;
+      for (const Rec *r : expected) inChain |= r->sequence == gone;
+      if (!inChain) CHECK(!j.readCurve(gone, back, n));
+    }
+    sequence++;
   }
+  CHECK(maxSeen >= 30);   // the room of 7275 bytes holds many curves of 20..50 s
+  printf("  curves held at most: %d\n", maxSeen);
+
+  // capacity, 30 s (60 samples): In / Out + pressure 186 bytes -> 39 curves; weighed too 246 bytes -> 29
+  for (int kind = 0; kind < 2; kind++) {
+    memset(EEPROM.mem, 0xFF, sizeof(EEPROM.mem));
+    for (int i = 0; i < 100; i++) { fill((uint8_t)i, curveDataBytes(60, kind, true)); j.beginCurve((uint8_t)i, samples, 60, kind, true); j.flushCurve(); }
+    const int held = j.curveCount();
+    printf("  30 s curves held (%s): %d\n", kind ? "weighed, pressure" : "pressure", held);
+    CHECK(held == (kind ? 29 : 38) || held == (kind ? 28 : 39));
+    for (int age = 0; age < held; age++) CHECK(j.readCurve((uint8_t)(99 - age), back, n) && n == 60 && back[0] == (uint8_t)(99 - age));
+    CHECK(!j.readCurve((uint8_t)(99 - held), back, n));
+  }
+
+  // damaged curves are not shown: a wrong sample, a wrong checksum, a wrong flag, a count that is too large or zero
+  memset(EEPROM.mem, 0xFF, sizeof(EEPROM.mem));
+  fill(1, 100); j.beginCurve(3, samples, 50); j.flushCurve();
+  fill(2, 100); j.beginCurve(4, samples, 50); j.flushCurve();
+  const int a3 = CURVE_ADDRESS;
+  CHECK(j.readCurve(3, back, n));
+  EEPROM.mem[a3 + 6 + 10] ^= 1; CHECK(!j.readCurve(3, back, n) && j.readCurve(4, back, n)); EEPROM.mem[a3 + 6 + 10] ^= 1; CHECK(j.readCurve(3, back, n));   // a sample
+  EEPROM.mem[a3 + 5] ^= 0x10; CHECK(!j.readCurve(3, back, n)); EEPROM.mem[a3 + 5] ^= 0x10; CHECK(j.readCurve(3, back, n));      // the checksum
+  EEPROM.mem[a3 + 2] = 1; CHECK(!j.readCurve(3, back, n)); EEPROM.mem[a3 + 2] = 0x80; CHECK(!j.readCurve(3, back, n)); EEPROM.mem[a3 + 2] = 0; CHECK(j.readCurve(3, back, n));   // flags
+  EEPROM.mem[a3 + 1] = CURVE_SAMPLES + 1; CHECK(!j.readCurve(3, back, n)); EEPROM.mem[a3 + 1] = 0; CHECK(!j.readCurve(3, back, n)); EEPROM.mem[a3 + 1] = 50; CHECK(j.readCurve(3, back, n));   // the count
+  // the newest damaged: the whole chain is lost (accepted), and the next curve starts again at the beginning of the area
+  EEPROM.mem[a3 + 106 + 6] ^= 1; CHECK(!j.readCurve(4, back, n) && !j.readCurve(3, back, n));
+  fill(5, 100); j.beginCurve(5, samples, 50); j.flushCurve(); CHECK(head() == CURVE_ADDRESS && j.readCurve(5, back, n) && j.curveCount() == 1);
+  // the head pointing anywhere (the layout of an older version: slots of 363 bytes, or anything else): nothing (1 in 256 can pass)
+  for (int i = CURVE_ADDRESS; i < 8192; i++) EEPROM.mem[i] = (uint8_t)(i * 7 + 3);
+  { int shown = 0;
+    for (int at : {0, 22, (int)CURVE_ADDRESS, (int)CURVE_ADDRESS + 363, 1024, 5000, 8099, 0xFFFF}) {
+      EEPROM.mem[CURVE_HEAD_ADDRESS] = (uint8_t)at; EEPROM.mem[CURVE_HEAD_ADDRESS + 1] = (uint8_t)(at >> 8);
+      for (int s = 0; s < 256; s++) shown += j.readCurve((uint8_t)s, back, n);
+    }
+    CHECK(shown <= 2); }
+  // nothing to write (no sample), too many samples: nothing pending
   j.beginCurve(1, samples, 0); CHECK(!j.curvePending());
   j.beginCurve(1, samples, CURVE_SAMPLES + 1); CHECK(!j.curvePending());
-  // the sequence wraps at 256 (slot 15 for 255, 0 for 0): both curves are there
+  // the longest curve (90 s, weighed, pressure: 726 bytes) fits and is read whole
   memset(EEPROM.mem, 0xFF, sizeof(EEPROM.mem));
-  fill(9, 12); j.beginCurve(255, samples, 12); j.flushCurve(); fill(8, 12); j.beginCurve(0, samples, 12); j.flushCurve();
-  CHECK(j.readCurve(255, back, n) && back[0] == 9 && j.readCurve(0, back, n) && back[0] == 8);
+  for (int i = 0; i < 12; i++) { fill((uint8_t)(i * 5), CURVE_BYTES); j.beginCurve((uint8_t)i, samples, CURVE_SAMPLES, true, true); j.flushCurve(); }
+  CHECK(j.readCurve(11, back, n, &w, &p) && n == CURVE_SAMPLES && w && p && memcmp(back, samples, CURVE_BYTES) == 0);
+  CHECK(j.curveCount() >= 8);
   // the entries of the journal are not touched by the curves
   memset(EEPROM.mem, 0xFF, sizeof(EEPROM.mem));
-  j.add(entry(END_TARGET, 11)); fill(0, CURVE_SAMPLES); j.beginCurve(0, samples, CURVE_SAMPLES); j.flushCurve();
+  j.add(entry(END_TARGET, 11)); fill(0, CURVE_BYTES); j.beginCurve(0, samples, CURVE_SAMPLES); j.flushCurve();
   CHECK(j.read(0, e) && e.inTenths == 11 && !j.read(1, e));
 
   printf(fails ? "%d FAIL\n" : "ALL OK\n", fails); return fails != 0;

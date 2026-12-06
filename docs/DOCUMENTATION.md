@@ -430,16 +430,31 @@ that came out** (ml) under it, on the same time axis, with a dashed line where t
 values when the mouse is on a chart, and a switch to smooth the flows over 1.5 s (a sample is good to 0.2 ml/s: the pulses of the In
 sensor are 0.08 ml each). `tools/journal_view.py` ignores these lines.
 
-The curves are in the EEPROM right after the entries of the journal (the data flash of the R4 holds 8 KB): 20 slots of 363 bytes (the
-number of the entry, the number of samples, a checksum, the samples). No position is stored: the curve of the entry numbered n is in the
-slot n modulo 20, and it counts only if the header of the slot says n, a number of samples that fits, and the checksum (CRC-8 of the
-number, the count and the samples) matches. So an older curve, a curve cut by a power failure and the data of an older layout are simply
-not there (no need to erase anything when the layout changes). A curve is written once the extraction is over (the pump is never delayed by the
-flash), by the passes of the main loop that follow the journal entry, **one block operation of the data flash per pass**: one operation when
-the slot is inside one 1 KB block, two when it spans two (the part in the second block first, the block with the header last, so that a
-power cut leaves no half curve that looks good). The samples are kept in RAM during the extraction (360 bytes, `FlowRecorder`). The
-numbering of the extractions wraps at 256, which 20 does not divide: for the 20 extractions after each wrap, up to 4 of the oldest curves
-are overwritten a little early (they are just not shown).
+The curves are in the EEPROM right after the entries of the journal (the data flash of the R4 holds 8 KB), as a **chain of records of
+variable length** (since 2026-12-06, asked by the user: everything of every curve kept, as many curves as possible). Each curve is a
+record written **just after the previous one**: a short extraction takes little room. A record is a header of 6 bytes (the number of
+the entry, the number of samples, the flags weighed / pressure, the address of the previous record, a CRC-8 of all of it and of the
+data) and the data: In and Out of each sample, then the pressure of each sample, then the change of the weight of each sample. When the
+next record does not fit before the end of the area it starts again at its beginning, over the oldest curves. The address of the newest
+record (the head of the chain) is at 22..23; it is written last, once the record is whole. The curves are read backwards from it, each
+record pointing to the one before; a record that was overwritten, cut by a power failure or comes from an older layout ends the chain
+(its checksum, its place or its number do not match): a curve is either whole or absent, never misread. If the newest one is damaged
+the history of the curves is lost (accepted by the user), not the entries.
+
+How many curves fit in the 7275 bytes (one sample per 500 ms):
+
+| Extraction | Bytes | Curves kept |
+|---|---|---|
+| 30 s, In / Out only | 126 | 57 (but 50 entries in the journal) |
+| 30 s, with the pressure | 186 | 39 |
+| 30 s, with the pressure and the scale | 246 | 29 |
+| 45 s, with the pressure | 276 | 26 |
+| 90 s (the longest), pressure and scale | 726 | 10 |
+
+A curve is written once the extraction is over (the pump is never delayed by the flash), by the passes of the main loop that follow the
+journal entry, **one block operation of the data flash per pass**: the part of the record in its second 1 KB block first (when it spans
+two), then the block of its header, then the head (in the same operation when the record is in the first block). The samples are kept
+in RAM during the extraction (720 bytes, `FlowRecorder`).
 
 **A graphical view.** `tools/journal_view.py` turns that text into one HTML page (no dependency, no network, light and dark themes): the water
 of each extraction (the volume in the cup, the loss and the Out water, with a tick for the target, and how each one ended: target reached,
@@ -462,11 +477,12 @@ An entry is 16 bytes (packed: the volumes in tenths of ml, the loss in whole ml,
 
 | Addresses | Content |
 |---|---|
-| 0 .. 21 | the settings (marker, temperature, volume, pre-infusion, wait, flush, warm, 1 unused byte, loss, stop delay, steaming temperature, flow limit); 22 and 23 are free |
+| 0 .. 21 | the settings (marker, temperature, volume, pre-infusion, wait, flush, warm, profile, loss, stop delay, steaming temperature, flow limit) |
+| 22 .. 23 | the address of the newest curve (the head of the chain) |
 | 24 | the next slot of the journal |
 | 25 .. 824 | the 50 entries of the journal (16 bytes each) |
-| 825 .. 8084 | the 20 curves (363 bytes each: the number of the entry, the number of samples, a checksum, then 180 samples of In and Out at most), the curve of the entry n in the slot n modulo 20 |
-| 8085 .. 8191 | free (107 bytes) |
+| 825 .. 8099 | the curves: records of variable length one after the other (6 bytes of header, then 2 to 4 bytes per sample) |
+| 8100 .. 8183 | the phone settings, the boot log, the stop delays of the scale and of the profiles, the zero of the pressure |
 
 After a change of the layout of the ENTRIES, erase the old journal once with `pio run -e journal_clear -t upload` (then flash the machine
 again; it erases the addresses 24 to 8191 block by block, the settings stay): the old entries would be misread. The curves do not need
@@ -475,8 +491,9 @@ empty journal, in the new layout: `python tools/journal_restore_gen.py <file>` w
 `pio run -e journal_restore -t upload` writes the entries (with their numbers) and the curves, and the machine is flashed again. It
 refuses a journal that is not empty. The journal of 2026-11-28 (`docs/calibration/journal_2026-11-28.txt`) was restored this way, the
 losses that had wrapped given with `--loss 4-11=64`. The EEPROM is written only at the
-end of an extraction (the entry and its next slot in ONE block operation, one more when CAL is validated, one or two for the curve), far
-from the limit of 100 000 erase cycles of the data flash (a slot of the curves is written once every 20 extractions).
+end of an extraction (the entry and its next slot in ONE block operation, one more when CAL is validated, one to three for the curve), far
+from the limit of 100 000 erase cycles of the data flash (block 0, which holds the head, is written at every extraction anyway: the
+entry is there).
 
 ### What is saved, and when
 
@@ -923,8 +940,7 @@ the pressure is shown under STEAM. "--" when the pressure cannot be trusted. Red
 
 Each line keeps the profile (3 bits beside the wait, which keeps 4 bits: 9 s at most) and a bit "pressure". A line of another profile
 than AUTO ends with `| profile Gagne`. The curve of an extraction with the transducer has the pressure (tenths of bar, at the end of
-each 500 ms sample) after the In / Out samples, in the room they leave in the slot: all of it up to 60 s, with the weight of the scale
-up to 45 s; the `CURVE` line gets `| pressure 0,12,85,...` before `| weight`. `journal_viewer.html` draws it on the flow chart with its
+each 500 ms sample) after the In / Out samples, every sample (the chain of records keeps everything); the `CURVE` line gets `| pressure 0,12,85,...` before `| weight`. `journal_viewer.html` draws it on the flow chart with its
 own scale on the right (the Android app must be rebuilt to get it). Older entries read as AUTO without pressure: no `journal_clear`.
 
 #### Calibration from the console (the "wizard")

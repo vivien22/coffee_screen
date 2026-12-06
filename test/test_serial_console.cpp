@@ -198,23 +198,24 @@ int main() {
           "CURVE #1 500 ms 2 | in 7,9 | out 8,10\n"
           "CURVE #0 500 ms 3 | in 1,3,5 | out 2,4,6\n"
           "END\n");
-    // a curve that does not match its checksum is not printed, nor is one of another sequence in the slot
-    EEPROM.mem[CURVE_ADDRESS + 1 * CURVE_SLOT_SIZE + CURVE_HEADER_SIZE] ^= 1;
+    // a curve that does not match its checksum is not printed; the older ones still are (the records follow each other: #0 takes
+    // 6 + 6 bytes, #1 starts after it)
+    const int record1 = CURVE_ADDRESS + CURVE_HEADER_SIZE + 6;
+    EEPROM.mem[record1 + CURVE_HEADER_SIZE] ^= 1;
     Serial.out.clear(); Serial.in = "j";
     console.update(j);
     CHECK(Serial.out == head + "CURVE #0 500 ms 3 | in 1,3,5 | out 2,4,6\n" "END\n");
-    EEPROM.mem[CURVE_ADDRESS + 1 * CURVE_SLOT_SIZE + CURVE_HEADER_SIZE] ^= 1;
-    j.beginCurve(21, second, 2); j.flushCurve();               // the slot of the sequence 1 now holds another extraction
-    Serial.out.clear(); Serial.in = "j";
-    console.update(j);
-    CHECK(Serial.out == head + "CURVE #0 500 ms 3 | in 1,3,5 | out 2,4,6\n" "END\n");
-    // only the curves of the last CURVE_COUNT entries are looked for: 30 more entries, the curves of #0 and #1 are not printed any more,
-    // the one of #21 (written above, its entry is the 11th) is
+    EEPROM.mem[record1 + CURVE_HEADER_SIZE] ^= 1;
+    // the curves of every entry of the journal are looked for (the old slots gave only the last 20): 30 more entries, #0 and #1 are
+    // still printed; each curve with its own flags (#21 has the pressure, which its entry does not say)
     for (int i = 0; i < 30; i++) j.add(entry(END_USER, 1, 5, 0, 14, 0, 30, 0, 0, 39, 18, 18));
+    uint8_t withPressure[2 * 2 + 2] = {7, 8, 9, 10, 15, 92};
+    j.beginCurve(21, withPressure, 2, false, true); j.flushCurve();
     Serial.out.clear(); Serial.in = "j";
     console.update(j);
-    CHECK(Serial.out.find("CURVE #0 ") == std::string::npos && Serial.out.find("CURVE #1 ") == std::string::npos);
-    CHECK(Serial.out.find("CURVE #21 500 ms 2 | in 7,9 | out 8,10\n") != std::string::npos);
+    CHECK(Serial.out.find("CURVE #0 500 ms 3 | in 1,3,5 | out 2,4,6\n") != std::string::npos);
+    CHECK(Serial.out.find("CURVE #1 500 ms 2 | in 7,9 | out 8,10\n") != std::string::npos);
+    CHECK(Serial.out.find("CURVE #21 500 ms 2 | in 7,9 | out 8,10 | pressure 15,92\n") != std::string::npos);
   }
 
   // ---- the watchdog is fed while the journal is sent (a slow host must not reset the board), not while something runs

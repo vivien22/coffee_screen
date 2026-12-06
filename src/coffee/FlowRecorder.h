@@ -2,9 +2,10 @@
   FlowRecorder: the flow of the water During an extraction, kept as a curve for the journal (see settings/Journal.h).
 
   Every CURVE_SAMPLE_MS (Config.h) one sample is taken: the water that went through each sensor since the previous sample, in tenths of
-  ml (0..255), In then Out. The tool that reads the journal turns them into flows (ml/s) and into the volume that came out. The
-  samples are kept in RAM (2 x CURVE_SAMPLES bytes) until the journal writes them in the EEPROM. When the curve is full the end of
-  the extraction is not recorded.
+  ml (0..255), In then Out, and the pressure and the change of the weight. The tool that reads the journal turns them into flows (ml/s)
+  and into the volume that came out. The samples are kept in RAM (CURVE_BYTES bytes, all of them: since 2026-12-06 the journal stores
+  every sample of the pressure and of the weight) until the journal writes them in the EEPROM. When the curve is full (CURVE_SAMPLES)
+  the end of the extraction is not recorded.
 
   Plain logic (no hardware): the machine gives it the volumes counted by the sensors, so that it is tested on the computer.
 */
@@ -38,14 +39,14 @@ class FlowRecorder {
     const uint8_t *samples() const { return samples_; }
 
   private:
-    uint8_t samples_[2 * CURVE_SAMPLES] = {};
+    uint8_t samples_[CURVE_BYTES] = {};   // In / Out of each sample, then the extras (appendExtras())
     uint16_t count_ = 0;
     bool recording_ = false;
     uint32_t nextAt_ = 0;
     int32_t lastIn_ = 0;    // the volumes (tenths of ml) already in the samples
     int32_t lastOut_ = 0;
     static uint8_t takeDelta(float ml, int32_t &last);
-    int8_t weights_[CURVE_WEIGHT_SAMPLES] = {};   // the change of the weight during each sample (tenths of g)
+    int8_t weights_[CURVE_SAMPLES] = {};          // the change of the weight during each sample (tenths of g)
     int32_t lastWeight_ = 0;                      // the weight (tenths of g) already in the samples
-    uint8_t pressures_[CURVE_WEIGHT_SAMPLES] = {}; // the pressure at the end of each sample (tenths of bar)
+    uint8_t pressures_[CURVE_SAMPLES] = {};        // the pressure at the end of each sample (tenths of bar)
 };

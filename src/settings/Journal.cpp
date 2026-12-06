@@ -63,16 +63,12 @@ void Journal::setLastCal(uint8_t cal) const {
 // ------------------------------------------------------------
 // The curves
 
-// The curve ring is where the data flash is long enough for it (the test EEPROM and the R4 are; a smaller one has no curves)
+// The chain of curves is where the data flash is long enough for it (the test EEPROM and the R4 are; a smaller one has no curves)
 static bool curvesFit() {
-  return EEPROM.length() >= CURVE_ADDRESS + CURVE_COUNT * CURVE_SLOT_SIZE;
+  return EEPROM.length() >= CURVE_AREA_END;
 }
 
-static int curveAddress(uint8_t sequence) {
-  return CURVE_ADDRESS + (sequence % CURVE_COUNT) * CURVE_SLOT_SIZE;
-}
-
-// CRC-8 (polynomial 0x07), one byte at a time: the checksum of a curve covers its sequence number, its count and its samples
+// CRC-8 (polynomial 0x07), one byte at a time: the checksum of a record covers its header (but itself) and its data
 static uint8_t crc8(uint8_t crc, uint8_t byte) {
   crc ^= byte;
   for (uint8_t bit = 0; bit < 8; bit++) {
@@ -81,41 +77,169 @@ static uint8_t crc8(uint8_t crc, uint8_t byte) {
   return crc;
 }
 
-// The bytes that follow the header
-static uint16_t curveBytes(uint16_t count, bool weighed, bool pressure) {
-  return (uint16_t)(2 * count + curvePressureCount(count, pressure) + (weighed ? curveWeightCount(count, pressure) : 0));
+// The header of a record as it is in the flash
+struct CurveHeader {
+  uint8_t sequence;
+  uint8_t count;
+  bool weighed;
+  bool pressure;
+  uint16_t previous;   // the address of the record written before it, CURVE_NONE for none
+  uint8_t checksum;
+};
+
+static uint16_t recordSize(uint8_t count, bool weighed, bool pressure) {
+  return (uint16_t)(CURVE_HEADER_SIZE + curveDataBytes(count, weighed, pressure));
 }
 
-static uint8_t curveChecksum(uint8_t sequence, uint8_t count, const uint8_t *samples, uint16_t bytes) {
-  uint8_t crc = crc8(crc8(0, sequence), count);
+// Reads the header at this address; false if it cannot be one (outside the area, blank, unknown flags, too long)
+static bool readHeader(int address, CurveHeader &header) {
+  if (address < CURVE_ADDRESS || address + CURVE_HEADER_SIZE > CURVE_AREA_END) {
+    return false;
+  }
+  header.sequence = EEPROM.read(address);
+  header.count = EEPROM.read(address + 1);
+  const uint8_t flags = EEPROM.read(address + 2);
+  header.previous = (uint16_t)(EEPROM.read(address + 3) | (EEPROM.read(address + 4) << 8));
+  header.checksum = EEPROM.read(address + 5);
+  header.weighed = flags & CURVE_FLAG_WEIGHED;
+  header.pressure = flags & CURVE_FLAG_PRESSURE;
+  if (header.count == 0 || header.count > CURVE_SAMPLES || (flags & ~(CURVE_FLAG_WEIGHED | CURVE_FLAG_PRESSURE)) != 0) {
+    return false;
+  }
+  return address + recordSize(header.count, header.weighed, header.pressure) <= CURVE_AREA_END;
+}
+
+// The checksum of the record at this address (its header is read), from the flash; its data copied to samples when given
+static uint8_t recordChecksum(int address, const CurveHeader &header, uint8_t *samples) {
+  uint8_t crc = 0;
+  for (uint8_t i = 0; i < CURVE_HEADER_SIZE - 1; i++) {
+    crc = crc8(crc, EEPROM.read(address + i));
+  }
+  const uint16_t bytes = curveDataBytes(header.count, header.weighed, header.pressure);
   for (uint16_t i = 0; i < bytes; i++) {
-    crc = crc8(crc, samples[i]);
+    const uint8_t byte = EEPROM.read(address + CURVE_HEADER_SIZE + i);
+    if (samples != nullptr) {
+      samples[i] = byte;
+    }
+    crc = crc8(crc, byte);
   }
   return crc;
 }
 
-void Journal::beginCurve(uint8_t sequence, const uint8_t *samples, uint16_t count, bool weighed, bool pressure) {
-  if (!curvesFit() || count == 0 || count > CURVE_SAMPLES) {
-    stage_ = STAGE_NONE;
+static bool recordValid(int address, CurveHeader &header) {
+  return readHeader(address, header) && recordChecksum(address, header, nullptr) == header.checksum;
+}
+
+static uint16_t readHead() {
+  return (uint16_t)(EEPROM.read(CURVE_HEAD_ADDRESS) | (EEPROM.read(CURVE_HEAD_ADDRESS + 1) << 8));
+}
+
+// Walks the chain from the newest record back. For each record whose header is believable, calls visit(address, header); stops when
+// visit returns true (found) or at the first record that cannot belong (see below). The checksum is checked by visit (only on the
+// record looked for: the walk itself reads only headers).
+//
+// A record is part of the chain only if:
+//   - it ends exactly where the newer one starts (they are written one after the other), or the newer one is the first of the area and
+//     it is further on (the wrap: written before the newer one went back to the start);
+//   - after the wrap, it starts at or after the end of the newest record (what is before was overwritten by the newer ones);
+//   - its sequence is older than that of the newer one (the distance to the newest grows: a newer record that overwrote this place, or
+//     an old one of before 256 extractions, does not match).
+template <typename Visit>
+static void walkCurves(Visit visit) {
+  if (!curvesFit()) {
     return;
   }
-  address_ = curveAddress(sequence);
+  int address = readHead();
+  CurveHeader header;
+  if (!recordValid(address, header)) {
+    return;   // no curve yet, erased, or the newest was damaged: the whole chain is lost (accepted by the user)
+  }
+  const uint8_t newestSequence = header.sequence;
+  const int newestEnd = address + recordSize(header.count, header.weighed, header.pressure);
+  bool wrapped = false;
+  uint8_t lastDistance = 0;
+
+  for (uint16_t steps = 0; steps < 256; steps++) {
+    if (visit(address, header)) {
+      return;
+    }
+
+    const int previous = header.previous;
+    CurveHeader older;
+    if (previous == CURVE_NONE || !readHeader(previous, older)) {
+      return;
+    }
+    const int olderEnd = previous + recordSize(older.count, older.weighed, older.pressure);
+    if (olderEnd != address) {
+      if (address != CURVE_ADDRESS || previous <= address || wrapped) {
+        return;
+      }
+      wrapped = true;
+    }
+    if (wrapped && previous < newestEnd) {
+      return;
+    }
+    const uint8_t distance = (uint8_t)(newestSequence - older.sequence);
+    if (distance <= lastDistance) {
+      return;
+    }
+    lastDistance = distance;
+    address = previous;
+    header = older;
+  }
+}
+
+void Journal::beginCurve(uint8_t sequence, const uint8_t *samples, uint16_t count, bool weighed, bool pressure) {
+  stage_ = STAGE_NONE;
+  if (!curvesFit() || count == 0 || count > CURVE_SAMPLES) {
+    return;
+  }
+  const uint16_t size = recordSize((uint8_t)count, weighed, pressure);
+
+  // Right after the newest record, which becomes the previous one; at the start of the area if there is none or no room left
+  int previous = CURVE_NONE;
+  int address = CURVE_ADDRESS;
+  const int head = readHead();
+  CurveHeader newest;
+  if (recordValid(head, newest)) {
+    previous = head;
+    address = head + recordSize(newest.count, newest.weighed, newest.pressure);
+    if (address + size > CURVE_AREA_END) {
+      address = CURVE_ADDRESS;
+    }
+  }
+
+  address_ = address;
   samples_ = samples;
-  bytes_ = curveBytes(count, weighed, pressure);
+  bytes_ = curveDataBytes(count, weighed, pressure);
   header_[0] = sequence;
   header_[1] = (uint8_t)count;
-  header_[2] = curveChecksum(sequence, (uint8_t)count, samples, bytes_);
+  header_[2] = (uint8_t)((weighed ? CURVE_FLAG_WEIGHED : 0) | (pressure ? CURVE_FLAG_PRESSURE : 0));
+  header_[3] = (uint8_t)(previous & 0xFF);
+  header_[4] = (uint8_t)((previous >> 8) & 0xFF);
+  uint8_t crc = 0;
+  for (uint8_t i = 0; i < CURVE_HEADER_SIZE - 1; i++) {
+    crc = crc8(crc, header_[i]);
+  }
+  for (uint16_t i = 0; i < bytes_; i++) {
+    crc = crc8(crc, samples[i]);
+  }
+  header_[5] = crc;
+  head_[0] = (uint8_t)(address & 0xFF);
+  head_[1] = (uint8_t)(address >> 8);
 
-  // The slot may span two blocks of the flash. The block that holds the first byte of the header is written LAST: the curve is valid
-  // only when everything is there (a part written alone does not match the checksum, or the sequence of the slot).
+  // The record may span two blocks of the flash: the block that does not hold its header first, then the block of the header, then the
+  // head (in the same operation when it is in that block). The head moves only once the record is whole: a power cut before leaves the
+  // chain as it was (or cuts it where the new record overwrote an old one).
   const int end = address_ + CURVE_HEADER_SIZE + (int)bytes_;
   boundary_ = (address_ / FLASH_BLOCK_BYTES + 1) * FLASH_BLOCK_BYTES;
   stage_ = (end > boundary_) ? STAGE_SECOND_BLOCK : STAGE_FIRST_BLOCK;
 }
 
-// The bytes of the slot (header, then samples) that are at the addresses from..to-1: all in one block, so ONE block operation
-void Journal::writePart(int from, int to) const {
-  FlashRange ranges[2];
+// The bytes of the record (header, then data) that are at the addresses from..to-1, all in one block, and the head when asked (it must
+// be in the same block): ONE block operation
+void Journal::writePart(int from, int to, bool withHead) const {
+  FlashRange ranges[3];
   uint8_t used = 0;
 
   const int headerEnd = address_ + CURVE_HEADER_SIZE;
@@ -125,11 +249,15 @@ void Journal::writePart(int from, int to) const {
     ranges[used++] = {headerFrom, header_ + (headerFrom - address_), (uint16_t)(headerTo - headerFrom)};
   }
 
-  const int samplesEnd = headerEnd + (int)bytes_;
-  const int samplesFrom = from > headerEnd ? from : headerEnd;
-  const int samplesTo = to < samplesEnd ? to : samplesEnd;
-  if (samplesFrom < samplesTo) {
-    ranges[used++] = {samplesFrom, samples_ + (samplesFrom - headerEnd), (uint16_t)(samplesTo - samplesFrom)};
+  const int dataEnd = headerEnd + (int)bytes_;
+  const int dataFrom = from > headerEnd ? from : headerEnd;
+  const int dataTo = to < dataEnd ? to : dataEnd;
+  if (dataFrom < dataTo) {
+    ranges[used++] = {dataFrom, samples_ + (dataFrom - headerEnd), (uint16_t)(dataTo - dataFrom)};
+  }
+
+  if (withHead) {
+    ranges[used++] = {CURVE_HEAD_ADDRESS, head_, 2};
   }
 
   flashWrite(ranges, used);
@@ -137,13 +265,18 @@ void Journal::writePart(int from, int to) const {
 
 bool Journal::stepCurve() {
   const int end = address_ + CURVE_HEADER_SIZE + (int)bytes_;
+  const bool headInHeaderBlock = address_ / FLASH_BLOCK_BYTES == CURVE_HEAD_ADDRESS / FLASH_BLOCK_BYTES;
   switch (stage_) {
     case STAGE_SECOND_BLOCK:
-      writePart(boundary_, end);
+      writePart(boundary_, end, false);
       stage_ = STAGE_FIRST_BLOCK;
       return true;
     case STAGE_FIRST_BLOCK:
-      writePart(address_, end < boundary_ ? end : boundary_);
+      writePart(address_, end < boundary_ ? end : boundary_, headInHeaderBlock);
+      stage_ = headInHeaderBlock ? STAGE_NONE : STAGE_HEAD;
+      return stage_ != STAGE_NONE;
+    case STAGE_HEAD:
+      flashWrite(CURVE_HEAD_ADDRESS, head_, 2);
       stage_ = STAGE_NONE;
       return false;
     default:
@@ -151,24 +284,31 @@ bool Journal::stepCurve() {
   }
 }
 
-bool Journal::readCurve(uint8_t sequence, uint8_t *samples, uint16_t &count, bool weighed, bool pressure) const {
-  if (!curvesFit()) {
+bool Journal::readCurve(uint8_t sequence, uint8_t *samples, uint16_t &count, bool *weighed, bool *pressure) const {
+  bool found = false;
+  walkCurves([&](int address, const CurveHeader &header) {
+    if (header.sequence != sequence) {
+      return false;
+    }
+    if (recordChecksum(address, header, samples) == header.checksum) {
+      count = header.count;
+      if (weighed != nullptr) *weighed = header.weighed;
+      if (pressure != nullptr) *pressure = header.pressure;
+      found = true;
+    }
+    return true;   // the sequence is unique in the chain: a damaged one is not found further back
+  });
+  return found;
+}
+
+uint8_t Journal::curveCount() const {
+  uint8_t curves = 0;
+  walkCurves([&](int address, const CurveHeader &header) {
+    // a record of the chain counts only if it is whole (its checksum)
+    if (recordChecksum(address, header, nullptr) == header.checksum) {
+      curves++;
+    }
     return false;
-  }
-  const int address = curveAddress(sequence);
-  const uint8_t headerSequence = EEPROM.read(address);
-  const uint8_t headerCount = EEPROM.read(address + 1);
-  const uint8_t headerChecksum = EEPROM.read(address + 2);
-  if (headerSequence != sequence || headerCount == 0 || headerCount > CURVE_SAMPLES) {
-    return false;   // another extraction, blank, or the layout of an older version
-  }
-  const uint16_t bytes = curveBytes(headerCount, weighed, pressure);
-  for (uint16_t i = 0; i < bytes; i++) {
-    samples[i] = EEPROM.read(address + CURVE_HEADER_SIZE + i);
-  }
-  if (curveChecksum(sequence, headerCount, samples, bytes) != headerChecksum) {
-    return false;   // half written, or damaged
-  }
-  count = headerCount;
-  return true;
+  });
+  return curves;
 }

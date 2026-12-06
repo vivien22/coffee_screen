@@ -848,7 +848,8 @@ static void journal(){
   {
     uint8_t cb[CURVE_BYTES]; uint16_t cn=0; unsigned sumIn=0, sumOut=0; CHECK(j.read(0,e));
     CHECK(e.pressure);   // the transducer of the test is read: its curve has the pressure after the In / Out samples
-    CHECK(j.readCurve(e.sequence,cb,cn,e.weighed,e.pressure) && e.sequence==0 && cn>=(unsigned)(e.duration*1000/CURVE_SAMPLE_MS) && cn<=(unsigned)(e.duration*1000/CURVE_SAMPLE_MS)+10);
+    { bool cw=true, cp=false; CHECK(j.readCurve(e.sequence,cb,cn,&cw,&cp) && cw==e.weighed && cp==e.pressure); }
+    CHECK(e.sequence==0 && cn>=(unsigned)(e.duration*1000/CURVE_SAMPLE_MS) && cn<=(unsigned)(e.duration*1000/CURVE_SAMPLE_MS)+10);
     for(unsigned i=0;i<cn;i++){ sumIn+=cb[2*i]; sumOut+=cb[2*i+1]; }
     CHECK(sumIn>=e.inTenths-10 && sumIn<=e.inTenths+10 && sumOut==0);
     CHECK(cb[0]>0 && cb[2*(cn/2)]>0);                                  // the water flows from the start to the middle
@@ -1034,9 +1035,10 @@ static void weighed(){
   // the journal knows it was weighed, and its curve has the weight
   { Journal jj; JournalEntry je; uint8_t cb[CURVE_BYTES]; uint16_t cn=0;
     for(int i=0;i<800;i++){ t+=10; weigh(); m.update(); }
-    CHECK(jj.read(0,je) && je.weighed && jj.readCurve(je.sequence,cb,cn,true,je.pressure) && cn>0);
-    const int pc=curvePressureCount(cn,je.pressure);   // the weight comes after the pressure
-    float sum=0; for(int i=0;i<curveWeightCount(cn,je.pressure);i++) sum+=(int8_t)cb[2*cn+pc+i]/10.0f;
+    bool cw=false, cp=false;
+    CHECK(jj.read(0,je) && je.weighed && jj.readCurve(je.sequence,cb,cn,&cw,&cp) && cn>0 && cw && cp==je.pressure);
+    const int pc=curvePressureCount(cn,cp);   // the weight comes after the pressure
+    float sum=0; for(int i=0;i<curveWeightCount(cn);i++) sum+=(int8_t)cb[2*cn+pc+i]/10.0f;
     CHECK(std::fabs(sum-cup)<1.0f); }
   // at rest too; a turn at rest shows the name of the profile for a moment, then the weight comes back
   for(int i=0;i<3500;i++){ t+=10; weigh(); m.update(); }
@@ -1162,7 +1164,7 @@ static void profiles(){
     // its line of the journal names the profile, its curve has the pressure (tenths of bar), up to the 9 bar of the test
     Journal jj; JournalEntry je; uint8_t cb[CURVE_BYTES]; uint16_t cn=0;
     CHECK(jj.read(0,je) && je.profile==1 && je.pressure && je.wait==m.screen_.settings().preinfusionWait);
-    CHECK(jj.readCurve(je.sequence,cb,cn,je.weighed,true) && cn>0);
+    { bool cp=false; CHECK(jj.readCurve(je.sequence,cb,cn,nullptr,&cp) && cp && cn>0); }
     uint8_t peak=0; for(int i=0;i<curvePressureCount(cn);i++) peak=cb[2*cn+i]>peak?cb[2*cn+i]:peak;
     CHECK(peak>=85 && peak<=92);
   }
