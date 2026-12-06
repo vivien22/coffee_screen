@@ -131,7 +131,7 @@
 #define VOLUME_ZONE_HEIGHT            49
 #define VOLUME_UNIT_DX                4     // offset of "ml" from the end of the number
 // The profile screen (asked by the user 2026-12-06, variant B of the previews): a turn of the encoder at rest replaces the whole screen
-// (backlight fade) by "PROFIL" in orange, the short name of the profile in the middle and one dot per profile under it (the chosen one
+// (backlight fade) by "PROFILE" in orange, the short name of the profile in the middle and one dot per profile under it (the chosen one
 // orange and larger). Everything centred on x = 120 and inside the radius 100 of the content.
 #define PROFILE_TITLE_BASELINE        96
 #define PROFILE_NAME_BASELINE         136

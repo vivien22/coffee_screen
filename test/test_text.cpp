@@ -114,7 +114,7 @@ int main() {
   CHECK(limit.valid && limit.x1 - limit.x0 <= 48 && insideTheRoundScreen());
 
   // the profile screen: every short name is drawn (not too wide), centred, inside its zone (which a new name erases) and inside the round
-  // screen; it replaces an older, longer one completely; "PROFIL" above it, the dots under it
+  // screen; it replaces an older, longer one completely; "PROFILE" above it, the dots under it
   for (unsigned i = 0; i < sizeof(PROFILE_LIST) / sizeof(PROFILE_LIST[0]); i++) {
     beginDisplay(); drawProfileName("Wwwwwwwww", false); drawProfileName(PROFILE_LIST[i]->shortName, true);
     const Ink name = inkIn();

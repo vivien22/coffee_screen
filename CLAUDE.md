@@ -185,7 +185,7 @@ CJMCU-111 encoder, MAX31865 + PT100, PID heater, pump and 3-way valve relays, tw
 - Coded on 2026-12-06 (decided by the user that day, nothing tried on the machine: no transducer yet; details in "Profiles with a
   pressure" of docs/DOCUMENTATION.md):
   - Profiles: `docs/profiles/gagne.json` ("Gagne") built in beside current_auto ("Ascaso"); `PROFILE_LIST` in Profiles.h (manual.json is
-    `"utility": true`). Turning the encoder at rest selects the profile on the PROFILE SCREEN (asked 2026-12-06, variant B: "PROFIL" +
+    `"utility": true`). Turning the encoder at rest selects the profile on the PROFILE SCREEN (asked 2026-12-06, variant B: "PROFILE" +
     short name + dots; first turn = backlight fade `PROFILE_FADE_OUT_MS` 80 / `PROFILE_FADE_IN_MS` 150, next turns fade the name only, back to
     the usual screen 5 s after the last turn or on any button; names "Ascaso" and "Gagne 1/3", '/' = code ':' of FontName; `ScreenController::selectProfile`,
     EEPROM byte 9); the volume is set in the settings mode. Only the menu volume overrides the JSON; phase temperatures ignored.

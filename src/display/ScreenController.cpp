@@ -508,7 +508,7 @@ void ScreenController::leaveProfileScreen() {
   changeScreen(true);   // the usual screen, drawn in the dark (every field: what changed meanwhile too)
 }
 
-// The profile screen, over a cleared screen: "PROFIL", the name of the profile of the settings at full brightness, the dots
+// The profile screen, over a cleared screen: "PROFILE", the name of the profile of the settings at full brightness, the dots
 void ScreenController::drawProfileScreen() {
   profileIndexShown_ = (uint8_t)settings().profile;
   profileFading_ = false;

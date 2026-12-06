@@ -127,7 +127,7 @@ void drawVolume(uint16_t value, TextSize size, PhaseTag tag, bool redrawTag, uin
 // The setting of the pre-infusion in the volume field, with the tag PRE: "Off" (0), "Auto" (PREINFUSION_AUTO), else the volume in
 // large digits as drawVolume(). redrawTag as drawVolume().
 void drawPreinfusionSetting(uint16_t value, bool redrawTag);
-// The profile screen (see PROFILE_* in Layout.h), over a cleared screen: "PROFIL", then the name and the dots
+// The profile screen (see PROFILE_* in Layout.h), over a cleared screen: "PROFILE", then the name and the dots
 void drawProfileTitle();
 // The short name of a profile in the middle of the profile screen (letters, digits, spaces, '/'), at the brightness of setTextBrightness
 // (the frames of the fade of a change of name are drawn over the previous one); erase: its zone is cleared first (a new name)

@@ -254,9 +254,9 @@ int16_t profileNameWidth(const char *name) {
   return width;
 }
 
-// "PROFIL" in the letters of the tags (FontTag codes: P R O F I L), centred by its advances
+// "PROFILE" in the letters of the tags (FontTag codes: P R O F I L E), centred by its advances
 void drawProfileTitle() {
-  static const char codes[] = "01>758";
+  static const char codes[] = "01>7582";
   int16_t width = 0;
   for (const char *c = codes; *c; c++) {
     width += pgm_read_byte(&glyphOf(FONT_TAG, *c)->xAdvance);

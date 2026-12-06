@@ -911,7 +911,7 @@ reaches it), output on **A7**.
   at 9 bar until the volume). `manual.json` is marked `"utility": true` (not in the list).
 - **Choosing one:** at rest (volume selected, no result shown, nothing running), **turning the encoder** goes from one profile to the
   next, on the **profile screen** (asked by the user 2026-12-06, variant B of the previews): the first turn fades the whole screen out
-  with the backlight (`PROFILE_FADE_OUT_MS` 80 ms, faster than the steaming mode), draws "PROFIL" in orange, the short name of the
+  with the backlight (`PROFILE_FADE_OUT_MS` 80 ms, faster than the steaming mode), draws "PROFILE" in orange, the short name of the
   profile in the middle and one dot per profile under it (the chosen one orange and larger) in the dark, and fades the backlight in
   (`PROFILE_FADE_IN_MS` 150 ms). The next turns only fade the name (as a change of parameter: `FADE_OUT_MS` then `FADE_IN_MS`, no dark
   screen); the dots change with it. `PROFILE_NAME_SHOW_MS` (5 s) after the last turn, or at once on any other action (a button, the long

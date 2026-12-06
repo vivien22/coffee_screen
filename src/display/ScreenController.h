@@ -87,7 +87,7 @@ class ScreenController {
     uint8_t calibrationWeight() const { return (uint8_t)editor_.calibrationValue(); }
 
     // The profile screen (asked by the user 2026-12-06, variant B of the previews): a turn of the encoder at rest fades the whole screen
-    // out with the backlight (PROFILE_FADE_OUT_MS), draws "PROFIL", the short name of the profile and its dots in the dark, and fades the
+    // out with the backlight (PROFILE_FADE_OUT_MS), draws "PROFILE", the short name of the profile and its dots in the dark, and fades the
     // backlight in (PROFILE_FADE_IN_MS). The next turns only fade the name (FADE_OUT_MS / FADE_IN_MS, no dark screen). PROFILE_NAME_SHOW_MS
     // after the last turn the usual screen comes back the same way. Returns true (the caller saves the settings) when there is more
     // than one profile.
