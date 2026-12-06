@@ -827,7 +827,7 @@ before the target and learns the delay itself, see [The stop before the target](
 | 3-way valve relay | A3 |
 | Flow sensor In | A1 |
 | Flow sensor Out | A2 |
-| Pressure transducer (reserved, not read yet) | A7 (analog): G1/4, 5 V supply, 0.5 to 4.5 V output for 0 to 1.2 MPa (12 bar) |
+| Pressure transducer | A7 (analog): G1/4, 5 V supply, 0.5 to 4.5 V output for 0 to 1.2 MPa (12 bar), between the pump and the boiler, see below |
 | Pump dimmer (DimmerLink, I2C) | D1 = SDA, D0 = SCL (hardware I2C, 10 kΩ pull-ups to 5 V, see below) |
 
 The TFT and the MAX31865 share the hardware SPI (SCK D13, MOSI D11, MISO D12), each with its own chip select.
@@ -836,11 +836,38 @@ The pins are defined in `src/Config.h`.
 **Board:** the **Arduino Nano R4** (RA4M1, 5 V I/O). The flow sensors need an external interrupt channel, and A0 has none. That
 is why the flow sensors are on A1 (In) and A2 (Out): A1 and A2 are interrupt channels 6 and 7 of the R4 (checked in the pin table
 of its core); the valve relay is on A3 (a plain output) and the start / stop button on A0 (a plain input). The encoder (D2, D3) is
-on channels 0 and 1; do not use A4 (it shares channel 1 with D3) nor A5 (channel 2, shared with A3) as interrupt pins. A7 is reserved
-for the pressure transducer. D0 / D1 are the I2C bus of the pump dimmer (a
+on channels 0 and 1; do not use A4 (it shares channel 1 with D3) nor A5 (channel 2, shared with A3) as interrupt pins. A7 is the
+analog input of the pressure transducer. D0 / D1 are the I2C bus of the pump dimmer (a
 hardware I2C of SCI2); the USB serial of the R4 is separate, so the dimmer does not disturb the upload or the journal.
 A GPIO of the R4 gives 8 mA at most: check the current of the display backlight (D9) and of the relay inputs, and use a
 transistor if they need more. (The Nano R3 version, with the same wiring, is on the `r3` branch.)
+
+### The pressure transducer (branch `pressure`, read since 2026-12-06)
+
+A G1/4 transducer, 5 V, **0.5 to 4.5 V for 0 to 12 bar**, mounted **between the pump and the boiler** (the cold side: no steam
+reaches it), output on **A7**.
+
+- **Same 5 V for everything.** The transducer, the Nano (on its 5V pin, no Schottky) and the rest are fed by the same 5 V supply,
+  and that 5 V is also the reference of the ADC of the R4. The reading is therefore a **ratio of the supply**: when the 5 V moves, the
+  output of the transducer and the reference move together, and the pressure does not. No reading of the 5 V on another input is
+  needed. (With two supplies, the Nano on the USB and the transducer on the 5 V supply, this would not hold.)
+- **Sampling** (`src/platform/PressureAdcRenesas.cpp`): a timer of the RA4M1 (`FspTimer`) reads A7 1000 times a second in an interrupt
+  (14 bits). Every 20 readings, i.e. 20 ms = one period of the 50 Hz mains, their average makes a **window**: the ripple of the
+  vibration pump, at the frequency of the mains, cancels out. The windows wait in a queue of 320 ms; the loop takes them all on its
+  next pass, so a slow pass (a drawing) delays them but never changes their timing.
+- **Filter** (`src/drivers/PressureFilter.h`): a Kalman filter with two states, the pressure and its rate, the idea of the one of
+  GaggiMate (code written for this project). Following the slope, it smooths the noise without lagging behind a ramp of the pump.
+  Values in `Config.h` (`PRESSURE_KF_*`): chosen on a simulation, to retune on recordings of the machine.
+- **Fault** (`src/drivers/PressureSensor.h`): a window under 0.2 V or over 4.8 V (unplugged, cut, short) 5 times in a row (100 ms)
+  makes the transducer faulty: the pressure reads 0 until a good window comes back.
+- **Zero:** 0.5 V (`PRESSURE_ZERO_RATIO`) until a calibration measures the real one.
+- **The letter `b`** on the USB serial line (115200) answers one line, e.g.
+  `PRESSURE 9.12 bar | rate 0.4 bar/s | window 9.05 bar (0.7032 = 3516 mV) | min 8.80 max 9.31 bar | zero 0.1000 | windows 1234 lost 0 | faults 0 now no`:
+  the filtered pressure and rate, the last window (its ratio of the 5 V and its voltage, for a 5.00 V supply), the lowest and highest
+  window since the previous `b`, the zero, the windows taken and lost (queue full), the faults.
+
+Nothing uses the pressure yet: no pump control, no safety, no display. Planned on this branch: the 11 bar safety, the calibration
+wizard, the profiles with a pressure target ("Gagne") chosen with the encoder, the pressure on the screen.
 
 ### The pump dimmer (wired 2026-11-28, driven by the firmware in I2C since 2026-11-29)
 

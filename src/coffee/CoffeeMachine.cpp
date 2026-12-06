@@ -42,6 +42,7 @@ void CoffeeMachine::begin() {
   // afterwards. The encoder does not: a push during the picture must not start anything.
   temperature_.begin();
   flow_.begin();
+  pressure_.begin();   // its timer interrupt reads the transducer from here
 
   heater_.setSetpoint(settings.temperature + settings.tempOffset);
   extraction_.setLossMl(settings.loss);
@@ -108,7 +109,15 @@ void CoffeeMachine::update() {
     closeDirectCalibration();   // CALIBRATION_TIMEOUT_MS after the last turn: validated by itself
   }
 
-  // ----- 2. Extraction (not in the steaming mode: no extraction, no volume is read) -----
+  // ----- 2. Pressure, then the extraction (not in the steaming mode: no extraction, no volume is read) -----
+  pressure_.update();   // the windows of 20 ms read since the last pass, filtered
+  if (console_.pressureAsked()) {
+    consoleStart(flashQuiet());
+    char line[200];
+    pressure_.takeStatus(line, sizeof(line));   // the command b of the serial console
+    consolePrintln((const char *)line);
+  }
+
   platformTrace(TRACE_EXTRACTION);
   if (!steaming_) {
     updateExtraction(now);

@@ -38,3 +38,17 @@ uint8_t platformTraceRead();
 void platformPulsesBegin();
 void flowPulseIn();
 void flowPulseOut();
+
+// ---------- The ADC of the pressure transducer (PressureAdcRenesas.cpp) ----------
+// platformPressureBegin() starts a timer whose interrupt reads PIN_PRESSURE PRESSURE_SAMPLE_HZ times a second. Every
+// PRESSURE_WINDOW_SAMPLES readings their sum goes into a small queue; platformPressureTake() gives the oldest window of the queue
+// (false when it is empty). The sampling does not depend on the loop: a slow pass of the loop only delays the windows, which are
+// all taken afterwards (unless the queue was full: they are counted by platformPressureLost()).
+struct PressureWindow {
+  uint32_t sum;       // the sum of the readings (14 bits each: 0..16383 for 0..5 V)
+  uint16_t count;     // the number of readings in it (PRESSURE_WINDOW_SAMPLES)
+};
+static const float PRESSURE_ADC_FULL = 16384.0f;   // the readings are 14 bits: a reading / this = the ratio of the 5 V
+bool platformPressureBegin();   // false: no timer was free (nothing will be read)
+bool platformPressureTake(PressureWindow &window);
+uint32_t platformPressureLost();

@@ -17,7 +17,7 @@ CJMCU-111 encoder, MAX31865 + PT100, PID heater, pump and 3-way valve relays, tw
   watchdog `WATCHDOG_MS`). `src/platform/nano_r4/wiring_private.h` is an empty stand-in that Adafruit_GC9A01A needs. Keep the board
   specific code in that folder.
 - The shared pins: pump SSR D4 (after the dimmer, which is in I2C on D1 SDA / D0 SCL), valve A3, flow In A1, flow Out A2 (A1 = channel 6, A2 = channel 7; D2 / D3 = channels 0 / 1; no interrupt on A4
-  nor A5; start button A0; steam switch A6; A7 reserved for the pressure transducer, `PIN_PRESSURE`, not read yet). A GPIO gives 8 mA at most.
+  nor A5; start button A0; steam switch A6; A7 the pressure transducer, `PIN_PRESSURE`, read on the branch `pressure`, see below). A GPIO gives 8 mA at most.
 - Select button gestures (asked by the user 2026-12-05, REPLACES the gestures of the two notes below and every "double push = next
   parameter" elsewhere): the flush starts at the push itself; a long push OR a double push turns it into a warm up (tag WARM blinking in
   the duration field). Settings mode: entered and left by a long push of the ENCODER (no flush), the select button then = next parameter
@@ -167,6 +167,19 @@ CJMCU-111 encoder, MAX31865 + PT100, PID heater, pump and 3-way valve relays, tw
   (`ScreenController::clearArc()`): the result is shown without it, also after a flush over it.
 - A flush that becomes a warm up (asked by the user 2026-12-05): the water of the flush is counted without being shown and is part of the
   warm up volume (`carriedMl_`), its time is part of the duration, and the arc goes on from where the flush had it (`carriedArc_`, no restart, no jump back).
+
+## Pressure transducer (branch `pressure`, started 2026-12-06)
+- A7, 0.5-4.5 V = 0-12 bar, between the pump and the boiler, same 5 V as the Nano (ratiometric: no reading of the 5 V). A timer interrupt
+  (`platform/PressureAdcRenesas.cpp`, FspTimer, 1 kHz, analogRead 14 bits) makes windows of 20 ms (a mains period) in a queue;
+  `drivers/PressureSensor` converts, checks (fault out of 0.2..4.8 V) and filters them (`drivers/PressureFilter`, two-state Kalman,
+  own code after the idea of GaggiMate: do NOT copy GaggiMate (CC BY-NC-SA) or Gaggiuino (CC BY-NC) code). Console letter `b`.
+  Tests `test_pressure_filter`, `test_pressure_sensor` (stub queue `stubPressureWindows` in ArduinoStubs.cpp).
+- Decided by the user (2026-12-06), NOT coded yet: 11 bar safety everywhere (pump off, the no-water style error, cleared only by a
+  reboot, written in the journal); calibration wizard (zero, OPV, dimmer level -> pressure / flow, step response -> PI); profile
+  "Gagne" built in like current_auto, chosen by turning the encoder at rest (short name shown; volume through the settings mode;
+  only the volume of the menu overrides the JSON; phase temperatures ignored); one learned stop delay per profile; journal with a
+  pressure curve and the profile; screen during the extraction: small centred pressure (gauge icon) and temperature rows above the
+  volume, at rest the old screen; the pressure under STEAM in the steaming mode.
 
 ## Git rules
 - Commit locally. **Push only when the user says "pousse".** An automatic "Stop hook feedback" about unpushed

@@ -26,8 +26,8 @@
 // A3, the valve relay, a plain output).
 #define PIN_FLOW_IN       A1
 #define PIN_FLOW_OUT      A2
-// Pressure transducer (G1/4, 5 V, 0.5 to 4.5 V for 0 to 1.2 MPa): the pin is only reserved, nothing reads it yet. A7 is a free
-// analog input without an external interrupt.
+// Pressure transducer (G1/4, 5 V, 0.5 to 4.5 V for 0 to 1.2 MPa), see drivers/PressureSensor.h. A7 is an analog input without
+// an external interrupt.
 #define PIN_PRESSURE      A7
 // The two position switch of the steaming mode (see STEAM_SWITCH_DEBOUNCE_MS below). A6: free, and it leaves A4 / A5 (Wire) alone.
 #define PIN_STEAM_SWITCH  A6
@@ -261,6 +261,28 @@
 #define DIMMER_OFFLINE_MS                 3000UL // no good frequency for this long: the dimmer is not ready
 #define DIMMER_RESET_EVERY_MS             10000UL// a module that answers 0 Hz (it started before the mains) is reset at most this often
 #define DIMMER_RESET_WAIT_MS              3000UL // nothing is sent this long after a reset (the module restarts and measures the mains)
+
+// ---------- Pressure transducer (PIN_PRESSURE, see drivers/PressureSensor.h) ----------
+// G1/4, 5 V, 0.5 to 4.5 V for 0 to 12 bar, mounted between the pump and the boiler. It is fed by the same 5 V as the Nano (its 5V
+// pin), which is also the reference of the ADC: the reading is a RATIO of the supply, so a change of the 5 V cancels out.
+// A timer interrupt reads it PRESSURE_SAMPLE_HZ times a second, and every PRESSURE_WINDOW_SAMPLES readings (20 ms = one period
+// of the 50 Hz mains, so the ripple of the vibration pump cancels out) their average goes to the Kalman filter.
+#define PRESSURE_SAMPLE_HZ            1000      // readings per second (timer interrupt, platform/PressureAdcRenesas.cpp)
+#define PRESSURE_WINDOW_SAMPLES       20        // readings averaged into one window: 20 ms
+#define PRESSURE_FULL_SCALE_BAR       12.0f     // the pressure at the top of the span (1.2 MPa)
+#define PRESSURE_ZERO_RATIO           0.100f    // the output at 0 bar, as a ratio of the 5 V: 0.5 V (nominal, until it is calibrated)
+#define PRESSURE_SPAN_RATIO           0.800f    // from 0 to PRESSURE_FULL_SCALE_BAR: 0.5 to 4.5 V
+#define PRESSURE_FAULT_LOW_RATIO      0.040f    // a window under 0.2 V: unplugged, a cut wire or a short to GND
+#define PRESSURE_FAULT_HIGH_RATIO     0.960f    // over 4.8 V: a short to the 5 V
+#define PRESSURE_FAULT_WINDOWS        5         // that many windows in a row (100 ms) make a fault of the sensor
+// The Kalman filter (drivers/PressureFilter.h). First values, chosen on a simulation (test_pressure_filter: +/- 0.3 bar of noise
+// on the windows, a guess) to RETUNE on recordings of the machine. GaggiMate uses 0.01 / 0.5 / 0.95: on a ramp of 3 bar/s its
+// leak keeps the estimate 0.55 bar behind; 20 / 0.98 give 0.18 bar behind, 0.18 bar of overshoot at the end of the ramp, 95 % of a
+// step in 0.2 s, and divide the noise by 3.5 (0.95 more for 0.38 bar behind).
+#define PRESSURE_KF_MEASUREMENT_NOISE 0.01f     // R (bar^2): (0.1 bar)^2, the ripple of the pump left after the 20 ms average
+#define PRESSURE_KF_ACCEL_NOISE       20.0f     // Q scale ((bar/s^2)^2): higher follows faster, lower smooths more
+#define PRESSURE_KF_RATE_LEAK         0.98f     // pull of the rate back to 0, per 30 ms (scaled to the window): lower = less
+                                                // overshoot after a ramp, but more lag during it
 
 #define CALIBRATION_GAIN             0.75f     // 1 = a weighing replaces the loss, 0.75 = converges faster
 #define CALIBRATION_MIN_ML           10

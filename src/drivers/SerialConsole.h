@@ -12,6 +12,10 @@
         100 % asked 100 % | last answer 120 ms ago | operations 5310 lost 0 | bus recoveries 0 | resets 0 | silences 0"; the console
         only notes the letter (dimmerAsked()), the machine prints it
 
+    b   prints one line of the pressure transducer (drivers/PressureSensor.h): filtered pressure and rate, the last window of 20 ms
+        (its ratio of the 5 V and its voltage), the min / max since the last b, the zero, the windows taken and lost, the faults;
+        the console only notes the letter (pressureAsked()), the machine prints it
+
     s   the settings (settings/RemoteSettings.h), a LINE: "s" and a newline prints the list, "s <name> <value>" changes one. The
         console only collects the line (takeSettingsLine()), the machine answers it
 
@@ -37,6 +41,9 @@ class SerialConsole {
 
     // True once after the letter d was received
     bool dimmerAsked() { const bool asked = dimmerAsked_; dimmerAsked_ = false; return asked; }
+
+    // True once after the letter b was received
+    bool pressureAsked() { const bool asked = pressureAsked_; pressureAsked_ = false; return asked; }
 
     // True once after the letter p was received (the machine adds its line about the restarts, settings/BootLog.h)
     bool perfAsked() { const bool asked = perfAsked_; perfAsked_ = false; return asked; }
@@ -66,6 +73,7 @@ class SerialConsole {
 
   private:
     bool dimmerAsked_ = false;
+    bool pressureAsked_ = false;
     bool perfAsked_ = false;
 
     char line_[32] = {};

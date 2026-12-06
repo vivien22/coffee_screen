@@ -95,4 +95,16 @@ unsigned char traceRegister = 0;   // the register that a reset does not clear
 void platformTrace(TraceStep step) { traceRegister = (unsigned char)((traceRegister & 0xF0) | step); }
 void platformTraceCommand(TraceCommand command) { traceRegister = (unsigned char)((traceRegister & 0x0F) | (command << 4)); }
 uint8_t platformTraceRead() { return traceRegister; }
+// the ADC of the pressure transducer (platform/Platform.h): a queue of windows that a test may fill (stubPressureWindows)
+PressureWindow stubPressureWindows[16];
+int stubPressureCount = 0;
+bool platformPressureBegin() { return true; }
+bool platformPressureTake(PressureWindow &window) {
+  if (stubPressureCount == 0) return false;
+  window = stubPressureWindows[0];
+  for (int i = 1; i < stubPressureCount; i++) stubPressureWindows[i - 1] = stubPressureWindows[i];
+  stubPressureCount--;
+  return true;
+}
+uint32_t platformPressureLost() { return 0; }
 int SerialT::availableForWrite() { if (room == 0) stubNow += 10; return room; }

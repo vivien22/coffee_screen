@@ -178,6 +178,8 @@ void SerialConsole::update(const Journal &journal, bool idle) {
       consolePrintln((const char *)line);
     } else if (command == 'd' || command == 'D') {
       dimmerAsked_ = true;
+    } else if (command == 'b' || command == 'B') {
+      pressureAsked_ = true;
     }
     // any other character (a newline after the letter, noise) is ignored
   }

@@ -18,6 +18,7 @@
 #include "../drivers/SteamSwitch.h"
 #include "../drivers/FlowSensor.h"
 #include "../drivers/PumpDimmer.h"
+#include "../drivers/PressureSensor.h"
 #include "../settings/Settings.h"
 #include "ExtractionJournal.h"
 #include "BoilerCooldown.h"
@@ -86,6 +87,7 @@ class CoffeeMachine {
     TemperatureSensor temperature_;
     HeaterController heater_;
     ExtractionController extraction_;
+    PressureSensor pressure_;   // the pressure transducer (read by a timer interrupt, filtered here)
     PumpDimmer dimmer_;       // the power of the pump (the SSR, after it, is switched by the extraction)
     ScreenController screen_;
     BoilerCooldown cooldown_; // the cooldown of the boiler after the steaming mode

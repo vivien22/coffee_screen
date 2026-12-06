@@ -1,0 +1,101 @@
+// PressureSensor: the conversion of a window (ratio of the 5 V) into bar, the zero, the fault of the sensor (out of range), the
+// windows taken from the queue of the interrupt (stub of ArduinoStubs.cpp), and the line of the console command b.
+#include <cstdio>
+#include <cmath>
+#include <cstring>
+#include "src/Config.h"
+#include "src/drivers/PressureSensor.h"
+#include "src/platform/Platform.h"
+#include "TestSupport.h"
+
+extern PressureWindow stubPressureWindows[16];
+extern int stubPressureCount;
+
+static const float DT = 0.020f;
+
+// Feeds the same ratio for a while (the filter settles on it)
+static void hold(PressureSensor &s, float ratio, int windows = 250) {
+  for (int i = 0; i < windows; i++) {
+    s.addWindow(ratio, DT);
+  }
+}
+
+int main() {
+  // ---- conversion: 0.5 V = 0 bar, 2.5 V = 6 bar, 4.5 V = 12 bar (ratios of the 5 V)
+  {
+    PressureSensor s;
+    hold(s, 0.1f);
+    CHECK(fabsf(s.bar()) < 0.01f);
+    hold(s, 0.5f);
+    CHECK(fabsf(s.bar() - 6.0f) < 0.01f);
+    CHECK(fabsf(s.windowBar() - 6.0f) < 1e-4f);
+    hold(s, 0.9f);
+    CHECK(fabsf(s.bar() - 12.0f) < 0.01f);
+    CHECK(!s.faulty());
+  }
+
+  // ---- the zero: a sensor that gives 0.51 V at 0 bar
+  {
+    PressureSensor s;
+    s.setZeroRatio(0.102f);
+    hold(s, 0.102f);
+    CHECK(fabsf(s.bar()) < 0.01f);
+    hold(s, 0.502f);
+    CHECK(fabsf(s.bar() - 6.0f) < 0.01f);
+  }
+
+  // ---- out of range: a few windows are forgiven, PRESSURE_FAULT_WINDOWS in a row make a fault (0 bar), a good one ends it
+  {
+    PressureSensor s;
+    hold(s, 0.5f);   // 6 bar
+    for (int i = 0; i < PRESSURE_FAULT_WINDOWS - 1; i++) {
+      s.addWindow(0.0f, DT);   // unplugged: the input goes to 0
+    }
+    CHECK(!s.faulty());
+    CHECK(fabsf(s.bar() - 6.0f) < 0.01f);   // the windows out of range are not filtered in
+    s.addWindow(0.0f, DT);
+    CHECK(s.faulty());
+    CHECK(s.bar() == 0.0f);
+    s.addWindow(0.99f, DT);   // a short to the 5 V: still faulty
+    CHECK(s.faulty());
+
+    s.addWindow(0.3f, DT);   // plugged again: 3 bar at once (the filter starts again, without the old 6 bar)
+    CHECK(!s.faulty());
+    CHECK(fabsf(s.bar() - 3.0f) < 1e-4f);
+  }
+
+  // ---- the windows of the interrupt: sum and count of 14-bit readings
+  {
+    PressureSensor s;
+    CHECK(s.begin());
+    stubPressureCount = 3;
+    for (int i = 0; i < 3; i++) {
+      stubPressureWindows[i].count = PRESSURE_WINDOW_SAMPLES;
+      stubPressureWindows[i].sum = (uint32_t)(8192 * PRESSURE_WINDOW_SAMPLES);   // half of the 5 V: 6 bar
+    }
+    CHECK(s.update() == 3);
+    CHECK(s.update() == 0);
+    CHECK(s.windows() == 3);
+    CHECK(fabsf(s.ratio() - 0.5f) < 1e-6f);
+    CHECK(fabsf(s.windowBar() - 6.0f) < 1e-4f);
+  }
+
+  // ---- the line of the command b
+  {
+    PressureSensor s;
+    s.begin();
+    hold(s, 0.5f);
+    s.addWindow(0.5025f, DT);   // 6.0375 bar
+    char line[220];
+    s.takeStatus(line, sizeof(line));
+    printf("%s\n", line);
+    CHECK(strncmp(line, "PRESSURE 6.0", 12) == 0);
+    CHECK(strstr(line, "window 6.04 bar (0.5025 = 2513 mV)") != 0);
+    CHECK(strstr(line, "min 6.00 max 6.04 bar") != 0);
+    CHECK(strstr(line, "zero 0.1000") != 0);
+    CHECK(strstr(line, "now no") != 0);
+  }
+
+  printf("%s\n", fails ? "FAILED" : "all passed");
+  return fails ? 1 : 0;
+}
