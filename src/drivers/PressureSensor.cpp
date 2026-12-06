@@ -99,7 +99,7 @@ void PressureSensor::takeStatus(char *text, size_t size) {
   const long zero10000 = lroundf(zeroRatio_ * 10000.0f);
 
   // a signed value in hundredths, as "-0.05" or "9.12"
-  char barText[12], windowText[12], minText[12], maxText[12], peakText[12];
+  char barText[12] = "", windowText[12] = "", minText[12] = "", maxText[12] = "", peakText[12] = "";
   const long values[5] = { barHundredths, windowHundredths, minHundredths, maxHundredths, lroundf(peakBar_ * 100.0f) };
   char *texts[5] = { barText, windowText, minText, maxText, peakText };
   for (uint8_t i = 0; i < 5; i++) {

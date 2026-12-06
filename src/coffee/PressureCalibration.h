@@ -83,14 +83,14 @@ class PressureCalibration {
 
     // The step response: the pressure every PRESSURE_CAL_STEP_SAMPLE_MS, before (baseline) and after the jump
     static const uint16_t STEP_SAMPLES = PRESSURE_CAL_STEP_MS / PRESSURE_CAL_STEP_SAMPLE_MS;
-    float stepBar_[STEP_SAMPLES];
+    float stepBar_[STEP_SAMPLES] = {};
     uint16_t stepCount_ = 0;
     uint32_t nextSampleAt_ = 0;
     float baseline_ = 0.0f;
     uint16_t baselineCount_ = 0;
     bool jumped_ = false;
 
-    char line_[128];
+    char line_[128] = {};
     bool lineReady_ = false;
 
     void say(const char *text);
