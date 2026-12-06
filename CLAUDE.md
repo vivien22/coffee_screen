@@ -182,11 +182,23 @@ CJMCU-111 encoder, MAX31865 + PT100, PID heater, pump and 3-way valve relays, tw
   blank slot: `Journal::read()` now treats only an all-0xFF slot as blank, which also fixed END_DIMMER entries that were taken for
   blank ones); outside an AUTO extraction a line of its own with the phase (FLUSH, WARM, MANUAL, IDLE). Test `overpressure()` of
   test_machine.
-- Decided by the user (2026-12-06), NOT coded yet: calibration wizard (zero, OPV, dimmer level -> pressure / flow, step response -> PI); profile
-  "Gagne" built in like current_auto, chosen by turning the encoder at rest (short name shown; volume through the settings mode;
-  only the volume of the menu overrides the JSON; phase temperatures ignored); one learned stop delay per profile; journal with a
-  pressure curve and the profile; screen during the extraction: small centred pressure (gauge icon) and temperature rows above the
-  volume, at rest the old screen; the pressure under STEAM in the steaming mode.
+- Coded on 2026-12-06 (decided by the user that day, nothing tried on the machine: no transducer yet; details in "Profiles with a
+  pressure" of docs/DOCUMENTATION.md):
+  - Profiles: `docs/profiles/gagne.json` ("Gagne") built in beside current_auto ("Ascaso"); `PROFILE_LIST` in Profiles.h (manual.json is
+    `"utility": true`). Turning the encoder at rest selects the profile (short name shown 2.5 s, `ScreenController::selectProfile`,
+    EEPROM byte 9); the volume is set in the settings mode. Only the menu volume overrides the JSON; phase temperatures ignored.
+  - Pumps `pressure` / `flow` with limits, transitions, adaptive: `ExtractionController::regulatePump()`, `coffee/PressureControl`
+    (FF + PID, drive mapped to PUMP_START_LEVEL..100, level to the dimmer at most every PUMP_LEVEL_HOLD_MS). Gains are GUESSES from a
+    simulation (test_pressure_control). Without a valid pressure: pressure targets never reached, pressure pump at 100 %.
+  - One learned stop delay per profile (EEPROM 8140, 8 slots; AUTO keeps byte 14 and the flow limit rule).
+  - Screen: compact top during anything that runs when the transducer is present (`ScreenController::showPressure`, FontMini, icons
+    ICON_GAUGE / ICON_THERMOMETER_SMALL), pressure under STEAM. test_compact (incremental = fresh drawing).
+  - Journal: `wait` is 4 bits, + `profile` (3 bits) + `pressure` bit; pressure samples (tenths of bar) after In / Out in the curve
+    slot, before the weight (`curvePressureCount`). Console `| pressure` / `| profile <name>`; journal_viewer.html draws it.
+  - Calibration from the console, line `c zero|opv|sweep|step [level]|stop` (`coffee/PressureCalibration`, test_pressure_calibration,
+    `pressureCalibration()` of test_machine): zero kept at EEPROM 8180; OPV stops at 10.5 bar; PI gains printed, not applied.
+  - Open points: settings-mode entry selects the parameter after the volume; flow pumps measure In (not In - Out); the scale stop
+    delay is shared by all profiles; PUMP_START_LEVEL 45 is a guess (`c sweep` measures it).
 
 ## Git rules
 - Commit locally. **Push only when the user says "pousse".** An automatic "Stop hook feedback" about unpushed

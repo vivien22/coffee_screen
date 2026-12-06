@@ -92,5 +92,10 @@ and `FlowVolume` does not learn its delay, as `ExtractionController::finish()` d
    `test_machine`. Differences from the text above: the scale is chosen at the start only (no switch at rest is needed: nothing
    is counted at rest), no warning on the screen yet.
 
+5. Pressure (branch `pressure`, 2026-12-06): profiles with pressure / flow pumps, transitions and pressure targets (`docs/profiles/gagne.json`),
+   chosen with the encoder at rest (`PROFILE_LIST`), the pressure regulation (`coffee/PressureControl`), one learned stop delay per
+   profile, the profile and the pressure curve in the journal, the calibration from the console. See "Profiles with a pressure" in
+   `docs/DOCUMENTATION.md`. Nothing tried on the machine yet: the transducer had not arrived.
+
 Each step is checked with `./test/run.sh` and `./tools/check_flash.sh`. No extraction is started
 on the machine without the agreement of the user.

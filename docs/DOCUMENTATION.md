@@ -861,7 +861,7 @@ reaches it), output on **A7**.
   Values in `Config.h` (`PRESSURE_KF_*`): chosen on a simulation, to retune on recordings of the machine.
 - **Fault** (`src/drivers/PressureSensor.h`): a window under 0.2 V or over 4.8 V (unplugged, cut, short) 5 times in a row (100 ms)
   makes the transducer faulty: the pressure reads 0 until a good window comes back.
-- **Zero:** 0.5 V (`PRESSURE_ZERO_RATIO`) until a calibration measures the real one.
+- **Zero:** 0.5 V (`PRESSURE_ZERO_RATIO`) until `c zero` measures the real one (see the calibration below; kept at EEPROM 8180).
 - **Fitted or not:** `#define PRESSURE_SENSOR` in `Config.h` (commented out until the transducer is there). Without it nothing is
   read and the overpressure safety cannot act: an open input "floats" and could read a false overpressure. With the transducer, fit
   a **100 kΩ resistor from A7 to GND**: a cut wire then reads 0 V (a fault), not noise.
@@ -872,7 +872,63 @@ reaches it), output on **A7**.
   the filtered pressure and rate, the last window (its ratio of the 5 V and its voltage, for a 5.00 V supply), the lowest and highest
   window since the previous `b`, the zero, the windows taken and lost (queue full), the faults.
 
-Only the overpressure safety uses the pressure so far: no pump control, no display. Planned on this branch: the calibration wizard, the profiles with a pressure target ("Gagne") chosen with the encoder, the pressure on the screen.
+#### Profiles with a pressure (2026-12-06)
+
+- **The profiles built in** are the JSON files of `docs/profiles/` (GaggiMate format) converted by `tools/profile_to_header.py` into
+  `src/coffee/Profiles.h`: `current_auto.json` (the AUTO extraction as before, short name "Ascaso") then `gagne.json` ("Gagne": a fill at
+  5 ml/s until 1.2 bar, a soak at 2 ml/s until 3.5 bar, a ramp to 9 bar in 3 s from the pressure measured, a hold, then 2.2 ml/s limited
+  at 9 bar until the volume). `manual.json` is marked `"utility": true` (not in the list).
+- **Choosing one:** at rest (volume selected, no result shown, nothing running), **turning the encoder** goes from one profile to the
+  next; its short name replaces the volume for `PROFILE_NAME_SHOW_MS` (2.5 s). The choice is saved (EEPROM byte 9). The volume is set
+  in the settings mode (long push of the encoder).
+- **What overrides the JSON:** only the volume of the menu (the `volumetric` target of every phase but MANUAL's). The temperatures of
+  the phases are ignored (the setpoint of the settings applies). The pre-infusion volume, wait and flow limit of the menu apply to
+  the AUTO profile only.
+- **Pumps:** `pump.target = "pressure"` regulates the pressure (`coffee/PressureControl`: feedforward `PRESSURE_FF_PERCENT_PER_BAR` +
+  PID `PRESSURE_KP/KI/KD`, every `PRESSURE_CONTROL_PERIOD_MS`, a new level for the dimmer at most every `PUMP_LEVEL_HOLD_MS` because
+  each write is read back; the drive 0..100 % is mapped to the levels `PUMP_START_LEVEL`..100, the pump does not pump below about
+  50 %). `pump.target = "flow"` uses the flow limit of the extraction (window of 1 s, the In sensor), with the `pressure` of the JSON as a
+  ceiling. Transitions instant, linear and the eases, adaptive (from the value measured) or from the previous setpoint, as GaggiMate.
+  **All the gains are first guesses on a simulation**: the calibration below gives measured ones.
+- **Targets:** `pressure` and `flow` (judged after `PROFILE_TARGET_SETTLE_MS` = 1 s in the phase), `volumetric` (the menu volume),
+  `pumped`, and the phase durations. Without a pressure that can be trusted (no transducer, fault) the pressure targets are never
+  reached (the phases end on their duration) and a pressure pump runs at 100 %.
+- **Stop delay:** each profile learns its own (EEPROM 8140.., 8 slots); the AUTO profile keeps the one at byte 14 and the rule "not
+  learned under a flow limit".
+
+#### The screen with the pressure
+
+While something runs (extraction, flush, warm up, MANUAL) and the transducer is fitted, the top of the screen is **compact**: a gauge
+and "9.2 bar", then a small thermometer, the heater dot and "92.4 °C", in the font `FontMini`, icons on the axis of the clock and values
+at the x of the duration; the volume and the duration rows do not change. At rest the usual screen comes back. In the steaming mode
+the pressure is shown under STEAM. "--" when the pressure cannot be trusted. Redrawn at most every `PRESSURE_DISPLAY_MS` (200 ms).
+
+![extraction with the pressure](images/pressure-running.png) ![pressure fault](images/pressure-fault.png) ![steaming with the pressure](images/steaming-pressure.png)
+
+#### The journal with the pressure
+
+Each line keeps the profile (3 bits beside the wait, which keeps 4 bits: 9 s at most) and a bit "pressure". A line of another profile
+than AUTO ends with `| profile Gagne`. The curve of an extraction with the transducer has the pressure (tenths of bar, at the end of
+each 500 ms sample) after the In / Out samples, in the room they leave in the slot: all of it up to 60 s, with the weight of the scale
+up to 45 s; the `CURVE` line gets `| pressure 0,12,85,...` before `| weight`. `journal_viewer.html` draws it on the flow chart with its
+own scale on the right (the Android app must be rebuilt to get it). Older entries read as AUTO without pressure: no `journal_clear`.
+
+#### Calibration from the console (the "wizard")
+
+Steps run one at a time from the serial line, the machine at rest; each answers lines starting with `CAL` (or `ERR`):
+
+| Line | What it does |
+|---|---|
+| `c` | the list of the steps |
+| `c zero` | the transducer reads 0 bar now (machine at rest, pressure let out by a flush): its ratio becomes the zero, refused out of 0.4..0.6 V |
+| `c opv` | valve closed (water only through the OPV), pump 100 %: `CAL OPV 9.4 bar (plateau after 1080 ms), 4.2 ml/s back through it`. Stops at 10.5 bar (`PRESSURE_CAL_STOP_BAR`) so that the 11 bar safety does not lock the machine |
+| `c sweep` | valve open, levels 30 to 100 % by 5, 4 s each: `CAL LEVEL 60 % 3.21 bar 2.40 ml/s` per level (the grouphead empty gives the flow, a blind basket or a test puck the pressure), then where the pump starts to pump |
+| `c step [level]` | valve open, pump stopped 1 s, then a jump to the level (80 % by default) for 4 s: a first order model with a dead time and the gains of a PI, `... dead 0.04 s, tau 0.92 s \| PI: KP 18.6 KI 20.2`. Printed only: copy them into `Config.h` |
+| `c stop` | stops the step running |
+
+Either button, no water (In counts nothing at a level that pumps), a transducer fault, the dimmer or an overpressure also stop a step.
+Nothing is written to the data flash and no standby happens meanwhile. Logic in `coffee/PressureCalibration` (test
+`test_pressure_calibration` on a simulated pump, puck and OPV).
 
 ### The pump dimmer (wired 2026-11-28, driven by the firmware in I2C since 2026-11-29)
 
