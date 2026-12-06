@@ -25,14 +25,15 @@ class BacklightFade {
 
     void set(uint8_t level);   // the backlight at this level now (setBacklight() only when it changes)
 
-    // The backlight comes up from its level, in BACKLIGHT_FADE_IN_MS
+    // The backlight comes up from its level, in BACKLIGHT_FADE_IN_MS (or the duration given to the fadeOut() before it)
     void fadeIn() {
       phase_ = IN;
       started_ = false;
     }
 
-    // The screen goes dark, in BACKLIGHT_FADE_OUT_MS from full (nothing new if it goes dark already)
-    void fadeOut();
+    // The screen goes dark, in BACKLIGHT_FADE_OUT_MS from full (nothing new if it goes dark already). outMs / inMs: other durations for
+    // this change (the profile screen is faster), 0 = the defaults of Config.h
+    void fadeOut(uint16_t outMs = 0, uint16_t inMs = 0);
 
     // Called on every pass: the next level. true once, when the fade out is over (the backlight is off): the caller draws the new
     // screen, then calls fadeIn().
@@ -44,4 +45,6 @@ class BacklightFade {
     uint8_t level_ = 0;      // the level of the backlight now
     uint8_t from_ = 0;       // the level the fade out started from
     uint32_t start_ = 0;
+    uint16_t outMs_ = 0;     // the durations of this change, 0 = BACKLIGHT_FADE_OUT_MS / BACKLIGHT_FADE_IN_MS
+    uint16_t inMs_ = 0;
 };

@@ -906,12 +906,21 @@ reaches it), output on **A7**.
 #### Profiles with a pressure (2026-12-06)
 
 - **The profiles built in** are the JSON files of `docs/profiles/` (GaggiMate format) converted by `tools/profile_to_header.py` into
-  `src/coffee/Profiles.h`: `current_auto.json` (the AUTO extraction as before, short name "Ascaso") then `gagne.json` ("Gagne": a fill at
+  `src/coffee/Profiles.h`: `current_auto.json` (the AUTO extraction as before, short name "Ascaso") then `gagne.json` ("Gagne 1/3": a fill at
   5 ml/s until 1.2 bar, a soak at 2 ml/s until 3.5 bar, a ramp to 9 bar in 3 s from the pressure measured, a hold, then 2.2 ml/s limited
   at 9 bar until the volume). `manual.json` is marked `"utility": true` (not in the list).
 - **Choosing one:** at rest (volume selected, no result shown, nothing running), **turning the encoder** goes from one profile to the
-  next; its short name replaces the volume for `PROFILE_NAME_SHOW_MS` (2.5 s). The choice is saved (EEPROM byte 9). The volume is set
-  in the settings mode (long push of the encoder).
+  next, on the **profile screen** (asked by the user 2026-12-06, variant B of the previews): the first turn fades the whole screen out
+  with the backlight (`PROFILE_FADE_OUT_MS` 80 ms, faster than the steaming mode), draws "PROFIL" in orange, the short name of the
+  profile in the middle and one dot per profile under it (the chosen one orange and larger) in the dark, and fades the backlight in
+  (`PROFILE_FADE_IN_MS` 150 ms). The next turns only fade the name (as a change of parameter: `FADE_OUT_MS` then `FADE_IN_MS`, no dark
+  screen); the dots change with it. `PROFILE_NAME_SHOW_MS` (5 s) after the last turn, or at once on any other action (a button, the long
+  push of the encoder, the steam switch, an extraction), the usual screen comes back the same way. The choice is saved (EEPROM byte 9).
+  The volume is set in the settings mode (long push of the encoder). A short name has up to 11 characters (letters, digits, spaces and
+  "/", the slash being the code ':' of `FontName`) and at most `PROFILE_NAME_MAX_WIDTH` (176 px) wide (`test_text`); in the journal line
+  its spaces become "_" (`| profile Gagne_1/3`).
+
+  ![profile screen](images/profile-gagne.png) ![the name fading](images/profile-fade.png) ![profile screen](images/profile-ascaso.png)
 - **What overrides the JSON:** only the volume of the menu (the `volumetric` target of every phase but MANUAL's). The temperatures of
   the phases are ignored (the setpoint of the settings applies). The pre-infusion volume, wait and flow limit of the menu apply to
   the AUTO profile only.

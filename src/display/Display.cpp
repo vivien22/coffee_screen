@@ -228,12 +228,15 @@ void drawPreinfusionSetting(uint16_t value, bool redrawTag) {
   }
 }
 
-// The characters of FontName are the ASCII ones from '0' to 'z', the space is '@' (see tools/generate_fonts.py); anything else is dropped
+// The characters of FontName are the ASCII ones from '0' to 'z', the space is '@', the slash ':' (see tools/generate_fonts.py); anything
+// else is dropped
 static void nameCodes(const char *name, char *codes, uint8_t size) {
   uint8_t n = 0;
   for (const char *c = name; *c && n + 1 < size; c++) {
     if (*c == ' ') {
       codes[n++] = '@';
+    } else if (*c == '/') {
+      codes[n++] = ':';
     } else if ((*c >= '0' && *c <= '9') || (*c >= 'A' && *c <= 'Z') || (*c >= 'a' && *c <= 'z')) {
       codes[n++] = *c;
     }
@@ -251,19 +254,69 @@ int16_t profileNameWidth(const char *name) {
   return width;
 }
 
-void drawProfileName(const char *name) {
-  const bool repaint = volumeField.repaint;
-  volumeField.repaint = false;
-  if (!repaint) {
-    eraseZone(VOLUME_ZONE_X, VOLUME_ZONE_Y, VOLUME_ZONE_WIDTH, VOLUME_ZONE_HEIGHT);   // the number, its unit and its tag
+// "PROFIL" in the letters of the tags (FontTag codes: P R O F I L), centred by its advances
+void drawProfileTitle() {
+  static const char codes[] = "01>758";
+  int16_t width = 0;
+  for (const char *c = codes; *c; c++) {
+    width += pgm_read_byte(&glyphOf(FONT_TAG, *c)->xAdvance);
   }
-  volumeField.valid = false;   // the next number is drawn whole, its zone erased first
+  putText(FONT_TAG, 120 - width / 2, PROFILE_TITLE_BASELINE, COLOR_TAG, reinterpret_cast<Text>(codes));
+}
 
+void drawProfileName(const char *name, bool erase) {
+  if (erase) {
+    tft.fillRect(PROFILE_NAME_ZONE_X, PROFILE_NAME_ZONE_Y, PROFILE_NAME_ZONE_WIDTH, PROFILE_NAME_ZONE_HEIGHT, COLOR_BG);
+  }
+  const int16_t width = profileNameWidth(name);
+  if (width > PROFILE_NAME_MAX_WIDTH) {
+    return;
+  }
   char codes[12];
   nameCodes(name, codes, sizeof(codes));
-  if (profileNameWidth(name) <= VOLUME_NAME_MAX_WIDTH) {
-    // (on the board putText() reads its text with pgm_read_byte(), which reads the RAM as well on the R4)
-    putText(FONT_NAME, VOLUME_X, VOLUME_NAME_BASELINE, COLOR_TEXT, reinterpret_cast<Text>(codes));
+  // (on the board putText() reads its text with pgm_read_byte(), which reads the RAM as well on the R4)
+  putText(FONT_NAME, 120 - width / 2, PROFILE_NAME_BASELINE, COLOR_TEXT, reinterpret_cast<Text>(codes));
+}
+
+// A color between COLOR_BG and color: amount 0..16
+static uint16_t towardColor(uint16_t color, uint8_t amount) {
+  uint16_t out = 0;
+  const uint8_t shifts[3] = {11, 5, 0};
+  const uint8_t masks[3] = {0x1F, 0x3F, 0x1F};
+  for (uint8_t i = 0; i < 3; i++) {
+    const int16_t bg = (COLOR_BG >> shifts[i]) & masks[i], fg = (color >> shifts[i]) & masks[i];
+    out |= (uint16_t)(bg + (fg - bg) * amount / 16) << shifts[i];
+  }
+  return out;
+}
+
+// A dot, anti-aliased: each pixel of its square gets the part of it inside the circle (4 x 4 points per pixel)
+static void drawDot(int16_t cx, int16_t cy, uint8_t radius, uint16_t color) {
+  const int16_t r = radius + 1;
+  for (int16_t y = -r; y <= r; y++) {
+    for (int16_t x = -r; x <= r; x++) {
+      uint8_t inside = 0;
+      for (uint8_t sy = 0; sy < 4; sy++) {
+        for (uint8_t sx = 0; sx < 4; sx++) {
+          // the points at the quarters of the pixel, in eighths of a pixel from the centre of the dot
+          const int16_t px = 8 * x - 3 + 2 * sx, py = 8 * y - 3 + 2 * sy;
+          inside += (px * px + py * py <= 64 * radius * radius) ? 1 : 0;
+        }
+      }
+      tft.fillRect(cx + x, cy + y, 1, 1, towardColor(color, inside));
+    }
+  }
+}
+
+void drawProfileDots(uint8_t index, uint8_t count) {
+  for (uint8_t k = 0; k < count; k++) {
+    const int16_t x = 120 + (int16_t)(2 * k - (count - 1)) * PROFILE_DOT_SPACING / 2;
+    const bool chosen = k == index;
+    // the dot of the chosen one is larger: the square of the larger one is cleared for both
+    tft.fillRect(x - PROFILE_DOT_RADIUS - 1, PROFILE_DOTS_Y - PROFILE_DOT_RADIUS - 1, 2 * PROFILE_DOT_RADIUS + 3,
+                 2 * PROFILE_DOT_RADIUS + 3, COLOR_BG);
+    drawDot(x, PROFILE_DOTS_Y, chosen ? PROFILE_DOT_RADIUS : PROFILE_DOT_RADIUS - 1,
+            chosen ? COLOR_TAG : towardColor(COLOR_TEXT, 4));
   }
 }
 

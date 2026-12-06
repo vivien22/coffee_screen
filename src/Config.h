@@ -68,8 +68,8 @@
 #define STEAM_SWITCH_DEBOUNCE_MS      30UL   // the level has to stay this long (ms) to count
 #define DEFAULT_STEAMING_TEMPERATURE  135    // used when the EEPROM has never been written
 #define STEAM_SETPOINT_SHOW_MS        2000UL
-// The short name of the profile chosen by turning the encoder at rest stays this long after the last turn, then the volume comes back
-#define PROFILE_NAME_SHOW_MS          2500UL
+// The profile screen (a turn of the encoder at rest) stays this long after the last turn, then the usual screen comes back
+#define PROFILE_NAME_SHOW_MS          5000UL   // the profile screen stays this long after the last turn (5 s, asked by the user 2026-12-06)
 
 // ---------- The calibration of the pressure regulation (coffee/PressureCalibration.h, console line "c <step>", 2026-12-06) ----------
 #define PRESSURE_CAL_STOP_BAR         10.5f    // the pump stops here: the 11 bar safety would lock the machine until a reboot
@@ -485,6 +485,14 @@
 #endif
 #ifndef BACKLIGHT_FADE_IN_MS
 #define BACKLIGHT_FADE_IN_MS     250UL
+#endif
+// The profile screen (a turn of the encoder at rest, asked by the user 2026-12-06): the same fade of the backlight, faster. Without the
+// backlight fades (the tests of the logic) none either.
+#ifndef PROFILE_FADE_OUT_MS
+#define PROFILE_FADE_OUT_MS      (BACKLIGHT_FADE_OUT_MS > 0 ? 80UL : 0UL)
+#endif
+#ifndef PROFILE_FADE_IN_MS
+#define PROFILE_FADE_IN_MS       (BACKLIGHT_FADE_IN_MS > 0 ? 150UL : 0UL)
 #endif
 
 // ---------- Screen refresh ----------

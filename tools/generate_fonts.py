@@ -189,13 +189,16 @@ def main():
 
     # The short names of the profiles (asked by the user 2026-12-06: chosen with the encoder at rest), 22 px digits: the
     # characters keep their ASCII codes from '0' to 'z' (the fonts start at '0': see glyphOf() of DisplayText.h); '@' is the space,
-    # the other codes between them have no glyph
+    # ':' is the slash (2026-12-06, "Gagne 1/3": '/' comes before '0'), the other codes between them have no glyph
     name_glyphs, name_names = [], []
     for code in range(0x30, 0x7B):
         ch = chr(code)
         if ch.isalnum():
             name_glyphs.append(glyph_from_font(name, ch))
             name_names.append("'%s'" % ch)
+        elif ch == ":":
+            name_glyphs.append(glyph_from_font(name, "/"))
+            name_names.append("':' = slash")
         elif ch == "@":
             name_glyphs.append(Glyph([], 0, 0, int(round(name.advance(" "))), 0, 0))
             name_names.append("'@' = space")

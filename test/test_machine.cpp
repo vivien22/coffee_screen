@@ -35,7 +35,9 @@ void drawFlowLimit(uint16_t,bool){} void drawSteamIcon(){L("steamicon");} void d
 // "Off" / "Auto" are logged as the volume 0 / 1 with the tag PRE: the volume shows it as before
 void drawPreinfusionSetting(uint16_t v,bool r){drawVolume(v,TEXT_SIZE_LARGE,PHASE_TAG_PREINFUSION,r,DISPLAY_ROLL_DONE);}
 // The short name of a profile is logged as "name"
-void drawProfileName(const char*n){calls.push_back(std::string("name(")+n+")");}
+void drawProfileName(const char*n,bool){calls.push_back(std::string("name(")+n+")");}
+void drawProfileTitle(){calls.push_back("profileTitle");}
+void drawProfileDots(uint8_t,uint8_t){}
 void drawCompactIcons(bool c){calls.push_back(c?"compact(1)":"compact(0)");}
 void drawCompactPressure(float b,bool v){char s[32];snprintf(s,sizeof s,"cpres(%.1f,%d)",b,v);calls.push_back(s);}
 void drawCompactTemperature(double c,bool e){char s[32];snprintf(s,sizeof s,"ctemp(%.1f,%d)",c,e);calls.push_back(s);}
@@ -293,7 +295,7 @@ static void directCalibration(){
   settle(m); CHECK(savedLoss()>expect-0.01f && savedLoss()<expect+0.01f);
   { Journal jj; JournalEntry je; CHECK(jj.read(0,je) && je.cal==35); }
   // the ready screen: the encoder chooses the profile (2026-12-06; the target is set in the settings mode)
-  m.adjustActiveParameter(2); CHECK(m.screen_.settings().volume==target && m.screen_.settings().profile==1 && m.screen_.profileNameShown());
+  m.adjustActiveParameter(2); CHECK(m.screen_.settings().volume==target && m.screen_.settings().profile==1 && m.screen_.profileScreen());
   m.adjustActiveParameter(-2); CHECK(m.screen_.settings().profile==0);
   // the start button validates it and starts the next extraction
   runAuto(m); before=m.screen_.settings().loss; net=m.extraction_.netVolumeMl(); m.adjustActiveParameter(-4);
@@ -1044,9 +1046,9 @@ static void weighed(){
   for(int i=0;i<3500;i++){ t+=10; weigh(); m.update(); }
   CHECK(m.screen_.weightTenths_!=ScreenController::NO_WEIGHT);
   m.adjustActiveParameter(1); m.adjustActiveParameter(-1); t+=10; weigh(); m.update();
-  CHECK(m.screen_.profileNameShown() && m.screen_.settings().profile==0);
+  CHECK(m.screen_.profileScreen() && m.screen_.settings().profile==0);
   for(int i=0;i<(int)(PROFILE_NAME_SHOW_MS/10)+10;i++){ t+=10; weigh(); m.update(); }
-  CHECK(!m.screen_.profileNameShown() && m.screen_.weightTenths_!=ScreenController::NO_WEIGHT);
+  CHECK(!m.screen_.profileScreen() && m.screen_.weightTenths_!=ScreenController::NO_WEIGHT);
   // the target of the settings mode is shown a moment, not the weight
   m.toggleSettingsMode(); gotoParam(m,PARAMETER_VOLUME); m.adjustActiveParameter(1); t+=10; weigh(); m.update();
   CHECK(m.screen_.weightTenths_==ScreenController::NO_WEIGHT || m.screen_.weightShown()==false);
@@ -1135,7 +1137,7 @@ static void profiles(){
     CoffeeMachine m; t=1000; m.begin();
     CHECK(m.screen_.settings().profile==0);
     calls.clear(); m.adjustActiveParameter(1); step(m,20);
-    CHECK(m.screen_.settings().profile==1 && m.screen_.profileNameShown() && has("name(Gagne)"));
+    CHECK(m.screen_.settings().profile==1 && m.screen_.profileScreen() && has("name(Gagne 1/3)") && has("profileTitle"));
     m.adjustActiveParameter(1); CHECK(m.screen_.settings().profile==0);   // round
     m.adjustActiveParameter(-1); CHECK(m.screen_.settings().profile==1);
     settle(m); CHECK(EEPROM.mem[9]==1);
@@ -1146,7 +1148,7 @@ static void profiles(){
     pressureWindows(m,0.0f,3);
     m.handleStartButton(); unsigned long t0=t;
     CHECK(m.extraction_.isActive() && strcmp(m.extraction_.profile().id,"gagne")==0 && m.extraction_.state()==EXTRACTION_PREINFUSION);
-    CHECK(!m.screen_.profileNameShown());
+    CHECK(!m.screen_.profileScreen());
     // the pressure climbs with the water; In - Out reaches the target volume in the last phase
     float bar=0.0f;
     for(int i=0;i<3000 && m.extraction_.isActive();i++){

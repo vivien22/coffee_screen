@@ -6,7 +6,9 @@
 #include <cstdlib>
 #include <vector>
 #include "src/Config.h"
+#define private public   // (drawNewScreen: a fresh profile screen)
 #include "src/display/ScreenController.h"
+#undef private
 #include "src/display/Layout.h"
 #include "TestSupport.h"
 
@@ -214,6 +216,31 @@ int main() {
     if (diff) printf("settings blink, parameter %d: %d pixels differ\n", parameter, diff);
     CHECK(diff == 0);
     (void)rest;
+  }
+
+  // ---- the profile screen (not the compact top, the same property): turns at any moment, in the middle of the fades of the name; once
+  // settled the picture is what a fresh profile screen of the last profile gives (backlight fades are off in this test: drawn at once)
+  for (int round = 0; round < 60; round++) {
+    ScreenController sc;
+    sc.begin(settings());
+    sc.finishWelcome();
+    sc.showLiveTemperature(t, 92.4);
+    sc.showHeaterState(true);
+    run(sc, 1);
+    settle(sc);
+    sc.selectProfile(1);
+    const int turns = rand() % 6;
+    for (int k = 0; k < turns; k++) {
+      run(sc, rand() % 70);
+      sc.selectProfile(rand() % 2 ? 1 : -1);
+    }
+    settle(sc);
+    CHECK(sc.profileScreen());
+    const Picture incremental = snapshot();
+    sc.drawNewScreen();   // a fresh profile screen of the same profile
+    const int diff = differences(incremental, snapshot());
+    if (diff) printf("profile screen, round %d (%d turns): %d pixels differ\n", round, turns, diff);
+    CHECK(diff == 0);
   }
 
   if (fails == 0) {

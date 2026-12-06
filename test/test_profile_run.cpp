@@ -22,7 +22,7 @@ int main() {
     CHECK(profileCount() == 2);
     CHECK(strcmp(profileAt(0).id, "current_auto") == 0 && !profileAt(0).usesPressure());
     const ShotProfile &gagne = profileAt(1);
-    CHECK(strcmp(gagne.id, "gagne") == 0 && strcmp(gagne.shortName, "Gagne") == 0 && gagne.usesPressure());
+    CHECK(strcmp(gagne.id, "gagne") == 0 && strcmp(gagne.shortName, "Gagne 1/3") == 0 && gagne.usesPressure());
     CHECK(gagne.phaseCount == 5);
     CHECK(gagne.phases[0].pump.mode == PROFILE_PUMP_FLOW && gagne.phases[0].pump.flowMlPerS == 5.0f);
     CHECK(gagne.phases[2].pump.mode == PROFILE_PUMP_PRESSURE && gagne.phases[2].pump.pressureBar == 9.0f);

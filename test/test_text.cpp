@@ -4,6 +4,7 @@
 // them back, as on the board): a code that reads such a string with *p draws garbage and fails too (that was the white artifacts on
 // the units and on the dot of the heater).
 #include <cstdio>
+#include <cstdlib>
 #include "src/Config.h"
 #include "src/display/Display.h"
 #include "src/display/Layout.h"
@@ -112,18 +113,28 @@ int main() {
   Ink limit = inkIn(VOLUME_TAG_X - 2, VOLUME_TAG_BASELINE - 16, 240, VOLUME_TAG_BASELINE + 1);
   CHECK(limit.valid && limit.x1 - limit.x0 <= 48 && insideTheRoundScreen());
 
-  // the short names of the profiles, in place of the volume: every one is drawn (not too wide), inside the zone of the volume (the drop
-  // is not touched) and inside the round screen
+  // the profile screen: every short name is drawn (not too wide), centred, inside its zone (which a new name erases) and inside the round
+  // screen; it replaces an older, longer one completely; "PROFIL" above it, the dots under it
   for (unsigned i = 0; i < sizeof(PROFILE_LIST) / sizeof(PROFILE_LIST[0]); i++) {
-    beginDisplay(); drawVolume(40, TEXT_SIZE_LARGE, PHASE_TAG_NONE, true); drawProfileName(PROFILE_LIST[i]->shortName);
+    beginDisplay(); drawProfileName("Wwwwwwwww", false); drawProfileName(PROFILE_LIST[i]->shortName, true);
     const Ink name = inkIn();
     printf("name %s: x %d..%d, y %d..%d (%d px wide)\n", PROFILE_LIST[i]->shortName, name.x0, name.x1, name.y0, name.y1,
            profileNameWidth(PROFILE_LIST[i]->shortName));
-    CHECK(profileNameWidth(PROFILE_LIST[i]->shortName) <= VOLUME_NAME_MAX_WIDTH);
-    CHECK(name.valid && name.x0 >= VOLUME_ZONE_X && name.y0 >= VOLUME_ZONE_Y && name.y1 <= VOLUME_ZONE_Y + VOLUME_ZONE_HEIGHT);
-    CHECK(insideTheRoundScreen() && onlyColorsOf(COLOR_TEXT));   // (nothing of the 40 ml is left)
+    CHECK(profileNameWidth(PROFILE_LIST[i]->shortName) <= PROFILE_NAME_MAX_WIDTH);
+    CHECK(name.valid && name.x0 >= PROFILE_NAME_ZONE_X && name.x1 < PROFILE_NAME_ZONE_X + PROFILE_NAME_ZONE_WIDTH);
+    CHECK(name.y0 >= PROFILE_NAME_ZONE_Y && name.y1 < PROFILE_NAME_ZONE_Y + PROFILE_NAME_ZONE_HEIGHT);
+    CHECK(std::abs((name.x0 + name.x1) / 2 - 120) <= 3);
+    CHECK(insideTheRoundScreen() && onlyColorsOf(COLOR_TEXT));   // (nothing of the longer name is left)
   }
-  beginDisplay(); drawProfileName("WWWWWWWWW"); CHECK(count(COLOR_BG) == 240 * 240);   // too wide: not drawn
+  CHECK(profileNameWidth("Gagne 1/3") > profileNameWidth("Gagne 13"));   // the slash has a glyph
+  beginDisplay(); drawProfileName("WWWWWWWWWWW", false); CHECK(count(COLOR_BG) == 240 * 240);   // too wide: not drawn
+  beginDisplay(); drawProfileTitle();
+  { const Ink title = inkIn(); CHECK(title.valid && title.y1 <= PROFILE_TITLE_BASELINE + 1 && std::abs((title.x0 + title.x1) / 2 - 120) <= 3);
+    CHECK(onlyColorsOf(COLOR_TAG)); }
+  beginDisplay(); drawProfileDots(1, 2);
+  { const Ink dots = inkIn();
+    CHECK(dots.valid && dots.y0 >= PROFILE_DOTS_Y - PROFILE_DOT_RADIUS - 1 && dots.y1 <= PROFILE_DOTS_Y + PROFILE_DOT_RADIUS + 1);
+    CHECK(frameBuffer[PROFILE_DOTS_Y * 240 + 120 + PROFILE_DOT_SPACING / 2] == COLOR_TAG); }   // the centre of the chosen one (the second)
 
   // "ERR" of a probe fault: 26 px capitals, in the text color
   beginDisplay(); drawTemperatureError();

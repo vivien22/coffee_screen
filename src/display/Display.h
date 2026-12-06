@@ -127,9 +127,13 @@ void drawVolume(uint16_t value, TextSize size, PhaseTag tag, bool redrawTag, uin
 // The setting of the pre-infusion in the volume field, with the tag PRE: "Off" (0), "Auto" (PREINFUSION_AUTO), else the volume in
 // large digits as drawVolume(). redrawTag as drawVolume().
 void drawPreinfusionSetting(uint16_t value, bool redrawTag);
-// The short name of a profile in the volume field, in place of the volume (letters and digits, a space is drawn as a space): the field
-// is erased first, unless a frame of a fade repaints it (repaintField)
-void drawProfileName(const char *name);
+// The profile screen (see PROFILE_* in Layout.h), over a cleared screen: "PROFIL", then the name and the dots
+void drawProfileTitle();
+// The short name of a profile in the middle of the profile screen (letters, digits, spaces, '/'), at the brightness of setTextBrightness
+// (the frames of the fade of a change of name are drawn over the previous one); erase: its zone is cleared first (a new name)
+void drawProfileName(const char *name, bool erase);
+// The dots under the name: one per profile, the chosen one (index) orange and larger
+void drawProfileDots(uint8_t index, uint8_t count);
 // The width (px) a short name takes (its advances)
 int16_t profileNameWidth(const char *name);
 // tag: top right of the field, above the unit, whatever the size of the digits.

@@ -544,6 +544,7 @@ void CoffeeMachine::pollEncoder() {
   }
 
   if (pushEvent == PUSH_LONG) {
+    screen_.leaveProfileScreen();   // any action but a turn at rest brings the usual screen back
     toggleSettingsMode();
     return;
   }
@@ -571,6 +572,7 @@ void CoffeeMachine::pollSelectButton() {
     selectFlushClicked_ = false;
     selectHold_ = SELECT_NOTHING;
     lastActivityAt_ = now;
+    screen_.leaveProfileScreen();   // any action but a turn at rest brings the usual screen back
     if (standby_) {
       wakeUp();   // the first action only wakes the machine
     } else if (settingsMode_) {
@@ -922,6 +924,7 @@ void CoffeeMachine::pollStartButton() {
   if (event == BUTTON_PUSH) {
     longPushPending_ = false;
     lastActivityAt_ = now;
+    screen_.leaveProfileScreen();   // any action but a turn at rest brings the usual screen back
     if (standby_) {
       wakeUp();
     } else if (!steaming_) {   // the steaming mode has no extraction

@@ -151,8 +151,8 @@ const $ = (id) => document.getElementById(id);
 const END_LABEL = { TARGET: "target reached", USER: "stopped (button)", NO_WATER: "no water", MAX_TIME: "maximum time", TIMER: "timer", DIMMER: "dimmer not answering", OVERPRESSURE: "overpressure (11 bar)" };
 const END_SHORT = { TARGET: "target", USER: "button", NO_WATER: "no water", MAX_TIME: "max time", TIMER: "timer", DIMMER: "dimmer", OVERPRESSURE: "overpressure" };
 const PHASE_LABEL = { PRE: "pre-infusion", WAIT: "wait", RUN: "extraction", WARM: "cup warm up", FLUSH: "flush", MANUAL: "MANUAL", IDLE: "nothing running" };
-// A profile other than the AUTO one ends the line with "| profile Gagne" (its short name, spaces as _)
-const LINE = /#(\d+)\s+(\w+)\s+ended in (\w+)\s+tgt (\d+) pre (\d+) wait (\d+)\s*\|\s*(\d+) s\s*\|\s*in ([\d.]+) out ([\d.]+) net (-?[\d.]+) loss ([\d.]+) cup (\d+)(?: cal (\d+))?\s*\|\s*delay ([\d.]+)\s*\|\s*(\d+) -> (\d+) C(?:\s*\|\s*profile (\w+))?/;
+// A profile other than the AUTO one ends the line with "| profile Gagne_1/3" (its short name, spaces as _)
+const LINE = /#(\d+)\s+(\w+)\s+ended in (\w+)\s+tgt (\d+) pre (\d+) wait (\d+)\s*\|\s*(\d+) s\s*\|\s*in ([\d.]+) out ([\d.]+) net (-?[\d.]+) loss ([\d.]+) cup (\d+)(?: cal (\d+))?\s*\|\s*delay ([\d.]+)\s*\|\s*(\d+) -> (\d+) C(?:\s*\|\s*profile ([\w/]+))?/;
 
 // ---- the text of the machine -> the extractions (the last one first, as sent)
 function parse(text) {
@@ -699,8 +699,8 @@ function selfTest() {
   if (e[5].cal !== 0 || e[5].phase !== "PRE") fails.push("last entry");
   const neg = parse("#7 NO_WATER  ended in WAIT  tgt 60 pre 40 wait 5 | 12 s | in 10.0 out 25.0 net -15.0 loss 0.0 cup 0 | delay 0.37 | 60 -> 65 C");
   if (neg.length !== 1 || neg[0].net !== -15) fails.push("negative net");
-  const prof = parse("#8 TARGET  ended in RUN  tgt 36 pre 0 wait 0 | 31 s | in 70.0 out 2.0 net 68.0 loss 30.0 cup 38 | delay 0.40 | 93 -> 92 C | profile Gagne");
-  if (prof.length !== 1 || prof[0].profile !== "Gagne" || e[0].profile !== "") fails.push("profile");
+  const prof = parse("#8 TARGET  ended in RUN  tgt 36 pre 0 wait 0 | 31 s | in 70.0 out 2.0 net 68.0 loss 30.0 cup 38 | delay 0.40 | 93 -> 92 C | profile Gagne_1/3");
+  if (prof.length !== 1 || prof[0].profile !== "Gagne 1/3" || e[0].profile !== "") fails.push("profile");
   show(e);
   if (!$("water").innerHTML.includes("<svg") || !$("more").innerHTML.includes("<svg")) fails.push("charts");
   if ($("rows").children.length !== 6) fails.push("table rows");

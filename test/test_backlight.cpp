@@ -203,6 +203,45 @@ int main() {
   CHECK(snapshot() == completeRedraw(sc));
   CHECK(snapshot().size() == before.size());
 
+  // ---- the profile screen (2026-12-06): a turn at rest fades the whole screen out, faster than the steaming mode (PROFILE_FADE_*), the
+  // profile screen is drawn in the dark; the next turns change the name without a dark screen; 5 s after the last turn the usual screen
+  // comes back the same way
+  CHECK(PROFILE_FADE_OUT_MS < BACKLIGHT_FADE_OUT_MS && PROFILE_FADE_IN_MS < BACKLIGHT_FADE_IN_MS);
+  oldHash = hashOf();
+  events.clear();
+  requestAt = t;
+  CHECK(sc.selectProfile(1) && sc.profileScreen());
+  CHECK(hashOf() == oldHash);               // nothing drawn by the call: the old screen is lit
+  settle(sc);
+  zero = checkFade(oldHash);
+  CHECK(events[zero].at - requestAt >= PROFILE_FADE_OUT_MS && events[zero].at - requestAt <= PROFILE_FADE_OUT_MS + 3 * STEP);
+  CHECK(events.back().at - events[zero].at >= PROFILE_FADE_IN_MS && events.back().at - events[zero].at <= PROFILE_FADE_IN_MS + 3 * STEP);
+  const Picture firstProfile = snapshot();
+  CHECK(completeRedraw(sc) == firstProfile);
+  events.clear();
+  sc.selectProfile(1);                      // the next turn: the name only (the fades of the text are off in this test: at once)
+  run(sc, 100);
+  CHECK(events.empty() && snapshot() != firstProfile && snapshot() == completeRedraw(sc));
+  run(sc, 4000);
+  sc.selectProfile(1);                      // a turn 4 s later: 5 s more
+  run(sc, 4000);
+  CHECK(sc.profileScreen() && events.empty());
+  oldHash = hashOf();
+  run(sc, 1100);                            // 5 s after the last turn
+  settle(sc);
+  CHECK(!sc.profileScreen());
+  checkFade(oldHash);
+  CHECK(snapshot() == completeRedraw(sc));
+  // another action (a button: leaveProfileScreen) brings the usual screen back at once, through the dark
+  sc.selectProfile(1);
+  settle(sc);
+  oldHash = hashOf();
+  events.clear();
+  sc.leaveProfileScreen();
+  settle(sc);
+  checkFade(oldHash);
+  CHECK(!sc.profileScreen() && snapshot() == completeRedraw(sc));
+
   printf(fails ? "%d FAIL\n" : "test_backlight: ALL OK\n", fails);
   return fails != 0;
 }

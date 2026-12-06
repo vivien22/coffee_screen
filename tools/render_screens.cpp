@@ -104,15 +104,15 @@ int main(int argc, char **argv) {
   { ScreenController sc; ready(sc); sc.enterSteaming(); sc.showTemperatureError(); redraw(sc); save("steaming-error"); }
   { ScreenController sc; ready(sc); sc.enterSteaming(); sc.leaveSteaming(true); sc.showLiveTemperature(now_, 118.0); redraw(sc); save("cooldown"); }
 
-  // The choice of the profile at rest: a turn of the encoder shows the short name in place of the volume for PROFILE_NAME_SHOW_MS (the
-  // fade from the volume to the name, the names settled), then the volume comes back
+  // The choice of the profile at rest (variant B, 2026-12-06): a turn replaces the whole screen (backlight fade) by the profile screen;
+  // the next turn fades the name only (in the middle of that fade, then settled)
   {
     ScreenController sc; ready(sc); sc.selectProfile(1);
-    for (int i = 0; i < 6; i++) { now_ += 20; sc.update(now_); }   // in the middle of the fade (the volume gone, the name coming)
-    save("profile-fade");
     for (int i = 0; i < 40; i++) { now_ += 20; sc.update(now_); }
     save("profile-gagne");
     sc.selectProfile(1);   // the next turn: back to the first of the list
+    for (int i = 0; i < 6; i++) { now_ += 20; sc.update(now_); }
+    save("profile-fade");
     for (int i = 0; i < 40; i++) { now_ += 20; sc.update(now_); }
     save("profile-ascaso");
   }

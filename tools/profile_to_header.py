@@ -18,7 +18,7 @@ import unicodedata
 
 MAX_PHASES = 6
 MAX_TARGETS = 3
-SHORT_NAME_MAX = 8   # the letters the screen shows of the name (see ScreenController::showProfileName)
+SHORT_NAME_MAX = 11  # the characters the profile screen shows (see ScreenController::selectProfile; its width is checked by test_text)
 
 EMPTY_TARGET = "{ 0, 0, 0.0f }"
 EMPTY_PHASE = ("    { 0, PROFILE_KIND_BREW, 0, 0, PROFILE_TRANSITION_INSTANT, 0, 0.0f, { PROFILE_PUMP_LEVEL, 0, 0.0f, 0.0f }, 0, { "
@@ -103,8 +103,8 @@ def short_name(profile, path):
     name = ascii_text(profile.get("shortName") or profile["label"])
     if not 1 <= len(name) <= SHORT_NAME_MAX:
         raise ValueError(f"{path}: the short name '{name}' must have 1 to {SHORT_NAME_MAX} letters (add a \"shortName\")")
-    if not re.fullmatch(r"[A-Za-z0-9 ]+", name):
-        raise ValueError(f"{path}: the short name '{name}' may only have letters, digits and spaces (the font of the screen)")
+    if not re.fullmatch(r"[A-Za-z0-9 /]+", name):
+        raise ValueError(f"{path}: the short name '{name}' may only have letters, digits, spaces and / (the font of the screen)")
     return name
 
 

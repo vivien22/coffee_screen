@@ -3,7 +3,7 @@
 #include "ScreenController.h"
 #include "../Config.h"
 #include "Display.h"
-#include "../coffee/ShotProfile.h"   // the short names of the profiles (showProfileName)
+#include "../coffee/ShotProfile.h"   // the short names of the profiles (the profile screen)
 
 // Starts the screen with the saved settings: the volume is selected and every field is drawn.
 void ScreenController::begin(const Settings &settings) {
@@ -57,26 +57,31 @@ bool ScreenController::canDraw() const {
     return false;
   }
 #endif
+  if (profileScreen_) {
+    return false;   // the profile screen replaces the usual one: what changes meanwhile is drawn when it comes back (in full)
+  }
   return backlight_.phase() != BacklightFade::OUT;
 }
 
 // A big change of the screen. The state (steaming_, standbyShown_...) is already the new one. The backlight fades out, update() draws the new
 // screen when it is off (drawNewScreen: the one of the state at that moment, so a second change during the fade only changes what is drawn)
 // and fades the backlight in. Without fades (both durations 0) the new screen is drawn at once.
-void ScreenController::changeScreen() {
+void ScreenController::changeScreen(bool fast) {
   for (uint8_t row = 0; row < ROW_COUNT; row++) {
     fade_[row] = Fade();   // the old screen goes away with what was fading and rolling
   }
   volumeRoll_ = DigitRoll();
   durationRoll_ = DigitRoll();
 
-  if (BACKLIGHT_FADE_OUT_MS + BACKLIGHT_FADE_IN_MS == 0) {
+  const uint16_t outMs = fast ? (uint16_t)PROFILE_FADE_OUT_MS : (uint16_t)BACKLIGHT_FADE_OUT_MS;
+  const uint16_t inMs = fast ? (uint16_t)PROFILE_FADE_IN_MS : (uint16_t)BACKLIGHT_FADE_IN_MS;
+  if (outMs + inMs == 0) {
     backlight_.set(0);
     drawNewScreen();
     backlight_.set(255);
     return;
   }
-  backlight_.fadeOut();
+  backlight_.fadeOut(outMs, inMs);
 }
 
 // The screen as the state describes it, over a cleared screen
@@ -88,13 +93,17 @@ void ScreenController::drawNewScreen() {
   }
 #endif
   clearScreen();
+  if (profileScreen_) {
+    drawProfileScreen();
+    return;
+  }
   redrawScreen();
 }
 
 // The standby: the picture replaces the screen. What changes meanwhile (the temperature...) only marks the fields
 // dirty: leaveStandby() draws them all again.
 void ScreenController::enterStandby() {
-  profileNameShown_ = false;
+  profileScreen_ = false;   // (the picture replaces it)
 #if WELCOME_MS > 0
   standbyShown_ = true;
   changeScreen();   // the picture replaces what was fading
@@ -144,7 +153,7 @@ void ScreenController::redrawScreen() {
 
 // Steaming mode: the screen is cleared, the temperature alone is drawn. The encoder sets the steaming temperature.
 void ScreenController::enterSteaming() {
-  profileNameShown_ = false;
+  profileScreen_ = false;   // (the steaming screen replaces it)
   steaming_ = true;
   cooldown_ = false;   // entered again during the cooldown
   steamSetpointShown_ = false;
@@ -201,6 +210,15 @@ void ScreenController::update(uint32_t now) {
   }
 #endif
 
+  if (profileScreen_) {   // the profile screen: its name fades at a turn; long enough after the last one the usual screen comes back
+    if ((int32_t)(now - profileNameUntil_) >= 0) {
+      leaveProfileScreen();
+    } else {
+      stepProfileFade(now);
+    }
+    return;
+  }
+
   if (steamScreen()) {   // the temperature alone: no tag, no drop
     if (steamSetpointShown_ && (int32_t)(now - steamSetpointUntil_) >= 0) {
       const RowLook before = lookOf(ROW_TEMPERATURE, editor_.active());
@@ -217,10 +235,6 @@ void ScreenController::update(uint32_t now) {
     return;
   }
 
-  // The name of the profile was shown long enough: the target volume comes back
-  if (profileNameShown_ && (int32_t)(now - profileNameUntil_) >= 0) {
-    hideProfileName();
-  }
 
   // Blinking tag: shown and hidden alternately, FLUSH_BLINK_MS each (not while the tag fades in: the blinking waits)
   if (tagBlink_.update(now, fade_[ROW_DURATION].active)) {
@@ -450,21 +464,6 @@ bool ScreenController::adjustActiveParameter(int16_t delta) {
   return true;
 }
 
-void ScreenController::showProfileName(uint8_t index) {
-  profileNameUntil_ = millis() + PROFILE_NAME_SHOW_MS;
-  if (profileNameShown_ && index == profileIndexShown_) {
-    return;
-  }
-  finishFades();
-  const RowLook before = lookOf(ROW_VOLUME, editor_.active());
-  profileNameShown_ = true;
-  profileIndexShown_ = index;
-  // the first turn fades the volume out and the name in; the next ones change the name at once (same look, another value)
-  if (!(canAnimate() && fadeRow(ROW_VOLUME, before, false))) {
-    dirty_ |= DIRTY_VOLUME;
-  }
-}
-
 bool ScreenController::selectProfile(int16_t delta) {
   const int16_t count = profileCount();
   if (count < 2 || delta == 0) {
@@ -476,20 +475,102 @@ bool ScreenController::selectProfile(int16_t delta) {
     next = 0;
   }
   editor_.setProfile(next);
-  showProfileName((uint8_t)next);
+  profileNameUntil_ = millis() + PROFILE_NAME_SHOW_MS;
+
+  if (!profileScreen_) {
+    // The first turn: the whole screen goes dark, the profile screen is drawn in the dark (drawNewScreen) and lit
+    profileScreen_ = true;
+    profileFading_ = false;
+    changeScreen(true);
+  } else if (backlight_.phase() != BacklightFade::OUT && !profileFading_) {
+    // The next turns: the name fades out from its brightness, the new one fades in (stepProfileFade); a turn during the fade changes
+    // only the name that comes (or, in its fade in, starts a fade out from where it is)
+    profileFading_ = true;
+    profileFadeStarted_ = false;
+    profileSwapped_ = false;
+    profileFadeFrom_ = profileLevel_;
+  } else if (profileFading_ && profileSwapped_) {
+    profileFadeStarted_ = false;
+    profileSwapped_ = false;
+    profileFadeFrom_ = profileLevel_;
+  }
+  // (while it goes dark, the screen drawn in the dark will have the profile of the settings)
   return true;
 }
 
-void ScreenController::hideProfileName() {
-  if (!profileNameShown_) {
+void ScreenController::leaveProfileScreen() {
+  if (!profileScreen_) {
     return;
   }
-  finishFades();
-  const RowLook before = lookOf(ROW_VOLUME, editor_.active());
-  profileNameShown_ = false;
-  if (!(canAnimate() && fadeRow(ROW_VOLUME, before, false))) {
-    dirty_ |= DIRTY_VOLUME;
+  profileScreen_ = false;
+  profileFading_ = false;
+  setTextBrightness(255);
+  changeScreen(true);   // the usual screen, drawn in the dark (every field: what changed meanwhile too)
+}
+
+// The profile screen, over a cleared screen: "PROFIL", the name of the profile of the settings at full brightness, the dots
+void ScreenController::drawProfileScreen() {
+  profileIndexShown_ = (uint8_t)settings().profile;
+  profileFading_ = false;
+  profileLevel_ = 255;
+  setTextBrightness(255);
+  drawProfileTitle();
+  drawProfileName(profileAt(profileIndexShown_).shortName, false);
+  drawProfileDots(profileIndexShown_, (uint8_t)profileCount());
+}
+
+// A frame of the fade of the name, at most every FADE_FRAME_MS: as a change of parameter (FADE_OUT_MS down to dark, then the new name
+// from FADE_IN_START_PERCENT up, ease-out, in FADE_IN_MS). The dots change with the name. The frames are drawn over the previous one.
+void ScreenController::stepProfileFade(uint32_t now) {
+  if (!profileFading_) {
+    return;
   }
+  if (!profileFadeStarted_) {
+    profileFadeStarted_ = true;
+    profileFadeStart_ = now;
+    profileFrameAt_ = now;
+  }
+  if ((int32_t)(now - profileFrameAt_) < 0) {
+    return;
+  }
+  profileFrameAt_ = now + FADE_FRAME_MS;
+  const uint32_t elapsed = now - profileFadeStart_;
+
+  if (!profileSwapped_ && elapsed < FADE_OUT_MS) {
+    const uint32_t span = FADE_OUT_MS > FADE_FRAME_MS ? FADE_OUT_MS - FADE_FRAME_MS : 1;
+    profileLevel_ = elapsed >= span ? 0 : (uint8_t)(profileFadeFrom_ - profileFadeFrom_ * elapsed / span);
+    setTextBrightness(profileLevel_);
+    drawProfileName(profileAt(profileIndexShown_).shortName, false);
+    setTextBrightness(255);
+    return;
+  }
+
+  const uint32_t start = 255 * FADE_IN_START_PERCENT / 100;
+  const uint32_t inElapsed = elapsed > FADE_OUT_MS ? elapsed - FADE_OUT_MS : 0;
+  if (!profileSwapped_) {
+    // dark: the new name (and the dots) replace the old ones
+    profileSwapped_ = true;
+    profileIndexShown_ = (uint8_t)settings().profile;
+    drawProfileDots(profileIndexShown_, (uint8_t)profileCount());
+    profileLevel_ = (uint8_t)start;
+    setTextBrightness(FADE_IN_MS > 0 ? profileLevel_ : 255);
+    drawProfileName(profileAt(profileIndexShown_).shortName, true);
+    setTextBrightness(255);
+    if (FADE_IN_MS > 0) {
+      return;
+    }
+  }
+  if (inElapsed >= FADE_IN_MS) {
+    profileLevel_ = 255;
+    profileFading_ = false;
+  } else {
+    const uint32_t remaining = 255 - inElapsed * 255 / FADE_IN_MS;
+    const uint32_t eased = 255 - remaining * remaining * remaining / (255 * 255);   // 0 to 255, fast first
+    profileLevel_ = (uint8_t)(start + eased * (255 - start) / 255);
+  }
+  setTextBrightness(profileLevel_);
+  drawProfileName(profileAt(profileIndexShown_).shortName, false);
+  setTextBrightness(255);
 }
 
 // The volume and the temperature are drawn whole; a setting shown with its tag (pre-infusion, limit, CAL, wait, flush) only has its number
@@ -562,7 +643,7 @@ void ScreenController::showHeaterState(bool on) {
 
 // An extraction starts: volume and duration start again at 0, without tag.
 void ScreenController::showExtractionStarted(bool keepArc) {
-  profileNameShown_ = false;   // the volume of the extraction replaces it at once (drawn whole below)
+  leaveProfileScreen();   // (the usual screen comes back with the fast fade, the values of the extraction on it)
   volumeShown_ = 0;
   durationShown_ = 0;
   volumeTagShown_ = PHASE_TAG_NONE;
@@ -736,10 +817,7 @@ void ScreenController::render(uint32_t now) {
     // While the pre-infusion volume (or the cup weight of the calibration) is selected, the field shows that
     // setting (large digits, with its tag).
     // Otherwise it shows the volume (or the countdown of the pre-infusion volume).
-    if (profileNameShown_ && editor_.active() == PARAMETER_VOLUME) {
-      volumeRoll_ = DigitRoll();
-      drawProfileName(profileAt(profileIndexShown_).shortName);   // the profile being chosen, in place of the volume
-    } else if (editor_.active() == PARAMETER_PREINFUSION) {
+    if (editor_.active() == PARAMETER_PREINFUSION) {
       volumeRoll_ = DigitRoll();   // a setting is drawn as it is: its number does not roll
       drawPreinfusionSetting(settings().preinfusion, redrawTag);   // "Off", "Auto" or the volume
     } else if (editor_.active() == PARAMETER_WARM) {
@@ -901,9 +979,7 @@ ScreenController::RowLook ScreenController::lookOf(Row row, ActiveParameter acti
       look.value = temperatureShown_;
     }
   } else if (row == ROW_VOLUME) {
-    if (profileNameShown_ && active == PARAMETER_VOLUME) {
-      look.kind = LOOK_PROFILE; look.size = TEXT_SIZE_LARGE; look.value = profileIndexShown_;
-    } else if (active == PARAMETER_PREINFUSION) {
+    if (active == PARAMETER_PREINFUSION) {
       look.kind = LOOK_PREINFUSION; look.size = TEXT_SIZE_LARGE; look.tag = PHASE_TAG_PREINFUSION; look.value = settings().preinfusion;
     } else if (active == PARAMETER_WARM) {
       look.kind = LOOK_WARM; look.size = TEXT_SIZE_LARGE; look.tag = PHASE_TAG_WARM; look.value = settings().warm;
@@ -964,8 +1040,6 @@ void ScreenController::drawLook(Row row, const RowLook &look, uint8_t brightness
       drawFlowLimit((uint16_t)look.value, true);
     } else if (look.kind == LOOK_PREINFUSION) {
       drawPreinfusionSetting((uint16_t)look.value, true);
-    } else if (look.kind == LOOK_PROFILE) {
-      drawProfileName(profileAt((uint8_t)look.value).shortName);
     } else {
       drawVolume((uint16_t)(int32_t)look.value, (TextSize)look.size, (PhaseTag)look.tag, true);   // (a weight can be negative)
     }
@@ -1030,6 +1104,9 @@ uint8_t ScreenController::fadingRows() const {
 bool ScreenController::animating() const {
   if (backlight_.phase() != BacklightFade::STEADY) {
     return true;   // the backlight fades at a big change of the screen
+  }
+  if (profileFading_) {
+    return true;   // the name of the profile screen fades
   }
   for (uint8_t row = 0; row < ROW_COUNT; row++) {
     if (fade_[row].active) {

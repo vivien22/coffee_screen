@@ -30,7 +30,7 @@ static const ShotProfile PROFILE_MANUAL = {
 
 // docs/profiles/gagne.json
 static const ShotProfile PROFILE_GAGNE = {
-  "gagne", "Gagne", "Gagne", 5, {
+  "gagne", "Gagne", "Gagne 1/3", 5, {
     { "Fill 5ml/s", PROFILE_KIND_PREINFUSION, 1, 8, PROFILE_TRANSITION_INSTANT, 1, 0.0f, { PROFILE_PUMP_FLOW, 0, 5.0f, 0.0f }, 1, { { PROFILE_TARGET_PRESSURE, PROFILE_OP_GTE, 1.2f }, { 0, 0, 0.0f }, { 0, 0, 0.0f } } },
     { "Soak 2ml/s", PROFILE_KIND_PREINFUSION, 1, 15, PROFILE_TRANSITION_INSTANT, 1, 0.0f, { PROFILE_PUMP_FLOW, 0, 2.0f, 0.0f }, 1, { { PROFILE_TARGET_PRESSURE, PROFILE_OP_GTE, 3.5f }, { 0, 0, 0.0f }, { 0, 0, 0.0f } } },
     { "Ramp 9 bar", PROFILE_KIND_BREW, 1, 6, PROFILE_TRANSITION_LINEAR, 1, 3.0f, { PROFILE_PUMP_PRESSURE, 0, 0.0f, 9.0f }, 1, { { PROFILE_TARGET_PRESSURE, PROFILE_OP_GTE, 8.6f }, { 0, 0, 0.0f }, { 0, 0, 0.0f } } },
