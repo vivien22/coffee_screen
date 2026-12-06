@@ -175,3 +175,7 @@ The full description is in **[docs/DOCUMENTATION.md](docs/DOCUMENTATION.md)**:
 The encoder driver is based on the [CJMCU-111 rotary button demo](https://github.com/ChrisPHL/CJMCU-111-rotary-button-demo)
 by Christian Pohl (push start time, push duration and short / double / long push events were added). The screen uses the
 Adafruit GFX and GC9A01A libraries, the heater the PID_v1 library.
+
+The cup of the welcome picture and of the icon of the Android app comes from the [Twemoji](https://github.com/jdecked/twemoji)
+"hot beverage" emoji (graphics © Twitter, Inc. and other contributors, licensed
+[CC-BY 4.0](https://creativecommons.org/licenses/by/4.0/)), recolored in the orange of the screen.

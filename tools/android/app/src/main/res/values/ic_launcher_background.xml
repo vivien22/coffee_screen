@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The dark background of the screen of the machine behind the cup of the icon -->
+    <color name="ic_launcher_background">#100800</color>
+</resources>
