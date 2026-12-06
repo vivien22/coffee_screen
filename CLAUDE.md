@@ -145,7 +145,9 @@ CJMCU-111 encoder, MAX31865 + PT100, PID heater, pump and 3-way valve relays, tw
   that follow the volume number by number (`test_volume`, `test_pre`, `test_manual`, `test_sim_flow`) with `-DDEFAULT_LOSS_ML=30.0f`.
 - The icons are stored compressed (`src/display/IconsData.h`, generated, do not edit). The readable source is
   `tools/icons_raw.h`; after changing it run `./tools/compress_icons.sh` (it checks that the decoded icons equal the source).
-  It also holds the welcome picture (96 x 96, shown `WELCOME_MS` = 2 s at start-up): to change it, convert a PNG with
+  It also holds the welcome picture (96 x 96, shown `WELCOME_MS` = 2 s at start-up). Since 2026-12-06 (asked by the user) it is drawn from the vector
+  `tools/twemoji_hot_beverage.svg` (the Twemoji cup it was made from) by `tools/welcome_from_svg.py` (Pillow + rsvg-convert; then `compress_icons.sh` and
+  `render_screens.sh`), same size as the R3 one; the Android app icon is the same cup (`tools/android/.../res/drawable/ic_launcher_foreground.xml`). To change it from a PNG instead, convert one with
   `tools/png_to_icon.ps1` (Windows PowerShell, the palette maps each color to a level 0..3, see its header), paste the
   result in `icons_raw.h` and run the script. `test_welcome` checks that the decoder draws the pictures exactly.
   Since 2026-11-24 `icons_raw.h` holds 4-bit pixels (levels 0..15, 15ths of the icon color): the thermometer, drop and clock were smoothed
