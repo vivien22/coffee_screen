@@ -44,6 +44,9 @@ class PressureSensor {
 
     bool present() const { return started_; }   // the timer runs
     bool faulty() const { return faulty_; }     // out of range now (see above)
+    // The pressure can be trusted: read, not faulty, and filtered since the last good window (what the regulation of the pump and the
+    // pressure targets of the profiles need)
+    bool valid() const { return started_ && !faulty_ && filtered_; }
 
     // PRESSURE_MAX_WINDOWS windows in a row at or over PRESSURE_MAX_BAR (never while faulty): the machine stops the pump for good
     bool overLimit() const { return overWindows_ >= PRESSURE_MAX_WINDOWS; }
@@ -68,6 +71,7 @@ class PressureSensor {
     uint8_t overWindows_ = 0;    // windows at or over PRESSURE_MAX_BAR in a row
     float peakBar_ = 0.0f;
     bool faulty_ = false;
+    bool filtered_ = false;      // a good window went through the filter since the start or the last fault
 
     uint32_t windows_ = 0;
     uint16_t faults_ = 0;        // times it became faulty (since the start)

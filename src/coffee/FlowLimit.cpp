@@ -5,9 +5,9 @@
 
 static float clampf(float v, float lo, float hi) { return v < lo ? lo : (v > hi ? hi : v); }
 
-void FlowLimit::begin(float limitMlPerS, uint32_t now, float inMl) {
+void FlowLimit::begin(float limitMlPerS, uint32_t now, float inMl, float startLevel) {
   limit_ = limitMlPerS;
-  level_ = FLOW_LIMIT_START_LEVEL;
+  level_ = startLevel < 0.0f ? (float)FLOW_LIMIT_START_LEVEL : clampf(startLevel, (float)FLOW_LIMIT_MIN_LEVEL, (float)PUMP_LEVEL_FULL);
   flow_ = 0.0f;
   windowStart_ = now;
   inAtWindow_ = inMl;

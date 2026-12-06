@@ -1,18 +1,28 @@
 #!/usr/bin/env python3
 """Converts GaggiMate-format profiles (docs/profiles/*.json) into the constant tables of src/coffee/Profiles.h.
 
-    python3 tools/profile_to_header.py docs/profiles/current_auto.json docs/profiles/manual.json > src/coffee/Profiles.h
+    python3 tools/profile_to_header.py docs/profiles/current_auto.json docs/profiles/manual.json docs/profiles/gagne.json > src/coffee/Profiles.h
 
-One constant per file, named PROFILE_<ID> (id in capitals). Standard library only. Keys that start with "_" are notes and are ignored.
-What the machine cannot do is refused with a message, not skipped: a pressure pump, a target other than pumped / volumetric, a
-transition that is not instant, more phases or targets than coffee/ShotProfile.h holds.
+One constant per file, named PROFILE_<ID> (the "id" of the JSON in capitals, or the name of the file without .json), then
+PROFILE_LIST: the profiles the user chooses with the encoder, in the order of the command line, every one but those marked
+"utility": true. The first one of the list must be current_auto (the AUTO profile of the menu, see coffee/ShotProfile.h).
+Standard library only. Keys that start with "_" are notes and are ignored, and so is the "temperature" of a phase (decided by the user
+2026-12-06: the temperature is the setting of the machine). What the machine cannot do is refused with a message, not skipped: another
+target type, an unknown transition, more phases or targets than coffee/ShotProfile.h holds, a duration that is not whole.
 """
 import json
+import os
+import re
 import sys
 import unicodedata
 
-MAX_PHASES = 4
+MAX_PHASES = 6
 MAX_TARGETS = 3
+SHORT_NAME_MAX = 8   # the letters the screen shows of the name (see ScreenController::showProfileName)
+
+EMPTY_TARGET = "{ 0, 0, 0.0f }"
+EMPTY_PHASE = ("    { 0, PROFILE_KIND_BREW, 0, 0, PROFILE_TRANSITION_INSTANT, 0, 0.0f, { PROFILE_PUMP_LEVEL, 0, 0.0f, 0.0f }, 0, { "
+               + ", ".join([EMPTY_TARGET] * MAX_TARGETS) + " } }")
 
 
 def ascii_text(text):
@@ -21,22 +31,28 @@ def ascii_text(text):
 
 
 def number(value):
-    text = repr(float(value))
-    return text + "f"
+    return repr(float(value)) + "f"
 
 
 def convert_pump(pump, where):
     if isinstance(pump, int):
         if not 0 <= pump <= 100:
             raise ValueError(f"{where}: pump level {pump} is not in 0..100")
-        return f"{{ PROFILE_PUMP_LEVEL, {pump}, 0.0f }}"
-    if pump.get("target") == "flow":
-        return f"{{ PROFILE_PUMP_FLOW, 0, {number(pump['flow'])} }}"
-    raise ValueError(f"{where}: the pump target '{pump.get('target')}' is not supported (no pressure sensor)")
+        return f"{{ PROFILE_PUMP_LEVEL, {pump}, 0.0f, 0.0f }}"
+    target = pump.get("target")
+    flow, pressure = float(pump.get("flow", 0) or 0), float(pump.get("pressure", 0) or 0)
+    if flow < 0 or pressure < 0 or pressure > 11:
+        raise ValueError(f"{where}: flow {flow} / pressure {pressure} out of range (pressure 0..11 bar, the safety is at 11)")
+    if target == "flow":
+        return f"{{ PROFILE_PUMP_FLOW, 0, {number(flow)}, {number(pressure)} }}"
+    if target == "pressure":
+        return f"{{ PROFILE_PUMP_PRESSURE, 0, {number(flow)}, {number(pressure)} }}"
+    raise ValueError(f"{where}: the pump target '{target}' is not supported")
 
 
 def convert_target(target, where):
-    types = {"pumped": "PROFILE_TARGET_PUMPED", "volumetric": "PROFILE_TARGET_VOLUMETRIC"}
+    types = {"pumped": "PROFILE_TARGET_PUMPED", "volumetric": "PROFILE_TARGET_VOLUMETRIC",
+             "pressure": "PROFILE_TARGET_PRESSURE", "flow": "PROFILE_TARGET_FLOW"}
     operators = {"gte": "PROFILE_OP_GTE", "lte": "PROFILE_OP_LTE"}
     if target["type"] not in types:
         raise ValueError(f"{where}: the target '{target['type']}' is not supported")
@@ -45,44 +61,83 @@ def convert_target(target, where):
     return f"{{ {types[target['type']]}, {operators[target['operator']]}, {number(target['value'])} }}"
 
 
+def convert_transition(transition, where):
+    types = {"instant": "PROFILE_TRANSITION_INSTANT", "linear": "PROFILE_TRANSITION_LINEAR", "ease-in": "PROFILE_TRANSITION_EASE_IN",
+             "ease-out": "PROFILE_TRANSITION_EASE_OUT", "ease-in-out": "PROFILE_TRANSITION_EASE_IN_OUT"}
+    kind = transition.get("type", "instant")
+    if kind not in types:
+        raise ValueError(f"{where}: the transition '{kind}' is not supported")
+    duration = float(transition.get("duration", 0) or 0)
+    if duration < 0:
+        raise ValueError(f"{where}: negative transition duration")
+    if kind == "instant":
+        duration = 0.0
+    adaptive = 1 if transition.get("adaptive", False) else 0
+    return f"{types[kind]}, {adaptive}, {number(duration)}"
+
+
 def convert_phase(phase, index):
     where = f"phase {index} ({phase.get('name')})"
     kinds = {"preinfusion": "PROFILE_KIND_PREINFUSION", "brew": "PROFILE_KIND_BREW"}
-    transition = phase.get("transition", {})
-    if transition.get("type", "instant") != "instant" and transition.get("duration", 0) > 0:
-        raise ValueError(f"{where}: only instant transitions are supported")
     targets = phase.get("targets", [])
     if len(targets) > MAX_TARGETS:
         raise ValueError(f"{where}: {len(targets)} targets, PROFILE_MAX_TARGETS is {MAX_TARGETS}")
     duration = phase.get("duration", 0)
-    if duration != int(duration) or duration < 0:
-        raise ValueError(f"{where}: the duration must be a whole number of seconds")
+    if duration != int(duration) or duration < 0 or duration > 600:
+        raise ValueError(f"{where}: the duration must be a whole number of seconds (0..600)")
     converted = [convert_target(t, where) for t in targets]
-    converted += ["{ 0, 0, 0.0f }"] * (MAX_TARGETS - len(converted))
+    converted += [EMPTY_TARGET] * (MAX_TARGETS - len(converted))
     return (f'    {{ "{ascii_text(phase["name"])}", {kinds[phase["phase"]]}, {1 if phase["valve"] else 0}, {int(duration)}, '
+            f'{convert_transition(phase.get("transition", {}), where)}, '
             f'{convert_pump(phase["pump"], where)}, {len(targets)}, {{ {", ".join(converted)} }} }}')
+
+
+def profile_id(profile, path):
+    ident = profile.get("id") or os.path.splitext(os.path.basename(path))[0]
+    if not re.fullmatch(r"[A-Za-z][A-Za-z0-9_]*", ident):
+        raise ValueError(f"{path}: the id '{ident}' must be letters, digits and _")
+    return ident
+
+
+def short_name(profile, path):
+    name = ascii_text(profile.get("shortName") or profile["label"])
+    if not 1 <= len(name) <= SHORT_NAME_MAX:
+        raise ValueError(f"{path}: the short name '{name}' must have 1 to {SHORT_NAME_MAX} letters (add a \"shortName\")")
+    if not re.fullmatch(r"[A-Za-z0-9 ]+", name):
+        raise ValueError(f"{path}: the short name '{name}' may only have letters, digits and spaces (the font of the screen)")
+    return name
 
 
 def convert_profile(path):
     with open(path, encoding="utf-8") as handle:
         profile = json.load(handle)
     phases = profile["phases"]
-    if len(phases) > MAX_PHASES:
+    if not 1 <= len(phases) <= MAX_PHASES:
         raise ValueError(f"{path}: {len(phases)} phases, PROFILE_MAX_PHASES is {MAX_PHASES}")
     rows = [convert_phase(phase, i) for i, phase in enumerate(phases)]
-    rows += ["    { 0, PROFILE_KIND_BREW, 0, 0, { PROFILE_PUMP_LEVEL, 0, 0.0f }, 0, { { 0, 0, 0.0f }, { 0, 0, 0.0f }, { 0, 0, 0.0f } } }"] * (MAX_PHASES - len(phases))
-    name = "PROFILE_" + profile["id"].upper()
-    return (f"// {path}\nstatic const ShotProfile {name} = {{\n  \"{ascii_text(profile['label'])}\", {len(phases)}, {{\n"
+    rows += [EMPTY_PHASE] * (MAX_PHASES - len(phases))
+    ident = profile_id(profile, path)
+    name = "PROFILE_" + ident.upper()
+    text = (f"// {path}\nstatic const ShotProfile {name} = {{\n"
+            f"  \"{ident}\", \"{ascii_text(profile['label'])}\", \"{short_name(profile, path)}\", {len(phases)}, {{\n"
             + ",\n".join(rows) + "\n  }\n};\n")
+    return name, ident, bool(profile.get("utility", False)), text
 
 
 def main(paths):
     if not paths:
         sys.exit(__doc__)
+    converted = [convert_profile(p) for p in paths]
+    listed = [c for c in converted if not c[2]]
+    if not listed or listed[0][1] != "current_auto":
+        raise ValueError("the first profile that is not a utility must be current_auto (the AUTO profile of the menu)")
     sys.stdout.write("// GENERATED by tools/profile_to_header.py from docs/profiles/*.json: do not edit by hand.\n"
                      "// Run it again after a change of a profile (the command is in the header of the script).\n\n"
                      "#pragma once\n#include \"ShotProfile.h\"\n\n")
-    sys.stdout.write("\n".join(convert_profile(p) for p in paths))
+    sys.stdout.write("\n".join(c[3] for c in converted))
+    sys.stdout.write("\n// The profiles chosen with the encoder at rest (not the utilities), the AUTO profile first\n"
+                     "static const ShotProfile *const PROFILE_LIST[] = { "
+                     + ", ".join("&" + c[0] for c in listed) + " };\n")
 
 
 if __name__ == "__main__":

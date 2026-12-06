@@ -55,6 +55,7 @@
 #include "ScaleVolume.h"          // the cup weighed by the scale (an AUTO extraction started while it is there)
 #include "ShotProfile.h"           // the phases of the extraction (profile in the GaggiMate format)
 #include "PuckResistance.h"        // the end of the "Auto" pre-infusion
+#include "PressureControl.h"       // the level of the pump that holds a pressure (PRESSURE pumps, pressure limits)
 
 // The states PREINFUSION..MANUAL are what the screen and the machine see of the phases of the profile (ShotProfile.h, made by
 // makeAutoProfile() / makeManualProfile()): a pre-infusion phase whose pump runs is PREINFUSION, one whose pump is off is
@@ -93,6 +94,24 @@ class ExtractionController {
     // GaggiMate does, so a profile written for it ends its phases at the same moments. The volume target of a brew phase is replaced on
     // every pass by the target volume given to update(). Ignored if an extraction is in progress, or the profile has no phase.
     void startProfile(uint32_t pressTime, const ShotProfile &profile);
+
+    // The pressure of the transducer (drivers/PressureSensor.h), given by the machine on every pass before update(): filtered (bar),
+    // its rate (bar/s), and whether it can be trusted (read, not faulty). Without it the pressure targets are never reached (the
+    // phases end on their duration), a PRESSURE pump runs at PUMP_LEVEL_FULL (the OPV limits the pressure, as before the transducer)
+    // and the pressure limit of a FLOW pump is not applied.
+    void setPressure(float bar, float rateBarPerS, bool valid) {
+      pressureBar_ = bar;
+      pressureRate_ = rateBarPerS;
+      pressureValid_ = valid;
+    }
+
+    // The profile of the extraction in progress (or the last one)
+    const ShotProfile &profile() const { return profile_; }
+    uint8_t phaseIndex() const { return phaseIndex_; }
+
+    // The setpoint of the pump now, in a phase that regulates it (with its transition): bar for a PRESSURE pump, ml/s for a FLOW pump;
+    // 0 otherwise
+    float pumpSetpoint(uint32_t now) const;
 
     // Level (%) of the pump during the pre-infusion of the next AUTO extractions, 0 = the level of the profile
     void setPreinfusionPump(uint8_t level) { preinfusionPump_ = level; }
@@ -286,10 +305,19 @@ class ExtractionController {
     uint32_t phaseLimitMs() const;
 
     // What the phase in progress does, from the profile (the flush and the warm up have their own): the PHASE_* flags of the .cpp,
-    // the duration in seconds, the flow (ml/s) that limits the pump (0 = none)
+    // the duration in seconds
     uint8_t flagsOf(ExtractionState phase) const;
     uint16_t phaseDurationSeconds(ExtractionState phase) const;
-    float phaseFlowLimit() const;
+
+    // The pump of the phase in progress is regulated (a FLOW or a PRESSURE pump of the profile; not the flush nor the warm up)
+    bool pumpRegulated() const;
+    // The level of a regulated pump, computed every PRESSURE_CONTROL_PERIOD_MS (FlowLimit for the flow, PressureControl for the
+    // pressure; with a limit, the lower of the two levels)
+    void regulatePump(uint32_t now);
+    // The start of the regulation in a new phase: the start values of its transition and the controllers, from the pump as it is
+    void beginRegulation(uint32_t now);
+    // The extraction runs the AUTO profile of the menu (its stop delay is not learned under a flow limit, see finish())
+    bool autoProfile() const;
 
     // The state that shows the phase `index` of the profile, and the entry into it (the pump and the valve are set)
     ExtractionState stateOfPhase(uint8_t index) const;
@@ -351,6 +379,17 @@ class ExtractionController {
     float finalOutMl_;
     float flowCheckMl_;         // volume In at the last progress seen (no-flow safety)
     uint32_t flowCheckAt_;      // time of that progress
+
+    // The pressure (see setPressure()) and the regulation of the pump
+    float pressureBar_ = 0.0f;
+    float pressureRate_ = 0.0f;
+    bool pressureValid_ = false;
+    PressureControl pressureControl_;
+    float phaseStartSetpoint_ = 0.0f;   // where the transition of the phase starts (measured if adaptive, else the previous setpoint)
+    float lastPressureSetpoint_ = 0.0f; // the last setpoints of the previous phases, for a transition that is not adaptive
+    float lastFlowSetpoint_ = 0.0f;
+    uint32_t controlAt_ = 0;            // the last step of the regulation
+    uint32_t levelSentAt_ = 0;          // the last level given to the dimmer by the regulation
 
     FlowLimit flowLimit_;       // the level of the pump while the limit applies (RUNNING)
     float flowLimitMlPerS_ = 0.0f;   // the setting; put in the profile at start()

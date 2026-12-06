@@ -6,20 +6,39 @@
 
 // docs/profiles/current_auto.json
 static const ShotProfile PROFILE_CURRENT_AUTO = {
-  "Ascaso AUTO (firmware actuel)", 3, {
-    { "Pre-infusion", PROFILE_KIND_PREINFUSION, 1, 30, { PROFILE_PUMP_LEVEL, 100, 0.0f }, 1, { { PROFILE_TARGET_PUMPED, PROFILE_OP_GTE, 10.0f }, { 0, 0, 0.0f }, { 0, 0, 0.0f } } },
-    { "Attente (trempage)", PROFILE_KIND_PREINFUSION, 1, 5, { PROFILE_PUMP_LEVEL, 0, 0.0f }, 0, { { 0, 0, 0.0f }, { 0, 0, 0.0f }, { 0, 0, 0.0f } } },
-    { "Extraction", PROFILE_KIND_BREW, 1, 0, { PROFILE_PUMP_LEVEL, 100, 0.0f }, 1, { { PROFILE_TARGET_VOLUMETRIC, PROFILE_OP_GTE, 40.0f }, { 0, 0, 0.0f }, { 0, 0, 0.0f } } },
-    { 0, PROFILE_KIND_BREW, 0, 0, { PROFILE_PUMP_LEVEL, 0, 0.0f }, 0, { { 0, 0, 0.0f }, { 0, 0, 0.0f }, { 0, 0, 0.0f } } }
+  "current_auto", "Ascaso AUTO (firmware actuel)", "Ascaso", 3, {
+    { "Pre-infusion", PROFILE_KIND_PREINFUSION, 1, 30, PROFILE_TRANSITION_INSTANT, 0, 0.0f, { PROFILE_PUMP_LEVEL, 100, 0.0f, 0.0f }, 1, { { PROFILE_TARGET_PUMPED, PROFILE_OP_GTE, 10.0f }, { 0, 0, 0.0f }, { 0, 0, 0.0f } } },
+    { "Attente (trempage)", PROFILE_KIND_PREINFUSION, 1, 5, PROFILE_TRANSITION_INSTANT, 0, 0.0f, { PROFILE_PUMP_LEVEL, 0, 0.0f, 0.0f }, 0, { { 0, 0, 0.0f }, { 0, 0, 0.0f }, { 0, 0, 0.0f } } },
+    { "Extraction", PROFILE_KIND_BREW, 1, 0, PROFILE_TRANSITION_INSTANT, 0, 0.0f, { PROFILE_PUMP_LEVEL, 100, 0.0f, 0.0f }, 1, { { PROFILE_TARGET_VOLUMETRIC, PROFILE_OP_GTE, 40.0f }, { 0, 0, 0.0f }, { 0, 0, 0.0f } } },
+    { 0, PROFILE_KIND_BREW, 0, 0, PROFILE_TRANSITION_INSTANT, 0, 0.0f, { PROFILE_PUMP_LEVEL, 0, 0.0f, 0.0f }, 0, { { 0, 0, 0.0f }, { 0, 0, 0.0f }, { 0, 0, 0.0f } } },
+    { 0, PROFILE_KIND_BREW, 0, 0, PROFILE_TRANSITION_INSTANT, 0, 0.0f, { PROFILE_PUMP_LEVEL, 0, 0.0f, 0.0f }, 0, { { 0, 0, 0.0f }, { 0, 0, 0.0f }, { 0, 0, 0.0f } } },
+    { 0, PROFILE_KIND_BREW, 0, 0, PROFILE_TRANSITION_INSTANT, 0, 0.0f, { PROFILE_PUMP_LEVEL, 0, 0.0f, 0.0f }, 0, { { 0, 0, 0.0f }, { 0, 0, 0.0f }, { 0, 0, 0.0f } } }
   }
 };
 
 // docs/profiles/manual.json
 static const ShotProfile PROFILE_MANUAL = {
-  "Ascaso MANUAL", 1, {
-    { "Manual", PROFILE_KIND_BREW, 1, 0, { PROFILE_PUMP_LEVEL, 100, 0.0f }, 0, { { 0, 0, 0.0f }, { 0, 0, 0.0f }, { 0, 0, 0.0f } } },
-    { 0, PROFILE_KIND_BREW, 0, 0, { PROFILE_PUMP_LEVEL, 0, 0.0f }, 0, { { 0, 0, 0.0f }, { 0, 0, 0.0f }, { 0, 0, 0.0f } } },
-    { 0, PROFILE_KIND_BREW, 0, 0, { PROFILE_PUMP_LEVEL, 0, 0.0f }, 0, { { 0, 0, 0.0f }, { 0, 0, 0.0f }, { 0, 0, 0.0f } } },
-    { 0, PROFILE_KIND_BREW, 0, 0, { PROFILE_PUMP_LEVEL, 0, 0.0f }, 0, { { 0, 0, 0.0f }, { 0, 0, 0.0f }, { 0, 0, 0.0f } } }
+  "manual", "Ascaso MANUAL", "Manual", 1, {
+    { "Manual", PROFILE_KIND_BREW, 1, 0, PROFILE_TRANSITION_INSTANT, 0, 0.0f, { PROFILE_PUMP_LEVEL, 100, 0.0f, 0.0f }, 0, { { 0, 0, 0.0f }, { 0, 0, 0.0f }, { 0, 0, 0.0f } } },
+    { 0, PROFILE_KIND_BREW, 0, 0, PROFILE_TRANSITION_INSTANT, 0, 0.0f, { PROFILE_PUMP_LEVEL, 0, 0.0f, 0.0f }, 0, { { 0, 0, 0.0f }, { 0, 0, 0.0f }, { 0, 0, 0.0f } } },
+    { 0, PROFILE_KIND_BREW, 0, 0, PROFILE_TRANSITION_INSTANT, 0, 0.0f, { PROFILE_PUMP_LEVEL, 0, 0.0f, 0.0f }, 0, { { 0, 0, 0.0f }, { 0, 0, 0.0f }, { 0, 0, 0.0f } } },
+    { 0, PROFILE_KIND_BREW, 0, 0, PROFILE_TRANSITION_INSTANT, 0, 0.0f, { PROFILE_PUMP_LEVEL, 0, 0.0f, 0.0f }, 0, { { 0, 0, 0.0f }, { 0, 0, 0.0f }, { 0, 0, 0.0f } } },
+    { 0, PROFILE_KIND_BREW, 0, 0, PROFILE_TRANSITION_INSTANT, 0, 0.0f, { PROFILE_PUMP_LEVEL, 0, 0.0f, 0.0f }, 0, { { 0, 0, 0.0f }, { 0, 0, 0.0f }, { 0, 0, 0.0f } } },
+    { 0, PROFILE_KIND_BREW, 0, 0, PROFILE_TRANSITION_INSTANT, 0, 0.0f, { PROFILE_PUMP_LEVEL, 0, 0.0f, 0.0f }, 0, { { 0, 0, 0.0f }, { 0, 0, 0.0f }, { 0, 0, 0.0f } } }
   }
 };
+
+// docs/profiles/gagne.json
+static const ShotProfile PROFILE_GAGNE = {
+  "gagne", "Gagne", "Gagne", 5, {
+    { "Fill 5ml/s", PROFILE_KIND_PREINFUSION, 1, 8, PROFILE_TRANSITION_INSTANT, 1, 0.0f, { PROFILE_PUMP_FLOW, 0, 5.0f, 0.0f }, 1, { { PROFILE_TARGET_PRESSURE, PROFILE_OP_GTE, 1.2f }, { 0, 0, 0.0f }, { 0, 0, 0.0f } } },
+    { "Soak 2ml/s", PROFILE_KIND_PREINFUSION, 1, 15, PROFILE_TRANSITION_INSTANT, 1, 0.0f, { PROFILE_PUMP_FLOW, 0, 2.0f, 0.0f }, 1, { { PROFILE_TARGET_PRESSURE, PROFILE_OP_GTE, 3.5f }, { 0, 0, 0.0f }, { 0, 0, 0.0f } } },
+    { "Ramp 9 bar", PROFILE_KIND_BREW, 1, 6, PROFILE_TRANSITION_LINEAR, 1, 3.0f, { PROFILE_PUMP_PRESSURE, 0, 0.0f, 9.0f }, 1, { { PROFILE_TARGET_PRESSURE, PROFILE_OP_GTE, 8.6f }, { 0, 0, 0.0f }, { 0, 0, 0.0f } } },
+    { "Hold 9 bar", PROFILE_KIND_BREW, 1, 5, PROFILE_TRANSITION_INSTANT, 1, 0.0f, { PROFILE_PUMP_PRESSURE, 0, 0.0f, 9.0f }, 0, { { 0, 0, 0.0f }, { 0, 0, 0.0f }, { 0, 0, 0.0f } } },
+    { "Adaptive Flow to 60g", PROFILE_KIND_BREW, 1, 45, PROFILE_TRANSITION_INSTANT, 1, 0.0f, { PROFILE_PUMP_FLOW, 0, 2.2f, 9.0f }, 1, { { PROFILE_TARGET_VOLUMETRIC, PROFILE_OP_GTE, 60.0f }, { 0, 0, 0.0f }, { 0, 0, 0.0f } } },
+    { 0, PROFILE_KIND_BREW, 0, 0, PROFILE_TRANSITION_INSTANT, 0, 0.0f, { PROFILE_PUMP_LEVEL, 0, 0.0f, 0.0f }, 0, { { 0, 0, 0.0f }, { 0, 0, 0.0f }, { 0, 0, 0.0f } } }
+  }
+};
+
+// The profiles chosen with the encoder at rest (not the utilities), the AUTO profile first
+static const ShotProfile *const PROFILE_LIST[] = { &PROFILE_CURRENT_AUTO, &PROFILE_GAGNE };

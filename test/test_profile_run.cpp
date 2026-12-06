@@ -1,0 +1,159 @@
+// The profiles chosen with the encoder (Profiles.h, PROFILE_LIST) and the run of a profile with pressure and flow pumps, pressure
+// targets and a transition ("Gagne", docs/profiles/gagne.json) by ExtractionController, the pressure given by the test.
+
+#include <cstdio>
+#include <string.h>
+#include <math.h>
+#include "src/Config.h"
+#include "src/coffee/ShotProfile.h"
+#include "src/coffee/ExtractionController.h"
+#include "TestSupport.h"
+
+// One pass of the machine: the pressure, then the extraction
+static void pass(ExtractionController &e, uint32_t now, float bar, bool valid = true, uint16_t target = 36) {
+  t = now;
+  e.setPressure(bar, 0.0f, valid);
+  e.update(now, target);
+}
+
+int main() {
+  // ---- the list: the AUTO profile first, then Gagne; an index out of range gives the AUTO profile
+  {
+    CHECK(profileCount() == 2);
+    CHECK(strcmp(profileAt(0).id, "current_auto") == 0 && !profileAt(0).usesPressure());
+    const ShotProfile &gagne = profileAt(1);
+    CHECK(strcmp(gagne.id, "gagne") == 0 && strcmp(gagne.shortName, "Gagne") == 0 && gagne.usesPressure());
+    CHECK(gagne.phaseCount == 5);
+    CHECK(gagne.phases[0].pump.mode == PROFILE_PUMP_FLOW && gagne.phases[0].pump.flowMlPerS == 5.0f);
+    CHECK(gagne.phases[2].pump.mode == PROFILE_PUMP_PRESSURE && gagne.phases[2].pump.pressureBar == 9.0f);
+    CHECK(gagne.phases[2].transition == PROFILE_TRANSITION_LINEAR && gagne.phases[2].transitionSeconds == 3.0f && gagne.phases[2].adaptive);
+    CHECK(gagne.phases[4].pump.mode == PROFILE_PUMP_FLOW && gagne.phases[4].pump.pressureBar == 9.0f);   // the pressure limit
+    CHECK(strcmp(profileAt(7).id, "current_auto") == 0);
+  }
+
+  // ---- the transitions
+  {
+    CHECK(transitionProgress(PROFILE_TRANSITION_INSTANT, 0.0f) == 1.0f);
+    CHECK(transitionProgress(PROFILE_TRANSITION_LINEAR, 0.25f) == 0.25f);
+    CHECK(transitionProgress(PROFILE_TRANSITION_EASE_IN, 0.5f) == 0.25f);
+    CHECK(transitionProgress(PROFILE_TRANSITION_EASE_OUT, 0.5f) == 0.75f);
+    CHECK(transitionProgress(PROFILE_TRANSITION_EASE_IN_OUT, 0.25f) == 0.125f);
+    CHECK(transitionProgress(PROFILE_TRANSITION_EASE_IN_OUT, 0.75f) == 0.875f);
+    CHECK(transitionProgress(PROFILE_TRANSITION_LINEAR, -1.0f) == 0.0f && transitionProgress(PROFILE_TRANSITION_EASE_IN, 2.0f) == 1.0f);
+  }
+
+  // ---- Gagne with the pressure: Fill -> Soak -> Ramp -> Hold -> the flow to the target volume
+  {
+    FlowSensor f;
+    ExtractionController e(4, 16, f);
+    e.begin();
+    t = 0;
+    e.setPressure(0.0f, 0.0f, true);
+    e.startProfile(0, profileAt(1));
+    CHECK(e.state() == EXTRACTION_PREINFUSION && e.phaseIndex() == 0);
+    CHECK(e.pumpLevel() == FLOW_LIMIT_START_LEVEL);       // a FLOW pump starts from the level of the flow limit
+    CHECK(e.pumpSetpoint(0) == 5.0f);
+
+    // A pressure over the target in the first moment of the phase is not judged (the boiler at rest may be under pressure)
+    f.in = 2.0f; pass(e, 500, 2.0f);
+    CHECK(e.phaseIndex() == 0);
+    f.in = 4.0f; pass(e, 1000, 1.0f);
+    CHECK(e.phaseIndex() == 0);
+    f.in = 6.0f; pass(e, 1200, 1.3f);                      // >= 1.2 bar: Soak
+    CHECK(e.state() == EXTRACTION_PREINFUSION && e.phaseIndex() == 1 && e.pumpSetpoint(1200) == 2.0f);
+    f.in = 8.0f; pass(e, 2000, 3.0f);
+    CHECK(e.phaseIndex() == 1);                            // settle time of this phase
+    f.in = 10.0f; pass(e, 2300, 3.6f);                     // >= 3.5 bar: Ramp, from the pressure measured (adaptive)
+    CHECK(e.state() == EXTRACTION_RUNNING && e.phaseIndex() == 2);
+    CHECK(fabsf(e.pumpSetpoint(2300) - 3.6f) < 0.01f);
+    CHECK(fabsf(e.pumpSetpoint(3800) - (3.6f + 5.4f * 0.5f)) < 0.01f);   // half of the 3 s of the transition
+    CHECK(fabsf(e.pumpSetpoint(5300) - 9.0f) < 0.01f && e.pumpSetpoint(9000) == 9.0f);
+
+    // The regulation: the pressure is under the setpoint, the level climbs (a new level at most every PUMP_LEVEL_HOLD_MS)
+    uint8_t first = e.pumpLevel();
+    for (uint32_t now = 2350; now <= 3300; now += 50) {
+      f.in += 0.2f;
+      pass(e, now, 3.6f);
+    }
+    CHECK(e.pumpLevel() > first);
+    CHECK(e.phaseIndex() == 2);
+    pass(e, 3400, 8.7f);                                    // >= 8.6 bar: Hold
+    CHECK(e.phaseIndex() == 3 && e.pumpSetpoint(3400) == 9.0f);
+    for (uint32_t now = 3450; now < 8400; now += 50) {      // 5 s at 9 bar
+      f.in += 0.1f;
+      pass(e, now, 9.0f);
+    }
+    pass(e, 8450, 9.0f);
+    CHECK(e.phaseIndex() == 4 && e.pumpSetpoint(8450) == 2.2f);
+
+    // The pressure limit of the last phase (9 bar): over it the level goes down, below what the flow asks
+    const uint8_t before = e.pumpLevel();
+    for (uint32_t now = 8500; now < 10000; now += 50) {
+      f.in += 0.1f;
+      pass(e, now, 10.0f);
+    }
+    CHECK(e.pumpLevel() < before);
+
+    // The target volume of the menu (36 ml), not the 60 of the JSON: the cup is In - Out - loss
+    f.rate = 120.0f;
+    f.in = 36.0f + DEFAULT_LOSS_ML + 5.0f;
+    pass(e, 10050, 9.0f);
+    CHECK(e.state() == EXTRACTION_FINISHED && e.endReason() == END_TARGET);
+    CHECK(e.pumpLevel() == 0);
+
+    // Its stop delay is learned although the pump was regulated: each profile has its own (only the AUTO profile keeps the rule of the
+    // flow limit)
+    f.rate = 0.0f;
+    f.in += 3.0f;
+    bool learned = false;
+    for (uint32_t now = 10100; now < 10100 + STOP_SETTLE_MS + 500; now += 50) {
+      pass(e, now, 0.5f);
+      learned = learned || e.stopDelayLearned();
+    }
+    CHECK(learned);
+  }
+
+  // ---- Gagne without a pressure that can be trusted: the pressure targets are not reached (the phases end on their duration), the
+  // PRESSURE pump runs at full level
+  {
+    FlowSensor f;
+    ExtractionController e(4, 16, f);
+    e.begin();
+    t = 0;
+    e.setPressure(5.0f, 0.0f, false);
+    e.startProfile(0, profileAt(1));
+    uint32_t now = 0;
+    for (; now < 7900; now += 100) {
+      f.in += 0.5f;
+      pass(e, now, 5.0f, false);
+    }
+    CHECK(e.phaseIndex() == 0);                             // Fill: 8 s
+    for (; now < 8000 + 15000 + 200; now += 100) {
+      f.in += 0.5f;
+      pass(e, now, 5.0f, false);
+    }
+    CHECK(e.phaseIndex() == 2 && e.state() == EXTRACTION_RUNNING);   // Soak: 15 s, then Ramp
+    CHECK(e.pumpLevel() == PUMP_LEVEL_FULL);
+    for (; now < 23000 + 2000; now += 100) {
+      f.in += 0.5f;
+      pass(e, now, 5.0f, false);
+    }
+    CHECK(e.pumpLevel() == PUMP_LEVEL_FULL);
+  }
+
+  // ---- the AUTO profile is not changed by the regulation: its pump has the level of its JSON
+  {
+    FlowSensor f;
+    ExtractionController e(4, 16, f);
+    e.begin();
+    t = 0;
+    e.start(0, 10, 5);
+    CHECK(e.state() == EXTRACTION_PREINFUSION && e.pumpLevel() == profileAt(0).phases[0].pump.level);
+    CHECK(e.pumpSetpoint(0) == 0.0f);
+  }
+
+  if (fails == 0) {
+    printf("test_profile_run: ALL OK\n");
+  }
+  return fails;
+}

@@ -54,6 +54,7 @@ void PressureSensor::addWindow(float ratio, float dt) {
       faulty_ = true;
       faults_++;
       filter_.reset();   // the next good window starts the filter again, without the wrong values
+      filtered_ = false;
     }
     return;
   }
@@ -83,6 +84,7 @@ void PressureSensor::addWindow(float ratio, float dt) {
   // The leak of the rate is given per 30 ms: scaled to the length of the window
   filter_.setRateLeak(powf(PRESSURE_KF_RATE_LEAK, dt / 0.030f));
   filter_.update(windowBar_, dt);
+  filtered_ = true;
 }
 
 void PressureSensor::takeStatus(char *text, size_t size) {

@@ -18,7 +18,12 @@
 class FlowLimit {
   public:
     // Start of the RUNNING phase: limitMlPerS is the limit (ml/s, > 0), inMl the volume In of the flow sensor at that moment.
-    void begin(float limitMlPerS, uint32_t now, float inMl);
+    // startLevel: the level to start from (a phase of a profile that follows another one where the pump already ran), negative =
+    // FLOW_LIMIT_START_LEVEL.
+    void begin(float limitMlPerS, uint32_t now, float inMl, float startLevel = -1.0f);
+
+    // A new limit without a restart (the transition of a phase of a profile moves it): the level goes on from where it is
+    void setLimit(float limitMlPerS) { limit_ = limitMlPerS; }
 
     // Called on every pass of RUNNING. Returns the level of the pump now (%).
     uint8_t tick(uint32_t now, float inMl);

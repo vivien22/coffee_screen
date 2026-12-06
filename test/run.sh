@@ -16,7 +16,7 @@ cp test/mock/FlowSimulator.h "$B/real/src/drivers/FlowSensor.h"
 status=0
 # src/coffee/Profiles.h is generated from docs/profiles/*.json: it must be up to date (skipped if python3 is not usable)
 if python3 -c "import sys" >/dev/null 2>&1; then
-  if python3 tools/profile_to_header.py docs/profiles/current_auto.json docs/profiles/manual.json | cmp -s - src/coffee/Profiles.h; then
+  if python3 tools/profile_to_header.py docs/profiles/current_auto.json docs/profiles/manual.json docs/profiles/gagne.json | cmp -s - src/coffee/Profiles.h; then
     echo "profiles: Profiles.h is up to date"
   else
     echo "FAIL: src/coffee/Profiles.h is not what tools/profile_to_header.py makes from docs/profiles (run it, see its header)"
@@ -40,11 +40,12 @@ for t in test/test_*.cpp; do
   # the tests that follow the cup volume number by number were written for a loss of 30 ml: the default of the machine is free to change
   case "$n" in test_volume|test_pre|test_manual|test_sim_flow) EXTRA="$EXTRA -DDEFAULT_LOSS_ML=30.0f";; esac
   # sources linked with the test (the test provides the stubs of what it does not link)
-  C="$B/$d/src/coffee/ExtractionController.cpp $B/$d/src/coffee/FlowLimit.cpp $B/$d/src/coffee/BoilerCooldown.cpp $B/$d/src/coffee/StopDelay.cpp $B/$d/src/coffee/OutEstimate.cpp $B/$d/src/coffee/FlowVolume.cpp $B/$d/src/coffee/Scale.cpp $B/$d/src/coffee/ScaleVolume.cpp $B/$d/src/coffee/ShotProfile.cpp"
+  C="$B/$d/src/coffee/ExtractionController.cpp $B/$d/src/coffee/FlowLimit.cpp $B/$d/src/coffee/BoilerCooldown.cpp $B/$d/src/coffee/StopDelay.cpp $B/$d/src/coffee/OutEstimate.cpp $B/$d/src/coffee/FlowVolume.cpp $B/$d/src/coffee/Scale.cpp $B/$d/src/coffee/ScaleVolume.cpp $B/$d/src/coffee/ShotProfile.cpp $B/$d/src/coffee/PressureControl.cpp"
   case "$n" in
     test_remote_settings) C="$B/$d/src/drivers/ConsoleOut.cpp $B/$d/src/settings/RemoteSettings.cpp $B/$d/src/settings/Settings.cpp $B/$d/src/settings/Flash.cpp $B/$d/src/drivers/Perf.cpp $B/$d/src/coffee/ShotProfile.cpp";;
     test_puck_resistance) C="$C $B/$d/src/display/ParameterEditor.cpp";;
     test_flow_recorder) C="$B/$d/src/coffee/FlowRecorder.cpp";;
+    test_pressure_control) C="$B/$d/src/coffee/PressureControl.cpp";;
     test_pressure_filter) C="$B/$d/src/drivers/PressureFilter.cpp";;
     test_pressure_sensor) C="$B/$d/src/drivers/PressureSensor.cpp $B/$d/src/drivers/PressureFilter.cpp";;
     test_flush|test_pre) C="$C $B/$d/src/settings/Settings.cpp $B/$d/src/settings/Flash.cpp $B/$d/src/drivers/Perf.cpp $B/$d/src/display/ScreenController.cpp $B/$d/src/display/ParameterEditor.cpp $B/$d/src/display/DigitRoll.cpp $B/$d/src/display/BacklightFade.cpp";;

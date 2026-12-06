@@ -1,0 +1,62 @@
+{
+  "id": "gagne",
+  "label": "Gagne",
+  "shortName": "Gagne",
+  "type": "pro",
+  "description": "Profil Gagne adapté pour 20g in / 60g out (ratio 1:3) via estimation volumétrique interne. Idéal pour torréfactions claires.",
+  "temperature": 94,
+  "utility": false,
+  "phases": [
+    {
+      "name": "Fill 5ml/s",
+      "phase": "preinfusion",
+      "valve": 1,
+      "duration": 8,
+      "temperature": 94,
+      "transition": { "type": "instant", "duration": 0, "adaptive": true },
+      "pump": { "target": "flow", "pressure": 0, "flow": 5 },
+      "targets": [ { "type": "pressure", "operator": "gte", "value": 1.2 } ]
+    },
+    {
+      "name": "Soak 2ml/s",
+      "phase": "preinfusion",
+      "valve": 1,
+      "duration": 15,
+      "temperature": 94,
+      "transition": { "type": "instant", "duration": 0, "adaptive": true },
+      "pump": { "target": "flow", "pressure": 0, "flow": 2 },
+      "targets": [ { "type": "pressure", "operator": "gte", "value": 3.5 } ]
+    },
+    {
+      "name": "Ramp 9 bar",
+      "phase": "brew",
+      "valve": 1,
+      "duration": 6,
+      "temperature": 94,
+      "transition": { "type": "linear", "duration": 3, "adaptive": true },
+      "pump": { "target": "pressure", "pressure": 9, "flow": 0 },
+      "targets": [ { "type": "pressure", "operator": "gte", "value": 8.6 } ]
+    },
+    {
+      "name": "Hold 9 bar",
+      "phase": "brew",
+      "valve": 1,
+      "duration": 5,
+      "temperature": 94,
+      "transition": { "type": "instant", "duration": 0, "adaptive": true },
+      "pump": { "target": "pressure", "pressure": 9, "flow": 0 },
+      "targets": []
+    },
+    {
+      "name": "Adaptive Flow to 60g",
+      "phase": "brew",
+      "valve": 1,
+      "duration": 45,
+      "temperature": 93,
+      "transition": { "type": "instant", "duration": 0, "adaptive": true },
+      "pump": { "target": "flow", "pressure": 9, "flow": 2.2 },
+      "targets": [ { "type": "volumetric", "operator": "gte", "value": 60 } ]
+    }
+  ],
+  "_note": "Donné par l'utilisateur le 2026-12-06 (sans id ni shortName : ajoutés). Les températures des phases sont ignorées. La cible volumétrique (60) est remplacée par le volume du menu."
+}

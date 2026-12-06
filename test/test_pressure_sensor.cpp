@@ -56,6 +56,7 @@ int main() {
     s.addWindow(0.0f, DT);
     CHECK(s.faulty());
     CHECK(s.bar() == 0.0f);
+    CHECK(!s.valid());   // (not started either: addWindow() is called by the test)
     s.addWindow(0.99f, DT);   // a short to the 5 V: still faulty
     CHECK(s.faulty());
 
@@ -94,12 +95,14 @@ int main() {
   {
     PressureSensor s;
     CHECK(s.begin());
+    CHECK(!s.valid());   // started, nothing read yet
     stubPressureCount = 3;
     for (int i = 0; i < 3; i++) {
       stubPressureWindows[i].count = PRESSURE_WINDOW_SAMPLES;
       stubPressureWindows[i].sum = (uint32_t)(8192 * PRESSURE_WINDOW_SAMPLES);   // half of the 5 V: 6 bar
     }
     CHECK(s.update() == 3);
+    CHECK(s.valid());
     CHECK(s.update() == 0);
     CHECK(s.windows() == 3);
     CHECK(fabsf(s.ratio() - 0.5f) < 1e-6f);

@@ -106,3 +106,28 @@ uint16_t profilePreinfusionTimeoutSeconds() {
 ShotProfile makeManualProfile() {
   return PROFILE_MANUAL;
 }
+
+// The usual quadratic easing curves; fraction is the part of the time of the transition that went by
+float transitionProgress(uint8_t transition, float fraction) {
+  if (transition == PROFILE_TRANSITION_INSTANT || fraction >= 1.0f) {
+    return 1.0f;
+  }
+  if (fraction <= 0.0f) {
+    return 0.0f;
+  }
+  const float rest = 1.0f - fraction;
+  switch (transition) {
+    case PROFILE_TRANSITION_EASE_IN:     return fraction * fraction;
+    case PROFILE_TRANSITION_EASE_OUT:    return 1.0f - rest * rest;
+    case PROFILE_TRANSITION_EASE_IN_OUT: return fraction < 0.5f ? 2.0f * fraction * fraction : 1.0f - 2.0f * rest * rest;
+    default:                             return fraction;   // LINEAR
+  }
+}
+
+uint8_t profileCount() {
+  return (uint8_t)(sizeof(PROFILE_LIST) / sizeof(PROFILE_LIST[0]));
+}
+
+const ShotProfile &profileAt(uint8_t index) {
+  return index < profileCount() ? *PROFILE_LIST[index] : PROFILE_CURRENT_AUTO;
+}

@@ -120,6 +120,7 @@ void CoffeeMachine::update() {
   }
 
   platformTrace(TRACE_EXTRACTION);
+  extraction_.setPressure(pressure_.bar(), pressure_.rate(), pressure_.valid());   // the regulation of the pump and the pressure targets
   if (!steaming_) {
     updateExtraction(now);
     updateCooldown(now);

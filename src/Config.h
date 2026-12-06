@@ -250,6 +250,20 @@
 // ---------- The pump: SSR (pin PIN_PUMP_RELAY) after the dimmer (DimmerLink, I2C on D1 / D0), see drivers/PumpDimmer.h ----------
 #define PUMP_LEVEL_FULL                   100    // the level of the pump when it runs without a limit (%)
 // The levels of the pump in the phases of an extraction are not here: they are in the profiles (docs/profiles/*.json).
+#define PUMP_START_LEVEL                  45     // % of the dimmer under which the pump does not pump (the user: about 50 %, 2026-12-06; to measure)
+
+// ---------- Regulation of the pressure (coffee/PressureControl.h): PRESSURE pumps and pressure limits of the profiles ----------
+// FIRST GUESSES, no transducer yet (2026-12-06): the calibration wizard is meant to measure them. The drive is 0..100 % of
+// PUMP_START_LEVEL..100 % of the dimmer.
+#define PRESSURE_FF_PERCENT_PER_BAR       6.0f   // drive for each bar of the setpoint (9 bar: 54 %), before any correction
+#define PRESSURE_KP                       12.0f  // % of drive per bar of error
+#define PRESSURE_KI                       10.0f  // % of drive per bar of error and per second
+#define PRESSURE_KD                       1.0f   // % of drive per bar/s of the measured rate (damping)
+#define PRESSURE_CONTROL_PERIOD_MS        50UL   // the level of the pump is computed this often...
+#define PUMP_LEVEL_HOLD_MS                200UL  // ...and given to the dimmer at most this often (each write is read back 150 ms later)
+// The pressure and flow targets of a phase are not judged in its first moment: the pressure of the boiler at rest (closed valve, hot
+// water) or the start of the pump would end it at once
+#define PROFILE_TARGET_SETTLE_MS          1000UL
 #define DIMMER_STEP_MS                    3UL    // between two transactions of an operation (the module needs 2 ms before a read)
 #define DIMMER_SET_WAIT_MS                150UL  // between the write of a level and its read back
 #define DIMMER_LEVEL_TOLERANCE            2      // % between the level set and the one read back (50 reads back 49)
