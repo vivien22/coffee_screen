@@ -163,7 +163,14 @@ class ExtractionController {
     // The no-water error found by the cooldown of the boiler (BoilerCooldown.h): the same as the one of an extraction. Ignored during an extraction.
     void setNoWaterError();
 
+    // Cleared by the start button, except after an overpressure (pressureFault()): only a reboot clears that one
     void clearError();
+
+    // The pressure reached PRESSURE_MAX_BAR (drivers/PressureSensor.h): whatever runs stops at once (an extraction ends with the reason
+    // END_OVERPRESSURE), and the controller stays in EXTRACTION_ERROR_NO_WATER until the reboot: clearError() is ignored, nothing
+    // starts, the cooldown pump stays off. The machine shows it as the no-water error (the drop blinks).
+    void pressureFault();
+    bool pressureLocked() const { return pressureLocked_; }
 
     // True while something runs (an extraction, a warm up or a flush), even while the pump is stopped (PREINFUSION_WAIT).
     bool isActive() const {
@@ -271,6 +278,7 @@ class ExtractionController {
     bool degraded() const { return degraded_; }
 
   private:
+    bool pressureLocked_ = false;   // an overpressure happened: nothing runs until the reboot (see pressureFault())
     // Seconds left of a phase (rounded up), given its duration
     uint16_t secondsLeft(uint32_t phaseDurationMs, uint32_t now) const;
 

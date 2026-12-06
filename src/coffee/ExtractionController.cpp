@@ -80,7 +80,7 @@ void ExtractionController::setCooldownPump(bool valveOpen, bool pumpOn) {
   if (isActive()) {
     return;
   }
-  if (pumpOn) {
+  if (pumpOn && !pressureLocked_) {
     setValve(valveOpen);
     setPump(PUMP_LEVEL_FULL);
   } else {
@@ -97,7 +97,7 @@ void ExtractionController::setNoWaterError() {
 
 // Clears the no-water error (the user did a long push).
 void ExtractionController::clearError() {
-  if (state_ == EXTRACTION_ERROR_NO_WATER) {
+  if (state_ == EXTRACTION_ERROR_NO_WATER && !pressureLocked_) {
     state_ = EXTRACTION_IDLE;
   }
 }
@@ -165,6 +165,18 @@ void ExtractionController::endedBy(EndReason reason) {
     endReason_ = reason;
     endPhase_ = state_;
   }
+}
+
+void ExtractionController::pressureFault() {
+  if (isActive()) {
+    endedBy(END_OVERPRESSURE);
+    stop(EXTRACTION_ERROR_NO_WATER);   // the pump off, then the valve closed
+  } else {
+    setPump(0);   // the cooldown, or nothing
+    setValve(false);
+  }
+  state_ = EXTRACTION_ERROR_NO_WATER;
+  pressureLocked_ = true;
 }
 
 void ExtractionController::pumpFault() {

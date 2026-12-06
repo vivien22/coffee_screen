@@ -111,6 +111,7 @@ void CoffeeMachine::update() {
 
   // ----- 2. Pressure, then the extraction (not in the steaming mode: no extraction, no volume is read) -----
   pressure_.update();   // the windows of 20 ms read since the last pass, filtered
+  checkPressure(now);
   if (console_.pressureAsked()) {
     consoleStart(flashQuiet());
     char line[200];
@@ -231,6 +232,41 @@ void CoffeeMachine::updateExtraction(uint32_t now) {
 
   // The drop icon blinks until the no-water error is cleared
   screen_.showNoWater(extraction_.hasNoWaterError());
+}
+
+// The overpressure safety (PRESSURE_MAX_BAR, asked by the user 2026-12-06): checked on every pass, in every mode (also the steaming
+// mode and the cooldown). The pump stops at once and for good (only a reboot clears it), the drop blinks as for the no-water error.
+// It goes to the journal: an AUTO extraction through its own line (its end reason), anything else (MANUAL, flush, warm up, cooldown,
+// nothing running) through a line made here, with the phase it stopped.
+void CoffeeMachine::checkPressure(uint32_t now) {
+  if (!pressure_.overLimit() || extraction_.pressureLocked()) {
+    return;
+  }
+  const ExtractionState stopped = extraction_.isActive() ? extraction_.state() : EXTRACTION_IDLE;
+  const bool autoExtraction = journal_.waiting();   // an AUTO extraction is being recorded: its line comes the usual way
+
+  stopCooldown();
+  extraction_.pressureFault();
+
+  if (!autoExtraction) {
+    const uint8_t temperature = (uint8_t)(int)(temperature_.celsius() - screen_.settings().tempOffset);
+    journal_.start(now, temperature);
+    JournalEntry entry;
+    entry.reason = END_OVERPRESSURE;
+    entry.weighed = 0;
+    entry.phase = stopped;
+    entry.target = screen_.settings().volume;
+    entry.preinfusion = screen_.settings().preinfusion;
+    entry.wait = screen_.settings().preinfusionWait;
+    entry.duration = (uint8_t)extraction_.durationSeconds();
+    entry.inTenths = 0;
+    entry.outTenths = 0;
+    entry.loss = (uint8_t)constrain(extraction_.loss() + 0.5f, 0.0f, 255.0f);
+    entry.cup = 0;
+    entry.delay100 = 0;
+    entry.tempEnd = temperature;
+    journal_.capture(entry);
+  }
 }
 
 // The line for the journal of the last extractions (EEPROM, see Journal.h) is made when its values are final, and written by

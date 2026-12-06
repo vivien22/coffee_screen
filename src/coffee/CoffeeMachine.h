@@ -63,6 +63,7 @@ class CoffeeMachine {
     void updateCooldown(uint32_t now);
     void stopCooldown();       // stopped from outside: the brewing screen comes back
     void captureJournal();     // the extraction is over: its line for the journal is made (and the recording of its curve stops)
+    void checkPressure(uint32_t now);   // the overpressure safety: stops everything for good, journalled
     void validateCalibration();   // CAL validated: the weight goes to the journal (if changed), the loss is corrected
     void calibrateByWeight();     // the scale weighed the cup: the loss is corrected with the weight, no CAL offered
     void closeDirectCalibration();   // end of CAL set over the result: validated (by itself after 5 s, or by the next action), back to the ready screen

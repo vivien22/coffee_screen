@@ -12,6 +12,7 @@ static const char *reasonName(uint8_t reason) {
     case END_MAX_TIME: return "MAX_TIME";
     case END_TIMER:    return "TIMER";
     case END_DIMMER:   return "DIMMER";
+    case END_OVERPRESSURE: return "OVERPRESSURE";
     default:           return "?";
   }
 }
@@ -21,6 +22,10 @@ static const char *phaseName(uint8_t phase) {
     case EXTRACTION_PREINFUSION:      return "PRE";
     case EXTRACTION_PREINFUSION_WAIT: return "WAIT";
     case EXTRACTION_RUNNING:          return "RUN";
+    case EXTRACTION_WARMING:          return "WARM";      // an overpressure can stop anything: these are journalled then only
+    case EXTRACTION_FLUSHING:         return "FLUSH";
+    case EXTRACTION_MANUAL:           return "MANUAL";
+    case EXTRACTION_IDLE:             return "IDLE";      // nothing ran (the cooldown of the boiler, or nothing at all)
     default:                          return "?";
   }
 }

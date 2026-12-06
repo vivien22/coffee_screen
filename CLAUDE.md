@@ -174,8 +174,15 @@ CJMCU-111 encoder, MAX31865 + PT100, PID heater, pump and 3-way valve relays, tw
   `drivers/PressureSensor` converts, checks (fault out of 0.2..4.8 V) and filters them (`drivers/PressureFilter`, two-state Kalman,
   own code after the idea of GaggiMate: do NOT copy GaggiMate (CC BY-NC-SA) or Gaggiuino (CC BY-NC) code). Console letter `b`.
   Tests `test_pressure_filter`, `test_pressure_sensor` (stub queue `stubPressureWindows` in ArduinoStubs.cpp).
-- Decided by the user (2026-12-06), NOT coded yet: 11 bar safety everywhere (pump off, the no-water style error, cleared only by a
-  reboot, written in the journal); calibration wizard (zero, OPV, dimmer level -> pressure / flow, step response -> PI); profile
+- `PRESSURE_SENSOR` (Config.h) is OFF until the transducer arrives (not received on 2026-12-06): nothing read, no safety (a floating
+  A7 could fake an overpressure). Advised: 100 kOhm from A7 to GND.
+- Overpressure (done 2026-12-06, asked by the user): 3 windows >= `PRESSURE_MAX_BAR` 11 bar -> `CoffeeMachine::checkPressure()` stops
+  the cooldown and calls `ExtractionController::pressureFault()`: state EXTRACTION_ERROR_NO_WATER (the drop blinks) with
+  `pressureLocked_`, `clearError()` ignored, cooldown pump refused: only a reboot. Journal reason END_OVERPRESSURE (7, the bits of a
+  blank slot: `Journal::read()` now treats only an all-0xFF slot as blank, which also fixed END_DIMMER entries that were taken for
+  blank ones); outside an AUTO extraction a line of its own with the phase (FLUSH, WARM, MANUAL, IDLE). Test `overpressure()` of
+  test_machine.
+- Decided by the user (2026-12-06), NOT coded yet: calibration wizard (zero, OPV, dimmer level -> pressure / flow, step response -> PI); profile
   "Gagne" built in like current_auto, chosen by turning the encoder at rest (short name shown; volume through the settings mode;
   only the volume of the menu overrides the JSON; phase temperatures ignored); one learned stop delay per profile; journal with a
   pressure curve and the profile; screen during the extraction: small centred pressure (gauge icon) and temperature rows above the

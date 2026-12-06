@@ -267,6 +267,10 @@
 // pin), which is also the reference of the ADC: the reading is a RATIO of the supply, so a change of the 5 V cancels out.
 // A timer interrupt reads it PRESSURE_SAMPLE_HZ times a second, and every PRESSURE_WINDOW_SAMPLES readings (20 ms = one period
 // of the 50 Hz mains, so the ripple of the vibration pump cancels out) their average goes to the Kalman filter.
+// PRESSURE_SENSOR: the transducer is fitted. Without it nothing is read (no timer), the pressure stays 0 and the overpressure safety
+// cannot act: an input left open "floats" and could read anything, even a false overpressure that would stop the machine until
+// the reboot. Fit a 100 kOhm resistor from A7 to GND with the transducer: if its wire is cut, the input reads 0 V (a fault), not noise.
+// #define PRESSURE_SENSOR
 #define PRESSURE_SAMPLE_HZ            1000      // readings per second (timer interrupt, platform/PressureAdcRenesas.cpp)
 #define PRESSURE_WINDOW_SAMPLES       20        // readings averaged into one window: 20 ms
 #define PRESSURE_FULL_SCALE_BAR       12.0f     // the pressure at the top of the span (1.2 MPa)
@@ -275,6 +279,12 @@
 #define PRESSURE_FAULT_LOW_RATIO      0.040f    // a window under 0.2 V: unplugged, a cut wire or a short to GND
 #define PRESSURE_FAULT_HIGH_RATIO     0.960f    // over 4.8 V: a short to the 5 V
 #define PRESSURE_FAULT_WINDOWS        5         // that many windows in a row (100 ms) make a fault of the sensor
+// Overpressure (asked by the user 2026-12-06): the transducer is rated 12 bar and the pump can give much more. That many windows in a
+// row at or over PRESSURE_MAX_BAR (60 ms: not a single spike) stop the pump EVERYWHERE (extraction, MANUAL, flush, warm up, cooldown)
+// with the error of the no-water safety (the drop blinks), but only a reboot clears it; it is written in the journal (OVERPRESSURE).
+// The 20 ms windows are compared, not the filtered pressure (the filter overshoots the end of a ramp a little).
+#define PRESSURE_MAX_BAR              11.0f
+#define PRESSURE_MAX_WINDOWS          3
 // The Kalman filter (drivers/PressureFilter.h). First values, chosen on a simulation (test_pressure_filter: +/- 0.3 bar of noise
 // on the windows, a guess) to RETUNE on recordings of the machine. GaggiMate uses 0.01 / 0.5 / 0.95: on a ramp of 3 bar/s its
 // leak keeps the estimate 0.55 bar behind; 20 / 0.98 give 0.18 bar behind, 0.18 bar of overshoot at the end of the ramp, 95 % of a

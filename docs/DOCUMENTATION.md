@@ -795,6 +795,7 @@ before the target and learns the delay itself, see [The stop before the target](
 | Safety | What it does |
 |---|---|
 | **No-flow** | If the water entering the boiler (In sensor) does not increase by 2 ml in 5 s while the pump runs, the pump stops and the drop blinks. **AUTO / profile extraction** (pre-infusion or main phase, asked 2026-12-06): it is only **paused**, the valve stays as it was and the phase is kept; after refilling the tank, a push of the start button makes it **go on where it stopped** (the pause counts neither in the duration nor in the curve, nor for `DURATION_MAX`), up to the target; a second push ends it as usual. No CAL is offered after it and the scale does not correct the loss. **MANUAL and the cup warming** stop: a push of the start button clears the error (the only way) |
+| **Overpressure** (branch `pressure`, with `PRESSURE_SENSOR`) | 3 windows of 20 ms in a row at **11 bar** or more (`PRESSURE_MAX_BAR`; the transducer is rated 12 bar) stop the pump **whatever runs**: extraction, MANUAL, flush, warm up, cooldown, or even nothing (the boiler under pressure). The drop blinks as for the no-flow error, but the start button does NOT clear it: **only a reboot** does. Written in the journal with the reason `OVERPRESSURE` and the phase it stopped (`RUN`, `FLUSH`, `WARM`, `MANUAL`, `IDLE` = nothing ran) |
 | **Maximum duration** | An extraction stops with an error after `DURATION_MAX` seconds (120 by default) |
 | **Pre-infusion timeout** | The pre-infusion ends after 30 s even if its volume is not reached |
 | **Temperature sensor** | MAX31865 fault or implausible value, even a single reading: the heater is off and the screen shows **ERR** **until the next reboot** (power off and on), even if the next readings are good |
@@ -861,13 +862,17 @@ reaches it), output on **A7**.
 - **Fault** (`src/drivers/PressureSensor.h`): a window under 0.2 V or over 4.8 V (unplugged, cut, short) 5 times in a row (100 ms)
   makes the transducer faulty: the pressure reads 0 until a good window comes back.
 - **Zero:** 0.5 V (`PRESSURE_ZERO_RATIO`) until a calibration measures the real one.
+- **Fitted or not:** `#define PRESSURE_SENSOR` in `Config.h` (commented out until the transducer is there). Without it nothing is
+  read and the overpressure safety cannot act: an open input "floats" and could read a false overpressure. With the transducer, fit
+  a **100 kΩ resistor from A7 to GND**: a cut wire then reads 0 V (a fault), not noise.
+- **Overpressure:** see [Safeties](#-safeties). The line of `b` ends with the highest window since the start (`peak`) and
+  `OVERPRESSURE` once it happened.
 - **The letter `b`** on the USB serial line (115200) answers one line, e.g.
-  `PRESSURE 9.12 bar | rate 0.4 bar/s | window 9.05 bar (0.7032 = 3516 mV) | min 8.80 max 9.31 bar | zero 0.1000 | windows 1234 lost 0 | faults 0 now no`:
+  `PRESSURE 9.12 bar | rate 0.4 bar/s | window 9.05 bar (0.7032 = 3516 mV) | min 8.80 max 9.31 bar | zero 0.1000 | windows 1234 lost 0 | faults 0 now no | peak 9.40 bar`:
   the filtered pressure and rate, the last window (its ratio of the 5 V and its voltage, for a 5.00 V supply), the lowest and highest
   window since the previous `b`, the zero, the windows taken and lost (queue full), the faults.
 
-Nothing uses the pressure yet: no pump control, no safety, no display. Planned on this branch: the 11 bar safety, the calibration
-wizard, the profiles with a pressure target ("Gagne") chosen with the encoder, the pressure on the screen.
+Only the overpressure safety uses the pressure so far: no pump control, no display. Planned on this branch: the calibration wizard, the profiles with a pressure target ("Gagne") chosen with the encoder, the pressure on the screen.
 
 ### The pump dimmer (wired 2026-11-28, driven by the firmware in I2C since 2026-11-29)
 

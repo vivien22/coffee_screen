@@ -14,11 +14,18 @@ PressureSensor::PressureSensor()
 }
 
 bool PressureSensor::begin() {
+#ifdef PRESSURE_SENSOR
   started_ = platformPressureBegin();
+#else
+  started_ = false;   // not fitted (Config.h): nothing is read
+#endif
   return started_;
 }
 
 uint8_t PressureSensor::update() {
+  if (!started_) {
+    return 0;
+  }
   uint8_t taken = 0;
   PressureWindow window;
   while (platformPressureTake(window)) {
@@ -55,6 +62,16 @@ void PressureSensor::addWindow(float ratio, float dt) {
 
   // ----- The pressure of this window, then the filter -----
   windowBar_ = toBar(ratio);
+  peakBar_ = windowBar_ > peakBar_ ? windowBar_ : peakBar_;
+
+  // Overpressure: counted on the windows (see PRESSURE_MAX_BAR); kept once reached (the machine stops for good)
+  if (windowBar_ >= PRESSURE_MAX_BAR) {
+    if (overWindows_ < 255) {
+      overWindows_++;
+    }
+  } else if (overWindows_ < PRESSURE_MAX_WINDOWS) {
+    overWindows_ = 0;
+  }
   if (!minMaxSet_) {
     minBar_ = maxBar_ = windowBar_;
     minMaxSet_ = true;
@@ -80,10 +97,10 @@ void PressureSensor::takeStatus(char *text, size_t size) {
   const long zero10000 = lroundf(zeroRatio_ * 10000.0f);
 
   // a signed value in hundredths, as "-0.05" or "9.12"
-  char barText[12], windowText[12], minText[12], maxText[12];
-  const long values[4] = { barHundredths, windowHundredths, minHundredths, maxHundredths };
-  char *texts[4] = { barText, windowText, minText, maxText };
-  for (uint8_t i = 0; i < 4; i++) {
+  char barText[12], windowText[12], minText[12], maxText[12], peakText[12];
+  const long values[5] = { barHundredths, windowHundredths, minHundredths, maxHundredths, lroundf(peakBar_ * 100.0f) };
+  char *texts[5] = { barText, windowText, minText, maxText, peakText };
+  for (uint8_t i = 0; i < 5; i++) {
     const long v = values[i];
     const long a = v < 0 ? -v : v;
     snprintf(texts[i], 12, "%s%ld.%02ld", v < 0 ? "-" : "", a / 100, a % 100);
@@ -92,9 +109,9 @@ void PressureSensor::takeStatus(char *text, size_t size) {
 
   snprintf(text, size,
            "PRESSURE %s bar | rate %s%ld.%ld bar/s | window %s bar (0.%04ld = %ld mV) | min %s max %s bar | zero 0.%04ld | "
-           "windows %lu lost %lu | faults %u now %s%s",
+           "windows %lu lost %lu | faults %u now %s | peak %s bar%s%s",
            barText, rateTenths < 0 ? "-" : "", rateAbs / 10, rateAbs % 10, windowText, ratio10000, millivolts, minText, maxText,
            zero10000, (unsigned long)windows_, (unsigned long)platformPressureLost(), (unsigned)faults_, faulty_ ? "yes" : "no",
-           started_ ? "" : " | NO TIMER");
+           peakText, overLimit() ? " | OVERPRESSURE" : "", started_ ? "" : " | NOT READ (PRESSURE_SENSOR off, or no timer)");
   minMaxSet_ = false;
 }

@@ -37,7 +37,8 @@ enum EndReason : uint8_t {
   END_NO_WATER,    // the no-flow safety: no water entering the boiler
   END_MAX_TIME,    // the maximum duration of an extraction (DURATION_MAX)
   END_TIMER,       // the last timed phase of the profile elapsed (the timeout of an "Auto" pre-infusion no longer ends the extraction)
-  END_DIMMER       // the pump dimmer stopped answering (drivers/PumpDimmer.h, silent)
+  END_DIMMER,      // the pump dimmer stopped answering (drivers/PumpDimmer.h, silent)
+  END_OVERPRESSURE // the pressure reached PRESSURE_MAX_BAR (drivers/PressureSensor.h): the last value of the 3 bits of the field
 };
 
 // 16 bytes, written as they are (packed: the same size on every board)

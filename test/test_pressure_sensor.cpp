@@ -64,6 +64,32 @@ int main() {
     CHECK(fabsf(s.bar() - 3.0f) < 1e-4f);
   }
 
+  // ---- overpressure: PRESSURE_MAX_WINDOWS windows in a row at or over PRESSURE_MAX_BAR, then kept; a fault never counts
+  {
+    const float over = PRESSURE_ZERO_RATIO + (PRESSURE_MAX_BAR + 0.2f) * PRESSURE_SPAN_RATIO / PRESSURE_FULL_SCALE_BAR;
+    const float exact = PRESSURE_ZERO_RATIO + PRESSURE_MAX_BAR * PRESSURE_SPAN_RATIO / PRESSURE_FULL_SCALE_BAR + 1e-5f;
+    PressureSensor s;
+    hold(s, 0.6f);   // 7.5 bar
+    for (int i = 0; i < PRESSURE_MAX_WINDOWS - 1; i++) {
+      s.addWindow(over, DT);
+    }
+    s.addWindow(0.6f, DT);   // a spike: forgotten
+    CHECK(!s.overLimit());
+    for (int i = 0; i < PRESSURE_MAX_WINDOWS - 1; i++) {
+      s.addWindow(over, DT);
+    }
+    CHECK(!s.overLimit());
+    s.addWindow(exact, DT);   // exactly the limit counts
+    CHECK(s.overLimit());
+    hold(s, 0.5f, 10);   // back down: still kept (only a reboot clears it)
+    CHECK(s.overLimit());
+    CHECK(s.peakBar() >= PRESSURE_MAX_BAR);
+
+    PressureSensor shorted;
+    hold(shorted, 0.99f, 20);   // a short to the 5 V reads "13.4 bar": a fault, not an overpressure
+    CHECK(shorted.faulty() && !shorted.overLimit());
+  }
+
   // ---- the windows of the interrupt: sum and count of 14-bit readings
   {
     PressureSensor s;

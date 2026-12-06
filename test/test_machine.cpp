@@ -12,6 +12,8 @@
 #include "src/settings/Settings.h"
 #include <SPI.h>
 #include "src/coffee/ShotProfile.h"
+#include "src/settings/JournalFormat.h"
+#include "src/platform/Platform.h"   // PressureWindow (the stub queue of the pressure transducer)
 #include "TestSupport.h"
 static const unsigned long RESULT_MS = EXTRACTION_RESULT_DISPLAY_MS;   // how long the values of an extraction stay on the screen (Config.h)
 // The MAX31865 answers the RTD register: the probe is at 93 degrees (PT100, Callendar-Van Dusen) unless a test sets another one
@@ -1048,4 +1050,54 @@ static void weighed(){
   Serial.in.clear();
   printf("weighed: ok\n");
 }
-int main(){ selectButton(); SPI.hook=answer; probeAt(93.0); scenario(); water(); autoSave(); noWater(); temperatureError(); startup(); manualMode(); calibration(); directCalibration(); startButton(); journal(); coldBoiler(); remoteSettings(); bootLog(); steaming(); steamTimeout(); steamSwitch(); flashOutsideExtraction(); stopDelay(); weighed(); weighedArc(); standby(); printf(fails?"%d FAIL\n":"ALL OK\n",fails); return fails!=0; }
+// Overpressure (PRESSURE_MAX_BAR): whatever runs stops for good, the drop blinks as for the no-water error but the start button does not
+// clear it, and it goes to the journal (an AUTO extraction with its own line, anything else with a line of its own)
+extern PressureWindow stubPressureWindows[16]; extern int stubPressureCount;
+static void pressureWindows(CoffeeMachine&m,float bar,int n){
+  const float ratio=PRESSURE_ZERO_RATIO+bar*PRESSURE_SPAN_RATIO/PRESSURE_FULL_SCALE_BAR;
+  stubPressureCount=n; for(int i=0;i<n;i++){ stubPressureWindows[i].count=PRESSURE_WINDOW_SAMPLES; stubPressureWindows[i].sum=(uint32_t)(ratio*16384.0f*PRESSURE_WINDOW_SAMPLES); }
+  t+=20; m.update();
+}
+static void overpressure(){
+  // 1. during a flush
+  memset(EEPROM.mem,0xFF,sizeof(EEPROM.mem)); SettingsStore st; st.load(); SAVE(st,preinfusion,0); SAVE(st,preinfusionWait,0);
+  Journal j; JournalEntry e;
+  {
+    CoffeeMachine m; t=1000; m.begin();
+    m.startFlush(); t+=100; m.flow_.in+=1.0f; m.update(); CHECK(m.extraction_.isFlush() && PUMPON);
+    pressureWindows(m,9.5f,5); CHECK(m.extraction_.isFlush() && PUMPON);               // high, under the limit: nothing
+    pressureWindows(m,11.3f,PRESSURE_MAX_WINDOWS-1); CHECK(PUMPON);                    // not yet
+    pressureWindows(m,11.3f,1);
+    CHECK(!PUMPON && m.extraction_.pumpLevel()==0 && m.extraction_.hasNoWaterError() && m.extraction_.pressureLocked());
+    pressureWindows(m,2.0f,5);                                                         // the pressure falls: still stopped
+    m.handleStartButton(); t+=100; m.update(); m.handleStartButton(); t+=100; m.update();
+    CHECK(m.extraction_.hasNoWaterError() && !m.extraction_.isActive() && !PUMPON);   // the start button neither clears it nor starts
+    m.startFlush(); m.startWarm(); t+=100; m.update(); CHECK(!PUMPON && !m.extraction_.isActive());
+    for(int i=0;i<40;i++){ t+=100; m.update(); }
+    CHECK(j.read(0,e) && e.reason==END_OVERPRESSURE && e.phase==EXTRACTION_FLUSHING);
+    char line[160]; formatJournalEntry(e,line,sizeof(line)); CHECK(strstr(line,"OVERPRESSURE  ended in FLUSH")!=0);
+  }
+  // 2. during an AUTO extraction: its own line, with the reason
+  {
+    CoffeeMachine m; t+=1000; m.begin();
+    m.handleStartButton(); unsigned long t0=t;
+    for(int i=0;i<20;i++){ t+=100; m.flow_.in=(t-t0)*0.003f; m.update(); }
+    CHECK(m.extraction_.state()==EXTRACTION_RUNNING);
+    pressureWindows(m,12.0f,PRESSURE_MAX_WINDOWS);
+    CHECK(!PUMPON && m.extraction_.pressureLocked());
+    for(int i=0;i<40;i++){ t+=100; m.update(); }
+    CHECK(j.read(0,e) && e.reason==END_OVERPRESSURE && e.phase==EXTRACTION_RUNNING && e.inTenths>0 && j.read(1,e) && !j.read(2,e));
+  }
+  // 3. nothing running (the boiler under pressure): stopped all the same, journalled as IDLE
+  {
+    CoffeeMachine m; t+=1000; m.begin();
+    pressureWindows(m,11.5f,PRESSURE_MAX_WINDOWS);
+    CHECK(m.extraction_.pressureLocked() && m.extraction_.hasNoWaterError());
+    for(int i=0;i<40;i++){ t+=100; m.update(); }
+    CHECK(j.read(0,e) && e.reason==END_OVERPRESSURE && e.phase==EXTRACTION_IDLE && j.read(2,e) && !j.read(3,e));
+    m.handleStartButton(); t+=100; m.update(); m.handleStartButton(); t+=100; m.update(); CHECK(!m.extraction_.isActive() && !PUMPON);
+  }
+  stubPressureCount=0;
+  printf("overpressure: ok\n");
+}
+int main(){ selectButton(); SPI.hook=answer; probeAt(93.0); scenario(); water(); autoSave(); noWater(); temperatureError(); startup(); manualMode(); calibration(); directCalibration(); startButton(); journal(); coldBoiler(); remoteSettings(); bootLog(); steaming(); steamTimeout(); steamSwitch(); flashOutsideExtraction(); stopDelay(); weighed(); weighedArc(); standby(); overpressure(); printf(fails?"%d FAIL\n":"ALL OK\n",fails); return fails!=0; }

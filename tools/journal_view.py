@@ -36,8 +36,10 @@ REASONS = {
     "MAX_TIME": ("maximum duration", "!", "warning"),
     "TIMER":    ("timer elapsed", "◷", "info"),
     "DIMMER":   ("the pump dimmer stopped answering", "✕", "critical"),
+    "OVERPRESSURE": ("overpressure (11 bar safety)", "✕", "critical"),
 }
-PHASES = {"PRE": "pre-infusion", "WAIT": "wait", "RUN": "main extraction"}
+PHASES = {"PRE": "pre-infusion", "WAIT": "wait", "RUN": "main extraction", "WARM": "cup warm up", "FLUSH": "flush",
+          "MANUAL": "MANUAL", "IDLE": "nothing running"}
 
 
 def parse(text):

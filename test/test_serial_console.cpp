@@ -8,6 +8,7 @@
 #include "EEPROM.h"
 #include "src/settings/Journal.h"
 #include "src/settings/JournalFormat.h"
+#include "src/coffee/ExtractionController.h"   // the phases of an entry
 #include "src/drivers/SerialConsole.h"
 #include "src/drivers/Perf.h"
 #include "TestSupport.h"
@@ -40,7 +41,10 @@ int main() {
   CHECK(line(entry(END_NO_WATER, 2, 40, 12, 100, 250, 0, 0, 0, 37, 60, 65)).find("NO_WATER  ended in WAIT") != std::string::npos);
   CHECK(line(entry(END_MAX_TIME, 3, 0, 120, 0, 0, 0, 0, 0, 0, 0, 0)).find("MAX_TIME  ended in RUN") != std::string::npos);
   CHECK(line(entry(END_TIMER, 3, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0)).find("TIMER  ended in RUN") != std::string::npos);
-  CHECK(line(entry(9, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)).find("? ") != std::string::npos);   // an unknown reason and phase: "?"
+  CHECK(line(entry(END_NONE, 15, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)).find("#0 ?  ended in ?") != std::string::npos);   // an unknown reason and phase: "?"
+  // the overpressure safety can stop anything: its phases are named too (IDLE: nothing ran)
+  CHECK(line(entry(END_OVERPRESSURE, EXTRACTION_FLUSHING, 0, 3, 0, 0, 0, 0, 0, 0, 92, 92)).find("OVERPRESSURE  ended in FLUSH") != std::string::npos);
+  CHECK(line(entry(END_OVERPRESSURE, EXTRACTION_IDLE, 0, 0, 0, 0, 0, 0, 0, 0, 92, 92)).find("OVERPRESSURE  ended in IDLE") != std::string::npos);
   // the largest values still fit in the buffer of 160 bytes, and a small buffer cuts the line without overrunning
   {
     JournalEntry big = entry(END_NO_WATER, 2, 255, 255, 65535, 65535, 255, 255, 255, 255, 255, 255);

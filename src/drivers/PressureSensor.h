@@ -16,12 +16,14 @@
 #pragma once
 #include <Arduino.h>
 #include "PressureFilter.h"
+#include "../Config.h"
 
 class PressureSensor {
   public:
     PressureSensor();
 
-    // Starts the timer that reads the ADC (false: no timer free, nothing will be read; the pressure stays 0, sensor "absent")
+    // Starts the timer that reads the ADC (false: PRESSURE_SENSOR is off in Config.h, or no timer free: nothing will be read, the
+    // pressure stays 0)
     bool begin();
 
     // Call on every loop pass: takes the windows read since the last pass (returns how many)
@@ -42,6 +44,10 @@ class PressureSensor {
 
     bool present() const { return started_; }   // the timer runs
     bool faulty() const { return faulty_; }     // out of range now (see above)
+
+    // PRESSURE_MAX_WINDOWS windows in a row at or over PRESSURE_MAX_BAR (never while faulty): the machine stops the pump for good
+    bool overLimit() const { return overWindows_ >= PRESSURE_MAX_WINDOWS; }
+    float peakBar() const { return peakBar_; }   // the highest window since the start, for the console
     uint32_t windows() const { return windows_; }
 
     // One line for the console (command b), then starts the min / max again:
@@ -59,6 +65,8 @@ class PressureSensor {
     float ratio_ = 0.0f;
     float windowBar_ = 0.0f;
     uint8_t outOfRange_ = 0;     // windows out of range in a row
+    uint8_t overWindows_ = 0;    // windows at or over PRESSURE_MAX_BAR in a row
+    float peakBar_ = 0.0f;
     bool faulty_ = false;
 
     uint32_t windows_ = 0;
