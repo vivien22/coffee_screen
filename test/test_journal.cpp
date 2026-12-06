@@ -49,6 +49,12 @@ int main() {
   // a slot of the ring that was never written (0xFF) is empty
   memset(EEPROM.mem, 0xFF, sizeof(EEPROM.mem)); j.add(entry(END_TARGET, 1));
   CHECK(j.read(0, e) && !j.read(1, e) && !j.read(JOURNAL_COUNT - 1, e));
+  // every reason is kept, also DIMMER (taken for a blank slot before 2026-12-06)
+  memset(EEPROM.mem, 0xFF, sizeof(EEPROM.mem));
+  j.add(entry(END_DIMMER, 2)); j.add(entry(END_TARGET, 3));
+  CHECK(j.read(0, e) && e.reason == END_TARGET && e.inTenths == 3 && e.sequence == 1);
+  CHECK(j.read(1, e) && e.reason == END_DIMMER && e.inTenths == 2 && e.sequence == 0 && !j.read(2, e));
+  memset(EEPROM.mem, 0xFF, sizeof(EEPROM.mem)); j.add(entry(END_TARGET, 1));
   // the writes: an entry costs at most its own bytes and the position, in ONE block operation of the data flash
   EEPROM.writes = 0; EEPROM.blockOps = 0; j.add(entry(END_TARGET, 1));
   CHECK(EEPROM.writes <= (int)sizeof(JournalEntry) + 1 && EEPROM.blockOps == 1);

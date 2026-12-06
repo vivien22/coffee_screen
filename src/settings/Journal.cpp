@@ -24,7 +24,19 @@ bool Journal::read(uint8_t age, JournalEntry &entry) const {
   }
   const uint8_t slot = (uint8_t)((nextSlot() + 2 * JOURNAL_COUNT - 1 - age) % JOURNAL_COUNT);
   EEPROM.get(slotAddress(slot), entry);
-  return entry.reason >= END_TARGET && entry.reason <= END_TIMER;   // a blank slot (0xFF) is empty
+
+  // A blank slot is all 0xFF (its 3 bits of reason read 7). Until 2026-12-06 only TARGET..TIMER were accepted, so the entries of
+  // END_DIMMER were taken for blank ones. An entry is never all 0xFF (its target is 99 at most).
+  if (entry.reason == END_NONE) {
+    return false;
+  }
+  const uint8_t *bytes = (const uint8_t *)&entry;
+  for (uint8_t i = 0; i < sizeof(JournalEntry); i++) {
+    if (bytes[i] != 0xFF) {
+      return true;
+    }
+  }
+  return false;
 }
 
 // The entry and the position of the ring are in the same block of the data flash: ONE block operation (the next slot after the entry
