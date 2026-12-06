@@ -187,6 +187,8 @@ void CoffeeMachine::update() {
     screen_.showTemperatureError();   // the heater is off (see HeaterController)
   }
   screen_.showHeaterState(heater_.isOn());
+  // The pressure: the compact top of the screen while something runs, under STEAM in the steaming mode
+  screen_.showPressure(now, pressure_.present(), extraction_.isActive(), pressure_.bar(), pressure_.valid());
   {
     PerfScope drawing(PERF_SCREEN);
     screen_.update(now);

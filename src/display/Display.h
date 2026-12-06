@@ -81,6 +81,8 @@ void showStandbyPicture();
 #ifdef DISPLAY_ICONS
 // Draw the three icons (thermometer, drop, clock)
 void drawIcons();
+// The icons of the top of the screen alone (the zone erased by the caller): the gauge and the small thermometer, or the big thermometer
+void drawTopIcons(bool compact);
 #endif
 
 // Show or hide the drop icon alone, with the letter of the mode in it ("M" in MANUAL, "A" in AUTO).
@@ -138,6 +140,19 @@ void drawDuration(uint16_t value, TextSize size, PhaseTag tag, bool redrawTag, u
 // Show or hide the phase tag of the duration field alone (blinking tag): drawn again at its
 // place, or erased.
 void drawPhaseTag(PhaseTag tag, bool visible);
+
+// ----- The pressure transducer (2026-12-06) -----
+// The layout of the top of the screen during an extraction: compact = the gauge and the small thermometer (the zone of the thermometer and
+// of the temperature is erased first), the rows are drawn by the next two; false = the zone erased and the big thermometer drawn again
+// (the temperature is drawn again by drawTemperature(), its field forgotten).
+void drawCompactIcons(bool compact);
+// The pressure row: "9.2 bar" (one decimal under 10 bar, whole bar above, never below 0), "-- bar" when it cannot be trusted
+void drawCompactPressure(float bar, bool valid);
+// The temperature row: "92.4 C" (one decimal under 100 degrees), "-- C" for a probe fault
+void drawCompactTemperature(double celsius, bool error);
+void drawCompactHeaterIndicator(bool visible);
+// The pressure under STEAM in the steaming screen, centered; shown false erases it
+void drawSteamPressure(float bar, bool valid, bool shown);
 
 // Dot next to the temperature, visible while the heater is on
 void drawHeaterIndicator(bool visible, bool steaming = false);   // steaming: the place of the steaming screen

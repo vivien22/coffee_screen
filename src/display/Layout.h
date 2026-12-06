@@ -82,6 +82,35 @@
 #define STEAM_ERROR_X                 67    // "ERR" (sensor fault), 40 px capitals, centered
 #define STEAM_ERROR_BASELINE          139
 
+// ---------- The pressure transducer (2026-12-06): the top of the screen during an extraction, and a row of the steaming screen ----------
+// During an extraction (the mockup validated by the user): two small rows in the font FontMini, "9.2 bar" with a gauge, then "92.4 C"
+// with a small thermometer and its heater dot, in place of the thermometer and the temperature. The icons are on the vertical axis of
+// the clock, the values start at the x of the duration. At rest the usual temperature row comes back.
+#define COMPACT_ICON_AXIS             80    // the middle of the icons
+#define COMPACT_VALUE_X               DURATION_X   // left edge of both values (the x of the duration)
+#define COMPACT_GAUGE_Y               30    // top of the gauge (24 x 24)
+#define COMPACT_PRESSURE_BASELINE     50
+#define COMPACT_THERMOMETER_Y         61    // top of the small thermometer (15 x 25)
+#define COMPACT_TEMPERATURE_BASELINE  81
+#define COMPACT_DOT_X                 90    // the heater dot, right of the top of the small thermometer
+#define COMPACT_DOT_Y                 64
+#define COMPACT_UNIT_GAP              4     // between a number and its unit
+#define COMPACT_DEGREE_DX             5     // the degree sign (centered on the cursor) after the number
+#define COMPACT_CELSIUS_DX            10    // the C after the number
+// The zone of both rows and their icons, erased when the layout changes (the big thermometer and the temperature zone are in it too)
+#define COMPACT_ZONE_X                55
+#define COMPACT_ZONE_Y                28
+#define COMPACT_ZONE_WIDTH            155
+#define COMPACT_ZONE_HEIGHT           60
+// The zone of each row (from the value to the right end): the left part of what changed is drawn over, the rest erased
+#define COMPACT_ROW_TOP               17    // from the baseline to the top of the row (the strut glyph of FontMini)
+#define COMPACT_ROW_HEIGHT            19
+#define COMPACT_ROW_RIGHT             205
+// The steaming screen: the pressure under STEAM, centered
+#define STEAM_PRESSURE_BASELINE       198
+#define STEAM_PRESSURE_ZONE_X         60
+#define STEAM_PRESSURE_ZONE_WIDTH     120
+
 // --------------------- Blinking dot for PID output ---------------------
 #define TEMPERATURE_DOT_X       84
 #define TEMPERATURE_DOT_Y       49

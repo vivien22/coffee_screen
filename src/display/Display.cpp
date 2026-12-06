@@ -363,3 +363,154 @@ void drawHeaterIndicator(bool visible, bool steaming) {
   putText(FONT_UNIT, steaming ? STEAM_DOT_X : TEMPERATURE_DOT_X, steaming ? STEAM_DOT_Y : TEMPERATURE_DOT_Y,
           visible ? COLOR_TEXT : COLOR_BG, F("5"));
 }
+
+// ------------------------------------------------------------
+// The pressure transducer: the compact rows of an extraction and the pressure of the steaming screen (FontMini codes: '0'..'9', ':' point,
+// ';' minus, '<' '=' '>' = b a r, '?' = C, '@' degree sign, 'A' strut)
+
+static int16_t pressureRowEnd = 0;      // where the text of each row ended: what is left of a longer text is erased
+static int16_t temperatureRowEnd = 0;
+static int16_t steamPressureLeft = 0, steamPressureRight = 0;
+
+// The width of a text of FontMini (its advances)
+static int16_t miniWidth(const char *codes) {
+  int16_t width = 0;
+  for (const char *c = codes; *c; c++) {
+    width += pgm_read_byte(&glyphOf(FONT_MINI, *c)->xAdvance);
+  }
+  return width;
+}
+
+// The text of a pressure: the strut, the number and "bar" (a gap of COMPACT_UNIT_GAP: spaces of 1 px are not in the font, the unit is
+// drawn by a second putText)
+static void pressureNumber(float bar, bool valid, char *text) {
+  text[0] = 'A';
+  if (!valid) {
+    strcpy(text + 1, ";;");
+    return;
+  }
+  const float shown = bar < 0.0f ? 0.0f : bar;
+  const long tenths = (long)(shown * 10.0f + 0.5f);
+  if (tenths < 100) {
+    text[1] = (char)('0' + tenths / 10);
+    text[2] = ':';
+    text[3] = (char)('0' + tenths % 10);
+    text[4] = 0;
+  } else {
+    itoa((int)((tenths + 5) / 10), text + 1, 10);
+  }
+}
+
+// A row: the number from x (drawn over what is there, its rectangle painted), then its unit; what is left of a longer row is erased
+// The right edge of the ink of a text of FontMini drawn from x (putText() paints up to there; it can be left or right of the advance):
+// what follows is erased from there, so that no pixel of an older text stays between the ink and the advance
+static int16_t miniInkRight(int16_t x, const char *codes) {
+  int16_t right = x;
+  for (const char *c = codes; *c; c++) {
+    const GFXglyph *glyph = glyphOf(FONT_MINI, *c);
+    const int16_t inkRight = x + (int8_t)pgm_read_byte(&glyph->xOffset) + pgm_read_byte(&glyph->width);
+    right = inkRight > right ? inkRight : right;
+    x += pgm_read_byte(&glyph->xAdvance);
+  }
+  return right;
+}
+
+// A row: the number from x (drawn over what is there, its rectangle painted), then its unit; what is left of a longer row is erased
+static void drawMiniRow(int16_t baseline, const char *number, const char *unit, int16_t unitDx, int16_t &rowEnd) {
+  const int16_t top = baseline - COMPACT_ROW_TOP;
+  const int16_t numberEnd = COMPACT_VALUE_X + miniWidth(number);
+  const int16_t numberInk = miniInkRight(COMPACT_VALUE_X, number);
+  putText(FONT_MINI, COMPACT_VALUE_X, baseline, COLOR_TEXT, reinterpret_cast<Text>(number));
+  int16_t end;
+  if (unitDx == 0) {   // "bar": after a gap (erased), the strut first so that its rectangle is the height of the row
+    char text[6] = {'A', 0};
+    strcat(text, unit);
+    const int16_t unitX = numberEnd + COMPACT_UNIT_GAP;
+    if (unitX > numberInk) {
+      eraseZone(numberInk, top, unitX - numberInk, COMPACT_ROW_HEIGHT);
+    }
+    putText(FONT_MINI, unitX, baseline, COLOR_TEXT, reinterpret_cast<Text>(text));
+    end = miniInkRight(unitX, text);
+  } else {             // the degree sign and the C, in a zone erased first
+    const int16_t cX = numberEnd + unitDx;
+    end = miniInkRight(cX, "?");
+    eraseZone(numberInk, top, end - numberInk, COMPACT_ROW_HEIGHT);
+    putText(FONT_MINI, numberEnd + COMPACT_DEGREE_DX, baseline - 12, COLOR_TEXT, F("@"));
+    putText(FONT_MINI, cX, baseline, COLOR_TEXT, F("?"));
+  }
+  if (end < rowEnd) {
+    eraseZone(end, top, rowEnd - end, COMPACT_ROW_HEIGHT);
+  }
+  rowEnd = end;
+}
+
+void drawCompactIcons(bool compact) {
+  eraseZone(COMPACT_ZONE_X, COMPACT_ZONE_Y, COMPACT_ZONE_WIDTH, COMPACT_ZONE_HEIGHT);
+  temperatureField.valid = false;   // the temperature is drawn again in full (big or small)
+  pressureRowEnd = temperatureRowEnd = COMPACT_VALUE_X;
+#ifdef DISPLAY_ICONS
+  drawTopIcons(compact);
+#else
+  (void)compact;
+#endif
+}
+
+void drawCompactPressure(float bar, bool valid) {
+  char number[8];
+  pressureNumber(bar, valid, number);
+  drawMiniRow(COMPACT_PRESSURE_BASELINE, number, "<=>", 0, pressureRowEnd);
+}
+
+void drawCompactTemperature(double celsius, bool error) {
+  char number[8] = {'A', 0};
+  if (error) {
+    strcat(number, ";;");
+  } else {
+    const uint16_t tenths = (uint16_t)((celsius < 0.0 ? 0.0 : celsius) * 10.0 + 0.5);
+    if (tenths < 1000) {
+      itoa(tenths / 10, number + 1, 10);
+      const uint8_t length = strlen(number);
+      number[length] = ':';
+      number[length + 1] = (char)('0' + tenths % 10);
+      number[length + 2] = 0;
+    } else {
+      itoa((tenths + 5) / 10, number + 1, 10);
+    }
+  }
+  drawMiniRow(COMPACT_TEMPERATURE_BASELINE, number, 0, COMPACT_CELSIUS_DX, temperatureRowEnd);
+}
+
+void drawCompactHeaterIndicator(bool visible) {
+  putText(FONT_UNIT, COMPACT_DOT_X, COMPACT_DOT_Y, visible ? COLOR_TEXT : COLOR_BG, F("5"));   // the dot of FontUnit (see drawHeaterIndicator)
+}
+
+void drawSteamPressure(float bar, bool valid, bool shown) {
+  const int16_t top = STEAM_PRESSURE_BASELINE - COMPACT_ROW_TOP;
+  if (!shown) {
+    if (steamPressureRight > steamPressureLeft) {
+      eraseZone(steamPressureLeft, top, steamPressureRight - steamPressureLeft, COMPACT_ROW_HEIGHT);
+    }
+    steamPressureLeft = steamPressureRight = 0;
+    return;
+  }
+  char number[8], unit[6] = {'A', '<', '=', '>', 0};
+  pressureNumber(bar, valid, number);
+  const int16_t numberWidth = miniWidth(number);
+  const int16_t width = numberWidth + COMPACT_UNIT_GAP + miniWidth(unit);
+  const int16_t left = 120 - width / 2;
+  const int16_t unitX = left + numberWidth + COMPACT_UNIT_GAP;
+  const int16_t right = miniInkRight(unitX, unit);   // the strut of the number is at left: the ink goes from left to there
+  // the old text is erased where the new one does not paint (its rectangles: the number, then the gap and the unit)
+  if (steamPressureRight > steamPressureLeft) {
+    if (steamPressureLeft < left) eraseZone(steamPressureLeft, top, left - steamPressureLeft, COMPACT_ROW_HEIGHT);
+    if (steamPressureRight > right) eraseZone(right, top, steamPressureRight - right, COMPACT_ROW_HEIGHT);
+  }
+  putText(FONT_MINI, left, STEAM_PRESSURE_BASELINE, COLOR_TEXT, reinterpret_cast<Text>(number));
+  const int16_t numberInk = miniInkRight(left, number);
+  if (unitX > numberInk) {
+    eraseZone(numberInk, top, unitX - numberInk, COMPACT_ROW_HEIGHT);
+  }
+  putText(FONT_MINI, unitX, STEAM_PRESSURE_BASELINE, COLOR_TEXT, reinterpret_cast<Text>(unit));
+  steamPressureLeft = left;
+  steamPressureRight = right;
+}

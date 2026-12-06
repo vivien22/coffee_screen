@@ -21,6 +21,11 @@ void drawFlowLimit(uint16_t v,bool r){L("limit",v,r);} void drawSteamIcon(){L("s
 void drawPreinfusionSetting(uint16_t v,bool r){drawVolume(v,TEXT_SIZE_LARGE,PHASE_TAG_PREINFUSION,r,DISPLAY_ROLL_DONE);}
 // The short name of a profile is logged as "name"
 void drawProfileName(const char*n){calls.push_back(std::string("name(")+n+")");}
+void drawCompactIcons(bool c){calls.push_back(c?"compact(1)":"compact(0)");}
+void drawCompactPressure(float b,bool v){char s[32];snprintf(s,sizeof s,"cpres(%.1f,%d)",b,v);calls.push_back(s);}
+void drawCompactTemperature(double c,bool e){char s[32];snprintf(s,sizeof s,"ctemp(%.1f,%d)",c,e);calls.push_back(s);}
+void drawCompactHeaterIndicator(bool v){calls.push_back(v?"cdot(1)":"cdot(0)");}
+void drawSteamPressure(float b,bool v,bool sh){char s[40];snprintf(s,sizeof s,"spres(%.1f,%d,%d)",b,v,sh);calls.push_back(s);}
 #define PUMP pins[4]
 #define VALVE pins[16]
 static bool has(const char*s){ for(auto&c:calls) if(c==s) return true; return false; }

@@ -104,5 +104,13 @@ int main(int argc, char **argv) {
   { ScreenController sc; ready(sc); sc.enterSteaming(); sc.showTemperatureError(); redraw(sc); save("steaming-error"); }
   { ScreenController sc; ready(sc); sc.enterSteaming(); sc.leaveSteaming(true); sc.showLiveTemperature(now_, 118.0); redraw(sc); save("cooldown"); }
 
+  // The pressure transducer (branch pressure): the compact top during an extraction, the pressure under STEAM
+  { ScreenController sc; ready(sc); sc.showExtractionStarted(); sc.showExtractionProgress(26, 19); sc.showWaterSent(76, 5.0f);
+    sc.showPressure(now_, true, true, 9.2f, true); redraw(sc); save("pressure-running"); }
+  { ScreenController sc; ready(sc); sc.showExtractionStarted(); sc.showExtractionProgress(3, 2);
+    sc.showPressure(now_, true, true, 0.0f, false); redraw(sc); save("pressure-fault"); }
+  { ScreenController sc; ready(sc); sc.enterSteaming(); sc.showLiveTemperature(now_, 131.0); redraw(sc);
+    sc.showPressure(now_, true, false, 1.9f, true); redraw(sc); save("steaming-pressure"); }
+
   return 0;
 }

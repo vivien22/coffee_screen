@@ -20,6 +20,7 @@
 #define FONT_ERROR_LARGE (&FontErrorLarge)   // "ERR" of a probe fault in the steaming mode (45 px capitals)
 #define FONT_WORD  (&FontWord)    // "Off" and "Auto" of the pre-infusion setting (size of the small digits, codes '0'..'5')
 #define FONT_NAME  (&FontName)    // the short names of the profiles: 0-9 A-Z a-z at their ASCII codes, '@' = space
+#define FONT_MINI  (&FontMini)    // the pressure and temperature rows of an extraction (codes in Fonts.h)
 
 // The text of putText(): a string of flash on the board (F("...")), a plain pointer in the tests on the PC
 #ifdef ARDUINO_STUB

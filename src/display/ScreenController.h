@@ -109,6 +109,13 @@ class ScreenController {
     // called again (the setpoint is still shown while it is edited). Call it on every pass.
     void showTemperatureError();
     void showHeaterState(bool on);
+    // The pressure transducer (branch pressure): present = it is fitted and read; extracting = something runs (extraction, flush, warm up).
+    // While both are true the top of the screen is compact: a pressure row (gauge) and a smaller temperature row in place of the
+    // thermometer and the temperature (the mockup validated by the user, 2026-12-06); at rest the usual screen comes back. In the steaming
+    // mode the pressure is shown under STEAM when the transducer is present. valid false: "--" (fault, not filtered yet). Call it on
+    // every pass; the pressure is drawn again at most every PRESSURE_DISPLAY_MS, only when its text changes.
+    void showPressure(uint32_t now, bool present, bool extracting, float bar, bool valid);
+    bool compact() const { return compact_; }
     void showExtractionStarted(bool keepArc = false);   // keepArc: a warm up that goes on from a flush
     void showExtractionProgress(uint16_t volumeMl, uint16_t durationSeconds);
 
@@ -173,6 +180,7 @@ class ScreenController {
       DIRTY_DURATION_NUMBER = 1 << 4,   // the number only: the tag already on the screen is kept
       DIRTY_TAG         = 1 << 5,   // the tag of the duration only: it blinks
       DIRTY_VOLUME_NUMBER = 1 << 6,   // the number of the volume only: the tag already on the screen is kept
+      DIRTY_PRESSURE    = 1 << 7,   // the pressure row (compact top) or the pressure under STEAM
       DIRTY_ALL_VALUES  = DIRTY_VOLUME | DIRTY_TEMPERATURE | DIRTY_DURATION
     };
 
@@ -218,6 +226,16 @@ class ScreenController {
 
     bool heaterShown_ = false;
     bool heaterKnown_ = false;
+
+    // The pressure (see showPressure())
+    bool compact_ = false;              // the top of the screen is compact (wanted, and drawn as such unless the screen is about to change)
+    bool pressurePresent_ = false;
+    float pressureShown_ = 0.0f;
+    bool pressureValidShown_ = false;
+    int16_t pressureKey_ = -2;          // the text shown: tenths of bar, -1 = "--", -2 = none
+    uint32_t lastPressureAt_ = 0;
+    static int16_t pressureKeyOf(float bar, bool valid);
+    void setCompact(bool compact);
 
     uint8_t dirty_ = DIRTY_NONE;
 

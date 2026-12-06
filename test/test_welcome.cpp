@@ -12,6 +12,8 @@
 #define ICON_CLOCK RAW_CLOCK
 #define ICON_STEAM RAW_STEAM
 #define ICON_WELCOME RAW_WELCOME
+#define ICON_GAUGE RAW_GAUGE
+#define ICON_THERMOMETER_SMALL RAW_THERMOMETER_SMALL
 #include "../tools/icons_raw.h"
 #include "TestSupport.h"
 
@@ -74,6 +76,15 @@ int main() {
   clearScreen(); drawSteamIcon();
   CHECK(differences(frameBuffer, RAW_THERMOMETER, STEAM_ICON_X, STEAM_ICON_Y, ICON_THERMOMETER_WIDTH, ICON_THERMOMETER_HEIGHT) == 0);
   CHECK(differences(frameBuffer, RAW_STEAM, STEAM_WISPS_X, STEAM_WISPS_Y, ICON_STEAM_WIDTH, ICON_STEAM_HEIGHT) == 0);
+
+  // the compact top of an extraction with the pressure transducer: the gauge and the small thermometer on the axis of the clock
+  clearScreen(); drawTopIcons(true);
+  const int16_t gaugeX = COMPACT_ICON_AXIS - ICON_GAUGE_WIDTH / 2;
+  const int16_t smallX = COMPACT_ICON_AXIS - ICON_THERMOMETER_SMALL_WIDTH / 2;
+  CHECK(differences(frameBuffer, RAW_GAUGE, gaugeX, COMPACT_GAUGE_Y, ICON_GAUGE_WIDTH, ICON_GAUGE_HEIGHT) == 0);
+  CHECK(differences(frameBuffer, RAW_THERMOMETER_SMALL, smallX, COMPACT_THERMOMETER_Y, ICON_THERMOMETER_SMALL_WIDTH,
+                    ICON_THERMOMETER_SMALL_HEIGHT) == 0);
+  CHECK(COMPACT_ICON_AXIS == ICON_CLOCK_X + ICON_CLOCK_WIDTH / 2);
 
   // the standby: the picture replaces the whole screen (the icons are gone with the rest); the backlight is not touched (the screen
   // controller fades it); then it is taken away

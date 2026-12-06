@@ -1,0 +1,181 @@
+// The compact top of the screen (pressure transducer, branch pressure): during an extraction the pressure row (gauge) and the small
+// temperature row replace the thermometer and the temperature, at rest the usual screen comes back. Property: whatever the history (the
+// pressure, the temperature, a probe fault, the heater, the layout going in and out), the picture is the one a fresh screen draws for the
+// final state. The real ScreenController and Display.cpp draw into the frame buffer of the GFX stub.
+#include <cstdio>
+#include <cstdlib>
+#include <vector>
+#include "src/Config.h"
+#include "src/display/ScreenController.h"
+#include "src/display/Layout.h"
+#include "TestSupport.h"
+
+uint16_t frameBuffer[240 * 240];
+
+static Settings settings() {
+  Settings s;
+  s.temperature = 93; s.volume = 40; s.preinfusion = 10; s.preinfusionWait = 5; s.flush = 5; s.flowLimit = 0;
+  s.loss = DEFAULT_LOSS_ML; s.manual = false; s.steamingTemperature = 135;
+  return s;
+}
+
+static void run(ScreenController &sc, int passes) {
+  for (int i = 0; i < passes; i++) {
+    t += 10;
+    sc.update(t);
+  }
+}
+
+static void settle(ScreenController &sc) {
+  for (int i = 0; i < 300 && sc.animating(); i++) run(sc, 1);
+  run(sc, 5);
+}
+
+// Only the inside of the ring of the progress arc counts (the ring is not part of this test)
+typedef std::vector<uint16_t> Picture;
+static Picture snapshot() {
+  Picture p(frameBuffer, frameBuffer + 240 * 240);
+  for (int y = 0; y < 240; y++)
+    for (int x = 0; x < 240; x++) {
+      const int dx = x - 120, dy = y - 120;
+      if (dx * dx + dy * dy > 110 * 110) p[y * 240 + x] = 0;
+    }
+  return p;
+}
+
+static int differences(const Picture &a, const Picture &b) {
+  int n = 0;
+  for (size_t i = 0; i < a.size(); i++) n += a[i] != b[i];
+  return n;
+}
+
+// The rows of the compact top stay inside the radius 100 of the content (the ring of the arc starts at 112)
+static int litOutside() {
+  int n = 0;
+  for (int y = COMPACT_ZONE_Y; y < COMPACT_ZONE_Y + COMPACT_ZONE_HEIGHT; y++)   // the rows (above them: the end of the ring at 12 o'clock)
+    for (int x = 0; x < 240; x++) {
+      const int dx = x - 120, dy = y - 120;
+      if (dx * dx + dy * dy > 100 * 100 && dx * dx + dy * dy < 112 * 112 && frameBuffer[y * 240 + x] != COLOR_BG) {
+        if (n++ < 3) printf("lit at x %d y %d\n", x, y);
+      }
+    }
+  return n;
+}
+
+struct State {
+  bool extracting = false;
+  float bar = 0.0f;
+  bool valid = true;
+  double celsius = 92.4;
+  bool error = false;
+  bool heater = true;
+};
+
+// A fresh screen in the state: what the incremental drawing must give
+static Picture fresh(const State &s) {
+  ScreenController sc;
+  sc.begin(settings());
+  sc.finishWelcome();
+  sc.showExtractionStarted();
+  sc.showExtractionProgress(26, 19);
+  if (s.error) sc.showTemperatureError(); else sc.showLiveTemperature(t, s.celsius);
+  sc.showHeaterState(s.heater);
+  sc.showPressure(t, true, s.extracting, s.bar, s.valid);
+  run(sc, 1);
+  settle(sc);
+  return snapshot();
+}
+
+int main() {
+  srand(7);
+
+  // ---- the layouts: compact while something runs, the usual one at rest; the rows inside the round screen
+  {
+    ScreenController sc;
+    sc.begin(settings());
+    sc.finishWelcome();
+    sc.showLiveTemperature(t, 92.4);
+    sc.showHeaterState(true);
+    sc.showExtractionStarted();
+    sc.showExtractionProgress(26, 19);
+    sc.showPressure(t, true, true, 10.0f, true);   // the widest pressure text ("10 bar")
+    run(sc, 1);
+    settle(sc);
+    CHECK(sc.compact());
+    CHECK(litOutside() == 0);
+    sc.showPressure(t, true, false, 0.0f, true);
+    CHECK(!sc.compact());
+    sc.showPressure(t, false, true, 0.0f, true);   // no transducer: never compact
+    CHECK(!sc.compact());
+  }
+
+  // ---- random histories against a fresh drawing
+  for (int round = 0; round < 150; round++) {
+    ScreenController sc;
+    sc.begin(settings());
+    sc.finishWelcome();
+    sc.showExtractionStarted();
+    sc.showExtractionProgress(26, 19);
+    State s;
+    for (int step = 0; step < 30; step++) {
+      // a change of one thing at a time, PRESSURE_DISPLAY_MS and TEMPERATURE_DISPLAY_MS apart (each is drawn)
+      t += 600;
+      switch (rand() % 6) {
+        case 0: s.extracting = !s.extracting; break;
+        case 1: s.bar = (rand() % 130) / 10.0f - 0.5f; s.valid = true; break;
+        case 2: s.valid = !s.valid; break;
+        case 3: s.celsius = 85.0 + (rand() % 300) / 10.0; s.error = false; break;
+        case 4: s.error = !s.error; break;
+        default: s.heater = !s.heater; break;
+      }
+      if (s.error) sc.showTemperatureError(); else sc.showLiveTemperature(t, s.celsius);
+      sc.showHeaterState(s.heater);
+      sc.showPressure(t, true, s.extracting, s.bar, s.valid);
+      run(sc, 1);
+    }
+    settle(sc);
+    const Picture incremental = snapshot();
+    const int diff = differences(incremental, fresh(s));
+    if (diff != 0) {
+      const Picture ref = fresh(s);
+      for (size_t i = 0; i < ref.size(); i++) if (ref[i] != incremental[i]) printf("  x %d y %d: %04x instead of %04x\n", (int)(i % 240), (int)(i / 240), incremental[i], ref[i]);
+      printf("round %d: %d pixels differ (extracting %d, %.1f bar valid %d, %.1f C error %d, heater %d)\n", round, diff,
+             s.extracting, s.bar, s.valid, s.celsius, s.error, s.heater);
+    }
+    CHECK(diff == 0);
+  }
+
+  // ---- the steaming screen: the pressure under STEAM, drawn again when it changes and as a fresh screen draws it
+  {
+    ScreenController sc;
+    sc.begin(settings());
+    sc.finishWelcome();
+    sc.showLiveTemperature(t, 131.0);
+    sc.showHeaterState(true);
+    sc.enterSteaming();
+    settle(sc);
+    sc.showPressure(t, true, false, 12.0f, true);
+    run(sc, 1);
+    t += 600;
+    sc.showPressure(t, true, false, 1.9f, true);
+    run(sc, 1);
+    settle(sc);
+    CHECK(!sc.compact());
+    const Picture incremental = snapshot();
+
+    ScreenController ref;
+    ref.begin(settings());
+    ref.finishWelcome();
+    ref.showLiveTemperature(t, 131.0);
+    ref.showHeaterState(true);
+    ref.enterSteaming();
+    ref.showPressure(t, true, false, 1.9f, true);
+    settle(ref);
+    CHECK(differences(incremental, snapshot()) == 0);
+  }
+
+  if (fails == 0) {
+    printf("test_compact: ALL OK\n");
+  }
+  return fails;
+}

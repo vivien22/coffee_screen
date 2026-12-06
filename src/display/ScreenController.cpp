@@ -122,7 +122,11 @@ void ScreenController::redrawScreen() {
     drawDrop(dropBlink_.visible(), settings().manual);
   }
 #endif
+  if (compact_ && !steamScreen()) {
+    drawCompactIcons(true);   // over the big thermometer just drawn
+  }
   dirty_ = steamScreen() ? (DIRTY_TEMPERATURE | DIRTY_HEATER) : (DIRTY_ALL_VALUES | DIRTY_HEATER);
+  dirty_ |= DIRTY_PRESSURE;
   arcShown_ = 0;                    // the ring is drawn again as it is wanted (the screen was cleared, or the ring is not on it)
   arcErase_ = false;
   temperatureErrorShown_ = false;   // ERR is gone with the rest of the screen
@@ -676,7 +680,7 @@ void ScreenController::render(uint32_t now) {
   }
 
   // The rows in a fade are drawn by stepFades(), and again as they are when it is over
-  const uint8_t dirty = dirty_ & ~fadingRows();
+  uint8_t dirty = dirty_ & ~fadingRows();
   dirty_ = DIRTY_NONE;
 
   if (steamScreen()) {   // the temperature alone, and the heater dot
@@ -687,7 +691,23 @@ void ScreenController::render(uint32_t now) {
     if (dirty & (DIRTY_HEATER | DIRTY_TEMPERATURE)) {   // after the temperature: its zone can erase the edge of the dot
       drawHeaterIndicator(heaterShown_, true);
     }
+    if (dirty & DIRTY_PRESSURE) {
+      drawSteamPressure(pressureShown_, pressureValidShown_, pressurePresent_);
+    }
     return;
+  }
+
+  if (compact_) {   // the compact top: the pressure and the temperature in small rows (the volume and the duration as usual, below)
+    if (dirty & DIRTY_PRESSURE) {
+      drawCompactPressure(pressureShown_, pressureValidShown_);
+    }
+    if (dirty & DIRTY_TEMPERATURE) {
+      drawCompactTemperature(temperatureShown_, temperatureError_ && editor_.active() != PARAMETER_TEMPERATURE);
+    }
+    if (dirty & (DIRTY_HEATER | DIRTY_TEMPERATURE)) {
+      drawCompactHeaterIndicator(heaterShown_);
+    }
+    dirty &= ~(DIRTY_TEMPERATURE | DIRTY_HEATER);
   }
 
   if ((dirty & DIRTY_TEMPERATURE) && temperatureError_ && editor_.active() != PARAMETER_TEMPERATURE) {
@@ -769,6 +789,63 @@ void ScreenController::render(uint32_t now) {
   }
   if (dirty & DIRTY_HEATER) {
     drawHeaterIndicator(heaterShown_);
+  }
+}
+
+// ------------------------------------------------------------
+// The pressure transducer
+
+// The text of a pressure as a number (redrawn only when it changes): tenths under 10 bar, whole bar above (as drawCompactPressure())
+int16_t ScreenController::pressureKeyOf(float bar, bool valid) {
+  if (!valid) {
+    return -1;
+  }
+  const int16_t tenths = (int16_t)((bar < 0.0f ? 0.0f : bar) * 10.0f + 0.5f);
+  return tenths < 100 ? tenths : (int16_t)(((tenths + 5) / 10) * 10);
+}
+
+void ScreenController::showPressure(uint32_t now, bool present, bool extracting, float bar, bool valid) {
+  // The steaming screen: the pressure under STEAM (it appears or goes when the transducer starts or fails to)
+  if (present != pressurePresent_) {
+    pressurePresent_ = present;
+    pressureKey_ = -2;
+  }
+
+  // The layout of the top of the screen (not on the steaming screen, which has its own)
+  setCompact(present && extracting && !steamScreen());
+
+  if (!present) {
+    return;
+  }
+  const int16_t key = pressureKeyOf(bar, valid);
+  if (key == pressureKey_) {
+    return;
+  }
+  // A change of the number at most every PRESSURE_DISPLAY_MS (the "--" of a fault and the first value at once)
+  if (pressureKey_ >= 0 && key >= 0 && (uint32_t)(now - lastPressureAt_) < PRESSURE_DISPLAY_MS) {
+    return;
+  }
+  lastPressureAt_ = now;
+  pressureKey_ = key;
+  pressureShown_ = bar;
+  pressureValidShown_ = valid;
+  dirty_ |= DIRTY_PRESSURE;
+}
+
+// The top of the screen changes layout: its zone is erased and its icons drawn, the temperature and the dot drawn again in the new layout.
+// On a screen about to be replaced (canDraw() false) only the state changes: redrawScreen() will draw it.
+void ScreenController::setCompact(bool compact) {
+  if (compact == compact_) {
+    return;
+  }
+  compact_ = compact;
+  fade_[ROW_TEMPERATURE] = Fade();   // a fade of the big temperature does not go on in the small row (nor the other way)
+  temperatureErrorShown_ = false;
+  temperatureKey_ = -1;
+  pressureKey_ = -2;                 // drawn again at once
+  if (canDraw() && !steamScreen()) {
+    drawCompactIcons(compact_);
+    dirty_ |= DIRTY_TEMPERATURE | DIRTY_HEATER;
   }
 }
 
@@ -909,6 +986,9 @@ bool ScreenController::canAnimate() const {
 }
 
 bool ScreenController::fadeRow(Row row, const RowLook &before, bool numberToo) {
+  if (row == ROW_TEMPERATURE && compact_) {
+    return false;   // the small temperature row of the compact top does not fade: it is drawn at once
+  }
   const RowLook after = lookOf(row, editor_.active());
   if (numberToo ? after == before : after.sameShape(before)) {
     return false;
