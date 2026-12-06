@@ -82,8 +82,8 @@ static uint8_t crc8(uint8_t crc, uint8_t byte) {
 }
 
 // The bytes that follow the header
-static uint16_t curveBytes(uint16_t count, bool weighed) {
-  return (uint16_t)(2 * count + (weighed ? curveWeightCount(count) : 0));
+static uint16_t curveBytes(uint16_t count, bool weighed, bool pressure) {
+  return (uint16_t)(2 * count + curvePressureCount(count, pressure) + (weighed ? curveWeightCount(count, pressure) : 0));
 }
 
 static uint8_t curveChecksum(uint8_t sequence, uint8_t count, const uint8_t *samples, uint16_t bytes) {
@@ -94,14 +94,14 @@ static uint8_t curveChecksum(uint8_t sequence, uint8_t count, const uint8_t *sam
   return crc;
 }
 
-void Journal::beginCurve(uint8_t sequence, const uint8_t *samples, uint16_t count, bool weighed) {
+void Journal::beginCurve(uint8_t sequence, const uint8_t *samples, uint16_t count, bool weighed, bool pressure) {
   if (!curvesFit() || count == 0 || count > CURVE_SAMPLES) {
     stage_ = STAGE_NONE;
     return;
   }
   address_ = curveAddress(sequence);
   samples_ = samples;
-  bytes_ = curveBytes(count, weighed);
+  bytes_ = curveBytes(count, weighed, pressure);
   header_[0] = sequence;
   header_[1] = (uint8_t)count;
   header_[2] = curveChecksum(sequence, (uint8_t)count, samples, bytes_);
@@ -151,7 +151,7 @@ bool Journal::stepCurve() {
   }
 }
 
-bool Journal::readCurve(uint8_t sequence, uint8_t *samples, uint16_t &count, bool weighed) const {
+bool Journal::readCurve(uint8_t sequence, uint8_t *samples, uint16_t &count, bool weighed, bool pressure) const {
   if (!curvesFit()) {
     return false;
   }
@@ -162,7 +162,7 @@ bool Journal::readCurve(uint8_t sequence, uint8_t *samples, uint16_t &count, boo
   if (headerSequence != sequence || headerCount == 0 || headerCount > CURVE_SAMPLES) {
     return false;   // another extraction, blank, or the layout of an older version
   }
-  const uint16_t bytes = curveBytes(headerCount, weighed);
+  const uint16_t bytes = curveBytes(headerCount, weighed, pressure);
   for (uint16_t i = 0; i < bytes; i++) {
     samples[i] = EEPROM.read(address + CURVE_HEADER_SIZE + i);
   }

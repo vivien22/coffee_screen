@@ -2,6 +2,7 @@
 
 #include "JournalFormat.h"
 #include "../coffee/ExtractionController.h"   // the phases the entry can end in
+#include "../coffee/ShotProfile.h"            // the short names of the profiles
 #include <stdio.h>
 
 static const char *reasonName(uint8_t reason) {
@@ -63,5 +64,19 @@ size_t formatJournalEntry(const JournalEntry &entry, char *out, size_t size) {
   length += (size_t)snprintf(out + length, size - length, " | delay %u.%02u | %u -> %u C",
                              (unsigned)entry.delay100 / 100, (unsigned)entry.delay100 % 100,
                              (unsigned)entry.tempStart, (unsigned)entry.tempEnd);
+  if (length >= size) {
+    return size - 1;
+  }
+
+  // The profile, when it is not the AUTO one (the lines of the AUTO profile stay as they were before the profiles): its short name,
+  // spaces as '_' so that the line keeps one word per field
+  if (entry.profile != 0) {
+    char name[12];
+    snprintf(name, sizeof(name), "%s", profileAt(entry.profile).shortName);
+    for (char *c = name; *c; c++) {
+      if (*c == ' ') *c = '_';
+    }
+    length += (size_t)snprintf(out + length, size - length, " | profile %s", name);
+  }
   return length >= size ? size - 1 : length;
 }

@@ -202,7 +202,11 @@ void CoffeeMachine::updateExtraction(uint32_t now) {
   float cupGrams = 0.0f;
   const bool haveWeight = extraction_.scaleCupGrams(now, cupGrams);
   // does nothing unless an AUTO extraction is being recorded
-  if (!extraction_.paused()) journal_.record(now, extraction_.liveInMl(), extraction_.liveOutMl(), haveWeight ? &cupGrams : nullptr);
+  const float bar = pressure_.bar();   // 0 while it cannot be trusted
+  if (!extraction_.paused()) {   // no water: the curve does not record the pause
+    journal_.record(now, extraction_.liveInMl(), extraction_.liveOutMl(), haveWeight ? &cupGrams : nullptr,
+                    pressure_.present() ? &bar : nullptr);
+  }
 
   // The delay of the stop before the target was learned: kept for the next extractions (written by writeFlash())
   if (extraction_.stopDelayLearned()) {
@@ -261,6 +265,8 @@ void CoffeeMachine::checkPressure(uint32_t now) {
     entry.target = screen_.settings().volume;
     entry.preinfusion = screen_.settings().preinfusion;
     entry.wait = screen_.settings().preinfusionWait;
+    entry.profile = 0;
+    entry.pressure = 0;   // no curve worth keeping: the line says what stopped
     entry.duration = (uint8_t)extraction_.durationSeconds();
     entry.inTenths = 0;
     entry.outTenths = 0;
@@ -283,6 +289,8 @@ void CoffeeMachine::captureJournal() {
   entry.target = settings.volume;
   entry.preinfusion = settings.preinfusion;
   entry.wait = settings.preinfusionWait;
+  entry.profile = extractionProfile_ & 7;
+  entry.pressure = pressure_.present();
   entry.duration = (uint8_t)extraction_.durationSeconds();   // 120 s at most (DURATION_MAX)
   entry.inTenths = (uint16_t)(extraction_.volumeInMl() * 10.0f + 0.5f);
   entry.outTenths = (uint16_t)(extraction_.volumeOutMl() * 10.0f + 0.5f);

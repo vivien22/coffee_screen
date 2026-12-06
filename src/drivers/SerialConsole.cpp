@@ -29,7 +29,7 @@ struct Pieces {
   }
 };
 
-void SerialConsole::printCurve(uint8_t sequence, uint16_t count, const uint8_t *samples, bool weighed) {
+void SerialConsole::printCurve(uint8_t sequence, uint16_t count, const uint8_t *samples, bool weighed, bool pressure) {
   Pieces out;
   char piece[40];   // the longest header, "CURVE #255 500 ms 180 | in ", is 27 characters
   snprintf(piece, sizeof(piece), "CURVE #%u %lu ms %u | in ", (unsigned)sequence, (unsigned long)CURVE_SAMPLE_MS, (unsigned)count);
@@ -43,10 +43,18 @@ void SerialConsole::printCurve(uint8_t sequence, uint16_t count, const uint8_t *
       out.add(piece);
     }
   }
+  const uint16_t pressures = curvePressureCount(count, pressure);
+  if (pressure) {   // the pressure at the end of each sample, in tenths of bar
+    out.add(" | pressure ");
+    for (uint16_t i = 0; i < pressures; i++) {
+      snprintf(piece, sizeof(piece), "%s%u", i > 0 ? "," : "", (unsigned)samples[2 * count + i]);
+      out.add(piece);
+    }
+  }
   if (weighed) {   // the change of the weight during each sample, in tenths of g
     out.add(" | weight ");
-    for (uint16_t i = 0; i < curveWeightCount(count); i++) {
-      snprintf(piece, sizeof(piece), "%s%d", i > 0 ? "," : "", (int)(int8_t)samples[2 * count + i]);
+    for (uint16_t i = 0; i < curveWeightCount(count, pressure); i++) {
+      snprintf(piece, sizeof(piece), "%s%d", i > 0 ? "," : "", (int)(int8_t)samples[2 * count + pressures + i]);
       out.add(piece);
     }
   }
@@ -58,7 +66,7 @@ static void printJournal(const Journal &journal) {
   consolePrintln("JOURNAL");
 
   JournalEntry entry;
-  char line[160];
+  char line[192];   // the longest line (test_serial_console) with the name of a profile
   uint8_t count = 0;
   for (uint8_t age = 0; age < JOURNAL_COUNT; age++) {
     platformTrace(TRACE_JOURNAL_READ);
@@ -78,8 +86,8 @@ static void printJournal(const Journal &journal) {
   uint16_t samplesCount;
   for (uint8_t age = 0; age < JOURNAL_COUNT && age < CURVE_COUNT; age++) {
     platformTrace(TRACE_JOURNAL_READ);
-    if (journal.read(age, entry) && journal.readCurve(entry.sequence, samples, samplesCount, entry.weighed)) {
-      SerialConsole::printCurve(entry.sequence, samplesCount, samples, entry.weighed);
+    if (journal.read(age, entry) && journal.readCurve(entry.sequence, samples, samplesCount, entry.weighed, entry.pressure)) {
+      SerialConsole::printCurve(entry.sequence, samplesCount, samples, entry.weighed, entry.pressure);
     }
   }
 

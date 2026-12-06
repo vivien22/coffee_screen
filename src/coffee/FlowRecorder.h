@@ -21,10 +21,12 @@ class FlowRecorder {
 
     // Call on every loop pass with the volumes counted since the start of the extraction (ml). Takes the samples that are due.
     // weightG: the weight in the cup since the start (g), nullptr without a recent one (no change is recorded then)
-    void update(uint32_t now, float inMl, float outMl, const float *weightG = nullptr);
+    // bar: the pressure now, nullptr without the transducer (0 is recorded)
+    void update(uint32_t now, float inMl, float outMl, const float *weightG = nullptr, const float *bar = nullptr);
 
-    // A weighed extraction, once stopped: the weight samples are put after the In / Out ones, as the journal stores them
-    void appendWeights();
+    // Once stopped: the pressure samples (pressure) then the weight samples (weighed) are put after the In / Out ones, as the journal
+    // stores them (settings/Journal.h)
+    void appendExtras(bool weighed, bool pressure);
 
     // No more samples (the curve is kept until the next begin())
     void stop() { recording_ = false; }
@@ -45,4 +47,5 @@ class FlowRecorder {
     static uint8_t takeDelta(float ml, int32_t &last);
     int8_t weights_[CURVE_WEIGHT_SAMPLES] = {};   // the change of the weight during each sample (tenths of g)
     int32_t lastWeight_ = 0;                      // the weight (tenths of g) already in the samples
+    uint8_t pressures_[CURVE_WEIGHT_SAMPLES] = {}; // the pressure at the end of each sample (tenths of bar)
 };

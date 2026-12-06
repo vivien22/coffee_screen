@@ -24,7 +24,7 @@ static JournalEntry entry(uint8_t reason, uint8_t phase, uint8_t pre, uint8_t du
 }
 
 static std::string line(const JournalEntry &e) {
-  char buffer[160];
+  char buffer[192];
   formatJournalEntry(e, buffer, sizeof(buffer));
   return buffer;
 }
@@ -45,11 +45,22 @@ int main() {
   // the overpressure safety can stop anything: its phases are named too (IDLE: nothing ran)
   CHECK(line(entry(END_OVERPRESSURE, EXTRACTION_FLUSHING, 0, 3, 0, 0, 0, 0, 0, 0, 92, 92)).find("OVERPRESSURE  ended in FLUSH") != std::string::npos);
   CHECK(line(entry(END_OVERPRESSURE, EXTRACTION_IDLE, 0, 0, 0, 0, 0, 0, 0, 0, 92, 92)).find("OVERPRESSURE  ended in IDLE") != std::string::npos);
+  // a profile other than the AUTO one: its short name at the end (the AUTO one: nothing, the line as before the profiles)
+  {
+    JournalEntry e = entry(END_TARGET, 3, 0, 30, 500, 0, 30, 36, 0, 40, 93, 92);
+    e.profile = 1;
+    CHECK(line(e).find("| 93 -> 92 C | profile Gagne") != std::string::npos);
+    e.profile = 0;
+    CHECK(line(e).find("profile") == std::string::npos);
+    // the wait keeps its 4 bits beside the profile and the bit of the pressure
+    e.wait = 9; e.profile = 7; e.pressure = 1;
+    CHECK(e.wait == 9 && sizeof(JournalEntry) == 16);
+  }
   // the largest values still fit in the buffer of 160 bytes, and a small buffer cuts the line without overrunning
   {
     JournalEntry big = entry(END_NO_WATER, 2, 255, 255, 65535, 65535, 255, 255, 255, 255, 255, 255);
-    big.target = 255; big.wait = 255; big.sequence = 255;
-    char buffer[160];
+    big.target = 255; big.wait = 15; big.sequence = 255; big.profile = 1; big.pressure = 1;   // (with the longest short name of a profile)
+    char buffer[192];   // the line of SerialConsole.cpp
     CHECK(formatJournalEntry(big, buffer, sizeof(buffer)) < sizeof(buffer) - 1);
     char small[20];
     const size_t n = formatJournalEntry(big, small, sizeof(small));
@@ -163,6 +174,14 @@ int main() {
     Serial.out.clear();
     SerialConsole::printCurve(1, 0, one);
     CHECK(Serial.out == "CURVE #1 500 ms 0 | in  | out \n");
+    // the pressure (tenths of bar) after Out, the weight after it
+    uint8_t extras[2 * 2 + 2 + 2] = {10, 0, 20, 1, 15, 92, 3, (uint8_t)-2};
+    Serial.out.clear();
+    SerialConsole::printCurve(7, 2, extras, true, true);
+    CHECK(Serial.out == "CURVE #7 500 ms 2 | in 10,20 | out 0,1 | pressure 15,92 | weight 3,-2\n");
+    Serial.out.clear();
+    SerialConsole::printCurve(7, 2, extras, false, true);
+    CHECK(Serial.out == "CURVE #7 500 ms 2 | in 10,20 | out 0,1 | pressure 15,92\n");
   }
 
   // ---- the curves in the answer of j: one line each after the entries, the last one first, before END

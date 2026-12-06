@@ -26,13 +26,19 @@ uint8_t FlowRecorder::takeDelta(float ml, int32_t &last) {
   return (uint8_t)delta;
 }
 
-void FlowRecorder::appendWeights() {
-  for (uint16_t i = 0; i < curveWeightCount(count_); i++) {
-    samples_[2 * count_ + i] = (uint8_t)weights_[i];
+void FlowRecorder::appendExtras(bool weighed, bool pressure) {
+  const uint16_t pressures = curvePressureCount(count_, pressure);
+  for (uint16_t i = 0; i < pressures; i++) {
+    samples_[2 * count_ + i] = pressures_[i];
+  }
+  if (weighed) {
+    for (uint16_t i = 0; i < curveWeightCount(count_, pressure); i++) {
+      samples_[2 * count_ + pressures + i] = (uint8_t)weights_[i];
+    }
   }
 }
 
-void FlowRecorder::update(uint32_t now, float inMl, float outMl, const float *weightG) {
+void FlowRecorder::update(uint32_t now, float inMl, float outMl, const float *weightG, const float *bar) {
   // One sample per interval; if the loop was late, the samples that were due come at once (the water is in the first one)
   while (recording_ && (int32_t)(now - nextAt_) >= 0) {
     if (count_ >= CURVE_SAMPLES) {
@@ -50,6 +56,8 @@ void FlowRecorder::update(uint32_t now, float inMl, float outMl, const float *we
         lastWeight_ += delta;
       }
       weights_[count_] = (int8_t)delta;
+      // The pressure at the end of the sample, tenths of bar (0 .. 25.5: the safety stops at 11)
+      pressures_[count_] = bar ? (uint8_t)constrain(*bar * 10.0f + 0.5f, 0.0f, 255.0f) : 0;
     }
     count_++;
     nextAt_ += CURVE_SAMPLE_MS;

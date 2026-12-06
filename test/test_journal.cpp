@@ -138,6 +138,20 @@ int main() {
     CHECK(j.readCurve(9, back, n, true) && n == weightedCount && memcmp(back, samples, bytes) == 0);
     CHECK(!j.readCurve(9, back, n, false));   // the checksum covers the weight
   }
+  // a curve with the pressure (and the weight after it): written, checked and read with them, also when the room runs out
+  for (int pressureCount : {40, 100, 150, CURVE_SAMPLES}) {
+    for (bool weighed : {false, true}) {
+      const uint16_t bytes = (uint16_t)(2 * pressureCount + curvePressureCount(pressureCount) +
+                                        (weighed ? curveWeightCount(pressureCount, true) : 0));
+      CHECK(bytes <= CURVE_BYTES);
+      fill(51, CURVE_SAMPLES); j.beginCurve(9, samples, (uint16_t)pressureCount, weighed, true); j.flushCurve();
+      memset(back, 0, sizeof(back));
+      CHECK(j.readCurve(9, back, n, weighed, true) && n == pressureCount && memcmp(back, samples, bytes) == 0);
+      if (curvePressureCount(pressureCount) > 0 && !weighed) {   // (weighed: the weight read in place of the pressure has the same length)
+        CHECK(!j.readCurve(9, back, n, weighed, false));   // the checksum covers the pressure
+      }
+    }
+  }
   j.beginCurve(1, samples, 0); CHECK(!j.curvePending());
   j.beginCurve(1, samples, CURVE_SAMPLES + 1); CHECK(!j.curvePending());
   // the sequence wraps at 256 (slot 15 for 255, 0 for 0): both curves are there

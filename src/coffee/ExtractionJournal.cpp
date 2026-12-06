@@ -23,9 +23,7 @@ void ExtractionJournal::capture(const JournalEntry &entry) {
   entry_.tempStart = tempStart_;
   entry_.cal = 0;                 // set later if the cup weight is entered in CAL
   recorder_.stop();
-  if (entry_.weighed) {
-    recorder_.appendWeights();
-  }
+  recorder_.appendExtras(entry_.weighed, entry_.pressure);
   waiting_ = false;
   writePending_ = true;
 }
@@ -33,7 +31,7 @@ void ExtractionJournal::capture(const JournalEntry &entry) {
 void ExtractionJournal::write() {
   writePending_ = false;
   const uint8_t sequence = journal_.add(entry_);
-  journal_.beginCurve(sequence, recorder_.samples(), recorder_.count(), entry_.weighed);   // written by the next passes (stepCurve())
+  journal_.beginCurve(sequence, recorder_.samples(), recorder_.count(), entry_.weighed, entry_.pressure);   // written by the next passes (stepCurve())
 }
 
 void ExtractionJournal::setLastCal(uint8_t weight) {

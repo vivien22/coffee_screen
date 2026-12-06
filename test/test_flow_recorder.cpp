@@ -16,14 +16,39 @@ static void weight() {
   g = -30.0f; r.update(5 * CURVE_SAMPLE_MS, 3.0f, 0.0f, &g);     // a jump: spread over the next samples
   r.update(6 * CURVE_SAMPLE_MS, 3.0f, 0.0f, &g);
   r.stop();
-  r.appendWeights();
+  r.appendExtras(true, false);
   const int8_t *w = (const int8_t *)(r.samples() + 2 * r.count());
   CHECK(r.count() == 6 && w[0] == 0 && w[1] == 27 && w[2] == 0 && w[3] == -12 && w[4] == -127 && w[5] == -127);
   CHECK(curveWeightCount(120) == 120 && curveWeightCount(150) == 60 && curveWeightCount(CURVE_SAMPLES) == 0);
 }
 
+// The pressure (2026-12-06): one byte per sample, tenths of bar at its end, appended after the In / Out samples, before the weight
+static void pressure() {
+  FlowRecorder r;
+  r.begin(0);
+  float g = 1.0f, bar = 0.04f;
+  r.update(CURVE_SAMPLE_MS, 1.0f, 0.0f, &g, &bar);
+  bar = 9.26f; g = 3.0f; r.update(2 * CURVE_SAMPLE_MS, 2.0f, 0.0f, &g, &bar);
+  bar = -1.0f; r.update(3 * CURVE_SAMPLE_MS, 3.0f, 0.0f, &g, &bar);    // under 0 (noise): 0
+  bar = 40.0f; r.update(4 * CURVE_SAMPLE_MS, 3.0f, 0.0f, &g, &bar);    // over a byte: 25.5
+  r.update(5 * CURVE_SAMPLE_MS, 3.0f, 0.0f, &g, nullptr);              // no transducer: 0
+  r.stop();
+  r.appendExtras(true, true);
+  const uint8_t *p = r.samples() + 2 * r.count();
+  CHECK(r.count() == 5 && p[0] == 0 && p[1] == 93 && p[2] == 0 && p[3] == 255 && p[4] == 0);
+  const int8_t *w = (const int8_t *)(p + curvePressureCount(5));
+  CHECK(w[0] == 10 && w[1] == 20 && w[2] == 0);
+  // the room of the slot: pressure and weight of every sample up to 90 samples (45 s), then fewer weights, then fewer pressures
+  CHECK(curvePressureCount(90) == 90 && curveWeightCount(90, true) == 90);
+  CHECK(curvePressureCount(100) == 100 && curveWeightCount(100, true) == 60);
+  CHECK(curvePressureCount(150) == 60 && curveWeightCount(150, true) == 0);
+  CHECK(curvePressureCount(CURVE_SAMPLES) == 0 && curvePressureCount(50, false) == 0);
+  CHECK(curveWeightCount(150, false) == 60);   // without the pressure: as before
+}
+
 int main() {
   weight();
+  pressure();
   FlowRecorder r;
   CHECK(!r.recording() && r.count() == 0);
 

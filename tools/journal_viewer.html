@@ -23,13 +23,13 @@
 <style>
 :root {
   --bg: #f4f3ef; --panel: #ffffff; --ink: #1d1d1b; --muted: #6b6a64; --line: #dcdad2; --accent: #1f6f78; --on-accent: #ffffff;
-  --cup: #1f8a70; --loss: #d08a2c; --out: #5b7fa6; --flowin: #c4562a; --warn: #b3412f; --track: #ebe9e2;
+  --cup: #1f8a70; --loss: #d08a2c; --out: #5b7fa6; --flowin: #c4562a; --pressure: #7a5bc4; --warn: #b3412f; --track: #ebe9e2;
   color-scheme: light;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
     --bg: #161615; --panel: #20201e; --ink: #ecebe6; --muted: #a09f98; --line: #3a3a36; --accent: #4fb3bd; --on-accent: #101010;
-    --cup: #46b896; --loss: #e0a24d; --out: #86a8cf; --flowin: #ec8f63; --warn: #e07a66; --track: #2c2c29; color-scheme: dark;
+    --cup: #46b896; --loss: #e0a24d; --out: #86a8cf; --flowin: #ec8f63; --pressure: #a58ae6; --warn: #e07a66; --track: #2c2c29; color-scheme: dark;
   }
 }
 * { box-sizing: border-box; }
@@ -131,7 +131,7 @@ nav button.on { color: var(--ink); font-weight: 600; border-bottom-color: var(--
       <label>Extraction <select id="curve-pick"></select></label>
       <label><input type="checkbox" id="curve-smooth" checked> smooth over 1.5 s</label>
     </div>
-    <div class="legend"><span><i style="background:var(--flowin)"></i>flow In (ml/s)</span><span><i style="background:var(--out)"></i>flow Out (ml/s)</span><span><i id="low-key" style="background:var(--out);height:3px;vertical-align:middle"></i><span id="low-name">volume Out (ml, lower chart)</span></span></div>
+    <div class="legend"><span><i style="background:var(--flowin)"></i>flow In (ml/s)</span><span><i style="background:var(--out)"></i>flow Out (ml/s)</span><span id="pressure-key" hidden><i style="background:var(--pressure)"></i>pressure (bar, right scale)</span><span><i id="low-key" style="background:var(--out);height:3px;vertical-align:middle"></i><span id="low-name">volume Out (ml, lower chart)</span></span></div>
     <div class="scroll"><div id="flow"></div></div>
     <p class="note" id="curve-note"></p>
   </section>
@@ -151,7 +151,8 @@ const $ = (id) => document.getElementById(id);
 const END_LABEL = { TARGET: "target reached", USER: "stopped (button)", NO_WATER: "no water", MAX_TIME: "maximum time", TIMER: "timer", DIMMER: "dimmer not answering", OVERPRESSURE: "overpressure (11 bar)" };
 const END_SHORT = { TARGET: "target", USER: "button", NO_WATER: "no water", MAX_TIME: "max time", TIMER: "timer", DIMMER: "dimmer", OVERPRESSURE: "overpressure" };
 const PHASE_LABEL = { PRE: "pre-infusion", WAIT: "wait", RUN: "extraction", WARM: "cup warm up", FLUSH: "flush", MANUAL: "MANUAL", IDLE: "nothing running" };
-const LINE = /#(\d+)\s+(\w+)\s+ended in (\w+)\s+tgt (\d+) pre (\d+) wait (\d+)\s*\|\s*(\d+) s\s*\|\s*in ([\d.]+) out ([\d.]+) net (-?[\d.]+) loss ([\d.]+) cup (\d+)(?: cal (\d+))?\s*\|\s*delay ([\d.]+)\s*\|\s*(\d+) -> (\d+) C/;
+// A profile other than the AUTO one ends the line with "| profile Gagne" (its short name, spaces as _)
+const LINE = /#(\d+)\s+(\w+)\s+ended in (\w+)\s+tgt (\d+) pre (\d+) wait (\d+)\s*\|\s*(\d+) s\s*\|\s*in ([\d.]+) out ([\d.]+) net (-?[\d.]+) loss ([\d.]+) cup (\d+)(?: cal (\d+))?\s*\|\s*delay ([\d.]+)\s*\|\s*(\d+) -> (\d+) C(?:\s*\|\s*profile (\w+))?/;
 
 // ---- the text of the machine -> the extractions (the last one first, as sent)
 function parse(text) {
@@ -160,7 +161,8 @@ function parse(text) {
     const m = LINE.exec(raw);
     if (!m) continue;
     entries.push({ n: +m[1], reason: m[2], phase: m[3], target: +m[4], pre: +m[5], wait: +m[6], dur: +m[7], inn: +m[8], out: +m[9], net: +m[10],
-                   loss: +m[11], cup: +m[12], cal: m[13] ? +m[13] : 0, delay: +m[14], t0: +m[15], t1: +m[16] });
+                   loss: +m[11], cup: +m[12], cal: m[13] ? +m[13] : 0, delay: +m[14], t0: +m[15], t1: +m[16],
+                   profile: m[17] ? m[17].replace(/_/g, " ") : "" });
   }
   return entries;
 }
@@ -168,7 +170,9 @@ function parse(text) {
 // "CURVE #12 500 ms 84 | in 0,5,14,... | out 0,0,1,..." : the water through In and Out during each sample, in tenths of ml
 // A weighed extraction adds "| weight 0,3,-1...": the change of the weight in the cup during each sample, in tenths of g (the first
 // samples only in a long one)
-const CURVE = /^CURVE #(\d+) (\d+) ms (\d+) \| in ([\d,]*) \| out ([\d,]*)(?: \| weight ([-\d,]*))?\s*$/;
+// With the pressure transducer (2026-12-06) "| pressure 0,12,85..." comes before the weight: the pressure at the end of each sample, in
+// tenths of bar (the first samples only in a long one)
+const CURVE = /^CURVE #(\d+) (\d+) ms (\d+) \| in ([\d,]*) \| out ([\d,]*)(?: \| pressure ([\d,]*))?(?: \| weight ([-\d,]*))?\s*$/;
 function parseCurves(text) {
   const curves = {};
   for (const raw of text.split(/\r?\n/)) {
@@ -177,7 +181,7 @@ function parseCurves(text) {
     const list = (t) => (t ? t.split(",").map(Number) : []);
     const inn = list(m[4]), out = list(m[5]);
     if (inn.length !== +m[3] || out.length !== +m[3]) continue;   // damaged line
-    curves[+m[1]] = { n: +m[1], ms: +m[2], inn, out, weight: m[6] ? list(m[6]) : null };
+    curves[+m[1]] = { n: +m[1], ms: +m[2], inn, out, pressure: m[6] ? list(m[6]).map((v) => v / 10) : null, weight: m[7] ? list(m[7]) : null };
   }
   return curves;
 }
@@ -256,12 +260,12 @@ function curveSeries(c, smooth) {
   for (let i = 0; i < n; i++) { t.push((i + 1) * dt); sIn += c.inn[i] / 10; sOut += c.out[i] / 10; vin.push(sIn); vout.push(sOut); }
   let weight = null, sum = 0;   // the weight in the cup (g), for a weighed extraction
   if (c.weight) weight = c.weight.map((v) => (sum += v) / 10);
-  return { dt, n, t, fin, fout, vin, vout, weight };
+  return { dt, n, t, fin, fout, vin, vout, weight, pressure: c.pressure };
 }
 
 function flowChart(c, entry, smooth) {
   const d = curveSeries(c, smooth);
-  const W = 900, left = 50, right = 16, plotW = W - left - right;
+  const W = 900, left = 50, right = d.pressure ? 44 : 16, plotW = W - left - right;
   const topA = 12, hA = 190, topB = topA + hA + 34, hB = 130, H = topB + hB + 34;
   const tMax = Math.max(5, d.t[d.n - 1] || 5);
   const tStep = tMax > 60 ? 10 : 5, tEnd = Math.ceil(tMax / tStep) * tStep;
@@ -284,6 +288,12 @@ function flowChart(c, entry, smooth) {
   const t0 = [0, ...d.t];
   s += line(t0, [0, ...d.fin].map(yA), "var(--flowin)", 2);
   s += line(t0, [0, ...d.fout].map(yA), "var(--out)", 2);
+  if (d.pressure && d.pressure.length) {   // the pressure on the upper chart, its own scale on the right (0 to 12 bar)
+    const yP = (v) => topA + hA - (Math.min(v, 12) / 12) * hA;
+    for (let v = 0; v < 12; v += 3) s += `<text x="${W - right + 6}" y="${yP(v) + 4}" fill="var(--pressure)">${v}</text>`;
+    s += `<text x="${W - right + 6}" y="${topA - 2}" fill="var(--pressure)">bar</text>`;
+    s += line(d.t.slice(0, d.pressure.length), d.pressure.map(yP), "var(--pressure)", 2);
+  }
   s += line(t0.slice(0, low.length + 1), [0, ...low].map(yB), lowColor, 2.5);
   if (entry && entry.dur > 0 && entry.dur <= tEnd) {
     s += `<line x1="${x(entry.dur)}" x2="${x(entry.dur)}" y1="${topA}" y2="${topB + hB}" stroke="var(--ink)" stroke-dasharray="4 4" stroke-width="1.2"/>`;
@@ -295,7 +305,7 @@ function flowChart(c, entry, smooth) {
 }
 
 let curves = {}, entriesNow = [], chartState = null;
-function pickLabel(e, n) { return e ? `#${n}: ${END_SHORT[e.reason] || e.reason}, ${e.dur} s, cup ${e.cup} ${curves[n] && curves[n].weight ? "g" : "ml"}` : `#${n}`; }
+function pickLabel(e, n) { return e ? `#${n}: ${e.profile ? e.profile + ", " : ""}${END_SHORT[e.reason] || e.reason}, ${e.dur} s, cup ${e.cup} ${curves[n] && curves[n].weight ? "g" : "ml"}` : `#${n}`; }
 
 function showCurve() {
   const pick = $("curve-pick"), n = +pick.value, c = curves[n];
@@ -304,6 +314,7 @@ function showCurve() {
   const out = flowChart(c, entry, $("curve-smooth").checked);
   $("flow").innerHTML = out.svg + '<div id="tip" hidden></div>';
   $("low-key").style.background = out.d.weight ? "var(--cup)" : "var(--out)";
+  $("pressure-key").hidden = !out.d.pressure;
   $("low-name").textContent = out.d.weight ? "weight in the cup (g, lower chart)" : "volume Out (ml, lower chart)";
   chartState = out;
   const d = out.d, sumIn = d.vin[d.n - 1] || 0, sumOut = d.vout[d.n - 1] || 0;
@@ -326,7 +337,8 @@ function curveHover(ev) {
   cursor.setAttribute("x1", cx); cursor.setAttribute("x2", cx); cursor.setAttribute("visibility", "visible");
   tip.hidden = false;
   tip.innerHTML = `<b>${d.t[i].toFixed(1)} s</b><br>flow In ${d.fin[i].toFixed(1)} ml/s<br>flow Out ${d.fout[i].toFixed(1)} ml/s<br>` +
-    (!d.weight ? `volume Out ${d.vout[i].toFixed(1)} ml` : i < d.weight.length ? `weight ${d.weight[i].toFixed(1)} g` : "");
+    (!d.weight ? `volume Out ${d.vout[i].toFixed(1)} ml` : i < d.weight.length ? `weight ${d.weight[i].toFixed(1)} g` : "") +
+    (d.pressure && i < d.pressure.length ? `<br>pressure ${d.pressure[i].toFixed(1)} bar` : "");
   const host = $("flow").getBoundingClientRect();
   const wantLeft = (cx / W) * box.width + 12;
   tip.style.left = Math.min(wantLeft, host.width - tip.offsetWidth - 4) + "px";
@@ -365,7 +377,7 @@ function show(entries, all = entries) {
   if (!have) return;
   $("water").innerHTML = waterChart(entries);
   $("more").innerHTML = moreChart(entries);
-  $("rows").innerHTML = entries.map((e) => `<tr><td>#${e.n}</td><td>${END_LABEL[e.reason] || e.reason}, ${PHASE_LABEL[e.phase] || e.phase}</td><td>${e.target}</td><td>${e.pre === 0 ? "Off" : (e.pre === 51 ? "Auto" : e.pre)}</td><td>${e.wait}</td>` +
+  $("rows").innerHTML = entries.map((e) => `<tr><td>#${e.n}</td><td>${e.profile ? e.profile + ": " : ""}${END_LABEL[e.reason] || e.reason}, ${PHASE_LABEL[e.phase] || e.phase}</td><td>${e.target}</td><td>${e.pre === 0 ? "Off" : (e.pre === 51 ? "Auto" : e.pre)}</td><td>${e.wait}</td>` +
     `<td>${e.dur} s</td><td>${f1(e.inn)}</td><td>${f1(e.out)}</td><td>${f1(e.net)}</td><td>${f1(e.loss)}</td><td><b>${e.cup}</b></td><td>${e.cal || ""}</td><td>${e.delay.toFixed(2)}</td><td>${e.t0} → ${e.t1} °C</td></tr>`).join("");
 }
 
@@ -649,8 +661,9 @@ END
 `;
 
 // A made up curve like the ones of the machine: the pre-infusion, the wait (no water in), the extraction, the water that comes after the stop
-function demoCurve(n, dur, preMl, waitS, outRate) {
-  const inn = [], out = [], dt = 0.5;
+// withPressure: a made up pressure too (tenths of bar), as the machine sends it with the transducer
+function demoCurve(n, dur, preMl, waitS, outRate, withPressure) {
+  const inn = [], out = [], pressure = [], dt = 0.5;
   let vIn = 0, tPre = null;
   for (let i = 1; i <= (dur + 3) / dt; i++) {
     const t = i * dt;
@@ -663,10 +676,13 @@ function demoCurve(n, dur, preMl, waitS, outRate) {
     if (t > dur) fOut *= Math.exp(-(t - dur) / 2);
     fIn *= 1 + 0.06 * Math.sin(i * 1.7); fOut *= 1 + 0.12 * Math.sin(i * 2.3 + n);
     inn.push(Math.max(0, Math.round(fIn * dt * 10))); out.push(Math.max(0, Math.round(fOut * dt * 10)));
+    const bar = tPre === null ? 1.5 * (1 - Math.exp(-t / 2)) : t <= tPre + waitS ? 1.5 * Math.exp(-(t - tPre) / 3)
+      : t <= dur ? 9 * (1 - Math.exp(-(t - tPre - waitS) / 1.5)) : 9 * Math.exp(-(t - dur) / 0.6);
+    pressure.push(Math.max(0, Math.round(bar * 10)));
   }
-  return `CURVE #${n} 500 ms ${inn.length} | in ${inn.join(",")} | out ${out.join(",")}`;
+  return `CURVE #${n} 500 ms ${inn.length} | in ${inn.join(",")} | out ${out.join(",")}` + (withPressure ? ` | pressure ${pressure.join(",")}` : "");
 }
-const EXAMPLE_FULL = EXAMPLE.replace("END\n", demoCurve(5, 46, 40, 5, 1.6) + "\n" + demoCurve(4, 40, 40, 5, 1.4) + "\nEND\n");
+const EXAMPLE_FULL = EXAMPLE.replace("END\n", demoCurve(5, 46, 40, 5, 1.6, true) + "\n" + demoCurve(4, 40, 40, 5, 1.4) + "\nEND\n");
 
 function loadExample() {
   $("log").textContent = EXAMPLE_FULL;
@@ -683,6 +699,8 @@ function selfTest() {
   if (e[5].cal !== 0 || e[5].phase !== "PRE") fails.push("last entry");
   const neg = parse("#7 NO_WATER  ended in WAIT  tgt 60 pre 40 wait 5 | 12 s | in 10.0 out 25.0 net -15.0 loss 0.0 cup 0 | delay 0.37 | 60 -> 65 C");
   if (neg.length !== 1 || neg[0].net !== -15) fails.push("negative net");
+  const prof = parse("#8 TARGET  ended in RUN  tgt 36 pre 0 wait 0 | 31 s | in 70.0 out 2.0 net 68.0 loss 30.0 cup 38 | delay 0.40 | 93 -> 92 C | profile Gagne");
+  if (prof.length !== 1 || prof[0].profile !== "Gagne" || e[0].profile !== "") fails.push("profile");
   show(e);
   if (!$("water").innerHTML.includes("<svg") || !$("more").innerHTML.includes("<svg")) fails.push("charts");
   if ($("rows").children.length !== 6) fails.push("table rows");
@@ -690,6 +708,9 @@ function selfTest() {
   const found = parseCurves(EXAMPLE_FULL + "CURVE #3 500 ms 4 | in 1,2,3 | out 1,2,3,4\nCURVE #2 500 ms 2 | in 10,20 | out 0,5\nCURVE nonsense\n");
   if (Object.keys(found).length !== 3 || !found[5] || !found[4] || !found[2] || found[3]) fails.push("curves found " + Object.keys(found));
   if (found[2].inn[1] !== 20 || found[2].out[1] !== 5 || found[2].ms !== 500) fails.push("curve values");
+  const withPressure = parseCurves("CURVE #6 500 ms 2 | in 10,20 | out 0,1 | pressure 15,92 | weight 3,-2\nCURVE #7 500 ms 2 | in 10,20 | out 0,1 | pressure 15,92\n");
+  if (!withPressure[6] || withPressure[6].pressure[1] !== 9.2 || withPressure[6].weight[1] !== -2 || !withPressure[7] || withPressure[7].weight !== null) fails.push("pressure curve");
+  if (!flowChart(withPressure[7], null, false).svg.includes("var(--pressure)")) fails.push("pressure chart");
   const flow = curveSeries(found[2], false);
   if (Math.abs(flow.fin[0] - 2) > 1e-9 || Math.abs(flow.fin[1] - 4) > 1e-9 || Math.abs(flow.vout[1] - 0.5) > 1e-9 || flow.t[1] !== 1) fails.push("series " + JSON.stringify(flow));
   showCurves(e, found);

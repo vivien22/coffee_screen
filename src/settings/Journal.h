@@ -9,7 +9,8 @@
     24                    next slot of the journal (1 byte)                    JOURNAL_ADDRESS (Journal.cpp)
     25 .. 824             JOURNAL_COUNT (50) entries of 16 bytes
     825 .. 8084           CURVE_COUNT (20) slots of 3 + 2 x CURVE_SAMPLES (363) bytes: the sequence number of the entry, the number of
-                          samples, a checksum, then the samples (In, Out of each, tenths of ml)
+                          samples, a checksum, then the samples (In, Out of each, tenths of ml), then in the room they leave the
+                          pressure (bit pressure of the entry) and the weight (bit weighed), see curvePressureCount()
     8085 .. 8099          free
     8100 .. 8107          the settings of the phone (settings/Settings.h)
     8110 .. 8126          the log of the restarts (settings/BootLog.h)
@@ -49,7 +50,10 @@ struct __attribute__((packed)) JournalEntry {
   uint8_t phase : 4;     // ExtractionState it was in when it ended (PREINFUSION, PREINFUSION_WAIT, RUNNING)
   uint8_t target;        // target volume (ml) of the settings
   uint8_t preinfusion;   // pre-infusion volume (ml) of the settings
-  uint8_t wait;          // wait time (s) of the settings
+  uint8_t wait : 4;      // wait time (s) of the settings (9 at most, PREINFUSION_WAIT_MAX_SECONDS): a whole byte before 2026-12-06,
+                         // so the two fields below are 0 in the older entries
+  uint8_t profile : 3;   // the profile it ran (index of PROFILE_LIST, coffee/Profiles.h: 0 = the AUTO profile)
+  uint8_t pressure : 1;  // the pressure transducer was read: its curve has the pressure too
   uint8_t duration;      // duration of the extraction (s)
   uint16_t inTenths;     // water counted by the In sensor, in tenths of ml
   uint16_t outTenths;    // water counted by the Out sensor, in tenths of ml
@@ -69,11 +73,18 @@ static const uint16_t CURVE_BYTES = 2 * CURVE_SAMPLES;         // In and Out of 
 static const uint8_t CURVE_HEADER_SIZE = 3;                    // sequence, number of samples, checksum
 static const uint16_t CURVE_SLOT_SIZE = CURVE_HEADER_SIZE + CURVE_BYTES;
 static const uint16_t CURVE_ADDRESS = 24 + 1 + JOURNAL_COUNT * 16;   // just after the entries of the journal (16 bytes each)
-// The curve of a weighed extraction has the weight too, after the In / Out samples, in the room they leave in the slot: one signed
-// byte per sample, the change of the weight in tenths of g. All of them up to CURVE_BYTES / 3 samples (60 s), fewer in a longer one.
+// In the room the In / Out samples leave in the slot (the more samples, the less room: the first ones only in a long extraction):
+// - the pressure, when the transducer was read (bit pressure of the entry): one byte per sample, the pressure at its end in tenths of
+//   bar (2026-12-06). All of them up to CURVE_BYTES / 3 samples (60 s).
+// - then the weight of a weighed extraction (bit weighed): one signed byte per sample, the change of the weight in tenths of g. All of
+//   them up to CURVE_BYTES / 3 samples (60 s) alone, CURVE_BYTES / 4 (45 s) after the pressure.
 static const uint16_t CURVE_WEIGHT_SAMPLES = CURVE_BYTES / 3;
-inline uint16_t curveWeightCount(uint16_t count) {
+inline uint16_t curvePressureCount(uint16_t count, bool pressure = true) {
   const uint16_t room = (uint16_t)(CURVE_BYTES - 2 * count);
+  return !pressure ? 0 : (count < room ? count : room);
+}
+inline uint16_t curveWeightCount(uint16_t count, bool pressure = false) {
+  const uint16_t room = (uint16_t)(CURVE_BYTES - 2 * count - curvePressureCount(count, pressure));
   return count < room ? count : room;
 }
 static_assert(CURVE_ADDRESS + CURVE_COUNT * CURVE_SLOT_SIZE <= 8192, "the journal and the curves must fit in the 8 KB of the EEPROM");
@@ -94,8 +105,9 @@ class Journal {
     // The curve of the extraction whose entry has this sequence number (count samples, In and Out of each, see FlowRecorder) goes to its
     // slot (sequence % CURVE_COUNT). samples must stay as it is until stepCurve() has returned false (or flushCurve() was called).
     // Nothing is written here: stepCurve() does it.
-    // weighed: curveWeightCount(count) bytes of weight follow the 2 x count samples
-    void beginCurve(uint8_t sequence, const uint8_t *samples, uint16_t count, bool weighed = false);
+    // pressure: curvePressureCount(count) bytes of pressure follow the 2 x count samples; weighed: then curveWeightCount(count, pressure)
+    // bytes of weight
+    void beginCurve(uint8_t sequence, const uint8_t *samples, uint16_t count, bool weighed = false, bool pressure = false);
     // Writes the next part: ONE block operation of the data flash (the whole curve when its slot is in one block, else the part in the
     // second block, then the part with the header). Returns true while there is more to write.
     bool stepCurve();
@@ -105,7 +117,7 @@ class Journal {
 
     // The curve of the extraction with this sequence number, into samples (CURVE_BYTES bytes). Returns false if there is none (blank,
     // another sequence number, too many samples, wrong checksum).
-    bool readCurve(uint8_t sequence, uint8_t *samples, uint16_t &count, bool weighed = false) const;
+    bool readCurve(uint8_t sequence, uint8_t *samples, uint16_t &count, bool weighed = false, bool pressure = false) const;
 
   private:
     enum Stage : uint8_t { STAGE_NONE, STAGE_SECOND_BLOCK, STAGE_FIRST_BLOCK };
