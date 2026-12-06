@@ -60,8 +60,8 @@ class BoilerCooldown {
 
     // The volume In once a second over the last COOLDOWN_LAG_MS (a ring), to know how much water went in recently
     static const uint8_t SAMPLES = COOLDOWN_LAG_MS / 1000UL + 2;
-    uint32_t sampleAt_[SAMPLES];
-    float sampleMl_[SAMPLES];
+    uint32_t sampleAt_[SAMPLES] = {};
+    float sampleMl_[SAMPLES] = {};
     uint8_t sampleCount_ = 0;   // how many are valid
     uint8_t sampleNext_ = 0;    // where the next one goes
     uint32_t lastSampleAt_ = 0;

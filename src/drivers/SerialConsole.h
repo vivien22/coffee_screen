@@ -68,7 +68,7 @@ class SerialConsole {
     bool dimmerAsked_ = false;
     bool perfAsked_ = false;
 
-    char line_[32];
+    char line_[32] = {};
     uint8_t length_ = 0;
     char collecting_ = 0;       // 's' or 'w' was received: what follows is its line, not commands (0: commands)
     bool lineReady_ = false;

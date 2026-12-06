@@ -10,7 +10,7 @@
 
 // The text of a curve line is gathered and sent by pieces: one write (a USB packet) per number would be thousands of them
 struct Pieces {
-  char text[256];
+  char text[256] = {};
   size_t length = 0;
 
   void add(const char *more) {

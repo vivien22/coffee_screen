@@ -53,7 +53,7 @@ class ExtractionJournal {
   private:
     Journal journal_;
     FlowRecorder recorder_;
-    JournalEntry entry_;
+    JournalEntry entry_ = {};
     uint8_t tempStart_ = 0;
     bool waiting_ = false;        // an AUTO extraction was started and is not in the journal yet
     bool writePending_ = false;   // its line is made (entry_) and waits for write()

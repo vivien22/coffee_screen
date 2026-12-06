@@ -30,7 +30,7 @@ bool Journal::read(uint8_t age, JournalEntry &entry) const {
   if (entry.reason == END_NONE) {
     return false;
   }
-  const uint8_t *bytes = (const uint8_t *)&entry;
+  const uint8_t *bytes = reinterpret_cast<const uint8_t *>(&entry);
   for (uint8_t i = 0; i < sizeof(JournalEntry); i++) {
     if (bytes[i] != 0xFF) {
       return true;
