@@ -89,6 +89,8 @@ CJMCU-111 encoder, MAX31865 + PT100, PID heater, pump and 3-way valve relays, tw
   `tools/journal_viewer.html` (copied at build: a single viewer; the page talks to the app through `window.AndroidSerial`, hides the raw
   text there, smoothing checked by default everywhere). The page has the Journal / Settings tabs in the browser too (Web Serial, port closed after each command; asked 2026-12-05). Plugging the board in opens the app and connects (asked 2026-12-05, REPLACES the "no automatic connection" asked earlier that day); else a Connect button (port kept open, `MachineLink`), tabs Journal / Settings. A change of the `j` or `s` answers or of the page needs the app rebuilt:
   `./gradlew assembleDebug` in `tools/android/` with `JAVA_HOME` = `C:/Program Files/Android/Android Studio/jbr`.
+  The CI builds it too on every push (job `android` of `.github/workflows/test.yml`, asked by the user 2026-12-06) and keeps the debug
+  APK as the artifact `coffee-journal-debug-apk` (signed with the runner's debug key: uninstall an app from the PC before installing it).
 - Bluetooth scale (asked by the user 2026-12-05): the app (`ScaleLink`, `TimemoreProtocol` = port of esp32_timemore_dot, keep
   both the same) connects to the Timemore Dot by itself and sends `w <grams>` (never answered) while the machine is connected.
   An AUTO extraction started with fresh weights stops on the weight (`coffee/Scale`, `coffee/ScaleVolume`, Volume step 4 of
