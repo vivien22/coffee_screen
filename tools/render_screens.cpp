@@ -104,6 +104,19 @@ int main(int argc, char **argv) {
   { ScreenController sc; ready(sc); sc.enterSteaming(); sc.showTemperatureError(); redraw(sc); save("steaming-error"); }
   { ScreenController sc; ready(sc); sc.enterSteaming(); sc.leaveSteaming(true); sc.showLiveTemperature(now_, 118.0); redraw(sc); save("cooldown"); }
 
+  // The choice of the profile at rest: a turn of the encoder shows the short name in place of the volume for PROFILE_NAME_SHOW_MS (the
+  // fade from the volume to the name, the names settled), then the volume comes back
+  {
+    ScreenController sc; ready(sc); sc.selectProfile(1);
+    for (int i = 0; i < 6; i++) { now_ += 20; sc.update(now_); }   // in the middle of the fade (the volume gone, the name coming)
+    save("profile-fade");
+    for (int i = 0; i < 40; i++) { now_ += 20; sc.update(now_); }
+    save("profile-gagne");
+    sc.selectProfile(1);   // the next turn: back to the first of the list
+    for (int i = 0; i < 40; i++) { now_ += 20; sc.update(now_); }
+    save("profile-ascaso");
+  }
+
   // The pressure transducer (branch pressure): the compact top during an extraction, the pressure under STEAM
   { ScreenController sc; ready(sc); sc.showExtractionStarted(); sc.showExtractionProgress(26, 19); sc.showWaterSent(76, 5.0f);
     sc.showPressure(now_, true, true, 9.2f, true); redraw(sc); save("pressure-running"); }
