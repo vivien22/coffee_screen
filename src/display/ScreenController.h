@@ -81,7 +81,6 @@ class ScreenController {
     float applyCalibration(float netMl);
     // The cup weighed by the scale corrects the loss (ParameterEditor::calibrateByWeight()); true when it changed (the caller saves it)
     bool calibrateByWeight(float netMl, float weightG) { return editor_.calibrateByWeight(netMl, weightG); }
-    void cancelCalibration() { editor_.cancelCalibration(); }   // (the caller selects another parameter)
     bool calibrationAvailable() const { return editor_.calibrationAvailable(); }
     void selectCalibration() { if (editor_.active() != PARAMETER_CALIBRATION) activate(PARAMETER_CALIBRATION, true); }
     bool calibrationChanged() const { return editor_.calibrationChanged(); }   // a weight was entered in CAL

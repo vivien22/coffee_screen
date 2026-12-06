@@ -76,7 +76,6 @@ class ParameterEditor {
     // The cup was weighed by the scale (weightG): the loss moves toward the measured one (netMl - weightG) by SCALE_CALIBRATION_GAIN,
     // only if they differ by SCALE_CALIBRATION_MIN_ML at least. True when the loss changed. CAL is not offered for this extraction.
     bool calibrateByWeight(float netMl, float weightG);
-    void cancelCalibration() { calibrationValue_ = calibrationStart_; }   // not validated: back to the estimate, still offered
     bool calibrationAvailable() const { return calibrationAvailable_; }
     bool calibrationChanged() const { return calibrationValue_ != calibrationStart_; }   // a weight was entered in CAL
     int16_t calibrationValue() const { return calibrationValue_; }

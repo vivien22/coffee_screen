@@ -28,6 +28,7 @@ class FlowRecorder {
 
     // No more samples (the curve is kept until the next begin())
     void stop() { recording_ = false; }
+    void skip(uint32_t ms) { nextAt_ += ms; }   // a pause of the extraction (no water): its time is not recorded
     bool recording() const { return recording_; }
 
     // The samples: in[0], out[0], in[1], out[1]... (tenths of ml)

@@ -15,8 +15,10 @@
 
       finish() is the normal end of the extraction (target volume reached, or stopped by the user).
       stop() ends everything at once, in any state.
-      Safety: no flow while the pump runs (PREINFUSION, RUNNING, MANUAL, WARMING) for NO_FLOW_TIMEOUT_MS:
-      stop(ERROR_NO_WATER). Nothing can start until clearError() (start button).
+      Safety: no flow while the pump runs (PREINFUSION, RUNNING, MANUAL, WARMING) for NO_FLOW_TIMEOUT_MS. In PREINFUSION and RUNNING
+      (AUTO / profile, asked by the user 2026-12-06) the extraction is PAUSED: the pump stops, the valve stays as it is, the state and
+      the phase are kept, until resume() (start button) goes on where it stopped. MANUAL and the warm up: stop(ERROR_NO_WATER), nothing
+      can start until clearError() (start button).
 
       State              Pump   3-way valve               Ends when
       -----------------  -----  ------------------------  --------------------------------
@@ -34,7 +36,7 @@
 
   PREINFUSION ends when the pre-infusion volume has entered the boiler (In - Out of the flow
   sensors, see Config.h), or after the duration of the phase in the profile. An "Auto" pre-infusion (volume PREINFUSION_AUTO) ends
-  when the puck resists (PuckResistance.h); at its timeout the whole extraction stops (END_TIMER). The timeout is the same in both cases
+  when the puck resists (PuckResistance.h); at its timeout the extraction goes on with RUNNING, the wait skipped (the target volume ends it). The timeout is the same in both cases
   (the duration of the phase, set on the phone). The target volume (in the cup) is
   checked in RUNNING only; the water of the pre-infusion is counted in the volume, as it stays in
   the puck. RUNNING also ends after DURATION_MAX seconds, or when stop() is called. The volume and
@@ -153,7 +155,11 @@ class ExtractionController {
 
     // No-water error: the pump is stopped, the state stays EXTRACTION_ERROR_NO_WATER and start() is
     // ignored until clearError() puts the controller back to IDLE (ignored in any other state).
-    bool hasNoWaterError() const { return state_ == EXTRACTION_ERROR_NO_WATER; }
+    bool hasNoWaterError() const { return state_ == EXTRACTION_ERROR_NO_WATER || paused_; }   // the drop blinks
+    // An AUTO / profile extraction waits for water (still isActive(), its phase kept, the pump off, the valve as it was)
+    bool paused() const { return paused_; }
+    // Goes on after the pause (the start button): returns its length in ms (0 if it was not paused)
+    uint32_t resume(uint32_t now);
     // The no-water error found by the cooldown of the boiler (BoilerCooldown.h): the same as the one of an extraction. Ignored during an extraction.
     void setNoWaterError();
 
@@ -339,6 +345,10 @@ class ExtractionController {
     uint8_t pumpLevel_ = 0;     // the level of the pump (%), see pumpLevel()
     uint8_t preinfusionPump_ = 0;   // see setPreinfusionPump()
     uint16_t preinfusionTimeout_ = 0;   // see setPreinfusionTimeout()
+    bool paused_ = false;           // no water in an AUTO / profile extraction: waits for resume()
+    uint32_t pausedAt_ = 0;
+    void pause(uint32_t now);
+    void startPhasePump(ExtractionState phase, uint32_t now, bool valveOpen);
     PuckResistance puck_;       // the end of an "Auto" pre-infusion (a phase with a PROFILE_TARGET_RESISTANCE)
 
     bool settled_;              // the water after the stop is measured (given once by takeSettled())

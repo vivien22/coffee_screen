@@ -112,8 +112,8 @@ stays about the same). The firmware watches the flow of the water that stays (In
 pre-infusion ends when it stays under 60 % of the highest flow of the phase for 0.5 s (the first 2 s are not judged:
 `PREINFUSION_AUTO_*` in `Config.h`, first guesses, `coffee/PuckResistance.h`). During it the screen shows the millilitres sent,
 counting up, with PRE. It only works if the pressure of the OPV is reached (a low `prepump` may never open it); otherwise the
-timeout of the pre-infusion `pretimeout` (set from the phone, 30 s by default, the same as in volume) **stops the whole extraction** (pump and valve off, no CAL; journal
-reason TIMER). Later a pressure transducer
+timeout of the pre-infusion `pretimeout` (set from the phone, 30 s by default, the same as in volume) does **not** lose the extraction: it goes on at once
+with the extraction itself, **without the wait**, up to the target volume (the estimate or the weight), as if the puck had resisted. Later a pressure transducer
 (`PIN_PRESSURE`) will judge it instead. Mind `DURATION_MAX` (120 s from the push): a long Auto pre-infusion leaves less time for
 the extraction. The journal shows the setting as Off / Auto in the viewer (stored 0 / 51).
 
@@ -226,9 +226,10 @@ A second push button, between **A0 and GND** (no resistor: the internal pull-up 
 
 - **Nothing is running**: whatever was being set is **kept** (saved, and the temperature is applied), the **volume** is selected
   again and an extraction starts, whichever parameter the screen was on. If it was CAL in the settings mode, the weight being entered is validated first
-  (the loss is corrected); a CAL set directly over the result is dropped. It starts in AUTO.
+  (the loss is corrected); a CAL set directly over the result is validated too. It starts in AUTO.
 - **During an extraction**: it ends it. It also stops a flush or a warm up. If the push is held **at least 800 ms** (`LONG_PUSH_MS`) while in AUTO mode, the extraction becomes MANUAL at that moment (the pump keeps running, the button still held); the letter changes to M. At the end of that extraction, AUTO is selected again, and the mode is not saved.
-- **After a no-water error** it clears the error and starts nothing (the only way to clear it); **in standby** the first push only wakes the
+- **An AUTO / profile extraction paused for lack of water** (the drop blinks): it goes on where it stopped, in the same phase.
+- **After a no-water error** (MANUAL, cup warming, cooldown) it clears the error and starts nothing (the only way to clear it); **in standby** the first push only wakes the
   machine, like any action.
 - The push counts when the level has stayed 30 ms (`START_BUTTON_DEBOUNCE_MS`), once, however long it is held; a button held at
   power-up does nothing.
@@ -398,7 +399,7 @@ its cooldown; a value outside its limits is refused (`ERR out of range`). The ap
 
 `prepump`, `pretimeout`, `offset`, `standby` and `steamtimeout` are only set this way: `TEMPERATURE_OFFSET`, `STANDBY_MINUTES`,
 `STEAM_TIMEOUT_MINUTES` of `Config.h` are their defaults (that of `pretimeout` is the duration of the pre-infusion in the profile). They are stored from address 8100 of the EEPROM, which
-`journal_clear` leaves alone. A low `prepump` may not move any water: the no-water safety then stops the extraction.
+`journal_clear` leaves alone. A low `prepump` may not move any water: the no-water safety then pauses the extraction (the drop blinks, the start button resumes it).
 
 The answer of the machine is `JOURNAL`, one line per extraction, the last one first, then `END`:
 
@@ -530,13 +531,14 @@ stateDiagram-v2
     WARMING --> FINISHED: warm up volume or push
     RUNNING --> MANUAL: start button held 800 ms
     MANUAL --> FINISHED: push
-    RUNNING --> ERROR_NO_WATER: no flow
+    RUNNING --> RUNNING: no flow = paused (pump off, valve as it was), start button = goes on
+    MANUAL --> ERROR_NO_WATER: no flow
     RUNNING --> ERROR: too long
 ```
 
 | Phase | Pump | Valve | Ends when |
 |---|---|---|---|
-| PREINFUSION | on | open | the pre-infusion volume entered the boiler, or `pretimeout` (30 s); Auto: the puck resists (at `pretimeout` the extraction stops) |
+| PREINFUSION | on | open | the pre-infusion volume entered the boiler, or `pretimeout` (30 s); Auto: the puck resists (at `pretimeout` the extraction goes on to RUNNING, without the wait) |
 | PREINFUSION_WAIT | off | open | the wait time is over |
 | RUNNING | on | open | the cup volume reaches the target, or a push |
 | WARMING | on | open | the warm up volume entered the boiler, or a push |
@@ -570,10 +572,11 @@ new loss = loss + 0.75 × (measured loss − loss)       kept between 0 and 200 
 ```
 
 **Shortcut, without the settings mode**: while the result is on the screen (30 s), just **turn the encoder**: CAL appears and the
-turn already sets it. It is validated by a push of the **select button** (no flush); the ready screen (target volume, 0 s) then
-comes back. **Nothing else memorises it**: 5 s after the last turn (`CALIBRATION_TIMEOUT_MS`), the start button, the long push of the
-encoder or the steam switch drop the weight entered. This is for the shortcut only: in the settings mode CAL is validated as before
-(push of the select button, start button, leaving the mode). CAL appears 2 s after the end of the extraction (the water of the stop is counted first): the
+turn already sets it. It is validated **by itself** 5 s after the last turn (`CALIBRATION_TIMEOUT_MS`), or by the next action, which
+validates it first and then does its own work: the start button (an extraction starts), a push of the select button (the flush it starts),
+the long push of the encoder (the settings mode) or the steam switch. The select button has no validation of its own. The ready screen (target
+volume, 0 s) comes back. This is for the shortcut only: in the settings mode CAL is validated as before
+(push of the select button = next parameter, start button, leaving the mode). CAL appears 2 s after the end of the extraction (the water of the stop is counted first): the
 turns made before do nothing. If CAL was not touched while the result was shown, it stays available in the settings mode as above.
 
 CAL is offered only after an AUTO extraction that ended normally and gave at least 10 ml. If you do not
@@ -789,7 +792,7 @@ before the target and learns the delay itself, see [The stop before the target](
 
 | Safety | What it does |
 |---|---|
-| **No-flow** | If the water entering the boiler (In sensor) does not increase by 2 ml in 5 s while the pump runs, the extraction stops and the drop blinks. A push of the start button clears it (the only way) |
+| **No-flow** | If the water entering the boiler (In sensor) does not increase by 2 ml in 5 s while the pump runs, the pump stops and the drop blinks. **AUTO / profile extraction** (pre-infusion or main phase, asked 2026-12-06): it is only **paused**, the valve stays as it was and the phase is kept; after refilling the tank, a push of the start button makes it **go on where it stopped** (the pause counts neither in the duration nor in the curve, nor for `DURATION_MAX`), up to the target; a second push ends it as usual. **MANUAL and the cup warming** stop: a push of the start button clears the error (the only way) |
 | **Maximum duration** | An extraction stops with an error after `DURATION_MAX` seconds (120 by default) |
 | **Pre-infusion timeout** | The pre-infusion ends after 30 s even if its volume is not reached |
 | **Temperature sensor** | MAX31865 fault or implausible value, even a single reading: the heater is off and the screen shows **ERR** **until the next reboot** (power off and on), even if the next readings are good |

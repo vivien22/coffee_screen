@@ -8,9 +8,10 @@
 // The phases come from the profile (ShotProfile.h, Profiles.h, docs/profiles/current_auto.json):
 //
 //   phase              pump  valve  ends on                      then
+//   (no water in PREINFUSION or RUNNING: paused, the pump off and the valve as it is, until the start button: resume())
 //   PREINFUSION        on    open   its volume (or the timeout)  PREINFUSION_WAIT (RUNNING if the wait is 0)
 //                                   "Auto": the puck resists
-//                                   (at the timeout: stop)
+//                                   (at the timeout: RUNNING, the wait is skipped)
 //   PREINFUSION_WAIT   off   open   the wait time                RUNNING
 //   RUNNING            on    open   the target volume            finish(): FINISHED
 //   MANUAL             on    open   a push                       FINISHED
@@ -253,6 +254,10 @@ void ExtractionController::stop(ExtractionState finalState) {
 
   // A flush is not an extraction: the final values of the last one are kept
   const bool flushing = isFlush();
+  if (paused_) {   // stopped while it waited for water: the pause is not part of its duration
+    paused_ = false;
+    startedAt_ += (uint32_t)(millis() - pausedAt_);
+  }
 
   state_ = finalState;
   phaseSecondsLeft_ = 0;
@@ -417,6 +422,9 @@ void ExtractionController::update(uint32_t now, uint16_t targetVolumeMl) {
   if (!isActive()) {
     return;
   }
+  if (paused_) {
+    return;   // no water: nothing runs, nothing counts until resume()
+  }
 
   if (phaseFlowLimit() > 0.0f) {
     setPump(flowLimit_.tick(now, flow_.getVolumeIn()));   // the level that keeps the flow under the limit (see coffee/FlowLimit.h)
@@ -437,6 +445,10 @@ void ExtractionController::update(uint32_t now, uint16_t targetVolumeMl) {
       flowCheckMl_ = in;
       flowCheckAt_ = now;
     } else if ((uint32_t)(now - flowCheckAt_) >= NO_FLOW_TIMEOUT_MS) {
+      if (state_ == EXTRACTION_PREINFUSION || state_ == EXTRACTION_RUNNING) {
+        pause(now);   // AUTO / profile: waits for the start button (not MANUAL, the flush, the warm up: they stop)
+        return;
+      }
       endedBy(END_NO_WATER);
       stop(EXTRACTION_ERROR_NO_WATER);
       return;
@@ -453,15 +465,26 @@ void ExtractionController::update(uint32_t now, uint16_t targetVolumeMl) {
       phaseOver = true;
     }
     // "Auto" pre-infusion: the puck resists (the flow In - Out has dropped, see PuckResistance.h). At its timeout without that, the
-    // whole extraction stops (asked by the user 2026-12-05): no puck, a coarse grind or no OPV pressure
+    // extraction is NOT lost (asked by the user 2026-12-06; it stopped before): a puck that does not resist enough, a coarse grind or no
+    // OPV pressure. It goes on at once with the extraction (the wait is skipped: nothing was soaked), up to the target volume.
     if (profile_.phases[phaseIndex_].find(PROFILE_TARGET_RESISTANCE)) {
       if (puck_.tick(now, volume_->waterRateMlPerSec())) {
         DEBUG_PRINT(F("Puck resists, peak ml/s ")); DEBUG_PRINTLN(puck_.peak());
         phaseOver = true;
       } else if (phaseOver) {
-        endedBy(END_TIMER);
-        stop(EXTRACTION_FINISHED);   // not completed() nor calibratable(): the pump and the valve are off
-        return;
+        uint8_t next = (uint8_t)(phaseIndex_ + 1);
+        while (next < profile_.phaseCount && profile_.phases[next].kind == PROFILE_KIND_PREINFUSION && !profile_.phases[next].pumpRuns()) {
+          next++;   // the wait (pump off) is not done
+        }
+        if (next < profile_.phaseCount) {
+          phaseOver = false;
+          enterProfilePhase(next, now);
+          flags = flagsOf(state_);
+        } else {   // (no phase after it in the profile: the end of the extraction, as for the last phase)
+          endedBy(END_TIMER);
+          stop(EXTRACTION_FINISHED);
+          return;
+        }
       }
     }
   }
@@ -619,16 +642,7 @@ void ExtractionController::enterPhase(ExtractionState phase, uint32_t now) {
   }
 
   if (flags & PHASE_PUMP) {
-    setValve(valveOpen);
-    const float flowLimit = phaseFlowLimit();
-    if (flowLimit > 0.0f) {
-      flowLimit_.begin(flowLimit, now, flow_.getVolumeIn());
-      setPump(flowLimit_.level());
-    } else if (phase == EXTRACTION_FLUSHING || phase == EXTRACTION_WARMING) {
-      setPump(PUMP_LEVEL_FULL);
-    } else {
-      setPump(profile_.phases[phaseIndex_].pump.level);
-    }
+    startPhasePump(phase, now, valveOpen);
   } else {
     setPump(0);
     setValve(valveOpen);   // PREINFUSION_WAIT keeps it open: the pressure is held in the puck
@@ -645,6 +659,50 @@ void ExtractionController::enterPhase(ExtractionState phase, uint32_t now) {
   }
 
   DEBUG_PRINT(F("Phase ")); DEBUG_PRINTLN(phase);
+}
+
+// The pump of a phase starts (the valve opened first): its level from the regulation, the profile, or full for the flush and the warm up
+void ExtractionController::startPhasePump(ExtractionState phase, uint32_t now, bool valveOpen) {
+  setValve(valveOpen);
+  const float flowLimit = phaseFlowLimit();
+  if (flowLimit > 0.0f) {
+    flowLimit_.begin(flowLimit, now, flow_.getVolumeIn());
+    setPump(flowLimit_.level());
+  } else if (phase == EXTRACTION_FLUSHING || phase == EXTRACTION_WARMING) {
+    setPump(PUMP_LEVEL_FULL);
+  } else {
+    setPump(profile_.phases[phaseIndex_].pump.level);
+  }
+}
+
+// No water while the pump of an AUTO / profile extraction runs (asked by the user 2026-12-06: the coffee is not lost): the pump stops,
+// the valve stays as it is, nothing else changes. The drop blinks (hasNoWaterError()) until resume() (the start button).
+void ExtractionController::pause(uint32_t now) {
+  paused_ = true;
+  pausedAt_ = now;
+  setPump(0);
+  DEBUG_PRINTLN(F("No water: paused"));
+}
+
+// The extraction goes on where it stopped, in the same phase: its time, the duration and the maximum duration do not count the pause,
+// the water already sent counts. The no-flow safety watches again from now. Returns the length of the pause (0: not paused).
+uint32_t ExtractionController::resume(uint32_t now) {
+  if (!paused_) {
+    return 0;
+  }
+  paused_ = false;
+  const uint32_t pausedMs = (uint32_t)(now - pausedAt_);
+  startedAt_ += pausedMs;
+  phaseStartedAt_ += pausedMs;
+  lastVolumeAt_ = now;
+  flowCheckMl_ = flow_.getVolumeIn();
+  flowCheckAt_ = now;
+  if (state_ == EXTRACTION_PREINFUSION) {
+    puck_.begin(now);   // "Auto": the pump starts again, its flow is judged afresh
+  }
+  startPhasePump(state_, now, (flagsOf(state_) & PHASE_VALVE) != 0);
+  DEBUG_PRINTLN(F("Resumed"));
+  return pausedMs;
 }
 
 // The relays are active high. The pump SSR is after the dimmer: it is on whenever the pump runs, at any level; the level itself is

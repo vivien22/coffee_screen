@@ -36,7 +36,7 @@ enum EndReason : uint8_t {
   END_USER,        // the start / stop button
   END_NO_WATER,    // the no-flow safety: no water entering the boiler
   END_MAX_TIME,    // the maximum duration of an extraction (DURATION_MAX)
-  END_TIMER,       // a timed phase elapsed: the timeout of an "Auto" pre-infusion
+  END_TIMER,       // the last timed phase of the profile elapsed (the timeout of an "Auto" pre-infusion no longer ends the extraction)
   END_DIMMER       // the pump dimmer stopped answering (drivers/PumpDimmer.h, silent)
 };
 

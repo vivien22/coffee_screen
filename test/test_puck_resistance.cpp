@@ -1,5 +1,5 @@
 // The "Auto" pre-infusion (asked by the user 2026-12-05): the setting PREINFUSION_AUTO makes a pre-infusion that ends when the puck
-// resists (the flow In - Out drops, coffee/PuckResistance.h); at its timeout the extraction stops. The detector alone, the profile, and whole
+// resists (the flow In - Out drops, coffee/PuckResistance.h); at its timeout the extraction goes on without the wait. The detector alone, the profile, and whole
 // extractions with the mock flow sensor (rates in ml/min).
 #include <cstdio>
 #include "src/Config.h"
@@ -92,7 +92,7 @@ int main() {
     CHECK(e.endReason() == END_NONE);
   }
 
-  // ---- the puck never resists (the OPV pressure is not reached): the timeout stops the whole extraction
+  // ---- the puck never resists (the OPV pressure is not reached): the timeout goes on with the extraction, without the wait, up to the target
   {
     FlowSensor f;
     ExtractionController e(4, 16, f);
@@ -101,10 +101,13 @@ int main() {
     e.setPreinfusionTimeout(20);
     e.start(0, PREINFUSION_AUTO, 3);
     run(e, f, 25000, 2.0f, 0.0f);
-    CHECK(e.state() == EXTRACTION_FINISHED && t >= 20000 && t <= 20100);
-    CHECK(pins[4] == LOW && pins[16] == LOW && e.pumpLevel() == 0);   // pump and valve off
-    CHECK(e.endReason() == END_TIMER && e.endPhase() == EXTRACTION_PREINFUSION);
-    CHECK(!e.completed() && !e.calibratable());
+    CHECK(e.state() == EXTRACTION_RUNNING && t >= 20000 && t <= 20100);   // not the wait, not a stop
+    CHECK(pins[4] == HIGH && pins[16] == HIGH && e.endReason() == END_NONE);   // pump on, valve open
+    while (e.state() == EXTRACTION_RUNNING && t < 100000) {   // the water goes on: the target volume (40 ml in the cup) ends it
+      t += 100; f.in += 0.3f; f.rate = 180.0f; e.update(t, 40);
+    }
+    CHECK(e.state() == EXTRACTION_FINISHED && e.endReason() == END_TARGET && e.endPhase() == EXTRACTION_RUNNING);
+    CHECK(e.completed());
   }
 
   // ---- one timeout for both: without a setting the 30 s of the profile; the setting replaces it, in volume as in "Auto"

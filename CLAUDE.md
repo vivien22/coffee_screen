@@ -24,10 +24,13 @@ CJMCU-111 encoder, MAX31865 + PT100, PID heater, pump and 3-way valve relays, tw
   (at its release), no flush or warm up; also left after 30 s without action (`SETTINGS_MODE_TIMEOUT_MS`), the start button or the
   steam switch.
 - Direct CAL (asked by the user 2026-12-05): while the result of a successful AUTO extraction is shown, a turn selects CAL and sets it
-  (no settings mode); the select button (the user calls it the "bouton façade") validates it without a flush. ONLY that button memorises
-  a CAL set this way (to avoid unwanted calibrations): `CALIBRATION_TIMEOUT_MS` (5 s, user choice; 30 s at first), start button, long push of the encoder and
-  steam switch drop the weight. Ready screen afterwards. CAL in the settings mode behaves as before (the user asked to restore it:
-  start button and leaving the mode validate it). `CoffeeMachine::closeDirectCalibration()` / `cancelCalibration()`.
+  (no settings mode). CHANGED 2026-12-06 (asked by the user, REPLACES "only the select button / bouton façade validates it" and "dropped"):
+  the select button no longer has a validation of its own. The weight is validated BY ITSELF `CALIBRATION_TIMEOUT_MS` (5 s) after the last
+  turn, or by the next action, which validates first and then does its own work: start button (starts the extraction), select button
+  (any push: validates, then the flush it starts), long push of the encoder (then the settings mode), steam switch. Nothing is dropped
+  any more (a phone setting change still withdraws CAL: its estimate is void). Ready screen afterwards. CAL in the settings mode behaves as
+  before (select button = next parameter, start button and leaving the mode validate it). `CoffeeMachine::closeDirectCalibration()`
+  (`cancelCalibration()` is gone).
 - Flush and cup warming (asked by the user 2026-12-05): NOT part of an extraction any more (no FLUSH_WAIT; where older notes below
   speak of the flush after the extraction or of FLUSH_WAIT, this replaces them). Short push of the select button = flush
   (`flush` setting 1..10 s, default 5), long push = warm up (`EXTRACTION_WARMING`, setting `warm` 30..100 ml, default 60, EEPROM
@@ -36,8 +39,9 @@ CJMCU-111 encoder, MAX31865 + PT100, PID heater, pump and 3-way valve relays, tw
   `PREINFUSION_AUTO` (51) = "Auto"; the encoder goes Off, Auto, 1 ml... (notches in `ParameterEditor::adjust`). The words are drawn with `FontWord` (6 letters, size of the small digits, appended to `Fonts.h`
   from the Poppins-Bold.ttf of Google Fonts main, whose digits are identical to ours) by `drawPreinfusionSetting()`. Auto =
   `PROFILE_TARGET_RESISTANCE` in the pre-infusion phase (not a GaggiMate target), ended by `coffee/PuckResistance.h` (In - Out drops
-  under 60 % of its peak for 0.5 s, first guesses); at `pretimeout` without it the WHOLE extraction stops (END_TIMER, asked by
-  the user). ONE timeout for the pre-infusion in volume and Auto (asked by the user): `pretimeout` (phone setting, 5..120 s, default = the
+  under 60 % of its peak for 0.5 s, first guesses); at `pretimeout` without it the extraction is NOT lost any more (asked by the user 2026-12-06,
+  REPLACES "the WHOLE extraction stops (END_TIMER)"): it goes straight on to the RUNNING phase, the wait skipped, up to the target volume
+  (estimate or weight); `ExtractionController::update()`. ONE timeout for the pre-infusion in volume and Auto (asked by the user): `pretimeout` (phone setting, 5..120 s, default = the
   profile's 30 s, replaces the phase duration; in volume the timeout goes on to the next phase; byte 5 of the phone
   area, now 7 bytes; the old 6 byte area is still read). Valid only if the OPV pressure is reached; later the pressure transducer
   will judge it. The screen counts the ml sent UP during Auto. Test `test_puck_resistance`.
@@ -211,7 +215,13 @@ CJMCU-111 encoder, MAX31865 + PT100, PID heater, pump and 3-way valve relays, tw
   0 s come back. Same in AUTO and MANUAL; a change of mode resets it.
 - MANUAL: the volume at rest is 0 (it is not a target).
 - CAL comes right after the volume in the double push cycle; validating a weight goes back to the volume.
-- Errors: no water makes the drop blink every 600 ms until a push of the start button (the only way to clear it); a probe fault (ONE faulty reading, latched until the
+- No water in an AUTO / profile extraction (asked by the user 2026-12-06, "do not waste the coffee"; REPLACES the stop with
+  END_NO_WATER for those): `ExtractionController::pause()` in PREINFUSION / RUNNING: the pump off, the VALVE AS IT WAS, state and phase
+  kept (`paused()`, still `isActive()`, `hasNoWaterError()` true: the drop blinks, everything else refused as during an extraction), no
+  journal line, the curve not recorded. The start button calls `resume()`: same phase, the pump again (regulation restarted), the times
+  (`startedAt_`, `phaseStartedAt_`, the curve via `ExtractionJournal::skipCurve()`) shifted by the pause, so neither the duration nor
+  `DURATION_MAX` count it; the next push ends it as usual. MANUAL and the warm up still stop in ERROR_NO_WATER. test_noflow, noWater() of test_machine.
+- Errors: no water (MANUAL, warm up, cooldown) makes the drop blink every 600 ms until a push of the start button (the only way to clear it); a probe fault (ONE faulty reading, latched until the
   reboot, asked by the user 2026-12-05; it was 3 in a row before) shows a white, larger "ERR" in place of the temperature (heater off).
 - Relay problems (2026-11-21) are SOLVED and were a POWER SUPPLY issue, not a firmware bug: the screen + backlight on the 5 V of the Nano
   (USB) left the SSR inputs at 3.4 V (turn-on threshold about 3-3.5 V); with a dedicated 5 V supply for the screen, the sensors and the

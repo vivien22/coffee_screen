@@ -64,8 +64,7 @@ class CoffeeMachine {
     void captureJournal();     // the extraction is over: its line for the journal is made (and the recording of its curve stops)
     void validateCalibration();   // CAL validated: the weight goes to the journal (if changed), the loss is corrected
     void calibrateByWeight();     // the scale weighed the cup: the loss is corrected with the weight, no CAL offered
-    void cancelCalibration();     // CAL set directly and not validated: the weight entered is dropped
-    void closeDirectCalibration(bool validate);   // end of CAL set over the result, back to the ready screen
+    void closeDirectCalibration();   // end of CAL set over the result: validated (by itself after 5 s, or by the next action), back to the ready screen
     void updateExtraction(uint32_t now);   // sections 2 and 4 of update()
     void showExtraction(uint32_t now);
     void showWeighedArc(uint32_t now);   // the progress arc of an extraction weighed by the scale

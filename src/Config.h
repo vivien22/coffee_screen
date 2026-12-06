@@ -131,8 +131,8 @@
 #define STEAM_TIMEOUT_MINUTES_MAX  60    // 0 = never
 #define PREINFUSION_PUMP_MIN       25    // %, the lowest level (0 = the level of the profile): as FLOW_LIMIT_MIN_LEVEL
 // The timeout of the pre-infusion (s), in volume as in "Auto": ONE setting of the phone, its default is the duration of the
-// pre-infusion phase of the profile (30 s). At the timeout a pre-infusion in volume goes on to the next phase; an "Auto" one whose puck
-// did not resist stops the whole extraction.
+// pre-infusion phase of the profile (30 s). At the timeout a pre-infusion in volume goes on to the next phase (the wait); an "Auto" one
+// whose puck did not resist goes on to the extraction itself, without the wait (asked by the user 2026-12-06), up to the target volume.
 #define PREINFUSION_TIMEOUT_MIN_SECONDS       5
 #define PREINFUSION_TIMEOUT_MAX_SECONDS       120
 
@@ -264,8 +264,8 @@
 
 #define CALIBRATION_GAIN             0.75f     // 1 = a weighing replaces the loss, 0.75 = converges faster
 #define CALIBRATION_MIN_ML           10
-// A turn made while the result is shown sets CAL directly. Only the select button validates it: this long after the last turn, it
-// is dropped.
+// A turn made while the result is shown sets CAL directly. It is validated by itself this long after the last turn (or by the next
+// action: start button, select button, long push of the encoder, steam switch).
 #define CALIBRATION_TIMEOUT_MS       5000UL
 
 // Stop before the target. When the pump stops the water goes on for a moment (the pulses not yet counted, the water in
@@ -321,7 +321,7 @@
 // The pre-infusion volume (0 to PREINFUSION_MAX_ML, or PREINFUSION_AUTO) and the wait time (0 to PREINFUSION_WAIT_MAX_SECONDS)
 // are settings saved in EEPROM:
 //   pre-infusion volume = 0: no pre-infusion at all (the wait is skipped too), shown "Off"
-//   pre-infusion volume = PREINFUSION_AUTO: "Auto", until the puck resists (see PREINFUSION_AUTO_DROP_PERCENT); at the timeout the extraction stops
+//   pre-infusion volume = PREINFUSION_AUTO: "Auto", until the puck resists (see PREINFUSION_AUTO_DROP_PERCENT); at the timeout the extraction goes on without the wait
 //   wait time = 0:           only the wait is skipped
 // The pre-infusion volume is the water counted by the flow sensors (In - Out), not the volume
 // in the cup. Safety: the pre-infusion ends after the duration of its phase in the profile even if the
@@ -335,7 +335,8 @@
 
 // No-flow safety: while the pump runs (PREINFUSION and RUNNING), the water that enters the boiler
 // (In sensor alone) must increase by at least NO_FLOW_MIN_ML every NO_FLOW_TIMEOUT_MS. Otherwise
-// the pump is stopped and the extraction ends in ERROR_NO_WATER (empty tank, pump or In sensor
+// the pump is stopped (AUTO / profile: the extraction pauses, the valve as it is, the drop blinks, and goes on at the push of the start
+// button; MANUAL and the warm up end in ERROR_NO_WATER) (empty tank, pump or In sensor
 // problem). Out is not used: with a choked puck the water comes back through the OPV (In - Out
 // stops), but the tank is not empty. Not used during the flush.
 // Keep NO_FLOW_MIN_ML well below the real flow x NO_FLOW_TIMEOUT_MS.

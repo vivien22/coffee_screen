@@ -7,13 +7,36 @@
 #define PUMP pins[4]
 #define VALVE pins[16]
 int main(){
-  // ---- RUNNING, empty tank: no water at all, error after NO_FLOW_TIMEOUT_MS
+  // ---- RUNNING, empty tank: no water at all, paused after NO_FLOW_TIMEOUT_MS (the pump off, the valve as it was, the phase kept)
   { FlowSensor f; ExtractionController e(4,16,f); e.begin(); t=0; e.start(0,0,0);
     for(t=250;t<NO_FLOW_TIMEOUT_MS;t+=250) e.update(t,40);
     CHECK(e.state()==EXTRACTION_RUNNING && PUMP==1);
     t=NO_FLOW_TIMEOUT_MS; e.update(t,40);
-    CHECK(e.state()==EXTRACTION_ERROR_NO_WATER && e.hasNoWaterError() && !e.isActive() && PUMP==0 && VALVE==0);
-    // no new extraction until clearError()
+    CHECK(e.state()==EXTRACTION_RUNNING && e.paused() && e.hasNoWaterError() && e.isActive() && PUMP==0 && VALVE==1);
+    CHECK(e.endReason()==END_NONE);
+    // a long pause: nothing happens, not even the maximum duration
+    const uint16_t d=e.durationSeconds();
+    for(;t<NO_FLOW_TIMEOUT_MS+(DURATION_MAX+30)*1000UL;t+=250) e.update(t,40);
+    CHECK(e.paused() && PUMP==0 && VALVE==1 && e.durationSeconds()==d && e.state()==EXTRACTION_RUNNING);
+    // nothing else starts meanwhile
+    e.startFlush(t,5); e.start(t,0,0); CHECK(e.paused() && PUMP==0);
+    // it goes on where it stopped: the pump again, the safety watches again (no water: paused again after NO_FLOW_TIMEOUT_MS)
+    CHECK(e.resume(t)>=(DURATION_MAX+30)*1000UL && !e.paused() && !e.hasNoWaterError() && PUMP==1 && VALVE==1);
+    CHECK(e.resume(t)==0);
+    const uint32_t r=t;
+    for(t+=250;t<r+NO_FLOW_TIMEOUT_MS;t+=250){ f.in+=1.0f; e.update(t,40); }
+    CHECK(e.state()==EXTRACTION_RUNNING && !e.paused() && e.durationSeconds()>=d+4 && e.durationSeconds()<=d+5);
+    for(;t<r+60000 && e.isActive();t+=250){ f.in+=1.0f; e.update(t,40); }   // 4 ml/s: the target ends it
+    CHECK(e.state()==EXTRACTION_FINISHED && e.endReason()==END_TARGET && e.completed() && PUMP==0); }
+  // ---- stopped during the pause (the start button after a resume, or stop()): the pause is not in the duration
+  { FlowSensor f; ExtractionController e(4,16,f); e.begin(); t=0; e.start(0,0,0);
+    for(t=250;t<=NO_FLOW_TIMEOUT_MS;t+=250) e.update(t,40);
+    CHECK(e.paused());
+    t+=60000; e.stop(EXTRACTION_FINISHED); CHECK(!e.paused() && !e.isActive() && PUMP==0 && VALVE==0 && e.durationSeconds()<=6); }
+  // ---- MANUAL: no water stops it (error), nothing can start until clearError()
+  { FlowSensor f; ExtractionController e(4,16,f); e.begin(); t=0; e.start(0,0,0); e.switchToManual(0);
+    for(t=250;t<=NO_FLOW_TIMEOUT_MS;t+=250) e.update(t,40);
+    CHECK(e.state()==EXTRACTION_ERROR_NO_WATER && e.hasNoWaterError() && !e.paused() && !e.isActive() && PUMP==0 && VALVE==0);
     e.start(t,0,0); CHECK(e.state()==EXTRACTION_ERROR_NO_WATER && PUMP==0);
     e.clearError(); CHECK(e.state()==EXTRACTION_IDLE && !e.hasNoWaterError());
     e.start(t,0,0); CHECK(e.state()==EXTRACTION_RUNNING && PUMP==1); }
@@ -26,7 +49,7 @@ int main(){
     for(t=250;t<4000;t+=250){ f.in=t*0.003f; e.update(t,200); }
     float stuck=f.in; for(;t<4000+NO_FLOW_TIMEOUT_MS-250;t+=250){ f.in=stuck; e.update(t,200); }
     CHECK(e.state()==EXTRACTION_RUNNING);
-    t+=250; e.update(t,200); CHECK(e.state()==EXTRACTION_ERROR_NO_WATER && PUMP==0); }
+    t+=250; e.update(t,200); CHECK(e.state()==EXTRACTION_RUNNING && e.paused() && PUMP==0 && VALVE==1); }
   // ---- choked puck: the water comes back through the OPV (In - Out stops) but In still counts: no error
   { FlowSensor f; ExtractionController e(4,16,f); e.begin(); t=0; e.start(0,0,0);
     for(t=250;t<=3*NO_FLOW_TIMEOUT_MS;t+=250){ f.in=t*0.003f; f.out=f.in; e.update(t,40); }
@@ -34,11 +57,16 @@ int main(){
   // ---- In sensor disconnected: Out alone does not hide the error
   { FlowSensor f; ExtractionController e(4,16,f); e.begin(); t=0; e.start(0,0,0);
     for(t=250;t<=NO_FLOW_TIMEOUT_MS;t+=250){ f.out=t*0.003f; e.update(t,40); }
-    CHECK(e.state()==EXTRACTION_ERROR_NO_WATER); }
-  // ---- PREINFUSION without flow too (before the 30 s timeout)
+    CHECK(e.paused()); }
+  // ---- PREINFUSION without flow too (before the 30 s timeout): paused in the pre-infusion, its timeout does not run
   { FlowSensor f; ExtractionController e(4,16,f); e.begin(); t=0; e.start(0,10,3);
     for(t=250;t<=NO_FLOW_TIMEOUT_MS;t+=250) e.update(t,40);
-    CHECK(e.state()==EXTRACTION_ERROR_NO_WATER && PUMP==0); }
+    CHECK(e.state()==EXTRACTION_PREINFUSION && e.paused() && PUMP==0 && VALVE==1);
+    for(;t<=60000;t+=250) e.update(t,40);
+    CHECK(e.state()==EXTRACTION_PREINFUSION && e.paused());
+    e.resume(t); CHECK(e.state()==EXTRACTION_PREINFUSION && PUMP==1 && VALVE==1);
+    for(t+=250;e.state()==EXTRACTION_PREINFUSION && t<120000;t+=250){ f.in+=1.0f; e.update(t,40); }   // its 10 ml, then the wait
+    CHECK(e.state()==EXTRACTION_PREINFUSION_WAIT); }
   // ---- the pause of PREINFUSION_WAIT (pump off) is not a no-flow: the reference restarts with RUNNING
   { FlowSensor f; ExtractionController e(4,16,f); e.begin(); t=0; e.start(0,10,8);
     for(t=250;t<4000;t+=250){ f.in=t*0.003f*2; e.update(t,200); if(e.state()!=EXTRACTION_PREINFUSION) break; }
