@@ -59,6 +59,10 @@ final class ScaleLink {
     private static final long RETRY_MS = 3000;             // after a lost link, or with the Bluetooth off
     private static final long DIRECT_CONNECT_MS = 10000;   // the remembered scale did not answer: search for any Dot
 
+    // The high priority (short connection interval) is asked again once the link is ready, then after these delays: see
+    // askHighPriority(). The last one comes after the 5 s or so Android keeps its own parameters of the service discovery.
+    private static final long[] PRIORITY_AGAIN_MS = {2000, 6000};
+
     private final Context context;
     private final Listener listener;
     private final SharedPreferences preferences;
@@ -252,7 +256,8 @@ final class ScaleLink {
                     return;   // an old link
                 }
                 if (newState == BluetoothProfile.STATE_CONNECTED && status == BluetoothGatt.GATT_SUCCESS) {
-                    g.requestConnectionPriority(BluetoothGatt.CONNECTION_PRIORITY_HIGH);   // the weights come sooner
+                    // A first ask: the discovery goes faster. It may not hold (see askHighPriority()), it is asked again later.
+                    g.requestConnectionPriority(BluetoothGatt.CONNECTION_PRIORITY_HIGH);
                     g.discoverServices();
                 } else {
                     lost("lost");
@@ -299,6 +304,10 @@ final class ScaleLink {
                 preferences.edit().putString(KEY_ADDRESS, g.getDevice().getAddress()).apply();
                 skipDirect = false;
                 setState("connected");
+                askHighPriority(g);
+                for (long delay : PRIORITY_AGAIN_MS) {
+                    main.postDelayed(() -> askHighPriority(g), delay);
+                }
                 main.postDelayed(() -> write(TimemoreProtocol.gramCommand()), SETTLE_AFTER_SUBSCRIBE_MS);
                 main.postDelayed(() -> write(TimemoreProtocol.standardModeCommand()),
                         SETTLE_AFTER_SUBSCRIBE_MS + SETTLE_BETWEEN_COMMANDS_MS);
@@ -340,6 +349,21 @@ final class ScaleLink {
         if (unitGuard.shouldSendGram(SystemClock.elapsedRealtime())) {
             write(TimemoreProtocol.gramCommand());   // the unit was changed on the scale: back to grams
         }
+    }
+
+    /*
+     * The weights late on the phone after a reconnection (seen by the user 2026-12-06; this is the likely cause, not yet confirmed by a
+     * measure): the speed of the weights depends on the connection interval, and the ask made at the connection may not hold. Android sets its own fast parameters for the service
+     * discovery and goes back to "balanced" (30-50 ms) a few seconds later, and the Dot may ask its own parameters (an interval up to
+     * ~125 ms, with a slave latency) just after the connection. Whoever came last won, for the whole connection: one connection had
+     * fresh weights, the next one late ones. So the high priority (7.5-15 ms) is asked again once the link is ready and twice more,
+     * after those changes. Only for the link in use (g == gatt), connected: an ask for a closed link is ignored.
+     */
+    private void askHighPriority(BluetoothGatt g) {
+        if (g != gatt || !"connected".equals(state)) {
+            return;
+        }
+        g.requestConnectionPriority(BluetoothGatt.CONNECTION_PRIORITY_HIGH);
     }
 
     // Without a response: the Dot answers through the notifications
