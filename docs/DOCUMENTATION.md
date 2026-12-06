@@ -843,6 +843,20 @@ hardware I2C of SCI2); the USB serial of the R4 is separate, so the dimmer does 
 A GPIO of the R4 gives 8 mA at most: check the current of the display backlight (D9) and of the relay inputs, and use a
 transistor if they need more. (The Nano R3 version, with the same wiring, is on the `r3` branch.)
 
+### Parts to add when wiring (checklist, 2026-12-06)
+
+The resistors and other parts advised in this documentation, in one place:
+
+| Part | Where | Why |
+|---|---|---|
+| **100 kΩ** | from **A7** to GND | the pressure transducer: a cut wire then reads 0 V (a fault the firmware sees), not noise that could look like an overpressure |
+| **10 kΩ** ×2 (needed) | from **SDA (D1)** and **SCL (D0)** to **5 V** | the I2C of the pump dimmer: the internal pull-ups of the R4 do not hold the lines and the module has none on SCL (not to 3.3 V: the I/O are 5 V) |
+| **10 kΩ** ×3 (advised) | from each relay input, **pump SSR D4**, **heater D5**, **valve A3**, to GND | the relays stay off while the board starts, resets or is flashed (the pins float then) |
+| **100 µF + 100 nF** | on the 5 V, near the screen | the current of the screen and its backlight |
+| **One 5 V supply** for everything | Nano on its 5V pin, transducer, screen, sensors | the reading of the transducer is a ratio of the 5 V: the Nano and the transducer must have the SAME 5 V. Upload with a USB cable **without its 5 V wire** rather than through a Schottky diode (its drop would make the two 5 V differ) |
+| Independent **thermal fuse / thermostat** | on the boiler | no firmware safety replaces it |
+| Optional: **1 kΩ in series + 1 µF to GND** | on A7, near the Nano | a low-pass (about 160 Hz) before the readings at 1 kHz, only if the windows of `b` are noisy |
+
 ### The pressure transducer (branch `pressure`, read since 2026-12-06)
 
 A G1/4 transducer, 5 V, **0.5 to 4.5 V for 0 to 12 bar**, mounted **between the pump and the boiler** (the cold side: no steam
