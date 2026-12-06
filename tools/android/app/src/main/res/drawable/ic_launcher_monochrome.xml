@@ -5,8 +5,8 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- the 36 x 36 emoji, 1.5 times bigger and in the middle: 54 of the 66 of the safe zone of an adaptive icon -->
-    <group android:translateX="27" android:translateY="27" android:scaleX="1.5" android:scaleY="1.5">
+    <!-- the 36 x 36 emoji, 1.2 times bigger and in the middle: 43 of the 72 of the part the launcher shows (66 is the safe zone), as the cup was too big in the square -->
+    <group android:translateX="32.4" android:translateY="32.4" android:scaleX="1.2" android:scaleY="1.2">
         <path android:fillColor="#FFFFFF" android:fillAlpha="0.55" android:pathData="M0,26a18,10 0 1,0 36,0a18,10 0 1,0 -36,0z" />
         <path android:fillColor="#FFFFFF" android:fillAlpha="0.7" android:pathData="M0,24a18,10 0 1,0 36,0a18,10 0 1,0 -36,0z" />
         <path android:fillColor="#FFFFFF" android:fillAlpha="1.0" android:pathData="M18 31C3.042 31 1 16 1 12h34c0 2-1.958 19-17 19z" />
