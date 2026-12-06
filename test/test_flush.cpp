@@ -20,6 +20,8 @@ void setTextBrightness(uint8_t){} void forgetField(uint8_t){} void repaintField(
 void drawFlowLimit(uint16_t,bool){} void drawSteamIcon(){L("steamicon");} void drawSteamTag(bool c){L("steamtag",c);} void drawArcSegments(uint8_t,uint8_t){} void eraseArc(){} void clearScreen(){L("clearscreen");} void drawSteamTemperature(double v,bool e){L("steam",v,e);}
 // "Off" / "Auto" are logged as the volume 0 / 1 with the tag PRE: the volume shows it as before
 void drawPreinfusionSetting(uint16_t v,bool r){drawVolume(v,TEXT_SIZE_LARGE,PHASE_TAG_PREINFUSION,r,DISPLAY_ROLL_DONE);}
+// The short name of a profile is logged as "name"
+void drawProfileName(const char*n){calls.push_back(std::string("name(")+n+")");}
 const char* nm[]={"IDLE","PRE","WAIT","RUN","WARM","FLUSHING","FIN","ERR"};
 #define PUMP pins[4]
 #define VALVE pins[16]

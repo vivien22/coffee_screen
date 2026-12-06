@@ -228,6 +228,45 @@ void drawPreinfusionSetting(uint16_t value, bool redrawTag) {
   }
 }
 
+// The characters of FontName are the ASCII ones from '0' to 'z', the space is '@' (see tools/generate_fonts.py); anything else is dropped
+static void nameCodes(const char *name, char *codes, uint8_t size) {
+  uint8_t n = 0;
+  for (const char *c = name; *c && n + 1 < size; c++) {
+    if (*c == ' ') {
+      codes[n++] = '@';
+    } else if ((*c >= '0' && *c <= '9') || (*c >= 'A' && *c <= 'Z') || (*c >= 'a' && *c <= 'z')) {
+      codes[n++] = *c;
+    }
+  }
+  codes[n] = '\0';
+}
+
+int16_t profileNameWidth(const char *name) {
+  char codes[12];
+  nameCodes(name, codes, sizeof(codes));
+  int16_t width = 0;
+  for (const char *c = codes; *c; c++) {
+    width += pgm_read_byte(&glyphOf(FONT_NAME, *c)->xAdvance);
+  }
+  return width;
+}
+
+void drawProfileName(const char *name) {
+  const bool repaint = volumeField.repaint;
+  volumeField.repaint = false;
+  if (!repaint) {
+    eraseZone(VOLUME_ZONE_X, VOLUME_ZONE_Y, VOLUME_ZONE_WIDTH, VOLUME_ZONE_HEIGHT);   // the number, its unit and its tag
+  }
+  volumeField.valid = false;   // the next number is drawn whole, its zone erased first
+
+  char codes[12];
+  nameCodes(name, codes, sizeof(codes));
+  if (profileNameWidth(name) <= VOLUME_NAME_MAX_WIDTH) {
+    // (on the board putText() reads its text with pgm_read_byte(), which reads the RAM as well on the R4)
+    putText(FONT_NAME, VOLUME_X, VOLUME_NAME_BASELINE, COLOR_TEXT, reinterpret_cast<Text>(codes));
+  }
+}
+
 // The flow limit: tenths of ml/s, "2:5 ml/s" (the decimal point is the glyph ':' of FontSmall, as in drawTemperature), in the volume
 // field with the tag LIMIT. The tag is drawn only if redrawTag; the number is drawn again only when it changed (drawNumber).
 void drawFlowLimit(uint16_t tenths, bool redrawTag) {

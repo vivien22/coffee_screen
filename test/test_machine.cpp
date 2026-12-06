@@ -34,6 +34,8 @@ void clearTemperature(){} void clearVolume(){} void clearDuration(){} void setTe
 void drawFlowLimit(uint16_t,bool){} void drawSteamIcon(){L("steamicon");} void drawSteamTag(bool c){L("steamtag",c);} void drawArcSegments(uint8_t,uint8_t){} void eraseArc(){} void clearScreen(){L("clearscreen");} void drawSteamTemperature(double v,bool e){L("steam",v,e);}
 // "Off" / "Auto" are logged as the volume 0 / 1 with the tag PRE: the volume shows it as before
 void drawPreinfusionSetting(uint16_t v,bool r){drawVolume(v,TEXT_SIZE_LARGE,PHASE_TAG_PREINFUSION,r,DISPLAY_ROLL_DONE);}
+// The short name of a profile is logged as "name"
+void drawProfileName(const char*n){calls.push_back(std::string("name(")+n+")");}
 
 #define PUMPON (pins[PIN_PUMP_RELAY]==1)
 static bool has(const char*s){ for(auto&c:calls) if(c==s) return true; return false; }
@@ -285,8 +287,9 @@ static void directCalibration(){
   m.handlePush(PUSH_SHORT); CHECK(!m.extraction_.isActive() && !PUMPON);   // stops the flush
   settle(m); CHECK(savedLoss()>expect-0.01f && savedLoss()<expect+0.01f);
   { Journal jj; JournalEntry je; CHECK(jj.read(0,je) && je.cal==35); }
-  m.adjustActiveParameter(2); CHECK(m.screen_.settings().volume==target+2);   // the ready screen: the encoder sets the target again
-  m.adjustActiveParameter(-2);
+  // the ready screen: the encoder chooses the profile (2026-12-06; the target is set in the settings mode)
+  m.adjustActiveParameter(2); CHECK(m.screen_.settings().volume==target && m.screen_.settings().profile==1 && m.screen_.profileNameShown());
+  m.adjustActiveParameter(-2); CHECK(m.screen_.settings().profile==0);
   // the start button validates it and starts the next extraction
   runAuto(m); before=m.screen_.settings().loss; net=m.extraction_.netVolumeMl(); m.adjustActiveParameter(-4);
   { const float w=m.screen_.editor_.calibrationValue_; m.handleStartButton();
@@ -303,7 +306,8 @@ static void directCalibration(){
   m.toggleSettingsMode(); CHECK(!m.settingsMode_);
   // not touched during the result: the encoder sets the target afterwards, CAL is still in the settings cycle
   runAuto(m); for(int i=0;i<320;i++) step(m,100);
-  m.adjustActiveParameter(1); CHECK(m.screen_.activeParameter()==PARAMETER_VOLUME && m.screen_.settings().volume==target+1);
+  m.adjustActiveParameter(1); CHECK(m.screen_.activeParameter()==PARAMETER_VOLUME && m.screen_.settings().volume==target && m.screen_.settings().profile==1);
+  m.adjustActiveParameter(-1); CHECK(m.screen_.settings().profile==0);
   gotoParam(m,PARAMETER_CALIBRATION); CHECK(m.screen_.activeParameter()==PARAMETER_CALIBRATION && !m.directCalibration_);
   // settings mode: as before, leaving it (long push of the encoder) validates the weight
   gotoParam(m,PARAMETER_VOLUME); runAuto(m); before=m.screen_.settings().loss; net=m.extraction_.netVolumeMl();
@@ -1017,13 +1021,17 @@ static void weighed(){
     CHECK(jj.read(0,je) && je.weighed && jj.readCurve(je.sequence,cb,cn,true) && cn>0);
     float sum=0; for(int i=0;i<curveWeightCount(cn);i++) sum+=(int8_t)cb[2*cn+i]/10.0f;
     CHECK(std::fabs(sum-cup)<1.0f); }
-  // at rest too; a turn of the target shows the target for a moment
+  // at rest too; a turn at rest shows the name of the profile for a moment, then the weight comes back
   for(int i=0;i<3500;i++){ t+=10; weigh(); m.update(); }
   CHECK(m.screen_.weightTenths_!=ScreenController::NO_WEIGHT);
-  m.adjustActiveParameter(1); t+=10; weigh(); m.update();
-  CHECK(m.screen_.weightTenths_==ScreenController::NO_WEIGHT);
-  for(int i=0;i<250;i++){ t+=10; weigh(); m.update(); }
-  CHECK(m.screen_.weightTenths_!=ScreenController::NO_WEIGHT);
+  m.adjustActiveParameter(1); m.adjustActiveParameter(-1); t+=10; weigh(); m.update();
+  CHECK(m.screen_.profileNameShown() && m.screen_.settings().profile==0);
+  for(int i=0;i<(int)(PROFILE_NAME_SHOW_MS/10)+10;i++){ t+=10; weigh(); m.update(); }
+  CHECK(!m.screen_.profileNameShown() && m.screen_.weightTenths_!=ScreenController::NO_WEIGHT);
+  // the target of the settings mode is shown a moment, not the weight
+  m.toggleSettingsMode(); gotoParam(m,PARAMETER_VOLUME); m.adjustActiveParameter(1); t+=10; weigh(); m.update();
+  CHECK(m.screen_.weightTenths_==ScreenController::NO_WEIGHT || m.screen_.weightShown()==false);
+  m.adjustActiveParameter(-1); m.toggleSettingsMode();
   // no weight any more: back to ml once the result is gone
   for(int i=0;i<4000;i++){ t+=10; m.update(); }
   CHECK(!m.screen_.volumeInGrams_);
@@ -1100,4 +1108,42 @@ static void overpressure(){
   stubPressureCount=0;
   printf("overpressure: ok\n");
 }
-int main(){ selectButton(); SPI.hook=answer; probeAt(93.0); scenario(); water(); autoSave(); noWater(); temperatureError(); startup(); manualMode(); calibration(); directCalibration(); startButton(); journal(); coldBoiler(); remoteSettings(); bootLog(); steaming(); steamTimeout(); steamSwitch(); flashOutsideExtraction(); stopDelay(); weighed(); weighedArc(); standby(); overpressure(); printf(fails?"%d FAIL\n":"ALL OK\n",fails); return fails!=0; }
+// The profile chosen by turning the encoder at rest (2026-12-06): saved, and the extraction runs it; its stop delay is its own
+static void profiles(){
+  memset(EEPROM.mem,0xFF,sizeof(EEPROM.mem)); SettingsStore st; st.load();
+  float autoDelay; memcpy(&autoDelay,EEPROM.mem+14,4);   // the delay of the AUTO profile (address 14)
+  {
+    CoffeeMachine m; t=1000; m.begin();
+    CHECK(m.screen_.settings().profile==0);
+    calls.clear(); m.adjustActiveParameter(1); step(m,20);
+    CHECK(m.screen_.settings().profile==1 && m.screen_.profileNameShown() && has("name(Gagne)"));
+    m.adjustActiveParameter(1); CHECK(m.screen_.settings().profile==0);   // round
+    m.adjustActiveParameter(-1); CHECK(m.screen_.settings().profile==1);
+    settle(m); CHECK(EEPROM.mem[9]==1);
+  }
+  {
+    CoffeeMachine m; t+=1000; m.begin();
+    CHECK(m.screen_.settings().profile==1);
+    pressureWindows(m,0.0f,3);
+    m.handleStartButton(); unsigned long t0=t;
+    CHECK(m.extraction_.isActive() && strcmp(m.extraction_.profile().id,"gagne")==0 && m.extraction_.state()==EXTRACTION_PREINFUSION);
+    CHECK(!m.screen_.profileNameShown());
+    // the pressure climbs with the water; In - Out reaches the target volume in the last phase
+    float bar=0.0f;
+    for(int i=0;i<3000 && m.extraction_.isActive();i++){
+      m.flow_.in=(t-t0)*0.004f; m.flow_.rate=240.0f; bar=bar<9.0f?bar+0.01f:9.0f;
+      pressureWindows(m,bar,1);
+    }
+    CHECK(m.extraction_.state()==EXTRACTION_FINISHED && m.extraction_.endReason()==END_TARGET && m.extraction_.phaseIndex()==4);
+    m.flow_.rate=0.0f; for(int i=0;i<100;i++){ t+=50; m.update(); }
+    settle(m);
+    float profileDelay; memcpy(&profileDelay,EEPROM.mem+PROFILE_STOP_DELAY_ADDRESS,4);
+    float autoAfter; memcpy(&autoAfter,EEPROM.mem+14,4);
+    CHECK(profileDelay==profileDelay && profileDelay>=0.0f);   // written (not the blank NaN)
+    CHECK(memcmp(&autoAfter,&autoDelay,4)==0);                   // the delay of the AUTO profile is not touched
+    CHECK(st.loadProfileStopDelay(1)==profileDelay);
+  }
+  stubPressureCount=0;
+  printf("profiles: ok\n");
+}
+int main(){ selectButton(); SPI.hook=answer; probeAt(93.0); scenario(); water(); autoSave(); noWater(); temperatureError(); startup(); manualMode(); calibration(); directCalibration(); startButton(); journal(); coldBoiler(); remoteSettings(); bootLog(); steaming(); steamTimeout(); steamSwitch(); flashOutsideExtraction(); stopDelay(); weighed(); weighedArc(); standby(); overpressure(); profiles(); printf(fails?"%d FAIL\n":"ALL OK\n",fails); return fails!=0; }

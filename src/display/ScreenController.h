@@ -86,6 +86,17 @@ class ScreenController {
     bool calibrationChanged() const { return editor_.calibrationChanged(); }   // a weight was entered in CAL
     uint8_t calibrationWeight() const { return (uint8_t)editor_.calibrationValue(); }
 
+    // The profile chosen by turning the encoder at rest (asked by the user 2026-12-06): its short name replaces the target volume, from
+    // now to PROFILE_NAME_SHOW_MS after the last call, then the volume comes back. The row fades as at a change of parameter. index: the
+    // profile (profileAt() of coffee/ShotProfile.h)
+    void showProfileName(uint8_t index);
+    // A turn at rest: the next (delta > 0) or previous profile of the list, round, goes into the settings and its name is shown.
+    // Returns true (the caller saves the settings) when there is more than one profile.
+    bool selectProfile(int16_t delta);
+    bool profileNameShown() const { return profileNameShown_; }
+    // The name goes at once (an extraction starts, the settings mode, the steaming mode)
+    void hideProfileName();
+
     // Add delta to the selected parameter, kept between VALUE_MIN and its maximum
     // (VOLUME_MAX, PREINFUSION_MAX_ML, PREINFUSION_WAIT_MAX_SECONDS, FLUSH_MAX_SECONDS, TEMPERATURE_MAX).
     // Returns true if the value changed.
@@ -194,6 +205,9 @@ class ScreenController {
     bool cooldown_ = false;               // the cooldown after it: the same screen, COOLDOWN in place of STEAM
     bool steamScreen() const { return steaming_ || cooldown_; }
     void showBrewing();
+    bool profileNameShown_ = false;       // see showProfileName()
+    uint8_t profileIndexShown_ = 0;
+    uint32_t profileNameUntil_ = 0;
     bool steamSetpointShown_ = false;     // steaming: the setpoint is shown (just set), not the measured temperature
     uint32_t steamSetpointUntil_ = 0;
     double liveTemperature_ = 0.0;
@@ -226,8 +240,9 @@ class ScreenController {
     // ROW_MODE is not a row of numbers: it is the letter of the mode (A / M) in the drop, which fades with the rows at a change of mode.
     enum Row : uint8_t { ROW_TEMPERATURE, ROW_VOLUME, ROW_DURATION, ROW_MODE, ROW_COUNT };
     // LOOK_STEAM_SETPOINT: the steaming mode shows the setpoint being set (the measured temperature is LOOK_VALUE): a change between the two fades
+    // LOOK_PROFILE: the short name of a profile in the volume row (its value is the index of the profile)
     enum LookKind : uint8_t { LOOK_VALUE, LOOK_ERROR, LOOK_PREINFUSION, LOOK_FLOW_LIMIT, LOOK_CALIBRATION, LOOK_WAIT, LOOK_FLUSH, LOOK_WARM,
-                              LOOK_STEAM_SETPOINT };
+                              LOOK_STEAM_SETPOINT, LOOK_PROFILE };
     // What a row shows: kind of the content, size of the digits, tag and number. Two rows with the same kind, size and tag differ only by the number.
     struct RowLook {
       uint8_t kind = LOOK_VALUE;

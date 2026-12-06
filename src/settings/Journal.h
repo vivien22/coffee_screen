@@ -14,6 +14,7 @@
     8100 .. 8107          the settings of the phone (settings/Settings.h)
     8110 .. 8126          the log of the restarts (settings/BootLog.h)
     8130 .. 8133          the stop delay learned on the scale (settings/Settings.h)
+    8140 .. 8171          the stop delays learned for the profiles 1..8 (settings/Settings.h)
     the rest              free
   A blank (0xFF) or unknown slot is empty. The curves (the flow In and Out of an extraction, see coffee/FlowRecorder.h) are kept for the
   last CURVE_COUNT extractions. The curve of the entry with sequence number n is in the slot n % CURVE_COUNT (no next slot is stored):

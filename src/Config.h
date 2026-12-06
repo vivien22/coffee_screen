@@ -68,6 +68,8 @@
 #define STEAM_SWITCH_DEBOUNCE_MS      30UL   // the level has to stay this long (ms) to count
 #define DEFAULT_STEAMING_TEMPERATURE  135    // used when the EEPROM has never been written
 #define STEAM_SETPOINT_SHOW_MS        2000UL
+// The short name of the profile chosen by turning the encoder at rest stays this long after the last turn, then the volume comes back
+#define PROFILE_NAME_SHOW_MS          2500UL
 // Without any action for STEAM_TIMEOUT_MINUTES the steaming mode is left by itself (through the cooldown, as when the switch is opened). 0 = never.
 #define STEAM_TIMEOUT_MINUTES         5
 // Leaving the steaming mode (switch opened, or timeout) cools the boiler down (coffee/BoilerCooldown.h): the pump pushes cold water through the

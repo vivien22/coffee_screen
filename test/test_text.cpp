@@ -7,6 +7,7 @@
 #include "src/Config.h"
 #include "src/display/Display.h"
 #include "src/display/Layout.h"
+#include "src/coffee/Profiles.h"   // the short names of the profiles (PROFILE_LIST)
 #include "TestSupport.h"
 
 uint16_t frameBuffer[240 * 240];
@@ -110,6 +111,19 @@ int main() {
   beginDisplay(); drawFlowLimit(25, true);                // "LIMIT"
   Ink limit = inkIn(VOLUME_TAG_X - 2, VOLUME_TAG_BASELINE - 16, 240, VOLUME_TAG_BASELINE + 1);
   CHECK(limit.valid && limit.x1 - limit.x0 <= 48 && insideTheRoundScreen());
+
+  // the short names of the profiles, in place of the volume: every one is drawn (not too wide), inside the zone of the volume (the drop
+  // is not touched) and inside the round screen
+  for (unsigned i = 0; i < sizeof(PROFILE_LIST) / sizeof(PROFILE_LIST[0]); i++) {
+    beginDisplay(); drawVolume(40, TEXT_SIZE_LARGE, PHASE_TAG_NONE, true); drawProfileName(PROFILE_LIST[i]->shortName);
+    const Ink name = inkIn();
+    printf("name %s: x %d..%d, y %d..%d (%d px wide)\n", PROFILE_LIST[i]->shortName, name.x0, name.x1, name.y0, name.y1,
+           profileNameWidth(PROFILE_LIST[i]->shortName));
+    CHECK(profileNameWidth(PROFILE_LIST[i]->shortName) <= VOLUME_NAME_MAX_WIDTH);
+    CHECK(name.valid && name.x0 >= VOLUME_ZONE_X && name.y0 >= VOLUME_ZONE_Y && name.y1 <= VOLUME_ZONE_Y + VOLUME_ZONE_HEIGHT);
+    CHECK(insideTheRoundScreen() && onlyColorsOf(COLOR_TEXT));   // (nothing of the 40 ml is left)
+  }
+  beginDisplay(); drawProfileName("WWWWWWWWW"); CHECK(count(COLOR_BG) == 240 * 240);   // too wide: not drawn
 
   // "ERR" of a probe fault: 26 px capitals, in the text color
   beginDisplay(); drawTemperatureError();

@@ -108,7 +108,8 @@ class CoffeeMachine {
     bool settingsPending_ = false;    // settings changed (pendingSettings_) and not written yet
     Settings pendingSettings_;        // as they were at the last change: what is being edited afterwards is not saved with them
     uint32_t settingsChangedAt_ = 0;
-    bool stopDelayPending_ = false;   // the learned stop delay is to be written
+    bool stopDelayPending_ = false;   // the learned stop delay is to be written (the one of extractionProfile_)
+    uint8_t extractionProfile_ = 0;   // the profile of the last extraction (its stop delay is learned and saved)
     bool scaleStopDelayPending_ = false;   // the same for the one learned on the scale
     bool arcOnDrops_ = false;   // the arc of a weighed extraction stays after its stop, while the drops are measured
     uint32_t targetShownUntil_ = 0;   // the target stays on the screen, not the weight of the scale, until then

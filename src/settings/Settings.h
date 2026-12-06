@@ -19,6 +19,7 @@ struct Settings {
   int16_t steamingTemperature;   // degrees C (SteamingTemp: the setpoint of the steaming mode)
   int16_t flowLimit;             // tenths of ml/s, the flow limit of the main extraction, 0 = off (see coffee/FlowLimit.h)
   int16_t warm;                  // ml, water of the warm up of the cup (long push of the select button)
+  int16_t profile;               // the profile chosen by turning the encoder at rest (coffee/ShotProfile.h, profileAt()), 0 = AUTO
 
   // Not on the screen of the machine: changed from the phone (settings/RemoteSettings.h), stored apart (saveRemote())
   int16_t tempOffset;            // degrees C, the probe reads this much above the water at the grouphead (TEMPERATURE_OFFSET)
@@ -42,6 +43,11 @@ static const int SETTINGS_REMOTE_OLD_SIZE = 7;   // the shortest area still read
 // journal_clear erases. Blank (NaN) or out of range = SCALE_STOP_DELAY_DEFAULT_S.
 static const int SCALE_STOP_DELAY_ADDRESS = 8130;   // after the log of the restarts (settings/BootLog.h, 8110..8126)
 
+// The stop delay learned for each profile but the AUTO one (float, seconds; decided by the user 2026-12-06: one per profile), the
+// profile 1 first. The AUTO profile keeps the one at address 6 (loadStopDelay()). Blank or out of range = STOP_DELAY_DEFAULT_S.
+static const int PROFILE_STOP_DELAY_ADDRESS = 8140;
+static const uint8_t PROFILE_STOP_DELAY_SLOTS = 8;   // profiles 1..8
+
 class SettingsStore {
   public:
     Settings load() const;
@@ -58,6 +64,10 @@ class SettingsStore {
 
     float loadStopDelay() const;
     void saveStopDelay(float seconds) const;
+
+    // The same for a profile (0 = the AUTO profile: loadStopDelay() / saveStopDelay()); a profile past the slots shares the last one
+    float loadProfileStopDelay(uint8_t profile) const;
+    void saveProfileStopDelay(uint8_t profile, float seconds) const;
 
     // The same for the delay learned on the weight of the scale (its own place, SCALE_STOP_DELAY_ADDRESS)
     float loadScaleStopDelay() const;

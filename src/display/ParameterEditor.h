@@ -64,6 +64,7 @@ class ParameterEditor {
 
     // The volume field when nothing is going on: the target volume (0 in MANUAL: no target)
     uint16_t readyVolume() const { return settings_.manual ? 0 : settings_.volume; }
+    void setProfile(int16_t profile) { settings_.profile = profile; }   // the profile chosen at rest (ScreenController::selectProfile)
 
     // Calibration of the loss (see Config.h). offerCalibration(): an AUTO extraction that gave estimateMl is over, the CAL
     // parameter joins the cycle, starting at estimateMl (the cup weight is entered there). withdrawCalibration(): it leaves the cycle

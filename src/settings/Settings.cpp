@@ -7,7 +7,7 @@
 #include <EEPROM.h>
 #include <string.h>
 
-// EEPROM layout: [magic: 1 byte][temperature: int16][volume: int16][pre-infusion: 1 byte][wait: 1 byte][flush: 1 byte][warm: 1 byte][unused: 1 byte][loss: float]
+// EEPROM layout: [magic: 1 byte][temperature: int16][volume: int16][pre-infusion: 1 byte][wait: 1 byte][flush: 1 byte][warm: 1 byte][profile: 1 byte][loss: float]
 // The magic byte only tells a written EEPROM from a blank one. There is no migration of older layouts:
 // change the magic value when the layout changes, the settings then take their defaults once.
 static const uint8_t SETTINGS_MAGIC    = 0xA8;   // 0xA8: the pre-infusion is a volume (ml), it was a time (s)
@@ -18,8 +18,8 @@ static const int ADDR_PREINFUSION      = ADDR_VOLUME + (int)sizeof(int16_t);
 static const int ADDR_PREINFUSION_WAIT = ADDR_PREINFUSION + 1;
 static const int ADDR_FLUSH            = ADDR_PREINFUSION_WAIT + 1;
 static const int ADDR_WARM             = ADDR_FLUSH + 1;   // 0 (written by the older firmware) or out of range = the default
-static const int ADDR_UNUSED           = ADDR_WARM + 1;    // 1 byte, written as 0
-static const int ADDR_LOSS             = ADDR_UNUSED + 1;          // a blank EEPROM (NaN) or an out of range value = the default
+static const int ADDR_PROFILE          = ADDR_WARM + 1;    // 1 byte: unused and written as 0 before 2026-12-06 (= the AUTO profile)
+static const int ADDR_LOSS             = ADDR_PROFILE + 1;         // a blank EEPROM (NaN) or an out of range value = the default
 static const int ADDR_STOP_DELAY       = ADDR_LOSS + (int)sizeof(float);   // same: blank = the default (no new magic needed)
 static const int ADDR_STEAMING_TEMP    = ADDR_STOP_DELAY + (int)sizeof(float);   // int16: blank (-1) or out of range = the default (no new magic needed)
 static const int ADDR_FLOW_LIMIT       = ADDR_STEAMING_TEMP + (int)sizeof(int16_t);   // int16 at 20: blank (-1) = off; before the journal (24)
@@ -93,6 +93,10 @@ Settings SettingsStore::load() const {
       settings.warm = DEFAULT_WARM_ML;
     }
     settings.manual = false;
+    settings.profile = EEPROM.read(ADDR_PROFILE);
+    if (settings.profile >= profileCount()) {
+      settings.profile = 0;   // a profile that is not in this firmware: the AUTO one
+    }
     EEPROM.get(ADDR_STEAMING_TEMP, settings.steamingTemperature);
     if (settings.steamingTemperature < VALUE_MIN || settings.steamingTemperature > TEMPERATURE_MAX) {
       settings.steamingTemperature = DEFAULT_STEAMING_TEMPERATURE;
@@ -117,6 +121,7 @@ Settings SettingsStore::load() const {
     settings.manual = false;
     settings.loss = DEFAULT_LOSS_ML;
     settings.flowLimit = DEFAULT_FLOW_LIMIT_TENTHS;
+    settings.profile = 0;
     save(settings);   // with the magic byte
   }
 
@@ -138,7 +143,7 @@ void SettingsStore::save(const Settings &settings) const {
   image[ADDR_PREINFUSION_WAIT] = (uint8_t)settings.preinfusionWait;
   image[ADDR_FLUSH] = (uint8_t)settings.flush;
   image[ADDR_WARM] = (uint8_t)settings.warm;
-  image[ADDR_UNUSED] = 0;
+  image[ADDR_PROFILE] = (uint8_t)settings.profile;
   memcpy(image + ADDR_LOSS, &settings.loss, sizeof(float));
   memcpy(image + ADDR_STEAMING_TEMP, &settings.steamingTemperature, sizeof(int16_t));
   memcpy(image + ADDR_FLOW_LIMIT, &settings.flowLimit, sizeof(int16_t));
@@ -167,6 +172,31 @@ float SettingsStore::loadStopDelay() const {
 
 void SettingsStore::saveStopDelay(float seconds) const {
   flashWrite(ADDR_STOP_DELAY, &seconds, sizeof(seconds));   // one block operation if the value changed, none otherwise
+}
+
+static int profileStopDelayAddress(uint8_t profile) {
+  const uint8_t slot = profile <= PROFILE_STOP_DELAY_SLOTS ? profile - 1 : PROFILE_STOP_DELAY_SLOTS - 1;
+  return PROFILE_STOP_DELAY_ADDRESS + slot * (int)sizeof(float);
+}
+
+float SettingsStore::loadProfileStopDelay(uint8_t profile) const {
+  if (profile == 0) {
+    return loadStopDelay();
+  }
+  float seconds;
+  EEPROM.get(profileStopDelayAddress(profile), seconds);
+  if (!(seconds >= 0.0f && seconds <= STOP_DELAY_MAX_S)) {   // false for NaN too
+    seconds = STOP_DELAY_DEFAULT_S;
+  }
+  return seconds;
+}
+
+void SettingsStore::saveProfileStopDelay(uint8_t profile, float seconds) const {
+  if (profile == 0) {
+    saveStopDelay(seconds);
+  } else {
+    flashWrite(profileStopDelayAddress(profile), &seconds, sizeof(seconds));
+  }
 }
 
 float SettingsStore::loadScaleStopDelay() const {

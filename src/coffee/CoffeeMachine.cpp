@@ -46,7 +46,7 @@ void CoffeeMachine::begin() {
 
   heater_.setSetpoint(settings.temperature + settings.tempOffset);
   extraction_.setLossMl(settings.loss);
-  extraction_.setStopDelaySeconds(store_.loadStopDelay());
+  extraction_.setStopDelaySeconds(store_.loadProfileStopDelay((uint8_t)settings.profile));
   extraction_.setScaleStopDelaySeconds(store_.loadScaleStopDelay());
   extraction_.setFlowLearningGain(settings.flowStopGain / 10.0f);
   extraction_.setScaleLearningGain(settings.scaleStopGain / 10.0f);
@@ -309,7 +309,7 @@ void CoffeeMachine::writeFlash(uint32_t now) {
     journal_.write();
   } else if (stopDelayPending_) {
     stopDelayPending_ = false;
-    store_.saveStopDelay(extraction_.flowStopDelaySeconds());
+    store_.saveProfileStopDelay(extractionProfile_, extraction_.flowStopDelaySeconds());   // each profile has its own
   } else if (scaleStopDelayPending_) {
     scaleStopDelayPending_ = false;
     store_.saveScaleStopDelay(extraction_.scaleStopDelaySeconds());
@@ -781,7 +781,18 @@ void CoffeeMachine::wakeUp() {
 
 // A turn of the encoder changes the selected parameter. During an extraction only the temperature can be changed.
 // While the result of an AUTO extraction that ended normally is shown (and outside the settings mode), a turn sets CAL directly.
+// At rest (nothing runs, no result, no error, outside the settings mode) a turn chooses the profile (asked by the user 2026-12-06): its
+// short name is shown a moment; the target volume is set in the settings mode only.
 void CoffeeMachine::adjustActiveParameter(int16_t delta) {
+  if (!settingsMode_ && !resultShown_ && !directCalibration_ && !extraction_.isActive() && !extraction_.hasNoWaterError() &&
+      !extraction_.settlePending() && !steaming_ && !cooldown_.active() && screen_.activeParameter() == PARAMETER_VOLUME &&
+      !screen_.settings().manual) {
+    if (screen_.selectProfile(delta)) {
+      saveSettings();   // written a moment after the last turn
+    }
+    return;
+  }
+
   if (!settingsMode_ && resultShown_ && !extraction_.isActive() && !steaming_ && !cooldown_.active()) {
     if (extraction_.calibratable() && extraction_.settlePending()) {
       return;   // the water after the stop is still being counted: CAL comes in a moment, the target must not move meanwhile
@@ -856,7 +867,20 @@ void CoffeeMachine::startExtraction(uint32_t pressTime) {
   extraction_.setPreinfusionTimeout((uint16_t)settings.preinfusionTimeout);
   extraction_.setFlowLearningGain(settings.flowStopGain / 10.0f);
   extraction_.setScaleLearningGain(settings.scaleStopGain / 10.0f);
-  extraction_.start(pressTime, settings.preinfusion, settings.preinfusionWait);
+  // The profile chosen at rest: the AUTO one with the pre-infusion, wait and flow limit of the menu, any other as its JSON says (with the
+  // target volume of the menu). Each has its own learned stop delay.
+  if (stopDelayPending_) {
+    // the delay of the last extraction, not written yet (the pump does not run yet): it would be lost with the delay of another profile
+    stopDelayPending_ = false;
+    store_.saveProfileStopDelay(extractionProfile_, extraction_.flowStopDelaySeconds());
+  }
+  extractionProfile_ = (uint8_t)settings.profile;
+  extraction_.setStopDelaySeconds(store_.loadProfileStopDelay(extractionProfile_));
+  if (extractionProfile_ == 0) {
+    extraction_.start(pressTime, settings.preinfusion, settings.preinfusionWait);
+  } else {
+    extraction_.startProfile(pressTime, profileAt(extractionProfile_));
+  }
   screen_.showExtractionStarted();
   // The journal gets this extraction when its values are final
   if (extraction_.isActive()) {

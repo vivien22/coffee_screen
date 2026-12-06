@@ -101,6 +101,10 @@
 #define VOLUME_ZONE_WIDTH             157
 #define VOLUME_ZONE_HEIGHT            49
 #define VOLUME_UNIT_DX                4     // offset of "ml" from the end of the number
+// The short name of a profile (chosen by turning the encoder at rest): in place of the volume, from VOLUME_X, on its baseline. At most this
+// wide, so that it stays inside the round screen (a longer name is not drawn: test_text checks the names of the profiles)
+#define VOLUME_NAME_MAX_WIDTH         132
+#define VOLUME_NAME_BASELINE          139   // 3 px above the number: the tails of g, p, y stay in the zone (as the "g" of the weight)
 // "PRE" tag (pre-infusion volume): top right of the volume field, above the "ml". Fixed position,
 // small or large digits (up to "50", pre-infusion maximum).
 #define VOLUME_TAG_X                  158   // left edge of the tag

@@ -125,6 +125,11 @@ void drawVolume(uint16_t value, TextSize size, PhaseTag tag, bool redrawTag, uin
 // The setting of the pre-infusion in the volume field, with the tag PRE: "Off" (0), "Auto" (PREINFUSION_AUTO), else the volume in
 // large digits as drawVolume(). redrawTag as drawVolume().
 void drawPreinfusionSetting(uint16_t value, bool redrawTag);
+// The short name of a profile in the volume field, in place of the volume (letters and digits, a space is drawn as a space): the field
+// is erased first, unless a frame of a fade repaints it (repaintField)
+void drawProfileName(const char *name);
+// The width (px) a short name takes (its advances)
+int16_t profileNameWidth(const char *name);
 // tag: top right of the field, above the unit, whatever the size of the digits.
 // redrawTag false: only the number and its unit are erased and redrawn, the tag already on the
 // screen is left as it is (use it when only the number changed). true: the whole field is redrawn.

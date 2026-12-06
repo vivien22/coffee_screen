@@ -3,6 +3,7 @@
 #include "ScreenController.h"
 #include "../Config.h"
 #include "Display.h"
+#include "../coffee/ShotProfile.h"   // the short names of the profiles (showProfileName)
 
 // Starts the screen with the saved settings: the volume is selected and every field is drawn.
 void ScreenController::begin(const Settings &settings) {
@@ -93,6 +94,7 @@ void ScreenController::drawNewScreen() {
 // The standby: the picture replaces the screen. What changes meanwhile (the temperature...) only marks the fields
 // dirty: leaveStandby() draws them all again.
 void ScreenController::enterStandby() {
+  profileNameShown_ = false;
 #if WELCOME_MS > 0
   standbyShown_ = true;
   changeScreen();   // the picture replaces what was fading
@@ -138,6 +140,7 @@ void ScreenController::redrawScreen() {
 
 // Steaming mode: the screen is cleared, the temperature alone is drawn. The encoder sets the steaming temperature.
 void ScreenController::enterSteaming() {
+  profileNameShown_ = false;
   steaming_ = true;
   cooldown_ = false;   // entered again during the cooldown
   steamSetpointShown_ = false;
@@ -208,6 +211,11 @@ void ScreenController::update(uint32_t now) {
     stepFades(now);
     render(now);
     return;
+  }
+
+  // The name of the profile was shown long enough: the target volume comes back
+  if (profileNameShown_ && (int32_t)(now - profileNameUntil_) >= 0) {
+    hideProfileName();
   }
 
   // Blinking tag: shown and hidden alternately, FLUSH_BLINK_MS each (not while the tag fades in: the blinking waits)
@@ -435,6 +443,48 @@ bool ScreenController::adjustActiveParameter(int16_t delta) {
   return true;
 }
 
+void ScreenController::showProfileName(uint8_t index) {
+  profileNameUntil_ = millis() + PROFILE_NAME_SHOW_MS;
+  if (profileNameShown_ && index == profileIndexShown_) {
+    return;
+  }
+  finishFades();
+  const RowLook before = lookOf(ROW_VOLUME, editor_.active());
+  profileNameShown_ = true;
+  profileIndexShown_ = index;
+  // the first turn fades the volume out and the name in; the next ones change the name at once (same look, another value)
+  if (!(canAnimate() && fadeRow(ROW_VOLUME, before, false))) {
+    dirty_ |= DIRTY_VOLUME;
+  }
+}
+
+bool ScreenController::selectProfile(int16_t delta) {
+  const int16_t count = profileCount();
+  if (count < 2 || delta == 0) {
+    return false;
+  }
+  const int16_t step = delta > 0 ? 1 : -1;   // one profile per notch movement, whatever the step of the encoder
+  int16_t next = (int16_t)((settings().profile + step + count) % count);
+  if (next < 0 || next >= count) {
+    next = 0;
+  }
+  editor_.setProfile(next);
+  showProfileName((uint8_t)next);
+  return true;
+}
+
+void ScreenController::hideProfileName() {
+  if (!profileNameShown_) {
+    return;
+  }
+  finishFades();
+  const RowLook before = lookOf(ROW_VOLUME, editor_.active());
+  profileNameShown_ = false;
+  if (!(canAnimate() && fadeRow(ROW_VOLUME, before, false))) {
+    dirty_ |= DIRTY_VOLUME;
+  }
+}
+
 // The volume and the temperature are drawn whole; a setting shown with its tag (pre-infusion, limit, CAL, wait, flush) only has its number
 // drawn again.
 uint8_t ScreenController::dirtyOfSetting(ActiveParameter parameter) const {
@@ -505,6 +555,7 @@ void ScreenController::showHeaterState(bool on) {
 
 // An extraction starts: volume and duration start again at 0, without tag.
 void ScreenController::showExtractionStarted(bool keepArc) {
+  profileNameShown_ = false;   // the volume of the extraction replaces it at once (drawn whole below)
   volumeShown_ = 0;
   durationShown_ = 0;
   volumeTagShown_ = PHASE_TAG_NONE;
@@ -657,7 +708,10 @@ void ScreenController::render(uint32_t now) {
     // While the pre-infusion volume (or the cup weight of the calibration) is selected, the field shows that
     // setting (large digits, with its tag).
     // Otherwise it shows the volume (or the countdown of the pre-infusion volume).
-    if (editor_.active() == PARAMETER_PREINFUSION) {
+    if (profileNameShown_ && editor_.active() == PARAMETER_VOLUME) {
+      volumeRoll_ = DigitRoll();
+      drawProfileName(profileAt(profileIndexShown_).shortName);   // the profile being chosen, in place of the volume
+    } else if (editor_.active() == PARAMETER_PREINFUSION) {
       volumeRoll_ = DigitRoll();   // a setting is drawn as it is: its number does not roll
       drawPreinfusionSetting(settings().preinfusion, redrawTag);   // "Off", "Auto" or the volume
     } else if (editor_.active() == PARAMETER_WARM) {
@@ -762,7 +816,9 @@ ScreenController::RowLook ScreenController::lookOf(Row row, ActiveParameter acti
       look.value = temperatureShown_;
     }
   } else if (row == ROW_VOLUME) {
-    if (active == PARAMETER_PREINFUSION) {
+    if (profileNameShown_ && active == PARAMETER_VOLUME) {
+      look.kind = LOOK_PROFILE; look.size = TEXT_SIZE_LARGE; look.value = profileIndexShown_;
+    } else if (active == PARAMETER_PREINFUSION) {
       look.kind = LOOK_PREINFUSION; look.size = TEXT_SIZE_LARGE; look.tag = PHASE_TAG_PREINFUSION; look.value = settings().preinfusion;
     } else if (active == PARAMETER_WARM) {
       look.kind = LOOK_WARM; look.size = TEXT_SIZE_LARGE; look.tag = PHASE_TAG_WARM; look.value = settings().warm;
@@ -823,6 +879,8 @@ void ScreenController::drawLook(Row row, const RowLook &look, uint8_t brightness
       drawFlowLimit((uint16_t)look.value, true);
     } else if (look.kind == LOOK_PREINFUSION) {
       drawPreinfusionSetting((uint16_t)look.value, true);
+    } else if (look.kind == LOOK_PROFILE) {
+      drawProfileName(profileAt((uint8_t)look.value).shortName);
     } else {
       drawVolume((uint16_t)(int32_t)look.value, (TextSize)look.size, (PhaseTag)look.tag, true);   // (a weight can be negative)
     }

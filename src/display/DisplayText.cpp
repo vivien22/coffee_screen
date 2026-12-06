@@ -116,8 +116,8 @@ static void drawCell(const GFXfont *font, const CellGlyph *glyphs, uint8_t count
   tft.endWrite();
 }
 
-// The longest text of putText(): "ERR" in 45 px capitals (119 px)
-#define TEXT_MAX_WIDTH 128
+// The longest text of putText(): the short name of a profile in the volume field (VOLUME_NAME_MAX_WIDTH, Layout.h)
+#define TEXT_MAX_WIDTH 136
 
 // A text with a font of the file, the cursor at x on the baseline: drawn as ONE block, the smallest rectangle around the glyphs, sent
 // row by row (the pixels around the glyphs, inside the rectangle, are the background: the text is always drawn on it). The glyphs of a
