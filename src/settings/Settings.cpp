@@ -199,6 +199,19 @@ void SettingsStore::saveProfileStopDelay(uint8_t profile, float seconds) const {
   }
 }
 
+float SettingsStore::loadPressureZero() const {
+  float ratio;
+  EEPROM.get(PRESSURE_ZERO_ADDRESS, ratio);
+  if (!(ratio >= PRESSURE_ZERO_MIN_RATIO && ratio <= PRESSURE_ZERO_MAX_RATIO)) {   // false for NaN (blank) too
+    ratio = PRESSURE_ZERO_RATIO;
+  }
+  return ratio;
+}
+
+void SettingsStore::savePressureZero(float ratio) const {
+  flashWrite(PRESSURE_ZERO_ADDRESS, &ratio, sizeof(ratio));
+}
+
 float SettingsStore::loadScaleStopDelay() const {
   float seconds;
   EEPROM.get(SCALE_STOP_DELAY_ADDRESS, seconds);

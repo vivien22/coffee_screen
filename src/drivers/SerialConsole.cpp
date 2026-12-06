@@ -159,6 +159,7 @@ void SerialConsole::update(const Journal &journal, bool idle) {
           continue;
         }
         lineReady_ = true;
+        lineKind_ = kind;
         return;   // the machine answers it before the next command is read
       }
       if (length_ < sizeof(line_) - 1) {
@@ -169,6 +170,9 @@ void SerialConsole::update(const Journal &journal, bool idle) {
     } else if (command == 's' || command == 'S') {
       platformTraceCommand(TRACE_COMMAND_SETTINGS);
       collecting_ = 's';
+      length_ = 0;
+    } else if (command == 'c' || command == 'C') {
+      collecting_ = 'c';   // the calibration of the pressure (coffee/PressureCalibration.h)
       length_ = 0;
     } else if (command == 'w' || command == 'W') {
       collecting_ = 'w';   // no trace of this command: it comes 10 times a second

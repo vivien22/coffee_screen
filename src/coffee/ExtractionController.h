@@ -182,6 +182,10 @@ class ExtractionController {
     // The no-water error found by the cooldown of the boiler (BoilerCooldown.h): the same as the one of an extraction. Ignored during an extraction.
     void setNoWaterError();
 
+    // The pump and the valve of the calibration of the pressure (coffee/PressureCalibration.h), nothing running: the level as it is
+    // (never after an overpressure). setCalibrationPump(false, 0) stops it.
+    void setCalibrationPump(bool valveOpen, uint8_t level);
+
     // Cleared by the start button, except after an overpressure (pressureFault()): only a reboot clears that one
     void clearError();
 

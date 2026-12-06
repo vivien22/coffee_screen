@@ -50,7 +50,14 @@ class SerialConsole {
 
     // The rest of a line that started with s, once its newline came ("" or " temp 93"), else 0. Given once.
     const char *takeSettingsLine() {
-      if (!lineReady_) return 0;
+      if (!lineReady_ || lineKind_ != 's') return 0;
+      lineReady_ = false;
+      return line_;
+    }
+
+    // The same for a line that started with c: the calibration of the pressure (" zero", " opv", " sweep", " step 80", " stop")
+    const char *takeCalibrationLine() {
+      if (!lineReady_ || lineKind_ != 'c') return 0;
       lineReady_ = false;
       return line_;
     }
@@ -80,6 +87,7 @@ class SerialConsole {
     uint8_t length_ = 0;
     char collecting_ = 0;       // 's' or 'w' was received: what follows is its line, not commands (0: commands)
     bool lineReady_ = false;
+    char lineKind_ = 0;         // the letter that started the line ready (s or c)
 
     float weight_ = 0.0f;       // the last weight line (see takeWeight())
     bool weightReady_ = false;

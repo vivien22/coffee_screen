@@ -70,6 +70,24 @@
 #define STEAM_SETPOINT_SHOW_MS        2000UL
 // The short name of the profile chosen by turning the encoder at rest stays this long after the last turn, then the volume comes back
 #define PROFILE_NAME_SHOW_MS          2500UL
+
+// ---------- The calibration of the pressure regulation (coffee/PressureCalibration.h, console line "c <step>", 2026-12-06) ----------
+#define PRESSURE_CAL_STOP_BAR         10.5f    // the pump stops here: the 11 bar safety would lock the machine until a reboot
+#define PRESSURE_CAL_OPV_MAX_MS       20000UL  // the OPV step gives up without a plateau
+#define PRESSURE_CAL_PLATEAU_BAR      0.1f     // the OPV plateau: the peak grows by less than this...
+#define PRESSURE_CAL_PLATEAU_MS       2000UL   // ...for this long
+#define PRESSURE_CAL_SWEEP_FIRST      30       // the first level of the sweep (below PUMP_START_LEVEL: where the pump starts is measured)
+#define PRESSURE_CAL_SWEEP_STEP       5
+#define PRESSURE_CAL_HOLD_MS          4000UL   // each level of the sweep (the mean of its second half)
+#define PRESSURE_CAL_START_FLOW       0.3f     // ml/s: the first level of the sweep with this flow is where the pump starts
+#define PRESSURE_CAL_STEP_LEVEL       80       // the jump of the step response
+#define PRESSURE_CAL_BASELINE_MS      1000UL   // the pump stopped before the jump
+#define PRESSURE_CAL_STEP_MS          4000UL   // recorded after the jump
+#define PRESSURE_CAL_STEP_SAMPLE_MS   20UL     // one sample per window of the transducer
+#define PRESSURE_CAL_MIN_CHANGE_BAR   0.5f     // a smaller change of the step gives no model
+#define PRESSURE_CAL_NO_WATER_MS      3000UL   // no pulse of In this long at a level that pumps: stopped
+#define PRESSURE_ZERO_MIN_RATIO       0.08f    // the zero taken by "c zero" must be within 0.4..0.6 V (nominal 0.5 V)
+#define PRESSURE_ZERO_MAX_RATIO       0.12f
 // Without any action for STEAM_TIMEOUT_MINUTES the steaming mode is left by itself (through the cooldown, as when the switch is opened). 0 = never.
 #define STEAM_TIMEOUT_MINUTES         5
 // Leaving the steaming mode (switch opened, or timeout) cools the boiler down (coffee/BoilerCooldown.h): the pump pushes cold water through the

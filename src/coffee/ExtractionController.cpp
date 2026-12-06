@@ -90,6 +90,19 @@ void ExtractionController::setCooldownPump(bool valveOpen, bool pumpOn) {
   }
 }
 
+void ExtractionController::setCalibrationPump(bool valveOpen, uint8_t level) {
+  if (isActive()) {
+    return;
+  }
+  if (level > 0 && !pressureLocked_) {
+    setValve(valveOpen);
+    setPump(level);
+  } else {
+    setPump(0);
+    setValve(valveOpen);
+  }
+}
+
 void ExtractionController::setNoWaterError() {
   if (!isActive()) {
     state_ = EXTRACTION_ERROR_NO_WATER;

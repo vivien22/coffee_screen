@@ -47,6 +47,8 @@ static const int SCALE_STOP_DELAY_ADDRESS = 8130;   // after the log of the rest
 // profile 1 first. The AUTO profile keeps the one at address 6 (loadStopDelay()). Blank or out of range = STOP_DELAY_DEFAULT_S.
 static const int PROFILE_STOP_DELAY_ADDRESS = 8140;
 static const uint8_t PROFILE_STOP_DELAY_SLOTS = 8;   // profiles 1..8
+// The zero of the pressure transducer (its ratio of the 5 V at 0 bar) taken by the console line "c zero": a float, blank = the nominal
+static const int PRESSURE_ZERO_ADDRESS = 8180;
 
 class SettingsStore {
   public:
@@ -68,6 +70,10 @@ class SettingsStore {
     // The same for a profile (0 = the AUTO profile: loadStopDelay() / saveStopDelay()); a profile past the slots shares the last one
     float loadProfileStopDelay(uint8_t profile) const;
     void saveProfileStopDelay(uint8_t profile, float seconds) const;
+
+    // The zero of the pressure transducer: PRESSURE_ZERO_RATIO when none was taken (or out of PRESSURE_ZERO_MIN/MAX_RATIO)
+    float loadPressureZero() const;
+    void savePressureZero(float ratio) const;   // one block operation
 
     // The same for the delay learned on the weight of the scale (its own place, SCALE_STOP_DELAY_ADDRESS)
     float loadScaleStopDelay() const;

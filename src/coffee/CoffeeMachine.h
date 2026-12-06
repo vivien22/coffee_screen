@@ -22,6 +22,7 @@
 #include "../settings/Settings.h"
 #include "ExtractionJournal.h"
 #include "BoilerCooldown.h"
+#include "PressureCalibration.h"
 #include "../drivers/SerialConsole.h"
 #include "../drivers/Perf.h"
 #include "../heating/TemperatureSensor.h"
@@ -75,6 +76,10 @@ class CoffeeMachine {
     void saveSettingsNow();    // the same, written at once (before an extraction starts)
     void applySetpoint();      // the temperature setpoint of the mode to the heater
     void handleSettingsLine(const char *line);   // the command s of the serial console: list, or change one setting
+    void handleCalibrationLine(const char *line, uint32_t now);   // the command c: the calibration of the pressure
+    void calibratePressureZero();                // "c zero": the transducer reads 0 bar now
+    void updateCalibration(uint32_t now);        // the pump and the valve of a step of the calibration, its lines
+    bool stopCalibration(const char *why);       // true if one was running (stopped)
     void writeFlash(uint32_t now);   // the writes to the data flash that are due, one block operation at most per pass, never during an extraction
     bool flashQuiet() const;   // nothing that a block operation of the flash could delay is going on
     void wakeUp();             // end of the standby: the heater works again, the real screen comes back
@@ -92,6 +97,8 @@ class CoffeeMachine {
     PumpDimmer dimmer_;       // the power of the pump (the SSR, after it, is switched by the extraction)
     ScreenController screen_;
     BoilerCooldown cooldown_; // the cooldown of the boiler after the steaming mode
+    PressureCalibration calibration_;   // the steps of the calibration of the pressure (console line c)
+    bool calibrating_ = false;          // a step was running on the previous pass: its pump is stopped when it ends
 
     bool wasExtracting_;   // to show the final values of an extraction
     ExtractionState lastState_ = EXTRACTION_IDLE;   // state seen while the extraction was active (to know if a flush ended)

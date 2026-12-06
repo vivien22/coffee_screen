@@ -43,6 +43,7 @@ void CoffeeMachine::begin() {
   temperature_.begin();
   flow_.begin();
   pressure_.begin();   // its timer interrupt reads the transducer from here
+  pressure_.setZeroRatio(store_.loadPressureZero());   // taken by "c zero" (else the nominal 0.5 V)
 
   heater_.setSetpoint(settings.temperature + settings.tempOffset);
   extraction_.setLossMl(settings.loss);
@@ -82,6 +83,10 @@ void CoffeeMachine::update() {
   if (const char *line = console_.takeSettingsLine()) {
     consoleStart(flashQuiet());
     handleSettingsLine(line);
+  }
+  if (const char *line = console_.takeCalibrationLine()) {
+    consoleStart(flashQuiet());
+    handleCalibrationLine(line, millis());
   }
   float grams;
   if (console_.takeWeight(grams)) {
@@ -125,11 +130,13 @@ void CoffeeMachine::update() {
     updateExtraction(now);
     updateCooldown(now);
   }
+  updateCalibration(now);
   platformTrace(TRACE_DIMMER);
   dimmer_.setLevel(extraction_.pumpLevel());   // the extraction switches the SSR, the dimmer gets the level (drivers/PumpDimmer.h)
   dimmer_.update(now);
   if (dimmer_.silent() && extraction_.pumpLevel() > 0) {
     stopCooldown();
+    stopCalibration("the pump dimmer does not answer");
     extraction_.pumpFault();   // the dimmer hung: the pump stops, the extraction ends in error (END_DIMMER)
   }
   if (console_.perfAsked()) {
@@ -253,6 +260,7 @@ void CoffeeMachine::checkPressure(uint32_t now) {
   const bool autoExtraction = journal_.waiting();   // an AUTO extraction is being recorded: its line comes the usual way
 
   stopCooldown();
+  stopCalibration("overpressure (11 bar safety: reboot the machine)");
   extraction_.pressureFault();
 
   if (!autoExtraction) {
@@ -304,7 +312,7 @@ void CoffeeMachine::captureJournal() {
 // Nothing that a block operation of the data flash (an erase and a program of 1 KB, some milliseconds) could delay: no extraction,
 // flush, warm up or cooldown. The stop of the pump must never wait.
 bool CoffeeMachine::flashQuiet() const {
-  return !extraction_.isActive() && !cooldown_.active();
+  return !extraction_.isActive() && !cooldown_.active() && !calibration_.active();
 }
 
 // The writes to the data flash that are due: ONE block operation at most per pass (the loop never waits for two), and none while the
@@ -599,6 +607,9 @@ void CoffeeMachine::pollSelectButton() {
 // Normal mode: short = flush (or stops the flush / warm up), double or long = warm up of the cup.
 // Settings mode: short = next parameter, nothing else.
 void CoffeeMachine::handlePush(PushEvent pushEvent) {
+  if (stopCalibration("button")) {
+    return;   // the push stops the calibration, nothing else
+  }
   if (steaming_ || cooldown_.active()) {
     return;
   }
@@ -943,6 +954,9 @@ void CoffeeMachine::switchToManual(uint32_t now) {
 //   nothing is running: whatever was being set is kept, the volume is selected again and an extraction starts.
 void CoffeeMachine::handleStartButton() {
   settingsMode_ = false;   // the start button leaves the settings mode (what was being set is kept below)
+  if (stopCalibration("button")) {
+    return;   // the push stops the calibration, nothing else
+  }
   // An AUTO / profile extraction that waits for water (the tank was empty): it goes on where it stopped
   if (extraction_.paused()) {
     journal_.skipCurve(extraction_.resume(millis()));
@@ -1090,4 +1104,109 @@ void CoffeeMachine::applySetpoint() {
   const Settings &settings = screen_.settings();
   heater_.setSetpoint((steaming_ ? settings.steamingTemperature : settings.temperature) + settings.tempOffset);
   heater_.setFullPowerBelow(steaming_ ? STEAM_FULL_POWER_BELOW : 0.0);
+}
+
+// ------------------------------------------------------------
+// The calibration of the pressure (console line "c <step>", coffee/PressureCalibration.h, asked by the user 2026-12-06). Only at rest:
+// nothing running, no steaming, no error, the transducer read and trusted. The answers are lines "CAL ..." (or "ERR ...").
+
+void CoffeeMachine::handleCalibrationLine(const char *line, uint32_t now) {
+  char text[24];
+  strncpy(text, line, sizeof(text) - 1);
+  text[sizeof(text) - 1] = '\0';
+  const char *name = strtok(text, " ");
+  const char *value = name ? strtok(0, " ") : 0;
+  if (!name) {
+    consolePrintln("CAL steps: c zero | c opv | c sweep | c step [level] | c stop");
+    return;
+  }
+  if (strcmp(name, "stop") == 0) {
+    if (!stopCalibration("asked")) {
+      consolePrintln("CAL nothing to stop");
+    }
+    return;
+  }
+  if (!pressure_.present()) {
+    consolePrintln("ERR no pressure transducer (PRESSURE_SENSOR is off)");
+    return;
+  }
+  if (!pressure_.valid()) {
+    consolePrintln("ERR the pressure cannot be trusted (transducer fault)");
+    return;
+  }
+  if (calibration_.active() || steaming_ || cooldown_.active() || extraction_.isActive() || wasExtracting_ ||
+      extraction_.settlePending() || extraction_.state() == EXTRACTION_ERROR_NO_WATER || standby_) {
+    consolePrintln("ERR busy");
+    return;
+  }
+
+  if (strcmp(name, "zero") == 0) {
+    calibratePressureZero();
+    return;
+  }
+  PressureCalibrationStep step = PRESSURE_CAL_NONE;
+  if (strcmp(name, "opv") == 0) step = PRESSURE_CAL_OPV;
+  else if (strcmp(name, "sweep") == 0) step = PRESSURE_CAL_SWEEP;
+  else if (strcmp(name, "step") == 0) step = PRESSURE_CAL_STEP;
+  if (step == PRESSURE_CAL_NONE) {
+    consolePrintln("ERR unknown step");
+    return;
+  }
+  const int level = value ? atoi(value) : 0;
+  if (value && (level < PUMP_START_LEVEL || level > PUMP_LEVEL_FULL)) {
+    consolePrintln("ERR bad level");
+    return;
+  }
+  lastActivityAt_ = now;   // no standby in the middle of it
+  calibration_.start(step, now, flow_.getVolumeIn(), (uint8_t)level);
+}
+
+// The transducer reads 0 bar now (the user knows it: the machine at rest, the pressure let out by a flush): the ratio of its filtered
+// pressure becomes the zero, kept in the EEPROM. Refused out of 0.4..0.6 V (a pressure left in the circuit, or another transducer).
+void CoffeeMachine::calibratePressureZero() {
+  const float before = pressure_.zeroRatio();
+  const float ratio = before + pressure_.bar() * (PRESSURE_SPAN_RATIO / PRESSURE_FULL_SCALE_BAR);
+  char line[96], was[12], now[12], bar[12];
+  formatFixed(bar, sizeof(bar), pressure_.bar(), 2);
+  if (!(ratio >= PRESSURE_ZERO_MIN_RATIO && ratio <= PRESSURE_ZERO_MAX_RATIO)) {
+    snprintf(line, sizeof(line), "ERR zero refused: it reads %s bar, out of 0.4..0.6 V (pressure left in the circuit?)", bar);
+    consolePrintln((const char *)line);
+    return;
+  }
+  pressure_.setZeroRatio(ratio);
+  store_.savePressureZero(ratio);
+  formatFixed(was, sizeof(was), before * 100.0f, 2);   // in % of the 5 V
+  formatFixed(now, sizeof(now), ratio * 100.0f, 2);
+  snprintf(line, sizeof(line), "CAL ZERO %s %% of 5 V (was %s %%, it read %s bar)", now, was, bar);
+  consolePrintln((const char *)line);
+}
+
+void CoffeeMachine::updateCalibration(uint32_t now) {
+  if (calibration_.active()) {
+    calibration_.update(now, pressure_.bar(), pressure_.valid(), flow_.getVolumeIn());
+    lastActivityAt_ = now;
+  }
+  if (calibration_.active()) {
+    extraction_.setCalibrationPump(calibration_.valveOpen(), calibration_.pumpLevel());
+    calibrating_ = true;
+  } else if (calibrating_) {
+    extraction_.setCalibrationPump(false, 0);   // the step is over: pump stopped, valve closed (at rest)
+    calibrating_ = false;
+  }
+  if (const char *line = calibration_.takeLine()) {
+    consolePrintln(line);
+  }
+}
+
+bool CoffeeMachine::stopCalibration(const char *why) {
+  if (!calibration_.active()) {
+    return false;
+  }
+  calibration_.abort(why);
+  extraction_.setCalibrationPump(false, 0);
+  calibrating_ = false;
+  if (const char *line = calibration_.takeLine()) {
+    consolePrintln(line);
+  }
+  return true;
 }
