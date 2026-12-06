@@ -49,7 +49,10 @@ jobs:
           distribution: temurin
           java-version: "21"
       # the Android SDK (the build gets the platform it needs, compileSdk, by itself) and a cache of the Gradle downloads
+      # its default packages ("tools platform-tools") fail: the package "tools" is gone from the SDK (run of 2026-12-06)
       - uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
       - uses: gradle/actions/setup-gradle@v4
       - run: ./gradlew assembleDebug
       - uses: actions/upload-artifact@v4
