@@ -414,12 +414,22 @@ static void selectButton(){
   selectFor(m,0,100); selectFor(m,1,600); CHECK(!m.extraction_.isActive() && !PUMPON);
   // the settings mode (long push of the encoder): a push = the next parameter, at its release, however long; no water
   m.toggleSettingsMode(); CHECK(m.settingsMode_ && !PUMPON);
-  const ActiveParameter first=m.screen_.activeParameter(); CHECK(first!=PARAMETER_VOLUME);
+  const ActiveParameter first=m.screen_.activeParameter(); CHECK(first==PARAMETER_VOLUME);   // the volume first (asked 2026-12-06)
+  // the row being set blinks: shown SETTINGS_BLINK_ON_MS, hidden SETTINGS_BLINK_OFF_MS; a turn shows it at once
+  { bool hidden=false; uint32_t hiddenAt=0, shownAt=0;
+    for(int i=0;i<150;i++){ t+=10; m.update();
+      if(!hidden && m.screen_.settingsRowHidden()){ hidden=true; hiddenAt=t; }
+      if(hidden && !shownAt && !m.screen_.settingsRowHidden()) shownAt=t; }
+    CHECK(hidden && hiddenAt-shownAt!=0 && shownAt-hiddenAt>=SETTINGS_BLINK_OFF_MS && shownAt-hiddenAt<SETTINGS_BLINK_OFF_MS+30);
+    while(!m.screen_.settingsRowHidden()){ t+=10; m.update(); }
+    m.adjustActiveParameter(1); CHECK(!m.screen_.settingsRowHidden());
+    m.adjustActiveParameter(-1); m.lastActivityAt_=t; }
   selectFor(m,0,100); CHECK(m.screen_.activeParameter()==first);
   selectFor(m,1,100); const ActiveParameter second=m.screen_.activeParameter(); CHECK(second!=first);
   selectFor(m,0,LONG_PUSH_MS+200); CHECK(m.screen_.activeParameter()==second);
   selectFor(m,1,100); CHECK(m.screen_.activeParameter()!=second && m.settingsMode_ && !m.extraction_.isActive() && !PUMPON);
   m.toggleSettingsMode(); CHECK(!m.settingsMode_ && m.screen_.activeParameter()==PARAMETER_VOLUME);
+  for(int i=0;i<200;i++){ t+=10; m.update(); CHECK(!m.screen_.settingsRowHidden()); }   // no blinking out of the mode
   // left after SETTINGS_MODE_TIMEOUT_MS without any action
   m.lastActivityAt_=t; m.toggleSettingsMode(); CHECK(m.settingsMode_);
   t+=SETTINGS_MODE_TIMEOUT_MS-1000; m.update(); CHECK(m.settingsMode_);

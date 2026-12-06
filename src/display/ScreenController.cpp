@@ -233,6 +233,7 @@ void ScreenController::update(uint32_t now) {
   }
 
   stepFades(now);
+  stepSettingsBlink(now);
   render(now);
   stepRolls(now);
   stepArc(ARC_SEGMENTS_PER_UPDATE);
@@ -358,6 +359,7 @@ void ScreenController::activate(ActiveParameter next, bool animate, bool modeCha
     before[row] = lookOf((Row)row, editor_.active());
   }
   finishFades();
+  showSettingsRow();   // the blinking starts again on the new parameter, shown first
 
   const ActiveParameter previous = editor_.active();
   editor_.select(next);
@@ -423,6 +425,7 @@ void ScreenController::activate(ActiveParameter next, bool animate, bool modeCha
 // shows the new value at once.
 bool ScreenController::adjustActiveParameter(int16_t delta) {
   finishFades();   // a value is set on a row that shows its final look
+  showSettingsRow();   // the value being set is seen while it is set
   const ActiveParameter active = editor_.active();
   const RowLook before = lookOf(ROW_TEMPERATURE, active);
   if (!editor_.adjust(delta, steaming_)) {
@@ -682,6 +685,11 @@ void ScreenController::render(uint32_t now) {
   // The rows in a fade are drawn by stepFades(), and again as they are when it is over
   uint8_t dirty = dirty_ & ~fadingRows();
   dirty_ = DIRTY_NONE;
+  if (settingsHidden_) {   // the blinking row of the settings mode is hidden: what it has to draw waits until it is shown
+    const uint8_t held = dirty & (dirtyOf((Row)settingsRow_) | (settingsRow_ == ROW_TEMPERATURE ? DIRTY_HEATER : 0));
+    dirty &= ~held;
+    dirty_ |= held;
+  }
 
   if (steamScreen()) {   // the temperature alone, and the heater dot
     if (dirty & DIRTY_TEMPERATURE) {
@@ -1117,5 +1125,53 @@ void ScreenController::stepFades(uint32_t now) {
     fade.dimming = dimming;
     fade.level = level;
     drawLook((Row)row, dimming ? fade.from : fade.to, level, newPhase);
+  }
+}
+
+// ------------------------------------------------------------
+// The blinking of the row being set in the settings mode
+
+void ScreenController::setSettingsBlink(bool on) {
+  if (on == settingsBlink_) {
+    return;
+  }
+  settingsBlink_ = on;
+  showSettingsRow();
+}
+
+void ScreenController::showSettingsRow() {
+  settingsBlinkAt_ = lastNow_;
+  if (!settingsHidden_) {
+    return;
+  }
+  settingsHidden_ = false;
+  forgetField(settingsRow_);   // drawn whole again
+  dirty_ |= dirtyOf((Row)settingsRow_);
+  if (settingsRow_ == ROW_TEMPERATURE) {
+    dirty_ |= DIRTY_HEATER;
+    temperatureErrorShown_ = false;
+  }
+}
+
+void ScreenController::stepSettingsBlink(uint32_t now) {
+  if (!settingsBlink_ || steamScreen() || !canDraw()) {
+    return;
+  }
+  const Row row = rowOf(editor_.active());
+  if (fade_[row].active) {
+    settingsBlinkAt_ = now;   // the row fades in: the time shown starts after it
+    return;
+  }
+  if (!settingsHidden_) {
+    if ((uint32_t)(now - settingsBlinkAt_) >= SETTINGS_BLINK_ON_MS) {
+      render(now);   // what the row still had to draw is drawn first (nothing is left waiting for the hidden row)
+      drawLook(row, lookOf(row, editor_.active()), 0, true);   // at brightness 0: the row disappears
+      settingsHidden_ = true;
+      settingsRow_ = (uint8_t)row;
+      settingsBlinkAt_ = now;
+    }
+  } else if ((uint32_t)(now - settingsBlinkAt_) >= SETTINGS_BLINK_OFF_MS) {
+    showSettingsRow();
+    settingsBlinkAt_ = now;
   }
 }

@@ -489,6 +489,8 @@
 
 // ---------- Screen refresh ----------
 #define TEMPERATURE_DISPLAY_MS   500UL     // max refresh rate of the live temperature
+#define SETTINGS_BLINK_ON_MS     1000UL    // settings mode: the row being set is shown this long...
+#define SETTINGS_BLINK_OFF_MS    200UL     // ...then hidden this long (asked by the user 2026-12-06: a short gap, a longer time shown)
 #define PRESSURE_DISPLAY_MS      200UL     // max refresh rate of the pressure (its tenths move fast while the pump regulates)
 #define FLUSH_BLINK_MS           600UL     // the "FLUSH" tag is alternately shown and hidden this long during FLUSHING
 #define DROP_BLINK_MS            600UL     // the drop icon is alternately shown and hidden this long after a no-flow error

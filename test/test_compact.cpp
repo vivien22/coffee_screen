@@ -174,6 +174,48 @@ int main() {
     CHECK(differences(incremental, snapshot()) == 0);
   }
 
+  // ---- the blinking of the settings mode (not the compact top, but the same property): hidden = the row is gone (the background),
+  // shown again = what a fresh screen draws, for each parameter and after turns made while hidden
+  for (int parameter = 0; parameter < 4; parameter++) {
+    ScreenController sc;
+    sc.begin(settings());
+    sc.finishWelcome();
+    sc.showLiveTemperature(t, 92.4);
+    sc.showHeaterState(true);
+    run(sc, 1);
+    settle(sc);
+    const Picture rest = snapshot();
+    for (int i = 0; i < parameter; i++) sc.selectNextParameter();
+    settle(sc);
+    sc.setSettingsBlink(true);
+    int hiddenSeen = 0;
+    for (int i = 0; i < 300; i++) {
+      run(sc, 1);
+      if (sc.settingsRowHidden()) {
+        hiddenSeen++;
+        if (hiddenSeen == 3) sc.adjustActiveParameter(1);   // a turn while hidden: shown at once with the new value
+      }
+    }
+    CHECK(hiddenSeen > 0);
+    while (sc.settingsRowHidden()) run(sc, 1);
+    settle(sc);
+    const Picture shown = snapshot();
+    // the reference: the same parameter selected and set, no blinking
+    ScreenController ref;
+    ref.begin(settings());
+    ref.finishWelcome();
+    ref.showLiveTemperature(t, 92.4);
+    ref.showHeaterState(true);
+    run(ref, 1);
+    for (int i = 0; i < parameter; i++) ref.selectNextParameter();
+    if (hiddenSeen >= 3) ref.adjustActiveParameter(1);
+    settle(ref);
+    const int diff = differences(shown, snapshot());
+    if (diff) printf("settings blink, parameter %d: %d pixels differ\n", parameter, diff);
+    CHECK(diff == 0);
+    (void)rest;
+  }
+
   if (fails == 0) {
     printf("test_compact: ALL OK\n");
   }

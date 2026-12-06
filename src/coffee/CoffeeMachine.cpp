@@ -194,6 +194,7 @@ void CoffeeMachine::update() {
     screen_.showTemperatureError();   // the heater is off (see HeaterController)
   }
   screen_.showHeaterState(heater_.isOn());
+  screen_.setSettingsBlink(settingsMode_);   // the row being set blinks in the settings mode
   // The pressure: the compact top of the screen while something runs, under STEAM in the steaming mode
   screen_.showPressure(now, pressure_.present(), extraction_.isActive(), pressure_.bar(), pressure_.valid());
   {
@@ -640,7 +641,8 @@ void CoffeeMachine::handlePush(PushEvent pushEvent) {
 }
 
 // Long push of the encoder: into the settings mode (only when nothing runs: not during an extraction, a flush or a warm up) and out of
-// it. At the entry the parameter after the volume is selected at once, so that the screen shows the mode.
+// it. The volume stays selected at the entry: the row being set blinks in the mode (ScreenController::setSettingsBlink, asked by the
+// user 2026-12-06; until then the parameter after the volume was selected to show the mode).
 void CoffeeMachine::toggleSettingsMode() {
   if (steaming_ || cooldown_.active()) {
     return;
@@ -652,7 +654,7 @@ void CoffeeMachine::toggleSettingsMode() {
     leaveSettingsMode();
   } else if (!extraction_.isActive() && !extraction_.hasNoWaterError()) {
     settingsMode_ = true;
-    selectNextParameter();
+    screen_.selectVolume();
   }
 }
 

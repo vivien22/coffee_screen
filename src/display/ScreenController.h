@@ -115,6 +115,11 @@ class ScreenController {
     // mode the pressure is shown under STEAM when the transducer is present. valid false: "--" (fault, not filtered yet). Call it on
     // every pass; the pressure is drawn again at most every PRESSURE_DISPLAY_MS, only when its text changes.
     void showPressure(uint32_t now, bool present, bool extracting, float bar, bool valid);
+
+    // The settings mode (asked by the user 2026-12-06): the row of the parameter being set blinks, SETTINGS_BLINK_ON_MS shown then
+    // SETTINGS_BLINK_OFF_MS hidden; a turn or a change of parameter shows it at once and starts again. Call it on every pass.
+    void setSettingsBlink(bool on);
+    bool settingsRowHidden() const { return settingsHidden_; }
     bool compact() const { return compact_; }
     void showExtractionStarted(bool keepArc = false);   // keepArc: a warm up that goes on from a flush
     void showExtractionProgress(uint16_t volumeMl, uint16_t durationSeconds);
@@ -228,6 +233,12 @@ class ScreenController {
     bool heaterKnown_ = false;
 
     // The pressure (see showPressure())
+    bool settingsBlink_ = false;        // see setSettingsBlink()
+    bool settingsHidden_ = false;       // the row is hidden now (its drawings wait)
+    uint8_t settingsRow_ = 0;           // the row hidden (a Row)
+    uint32_t settingsBlinkAt_ = 0;      // the start of the shown or hidden time
+    void stepSettingsBlink(uint32_t now);
+    void showSettingsRow();             // shown again at once, the time shown starts again
     bool compact_ = false;              // the top of the screen is compact (wanted, and drawn as such unless the screen is about to change)
     bool pressurePresent_ = false;
     float pressureShown_ = 0.0f;
