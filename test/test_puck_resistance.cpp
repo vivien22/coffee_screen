@@ -107,7 +107,7 @@ int main() {
       t += 100; f.in += 0.3f; f.rate = 180.0f; e.update(t, 40);
     }
     CHECK(e.state() == EXTRACTION_FINISHED && e.endReason() == END_TARGET && e.endPhase() == EXTRACTION_RUNNING);
-    CHECK(e.completed());
+    CHECK(e.completed() && e.degraded() && !e.calibratable());   // the puck did not resist: no CAL
   }
 
   // ---- one timeout for both: without a setting the 30 s of the profile; the setting replaces it, in volume as in "Auto"

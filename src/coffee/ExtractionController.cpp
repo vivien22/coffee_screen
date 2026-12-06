@@ -129,6 +129,7 @@ bool ExtractionController::beginExtraction_(uint32_t pressTime, bool weigh) {
   netMl_ = 0.0f;
   finishedNormally_ = false;
   completed_ = false;
+  degraded_ = false;
   carriedMl_ = carriedArc_ = 0.0f;
   endReason_ = END_NONE;
   finalInMl_ = finalOutMl_ = 0.0f;
@@ -472,6 +473,7 @@ void ExtractionController::update(uint32_t now, uint16_t targetVolumeMl) {
         DEBUG_PRINT(F("Puck resists, peak ml/s ")); DEBUG_PRINTLN(puck_.peak());
         phaseOver = true;
       } else if (phaseOver) {
+        degraded_ = true;   // the puck did not resist: its loss is not a normal one, no CAL
         uint8_t next = (uint8_t)(phaseIndex_ + 1);
         while (next < profile_.phaseCount && profile_.phases[next].kind == PROFILE_KIND_PREINFUSION && !profile_.phases[next].pumpRuns()) {
           next++;   // the wait (pump off) is not done
@@ -680,6 +682,7 @@ void ExtractionController::startPhasePump(ExtractionState phase, uint32_t now, b
 void ExtractionController::pause(uint32_t now) {
   paused_ = true;
   pausedAt_ = now;
+  degraded_ = true;   // its loss is not a normal one: no CAL
   setPump(0);
   DEBUG_PRINTLN(F("No water: paused"));
 }

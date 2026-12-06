@@ -100,6 +100,8 @@ static void noWater(){
   // the water comes: up to the target volume, as usual
   for(int i=0;i<600 && m.extraction_.isActive();i++){ t+=100; m.flow_.in+=0.3f; m.update(); }
   CHECK(!m.extraction_.isActive() && m.extraction_.endReason()==END_TARGET && m.extraction_.completed());
+  for(int i=0;i<40;i++){ t+=100; m.update(); }   // settled: a normal one would offer CAL now
+  CHECK(m.extraction_.degraded() && !m.screen_.calibrationAvailable() && !m.directCalibration_);
   // no water again, then the start button pushed twice: the second push ends it, as during any extraction
   for(int i=0;i<40;i++){ t+=100; m.update(); }
   m.handleStartButton(); for(int i=0;i<(int)(NO_FLOW_TIMEOUT_MS/100)+5;i++){ t+=100; m.update(); }
@@ -1008,6 +1010,26 @@ static void weighed(){
   // no weight any more: back to ml once the result is gone
   for(int i=0;i<4000;i++){ t+=10; m.update(); }
   CHECK(!m.screen_.volumeInGrams_);
+  // weighed, with a pause for lack of water: the loss is NOT corrected by the weight (asked by the user 2026-12-06)
+  { memset(EEPROM.mem,0xFF,sizeof(EEPROM.mem)); SettingsStore s3; s3.load(); SAVE(s3,preinfusion,0); SAVE(s3,preinfusionWait,0); SAVE(s3,volume,20);
+    CoffeeMachine m3; t+=1000; m3.begin(); drip=0; pumped=false;   // (the cup keeps its weight: a drop would be taken for a removed cup)
+    m3.flow_.in=0; m3.flow_.out=0; m3.flow_.rate=0;
+    for(int i=0;i<50;i++){ t+=10; weigh(); m3.update(); }
+    const float before=m3.extraction_.loss();
+    m3.handleStartButton(); CHECK(m3.extraction_.isActive());
+    for(int i=0;i<(int)(NO_FLOW_TIMEOUT_MS/10)+50;i++){ t+=10; weigh(); m3.update(); }   // the tank is empty
+    CHECK(m3.extraction_.paused());
+    m3.handleStartButton(); CHECK(!m3.extraction_.paused());
+    float in=0;
+    for(int i=0;i<2500;i++){
+      t+=10;
+      if(m3.extraction_.isActive()){ in+=0.05f; m3.flow_.in=in; m3.flow_.rate=300; cup+=0.02f; pumped=true; drip=3.0f; }
+      else if(pumped){ m3.flow_.rate=0; float d=drip<0.04f?drip:0.04f; cup+=d; drip-=d; }
+      weigh(); m3.update();
+    }
+    CHECK(m3.extraction_.weighed() && m3.extraction_.endReason()==END_TARGET && m3.extraction_.degraded());
+    CHECK(m3.extraction_.loss()==before && !m3.screen_.calibrationAvailable());
+    { JournalEntry je; CHECK(m3.journal_.journal().read(0,je) && je.cal==0); } }
   Serial.in.clear();
   printf("weighed: ok\n");
 }

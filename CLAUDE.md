@@ -41,7 +41,8 @@ CJMCU-111 encoder, MAX31865 + PT100, PID heater, pump and 3-way valve relays, tw
   `PROFILE_TARGET_RESISTANCE` in the pre-infusion phase (not a GaggiMate target), ended by `coffee/PuckResistance.h` (In - Out drops
   under 60 % of its peak for 0.5 s, first guesses); at `pretimeout` without it the extraction is NOT lost any more (asked by the user 2026-12-06,
   REPLACES "the WHOLE extraction stops (END_TIMER)"): it goes straight on to the RUNNING phase, the wait skipped, up to the target volume
-  (estimate or weight); `ExtractionController::update()`. ONE timeout for the pre-infusion in volume and Auto (asked by the user): `pretimeout` (phone setting, 5..120 s, default = the
+  (estimate or weight); `ExtractionController::update()`. Such an extraction (and one paused for lack of water) is `degraded()`: NOT
+  `calibratable()`, so no CAL offered and no loss correction by the scale (asked by the user 2026-12-06). ONE timeout for the pre-infusion in volume and Auto (asked by the user): `pretimeout` (phone setting, 5..120 s, default = the
   profile's 30 s, replaces the phase duration; in volume the timeout goes on to the next phase; byte 5 of the phone
   area, now 7 bytes; the old 6 byte area is still read). Valid only if the OPV pressure is reached; later the pressure transducer
   will judge it. The screen counts the ml sent UP during Auto. Test `test_puck_resistance`.

@@ -262,9 +262,12 @@ class ExtractionController {
 
     // In - Out at the end of the extraction (final like volumeMl()), and whether this extraction can be
     // used to correct the loss: an AUTO extraction ended normally (finish()) that gave at least
-    // CALIBRATION_MIN_ML. False after an abort, an error, a MANUAL extraction, until the next start().
+    // CALIBRATION_MIN_ML. False after an abort, an error, a MANUAL extraction, until the next start(). False too after an extraction
+    // that went on in a degraded way (asked by the user 2026-12-06): the "Auto" pre-infusion reached its timeout without resistance of
+    // the puck, or a pause for lack of water. Its loss says nothing of a normal one: no CAL offered, no correction by the weight.
     float netVolumeMl() const { return netMl_; }
-    bool calibratable() const { return finishedNormally_ && !manual_ && volumeMl_ >= CALIBRATION_MIN_ML; }
+    bool calibratable() const { return finishedNormally_ && !manual_ && !degraded_ && volumeMl_ >= CALIBRATION_MIN_ML; }
+    bool degraded() const { return degraded_; }
 
   private:
     // Seconds left of a phase (rounded up), given its duration
@@ -346,6 +349,7 @@ class ExtractionController {
     uint8_t preinfusionPump_ = 0;   // see setPreinfusionPump()
     uint16_t preinfusionTimeout_ = 0;   // see setPreinfusionTimeout()
     bool paused_ = false;           // no water in an AUTO / profile extraction: waits for resume()
+    bool degraded_ = false;         // this extraction had a pause or an "Auto" timeout: not calibratable(), until the next start()
     uint32_t pausedAt_ = 0;
     void pause(uint32_t now);
     void startPhasePump(ExtractionState phase, uint32_t now, bool valveOpen);
