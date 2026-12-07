@@ -182,6 +182,9 @@ CJMCU-111 encoder, MAX31865 + PT100, PID heater, pump and 3-way valve relays, tw
   blank slot: `Journal::read()` now treats only an all-0xFF slot as blank, which also fixed END_DIMMER entries that were taken for
   blank ones); outside an AUTO extraction a line of its own with the phase (FLUSH, WARM, MANUAL, IDLE). Test `overpressure()` of
   test_machine.
+- "Manual" and "Time" profiles (asked by the user 2026-12-07; `manual.json`, `time.json`): `profileStyle()`, run by
+  `ExtractionController::startManual()` (state MANUAL, not journalled); "Time" ends on its duration (`Settings::timeSeconds`, 1..120 s,
+  EEPROM 8184) with the arc, and its duration is the main parameter in place of the volume (`ParameterEditor::timed()`).
 - Coded on 2026-12-06 (decided by the user that day, nothing tried on the machine: no transducer yet; details in "Profiles with a
   pressure" of docs/DOCUMENTATION.md):
   - Profiles: `docs/profiles/gagne.json` ("Gagne") built in beside current_auto ("Ascaso"); `PROFILE_LIST` in Profiles.h (manual.json is

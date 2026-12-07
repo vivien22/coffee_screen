@@ -1,0 +1,20 @@
+{
+  "id": "time",
+  "label": "Ascaso TIME",
+  "shortName": "Time",
+  "type": "pro",
+  "description": "Comme le mode MANUAL, avec une duree : la pompe s'arrete quand le temps compte atteint la consigne, ou sur un appui sur le bouton d'extraction. La duree ci-dessous est la valeur par defaut, remplacee par le reglage de la machine (1 a 120 s).",
+  "temperature": 93,
+  "utility": false,
+  "phases": [
+    {
+      "name": "Time",
+      "phase": "brew",
+      "valve": 1,
+      "duration": 30,
+      "temperature": 0,
+      "transition": { "type": "instant", "duration": 0, "adaptive": false },
+      "pump": 100
+    }
+  ]
+}

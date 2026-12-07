@@ -173,6 +173,24 @@ void ExtractionController::startProfile(uint32_t pressTime, const ShotProfile &p
   enterProfilePhase(0, millis());
 }
 
+void ExtractionController::startManual(uint32_t pressTime, const ShotProfile &profile) {
+  if (profile.phaseCount == 0 || !beginExtraction_(pressTime, true)) {
+    return;
+  }
+
+  manual_ = true;
+  profile_ = profile;
+  enterProfilePhase(0, millis());
+}
+
+float ExtractionController::timedProgress(uint32_t now) const {
+  if (state_ != EXTRACTION_MANUAL || phaseLimitMs() == 0) {
+    return -1.0f;
+  }
+  const float done = (uint32_t)(now - phaseStartedAt_) / (float)phaseLimitMs();
+  return done > 1.0f ? 1.0f : done;
+}
+
 // The reason why the extraction ended, with the phase it was in: the first reason is kept
 void ExtractionController::endedBy(EndReason reason) {
   if (endReason_ == END_NONE) {

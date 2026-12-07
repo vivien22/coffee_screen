@@ -908,7 +908,12 @@ reaches it), output on **A7**.
 - **The profiles built in** are the JSON files of `docs/profiles/` (GaggiMate format) converted by `tools/profile_to_header.py` into
   `src/coffee/Profiles.h`: `current_auto.json` (the AUTO extraction as before, short name "Ascaso") then `gagne.json` ("Gagne 1/3": a fill at
   5 ml/s until 1.2 bar, a soak at 2 ml/s until 3.5 bar, a ramp to 9 bar in 3 s from the pressure measured, a hold, then 2.2 ml/s limited
-  at 9 bar until the volume). `manual.json` is marked `"utility": true` (not in the list).
+  at 9 bar until the volume). Then `manual.json` ("Manual") and `time.json` ("Time"), see below.
+- **"Manual" and "Time"** (2026-12-07): no target volume; the pump runs at full power with the valve open while the volume (or the weight
+  of the scale) and the time go on, until a push of the start button ("Manual" also stops with an error after `DURATION_MAX`, 120 s).
+  "Time" also stops by itself at its duration, the arc around the screen following it. The duration (1 to 120 s, default 30) is shown at
+  rest in large digits (small from 100 s) and set in the settings mode in place of the volume; it is saved (EEPROM 8184). Neither goes to
+  the journal; their settings mode has no pre-infusion, flow limit nor wait.
 - **Choosing one:** at rest (volume selected, no result shown, nothing running), **turning the encoder** goes from one profile to the
   next, on the **profile screen** (asked by the user 2026-12-06, variant B of the previews): the first turn fades the whole screen out
   with the backlight (`PROFILE_FADE_OUT_MS` 80 ms, faster than the steaming mode), draws "PROFILE" in orange, the short name of the

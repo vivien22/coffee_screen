@@ -150,3 +150,11 @@ ShotProfile makeManualProfile();
 // they are in their JSON, with the target volume of the menu. PROFILE_LIST of Profiles.h (generated: every JSON that is not "utility").
 uint8_t profileCount();
 const ShotProfile &profileAt(uint8_t index);   // an index out of range gives the AUTO profile
+
+// What a profile of the list aims at (asked by the user 2026-12-07): a VOLUME in the cup (the AUTO profile, the profiles of the JSON),
+// nothing (MANUAL: until a push) or a TIME (as MANUAL, with the duration of the settings). MANUAL and TIME run as a manual extraction.
+enum ProfileStyle : uint8_t { PROFILE_STYLE_VOLUME, PROFILE_STYLE_MANUAL, PROFILE_STYLE_TIME };
+ProfileStyle profileStyle(uint8_t index);
+
+ShotProfile makeTimeProfile(uint16_t seconds);   // the "Time" profile with its duration
+uint16_t profileTimeSeconds();                   // the duration of the JSON: the default of the setting

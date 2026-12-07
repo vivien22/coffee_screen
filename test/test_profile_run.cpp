@@ -17,9 +17,12 @@ static void pass(ExtractionController &e, uint32_t now, float bar, bool valid = 
 }
 
 int main() {
-  // ---- the list: the AUTO profile first, then Gagne; an index out of range gives the AUTO profile
+  // ---- the list: the AUTO profile first, then Gagne, Manual and Time; an index out of range gives the AUTO profile
   {
-    CHECK(profileCount() == 2);
+    CHECK(profileCount() == 4);
+    CHECK(profileStyle(0) == PROFILE_STYLE_VOLUME && profileStyle(1) == PROFILE_STYLE_VOLUME);
+    CHECK(profileStyle(2) == PROFILE_STYLE_MANUAL && strcmp(profileAt(2).shortName, "Manual") == 0);
+    CHECK(profileStyle(3) == PROFILE_STYLE_TIME && strcmp(profileAt(3).shortName, "Time") == 0 && profileTimeSeconds() == 30);
     CHECK(strcmp(profileAt(0).id, "current_auto") == 0 && !profileAt(0).usesPressure());
     const ShotProfile &gagne = profileAt(1);
     CHECK(strcmp(gagne.id, "gagne") == 0 && strcmp(gagne.shortName, "Gagne 1/3") == 0 && gagne.usesPressure());

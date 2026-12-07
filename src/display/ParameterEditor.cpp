@@ -8,8 +8,12 @@ void ParameterEditor::begin(const Settings &settings) {
   active_ = PARAMETER_VOLUME;
 }
 
-// CAL is only in the cycle after an extraction
+// CAL is only in the cycle after an extraction. The "Manual" and "Time" profiles have no pre-infusion, wait nor flow limit.
 bool ParameterEditor::available(ActiveParameter parameter) const {
+  if (style() != PROFILE_STYLE_VOLUME &&
+      (parameter == PARAMETER_PREINFUSION || parameter == PARAMETER_FLOW_LIMIT || parameter == PARAMETER_PREINFUSION_WAIT)) {
+    return false;
+  }
   return parameter != PARAMETER_CALIBRATION || calibrationAvailable_;
 }
 
@@ -22,15 +26,23 @@ ActiveParameter ParameterEditor::next() const {
 }
 
 bool ParameterEditor::adjust(int16_t delta, bool steaming) {
-  if (settings_.manual && active_ == PARAMETER_VOLUME) {
-    return false;   // MANUAL mode: the volume is not a target, the field shows 0
+  if (manualLike() && !timed() && active_ == PARAMETER_VOLUME) {
+    return false;   // MANUAL: the volume is not a target, the field shows 0
   }
 
   int16_t *value;
   int16_t maxValue;
   int16_t minValue = VALUE_MIN;
   switch (active_) {
-    case PARAMETER_VOLUME:           value = &settings_.volume;          maxValue = VOLUME_MAX;                    break;
+    case PARAMETER_VOLUME:
+      value = &settings_.volume;
+      maxValue = VOLUME_MAX;
+      if (timed()) {   // the main parameter of the "Time" profile is its duration
+        value = &settings_.timeSeconds;
+        minValue = TIME_MIN_SECONDS;
+        maxValue = TIME_MAX_SECONDS;
+      }
+      break;
     case PARAMETER_PREINFUSION:      value = &settings_.preinfusion;     maxValue = PREINFUSION_MAX_ML;            break;
     case PARAMETER_FLOW_LIMIT:       value = &settings_.flowLimit;       maxValue = FLOW_LIMIT_MAX_TENTHS;         break;
     case PARAMETER_PREINFUSION_WAIT: value = &settings_.preinfusionWait; maxValue = PREINFUSION_WAIT_MAX_SECONDS;  break;

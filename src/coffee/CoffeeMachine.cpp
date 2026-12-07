@@ -451,6 +451,8 @@ void CoffeeMachine::showExtraction(uint32_t now) {
       screen_.showWaterSent(extraction_.netVolumeMl(), extraction_.waitElapsedSeconds(now));   // the arc around the screen
     } else if (state == EXTRACTION_FLUSHING || state == EXTRACTION_WARMING) {
       screen_.showArcProgress(extraction_.onDemandProgress(now));
+    } else if (extraction_.timedProgress(now) >= 0.0f) {
+      screen_.showArcProgress(extraction_.timedProgress(now));   // "Time": the arc follows its duration
     }
     switch (extraction_.state()) {
       case EXTRACTION_FLUSHING:
@@ -909,14 +911,19 @@ void CoffeeMachine::startExtraction(uint32_t pressTime) {
   }
   extractionProfile_ = (uint8_t)settings.profile;
   extraction_.setStopDelaySeconds(store_.loadProfileStopDelay(extractionProfile_));
-  if (extractionProfile_ == 0) {
+  const ProfileStyle style = profileStyle(extractionProfile_);
+  if (style == PROFILE_STYLE_MANUAL) {
+    extraction_.startManual(pressTime, makeManualProfile());
+  } else if (style == PROFILE_STYLE_TIME) {
+    extraction_.startManual(pressTime, makeTimeProfile((uint16_t)settings.timeSeconds));
+  } else if (extractionProfile_ == 0) {
     extraction_.start(pressTime, settings.preinfusion, settings.preinfusionWait);
   } else {
     extraction_.startProfile(pressTime, profileAt(extractionProfile_));
   }
   screen_.showExtractionStarted();
-  // The journal gets this extraction when its values are final
-  if (extraction_.isActive()) {
+  // The journal gets this extraction when its values are final (not a manual one: "Manual" and "Time" profiles)
+  if (extraction_.isActive() && !extraction_.isManual()) {
     journal_.start(pressTime, (uint8_t)(int)(temperature_.celsius() - screen_.settings().tempOffset));
   } else {
     journal_.forget();

@@ -29,6 +29,8 @@ struct Settings {
   int16_t preinfusionTimeout;    // s, the timeout of the pre-infusion, in volume as in "Auto" (default: the profile's)
   int16_t scaleStopGain;         // tenths, how fast the stop delay of the scale is learned (SCALE_STOP_GAIN_TENTHS)
   int16_t flowStopGain;          // tenths, the same for the delay of the flow sensors (STOP_DELAY_GAIN_TENTHS)
+
+  int16_t timeSeconds;           // s, the duration of the "Time" profile (set on the machine, stored apart: TIME_SECONDS_ADDRESS)
 };
 
 // Where the settings of the phone are in the EEPROM: after the journal and its curves, in what was free (tools/journal_clear.cpp
@@ -49,6 +51,8 @@ static const int PROFILE_STOP_DELAY_ADDRESS = 8140;
 static const uint8_t PROFILE_STOP_DELAY_SLOTS = 8;   // profiles 1..8
 // The zero of the pressure transducer (its ratio of the 5 V at 0 bar) taken by the console line "c zero": a float, blank = the nominal
 static const int PRESSURE_ZERO_ADDRESS = 8180;
+// The duration of the "Time" profile (int16, seconds): blank or out of TIME_MIN_SECONDS..TIME_MAX_SECONDS = the one of its JSON
+static const int TIME_SECONDS_ADDRESS = 8184;
 
 class SettingsStore {
   public:

@@ -125,6 +125,12 @@ class ExtractionController {
     // Returns false (nothing changed) in any other state.
     bool switchToManual(uint32_t now);
 
+    // A manual extraction from the start (the "Manual" and "Time" profiles): the pump runs until a push, or until the duration of the
+    // phase of the profile when it has one
+    void startManual(uint32_t pressTime, const ShotProfile &profile);
+    // The part (0..1) of the duration of a manual extraction that has one; -1 otherwise (the arc around the screen)
+    float timedProgress(uint32_t now) const;
+
     // Normal end of the extraction, from PREINFUSION, PREINFUSION_WAIT or RUNNING: the pump is
     // switched off, then the valve closes, the final values are kept. State FINISHED. Ignored in any other state.
     void finish(uint32_t now);

@@ -11,6 +11,7 @@
 #pragma once
 #include <stdint.h>
 #include "../settings/Settings.h"
+#include "../coffee/ShotProfile.h"   // profileStyle()
 
 // Parameter selected on the screen (large digits), adjusted by the encoder.
 // A push in the settings mode selects the next one, in the order of this enum, then loops back to the volume.
@@ -62,8 +63,15 @@ class ParameterEditor {
     // The temperature being set: the steaming one in the steaming mode
     int16_t temperatureSetting(bool steaming) const { return steaming ? settings_.steamingTemperature : settings_.temperature; }
 
-    // The volume field when nothing is going on: the target volume (0 in MANUAL: no target)
-    uint16_t readyVolume() const { return settings_.manual ? 0 : settings_.volume; }
+    ProfileStyle style() const { return profileStyle((uint8_t)settings_.profile); }
+    // No target volume: the MANUAL mode of the long push, or the "Manual" or "Time" profile
+    bool manualLike() const { return settings_.manual || style() != PROFILE_STYLE_VOLUME; }
+    // The "Time" profile: where the volume is the main parameter of the others, its duration is (shown large, set by the encoder)
+    bool timed() const { return !settings_.manual && style() == PROFILE_STYLE_TIME; }
+
+    // The fields when nothing is going on: the target volume (0 without one) and the target duration (0 without one)
+    uint16_t readyVolume() const { return manualLike() ? 0 : settings_.volume; }
+    uint16_t readyDuration() const { return timed() ? settings_.timeSeconds : 0; }
     void setProfile(int16_t profile) { settings_.profile = profile; }   // the profile chosen at rest (ScreenController::selectProfile)
 
     // Calibration of the loss (see Config.h). offerCalibration(): an AUTO extraction that gave estimateMl is over, the CAL

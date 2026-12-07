@@ -107,6 +107,24 @@ ShotProfile makeManualProfile() {
   return PROFILE_MANUAL;
 }
 
+ShotProfile makeTimeProfile(uint16_t seconds) {
+  ShotProfile profile = PROFILE_TIME;
+  profile.phases[0].durationSeconds = seconds;
+  return profile;
+}
+
+uint16_t profileTimeSeconds() {
+  return PROFILE_TIME.phases[0].durationSeconds;
+}
+
+ProfileStyle profileStyle(uint8_t index) {
+  const ShotProfile *profile = &profileAt(index);
+  if (profile == &PROFILE_MANUAL) {
+    return PROFILE_STYLE_MANUAL;
+  }
+  return profile == &PROFILE_TIME ? PROFILE_STYLE_TIME : PROFILE_STYLE_VOLUME;
+}
+
 // The usual quadratic easing curves; fraction is the part of the time of the transition that went by
 float transitionProgress(uint8_t transition, float fraction) {
   if (transition == PROFILE_TRANSITION_INSTANT || fraction >= 1.0f) {

@@ -307,7 +307,8 @@ class ScreenController {
     Fade fade_[ROW_COUNT];
     RowLook lookOf(Row row, ActiveParameter active) const;
     void drawLook(Row row, const RowLook &look, uint8_t brightness, bool erase = true);
-    static Row rowOf(ActiveParameter parameter);   // the row (volume, duration, temperature) that shows a parameter
+    Row rowOf(ActiveParameter parameter) const;    // the row (volume, duration, temperature) that shows a parameter
+    TextSize durationSize(ActiveParameter active) const;
     uint8_t dirtyOf(Row row) const;
     uint8_t fadingRows() const;
     bool canAnimate() const;   // a row can fade now: no steaming screen, nothing going dark, the fades are not switched off

@@ -39,6 +39,9 @@
 #define LONG_PUSH_MS      800   // a push held this long (ms) is a long push (reported before the release):
                                 // MANUAL with the start button, warm up (select), settings mode (encoder)
 #define DOUBLE_PUSH_MS    350   // max delay (ms) from the release of a push to the next one for a double push
+// The duration of the "Time" profile (s), set in the settings mode; its default is the one of docs/profiles/time.json
+#define TIME_MIN_SECONDS         1
+#define TIME_MAX_SECONDS         120      // as DURATION_MAX; from 100 s the digits are small (three large ones do not fit)
 #define SETTINGS_MODE_TIMEOUT_MS 5000UL    // the settings mode is left after this long without any action (30 s before 2026-12-07)
 
 // ---------- Start / stop button ----------

@@ -44,6 +44,13 @@ static int16_t within(int value, int minimum, int maximum, int standard) {
   return (int16_t)((value >= minimum && value <= maximum) ? value : standard);
 }
 
+// The duration of the "Time" profile: the stored one, or the default
+static int16_t loadTimeSeconds() {
+  int16_t seconds;
+  EEPROM.get(TIME_SECONDS_ADDRESS, seconds);
+  return within(seconds, TIME_MIN_SECONDS, TIME_MAX_SECONDS, profileTimeSeconds());
+}
+
 static void loadRemote(Settings &settings) {
   uint8_t image[SETTINGS_REMOTE_SIZE];
   for (int i = 0; i < SETTINGS_REMOTE_SIZE; i++) {
@@ -74,6 +81,8 @@ Settings SettingsStore::load() const {
   Settings settings;
 
   loadRemote(settings);
+
+  settings.timeSeconds = loadTimeSeconds();
 
   if (EEPROM.read(ADDR_MAGIC) == SETTINGS_MAGIC) {
     // Saved values, clamped to their valid range
@@ -149,6 +158,11 @@ void SettingsStore::save(const Settings &settings) const {
   memcpy(image + ADDR_FLOW_LIMIT, &settings.flowLimit, sizeof(int16_t));
 
   flashWrite(0, image, SETTINGS_SIZE);
+
+  // Apart, and only when it changed (a blank place already gives the default)
+  if (settings.timeSeconds != loadTimeSeconds()) {
+    flashWrite(TIME_SECONDS_ADDRESS, &settings.timeSeconds, sizeof(int16_t));
+  }
 }
 
 void SettingsStore::saveRemote(const Settings &settings) const {

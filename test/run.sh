@@ -16,7 +16,7 @@ cp test/mock/FlowSimulator.h "$B/real/src/drivers/FlowSensor.h"
 status=0
 # src/coffee/Profiles.h is generated from docs/profiles/*.json: it must be up to date (skipped if python3 is not usable)
 if python3 -c "import sys" >/dev/null 2>&1; then
-  if python3 tools/profile_to_header.py docs/profiles/current_auto.json docs/profiles/manual.json docs/profiles/gagne.json | cmp -s - src/coffee/Profiles.h; then
+  if python3 tools/profile_to_header.py docs/profiles/current_auto.json docs/profiles/gagne.json docs/profiles/manual.json docs/profiles/time.json | cmp -s - src/coffee/Profiles.h; then
     echo "profiles: Profiles.h is up to date"
   else
     echo "FAIL: src/coffee/Profiles.h is not what tools/profile_to_header.py makes from docs/profiles (run it, see its header)"

@@ -220,6 +220,40 @@ int main() {
     (void)rest;
   }
 
+  // ---- the "Time" profile: the duration is the main parameter, large up to 99 s and small from 100 s: the incremental drawing
+  // equals a fresh one
+  {
+    Settings timed = settings();
+    timed.profile = 3;
+    timed.timeSeconds = 30;
+    const int turns[] = {-25, 4, 1, 85, 5, -21, -90};
+    int total = timed.timeSeconds;
+    ScreenController sc;
+    sc.begin(timed);
+    sc.finishWelcome();
+    sc.showLiveTemperature(t, 92.4);
+    sc.showHeaterState(true);
+    run(sc, 1);
+    settle(sc);
+    for (int turn : turns) {
+      sc.adjustActiveParameter(turn);
+      total = constrain(total + turn, TIME_MIN_SECONDS, TIME_MAX_SECONDS);
+      settle(sc);
+      const Picture incremental = snapshot();
+      Settings now = timed;
+      now.timeSeconds = (int16_t)total;
+      ScreenController ref;
+      ref.begin(now);
+      ref.finishWelcome();
+      ref.showLiveTemperature(t, 92.4);
+      ref.showHeaterState(true);
+      settle(ref);
+      const int diff = differences(incremental, snapshot());
+      if (diff) printf("time %d s: %d pixels differ\n", total, diff);
+      CHECK(diff == 0);
+    }
+  }
+
   // ---- the profile screen (not the compact top, the same property): turns at any moment, in the middle of the fades of the name; once
   // settled the picture is what a fresh profile screen of the last profile gives (backlight fades are off in this test: drawn at once)
   for (int round = 0; round < 60; round++) {
