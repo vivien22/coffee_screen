@@ -31,9 +31,9 @@ static void hook(uint8_t pin, int value) {
 }
 
 static Settings settings() {
-  Settings s;
+  Settings s = {};
   s.temperature = 93; s.volume = 40; s.preinfusion = 10; s.preinfusionWait = 5; s.flush = 5; s.flowLimit = 0;
-  s.loss = DEFAULT_LOSS_ML; s.manual = false; s.steamingTemperature = 135;
+  s.loss = DEFAULT_LOSS_ML; s.steamingTemperature = 135;
   return s;
 }
 

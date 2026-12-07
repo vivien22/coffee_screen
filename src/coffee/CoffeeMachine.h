@@ -44,8 +44,7 @@ class CoffeeMachine {
     // User actions
     void pollEncoder();        // the turns of the encoder and its long push
     void pollSelectButton();   // the select button: flush, warm up, next setting (see the .cpp)
-    void pollStartButton();    // the start / stop button (START_BUTTON): acts on the push, and on the long push
-    void switchToManual(uint32_t now);   // the long push of the start button: the AUTO extraction becomes a MANUAL one
+    void pollStartButton();    // the start / stop button: acts on the push
     void handleStartButton();  // extraction running: handleExtractionPush(); nothing running: keep the settings, volume, start
     void startExtraction(uint32_t pressTime);   // keep the settings and start the AUTO extraction
     void handlePush(PushEvent pushEvent);   // short (flush / next parameter), double or long (warm up)
@@ -129,10 +128,6 @@ class CoffeeMachine {
     uint32_t calibrationTurnedAt_ = 0;   // the last turn of that setting (CALIBRATION_TIMEOUT_MS)
     bool resultShown_ = false;        // the values of an extraction are still on the screen
     bool resultBeforeFlush_ = false;  // they were when the flush started: they come back at its end
-#ifdef START_BUTTON
     StartButton startButton_{PIN_START_BUTTON};
-    bool longPushPending_ = false;    // this push started an AUTO extraction: held LONG_PUSH_MS, it becomes a MANUAL one
-    bool autoAfterManual_ = false;    // the running MANUAL extraction came from a long push: AUTO is selected again at its end
-#endif
     uint32_t resultShownUntil_ = 0;   // end of that display (EXTRACTION_RESULT_DISPLAY_MS after the end)
 };

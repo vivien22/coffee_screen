@@ -13,7 +13,7 @@ uint16_t frameBuffer[240 * 240];
 static unsigned long &now_ = stubNow;
 
 static Settings settings(uint8_t preinfusion, uint8_t wait) {
-  Settings s;
+  Settings s = {};
   s.temperature = 93;
   s.volume = 40;
   s.preinfusion = preinfusion;
@@ -22,7 +22,6 @@ static Settings settings(uint8_t preinfusion, uint8_t wait) {
   s.warm = 60;
   s.flowLimit = 0;
   s.loss = 50.0f;
-  s.manual = false;
   return s;
 }
 

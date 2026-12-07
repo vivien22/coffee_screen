@@ -101,7 +101,6 @@ Settings SettingsStore::load() const {
     if (settings.warm < WARM_MIN_ML || settings.warm > WARM_MAX_ML) {
       settings.warm = DEFAULT_WARM_ML;
     }
-    settings.manual = false;
     settings.profile = EEPROM.read(ADDR_PROFILE);
     if (settings.profile >= profileCount()) {
       settings.profile = 0;   // a profile that is not in this firmware: the AUTO one
@@ -127,7 +126,6 @@ Settings SettingsStore::load() const {
     settings.preinfusionWait = profileWaitSeconds();
     settings.flush = DEFAULT_FLUSH_SECONDS;
     settings.warm = DEFAULT_WARM_ML;
-    settings.manual = false;
     settings.loss = DEFAULT_LOSS_ML;
     settings.flowLimit = DEFAULT_FLOW_LIMIT_TENTHS;
     settings.profile = 0;

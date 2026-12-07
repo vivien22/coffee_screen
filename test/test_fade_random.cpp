@@ -17,7 +17,7 @@ static Picture snapshot() {
 }
 
 static Settings settings() {
-  Settings s;
+  Settings s = {};
   s.temperature = 93;
   s.volume = 40;
   s.preinfusion = 10;
@@ -25,7 +25,6 @@ static Settings settings() {
   s.flush = 5;
   s.flowLimit = 0;
   s.loss = DEFAULT_LOSS_ML;
-  s.manual = false;
   return s;
 }
 
@@ -63,16 +62,13 @@ static void settleTemperature(ScreenController &sc) {
 
 // The phases of an extraction as the machine shows them: PRE, WAIT, the main extraction, FLUSH waiting for the push or counting down, the
 // result over (ready). Their tags appear and disappear with a fade.
-enum Op { PUSH, MODE, UP, PRE, WAIT, MAIN, FLUSH_WAIT, FLUSHING, READY };
+enum Op { PUSH, UP, PRE, WAIT, MAIN, FLUSH_WAIT, FLUSHING, READY };
 static int opNumber = 0;
 static uint16_t flushMl = 0, flushLeft = 0;
 
 static void apply(ScreenController &sc, Op op) {
   if (op == PUSH) {
     sc.selectNextParameter();
-  } else if (op == MODE) {
-    sc.toggleMode();
-    sc.showReady();   // what CoffeeMachine does just after
   } else if (op == UP) {
     sc.adjustActiveParameter(1);
   } else {
@@ -110,7 +106,7 @@ int main() {
     std::vector<uint32_t> gaps;
     for (int i = 0; i < count; i++) {
       const uint32_t r = random(100);
-      ops.push_back(r < 40 ? PUSH : (r < 50 ? MODE : (r < 55 ? UP : (r < 65 ? PRE : (r < 72 ? WAIT : (r < 79 ? MAIN : (r < 86 ? FLUSH_WAIT : (r < 93 ? FLUSHING : READY))))))));
+      ops.push_back(r < 50 ? PUSH : (r < 55 ? UP : (r < 65 ? PRE : (r < 72 ? WAIT : (r < 79 ? MAIN : (r < 86 ? FLUSH_WAIT : (r < 93 ? FLUSHING : READY)))))));
       const uint32_t g = random(100);
       gaps.push_back(g < 30 ? 0 : (g < 60 ? random(120) : random(1500)));
     }

@@ -276,9 +276,11 @@ CJMCU-111 encoder, MAX31865 + PT100, PID heater, pump and 3-way valve relays, tw
   MAX31865 everything works (details in `docs/DOCUMENTATION.md`, Hardware). Do not look for a firmware cause for a relay that does not
   switch on. Two firmware ideas were tried and rejected: a "no pump under 70 degrees" safety (the user did not ask for it) and releasing
   the heater relay 500 ms at the pump start (made it worse). The pump never depends on the temperature (test `coldBoiler`).
-- The start / stop button (A0 to GND, `START_BUTTON`): nothing running = keep (save) what was being set, select the volume again, start an
-  extraction (CAL: validated first); running = the short push of the encoder (end, start / stop the flush, stop MANUAL); no-water error
-  = nothing; standby = wake only. Asked by the user 2026-11-19. The long push of the encoder entered / left the steaming mode until 2026-12-04 (now the steam switch, see below); the old actions of the long push (AUTO <-> MANUAL, clear the no-water error) are on the short push (`handleShortPush()`); only the button starts / ends / flushes / stops. Double push unchanged. Since 2026-12-03 (asked by the user) the short push of the encoder does nothing: MANUAL is only reached by the long push of the start button (never saved; the MANUAL time setting was removed), and the start button clears the no-water error.
+- The start / stop button (A0 to GND, `PIN_START_BUTTON`; the `START_BUTTON` option was removed 2026-12-07): nothing running = keep (save)
+  what was being set, select the volume again, start the extraction of the profile; something running = end it; no-water error = clear it;
+  standby = wake only. A push held longer does nothing more: the long push that turned an AUTO extraction into MANUAL was removed
+  2026-12-07 (asked by the user), manual extractions are the "Manual" and "Time" profiles. Where older notes below say otherwise, this one
+  wins.
 - The pump stops BEFORE the target volume: the volume is checked on every pass with the pulses not yet converted, and
   `volume + stopDelay x flow >= target` stops it (the water of the stop, 2-3 ml at 5 ml/s, fills the rest). `stopDelay` (seconds)
   is learned after every extraction that ends in the main phase (STOP_SETTLE_MS later: water that came / flow at the stop,

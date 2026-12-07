@@ -137,17 +137,15 @@ static void temperatureError(){
   sc.showLiveTemperature(5000,90.0); calls.clear(); sc.update(5000); CHECK(!has("temperr(0,0,0,0)") && !calls.empty());
   printf("temperature error: ok\n");
 }
-// MANUAL mode: a long push switches the mode (saved), a push starts the pump, the next one stops it
-// MANUAL: only by the long push of the start button, the next push stops the pump (see startButton())
+// The "Manual" profile: the push starts the pump, the next one stops it, the volume is In - Out
 static void manualMode(){
-  memset(EEPROM.mem,0xFF,64); SettingsStore st; st.load(); SAVE(st,preinfusion,0);
+  memset(EEPROM.mem,0xFF,64); SettingsStore st; st.load(); SAVE(st,preinfusion,0); SAVE(st,profile,2);
   CoffeeMachine m; t=1000; m.begin(); calls.clear();
-  CHECK(!m.screen_.settings().manual);
-  m.handlePush(PUSH_SHORT); CHECK(!m.screen_.settings().manual && m.extraction_.isFlush());   // the short push does not switch the mode: it flushes
+  m.handlePush(PUSH_SHORT); CHECK(m.extraction_.isFlush());   // the short push of the select button flushes
   m.handlePush(PUSH_SHORT); CHECK(!m.extraction_.isActive() && !PUMPON);   // and stops it
   t+=100; m.update();
-  m.handleStartButton(); m.switchToManual(t);
-  CHECK(m.extraction_.state()==EXTRACTION_MANUAL && PUMPON && pins[PIN_VALVE_RELAY]==1 && m.screen_.settings().manual);
+  m.handleStartButton();
+  CHECK(m.extraction_.state()==EXTRACTION_MANUAL && PUMPON && pins[PIN_VALVE_RELAY]==1);
   m.selectNextParameter(); CHECK(m.extraction_.state()==EXTRACTION_MANUAL);
   CHECK(!m.screen_.adjustActiveParameter(5) && m.screen_.settings().volume==profileVolumeMl());   // the volume is not a setting here
   const unsigned long tStart=t;
@@ -156,8 +154,8 @@ static void manualMode(){
   uint16_t vol=m.extraction_.volumeMl(); CHECK(vol>=20 && vol<=22 && m.extraction_.durationSeconds()>=7);
   m.handleStartButton();                                   // stop
   CHECK(m.extraction_.state()==EXTRACTION_FINISHED && !PUMPON && pins[PIN_VALVE_RELAY]==0);
-  t+=100; m.update(); CHECK(!m.screen_.settings().manual);   // AUTO again
-  m.handleStartButton(); CHECK(m.extraction_.state()==EXTRACTION_RUNNING);
+  t+=100; m.update();
+  m.handleStartButton(); CHECK(m.extraction_.state()==EXTRACTION_MANUAL);   // the profile stays
   printf("manual mode: ok\n");
 }
 // Automatic saving: at a double push and at the start of an extraction (the volume),
@@ -249,10 +247,11 @@ static void calibration(){
   CHECK(m.extraction_.state()==EXTRACTION_FINISHED && !m.extraction_.calibratable());
   gotoParam(m,PARAMETER_FLUSH); for(int i=0;i<2;i++) m.selectNextParameter(); CHECK(m.screen_.activeParameter()!=PARAMETER_CALIBRATION);
   // MANUAL extraction: not offered
-  m.handleStartButton(); m.switchToManual(t); for(int i=0;i<60;i++){ t+=100; m.flow_.in=m.flow_.in+0.3f; m.update(); }
+  m.screen_.editor_.setProfile(2); m.handleStartButton(); for(int i=0;i<60;i++){ t+=100; m.flow_.in=m.flow_.in+0.3f; m.update(); }
   m.handleStartButton(); t+=100; m.update(); CHECK(!m.extraction_.calibratable() && !m.screen_.editor_.calibrationAvailable_);
+  m.screen_.editor_.setProfile(0);
   // the clamp and the validity of the EEPROM value
-  { ScreenController sc; Settings in={93,40,10,5,5,50.0f,false}; sc.begin(in); sc.offerCalibration(40); sc.selectNextParameter();
+  { ScreenController sc; Settings in={93,40,10,5,5,50.0f}; sc.begin(in); sc.offerCalibration(40); sc.selectNextParameter();
     for(int i=0;i<8 && sc.activeParameter()!=PARAMETER_CALIBRATION;i++) sc.selectNextParameter();
     sc.adjustActiveParameter(-40);   // 0 g in the cup: measured loss = net, 100 -> clamp
     CHECK(sc.applyCalibration(300.0f)==LOSS_MAX_ML); }
@@ -387,7 +386,7 @@ static void startup(){
   CHECK(welcomeEnd-welcomeAt==WELCOME_MS);                           // shown WELCOME_MS, the 100 ms of the probe included
   printf("start-up: ok\n");
 }
-// The start / stop button (START_BUTTON): starts and stops the extraction only
+// The start / stop button: starts and stops the extraction only
 static void pushButton(CoffeeMachine&m){ pins[PIN_START_BUTTON]=0; for(int i=0;i<5;i++){ t+=20; m.update(); } }      // pushed (the pin goes low)
 static void releaseButton(CoffeeMachine&m){ pins[PIN_START_BUTTON]=1; for(int i=0;i<5;i++){ t+=20; m.update(); } }
 static void selectFor(CoffeeMachine&m,int level,int ms){ pins[PIN_SELECT_BUTTON]=level; for(int i=0;i<ms/20;i++){ t+=20; m.update(); } }
@@ -522,31 +521,10 @@ static void startButton(){
   CHECK(SettingsStore().load().preinfusion==3);
   releaseButton(m); pushButton(m); releaseButton(m);
 
-  // The long push in AUTO: the extraction starts at the push (AUTO), and at LONG_PUSH_MS, the button still held, it becomes a MANUAL one:
-  // the pump never stops, the letter is M, the next push stops it, then AUTO is selected again. Not in the journal, the mode never saved.
-  {
-    Journal jl; JournalEntry je; const bool had=jl.read(0,je); const uint8_t lastSeq=had?je.sequence:0;
-    pins[PIN_START_BUTTON]=0;
-    bool pumpAlways=true;
-    unsigned long held=0;
-    while(held<LONG_PUSH_MS-100){ t+=20; held+=20; m.flow_.in=m.flow_.in+0.1f; m.update(); if(held>=100) pumpAlways=pumpAlways&&PUMPON; }
-    CHECK(m.extraction_.isActive() && !m.extraction_.isManual() && !m.screen_.settings().manual);   // still AUTO before the long push
-    while(held<LONG_PUSH_MS+200){ t+=20; held+=20; m.flow_.in=m.flow_.in+0.1f; m.update(); pumpAlways=pumpAlways&&PUMPON; }
-    CHECK(m.extraction_.state()==EXTRACTION_MANUAL && m.extraction_.isManual() && m.screen_.settings().manual);   // MANUAL, button still held
-    CHECK(pumpAlways);
-    pins[PIN_START_BUTTON]=1; for(int i=0;i<20;i++){ t+=20; m.flow_.in=m.flow_.in+0.1f; m.update(); }
-    CHECK(m.extraction_.state()==EXTRACTION_MANUAL && PUMPON);                // the release does nothing
-    pushButton(m); CHECK(m.extraction_.state()==EXTRACTION_FINISHED && !PUMPON);   // the next push stops it
-    releaseButton(m);
-    CHECK(!m.screen_.settings().manual);                                       // AUTO again
-    for(int i=0;i<200;i++){ t+=20; m.update(); }                               // the settings would be saved by now
-    CHECK(!SettingsStore().load().manual);                                     // MANUAL was never saved
-    CHECK(jl.read(0,je)==had && (!had || je.sequence==lastSeq));               // not in the journal
-  }
-  // a short push in AUTO stays AUTO (held less than LONG_PUSH_MS)
-  pushButton(m); CHECK(m.extraction_.isActive() && !m.extraction_.isManual());
-  releaseButton(m); for(int i=0;i<(int)(LONG_PUSH_MS/20)+10;i++){ t+=20; m.flow_.in=m.flow_.in+0.1f; m.update(); }
-  CHECK(!m.extraction_.isManual() && !m.screen_.settings().manual);
+  // a push held long does nothing more than a short one: the extraction goes on, the release too, the next push ends it
+  pushButton(m); for(int i=0;i<(int)(LONG_PUSH_MS/20)+10;i++){ t+=20; m.flow_.in=m.flow_.in+0.1f; m.update(); }
+  CHECK(m.extraction_.state()==EXTRACTION_RUNNING && PUMPON);
+  releaseButton(m); CHECK(m.extraction_.state()==EXTRACTION_RUNNING);
   pushButton(m); releaseButton(m);   // end
   CHECK(!m.extraction_.isActive());
   // the weight that was being entered for CAL is validated (the loss is corrected), then the extraction starts
@@ -561,7 +539,7 @@ static void startButton(){
     CHECK(c.screen_.activeParameter()==PARAMETER_VOLUME && c.extraction_.isActive() && !c.screen_.editor_.calibrationAvailable_);
     releaseButton(c); }
 
-  // no water in an AUTO extraction: the button makes it go on (a long push does not turn it into a MANUAL one)
+  // no water in an AUTO extraction: the button makes it go on
   { memset(EEPROM.mem,0xFF,64); SettingsStore s3; s3.load();
     CoffeeMachine w; t=1000; w.begin(); pins[PIN_START_BUTTON]=1; for(int i=0;i<5;i++){ t+=20; w.update(); }
     pushButton(w); CHECK(w.extraction_.isActive());                   // no water counted by the (mock) flow sensor
@@ -569,13 +547,11 @@ static void startButton(){
     for(int i=0;i<80;i++){ t+=100; w.update(); }
     CHECK(w.extraction_.hasNoWaterError() && w.extraction_.paused() && !PUMPON);
     pushButton(w); CHECK(!w.extraction_.hasNoWaterError() && PUMPON && w.extraction_.isActive());
-    for(int i=0;i<(int)(LONG_PUSH_MS/20)+5;i++){ t+=20; w.flow_.in+=0.06f; w.update(); }
-    CHECK(!w.extraction_.isManual());
     releaseButton(w); }
   // MANUAL: no water still stops it; the button clears the error and starts nothing
-  { memset(EEPROM.mem,0xFF,64); SettingsStore s3; s3.load();
+  { memset(EEPROM.mem,0xFF,64); SettingsStore s3; s3.load(); SAVE(s3,profile,2);
     CoffeeMachine w; t=1000; w.begin(); pins[PIN_START_BUTTON]=1; for(int i=0;i<5;i++){ t+=20; w.update(); }
-    w.handleStartButton(); w.switchToManual(t); CHECK(w.extraction_.isManual());
+    w.handleStartButton(); CHECK(w.extraction_.isManual());
     for(int i=0;i<80;i++){ t+=100; w.update(); }
     CHECK(w.extraction_.hasNoWaterError() && !w.extraction_.paused() && !w.extraction_.isActive() && !PUMPON);
     pushButton(w); CHECK(!w.extraction_.hasNoWaterError() && !PUMPON && !w.extraction_.isActive());
@@ -679,7 +655,7 @@ static void steaming(){
   // no extraction: the start button does nothing (held or not), the pushes of the encoder neither, the pump and the valve stay off
   pushButton(m); CHECK(!m.extraction_.isActive() && !PUMPON && pins[PIN_VALVE_RELAY]==0); releaseButton(m);
   m.handlePush(PUSH_SHORT); m.handlePush(PUSH_DOUBLE); t+=100; m.update();
-  CHECK(!m.screen_.settings().manual && m.screen_.activeParameter()==PARAMETER_TEMPERATURE && !m.extraction_.isActive());
+  CHECK(m.screen_.activeParameter()==PARAMETER_TEMPERATURE && !m.extraction_.isActive());
   // the flow is not read: water that "flows" starts nothing, and no volume is drawn
   calls.clear(); for(int i=0;i<20;i++){ t+=100; m.flow_.in=m.flow_.in+0.5f; m.update(); }
   CHECK(!m.extraction_.isActive() && !has("vol(0,1,0,1)") && !PUMPON);
@@ -871,11 +847,11 @@ static void journal(){
   m.handleStartButton(); for(int i=0;i<40;i++){ t+=100; m.update(); }
   CHECK(j.read(0,e) && e.reason==END_USER && e.phase==EXTRACTION_RUNNING && e.sequence==2 && e.duration<=8);   // the pause is not in it
   // 4. MANUAL: not in the journal (only the AUTO extractions are kept)
-  m.handleStartButton(); m.switchToManual(t); t0=t;
+  m.screen_.editor_.setProfile(2); m.handleStartButton(); t0=t;
   for(int i=0;i<30;i++){ t+=100; m.flow_.in=(t-t0)*0.003f; m.flow_.out=(t-t0)*0.001f; m.update(); }
   m.handleStartButton(); for(int i=0;i<60;i++){ t+=100; m.update(); }
   CHECK(j.read(0,e) && e.reason==END_USER && e.sequence==2 && !j.read(3,e));
-  CHECK(!m.screen_.settings().manual);                                 // AUTO again
+  m.screen_.editor_.setProfile(0);
   // 5. the maximum duration: the water trickles, the target is never reached
   m.handleStartButton(); t0=t;
   for(int i=0;i<1400 && m.extraction_.state()!=EXTRACTION_ERROR;i++){ t+=100; m.flow_.in=m.flow_.in+0.05f; m.update(); }

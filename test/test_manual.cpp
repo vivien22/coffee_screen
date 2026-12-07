@@ -6,8 +6,7 @@
 #include "TestSupport.h"
 #define PUMP pins[4]
 #define VALVE pins[16]
-// MANUAL is reached from an AUTO extraction (the long push of the start button); refused if none can start
-static void manual(ExtractionController &e, unsigned long at){ e.start(at,0,0); e.switchToManual(at); }
+static void manual(ExtractionController &e, unsigned long at){ e.startManual(at, makeManualProfile()); }
 int main(){
   { FlowSensor f; ExtractionController e(4,16,f); e.begin(); t=1000; manual(e,1000);
     CHECK(e.state()==EXTRACTION_MANUAL && e.isActive() && PUMP==1 && VALVE==1);
@@ -35,8 +34,6 @@ int main(){
   { FlowSensor f; ExtractionController e(4,16,f); e.begin(); t=0; manual(e,0);
     for(t=0;t<(DURATION_MAX+2)*1000UL;t+=1000){ f.in=t*0.003f; e.update(t,40); if(!e.isActive()) break; }
     CHECK(e.state()==EXTRACTION_ERROR && PUMP==0); }
-  // switching twice does nothing
-  { FlowSensor f; ExtractionController e(4,16,f); e.begin(); t=0; manual(e,0); CHECK(!e.switchToManual(t) && e.state()==EXTRACTION_MANUAL); }
   // no time limit
   { FlowSensor f; ExtractionController e(4,16,f); e.begin(); t=0; manual(e,0);
     for(t=250;t<=20000;t+=250){ f.in+=1; e.update(t,5); } CHECK(e.state()==EXTRACTION_MANUAL && e.phaseSecondsLeft()==0); }

@@ -61,9 +61,7 @@ void CoffeeMachine::begin() {
   screen_.finishWelcome();   // the rest of the time of the picture, then the icons are drawn in the dark
   encoder_.begin();
   selectButton_.begin();
-#ifdef START_BUTTON
   startButton_.begin();   // a button that is held at power-up does nothing
-#endif
   steamSwitch_.begin();   // a switch that is closed at power-up does nothing
   lastActivityAt_ = millis();
   screen_.update(millis());
@@ -501,14 +499,6 @@ void CoffeeMachine::showExtraction(uint32_t now) {
     lastState_ = extraction_.state();
   }
 
-  // A MANUAL extraction that came from a long push of the start button: AUTO is selected again at its end (the values stay shown)
-  if (justStopped && autoAfterManual_) {
-    autoAfterManual_ = false;
-    if (screen_.settings().manual) {
-      screen_.toggleMode();
-    }
-  }
-
   // An extraction that ended: its values stay EXTRACTION_RESULT_DISPLAY_MS, then the target volume and 0 s
   // are shown. A new extraction cancels it.
   if (justStopped && !warmJustEnded && (!flushJustEnded || resultBeforeFlush_)) {
@@ -812,8 +802,7 @@ void CoffeeMachine::wakeUp() {
 // short name is shown a moment; the target volume is set in the settings mode only.
 void CoffeeMachine::adjustActiveParameter(int16_t delta) {
   if (!settingsMode_ && !resultShown_ && !directCalibration_ && !extraction_.isActive() && !extraction_.hasNoWaterError() &&
-      !extraction_.settlePending() && !steaming_ && !cooldown_.active() && screen_.activeParameter() == PARAMETER_VOLUME &&
-      !screen_.settings().manual) {
+      !extraction_.settlePending() && !steaming_ && !cooldown_.active() && screen_.activeParameter() == PARAMETER_VOLUME) {
     if (screen_.selectProfile(delta)) {
       saveSettings();   // written a moment after the last turn
     }
@@ -933,38 +922,17 @@ void CoffeeMachine::startExtraction(uint32_t pressTime) {
 // The start / stop button (see StartButton.h), read on every pass: the action is taken at the push (not at the release). Like any
 // action it wakes the machine up, and that first action is not handled.
 void CoffeeMachine::pollStartButton() {
-#ifdef START_BUTTON
   const uint32_t now = millis();
-  const ButtonEvent event = startButton_.update(now);
-  if (event == BUTTON_PUSH) {
-    longPushPending_ = false;
-    lastActivityAt_ = now;
-    screen_.leaveProfileScreen();   // any action but a turn at rest brings the usual screen back
-    if (standby_) {
-      wakeUp();
-    } else if (!steaming_) {   // the steaming mode has no extraction
-      const bool wasRunning = extraction_.isActive();
-      handleStartButton();
-      // A push that started an AUTO extraction: held LONG_PUSH_MS, it becomes a MANUAL one (below)
-      longPushPending_ = !wasRunning && extraction_.isActive() && !extraction_.isManual();
-    }
-  } else if (event == BUTTON_LONG && longPushPending_) {
-    // The long push: the button is still held, the extraction it started becomes a MANUAL one at once (no wait for the release)
-    longPushPending_ = false;
-    switchToManual(now);
+  if (startButton_.update(now) != BUTTON_PUSH) {
+    return;   // a push held longer does nothing more
   }
-#endif
-}
-
-// The AUTO extraction started by this push becomes a MANUAL one. The mode is shown (letter M) but not saved: AUTO comes back at the end
-// of this extraction. It is not an AUTO extraction any more: it does not go to the journal.
-void CoffeeMachine::switchToManual(uint32_t now) {
-  if (!extraction_.switchToManual(now)) {
-    return;
+  lastActivityAt_ = now;
+  screen_.leaveProfileScreen();   // any action but a turn at rest brings the usual screen back
+  if (standby_) {
+    wakeUp();
+  } else if (!steaming_) {   // the steaming mode has no extraction
+    handleStartButton();
   }
-  journal_.forget();
-  autoAfterManual_ = true;
-  screen_.toggleMode();
 }
 
 // The push of the start / stop button:

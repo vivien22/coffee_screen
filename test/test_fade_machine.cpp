@@ -18,7 +18,7 @@ static Picture snapshot() {
 }
 
 static Settings settings() {
-  Settings s;
+  Settings s = {};
   s.temperature = 93;
   s.volume = 40;
   s.preinfusion = 10;
@@ -26,7 +26,6 @@ static Settings settings() {
   s.flush = 5;
   s.flowLimit = 0;
   s.loss = DEFAULT_LOSS_ML;
-  s.manual = false;
   return s;
 }
 
@@ -59,7 +58,7 @@ static void run(ScreenController &sc, uint32_t ms) {
 }
 
 // PRE and WAIT: a phase of the pre-infusion starts (its tag appears, the previous one goes), READY: the result is over, the target volume and 0 s come back
-enum Op { PUSH, MODE, UP, EXTRACT, PRE, WAIT, READY };
+enum Op { PUSH, UP, EXTRACT, PRE, WAIT, READY };
 
 // An extraction ends: the result stays, and the flush starts (what the machine does through showExtractionProgress / showFlush)
 static void apply(ScreenController &sc, Op op) {
@@ -84,12 +83,6 @@ static void apply(ScreenController &sc, Op op) {
       sc.showExtractionProgress(resultMl, 27);
     }
     sc.selectNextParameter();
-  } else if (op == MODE) {
-    if (flushing) {
-      return;                 // not while an extraction is going on
-    }
-    sc.toggleMode();
-    sc.showReady();
   } else {
     sc.adjustActiveParameter(1);
   }
@@ -113,7 +106,7 @@ int main() {
     gaps.push_back(random(3) == 0 ? random(300) : 600 + random(4000));
     for (int i = 1; i < count; i++) {
       const uint32_t r = random(100);
-      ops.push_back(r < 45 ? PUSH : (r < 53 ? MODE : (r < 60 ? UP : (r < 70 ? PRE : (r < 80 ? WAIT : (r < 90 ? READY : EXTRACT))))));
+      ops.push_back(r < 53 ? PUSH : (r < 60 ? UP : (r < 70 ? PRE : (r < 80 ? WAIT : (r < 90 ? READY : EXTRACT)))));
       const uint32_t g = random(100);
       gaps.push_back(g < 30 ? 0 : (g < 60 ? random(120) : random(1500)));
     }

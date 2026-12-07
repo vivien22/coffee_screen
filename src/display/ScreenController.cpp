@@ -318,17 +318,6 @@ void ScreenController::showNoWater(bool error) {
 // ------------------------------------------------------------
 // User actions
 
-// AUTO <-> MANUAL (the long push of the start button): the volume is selected again.
-void ScreenController::toggleMode() {
-  const bool animate = canAnimate();   // the rows whose content changes fade, as at a change of parameter (see FADE_OUT_MS in Config.h)
-  finishFades();   // a row that was fading shows its final look: the next change starts from it
-  editor_.toggleMode();
-  if (settings().manual) {
-    arcTarget_ = 0;   // MANUAL has no target: the ring of an AUTO extraction that becomes a MANUAL one goes
-  }
-  activate(PARAMETER_VOLUME, animate, animate);   // the selected parameter may not exist in the new mode
-}
-
 void ScreenController::applySettings(const Settings &settings) {
   selectVolume();
   editor_.replace(settings);

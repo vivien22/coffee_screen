@@ -16,7 +16,7 @@
 #define PIN_PUMP_RELAY    4
 #define PIN_VALVE_RELAY   A3
 #define PIN_MAX31865_CS   6
-#define PIN_START_BUTTON  A0    // the start / stop button of the extraction (see START_BUTTON below)
+#define PIN_START_BUTTON  A0    // the start / stop button of the extraction (see "Start / stop button" below)
 // The select button (momentary, to GND, internal pull-up): push = flush (at once), held LONG_PUSH_MS or double push = warm up the
 // cup (a push stops either). Settings mode: a long push of the encoder enters and leaves it (SETTINGS_MODE_TIMEOUT_MS too), the
 // select button then selects the next parameter. Polled: no interrupt.
@@ -37,7 +37,7 @@
 // ---------- CJMCU-111 rotary encoder ----------
 #define ENCODER_STEP      1     // value change per detent
 #define LONG_PUSH_MS      800   // a push held this long (ms) is a long push (reported before the release):
-                                // MANUAL with the start button, warm up (select), settings mode (encoder)
+                                // warm up (select), settings mode (encoder)
 #define DOUBLE_PUSH_MS    350   // max delay (ms) from the release of a push to the next one for a double push
 // The duration of the "Time" profile (s), set in the settings mode; its default is the one of docs/profiles/time.json
 #define TIME_MIN_SECONDS         1
@@ -45,13 +45,10 @@
 #define SETTINGS_MODE_TIMEOUT_MS 5000UL    // the settings mode is left after this long without any action (30 s before 2026-12-07)
 
 // ---------- Start / stop button ----------
-// START_BUTTON: a push button between PIN_START_BUTTON and GND (the internal pull-up is used: no resistor) that only starts and
-// stops the extraction. Nothing running: whatever was being set is kept (saved), the volume is selected again and an extraction
-// starts. During an extraction: it ends it (then it starts and stops the flush, or stops MANUAL).
-// A push held LONG_PUSH_MS in AUTO mode turns the extraction it started into a MANUAL one at that moment (the pump keeps running, the
-// button is still held); AUTO is selected again at the end of that extraction (the mode is not saved). It is the only way to MANUAL.
-// After a no-water error a push clears the error (nothing is started); in standby the first push only wakes the machine. Comment it out if there is no button.
-#define START_BUTTON
+// A push button between PIN_START_BUTTON and GND (the internal pull-up is used: no resistor) that only starts and stops the
+// extraction. Nothing running: whatever was being set is kept (saved), the volume is selected again and an extraction starts.
+// During an extraction: it ends it (it also stops the flush or the warm up). A push held longer does nothing more.
+// After a no-water error a push clears the error (nothing is started); in standby the first push only wakes the machine.
 #define START_BUTTON_DEBOUNCE_MS  30UL   // the level has to stay this long (ms) to count
 
 // ---------- Parameters (limits and defaults of the settings) ----------
@@ -132,8 +129,8 @@
 #define WARM_MAX_ML                       100
 #define DEFAULT_WARM_ML                   60
 
-// Mode: AUTO (volume, pre-infusion, flush), always selected at rest. MANUAL (the pump runs between two pushes) is only reached by the
-// long push of the start button, for one extraction.
+// The profile chosen at rest says how an extraction runs: up to a target volume (pre-infusion included), or manual (the
+// "Manual" and "Time" profiles).
 //
 // The settings are saved in EEPROM by the machine, never by the user, and only at these moments (and
 // only the bytes that changed are written, so the EEPROM wears only when a value really changes):
@@ -399,7 +396,8 @@
 // in the cup. Safety: the pre-infusion ends after the duration of its phase in the profile even if the
 // volume is not reached (flow sensor or pump problem).
 
-// MANUAL mode: the long push of the start button keeps the pump on (valve open), the next push stops it.
+// Manual extraction (the "Manual" and "Time" profiles): the pump on (valve open) until a push of the start button, or the
+// duration of "Time".
 // No target volume, no pre-infusion, no flush. The screen shows the water that stays in the system (In - Out,
 // without the loss) and the elapsed time; they stay
 // EXTRACTION_RESULT_DISPLAY_MS at the end, like an extraction without flush. The no-flow safety and
@@ -456,8 +454,8 @@
 #define ROLL_FRAME_MS            30UL
 
 // ---------- Change of parameter and of mode ----------
-// A double push selects the next parameter, the long push of the start button changes the mode: the row (temperature, volume or duration) whose look changes (size of
-// the digits, tag, unit), and the drop at a change of mode, fade out in FADE_OUT_MS (the text goes from 100 % to 0 % of its brightness), then the
+// A double push selects the next parameter: the row (temperature, volume or duration) whose look changes (size of
+// the digits, tag, unit) fades out in FADE_OUT_MS (the text goes from 100 % to 0 % of its brightness), then the
 // new look fades in in FADE_IN_MS (0 % to 100 %, ease-out), each at its own size and place: no zoom, the old and the new looks are never drawn
 // together. The same two durations for all the fades. The rows that do not change are not touched. When the selection goes to another row
 // (temperature, volume or duration, not a sub-parameter of the same row), the row of the parameter that was selected goes back to its normal size

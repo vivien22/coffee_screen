@@ -36,7 +36,7 @@ int main(){
     CHECK(e.paused());
     t+=60000; e.stop(EXTRACTION_FINISHED); CHECK(!e.paused() && !e.isActive() && PUMP==0 && VALVE==0 && e.durationSeconds()<=6); }
   // ---- MANUAL: no water stops it (error), nothing can start until clearError()
-  { FlowSensor f; ExtractionController e(4,16,f); e.begin(); t=0; e.start(0,0,0); e.switchToManual(0);
+  { FlowSensor f; ExtractionController e(4,16,f); e.begin(); t=0; e.startManual(0, makeManualProfile());
     for(t=250;t<=NO_FLOW_TIMEOUT_MS;t+=250) e.update(t,40);
     CHECK(e.state()==EXTRACTION_ERROR_NO_WATER && e.hasNoWaterError() && !e.paused() && !e.isActive() && PUMP==0 && VALVE==0);
     e.start(t,0,0); CHECK(e.state()==EXTRACTION_ERROR_NO_WATER && PUMP==0);

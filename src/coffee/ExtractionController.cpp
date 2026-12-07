@@ -664,18 +664,6 @@ void ExtractionController::settle(uint32_t now) {
   settled_ = true;
 }
 
-bool ExtractionController::switchToManual(uint32_t now) {
-  if (manual_ || (state_ != EXTRACTION_PREINFUSION && state_ != EXTRACTION_RUNNING)) {
-    return false;
-  }
-  manual_ = true;
-  profile_ = makeManualProfile();
-  enterProfilePhase(0, now);   // the pump stays on (it is set on again), the valve stays open
-  phaseStartedAt_ = startedAt_;         // the phase counts from the push, as the duration
-  DEBUG_PRINTLN(F("Switched to MANUAL"));
-  return true;
-}
-
 // Enter a phase: the profile gives the state of the pump and of the valve. The valve is opened BEFORE the
 // pump is started, so the pump never pushes against a closed valve. Stopping the pump is the opposite:
 // pump first.

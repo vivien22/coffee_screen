@@ -39,12 +39,8 @@ class ParameterEditor {
 
     const Settings &settings() const { return settings_; }   // working values (may not be saved)
 
-    // Values that come from outside (the phone): they replace the working ones, the mode stays
-    void replace(const Settings &settings) {
-      const bool manual = settings_.manual;
-      settings_ = settings;
-      settings_.manual = manual;
-    }
+    // Values that come from outside (the phone): they replace the working ones
+    void replace(const Settings &settings) { settings_ = settings; }
     ActiveParameter active() const { return active_; }
     void select(ActiveParameter parameter) { active_ = parameter; }
 
@@ -52,22 +48,19 @@ class ParameterEditor {
     //   volume -> [CAL, only after an extraction] -> pre-infusion -> warm -> limit -> wait -> flush -> temperature -> volume
     ActiveParameter next() const;
 
-    // AUTO <-> MANUAL (the selected parameter is not changed: the caller selects the volume)
-    void toggleMode() { settings_.manual = !settings_.manual; }
-
     // Adds delta to the selected parameter, kept between VALUE_MIN and its maximum (VOLUME_MAX, PREINFUSION_MAX_ML,
     // PREINFUSION_WAIT_MAX_SECONDS, FLUSH_MAX_SECONDS, TEMPERATURE_MAX...). steaming: the temperature is the
-    // steaming one. Returns true if the value changed. In MANUAL mode the volume is not a target: it does not change.
+    // steaming one. Returns true if the value changed. With the "Manual" profile the volume is not a target: it does not change.
     bool adjust(int16_t delta, bool steaming);
 
     // The temperature being set: the steaming one in the steaming mode
     int16_t temperatureSetting(bool steaming) const { return steaming ? settings_.steamingTemperature : settings_.temperature; }
 
     ProfileStyle style() const { return profileStyle((uint8_t)settings_.profile); }
-    // No target volume: the MANUAL mode of the long push, or the "Manual" or "Time" profile
-    bool manualLike() const { return settings_.manual || style() != PROFILE_STYLE_VOLUME; }
+    // No target volume: the "Manual" or "Time" profile
+    bool manualLike() const { return style() != PROFILE_STYLE_VOLUME; }
     // The "Time" profile: where the volume is the main parameter of the others, its duration is (shown large, set by the encoder)
-    bool timed() const { return !settings_.manual && style() == PROFILE_STYLE_TIME; }
+    bool timed() const { return style() == PROFILE_STYLE_TIME; }
 
     // The fields when nothing is going on: the target volume (0 without one) and the target duration (0 without one)
     uint16_t readyVolume() const { return manualLike() ? 0 : settings_.volume; }

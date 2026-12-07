@@ -69,9 +69,6 @@ class ScreenController {
     bool steaming() const { return steaming_; }
     bool coolingDown() const { return cooldown_; }
 
-    // Switch between AUTO and MANUAL: the letter in the drop changes (the machine saves the mode).
-    // The volume is selected again.
-    void toggleMode();
 
     // Calibration of the loss (see ParameterEditor.h). applyCalibration(netMl): the double push that validates CAL; netMl is
     // In - Out of the extraction; corrects settings().loss and selects the volume again; if the value was not changed, nothing is

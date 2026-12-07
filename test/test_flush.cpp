@@ -129,9 +129,9 @@ int main(){
   }
   // ---- mode: AUTO by default (blank EEPROM, or EEPROM written before the mode existed), saved at each change
   // the mode is never saved; the byte left unused is written as 0
-  memset(EEPROM.mem,0xFF,64); { SettingsStore m; s=m.load(); CHECK(!s.manual && EEPROM.mem[8]==DEFAULT_WARM_ML && EEPROM.mem[9]==0);
-    SAVE(m,manual,true); SAVE(m,volume,33); s=m.load(); CHECK(!s.manual && EEPROM.mem[9]==0 && s.volume==33);
-    EEPROM.mem[9]=30; s=m.load(); CHECK(!s.manual && s.volume==33); }
+  memset(EEPROM.mem,0xFF,64); { SettingsStore m; s=m.load(); CHECK(EEPROM.mem[8]==DEFAULT_WARM_ML && EEPROM.mem[9]==0);
+    SAVE(m,volume,33); s=m.load(); CHECK(EEPROM.mem[9]==0 && s.volume==33);
+    EEPROM.mem[9]=30; s=m.load(); CHECK(s.volume==33); }
   printf(fails?"%d FAIL\n":"ALL OK\n",fails);
   return fails!=0;
 }

@@ -38,7 +38,7 @@ Built and used every day on an **Ascaso Steel Uno Pro**: it controls the boiler 
 - **Pre-infusion** by volume, with an optional **soak** time, then the extraction. Each step before it can be switched off by setting it to 0.
 - **Flush and cup warming** on demand: a push of the select button rinses the grouphead (1 to 10 s), a long push runs
   60 ml (30 to 100) into the cup to warm it.
-- **MANUAL mode**: hold the start button 800 ms: the pump runs until the next push, the screen shows the volume and the time.
+- **Manual and Time profiles**: the pump runs until the next push, or for the set duration ("Time"); the screen shows the volume and the time.
 
 ### Temperature
 - **PID boiler control** with a feedforward on the water flow: when cold water enters the boiler the heater anticipates
@@ -79,7 +79,7 @@ No-water detection (the pump stops and the screen says so), maximum duration of 
 | Push the select button | flushes the grouphead at once (a push stops it) |
 | Hold or double push the select button | warms the cup with water (a push stops it) |
 | Hold the knob | opens the settings mode: the select button goes to the next setting; hold the knob again (or wait 5 s) to leave |
-| Press the start button | starts the extraction; during it, ends it; held 800 ms, switches the extraction to MANUAL; clears the "no water" error |
+| Press the start button | starts the extraction; during it, ends it; clears the "no water" error |
 | Close / open the steam switch | enters / leaves the steaming mode |
 
 <table>

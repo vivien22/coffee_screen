@@ -155,7 +155,6 @@ The screen moves a little when something changes, and never blinks:
   then the new look fades in in `FADE_IN_MS` = 550 ms, from `FADE_IN_START_PERCENT` = 20 % of the brightness to 100 % (ease-out). Each
   look is drawn at its own size and place: no zoom, the old and the new are never drawn together. When the selection goes to another
   row (temperature, volume, duration), the row that was selected goes back to its normal size at once.
-- **Change of mode** (long push of the start button): the rows that change fade the same way.
 - **Phase tags and return to ready** (extraction): a tag that appears or disappears (PRE, WAIT, FLUSH) fades the row it belongs to with the
   same timings and mechanism as a change of parameter (out, then in, no zoom, old and new never drawn together; started only when the
   look of the row changes). So does the return to ready after the result (`showReady()`: "27 s" -> "0 s", the volume of the extraction ->
@@ -204,7 +203,7 @@ only the long one is used. The start button also leaves the settings mode (what 
 
 ### Two modes
 
-The profile chosen at rest says how an extraction runs. With a profile that has a target volume, holding the start button also turns that one extraction into a MANUAL one.
+The profile chosen at rest says how an extraction runs.
 
 **AUTO**: the machine brews a target volume by itself. Parameters, in the order of the settings mode:
 
@@ -222,13 +221,12 @@ In − Out, with no loss subtracted.
 
 ### The start / stop button
 
-A second push button, between **A0 and GND** (no resistor: the internal pull-up is used), only starts and stops the extraction
-(`START_BUTTON` in `Config.h`; comment it out if there is no button):
+A second push button, between **A0 and GND** (no resistor: the internal pull-up is used), only starts and stops the extraction:
 
 - **Nothing is running**: whatever was being set is **kept** (saved, and the temperature is applied), the **volume** is selected
   again and an extraction starts, whichever parameter the screen was on. If it was CAL in the settings mode, the weight being entered is validated first
-  (the loss is corrected); a CAL set directly over the result is validated too. It starts in AUTO.
-- **During an extraction**: it ends it. It also stops a flush or a warm up. If the push is held **at least 800 ms** (`LONG_PUSH_MS`) while in AUTO mode, the extraction becomes MANUAL at that moment (the pump keeps running, the button still held); the letter changes to M. At the end of that extraction, AUTO is selected again, and the mode is not saved.
+  (the loss is corrected); a CAL set directly over the result is validated too.
+- **During an extraction**: it ends it. It also stops a flush or a warm up. A push held longer does nothing more.
 - **An AUTO / profile extraction paused for lack of water** (the drop blinks): it goes on where it stopped, in the same phase.
 - **After a no-water error** (MANUAL, cup warming, cooldown) it clears the error and starts nothing (the only way to clear it); **in standby** the first push only wakes the
   machine, like any action.
@@ -547,7 +545,7 @@ stateDiagram-v2
     FLUSHING --> FINISHED: flush over
     FLUSHING --> WARMING: long or double push of the select button
     WARMING --> FINISHED: warm up volume or push
-    RUNNING --> MANUAL: start button held 800 ms
+    IDLE --> MANUAL: push, "Manual" or "Time" profile
     MANUAL --> FINISHED: push
     RUNNING --> RUNNING: no flow = paused (pump off, valve as it was), start button = goes on
     MANUAL --> ERROR_NO_WATER: no flow
@@ -660,7 +658,7 @@ heater and the arc use In - Out as before.
   (`measured loss = (In - Out) - weight`, `SCALE_CALIBRATION_GAIN` 0.3, only when it differs by 0.5 ml or more), saved, and the
   weight goes into the `cal` field of the journal. CAL is not offered for that extraction (a turn over the result sets the
   volume as usual). The loss still matters for the extractions without the scale.
-- The warm up of the cup counts the water, never the weight. MANUAL (the long push during an AUTO extraction) keeps the weight.
+- The warm up of the cup counts the water, never the weight. A manual extraction keeps the weight.
 - **The screen shows "g" instead of "ml"** wherever the volume is a weight: the target at rest while the weights arrive, the cup
   during a weighed extraction and its result (also during the flush after it). The pre-infusion, the warm up and CAL stay in ml;
   an extraction that lost the scale goes back to ml with the flow sensors. The "g" (glyph '7' of `FontUnit`) is drawn 2 px higher
@@ -1112,7 +1110,7 @@ Every pin, limit, timing and tuning constant is in `src/Config.h`, with comments
 | `NO_FLOW_TIMEOUT_MS` / `NO_FLOW_MIN_ML` | 5000 / 2 | No-flow safety |
 | `DURATION_MAX` | 120 | An extraction stops with an error after this many seconds |
 | `WATCHDOG_MS` | 4000 | The watchdog resets the board if `loop()` is blocked this long, ms (up to about 5500 on the R4). Remove to disable it |
-| `START_BUTTON` / `PIN_START_BUTTON` | on / A0 | The start / stop button (between the pin and GND); `START_BUTTON_DEBOUNCE_MS` 30 |
+| `PIN_START_BUTTON` | A0 | The start / stop button (between the pin and GND); `START_BUTTON_DEBOUNCE_MS` 30 |
 | `FLOW_K_FACTOR_IN` / `FLOW_K_FACTOR_OUT` | 11.81 / 30.68 | Pulses per ml of the two flow sensors (both weighed on 2026-12-02; Out is the Digmesa) |
 | `STOP_DELAY_DEFAULT_S` / `STOP_DELAY_MAX_S` / `STOP_DELAY_GAIN_TENTHS` | 0.40 / 1.5 / 3 | Stop before the target: first delay, its limit, and how fast it is learned (default of `flowgain`; seconds of flow, see "Cup volume") |
 | `STOP_SETTLE_MS` / `STOP_ANTICIPATION_MAX_ML` | 2000 / 6 | How long after the stop the water that still comes is measured, and the most the pump stops before the target |

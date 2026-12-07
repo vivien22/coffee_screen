@@ -120,11 +120,6 @@ class ExtractionController {
     // duration of the profile
     void setPreinfusionTimeout(uint16_t seconds) { preinfusionTimeout_ = seconds; }
 
-    // An AUTO extraction that is pumping (PREINFUSION or RUNNING) becomes a MANUAL one at once (the long push of the start button): the
-    // pump keeps running, the water counted so far and the duration (from the push) are kept, the next push stops it.
-    // Returns false (nothing changed) in any other state.
-    bool switchToManual(uint32_t now);
-
     // A manual extraction from the start (the "Manual" and "Time" profiles): the pump runs until a push, or until the duration of the
     // phase of the profile when it has one
     void startManual(uint32_t pressTime, const ShotProfile &profile);

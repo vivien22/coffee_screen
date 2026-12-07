@@ -18,7 +18,7 @@ static Picture snapshot() {
 }
 
 static Settings settings(uint8_t volume = 40) {
-  Settings s;
+  Settings s = {};
   s.temperature = 93;
   s.volume = volume;
   s.preinfusion = 10;
@@ -26,7 +26,6 @@ static Settings settings(uint8_t volume = 40) {
   s.flush = 5;
   s.flowLimit = 0;
   s.loss = DEFAULT_LOSS_ML;
-  s.manual = false;
   return s;
 }
 
