@@ -1,7 +1,7 @@
 # Target architecture: profiles, sequencer and volume source
 
-Status: **proposal**, not coded yet. The files `current_auto.json` and `current_auto_flowlimit.json`
-describe the current behaviour in the GaggiMate format, without the flush.
+Status: **proposal**, not coded yet. The file `current_auto.json`
+describes the current behaviour in the GaggiMate format, without the flush.
 
 ## Layers
 
@@ -45,8 +45,8 @@ without a scale, on In. A single shared delay would mix the two. The delay there
 
 ## Flow limit (flowLimit)
 
-In the format, it is `pump: {target: "flow", flow: <limit>, pressure: 0}` on the extraction phase
-(see `current_auto_flowlimit.json`). The sequencer does not regulate the pump itself: it gives the level
+In the format, it is `pump: {target: "flow", flow: <limit>, pressure: 0}` on the extraction phase.
+The sequencer does not regulate the pump itself: it gives the level
 computed by `FlowLimit` to `PumpOutput`. When the limit applies, it tells the source (`flowLimited = true`),
 and `FlowVolume` does not learn its delay, as `ExtractionController::finish()` does today.
 
