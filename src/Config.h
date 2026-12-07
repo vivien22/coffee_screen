@@ -39,7 +39,7 @@
 #define LONG_PUSH_MS      800   // a push held this long (ms) is a long push (reported before the release):
                                 // MANUAL with the start button, warm up (select), settings mode (encoder)
 #define DOUBLE_PUSH_MS    350   // max delay (ms) from the release of a push to the next one for a double push
-#define SETTINGS_MODE_TIMEOUT_MS 30000UL   // the settings mode is left after this long without any action
+#define SETTINGS_MODE_TIMEOUT_MS 5000UL    // the settings mode is left after this long without any action (30 s before 2026-12-07)
 
 // ---------- Start / stop button ----------
 // START_BUTTON: a push button between PIN_START_BUTTON and GND (the internal pull-up is used: no resistor) that only starts and
@@ -497,8 +497,13 @@
 
 // ---------- Screen refresh ----------
 #define TEMPERATURE_DISPLAY_MS   500UL     // max refresh rate of the live temperature
-#define SETTINGS_BLINK_ON_MS     1000UL    // settings mode: the row being set is shown this long...
-#define SETTINGS_BLINK_OFF_MS    200UL     // ...then hidden this long (asked by the user 2026-12-06: a short gap, a longer time shown)
+// The blinking of the row being set in the settings mode (asked by the user 2026-12-07: half of the time shown, half hidden, with fades):
+// shown, fade out, hidden, fade in, 1.2 s in all. No fade where the fades of the rows are switched off (tests of the logic).
+#define SETTINGS_BLINK_ON_MS     450UL     // the row is shown at full brightness this long...
+#define SETTINGS_BLINK_OFF_MS    450UL     // ...and hidden this long
+#ifndef SETTINGS_BLINK_FADE_MS
+#define SETTINGS_BLINK_FADE_MS   (FADE_OUT_MS + FADE_IN_MS > 0 ? 150UL : 0UL)   // each of the fade out and the fade in
+#endif
 #define PRESSURE_DISPLAY_MS      200UL     // max refresh rate of the pressure (its tenths move fast while the pump regulates)
 #define FLUSH_BLINK_MS           600UL     // the "FLUSH" tag is alternately shown and hidden this long during FLUSHING
 #define DROP_BLINK_MS            600UL     // the drop icon is alternately shown and hidden this long after a no-flow error

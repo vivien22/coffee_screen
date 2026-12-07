@@ -21,7 +21,7 @@ CJMCU-111 encoder, MAX31865 + PT100, PID heater, pump and 3-way valve relays, tw
 - Select button gestures (asked by the user 2026-12-05, REPLACES the gestures of the two notes below and every "double push = next
   parameter" elsewhere): the flush starts at the push itself; a long push OR a double push turns it into a warm up (tag WARM blinking in
   the duration field). Settings mode: entered and left by a long push of the ENCODER (no flush), the select button then = next parameter
-  (at its release), no flush or warm up; also left after 30 s without action (`SETTINGS_MODE_TIMEOUT_MS`), the start button or the
+  (at its release), no flush or warm up; also left after 5 s without action (`SETTINGS_MODE_TIMEOUT_MS`; 30 s before 2026-12-07), the start button or the
   steam switch.
 - Direct CAL (asked by the user 2026-12-05): while the result of a successful AUTO extraction is shown, a turn selects CAL and sets it
   (no settings mode). CHANGED 2026-12-06 (asked by the user, REPLACES "only the select button / bouton façade validates it" and "dropped"):
@@ -200,7 +200,7 @@ CJMCU-111 encoder, MAX31865 + PT100, PID heater, pump and 3-way valve relays, tw
   - Calibration from the console, line `c zero|opv|sweep|step [level]|stop` (`coffee/PressureCalibration`, test_pressure_calibration,
     `pressureCalibration()` of test_machine): zero kept at EEPROM 8180; OPV stops at 10.5 bar; PI gains printed, not applied.
   - Settings mode (asked 2026-12-06, also for master's behaviour): the entry keeps the volume selected and the row being set blinks
-    (`ScreenController::setSettingsBlink`, 1 s shown / 0.2 s hidden, a turn shows it at once); before, the entry selected the next
+    (`ScreenController::setSettingsBlink`; since 2026-12-07, asked by the user, 50 % shown with fades: 0.45 s shown, 0.15 s out, 0.45 s hidden, 0.15 s in; a turn shows it at once); before, the entry selected the next
     parameter to show the mode.
   - Open points: flow pumps measure In (not In - Out); the scale stop
     delay is shared by all profiles; PUMP_START_LEVEL 45 is a guess (`c sweep` measures it).

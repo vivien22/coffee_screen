@@ -195,9 +195,9 @@ holds the main loop. The zones of the numbers are never erased over the ring (`e
 | **Turn** the encoder | Changes the selected value (not while an extraction runs, except the temperature) |
 | **Push** of the select button | Flush of the grouphead, as soon as the button goes down; stops a flush or a warm up |
 | **Long push** (800 ms) or **double push** (second push within 350 ms of the release) of the select button | Warms the cup: the flush becomes a warm up, see [below](#flush-and-cup-warming) |
-| **Long push** of the encoder (800 ms) | Opens the settings mode (when nothing runs), on the volume. In the mode the row being set blinks: shown `SETTINGS_BLINK_ON_MS` (1 s), hidden `SETTINGS_BLINK_OFF_MS` (0.2 s); a turn shows it at once |
+| **Long push** of the encoder (800 ms) | Opens the settings mode (when nothing runs), on the volume. In the mode the row being set blinks: shown `SETTINGS_BLINK_ON_MS` (0.45 s), fading out, hidden `SETTINGS_BLINK_OFF_MS` (0.45 s), fading in (`SETTINGS_BLINK_FADE_MS`, 0.15 s each); a turn shows it at once |
 | **Push** in the settings mode | Validates the edited parameter and selects the next one (at the release); no flush, no warm up |
-| **Long push** of the encoder in the settings mode, or 30 s without any action | Back to the normal mode, volume selected |
+| **Long push** of the encoder in the settings mode, or 5 s without any action | Back to the normal mode, volume selected |
 
 The **select button** is a momentary button between **A5 and GND** (internal pull-up, no resistor). Of the push of the encoder,
 only the long one is used. The start button also leaves the settings mode (what was being set is kept).

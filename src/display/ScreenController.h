@@ -115,10 +115,11 @@ class ScreenController {
     // every pass; the pressure is drawn again at most every PRESSURE_DISPLAY_MS, only when its text changes.
     void showPressure(uint32_t now, bool present, bool extracting, float bar, bool valid);
 
-    // The settings mode (asked by the user 2026-12-06): the row of the parameter being set blinks, SETTINGS_BLINK_ON_MS shown then
-    // SETTINGS_BLINK_OFF_MS hidden; a turn or a change of parameter shows it at once and starts again. Call it on every pass.
+    // The settings mode (asked by the user 2026-12-06): the row of the parameter being set blinks, shown SETTINGS_BLINK_ON_MS, fading out,
+    // hidden SETTINGS_BLINK_OFF_MS, fading in (SETTINGS_BLINK_FADE_MS each); a turn or a change of parameter shows it at once and starts
+    // again. Call it on every pass.
     void setSettingsBlink(bool on);
-    bool settingsRowHidden() const { return settingsHidden_; }
+    bool settingsRowHidden() const { return blinkPhase_ != BLINK_SHOWN; }   // not at full brightness (fading or hidden)
     bool compact() const { return compact_; }
     void showExtractionStarted(bool keepArc = false);   // keepArc: a warm up that goes on from a flush
     void showExtractionProgress(uint16_t volumeMl, uint16_t durationSeconds);
@@ -243,10 +244,14 @@ class ScreenController {
 
     // The pressure (see showPressure())
     bool settingsBlink_ = false;        // see setSettingsBlink()
-    bool settingsHidden_ = false;       // the row is hidden now (its drawings wait)
-    uint8_t settingsRow_ = 0;           // the row hidden (a Row)
-    uint32_t settingsBlinkAt_ = 0;      // the start of the shown or hidden time
+    enum BlinkPhase : uint8_t { BLINK_SHOWN, BLINK_FADE_OUT, BLINK_HIDDEN, BLINK_FADE_IN };
+    uint8_t blinkPhase_ = BLINK_SHOWN;  // (a BlinkPhase) out of BLINK_SHOWN the drawings of the row wait
+    uint8_t blinkLevel_ = 255;          // brightness of the last frame of a fade
+    uint32_t blinkFrameAt_ = 0;         // the time of the next frame
+    uint8_t settingsRow_ = 0;           // the row that blinks (a Row)
+    uint32_t settingsBlinkAt_ = 0;      // the start of the phase
     void stepSettingsBlink(uint32_t now);
+    void stepBlinkFrame(uint32_t now, uint8_t level);
     void showSettingsRow();             // shown again at once, the time shown starts again
     bool compact_ = false;              // the top of the screen is compact (wanted, and drawn as such unless the screen is about to change)
     bool pressurePresent_ = false;

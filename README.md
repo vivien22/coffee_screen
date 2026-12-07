@@ -78,7 +78,7 @@ No-water detection (the pump stops and the screen says so), maximum duration of 
 | Turn the knob while the result of an extraction is shown | enters the weight of the cup (CAL): a push of the select button validates it, anything else (or 5 s without a turn) drops it |
 | Push the select button | flushes the grouphead at once (a push stops it) |
 | Hold or double push the select button | warms the cup with water (a push stops it) |
-| Hold the knob | opens the settings mode: the select button goes to the next setting; hold the knob again (or wait 30 s) to leave |
+| Hold the knob | opens the settings mode: the select button goes to the next setting; hold the knob again (or wait 5 s) to leave |
 | Press the start button | starts the extraction; during it, ends it; held 800 ms, switches the extraction to MANUAL; clears the "no water" error |
 | Close / open the steam switch | enters / leaves the steaming mode |
 

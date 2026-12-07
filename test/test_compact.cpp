@@ -178,7 +178,9 @@ int main() {
 
   // ---- the blinking of the settings mode (not the compact top, but the same property): hidden = the row is gone (the background),
   // shown again = what a fresh screen draws, for each parameter and after turns made while hidden
-  for (int parameter = 0; parameter < 4; parameter++) {
+  // turnAt: the turn made in the fade out, while hidden and in the fade in; the comparison is made at the natural end of a fade in
+  for (int parameter = 0; parameter < 4; parameter++)
+  for (int turnAt : {3, 12, 30, 60, 70}) {
     ScreenController sc;
     sc.begin(settings());
     sc.finishWelcome();
@@ -195,7 +197,7 @@ int main() {
       run(sc, 1);
       if (sc.settingsRowHidden()) {
         hiddenSeen++;
-        if (hiddenSeen == 3) sc.adjustActiveParameter(1);   // a turn while hidden: shown at once with the new value
+        if (hiddenSeen == turnAt) sc.adjustActiveParameter(1);   // a turn while it blinks: shown at once with the new value
       }
     }
     CHECK(hiddenSeen > 0);
@@ -210,7 +212,7 @@ int main() {
     ref.showHeaterState(true);
     run(ref, 1);
     for (int i = 0; i < parameter; i++) ref.selectNextParameter();
-    if (hiddenSeen >= 3) ref.adjustActiveParameter(1);
+    if (hiddenSeen >= turnAt) ref.adjustActiveParameter(1);
     settle(ref);
     const int diff = differences(shown, snapshot());
     if (diff) printf("settings blink, parameter %d: %d pixels differ\n", parameter, diff);
