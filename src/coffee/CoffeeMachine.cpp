@@ -880,6 +880,14 @@ void CoffeeMachine::handleExtractionPush() {
   }
 }
 
+// The flow delay of the last extraction, if it was not written yet: before another one is read or written (nothing runs: the pump is off)
+void CoffeeMachine::flushStopDelay() {
+  if (stopDelayPending_) {
+    stopDelayPending_ = false;
+    store_.saveProfileStopDelay(extractionProfile_, extraction_.flowStopDelaySeconds());
+  }
+}
+
 // Starts the AUTO extraction with the settings as they are, after saving them: what was just set is validated by
 // the start (written only if it changed). Used by the start / stop button.
 void CoffeeMachine::startExtraction(uint32_t pressTime) {
@@ -1025,8 +1033,10 @@ void CoffeeMachine::handleSettingsLine(const char *line) {
   const char *name = strtok(text, " ");
   if (!name) {
     // The stop delays the machine learned come with the list and can be changed: the flow meters and the scale each have their own
+    // Each profile has its own flow delay: the one shown is the one of the profile chosen on the machine (the next extraction's)
+    flushStopDelay();
     const LearnedDelay delays[] = {
-      {"flowstop", extraction_.flowStopDelaySeconds()},
+      {"flowstop", store_.loadProfileStopDelay((uint8_t)screen_.settings().profile)},
       {"scalestop", extraction_.scaleStopDelaySeconds()},
     };
     printRemoteSettings(screen_.settings(), delays, sizeof(delays) / sizeof(delays[0]));
@@ -1054,8 +1064,13 @@ void CoffeeMachine::handleSettingsLine(const char *line) {
       journal_.write();   // the entry first: it was made with the old delay
     }
     if (strcmp(name, "flowstop") == 0) {
-      extraction_.setStopDelaySeconds(seconds);
-      store_.saveStopDelay(seconds);
+      // The delay of the profile chosen on the machine (the next extraction's); the last extraction's is not written over it
+      const uint8_t profile = (uint8_t)screen_.settings().profile;
+      flushStopDelay();
+      if (profile == extractionProfile_) {
+        extraction_.setStopDelaySeconds(seconds);
+      }
+      store_.saveProfileStopDelay(profile, seconds);
     } else {
       extraction_.setScaleStopDelaySeconds(seconds);
       store_.saveScaleStopDelay(seconds);

@@ -115,6 +115,7 @@ class CoffeeMachine {
     bool settingsPending_ = false;    // settings changed (pendingSettings_) and not written yet
     Settings pendingSettings_;        // as they were at the last change: what is being edited afterwards is not saved with them
     uint32_t settingsChangedAt_ = 0;
+    void flushStopDelay();   // writes the learned flow delay of the last extraction now, if it is still waiting
     bool stopDelayPending_ = false;   // the learned stop delay is to be written (the one of extractionProfile_)
     uint8_t extractionProfile_ = 0;   // the profile of the last extraction (its stop delay is learned and saved)
     bool scaleStopDelayPending_ = false;   // the same for the one learned on the scale
