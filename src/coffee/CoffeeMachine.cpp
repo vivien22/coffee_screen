@@ -47,6 +47,7 @@ void CoffeeMachine::begin() {
   extraction_.setLossMl(settings.loss);
   extraction_.setStopDelaySeconds(store_.loadStopDelay());
   extraction_.setScaleStopDelaySeconds(store_.loadScaleStopDelay());
+  extraction_.setFlowLearningGain(settings.flowStopGain / 10.0f);
   extraction_.setScaleLearningGain(settings.scaleStopGain / 10.0f);
 
   if (temperature_.isValid()) {
@@ -807,6 +808,7 @@ void CoffeeMachine::startExtraction(uint32_t pressTime) {
   extraction_.setFlowLimit(settings.flowLimit / 10.0f);
   extraction_.setPreinfusionPump((uint8_t)settings.preinfusionPump);
   extraction_.setPreinfusionTimeout((uint16_t)settings.preinfusionTimeout);
+  extraction_.setFlowLearningGain(settings.flowStopGain / 10.0f);
   extraction_.setScaleLearningGain(settings.scaleStopGain / 10.0f);
   extraction_.start(pressTime, settings.preinfusion, settings.preinfusionWait);
   screen_.showExtractionStarted();
@@ -980,6 +982,7 @@ void CoffeeMachine::handleSettingsLine(const char *line) {
   resultShown_ = false;
   screen_.applySettings(settings);
   extraction_.setLossMl(settings.loss);
+  extraction_.setFlowLearningGain(settings.flowStopGain / 10.0f);
   extraction_.setScaleLearningGain(settings.scaleStopGain / 10.0f);
   saveSettingsNow();           // applies the setpoint (and its offset) too
   store_.saveRemote(screen_.settings());

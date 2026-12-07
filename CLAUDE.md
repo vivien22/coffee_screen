@@ -100,7 +100,8 @@ CJMCU-111 encoder, MAX31865 + PT100, PID heater, pump and 3-way valve relays, tw
   negative included (asked by the user: a scale display; `ScreenController::showWeight`), except while the target is set.
   Arc of a weighed extraction (asked 2026-12-05, `CoffeeMachine::showWeighedArc`): own circle for the pre-infusion in ml and for
   the wait, none in "Auto", then weight / target, kept after the stop while the drops are measured (`arcOnDrops_`). The flow sensor mode keeps its single arc. Learning gain of the scale delay:
-  phone setting `scalegain` (0.5, was STOP_DELAY_GAIN 0.3).
+  phone setting `scalegain` (0.5, was STOP_DELAY_GAIN 0.3);
+  `flowgain` (0.3) is the same for the flow sensors (asked by the user 2026-12-07).
   The learned stop delays themselves are phone settings too (asked by the user 2026-12-07, first read only, then editable): `flowstop` / `scalestop`, hundredths of a s, `isDelaySetting()` / `setDelaySetting()` in RemoteSettings (not in `Settings`: own EEPROM place, written at once by `handleSettingsLine`).
 - Settings from the phone (asked by the user 2026-12-05: the menu's settings, temperature offset, loss, standby, steaming timeout,
   pump level in the pre-infusion): serial LINE `s` / `s <name> <value>` (`src/settings/RemoteSettings.{h,cpp}`, table of names and

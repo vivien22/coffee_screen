@@ -45,6 +45,7 @@ class FlowVolume : public Volume {
     void setStopDelaySeconds(float seconds) override { stopDelay_.setSeconds(seconds); }
     float stopDelaySeconds() const override { return stopDelay_.seconds(); }
     bool stopDelayLearned() override { return stopDelay_.takeChanged(); }
+    void setLearningGain(float gain) { stopDelay_.setGain(gain); }   // setting "flowgain"
 
   private:
     // The flow sensors return ml/min; the estimate of the water of the OPV is 0 with the Out sensor

@@ -32,7 +32,8 @@ static const RemoteItem ITEMS[] = {
   {"loss",         0,                              10, 0,                 (int16_t)(LOSS_MAX_ML * 10),  0},
   {"standby",      &Settings::standbyMinutes,      1,  0,                 STANDBY_MINUTES_MAX,          0},
   {"steamtimeout", &Settings::steamTimeoutMinutes, 1,  0,                 STEAM_TIMEOUT_MINUTES_MAX,    0},
-  {"scalegain",    &Settings::scaleStopGain,       10, 0,                 SCALE_STOP_GAIN_MAX_TENTHS,   0},
+  {"flowgain",     &Settings::flowStopGain,        10, 0,                 STOP_GAIN_MAX_TENTHS,         0},
+  {"scalegain",    &Settings::scaleStopGain,       10, 0,                 STOP_GAIN_MAX_TENTHS,         0},
 };
 static const uint8_t ITEM_COUNT = sizeof(ITEMS) / sizeof(ITEMS[0]);
 
@@ -137,6 +138,7 @@ static int16_t defaultOf(const RemoteItem &item) {
   if (item.field == &Settings::tempOffset) return TEMPERATURE_OFFSET;
   if (item.field == &Settings::standbyMinutes) return STANDBY_MINUTES;
   if (item.field == &Settings::steamTimeoutMinutes) return STEAM_TIMEOUT_MINUTES;
+  if (item.field == &Settings::flowStopGain) return STOP_DELAY_GAIN_TENTHS;
   if (item.field == &Settings::scaleStopGain) return SCALE_STOP_GAIN_TENTHS;
   if (item.field == &Settings::preinfusionTimeout) return (int16_t)profilePreinfusionTimeoutSeconds();
   return 0;   // prepump: the level of the profile

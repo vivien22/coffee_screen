@@ -276,7 +276,11 @@
 // STOP_DELAY_GAIN of the way toward the one that would have been right. It is saved (EEPROM) and used by the next extraction.
 #define STOP_DELAY_DEFAULT_S         0.40f     // first value (2 ml at 5 ml/s), used while nothing was learned
 #define STOP_DELAY_MAX_S             1.5f      // the delay is kept between 0 and this
-#define STOP_DELAY_GAIN              0.30f     // 1 = the last extraction decides alone, 0 = no learning
+// How far each extraction moves the delay, in tenths; a setting of the phone ("flowgain"): 10 = the last extraction decides alone,
+// 0 = no learning
+#define STOP_DELAY_GAIN_TENTHS       3
+#define STOP_DELAY_GAIN              (STOP_DELAY_GAIN_TENTHS / 10.0f)
+#define STOP_GAIN_MAX_TENTHS         10        // the highest of "flowgain" and "scalegain"
 #define STOP_SETTLE_MS               2000UL    // how long after the stop the water that still comes is measured
 #define STOP_LEARN_MIN_ML_PER_S      2.0f      // no learning from an extraction stopped under this flow (too noisy)
 #define STOP_ANTICIPATION_MAX_ML     6.0f      // the pump never stops more than this before the target
@@ -293,10 +297,9 @@
 #define SCALE_DROP_G                 5.0f      // the weight falls this far below the start: the cup was taken, the scale is left
 #define SCALE_STOP_DELAY_DEFAULT_S   1.00f     // the first delay (the drops after the stop + the lag of the scale), then learned
 #define SCALE_STOP_DELAY_MAX_S       4.0f
-// How far each weighed extraction moves the delay toward the one that would have been right (STOP_DELAY_GAIN for the flow sensors),
+// How far each weighed extraction moves the delay toward the one that would have been right (STOP_DELAY_GAIN_TENTHS for the flow sensors),
 // in tenths; a setting of the phone ("scalegain"), 0 = the delay is not learned any more
 #define SCALE_STOP_GAIN_TENTHS       5
-#define SCALE_STOP_GAIN_MAX_TENTHS   10
 #define SCALE_SETTLE_MS              5000UL    // the weight after the stop is measured this long (the last drops, the lag of the scale)
 // 8 g at first (as GaggiMate): too low. Water tests of 2026-12-05 (journal #107 to #111, no coffee, about 5 g/s): 6 g over the target
 // every time, with the delay learned up to 2 s that this cap did not let act.

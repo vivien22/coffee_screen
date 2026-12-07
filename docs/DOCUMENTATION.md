@@ -626,7 +626,7 @@ heater and the arc use In - Out as before.
 - **The progress arc** of a weighed extraction: the pre-infusion in ml and its wait each have their own circle (from its start to
   its end), an "Auto" pre-infusion has none, and the extraction follows the weight of the cup, the full circle at the target. The
   pump stops a little before it: the arc stays and the drops go on filling it, as long as they are measured (`SCALE_SETTLE_MS`).
-- **The learning speed** of the stop delay of the scale is the setting `scalegain` of the app (0.5; 0 = no more learning).
+- **The learning speed** of the stop delays is a setting of the app: `scalegain` for the scale (0.5), `flowgain` for the flow meters (0.3); 0 = no more learning.
 - **The learned delays can be read and changed** in the Settings tab of the app: `flowstop` (flow meters, 0 to 1.5 s) and `scalestop` (scale, 0 to 4 s), in seconds with two decimals (console: `s flowstop 0.45`). A value typed there is applied and written at once, then learning goes on from it; refused while anything runs, like the other settings.
 - **The scale lost during the extraction** (no weight for `SCALE_TIMEOUT_MS`, or the weight falls `SCALE_DROP_G` below the start:
   the cup taken, the scale tared): the extraction goes on at once with the flow sensors (In - Out - loss), never the other way.
@@ -982,7 +982,7 @@ Every pin, limit, timing and tuning constant is in `src/Config.h`, with comments
 | `WATCHDOG_MS` | 4000 | The watchdog resets the board if `loop()` is blocked this long, ms (up to about 5500 on the R4). Remove to disable it |
 | `START_BUTTON` / `PIN_START_BUTTON` | on / A0 | The start / stop button (between the pin and GND); `START_BUTTON_DEBOUNCE_MS` 30 |
 | `FLOW_K_FACTOR_IN` / `FLOW_K_FACTOR_OUT` | 11.81 / 30.68 | Pulses per ml of the two flow sensors (both weighed on 2026-12-02; Out is the Digmesa) |
-| `STOP_DELAY_DEFAULT_S` / `STOP_DELAY_MAX_S` / `STOP_DELAY_GAIN` | 0.40 / 1.5 / 0.30 | Stop before the target: first delay, its limit, and how fast it is learned (seconds of flow, see "Cup volume") |
+| `STOP_DELAY_DEFAULT_S` / `STOP_DELAY_MAX_S` / `STOP_DELAY_GAIN_TENTHS` | 0.40 / 1.5 / 3 | Stop before the target: first delay, its limit, and how fast it is learned (default of `flowgain`; seconds of flow, see "Cup volume") |
 | `STOP_SETTLE_MS` / `STOP_ANTICIPATION_MAX_ML` | 2000 / 6 | How long after the stop the water that still comes is measured, and the most the pump stops before the target |
 
 ---
