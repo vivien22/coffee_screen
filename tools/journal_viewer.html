@@ -371,7 +371,6 @@ function show(entries, all = entries) {
     cards.push(["Last one", `${last.cup} ml, ${last.dur} s`]);
     cards.push(["Target reached", `${full.length} of ${all.length}`]);
     cards.push(["Loss (CAL)", `${f1(last.loss)} ml`]);
-    cards.push(["Stop delay", `${last.delay.toFixed(2)} s`]);
   }
   $("summary").innerHTML = cards.map(([k, v]) => `<div class="card"><div class="k">${k}</div><div class="v">${v}</div></div>`).join("");
   if (!have) return;
