@@ -185,29 +185,6 @@ int main() {
   clearScreen(); drawSteamTag(false); drawSteamTag(true); CHECK(inkIn(0, 0, 240, 240).count == coolAlone);   // nothing of STEAM is left
   drawSteamTag(false); CHECK(inkIn(0, STEAM_TAG_BASELINE - 16, 240, STEAM_TAG_BASELINE + 2).count == steamText.count);   // and back
 
-#ifdef DISPLAY_ICONS
-  // the letter in the drop: A and M differ, are in the same color as the tags, and are centered in the drop
-  beginDisplay(); drawDrop(true, false); const Ink withA = inkIn(ICON_DROP_X, ICON_DROP_Y, ICON_DROP_X + ICON_DROP_WIDTH, ICON_DROP_Y + ICON_DROP_HEIGHT);
-  const int pixelsA = count(COLOR_TAG);
-  uint16_t pictureA[240 * 240]; for (int i = 0; i < 240 * 240; i++) pictureA[i] = frameBuffer[i];
-  beginDisplay(); drawDrop(true, true);  const int pixelsM = count(COLOR_TAG);
-  bool different = false; for (int i = 0; i < 240 * 240; i++) different |= pictureA[i] != frameBuffer[i];
-  CHECK(different && pixelsM > pixelsA);                                                // M has more strokes than A
-  CHECK(withA.valid && inkIn(ICON_DROP_X + ICON_DROP_WIDTH, 0, 240, 240).count == 0);   // nothing right of the drop
-  // the letter is centered in the drop: the center of its ink, in the columns inside the ring of the icon, is the center of the drop
-  for (int manual = 0; manual < 2; manual++) {
-    beginDisplay(); drawDrop(true, manual);
-    long weight = 0, sum = 0;
-    for (int x = ICON_DROP_X + 8; x < ICON_DROP_X + ICON_DROP_WIDTH - 8; x++) {
-      for (int y = ICON_DROP_Y + MODE_LETTER_DY - 16; y < ICON_DROP_Y + MODE_LETTER_DY + 3; y++) {
-        if (frameBuffer[y * 240 + x] != COLOR_BG) { weight += x; sum++; }
-      }
-    }
-    const double center = (double)weight / sum + 0.5;                    // in pixels from the left of the screen
-    CHECK(center > ICON_DROP_X + ICON_DROP_WIDTH / 2.0 - 0.8 && center < ICON_DROP_X + ICON_DROP_WIDTH / 2.0 + 0.8);
-  }
-#endif
-
   if (fails == 0) printf("test_text: ALL OK\n");
   return fails ? 1 : 0;
 }

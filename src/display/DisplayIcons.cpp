@@ -5,7 +5,6 @@
 #include "Layout.h"
 #include "Screen.h"
 
-#ifdef DISPLAY_ICONS
 // ------------------------------------------------------------
 // Icons
 
@@ -146,40 +145,10 @@ void drawSteamTag(bool cooldown) {
   }
 }
 
-// The drop icon with the letter of the mode: A (AUTO) or M (MANUAL). Not visible = the icon is erased (blinking).
-// The letter is centered in the drop by its own width (the letters of Poppins Bold have different widths), then moved by MODE_LETTER_DX.
-void drawDrop(bool visible, bool manual) {
+// The drop icon alone. Not visible = the icon is erased (blinking).
+void drawDrop(bool visible) {
   tft.fillRect(ICON_DROP_X, ICON_DROP_Y, ICON_DROP_WIDTH, ICON_DROP_HEIGHT, COLOR_BG);
   if (visible) {
     drawIcon(ICON_DROP_X, ICON_DROP_Y, ICON_DROP, ICON_DROP_WIDTH, ICON_DROP_HEIGHT);
-    drawModeLetter(manual);
   }
 }
-
-// The drop with its letter, drawn over what is there, at the brightness of setTextBrightness (a frame of the fade of a change of mode: the
-// pixels of the icon replace the previous frame, nothing is erased first)
-void drawDropFrame(bool manual) {
-  drawIcon(ICON_DROP_X, ICON_DROP_Y, ICON_DROP, ICON_DROP_WIDTH, ICON_DROP_HEIGHT);
-  drawModeLetter(manual);
-}
-
-// The letter of the mode alone, an opaque block (at the brightness of setTextBrightness): the frames of the fade of a change of mode
-void drawModeLetter(bool manual) {
-  const char letter = manual ? '<' : '4';   // FontTag codes: '4' = A, '<' = M
-  const GFXglyph *glyph = glyphOf(FONT_TAG, letter);
-  const int16_t letterWidth = pgm_read_byte(&glyph->width);
-  const int16_t letterLeft = ICON_DROP_X + (ICON_DROP_WIDTH - letterWidth) / 2 + MODE_LETTER_DX;
-  const char text[2] = {letter, 0};
-  putText(FONT_TAG, letterLeft - (int8_t)pgm_read_byte(&glyph->xOffset), ICON_DROP_Y + MODE_LETTER_DY, COLOR_TAG,
-          reinterpret_cast<Text>(text));
-}
-#else
-void drawDrop(bool, bool) {}
-void drawModeLetter(bool) {}
-void drawDropFrame(bool) {}
-void drawSteamIcon() {}
-void drawSteamTag(bool) {}
-void beginWelcome() {}
-void endWelcome() {}
-void showStandbyPicture() {}
-#endif  // DISPLAY_ICONS

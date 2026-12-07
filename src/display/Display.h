@@ -78,24 +78,13 @@ void endWelcome();
 // WELCOME_MS is 0.
 void showStandbyPicture();
 
-#ifdef DISPLAY_ICONS
 // Draw the three icons (thermometer, drop, clock)
 void drawIcons();
 // The icons of the top of the screen alone (the zone erased by the caller): the gauge and the small thermometer, or the big thermometer
 void drawTopIcons(bool compact);
-#endif
 
-// Show or hide the drop icon alone, with the letter of the mode in it ("M" in MANUAL, "A" in AUTO).
-// Used at start-up, at a change of mode and for the blinking after a no-flow error.
-// Does nothing if DISPLAY_ICONS is not defined.
-void drawDrop(bool visible, bool manual);
-
-// Only the letter of the mode in the drop (the drop must be drawn): at the brightness of setTextBrightness().
-void drawModeLetter(bool manual);
-
-// The drop and its letter together, drawn over what is there at the brightness of setTextBrightness() (the frames of the fade of a change of
-// mode).
-void drawDropFrame(bool manual);
+// Show or hide the drop icon alone: at start-up, when the screen is drawn again and for the blinking after a no-flow error.
+void drawDrop(bool visible);
 
 // The progress arc: a ring of ARC_SEGMENTS segments along the edge of the screen, clockwise from 12 o'clock, in the icon color
 // with smooth edges. drawArcSegments() draws the segments from first to last - 1 (each pixel belongs to one segment, so the order and
@@ -107,7 +96,6 @@ void eraseArc();
 // temperature is drawn, in large digits in the middle of the screen. error: "ERR" instead (probe fault).
 void clearScreen();
 // The decoration of the steaming screen: the thermometer left of the temperature, volutes above it; drawSteamTag() writes the text under it.
-// Does nothing if DISPLAY_ICONS is not defined.
 void drawSteamIcon();
 void drawSteamTag(bool cooldown);   // "STEAM", or "COOLDOWN" while the boiler is cooled down after it (the zone of the text is erased first)
 void drawSteamTemperature(double value, bool error);

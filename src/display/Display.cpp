@@ -501,11 +501,7 @@ void drawCompactIcons(bool compact) {
   eraseZone(COMPACT_ZONE_X, COMPACT_ZONE_Y, COMPACT_ZONE_WIDTH, COMPACT_ZONE_HEIGHT);
   temperatureField.valid = false;   // the temperature is drawn again in full (big or small)
   pressureRowEnd = temperatureRowEnd = COMPACT_VALUE_X;
-#ifdef DISPLAY_ICONS
   drawTopIcons(compact);
-#else
-  (void)compact;
-#endif
 }
 
 void drawCompactPressure(float bar, bool valid) {

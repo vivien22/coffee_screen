@@ -34,10 +34,8 @@ void ScreenController::finishWelcome() {
 #endif
   endWelcome();
   backlight_.reset(0);   // endWelcome() switched it off
-#ifdef DISPLAY_ICONS
   drawIcons();
-  drawDrop(true, editor_.manualLike());   // with the letter of the mode
-#endif
+  drawDrop(true);
 }
 
 // The backlight comes up after the first drawing: the whole screen appears at once, and fades in (BACKLIGHT_FADE_IN_MS) while the loop runs.
@@ -122,15 +120,13 @@ void ScreenController::leaveStandby() {
 // The screen in full: the icons, the drop (as it is: the no-water error may be blinking) and every field, or the steaming
 // temperature alone.
 void ScreenController::redrawScreen() {
-#ifdef DISPLAY_ICONS
   if (steamScreen()) {
     drawSteamIcon();   // the thermometer stays
     drawSteamTag(cooldown_);
   } else {
     drawIcons();
-    drawDrop(dropBlink_.visible(), editor_.manualLike());
+    drawDrop(dropBlink_.visible());
   }
-#endif
   if (compact_ && !steamScreen()) {
     drawCompactIcons(true);   // over the big thermometer just drawn
   }
@@ -243,7 +239,7 @@ void ScreenController::update(uint32_t now) {
 
   // Blinking drop icon (no-water error): hidden at once, then toggled every DROP_BLINK_MS
   if (dropBlink_.update(now)) {
-    drawDrop(dropBlink_.visible(), editor_.manualLike());
+    drawDrop(dropBlink_.visible());
   }
 
   stepFades(now);
@@ -315,33 +311,22 @@ void ScreenController::showNoWater(bool error) {
   if (error) {
     dropBlink_.start();
   } else if (dropBlink_.stop() && canDraw()) {
-    drawDrop(true, editor_.manualLike());   // the error is cleared: the drop stays on
+    drawDrop(true);   // the error is cleared: the drop stays on
   }
 }
 
 // ------------------------------------------------------------
 // User actions
 
-// AUTO <-> MANUAL: the letter in the drop changes and the volume is selected again.
+// AUTO <-> MANUAL (the long push of the start button): the volume is selected again.
 void ScreenController::toggleMode() {
-  // The rows whose content changes and the letter of the drop fade, as at a change of parameter (see FADE_OUT_MS in Config.h)
-  const bool animate = dropBlink_.visible() && !steamScreen() && canDraw() && FADE_OUT_MS + FADE_IN_MS > 0;
-  finishFades();   // a letter that was fading shows its final look: the next change starts from it
-  const bool wasManual = editor_.manualLike();
+  const bool animate = canAnimate();   // the rows whose content changes fade, as at a change of parameter (see FADE_OUT_MS in Config.h)
+  finishFades();   // a row that was fading shows its final look: the next change starts from it
   editor_.toggleMode();
   if (settings().manual) {
     arcTarget_ = 0;   // MANUAL has no target: the ring of an AUTO extraction that becomes a MANUAL one goes
   }
-  if (!animate && canDraw()) {
-    drawDrop(dropBlink_.visible(), editor_.manualLike());
-  }
   activate(PARAMETER_VOLUME, animate, animate);   // the selected parameter may not exist in the new mode
-  if (animate) {
-    fade_[ROW_MODE] = Fade();
-    fade_[ROW_MODE].active = true;
-    fade_[ROW_MODE].from.value = wasManual ? 1.0 : 0.0;
-    fade_[ROW_MODE].to.value = editor_.manualLike() ? 1.0 : 0.0;
-  }
 }
 
 void ScreenController::applySettings(const Settings &settings) {
@@ -977,9 +962,7 @@ void ScreenController::stepRolls(uint32_t now) {
 // What a row shows when the parameter 'active' is selected (see render())
 ScreenController::RowLook ScreenController::lookOf(Row row, ActiveParameter active) const {
   RowLook look;
-  if (row == ROW_MODE) {
-    look.value = editor_.manualLike() ? 1.0 : 0.0;   // the letter: A (0) or M (1)
-  } else if (row == ROW_TEMPERATURE && steamScreen()) {
+  if (row == ROW_TEMPERATURE && steamScreen()) {
     // The steaming mode: large digits, the setpoint being set or the measured temperature (or ERR)
     look.size = TEXT_SIZE_LARGE;
     look.kind = steamSetpointShown_ ? LOOK_STEAM_SETPOINT : (temperatureError_ ? LOOK_ERROR : LOOK_VALUE);
@@ -1018,18 +1001,6 @@ ScreenController::RowLook ScreenController::lookOf(Row row, ActiveParameter acti
 // Draws a row as the look says, whole, with its text at the brightness given. Its zone is erased first, unless erase is false (the next
 // frame of a fade with the same look: the text is drawn over the last frame).
 void ScreenController::drawLook(Row row, const RowLook &look, uint8_t brightness, bool erase) {
-  if (row == ROW_MODE) {
-    // The drop: drawn over the last frame (a frame of the fade), or whole, erased first (a fade that is cut: the other letter may be wider
-    // than this one and leave its edges)
-    setTextBrightness(brightness);
-    if (erase) {
-      drawDrop(dropBlink_.visible(), look.value != 0.0);
-    } else {
-      drawDropFrame(look.value != 0.0);
-    }
-    setTextBrightness(255);
-    return;
-  }
   if (erase) {
     forgetField(row);   // the whole row is drawn: the pixels on the screen are at another brightness
   } else {
@@ -1107,7 +1078,7 @@ bool ScreenController::fadeRow(Row row, const RowLook &before, bool numberToo) {
 uint8_t ScreenController::fadingRows() const {
   uint8_t flags = DIRTY_NONE;
   for (uint8_t row = 0; row < ROW_COUNT; row++) {
-    if (fade_[row].active && row != ROW_MODE) {
+    if (fade_[row].active) {
       flags |= (row == ROW_TEMPERATURE) ? DIRTY_TEMPERATURE : (row == ROW_VOLUME ? (DIRTY_VOLUME | DIRTY_VOLUME_NUMBER)
                                                                                : (DIRTY_DURATION | DIRTY_DURATION_NUMBER));
     }
@@ -1164,10 +1135,6 @@ void ScreenController::stepFades(uint32_t now) {
     const uint32_t elapsed = now - fade.start;
     if (elapsed >= FADE_OUT_MS + FADE_IN_MS) {
       fade.active = false;
-      if (row == ROW_MODE) {
-        drawLook(ROW_MODE, lookOf(ROW_MODE, editor_.active()), 255, false);   // the drop, at full brightness, over the last frame
-        continue;
-      }
       // The row as it is, whole, at full brightness. Drawn over the last frame, without erasing, when it is the look of that frame (an erase
       // followed by the drawing would blink at the very end of the fade); erased first when something changed meanwhile.
       if (lookOf((Row)row, editor_.active()) == fade.to) {
@@ -1202,7 +1169,7 @@ void ScreenController::stepFades(uint32_t now) {
     // The look that comes in shows the number as it is now (the countdown of a phase goes on while its tag fades in). A new number has
     // another width: that frame is drawn whole, erased first, like the first one of a phase.
     bool numberChanged = false;
-    if (!dimming && row != ROW_MODE) {
+    if (!dimming) {
       const RowLook now = lookOf((Row)row, editor_.active());
       if (now.sameShape(fade.to) && now.value != fade.to.value) {
         fade.to = now;

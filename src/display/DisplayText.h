@@ -67,5 +67,5 @@ void eraseZone(int16_t x, int16_t y, int16_t width, int16_t height);
 // The brightness of the texts (setTextBrightness): 255 = full
 extern uint8_t textBrightness;
 
-// A color moved toward COLOR_BG by the brightness of the texts (an icon at the brightness of a fade, see drawDropFrame)
+// A color moved toward COLOR_BG by the brightness of the texts (an icon at the brightness of a fade)
 uint16_t dimColor(uint16_t color);

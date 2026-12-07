@@ -255,8 +255,9 @@ CJMCU-111 encoder, MAX31865 + PT100, PID heater, pump and 3-way valve relays, tw
 ## Behaviour decided by the user (`docs/DOCUMENTATION.md` has the full description; ask before changing)
 - During an extraction a long push does nothing and neither does a double push.
 - A missed push is better than a false one: no encoder detection that can invent a push.
-- Colors: the numbers never change color; the tags (PRE, WAIT, FLUSH, CAL) and the AUTO / MANUAL letter use the icon
-  orange. A tag keeps its place and is not redrawn when only the number changes; the units move as little as possible
+- Colors: the numbers never change color; the tags (PRE, WAIT, FLUSH, CAL) use the icon
+  orange. (2026-12-07, asked by the user: the A / M letter in the drop is gone, the profile choice replaces it;
+  `DISPLAY_ICONS` is gone too, an option of the R3 flash.) A tag keeps its place and is not redrawn when only the number changes; the units move as little as possible
   while a value is set (flicker).
 - The result of an extraction stays 30 s (10 s before 2026-11-24, asked by the user), counted from the END of the flush, no blinking (asked by the user 2026-11-19), then the target volume and
   0 s come back. Same in AUTO and MANUAL; a change of mode resets it.

@@ -430,11 +430,8 @@
 #define WATCHDOG_MS        4000UL
 
 // ---------- Screen ----------
-// Draw the three icons at startup. Disabled: the icon data (about 1 KB) is then not in the flash.
-#define DISPLAY_ICONS
-
 // The welcome picture (a cup of coffee) stays on the screen this long at start-up (ms); 0 = none, and its data
-// (about 1.2 KB of flash, its use in the standby included) is then not in the flash. Needs DISPLAY_ICONS.
+// (about 1.2 KB of flash, its use in the standby included) is then not in the flash.
 #define WELCOME_MS               2000UL
 
 // ---------- Rolling digits ----------

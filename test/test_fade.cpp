@@ -233,15 +233,11 @@ int main() {
     CHECK(inkIn(got, TEMPERATURE_ROW) > 0);
   }
 
-  // 5. A change of mode (AUTO -> MANUAL): the drop (its icon and its letter) and the rows whose content changes (the volume 40 -> 0) fade as at a
+  // 5. A change of mode (AUTO -> MANUAL): the rows whose content changes (the volume 40 -> 0) fade as at a
   // change of parameter; the temperature is not touched; the end is the screen of the new mode drawn as it is
   {
     const Zone DROP = {ICON_DROP_X, ICON_DROP_Y, ICON_DROP_WIDTH, ICON_DROP_HEIGHT};
-    Picture manualScreen, autoScreen, blank;
-    {
-      beginDisplay();   // the screen filled with the background: the drop at brightness 0
-      blank = snapshot();
-    }
+    Picture manualScreen, autoScreen;
     {
       ScreenController sc;
       Settings s = settings();
@@ -261,20 +257,17 @@ int main() {
     sc.showReady();   // what CoffeeMachine does just after
     t++;
     sc.update(t);     // the clock of the fade starts here
-    bool dropWasDark = false;
     bool temperatureStill = true;
     for (uint32_t i = 0; i < TOTAL + 100; i++) {
       t++;
       sc.update(t);
       const Picture now = snapshot();
       temperatureStill = temperatureStill && sameIn(now, autoScreen, TEMPERATURE_ROW);
-      dropWasDark = dropWasDark || sameIn(now, blank, DROP);
     }
     const Picture got = snapshot();
     CHECK(temperatureStill);
-    CHECK(dropWasDark);   // the drop went dark on the way
     CHECK(sameIn(got, manualScreen, VOLUME_ROW) && sameIn(got, manualScreen, DURATION_ROW) && sameIn(got, manualScreen, TEMPERATURE_ROW));
-    CHECK(sameIn(got, manualScreen, DROP));   // the drop with the M, at full brightness
+    CHECK(sameIn(got, manualScreen, DROP));   // the drop is the same in both modes
   }
 
   // 6. The row of the parameter that was selected (here the volume row, LIMIT -> WAIT) changes at once, without a fade, while the row of the new

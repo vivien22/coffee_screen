@@ -62,7 +62,7 @@ A steaming cup of coffee on a dark background. It is shown in two cases:
 </table>
 
 The screen shows three values: the **temperature** (°C), the **volume** (ml) and the **duration** (s).
-The **drop** carries the mode letter (**A** = AUTO, **M** = MANUAL). The small dot next to the thermometer
+The small dot next to the thermometer
 is lit while the heater is on. The parameter being edited is shown with **large digits**.
 
 ### AUTO: an extraction
@@ -155,7 +155,7 @@ The screen moves a little when something changes, and never blinks:
   then the new look fades in in `FADE_IN_MS` = 550 ms, from `FADE_IN_START_PERCENT` = 20 % of the brightness to 100 % (ease-out). Each
   look is drawn at its own size and place: no zoom, the old and the new are never drawn together. When the selection goes to another
   row (temperature, volume, duration), the row that was selected goes back to its normal size at once.
-- **Change of mode** (long push of the start button): the drop, its letter A / M and the rows that change fade the same way.
+- **Change of mode** (long push of the start button): the rows that change fade the same way.
 - **Phase tags and return to ready** (extraction): a tag that appears or disappears (PRE, WAIT, FLUSH) fades the row it belongs to with the
   same timings and mechanism as a change of parameter (out, then in, no zoom, old and new never drawn together; started only when the
   look of the row changes). So does the return to ready after the result (`showReady()`: "27 s" -> "0 s", the volume of the extraction ->
@@ -204,7 +204,7 @@ only the long one is used. The start button also leaves the settings mode (what 
 
 ### Two modes
 
-The mode is shown by the letter in the drop: **A** (AUTO) or **M** (MANUAL). The machine is in AUTO; MANUAL is only reached by holding the start button, for one extraction.
+The profile chosen at rest says how an extraction runs. With a profile that has a target volume, holding the start button also turns that one extraction into a MANUAL one.
 
 **AUTO**: the machine brews a target volume by itself. Parameters, in the order of the settings mode:
 

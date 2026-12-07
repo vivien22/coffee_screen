@@ -18,7 +18,7 @@ static uint16_t dimChannel(uint8_t shift, uint8_t mask, uint16_t foreground) {
   return (uint16_t)(background + (text - background) * textBrightness / 255);
 }
 
-// A color moved toward COLOR_BG by the brightness (an icon at the brightness of a fade, see drawDropFrame)
+// A color moved toward COLOR_BG by the brightness (an icon at the brightness of a fade)
 uint16_t dimColor(uint16_t color) {
   return (dimChannel(11, 0x1F, color) << 11) | (dimChannel(5, 0x3F, color) << 5) | dimChannel(0, 0x1F, color);
 }

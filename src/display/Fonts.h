@@ -973,7 +973,7 @@ const GFXglyph FontUnitGlyphs[] PROGMEM = {
 
 const GFXfont FontUnit PROGMEM = {(uint8_t *)FontUnitBitmaps, (GFXglyph *)FontUnitGlyphs, 0x30, 0x37, 29};
 
-// Phase tag of the duration ("PRE", "WAIT", "FLUSH"), mode letters, "STEAM", "COOLDOWN": 13 px capitals, only the 17 letters needed.
+// Phase tag of the duration ("PRE", "WAIT", "FLUSH"), "STEAM", "COOLDOWN": 13 px capitals, only the 17 letters needed.
 // The letters use the consecutive codes '0'..'@' instead of their ASCII codes, so the glyph table has 17 entries:
 // '0'=P '1'=R '2'=E '3'=W '4'=A '5'=I '6'=T '7'=F '8'=L '9'=U ':'=S ';'=H '<'=M '='=C '>'=O '?'=D '@'=N (mode letter in the drop: "4" = A,
 // "<" = M; "=48" = CAL).   "PRE" = "012"   "WAIT" = "3456"   "FLUSH" = "789:;"   "LIMIT" = "85<56"   "STEAM" = ":624<"

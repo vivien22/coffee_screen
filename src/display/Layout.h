@@ -22,8 +22,6 @@
 #define ICON_DROP_X                   47
 #define ICON_DROP_Y                   102
 // Mode letter in the drop (A = AUTO, M = MANUAL): 15 px capital in the tag font and color, centered in the drop by its own width
-#define MODE_LETTER_DY                32    // from ICON_DROP_Y to its baseline (the letter sits in the middle of the round part of the drop)
-#define MODE_LETTER_DX                1     // pixels to the right of the centered position
 // Progress arc (AUTO extraction): a ring along the edge of the round screen, drawn clockwise from 12 o'clock in ARC_SEGMENTS steps (Config.h).
 // The content stays 12 px inside it: its farthest point is the end of the tags FLUSH / WARM, at 100 from the middle (test_arc).
 #define ARC_OUTER_RADIUS              120.0f   // the screen is 240 px wide: its edge is at 120
