@@ -912,7 +912,7 @@ reaches it), output on **A7**.
   "Time" also stops by itself at its duration, the arc around the screen following it. The duration (1 to 120 s, default 30) is shown at
   rest in small digits under the large volume, as with the other profiles, and set in the settings mode in place of the volume (large digits meanwhile, small from 100 s), only there; it is saved (EEPROM 8184). Neither goes to
   the journal; their settings mode has no pre-infusion, flow limit nor wait.
-- **Choosing one:** at rest (volume selected, no result shown, nothing running), **turning the encoder** goes from one profile to the
+- **Choosing one:** at rest (volume selected, no result shown, nothing running), **turning the encoder** shows the profile in use, then goes from one profile to the
   next, on the **profile screen** (asked by the user 2026-12-06, variant B of the previews): the first turn fades the whole screen out
   with the backlight (`PROFILE_FADE_OUT_MS` 80 ms, faster than the steaming mode), draws "PROFILE" in orange, the short name of the
   profile in the middle and one dot per profile under it (the chosen one orange and larger) in the dark, and fades the backlight in

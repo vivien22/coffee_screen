@@ -294,6 +294,7 @@ static void directCalibration(){
   settle(m); CHECK(savedLoss()>expect-0.01f && savedLoss()<expect+0.01f);
   { Journal jj; JournalEntry je; CHECK(jj.read(0,je) && je.cal==35); }
   // the ready screen: the encoder chooses the profile (2026-12-06; the target is set in the settings mode)
+  m.adjustActiveParameter(2); CHECK(m.screen_.profileScreen() && m.screen_.settings().profile==0);   // the first turn: the profile in use
   m.adjustActiveParameter(2); CHECK(m.screen_.settings().volume==target && m.screen_.settings().profile==1 && m.screen_.profileScreen());
   m.adjustActiveParameter(-2); CHECK(m.screen_.settings().profile==0);
   // the start button validates it and starts the next extraction
@@ -312,6 +313,7 @@ static void directCalibration(){
   m.toggleSettingsMode(); CHECK(!m.settingsMode_);
   // not touched during the result: the encoder sets the target afterwards, CAL is still in the settings cycle
   runAuto(m); for(int i=0;i<320;i++) step(m,100);
+  m.adjustActiveParameter(1); CHECK(m.screen_.profileScreen() && m.screen_.settings().profile==0);   // the first turn: the profile in use
   m.adjustActiveParameter(1); CHECK(m.screen_.activeParameter()==PARAMETER_VOLUME && m.screen_.settings().volume==target && m.screen_.settings().profile==1);
   m.adjustActiveParameter(-1); CHECK(m.screen_.settings().profile==0);
   gotoParam(m,PARAMETER_CALIBRATION); CHECK(m.screen_.activeParameter()==PARAMETER_CALIBRATION && !m.directCalibration_);
@@ -1021,7 +1023,7 @@ static void weighed(){
   // at rest too; a turn at rest shows the name of the profile for a moment, then the weight comes back
   for(int i=0;i<3500;i++){ t+=10; weigh(); m.update(); }
   CHECK(m.screen_.weightTenths_!=ScreenController::NO_WEIGHT);
-  m.adjustActiveParameter(1); m.adjustActiveParameter(-1); t+=10; weigh(); m.update();
+  m.adjustActiveParameter(1); t+=10; weigh(); m.update();
   CHECK(m.screen_.profileScreen() && m.screen_.settings().profile==0);
   for(int i=0;i<(int)(PROFILE_NAME_SHOW_MS/10)+10;i++){ t+=10; weigh(); m.update(); }
   CHECK(!m.screen_.profileScreen() && m.screen_.weightTenths_!=ScreenController::NO_WEIGHT);
@@ -1113,7 +1115,8 @@ static void profiles(){
     CoffeeMachine m; t=1000; m.begin();
     CHECK(m.screen_.settings().profile==0);
     calls.clear(); m.adjustActiveParameter(1); step(m,20);
-    CHECK(m.screen_.settings().profile==1 && m.screen_.profileScreen() && has("name(Gagne 1/3)") && has("profileTitle"));
+    CHECK(m.screen_.settings().profile==0 && m.screen_.profileScreen() && has("name(Ascaso)") && has("profileTitle"));
+    calls.clear(); m.adjustActiveParameter(1); step(m,20); CHECK(m.screen_.settings().profile==1 && has("name(Gagne 1/3)"));
     m.adjustActiveParameter(-1); CHECK(m.screen_.settings().profile==0);
     m.adjustActiveParameter(-1); CHECK(m.screen_.settings().profile==3);   // round
     m.adjustActiveParameter(1); m.adjustActiveParameter(1); CHECK(m.screen_.settings().profile==1);
@@ -1155,7 +1158,7 @@ static void manualAndTime(){
   memset(EEPROM.mem,0xFF,sizeof(EEPROM.mem)); SettingsStore st; st.load();
   {
     CoffeeMachine m; t=1000; m.begin();
-    for(int i=0;i<2;i++) m.adjustActiveParameter(1);
+    for(int i=0;i<3;i++) m.adjustActiveParameter(1);   // opens, then two profiles further
     m.screen_.leaveProfileScreen(); step(m,50);
     CHECK(m.screen_.settings().profile==2 && m.screen_.editor_.manualLike() && !m.screen_.editor_.timed());
     CHECK(m.screen_.volumeShown_==0 && m.screen_.durationShown_==0);
@@ -1169,7 +1172,7 @@ static void manualAndTime(){
     m.flow_.rate=0.0f; settle(m); Journal jj; JournalEntry je; CHECK(!jj.read(0,je));
     for(int i=0;i<320;i++) step(m,100);
     // "Time": its duration is shown at rest and set in the settings mode, 1 to 120 s
-    m.adjustActiveParameter(1); m.screen_.leaveProfileScreen(); step(m,50);
+    m.adjustActiveParameter(1); m.adjustActiveParameter(1); m.screen_.leaveProfileScreen(); step(m,50);
     CHECK(m.screen_.settings().profile==3 && m.screen_.editor_.timed() && m.screen_.durationShown_==30 && m.screen_.volumeShown_==0);
     CHECK(m.screen_.durationSize(PARAMETER_VOLUME)==TEXT_SIZE_SMALL);
     m.lastActivityAt_=t; m.toggleSettingsMode(); step(m,50); CHECK(m.screen_.durationSize(PARAMETER_VOLUME)==TEXT_SIZE_LARGE);

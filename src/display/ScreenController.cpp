@@ -448,6 +448,15 @@ bool ScreenController::selectProfile(int16_t delta) {
   if (count < 2 || delta == 0) {
     return false;
   }
+  profileNameUntil_ = millis() + PROFILE_NAME_SHOW_MS;
+  if (!profileScreen_) {
+    // The first turn opens the screen on the profile in use, without changing it (asked by the user 2026-12-07): the whole screen goes
+    // dark, the profile screen is drawn in the dark (drawNewScreen) and lit
+    profileScreen_ = true;
+    profileFading_ = false;
+    changeScreen(true);
+    return false;
+  }
   const int16_t step = delta > 0 ? 1 : -1;   // one profile per notch movement, whatever the step of the encoder
   int16_t next = (int16_t)((settings().profile + step + count) % count);
   if (next < 0 || next >= count) {
@@ -456,14 +465,8 @@ bool ScreenController::selectProfile(int16_t delta) {
   editor_.setProfile(next);
   volumeShown_ = editor_.readyVolume();       // the targets of this profile, for the usual screen that comes back
   durationShown_ = editor_.readyDuration();
-  profileNameUntil_ = millis() + PROFILE_NAME_SHOW_MS;
 
-  if (!profileScreen_) {
-    // The first turn: the whole screen goes dark, the profile screen is drawn in the dark (drawNewScreen) and lit
-    profileScreen_ = true;
-    profileFading_ = false;
-    changeScreen(true);
-  } else if (backlight_.phase() != BacklightFade::OUT && !profileFading_) {
+  if (backlight_.phase() != BacklightFade::OUT && !profileFading_) {
     // The next turns: the name fades out from its brightness, the new one fades in (stepProfileFade); a turn during the fade changes
     // only the name that comes (or, in its fade in, starts a fade out from where it is)
     profileFading_ = true;

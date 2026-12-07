@@ -107,7 +107,7 @@ int main(int argc, char **argv) {
   // The choice of the profile at rest (variant B, 2026-12-06): a turn replaces the whole screen (backlight fade) by the profile screen;
   // the next turn fades the name only (in the middle of that fade, then settled)
   {
-    ScreenController sc; ready(sc); sc.selectProfile(1);
+    ScreenController sc; ready(sc); sc.selectProfile(1); sc.selectProfile(1);   // opens, then the next profile
     for (int i = 0; i < 40; i++) { now_ += 20; sc.update(now_); }
     save("profile-gagne");
     sc.selectProfile(1);   // the next turn: back to the first of the list

@@ -193,7 +193,7 @@ CJMCU-111 encoder, MAX31865 + PT100, PID heater, pump and 3-way valve relays, tw
     `"utility": true`). Turning the encoder at rest selects the profile on the PROFILE SCREEN (asked 2026-12-06, variant B: "PROFILE" +
     short name + dots; first turn = backlight fade `PROFILE_FADE_OUT_MS` 80 / `PROFILE_FADE_IN_MS` 150, next turns fade the name only, back to
     the usual screen 2.5 s (5 s until 2026-12-07) after the last turn or on any button; names "Ascaso" and "Gagne 1/3", '/' = code ':' of FontName; `ScreenController::selectProfile`,
-    EEPROM byte 9); the volume is set in the settings mode. Only the menu volume overrides the JSON; phase temperatures ignored.
+    EEPROM byte 9); the volume is set in the settings mode. Since 2026-12-07 (asked) the FIRST turn only opens the screen on the profile in use. Only the menu volume overrides the JSON; phase temperatures ignored.
   - Pumps `pressure` / `flow` with limits, transitions, adaptive: `ExtractionController::regulatePump()`, `coffee/PressureControl`
     (FF + PID, drive mapped to PUMP_START_LEVEL..100, level to the dimmer at most every PUMP_LEVEL_HOLD_MS). Gains are GUESSES from a
     simulation (test_pressure_control). Without a valid pressure: pressure targets never reached, pressure pump at 100 %.

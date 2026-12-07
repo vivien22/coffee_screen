@@ -210,7 +210,7 @@ int main() {
   oldHash = hashOf();
   events.clear();
   requestAt = t;
-  CHECK(sc.selectProfile(1) && sc.profileScreen());
+  CHECK(!sc.selectProfile(1) && sc.profileScreen() && sc.settings().profile == 0);   // opens on the profile in use
   CHECK(hashOf() == oldHash);               // nothing drawn by the call: the old screen is lit
   settle(sc);
   zero = checkFade(oldHash);
@@ -219,7 +219,7 @@ int main() {
   const Picture firstProfile = snapshot();
   CHECK(completeRedraw(sc) == firstProfile);
   events.clear();
-  sc.selectProfile(1);                      // the next turn: the name only (the fades of the text are off in this test: at once)
+  CHECK(sc.selectProfile(1));               // the next turn: the name only (the fades of the text are off in this test: at once)
   run(sc, 100);
   CHECK(events.empty() && snapshot() != firstProfile && snapshot() == completeRedraw(sc));
   run(sc, PROFILE_NAME_SHOW_MS - 1000);
