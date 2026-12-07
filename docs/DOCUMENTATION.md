@@ -810,7 +810,7 @@ before the target and learns the delay itself, see [The stop before the target](
 | Safety | What it does |
 |---|---|
 | **No-flow** | If the water entering the boiler (In sensor) does not increase by 2 ml in 5 s while the pump runs, the pump stops and the drop blinks. **AUTO / profile extraction** (pre-infusion or main phase, asked 2026-12-06): it is only **paused**, the valve stays as it was and the phase is kept; after refilling the tank, a push of the start button makes it **go on where it stopped** (the pause counts neither in the duration nor in the curve, nor for `DURATION_MAX`), up to the target; a second push ends it as usual. No CAL is offered after it and the scale does not correct the loss. **MANUAL and the cup warming** stop: a push of the start button clears the error (the only way) |
-| **Overpressure** (branch `pressure`, with `PRESSURE_SENSOR`) | 3 windows of 20 ms in a row at **11 bar** or more (`PRESSURE_MAX_BAR`; the transducer is rated 12 bar) stop the pump **whatever runs**: extraction, MANUAL, flush, warm up, cooldown, or even nothing (the boiler under pressure). The drop blinks as for the no-flow error, but the start button does NOT clear it: **only a reboot** does. Written in the journal with the reason `OVERPRESSURE` and the phase it stopped (`RUN`, `FLUSH`, `WARM`, `MANUAL`, `IDLE` = nothing ran) |
+| **Overpressure** (with `PRESSURE_SENSOR`) | 3 windows of 20 ms in a row at **11 bar** or more (`PRESSURE_MAX_BAR`; the transducer is rated 12 bar) stop the pump **whatever runs**: extraction, MANUAL, flush, warm up, cooldown, or even nothing (the boiler under pressure). The drop blinks as for the no-flow error, but the start button does NOT clear it: **only a reboot** does. Written in the journal with the reason `OVERPRESSURE` and the phase it stopped (`RUN`, `FLUSH`, `WARM`, `MANUAL`, `IDLE` = nothing ran) |
 | **Maximum duration** | An extraction stops with an error after `DURATION_MAX` seconds (120 by default) |
 | **Pre-infusion timeout** | The pre-infusion ends after 30 s even if its volume is not reached |
 | **Temperature sensor** | MAX31865 fault or implausible value, even a single reading: the heater is off and the screen shows **ERR** **until the next reboot** (power off and on), even if the next readings are good |
@@ -872,7 +872,7 @@ The resistors and other parts advised in this documentation, in one place:
 | Independent **thermal fuse / thermostat** | on the boiler | no firmware safety replaces it |
 | Optional: **1 kΩ in series + 1 µF to GND** | on A7, near the Nano | a low-pass (about 160 Hz) before the readings at 1 kHz, only if the windows of `b` are noisy |
 
-### The pressure transducer (branch `pressure`, read since 2026-12-06)
+### The pressure transducer (read since 2026-12-06, with `PRESSURE_SENSOR`)
 
 A G1/4 transducer, 5 V, **0.5 to 4.5 V for 0 to 12 bar**, mounted **between the pump and the boiler** (the cold side: no steam
 reaches it), output on **A7**.

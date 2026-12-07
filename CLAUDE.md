@@ -17,7 +17,7 @@ CJMCU-111 encoder, MAX31865 + PT100, PID heater, pump and 3-way valve relays, tw
   watchdog `WATCHDOG_MS`). `src/platform/nano_r4/wiring_private.h` is an empty stand-in that Adafruit_GC9A01A needs. Keep the board
   specific code in that folder.
 - The shared pins: pump SSR D4 (after the dimmer, which is in I2C on D1 SDA / D0 SCL), valve A3, flow In A1, flow Out A2 (A1 = channel 6, A2 = channel 7; D2 / D3 = channels 0 / 1; no interrupt on A4
-  nor A5; start button A0; steam switch A6; A7 the pressure transducer, `PIN_PRESSURE`, read on the branch `pressure`, see below). A GPIO gives 8 mA at most.
+  nor A5; start button A0; steam switch A6; A7 the pressure transducer, `PIN_PRESSURE`, read only with `PRESSURE_SENSOR`, see below). A GPIO gives 8 mA at most.
 - Select button gestures (asked by the user 2026-12-05, REPLACES the gestures of the two notes below and every "double push = next
   parameter" elsewhere): the flush starts at the push itself; a long push OR a double push turns it into a warm up (tag WARM blinking in
   the duration field). Settings mode: entered and left by a long push of the ENCODER (no flush), the select button then = next parameter
@@ -168,7 +168,7 @@ CJMCU-111 encoder, MAX31865 + PT100, PID heater, pump and 3-way valve relays, tw
 - A flush that becomes a warm up (asked by the user 2026-12-05): the water of the flush is counted without being shown and is part of the
   warm up volume (`carriedMl_`), its time is part of the duration, and the arc goes on from where the flush had it (`carriedArc_`, no restart, no jump back).
 
-## Pressure transducer (branch `pressure`, started 2026-12-06)
+## Pressure transducer (started 2026-12-06 on the branch `pressure`, merged into master 2026-12-07)
 - A7, 0.5-4.5 V = 0-12 bar, between the pump and the boiler, same 5 V as the Nano (ratiometric: no reading of the 5 V). A timer interrupt
   (`platform/PressureAdcRenesas.cpp`, FspTimer, 1 kHz, analogRead 14 bits) makes windows of 20 ms (a mains period) in a queue;
   `drivers/PressureSensor` converts, checks (fault out of 0.2..4.8 V) and filters them (`drivers/PressureFilter`, two-state Kalman,

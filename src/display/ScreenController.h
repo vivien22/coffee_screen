@@ -105,7 +105,7 @@ class ScreenController {
     // called again (the setpoint is still shown while it is edited). Call it on every pass.
     void showTemperatureError();
     void showHeaterState(bool on);
-    // The pressure transducer (branch pressure): present = it is fitted and read; extracting = something runs (extraction, flush, warm up).
+    // The pressure transducer (PRESSURE_SENSOR): present = it is fitted and read; extracting = something runs (extraction, flush, warm up).
     // While both are true the top of the screen is compact: a pressure row (gauge) and a smaller temperature row in place of the
     // thermometer and the temperature (the mockup validated by the user, 2026-12-06); at rest the usual screen comes back. In the steaming
     // mode the pressure is shown under STEAM when the transducer is present. valid false: "--" (fault, not filtered yet). Call it on
