@@ -922,16 +922,20 @@ void ScreenController::setCompact(bool compact) {
 
 // The volume field as it shows the extraction (see render()), with the progress of a roll
 void ScreenController::drawVolumeValue(int16_t value, bool redrawTag, uint8_t progress) {
-  drawVolume(weightShown() ? weightTenths_ : value, editor_.active() == PARAMETER_VOLUME && !editor_.timed() ? TEXT_SIZE_LARGE : TEXT_SIZE_SMALL, volumeTag(), redrawTag, progress);
+  drawVolume(weightShown() ? weightTenths_ : value, editor_.active() == PARAMETER_VOLUME && !timeBeingSet(editor_.active()) ? TEXT_SIZE_LARGE : TEXT_SIZE_SMALL, volumeTag(), redrawTag, progress);
 }
 
 void ScreenController::drawDurationValue(int16_t value, bool redrawTag, uint8_t progress) {
   drawDuration(value, durationSize(editor_.active()), durationTagShown_, redrawTag, progress);
 }
 
-// The duration is in large digits when it is the main parameter ("Time" profile), without a tag
+// "Time": the volume stays in large digits as with the other profiles; the duration takes them only while it is being set
+bool ScreenController::timeBeingSet(ActiveParameter active) const {
+  return settingsBlink_ && editor_.timed() && active == PARAMETER_VOLUME;
+}
+
 TextSize ScreenController::durationSize(ActiveParameter active) const {
-  return editor_.timed() && active == PARAMETER_VOLUME && durationTagShown_ == PHASE_TAG_NONE ? TEXT_SIZE_LARGE : TEXT_SIZE_SMALL;
+  return timeBeingSet(active) && durationTagShown_ == PHASE_TAG_NONE ? TEXT_SIZE_LARGE : TEXT_SIZE_SMALL;
 }
 
 // Draws the next frame of each roll in progress, when it is due, and the end of a roll (the new number as it is).
@@ -973,7 +977,7 @@ ScreenController::RowLook ScreenController::lookOf(Row row, ActiveParameter acti
     } else if (active == PARAMETER_CALIBRATION) {
       look.kind = LOOK_CALIBRATION; look.size = TEXT_SIZE_LARGE; look.tag = PHASE_TAG_CALIBRATION; look.value = editor_.calibrationValue();
     } else {
-      look.size = active == PARAMETER_VOLUME && !editor_.timed() ? TEXT_SIZE_LARGE : TEXT_SIZE_SMALL; look.tag = volumeTag(); look.value = weightShown() ? weightTenths_ : volumeShown_;
+      look.size = active == PARAMETER_VOLUME && !timeBeingSet(active) ? TEXT_SIZE_LARGE : TEXT_SIZE_SMALL; look.tag = volumeTag(); look.value = weightShown() ? weightTenths_ : volumeShown_;
     }
   } else {
     if (active == PARAMETER_PREINFUSION_WAIT) {
@@ -1023,7 +1027,7 @@ void ScreenController::drawLook(Row row, const RowLook &look, uint8_t brightness
 }
 
 ScreenController::Row ScreenController::rowOf(ActiveParameter parameter) const {
-  if (parameter == PARAMETER_VOLUME && editor_.timed()) {
+  if (timeBeingSet(parameter)) {
     return ROW_DURATION;
   }
   if (parameter == PARAMETER_TEMPERATURE) {
@@ -1187,8 +1191,23 @@ void ScreenController::setSettingsBlink(bool on) {
   if (on == settingsBlink_) {
     return;
   }
-  settingsBlink_ = on;
   showSettingsRow();
+  const RowLook volumeBefore = lookOf(ROW_VOLUME, editor_.active());
+  const RowLook durationBefore = lookOf(ROW_DURATION, editor_.active());
+  settingsBlink_ = on;
+  settingsBlinkAt_ = lastNow_;
+  // "Time": the digits of the two rows change size with the mode (see timeBeingSet())
+  resizeRow(ROW_VOLUME, volumeBefore);
+  resizeRow(ROW_DURATION, durationBefore);
+}
+
+void ScreenController::resizeRow(Row row, const RowLook &before) {
+  if (lookOf(row, editor_.active()).sameShape(before)) {
+    return;
+  }
+  if (!canAnimate() || !fadeRow(row, before, false)) {
+    dirty_ |= dirtyOf(row);
+  }
 }
 
 // At once, whatever the phase (a turn, another parameter, the end of the mode): the row is drawn whole again

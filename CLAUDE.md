@@ -182,15 +182,17 @@ CJMCU-111 encoder, MAX31865 + PT100, PID heater, pump and 3-way valve relays, tw
   blank slot: `Journal::read()` now treats only an all-0xFF slot as blank, which also fixed END_DIMMER entries that were taken for
   blank ones); outside an AUTO extraction a line of its own with the phase (FLUSH, WARM, MANUAL, IDLE). Test `overpressure()` of
   test_machine.
+- "Time" screen (asked 2026-12-07): the volume stays LARGE as with the other profiles, the duration is large only while set in the
+  settings mode (`ScreenController::timeBeingSet()`); outside that mode a turn never changes it (not even over the result).
 - "Manual" and "Time" profiles (asked by the user 2026-12-07; `manual.json`, `time.json`): `profileStyle()`, run by
   `ExtractionController::startManual()` (state MANUAL, not journalled); "Time" ends on its duration (`Settings::timeSeconds`, 1..120 s,
-  EEPROM 8184) with the arc, and its duration is the main parameter in place of the volume (`ParameterEditor::timed()`).
+  EEPROM 8184) with the arc, and its duration is set in place of the volume (`ParameterEditor::timed()`).
 - Coded on 2026-12-06 (decided by the user that day, nothing tried on the machine: no transducer yet; details in "Profiles with a
   pressure" of docs/DOCUMENTATION.md):
   - Profiles: `docs/profiles/gagne.json` ("Gagne") built in beside current_auto ("Ascaso"); `PROFILE_LIST` in Profiles.h (manual.json is
     `"utility": true`). Turning the encoder at rest selects the profile on the PROFILE SCREEN (asked 2026-12-06, variant B: "PROFILE" +
     short name + dots; first turn = backlight fade `PROFILE_FADE_OUT_MS` 80 / `PROFILE_FADE_IN_MS` 150, next turns fade the name only, back to
-    the usual screen 5 s after the last turn or on any button; names "Ascaso" and "Gagne 1/3", '/' = code ':' of FontName; `ScreenController::selectProfile`,
+    the usual screen 2.5 s (5 s until 2026-12-07) after the last turn or on any button; names "Ascaso" and "Gagne 1/3", '/' = code ':' of FontName; `ScreenController::selectProfile`,
     EEPROM byte 9); the volume is set in the settings mode. Only the menu volume overrides the JSON; phase temperatures ignored.
   - Pumps `pressure` / `flow` with limits, transitions, adaptive: `ExtractionController::regulatePump()`, `coffee/PressureControl`
     (FF + PID, drive mapped to PUMP_START_LEVEL..100, level to the dimmer at most every PUMP_LEVEL_HOLD_MS). Gains are GUESSES from a

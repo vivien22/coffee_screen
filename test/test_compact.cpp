@@ -220,7 +220,7 @@ int main() {
     (void)rest;
   }
 
-  // ---- the "Time" profile: the duration is the main parameter, large up to 99 s and small from 100 s: the incremental drawing
+  // ---- the "Time" profile: the volume large at rest, the duration while it is set (settings mode): the incremental drawing
   // equals a fresh one
   {
     Settings timed = settings();
@@ -251,6 +251,17 @@ int main() {
       const int diff = differences(incremental, snapshot());
       if (diff) printf("time %d s: %d pixels differ\n", total, diff);
       CHECK(diff == 0);
+    }
+    // into the settings mode and out of it: the two rows change size, and come back to what they were
+    const Picture atRest = snapshot();
+    for (int when : {1, 100, 700, 1300}) {
+      sc.setSettingsBlink(true);
+      CHECK(sc.durationSize(PARAMETER_VOLUME) == TEXT_SIZE_LARGE);
+      run(sc, when);
+      sc.setSettingsBlink(false);
+      CHECK(sc.durationSize(PARAMETER_VOLUME) == TEXT_SIZE_SMALL);
+      settle(sc);
+      CHECK(differences(atRest, snapshot()) == 0);
     }
   }
 

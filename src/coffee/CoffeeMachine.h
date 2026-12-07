@@ -53,6 +53,7 @@ class CoffeeMachine {
     void startWarm();          // double or long push of the select button: replaces the flush
     void toggleSettingsMode(); // long push of the encoder
     void leaveSettingsMode();  // long push of the encoder, or timeout
+    void endSettingsMode();    // the mode ends, on the machine and on the screen
     bool readyForWater();      // a flush or a warm up can start: what was being set is kept, the volume is selected
     void selectNextParameter();   // select the next parameter (volume, pre-infusion, wait, flush, temperature); ignored during
                                   // the extraction, a flush or a warm up

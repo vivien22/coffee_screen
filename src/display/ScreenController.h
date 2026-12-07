@@ -305,6 +305,8 @@ class ScreenController {
     void drawLook(Row row, const RowLook &look, uint8_t brightness, bool erase = true);
     Row rowOf(ActiveParameter parameter) const;    // the row (volume, duration, temperature) that shows a parameter
     TextSize durationSize(ActiveParameter active) const;
+    bool timeBeingSet(ActiveParameter active) const;   // "Time" in the settings mode, on its duration
+    void resizeRow(Row row, const RowLook &before);    // fades to the look of the row now, if its shape changed
     uint8_t dirtyOf(Row row) const;
     uint8_t fadingRows() const;
     bool canAnimate() const;   // a row can fade now: no steaming screen, nothing going dark, the fades are not switched off

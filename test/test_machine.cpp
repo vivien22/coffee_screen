@@ -1171,7 +1171,9 @@ static void manualAndTime(){
     // "Time": its duration is shown at rest and set in the settings mode, 1 to 120 s
     m.adjustActiveParameter(1); m.screen_.leaveProfileScreen(); step(m,50);
     CHECK(m.screen_.settings().profile==3 && m.screen_.editor_.timed() && m.screen_.durationShown_==30 && m.screen_.volumeShown_==0);
-    m.toggleSettingsMode(); m.adjustActiveParameter(500); CHECK(m.screen_.settings().timeSeconds==120 && m.screen_.durationShown_==120);
+    CHECK(m.screen_.durationSize(PARAMETER_VOLUME)==TEXT_SIZE_SMALL);
+    m.lastActivityAt_=t; m.toggleSettingsMode(); step(m,50); CHECK(m.screen_.durationSize(PARAMETER_VOLUME)==TEXT_SIZE_LARGE);
+    m.adjustActiveParameter(500); CHECK(m.screen_.settings().timeSeconds==120 && m.screen_.durationShown_==120);
     m.adjustActiveParameter(-500); CHECK(m.screen_.settings().timeSeconds==1);
     m.adjustActiveParameter(19); CHECK(m.screen_.settings().timeSeconds==20);
     // no pre-infusion, limit nor wait in its cycle
@@ -1188,6 +1190,8 @@ static void manualAndTime(){
     CHECK(!m.extraction_.isActive() && !PUMPON && m.extraction_.state()==EXTRACTION_FINISHED && m.extraction_.durationSeconds()==20);
     CHECK(half>=ARC_SEGMENTS*45/100 && half<=ARC_SEGMENTS*55/100);
     CHECK(m.screen_.durationShown_==20 && m.screen_.arcTarget_==0);   // the result, without the arc
+    m.adjustActiveParameter(5);   // over the result: a turn changes nothing
+    CHECK(m.screen_.settings().timeSeconds==20 && m.screen_.durationShown_==20 && m.screen_.settings().profile==3);
     for(int i=0;i<320;i++) step(m,100);
     CHECK(m.screen_.durationShown_==20 && m.screen_.volumeShown_==0);   // ready again
     // a push before the end stops it

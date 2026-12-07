@@ -910,14 +910,14 @@ reaches it), output on **A7**.
 - **"Manual" and "Time"** (2026-12-07): no target volume; the pump runs at full power with the valve open while the volume (or the weight
   of the scale) and the time go on, until a push of the start button ("Manual" also stops with an error after `DURATION_MAX`, 120 s).
   "Time" also stops by itself at its duration, the arc around the screen following it. The duration (1 to 120 s, default 30) is shown at
-  rest in large digits (small from 100 s) and set in the settings mode in place of the volume; it is saved (EEPROM 8184). Neither goes to
+  rest in small digits under the large volume, as with the other profiles, and set in the settings mode in place of the volume (large digits meanwhile, small from 100 s), only there; it is saved (EEPROM 8184). Neither goes to
   the journal; their settings mode has no pre-infusion, flow limit nor wait.
 - **Choosing one:** at rest (volume selected, no result shown, nothing running), **turning the encoder** goes from one profile to the
   next, on the **profile screen** (asked by the user 2026-12-06, variant B of the previews): the first turn fades the whole screen out
   with the backlight (`PROFILE_FADE_OUT_MS` 80 ms, faster than the steaming mode), draws "PROFILE" in orange, the short name of the
   profile in the middle and one dot per profile under it (the chosen one orange and larger) in the dark, and fades the backlight in
   (`PROFILE_FADE_IN_MS` 150 ms). The next turns only fade the name (as a change of parameter: `FADE_OUT_MS` then `FADE_IN_MS`, no dark
-  screen); the dots change with it. `PROFILE_NAME_SHOW_MS` (5 s) after the last turn, or at once on any other action (a button, the long
+  screen); the dots change with it. `PROFILE_NAME_SHOW_MS` (2.5 s) after the last turn, or at once on any other action (a button, the long
   push of the encoder, the steam switch, an extraction), the usual screen comes back the same way. The choice is saved (EEPROM byte 9).
   The volume is set in the settings mode (long push of the encoder). A short name has up to 11 characters (letters, digits, spaces and
   "/", the slash being the code ':' of `FontName`) and at most `PROFILE_NAME_MAX_WIDTH` (176 px) wide (`test_text`); in the journal line

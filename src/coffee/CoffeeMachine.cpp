@@ -652,9 +652,14 @@ void CoffeeMachine::toggleSettingsMode() {
   }
 }
 
+void CoffeeMachine::endSettingsMode() {
+  settingsMode_ = false;
+  screen_.setSettingsBlink(false);
+}
+
 // Long push of the encoder or SETTINGS_MODE_TIMEOUT_MS without any action: what was being set is kept, the volume is selected again.
 void CoffeeMachine::leaveSettingsMode() {
-  settingsMode_ = false;
+  endSettingsMode();
   if (screen_.activeParameter() == PARAMETER_CALIBRATION) {
     validateCalibration();
   }
@@ -732,7 +737,7 @@ void CoffeeMachine::enterSteaming() {
   if (directCalibration_) {
     closeDirectCalibration();   // the weight entered is validated first
   }
-  settingsMode_ = false;
+  endSettingsMode();
   stopCooldown();
   saveSettings();
   steaming_ = true;
@@ -821,6 +826,12 @@ void CoffeeMachine::adjustActiveParameter(int16_t delta) {
   }
   if (directCalibration_) {
     calibrationTurnedAt_ = millis();
+  }
+
+  // The duration of "Time" is set in the settings mode only: not by a turn over the result (asked by the user 2026-12-07)
+  if (!settingsMode_ && screen_.activeParameter() == PARAMETER_VOLUME &&
+      profileStyle((uint8_t)screen_.settings().profile) == PROFILE_STYLE_TIME) {
+    return;
   }
 
   // Only the temperature can be changed during an extraction (flush included): the volume and
@@ -941,7 +952,7 @@ void CoffeeMachine::pollStartButton() {
 //   after a no-water error: the error is cleared, nothing is started;
 //   nothing is running: whatever was being set is kept, the volume is selected again and an extraction starts.
 void CoffeeMachine::handleStartButton() {
-  settingsMode_ = false;   // the start button leaves the settings mode (what was being set is kept below)
+  endSettingsMode();   // the start button leaves the settings mode (what was being set is kept below)
   if (stopCalibration("button")) {
     return;   // the push stops the calibration, nothing else
   }
@@ -1065,7 +1076,7 @@ void CoffeeMachine::handleSettingsLine(const char *line) {
   if (journal_.writePending()) {
     journal_.write();   // the entry first: it was made with the old values
   }
-  settingsMode_ = false;       // what was being set on the machine is kept (it is in settings), the volume is selected
+  endSettingsMode();       // what was being set on the machine is kept (it is in settings), the volume is selected
   screen_.withdrawCalibration();   // its estimate was made with the old values
   directCalibration_ = false;
   resultShown_ = false;

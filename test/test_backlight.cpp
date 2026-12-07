@@ -204,7 +204,7 @@ int main() {
   CHECK(snapshot().size() == before.size());
 
   // ---- the profile screen (2026-12-06): a turn at rest fades the whole screen out, faster than the steaming mode (PROFILE_FADE_*), the
-  // profile screen is drawn in the dark; the next turns change the name without a dark screen; 5 s after the last turn the usual screen
+  // profile screen is drawn in the dark; the next turns change the name without a dark screen; PROFILE_NAME_SHOW_MS after the last turn the usual screen
   // comes back the same way
   CHECK(PROFILE_FADE_OUT_MS < BACKLIGHT_FADE_OUT_MS && PROFILE_FADE_IN_MS < BACKLIGHT_FADE_IN_MS);
   oldHash = hashOf();
@@ -222,12 +222,12 @@ int main() {
   sc.selectProfile(1);                      // the next turn: the name only (the fades of the text are off in this test: at once)
   run(sc, 100);
   CHECK(events.empty() && snapshot() != firstProfile && snapshot() == completeRedraw(sc));
-  run(sc, 4000);
-  sc.selectProfile(1);                      // a turn 4 s later: 5 s more
-  run(sc, 4000);
+  run(sc, PROFILE_NAME_SHOW_MS - 1000);
+  sc.selectProfile(1);                      // a turn before the end: the whole time again
+  run(sc, PROFILE_NAME_SHOW_MS - 1000);
   CHECK(sc.profileScreen() && events.empty());
   oldHash = hashOf();
-  run(sc, 1100);                            // 5 s after the last turn
+  run(sc, 1100);                            // PROFILE_NAME_SHOW_MS after the last turn
   settle(sc);
   CHECK(!sc.profileScreen());
   checkFade(oldHash);
