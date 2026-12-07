@@ -36,6 +36,80 @@ static const RemoteItem ITEMS[] = {
 };
 static const uint8_t ITEM_COUNT = sizeof(ITEMS) / sizeof(ITEMS[0]);
 
+// A stop delay: hundredths of a second (the same SET line as the others, with two decimals). The limits are those of the learning
+// (STOP_DELAY_MAX_S, SCALE_STOP_DELAY_MAX_S), so that a value typed here is one the machine could have learned.
+struct DelayItem {
+  const char *name;
+  int16_t maximum;   // hundredths of a second
+  int16_t standard;
+};
+static const DelayItem DELAY_ITEMS[] = {
+  {"flowstop",  (int16_t)(STOP_DELAY_MAX_S * 100.0f + 0.5f),       (int16_t)(STOP_DELAY_DEFAULT_S * 100.0f + 0.5f)},
+  {"scalestop", (int16_t)(SCALE_STOP_DELAY_MAX_S * 100.0f + 0.5f), (int16_t)(SCALE_STOP_DELAY_DEFAULT_S * 100.0f + 0.5f)},
+};
+static const uint8_t DELAY_ITEM_COUNT = sizeof(DELAY_ITEMS) / sizeof(DELAY_ITEMS[0]);
+
+static const DelayItem *findDelayItem(const char *name) {
+  for (uint8_t i = 0; i < DELAY_ITEM_COUNT; i++) {
+    if (strcmp(DELAY_ITEMS[i].name, name) == 0) {
+      return &DELAY_ITEMS[i];
+    }
+  }
+  return 0;
+}
+
+bool isDelaySetting(const char *name) { return findDelayItem(name) != 0; }
+
+// "0.45", "1,2", "1" in hundredths. false: not a number, more than two decimals or far too large.
+static bool parseHundredths(const char *text, int32_t &value) {
+  int32_t whole = 0;
+  uint8_t digits = 0;
+  while (*text >= '0' && *text <= '9' && digits < 6) {
+    whole = whole * 10 + (*text++ - '0');
+    digits++;
+  }
+  if (digits == 0) {
+    return false;
+  }
+  value = whole * 100;
+  if (*text == '.' || *text == ',') {
+    text++;
+    int32_t scale = 10;
+    uint8_t decimals = 0;
+    while (*text >= '0' && *text <= '9' && decimals < 2) {
+      value += (*text++ - '0') * scale;
+      scale /= 10;
+      decimals++;
+    }
+    if (decimals == 0) {
+      return false;   // "1." alone
+    }
+  }
+  return *text == '\0';
+}
+
+RemoteResult setDelaySetting(const char *name, const char *value, float &seconds) {
+  const DelayItem *item = findDelayItem(name);
+  if (!item) {
+    return REMOTE_UNKNOWN_NAME;
+  }
+  int32_t hundredths;
+  if (!parseHundredths(value, hundredths)) {
+    return REMOTE_BAD_VALUE;
+  }
+  if (hundredths > item->maximum) {
+    return REMOTE_OUT_OF_RANGE;
+  }
+  seconds = hundredths / 100.0f;
+  return REMOTE_OK;
+}
+
+// Hundredths as "1.25", integers only (as everywhere in the console)
+static void formatSeconds(char *text, size_t size, float seconds) {
+  const int hundredths = (int)(seconds * 100.0f + 0.5f);
+  snprintf(text, size, "%d.%02d", hundredths / 100, hundredths % 100);
+}
+
 static const RemoteItem *findItem(const char *name) {
   for (uint8_t i = 0; i < ITEM_COUNT; i++) {
     if (strcmp(ITEMS[i].name, name) == 0) {
@@ -121,7 +195,7 @@ static void formatValue(char *text, size_t size, int16_t value, uint8_t scale) {
   }
 }
 
-void printRemoteSettings(const Settings &settings) {
+void printRemoteSettings(const Settings &settings, const LearnedDelay *delays, uint8_t delayCount) {
   consolePrintln("SETTINGS");
   for (uint8_t i = 0; i < ITEM_COUNT; i++) {
     const RemoteItem &item = ITEMS[i];
@@ -133,6 +207,18 @@ void printRemoteSettings(const Settings &settings) {
     formatValue(lowest, sizeof(lowest), item.lowest, item.scale);
     char line[80];
     snprintf(line, sizeof(line), "SET %s %s %s %s %s %s", item.name, value, minimum, maximum, standard, lowest);
+    consolePrintln((const char *)line);
+  }
+  for (uint8_t i = 0; i < delayCount; i++) {
+    const DelayItem *item = findDelayItem(delays[i].name);
+    if (!item) {
+      continue;
+    }
+    char value[8], maximum[8], standard[8], line[80];
+    formatSeconds(value, sizeof(value), delays[i].seconds);
+    formatSeconds(maximum, sizeof(maximum), item->maximum / 100.0f);
+    formatSeconds(standard, sizeof(standard), item->standard / 100.0f);
+    snprintf(line, sizeof(line), "SET %s %s 0.00 %s %s 0.00", item->name, value, maximum, standard);
     consolePrintln((const char *)line);
   }
   consolePrintln("END");
@@ -147,5 +233,12 @@ void printRemoteSetting(const Settings &settings, const char *name) {
   char value[8], line[40];
   formatValue(value, sizeof(value), valueOf(settings, *item), item->scale);
   snprintf(line, sizeof(line), "OK %s %s", item->name, value);
+  consolePrintln((const char *)line);
+}
+
+void printRemoteDelay(const char *name, float seconds) {
+  char value[8], line[40];
+  formatSeconds(value, sizeof(value), seconds);
+  snprintf(line, sizeof(line), "OK %s %s", name, value);
   consolePrintln((const char *)line);
 }

@@ -30,6 +30,37 @@ int main() {
   CHECK(has("SET scalegain 0.5 0.0 1.0 0.5 0.0"));
   CHECK(s.preinfusionTimeout == profilePreinfusionTimeoutSeconds());
 
+  // the stop delays learned by the machine: in the list after the settings (two decimals), and changeable like them
+  CHECK(Serial.out.find("flowstop") == std::string::npos);   // none given: left out
+  {
+    const LearnedDelay delays[] = {{"flowstop", 0.4f}, {"scalestop", 1.246f}};
+    Serial.out.clear();
+    printRemoteSettings(s, delays, 2);
+    CHECK(has("SET flowstop 0.40 0.00 1.50 0.40 0.00") && has("SET scalestop 1.25 0.00 4.00 1.00 0.00"));
+    CHECK(Serial.out.find("SET flowstop") > Serial.out.find("SET scalegain") && Serial.out.find("SET scalestop") < Serial.out.find("END\n"));
+  }
+  CHECK(isDelaySetting("flowstop") && isDelaySetting("scalestop") && !isDelaySetting("temp"));
+  {
+    float d = -1.0f;
+    CHECK(setDelaySetting("flowstop", "0.45", d) == REMOTE_OK && d > 0.449f && d < 0.451f);
+    CHECK(setDelaySetting("flowstop", "1,5", d) == REMOTE_OK && d > 1.499f && d < 1.501f);
+    CHECK(setDelaySetting("scalestop", "4", d) == REMOTE_OK && d == 4.0f);
+    CHECK(setDelaySetting("scalestop", "0", d) == REMOTE_OK && d == 0.0f);
+    d = 2.0f;
+    CHECK(setDelaySetting("flowstop", "1.51", d) == REMOTE_OUT_OF_RANGE && d == 2.0f);   // more than STOP_DELAY_MAX_S
+    CHECK(setDelaySetting("scalestop", "4.01", d) == REMOTE_OUT_OF_RANGE);
+    CHECK(setDelaySetting("flowstop", "0.455", d) == REMOTE_BAD_VALUE);
+    CHECK(setDelaySetting("flowstop", "-1", d) == REMOTE_BAD_VALUE && setDelaySetting("flowstop", "1.", d) == REMOTE_BAD_VALUE);
+    CHECK(setDelaySetting("flowstop", "", d) == REMOTE_BAD_VALUE && setDelaySetting("flowstop", "1x", d) == REMOTE_BAD_VALUE);
+    CHECK(setDelaySetting("temp", "1", d) == REMOTE_UNKNOWN_NAME && d == 2.0f);
+    Serial.out.clear();
+    printRemoteDelay("scalestop", 1.2f);
+    CHECK(Serial.out == "OK scalestop 1.20\n");
+  }
+  Serial.out.clear();
+  printRemoteSettings(s);
+  CHECK(Serial.out.find("flowstop") == std::string::npos);
+
   // changes
   CHECK(setRemoteSetting(s, "temp", "95") == REMOTE_OK && s.temperature == 95);
   CHECK(setRemoteSetting(s, "loss", "45.5") == REMOTE_OK && s.loss > 45.45f && s.loss < 45.55f);

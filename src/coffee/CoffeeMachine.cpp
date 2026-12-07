@@ -923,7 +923,12 @@ void CoffeeMachine::handleSettingsLine(const char *line) {
   text[sizeof(text) - 1] = '\0';
   const char *name = strtok(text, " ");
   if (!name) {
-    printRemoteSettings(screen_.settings());
+    // The stop delays the machine learned come with the list and can be changed: the flow meters and the scale each have their own
+    const LearnedDelay delays[] = {
+      {"flowstop", extraction_.flowStopDelaySeconds()},
+      {"scalestop", extraction_.scaleStopDelaySeconds()},
+    };
+    printRemoteSettings(screen_.settings(), delays, sizeof(delays) / sizeof(delays[0]));
     return;
   }
   const char *value = strtok(0, " ");
@@ -933,6 +938,28 @@ void CoffeeMachine::handleSettingsLine(const char *line) {
   }
   if (steaming_ || cooldown_.active() || extraction_.isActive() || wasExtracting_ || extraction_.settlePending()) {
     consolePrintln("ERR busy");
+    return;
+  }
+
+  if (isDelaySetting(name)) {
+    // A stop delay is not in Settings: it is given to the extraction and written to its own place (one block operation)
+    float seconds = 0.0f;
+    switch (setDelaySetting(name, value, seconds)) {
+      case REMOTE_BAD_VALUE:     consolePrintln("ERR bad value");     return;
+      case REMOTE_OUT_OF_RANGE:  consolePrintln("ERR out of range");  return;
+      default:                   break;
+    }
+    if (journal_.writePending()) {
+      journal_.write();   // the entry first: it was made with the old delay
+    }
+    if (strcmp(name, "flowstop") == 0) {
+      extraction_.setStopDelaySeconds(seconds);
+      store_.saveStopDelay(seconds);
+    } else {
+      extraction_.setScaleStopDelaySeconds(seconds);
+      store_.saveScaleStopDelay(seconds);
+    }
+    printRemoteDelay(name, seconds);
     return;
   }
 

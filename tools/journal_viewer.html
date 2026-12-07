@@ -455,7 +455,9 @@ const SETTING_TEXT = {
   loss: ["Loss", "ml", "Water that does not end in the cup, also corrected by CAL"],
   standby: ["Standby after", "min", "0 = never"],
   steamtimeout: ["Steaming mode left after", "min", "0 = never"],
-  scalegain: ["Learning speed of the stop with the scale", "", "Share of each error corrected at the next extraction; 0 = no more learning"]
+  scalegain: ["Learning speed of the stop with the scale", "", "Share of each error corrected at the next extraction; 0 = no more learning"],
+  flowstop: ["Stop delay, flow meters", "s", "Learned by the machine after each extraction. The pump stops this long (at the flow of that moment) before the target"],
+  scalestop: ["Stop delay, scale", "s", "Learned by the machine after each weighed extraction. The pump stops this long (at the flow of that moment) before the target"]
 };
 const SETTING = /^SET (\w+) ([\d.]+) ([\d.]+) ([\d.]+) ([\d.]+) ([\d.]+)\s*$/;
 function parseSettings(text) {

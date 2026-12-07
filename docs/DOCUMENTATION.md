@@ -627,6 +627,7 @@ heater and the arc use In - Out as before.
   its end), an "Auto" pre-infusion has none, and the extraction follows the weight of the cup, the full circle at the target. The
   pump stops a little before it: the arc stays and the drops go on filling it, as long as they are measured (`SCALE_SETTLE_MS`).
 - **The learning speed** of the stop delay of the scale is the setting `scalegain` of the app (0.5; 0 = no more learning).
+- **The learned delays can be read and changed** in the Settings tab of the app: `flowstop` (flow meters, 0 to 1.5 s) and `scalestop` (scale, 0 to 4 s), in seconds with two decimals (console: `s flowstop 0.45`). A value typed there is applied and written at once, then learning goes on from it; refused while anything runs, like the other settings.
 - **The scale lost during the extraction** (no weight for `SCALE_TIMEOUT_MS`, or the weight falls `SCALE_DROP_G` below the start:
   the cup taken, the scale tared): the extraction goes on at once with the flow sensors (In - Out - loss), never the other way.
   A cup taken while the drops are measured ends that measure (nothing learned), the result stays the last good weight.

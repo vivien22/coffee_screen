@@ -591,6 +591,21 @@ static void remoteSettings(){
   Serial.out.clear(); Serial.in="s temp 90\n"; step(m,20); CHECK(Serial.out=="ERR busy\n" && m.screen_.settings().temperature==95);
   Serial.out.clear(); Serial.in="s\n"; step(m,20); CHECK(Serial.out.find("SET temp 95 ")!=std::string::npos);
   memset(EEPROM.mem,0xFF,sizeof(EEPROM.mem));
+  // the stop delays: in the list (the default ones, nothing was learned), changed, applied and written at once, refused out of range
+  { CoffeeMachine d; t=1000; d.begin(); for(int i=0;i<10;i++){ t+=20; d.update(); }
+    Serial.out.clear(); Serial.in="s\n"; step(d,20);
+    CHECK(Serial.out.find("\nSET flowstop 0.40 0.00 1.50 0.40 0.00\n")!=std::string::npos && Serial.out.find("\nSET scalestop 1.00 0.00 4.00 1.00 0.00\n")!=std::string::npos);
+    Serial.out.clear(); Serial.in="s flowstop 0.65\n"; step(d,20);
+    CHECK(Serial.out=="OK flowstop 0.65\n" && d.extraction_.flowStopDelaySeconds()>0.649f && d.extraction_.flowStopDelaySeconds()<0.651f);
+    Serial.out.clear(); Serial.in="s scalestop 2.5\n"; step(d,20);
+    CHECK(Serial.out=="OK scalestop 2.50\n" && d.extraction_.scaleStopDelaySeconds()==2.5f);
+    Serial.out.clear(); Serial.in="s flowstop 9\n"; step(d,20); CHECK(Serial.out=="ERR out of range\n" && d.extraction_.flowStopDelaySeconds()<0.651f);
+    Serial.out.clear(); Serial.in="s scalestop 1,5x\n"; step(d,20); CHECK(Serial.out=="ERR bad value\n");
+    { CoffeeMachine d2; d2.begin(); CHECK(d2.extraction_.flowStopDelaySeconds()>0.649f && d2.extraction_.flowStopDelaySeconds()<0.651f && d2.extraction_.scaleStopDelaySeconds()==2.5f); }   // written at once
+    Serial.out.clear(); Serial.in="s\n"; step(d,20);
+    CHECK(Serial.out.find("\nSET flowstop 0.65 ")!=std::string::npos && Serial.out.find("\nSET scalestop 2.50 ")!=std::string::npos);
+  }
+  memset(EEPROM.mem,0xFF,sizeof(EEPROM.mem));
 }
 // The causes of the starts are kept, the last first, and printed after the line of p
 extern unsigned char resetCause, traceRegister;
