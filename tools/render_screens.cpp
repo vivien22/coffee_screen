@@ -49,6 +49,14 @@ static void ready(ScreenController &sc, bool manual = false) {
   sc.update(now_);
 }
 
+// The ring of the settings mode is drawn a few segments at a time: all of it
+static void lightRing(ScreenController &sc) {
+  for (int i = 0; i < ARC_SEGMENTS / ARC_SEGMENTS_PER_UPDATE + 1; i++) {
+    now_ += 20;
+    sc.update(now_);
+  }
+}
+
 // The state is drawn, and the fades of a tag that appears (PRE, WAIT, FLUSH) are over: the picture is the settled screen
 static void redraw(ScreenController &sc) {
   now_ += 2000;
@@ -77,19 +85,19 @@ int main(int argc, char **argv) {
     redraw(sc); save("auto-running-weighed"); }
   { ScreenController sc; ready(sc); sc.showVolumeInGrams(true); sc.showWeight(-1523); redraw(sc); save("scale-negative"); }
 
-  // Settings: a double push selects the next parameter
-  { ScreenController sc; ready(sc); sc.selectNextParameter(); redraw(sc); save("set-preinfusion"); }
+  // Settings mode: the whole ring is lit
+  { ScreenController sc; ready(sc); sc.setSettingsMode(true); sc.selectNextParameter(); redraw(sc); lightRing(sc); save("set-preinfusion"); }
   // The two first notches of the pre-infusion: "Off" (0) and "Auto" (PREINFUSION_AUTO), from the 10 ml of settings()
-  { ScreenController sc; ready(sc); sc.selectNextParameter(); redraw(sc); sc.adjustActiveParameter(-11); redraw(sc); save("set-preinfusion-off"); }
-  { ScreenController sc; ready(sc); sc.selectNextParameter(); redraw(sc); sc.adjustActiveParameter(-10); redraw(sc); save("set-preinfusion-auto"); }
-  { ScreenController sc; ready(sc); sc.selectNextParameter(); sc.selectNextParameter(); redraw(sc); save("set-warm"); }
-  { ScreenController sc; ready(sc); for (int i = 0; i < 3; i++) sc.selectNextParameter(); sc.adjustActiveParameter(25); redraw(sc); save("set-flow-limit"); }
-  { ScreenController sc; ready(sc); for (int i = 0; i < 4; i++) sc.selectNextParameter(); redraw(sc); save("set-wait"); }
-  { ScreenController sc; ready(sc); for (int i = 0; i < 5; i++) sc.selectNextParameter(); redraw(sc); save("set-flush"); }
-  { ScreenController sc; ready(sc); for (int i = 0; i < 6; i++) sc.selectNextParameter(); redraw(sc); save("set-temperature"); }
+  { ScreenController sc; ready(sc); sc.setSettingsMode(true); sc.selectNextParameter(); redraw(sc); sc.adjustActiveParameter(-11); redraw(sc); lightRing(sc); save("set-preinfusion-off"); }
+  { ScreenController sc; ready(sc); sc.setSettingsMode(true); sc.selectNextParameter(); redraw(sc); sc.adjustActiveParameter(-10); redraw(sc); lightRing(sc); save("set-preinfusion-auto"); }
+  { ScreenController sc; ready(sc); sc.setSettingsMode(true); sc.selectNextParameter(); sc.selectNextParameter(); redraw(sc); lightRing(sc); save("set-warm"); }
+  { ScreenController sc; ready(sc); sc.setSettingsMode(true); for (int i = 0; i < 3; i++) sc.selectNextParameter(); sc.adjustActiveParameter(25); redraw(sc); lightRing(sc); save("set-flow-limit"); }
+  { ScreenController sc; ready(sc); sc.setSettingsMode(true); for (int i = 0; i < 4; i++) sc.selectNextParameter(); redraw(sc); lightRing(sc); save("set-wait"); }
+  { ScreenController sc; ready(sc); sc.setSettingsMode(true); for (int i = 0; i < 5; i++) sc.selectNextParameter(); redraw(sc); lightRing(sc); save("set-flush"); }
+  { ScreenController sc; ready(sc); sc.setSettingsMode(true); for (int i = 0; i < 6; i++) sc.selectNextParameter(); redraw(sc); lightRing(sc); save("set-temperature"); }
   { ScreenController sc; ready(sc); sc.showExtractionStarted(); sc.showExtractionProgress(38, 27); sc.showWaterSent(88, 5.0f); redraw(sc);
-    sc.offerCalibration(38); sc.selectNextParameter(); redraw(sc); save("set-calibration"); }
-  { ScreenController sc; ready(sc); sc.adjustActiveParameter(5); redraw(sc); save("set-volume"); }
+    sc.offerCalibration(38); sc.setSettingsMode(true); sc.selectNextParameter(); redraw(sc); lightRing(sc); save("set-calibration"); }
+  { ScreenController sc; ready(sc); sc.setSettingsMode(true); sc.adjustActiveParameter(5); redraw(sc); lightRing(sc); save("set-volume"); }
 
   // MANUAL mode
   { ScreenController sc; ready(sc, true); sc.showExtractionStarted(); sc.showExtractionProgress(18, 14); redraw(sc); save("manual-running"); }
@@ -110,7 +118,7 @@ int main(int argc, char **argv) {
   {
     ScreenController sc; ready(sc); sc.selectProfile(1); sc.selectProfile(1);   // opens, then the next profile
     for (int i = 0; i < 40; i++) { now_ += 20; sc.update(now_); }
-    save("profile-gagne");
+    save("profile-gagne");   // (800 ms later: the turn below is not a quick one, it fades)
     sc.selectProfile(-1);   // a turn the other way: back to Ascaso
     for (int i = 0; i < 6; i++) { now_ += 20; sc.update(now_); }
     save("profile-fade");

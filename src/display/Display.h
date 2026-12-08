@@ -84,7 +84,8 @@ void drawIcons();
 void drawTopIcons(bool compact);
 
 // Show or hide the drop icon alone: at start-up, when the screen is drawn again and for the blinking after a no-flow error.
-void drawDrop(bool visible);
+// number: the number of the profile in use (its slot + 1, one digit), inside the drop.
+void drawDrop(bool visible, uint8_t number);
 
 // The progress arc: a ring of ARC_SEGMENTS segments along the edge of the screen, clockwise from 12 o'clock, in the icon color
 // with smooth edges. drawArcSegments() draws the segments from first to last - 1 (each pixel belongs to one segment, so the order and
@@ -120,8 +121,8 @@ void drawProfileTitle();
 // The short name of a profile in the middle of the profile screen (letters, digits, spaces, '/'), at the brightness of setTextBrightness
 // (the frames of the fade of a change of name are drawn over the previous one); erase: its zone is cleared first (a new name)
 void drawProfileName(const char *name, bool erase);
-// The dots under the name: one per profile, the chosen one (index) orange and larger
-void drawProfileDots(uint8_t index, uint8_t count);
+// The dots under the name: one per profile, the chosen one (index) orange and larger; under it the number of the profile (its slot + 1)
+void drawProfileDots(uint8_t index, uint8_t count, uint8_t number);
 // The width (px) a short name takes (its advances)
 int16_t profileNameWidth(const char *name);
 // tag: top right of the field, above the unit, whatever the size of the digits.

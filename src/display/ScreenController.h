@@ -235,6 +235,9 @@ class ScreenController {
     bool profileScreen_ = false;          // see selectProfile()
     uint8_t profileIndexShown_ = 0;       // the name on the profile screen (the one going out during the fade of the name)
     uint32_t profileNameUntil_ = 0;
+    uint32_t profileTurnedAt_ = 0;        // the last turn: a quick one after it skips the fade
+    bool profileSnap_ = false;            // the name is to be replaced at once (quick turn)
+    uint8_t profileNumber() const;        // the number of the profile of the settings: its slot + 1
     // The fade of the name at a turn: the old one goes dark from the level it has, the new one is drawn (and the dots) and comes up
     bool profileFading_ = false;
     bool profileFadeStarted_ = false;

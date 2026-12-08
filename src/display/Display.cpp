@@ -264,18 +264,32 @@ void drawProfileTitle() {
   putText(FONT_TAG, 120 - width / 2, PROFILE_TITLE_BASELINE, COLOR_TAG, reinterpret_cast<Text>(codes));
 }
 
+// erase: another name replaces the one on the screen. Only what is AROUND the rectangle of the new name is erased, the name itself
+// is an opaque block: no blank moment, even when the profiles scroll fast.
 void drawProfileName(const char *name, bool erase) {
-  if (erase) {
-    tft.fillRect(PROFILE_NAME_ZONE_X, PROFILE_NAME_ZONE_Y, PROFILE_NAME_ZONE_WIDTH, PROFILE_NAME_ZONE_HEIGHT, COLOR_BG);
-  }
-  const int16_t width = profileNameWidth(name);
-  if (width > PROFILE_NAME_MAX_WIDTH) {
-    return;
-  }
   char codes[12];
   nameCodes(name, codes, sizeof(codes));
+  const int16_t width = profileNameWidth(name);
+  const int16_t x = 120 - width / 2;
   // (on the board putText() reads its text with pgm_read_byte(), which reads the RAM as well on the R4)
-  putText(FONT_NAME, 120 - width / 2, PROFILE_NAME_BASELINE, COLOR_TEXT, reinterpret_cast<Text>(codes));
+  const Text text = reinterpret_cast<Text>(codes);
+  int16_t left, top, right, bottom;
+  const bool drawn = width <= PROFILE_NAME_MAX_WIDTH && textBox(FONT_NAME, x, PROFILE_NAME_BASELINE, text, left, top, right, bottom);
+  if (erase) {
+    const int16_t zoneRight = PROFILE_NAME_ZONE_X + PROFILE_NAME_ZONE_WIDTH;
+    const int16_t zoneBottom = PROFILE_NAME_ZONE_Y + PROFILE_NAME_ZONE_HEIGHT;
+    if (!drawn) {
+      tft.fillRect(PROFILE_NAME_ZONE_X, PROFILE_NAME_ZONE_Y, PROFILE_NAME_ZONE_WIDTH, PROFILE_NAME_ZONE_HEIGHT, COLOR_BG);
+    } else {
+      tft.fillRect(PROFILE_NAME_ZONE_X, PROFILE_NAME_ZONE_Y, PROFILE_NAME_ZONE_WIDTH, top - PROFILE_NAME_ZONE_Y, COLOR_BG);
+      tft.fillRect(PROFILE_NAME_ZONE_X, bottom, PROFILE_NAME_ZONE_WIDTH, zoneBottom - bottom, COLOR_BG);
+      tft.fillRect(PROFILE_NAME_ZONE_X, top, left - PROFILE_NAME_ZONE_X, bottom - top, COLOR_BG);
+      tft.fillRect(right, top, zoneRight - right, bottom - top, COLOR_BG);
+    }
+  }
+  if (drawn) {
+    putText(FONT_NAME, x, PROFILE_NAME_BASELINE, COLOR_TEXT, text);
+  }
 }
 
 // A color between COLOR_BG and color: amount 0..16
@@ -290,9 +304,13 @@ static uint16_t towardColor(uint16_t color, uint8_t amount) {
   return out;
 }
 
-// A dot, anti-aliased: each pixel of its square gets the part of it inside the circle (4 x 4 points per pixel)
+// A dot, anti-aliased: each pixel of its square gets the part of it inside the circle (4 x 4 points per pixel). The square (that of
+// the larger dot, whatever the radius) is sent as ONE block: it replaces the previous dot without erasing it first.
 static void drawDot(int16_t cx, int16_t cy, uint8_t radius, uint16_t color) {
-  const int16_t r = radius + 1;
+  const int16_t r = PROFILE_DOT_RADIUS + 1;
+  uint16_t line[2 * PROFILE_DOT_RADIUS + 3];
+  tft.startWrite();
+  tft.setAddrWindow(cx - r, cy - r, 2 * r + 1, 2 * r + 1);
   for (int16_t y = -r; y <= r; y++) {
     for (int16_t x = -r; x <= r; x++) {
       uint8_t inside = 0;
@@ -303,21 +321,26 @@ static void drawDot(int16_t cx, int16_t cy, uint8_t radius, uint16_t color) {
           inside += (px * px + py * py <= 64 * radius * radius) ? 1 : 0;
         }
       }
-      tft.fillRect(cx + x, cy + y, 1, 1, towardColor(color, inside));
+      line[x + r] = towardColor(color, inside);
     }
+    tft.pushPixels(line, 2 * r + 1);
   }
+  tft.endWrite();
 }
 
-void drawProfileDots(uint8_t index, uint8_t count) {
+void drawProfileDots(uint8_t index, uint8_t count, uint8_t number) {
   for (uint8_t k = 0; k < count; k++) {
     const int16_t x = 120 + (int16_t)(2 * k - (count - 1)) * PROFILE_DOT_SPACING / 2;
     const bool chosen = k == index;
-    // the dot of the chosen one is larger: the square of the larger one is cleared for both
-    tft.fillRect(x - PROFILE_DOT_RADIUS - 1, PROFILE_DOTS_Y - PROFILE_DOT_RADIUS - 1, 2 * PROFILE_DOT_RADIUS + 3,
-                 2 * PROFILE_DOT_RADIUS + 3, COLOR_BG);
     drawDot(x, PROFILE_DOTS_Y, chosen ? PROFILE_DOT_RADIUS : PROFILE_DOT_RADIUS - 1,
             chosen ? COLOR_TAG : towardColor(COLOR_TEXT, 4));
   }
+
+  // The number of the profile (its slot + 1), under the chosen dot: the whole row is erased, it moves with the dot
+  const int16_t half = (int16_t)(count - 1) * PROFILE_DOT_SPACING / 2 + PROFILE_NUMBER_HALF_WIDTH;
+  tft.fillRect(120 - half, PROFILE_NUMBER_ZONE_Y, 2 * half, PROFILE_NUMBER_ZONE_HEIGHT, COLOR_BG);
+  const int16_t x = 120 + (int16_t)(2 * index - (count - 1)) * PROFILE_DOT_SPACING / 2;
+  drawDigit(number, x, PROFILE_NUMBER_BASELINE, COLOR_TAG);
 }
 
 // The flow limit: tenths of ml/s, "2:5 ml/s" (the decimal point is the glyph ':' of FontSmall, as in drawTemperature), in the volume

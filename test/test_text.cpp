@@ -131,10 +131,14 @@ int main() {
   beginDisplay(); drawProfileTitle();
   { const Ink title = inkIn(); CHECK(title.valid && title.y1 <= PROFILE_TITLE_BASELINE + 1 && std::abs((title.x0 + title.x1) / 2 - 120) <= 3);
     CHECK(onlyColorsOf(COLOR_TAG)); }
-  beginDisplay(); drawProfileDots(1, 2);
-  { const Ink dots = inkIn();
+  beginDisplay(); drawProfileDots(1, 2, 2);
+  { const Ink dots = inkIn(0, 0, 240, PROFILE_NUMBER_ZONE_Y);
     CHECK(dots.valid && dots.y0 >= PROFILE_DOTS_Y - PROFILE_DOT_RADIUS - 1 && dots.y1 <= PROFILE_DOTS_Y + PROFILE_DOT_RADIUS + 1);
     CHECK(frameBuffer[PROFILE_DOTS_Y * 240 + 120 + PROFILE_DOT_SPACING / 2] == COLOR_TAG); }   // the centre of the chosen one (the second)
+  // the number of the profile, under the chosen dot, in its color
+  { const Ink number = inkIn(0, PROFILE_NUMBER_ZONE_Y, 240, 240);
+    CHECK(number.valid && number.y1 <= PROFILE_NUMBER_BASELINE && std::abs((number.x0 + number.x1) / 2 - (120 + PROFILE_DOT_SPACING / 2)) <= 1);
+    CHECK(insideTheRoundScreen()); }
 
   // "ERR" of a probe fault: 26 px capitals, in the text color
   beginDisplay(); drawTemperatureError();

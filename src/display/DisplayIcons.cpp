@@ -145,10 +145,11 @@ void drawSteamTag(bool cooldown) {
   }
 }
 
-// The drop icon alone. Not visible = the icon is erased (blinking).
-void drawDrop(bool visible) {
+// The drop icon alone, with the number of the profile in it. Not visible = both are erased (blinking).
+void drawDrop(bool visible, uint8_t number) {
   tft.fillRect(ICON_DROP_X, ICON_DROP_Y, ICON_DROP_WIDTH, ICON_DROP_HEIGHT, COLOR_BG);
   if (visible) {
     drawIcon(ICON_DROP_X, ICON_DROP_Y, ICON_DROP, ICON_DROP_WIDTH, ICON_DROP_HEIGHT);
+    drawDigit(number, DROP_NUMBER_X, DROP_NUMBER_BASELINE, COLOR_TAG);
   }
 }

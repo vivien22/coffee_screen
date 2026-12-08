@@ -30,14 +30,14 @@ static void L(const char*f,double a=0,int b=0,int c=0,int d=0){char s[80];snprin
 void beginDisplay(){} void showDisplay(){} void setBacklight(uint8_t v){L("backlight",v);} void beginWelcome(){L("welcome"); welcomeAt=t;} void endWelcome(){L("endwelcome"); welcomeEnd=t;} void showStandbyPicture(){L("standbypic");} void drawIcons(){L("icons");}
 void drawTemperature(double v,TextSize s){L("temp",v,s);} void drawVolume(uint16_t v,TextSize s,PhaseTag g,bool r,uint8_t p){if(p==DISPLAY_ROLL_DONE)L("vol",v,s,g,r);}
 void drawDuration(uint16_t v,TextSize s,PhaseTag g,bool r,uint8_t p){if(p==DISPLAY_ROLL_DONE)L("dur",v,s,g,r);}
-void clearTemperature(){} void clearVolume(){} void clearDuration(){} void setTextBrightness(uint8_t){} void forgetField(uint8_t){} void repaintField(uint8_t){} void drawHeaterIndicator(bool,bool){} void drawPhaseTag(PhaseTag g,bool v){L("tag",0,g,v);} void drawDrop(bool v){L("drop",0,v);}   void drawTemperatureError(){L("temperr");}
+void clearTemperature(){} void clearVolume(){} void clearDuration(){} void setTextBrightness(uint8_t){} void forgetField(uint8_t){} void repaintField(uint8_t){} void drawHeaterIndicator(bool,bool){} void drawPhaseTag(PhaseTag g,bool v){L("tag",0,g,v);} void drawDrop(bool v,uint8_t){L("drop",0,v);}   void drawTemperatureError(){L("temperr");}
 void drawFlowLimit(uint16_t,bool){} void drawSteamIcon(){L("steamicon");} void drawSteamTag(bool c){L("steamtag",c);} void drawArcSegments(uint8_t,uint8_t){} void eraseArc(){} void clearScreen(){L("clearscreen");} void drawSteamTemperature(double v,bool e){L("steam",v,e);}
 // "Off" / "Auto" are logged as the volume 0 / 1 with the tag PRE: the volume shows it as before
 void drawPreinfusionSetting(uint16_t v,bool r){drawVolume(v,TEXT_SIZE_LARGE,PHASE_TAG_PREINFUSION,r,DISPLAY_ROLL_DONE);}
 // The short name of a profile is logged as "name"
 void drawProfileName(const char*n,bool){calls.push_back(std::string("name(")+n+")");}
 void drawProfileTitle(){calls.push_back("profileTitle");}
-void drawProfileDots(uint8_t,uint8_t){}
+void drawProfileDots(uint8_t,uint8_t,uint8_t){}
 void drawCompactIcons(bool c){calls.push_back(c?"compact(1)":"compact(0)");}
 void drawCompactPressure(float b,bool v){char s[32];snprintf(s,sizeof s,"cpres(%.1f,%d)",b,v);calls.push_back(s);}
 void drawCompactTemperature(double c,bool e){char s[32];snprintf(s,sizeof s,"ctemp(%.1f,%d)",c,e);calls.push_back(s);}
@@ -302,8 +302,10 @@ static void directCalibration(){
   { Journal jj; JournalEntry je; CHECK(jj.read(0,je) && je.cal==35); }
   // the ready screen: the encoder chooses the profile (2026-12-06; the target is set in the settings mode)
   m.adjustActiveParameter(2); CHECK(m.screen_.profileScreen() && m.screen_.settings().profile==0);   // the first turn: the profile in use
-  m.adjustActiveParameter(2); CHECK(m.screen_.settings().volume==target && m.screen_.settings().profile==1 && m.screen_.profileScreen());
-  m.adjustActiveParameter(-2); CHECK(m.screen_.settings().profile==0);
+  m.adjustActiveParameter(1); CHECK(m.screen_.settings().volume==target && m.screen_.settings().profile==1 && m.screen_.profileScreen());
+  m.adjustActiveParameter(-1); CHECK(m.screen_.settings().profile==0);
+  m.adjustActiveParameter(3); CHECK(m.screen_.settings().profile==3);     // the notches that come together all count
+  m.adjustActiveParameter(-3); CHECK(m.screen_.settings().profile==0);
   // the start button validates it and starts the next extraction
   runAuto(m); before=m.screen_.settings().loss; net=m.extraction_.netVolumeMl(); m.adjustActiveParameter(-4);
   { const float w=m.screen_.editor_.calibrationValue_; m.handleStartButton();

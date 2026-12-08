@@ -207,6 +207,9 @@ CJMCU-111 encoder, MAX31865 + PT100, PID heater, pump and 3-way valve relays, tw
   test_machine.
 - "Time" screen (asked 2026-12-07): the volume stays LARGE as with the other profiles, the duration is large only while set in the
   settings mode (`ScreenController::timeBeingSet()`); outside that mode a turn never changes it (not even over the result).
+- Number of the profile (asked by the user 2026-12-08): slot + 1, inside the drop of the main screen (`drawDrop(visible, number)`) and
+  under the chosen dot of the profile screen. Quick scrolling (same day): notches within `PROFILE_QUICK_TURN_MS` replace the name at once
+  (`profileSnap_`, no fade), every notch counts, `drawProfileName()` erases only around the new name, a dot is one SPI block.
 - Profile slots (asked by the user 2026-12-08: reorder the menu without risk): the menu order = the order of the files given to
   `tools/profile_to_header.py` (also in `test/run.sh`). The flash holds the `"slot"` of the JSON (`ShotProfile::slot`,
   `profileIndexOfSlot()`), never the index: byte 9, the stop delays (8140 by slot), the journal. NEVER change or reuse a slot; a new

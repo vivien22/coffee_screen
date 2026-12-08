@@ -403,6 +403,23 @@ int main() {
     sc.moveSelection(-1); CHECK(sc.activeParameter() == PARAMETER_TEMPERATURE); run(sc, TOTAL + 200);
   }
 
+  // The profile screen: a turn on its own fades the name; turns that follow each other show every name at once
+  {
+    ScreenController sc;
+    ready(sc);
+    sc.selectProfile(1); run(sc, 1000);                    // opens
+    sc.selectProfile(1); run(sc, 20);
+    const Picture fading = snapshot();
+    run(sc, TOTAL + 100);
+    const Picture second = snapshot();
+    CHECK(!(fading == second));                            // faded
+    sc.selectProfile(1); run(sc, 100); sc.selectProfile(1); run(sc, 20);   // a quick turn
+    const Picture quick = snapshot();
+    CHECK(!sc.animating());
+    run(sc, TOTAL + 100);
+    CHECK(quick == snapshot() && !(quick == second));      // at full brightness at once, nothing left to change
+  }
+
   if (fails == 0) printf("test_fade: ALL OK\n");
   return fails ? 1 : 0;
 }

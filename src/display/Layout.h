@@ -21,7 +21,9 @@
 #define ICON_THERMOMETER_Y            45
 #define ICON_DROP_X                   47
 #define ICON_DROP_Y                   102
-// Mode letter in the drop (A = AUTO, M = MANUAL): 15 px capital in the tag font and color, centered in the drop by its own width
+// The number of the profile in use inside the drop (a digit of FontMini, 16 px, its ink centred on DROP_NUMBER_X)
+#define DROP_NUMBER_X                 (ICON_DROP_X + 15)
+#define DROP_NUMBER_BASELINE          (ICON_DROP_Y + 33)
 // Progress arc (AUTO extraction): a ring along the edge of the round screen, drawn clockwise from 12 o'clock in ARC_SEGMENTS steps (Config.h).
 // The content stays 12 px inside it: its farthest point is the end of the tags FLUSH / WARM, at 100 from the middle (test_arc).
 #define ARC_OUTER_RADIUS              120.0f   // the screen is 240 px wide: its edge is at 120
@@ -141,6 +143,11 @@
 #define PROFILE_DOTS_Y                160   // the centres of the dots
 #define PROFILE_DOT_SPACING           16
 #define PROFILE_DOT_RADIUS            4     // the chosen profile; the others PROFILE_DOT_RADIUS - 1, the text color at 25 %
+// The number of the profile under the chosen dot
+#define PROFILE_NUMBER_BASELINE       185
+#define PROFILE_NUMBER_HALF_WIDTH     8
+#define PROFILE_NUMBER_ZONE_Y         168
+#define PROFILE_NUMBER_ZONE_HEIGHT    19
 // "PRE" tag (pre-infusion volume): top right of the volume field, above the "ml". Fixed position,
 // small or large digits (up to "50", pre-infusion maximum).
 #define VOLUME_TAG_X                  158   // left edge of the tag

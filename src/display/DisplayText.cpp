@@ -126,11 +126,11 @@ static void drawCell(const GFXfont *font, const CellGlyph *glyphs, uint8_t count
 // pgm_read_byte(), never with *c (that would read the RAM at an address of the flash: garbage characters, garbage glyphs). The codes of
 // the characters are those of Fonts.h. The text of the call has to be drawn on the background: the heater dot is erased by drawing it
 // in the color of the background.
-void putText(const GFXfont *font, int16_t x, int16_t baseline, uint16_t color, Text text) {
+bool textBox(const GFXfont *font, int16_t x, int16_t baseline, Text text, int16_t &left, int16_t &top, int16_t &right,
+             int16_t &bottom) {
   const char *characters = reinterpret_cast<const char *>(text);
-
-  // The rectangle of the text: the union of the boxes of its glyphs
-  int16_t left = 32767, right = -32768, top = 32767, bottom = -32768;
+  left = top = 32767;
+  right = bottom = -32768;
   int16_t cursor = x;
   for (const char *c = characters; pgm_read_byte(c); c++) {
     const GFXglyph *glyph = glyphOf(font, (char)pgm_read_byte(c));
@@ -142,10 +142,19 @@ void putText(const GFXfont *font, int16_t x, int16_t baseline, uint16_t color, T
     bottom = max(bottom, (int16_t)(glyphTop + pgm_read_byte(&glyph->height)));
     cursor += pgm_read_byte(&glyph->xAdvance);
   }
-  if (right <= left || right - left > TEXT_MAX_WIDTH) {
+  return right > left;
+}
+
+void putText(const GFXfont *font, int16_t x, int16_t baseline, uint16_t color, Text text) {
+  const char *characters = reinterpret_cast<const char *>(text);
+
+  // The rectangle of the text: the union of the boxes of its glyphs
+  int16_t left, top, right, bottom;
+  if (!textBox(font, x, baseline, text, left, top, right, bottom) || right - left > TEXT_MAX_WIDTH) {
     return;   // nothing to draw (or a text longer than any text of the screen)
   }
   const int16_t width = right - left;
+  int16_t cursor;
 
   uint16_t palette[TEXT_LEVELS];
   makePalette(color, palette);
@@ -179,6 +188,13 @@ void putText(const GFXfont *font, int16_t x, int16_t baseline, uint16_t color, T
     tft.pushPixels(line, width);
   }
   tft.endWrite();
+}
+
+void drawDigit(uint8_t digit, int16_t x, int16_t baseline, uint16_t color) {
+  const char codes[2] = {(char)('0' + digit % 10), '\0'};
+  const GFXglyph *glyph = glyphOf(FONT_MINI, codes[0]);
+  const int16_t left = x - pgm_read_byte(&glyph->width) / 2 - (int8_t)pgm_read_byte(&glyph->xOffset);
+  putText(FONT_MINI, left, baseline, color, reinterpret_cast<Text>(codes));
 }
 
 // Draws a number (small or large digits) left-aligned at x, on the given baseline. Every digit is a block that

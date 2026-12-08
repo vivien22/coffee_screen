@@ -45,6 +45,11 @@ inline const GFXglyph *glyphOf(const GFXfont *font, char c) {
 }
 
 // A text with a font, the cursor at x on the baseline, drawn on the background (see DisplayText.cpp)
+// The rectangle putText() paints for this text (right and bottom excluded); false when it has no ink
+bool textBox(const GFXfont *font, int16_t x, int16_t baseline, Text text, int16_t &left, int16_t &top, int16_t &right,
+             int16_t &bottom);
+// One digit of FontMini, its ink centred on x (the number of a profile: in the drop and on the profile screen)
+void drawDigit(uint8_t digit, int16_t x, int16_t baseline, uint16_t color);
 void putText(const GFXfont *font, int16_t x, int16_t baseline, uint16_t color, Text text);
 
 // A number in a field (see DisplayText.cpp): returns the x position after it, where the unit goes; moved: the unit must be drawn again
