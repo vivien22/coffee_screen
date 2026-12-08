@@ -31,8 +31,9 @@ import java.util.UUID;
  * and starts again when the scale goes away (switched off, out of range). The address of the last Dot is remembered: the next time it
  * is connected directly, the search is only for a new scale.
  *
- * The order on connection is the one of esp32_timemore_dot (the Dot is picky): notifications on FFF1, 500 ms, "gram", 200 ms,
- * standard weighing mode. Never a tare on connection (the user's tare is kept: the machine takes the weight at the start of the
+ * On connection: notifications on FFF1, 500 ms, "gram". NOT the "standard weighing mode" (0x08) of esp32_timemore_dot: it is not in
+ * the official protocol, and it is suspected of the weights coming about 1 s late from the second connection until the scale is
+ * switched off (2026-12-08). Never a tare on connection (the user's tare is kept: the machine takes the weight at the start of the
  * extraction as its zero); tare() is only what the user asks with the button. Everything runs on the main thread: the Bluetooth callbacks are posted to it.
  *
  * The permissions (BLUETOOTH_SCAN and BLUETOOTH_CONNECT, the location before Android 12) are asked by MainActivity before start().
@@ -58,11 +59,8 @@ final class ScaleLink {
 
     private static final String KEY_ADDRESS = "scaleAddress";
     private static final long SETTLE_AFTER_SUBSCRIBE_MS = 500;
-    private static final long SETTLE_BETWEEN_COMMANDS_MS = 200;
     private static final long RETRY_MS = 3000;             // after a lost link, or with the Bluetooth off
     private static final long DIRECT_CONNECT_MS = 10000;   // the remembered scale did not answer: search for any Dot
-    private static final long DISCONNECT_WAIT_MS = 2000;   // a forced disconnection Android does not confirm: closed anyway
-    private static final long RECONNECT_PAUSE_MS = 1000;   // then the scale gets a moment before it is connected again
 
     // The high priority (short connection interval) is asked again once the link is ready, then after these delays: see
     // askHighPriority(). The last one comes after the 5 s or so Android keeps its own parameters of the service discovery.
@@ -72,7 +70,7 @@ final class ScaleLink {
     // for ever: the scale may insist on its own parameters
     private static final int FAST_INTERVAL = 12;           // 15 ms, the longest of the high priority
     private static final long ASK_AGAIN_MIN_MS = 2000;
-    private static final int ASK_AGAIN_MAX = 5;            // for one connection
+    private static final int ASK_AGAIN_MAX = 5;            // for one connection (or one return to the app)
 
     private final Context context;
     private final Listener listener;
@@ -88,8 +86,6 @@ final class ScaleLink {
     private String state = "";
     private boolean direct = false;       // the attempt in progress is to the remembered scale
     private boolean skipDirect = false;   // that failed: the next attempt is a search
-    private boolean renewing = false;     // a forced disconnection is in progress
-    private boolean renewFirst = false;   // the first connection since start() is to be made again
     private int interval = 0;             // of the connection, units of 1.25 ms, 0 = Android did not say
     private int slaveLatency = 0;         // connection events the scale may skip
     private long askedAt = 0;
@@ -112,19 +108,20 @@ final class ScaleLink {
             return;
         }
         running = true;
-        renewFirst = true;
         begin();
     }
 
     /**
-     * Back to the app: starts the search again now. A connected scale is disconnected and connected again, see renew().
+     * Back to the app: starts the search again now. A connected scale keeps its link, which is asked to be fast again (Android may have
+     * slowed it down while the app was away).
      */
     void refresh() {
-        if (!running || renewing) {
+        if (!running) {
             return;
         }
         if ("connected".equals(state)) {
-            renew();
+            asked = 0;
+            askHighPriority(gatt);
             return;
         }
         main.removeCallbacksAndMessages(null);
@@ -135,32 +132,8 @@ final class ScaleLink {
         begin();
     }
 
-    /*
-     * A forced disconnection, then a new connection. After the app was closed and opened again the weights came about 1 s late,
-     * although the link was fast (15 ms, 10 weights/s) and asking the high priority again changed nothing (seen by the user
-     * 2026-12-08). The cause is not known, probably weights queued on the way; a new link starts empty. The disconnection is waited
-     * for before the close(): closed at once, the link may stay up.
-     */
-    private void renew() {
-        main.removeCallbacksAndMessages(null);
-        renewing = true;
-        setState("reconnecting");
-        gatt.disconnect();
-        main.postDelayed(this::renewed, DISCONNECT_WAIT_MS);
-    }
-
-    // The old link is gone
-    private void renewed() {
-        main.removeCallbacksAndMessages(null);
-        renewing = false;
-        skipDirect = false;
-        closeGatt();
-        main.postDelayed(this::begin, RECONNECT_PAUSE_MS);
-    }
-
     void stop() {
         running = false;
-        renewing = false;
         main.removeCallbacksAndMessages(null);
         stopScan();
         closeGatt();
@@ -311,11 +284,7 @@ final class ScaleLink {
                 if (g != gatt) {
                     return;   // an old link
                 }
-                if (renewing) {
-                    if (newState == BluetoothProfile.STATE_DISCONNECTED) {
-                        renewed();
-                    }
-                } else if (newState == BluetoothProfile.STATE_CONNECTED && status == BluetoothGatt.GATT_SUCCESS) {
+                if (newState == BluetoothProfile.STATE_CONNECTED && status == BluetoothGatt.GATT_SUCCESS) {
                     // A first ask: the discovery goes faster. It may not hold (see askHighPriority()), it is asked again later.
                     g.requestConnectionPriority(BluetoothGatt.CONNECTION_PRIORITY_HIGH);
                     g.discoverServices();
@@ -363,20 +332,12 @@ final class ScaleLink {
                 }
                 preferences.edit().putString(KEY_ADDRESS, g.getDevice().getAddress()).apply();
                 skipDirect = false;
-                if (renewFirst) {
-                    // the app was just opened: the scale may still have the link of before (see renew())
-                    renewFirst = false;
-                    renew();
-                    return;
-                }
                 setState("connected");
                 askHighPriority(g);
                 for (long delay : PRIORITY_AGAIN_MS) {
                     main.postDelayed(() -> askHighPriority(g), delay);
                 }
                 main.postDelayed(() -> write(TimemoreProtocol.gramCommand()), SETTLE_AFTER_SUBSCRIBE_MS);
-                main.postDelayed(() -> write(TimemoreProtocol.standardModeCommand()),
-                        SETTLE_AFTER_SUBSCRIBE_MS + SETTLE_BETWEEN_COMMANDS_MS);
             });
         }
 
@@ -418,8 +379,8 @@ final class ScaleLink {
 
     // The bytes of the scale: frames, the unit, the weights
     private void notified(BluetoothGatt g, byte[] data) {
-        if (g != gatt || renewing) {
-            return;   // an old link, or one being dropped
+        if (g != gatt) {
+            return;
         }
         parser.feed(data);
         TimemoreProtocol.Frame frame;
