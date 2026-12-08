@@ -167,7 +167,8 @@
 #define TEMPERATURE_OFFSET_MAX     15
 #define STANDBY_MINUTES_MAX        240   // 0 = no standby
 #define STEAM_TIMEOUT_MINUTES_MAX  60    // 0 = never
-#define PREINFUSION_PUMP_MIN       42    // %, the lowest level (0 = the level of the profile): as FLOW_LIMIT_MIN_LEVEL
+#define PREINFUSION_PUMP_MIN       44    // %, the lowest level (0 = the level of the profile). Not 42 (FLOW_LIMIT_MIN_LEVEL): the no-flow
+                                         // safety needs NO_FLOW_MIN_ML in NO_FLOW_TIMEOUT_MS (0.4 ml/s); measured 0.14 ml/s at 42, 0.93 at 44
 // The timeout of the pre-infusion (s), in volume as in "Auto": ONE setting of the phone, its default is the duration of the
 // pre-infusion phase of the profile (30 s). At the timeout a pre-infusion in volume goes on to the next phase (the wait); an "Auto" one
 // whose puck did not resist goes on to the extraction itself, without the wait (asked by the user 2026-12-06), up to the target volume.
@@ -442,6 +443,9 @@
 // Keep NO_FLOW_MIN_ML well below the real flow x NO_FLOW_TIMEOUT_MS.
 #define NO_FLOW_TIMEOUT_MS           5000UL
 #define NO_FLOW_MIN_ML               2.0f
+// A pause for lack of water that nobody ends (the start button) ends the extraction in ERROR_NO_WATER after this long: the pump stays
+// off, the valve closes, and the standby can come again (a paused extraction counts as activity and keeps the boiler hot).
+#define NO_WATER_PAUSE_MAX_MS        300000UL   // 5 min
 // After a no-flow error the drop icon blinks (DROP_BLINK_MS) until a push of the start button resets the error;
 // a short or double push does nothing meanwhile.
 //
@@ -453,9 +457,15 @@
 
 // ---------- Watchdog ----------
 // If loop() does not run for WATCHDOG_MS, the board resets itself: the pump, the valve and the heater relays are released
-// (pins back to inputs) until the setup runs again. The watchdog of the Nano R4 allows up to about 5.5 s.
-// Comment the line out to disable it.
-#define WATCHDOG_MS        4000UL
+// (pins back to inputs) until the setup runs again. Comment the line out to disable it.
+// The watchdog of the R4 counts PCLKB (24 MHz) / prescaler up to a reload value, and the library rounds the time UP to the next of these
+// steps: 4000 ms gave 8192 x 16384 = 5592 ms, the longest one. So it is written as it is. The next shorter step is 2796 ms. Over 5592
+// the watchdog would not start at all: PlatformRenesas.cpp refuses to build.
+#define WATCHDOG_MS        5592UL
+
+// The cause of a start (settings/BootLog.h) is written to the data flash this long after it, not at once: a supply that fails again and
+// again would erase the block of the profile values at every start.
+#define BOOT_LOG_WRITE_DELAY_MS   30000UL
 
 // ---------- Screen ----------
 // The welcome picture (a cup of coffee) stays on the screen this long at start-up (ms); 0 = none, and its data

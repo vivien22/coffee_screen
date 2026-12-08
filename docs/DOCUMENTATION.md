@@ -237,6 +237,7 @@ A second push button, between **A0 and GND** (no resistor: the internal pull-up 
 - **Nothing is running**: whatever was being set is **kept** (saved, and the temperature is applied), the **volume** is selected
   again and an extraction starts, whichever parameter the screen was on. If it was CAL in the settings mode, the weight being entered is validated first
   (the loss is corrected).
+- **Just after a stop** (2 s, 5 s weighed: the last drops are counted) it does nothing: push again a moment later.
 - **During an extraction**: it ends it. It also stops a flush or a warm up. A push held longer does nothing more.
 - **An AUTO / profile extraction paused for lack of water** (the drop blinks): it goes on where it stopped, in the same phase.
 - **After a no-water error** (MANUAL, cup warming, cooldown) it clears the error and starts nothing (the only way to clear it); **in standby** the first push only wakes the
@@ -357,7 +358,7 @@ register of the MAX31865 read back, 0xC1 = bias, continuous conversion, 50 Hz fi
 inputs, run at that moment; the raw temperatures, without the offset; the fault bits of the MAX31865: 0x80 RTD high, 0x40 RTD low, 0x20 / 0x10 REFIN-, 0x08 RTDIN-, 0x04 over / under voltage; a
 last rtd of 0x0000 or 0xFFFF means the chip does not answer). A third line gives why the board restarted, for the last 8 starts, the last
 one first, e.g. `BOOT watchdog, power-on, power-on` (`power-on`, `low voltage`, `watchdog`, `software`, `other (reset button,
-upload)`; kept in the EEPROM from address 8110, one write at each start, `src/settings/BootLog.h`). A restart by the watchdog also says
+upload)`; kept in the EEPROM from address 8110, written 30 s after the start, not at once: a supply that fails again and again does not erase the block of the profile values each time, `src/settings/BootLog.h`). A restart by the watchdog also says
 where the loop was and which command of the console came last, e.g. `watchdog (in screen, last command j)`; inside the console it names the call: `usb room`, `usb write`, `usb flush` or
 `journal read`. The console does not wait
 for the other end (except the debugging command `d`): when nothing is read any more, the rest of an answer is dropped (`src/drivers/ConsoleOut.h`).
@@ -410,7 +411,7 @@ rest.
 | `temp`, `steamtemp` | brewing and steaming temperature, °C | 0 to 150 | 93, 135 |
 | `volume` | volume in the cup, ml | 0 to 99 | the profile (40) |
 | `preml`, `prewait` | pre-infusion volume (ml; 0 = Off, 51 = Auto), wait after it (s) | 0 to 51, 0 to 30 | the profile (10, 5) |
-| `prepump` | level of the pump dimmer in the pre-infusion, % | 0 (the profile) or 42 to 100 | 0 |
+| `prepump` | level of the pump dimmer in the pre-infusion, % | 0 (the profile) or 44 to 100 | 0 |
 | `pretimeout` | timeout of the pre-infusion (volume and Auto), s | 5 to 120 | the profile (30) |
 | `flowlimit` | flow limit of the extraction, ml/s | 0 (none) or 0.5 to 8.0 | 0 |
 | `flush`, `warm` | flush (s), cup warming water (ml) | 1 to 10, 30 to 100 | 5, 60 |
@@ -845,13 +846,13 @@ before the target and learns the delay itself, see [The stop before the target](
 
 | Safety | What it does |
 |---|---|
-| **No-flow** | If the water entering the boiler (In sensor) does not increase by 2 ml in 5 s while the pump runs, the pump stops and the drop blinks. **AUTO / profile extraction** (pre-infusion or main phase, asked 2026-12-06): it is only **paused**, the valve stays as it was and the phase is kept; after refilling the tank, a push of the start button makes it **go on where it stopped** (the pause counts neither in the duration nor in the curve, nor for `DURATION_MAX`), up to the target; a second push ends it as usual. No CAL is offered after it and the scale does not correct the loss. **MANUAL and the cup warming** stop: a push of the start button clears the error (the only way) |
+| **No-flow** | If the water entering the boiler (In sensor) does not increase by 2 ml in 5 s while the pump runs, the pump stops and the drop blinks. **AUTO / profile extraction** (pre-infusion or main phase, asked 2026-12-06): it is only **paused**, the valve stays as it was and the phase is kept; after refilling the tank, a push of the start button makes it **go on where it stopped** (the pause counts neither in the duration nor in the curve, nor for `DURATION_MAX`), up to the target; a second push ends it as usual. Nobody comes back: after **5 min** (`NO_WATER_PAUSE_MAX_MS`) the extraction ends in the no-water error (the valve closes) and the standby can come. No CAL is offered after it and the scale does not correct the loss. **MANUAL and the cup warming** stop: a push of the start button clears the error (the only way) |
 | **Overpressure** (with `PRESSURE_SENSOR`) | 3 windows of 20 ms in a row at **11 bar** or more (`PRESSURE_MAX_BAR`; the transducer is rated 12 bar) stop the pump **whatever runs**: extraction, MANUAL, flush, warm up, cooldown, or even nothing (the boiler under pressure). The drop blinks as for the no-flow error, but the start button does NOT clear it: **only a reboot** does. Written in the journal with the reason `OVERPRESSURE` and the phase it stopped (`RUN`, `FLUSH`, `WARM`, `MANUAL`, `IDLE` = nothing ran) |
 | **Maximum duration** | An extraction stops with an error after `DURATION_MAX` seconds (120 by default) |
 | **Pre-infusion timeout** | The pre-infusion ends after 30 s even if its volume is not reached |
 | **Temperature sensor** | MAX31865 fault or implausible value, even a single reading: the heater is off and the screen shows **ERR** **until the next reboot** (power off and on), even if the next readings are good |
 | **Standby** | Heater off after 30 minutes without activity, the welcome picture is shown |
-| **Watchdog** | If `loop()` is blocked for 4 s the board resets (pump and valve relays go back to idle) |
+| **Watchdog** | If `loop()` is blocked for 5.6 s the board resets (pump and valve relays go back to idle) |
 
 > [!TIP]
 > **Relay inputs.** The relays are driven active HIGH. After a reset (the watchdog's included) the pins of the
@@ -956,7 +957,7 @@ reaches it), output on **A7**.
   Test `test_profile_slots`.
 - **Flow of the pump by level** (measured 2026-12-08 with `tools/pump_level.cpp`, env `pump_level`: valve open, no portafilter, so no
   pressure; `docs/calibration/pump_level_2026-12-08.txt`): nothing up to 40 %, 42 % 0.14 ml/s, 44 % 0.93, 46 % 1.21, 48 % 1.50, 50 % 1.81,
-  60 % 3.19, 70 % 4.37, 80 % 5.14, 100 % 5.39. `FLOW_LIMIT_MIN_LEVEL` and `PREINFUSION_PUMP_MIN` were raised from 25 to 42 %.
+  60 % 3.19, 70 % 4.37, 80 % 5.14, 100 % 5.39. `FLOW_LIMIT_MIN_LEVEL` and `PREINFUSION_PUMP_MIN` were raised from 25 to 42 %; `PREINFUSION_PUMP_MIN` to 44 % on 2026-12-08 (at 42 % the no-flow safety, 2 ml in 5 s, paused every pre-infusion).
 - **"Constant Flow"** (2026-12-08, asked by the user: the flow through the puck must not rise as the puck erodes during the extraction):
   as "Ascaso" (`"menu": true`: the pre-infusion, "Auto", wait, pump level and timeout of the menu and of the phone apply), then an
   extraction with a pump `"constant-flow"` (not a GaggiMate target): 100 % for `CONSTANT_FLOW_SETTLE_MS` (3 s), then the flow through
@@ -1179,7 +1180,7 @@ Every pin, limit, timing and tuning constant is in `src/Config.h`, with comments
 | `WELCOME_MS` | 2000 | The welcome picture stays this long at start-up, ms (0 = no picture, at start-up nor in standby: about 1.2 KB of flash back, 40 bytes more than master then) |
 | `NO_FLOW_TIMEOUT_MS` / `NO_FLOW_MIN_ML` | 5000 / 2 | No-flow safety |
 | `DURATION_MAX` | 120 | An extraction stops with an error after this many seconds |
-| `WATCHDOG_MS` | 4000 | The watchdog resets the board if `loop()` is blocked this long, ms (up to about 5500 on the R4). Remove to disable it |
+| `WATCHDOG_MS` | 5592 | The watchdog resets the board if `loop()` is blocked this long, ms. The R4 rounds UP to its steps (2796 or 5592 here; 4000 gave 5592): the build refuses more than 5592. Remove to disable it |
 | `PIN_START_BUTTON` | A0 | The start / stop button (between the pin and GND); `START_BUTTON_DEBOUNCE_MS` 30 |
 | `FLOW_K_FACTOR_IN` / `FLOW_K_FACTOR_OUT` | 11.81 / 30.68 | Pulses per ml of the two flow sensors (both weighed on 2026-12-02; Out is the Digmesa) |
 | `STOP_DELAY_DEFAULT_S` / `STOP_DELAY_MAX_S` / `STOP_DELAY_GAIN_TENTHS` | 0.40 / 1.5 / 3 | Stop before the target: first delay, its limit, and how fast it is learned (default of `flowgain`; seconds of flow, see "Cup volume") |

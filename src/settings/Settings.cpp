@@ -224,19 +224,20 @@ void SettingsStore::save(const Settings &settings) const {
   image[ADDR_PROFILE] = settings.slot();
   memcpy(image + ADDR_STEAMING_TEMP, &settings.steamingTemperature, sizeof(int16_t));
 
-  flashWrite(0, image, SETTINGS_SIZE);
-
   // The profiles: the one chosen from the fields, the others as kept
   uint8_t records[PROFILE_SLOTS * PROFILE_RECORD_SIZE];
   for (uint8_t slot = 0; slot < PROFILE_SLOTS; slot++) {
     packProfile(records + slot * PROFILE_RECORD_SIZE, slot == settings.slot() ? settings.current() : settings.stored[slot]);
   }
-  flashWrite(PROFILE_VALUES_ADDRESS, records, sizeof(records));
 
-  // Apart, and only when it changed (a blank place already gives the default)
-  if (settings.timeSeconds != loadTimeSeconds()) {
-    flashWrite(TIME_SECONDS_ADDRESS, &settings.timeSeconds, sizeof(int16_t));
-  }
+  // The duration of "Time" apart, and only when it changed (a blank place already gives the default). ONE call: its block and the one
+  // of the profiles are the same, erased once.
+  const FlashRange ranges[] = {
+    {0, image, SETTINGS_SIZE},
+    {PROFILE_VALUES_ADDRESS, records, sizeof(records)},
+    {TIME_SECONDS_ADDRESS, &settings.timeSeconds, sizeof(int16_t)},
+  };
+  flashWrite(ranges, settings.timeSeconds != loadTimeSeconds() ? 3 : 2);
 }
 
 void SettingsStore::saveRemote(const Settings &settings) const {

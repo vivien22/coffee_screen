@@ -10,7 +10,7 @@
 // Call platformWatchdogPrepare() first thing in setup(), platformWatchdogStart() at the end of it (the welcome picture
 // of several seconds is shown during the setup), and platformWatchdogKick() on every pass of loop().
 void platformWatchdogPrepare();
-void platformWatchdogStart();
+bool platformWatchdogStart();   // false: the watchdog did not start (the setup says it on the serial line)
 void platformWatchdogKick();
 
 // ---------- Why the board restarted ----------

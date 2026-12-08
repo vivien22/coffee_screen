@@ -31,7 +31,7 @@ void CoffeeMachine::begin() {
   extraction_.begin();
   dimmer_.begin();   // the level 0 is sent on the first passes (the SSR is already off)
 
-  bootLogRecord(platformResetCause(), platformTraceRead());   // why the board restarted (command p), before anything draws much current
+  bootLogRecord(platformResetCause(), platformTraceRead());   // why the board restarted (command p): kept in RAM, written later
   platformTraceCommand(TRACE_COMMAND_NONE);
   platformTrace(TRACE_OTHER);
 
@@ -151,7 +151,10 @@ void CoffeeMachine::update() {
     consolePrintln((const char *)line);
   }
   if (console_.dimmerAsked()) {
-    dimmer_.printStatus(now);   // the command d of the serial console
+    consoleStart(flashQuiet());
+    char line[240];
+    dimmer_.takeStatus(now, line, sizeof(line));   // the command d of the serial console
+    consolePrintln((const char *)line);
   }
   const uint32_t steamTimeout = (uint32_t)screen_.settings().steamTimeoutMinutes * 60000UL;
   if (steaming_ && steamTimeout > 0 && (uint32_t)(now - lastActivityAt_) >= steamTimeout) {
@@ -327,7 +330,8 @@ bool CoffeeMachine::flashQuiet() const {
 
 // The writes to the data flash that are due: ONE block operation at most per pass (the loop never waits for two), and none while the
 // extraction is going on or the screen is animating. By priority: the entry of the journal, the learned stop delay, the settings
-// (SETTINGS_SAVE_DELAY_MS after the last change, so that a series of changes is written once), then the pieces of the curve.
+// (SETTINGS_SAVE_DELAY_MS after the last change, so that a series of changes is written once), the pieces of the curve, then the
+// cause of this start (BOOT_LOG_WRITE_DELAY_MS after it).
 void CoffeeMachine::writeFlash(uint32_t now) {
   if (!flashQuiet() || screen_.animating()) {
     return;
@@ -346,6 +350,8 @@ void CoffeeMachine::writeFlash(uint32_t now) {
     store_.save(pendingSettings_);
   } else if (journal_.curvePending()) {
     journal_.stepCurve();
+  } else if (bootLogPending() && now >= BOOT_LOG_WRITE_DELAY_MS) {
+    bootLogWrite();   // the cause of this start, once the board has run a while (settings/BootLog.h)
   }
 }
 
@@ -769,8 +775,8 @@ void CoffeeMachine::pollSteamSwitch() {
 // The steaming mode starts only when nothing is going on: no extraction (its flush included), its end shown, and the water
 // that comes after the stop counted (in the steaming mode the extraction is not updated any more).
 void CoffeeMachine::enterSteamingWhenFree(uint32_t now) {
-  if (!steamAsked_ || extraction_.isActive() || wasExtracting_ || extraction_.settlePending()) {
-    return;
+  if (!steamAsked_ || extraction_.isActive() || wasExtracting_ || extraction_.settlePending() || calibration_.active()) {
+    return;   // a pressure calibration runs the pump, and the steaming mode no longer updates the flow it watches: it ends first
   }
   steamAsked_ = false;   // once: after the timeout, the switch has to be moved again
   lastActivityAt_ = now;
@@ -934,6 +940,7 @@ void CoffeeMachine::flushStopDelay() {
 void CoffeeMachine::startExtraction(uint32_t pressTime) {
   const Settings &settings = screen_.settings();
   saveSettingsNow();   // before the pump starts: it will not be written during the extraction
+  journal_.prepare();  // the same for the line and the curve of the previous extraction, if they still wait
   calibrationOffered_ = false;   // the previous extraction can no longer be used to calibrate
   screen_.withdrawCalibration();
   extraction_.setLossMl(settings.loss);
@@ -1023,6 +1030,11 @@ void CoffeeMachine::handleStartButton() {
     default:
       handleExtractionPush();
       return;
+  }
+  // The water after the stop of the last extraction is still counted (STOP_SETTLE_MS, SCALE_SETTLE_MS): nothing starts before its line
+  // is made for the journal (with its curve, its CAL and its learned stop delay); the user pushes again a moment later.
+  if (extraction_.settlePending()) {
+    return;
   }
 
   // The weight that was being entered for CAL (in the settings mode) is validated (the loss is
@@ -1144,10 +1156,11 @@ void CoffeeMachine::handleSettingsLine(const char *line) {
   view.switchProfile(profile);
 
   if (!name) {
-    // The stop delays the machine learned come with the list and can be changed: the flow meters (one per profile) and the scale
-    flushStopDelay();
+    // The stop delays the machine learned come with the list and can be changed: the flow meters (one per profile) and the scale.
+    // Nothing is written here (the pump may run): a delay learned and not written yet is read where it waits.
+    const bool delayWaits = stopDelayPending_ && profile == extractionProfile_;
     const LearnedDelay delays[] = {
-      {"flowstop", store_.loadProfileStopDelay(profile)},
+      {"flowstop", delayWaits ? extraction_.flowStopDelaySeconds() : store_.loadProfileStopDelay(profile)},
       {"scalestop", extraction_.scaleStopDelaySeconds()},
     };
     printRemoteSettings(view, delays, sizeof(delays) / sizeof(delays[0]), profileAt(chosen).slot);

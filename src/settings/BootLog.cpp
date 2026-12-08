@@ -32,15 +32,44 @@ static void load(uint8_t *image) {
   }
 }
 
-void bootLogRecord(uint8_t cause, uint8_t trace) {
-  uint8_t image[IMAGE_SIZE];
-  load(image);
-  uint8_t *causes = image + 1, *traces = image + 1 + BOOT_LOG_COUNT;
+// The start of this run, kept here until bootLogWrite(): RAM, lost with the start itself if the board resets again before
+static bool pending = false;
+static uint8_t pendingCause = 0, pendingTrace = 0;
+
+// The log as it is in the EEPROM, with the start that waits put first
+static void image(uint8_t *bytes) {
+  load(bytes);
+  if (!pending) {
+    return;
+  }
+  uint8_t *causes = bytes + 1, *traces = bytes + 1 + BOOT_LOG_COUNT;
   memmove(causes + 1, causes, BOOT_LOG_COUNT - 1);   // the oldest one goes
   memmove(traces + 1, traces, BOOT_LOG_COUNT - 1);
-  causes[0] = cause;
-  traces[0] = trace;
-  flashWrite(BOOT_LOG_ADDRESS, image, sizeof(image));
+  causes[0] = pendingCause;
+  traces[0] = pendingTrace;
+}
+
+void bootLogRecord(uint8_t cause, uint8_t trace) {
+  if (pending) {
+    bootLogWrite();   // never on the board (a start empties the RAM); the tests start several machines in a row
+  }
+  pending = true;
+  pendingCause = cause;
+  pendingTrace = trace;
+}
+
+bool bootLogPending() {
+  return pending;
+}
+
+void bootLogWrite() {
+  if (!pending) {
+    return;
+  }
+  uint8_t bytes[IMAGE_SIZE];
+  image(bytes);
+  pending = false;
+  flashWrite(BOOT_LOG_ADDRESS, bytes, sizeof(bytes));
 }
 
 // " (in <step>, last command <letter>)"
@@ -55,14 +84,14 @@ static void printTrace(uint8_t trace) {
 }
 
 void bootLogPrint() {
-  uint8_t image[IMAGE_SIZE];
-  load(image);
+  uint8_t bytes[IMAGE_SIZE];
+  image(bytes);
   consolePrint("BOOT");
-  for (uint8_t i = 0; i < BOOT_LOG_COUNT && image[1 + i] != 0 && image[1 + i] != 0xFF; i++) {
+  for (uint8_t i = 0; i < BOOT_LOG_COUNT && bytes[1 + i] != 0 && bytes[1 + i] != 0xFF; i++) {
     consolePrint(i == 0 ? " " : ", ");
-    consolePrint(nameOf(image[1 + i]));
-    if (image[1 + i] == RESET_WATCHDOG) {
-      printTrace(image[1 + BOOT_LOG_COUNT + i]);
+    consolePrint(nameOf(bytes[1 + i]));
+    if (bytes[1 + i] == RESET_WATCHDOG) {
+      printTrace(bytes[1 + BOOT_LOG_COUNT + i]);
     }
   }
   consolePrintln("");

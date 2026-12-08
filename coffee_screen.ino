@@ -7,37 +7,45 @@
  * (CoffeeMachine.h), which connects the independent modules:
  *
  *   Config.h               pins, limits, timings, tuning constants
- *   Debug.h                serial traces
- *   Settings               saved values (EEPROM)
+ *   Debug.h                serial traces (off)
+ *   Settings, Flash        saved values, in the data flash of the R4 (blocks of 1 KB)
  *   TemperatureSensor      MAX31865: reading, validity, filter
  *   HeaterController       PID + feedforward, heater relay
- *   ExtractionController   extraction state machine, pump relay
+ *   ExtractionController   extraction state machine, pump SSR and valve relay (ShotProfile, FlowLimit, PressureControl)
+ *   PumpDimmer             level of the pump through the I2C dimmer
+ *   FlowSensor, Scale      flow sensors (one external interrupt per input), weight of the scale (through the USB line)
+ *   PressureSensor         pressure transducer (PRESSURE_SENSOR)
  *   ScreenController       what is shown and when
  *   Display                drawing on the GC9A01 (Layout.h, Fonts.h)
  *   CJMCU111               rotary encoder + push button
- *   FlowSensor             flow sensors (one external interrupt per input)
+ *   StartButton, SteamSwitch  the start / stop button and the steam switch
+ *   SerialConsole, Journal the USB serial line (phone, ESP32 bridge) and the journal of the last extractions
  *
- * Safeties: the heater is switched off on MAX31865 fault, implausible temperature or standby
- * (STANDBY_MINUTES without activity); the pump stops when no water flows (no-flow safety) and
- * the watchdog resets the board if the loop is blocked.
+ * Safeties: the heater is switched off on MAX31865 fault, implausible temperature or standby (the phone setting "standby",
+ * STANDBY_MINUTES by default); the pump stops when no water flows (no-flow safety), on overpressure (locked until the reboot) and
+ * when the dimmer does not answer; the watchdog resets the board if the loop is blocked.
  * None of this replaces an independent thermal fuse / thermostat.
  */
 
 #include "src/Config.h"
 #include "src/platform/Platform.h"
 #include "src/coffee/CoffeeMachine.h"
-#include "src/Debug.h"
+#include "src/drivers/ConsoleOut.h"
 
 CoffeeMachine machine;
 
 void setup()
 {
-  platformWatchdogPrepare();   // after a watchdog reset the watchdog is still running (AVR): stopped during the setup
+  platformWatchdogPrepare();   // nothing on the R4 (its watchdog does not run after a reset): kept as the hook of the board
 
-  DEBUG_BEGIN(115200);
+  // The watchdog starts at the end of the setup (about 2.5 s with the welcome picture). If something hangs before, the outputs were
+  // already set off by machine.begin() (heater, pump and valve first): nothing heats or pumps until the machine is switched off.
   machine.begin();
 
-  platformWatchdogStart();     // if WATCHDOG_MS is defined: from here the loop has to run
+  if (!platformWatchdogStart()) {   // if WATCHDOG_MS is defined: from here the loop has to run
+    consoleStart(true);
+    consolePrintln("ERR watchdog not started");
+  }
 }
 
 void loop()

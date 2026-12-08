@@ -1,6 +1,7 @@
 // PumpDimmer.cpp: see PumpDimmer.h
 
 #include "PumpDimmer.h"
+#include <stdio.h>
 #include <Arduino.h>
 #include "../Config.h"
 #include "../platform/DimmerBus.h"
@@ -169,35 +170,17 @@ void PumpDimmer::update(uint32_t now) {
   step(now);
 }
 
-void PumpDimmer::printStatus(uint32_t now) const {
-  Serial.print("DIMMER I2C ready ");
-  Serial.print((int)ready(now));
-  Serial.print(silent_ ? " SILENT" : "");
-  Serial.print(" | ");
-  Serial.print((int)frequency_);
-  Serial.print(" Hz");
+void PumpDimmer::takeStatus(uint32_t now, char *line, uint16_t size) const {
+  char frequency[24];
   if (frequencyGood_) {
-    Serial.print(" ");
-    Serial.print((unsigned long)(now - frequencyAt_));
-    Serial.print(" ms ago");
+    snprintf(frequency, sizeof(frequency), " %lu ms ago", (unsigned long)(now - frequencyAt_));
   } else {
-    Serial.print(" (no good one)");
+    snprintf(frequency, sizeof(frequency), " (no good one)");
   }
-  Serial.print(" | level ");
-  Serial.print((int)applied_);
-  Serial.print(" % asked ");
-  Serial.print((int)target_);
-  Serial.print(" % | last answer ");
-  Serial.print(reached(now, answerAt_) ? (unsigned long)(now - answerAt_) : 0UL);
-  Serial.print(" ms ago | operations ");
-  Serial.print((unsigned long)operations_);
-  Serial.print(" lost ");
-  Serial.print((unsigned long)lost_);
-  Serial.print(" | bus recoveries ");
-  Serial.print((int)dimmerBusRecoveries());
-  Serial.print(" | resets ");
-  Serial.print((int)resets_);
-  Serial.print(" | silences ");
-  Serial.print((int)silences_);
-  Serial.println("");
+  snprintf(line, size,
+           "DIMMER I2C ready %d%s | %d Hz%s | level %d %% asked %d %% | last answer %lu ms ago | operations %lu lost %lu"
+           " | bus recoveries %d | resets %d | silences %d",
+           (int)ready(now), silent_ ? " SILENT" : "", (int)frequency_, frequency, (int)applied_, (int)target_,
+           reached(now, answerAt_) ? (unsigned long)(now - answerAt_) : 0UL, (unsigned long)operations_, (unsigned long)lost_,
+           (int)dimmerBusRecoveries(), (int)resets_, (int)silences_);
 }

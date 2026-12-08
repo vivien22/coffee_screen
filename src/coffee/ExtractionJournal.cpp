@@ -2,11 +2,14 @@
 
 #include "ExtractionJournal.h"
 
-void ExtractionJournal::start(uint32_t pressTime, uint8_t tempStart) {
+void ExtractionJournal::prepare() {
   if (writePending_) {
     write();                     // (the previous extraction is normally written long before)
   }
   journal_.flushCurve();         // the previous curve is in the EEPROM before its buffer is used again
+}
+
+void ExtractionJournal::start(uint32_t pressTime, uint8_t tempStart) {
   recorder_.begin(pressTime);    // the flow In and Out is recorded until the journal gets the extraction
   tempStart_ = tempStart;
   waiting_ = true;

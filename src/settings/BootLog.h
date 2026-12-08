@@ -12,9 +12,13 @@
 static const int BOOT_LOG_ADDRESS = 8110;
 static const uint8_t BOOT_LOG_COUNT = 8;
 
-// Keeps the cause of this start and the trace left before it (platformResetCause(), platformTraceRead(), platform/Platform.h). Call it
-// once, at start-up, before the first platformTrace().
+// Keeps the cause of this start and the trace left before it (platformResetCause(), platformTraceRead(), platform/Platform.h), in RAM.
+// Call it once, at start-up, before the first platformTrace().
 void bootLogRecord(uint8_t cause, uint8_t trace);
+
+// The start is not written yet; bootLogWrite() writes it (one block operation)
+bool bootLogPending();
+void bootLogWrite();
 
 // Prints the line "BOOT <cause>, <cause>..."; a restart by the watchdog says where: "watchdog (in screen, last command j)"
 void bootLogPrint();

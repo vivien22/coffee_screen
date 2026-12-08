@@ -16,8 +16,12 @@ class ExtractionJournal {
   public:
     const Journal &journal() const { return journal_; }   // read by the serial console
 
-    // An AUTO extraction starts (pressTime: the push), tempStart: the temperature shown then. The line of the previous extraction is
-    // written first if it was not, and its curve finished: its buffer is used again.
+    // Before an extraction starts, the pump still off: the line of the previous extraction is written if it was not, and its curve
+    // finished (its buffer is used again). The only writes of the data flash at a start: never once the pump runs.
+    void prepare();
+
+    // An AUTO extraction starts (pressTime: the push), tempStart: the temperature shown then. prepare() was called before the pump
+    // started; nothing is written here.
     void start(uint32_t pressTime, uint8_t tempStart);
 
     // The extraction will not go to the journal (it became a MANUAL one)

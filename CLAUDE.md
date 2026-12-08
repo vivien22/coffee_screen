@@ -123,8 +123,8 @@ CJMCU-111 encoder, MAX31865 + PT100, PID heater, pump and 3-way valve relays, tw
   longest `screen_.update()`, number and longest time of the data flash block operations, since the previous `p`) and resets it. It says nothing by itself and writes nothing.
   The USB write of the R4 waits without limit for the host: `SerialConsole` feeds the watchdog while it sends the journal (idle only,
   15 s at most) and sends the curves by pieces of 256 bytes (2026-12-05: reading from a phone rebooted the board). Since the same day
-  console text goes through `drivers/ConsoleOut` (never more than `availableForWrite()`, dropped when nothing is read; only the debug
-  command `d` still prints directly): do not use `Serial.print` for the console. `settings/BootLog` + `platformTrace()` (VBTBKR[500]) keep
+  console text goes through `drivers/ConsoleOut` (never more than `availableForWrite()`, dropped when nothing is read; the command `d` too since
+  2026-12-08, and the `DEBUG_PRINT` traces are dropped when the buffer is short): do not use `Serial.print` for the console. `settings/BootLog` + `platformTrace()` (VBTBKR[500]) keep
   why and where it restarted. `tools/journal_viewer.html` (double-click `tools/read_journal.bat`: Chrome or Edge, Web Serial, sends `j`, closes the
   port, draws; `#test` = self test, `#demo` = example) or `tools/journal_view.py --port COM12` ask and draw. The old sketch `tools/journal_dump.cpp` is gone. Tests: `test_journal`, `test_serial_console` (the stub `Serial` of
   `test/stubs/Arduino.h` keeps `out` and gives `in`) and `journal()` of `test_machine`.
@@ -353,7 +353,15 @@ CJMCU-111 encoder, MAX31865 + PT100, PID heater, pump and 3-way valve relays, tw
   kept (`paused()`, still `isActive()`, `hasNoWaterError()` true: the drop blinks, everything else refused as during an extraction), no
   journal line, the curve not recorded. The start button calls `resume()`: same phase, the pump again (regulation restarted), the times
   (`startedAt_`, `phaseStartedAt_`, the curve via `ExtractionJournal::skipCurve()`) shifted by the pause, so neither the duration nor
-  `DURATION_MAX` count it; the next push ends it as usual. MANUAL and the warm up still stop in ERROR_NO_WATER. test_noflow, noWater() of test_machine.
+  `DURATION_MAX` count it; the next push ends it as usual. A pause nobody ends stops in ERROR_NO_WATER after `NO_WATER_PAUSE_MAX_MS`
+  (5 min, review 2026-12-08: a paused extraction counts as activity, the standby never came). MANUAL and the warm up still stop in
+  ERROR_NO_WATER. test_noflow, noWater() of test_machine.
+- A push of the start button while the water after the stop is counted (`settlePending()`: STOP_SETTLE_MS 2 s, SCALE_SETTLE_MS 5 s
+  weighed) starts NOTHING (review 2026-12-08): the journal line of the last extraction, its CAL and its learned delay come first.
+- The writes at the start of an extraction (`saveSettingsNow()`, `ExtractionJournal::prepare()`: a pending line, the rest of the
+  curve) are done BEFORE the pump starts; `ExtractionJournal::start()` writes nothing. The `s` list writes nothing (a learned delay
+  that waits is listed from RAM). `BootLog` keeps the start in RAM, `writeFlash()` writes it `BOOT_LOG_WRITE_DELAY_MS` (30 s) later:
+  the block 7 is not erased at each start of a brown-out loop. `SettingsStore::save()` = ONE `flashWrite()` of 3 ranges.
 - Errors: no water (MANUAL, warm up, cooldown) makes the drop blink every 600 ms until a push of the start button (the only way to clear it); a probe fault (ONE faulty reading, latched until the
   reboot, asked by the user 2026-12-05; it was 3 in a row before) shows a white, larger "ERR" in place of the temperature (heater off).
 - Relay problems (2026-11-21) are SOLVED and were a POWER SUPPLY issue, not a firmware bug: the screen + backlight on the 5 V of the Nano

@@ -8,9 +8,15 @@
 void platformWatchdogPrepare() {
 }
 
-void platformWatchdogStart() {
 #ifdef WATCHDOG_MS
-  WDT.begin(WATCHDOG_MS);   // WATCHDOG_MS: at most about 5.5 s on the R4
+static_assert(WATCHDOG_MS <= 5592UL, "WATCHDOG_MS: the watchdog of the R4 cannot wait longer (WDT.begin() would not start it)");
+#endif
+
+bool platformWatchdogStart() {
+#ifdef WATCHDOG_MS
+  return WDT.begin(WATCHDOG_MS) != 0;   // rounded up to the next step of the prescaler and the reload (Config.h)
+#else
+  return true;
 #endif
 }
 

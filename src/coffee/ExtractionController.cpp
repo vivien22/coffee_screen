@@ -467,6 +467,10 @@ void ExtractionController::update(uint32_t now, uint16_t targetVolumeMl) {
     return;
   }
   if (paused_) {
+    if ((uint32_t)(now - pausedAt_) >= NO_WATER_PAUSE_MAX_MS) {
+      endedBy(END_NO_WATER);              // nobody came back: the extraction ends, the standby can come
+      stop(EXTRACTION_ERROR_NO_WATER);    // the valve closes (the pump is already off)
+    }
     return;   // no water: nothing runs, nothing counts until resume()
   }
 

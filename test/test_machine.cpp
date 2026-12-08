@@ -10,6 +10,7 @@
 #include "EEPROM.h"
 #include "settings_test.h"
 #include "src/settings/Settings.h"
+#include "src/settings/BootLog.h"
 #include <SPI.h>
 #include "src/coffee/ShotProfile.h"
 #include "src/settings/JournalFormat.h"
@@ -126,6 +127,19 @@ static void noWater(){
   CHECK(m.extraction_.paused());
   m.handleStartButton(); CHECK(PUMPON && !m.extraction_.paused());
   m.handleStartButton(); CHECK(!m.extraction_.isActive() && !PUMPON && m.extraction_.endReason()==END_USER);
+  // a pause nobody ends: after NO_WATER_PAUSE_MAX_MS the extraction ends in the no-water error (the valve closes), and the standby can
+  // come again (a paused extraction counts as activity: the boiler would stay hot)
+  for(int i=0;i<(int)(STOP_SETTLE_MS/100)+5;i++){ t+=100; m.update(); }
+  m.handleStartButton(); for(int i=0;i<(int)(NO_FLOW_TIMEOUT_MS/100)+5;i++){ t+=100; m.update(); }
+  CHECK(m.extraction_.paused() && pins[PIN_VALVE_RELAY]==1);
+  for(unsigned long ms=0;ms<NO_WATER_PAUSE_MAX_MS-2000;ms+=1000){ t+=1000; m.update(); }
+  CHECK(m.extraction_.paused() && m.extraction_.isActive());
+  for(int i=0;i<4;i++){ t+=1000; m.update(); }
+  CHECK(!m.extraction_.isActive() && !m.extraction_.paused() && m.extraction_.state()==EXTRACTION_ERROR_NO_WATER);
+  CHECK(!PUMPON && pins[PIN_VALVE_RELAY]==0 && m.extraction_.endReason()==END_NO_WATER && m.extraction_.hasNoWaterError());
+  for(unsigned long ms=0;ms<=STANDBY_MINUTES*60000UL;ms+=1000){ t+=1000; m.update(); }
+  CHECK(m.standby_ && !m.heater_.isOn());
+  m.handleStartButton(); CHECK(m.extraction_.state()==EXTRACTION_IDLE || !m.extraction_.hasNoWaterError());   // the push clears it
   printf("no-water: ok\n");
 }
 // Temperature sensor fault: "ERR" replaces the temperature, which comes back with the sensor
@@ -365,6 +379,8 @@ static void startup(){
 // The start / stop button: starts and stops the extraction only
 static void pushButton(CoffeeMachine&m){ pins[PIN_START_BUTTON]=0; for(int i=0;i<5;i++){ t+=20; m.update(); } }      // pushed (the pin goes low)
 static void releaseButton(CoffeeMachine&m){ pins[PIN_START_BUTTON]=1; for(int i=0;i<5;i++){ t+=20; m.update(); } }
+// the water after the stop is counted (STOP_SETTLE_MS): a push meanwhile starts nothing
+static void waitSettle(CoffeeMachine&m){ for(int i=0;i<(int)(STOP_SETTLE_MS/100)+5;i++){ t+=100; m.update(); } }
 static void selectFor(CoffeeMachine&m,int level,int ms){ pins[PIN_SELECT_BUTTON]=level; for(int i=0;i<ms/20;i++){ t+=20; m.update(); } }
 static void selectButton(){
   memset(EEPROM.mem,0xFF,64); pins[PIN_START_BUTTON]=1; pins[PIN_SELECT_BUTTON]=0;   // held at power-up
@@ -482,6 +498,10 @@ static void startButton(){
   // a push during the extraction ends it: nothing follows (no flush any more)
   pushButton(m);  CHECK(m.extraction_.state()==EXTRACTION_FINISHED && !PUMPON && pins[PIN_VALVE_RELAY]==0);
   releaseButton(m);
+  // pushed again at once: nothing starts while the water after the stop is counted (its journal line comes first)
+  CHECK(m.extraction_.settlePending());
+  pushButton(m); CHECK(!m.extraction_.isActive() && !PUMPON); releaseButton(m);
+  waitSettle(m); CHECK(!m.extraction_.settlePending() && !m.extraction_.isActive());
 
   // a parameter being set is kept (saved), the volume is selected again and the extraction starts
   gotoParam(m,PARAMETER_TEMPERATURE); CHECK(m.screen_.activeParameter()==PARAMETER_TEMPERATURE);
@@ -493,11 +513,13 @@ static void startButton(){
   CHECK(m.heater_.setpoint_==DEFAULT_TEMPERATURE+4+TEMPERATURE_OFFSET);   // and applied to the heater
   releaseButton(m); pushButton(m); releaseButton(m);   // end
   CHECK(m.extraction_.state()==EXTRACTION_FINISHED);
+  waitSettle(m);
   // another parameter (the volume of the pre-infusion) and the same
   gotoParam(m,PARAMETER_PREINFUSION); m.screen_.adjustActiveParameter(4);   // from Off: Auto, 1, 2, 3 ml
   pushButton(m); CHECK(m.screen_.activeParameter()==PARAMETER_VOLUME && m.extraction_.isActive());
   CHECK(SettingsStore().load().preinfusion==3);
   releaseButton(m); pushButton(m); releaseButton(m);
+  waitSettle(m);
 
   // a push held long does nothing more than a short one: the extraction goes on, the release too, the next push ends it
   pushButton(m); for(int i=0;i<(int)(LONG_PUSH_MS/20)+10;i++){ t+=20; m.flow_.in=m.flow_.in+0.1f; m.update(); }
@@ -590,6 +612,7 @@ static void remoteSettings(){
 // The causes of the starts are kept, the last first, and printed after the line of p
 extern unsigned char resetCause, traceRegister;
 static void bootLog(){
+  bootLogWrite();   // the start of the machine of an earlier test, still waiting (on the board a start empties the RAM)
   memset(EEPROM.mem,0,sizeof(EEPROM.mem)); probeAt(90);   // an area never written
   resetCause=1; { CoffeeMachine m; t=1000; m.begin(); }
   resetCause=3; traceRegister=(1<<4)|8;                // the watchdog, in the screen, after a j
@@ -599,6 +622,16 @@ static void bootLog(){
   for(int i=0;i<10;i++){ resetCause=2; CoffeeMachine m2; m2.begin(); }   // only the last 8 are kept
   Serial.out.clear(); Serial.in="p"; step(m,20);
   CHECK(Serial.out.find("watchdog")==std::string::npos && Serial.out.find("low voltage")!=std::string::npos);
+  // the start is not written at once (the block holds the values of the profiles: a supply that fails again and again would erase it
+  // at every start), but BOOT_LOG_WRITE_DELAY_MS later, by writeFlash(), one block operation; p shows it meanwhile
+  { bootLogWrite(); const int ops=EEPROM.blockOps;
+    resetCause=3; CoffeeMachine b; t=0; b.begin(); CHECK(EEPROM.blockOps==ops && bootLogPending());
+    Serial.out.clear(); Serial.in="p"; step(b,20);
+    CHECK(Serial.out.find("\nBOOT watchdog")!=std::string::npos && Serial.out.find("), low voltage")!=std::string::npos);
+    for(int i=0;i<(int)(BOOT_LOG_WRITE_DELAY_MS/100)-10;i++) step(b,100);
+    CHECK(EEPROM.blockOps==ops && bootLogPending());
+    for(int i=0;i<20;i++) step(b,100);
+    CHECK(EEPROM.blockOps==ops+1 && !bootLogPending()); }
   resetCause=1; memset(EEPROM.mem,0xFF,sizeof(EEPROM.mem));
 }
 static void coldBoiler(){
@@ -883,6 +916,8 @@ static void flashOutsideExtraction(){
     last=EEPROM.blockOps;
     m.flow_.in=(t+100-t0)*0.003f; pass(100);
     if(i==50){ m.screen_.editor_.settings_.temperature+=1; m.saveSettings(); }                // a change during the extraction (not the user's way, but it can be pending)
+    if(i==60){ m.stopDelayPending_=true; Serial.out.clear(); Serial.in="s\n"; }               // the phone lists the settings, a learned delay waits
+    if(i==61) CHECK(Serial.out.find("\nSET flowstop ")!=std::string::npos);                    // listed (from where it waits), not written
   }
   CHECK(m.extraction_.state()==EXTRACTION_FINISHED && bad==0 && last==ops);   // nothing written from the start of the pump to its stop (the pass that ends it may write)
   for(int i=0;i<40;i++) pass(100);                                                      // the extraction is over: the pump is off

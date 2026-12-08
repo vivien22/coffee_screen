@@ -1,5 +1,5 @@
 /*
-  ConsoleOut: what the serial console says (all but the debugging command d), without waiting for the other end.
+  ConsoleOut: what the serial console says (the debugging command d included), without waiting for the other end.
 
   The USB write of the R4 waits, with no limit, until the host has read: a host that stops reading in the middle of an answer would
   keep the loop there until the watchdog resets the board. Here no more is written than what the USB buffer can take at once; when
