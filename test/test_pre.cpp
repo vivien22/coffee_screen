@@ -22,7 +22,7 @@ void drawPreinfusionSetting(uint16_t v,bool r){drawVolume(v,TEXT_SIZE_LARGE,PHAS
 // The short name of a profile is logged as "name"
 void drawProfileName(const char*n,bool){calls.push_back(std::string("name(")+n+")");}
 void drawProfileTitle(){calls.push_back("profileTitle");}
-void drawProfileDots(uint8_t,uint8_t,uint8_t){}
+void drawProfileDots(uint8_t,uint8_t){} void drawProfileNumber(int16_t,uint8_t,uint8_t,int8_t,uint8_t){} void drawArcRing(uint8_t){}
 void drawCompactIcons(bool c){calls.push_back(c?"compact(1)":"compact(0)");}
 void drawCompactPressure(float b,bool v){char s[32];snprintf(s,sizeof s,"cpres(%.1f,%d)",b,v);calls.push_back(s);}
 void drawCompactTemperature(double c,bool e){char s[32];snprintf(s,sizeof s,"ctemp(%.1f,%d)",c,e);calls.push_back(s);}

@@ -23,6 +23,7 @@ void beginDisplay() {
   tft.begin();
   tft.fillScreen(COLOR_BG);
   temperatureField.valid = volumeField.valid = durationField.valid = false;
+  prepareArc();   // here, in the dark: not at the first entry of the settings mode
 }
 
 // Switches the backlight on: the screen appears as it has been drawn.
@@ -328,19 +329,28 @@ static void drawDot(int16_t cx, int16_t cy, uint8_t radius, uint16_t color) {
   tft.endWrite();
 }
 
-void drawProfileDots(uint8_t index, uint8_t count, uint8_t number) {
+void drawProfileDots(uint8_t index, uint8_t count) {
   for (uint8_t k = 0; k < count; k++) {
-    const int16_t x = 120 + (int16_t)(2 * k - (count - 1)) * PROFILE_DOT_SPACING / 2;
+    const int16_t x = profileDotX(k, count);
     const bool chosen = k == index;
     drawDot(x, PROFILE_DOTS_Y, chosen ? PROFILE_DOT_RADIUS : PROFILE_DOT_RADIUS - 1,
             chosen ? COLOR_TAG : towardColor(COLOR_TEXT, 4));
   }
+}
 
-  // The number of the profile (its slot + 1), under the chosen dot: the whole row is erased, it moves with the dot
-  const int16_t half = (int16_t)(count - 1) * PROFILE_DOT_SPACING / 2 + PROFILE_NUMBER_HALF_WIDTH;
-  tft.fillRect(120 - half, PROFILE_NUMBER_ZONE_Y, 2 * half, PROFILE_NUMBER_ZONE_HEIGHT, COLOR_BG);
-  const int16_t x = 120 + (int16_t)(2 * index - (count - 1)) * PROFILE_DOT_SPACING / 2;
-  drawDigit(number, x, PROFILE_NUMBER_BASELINE, COLOR_TAG);
+// The number of the profile under the chosen dot. progress under 255: a frame of the horizontal roll, the previous number leaving on
+// one side and the new one coming in on the other (direction 1: they move to the left, as a turn forward); x is where the window is.
+void drawProfileNumber(int16_t x, uint8_t number, uint8_t previous, int8_t direction, uint8_t progress) {
+  const int16_t left = x - PROFILE_NUMBER_WINDOW / 2;
+  const int16_t rowLeft = 120 - PROFILE_NUMBER_ROW_HALF;
+  // What is beside the window is erased (it moves with the dot), the window itself is one opaque block
+  tft.fillRect(rowLeft, PROFILE_NUMBER_ZONE_Y, left - rowLeft, PROFILE_NUMBER_ZONE_HEIGHT, COLOR_BG);
+  tft.fillRect(left + PROFILE_NUMBER_WINDOW, PROFILE_NUMBER_ZONE_Y,
+               120 + PROFILE_NUMBER_ROW_HALF - left - PROFILE_NUMBER_WINDOW, PROFILE_NUMBER_ZONE_HEIGHT, COLOR_BG);
+  const int16_t shift = (int16_t)((int32_t)PROFILE_NUMBER_TRAVEL * progress / 255);
+  drawRolledDigits(left, PROFILE_NUMBER_ZONE_Y, PROFILE_NUMBER_WINDOW, PROFILE_NUMBER_ZONE_HEIGHT, PROFILE_NUMBER_BASELINE,
+                   previous, (int16_t)(-direction * shift), number, (int16_t)(direction * (PROFILE_NUMBER_TRAVEL - shift)),
+                   PROFILE_NUMBER_TRAVEL, COLOR_TAG);
 }
 
 // The flow limit: tenths of ml/s, "2:5 ml/s" (the decimal point is the glyph ':' of FontSmall, as in drawTemperature), in the volume

@@ -3,6 +3,7 @@
 #include "ScreenController.h"
 #include "../Config.h"
 #include "Display.h"
+#include "Layout.h"                 // profileDotX()
 #include "../coffee/ShotProfile.h"   // the short names of the profiles (the profile screen)
 
 // Starts the screen with the saved settings: the volume is selected and every field is drawn.
@@ -136,6 +137,7 @@ void ScreenController::redrawScreen() {
   }
   dirty_ = steamScreen() ? (DIRTY_TEMPERATURE | DIRTY_HEATER) : (DIRTY_ALL_VALUES | DIRTY_HEATER);
   dirty_ |= DIRTY_PRESSURE;
+  ringLevel_ = 255;
   arcShown_ = 0;                    // the ring is drawn again as it is wanted (the screen was cleared, or the ring is not on it)
   arcErase_ = false;
   temperatureErrorShown_ = false;   // ERR is gone with the rest of the screen
@@ -215,6 +217,7 @@ void ScreenController::update(uint32_t now) {
       leaveProfileScreen();
     } else {
       stepProfileFade(now);
+      stepProfileRoll(now);
     }
     return;
   }
@@ -254,6 +257,7 @@ void ScreenController::update(uint32_t now) {
   render(now);
   stepRolls(now);
   stepArc(ARC_SEGMENTS_PER_UPDATE);
+  breatheRing(now);
 }
 
 // The segments of the arc that are missing are drawn, at most "most" of them (the loop goes on between two calls). A target smaller
@@ -261,15 +265,46 @@ void ScreenController::update(uint32_t now) {
 void ScreenController::stepArc(uint8_t most) {
   // In the settings mode the whole ring stays lit: it is what says that the mode is on (the navigation looks like the ready screen)
   const uint8_t wanted = settingsMode_ ? (uint8_t)ARC_SEGMENTS : arcTarget_;
-  if (arcErase_ || wanted < arcShown_) {
+  // (out of the mode a ring left dimmed by its breathing is drawn again as it should be)
+  if (arcErase_ || wanted < arcShown_ || (!settingsMode_ && ringLevel_ != 255)) {
     eraseArc();
     arcShown_ = 0;
     arcErase_ = false;
+    ringLevel_ = 255;
   }
   if (wanted > arcShown_) {
     const uint8_t last = (wanted - arcShown_ > most) ? arcShown_ + most : wanted;
     drawArcSegments(arcShown_, last);
     arcShown_ = last;
+  }
+}
+
+// The full ring of the settings mode fades down and up again (a cosine-like wave: slow at both ends). Only once it is complete: it
+// starts at full brightness, where stepArc() left it.
+void ScreenController::breatheRing(uint32_t now) {
+  if (!settingsMode_ || arcShown_ < ARC_SEGMENTS || SETTINGS_RING_PERIOD_MS == 0) {
+    ringStarted_ = false;
+    return;
+  }
+  if (!ringStarted_) {
+    ringStarted_ = true;
+    ringStart_ = now;
+    ringFrameAt_ = now + SETTINGS_RING_FRAME_MS;
+    return;
+  }
+  if ((int32_t)(now - ringFrameAt_) < 0) {
+    return;
+  }
+  ringFrameAt_ = now + SETTINGS_RING_FRAME_MS;
+  const uint32_t half = SETTINGS_RING_PERIOD_MS / 2 > 0 ? SETTINGS_RING_PERIOD_MS / 2 : 1;
+  const uint32_t phase = (now - ringStart_) % (2 * half);
+  const uint32_t down = (phase < half ? phase : 2 * half - phase) * 255 / half;       // 0 (full) to 255 (lowest)
+  const uint32_t eased = down * down * (3 * 255 - 2 * down) / (255UL * 255UL);        // smooth at both ends
+  const uint32_t lowest = 255 * SETTINGS_RING_MIN_PERCENT / 100;
+  const uint8_t level = (uint8_t)(255 - eased * (255 - lowest) / 255);
+  if (level != ringLevel_) {
+    ringLevel_ = level;
+    drawArcRing(level);
   }
 }
 
@@ -510,6 +545,7 @@ bool ScreenController::selectProfile(int16_t delta) {
     changeScreen(true);
     return false;
   }
+  profileDirection_ = delta > 0 ? 1 : -1;
   // One profile per notch: the notches that came together (a quick turn) all count
   const int16_t notches = delta / ENCODER_STEP != 0 ? delta / ENCODER_STEP : (delta > 0 ? 1 : -1);
   const int16_t next = (int16_t)(((settings().profile + notches) % count + count) % count);
@@ -558,7 +594,52 @@ void ScreenController::drawProfileScreen() {
   setTextBrightness(255);
   drawProfileTitle();
   drawProfileName(profileAt(profileIndexShown_).shortName, false);
-  drawProfileDots(profileIndexShown_, (uint8_t)profileCount(), profileNumber());
+  drawProfileDots(profileIndexShown_, (uint8_t)profileCount());
+  profileRolling_ = false;
+  numberShown_ = profileNumber();
+  numberX_ = profileDotX(profileIndexShown_, (uint8_t)profileCount());
+  drawProfileNumber(numberX_, numberShown_, numberShown_, 1, 255);
+}
+
+// The dots show the profile of the settings and its number rolls there from where it is
+void ScreenController::showProfilePosition() {
+  drawProfileDots(profileIndexShown_, (uint8_t)profileCount());
+  numberPrevious_ = numberShown_;
+  numberShown_ = profileNumber();
+  numberFrom_ = numberX_;
+  numberTo_ = profileDotX(profileIndexShown_, (uint8_t)profileCount());
+  if (PROFILE_ROLL_MS == 0 || (numberShown_ == numberPrevious_ && numberTo_ == numberFrom_)) {
+    profileRolling_ = false;
+    numberX_ = numberTo_;
+    drawProfileNumber(numberX_, numberShown_, numberShown_, 1, 255);
+    return;
+  }
+  profileRolling_ = true;
+  profileRollStarted_ = false;
+}
+
+void ScreenController::stepProfileRoll(uint32_t now) {
+  if (!profileRolling_) {
+    return;
+  }
+  if (!profileRollStarted_) {
+    profileRollStarted_ = true;
+    profileRollStart_ = now;
+    profileRollFrameAt_ = now;
+  }
+  if ((int32_t)(now - profileRollFrameAt_) < 0) {
+    return;
+  }
+  profileRollFrameAt_ = now + PROFILE_ROLL_FRAME_MS;
+  const uint32_t elapsed = now - profileRollStart_;
+  const uint32_t duration = PROFILE_ROLL_MS > 0 ? PROFILE_ROLL_MS : 1;
+  const uint32_t remaining = elapsed >= duration ? 0 : 255 - elapsed * 255 / duration;
+  const uint8_t progress = (uint8_t)(255 - remaining * remaining / 255);   // fast first, slow at the end
+  numberX_ = numberFrom_ + (int16_t)((int32_t)(numberTo_ - numberFrom_) * progress / 255);
+  drawProfileNumber(numberX_, numberShown_, numberPrevious_, profileDirection_, progress);
+  if (elapsed >= duration) {
+    profileRolling_ = false;
+  }
 }
 
 // A frame of the fade of the name, at most every FADE_FRAME_MS: as a change of parameter (FADE_OUT_MS down to dark, then the new name
@@ -572,7 +653,7 @@ void ScreenController::stepProfileFade(uint32_t now) {
     profileFading_ = false;
     profileIndexShown_ = (uint8_t)settings().profile;
     profileLevel_ = 255;
-    drawProfileDots(profileIndexShown_, (uint8_t)profileCount(), profileNumber());
+    showProfilePosition();
     drawProfileName(profileAt(profileIndexShown_).shortName, true);
     return;
   }
@@ -602,7 +683,7 @@ void ScreenController::stepProfileFade(uint32_t now) {
     // dark: the new name (and the dots) replace the old ones
     profileSwapped_ = true;
     profileIndexShown_ = (uint8_t)settings().profile;
-    drawProfileDots(profileIndexShown_, (uint8_t)profileCount(), profileNumber());
+    showProfilePosition();
     profileLevel_ = (uint8_t)start;
     setTextBrightness(FADE_IN_MS > 0 ? profileLevel_ : 255);
     drawProfileName(profileAt(profileIndexShown_).shortName, true);
@@ -1155,8 +1236,8 @@ bool ScreenController::animating() const {
   if (backlight_.phase() != BacklightFade::STEADY) {
     return true;   // the backlight fades at a big change of the screen
   }
-  if (profileFading_) {
-    return true;   // the name of the profile screen fades
+  if (profileFading_ || (profileScreen_ && profileRolling_)) {
+    return true;   // the name of the profile screen fades, its number rolls
   }
   if (blinkPhase_ == BLINK_FADE_OUT || blinkPhase_ == BLINK_FADE_IN) {
     return true;   // the blinking row of the settings mode fades

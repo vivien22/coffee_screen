@@ -197,6 +197,48 @@ void drawDigit(uint8_t digit, int16_t x, int16_t baseline, uint16_t color) {
   putText(FONT_MINI, left, baseline, color, reinterpret_cast<Text>(codes));
 }
 
+void drawRolledDigits(int16_t left, int16_t top, uint8_t width, uint8_t height, int16_t baseline, uint8_t first, int16_t firstOffset,
+                      uint8_t second, int16_t secondOffset, uint8_t travel, uint16_t color) {
+  const uint8_t digits[2] = {first, second};
+  const int16_t offsets[2] = {firstOffset, secondOffset};
+  uint16_t palette[TEXT_LEVELS];
+  makePalette(color, palette);
+  uint8_t levels[DIGIT_CELL_LARGE];
+  uint16_t line[DIGIT_CELL_LARGE];
+
+  tft.startWrite();
+  tft.setAddrWindow(left, top, width, height);
+  for (int16_t row = top; row < top + height; row++) {
+    memset(levels, 0, width);
+    for (uint8_t i = 0; i < 2; i++) {
+      const int16_t away = offsets[i] < 0 ? -offsets[i] : offsets[i];
+      if (away >= travel) {
+        continue;
+      }
+      const GFXglyph *glyph = glyphOf(FONT_MINI, (char)('0' + digits[i] % 10));
+      const uint8_t glyphWidth = pgm_read_byte(&glyph->width);
+      const int16_t glyphRow = row - (baseline + (int8_t)pgm_read_byte(&glyph->yOffset));
+      if (glyphRow < 0 || glyphRow >= pgm_read_byte(&glyph->height)) {
+        continue;
+      }
+      const uint8_t *bits = glyphBitmap(FONT_MINI) + pgm_read_word(&glyph->bitmapOffset);
+      const int16_t start = width / 2 - glyphWidth / 2 + offsets[i];
+      for (uint8_t column = 0; column < glyphWidth; column++) {
+        const int16_t position = start + column;
+        const uint8_t level = (uint8_t)(levelAt(bits, glyphRow * glyphWidth + column) * (travel - away) / travel);
+        if (position >= 0 && position < width && level > levels[position]) {
+          levels[position] = level;
+        }
+      }
+    }
+    for (uint8_t column = 0; column < width; column++) {
+      line[column] = palette[levels[column]];
+    }
+    tft.pushPixels(line, width);
+  }
+  tft.endWrite();
+}
+
 // Draws a number (small or large digits) left-aligned at x, on the given baseline. Every digit is a block that
 // replaces what was there (see drawCell), so nothing is erased first and nothing flickers, even if the
 // digits are the same as before. The rest of the zone is erased only where it is needed:

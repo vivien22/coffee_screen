@@ -41,6 +41,15 @@ int main() {
   eraseArc();
   const Picture clear = snapshot();
 
+  // The copy of the ring (drawArcRing): the same picture at full brightness, darker when asked, and it erases like the other
+  drawArcSegments(0, ARC_SEGMENTS);
+  const Picture copied = snapshot();
+  eraseArc();
+  drawArcRing(255); CHECK(snapshot() == copied);
+  drawArcRing(60); CHECK(snapshot() != copied && snapshot() != clear);
+  drawArcRing(255); CHECK(snapshot() == copied);
+  eraseArc(); CHECK(snapshot() == clear);
+
   // 1. A part of the ring: only ring pixels, only in the angles of the segments
   drawArcSegments(0, ARC_SEGMENTS / 4);   // from 12 o'clock to 3 o'clock
   const Picture quarter = snapshot();

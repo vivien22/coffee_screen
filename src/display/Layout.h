@@ -143,9 +143,13 @@
 #define PROFILE_DOTS_Y                160   // the centres of the dots
 #define PROFILE_DOT_SPACING           16
 #define PROFILE_DOT_RADIUS            4     // the chosen profile; the others PROFILE_DOT_RADIUS - 1, the text color at 25 %
-// The number of the profile under the chosen dot
+// The number of the profile under the chosen dot, rolled sideways from the previous one when the profile changes
 #define PROFILE_NUMBER_BASELINE       185
-#define PROFILE_NUMBER_HALF_WIDTH     8
+#define PROFILE_NUMBER_WINDOW         24    // the window of the roll (at most DIGIT_CELL_LARGE)
+#define PROFILE_NUMBER_TRAVEL         16    // how far a digit goes before it is gone
+#define PROFILE_NUMBER_ROW_HALF       68    // the row it moves along (8 profiles), each side of the middle
+// The x of the dot of a profile
+inline int16_t profileDotX(uint8_t index, uint8_t count) { return 120 + (int16_t)(2 * index - (count - 1)) * PROFILE_DOT_SPACING / 2; }
 #define PROFILE_NUMBER_ZONE_Y         168
 #define PROFILE_NUMBER_ZONE_HEIGHT    19
 // "PRE" tag (pre-infusion volume): top right of the volume field, above the "ml". Fixed position,

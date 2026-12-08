@@ -522,6 +522,18 @@
 #ifndef SETTINGS_BLINK_FADE_MS
 #define SETTINGS_BLINK_FADE_MS   (FADE_OUT_MS + FADE_IN_MS > 0 ? 150UL : 0UL)   // each of the fade out and the fade in
 #endif
+// The ring of the settings mode breathes (asked by the user 2026-12-08): from full down to SETTINGS_RING_MIN_PERCENT and back every
+// SETTINGS_RING_PERIOD_MS, a frame every SETTINGS_RING_FRAME_MS. 0 where the fades are switched off (tests of the logic).
+#ifndef SETTINGS_RING_PERIOD_MS
+#define SETTINGS_RING_PERIOD_MS  (FADE_OUT_MS + FADE_IN_MS > 0 ? 1600UL : 0UL)
+#endif
+#define SETTINGS_RING_MIN_PERCENT 15UL
+#define SETTINGS_RING_FRAME_MS    40UL
+// The horizontal roll of the number on the profile screen (asked the same day)
+#ifndef PROFILE_ROLL_MS
+#define PROFILE_ROLL_MS          (FADE_OUT_MS + FADE_IN_MS > 0 ? 180UL : 0UL)
+#endif
+#define PROFILE_ROLL_FRAME_MS     15UL
 #define PRESSURE_DISPLAY_MS      200UL     // max refresh rate of the pressure (its tenths move fast while the pump regulates)
 #define FLUSH_BLINK_MS           600UL     // the "FLUSH" tag is alternately shown and hidden this long during FLUSHING
 #define DROP_BLINK_MS            600UL     // the drop icon is alternately shown and hidden this long after a no-flow error

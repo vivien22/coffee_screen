@@ -415,9 +415,48 @@ int main() {
     CHECK(!(fading == second));                            // faded
     sc.selectProfile(1); run(sc, 100); sc.selectProfile(1); run(sc, 20);   // a quick turn
     const Picture quick = snapshot();
-    CHECK(!sc.animating());
     run(sc, TOTAL + 100);
-    CHECK(quick == snapshot() && !(quick == second));      // at full brightness at once, nothing left to change
+    const Zone name = {PROFILE_NAME_ZONE_X, PROFILE_NAME_ZONE_Y, PROFILE_NAME_ZONE_WIDTH, PROFILE_NAME_ZONE_HEIGHT};
+    CHECK(!sc.animating());
+    CHECK(sameIn(quick, snapshot(), name) && !sameIn(quick, second, name));   // the name at full brightness at once
+  }
+
+  // The number under the dot rolls sideways: frames between the old place and the new one, then the picture of a settled screen
+  {
+    ScreenController sc;
+    ready(sc);
+    sc.selectProfile(1); run(sc, 1000);
+    const Picture first = snapshot();
+    const Zone number = {0, PROFILE_NUMBER_ZONE_Y, 240, PROFILE_NUMBER_ZONE_HEIGHT};
+    sc.selectProfile(1); run(sc, 130);
+    const Picture rolling = snapshot();
+    run(sc, 800);
+    const Picture settled = snapshot();
+    CHECK(!sameIn(first, rolling, number) && !sameIn(rolling, settled, number) && !sameIn(first, settled, number));
+    clearScreen();
+    drawProfileNumber(profileDotX(1, (uint8_t)profileCount()), 2, 2, 1, 255);
+    CHECK(sameIn(snapshot(), settled, number));
+  }
+
+  // The ring of the settings mode breathes once it is complete, and goes with the mode
+  {
+    ScreenController sc;
+    ready(sc);
+    const Picture rest = snapshot();
+    sc.setSettingsMode(true); run(sc, 600);
+    // a pixel of the top of the ring, right of 12 o'clock
+    const uint16_t full = snapshot()[4 * 240 + 122];
+    uint16_t lowest = full;
+    bool backToFull = false;
+    for (int i = 0; i < 100; i++) {
+      run(sc, 40);
+      const uint16_t now = snapshot()[4 * 240 + 122];
+      if (now < lowest) lowest = now;
+      if (lowest < full && now == full) backToFull = true;
+    }
+    CHECK(full != COLOR_BG && lowest < full && lowest != COLOR_BG && backToFull);
+    sc.setSettingsMode(false); run(sc, TOTAL + 200);
+    CHECK(snapshot() == rest);
   }
 
   if (fails == 0) printf("test_fade: ALL OK\n");

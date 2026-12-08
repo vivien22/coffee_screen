@@ -48,7 +48,11 @@ inline const GFXglyph *glyphOf(const GFXfont *font, char c) {
 // The rectangle putText() paints for this text (right and bottom excluded); false when it has no ink
 bool textBox(const GFXfont *font, int16_t x, int16_t baseline, Text text, int16_t &left, int16_t &top, int16_t &right,
              int16_t &bottom);
-// One digit of FontMini, its ink centred on x (the number of a profile: in the drop and on the profile screen)
+// Two digits of FontMini in one opaque window, each moved sideways from its middle by its offset and fading as it goes away (gone at
+// 'travel'): a frame of the horizontal roll of the number of a profile
+void drawRolledDigits(int16_t left, int16_t top, uint8_t width, uint8_t height, int16_t baseline, uint8_t first, int16_t firstOffset,
+                      uint8_t second, int16_t secondOffset, uint8_t travel, uint16_t color);
+// One digit of FontMini, its ink centred on x (the number of a profile, in the drop)
 void drawDigit(uint8_t digit, int16_t x, int16_t baseline, uint16_t color);
 void putText(const GFXfont *font, int16_t x, int16_t baseline, uint16_t color, Text text);
 

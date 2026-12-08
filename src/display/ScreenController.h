@@ -247,6 +247,19 @@ class ScreenController {
     uint32_t profileFadeStart_ = 0;
     uint32_t profileFrameAt_ = 0;
     void drawProfileScreen();             // over a cleared screen
+    // The number under the chosen dot and its horizontal roll (see PROFILE_ROLL_MS)
+    void showProfilePosition();
+    void stepProfileRoll(uint32_t now);
+    bool profileRolling_ = false;
+    bool profileRollStarted_ = false;
+    int8_t profileDirection_ = 1;         // the way of the last turn
+    uint8_t numberShown_ = 1;
+    uint8_t numberPrevious_ = 1;
+    int16_t numberX_ = 120;
+    int16_t numberFrom_ = 120;
+    int16_t numberTo_ = 120;
+    uint32_t profileRollStart_ = 0;
+    uint32_t profileRollFrameAt_ = 0;
     void stepProfileFade(uint32_t now);
     bool steamSetpointShown_ = false;     // steaming: the setpoint is shown (just set), not the measured temperature
     uint32_t steamSetpointUntil_ = 0;
@@ -293,6 +306,12 @@ class ScreenController {
     uint32_t navAt_ = 0;
     bool arcErase_ = false;
     void stepArc(uint8_t most);
+    // The breathing of the ring in the settings mode (see SETTINGS_RING_PERIOD_MS)
+    void breatheRing(uint32_t now);
+    bool ringStarted_ = false;
+    uint8_t ringLevel_ = 255;   // the brightness the ring has on the screen
+    uint32_t ringStart_ = 0;
+    uint32_t ringFrameAt_ = 0;
 
     // Rolling digits (see DigitRoll.h): the number of the volume or of the duration that changes during an extraction rolls from the
     // old one to the new one. The frames are drawn by update().

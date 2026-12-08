@@ -131,7 +131,7 @@ int main() {
   beginDisplay(); drawProfileTitle();
   { const Ink title = inkIn(); CHECK(title.valid && title.y1 <= PROFILE_TITLE_BASELINE + 1 && std::abs((title.x0 + title.x1) / 2 - 120) <= 3);
     CHECK(onlyColorsOf(COLOR_TAG)); }
-  beginDisplay(); drawProfileDots(1, 2, 2);
+  beginDisplay(); drawProfileDots(1, 2); drawProfileNumber(profileDotX(1, 2), 2, 2, 1, 255);
   { const Ink dots = inkIn(0, 0, 240, PROFILE_NUMBER_ZONE_Y);
     CHECK(dots.valid && dots.y0 >= PROFILE_DOTS_Y - PROFILE_DOT_RADIUS - 1 && dots.y1 <= PROFILE_DOTS_Y + PROFILE_DOT_RADIUS + 1);
     CHECK(frameBuffer[PROFILE_DOTS_Y * 240 + 120 + PROFILE_DOT_SPACING / 2] == COLOR_TAG); }   // the centre of the chosen one (the second)

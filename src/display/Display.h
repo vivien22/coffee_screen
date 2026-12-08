@@ -92,6 +92,10 @@ void drawDrop(bool visible, uint8_t number);
 // the cuts do not matter), eraseArc() clears the whole ring (it is quick: a few rows of pixels).
 void drawArcSegments(uint8_t first, uint8_t last);
 void eraseArc();
+// The whole ring at once at a brightness (255 = as drawArcSegments()), quick: from a copy of its pixels computed by prepareArc() (or by
+// the first call). For the breathing of the ring in the settings mode.
+void prepareArc();
+void drawArcRing(uint8_t brightness);
 
 // Steaming mode: the screen is cleared (everything gone, the fields are drawn again in full afterwards), then only the
 // temperature is drawn, in large digits in the middle of the screen. error: "ERR" instead (probe fault).
@@ -121,8 +125,11 @@ void drawProfileTitle();
 // The short name of a profile in the middle of the profile screen (letters, digits, spaces, '/'), at the brightness of setTextBrightness
 // (the frames of the fade of a change of name are drawn over the previous one); erase: its zone is cleared first (a new name)
 void drawProfileName(const char *name, bool erase);
-// The dots under the name: one per profile, the chosen one (index) orange and larger; under it the number of the profile (its slot + 1)
-void drawProfileDots(uint8_t index, uint8_t count, uint8_t number);
+// The dots under the name: one per profile, the chosen one (index) orange and larger
+void drawProfileDots(uint8_t index, uint8_t count);
+// The number of the profile (its slot + 1), centred on x under the chosen dot; progress < 255: a frame of the horizontal roll from
+// previous (direction 1 = the numbers move to the left)
+void drawProfileNumber(int16_t x, uint8_t number, uint8_t previous, int8_t direction, uint8_t progress);
 // The width (px) a short name takes (its advances)
 int16_t profileNameWidth(const char *name);
 // tag: top right of the field, above the unit, whatever the size of the digits.
