@@ -1,0 +1,66 @@
+// What the data flash holds about a profile (the choice of the user, its learned stop delay, the journal) goes by its SLOT, never by its
+// place in the menu: the menu can be reordered (the order of the files given to tools/profile_to_header.py) without losing anything.
+// Written without any assumption on that order: it holds for every Profiles.h.
+
+#include <cstdio>
+#include <string.h>
+#include "EEPROM.h"
+#include "src/Config.h"
+#include "src/coffee/ShotProfile.h"
+#include "src/settings/Settings.h"
+#include "TestSupport.h"
+
+// The place in the menu of the profile with this id
+static uint8_t indexOf(const char *id) {
+  for (uint8_t i = 0; i < profileCount(); i++) {
+    if (strcmp(profileAt(i).id, id) == 0) {
+      return i;
+    }
+  }
+  CHECK(false);
+  return 0;
+}
+
+int main() {
+  // The slots of the profiles: fixed for ever (the data of the machine are under them). A new profile takes a new number.
+  static const struct { const char *id; uint8_t slot; } SLOTS[] = {
+    { "current_auto", 0 }, { "gagne", 1 }, { "manual", 2 }, { "time", 3 }, { "constant_flow", 4 } };
+  for (const auto &expected : SLOTS) {
+    const uint8_t index = indexOf(expected.id);
+    CHECK(profileAt(index).slot == expected.slot);
+    CHECK(profileIndexOfSlot(expected.slot) == index);
+  }
+  CHECK(profileIndexOfSlot(7) == indexOf("current_auto") && profileIndexOfSlot(255) == indexOf("current_auto"));
+
+  memset(EEPROM.mem, 0xFF, sizeof(EEPROM.mem));
+  SettingsStore store;
+  Settings settings = store.load();   // a blank flash: the AUTO profile, wherever it is in the menu
+  CHECK(settings.profile == indexOf("current_auto") && EEPROM.mem[9] == 0);
+
+  // The choice: byte 9 holds the slot
+  settings.profile = indexOf("constant_flow");
+  store.save(settings);
+  CHECK(EEPROM.mem[9] == 4);
+  CHECK(store.load().profile == indexOf("constant_flow"));
+  EEPROM.mem[9] = 1;   // what a firmware before the slots wrote for "Gagne" (its index then, which is its slot)
+  CHECK(store.load().profile == indexOf("gagne"));
+
+  // The stop delays: one place per slot (slot 1 at PROFILE_STOP_DELAY_ADDRESS), the AUTO one among the settings
+  store.saveProfileStopDelay(indexOf("constant_flow"), 0.75f);
+  store.saveProfileStopDelay(indexOf("gagne"), 0.5f);
+  store.saveProfileStopDelay(indexOf("current_auto"), 0.25f);
+  float stored;
+  EEPROM.get(PROFILE_STOP_DELAY_ADDRESS + 3 * (int)sizeof(float), stored);
+  CHECK(stored == 0.75f);
+  EEPROM.get(PROFILE_STOP_DELAY_ADDRESS, stored);
+  CHECK(stored == 0.5f);
+  CHECK(store.loadStopDelay() == 0.25f);
+  CHECK(store.loadProfileStopDelay(indexOf("constant_flow")) == 0.75f);
+  CHECK(store.loadProfileStopDelay(indexOf("gagne")) == 0.5f);
+  CHECK(store.loadProfileStopDelay(indexOf("current_auto")) == 0.25f);
+
+  if (fails == 0) {
+    printf("test_profile_slots: ALL OK\n");
+  }
+  return fails;
+}

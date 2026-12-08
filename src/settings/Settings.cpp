@@ -101,10 +101,8 @@ Settings SettingsStore::load() const {
     if (settings.warm < WARM_MIN_ML || settings.warm > WARM_MAX_ML) {
       settings.warm = DEFAULT_WARM_ML;
     }
-    settings.profile = EEPROM.read(ADDR_PROFILE);
-    if (settings.profile >= profileCount()) {
-      settings.profile = 0;   // a profile that is not in this firmware: the AUTO one
-    }
+    // The flash holds the slot of the profile, the settings its place in the menu (a slot not in this firmware: the AUTO profile)
+    settings.profile = profileIndexOfSlot(EEPROM.read(ADDR_PROFILE));
     EEPROM.get(ADDR_STEAMING_TEMP, settings.steamingTemperature);
     if (settings.steamingTemperature < VALUE_MIN || settings.steamingTemperature > TEMPERATURE_MAX) {
       settings.steamingTemperature = DEFAULT_STEAMING_TEMPERATURE;
@@ -128,7 +126,7 @@ Settings SettingsStore::load() const {
     settings.warm = DEFAULT_WARM_ML;
     settings.loss = DEFAULT_LOSS_ML;
     settings.flowLimit = DEFAULT_FLOW_LIMIT_TENTHS;
-    settings.profile = 0;
+    settings.profile = profileIndexOfSlot(0);   // the AUTO profile
     save(settings);   // with the magic byte
   }
 
@@ -150,7 +148,7 @@ void SettingsStore::save(const Settings &settings) const {
   image[ADDR_PREINFUSION_WAIT] = (uint8_t)settings.preinfusionWait;
   image[ADDR_FLUSH] = (uint8_t)settings.flush;
   image[ADDR_WARM] = (uint8_t)settings.warm;
-  image[ADDR_PROFILE] = (uint8_t)settings.profile;
+  image[ADDR_PROFILE] = profileAt((uint8_t)settings.profile).slot;
   memcpy(image + ADDR_LOSS, &settings.loss, sizeof(float));
   memcpy(image + ADDR_STEAMING_TEMP, &settings.steamingTemperature, sizeof(int16_t));
   memcpy(image + ADDR_FLOW_LIMIT, &settings.flowLimit, sizeof(int16_t));
@@ -186,17 +184,18 @@ void SettingsStore::saveStopDelay(float seconds) const {
   flashWrite(ADDR_STOP_DELAY, &seconds, sizeof(seconds));   // one block operation if the value changed, none otherwise
 }
 
-static int profileStopDelayAddress(uint8_t profile) {
-  const uint8_t slot = profile <= PROFILE_STOP_DELAY_SLOTS ? profile - 1 : PROFILE_STOP_DELAY_SLOTS - 1;
-  return PROFILE_STOP_DELAY_ADDRESS + slot * (int)sizeof(float);
+// The AUTO profile (slot 0) has its stop delay among the settings, the others have one per slot
+static int profileStopDelayAddress(uint8_t slot) {
+  return PROFILE_STOP_DELAY_ADDRESS + (slot - 1) * (int)sizeof(float);
 }
 
 float SettingsStore::loadProfileStopDelay(uint8_t profile) const {
-  if (profile == 0) {
+  const uint8_t slot = profileAt(profile).slot;
+  if (slot == 0) {
     return loadStopDelay();
   }
   float seconds;
-  EEPROM.get(profileStopDelayAddress(profile), seconds);
+  EEPROM.get(profileStopDelayAddress(slot), seconds);
   if (!(seconds >= 0.0f && seconds <= STOP_DELAY_MAX_S)) {   // false for NaN too
     seconds = STOP_DELAY_DEFAULT_S;
   }
@@ -204,10 +203,11 @@ float SettingsStore::loadProfileStopDelay(uint8_t profile) const {
 }
 
 void SettingsStore::saveProfileStopDelay(uint8_t profile, float seconds) const {
-  if (profile == 0) {
+  const uint8_t slot = profileAt(profile).slot;
+  if (slot == 0) {
     saveStopDelay(seconds);
   } else {
-    flashWrite(profileStopDelayAddress(profile), &seconds, sizeof(seconds));
+    flashWrite(profileStopDelayAddress(slot), &seconds, sizeof(seconds));
   }
 }
 

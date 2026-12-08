@@ -1,5 +1,6 @@
 {
   "id": "current_auto",
+  "slot": 0,
   "label": "Ascaso AUTO (firmware actuel)",
   "shortName": "Ascaso",
   "type": "pro",

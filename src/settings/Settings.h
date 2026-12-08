@@ -44,10 +44,11 @@ static const int SETTINGS_REMOTE_OLD_SIZE = 7;   // the shortest area still read
 // journal_clear erases. Blank (NaN) or out of range = SCALE_STOP_DELAY_DEFAULT_S.
 static const int SCALE_STOP_DELAY_ADDRESS = 8130;   // after the log of the restarts (settings/BootLog.h, 8110..8126)
 
-// The stop delay learned for each profile but the AUTO one (float, seconds; decided by the user 2026-12-06: one per profile), the
-// profile 1 first. The AUTO profile keeps the one at address 6 (loadStopDelay()). Blank or out of range = STOP_DELAY_DEFAULT_S.
+// The stop delay learned for each profile but the AUTO one (float, seconds; decided by the user 2026-12-06: one per profile), by SLOT
+// (coffee/ShotProfile.h: not the place in the menu), the slot 1 first. The AUTO profile keeps the one at address 6 (loadStopDelay()).
+// Blank or out of range = STOP_DELAY_DEFAULT_S.
 static const int PROFILE_STOP_DELAY_ADDRESS = 8140;
-static const uint8_t PROFILE_STOP_DELAY_SLOTS = 8;   // profiles 1..8
+static const uint8_t PROFILE_STOP_DELAY_SLOTS = 8;   // slots 1..8 (the profiles use 1..7)
 // The zero of the pressure transducer (its ratio of the 5 V at 0 bar) taken by the console line "c zero": a float, blank = the nominal
 static const int PRESSURE_ZERO_ADDRESS = 8180;
 // The duration of the "Time" profile (int16, seconds): blank or out of TIME_MIN_SECONDS..TIME_MAX_SECONDS = the one of its JSON
@@ -70,7 +71,7 @@ class SettingsStore {
     float loadStopDelay() const;
     void saveStopDelay(float seconds) const;
 
-    // The same for a profile (0 = the AUTO profile: loadStopDelay() / saveStopDelay()); a profile past the slots shares the last one
+    // The same for a profile, given by its place in the menu (kept under its slot; the AUTO profile: loadStopDelay() / saveStopDelay())
     float loadProfileStopDelay(uint8_t profile) const;
     void saveProfileStopDelay(uint8_t profile, float seconds) const;
 

@@ -49,6 +49,7 @@ for t in test/test_*.cpp; do
     test_pressure_filter) C="$B/$d/src/drivers/PressureFilter.cpp";;
     test_pressure_sensor) C="$B/$d/src/drivers/PressureSensor.cpp $B/$d/src/drivers/PressureFilter.cpp";;
     test_flush|test_pre) C="$C $B/$d/src/settings/Settings.cpp $B/$d/src/settings/Flash.cpp $B/$d/src/drivers/Perf.cpp $B/$d/src/display/ScreenController.cpp $B/$d/src/display/ParameterEditor.cpp $B/$d/src/display/DigitRoll.cpp $B/$d/src/display/BacklightFade.cpp";;
+    test_profile_slots) C="$B/$d/src/settings/Settings.cpp $B/$d/src/settings/Flash.cpp $B/$d/src/drivers/Perf.cpp $B/$d/src/coffee/ShotProfile.cpp";;
     test_anticipation) C="$C $B/$d/src/settings/Settings.cpp $B/$d/src/settings/Flash.cpp $B/$d/src/drivers/Perf.cpp";;
     test_flash) C="$B/$d/src/settings/Flash.cpp $B/$d/src/drivers/Perf.cpp";;
     test_journal) C="$B/$d/src/settings/Journal.cpp $B/$d/src/settings/Flash.cpp $B/$d/src/drivers/Perf.cpp";;

@@ -1,5 +1,6 @@
 {
   "id": "constant_flow",
+  "slot": 4,
   "label": "Constant Flow",
   "shortName": "Const Flow",
   "type": "pro",

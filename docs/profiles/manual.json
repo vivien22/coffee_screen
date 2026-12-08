@@ -1,5 +1,6 @@
 {
   "id": "manual",
+  "slot": 2,
   "label": "Ascaso MANUAL",
   "shortName": "Manual",
   "type": "pro",

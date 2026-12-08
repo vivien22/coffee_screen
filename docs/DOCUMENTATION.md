@@ -917,6 +917,11 @@ reaches it), output on **A7**.
   `src/coffee/Profiles.h`: `current_auto.json` (the AUTO extraction as before, short name "Ascaso") then `gagne.json` ("Gagne 1/3": a fill at
   5 ml/s until 1.2 bar, a soak at 2 ml/s until 3.5 bar, a ramp to 9 bar in 3 s from the pressure measured, a hold, then 2.2 ml/s limited
   at 9 bar until the volume). Then `manual.json` ("Manual"), `time.json` ("Time"), see below, and `constant_flow.json` ("Const Flow").
+- **Order of the menu and data flash** (2026-12-08): the order of the profiles in the menu is the order of the files given to
+  `tools/profile_to_header.py` (change it there and in `test/run.sh`, nothing else). The data flash never holds a place in the menu but the
+  **slot** of the profile (`"slot"` of its JSON: Ascaso 0, Gagne 1, Manual 2, Time 3, Constant Flow 4; 7 at most): the chosen profile
+  (byte 9), the learned stop delays and the profile of a journal line. A slot is never changed nor given to another profile.
+  Test `test_profile_slots`.
 - **"Constant Flow"** (2026-12-08, asked by the user: the flow through the puck must not rise as the puck erodes during the extraction):
   as "Ascaso" (`"menu": true`: the pre-infusion, "Auto", wait, pump level and timeout of the menu and of the phone apply), then an
   extraction with a pump `"constant-flow"` (not a GaggiMate target): 100 % for `CONSTANT_FLOW_SETTLE_MS` (3 s), then the flow through
@@ -924,7 +929,7 @@ reaches it), output on **A7**.
   is then a **ceiling** held by the loop of the flow limit (`FlowLimit`, on In - Out, `FLOW_LIMIT_GAIN` per window of 1 s): when the puck
   resists less the level of the pump goes down (the pressure drops, the OPV closes first), under it the level climbs back to 100 %. The
   flow held is at least 0.5 ml/s (`FLOW_LIMIT_MIN_TENTHS`) and at most the LIMIT of the menu when one is set. The level never goes under
-  `FLOW_LIMIT_MIN_LEVEL` (25 %). Its stop delay is its own (profile 4). The times are FIRST GUESSES, not tried on the machine yet.
+  `FLOW_LIMIT_MIN_LEVEL` (25 %). Its stop delay is its own (slot 4). The times are FIRST GUESSES, not tried on the machine yet.
   Test `test_constant_flow`.
 - **"Manual" and "Time"** (2026-12-07): no target volume; the pump runs at full power with the valve open while the volume (or the weight
   of the scale) and the time go on, until a push of the start button ("Manual" also stops with an error after `DURATION_MAX`, 120 s).

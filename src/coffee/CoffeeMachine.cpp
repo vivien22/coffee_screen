@@ -304,7 +304,7 @@ void CoffeeMachine::captureJournal() {
   entry.target = settings.volume;
   entry.preinfusion = settings.preinfusion;
   entry.wait = settings.preinfusionWait;
-  entry.profile = extractionProfile_ & 7;
+  entry.profile = profileAt(extractionProfile_).slot;
   entry.pressure = pressure_.present();
   entry.duration = (uint8_t)extraction_.durationSeconds();   // 120 s at most (DURATION_MAX)
   entry.inTenths = (uint16_t)(extraction_.volumeInMl() * 10.0f + 0.5f);

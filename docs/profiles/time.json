@@ -1,5 +1,6 @@
 {
   "id": "time",
+  "slot": 3,
   "label": "Ascaso TIME",
   "shortName": "Time",
   "type": "pro",

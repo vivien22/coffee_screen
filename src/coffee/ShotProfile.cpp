@@ -151,6 +151,19 @@ uint8_t profileCount() {
   return (uint8_t)(sizeof(PROFILE_LIST) / sizeof(PROFILE_LIST[0]));
 }
 
+uint8_t profileIndexOfSlot(uint8_t slot) {
+  uint8_t autoIndex = 0;
+  for (uint8_t i = 0; i < profileCount(); i++) {
+    if (PROFILE_LIST[i]->slot == slot) {
+      return i;
+    }
+    if (PROFILE_LIST[i] == &PROFILE_CURRENT_AUTO) {
+      autoIndex = i;
+    }
+  }
+  return autoIndex;
+}
+
 const ShotProfile &profileAt(uint8_t index) {
   return index < profileCount() ? *PROFILE_LIST[index] : PROFILE_CURRENT_AUTO;
 }

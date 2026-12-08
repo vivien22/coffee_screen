@@ -98,6 +98,7 @@ struct ShotProfile {
   const char *label;
   const char *shortName;   // shown on the screen when the profile is chosen (the "shortName" of the JSON, else the label)
   uint8_t menu;            // 1 = the pre-infusion, wait and flow limit of the menu apply, as to the AUTO one ("menu": true, makeMenuProfile())
+  uint8_t slot;            // its number in the data flash ("slot" of the JSON, 0 = AUTO): NOT its place in the menu, see profileIndexOfSlot()
   uint8_t phaseCount;
   ProfilePhase phases[PROFILE_MAX_PHASES];
 
@@ -155,10 +156,12 @@ uint16_t profilePreinfusionTimeoutSeconds();   // the duration of the pre-infusi
 ShotProfile makeManualProfile();
 
 // ----- The profiles the user chooses by turning the encoder at rest (decided 2026-12-06) -----
-// Index 0 is the AUTO profile of the menu (makeAutoProfile(): pre-infusion, wait and flow limit of the settings); the others are run as
-// they are in their JSON, with the target volume of the menu. PROFILE_LIST of Profiles.h (generated: every JSON that is not "utility").
+// An INDEX is a place in the menu: PROFILE_LIST of Profiles.h (generated: every JSON that is not "utility"), in the order given to the
+// converter, which can change from one firmware to the next. What is written in the data flash (the choice of the user, the learned stop
+// delay, the journal) is the SLOT of the profile, which never changes (asked by the user 2026-12-08).
 uint8_t profileCount();
 const ShotProfile &profileAt(uint8_t index);   // an index out of range gives the AUTO profile
+uint8_t profileIndexOfSlot(uint8_t slot);      // the place in the menu; a slot that no profile has: the one of the AUTO profile
 
 // What a profile of the list aims at (asked by the user 2026-12-07): a VOLUME in the cup (the AUTO profile, the profiles of the JSON),
 // nothing (MANUAL: until a push) or a TIME (as MANUAL, with the duration of the settings). MANUAL and TIME run as a manual extraction.
