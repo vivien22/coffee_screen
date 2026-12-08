@@ -90,7 +90,7 @@ int main(){
     CHECK(sc.settings().preinfusion==50 && sc.settings().preinfusionWait==5 && sc.settings().volume==40);   // the others are not touched
     sc.selectNextParameter(); CHECK(sc.activeParameter()==PARAMETER_PREINFUSION_WAIT);
     calls.clear(); sc.update(701); CHECK(has("dur(5,1,2,1)")); CHECK(has("vol(40,0,0,1)"));   // wait in the duration field; the volume field is back to the target, small
-    CHECK(sc.adjustActiveParameter(4)); CHECK(sc.settings().preinfusionWait==9); CHECK(!sc.adjustActiveParameter(100)); CHECK(sc.settings().preinfusionWait==9);
+    CHECK(sc.adjustActiveParameter(100)); CHECK(sc.settings().preinfusionWait==30); CHECK(!sc.adjustActiveParameter(1)); CHECK(sc.settings().preinfusionWait==30);
   }
   // ---- screen during an extraction
   { ScreenController sc; Settings in={93,40,10,5,5}; sc.begin(in); sc.update(0); sc.showExtractionStarted(); sc.update(1);

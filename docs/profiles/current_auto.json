@@ -43,7 +43,7 @@
         "adaptive": false
       },
       "pump": 0,
-      "_source": "ExtractionController.cpp PREINFUSION_WAIT : pompe arrêtée, vanne ouverte (pression maintenue), durée = wait (défaut 5 s, max 9 s). Ignorée si la durée est 0.",
+      "_source": "ExtractionController.cpp PREINFUSION_WAIT : pompe arrêtée, vanne ouverte (pression maintenue), durée = wait (défaut 5 s, max 30 s). Ignorée si la durée est 0.",
       "_note": "Phase sautée si la pré-infusion est 0 ml ou si l'attente est 0 s."
     },
     {
@@ -89,7 +89,7 @@
   ],
   "_settings": {
     "preinfusionMl": "0 a 50 (défaut 10). 0 = pas de pré-infusion ni d'attente",
-    "waitSeconds": "0 a 9 (défaut 5). 0 = pas d'attente",
+    "waitSeconds": "0 a 30 (défaut 5). 0 = pas d'attente",
     "targetVolumeMl": "0 a 99 (défaut 40)",
     "flowLimit": "0 (aucune) ou 0.5 a 8.0 ml/s"
   }

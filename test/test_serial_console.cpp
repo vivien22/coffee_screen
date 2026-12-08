@@ -52,9 +52,9 @@ int main() {
     CHECK(line(e).find("| 93 -> 92 C | profile Gagne") != std::string::npos);
     e.profile = 0;
     CHECK(line(e).find("profile") == std::string::npos);
-    // the wait keeps its 4 bits beside the profile and the bit of the pressure
+    // the wait, the profile and the bit of the pressure do not disturb each other
     e.wait = 9; e.profile = 7; e.pressure = 1;
-    CHECK(e.wait == 9 && sizeof(JournalEntry) == 16);
+    CHECK(e.wait== 9 && sizeof(JournalEntry) == 19);
   }
   // the largest values still fit in the buffer of 160 bytes, and a small buffer cuts the line without overrunning
   {

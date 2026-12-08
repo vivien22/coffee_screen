@@ -8,8 +8,8 @@
   EEPROM layout (the data flash of the R4 holds 8192 bytes), from the settings (addresses 0..21):
     22 .. 23              the address of the newest curve (uint16, the head of the chain)  CURVE_HEAD_ADDRESS
     24                    next slot of the journal (1 byte)                    JOURNAL_ADDRESS (Journal.cpp)
-    25 .. 824             JOURNAL_COUNT (50) entries of 16 bytes
-    825 .. 8099           the curves (CURVE_ADDRESS .. CURVE_AREA_END): records of variable length one after the other, see below
+    25 .. 974             JOURNAL_COUNT (50) entries of 19 bytes (the first block: one operation per entry)
+    975 .. 8099           the curves (CURVE_ADDRESS .. CURVE_AREA_END): records of variable length one after the other, see below
     8100 .. 8107          the settings of the phone (settings/Settings.h)
     8110 .. 8126          the log of the restarts (settings/BootLog.h)
     8130 .. 8133          the stop delay learned on the scale (settings/Settings.h)
@@ -49,34 +49,38 @@ enum EndReason : uint8_t {
   END_OVERPRESSURE // the pressure reached PRESSURE_MAX_BAR (drivers/PressureSensor.h): the last value of the 3 bits of the field
 };
 
-// 16 bytes, written as they are (packed: the same size on every board)
+// 19 bytes, written as they are (packed: the same size on every board), one byte per value (since 2026-12-08, asked by the user; before,
+// 16 bytes with the values packed in bits: tools/journal_migrate.cpp rewrites an old journal)
 struct __attribute__((packed)) JournalEntry {
-  uint8_t reason : 3;    // EndReason
-  uint8_t weighed : 1;   // started on the weight of the scale: its curve has the weight too (0 in the entries made before 2026-12-05)
-  uint8_t phase : 4;     // ExtractionState it was in when it ended (PREINFUSION, PREINFUSION_WAIT, RUNNING)
-  uint8_t target;        // target volume (ml) of the settings
-  uint8_t preinfusion;   // pre-infusion volume (ml) of the settings
-  uint8_t wait : 4;      // wait time (s) of the settings (9 at most, PREINFUSION_WAIT_MAX_SECONDS): a whole byte before 2026-12-06,
-                         // so the two fields below are 0 in the older entries
-  uint8_t profile : 3;   // the profile it ran (index of PROFILE_LIST, coffee/Profiles.h: 0 = the AUTO profile)
+  // ----- Which extraction, how it ended -----
+  uint8_t sequence;      // number of the extraction, from 0, wraps at 256: gives the order
+  uint8_t reason;        // EndReason
+  uint8_t phase;         // ExtractionState it was in when it ended (PREINFUSION, PREINFUSION_WAIT, RUNNING)
+  uint8_t profile;       // the slot of the profile it ran (ShotProfile::slot, 0 = the AUTO profile)
+  uint8_t weighed : 1;   // started on the weight of the scale: its curve has the weight too
   uint8_t pressure : 1;  // the pressure transducer was read: its curve has the pressure too
+  uint8_t unused : 6;
+  // ----- The settings it used -----
+  uint8_t target;        // target volume (ml)
+  uint8_t preinfusion;   // pre-infusion volume (ml)
+  uint8_t wait;          // wait time (s)
+  // ----- What was measured -----
   uint8_t duration;      // duration of the extraction (s)
   uint16_t inTenths;     // water counted by the In sensor, in tenths of ml
   uint16_t outTenths;    // water counted by the Out sensor, in tenths of ml
-  uint8_t loss;          // the loss (CAL) used, in ml, rounded (up to 255: LOSS_MAX_ML is 200). Quarters of ml before 2026-11-28,
-                         // which wrapped above 63.75 ml
+  uint8_t loss;          // the loss (CAL) used, in ml, rounded (up to 255: LOSS_MAX_ML is 200)
   uint8_t cup;           // final volume shown (ml): In - Out - loss
+  uint8_t cal;           // the cup weight (g = ml) entered in CAL and validated, 0 = not entered
   uint8_t delay100;      // the delay of the stop before the target, in hundredths of a second of flow
   uint8_t tempStart;     // temperature shown at the start of the extraction (degrees C)
   uint8_t tempEnd;       // temperature shown when the entry was written (a few seconds after the end)
-  uint8_t sequence;      // number of the extraction, from 0, wraps at 256: gives the order
-  uint8_t cal;           // the cup weight (g = ml) entered in CAL and validated, 0 = not entered
 };
+static_assert(sizeof(JournalEntry) == 19, "the layout of the journal in the data flash");
 
 static const uint8_t JOURNAL_COUNT = 50;
 static const uint16_t CURVE_BYTES = 5 * CURVE_SAMPLES;         // the most data of one curve: In, Out, pressure, weight and pump of each sample
 static const uint8_t CURVE_HEADER_SIZE = 6;                    // sequence, number of samples, flags, previous record (2), checksum
-static const uint16_t CURVE_ADDRESS = 24 + 1 + JOURNAL_COUNT * 16;   // just after the entries of the journal (16 bytes each)
+static const uint16_t CURVE_ADDRESS = 24 + 1 + JOURNAL_COUNT * sizeof(JournalEntry);   // just after the entries of the journal
 static const uint16_t CURVE_AREA_END = 8100;                   // the settings of the phone start there
 static const int CURVE_HEAD_ADDRESS = 22;                      // 2 bytes between the settings and the next slot of the journal
 static const uint16_t CURVE_NONE = 0xFFFF;                     // no previous record (or a blank head)
@@ -91,6 +95,7 @@ inline uint16_t curveWeightCount(uint16_t count, bool pressure = false) { (void)
 inline uint16_t curveDataBytes(uint16_t count, bool weighed, bool pressure, bool pump = false) {
   return (uint16_t)(2 * count + curvePressureCount(count, pressure) + (weighed ? count : 0) + (pump ? count : 0));
 }
+static_assert(CURVE_ADDRESS <= 1024, "the entries must stay in the first block of the data flash");
 static_assert(CURVE_AREA_END <= 8192 && CURVE_ADDRESS + CURVE_HEADER_SIZE + CURVE_BYTES <= CURVE_AREA_END, "the curves must fit");
 static_assert(CURVE_SAMPLES < 255, "the number of samples is one byte and 255 (blank) means no curve");
 

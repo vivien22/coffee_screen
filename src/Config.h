@@ -134,7 +134,7 @@
 // volumes so that a volume keeps its value.
 #define PREINFUSION_MAX_ML                50
 #define PREINFUSION_AUTO                  (PREINFUSION_MAX_ML + 1)
-#define PREINFUSION_WAIT_MAX_SECONDS      9
+#define PREINFUSION_WAIT_MAX_SECONDS      30   // 9 until 2026-12-08 (a long "bloom", asked by the user)
 // The flush: water through the grouphead on a push of the select button, for the time of the setting.
 #define FLUSH_MIN_SECONDS                 1
 #define FLUSH_MAX_SECONDS                 10

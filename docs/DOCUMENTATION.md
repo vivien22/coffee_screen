@@ -399,7 +399,7 @@ its cooldown; a value outside its limits is refused (`ERR out of range`). The ap
 |---|---|---|---|
 | `temp`, `steamtemp` | brewing and steaming temperature, °C | 0 to 150 | 93, 135 |
 | `volume` | volume in the cup, ml | 0 to 99 | the profile (40) |
-| `preml`, `prewait` | pre-infusion volume (ml; 0 = Off, 51 = Auto), wait after it (s) | 0 to 51, 0 to 9 | the profile (10, 5) |
+| `preml`, `prewait` | pre-infusion volume (ml; 0 = Off, 51 = Auto), wait after it (s) | 0 to 51, 0 to 30 | the profile (10, 5) |
 | `prepump` | level of the pump dimmer in the pre-infusion, % | 0 (the profile) or 42 to 100 | 0 |
 | `pretimeout` | timeout of the pre-infusion (volume and Auto), s | 5 to 120 | the profile (30) |
 | `flowlimit` | flow limit of the extraction, ml/s | 0 (none) or 0.5 to 8.0 | 0 |
@@ -487,7 +487,7 @@ It writes `journal.html` (`-o` to change the name); open it in a browser.
 
 *The picture is the example (made up extractions), not a real machine.*
 
-An entry is 16 bytes (packed: the volumes in tenths of ml, the loss in whole ml, up to 255: before 2026-11-28 it was in quarters of ml and wrapped above 63.75 ml). The map of the EEPROM (8192 bytes; the layout is in
+An entry is 19 bytes, one byte per value (the In and Out volumes in tenths of ml on two bytes, the loss in whole ml, up to 255). Before 2026-12-08 it was 16 bytes with values packed in bits: `pio run -e journal_migrate -t upload`, **once, before** flashing the new firmware, rewrites the entries and the curves (`tools/journal_migrate.cpp`, test `test_journal_migrate`). The map of the EEPROM (8192 bytes; the layout is in
 `src/settings/Journal.h`):
 
 | Addresses | Content |
@@ -495,8 +495,8 @@ An entry is 16 bytes (packed: the volumes in tenths of ml, the loss in whole ml,
 | 0 .. 21 | the settings (marker, temperature, volume, pre-infusion, wait, flush, warm, profile, loss, stop delay, steaming temperature, flow limit) |
 | 22 .. 23 | the address of the newest curve (the head of the chain) |
 | 24 | the next slot of the journal |
-| 25 .. 824 | the 50 entries of the journal (16 bytes each) |
-| 825 .. 8099 | the curves: records of variable length one after the other (6 bytes of header, then 2 to 4 bytes per sample) |
+| 25 .. 974 | the 50 entries of the journal (19 bytes each) |
+| 975 .. 8099 | the curves: records of variable length one after the other (6 bytes of header, then 2 to 4 bytes per sample) |
 | 8100 .. 8183 | the phone settings, the boot log, the stop delays of the scale and of the profiles, the zero of the pressure |
 
 After a change of the layout of the ENTRIES, erase the old journal once with `pio run -e journal_clear -t upload` (then flash the machine
@@ -923,7 +923,7 @@ reaches it), output on **A7**.
 - **The profiles built in** are the JSON files of `docs/profiles/` (GaggiMate format) converted by `tools/profile_to_header.py` into
   `src/coffee/Profiles.h`: `current_auto.json` (the AUTO extraction as before, short name "Ascaso") then `gagne.json` ("Gagne 1/3": a fill at
   5 ml/s until 1.2 bar, a soak at 2 ml/s until 3.5 bar, a ramp to 9 bar in 3 s from the pressure measured, a hold, then 2.2 ml/s limited
-  at 9 bar until the volume). Then `manual.json` ("Manual"), `time.json` ("Time"), see below, and `constant_flow.json` ("Const Flow").
+  at 9 bar until the volume). Then `manual.json` ("Manual"), `time.json` ("Time"), see below, `constant_flow.json` ("Const Flow") and `bloom.json` ("Bloom").
 - **What the menu holds** (2026-12-08): the profiles in **alphabetical order** of their short names (sorted by
   `tools/profile_to_header.py`), **only those the machine can run**. Each profile knows the sensors it needs from what its phases do
   (`ShotProfile::requiredSensors()`): the pressure transducer for a pressure pump, limit or target; the Out flow sensor for a constant
@@ -931,7 +931,7 @@ reaches it), output on **A7**.
   menu, and comes back by itself with it. The scale never changes the menu (it comes and goes during the day). A chosen profile that
   leaves the menu gives way to "Ascaso"; the lines of the journal keep its name. Test `test_profile_menu`.
 - **Data flash** (2026-12-08): it never holds a place in the menu but the
-  **slot** of the profile (`"slot"` of its JSON: Ascaso 0, Gagne 1, Manual 2, Time 3, Constant Flow 4; 7 at most): the chosen profile
+  **slot** of the profile (`"slot"` of its JSON: Ascaso 0, Gagne 1, Manual 2, Time 3, Constant Flow 4, Bloom 5; 7 at most): the chosen profile
   (byte 9), the learned stop delays and the profile of a journal line. A slot is never changed nor given to another profile.
   Test `test_profile_slots`.
 - **Flow of the pump by level** (measured 2026-12-08 with `tools/pump_level.cpp`, env `pump_level`: valve open, no portafilter, so no
@@ -948,6 +948,9 @@ reaches it), output on **A7**.
   flow held is at least 0.5 ml/s (`FLOW_LIMIT_MIN_TENTHS`) and at most the LIMIT of the menu when one is set. The level never goes under
   `FLOW_LIMIT_MIN_LEVEL` (42 %, see below). Its stop delay is its own (slot 4). The times and the 85 % are FIRST GUESSES (the jump to 85 % is not tried yet).
   Test `test_constant_flow`.
+- **"Bloom"** (2026-12-08, for light roasts): a gentle pre-infusion (pump at 50 % until 10 ml, 30 s at most), a soak of **30 s** with the
+  valve open, then the pump at 100 % up to the volume of the menu. Its values are fixed in `bloom.json`: the pre-infusion, wait, flow limit
+  and pump level of the menu and of the phone do not apply. Not tried with coffee yet.
 - **"Manual" and "Time"** (2026-12-07): no target volume; the pump runs at full power with the valve open while the volume (or the weight
   of the scale) and the time go on, until a push of the start button ("Manual" also stops with an error after `DURATION_MAX`, 120 s).
   "Time" also stops by itself at its duration, the arc around the screen following it. The duration (1 to 120 s, default 30) is shown at
@@ -994,7 +997,7 @@ the pressure is shown under STEAM. "--" when the pressure cannot be trusted. Red
 
 #### The journal with the pressure
 
-Each line keeps the profile (3 bits beside the wait, which keeps 4 bits: 9 s at most) and a bit "pressure". A line of another profile
+Each line keeps the slot of the profile and a bit "pressure". A line of another profile
 than AUTO ends with `| profile Gagne`. The curve of an extraction with the transducer has the pressure (tenths of bar, at the end of
 each 500 ms sample) after the In / Out samples, every sample (the chain of records keeps everything); the `CURVE` line gets `| pressure 0,12,85,...` before `| weight`. `journal_viewer.html` draws it on the flow chart with its
 own scale on the right (the Android app must be rebuilt to get it). Older entries read as AUTO without pressure: no `journal_clear`.
@@ -1132,7 +1135,7 @@ Every pin, limit, timing and tuning constant is in `src/Config.h`, with comments
 | `DEFAULT_STEAMING_TEMPERATURE` / `STEAM_SETPOINT_SHOW_MS` | 135 / 2000 | Steaming mode: SteamingTemp, °C, and how long the setpoint is shown after a turn (ms) |
 | `TEMPERATURE_OFFSET` | 5 | The probe is hotter than the water at the grouphead of this machine, °C |
 | `volumetric` target of `current_auto.json` | 40 | Default target volume, ml (`VOLUME_MAX` 99) |
-| pre-infusion and wait of `current_auto.json` / `DEFAULT_FLUSH_SECONDS` | 10 / 5 / 5 | AUTO defaults (`WAIT` up to 9 s; `FLUSH` 1 to 10 s, `FLUSH_MIN_SECONDS` / `FLUSH_MAX_SECONDS`) |
+| pre-infusion and wait of `current_auto.json` / `DEFAULT_FLUSH_SECONDS` | 10 / 5 / 5 | AUTO defaults (`WAIT` up to 30 s; `FLUSH` 1 to 10 s, `FLUSH_MIN_SECONDS` / `FLUSH_MAX_SECONDS`) |
 | `DEFAULT_WARM_ML` / `WARM_MIN_ML` / `WARM_MAX_ML` | 60 / 30 / 100 | Water of the cup warming, ml |
 | `DEFAULT_LOSS_ML` / `LOSS_MAX_ML` | 50 / 200 | Water that does not end in the cup: the first value, and the limit of what CAL can set |
 | `CALIBRATION_GAIN` | 0.75 | How far a weighing moves the loss (1 = it replaces it) |

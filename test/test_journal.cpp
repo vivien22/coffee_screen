@@ -1,4 +1,4 @@
-// The journal of the last extractions (Journal.cpp): a ring of JOURNAL_COUNT (50) entries of 16 bytes in the EEPROM, the last one first.
+// The journal of the last extractions (Journal.cpp): a ring of JOURNAL_COUNT (50) entries of 19 bytes in the EEPROM, the last one first.
 #include <cstdio>
 #include <cstring>
 #include <cstdlib>
@@ -16,13 +16,13 @@ static JournalEntry entry(uint8_t reason, uint16_t in) {
 
 int main() {
   Journal j; JournalEntry e;
-  CHECK(sizeof(JournalEntry) == 16 && JOURNAL_COUNT == 50);
+  CHECK(sizeof(JournalEntry) == 19 && JOURNAL_COUNT == 50);
   // a blank EEPROM: nothing in the journal
   memset(EEPROM.mem, 0xFF, sizeof(EEPROM.mem));
   CHECK(!j.read(0, e) && !j.read(5, e) && !j.read(JOURNAL_COUNT, e));
   // one entry: all the fields come back, the sequence starts at 0
   j.add(entry(END_TARGET, 1023));
-  CHECK(j.read(0, e) && e.reason == END_TARGET && e.phase == 3 && e.target == 60 && e.preinfusion == 40 && e.wait == 5 && e.duration == 27);
+  CHECK(j.read(0, e) && e.reason == END_TARGET && e.phase == 3 && e.target == 60 && e.preinfusion == 40 && e.wait== 5 && e.duration == 27);
   CHECK(e.inTenths == 1023 && e.outTenths == 541 && e.loss == 145 && e.cup == 12 && e.delay100 == 37 && e.tempStart == 88 && e.tempEnd == 91 && e.sequence == 0);
   CHECK(e.cal == 0);                                                     // CAL not entered
   CHECK(!j.read(1, e));                                                  // only one
@@ -51,7 +51,7 @@ int main() {
   // a slot of the ring that was never written (0xFF) is empty
   memset(EEPROM.mem, 0xFF, sizeof(EEPROM.mem)); j.add(entry(END_TARGET, 1));
   CHECK(j.read(0, e) && !j.read(1, e) && !j.read(JOURNAL_COUNT - 1, e));
-  // every reason is kept, also DIMMER (taken for a blank slot before 2026-12-06) and OVERPRESSURE, whose 3 bits are those of a blank slot
+  // every reason is kept, also DIMMER (taken for a blank slot before 2026-12-06) and OVERPRESSURE, the last one
   memset(EEPROM.mem, 0xFF, sizeof(EEPROM.mem));
   j.add(entry(END_DIMMER, 2)); j.add(entry(END_OVERPRESSURE, 3));
   CHECK(j.read(0, e) && e.reason == END_OVERPRESSURE && e.inTenths == 3 && e.sequence == 1);
@@ -68,28 +68,28 @@ int main() {
   static uint8_t samples[CURVE_BYTES], back[CURVE_BYTES]; uint16_t n; bool w, p;
   CHECK(!j.readCurve(0, back, n) && !j.readCurve(7, back, n) && !j.readCurve(255, back, n) && j.curveCount() == 0);   // blank: none
   CHECK(CURVE_ADDRESS == 24 + 1 + JOURNAL_COUNT * (int)sizeof(JournalEntry));                  // right after the entries
-  CHECK(CURVE_ADDRESS == 825 && CURVE_AREA_END == 8100 && CURVE_HEAD_ADDRESS == 22);           // the map of Journal.h
+  CHECK(CURVE_ADDRESS == 975 && CURVE_AREA_END == 8100 && CURVE_HEAD_ADDRESS == 22);           // the map of Journal.h
   CHECK(CURVE_HEADER_SIZE == 6 && CURVE_BYTES == 5 * CURVE_SAMPLES);
   CHECK(curveDataBytes(60, false, true) == 180 && curveDataBytes(60, true, true) == 240 && curveDataBytes(60, false, false) == 120);
   auto fill = [&](uint8_t seed, uint16_t bytes) { for (uint16_t i = 0; i < bytes; i++) samples[i] = (uint8_t)(seed + i * 13); };
   auto head = [&]() { return EEPROM.mem[CURVE_HEAD_ADDRESS] | (EEPROM.mem[CURVE_HEAD_ADDRESS + 1] << 8); };
 
   // one curve: nothing is written by beginCurve(); it goes at the start of the area; the head moves at the last step only
-  fill(10, curveDataBytes(60, false, true)); EEPROM.blockOps = 0;
-  j.beginCurve(7, samples, 60, false, true);
+  fill(10, curveDataBytes(8, false, true)); EEPROM.blockOps = 0;
+  j.beginCurve(7, samples, 8, false, true);
   CHECK(j.curvePending() && !j.readCurve(7, back, n) && EEPROM.blockOps == 0);
   int steps = 0;
   while (j.stepCurve()) { steps++; CHECK(head() == 0xFFFF); }
-  CHECK(!j.curvePending() && steps == 0 && EEPROM.blockOps == 1);   // 825..1010 and the head: all in block 0, one operation
+  CHECK(!j.curvePending() && steps == 0 && EEPROM.blockOps == 1);   // 975..1004 and the head: all in block 0, one operation
   CHECK(head() == CURVE_ADDRESS);
   w = true; p = false;
-  CHECK(j.readCurve(7, back, n, &w, &p) && n == 60 && !w && p && memcmp(back, samples, curveDataBytes(60, false, true)) == 0);
+  CHECK(j.readCurve(7, back, n, &w, &p) && n == 8 && !w && p && memcmp(back, samples, curveDataBytes(8, false, true)) == 0);
   CHECK(!j.readCurve(8, back, n) && !j.readCurve(6, back, n) && j.curveCount() == 1);
   CHECK(!j.stepCurve());                                                                            // nothing pending: nothing done
   // the next one right after it, whatever its length
   fill(20, curveDataBytes(3, true, false)); j.beginCurve(8, samples, 3, true, false); j.flushCurve();
-  CHECK(head() == CURVE_ADDRESS + CURVE_HEADER_SIZE + curveDataBytes(60, false, true));
-  CHECK(j.readCurve(8, back, n, &w, &p) && n == 3 && w && !p && j.readCurve(7, back, n) && n == 60 && j.curveCount() == 2);
+  CHECK(head() == CURVE_ADDRESS + CURVE_HEADER_SIZE + curveDataBytes(8, false, true));
+  CHECK(j.readCurve(8, back, n, &w, &p) && n == 3 && w && !p && j.readCurve(7, back, n) && n == 8 && j.curveCount() == 2);
   // one that crosses into block 1: that part first, then block 0 with the header and the head
   fill(30, curveDataBytes(60, false, true)); EEPROM.blockOps = 0; j.beginCurve(9, samples, 60, false, true);
   CHECK(j.stepCurve() && EEPROM.blockOps == 1 && !j.readCurve(9, back, n));
@@ -179,16 +179,16 @@ int main() {
     }
     sequence++;
   }
-  CHECK(maxSeen >= 30);   // the room of 7275 bytes holds many curves of 20..50 s
+  CHECK(maxSeen >= 30);   // the room of 7125 bytes holds many curves of 20..50 s
   printf("  curves held at most: %d\n", maxSeen);
 
-  // capacity, 30 s (60 samples): In / Out + pressure 186 bytes -> 39 curves; weighed too 246 bytes -> 29
+  // capacity, 30 s (60 samples): In / Out + pressure 186 bytes -> 38 curves; weighed too 246 bytes -> 28
   for (int kind = 0; kind < 2; kind++) {
     memset(EEPROM.mem, 0xFF, sizeof(EEPROM.mem));
     for (int i = 0; i < 100; i++) { fill((uint8_t)i, curveDataBytes(60, kind, true)); j.beginCurve((uint8_t)i, samples, 60, kind, true); j.flushCurve(); }
     const int held = j.curveCount();
     printf("  30 s curves held (%s): %d\n", kind ? "weighed, pressure" : "pressure", held);
-    CHECK(held == (kind ? 29 : 38) || held == (kind ? 28 : 39));
+    CHECK(held == (kind ? 28 : 38) || held == (kind ? 27 : 37));
     for (int age = 0; age < held; age++) CHECK(j.readCurve((uint8_t)(99 - age), back, n) && n == 60 && back[0] == (uint8_t)(99 - age));
     CHECK(!j.readCurve((uint8_t)(99 - held), back, n));
   }
@@ -221,7 +221,7 @@ int main() {
   memset(EEPROM.mem, 0xFF, sizeof(EEPROM.mem));
   for (int i = 0; i < 12; i++) { fill((uint8_t)(i * 5), CURVE_BYTES); j.beginCurve((uint8_t)i, samples, CURVE_SAMPLES, true, true, true); j.flushCurve(); }
   CHECK(j.readCurve(11, back, n, &w, &p) && n == CURVE_SAMPLES && w && p && memcmp(back, samples, CURVE_BYTES) == 0);
-  CHECK(j.curveCount() >= 7);   // 8 would need 7248 of the 7275 bytes without any gap at the wrap
+  CHECK(j.curveCount() >= 7);   // 8 would need 7248 bytes, the area has 7125
   // the entries of the journal are not touched by the curves
   memset(EEPROM.mem, 0xFF, sizeof(EEPROM.mem));
   j.add(entry(END_TARGET, 11)); fill(0, CURVE_BYTES); j.beginCurve(0, samples, CURVE_SAMPLES); j.flushCurve();

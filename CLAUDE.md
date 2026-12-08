@@ -88,6 +88,10 @@ CJMCU-111 encoder, MAX31865 + PT100, PID heater, pump and 3-way valve relays, tw
   `TEMPERATURE_OFFSET` applies as in the other modes (the user tried without it, then asked to keep it, 2026-11-19). Not saved across a reboot.
 
 ## The journal of the last extractions (2026-11-22, asked by the user to understand a cup of 12 ml)
+- Layout since 2026-12-08 (asked by the user: "as clean as possible, even if everything is rewritten"; REPLACES the 16 byte / bit field
+  layout of the notes below): 19 bytes, one byte per value, 25..974 (first flash block), curves 975..8099. A journal of the old layout is
+  rewritten ONCE by `pio run -e journal_migrate -t upload` BEFORE flashing the machine (marker at EEPROM 8176).
+- "Bloom" profile (slot 5, `bloom.json`) and wait of the menu up to 30 s (same day). The progress arc takes the wait of the running profile.
 - `src/settings/Journal.{h,cpp}`: a ring of 50 entries of 16 bytes in the EEPROM from address 24 (25..824; 66 entries became 62 when `cal` was added and 50 on 2026-11-24 for the flow curves, as the user allowed; the
   settings are at 0..19): `JournalEntry` = reason + phase (4 bits each), target, pre-infusion, wait, duration, In and Out in tenths of ml
   (16 bits), loss in whole ml (quarters of ml before 2026-11-28: wrapped above 63.75; the journal of that day is in docs/calibration/journal_2026-11-28.txt), cup, stop delay in hundredths of s, temperature at the start and at the end, sequence number, `cal` (the cup weight entered in CAL: written afterwards by
@@ -297,7 +301,8 @@ CJMCU-111 encoder, MAX31865 + PT100, PID heater, pump and 3-way valve relays, tw
   shown, `finishWelcome()` waits for the rest of `WELCOME_MS`, clears the picture and draws the icons in the dark, then
   `update()` draws the values and `show()` lights the screen. Measured on the board: 311 ms of black screen between the
   picture and the real screen, 193 ms of which are the first values (the drawing of the digit blocks is the slow part).
-- Limits that keep the layout valid: volume <= 99, pre-infusion <= 50, wait and flush <= 9 s.
+- Limits that keep the layout valid: volume <= 99, pre-infusion <= 50. Wait <= 30 s (9 before 2026-12-08) and flush <= 10 s: from 10 on, the
+  tagged duration is drawn in small digits.
 
 ## Code conventions (asked by the user)
 - Identifiers and comments in English. Comments are generous and say why; the code is airy (blank lines between

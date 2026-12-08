@@ -35,7 +35,7 @@ void setup() {
   }
 
   for (const RestoredEntry &r : RESTORED_ENTRIES) {
-    JournalEntry e;
+    JournalEntry e = {};
     e.reason = r.reason;
     e.phase = r.phase;
     e.target = r.target;
