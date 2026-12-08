@@ -88,7 +88,7 @@ final class TimemoreProtocol {
 
     /** The notifications are a stream: a frame can be split across packets, or share one with the next. feed(), then next() until null. */
     static final class FrameParser {
-        private final byte[] buffer = new byte[2 * (HEADER_LENGTH + MAX_PAYLOAD_LENGTH + TRAILER_LENGTH)];
+        private final byte[] buffer = new byte[512];   // a packet of 244 bytes with several frames, after the start of one
         private int length = 0;
 
         void reset() {

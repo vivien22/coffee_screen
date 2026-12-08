@@ -31,7 +31,7 @@ import java.util.UUID;
  * and starts again when the scale goes away (switched off, out of range). The address of the last Dot is remembered: the next time it
  * is connected directly, the search is only for a new scale.
  *
- * On connection: notifications on FFF1, 500 ms, "gram". NOT the "standard weighing mode" (0x08) of esp32_timemore_dot: it is not in
+ * On connection: large packets (MTU), notifications on FFF1, 500 ms, "gram". NOT the "standard weighing mode" (0x08) of esp32_timemore_dot: it is not in
  * the official protocol, and it is suspected of the weights coming about 1 s late from the second connection until the scale is
  * switched off (2026-12-08). Never a tare on connection (the user's tare is kept: the machine takes the weight at the start of the
  * extraction as its zero); tare() is only what the user asks with the button. Everything runs on the main thread: the Bluetooth callbacks are posted to it.
@@ -59,6 +59,11 @@ final class ScaleLink {
 
     private static final String KEY_ADDRESS = "scaleAddress";
     private static final long SETTLE_AFTER_SUBSCRIBE_MS = 500;
+    // Large packets, as the official app asks for. With the default of 23 the Dot sends one frame per packet, and the weights came
+    // about 1 s late until it was switched off; with 247 it puts the frames waiting in one packet (2026-12-08, from a Bluetooth log).
+    private static final int MTU = 247;
+    private static final long MTU_WAIT_MS = 2000;          // no answer: go on without
+
     private static final long RETRY_MS = 3000;             // after a lost link, or with the Bluetooth off
     private static final long DIRECT_CONNECT_MS = 10000;   // the remembered scale did not answer: search for any Dot
 
@@ -86,6 +91,8 @@ final class ScaleLink {
     private String state = "";
     private boolean direct = false;       // the attempt in progress is to the remembered scale
     private boolean skipDirect = false;   // that failed: the next attempt is a search
+    private int mtu = 0;                  // the packet size agreed, 0 = not said
+    private boolean discovering = false;  // the discovery of the services is asked
     private int interval = 0;             // of the connection, units of 1.25 ms, 0 = Android did not say
     private int slaveLatency = 0;         // connection events the scale may skip
     private long askedAt = 0;
@@ -244,6 +251,8 @@ final class ScaleLink {
         parser.reset();
         unitGuard.reset();
         command = null;
+        mtu = 0;
+        discovering = false;
         interval = 0;
         slaveLatency = 0;
         asked = 0;
@@ -287,10 +296,28 @@ final class ScaleLink {
                 if (newState == BluetoothProfile.STATE_CONNECTED && status == BluetoothGatt.GATT_SUCCESS) {
                     // A first ask: the discovery goes faster. It may not hold (see askHighPriority()), it is asked again later.
                     g.requestConnectionPriority(BluetoothGatt.CONNECTION_PRIORITY_HIGH);
-                    g.discoverServices();
+                    // one GATT operation at a time: the discovery comes after the answer
+                    if (g.requestMtu(MTU)) {
+                        main.postDelayed(() -> discover(g), MTU_WAIT_MS);
+                    } else {
+                        discover(g);
+                    }
                 } else {
                     lost("lost");
                 }
+            });
+        }
+
+        @Override
+        public void onMtuChanged(BluetoothGatt g, int newMtu, int status) {
+            main.post(() -> {
+                if (g != gatt) {
+                    return;
+                }
+                if (status == BluetoothGatt.GATT_SUCCESS) {
+                    mtu = newMtu;
+                }
+                discover(g);
             });
         }
 
@@ -377,6 +404,14 @@ final class ScaleLink {
         }
     };
 
+    // Once for a connection: after the packet size, or without it
+    private void discover(BluetoothGatt g) {
+        if (g == gatt && !discovering) {
+            discovering = true;
+            g.discoverServices();
+        }
+    }
+
     // The bytes of the scale: frames, the unit, the weights
     private void notified(BluetoothGatt g, byte[] data) {
         if (g != gatt) {
@@ -413,6 +448,9 @@ final class ScaleLink {
         if (interval > 0) {
             info = String.format(Locale.ROOT, "%.0f ms", interval * 1.25f)
                     + (slaveLatency > 0 ? " x" + (slaveLatency + 1) : "") + ", " + info;
+        }
+        if (mtu > 0) {
+            info += ", MTU " + mtu;
         }
         listener.onLinkInfo(info);
         countedSince = now;

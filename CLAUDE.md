@@ -126,8 +126,10 @@ CJMCU-111 encoder, MAX31865 + PT100, PID heater, pump and 3-way valve relays, tw
   phone setting `scalegain` (0.5, was STOP_DELAY_GAIN 0.3);
   `flowgain` (0.3) is the same for the flow sensors (asked by the user 2026-12-07).
   The learned stop delays themselves are phone settings too (asked by the user 2026-12-07, first read only, then editable): `flowstop` / `scalestop`, hundredths of a s, `isDelaySetting()` / `setDelaySetting()` in RemoteSettings (not in `Settings`: own EEPROM place, written at once by `handleSettingsLine`).
-- Weights ~1 s late after reopening the app, fixed only by switching the scale off (2026-12-08): the app no longer sends command
-  `0x08` (not in the official protocol; suspected, NOT proven; esp32_timemore_dot still sends it). A forced disconnection did not help:
+- Weights ~1 s late, until the scale is switched off (2026-12-08): the HCI log showed that the official app asks MTU 247 (then the
+  Dot puts several frames in a packet) and ours did not: now `requestMtu(247)` before the discovery, "MTU 247" in the link info
+  (esp32_timemore_dot: same to be checked). The explanation (a queue of one frame per packet) is NOT proven; to try on the phone.
+  Command `0x08` is no longer sent either (not in the official protocol, the official app only reads it). A forced disconnection did not help:
   Android keeps the physical link ~4 s after the last client leaves (`dumpsys bluetooth_manager` shows it). The official app
   (`com.timemore.blackmirror`) can hold the link in the background: force-stop it before a test.
 - Settings from the phone (asked by the user 2026-12-05: the menu's settings, temperature offset, loss, standby, steaming timeout,
