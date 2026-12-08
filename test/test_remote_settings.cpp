@@ -24,7 +24,7 @@ int main() {
   CHECK(Serial.out.find("SETTINGS\n") == 0 && has("END"));
   CHECK(has("SET temp 93 0 150 93 0"));
   CHECK(has("SET offset 5 0 15 5 0"));
-  CHECK(has("SET prepump 0 0 100 0 25"));
+  CHECK(has("SET prepump 0 0 100 0 42"));
   CHECK(has("SET flowlimit 0.0 0.0 8.0 0.0 0.5"));
   CHECK(has("SET pretimeout 30 5 120 30 0"));
   CHECK(has("SET flowgain 0.3 0.0 1.0 0.3 0.0"));

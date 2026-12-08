@@ -9,7 +9,7 @@
 
 struct Plant {
   float fullFlow;          // ml/s at 100 %
-  float deadLevel = 20;    // % under which the pump does not pump (at 20 % the real one was not heard)
+  float deadLevel = 40;    // % under which the pump does not pump (measured 2026-12-08: nothing up to 40 %)
   float in = 0.0f;
   uint32_t now = 0;
   uint8_t minLevelSeen = 255, maxLevelSeen = 0;

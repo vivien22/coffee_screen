@@ -404,7 +404,7 @@ CJMCU-111 encoder, MAX31865 + PT100, PID heater, pump and 3-way valve relays, tw
 - `src/coffee/FlowLimit.{h,cpp}`: during RUNNING only (not the pre-infusion, not MANUAL), the level of the pump dimmer. Since
   2026-11-29 (the dimmer replaced the 20 ms slots of the SSR): the flow In is MEASURED over each window of 1 s, and the level is
   corrected by `FLOW_LIMIT_GAIN` % per ml/s of difference with the limit (an integral correction), from `FLOW_LIMIT_START_LEVEL` 60 %,
-  kept between `FLOW_LIMIT_MIN_LEVEL` 25 % and 100 % (a ceiling: a flow under the limit lets it climb to 100 %). No pressure sensor.
+  kept between `FLOW_LIMIT_MIN_LEVEL` 42 % (measured 2026-12-08, `docs/calibration/pump_level_2026-12-08.txt`) and 100 % (a ceiling: a flow under the limit lets it climb to 100 %). No pressure sensor.
   The three values are first guesses, to tune on the machine (the level where the pump starts to pump is not measured yet).
 - Setting `flowLimit` (tenths of ml/s, 0 = off, 0.5 to 8.0), EEPROM 20-21 (no new magic: blank = off). Menu: AUTO only, after PRE,
   tag "LIMIT", value "2:5 ml/s" in the volume field, steps of 0.1 ml/s. Always built (the option FLOW_LIMIT of the test branch was

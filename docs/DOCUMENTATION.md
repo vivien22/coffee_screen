@@ -123,7 +123,7 @@ the extraction. The journal shows the setting as Off / Auto in the viewer (store
 **LIMIT** (AUTO only, right after PRE) limits the flow of the pump during the main extraction, in ml/s with one decimal: `0.0` means no
 limit (the default), then 0.5 to 8.0. It does not apply to the pre-infusion nor to MANUAL. There is no pressure sensor: the flow of the
 pump is measured by the In sensor every second, and the power of the pump (the level of its dimmer, see "The pump dimmer") is
-corrected to bring it to the limit: it starts at 60 %, goes down when the flow is above the limit, up when it is below, never under 25 %
+corrected to bring it to the limit: it starts at 60 %, goes down when the flow is above the limit, up when it is below, never under 42 %
 nor above 100 % (`FLOW_LIMIT_START_LEVEL`, `FLOW_LIMIT_MIN_LEVEL`, `FLOW_LIMIT_GAIN`: first values, to tune on the machine). While a limit
 applies the stop delay is not learned (see `CLAUDE.md`).
 
@@ -398,7 +398,7 @@ its cooldown; a value outside its limits is refused (`ERR out of range`). The ap
 | `temp`, `steamtemp` | brewing and steaming temperature, °C | 0 to 150 | 93, 135 |
 | `volume` | volume in the cup, ml | 0 to 99 | the profile (40) |
 | `preml`, `prewait` | pre-infusion volume (ml; 0 = Off, 51 = Auto), wait after it (s) | 0 to 51, 0 to 9 | the profile (10, 5) |
-| `prepump` | level of the pump dimmer in the pre-infusion, % | 0 (the profile) or 25 to 100 | 0 |
+| `prepump` | level of the pump dimmer in the pre-infusion, % | 0 (the profile) or 42 to 100 | 0 |
 | `pretimeout` | timeout of the pre-infusion (volume and Auto), s | 5 to 120 | the profile (30) |
 | `flowlimit` | flow limit of the extraction, ml/s | 0 (none) or 0.5 to 8.0 | 0 |
 | `flush`, `warm` | flush (s), cup warming water (ml) | 1 to 10, 30 to 100 | 5, 60 |
@@ -922,6 +922,9 @@ reaches it), output on **A7**.
   **slot** of the profile (`"slot"` of its JSON: Ascaso 0, Gagne 1, Manual 2, Time 3, Constant Flow 4; 7 at most): the chosen profile
   (byte 9), the learned stop delays and the profile of a journal line. A slot is never changed nor given to another profile.
   Test `test_profile_slots`.
+- **Flow of the pump by level** (measured 2026-12-08 with `tools/pump_level.cpp`, env `pump_level`: valve open, no portafilter, so no
+  pressure; `docs/calibration/pump_level_2026-12-08.txt`): nothing up to 40 %, 42 % 0.14 ml/s, 44 % 0.93, 46 % 1.21, 48 % 1.50, 50 % 1.81,
+  60 % 3.19, 70 % 4.37, 80 % 5.14, 100 % 5.39. `FLOW_LIMIT_MIN_LEVEL` and `PREINFUSION_PUMP_MIN` were raised from 25 to 42 %.
 - **"Constant Flow"** (2026-12-08, asked by the user: the flow through the puck must not rise as the puck erodes during the extraction):
   as "Ascaso" (`"menu": true`: the pre-infusion, "Auto", wait, pump level and timeout of the menu and of the phone apply), then an
   extraction with a pump `"constant-flow"` (not a GaggiMate target): 100 % for `CONSTANT_FLOW_SETTLE_MS` (3 s), then the flow through
@@ -929,7 +932,7 @@ reaches it), output on **A7**.
   is then a **ceiling** held by the loop of the flow limit (`FlowLimit`, on In - Out, `FLOW_LIMIT_GAIN` per window of 1 s): when the puck
   resists less the level of the pump goes down (the pressure drops, the OPV closes first), under it the level climbs back to 100 %. The
   flow held is at least 0.5 ml/s (`FLOW_LIMIT_MIN_TENTHS`) and at most the LIMIT of the menu when one is set. The level never goes under
-  `FLOW_LIMIT_MIN_LEVEL` (25 %). Its stop delay is its own (slot 4). The times are FIRST GUESSES, not tried on the machine yet.
+  `FLOW_LIMIT_MIN_LEVEL` (42 %, see below). Its stop delay is its own (slot 4). The times are FIRST GUESSES, not tried on the machine yet.
   Test `test_constant_flow`.
 - **"Manual" and "Time"** (2026-12-07): no target volume; the pump runs at full power with the valve open while the volume (or the weight
   of the scale) and the time go on, until a push of the start button ("Manual" also stops with an error after `DURATION_MAX`, 120 s).

@@ -164,7 +164,7 @@
 #define TEMPERATURE_OFFSET_MAX     15
 #define STANDBY_MINUTES_MAX        240   // 0 = no standby
 #define STEAM_TIMEOUT_MINUTES_MAX  60    // 0 = never
-#define PREINFUSION_PUMP_MIN       25    // %, the lowest level (0 = the level of the profile): as FLOW_LIMIT_MIN_LEVEL
+#define PREINFUSION_PUMP_MIN       42    // %, the lowest level (0 = the level of the profile): as FLOW_LIMIT_MIN_LEVEL
 // The timeout of the pre-infusion (s), in volume as in "Auto": ONE setting of the phone, its default is the duration of the
 // pre-infusion phase of the profile (30 s). At the timeout a pre-infusion in volume goes on to the next phase (the wait); an "Auto" one
 // whose puck did not resist goes on to the extraction itself, without the wait (asked by the user 2026-12-06), up to the target volume.
@@ -279,7 +279,7 @@
 #define FLOW_LIMIT_MAX_TENTHS             80     // 8.0 ml/s, the highest limit (the setting goes up in steps of 0.1 ml/s)
 #define FLOW_LIMIT_WINDOW_MS              1000UL // the flow In is measured this often, and the level of the pump corrected
 #define FLOW_LIMIT_START_LEVEL            60     // level of the pump (%) at the start of RUNNING, before the first measure (to tune)
-#define FLOW_LIMIT_MIN_LEVEL              25     // the lowest level the limit uses (%): at 20 % the pump was not heard (to measure)
+#define FLOW_LIMIT_MIN_LEVEL              42     // the lowest level the limit uses (%): measured 2026-12-08, nothing up to 40 %, 0.14 ml/s at 42, 0.93 at 44
 #define FLOW_LIMIT_GAIN                   5.0f   // correction of the level per window: % per ml/s of difference with the limit
 // The "Constant Flow" profile (asked by the user 2026-12-08, FIRST GUESSES, to try on the machine): its extraction starts with the pump at
 // 100 %, the flow In - Out is measured once the puck has settled, and that flow is then a ceiling (FlowLimit on In - Out, the gain above)
@@ -289,7 +289,7 @@
 // ---------- The pump: SSR (pin PIN_PUMP_RELAY) after the dimmer (DimmerLink, I2C on D1 / D0), see drivers/PumpDimmer.h ----------
 #define PUMP_LEVEL_FULL                   100    // the level of the pump when it runs without a limit (%)
 // The levels of the pump in the phases of an extraction are not here: they are in the profiles (docs/profiles/*.json).
-#define PUMP_START_LEVEL                  45     // % of the dimmer under which the pump does not pump (the user: about 50 %, 2026-12-06; to measure)
+#define PUMP_START_LEVEL                  45     // % of the dimmer under which the pump does not pump (measured 2026-12-08 without pressure: it starts at 42 %, docs/calibration/)
 
 // ---------- Regulation of the pressure (coffee/PressureControl.h): PRESSURE pumps and pressure limits of the profiles ----------
 // FIRST GUESSES, no transducer yet (2026-12-06): the calibration wizard is meant to measure them. The drive is 0..100 % of

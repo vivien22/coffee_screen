@@ -1,0 +1,28 @@
+# Pump level sweep, 2026-12-08, tools/pump_level.cpp: valve open, no portafilter (no pressure), 2 s settle + 3 s measure per level
+SWEEP start
+SWEEP level 10 dimmer 10 in_pulses 0 in_ml_s 0.00 out_pulses 0
+SWEEP level 12 dimmer 12 in_pulses 0 in_ml_s 0.00 out_pulses 0
+SWEEP level 14 dimmer 14 in_pulses 0 in_ml_s 0.00 out_pulses 0
+SWEEP level 16 dimmer 16 in_pulses 0 in_ml_s 0.00 out_pulses 0
+SWEEP level 18 dimmer 18 in_pulses 0 in_ml_s 0.00 out_pulses 0
+SWEEP level 20 dimmer 20 in_pulses 0 in_ml_s 0.00 out_pulses 0
+SWEEP level 22 dimmer 22 in_pulses 0 in_ml_s 0.00 out_pulses 0
+SWEEP level 24 dimmer 24 in_pulses 0 in_ml_s 0.00 out_pulses 0
+SWEEP level 26 dimmer 26 in_pulses 0 in_ml_s 0.00 out_pulses 0
+SWEEP level 28 dimmer 28 in_pulses 0 in_ml_s 0.00 out_pulses 0
+SWEEP level 30 dimmer 30 in_pulses 0 in_ml_s 0.00 out_pulses 0
+SWEEP level 32 dimmer 32 in_pulses 0 in_ml_s 0.00 out_pulses 0
+SWEEP level 34 dimmer 34 in_pulses 0 in_ml_s 0.00 out_pulses 0
+SWEEP level 36 dimmer 36 in_pulses 0 in_ml_s 0.00 out_pulses 0
+SWEEP level 38 dimmer 38 in_pulses 0 in_ml_s 0.00 out_pulses 0
+SWEEP level 40 dimmer 40 in_pulses 0 in_ml_s 0.00 out_pulses 0
+SWEEP level 42 dimmer 42 in_pulses 5 in_ml_s 0.14 out_pulses 0
+SWEEP level 44 dimmer 44 in_pulses 33 in_ml_s 0.93 out_pulses 0
+SWEEP level 46 dimmer 46 in_pulses 43 in_ml_s 1.21 out_pulses 0
+SWEEP level 48 dimmer 48 in_pulses 53 in_ml_s 1.50 out_pulses 0
+SWEEP level 50 dimmer 50 in_pulses 64 in_ml_s 1.81 out_pulses 0
+SWEEP level 60 dimmer 60 in_pulses 113 in_ml_s 3.19 out_pulses 0
+SWEEP level 70 dimmer 70 in_pulses 155 in_ml_s 4.37 out_pulses 0
+SWEEP level 80 dimmer 80 in_pulses 182 in_ml_s 5.14 out_pulses 0
+SWEEP level 100 dimmer 100 in_pulses 191 in_ml_s 5.39 out_pulses 0
+STOPPED: sweep done
