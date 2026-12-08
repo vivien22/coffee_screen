@@ -9,6 +9,10 @@
     - pump: a LEVEL (0..100 %, of the dimmer), a FLOW (ml/s, with an optional pressure LIMIT in bar) or a PRESSURE (bar, with an
       optional flow LIMIT in ml/s), as the "pump" object of GaggiMate ({target, pressure, flow}: the value that is not the target is
       the limit, 0 = none). The flow and the pressure are held by the regulation of the pump (FlowLimit.h, PressureControl.h).
+      Not GaggiMate: a CONSTANT_FLOW pump ("constant-flow" in the JSON, profile "Constant Flow", asked by the user 2026-12-08) runs
+      at full power for CONSTANT_FLOW_SETTLE_MS, measures the flow through the puck (In - Out) for CONSTANT_FLOW_MEASURE_MS, then
+      keeps it from climbing above that flow (a ceiling held by FlowLimit on In - Out): as the puck erodes it resists less, and the
+      pump is lowered instead of letting the flow rise. Its "flow" (> 0) caps the measured flow, its "pressure" is a limit as for FLOW.
     - transition: how the setpoint of the pump goes from the value at the start of the phase to the one of the phase: INSTANT, or
       LINEAR / EASE_IN / EASE_OUT / EASE_IN_OUT over its duration (s). "adaptive": it starts from the MEASURED value (pressure or
       flow), else from the setpoint of the previous phase.
@@ -30,7 +34,7 @@
 #define PROFILE_MAX_TARGETS  3
 
 enum ProfileKind : uint8_t { PROFILE_KIND_PREINFUSION, PROFILE_KIND_BREW };
-enum ProfilePumpMode : uint8_t { PROFILE_PUMP_LEVEL, PROFILE_PUMP_FLOW, PROFILE_PUMP_PRESSURE };
+enum ProfilePumpMode : uint8_t { PROFILE_PUMP_LEVEL, PROFILE_PUMP_FLOW, PROFILE_PUMP_PRESSURE, PROFILE_PUMP_CONSTANT_FLOW };
 // PROFILE_TARGET_RESISTANCE is NOT a GaggiMate target: the "Auto" pre-infusion of the menu, made by makeAutoProfile() only (the
 // converter of the JSON never writes it). The phase ends when the puck resists (see PuckResistance.h); its value is not used.
 enum ProfileTargetType : uint8_t {
@@ -51,8 +55,8 @@ struct ProfileTarget {
 struct ProfilePump {
   uint8_t mode;          // ProfilePumpMode
   uint8_t level;         // % (LEVEL mode)
-  float flowMlPerS;      // ml/s: the setpoint in FLOW mode, the limit in PRESSURE mode (0 = none)
-  float pressureBar;     // bar: the setpoint in PRESSURE mode, the limit in FLOW mode (0 = none)
+  float flowMlPerS;      // ml/s: the setpoint in FLOW mode, the limit in PRESSURE mode, the cap of the measure in CONSTANT_FLOW (0 = none)
+  float pressureBar;     // bar: the setpoint in PRESSURE mode, the limit in FLOW and CONSTANT_FLOW modes (0 = none)
 };
 
 struct ProfilePhase {
@@ -93,6 +97,7 @@ struct ShotProfile {
   const char *id;          // the "id" of the JSON (the name of the file without .json if it has none)
   const char *label;
   const char *shortName;   // shown on the screen when the profile is chosen (the "shortName" of the JSON, else the label)
+  uint8_t menu;            // 1 = the pre-infusion, wait and flow limit of the menu apply, as to the AUTO one ("menu": true, makeMenuProfile())
   uint8_t phaseCount;
   ProfilePhase phases[PROFILE_MAX_PHASES];
 
@@ -100,7 +105,8 @@ struct ShotProfile {
   bool usesPressure() const {
     for (uint8_t i = 0; i < phaseCount; i++) {
       const ProfilePhase &phase = phases[i];
-      if (phase.pump.mode == PROFILE_PUMP_PRESSURE || (phase.pump.mode == PROFILE_PUMP_FLOW && phase.pump.pressureBar > 0.0f) ||
+      const bool flowPump = phase.pump.mode == PROFILE_PUMP_FLOW || phase.pump.mode == PROFILE_PUMP_CONSTANT_FLOW;
+      if (phase.pump.mode == PROFILE_PUMP_PRESSURE || (flowPump && phase.pump.pressureBar > 0.0f) ||
           phase.find(PROFILE_TARGET_PRESSURE)) {
         return true;
       }
@@ -118,22 +124,25 @@ inline bool targetReached(const ProfileTarget &target, float value) {
 // easing curves (quadratic).
 float transitionProgress(uint8_t transition, float fraction);
 
-// NOT generic: this is the layer that applies the settings of the menu of THIS machine (pre-infusion, wait, flow limit) to the default
-// profile PROFILE_CURRENT_AUTO of Profiles.h. It finds the pre-infusion and the wait by their kind and by whether the pump runs, so it
-// expects the layout of that profile. Any other profile (Gagne, a GaggiMate JSON loaded on the ESP32) does not go through it: it is
-// given as it is to ExtractionController::startProfile().
+// NOT generic: this is the layer that applies the settings of the menu of THIS machine (pre-infusion, wait, flow limit) to a profile
+// marked "menu": true (PROFILE_CURRENT_AUTO of Profiles.h, and "Constant Flow"). It finds the pre-infusion and the wait by their kind
+// and by whether the pump runs, so it expects the layout of current_auto.json. Any other profile (Gagne, a GaggiMate JSON loaded on the
+// ESP32) does not go through it: it is given as it is to ExtractionController::startProfile().
 //
-// The AUTO profile for an extraction, from the template (the profile of docs/profiles/current_auto.json):
+// The profile for an extraction, from the template `source` (makeAutoProfile(): docs/profiles/current_auto.json):
 //   preinfusionMl: water of the pre-infusion; 0 = no pre-infusion and no wait (both phases are removed); PREINFUSION_AUTO = "Auto":
 //     the pre-infusion ends when the puck resists (a PROFILE_TARGET_RESISTANCE replaces its pumped volume); after
 //     its duration without that, the extraction stops
 //   waitSeconds: the wait after it; 0 = no wait (the phase is removed)
-//   flowLimitMlPerS: > 0 puts the main extraction in FLOW mode at that flow; 0 = the template's pump
+//   flowLimitMlPerS: > 0 puts the main extraction in FLOW mode at that flow (a CONSTANT_FLOW pump keeps its mode: the limit caps the
+//     flow it measures); 0 = the template's pump
 // The volume target of the main phase is the one of the settings, given on every pass (see ExtractionController::update()).
 //   preinfusionPump: > 0 replaces the level (%) of the pump in the pre-infusion; 0 = the template's
 //   timeoutSeconds: > 0 replaces the duration of the pre-infusion (in volume as in "Auto"); 0 = the template's
+ShotProfile makeMenuProfile(const ShotProfile &source, uint16_t preinfusionMl, uint16_t waitSeconds, float flowLimitMlPerS,
+                            uint8_t preinfusionPump = 0, uint16_t timeoutSeconds = 0);
 ShotProfile makeAutoProfile(uint16_t preinfusionMl, uint16_t waitSeconds, float flowLimitMlPerS, uint8_t preinfusionPump = 0,
-                            uint16_t timeoutSeconds = 0);
+                            uint16_t timeoutSeconds = 0);   // makeMenuProfile() of the AUTO profile
 
 // The values of the AUTO profile that are the defaults of the settings (blank EEPROM): the volume in the cup of the main phase,
 // the pumped volume of the pre-infusion and the duration of the wait. 0 if the profile has no such phase.

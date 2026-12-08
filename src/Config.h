@@ -281,6 +281,10 @@
 #define FLOW_LIMIT_START_LEVEL            60     // level of the pump (%) at the start of RUNNING, before the first measure (to tune)
 #define FLOW_LIMIT_MIN_LEVEL              25     // the lowest level the limit uses (%): at 20 % the pump was not heard (to measure)
 #define FLOW_LIMIT_GAIN                   5.0f   // correction of the level per window: % per ml/s of difference with the limit
+// The "Constant Flow" profile (asked by the user 2026-12-08, FIRST GUESSES, to try on the machine): its extraction starts with the pump at
+// 100 %, the flow In - Out is measured once the puck has settled, and that flow is then a ceiling (FlowLimit on In - Out, the gain above)
+#define CONSTANT_FLOW_SETTLE_MS           3000UL // full pump before the measure: the puck is pressed and the flow steadies
+#define CONSTANT_FLOW_MEASURE_MS          2000UL // the flow In - Out is averaged over this time (8 updates of the flow sensors)
 
 // ---------- The pump: SSR (pin PIN_PUMP_RELAY) after the dimmer (DimmerLink, I2C on D1 / D0), see drivers/PumpDimmer.h ----------
 #define PUMP_LEVEL_FULL                   100    // the level of the pump when it runs without a limit (%)

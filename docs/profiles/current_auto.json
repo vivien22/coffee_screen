@@ -6,6 +6,7 @@
   "description": "Extraction AUTO telle que le firmware actuel la fait : pré-infusion par volume, attente, puis extraction jusqu'au volume cible. Pas de rinçage (il sera implémenté autrement).",
   "temperature": 93,
   "utility": false,
+  "menu": true,
   "phases": [
     {
       "name": "Pré-infusion",

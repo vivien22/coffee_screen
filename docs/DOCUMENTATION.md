@@ -916,7 +916,16 @@ reaches it), output on **A7**.
 - **The profiles built in** are the JSON files of `docs/profiles/` (GaggiMate format) converted by `tools/profile_to_header.py` into
   `src/coffee/Profiles.h`: `current_auto.json` (the AUTO extraction as before, short name "Ascaso") then `gagne.json` ("Gagne 1/3": a fill at
   5 ml/s until 1.2 bar, a soak at 2 ml/s until 3.5 bar, a ramp to 9 bar in 3 s from the pressure measured, a hold, then 2.2 ml/s limited
-  at 9 bar until the volume). Then `manual.json` ("Manual") and `time.json` ("Time"), see below.
+  at 9 bar until the volume). Then `manual.json` ("Manual"), `time.json` ("Time"), see below, and `constant_flow.json` ("Const Flow").
+- **"Constant Flow"** (2026-12-08, asked by the user: the flow through the puck must not rise as the puck erodes during the extraction):
+  as "Ascaso" (`"menu": true`: the pre-infusion, "Auto", wait, pump level and timeout of the menu and of the phone apply), then an
+  extraction with a pump `"constant-flow"` (not a GaggiMate target): 100 % for `CONSTANT_FLOW_SETTLE_MS` (3 s), then the flow through
+  the puck, **In - Out** (the water of the OPV does not go through the coffee), is averaged over `CONSTANT_FLOW_MEASURE_MS` (2 s). That flow
+  is then a **ceiling** held by the loop of the flow limit (`FlowLimit`, on In - Out, `FLOW_LIMIT_GAIN` per window of 1 s): when the puck
+  resists less the level of the pump goes down (the pressure drops, the OPV closes first), under it the level climbs back to 100 %. The
+  flow held is at least 0.5 ml/s (`FLOW_LIMIT_MIN_TENTHS`) and at most the LIMIT of the menu when one is set. The level never goes under
+  `FLOW_LIMIT_MIN_LEVEL` (25 %). Its stop delay is its own (profile 4). The times are FIRST GUESSES, not tried on the machine yet.
+  Test `test_constant_flow`.
 - **"Manual" and "Time"** (2026-12-07): no target volume; the pump runs at full power with the valve open while the volume (or the weight
   of the scale) and the time go on, until a push of the start button ("Manual" also stops with an error after `DURATION_MAX`, 120 s).
   "Time" also stops by itself at its duration, the arc around the screen following it. The duration (1 to 120 s, default 30) is shown at

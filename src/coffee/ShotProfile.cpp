@@ -14,8 +14,11 @@ static bool isWait(const ProfilePhase &phase) {
 
 ShotProfile makeAutoProfile(uint16_t preinfusionMl, uint16_t waitSeconds, float flowLimitMlPerS, uint8_t preinfusionPump,
                             uint16_t timeoutSeconds) {
-  const ShotProfile &source = PROFILE_CURRENT_AUTO;
+  return makeMenuProfile(PROFILE_CURRENT_AUTO, preinfusionMl, waitSeconds, flowLimitMlPerS, preinfusionPump, timeoutSeconds);
+}
 
+ShotProfile makeMenuProfile(const ShotProfile &source, uint16_t preinfusionMl, uint16_t waitSeconds, float flowLimitMlPerS,
+                            uint8_t preinfusionPump, uint16_t timeoutSeconds) {
   ShotProfile profile = source;
   profile.phaseCount = 0;
 
@@ -52,8 +55,10 @@ ShotProfile makeAutoProfile(uint16_t preinfusionMl, uint16_t waitSeconds, float 
     if (isWait(phase)) {
       phase.durationSeconds = waitSeconds;
     }
-    // The flow limit applies to the main extraction only
-    if (phase.kind == PROFILE_KIND_BREW && flowLimitMlPerS > 0.0f) {
+    // The flow limit applies to the main extraction only. A constant flow keeps its own regulation: the limit caps what it measures.
+    if (phase.kind == PROFILE_KIND_BREW && flowLimitMlPerS > 0.0f && phase.pump.mode == PROFILE_PUMP_CONSTANT_FLOW) {
+      phase.pump.flowMlPerS = flowLimitMlPerS;
+    } else if (phase.kind == PROFILE_KIND_BREW && flowLimitMlPerS > 0.0f) {
       phase.pump.mode = PROFILE_PUMP_FLOW;
       phase.pump.flowMlPerS = flowLimitMlPerS;
     }

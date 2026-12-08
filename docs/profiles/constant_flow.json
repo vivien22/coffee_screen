@@ -1,0 +1,48 @@
+{
+  "id": "constant_flow",
+  "label": "Constant Flow",
+  "shortName": "Const Flow",
+  "type": "pro",
+  "description": "Comme Ascaso (pré-infusion, attente et volume du menu), mais le débit qui traverse le café (In - Out) ne monte pas pendant l'extraction : la pompe démarre à fond, le débit In - Out est mesuré au début de l'extraction, puis la pompe est baissée dès que le débit dépasse cette valeur (le café qui s'érode résiste moins). Demandé par l'utilisateur le 2026-12-08.",
+  "temperature": 93,
+  "utility": false,
+  "menu": true,
+  "phases": [
+    {
+      "name": "Pré-infusion",
+      "phase": "preinfusion",
+      "valve": 1,
+      "duration": 30,
+      "temperature": 0,
+      "transition": { "type": "instant", "duration": 0, "adaptive": false },
+      "pump": 100,
+      "targets": [
+        { "type": "pumped", "operator": "gte", "value": 10 }
+      ],
+      "_note": "Remplacée par les réglages du menu comme pour Ascaso (\"menu\": true) : volume ou Auto, niveau et délai du téléphone."
+    },
+    {
+      "name": "Attente (trempage)",
+      "phase": "preinfusion",
+      "valve": 1,
+      "duration": 5,
+      "temperature": 0,
+      "transition": { "type": "instant", "duration": 0, "adaptive": false },
+      "pump": 0,
+      "_note": "La durée est celle du menu (WAIT) ; sautée si elle vaut 0 ou s'il n'y a pas de pré-infusion."
+    },
+    {
+      "name": "Extraction a debit constant",
+      "phase": "brew",
+      "valve": 1,
+      "duration": 0,
+      "temperature": 0,
+      "transition": { "type": "instant", "duration": 0, "adaptive": false },
+      "pump": { "target": "constant-flow", "flow": 0, "pressure": 0 },
+      "targets": [
+        { "type": "volumetric", "operator": "gte", "value": 40 }
+      ],
+      "_note": "\"constant-flow\" n'est PAS une cible GaggiMate (propre à cette machine) : la pompe à 100 % pendant CONSTANT_FLOW_SETTLE_MS, puis le débit In - Out est mesuré pendant CONSTANT_FLOW_MEASURE_MS ; c'est ensuite un plafond tenu par la boucle de FlowLimit sur In - Out (la pompe remonte jusqu'à 100 % si le débit est en dessous). \"flow\" > 0 = un plafond de ce débit mesuré (la LIMIT du menu le remplit), \"pressure\" > 0 = une limite de pression comme pour une pompe \"flow\"."
+    }
+  ]
+}

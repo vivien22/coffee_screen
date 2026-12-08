@@ -937,8 +937,8 @@ void CoffeeMachine::startExtraction(uint32_t pressTime) {
   extraction_.setPreinfusionTimeout((uint16_t)settings.preinfusionTimeout);
   extraction_.setFlowLearningGain(settings.flowStopGain / 10.0f);
   extraction_.setScaleLearningGain(settings.scaleStopGain / 10.0f);
-  // The profile chosen at rest: the AUTO one with the pre-infusion, wait and flow limit of the menu, any other as its JSON says (with the
-  // target volume of the menu). Each has its own learned stop delay.
+  // The profile chosen at rest: the AUTO one (and "Constant Flow") with the pre-infusion, wait and flow limit of the menu, any other as its
+  // JSON says (with the target volume of the menu). Each has its own learned stop delay.
   if (stopDelayPending_) {
     // the delay of the last extraction, not written yet (the pump does not run yet): it would be lost with the delay of another profile
     stopDelayPending_ = false;
@@ -951,8 +951,9 @@ void CoffeeMachine::startExtraction(uint32_t pressTime) {
     extraction_.startManual(pressTime, makeManualProfile());
   } else if (style == PROFILE_STYLE_TIME) {
     extraction_.startManual(pressTime, makeTimeProfile((uint16_t)settings.timeSeconds));
-  } else if (extractionProfile_ == 0) {
-    extraction_.start(pressTime, settings.preinfusion, settings.preinfusionWait);
+  } else if (profileAt(extractionProfile_).menu) {
+    // The AUTO profile and those marked "menu" ("Constant Flow"): the pre-infusion, wait and flow limit of the menu
+    extraction_.start(pressTime, settings.preinfusion, settings.preinfusionWait, &profileAt(extractionProfile_));
   } else {
     extraction_.startProfile(pressTime, profileAt(extractionProfile_));
   }

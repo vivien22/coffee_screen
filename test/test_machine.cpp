@@ -1130,7 +1130,7 @@ static void profiles(){
     CHECK(m.screen_.settings().profile==0 && m.screen_.profileScreen() && has("name(Ascaso)") && has("profileTitle"));
     calls.clear(); m.adjustActiveParameter(1); step(m,20); CHECK(m.screen_.settings().profile==1 && has("name(Gagne 1/3)"));
     m.adjustActiveParameter(-1); CHECK(m.screen_.settings().profile==0);
-    m.adjustActiveParameter(-1); CHECK(m.screen_.settings().profile==3);   // round
+    m.adjustActiveParameter(-1); CHECK(m.screen_.settings().profile==4);   // round (the last one: Constant Flow)
     m.adjustActiveParameter(1); m.adjustActiveParameter(1); CHECK(m.screen_.settings().profile==1);
     settle(m); CHECK(EEPROM.mem[9]==1);
   }

@@ -204,6 +204,11 @@ CJMCU-111 encoder, MAX31865 + PT100, PID heater, pump and 3-way valve relays, tw
   test_machine.
 - "Time" screen (asked 2026-12-07): the volume stays LARGE as with the other profiles, the duration is large only while set in the
   settings mode (`ScreenController::timeBeingSet()`); outside that mode a turn never changes it (not even over the result).
+- "Constant Flow" profile (asked by the user 2026-12-08, `docs/profiles/constant_flow.json`, index 4, NOT tried on the machine): as
+  "Ascaso" (`"menu": true` -> `ShotProfile::menu`, `makeMenuProfile()`, `ExtractionController::start(..., source)`), then a pump
+  `PROFILE_PUMP_CONSTANT_FLOW` (JSON "constant-flow", not GaggiMate): 100 % for `CONSTANT_FLOW_SETTLE_MS`, In - Out averaged over
+  `CONSTANT_FLOW_MEASURE_MS`, then that flow is a ceiling held by `FlowLimit` on In - Out (`regulateConstantFlow()`); min 0.5 ml/s, the
+  menu LIMIT caps it. Test `test_constant_flow`.
 - "Manual" and "Time" profiles (asked by the user 2026-12-07; `manual.json`, `time.json`): `profileStyle()`, run by
   `ExtractionController::startManual()` (state MANUAL, not journalled); "Time" ends on its duration (`Settings::timeSeconds`, 1..120 s,
   EEPROM 8184) with the arc, and its duration is set in place of the volume (`ParameterEditor::timed()`).

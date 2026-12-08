@@ -87,7 +87,8 @@ class ExtractionController {
     // preinfusionMl: water to send during PREINFUSION (0 = no pre-infusion, the wait is skipped too; PREINFUSION_AUTO = until the
     // puck resists).
     // waitSeconds: duration of PREINFUSION_WAIT (0 = skipped).
-    void start(uint32_t pressTime, uint16_t preinfusionMl, uint16_t waitSeconds);
+    // source: a profile marked "menu" (makeMenuProfile()), 0 = the AUTO one
+    void start(uint32_t pressTime, uint16_t preinfusionMl, uint16_t waitSeconds, const ShotProfile *source = 0);
 
     // Start an extraction from any profile (the AUTO one of start() is made by makeAutoProfile()): the phases are run in order from the
     // first. The targets are those of the GaggiMate format: "pumped" counts the water (In - Out) since the START OF THE PHASE, as
@@ -109,8 +110,8 @@ class ExtractionController {
     const ShotProfile &profile() const { return profile_; }
     uint8_t phaseIndex() const { return phaseIndex_; }
 
-    // The setpoint of the pump now, in a phase that regulates it (with its transition): bar for a PRESSURE pump, ml/s for a FLOW pump;
-    // 0 otherwise
+    // The setpoint of the pump now, in a phase that regulates it (with its transition): bar for a PRESSURE pump, ml/s for a FLOW pump,
+    // the flow measured for a CONSTANT_FLOW pump (0 while it is measured); 0 otherwise
     float pumpSetpoint(uint32_t now) const;
 
     // Level (%) of the pump during the pre-infusion of the next AUTO extractions, 0 = the level of the profile
@@ -394,6 +395,12 @@ class ExtractionController {
     float lastPressureSetpoint_ = 0.0f; // the last setpoints of the previous phases, for a transition that is not adaptive
     float lastFlowSetpoint_ = 0.0f;
     uint32_t controlAt_ = 0;            // the last step of the regulation
+    // A CONSTANT_FLOW pump (see ShotProfile.h): the flow it holds (0 = not measured yet in this phase), and the measure under way
+    float constantFlowMlPerS_ = 0.0f;
+    float constantFlowStartMl_ = -1.0f; // In - Out when the measure started (< 0: not started)
+    uint32_t constantFlowStartAt_ = 0;
+    // Its step of the regulation: full pump, the measure, then the ceiling. Returns the level of the pump.
+    uint8_t regulateConstantFlow(uint32_t now);
     uint32_t levelSentAt_ = 0;          // the last level given to the dimmer by the regulation
 
     FlowLimit flowLimit_;       // the level of the pump while the limit applies (RUNNING)

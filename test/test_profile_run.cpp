@@ -17,9 +17,9 @@ static void pass(ExtractionController &e, uint32_t now, float bar, bool valid = 
 }
 
 int main() {
-  // ---- the list: the AUTO profile first, then Gagne, Manual and Time; an index out of range gives the AUTO profile
+  // ---- the list: the AUTO profile first, then Gagne, Manual, Time and Constant Flow; an index out of range gives the AUTO profile
   {
-    CHECK(profileCount() == 4);
+    CHECK(profileCount() == 5);
     CHECK(profileStyle(0) == PROFILE_STYLE_VOLUME && profileStyle(1) == PROFILE_STYLE_VOLUME);
     CHECK(profileStyle(2) == PROFILE_STYLE_MANUAL && strcmp(profileAt(2).shortName, "Manual") == 0);
     CHECK(profileStyle(3) == PROFILE_STYLE_TIME && strcmp(profileAt(3).shortName, "Time") == 0 && profileTimeSeconds() == 30);
