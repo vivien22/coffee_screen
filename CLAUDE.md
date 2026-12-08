@@ -126,6 +126,9 @@ CJMCU-111 encoder, MAX31865 + PT100, PID heater, pump and 3-way valve relays, tw
   phone setting `scalegain` (0.5, was STOP_DELAY_GAIN 0.3);
   `flowgain` (0.3) is the same for the flow sensors (asked by the user 2026-12-07).
   The learned stop delays themselves are phone settings too (asked by the user 2026-12-07, first read only, then editable): `flowstop` / `scalestop`, hundredths of a s, `isDelaySetting()` / `setDelaySetting()` in RemoteSettings (not in `Settings`: own EEPROM place, written at once by `handleSettingsLine`).
+- Forced reconnection of the scale (asked by the user 2026-12-08: weights ~1 s late after closing and reopening the app, with a fast
+  link shown, 15 ms x2 and 10 weights/s; cause unknown): `ScaleLink.renew()` disconnects and reconnects on return to the app
+  (`onRestart`) and once after the first connection of `start()`. About 2-4 s without weights; not yet tried on the phone.
 - Settings from the phone (asked by the user 2026-12-05: the menu's settings, temperature offset, loss, standby, steaming timeout,
   pump level in the pre-infusion): serial LINE `s` / `s <name> <value>` (`src/settings/RemoteSettings.{h,cpp}`, table of names and
   limits; `CoffeeMachine::handleSettingsLine`): refused while anything runs, written at once. `offset`, `standby`, `steamtimeout`,

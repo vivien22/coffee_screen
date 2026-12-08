@@ -176,7 +176,7 @@ public class MainActivity extends Activity {
     }
 
     // Back to the app: a scale not connected is looked for afresh (Android slows down or stops a search left in the background), a
-    // connected one is asked to be fast again
+    // connected one is disconnected and connected again
     @Override
     protected void onRestart() {
         super.onRestart();
