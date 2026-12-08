@@ -18,5 +18,9 @@
 - `src/bridge` (env `esp32s3_bridge`, started 2026-12-08): the board as USB HOST of the Nano R4 of the coffee machine (`coffee_screen`),
   through its console (`j`, `s`, `w <grams>`), with a web page and updates over the Wi-Fi (env `esp32s3_bridge_ota`). `lib/UsbCdcHost`
   is our own small CDC-ACM host (the Arduino core has no driver); `CdcDescriptor.*` is pure C++ (`test/test_cdc.cpp`). Never set 1200
-  baud on the R4: with DTR low it reboots into its bootloader. `wifi_secrets.h` is never committed. Step 1 only (read the journal):
-  planned next are the R4 firmware update by DFU, then the scale and a stored journal.
+  baud on the R4 except in `rebootToBootloader()`: with DTR low it reboots into its bootloader. `wifi_secrets.h` is never committed. `web/journal_viewer.html` is a COPY of
+  coffee_screen `tools/journal_viewer.html`: never edit it here, change it there and copy it (`/` serves it, `/status` the bridge page). Done: the journal, the scale
+  weights to the R4, the tare on its line TARE, `/command` and `/state` for the phone app (README). The commands accepted by
+  `/command` are only those of the app (`commandKind`). R4 update by DFU over the Wi-Fi (POST /update),
+  VALIDATED on the machine 2026-12-08 (twice, ~8 s, settings kept). The bootloader 2341:0374 has two alternate settings (CodeFlash,
+  DataFlash): its DFU functional descriptor follows the second. Planned next: a stored journal.

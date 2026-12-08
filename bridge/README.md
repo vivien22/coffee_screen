@@ -236,13 +236,34 @@ Copyright (c) 2023 kstam); the library here is written for the Dot only, without
 
 MIT licence, see [LICENSE](LICENSE).
 
-## Bridge to the coffee machine (in progress)
+## Bridge to the coffee machine
 
-`pio run -e esp32s3_bridge` builds a second program: the board is the USB host of the Arduino Nano R4 of the coffee machine and shows
-its extraction journal in a web page, http://coffee-screen.local. It does not use the scale yet.
+`pio run -e esp32s3_bridge` builds a second program: the board is the USB host of the Arduino Nano R4 of the coffee machine.
+
+- **Scale:** it connects to the Timemore Dot and sends each weight to the R4 (`w 36.4`), so an extraction can stop on the weight.
+  When the R4 prints the line `TARE` (its start button, or a short push of its encoder), the scale is tared.
+- **Journal page:** http://coffee-screen.local is the journal page of coffee_screen (the curves, every extraction, the settings, the
+  weight and the Tare button), from a PC or a phone on the same Wi-Fi, no cable. `web/journal_viewer.html` is a copy of
+  `tools/journal_viewer.html` of coffee_screen (copy it again after a change there); `web/bridge_shim.js` links it to the bridge;
+  `tools/embed_page.py` puts both, compressed, into the firmware at the build.
+- **Bridge page:** http://coffee-screen.local/status shows the R4, the scale, the Wi-Fi, the R4 update and the journal as text.
+- **For the phone app** (coffee_screen `tools/android`, used when the R4 is not plugged into the phone):
+  - `GET /command?c=<cmd>`: a console command of the app (`j`, `s`, `s @N`, `s [@N ]name value`), answered with the text of the R4
+    (200; 206 if cut; 400 for any other command; 503 without the R4; 504 without an answer);
+  - `GET /state`: JSON `{"r4":true,"scale":"connected","grams":36.4,"battery":80,"weightsSent":..,"weightsFailed":..,"rssi":-84}`,
+    `grams` null without a weight, `battery` -1 without the scale;
+  - `POST /tare`; `GET /journal` (the same as `/command?c=j`).
+- **R4 update over the Wi-Fi:** send the `firmware.bin` of coffee_screen (`.pio/build/nano_r4/firmware.bin`), from the page (user
+  `admin`, the OTA password) or with
+  `curl -u admin:<OTA password> -F firmware=@.pio/build/nano_r4/firmware.bin http://coffee-screen.local/update`.
+  The bridge checks it is a Nano R4 sketch, restarts the R4 into its bootloader (1200 baud, DTR low) and writes it by DFU
+  (`lib/UsbCdcHost/src/DfuProtocol.*`, the same as `dfu-util -a 0 -D ... -Q`): about 8 s; `/state` follows it (`update`,
+  `updatePercent`, `usb`). The settings and the journal of the R4 (data flash) are kept. If it fails, the R4 waits in its
+  bootloader: send it again.
 
 1. Copy `src/bridge/wifi_secrets.example.h` to `src/bridge/wifi_secrets.h` and fill it in.
 2. First upload by USB: `pio run -e esp32s3_bridge -t upload`.
 3. Wiring: the USB cable to the R4 with its VBUS wire cut, both boards fed by the same 5 V supply (common ground). Disconnect the 5 V of
    the supply from the ESP32 board before plugging it into a PC.
-4. Later updates go over the Wi-Fi: `pio run -e esp32s3_bridge_ota -t upload`.
+4. Later updates go over the Wi-Fi: `pio run -e esp32s3_bridge_ota -t upload` (if the name is not found, add
+   `--upload-port <IP>`; with a weak signal, retry).

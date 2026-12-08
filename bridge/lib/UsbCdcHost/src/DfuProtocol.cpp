@@ -1,0 +1,181 @@
+// DfuProtocol.cpp: see DfuProtocol.h
+
+#include "DfuProtocol.h"
+
+namespace {
+constexpr uint8_t TYPE_INTERFACE = 4;
+constexpr uint8_t TYPE_DFU_FUNCTIONAL = 0x21;
+constexpr uint8_t CLASS_APPLICATION = 0xFE;
+constexpr uint8_t SUBCLASS_DFU = 0x01;
+constexpr uint8_t PROTOCOL_DFU_MODE = 0x02;
+
+constexpr uint8_t REQUEST_DETACH = 0;
+constexpr uint8_t REQUEST_DNLOAD = 1;
+constexpr uint8_t REQUEST_GETSTATUS = 3;
+constexpr uint8_t REQUEST_CLRSTATUS = 4;
+constexpr uint8_t REQUEST_ABORT = 6;
+
+constexpr uint8_t STATE_IDLE = 2;
+constexpr uint8_t STATE_DNLOAD_SYNC = 3;
+constexpr uint8_t STATE_DNBUSY = 4;
+constexpr uint8_t STATE_DNLOAD_IDLE = 5;
+constexpr uint8_t STATE_MANIFEST_SYNC = 6;
+constexpr uint8_t STATE_MANIFEST = 7;
+constexpr uint8_t STATE_MANIFEST_WAIT_RESET = 8;
+constexpr uint8_t STATE_ERROR = 10;
+
+constexpr int WAITS_MAX = 2000;   // GETSTATUS answers "busy" this many times at most: a device that never ends
+
+constexpr uint32_t R4_RAM_START = 0x20000000;
+constexpr uint32_t R4_RAM_END = 0x20008000;
+constexpr uint32_t R4_SKETCH_START = 0x4000;
+constexpr uint32_t R4_FLASH_END = 0x40000;
+
+struct Status {
+  uint8_t status = 0;     // 0: OK
+  uint32_t pollMs = 0;    // wait this long before the next GETSTATUS
+  uint8_t state = 0;
+};
+
+bool getStatus(DfuTransport &transport, Status &status) {
+  uint8_t answer[6];
+  if (!transport.in(REQUEST_GETSTATUS, 0, answer, sizeof(answer))) {
+    return false;
+  }
+  status.status = answer[0];
+  status.pollMs = answer[1] | (answer[2] << 8) | ((uint32_t)answer[3] << 16);
+  status.state = answer[4];
+  return true;
+}
+
+uint32_t word(const uint8_t *at) {
+  return at[0] | (at[1] << 8) | ((uint32_t)at[2] << 16) | ((uint32_t)at[3] << 24);
+}
+}
+
+bool findDfuInterface(const uint8_t *descriptor, size_t length, DfuInterface &found) {
+  DfuInterface dfu;
+  bool inDfu = false;   // the descriptors that follow belong to the DFU interface
+
+  size_t at = 0;
+  while (at + 2 <= length) {
+    const uint8_t size = descriptor[at];
+    const uint8_t type = descriptor[at + 1];
+    if (size < 2 || at + size > length) {
+      return false;
+    }
+    const uint8_t *d = descriptor + at;
+
+    if (type == TYPE_INTERFACE && size >= 9) {
+      // every alternate setting of the DFU interface (the R4: CodeFlash, DataFlash): the functional descriptor follows the last one
+      inDfu = d[5] == CLASS_APPLICATION && d[6] == SUBCLASS_DFU && d[7] == PROTOCOL_DFU_MODE;
+      dfu.interface = d[2];
+    } else if (type == TYPE_DFU_FUNCTIONAL && size >= 7 && inDfu) {
+      dfu.attributes = d[2];
+      dfu.detachTimeoutMs = (uint16_t)(d[3] | (d[4] << 8));
+      dfu.transferSize = (uint16_t)(d[5] | (d[6] << 8));
+      if (dfu.transferSize == 0) {
+        return false;
+      }
+      found = dfu;
+      return true;
+    }
+    at += size;
+  }
+  return false;
+}
+
+const char *dfuDownload(DfuTransport &transport, const DfuInterface &dfu, const uint8_t *image, size_t size, DfuProgress progress,
+                        void *context) {
+  if (size == 0 || dfu.transferSize == 0) {
+    return "nothing to write";
+  }
+  if ((size + dfu.transferSize - 1) / dfu.transferSize > 0xFFFF) {
+    return "the image is too big for DFU";
+  }
+
+  // From the idle state: an earlier error is cleared, an earlier download aborted
+  Status status;
+  if (!getStatus(transport, status)) {
+    return "the bootloader does not answer";
+  }
+  if (status.state == STATE_ERROR) {
+    transport.out(REQUEST_CLRSTATUS, 0, nullptr, 0);
+  } else if (status.state != STATE_IDLE) {
+    transport.out(REQUEST_ABORT, 0, nullptr, 0);
+  }
+  if (status.state != STATE_IDLE && (!getStatus(transport, status) || status.state != STATE_IDLE)) {
+    return "the bootloader is not ready";
+  }
+
+  uint16_t block = 0;
+  for (size_t done = 0; done < size; block++) {
+    const uint16_t length = size - done < dfu.transferSize ? (uint16_t)(size - done) : dfu.transferSize;
+    if (!transport.out(REQUEST_DNLOAD, block, image + done, length)) {
+      return "a block was refused";
+    }
+    // The device writes it: busy until then
+    for (int wait = 0;; wait++) {
+      if (!getStatus(transport, status)) {
+        return "no status after a block";
+      }
+      if (status.status != 0 || status.state == STATE_ERROR) {
+        return "the bootloader reported an error while writing";
+      }
+      if (status.state == STATE_DNLOAD_IDLE) {
+        break;
+      }
+      if ((status.state != STATE_DNBUSY && status.state != STATE_DNLOAD_SYNC) || wait >= WAITS_MAX) {
+        return "the bootloader did not finish a block";
+      }
+      transport.sleepMs(status.pollMs ? status.pollMs : 1);
+    }
+    done += length;
+    if (progress) {
+      progress(done, size, context);
+    }
+  }
+
+  // An empty block ends the download: the device checks and keeps the image (manifestation)
+  if (!transport.out(REQUEST_DNLOAD, block, nullptr, 0)) {
+    return "the end of the download was refused";
+  }
+  for (int wait = 0; wait < WAITS_MAX; wait++) {
+    if (!getStatus(transport, status)) {
+      return nullptr;   // a device that resets once its image is kept: done
+    }
+    if (status.status != 0 || status.state == STATE_ERROR) {
+      return "the bootloader refused the image";
+    }
+    if (status.state == STATE_IDLE || status.state == STATE_MANIFEST_WAIT_RESET) {
+      return nullptr;
+    }
+    if (status.state != STATE_MANIFEST_SYNC && status.state != STATE_MANIFEST) {
+      return "the bootloader did not finish the download";
+    }
+    transport.sleepMs(status.pollMs ? status.pollMs : 1);
+  }
+  return "the bootloader did not finish the download";
+}
+
+bool dfuDetach(DfuTransport &transport, const DfuInterface &dfu) {
+  return transport.out(REQUEST_DETACH, dfu.detachTimeoutMs, nullptr, 0);
+}
+
+const char *checkR4Image(const uint8_t *image, size_t size) {
+  if (size < 1024) {
+    return "too small for a sketch";
+  }
+  if (size > R4_FLASH_END - R4_SKETCH_START) {
+    return "too big for the Nano R4";
+  }
+  const uint32_t stack = word(image);
+  const uint32_t reset = word(image + 4);
+  if (stack <= R4_RAM_START || stack > R4_RAM_END) {
+    return "not a Nano R4 sketch (its stack is not in the RAM)";
+  }
+  if ((reset & 1) == 0 || reset < R4_SKETCH_START || reset >= R4_SKETCH_START + size) {
+    return "not a Nano R4 sketch (its start is not in the image placed at 0x4000)";
+  }
+  return nullptr;
+}

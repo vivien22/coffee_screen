@@ -1,0 +1,820 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Journal of the extractions</title>
+<!--
+  journal_viewer.html: reads the journal of the machine over the USB serial line and draws it. One page, no install, no network.
+  Double-click it (Chrome or Edge: the Web Serial API is needed; tools/read_journal.bat opens it in one of them).
+
+  The machine answers the letter j with "JOURNAL", one line per extraction (the last one first), one "CURVE" line per extraction that has its
+  flow curve (the water that went through the In and the Out sensor during each half second) and "END" (src/drivers/SerialConsole.cpp).
+  This page opens the port, sends one command, reads the answer and closes the port again, so that no other program is blocked.
+  The tab Settings lists the settings of the machine (command s) and changes them (src/settings/RemoteSettings.h): the only
+  thing that writes anything. Close the serial monitors (PlatformIO, Arduino IDE) first: a port has one user.
+
+  #demo shows a made up example; #test runs a self test of the parser (the title says ALL OK).
+
+  The Android app (tools/android/) shows this same page and reads the serial line for it: window.AndroidSerial. In the app
+  the Connect button opens the line (nothing does it by itself). The app also reads the Bluetooth scale (a Timemore Dot) and sends
+  its weights to the machine ("w <grams>"): while it is connected its weight is shown large at the top (scaleChanged()).
+-->
+<style>
+:root {
+  --bg: #f4f3ef; --panel: #ffffff; --ink: #1d1d1b; --muted: #6b6a64; --line: #dcdad2; --accent: #1f6f78; --on-accent: #ffffff;
+  --cup: #1f8a70; --loss: #d08a2c; --out: #5b7fa6; --flowin: #c4562a; --pressure: #7a5bc4; --pump: #8a7a1f; --warn: #b3412f; --track: #ebe9e2;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #161615; --panel: #20201e; --ink: #ecebe6; --muted: #a09f98; --line: #3a3a36; --accent: #4fb3bd; --on-accent: #101010;
+    --cup: #46b896; --loss: #e0a24d; --out: #86a8cf; --flowin: #ec8f63; --pressure: #a58ae6; --pump: #d2bf52; --warn: #e07a66; --track: #2c2c29; color-scheme: dark;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.45 system-ui, "Segoe UI", sans-serif; font-variant-numeric: tabular-nums; }
+header { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; padding: 14px 20px; background: var(--panel); border-bottom: 1px solid var(--line); }
+h1 { margin: 0; font-size: 18px; }
+.status { color: var(--muted); font-size: 13px; }
+.spacer { flex: 1; }
+.filter { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; color: var(--muted); }
+button { font: inherit; padding: 7px 14px; border-radius: 8px; border: 1px solid var(--line); background: var(--panel); color: var(--ink); cursor: pointer; }
+button.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+button:disabled { opacity: .45; cursor: default; }
+button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+main { max-width: 1100px; margin: 0 auto; padding: 18px 20px 40px; display: grid; gap: 16px; }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 16px; min-width: 0; }
+.card h2 { margin: 0 0 8px; font-size: 15px; }
+.cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
+.k { font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
+.v { font-size: 22px; font-weight: 600; }
+.legend { display: flex; flex-wrap: wrap; gap: 14px; font-size: 13px; color: var(--muted); margin-bottom: 6px; }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; }
+.scroll { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; min-width: 760px; }
+th, td { text-align: right; padding: 6px 9px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+th:first-child, td:first-child, th:nth-child(2), td:nth-child(2) { text-align: left; }
+th { font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
+.msg { color: var(--warn); }
+.note { font-size: 13px; color: var(--muted); }
+svg text { fill: var(--muted); font: 11px system-ui, sans-serif; }
+svg .grid { stroke: var(--line); stroke-width: 1; }
+.controls { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; margin-bottom: 8px; font-size: 14px; }
+select { font: inherit; padding: 5px 8px; border-radius: 8px; border: 1px solid var(--line); background: var(--panel); color: var(--ink); max-width: 100%; }
+#flow { position: relative; min-width: 640px; }
+#flow svg { display: block; width: 100%; height: auto; }
+#tip { position: absolute; pointer-events: none; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 6px 9px; font-size: 12px; line-height: 1.5; white-space: nowrap; box-shadow: 0 2px 8px rgba(0,0,0,.18); }
+#log { font: 12px ui-monospace, Consolas, monospace; white-space: pre-wrap; color: var(--muted); max-height: 160px; overflow: auto; margin: 0; }
+body.settings main > :not(#settings-card):not(#error) { display: none !important; }
+body.settings .filter, body.settings #status { display: none !important; }
+nav { display: flex; background: var(--panel); border-bottom: 1px solid var(--line); }
+nav[hidden] { display: none; }
+nav button { flex: 1; border: 0; border-radius: 0; border-bottom: 3px solid transparent; background: none; color: var(--muted); padding: 11px; }
+nav button.on { color: var(--ink); font-weight: 600; border-bottom-color: var(--accent); }
+.setting { display: grid; grid-template-columns: 1fr auto auto; gap: 6px 8px; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.setting .what { grid-column: 1 / -1; }
+.setting .what b { display: block; font-weight: 600; }
+.setting input { font: inherit; width: 100%; min-width: 0; padding: 7px 10px; border-radius: 8px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); }
+/* The weight of the Bluetooth scale (app only), large, at the top in the middle, while the scale is connected */
+#weight { text-align: center; padding: 10px 12px 8px; background: var(--panel); border-bottom: 1px solid var(--line); line-height: 1; }
+#weight .value { font-size: 72px; font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: -1px; }
+#weight .unit { font-size: 30px; font-weight: 600; color: var(--muted); margin-left: 6px; }
+#weight .where { font-size: 13px; color: var(--muted); margin-top: 6px; }
+#weight .where.sending { color: var(--accent); }
+#tare { margin-top: 10px; min-width: 140px; padding-top: 10px; padding-bottom: 10px; }
+@media (max-width: 600px) {
+  header { padding: 10px 12px; }
+  header .spacer { flex-basis: 100%; height: 0; }
+  main { padding: 10px 8px 24px; gap: 10px; }
+  .card { padding: 12px; }
+  .cards { grid-template-columns: repeat(2, 1fr); gap: 8px; }
+  .v { font-size: 19px; }
+}
+</style>
+</head>
+<body>
+<div id="weight" hidden><span class="value" id="weight-value">0.0</span><span class="unit">g</span><div class="where" id="weight-where"></div><button id="tare">Tare</button></div>
+<header>
+  <h1>Journal of the extractions</h1>
+  <span class="status" id="status">not read yet</span>
+  <span class="spacer"></span>
+  <label class="filter" title="Hide the extractions stopped by the button, by the lack of water or by the maximum time"><input type="checkbox" id="only-target" checked> only target reached</label>
+  <span class="status" id="scale" hidden title="The Bluetooth scale: its weights go to the machine, which stops the extraction on them">scale: -</span>
+  <button id="connect" class="primary" hidden>Connect</button>
+  <button id="read" class="primary">Read the journal</button>
+  <button id="choose" title="Choose the port of the machine (asked once, then remembered)">Choose the port</button>
+</header>
+<nav id="tabs" hidden><button data-tab="journal" class="on">Journal</button><button data-tab="settings">Settings</button></nav>
+<main>
+  <div class="card msg" id="nosupport" hidden>This browser cannot read a serial port. Open this page in <b>Chrome</b> or <b>Edge</b>.</div>
+  <div class="card msg" id="error" hidden></div>
+  <section class="card" id="settings-card" hidden>
+    <h2>Settings of the machine</h2>
+    <p class="note" id="settings-status">not read yet</p>
+    <p id="settings-profile-row" hidden><label>Profile <select id="settings-profile"></select></label></p>
+    <div id="settings-list"></div>
+    <p><button id="settings-read">Read again</button></p>
+  </section>
+  <section class="cards" id="summary"></section>
+  <section class="card" id="chart-flow" hidden>
+    <h2>Flow during an extraction</h2>
+    <div class="controls">
+      <label>Extraction <select id="curve-pick"></select></label>
+      <label><input type="checkbox" id="curve-smooth" checked> smooth over 1.5 s</label>
+    </div>
+    <div class="legend"><span><i style="background:var(--flowin)"></i>flow In (ml/s)</span><span><i style="background:var(--out)"></i>flow Out (ml/s)</span><span><i style="background:var(--cup)"></i>flow to the cup, In − Out (ml/s)</span><span id="pump-key" hidden><i style="background:var(--pump)"></i>pump (%)</span><span id="pressure-key" hidden><i style="background:var(--pressure)"></i>pressure (bar, right scale)</span><span><i id="low-key" style="background:var(--out);height:3px;vertical-align:middle"></i><span id="low-name">volume Out (ml, lower chart)</span></span></div>
+    <div class="scroll"><div id="flow"></div></div>
+    <p class="note" id="curve-note"></p>
+  </section>
+  <section class="card" id="chart-water" hidden>
+    <h2>Where the water went</h2>
+    <div class="legend"><span><i style="background:var(--cup)"></i>in the cup</span><span><i style="background:var(--loss)"></i>loss (CAL)</span><span><i style="background:var(--out)"></i>back by the OPV (Out)</span><span>black tick: the target</span></div>
+    <div class="scroll" id="water"></div>
+  </section>
+  <section class="card" id="chart-more" hidden>
+    <h2>Duration and temperature</h2>
+    <div class="scroll" id="more"></div>
+  </section>
+  <section class="card" id="table-card" hidden>
+    <h2>Every extraction</h2>
+    <div class="scroll"><table><thead><tr>
+      <th>#</th><th>End</th><th>Target</th><th>Pre</th><th>Wait</th><th>Duration</th><th>In</th><th>Out</th><th>Net</th><th>Loss</th><th>Cup</th><th>CAL</th><th>Delay</th><th>Heat</th>
+    </tr></thead><tbody id="rows"></tbody></table></div>
+  </section>
+  <section class="card" id="log-card"><h2>What the machine said</h2><pre id="log">nothing yet</pre></section>
+  <p class="note">The port is closed after each answer. If it cannot be opened, close the serial monitors first.</p>
+</main>
+
+<script>
+"use strict";
+const $ = (id) => document.getElementById(id);
+const END_LABEL = { TARGET: "target reached", USER: "stopped (button)", NO_WATER: "no water", MAX_TIME: "maximum time", TIMER: "timer", DIMMER: "dimmer not answering", OVERPRESSURE: "overpressure (11 bar)" };
+const END_SHORT = { TARGET: "target", USER: "button", NO_WATER: "no water", MAX_TIME: "max time", TIMER: "timer", DIMMER: "dimmer", OVERPRESSURE: "overpressure" };
+const PHASE_LABEL = { PRE: "pre-infusion", WAIT: "wait", RUN: "extraction", WARM: "cup warm up", FLUSH: "flush", MANUAL: "MANUAL", IDLE: "nothing running" };
+// A profile other than the AUTO one ends the line with "| profile Gagne_1/3" (its short name, spaces as _)
+const LINE = /#(\d+)\s+(\w+)\s+ended in (\w+)\s+tgt (\d+) pre (\d+) wait (\d+)\s*\|\s*(\d+) s\s*\|\s*in ([\d.]+) out ([\d.]+) net (-?[\d.]+) loss ([\d.]+) cup (\d+)(?: cal (\d+))?\s*\|\s*delay ([\d.]+)\s*\|\s*(\d+) -> (\d+) C(?:\s*\|\s*profile ([\w/]+))?/;
+
+// ---- the text of the machine -> the extractions (the last one first, as sent)
+function parse(text) {
+  const entries = [];
+  for (const raw of text.split(/\r?\n/)) {
+    const m = LINE.exec(raw);
+    if (!m) continue;
+    entries.push({ n: +m[1], reason: m[2], phase: m[3], target: +m[4], pre: +m[5], wait: +m[6], dur: +m[7], inn: +m[8], out: +m[9], net: +m[10],
+                   loss: +m[11], cup: +m[12], cal: m[13] ? +m[13] : 0, delay: +m[14], t0: +m[15], t1: +m[16],
+                   profile: m[17] ? m[17].replace(/_/g, " ") : "" });
+  }
+  return entries;
+}
+
+// "CURVE #12 500 ms 84 | in 0,5,14,... | out 0,0,1,..." : the water through In and Out during each sample, in tenths of ml
+// A weighed extraction adds "| weight 0,3,-1...": the change of the weight in the cup during each sample, in tenths of g (the first
+// samples only in a long one)
+// With the pressure transducer (2026-12-06) "| pressure 0,12,85..." comes before the weight: the pressure at the end of each sample, in
+// tenths of bar (the first samples only in a long one)
+// Since 2026-12-08 "| pump 100,100,42..." ends the line: the level of the pump at the end of each sample, in %
+const CURVE = /^CURVE #(\d+) (\d+) ms (\d+) \| in ([\d,]*) \| out ([\d,]*)(?: \| pressure ([\d,]*))?(?: \| weight ([-\d,]*))?(?: \| pump ([\d,]*))?\s*$/;
+function parseCurves(text) {
+  const curves = {};
+  for (const raw of text.split(/\r?\n/)) {
+    const m = CURVE.exec(raw);
+    if (!m) continue;
+    const list = (t) => (t ? t.split(",").map(Number) : []);
+    const inn = list(m[4]), out = list(m[5]);
+    if (inn.length !== +m[3] || out.length !== +m[3]) continue;   // damaged line
+    curves[+m[1]] = { n: +m[1], ms: +m[2], inn, out, pressure: m[6] ? list(m[6]).map((v) => v / 10) : null, weight: m[7] ? list(m[7]) : null, pump: m[8] ? list(m[8]) : null };
+  }
+  return curves;
+}
+
+// ---- drawing
+const f1 = (v) => v.toFixed(1);
+function niceMax(v) { const steps = [10, 20, 25, 50, 100, 150, 200, 250, 300, 500]; return steps.find((s) => s >= v) || Math.ceil(v / 100) * 100; }
+
+function waterChart(entries) {
+  const list = entries;                                        // the most recent on the left (as sent)
+  const colW = 44, left = 38, top = 10, plotH = 200, h = top + plotH + 44;
+  const w = left + list.length * colW + 10;
+  const totals = list.map((e) => e.cup + Math.max(0, e.net - e.cup) + e.out);
+  const max = niceMax(Math.max(10, ...totals, ...list.map((e) => e.target)) * 1.05);
+  const y = (v) => top + plotH - (v / max) * plotH;
+  let s = `<svg role="img" aria-label="Water of each extraction" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">`;
+  for (let i = 0; i <= 4; i++) {
+    const v = (max / 4) * i;
+    s += `<line class="grid" x1="${left}" x2="${w - 6}" y1="${y(v)}" y2="${y(v)}"/><text x="${left - 6}" y="${y(v) + 4}" text-anchor="end">${Math.round(v)}</text>`;
+  }
+  list.forEach((e, i) => {
+    const x = left + i * colW + 8, bw = colW - 16;
+    const cup = e.cup, loss = Math.max(0, e.net - e.cup), out = e.out;
+    let base = 0;
+    for (const [v, color, name] of [[cup, "var(--cup)", "cup"], [loss, "var(--loss)", "loss"], [out, "var(--out)", "out"]]) {
+      if (v > 0) s += `<rect x="${x}" y="${y(base + v)}" width="${bw}" height="${(v / max) * plotH}" rx="2" fill="${color}"><title>#${e.n}: ${name} ${f1(v)} ml</title></rect>`;
+      base += v;
+    }
+    s += `<line x1="${x - 3}" x2="${x + bw + 3}" y1="${y(e.target)}" y2="${y(e.target)}" stroke="var(--ink)" stroke-width="2"><title>#${e.n}: target ${e.target} ml</title></line>`;
+    s += `<text x="${x + bw / 2}" y="${top + plotH + 14}" text-anchor="middle">#${e.n}</text>`;
+    s += `<text x="${x + bw / 2}" y="${top + plotH + 27}" text-anchor="middle">${END_SHORT[e.reason] || e.reason}</text>`;
+    s += `<text x="${x + bw / 2}" y="${top + plotH + 40}" text-anchor="middle">${(e.phase || "").toLowerCase()}</text>`;
+  });
+  return s + "</svg>";
+}
+
+function moreChart(entries) {
+  const list = entries;
+  const colW = 44, left = 38, w = left + list.length * colW + 10;
+  const durTop = 8, durH = 70, tempTop = durTop + durH + 46, tempH = 70, h = tempTop + tempH + 26;
+  const maxDur = Math.max(10, ...list.map((e) => e.dur)), temps = list.flatMap((e) => [e.t0, e.t1]);
+  const tMin = Math.floor(Math.min(...temps) / 10) * 10, tMax = Math.max(tMin + 10, Math.ceil(Math.max(...temps) / 10) * 10);
+  const yd = (v) => durTop + durH - (v / maxDur) * durH, yt = (v) => tempTop + tempH - ((v - tMin) / (tMax - tMin)) * tempH;
+  let s = `<svg role="img" aria-label="Duration and temperatures" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">`;
+  s += `<text x="${left - 6}" y="${durTop + 4}" text-anchor="end">${maxDur}s</text><text x="${left - 6}" y="${durTop + durH + 4}" text-anchor="end">0</text>`;
+  s += `<line class="grid" x1="${left}" x2="${w - 6}" y1="${durTop + durH}" y2="${durTop + durH}"/>`;
+  s += `<text x="${left - 6}" y="${tempTop + 4}" text-anchor="end">${tMax}</text><text x="${left - 6}" y="${tempTop + tempH + 4}" text-anchor="end">${tMin}</text>`;
+  s += `<line class="grid" x1="${left}" x2="${w - 6}" y1="${tempTop + tempH}" y2="${tempTop + tempH}"/>`;
+  s += `<text x="${left}" y="${durTop + durH + 16}">duration (s)</text><text x="${left}" y="${tempTop - 8}">temperature at the start (open) and at the end (filled), °C</text>`;
+  list.forEach((e, i) => {
+    const x = left + i * colW + colW / 2;
+    s += `<rect x="${x - 10}" y="${yd(e.dur)}" width="20" height="${(e.dur / maxDur) * durH}" rx="2" fill="var(--accent)"><title>#${e.n}: ${e.dur} s</title></rect>`;
+    s += `<line x1="${x}" x2="${x}" y1="${yt(e.t0)}" y2="${yt(e.t1)}" stroke="var(--muted)" stroke-width="1.5"/>`;
+    s += `<circle cx="${x}" cy="${yt(e.t0)}" r="4" fill="var(--panel)" stroke="var(--ink)" stroke-width="1.5"><title>#${e.n}: ${e.t0} °C at the start</title></circle>`;
+    s += `<circle cx="${x}" cy="${yt(e.t1)}" r="4" fill="var(--ink)"><title>#${e.n}: ${e.t1} °C at the end</title></circle>`;
+    s += `<text x="${x}" y="${tempTop + tempH + 16}" text-anchor="middle">#${e.n}</text>`;
+  });
+  return s + "</svg>";
+}
+
+// ---- the flow curves: flow In and Out (ml/s) above, the volume that came out (ml) below, on the same time axis
+const STEPS = [1, 2, 3, 4, 5, 6, 8, 10, 12, 15, 20, 25, 30, 40, 50, 60, 80, 100, 120, 150, 200, 250, 300];
+function niceStep(v) { return STEPS.find((s) => s >= v) || Math.ceil(v / 100) * 100; }
+
+// the series of a curve: times (s), flows (ml/s) In and Out, and the volume Out (ml); smooth = mean of 3 samples
+function curveSeries(c, smooth) {
+  const dt = c.ms / 1000, n = c.inn.length;
+  const flow = (a) => a.map((v) => v / 10 / dt);
+  let fin = flow(c.inn), fout = flow(c.out);
+  if (smooth) {
+    const mean = (a) => a.map((_, i) => { const lo = Math.max(0, i - 1), hi = Math.min(a.length - 1, i + 1); let s = 0; for (let k = lo; k <= hi; k++) s += a[k]; return s / (hi - lo + 1); });
+    fin = mean(fin); fout = mean(fout);
+  }
+  // what goes towards the cup: what the pump sends less what comes back by the OPV (it also fills the puck at the start)
+  const fcup = fin.map((v, i) => Math.max(0, v - fout[i]));
+  const t = [], vin = [], vout = [];
+  let sIn = 0, sOut = 0;
+  for (let i = 0; i < n; i++) { t.push((i + 1) * dt); sIn += c.inn[i] / 10; sOut += c.out[i] / 10; vin.push(sIn); vout.push(sOut); }
+  let weight = null, sum = 0;   // the weight in the cup (g), for a weighed extraction
+  if (c.weight) weight = c.weight.map((v) => (sum += v) / 10);
+  return { dt, n, t, fin, fout, fcup, vin, vout, weight, pressure: c.pressure, pump: c.pump };
+}
+
+function flowChart(c, entry, smooth) {
+  const d = curveSeries(c, smooth);
+  const W = 900, left = 50, right = d.pressure ? 44 : 16, plotW = W - left - right;
+  const topA = 12, hA = 190, topP = topA + hA + 26, hP = d.pump ? 60 : 0;   // the pump has its own small chart in the middle
+  const topB = d.pump ? topP + hP + 30 : topA + hA + 34, hB = 130, H = topB + hB + 34;
+  const tMax = Math.max(5, d.t[d.n - 1] || 5);
+  const tStep = tMax > 60 ? 10 : 5, tEnd = Math.ceil(tMax / tStep) * tStep;
+  // the lower chart: the weight in the cup when the scale weighed it, else the volume Out
+  const low = d.weight || d.vout, lowColor = d.weight ? "var(--cup)" : "var(--out)";
+  const fMax = niceStep(Math.max(1, ...d.fin, ...d.fout) * 1.1), vMax = niceStep(Math.max(1, ...low) * 1.1);
+  const vMin = Math.min(...low, 0) < -1 ? -niceStep(-Math.min(...low)) : 0;
+  const x = (t) => left + (t / tEnd) * plotW;
+  const yA = (v) => topA + hA - (v / fMax) * hA, yB = (v) => topB + hB - ((v - vMin) / (vMax - vMin)) * hB;
+  let s = `<svg role="img" aria-label="Flow In and Out, and weight or volume Out, during the extraction" viewBox="0 0 ${W} ${H}">`;
+  for (let t = 0; t <= tEnd; t += tStep) s += `<line class="grid" x1="${x(t)}" x2="${x(t)}" y1="${topA}" y2="${topB + hB}"/><text x="${x(t)}" y="${topB + hB + 16}" text-anchor="middle">${t}</text>`;
+  s += `<text x="${left + plotW}" y="${topB + hB + 30}" text-anchor="end">time since the push (s)</text>`;
+  for (let i = 0; i <= 4; i++) {
+    const v = (fMax / 4) * i, w = vMin + ((vMax - vMin) / 4) * i;
+    s += `<line class="grid" x1="${left}" x2="${W - right}" y1="${yA(v)}" y2="${yA(v)}"/><text x="${left - 6}" y="${yA(v) + 4}" text-anchor="end">${+v.toFixed(1)}</text>`;
+    s += `<line class="grid" x1="${left}" x2="${W - right}" y1="${yB(w)}" y2="${yB(w)}"/><text x="${left - 6}" y="${yB(w) + 4}" text-anchor="end">${Math.round(w)}</text>`;
+  }
+  s += `<text x="${left}" y="${topA - 2}" >ml/s</text><text x="${left}" y="${topB - 6}">${d.weight ? "g (weight in the cup)" : "ml (volume Out)"}</text>`;
+  const line = (xs, ys, color, width) => `<polyline fill="none" stroke="${color}" stroke-width="${width}" stroke-linejoin="round" stroke-linecap="round" points="${xs.map((v, i) => `${x(v).toFixed(1)},${ys[i].toFixed(1)}`).join(" ")}"/>`;
+  const t0 = [0, ...d.t];
+  s += line(t0, [0, ...d.fin].map(yA), "var(--flowin)", 2);
+  s += line(t0, [0, ...d.fout].map(yA), "var(--out)", 2);
+  s += line(t0, [0, ...d.fcup].map(yA), "var(--cup)", 2);
+  if (d.pump) {
+    const yL = (v) => topP + hP - (Math.min(v, 100) / 100) * hP;
+    for (const v of [0, 50, 100]) s += `<line class="grid" x1="${left}" x2="${W - right}" y1="${yL(v)}" y2="${yL(v)}"/><text x="${left - 6}" y="${yL(v) + 4}" text-anchor="end">${v}</text>`;
+    s += `<text x="${left}" y="${topP - 6}">% (pump)</text>`;
+    // steps: a level holds for its whole sample
+    const xs = [], ys = [];
+    d.pump.forEach((v, i) => { xs.push(i * d.dt, d.t[i]); ys.push(yL(v), yL(v)); });
+    s += line(xs, ys, "var(--pump)", 2);
+  }
+  if (d.pressure && d.pressure.length) {   // the pressure on the upper chart, its own scale on the right (0 to 12 bar)
+    const yP = (v) => topA + hA - (Math.min(v, 12) / 12) * hA;
+    for (let v = 0; v < 12; v += 3) s += `<text x="${W - right + 6}" y="${yP(v) + 4}" fill="var(--pressure)">${v}</text>`;
+    s += `<text x="${W - right + 6}" y="${topA - 2}" fill="var(--pressure)">bar</text>`;
+    s += line(d.t.slice(0, d.pressure.length), d.pressure.map(yP), "var(--pressure)", 2);
+  }
+  s += line(t0.slice(0, low.length + 1), [0, ...low].map(yB), lowColor, 2.5);
+  if (entry && entry.dur > 0 && entry.dur <= tEnd) {
+    s += `<line x1="${x(entry.dur)}" x2="${x(entry.dur)}" y1="${topA}" y2="${topB + hB}" stroke="var(--ink)" stroke-dasharray="4 4" stroke-width="1.2"/>`;
+    const late = x(entry.dur) > left + plotW * 0.7;   // the label goes to the left of the line near the right edge
+    s += `<text x="${x(entry.dur) + (late ? -4 : 4)}" y="${topA + 10}" text-anchor="${late ? "end" : "start"}">end of the extraction (${entry.dur} s)</text>`;
+  }
+  s += `<line id="cursor" y1="${topA}" y2="${topB + hB}" stroke="var(--muted)" stroke-width="1" visibility="hidden"/>`;
+  return { svg: s + "</svg>", d, geometry: { W, left, plotW, tEnd } };
+}
+
+let curves = {}, entriesNow = [], chartState = null;
+function pickLabel(e, n) { return e ? `#${n}: ${e.profile ? e.profile + ", " : ""}${END_SHORT[e.reason] || e.reason}, ${e.dur} s, cup ${e.cup} ${curves[n] && curves[n].weight ? "g" : "ml"}` : `#${n}`; }
+
+function showCurve() {
+  const pick = $("curve-pick"), n = +pick.value, c = curves[n];
+  if (!c) return;
+  const entry = entriesNow.find((e) => e.n === n);
+  const out = flowChart(c, entry, $("curve-smooth").checked);
+  $("flow").innerHTML = out.svg + '<div id="tip" hidden></div>';
+  $("low-key").style.background = out.d.weight ? "var(--cup)" : "var(--out)";
+  $("pressure-key").hidden = !out.d.pressure;
+  $("pump-key").hidden = !out.d.pump;
+  $("low-name").textContent = out.d.weight ? "weight in the cup (g, lower chart)" : "volume Out (ml, lower chart)";
+  chartState = out;
+  const d = out.d, sumIn = d.vin[d.n - 1] || 0, sumOut = d.vout[d.n - 1] || 0;
+  const peak = Math.max(0, ...d.fin);
+  const weighed = d.weight && d.weight.length ? `, ${f1(d.weight[d.weight.length - 1])} g in the cup` : "";
+  $("curve-note").textContent = `From the curve: ${f1(sumIn)} ml in, ${f1(sumOut)} ml out${weighed}, in flow up to ${peak.toFixed(1)} ml/s, ${d.n} samples of ${c.ms} ms.` +
+    (entry ? ` The journal says ${f1(entry.inn)} ml in and ${f1(entry.out)} ml out (the curve goes on a little after the end).` : "");
+}
+
+function curveHover(ev) {
+  if (!chartState) return;
+  const svg = $("flow").querySelector("svg"), tip = $("tip"), cursor = $("cursor");
+  const box = svg.getBoundingClientRect(), { W, left, plotW, tEnd } = chartState.geometry, d = chartState.d;
+  const px = ((ev.clientX - box.left) / box.width) * W;
+  const t = ((px - left) / plotW) * tEnd;
+  if (t < 0 || t > tEnd + d.dt) { tip.hidden = true; cursor.setAttribute("visibility", "hidden"); return; }
+  let i = Math.round(t / d.dt) - 1;
+  i = Math.max(0, Math.min(d.n - 1, i));
+  const cx = left + (d.t[i] / tEnd) * plotW;
+  cursor.setAttribute("x1", cx); cursor.setAttribute("x2", cx); cursor.setAttribute("visibility", "visible");
+  tip.hidden = false;
+  tip.innerHTML = `<b>${d.t[i].toFixed(1)} s</b><br>flow In ${d.fin[i].toFixed(1)} ml/s<br>flow Out ${d.fout[i].toFixed(1)} ml/s<br>to the cup ${d.fcup[i].toFixed(1)} ml/s<br>` +
+    (!d.weight ? `volume Out ${d.vout[i].toFixed(1)} ml` : i < d.weight.length ? `weight ${d.weight[i].toFixed(1)} g` : "") +
+    (d.pressure && i < d.pressure.length ? `<br>pressure ${d.pressure[i].toFixed(1)} bar` : "") +
+    (d.pump && i < d.pump.length ? `<br>pump ${d.pump[i]} %` : "");
+  const host = $("flow").getBoundingClientRect();
+  const wantLeft = (cx / W) * box.width + 12;
+  tip.style.left = Math.min(wantLeft, host.width - tip.offsetWidth - 4) + "px";
+  tip.style.top = "8px";
+}
+$("flow").addEventListener("mousemove", curveHover);
+$("flow").addEventListener("mouseleave", () => { const tip = $("tip"), cursor = $("cursor"); if (tip) tip.hidden = true; if (cursor) cursor.setAttribute("visibility", "hidden"); });
+$("curve-pick").addEventListener("change", showCurve);
+$("curve-smooth").addEventListener("change", showCurve);
+
+function showCurves(entries, found) {
+  entriesNow = entries; curves = found;
+  const numbers = Object.keys(found).map(Number).sort((a, b) => b - a);   // the last one first, as the entries (the numbers wrap at 256: the order is the one of the text)
+  const order = entries.map((e) => e.n).filter((n) => found[n]);
+  const list = order.length ? order : numbers;
+  $("chart-flow").hidden = list.length === 0;
+  if (!list.length) return;
+  $("curve-pick").innerHTML = list.map((n) => `<option value="${n}">${pickLabel(entries.find((e) => e.n === n), n)}</option>`).join("");
+  showCurve();
+}
+
+// entries: what the charts and the table show; all: every extraction read (the cards of the summary count them all)
+function show(entries, all = entries) {
+  const have = entries.length > 0;
+  for (const id of ["chart-water", "chart-more", "table-card"]) $(id).hidden = !have;
+  const full = all.filter((e) => e.reason === "TARGET");
+  const last = all[0];
+  const cards = [["Extractions", String(all.length)]];
+  if (all.length) {
+    cards.push(["Last one", `${last.cup} ml, ${last.dur} s`]);
+    cards.push(["Target reached", `${full.length} of ${all.length}`]);
+    cards.push(["Loss (CAL)", `${f1(last.loss)} ml`]);
+  }
+  $("summary").innerHTML = cards.map(([k, v]) => `<div class="card"><div class="k">${k}</div><div class="v">${v}</div></div>`).join("");
+  if (!have) return;
+  $("water").innerHTML = waterChart(entries);
+  $("more").innerHTML = moreChart(entries);
+  $("rows").innerHTML = entries.map((e) => `<tr><td>#${e.n}</td><td>${e.profile ? e.profile + ": " : ""}${END_LABEL[e.reason] || e.reason}, ${PHASE_LABEL[e.phase] || e.phase}</td><td>${e.target}</td><td>${e.pre === 0 ? "Off" : (e.pre === 51 ? "Auto" : e.pre)}</td><td>${e.wait}</td>` +
+    `<td>${e.dur} s</td><td>${f1(e.inn)}</td><td>${f1(e.out)}</td><td>${f1(e.net)}</td><td>${f1(e.loss)}</td><td><b>${e.cup}</b></td><td>${e.cal || ""}</td><td>${e.delay.toFixed(2)}</td><td>${e.t0} → ${e.t1} °C</td></tr>`).join("");
+}
+
+// The journal read last, and the filter: only the extractions that reached their target (checked unless unchecked before: remembered by the browser)
+let allEntries = [], allCurves = {};
+const ONLY_TARGET_KEY = "journal-only-target";
+try { $("only-target").checked = localStorage.getItem(ONLY_TARGET_KEY) !== "0"; } catch (e) { /* no storage: not remembered */ }
+function render() {
+  const list = $("only-target").checked ? allEntries.filter((e) => e.reason === "TARGET") : allEntries;
+  show(list, allEntries);
+  showCurves(list, allCurves);
+}
+$("only-target").addEventListener("change", () => {
+  try { localStorage.setItem(ONLY_TARGET_KEY, $("only-target").checked ? "1" : "0"); } catch (e) { /* not remembered */ }
+  render();
+});
+
+function setStatus(text) { $("status").textContent = text; }
+function showError(text) { $("error").hidden = !text; $("error").textContent = text || ""; }
+
+// What the machine answered to j, whichever way it was read; "when" is the time it was read
+function useAnswer(text, when) {
+  $("log").textContent = text.replace(/\r/g, "") || "(no answer)";
+  if (!/\bEND\b/.test(text)) {
+    setStatus("no answer");
+    showError("The machine did not answer. Is it the machine on this port (not the programmer or another board), and does it run the version with the serial console?");
+    return;
+  }
+  const entries = parse(text), found = parseCurves(text);
+  allEntries = entries; allCurves = found;
+  render();
+  setStatus(`read at ${when.toLocaleTimeString()}: ${entries.length} extraction${entries.length === 1 ? "" : "s"}, ${Object.keys(found).length} with a flow curve`);
+}
+
+// ---- the Android app: it reads the serial line itself and calls these
+const APP = window.AndroidSerial || null;
+let connected = false;
+function journalBusy() { showError(""); setStatus("reading..."); $("read").disabled = true; }
+function journalReceived(text, time) { $("read").disabled = !connected; showError(""); useAnswer(text, new Date(time)); }
+function journalFailed(message) { $("read").disabled = !connected; setStatus("cannot read"); showError(message); }
+
+// The line was opened or closed (the Connect button, the machine unplugged). Once connected, the open tab is read.
+function linkChanged(isConnected, message) {
+  connected = isConnected;
+  const button = $("connect");
+  button.disabled = false;
+  button.textContent = connected ? "Disconnect" : "Connect";
+  button.classList.toggle("primary", !connected);
+  $("read").disabled = !connected;
+  settingsBusy(false);
+  if (message) showError(message); else if (connected) showError("");
+  if (!connected) { settingsStatus(message || "not connected: push Connect"); return; }
+  if (document.body.classList.contains("settings")) readSettings();
+  else APP.read();
+}
+
+// The Bluetooth scale (app only): its state ("searching", "connecting", "connected"...) and the last weight, null without one.
+// sending: the weights go to the machine (it is connected too)
+// Connected, the weight is shown large at the top (from its first weight on); otherwise only the state, small, in the header.
+function scaleChanged(state, grams, sending) {
+  const el = $("scale");
+  el.hidden = false;
+  el.textContent = "scale: " + state;
+  const big = $("weight");
+  if (state !== "connected") { big.hidden = true; return; }
+  if (grams === null) return;   // connected, no weight yet: nothing to show
+  big.hidden = false;
+  $("weight-value").textContent = grams.toFixed(1);
+  const where = $("weight-where");
+  where.textContent = sending ? "Connected to Ascaso" : "the machine is not connected";
+  where.classList.toggle("sending", sending);
+}
+
+// ---- the settings of the machine (app only): "SET <name> <value> <min> <max> <default> <lowest>" lines
+const SETTING_TEXT = {
+  temp: ["Brewing temperature", "°C"],
+  time: ["Duration", "s"],
+  volume: ["Volume in the cup", "ml"],
+  preml: ["Pre-infusion volume", "ml", "0 = Off (no pre-infusion), 51 = Auto (until the puck resists)"],
+  prewait: ["Wait after the pre-infusion", "s", "0 = no wait"],
+  prepump: ["Pump level in the pre-infusion", "%", "0 = the level of the profile. A low level may not pump: no water error"],
+  pretimeout: ["Pre-infusion timeout", "s", "In ml: the extraction goes on. Auto: it stops if the puck did not resist"],
+  flowlimit: ["Flow limit of the extraction", "ml/s", "0 = no limit"],
+  flush: ["Flush", "s"],
+  warm: ["Cup warming water", "ml"],
+  steamtemp: ["Steaming temperature", "°C"],
+  offset: ["Temperature offset", "°C", "How much the probe reads above the water at the grouphead"],
+  loss: ["Loss", "ml", "Water that does not end in the cup, also corrected by CAL"],
+  standby: ["Standby after", "min", "0 = never"],
+  steamtimeout: ["Steaming mode left after", "min", "0 = never"],
+  flowgain: ["Learning speed of the stop with the flow meters", "", "Share of each error corrected at the next extraction; 0 = no more learning"],
+  scalegain: ["Learning speed of the stop with the scale", "", "Share of each error corrected at the next extraction; 0 = no more learning"],
+  flowstop: ["Stop delay, flow meters", "s", "Of this profile. Learned by the machine after each extraction. The pump stops this long (at the flow of that moment) before the target"],
+  scalestop: ["Stop delay, scale", "s", "Learned by the machine after each weighed extraction. The pump stops this long (at the flow of that moment) before the target"]
+};
+const SETTING = /^SET (\w+) ([\d.]+) ([\d.]+) ([\d.]+) ([\d.]+) ([\d.]+)\s*$/;
+function parseSettings(text) {
+  const list = [];
+  let machine = false;   // after the line MACHINE: common to all the profiles
+  for (const raw of text.split(/\r?\n/)) {
+    if (/^MACHINE\s*$/.test(raw)) machine = true;
+    const m = SETTING.exec(raw);
+    if (m) list.push({ name: m[1], value: m[2], min: m[3], max: m[4], def: m[5], lowest: m[6], machine });
+  }
+  return list;
+}
+
+// "PROFILE <slot> <chosen> <name>" and "EDIT <slot>": the profiles of the machine and the one listed
+let editSlot = null;   // the profile the page shows (null: the one chosen on the machine)
+function showProfiles(text) {
+  const profiles = [...text.matchAll(/^PROFILE (\d) ([01]) (.*?)\s*$/gm)], edit = /^EDIT (\d)/m.exec(text);
+  $("settings-profile-row").hidden = !profiles.length;
+  if (!profiles.length || !edit) return;
+  editSlot = edit[1];
+  $("settings-profile").innerHTML = profiles.map((p) =>
+    `<option value="${p[1]}"${p[1] === editSlot ? " selected" : ""}>${p[3]}${p[2] === "1" ? " (on the machine)" : ""}</option>`).join("");
+}
+
+function settingsStatus(text, warn) { const p = $("settings-status"); p.textContent = text; p.className = warn ? "msg" : "note"; }
+function settingsBusy(busy) { for (const b of $("settings-card").querySelectorAll("button")) b.disabled = !connected || busy || b.dataset.same === "1"; }
+
+function showSettings(list) {
+  let headed = false;
+  $("settings-list").innerHTML = list.map((s) => {
+    const head = s.machine && !headed ? "<h2>Common to all profiles</h2>" : "";
+    if (s.machine) headed = true;
+    const [label, unit, help] = SETTING_TEXT[s.name] || [s.name, ""];
+    const range = +s.lowest ? `0 or ${s.lowest} to ${s.max}` : `${s.min} to ${s.max}`;
+    return `${head}<div class="setting" data-name="${s.name}" data-value="${s.value}" data-machine="${s.machine ? 1 : 0}">
+      <div class="what"><b>${label}${unit ? ` (${unit})` : ""}</b><span class="note">${help ? help + ". " : ""}${range}, default ${s.def}</span></div>
+      <input type="text" inputmode="decimal" value="${s.value}" aria-label="${label}">
+      <button class="def" data-def="${s.def}">Default</button><button class="primary send" data-same="1" disabled>Save</button></div>`;
+  }).join("");
+}
+
+// The Save button of a row is only there when its value differs from the one of the machine
+function rowChanged(row) {
+  const send = row.querySelector(".send"), same = row.querySelector("input").value.trim().replace(",", ".") === row.dataset.value;
+  send.dataset.same = same ? "1" : "0"; send.disabled = same || !connected;
+}
+
+function settingsReceived(text) {
+  settingsBusy(false);
+  const ok = /^OK (\w+) ([\d.]+)/m.exec(text), err = /^ERR (.*?)\s*$/m.exec(text);
+  if (ok) {
+    const row = $("settings-list").querySelector(`[data-name="${ok[1]}"]`);
+    if (row) { row.dataset.value = ok[2]; row.querySelector("input").value = ok[2]; rowChanged(row); }
+    settingsStatus(`${(SETTING_TEXT[ok[1]] || [ok[1]])[0]}: ${ok[2]} saved in the machine`);
+    if (ok[1] === "preml") readSettings();   // the wait is listed only with a pre-infusion
+  } else if (err) {
+    settingsStatus(err[1] === "busy" ? "Not changed: the machine is busy (extraction, flush, steam or cooldown)." : `Not changed: ${err[1]}.`, true);
+  } else {
+    const list = parseSettings(text);
+    if (!list.length) { settingsStatus("No answer. The machine needs a firmware with the settings command.", true); return; }
+    showProfiles(text);
+    showSettings(list);
+    settingsBusy(false);
+    settingsStatus("read from the machine");
+  }
+}
+function settingsFailed(message) { settingsBusy(false); settingsStatus(message, true); }
+
+function readSettings() {
+  if (!connected) { settingsBusy(false); settingsStatus("not connected: push Connect"); return; }
+  settingsBusy(true); settingsStatus("reading..."); (APP || browserLink).settings(editSlot === null ? "" : editSlot);
+}
+
+function showTab(name) {
+  const open = name === "settings";
+  if (document.body.classList.contains("settings") === open) return;
+  document.body.classList.toggle("settings", open);
+  $("settings-card").hidden = !open;
+  $("read").hidden = open;
+  for (const b of $("tabs").children) b.classList.toggle("on", b.dataset.tab === name);
+  if (open) readSettings();
+}
+
+// The tabs and the buttons of the settings (app and browser)
+function startSettings() {
+  $("tabs").hidden = false;
+  for (const b of $("tabs").children) b.addEventListener("click", () => showTab(b.dataset.tab));
+  settingsBusy(false);
+  $("settings-read").addEventListener("click", readSettings);
+  $("settings-profile").addEventListener("change", (ev) => { editSlot = ev.target.value; readSettings(); });
+  $("settings-list").addEventListener("input", (ev) => rowChanged(ev.target.closest(".setting")));
+  $("settings-list").addEventListener("click", (ev) => {
+    const target = ev.target.closest("button");
+    if (!target) return;
+    const row = target.closest(".setting"), input = row.querySelector("input");
+    if (target.classList.contains("def")) { input.value = target.dataset.def; rowChanged(row); return; }
+    settingsBusy(true);
+    settingsStatus("saving...");
+    const at = row.dataset.machine === "1" || editSlot === null ? "" : "@" + editSlot + " ";
+    (APP || browserLink).set(at + row.dataset.name, input.value.trim());
+  });
+}
+
+function startApp() {
+  startSettings();
+  $("connect").hidden = false;
+  $("connect").addEventListener("click", () => {
+    $("connect").disabled = true;
+    if (connected) { APP.disconnect(); return; }
+    showError("");
+    APP.connect();
+  });
+  $("read").classList.remove("primary");
+  $("read").disabled = true;
+}
+
+// ---- the serial line
+const HAS_SERIAL = "serial" in navigator;
+let port = null;
+
+// Sends one command line and returns the answer, up to the line that "last" matches
+async function exchange(p, command, last) {
+  await p.open({ baudRate: 115200 });
+  let reader = null, writer = null, text = "";
+  try {
+    try { await p.setSignals({ dataTerminalReady: true, requestToSend: false }); } catch (e) { /* not needed everywhere */ }
+    await new Promise((r) => setTimeout(r, 300));
+    writer = p.writable.getWriter();
+    await writer.write(new TextEncoder().encode(command + "\n"));
+    writer.releaseLock(); writer = null;
+    reader = p.readable.getReader();
+    const decoder = new TextDecoder();
+    const stop = Date.now() + 20000;
+    while (Date.now() < stop && !last.test(text)) {
+      const timer = new Promise((r) => setTimeout(() => r({ timeout: true }), 1500));
+      const got = await Promise.race([reader.read(), timer]);
+      if (got.timeout) { if (text) break; else continue; }
+      if (got.done) break;
+      text += decoder.decode(got.value, { stream: true });
+    }
+  } finally {
+    try { if (reader) { await reader.cancel(); reader.releaseLock(); } } catch (e) { /* closing anyway */ }
+    try { if (writer) writer.releaseLock(); } catch (e) { /* closing anyway */ }
+    try { await p.close(); } catch (e) { /* closed */ }
+  }
+  return text;
+}
+
+// A port has one user: the commands of the page wait for each other
+let queue = Promise.resolve();
+function ask(command, last) {
+  const answer = queue.then(() => exchange(port, command, last));
+  queue = answer.catch(() => {});
+  return answer;
+}
+const portError = (e) => "Cannot open the port: " + e.message + ". Close the other programs that use it (serial monitor of PlatformIO or the Arduino IDE), then try again.";
+
+// What the app does for the settings, done with the Web Serial of the browser
+const browserLink = {
+  async send(command, last) {
+    if (!port) { settingsFailed("No port yet: use Choose the port."); return; }
+    try { settingsReceived(await ask(command, last)); } catch (e) { settingsFailed(portError(e)); }
+  },
+  settings(slot) { return this.send(slot === "" ? "s" : `s @${slot}`, /^END\r?$/m); },
+  set(name, value) {
+    if (!/^[0-9]{1,6}([.,][0-9])?$/.test(value)) { settingsFailed("Not a number: " + value); return; }
+    return this.send(`s ${name} ${value}`, /^(OK|ERR) .*\n/m);
+  }
+};
+
+async function run() {
+  showError("");
+  if (!port) { setStatus("choose the port first"); return; }
+  $("read").disabled = true;
+  setStatus("reading...");
+  try {
+    const text = await ask("j", /\bEND\b/);
+    useAnswer(text, new Date());
+  } catch (e) {
+    setStatus("cannot read");
+    showError(portError(e));
+  } finally {
+    $("read").disabled = false;
+  }
+}
+
+async function choose() {
+  try { port = await navigator.serial.requestPort(); } catch (e) { return false; }   // closed by the user
+  return true;
+}
+
+$("tare").addEventListener("click", () => { if (APP) APP.tare(); });
+$("read").addEventListener("click", async () => { if (APP) { APP.read(); return; } if (!port && !(await choose())) return; run(); });
+$("choose").addEventListener("click", async () => {
+  if (!(await choose())) return;
+  if (document.body.classList.contains("settings")) readSettings(); else run();
+});
+
+// ---- an example, and the self test
+const EXAMPLE = `JOURNAL
+#5 TARGET  ended in RUN  tgt 60 pre 40 wait 5 | 46 s | in 171.6 out 66.9 net 104.7 loss 45.8 cup 59 cal 45 | delay 0.39 | 90 -> 90 C
+#4 TARGET  ended in RUN  tgt 60 pre 40 wait 5 | 40 s | in 150.4 out 54.1 net 96.3 loss 37.3 cup 59 cal 42 | delay 0.39 | 90 -> 84 C
+#3 USER  ended in PRE  tgt 60 pre 5 wait 5 | 0 s | in 1.4 out 0.0 net 1.4 loss 30.0 cup 0 | delay 0.39 | 18 -> 18 C
+#2 USER  ended in RUN  tgt 60 pre 5 wait 5 | 29 s | in 78.2 out 1.0 net 77.2 loss 30.0 cup 47 | delay 0.39 | 25 -> 30 C
+#1 USER  ended in PRE  tgt 40 pre 40 wait 5 | 0 s | in 1.0 out 0.0 net 1.0 loss 30.0 cup 0 | delay 0.40 | 46 -> 49 C
+#0 USER  ended in PRE  tgt 40 pre 40 wait 5 | 2 s | in 0.0 out 0.0 net 0.0 loss 30.0 cup 0 | delay 0.40 | 47 -> 47 C
+END
+`;
+
+// A made up curve like the ones of the machine: the pre-infusion, the wait (no water in), the extraction, the water that comes after the stop
+// withPressure: a made up pressure too (tenths of bar), as the machine sends it with the transducer
+function demoCurve(n, dur, preMl, waitS, outRate, withPressure) {
+  const inn = [], out = [], pressure = [], dt = 0.5;
+  let vIn = 0, tPre = null;
+  for (let i = 1; i <= (dur + 3) / dt; i++) {
+    const t = i * dt;
+    let fIn = 0;
+    if (tPre === null) { fIn = 4.4 * (1 - Math.exp(-t / 0.8)); vIn += fIn * dt; if (vIn >= preMl) tPre = t; }
+    else if (t > tPre + waitS && t <= dur) fIn = 4.5 * (1 - Math.exp(-(t - tPre - waitS) / 0.7));
+    else if (t > dur) fIn = 0.4 * Math.exp(-(t - dur) / 0.4);
+    const sinceFill = tPre === null ? 0 : Math.max(0, t - tPre - 2);
+    let fOut = outRate * (1 - Math.exp(-sinceFill / 6));
+    if (t > dur) fOut *= Math.exp(-(t - dur) / 2);
+    fIn *= 1 + 0.06 * Math.sin(i * 1.7); fOut *= 1 + 0.12 * Math.sin(i * 2.3 + n);
+    inn.push(Math.max(0, Math.round(fIn * dt * 10))); out.push(Math.max(0, Math.round(fOut * dt * 10)));
+    const bar = tPre === null ? 1.5 * (1 - Math.exp(-t / 2)) : t <= tPre + waitS ? 1.5 * Math.exp(-(t - tPre) / 3)
+      : t <= dur ? 9 * (1 - Math.exp(-(t - tPre - waitS) / 1.5)) : 9 * Math.exp(-(t - dur) / 0.6);
+    pressure.push(Math.max(0, Math.round(bar * 10)));
+  }
+  return `CURVE #${n} 500 ms ${inn.length} | in ${inn.join(",")} | out ${out.join(",")}` + (withPressure ? ` | pressure ${pressure.join(",")}` : "") +
+    ` | pump ${inn.map((v) => (v > 0 ? 100 : 0)).join(",")}`;
+}
+const EXAMPLE_FULL = EXAMPLE.replace("END\n", demoCurve(5, 46, 40, 5, 1.6, true) + "\n" + demoCurve(4, 40, 40, 5, 1.4) + "\nEND\n");
+
+function loadExample() {
+  $("log").textContent = EXAMPLE_FULL;
+  allEntries = parse(EXAMPLE_FULL); allCurves = parseCurves(EXAMPLE_FULL);
+  render();
+  setStatus("example (not read from the machine)");
+}
+
+function selfTest() {
+  const fails = [];
+  const e = parse(EXAMPLE + "garbage line\n#9 broken\n");
+  if (e.length !== 6) fails.push("count " + e.length);
+  if (e[0].n !== 5 || e[0].cup !== 59 || e[0].cal !== 45 || Math.abs(e[0].loss - 45.8) > 1e-9) fails.push("first entry");
+  if (e[5].cal !== 0 || e[5].phase !== "PRE") fails.push("last entry");
+  const neg = parse("#7 NO_WATER  ended in WAIT  tgt 60 pre 40 wait 5 | 12 s | in 10.0 out 25.0 net -15.0 loss 0.0 cup 0 | delay 0.37 | 60 -> 65 C");
+  if (neg.length !== 1 || neg[0].net !== -15) fails.push("negative net");
+  const prof = parse("#8 TARGET  ended in RUN  tgt 36 pre 0 wait 0 | 31 s | in 70.0 out 2.0 net 68.0 loss 30.0 cup 38 | delay 0.40 | 93 -> 92 C | profile Gagne_1/3");
+  if (prof.length !== 1 || prof[0].profile !== "Gagne 1/3" || e[0].profile !== "") fails.push("profile");
+  show(e);
+  if (!$("water").innerHTML.includes("<svg") || !$("more").innerHTML.includes("<svg")) fails.push("charts");
+  if ($("rows").children.length !== 6) fails.push("table rows");
+  // the curves: found by their number, a damaged line is ignored, the chart has its lines, the empty state hides the card
+  const found = parseCurves(EXAMPLE_FULL + "CURVE #3 500 ms 4 | in 1,2,3 | out 1,2,3,4\nCURVE #2 500 ms 2 | in 10,20 | out 0,5\nCURVE nonsense\n");
+  if (Object.keys(found).length !== 3 || !found[5] || !found[4] || !found[2] || found[3]) fails.push("curves found " + Object.keys(found));
+  if (found[2].inn[1] !== 20 || found[2].out[1] !== 5 || found[2].ms !== 500) fails.push("curve values");
+  const withPressure = parseCurves("CURVE #6 500 ms 2 | in 10,20 | out 0,1 | pressure 15,92 | weight 3,-2\nCURVE #7 500 ms 2 | in 10,20 | out 0,1 | pressure 15,92\n");
+  if (!withPressure[6] || withPressure[6].pressure[1] !== 9.2 || withPressure[6].weight[1] !== -2 || !withPressure[7] || withPressure[7].weight !== null) fails.push("pressure curve");
+  if (!flowChart(withPressure[7], null, false).svg.includes("var(--pressure)")) fails.push("pressure chart");
+  const pumped = parseCurves("CURVE #8 500 ms 2 | in 10,20 | out 15,1 | pump 100,42\n");
+  if (!pumped[8] || pumped[8].pump[1] !== 42 || found[2].pump !== null) fails.push("pump curve");
+  else {
+    const series = curveSeries(pumped[8], false);
+    if (series.fcup[0] !== 0 || Math.abs(series.fcup[1] - 3.8) > 1e-9) fails.push("cup flow " + series.fcup);
+    if (!flowChart(pumped[8], null, false).svg.includes("var(--pump)")) fails.push("pump chart");
+  }
+  const flow = curveSeries(found[2], false);
+  if (Math.abs(flow.fin[0] - 2) > 1e-9 || Math.abs(flow.fin[1] - 4) > 1e-9 || Math.abs(flow.vout[1] - 0.5) > 1e-9 || flow.t[1] !== 1) fails.push("series " + JSON.stringify(flow));
+  showCurves(e, found);
+  if ($("chart-flow").hidden || !$("flow").innerHTML.includes("polyline") || $("curve-pick").children.length !== 3) fails.push("curve chart " + $("curve-pick").children.length);
+  if (!$("flow").innerHTML.includes("end of the extraction (46 s)")) fails.push("end marker");
+  const wasSmooth = $("curve-smooth").checked;
+  $("curve-smooth").checked = true; showCurve(); $("curve-smooth").checked = wasSmooth;
+  if (!$("flow").innerHTML.includes("polyline")) fails.push("smooth chart");
+  // the filter: only the extractions that reached their target in the table and the curves, the cards count them all
+  allEntries = e; allCurves = found;
+  const targets = e.filter((x) => x.reason === "TARGET").length, wasChecked = $("only-target").checked;
+  $("only-target").checked = true; render();
+  if ($("rows").children.length !== targets || targets === e.length) fails.push("filter rows " + $("rows").children.length);
+  if (!$("summary").innerHTML.includes(`${targets} of ${e.length}`)) fails.push("filter cards");
+  if ([...$("curve-pick").children].some((o) => e.find((x) => x.n === +o.value && x.reason !== "TARGET"))) fails.push("filter curves");
+  $("only-target").checked = false; render();
+  if ($("rows").children.length !== 6) fails.push("filter off");
+  $("only-target").checked = wasChecked;
+  showCurves(e, {});
+  if (!$("chart-flow").hidden) fails.push("no curve: card shown");
+  show([]);
+  if (!$("chart-water").hidden) fails.push("empty state");
+  const settings = parseSettings("SETTINGS\nSET temp 93 0 150 93 0\nSET flowlimit 2.5 0.0 8.0 0.0 0.5\nnoise\nEND\n");
+  if (settings.length !== 2 || settings[1].value !== "2.5" || settings[1].lowest !== "0.5") fails.push("settings " + JSON.stringify(settings));
+  document.title = fails.length ? "FAIL " + fails.join(" ; ") : "ALL OK";
+}
+
+// ---- start: nothing to do but wait for a click, unless the port of the machine is already allowed (then the journal is read at once)
+if (!HAS_SERIAL && !APP) {
+  $("nosupport").hidden = false; $("read").disabled = true; $("choose").disabled = true;
+  setStatus("no serial port in this browser");
+}
+if (location.hash === "#test") selfTest();
+else if (location.hash === "#demo") loadExample();
+else if (APP) {
+  // the app: no port to choose; the journal read last is shown while the machine is not there
+  $("choose").hidden = true;
+  startApp();
+  setStatus("not connected");
+  $("log-card").hidden = true;   // the raw text is not shown on the phone
+  const saved = APP.savedText();
+  if (saved) {
+    const when = new Date(APP.savedTime());
+    useAnswer(saved, when);
+    setStatus(`journal of ${when.toLocaleString()}`);
+  }
+}
+else if (HAS_SERIAL) {
+  connected = true;   // no Connect button here: the port is opened for each command
+  startSettings();
+  // the first time, opening the tab asks for the port (a click is needed for that)
+  $("tabs").addEventListener("click", async (ev) => {
+    if (ev.target.dataset.tab === "settings" && !port && (await choose())) readSettings();
+  });
+  navigator.serial.getPorts().then((ports) => {
+    if (ports.length === 1) { port = ports[0]; run(); }   // allowed before: no question asked
+    else setStatus(ports.length ? "several ports are allowed: use Choose the port" : "click Read the journal and choose the port of the machine");
+  }).catch(() => setStatus("click Read the journal"));
+}
+</script>
+</body>
+</html>

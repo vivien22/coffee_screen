@@ -10,3 +10,5 @@ g++ -std=c++11 -Wall -Wextra -Ilib/MirrorDisplay/src test/test_mirror.cpp lib/Mi
 "$B/test_mirror"
 g++ -std=c++11 -Wall -Wextra -Ilib/UsbCdcHost/src test/test_cdc.cpp lib/UsbCdcHost/src/CdcDescriptor.cpp -o "$B/test_cdc"
 "$B/test_cdc"
+g++ -std=c++11 -Wall -Wextra -Ilib/UsbCdcHost/src test/test_dfu.cpp lib/UsbCdcHost/src/DfuProtocol.cpp -o "$B/test_dfu"
+"$B/test_dfu"

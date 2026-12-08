@@ -8,9 +8,12 @@ constexpr uint8_t REQUEST_SET_CONTROL_LINE_STATE = 0x22;
 constexpr uint16_t LINE_DTR_RTS = 0x0003;
 constexpr size_t IN_SIZE = 512;
 constexpr size_t OUT_SIZE = 64;
+constexpr size_t REQUEST_DATA_SIZE = 1024;
 
 // 115200 8N1. NEVER 1200 baud with DTR low: that reboots an Arduino R4 into its bootloader.
 const uint8_t LINE_CODING[7] = {0x00, 0xC2, 0x01, 0x00, 0, 0, 8};
+// ...except to send it there on purpose: rebootToBootloader()
+const uint8_t LINE_CODING_BOOTLOADER[7] = {0xB0, 0x04, 0x00, 0x00, 0, 0, 8};
 }
 
 bool UsbCdcHost::begin(uint16_t vendor, uint16_t product, DataCallback onData) {
@@ -18,6 +21,8 @@ bool UsbCdcHost::begin(uint16_t vendor, uint16_t product, DataCallback onData) {
   product_ = product;
   onData_ = onData;
   outDone_ = xSemaphoreCreateBinary();
+  requestDone_ = xSemaphoreCreateBinary();
+  requestLock_ = xSemaphoreCreateMutex();
 
   usb_host_config_t host = {};
   host.intr_flags = ESP_INTR_FLAG_LEVEL1;
@@ -34,7 +39,8 @@ bool UsbCdcHost::begin(uint16_t vendor, uint16_t product, DataCallback onData) {
   }
 
   if (usb_host_transfer_alloc(sizeof(usb_setup_packet_t) + sizeof(LINE_CODING), 0, &control_) != ESP_OK ||
-      usb_host_transfer_alloc(IN_SIZE, 0, &in_) != ESP_OK || usb_host_transfer_alloc(OUT_SIZE, 0, &out_) != ESP_OK) {
+      usb_host_transfer_alloc(IN_SIZE, 0, &in_) != ESP_OK || usb_host_transfer_alloc(OUT_SIZE, 0, &out_) != ESP_OK ||
+      usb_host_transfer_alloc(sizeof(usb_setup_packet_t) + REQUEST_DATA_SIZE, 0, &request_) != ESP_OK) {
     return false;
   }
 
@@ -75,26 +81,65 @@ void UsbCdcHost::onClientEvent(const usb_host_client_event_msg_t *event, void *s
     host.newAddress_ = event->new_dev.address;
   } else if (event->event == USB_HOST_CLIENT_EVENT_DEV_GONE && event->dev_gone.dev_hdl == host.device_) {
     host.connected_ = false;
+    host.dfuReady_ = false;
     host.gone_ = true;
+  }
+}
+
+void UsbCdcHost::setStatus(const char *what, const usb_device_desc_t *device) {
+  if (device) {
+    snprintf(status_, sizeof(status_), "%04x:%04x %s", device->idVendor, device->idProduct, what);
+  } else {
+    snprintf(status_, sizeof(status_), "%s", what);
   }
 }
 
 void UsbCdcHost::openDevice(uint8_t address) {
   if (usb_host_device_open(client_, address, &device_) != ESP_OK) {
     device_ = nullptr;
+    setStatus("a new device could not be opened", nullptr);
     return;
   }
 
   const usb_device_desc_t *device = nullptr;
   const usb_config_desc_t *config = nullptr;
-  if (usb_host_get_device_descriptor(device_, &device) != ESP_OK || device->idVendor != vendor_ || device->idProduct != product_ ||
-      usb_host_get_active_config_descriptor(device_, &config) != ESP_OK ||
-      !findCdcInterface(reinterpret_cast<const uint8_t *>(config), config->wTotalLength, cdc_) ||
-      usb_host_interface_claim(client_, device_, cdc_.dataInterface, 0) != ESP_OK) {
+
+  // The bootloader: its DFU interface only
+  if (dfuProduct_ && usb_host_get_device_descriptor(device_, &device) == ESP_OK && device->idVendor == vendor_ &&
+      device->idProduct == dfuProduct_) {
+    if (usb_host_get_active_config_descriptor(device_, &config) != ESP_OK) {
+      setStatus("bootloader: no configuration", device);
+    } else if (!findDfuInterface(reinterpret_cast<const uint8_t *>(config), config->wTotalLength, dfu_)) {
+      setStatus("bootloader: no DFU interface found", device);
+    } else if (dfu_.transferSize > REQUEST_DATA_SIZE) {
+      setStatus("bootloader: its blocks are too big", device);
+    } else if (usb_host_interface_claim(client_, device_, dfu_.interface, 0) != ESP_OK) {
+      setStatus("bootloader: its DFU interface could not be claimed", device);
+    } else {
+      claimed_ = dfu_.interface;
+      dfuReady_ = true;
+      char text[48];
+      snprintf(text, sizeof(text), "bootloader open (DFU, blocks of %u B)", (unsigned)dfu_.transferSize);
+      setStatus(text, device);
+      return;
+    }
     usb_host_device_close(client_, device_);
     device_ = nullptr;
     return;
   }
+
+  if (usb_host_get_device_descriptor(device_, &device) != ESP_OK || device->idVendor != vendor_ || device->idProduct != product_ ||
+      usb_host_get_active_config_descriptor(device_, &config) != ESP_OK ||
+      !findCdcInterface(reinterpret_cast<const uint8_t *>(config), config->wTotalLength, cdc_) ||
+      usb_host_interface_claim(client_, device_, cdc_.dataInterface, 0) != ESP_OK) {
+    setStatus("not opened (not the serial device expected)", device);
+    usb_host_device_close(client_, device_);
+    device_ = nullptr;
+    return;
+  }
+
+  claimed_ = cdc_.dataInterface;
+  setStatus("serial line open", device);
 
   // The line coding first; the control lines and the reading follow in onControlDone()
   sendControl(REQUEST_SET_LINE_CODING, 0, LINE_CODING, sizeof(LINE_CODING));
@@ -160,6 +205,73 @@ void UsbCdcHost::onOutDone(usb_transfer_t *transfer) {
   xSemaphoreGive(host.outDone_);
 }
 
+bool UsbCdcHost::rebootToBootloader() {
+  if (!connected_) {
+    return false;
+  }
+  uint8_t coding[sizeof(LINE_CODING_BOOTLOADER)];
+  memcpy(coding, LINE_CODING_BOOTLOADER, sizeof(coding));
+  // 1200 baud, then DTR low: the sketch restarts into its bootloader (the second request may get no answer: it restarts)
+  if (!control(0x21, REQUEST_SET_LINE_CODING, 0, cdc_.controlInterface, coding, sizeof(coding), 1000)) {
+    return false;
+  }
+  control(0x21, REQUEST_SET_CONTROL_LINE_STATE, 0, cdc_.controlInterface, nullptr, 0, 1000);
+  return true;
+}
+
+void UsbCdcHost::onRequestDone(usb_transfer_t *transfer) {
+  UsbCdcHost &host = *static_cast<UsbCdcHost *>(transfer->context);
+  host.requestBusy_ = false;
+  xSemaphoreGive(host.requestDone_);
+}
+
+bool UsbCdcHost::control(uint8_t requestType, uint8_t request, uint16_t value, uint16_t index, uint8_t *data, uint16_t length,
+                         uint32_t timeoutMs) {
+  if (length > REQUEST_DATA_SIZE) {
+    return false;
+  }
+  xSemaphoreTake(requestLock_, portMAX_DELAY);
+  // A request that never came back still holds the transfer: not reused until it does (or the device is gone)
+  if (!device_ || gone_ || requestBusy_) {
+    xSemaphoreGive(requestLock_);
+    return false;
+  }
+  xSemaphoreTake(requestDone_, 0);
+
+  const bool in = requestType & 0x80;
+  usb_setup_packet_t *setup = reinterpret_cast<usb_setup_packet_t *>(request_->data_buffer);
+  setup->bmRequestType = requestType;
+  setup->bRequest = request;
+  setup->wValue = value;
+  setup->wIndex = index;
+  setup->wLength = length;
+  if (!in && length) {
+    memcpy(request_->data_buffer + sizeof(usb_setup_packet_t), data, length);
+  }
+  request_->num_bytes = sizeof(usb_setup_packet_t) + length;
+  request_->device_handle = device_;
+  request_->bEndpointAddress = 0;
+  request_->callback = onRequestDone;
+  request_->context = this;
+  requestBusy_ = true;
+  if (usb_host_transfer_submit_control(client_, request_) != ESP_OK) {
+    requestBusy_ = false;
+    xSemaphoreGive(requestLock_);
+    return false;
+  }
+
+  bool done = xSemaphoreTake(requestDone_, pdMS_TO_TICKS(timeoutMs)) == pdTRUE && request_->status == USB_TRANSFER_STATUS_COMPLETED;
+  if (done && in) {
+    const int got = request_->actual_num_bytes - (int)sizeof(usb_setup_packet_t);
+    done = got == length;
+    if (done) {
+      memcpy(data, request_->data_buffer + sizeof(usb_setup_packet_t), length);
+    }
+  }
+  xSemaphoreGive(requestLock_);
+  return done;
+}
+
 bool UsbCdcHost::write(const uint8_t *data, size_t length) {
   if (!connected_ || outBusy_ || length == 0 || length > OUT_SIZE) {
     return false;
@@ -182,10 +294,12 @@ bool UsbCdcHost::write(const uint8_t *data, size_t length) {
 
 void UsbCdcHost::closeDevice() {
   // The transfers in flight must come back before the interface can be released: try again on the next pass otherwise
-  if (controlBusy_ || inBusy_ || outBusy_) {
+  if (controlBusy_ || inBusy_ || outBusy_ || requestBusy_) {
     return;
   }
-  usb_host_interface_release(client_, device_, cdc_.dataInterface);
+  usb_host_interface_release(client_, device_, claimed_);
+  dfuReady_ = false;
+  setStatus("device gone", nullptr);
   usb_host_device_close(client_, device_);
   device_ = nullptr;
   gone_ = false;
