@@ -870,6 +870,7 @@ before the target and learns the delay itself, see [The stop before the target](
 | Flow sensor Out | A2 |
 | Pressure transducer | A7 (analog): G1/4, 5 V supply, 0.5 to 4.5 V output for 0 to 1.2 MPa (12 bar), between the pump and the boiler, see below |
 | Pump dimmer (DimmerLink, I2C) | D1 = SDA, D0 = SCL (hardware I2C, 10 kΩ pull-ups to 5 V, see below) |
+| Water level of the tank (idea, not coded) | A4, reserved: HC-SR04P ultrasonic sensor in one wire mode (Trig and Echo on the same pin: 10 kΩ on both M1 and M2 on the boards that have these pads, else the two pins tied together, about 1 kΩ in series on Echo). Not tried; the board is not waterproof (condensation above the tank) |
 
 The TFT and the MAX31865 share the hardware SPI (SCK D13, MOSI D11, MISO D12), each with its own chip select.
 The pins are defined in `src/Config.h`.

@@ -18,6 +18,8 @@ CJMCU-111 encoder, MAX31865 + PT100, PID heater, pump and 3-way valve relays, tw
   specific code in that folder.
 - The shared pins: pump SSR D4 (after the dimmer, which is in I2C on D1 SDA / D0 SCL), valve A3, flow In A1, flow Out A2 (A1 = channel 6, A2 = channel 7; D2 / D3 = channels 0 / 1; no interrupt on A4
   nor A5; start button A0; steam switch A6; A7 the pressure transducer, `PIN_PRESSURE`, read only with `PRESSURE_SENSOR`, see below). A GPIO gives 8 mA at most.
+- A4 is reserved (`PIN_WATER_LEVEL`, nothing coded) for a possible water level sensor of the tank: HC-SR04P in one wire mode
+  (chosen by the user 2026-12-08 over its I2C mode). No interrupt on A4: a short timed wait.
 - Settings mode, later the same day (asked by the user 2026-12-08, after the encoder filter proved good): the whole progress ring stays lit
   while in the mode (`ScreenController::stepArc()`, the visual confirmation of the entry that was missing), and a SHORT push of the encoder
   leaves the mode (long push too). The encoder driver gets a double push window of 0 (no wait). Outside the mode a short push does nothing.
