@@ -398,7 +398,9 @@ public class MainActivity extends Activity {
     private void send(String command) {
         if (busy) {
             // another command is going on (a journal takes seconds): the page is told, else it would wait for an answer forever
-            fail(command, "The machine is answering another command: try again in a moment.");
+            // (settings: the page stays busy until the command going on answers)
+            String message = JSONObject.quote("The machine is answering another command: try again in a moment.");
+            call(command.equals(JOURNAL) ? "journalFailed(" + message + ")" : "settingsRefused(" + message + ")");
             return;
         }
         busy = true;

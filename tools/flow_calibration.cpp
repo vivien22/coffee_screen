@@ -112,7 +112,7 @@ static void startRun(uint32_t now) {
   }
   if (!dimmer.ready(now) || dimmer.level() != 100) {
     Serial.println("NOT STARTED: the dimmer is not ready (mains on?)");
-    dimmer.printStatus(now);
+    { char line[240]; dimmer.takeStatus(now, line, sizeof(line)); Serial.println(line); }
     return;
   }
   last.in = 0;
@@ -195,7 +195,7 @@ void loop() {
   }
   if (letter == 'p') {
     printResults();
-    dimmer.printStatus(now);
+    { char line[240]; dimmer.takeStatus(now, line, sizeof(line)); Serial.println(line); }
   }
 
   uint32_t in;

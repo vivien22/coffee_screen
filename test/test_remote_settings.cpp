@@ -131,6 +131,12 @@ int main() {
     memcpy(EEPROM.mem + SETTINGS_REMOTE_ADDRESS, old, 10);
     const Settings o = store.load();
     CHECK(o.tempOffset == 7 && o.scaleStopGain == 7 && o.flowStopGain == 4 && o.screenOffMinutes == STANDBY_SCREEN_OFF_MINUTES);
+    // a pump level of the old minimum (42) in the record of a profile is raised to the new one, not dropped to the profile's level (0)
+    Settings low = store.load(); low.preinfusionPump = 42; store.save(low);
+    CHECK(store.load().preinfusionPump == PREINFUSION_PUMP_MIN);
+    low.preinfusionPump = 0; store.save(low);
+    CHECK(store.load().preinfusionPump == 0);
+    low.preinfusionPump = 60; store.save(low);   // as the tests below expect it
     store.saveRemote(back);
   }
   CHECK(SETTINGS_REMOTE_ADDRESS >= 8085 && SETTINGS_REMOTE_ADDRESS + SETTINGS_REMOTE_SIZE <= 8110);   // the boot log is at 8110

@@ -279,6 +279,7 @@ void CoffeeMachine::checkPressure(uint32_t now) {
 
   if (!autoExtraction) {
     const uint8_t temperature = (uint8_t)(int)(temperature_.celsius() - screen_.settings().tempOffset);
+    journal_.prepare();   // a line or a curve of the last extraction still waiting: written first (the pump is already off)
     journal_.start(now, temperature);
     JournalEntry entry;
     entry.reason = END_OVERPRESSURE;

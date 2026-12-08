@@ -153,7 +153,7 @@ static void updateScreen(uint32_t now) {
 static void startSweep(uint32_t now) {
   if (!dimmer.ready(now)) {
     Serial.println("NOT STARTED: the dimmer is not ready (mains on?)");
-    dimmer.printStatus(now);
+    { char line[240]; dimmer.takeStatus(now, line, sizeof(line)); Serial.println(line); }
     return;
   }
   Serial.println("SWEEP start");
@@ -177,7 +177,7 @@ static void readSerial(uint32_t now) {
         actionAt = now;
         setPump((uint8_t)constrain(atoi(buffer + 1), 0, 100));
       } else if (buffer[0] == 'd') {
-        dimmer.printStatus(now);
+        { char line[240]; dimmer.takeStatus(now, line, sizeof(line)); Serial.println(line); }
       }
     } else if (length < sizeof(buffer) - 1) {
       buffer[length++] = c;

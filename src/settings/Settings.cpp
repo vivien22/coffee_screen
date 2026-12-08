@@ -44,6 +44,12 @@ static int16_t within(int value, int minimum, int maximum, int standard) {
   return (int16_t)((value >= minimum && value <= maximum) ? value : standard);
 }
 
+// The level of the pump in the pre-infusion: 0 (the profile's) or PREINFUSION_PUMP_MIN..100. A level stored under the minimum (42 or 43,
+// the minimum of before 2026-12-08) is raised to it, not dropped to the level of the profile (often 100 %).
+static int16_t pumpLevel(int value) {
+  return value > 0 && value < PREINFUSION_PUMP_MIN ? PREINFUSION_PUMP_MIN : within(value, PREINFUSION_PUMP_MIN, PUMP_LEVEL_FULL, 0);
+}
+
 // The duration of the "Time" profile: the stored one, or the default
 static int16_t loadTimeSeconds() {
   int16_t seconds;
@@ -86,7 +92,7 @@ static bool loadProfile(uint8_t slot, ProfileValues &values) {
   values.preinfusion = within(record[2], VALUE_MIN, PREINFUSION_AUTO, standard.preinfusion);
   values.preinfusionWait = within(record[3], VALUE_MIN, PREINFUSION_WAIT_MAX_SECONDS, standard.preinfusionWait);
   values.flowLimit = (record[4] == 0 || (record[4] >= FLOW_LIMIT_MIN_TENTHS && record[4] <= FLOW_LIMIT_MAX_TENTHS)) ? record[4] : standard.flowLimit;
-  values.preinfusionPump = within(record[5], PREINFUSION_PUMP_MIN, PUMP_LEVEL_FULL, 0);
+  values.preinfusionPump = pumpLevel(record[5]);
   values.preinfusionTimeout = within(record[6], PREINFUSION_TIMEOUT_MIN_SECONDS, PREINFUSION_TIMEOUT_MAX_SECONDS, standard.preinfusionTimeout);
   memcpy(&values.loss, record + 7, sizeof(float));
   if (!(values.loss >= 0.0f && values.loss <= LOSS_MAX_ML)) {   // false for NaN too
@@ -112,7 +118,7 @@ static void loadRemote(Settings &settings) {
   settings.tempOffset = within(five ? image[1] : -1, 0, TEMPERATURE_OFFSET_MAX, TEMPERATURE_OFFSET);
   settings.standbyMinutes = within(five ? image[2] : -1, 0, STANDBY_MINUTES_MAX, STANDBY_MINUTES);
   settings.steamTimeoutMinutes = within(five ? image[3] : -1, 0, STEAM_TIMEOUT_MINUTES_MAX, STEAM_TIMEOUT_MINUTES);
-  settings.preinfusionPump = within(five ? image[4] : -1, PREINFUSION_PUMP_MIN, PUMP_LEVEL_FULL, 0);
+  settings.preinfusionPump = pumpLevel(five ? image[4] : -1);
   settings.preinfusionTimeout = within(five ? image[5] : -1, PREINFUSION_TIMEOUT_MIN_SECONDS,
                                        PREINFUSION_TIMEOUT_MAX_SECONDS, profilePreinfusionTimeoutSeconds());
   settings.scaleStopGain = within(size >= 8 ? image[6] : -1, 0, STOP_GAIN_MAX_TENTHS, SCALE_STOP_GAIN_TENTHS);

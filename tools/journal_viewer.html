@@ -580,7 +580,7 @@ function settingsReceived(text) {
     settingsStatus(`${(SETTING_TEXT[ok[1]] || [ok[1]])[0]}: ${ok[2]} saved in the machine`);
     if (ok[1] === "preml") readSettings();   // the wait is listed only with a pre-infusion
   } else if (err) {
-    if ($("boiler-row").dataset.value !== undefined) showBoiler($("boiler-row").dataset.value);   // the switch goes back
+    boilerBack();
     settingsStatus(err[1] === "busy" ? "Not changed: the machine is busy (extraction, flush, steam or cooldown)." : `Not changed: ${err[1]}.`, true);
   } else {
     const list = parseSettings(text);
@@ -593,7 +593,11 @@ function settingsReceived(text) {
     settingsStatus("read from the machine");
   }
 }
-function settingsFailed(message) { settingsBusy(false); settingsStatus(message, true); }
+// The switch of the boiler back where the machine is (a change that did not reach it)
+function boilerBack() { if ($("boiler-row").dataset.value !== undefined) showBoiler($("boiler-row").dataset.value); }
+function settingsFailed(message) { boilerBack(); settingsBusy(false); settingsStatus(message, true); }
+// The app refused a command because another one is going on: that one will answer and end the busy state
+function settingsRefused(message) { boilerBack(); settingsStatus(message, true); }
 
 function readSettings() {
   if (!connected) { settingsBusy(false); settingsStatus("not connected: push Connect"); return; }
@@ -833,6 +837,10 @@ function selfTest() {
   if ($("boiler-row").hidden || $("boiler").checked || $("settings-list").querySelector('[data-name="boiler"]') || !$("settings-list").querySelector('[data-name="temp"]')) fails.push("boiler switch");
   settingsReceived("OK boiler 1\n");
   if (!$("boiler").checked || $("boiler-title").textContent !== "Boiler on") fails.push("boiler on");
+  $("boiler").checked = false; settingsFailed("Cannot talk to the machine");   // switched, but the change did not reach it
+  if (!$("boiler").checked) fails.push("boiler back after a failure");
+  $("boiler").checked = false; settingsRefused("busy");
+  if (!$("boiler").checked) fails.push("boiler back after a refusal");
   settingsReceived("SETTINGS\nSET temp 93 0 150 93 0\nEND\n");
   if (!$("boiler-row").hidden) fails.push("boiler with an older firmware");
   document.title = fails.length ? "FAIL " + fails.join(" ; ") : "ALL OK";
