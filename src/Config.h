@@ -516,19 +516,12 @@
 // ---------- Screen refresh ----------
 #define TEMPERATURE_DISPLAY_MS   500UL     // max refresh rate of the live temperature
 // The blinking of the row being set in the settings mode (asked by the user 2026-12-07: half of the time shown, half hidden, with fades):
-// shown, fade out, hidden, fade in, 1.2 s in all. No fade where the fades of the rows are switched off (tests of the logic).
+// shown, fade out, hidden, fade in, 1.2 s in all. The ring of the settings mode follows the same cycle (asked 2026-12-08). No fade where the fades of the rows are switched off (tests of the logic).
 #define SETTINGS_BLINK_ON_MS     450UL     // the row is shown at full brightness this long...
 #define SETTINGS_BLINK_OFF_MS    450UL     // ...and hidden this long
 #ifndef SETTINGS_BLINK_FADE_MS
 #define SETTINGS_BLINK_FADE_MS   (FADE_OUT_MS + FADE_IN_MS > 0 ? 150UL : 0UL)   // each of the fade out and the fade in
 #endif
-// The ring of the settings mode breathes (asked by the user 2026-12-08): from full down to SETTINGS_RING_MIN_PERCENT and back every
-// SETTINGS_RING_PERIOD_MS, a frame every SETTINGS_RING_FRAME_MS. 0 where the fades are switched off (tests of the logic).
-#ifndef SETTINGS_RING_PERIOD_MS
-#define SETTINGS_RING_PERIOD_MS  (FADE_OUT_MS + FADE_IN_MS > 0 ? 1600UL : 0UL)
-#endif
-#define SETTINGS_RING_MIN_PERCENT 15UL
-#define SETTINGS_RING_FRAME_MS    40UL
 // The horizontal roll of the number on the profile screen (asked the same day)
 #ifndef PROFILE_ROLL_MS
 #define PROFILE_ROLL_MS          (FADE_OUT_MS + FADE_IN_MS > 0 ? 180UL : 0UL)

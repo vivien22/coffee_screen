@@ -438,23 +438,34 @@ int main() {
     CHECK(sameIn(snapshot(), settled, number));
   }
 
-  // The ring of the settings mode breathes once it is complete, and goes with the mode
+  // The ring of the settings mode blinks once it is complete, as the row being set, and goes with the mode
   {
     ScreenController sc;
     ready(sc);
     const Picture rest = snapshot();
-    sc.setSettingsMode(true); run(sc, 600);
+    sc.setSettingsMode(true); run(sc, 400);
     // a pixel of the top of the ring, right of 12 o'clock
-    const uint16_t full = snapshot()[4 * 240 + 122];
-    uint16_t lowest = full;
-    bool backToFull = false;
-    for (int i = 0; i < 100; i++) {
-      run(sc, 40);
-      const uint16_t now = snapshot()[4 * 240 + 122];
-      if (now < lowest) lowest = now;
-      if (lowest < full && now == full) backToFull = true;
+    const int pixel = 4 * 240 + 122;
+    const uint16_t full = snapshot()[pixel];
+    int shown = 0, hidden = 0;
+    for (int i = 0; i < 480; i++) {   // 4 cycles of 1.2 s in the navigation: as long shown as hidden
+      run(sc, 10);
+      shown += snapshot()[pixel] == full;
+      hidden += snapshot()[pixel] == COLOR_BG;
     }
-    CHECK(full != COLOR_BG && lowest < full && lowest != COLOR_BG && backToFull);
+    CHECK(full != COLOR_BG && shown > 150 && hidden > 150 && std::abs(shown - hidden) < 40);
+    // in the edit: full whenever the row is shown, gone only while the row is not (the first frame of a fade is still at full)
+    sc.setSettingsBlink(true);
+    bool together = true;
+    int ringHidden = 0;
+    for (int i = 0; i < 480; i++) {
+      run(sc, 10);
+      const bool ringFull = snapshot()[pixel] == full;
+      const bool ringGone = snapshot()[pixel] == COLOR_BG;
+      if ((!sc.settingsRowHidden() && !ringFull) || (ringGone && !sc.settingsRowHidden())) together = false;
+      ringHidden += ringGone;
+    }
+    CHECK(together && ringHidden > 150);
     sc.setSettingsMode(false); run(sc, TOTAL + 200);
     CHECK(snapshot() == rest);
   }

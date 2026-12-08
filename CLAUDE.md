@@ -209,7 +209,8 @@ CJMCU-111 encoder, MAX31865 + PT100, PID heater, pump and 3-way valve relays, tw
   settings mode (`ScreenController::timeBeingSet()`); outside that mode a turn never changes it (not even over the result).
 - Later still on 2026-12-08 (asked by the user): a short push of the encoder on the profile screen validates the choice (back to the usual
   screen, no settings mode); the number under the dot rolls sideways from the previous one, following the turn (`showProfilePosition()`,
-  `drawRolledDigits()`, `PROFILE_ROLL_MS`); the ring of the settings mode breathes (`breatheRing()`, `SETTINGS_RING_*`), drawn at a
+  `drawRolledDigits()`, `PROFILE_ROLL_MS`); the ring of the settings mode blinks with the very cycle of the edited row
+  (`SETTINGS_BLINK_*`, in step with it in the edit; it first breathed on its own at 1.6 s, replaced the same day) (`breatheRing()`), drawn at a
   brightness by `drawArcRing()` from a copy of its pixels (about 5 KB of RAM: 19.2 KB used of the 24000 B budget).
 - Number of the profile (asked by the user 2026-12-08): slot + 1, inside the drop of the main screen (`drawDrop(visible, number)`) and
   under the chosen dot of the profile screen. Quick scrolling (same day): notches within `PROFILE_QUICK_TURN_MS` replace the name at once

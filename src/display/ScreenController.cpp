@@ -279,29 +279,43 @@ void ScreenController::stepArc(uint8_t most) {
   }
 }
 
-// The full ring of the settings mode fades down and up again (a cosine-like wave: slow at both ends). Only once it is complete: it
-// starts at full brightness, where stepArc() left it.
+// The full ring of the settings mode blinks as the row being set does: SETTINGS_BLINK_ON_MS shown, fading out, SETTINGS_BLINK_OFF_MS
+// hidden, fading in. In the edit it takes the brightness of that row itself (together, and a turn shows both at once); in the
+// navigation, where no row blinks, it runs the same cycle alone. Only once the ring is complete: it starts at full brightness.
 void ScreenController::breatheRing(uint32_t now) {
-  if (!settingsMode_ || arcShown_ < ARC_SEGMENTS || SETTINGS_RING_PERIOD_MS == 0) {
+  const uint32_t fade = SETTINGS_BLINK_FADE_MS;
+  if (!settingsMode_ || arcShown_ < ARC_SEGMENTS || fade == 0) {
     ringStarted_ = false;
     return;
   }
-  if (!ringStarted_) {
-    ringStarted_ = true;
-    ringStart_ = now;
-    ringFrameAt_ = now + SETTINGS_RING_FRAME_MS;
-    return;
+  uint8_t level = ringLevel_;
+  if (settingsBlink_) {
+    ringStarted_ = false;   // (the navigation starts its cycle again, shown first)
+    if (blinkPhase_ == BLINK_SHOWN) {
+      level = 255;
+    } else if (blinkPhase_ == BLINK_HIDDEN) {
+      level = 0;
+    } else {
+      level = blinkLevel_;
+    }
+  } else {
+    if (!ringStarted_) {
+      ringStarted_ = true;
+      ringStart_ = now;
+      ringFrameAt_ = now;
+    }
+    const uint32_t phase = (now - ringStart_) % (SETTINGS_BLINK_ON_MS + fade + SETTINGS_BLINK_OFF_MS + fade);
+    if (phase < SETTINGS_BLINK_ON_MS) {
+      level = 255;
+    } else if (phase >= SETTINGS_BLINK_ON_MS + fade && phase < SETTINGS_BLINK_ON_MS + fade + SETTINGS_BLINK_OFF_MS) {
+      level = 0;
+    } else if ((int32_t)(now - ringFrameAt_) >= 0) {   // a frame of a fade, at most every FADE_FRAME_MS
+      ringFrameAt_ = now + FADE_FRAME_MS;
+      level = phase < SETTINGS_BLINK_ON_MS + fade
+                ? (uint8_t)(255 - 255 * (phase - SETTINGS_BLINK_ON_MS) / fade)
+                : (uint8_t)(255 * (phase - SETTINGS_BLINK_ON_MS - fade - SETTINGS_BLINK_OFF_MS) / fade);
+    }
   }
-  if ((int32_t)(now - ringFrameAt_) < 0) {
-    return;
-  }
-  ringFrameAt_ = now + SETTINGS_RING_FRAME_MS;
-  const uint32_t half = SETTINGS_RING_PERIOD_MS / 2 > 0 ? SETTINGS_RING_PERIOD_MS / 2 : 1;
-  const uint32_t phase = (now - ringStart_) % (2 * half);
-  const uint32_t down = (phase < half ? phase : 2 * half - phase) * 255 / half;       // 0 (full) to 255 (lowest)
-  const uint32_t eased = down * down * (3 * 255 - 2 * down) / (255UL * 255UL);        // smooth at both ends
-  const uint32_t lowest = 255 * SETTINGS_RING_MIN_PERCENT / 100;
-  const uint8_t level = (uint8_t)(255 - eased * (255 - lowest) / 255);
   if (level != ringLevel_) {
     ringLevel_ = level;
     drawArcRing(level);

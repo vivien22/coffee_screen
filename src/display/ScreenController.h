@@ -306,7 +306,7 @@ class ScreenController {
     uint32_t navAt_ = 0;
     bool arcErase_ = false;
     void stepArc(uint8_t most);
-    // The breathing of the ring in the settings mode (see SETTINGS_RING_PERIOD_MS)
+    // The blinking of the ring in the settings mode, with the row being set (see SETTINGS_BLINK_ON_MS)
     void breatheRing(uint32_t now);
     bool ringStarted_ = false;
     uint8_t ringLevel_ = 255;   // the brightness the ring has on the screen

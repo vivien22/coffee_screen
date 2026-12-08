@@ -8,7 +8,7 @@ B=${TMPDIR:-/tmp}/coffee_screen_render
 rm -rf "$B" && mkdir -p "$B/raw"
 cp -r src "$B/src"
 # The Arduino stubs of the tests (their Adafruit_GFX draws into a frame buffer)
-g++ -std=c++11 -w -DSETTINGS_RING_PERIOD_MS=0UL -I"$B" -Itest/stubs tools/render_screens.cpp test/stubs/ArduinoStubs.cpp \
+g++ -std=c++11 -w -DSETTINGS_BLINK_FADE_MS=0UL -I"$B" -Itest/stubs tools/render_screens.cpp test/stubs/ArduinoStubs.cpp \
     "$B/src/display/Display.cpp" "$B/src/display/DisplayText.cpp" "$B/src/display/DisplayIcons.cpp" "$B/src/display/DisplayArc.cpp" \
     "$B/src/display/ScreenController.cpp" "$B/src/display/ParameterEditor.cpp" "$B/src/display/DigitRoll.cpp" \
     "$B/src/display/BacklightFade.cpp" "$B/src/coffee/ShotProfile.cpp" -o "$B/render"
