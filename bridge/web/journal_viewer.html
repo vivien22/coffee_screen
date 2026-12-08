@@ -449,8 +449,16 @@ function useAnswer(text, when) {
 const APP = window.AndroidSerial || null;
 let connected = false;
 function journalBusy() { showError(""); setStatus("reading..."); $("read").disabled = true; }
-function journalReceived(text, time) { $("read").disabled = !connected; showError(""); useAnswer(text, new Date(time)); }
-function journalFailed(message) { $("read").disabled = !connected; setStatus("cannot read"); showError(message); }
+function journalReceived(text, time) { $("read").disabled = !connected; showError(""); useAnswer(text, new Date(time)); afterJournal(); }
+function journalFailed(message) { $("read").disabled = !connected; setStatus("cannot read"); showError(message); afterJournal(); }
+// A settings command refused while the journal was read waits for its end: the settings are read again (the tab open), or the
+// buttons come back
+let settingsWaiting = false;
+function afterJournal() {
+  if (!settingsWaiting) return;
+  settingsWaiting = false;
+  if (document.body.classList.contains("settings")) readSettings(); else settingsBusy(false);
+}
 
 // The line was opened or closed (the Connect button, the machine unplugged). Once connected, the open tab is read.
 function linkChanged(isConnected, message) {
@@ -597,7 +605,7 @@ function settingsReceived(text) {
 function boilerBack() { if ($("boiler-row").dataset.value !== undefined) showBoiler($("boiler-row").dataset.value); }
 function settingsFailed(message) { boilerBack(); settingsBusy(false); settingsStatus(message, true); }
 // The app refused a command because another one is going on: that one will answer and end the busy state
-function settingsRefused(message) { boilerBack(); settingsStatus(message, true); }
+function settingsRefused(message) { boilerBack(); settingsStatus(message, true); settingsWaiting = true; }
 
 function readSettings() {
   if (!connected) { settingsBusy(false); settingsStatus("not connected: push Connect"); return; }
@@ -841,6 +849,8 @@ function selfTest() {
   if (!$("boiler").checked) fails.push("boiler back after a failure");
   $("boiler").checked = false; settingsRefused("busy");
   if (!$("boiler").checked) fails.push("boiler back after a refusal");
+  settingsBusy(true); journalFailed("x");   // the journal that was going on ends: the settings come back (the tab is not open: no read)
+  if (settingsWaiting) fails.push("settings left waiting after the journal");
   settingsReceived("SETTINGS\nSET temp 93 0 150 93 0\nEND\n");
   if (!$("boiler-row").hidden) fails.push("boiler with an older firmware");
   document.title = fails.length ? "FAIL " + fails.join(" ; ") : "ALL OK";
