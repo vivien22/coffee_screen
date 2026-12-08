@@ -46,6 +46,9 @@ final class ScaleLink {
 
         /** A weight in grams, in the gram unit and not overloaded */
         void onWeight(float grams);
+
+        /** How fast the link is ("15 ms, 10 weights/s"), to see where a lag comes from. About once a second. */
+        void onLinkInfo(String info);
     }
 
     private static final UUID SERVICE = uuid16(0xFFF0);
@@ -63,6 +66,12 @@ final class ScaleLink {
     // askHighPriority(). The last one comes after the 5 s or so Android keeps its own parameters of the service discovery.
     private static final long[] PRIORITY_AGAIN_MS = {2000, 6000};
 
+    // A link that got slow later (an interval above this, in units of 1.25 ms, or a slave latency) is asked to be fast again, but not
+    // for ever: the scale may insist on its own parameters
+    private static final int FAST_INTERVAL = 12;           // 15 ms, the longest of the high priority
+    private static final long ASK_AGAIN_MIN_MS = 2000;
+    private static final int ASK_AGAIN_MAX = 5;            // for one connection (or one return to the app)
+
     private final Context context;
     private final Listener listener;
     private final SharedPreferences preferences;
@@ -77,6 +86,12 @@ final class ScaleLink {
     private String state = "";
     private boolean direct = false;       // the attempt in progress is to the remembered scale
     private boolean skipDirect = false;   // that failed: the next attempt is a search
+    private int interval = 0;             // of the connection, units of 1.25 ms, 0 = Android did not say
+    private int slaveLatency = 0;         // connection events the scale may skip
+    private long askedAt = 0;
+    private int asked = 0;
+    private long countedSince = 0;        // the weights counted since then, for their rate
+    private int counted = 0;
 
     ScaleLink(Context context, Listener listener, SharedPreferences preferences) {
         this.context = context.getApplicationContext();
@@ -96,9 +111,17 @@ final class ScaleLink {
         begin();
     }
 
-    /** Starts the search again now, unless the scale is connected (or the link was never started) */
+    /**
+     * Back to the app: starts the search again now. A connected scale keeps its link, which is asked to be fast again (Android may have
+     * slowed it down while the app was away).
+     */
     void refresh() {
-        if (!running || "connected".equals(state)) {
+        if (!running) {
+            return;
+        }
+        if ("connected".equals(state)) {
+            asked = 0;
+            askHighPriority(gatt);
             return;
         }
         main.removeCallbacksAndMessages(null);
@@ -221,6 +244,12 @@ final class ScaleLink {
         parser.reset();
         unitGuard.reset();
         command = null;
+        interval = 0;
+        slaveLatency = 0;
+        asked = 0;
+        askedAt = 0;
+        countedSince = 0;
+        counted = 0;
         gatt = device.connectGatt(context, false, gattCallback, BluetoothDevice.TRANSPORT_LE);
     }
 
@@ -314,6 +343,24 @@ final class ScaleLink {
             });
         }
 
+        // The parameters of the connection changed. Android calls it (since Android 8) but does not publish it: no @Override
+        public void onConnectionUpdated(BluetoothGatt g, int newInterval, int latency, int timeout, int status) {
+            main.post(() -> {
+                if (g != gatt || status != BluetoothGatt.GATT_SUCCESS) {
+                    return;
+                }
+                interval = newInterval;
+                slaveLatency = latency;
+                long now = SystemClock.elapsedRealtime();
+                if ((interval > FAST_INTERVAL || slaveLatency > 0) && asked < ASK_AGAIN_MAX && now - askedAt >= ASK_AGAIN_MIN_MS) {
+                    askedAt = now;
+                    asked++;
+                    // a moment later: not from within the change that has just been made
+                    main.postDelayed(() -> askHighPriority(g), ASK_AGAIN_MIN_MS);
+                }
+            });
+        }
+
         // Android 13 and later
         @Override
         public void onCharacteristicChanged(BluetoothGatt g, BluetoothGattCharacteristic characteristic, byte[] value) {
@@ -344,11 +391,34 @@ final class ScaleLink {
             TimemoreProtocol.Weight weight = TimemoreProtocol.decodeWeight(frame);
             if (weight != null && !unitGuard.wrongUnit() && !weight.overload) {
                 listener.onWeight(weight.grams);
+                countWeight();
             }
         }
         if (unitGuard.shouldSendGram(SystemClock.elapsedRealtime())) {
             write(TimemoreProtocol.gramCommand());   // the unit was changed on the scale: back to grams
         }
+    }
+
+    // The rate of the weights over the last second, with the parameters of the connection
+    private void countWeight() {
+        long now = SystemClock.elapsedRealtime();
+        if (countedSince == 0) {
+            countedSince = now;
+            return;
+        }
+        counted++;
+        long elapsed = now - countedSince;
+        if (elapsed < 1000) {
+            return;
+        }
+        String info = Math.round(counted * 1000.0f / elapsed) + " weights/s";
+        if (interval > 0) {
+            info = String.format(Locale.ROOT, "%.0f ms", interval * 1.25f)
+                    + (slaveLatency > 0 ? " x" + (slaveLatency + 1) : "") + ", " + info;
+        }
+        listener.onLinkInfo(info);
+        countedSince = now;
+        counted = 0;
     }
 
     /*

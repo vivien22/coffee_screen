@@ -140,6 +140,11 @@ public class MainActivity extends Activity {
                 sendWeight(grams);
                 call("scaleChanged(" + JSONObject.quote(scaleState) + ", " + grams + ", " + (weightLink != null) + ")");
             }
+
+            @Override
+            public void onLinkInfo(String info) {
+                call("scaleLink(" + JSONObject.quote(info) + ")");
+            }
         }, preferences());
         startScale();
     }
@@ -170,7 +175,8 @@ public class MainActivity extends Activity {
         }
     }
 
-    // Back to the app: a scale not connected is looked for afresh (Android slows down or stops a search left in the background)
+    // Back to the app: a scale not connected is looked for afresh (Android slows down or stops a search left in the background), a
+    // connected one is asked to be fast again
     @Override
     protected void onRestart() {
         super.onRestart();

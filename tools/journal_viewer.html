@@ -452,10 +452,13 @@ function linkChanged(isConnected, message) {
 // The Bluetooth scale (app only): its state ("searching", "connecting", "connected"...) and the last weight, null without one.
 // sending: the weights go to the machine (it is connected too)
 // Connected, the weight is shown large at the top (from its first weight on); otherwise only the state, small, in the header.
+let linkInfo = "";   // "15 ms, 10 weights/s": the connection interval ("x5" = the scale skips 4 of 5) and the rate of the weights
+function scaleLink(info) { linkInfo = info; }
 function scaleChanged(state, grams, sending) {
   const el = $("scale");
   el.hidden = false;
-  el.textContent = "scale: " + state;
+  if (state !== "connected") linkInfo = "";
+  el.textContent = "scale: " + state + (linkInfo ? " (" + linkInfo + ")" : "");
   const big = $("weight");
   if (state !== "connected") { big.hidden = true; return; }
   if (grams === null) return;   // connected, no weight yet: nothing to show
