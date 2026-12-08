@@ -1,8 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <!-- The phone is the USB host. The app has no access to the network. -->
+    <!-- The phone is the USB host. The network: only the coffee bridge (BridgeLink), on the local Wi-Fi, in plain HTTP. -->
     <uses-feature android:name="android.hardware.usb.host" />
+    <uses-permission android:name="android.permission.INTERNET" />
 
     <!-- The Bluetooth scale (Timemore Dot, ScaleLink). Android 12 and later: search and connect, never used for the location.
          Before: the old permissions, and the location that a Bluetooth search needs there. -->
@@ -15,6 +16,7 @@
 
     <application
         android:allowBackup="false"
+        android:usesCleartextTraffic="true"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher"
         android:label="Ascaso connect"

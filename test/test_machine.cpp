@@ -962,10 +962,12 @@ static void stopDelay(){
 static void weighedArc(){
   memset(EEPROM.mem,0xFF,sizeof(EEPROM.mem)); SettingsStore st; st.load(); SAVE(st,preinfusion,10); SAVE(st,preinfusionWait,4); SAVE(st,volume,20);
   CoffeeMachine m; t=1000; m.begin();
-  float cup=0;
-  auto weigh=[&](){ if(t%100==0){ char s[24]; snprintf(s,24,"w %.1f\n",120.0f+cup); Serial.in+=s; } };
+  float cup=0, base=120.0f;   // a cup of 120 g on the scale; the bridge tares it when the machine asks (the line TARE)
+  auto weigh=[&](){ if(Serial.out.find("TARE\n")!=std::string::npos){ base=-cup; Serial.out.clear(); }
+                    if(t%100==0){ char s[24]; snprintf(s,24,"w %.1f\n",base+cup); Serial.in+=s; } };
   for(int i=0;i<50;i++){ t+=10; weigh(); m.update(); }
-  m.handleStartButton(); const unsigned long t0=t; float in=0;
+  m.handleStartButton(); for(int i=0;i<30 && !m.extraction_.isActive();i++){ t+=10; weigh(); m.update(); }   // waits for the tare
+  CHECK(m.extraction_.isActive() && base+cup==0); const unsigned long t0=t; float in=0;
   int preMax=0, waitStart=-1, waitMax=0, runStart=-1, atHalf=-1;
   for(int i=0;i<4000 && m.extraction_.isActive();i++){
     t+=10;
@@ -1000,12 +1002,14 @@ static void weighed(){
   memset(EEPROM.mem,0xFF,sizeof(EEPROM.mem)); SettingsStore st; st.load(); SAVE(st,preinfusion,0); SAVE(st,preinfusionWait,0); SAVE(st,volume,20);
   CoffeeMachine m; t=1000; m.begin();
   const float loss=m.extraction_.loss();
-  float cup=0, drip=0;
-  auto weigh=[&](){ if(t%100==0){ char s[24]; snprintf(s,24,"w %.1f\n",120.0f+cup); Serial.in+=s; } };   // a cup of 120 g on the scale
+  float cup=0, drip=0, base=120.0f;   // a cup of 120 g on the scale; the bridge tares it when the machine asks (the line TARE)
+  auto weigh=[&](){ if(Serial.out.find("TARE\n")!=std::string::npos){ base=-cup; Serial.out.clear(); }
+                    if(t%100==0){ char s[24]; snprintf(s,24,"w %.1f\n",base+cup); Serial.in+=s; } };
   CHECK(!m.screen_.volumeInGrams_);                                       // no scale yet: ml
   for(int i=0;i<50;i++){ t+=10; weigh(); m.update(); }
   CHECK(m.extraction_.scaleReady(t) && m.screen_.volumeInGrams_);         // the scale is there: the target is in g
-  m.handleStartButton(); unsigned long t0=t; bool pumped=false;
+  m.handleStartButton(); for(int i=0;i<30 && !m.extraction_.isActive();i++){ t+=10; weigh(); m.update(); }   // waits for the tare
+  CHECK(m.extraction_.isActive() && base+cup==0); unsigned long t0=t; bool pumped=false;
   for(int i=0;i<2500;i++){                                               // 5 ml/s of In, 2 g/s into the cup, 3 g of drops after the stop
     t+=10;
     if(m.extraction_.isActive()){ m.flow_.in=(t-t0)*0.005f; m.flow_.rate=300; cup+=0.02f; pumped=true; drip=3.0f; }
@@ -1015,7 +1019,7 @@ static void weighed(){
   CHECK(m.extraction_.weighed() && m.extraction_.state()==EXTRACTION_FINISHED);
   CHECK(m.screen_.volumeInGrams_);                                        // the result is a weight
   { bool drawn=false; for(auto&c:calls) if(c.find("vol(")==0 && c.find(",8,")!=std::string::npos) drawn=true; CHECK(drawn); }   // PHASE_TAG_WEIGHT
-  CHECK(std::abs(m.screen_.weightTenths_-(int)((120.0f+cup)*10.0f+0.5f))<=1);   // the screen is the display of the scale: its weight as it is
+  CHECK(std::abs(m.screen_.weightTenths_-(int)((base+cup)*10.0f+0.5f))<=1);   // the screen is the display of the scale: its weight as it is
   CHECK(m.extraction_.volumeMl()>=19 && m.extraction_.volumeMl()<=22);   // the weight in the cup
   CHECK(!m.screen_.calibrationAvailable());                               // nothing to enter
   const float measured=m.extraction_.netVolumeMl()-m.extraction_.volumeMl();
@@ -1054,7 +1058,8 @@ static void weighed(){
     m3.flow_.in=0; m3.flow_.out=0; m3.flow_.rate=0;
     for(int i=0;i<50;i++){ t+=10; weigh(); m3.update(); }
     const float before=m3.extraction_.loss();
-    m3.handleStartButton(); CHECK(m3.extraction_.isActive());
+    m3.handleStartButton(); for(int i=0;i<30 && !m3.extraction_.isActive();i++){ t+=10; weigh(); m3.update(); }   // waits for the tare
+    CHECK(m3.extraction_.isActive());
     for(int i=0;i<(int)(NO_FLOW_TIMEOUT_MS/10)+50;i++){ t+=10; weigh(); m3.update(); }   // the tank is empty
     CHECK(m3.extraction_.paused());
     m3.handleStartButton(); CHECK(!m3.extraction_.paused());
@@ -1426,8 +1431,9 @@ static void holdArc(){
   encTurn(m,1); encRun(m,400); CHECK(m.screen_.profileScreen());
   encHoldLong(m); CHECK(m.screen_.profileScreen() && !m.settingsMode_);
   encRun(m,PROFILE_NAME_SHOW_MS); CHECK(!m.screen_.profileScreen() && !m.settingsMode_);
-  // outside the mode a short push does nothing
-  encSet(0,1); encRun(m,150); encSet(1,1); encRun(m,300); CHECK(!m.settingsMode_ && !m.extraction_.isActive());
+  // outside the mode, without a scale, a short push does nothing (with one it tares it: tare())
+  Serial.out.clear(); encSet(0,1); encRun(m,150); encSet(1,1); encRun(m,300);
+  CHECK(!m.settingsMode_ && !m.extraction_.isActive() && Serial.out.find("TARE")==std::string::npos);
   // the long push still leaves it too
   encHoldLong(m); CHECK(m.settingsMode_); encHoldLong(m); CHECK(!m.settingsMode_);
   // not while something runs: the arc of the extraction is not touched, the long push does nothing
@@ -1450,4 +1456,45 @@ static void holdArc(){
   m.handleStartButton(); encRun(m,3000);
   printf("hold arc: ok\n");
 }
-int main(){ selectButton(); SPI.hook=answer; probeAt(93.0); scenario(); water(); autoSave(); noWater(); temperatureError(); startup(); manualMode(); calibration(); directCalibration(); startButton(); journal(); coldBoiler(); remoteSettings(); bootLog(); steaming(); steamTimeout(); steamSwitch(); flashOutsideExtraction(); stopDelay(); weighed(); weighedArc(); standby(); overpressure(); profiles(); ownValuesAndCycle(); manualAndTime(); pressureCalibration(); settingsNavigation(); holdArc(); printf(fails?"%d FAIL\n":"ALL OK\n",fails); return fails!=0; }
+// The tare (asked by the user 2026-12-08): the machine asks for it with the console line TARE (the ESP32 bridge or the phone app tares
+// the scale). A short push of the encoder at rest; and the start button, whose extraction waits for the tared weight (TARE_WAIT_MAX_MS
+// at most), starts at once on a scale already at 0, and is cancelled by a second push.
+static void tare(){
+  memset(EEPROM.mem,0xFF,sizeof(EEPROM.mem)); SettingsStore st; st.load(); SAVE(st,preinfusion,0); SAVE(st,preinfusionWait,0); SAVE(st,volume,20);
+  pins[PIN_START_BUTTON]=1; pins[PIN_SELECT_BUTTON]=1; encSet(1,1);
+  CoffeeMachine m; t=1000; m.begin();
+  float weight=120.0f;   // what the scale reads (nobody tares it here: the test answers by hand)
+  auto feed=[&](int ms){ for(int i=0;i<ms/10;i++){ t+=10; if(t%100==0){ char s[24]; snprintf(s,24,"w %.1f\n",weight); Serial.in+=s; } m.update(); } };
+  auto finish=[&](){ m.extraction_.stop(EXTRACTION_FINISHED); feed(SCALE_SETTLE_MS+EXTRACTION_RESULT_DISPLAY_MS+500); };
+  feed(1000); CHECK(m.extraction_.scaleReady(t));
+  // a short push of the encoder at rest asks for a tare, and does nothing else
+  Serial.out.clear(); encSet(0,1); feed(150); encSet(1,1); feed(300);
+  CHECK(Serial.out=="TARE\n" && !m.settingsMode_ && !m.extraction_.isActive());
+  // the start button: the tare is asked, the pump waits for the tared weight...
+  Serial.out.clear(); m.handleStartButton(); feed(500);
+  CHECK(Serial.out=="TARE\n" && m.tareStartPending_ && !m.extraction_.isActive() && !PUMPON);
+  // ...and starts on it, weighed
+  weight=0.0f; feed(200); CHECK(!m.tareStartPending_ && m.extraction_.isActive() && m.extraction_.startedWeighed());
+  // during the extraction a short push of the encoder asks nothing (the weight must not jump)
+  Serial.out.clear(); encSet(0,1); feed(150); encSet(1,1); feed(300); CHECK(Serial.out.find("TARE")==std::string::npos);
+  finish();
+  // already at 0: no tare, the extraction starts at once
+  weight=0.2f; feed(300); Serial.out.clear(); m.handleStartButton();
+  CHECK(m.extraction_.isActive() && !m.tareStartPending_ && Serial.out.find("TARE")==std::string::npos);
+  finish();
+  // no tare comes: it starts anyway after TARE_WAIT_MAX_MS, its zero is the weight at the start
+  weight=50.0f; feed(300); m.handleStartButton(); feed(TARE_WAIT_MAX_MS-300); CHECK(!m.extraction_.isActive());
+  feed(500); CHECK(m.extraction_.isActive() && m.extraction_.startedWeighed());
+  finish();
+  // a second push while it waits: nothing starts
+  m.handleStartButton(); feed(300); m.handleStartButton(); feed(TARE_WAIT_MAX_MS+500);
+  CHECK(!m.extraction_.isActive() && !m.tareStartPending_ && !PUMPON);
+  // the scale goes away while it waits: it starts at once, on the flow sensors
+  m.handleStartButton(); feed(300); CHECK(m.tareStartPending_);
+  for(int i=0;i<(int)(SCALE_TIMEOUT_MS/10)+10;i++){ t+=10; m.update(); }
+  CHECK(m.extraction_.isActive() && !m.extraction_.startedWeighed());
+  finish(); Serial.in.clear(); Serial.out.clear();
+  printf("tare: ok\n");
+}
+
+int main(){ selectButton(); SPI.hook=answer; probeAt(93.0); scenario(); water(); autoSave(); noWater(); temperatureError(); startup(); manualMode(); calibration(); directCalibration(); startButton(); journal(); coldBoiler(); remoteSettings(); bootLog(); steaming(); steamTimeout(); steamSwitch(); flashOutsideExtraction(); stopDelay(); weighed(); weighedArc(); standby(); overpressure(); profiles(); ownValuesAndCycle(); manualAndTime(); pressureCalibration(); settingsNavigation(); holdArc(); tare(); printf(fails?"%d FAIL\n":"ALL OK\n",fails); return fails!=0; }

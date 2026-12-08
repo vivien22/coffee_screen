@@ -396,6 +396,11 @@
 // every time, with the delay learned up to 2 s that this cap did not let act.
 #define SCALE_ANTICIPATION_MAX_G     20.0f
 #define SCALE_LEARN_MIN_G_PER_S      0.5f      // nothing is learned from a weaker flow into the cup
+// Tare (asked by the user 2026-12-08): the machine asks for it with the console line "TARE" (the ESP32 bridge or the phone app tares the
+// scale). At the start button, when the scale is there and does not read about 0, the pump waits for the tared weight: a tare that came
+// after the start would look like the cup taken away (SCALE_DROP_G). Also a short push of the encoder at rest.
+#define TARE_ZERO_G                  0.5f      // closer to 0 than this: already tared, the extraction starts at once
+#define TARE_WAIT_MAX_MS             2000UL    // no tared weight by then: the extraction starts anyway (its zero is the weight at the start)
 // The screen shows the weight of the scale instead of the volume while weights arrive (a scale display). A gap this long ends it;
 // a turn of the target shows the target this long.
 #define WEIGHT_DISPLAY_TIMEOUT_MS    2000UL

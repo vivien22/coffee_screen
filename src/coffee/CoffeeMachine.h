@@ -47,6 +47,9 @@ class CoffeeMachine {
     void pollStartButton();    // the start / stop button: acts on the push
     void handleStartButton();  // extraction running: handleExtractionPush(); nothing running: keep the settings, volume, start
     void startExtraction(uint32_t pressTime);   // keep the settings and start the AUTO extraction
+    void askTare();            // the line "TARE" on the console: the bridge or the phone app tares the scale
+    void tareAtRest();         // short push of the encoder: a tare, when nothing runs and the scale is there
+    void updateTareStart(uint32_t now);   // the extraction asked by the start button waits for the tared weight
     void handlePush(PushEvent pushEvent);   // short (flush; settings mode: start / validate the edit), double or long (warm up)
     void handleExtractionPush();   // what the start / stop button does while something runs: end the extraction, the flush or the warm up
     void startFlush();         // push of the select button, nothing running
@@ -123,6 +126,8 @@ class CoffeeMachine {
     uint8_t extractionProfile_ = 0;   // the profile of the last extraction (its stop delay is learned and saved)
     bool scaleStopDelayPending_ = false;   // the same for the one learned on the scale
     bool arcOnDrops_ = false;   // the arc of a weighed extraction stays after its stop, while the drops are measured
+    bool tareStartPending_ = false;   // the start button was pushed, the extraction waits for the tared weight (updateTareStart)
+    uint32_t tareAskedAt_ = 0;
     uint32_t targetShownUntil_ = 0;   // the target stays on the screen, not the weight of the scale, until then
     bool standby_ = false;            // the heater is off after STANDBY_MINUTES without activity
     uint32_t lastActivityAt_ = 0;

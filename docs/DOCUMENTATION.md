@@ -378,7 +378,10 @@ USB-C data cable; the phone powers the board. Plugging the board in opens the ap
 whether to open Ascaso connect for this device: "always" also grants the access to it); in an app opened by hand, **Connect** opens
 the serial line. The scale is looked for and connected by itself while the app is open. The tab **Journal** reads the journal and keeps
 the last one, to look at it again without the machine; the tab **Settings** lists and changes the settings of the machine (below).
-The app has no access to the network. The page is `tools/journal_viewer.html`, copied into the app at every build.
+Without the board on its USB, the app looks for the **coffee bridge** on the Wi-Fi (an ESP32-S3 plugged into the board, repo
+[esp32_bridge](https://github.com/vivien22/esp32_bridge), http://coffee-screen.local): journal and settings go through it, the weight
+and the Tare button are those of the scale it holds. That is the only use the app makes of the network. The bridge also serves this
+same page to a browser, and flashes the board over the Wi-Fi (see its README). The page is `tools/journal_viewer.html`, copied into the app at every build.
 
 Build it with Android Studio (*Open*, the `tools/android` folder) or from that folder with `./gradlew assembleDebug` (`JAVA_HOME` = the
 `jbr` folder of Android Studio, `local.properties` with `sdk.dir=...`), then install `app/build/outputs/apk/debug/app-debug.apk` on
@@ -684,6 +687,14 @@ heater and the arc use In - Out as before.
   weight goes into the `cal` field of the journal. CAL is not offered for that extraction (a turn over the result sets the
   volume as usual). The loss still matters for the extractions without the scale.
 - The warm up of the cup counts the water, never the weight. A manual extraction keeps the weight.
+- **The tare from the machine** (asked by the user 2026-12-08): the machine prints the console line `TARE`, and whoever holds the
+  scale (the ESP32 bridge `esp32_bridge`, or the app) tares it. Two moments:
+  - **at the start button**, when the scale is there and does not read about 0 (`TARE_ZERO_G` 0.5 g): the tare is asked and the
+    pump waits for the tared weight, at most `TARE_WAIT_MAX_MS` (2 s; then it starts anyway, the zero being the weight at the
+    start as before). A tare that came after the start would look like the cup taken away. Already at 0: it starts at once. A
+    second push of the start button during the wait cancels it; the scale lost meanwhile starts it at once on the flow sensors.
+  - **a short push of the encoder** outside the settings mode and the profile screen, at rest only (not while anything runs,
+    nor while the drops after a weighed extraction are measured), with the scale there. Without a scale it still does nothing.
 - **The screen shows "g" instead of "ml"** wherever the volume is a weight: the target at rest while the weights arrive, the cup
   during a weighed extraction and its result (also during the flush after it). The pre-infusion, the warm up and CAL stay in ml;
   an extraction that lost the scale goes back to ml with the flow sensors. The "g" (glyph '7' of `FontUnit`) is drawn 2 px higher

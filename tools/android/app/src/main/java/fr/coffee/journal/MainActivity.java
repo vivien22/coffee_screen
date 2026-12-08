@@ -15,6 +15,8 @@ import android.hardware.usb.UsbDevice;
 import android.hardware.usb.UsbManager;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.view.WindowInsets;
 import android.view.WindowManager;
 import android.webkit.JavascriptInterface;
@@ -39,7 +41,11 @@ import java.util.concurrent.atomic.AtomicBoolean;
  * The Bluetooth scale (a Timemore Dot, ScaleLink) is looked for and connected by itself from the start of the app (the permissions
  * are asked first). Each of its weights goes to the machine as "w <grams>" while the machine is connected (it stops the extraction on
  * them, src/coffee/ScaleVolume.h); the page gets scaleChanged(state, grams, sending) and has a Tare button (AndroidSerial.tare()).
- * The screen of the phone stays on while the scale is connected.
+ * The screen of the phone stays on while the scale is connected. When the machine asks for a tare (its line TARE), the scale is tared.
+ *
+ * Without the machine on the USB, the app uses the coffee bridge over the Wi-Fi (BridgeLink, an ESP32 plugged into the machine in
+ * place of the phone): looked for when the page opens, and by Connect. The bridge holds the scale itself: the scale of the phone is
+ * stopped meanwhile, and the state and the weight of the bridge are shown instead (polled); the Tare button tares through it.
  */
 public class MainActivity extends Activity {
 
@@ -66,6 +72,15 @@ public class MainActivity extends Activity {
     private final AtomicBoolean weightQueued = new AtomicBoolean(false);
     private volatile float latestWeight;
     private String scaleState = "off";         // UI thread
+
+    // The coffee bridge over the Wi-Fi: its commands go by the thread "serial", its state is polled on the thread "poller"
+    private static final long POLL_MS = 500;
+    private static final int POLL_FAILURES_MAX = 4;   // then the bridge is taken as gone
+    private BridgeLink bridge;                  // null = not through the bridge; used by the thread "serial" only
+    private BridgeLink polled;                  // the same, for the UI thread
+    private int pollFailures = 0;               // UI thread
+    private final ExecutorService poller = Executors.newSingleThreadExecutor();
+    private final Handler main = new Handler(Looper.getMainLooper());
 
     // The answer to the "allow access to the USB device?" question, and the machine being unplugged (or restarting)
     private final BroadcastReceiver usbReceiver = new BroadcastReceiver() {
@@ -117,6 +132,9 @@ public class MainActivity extends Activity {
             @Override
             public void onPageFinished(WebView view, String url) {
                 pageReady = true;
+                if (!pluggedIn && MachineLink.find(MainActivity.this) == null) {
+                    connectBridge(true);   // the machine is not on the USB: the bridge, if it is on this Wi-Fi
+                }
                 connectIfPluggedIn();
             }
         });
@@ -236,6 +254,9 @@ public class MainActivity extends Activity {
     @Override
     protected void onDestroy() {
         scale.stop();
+        polled = null;
+        main.removeCallbacksAndMessages(null);
+        poller.shutdown();
         weights.shutdown();
         unregisterReceiver(usbReceiver);
         serial.execute(this::closeLink);
@@ -248,7 +269,7 @@ public class MainActivity extends Activity {
     private void connect() {
         UsbDevice device = MachineLink.find(this);
         if (device == null) {
-            linkChanged(false, "No machine found. Plug the phone into the Arduino with a USB data cable.");
+            connectBridge(false);
             return;
         }
 
@@ -264,7 +285,7 @@ public class MainActivity extends Activity {
         serial.execute(() -> {
             try {
                 closeLink();
-                link = MachineLink.open(this, device);
+                link = MachineLink.open(this, device, () -> runOnUiThread(() -> scale.tare()));
                 weightLink = link;
                 runOnUiThread(() -> linkChanged(true, ""));
             } catch (Exception e) {
@@ -286,6 +307,90 @@ public class MainActivity extends Activity {
             link.close();
             link = null;
         }
+        if (bridge != null) {
+            bridge = null;
+            runOnUiThread(this::leaveBridge);
+        }
+    }
+
+    // ------------------------------------------------------------ the coffee bridge over the Wi-Fi
+
+    // quiet: when the page opens, a bridge not found says nothing
+    private void connectBridge(boolean quiet) {
+        if (!quiet) {
+            linkChanged(false, "Looking for the coffee bridge on the Wi-Fi...");
+        }
+        serial.execute(() -> {
+            closeLink();
+            BridgeLink found = BridgeLink.find(this, preferences());
+            if (found == null) {
+                if (!quiet) {
+                    runOnUiThread(() -> linkChanged(false, "No machine found. Plug the phone into the Arduino with a USB data cable, "
+                            + "or join the Wi-Fi of the coffee bridge (http://coffee-screen.local)."));
+                }
+                return;
+            }
+            bridge = found;
+            runOnUiThread(() -> {
+                scale.stop();   // the bridge holds the scale: the phone leaves it alone
+                polled = found;
+                pollFailures = 0;
+                poll();
+                linkChanged(true, "");
+            });
+        });
+    }
+
+    private void leaveBridge() {
+        polled = null;
+        main.removeCallbacksAndMessages(null);
+        getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        if (!isDestroyed()) {
+            startScale();   // the scale of the phone again
+        }
+    }
+
+    private void poll() {
+        BridgeLink target = polled;
+        if (target == null || poller.isShutdown()) {
+            return;
+        }
+        poller.execute(() -> {
+            try {
+                JSONObject state = target.state();
+                runOnUiThread(() -> bridgeState(target, state));
+            } catch (IOException e) {
+                runOnUiThread(() -> bridgeSilent(target));
+            }
+        });
+    }
+
+    private void bridgeState(BridgeLink target, JSONObject state) {
+        if (polled != target) {
+            return;   // left meanwhile
+        }
+        pollFailures = 0;
+        String scaleNow = state.optString("scale", "?");
+        boolean connectedScale = scaleNow.equals("connected");
+        if (connectedScale) {
+            getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        } else {
+            getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        }
+        String grams = state.isNull("grams") ? "null" : String.valueOf(state.optDouble("grams"));
+        call("scaleChanged(" + JSONObject.quote(scaleNow) + ", " + grams + ", " + state.optBoolean("r4") + ")");
+        main.postDelayed(this::poll, POLL_MS);
+    }
+
+    private void bridgeSilent(BridgeLink target) {
+        if (polled != target) {
+            return;
+        }
+        if (++pollFailures >= POLL_FAILURES_MAX) {
+            disconnect("The coffee bridge does not answer any more (Wi-Fi).");
+            return;
+        }
+        main.postDelayed(this::poll, POLL_MS);
     }
 
     // Sends a command on the serial thread (several seconds at worst)
@@ -300,10 +405,10 @@ public class MainActivity extends Activity {
 
         serial.execute(() -> {
             try {
-                if (link == null) {
+                if (link == null && bridge == null) {
                     throw new IOException("not connected");
                 }
-                String text = link.exchange(command);
+                String text = link != null ? link.exchange(command) : bridge.exchange(command);
                 runOnUiThread(() -> finish(command, text));
             } catch (Exception e) {
                 closeLink();   // the line is not to be trusted any more: Connect again
@@ -361,7 +466,20 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public void tare() {
-            runOnUiThread(() -> scale.tare());
+            runOnUiThread(() -> {
+                BridgeLink target = polled;
+                if (target == null) {
+                    scale.tare();
+                    return;
+                }
+                poller.execute(() -> {
+                    try {
+                        target.tare();
+                    } catch (IOException ignored) {
+                        // no scale on the bridge: nothing to tare, as with the scale of the phone
+                    }
+                });
+            });
         }
 
         @JavascriptInterface

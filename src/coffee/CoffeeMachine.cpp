@@ -7,6 +7,7 @@
 #include "../settings/BootLog.h"
 #include "../drivers/ConsoleOut.h"
 #include "../platform/Platform.h"
+#include <math.h>
 #include <string.h>
 
 // screen_ is set up by begin(): its members are not given a value by the constructor
@@ -105,6 +106,7 @@ void CoffeeMachine::update() {
   pollSteamSwitch();
 
   const uint32_t now = millis();
+  updateTareStart(now);
 
   if (settingsMode_ && (uint32_t)(now - lastActivityAt_) >= SETTINGS_MODE_TIMEOUT_MS) {
     leaveSettingsMode();
@@ -557,7 +559,8 @@ void CoffeeMachine::pollEncoder() {
     return;
   }
   const bool push = pushEvent == PUSH_LONG || (pushEvent != PUSH_NONE && (settingsMode_ || screen_.profileScreen()));
-  if (leftSteps == 0 && rightSteps == 0 && !push) {
+  const bool tarePush = pushEvent == PUSH_SHORT && !push;   // elsewhere a short push tares the scale (asked by the user 2026-12-08)
+  if (leftSteps == 0 && rightSteps == 0 && !push && !tarePush) {
     return;
   }
 
@@ -578,6 +581,9 @@ void CoffeeMachine::pollEncoder() {
     }
     toggleSettingsMode();
     return;
+  }
+  if (tarePush) {
+    tareAtRest();
   }
 
   const int16_t delta = ((int16_t)rightSteps - (int16_t)leftSteps) * ENCODER_STEP;
@@ -1004,6 +1010,10 @@ void CoffeeMachine::pollStartButton() {
 //   after a no-water error: the error is cleared, nothing is started;
 //   nothing is running: whatever was being set is kept, the volume is selected again and an extraction starts.
 void CoffeeMachine::handleStartButton() {
+  if (tareStartPending_) {
+    tareStartPending_ = false;   // a second push while the start waits for the tare: nothing starts
+    return;
+  }
   endSettingsMode();   // the start button leaves the settings mode (what was being set is kept below)
   if (stopCalibration("button")) {
     return;   // the push stops the calibration, nothing else
@@ -1040,7 +1050,52 @@ void CoffeeMachine::handleStartButton() {
     validateCalibration();
   }
   screen_.selectVolume();
-  startExtraction(millis());
+
+  // The scale is there and not at 0: it is tared first, and the extraction starts on the tared weight (updateTareStart). Its zero is the
+  // weight at the start: a tare that came after it would look like the cup taken away.
+  const uint32_t now = millis();
+  if (extraction_.scaleReady(now) && fabsf(extraction_.scaleGrams()) >= TARE_ZERO_G) {
+    askTare();
+    tareStartPending_ = true;
+    tareAskedAt_ = now;
+    return;
+  }
+  startExtraction(now);
+}
+
+// The bridge (or the phone app) reads the line and tares the scale; nothing comes back but the weights. Nobody reading: dropped.
+void CoffeeMachine::askTare() {
+  consoleStart(true);   // nothing runs: the pump is off
+  consolePrintln("TARE");
+}
+
+// Short push of the encoder outside the settings mode and the profile screen: only at rest (the weight of a running extraction, or of
+// its drops after the stop, must not jump) and with the scale there.
+void CoffeeMachine::tareAtRest() {
+  const uint32_t now = millis();
+  const bool idle = !extraction_.isActive() && !extraction_.hasNoWaterError() && !extraction_.settlePending() && !arcOnDrops_ &&
+                    !steaming_ && !cooldown_.active() && !tareStartPending_;
+  if (idle && extraction_.scaleReady(now)) {
+    askTare();
+  }
+}
+
+// The extraction asked by the start button starts on the first weight near 0, or after TARE_WAIT_MAX_MS whatever it reads (a tare
+// that never came: the weight at the start is the zero, as without a tare), or at once if the scale went away. Something else that
+// started meanwhile (a flush, the steaming mode) cancels it.
+void CoffeeMachine::updateTareStart(uint32_t now) {
+  if (!tareStartPending_) {
+    return;
+  }
+  if (extraction_.isActive() || steaming_ || standby_ || cooldown_.active()) {
+    tareStartPending_ = false;
+    return;
+  }
+  const bool tared = extraction_.scaleReady(now) && fabsf(extraction_.scaleGrams()) < TARE_ZERO_G;
+  if (tared || !extraction_.scaleReady(now) || (uint32_t)(now - tareAskedAt_) >= TARE_WAIT_MAX_MS) {
+    tareStartPending_ = false;
+    startExtraction(now);
+  }
 }
 
 // Settings mode, navigation (asked by the user 2026-12-08): a turn goes to the next / previous parameter of the cycle, wrapping around (the

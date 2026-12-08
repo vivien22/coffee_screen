@@ -1,0 +1,176 @@
+package fr.coffee.journal;
+
+import android.content.Context;
+import android.content.SharedPreferences;
+import android.net.nsd.NsdManager;
+import android.net.nsd.NsdServiceInfo;
+
+import org.json.JSONException;
+import org.json.JSONObject;
+
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.net.HttpURLConnection;
+import java.net.URI;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicReference;
+
+/**
+ * The machine over the Wi-Fi: the ESP32 bridge (repo esp32_bridge) plugged into the R4 in place of the phone, at
+ * http://coffee-screen.local. It holds the scale itself and sends its weights to the R4; the app reads the journal and the settings
+ * through it (/command?c=...), polls its state (/state) and asks it for a tare (POST /tare). Its methods block: never on the UI thread.
+ *
+ * Found by its address remembered from the last time, else by a search of the local network (the bridge announces _http._tcp under
+ * the name coffee-screen), else by the name coffee-screen.local.
+ */
+final class BridgeLink {
+
+    private static final String KEY_ADDRESS = "bridgeAddress";
+    private static final String SERVICE_TYPE = "_http._tcp.";
+    private static final String SERVICE_NAME = "coffee-screen";
+    private static final long SEARCH_TIMEOUT_MS = 6000;
+    private static final int CHECK_TIMEOUT_MS = 2000;
+    private static final int COMMAND_TIMEOUT_MS = 20000;   // the bridge waits 10 s at most for the R4
+
+    private final String base;   // http://192.168.1.163
+
+    private BridgeLink(String address) {
+        base = "http://" + address;
+    }
+
+    /** The bridge, or null if none answers on this network. */
+    static BridgeLink find(Context context, SharedPreferences preferences) {
+        String remembered = preferences.getString(KEY_ADDRESS, null);
+        if (remembered != null && answers(remembered)) {
+            return new BridgeLink(remembered);
+        }
+        String found = search(context);
+        if (found != null && answers(found)) {
+            preferences.edit().putString(KEY_ADDRESS, found).apply();
+            return new BridgeLink(found);
+        }
+        if (answers(SERVICE_NAME + ".local")) {   // a phone that resolves the .local names itself
+            return new BridgeLink(SERVICE_NAME + ".local");
+        }
+        return null;
+    }
+
+    private static boolean answers(String address) {
+        try {
+            new BridgeLink(address).state(CHECK_TIMEOUT_MS);
+            return true;
+        } catch (IOException e) {
+            return false;
+        }
+    }
+
+    // The address of the bridge on the local network (mDNS), or null
+    private static String search(Context context) {
+        NsdManager nsd = (NsdManager) context.getSystemService(Context.NSD_SERVICE);
+        AtomicReference<String> address = new AtomicReference<>();
+        CountDownLatch done = new CountDownLatch(1);
+
+        NsdManager.DiscoveryListener discovery = new NsdManager.DiscoveryListener() {
+            @Override
+            public void onServiceFound(NsdServiceInfo service) {
+                if (!service.getServiceName().equalsIgnoreCase(SERVICE_NAME)) {
+                    return;
+                }
+                nsd.resolveService(service, new NsdManager.ResolveListener() {
+                    @Override
+                    public void onServiceResolved(NsdServiceInfo resolved) {
+                        if (resolved.getHost() != null) {
+                            address.set(resolved.getHost().getHostAddress());
+                        }
+                        done.countDown();
+                    }
+
+                    @Override
+                    public void onResolveFailed(NsdServiceInfo failed, int errorCode) {
+                        // another resolution was going on: the search waits for its end
+                    }
+                });
+            }
+
+            @Override public void onDiscoveryStarted(String serviceType) { }
+            @Override public void onServiceLost(NsdServiceInfo service) { }
+            @Override public void onDiscoveryStopped(String serviceType) { }
+            @Override public void onStartDiscoveryFailed(String serviceType, int errorCode) { done.countDown(); }
+            @Override public void onStopDiscoveryFailed(String serviceType, int errorCode) { }
+        };
+
+        nsd.discoverServices(SERVICE_TYPE, NsdManager.PROTOCOL_DNS_SD, discovery);
+        try {
+            done.await(SEARCH_TIMEOUT_MS, TimeUnit.MILLISECONDS);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
+        try {
+            nsd.stopServiceDiscovery(discovery);
+        } catch (IllegalArgumentException ignored) {
+            // the search did not start
+        }
+        return address.get();
+    }
+
+    String address() {
+        return base.substring("http://".length());
+    }
+
+    /** A console command (j, s, s @N, s name value): the text of the R4, the same as over the USB. A cut answer is returned too. */
+    String exchange(String command) throws IOException {
+        return request("GET", "/command?c=" + URLEncoder.encode(command, "UTF-8"), COMMAND_TIMEOUT_MS);
+    }
+
+    /** {"r4":true,"scale":"connected","grams":36.4,"battery":80,...}, grams null without a weight */
+    JSONObject state() throws IOException {
+        return state(CHECK_TIMEOUT_MS);
+    }
+
+    private JSONObject state(int timeoutMs) throws IOException {
+        try {
+            return new JSONObject(request("GET", "/state", timeoutMs));
+        } catch (JSONException e) {
+            throw new IOException("not the coffee bridge");
+        }
+    }
+
+    void tare() throws IOException {
+        request("POST", "/tare", CHECK_TIMEOUT_MS);
+    }
+
+    // The text of the answer; an error of the bridge (R4 absent, no answer) is thrown with its text
+    private String request(String method, String path, int timeoutMs) throws IOException {
+        HttpURLConnection connection = (HttpURLConnection) URI.create(base + path).toURL().openConnection();
+        try {
+            connection.setRequestMethod(method);
+            connection.setInstanceFollowRedirects(false);   // the tare answers with a redirection to its page
+            connection.setConnectTimeout(timeoutMs);
+            connection.setReadTimeout(timeoutMs);
+            int code = connection.getResponseCode();
+            InputStream stream = code >= 400 ? connection.getErrorStream() : connection.getInputStream();
+            String text = stream == null ? "" : read(stream);
+            if (code >= 400) {
+                throw new IOException(text.isEmpty() ? "the bridge answered " + code : text.trim());
+            }
+            return text;
+        } finally {
+            connection.disconnect();
+        }
+    }
+
+    private static String read(InputStream stream) throws IOException {
+        try (InputStream in = stream) {
+            ByteArrayOutputStream out = new ByteArrayOutputStream();
+            byte[] buffer = new byte[8192];
+            for (int n; (n = in.read(buffer)) > 0; ) {
+                out.write(buffer, 0, n);
+            }
+            return out.toString(StandardCharsets.US_ASCII.name());
+        }
+    }
+}

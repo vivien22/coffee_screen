@@ -48,6 +48,11 @@ CJMCU-111 encoder, MAX31865 + PT100, PID heater, pump and 3-way valve relays, tw
   release (a push is reported 100 ms after its release). The long push is not concerned by the first rule. Counters printed and reset by
   the console letter `e` (`ENCODER pushes N | rejected after turn N | rejected gb N`, `CJMCU111::takeStatusLine()`). Tests `test_encoder`,
   `test_serial_console`, `test_machine`.
+- Tare (asked by the user 2026-12-08; REPLACES "outside the mode a short push does nothing" when the scale is there): the machine prints
+  the console line `TARE` (`CoffeeMachine::askTare()`), the ESP32 bridge (repo esp32_bridge) or the app tares the scale. At the start
+  button with the scale there and not within `TARE_ZERO_G` of 0, the pump waits for the tared weight (`tareStartPending_`,
+  `updateTareStart()`, `TARE_WAIT_MAX_MS` 2 s then starts anyway; a second push cancels). A short push of the encoder at rest
+  (`tareAtRest()`: nothing running, no drops measured) asks a tare. Test `tare()` of `test_machine`; the weighed tests answer the TARE.
 - Direct CAL (asked by the user 2026-12-05): while the result of a successful AUTO extraction is shown, a turn selects CAL and sets it
   (no settings mode). CHANGED 2026-12-06 (asked by the user, REPLACES "only the select button / bouton façade validates it" and "dropped"):
   the select button no longer has a validation of its own. The weight is validated BY ITSELF `CALIBRATION_TIMEOUT_MS` (5 s) after the last
@@ -118,6 +123,9 @@ CJMCU-111 encoder, MAX31865 + PT100, PID heater, pump and 3-way valve relays, tw
   why and where it restarted. `tools/journal_viewer.html` (double-click `tools/read_journal.bat`: Chrome or Edge, Web Serial, sends `j`, closes the
   port, draws; `#test` = self test, `#demo` = example) or `tools/journal_view.py --port COM12` ask and draw. The old sketch `tools/journal_dump.cpp` is gone. Tests: `test_journal`, `test_serial_console` (the stub `Serial` of
   `test/stubs/Arduino.h` keeps `out` and gives `in`) and `journal()` of `test_machine`.
+- ESP32 bridge (repo esp32_bridge, 2026-12-08): the ESP32-S3 as USB host of the R4: scale, journal page over Wi-Fi, R4 flash
+  (`POST /update`). It keeps a COPY of `tools/journal_viewer.html` (`web/`): copy it there after any change. The app uses it
+  (`BridgeLink`) when the board is not on its USB.
 - Android app (`tools/android/`, asked by the user 2026-12-05, tried on their S26+): Java, usb-serial-for-android, a WebView of
   `tools/journal_viewer.html` (copied at build: a single viewer; the page talks to the app through `window.AndroidSerial`, hides the raw
   text there, smoothing checked by default everywhere). The page has the Journal / Settings tabs in the browser too (Web Serial, port closed after each command; asked 2026-12-05). Plugging the board in opens the app and connects (asked 2026-12-05, REPLACES the "no automatic connection" asked earlier that day); else a Connect button (port kept open, `MachineLink`), tabs Journal / Settings. A change of the `j` or `s` answers or of the page needs the app rebuilt:

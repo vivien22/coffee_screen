@@ -117,15 +117,6 @@ nav button.on { color: var(--ink); font-weight: 600; border-bottom-color: var(--
     <p><button id="settings-read">Read again</button></p>
   </section>
   <section class="cards" id="summary"></section>
-  <section class="card" id="chart-water" hidden>
-    <h2>Where the water went</h2>
-    <div class="legend"><span><i style="background:var(--cup)"></i>in the cup</span><span><i style="background:var(--loss)"></i>loss (CAL)</span><span><i style="background:var(--out)"></i>back by the OPV (Out)</span><span>black tick: the target</span></div>
-    <div class="scroll" id="water"></div>
-  </section>
-  <section class="card" id="chart-more" hidden>
-    <h2>Duration and temperature</h2>
-    <div class="scroll" id="more"></div>
-  </section>
   <section class="card" id="chart-flow" hidden>
     <h2>Flow during an extraction</h2>
     <div class="controls">
@@ -135,6 +126,15 @@ nav button.on { color: var(--ink); font-weight: 600; border-bottom-color: var(--
     <div class="legend"><span><i style="background:var(--flowin)"></i>flow In (ml/s)</span><span><i style="background:var(--out)"></i>flow Out (ml/s)</span><span><i style="background:var(--cup)"></i>flow to the cup, In − Out (ml/s)</span><span id="pump-key" hidden><i style="background:var(--pump)"></i>pump (%)</span><span id="pressure-key" hidden><i style="background:var(--pressure)"></i>pressure (bar, right scale)</span><span><i id="low-key" style="background:var(--out);height:3px;vertical-align:middle"></i><span id="low-name">volume Out (ml, lower chart)</span></span></div>
     <div class="scroll"><div id="flow"></div></div>
     <p class="note" id="curve-note"></p>
+  </section>
+  <section class="card" id="chart-water" hidden>
+    <h2>Where the water went</h2>
+    <div class="legend"><span><i style="background:var(--cup)"></i>in the cup</span><span><i style="background:var(--loss)"></i>loss (CAL)</span><span><i style="background:var(--out)"></i>back by the OPV (Out)</span><span>black tick: the target</span></div>
+    <div class="scroll" id="water"></div>
+  </section>
+  <section class="card" id="chart-more" hidden>
+    <h2>Duration and temperature</h2>
+    <div class="scroll" id="more"></div>
   </section>
   <section class="card" id="table-card" hidden>
     <h2>Every extraction</h2>

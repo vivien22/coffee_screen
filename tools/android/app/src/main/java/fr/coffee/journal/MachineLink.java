@@ -36,8 +36,9 @@ final class MachineLink {
     private final SerialInputOutputManager reader;
     private final StringBuilder received = new StringBuilder();   // what the reader got; guarded by itself
     private volatile Exception readError;
+    private final StringBuilder line = new StringBuilder();   // the line being received, looked at for TARE (reader thread)
 
-    private MachineLink(UsbSerialPort port) {
+    private MachineLink(UsbSerialPort port, Runnable onTare) {
         this.port = port;
         reader = new SerialInputOutputManager(port, new SerialInputOutputManager.Listener() {
             @Override
@@ -45,6 +46,17 @@ final class MachineLink {
                 // the machine sends plain ASCII: a piece never cuts a character in two
                 synchronized (received) {
                     received.append(new String(data, StandardCharsets.US_ASCII));
+                }
+                // The line TARE: the machine asks for a tare of the scale (its start button, a short push of its encoder)
+                for (byte b : data) {
+                    if (b == '\n' || b == '\r') {
+                        if (line.length() == 4 && line.toString().equals("TARE")) {
+                            onTare.run();
+                        }
+                        line.setLength(0);
+                    } else if (line.length() < 8) {
+                        line.append((char) b);
+                    }
                 }
             }
 
@@ -71,8 +83,8 @@ final class MachineLink {
         return END.matcher(text).find();
     }
 
-    /** Opens the port; the access to the device must have been granted. */
-    static MachineLink open(Context context, UsbDevice device) throws IOException, InterruptedException {
+    /** Opens the port; the access to the device must have been granted. onTare runs on the reader thread. */
+    static MachineLink open(Context context, UsbDevice device, Runnable onTare) throws IOException, InterruptedException {
         UsbSerialDriver driver = UsbSerialProber.getDefaultProber().probeDevice(device);
         if (driver == null) {
             throw new IOException("this device is not a serial port");
@@ -94,7 +106,7 @@ final class MachineLink {
             connection.close();
             throw e;
         }
-        return new MachineLink(port);
+        return new MachineLink(port, onTare);
     }
 
     String exchange(String command) throws IOException, InterruptedException {
