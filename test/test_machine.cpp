@@ -119,7 +119,7 @@ static void noWater(){
   for(int i=0;i<600 && m.extraction_.isActive();i++){ t+=100; m.flow_.in+=0.3f; m.update(); }
   CHECK(!m.extraction_.isActive() && m.extraction_.endReason()==END_TARGET && m.extraction_.completed());
   for(int i=0;i<40;i++){ t+=100; m.update(); }   // settled: a normal one would offer CAL now
-  CHECK(m.extraction_.degraded() && !m.screen_.calibrationAvailable() && !m.directCalibration_);
+  CHECK(m.extraction_.degraded() && !m.screen_.calibrationAvailable());
   // no water again, then the start button pushed twice: the second push ends it, as during any extraction
   for(int i=0;i<40;i++){ t+=100; m.update(); }
   m.handleStartButton(); for(int i=0;i<(int)(NO_FLOW_TIMEOUT_MS/100)+5;i++){ t+=100; m.update(); }
@@ -269,76 +269,34 @@ static void calibration(){
   { memset(EEPROM.mem,0xFF,64); CoffeeMachine m3; t=1000; m3.begin(); CHECK(m3.heater_.setpoint_==DEFAULT_TEMPERATURE+TEMPERATURE_OFFSET); }   // regulated on the probe
   printf("calibration: ok\n");
 }
-// CAL set directly: a turn over the result selects it; it is validated by itself after CALIBRATION_TIMEOUT_MS or by the next action
-static void directCalibration(){
+// A turn over the result ends it and opens the profile screen (2026-12-08); CAL is set in the settings mode only
+static void turnOverResult(){
   memset(EEPROM.mem,0xFF,64); SettingsStore st; st.load(); SAVE(st,preinfusion,0); SAVE(st,preinfusionWait,0);
   CoffeeMachine m; t=1000; m.begin();
   const int16_t target=m.screen_.settings().volume;
   runAuto(m);
-  float net=m.extraction_.netVolumeMl(), before=m.screen_.settings().loss;
-  const int16_t estimate=m.screen_.editor_.calibrationValue_;
-  m.adjustActiveParameter(-3);                          // the first turn selects CAL and counts
-  CHECK(m.screen_.activeParameter()==PARAMETER_CALIBRATION && m.screen_.editor_.calibrationValue_==estimate-3 && m.screen_.settings().volume==target);
-  // each turn restarts CALIBRATION_TIMEOUT_MS: CAL stays past the first one
-  for(int i=0;i<(int)(CALIBRATION_TIMEOUT_MS/100)-10;i++) step(m,100);
-  m.adjustActiveParameter(30-m.screen_.editor_.calibrationValue_);   // the cup holds 30 g
-  for(int i=0;i<(int)(CALIBRATION_TIMEOUT_MS/100)-10;i++) step(m,100);
-  CHECK(m.screen_.activeParameter()==PARAMETER_CALIBRATION && m.screen_.settings().loss==before);
-  calls.clear(); for(int i=0;i<20;i++) step(m,100);     // time over: validated by itself (30 g)
-  CHECK(m.screen_.activeParameter()==PARAMETER_VOLUME && !m.directCalibration_ && has("dur(0,0,0,1)") && !m.screen_.editor_.calibrationAvailable_);
-  { const float e=before+CALIBRATION_GAIN*((net-30)-before);
-    CHECK(m.screen_.settings().loss>e-0.01f && m.screen_.settings().loss<e+0.01f);
-    settle(m); CHECK(savedLoss()>e-0.01f && savedLoss()<e+0.01f); }
-  { Journal jj; JournalEntry je; CHECK(jj.read(0,je) && je.cal==30); }
-  // the select button is an action like the others: it validates at once, then does its own work (a flush)
-  runAuto(m); net=m.extraction_.netVolumeMl(); before=m.screen_.settings().loss;
-  m.adjustActiveParameter(35-m.screen_.editor_.calibrationValue_);
-  m.handlePush(PUSH_SHORT);
-  const float expect=before+CALIBRATION_GAIN*((net-35)-before);
-  CHECK(m.extraction_.isFlush() && PUMPON && !m.directCalibration_ && m.screen_.activeParameter()==PARAMETER_VOLUME && !m.screen_.editor_.calibrationAvailable_);
-  CHECK(m.screen_.settings().loss>expect-0.01f && m.screen_.settings().loss<expect+0.01f);
-  m.handlePush(PUSH_SHORT); CHECK(!m.extraction_.isActive() && !PUMPON);   // stops the flush
-  settle(m); CHECK(savedLoss()>expect-0.01f && savedLoss()<expect+0.01f);
-  { Journal jj; JournalEntry je; CHECK(jj.read(0,je) && je.cal==35); }
-  // the ready screen: the encoder chooses the profile (2026-12-06; the target is set in the settings mode)
-  m.adjustActiveParameter(2); CHECK(m.screen_.profileScreen() && m.screen_.settings().profile==0);   // the first turn: the profile in use
-  m.adjustActiveParameter(1); CHECK(m.screen_.settings().volume==target && m.screen_.settings().profile==1 && m.screen_.profileScreen());
-  m.adjustActiveParameter(-1); CHECK(m.screen_.settings().profile==0);
-  m.adjustActiveParameter(3); CHECK(m.screen_.settings().profile==3);     // the notches that come together all count
-  m.adjustActiveParameter(-3); CHECK(m.screen_.settings().profile==0);
-  // the start button validates it and starts the next extraction
-  runAuto(m); before=m.screen_.settings().loss; net=m.extraction_.netVolumeMl(); m.adjustActiveParameter(-4);
-  { const float w=m.screen_.editor_.calibrationValue_; m.handleStartButton();
-    const float e=before+CALIBRATION_GAIN*((net-w)-before);
-    CHECK(m.screen_.settings().loss>e-0.01f && m.screen_.settings().loss<e+0.01f); }
-  CHECK(m.extraction_.isActive() && m.screen_.activeParameter()==PARAMETER_VOLUME && !m.directCalibration_);
-  m.handleStartButton(); for(int i=0;i<400;i++) step(m,100);
-  // the long push of the encoder validates it, then the settings mode comes
-  runAuto(m); before=m.screen_.settings().loss; net=m.extraction_.netVolumeMl(); m.adjustActiveParameter(-5);
-  { const float w=m.screen_.editor_.calibrationValue_; m.toggleSettingsMode();
-    const float e=before+CALIBRATION_GAIN*((net-w)-before);
-    CHECK(m.screen_.settings().loss>e-0.01f && m.screen_.settings().loss<e+0.01f); }
-  CHECK(m.settingsMode_ && !m.directCalibration_ && !m.screen_.editor_.calibrationAvailable_);
-  m.toggleSettingsMode(); CHECK(!m.settingsMode_);
-  // not touched during the result: the encoder sets the target afterwards, CAL is still in the settings cycle
-  runAuto(m); for(int i=0;i<320;i++) step(m,100);
-  m.adjustActiveParameter(1); CHECK(m.screen_.profileScreen() && m.screen_.settings().profile==0);   // the first turn: the profile in use
-  m.adjustActiveParameter(1); CHECK(m.screen_.activeParameter()==PARAMETER_VOLUME && m.screen_.settings().volume==target && m.screen_.settings().profile==1);
-  m.adjustActiveParameter(-1); CHECK(m.screen_.settings().profile==0);
-  gotoParam(m,PARAMETER_CALIBRATION); CHECK(m.screen_.activeParameter()==PARAMETER_CALIBRATION && !m.directCalibration_);
-  // settings mode: as before, leaving it (long push of the encoder) validates the weight
-  gotoParam(m,PARAMETER_VOLUME); runAuto(m); before=m.screen_.settings().loss; net=m.extraction_.netVolumeMl();
+  const float before=m.screen_.settings().loss;
+  calls.clear();
+  m.adjustActiveParameter(-1);                          // the first turn: the profile in use, the result is over
+  CHECK(!m.resultShown_ && m.screen_.profileScreen() && m.screen_.settings().profile==0 && m.screen_.activeParameter()==PARAMETER_VOLUME);
+  CHECK(m.screen_.settings().volume==target && m.screen_.editor_.calibrationAvailable_);   // same profile: CAL stays in the settings cycle
+  for(int i=0;i<100;i++) step(m,100);                   // the usual screen comes back, at the target and 0 s
+  CHECK(!m.screen_.profileScreen() && has("dur(0,0,0,1)") && m.screen_.settings().loss==before);
+  // settings mode: leaving it validates the weight, as before
+  float net=m.extraction_.netVolumeMl();
   m.toggleSettingsMode(); gotoParam(m,PARAMETER_CALIBRATION); m.adjustActiveParameter(35-m.screen_.editor_.calibrationValue_);
   m.toggleSettingsMode();
   { const float e=before+CALIBRATION_GAIN*((net-35)-before);
     CHECK(m.screen_.settings().loss>e-0.01f && m.screen_.settings().loss<e+0.01f && !m.screen_.editor_.calibrationAvailable_); }
-  // the steam switch validates it too
-  { CoffeeMachine m2; t=1000; m2.begin(); runAuto(m2); before=m2.screen_.settings().loss; net=m2.extraction_.netVolumeMl();
-    m2.adjustActiveParameter(-6);
-    const float w=m2.screen_.editor_.calibrationValue_; m2.enterSteaming();
-    const float e=before+CALIBRATION_GAIN*((net-w)-before);
-    CHECK(m2.steaming_ && !m2.directCalibration_ && m2.screen_.settings().loss>e-0.01f && m2.screen_.settings().loss<e+0.01f); }
-  printf("direct calibration: ok\n");
+  { Journal jj; JournalEntry je; CHECK(jj.read(0,je) && je.cal==35); }
+  // another profile: CAL is withdrawn
+  gotoParam(m,PARAMETER_VOLUME); runAuto(m); CHECK(m.screen_.editor_.calibrationAvailable_);
+  m.adjustActiveParameter(1); m.adjustActiveParameter(1);
+  CHECK(m.screen_.settings().profile==1 && !m.screen_.editor_.calibrationAvailable_);
+  m.adjustActiveParameter(-1); CHECK(m.screen_.settings().profile==0);
+  m.adjustActiveParameter(3); CHECK(m.screen_.settings().profile==3);     // the notches that come together all count
+  m.adjustActiveParameter(-3); CHECK(m.screen_.settings().profile==0);
+  printf("turn over the result: ok\n");
 }
 static bool startsWith(const std::string &s, const char *prefix);
 static int count(const char*name){ int n=0; for(auto&c:calls) if(c==name) n++; return n; }
@@ -1525,4 +1483,4 @@ static void screenOffNever(){
   printf("screen off never: ok\n");
 }
 
-int main(){ selectButton(); SPI.hook=answer; probeAt(93.0); scenario(); water(); autoSave(); noWater(); temperatureError(); startup(); manualMode(); calibration(); directCalibration(); startButton(); journal(); coldBoiler(); remoteSettings(); bootLog(); steaming(); steamTimeout(); steamSwitch(); flashOutsideExtraction(); stopDelay(); weighed(); weighedArc(); standby(); overpressure(); profiles(); ownValuesAndCycle(); manualAndTime(); pressureCalibration(); settingsNavigation(); holdArc(); tare(); screenOffNever(); printf(fails?"%d FAIL\n":"ALL OK\n",fails); return fails!=0; }
+int main(){ selectButton(); SPI.hook=answer; probeAt(93.0); scenario(); water(); autoSave(); noWater(); temperatureError(); startup(); manualMode(); calibration(); turnOverResult(); startButton(); journal(); coldBoiler(); remoteSettings(); bootLog(); steaming(); steamTimeout(); steamSwitch(); flashOutsideExtraction(); stopDelay(); weighed(); weighedArc(); standby(); overpressure(); profiles(); ownValuesAndCycle(); manualAndTime(); pressureCalibration(); settingsNavigation(); holdArc(); tare(); screenOffNever(); printf(fails?"%d FAIL\n":"ALL OK\n",fails); return fails!=0; }

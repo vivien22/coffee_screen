@@ -111,9 +111,6 @@ void CoffeeMachine::update() {
   if (settingsMode_ && (uint32_t)(now - lastActivityAt_) >= SETTINGS_MODE_TIMEOUT_MS) {
     leaveSettingsMode();
   }
-  if (directCalibration_ && (uint32_t)(now - calibrationTurnedAt_) >= CALIBRATION_TIMEOUT_MS) {
-    closeDirectCalibration();   // CALIBRATION_TIMEOUT_MS after the last turn: validated by itself
-  }
 
   // ----- 2. Pressure, then the extraction (not in the steaming mode: no extraction, no volume is read) -----
   pressure_.update();   // the windows of 20 ms read since the last pass, filtered
@@ -375,17 +372,6 @@ void CoffeeMachine::calibrateByWeight() {
     extraction_.setLossMl(screen_.settings().loss);
     saveSettings();   // the loss (written by writeFlash() a moment later)
   }
-}
-
-// End of CAL set directly over the result: the weight entered is validated, then the machine is ready again (target volume and 0 s).
-// Called by itself CALIBRATION_TIMEOUT_MS after the last turn, or by the next action (start button, any push of the select button,
-// long push of the encoder, steam switch) before it does what it does. No button of its own validates it.
-void CoffeeMachine::closeDirectCalibration() {
-  directCalibration_ = false;
-  validateCalibration();
-  screen_.selectVolume();
-  saveSettings();   // the loss
-  screen_.showReady();
 }
 
 // Section 4 of update(): the state of the extraction on the screen; the final values of an extraction are shown once it stopped.
@@ -669,9 +655,6 @@ void CoffeeMachine::handlePush(PushEvent pushEvent) {
   if (steaming_ || cooldown_.active()) {
     return;
   }
-  if (directCalibration_) {
-    closeDirectCalibration();
-  }
   if (settingsMode_) {
     if (pushEvent == PUSH_SHORT) {
       toggleEdit();
@@ -702,9 +685,6 @@ void CoffeeMachine::handlePush(PushEvent pushEvent) {
 void CoffeeMachine::toggleSettingsMode() {
   if (steaming_ || cooldown_.active()) {
     return;
-  }
-  if (directCalibration_) {
-    closeDirectCalibration();   // validated, then the settings mode as from the ready screen
   }
   if (settingsMode_) {
     leaveSettingsMode();
@@ -801,9 +781,6 @@ void CoffeeMachine::enterSteamingWhenFree(uint32_t now) {
 // updated: no volume is read, the start button does nothing), and the screen shows the temperature alone. What was being set
 // is validated first (and the mode of the machine stays as it is).
 void CoffeeMachine::enterSteaming() {
-  if (directCalibration_) {
-    closeDirectCalibration();   // the weight entered is validated first
-  }
   endSettingsMode();
   stopCooldown();
   saveSettings();
@@ -869,31 +846,25 @@ void CoffeeMachine::wakeUp() {
 }
 
 // A turn of the encoder changes the selected parameter. During an extraction only the temperature can be changed.
-// While the result of an AUTO extraction that ended normally is shown (and outside the settings mode), a turn sets CAL directly.
-// At rest (nothing runs, no result, no error, outside the settings mode) a turn chooses the profile (asked by the user 2026-12-06): its
-// short name is shown a moment; the target volume is set in the settings mode only.
+// At rest and over the result of an extraction (outside the settings mode, nothing running, no error) a turn chooses the profile
+// (asked by the user 2026-12-06; over the result since 2026-12-08: it ends the display of the result, and CAL is set in the settings
+// mode only). The target volume is set in the settings mode only.
 void CoffeeMachine::adjustActiveParameter(int16_t delta) {
-  if (!settingsMode_ && !resultShown_ && !directCalibration_ && !extraction_.isActive() && !extraction_.hasNoWaterError() &&
-      !extraction_.settlePending() && !steaming_ && !cooldown_.active() && screen_.activeParameter() == PARAMETER_VOLUME) {
+  if (!settingsMode_ && !extraction_.isActive() && !extraction_.hasNoWaterError() && !steaming_ && !cooldown_.active() &&
+      screen_.activeParameter() == PARAMETER_VOLUME) {
+    if (extraction_.settlePending()) {
+      return;   // the water after the stop is still being counted, for this profile: its result stays
+    }
+    if (resultShown_) {
+      resultShown_ = false;
+      screen_.showReady();   // what comes back after the profile screen
+    }
     if (screen_.selectProfile(delta)) {
+      screen_.withdrawCalibration();   // the weight of that cup must not correct the loss of another profile
       extraction_.setLossMl(screen_.settings().loss);
       saveSettings();   // written a moment after the last turn; the setpoint of this profile is applied
     }
     return;
-  }
-
-  if (!settingsMode_ && resultShown_ && !extraction_.isActive() && !steaming_ && !cooldown_.active()) {
-    if (extraction_.calibratable() && extraction_.settlePending()) {
-      return;   // the water after the stop is still being counted: CAL comes in a moment, the target must not move meanwhile
-    }
-    if (screen_.calibrationAvailable()) {
-      screen_.selectCalibration();
-      directCalibration_ = true;
-      resultShown_ = false;   // its time no longer runs: the result stays as long as CAL is being set
-    }
-  }
-  if (directCalibration_) {
-    calibrationTurnedAt_ = millis();
   }
 
   // The duration of "Time" is set in the settings mode only: not by a turn over the result (asked by the user 2026-12-07)
@@ -1054,11 +1025,9 @@ void CoffeeMachine::handleStartButton() {
       return;
   }
 
-  // The weight that was being entered for CAL (in the settings mode, or directly over the result) is validated (the loss is
+  // The weight that was being entered for CAL (in the settings mode) is validated (the loss is
   // corrected). Every other value is already in the settings, startExtraction() saves them.
-  if (directCalibration_) {
-    closeDirectCalibration();
-  } else if (screen_.activeParameter() == PARAMETER_CALIBRATION) {
+  if (screen_.activeParameter() == PARAMETER_CALIBRATION) {
     validateCalibration();
   }
   screen_.selectVolume();
@@ -1232,7 +1201,6 @@ void CoffeeMachine::handleSettingsLine(const char *line) {
   }
   endSettingsMode();       // what was being set on the machine is kept (it is in settings), the volume is selected
   screen_.withdrawCalibration();   // its estimate was made with the old values
-  directCalibration_ = false;
   resultShown_ = false;
   const Settings edited = view;
   view.switchProfile(chosen);   // back to the profile of the machine, with the change kept under the one edited

@@ -55,7 +55,10 @@ CJMCU-111 encoder, MAX31865 + PT100, PID heater, pump and 3-way valve relays, tw
   button with the scale there and not within `TARE_ZERO_G` of 0, the pump waits for the tared weight (`tareStartPending_`,
   `updateTareStart()`, `TARE_WAIT_MAX_MS` 2 s then starts anyway; a second push cancels). A short push of the encoder at rest
   (`tareAtRest()`: nothing running, no drops measured) asks a tare. Test `tare()` of `test_machine`; the weighed tests answer the TARE.
-- Direct CAL (asked by the user 2026-12-05): while the result of a successful AUTO extraction is shown, a turn selects CAL and sets it
+- A turn over the result opens the profile screen (asked by the user 2026-12-08, "Toujours le profil"; REPLACES the direct CAL of the
+  note below and `CALIBRATION_TIMEOUT_MS`, both removed): CAL is set in the settings mode only, and a change of profile withdraws it
+  (my choice). Ignored while the water of the stop is counted. Test `turnOverResult()` of `test_machine`.
+- Direct CAL (REMOVED 2026-12-08, see above; asked by the user 2026-12-05): while the result of a successful AUTO extraction is shown, a turn selects CAL and sets it
   (no settings mode). CHANGED 2026-12-06 (asked by the user, REPLACES "only the select button / bouton façade validates it" and "dropped"):
   the select button no longer has a validation of its own. The weight is validated BY ITSELF `CALIBRATION_TIMEOUT_MS` (5 s) after the last
   turn, or by the next action, which validates first and then does its own work: start button (starts the extraction), select button

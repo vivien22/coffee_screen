@@ -236,7 +236,7 @@ A second push button, between **A0 and GND** (no resistor: the internal pull-up 
 
 - **Nothing is running**: whatever was being set is **kept** (saved, and the temperature is applied), the **volume** is selected
   again and an extraction starts, whichever parameter the screen was on. If it was CAL in the settings mode, the weight being entered is validated first
-  (the loss is corrected); a CAL set directly over the result is validated too.
+  (the loss is corrected).
 - **During an extraction**: it ends it. It also stops a flush or a warm up. A push held longer does nothing more.
 - **An AUTO / profile extraction paused for lack of water** (the drop blinks): it goes on where it stopped, in the same phase.
 - **After a no-water error** (MANUAL, cup warming, cooldown) it clears the error and starts nothing (the only way to clear it); **in standby** the first push only wakes the
@@ -619,13 +619,9 @@ the machine corrects by itself:
 new loss = loss + 0.75 × (measured loss − loss)       kept between 0 and 200 ml, saved in the EEPROM
 ```
 
-**Shortcut, without the settings mode**: while the result is on the screen (30 s), just **turn the encoder**: CAL appears and the
-turn already sets it. It is validated **by itself** 5 s after the last turn (`CALIBRATION_TIMEOUT_MS`), or by the next action, which
-validates it first and then does its own work: the start button (an extraction starts), a push of the select button (the flush it starts),
-the long push of the encoder (the settings mode) or the steam switch. The select button has no validation of its own. The ready screen (target
-volume, 0 s) comes back. This is for the shortcut only: in the settings mode CAL is validated as before
-(push of the select button in the edit, start button, leaving the mode). CAL appears 2 s after the end of the extraction (the water of the stop is counted first): the
-turns made before do nothing. If CAL was not touched while the result was shown, it stays available in the settings mode as above.
+CAL appears 2 s after the end of the extraction (the water of the stop is counted first) and is set in the settings mode only.
+A **turn of the encoder over the result** (30 s) ends its display and opens the profile screen; it does nothing during those first
+2 s. Choosing another profile withdraws CAL: the weight of that cup must not correct the loss of another profile.
 
 CAL is offered only after an AUTO extraction that ended normally and gave at least 10 ml. If you do not
 change the value, nothing changes. The constants are `DEFAULT_LOSS_ML`, `LOSS_MAX_ML`, `CALIBRATION_GAIN`
@@ -982,7 +978,7 @@ reaches it), output on **A7**.
   "Time" also stops by itself at its duration, the arc around the screen following it. The duration (1 to 120 s, default 30) is shown at
   rest in small digits under the large volume, as with the other profiles, and set in the settings mode in place of the volume (large digits meanwhile, small from 100 s), only there; it is saved (EEPROM 8184). Neither goes to
   the journal; their settings mode has no pre-infusion, flow limit nor wait.
-- **Choosing one:** at rest (volume selected, no result shown, nothing running), **turning the encoder** shows the profile in use, then goes from one profile to the
+- **Choosing one:** at rest or over the result of an extraction (volume selected, nothing running), **turning the encoder** shows the profile in use, then goes from one profile to the
   next, on the **profile screen** (asked by the user 2026-12-06, variant B of the previews): the first turn fades the whole screen out
   with the backlight (`PROFILE_FADE_OUT_MS` 80 ms, faster than the steaming mode), draws "PROFILE" in orange, the short name of the
   profile in the middle and one dot per profile under it (the chosen one orange and larger) in the dark, and fades the backlight in

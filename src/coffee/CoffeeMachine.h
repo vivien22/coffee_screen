@@ -72,7 +72,6 @@ class CoffeeMachine {
     void checkPressure(uint32_t now);   // the overpressure safety: stops everything for good, journalled
     void validateCalibration();   // CAL validated: the weight goes to the journal (if changed), the loss is corrected
     void calibrateByWeight();     // the scale weighed the cup: the loss is corrected with the weight, no CAL offered
-    void closeDirectCalibration();   // end of CAL set over the result: validated (by itself after 5 s, or by the next action), back to the ready screen
     void updateExtraction(uint32_t now);   // sections 2 and 4 of update()
     void showExtraction(uint32_t now);
     void showWeighedArc(uint32_t now);   // the progress arc of an extraction weighed by the scale
@@ -134,8 +133,6 @@ class CoffeeMachine {
     uint32_t lastActivityAt_ = 0;
     uint32_t cooldownTraceAt_ = 0;    // the last trace line of the cooldown (one a second)
     bool calibrationOffered_ = false; // CAL was offered for the last extraction
-    bool directCalibration_ = false;  // CAL is being set by a turn made over the result (outside the settings mode)
-    uint32_t calibrationTurnedAt_ = 0;   // the last turn of that setting (CALIBRATION_TIMEOUT_MS)
     bool resultShown_ = false;        // the values of an extraction are still on the screen
     bool resultBeforeFlush_ = false;  // they were when the flush started: they come back at its end
     StartButton startButton_{PIN_START_BUTTON};
