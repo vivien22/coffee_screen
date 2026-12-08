@@ -64,5 +64,5 @@ static const ShotProfile PROFILE_CONSTANT_FLOW = {
   }
 };
 
-// The profiles chosen with the encoder at rest (not the utilities), in the order of the menu
-static const ShotProfile *const PROFILE_LIST[] = { &PROFILE_CURRENT_AUTO, &PROFILE_GAGNE, &PROFILE_MANUAL, &PROFILE_TIME, &PROFILE_CONSTANT_FLOW };
+// The profiles chosen with the encoder at rest (not the utilities), in alphabetical order of their short names
+static const ShotProfile *const PROFILE_LIST[] = { &PROFILE_CURRENT_AUTO, &PROFILE_CONSTANT_FLOW, &PROFILE_GAGNE, &PROFILE_MANUAL, &PROFILE_TIME };

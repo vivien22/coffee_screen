@@ -118,7 +118,7 @@ int main(int argc, char **argv) {
   {
     ScreenController sc; ready(sc); sc.selectProfile(1); sc.selectProfile(1);   // opens, then the next profile
     for (int i = 0; i < 40; i++) { now_ += 20; sc.update(now_); }
-    save("profile-gagne");   // (800 ms later: the turn below is not a quick one, it fades)
+    save("profile-const-flow");   // (800 ms later: the turn below is not a quick one, it fades)
     sc.selectProfile(-1);   // a turn the other way: back to Ascaso
     for (int i = 0; i < 6; i++) { now_ += 20; sc.update(now_); }
     save("profile-fade");

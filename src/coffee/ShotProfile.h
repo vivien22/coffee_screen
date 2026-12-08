@@ -74,6 +74,11 @@ struct ProfilePhase {
   // The pump runs in this phase
   bool pumpRuns() const { return pump.mode != PROFILE_PUMP_LEVEL || pump.level > 0; }
 
+  // The sensors the phase needs (ProfileSensor bits, see below):
+  //   pressure: a pump in PRESSURE mode, a pressure limit or a pressure target
+  //   flow Out: a constant flow, which holds In - Out while it moves the pump (the estimate of Out only holds at full power)
+  uint8_t requiredSensors() const;
+
   // The first target of a type, or 0 (writable: the machine puts the values of the user in its copy of the profile)
   ProfileTarget *find(uint8_t type) {
     for (uint8_t i = 0; i < targetCount; i++) {
@@ -93,6 +98,26 @@ struct ProfilePhase {
   }
 };
 
+// The sensors a profile may need and a machine may lack (bits). What every machine has (the probe, the flow In) is not listed, and
+// neither is the scale: it comes and goes during the day, a profile never depends on it.
+enum ProfileSensor : uint8_t {
+  PROFILE_SENSOR_PRESSURE = 1,   // the transducer (PRESSURE_SENSOR)
+  PROFILE_SENSOR_FLOW_OUT = 2    // the water back through the OPV, measured and not estimated (FLOW_OUT_SENSOR)
+};
+
+inline uint8_t ProfilePhase::requiredSensors() const {
+  const bool pressureLimit = (pump.mode == PROFILE_PUMP_FLOW || pump.mode == PROFILE_PUMP_CONSTANT_FLOW) && pump.pressureBar > 0.0f;
+
+  uint8_t sensors = 0;
+  if (pump.mode == PROFILE_PUMP_PRESSURE || pressureLimit || find(PROFILE_TARGET_PRESSURE)) {
+    sensors |= PROFILE_SENSOR_PRESSURE;
+  }
+  if (pump.mode == PROFILE_PUMP_CONSTANT_FLOW) {
+    sensors |= PROFILE_SENSOR_FLOW_OUT;
+  }
+  return sensors;
+}
+
 struct ShotProfile {
   const char *id;          // the "id" of the JSON (the name of the file without .json if it has none)
   const char *label;
@@ -102,17 +127,13 @@ struct ShotProfile {
   uint8_t phaseCount;
   ProfilePhase phases[PROFILE_MAX_PHASES];
 
-  // The profile needs the pressure transducer: a pump in PRESSURE mode, a pressure limit or a pressure target
-  bool usesPressure() const {
+  // The sensors the profile needs (ProfileSensor bits), read from what its phases do: nothing to declare in the JSON
+  uint8_t requiredSensors() const {
+    uint8_t sensors = 0;
     for (uint8_t i = 0; i < phaseCount; i++) {
-      const ProfilePhase &phase = phases[i];
-      const bool flowPump = phase.pump.mode == PROFILE_PUMP_FLOW || phase.pump.mode == PROFILE_PUMP_CONSTANT_FLOW;
-      if (phase.pump.mode == PROFILE_PUMP_PRESSURE || (flowPump && phase.pump.pressureBar > 0.0f) ||
-          phase.find(PROFILE_TARGET_PRESSURE)) {
-        return true;
-      }
+      sensors |= phases[i].requiredSensors();
     }
-    return false;
+    return sensors;
   }
 };
 
@@ -156,12 +177,14 @@ uint16_t profilePreinfusionTimeoutSeconds();   // the duration of the pre-infusi
 ShotProfile makeManualProfile();
 
 // ----- The profiles the user chooses by turning the encoder at rest (decided 2026-12-06) -----
-// An INDEX is a place in the menu: PROFILE_LIST of Profiles.h (generated: every JSON that is not "utility"), in the order given to the
-// converter, which can change from one firmware to the next. What is written in the data flash (the choice of the user, the learned stop
+// An INDEX is a place in the menu: the profiles of PROFILE_LIST of Profiles.h (generated: every JSON that is not "utility", in
+// alphabetical order of their short names) that this machine can run, i.e. whose sensors are all fitted (Config.h). It can change from
+// one firmware to the next. What is written in the data flash (the choice of the user, the learned stop
 // delay, the journal) is the SLOT of the profile, which never changes (asked by the user 2026-12-08).
 uint8_t profileCount();
 const ShotProfile &profileAt(uint8_t index);   // an index out of range gives the AUTO profile
-uint8_t profileIndexOfSlot(uint8_t slot);      // the place in the menu; a slot that no profile has: the one of the AUTO profile
+uint8_t profileIndexOfSlot(uint8_t slot);      // the place in the menu; a slot that no profile of the menu has: the AUTO profile's
+const char *profileNameOfSlot(uint8_t slot);   // the short name, in the menu or not (an old line of the journal); unknown: the AUTO one
 
 // What a profile of the list aims at (asked by the user 2026-12-07): a VOLUME in the cup (the AUTO profile, the profiles of the JSON),
 // nothing (MANUAL: until a push) or a TIME (as MANUAL, with the duration of the settings). MANUAL and TIME run as a manual extraction.

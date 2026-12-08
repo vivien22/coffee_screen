@@ -924,8 +924,13 @@ reaches it), output on **A7**.
   `src/coffee/Profiles.h`: `current_auto.json` (the AUTO extraction as before, short name "Ascaso") then `gagne.json` ("Gagne 1/3": a fill at
   5 ml/s until 1.2 bar, a soak at 2 ml/s until 3.5 bar, a ramp to 9 bar in 3 s from the pressure measured, a hold, then 2.2 ml/s limited
   at 9 bar until the volume). Then `manual.json` ("Manual"), `time.json` ("Time"), see below, and `constant_flow.json` ("Const Flow").
-- **Order of the menu and data flash** (2026-12-08): the order of the profiles in the menu is the order of the files given to
-  `tools/profile_to_header.py` (change it there and in `test/run.sh`, nothing else). The data flash never holds a place in the menu but the
+- **What the menu holds** (2026-12-08): the profiles in **alphabetical order** of their short names (sorted by
+  `tools/profile_to_header.py`), **only those the machine can run**. Each profile knows the sensors it needs from what its phases do
+  (`ShotProfile::requiredSensors()`): the pressure transducer for a pressure pump, limit or target; the Out flow sensor for a constant
+  flow. A sensor is fitted or not in `Config.h` (`PRESSURE_SENSOR`, `FLOW_OUT_SENSOR`): without the transducer "Gagne 1/3" is not in the
+  menu, and comes back by itself with it. The scale never changes the menu (it comes and goes during the day). A chosen profile that
+  leaves the menu gives way to "Ascaso"; the lines of the journal keep its name. Test `test_profile_menu`.
+- **Data flash** (2026-12-08): it never holds a place in the menu but the
   **slot** of the profile (`"slot"` of its JSON: Ascaso 0, Gagne 1, Manual 2, Time 3, Constant Flow 4; 7 at most): the chosen profile
   (byte 9), the learned stop delays and the profile of a journal line. A slot is never changed nor given to another profile.
   Test `test_profile_slots`.
@@ -953,7 +958,7 @@ reaches it), output on **A7**.
   with the backlight (`PROFILE_FADE_OUT_MS` 80 ms, faster than the steaming mode), draws "PROFILE" in orange, the short name of the
   profile in the middle and one dot per profile under it (the chosen one orange and larger) in the dark, and fades the backlight in
   (`PROFILE_FADE_IN_MS` 150 ms). Under the chosen dot is the **number of the profile** (its slot + 1: it stays with the profile when the
-  menu is reordered); the same number is **inside the drop** of the main screen. At each change the number **rolls sideways**: the old one leaves,
+  menu changes); the same number is **inside the drop** of the main screen. At each change the number **rolls sideways**: the old one leaves,
   the new one comes in from the side of the turn, following the dot (`PROFILE_ROLL_MS`, 180 ms). While the profiles scroll **only the
   numbers and the dots move**: the name stays, and `PROFILE_NAME_DELAY_MS` (400 ms) after the last turn it gives way to the one of the
   chosen profile (as a change of parameter: `FADE_OUT_MS` then `FADE_IN_MS`, no dark screen). `PROFILE_NAME_SHOW_MS` (2.5 s) after the last turn, or at once on any other action (a button, a short
@@ -962,7 +967,7 @@ reaches it), output on **A7**.
   "/", the slash being the code ':' of `FontName`) and at most `PROFILE_NAME_MAX_WIDTH` (176 px) wide (`test_text`); in the journal line
   its spaces become "_" (`| profile Gagne_1/3`).
 
-  ![profile screen](images/profile-gagne.png) ![the name fading](images/profile-fade.png) ![profile screen](images/profile-ascaso.png)
+  ![profile screen](images/profile-const-flow.png) ![the name fading](images/profile-fade.png) ![profile screen](images/profile-ascaso.png)
 - **What overrides the JSON:** only the volume of the menu (the `volumetric` target of every phase but MANUAL's). The temperatures of
   the phases are ignored (the setpoint of the settings applies). The pre-infusion volume, wait and flow limit of the menu apply to
   the AUTO profile only.

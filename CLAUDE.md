@@ -224,11 +224,16 @@ CJMCU-111 encoder, MAX31865 + PT100, PID heater, pump and 3-way valve relays, tw
 - Number of the profile (asked by the user 2026-12-08): slot + 1, inside the drop of the main screen (`drawDrop(visible, number)`) and
   under the chosen dot of the profile screen. Quick scrolling (same day): notches within `PROFILE_QUICK_TURN_MS` replace the name at once
   (`profileSnap_`, no fade), every notch counts, `drawProfileName()` erases only around the new name, a dot is one SPI block.
-- Profile slots (asked by the user 2026-12-08: reorder the menu without risk): the menu order = the order of the files given to
-  `tools/profile_to_header.py` (also in `test/run.sh`). The flash holds the `"slot"` of the JSON (`ShotProfile::slot`,
-  `profileIndexOfSlot()`), never the index: byte 9, the stop delays (8140 by slot), the journal. NEVER change or reuse a slot; a new
-  profile takes the next one (<= 7) and is added to `test_profile_slots`.
-- "Constant Flow" profile (asked by the user 2026-12-08, `docs/profiles/constant_flow.json`, index 4, first coffees 2026-12-08): as
+- Menu of the profiles (asked by the user 2026-12-08: "elegant", nothing removed by hand; REPLACES "the menu order = the order of the
+  files"): alphabetical by short name (sorted by `tools/profile_to_header.py`), and only the profiles the machine can run:
+  `ShotProfile::requiredSensors()` is deduced from the phases (pressure pump / limit / target -> `PRESSURE_SENSOR`, constant flow ->
+  `FLOW_OUT_SENSOR`), compared to the sensors of `Config.h` in `ShotProfile.cpp`. The scale never counts (plugged on the fly, said by the
+  user). A new sensor = one `ProfileSensor` bit. `profileNameOfSlot()` names a profile that left the menu (journal). Test
+  `test_profile_menu` (built without the transducer; the other tests have it, so their menu is Ascaso, Const Flow, Gagne, Manual, Time).
+- Profile slots (2026-12-08): the flash holds the `"slot"` of the JSON (`ShotProfile::slot`, `profileIndexOfSlot()`), never the index:
+  byte 9, the stop delays (8140 by slot), the journal. NEVER change or reuse a slot; a new profile takes the next one (<= 7) and is added
+  to `test_profile_slots`.
+- "Constant Flow" profile (asked by the user 2026-12-08, `docs/profiles/constant_flow.json`, slot 4, first coffees 2026-12-08): as
   "Ascaso" (`"menu": true` -> `ShotProfile::menu`, `makeMenuProfile()`, `ExtractionController::start(..., source)`), then a pump
   `PROFILE_PUMP_CONSTANT_FLOW` (JSON "constant-flow", not GaggiMate): 100 % for `CONSTANT_FLOW_SETTLE_MS`, In - Out averaged over
   `CONSTANT_FLOW_MEASURE_MS`, then the pump jumps to `CONSTANT_FLOW_START_LEVEL` 85 % (asked 2026-12-08 after journal #148 / #149; gain

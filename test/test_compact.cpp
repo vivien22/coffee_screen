@@ -224,7 +224,7 @@ int main() {
   // equals a fresh one
   {
     Settings timed = settings();
-    timed.profile = 3;
+    timed.profile = profileIndexOfSlot(3);
     timed.timeSeconds = 30;
     const int turns[] = {-25, 4, 1, 85, 5, -21, -90};
     int total = timed.timeSeconds;

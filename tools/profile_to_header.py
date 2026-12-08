@@ -4,8 +4,9 @@
     python3 tools/profile_to_header.py docs/profiles/current_auto.json docs/profiles/gagne.json docs/profiles/manual.json docs/profiles/time.json docs/profiles/constant_flow.json > src/coffee/Profiles.h
 
 One constant per file, named PROFILE_<ID> (the "id" of the JSON in capitals, or the name of the file without .json), then
-PROFILE_LIST: the profiles the user chooses with the encoder, in the order of the command line, every one but those marked
-"utility": true. That order is only the order of the menu: change it freely.
+PROFILE_LIST: the profiles the user chooses with the encoder, every one but those marked "utility": true, in alphabetical order of
+their short names (the order of the command line does not matter). The machine leaves out of its menu those that need a sensor it does
+not have (ShotProfile::requiredSensors()).
 "slot" (not GaggiMate; 0..7, required for a profile of the list, unique) is the number of the profile in the data flash: the choice of
 the user, the learned stop delay and the journal are kept under it. NEVER change the slot of a profile nor give the slot of a removed one
 to another. current_auto has the slot 0.
@@ -136,7 +137,7 @@ def convert_profile(path):
     text = (f"// {path}\nstatic const ShotProfile {name} = {{\n"
             f"  \"{ident}\", \"{ascii_text(profile['label'])}\", \"{short_name(profile, path)}\", {menu}, {slot}, {len(phases)}, {{\n"
             + ",\n".join(rows) + "\n  }\n};\n")
-    return name, ident, utility, text, menu, slot
+    return name, ident, utility, text, menu, slot, short_name(profile, path)
 
 
 def main(paths):
@@ -154,7 +155,8 @@ def main(paths):
                      "// Run it again after a change of a profile (the command is in the header of the script).\n\n"
                      "#pragma once\n#include \"ShotProfile.h\"\n\n")
     sys.stdout.write("\n".join(c[3] for c in converted))
-    sys.stdout.write("\n// The profiles chosen with the encoder at rest (not the utilities), in the order of the menu\n"
+    listed.sort(key=lambda c: c[6].casefold())
+    sys.stdout.write("\n// The profiles chosen with the encoder at rest (not the utilities), in alphabetical order of their short names\n"
                      "static const ShotProfile *const PROFILE_LIST[] = { "
                      + ", ".join("&" + c[0] for c in listed) + " };\n")
 

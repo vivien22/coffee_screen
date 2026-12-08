@@ -33,6 +33,8 @@ for t in test/test_*.cpp; do
   case "$n" in test_out_estimate) ;; *) EXTRA="$EXTRA -DFLOW_OUT_SENSOR";; esac
   # the pressure transducer is fitted in the tests (its windows come from the stub queue of ArduinoStubs.cpp)
   EXTRA="$EXTRA -DPRESSURE_SENSOR"
+  # the menu of a machine without the transducer (the Out sensor: as Config.h says)
+  case "$n" in test_profile_menu) EXTRA="";; esac
   # the tests of the logic of the screen look at what is drawn after each update(): no rolling digits and no fades there (test_roll and test_fade have them)
   case "$n" in test_flush|test_pre|test_machine) EXTRA="$EXTRA -DROLL_VOLUME_MS=0UL -DROLL_DURATION_MS=0UL -DFADE_OUT_MS=0UL -DFADE_IN_MS=0UL";; esac
   # the volume does not roll in the machine (ROLL_VOLUME_MS is 0 in Config.h); test_roll tests the roll of its digits all the same
@@ -49,6 +51,7 @@ for t in test/test_*.cpp; do
     test_pressure_filter) C="$B/$d/src/drivers/PressureFilter.cpp";;
     test_pressure_sensor) C="$B/$d/src/drivers/PressureSensor.cpp $B/$d/src/drivers/PressureFilter.cpp";;
     test_flush|test_pre) C="$C $B/$d/src/settings/Settings.cpp $B/$d/src/settings/Flash.cpp $B/$d/src/drivers/Perf.cpp $B/$d/src/display/ScreenController.cpp $B/$d/src/display/ParameterEditor.cpp $B/$d/src/display/DigitRoll.cpp $B/$d/src/display/BacklightFade.cpp";;
+    test_profile_menu) C="$B/$d/src/coffee/ShotProfile.cpp";;
     test_profile_slots) C="$B/$d/src/settings/Settings.cpp $B/$d/src/settings/Flash.cpp $B/$d/src/drivers/Perf.cpp $B/$d/src/coffee/ShotProfile.cpp";;
     test_anticipation) C="$C $B/$d/src/settings/Settings.cpp $B/$d/src/settings/Flash.cpp $B/$d/src/drivers/Perf.cpp";;
     test_flash) C="$B/$d/src/settings/Flash.cpp $B/$d/src/drivers/Perf.cpp";;

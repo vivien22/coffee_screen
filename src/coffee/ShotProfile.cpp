@@ -147,17 +147,47 @@ float transitionProgress(uint8_t transition, float fraction) {
   }
 }
 
+// The sensors fitted on this machine (Config.h)
+static const uint8_t FITTED_SENSORS = 0
+#ifdef PRESSURE_SENSOR
+  | PROFILE_SENSOR_PRESSURE
+#endif
+#ifdef FLOW_OUT_SENSOR
+  | PROFILE_SENSOR_FLOW_OUT
+#endif
+  ;
+
+// The menu: the profiles of PROFILE_LIST, in its order, without those that need a sensor that is not fitted
+struct ProfileMenu {
+  const ShotProfile *profiles[sizeof(PROFILE_LIST) / sizeof(PROFILE_LIST[0])];
+  uint8_t count;
+
+  ProfileMenu() : count(0) {
+    for (const ShotProfile *profile : PROFILE_LIST) {
+      if ((profile->requiredSensors() & ~FITTED_SENSORS) == 0) {
+        profiles[count++] = profile;
+      }
+    }
+  }
+};
+
+// Made at the first use (so it is ready whatever asks for it, even a static object)
+static const ProfileMenu &profileMenu() {
+  static const ProfileMenu menu;
+  return menu;
+}
+
 uint8_t profileCount() {
-  return (uint8_t)(sizeof(PROFILE_LIST) / sizeof(PROFILE_LIST[0]));
+  return profileMenu().count;
 }
 
 uint8_t profileIndexOfSlot(uint8_t slot) {
   uint8_t autoIndex = 0;
   for (uint8_t i = 0; i < profileCount(); i++) {
-    if (PROFILE_LIST[i]->slot == slot) {
+    if (profileAt(i).slot == slot) {
       return i;
     }
-    if (PROFILE_LIST[i] == &PROFILE_CURRENT_AUTO) {
+    if (&profileAt(i) == &PROFILE_CURRENT_AUTO) {
       autoIndex = i;
     }
   }
@@ -165,5 +195,14 @@ uint8_t profileIndexOfSlot(uint8_t slot) {
 }
 
 const ShotProfile &profileAt(uint8_t index) {
-  return index < profileCount() ? *PROFILE_LIST[index] : PROFILE_CURRENT_AUTO;
+  return index < profileCount() ? *profileMenu().profiles[index] : PROFILE_CURRENT_AUTO;
+}
+
+const char *profileNameOfSlot(uint8_t slot) {
+  for (const ShotProfile *profile : PROFILE_LIST) {
+    if (profile->slot == slot) {
+      return profile->shortName;
+    }
+  }
+  return PROFILE_CURRENT_AUTO.shortName;
 }

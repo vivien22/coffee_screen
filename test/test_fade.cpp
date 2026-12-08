@@ -442,7 +442,7 @@ int main() {
     const Picture settled = snapshot();
     CHECK(!sameIn(first, rolling, number) && !sameIn(rolling, settled, number) && !sameIn(first, settled, number));
     clearScreen();
-    drawProfileNumber(profileDotX(1, (uint8_t)profileCount()), 2, 2, 1, 255);
+    drawProfileNumber(profileDotX(1, (uint8_t)profileCount()), profileAt(1).slot + 1, profileAt(1).slot + 1, 1, 255);
     CHECK(sameIn(snapshot(), settled, number));
   }
 

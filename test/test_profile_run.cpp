@@ -17,15 +17,15 @@ static void pass(ExtractionController &e, uint32_t now, float bar, bool valid = 
 }
 
 int main() {
-  // ---- the list: the AUTO profile first, then Gagne, Manual, Time and Constant Flow; an index out of range gives the AUTO profile
+  // ---- the list, alphabetical, every sensor fitted: Ascaso, Const Flow, Gagne, Manual, Time; an index out of range gives the AUTO profile
   {
     CHECK(profileCount() == 5);
-    CHECK(profileStyle(0) == PROFILE_STYLE_VOLUME && profileStyle(1) == PROFILE_STYLE_VOLUME);
-    CHECK(profileStyle(2) == PROFILE_STYLE_MANUAL && strcmp(profileAt(2).shortName, "Manual") == 0);
-    CHECK(profileStyle(3) == PROFILE_STYLE_TIME && strcmp(profileAt(3).shortName, "Time") == 0 && profileTimeSeconds() == 30);
-    CHECK(strcmp(profileAt(0).id, "current_auto") == 0 && !profileAt(0).usesPressure());
-    const ShotProfile &gagne = profileAt(1);
-    CHECK(strcmp(gagne.id, "gagne") == 0 && strcmp(gagne.shortName, "Gagne 1/3") == 0 && gagne.usesPressure());
+    CHECK(profileStyle(0) == PROFILE_STYLE_VOLUME && profileStyle(2) == PROFILE_STYLE_VOLUME);
+    CHECK(profileStyle(3) == PROFILE_STYLE_MANUAL && strcmp(profileAt(3).shortName, "Manual") == 0);
+    CHECK(profileStyle(4) == PROFILE_STYLE_TIME && strcmp(profileAt(4).shortName, "Time") == 0 && profileTimeSeconds() == 30);
+    CHECK(strcmp(profileAt(0).id, "current_auto") == 0 && profileAt(0).requiredSensors() == 0);
+    const ShotProfile &gagne = profileAt(2);
+    CHECK(strcmp(gagne.id, "gagne") == 0 && strcmp(gagne.shortName, "Gagne 1/3") == 0 && gagne.requiredSensors() == PROFILE_SENSOR_PRESSURE);
     CHECK(gagne.phaseCount == 5);
     CHECK(gagne.phases[0].pump.mode == PROFILE_PUMP_FLOW && gagne.phases[0].pump.flowMlPerS == 5.0f);
     CHECK(gagne.phases[2].pump.mode == PROFILE_PUMP_PRESSURE && gagne.phases[2].pump.pressureBar == 9.0f);
@@ -52,7 +52,7 @@ int main() {
     e.begin();
     t = 0;
     e.setPressure(0.0f, 0.0f, true);
-    e.startProfile(0, profileAt(1));
+    e.startProfile(0, profileAt(2));
     CHECK(e.state() == EXTRACTION_PREINFUSION && e.phaseIndex() == 0);
     CHECK(e.pumpLevel() == FLOW_LIMIT_START_LEVEL);       // a FLOW pump starts from the level of the flow limit
     CHECK(e.pumpSetpoint(0) == 5.0f);
@@ -124,7 +124,7 @@ int main() {
     e.begin();
     t = 0;
     e.setPressure(5.0f, 0.0f, false);
-    e.startProfile(0, profileAt(1));
+    e.startProfile(0, profileAt(2));
     uint32_t now = 0;
     for (; now < 7900; now += 100) {
       f.in += 0.5f;
