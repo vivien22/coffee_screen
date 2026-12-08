@@ -33,7 +33,7 @@ int main() {
     CHECK(profileCount() == 6);
     const ShotProfile &p = profileAt(CONSTANT_FLOW_INDEX);
     CHECK(strcmp(p.id, "constant_flow") == 0 && strcmp(p.shortName, "Const Flow") == 0);
-    CHECK(p.menu == 1 && profileAt(0).menu == 1 && profileAt(1).menu == PROFILE_MENU_OWN);
+    CHECK(p.menu == 1 && profileAt(0).menu == 1 && profileAt(1).menu == 1 && !p.takesFlowLimit() && profileAt(0).takesFlowLimit());
     CHECK(profileStyle(CONSTANT_FLOW_INDEX) == PROFILE_STYLE_VOLUME && p.requiredSensors() == PROFILE_SENSOR_FLOW_OUT);
     CHECK(p.phaseCount == 3 && p.phases[2].pump.mode == PROFILE_PUMP_CONSTANT_FLOW && p.phases[2].pump.flowMlPerS == 0.0f);
 

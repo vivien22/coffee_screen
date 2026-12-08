@@ -98,7 +98,7 @@ final class MachineLink {
     }
 
     String exchange(String command) throws IOException, InterruptedException {
-        Pattern lastLine = command.startsWith("s ") ? REPLY : END;
+        Pattern lastLine = command.startsWith("s ") && !command.matches("s @[0-7]") ? REPLY : END;   // "s @4" is a list
 
         // what is left of an earlier answer is not part of this one
         synchronized (received) {

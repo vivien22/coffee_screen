@@ -375,13 +375,14 @@ public class MainActivity extends Activity {
         }
 
         @JavascriptInterface
-        public void settings() {
-            runOnUiThread(() -> send(SETTINGS));
+        public void settings(String slot) {
+            // "" = the profile chosen on the machine
+            runOnUiThread(() -> send(slot.matches("[0-7]") ? SETTINGS + " @" + slot : SETTINGS));
         }
 
         @JavascriptInterface
         public void set(String name, String value) {
-            if (name.matches("[a-z]{1,16}") && value.matches("[0-9]{1,6}([.,][0-9])?")) {
+            if (name.matches("(@[0-7] )?[a-z]{1,16}") && value.matches("[0-9]{1,6}([.,][0-9])?")) {
                 runOnUiThread(() -> send(SETTINGS + " " + name + " " + value));
             } else {
                 runOnUiThread(() -> fail(SETTINGS, "Not a number: " + value));

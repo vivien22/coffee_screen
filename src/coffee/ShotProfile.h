@@ -118,19 +118,25 @@ inline uint8_t ProfilePhase::requiredSensors() const {
   return sensors;
 }
 
-// "menu" of the JSON. NONE: the profile runs as written. SHARED (true): the values of the menu, common to these profiles (the AUTO one).
-// OWN ("own", "Bloom"): the same three settings, with values of its own whose defaults are those of its JSON. Both go through
-// makeMenuProfile().
-enum ProfileMenuValues : uint8_t { PROFILE_MENU_NONE, PROFILE_MENU_SHARED, PROFILE_MENU_OWN };
-
 struct ShotProfile {
   const char *id;          // the "id" of the JSON (the name of the file without .json if it has none)
   const char *label;
   const char *shortName;   // shown on the screen when the profile is chosen (the "shortName" of the JSON, else the label)
-  uint8_t menu;            // ProfileMenuValues: whether the pre-infusion, wait and flow limit set on the machine apply to it
+  uint8_t menu;            // 1 = the pre-infusion and wait (and flow limit, see takesFlowLimit()) set by the user apply to it (makeMenuProfile())
   uint8_t slot;            // its number in the data flash ("slot" of the JSON, 0 = AUTO): NOT its place in the menu, see profileIndexOfSlot()
   uint8_t phaseCount;
   ProfilePhase phases[PROFILE_MAX_PHASES];
+
+  // A flow limit of the user applies: not to a profile that does not take the settings, nor to a constant flow, which sets its own
+  // flow (asked by the user 2026-12-08)
+  bool takesFlowLimit() const {
+    for (uint8_t i = 0; i < phaseCount; i++) {
+      if (phases[i].pump.mode == PROFILE_PUMP_CONSTANT_FLOW) {
+        return false;
+      }
+    }
+    return menu != 0;
+  }
 
   // The sensors the profile needs (ProfileSensor bits), read from what its phases do: nothing to declare in the JSON
   uint8_t requiredSensors() const {
@@ -177,8 +183,12 @@ uint16_t profileVolumeMl();
 uint16_t profilePreinfusionMl();
 uint16_t profileWaitSeconds();
 uint16_t profilePreinfusionTimeoutSeconds();   // the duration of the pre-infusion phase
-uint16_t profileOwnPreinfusionMl();   // the same two of the "menu": "own" profile: the defaults of its own settings
-uint16_t profileOwnWaitSeconds();
+
+// The profile with this slot, in the menu or not; unknown: the AUTO one
+const ShotProfile &profileOfSlot(uint8_t slot);
+// The values written in a profile, the defaults of its settings: what the JSON does not say is taken from the AUTO profile
+struct ProfileJsonValues { uint16_t volume, preinfusion, wait, timeout; };
+ProfileJsonValues profileJsonValues(const ShotProfile &profile);
 
 // The MANUAL profile: one phase, the pump runs until a push
 ShotProfile makeManualProfile();

@@ -9,8 +9,9 @@
     22 .. 23              the address of the newest curve (uint16, the head of the chain)  CURVE_HEAD_ADDRESS
     24                    next slot of the journal (1 byte)                    JOURNAL_ADDRESS (Journal.cpp)
     25 .. 974             JOURNAL_COUNT (50) entries of 19 bytes (the first block: one operation per entry)
-    975 .. 8099           the curves (CURVE_ADDRESS .. CURVE_AREA_END): records of variable length one after the other, see below
-    8100 .. 8107          the settings of the phone (settings/Settings.h)
+    975 .. 7999           the curves (CURVE_ADDRESS .. CURVE_AREA_END): records of variable length one after the other, see below
+    8000 .. 8095          the values of the profiles (settings/Settings.h)
+    8100 .. 8108          the settings of the phone (settings/Settings.h)
     8110 .. 8126          the log of the restarts (settings/BootLog.h)
     8130 .. 8133          the stop delay learned on the scale (settings/Settings.h)
     8140 .. 8171          the stop delays learned for the profiles 1..8 (settings/Settings.h)
@@ -81,7 +82,7 @@ static const uint8_t JOURNAL_COUNT = 50;
 static const uint16_t CURVE_BYTES = 5 * CURVE_SAMPLES;         // the most data of one curve: In, Out, pressure, weight and pump of each sample
 static const uint8_t CURVE_HEADER_SIZE = 6;                    // sequence, number of samples, flags, previous record (2), checksum
 static const uint16_t CURVE_ADDRESS = 24 + 1 + JOURNAL_COUNT * sizeof(JournalEntry);   // just after the entries of the journal
-static const uint16_t CURVE_AREA_END = 8100;                   // the settings of the phone start there
+static const uint16_t CURVE_AREA_END = 8000;                   // the values of the profiles start there (settings/Settings.h)
 static const int CURVE_HEAD_ADDRESS = 22;                      // 2 bytes between the settings and the next slot of the journal
 static const uint16_t CURVE_NONE = 0xFFFF;                     // no previous record (or a blank head)
 static const uint8_t CURVE_FLAG_WEIGHED = 0x01;

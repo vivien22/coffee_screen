@@ -9,8 +9,16 @@
 #include <Arduino.h>
 #include "../coffee/ShotProfile.h"   // profileAt()
 
+// What each profile keeps for itself (asked by the user 2026-12-08), by SLOT. The others settings are those of the machine.
+struct ProfileValues {
+  int16_t temperature, volume, preinfusion, preinfusionWait, flowLimit, preinfusionPump, preinfusionTimeout;
+  float loss;
+};
+static const uint8_t PROFILE_SLOTS = 8;
+
 struct Settings {
-  int16_t temperature;   // degrees C (BrewingTemp: the setpoint of the brewing)
+  // The fields marked * are the values of the profile chosen (see ProfileValues and switchProfile())
+  int16_t temperature;   // * degrees C (BrewingTemp: the setpoint of the brewing)
   int16_t volume;        // ml
   int16_t preinfusion;       // ml, 0 = no pre-infusion
   int16_t preinfusionWait;   // s, 0 = no wait
@@ -32,24 +40,40 @@ struct Settings {
 
   int16_t timeSeconds;           // s, the duration of the "Time" profile (set on the machine, stored apart: TIME_SECONDS_ADDRESS)
 
-  // The same three settings for the profile with values of its own ("Bloom"), stored apart (OWN_VALUES_ADDRESS)
-  int16_t ownPreinfusion;
-  int16_t ownWait;
-  int16_t ownFlowLimit;
+  ProfileValues stored[PROFILE_SLOTS];   // those of the other profiles, by slot (the one of the chosen profile is stale)
 
-  // ----- The pre-infusion, wait and flow limit of the profile chosen -----
-  uint8_t menuValues() const { return profileAt((uint8_t)profile).menu; }   // ProfileMenuValues
+  uint8_t slot() const { return profileAt((uint8_t)profile).slot; }
 
-  // The values to set (screen, encoder): its own ones or the shared ones
-  int16_t &preinfusionSetting() { return menuValues() == PROFILE_MENU_OWN ? ownPreinfusion : preinfusion; }
-  int16_t &waitSetting() { return menuValues() == PROFILE_MENU_OWN ? ownWait : preinfusionWait; }
-  int16_t &flowLimitSetting() { return menuValues() == PROFILE_MENU_OWN ? ownFlowLimit : flowLimit; }
+  // The values of the chosen profile, out of the fields and back into them
+  ProfileValues current() const {
+    return {temperature, volume, preinfusion, preinfusionWait, flowLimit, preinfusionPump, preinfusionTimeout, loss};
+  }
+  void apply(const ProfileValues &values) {
+    temperature = values.temperature;
+    volume = values.volume;
+    preinfusion = values.preinfusion;
+    preinfusionWait = values.preinfusionWait;
+    flowLimit = values.flowLimit;
+    preinfusionPump = values.preinfusionPump;
+    preinfusionTimeout = values.preinfusionTimeout;
+    loss = values.loss;
+  }
+
+  // Another profile (its place in the menu): the values of the one left are kept, those of the new one take the fields. In RAM only.
+  void switchProfile(int16_t index) {
+    stored[slot()] = current();
+    profile = index;
+    apply(stored[slot()]);
+  }
 
   // What the extraction uses: 0 (none) when the profile does not take them
-  int16_t usedPreinfusion() const { return menuValues() == PROFILE_MENU_NONE ? 0 : (menuValues() == PROFILE_MENU_OWN ? ownPreinfusion : preinfusion); }
-  int16_t usedWait() const { return menuValues() == PROFILE_MENU_NONE ? 0 : (menuValues() == PROFILE_MENU_OWN ? ownWait : preinfusionWait); }
-  int16_t usedFlowLimit() const { return menuValues() == PROFILE_MENU_NONE ? 0 : (menuValues() == PROFILE_MENU_OWN ? ownFlowLimit : flowLimit); }
+  int16_t usedPreinfusion() const { return profileAt((uint8_t)profile).menu ? preinfusion : 0; }
+  int16_t usedWait() const { return profileAt((uint8_t)profile).menu ? preinfusionWait : 0; }
+  int16_t usedFlowLimit() const { return profileAt((uint8_t)profile).takesFlowLimit() ? flowLimit : 0; }
 };
+
+// The defaults of the profile of a slot: its JSON, and those of the machine for what a JSON does not say
+ProfileValues profileDefaults(uint8_t slot);
 
 // Where the settings of the phone are in the EEPROM: after the journal and its curves, in what was free (tools/journal_clear.cpp
 // erases up to here only). A signature, the seven values and a checksum: without both (never written: the content of such an area is
@@ -72,8 +96,10 @@ static const uint8_t PROFILE_STOP_DELAY_SLOTS = 8;   // slots 1..8 (the profiles
 static const int PRESSURE_ZERO_ADDRESS = 8180;
 // The duration of the "Time" profile (int16, seconds): blank or out of TIME_MIN_SECONDS..TIME_MAX_SECONDS = the one of its JSON
 static const int TIME_SECONDS_ADDRESS = 8184;
-// The own values of "Bloom": pre-infusion, wait, flow limit (tenths), one byte each. Blank or out of range = those of its JSON.
-static const int OWN_VALUES_ADDRESS = 8186;
+// The values of the profiles (ProfileValues), PROFILE_SLOTS records of PROFILE_RECORD_SIZE bytes (the values, then a checksum), after
+// the curves of the journal (CURVE_AREA_END, settings/Journal.h)
+static const int PROFILE_VALUES_ADDRESS = 8000;
+static const int PROFILE_RECORD_SIZE = 12;
 
 class SettingsStore {
   public:

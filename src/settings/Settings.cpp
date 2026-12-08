@@ -51,13 +51,48 @@ static int16_t loadTimeSeconds() {
   return within(seconds, TIME_MIN_SECONDS, TIME_MAX_SECONDS, profileTimeSeconds());
 }
 
-static void loadOwnValues(Settings &settings) {
-  const int preinfusion = EEPROM.read(OWN_VALUES_ADDRESS);
-  const int wait = EEPROM.read(OWN_VALUES_ADDRESS + 1);
-  const int limit = EEPROM.read(OWN_VALUES_ADDRESS + 2);
-  settings.ownPreinfusion = within(preinfusion, VALUE_MIN, PREINFUSION_AUTO, profileOwnPreinfusionMl());
-  settings.ownWait = within(wait, VALUE_MIN, PREINFUSION_WAIT_MAX_SECONDS, profileOwnWaitSeconds());
-  settings.ownFlowLimit = (limit == 0 || (limit >= FLOW_LIMIT_MIN_TENTHS && limit <= FLOW_LIMIT_MAX_TENTHS)) ? limit : DEFAULT_FLOW_LIMIT_TENTHS;
+ProfileValues profileDefaults(uint8_t slot) {
+  const ProfileJsonValues json = profileJsonValues(profileOfSlot(slot));
+  return {DEFAULT_TEMPERATURE, (int16_t)json.volume, (int16_t)json.preinfusion, (int16_t)json.wait, DEFAULT_FLOW_LIMIT_TENTHS, 0,
+          (int16_t)json.timeout, DEFAULT_LOSS_ML};
+}
+
+// The record of a profile: [temperature][volume][pre-infusion][wait][limit][pump][timeout][loss: float][checksum], one byte each
+// but the loss
+static void packProfile(uint8_t *record, const ProfileValues &values) {
+  record[0] = (uint8_t)values.temperature;
+  record[1] = (uint8_t)values.volume;
+  record[2] = (uint8_t)values.preinfusion;
+  record[3] = (uint8_t)values.preinfusionWait;
+  record[4] = (uint8_t)values.flowLimit;
+  record[5] = (uint8_t)values.preinfusionPump;
+  record[6] = (uint8_t)values.preinfusionTimeout;
+  memcpy(record + 7, &values.loss, sizeof(float));
+  record[PROFILE_RECORD_SIZE - 1] = remoteChecksum(record, PROFILE_RECORD_SIZE);
+}
+
+// False: no record there (blank, damaged). A value out of its limits is the default.
+static bool loadProfile(uint8_t slot, ProfileValues &values) {
+  uint8_t record[PROFILE_RECORD_SIZE];
+  for (int i = 0; i < PROFILE_RECORD_SIZE; i++) {
+    record[i] = EEPROM.read(PROFILE_VALUES_ADDRESS + slot * PROFILE_RECORD_SIZE + i);
+  }
+  if (record[PROFILE_RECORD_SIZE - 1] != remoteChecksum(record, PROFILE_RECORD_SIZE)) {
+    return false;
+  }
+  const ProfileValues standard = profileDefaults(slot);
+  values.temperature = within(record[0], VALUE_MIN, TEMPERATURE_MAX, standard.temperature);
+  values.volume = within(record[1], VALUE_MIN, VOLUME_MAX, standard.volume);
+  values.preinfusion = within(record[2], VALUE_MIN, PREINFUSION_AUTO, standard.preinfusion);
+  values.preinfusionWait = within(record[3], VALUE_MIN, PREINFUSION_WAIT_MAX_SECONDS, standard.preinfusionWait);
+  values.flowLimit = (record[4] == 0 || (record[4] >= FLOW_LIMIT_MIN_TENTHS && record[4] <= FLOW_LIMIT_MAX_TENTHS)) ? record[4] : standard.flowLimit;
+  values.preinfusionPump = within(record[5], PREINFUSION_PUMP_MIN, PUMP_LEVEL_FULL, 0);
+  values.preinfusionTimeout = within(record[6], PREINFUSION_TIMEOUT_MIN_SECONDS, PREINFUSION_TIMEOUT_MAX_SECONDS, standard.preinfusionTimeout);
+  memcpy(&values.loss, record + 7, sizeof(float));
+  if (!(values.loss >= 0.0f && values.loss <= LOSS_MAX_ML)) {   // false for NaN too
+    values.loss = standard.loss;
+  }
+  return true;
 }
 
 static void loadRemote(Settings &settings) {
@@ -87,14 +122,14 @@ static void loadRemote(Settings &settings) {
 // Reads the settings. A blank or unknown EEPROM gives the defaults (and writes them); a stored value out of its
 // limits is brought back to the nearest limit.
 Settings SettingsStore::load() const {
-  Settings settings;
+  Settings settings = {};
 
   loadRemote(settings);
 
   settings.timeSeconds = loadTimeSeconds();
-  loadOwnValues(settings);
 
-  if (EEPROM.read(ADDR_MAGIC) == SETTINGS_MAGIC) {
+  const bool written = EEPROM.read(ADDR_MAGIC) == SETTINGS_MAGIC;
+  if (written) {
     // Saved values, clamped to their valid range
     EEPROM.get(ADDR_TEMPERATURE, settings.temperature);
     EEPROM.get(ADDR_VOLUME, settings.volume);
@@ -137,9 +172,32 @@ Settings SettingsStore::load() const {
     settings.loss = DEFAULT_LOSS_ML;
     settings.flowLimit = DEFAULT_FLOW_LIMIT_TENTHS;
     settings.profile = profileIndexOfSlot(0);   // the AUTO profile
-    save(settings);   // with the magic byte
   }
 
+  // The values of each profile. A profile without a record gets its defaults; on a machine that had ONE set of values for all (before
+  // 2026-12-08), its temperature and loss go to every profile, the rest to "Ascaso" and "Const Flow", which shared them.
+  const ProfileValues shared = settings.current();
+  bool missing = !written;
+  for (uint8_t slot = 0; slot < PROFILE_SLOTS; slot++) {
+    if (written && loadProfile(slot, settings.stored[slot])) {
+      continue;
+    }
+    missing = true;
+    ProfileValues values = profileDefaults(slot);
+    if (written) {
+      values.temperature = shared.temperature;
+      values.loss = shared.loss;
+      if (slot == 0 || slot == 4) {   // "Ascaso" and "Const Flow"
+        values = shared;
+      }
+    }
+    settings.stored[slot] = values;
+  }
+  settings.apply(settings.stored[settings.slot()]);
+
+  if (missing) {
+    save(settings);   // with the magic byte
+  }
   return settings;
 }
 
@@ -147,33 +205,36 @@ Settings SettingsStore::load() const {
 // of 1 KB, see Flash.h) when something changed, none when nothing did. EEPROM.update() byte by byte would be one operation per byte.
 void SettingsStore::save(const Settings &settings) const {
   uint8_t image[SETTINGS_SIZE];
-  for (int i = 0; i < (int)sizeof(float); i++) {
-    image[ADDR_STOP_DELAY + i] = EEPROM.read(ADDR_STOP_DELAY + i);   // the stop delay has its own writes: kept as it is
+  for (int i = 0; i < SETTINGS_SIZE; i++) {
+    image[i] = EEPROM.read(i);   // the stop delay has its own writes; the places of the values now kept per profile are left as they are
+  }
+  if (image[ADDR_MAGIC] != SETTINGS_MAGIC) {   // a blank EEPROM: the former places take the values too
+    memcpy(image + ADDR_TEMPERATURE, &settings.temperature, sizeof(int16_t));
+    memcpy(image + ADDR_VOLUME, &settings.volume, sizeof(int16_t));
+    image[ADDR_PREINFUSION] = (uint8_t)settings.preinfusion;
+    image[ADDR_PREINFUSION_WAIT] = (uint8_t)settings.preinfusionWait;
+    memcpy(image + ADDR_LOSS, &settings.loss, sizeof(float));
+    memcpy(image + ADDR_FLOW_LIMIT, &settings.flowLimit, sizeof(int16_t));
   }
 
   image[ADDR_MAGIC] = SETTINGS_MAGIC;
-  memcpy(image + ADDR_TEMPERATURE, &settings.temperature, sizeof(int16_t));
-  memcpy(image + ADDR_VOLUME, &settings.volume, sizeof(int16_t));
-  image[ADDR_PREINFUSION] = (uint8_t)settings.preinfusion;
-  image[ADDR_PREINFUSION_WAIT] = (uint8_t)settings.preinfusionWait;
   image[ADDR_FLUSH] = (uint8_t)settings.flush;
   image[ADDR_WARM] = (uint8_t)settings.warm;
-  image[ADDR_PROFILE] = profileAt((uint8_t)settings.profile).slot;
-  memcpy(image + ADDR_LOSS, &settings.loss, sizeof(float));
+  image[ADDR_PROFILE] = settings.slot();
   memcpy(image + ADDR_STEAMING_TEMP, &settings.steamingTemperature, sizeof(int16_t));
-  memcpy(image + ADDR_FLOW_LIMIT, &settings.flowLimit, sizeof(int16_t));
 
   flashWrite(0, image, SETTINGS_SIZE);
+
+  // The profiles: the one chosen from the fields, the others as kept
+  uint8_t records[PROFILE_SLOTS * PROFILE_RECORD_SIZE];
+  for (uint8_t slot = 0; slot < PROFILE_SLOTS; slot++) {
+    packProfile(records + slot * PROFILE_RECORD_SIZE, slot == settings.slot() ? settings.current() : settings.stored[slot]);
+  }
+  flashWrite(PROFILE_VALUES_ADDRESS, records, sizeof(records));
 
   // Apart, and only when it changed (a blank place already gives the default)
   if (settings.timeSeconds != loadTimeSeconds()) {
     flashWrite(TIME_SECONDS_ADDRESS, &settings.timeSeconds, sizeof(int16_t));
-  }
-  Settings stored;
-  loadOwnValues(stored);
-  if (settings.ownPreinfusion != stored.ownPreinfusion || settings.ownWait != stored.ownWait || settings.ownFlowLimit != stored.ownFlowLimit) {
-    const uint8_t own[] = {(uint8_t)settings.ownPreinfusion, (uint8_t)settings.ownWait, (uint8_t)settings.ownFlowLimit};
-    flashWrite(OWN_VALUES_ADDRESS, own, sizeof(own));
   }
 }
 

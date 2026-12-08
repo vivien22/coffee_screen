@@ -14,26 +14,44 @@ struct RemoteItem {
   uint8_t scale;              // 1 or 10
   int16_t minimum, maximum;
   int16_t lowest;             // not 0: the value is 0 (off) or at least this
+  uint8_t scope;              // which profiles have it (SCOPE_*); SCOPE_MACHINE: one value for the machine
 };
+
+// A profile only lists the settings it uses (asked by the user 2026-12-08), as the screen does
+enum Scope : uint8_t { SCOPE_MACHINE, SCOPE_PROFILE, SCOPE_VOLUME, SCOPE_PREINFUSION, SCOPE_WAIT, SCOPE_LIMIT, SCOPE_TIME };
+
+static bool shows(const Settings &settings, uint8_t scope) {
+  const ShotProfile &profile = profileAt((uint8_t)settings.profile);
+  const ProfileStyle style = profileStyle((uint8_t)settings.profile);
+  switch (scope) {
+    case SCOPE_VOLUME:      return style == PROFILE_STYLE_VOLUME;
+    case SCOPE_PREINFUSION: return profile.menu;
+    case SCOPE_WAIT:        return settings.usedPreinfusion() > 0;
+    case SCOPE_LIMIT:       return profile.takesFlowLimit();
+    case SCOPE_TIME:        return style == PROFILE_STYLE_TIME;
+    default:                return true;
+  }
+}
 
 // The limits are those of the menu of the machine (ParameterEditor.cpp) and of SettingsStore::load()
 static const RemoteItem ITEMS[] = {
-  {"temp",         &Settings::temperature,         1,  VALUE_MIN,         TEMPERATURE_MAX,              0},
-  {"volume",       &Settings::volume,              1,  VALUE_MIN,         VOLUME_MAX,                   0},
-  {"preml",        &Settings::preinfusion,         1,  VALUE_MIN,         PREINFUSION_AUTO,             0},
-  {"prewait",      &Settings::preinfusionWait,     1,  VALUE_MIN,         PREINFUSION_WAIT_MAX_SECONDS, 0},
-  {"prepump",      &Settings::preinfusionPump,     1,  0,                 PUMP_LEVEL_FULL,              PREINFUSION_PUMP_MIN},
-  {"pretimeout",   &Settings::preinfusionTimeout,  1,  PREINFUSION_TIMEOUT_MIN_SECONDS, PREINFUSION_TIMEOUT_MAX_SECONDS, 0},
-  {"flowlimit",    &Settings::flowLimit,           10, 0,                 FLOW_LIMIT_MAX_TENTHS,        FLOW_LIMIT_MIN_TENTHS},
-  {"flush",        &Settings::flush,               1,  FLUSH_MIN_SECONDS, FLUSH_MAX_SECONDS,            0},
-  {"warm",         &Settings::warm,                1,  WARM_MIN_ML,       WARM_MAX_ML,                  0},
-  {"steamtemp",    &Settings::steamingTemperature, 1,  VALUE_MIN,         TEMPERATURE_MAX,              0},
-  {"offset",       &Settings::tempOffset,          1,  0,                 TEMPERATURE_OFFSET_MAX,       0},
-  {"loss",         0,                              10, 0,                 (int16_t)(LOSS_MAX_ML * 10),  0},
-  {"standby",      &Settings::standbyMinutes,      1,  0,                 STANDBY_MINUTES_MAX,          0},
-  {"steamtimeout", &Settings::steamTimeoutMinutes, 1,  0,                 STEAM_TIMEOUT_MINUTES_MAX,    0},
-  {"flowgain",     &Settings::flowStopGain,        10, 0,                 STOP_GAIN_MAX_TENTHS,         0},
-  {"scalegain",    &Settings::scaleStopGain,       10, 0,                 STOP_GAIN_MAX_TENTHS,         0},
+  {"temp",         &Settings::temperature,         1,  VALUE_MIN,         TEMPERATURE_MAX,              0, SCOPE_PROFILE},
+  {"volume",       &Settings::volume,              1,  VALUE_MIN,         VOLUME_MAX,                   0, SCOPE_VOLUME},
+  {"time",         &Settings::timeSeconds,         1,  TIME_MIN_SECONDS,  TIME_MAX_SECONDS,             0, SCOPE_TIME},
+  {"preml",        &Settings::preinfusion,         1,  VALUE_MIN,         PREINFUSION_AUTO,             0, SCOPE_PREINFUSION},
+  {"prewait",      &Settings::preinfusionWait,     1,  VALUE_MIN,         PREINFUSION_WAIT_MAX_SECONDS, 0, SCOPE_WAIT},
+  {"prepump",      &Settings::preinfusionPump,     1,  0,                 PUMP_LEVEL_FULL,              PREINFUSION_PUMP_MIN, SCOPE_PREINFUSION},
+  {"pretimeout",   &Settings::preinfusionTimeout,  1,  PREINFUSION_TIMEOUT_MIN_SECONDS, PREINFUSION_TIMEOUT_MAX_SECONDS, 0, SCOPE_PREINFUSION},
+  {"flowlimit",    &Settings::flowLimit,           10, 0,                 FLOW_LIMIT_MAX_TENTHS,        FLOW_LIMIT_MIN_TENTHS, SCOPE_LIMIT},
+  {"loss",         0,                              10, 0,                 (int16_t)(LOSS_MAX_ML * 10),  0, SCOPE_PROFILE},
+  {"flush",        &Settings::flush,               1,  FLUSH_MIN_SECONDS, FLUSH_MAX_SECONDS,            0, SCOPE_MACHINE},
+  {"warm",         &Settings::warm,                1,  WARM_MIN_ML,       WARM_MAX_ML,                  0, SCOPE_MACHINE},
+  {"steamtemp",    &Settings::steamingTemperature, 1,  VALUE_MIN,         TEMPERATURE_MAX,              0, SCOPE_MACHINE},
+  {"offset",       &Settings::tempOffset,          1,  0,                 TEMPERATURE_OFFSET_MAX,       0, SCOPE_MACHINE},
+  {"standby",      &Settings::standbyMinutes,      1,  0,                 STANDBY_MINUTES_MAX,          0, SCOPE_MACHINE},
+  {"steamtimeout", &Settings::steamTimeoutMinutes, 1,  0,                 STEAM_TIMEOUT_MINUTES_MAX,    0, SCOPE_MACHINE},
+  {"flowgain",     &Settings::flowStopGain,        10, 0,                 STOP_GAIN_MAX_TENTHS,         0, SCOPE_MACHINE},
+  {"scalegain",    &Settings::scaleStopGain,       10, 0,                 STOP_GAIN_MAX_TENTHS,         0, SCOPE_MACHINE},
 };
 static const uint8_t ITEM_COUNT = sizeof(ITEMS) / sizeof(ITEMS[0]);
 
@@ -124,14 +142,17 @@ static int16_t valueOf(const Settings &settings, const RemoteItem &item) {
   return item.field ? settings.*item.field : (int16_t)(settings.loss * 10.0f + 0.5f);   // the flow limit is already in tenths
 }
 
-// The value of a blank EEPROM (the first three come from the profile of the AUTO extraction)
-static int16_t defaultOf(const RemoteItem &item) {
-  if (!item.field) return (int16_t)(DEFAULT_LOSS_ML * 10.0f + 0.5f);
-  if (item.field == &Settings::temperature) return DEFAULT_TEMPERATURE;
-  if (item.field == &Settings::volume) return (int16_t)profileVolumeMl();
-  if (item.field == &Settings::preinfusion) return (int16_t)profilePreinfusionMl();
-  if (item.field == &Settings::preinfusionWait) return (int16_t)profileWaitSeconds();
-  if (item.field == &Settings::flowLimit) return DEFAULT_FLOW_LIMIT_TENTHS;
+// The value of a blank EEPROM: for what a profile keeps, the default of the profile listed (its JSON)
+static int16_t defaultOf(const Settings &settings, const RemoteItem &item) {
+  const ProfileValues profile = profileDefaults(settings.slot());
+  if (!item.field) return (int16_t)(profile.loss * 10.0f + 0.5f);
+  if (item.field == &Settings::temperature) return profile.temperature;
+  if (item.field == &Settings::volume) return profile.volume;
+  if (item.field == &Settings::preinfusion) return profile.preinfusion;
+  if (item.field == &Settings::preinfusionWait) return profile.preinfusionWait;
+  if (item.field == &Settings::flowLimit) return profile.flowLimit;
+  if (item.field == &Settings::preinfusionTimeout) return profile.preinfusionTimeout;
+  if (item.field == &Settings::timeSeconds) return (int16_t)profileTimeSeconds();
   if (item.field == &Settings::flush) return DEFAULT_FLUSH_SECONDS;
   if (item.field == &Settings::warm) return DEFAULT_WARM_ML;
   if (item.field == &Settings::steamingTemperature) return DEFAULT_STEAMING_TEMPERATURE;
@@ -140,7 +161,6 @@ static int16_t defaultOf(const RemoteItem &item) {
   if (item.field == &Settings::steamTimeoutMinutes) return STEAM_TIMEOUT_MINUTES;
   if (item.field == &Settings::flowStopGain) return STOP_DELAY_GAIN_TENTHS;
   if (item.field == &Settings::scaleStopGain) return SCALE_STOP_GAIN_TENTHS;
-  if (item.field == &Settings::preinfusionTimeout) return (int16_t)profilePreinfusionTimeoutSeconds();
   return 0;   // prepump: the level of the profile
 }
 
@@ -197,31 +217,66 @@ static void formatValue(char *text, size_t size, int16_t value, uint8_t scale) {
   }
 }
 
-void printRemoteSettings(const Settings &settings, const LearnedDelay *delays, uint8_t delayCount) {
+// One "SET" line
+static void printItem(const Settings &settings, const RemoteItem &item) {
+  char value[8], minimum[8], maximum[8], standard[8], lowest[8];
+  formatValue(value, sizeof(value), valueOf(settings, item), item.scale);
+  formatValue(minimum, sizeof(minimum), item.minimum, item.scale);
+  formatValue(maximum, sizeof(maximum), item.maximum, item.scale);
+  formatValue(standard, sizeof(standard), defaultOf(settings, item), item.scale);
+  formatValue(lowest, sizeof(lowest), item.lowest, item.scale);
+  char line[80];
+  snprintf(line, sizeof(line), "SET %s %s %s %s %s %s", item.name, value, minimum, maximum, standard, lowest);
+  consolePrintln((const char *)line);
+}
+
+static void printDelayLine(const LearnedDelay &delay) {
+  const DelayItem *item = findDelayItem(delay.name);
+  if (!item) {
+    return;
+  }
+  char value[8], maximum[8], standard[8], line[80];
+  formatSeconds(value, sizeof(value), delay.seconds);
+  formatSeconds(maximum, sizeof(maximum), item->maximum / 100.0f);
+  formatSeconds(standard, sizeof(standard), item->standard / 100.0f);
+  snprintf(line, sizeof(line), "SET %s %s 0.00 %s %s 0.00", item->name, value, maximum, standard);
+  consolePrintln((const char *)line);
+}
+
+void printRemoteSettings(const Settings &settings, const LearnedDelay *delays, uint8_t delayCount, uint8_t chosenSlot) {
   consolePrintln("SETTINGS");
-  for (uint8_t i = 0; i < ITEM_COUNT; i++) {
-    const RemoteItem &item = ITEMS[i];
-    char value[8], minimum[8], maximum[8], standard[8], lowest[8];
-    formatValue(value, sizeof(value), valueOf(settings, item), item.scale);
-    formatValue(minimum, sizeof(minimum), item.minimum, item.scale);
-    formatValue(maximum, sizeof(maximum), item.maximum, item.scale);
-    formatValue(standard, sizeof(standard), defaultOf(item), item.scale);
-    formatValue(lowest, sizeof(lowest), item.lowest, item.scale);
-    char line[80];
-    snprintf(line, sizeof(line), "SET %s %s %s %s %s %s", item.name, value, minimum, maximum, standard, lowest);
+  // The profiles of the menu, the one the settings are listed for
+  for (uint8_t i = 0; i < profileCount(); i++) {
+    char line[60];
+    snprintf(line, sizeof(line), "PROFILE %u %u %s", (unsigned)profileAt(i).slot,
+             (unsigned)(profileAt(i).slot == (chosenSlot < PROFILE_SLOTS ? chosenSlot : settings.slot())), profileAt(i).shortName);
     consolePrintln((const char *)line);
   }
-  for (uint8_t i = 0; i < delayCount; i++) {
-    const DelayItem *item = findDelayItem(delays[i].name);
-    if (!item) {
-      continue;
+  char edit[16];
+  snprintf(edit, sizeof(edit), "EDIT %u", (unsigned)settings.slot());
+  consolePrintln((const char *)edit);
+
+  // What this profile keeps (and uses), then what is common to the machine. The stop delay of the flow meters is per profile.
+  for (uint8_t i = 0; i < ITEM_COUNT; i++) {
+    if (ITEMS[i].scope != SCOPE_MACHINE && shows(settings, ITEMS[i].scope)) {
+      printItem(settings, ITEMS[i]);
     }
-    char value[8], maximum[8], standard[8], line[80];
-    formatSeconds(value, sizeof(value), delays[i].seconds);
-    formatSeconds(maximum, sizeof(maximum), item->maximum / 100.0f);
-    formatSeconds(standard, sizeof(standard), item->standard / 100.0f);
-    snprintf(line, sizeof(line), "SET %s %s 0.00 %s %s 0.00", item->name, value, maximum, standard);
-    consolePrintln((const char *)line);
+  }
+  for (uint8_t i = 0; i < delayCount; i++) {
+    if (strcmp(delays[i].name, "flowstop") == 0 && shows(settings, SCOPE_VOLUME)) {
+      printDelayLine(delays[i]);
+    }
+  }
+  consolePrintln("MACHINE");
+  for (uint8_t i = 0; i < ITEM_COUNT; i++) {
+    if (ITEMS[i].scope == SCOPE_MACHINE) {
+      printItem(settings, ITEMS[i]);
+    }
+  }
+  for (uint8_t i = 0; i < delayCount; i++) {
+    if (strcmp(delays[i].name, "scalestop") == 0) {
+      printDelayLine(delays[i]);
+    }
   }
   consolePrintln("END");
 }

@@ -395,8 +395,15 @@ The tab **Settings** of the app, and of `tools/journal_viewer.html` in Chrome or
 and written, or `ERR <reason>`. A change is refused (`ERR busy`) during an extraction, a flush, a warm up, the steaming mode and
 its cooldown; a value outside its limits is refused (`ERR out of range`). The app is not needed: any serial monitor does.
 
+**Each profile keeps its own** brewing temperature, volume, pre-infusion, wait, flow limit, pump level and timeout of the
+pre-infusion, and loss (2026-12-08). The list has a line `PROFILE <slot> <1 = chosen on the machine> <name>` per profile, `EDIT <slot>`,
+the settings of that profile (only those it uses: `time` for "Time"), then `MACHINE` and the settings common to all. `s @<slot>` lists
+another profile than the chosen one and `s @<slot> <name> <value>` changes it. The page has a "Profile" choice for that. The defaults of
+a profile are the values of its JSON. They are stored at EEPROM 8000..8095 (12 bytes per slot, with a checksum); at the first start of
+this firmware the former common values went to every profile for the temperature and the loss, and to "Ascaso" and "Const Flow" for the
+rest.
+
 | Name | Setting | Limits | Default |
-|---|---|---|---|
 | `temp`, `steamtemp` | brewing and steaming temperature, °C | 0 to 150 | 93, 135 |
 | `volume` | volume in the cup, ml | 0 to 99 | the profile (40) |
 | `preml`, `prewait` | pre-infusion volume (ml; 0 = Off, 51 = Auto), wait after it (s) | 0 to 51, 0 to 30 | the profile (10, 5) |
@@ -487,7 +494,7 @@ It writes `journal.html` (`-o` to change the name); open it in a browser.
 
 *The picture is the example (made up extractions), not a real machine.*
 
-An entry is 19 bytes, one byte per value (the In and Out volumes in tenths of ml on two bytes, the loss in whole ml, up to 255). Before 2026-12-08 it was 16 bytes with values packed in bits: `pio run -e journal_migrate -t upload`, **once, before** flashing the new firmware, rewrites the entries and the curves (`tools/journal_migrate.cpp`, test `test_journal_migrate`). The map of the EEPROM (8192 bytes; the layout is in
+An entry is 19 bytes, one byte per value (the In and Out volumes in tenths of ml on two bytes, the loss in whole ml, up to 255). The map of the EEPROM (8192 bytes; the layout is in
 `src/settings/Journal.h`):
 
 | Addresses | Content |
@@ -496,7 +503,8 @@ An entry is 19 bytes, one byte per value (the In and Out volumes in tenths of ml
 | 22 .. 23 | the address of the newest curve (the head of the chain) |
 | 24 | the next slot of the journal |
 | 25 .. 974 | the 50 entries of the journal (19 bytes each) |
-| 975 .. 8099 | the curves: records of variable length one after the other (6 bytes of header, then 2 to 4 bytes per sample) |
+| 975 .. 7999 | the curves: records of variable length one after the other (6 bytes of header, then 2 to 4 bytes per sample) |
+| 8000 .. 8095 | the values of each profile |
 | 8100 .. 8183 | the phone settings, the boot log, the stop delays of the scale and of the profiles, the zero of the pressure |
 
 After a change of the layout of the ENTRIES, erase the old journal once with `pio run -e journal_clear -t upload` (then flash the machine
@@ -945,16 +953,14 @@ reaches it), output on **A7**.
   extractions of 2026-12-08 let In - Out rise 35 % over the measure while the loop came down from 100 %), and the flow
   is then a **ceiling** held by the loop of the flow limit (`FlowLimit`, on In - Out, `FLOW_LIMIT_GAIN` per window of 1 s): when the puck
   resists less the level of the pump goes down (the pressure drops, the OPV closes first), under it the level climbs back to 100 %. The
-  flow held is at least 0.5 ml/s (`FLOW_LIMIT_MIN_TENTHS`) and at most the LIMIT of the menu when one is set. The level never goes under
+  flow held is at least 0.5 ml/s (`FLOW_LIMIT_MIN_TENTHS`) and "Const Flow" has no flow limit to set (2026-12-08): it manages its flow by itself. The level never goes under
   `FLOW_LIMIT_MIN_LEVEL` (42 %, see below). Its stop delay is its own (slot 4). The times and the 85 % are FIRST GUESSES (the jump to 85 % is not tried yet).
   Test `test_constant_flow`.
 - **"Bloom"** (2026-12-08, for light roasts): a gentle pre-infusion (pump at 50 % until 10 ml, 30 s at most), a soak of **30 s** with the
-  valve open, then the pump at 100 % up to the volume of the menu. It has its **own** pre-infusion, wait and flow limit
-  (`"menu": "own"`), set on the machine like those of "Ascaso" but stored apart (EEPROM 8186..8188); those of `bloom.json` are their
-  defaults. `preml`, `prewait` and `flowlimit` of the phone set the shared values, not these. The pump level and timeout of the phone
-  apply as to "Ascaso". Not tried with coffee yet.
-- **Only what the profile uses is in the settings mode** (2026-12-08): pre-infusion, flow limit and wait only for "Ascaso", "Const Flow"
-  and "Bloom"; the wait only with a pre-infusion; no volume for "Manual".
+  valve open, then the pump at 100 % up to the volume of the menu. Like every profile it keeps its own values, set on the
+  machine and on the phone; those of `bloom.json` are their defaults. Not tried with coffee yet.
+- **Only what the profile uses is in the settings mode** (2026-12-08): pre-infusion and wait only for "Ascaso", "Const Flow" and "Bloom",
+  the flow limit only for "Ascaso" and "Bloom"; the wait only with a pre-infusion; no volume for "Manual".
 - **"Manual" and "Time"** (2026-12-07): no target volume; the pump runs at full power with the valve open while the volume (or the weight
   of the scale) and the time go on, until a push of the start button ("Manual" also stops with an error after `DURATION_MAX`, 120 s).
   "Time" also stops by itself at its duration, the arc around the screen following it. The duration (1 to 120 s, default 30) is shown at

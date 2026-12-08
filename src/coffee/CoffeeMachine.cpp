@@ -858,7 +858,8 @@ void CoffeeMachine::adjustActiveParameter(int16_t delta) {
   if (!settingsMode_ && !resultShown_ && !directCalibration_ && !extraction_.isActive() && !extraction_.hasNoWaterError() &&
       !extraction_.settlePending() && !steaming_ && !cooldown_.active() && screen_.activeParameter() == PARAMETER_VOLUME) {
     if (screen_.selectProfile(delta)) {
-      saveSettings();   // written a moment after the last turn
+      extraction_.setLossMl(screen_.settings().loss);
+      saveSettings();   // written a moment after the last turn; the setpoint of this profile is applied
     }
     return;
   }
@@ -946,6 +947,7 @@ void CoffeeMachine::startExtraction(uint32_t pressTime) {
   saveSettingsNow();   // before the pump starts: it will not be written during the extraction
   calibrationOffered_ = false;   // the previous extraction can no longer be used to calibrate
   screen_.withdrawCalibration();
+  extraction_.setLossMl(settings.loss);
   extraction_.setFlowLimit(settings.usedFlowLimit() / 10.0f);
   extraction_.setPreinfusionPump((uint8_t)settings.preinfusionPump);
   extraction_.setPreinfusionTimeout((uint16_t)settings.preinfusionTimeout);
@@ -966,7 +968,7 @@ void CoffeeMachine::startExtraction(uint32_t pressTime) {
   } else if (style == PROFILE_STYLE_TIME) {
     extraction_.startManual(pressTime, makeTimeProfile((uint16_t)settings.timeSeconds));
   } else if (profileAt(extractionProfile_).menu) {
-    // The AUTO profile and those marked "menu" ("Constant Flow", "Bloom" with its own values): pre-infusion, wait and flow limit
+    // The AUTO profile and those marked "menu" ("Constant Flow", "Bloom"): the pre-infusion, wait and flow limit of the settings
     extraction_.start(pressTime, settings.usedPreinfusion(), settings.usedWait(), &profileAt(extractionProfile_));
   } else {
     extraction_.startProfile(pressTime, profileAt(extractionProfile_));
@@ -1090,15 +1092,29 @@ void CoffeeMachine::handleSettingsLine(const char *line) {
   strncpy(text, line, sizeof(text) - 1);
   text[sizeof(text) - 1] = '\0';
   const char *name = strtok(text, " ");
+
+  // "@<slot>": the profile the line is about; without it, the one chosen on the machine
+  const uint8_t chosen = (uint8_t)screen_.settings().profile;
+  uint8_t profile = chosen;
+  if (name && name[0] == '@') {
+    profile = profileIndexOfSlot((uint8_t)atoi(name + 1));
+    if (line[0] != ' ' || name[1] < '0' || name[1] > '7' || name[2] || profileAt(profile).slot != (uint8_t)(name[1] - '0')) {
+      consolePrintln("ERR unknown profile");
+      return;
+    }
+    name = strtok(0, " ");
+  }
+  Settings view = screen_.settings();   // the settings as seen with that profile chosen
+  view.switchProfile(profile);
+
   if (!name) {
-    // The stop delays the machine learned come with the list and can be changed: the flow meters and the scale each have their own
-    // Each profile has its own flow delay: the one shown is the one of the profile chosen on the machine (the next extraction's)
+    // The stop delays the machine learned come with the list and can be changed: the flow meters (one per profile) and the scale
     flushStopDelay();
     const LearnedDelay delays[] = {
-      {"flowstop", store_.loadProfileStopDelay((uint8_t)screen_.settings().profile)},
+      {"flowstop", store_.loadProfileStopDelay(profile)},
       {"scalestop", extraction_.scaleStopDelaySeconds()},
     };
-    printRemoteSettings(screen_.settings(), delays, sizeof(delays) / sizeof(delays[0]));
+    printRemoteSettings(view, delays, sizeof(delays) / sizeof(delays[0]), profileAt(chosen).slot);
     return;
   }
   const char *value = strtok(0, " ");
@@ -1123,8 +1139,7 @@ void CoffeeMachine::handleSettingsLine(const char *line) {
       journal_.write();   // the entry first: it was made with the old delay
     }
     if (strcmp(name, "flowstop") == 0) {
-      // The delay of the profile chosen on the machine (the next extraction's); the last extraction's is not written over it
-      const uint8_t profile = (uint8_t)screen_.settings().profile;
+      // The delay of that profile; the last extraction's is not written over it
       flushStopDelay();
       if (profile == extractionProfile_) {
         extraction_.setStopDelaySeconds(seconds);
@@ -1138,8 +1153,7 @@ void CoffeeMachine::handleSettingsLine(const char *line) {
     return;
   }
 
-  Settings settings = screen_.settings();
-  switch (setRemoteSetting(settings, name, value)) {
+  switch (setRemoteSetting(view, name, value)) {
     case REMOTE_UNKNOWN_NAME:  consolePrintln("ERR unknown name");  return;
     case REMOTE_BAD_VALUE:     consolePrintln("ERR bad value");     return;
     case REMOTE_OUT_OF_RANGE:  consolePrintln("ERR out of range");  return;
@@ -1153,13 +1167,16 @@ void CoffeeMachine::handleSettingsLine(const char *line) {
   screen_.withdrawCalibration();   // its estimate was made with the old values
   directCalibration_ = false;
   resultShown_ = false;
+  const Settings edited = view;
+  view.switchProfile(chosen);   // back to the profile of the machine, with the change kept under the one edited
+  const Settings &settings = view;
   screen_.applySettings(settings);
   extraction_.setLossMl(settings.loss);
   extraction_.setFlowLearningGain(settings.flowStopGain / 10.0f);
   extraction_.setScaleLearningGain(settings.scaleStopGain / 10.0f);
   saveSettingsNow();           // applies the setpoint (and its offset) too
   store_.saveRemote(screen_.settings());
-  printRemoteSetting(screen_.settings(), name);
+  printRemoteSetting(edited, name);
 }
 
 // The settings are validated: the temperature is applied to the heater at once, and they are to be written to the EEPROM once the

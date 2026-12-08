@@ -8,15 +8,16 @@ void ParameterEditor::begin(const Settings &settings) {
   active_ = PARAMETER_VOLUME;
 }
 
-// A parameter the profile chosen does not use is not in the cycle (asked by the user 2026-12-08): pre-infusion, wait and flow limit
-// only for the profiles that take them ("menu"), no wait without a pre-infusion, no volume for "Manual". CAL only after an extraction.
+// A parameter the profile chosen does not use is not in the cycle (asked by the user 2026-12-08): pre-infusion and wait only for the
+// profiles that take them ("menu"), the flow limit not for "Const Flow" either, no wait without a pre-infusion, no volume for
+// "Manual". CAL only after an extraction.
 bool ParameterEditor::available(ActiveParameter parameter) const {
-  const bool takesMenu = settings_.menuValues() != PROFILE_MENU_NONE;
+  const ShotProfile &profile = profileAt((uint8_t)settings_.profile);
   switch (parameter) {
     case PARAMETER_VOLUME:           return style() != PROFILE_STYLE_MANUAL;   // "Time": its duration is there
-    case PARAMETER_PREINFUSION:
-    case PARAMETER_FLOW_LIMIT:       return takesMenu;
-    case PARAMETER_PREINFUSION_WAIT: return takesMenu && settings_.usedPreinfusion() > 0;
+    case PARAMETER_PREINFUSION:      return profile.menu;
+    case PARAMETER_FLOW_LIMIT:       return profile.takesFlowLimit();
+    case PARAMETER_PREINFUSION_WAIT: return settings_.usedPreinfusion() > 0;
     case PARAMETER_CALIBRATION:      return calibrationAvailable_;
     default:                         return true;
   }
@@ -60,9 +61,9 @@ bool ParameterEditor::adjust(int16_t delta, bool steaming) {
         maxValue = TIME_MAX_SECONDS;
       }
       break;
-    case PARAMETER_PREINFUSION:      value = &settings_.preinfusionSetting(); maxValue = PREINFUSION_MAX_ML;            break;
-    case PARAMETER_FLOW_LIMIT:       value = &settings_.flowLimitSetting();   maxValue = FLOW_LIMIT_MAX_TENTHS;         break;
-    case PARAMETER_PREINFUSION_WAIT: value = &settings_.waitSetting();        maxValue = PREINFUSION_WAIT_MAX_SECONDS;  break;
+    case PARAMETER_PREINFUSION:      value = &settings_.preinfusion;     maxValue = PREINFUSION_MAX_ML;            break;
+    case PARAMETER_FLOW_LIMIT:       value = &settings_.flowLimit;       maxValue = FLOW_LIMIT_MAX_TENTHS;         break;
+    case PARAMETER_PREINFUSION_WAIT: value = &settings_.preinfusionWait; maxValue = PREINFUSION_WAIT_MAX_SECONDS;  break;
     case PARAMETER_WARM:             value = &settings_.warm;            maxValue = WARM_MAX_ML;    minValue = WARM_MIN_ML;       break;
     case PARAMETER_FLUSH:            value = &settings_.flush;           maxValue = FLUSH_MAX_SECONDS; minValue = FLUSH_MIN_SECONDS; break;
     case PARAMETER_CALIBRATION:      value = &calibrationValue_;         maxValue = VOLUME_MAX;                    break;

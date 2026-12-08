@@ -68,7 +68,7 @@ int main() {
   static uint8_t samples[CURVE_BYTES], back[CURVE_BYTES]; uint16_t n; bool w, p;
   CHECK(!j.readCurve(0, back, n) && !j.readCurve(7, back, n) && !j.readCurve(255, back, n) && j.curveCount() == 0);   // blank: none
   CHECK(CURVE_ADDRESS == 24 + 1 + JOURNAL_COUNT * (int)sizeof(JournalEntry));                  // right after the entries
-  CHECK(CURVE_ADDRESS == 975 && CURVE_AREA_END == 8100 && CURVE_HEAD_ADDRESS == 22);           // the map of Journal.h
+  CHECK(CURVE_ADDRESS == 975 && CURVE_AREA_END == 8000 && CURVE_HEAD_ADDRESS == 22);           // the map of Journal.h
   CHECK(CURVE_HEADER_SIZE == 6 && CURVE_BYTES == 5 * CURVE_SAMPLES);
   CHECK(curveDataBytes(60, false, true) == 180 && curveDataBytes(60, true, true) == 240 && curveDataBytes(60, false, false) == 120);
   auto fill = [&](uint8_t seed, uint16_t bytes) { for (uint16_t i = 0; i < bytes; i++) samples[i] = (uint8_t)(seed + i * 13); };
@@ -179,16 +179,16 @@ int main() {
     }
     sequence++;
   }
-  CHECK(maxSeen >= 30);   // the room of 7125 bytes holds many curves of 20..50 s
+  CHECK(maxSeen >= 30);   // the room of 7025 bytes holds many curves of 20..50 s
   printf("  curves held at most: %d\n", maxSeen);
 
-  // capacity, 30 s (60 samples): In / Out + pressure 186 bytes -> 38 curves; weighed too 246 bytes -> 28
+  // capacity, 30 s (60 samples): In / Out + pressure 186 bytes -> 37 curves; weighed too 246 bytes -> 28
   for (int kind = 0; kind < 2; kind++) {
     memset(EEPROM.mem, 0xFF, sizeof(EEPROM.mem));
     for (int i = 0; i < 100; i++) { fill((uint8_t)i, curveDataBytes(60, kind, true)); j.beginCurve((uint8_t)i, samples, 60, kind, true); j.flushCurve(); }
     const int held = j.curveCount();
     printf("  30 s curves held (%s): %d\n", kind ? "weighed, pressure" : "pressure", held);
-    CHECK(held == (kind ? 28 : 38) || held == (kind ? 27 : 37));
+    CHECK(held >= (kind ? 27 : 36) && held <= (kind ? 28 : 37));
     for (int age = 0; age < held; age++) CHECK(j.readCurve((uint8_t)(99 - age), back, n) && n == 60 && back[0] == (uint8_t)(99 - age));
     CHECK(!j.readCurve((uint8_t)(99 - held), back, n));
   }
@@ -209,7 +209,7 @@ int main() {
   // the head pointing anywhere (the layout of an older version: slots of 363 bytes, or anything else): nothing (1 in 256 can pass)
   for (int i = CURVE_ADDRESS; i < 8192; i++) EEPROM.mem[i] = (uint8_t)(i * 7 + 3);
   { int shown = 0;
-    for (int at : {0, 22, (int)CURVE_ADDRESS, (int)CURVE_ADDRESS + 363, 1024, 5000, 8099, 0xFFFF}) {
+    for (int at : {0, 22, (int)CURVE_ADDRESS, (int)CURVE_ADDRESS + 363, 1024, 5000, 7999, 0xFFFF}) {
       EEPROM.mem[CURVE_HEAD_ADDRESS] = (uint8_t)at; EEPROM.mem[CURVE_HEAD_ADDRESS + 1] = (uint8_t)(at >> 8);
       for (int s = 0; s < 256; s++) shown += j.readCurve((uint8_t)s, back, n);
     }
@@ -221,7 +221,7 @@ int main() {
   memset(EEPROM.mem, 0xFF, sizeof(EEPROM.mem));
   for (int i = 0; i < 12; i++) { fill((uint8_t)(i * 5), CURVE_BYTES); j.beginCurve((uint8_t)i, samples, CURVE_SAMPLES, true, true, true); j.flushCurve(); }
   CHECK(j.readCurve(11, back, n, &w, &p) && n == CURVE_SAMPLES && w && p && memcmp(back, samples, CURVE_BYTES) == 0);
-  CHECK(j.curveCount() >= 7);   // 8 would need 7248 bytes, the area has 7125
+  CHECK(j.curveCount() >= 7);   // 8 would need 7248 bytes, the area has 7025
   // the entries of the journal are not touched by the curves
   memset(EEPROM.mem, 0xFF, sizeof(EEPROM.mem));
   j.add(entry(END_TARGET, 11)); fill(0, CURVE_BYTES); j.beginCurve(0, samples, CURVE_SAMPLES); j.flushCurve();

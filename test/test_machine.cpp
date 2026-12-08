@@ -170,13 +170,13 @@ static void manualMode(){
 static void autoSave(){
   memset(EEPROM.mem,0xFF,64); SettingsStore st; st.load(); SAVE(st,preinfusion,0);
   CoffeeMachine m; t=1000; m.begin(); calls.clear();
-  int16_t v; auto savedVolume=[&](){ EEPROM.get(3,v); return v; };
-  auto savedTemperature=[&](){ int16_t x; EEPROM.get(1,x); return x; };
+  int16_t v; auto savedVolume=[&](){ v=SettingsStore().load().volume; return v; };
+  auto savedTemperature=[&](){ return SettingsStore().load().temperature; };
   int w=EEPROM.writes;
   // volume: edited, not saved, then saved by the start of the extraction
   CHECK(m.screen_.activeParameter()==PARAMETER_VOLUME);
   m.screen_.adjustActiveParameter(5); CHECK(savedVolume()==profileVolumeMl() && EEPROM.writes==w);
-  m.handleStartButton(); CHECK(savedVolume()==profileVolumeMl()+5 && EEPROM.writes==w+1 && m.extraction_.isActive());
+  m.handleStartButton(); CHECK(savedVolume()==profileVolumeMl()+5 && EEPROM.writes==w+2 && m.extraction_.isActive());
   m.extraction_.stop(EXTRACTION_FINISHED); w=EEPROM.writes;
   // a start without change writes nothing
   m.handleStartButton(); CHECK(EEPROM.writes==w); m.extraction_.stop(EXTRACTION_FINISHED);
@@ -189,7 +189,7 @@ static void autoSave(){
   nextParam(m); CHECK(savedTemperature()==DEFAULT_TEMPERATURE && EEPROM.blockOps==ops);   // not at once...
   step(m,SETTINGS_SAVE_DELAY_MS-200); CHECK(EEPROM.blockOps==ops);                                // ...not before the delay...
   m.screen_.adjustActiveParameter(1);                                                             // (what is edited next is not saved with it)
-  step(m,300); step(m,20); CHECK(savedTemperature()==DEFAULT_TEMPERATURE-3 && EEPROM.writes==w+1 && EEPROM.blockOps==ops+1);   // ...then ONE block operation
+  step(m,300); step(m,20); CHECK(savedTemperature()==DEFAULT_TEMPERATURE-3 && EEPROM.writes==w+2 && EEPROM.blockOps==ops+1);   // ...then ONE block operation
   for(int i=0;i<100;i++) step(m,20); CHECK(EEPROM.blockOps==ops+1);                               // and nothing more
   // double pushes without any change write nothing
   m.screen_.adjustActiveParameter(-1); nextParam(m); settle(m);
@@ -205,7 +205,7 @@ static void autoSave(){
   printf("auto save: ok\n");
 }
 // Calibration of the loss: CAL appears after a normal AUTO extraction, the cup weight corrects the loss
-static float savedLoss(){ float f; memcpy(&f,EEPROM.mem+10,4); return f; }
+static float savedLoss(){ return SettingsStore().load().loss; }
 static void runAuto(CoffeeMachine&m){   // 3 ml/s, nothing back through the OPV, until the end of the extraction
   m.handleStartButton(); unsigned long t0=t;
   for(int i=0;i<600 && m.extraction_.isActive();i++){ t+=100; m.flow_.in=(t-t0)*0.003f; m.flow_.out=0; m.update(); }
@@ -263,9 +263,9 @@ static void calibration(){
     sc.adjustActiveParameter(-40);   // 0 g in the cup: measured loss = net, 100 -> clamp
     CHECK(sc.applyCalibration(300.0f)==LOSS_MAX_ML); }
   memset(EEPROM.mem,0xFF,64); { SettingsStore s2; s2.load(); }
-  float bad=1000.0f; memcpy(EEPROM.mem+10,&bad,4); { SettingsStore s2; CHECK(s2.load().loss==DEFAULT_LOSS_ML); }
-  bad=-3.0f; memcpy(EEPROM.mem+10,&bad,4); { SettingsStore s2; CHECK(s2.load().loss==DEFAULT_LOSS_ML); }
-  bad=42.5f; memcpy(EEPROM.mem+10,&bad,4); { SettingsStore s2; CHECK(s2.load().loss==42.5f); }
+  float bad=1000.0f; memset(EEPROM.mem+PROFILE_VALUES_ADDRESS,0xFF,PROFILE_RECORD_SIZE); memcpy(EEPROM.mem+10,&bad,4); { SettingsStore s2; CHECK(s2.load().loss==DEFAULT_LOSS_ML); }
+  bad=-3.0f; memset(EEPROM.mem+PROFILE_VALUES_ADDRESS,0xFF,PROFILE_RECORD_SIZE); memcpy(EEPROM.mem+10,&bad,4); { SettingsStore s2; CHECK(s2.load().loss==DEFAULT_LOSS_ML); }
+  bad=42.5f; memset(EEPROM.mem+PROFILE_VALUES_ADDRESS,0xFF,PROFILE_RECORD_SIZE); memcpy(EEPROM.mem+10,&bad,4); { SettingsStore s2; CHECK(s2.load().loss==42.5f); }
   { memset(EEPROM.mem,0xFF,64); CoffeeMachine m3; t=1000; m3.begin(); CHECK(m3.heater_.setpoint_==DEFAULT_TEMPERATURE+TEMPERATURE_OFFSET); }   // regulated on the probe
   printf("calibration: ok\n");
 }
@@ -922,7 +922,7 @@ static void flashOutsideExtraction(){
   CHECK(m.extraction_.state()==EXTRACTION_FINISHED && bad==0 && last==ops);   // nothing written from the start of the pump to its stop (the pass that ends it may write)
   for(int i=0;i<40;i++) pass(100);                                                      // the extraction is over: the pump is off
   CHECK(bad==0 && j.read(0,e) && e.sequence==0 && EEPROM.blockOps>ops);                // the entry, the stop delay, the settings, the curve
-  { int16_t temp; EEPROM.get(1,temp); CHECK(temp==DEFAULT_TEMPERATURE+1); }
+  { const int16_t temp=SettingsStore().load().temperature; CHECK(temp==DEFAULT_TEMPERATURE+1); }
   m.handlePush(PUSH_SHORT); CHECK(m.extraction_.state()==EXTRACTION_FLUSHING && PUMPON);
   ops=EEPROM.blockOps;
   m.screen_.editor_.settings_.temperature+=1; m.saveSettings();
@@ -930,7 +930,7 @@ static void flashOutsideExtraction(){
   CHECK(m.extraction_.isActive()==false || bad==0);
   for(int i=0;i<60;i++) pass(100);
   CHECK(bad==0 && EEPROM.blockOps==ops+1 && !m.extraction_.isActive());                 // the change waited for the end of the flush: one block operation
-  { int16_t temp; EEPROM.get(1,temp); CHECK(temp==DEFAULT_TEMPERATURE+2); }
+  { const int16_t temp=SettingsStore().load().temperature; CHECK(temp==DEFAULT_TEMPERATURE+2); }
   // a pump that is stopped by the user at once: the settings changed before the push are written first (before the pump), never after
   ops=EEPROM.blockOps; m.screen_.adjustActiveParameter(1); m.handleStartButton(); CHECK(EEPROM.blockOps==ops+1);
   for(int i=0;i<10;i++){ m.flow_.in=m.flow_.in+0.3f; pass(100); }
@@ -1021,7 +1021,7 @@ static void weighed(){
   const float measured=m.extraction_.netVolumeMl()-m.extraction_.volumeMl();
   const float expected=loss+SCALE_CALIBRATION_GAIN*(measured-loss);
   CHECK(std::fabs(m.extraction_.loss()-expected)<0.01f);
-  { float saved; EEPROM.get(10,saved); CHECK(std::fabs(saved-expected)<0.01f); }   // ADDR_LOSS: written a moment later
+  { const float saved=SettingsStore().load().loss; CHECK(std::fabs(saved-expected)<0.01f); }   // ADDR_LOSS: written a moment later
   JournalEntry e; CHECK(m.journal_.journal().read(0,e) && e.cal==m.extraction_.volumeMl() && e.cup==m.extraction_.volumeMl());
   const float learned=m.extraction_.scaleStopDelaySeconds();
   CHECK(learned>SCALE_STOP_DELAY_DEFAULT_S);                              // 3 g at 2 g/s = 1.5 s: it moved toward it
@@ -1175,29 +1175,44 @@ static bool inCycle(CoffeeMachine &m, ActiveParameter wanted){
   return false;
 }
 static void ownValuesAndCycle(){
-  memset(EEPROM.mem,0xFF,sizeof(EEPROM.mem)); SettingsStore st; st.load(); SAVE(st,preinfusion,5); SAVE(st,preinfusionWait,2);
+  memset(EEPROM.mem,0xFF,sizeof(EEPROM.mem)); SettingsStore st; st.load();
+  SAVE(st,preinfusion,5); SAVE(st,preinfusionWait,2); SAVE(st,volume,36); SAVE(st,temperature,92);
   Settings s=st.load();
-  CHECK(s.ownPreinfusion==10 && s.ownWait==30 && s.ownFlowLimit==0);
-  s.profile=1;   // Bloom
-  CHECK(strcmp(profileAt(1).id,"bloom")==0 && s.usedPreinfusion()==10 && s.usedWait()==30);
-  st.save(s);
+  s.switchProfile(1);   // Bloom: its own values, the defaults of its JSON
+  CHECK(strcmp(profileAt(1).id,"bloom")==0 && s.preinfusion==10 && s.preinfusionWait==30 && s.volume==40 && s.temperature==DEFAULT_TEMPERATURE);
+  s.switchProfile(0); CHECK(s.preinfusion==5 && s.preinfusionWait==2 && s.volume==36 && s.temperature==92);
+  s.switchProfile(1); st.save(s);
   {
     CoffeeMachine m; t=1000; m.begin();
+    CHECK(m.screen_.settings().profile==1);
     CHECK(inCycle(m,PARAMETER_PREINFUSION) && inCycle(m,PARAMETER_PREINFUSION_WAIT) && inCycle(m,PARAMETER_FLOW_LIMIT));
     m.screen_.editor_.select(PARAMETER_PREINFUSION_WAIT); m.screen_.editor_.adjust(-5,false);
-    CHECK(m.screen_.settings().ownWait==25 && m.screen_.settings().preinfusionWait==2);   // the shared one is untouched
     m.screen_.editor_.select(PARAMETER_VOLUME); m.handleStartButton();
     CHECK(m.extraction_.state()==EXTRACTION_PREINFUSION && m.extraction_.waitTotalSeconds()==25.0f && m.extraction_.pumpLevel()==50);
     m.handleStartButton(); settle(m);
-    CHECK(st.load().ownWait==25);
+    Settings back=st.load(); CHECK(back.preinfusionWait==25 && back.stored[0].preinfusionWait==2);   // "Ascaso" is untouched
+  }
+  {
+    // the phone: a profile that is not the one of the machine, then a value of the chosen one
+    CoffeeMachine m; t+=1000; m.begin();
+    Serial.out.clear(); m.handleSettingsLine(" @0 volume 44");
+    CHECK(Serial.out=="OK volume 44\n" && m.screen_.settings().profile==1 && m.screen_.settings().volume==40);
+    CHECK(st.load().stored[0].volume==44);
+    Serial.out.clear(); m.handleSettingsLine(" temp 96"); CHECK(m.screen_.settings().temperature==96 && st.load().stored[0].temperature==92);
+    Serial.out.clear(); m.handleSettingsLine(" @4");
+    CHECK(Serial.out.find("PROFILE 5 1 Bloom\n")!=std::string::npos && Serial.out.find("EDIT 4\n")!=std::string::npos);
+    CHECK(Serial.out.find("SET preml")!=std::string::npos && Serial.out.find("SET flowlimit")==std::string::npos);   // "Const Flow"
+    Serial.out.clear(); m.handleSettingsLine(" @7 volume 44"); CHECK(Serial.out=="ERR unknown profile\n");
   }
   {
     CoffeeMachine m; t+=1000; m.begin();
-    m.screen_.editor_.settings_.ownPreinfusion=0;   // no pre-infusion: no wait to set
+    m.screen_.editor_.settings_.preinfusion=0;      // no pre-infusion: no wait to set
     CHECK(inCycle(m,PARAMETER_PREINFUSION) && !inCycle(m,PARAMETER_PREINFUSION_WAIT));
-    m.screen_.editor_.settings_.profile=3;          // "Gagne": none of the three
+    m.screen_.editor_.settings_.switchProfile(2);   // "Const Flow": no flow limit
+    CHECK(inCycle(m,PARAMETER_PREINFUSION) && !inCycle(m,PARAMETER_FLOW_LIMIT));
+    m.screen_.editor_.settings_.switchProfile(3);   // "Gagne": none of the three
     CHECK(!inCycle(m,PARAMETER_PREINFUSION) && !inCycle(m,PARAMETER_PREINFUSION_WAIT) && !inCycle(m,PARAMETER_FLOW_LIMIT) && inCycle(m,PARAMETER_VOLUME));
-    m.screen_.editor_.settings_.profile=4;          // "Manual": no volume either, the settings mode starts elsewhere
+    m.screen_.editor_.settings_.switchProfile(4);   // "Manual": no volume either, the settings mode starts elsewhere
     CHECK(!inCycle(m,PARAMETER_VOLUME));
     m.toggleSettingsMode(); step(m,50); CHECK(m.screen_.activeParameter()!=PARAMETER_VOLUME);
     m.toggleSettingsMode(); step(m,50); CHECK(m.screen_.activeParameter()==PARAMETER_VOLUME);
@@ -1331,7 +1346,7 @@ static void settingsNavigation(){
   // a second push validates (saved a moment later) and goes back to the navigation on the same parameter
   pins[PIN_SELECT_BUTTON]=0; encRun(m,100); pins[PIN_SELECT_BUTTON]=1; encRun(m,100);
   CHECK(m.settingsMode_ && !m.settingsEditing_ && !m.screen_.settingsBlink_ && m.screen_.activeParameter()==PARAMETER_TEMPERATURE && m.screen_.settings().temperature==temperature+3);
-  encRun(m,SETTINGS_SAVE_DELAY_MS+100); { int16_t x; EEPROM.get(1,x); CHECK(x==temperature+3); }
+  encRun(m,SETTINGS_SAVE_DELAY_MS+100); { const int16_t x=SettingsStore().load().temperature; CHECK(x==temperature+3); }
   // navigation wraps forward too, and follows the cycle: temperature -> volume -> pre-infusion -> warm -> limit -> wait -> flush -> temperature
   { const ActiveParameter order[]={PARAMETER_VOLUME,PARAMETER_PREINFUSION,PARAMETER_WARM,PARAMETER_FLOW_LIMIT,PARAMETER_PREINFUSION_WAIT,PARAMETER_FLUSH,PARAMETER_TEMPERATURE};
     for(int i=0;i<7;i++){ encTurn(m,1); CHECK(m.screen_.activeParameter()==order[i]); }
@@ -1347,7 +1362,7 @@ static void settingsNavigation(){
   const int16_t flush=m.screen_.settings().flush;
   encHoldLong(m);   // the long push leaves the mode, validating what was edited
   CHECK(!m.settingsMode_ && !m.settingsEditing_ && m.screen_.activeParameter()==PARAMETER_VOLUME && !m.screen_.settingsBlink_);
-  encRun(m,SETTINGS_SAVE_DELAY_MS+100); { int16_t x; EEPROM.get(1,x); CHECK(x==temperature+3); }
+  encRun(m,SETTINGS_SAVE_DELAY_MS+100); { const int16_t x=SettingsStore().load().temperature; CHECK(x==temperature+3); }
   { Settings now=SettingsStore().load(); CHECK(now.flush==flush); }
   // the timeout leaves it and saves what was edited (the temperature, in an edit nobody validated)
   encHoldLong(m); CHECK(m.settingsMode_ && !m.settingsEditing_);
@@ -1356,7 +1371,7 @@ static void settingsNavigation(){
   encTurn(m,-1); encTurn(m,-1); CHECK(m.screen_.settings().temperature==temperature+1);
   encRun(m,SETTINGS_MODE_TIMEOUT_MS+500);
   CHECK(!m.settingsMode_ && !m.settingsEditing_ && m.screen_.activeParameter()==PARAMETER_VOLUME);
-  encRun(m,SETTINGS_SAVE_DELAY_MS+100); { int16_t x; EEPROM.get(1,x); CHECK(x==temperature+1); }
+  encRun(m,SETTINGS_SAVE_DELAY_MS+100); { const int16_t x=SettingsStore().load().temperature; CHECK(x==temperature+1); }
   // the start button leaves it from the navigation (and starts the extraction)
   encHoldLong(m); encTurn(m,1); CHECK(m.settingsMode_);
   pushButton(m); releaseButton(m); CHECK(!m.settingsMode_ && !m.settingsEditing_ && m.extraction_.isActive());

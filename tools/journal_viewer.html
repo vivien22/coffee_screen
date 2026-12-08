@@ -112,6 +112,7 @@ nav button.on { color: var(--ink); font-weight: 600; border-bottom-color: var(--
   <section class="card" id="settings-card" hidden>
     <h2>Settings of the machine</h2>
     <p class="note" id="settings-status">not read yet</p>
+    <p id="settings-profile-row" hidden><label>Profile <select id="settings-profile"></select></label></p>
     <div id="settings-list"></div>
     <p><button id="settings-read">Read again</button></p>
   </section>
@@ -469,6 +470,7 @@ function scaleChanged(state, grams, sending) {
 // ---- the settings of the machine (app only): "SET <name> <value> <min> <max> <default> <lowest>" lines
 const SETTING_TEXT = {
   temp: ["Brewing temperature", "°C"],
+  time: ["Duration", "s"],
   volume: ["Volume in the cup", "ml"],
   preml: ["Pre-infusion volume", "ml", "0 = Off (no pre-infusion), 51 = Auto (until the puck resists)"],
   prewait: ["Wait after the pre-infusion", "s", "0 = no wait"],
@@ -484,27 +486,43 @@ const SETTING_TEXT = {
   steamtimeout: ["Steaming mode left after", "min", "0 = never"],
   flowgain: ["Learning speed of the stop with the flow meters", "", "Share of each error corrected at the next extraction; 0 = no more learning"],
   scalegain: ["Learning speed of the stop with the scale", "", "Share of each error corrected at the next extraction; 0 = no more learning"],
-  flowstop: ["Stop delay, flow meters", "s", "Of the profile chosen on the machine. Learned by the machine after each extraction. The pump stops this long (at the flow of that moment) before the target"],
+  flowstop: ["Stop delay, flow meters", "s", "Of this profile. Learned by the machine after each extraction. The pump stops this long (at the flow of that moment) before the target"],
   scalestop: ["Stop delay, scale", "s", "Learned by the machine after each weighed extraction. The pump stops this long (at the flow of that moment) before the target"]
 };
 const SETTING = /^SET (\w+) ([\d.]+) ([\d.]+) ([\d.]+) ([\d.]+) ([\d.]+)\s*$/;
 function parseSettings(text) {
   const list = [];
+  let machine = false;   // after the line MACHINE: common to all the profiles
   for (const raw of text.split(/\r?\n/)) {
+    if (/^MACHINE\s*$/.test(raw)) machine = true;
     const m = SETTING.exec(raw);
-    if (m) list.push({ name: m[1], value: m[2], min: m[3], max: m[4], def: m[5], lowest: m[6] });
+    if (m) list.push({ name: m[1], value: m[2], min: m[3], max: m[4], def: m[5], lowest: m[6], machine });
   }
   return list;
+}
+
+// "PROFILE <slot> <chosen> <name>" and "EDIT <slot>": the profiles of the machine and the one listed
+let editSlot = null;   // the profile the page shows (null: the one chosen on the machine)
+function showProfiles(text) {
+  const profiles = [...text.matchAll(/^PROFILE (\d) ([01]) (.*?)\s*$/gm)], edit = /^EDIT (\d)/m.exec(text);
+  $("settings-profile-row").hidden = !profiles.length;
+  if (!profiles.length || !edit) return;
+  editSlot = edit[1];
+  $("settings-profile").innerHTML = profiles.map((p) =>
+    `<option value="${p[1]}"${p[1] === editSlot ? " selected" : ""}>${p[3]}${p[2] === "1" ? " (on the machine)" : ""}</option>`).join("");
 }
 
 function settingsStatus(text, warn) { const p = $("settings-status"); p.textContent = text; p.className = warn ? "msg" : "note"; }
 function settingsBusy(busy) { for (const b of $("settings-card").querySelectorAll("button")) b.disabled = !connected || busy || b.dataset.same === "1"; }
 
 function showSettings(list) {
+  let headed = false;
   $("settings-list").innerHTML = list.map((s) => {
+    const head = s.machine && !headed ? "<h2>Common to all profiles</h2>" : "";
+    if (s.machine) headed = true;
     const [label, unit, help] = SETTING_TEXT[s.name] || [s.name, ""];
     const range = +s.lowest ? `0 or ${s.lowest} to ${s.max}` : `${s.min} to ${s.max}`;
-    return `<div class="setting" data-name="${s.name}" data-value="${s.value}">
+    return `${head}<div class="setting" data-name="${s.name}" data-value="${s.value}" data-machine="${s.machine ? 1 : 0}">
       <div class="what"><b>${label}${unit ? ` (${unit})` : ""}</b><span class="note">${help ? help + ". " : ""}${range}, default ${s.def}</span></div>
       <input type="text" inputmode="decimal" value="${s.value}" aria-label="${label}">
       <button class="def" data-def="${s.def}">Default</button><button class="primary send" data-same="1" disabled>Save</button></div>`;
@@ -524,11 +542,13 @@ function settingsReceived(text) {
     const row = $("settings-list").querySelector(`[data-name="${ok[1]}"]`);
     if (row) { row.dataset.value = ok[2]; row.querySelector("input").value = ok[2]; rowChanged(row); }
     settingsStatus(`${(SETTING_TEXT[ok[1]] || [ok[1]])[0]}: ${ok[2]} saved in the machine`);
+    if (ok[1] === "preml") readSettings();   // the wait is listed only with a pre-infusion
   } else if (err) {
     settingsStatus(err[1] === "busy" ? "Not changed: the machine is busy (extraction, flush, steam or cooldown)." : `Not changed: ${err[1]}.`, true);
   } else {
     const list = parseSettings(text);
     if (!list.length) { settingsStatus("No answer. The machine needs a firmware with the settings command.", true); return; }
+    showProfiles(text);
     showSettings(list);
     settingsBusy(false);
     settingsStatus("read from the machine");
@@ -538,7 +558,7 @@ function settingsFailed(message) { settingsBusy(false); settingsStatus(message, 
 
 function readSettings() {
   if (!connected) { settingsBusy(false); settingsStatus("not connected: push Connect"); return; }
-  settingsBusy(true); settingsStatus("reading..."); (APP || browserLink).settings();
+  settingsBusy(true); settingsStatus("reading..."); (APP || browserLink).settings(editSlot === null ? "" : editSlot);
 }
 
 function showTab(name) {
@@ -557,6 +577,7 @@ function startSettings() {
   for (const b of $("tabs").children) b.addEventListener("click", () => showTab(b.dataset.tab));
   settingsBusy(false);
   $("settings-read").addEventListener("click", readSettings);
+  $("settings-profile").addEventListener("change", (ev) => { editSlot = ev.target.value; readSettings(); });
   $("settings-list").addEventListener("input", (ev) => rowChanged(ev.target.closest(".setting")));
   $("settings-list").addEventListener("click", (ev) => {
     const target = ev.target.closest("button");
@@ -565,7 +586,8 @@ function startSettings() {
     if (target.classList.contains("def")) { input.value = target.dataset.def; rowChanged(row); return; }
     settingsBusy(true);
     settingsStatus("saving...");
-    (APP || browserLink).set(row.dataset.name, input.value.trim());
+    const at = row.dataset.machine === "1" || editSlot === null ? "" : "@" + editSlot + " ";
+    (APP || browserLink).set(at + row.dataset.name, input.value.trim());
   });
 }
 
@@ -629,7 +651,7 @@ const browserLink = {
     if (!port) { settingsFailed("No port yet: use Choose the port."); return; }
     try { settingsReceived(await ask(command, last)); } catch (e) { settingsFailed(portError(e)); }
   },
-  settings() { return this.send("s", /^END\r?$/m); },
+  settings(slot) { return this.send(slot === "" ? "s" : `s @${slot}`, /^END\r?$/m); },
   set(name, value) {
     if (!/^[0-9]{1,6}([.,][0-9])?$/.test(value)) { settingsFailed("Not a number: " + value); return; }
     return this.send(`s ${name} ${value}`, /^(OK|ERR) .*\n/m);

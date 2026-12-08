@@ -66,7 +66,7 @@ static const ShotProfile PROFILE_CONSTANT_FLOW = {
 
 // docs/profiles/bloom.json
 static const ShotProfile PROFILE_BLOOM = {
-  "bloom", "Bloom", "Bloom", 2, 5, 3, {
+  "bloom", "Bloom", "Bloom", 1, 5, 3, {
     { "Pre-infusion douce", PROFILE_KIND_PREINFUSION, 1, 30, PROFILE_TRANSITION_INSTANT, 0, 0.0f, { PROFILE_PUMP_LEVEL, 50, 0.0f, 0.0f }, 1, { { PROFILE_TARGET_PUMPED, PROFILE_OP_GTE, 10.0f }, { 0, 0, 0.0f }, { 0, 0, 0.0f } } },
     { "Bloom", PROFILE_KIND_PREINFUSION, 1, 30, PROFILE_TRANSITION_INSTANT, 0, 0.0f, { PROFILE_PUMP_LEVEL, 0, 0.0f, 0.0f }, 0, { { 0, 0, 0.0f }, { 0, 0, 0.0f }, { 0, 0, 0.0f } } },
     { "Extraction", PROFILE_KIND_BREW, 1, 0, PROFILE_TRANSITION_INSTANT, 0, 0.0f, { PROFILE_PUMP_LEVEL, 100, 0.0f, 0.0f }, 1, { { PROFILE_TARGET_VOLUMETRIC, PROFILE_OP_GTE, 40.0f }, { 0, 0, 0.0f }, { 0, 0, 0.0f } } },

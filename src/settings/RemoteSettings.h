@@ -4,8 +4,13 @@
   standby, steaming timeout, level of the pump in the pre-infusion).
 
   The command s alone prints the list:   SETTINGS
-                                         SET <name> <value> <min> <max> <default> <lowest>     (one line per setting)
+                                         PROFILE <slot> <1 = chosen on the machine> <name>     (one line per profile)
+                                         EDIT <slot>                                          (the profile listed)
+                                         SET <name> <value> <min> <max> <default> <lowest>     (those of that profile)
+                                         MACHINE
+                                         SET ...                                              (those common to the machine)
                                          END
+  "s @<slot>" lists another profile than the chosen one, and "s @<slot> <name> <value>" changes a value of that profile.
   The two stop delays the machine learns by itself (coffee/StopDelay.h: "flowstop" for the flow meters, "scalestop" for the scale)
   are in the list too, in seconds with two decimals, and can be changed like the others: they are not in Settings (they have their
   own place in the EEPROM, the machine reads and writes them), so they have their own functions below.
@@ -36,8 +41,9 @@ bool isDelaySetting(const char *name);
 // Changes the delay "name" to the text "value" ("0.45", "1,2" or "1": at most two decimals), seconds. REMOTE_OK: seconds is the new one.
 RemoteResult setDelaySetting(const char *name, const char *value, float &seconds);
 
-// The whole list, as described above, the learned delays included (none given: they are left out)
-void printRemoteSettings(const Settings &settings, const LearnedDelay *delays = 0, uint8_t delayCount = 0);
+// The whole list, as described above, for the profile the settings are on; the learned delays included (none given: they are left
+// out). chosenSlot: the profile chosen on the machine (255: the one listed).
+void printRemoteSettings(const Settings &settings, const LearnedDelay *delays = 0, uint8_t delayCount = 0, uint8_t chosenSlot = 255);
 
 // "OK <name> <value>", or "ERR unknown name" when there is no such setting
 void printRemoteSetting(const Settings &settings, const char *name);

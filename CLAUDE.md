@@ -89,12 +89,13 @@ CJMCU-111 encoder, MAX31865 + PT100, PID heater, pump and 3-way valve relays, tw
 
 ## The journal of the last extractions (2026-11-22, asked by the user to understand a cup of 12 ml)
 - Layout since 2026-12-08 (asked by the user: "as clean as possible, even if everything is rewritten"; REPLACES the 16 byte / bit field
-  layout of the notes below): 19 bytes, one byte per value, 25..974 (first flash block), curves 975..8099. A journal of the old layout is
-  rewritten ONCE by `pio run -e journal_migrate -t upload` BEFORE flashing the machine (marker at EEPROM 8176).
+  layout of the notes below): 19 bytes, one byte per value, 25..974 (first flash block), curves 975..7999. The one-time migration tool was
+  removed once the machine was migrated.
 - "Bloom" profile (slot 5, `bloom.json`) and wait of the menu up to 30 s (same day). The progress arc takes the wait of the running profile.
-- Later the same day (asked by the user): "Bloom" has its OWN pre-infusion / wait / limit (`"menu": "own"`, defaults = its JSON, EEPROM
-  8186..8188, `Settings::usedPreinfusion()` / `preinfusionSetting()`...: never read `settings.preinfusion` directly), and a parameter the
-  profile does not use is NOT in the settings cycle (`ParameterEditor::available()`; wait hidden with PRE Off, volume with "Manual").
+- Later the same day (asked by the user): EVERY profile keeps its own temperature, volume, pre-infusion, wait, limit, pump level,
+  pre-infusion timeout and loss (`ProfileValues`, EEPROM 8000..8095 by slot; the fields of `Settings` are those of the chosen profile,
+  `Settings::switchProfile()`); the phone sets any profile (`s @<slot> ...`). A setting a profile does not use is shown NOWHERE (screen and
+  phone); "Const Flow" has no flow limit.
 - `src/settings/Journal.{h,cpp}`: a ring of 50 entries of 16 bytes in the EEPROM from address 24 (25..824; 66 entries became 62 when `cal` was added and 50 on 2026-11-24 for the flow curves, as the user allowed; the
   settings are at 0..19): `JournalEntry` = reason + phase (4 bits each), target, pre-infusion, wait, duration, In and Out in tenths of ml
   (16 bits), loss in whole ml (quarters of ml before 2026-11-28: wrapped above 63.75; the journal of that day is in docs/calibration/journal_2026-11-28.txt), cup, stop delay in hundredths of s, temperature at the start and at the end, sequence number, `cal` (the cup weight entered in CAL: written afterwards by

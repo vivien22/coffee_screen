@@ -38,7 +38,8 @@ int main() {
     Serial.out.clear();
     printRemoteSettings(s, delays, 2);
     CHECK(has("SET flowstop 0.40 0.00 1.50 0.40 0.00") && has("SET scalestop 1.25 0.00 4.00 1.00 0.00"));
-    CHECK(Serial.out.find("SET flowstop") > Serial.out.find("SET scalegain") && Serial.out.find("SET scalestop") < Serial.out.find("END\n"));
+    CHECK(Serial.out.find("SET flowstop") < Serial.out.find("MACHINE") && Serial.out.find("SET scalestop") > Serial.out.find("SET scalegain"));
+  CHECK(Serial.out.find("SET scalestop") < Serial.out.find("END\n"));
   }
   CHECK(isDelaySetting("flowstop") && isDelaySetting("scalestop") && !isDelaySetting("temp"));
   {
@@ -114,7 +115,7 @@ int main() {
   for (int fill : {0x00, 0xFF, 0x07}) {
     memset(EEPROM.mem + SETTINGS_REMOTE_ADDRESS, fill, SETTINGS_REMOTE_SIZE);
     const Settings d = store.load();
-    CHECK(d.tempOffset == TEMPERATURE_OFFSET && d.standbyMinutes == STANDBY_MINUTES && d.preinfusionPump == 0);
+    CHECK(d.tempOffset == TEMPERATURE_OFFSET && d.standbyMinutes == STANDBY_MINUTES && d.preinfusionPump == 60);   // the pump is the profile's
   }
   store.saveRemote(back);
   EEPROM.mem[SETTINGS_REMOTE_ADDRESS + 1] ^= 1;
