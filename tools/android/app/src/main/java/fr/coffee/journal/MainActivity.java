@@ -140,11 +140,6 @@ public class MainActivity extends Activity {
                 sendWeight(grams);
                 call("scaleChanged(" + JSONObject.quote(scaleState) + ", " + grams + ", " + (weightLink != null) + ")");
             }
-
-            @Override
-            public void onLinkInfo(String info) {
-                call("scaleLink(" + JSONObject.quote(info) + ")");
-            }
         }, preferences());
         startScale();
     }

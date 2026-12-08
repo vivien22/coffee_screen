@@ -127,8 +127,8 @@ CJMCU-111 encoder, MAX31865 + PT100, PID heater, pump and 3-way valve relays, tw
   `flowgain` (0.3) is the same for the flow sensors (asked by the user 2026-12-07).
   The learned stop delays themselves are phone settings too (asked by the user 2026-12-07, first read only, then editable): `flowstop` / `scalestop`, hundredths of a s, `isDelaySetting()` / `setDelaySetting()` in RemoteSettings (not in `Settings`: own EEPROM place, written at once by `handleSettingsLine`).
 - Weights ~1 s late, until the scale is switched off (2026-12-08): the HCI log showed that the official app asks MTU 247 (then the
-  Dot puts several frames in a packet) and ours did not: now `requestMtu(247)` before the discovery, "MTU 247" in the link info
-  (esp32_timemore_dot: same to be checked). VALIDATED by the user on the phone (no lag any more). Why it works (a queue of one frame per packet) is NOT proven.
+  Dot puts several frames in a packet) and ours did not: now `requestMtu(247)` before the discovery
+  (esp32_timemore_dot needs nothing: NimBLE asks 255 by itself). The link details shown next to the scale state were removed. VALIDATED by the user on the phone (no lag any more). Why it works (a queue of one frame per packet) is NOT proven.
   Command `0x08` is no longer sent either (not in the official protocol, the official app only reads it; it was NOT the cause: lag without it). A forced disconnection did not help:
   Android keeps the physical link ~4 s after the last client leaves (`dumpsys bluetooth_manager` shows it). The official app
   (`com.timemore.blackmirror`) can hold the link in the background: force-stop it before a test.

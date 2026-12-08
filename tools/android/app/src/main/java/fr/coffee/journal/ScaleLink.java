@@ -47,9 +47,6 @@ final class ScaleLink {
 
         /** A weight in grams, in the gram unit and not overloaded */
         void onWeight(float grams);
-
-        /** How fast the link is ("15 ms, 10 weights/s"), to see where a lag comes from. About once a second. */
-        void onLinkInfo(String info);
     }
 
     private static final UUID SERVICE = uuid16(0xFFF0);
@@ -91,14 +88,9 @@ final class ScaleLink {
     private String state = "";
     private boolean direct = false;       // the attempt in progress is to the remembered scale
     private boolean skipDirect = false;   // that failed: the next attempt is a search
-    private int mtu = 0;                  // the packet size agreed, 0 = not said
     private boolean discovering = false;  // the discovery of the services is asked
-    private int interval = 0;             // of the connection, units of 1.25 ms, 0 = Android did not say
-    private int slaveLatency = 0;         // connection events the scale may skip
     private long askedAt = 0;
     private int asked = 0;
-    private long countedSince = 0;        // the weights counted since then, for their rate
-    private int counted = 0;
 
     ScaleLink(Context context, Listener listener, SharedPreferences preferences) {
         this.context = context.getApplicationContext();
@@ -251,14 +243,9 @@ final class ScaleLink {
         parser.reset();
         unitGuard.reset();
         command = null;
-        mtu = 0;
         discovering = false;
-        interval = 0;
-        slaveLatency = 0;
         asked = 0;
         askedAt = 0;
-        countedSince = 0;
-        counted = 0;
         gatt = device.connectGatt(context, false, gattCallback, BluetoothDevice.TRANSPORT_LE);
     }
 
@@ -313,9 +300,6 @@ final class ScaleLink {
             main.post(() -> {
                 if (g != gatt) {
                     return;
-                }
-                if (status == BluetoothGatt.GATT_SUCCESS) {
-                    mtu = newMtu;
                 }
                 discover(g);
             });
@@ -374,10 +358,8 @@ final class ScaleLink {
                 if (g != gatt || status != BluetoothGatt.GATT_SUCCESS) {
                     return;
                 }
-                interval = newInterval;
-                slaveLatency = latency;
                 long now = SystemClock.elapsedRealtime();
-                if ((interval > FAST_INTERVAL || slaveLatency > 0) && asked < ASK_AGAIN_MAX && now - askedAt >= ASK_AGAIN_MIN_MS) {
+                if ((newInterval > FAST_INTERVAL || latency > 0) && asked < ASK_AGAIN_MAX && now - askedAt >= ASK_AGAIN_MIN_MS) {
                     askedAt = now;
                     asked++;
                     // a moment later: not from within the change that has just been made
@@ -424,37 +406,11 @@ final class ScaleLink {
             TimemoreProtocol.Weight weight = TimemoreProtocol.decodeWeight(frame);
             if (weight != null && !unitGuard.wrongUnit() && !weight.overload) {
                 listener.onWeight(weight.grams);
-                countWeight();
             }
         }
         if (unitGuard.shouldSendGram(SystemClock.elapsedRealtime())) {
             write(TimemoreProtocol.gramCommand());   // the unit was changed on the scale: back to grams
         }
-    }
-
-    // The rate of the weights over the last second, with the parameters of the connection
-    private void countWeight() {
-        long now = SystemClock.elapsedRealtime();
-        if (countedSince == 0) {
-            countedSince = now;
-            return;
-        }
-        counted++;
-        long elapsed = now - countedSince;
-        if (elapsed < 1000) {
-            return;
-        }
-        String info = Math.round(counted * 1000.0f / elapsed) + " weights/s";
-        if (interval > 0) {
-            info = String.format(Locale.ROOT, "%.0f ms", interval * 1.25f)
-                    + (slaveLatency > 0 ? " x" + (slaveLatency + 1) : "") + ", " + info;
-        }
-        if (mtu > 0) {
-            info += ", MTU " + mtu;
-        }
-        listener.onLinkInfo(info);
-        countedSince = now;
-        counted = 0;
     }
 
     /*
