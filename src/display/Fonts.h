@@ -6,7 +6,7 @@
 #include <Adafruit_GFX.h>
 
 // Digits 0-9, small size (the ink of a digit is 26 px high), the decimal point and the minus
-const uint8_t FontSmallBitmaps[] PROGMEM = {
+inline const uint8_t FontSmallBitmaps[] PROGMEM = {
   0x00, 0x00, 0x00, 0x05, 0xAD, 0xEF, 0xED, 0x94, 0x00, 0x00, 0x00, 0x00,
   0x00, 0x00, 0x4D, 0xFF, 0xFF, 0xFF, 0xFF, 0xFC, 0x30, 0x00, 0x00, 0x00,
   0x00, 0x5F, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFE, 0x30, 0x00, 0x00, 0x00,
@@ -248,7 +248,7 @@ const uint8_t FontSmallBitmaps[] PROGMEM = {
   0xFF, 0xFF, 0xFF, 0xF0,
 };
 
-const GFXglyph FontSmallGlyphs[] PROGMEM = {
+inline const GFXglyph FontSmallGlyphs[] PROGMEM = {
   { 0, 23, 26, 23, 0, -26 }, // 0x30 0
   { 299, 14, 27, 13, 0, -26 }, // 0x31 1
   { 488, 20, 26, 20, 0, -26 }, // 0x32 2
@@ -263,10 +263,10 @@ const GFXglyph FontSmallGlyphs[] PROGMEM = {
   { 2832, 11, 5, 13, 1, -15 }, // 0x3B ';' = minus
 };
 
-const GFXfont FontSmall PROGMEM = {(uint8_t *)FontSmallBitmaps, (GFXglyph *)FontSmallGlyphs, 0x30, 0x3B, 34};
+inline const GFXfont FontSmall PROGMEM = {(uint8_t *)FontSmallBitmaps, (GFXglyph *)FontSmallGlyphs, 0x30, 0x3B, 34};
 
 // Digits 0-9, large size (41 px high), and the minus
-const uint8_t FontLargeBitmaps[] PROGMEM = {
+inline const uint8_t FontLargeBitmaps[] PROGMEM = {
   0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x01, 0x22, 0x10, 0x00, 0x00,
   0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x15, 0x9C,
   0xFF, 0xFF, 0xFF, 0xC9, 0x51, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
@@ -838,7 +838,7 @@ const uint8_t FontLargeBitmaps[] PROGMEM = {
   0xFF, 0xFF, 0xFF,
 };
 
-const GFXglyph FontLargeGlyphs[] PROGMEM = {
+inline const GFXglyph FontLargeGlyphs[] PROGMEM = {
   { 0, 34, 42, 36, 1, -42 }, // 0x30 0
   { 714, 21, 41, 21, 0, -41 }, // 0x31 1
   { 1145, 32, 42, 32, 0, -42 }, // 0x32 2
@@ -853,10 +853,10 @@ const GFXglyph FontLargeGlyphs[] PROGMEM = {
   { 6763, 16, 7, 18, 1, -24 }, // 0x3B ';' = minus
 };
 
-const GFXfont FontLarge PROGMEM = {(uint8_t *)FontLargeBitmaps, (GFXglyph *)FontLargeGlyphs, 0x30, 0x3B, 55};
+inline const GFXfont FontLarge PROGMEM = {(uint8_t *)FontLargeBitmaps, (GFXglyph *)FontLargeGlyphs, 0x30, 0x3B, 55};
 
 // Units: C, l, m, s (the "l" is 22 px high), the degree sign, the dot of the heater, the slash and g
-const uint8_t FontUnitBitmaps[] PROGMEM = {
+inline const uint8_t FontUnitBitmaps[] PROGMEM = {
   0x00, 0x00, 0x00, 0x00, 0x00, 0x12, 0x10, 0x00, 0x00, 0x00, 0x00, 0x00,
   0x00, 0x00, 0x01, 0x6B, 0xEF, 0xFF, 0xEB, 0x71, 0x00, 0x00, 0x00, 0x00,
   0x00, 0x06, 0xEF, 0xFF, 0xFF, 0xFF, 0xFF, 0xE6, 0x00, 0x00, 0x00, 0x00,
@@ -960,7 +960,7 @@ const uint8_t FontUnitBitmaps[] PROGMEM = {
   0x00, 0x00, 0x02, 0x34, 0x20, 0x00, 0x00, 0x00, 0x00,
 };
 
-const GFXglyph FontUnitGlyphs[] PROGMEM = {
+inline const GFXglyph FontUnitGlyphs[] PROGMEM = {
   { 0, 23, 23, 23, 0, -22 }, // 0x30 '0' = C
   { 265, 9, 23, 9, 0, -23 }, // 0x31 '1' = l
   { 369, 32, 17, 32, 0, -17 }, // 0x32 '2' = m
@@ -971,7 +971,7 @@ const GFXglyph FontUnitGlyphs[] PROGMEM = {
   { 936, 21, 26, 20, 0, -17 }, // 0x37 '7' = g
 };
 
-const GFXfont FontUnit PROGMEM = {(uint8_t *)FontUnitBitmaps, (GFXglyph *)FontUnitGlyphs, 0x30, 0x37, 29};
+inline const GFXfont FontUnit PROGMEM = {(uint8_t *)FontUnitBitmaps, (GFXglyph *)FontUnitGlyphs, 0x30, 0x37, 29};
 
 // Phase tag of the duration ("PRE", "WAIT", "FLUSH"), "STEAM", "COOLDOWN": 13 px capitals, only the 17 letters needed.
 // The letters use the consecutive codes '0'..'@' instead of their ASCII codes, so the glyph table has 17 entries:
@@ -980,7 +980,7 @@ const GFXfont FontUnit PROGMEM = {(uint8_t *)FontUnitBitmaps, (GFXglyph *)FontUn
 // "COOLDOWN" = "=>>8?>3@"
 // The advance of each letter is 0.62 px shorter than the one of the font, so that the words stay compact.
 // Tag letters
-const uint8_t FontTagBitmaps[] PROGMEM = {
+inline const uint8_t FontTagBitmaps[] PROGMEM = {
   0x0D, 0xFF, 0xFF, 0xFD, 0x92, 0x00, 0x0D, 0xFF, 0xFF, 0xFF, 0xFE, 0x20,
   0x0D, 0xFF, 0xA8, 0x8E, 0xFF, 0xA0, 0x0D, 0xFF, 0x50, 0x05, 0xFF, 0xE0,
   0x0D, 0xFF, 0x50, 0x04, 0xFF, 0xF0, 0x0D, 0xFF, 0x62, 0x3B, 0xFF, 0xC0,
@@ -1109,7 +1109,7 @@ const uint8_t FontTagBitmaps[] PROGMEM = {
   0xB0,
 };
 
-const GFXglyph FontTagGlyphs[] PROGMEM = {
+inline const GFXglyph FontTagGlyphs[] PROGMEM = {
   { 0, 12, 14, 11, 0, -13 }, // 0x30 'P'
   { 84, 12, 14, 11, 0, -13 }, // 0x31 'R'
   { 168, 10, 13, 9, 0, -13 }, // 0x32 'E'
@@ -1129,10 +1129,10 @@ const GFXglyph FontTagGlyphs[] PROGMEM = {
   { 1410, 14, 13, 13, 0, -13 }, // 0x40 'N'
 };
 
-const GFXfont FontTag PROGMEM = {(uint8_t *)FontTagBitmaps, (GFXglyph *)FontTagGlyphs, 0x30, 0x40, 18};
+inline const GFXfont FontTag PROGMEM = {(uint8_t *)FontTagBitmaps, (GFXglyph *)FontTagGlyphs, 0x30, 0x40, 18};
 
 // "ERR" of a probe fault: 26 px capitals (E = '0', R = '1')
-const uint8_t FontErrorSmallBitmaps[] PROGMEM = {
+inline const uint8_t FontErrorSmallBitmaps[] PROGMEM = {
   0x00, 0x12, 0x22, 0x22, 0x22, 0x22, 0x22, 0x22, 0x22, 0x00, 0x00, 0xBF,
   0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0x30, 0x00, 0xBF, 0xFF, 0xFF,
   0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0x30, 0x00, 0xBF, 0xFF, 0xFF, 0xFF, 0xFF,
@@ -1186,15 +1186,15 @@ const uint8_t FontErrorSmallBitmaps[] PROGMEM = {
   0x00, 0x00, 0x0A, 0xEE, 0xEE, 0xEE, 0x50, 0x00,
 };
 
-const GFXglyph FontErrorSmallGlyphs[] PROGMEM = {
+inline const GFXglyph FontErrorSmallGlyphs[] PROGMEM = {
   { 0, 20, 27, 20, 0, -27 }, // 0x30 '0' = E
   { 270, 25, 27, 24, 0, -27 }, // 0x31 '1' = R
 };
 
-const GFXfont FontErrorSmall PROGMEM = {(uint8_t *)FontErrorSmallBitmaps, (GFXglyph *)FontErrorSmallGlyphs, 0x30, 0x31, 37};
+inline const GFXfont FontErrorSmall PROGMEM = {(uint8_t *)FontErrorSmallBitmaps, (GFXglyph *)FontErrorSmallGlyphs, 0x30, 0x31, 37};
 
 // "ERR" of a probe fault in the steaming mode: 40 px capitals (E = '0', R = '1')
-const uint8_t FontErrorLargeBitmaps[] PROGMEM = {
+inline const uint8_t FontErrorLargeBitmaps[] PROGMEM = {
   0x00, 0x08, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF,
   0xFF, 0xFE, 0x00, 0x00, 0x00, 0x8F, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF,
   0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xE0, 0x00, 0x00, 0x08, 0xFF, 0xFF, 0xFF,
@@ -1311,17 +1311,17 @@ const uint8_t FontErrorLargeBitmaps[] PROGMEM = {
   0xFF, 0xFF, 0xF8, 0x00,
 };
 
-const GFXglyph FontErrorLargeGlyphs[] PROGMEM = {
+inline const GFXglyph FontErrorLargeGlyphs[] PROGMEM = {
   { 0, 31, 40, 31, 0, -40 }, // 0x30 '0' = E
   { 620, 37, 40, 37, 0, -40 }, // 0x31 '1' = R
 };
 
-const GFXfont FontErrorLarge PROGMEM = {(uint8_t *)FontErrorLargeBitmaps, (GFXglyph *)FontErrorLargeGlyphs, 0x30, 0x31, 56};
+inline const GFXfont FontErrorLarge PROGMEM = {(uint8_t *)FontErrorLargeBitmaps, (GFXglyph *)FontErrorLargeGlyphs, 0x30, 0x31, 56};
 
 // The words of the pre-infusion setting, at the size of the small digits: '0'=O '1'=f '2'=A '3'=u '4'=t '5'=o
 // "Off" = "011"   "Auto" = "2345"
 // Letters of "Off" and "Auto"
-const uint8_t FontWordBitmaps[] PROGMEM = {
+inline const uint8_t FontWordBitmaps[] PROGMEM = {
   0x00, 0x00, 0x00, 0x00, 0x03, 0x7A, 0xCD, 0xDB, 0x95, 0x10, 0x00, 0x00,
   0x00, 0x00, 0x00, 0x00, 0x00, 0x05, 0xCF, 0xFF, 0xFF, 0xFF, 0xFF, 0xE8,
   0x10, 0x00, 0x00, 0x00, 0x00, 0x00, 0x01, 0xBF, 0xFF, 0xFF, 0xFF, 0xFF,
@@ -1454,7 +1454,7 @@ const uint8_t FontWordBitmaps[] PROGMEM = {
   0x00, 0x00, 0x00, 0x00, 0x00,
 };
 
-const GFXglyph FontWordGlyphs[] PROGMEM = {
+inline const GFXglyph FontWordGlyphs[] PROGMEM = {
   { 0, 28, 26, 27, 0, -25 }, // 0x30 'O'
   { 364, 13, 28, 13, 0, -28 }, // 0x31 'f'
   { 546, 26, 25, 26, 0, -25 }, // 0x32 'A'
@@ -1463,10 +1463,10 @@ const GFXglyph FontWordGlyphs[] PROGMEM = {
   { 1311, 23, 21, 22, 0, -20 }, // 0x35 'o'
 };
 
-const GFXfont FontWord PROGMEM = {(uint8_t *)FontWordBitmaps, (GFXglyph *)FontWordGlyphs, 0x30, 0x35, 34};
+inline const GFXfont FontWord PROGMEM = {(uint8_t *)FontWordBitmaps, (GFXglyph *)FontWordGlyphs, 0x30, 0x35, 34};
 
 // The short names of the profiles: 0-9 A-Z a-z at their ASCII codes, '@' = space, 22 px digits
-const uint8_t FontNameBitmaps[] PROGMEM = {
+inline const uint8_t FontNameBitmaps[] PROGMEM = {
   0x00, 0x00, 0x02, 0x8C, 0xEF, 0xEC, 0x92, 0x00, 0x00, 0x00, 0x00, 0x00,
   0x6E, 0xFF, 0xFF, 0xFF, 0xFF, 0x80, 0x00, 0x00, 0x00, 0x06, 0xFF, 0xFF,
   0xFF, 0xFF, 0xFF, 0xF7, 0x00, 0x00, 0x00, 0x1E, 0xFF, 0xFF, 0xFF, 0xFF,
@@ -2525,7 +2525,7 @@ const uint8_t FontNameBitmaps[] PROGMEM = {
   0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xF8, 0x00,
 };
 
-const GFXglyph FontNameGlyphs[] PROGMEM = {
+inline const GFXglyph FontNameGlyphs[] PROGMEM = {
   { 0, 20, 22, 19, 0, -22 }, // 0x30 '0'
   { 220, 11, 22, 11, 0, -22 }, // 0x31 '1'
   { 341, 17, 22, 17, 0, -22 }, // 0x32 '2'
@@ -2603,10 +2603,10 @@ const GFXglyph FontNameGlyphs[] PROGMEM = {
   { 12539, 15, 17, 14, 0, -17 }, // 0x7A 'z'
 };
 
-const GFXfont FontName PROGMEM = {(uint8_t *)FontNameBitmaps, (GFXglyph *)FontNameGlyphs, 0x30, 0x7A, 29};
+inline const GFXfont FontName PROGMEM = {(uint8_t *)FontNameBitmaps, (GFXglyph *)FontNameGlyphs, 0x30, 0x7A, 29};
 
 // The pressure and temperature rows of an extraction: 16 px digits, the point, the minus, b a r C and the degree sign
-const uint8_t FontMiniBitmaps[] PROGMEM = {
+inline const uint8_t FontMiniBitmaps[] PROGMEM = {
   0x00, 0x01, 0x8D, 0xFF, 0xD8, 0x10, 0x00, 0x00, 0x2E, 0xFF, 0xFF, 0xFF,
   0xE2, 0x00, 0x00, 0xCF, 0xFF, 0xFF, 0xFF, 0xFC, 0x00, 0x04, 0xFF, 0xFD,
   0x77, 0xDF, 0xFF, 0x40, 0x09, 0xFF, 0xF2, 0x00, 0x2F, 0xFF, 0x90, 0x0C,
@@ -2725,7 +2725,7 @@ const uint8_t FontMiniBitmaps[] PROGMEM = {
   0x71, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
 };
 
-const GFXglyph FontMiniGlyphs[] PROGMEM = {
+inline const GFXglyph FontMiniGlyphs[] PROGMEM = {
   { 0, 14, 16, 14, 0, -16 }, // 0x30 0
   { 112, 8, 16, 8, 0, -16 }, // 0x31 1
   { 176, 13, 16, 12, 0, -16 }, // 0x32 2
@@ -2746,5 +2746,5 @@ const GFXglyph FontMiniGlyphs[] PROGMEM = {
   { 1382, 1, 18, 0, 0, -17 }, // 0x41 'A' = strut (empty, the height of the row)
 };
 
-const GFXfont FontMini PROGMEM = {(uint8_t *)FontMiniBitmaps, (GFXglyph *)FontMiniGlyphs, 0x30, 0x41, 21};
+inline const GFXfont FontMini PROGMEM = {(uint8_t *)FontMiniBitmaps, (GFXglyph *)FontMiniGlyphs, 0x30, 0x41, 21};
 

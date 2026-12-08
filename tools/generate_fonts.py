@@ -126,16 +126,16 @@ def pack(glyphs):
 def write_font(out, name, first_code, glyphs, names, y_advance, comment):
     data, offsets = pack(glyphs)
     out.write("// %s\n" % comment)
-    out.write("const uint8_t %sBitmaps[] PROGMEM = {\n" % name)
+    out.write("inline const uint8_t %sBitmaps[] PROGMEM = {\n" % name)
     for i in range(0, len(data), 12):
         out.write("  " + ", ".join("0x%02X" % b for b in data[i:i + 12]) + ",\n")
     out.write("};\n\n")
-    out.write("const GFXglyph %sGlyphs[] PROGMEM = {\n" % name)
+    out.write("inline const GFXglyph %sGlyphs[] PROGMEM = {\n" % name)
     for i, g in enumerate(glyphs):
         out.write("  { %d, %d, %d, %d, %d, %d }, // 0x%02X %s\n" %
                   (offsets[i], g.width, g.height, g.advance, g.x_offset, g.y_offset, first_code + i, names[i]))
     out.write("};\n\n")
-    out.write("const GFXfont %s PROGMEM = {(uint8_t *)%sBitmaps, (GFXglyph *)%sGlyphs, 0x%02X, 0x%02X, %d};\n\n" %
+    out.write("inline const GFXfont %s PROGMEM = {(uint8_t *)%sBitmaps, (GFXglyph *)%sGlyphs, 0x%02X, 0x%02X, %d};\n\n" %
               (name, name, name, first_code, first_code + len(glyphs) - 1, y_advance))
 
 
