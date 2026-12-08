@@ -75,6 +75,19 @@ nav button.on { color: var(--ink); font-weight: 600; border-bottom-color: var(--
 .setting { display: grid; grid-template-columns: 1fr auto auto; gap: 6px 8px; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--line); }
 .setting .what { grid-column: 1 / -1; }
 .setting .what b { display: block; font-weight: 600; }
+/* The boiler on / off (the firmware setting "boiler"), at the top of the settings */
+#boiler-row { display: flex; align-items: center; gap: 12px; padding: 10px 0 12px; border-bottom: 1px solid var(--line); }
+#boiler-row[hidden] { display: none; }
+#boiler-row .what { flex: 1; }
+#boiler-row .what b { display: block; font-weight: 600; }
+.switch { position: relative; width: 56px; height: 32px; flex: none; }
+.switch input { opacity: 0; width: 0; height: 0; position: absolute; }
+.switch .knob { position: absolute; inset: 0; border-radius: 16px; background: var(--track); border: 1px solid var(--line); transition: background .2s; cursor: pointer; }
+.switch .knob::before { content: ""; position: absolute; width: 26px; height: 26px; left: 2px; top: 2px; border-radius: 50%; background: var(--panel); box-shadow: 0 1px 3px rgba(0,0,0,.3); transition: transform .2s; }
+.switch input:checked + .knob { background: var(--accent); border-color: var(--accent); }
+.switch input:checked + .knob::before { transform: translateX(24px); }
+.switch input:disabled + .knob { opacity: .5; cursor: default; }
+#boiler-row.off .what b { color: var(--warn); }
 .setting input { font: inherit; width: 100%; min-width: 0; padding: 7px 10px; border-radius: 8px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); }
 /* The weight of the Bluetooth scale (app only), large, at the top in the middle, while the scale is connected */
 #weight { text-align: center; padding: 10px 12px 8px; background: var(--panel); border-bottom: 1px solid var(--line); line-height: 1; }
@@ -111,6 +124,10 @@ nav button.on { color: var(--ink); font-weight: 600; border-bottom-color: var(--
   <div class="card msg" id="error" hidden></div>
   <section class="card" id="settings-card" hidden>
     <h2>Settings of the machine</h2>
+    <div id="boiler-row" hidden>
+      <div class="what"><b id="boiler-title">Boiler on</b><span class="note" id="boiler-note">The machine heats as usual</span></div>
+      <label class="switch" title="Switch the heating of the boiler on or off"><input type="checkbox" id="boiler" aria-label="Boiler"><span class="knob"></span></label>
+    </div>
     <p class="note" id="settings-status">not read yet</p>
     <p id="settings-profile-row" hidden><label>Profile <select id="settings-profile"></select></label></p>
     <div id="settings-list"></div>
@@ -488,6 +505,7 @@ const SETTING_TEXT = {
   flowgain: ["Learning speed of the stop with the flow meters", "", "Share of each error corrected at the next extraction; 0 = no more learning"],
   scalegain: ["Learning speed of the stop with the scale", "", "Share of each error corrected at the next extraction; 0 = no more learning"],
   flowstop: ["Stop delay, flow meters", "s", "Of this profile. Learned by the machine after each extraction. The pump stops this long (at the flow of that moment) before the target"],
+  boiler: ["Boiler", "", "1 = heats, 0 = never heats"],
   scalestop: ["Stop delay, scale", "s", "Learned by the machine after each weighed extraction. The pump stops this long (at the flow of that moment) before the target"]
 };
 const SETTING = /^SET (\w+) ([\d.]+) ([\d.]+) ([\d.]+) ([\d.]+) ([\d.]+)\s*$/;
@@ -514,7 +532,23 @@ function showProfiles(text) {
 }
 
 function settingsStatus(text, warn) { const p = $("settings-status"); p.textContent = text; p.className = warn ? "msg" : "note"; }
-function settingsBusy(busy) { for (const b of $("settings-card").querySelectorAll("button")) b.disabled = !connected || busy || b.dataset.same === "1"; }
+function settingsBusy(busy) {
+  for (const b of $("settings-card").querySelectorAll("button")) b.disabled = !connected || busy || b.dataset.same === "1";
+  $("boiler").disabled = !connected || busy;
+}
+
+// The switch of the boiler: the value of the machine ("1" heats, "0" never heats), null = not in the list (older firmware)
+function showBoiler(value) {
+  const row = $("boiler-row");
+  row.hidden = value === null;
+  if (value === null) return;
+  row.dataset.value = value;
+  const on = value === "1";
+  $("boiler").checked = on;
+  row.classList.toggle("off", !on);
+  $("boiler-title").textContent = on ? "Boiler on" : "Boiler off";
+  $("boiler-note").textContent = on ? "The machine heats as usual" : "The heater stays off, even after a restart, until it is switched on here";
+}
 
 function showSettings(list) {
   let headed = false;
@@ -541,16 +575,20 @@ function settingsReceived(text) {
   const ok = /^OK (\w+) ([\d.]+)/m.exec(text), err = /^ERR (.*?)\s*$/m.exec(text);
   if (ok) {
     const row = $("settings-list").querySelector(`[data-name="${ok[1]}"]`);
-    if (row) { row.dataset.value = ok[2]; row.querySelector("input").value = ok[2]; rowChanged(row); }
+    if (ok[1] === "boiler") showBoiler(ok[2]);
+    else if (row) { row.dataset.value = ok[2]; row.querySelector("input").value = ok[2]; rowChanged(row); }
     settingsStatus(`${(SETTING_TEXT[ok[1]] || [ok[1]])[0]}: ${ok[2]} saved in the machine`);
     if (ok[1] === "preml") readSettings();   // the wait is listed only with a pre-infusion
   } else if (err) {
+    if ($("boiler-row").dataset.value !== undefined) showBoiler($("boiler-row").dataset.value);   // the switch goes back
     settingsStatus(err[1] === "busy" ? "Not changed: the machine is busy (extraction, flush, steam or cooldown)." : `Not changed: ${err[1]}.`, true);
   } else {
     const list = parseSettings(text);
     if (!list.length) { settingsStatus("No answer. The machine needs a firmware with the settings command.", true); return; }
     showProfiles(text);
-    showSettings(list);
+    const boiler = list.find((s) => s.name === "boiler");
+    showBoiler(boiler ? boiler.value : null);
+    showSettings(list.filter((s) => s.name !== "boiler"));
     settingsBusy(false);
     settingsStatus("read from the machine");
   }
@@ -578,6 +616,11 @@ function startSettings() {
   for (const b of $("tabs").children) b.addEventListener("click", () => showTab(b.dataset.tab));
   settingsBusy(false);
   $("settings-read").addEventListener("click", readSettings);
+  $("boiler").addEventListener("change", (ev) => {
+    settingsBusy(true);
+    settingsStatus(ev.target.checked ? "switching the boiler on..." : "switching the boiler off...");
+    (APP || browserLink).set("boiler", ev.target.checked ? "1" : "0");
+  });
   $("settings-profile").addEventListener("change", (ev) => { editSlot = ev.target.value; readSettings(); });
   $("settings-list").addEventListener("input", (ev) => rowChanged(ev.target.closest(".setting")));
   $("settings-list").addEventListener("click", (ev) => {
@@ -781,6 +824,13 @@ function selfTest() {
   if (!$("chart-water").hidden) fails.push("empty state");
   const settings = parseSettings("SETTINGS\nSET temp 93 0 150 93 0\nSET flowlimit 2.5 0.0 8.0 0.0 0.5\nnoise\nEND\n");
   if (settings.length !== 2 || settings[1].value !== "2.5" || settings[1].lowest !== "0.5") fails.push("settings " + JSON.stringify(settings));
+  // the boiler: a switch at the top, not a row of the list; the answer of the machine moves it
+  settingsReceived("SETTINGS\nSET temp 93 0 150 93 0\nMACHINE\nSET boiler 0 0 1 1 0\nEND\n");
+  if ($("boiler-row").hidden || $("boiler").checked || $("settings-list").querySelector('[data-name="boiler"]') || !$("settings-list").querySelector('[data-name="temp"]')) fails.push("boiler switch");
+  settingsReceived("OK boiler 1\n");
+  if (!$("boiler").checked || $("boiler-title").textContent !== "Boiler on") fails.push("boiler on");
+  settingsReceived("SETTINGS\nSET temp 93 0 150 93 0\nEND\n");
+  if (!$("boiler-row").hidden) fails.push("boiler with an older firmware");
   document.title = fails.length ? "FAIL " + fails.join(" ; ") : "ALL OK";
 }
 
