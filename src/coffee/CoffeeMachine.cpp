@@ -538,7 +538,7 @@ void CoffeeMachine::showHoldArc(uint32_t now) {
     screen_.dropHoldArc();   // an extraction has taken the ring (or starts with it empty): leave it alone
     return;
   }
-  if (held >= ENCODER_HOLD_ARC_AFTER_MS) {
+  if (held >= ENCODER_HOLD_ARC_AFTER_MS && !screen_.profileScreen()) {   // no long push there (pollEncoder)
     lastActivityAt_ = now;
     screen_.showHoldArc((float)held / (float)LONG_PUSH_MS);
   } else {
@@ -547,7 +547,7 @@ void CoffeeMachine::showHoldArc(uint32_t now) {
 }
 
 // Reads the turns of the encoder and its pushes: the long one enters and leaves the settings mode, a short one only leaves it, or
-// leaves the profile screen with the profile shown (it does nothing elsewhere). While the machine is in standby, the first action only wakes it up: it is not handled.
+// leaves the profile screen with the profile shown (it does nothing elsewhere; the long one does nothing on the profile screen). While the machine is in standby, the first action only wakes it up: it is not handled.
 void CoffeeMachine::pollEncoder() {
   byte leftSteps = 0;
   byte rightSteps = 0;
@@ -568,11 +568,15 @@ void CoffeeMachine::pollEncoder() {
   }
 
   if (push) {
-    const bool choosing = screen_.profileScreen();
-    screen_.leaveProfileScreen();   // any action but a turn at rest brings the usual screen back
-    if (!choosing || pushEvent == PUSH_LONG) {   // a short push on the profile screen only validates the choice
-      toggleSettingsMode();
+    if (screen_.profileScreen()) {
+      // A short push validates the choice. The long one does nothing there (2026-12-08): a turn stopped half way through a detent
+      // looks exactly like a held button (Ga low, Gb high), and it opened the settings mode while a profile was being chosen.
+      if (pushEvent != PUSH_LONG) {
+        screen_.leaveProfileScreen();
+      }
+      return;
     }
+    toggleSettingsMode();
     return;
   }
 

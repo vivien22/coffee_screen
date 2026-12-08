@@ -1370,6 +1370,10 @@ static void holdArc(){
   encSet(0,1); encRun(m,150); encSet(1,1); encRun(m,300); CHECK(!m.screen_.profileScreen() && !m.settingsMode_ && m.screen_.settings().profile==1);
   encTurn(m,1); encTurn(m,-1); encRun(m,400); CHECK(m.screen_.settings().profile==0);
   encSet(0,1); encRun(m,150); encSet(1,1); encRun(m,300); CHECK(!m.screen_.profileScreen());
+  // on the profile screen a long push does nothing (a turn stopped half way through a detent looks like it)
+  encTurn(m,1); encRun(m,400); CHECK(m.screen_.profileScreen());
+  encHoldLong(m); CHECK(m.screen_.profileScreen() && !m.settingsMode_);
+  encRun(m,PROFILE_NAME_SHOW_MS); CHECK(!m.screen_.profileScreen() && !m.settingsMode_);
   // outside the mode a short push does nothing
   encSet(0,1); encRun(m,150); encSet(1,1); encRun(m,300); CHECK(!m.settingsMode_ && !m.extraction_.isActive());
   // the long push still leaves it too

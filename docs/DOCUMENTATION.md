@@ -207,7 +207,8 @@ leaves the settings mode, or the profile screen with the profile shown (since 20
 **rejected** when its press starts less than `ENCODER_PUSH_AFTER_TURN_MS` (300 ms) after the last counted detent (a turn stopped half way
 through a detent looks like a push), and **cancelled** when Gb moves (any edge) between the press and the release or within
 `ENCODER_PUSH_GB_QUIET_MS` (100 ms) after the release; so a push is reported 100 ms after its release (Ga up 20 ms, `kReleaseMs`, then Gb
-still). The long push is not concerned by the first rule. The console letter `e` prints the counters since the last `e` and resets them, e.g.
+still). The long push is not concerned by the first rule, and **does nothing on the profile screen** (2026-12-08: a turn stopped half way
+through a detent for 800 ms looks exactly like it, and opened the settings mode while a profile was being chosen). The console letter `e` prints the counters since the last `e` and resets them, e.g.
 `ENCODER pushes 3 | rejected after turn 12 | rejected gb 5` (pushes accepted, rejected after a turn, cancelled by Gb; a press shorter than the
 glitch filter, 30 ms, is not counted as cancelled: the start of every left turn moves Gb at once). The start button also leaves the settings mode (what was being set is kept).
 
@@ -955,7 +956,7 @@ reaches it), output on **A7**.
   menu is reordered); the same number is **inside the drop** of the main screen. At each change the number **rolls sideways**: the old one leaves,
   the new one comes in from the side of the turn, following the dot (`PROFILE_ROLL_MS`, 180 ms). While the profiles scroll **only the
   numbers and the dots move**: the name stays, and `PROFILE_NAME_DELAY_MS` (400 ms) after the last turn it gives way to the one of the
-  chosen profile (as a change of parameter: `FADE_OUT_MS` then `FADE_IN_MS`, no dark screen). `PROFILE_NAME_SHOW_MS` (2.5 s) after the last turn, or at once on any other action (a button, the long
+  chosen profile (as a change of parameter: `FADE_OUT_MS` then `FADE_IN_MS`, no dark screen). `PROFILE_NAME_SHOW_MS` (2.5 s) after the last turn, or at once on any other action (a button, a short
   push of the encoder, the steam switch, an extraction), the usual screen comes back the same way. The choice is saved (EEPROM byte 9).
   The volume is set in the settings mode (long push of the encoder). A short name has up to 11 characters (letters, digits, spaces and
   "/", the slash being the code ':' of `FontName`) and at most `PROFILE_NAME_MAX_WIDTH` (176 px) wide (`test_text`); in the journal line
