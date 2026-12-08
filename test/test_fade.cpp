@@ -411,7 +411,7 @@ int main() {
     sc.selectProfile(1); run(sc, 1000);                    // opens
     const Picture first = snapshot();
     for (int i = 0; i < 3; i++) {                          // notches that follow each other: the name does not move
-      sc.selectProfile(1); run(sc, PROFILE_NAME_DELAY_MS - 100);
+      sc.selectProfile(1); run(sc, PROFILE_NAME_DELAY_MS / 2);
       CHECK(sameIn(snapshot(), first, name) && sc.animating());
     }
     run(sc, 150);

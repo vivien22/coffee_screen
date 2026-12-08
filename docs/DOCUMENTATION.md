@@ -985,7 +985,7 @@ reaches it), output on **A7**.
   (`PROFILE_FADE_IN_MS` 150 ms). Under the chosen dot is the **number of the profile** (its place in the menu, from 1: asked by the user
   2026-12-08, it was its slot + 1 before the menu became alphabetical); the same number is **inside the drop** of the main screen. At each change the number **rolls sideways**: the old one leaves,
   the new one comes in from the side of the turn, following the dot (`PROFILE_ROLL_MS`, 180 ms). While the profiles scroll **only the
-  numbers and the dots move**: the name stays, and `PROFILE_NAME_DELAY_MS` (400 ms) after the last turn it gives way to the one of the
+  numbers and the dots move**: the name stays, and `PROFILE_NAME_DELAY_MS` (100 ms; 400 until 2026-12-08, shortened at the user's request) after the last turn it gives way to the one of the
   chosen profile (as a change of parameter: `FADE_OUT_MS` then `FADE_IN_MS`, no dark screen). `PROFILE_NAME_SHOW_MS` (2.5 s) after the last turn, or at once on any other action (a button, a short
   push of the encoder, the steam switch, an extraction), the usual screen comes back the same way. The choice is saved (EEPROM byte 9).
   The volume is set in the settings mode (long push of the encoder). A short name has up to 11 characters (letters, digits, spaces and

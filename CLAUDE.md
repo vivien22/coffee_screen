@@ -245,7 +245,7 @@ CJMCU-111 encoder, MAX31865 + PT100, PID heater, pump and 3-way valve relays, tw
   (`SETTINGS_BLINK_*`, in step with it in the edit; it first breathed on its own at 1.6 s, replaced the same day) (`breatheRing()`), drawn at a
   brightness by `drawArcRing()` from a copy of its pixels (about 5 KB of RAM: 19.2 KB used of the 24000 B budget).
 - Profile screen scrolling (asked by the user 2026-12-08 as a TRY, REPLACES the name fade at a turn and the quick scrolling below): while
-  turning only the numbers and dots move, the name STAYS (asked: do not erase it) and gives way to the new one `PROFILE_NAME_DELAY_MS` (400, my choice) after the last turn
+  turning only the numbers and dots move, the name STAYS (asked: do not erase it) and gives way to the new one `PROFILE_NAME_DELAY_MS` (100; 400 at first, shortened drastically at the user's request 2026-12-08) after the last turn
   (`ScreenController::stepProfileName()`).
 - Number of the profile (asked by the user 2026-12-08): its place in the menu from 1 (first slot + 1; changed the same day with the
   alphabetical menu: the user wants 1, 2, 3, 4), inside the drop of the main screen (`drawDrop(visible, number)`) and

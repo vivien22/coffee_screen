@@ -539,7 +539,7 @@
 #define PROFILE_ROLL_FRAME_MS     15UL
 // While the profiles scroll only the numbers move (the name stays): it gives way to the one of the chosen profile this long after the last turn
 #ifndef PROFILE_NAME_DELAY_MS
-#define PROFILE_NAME_DELAY_MS    (FADE_OUT_MS + FADE_IN_MS > 0 ? 400UL : 0UL)
+#define PROFILE_NAME_DELAY_MS    (FADE_OUT_MS + FADE_IN_MS > 0 ? 100UL : 0UL)
 #endif
 #define PRESSURE_DISPLAY_MS      200UL     // max refresh rate of the pressure (its tenths move fast while the pump regulates)
 #define FLUSH_BLINK_MS           600UL     // the "FLUSH" tag is alternately shown and hidden this long during FLUSHING
