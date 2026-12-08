@@ -24,7 +24,7 @@ static uint8_t indexOf(const char *id) {
 int main() {
   // The slots of the profiles: fixed for ever (the data of the machine are under them). A new profile takes a new number.
   static const struct { const char *id; uint8_t slot; } SLOTS[] = {
-    { "current_auto", 0 }, { "gagne", 1 }, { "manual", 2 }, { "time", 3 }, { "constant_flow", 4 } };
+    { "current_auto", 0 }, { "gagne", 1 }, { "manual", 2 }, { "time", 3 }, { "constant_flow", 4 }, { "bloom", 5 } };
   for (const auto &expected : SLOTS) {
     const uint8_t index = indexOf(expected.id);
     CHECK(profileAt(index).slot == expected.slot);

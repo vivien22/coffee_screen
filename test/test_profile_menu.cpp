@@ -24,9 +24,9 @@ int main() {
 
   // The others are there (Constant Flow with the Out sensor only)
 #ifdef FLOW_OUT_SENSOR
-  CHECK(profileCount() == 4 && strcmp(profileAt(1).id, "constant_flow") == 0);
+  CHECK(profileCount() == 5 && strcmp(profileAt(2).id, "constant_flow") == 0);
 #else
-  CHECK(profileCount() == 3);
+  CHECK(profileCount() == 4);
 #endif
 
   if (fails == 0) {

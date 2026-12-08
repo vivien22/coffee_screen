@@ -10,7 +10,7 @@
 #include "src/coffee/ExtractionController.h"
 #include "TestSupport.h"
 
-static const uint8_t CONSTANT_FLOW_INDEX = 1;   // its place in the menu (alphabetical: after Ascaso)
+static const uint8_t CONSTANT_FLOW_INDEX = 2;   // its place in the menu (alphabetical: after Ascaso and Bloom)
 
 // A made up machine: at full power the pump sends 5 ml/s; the puck lets through `puck` ml/s at full power (the pressure follows the
 // level), the rest goes back through the OPV (Out). The puck resists less as it erodes: `puck` grows during the extraction.
@@ -30,10 +30,10 @@ struct Machine {
 int main() {
   // ---- the profile: in the list, marked "menu" as the AUTO one, a CONSTANT_FLOW pump in its extraction
   {
-    CHECK(profileCount() == 5);
+    CHECK(profileCount() == 6);
     const ShotProfile &p = profileAt(CONSTANT_FLOW_INDEX);
     CHECK(strcmp(p.id, "constant_flow") == 0 && strcmp(p.shortName, "Const Flow") == 0);
-    CHECK(p.menu == 1 && profileAt(0).menu == 1 && profileAt(2).menu == 0);
+    CHECK(p.menu == 1 && profileAt(0).menu == 1 && profileAt(1).menu == 0);
     CHECK(profileStyle(CONSTANT_FLOW_INDEX) == PROFILE_STYLE_VOLUME && p.requiredSensors() == PROFILE_SENSOR_FLOW_OUT);
     CHECK(p.phaseCount == 3 && p.phases[2].pump.mode == PROFILE_PUMP_CONSTANT_FLOW && p.phases[2].pump.flowMlPerS == 0.0f);
 

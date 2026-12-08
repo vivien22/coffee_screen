@@ -142,7 +142,8 @@ class ScreenController {
     // reaches the target volume plus the loss. Call it on every pass of an extraction; the arc stays as it is after the last call and goes
     // with showReady() or the next extraction.
     // waitSeconds: the seconds of the wait of the pre-infusion that went by (see ARC_WAIT_ML_PER_S): the arc goes on while no water flows.
-    void showWaterSent(float netMl, float waitSeconds = 0.0f);
+    // waitTotalSeconds: the whole wait of the profile that runs; negative: the one of the settings.
+    void showWaterSent(float netMl, float waitSeconds = 0.0f, float waitTotalSeconds = -1.0f);
 
     // The arc of a flush or of a warm up: done goes from 0 to 1, call it on every pass. startFlushArc() empties the ring for a flush.
     void showArcProgress(float done);

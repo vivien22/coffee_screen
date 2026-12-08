@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Converts GaggiMate-format profiles (docs/profiles/*.json) into the constant tables of src/coffee/Profiles.h.
 
-    python3 tools/profile_to_header.py docs/profiles/current_auto.json docs/profiles/gagne.json docs/profiles/manual.json docs/profiles/time.json docs/profiles/constant_flow.json > src/coffee/Profiles.h
+    python3 tools/profile_to_header.py docs/profiles/current_auto.json docs/profiles/gagne.json docs/profiles/manual.json docs/profiles/time.json docs/profiles/constant_flow.json docs/profiles/bloom.json > src/coffee/Profiles.h
 
 One constant per file, named PROFILE_<ID> (the "id" of the JSON in capitals, or the name of the file without .json), then
 PROFILE_LIST: the profiles the user chooses with the encoder, every one but those marked "utility": true, in alphabetical order of
@@ -24,7 +24,7 @@ import unicodedata
 
 MAX_PHASES = 6
 MAX_TARGETS = 3
-MAX_SLOT = 7  # 3 bits in a line of the journal
+MAX_SLOT = 7  # the 8 places of the learned stop delays (settings/Settings.h)
 SHORT_NAME_MAX = 11  # the characters the profile screen shows (see ScreenController::selectProfile; its width is checked by test_text)
 
 EMPTY_TARGET = "{ 0, 0, 0.0f }"

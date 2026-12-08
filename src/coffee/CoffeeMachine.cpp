@@ -454,7 +454,7 @@ void CoffeeMachine::showExtraction(uint32_t now) {
     if (shotPhase && extraction_.weighed()) {
       showWeighedArc(now);
     } else if (shotPhase) {
-      screen_.showWaterSent(extraction_.netVolumeMl(), extraction_.waitElapsedSeconds(now));   // the arc around the screen
+      screen_.showWaterSent(extraction_.netVolumeMl(), extraction_.waitElapsedSeconds(now), extraction_.waitTotalSeconds());   // the arc around the screen
     } else if (state == EXTRACTION_FLUSHING || state == EXTRACTION_WARMING) {
       screen_.showArcProgress(extraction_.onDemandProgress(now));
     } else if (extraction_.timedProgress(now) >= 0.0f) {

@@ -329,7 +329,7 @@ void ExtractionController::stop(ExtractionState finalState) {
   DEBUG_PRINTLN(F("Extraction stopped"));
 }
 
-float ExtractionController::waitElapsedSeconds(uint32_t now) const {
+float ExtractionController::waitTotalSeconds() const {
   float total = 0.0f;   // the wait of the profile: the pre-infusion phase whose pump is off
   for (uint8_t i = 0; i < profile_.phaseCount; i++) {
     const ProfilePhase &phase = profile_.phases[i];
@@ -337,6 +337,11 @@ float ExtractionController::waitElapsedSeconds(uint32_t now) const {
       total = (float)phase.durationSeconds;
     }
   }
+  return total;
+}
+
+float ExtractionController::waitElapsedSeconds(uint32_t now) const {
+  const float total = waitTotalSeconds();
   if (total <= 0.0f || state_ < EXTRACTION_PREINFUSION_WAIT) {
     return 0.0f;                                        // no wait, or not there yet
   }

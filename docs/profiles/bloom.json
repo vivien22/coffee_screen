@@ -1,0 +1,65 @@
+{
+  "id": "bloom",
+  "slot": 5,
+  "label": "Bloom",
+  "shortName": "Bloom",
+  "type": "pro",
+  "description": "Pour les torréfactions claires : pré-infusion douce (pompe à 50 %), long trempage vanne ouverte, puis extraction jusqu'au volume cible. Valeurs fixes : les réglages de pré-infusion, d'attente et de limite de débit du menu ne s'appliquent pas.",
+  "temperature": 94,
+  "utility": false,
+  "phases": [
+    {
+      "name": "Pré-infusion douce",
+      "phase": "preinfusion",
+      "valve": 1,
+      "duration": 30,
+      "temperature": 0,
+      "transition": {
+        "type": "instant",
+        "duration": 0,
+        "adaptive": false
+      },
+      "pump": 50,
+      "targets": [
+        {
+          "type": "pumped",
+          "operator": "gte",
+          "value": 10
+        }
+      ]
+    },
+    {
+      "name": "Bloom",
+      "phase": "preinfusion",
+      "valve": 1,
+      "duration": 30,
+      "temperature": 0,
+      "transition": {
+        "type": "instant",
+        "duration": 0,
+        "adaptive": false
+      },
+      "pump": 0
+    },
+    {
+      "name": "Extraction",
+      "phase": "brew",
+      "valve": 1,
+      "duration": 0,
+      "temperature": 0,
+      "transition": {
+        "type": "instant",
+        "duration": 0,
+        "adaptive": false
+      },
+      "pump": 100,
+      "targets": [
+        {
+          "type": "volumetric",
+          "operator": "gte",
+          "value": 40
+        }
+      ]
+    }
+  ]
+}
