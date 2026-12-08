@@ -111,7 +111,7 @@ class CoffeeMachine {
     // What the push of the select button that is going on may still do (at LONG_PUSH_MS or at its release)
     enum SelectHold : uint8_t { SELECT_NOTHING, SELECT_FLUSH, SELECT_SETTINGS };
     SelectHold selectHold_ = SELECT_NOTHING;
-    bool selectFlushClicked_ = false;   // the push that started a flush was released at selectReleasedAt_
+    bool selectClicked_ = false;        // a push that a second one may follow (flush, settings mode) was released at selectReleasedAt_
     uint32_t selectReleasedAt_ = 0;
     bool settingsMode_ = false;         // settings mode (no flush, no warm up): a turn navigates, the select button edits (see settingsEditing_)
     bool settingsEditing_ = false;      // settings mode: the parameter shown is being edited (its row blinks, a turn changes the value)

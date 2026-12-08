@@ -604,7 +604,8 @@ void CoffeeMachine::pollEncoder() {
 //   normal: the flush starts at the push itself (no wait for the release). Held LONG_PUSH_MS, or pushed a second time within
 //           DOUBLE_PUSH_MS of the release, the flush turns into a warm up (the pump keeps running). A push during a flush or a warm
 //           up stops it, and does nothing else.
-//   settings mode (long push of the encoder): a push starts the edit of the parameter shown, or validates it, at its release.
+//   settings mode (long push of the encoder): a push starts the edit of the parameter shown, or validates it, at its release. A
+//           second push within DOUBLE_PUSH_MS of that release leaves the mode, like a push of the encoder.
 void CoffeeMachine::pollSelectButton() {
   const uint32_t now = millis();
   const ButtonEvent event = selectButton_.update(now);
@@ -613,15 +614,19 @@ void CoffeeMachine::pollSelectButton() {
   }
 
   if (event == BUTTON_PUSH) {
-    const bool second = selectFlushClicked_ && (uint32_t)(now - selectReleasedAt_) < DOUBLE_PUSH_MS;
-    selectFlushClicked_ = false;
+    const bool second = selectClicked_ && (uint32_t)(now - selectReleasedAt_) < DOUBLE_PUSH_MS;
+    selectClicked_ = false;
     selectHold_ = SELECT_NOTHING;
     lastActivityAt_ = now;
     screen_.leaveProfileScreen();   // any action but a turn at rest brings the usual screen back
     if (standby_) {
       wakeUp();   // the first action only wakes the machine
     } else if (settingsMode_) {
-      selectHold_ = SELECT_SETTINGS;
+      if (second) {
+        leaveSettingsMode();   // double push: out of the mode at once, nothing else (no flush)
+      } else {
+        selectHold_ = SELECT_SETTINGS;
+      }
     } else if (second && extraction_.isFlush()) {
       handlePush(PUSH_DOUBLE);
     } else {
@@ -642,10 +647,12 @@ void CoffeeMachine::pollSelectButton() {
     lastActivityAt_ = now;
     if (settingsMode_) {
       handlePush(PUSH_SHORT);
+      selectClicked_ = true;   // a second push may follow
+      selectReleasedAt_ = now;
     }
   } else if (selectHold_ == SELECT_FLUSH) {      // the release of the push that started a flush: a second push may follow
     selectHold_ = SELECT_NOTHING;
-    selectFlushClicked_ = true;
+    selectClicked_ = true;
     selectReleasedAt_ = now;
   }
 }
@@ -653,7 +660,8 @@ void CoffeeMachine::pollSelectButton() {
 // What each push of the select button does (nothing in the steaming mode and its cooldown).
 // CAL set directly over a result: the push validates it first (like any other action), then does what it does (a flush, below).
 // Normal mode: short = flush (or stops the flush / warm up), double or long = warm up of the cup.
-// Settings mode: short = start the edit of the parameter shown / validate it (toggleEdit()), nothing else.
+// Settings mode: short = start the edit of the parameter shown / validate it (toggleEdit()), nothing else (the double push that
+// leaves the mode is handled by pollSelectButton()).
 void CoffeeMachine::handlePush(PushEvent pushEvent) {
   if (stopCalibration("button")) {
     return;   // the push stops the calibration, nothing else

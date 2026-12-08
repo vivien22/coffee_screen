@@ -1399,6 +1399,17 @@ static void settingsNavigation(){
     x.profile=profileIndexOfSlot(3); e.replace(x); CHECK(e.timed());
     CHECK(e.moved(PARAMETER_VOLUME,1)==PARAMETER_WARM && e.moved(PARAMETER_WARM,1)==PARAMETER_FLUSH && e.moved(PARAMETER_WARM,-1)==PARAMETER_VOLUME);
     CHECK(e.moved(PARAMETER_FLUSH,-1)==PARAMETER_WARM && e.moved(PARAMETER_VOLUME,-1)==PARAMETER_TEMPERATURE); }
+  // a double push of the select button leaves the mode like a push of the encoder: from the navigation and from an edit, no flush
+  auto click=[&](int after){ pins[PIN_SELECT_BUTTON]=0; encRun(m,100); pins[PIN_SELECT_BUTTON]=1; encRun(m,after); };
+  encHoldLong(m); CHECK(m.settingsMode_);
+  click(100); CHECK(m.settingsEditing_);
+  click(100); CHECK(!m.settingsMode_ && !m.settingsEditing_ && !m.screen_.settingsBlink_ && !m.extraction_.isActive() && !PUMPON);
+  encRun(m,1000); CHECK(!m.extraction_.isActive());
+  encHoldLong(m); encTurn(m,-1); click(DOUBLE_PUSH_MS+100); encTurn(m,1); temperature=m.screen_.settings().temperature;
+  CHECK(m.settingsEditing_);
+  click(100); CHECK(m.settingsMode_ && !m.settingsEditing_);   // slow pushes: validated, still in the mode
+  click(100); CHECK(!m.settingsMode_ && m.screen_.activeParameter()==PARAMETER_VOLUME && !PUMPON);
+  encRun(m,SETTINGS_SAVE_DELAY_MS+100); { const int16_t x=SettingsStore().load().temperature; CHECK(x==temperature); }
   printf("settings navigation: ok\n");
 }
 // The progress arc of the held encoder
