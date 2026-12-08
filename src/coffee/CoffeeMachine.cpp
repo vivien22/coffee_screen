@@ -219,7 +219,7 @@ void CoffeeMachine::updateExtraction(uint32_t now) {
   const float bar = pressure_.bar();   // 0 while it cannot be trusted
   if (!extraction_.paused()) {   // no water: the curve does not record the pause
     journal_.record(now, extraction_.liveInMl(), extraction_.liveOutMl(), haveWeight ? &cupGrams : nullptr,
-                    pressure_.present() ? &bar : nullptr);
+                    pressure_.present() ? &bar : nullptr, extraction_.pumpLevel());
   }
 
   // The delay of the stop before the target was learned: kept for the next extractions (written by writeFlash())

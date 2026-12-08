@@ -69,7 +69,7 @@ int main() {
   CHECK(!j.readCurve(0, back, n) && !j.readCurve(7, back, n) && !j.readCurve(255, back, n) && j.curveCount() == 0);   // blank: none
   CHECK(CURVE_ADDRESS == 24 + 1 + JOURNAL_COUNT * (int)sizeof(JournalEntry));                  // right after the entries
   CHECK(CURVE_ADDRESS == 825 && CURVE_AREA_END == 8100 && CURVE_HEAD_ADDRESS == 22);           // the map of Journal.h
-  CHECK(CURVE_HEADER_SIZE == 6 && CURVE_BYTES == 4 * CURVE_SAMPLES);
+  CHECK(CURVE_HEADER_SIZE == 6 && CURVE_BYTES == 5 * CURVE_SAMPLES);
   CHECK(curveDataBytes(60, false, true) == 180 && curveDataBytes(60, true, true) == 240 && curveDataBytes(60, false, false) == 120);
   auto fill = [&](uint8_t seed, uint16_t bytes) { for (uint16_t i = 0; i < bytes; i++) samples[i] = (uint8_t)(seed + i * 13); };
   auto head = [&]() { return EEPROM.mem[CURVE_HEAD_ADDRESS] | (EEPROM.mem[CURVE_HEAD_ADDRESS + 1] << 8); };
@@ -217,11 +217,11 @@ int main() {
   // nothing to write (no sample), too many samples: nothing pending
   j.beginCurve(1, samples, 0); CHECK(!j.curvePending());
   j.beginCurve(1, samples, CURVE_SAMPLES + 1); CHECK(!j.curvePending());
-  // the longest curve (90 s, weighed, pressure: 726 bytes) fits and is read whole
+  // the longest curve (90 s, weighed, pressure, pump: 906 bytes) fits and is read whole
   memset(EEPROM.mem, 0xFF, sizeof(EEPROM.mem));
-  for (int i = 0; i < 12; i++) { fill((uint8_t)(i * 5), CURVE_BYTES); j.beginCurve((uint8_t)i, samples, CURVE_SAMPLES, true, true); j.flushCurve(); }
+  for (int i = 0; i < 12; i++) { fill((uint8_t)(i * 5), CURVE_BYTES); j.beginCurve((uint8_t)i, samples, CURVE_SAMPLES, true, true, true); j.flushCurve(); }
   CHECK(j.readCurve(11, back, n, &w, &p) && n == CURVE_SAMPLES && w && p && memcmp(back, samples, CURVE_BYTES) == 0);
-  CHECK(j.curveCount() >= 8);
+  CHECK(j.curveCount() >= 7);   // 8 would need 7248 of the 7275 bytes without any gap at the wrap
   // the entries of the journal are not touched by the curves
   memset(EEPROM.mem, 0xFF, sizeof(EEPROM.mem));
   j.add(entry(END_TARGET, 11)); fill(0, CURVE_BYTES); j.beginCurve(0, samples, CURVE_SAMPLES); j.flushCurve();

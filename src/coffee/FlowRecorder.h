@@ -2,7 +2,7 @@
   FlowRecorder: the flow of the water During an extraction, kept as a curve for the journal (see settings/Journal.h).
 
   Every CURVE_SAMPLE_MS (Config.h) one sample is taken: the water that went through each sensor since the previous sample, in tenths of
-  ml (0..255), In then Out, and the pressure and the change of the weight. The tool that reads the journal turns them into flows (ml/s)
+  ml (0..255), In then Out, and the pressure, the change of the weight and the level of the pump. The tool that reads the journal turns them into flows (ml/s)
   and into the volume that came out. The samples are kept in RAM (CURVE_BYTES bytes, all of them: since 2026-12-06 the journal stores
   every sample of the pressure and of the weight) until the journal writes them in the EEPROM. When the curve is full (CURVE_SAMPLES)
   the end of the extraction is not recorded.
@@ -23,11 +23,13 @@ class FlowRecorder {
     // Call on every loop pass with the volumes counted since the start of the extraction (ml). Takes the samples that are due.
     // weightG: the weight in the cup since the start (g), nullptr without a recent one (no change is recorded then)
     // bar: the pressure now, nullptr without the transducer (0 is recorded)
-    void update(uint32_t now, float inMl, float outMl, const float *weightG = nullptr, const float *bar = nullptr);
+    // pumpLevel: the level of the pump now (%, 0 = stopped)
+    void update(uint32_t now, float inMl, float outMl, const float *weightG = nullptr, const float *bar = nullptr,
+                uint8_t pumpLevel = 0);
 
-    // Once stopped: the pressure samples (pressure) then the weight samples (weighed) are put after the In / Out ones, as the journal
-    // stores them (settings/Journal.h)
-    void appendExtras(bool weighed, bool pressure);
+    // Once stopped: the pressure samples (pressure), the weight samples (weighed), then the pump samples (pump) are put after the
+    // In / Out ones, as the journal stores them (settings/Journal.h)
+    void appendExtras(bool weighed, bool pressure, bool pump = false);
 
     // No more samples (the curve is kept until the next begin())
     void stop() { recording_ = false; }
@@ -49,4 +51,5 @@ class FlowRecorder {
     int8_t weights_[CURVE_SAMPLES] = {};          // the change of the weight during each sample (tenths of g)
     int32_t lastWeight_ = 0;                      // the weight (tenths of g) already in the samples
     uint8_t pressures_[CURVE_SAMPLES] = {};        // the pressure at the end of each sample (tenths of bar)
+    uint8_t pumps_[CURVE_SAMPLES] = {};            // the level of the pump at the end of each sample (%)
 };

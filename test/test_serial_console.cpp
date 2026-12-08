@@ -182,6 +182,11 @@ int main() {
     Serial.out.clear();
     SerialConsole::printCurve(7, 2, extras, false, true);
     CHECK(Serial.out == "CURVE #7 500 ms 2 | in 10,20 | out 0,1 | pressure 15,92\n");
+    // the level of the pump last
+    uint8_t pumped[2 * 2 + 2 + 2 + 2] = {10, 0, 20, 1, 15, 92, 3, (uint8_t)-2, 100, 42};
+    Serial.out.clear();
+    SerialConsole::printCurve(7, 2, pumped, true, true, true);
+    CHECK(Serial.out == "CURVE #7 500 ms 2 | in 10,20 | out 0,1 | pressure 15,92 | weight 3,-2 | pump 100,42\n");
   }
 
   // ---- the curves in the answer of j: one line each after the entries, the last one first, before END

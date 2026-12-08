@@ -424,6 +424,11 @@ second, in tenths of ml, from the push until the entry is written (the pre-infus
 after the stop; at most `CURVE_SAMPLES` = 180 samples = 90 s: a longer extraction is recorded up to 90 s). They are in the answer of `j`, after the entries, one line per curve
 (the number is the one of its entry; the values are tenths of ml per sample):
 
+**The pump and the flow to the cup** (2026-12-08). The curve also holds the level of the pump at the end of each sample (%, 0 =
+stopped), printed last as `| pump 100,100,42...`; the page draws it in a small chart of its own. The page also draws the **flow to the
+cup**, In less Out (never under 0): computed, not measured, so at the start it includes the water that fills the puck. The curves made
+before that date have no pump.
+
 **With the scale**, the curve of a weighed extraction also holds the weight in the cup (since the start), and the page draws it in
 place of the volume Out (which stays near 0 without coffee: nothing goes back through the OPV without pressure). It has the weight
 for the first 60 s; a longer extraction has less of it (it shares the slot with In and Out). The extractions made before 2026-12-05

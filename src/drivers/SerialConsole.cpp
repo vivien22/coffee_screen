@@ -29,7 +29,7 @@ struct Pieces {
   }
 };
 
-void SerialConsole::printCurve(uint8_t sequence, uint16_t count, const uint8_t *samples, bool weighed, bool pressure) {
+void SerialConsole::printCurve(uint8_t sequence, uint16_t count, const uint8_t *samples, bool weighed, bool pressure, bool pump) {
   Pieces out;
   char piece[40];   // the longest header, "CURVE #255 500 ms 180 | in ", is 27 characters
   snprintf(piece, sizeof(piece), "CURVE #%u %lu ms %u | in ", (unsigned)sequence, (unsigned long)CURVE_SAMPLE_MS, (unsigned)count);
@@ -58,6 +58,14 @@ void SerialConsole::printCurve(uint8_t sequence, uint16_t count, const uint8_t *
       out.add(piece);
     }
   }
+  if (pump) {   // the level of the pump at the end of each sample, in %
+    const uint16_t start = (uint16_t)(2 * count + pressures + (weighed ? curveWeightCount(count) : 0));
+    out.add(" | pump ");
+    for (uint16_t i = 0; i < count; i++) {
+      snprintf(piece, sizeof(piece), "%s%u", i > 0 ? "," : "", (unsigned)samples[start + i]);
+      out.add(piece);
+    }
+  }
   out.send();
   consolePrintln("");
 }
@@ -83,13 +91,13 @@ static void printJournal(const Journal &journal) {
 
   // The curves of the last extractions (the flow In and Out...), the last one first: the chain keeps as many as fit (short ones take
   // less room). Each one comes with its own flags (weighed, pressure), stored in its record.
-  uint8_t samples[CURVE_BYTES];
+  static uint8_t samples[CURVE_BYTES];   // not on the stack: 900 bytes
   uint16_t samplesCount;
   for (uint8_t age = 0; age < JOURNAL_COUNT; age++) {
     platformTrace(TRACE_JOURNAL_READ);
-    bool weighed = false, pressure = false;
-    if (journal.read(age, entry) && journal.readCurve(entry.sequence, samples, samplesCount, &weighed, &pressure)) {
-      SerialConsole::printCurve(entry.sequence, samplesCount, samples, weighed, pressure);
+    bool weighed = false, pressure = false, pump = false;
+    if (journal.read(age, entry) && journal.readCurve(entry.sequence, samples, samplesCount, &weighed, &pressure, &pump)) {
+      SerialConsole::printCurve(entry.sequence, samplesCount, samples, weighed, pressure, pump);
     }
   }
 

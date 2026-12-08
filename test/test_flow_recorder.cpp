@@ -50,9 +50,26 @@ static void pressure() {
   CHECK(fp[CURVE_SAMPLES] == 10 && fp[2 * CURVE_SAMPLES - 1] == 10);   // the weight: +1 g each sample, to the last
 }
 
+// The level of the pump (2026-12-08): one byte per sample, %, after the other extras
+static void pump() {
+  FlowRecorder r;
+  r.begin(0);
+  float g = 1.0f, bar = 9.0f;
+  r.update(CURVE_SAMPLE_MS, 1.0f, 0.0f, &g, &bar, 100);
+  r.update(2 * CURVE_SAMPLE_MS, 2.0f, 0.0f, &g, &bar, 42);
+  r.update(3 * CURVE_SAMPLE_MS, 2.0f, 0.0f, &g, &bar, 0);
+  r.stop();
+  r.appendExtras(true, true, true);
+  const uint8_t *p = r.samples() + 2 * r.count() + 2 * r.count();   // after the pressure and the weight
+  CHECK(p[0] == 100 && p[1] == 42 && p[2] == 0);
+  r.appendExtras(false, false, true);                                 // alone: right after In / Out
+  CHECK(r.samples()[6] == 100 && r.samples()[7] == 42 && r.samples()[8] == 0);
+}
+
 int main() {
   weight();
   pressure();
+  pump();
   FlowRecorder r;
   CHECK(!r.recording() && r.count() == 0);
 

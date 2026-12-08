@@ -26,8 +26,9 @@ class ExtractionJournal {
     // Called on every pass: the flow In and Out (does nothing unless an extraction is recorded)
     // weightG: the weight in the cup since the start, nullptr without one
     // bar: the pressure now, nullptr without the transducer
-    void record(uint32_t now, float inMl, float outMl, const float *weightG = nullptr, const float *bar = nullptr) {
-      recorder_.update(now, inMl, outMl, weightG, bar);
+    // pumpLevel: the level of the pump now (%)
+    void record(uint32_t now, float inMl, float outMl, const float *weightG, const float *bar, uint8_t pumpLevel) {
+      recorder_.update(now, inMl, outMl, weightG, bar, pumpLevel);
     }
 
     // The extraction paused this long (no water): the curve goes on after it, without it
