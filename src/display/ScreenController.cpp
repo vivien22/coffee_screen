@@ -119,7 +119,7 @@ void ScreenController::leaveStandby() {
 }
 
 uint8_t ScreenController::profileNumber() const {
-  return (uint8_t)(profileAt((uint8_t)settings().profile).slot + 1);
+  return (uint8_t)(settings().profile + 1);
 }
 
 // The screen in full: the icons, the drop (as it is: the no-water error may be blinking) and every field, or the steaming

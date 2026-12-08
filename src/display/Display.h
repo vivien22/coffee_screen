@@ -84,7 +84,7 @@ void drawIcons();
 void drawTopIcons(bool compact);
 
 // Show or hide the drop icon alone: at start-up, when the screen is drawn again and for the blinking after a no-flow error.
-// number: the number of the profile in use (its slot + 1, one digit), inside the drop.
+// number: the number of the profile in use (its place in the menu from 1, one digit), inside the drop.
 void drawDrop(bool visible, uint8_t number);
 
 // The progress arc: a ring of ARC_SEGMENTS segments along the edge of the screen, clockwise from 12 o'clock, in the icon color
@@ -127,7 +127,7 @@ void drawProfileTitle();
 void drawProfileName(const char *name, bool erase);
 // The dots under the name: one per profile, the chosen one (index) orange and larger
 void drawProfileDots(uint8_t index, uint8_t count);
-// The number of the profile (its slot + 1), centred on x under the chosen dot; progress < 255: a frame of the horizontal roll from
+// The number of the profile (its place in the menu from 1), centred on x under the chosen dot; progress < 255: a frame of the horizontal roll from
 // previous (direction 1 = the numbers move to the left)
 void drawProfileNumber(int16_t x, uint8_t number, uint8_t previous, int8_t direction, uint8_t progress);
 // The width (px) a short name takes (its advances)

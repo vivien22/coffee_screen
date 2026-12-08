@@ -221,7 +221,8 @@ CJMCU-111 encoder, MAX31865 + PT100, PID heater, pump and 3-way valve relays, tw
 - Profile screen scrolling (asked by the user 2026-12-08 as a TRY, REPLACES the name fade at a turn and the quick scrolling below): while
   turning only the numbers and dots move, the name STAYS (asked: do not erase it) and gives way to the new one `PROFILE_NAME_DELAY_MS` (400, my choice) after the last turn
   (`ScreenController::stepProfileName()`).
-- Number of the profile (asked by the user 2026-12-08): slot + 1, inside the drop of the main screen (`drawDrop(visible, number)`) and
+- Number of the profile (asked by the user 2026-12-08): its place in the menu from 1 (first slot + 1; changed the same day with the
+  alphabetical menu: the user wants 1, 2, 3, 4), inside the drop of the main screen (`drawDrop(visible, number)`) and
   under the chosen dot of the profile screen. Quick scrolling (same day): notches within `PROFILE_QUICK_TURN_MS` replace the name at once
   (`profileSnap_`, no fade), every notch counts, `drawProfileName()` erases only around the new name, a dot is one SPI block.
 - Menu of the profiles (asked by the user 2026-12-08: "elegant", nothing removed by hand; REPLACES "the menu order = the order of the

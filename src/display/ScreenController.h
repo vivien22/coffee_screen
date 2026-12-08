@@ -239,7 +239,7 @@ class ScreenController {
     uint32_t profileTurnedAt_ = 0;        // the last turn: the name follows PROFILE_NAME_DELAY_MS after it
     bool profileMoved_ = false;           // a turn: the dots and the number are to be moved
     bool profileNamePending_ = false;     // the name stays while the profiles scroll, the new one is awaited
-    uint8_t profileNumber() const;        // the number of the profile of the settings: its slot + 1
+    uint8_t profileNumber() const;        // the number of the profile of the settings: its place in the menu, from 1
     // The fade from the old name to the new one once the scrolling has stopped
     bool profileFading_ = false;
     uint32_t profileFadeStart_ = 0;

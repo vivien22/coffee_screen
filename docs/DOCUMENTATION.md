@@ -957,8 +957,8 @@ reaches it), output on **A7**.
   next, on the **profile screen** (asked by the user 2026-12-06, variant B of the previews): the first turn fades the whole screen out
   with the backlight (`PROFILE_FADE_OUT_MS` 80 ms, faster than the steaming mode), draws "PROFILE" in orange, the short name of the
   profile in the middle and one dot per profile under it (the chosen one orange and larger) in the dark, and fades the backlight in
-  (`PROFILE_FADE_IN_MS` 150 ms). Under the chosen dot is the **number of the profile** (its slot + 1: it stays with the profile when the
-  menu changes); the same number is **inside the drop** of the main screen. At each change the number **rolls sideways**: the old one leaves,
+  (`PROFILE_FADE_IN_MS` 150 ms). Under the chosen dot is the **number of the profile** (its place in the menu, from 1: asked by the user
+  2026-12-08, it was its slot + 1 before the menu became alphabetical); the same number is **inside the drop** of the main screen. At each change the number **rolls sideways**: the old one leaves,
   the new one comes in from the side of the turn, following the dot (`PROFILE_ROLL_MS`, 180 ms). While the profiles scroll **only the
   numbers and the dots move**: the name stays, and `PROFILE_NAME_DELAY_MS` (400 ms) after the last turn it gives way to the one of the
   chosen profile (as a change of parameter: `FADE_OUT_MS` then `FADE_IN_MS`, no dark screen). `PROFILE_NAME_SHOW_MS` (2.5 s) after the last turn, or at once on any other action (a button, a short
