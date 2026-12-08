@@ -47,7 +47,7 @@ static int16_t within(int value, int minimum, int maximum, int standard) {
 // The level of the pump in the pre-infusion: 0 (the profile's) or PREINFUSION_PUMP_MIN..100. A level stored under the minimum (42 or 43,
 // the minimum of before 2026-12-08) is raised to it, not dropped to the level of the profile (often 100 %).
 static int16_t pumpLevel(int value) {
-  return value > 0 && value < PREINFUSION_PUMP_MIN ? PREINFUSION_PUMP_MIN : within(value, PREINFUSION_PUMP_MIN, PUMP_LEVEL_FULL, 0);
+  return value >= 42 && value < PREINFUSION_PUMP_MIN ? PREINFUSION_PUMP_MIN : within(value, PREINFUSION_PUMP_MIN, PUMP_LEVEL_FULL, 0);
 }
 
 // The duration of the "Time" profile: the stored one, or the default
