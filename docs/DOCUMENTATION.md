@@ -367,7 +367,8 @@ the **flow curves** (below), a table, and the text the machine sent. The first t
 as soon as the page opens). It closes the port after the answer, so nothing stays blocked; close the serial monitors before. The button
 Opened with `#demo` at the end of its address, the page shows made up extractions without a machine. The box **only target reached** hides, in the charts, the curves and the table, the
 extractions that ended otherwise (button, no water, maximum time); the cards of the summary still count them all, and the browser
-remembers the choice.
+remembers the choice. It is checked until unchecked, and the charts of the water, the duration and the temperatures show the
+most recent extraction on the left (2026-12-08).
 
 #### The journal on a phone
 

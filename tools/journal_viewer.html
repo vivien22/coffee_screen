@@ -99,7 +99,7 @@ nav button.on { color: var(--ink); font-weight: 600; border-bottom-color: var(--
   <h1>Journal of the extractions</h1>
   <span class="status" id="status">not read yet</span>
   <span class="spacer"></span>
-  <label class="filter" title="Hide the extractions stopped by the button, by the lack of water or by the maximum time"><input type="checkbox" id="only-target"> only target reached</label>
+  <label class="filter" title="Hide the extractions stopped by the button, by the lack of water or by the maximum time"><input type="checkbox" id="only-target" checked> only target reached</label>
   <span class="status" id="scale" hidden title="The Bluetooth scale: its weights go to the machine, which stops the extraction on them">scale: -</span>
   <button id="connect" class="primary" hidden>Connect</button>
   <button id="read" class="primary">Read the journal</button>
@@ -192,7 +192,7 @@ const f1 = (v) => v.toFixed(1);
 function niceMax(v) { const steps = [10, 20, 25, 50, 100, 150, 200, 250, 300, 500]; return steps.find((s) => s >= v) || Math.ceil(v / 100) * 100; }
 
 function waterChart(entries) {
-  const list = entries.slice().reverse();                      // the oldest on the left
+  const list = entries;                                        // the most recent on the left (as sent)
   const colW = 44, left = 38, top = 10, plotH = 200, h = top + plotH + 44;
   const w = left + list.length * colW + 10;
   const totals = list.map((e) => e.cup + Math.max(0, e.net - e.cup) + e.out);
@@ -220,7 +220,7 @@ function waterChart(entries) {
 }
 
 function moreChart(entries) {
-  const list = entries.slice().reverse();
+  const list = entries;
   const colW = 44, left = 38, w = left + list.length * colW + 10;
   const durTop = 8, durH = 70, tempTop = durTop + durH + 46, tempH = 70, h = tempTop + tempH + 26;
   const maxDur = Math.max(10, ...list.map((e) => e.dur)), temps = list.flatMap((e) => [e.t0, e.t1]);
@@ -396,10 +396,10 @@ function show(entries, all = entries) {
     `<td>${e.dur} s</td><td>${f1(e.inn)}</td><td>${f1(e.out)}</td><td>${f1(e.net)}</td><td>${f1(e.loss)}</td><td><b>${e.cup}</b></td><td>${e.cal || ""}</td><td>${e.delay.toFixed(2)}</td><td>${e.t0} → ${e.t1} °C</td></tr>`).join("");
 }
 
-// The journal read last, and the filter: only the extractions that reached their target (remembered by the browser)
+// The journal read last, and the filter: only the extractions that reached their target (checked unless unchecked before: remembered by the browser)
 let allEntries = [], allCurves = {};
 const ONLY_TARGET_KEY = "journal-only-target";
-try { $("only-target").checked = localStorage.getItem(ONLY_TARGET_KEY) === "1"; } catch (e) { /* no storage: not remembered */ }
+try { $("only-target").checked = localStorage.getItem(ONLY_TARGET_KEY) !== "0"; } catch (e) { /* no storage: not remembered */ }
 function render() {
   const list = $("only-target").checked ? allEntries.filter((e) => e.reason === "TARGET") : allEntries;
   show(list, allEntries);
