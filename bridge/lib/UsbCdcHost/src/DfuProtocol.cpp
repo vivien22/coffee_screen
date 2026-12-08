@@ -25,6 +25,7 @@ constexpr uint8_t STATE_MANIFEST_WAIT_RESET = 8;
 constexpr uint8_t STATE_ERROR = 10;
 
 constexpr int WAITS_MAX = 2000;   // GETSTATUS answers "busy" this many times at most: a device that never ends
+constexpr int GONE_WAITS = 30;   // x 100 ms: how long a device that resets takes to leave the bus
 
 constexpr uint32_t R4_RAM_START = 0x20000000;
 constexpr uint32_t R4_RAM_END = 0x20008000;
@@ -142,7 +143,18 @@ const char *dfuDownload(DfuTransport &transport, const DfuInterface &dfu, const 
   }
   for (int wait = 0; wait < WAITS_MAX; wait++) {
     if (!getStatus(transport, status)) {
-      return nullptr;   // a device that resets once its image is kept: done
+      // No status: done only if the device went away (it resets once its image is kept). Still there and silent: the image may
+      // not have been accepted, so it is not reported as written (the DETACH would start a sketch that is not there).
+      for (int gone = 0; gone < GONE_WAITS && transport.present(); gone++) {
+        transport.sleepMs(100);
+      }
+      if (!transport.present()) {
+        return nullptr;
+      }
+      if (getStatus(transport, status)) {
+        continue;   // a status lost once: the next one tells
+      }
+      return "no status from the bootloader after the download (the R4 waits in its bootloader: send the update again)";
     }
     if (status.status != 0 || status.state == STATE_ERROR) {
       return "the bootloader refused the image";

@@ -23,6 +23,7 @@ bool UsbCdcHost::begin(uint16_t vendor, uint16_t product, DataCallback onData) {
   outDone_ = xSemaphoreCreateBinary();
   requestDone_ = xSemaphoreCreateBinary();
   requestLock_ = xSemaphoreCreateMutex();
+  writeLock_ = xSemaphoreCreateMutex();
 
   usb_host_config_t host = {};
   host.intr_flags = ESP_INTR_FLAG_LEVEL1;
@@ -273,7 +274,13 @@ bool UsbCdcHost::control(uint8_t requestType, uint8_t request, uint16_t value, u
 }
 
 bool UsbCdcHost::write(const uint8_t *data, size_t length) {
-  if (!connected_ || outBusy_ || length == 0 || length > OUT_SIZE) {
+  if (length == 0 || length > OUT_SIZE) {
+    return false;
+  }
+  // The device is checked and the transfer submitted under the lock that closeDevice() takes: it cannot be closed in between
+  xSemaphoreTake(writeLock_, portMAX_DELAY);
+  if (!connected_ || !device_ || gone_ || outBusy_) {
+    xSemaphoreGive(writeLock_);
     return false;
   }
   xSemaphoreTake(outDone_, 0);   // forget an end that came too late for the previous write
@@ -287,14 +294,26 @@ bool UsbCdcHost::write(const uint8_t *data, size_t length) {
   outBusy_ = true;
   if (usb_host_transfer_submit(out_) != ESP_OK) {
     outBusy_ = false;
+    xSemaphoreGive(writeLock_);
     return false;
   }
+  xSemaphoreGive(writeLock_);   // (outBusy_ keeps closeDevice() away until the transfer comes back)
   return xSemaphoreTake(outDone_, pdMS_TO_TICKS(1000)) == pdTRUE && out_->status == USB_TRANSFER_STATUS_COMPLETED;
 }
 
 void UsbCdcHost::closeDevice() {
   // The transfers in flight must come back before the interface can be released: try again on the next pass otherwise
+  // The two locks: no write() or control() is between its check of the device and its submit
+  if (xSemaphoreTake(writeLock_, 0) != pdTRUE) {
+    return;
+  }
+  if (xSemaphoreTake(requestLock_, 0) != pdTRUE) {
+    xSemaphoreGive(writeLock_);
+    return;
+  }
   if (controlBusy_ || inBusy_ || outBusy_ || requestBusy_) {
+    xSemaphoreGive(requestLock_);
+    xSemaphoreGive(writeLock_);
     return;
   }
   usb_host_interface_release(client_, device_, claimed_);
@@ -303,4 +322,6 @@ void UsbCdcHost::closeDevice() {
   usb_host_device_close(client_, device_);
   device_ = nullptr;
   gone_ = false;
+  xSemaphoreGive(requestLock_);
+  xSemaphoreGive(writeLock_);
 }

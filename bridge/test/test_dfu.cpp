@@ -41,6 +41,10 @@ class FakeDevice : public DfuTransport {
     bool ended = false;
     uint32_t slept = 0;
     int manifestSteps = 2;
+    bool resetsAtEnd = false;   // no status after the last block, and it leaves the bus: the image was kept
+    bool silentAtEnd = false;   // no status after the last block, and it stays: nothing says the image was kept
+    bool onBus = true;
+    bool present() override { return onBus; }
 
     bool out(uint8_t request, uint16_t value, const uint8_t *data, uint16_t length) override {
       if (request == 1) {   // DNLOAD
@@ -61,6 +65,7 @@ class FakeDevice : public DfuTransport {
 
     bool in(uint8_t request, uint16_t, uint8_t *data, uint16_t length) override {
       if (request != 3 || length != 6) return false;
+      if (ended && (resetsAtEnd || silentAtEnd)) { if (resetsAtEnd) onBus = false; return false; }
       if (state == 3 || state == 4) {
         if (busyLeft > 0) { busyLeft--; state = 4; } else { state = 5; }
       } else if (state == 6 || state == 7) {
@@ -98,6 +103,14 @@ int main() {
   CHECK(device.ended && device.state == 2 && lastDone == image.size());
   CHECK(device.slept > 0);   // the poll timeouts were waited
   CHECK(dfuDetach(device, dfu) && device.detached);
+
+  // No status after the end: done only if the device left the bus (it resets with its image); still there and silent: an error
+  FakeDevice resetting;
+  resetting.resetsAtEnd = true;
+  CHECK(dfuDownload(resetting, dfu, image.data(), 1000, nullptr, nullptr) == nullptr);
+  FakeDevice silent;
+  silent.silentAtEnd = true;
+  CHECK(dfuDownload(silent, dfu, image.data(), 1000, nullptr, nullptr) != nullptr && silent.onBus);
 
   // A device left in error by an earlier attempt is cleared first
   FakeDevice dirty;

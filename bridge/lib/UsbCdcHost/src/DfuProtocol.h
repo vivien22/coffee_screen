@@ -24,6 +24,8 @@ class DfuTransport {
     virtual bool out(uint8_t request, uint16_t value, const uint8_t *data, uint16_t length) = 0;
     virtual bool in(uint8_t request, uint16_t value, uint8_t *data, uint16_t length) = 0;
     virtual void sleepMs(uint32_t ms) = 0;
+    // The device is still there (on the bus). A device that resets once its image is kept goes away after the last block.
+    virtual bool present() { return true; }
 };
 
 // done = bytes written so far

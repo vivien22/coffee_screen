@@ -48,13 +48,14 @@ static volatile bool collecting = false;
 
 static volatile uint32_t weightsSent = 0;
 static volatile uint32_t weightsFailed = 0;
-static volatile bool tareAsked = false;   // the R4 printed TARE: the weight task tares the scale
+static volatile bool tareAsked = false;   // the R4 printed TARE (or POST /tare): the scale task tares the scale
 
 // The R4 update: the image received, and where the update is
 static const size_t IMAGE_SIZE = 256 * 1024;
 static uint8_t *image = nullptr;
 static size_t imageLength = 0;
 static bool imageTooBig = false;
+static bool imageComplete = false;   // the upload of the image ended (UPLOAD_FILE_END): only such an image is written
 static volatile bool updating = false;
 static char updateText[160] = "none since the start";
 static volatile int updatePercent = -1;   // the writing, -1 outside it
@@ -96,6 +97,14 @@ static bool writeToR4(const char *text) {
 static void scaleTask(void *) {
   for (;;) {
     dot.update();
+    // The tare is sent from this task only (never while update() connects, configures or deletes the client), and only connected:
+    // a tare asked while the scale was away is dropped (never a tare on connection)
+    if (tareAsked) {
+      tareAsked = false;
+      if (dot.isConnected()) {
+        dot.tare();   // the tared weights follow; the R4 waits for them before its pump starts
+      }
+    }
     vTaskDelay(pdMS_TO_TICKS(10));
   }
 }
@@ -104,10 +113,6 @@ static void scaleTask(void *) {
 // coffee_screen), so this task never waits for the web page.
 static void weightTask(void *) {
   for (;;) {
-    if (tareAsked) {
-      tareAsked = false;
-      dot.tare();   // the tared weights follow; the R4 waits for them before its pump starts
-    }
     TimemoreDot::Reading reading;
     if (dot.takeReading(reading) && r4.isConnected()) {
       char line[24];
@@ -140,6 +145,9 @@ class R4Dfu : public DfuTransport {
     }
     void sleepMs(uint32_t ms) override {
       vTaskDelay(pdMS_TO_TICKS(ms ? ms : 1));
+    }
+    bool present() override {
+      return r4.isInBootloader();   // false once the bootloader left the bus (it resets after the image is kept)
     }
 };
 
@@ -350,6 +358,12 @@ static void handleUpdateUpload() {
   if (upload.status == UPLOAD_FILE_START) {
     imageLength = 0;
     imageTooBig = false;
+    imageComplete = false;
+  } else if (upload.status == UPLOAD_FILE_END) {
+    imageComplete = true;
+  } else if (upload.status == UPLOAD_FILE_ABORTED) {
+    imageLength = 0;
+    imageComplete = false;
   } else if (upload.status == UPLOAD_FILE_WRITE) {
     if (imageLength + upload.currentSize > IMAGE_SIZE) {
       imageTooBig = true;
@@ -373,7 +387,11 @@ static void handleUpdate() {
     web.send(503, "text/plain", "No PSRAM on this board: no room for the firmware.\n");
     return;
   }
-  const char *wrong = imageTooBig ? "too big for the Nano R4" : checkR4Image(image, imageLength);
+  // Only an image whose upload ended in this request: never what an earlier, cut or refused upload left
+  const char *wrong = !imageComplete ? "no complete firmware file in the request"
+                      : imageTooBig  ? "too big for the Nano R4"
+                                     : checkR4Image(image, imageLength);
+  imageComplete = false;
   if (wrong) {
     char text[128];
     snprintf(text, sizeof(text), "Refused, nothing was written: %s.\n", wrong);
@@ -393,7 +411,10 @@ static void handleUpdate() {
 }
 
 static void handleTare() {
-  const bool done = dot.tare();
+  const bool done = dot.isConnected();
+  if (done) {
+    tareAsked = true;   // sent by the scale task
+  }
   web.sendHeader("Location", "/status");
   web.send(done ? 303 : 503, "text/plain", done ? "" : "The scale is not connected.\n");
 }
@@ -515,7 +536,9 @@ void loop() {
 #if ARDUINO_USB_CDC_ON_BOOT
   printState();
 #endif
-  ArduinoOTA.handle();
+  if (!updating) {
+    ArduinoOTA.handle();   // never an update of the bridge (and its restart) while it writes the R4
+  }
   web.handleClient();
   delay(2);
 }

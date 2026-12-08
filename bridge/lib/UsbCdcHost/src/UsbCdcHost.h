@@ -77,6 +77,7 @@ class UsbCdcHost {
     usb_transfer_t *request_ = nullptr;   // control(): its own transfer, one at a time
     SemaphoreHandle_t requestDone_ = nullptr;
     SemaphoreHandle_t requestLock_ = nullptr;
+    SemaphoreHandle_t writeLock_ = nullptr;   // write() and closeDevice(): the handle is never closed under a write being submitted
 
     volatile uint8_t newAddress_ = 0;     // a device to look at (0: none)
     volatile bool gone_ = false;
