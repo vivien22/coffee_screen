@@ -417,9 +417,10 @@ rest.
 | `offset` | the probe reads this much above the water at the grouphead, °C | 0 to 15 | 5 |
 | `loss` | water that does not end in the cup, ml | 0 to 200 | 50 |
 | `standby`, `steamtimeout` | standby, and end of the steaming mode, after this many minutes without action (0 = never) | 0 to 240, 0 to 60 | 30, 5 |
+| `screenoff` | the screen goes off this many minutes after the standby began (0 = never) | 0 to 240 | 10 |
 
-`prepump`, `pretimeout`, `offset`, `standby` and `steamtimeout` are only set this way: `TEMPERATURE_OFFSET`, `STANDBY_MINUTES`,
-`STEAM_TIMEOUT_MINUTES` of `Config.h` are their defaults (that of `pretimeout` is the duration of the pre-infusion in the profile). They are stored from address 8100 of the EEPROM, which
+`prepump`, `pretimeout`, `offset`, `standby`, `screenoff` and `steamtimeout` are only set this way: `TEMPERATURE_OFFSET`,
+`STANDBY_MINUTES`, `STANDBY_SCREEN_OFF_MINUTES`, `STEAM_TIMEOUT_MINUTES` of `Config.h` are their defaults (that of `pretimeout` is the duration of the pre-infusion in the profile). They are stored from address 8100 of the EEPROM, which
 `journal_clear` leaves alone. A low `prepump` may not move any water: the no-water safety then pauses the extraction (the drop blinks, the start button resumes it).
 
 The answer of the machine is `JOURNAL`, one line per extraction, the last one first, then `END`:
@@ -556,6 +557,9 @@ After `STANDBY_MINUTES` (30) without activity the heater is switched off and the
 [The screens](#-the-screens)) replaces the screen (with `WELCOME_MS` 0 there is no picture, and the screen does not change). Any
 action on the encoder wakes the machine up, the real screen comes back, and that first action is ignored. Nothing is saved: after a
 reboot the machine is awake.
+
+`STANDBY_SCREEN_OFF_MINUTES` (10) after the standby began, the **screen is switched off** (backlight off), for a machine left powered.
+It comes back with the same actions. 0 = the picture stays lit. Changed from the app or the web page: setting `screenoff`.
 
 ---
 
@@ -1167,6 +1171,7 @@ Every pin, limit, timing and tuning constant is in `src/Config.h`, with comments
 | `PID_KP` / `PID_KI` / `PID_KD` | 40 / 0.3 / 500 | PID gains, over a 1 s window |
 | `STEAM_FULL_POWER_BELOW` | 1.0 | Steaming mode: full power this many °C under the setpoint |
 | `STANDBY_MINUTES` | 30 | 0 = no standby |
+| `STANDBY_SCREEN_OFF_MINUTES` | 10 | The screen goes off this long after the standby began, 0 = never |
 | `PIN_STEAM_SWITCH` / `STEAM_SWITCH_DEBOUNCE_MS` | A6 / 30 | The steam switch (between the pin and GND) |
 | `STEAM_TIMEOUT_MINUTES` | 5 | The steaming mode is left by itself after this long without action (0 = never) |
 | `COOLDOWN_DONE_MARGIN` / `_FIRST_PULSE_MS` / `_PULSE_MS` / `_REST_MS` | 2.0 / 10000 / 5000 / 8000 | The cooldown of the boiler when the steaming mode is left: done at this many degrees over the brewing setpoint (probe), the pump pulses |

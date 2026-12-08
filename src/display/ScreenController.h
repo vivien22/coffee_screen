@@ -41,6 +41,8 @@ class ScreenController {
     // again in full. Both do nothing if there is no welcome picture (WELCOME_MS 0): the screen is then left as it is.
     void enterStandby();
     void leaveStandby();
+    // A long standby: the backlight goes off and stays off (nothing is drawn) until leaveStandby(). May be called again and again.
+    void standbyScreenOff();
 
     // Call on every loop pass: blinking of the FLUSH / WARM tag and of the drop, redraw of the dirty fields.
     void update(uint32_t now);
@@ -362,6 +364,7 @@ class ScreenController {
     void stepFades(uint32_t now);
 
     BacklightFade backlight_;   // the fade of the backlight at a big change of the screen (see BacklightFade.h)
+    bool screenOff_ = false;    // standbyScreenOff(): the backlight stays off
 
     // When the welcome picture was shown (millis). The last member, and only with a picture: a member in the middle
     // of the class moves the ones after it, and the far ones of an object cost more code on the AVR.

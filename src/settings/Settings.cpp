@@ -26,8 +26,8 @@ static const int ADDR_FLOW_LIMIT       = ADDR_STEAMING_TEMP + (int)sizeof(int16_
 static const int SETTINGS_SIZE         = ADDR_FLOW_LIMIT + (int)sizeof(int16_t);      // 22 bytes, all in the first 1 KB block of the data flash
 static_assert(SETTINGS_SIZE == 22, "the settings area is 0..21: the journal starts at 24 (settings/Journal.h)");
 
-// The settings of the phone: [signature][offset][standby][steaming timeout][pre-infusion pump][pre-infusion timeout][scale gain][flow gain][checksum]
-// (the areas of before had no flow gain, or no gain at all)
+// The settings of the phone: [signature][offset][standby][steaming timeout][pre-infusion pump][pre-infusion timeout][scale gain][flow gain][screen off][checksum]
+// (the areas of before had no screen off, no flow gain, or no gain at all)
 static const uint8_t REMOTE_MAGIC = 0x5E;
 
 // The checksum of an area of `size` bytes (its last byte): of the bytes before it
@@ -117,6 +117,7 @@ static void loadRemote(Settings &settings) {
                                        PREINFUSION_TIMEOUT_MAX_SECONDS, profilePreinfusionTimeoutSeconds());
   settings.scaleStopGain = within(size >= 8 ? image[6] : -1, 0, STOP_GAIN_MAX_TENTHS, SCALE_STOP_GAIN_TENTHS);
   settings.flowStopGain = within(size >= 9 ? image[7] : -1, 0, STOP_GAIN_MAX_TENTHS, STOP_DELAY_GAIN_TENTHS);
+  settings.screenOffMinutes = within(size >= 10 ? image[8] : -1, 0, STANDBY_MINUTES_MAX, STANDBY_SCREEN_OFF_MINUTES);
 }
 
 // Reads the settings. A blank or unknown EEPROM gives the defaults (and writes them); a stored value out of its
@@ -242,7 +243,7 @@ void SettingsStore::saveRemote(const Settings &settings) const {
   uint8_t image[SETTINGS_REMOTE_SIZE] = {
     REMOTE_MAGIC, (uint8_t)settings.tempOffset, (uint8_t)settings.standbyMinutes, (uint8_t)settings.steamTimeoutMinutes,
     (uint8_t)settings.preinfusionPump, (uint8_t)settings.preinfusionTimeout, (uint8_t)settings.scaleStopGain,
-    (uint8_t)settings.flowStopGain, 0
+    (uint8_t)settings.flowStopGain, (uint8_t)settings.screenOffMinutes, 0
   };
   image[SETTINGS_REMOTE_SIZE - 1] = remoteChecksum(image, SETTINGS_REMOTE_SIZE);
   flashWrite(SETTINGS_REMOTE_ADDRESS, image, SETTINGS_REMOTE_SIZE);

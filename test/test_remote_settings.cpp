@@ -29,6 +29,7 @@ int main() {
   CHECK(has("SET pretimeout 30 5 120 30 0"));
   CHECK(has("SET flowgain 0.3 0.0 1.0 0.3 0.0"));
   CHECK(has("SET scalegain 0.5 0.0 1.0 0.5 0.0"));
+  CHECK(has("SET screenoff 10 0 240 10 0") && s.screenOffMinutes == STANDBY_SCREEN_OFF_MINUTES);
   CHECK(s.preinfusionTimeout == profilePreinfusionTimeoutSeconds());
 
   // the stop delays learned by the machine: in the list after the settings (two decimals), and changeable like them
@@ -99,13 +100,27 @@ int main() {
   CHECK(setRemoteSetting(s, "flowgain", "0.4") == REMOTE_OK && s.flowStopGain == 4);
   CHECK(setRemoteSetting(s, "flowgain", "1.1") == REMOTE_OUT_OF_RANGE && s.flowStopGain == 4);
 
+  CHECK(setRemoteSetting(s, "screenoff", "25") == REMOTE_OK && s.screenOffMinutes == 25);
+  CHECK(setRemoteSetting(s, "screenoff", "241") == REMOTE_OUT_OF_RANGE && s.screenOffMinutes == 25);
+
   // stored and read back; the four of the phone have their own write, after the journal and the curves
   store.save(s);
   store.saveRemote(s);
   const Settings back = store.load();
   CHECK(back.temperature == 95 && back.tempOffset == 7 && back.preinfusionPump == 60);
   CHECK(back.standbyMinutes == 0 && back.steamTimeoutMinutes == 12 && back.preinfusionTimeout == 45 && back.scaleStopGain == 7);
-  CHECK(back.flowStopGain == 4);
+  CHECK(back.flowStopGain == 4 && back.screenOffMinutes == 25);
+  // the area of before the screen off (9 bytes): its values are kept, the screen off is the default
+  {
+    uint8_t old[10] = {0x5E, 7, 0, 12, 60, 45, 7, 4, 0, 0xFF};
+    uint8_t sum = 0;
+    for (int i = 0; i < 8; i++) sum = (uint8_t)(sum + old[i]);
+    old[8] = (uint8_t)~sum;
+    memcpy(EEPROM.mem + SETTINGS_REMOTE_ADDRESS, old, 10);
+    const Settings o = store.load();
+    CHECK(o.tempOffset == 7 && o.scaleStopGain == 7 && o.flowStopGain == 4 && o.screenOffMinutes == STANDBY_SCREEN_OFF_MINUTES);
+    store.saveRemote(back);
+  }
   CHECK(SETTINGS_REMOTE_ADDRESS >= 8085 && SETTINGS_REMOTE_ADDRESS + SETTINGS_REMOTE_SIZE <= 8110);   // the boot log is at 8110
   const unsigned long ops = EEPROM.blockOps;
   store.saveRemote(back);

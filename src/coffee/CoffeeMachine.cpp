@@ -174,7 +174,11 @@ void CoffeeMachine::update() {
     wakeUp();
   } else if (!standby_ && standbyAfter > 0 && (uint32_t)(now - lastActivityAt_) >= standbyAfter) {
     standby_ = true;
+    standbySince_ = now;
     screen_.enterStandby();   // the welcome picture replaces the screen
+  } else if (standby_ && screen_.settings().screenOffMinutes > 0 &&
+             (uint32_t)(now - standbySince_) >= (uint32_t)screen_.settings().screenOffMinutes * 60000UL) {
+    screen_.standbyScreenOff();
   }
 
   const bool heating = !standby_ && temperature_.isValid();   // standby: the heater is off (same as a probe error)

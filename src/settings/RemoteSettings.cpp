@@ -49,6 +49,7 @@ static const RemoteItem ITEMS[] = {
   {"steamtemp",    &Settings::steamingTemperature, 1,  VALUE_MIN,         TEMPERATURE_MAX,              0, SCOPE_MACHINE},
   {"offset",       &Settings::tempOffset,          1,  0,                 TEMPERATURE_OFFSET_MAX,       0, SCOPE_MACHINE},
   {"standby",      &Settings::standbyMinutes,      1,  0,                 STANDBY_MINUTES_MAX,          0, SCOPE_MACHINE},
+  {"screenoff",    &Settings::screenOffMinutes,    1,  0,                 STANDBY_MINUTES_MAX,          0, SCOPE_MACHINE},
   {"steamtimeout", &Settings::steamTimeoutMinutes, 1,  0,                 STEAM_TIMEOUT_MINUTES_MAX,    0, SCOPE_MACHINE},
   {"flowgain",     &Settings::flowStopGain,        10, 0,                 STOP_GAIN_MAX_TENTHS,         0, SCOPE_MACHINE},
   {"scalegain",    &Settings::scaleStopGain,       10, 0,                 STOP_GAIN_MAX_TENTHS,         0, SCOPE_MACHINE},
@@ -159,6 +160,7 @@ static int16_t defaultOf(const Settings &settings, const RemoteItem &item) {
   if (item.field == &Settings::tempOffset) return TEMPERATURE_OFFSET;
   if (item.field == &Settings::standbyMinutes) return STANDBY_MINUTES;
   if (item.field == &Settings::steamTimeoutMinutes) return STEAM_TIMEOUT_MINUTES;
+  if (item.field == &Settings::screenOffMinutes) return STANDBY_SCREEN_OFF_MINUTES;
   if (item.field == &Settings::flowStopGain) return STOP_DELAY_GAIN_TENTHS;
   if (item.field == &Settings::scaleStopGain) return SCALE_STOP_GAIN_TENTHS;
   return 0;   // prepump: the level of the profile

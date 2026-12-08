@@ -123,6 +123,9 @@ CJMCU-111 encoder, MAX31865 + PT100, PID heater, pump and 3-way valve relays, tw
   why and where it restarted. `tools/journal_viewer.html` (double-click `tools/read_journal.bat`: Chrome or Edge, Web Serial, sends `j`, closes the
   port, draws; `#test` = self test, `#demo` = example) or `tools/journal_view.py --port COM12` ask and draw. The old sketch `tools/journal_dump.cpp` is gone. Tests: `test_journal`, `test_serial_console` (the stub `Serial` of
   `test/stubs/Arduino.h` keeps `out` and gives `in`) and `journal()` of `test_machine`.
+- Standby screen off (asked by the user 2026-12-08): `STANDBY_SCREEN_OFF_MINUTES` 10 after the standby began the backlight goes off
+  (`ScreenController::standbyScreenOff()`), until the wake-up. A setting of the phone since the same day: `screenoff`, the 8th value
+  of the remote area (10 bytes, 8100..8109: it is FULL, the boot log is at 8110).
 - ESP32 bridge (repo esp32_bridge, 2026-12-08): the ESP32-S3 as USB host of the R4: scale, journal page over Wi-Fi, R4 flash
   (`POST /update`). It keeps a COPY of `tools/journal_viewer.html` (`web/`): copy it there after any change. The app uses it
   (`BridgeLink`) when the board is not on its USB.

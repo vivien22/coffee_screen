@@ -37,6 +37,7 @@ struct Settings {
   int16_t preinfusionTimeout;    // s, the timeout of the pre-infusion, in volume as in "Auto" (default: the profile's)
   int16_t scaleStopGain;         // tenths, how fast the stop delay of the scale is learned (SCALE_STOP_GAIN_TENTHS)
   int16_t flowStopGain;          // tenths, the same for the delay of the flow sensors (STOP_DELAY_GAIN_TENTHS)
+  int16_t screenOffMinutes;      // the screen goes off this long after the standby began, 0 = never
 
   int16_t timeSeconds;           // s, the duration of the "Time" profile (set on the machine, stored apart: TIME_SECONDS_ADDRESS)
 
@@ -76,11 +77,11 @@ struct Settings {
 ProfileValues profileDefaults(uint8_t slot);
 
 // Where the settings of the phone are in the EEPROM: after the journal and its curves, in what was free (tools/journal_clear.cpp
-// erases up to here only). A signature, the seven values and a checksum: without both (never written: the content of such an area is
-// not known) the seven values are the defaults. The shorter areas of before the gains (7 bytes: five values; 8 bytes: with the gain
-// of the scale) are still read: their values are kept, the missing gains take their defaults.
+// erases up to here only). A signature, the eight values and a checksum: without both (never written: the content of such an area is
+// not known) the eight values are the defaults. The shorter areas of before (7 bytes: five values; 8 bytes: with the gain of the
+// scale; 9 bytes: with both gains) are still read: their values are kept, the missing ones take their defaults.
 static const int SETTINGS_REMOTE_ADDRESS = 8100;
-static const int SETTINGS_REMOTE_SIZE = 9;
+static const int SETTINGS_REMOTE_SIZE = 10;     // the whole area up to the log of the restarts (8110)
 static const int SETTINGS_REMOTE_OLD_SIZE = 7;   // the shortest area still read
 
 // The stop delay learned on the scale (float, seconds; coffee/ScaleVolume.h): after the settings of the phone, out of what
@@ -112,7 +113,7 @@ class SettingsStore {
 
     // The delay (seconds of flow) by which the pump stops before the target, learned by the machine (STOP_DELAY_* in
     // Config.h). Not a setting of the user: it has its own place, after the loss. A blank EEPROM gives the default.
-    // The settings of the phone (the last seven of Settings; load() reads them too). One block operation when they changed.
+    // The settings of the phone (the last eight of Settings; load() reads them too). One block operation when they changed.
     void saveRemote(const Settings &settings) const;
 
     float loadStopDelay() const;

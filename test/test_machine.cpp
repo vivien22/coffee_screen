@@ -372,6 +372,13 @@ static void standby(){
   calls.clear(); m.handleStartButton(); t+=100; m.update(); CHECK(!m.standby_ && m.extraction_.isActive());   // an extraction wakes it
   CHECK(count("clearscreen(0,0,0,0)")==1 && count("backlight(255,0,0,0)")==1);   // the real screen came back
   CoffeeMachine m2; m2.begin(); CHECK(!m2.standby_);               // nothing is remembered
+  // a long standby: STANDBY_SCREEN_OFF_MINUTES after it began the backlight goes off, once, and nothing is drawn until the wake-up
+  { CoffeeMachine s; s.begin(); for(int i=0;i<300 && !s.standby_;i++){ t+=STANDBY_MINUTES*1000UL/4; s.update(); } CHECK(s.standby_);
+    const unsigned long since=s.standbySince_; calls.clear();
+    t=since+STANDBY_SCREEN_OFF_MINUTES*60000UL-2000; s.update(); CHECK(count("backlight(0,0,0,0)")==0);
+    t=since+STANDBY_SCREEN_OFF_MINUTES*60000UL+100; s.update(); CHECK(count("backlight(0,0,0,0)")==1 && s.standby_);
+    calls.clear(); for(int i=0;i<100;i++){ t+=1000; s.update(); } CHECK(count("backlight(255,0,0,0)")==0 && count("backlight(0,0,0,0)")==0 && count("standbypic(0,0,0,0)")==0);
+    calls.clear(); s.lastActivityAt_=t; s.wakeUp(); t+=100; s.update(); CHECK(!s.standby_ && count("icons(0,0,0,0)")==1 && count("backlight(255,0,0,0)")==1); }
   printf("standby: ok\n");
 }
 // Start-up: the backlight is switched on once everything is drawn (the icons, the letter of the mode and the three
@@ -1497,4 +1504,14 @@ static void tare(){
   printf("tare: ok\n");
 }
 
-int main(){ selectButton(); SPI.hook=answer; probeAt(93.0); scenario(); water(); autoSave(); noWater(); temperatureError(); startup(); manualMode(); calibration(); directCalibration(); startButton(); journal(); coldBoiler(); remoteSettings(); bootLog(); steaming(); steamTimeout(); steamSwitch(); flashOutsideExtraction(); stopDelay(); weighed(); weighedArc(); standby(); overpressure(); profiles(); ownValuesAndCycle(); manualAndTime(); pressureCalibration(); settingsNavigation(); holdArc(); tare(); printf(fails?"%d FAIL\n":"ALL OK\n",fails); return fails!=0; }
+// Run last: it moves the clock by hours after a console line
+static void screenOffNever(){
+  // "screenoff" 0: the picture stays lit
+  { CoffeeMachine z; z.begin(); Serial.in="s screenoff 0\n"; for(int i=0;i<30;i++){ t+=10; z.update(); } CHECK(z.screen_.settings().screenOffMinutes==0);
+    for(int i=0;i<300 && !z.standby_;i++){ t+=STANDBY_MINUTES*1000UL/4; z.update(); } CHECK(z.standby_);
+    calls.clear(); for(int i=0;i<200;i++){ t+=60000; z.update(); } CHECK(z.standby_ && count("backlight(0,0,0,0)")==0);
+    Serial.in="s screenoff 10\n"; for(int i=0;i<30;i++){ t+=10; z.update(); } Serial.in.clear(); Serial.out.clear(); }
+  printf("screen off never: ok\n");
+}
+
+int main(){ selectButton(); SPI.hook=answer; probeAt(93.0); scenario(); water(); autoSave(); noWater(); temperatureError(); startup(); manualMode(); calibration(); directCalibration(); startButton(); journal(); coldBoiler(); remoteSettings(); bootLog(); steaming(); steamTimeout(); steamSwitch(); flashOutsideExtraction(); stopDelay(); weighed(); weighedArc(); standby(); overpressure(); profiles(); ownValuesAndCycle(); manualAndTime(); pressureCalibration(); settingsNavigation(); holdArc(); tare(); screenOffNever(); printf(fails?"%d FAIL\n":"ALL OK\n",fails); return fails!=0; }

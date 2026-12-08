@@ -112,10 +112,29 @@ void ScreenController::enterStandby() {
 // The end of the standby: the picture goes dark, then the icons, the drop (as it is: the no-water error
 // may be blinking) and every field are drawn again in the dark, and the screen is lit: it comes back complete, as at start-up.
 void ScreenController::leaveStandby() {
+  const bool wasOff = screenOff_;
+  screenOff_ = false;
 #if WELCOME_MS > 0
+  (void)wasOff;
   standbyShown_ = false;
   changeScreen();
+#else
+  if (wasOff) {
+    changeScreen();
+  }
 #endif
+}
+
+void ScreenController::standbyScreenOff() {
+  if (screenOff_) {
+    return;
+  }
+  screenOff_ = true;
+  if (BACKLIGHT_FADE_OUT_MS + BACKLIGHT_FADE_IN_MS == 0) {
+    backlight_.set(0);
+  } else {
+    backlight_.fadeOut();
+  }
 }
 
 uint8_t ScreenController::profileNumber() const {
@@ -199,7 +218,7 @@ void ScreenController::showBrewing() {
 // Nothing is drawn when nothing changed, which keeps the loop fast.
 void ScreenController::update(uint32_t now) {
   lastNow_ = now;
-  if (backlight_.step(now)) {
+  if (backlight_.step(now) && !screenOff_) {   // (switched off: it stays in the dark, at the end of its fade out)
     drawNewScreen();       // the backlight is off: the new screen, in the dark
     backlight_.fadeIn();
   }

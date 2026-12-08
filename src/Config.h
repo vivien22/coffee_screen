@@ -192,6 +192,10 @@
 // the machine up (that first action is ignored) and the screen comes back. Nothing is saved:
 // after a reboot the machine is awake. 0 = no standby.
 #define STANDBY_MINUTES      30
+// This long after the standby began, the screen is switched off (backlight off, the picture stays drawn under it); any action wakes
+// the machine as above. Asked by the user 2026-12-08, the machine staying powered. 0 = the picture stays lit. The default of the
+// setting "screenoff" of the phone (0 to STANDBY_MINUTES_MAX).
+#define STANDBY_SCREEN_OFF_MINUTES  10
 
 // ---------- Temperature sensor (MAX31865 + PT100) ----------
 #define RREF                       428.0

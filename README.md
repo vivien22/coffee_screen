@@ -46,7 +46,7 @@ Built and used every day on an **Ascaso Steel Uno Pro**: it controls the boiler 
 - **Steaming mode**: a two position switch selects a dedicated mode: the machine only regulates the boiler at the steaming
   temperature (135 °C by default), no extraction, the temperature alone on the screen. Opening the switch goes back, through a cooldown of the boiler.
 - **Two saved setpoints**: brewing and steaming temperatures are kept apart.
-- **Standby** after 30 minutes without activity: heater off, a picture on the screen, any action wakes it up.
+- **Standby** after 30 minutes without activity: heater off, a picture on the screen, switched off 10 minutes later, any action wakes it up.
 
 ### Screen and controls
 - **A round 240 x 240 colour screen** (GC9A01) that only redraws what changed: no flicker, even while a value is edited.
