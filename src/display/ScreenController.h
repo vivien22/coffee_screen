@@ -99,7 +99,7 @@ class ScreenController {
 
     // The profile screen (asked by the user 2026-12-06, variant B of the previews): a turn of the encoder at rest fades the whole screen
     // out with the backlight (PROFILE_FADE_OUT_MS), draws "PROFILE", the short name of the profile and its dots in the dark, and fades the
-    // backlight in (PROFILE_FADE_IN_MS). That first turn shows the profile in use; the next ones change it and only fade the name (FADE_OUT_MS / FADE_IN_MS, no dark screen). PROFILE_NAME_SHOW_MS
+    // backlight in (PROFILE_FADE_IN_MS). That first turn shows the profile in use; the next ones change it: only the dots and the numbers scroll, the name stays and gives way to the new one PROFILE_NAME_DELAY_MS after the last turn. PROFILE_NAME_SHOW_MS
     // after the last turn the usual screen comes back the same way. Returns true (the caller saves the settings) when the profile
     // changed.
     bool selectProfile(int16_t delta);
@@ -233,17 +233,15 @@ class ScreenController {
     bool steamScreen() const { return steaming_ || cooldown_; }
     void showBrewing();
     bool profileScreen_ = false;          // see selectProfile()
-    uint8_t profileIndexShown_ = 0;       // the name on the profile screen (the one going out during the fade of the name)
+    uint8_t profileIndexShown_ = 0;       // the profile the dots of the profile screen show
+    uint8_t profileNameIndex_ = 0;        // the profile whose name is on that screen
     uint32_t profileNameUntil_ = 0;
-    uint32_t profileTurnedAt_ = 0;        // the last turn: a quick one after it skips the fade
-    bool profileSnap_ = false;            // the name is to be replaced at once (quick turn)
+    uint32_t profileTurnedAt_ = 0;        // the last turn: the name follows PROFILE_NAME_DELAY_MS after it
+    bool profileMoved_ = false;           // a turn: the dots and the number are to be moved
+    bool profileNamePending_ = false;     // the name stays while the profiles scroll, the new one is awaited
     uint8_t profileNumber() const;        // the number of the profile of the settings: its slot + 1
-    // The fade of the name at a turn: the old one goes dark from the level it has, the new one is drawn (and the dots) and comes up
+    // The fade from the old name to the new one once the scrolling has stopped
     bool profileFading_ = false;
-    bool profileFadeStarted_ = false;
-    bool profileSwapped_ = false;         // the new name is drawn (the fade in)
-    uint8_t profileLevel_ = 255;          // the brightness of the name on the screen
-    uint8_t profileFadeFrom_ = 255;       // the level the fade out started from
     uint32_t profileFadeStart_ = 0;
     uint32_t profileFrameAt_ = 0;
     void drawProfileScreen();             // over a cleared screen
@@ -260,7 +258,7 @@ class ScreenController {
     int16_t numberTo_ = 120;
     uint32_t profileRollStart_ = 0;
     uint32_t profileRollFrameAt_ = 0;
-    void stepProfileFade(uint32_t now);
+    void stepProfileName(uint32_t now);
     bool steamSetpointShown_ = false;     // steaming: the setpoint is shown (just set), not the measured temperature
     uint32_t steamSetpointUntil_ = 0;
     double liveTemperature_ = 0.0;

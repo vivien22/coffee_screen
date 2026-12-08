@@ -403,22 +403,30 @@ int main() {
     sc.moveSelection(-1); CHECK(sc.activeParameter() == PARAMETER_TEMPERATURE); run(sc, TOTAL + 200);
   }
 
-  // The profile screen: a turn on its own fades the name; turns that follow each other show every name at once
+  // The profile screen: while the profiles scroll the name stays, it gives way to the new one once the encoder rests
   {
     ScreenController sc;
     ready(sc);
+    const Zone name = {PROFILE_NAME_ZONE_X, PROFILE_NAME_ZONE_Y, PROFILE_NAME_ZONE_WIDTH, PROFILE_NAME_ZONE_HEIGHT};
     sc.selectProfile(1); run(sc, 1000);                    // opens
-    sc.selectProfile(1); run(sc, 20);
+    const Picture first = snapshot();
+    for (int i = 0; i < 3; i++) {                          // notches that follow each other: the name does not move
+      sc.selectProfile(1); run(sc, PROFILE_NAME_DELAY_MS - 100);
+      CHECK(sameIn(snapshot(), first, name) && sc.animating());
+    }
+    run(sc, 150);
     const Picture fading = snapshot();
     run(sc, TOTAL + 100);
-    const Picture second = snapshot();
-    CHECK(!(fading == second));                            // faded
-    sc.selectProfile(1); run(sc, 100); sc.selectProfile(1); run(sc, 20);   // a quick turn
-    const Picture quick = snapshot();
-    run(sc, TOTAL + 100);
-    const Zone name = {PROFILE_NAME_ZONE_X, PROFILE_NAME_ZONE_Y, PROFILE_NAME_ZONE_WIDTH, PROFILE_NAME_ZONE_HEIGHT};
+    const Picture settled = snapshot();
+    CHECK(!sameIn(fading, first, name) && !sameIn(fading, settled, name) && !sameIn(settled, first, name));
     CHECK(!sc.animating());
-    CHECK(sameIn(quick, snapshot(), name) && !sameIn(quick, second, name));   // the name at full brightness at once
+    // a turn during the fade: the name on the screen is back at full brightness
+    sc.selectProfile(1); run(sc, PROFILE_NAME_DELAY_MS + 45);   // in the fade out
+    CHECK(!sameIn(snapshot(), settled, name));
+    sc.selectProfile(-1); run(sc, 20);
+    CHECK(sameIn(snapshot(), settled, name));
+    run(sc, TOTAL + 600);
+    CHECK(sameIn(snapshot(), settled, name) && !sc.animating());
   }
 
   // The number under the dot rolls sideways: frames between the old place and the new one, then the picture of a settled screen

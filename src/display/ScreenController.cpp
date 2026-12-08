@@ -212,11 +212,11 @@ void ScreenController::update(uint32_t now) {
   }
 #endif
 
-  if (profileScreen_) {   // the profile screen: its name fades at a turn; long enough after the last one the usual screen comes back
+  if (profileScreen_) {   // the profile screen: its numbers scroll, then the name comes; long enough after the last one the usual screen comes back
     if ((int32_t)(now - profileNameUntil_) >= 0) {
       leaveProfileScreen();
     } else {
-      stepProfileFade(now);
+      stepProfileName(now);
       stepProfileRoll(now);
     }
     return;
@@ -547,7 +547,6 @@ bool ScreenController::selectProfile(int16_t delta) {
     return false;
   }
   const uint32_t turnedAt = millis();
-  const bool quick = (uint32_t)(turnedAt - profileTurnedAt_) < PROFILE_QUICK_TURN_MS;
   profileTurnedAt_ = turnedAt;
   profileNameUntil_ = turnedAt + PROFILE_NAME_SHOW_MS;
   if (!profileScreen_) {
@@ -555,7 +554,9 @@ bool ScreenController::selectProfile(int16_t delta) {
     // dark, the profile screen is drawn in the dark (drawNewScreen) and lit
     profileScreen_ = true;
     profileFading_ = false;
-    profileSnap_ = false;
+    profileMoved_ = false;
+    profileNamePending_ = false;
+    profileNameIndex_ = (uint8_t)settings().profile;
     changeScreen(true);
     return false;
   }
@@ -567,24 +568,10 @@ bool ScreenController::selectProfile(int16_t delta) {
   volumeShown_ = editor_.readyVolume();       // the targets of this profile, for the usual screen that comes back
   durationShown_ = editor_.readyDuration();
 
-  if (backlight_.phase() != BacklightFade::OUT && quick) {
-    // The notches follow each other: no fade, every name replaces the last one at once, at full brightness (a fade that restarts at
-    // each notch showed dim, jerky names)
-    profileFading_ = true;
-    profileSnap_ = true;
-  } else if (backlight_.phase() != BacklightFade::OUT && !profileFading_) {
-    // The next turns: the name fades out from its brightness, the new one fades in (stepProfileFade); a turn during the fade changes
-    // only the name that comes (or, in its fade in, starts a fade out from where it is)
-    profileFading_ = true;
-    profileFadeStarted_ = false;
-    profileSwapped_ = false;
-    profileFadeFrom_ = profileLevel_;
-  } else if (profileFading_ && profileSwapped_) {
-    profileFadeStarted_ = false;
-    profileSwapped_ = false;
-    profileFadeFrom_ = profileLevel_;
-  }
-  // (while it goes dark, the screen drawn in the dark will have the profile of the settings)
+  // Only the dots and the numbers scroll, the name stays; it follows after the last turn (stepProfileName). While the screen goes dark,
+  // the one drawn in the dark will have the dots of the profile of the settings.
+  profileNamePending_ = true;
+  profileMoved_ = backlight_.phase() != BacklightFade::OUT;
   return true;
 }
 
@@ -594,20 +581,21 @@ void ScreenController::leaveProfileScreen() {
   }
   profileScreen_ = false;
   profileFading_ = false;
-  profileSnap_ = false;
+  profileMoved_ = false;
+  profileNamePending_ = false;
   setTextBrightness(255);
   changeScreen(true);   // the usual screen, drawn in the dark (every field: what changed meanwhile too)
 }
 
-// The profile screen, over a cleared screen: "PROFILE", the name of the profile of the settings at full brightness, the dots
+// The profile screen, over a cleared screen: "PROFILE", the dots of the profile of the settings, and the name at full brightness (the
+// one of the profile before the turns, if its follower is still awaited: see stepProfileName)
 void ScreenController::drawProfileScreen() {
   profileIndexShown_ = (uint8_t)settings().profile;
   profileFading_ = false;
-  profileSnap_ = false;
-  profileLevel_ = 255;
+  profileMoved_ = false;
   setTextBrightness(255);
   drawProfileTitle();
-  drawProfileName(profileAt(profileIndexShown_).shortName, false);
+  drawProfileName(profileAt(profileNameIndex_).shortName, false);
   drawProfileDots(profileIndexShown_, (uint8_t)profileCount());
   profileRolling_ = false;
   numberShown_ = profileNumber();
@@ -656,66 +644,57 @@ void ScreenController::stepProfileRoll(uint32_t now) {
   }
 }
 
-// A frame of the fade of the name, at most every FADE_FRAME_MS: as a change of parameter (FADE_OUT_MS down to dark, then the new name
-// from FADE_IN_START_PERCENT up, ease-out, in FADE_IN_MS). The dots change with the name. The frames are drawn over the previous one.
-void ScreenController::stepProfileFade(uint32_t now) {
-  if (!profileFading_) {
-    return;
-  }
-  if (profileSnap_) {   // a quick turn: the new name as it is
-    profileSnap_ = false;
-    profileFading_ = false;
+// After a turn: the dots and the number move, the name stays. PROFILE_NAME_DELAY_MS after the last turn it gives way to the name of the
+// chosen profile as at a change of parameter: down to dark in FADE_OUT_MS, then the new one from FADE_IN_START_PERCENT up (ease-out) in
+// FADE_IN_MS, a frame every FADE_FRAME_MS at most. A turn during that fade brings the name on the screen back to full brightness.
+void ScreenController::stepProfileName(uint32_t now) {
+  if (profileMoved_) {
+    profileMoved_ = false;
     profileIndexShown_ = (uint8_t)settings().profile;
-    profileLevel_ = 255;
     showProfilePosition();
-    drawProfileName(profileAt(profileIndexShown_).shortName, true);
-    return;
+    if (profileFading_) {
+      profileFading_ = false;
+      drawProfileName(profileAt(profileNameIndex_).shortName, false);
+    }
   }
-  if (!profileFadeStarted_) {
-    profileFadeStarted_ = true;
+  if (profileNamePending_) {
+    if ((int32_t)(now - profileTurnedAt_) < (int32_t)PROFILE_NAME_DELAY_MS) {
+      return;
+    }
+    profileNamePending_ = false;
+    profileFading_ = true;   // (nothing to do if the turns came back to the name on the screen: it ends at once)
     profileFadeStart_ = now;
     profileFrameAt_ = now;
+    if (profileNameIndex_ == (uint8_t)settings().profile) {
+      profileFading_ = false;
+    }
   }
-  if ((int32_t)(now - profileFrameAt_) < 0) {
+  if (!profileFading_ || (int32_t)(now - profileFrameAt_) < 0) {
     return;
   }
   profileFrameAt_ = now + FADE_FRAME_MS;
+
   const uint32_t elapsed = now - profileFadeStart_;
-
-  if (!profileSwapped_ && elapsed < FADE_OUT_MS) {
-    const uint32_t span = FADE_OUT_MS > FADE_FRAME_MS ? FADE_OUT_MS - FADE_FRAME_MS : 1;
-    profileLevel_ = elapsed >= span ? 0 : (uint8_t)(profileFadeFrom_ - profileFadeFrom_ * elapsed / span);
-    setTextBrightness(profileLevel_);
-    drawProfileName(profileAt(profileIndexShown_).shortName, false);
-    setTextBrightness(255);
-    return;
-  }
-
-  const uint32_t start = 255 * FADE_IN_START_PERCENT / 100;
-  const uint32_t inElapsed = elapsed > FADE_OUT_MS ? elapsed - FADE_OUT_MS : 0;
-  if (!profileSwapped_) {
-    // dark: the new name (and the dots) replace the old ones
-    profileSwapped_ = true;
-    profileIndexShown_ = (uint8_t)settings().profile;
-    showProfilePosition();
-    profileLevel_ = (uint8_t)start;
-    setTextBrightness(FADE_IN_MS > 0 ? profileLevel_ : 255);
-    drawProfileName(profileAt(profileIndexShown_).shortName, true);
-    setTextBrightness(255);
-    if (FADE_IN_MS > 0) {
-      return;
+  const bool outgoing = profileNameIndex_ != (uint8_t)settings().profile;
+  uint8_t level = 255;
+  bool swap = false;
+  if (outgoing && elapsed < FADE_OUT_MS) {
+    level = (uint8_t)(255 - elapsed * 255 / FADE_OUT_MS);
+  } else {
+    swap = outgoing;   // dark: the new name replaces the old one
+    profileNameIndex_ = (uint8_t)settings().profile;
+    const uint32_t inElapsed = elapsed > FADE_OUT_MS ? elapsed - FADE_OUT_MS : 0;
+    if (inElapsed >= FADE_IN_MS) {
+      profileFading_ = false;
+    } else {
+      const uint32_t start = 255 * FADE_IN_START_PERCENT / 100;
+      const uint32_t remaining = 255 - inElapsed * 255 / FADE_IN_MS;
+      const uint32_t eased = 255 - remaining * remaining * remaining / (255 * 255);   // 0 to 255, fast first
+      level = (uint8_t)(start + eased * (255 - start) / 255);
     }
   }
-  if (inElapsed >= FADE_IN_MS) {
-    profileLevel_ = 255;
-    profileFading_ = false;
-  } else {
-    const uint32_t remaining = 255 - inElapsed * 255 / FADE_IN_MS;
-    const uint32_t eased = 255 - remaining * remaining * remaining / (255 * 255);   // 0 to 255, fast first
-    profileLevel_ = (uint8_t)(start + eased * (255 - start) / 255);
-  }
-  setTextBrightness(profileLevel_);
-  drawProfileName(profileAt(profileIndexShown_).shortName, false);
+  setTextBrightness(level);
+  drawProfileName(profileAt(profileNameIndex_).shortName, swap);
   setTextBrightness(255);
 }
 
@@ -1250,8 +1229,8 @@ bool ScreenController::animating() const {
   if (backlight_.phase() != BacklightFade::STEADY) {
     return true;   // the backlight fades at a big change of the screen
   }
-  if (profileFading_ || (profileScreen_ && profileRolling_)) {
-    return true;   // the name of the profile screen fades, its number rolls
+  if (profileFading_ || (profileScreen_ && (profileRolling_ || profileNamePending_))) {
+    return true;   // the name of the profile screen is awaited or fades in, its number rolls
   }
   if (blinkPhase_ == BLINK_FADE_OUT || blinkPhase_ == BLINK_FADE_IN) {
     return true;   // the blinking row of the settings mode fades

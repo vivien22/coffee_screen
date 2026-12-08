@@ -218,6 +218,9 @@ CJMCU-111 encoder, MAX31865 + PT100, PID heater, pump and 3-way valve relays, tw
   `drawRolledDigits()`, `PROFILE_ROLL_MS`); the ring of the settings mode blinks with the very cycle of the edited row
   (`SETTINGS_BLINK_*`, in step with it in the edit; it first breathed on its own at 1.6 s, replaced the same day) (`breatheRing()`), drawn at a
   brightness by `drawArcRing()` from a copy of its pixels (about 5 KB of RAM: 19.2 KB used of the 24000 B budget).
+- Profile screen scrolling (asked by the user 2026-12-08 as a TRY, REPLACES the name fade at a turn and the quick scrolling below): while
+  turning only the numbers and dots move, the name STAYS (asked: do not erase it) and gives way to the new one `PROFILE_NAME_DELAY_MS` (400, my choice) after the last turn
+  (`ScreenController::stepProfileName()`).
 - Number of the profile (asked by the user 2026-12-08): slot + 1, inside the drop of the main screen (`drawDrop(visible, number)`) and
   under the chosen dot of the profile screen. Quick scrolling (same day): notches within `PROFILE_QUICK_TURN_MS` replace the name at once
   (`profileSnap_`, no fade), every notch counts, `drawProfileName()` erases only around the new name, a dot is one SPI block.
