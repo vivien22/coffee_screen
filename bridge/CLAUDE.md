@@ -1,4 +1,4 @@
-# esp32_timemore_dot: rules for the assistant
+# esp32_bridge: rules for the assistant
 
 - **Everything is in English**: code, comments, messages, documentation, commit messages (the same as the user's other project, coffee_screen).
 - The library is `lib/TimemoreDot`. `TimemoreDotProtocol.*` has no Arduino in it and is tested on the PC (`./test/run.sh`); keep it

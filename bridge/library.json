@@ -5,7 +5,7 @@
   "keywords": "timemore, dot, scale, ble, bluetooth, nimble, esp32, coffee",
   "repository": {
     "type": "git",
-    "url": "https://github.com/vivien22/esp32_timemore_dot.git"
+    "url": "https://github.com/vivien22/esp32_bridge.git"
   },
   "authors": [
     {

@@ -1,4 +1,7 @@
-# esp32_timemore_dot
+# esp32_bridge
+
+The ESP32-S3 between the coffee machine (its Arduino Nano R4, `coffee_screen`) and the rest: the Timemore Dot scale and the Wi-Fi
+(see "Bridge to the coffee machine" below). It was `esp32_timemore_dot`, the scale library and its demo, which it still holds.
 
 A Bluetooth LE client for the **Timemore Dot** (TES017) coffee scale, for the ESP32 (Arduino framework, PlatformIO / VS Code).
 
@@ -84,7 +87,7 @@ In the `platformio.ini` of the other project:
 platform = espressif32@6.9.0
 framework = arduino
 lib_deps =
-    https://github.com/vivien22/esp32_timemore_dot.git
+    https://github.com/vivien22/esp32_bridge.git
     h2zero/NimBLE-Arduino@1.4.3
 ```
 
