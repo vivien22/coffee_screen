@@ -96,12 +96,14 @@ static bool writeToR4(const char *text) {
 // Runs the connection to the scale (update() blocks while it connects: not in the loop, which serves the web page)
 static void scaleTask(void *) {
   for (;;) {
+    const bool wasConnected = dot.isConnected();
     dot.update();
-    // The tare is sent from this task only (never while update() connects, configures or deletes the client), and only connected:
-    // a tare asked while the scale was away is dropped (never a tare on connection)
+    // The tare is sent from this task only (never while update() connects, configures or deletes the client), and only when the
+    // scale was connected before and after this update(): a tare asked while it was away or connecting is dropped (never a tare on
+    // connection)
     if (tareAsked) {
       tareAsked = false;
-      if (dot.isConnected()) {
+      if (wasConnected && dot.isConnected()) {
         dot.tare();   // the tared weights follow; the R4 waits for them before its pump starts
       }
     }
@@ -410,6 +412,7 @@ static void handleUpdate() {
   web.send(202, "text/plain", text);
 }
 
+// 303: the tare is ASKED (the scale task sends it); 503: the scale is not connected
 static void handleTare() {
   const bool done = dot.isConnected();
   if (done) {

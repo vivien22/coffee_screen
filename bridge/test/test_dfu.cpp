@@ -44,6 +44,7 @@ class FakeDevice : public DfuTransport {
     bool resetsAtEnd = false;   // no status after the last block, and it leaves the bus: the image was kept
     bool silentAtEnd = false;   // no status after the last block, and it stays: nothing says the image was kept
     bool onBus = true;
+    bool loseStatusOnce = false;   // the first status after the last block is lost, then the image is kept
     bool present() override { return onBus; }
 
     bool out(uint8_t request, uint16_t value, const uint8_t *data, uint16_t length) override {
@@ -66,6 +67,7 @@ class FakeDevice : public DfuTransport {
     bool in(uint8_t request, uint16_t, uint8_t *data, uint16_t length) override {
       if (request != 3 || length != 6) return false;
       if (ended && (resetsAtEnd || silentAtEnd)) { if (resetsAtEnd) onBus = false; return false; }
+      if (ended && loseStatusOnce) { loseStatusOnce = false; state = 8; return false; }   // then MANIFEST_WAIT_RESET
       if (state == 3 || state == 4) {
         if (busyLeft > 0) { busyLeft--; state = 4; } else { state = 5; }
       } else if (state == 6 || state == 7) {
@@ -111,6 +113,10 @@ int main() {
   FakeDevice silent;
   silent.silentAtEnd = true;
   CHECK(dfuDownload(silent, dfu, image.data(), 1000, nullptr, nullptr) != nullptr && silent.onBus);
+  // one status lost, the next one says the image is kept: done
+  FakeDevice lostOnce;
+  lostOnce.loseStatusOnce = true;
+  CHECK(dfuDownload(lostOnce, dfu, image.data(), 1000, nullptr, nullptr) == nullptr);
 
   // A device left in error by an earlier attempt is cleared first
   FakeDevice dirty;

@@ -151,10 +151,10 @@ const char *dfuDownload(DfuTransport &transport, const DfuInterface &dfu, const 
       if (!transport.present()) {
         return nullptr;
       }
-      if (getStatus(transport, status)) {
-        continue;   // a status lost once: the next one tells
+      if (!getStatus(transport, status)) {
+        return "no status from the bootloader after the download (the R4 waits in its bootloader: send the update again)";
       }
-      return "no status from the bootloader after the download (the R4 waits in its bootloader: send the update again)";
+      // a status lost once: this one is judged below like any other
     }
     if (status.status != 0 || status.state == STATE_ERROR) {
       return "the bootloader refused the image";

@@ -274,7 +274,7 @@ bool UsbCdcHost::control(uint8_t requestType, uint8_t request, uint16_t value, u
 }
 
 bool UsbCdcHost::write(const uint8_t *data, size_t length) {
-  if (length == 0 || length > OUT_SIZE) {
+  if (length == 0 || length > OUT_SIZE || writeLock_ == nullptr) {   // (no lock: begin() was never called)
     return false;
   }
   // The device is checked and the transfer submitted under the lock that closeDevice() takes: it cannot be closed in between
