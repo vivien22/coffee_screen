@@ -328,7 +328,7 @@ void ScreenController::breatheRing(uint32_t now) {
 void ScreenController::showWaterSent(float netMl, float waitSeconds, float waitTotalSeconds) {
   // The wait of the pre-infusion counts as water at ARC_WAIT_ML_PER_S: the arc does not stop while the pump is off
   if (waitTotalSeconds < 0.0f) {
-    waitTotalSeconds = settings().preinfusion > 0 ? settings().preinfusionWait : 0.0f;
+    waitTotalSeconds = settings().usedPreinfusion() > 0 ? settings().usedWait() : 0.0f;
   }
   const float waitMl = waitTotalSeconds * ARC_WAIT_ML_PER_S;
   const float needed = settings().volume + settings().loss + waitMl;
@@ -948,13 +948,13 @@ void ScreenController::render(uint32_t now) {
     // Otherwise it shows the volume (or the countdown of the pre-infusion volume).
     if (editor_.active() == PARAMETER_PREINFUSION) {
       volumeRoll_ = DigitRoll();   // a setting is drawn as it is: its number does not roll
-      drawPreinfusionSetting(settings().preinfusion, redrawTag);   // "Off", "Auto" or the volume
+      drawPreinfusionSetting(settings().usedPreinfusion(), redrawTag);   // "Off", "Auto" or the volume
     } else if (editor_.active() == PARAMETER_WARM) {
       volumeRoll_ = DigitRoll();
       drawVolume(settings().warm, TEXT_SIZE_LARGE, PHASE_TAG_WARM, redrawTag);
     } else if (editor_.active() == PARAMETER_FLOW_LIMIT) {
       volumeRoll_ = DigitRoll();
-      drawFlowLimit(settings().flowLimit, redrawTag);
+      drawFlowLimit(settings().usedFlowLimit(), redrawTag);
     } else if (editor_.active() == PARAMETER_CALIBRATION) {
       volumeRoll_ = DigitRoll();
       drawVolume(editor_.calibrationValue(), TEXT_SIZE_LARGE, PHASE_TAG_CALIBRATION, redrawTag);   // the weight of the cup
@@ -980,7 +980,7 @@ void ScreenController::render(uint32_t now) {
     // Otherwise it shows the duration of the extraction (or the countdown of the wait or of the flush).
     if (editor_.active() == PARAMETER_PREINFUSION_WAIT) {
       durationRoll_ = DigitRoll();
-      drawDuration(settings().preinfusionWait, TEXT_SIZE_LARGE, PHASE_TAG_PREINFUSION_WAIT, redrawTag);
+      drawDuration(settings().usedWait(), TEXT_SIZE_LARGE, PHASE_TAG_PREINFUSION_WAIT, redrawTag);
     } else if (editor_.active() == PARAMETER_FLUSH) {
       durationRoll_ = DigitRoll();
       drawDuration(settings().flush, TEXT_SIZE_LARGE, PHASE_TAG_FLUSH, redrawTag);
@@ -1116,11 +1116,11 @@ ScreenController::RowLook ScreenController::lookOf(Row row, ActiveParameter acti
     }
   } else if (row == ROW_VOLUME) {
     if (active == PARAMETER_PREINFUSION) {
-      look.kind = LOOK_PREINFUSION; look.size = TEXT_SIZE_LARGE; look.tag = PHASE_TAG_PREINFUSION; look.value = settings().preinfusion;
+      look.kind = LOOK_PREINFUSION; look.size = TEXT_SIZE_LARGE; look.tag = PHASE_TAG_PREINFUSION; look.value = settings().usedPreinfusion();
     } else if (active == PARAMETER_WARM) {
       look.kind = LOOK_WARM; look.size = TEXT_SIZE_LARGE; look.tag = PHASE_TAG_WARM; look.value = settings().warm;
     } else if (active == PARAMETER_FLOW_LIMIT) {
-      look.kind = LOOK_FLOW_LIMIT; look.size = TEXT_SIZE_LARGE; look.tag = PHASE_TAG_LIMIT; look.value = settings().flowLimit;
+      look.kind = LOOK_FLOW_LIMIT; look.size = TEXT_SIZE_LARGE; look.tag = PHASE_TAG_LIMIT; look.value = settings().usedFlowLimit();
     } else if (active == PARAMETER_CALIBRATION) {
       look.kind = LOOK_CALIBRATION; look.size = TEXT_SIZE_LARGE; look.tag = PHASE_TAG_CALIBRATION; look.value = editor_.calibrationValue();
     } else {
@@ -1128,7 +1128,7 @@ ScreenController::RowLook ScreenController::lookOf(Row row, ActiveParameter acti
     }
   } else {
     if (active == PARAMETER_PREINFUSION_WAIT) {
-      look.kind = LOOK_WAIT; look.size = TEXT_SIZE_LARGE; look.tag = PHASE_TAG_PREINFUSION_WAIT; look.value = settings().preinfusionWait;
+      look.kind = LOOK_WAIT; look.size = TEXT_SIZE_LARGE; look.tag = PHASE_TAG_PREINFUSION_WAIT; look.value = settings().usedWait();
     } else if (active == PARAMETER_FLUSH) {
       look.kind = LOOK_FLUSH; look.size = TEXT_SIZE_LARGE; look.tag = PHASE_TAG_FLUSH; look.value = settings().flush;
     } else {

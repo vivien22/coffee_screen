@@ -51,6 +51,7 @@ class ScreenController {
     const Settings &settings() const { return editor_.settings(); }   // working values (may not be saved)
 
     void selectNextParameter();
+    bool volumeAvailable() const { return editor_.volumeAvailable(); }
 
     // Navigation of the settings mode: turns `steps` notches (negative: back) from the selected parameter, wrapping around (see
     // ParameterEditor::moved()). The selection is known at once (activeParameter()); when the turns come fast only the parameter

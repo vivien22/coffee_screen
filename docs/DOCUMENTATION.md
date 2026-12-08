@@ -949,8 +949,12 @@ reaches it), output on **A7**.
   `FLOW_LIMIT_MIN_LEVEL` (42 %, see below). Its stop delay is its own (slot 4). The times and the 85 % are FIRST GUESSES (the jump to 85 % is not tried yet).
   Test `test_constant_flow`.
 - **"Bloom"** (2026-12-08, for light roasts): a gentle pre-infusion (pump at 50 % until 10 ml, 30 s at most), a soak of **30 s** with the
-  valve open, then the pump at 100 % up to the volume of the menu. Its values are fixed in `bloom.json`: the pre-infusion, wait, flow limit
-  and pump level of the menu and of the phone do not apply. Not tried with coffee yet.
+  valve open, then the pump at 100 % up to the volume of the menu. It has its **own** pre-infusion, wait and flow limit
+  (`"menu": "own"`), set on the machine like those of "Ascaso" but stored apart (EEPROM 8186..8188); those of `bloom.json` are their
+  defaults. `preml`, `prewait` and `flowlimit` of the phone set the shared values, not these. The pump level and timeout of the phone
+  apply as to "Ascaso". Not tried with coffee yet.
+- **Only what the profile uses is in the settings mode** (2026-12-08): pre-infusion, flow limit and wait only for "Ascaso", "Const Flow"
+  and "Bloom"; the wait only with a pre-infusion; no volume for "Manual".
 - **"Manual" and "Time"** (2026-12-07): no target volume; the pump runs at full power with the valve open while the volume (or the weight
   of the scale) and the time go on, until a push of the start button ("Manual" also stops with an error after `DURATION_MAX`, 120 s).
   "Time" also stops by itself at its duration, the arc around the screen following it. The duration (1 to 120 s, default 30) is shown at

@@ -181,7 +181,7 @@ static void autoSave(){
   // a start without change writes nothing
   m.handleStartButton(); CHECK(EEPROM.writes==w); m.extraction_.stop(EXTRACTION_FINISHED);
   // temperature: edited, applied and saved when the double push leaves it
-  nextParam(m); nextParam(m); nextParam(m); nextParam(m);   // volume -> pre -> warm -> limit -> wait
+  nextParam(m); nextParam(m); nextParam(m);                 // volume -> pre -> warm -> limit (no wait: the pre-infusion is Off)
   nextParam(m);                                                                     // -> flush
   nextParam(m); CHECK(m.screen_.activeParameter()==PARAMETER_TEMPERATURE); w=EEPROM.writes;
   m.screen_.adjustActiveParameter(-3); CHECK(savedTemperature()==DEFAULT_TEMPERATURE && EEPROM.writes==w);
@@ -1160,13 +1160,49 @@ static void profiles(){
     CHECK(st.loadProfileStopDelay(3)==profileDelay);
     // its line of the journal names the profile, its curve has the pressure (tenths of bar), up to the 9 bar of the test
     Journal jj; JournalEntry je; uint8_t cb[CURVE_BYTES]; uint16_t cn=0;
-    CHECK(jj.read(0,je) && je.profile==1 && je.pressure && je.wait==m.screen_.settings().preinfusionWait);
+    CHECK(jj.read(0,je) && je.profile==1 && je.pressure && je.wait==0 && je.preinfusion==0);
     { bool cp=false; CHECK(jj.readCurve(je.sequence,cb,cn,nullptr,&cp) && cp && cn>0); }
     uint8_t peak=0; for(int i=0;i<curvePressureCount(cn);i++) peak=cb[2*cn+i]>peak?cb[2*cn+i]:peak;
     CHECK(peak>=85 && peak<=92);
   }
   stubPressureCount=0;
   printf("profiles: ok\n");
+}
+// "Bloom" has its own pre-infusion, wait and flow limit (defaults: its JSON), and every profile only shows the parameters it uses
+static bool inCycle(CoffeeMachine &m, ActiveParameter wanted){
+  ActiveParameter p=PARAMETER_TEMPERATURE;
+  for(int i=0;i<PARAMETER_COUNT;i++){ p=m.screen_.editor_.moved(p,1); if(p==wanted) return true; }
+  return false;
+}
+static void ownValuesAndCycle(){
+  memset(EEPROM.mem,0xFF,sizeof(EEPROM.mem)); SettingsStore st; st.load(); SAVE(st,preinfusion,5); SAVE(st,preinfusionWait,2);
+  Settings s=st.load();
+  CHECK(s.ownPreinfusion==10 && s.ownWait==30 && s.ownFlowLimit==0);
+  s.profile=1;   // Bloom
+  CHECK(strcmp(profileAt(1).id,"bloom")==0 && s.usedPreinfusion()==10 && s.usedWait()==30);
+  st.save(s);
+  {
+    CoffeeMachine m; t=1000; m.begin();
+    CHECK(inCycle(m,PARAMETER_PREINFUSION) && inCycle(m,PARAMETER_PREINFUSION_WAIT) && inCycle(m,PARAMETER_FLOW_LIMIT));
+    m.screen_.editor_.select(PARAMETER_PREINFUSION_WAIT); m.screen_.editor_.adjust(-5,false);
+    CHECK(m.screen_.settings().ownWait==25 && m.screen_.settings().preinfusionWait==2);   // the shared one is untouched
+    m.screen_.editor_.select(PARAMETER_VOLUME); m.handleStartButton();
+    CHECK(m.extraction_.state()==EXTRACTION_PREINFUSION && m.extraction_.waitTotalSeconds()==25.0f && m.extraction_.pumpLevel()==50);
+    m.handleStartButton(); settle(m);
+    CHECK(st.load().ownWait==25);
+  }
+  {
+    CoffeeMachine m; t+=1000; m.begin();
+    m.screen_.editor_.settings_.ownPreinfusion=0;   // no pre-infusion: no wait to set
+    CHECK(inCycle(m,PARAMETER_PREINFUSION) && !inCycle(m,PARAMETER_PREINFUSION_WAIT));
+    m.screen_.editor_.settings_.profile=3;          // "Gagne": none of the three
+    CHECK(!inCycle(m,PARAMETER_PREINFUSION) && !inCycle(m,PARAMETER_PREINFUSION_WAIT) && !inCycle(m,PARAMETER_FLOW_LIMIT) && inCycle(m,PARAMETER_VOLUME));
+    m.screen_.editor_.settings_.profile=4;          // "Manual": no volume either, the settings mode starts elsewhere
+    CHECK(!inCycle(m,PARAMETER_VOLUME));
+    m.toggleSettingsMode(); step(m,50); CHECK(m.screen_.activeParameter()!=PARAMETER_VOLUME);
+    m.toggleSettingsMode(); step(m,50); CHECK(m.screen_.activeParameter()==PARAMETER_VOLUME);
+  }
+  printf("own values and cycle: ok\n");
 }
 // The "Manual" and "Time" profiles (2026-12-07): no target volume, run until a push; "Time" also ends on its duration, with the arc
 static void manualAndTime(){
@@ -1399,4 +1435,4 @@ static void holdArc(){
   m.handleStartButton(); encRun(m,3000);
   printf("hold arc: ok\n");
 }
-int main(){ selectButton(); SPI.hook=answer; probeAt(93.0); scenario(); water(); autoSave(); noWater(); temperatureError(); startup(); manualMode(); calibration(); directCalibration(); startButton(); journal(); coldBoiler(); remoteSettings(); bootLog(); steaming(); steamTimeout(); steamSwitch(); flashOutsideExtraction(); stopDelay(); weighed(); weighedArc(); standby(); overpressure(); profiles(); manualAndTime(); pressureCalibration(); settingsNavigation(); holdArc(); printf(fails?"%d FAIL\n":"ALL OK\n",fails); return fails!=0; }
+int main(){ selectButton(); SPI.hook=answer; probeAt(93.0); scenario(); water(); autoSave(); noWater(); temperatureError(); startup(); manualMode(); calibration(); directCalibration(); startButton(); journal(); coldBoiler(); remoteSettings(); bootLog(); steaming(); steamTimeout(); steamSwitch(); flashOutsideExtraction(); stopDelay(); weighed(); weighedArc(); standby(); overpressure(); profiles(); ownValuesAndCycle(); manualAndTime(); pressureCalibration(); settingsNavigation(); holdArc(); printf(fails?"%d FAIL\n":"ALL OK\n",fails); return fails!=0; }

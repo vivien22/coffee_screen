@@ -278,8 +278,8 @@ void CoffeeMachine::checkPressure(uint32_t now) {
     entry.weighed = 0;
     entry.phase = stopped;
     entry.target = screen_.settings().volume;
-    entry.preinfusion = screen_.settings().preinfusion;
-    entry.wait = screen_.settings().preinfusionWait;
+    entry.preinfusion = screen_.settings().usedPreinfusion();
+    entry.wait = screen_.settings().usedWait();
     entry.profile = 0;
     entry.pressure = 0;   // no curve worth keeping: the line says what stopped
     entry.duration = (uint8_t)extraction_.durationSeconds();
@@ -302,8 +302,8 @@ void CoffeeMachine::captureJournal() {
   entry.weighed = extraction_.startedWeighed();
   entry.phase = extraction_.endPhase();
   entry.target = settings.volume;
-  entry.preinfusion = settings.preinfusion;
-  entry.wait = settings.preinfusionWait;
+  entry.preinfusion = settings.usedPreinfusion();
+  entry.wait = settings.usedWait();
   entry.profile = profileAt(extractionProfile_).slot;
   entry.pressure = pressure_.present();
   entry.duration = (uint8_t)extraction_.durationSeconds();   // 120 s at most (DURATION_MAX)
@@ -694,6 +694,9 @@ void CoffeeMachine::toggleSettingsMode() {
     settingsMode_ = true;
     settingsEditing_ = false;   // the navigation: the volume is shown, not blinking
     screen_.selectVolume();
+    if (!screen_.volumeAvailable()) {
+      screen_.selectNextParameter();   // "Manual" has no volume to set: the first parameter it has
+    }
   }
 }
 
@@ -943,7 +946,7 @@ void CoffeeMachine::startExtraction(uint32_t pressTime) {
   saveSettingsNow();   // before the pump starts: it will not be written during the extraction
   calibrationOffered_ = false;   // the previous extraction can no longer be used to calibrate
   screen_.withdrawCalibration();
-  extraction_.setFlowLimit(settings.flowLimit / 10.0f);
+  extraction_.setFlowLimit(settings.usedFlowLimit() / 10.0f);
   extraction_.setPreinfusionPump((uint8_t)settings.preinfusionPump);
   extraction_.setPreinfusionTimeout((uint16_t)settings.preinfusionTimeout);
   extraction_.setFlowLearningGain(settings.flowStopGain / 10.0f);
@@ -963,8 +966,8 @@ void CoffeeMachine::startExtraction(uint32_t pressTime) {
   } else if (style == PROFILE_STYLE_TIME) {
     extraction_.startManual(pressTime, makeTimeProfile((uint16_t)settings.timeSeconds));
   } else if (profileAt(extractionProfile_).menu) {
-    // The AUTO profile and those marked "menu" ("Constant Flow"): the pre-infusion, wait and flow limit of the menu
-    extraction_.start(pressTime, settings.preinfusion, settings.preinfusionWait, &profileAt(extractionProfile_));
+    // The AUTO profile and those marked "menu" ("Constant Flow", "Bloom" with its own values): pre-infusion, wait and flow limit
+    extraction_.start(pressTime, settings.usedPreinfusion(), settings.usedWait(), &profileAt(extractionProfile_));
   } else {
     extraction_.startProfile(pressTime, profileAt(extractionProfile_));
   }

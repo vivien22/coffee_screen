@@ -22,7 +22,7 @@ int main() {
     CHECK(profileCount() == 6);
     CHECK(profileStyle(0) == PROFILE_STYLE_VOLUME && profileStyle(3) == PROFILE_STYLE_VOLUME);
     const ShotProfile &bloom = profileAt(1);
-    CHECK(strcmp(bloom.id, "bloom") == 0 && bloom.menu == 0 && bloom.phaseCount == 3 && bloom.requiredSensors() == 0);
+    CHECK(strcmp(bloom.id, "bloom") == 0 && bloom.menu == PROFILE_MENU_OWN && bloom.phaseCount == 3 && bloom.requiredSensors() == 0);
     CHECK(bloom.phases[0].pump.level == 50 && bloom.phases[1].durationSeconds == 30 && !bloom.phases[1].pumpRuns());
     CHECK(profileStyle(4) == PROFILE_STYLE_MANUAL && strcmp(profileAt(4).shortName, "Manual") == 0);
     CHECK(profileStyle(5) == PROFILE_STYLE_TIME && strcmp(profileAt(5).shortName, "Time") == 0 && profileTimeSeconds() == 30);

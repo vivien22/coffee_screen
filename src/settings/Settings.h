@@ -7,6 +7,7 @@
 
 #pragma once
 #include <Arduino.h>
+#include "../coffee/ShotProfile.h"   // profileAt()
 
 struct Settings {
   int16_t temperature;   // degrees C (BrewingTemp: the setpoint of the brewing)
@@ -30,6 +31,24 @@ struct Settings {
   int16_t flowStopGain;          // tenths, the same for the delay of the flow sensors (STOP_DELAY_GAIN_TENTHS)
 
   int16_t timeSeconds;           // s, the duration of the "Time" profile (set on the machine, stored apart: TIME_SECONDS_ADDRESS)
+
+  // The same three settings for the profile with values of its own ("Bloom"), stored apart (OWN_VALUES_ADDRESS)
+  int16_t ownPreinfusion;
+  int16_t ownWait;
+  int16_t ownFlowLimit;
+
+  // ----- The pre-infusion, wait and flow limit of the profile chosen -----
+  uint8_t menuValues() const { return profileAt((uint8_t)profile).menu; }   // ProfileMenuValues
+
+  // The values to set (screen, encoder): its own ones or the shared ones
+  int16_t &preinfusionSetting() { return menuValues() == PROFILE_MENU_OWN ? ownPreinfusion : preinfusion; }
+  int16_t &waitSetting() { return menuValues() == PROFILE_MENU_OWN ? ownWait : preinfusionWait; }
+  int16_t &flowLimitSetting() { return menuValues() == PROFILE_MENU_OWN ? ownFlowLimit : flowLimit; }
+
+  // What the extraction uses: 0 (none) when the profile does not take them
+  int16_t usedPreinfusion() const { return menuValues() == PROFILE_MENU_NONE ? 0 : (menuValues() == PROFILE_MENU_OWN ? ownPreinfusion : preinfusion); }
+  int16_t usedWait() const { return menuValues() == PROFILE_MENU_NONE ? 0 : (menuValues() == PROFILE_MENU_OWN ? ownWait : preinfusionWait); }
+  int16_t usedFlowLimit() const { return menuValues() == PROFILE_MENU_NONE ? 0 : (menuValues() == PROFILE_MENU_OWN ? ownFlowLimit : flowLimit); }
 };
 
 // Where the settings of the phone are in the EEPROM: after the journal and its curves, in what was free (tools/journal_clear.cpp
@@ -53,6 +72,8 @@ static const uint8_t PROFILE_STOP_DELAY_SLOTS = 8;   // slots 1..8 (the profiles
 static const int PRESSURE_ZERO_ADDRESS = 8180;
 // The duration of the "Time" profile (int16, seconds): blank or out of TIME_MIN_SECONDS..TIME_MAX_SECONDS = the one of its JSON
 static const int TIME_SECONDS_ADDRESS = 8184;
+// The own values of "Bloom": pre-infusion, wait, flow limit (tenths), one byte each. Blank or out of range = those of its JSON.
+static const int OWN_VALUES_ADDRESS = 8186;
 
 class SettingsStore {
   public:

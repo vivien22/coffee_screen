@@ -4,9 +4,10 @@
   "label": "Bloom",
   "shortName": "Bloom",
   "type": "pro",
-  "description": "Pour les torréfactions claires : pré-infusion douce (pompe à 50 %), long trempage vanne ouverte, puis extraction jusqu'au volume cible. Valeurs fixes : les réglages de pré-infusion, d'attente et de limite de débit du menu ne s'appliquent pas.",
+  "description": "Pour les torréfactions claires : pré-infusion douce (pompe à 50 %), long trempage vanne ouverte, puis extraction jusqu'au volume cible. Les valeurs d'ici sont les valeurs par défaut des réglages propres à ce profil (pré-infusion, attente, limite de débit), modifiables sur la machine.",
   "temperature": 94,
   "utility": false,
+  "menu": "own",
   "phases": [
     {
       "name": "Pré-infusion douce",

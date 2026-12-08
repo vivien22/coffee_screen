@@ -51,6 +51,15 @@ static int16_t loadTimeSeconds() {
   return within(seconds, TIME_MIN_SECONDS, TIME_MAX_SECONDS, profileTimeSeconds());
 }
 
+static void loadOwnValues(Settings &settings) {
+  const int preinfusion = EEPROM.read(OWN_VALUES_ADDRESS);
+  const int wait = EEPROM.read(OWN_VALUES_ADDRESS + 1);
+  const int limit = EEPROM.read(OWN_VALUES_ADDRESS + 2);
+  settings.ownPreinfusion = within(preinfusion, VALUE_MIN, PREINFUSION_AUTO, profileOwnPreinfusionMl());
+  settings.ownWait = within(wait, VALUE_MIN, PREINFUSION_WAIT_MAX_SECONDS, profileOwnWaitSeconds());
+  settings.ownFlowLimit = (limit == 0 || (limit >= FLOW_LIMIT_MIN_TENTHS && limit <= FLOW_LIMIT_MAX_TENTHS)) ? limit : DEFAULT_FLOW_LIMIT_TENTHS;
+}
+
 static void loadRemote(Settings &settings) {
   uint8_t image[SETTINGS_REMOTE_SIZE];
   for (int i = 0; i < SETTINGS_REMOTE_SIZE; i++) {
@@ -83,6 +92,7 @@ Settings SettingsStore::load() const {
   loadRemote(settings);
 
   settings.timeSeconds = loadTimeSeconds();
+  loadOwnValues(settings);
 
   if (EEPROM.read(ADDR_MAGIC) == SETTINGS_MAGIC) {
     // Saved values, clamped to their valid range
@@ -158,6 +168,12 @@ void SettingsStore::save(const Settings &settings) const {
   // Apart, and only when it changed (a blank place already gives the default)
   if (settings.timeSeconds != loadTimeSeconds()) {
     flashWrite(TIME_SECONDS_ADDRESS, &settings.timeSeconds, sizeof(int16_t));
+  }
+  Settings stored;
+  loadOwnValues(stored);
+  if (settings.ownPreinfusion != stored.ownPreinfusion || settings.ownWait != stored.ownWait || settings.ownFlowLimit != stored.ownFlowLimit) {
+    const uint8_t own[] = {(uint8_t)settings.ownPreinfusion, (uint8_t)settings.ownWait, (uint8_t)settings.ownFlowLimit};
+    flashWrite(OWN_VALUES_ADDRESS, own, sizeof(own));
   }
 }
 

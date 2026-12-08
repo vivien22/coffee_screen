@@ -43,6 +43,7 @@ class ParameterEditor {
     void replace(const Settings &settings) { settings_ = settings; }
     ActiveParameter active() const { return active_; }
     void select(ActiveParameter parameter) { active_ = parameter; }
+    bool volumeAvailable() const { return available(PARAMETER_VOLUME); }   // not with "Manual"
 
     // The parameter after the selected one in the cycle of the double push, skipping CAL when there is none:
     //   volume -> [CAL, only after an extraction] -> pre-infusion -> warm -> limit -> wait -> flush -> temperature -> volume
@@ -50,7 +51,7 @@ class ParameterEditor {
 
     // The parameter reached by turning `steps` notches from `from` in the same cycle (negative: backwards), wrapping
     // around: one notch back from the volume is the temperature. The same list and the same availability rules as next() (CAL
-    // only after an extraction, no pre-infusion / limit / wait with "Manual" and "Time").
+    // only after an extraction, only what the profile chosen uses).
     ActiveParameter moved(ActiveParameter from, int16_t steps) const;
 
     // Adds delta to the selected parameter, kept between VALUE_MIN and its maximum (VOLUME_MAX, PREINFUSION_MAX_ML,

@@ -118,6 +118,37 @@ ShotProfile makeTimeProfile(uint16_t seconds) {
   return profile;
 }
 
+// The profile with values of its own (the converter makes sure there is one)
+static const ShotProfile &ownProfile() {
+  for (const ShotProfile *profile : PROFILE_LIST) {
+    if (profile->menu == PROFILE_MENU_OWN) {
+      return *profile;
+    }
+  }
+  return PROFILE_CURRENT_AUTO;
+}
+
+uint16_t profileOwnPreinfusionMl() {
+  const ShotProfile &profile = ownProfile();
+  for (uint8_t i = 0; i < profile.phaseCount; i++) {
+    const ProfileTarget *pumped = profile.phases[i].find(PROFILE_TARGET_PUMPED);
+    if (isPreinfusion(profile.phases[i]) && pumped) {
+      return (uint16_t)pumped->value;
+    }
+  }
+  return 0;
+}
+
+uint16_t profileOwnWaitSeconds() {
+  const ShotProfile &profile = ownProfile();
+  for (uint8_t i = 0; i < profile.phaseCount; i++) {
+    if (isWait(profile.phases[i])) {
+      return profile.phases[i].durationSeconds;
+    }
+  }
+  return 0;
+}
+
 uint16_t profileTimeSeconds() {
   return PROFILE_TIME.phases[0].durationSeconds;
 }
