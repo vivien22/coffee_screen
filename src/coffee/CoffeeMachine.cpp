@@ -546,8 +546,8 @@ void CoffeeMachine::showHoldArc(uint32_t now) {
   }
 }
 
-// Reads the turns of the encoder and its pushes: the long one enters and leaves the settings mode, a short one only leaves it (it does
-// nothing outside the mode). While the machine is in standby, the first action only wakes it up: it is not handled.
+// Reads the turns of the encoder and its pushes: the long one enters and leaves the settings mode, a short one only leaves it, or
+// leaves the profile screen with the profile shown (it does nothing elsewhere). While the machine is in standby, the first action only wakes it up: it is not handled.
 void CoffeeMachine::pollEncoder() {
   byte leftSteps = 0;
   byte rightSteps = 0;
@@ -556,7 +556,7 @@ void CoffeeMachine::pollEncoder() {
   if (!encoder_.update(leftSteps, rightSteps, pushEvent)) {
     return;
   }
-  const bool push = pushEvent == PUSH_LONG || (pushEvent != PUSH_NONE && settingsMode_);
+  const bool push = pushEvent == PUSH_LONG || (pushEvent != PUSH_NONE && (settingsMode_ || screen_.profileScreen()));
   if (leftSteps == 0 && rightSteps == 0 && !push) {
     return;
   }
@@ -568,8 +568,11 @@ void CoffeeMachine::pollEncoder() {
   }
 
   if (push) {
+    const bool choosing = screen_.profileScreen();
     screen_.leaveProfileScreen();   // any action but a turn at rest brings the usual screen back
-    toggleSettingsMode();
+    if (!choosing || pushEvent == PUSH_LONG) {   // a short push on the profile screen only validates the choice
+      toggleSettingsMode();
+    }
     return;
   }
 

@@ -1365,6 +1365,11 @@ static void holdArc(){
   encSet(0,1); encRun(m,150); encSet(1,1); encRun(m,300);
   CHECK(!m.settingsMode_ && !m.settingsEditing_ && !m.extraction_.isActive() && m.screen_.settings().temperature==before+1);
   encRun(m,SETTINGS_SAVE_DELAY_MS+100); CHECK(SettingsStore().load().temperature==before+1);
+  // on the profile screen a short push keeps the profile shown and brings the usual screen back, without the settings mode
+  encTurn(m,1); encTurn(m,1); encRun(m,400); CHECK(m.screen_.profileScreen() && m.screen_.settings().profile==1);
+  encSet(0,1); encRun(m,150); encSet(1,1); encRun(m,300); CHECK(!m.screen_.profileScreen() && !m.settingsMode_ && m.screen_.settings().profile==1);
+  encTurn(m,1); encTurn(m,-1); encRun(m,400); CHECK(m.screen_.settings().profile==0);
+  encSet(0,1); encRun(m,150); encSet(1,1); encRun(m,300); CHECK(!m.screen_.profileScreen());
   // outside the mode a short push does nothing
   encSet(0,1); encRun(m,150); encSet(1,1); encRun(m,300); CHECK(!m.settingsMode_ && !m.extraction_.isActive());
   // the long push still leaves it too

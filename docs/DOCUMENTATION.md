@@ -203,7 +203,7 @@ holds the main loop. The zones of the numbers are never erased over the ring (`e
 | **Push** of the encoder in the settings mode (short or long), 5 s without any action (a hold counts as an action), the start button or the steam switch | Back to the normal mode, volume selected; what was being edited is kept (CAL validated) |
 
 The **select button** is a momentary button between **A5 and GND** (internal pull-up, no resistor). The short push of the encoder
-only leaves the settings mode (since 2026-12-08, at its release; it does nothing elsewhere). It is filtered, as it is easy to make by accident: a push is
+leaves the settings mode, or the profile screen with the profile shown (since 2026-12-08, at its release; it does nothing elsewhere). It is filtered, as it is easy to make by accident: a push is
 **rejected** when its press starts less than `ENCODER_PUSH_AFTER_TURN_MS` (300 ms) after the last counted detent (a turn stopped half way
 through a detent looks like a push), and **cancelled** when Gb moves (any edge) between the press and the release or within
 `ENCODER_PUSH_GB_QUIET_MS` (100 ms) after the release; so a push is reported 100 ms after its release (Ga up 20 ms, `kReleaseMs`, then Gb
