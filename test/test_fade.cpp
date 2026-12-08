@@ -427,6 +427,14 @@ int main() {
     CHECK(sameIn(snapshot(), settled, name));
     run(sc, TOTAL + 600);
     CHECK(sameIn(snapshot(), settled, name) && !sc.animating());
+    // the steam switch in the middle of the fade of the name: the steaming screen replaces it, and nothing of it keeps animating()
+    // true (the data flash would never be written)
+    sc.selectProfile(1); run(sc, PROFILE_NAME_DELAY_MS + 45);   // in the fade out
+    CHECK(sc.animating());
+    sc.enterSteaming();
+    run(sc, 3000);
+    CHECK(!sc.animating());
+    sc.leaveSteaming(false); run(sc, 3000);
   }
 
   // The number under the dot rolls sideways: frames between the old place and the new one, then the picture of a settled screen

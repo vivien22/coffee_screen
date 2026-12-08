@@ -190,6 +190,19 @@ int main() {
   CHECK(snapshot() != picture);
   CHECK(completeRedraw(sc) == snapshot());
 
+  // ---- the screen goes off in standby: once dark, nothing animates any more (the data flash may be written), the wake-up lights it
+  sc.enterStandby();
+  settle(sc);
+  sc.standbyScreenOff();
+  CHECK(sc.animating());                    // going dark
+  run(sc, BACKLIGHT_FADE_OUT_MS + 100);
+  CHECK(sc.backlight_.level() == 0 && !sc.animating());
+  run(sc, 3000);
+  CHECK(sc.backlight_.level() == 0 && !sc.animating());
+  sc.leaveStandby();
+  settle(sc);
+  CHECK(sc.backlight_.level() == 255 && completeRedraw(sc) == snapshot());
+
   // ---- standby entered then left before the picture was drawn: the real screen comes back, nothing is left of a picture
   oldHash = hashOf();
   const Picture before = snapshot();

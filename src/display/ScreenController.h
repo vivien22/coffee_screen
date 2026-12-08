@@ -248,6 +248,7 @@ class ScreenController {
     uint32_t profileFadeStart_ = 0;
     uint32_t profileFrameAt_ = 0;
     void drawProfileScreen();             // over a cleared screen
+    void dropProfileScreen();             // replaced by another screen: its fade, roll and awaited name are dropped
     // The number under the chosen dot and its horizontal roll (see PROFILE_ROLL_MS)
     void showProfilePosition();
     void stepProfileRoll(uint32_t now);

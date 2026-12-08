@@ -87,7 +87,8 @@ public class MainActivity extends Activity {
         @Override
         public void onReceive(Context context, Intent intent) {
             if (UsbManager.ACTION_USB_DEVICE_DETACHED.equals(intent.getAction())) {
-                if (MachineLink.find(MainActivity.this) == null) {
+                // (through the bridge the USB is not the machine: earphones or a stick unplugged change nothing)
+                if (polled == null && MachineLink.find(MainActivity.this) == null) {
                     disconnect("The machine was unplugged (or restarted).");
                 }
             } else if (intent.getBooleanExtra(UsbManager.EXTRA_PERMISSION_GRANTED, false)) {
@@ -396,6 +397,8 @@ public class MainActivity extends Activity {
     // Sends a command on the serial thread (several seconds at worst)
     private void send(String command) {
         if (busy) {
+            // another command is going on (a journal takes seconds): the page is told, else it would wait for an answer forever
+            fail(command, "The machine is answering another command: try again in a moment.");
             return;
         }
         busy = true;
@@ -500,7 +503,7 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public void set(String name, String value) {
-            if (name.matches("(@[0-7] )?[a-z]{1,16}") && value.matches("[0-9]{1,6}([.,][0-9])?")) {
+            if (name.matches("(@[0-7] )?[a-z]{1,16}") && value.matches("[0-9]{1,6}([.,][0-9]{1,2})?")) {
                 runOnUiThread(() -> send(SETTINGS + " " + name + " " + value));
             } else {
                 runOnUiThread(() -> fail(SETTINGS, "Not a number: " + value));

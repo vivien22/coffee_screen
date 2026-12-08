@@ -102,7 +102,7 @@ void ScreenController::drawNewScreen() {
 // The standby: the picture replaces the screen. What changes meanwhile (the temperature...) only marks the fields
 // dirty: leaveStandby() draws them all again.
 void ScreenController::enterStandby() {
-  profileScreen_ = false;   // (the picture replaces it)
+  dropProfileScreen();   // (the picture replaces it)
 #if WELCOME_MS > 0
   standbyShown_ = true;
   changeScreen();   // the picture replaces what was fading
@@ -174,7 +174,8 @@ void ScreenController::redrawScreen() {
 
 // Steaming mode: the screen is cleared, the temperature alone is drawn. The encoder sets the steaming temperature.
 void ScreenController::enterSteaming() {
-  profileScreen_ = false;   // (the steaming screen replaces it)
+  dropProfileScreen();   // (the steaming screen replaces it)
+  navPending_ = false;   // a navigation of the settings mode that was settling: the steaming setpoint is what the encoder sets now
   steaming_ = true;
   cooldown_ = false;   // entered again during the cooldown
   steamSetpointShown_ = false;
@@ -597,14 +598,21 @@ bool ScreenController::selectProfile(int16_t delta) {
   return true;
 }
 
+// The profile screen is replaced by another one (standby, steaming, or leaveProfileScreen()): nothing of it is awaited any more. Its
+// fade left on would keep animating() true, and the data flash would never be written.
+void ScreenController::dropProfileScreen() {
+  profileScreen_ = false;
+  profileFading_ = false;
+  profileRolling_ = false;
+  profileMoved_ = false;
+  profileNamePending_ = false;
+}
+
 void ScreenController::leaveProfileScreen() {
   if (!profileScreen_) {
     return;
   }
-  profileScreen_ = false;
-  profileFading_ = false;
-  profileMoved_ = false;
-  profileNamePending_ = false;
+  dropProfileScreen();
   setTextBrightness(255);
   changeScreen(true);   // the usual screen, drawn in the dark (every field: what changed meanwhile too)
 }
@@ -1248,8 +1256,8 @@ uint8_t ScreenController::fadingRows() const {
 // A fade (of a row or of the backlight) or a roll is going on or has just been asked for: the frames come from update(), a block operation of the data flash now would
 // make them jerk
 bool ScreenController::animating() const {
-  if (backlight_.phase() != BacklightFade::STEADY) {
-    return true;   // the backlight fades at a big change of the screen
+  if (backlight_.phase() != BacklightFade::STEADY && !(screenOff_ && backlight_.level() == 0)) {
+    return true;   // the backlight fades at a big change of the screen (switched off in standby: once dark it stays at the end of its fade out)
   }
   if (profileFading_ || (profileScreen_ && (profileRolling_ || profileNamePending_))) {
     return true;   // the name of the profile screen is awaited or fades in, its number rolls
