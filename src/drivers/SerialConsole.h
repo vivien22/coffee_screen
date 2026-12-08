@@ -16,6 +16,11 @@
         (its ratio of the 5 V and its voltage), the min / max since the last b, the zero, the windows taken and lost, the faults;
         the console only notes the letter (pressureAsked()), the machine prints it
 
+    e   prints one line of the filters of the encoder push (drivers/CJMCU111.h), e.g. "ENCODER pushes 3 | rejected after turn 12 |
+        rejected gb 5": short pushes accepted, pushes rejected for starting less than ENCODER_PUSH_AFTER_TURN_MS after a turn, pushes
+        cancelled by a move of Gb, since the last e; then starts the counters again. The console only notes the letter (encoderAsked()),
+        the machine prints it
+
     s   the settings (settings/RemoteSettings.h), a LINE: "s" and a newline prints the list, "s <name> <value>" changes one. The
         console only collects the line (takeSettingsLine()), the machine answers it
 
@@ -44,6 +49,9 @@ class SerialConsole {
 
     // True once after the letter b was received
     bool pressureAsked() { const bool asked = pressureAsked_; pressureAsked_ = false; return asked; }
+
+    // True once after the letter e was received
+    bool encoderAsked() { const bool asked = encoderAsked_; encoderAsked_ = false; return asked; }
 
     // True once after the letter p was received (the machine adds its line about the restarts, settings/BootLog.h)
     bool perfAsked() { const bool asked = perfAsked_; perfAsked_ = false; return asked; }
@@ -81,6 +89,7 @@ class SerialConsole {
   private:
     bool dimmerAsked_ = false;
     bool pressureAsked_ = false;
+    bool encoderAsked_ = false;
     bool perfAsked_ = false;
 
     char line_[32] = {};

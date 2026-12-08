@@ -199,7 +199,13 @@ holds the main loop. The zones of the numbers are never erased over the ring (`e
 | **Long push** of the encoder in the settings mode, or 5 s without any action | Back to the normal mode, volume selected |
 
 The **select button** is a momentary button between **A5 and GND** (internal pull-up, no resistor). Of the push of the encoder,
-only the long one is used. The start button also leaves the settings mode (what was being set is kept).
+only the long one is used. The short push of the encoder is filtered anyway (it does nothing in the machine yet, but is measured): a push is
+**rejected** when its press starts less than `ENCODER_PUSH_AFTER_TURN_MS` (300 ms) after the last counted detent (a turn stopped half way
+through a detent looks like a push), and **cancelled** when Gb moves (any edge) between the press and the release or within
+`ENCODER_PUSH_GB_QUIET_MS` (100 ms) after the release; so a push is reported 100 ms after its release (Ga up 20 ms, `kReleaseMs`, then Gb
+still). The long push is not concerned by the first rule. The console letter `e` prints the counters since the last `e` and resets them, e.g.
+`ENCODER pushes 3 | rejected after turn 12 | rejected gb 5` (pushes accepted, rejected after a turn, cancelled by Gb; a press shorter than the
+glitch filter, 30 ms, is not counted as cancelled: the start of every left turn moves Gb at once). The start button also leaves the settings mode (what was being set is kept).
 
 ### Two modes
 
@@ -830,7 +836,7 @@ before the target and learns the delay itself, see [The stop before the target](
 | Function | Nano pin |
 |---|---|
 | Select button (to GND) | A5 |
-| Encoder (rotation; its push is not used) | Ga D3, Gb D2 (interrupts): the CJMCU-111 signals the push on the same two lines Ga / Gb |
+| Encoder (rotation; only its long push is used, the short push is filtered and counted) | Ga D3, Gb D2 (interrupts): the CJMCU-111 signals the push on the same two lines Ga / Gb |
 | TFT chip select | D10 |
 | TFT data / command | D7 |
 | TFT reset | D8 |

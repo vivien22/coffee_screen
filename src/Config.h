@@ -39,6 +39,14 @@
 #define LONG_PUSH_MS      800   // a push held this long (ms) is a long push (reported before the release):
                                 // warm up (select), settings mode (encoder)
 #define DOUBLE_PUSH_MS    350   // max delay (ms) from the release of a push to the next one for a double push
+// Filters of the push of the encoder (drivers/CJMCU111.cpp, asked by the user 2026-12-08: a turn stopped half way through a detent
+// looked like a push):
+// - a push whose press starts less than ENCODER_PUSH_AFTER_TURN_MS after the last counted detent (a turn step) is rejected;
+// - a push is cancelled when Gb moves (any edge) between the press and the release, or within ENCODER_PUSH_GB_QUIET_MS after the
+//   release: the push is only reported once Gb has stayed still that long after the release (a push is reported that much later).
+// The long push (LONG_PUSH_MS) is not concerned by the first rule: holding 0.8 s is deliberate.
+#define ENCODER_PUSH_AFTER_TURN_MS 300
+#define ENCODER_PUSH_GB_QUIET_MS   100
 // The duration of the "Time" profile (s), set in the settings mode; its default is the one of docs/profiles/time.json
 #define TIME_MIN_SECONDS         1
 #define TIME_MAX_SECONDS         120      // as DURATION_MAX; from 100 s the digits are small (three large ones do not fit)

@@ -144,6 +144,12 @@ void CoffeeMachine::update() {
     consolePrintln((const char *)probe);
     bootLogPrint();
   }
+  if (console_.encoderAsked()) {
+    consoleStart(flashQuiet());
+    char line[100];
+    CJMCU111::takeStatusLine(line, sizeof(line));   // the command e of the serial console: the counters start again
+    consolePrintln((const char *)line);
+  }
   if (console_.dimmerAsked()) {
     dimmer_.printStatus(now);   // the command d of the serial console
   }

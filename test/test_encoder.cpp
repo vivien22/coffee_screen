@@ -3,21 +3,24 @@
 #include "src/drivers/CJMCU111.h"
 #undef private
 #include <cstdio>
+#include <cstring>
 #include "TestSupport.h"
 // Set Ga / Gb, 10 ms later, and run the interrupt routine
 static void set(int ga,int gb){ t+=10; pins[2]=ga; pins[3]=gb; CJMCU111::isrGx(); }
 // The pins change and the interrupt is lost (a glitch faster than the interrupt, or a lost edge)
 static void setNoIsr(int ga,int gb){ pins[2]=ga; pins[3]=gb; }
-// A push: Ga down for 40 ms (a push must last isrGxDebounceDuration_), then up for 30 ms (its release counts after kReleaseMs)
-static void push(){ set(0,1); t+=30; set(1,1); t+=30; }
+// A push: Ga down for 40 ms (a push must last isrGxDebounceDuration_), then up for 110 ms (its release counts after kReleaseMs, and it
+// is registered once Gb has stayed still ENCODER_PUSH_GB_QUIET_MS after the release); 1 s after the last turn, which the filters ask
+static void push(){ t+=1000; set(0,1); t+=30; set(1,1); t+=110; }
 int main(){
   CJMCU111 enc(2,3,800,350); pins[2]=1; pins[3]=1; enc.begin();
   byte l,r,p;
   // push: Ga LOW then HIGH, Gb does not move
   push(); l=r=p=0; enc.read(l,r,p); CHECK(p==1 && l==0 && r==0);
-  // the release is counted only once Ga has stayed up kReleaseMs
-  set(0,1); t+=30; set(1,1); l=r=p=0; enc.read(l,r,p); CHECK(p==0);
-  t+=25; l=r=p=0; enc.read(l,r,p); CHECK(p==1);
+  // the release is counted only once Ga has stayed up kReleaseMs, and registered ENCODER_PUSH_GB_QUIET_MS after the release
+  t+=1000; set(0,1); t+=30; set(1,1); l=r=p=0; enc.read(l,r,p); CHECK(p==0);
+  t+=25; l=r=p=0; enc.read(l,r,p); CHECK(p==0);
+  t+=80; l=r=p=0; enc.read(l,r,p); CHECK(p==1);
   // left turn: Ga, both, Gb, rest
   set(0,1); set(0,0); set(1,0); set(1,1); l=r=p=0; enc.read(l,r,p); CHECK(l==1 && r==0 && p==0);
   // right turn
@@ -26,17 +29,19 @@ int main(){
   set(0,1); set(0,0); set(0,1); set(1,1); t+=30; l=r=p=0; enc.read(l,r,p); CHECK(p==0 && l==0 && r==0);
   // and a real push still works after that
   push(); l=r=p=0; enc.read(l,r,p); CHECK(p==1);
-  // a push, then a right turn at once: the push and the turn
-  set(0,1); t+=30; set(1,1); set(1,0); set(0,0); set(0,1); set(1,1); l=r=p=0; enc.read(l,r,p); CHECK(p==1 && r==1);
+  // a push, then a right turn at once (Gb moves within 100 ms of the release): the push is cancelled, the turn counts
+  t+=1000; set(0,1); t+=30; set(1,1); set(1,0); set(0,0); set(0,1); set(1,1); l=r=p=0; enc.read(l,r,p); CHECK(p==0 && r==1);
+  // a push, then a right turn 150 ms after its release: both
+  t+=1000; set(0,1); t+=30; set(1,1); t+=150; l=r=p=0; enc.read(l,r,p); CHECK(p==1); set(1,0); set(0,0); set(0,1); set(1,1); l=r=p=0; enc.read(l,r,p); CHECK(p==0 && r==1);
   // ---- glitches on Ga (the switching of the pump dimmer)
   // a glitch of 1 ms with both interrupts: too short, not a push
   { t+=10; pins[2]=0; CJMCU111::isrGx(); t+=1; pins[2]=1; CJMCU111::isrGx(); t+=30;
     l=r=p=0; enc.read(l,r,p); CHECK(p==0); }
   // a glitch UP of 2 ms while the button is held: still ONE push
-  { set(0,1); t+=100; set(1,1); t+=2; pins[2]=0; CJMCU111::isrGx(); t+=100; set(1,1); t+=30;
+  { t+=1000; set(0,1); t+=100; set(1,1); t+=2; pins[2]=0; CJMCU111::isrGx(); t+=100; set(1,1); t+=130;
     l=r=p=0; enc.read(l,r,p); CHECK(p==1); }
   // the same with the interrupt of the glitch end lost (the poll sees Ga down again)
-  { set(0,1); t+=100; set(1,1); t+=2; setNoIsr(0,1); enc.read(l,r,p); t+=100; set(1,1); t+=30;
+  { t+=1000; set(0,1); t+=100; set(1,1); t+=2; setNoIsr(0,1); enc.read(l,r,p); t+=100; set(1,1); t+=130;
     l=r=p=0; enc.read(l,r,p); CHECK(p==1); }
   // a double push with glitches up while held: one double push, nothing after
   { CJMCU111 e(2,3,800,350); byte l,r; PushEvent ev; int doubles=0, others=0;
@@ -63,5 +68,44 @@ int main(){
     t+=1000; set(0,1); t+=850; e3.update(l,r,ev); CHECK(ev==PUSH_LONG);
     t+=10; set(1,1); t+=1; e3.update(l,r,ev); CHECK(ev==PUSH_NONE);
     for (int i=0;i<60;i++){ t+=10; e3.update(l,r,ev); CHECK(ev==PUSH_NONE); } }
+  // ---- filters of the short push (2026-12-08)
+  { unsigned long acc, turn, gb; CJMCU111::takeStats(acc, turn, gb);   // counters from zero
+    // a left turn, then the knob stops half way through the NEXT left detent (Ga down, Gb still up) and rests > 30 ms: not a push
+    t+=1000; set(0,1); set(0,0); set(1,0); set(1,1);
+    t+=100; set(0,1); t+=60; set(1,1); t+=150; l=r=p=0; enc.read(l,r,p); CHECK(l==1 && p==0);
+    CJMCU111::takeStats(acc, turn, gb); CHECK(acc==0 && turn==1 && gb==0);
+    // the same at 290 ms after the detent: still rejected; at 320 ms: a push
+    t+=1000; set(0,1); set(0,0); set(1,0); set(1,1);
+    t+=280; set(0,1); t+=60; set(1,1); t+=150; l=r=p=0; enc.read(l,r,p); CHECK(l==1 && p==0);
+    t+=1000; set(0,1); set(0,0); set(1,0); set(1,1);
+    t+=310; set(0,1); t+=60; set(1,1); t+=150; l=r=p=0; enc.read(l,r,p); CHECK(l==1 && p==1);
+    CJMCU111::takeStats(acc, turn, gb); CHECK(acc==1 && turn==1 && gb==0);
+    // a real push 1 s after a turn is accepted
+    t+=1000; set(1,0); set(0,0); set(0,1); set(1,1); t+=1000; push(); l=r=p=0; enc.read(l,r,p); CHECK(p==1 && r==1);
+    CJMCU111::takeStats(acc, turn, gb); CHECK(acc==1 && turn==0 && gb==0);
+    // Gb moves during the press (its interrupt lost: the poll sees it): cancelled and counted
+    t+=1000; set(0,1); t+=100; setNoIsr(0,0); l=r=p=0; enc.read(l,r,p); setNoIsr(0,1); t+=10; set(1,1); t+=200;
+    l=r=p=0; enc.read(l,r,p); CHECK(p==0);
+    CJMCU111::takeStats(acc, turn, gb); CHECK(acc==0 && turn==0 && gb==1);
+    // Gb moves 50 ms after the release (a glitch, then back): cancelled
+    t+=1000; set(0,1); t+=60; set(1,1); t+=50; set(1,0); set(1,1); t+=300; l=r=p=0; enc.read(l,r,p); CHECK(p==0);
+    CJMCU111::takeStats(acc, turn, gb); CHECK(acc==0 && turn==0 && gb==1);
+    // the start of a left turn (Gb follows Ga after a few ms) is not counted as a rejected push
+    t+=1000; set(0,1); set(0,0); set(1,0); set(1,1); t+=1000;
+    CJMCU111::takeStats(acc, turn, gb); CHECK(acc==0 && turn==0 && gb==0);
+    // the line of the console, then zero again
+    t+=1000; push(); l=r=p=0; enc.read(l,r,p); CHECK(p==1);
+    char line[100]; CJMCU111::takeStatusLine(line, sizeof(line));
+    CHECK(strcmp(line, "ENCODER pushes 1 | rejected after turn 0 | rejected gb 0")==0);
+    CJMCU111::takeStatusLine(line, sizeof(line));
+    CHECK(strcmp(line, "ENCODER pushes 0 | rejected after turn 0 | rejected gb 0")==0); }
+  // the long push is not rejected after a turn, and its release gives no short push
+  { CJMCU111 e4(2,3,800,350); byte l,r; PushEvent ev; int longs=0, others=0;
+    t+=1000; set(0,1); set(0,0); set(1,0); set(1,1);
+    t+=100; set(0,1);
+    for (int i=0;i<90;i++){ t+=10; e4.update(l,r,ev); if (ev==PUSH_LONG) longs++; else if (ev!=PUSH_NONE) others++; }
+    set(1,1);
+    for (int i=0;i<60;i++){ t+=10; e4.update(l,r,ev); if (ev==PUSH_LONG) longs++; else if (ev!=PUSH_NONE) others++; }
+    CHECK(longs==1 && others==0); }
   printf(fails?"%d FAIL\n":"ALL OK\n",fails); return fails!=0;
 }

@@ -23,6 +23,12 @@ CJMCU-111 encoder, MAX31865 + PT100, PID heater, pump and 3-way valve relays, tw
   the duration field). Settings mode: entered and left by a long push of the ENCODER (no flush), the select button then = next parameter
   (at its release), no flush or warm up; also left after 5 s without action (`SETTINGS_MODE_TIMEOUT_MS`; 30 s before 2026-12-07), the start button or the
   steam switch.
+- Filter of the short push of the encoder (asked by the user 2026-12-08; no change of behaviour: the short push still does nothing in the
+  machine): `drivers/CJMCU111` rejects a push whose press starts less than `ENCODER_PUSH_AFTER_TURN_MS` (300) after the last counted
+  detent, and cancels it when Gb moves (any edge) between the press and the release or within `ENCODER_PUSH_GB_QUIET_MS` (100) after the
+  release (a push is reported 100 ms after its release). The long push is not concerned by the first rule. Counters printed and reset by
+  the console letter `e` (`ENCODER pushes N | rejected after turn N | rejected gb N`, `CJMCU111::takeStatusLine()`). Tests `test_encoder`,
+  `test_serial_console`, `test_machine`.
 - Direct CAL (asked by the user 2026-12-05): while the result of a successful AUTO extraction is shown, a turn selects CAL and sets it
   (no settings mode). CHANGED 2026-12-06 (asked by the user, REPLACES "only the select button / bouton façade validates it" and "dropped"):
   the select button no longer has a validation of its own. The weight is validated BY ITSELF `CALIBRATION_TIMEOUT_MS` (5 s) after the last
@@ -76,7 +82,7 @@ CJMCU-111 encoder, MAX31865 + PT100, PID heater, pump and 3-way valve relays, tw
   counted), once, and `writeFlash()` writes it when the extraction (its flush) is over (`add()` = ONE block operation: entry + next slot); the start temperature is taken in `startExtraction()`.
 - Read it WITHOUT flashing: the machine answers the letter `j` on its USB serial line (115200 baud) with `JOURNAL`, one line per
   extraction (the last first) and `END` (`src/drivers/SerialConsole.{h,cpp}`, the entry line is made by `src/settings/JournalFormat.cpp`,
-  integers only, same format as before). The letter `p` prints one line of the performance trace (`src/drivers/Perf.{h,cpp}`: longest loop pass,
+  integers only, same format as before). The letter `e` prints (and resets) the counters of the filters of the encoder push (asked 2026-12-08, see above). The letter `p` prints one line of the performance trace (`src/drivers/Perf.{h,cpp}`: longest loop pass,
   longest `screen_.update()`, number and longest time of the data flash block operations, since the previous `p`) and resets it. It says nothing by itself and writes nothing.
   The USB write of the R4 waits without limit for the host: `SerialConsole` feeds the watchdog while it sends the journal (idle only,
   15 s at most) and sends the curves by pieces of 256 bytes (2026-12-05: reading from a phone rebooted the board). Since the same day

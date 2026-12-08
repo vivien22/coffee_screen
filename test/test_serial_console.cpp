@@ -262,6 +262,19 @@ int main() {
     CHECK(perfTakeLine(small, sizeof(small)) == strlen(small) && strlen(small) == sizeof(small) - 1);   // a small buffer cuts the line
   }
 
+  // ---- the command e: the console only notes the letter (the machine prints the line of the encoder, see test_machine)
+  {
+    Serial.out.clear(); Serial.in = "x";
+    console.update(j);
+    CHECK(!console.encoderAsked());
+    Serial.in = "e";
+    console.update(j);
+    CHECK(console.encoderAsked() && !console.encoderAsked() && Serial.out.empty());
+    Serial.in = "E";
+    console.update(j);
+    CHECK(console.encoderAsked());
+  }
+
   if (fails == 0) printf("test_serial_console: ALL OK\n");
   return fails ? 1 : 0;
 }

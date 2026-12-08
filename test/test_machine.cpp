@@ -591,6 +591,9 @@ static void remoteSettings(){
   m.wakeUp(); m.startExtraction(t); step(m,100); CHECK(m.extraction_.isActive());
   Serial.out.clear(); Serial.in="s temp 90\n"; step(m,20); CHECK(Serial.out=="ERR busy\n" && m.screen_.settings().temperature==95);
   Serial.out.clear(); Serial.in="s\n"; step(m,20); CHECK(Serial.out.find("SET temp 95 ")!=std::string::npos);
+  // the command e: one line of the filters of the encoder push, the counters start again
+  Serial.out.clear(); Serial.in="e"; step(m,20); CHECK(Serial.out.find("ENCODER pushes ")==0 && Serial.out.find(" | rejected after turn ")!=std::string::npos && Serial.out.find(" | rejected gb ")!=std::string::npos);
+  Serial.out.clear(); Serial.in="e"; step(m,20); CHECK(Serial.out=="ENCODER pushes 0 | rejected after turn 0 | rejected gb 0\n");
   memset(EEPROM.mem,0xFF,sizeof(EEPROM.mem));
   // the stop delays: in the list (the default ones, nothing was learned), changed, applied and written at once, refused out of range
   { CoffeeMachine d; t=1000; d.begin(); for(int i=0;i<10;i++){ t+=20; d.update(); }

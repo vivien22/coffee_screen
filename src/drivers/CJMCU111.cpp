@@ -31,6 +31,18 @@ volatile bool CJMCU111::rotaryPressCandidate_ = false;
 volatile bool CJMCU111::rotaryPressConfirmed_ = false;
 volatile unsigned long CJMCU111::rotaryReleaseAt_ = 0;
 
+unsigned int CJMCU111::pushLongMs_ = 800;
+volatile byte CJMCU111::rotaryGbLevel_ = HIGH;
+volatile bool CJMCU111::rotaryHasDetent_ = false;
+volatile unsigned long CJMCU111::rotaryLastDetentAt_ = 0;
+volatile bool CJMCU111::rotaryPressAfterTurn_ = false;
+volatile bool CJMCU111::rotaryPushPending_ = false;
+volatile unsigned long CJMCU111::rotaryPendingReleaseAt_ = 0;
+volatile unsigned long CJMCU111::rotaryPendingPressAt_ = 0;
+volatile unsigned long CJMCU111::rotaryPushesAccepted_ = 0;
+volatile unsigned long CJMCU111::rotaryRejectedAfterTurn_ = 0;
+volatile unsigned long CJMCU111::rotaryRejectedGb_ = 0;
+
 volatile unsigned long CJMCU111::isrGxTime_ = 0;
 volatile unsigned long CJMCU111::isrGxLastTime_ = 0;
 
@@ -39,6 +51,7 @@ CJMCU111::CJMCU111(byte pinGa, byte pinGb, unsigned int longPushMs, unsigned int
   rotaryPinGa_ = pinGa;
   rotaryPinGb_ = pinGb;
   longPushThresholdMs_ = longPushMs;
+  pushLongMs_ = longPushMs;
   doublePushWindowMs_ = doublePushMs;
   shortPushPending_ = false;
   shortPushTime_ = 0;
@@ -52,9 +65,13 @@ CJMCU111::CJMCU111(byte pinGa, byte pinGb, unsigned int longPushMs, unsigned int
 
 void CJMCU111::begin() {
   rotationStatus_ = kRotationStatusWaiting;
+  rotaryHasDetent_ = false;
+  rotaryPressAfterTurn_ = false;
+  rotaryPushPending_ = false;
 
   pinMode(rotaryPinGa_, INPUT_PULLUP);
   pinMode(rotaryPinGb_, INPUT_PULLUP);
+  rotaryGbLevel_ = digitalRead(rotaryPinGb_);
 
 #ifdef CJMCU_111_DEBUG
   pinMode(rotaryIsrDebugPinA_, OUTPUT);
@@ -111,8 +128,8 @@ bool CJMCU111::update(byte &left, byte &right, PushEvent &event) {
       // release of a long push already reported while held: ignore it
       longPushReported_ = false;
       push--;
-    } else if (!held && rotationStatus_ != kRotationStatusReleasing) {
-      // the press ended without a push (rotation while pressed); while it is releasing, its push is still to come
+    } else if (!held && rotationStatus_ != kRotationStatusReleasing && !rotaryPushPending_) {
+      // the press ended without a push (rotation while pressed); while it is releasing or waiting for Gb to stay still, its push is still to come
       longPushReported_ = false;
     }
   }
@@ -200,14 +217,53 @@ bool CJMCU111::read(byte &left, byte &right, byte &push, unsigned long &pushDura
   return true;
 }
 
-// A push ends (interrupts off): released at releasedAt
-void CJMCU111::countPush(unsigned long releasedAt) {
-  ++rotaryPushCount_;
-  rotaryPushDuration_ = releasedAt - isrGxLastTime_;   // press -> release, msec
-  rotaryPushPressTime_ = isrGxLastTime_;               // time of the press
-  rotaryInputDetected_ = true;
+// Ga stayed up kReleaseMs: the push is over (interrupts off). It is rejected when it started too soon after a turn (a long push
+// is kept: holding it is deliberate); else it waits ENCODER_PUSH_GB_QUIET_MS after its release for Gb to stay still (poll()).
+void CJMCU111::confirmPush(unsigned long releasedAt) {
+  const unsigned long pressedAt = rotaryPressStart_;
   rotaryPressCandidate_ = false;
   rotaryPressConfirmed_ = false;
+  if (rotaryPressAfterTurn_ && (releasedAt - pressedAt) < pushLongMs_) {
+    ++rotaryRejectedAfterTurn_;
+    return;
+  }
+  rotaryPushPending_ = true;
+  rotaryPendingReleaseAt_ = releasedAt;
+  rotaryPendingPressAt_ = pressedAt;
+}
+
+// Gb changed (interrupts off): it cancels the push in progress, or the one waiting for Gb to stay still. A press shorter than the
+// glitch filter is not counted as a rejected push: the start of every left turn moves Gb a few ms after Ga.
+void CJMCU111::noteGbEdge(byte level, unsigned long now) {
+  rotaryGbLevel_ = level;
+  if (rotaryPushPending_) {
+    rotaryPushPending_ = false;
+    ++rotaryRejectedGb_;
+  }
+  if (rotaryPressCandidate_) {
+    rotaryPressCandidate_ = false;
+    if ((now - rotaryPressStart_) > isrGxDebounceDuration_) {
+      ++rotaryRejectedGb_;
+    }
+  }
+}
+
+void CJMCU111::takeStats(unsigned long &accepted, unsigned long &rejectedAfterTurn, unsigned long &rejectedGb) {
+  noInterrupts();
+  accepted = rotaryPushesAccepted_;
+  rejectedAfterTurn = rotaryRejectedAfterTurn_;
+  rejectedGb = rotaryRejectedGb_;
+  rotaryPushesAccepted_ = 0;
+  rotaryRejectedAfterTurn_ = 0;
+  rotaryRejectedGb_ = 0;
+  interrupts();
+}
+
+size_t CJMCU111::takeStatusLine(char *line, size_t size) {
+  unsigned long accepted, afterTurn, gb;
+  takeStats(accepted, afterTurn, gb);
+  const int n = snprintf(line, size, "ENCODER pushes %lu | rejected after turn %lu | rejected gb %lu", accepted, afterTurn, gb);
+  return n < 0 ? 0 : (size_t)n < size ? (size_t)n : size - 1;
 }
 
 void CJMCU111::poll() {
@@ -215,6 +271,9 @@ void CJMCU111::poll() {
   const byte a = digitalRead(rotaryPinGa_);
   const byte b = digitalRead(rotaryPinGb_);
   const unsigned long now = millis();
+  if (b != rotaryGbLevel_) {
+    noteGbEdge(b, now);   // an edge whose interrupt was lost
+  }
   if (rotationStatus_ == kRotationStatusStartLorPush && rotaryPressCandidate_) {
     if (LOW == a && HIGH == b) {
       rotaryPressConfirmed_ = true;   // still down: a real press
@@ -232,11 +291,22 @@ void CJMCU111::poll() {
   } else if (rotationStatus_ == kRotationStatusReleasing) {
     if (HIGH == a && HIGH == b) {
       if (now - rotaryReleaseAt_ >= kReleaseMs) {
-        countPush(rotaryReleaseAt_);   // up long enough: the push is over
+        confirmPush(rotaryReleaseAt_);   // up long enough: the push is over
         rotationStatus_ = kRotationStatusWaiting;
       }
     } else if (LOW == a && HIGH == b) {
       rotationStatus_ = kRotationStatusStartLorPush;   // down again (its interrupt lost): the same push goes on
+    }
+  }
+  if (rotaryPushPending_ && (now - rotaryPendingReleaseAt_) >= ENCODER_PUSH_GB_QUIET_MS) {
+    // Gb stayed still after the release: the push counts
+    rotaryPushPending_ = false;
+    ++rotaryPushCount_;
+    rotaryPushDuration_ = rotaryPendingReleaseAt_ - rotaryPendingPressAt_;   // press -> release, msec
+    rotaryPushPressTime_ = rotaryPendingPressAt_;
+    rotaryInputDetected_ = true;
+    if (rotaryPushDuration_ < pushLongMs_) {
+      ++rotaryPushesAccepted_;
     }
   }
   interrupts();
@@ -256,6 +326,10 @@ void CJMCU111::isrGx() {
 
   isrGxTime_ = millis();
 
+  if (rotationInputB != rotaryGbLevel_) {
+    noteGbEdge(rotationInputB, isrGxTime_);   // any edge of Gb cancels a push in progress or waiting
+  }
+
   switch (rotationStatus_) {
     case kRotationStatusWaiting:
       if (HIGH == rotationInputA && LOW == rotationInputB) {
@@ -267,6 +341,7 @@ void CJMCU111::isrGx() {
         rotaryPressStart_ = isrGxTime_;
         rotaryPressCandidate_ = true;
         rotaryPressConfirmed_ = false;
+        rotaryPressAfterTurn_ = rotaryHasDetent_ && (isrGxTime_ - rotaryLastDetentAt_) < ENCODER_PUSH_AFTER_TURN_MS;
       }
       break;
 
@@ -295,12 +370,10 @@ void CJMCU111::isrGx() {
         rotationStatus_ = kRotationStatusStartLorPush;   // down again within kReleaseMs: the same push goes on
       }
       else if (HIGH == rotationInputA && LOW == rotationInputB) {
-        countPush(rotaryReleaseAt_);                     // a right turn starts: the push is over
-        rotationStatus_ = kRotationStatusStartR;
+        rotationStatus_ = kRotationStatusStartR;          // a right turn starts: Gb moved, the push is cancelled (noteGbEdge)
       }
       else if (LOW == rotationInputA && LOW == rotationInputB) {
-        countPush(rotaryReleaseAt_);
-        rotationStatus_ = kRotationStatusWaiting;
+        rotationStatus_ = kRotationStatusWaiting;         // Gb moved: the push is cancelled
       }
       break;
 
@@ -341,6 +414,8 @@ void CJMCU111::isrGx() {
         ++rotationCountL_;
         rotaryInputDetected_ = true;
         isrGxLastTime_ = isrGxTime_; // debounce
+        rotaryHasDetent_ = true;
+        rotaryLastDetentAt_ = isrGxTime_;
       }
       break;
 
@@ -354,6 +429,8 @@ void CJMCU111::isrGx() {
         ++rotationCountR_;
         rotaryInputDetected_ = true;
         isrGxLastTime_ = isrGxTime_;
+        rotaryHasDetent_ = true;
+        rotaryLastDetentAt_ = isrGxTime_;
       }
       break;
   }

@@ -194,6 +194,8 @@ void SerialConsole::update(const Journal &journal, bool idle) {
       dimmerAsked_ = true;
     } else if (command == 'b' || command == 'B') {
       pressureAsked_ = true;
+    } else if (command == 'e' || command == 'E') {
+      encoderAsked_ = true;
     }
     // any other character (a newline after the letter, noise) is ignored
   }

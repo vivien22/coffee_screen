@@ -15,6 +15,13 @@
   confirms a press it sees still down, ends the releases, and a press whose pins are back up without an interrupt is counted only
   if a poll had confirmed it (a real push), else forgotten (a glitch). A held push is reported only once confirmed.
 
+  Filters of the short push (2026-12-08, asked by the user: a turn stopped half way through a detent was read as a push):
+  - a push whose press starts less than ENCODER_PUSH_AFTER_TURN_MS (300 ms) after the last counted detent is rejected;
+  - a push is cancelled when Gb moves (any edge) between the press and the release, or within ENCODER_PUSH_GB_QUIET_MS (100 ms)
+    after the release: a push is registered once those 100 ms have passed with Gb still (Ga up kReleaseMs, then Gb quiet).
+  Both are counted (takeStats(), console letter e) to tune them on the machine. A long push (held longPushMs) is reported while it
+  is held and is not concerned by the first rule.
+
   This program is free software: you can redistribute it and/or modify
   it under the terms of the GNU General Public License as published by
   the Free Software Foundation, version 3.
@@ -32,6 +39,8 @@
 #define CJMCU111_H
 
 #include <Arduino.h>
+#include <stdio.h>
+#include "../Config.h"   // ENCODER_PUSH_AFTER_TURN_MS, ENCODER_PUSH_GB_QUIET_MS
 
 // Uncomment to output a signal on two pins during the ISR (for oscilloscope analysis)
 //#define CJMCU_111_DEBUG 1
@@ -67,6 +76,14 @@ class CJMCU111 {
     // event returned by update(). A short push is reported after the double push delay:
     // use this time instead of millis() to start a timer exactly when the button was pressed.
     unsigned long eventPressTime() const;
+
+    // The counters of the filters since the last call (then reset): short pushes accepted, pushes rejected because they
+    // started less than ENCODER_PUSH_AFTER_TURN_MS after a detent, pushes cancelled by a move of Gb (only a press that had lasted
+    // longer than the glitch filter counts: the start of every left turn moves Gb at once)
+    static void takeStats(unsigned long &accepted, unsigned long &rejectedAfterTurn, unsigned long &rejectedGb);
+
+    // The same as one line for the serial console ("ENCODER pushes 3 | rejected after turn 12 | rejected gb 5"), the counters reset
+    static size_t takeStatusLine(char *line, size_t size);
 
     // --- Raw reading (do not mix with update()) ---
     // Returns true if there was a rotation or a push since the last call.
@@ -116,7 +133,21 @@ class CJMCU111 {
     static const byte isrGxDebounceDuration_ = 30; // msec: a push shorter than this is a glitch (was 2 in the demo)
     static const byte kReleaseMs = 20;             // msec: Ga up this long ends a push (shorter: a glitch, the push goes on)
     static volatile unsigned long rotaryReleaseAt_; // time Ga went up (kRotationStatusReleasing)
-    static void countPush(unsigned long releasedAt);
+    static void confirmPush(unsigned long releasedAt);   // Ga stayed up kReleaseMs: the push waits for Gb to stay still
+    static void noteGbEdge(byte level, unsigned long now);
+    static unsigned int pushLongMs_;                      // longPushMs of the instance (for the count of short pushes)
+
+    // Filters (ISR and poll(), interrupts off)
+    static volatile byte rotaryGbLevel_;               // Gb as last seen: any change is an edge
+    static volatile bool rotaryHasDetent_;             // a detent was counted since begin()
+    static volatile unsigned long rotaryLastDetentAt_; // time (ms) of the last counted detent
+    static volatile bool rotaryPressAfterTurn_;        // the press in progress started too soon after a detent
+    static volatile bool rotaryPushPending_;           // a push waits for ENCODER_PUSH_GB_QUIET_MS of still Gb after its release
+    static volatile unsigned long rotaryPendingReleaseAt_;
+    static volatile unsigned long rotaryPendingPressAt_;
+    static volatile unsigned long rotaryPushesAccepted_;
+    static volatile unsigned long rotaryRejectedAfterTurn_;
+    static volatile unsigned long rotaryRejectedGb_;
 
     // The pins read by the main loop: see the comment at the top. Called by update().
     static void poll();
