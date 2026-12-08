@@ -196,14 +196,14 @@ holds the main loop. The zones of the numbers are never erased over the ring (`e
 | **Turn** the encoder | Changes the selected value (not while an extraction runs, except the temperature) |
 | **Push** of the select button | Flush of the grouphead, as soon as the button goes down; stops a flush or a warm up |
 | **Long push** (800 ms) or **double push** (second push within 350 ms of the release) of the select button | Warms the cup: the flush becomes a warm up, see [below](#flush-and-cup-warming) |
-| **Long push** of the encoder (800 ms) | Opens the settings mode (when nothing runs) in **navigation**, on the volume: its parameter is shown in large digits, **not blinking**. While the encoder is held, the progress arc fills from 0 to full over the 800 ms (shown after 150 ms of hold only, gone at the release or when the push fires); it is the arc of the extraction, so only when nothing runs. Same to leave the mode |
+| **Long push** of the encoder (800 ms) | Opens the settings mode (when nothing runs) in **navigation**, on the volume: its parameter is shown in large digits, **not blinking**. While the encoder is held, the progress arc fills from 0 to full over the 800 ms (shown after 150 ms of hold only, gone at the release or when the push fires); it is the arc of the extraction, so only when nothing runs. **In the mode the whole arc stays lit**: that is what says the mode is on (the navigation otherwise looks like the ready screen) |
 | **Turn** in the settings mode (navigation) | Goes to the next / previous parameter, wrapping around (one notch back from the volume is the temperature); same list and availability as below (CAL only after an extraction, "Time" and "Manual" have their own lists). A quick turn selects at once but only the parameter finally reached is drawn and faded in (`NAVIGATION_SETTLE_MS`, 70 ms after the last notch) |
 | **Push** of the select button in the settings mode (navigation) | Starts the **edit** of the parameter shown, at the release: its row blinks (shown `SETTINGS_BLINK_ON_MS` (0.45 s), fading out, hidden `SETTINGS_BLINK_OFF_MS` (0.45 s), fading in (`SETTINGS_BLINK_FADE_MS`, 0.15 s each); a turn shows it at once) and a turn changes the value; no flush, no warm up |
 | **Push** of the select button in the edit | Validates the parameter (saved and applied as always; CAL is applied and goes back to the volume) and goes back to the navigation, on the same parameter |
-| **Long push** of the encoder in the settings mode, 5 s without any action (a hold counts as an action), the start button or the steam switch | Back to the normal mode, volume selected; what was being edited is kept (CAL validated) |
+| **Push** of the encoder in the settings mode (short or long), 5 s without any action (a hold counts as an action), the start button or the steam switch | Back to the normal mode, volume selected; what was being edited is kept (CAL validated) |
 
-The **select button** is a momentary button between **A5 and GND** (internal pull-up, no resistor). Of the push of the encoder,
-only the long one is used. The short push of the encoder is filtered anyway (it does nothing in the machine yet, but is measured): a push is
+The **select button** is a momentary button between **A5 and GND** (internal pull-up, no resistor). The short push of the encoder
+only leaves the settings mode (since 2026-12-08, at its release; it does nothing elsewhere). It is filtered, as it is easy to make by accident: a push is
 **rejected** when its press starts less than `ENCODER_PUSH_AFTER_TURN_MS` (300 ms) after the last counted detent (a turn stopped half way
 through a detent looks like a push), and **cancelled** when Gb moves (any edge) between the press and the release or within
 `ENCODER_PUSH_GB_QUIET_MS` (100 ms) after the release; so a push is reported 100 ms after its release (Ga up 20 ms, `kReleaseMs`, then Gb
@@ -840,7 +840,7 @@ before the target and learns the delay itself, see [The stop before the target](
 | Function | Nano pin |
 |---|---|
 | Select button (to GND) | A5 |
-| Encoder (rotation; only its long push is used, the short push is filtered and counted) | Ga D3, Gb D2 (interrupts): the CJMCU-111 signals the push on the same two lines Ga / Gb |
+| Encoder (rotation and push; the short push only leaves the settings mode, it is filtered and counted) | Ga D3, Gb D2 (interrupts): the CJMCU-111 signals the push on the same two lines Ga / Gb |
 | TFT chip select | D10 |
 | TFT data / command | D7 |
 | TFT reset | D8 |

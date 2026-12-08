@@ -18,6 +18,9 @@ CJMCU-111 encoder, MAX31865 + PT100, PID heater, pump and 3-way valve relays, tw
   specific code in that folder.
 - The shared pins: pump SSR D4 (after the dimmer, which is in I2C on D1 SDA / D0 SCL), valve A3, flow In A1, flow Out A2 (A1 = channel 6, A2 = channel 7; D2 / D3 = channels 0 / 1; no interrupt on A4
   nor A5; start button A0; steam switch A6; A7 the pressure transducer, `PIN_PRESSURE`, read only with `PRESSURE_SENSOR`, see below). A GPIO gives 8 mA at most.
+- Settings mode, later the same day (asked by the user 2026-12-08, after the encoder filter proved good): the whole progress ring stays lit
+  while in the mode (`ScreenController::stepArc()`, the visual confirmation of the entry that was missing), and a SHORT push of the encoder
+  leaves the mode (long push too). The encoder driver gets a double push window of 0 (no wait). Outside the mode a short push does nothing.
 - Settings mode gestures (asked by the user 2026-12-08, REPLACES the old settings-mode gestures: "the select button = next parameter (at its
   release)" of the notes below and the entry that blinked the row): the long push of the encoder (800 ms) enters / leaves the mode as before,
   in NAVIGATION on the volume: the parameter shown large, NOT blinking, a turn moves to the next / previous parameter (wraps: one notch back

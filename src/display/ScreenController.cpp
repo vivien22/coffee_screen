@@ -255,13 +255,15 @@ void ScreenController::update(uint32_t now) {
 // The segments of the arc that are missing are drawn, at most "most" of them (the loop goes on between two calls). A target smaller
 // than what is shown, or none, erases the ring first.
 void ScreenController::stepArc(uint8_t most) {
-  if (arcErase_ || arcTarget_ < arcShown_) {
+  // In the settings mode the whole ring stays lit: it is what says that the mode is on (the navigation looks like the ready screen)
+  const uint8_t wanted = settingsMode_ ? (uint8_t)ARC_SEGMENTS : arcTarget_;
+  if (arcErase_ || wanted < arcShown_) {
     eraseArc();
     arcShown_ = 0;
     arcErase_ = false;
   }
-  if (arcTarget_ > arcShown_) {
-    const uint8_t last = (arcTarget_ - arcShown_ > most) ? arcShown_ + most : arcTarget_;
+  if (wanted > arcShown_) {
+    const uint8_t last = (wanted - arcShown_ > most) ? arcShown_ + most : wanted;
     drawArcSegments(arcShown_, last);
     arcShown_ = last;
   }

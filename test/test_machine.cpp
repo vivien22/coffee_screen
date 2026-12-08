@@ -1351,10 +1351,22 @@ static void holdArc(){
   // the long push fires: the mode opens, the ring is gone
   encRun(m,200); CHECK(m.settingsMode_ && !m.screen_.holdArc_ && m.screen_.arcTarget_==0);
   encSet(1,1); encRun(m,300); CHECK(m.screen_.arcTarget_==0);
-  // to leave: the same, and the release before the end empties the ring without leaving
-  encSet(0,1); encRun(m,500); CHECK(m.screen_.holdArc_ && m.screen_.arcTarget_>0); encSet(1,1); encRun(m,300);
-  CHECK(m.settingsMode_ && m.screen_.arcTarget_==0 && !m.screen_.holdArc_);
-  encSet(0,1); encRun(m,LONG_PUSH_MS+100); CHECK(!m.settingsMode_ && m.screen_.arcTarget_==0); encSet(1,1); encRun(m,300);
+  // the whole ring stays lit in the mode, even while the encoder is held
+  CHECK(m.screen_.arcShown_==ARC_SEGMENTS);
+  encSet(0,1); encRun(m,500); CHECK(m.settingsMode_ && m.screen_.arcShown_==ARC_SEGMENTS);
+  // a short push leaves the mode, at its release (no wait for a second push), and the ring goes
+  encSet(1,1); encRun(m,ENCODER_PUSH_GB_QUIET_MS+50); CHECK(!m.settingsMode_); encRun(m,300);
+  CHECK(m.screen_.arcShown_==0 && m.screen_.arcTarget_==0 && !m.screen_.holdArc_);
+  // from an edit too: what was set is kept, no flush
+  encHoldLong(m); encTurn(m,-1); pins[PIN_SELECT_BUTTON]=0; encRun(m,100); pins[PIN_SELECT_BUTTON]=1; encRun(m,100); CHECK(m.settingsEditing_);
+  const int16_t before=m.screen_.settings().temperature; encTurn(m,1); encRun(m,400);
+  encSet(0,1); encRun(m,150); encSet(1,1); encRun(m,300);
+  CHECK(!m.settingsMode_ && !m.settingsEditing_ && !m.extraction_.isActive() && m.screen_.settings().temperature==before+1);
+  encRun(m,SETTINGS_SAVE_DELAY_MS+100); CHECK(SettingsStore().load().temperature==before+1);
+  // outside the mode a short push does nothing
+  encSet(0,1); encRun(m,150); encSet(1,1); encRun(m,300); CHECK(!m.settingsMode_ && !m.extraction_.isActive());
+  // the long push still leaves it too
+  encHoldLong(m); CHECK(m.settingsMode_); encHoldLong(m); CHECK(!m.settingsMode_);
   // not while something runs: the arc of the extraction is not touched, the long push does nothing
   m.handleStartButton(); m.flow_.in=20.0f; encRun(m,300); CHECK(m.extraction_.isActive());
   const uint8_t extractionArc=m.screen_.arcTarget_; CHECK(extractionArc>0);

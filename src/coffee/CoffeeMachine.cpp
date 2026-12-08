@@ -12,7 +12,7 @@
 // screen_ is set up by begin(): its members are not given a value by the constructor
 // cppcheck-suppress uninitMemberVar
 CoffeeMachine::CoffeeMachine() :
-  encoder_(PIN_ENCODER_GA, PIN_ENCODER_GB, LONG_PUSH_MS, DOUBLE_PUSH_MS),
+  encoder_(PIN_ENCODER_GA, PIN_ENCODER_GB, LONG_PUSH_MS, 0),   // 0: no double push to wait for, a short push is reported at once
   temperature_(PIN_MAX31865_CS),
   heater_(PIN_HEATER_RELAY),
   extraction_(PIN_PUMP_RELAY, PIN_VALVE_RELAY, flow_),
@@ -526,8 +526,6 @@ void CoffeeMachine::showExtraction(uint32_t now) {
 // ------------------------------------------------------------
 // User actions
 
-// Reads the turns of the encoder and its long push (settings mode; its other pushes are not used). While the machine is in
-// standby, the first action only wakes it up: it is not handled.
 // The progress arc while the encoder is held (asked by the user 2026-12-08): from ENCODER_HOLD_ARC_AFTER_MS of hold it fills from 0 to full
 // over LONG_PUSH_MS, to enter or to leave the settings mode; it goes at the release or when the long push fires (the driver gives 0
 // then). Only when nothing runs: the ring is the one of the extraction, flush and warm up (and of the drops measured after the stop).
@@ -548,12 +546,18 @@ void CoffeeMachine::showHoldArc(uint32_t now) {
   }
 }
 
+// Reads the turns of the encoder and its pushes: the long one enters and leaves the settings mode, a short one only leaves it (it does
+// nothing outside the mode). While the machine is in standby, the first action only wakes it up: it is not handled.
 void CoffeeMachine::pollEncoder() {
   byte leftSteps = 0;
   byte rightSteps = 0;
   PushEvent pushEvent = PUSH_NONE;
 
-  if (!encoder_.update(leftSteps, rightSteps, pushEvent) || (leftSteps == 0 && rightSteps == 0 && pushEvent != PUSH_LONG)) {
+  if (!encoder_.update(leftSteps, rightSteps, pushEvent)) {
+    return;
+  }
+  const bool push = pushEvent == PUSH_LONG || (pushEvent != PUSH_NONE && settingsMode_);
+  if (leftSteps == 0 && rightSteps == 0 && !push) {
     return;
   }
 
@@ -563,7 +567,7 @@ void CoffeeMachine::pollEncoder() {
     return;                     // ...and is not handled
   }
 
-  if (pushEvent == PUSH_LONG) {
+  if (push) {
     screen_.leaveProfileScreen();   // any action but a turn at rest brings the usual screen back
     toggleSettingsMode();
     return;
