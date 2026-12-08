@@ -8,3 +8,5 @@ g++ -std=c++11 -Wall -Wextra -Ilib/TimemoreDot/src test/test_protocol.cpp lib/Ti
 "$B/test_protocol"
 g++ -std=c++11 -Wall -Wextra -Ilib/MirrorDisplay/src test/test_mirror.cpp lib/MirrorDisplay/src/MirrorProtocol.cpp -o "$B/test_mirror"
 "$B/test_mirror"
+g++ -std=c++11 -Wall -Wextra -Ilib/UsbCdcHost/src test/test_cdc.cpp lib/UsbCdcHost/src/CdcDescriptor.cpp -o "$B/test_cdc"
+"$B/test_cdc"

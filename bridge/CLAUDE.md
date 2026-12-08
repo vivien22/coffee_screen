@@ -15,3 +15,8 @@
 - Before telling that something works: build it (`pio run -e esp32s3` and `-e esp32s3_hmi`) and run `./test/run.sh`. It has not been run against a real
   Dot by the assistant: say so when it matters.
 - Commit only when asked, push only when asked ("pousse"). End commit messages with the `Co-Authored-By` line given by the session.
+- `src/bridge` (env `esp32s3_bridge`, started 2026-12-08): the board as USB HOST of the Nano R4 of the coffee machine (`coffee_screen`),
+  through its console (`j`, `s`, `w <grams>`), with a web page and updates over the Wi-Fi (env `esp32s3_bridge_ota`). `lib/UsbCdcHost`
+  is our own small CDC-ACM host (the Arduino core has no driver); `CdcDescriptor.*` is pure C++ (`test/test_cdc.cpp`). Never set 1200
+  baud on the R4: with DTR low it reboots into its bootloader. `wifi_secrets.h` is never committed. Step 1 only (read the journal):
+  planned next are the R4 firmware update by DFU, then the scale and a stored journal.

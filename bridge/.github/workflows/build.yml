@@ -28,3 +28,4 @@ jobs:
       - run: pip install platformio
       - run: pio run -e esp32s3
       - run: pio run -e esp32s3_hmi
+      - run: pio run -e esp32s3_bridge

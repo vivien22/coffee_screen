@@ -232,3 +232,14 @@ The protocol is the one of Timemore's published *Black Mirror SCALE BLE Protocol
 Copyright (c) 2023 kstam); the library here is written for the Dot only, without the plugin registry of that project.
 
 MIT licence, see [LICENSE](LICENSE).
+
+## Bridge to the coffee machine (in progress)
+
+`pio run -e esp32s3_bridge` builds a second program: the board is the USB host of the Arduino Nano R4 of the coffee machine and shows
+its extraction journal in a web page, http://coffee-screen.local. It does not use the scale yet.
+
+1. Copy `src/bridge/wifi_secrets.example.h` to `src/bridge/wifi_secrets.h` and fill it in.
+2. First upload by USB: `pio run -e esp32s3_bridge -t upload`.
+3. Wiring: the USB cable to the R4 with its VBUS wire cut, both boards fed by the same 5 V supply (common ground). Disconnect the 5 V of
+   the supply from the ESP32 board before plugging it into a PC.
+4. Later updates go over the Wi-Fi: `pio run -e esp32s3_bridge_ota -t upload`.
