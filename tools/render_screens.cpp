@@ -24,8 +24,9 @@ static void save(const char *name) {
   fclose(f);
 }
 
+// manual: the "Manual" profile (slot 2) instead of the AUTO one (slot 0)
 static Settings settings(bool manual = false) {
-  Settings s;
+  Settings s = {};   // what is not set below is 0, never garbage
   s.temperature = 93;
   s.volume = 40;
   s.preinfusion = 10;
@@ -34,7 +35,7 @@ static Settings settings(bool manual = false) {
   s.warm = 60;
   s.flowLimit = 0;
   s.loss = DEFAULT_LOSS_ML;
-  s.manual = manual;
+  s.profile = profileIndexOfSlot(manual ? 2 : 0);
   return s;
 }
 
@@ -110,7 +111,7 @@ int main(int argc, char **argv) {
     ScreenController sc; ready(sc); sc.selectProfile(1); sc.selectProfile(1);   // opens, then the next profile
     for (int i = 0; i < 40; i++) { now_ += 20; sc.update(now_); }
     save("profile-gagne");
-    sc.selectProfile(1);   // the next turn: back to the first of the list
+    sc.selectProfile(-1);   // a turn the other way: back to Ascaso
     for (int i = 0; i < 6; i++) { now_ += 20; sc.update(now_); }
     save("profile-fade");
     for (int i = 0; i < 40; i++) { now_ += 20; sc.update(now_); }
