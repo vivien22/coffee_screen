@@ -934,11 +934,13 @@ reaches it), output on **A7**.
 - **"Constant Flow"** (2026-12-08, asked by the user: the flow through the puck must not rise as the puck erodes during the extraction):
   as "Ascaso" (`"menu": true`: the pre-infusion, "Auto", wait, pump level and timeout of the menu and of the phone apply), then an
   extraction with a pump `"constant-flow"` (not a GaggiMate target): 100 % for `CONSTANT_FLOW_SETTLE_MS` (3 s), then the flow through
-  the puck, **In - Out** (the water of the OPV does not go through the coffee), is averaged over `CONSTANT_FLOW_MEASURE_MS` (2 s). That flow
+  the puck, **In - Out** (the water of the OPV does not go through the coffee), is averaged over `CONSTANT_FLOW_MEASURE_MS` (2 s). Once that flow
+  is measured, the pump goes straight to `CONSTANT_FLOW_START_LEVEL` (85 %: above it the level hardly changes the flow, and the
+  extractions of 2026-12-08 let In - Out rise 35 % over the measure while the loop came down from 100 %), and the flow
   is then a **ceiling** held by the loop of the flow limit (`FlowLimit`, on In - Out, `FLOW_LIMIT_GAIN` per window of 1 s): when the puck
   resists less the level of the pump goes down (the pressure drops, the OPV closes first), under it the level climbs back to 100 %. The
   flow held is at least 0.5 ml/s (`FLOW_LIMIT_MIN_TENTHS`) and at most the LIMIT of the menu when one is set. The level never goes under
-  `FLOW_LIMIT_MIN_LEVEL` (42 %, see below). Its stop delay is its own (slot 4). The times are FIRST GUESSES, not tried on the machine yet.
+  `FLOW_LIMIT_MIN_LEVEL` (42 %, see below). Its stop delay is its own (slot 4). The times and the 85 % are FIRST GUESSES (the jump to 85 % is not tried yet).
   Test `test_constant_flow`.
 - **"Manual" and "Time"** (2026-12-07): no target volume; the pump runs at full power with the valve open while the volume (or the weight
   of the scale) and the time go on, until a push of the start button ("Manual" also stops with an error after `DURATION_MAX`, 120 s).

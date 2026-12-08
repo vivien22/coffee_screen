@@ -881,7 +881,8 @@ void ExtractionController::regulatePump(uint32_t now) {
 
 // A CONSTANT_FLOW pump (the "Constant Flow" profile, asked by the user 2026-12-08). The flow through the puck is In - Out: the water that
 // goes back through the OPV does not go through the coffee. The pump runs at full power while the puck settles (CONSTANT_FLOW_SETTLE_MS),
-// then In - Out is averaged over CONSTANT_FLOW_MEASURE_MS: that is the flow the pump can push through this puck. From then on it is a
+// then In - Out is averaged over CONSTANT_FLOW_MEASURE_MS: that is the flow the pump can push through this puck. The pump then goes
+// straight to CONSTANT_FLOW_START_LEVEL (above it the level hardly changes the flow) and the measured flow is a
 // ceiling held by FlowLimit on In - Out: when the puck erodes and resists less, the flow would rise and the level of the pump is lowered
 // (the pressure drops, the OPV closes first); under it the level climbs back up to 100 %.
 uint8_t ExtractionController::regulateConstantFlow(uint32_t now) {
@@ -915,7 +916,7 @@ uint8_t ExtractionController::regulateConstantFlow(uint32_t now) {
   }
   constantFlowMlPerS_ = flow;
   lastFlowSetpoint_ = flow;   // a FLOW phase after it that is not adaptive starts from it
-  flowLimit_.begin(flow, now, net, (float)PUMP_LEVEL_FULL);
+  flowLimit_.begin(flow, now, net, (float)CONSTANT_FLOW_START_LEVEL);
   DEBUG_PRINT(F("Constant flow, ml/s ")); DEBUG_PRINTLN(flow);
   return flowLimit_.tick(now, net);
 }

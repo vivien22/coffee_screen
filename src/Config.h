@@ -285,6 +285,9 @@
 // 100 %, the flow In - Out is measured once the puck has settled, and that flow is then a ceiling (FlowLimit on In - Out, the gain above)
 #define CONSTANT_FLOW_SETTLE_MS           3000UL // full pump before the measure: the puck is pressed and the flow steadies
 #define CONSTANT_FLOW_MEASURE_MS          2000UL // the flow In - Out is averaged over this time (8 updates of the flow sensors)
+// Once measured, the pump goes straight to this level, then the limit takes over (journal #148 / #149 of 2026-12-08: from 100 % the limit
+// needed 5 to 7 s to get down to about 85 %, above which the level hardly changes the flow: In - Out rose 35 % over the measured flow)
+#define CONSTANT_FLOW_START_LEVEL         85     // % (to tune)
 
 // ---------- The pump: SSR (pin PIN_PUMP_RELAY) after the dimmer (DimmerLink, I2C on D1 / D0), see drivers/PumpDimmer.h ----------
 #define PUMP_LEVEL_FULL                   100    // the level of the pump when it runs without a limit (%)

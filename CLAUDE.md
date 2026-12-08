@@ -228,11 +228,12 @@ CJMCU-111 encoder, MAX31865 + PT100, PID heater, pump and 3-way valve relays, tw
   `tools/profile_to_header.py` (also in `test/run.sh`). The flash holds the `"slot"` of the JSON (`ShotProfile::slot`,
   `profileIndexOfSlot()`), never the index: byte 9, the stop delays (8140 by slot), the journal. NEVER change or reuse a slot; a new
   profile takes the next one (<= 7) and is added to `test_profile_slots`.
-- "Constant Flow" profile (asked by the user 2026-12-08, `docs/profiles/constant_flow.json`, index 4, NOT tried on the machine): as
+- "Constant Flow" profile (asked by the user 2026-12-08, `docs/profiles/constant_flow.json`, index 4, first coffees 2026-12-08): as
   "Ascaso" (`"menu": true` -> `ShotProfile::menu`, `makeMenuProfile()`, `ExtractionController::start(..., source)`), then a pump
   `PROFILE_PUMP_CONSTANT_FLOW` (JSON "constant-flow", not GaggiMate): 100 % for `CONSTANT_FLOW_SETTLE_MS`, In - Out averaged over
-  `CONSTANT_FLOW_MEASURE_MS`, then that flow is a ceiling held by `FlowLimit` on In - Out (`regulateConstantFlow()`); min 0.5 ml/s, the
-  menu LIMIT caps it. Test `test_constant_flow`.
+  `CONSTANT_FLOW_MEASURE_MS`, then the pump jumps to `CONSTANT_FLOW_START_LEVEL` 85 % (asked 2026-12-08 after journal #148 / #149; gain
+  unchanged, to raise for this profile only if the flow still rises more than ~15 %) and that flow is a ceiling held by `FlowLimit` on
+  In - Out (`regulateConstantFlow()`); min 0.5 ml/s, the menu LIMIT caps it. Test `test_constant_flow`.
 - "Manual" and "Time" profiles (asked by the user 2026-12-07; `manual.json`, `time.json`): `profileStyle()`, run by
   `ExtractionController::startManual()` (state MANUAL, not journalled); "Time" ends on its duration (`Settings::timeSeconds`, 1..120 s,
   EEPROM 8184) with the arc, and its duration is set in place of the volume (`ParameterEditor::timed()`).

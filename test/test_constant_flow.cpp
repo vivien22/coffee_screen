@@ -87,6 +87,8 @@ int main() {
     CHECK(fabsf(e.pumpSetpoint(now) - 2.0f) < 0.1f);   // what the puck let through at full power, not the 5 ml/s of In
 
     // The puck gives way: it would let 4 ml/s through at full power after 20 s. The pump is lowered, In - Out stays near 2 ml/s.
+    // Straight below the levels that hardly change the flow (less than a window of the limit has passed since the measure)
+    CHECK(e.pumpLevel() == CONSTANT_FLOW_START_LEVEL);
     const uint32_t erodeFrom = now;
     float netAt = 0.0f;
     uint32_t netFrom = 0;
