@@ -46,10 +46,24 @@ class ScreenController {
     void update(uint32_t now);
 
     // ----- User actions -----
-    ActiveParameter activeParameter() const { return editor_.active(); }
+    // The selected parameter (in the navigation of the settings mode: the one the turns reached, even if it is not drawn yet)
+    ActiveParameter activeParameter() const { return navPending_ ? navTarget_ : editor_.active(); }
     const Settings &settings() const { return editor_.settings(); }   // working values (may not be saved)
 
     void selectNextParameter();
+
+    // Navigation of the settings mode: turns `steps` notches (negative: back) from the selected parameter, wrapping around (see
+    // ParameterEditor::moved()). The selection is known at once (activeParameter()); when the turns come fast only the parameter
+    // finally reached is drawn, with its fade, NAVIGATION_SETTLE_MS after the last turn (no fade of the ones passed). settleNavigation()
+    // draws it now (the machine calls it before an edit starts).
+    void moveSelection(int16_t steps);
+    void settleNavigation();
+
+    // The progress arc of a held encoder (the machine only calls it when nothing runs): done goes from 0 to 1. releaseHoldArc() says it is
+    // over: the ring is emptied (clearHoldArc(), nothing running) or left to what has taken it over (an extraction started).
+    void showHoldArc(float done);
+    void clearHoldArc();
+    void dropHoldArc() { holdArc_ = false; }
 
     // Settings changed from the phone while nothing runs: the volume is selected and the screen shows the ready state with them
     void applySettings(const Settings &settings);
@@ -116,6 +130,9 @@ class ScreenController {
     // hidden SETTINGS_BLINK_OFF_MS, fading in (SETTINGS_BLINK_FADE_MS each); a turn or a change of parameter shows it at once and starts
     // again. Call it on every pass.
     void setSettingsBlink(bool on);
+    // The settings mode itself (since 2026-12-08 a navigation, where nothing blinks, and an edit, where the row does): "Time" shows its
+    // duration large in both. Call it on every pass; leaving the mode stops the blinking too.
+    void setSettingsMode(bool on);
     bool settingsRowHidden() const { return blinkPhase_ != BLINK_SHOWN; }   // not at full brightness (fading or hidden)
     bool compact() const { return compact_; }
     void showExtractionStarted(bool keepArc = false);   // keepArc: a warm up that goes on from a flush
@@ -241,6 +258,7 @@ class ScreenController {
 
     // The pressure (see showPressure())
     bool settingsBlink_ = false;        // see setSettingsBlink()
+    bool settingsMode_ = false;         // see setSettingsMode()
     enum BlinkPhase : uint8_t { BLINK_SHOWN, BLINK_FADE_OUT, BLINK_HIDDEN, BLINK_FADE_IN };
     uint8_t blinkPhase_ = BLINK_SHOWN;  // (a BlinkPhase) out of BLINK_SHOWN the drawings of the row wait
     uint8_t blinkLevel_ = 255;          // brightness of the last frame of a fade
@@ -265,6 +283,11 @@ class ScreenController {
     // update() draws the missing ones a few at a time (stepArc); a smaller target (or the end) erases the ring first.
     uint8_t arcTarget_ = 0;
     uint8_t arcShown_ = 0;
+    bool holdArc_ = false;      // the ring shows the hold of the encoder (see showHoldArc())
+    // Navigation: the parameter on the screen while the selection of the editor has moved on (see moveSelection())
+    bool navPending_ = false;
+    ActiveParameter navTarget_ = PARAMETER_VOLUME;   // the parameter reached; editor_.active() is the one on the screen until then
+    uint32_t navAt_ = 0;
     bool arcErase_ = false;
     void stepArc(uint8_t most);
 

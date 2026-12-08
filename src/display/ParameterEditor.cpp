@@ -25,6 +25,18 @@ ActiveParameter ParameterEditor::next() const {
   return next;
 }
 
+ActiveParameter ParameterEditor::moved(ActiveParameter from, int16_t steps) const {
+  ActiveParameter result = from;
+  const int16_t notches = steps < 0 ? -steps : steps;
+  const int16_t direction = steps < 0 ? PARAMETER_COUNT - 1 : 1;   // - 1 modulo the count
+  for (int16_t i = 0; i < notches; i++) {
+    do {
+      result = (ActiveParameter)((result + direction) % PARAMETER_COUNT);
+    } while (!available(result));
+  }
+  return result;
+}
+
 bool ParameterEditor::adjust(int16_t delta, bool steaming) {
   if (manualLike() && !timed() && active_ == PARAMETER_VOLUME) {
     return false;   // MANUAL: the volume is not a target, the field shows 0

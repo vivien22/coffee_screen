@@ -255,10 +255,10 @@ int main() {
     // into the settings mode and out of it: the two rows change size, and come back to what they were
     const Picture atRest = snapshot();
     for (int when : {1, 100, 700, 1300}) {
-      sc.setSettingsBlink(true);
+      sc.setSettingsMode(true); sc.setSettingsBlink(true);
       CHECK(sc.durationSize(PARAMETER_VOLUME) == TEXT_SIZE_LARGE);
       run(sc, when);
-      sc.setSettingsBlink(false);
+      sc.setSettingsMode(false);
       CHECK(sc.durationSize(PARAMETER_VOLUME) == TEXT_SIZE_SMALL);
       settle(sc);
       CHECK(differences(atRest, snapshot()) == 0);

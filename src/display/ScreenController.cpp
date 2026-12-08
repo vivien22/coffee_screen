@@ -242,6 +242,9 @@ void ScreenController::update(uint32_t now) {
     drawDrop(dropBlink_.visible());
   }
 
+  if (navPending_ && (uint32_t)(now - navAt_) >= NAVIGATION_SETTLE_MS) {
+    settleNavigation();   // the turning paused: the parameter reached is drawn
+  }
   stepFades(now);
   stepSettingsBlink(now);
   render(now);
@@ -276,6 +279,20 @@ void ScreenController::showWaterSent(float netMl, float waitSeconds) {
   }
   const float water = netMl + (waitMl > 0.0f ? waitSeconds * ARC_WAIT_ML_PER_S : 0.0f);
   showArcProgress(water / needed);
+}
+
+// The hold of the encoder (settings mode, nothing running): the ring fills with the time held. It uses the ring of the extraction, which is
+// empty when nothing runs.
+void ScreenController::showHoldArc(float done) {
+  holdArc_ = true;
+  showArcProgress(done);
+}
+
+void ScreenController::clearHoldArc() {
+  if (holdArc_) {
+    holdArc_ = false;
+    arcTarget_ = 0;   // erased by the next stepArc()
+  }
 }
 
 void ScreenController::startFlushArc() {
@@ -338,9 +355,35 @@ void ScreenController::selectNextParameter() {
   activate(editor_.next(), true);
 }
 
+void ScreenController::moveSelection(int16_t steps) {
+  const ActiveParameter target = editor_.moved(activeParameter(), steps);
+  if (target == activeParameter()) {
+    return;
+  }
+  if (FADE_OUT_MS + FADE_IN_MS == 0 || NAVIGATION_SETTLE_MS == 0 || steamScreen()) {
+    activate(target, true);
+    return;
+  }
+  navPending_ = true;   // the screen keeps showing editor_.active() until the turning pauses
+  navTarget_ = target;
+  navAt_ = lastNow_;
+}
+
+// The screen goes from the parameter it shows to the one selected: ONE change, whatever the parameters passed on the way
+void ScreenController::settleNavigation() {
+  if (!navPending_) {
+    return;
+  }
+  navPending_ = false;
+  if (navTarget_ != editor_.active()) {   // (else turned all the way round: nothing changed)
+    activate(navTarget_, true);
+  }
+}
+
 // Selects a parameter and sets what its field shows: the setpoint while the temperature is edited, the target
 // volume when the volume is selected, the live temperature again when the temperature is left.
 void ScreenController::activate(ActiveParameter next, bool animate, bool modeChange) {
+  settleNavigation();   // a selection that is only known, not drawn yet, is drawn first: the rows below start from what is on the screen
   // What the rows show now. A row that was fading shows its final look at once: the next change starts from it.
   RowLook before[ROW_COUNT];
   for (uint8_t row = 0; row < ROW_COUNT; row++) {
@@ -934,7 +977,7 @@ void ScreenController::drawDurationValue(int16_t value, bool redrawTag, uint8_t 
 
 // "Time": the volume stays in large digits as with the other profiles; the duration takes them only while it is being set
 bool ScreenController::timeBeingSet(ActiveParameter active) const {
-  return settingsBlink_ && editor_.timed() && active == PARAMETER_VOLUME;
+  return settingsMode_ && editor_.timed() && active == PARAMETER_VOLUME;
 }
 
 TextSize ScreenController::durationSize(ActiveParameter active) const {
@@ -1195,10 +1238,22 @@ void ScreenController::setSettingsBlink(bool on) {
     return;
   }
   showSettingsRow();
-  const RowLook volumeBefore = lookOf(ROW_VOLUME, editor_.active());
-  const RowLook durationBefore = lookOf(ROW_DURATION, editor_.active());
   settingsBlink_ = on;
   settingsBlinkAt_ = lastNow_;
+}
+
+// The settings mode as a whole (navigation or edit): "Time" shows its duration large in it (see timeBeingSet()). Leaving it stops the blinking.
+void ScreenController::setSettingsMode(bool on) {
+  if (on == settingsMode_) {
+    return;
+  }
+  if (!on) {
+    setSettingsBlink(false);
+  }
+  showSettingsRow();
+  const RowLook volumeBefore = lookOf(ROW_VOLUME, editor_.active());
+  const RowLook durationBefore = lookOf(ROW_DURATION, editor_.active());
+  settingsMode_ = on;
   // "Time": the digits of the two rows change size with the mode (see timeBeingSet())
   resizeRow(ROW_VOLUME, volumeBefore);
   resizeRow(ROW_DURATION, durationBefore);

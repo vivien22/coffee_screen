@@ -369,6 +369,40 @@ int main() {
     CHECK(shown > 5 && hidden > 5);   // it blinks
   }
 
+  // Navigation of the settings mode (2026-12-08): quick turns select at once (activeParameter()) but draw ONLY the parameter finally reached,
+  // NAVIGATION_SETTLE_MS after the last turn: nothing of the parameters passed on the way is drawn, and the end is the same as three
+  // plain changes of parameter
+  {
+    Picture reference;
+    {
+      ScreenController sc;
+      ready(sc);
+      sc.selectNextParameter(); sc.selectNextParameter(); sc.selectNextParameter();   // volume -> pre-infusion -> warm -> limit
+      run(sc, TOTAL + 200);
+      reference = snapshot();
+    }
+    ScreenController sc;
+    ready(sc);
+    const Picture start = snapshot();
+    sc.moveSelection(1); CHECK(sc.activeParameter() == PARAMETER_PREINFUSION);
+    run(sc, 20);
+    sc.moveSelection(1); CHECK(sc.activeParameter() == PARAMETER_WARM);
+    run(sc, 20);
+    sc.moveSelection(1); CHECK(sc.activeParameter() == PARAMETER_FLOW_LIMIT);
+    bool drawn = false;
+    for (uint32_t i = 0; i < NAVIGATION_SETTLE_MS - 5; i++) { run(sc, 1); if (snapshot() != start) drawn = true; }
+    CHECK(!drawn);   // nothing yet: the parameters on the way are not shown
+    run(sc, TOTAL + 200);
+    CHECK(sc.activeParameter() == PARAMETER_FLOW_LIMIT && snapshot() == reference);
+    // all the way round: nothing changes on the screen
+    sc.moveSelection(-3); sc.moveSelection(3);
+    run(sc, TOTAL + 200);
+    CHECK(sc.activeParameter() == PARAMETER_FLOW_LIMIT && snapshot() == reference);
+    // wrapping: one notch back from the volume is the temperature
+    sc.moveSelection(-3); run(sc, TOTAL + 200); CHECK(sc.activeParameter() == PARAMETER_VOLUME);
+    sc.moveSelection(-1); CHECK(sc.activeParameter() == PARAMETER_TEMPERATURE); run(sc, TOTAL + 200);
+  }
+
   if (fails == 0) printf("test_fade: ALL OK\n");
   return fails ? 1 : 0;
 }

@@ -43,11 +43,11 @@ class CoffeeMachine {
   private:
     // User actions
     void pollEncoder();        // the turns of the encoder and its long push
-    void pollSelectButton();   // the select button: flush, warm up, next setting (see the .cpp)
+    void pollSelectButton();   // the select button: flush, warm up, edit / validate in the settings mode (see the .cpp)
     void pollStartButton();    // the start / stop button: acts on the push
     void handleStartButton();  // extraction running: handleExtractionPush(); nothing running: keep the settings, volume, start
     void startExtraction(uint32_t pressTime);   // keep the settings and start the AUTO extraction
-    void handlePush(PushEvent pushEvent);   // short (flush / next parameter), double or long (warm up)
+    void handlePush(PushEvent pushEvent);   // short (flush; settings mode: start / validate the edit), double or long (warm up)
     void handleExtractionPush();   // what the start / stop button does while something runs: end the extraction, the flush or the warm up
     void startFlush();         // push of the select button, nothing running
     void startWarm();          // double or long push of the select button: replaces the flush
@@ -55,8 +55,10 @@ class CoffeeMachine {
     void leaveSettingsMode();  // long push of the encoder, or timeout
     void endSettingsMode();    // the mode ends, on the machine and on the screen
     bool readyForWater();      // a flush or a warm up can start: what was being set is kept, the volume is selected
-    void selectNextParameter();   // select the next parameter (volume, pre-infusion, wait, flush, temperature); ignored during
-                                  // the extraction, a flush or a warm up
+    void navigateSettings(int16_t steps);   // settings mode, navigation: a turn goes to the next / previous parameter (wraps around)
+    void toggleEdit();         // settings mode, push of the select button: navigation -> edit of the parameter shown -> validated, navigation
+    bool validateParameter();  // the parameter edited is validated (CAL applied, settings saved); false: CAL went back to the volume
+    void showHoldArc(uint32_t now);   // the progress arc of the encoder held (nothing running)
     void pollSteamSwitch();    // a move of the steam switch: closed asks for the steaming mode, open leaves it
     void enterSteamingWhenFree(uint32_t now);   // the mode asked for starts once nothing is going on
     void enterSteaming();
@@ -108,7 +110,8 @@ class CoffeeMachine {
     SelectHold selectHold_ = SELECT_NOTHING;
     bool selectFlushClicked_ = false;   // the push that started a flush was released at selectReleasedAt_
     uint32_t selectReleasedAt_ = 0;
-    bool settingsMode_ = false;         // settings mode: the select button goes through the parameters (no flush, no warm up)
+    bool settingsMode_ = false;         // settings mode (no flush, no warm up): a turn navigates, the select button edits (see settingsEditing_)
+    bool settingsEditing_ = false;      // settings mode: the parameter shown is being edited (its row blinks, a turn changes the value)
     SteamSwitch steamSwitch_{PIN_STEAM_SWITCH};
     bool steamAsked_ = false;          // the switch was closed and the steaming mode has not started yet
     bool steaming_ = false;           // steaming mode (see enterSteaming)

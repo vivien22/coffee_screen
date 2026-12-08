@@ -99,6 +99,7 @@ void CoffeeMachine::update() {
   // must not be later than "now".
   platformTrace(TRACE_INPUTS);
   pollEncoder();
+  showHoldArc(millis());
   pollSelectButton();
   pollStartButton();
   pollSteamSwitch();
@@ -198,7 +199,8 @@ void CoffeeMachine::update() {
     screen_.showTemperatureError();   // the heater is off (see HeaterController)
   }
   screen_.showHeaterState(heater_.isOn());
-  screen_.setSettingsBlink(settingsMode_);   // the row being set blinks in the settings mode
+  screen_.setSettingsMode(settingsMode_);
+  screen_.setSettingsBlink(settingsMode_ && settingsEditing_);   // the row being set blinks in the settings mode (edit), not in the navigation
   // The pressure: the compact top of the screen while something runs, under STEAM in the steaming mode
   screen_.showPressure(now, pressure_.present(), extraction_.isActive(), pressure_.bar(), pressure_.valid());
   {
@@ -526,6 +528,26 @@ void CoffeeMachine::showExtraction(uint32_t now) {
 
 // Reads the turns of the encoder and its long push (settings mode; its other pushes are not used). While the machine is in
 // standby, the first action only wakes it up: it is not handled.
+// The progress arc while the encoder is held (asked by the user 2026-12-08): from ENCODER_HOLD_ARC_AFTER_MS of hold it fills from 0 to full
+// over LONG_PUSH_MS, to enter or to leave the settings mode; it goes at the release or when the long push fires (the driver gives 0
+// then). Only when nothing runs: the ring is the one of the extraction, flush and warm up (and of the drops measured after the stop).
+// A hold is an action: the settings mode does not time out under it.
+void CoffeeMachine::showHoldArc(uint32_t now) {
+  const unsigned long held = encoder_.holdProgressMs();
+  const bool idle = !extraction_.isActive() && !extraction_.hasNoWaterError() && !extraction_.settlePending() && !arcOnDrops_ &&
+                    !steaming_ && !cooldown_.active() && !standby_;
+  if (!idle) {
+    screen_.dropHoldArc();   // an extraction has taken the ring (or starts with it empty): leave it alone
+    return;
+  }
+  if (held >= ENCODER_HOLD_ARC_AFTER_MS) {
+    lastActivityAt_ = now;
+    screen_.showHoldArc((float)held / (float)LONG_PUSH_MS);
+  } else {
+    screen_.clearHoldArc();
+  }
+}
+
 void CoffeeMachine::pollEncoder() {
   byte leftSteps = 0;
   byte rightSteps = 0;
@@ -549,7 +571,11 @@ void CoffeeMachine::pollEncoder() {
 
   const int16_t delta = ((int16_t)rightSteps - (int16_t)leftSteps) * ENCODER_STEP;
   if (delta != 0) {
-    adjustActiveParameter(delta);
+    if (settingsMode_ && !settingsEditing_) {
+      navigateSettings(delta);   // settings mode, navigation: the turn moves to another parameter
+    } else {
+      adjustActiveParameter(delta);
+    }
   }
 }
 
@@ -557,7 +583,7 @@ void CoffeeMachine::pollEncoder() {
 //   normal: the flush starts at the push itself (no wait for the release). Held LONG_PUSH_MS, or pushed a second time within
 //           DOUBLE_PUSH_MS of the release, the flush turns into a warm up (the pump keeps running). A push during a flush or a warm
 //           up stops it, and does nothing else.
-//   settings mode (long push of the encoder): a push selects the next parameter, at its release.
+//   settings mode (long push of the encoder): a push starts the edit of the parameter shown, or validates it, at its release.
 void CoffeeMachine::pollSelectButton() {
   const uint32_t now = millis();
   const ButtonEvent event = selectButton_.update(now);
@@ -606,7 +632,7 @@ void CoffeeMachine::pollSelectButton() {
 // What each push of the select button does (nothing in the steaming mode and its cooldown).
 // CAL set directly over a result: the push validates it first (like any other action), then does what it does (a flush, below).
 // Normal mode: short = flush (or stops the flush / warm up), double or long = warm up of the cup.
-// Settings mode: short = next parameter, nothing else.
+// Settings mode: short = start the edit of the parameter shown / validate it (toggleEdit()), nothing else.
 void CoffeeMachine::handlePush(PushEvent pushEvent) {
   if (stopCalibration("button")) {
     return;   // the push stops the calibration, nothing else
@@ -619,7 +645,7 @@ void CoffeeMachine::handlePush(PushEvent pushEvent) {
   }
   if (settingsMode_) {
     if (pushEvent == PUSH_SHORT) {
-      selectNextParameter();
+      toggleEdit();
     }
     return;
   }
@@ -640,7 +666,8 @@ void CoffeeMachine::handlePush(PushEvent pushEvent) {
   }
 }
 
-// Long push of the encoder: into the settings mode (only when nothing runs: not during an extraction, a flush or a warm up) and out of
+// Long push of the encoder: into the settings mode, in NAVIGATION on the volume (asked by the user 2026-12-08; it REPLACES the entry that
+// blinked the row and the select button as next parameter), and out of it. (Only when nothing runs: not during an extraction, a flush or a warm up) and out of
 // it. The volume stays selected at the entry: the row being set blinks in the mode (ScreenController::setSettingsBlink, asked by the
 // user 2026-12-06; until then the parameter after the volume was selected to show the mode).
 void CoffeeMachine::toggleSettingsMode() {
@@ -654,13 +681,15 @@ void CoffeeMachine::toggleSettingsMode() {
     leaveSettingsMode();
   } else if (!extraction_.isActive() && !extraction_.hasNoWaterError()) {
     settingsMode_ = true;
+    settingsEditing_ = false;   // the navigation: the volume is shown, not blinking
     screen_.selectVolume();
   }
 }
 
 void CoffeeMachine::endSettingsMode() {
   settingsMode_ = false;
-  screen_.setSettingsBlink(false);
+  settingsEditing_ = false;
+  screen_.setSettingsMode(false);   // (the blinking stops with it)
 }
 
 // Long push of the encoder or SETTINGS_MODE_TIMEOUT_MS without any action: what was being set is kept, the volume is selected again.
@@ -997,22 +1026,45 @@ void CoffeeMachine::handleStartButton() {
   startExtraction(millis());
 }
 
-// Short push in the settings mode: validates the parameter being edited and selects the next one (the cycle is in ScreenController.h).
-// Ignored while something runs (extraction, flush, warm up). Validating CAL applies the calibration.
-void CoffeeMachine::selectNextParameter() {
+// Settings mode, navigation (asked by the user 2026-12-08): a turn goes to the next / previous parameter of the cycle, wrapping around (the
+// list and the availability are those of the old select button: ParameterEditor::moved()). The parameter is shown in large digits, not
+// blinking. Ignored while something runs (extraction, flush, warm up) or after a no-water error.
+void CoffeeMachine::navigateSettings(int16_t steps) {
+  if (extraction_.isActive() || extraction_.hasNoWaterError()) {
+    return;
+  }
+  screen_.moveSelection(steps);
+}
+
+// Settings mode, push of the select button (at its release): in navigation it starts the edit of the parameter shown (its row blinks, a
+// turn changes the value); in edit it validates it and goes back to the navigation on the same parameter. Ignored while something runs.
+void CoffeeMachine::toggleEdit() {
   if (extraction_.isActive() || extraction_.hasNoWaterError()) {
     return;   // the error: ignored until it is cleared by the start button
   }
+  if (!settingsEditing_) {
+    screen_.settleNavigation();   // the parameter the turns reached is the one on the screen
+    settingsEditing_ = true;
+    return;
+  }
+  settingsEditing_ = false;
+  if (validateParameter() && screen_.activeParameter() == PARAMETER_CALIBRATION) {
+    screen_.selectVolume();   // the weight was not changed: CAL has left the list, the volume is shown
+  }
+}
+
+// The parameter being edited is validated: written (only if it changed) and applied; the weight entered in CAL corrects the loss, used by the
+// next extractions. False when CAL went back to the volume (a weight was entered: CAL is done).
+bool CoffeeMachine::validateParameter() {
   if (screen_.activeParameter() == PARAMETER_CALIBRATION) {
-    // The cup weight entered corrects the loss, used by the next extractions
     validateCalibration();
     if (screen_.activeParameter() == PARAMETER_VOLUME) {
       saveSettings();
-      return;   // a weight was entered: back to the volume, the rest of the cycle is skipped
+      return false;
     }
   }
   saveSettings();   // the parameter that was edited is validated (written only if it changed)
-  screen_.selectNextParameter();
+  return true;
 }
 
 // The command s of the serial console (settings/RemoteSettings.h). The list can always be read. A change is refused while

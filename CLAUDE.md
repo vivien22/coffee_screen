@@ -18,10 +18,24 @@ CJMCU-111 encoder, MAX31865 + PT100, PID heater, pump and 3-way valve relays, tw
   specific code in that folder.
 - The shared pins: pump SSR D4 (after the dimmer, which is in I2C on D1 SDA / D0 SCL), valve A3, flow In A1, flow Out A2 (A1 = channel 6, A2 = channel 7; D2 / D3 = channels 0 / 1; no interrupt on A4
   nor A5; start button A0; steam switch A6; A7 the pressure transducer, `PIN_PRESSURE`, read only with `PRESSURE_SENSOR`, see below). A GPIO gives 8 mA at most.
+- Settings mode gestures (asked by the user 2026-12-08, REPLACES the old settings-mode gestures: "the select button = next parameter (at its
+  release)" of the notes below and the entry that blinked the row): the long push of the encoder (800 ms) enters / leaves the mode as before,
+  in NAVIGATION on the volume: the parameter shown large, NOT blinking, a turn moves to the next / previous parameter (wraps: one notch back
+  from the volume = the temperature; list and availability as `ParameterEditor::next()`, `ParameterEditor::moved()`; a quick turn selects at
+  once but only the parameter finally reached is drawn, `ScreenController::moveSelection()` / `settleNavigation()`, `NAVIGATION_SETTLE_MS`).
+  A push of the select button (at its release) in navigation = EDIT of that parameter (row blinks, `setSettingsBlink`, a turn changes the
+  value); a push in the edit validates (`CoffeeMachine::validateParameter()`: same save / apply / CAL semantics as the old next-parameter
+  validation) and goes back to navigation on the same parameter (CAL: back on the volume). `CoffeeMachine::toggleEdit()`, `navigateSettings()`,
+  member `settingsEditing_`; `ScreenController::setSettingsMode()` (Time shows its duration large in both) and `setSettingsBlink()` (edit
+  only). Leaving: long push, 5 s without action (a hold counts as one), start button, steam switch, as before. No flush and no warm up in the
+  mode. While the encoder is held the progress arc (the ring of the extraction) fills over `LONG_PUSH_MS`, shown after
+  `ENCODER_HOLD_ARC_AFTER_MS` (150) of hold, only when nothing runs (`CoffeeMachine::showHoldArc()`, `CJMCU111::holdProgressMs()`,
+  `ScreenController::showHoldArc / clearHoldArc / dropHoldArc`). The machine no longer has `selectNextParameter()`: `test_machine` has a
+  helper `nextParam()` with that old behaviour to reach a parameter. Tests: `settingsNavigation()` and `holdArc()` of `test_machine`, `test_fade`.
 - Select button gestures (asked by the user 2026-12-05, REPLACES the gestures of the two notes below and every "double push = next
   parameter" elsewhere): the flush starts at the push itself; a long push OR a double push turns it into a warm up (tag WARM blinking in
   the duration field). Settings mode: entered and left by a long push of the ENCODER (no flush), the select button then = next parameter
-  (at its release), no flush or warm up; also left after 5 s without action (`SETTINGS_MODE_TIMEOUT_MS`; 30 s before 2026-12-07), the start button or the
+  (at its release; REPLACED 2026-12-08, see above), no flush or warm up; also left after 5 s without action (`SETTINGS_MODE_TIMEOUT_MS`; 30 s before 2026-12-07), the start button or the
   steam switch.
 - Filter of the short push of the encoder (asked by the user 2026-12-08; no change of behaviour: the short push still does nothing in the
   machine): `drivers/CJMCU111` rejects a push whose press starts less than `ENCODER_PUSH_AFTER_TURN_MS` (300) after the last counted

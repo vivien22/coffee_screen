@@ -48,6 +48,11 @@ class ParameterEditor {
     //   volume -> [CAL, only after an extraction] -> pre-infusion -> warm -> limit -> wait -> flush -> temperature -> volume
     ActiveParameter next() const;
 
+    // The parameter reached by turning `steps` notches from `from` in the same cycle (negative: backwards), wrapping
+    // around: one notch back from the volume is the temperature. The same list and the same availability rules as next() (CAL
+    // only after an extraction, no pre-infusion / limit / wait with "Manual" and "Time").
+    ActiveParameter moved(ActiveParameter from, int16_t steps) const;
+
     // Adds delta to the selected parameter, kept between VALUE_MIN and its maximum (VOLUME_MAX, PREINFUSION_MAX_ML,
     // PREINFUSION_WAIT_MAX_SECONDS, FLUSH_MAX_SECONDS, TEMPERATURE_MAX...). steaming: the temperature is the
     // steaming one. Returns true if the value changed. With the "Manual" profile the volume is not a target: it does not change.

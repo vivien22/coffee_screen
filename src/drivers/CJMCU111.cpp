@@ -118,6 +118,7 @@ bool CJMCU111::update(byte &left, byte &right, PushEvent &event) {
   unsigned long heldMs = 0;
   unsigned long pressStartMs = 0;
   bool held = pushHeld(heldMs, pressStartMs);
+  holdMs_ = (held && !longPushReported_) ? heldMs : 0;   // (updated again below when the long push is reported now)
 
   byte push = 0;
   unsigned long pushDurationMs = 0;
@@ -170,6 +171,7 @@ bool CJMCU111::update(byte &left, byte &right, PushEvent &event) {
   } else if (held && !longPushReported_ && heldMs >= longPushThresholdMs_) {
     // the button has been held long enough: report the long push now
     longPushReported_ = true;
+    holdMs_ = 0;
     if (shortPushPending_) {
       shortPushPending_ = false;
       event = PUSH_SHORT;

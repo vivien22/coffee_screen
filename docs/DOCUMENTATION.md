@@ -87,6 +87,8 @@ is lit while the heater is on. The parameter being edited is shown with **large 
 
 ### Settings: the settings mode cycle
 
+Since 2026-12-08 the settings mode has two levels: **navigation** (a turn picks the parameter, shown large, not blinking) and **edit** (push of the select button: the row blinks, a turn changes the value, a push validates and goes back to the navigation). See [Using the machine](#-using-the-machine).
+
 <table>
 <tr>
 <td align="center"><img src="images/set-volume.png" width="200"><br><b>Volume</b><br>target in the cup</td>
@@ -151,7 +153,7 @@ The screen moves a little when something changes, and never blinks:
 
 - **Seconds**: during an extraction the digits of the duration roll (the old digit leaves upward, the new one comes up from below,
   `ROLL_DURATION_MS` = 260 ms). The volume does not roll: its digits are replaced at once.
-- **Change of parameter** (push in the settings mode): the rows whose look changes (size of the digits, tag, unit) fade out in `FADE_OUT_MS` = 60 ms,
+- **Change of parameter** (a turn in the navigation of the settings mode): the rows whose look changes (size of the digits, tag, unit) fade out in `FADE_OUT_MS` = 60 ms,
   then the new look fades in in `FADE_IN_MS` = 550 ms, from `FADE_IN_START_PERCENT` = 20 % of the brightness to 100 % (ease-out). Each
   look is drawn at its own size and place: no zoom, the old and the new are never drawn together. When the selection goes to another
   row (temperature, volume, duration), the row that was selected goes back to its normal size at once.
@@ -194,9 +196,11 @@ holds the main loop. The zones of the numbers are never erased over the ring (`e
 | **Turn** the encoder | Changes the selected value (not while an extraction runs, except the temperature) |
 | **Push** of the select button | Flush of the grouphead, as soon as the button goes down; stops a flush or a warm up |
 | **Long push** (800 ms) or **double push** (second push within 350 ms of the release) of the select button | Warms the cup: the flush becomes a warm up, see [below](#flush-and-cup-warming) |
-| **Long push** of the encoder (800 ms) | Opens the settings mode (when nothing runs), on the volume. In the mode the row being set blinks: shown `SETTINGS_BLINK_ON_MS` (0.45 s), fading out, hidden `SETTINGS_BLINK_OFF_MS` (0.45 s), fading in (`SETTINGS_BLINK_FADE_MS`, 0.15 s each); a turn shows it at once |
-| **Push** in the settings mode | Validates the edited parameter and selects the next one (at the release); no flush, no warm up |
-| **Long push** of the encoder in the settings mode, or 5 s without any action | Back to the normal mode, volume selected |
+| **Long push** of the encoder (800 ms) | Opens the settings mode (when nothing runs) in **navigation**, on the volume: its parameter is shown in large digits, **not blinking**. While the encoder is held, the progress arc fills from 0 to full over the 800 ms (shown after 150 ms of hold only, gone at the release or when the push fires); it is the arc of the extraction, so only when nothing runs. Same to leave the mode |
+| **Turn** in the settings mode (navigation) | Goes to the next / previous parameter, wrapping around (one notch back from the volume is the temperature); same list and availability as below (CAL only after an extraction, "Time" and "Manual" have their own lists). A quick turn selects at once but only the parameter finally reached is drawn and faded in (`NAVIGATION_SETTLE_MS`, 70 ms after the last notch) |
+| **Push** of the select button in the settings mode (navigation) | Starts the **edit** of the parameter shown, at the release: its row blinks (shown `SETTINGS_BLINK_ON_MS` (0.45 s), fading out, hidden `SETTINGS_BLINK_OFF_MS` (0.45 s), fading in (`SETTINGS_BLINK_FADE_MS`, 0.15 s each); a turn shows it at once) and a turn changes the value; no flush, no warm up |
+| **Push** of the select button in the edit | Validates the parameter (saved and applied as always; CAL is applied and goes back to the volume) and goes back to the navigation, on the same parameter |
+| **Long push** of the encoder in the settings mode, 5 s without any action (a hold counts as an action), the start button or the steam switch | Back to the normal mode, volume selected; what was being edited is kept (CAL validated) |
 
 The **select button** is a momentary button between **A5 and GND** (internal pull-up, no resistor). Of the push of the encoder,
 only the long one is used. The short push of the encoder is filtered anyway (it does nothing in the machine yet, but is measured): a push is
@@ -507,7 +511,7 @@ loop of the machine waits), so the machine writes as little as possible and at q
 several ranges of bytes with ONE block operation, none when nothing changed; the command `p` of the serial console counts them, see the
 performance trace):
 
-- at a push in the settings mode (the edited parameter is validated), at a change of mode and at each turn of the encoder in the steaming mode
+- at a push of the select button that validates the edit in the settings mode, at a change of mode and at each turn of the encoder in the steaming mode
   (SteamingTemp): the change is applied at once (the heater gets the new setpoint) and **written `SETTINGS_SAVE_DELAY_MS` = 1.5 s after the
   last change**, in one block operation (the 22 bytes of the settings): a series of detents in the steaming mode writes once, when the
   turning stops. A power cut within that second and a half loses the last change;
@@ -586,8 +590,8 @@ The extraction stops when this reaches the target volume. The loss starts at 50 
 the machine corrects by itself:
 
 1. brew in AUTO, and weigh the cup (1 g = 1 ml),
-2. in the settings mode (hold the encoder), go to **CAL**: turn to enter the real weight,
-3. a push validates, and goes back to the volume (the rest of the cycle is skipped).
+2. in the settings mode (hold the encoder), turn to **CAL**, push the select button to edit it and turn to enter the real weight,
+3. a push of the select button validates, and goes back to the volume.
 
 ```
 new loss = loss + 0.75 × (measured loss − loss)       kept between 0 and 200 ml, saved in the EEPROM
@@ -598,7 +602,7 @@ turn already sets it. It is validated **by itself** 5 s after the last turn (`CA
 validates it first and then does its own work: the start button (an extraction starts), a push of the select button (the flush it starts),
 the long push of the encoder (the settings mode) or the steam switch. The select button has no validation of its own. The ready screen (target
 volume, 0 s) comes back. This is for the shortcut only: in the settings mode CAL is validated as before
-(push of the select button = next parameter, start button, leaving the mode). CAL appears 2 s after the end of the extraction (the water of the stop is counted first): the
+(push of the select button in the edit, start button, leaving the mode). CAL appears 2 s after the end of the extraction (the water of the stop is counted first): the
 turns made before do nothing. If CAL was not touched while the result was shown, it stays available in the settings mode as above.
 
 CAL is offered only after an AUTO extraction that ended normally and gave at least 10 ml. If you do not

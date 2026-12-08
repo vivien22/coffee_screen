@@ -18,8 +18,9 @@
 #define PIN_MAX31865_CS   6
 #define PIN_START_BUTTON  A0    // the start / stop button of the extraction (see "Start / stop button" below)
 // The select button (momentary, to GND, internal pull-up): push = flush (at once), held LONG_PUSH_MS or double push = warm up the
-// cup (a push stops either). Settings mode: a long push of the encoder enters and leaves it (SETTINGS_MODE_TIMEOUT_MS too), the
-// select button then selects the next parameter. Polled: no interrupt.
+// cup (a push stops either). Settings mode: a long push of the encoder enters and leaves it (SETTINGS_MODE_TIMEOUT_MS too); there a
+// turn goes to the next / previous parameter (navigation) and the select button starts / validates the edit of the one shown
+// (2026-12-08). Polled: no interrupt.
 #define PIN_SELECT_BUTTON A5
 // Flow sensors: they need an external interrupt. On the Nano R4, A1 is external interrupt channel 6 and A2 channel 7 (A0 has
 // none; D2 / D3, the encoder, are channels 0 / 1; keep A4 free: it shares channel 1 with D3, and A5: it shares channel 2 with
@@ -47,6 +48,12 @@
 // The long push (LONG_PUSH_MS) is not concerned by the first rule: holding 0.8 s is deliberate.
 #define ENCODER_PUSH_AFTER_TURN_MS 300
 #define ENCODER_PUSH_GB_QUIET_MS   100
+// Settings mode (asked by the user 2026-12-08): the progress arc fills from 0 to full over LONG_PUSH_MS while the encoder is held (to
+// enter or to leave the mode), shown only after ENCODER_HOLD_ARC_AFTER_MS of hold so that a brush does not flash it; nothing running only.
+#define ENCODER_HOLD_ARC_AFTER_MS  150
+// In the navigation of the settings mode, the parameters of a quick turn are selected at once but only the one finally reached is
+// drawn (and faded in): it is drawn once the turning has paused this long (ms). 0 or no fades: every parameter is drawn at once.
+#define NAVIGATION_SETTLE_MS       70
 // The duration of the "Time" profile (s), set in the settings mode; its default is the one of docs/profiles/time.json
 #define TIME_MIN_SECONDS         1
 #define TIME_MAX_SECONDS         120      // as DURATION_MAX; from 100 s the digits are small (three large ones do not fit)

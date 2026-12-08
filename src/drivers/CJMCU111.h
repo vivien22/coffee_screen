@@ -72,6 +72,10 @@ class CJMCU111 {
     // Returns true if there was a rotation or a push event.
     bool update(byte &left, byte &right, PushEvent &event);
 
+    // How long (ms) the button has been held toward a long push, as of the last update(): 0 when it is not held (or not confirmed
+    // yet), and 0 again once the long push has been reported, until the release. For the progress arc of the hold.
+    unsigned long holdProgressMs() const { return holdMs_; }
+
     // Time (millis() value) at which the button was pressed for the push behind the last
     // event returned by update(). A short push is reported after the double push delay:
     // use this time instead of millis() to start a timer exactly when the button was pressed.
@@ -161,6 +165,7 @@ class CJMCU111 {
     bool shortPushPending_;            // a short push is waiting to know if a second one follows
     unsigned long shortPushTime_;      // time (ms) of the pending short push
     PushEvent queuedPushEvent_;        // event to return on the next update() call
+    unsigned long holdMs_ = 0;          // see holdProgressMs()
     bool longPushReported_;            // long push already reported while held: ignore its release
     unsigned long eventPressMs_;       // press time of the push behind the last event
     unsigned long shortPushPressMs_;   // press time of the pending short push
