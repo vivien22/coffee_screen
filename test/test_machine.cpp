@@ -11,6 +11,7 @@
 #include "settings_test.h"
 #include "src/settings/Settings.h"
 #include "src/settings/BootLog.h"
+#include "src/drivers/ConsoleOut.h"
 #include <SPI.h>
 #include "src/coffee/ShotProfile.h"
 #include "src/settings/JournalFormat.h"
@@ -314,6 +315,22 @@ static void turnOverResult(){
 }
 static bool startsWith(const std::string &s, const char *prefix);
 static int count(const char*name){ int n=0; for(auto&c:calls) if(c==name) n++; return n; }
+// The boiler switched off from the phone or the page ("s boiler 0", asked 2026-12-08): the heater never works, even cold, until "s boiler 1";
+// kept through a restart
+static void boilerOff(){
+  memset(EEPROM.mem,0xFF,sizeof(EEPROM.mem)); probeAt(60); CoffeeMachine m; t=1000; m.begin();
+  for(int i=0;i<20;i++) step(m,100);
+  CHECK(m.heater_.isOn());                                          // cold: full power
+  Serial.out.clear(); Serial.in="s boiler 0\n"; step(m,20); CHECK(Serial.out=="OK boiler 0\n");
+  bool on=false; for(int i=0;i<100;i++){ step(m,100); on=on||m.heater_.isOn(); }
+  CHECK(!on && EEPROM.mem[BOILER_ADDRESS]==BOILER_OFF);
+  { CoffeeMachine r; t=1000; r.begin(); bool rOn=false; for(int i=0;i<50;i++){ step(r,100); rOn=rOn||r.heater_.isOn(); } CHECK(!rOn); }   // after a restart too
+  Serial.out.clear(); Serial.in="s boiler 1\n"; step(m,20); CHECK(Serial.out=="OK boiler 1\n");
+  for(int i=0;i<20;i++) step(m,100);
+  CHECK(m.heater_.isOn() && EEPROM.mem[BOILER_ADDRESS]==0xFF);
+  probeAt(93); memset(EEPROM.mem,0xFF,sizeof(EEPROM.mem));
+  printf("boiler off: ok\n");
+}
 static void standby(){
   memset(EEPROM.mem,0xFF,64); CoffeeMachine m; t=1000; m.begin(); calls.clear();
   unsigned long t0=t; bool before=false;
@@ -1200,6 +1217,7 @@ static void ownValuesAndCycle(){
   {
     // the phone: a profile that is not the one of the machine, then a value of the chosen one
     CoffeeMachine m; t+=1000; m.begin();
+    consoleStart(true);   // as the machine does before each answer (a time left by an earlier test would drop it)
     Serial.out.clear(); m.handleSettingsLine(" @0 volume 44");
     CHECK(Serial.out=="OK volume 44\n" && m.screen_.settings().profile==1 && m.screen_.settings().volume==40);
     CHECK(st.load().stored[0].volume==44);
@@ -1518,4 +1536,4 @@ static void screenOffNever(){
   printf("screen off never: ok\n");
 }
 
-int main(){ selectButton(); SPI.hook=answer; probeAt(93.0); scenario(); water(); autoSave(); noWater(); temperatureError(); startup(); manualMode(); calibration(); turnOverResult(); startButton(); journal(); coldBoiler(); remoteSettings(); bootLog(); steaming(); steamTimeout(); steamSwitch(); flashOutsideExtraction(); stopDelay(); weighed(); weighedArc(); standby(); overpressure(); profiles(); ownValuesAndCycle(); manualAndTime(); pressureCalibration(); settingsNavigation(); holdArc(); tare(); screenOffNever(); printf(fails?"%d FAIL\n":"ALL OK\n",fails); return fails!=0; }
+int main(){ selectButton(); SPI.hook=answer; probeAt(93.0); scenario(); water(); autoSave(); noWater(); temperatureError(); startup(); manualMode(); calibration(); turnOverResult(); startButton(); journal(); coldBoiler(); remoteSettings(); bootLog(); steaming(); steamTimeout(); steamSwitch(); flashOutsideExtraction(); stopDelay(); weighed(); weighedArc(); standby(); boilerOff(); overpressure(); profiles(); ownValuesAndCycle(); manualAndTime(); pressureCalibration(); settingsNavigation(); holdArc(); tare(); screenOffNever(); printf(fails?"%d FAIL\n":"ALL OK\n",fails); return fails!=0; }

@@ -35,6 +35,7 @@ static bool shows(const Settings &settings, uint8_t scope) {
 
 // The limits are those of the menu of the machine (ParameterEditor.cpp) and of SettingsStore::load()
 static const RemoteItem ITEMS[] = {
+  {"boiler",       &Settings::boiler,              1,  0,                 1,                            0, SCOPE_MACHINE},
   {"temp",         &Settings::temperature,         1,  VALUE_MIN,         TEMPERATURE_MAX,              0, SCOPE_PROFILE},
   {"volume",       &Settings::volume,              1,  VALUE_MIN,         VOLUME_MAX,                   0, SCOPE_VOLUME},
   {"time",         &Settings::timeSeconds,         1,  TIME_MIN_SECONDS,  TIME_MAX_SECONDS,             0, SCOPE_TIME},
@@ -163,6 +164,7 @@ static int16_t defaultOf(const Settings &settings, const RemoteItem &item) {
   if (item.field == &Settings::screenOffMinutes) return STANDBY_SCREEN_OFF_MINUTES;
   if (item.field == &Settings::flowStopGain) return STOP_DELAY_GAIN_TENTHS;
   if (item.field == &Settings::scaleStopGain) return SCALE_STOP_GAIN_TENTHS;
+  if (item.field == &Settings::boiler) return 1;
   return 0;   // prepump: the level of the profile
 }
 

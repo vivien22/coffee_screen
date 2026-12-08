@@ -419,6 +419,7 @@ rest.
 | `loss` | water that does not end in the cup, ml | 0 to 200 | 50 |
 | `standby`, `steamtimeout` | standby, and end of the steaming mode, after this many minutes without action (0 = never) | 0 to 240, 0 to 60 | 30, 5 |
 | `screenoff` | the screen goes off this many minutes after the standby began (0 = never) | 0 to 240 | 10 |
+| `boiler` | 1 = the boiler heats, 0 = it never heats, even after a restart (to leave the machine on during the development); a switch at the top of the Settings tab of the page and of the app | 0 or 1 | 1 |
 
 `prepump`, `pretimeout`, `offset`, `standby`, `screenoff` and `steamtimeout` are only set this way: `TEMPERATURE_OFFSET`,
 `STANDBY_MINUTES`, `STANDBY_SCREEN_OFF_MINUTES`, `STEAM_TIMEOUT_MINUTES` of `Config.h` are their defaults (that of `pretimeout` is the duration of the pre-infusion in the profile). They are stored from address 8100 of the EEPROM, which
@@ -511,6 +512,7 @@ An entry is 19 bytes, one byte per value (the In and Out volumes in tenths of ml
 | 975 .. 7999 | the curves: records of variable length one after the other (6 bytes of header, then 2 to 4 bytes per sample) |
 | 8000 .. 8095 | the values of each profile |
 | 8100 .. 8183 | the phone settings, the boot log, the stop delays of the scale and of the profiles, the zero of the pressure |
+| 8184 .. 8186 | the duration of "Time", the boiler switched off (`0xB0`; anything else = on) |
 
 After a change of the layout of the ENTRIES, erase the old journal once with `pio run -e journal_clear -t upload` (then flash the machine
 again; it erases the addresses 24 to 8191 block by block, the settings stay): the old entries would be misread. The curves do not need

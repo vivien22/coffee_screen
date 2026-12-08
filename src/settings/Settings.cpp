@@ -118,6 +118,7 @@ static void loadRemote(Settings &settings) {
   settings.scaleStopGain = within(size >= 8 ? image[6] : -1, 0, STOP_GAIN_MAX_TENTHS, SCALE_STOP_GAIN_TENTHS);
   settings.flowStopGain = within(size >= 9 ? image[7] : -1, 0, STOP_GAIN_MAX_TENTHS, STOP_DELAY_GAIN_TENTHS);
   settings.screenOffMinutes = within(size >= 10 ? image[8] : -1, 0, STANDBY_MINUTES_MAX, STANDBY_SCREEN_OFF_MINUTES);
+  settings.boiler = EEPROM.read(BOILER_ADDRESS) == BOILER_OFF ? 0 : 1;
 }
 
 // Reads the settings. A blank or unknown EEPROM gives the defaults (and writes them); a stored value out of its
@@ -247,7 +248,14 @@ void SettingsStore::saveRemote(const Settings &settings) const {
     (uint8_t)settings.flowStopGain, (uint8_t)settings.screenOffMinutes, 0
   };
   image[SETTINGS_REMOTE_SIZE - 1] = remoteChecksum(image, SETTINGS_REMOTE_SIZE);
-  flashWrite(SETTINGS_REMOTE_ADDRESS, image, SETTINGS_REMOTE_SIZE);
+  // The boiler apart (the area is full), in the same block: ONE operation. Written only to switch it off or back on: on stays blank.
+  const uint8_t boiler = settings.boiler ? 0xFF : BOILER_OFF;
+  const bool boilerChanged = (EEPROM.read(BOILER_ADDRESS) == BOILER_OFF) != (boiler == BOILER_OFF);
+  const FlashRange ranges[] = {
+    {SETTINGS_REMOTE_ADDRESS, image, SETTINGS_REMOTE_SIZE},
+    {BOILER_ADDRESS, &boiler, 1},
+  };
+  flashWrite(ranges, boilerChanged ? 2 : 1);
 }
 
 float SettingsStore::loadStopDelay() const {

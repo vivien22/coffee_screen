@@ -25,6 +25,7 @@ int main() {
   CHECK(has("SET temp 93 0 150 93 0"));
   CHECK(has("SET offset 5 0 15 5 0"));
   CHECK(has("SET prepump 0 0 100 0 44"));
+  CHECK(has("MACHINE\nSET boiler 1 0 1 1 0") && s.boiler == 1);   // on by default, first of the machine
   CHECK(has("SET flowlimit 0.0 0.0 8.0 0.0 0.5"));
   CHECK(has("SET pretimeout 30 5 120 30 0"));
   CHECK(has("SET flowgain 0.3 0.0 1.0 0.3 0.0"));
@@ -102,6 +103,8 @@ int main() {
 
   CHECK(setRemoteSetting(s, "screenoff", "25") == REMOTE_OK && s.screenOffMinutes == 25);
   CHECK(setRemoteSetting(s, "screenoff", "241") == REMOTE_OUT_OF_RANGE && s.screenOffMinutes == 25);
+  CHECK(setRemoteSetting(s, "boiler", "2") == REMOTE_OUT_OF_RANGE && s.boiler == 1);
+  CHECK(setRemoteSetting(s, "boiler", "0") == REMOTE_OK && s.boiler == 0);
 
   // stored and read back; the four of the phone have their own write, after the journal and the curves
   store.save(s);
@@ -109,7 +112,16 @@ int main() {
   const Settings back = store.load();
   CHECK(back.temperature == 95 && back.tempOffset == 7 && back.preinfusionPump == 60);
   CHECK(back.standbyMinutes == 0 && back.steamTimeoutMinutes == 12 && back.preinfusionTimeout == 45 && back.scaleStopGain == 7);
-  CHECK(back.flowStopGain == 4 && back.screenOffMinutes == 25);
+  CHECK(back.flowStopGain == 4 && back.screenOffMinutes == 25 && back.boiler == 0);
+  // the boiler: its own byte, in the same block as the area (one operation); back on = blank again
+  {
+    Settings on = back; on.boiler = 1;
+    const unsigned long before = EEPROM.blockOps;
+    store.saveRemote(on);
+    CHECK(EEPROM.blockOps == before + 1 && EEPROM.mem[BOILER_ADDRESS] == 0xFF && store.load().boiler == 1);
+    store.saveRemote(back);
+    CHECK(EEPROM.mem[BOILER_ADDRESS] == BOILER_OFF && store.load().boiler == 0);
+  }
   // the area of before the screen off (9 bytes): its values are kept, the screen off is the default
   {
     uint8_t old[10] = {0x5E, 7, 0, 12, 60, 45, 7, 4, 0, 0xFF};

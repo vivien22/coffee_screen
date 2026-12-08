@@ -38,6 +38,8 @@ struct Settings {
   int16_t scaleStopGain;         // tenths, how fast the stop delay of the scale is learned (SCALE_STOP_GAIN_TENTHS)
   int16_t flowStopGain;          // tenths, the same for the delay of the flow sensors (STOP_DELAY_GAIN_TENTHS)
   int16_t screenOffMinutes;      // the screen goes off this long after the standby began, 0 = never
+  int16_t boiler;                // 1 = the heater works, 0 = never heats (asked by the user 2026-12-08: the machine stays on during the
+                                 // development without heating), stored at BOILER_ADDRESS
 
   int16_t timeSeconds;           // s, the duration of the "Time" profile (set on the machine, stored apart: TIME_SECONDS_ADDRESS)
 
@@ -97,6 +99,9 @@ static const uint8_t PROFILE_STOP_DELAY_SLOTS = 8;   // slots 1..8 (the profiles
 static const int PRESSURE_ZERO_ADDRESS = 8180;
 // The duration of the "Time" profile (int16, seconds): blank or out of TIME_MIN_SECONDS..TIME_MAX_SECONDS = the one of its JSON
 static const int TIME_SECONDS_ADDRESS = 8184;
+// The boiler switched off from the phone or the page (Settings::boiler): BOILER_OFF there, anything else (blank) = on
+static const int BOILER_ADDRESS = 8186;
+static const uint8_t BOILER_OFF = 0xB0;
 // The values of the profiles (ProfileValues), PROFILE_SLOTS records of PROFILE_RECORD_SIZE bytes (the values, then a checksum), after
 // the curves of the journal (CURVE_AREA_END, settings/Journal.h)
 static const int PROFILE_VALUES_ADDRESS = 8000;

@@ -181,7 +181,8 @@ void CoffeeMachine::update() {
     screen_.standbyScreenOff();
   }
 
-  const bool heating = !standby_ && temperature_.isValid();   // standby: the heater is off (same as a probe error)
+  // standby: the heater is off (same as a probe error); the same when the boiler was switched off from the phone or the page
+  const bool heating = !standby_ && temperature_.isValid() && screen_.settings().boiler;
   platformTrace(TRACE_HEATER);
   if (cooldown_.active()) {
     heater_.rest();   // the cooldown takes heat away: nothing must give some back, not even in its last step
