@@ -1,0 +1,91 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="520" viewBox="0 0 900 520" font-family="system-ui,Segoe UI,sans-serif">
+<style>.p circle.h{fill:transparent}.p .tip{opacity:0}.p:hover .tip{opacity:1}</style>
+<rect width="900" height="520" fill="#fcfcfb"/>
+<text x="25" y="34" font-size="19" font-weight="600" fill="#0b0b0b">Débit de la pompe selon le niveau du dimmer</text>
+<text x="25" y="58" font-size="13" fill="#52514e">Débit In en ml/s, sans porte-filtre (aucune pression), mesuré le 08/12/2026</text>
+<rect x="70.0" y="90" width="320.0" height="360" fill="#f0efec"/>
+<text x="230.0" y="116" font-size="13" fill="#52514e" text-anchor="middle">Zone morte : aucun débit jusqu'à 40 %</text>
+<line x1="70" x2="870" y1="450.0" y2="450.0" stroke="#c3c2b7"/>
+<text x="60" y="454.0" font-size="12" fill="#898781" text-anchor="end">0</text>
+<line x1="70" x2="870" y1="390.0" y2="390.0" stroke="#e1e0d9"/>
+<text x="60" y="394.0" font-size="12" fill="#898781" text-anchor="end">1</text>
+<line x1="70" x2="870" y1="330.0" y2="330.0" stroke="#e1e0d9"/>
+<text x="60" y="334.0" font-size="12" fill="#898781" text-anchor="end">2</text>
+<line x1="70" x2="870" y1="270.0" y2="270.0" stroke="#e1e0d9"/>
+<text x="60" y="274.0" font-size="12" fill="#898781" text-anchor="end">3</text>
+<line x1="70" x2="870" y1="210.0" y2="210.0" stroke="#e1e0d9"/>
+<text x="60" y="214.0" font-size="12" fill="#898781" text-anchor="end">4</text>
+<line x1="70" x2="870" y1="150.0" y2="150.0" stroke="#e1e0d9"/>
+<text x="60" y="154.0" font-size="12" fill="#898781" text-anchor="end">5</text>
+<line x1="70" x2="870" y1="90.0" y2="90.0" stroke="#e1e0d9"/>
+<text x="60" y="94.0" font-size="12" fill="#898781" text-anchor="end">6</text>
+<text x="70.0" y="470" font-size="12" fill="#898781" text-anchor="middle">0 %</text>
+<text x="150.0" y="470" font-size="12" fill="#898781" text-anchor="middle">10 %</text>
+<text x="230.0" y="470" font-size="12" fill="#898781" text-anchor="middle">20 %</text>
+<text x="310.0" y="470" font-size="12" fill="#898781" text-anchor="middle">30 %</text>
+<text x="390.0" y="470" font-size="12" fill="#898781" text-anchor="middle">40 %</text>
+<text x="470.0" y="470" font-size="12" fill="#898781" text-anchor="middle">50 %</text>
+<text x="550.0" y="470" font-size="12" fill="#898781" text-anchor="middle">60 %</text>
+<text x="630.0" y="470" font-size="12" fill="#898781" text-anchor="middle">70 %</text>
+<text x="710.0" y="470" font-size="12" fill="#898781" text-anchor="middle">80 %</text>
+<text x="790.0" y="470" font-size="12" fill="#898781" text-anchor="middle">90 %</text>
+<text x="870.0" y="470" font-size="12" fill="#898781" text-anchor="middle">100 %</text>
+<text x="470.0" y="498" font-size="13" fill="#52514e" text-anchor="middle">Niveau du dimmer</text>
+<polyline fill="none" stroke="#2a78d6" stroke-width="2" stroke-linejoin="round" points="150.0,450.0 166.0,450.0 182.0,450.0 198.0,450.0 214.0,450.0 230.0,450.0 246.0,450.0 262.0,450.0 278.0,450.0 294.0,450.0 310.0,450.0 326.0,450.0 342.0,450.0 358.0,450.0 374.0,450.0 390.0,450.0 406.0,441.6 422.0,394.2 438.0,377.4 454.0,360.0 470.0,341.4 550.0,258.6 630.0,187.8 710.0,141.6 870.0,126.6"/>
+<circle cx="150.0" cy="450.0" r="4" fill="#2a78d6" stroke="#fcfcfb" stroke-width="1.5"/>
+<circle cx="166.0" cy="450.0" r="4" fill="#2a78d6" stroke="#fcfcfb" stroke-width="1.5"/>
+<circle cx="182.0" cy="450.0" r="4" fill="#2a78d6" stroke="#fcfcfb" stroke-width="1.5"/>
+<circle cx="198.0" cy="450.0" r="4" fill="#2a78d6" stroke="#fcfcfb" stroke-width="1.5"/>
+<circle cx="214.0" cy="450.0" r="4" fill="#2a78d6" stroke="#fcfcfb" stroke-width="1.5"/>
+<circle cx="230.0" cy="450.0" r="4" fill="#2a78d6" stroke="#fcfcfb" stroke-width="1.5"/>
+<circle cx="246.0" cy="450.0" r="4" fill="#2a78d6" stroke="#fcfcfb" stroke-width="1.5"/>
+<circle cx="262.0" cy="450.0" r="4" fill="#2a78d6" stroke="#fcfcfb" stroke-width="1.5"/>
+<circle cx="278.0" cy="450.0" r="4" fill="#2a78d6" stroke="#fcfcfb" stroke-width="1.5"/>
+<circle cx="294.0" cy="450.0" r="4" fill="#2a78d6" stroke="#fcfcfb" stroke-width="1.5"/>
+<circle cx="310.0" cy="450.0" r="4" fill="#2a78d6" stroke="#fcfcfb" stroke-width="1.5"/>
+<circle cx="326.0" cy="450.0" r="4" fill="#2a78d6" stroke="#fcfcfb" stroke-width="1.5"/>
+<circle cx="342.0" cy="450.0" r="4" fill="#2a78d6" stroke="#fcfcfb" stroke-width="1.5"/>
+<circle cx="358.0" cy="450.0" r="4" fill="#2a78d6" stroke="#fcfcfb" stroke-width="1.5"/>
+<circle cx="374.0" cy="450.0" r="4" fill="#2a78d6" stroke="#fcfcfb" stroke-width="1.5"/>
+<circle cx="390.0" cy="450.0" r="4" fill="#2a78d6" stroke="#fcfcfb" stroke-width="1.5"/>
+<circle cx="406.0" cy="441.6" r="4" fill="#2a78d6" stroke="#fcfcfb" stroke-width="1.5"/>
+<circle cx="422.0" cy="394.2" r="4" fill="#2a78d6" stroke="#fcfcfb" stroke-width="1.5"/>
+<circle cx="438.0" cy="377.4" r="4" fill="#2a78d6" stroke="#fcfcfb" stroke-width="1.5"/>
+<circle cx="454.0" cy="360.0" r="4" fill="#2a78d6" stroke="#fcfcfb" stroke-width="1.5"/>
+<circle cx="470.0" cy="341.4" r="4" fill="#2a78d6" stroke="#fcfcfb" stroke-width="1.5"/>
+<circle cx="550.0" cy="258.6" r="4" fill="#2a78d6" stroke="#fcfcfb" stroke-width="1.5"/>
+<circle cx="630.0" cy="187.8" r="4" fill="#2a78d6" stroke="#fcfcfb" stroke-width="1.5"/>
+<circle cx="710.0" cy="141.6" r="4" fill="#2a78d6" stroke="#fcfcfb" stroke-width="1.5"/>
+<circle cx="870.0" cy="126.6" r="4" fill="#2a78d6" stroke="#fcfcfb" stroke-width="1.5"/>
+<text x="398.0" y="427.6" font-size="12" fill="#0b0b0b" text-anchor="end">42 % : démarrage</text>
+<text x="480.0" y="349.4" font-size="12" fill="#0b0b0b" text-anchor="start">50 % : 1,81</text>
+<text x="560.0" y="266.6" font-size="12" fill="#0b0b0b" text-anchor="start">60 % : 3,19</text>
+<text x="640.0" y="197.79999999999995" font-size="12" fill="#0b0b0b" text-anchor="start">70 % : 4,37</text>
+<text x="710.0" y="127.60000000000002" font-size="12" fill="#0b0b0b" text-anchor="middle">80 % : 5,14</text>
+<text x="870.0" y="112.60000000000002" font-size="12" fill="#0b0b0b" text-anchor="end">100 % : 5,39</text>
+<g class="p"><circle class="h" cx="150.0" cy="450.0" r="8"/><g class="tip" pointer-events="none"><rect x="95.0" y="400.0" width="110" height="23" rx="4" fill="#0b0b0b"/><text x="150.0" y="416.0" font-size="12" fill="#fff" text-anchor="middle">10 % : 0,00 ml/s</text></g></g>
+<g class="p"><circle class="h" cx="166.0" cy="450.0" r="8"/><g class="tip" pointer-events="none"><rect x="111.0" y="400.0" width="110" height="23" rx="4" fill="#0b0b0b"/><text x="166.0" y="416.0" font-size="12" fill="#fff" text-anchor="middle">12 % : 0,00 ml/s</text></g></g>
+<g class="p"><circle class="h" cx="182.0" cy="450.0" r="8"/><g class="tip" pointer-events="none"><rect x="127.0" y="400.0" width="110" height="23" rx="4" fill="#0b0b0b"/><text x="182.0" y="416.0" font-size="12" fill="#fff" text-anchor="middle">14 % : 0,00 ml/s</text></g></g>
+<g class="p"><circle class="h" cx="198.0" cy="450.0" r="8"/><g class="tip" pointer-events="none"><rect x="143.0" y="400.0" width="110" height="23" rx="4" fill="#0b0b0b"/><text x="198.0" y="416.0" font-size="12" fill="#fff" text-anchor="middle">16 % : 0,00 ml/s</text></g></g>
+<g class="p"><circle class="h" cx="214.0" cy="450.0" r="8"/><g class="tip" pointer-events="none"><rect x="159.0" y="400.0" width="110" height="23" rx="4" fill="#0b0b0b"/><text x="214.0" y="416.0" font-size="12" fill="#fff" text-anchor="middle">18 % : 0,00 ml/s</text></g></g>
+<g class="p"><circle class="h" cx="230.0" cy="450.0" r="8"/><g class="tip" pointer-events="none"><rect x="175.0" y="400.0" width="110" height="23" rx="4" fill="#0b0b0b"/><text x="230.0" y="416.0" font-size="12" fill="#fff" text-anchor="middle">20 % : 0,00 ml/s</text></g></g>
+<g class="p"><circle class="h" cx="246.0" cy="450.0" r="8"/><g class="tip" pointer-events="none"><rect x="191.0" y="400.0" width="110" height="23" rx="4" fill="#0b0b0b"/><text x="246.0" y="416.0" font-size="12" fill="#fff" text-anchor="middle">22 % : 0,00 ml/s</text></g></g>
+<g class="p"><circle class="h" cx="262.0" cy="450.0" r="8"/><g class="tip" pointer-events="none"><rect x="207.0" y="400.0" width="110" height="23" rx="4" fill="#0b0b0b"/><text x="262.0" y="416.0" font-size="12" fill="#fff" text-anchor="middle">24 % : 0,00 ml/s</text></g></g>
+<g class="p"><circle class="h" cx="278.0" cy="450.0" r="8"/><g class="tip" pointer-events="none"><rect x="223.0" y="400.0" width="110" height="23" rx="4" fill="#0b0b0b"/><text x="278.0" y="416.0" font-size="12" fill="#fff" text-anchor="middle">26 % : 0,00 ml/s</text></g></g>
+<g class="p"><circle class="h" cx="294.0" cy="450.0" r="8"/><g class="tip" pointer-events="none"><rect x="239.0" y="400.0" width="110" height="23" rx="4" fill="#0b0b0b"/><text x="294.0" y="416.0" font-size="12" fill="#fff" text-anchor="middle">28 % : 0,00 ml/s</text></g></g>
+<g class="p"><circle class="h" cx="310.0" cy="450.0" r="8"/><g class="tip" pointer-events="none"><rect x="255.0" y="400.0" width="110" height="23" rx="4" fill="#0b0b0b"/><text x="310.0" y="416.0" font-size="12" fill="#fff" text-anchor="middle">30 % : 0,00 ml/s</text></g></g>
+<g class="p"><circle class="h" cx="326.0" cy="450.0" r="8"/><g class="tip" pointer-events="none"><rect x="271.0" y="400.0" width="110" height="23" rx="4" fill="#0b0b0b"/><text x="326.0" y="416.0" font-size="12" fill="#fff" text-anchor="middle">32 % : 0,00 ml/s</text></g></g>
+<g class="p"><circle class="h" cx="342.0" cy="450.0" r="8"/><g class="tip" pointer-events="none"><rect x="287.0" y="400.0" width="110" height="23" rx="4" fill="#0b0b0b"/><text x="342.0" y="416.0" font-size="12" fill="#fff" text-anchor="middle">34 % : 0,00 ml/s</text></g></g>
+<g class="p"><circle class="h" cx="358.0" cy="450.0" r="8"/><g class="tip" pointer-events="none"><rect x="303.0" y="400.0" width="110" height="23" rx="4" fill="#0b0b0b"/><text x="358.0" y="416.0" font-size="12" fill="#fff" text-anchor="middle">36 % : 0,00 ml/s</text></g></g>
+<g class="p"><circle class="h" cx="374.0" cy="450.0" r="8"/><g class="tip" pointer-events="none"><rect x="319.0" y="400.0" width="110" height="23" rx="4" fill="#0b0b0b"/><text x="374.0" y="416.0" font-size="12" fill="#fff" text-anchor="middle">38 % : 0,00 ml/s</text></g></g>
+<g class="p"><circle class="h" cx="390.0" cy="450.0" r="8"/><g class="tip" pointer-events="none"><rect x="335.0" y="400.0" width="110" height="23" rx="4" fill="#0b0b0b"/><text x="390.0" y="416.0" font-size="12" fill="#fff" text-anchor="middle">40 % : 0,00 ml/s</text></g></g>
+<g class="p"><circle class="h" cx="406.0" cy="441.6" r="8"/><g class="tip" pointer-events="none"><rect x="351.0" y="391.6" width="110" height="23" rx="4" fill="#0b0b0b"/><text x="406.0" y="407.6" font-size="12" fill="#fff" text-anchor="middle">42 % : 0,14 ml/s</text></g></g>
+<g class="p"><circle class="h" cx="422.0" cy="394.2" r="8"/><g class="tip" pointer-events="none"><rect x="367.0" y="344.2" width="110" height="23" rx="4" fill="#0b0b0b"/><text x="422.0" y="360.2" font-size="12" fill="#fff" text-anchor="middle">44 % : 0,93 ml/s</text></g></g>
+<g class="p"><circle class="h" cx="438.0" cy="377.4" r="8"/><g class="tip" pointer-events="none"><rect x="383.0" y="327.4" width="110" height="23" rx="4" fill="#0b0b0b"/><text x="438.0" y="343.4" font-size="12" fill="#fff" text-anchor="middle">46 % : 1,21 ml/s</text></g></g>
+<g class="p"><circle class="h" cx="454.0" cy="360.0" r="8"/><g class="tip" pointer-events="none"><rect x="399.0" y="310.0" width="110" height="23" rx="4" fill="#0b0b0b"/><text x="454.0" y="326.0" font-size="12" fill="#fff" text-anchor="middle">48 % : 1,50 ml/s</text></g></g>
+<g class="p"><circle class="h" cx="470.0" cy="341.4" r="8"/><g class="tip" pointer-events="none"><rect x="415.0" y="291.4" width="110" height="23" rx="4" fill="#0b0b0b"/><text x="470.0" y="307.4" font-size="12" fill="#fff" text-anchor="middle">50 % : 1,81 ml/s</text></g></g>
+<g class="p"><circle class="h" cx="550.0" cy="258.6" r="8"/><g class="tip" pointer-events="none"><rect x="495.0" y="208.60000000000002" width="110" height="23" rx="4" fill="#0b0b0b"/><text x="550.0" y="224.60000000000002" font-size="12" fill="#fff" text-anchor="middle">60 % : 3,19 ml/s</text></g></g>
+<g class="p"><circle class="h" cx="630.0" cy="187.8" r="8"/><g class="tip" pointer-events="none"><rect x="575.0" y="137.79999999999995" width="110" height="23" rx="4" fill="#0b0b0b"/><text x="630.0" y="153.79999999999995" font-size="12" fill="#fff" text-anchor="middle">70 % : 4,37 ml/s</text></g></g>
+<g class="p"><circle class="h" cx="710.0" cy="141.6" r="8"/><g class="tip" pointer-events="none"><rect x="655.0" y="91.60000000000002" width="110" height="23" rx="4" fill="#0b0b0b"/><text x="710.0" y="107.60000000000002" font-size="12" fill="#fff" text-anchor="middle">80 % : 5,14 ml/s</text></g></g>
+<g class="p"><circle class="h" cx="870.0" cy="126.6" r="8"/><g class="tip" pointer-events="none"><rect x="760" y="76.60000000000002" width="110" height="23" rx="4" fill="#0b0b0b"/><text x="815" y="92.60000000000002" font-size="12" fill="#fff" text-anchor="middle">100 % : 5,39 ml/s</text></g></g>
+</svg>
