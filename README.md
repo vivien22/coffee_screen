@@ -10,6 +10,7 @@
 
 ![Machine](https://img.shields.io/github/actions/workflow/status/vivien22/coffee_screen/machine.yml?label=machine)
 ![Bridge](https://img.shields.io/github/actions/workflow/status/vivien22/coffee_screen/bridge.yml?label=bridge)
+![App](https://img.shields.io/github/actions/workflow/status/vivien22/coffee_screen/app.yml?label=app)
 ![License](https://img.shields.io/badge/license-PolyForm%20Noncommercial-lightgrey)
 
 </div>
@@ -22,11 +23,13 @@
 
 | Folder | What it is | Read |
 |---|---|---|
-| [`machine/`](machine/) | The firmware of the machine on an **Arduino Nano R4**: boiler, pump, valve, flow sensors, round screen and knob, profiles, journal of the extractions. Also the journal page (`machine/tools/journal_viewer.html`) and the Android app (`machine/tools/android`). | [README](machine/README.md) · [Documentation](machine/docs/DOCUMENTATION.md) |
+| [`machine/`](machine/) | The firmware of the machine on an **Arduino Nano R4**: boiler, pump, valve, flow sensors, round screen and knob, profiles, journal of the extractions. Also the journal page (`machine/tools/journal_viewer.html`). | [README](machine/README.md) · [Documentation](machine/docs/DOCUMENTATION.md) |
 | [`bridge/`](bridge/) | The **ESP32-S3** plugged into the Nano R4 by USB: the Timemore Dot scale, the journal page over the Wi-Fi (http://coffee-screen.local), the update of the Nano R4 over the Wi-Fi. | [README](bridge/README.md) |
+| [`app/`](app/) | The **Android app** "Ascaso connect": the journal page on a phone, by USB to the Nano R4 or through the bridge, and the scale. | [On a phone](machine/docs/DOCUMENTATION.md#the-journal-on-a-phone) |
+| [`hardware/`](hardware/) | The mechanical parts: the 3D printed support of the screen. | [Display mount](hardware/display_mount/README.md) |
 
-Each folder is a PlatformIO project of its own: run `pio` from inside it (`cd machine && pio run`, `cd bridge && pio run -e
-esp32s3_bridge`).
+`machine/` and `bridge/` are PlatformIO projects of their own: run `pio` from inside them (`cd machine && pio run`, `cd bridge && pio
+run -e esp32s3_bridge`); `app/` is a Gradle project (`cd app && ./gradlew assembleDebug`).
 
 ## What ties them together
 

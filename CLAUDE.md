@@ -1,9 +1,13 @@
 # coffee_screen: rules of the whole repository
 
-Since 2026-12-09 the repository holds two PlatformIO projects side by side (asked by the user, so that they can no longer drift apart):
-- `machine/`: the firmware of the coffee machine (Arduino Nano R4), its tests, the journal page and the Android app. Its own rules:
+Since 2026-12-09 the repository holds the parts of the coffee machine side by side (asked by the user, so that they can no longer
+drift apart):
+- `machine/`: the firmware of the coffee machine (Arduino Nano R4, PlatformIO), its tests and the journal page. Its own rules:
   `machine/CLAUDE.md`.
-- `bridge/`: the ESP32-S3 bridge (USB host of the Nano R4, scale, Wi-Fi). Its own rules: `bridge/CLAUDE.md`. It was the repository
+- `app/`: the Android app (Gradle), which shows the journal page on a phone, by USB to the R4 or by the Wi-Fi to the bridge. Its rules
+  are in `machine/CLAUDE.md` (section of the journal), where they were before it moved out of `machine/tools/android` (2026-12-09).
+- `hardware/`: the mechanical parts (`display_mount`, the 3D printed support of the screen).
+- `bridge/`: the ESP32-S3 bridge (USB host of the Nano R4, scale, Wi-Fi, PlatformIO). Its own rules: `bridge/CLAUDE.md`. It was the repository
   esp32_bridge (archived); its history was rewritten under `bridge/` and merged.
 
 The rules below apply to both; the rules of a part apply inside its folder.
@@ -38,8 +42,9 @@ The rules below apply to both; the rules of a part apply inside its folder.
 - Run no hardware test (flash, OTA, heating, extraction) unless the user is present or asks for it.
 
 ## CI (`.github/workflows/`)
-- `machine.yml` and `bridge.yml`, each in its folder and only for the paths that concern it (the bridge also for the journal page and
-  `tools/version.py`). They check out the whole history (`fetch-depth: 0`) for the versions.
+- `machine.yml`, `bridge.yml` and `app.yml`, each in its folder and only for the paths that concern it (the bridge and the app also for
+  the journal page, both firmwares for `tools/version.py`). The firmwares check out the whole history (`fetch-depth: 0`) for the
+  versions. The APK artifact is `coffee-journal-debug-apk` (`app.yml`).
 
 ## Secrets
 - `bridge/src/bridge/wifi_secrets.h` (Wi-Fi and OTA passwords) is never committed (`bridge/.gitignore`); `tools/check.sh` reads the OTA
