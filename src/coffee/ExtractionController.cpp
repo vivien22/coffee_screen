@@ -816,7 +816,8 @@ void ExtractionController::beginRegulation(uint32_t now) {
   } else {
     pressureControl_.begin(levelNow > 0 ? driveOfPumpLevel(levelNow) : 100.0f);
   }
-  controlAt_ = now;
+  controlAt_ = now;   // the grid of the steps starts here
+  lastControlAt_ = now;
   levelSentAt_ = now;
 
   if (phase.pump.mode == PROFILE_PUMP_CONSTANT_FLOW) {
@@ -839,13 +840,20 @@ void ExtractionController::beginRegulation(uint32_t now) {
   }
 }
 
+// The steps are on a fixed grid, one every PRESSURE_CONTROL_PERIOD_MS from the start of the regulation (asked by the user 2026-12-09):
+// the next one is due one period after this one was DUE, not after the pass that ran it, so a long pass of the loop delays one step
+// and never shifts the ones after it. A step late by a whole period or more (a pass longer than the period) is not caught up with a
+// burst of steps: the grid starts again from now. The controllers get the real time since the last step (dt).
 void ExtractionController::regulatePump(uint32_t now) {
-  const uint32_t elapsed = (uint32_t)(now - controlAt_);
-  if (elapsed < PRESSURE_CONTROL_PERIOD_MS) {
+  if ((uint32_t)(now - controlAt_) < PRESSURE_CONTROL_PERIOD_MS) {
     return;
   }
-  controlAt_ = now;
-  const float dt = elapsed / 1000.0f;
+  controlAt_ += PRESSURE_CONTROL_PERIOD_MS;   // this step was due then
+  if ((uint32_t)(now - controlAt_) >= PRESSURE_CONTROL_PERIOD_MS) {
+    controlAt_ = now;   // a period or more behind: back on a grid from now
+  }
+  const float dt = (uint32_t)(now - lastControlAt_) / 1000.0f;
+  lastControlAt_ = now;
 
   const ProfilePhase &phase = profile_.phases[phaseIndex_];
   const float setpoint = pumpSetpoint(now);

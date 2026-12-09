@@ -395,7 +395,8 @@ class ExtractionController {
     float phaseStartSetpoint_ = 0.0f;   // where the transition of the phase starts (measured if adaptive, else the previous setpoint)
     float lastPressureSetpoint_ = 0.0f; // the last setpoints of the previous phases, for a transition that is not adaptive
     float lastFlowSetpoint_ = 0.0f;
-    uint32_t controlAt_ = 0;            // the last step of the regulation
+    uint32_t controlAt_ = 0;            // when the last step of the regulation was DUE: the steps are on a fixed grid (regulatePump())
+    uint32_t lastControlAt_ = 0;        // when it really ran: the time step (dt) of the controllers
     // A CONSTANT_FLOW pump (see ShotProfile.h): the flow it holds (0 = not measured yet in this phase), and the measure under way
     float constantFlowMlPerS_ = 0.0f;
     float constantFlowStartMl_ = -1.0f; // In - Out when the measure started (< 0: not started)
