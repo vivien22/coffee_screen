@@ -1,0 +1,49 @@
+# The ESP32 bridge (bridge/): host tests and the builds, on every push and pull request that touches the bridge, the journal page of
+# the machine it embeds, or the version script
+name: bridge
+
+on:
+  push:
+    paths:
+      - "bridge/**"
+      - "machine/tools/journal_viewer.html"
+      - "tools/version.py"
+      - ".github/workflows/bridge.yml"
+  pull_request:
+    paths:
+      - "bridge/**"
+      - "machine/tools/journal_viewer.html"
+      - "tools/version.py"
+      - ".github/workflows/bridge.yml"
+
+defaults:
+  run:
+    working-directory: bridge
+
+jobs:
+  protocol-tests:
+    name: Protocol tests (host)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sh ./test/run.sh
+
+  firmware:
+    name: Firmware (ESP32-S3)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0   # the whole history: tools/version.py looks for the last commit of the bridge
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.platformio
+          key: pio-${{ hashFiles('bridge/platformio.ini') }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install platformio
+      - run: pio run -e esp32s3
+      - run: pio run -e esp32s3_hmi
+      - run: pio run -e esp32s3_bridge
