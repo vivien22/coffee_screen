@@ -1,6 +1,6 @@
-# PlatformIO extra script of the bridge envs: puts the journal page into the firmware. web/journal_viewer.html (a copy of
-# tools/journal_viewer.html of coffee_screen) with web/bridge_shim.js before its script, compressed, written to src/bridge/page.h
-# (generated, not committed).
+# PlatformIO extra script of the bridge envs: puts the journal page into the firmware. The page of the machine
+# (machine/tools/journal_viewer.html of this repository: the only copy, read here at every build) with web/bridge_shim.js before its
+# script, compressed, written to src/bridge/page.h (generated, not committed).
 import gzip
 import os
 
@@ -14,10 +14,15 @@ def read(*path):
         return file.read()
 
 
-page = read("web", "journal_viewer.html")
+# The bridge and the machine are two PlatformIO projects side by side in the same repository
+PAGE = os.path.join("..", "machine", "tools", "journal_viewer.html")
+try:
+    page = read(PAGE)
+except OSError:
+    raise SystemExit("embed_page: the journal page of the machine is not found: " + os.path.normpath(os.path.join(root, PAGE)))
 at = page.find("<script>")
 if at < 0:
-    raise SystemExit("embed_page: no <script> in web/journal_viewer.html")
+    raise SystemExit("embed_page: no <script> in " + PAGE)
 page = page[:at] + "<script>\n" + read("web", "bridge_shim.js") + "</script>\n" + page[at:]
 
 data = gzip.compress(page.encode("utf-8"), 9, mtime=0)
