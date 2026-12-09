@@ -61,7 +61,12 @@ versions() {
   [ -f machine/src/version_generated.h ] || (cd machine && "$PIO" run -e nano_r4 >"$LOG/build.log" 2>&1)
   [ -f bridge/src/bridge/version.h ] || (cd bridge && "$PIO" run -e esp32s3_bridge >"$LOG/bridge_build.log" 2>&1)
   s=$(state)
-  compare R4 "$(echo "$s" | field r4Version)" "$(r4_built)" machine
+  # the R4 off (the machine switched off): the bridge only knows the version it saw last, "unknown" after its own restart
+  if echo "$s" | grep -q '"r4":false'; then
+    echo "?    R4 not connected to the bridge (machine off?): last version seen $(echo "$s" | field r4Version), this tree builds $(r4_built)"
+  else
+    compare R4 "$(echo "$s" | field r4Version)" "$(r4_built)" machine
+  fi
   compare bridge "$(echo "$s" | field bridgeVersion)" "$(bridge_built)" bridge
 }
 
