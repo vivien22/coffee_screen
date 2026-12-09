@@ -77,6 +77,15 @@ size_t formatJournalEntry(const JournalEntry &entry, char *out, size_t size) {
       if (*c == ' ') *c = '_';
     }
     length += (size_t)snprintf(out + length, size - length, " | profile %s", name);
+    if (length >= size) {
+      return size - 1;
+    }
+  }
+
+  // A long pass of the loop while the pump ran (the regulation every 50 ms is late from there on), at the very end of the line:
+  // the page and journal_view.py read the fields before it and ignore the rest
+  if (entry.slowPass * SLOW_PASS_STEP_MS >= SLOW_PASS_SHOW_MS) {
+    length += (size_t)snprintf(out + length, size - length, " | pass %u ms", (unsigned)(entry.slowPass * SLOW_PASS_STEP_MS));
   }
   return length >= size ? size - 1 : length;
 }

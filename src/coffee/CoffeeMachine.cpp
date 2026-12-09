@@ -78,6 +78,7 @@ void CoffeeMachine::begin() {
 //   4. what the screen shows, then the drawing of what changed
 void CoffeeMachine::update() {
   PerfScope pass(PERF_LOOP);   // the time of this pass, console included, until the end of update()
+  const uint32_t passStart = micros();
 
   // The two longest tasks of a pass never share one: the journal goes on (a search of a curve in the data flash, ~29 ms) in the even
   // passes, the screen draws (up to ~26 ms) in the odd ones, while a journal is being sent (else it draws in every pass). A pass lasts
@@ -267,6 +268,9 @@ void CoffeeMachine::update() {
     screen_.update(now);
   }
   perfEndTasks(pumpPass);
+  if (pumpPass && (uint32_t)(micros() - passStart) > slowPassUs_) {
+    slowPassUs_ = (uint32_t)(micros() - passStart);   // the longest of this extraction: the journal keeps it (captureJournal())
+  }
 }
 
 
@@ -350,6 +354,7 @@ void CoffeeMachine::checkPressure(uint32_t now) {
     entry.cup = 0;
     entry.delay100 = 0;
     entry.tempEnd = temperature;
+    entry.slowPass = 0;
     journal_.capture(entry);
   }
 }
@@ -374,6 +379,8 @@ void CoffeeMachine::captureJournal() {
   entry.cup = (uint8_t)extraction_.volumeMl();
   entry.delay100 = (uint8_t)(extraction_.stopDelaySeconds() * 100.0f + 0.5f);
   entry.tempEnd = (uint8_t)(int)(temperature_.celsius() - screen_.settings().tempOffset);
+  const uint32_t slowSteps = slowPassUs_ / (SLOW_PASS_STEP_MS * 1000UL);
+  entry.slowPass = (uint8_t)(slowSteps < SLOW_PASS_MAX_STEPS ? slowSteps : SLOW_PASS_MAX_STEPS);   // (6 bits)
   journal_.capture(entry);
 }
 
@@ -995,6 +1002,7 @@ void CoffeeMachine::flushStopDelay() {
 void CoffeeMachine::startExtraction(uint32_t pressTime) {
   const Settings &settings = screen_.settings();
   saveSettingsNow();   // before the pump starts: it will not be written during the extraction
+  slowPassUs_ = 0;     // the longest pass with the pump of this extraction (journal)
   journal_.prepare();  // the same for the line and the curve of the previous extraction, if they still wait
   calibrationOffered_ = false;   // the previous extraction can no longer be used to calibrate
   screen_.withdrawCalibration();

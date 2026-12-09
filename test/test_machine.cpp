@@ -1586,6 +1586,25 @@ static void pumpPassesCounted(){
   printf("pump passes counted: ok\n");
 }
 
+// The longest pass with the pump running goes into the journal entry (steps of 2 ms; the clock of the test moves 4 ms at each millis())
+static void slowPassJournaled(){
+  for(int run=0; run<2; run++){
+    memset(EEPROM.mem,0xFF,sizeof(EEPROM.mem)); SettingsStore st; st.load(); SAVE(st,preinfusion,0); SAVE(st,preinfusionWait,0);
+    pins[PIN_START_BUTTON]=1; pins[PIN_SELECT_BUTTON]=1; encSet(1,1);
+    Journal j; JournalEntry e;
+    CoffeeMachine m; t=1000; m.begin(); for(int i=0;i<20;i++){ t+=10; m.update(); }
+    m.handleStartButton(); unsigned long t0=t;
+    stubMillisStep = run ? 4 : 0;
+    for(int i=0;i<600 && m.extraction_.isActive();i++){ t+=100; m.flow_.in=(t-t0)*0.003f; m.flow_.out=0; m.update(); }
+    stubMillisStep = 0; t=(t+9)/10*10;
+    for(int i=0;i<60;i++){ t+=100; m.update(); }
+    CHECK(j.read(0,e) && e.reason==END_TARGET);
+    if(run==0) CHECK(e.slowPass==0);                       // passes of no time: nothing to say
+    else       CHECK(e.slowPass>0 && e.slowPass<=63);      // the passes took several ms
+    printf("slow pass journaled: run %d slowPass %d\n", run, e.slowPass);
+  }
+}
+
 // While a journal is sent, the journal and the drawing of the screen never share a pass (each takes up to ~30 ms on the board:
 // together they could pass the 50 ms period of the pump regulation)
 static void journalAndScreenApart(){
@@ -1618,4 +1637,4 @@ static void screenOffNever(){
   printf("screen off never: ok\n");
 }
 
-int main(){ selectButton(); SPI.hook=answer; probeAt(93.0); scenario(); water(); autoSave(); noWater(); temperatureError(); startup(); manualMode(); calibration(); turnOverResult(); startButton(); journal(); coldBoiler(); remoteSettings(); bootLog(); steaming(); steamTimeout(); steamSwitch(); flashOutsideExtraction(); stopDelay(); weighed(); weighedArc(); standby(); boilerOff(); overpressure(); profiles(); ownValuesAndCycle(); manualAndTime(); pressureCalibration(); settingsNavigation(); holdArc(); tare(); regulationGrid(); pumpPassesCounted(); journalAndScreenApart(); screenOffNever(); printf(fails?"%d FAIL\n":"ALL OK\n",fails); return fails!=0; }
+int main(){ selectButton(); SPI.hook=answer; probeAt(93.0); scenario(); water(); autoSave(); noWater(); temperatureError(); startup(); manualMode(); calibration(); turnOverResult(); startButton(); journal(); coldBoiler(); remoteSettings(); bootLog(); steaming(); steamTimeout(); steamSwitch(); flashOutsideExtraction(); stopDelay(); weighed(); weighedArc(); standby(); boilerOff(); overpressure(); profiles(); ownValuesAndCycle(); manualAndTime(); pressureCalibration(); settingsNavigation(); holdArc(); tare(); regulationGrid(); pumpPassesCounted(); journalAndScreenApart(); slowPassJournaled(); screenOffNever(); printf(fails?"%d FAIL\n":"ALL OK\n",fails); return fails!=0; }

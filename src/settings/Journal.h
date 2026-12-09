@@ -60,7 +60,7 @@ struct __attribute__((packed)) JournalEntry {
   uint8_t profile;       // the slot of the profile it ran (ShotProfile::slot, 0 = the AUTO profile)
   uint8_t weighed : 1;   // started on the weight of the scale: its curve has the weight too
   uint8_t pressure : 1;  // the pressure transducer was read: its curve has the pressure too
-  uint8_t unused : 6;
+  uint8_t slowPass : 6;  // the longest loop pass with the pump running, in steps of SLOW_PASS_STEP_MS (0 = also the entries before 2026-12-09)
   // ----- The settings it used -----
   uint8_t target;        // target volume (ml)
   uint8_t preinfusion;   // pre-infusion volume (ml)
@@ -77,6 +77,12 @@ struct __attribute__((packed)) JournalEntry {
   uint8_t tempEnd;       // temperature shown when the entry was written (a few seconds after the end)
 };
 static_assert(sizeof(JournalEntry) == 19, "the layout of the journal in the data flash");
+
+// The longest pass of the loop (CoffeeMachine::update(), the console included) while the pump ran, kept in the entry in steps of 2 ms (6 bits:
+// 0..126 ms, more is kept as 126). The line of the journal says it from SLOW_PASS_SHOW_MS on, so that the usual lines stay as they were.
+static const uint8_t SLOW_PASS_STEP_MS = 2;
+static const uint8_t SLOW_PASS_MAX_STEPS = 63;
+static const uint8_t SLOW_PASS_SHOW_MS = 40;
 
 static const uint8_t JOURNAL_COUNT = 50;
 static const uint16_t CURVE_BYTES = 5 * CURVE_SAMPLES;         // the most data of one curve: In, Out, pressure, weight and pump of each sample

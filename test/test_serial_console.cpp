@@ -57,6 +57,14 @@ int main() {
     // the wait, the profile and the bit of the pressure do not disturb each other
     e.wait = 9; e.profile = 7; e.pressure = 1;
     CHECK(e.wait== 9 && sizeof(JournalEntry) == 19);
+    // the longest pass with the pump: said only from 40 ms on, at the very end of the line (the readers ignore what follows the fields they know)
+    e.profile = 0; e.pressure = 0;
+    e.slowPass = 0;  CHECK(line(e).find("pass") == std::string::npos);
+    e.slowPass = 19; CHECK(line(e).find("pass") == std::string::npos);   // 38 ms
+    e.slowPass = 20; CHECK(line(e).find("| pass 40 ms") != std::string::npos);
+    e.slowPass = 63; CHECK(line(e).find("| pass 126 ms") != std::string::npos);
+    e.profile = 4; CHECK(line(e).find("| profile ") < line(e).find("| pass 126 ms"));
+    e.pressure = 1; e.wait = 9; CHECK(e.slowPass == 63 && e.wait == 9 && e.pressure == 1);   // the bits do not disturb each other
   }
   // the largest values still fit in the buffer of 160 bytes, and a small buffer cuts the line without overrunning
   {

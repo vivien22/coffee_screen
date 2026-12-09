@@ -340,6 +340,7 @@ temperature at the end is the one of that moment), so a power cut in the middle 
 | cal | the cup weight entered in the CAL parameter and validated (g = ml); written afterwards into the entry of that extraction, only if the weight was changed, otherwise nothing (0 in the EEPROM, not printed) |
 | delay | the delay of the stop before the target used (seconds of flow) |
 | temperatures | the temperature shown at the start of the extraction and when the entry was written (a few seconds after the end), °C |
+| pass | the longest pass of the loop while the pump ran (the pump regulation is due every 50 ms), in steps of 2 ms, 6 bits (up to 126 ms); said only from 40 ms on, at the very end of the line: `\| pass 46 ms` (since 2026-12-09; the entries before it, and a pass under 40 ms, say nothing). Kept in the free bits of the entry: same layout, no `journal_clear` |
 
 **Reading it.** The machine answers the letter `j` on its USB serial line (115200 baud) with the journal, one line per extraction. It
 says nothing by itself, and reading writes nothing: nothing has to be flashed. With any serial monitor, type `j` (and Enter):
