@@ -16,9 +16,18 @@ def git(*args):
         return ""
 
 
+def changed():
+    # The CONTENT of the tracked files against HEAD (exit status 1 = a difference): git status also lists a file only rewritten with
+    # the same content (a copy, the line ends of autocrlf), which is not a change of the firmware
+    try:
+        return subprocess.run(["git", "diff", "--quiet", "HEAD"], cwd=root, capture_output=True, timeout=10).returncode == 1
+    except (OSError, subprocess.SubprocessError):
+        return False
+
+
 commit = git("rev-parse", "--short=7", "HEAD")
 if commit:
-    dirty = "+dirty" if git("status", "--porcelain", "--untracked-files=no") else ""
+    dirty = "+dirty" if changed() else ""
     version = commit + dirty + " " + git("log", "-1", "--format=%cd", "--date=format:%Y-%m-%d")
 else:
     version = "unknown"
