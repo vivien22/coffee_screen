@@ -349,7 +349,7 @@ pio device monitor                     # (or any serial monitor, 115200 baud), t
 ```
 
 The letter `p` prints one line of the **performance trace** (`src/drivers/Perf.{h,cpp}`) and starts it again: the longest pass of the
-loop (`CoffeeMachine::update()`, without the console), the longest drawing (`ScreenController::update()`) and the number and the longest
+loop (`CoffeeMachine::update()`, the console included since 2026-12-09; the pass that prints this line counts in the next `p`), the longest drawing (`ScreenController::update()`) and the number and the longest
 time of the data flash block operations, all since the previous `p`, for example
 `PERF loop avg 0.42 sd 0.31 max 12.3 ms | screen avg 0.10 sd 0.50 max 9.8 ms | flash 3 ops max 45.1 ms | pump 120 passes loop avg 0.40 sd 0.30 max 8.2 ms | pump hist ms <1:100 1-2:15 2-5:4 5-10:1 10-20:0 >=20:0` (the histogram counts the passes with the pump on by duration, to see how often a long one happens, which the mean and the standard deviation do not tell; avg: the mean, sd: the standard deviation, both in ms with two decimals; a measure only adds to a count, a sum and a sum of squares, so it costs nothing to speak of. The last part: the passes that ran while the pump was on, the ones the pressure control depends on; the data flash is never written then, so a flash operation or a long drawing outside an extraction does not show in it). It shows what blocks the loop (the animations and the heater
 need a pass every few milliseconds). It writes nothing. The pass that switches the pump on is not counted as a pump pass (it starts

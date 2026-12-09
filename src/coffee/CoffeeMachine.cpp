@@ -77,10 +77,12 @@ void CoffeeMachine::begin() {
 //   3. temperature and heater (heater off during standby)
 //   4. what the screen shows, then the drawing of what changed
 void CoffeeMachine::update() {
+  PerfScope pass(PERF_LOOP);   // the time of this pass, console included, until the end of update()
+
   platformTrace(TRACE_CONSOLE);
   {
     TaskScope task(TASK_CONSOLE);
-    console_.update(journal_.journal(), flashQuiet());   // answers a command of the serial line (reads only; not counted in the pass: see Perf.h)
+    console_.update(journal_.journal(), flashQuiet());   // answers a command of the serial line (reads only)
     if (const char *line = console_.takeSettingsLine()) {
       consoleStart(flashQuiet());
       handleSettingsLine(line);
@@ -94,8 +96,6 @@ void CoffeeMachine::update() {
       extraction_.scaleSample(grams, millis());   // a weight of the Bluetooth scale, sent by the phone app (coffee/Scale.h)
     }
   }
-
-  PerfScope pass(PERF_LOOP);   // the time of this pass, until the end of update()
 
   // ----- 1. User actions -----
   // The encoder is polled on every pass: its debounce / click state machine needs it.
