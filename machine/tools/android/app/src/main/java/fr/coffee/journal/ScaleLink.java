@@ -31,7 +31,7 @@ import java.util.UUID;
  * and starts again when the scale goes away (switched off, out of range). The address of the last Dot is remembered: the next time it
  * is connected directly, the search is only for a new scale.
  *
- * On connection: large packets (MTU), notifications on FFF1, 500 ms, "gram". NOT the "standard weighing mode" (0x08) of esp32_timemore_dot: it is not in
+ * On connection: large packets (MTU), notifications on FFF1, 500 ms, "gram". NOT the "standard weighing mode" (0x08) of bridge/lib/TimemoreDot: it is not in
  * the official protocol, and it is suspected of the weights coming about 1 s late from the second connection until the scale is
  * switched off (2026-12-08). Never a tare on connection (the user's tare is kept: the machine takes the weight at the start of the
  * extraction as its zero); tare() is only what the user asks with the button. Everything runs on the main thread: the Bluetooth callbacks are posted to it.
@@ -218,7 +218,7 @@ final class ScaleLink {
         }
     };
 
-    // An advertisement: is it the Dot? Its name, or its service FFF0 with "dot" in the name (as esp32_timemore_dot)
+    // An advertisement: is it the Dot? Its name, or its service FFF0 with "dot" in the name (as bridge/lib/TimemoreDot)
     private void found(ScanResult result) {
         if (scanner == null || gatt != null) {
             return;

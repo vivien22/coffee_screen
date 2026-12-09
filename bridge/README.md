@@ -1,6 +1,6 @@
-# esp32_bridge
+# The ESP32 bridge (bridge/)
 
-The ESP32-S3 between the coffee machine (its Arduino Nano R4, `coffee_screen`) and the rest: the Timemore Dot scale and the Wi-Fi
+The ESP32-S3 between the coffee machine (its Arduino Nano R4, `machine/` of this repository) and the rest: the Timemore Dot scale and the Wi-Fi
 (see "Bridge to the coffee machine" below). It was `esp32_timemore_dot`, the scale library and its demo, which it still holds.
 
 A Bluetooth LE client for the **Timemore Dot** (TES017) coffee scale, for the ESP32 (Arduino framework, PlatformIO / VS Code).
@@ -80,18 +80,18 @@ Not tested yet on the real board with a switched-on scale (see the status of the
 
 ## Using the library in another project
 
-In the `platformio.ini` of the other project:
+To use it in another project, copy the folder `lib/TimemoreDot` into its `lib` folder (since the bridge moved into a folder of this
+repository, a git URL in `lib_deps` no longer finds it), and in its `platformio.ini`:
 
 ```ini
 [env:myboard]
 platform = espressif32@6.9.0
 framework = arduino
 lib_deps =
-    https://github.com/vivien22/esp32_bridge.git
     h2zero/NimBLE-Arduino@1.4.3
 ```
 
-(or copy the folder `lib/TimemoreDot` into the `lib` folder of the other project). Then:
+Then:
 
 ```cpp
 #include <TimemoreDot.h>
@@ -234,7 +234,8 @@ The protocol is the one of Timemore's published *Black Mirror SCALE BLE Protocol
 [GaggiMate](https://github.com/gaggimate/gaggimate). The Bluetooth client follows the structure of that driver (MIT licence,
 Copyright (c) 2023 kstam); the library here is written for the Dot only, without the plugin registry of that project.
 
-MIT licence, see [LICENSE](LICENSE).
+PolyForm Noncommercial 1.0.0 (no commercial use), as the whole repository: see [LICENSE](../LICENSE). Until 2026-12-09 the
+bridge was a repository of its own (github.com/vivien22/esp32_bridge, archived) under the MIT licence; the copies taken then keep it.
 
 ## Bridge to the coffee machine
 
@@ -242,12 +243,12 @@ MIT licence, see [LICENSE](LICENSE).
 
 - **Scale:** it connects to the Timemore Dot and sends each weight to the R4 (`w 36.4`), so an extraction can stop on the weight.
   When the R4 prints the line `TARE` (its start button, or a short push of its encoder), the scale is tared.
-- **Journal page:** http://coffee-screen.local is the journal page of coffee_screen (the curves, every extraction, the settings, the
-  weight and the Tare button), from a PC or a phone on the same Wi-Fi, no cable. `web/journal_viewer.html` is a copy of
-  `tools/journal_viewer.html` of coffee_screen (copy it again after a change there); `web/bridge_shim.js` links it to the bridge;
-  `tools/embed_page.py` puts both, compressed, into the firmware at the build.
+- **Journal page:** http://coffee-screen.local is the journal page of the machine (the curves, every extraction, the settings, the
+  weight and the Tare button), from a PC or a phone on the same Wi-Fi, no cable. The page is `machine/tools/journal_viewer.html` of
+  this repository (the only copy); `web/bridge_shim.js` links it to the bridge; `tools/embed_page.py` puts both, compressed, into the
+  firmware at every build. A change of the page changes the version of the bridge: `tools/check.sh deploy` (at the root) updates it.
 - **Bridge page:** http://coffee-screen.local/status shows the R4, the scale, the Wi-Fi, the R4 update and the journal as text.
-- **For the phone app** (coffee_screen `tools/android`, used when the R4 is not plugged into the phone):
+- **For the phone app** (`machine/tools/android`, used when the R4 is not plugged into the phone):
   - `GET /command?c=<cmd>`: a console command of the app (`j`, `s`, `s @N`, `s [@N ]name value`, and `p`: the performance line of the R4, `PERF loop max ... ms | screen max ... ms | ...`; it starts the maxima again), answered with the text of the R4
     (200; 206 if cut; 400 for any other command; 503 without the R4; 504 without an answer);
   - `GET /state`: JSON `{"r4":true,"scale":"connected","grams":36.4,"battery":80,"weightsSent":..,"weightsFailed":..,"rssi":-84}`,
@@ -258,7 +259,7 @@ MIT licence, see [LICENSE](LICENSE).
   changes, failed connections), USB state of the R4, failed weights, R4 update steps, low memory, and at each boot the reset reason
   (power on, CRASH, watchdog, BROWNOUT...). Kept in RTC memory: it survives a crash or software restart, not a power loss.
   `lib/EventLog` is pure C++ (`test/test_eventlog.cpp`).
-- **R4 update over the Wi-Fi:** send the `firmware.bin` of coffee_screen (`.pio/build/nano_r4/firmware.bin`), from the page (user
+- **R4 update over the Wi-Fi:** send the `firmware.bin` of the machine (`machine/.pio/build/nano_r4/firmware.bin`), from the page (user
   `admin`, the OTA password) or with
   `curl -u admin:<OTA password> -F firmware=@.pio/build/nano_r4/firmware.bin http://coffee-screen.local/update`.
   The bridge checks it is a Nano R4 sketch, restarts the R4 into its bootloader (1200 baud, DTR low) and writes it by DFU
@@ -272,7 +273,8 @@ MIT licence, see [LICENSE](LICENSE).
   image; `POST /update/cancel` (same user) drops it (also a button on `/status`). After a restart of the bridge, `pendingMinutes`
   counts from that restart.
 - **Versions** (on `/status`, in `/state`, and the bridge's at each boot in `/log`): `bridgeVersion`, from git at the build
-  (`tools/version.py` writes `src/bridge/version.h`, not committed: `<hash>[+dirty] <date of the commit>`); `r4Version`, the answer
+  (`tools/version.py` at the root of the repository writes `src/bridge/version.h`, not committed: `<hash>[+dirty] <date and time of
+  the commit>`, the last commit that touches the bridge or the journal page, `custom_version_paths` of `platformio.ini`); `r4Version`, the answer
   of the R4 to the console command `v` (line `VERSION <version>`), asked 2 s after it connects, `unknown` for a firmware that does
   not answer it, the last one seen while the R4 is off; `pending`, the version of the pending image (the text
   `COFFEE_VERSION=<version>` ended by a zero in the firmware, `unknown` without it) or null, with `pendingMinutes` and

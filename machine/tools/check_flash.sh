@@ -1,6 +1,6 @@
 #!/bin/sh
 # Builds the firmware with PlatformIO, shows its size, and fails if the RAM goes over its budget: ./tools/check_flash.sh
-# Used by the CI (.github/workflows/test.yml) and usable by hand (PIO=/path/to/pio to use another pio).
+# Used by the CI (.github/workflows/machine.yml at the root) and usable by hand (PIO=/path/to/pio to use another pio).
 #   RAM_BUDGET    bytes of RAM allowed (the Nano R4 has 32 KB): the rest is the stack, whose overflow does not stop the
 #                 build and corrupts the memory without a message
 #   FLASH_BUDGET  optional: fail over this many bytes of flash. No budget by default: the linker already refuses a

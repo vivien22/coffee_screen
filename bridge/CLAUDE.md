@@ -1,6 +1,10 @@
-# esp32_bridge: rules for the assistant
+# bridge/ (the ESP32 bridge): rules for the assistant
 
-- **Everything is in English**: code, comments, messages, documentation, commit messages (the same as the user's other project, coffee_screen).
+The common rules of the repository (git, "pousse", commits, languages, the version, `tools/check.sh`) are in the `CLAUDE.md` at the
+root; these are the rules of the bridge. Since 2026-12-09 the bridge is the folder `bridge/` of the repository coffee_screen (it was the
+repository esp32_bridge, archived), beside the machine in `machine/`. It is a PlatformIO project of its own: run `pio` from `bridge/`.
+
+- **Everything is in English**: code, comments, messages, documentation, commit messages (the same as the machine).
 - The library is `lib/TimemoreDot`. `TimemoreDotProtocol.*` has no Arduino in it and is tested on the PC (`./test/run.sh`); keep it
   that way, and add a test for every change of the protocol layer. `TimemoreDot.*` is the NimBLE-Arduino 1.4.x client (the API of
   NimBLE-Arduino 2.x is different: do not upgrade without porting).
@@ -14,15 +18,16 @@
   pure C++ (tested by `test/test_mirror.cpp`) and `tools/hmi_view.html` must decode the same format. Keep `ScaleScreen` on plain Adafruit_GFX (the real GC9A01A later).
 - Before telling that something works: build it (`pio run -e esp32s3` and `-e esp32s3_hmi`) and run `./test/run.sh`. It has not been run against a real
   Dot by the assistant: say so when it matters.
-- Commit only when asked, push only when asked ("pousse"). End commit messages with the `Co-Authored-By` line given by the session.
-- `src/bridge` (env `esp32s3_bridge`, started 2026-12-08): the board as USB HOST of the Nano R4 of the coffee machine (`coffee_screen`),
+- `src/bridge` (env `esp32s3_bridge`, started 2026-12-08): the board as USB HOST of the Nano R4 of the coffee machine (`machine/`),
   through its console (`j`, `s`, `w <grams>`), with a web page and updates over the Wi-Fi (env `esp32s3_bridge_ota`). `lib/UsbCdcHost`
   is our own small CDC-ACM host (the Arduino core has no driver); `CdcDescriptor.*` is pure C++ (`test/test_cdc.cpp`). Never set 1200
-  baud on the R4 except in `rebootToBootloader()`: with DTR low it reboots into its bootloader. `wifi_secrets.h` is never committed. `web/journal_viewer.html` is a COPY of
-  coffee_screen `tools/journal_viewer.html`: never edit it here, change it there and copy it (`/` serves it, `/status` the bridge page). Done: the journal, the scale
+  baud on the R4 except in `rebootToBootloader()`: with DTR low it reboots into its bootloader. `wifi_secrets.h` is never committed. The journal page is
+  `machine/tools/journal_viewer.html` (the only copy, embedded at every build by `tools/embed_page.py` with `web/bridge_shim.js`: `/`
+  serves it, `/status` the bridge page); a change of the page is a change of the machine AND of the bridge (both read it). Done: the journal, the scale
   weights to the R4, the tare on its line TARE, `/command` and `/state` for the phone app (README). The commands accepted by
   `/command` are only those of the app (`commandKind`), plus `p` (the PERF line of the R4, kind 3, 2026-12-09). R4 update by DFU over the Wi-Fi (POST /update),
   VALIDATED on the machine 2026-12-08 (twice, ~8 s, settings kept). The bootloader 2341:0374 has two alternate settings (CodeFlash,
   DataFlash): its DFU functional descriptor follows the second. An image sent while the R4 is absent is kept PENDING and written when it
   comes back (2026-12-09, validated on the machine), with a copy in LittleFS (`/pending.bin` + `/pending.txt`: tries, version) so a restart of the bridge keeps it (2026-12-09, VALIDATED: power cut of the bridge, then written at the R4 start). Versions: the R4 answers `v` with `VERSION <v>` and holds `COFFEE_VERSION=<v>`
-  in its image (the R4 side is to be done in coffee_screen, by another session: do not change that format alone). Planned next: a stored journal.
+  in its image (written by `machine/src/drivers/SerialConsole.cpp`: the two sides change together, in the same commit). The version
+  of the bridge is the last commit that touches `bridge/` or the page (`tools/version.py` at the root). Planned next: a stored journal.

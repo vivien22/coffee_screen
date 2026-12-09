@@ -14,7 +14,7 @@ Built and used every day on an **Ascaso Steel Uno Pro**: it controls the boiler 
 
 ![Arduino Nano](https://img.shields.io/badge/board-Arduino%20Nano%20R4-00979D)
 ![PlatformIO](https://img.shields.io/badge/build-PlatformIO-F5822A)
-![Tests](https://img.shields.io/github/actions/workflow/status/vivien22/coffee_screen/test.yml?label=tests)
+![Tests](https://img.shields.io/github/actions/workflow/status/vivien22/coffee_screen/machine.yml?label=tests)
 
 [Features](#-features) · [How it feels](#-how-it-feels) · [Hardware](#-hardware) · [Get started](#-get-started) ·
 [Quality](#-quality) · [Documentation](docs/DOCUMENTATION.md)

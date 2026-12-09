@@ -17,7 +17,7 @@ push to brew.
 
 ![Arduino Nano](https://img.shields.io/badge/board-Arduino%20Nano%20R4-00979D)
 ![PlatformIO](https://img.shields.io/badge/build-PlatformIO-F5822A)
-![Tests](https://img.shields.io/github/actions/workflow/status/vivien22/coffee_screen/test.yml?label=tests)
+![Tests](https://img.shields.io/github/actions/workflow/status/vivien22/coffee_screen/machine.yml?label=tests)
 
 [Screens](#-the-screens) · [Using it](#-using-the-machine) · [Extraction](#-extraction-phases) ·
 [Calibration](#-cup-volume-and-calibration) · [Safeties](#-safeties) · [Hardware](#-hardware-and-wiring) ·
@@ -398,8 +398,8 @@ USB-C data cable; the phone powers the board. Plugging the board in opens the ap
 whether to open Ascaso connect for this device: "always" also grants the access to it); in an app opened by hand, **Connect** opens
 the serial line. The scale is looked for and connected by itself while the app is open. The tab **Journal** reads the journal and keeps
 the last one, to look at it again without the machine; the tab **Settings** lists and changes the settings of the machine (below).
-Without the board on its USB, the app looks for the **coffee bridge** on the Wi-Fi (an ESP32-S3 plugged into the board, repo
-[esp32_bridge](https://github.com/vivien22/esp32_bridge), http://coffee-screen.local): journal and settings go through it, the weight
+Without the board on its USB, the app looks for the **coffee bridge** on the Wi-Fi (an ESP32-S3 plugged into the board, the
+[bridge](../../bridge/README.md) of this repository, http://coffee-screen.local): journal and settings go through it, the weight
 and the Tare button are those of the scale it holds. That is the only use the app makes of the network. The bridge also serves this
 same page to a browser, and flashes the board over the Wi-Fi (see its README). Sent while the machine is off, the firmware is kept by
 the bridge and written when the machine is switched on (`sh tools/check.sh deploy` then prints a line `WAIT` and ends with the
@@ -712,7 +712,7 @@ heater and the arc use In - Out as before.
   volume as usual). The loss still matters for the extractions without the scale.
 - The warm up of the cup counts the water, never the weight. A manual extraction keeps the weight.
 - **The tare from the machine** (asked by the user 2026-12-08): the machine prints the console line `TARE`, and whoever holds the
-  scale (the ESP32 bridge `esp32_bridge`, or the app) tares it. Two moments:
+  scale (the ESP32 bridge `bridge/`, or the app) tares it. Two moments:
   - **at the start button**, when the scale is there and does not read about 0 (`TARE_ZERO_G` 0.5 g): the tare is asked and the
     pump waits for the tared weight, at most `TARE_WAIT_MAX_MS` (2 s; then it starts anyway, the zero being the weight at the
     start as before). A tare that came after the start would look like the cup taken away. Already at 0: it starts at once. A
@@ -727,7 +727,7 @@ heater and the arc use In - Out as before.
   ![Extraction weighed by the scale](images/auto-running-weighed.png)
 
 Not tested on the real scale yet: the delay of the Dot through the phone, the Dot's behaviour with the app (the frames are those
-of `esp32_timemore_dot`, cross-checked byte for byte).
+of `bridge/lib/TimemoreDot`, cross-checked byte for byte).
 
 ### Without the Out sensor
 
@@ -1267,7 +1267,7 @@ durations, a change during a fade). The tests of the logic of the
 screen are built without animation (`run.sh` passes `-DROLL_*_MS=0 -DFADE_*_MS=0 -DBACKLIGHT_FADE_*_MS=0`), and the tests that follow the cup volume number
 by number are built with a loss of 30 ml (`-DDEFAULT_LOSS_ML=30.0f`), whatever the default of the machine is.
 
-**Continuous integration** (`.github/workflows/test.yml`), on every push: the tests, a `cppcheck` static
+**Continuous integration** (`.github/workflows/machine.yml` at the root of the repository), on every push: the tests, a `cppcheck` static
 analysis, and the build of the firmware for the Nano R4, which shows the flash size and fails over the RAM
 budget (`./tools/check_flash.sh`).
 

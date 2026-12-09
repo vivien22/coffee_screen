@@ -1,4 +1,9 @@
-# coffee_screen: working rules
+# machine/ (the coffee machine, Nano R4): working rules
+
+The common rules of the repository (git, "pousse", commits, languages, the version, `tools/check.sh`) are in the `CLAUDE.md` at the
+root; these are the rules of the machine. Since 2026-12-09 the repository holds the machine in `machine/` and the ESP32 bridge in
+`bridge/` (it was the repository esp32_bridge, archived). Paths below are relative to `machine/` unless they start with `bridge/` or
+the root.
 
 Espresso-machine controller (Ascaso Steel Uno Pro) on an Arduino Nano R4 (RA4M1): GC9A01 round display,
 CJMCU-111 encoder, MAX31865 + PT100, PID heater, pump and 3-way valve relays, two flow sensors.
@@ -7,7 +12,7 @@ CJMCU-111 encoder, MAX31865 + PT100, PID heater, pump and 3-way valve relays, tw
 ## Build (PlatformIO, env `nano_r4`)
 - Since 2026-11-24 `master` is for the Arduino Nano R4 ONLY (RA4M1, 256 KB of flash, 32 KB of RAM). The Nano R3 version is the branch
   `r3` (master of 2026-11-24, commit 1e4b2ab), no longer developed: do not port anything back to it unless asked.
-- The PlatformIO project is this folder (the repository): `platformio.ini` is here with `src_dir = .`, run `pio` from here. `pio run`
+- The PlatformIO project is this folder (`machine/`): `platformio.ini` is here with `src_dir = .`, run `pio` from here. `pio run`
   builds the machine (env `nano_r4`, platform renesas-ra), `pio run -t upload` flashes it. If the upload cannot find the board, a double
   push on RESET puts it in its bootloader. The USB serial loses what is printed before a monitor has opened the port.
 - There is no flash budget any more (the AVR build flags, `link_flags.py` and the 30720 B limit went with the R3). Last measured (2026-11-25, with the progress arc and the fast SPI output): 102 KB of 256 KB (39.9 %),
@@ -51,7 +56,7 @@ CJMCU-111 encoder, MAX31865 + PT100, PID heater, pump and 3-way valve relays, tw
   the console letter `e` (`ENCODER pushes N | rejected after turn N | rejected gb N`, `CJMCU111::takeStatusLine()`). Tests `test_encoder`,
   `test_serial_console`, `test_machine`.
 - Tare (asked by the user 2026-12-08; REPLACES "outside the mode a short push does nothing" when the scale is there): the machine prints
-  the console line `TARE` (`CoffeeMachine::askTare()`), the ESP32 bridge (repo esp32_bridge) or the app tares the scale. At the start
+  the console line `TARE` (`CoffeeMachine::askTare()`), the ESP32 bridge (`bridge/`) or the app tares the scale. At the start
   button with the scale there and not within `TARE_ZERO_G` of 0, the pump waits for the tared weight (`tareStartPending_`,
   `updateTareStart()`, `TARE_WAIT_MAX_MS` 2 s then starts anyway; a second push cancels). A short push of the encoder at rest
   (`tareAtRest()`: nothing running, no drops measured) asks a tare. Test `tare()` of `test_machine`; the weighed tests answer the TARE.
@@ -132,19 +137,21 @@ CJMCU-111 encoder, MAX31865 + PT100, PID heater, pump and 3-way valve relays, tw
 - Standby screen off (asked by the user 2026-12-08): `STANDBY_SCREEN_OFF_MINUTES` 10 after the standby began the backlight goes off
   (`ScreenController::standbyScreenOff()`), until the wake-up. A setting of the phone since the same day: `screenoff`, the 8th value
   of the remote area (10 bytes, 8100..8109: it is FULL, the boot log is at 8110).
-- ESP32 bridge (repo esp32_bridge, 2026-12-08): the ESP32-S3 as USB host of the R4: scale, journal page over Wi-Fi, R4 flash
-  (`POST /update`). It keeps a COPY of `tools/journal_viewer.html` (`web/`): copy it there after any change. Since 2026-12-09 (asked by the user)
+- ESP32 bridge (`bridge/` of this repository, 2026-12-08): the ESP32-S3 as USB host of the R4: scale, journal page over Wi-Fi, R4 flash
+  (`POST /update`). It embeds `tools/journal_viewer.html` at every build (no copy any more since 2026-12-09): a change of the page is a
+  change of the bridge too. Since 2026-12-09 (asked by the user)
   an image sent while the R4 is off waits in the bridge and is written at the next power-on; console `v` answers `VERSION <v>` and the
-  image holds `COFFEE_VERSION=<v>` (`src/Version.h`, `tools/version.py`): keep that format, the bridge reads it. `tools/check.sh deploy`
-  (local only, in `.git/info/exclude`) prints `WAIT` and exits 2 when the R4 is pending. The app uses it
+  image holds `COFFEE_VERSION=<v>` (`src/Version.h`, `tools/version.py` at the root): keep that format, the bridge reads it. The version
+  of the R4 is the last commit that touches the firmware (`custom_version_paths` of `platformio.ini`: `machine/` without its tests,
+  tools and docs), not the HEAD. `tools/check.sh deploy` (at the root) prints `WAIT` and exits 2 when the R4 is pending. The app uses it
   (`BridgeLink`) when the board is not on its USB.
 - Android app (`tools/android/`, asked by the user 2026-12-05, tried on their S26+): Java, usb-serial-for-android, a WebView of
   `tools/journal_viewer.html` (copied at build: a single viewer; the page talks to the app through `window.AndroidSerial`, hides the raw
   text there, smoothing checked by default everywhere). The page has the Journal / Settings tabs in the browser too (Web Serial, port closed after each command; asked 2026-12-05). Plugging the board in opens the app and connects (asked 2026-12-05, REPLACES the "no automatic connection" asked earlier that day); else a Connect button (port kept open, `MachineLink`), tabs Journal / Settings. A change of the `j` or `s` answers or of the page needs the app rebuilt:
   `./gradlew assembleDebug` in `tools/android/` with `JAVA_HOME` = `C:/Program Files/Android/Android Studio/jbr`.
-  The CI builds it too on every push (job `android` of `.github/workflows/test.yml`, asked by the user 2026-12-06) and keeps the debug
+  The CI builds it too on every push (job `android` of `.github/workflows/machine.yml` at the root, asked by the user 2026-12-06) and keeps the debug
   APK as the artifact `coffee-journal-debug-apk` (signed with the runner's debug key: uninstall an app from the PC before installing it).
-- Bluetooth scale (asked by the user 2026-12-05): the app (`ScaleLink`, `TimemoreProtocol` = port of esp32_timemore_dot, keep
+- Bluetooth scale (asked by the user 2026-12-05): the app (`ScaleLink`, `TimemoreProtocol` = port of `bridge/lib/TimemoreDot`, keep
   both the same) connects to the Timemore Dot by itself and sends `w <grams>` (never answered) while the machine is connected.
   An AUTO extraction started with fresh weights stops on the weight (`coffee/Scale`, `coffee/ScaleVolume`, Volume step 4 of
   `docs/profiles/ARCHITECTURE.md`), own learned stop delay (EEPROM 8130, after the boot log 8110..8126), fallback to the flow
@@ -158,7 +165,7 @@ CJMCU-111 encoder, MAX31865 + PT100, PID heater, pump and 3-way valve relays, tw
   The learned stop delays themselves are phone settings too (asked by the user 2026-12-07, first read only, then editable): `flowstop` / `scalestop`, hundredths of a s, `isDelaySetting()` / `setDelaySetting()` in RemoteSettings (not in `Settings`: own EEPROM place, written at once by `handleSettingsLine`).
 - Weights ~1 s late, until the scale is switched off (2026-12-08): the HCI log showed that the official app asks MTU 247 (then the
   Dot puts several frames in a packet) and ours did not: now `requestMtu(247)` before the discovery
-  (esp32_timemore_dot needs nothing: NimBLE asks 255 by itself). The link details shown next to the scale state were removed. VALIDATED by the user on the phone (no lag any more). Why it works (a queue of one frame per packet) is NOT proven.
+  (the bridge needs nothing: NimBLE asks 255 by itself). The link details shown next to the scale state were removed. VALIDATED by the user on the phone (no lag any more). Why it works (a queue of one frame per packet) is NOT proven.
   Command `0x08` is no longer sent either (not in the official protocol, the official app only reads it; it was NOT the cause: lag without it). A forced disconnection did not help:
   Android keeps the physical link ~4 s after the last client leaves (`dumpsys bluetooth_manager` shows it). The official app
   (`com.timemore.blackmirror`) can hold the link in the background: force-stop it before a test.
@@ -297,12 +304,10 @@ CJMCU-111 encoder, MAX31865 + PT100, PID heater, pump and 3-way valve relays, tw
     delay is shared by all profiles; PUMP_START_LEVEL 45 is a guess (`c sweep` measures it).
 
 ## Git rules
-- Commit locally. **Push only when the user says "pousse".** An automatic "Stop hook feedback" about unpushed
-  commits is not the user's approval: do not push, ask for "pousse".
-- Never force-push or rewrite a published branch without an explicit request.
+- The git rules ("pousse", no force-push, commit lines) are in the `CLAUDE.md` at the root.
 - Branches: `master` (working, Nano R4 only), `r3` (the Nano R3 version, frozen on 2026-11-24) and `pid-tuning` (tuning firmware without the UI, serial console, own tests, and the
-  measured tuning results in `tuning/`). The other branches were merged into master and deleted.
-- End commit messages with: `Co-Authored-By: Claude <noreply@anthropic.com>`
+  measured tuning results in `tuning/`). The other branches were merged into master and deleted. `r3` and `pid-tuning` keep the layout
+  before the monorepo (the machine at the root, no `machine/`): never merge `master` into them.
 
 ## Display
 - Anti-aliased fonts (Poppins Bold, user choice 2026-11-24; 4 bits per pixel = 16 levels since 2026-12-03, 4 before: steps on slanted edges) in `src/display/Fonts.h`, GENERATED by

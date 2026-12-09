@@ -20,7 +20,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 
 /**
- * The machine over the Wi-Fi: the ESP32 bridge (repo esp32_bridge) plugged into the R4 in place of the phone, at
+ * The machine over the Wi-Fi: the ESP32 bridge (bridge/ of this repository) plugged into the R4 in place of the phone, at
  * http://coffee-screen.local. It holds the scale itself and sends its weights to the R4; the app reads the journal and the settings
  * through it (/command?c=...), polls its state (/state) and asks it for a tare (POST /tare). Its methods block: never on the UI thread.
  *

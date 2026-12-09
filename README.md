@@ -1,0 +1,46 @@
+<div align="center">
+
+# ☕ coffee_screen
+
+**An open firmware that turns an espresso machine into a precise, programmable one, and the ESP32 bridge that puts it on the Wi-Fi.**
+
+<img src="machine/docs/images/auto-ready.png" alt="Ready" width="200">
+<img src="machine/docs/images/auto-running.png" alt="Extraction in progress" width="200">
+<img src="machine/docs/images/steaming.png" alt="Steaming mode" width="200">
+
+![Machine](https://img.shields.io/github/actions/workflow/status/vivien22/coffee_screen/machine.yml?label=machine)
+![Bridge](https://img.shields.io/github/actions/workflow/status/vivien22/coffee_screen/bridge.yml?label=bridge)
+![License](https://img.shields.io/badge/license-PolyForm%20Noncommercial-lightgrey)
+
+</div>
+
+> [!WARNING]
+> This code is not a substitute for an independent thermal fuse / thermostat on the boiler.
+> You work on a mains-powered machine with hot water and pressure: do it at your own risk.
+
+## The two parts
+
+| Folder | What it is | Read |
+|---|---|---|
+| [`machine/`](machine/) | The firmware of the machine on an **Arduino Nano R4**: boiler, pump, valve, flow sensors, round screen and knob, profiles, journal of the extractions. Also the journal page (`machine/tools/journal_viewer.html`) and the Android app (`machine/tools/android`). | [README](machine/README.md) · [Documentation](machine/docs/DOCUMENTATION.md) |
+| [`bridge/`](bridge/) | The **ESP32-S3** plugged into the Nano R4 by USB: the Timemore Dot scale, the journal page over the Wi-Fi (http://coffee-screen.local), the update of the Nano R4 over the Wi-Fi. | [README](bridge/README.md) |
+
+Each folder is a PlatformIO project of its own: run `pio` from inside it (`cd machine && pio run`, `cd bridge && pio run -e
+esp32s3_bridge`).
+
+## What ties them together
+
+- **One journal page.** `machine/tools/journal_viewer.html` is the only copy: the browser opens it, the Android app copies it in at its
+  build, and the bridge embeds it in its firmware at every build.
+- **One version script.** [`tools/version.py`](tools/version.py) gives each firmware the last commit that touches its own files (not the
+  last commit of the repository): a change of the bridge alone does not make the Nano R4 look out of date.
+- **One check.** [`tools/check.sh`](tools/check.sh) runs the tests and builds of both parts; `versions` compares what the machine and
+  the bridge run to what the tree builds; `deploy` updates only what differs.
+
+The bridge was a repository of its own until 2026-12-09 (github.com/vivien22/esp32_bridge, archived); its history is kept under
+`bridge/`.
+
+## License
+
+[PolyForm Noncommercial 1.0.0](LICENSE): free for personal, hobby, research and non-profit use; **no commercial use**. Third-party parts
+keep their own licences (see the READMEs of each part).

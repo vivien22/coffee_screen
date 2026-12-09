@@ -4,8 +4,8 @@ import java.util.Arrays;
 import java.util.Locale;
 
 /**
- * The wire protocol of the Timemore Dot (TES017) scale, without Bluetooth: a port of lib/TimemoreDot/src/TimemoreDotProtocol.* of
- * the project esp32_timemore_dot (tested there on the PC, and checked against the Timemore "Black Mirror SCALE BLE Protocol"
+ * The wire protocol of the Timemore Dot (TES017) scale, without Bluetooth: a port of bridge/lib/TimemoreDot/src/TimemoreDotProtocol.* of
+ * this repository (tested there on the PC, and checked against the Timemore "Black Mirror SCALE BLE Protocol"
  * v1.0.3). Keep both the same.
  *
  * Every frame, in both directions, is big-endian:
