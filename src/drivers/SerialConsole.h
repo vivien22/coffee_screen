@@ -35,14 +35,37 @@
 #include <Arduino.h>
 #include "../settings/Journal.h"
 
+// The text of one CURVE line, given piece by piece (a label, or one number with its comma): the journal is sent by pieces over several
+// passes, and printCurve() uses it too, so both give the same text
+class CurveText {
+  public:
+    void begin(uint8_t sequence, uint16_t count, const uint8_t *samples, bool weighed, bool pressure, bool pump);
+    // The next piece of the line, its newline the last one; false once the line is over
+    bool next(char *piece, size_t size);
+
+  private:
+    uint8_t sequence_ = 0;
+    uint16_t count_ = 0;
+    const uint8_t *samples_ = nullptr;
+    bool weighed_ = false;
+    bool pressure_ = false;
+    bool pump_ = false;
+    uint8_t section_ = 0;
+    uint16_t index_ = 0;
+};
+
 class SerialConsole {
   public:
     // Opens the serial line.
     void begin();
 
     // Call on every loop pass: answers the commands received since the last pass. idle: nothing runs (no pump), a long answer
-    // may then keep the loop away longer than the watchdog allows.
+    // may then keep the loop away longer than the watchdog allows. The journal (j) is the exception: it is sent piece by piece, a
+    // little in each pass and never waiting for the USB (see continueJournal() in SerialConsole.cpp).
     void update(const Journal &journal, bool idle = true);
+
+    // A journal is being sent (not all of it written yet)
+    bool sendingJournal() const { return !journalDone() || journalOutSent_ < journalOutLength_; }
 
     // True once after the letter d was received
     bool dimmerAsked() { const bool asked = dimmerAsked_; dimmerAsked_ = false; return asked; }
@@ -101,4 +124,27 @@ class SerialConsole {
 
     float weight_ = 0.0f;       // the last weight line (see takeWeight())
     bool weightReady_ = false;
+
+    // ----- The journal, sent piece by piece (asked by the user 2026-12-09: in one go it kept the loop ~700 ms) -----
+    enum JournalPhase : uint8_t { JOURNAL_DONE, JOURNAL_HEADER, JOURNAL_ENTRIES, JOURNAL_CURVES, JOURNAL_END };
+    void continueJournal();
+    bool nextJournalPiece(char *piece, size_t size);
+    void fillJournalOut();
+    bool journalDone() const { return journalPhase_ == JOURNAL_DONE && !piecePending_; }   // every piece made and taken
+    void stopJournal();
+    static void finishJournalLine();   // the hook of ConsoleOut: the line of the journal being written ends before another answer
+
+    const Journal *journal_ = nullptr;
+    JournalPhase journalPhase_ = JOURNAL_DONE;
+    uint8_t journalAge_ = 0;
+    uint8_t journalCount_ = 0;
+    CurveText curve_;
+    bool curveActive_ = false;
+    char journalOut_[257] = {};   // the text gathered for the USB (one write per packet, not one per number), and its end
+    uint16_t journalOutLength_ = 0;
+    uint16_t journalOutSent_ = 0;
+    char piece_[200] = {};        // the next piece, when it did not fit in journalOut_
+    bool piecePending_ = false;
+    bool journalAtLineStart_ = true;
+    uint32_t journalProgressAt_ = 0;
 };

@@ -12,6 +12,7 @@
 #include "src/drivers/SerialConsole.h"
 #include "src/drivers/Perf.h"
 #include "TestSupport.h"
+#include "src/drivers/ConsoleOut.h"
 
 extern unsigned long watchdogKicks;   // ArduinoStubs.cpp
 
@@ -223,47 +224,68 @@ int main() {
     CHECK(Serial.out.find("CURVE #21 500 ms 2 | in 7,9 | out 8,10 | pressure 15,92\n") != std::string::npos);
   }
 
-  // ---- the watchdog is fed while the journal is sent (a slow host must not reset the board), not while something runs
+  // ---- the journal is sent piece by piece (asked by the user 2026-12-09: in one go it kept the loop ~700 ms): each pass writes what the
+  // USB buffer takes, for JOURNAL_SLICE_US at most, and never waits for the host; the pieces put together are the whole answer
   {
-    unsigned long before = watchdogKicks;
-    Serial.out.clear(); Serial.in = "j";
-    console.update(j);
-    CHECK(watchdogKicks - before > 10);        // at least once per entry
-    before = watchdogKicks;
-    Serial.out.clear(); Serial.in = "j";
-    console.update(j, false);                  // not idle
-    CHECK(watchdogKicks == before && Serial.out.find("END") != std::string::npos);
-  }
-
-  // ---- a host that stops reading: the answer is dropped, nothing waits for it; the next answer is whole again
-  {
-    const unsigned long before = millis();
-    Serial.out.clear(); Serial.in = "j"; Serial.room = 0;
-    console.update(j);
-    CHECK(Serial.out.empty() && millis() - before >= 1000 && millis() - before < 1500);
-    Serial.room = 7; Serial.in = "j";           // a small buffer: the same answer, in pieces
-    console.update(j);
-    const std::string pieces = Serial.out;
     Serial.room = 1 << 20; Serial.out.clear(); Serial.in = "j";
     console.update(j);
-    CHECK(!pieces.empty() && pieces == Serial.out);
+    const std::string whole = Serial.out;
+    CHECK(whole.rfind("END\n") == whole.size() - 4 && !console.sendingJournal());
+    // a small USB buffer and a clock that moves: a few pieces per pass, many passes, the same text
+    Serial.room = 7; Serial.out.clear(); Serial.in = "j"; stubMillisStep = 1;
+    size_t passes = 0, longest = 0, before = 0;
+    do { console.update(j); if (Serial.out.size() - before > longest) longest = Serial.out.size() - before; before = Serial.out.size(); passes++; }
+    while (console.sendingJournal() && passes < 100000);
+    stubMillisStep = 0;
+    CHECK(Serial.out == whole && passes > 100 && longest <= 7 * 4);
+    // another answer while it is sent (the line TARE of the machine): the line of the journal being written is ended first, the
+    // other answer comes on a line of its own, then the journal goes on
+    Serial.room = 7; Serial.out.clear(); Serial.in = "j"; stubMillisStep = 1;
+    for (int i = 0; i < 40; i++) console.update(j);
+    consoleStart(true); consolePrintln("TARE");
+    passes = 0;
+    while (console.sendingJournal() && passes++ < 100000) console.update(j);
+    stubMillisStep = 0;
+    const size_t tare = Serial.out.find("TARE\n");
+    CHECK(tare != std::string::npos && tare > 0 && Serial.out[tare - 1] == '\n');
+    std::string without = Serial.out;
+    without.erase(tare, 5);
+    CHECK(without == whole);
+    // a host that stops reading: nothing waits for it (the pass returns at once), the rest is dropped after JOURNAL_STALL_MS without
+    // a byte read; the next answer is whole again
+    Serial.room = 0; Serial.out.clear(); Serial.in = "j";
+    const unsigned long start = millis();
+    console.update(j);
+    CHECK(Serial.out.empty() && millis() - start < 100 && console.sendingJournal());
+    for (int i = 0; i < 25 && console.sendingJournal(); i++) { t += 100; console.update(j); }
+    CHECK(!console.sendingJournal() && Serial.out.empty());
+    Serial.room = 1 << 20; Serial.in = "j";
+    console.update(j);
+    CHECK(Serial.out == whole);
+    // the watchdog is not fed by the journal any more: it never keeps the loop long enough to need it
+    const unsigned long kicks = watchdogKicks;
+    Serial.out.clear(); Serial.in = "j";
+    console.update(j);
+    CHECK(watchdogKicks == kicks && Serial.out == whole);
   }
 
   // ---- the command p: one line of the performance trace, then the maxima start again
   {
     perfTakeLine(nullptr, 0);   // nothing measured yet in this test: start from zero
+    perfTakeTaskLine(nullptr, 0);
     Serial.out.clear(); Serial.in = "p";
     console.update(j);
-    CHECK(Serial.out == "PERF loop avg 0.00 sd 0.00 max 0.0 ms | screen avg 0.00 sd 0.00 max 0.0 ms | flash 0 ops max 0.0 ms | pump 0 passes loop avg 0.00 sd 0.00 max 0.0 ms | pump hist ms <1:0 1-2:0 2-5:0 5-10:0 10-20:0 >=20:0\n");
+    CHECK(Serial.out == "PERF loop avg 0.00 sd 0.00 max 0.0 ms | screen avg 0.00 sd 0.00 max 0.0 ms | flash 0 ops max 0.0 ms | pump 0 passes loop avg 0.00 sd 0.00 max 0.0 ms | pump hist ms <1:0 1-2:0 2-5:0 5-10:0 10-20:0 >=20:0\nTASKS max ms (pump on) | console 0.0 (0.0) | inputs 0.0 (0.0) | pressure 0.0 (0.0) | extraction 0.0 (0.0) | dimmer 0.0 (0.0) | flash 0.0 (0.0) | probe 0.0 (0.0) | heater 0.0 (0.0) | show 0.0 (0.0) | screen 0.0 (0.0)\n");
+    perfSetPumpOn(true); perfTask(TASK_DIMMER, 12345); perfSetPumpOn(false); perfTask(TASK_SCREEN, 57100);   // the longest of each task, all and pump on
     perfRecord(PERF_LOOP_PUMP, 8200); perfRecord(PERF_LOOP_PUMP, 3000);
     perfRecord(PERF_LOOP, 12345); perfRecord(PERF_LOOP, 800); perfRecord(PERF_SCREEN, 9849);
     perfRecord(PERF_FLASH, 45050); perfRecord(PERF_FLASH, 3000); perfRecord(PERF_FLASH, 100);
     Serial.out.clear(); Serial.in = "P";
     console.update(j);
-    CHECK(Serial.out == "PERF loop avg 6.57 sd 5.77 max 12.3 ms | screen avg 9.85 sd 0.00 max 9.8 ms | flash 3 ops max 45.1 ms | pump 2 passes loop avg 5.60 sd 2.60 max 8.2 ms | pump hist ms <1:0 1-2:0 2-5:1 5-10:1 10-20:0 >=20:0\n");
+    CHECK(Serial.out == "PERF loop avg 6.57 sd 5.77 max 12.3 ms | screen avg 9.85 sd 0.00 max 9.8 ms | flash 3 ops max 45.1 ms | pump 2 passes loop avg 5.60 sd 2.60 max 8.2 ms | pump hist ms <1:0 1-2:0 2-5:1 5-10:1 10-20:0 >=20:0\nTASKS max ms (pump on) | console 0.0 (0.0) | inputs 0.0 (0.0) | pressure 0.0 (0.0) | extraction 0.0 (0.0) | dimmer 12.3 (12.3) | flash 0.0 (0.0) | probe 0.0 (0.0) | heater 0.0 (0.0) | show 0.0 (0.0) | screen 57.1 (0.0)\n");
     Serial.out.clear(); Serial.in = "p";
     console.update(j);
-    CHECK(Serial.out == "PERF loop avg 0.00 sd 0.00 max 0.0 ms | screen avg 0.00 sd 0.00 max 0.0 ms | flash 0 ops max 0.0 ms | pump 0 passes loop avg 0.00 sd 0.00 max 0.0 ms | pump hist ms <1:0 1-2:0 2-5:0 5-10:0 10-20:0 >=20:0\n");   // reset by the first one
+    CHECK(Serial.out == "PERF loop avg 0.00 sd 0.00 max 0.0 ms | screen avg 0.00 sd 0.00 max 0.0 ms | flash 0 ops max 0.0 ms | pump 0 passes loop avg 0.00 sd 0.00 max 0.0 ms | pump hist ms <1:0 1-2:0 2-5:0 5-10:0 10-20:0 >=20:0\nTASKS max ms (pump on) | console 0.0 (0.0) | inputs 0.0 (0.0) | pressure 0.0 (0.0) | extraction 0.0 (0.0) | dimmer 0.0 (0.0) | flash 0.0 (0.0) | probe 0.0 (0.0) | heater 0.0 (0.0) | show 0.0 (0.0) | screen 0.0 (0.0)\n");   // reset by the first one
     char small[10];
     CHECK(perfTakeLine(small, sizeof(small)) == strlen(small) && strlen(small) == sizeof(small) - 1);   // a small buffer cuts the line
   }

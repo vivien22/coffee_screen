@@ -15,5 +15,12 @@
 // A new answer. idle: nothing runs (no pump)
 void consoleStart(bool idle);
 
+// Called by consoleStart() before the new answer: the journal that is being sent piece by piece ends its line first, so that the
+// other answer never lands in the middle of one of its lines (drivers/SerialConsole.cpp). nullptr: nothing.
+void consoleSetBeforeAnswer(void (*beforeAnswer)());
+
+// The rest of the current answer was dropped (the other end stopped reading)
+bool consoleDropped();
+
 void consolePrint(const char *text);
 void consolePrintln(const char *text);

@@ -125,6 +125,7 @@ class CoffeeMachine {
     uint8_t extractionProfile_ = 0;   // the profile of the last extraction (its stop delay is learned and saved)
     bool scaleStopDelayPending_ = false;   // the same for the one learned on the scale
     bool arcOnDrops_ = false;   // the arc of a weighed extraction stays after its stop, while the drops are measured
+    bool pumpWasOn_ = false;          // the pump ran at the end of the previous pass (the trace of the passes with the pump on, Perf.h)
     bool tareStartPending_ = false;   // the start button was pushed, the extraction waits for the tared weight (updateTareStart)
     uint32_t tareAskedAt_ = 0;
     uint32_t targetShownUntil_ = 0;   // the target stays on the screen, not the weight of the scale, until then

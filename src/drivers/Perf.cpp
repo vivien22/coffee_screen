@@ -73,6 +73,55 @@ static void statistics(char *text, size_t size, PerfCategory category) {
   snprintf(text, size, "avg %s sd %s max %s", avg, sd, max);
 }
 
+static uint32_t taskMaxima[TASK_COUNT];
+static uint32_t taskMaximaPump[TASK_COUNT];
+static bool pumpOn = false;
+static const char *const TASK_NAMES[TASK_COUNT] = {
+  "console", "inputs", "pressure", "extraction", "dimmer", "flash", "probe", "heater", "show", "screen"
+};
+
+void perfTask(PerfTask task, uint32_t micros) {
+  if (micros > taskMaxima[task]) {
+    taskMaxima[task] = micros;
+  }
+  if (pumpOn && micros > taskMaximaPump[task]) {
+    taskMaximaPump[task] = micros;
+  }
+}
+
+void perfSetPumpOn(bool on) {
+  pumpOn = on;
+}
+
+static void resetTasks() {
+  for (uint8_t i = 0; i < TASK_COUNT; i++) {
+    taskMaxima[i] = 0;
+    taskMaximaPump[i] = 0;
+  }
+}
+
+size_t perfTakeTaskLine(char *out, size_t size) {
+  if (size == 0) {
+    resetTasks();   // as perfTakeLine(): the maxima start again even without a line
+    return 0;
+  }
+  size_t length = 0;
+  int n = snprintf(out, size, "TASKS max ms (pump on)");
+  length = (n < 0) ? 0 : ((size_t)n < size ? (size_t)n : size - 1);
+  for (uint8_t i = 0; i < TASK_COUNT && length < size - 1; i++) {
+    char all[16], pump[16];
+    tenthsOfMs(all, sizeof(all), taskMaxima[i]);
+    tenthsOfMs(pump, sizeof(pump), taskMaximaPump[i]);
+    n = snprintf(out + length, size - length, " | %s %s (%s)", TASK_NAMES[i], all, pump);
+    if (n < 0) {
+      break;
+    }
+    length += ((size_t)n < size - length) ? (size_t)n : size - length - 1;
+  }
+  resetTasks();
+  return length;
+}
+
 size_t perfTakeLine(char *out, size_t size) {
   char loop[40], screen[40], pump[40], flash[16];
   statistics(loop, sizeof(loop), PERF_LOOP);

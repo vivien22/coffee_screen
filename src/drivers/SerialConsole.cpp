@@ -29,79 +29,313 @@ struct Pieces {
   }
 };
 
-void SerialConsole::printCurve(uint8_t sequence, uint16_t count, const uint8_t *samples, bool weighed, bool pressure, bool pump) {
-  Pieces out;
-  char piece[40];   // the longest header, "CURVE #255 500 ms 180 | in ", is 27 characters
-  snprintf(piece, sizeof(piece), "CURVE #%u %lu ms %u | in ", (unsigned)sequence, (unsigned long)CURVE_SAMPLE_MS, (unsigned)count);
-  out.add(piece);
-  for (uint8_t side = 0; side < 2; side++) {   // In, then Out, in tenths of ml
-    if (side == 1) {
-      out.add(" | out ");
-    }
-    for (uint16_t i = 0; i < count; i++) {
-      snprintf(piece, sizeof(piece), "%s%u", i > 0 ? "," : "", (unsigned)samples[2 * i + side]);
-      out.add(piece);
-    }
-  }
-  const uint16_t pressures = curvePressureCount(count, pressure);
-  if (pressure) {   // the pressure at the end of each sample, in tenths of bar
-    out.add(" | pressure ");
-    for (uint16_t i = 0; i < pressures; i++) {
-      snprintf(piece, sizeof(piece), "%s%u", i > 0 ? "," : "", (unsigned)samples[2 * count + i]);
-      out.add(piece);
-    }
-  }
-  if (weighed) {   // the change of the weight during each sample, in tenths of g
-    out.add(" | weight ");
-    for (uint16_t i = 0; i < curveWeightCount(count); i++) {
-      snprintf(piece, sizeof(piece), "%s%d", i > 0 ? "," : "", (int)(int8_t)samples[2 * count + pressures + i]);
-      out.add(piece);
-    }
-  }
-  if (pump) {   // the level of the pump at the end of each sample, in %
-    const uint16_t start = (uint16_t)(2 * count + pressures + (weighed ? curveWeightCount(count) : 0));
-    out.add(" | pump ");
-    for (uint16_t i = 0; i < count; i++) {
-      snprintf(piece, sizeof(piece), "%s%u", i > 0 ? "," : "", (unsigned)samples[start + i]);
-      out.add(piece);
-    }
-  }
-  out.send();
-  consolePrintln("");
+#ifdef ARDUINO_STUB
+static const char NEWLINE[] = "\n";     // as consolePrintln()
+#else
+static const char NEWLINE[] = "\r\n";
+#endif
+
+// The sections of a CURVE line, in their order
+enum CurveSection : uint8_t {
+  CURVE_HEADER, CURVE_IN, CURVE_OUT_LABEL, CURVE_OUT, CURVE_PRESSURE_LABEL, CURVE_PRESSURE, CURVE_WEIGHT_LABEL, CURVE_WEIGHT,
+  CURVE_PUMP_LABEL, CURVE_PUMP, CURVE_NEWLINE, CURVE_OVER
+};
+
+void CurveText::begin(uint8_t sequence, uint16_t count, const uint8_t *samples, bool weighed, bool pressure, bool pump) {
+  sequence_ = sequence;
+  count_ = count;
+  samples_ = samples;
+  weighed_ = weighed;
+  pressure_ = pressure;
+  pump_ = pump;
+  section_ = CURVE_HEADER;
+  index_ = 0;
 }
 
-static void printJournal(const Journal &journal) {
-  consolePrintln("JOURNAL");
-
-  JournalEntry entry;
-  char line[192];   // the longest line (test_serial_console) with the name of a profile
-  uint8_t count = 0;
-  for (uint8_t age = 0; age < JOURNAL_COUNT; age++) {
-    platformTrace(TRACE_JOURNAL_READ);
-    if (!journal.read(age, entry)) {
-      continue;   // an empty slot
+// "CURVE #12 500 ms 5 | in 0,32,... | out 0,4,... [| pressure ...] [| weight ...] [| pump ...]" and the newline. The numbers: In and
+// Out in tenths of ml, the pressure at the end of each sample in tenths of bar, the change of the weight during each sample in tenths
+// of g, the level of the pump at the end of each sample in %.
+bool CurveText::next(char *piece, size_t size) {
+  const uint16_t pressures = curvePressureCount(count_, pressure_);
+  const uint16_t weights = weighed_ ? curveWeightCount(count_) : 0;
+  for (;;) {
+    switch (section_) {
+      case CURVE_HEADER:
+        snprintf(piece, size, "CURVE #%u %lu ms %u | in ", (unsigned)sequence_, (unsigned long)CURVE_SAMPLE_MS, (unsigned)count_);
+        section_ = CURVE_IN;
+        index_ = 0;
+        return true;
+      case CURVE_IN:
+      case CURVE_OUT:
+        if (index_ < count_) {
+          const uint8_t side = section_ == CURVE_IN ? 0 : 1;
+          snprintf(piece, size, "%s%u", index_ > 0 ? "," : "", (unsigned)samples_[2 * index_ + side]);
+          index_++;
+          return true;
+        }
+        section_ = section_ == CURVE_IN ? CURVE_OUT_LABEL : CURVE_PRESSURE_LABEL;
+        break;
+      case CURVE_OUT_LABEL:
+        snprintf(piece, size, " | out ");
+        section_ = CURVE_OUT;
+        index_ = 0;
+        return true;
+      case CURVE_PRESSURE_LABEL:
+        section_ = pressure_ ? CURVE_PRESSURE : CURVE_WEIGHT_LABEL;
+        index_ = 0;
+        if (pressure_) {
+          snprintf(piece, size, " | pressure ");
+          return true;
+        }
+        break;
+      case CURVE_PRESSURE:
+        if (index_ < pressures) {
+          snprintf(piece, size, "%s%u", index_ > 0 ? "," : "", (unsigned)samples_[2 * count_ + index_]);
+          index_++;
+          return true;
+        }
+        section_ = CURVE_WEIGHT_LABEL;
+        break;
+      case CURVE_WEIGHT_LABEL:
+        section_ = weighed_ ? CURVE_WEIGHT : CURVE_PUMP_LABEL;
+        index_ = 0;
+        if (weighed_) {
+          snprintf(piece, size, " | weight ");
+          return true;
+        }
+        break;
+      case CURVE_WEIGHT:
+        if (index_ < weights) {
+          snprintf(piece, size, "%s%d", index_ > 0 ? "," : "", (int)(int8_t)samples_[2 * count_ + pressures + index_]);
+          index_++;
+          return true;
+        }
+        section_ = CURVE_PUMP_LABEL;
+        break;
+      case CURVE_PUMP_LABEL:
+        section_ = pump_ ? CURVE_PUMP : CURVE_NEWLINE;
+        index_ = 0;
+        if (pump_) {
+          snprintf(piece, size, " | pump ");
+          return true;
+        }
+        break;
+      case CURVE_PUMP:
+        if (index_ < count_) {
+          snprintf(piece, size, "%s%u", index_ > 0 ? "," : "", (unsigned)samples_[2 * count_ + pressures + weights + index_]);
+          index_++;
+          return true;
+        }
+        section_ = CURVE_NEWLINE;
+        break;
+      case CURVE_NEWLINE:
+        snprintf(piece, size, "%s", NEWLINE);
+        section_ = CURVE_OVER;
+        return true;
+      default:
+        return false;
     }
-    count++;
-    formatJournalEntry(entry, line, sizeof(line));
-    consolePrintln((const char *)line);
   }
-  if (count == 0) {
-    consolePrintln("(no extraction in the journal)");
-  }
+}
 
-  // The curves of the last extractions (the flow In and Out...), the last one first: the chain keeps as many as fit (short ones take
-  // less room). Each one comes with its own flags (weighed, pressure), stored in its record.
-  static uint8_t samples[CURVE_BYTES];   // not on the stack: 900 bytes
-  uint16_t samplesCount;
-  for (uint8_t age = 0; age < JOURNAL_COUNT; age++) {
-    platformTrace(TRACE_JOURNAL_READ);
-    bool weighed = false, pressure = false, pump = false;
-    if (journal.read(age, entry) && journal.readCurve(entry.sequence, samples, samplesCount, &weighed, &pressure, &pump)) {
-      SerialConsole::printCurve(entry.sequence, samplesCount, samples, weighed, pressure, pump);
+void SerialConsole::printCurve(uint8_t sequence, uint16_t count, const uint8_t *samples, bool weighed, bool pressure, bool pump) {
+  CurveText curve;
+  curve.begin(sequence, count, samples, weighed, pressure, pump);
+  Pieces out;
+  char piece[40];   // the longest piece, the header "CURVE #255 500 ms 180 | in ", is 27 characters
+  while (curve.next(piece, sizeof(piece))) {
+    out.add(piece);
+  }
+  out.send();
+}
+
+// ---------------------------------------------------------------- The journal, piece by piece
+// The answer to j is about 40 KB: written in one go it kept the loop ~700 ms (the host reads it at its pace), far too long while the
+// pump runs (the regulation every 50 ms, the weights of the scale). It is written a little in each pass instead: at most
+// JOURNAL_SLICE_US, and only what the USB buffer takes at once (the loop never waits for the host). The text is the same.
+static const uint32_t JOURNAL_SLICE_US = 2000;   // per pass
+static const uint32_t JOURNAL_STALL_MS = 2000;   // nothing read by the host for this long: the rest of the journal is dropped
+static uint8_t curveSamples[CURVE_BYTES];        // the curve being written (not on the stack: 900 bytes)
+static SerialConsole *journalConsole = nullptr;  // the console whose journal finishJournalLine() ends
+
+// The next piece of the journal: "JOURNAL", each entry, the curves piece by piece, "END" (each line with its newline); false at the end
+bool SerialConsole::nextJournalPiece(char *piece, size_t size) {
+  for (;;) {
+    switch (journalPhase_) {
+      case JOURNAL_HEADER:
+        snprintf(piece, size, "JOURNAL%s", NEWLINE);
+        journalPhase_ = JOURNAL_ENTRIES;
+        journalAge_ = 0;
+        journalCount_ = 0;
+        return true;
+      case JOURNAL_ENTRIES:
+        while (journalAge_ < JOURNAL_COUNT) {
+          JournalEntry entry;
+          platformTrace(TRACE_JOURNAL_READ);
+          if (journal_->read(journalAge_++, entry)) {   // (an empty slot: skipped)
+            journalCount_++;
+            formatJournalEntry(entry, piece, size - sizeof(NEWLINE));
+            strcat(piece, NEWLINE);
+            return true;
+          }
+        }
+        journalPhase_ = JOURNAL_CURVES;
+        journalAge_ = 0;
+        curveActive_ = false;
+        if (journalCount_ == 0) {
+          snprintf(piece, size, "(no extraction in the journal)%s", NEWLINE);
+          return true;
+        }
+        break;
+      case JOURNAL_CURVES:
+        // The curves of the last extractions, the last one first: the chain keeps as many as fit. Each one comes with its own flags
+        // (weighed, pressure, pump), stored in its record.
+        if (curveActive_ && curve_.next(piece, size)) {
+          return true;
+        }
+        curveActive_ = false;
+        if (journalAge_ < JOURNAL_COUNT) {
+          // ONE search of the chain per piece: an entry without a curve walks the whole chain in the data flash, and 30 of them in
+          // one pass kept the loop 225 ms. Such an entry gives an empty piece, the next pass goes on (fillJournalOut() counts the time).
+          JournalEntry entry;
+          uint16_t count = 0;
+          bool weighed = false, pressure = false, pump = false;
+          platformTrace(TRACE_JOURNAL_READ);
+          if (journal_->read(journalAge_, entry) && journal_->readCurve(entry.sequence, curveSamples, count, &weighed, &pressure, &pump)) {
+            curve_.begin(entry.sequence, count, curveSamples, weighed, pressure, pump);
+            curveActive_ = true;
+          }
+          journalAge_++;
+          if (!curveActive_) {
+            piece[0] = '\0';
+            return true;
+          }
+          break;
+        }
+        journalPhase_ = JOURNAL_END;
+        break;
+      case JOURNAL_END:
+        snprintf(piece, size, "END%s", NEWLINE);
+        journalPhase_ = JOURNAL_DONE;
+        return true;
+      default:
+        return false;
     }
   }
+}
 
-  consolePrintln("END");
+// The pieces gathered into journalOut_ (a piece that does not fit waits for the next time)
+// within JOURNAL_SLICE_US: it can come back empty with the journal not over (entries without a curve), journalDone() tells
+void SerialConsole::fillJournalOut() {
+  journalOutLength_ = 0;
+  journalOutSent_ = 0;
+  const uint32_t start = micros();
+  for (;;) {
+    if ((uint32_t)(micros() - start) >= JOURNAL_SLICE_US) {
+      return;   // the rest in the next pass
+    }
+    if (!piecePending_) {
+      if (!nextJournalPiece(piece_, sizeof(piece_))) {
+        return;
+      }
+      piecePending_ = true;
+    }
+    const size_t length = strlen(piece_);
+    if (journalOutLength_ + length > sizeof(journalOut_) - 1) {
+      return;
+    }
+    memcpy(journalOut_ + journalOutLength_, piece_, length);
+    journalOutLength_ = (uint16_t)(journalOutLength_ + length);
+    piecePending_ = false;
+  }
+}
+
+void SerialConsole::stopJournal() {
+  journalPhase_ = JOURNAL_DONE;
+  journalOutLength_ = journalOutSent_ = 0;
+  curveActive_ = false;
+  piecePending_ = false;
+  journalAtLineStart_ = true;
+}
+
+// One slice of the journal: what the USB takes at once, JOURNAL_SLICE_US at most
+void SerialConsole::continueJournal() {
+  if (!sendingJournal()) {
+    return;
+  }
+  const uint32_t start = micros();
+  bool wrote = false;
+  for (;;) {
+    if (journalOutSent_ == journalOutLength_) {
+      fillJournalOut();
+      if (journalOutLength_ == 0) {
+        if (!journalDone()) {
+          journalProgressAt_ = millis();   // still reading the flash: not a stalled host
+        }
+        break;   // all of it written, or the rest in the next pass
+      }
+    }
+    platformTrace(TRACE_USB_ROOM);
+    const int room = Serial.availableForWrite();
+    if (room <= 0) {
+      break;   // the host has not read yet: the rest in a later pass
+    }
+    const size_t left = (size_t)(journalOutLength_ - journalOutSent_);
+    const size_t size = (size_t)room < left ? (size_t)room : left;
+    platformTrace(TRACE_USB_WRITE);
+    Serial.write((const uint8_t *)journalOut_ + journalOutSent_, size);
+    journalOutSent_ = (uint16_t)(journalOutSent_ + size);
+    journalAtLineStart_ = journalOut_[journalOutSent_ - 1] == '\n';
+    journalProgressAt_ = millis();
+    wrote = true;
+    if ((uint32_t)(micros() - start) >= JOURNAL_SLICE_US) {
+      break;
+    }
+  }
+  if (wrote) {
+    platformTrace(TRACE_USB_FLUSH);
+    Serial.flush();   // sends what is in the buffer, does not wait
+  } else if (sendingJournal() && (uint32_t)(millis() - journalProgressAt_) >= JOURNAL_STALL_MS) {
+    stopJournal();   // the host stopped reading: the rest is dropped
+  }
+  platformTrace(TRACE_CONSOLE);
+}
+
+// Another answer starts (consoleStart()): the line of the journal being written is ended first (a few hundred bytes at most, with the
+// limits of that answer), so that the other answer starts on a line of its own. The journal goes on after it.
+void SerialConsole::finishJournalLine() {
+  SerialConsole *self = journalConsole;
+  if (self == nullptr) {
+    return;
+  }
+  while (self->sendingJournal() && !self->journalAtLineStart_) {
+    if (self->journalOutSent_ == self->journalOutLength_) {
+      self->fillJournalOut();
+      if (self->journalOutLength_ == 0) {
+        if (self->journalDone()) {
+          break;
+        }
+        continue;   // out of time on entries without a curve: the line is ended anyway
+      }
+    }
+    uint16_t end = self->journalOutSent_;
+    while (end < self->journalOutLength_ && self->journalOut_[end] != '\n') {
+      end++;
+    }
+    const bool lineEnds = end < self->journalOutLength_;
+    if (lineEnds) {
+      end++;   // the newline too
+    }
+    const char kept = self->journalOut_[end];
+    self->journalOut_[end] = '\0';
+    consolePrint(self->journalOut_ + self->journalOutSent_);
+    self->journalOut_[end] = kept;
+    self->journalOutSent_ = end;
+    self->journalAtLineStart_ = lineEnds;
+    if (consoleDropped()) {
+      self->stopJournal();   // the host does not read: the journal ends here
+    }
+  }
 }
 
 bool SerialConsole::parseWeight(const char *text, float &grams) {
@@ -152,6 +386,7 @@ void SerialConsole::begin() {
 }
 
 void SerialConsole::update(const Journal &journal, bool idle) {
+  continueJournal();
   while (Serial.available() > 0) {
     const int command = Serial.read();
     if (collecting_) {
@@ -189,8 +424,17 @@ void SerialConsole::update(const Journal &journal, bool idle) {
       length_ = 0;
     } else if (command == 'j' || command == 'J') {
       platformTraceCommand(TRACE_COMMAND_JOURNAL);
-      consoleStart(idle);
-      printJournal(journal);
+      if (!sendingJournal()) {   // (a j while one is being sent: that one goes on)
+        journal_ = &journal;
+        journalConsole = this;
+        consoleSetBeforeAnswer(&SerialConsole::finishJournalLine);
+        journalPhase_ = JOURNAL_HEADER;
+        journalAtLineStart_ = true;
+        piecePending_ = false;
+        journalOutLength_ = journalOutSent_ = 0;
+        journalProgressAt_ = millis();
+        continueJournal();   // the first slice at once
+      }
     } else if (command == 'p' || command == 'P') {
       platformTraceCommand(TRACE_COMMAND_PERF);
       consoleStart(idle);
@@ -198,6 +442,9 @@ void SerialConsole::update(const Journal &journal, bool idle) {
       perfTakeLine(line, sizeof(line));   // the maxima start again from here
       perfAsked_ = true;
       consolePrintln((const char *)line);
+      char tasks[320];
+      perfTakeTaskLine(tasks, sizeof(tasks));   // the longest time of each task of a pass
+      consolePrintln((const char *)tasks);
     } else if (command == 'd' || command == 'D') {
       dimmerAsked_ = true;
     } else if (command == 'b' || command == 'B') {

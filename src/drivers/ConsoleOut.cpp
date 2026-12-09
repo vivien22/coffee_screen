@@ -13,11 +13,25 @@ static const uint32_t BUSY_ANSWER_MS = 300UL;
 static bool mayWait = true;
 static bool dropped = false;
 static uint32_t startedAt = 0;
+static void (*beforeAnswer)() = nullptr;
+
+void consoleSetBeforeAnswer(void (*hook)()) {
+  beforeAnswer = hook;
+}
+
+bool consoleDropped() {
+  return dropped;
+}
 
 void consoleStart(bool idle) {
   mayWait = idle;
   dropped = false;
   startedAt = millis();
+  if (beforeAnswer) {
+    beforeAnswer();   // with the limits of this answer: the end of the line of the journal is written as a part of it
+    dropped = false;
+    startedAt = millis();
+  }
 }
 
 void consolePrint(const char *text) {

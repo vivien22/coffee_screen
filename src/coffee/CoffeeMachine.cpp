@@ -78,18 +78,21 @@ void CoffeeMachine::begin() {
 //   4. what the screen shows, then the drawing of what changed
 void CoffeeMachine::update() {
   platformTrace(TRACE_CONSOLE);
-  console_.update(journal_.journal(), flashQuiet());   // answers a command of the serial line (reads only; not counted in the pass: see Perf.h)
-  if (const char *line = console_.takeSettingsLine()) {
-    consoleStart(flashQuiet());
-    handleSettingsLine(line);
-  }
-  if (const char *line = console_.takeCalibrationLine()) {
-    consoleStart(flashQuiet());
-    handleCalibrationLine(line, millis());
-  }
-  float grams;
-  if (console_.takeWeight(grams)) {
-    extraction_.scaleSample(grams, millis());   // a weight of the Bluetooth scale, sent by the phone app (coffee/Scale.h)
+  {
+    TaskScope task(TASK_CONSOLE);
+    console_.update(journal_.journal(), flashQuiet());   // answers a command of the serial line (reads only; not counted in the pass: see Perf.h)
+    if (const char *line = console_.takeSettingsLine()) {
+      consoleStart(flashQuiet());
+      handleSettingsLine(line);
+    }
+    if (const char *line = console_.takeCalibrationLine()) {
+      consoleStart(flashQuiet());
+      handleCalibrationLine(line, millis());
+    }
+    float grams;
+    if (console_.takeWeight(grams)) {
+      extraction_.scaleSample(grams, millis());   // a weight of the Bluetooth scale, sent by the phone app (coffee/Scale.h)
+    }
   }
 
   PerfScope pass(PERF_LOOP);   // the time of this pass, until the end of update()
@@ -99,15 +102,21 @@ void CoffeeMachine::update() {
   // Done before reading the clock: an action may start an extraction, whose start time
   // must not be later than "now".
   platformTrace(TRACE_INPUTS);
-  pollEncoder();
-  showHoldArc(millis());
-  pollSelectButton();
-  pollStartButton();
-  pollSteamSwitch();
+  {
+    TaskScope task(TASK_INPUTS);
+    pollEncoder();
+    showHoldArc(millis());
+    pollSelectButton();
+    pollStartButton();
+    pollSteamSwitch();
+  }
 
   uint32_t now = millis();
   if (tareStartPending_) {
-    updateTareStart(now);
+    {
+      TaskScope task(TASK_INPUTS);   // the extraction that waited for the tare starts here
+      updateTareStart(now);
+    }
     // The extraction that starts here took its own times from millis() (and may have written the settings: a block of the data flash
     // takes about 50 ms). Read the clock again: a "now" older than the start of the phase would make every elapsed time of this pass
     // wrap around to about 49 days (no-flow safety: "no water", the timed phases ended at once).
@@ -119,28 +128,42 @@ void CoffeeMachine::update() {
   }
 
   // ----- 2. Pressure, then the extraction (not in the steaming mode: no extraction, no volume is read) -----
-  pressure_.update();   // the windows of 20 ms read since the last pass, filtered
-  checkPressure(now);
-  if (console_.pressureAsked()) {
-    consoleStart(flashQuiet());
-    char line[200];
-    pressure_.takeStatus(line, sizeof(line));   // the command b of the serial console
-    consolePrintln((const char *)line);
+  {
+    TaskScope task(TASK_PRESSURE);
+    pressure_.update();   // the windows of 20 ms read since the last pass, filtered
+    checkPressure(now);
+    if (console_.pressureAsked()) {
+      consoleStart(flashQuiet());
+      char line[200];
+      pressure_.takeStatus(line, sizeof(line));   // the command b of the serial console
+      consolePrintln((const char *)line);
+    }
   }
 
   platformTrace(TRACE_EXTRACTION);
-  extraction_.setPressure(pressure_.bar(), pressure_.rate(), pressure_.valid());   // the regulation of the pump and the pressure targets
-  if (!steaming_) {
-    updateExtraction(now);
-    updateCooldown(now);
+  {
+    TaskScope task(TASK_EXTRACTION);
+    extraction_.setPressure(pressure_.bar(), pressure_.rate(), pressure_.valid());   // the regulation of the pump and the pressure targets
+    if (!steaming_) {
+      updateExtraction(now);
+      updateCooldown(now);
+    }
+    updateCalibration(now);
   }
-  updateCalibration(now);
   platformTrace(TRACE_DIMMER);
-  if (extraction_.pumpLevel() > 0) {
-    pass.also(PERF_LOOP_PUMP);   // this pass counts in the loop time while the pump is on (command p)
+  // A pass counts in the loop time with the pump on (command p) when the pump ran from its start to its end: not the pass that starts
+  // it (the settings are written before the pump starts, ~50 ms: the regulation has not begun) nor the one that stops it
+  const bool pumpOn = extraction_.pumpLevel() > 0;
+  if (pumpOn && pumpWasOn_) {
+    pass.also(PERF_LOOP_PUMP);
   }
-  dimmer_.setLevel(extraction_.pumpLevel());   // the extraction switches the SSR, the dimmer gets the level (drivers/PumpDimmer.h)
-  dimmer_.update(now);
+  pumpWasOn_ = pumpOn;
+  perfSetPumpOn(pumpOn);   // the tasks from here (and the console and the inputs of the next pass) count with it
+  {
+    TaskScope task(TASK_DIMMER);
+    dimmer_.setLevel(extraction_.pumpLevel());   // the extraction switches the SSR, the dimmer gets the level (drivers/PumpDimmer.h)
+    dimmer_.update(now);
+  }
   if (dimmer_.silent() && extraction_.pumpLevel() > 0) {
     stopCooldown();
     stopCalibration("the pump dimmer does not answer");
@@ -170,12 +193,20 @@ void CoffeeMachine::update() {
     leaveSteaming();   // forgotten: back to the brewing, through the cooldown as when the switch is opened
   }
   platformTrace(TRACE_FLASH);
-  writeFlash(now);   // the settings, the journal, the stop delay and the curves that wait for a quiet moment
+  {
+    TaskScope task(TASK_FLASH);
+    writeFlash(now);   // the settings, the journal, the stop delay and the curves that wait for a quiet moment
+  }
 
   // ----- 3. Temperature, standby and heater -----
   platformTrace(TRACE_PROBE);
-  temperature_.update(now);
+  {
+    TaskScope task(TASK_PROBE);
+    temperature_.update(now);
+  }
 
+  {
+  TaskScope heaterTask(TASK_HEATER);
   const uint32_t standbyAfter = (uint32_t)screen_.settings().standbyMinutes * 60000UL;
   // An extraction counts as activity (the user actions are counted where they are polled).
   if (extraction_.isActive()) {
@@ -202,8 +233,12 @@ void CoffeeMachine::update() {
                    extraction_.inflowMlPerSec());
   }
 
+  }   // (the heater: TASK_HEATER)
+
   // ----- 4. What the screen shows -----
   platformTrace(TRACE_SCREEN);
+  {
+  TaskScope showTask(TASK_SHOW);
   if (!steaming_) {
     showExtraction(now);
   }
@@ -219,8 +254,10 @@ void CoffeeMachine::update() {
   screen_.setSettingsBlink(settingsMode_ && settingsEditing_);   // the row being set blinks in the settings mode (edit), not in the navigation
   // The pressure: the compact top of the screen while something runs, under STEAM in the steaming mode
   screen_.showPressure(now, pressure_.present(), extraction_.isActive(), pressure_.bar(), pressure_.valid());
+  }   // (what the screen shows: TASK_SHOW)
   {
     PerfScope drawing(PERF_SCREEN);
+    TaskScope task(TASK_SCREEN);
     screen_.update(now);
   }
 }

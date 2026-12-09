@@ -8,6 +8,10 @@
             longest one, so that a long pass of the idle machine (screen, flash) does not hide it
   For each one the trace keeps the number of times and the longest time since the last reset. The serial console prints it with the
   command p (drivers/SerialConsole.h) and resets the maxima. Costs a few microseconds per pass.
+
+  The TASKS of a pass are measured one by one too (asked by the user 2026-12-09: to know which ones are long, before keeping them away
+  from the steps of the pump regulation): the longest time of each, over all the passes and over those with the pump on. The console
+  is part of it, though it is not counted in the pass (LOOP).
 */
 
 #pragma once
@@ -26,6 +30,43 @@ void perfRecord(PerfCategory category, uint32_t micros);
 // (avg = mean, sd = standard deviation; each measure only adds to a count, a sum and a sum of squares, integers: no cost to speak of)
 // then the counters are reset. Integers only. Returns the length; never more than size bytes (size 260 is enough).
 size_t perfTakeLine(char *out, size_t size);
+
+// The tasks of a pass of CoffeeMachine::update(), in their order
+enum PerfTask : uint8_t {
+  TASK_CONSOLE,      // the serial console: the commands, their answers (the journal: j), the settings lines, the weights
+  TASK_INPUTS,       // the encoder, the buttons, the steam switch; an extraction they start (it writes the settings first)
+  TASK_PRESSURE,     // the windows of the transducer, filtered; the overpressure safety
+  TASK_EXTRACTION,   // the extraction (phases, regulation, volumes, journal recording), the cooldown, the calibration
+  TASK_DIMMER,       // the pump dimmer (I2C)
+  TASK_FLASH,        // the writes of the data flash that are due (settings, journal, curves)
+  TASK_PROBE,        // the temperature probe (MAX31865, SPI)
+  TASK_HEATER,       // the standby and the heater
+  TASK_SHOW,         // what the screen shows (the values given to it)
+  TASK_SCREEN,       // the drawing
+  TASK_COUNT
+};
+
+// The time of one run of a task, in microseconds
+void perfTask(PerfTask task, uint32_t micros);
+
+// The pump runs or not: the tasks measured from now count with the pump on, or not
+void perfSetPumpOn(bool on);
+
+// The line for the console, without a newline: the longest time of each task, over all the passes and (in brackets) over those with
+// the pump on, then the maxima are reset:
+//   TASKS max ms (pump on) | console 0.3 (0.2) | inputs 0.1 (0.1) | ... | screen 57.1 (12.0)
+// Returns the length; never more than size bytes (size 320 is enough).
+size_t perfTakeTaskLine(char *out, size_t size);
+
+// Measures the time of the block that contains it, as one run of that task
+class TaskScope {
+  public:
+    explicit TaskScope(PerfTask task) : task_(task), start_(micros()) {}
+    ~TaskScope() { perfTask(task_, (uint32_t)(micros() - start_)); }
+  private:
+    PerfTask task_;
+    uint32_t start_;
+};
 
 // Measures the time of the block that contains it (the destructor records it)
 class PerfScope {

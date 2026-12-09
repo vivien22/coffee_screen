@@ -17,6 +17,7 @@
 #include "src/settings/JournalFormat.h"
 #include "src/platform/Platform.h"   // PressureWindow (the stub queue of the pressure transducer)
 #include "TestSupport.h"
+#include "src/drivers/Perf.h"
 static const unsigned long RESULT_MS = EXTRACTION_RESULT_DISPLAY_MS;   // how long the values of an extraction stay on the screen (Config.h)
 // The MAX31865 answers the RTD register: the probe is at 93 degrees (PT100, Callendar-Van Dusen) unless a test sets another one
 static uint16_t rtdRegister=0; static int byteIndex=0;
@@ -1568,6 +1569,23 @@ static void regulationGrid(){
   printf("regulation grid: ok\n");
 }
 
+// The trace of the passes with the pump on (command p) counts only the passes that ran with the pump from their start: not the one that
+// starts it (it may have written the settings first, before the pump: asked by the user 2026-12-09)
+static void pumpPassesCounted(){
+  memset(EEPROM.mem,0xFF,sizeof(EEPROM.mem)); SettingsStore st; st.load(); SAVE(st,preinfusion,0);
+  pins[PIN_START_BUTTON]=1; pins[PIN_SELECT_BUTTON]=1; encSet(1,1);
+  CoffeeMachine m; t=1000; m.begin(); for(int i=0;i<20;i++){ t+=10; m.update(); }
+  char line[260];
+  perfTakeLine(line,sizeof(line));
+  m.handleStartButton(); t+=10; m.update();   // the pass in which the pump runs for the first time
+  CHECK(PUMPON);
+  perfTakeLine(line,sizeof(line)); CHECK(strstr(line,"| pump 0 passes")!=nullptr);
+  for(int i=0;i<3;i++){ t+=10; m.flow_.in+=0.03f; m.update(); }
+  perfTakeLine(line,sizeof(line)); CHECK(strstr(line,"| pump 3 passes")!=nullptr);
+  m.extraction_.stop(EXTRACTION_FINISHED); for(int i=0;i<700;i++){ t+=10; m.update(); }
+  printf("pump passes counted: ok\n");
+}
+
 // Run last: it moves the clock by hours after a console line
 static void screenOffNever(){
   // "screenoff" 0: the picture stays lit
@@ -1578,4 +1596,4 @@ static void screenOffNever(){
   printf("screen off never: ok\n");
 }
 
-int main(){ selectButton(); SPI.hook=answer; probeAt(93.0); scenario(); water(); autoSave(); noWater(); temperatureError(); startup(); manualMode(); calibration(); turnOverResult(); startButton(); journal(); coldBoiler(); remoteSettings(); bootLog(); steaming(); steamTimeout(); steamSwitch(); flashOutsideExtraction(); stopDelay(); weighed(); weighedArc(); standby(); boilerOff(); overpressure(); profiles(); ownValuesAndCycle(); manualAndTime(); pressureCalibration(); settingsNavigation(); holdArc(); tare(); regulationGrid(); screenOffNever(); printf(fails?"%d FAIL\n":"ALL OK\n",fails); return fails!=0; }
+int main(){ selectButton(); SPI.hook=answer; probeAt(93.0); scenario(); water(); autoSave(); noWater(); temperatureError(); startup(); manualMode(); calibration(); turnOverResult(); startButton(); journal(); coldBoiler(); remoteSettings(); bootLog(); steaming(); steamTimeout(); steamSwitch(); flashOutsideExtraction(); stopDelay(); weighed(); weighedArc(); standby(); boilerOff(); overpressure(); profiles(); ownValuesAndCycle(); manualAndTime(); pressureCalibration(); settingsNavigation(); holdArc(); tare(); regulationGrid(); pumpPassesCounted(); screenOffNever(); printf(fails?"%d FAIL\n":"ALL OK\n",fails); return fails!=0; }
