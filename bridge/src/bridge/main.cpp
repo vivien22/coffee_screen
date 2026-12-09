@@ -22,6 +22,7 @@
 #include <UsbCdcHost.h>
 #include <WebServer.h>
 #include <WiFi.h>
+#include <esp_flash.h>
 #include <esp_system.h>
 
 #include <EventLog.h>
@@ -621,7 +622,18 @@ static void handleStatus() {
   page += WiFi.RSSI();
   page += F(" dBm<br>Bridge version " BRIDGE_VERSION ", built " __DATE__ " " __TIME__ "<br>Free memory ");
   page += ESP.getFreeHeap();
-  page += F(" B</p>");
+  // the sizes the chip reports (the flash chip ID, the PSRAM found at boot), not the ones of the build
+  page += F(" B<br>Flash ");
+  page += ESP.getFlashChipSize() / (1024UL * 1024UL);
+  page += F(" MB (chip ID says ");
+  uint32_t flashId = 0;
+  esp_flash_read_id(nullptr, &flashId);   // JEDEC ID: its low byte is log2 of the size in bytes
+  page += (1UL << (flashId & 0x1F)) / (1024UL * 1024UL);
+  page += F(" MB), PSRAM ");
+  page += (ESP.getPsramSize() + 512UL * 1024UL) / (1024UL * 1024UL);   // the heap keeps a little of it: round
+  page += F(" MB (free ");
+  page += ESP.getFreePsram() / 1024UL;
+  page += F(" KB)</p>");
   web.send(200, "text/html", page);
 }
 
