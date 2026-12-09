@@ -254,15 +254,16 @@ int main() {
     perfTakeLine(nullptr, 0);   // nothing measured yet in this test: start from zero
     Serial.out.clear(); Serial.in = "p";
     console.update(j);
-    CHECK(Serial.out == "PERF loop max 0.0 ms | screen max 0.0 ms | flash 0 ops max 0.0 ms\n");
+    CHECK(Serial.out == "PERF loop max 0.0 ms | screen max 0.0 ms | flash 0 ops max 0.0 ms | pump 0 passes loop max 0.0 ms\n");
+    perfRecord(PERF_LOOP_PUMP, 8200); perfRecord(PERF_LOOP_PUMP, 3000);
     perfRecord(PERF_LOOP, 12345); perfRecord(PERF_LOOP, 800); perfRecord(PERF_SCREEN, 9849);
     perfRecord(PERF_FLASH, 45050); perfRecord(PERF_FLASH, 3000); perfRecord(PERF_FLASH, 100);
     Serial.out.clear(); Serial.in = "P";
     console.update(j);
-    CHECK(Serial.out == "PERF loop max 12.3 ms | screen max 9.8 ms | flash 3 ops max 45.1 ms\n");
+    CHECK(Serial.out == "PERF loop max 12.3 ms | screen max 9.8 ms | flash 3 ops max 45.1 ms | pump 2 passes loop max 8.2 ms\n");
     Serial.out.clear(); Serial.in = "p";
     console.update(j);
-    CHECK(Serial.out == "PERF loop max 0.0 ms | screen max 0.0 ms | flash 0 ops max 0.0 ms\n");   // reset by the first one
+    CHECK(Serial.out == "PERF loop max 0.0 ms | screen max 0.0 ms | flash 0 ops max 0.0 ms | pump 0 passes loop max 0.0 ms\n");   // reset by the first one
     char small[10];
     CHECK(perfTakeLine(small, sizeof(small)) == strlen(small) && strlen(small) == sizeof(small) - 1);   // a small buffer cuts the line
   }

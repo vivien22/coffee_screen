@@ -20,12 +20,13 @@ static void tenthsOfMs(char *text, size_t size, uint32_t micros) {
 }
 
 size_t perfTakeLine(char *out, size_t size) {
-  char loop[16], screen[16], flash[16];
+  char loop[16], screen[16], flash[16], pump[16];
   tenthsOfMs(loop, sizeof(loop), maxima[PERF_LOOP]);
   tenthsOfMs(screen, sizeof(screen), maxima[PERF_SCREEN]);
   tenthsOfMs(flash, sizeof(flash), maxima[PERF_FLASH]);
-  const int n = snprintf(out, size, "PERF loop max %s ms | screen max %s ms | flash %lu ops max %s ms",
-                         loop, screen, (unsigned long)counts[PERF_FLASH], flash);
+  tenthsOfMs(pump, sizeof(pump), maxima[PERF_LOOP_PUMP]);
+  const int n = snprintf(out, size, "PERF loop max %s ms | screen max %s ms | flash %lu ops max %s ms | pump %lu passes loop max %s ms",
+                         loop, screen, (unsigned long)counts[PERF_FLASH], flash, (unsigned long)counts[PERF_LOOP_PUMP], pump);
   for (uint8_t i = 0; i < PERF_COUNT; i++) {
     counts[i] = 0;
     maxima[i] = 0;

@@ -130,6 +130,9 @@ void CoffeeMachine::update() {
   }
   updateCalibration(now);
   platformTrace(TRACE_DIMMER);
+  if (extraction_.pumpLevel() > 0) {
+    pass.also(PERF_LOOP_PUMP);   // this pass counts in the loop time while the pump is on (command p)
+  }
   dimmer_.setLevel(extraction_.pumpLevel());   // the extraction switches the SSR, the dimmer gets the level (drivers/PumpDimmer.h)
   dimmer_.update(now);
   if (dimmer_.silent() && extraction_.pumpLevel() > 0) {

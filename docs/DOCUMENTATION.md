@@ -351,7 +351,7 @@ pio device monitor                     # (or any serial monitor, 115200 baud), t
 The letter `p` prints one line of the **performance trace** (`src/drivers/Perf.{h,cpp}`) and starts it again: the longest pass of the
 loop (`CoffeeMachine::update()`, without the console), the longest drawing (`ScreenController::update()`) and the number and the longest
 time of the data flash block operations, all since the previous `p`, for example
-`PERF loop max 12.3 ms | screen max 9.8 ms | flash 3 ops max 45.1 ms`. It shows what blocks the loop (the animations and the heater
+`PERF loop max 12.3 ms | screen max 9.8 ms | flash 3 ops max 45.1 ms | pump 120 passes loop max 8.2 ms` (the last part: the passes that ran while the pump was on, the ones the pressure control depends on; the data flash is never written then, so a flash operation or a long drawing outside an extraction does not show in it). It shows what blocks the loop (the animations and the heater
 need a pass every few milliseconds). It writes nothing. A second line says what the temperature probe gave since the previous `p`:
 `PROBE ok | config 0xC1 test 0x00 | 40 readings, 0 faults (bits 0x00), 0 out of range | 93.1 to 93.4 C | last rtd 0x2E4C` (config: the
 register of the MAX31865 read back, 0xC1 = bias, continuous conversion, 50 Hz filter; test: the result of its fault detection of the
