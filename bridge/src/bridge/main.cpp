@@ -1,0 +1,1136 @@
+// Coffee bridge (env esp32s3_bridge): the ESP32-S3 between the coffee machine (its Arduino Nano R4, coffee_screen) and the rest.
+// - USB: the board is the USB host of the R4 and talks to its console, like the phone app does.
+// - Scale: it connects to the Timemore Dot and sends each weight to the R4 ("w 36.4"), so that an extraction can stop on the weight.
+// - Wi-Fi: http://coffee-screen.local shows the journal page of coffee_screen (curves, settings, weight, tare), /status the state of
+//   the bridge. Updates over the Wi-Fi too (env esp32s3_bridge_ota): the only USB port is taken by the R4.
+// - The phone app (coffee_screen tools/android) talks to the R4 through it when the R4 is not plugged into the phone:
+//   /command?c=... (the console commands j, s and p, answered with the text of the R4), /state (JSON), POST /tare.
+// - The R4 asks for a tare with the console line TARE (at its start button, or a short push of its encoder): the scale is tared.
+// - R4 update over the Wi-Fi: POST /update with the firmware.bin of coffee_screen (user admin, the OTA password). The bridge restarts
+//   the R4 into its bootloader and writes it by DFU, as the Arduino tools do; /state tells how far it is. An image sent while the
+//   R4 is absent (the machine is off) is kept PENDING (in the PSRAM, and a copy in the flash: a restart of the bridge keeps it) and
+//   written when the R4 comes back; it stays pending until it is written (a write cut by the machine switched off is tried again at
+//   its next start, 3 tries at most). POST /update/cancel drops it.
+// - Versions: the bridge's own (git, tools/version.py), the R4's (its answer to v, asked at each connection) and the pending image's
+//   (the text COFFEE_VERSION= in it), on /status and /state.
+
+#include <Arduino.h>
+#include <ArduinoOTA.h>
+#include <ESPmDNS.h>
+#include <LittleFS.h>
+#include <TimemoreDot.h>
+#include <UsbCdcHost.h>
+#include <WebServer.h>
+#include <WiFi.h>
+#include <esp_system.h>
+
+#include <EventLog.h>
+
+#include "page.h"      // the journal page, generated at the build (tools/embed_page.py)
+#include "version.h"   // BRIDGE_VERSION, generated at the build (tools/version.py)
+
+#if __has_include("wifi_secrets.h")
+#include "wifi_secrets.h"
+#else
+#include "wifi_secrets.example.h"   // the CI: builds, joins no network
+#endif
+
+static const char *HOST_NAME = "coffee-screen";
+
+// The Nano R4 running its sketch, and its bootloader (DFU)
+static const uint16_t R4_VENDOR = 0x2341;
+static const uint16_t R4_PRODUCT = 0x0074;
+static const uint16_t R4_BOOTLOADER = 0x0374;
+
+// The whole journal with its curves is about 40 KB of text: the buffer goes to the PSRAM, the internal RAM is for Wi-Fi and Bluetooth
+static const size_t ANSWER_SIZE = 96 * 1024;
+static const uint32_t ANSWER_TIMEOUT_MS = 10000;
+
+static UsbCdcHost r4;
+static TimemoreDot dot;
+static WebServer web(80);
+
+static SemaphoreHandle_t r4WriteLock;   // the web page and the weight task both write to the R4
+
+// ---------------------------------------------------------------- Event log
+// The last events (Wi-Fi lost and back, Bluetooth errors, USB device gone, restarts), at /log. Kept in the RTC memory that survives a
+// software reset, a crash or the watchdog (not a power loss): what happened just before a restart is still there after it.
+static const size_t EVENT_STORAGE_SIZE = 7216;   // 90 events (the RTC memory of the ESP32-S3 is 8 KB)
+RTC_NOINIT_ATTR static uint32_t eventStorage[EVENT_STORAGE_SIZE / 4];
+static EventLog events;
+static SemaphoreHandle_t eventLock;
+
+static void logEvent(const char *format, ...) __attribute__((format(printf, 1, 2)));
+static void logEvent(const char *format, ...) {
+  char text[EventLog::TEXT_SIZE + 24];
+  va_list args;
+  va_start(args, format);
+  vsnprintf(text, sizeof(text), format, args);
+  va_end(args);
+  if (eventLock == nullptr) {
+    return;
+  }
+  xSemaphoreTake(eventLock, portMAX_DELAY);
+  events.add(millis(), text);
+  xSemaphoreGive(eventLock);
+#if ARDUINO_USB_CDC_ON_BOOT
+  Serial.printf("[%8.3f s] %s\n", millis() / 1000.0f, text);   // the diagnostic env shows them live
+#endif
+}
+
+// What the scale library says (state changes, failed connections, Bluetooth errors), line by line, into the log
+class ScaleLogPrint : public Print {
+  public:
+    size_t write(uint8_t c) override {
+      if (c == '\n') {
+        line_[length_] = '\0';
+        if (length_ > 0) {
+          logEvent("scale: %s", line_);
+        }
+        length_ = 0;
+      } else if (c != '\r' && length_ < sizeof(line_) - 1) {
+        line_[length_++] = (char)c;
+      }
+      return 1;
+    }
+  private:
+    char line_[EventLog::TEXT_SIZE - 8];
+    size_t length_ = 0;
+};
+static ScaleLogPrint scaleLog;
+
+static const char *resetReasonName(esp_reset_reason_t reason) {
+  switch (reason) {
+    case ESP_RST_POWERON: return "power on";
+    case ESP_RST_SW: return "software restart (update or OTA)";
+    case ESP_RST_PANIC: return "CRASH (panic)";
+    case ESP_RST_INT_WDT: return "CRASH (interrupt watchdog)";
+    case ESP_RST_TASK_WDT: return "CRASH (task watchdog)";
+    case ESP_RST_WDT: return "CRASH (watchdog)";
+    case ESP_RST_BROWNOUT: return "BROWNOUT (supply dipped)";
+    case ESP_RST_DEEPSLEEP: return "deep sleep";
+    case ESP_RST_EXT: return "reset pin";
+    default: return "unknown";
+  }
+}
+
+// The reasons of a Wi-Fi loss that matter here (esp_wifi_types.h); the others by their number only
+static const char *wifiReasonName(int reason) {
+  switch (reason) {
+    case 2: return "auth expired";
+    case 4: return "inactivity";
+    case 8: return "left by the access point";
+    case 15: return "4-way handshake timeout (password?)";
+    case 200: return "beacon timeout (signal lost)";
+    case 201: return "no access point found";
+    case 202: return "authentication failed (password?)";
+    case 203: return "association failed";
+    case 204: return "handshake timeout";
+    case 205: return "connection failed";
+    default: return "";
+  }
+}
+
+static char *answer = nullptr;
+static volatile size_t answerLength = 0;
+static volatile bool collecting = false;
+
+static volatile uint32_t weightsSent = 0;
+static volatile uint32_t weightsFailed = 0;
+static volatile bool tareAsked = false;   // the R4 printed TARE (or POST /tare): the scale task tares the scale
+
+// The R4 update. An upload lands in `received`; once checked it becomes `image` (the two are swapped), the pending image: a refused
+// upload never spoils the one that waits for the R4.
+static const size_t IMAGE_SIZE = 256 * 1024;
+static uint8_t *received = nullptr;
+static size_t receivedLength = 0;
+static bool imageTooBig = false;
+static bool imageComplete = false;   // the upload of the image ended (UPLOAD_FILE_END): only such an image is written
+static uint8_t *image = nullptr;
+static size_t imageLength = 0;
+static volatile bool updating = false;
+static volatile uint32_t lastUploadMs = 0;      // the last piece of a POST /update received (0: none): the Wi-Fi does not move then
+static volatile bool bridgeOtaRunning = false;  // the bridge itself is being updated (ArduinoOTA)
+static char updateText[160] = "none since the start";
+static volatile int updatePercent = -1;   // the writing, -1 outside it
+
+// The pending image: kept until it is written, with a copy in the flash (LittleFS) so that a restart of the bridge keeps it
+static const int MAX_TRIES = 3;           // writes started for one image; then it is dropped (the R4 needs a look)
+static const uint32_t SETTLE_MS = 3000;   // after the R4 appears, before it is restarted into its bootloader
+static bool pending = false;
+static bool startAsked = false;           // try now: set at the upload and when the R4 appears (never in a loop on a failure)
+static uint32_t startAtMs = 0;
+static int tries = 0;
+static uint32_t pendingSinceMs = 0;
+static char pendingVersion[VERSION_SIZE] = "";
+
+// The version the R4 runs: its answer to v, asked once it is connected. Kept when it goes (the last one seen).
+static char r4Version[VERSION_SIZE] = "unknown";
+static bool versionAsked = true;          // nothing to ask before the R4 is there
+static uint32_t askVersionAtMs = 0;
+
+// ---------------------------------------------------------------- R4
+
+// Runs in the USB task. The text of the R4 is kept while an answer is awaited; every line is looked at for TARE, an answer or not.
+static void onR4Data(const uint8_t *data, size_t length) {
+  if (collecting && answerLength + length <= ANSWER_SIZE) {
+    memcpy(answer + answerLength, data, length);
+    answerLength = answerLength + length;
+  }
+
+  static char line[8 + VERSION_SIZE];
+  static size_t lineLength = 0;
+  for (size_t i = 0; i < length; i++) {
+    const char c = (char)data[i];
+    if (c == '\n' || c == '\r') {
+      if (lineLength == 4 && memcmp(line, "TARE", 4) == 0) {
+        tareAsked = true;
+      } else if (lineLength < sizeof(line)) {
+        char version[VERSION_SIZE];
+        if (parseVersionLine(line, lineLength, version, sizeof(version))) {
+          strcpy(r4Version, version);
+        }
+      }
+      lineLength = 0;
+    } else if (lineLength < sizeof(line)) {
+      line[lineLength++] = c;
+    }   // a longer line is neither TARE nor VERSION: it stays full until its end
+  }
+}
+
+static bool writeToR4(const char *text) {
+  xSemaphoreTake(r4WriteLock, portMAX_DELAY);
+  const bool sent = r4.write(reinterpret_cast<const uint8_t *>(text), strlen(text));
+  xSemaphoreGive(r4WriteLock);
+  return sent;
+}
+
+// ---------------------------------------------------------------- Scale
+
+// Runs the connection to the scale (update() blocks while it connects: not in the loop, which serves the web page)
+static void scaleTask(void *) {
+  for (;;) {
+    const bool wasConnected = dot.isConnected();
+    dot.update();
+    // The tare is sent from this task only (never while update() connects, configures or deletes the client), and only when the
+    // scale was connected before and after this update(): a tare asked while it was away or connecting is dropped (never a tare on
+    // connection)
+    if (tareAsked) {
+      tareAsked = false;
+      if (wasConnected && dot.isConnected()) {
+        dot.tare();   // the tared weights follow; the R4 waits for them before its pump starts
+      }
+    }
+    vTaskDelay(pdMS_TO_TICKS(10));
+  }
+}
+
+// Sends each new weight to the R4 at once. The R4 takes the scale as gone after 600 ms without a weight (SCALE_TIMEOUT_MS of
+// coffee_screen), so this task never waits for the web page.
+static void weightTask(void *) {
+  for (;;) {
+    TimemoreDot::Reading reading;
+    if (dot.takeReading(reading) && r4.isConnected()) {
+      char line[24];
+      snprintf(line, sizeof(line), "w %.1f\n", reading.grams);   // the format of the phone app (MachineLink.sendWeight)
+      if (writeToR4(line)) {
+        weightsSent = weightsSent + 1;
+      } else {
+        weightsFailed = weightsFailed + 1;
+        static uint32_t lastFailLogMs = 0;
+        if (millis() - lastFailLogMs > 30000) {   // not one line for each weight
+          lastFailLogMs = millis();
+          logEvent("USB: a weight could not be sent to the R4 (%lu failed so far)", (unsigned long)weightsFailed);
+        }
+      }
+    }
+    vTaskDelay(pdMS_TO_TICKS(10));
+  }
+}
+
+// ---------------------------------------------------------------- R4 update (DFU)
+
+static void setUpdate(const char *text) {
+  logEvent("R4 update: %s", text);
+  strncpy(updateText, text, sizeof(updateText) - 1);
+  updateText[sizeof(updateText) - 1] = '\0';
+}
+
+// The DFU requests go to the interface of the bootloader
+class R4Dfu : public DfuTransport {
+  public:
+    bool out(uint8_t request, uint16_t value, const uint8_t *data, uint16_t length) override {
+      return r4.control(0x21, request, value, r4.dfuInterface().interface, const_cast<uint8_t *>(data), length, 5000);
+    }
+    bool in(uint8_t request, uint16_t value, uint8_t *data, uint16_t length) override {
+      return r4.control(0xA1, request, value, r4.dfuInterface().interface, data, length, 5000);
+    }
+    void sleepMs(uint32_t ms) override {
+      vTaskDelay(pdMS_TO_TICKS(ms ? ms : 1));
+    }
+    bool present() override {
+      return r4.isInBootloader();   // false once the bootloader left the bus (it resets after the image is kept)
+    }
+};
+
+static void onUpdateProgress(size_t done, size_t total, void *) {
+  updatePercent = (int)(done * 100 / total);
+}
+
+static bool waitFor(bool (*condition)(), uint32_t ms) {
+  const uint32_t start = millis();
+  while (!condition()) {
+    if (millis() - start > ms) {
+      return false;
+    }
+    delay(50);
+  }
+  return true;
+}
+
+// ---------------------------------------------------------------- Pending image in the flash
+
+// The image, then a small text: its tries on the first line, its version on the second. The text is written last and removed first:
+// an image without it (a write cut by a restart) is never loaded.
+static const char *PENDING_IMAGE_FILE = "/pending.bin";
+static const char *PENDING_INFO_FILE = "/pending.txt";
+static bool flashReady = false;
+
+static void savePendingInfo() {
+  if (!flashReady) {
+    return;
+  }
+  File file = LittleFS.open(PENDING_INFO_FILE, "w");
+  if (!file) {
+    logEvent("Flash: the pending update could not be saved");
+    return;
+  }
+  file.printf("%d\n%s\n", tries, pendingVersion);
+  file.close();
+}
+
+static void forgetPendingImage() {
+  if (flashReady) {
+    LittleFS.remove(PENDING_INFO_FILE);
+    LittleFS.remove(PENDING_IMAGE_FILE);
+  }
+}
+
+static void savePendingImage() {
+  if (!flashReady) {
+    return;
+  }
+  forgetPendingImage();
+  File file = LittleFS.open(PENDING_IMAGE_FILE, "w");
+  const bool saved = file && file.write(image, imageLength) == imageLength;
+  if (file) {
+    file.close();
+  }
+  if (!saved) {
+    LittleFS.remove(PENDING_IMAGE_FILE);
+    logEvent("Flash: the pending update could not be saved (kept in the PSRAM only)");
+    return;
+  }
+  savePendingInfo();
+}
+
+// At the start: a pending image left by the last run is pending again
+static void loadPendingImage() {
+  if (!flashReady || image == nullptr || !LittleFS.exists(PENDING_INFO_FILE) || !LittleFS.exists(PENDING_IMAGE_FILE)) {
+    return;
+  }
+  File info = LittleFS.open(PENDING_INFO_FILE, "r");
+  const int triesSaved = info ? (int)info.readStringUntil('\n').toInt() : MAX_TRIES;
+  String version = info ? info.readStringUntil('\n') : String();
+  if (info) {
+    info.close();
+  }
+  File file = LittleFS.open(PENDING_IMAGE_FILE, "r");
+  const size_t length = file ? file.size() : 0;
+  const bool read = file && length > 0 && length <= IMAGE_SIZE && file.read(image, length) == length;
+  if (file) {
+    file.close();
+  }
+  if (!read || checkR4Image(image, length) != nullptr || triesSaved < 0 || triesSaved >= MAX_TRIES || version.length() == 0 ||
+      version.length() >= VERSION_SIZE) {
+    logEvent("Flash: the saved pending update is not usable, dropped");
+    forgetPendingImage();
+    return;
+  }
+  imageLength = length;
+  tries = triesSaved;
+  strcpy(pendingVersion, version.c_str());
+  pending = true;
+  pendingSinceMs = millis();
+  char text[120];
+  snprintf(text, sizeof(text), "pending: %s (kept in the flash, %d tries used) waits for the R4", pendingVersion, tries);
+  setUpdate(text);
+}
+
+// One try at the pending image. It stays pending unless written; after MAX_TRIES writes started it is dropped.
+static void updateTask(void *) {
+  bool written = false;
+  bool writeStarted = false;
+  if (!r4.isInBootloader()) {
+    setUpdate("restarting the R4 into its bootloader");
+    if (!r4.rebootToBootloader()) {
+      setUpdate("not started: the R4 is gone (still pending, tried when it comes back)");
+    } else if (!waitFor([] { return r4.isInBootloader(); }, 10000)) {
+      setUpdate("not started: the bootloader of the R4 did not come, its old firmware runs on (still pending, tried when it comes "
+                "back, or send the update again)");
+    }
+  }
+  if (r4.isInBootloader()) {
+    tries++;
+    savePendingInfo();   // a restart of the bridge during the write keeps the count
+    writeStarted = true;
+    char text[160];
+    snprintf(text, sizeof(text), "writing %s (try %d of %d)", pendingVersion, tries, MAX_TRIES);
+    setUpdate(text);
+    updatePercent = 0;
+    R4Dfu dfu;
+    const char *error = dfuDownload(dfu, r4.dfuInterface(), image, imageLength, onUpdateProgress, nullptr);
+    updatePercent = -1;
+    if (error) {
+      snprintf(text, sizeof(text), "failed: %s (the R4 waits in its bootloader; %s)", error,
+               tries < MAX_TRIES ? "tried again when it comes back, or send the update again" : "send the update again");
+      setUpdate(text);
+    } else {
+      written = true;
+      setUpdate("written, the R4 restarts");
+      dfuDetach(dfu, r4.dfuInterface());
+      setUpdate(waitFor([] { return r4.isConnected(); }, 15000) ? "done: the R4 runs its new firmware"
+                                                                 : "written, but the R4 did not come back: press its reset button");
+    }
+  }
+  if (written) {
+    pending = false;
+    forgetPendingImage();
+  } else if (writeStarted && tries >= MAX_TRIES) {
+    pending = false;
+    forgetPendingImage();
+    logEvent("R4 update: %s dropped after %d tries", pendingVersion, tries);
+  }
+  updating = false;
+  vTaskDelete(nullptr);
+}
+
+// Called from the loop: starts a try at the pending image when one is asked and the R4 has settled
+static void startPendingUpdate() {
+  if (!pending || !startAsked || updating || (int32_t)(millis() - startAtMs) < 0) {
+    return;
+  }
+  if (!r4.isConnected() && !r4.isInBootloader()) {
+    return;   // gone again before its settle time: asked again when it comes back
+  }
+  startAsked = false;
+  updating = true;
+  setUpdate("starting");
+  xTaskCreate(updateTask, "r4update", 6144, nullptr, 2, nullptr);
+}
+
+// Called from the loop: the R4 is asked its version once it has settled after it connected (a firmware without v answers nothing)
+static void askVersion() {
+  if (versionAsked || updating || (int32_t)(millis() - askVersionAtMs) < 0 || !r4.isConnected()) {
+    return;
+  }
+  versionAsked = true;
+  writeToR4("v\n");
+}
+
+// ---------------------------------------------------------------- Web
+
+// The journal and the lists of settings are complete when their last line is END
+static bool endsWithEnd() {
+  const size_t length = answerLength;
+  return (length >= 5 && memcmp(answer + length - 5, "END\r\n", 5) == 0) || (length >= 4 && memcmp(answer + length - 4, "END\n", 4) == 0);
+}
+
+// The change of one setting is complete on its line "OK ..." or "ERR ...", ended
+static bool hasReply() {
+  const size_t length = answerLength;
+  size_t lineStart = 0;
+  for (size_t i = 0; i < length; i++) {
+    if (answer[i] != '\n') {
+      continue;
+    }
+    const char *line = answer + lineStart;
+    const size_t lineLength = i - lineStart;
+    if ((lineLength >= 3 && memcmp(line, "OK ", 3) == 0) || (lineLength >= 4 && memcmp(line, "ERR ", 4) == 0)) {
+      return true;
+    }
+    lineStart = i + 1;
+  }
+  return false;
+}
+
+// The performance line (command p) is complete on its line "PERF ...", ended
+static bool hasPerfLine() {
+  const size_t length = answerLength;
+  size_t lineStart = 0;
+  for (size_t i = 0; i < length; i++) {
+    if (answer[i] != '\n') {
+      continue;
+    }
+    if (i - lineStart >= 5 && memcmp(answer + lineStart, "PERF ", 5) == 0) {
+      return true;
+    }
+    lineStart = i + 1;
+  }
+  return false;
+}
+
+static bool isDigits(const char *text, size_t length) {
+  if (length == 0) {
+    return false;
+  }
+  for (size_t i = 0; i < length; i++) {
+    if (!isdigit((unsigned char)text[i])) {
+      return false;
+    }
+  }
+  return true;
+}
+
+// The commands the web may send, those of the phone app (MainActivity.Bridge): j, s, "s @N", "s [@N ]name value", and p (the
+// performance line of the R4, to read its loop time over the Wi-Fi: it also starts the maxima again, as on the serial line).
+// Returns 0 if refused, 1 for those answered by a list ending with END, 2 for a change answered by OK or ERR, 3 for p (a PERF line).
+static int commandKind(const char *command) {
+  if (strcmp(command, "p") == 0) {
+    return 3;
+  }
+  if (strcmp(command, "j") == 0 || strcmp(command, "s") == 0) {
+    return 1;
+  }
+  if (strncmp(command, "s ", 2) != 0) {
+    return 0;
+  }
+  const char *rest = command + 2;
+  if (rest[0] == '@' && rest[1] >= '0' && rest[1] <= '7') {
+    if (rest[2] == '\0') {
+      return 1;   // the list of a profile
+    }
+    if (rest[2] != ' ') {
+      return 0;
+    }
+    rest += 3;
+  }
+  // name: 1 to 16 lower case letters
+  size_t nameLength = 0;
+  while (rest[nameLength] >= 'a' && rest[nameLength] <= 'z') {
+    nameLength++;
+  }
+  if (nameLength == 0 || nameLength > 16 || rest[nameLength] != ' ') {
+    return 0;
+  }
+  // value: 1 to 6 digits, maybe one decimal after a point or a comma
+  const char *value = rest + nameLength + 1;
+  const char *point = strpbrk(value, ".,");
+  if (point == nullptr) {
+    return strlen(value) <= 6 && isDigits(value, strlen(value)) ? 2 : 0;
+  }
+  return point - value <= 6 && isDigits(value, point - value) && strlen(point + 1) == 1 && isDigits(point + 1, 1) ? 2 : 0;
+}
+
+// Sends one command to the R4 and answers the web with its text: 200, 206 if cut (sent all the same), 503 without the R4, 504 without
+// an answer. The web is served by the loop only: one command at a time.
+static void exchange(const char *command, int kind) {
+  if (!r4.isConnected()) {
+    web.send(503, "text/plain", "The Nano R4 is not connected.\n");
+    return;
+  }
+
+  char line[48];
+  snprintf(line, sizeof(line), "%s\n", command);
+  answerLength = 0;
+  collecting = true;
+  const bool sent = writeToR4(line);
+  const uint32_t start = millis();
+  bool complete = false;
+  while (sent && r4.isConnected() && millis() - start < ANSWER_TIMEOUT_MS) {
+    complete = kind == 3 ? hasPerfLine() : kind == 2 ? hasReply() : endsWithEnd();
+    if (complete) {
+      break;
+    }
+    delay(20);
+  }
+  collecting = false;
+
+  if (answerLength == 0) {
+    web.send(504, "text/plain", sent ? "No answer from the Nano R4.\n" : "Could not send to the Nano R4.\n");
+    return;
+  }
+  answer[answerLength] = '\0';
+  web.send_P(complete ? 200 : 206, "text/plain", answer);   // a cut answer is still shown, and says so
+}
+
+// The journal page of coffee_screen, with its link to the machine through this bridge (web/bridge_shim.js)
+static void handlePage() {
+  web.sendHeader("Content-Encoding", "gzip");
+  web.sendHeader("Cache-Control", "no-cache");
+  web.send_P(200, "text/html; charset=utf-8", reinterpret_cast<PGM_P>(PAGE_GZ), sizeof(PAGE_GZ));
+}
+
+static void handleStatus() {
+  const TimemoreDot::Reading reading = dot.reading();
+  char scale[160];
+  if (dot.isConnected()) {
+    snprintf(scale, sizeof(scale), "connected, <b>%.1f g</b>, battery %d %%", reading.grams, dot.batteryPercent());
+  } else {
+    snprintf(scale, sizeof(scale), "%s (switch it on, and close the scale in the phone app)", TimemoreDot::stateName(dot.state()));
+  }
+
+  String page = F("<!DOCTYPE html><meta name=viewport content='width=device-width'><title>Coffee bridge</title>"
+                  "<h2>Coffee bridge</h2><p><a href=/>The journal and its curves</a></p><p>Nano R4: <b>");
+  page += r4.isConnected() ? F("connected") : r4.isInBootloader() ? F("in its bootloader") : F("absent");
+  page += F("</b>, version ");
+  page += r4Version;
+  if (!r4.isConnected()) {
+    page += F(" (last seen)");
+  }
+  page += F("<br>Scale: ");
+  page += scale;
+  page += F("<br>Weights sent to the R4: ");
+  page += (unsigned long)weightsSent;
+  if (weightsFailed) {
+    page += F(" (failed: ");
+    page += (unsigned long)weightsFailed;
+    page += F(")");
+  }
+  page += F("</p><form method=post action=/tare><button>Tare</button></form>"
+            "<p><a href=/journal>The journal as text</a> | <a href=/log>The event log of the bridge</a></p><p>R4 update: ");
+  page += updateText;
+  if (updatePercent >= 0) {
+    page += ' ';
+    page += updatePercent;
+    page += '%';
+  }
+  if (pending) {
+    page += F("<br><b>Pending: ");
+    page += pendingVersion;
+    page += F("</b>, received ");
+    page += (unsigned long)((millis() - pendingSinceMs) / 60000);
+    page += F(" min ago, ");
+    page += tries;
+    page += F(" of ");
+    page += MAX_TRIES;
+    page += F(" tries used</p><form method=post action=/update/cancel><button>Cancel the pending update</button></form><p>");
+  }
+  page += F("</p><form method=post action=/update enctype=multipart/form-data><input type=file name=firmware accept=.bin> "
+            "<button>Update the R4</button></form><p>Wi-Fi ");
+  page += WiFi.RSSI();
+  page += F(" dBm<br>Bridge version " BRIDGE_VERSION ", built " __DATE__ " " __TIME__ "<br>Free memory ");
+  page += ESP.getFreeHeap();
+  page += F(" B</p>");
+  web.send(200, "text/html", page);
+}
+
+static const char *UPDATE_USER = "admin";
+
+// The body of POST /update, piece by piece (a multipart form: the file field)
+static void handleUpdateUpload() {
+  HTTPUpload &upload = web.upload();
+  if (received == nullptr || !web.authenticate(UPDATE_USER, OTA_PASSWORD)) {
+    return;
+  }
+  lastUploadMs = millis() | 1;
+  if (upload.status == UPLOAD_FILE_START) {
+    receivedLength = 0;
+    imageTooBig = false;
+    imageComplete = false;
+  } else if (upload.status == UPLOAD_FILE_END) {
+    imageComplete = true;
+  } else if (upload.status == UPLOAD_FILE_ABORTED) {
+    receivedLength = 0;
+    imageComplete = false;
+  } else if (upload.status == UPLOAD_FILE_WRITE) {
+    if (receivedLength + upload.currentSize > IMAGE_SIZE) {
+      imageTooBig = true;
+    } else {
+      memcpy(received + receivedLength, upload.buf, upload.currentSize);
+      receivedLength += upload.currentSize;
+    }
+  }
+}
+
+static void sendPendingText(int code, const char *format, ...) __attribute__((format(printf, 2, 3)));
+static void sendPendingText(int code, const char *format, ...) {
+  char text[200];
+  va_list args;
+  va_start(args, format);
+  vsnprintf(text, sizeof(text), format, args);
+  va_end(args);
+  web.send(code, "text/plain", text);
+}
+
+static void handleUpdate() {
+  if (!web.authenticate(UPDATE_USER, OTA_PASSWORD)) {
+    web.requestAuthentication();
+    return;
+  }
+  if (updating) {
+    imageComplete = false;   // what this request brought is dropped
+    web.send(409, "text/plain", "An update is already going on.\n");
+    return;
+  }
+  if (image == nullptr || received == nullptr) {
+    web.send(503, "text/plain", "No PSRAM on this board: no room for the firmware.\n");
+    return;
+  }
+  // Only an image whose upload ended in this request: never what an earlier, cut or refused upload left
+  const char *wrong = !imageComplete ? "no complete firmware file in the request"
+                      : imageTooBig  ? "too big for the Nano R4"
+                                     : checkR4Image(received, receivedLength);
+  imageComplete = false;
+  if (wrong) {
+    sendPendingText(400, "Refused, nothing was written: %s.\n", wrong);
+    return;
+  }
+
+  // The new image becomes the pending one (it replaces one that waited)
+  char version[VERSION_SIZE];
+  if (!findImageVersion(received, receivedLength, version, sizeof(version))) {
+    strcpy(version, "unknown");   // a firmware older than the versions
+  }
+  if (pending) {
+    logEvent("R4 update: %s replaces the pending %s", version, pendingVersion);
+  }
+  std::swap(image, received);
+  imageLength = receivedLength;
+  receivedLength = 0;
+  strcpy(pendingVersion, version);
+  pending = true;
+  tries = 0;
+  pendingSinceMs = millis();
+  savePendingImage();   // about 1 s; before any try starts (the loop starts it)
+
+  // The first line tells the result to tools/check.sh of coffee_screen: STARTED or PENDING
+  if (r4.isConnected() || r4.isInBootloader()) {
+    startAsked = true;
+    startAtMs = millis();
+    setUpdate("received, starting");
+    sendPendingText(202, "STARTED: update of the Nano R4 to %s started (%u bytes): follow it on /status or /state.\n", version,
+                    (unsigned)imageLength);
+  } else {
+    startAsked = false;
+    char text[120];
+    snprintf(text, sizeof(text), "pending: %s waits for the R4 (machine off?)", version);
+    setUpdate(text);
+    sendPendingText(202,
+                    "PENDING: update of the Nano R4 to %s (%u bytes): the R4 is absent (machine off?), it is written when it comes "
+                    "back. POST /update/cancel to drop it.\n",
+                    version, (unsigned)imageLength);
+  }
+}
+
+static void handleUpdateCancel() {
+  if (!web.authenticate(UPDATE_USER, OTA_PASSWORD)) {
+    web.requestAuthentication();
+    return;
+  }
+  if (updating) {
+    web.send(409, "text/plain", "The R4 is being written: too late to cancel.\n");
+    return;
+  }
+  if (!pending) {
+    web.send(404, "text/plain", "No pending update.\n");
+    return;
+  }
+  pending = false;
+  startAsked = false;
+  forgetPendingImage();
+  char text[120];
+  snprintf(text, sizeof(text), "cancelled: %s will not be written", pendingVersion);
+  setUpdate(text);
+  web.sendHeader("Location", "/status");
+  web.send(303, "text/plain", "");
+}
+
+// 303: the tare is ASKED (the scale task sends it); 503: the scale is not connected
+static void handleTare() {
+  const bool done = dot.isConnected();
+  if (done) {
+    tareAsked = true;   // sent by the scale task
+  }
+  web.sendHeader("Location", "/status");
+  web.send(done ? 303 : 503, "text/plain", done ? "" : "The scale is not connected.\n");
+}
+
+static void handleJournal() {
+  exchange("j", 1);
+}
+
+// /command?c=s%20@2 : a console command of the phone app, answered with the text of the R4
+static void handleCommand() {
+  const String command = web.arg("c");
+  const int kind = command.length() < 40 ? commandKind(command.c_str()) : 0;
+  if (kind == 0) {
+    web.send(400, "text/plain", "Not a command of the app: j, s, s @N, s [@N ]name value, p.\n");
+    return;
+  }
+  exchange(command.c_str(), kind);
+}
+
+// /state : what the phone app shows, polled by it. grams is null without a weight.
+static void handleState() {
+  const TimemoreDot::Reading reading = dot.reading();
+  const bool connected = dot.isConnected();
+  char grams[16];
+  if (connected && reading.sequence != 0) {
+    snprintf(grams, sizeof(grams), "%.1f", reading.grams);
+  } else {
+    strcpy(grams, "null");
+  }
+  char pendingJson[VERSION_SIZE + 2];
+  if (pending) {
+    snprintf(pendingJson, sizeof(pendingJson), "\"%s\"", pendingVersion);
+  } else {
+    strcpy(pendingJson, "null");
+  }
+  // The versions (letters, digits and " .:+_-" only: no escaping needed). r4Version is the last one seen when "r4" is false.
+  char json[800];
+  snprintf(json, sizeof(json),
+           "{\"r4\":%s,\"bootloader\":%s,\"scale\":\"%s\",\"grams\":%s,\"battery\":%d,\"weightsSent\":%lu,\"weightsFailed\":%lu,"
+           "\"rssi\":%d,\"usb\":\"%s\",\"updating\":%s,\"update\":\"%s\",\"updatePercent\":%d,"
+           "\"bridgeVersion\":\"%s\",\"r4Version\":\"%s\",\"pending\":%s,\"pendingMinutes\":%ld,\"pendingTries\":%d}",
+           r4.isConnected() ? "true" : "false", r4.isInBootloader() ? "true" : "false", TimemoreDot::stateName(dot.state()), grams,
+           connected ? dot.batteryPercent() : -1, (unsigned long)weightsSent, (unsigned long)weightsFailed, (int)WiFi.RSSI(),
+           r4.status(), updating ? "true" : "false", updateText, (int)updatePercent, BRIDGE_VERSION, r4Version, pendingJson,
+           pending ? (long)((millis() - pendingSinceMs) / 60000) : -1L, pending ? tries : 0);
+  web.sendHeader("Cache-Control", "no-store");
+  web.send(200, "application/json", json);
+}
+
+// ---------------------------------------------------------------- Event log: watching and page
+
+// Called from the loop: the changes that no callback tells (the R4 on the USB, the signal, the memory)
+static void watchEvents() {
+  static uint32_t lastMs = 0;
+  if (millis() - lastMs < 500) {
+    return;
+  }
+  lastMs = millis();
+
+  static bool first = true;
+  static bool r4Was = false, bootloaderWas = false;
+  static char statusWas[64] = "";
+  const bool r4Now = r4.isConnected();
+  const bool bootloaderNow = r4.isInBootloader();
+  if (first || r4Now != r4Was || bootloaderNow != bootloaderWas) {
+    logEvent("USB: Nano R4 %s", r4Now ? "connected" : bootloaderNow ? "in its bootloader" : "gone");
+    if (r4Now && !r4Was) {
+      strcpy(r4Version, "unknown");   // until it answers v (an older firmware never does)
+      versionAsked = false;
+      askVersionAtMs = millis() + 2000;
+    }
+    // The R4 appears (the machine is switched on): the pending image is tried. Not while a try runs: the R4 comes and goes then.
+    if ((r4Now || bootloaderNow) && !r4Was && !bootloaderWas && pending && !updating) {
+      startAsked = true;
+      startAtMs = millis() + SETTLE_MS;
+      logEvent("R4 update: the R4 is back, %s written in %lu s", pendingVersion, (unsigned long)(SETTLE_MS / 1000));
+    }
+    r4Was = r4Now;
+    bootloaderWas = bootloaderNow;
+  }
+  const char *status = r4.status();   // the text of the USB host: why it does not connect, the errors
+  if (strncmp(status, statusWas, sizeof(statusWas) - 1) != 0) {   // a longer text is compared on what is kept: no line each pass
+    strncpy(statusWas, status, sizeof(statusWas) - 1);
+    logEvent("USB: %s", status);
+  }
+
+  // The signal: one line when it gets weak, one when it is back (two thresholds, so that it does not flap)
+  static bool weak = false;
+  if (WiFi.status() == WL_CONNECTED) {
+    const int rssi = WiFi.RSSI();
+    if (!weak && rssi < -82) {
+      weak = true;
+      logEvent("Wi-Fi: weak signal %d dBm", rssi);
+    } else if (weak && rssi > -76) {
+      weak = false;
+      logEvent("Wi-Fi: signal back to %d dBm", rssi);
+    }
+  }
+
+  static bool lowMemory = false;
+  const uint32_t freeNow = ESP.getFreeHeap();
+  if (!lowMemory && freeNow < 30000) {
+    lowMemory = true;
+    logEvent("Memory: only %lu B free", (unsigned long)freeNow);
+  } else if (lowMemory && freeNow > 45000) {
+    lowMemory = false;
+    logEvent("Memory: back to %lu B free", (unsigned long)freeNow);
+  }
+  first = false;
+}
+
+// /log : the events, oldest first, with the number of their boot and the uptime of it
+static void handleLog() {
+  String text;
+  text.reserve(7000);
+  xSemaphoreTake(eventLock, portMAX_DELAY);
+  char head[112];
+  snprintf(head, sizeof(head), "Boot %u, uptime %lu s, %lu events since the log was cleared (%u kept)\n", (unsigned)events.boot(),
+           (unsigned long)(millis() / 1000), (unsigned long)events.total(), (unsigned)events.size());
+  text += head;
+  for (size_t i = 0; i < events.size(); i++) {
+    EventLog::Entry entry;
+    if (events.get(i, entry)) {
+      char line[EventLog::TEXT_SIZE + 40];
+      snprintf(line, sizeof(line), "boot %u  %9.3f s  %s\n", (unsigned)entry.boot, entry.ms / 1000.0f, entry.text);
+      text += line;
+    }
+  }
+  xSemaphoreGive(eventLock);
+  web.sendHeader("Cache-Control", "no-store");
+  web.send(200, "text/plain; charset=utf-8", text);
+}
+
+// ---------------------------------------------------------------- Diagnostic (env esp32s3_bridge_diag)
+// The USB port stays a serial line to the PC (no R4): it tells what the Wi-Fi and the scale do.
+#if ARDUINO_USB_CDC_ON_BOOT
+static void printState() {
+  static uint32_t lastMs = 0;
+  if (millis() - lastMs < 5000) {
+    return;
+  }
+  lastMs = millis();
+
+  const TimemoreDot::Reading reading = dot.reading();
+  Serial.printf("Scale: %s, %.1f g\n", TimemoreDot::stateName(dot.state()), reading.grams);
+
+  if (WiFi.status() == WL_CONNECTED) {
+    Serial.printf("Connected to %s: http://%s (%d dBm)\n", WiFi.SSID().c_str(), WiFi.localIP().toString().c_str(), (int)WiFi.RSSI());
+    return;
+  }
+  Serial.printf("Not connected (status %d); the networks heard are listed at each scan\n", (int)WiFi.status());
+}
+#endif
+
+// ---------------------------------------------------------------- Wi-Fi: the network heard best
+// WIFI_SSID / WIFI_PASSWORD, plus WIFI_SSID_2 / WIFI_PASSWORD_2 if wifi_secrets.h defines them (WIFI_PASSWORD if no WIFI_PASSWORD_2). No order of preference: at start-up,
+// and after 10 s without a connection, the bridge scans and joins the known access point it hears best. While connected, every 5 min,
+// and only if the signal is bad (below ROAM_BELOW_DBM), it scans again and moves to a known access point heard ROAM_MARGIN_DB better;
+// never while the R4 or the bridge is being updated. A good signal is never left (moving cuts the connections). On a short loss the
+// Wi-Fi of the core first retries the same access point by itself.
+#if defined(WIFI_SSID_2) && !defined(WIFI_PASSWORD_2)
+#define WIFI_PASSWORD_2 WIFI_PASSWORD
+#endif
+struct KnownNetwork {
+  const char *ssid;
+  const char *password;
+};
+static const KnownNetwork knownNetworks[] = {
+  {WIFI_SSID, WIFI_PASSWORD},
+#ifdef WIFI_SSID_2
+  {WIFI_SSID_2, WIFI_PASSWORD_2},
+#endif
+};
+static constexpr size_t KNOWN_NETWORKS = sizeof(knownNetworks) / sizeof(knownNetworks[0]);
+static const uint32_t ROAM_CHECK_MS = 5UL * 60 * 1000;
+static const int ROAM_BELOW_DBM = -75;
+static const int ROAM_MARGIN_DB = 10;
+
+// Not a good time to move: the R4 or the bridge is being updated, or an image is being uploaded
+static bool wifiBusy() {
+  const uint32_t upload = lastUploadMs;
+  return updating || bridgeOtaRunning || (upload != 0 && millis() - upload < 60000);
+}
+
+static void keepWifi() {
+  enum Scan { NONE, TO_JOIN, TO_ROAM };
+  static Scan scan = NONE;
+  static uint32_t lostSinceMs = 0;     // 0: connected
+  static uint32_t lastTryMs = 0;       // 0: nothing tried yet (start-up)
+  static uint32_t lastRoamCheckMs = 0; // 0: not connected yet (the first check is 5 min after the connection)
+  const uint32_t now = millis();
+  if (scan == NONE) {
+    if (WiFi.status() == WL_CONNECTED) {
+      lostSinceMs = 0;
+      if (lastRoamCheckMs == 0) {
+        lastRoamCheckMs = now | 1;
+      }
+      if (now - lastRoamCheckMs < ROAM_CHECK_MS) {
+        return;
+      }
+      lastRoamCheckMs = now | 1;
+      const int rssi = WiFi.RSSI();
+      if (rssi >= ROAM_BELOW_DBM || wifiBusy()) {
+        return;
+      }
+      if (WiFi.scanNetworks(true) != WIFI_SCAN_FAILED) {   // asynchronous, and the connection stays up during it
+        scan = TO_ROAM;
+        logEvent("Wi-Fi: bad signal %d dBm, looking for a better access point", rssi);
+      }
+      return;
+    }
+    lastRoamCheckMs = 0;
+    if (lostSinceMs == 0) {
+      lostSinceMs = now | 1;
+    }
+    const bool due = lastTryMs == 0 || (now - lostSinceMs >= 10000 && now - lastTryMs >= 20000);
+    if (!due) {
+      return;
+    }
+    lastTryMs = now | 1;
+    WiFi.disconnect();
+    if (WiFi.scanNetworks(true) == WIFI_SCAN_FAILED) {   // asynchronous: the web server and the R4 keep running
+      logEvent("Wi-Fi: scan failed, joining %s", knownNetworks[0].ssid);
+      WiFi.begin(knownNetworks[0].ssid, knownNetworks[0].password);
+      return;
+    }
+    scan = TO_JOIN;
+    return;
+  }
+  const int count = WiFi.scanComplete();
+  if (count == WIFI_SCAN_RUNNING) {
+    return;
+  }
+  const bool roaming = scan == TO_ROAM;
+  scan = NONE;
+  lastTryMs = millis() | 1;
+
+  // The known access point heard best, and the one in use (when roaming)
+  uint8_t currentBssid[6] = {0};
+  const bool connected = WiFi.status() == WL_CONNECTED;
+  if (connected) {
+    memcpy(currentBssid, WiFi.BSSID(), 6);
+  }
+  int currentRssi = connected ? WiFi.RSSI() : -1000;
+  int best = -1;
+  int bestRssi = -1000;
+  int32_t bestChannel = 0;
+  uint8_t bestBssid[6] = {0};
+  for (int i = 0; i < count; i++) {
+#if ARDUINO_USB_CDC_ON_BOOT
+    Serial.printf("  %-32s channel %2d  %4d dBm\n", WiFi.SSID(i).c_str(), (int)WiFi.channel(i), (int)WiFi.RSSI(i));
+#endif
+    if (connected && memcmp(WiFi.BSSID(i), currentBssid, 6) == 0) {
+      currentRssi = WiFi.RSSI(i);   // measured with the others
+    }
+    for (size_t k = 0; k < KNOWN_NETWORKS; k++) {
+      if (WiFi.SSID(i) == knownNetworks[k].ssid && WiFi.RSSI(i) > bestRssi) {
+        best = (int)k;
+        bestRssi = WiFi.RSSI(i);
+        bestChannel = WiFi.channel(i);
+        memcpy(bestBssid, WiFi.BSSID(i), 6);
+      }
+    }
+  }
+  WiFi.scanDelete();
+
+  if (roaming) {
+    if (!connected) {
+      return;   // lost during the scan: the loss path joins the best one
+    }
+    if (best < 0 || memcmp(bestBssid, currentBssid, 6) == 0 || bestRssi < currentRssi + ROAM_MARGIN_DB || wifiBusy()) {
+      logEvent("Wi-Fi: staying on %s (%d dBm), nothing heard %d dB better", WiFi.SSID().c_str(), currentRssi, ROAM_MARGIN_DB);
+      return;
+    }
+    logEvent("Wi-Fi: moving from %s (%d dBm) to %s (%d dBm)", WiFi.SSID().c_str(), currentRssi, knownNetworks[best].ssid, bestRssi);
+    WiFi.disconnect();
+    WiFi.begin(knownNetworks[best].ssid, knownNetworks[best].password, bestChannel, bestBssid);
+    return;
+  }
+  if (best < 0) {
+    logEvent("Wi-Fi: no known network heard (%d seen), trying %s", count, knownNetworks[0].ssid);
+    WiFi.begin(knownNetworks[0].ssid, knownNetworks[0].password);
+    return;
+  }
+  logEvent("Wi-Fi: joining %s, heard best (%d dBm)", knownNetworks[best].ssid, bestRssi);
+  WiFi.begin(knownNetworks[best].ssid, knownNetworks[best].password, bestChannel, bestBssid);
+}
+
+// ----------------------------------------------------------------
+
+void setup() {
+  r4WriteLock = xSemaphoreCreateMutex();
+  eventLock = xSemaphoreCreateMutex();
+  const bool kept = events.begin(eventStorage, sizeof(eventStorage));
+  logEvent("Boot %u: %s%s", (unsigned)events.boot(), resetReasonName(esp_reset_reason()), kept ? "" : " (log was empty)");
+  answer = static_cast<char *>(psramFound() ? ps_malloc(ANSWER_SIZE + 1) : malloc(ANSWER_SIZE + 1));
+  image = static_cast<uint8_t *>(psramFound() ? ps_malloc(IMAGE_SIZE) : nullptr);   // no PSRAM: no update (too big for the RAM)
+  received = static_cast<uint8_t *>(psramFound() ? ps_malloc(IMAGE_SIZE) : nullptr);
+  flashReady = LittleFS.begin(true);   // the spiffs partition; formatted at the first start (a few seconds)
+  if (!flashReady) {
+    logEvent("Flash: no file system, a pending update is lost if the bridge restarts");
+  }
+  loadPendingImage();
+  logEvent("Bridge version " BRIDGE_VERSION);
+
+#if ARDUINO_USB_CDC_ON_BOOT
+  Serial.begin(115200);
+#else
+  r4.setDfuProduct(R4_BOOTLOADER);
+  r4.begin(R4_VENDOR, R4_PRODUCT, onR4Data);
+#endif
+
+  WiFi.onEvent([](arduino_event_id_t event, arduino_event_info_t info) {   // runs in the Wi-Fi task
+    switch (event) {
+      case ARDUINO_EVENT_WIFI_STA_CONNECTED:
+        logEvent("Wi-Fi: associated, channel %d", (int)info.wifi_sta_connected.channel);
+        break;
+      case ARDUINO_EVENT_WIFI_STA_GOT_IP:
+        logEvent("Wi-Fi: got %s (%d dBm)", IPAddress(info.got_ip.ip_info.ip.addr).toString().c_str(), (int)WiFi.RSSI());
+        break;
+      case ARDUINO_EVENT_WIFI_STA_LOST_IP:
+        logEvent("Wi-Fi: lost its IP address");
+        break;
+      case ARDUINO_EVENT_WIFI_STA_DISCONNECTED: {
+        static uint32_t lastMs = 0;
+        static uint32_t suppressed = 0;
+        if (lastMs != 0 && millis() - lastMs < 10000) {   // a lost access point is retried every second: not a line each time
+          suppressed++;
+          break;
+        }
+        lastMs = millis();
+        const int reason = (int)info.wifi_sta_disconnected.reason;
+        logEvent("Wi-Fi: disconnected, reason %d %s (+%lu repeats)", reason, wifiReasonName(reason), (unsigned long)suppressed);
+        suppressed = 0;
+        break;
+      }
+      default: break;
+    }
+  });
+  dot.setLog(&scaleLog);
+  WiFi.setHostname(HOST_NAME);
+  WiFi.mode(WIFI_STA);
+  // joined by keepWifi() from the loop: the known network heard best; the core then reconnects by itself after a short loss
+
+  dot.begin();   // never a tare on connection: the R4 takes the weight at the start of the extraction as its zero
+  xTaskCreate(scaleTask, "scale", 8192, nullptr, 3, nullptr);
+  xTaskCreate(weightTask, "weights", 4096, nullptr, 4, nullptr);
+
+  ArduinoOTA.setHostname(HOST_NAME);      // also starts the .local name
+  ArduinoOTA.setPassword(OTA_PASSWORD);
+  ArduinoOTA.onStart([] { bridgeOtaRunning = true; });
+  ArduinoOTA.onEnd([] { bridgeOtaRunning = false; });
+  ArduinoOTA.onError([](ota_error_t) { bridgeOtaRunning = false; });
+  ArduinoOTA.begin();
+  MDNS.addService("http", "tcp", 80);
+
+  web.on("/", handlePage);
+  web.on("/status", handleStatus);
+  web.on("/journal", handleJournal);
+  web.on("/command", handleCommand);
+  web.on("/state", handleState);
+  web.on("/log", handleLog);
+  web.on("/tare", HTTP_POST, handleTare);
+  web.on("/update", HTTP_POST, handleUpdate, handleUpdateUpload);
+  web.on("/update/cancel", HTTP_POST, handleUpdateCancel);
+  web.begin();
+}
+
+void loop() {
+  keepWifi();
+#if ARDUINO_USB_CDC_ON_BOOT
+  printState();
+#endif
+  watchEvents();
+  startPendingUpdate();
+  askVersion();
+  if (!updating) {
+    ArduinoOTA.handle();   // never an update of the bridge (and its restart) while it writes the R4
+  }
+  web.handleClient();
+  delay(2);
+}

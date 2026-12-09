@@ -1,0 +1,342 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mirror screen viewer</title>
+<style>
+:root {
+  --bg: #f6f6f3; --panel: #ffffff; --ink: #1f2024; --muted: #6b6c72; --line: #d9d9d3;
+  --btn: #ffffff; --btn-ink: #1f2024; --btn-hover: #eeeeea; --accent: #2a78d6; --good: #1a8f5c; --warn: #b7791f; --bad: #c43b3b;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #17181b; --panel: #202226; --ink: #ececec; --muted: #9a9ba3; --line: #34363c;
+    --btn: #2a2c31; --btn-ink: #ececec; --btn-hover: #34363c; --accent: #4a95f0; --good: #38b883; --warn: #d9a441; --bad: #e46b6b;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+header { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; padding: 12px 16px; border-bottom: 1px solid var(--line); background: var(--panel); }
+h1 { font-size: 17px; margin: 0; font-weight: 650; }
+.status { display: inline-flex; align-items: center; gap: 7px; font-size: 13px; color: var(--muted); }
+.dot { width: 10px; height: 10px; border-radius: 50%; background: var(--muted); }
+.dot.good { background: var(--good); } .dot.warn { background: var(--warn); } .dot.bad { background: var(--bad); }
+.spacer { flex: 1; }
+.group { display: inline-flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.group label { font-size: 13px; color: var(--muted); display: inline-flex; align-items: center; gap: 5px; }
+button, select { font: inherit; color: var(--btn-ink); background: var(--btn); border: 1px solid var(--line); border-radius: 8px; padding: 6px 12px; cursor: pointer; }
+button:hover:not(:disabled) { background: var(--btn-hover); }
+button:disabled { opacity: .45; cursor: default; }
+button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+button:focus-visible, select:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+main { display: grid; grid-template-columns: auto 1fr; gap: 16px; padding: 16px; align-items: start; }
+@media (max-width: 760px) { main { grid-template-columns: 1fr; } }
+.stage { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 18px; display: flex; flex-direction: column; align-items: center; gap: 10px; }
+.bezel { background: #0b0b0c; padding: 14px; border-radius: 50%; box-shadow: 0 0 0 3px #2b2c30, 0 6px 20px rgba(0,0,0,.35); }
+#screen { display: block; image-rendering: pixelated; background: #000; border-radius: 50%; }
+.square #screen { border-radius: 0; }
+.bezel.square { border-radius: 14px; }
+.side { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; }
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px 14px; }
+.stats .k { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+.stats .v { font-size: 18px; font-weight: 600; font-variant-numeric: tabular-nums; }
+#log { font: 12px/1.45 ui-monospace, "Cascadia Mono", Consolas, monospace; color: var(--muted); height: 320px; overflow: auto; white-space: pre-wrap; margin: 0; }
+.hint { font-size: 13px; color: var(--muted); }
+.warn-box { background: rgba(196, 59, 59, .1); border: 1px solid var(--bad); border-radius: 10px; padding: 10px 12px; display: none; }
+#selftest { display: none; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Mirror screen viewer</h1>
+  <span class="status"><span id="dot" class="dot"></span><span id="status">not connected</span></span>
+  <span class="spacer"></span>
+  <span class="group">
+    <button id="connect" class="primary">Connect</button>
+    <button id="demo" title="A made-up screen, to try the page without a board">Demo</button>
+    <button id="redraw" disabled title="Asks the board for the whole screen (sends R)">Full redraw</button>
+    <button id="tare" disabled title="Sends t">Tare</button>
+  </span>
+  <span class="group">
+    <select id="scale" aria-label="Size"><option value="1">1x</option><option value="2" selected>2x</option><option value="3">3x</option></select>
+    <label><input type="checkbox" id="round" checked> round</label>
+    <button id="save">Save PNG</button>
+  </span>
+</header>
+<main>
+  <div class="stage">
+    <div class="bezel" id="bezel"><canvas id="screen" width="480" height="480" role="img" aria-label="The screen of the board"></canvas></div>
+    <div class="hint" id="size">240 x 240</div>
+  </div>
+  <div class="side">
+    <div class="warn-box" id="nosupport">This browser has no Web Serial. Open the page in <b>Chrome</b> or <b>Edge</b> (the demo works everywhere).</div>
+    <div class="card stats">
+      <div><div class="k">Packets</div><div class="v" id="packets">0</div></div>
+      <div><div class="k">Per second</div><div class="v" id="pps">0</div></div>
+      <div><div class="k">Data</div><div class="v"><span id="kbs">0</span> KB/s</div></div>
+      <div><div class="k">Last rectangle</div><div class="v" id="rect">&ndash;</div></div>
+      <div><div class="k">Bad packets</div><div class="v" id="bad">0</div></div>
+    </div>
+    <div class="card"><div class="hint" style="margin-bottom:6px">Text of the program (the log lines). The packets of the screen are mixed in the same serial line.</div><pre id="log"></pre></div>
+    <div class="hint">Flash the <code>esp32s3_hmi</code> environment, close the serial monitor (one program only holds the port), press Connect and choose the port. The board sends only what changes on the screen.</div>
+  </div>
+</main>
+<div id="selftest"></div>
+
+<script>
+"use strict";
+const $ = (id) => document.getElementById(id);
+const W = 240, H = 240;
+const frame = document.createElement("canvas"); frame.width = W; frame.height = H;
+const fctx = frame.getContext("2d");
+fctx.fillStyle = "#000"; fctx.fillRect(0, 0, W, H);
+const screen = $("screen"), sctx = screen.getContext("2d");
+let dirty = true;
+
+// ---------------------------------------------------------------- the decoder: text and packets mixed in one byte stream
+// packet: 00 'M' 'I' 'R' 'F' | x y w h (u16 LE) | w*h RGB565 (LE) | CRC-16/MODBUS (LE) over everything after the 4 magic bytes
+let rx = new Uint8Array(0);
+const stats = { packets: 0, bad: 0, bytes: 0, last: null, window: [] };
+const textDecoder = new TextDecoder("utf-8");
+let textBuffer = "";
+
+function crc16(bytes, start, end) {
+  let crc = 0xffff;
+  for (let i = start; i < end; i++) {
+    crc ^= bytes[i];
+    for (let b = 0; b < 8; b++) crc = (crc & 1) ? ((crc >> 1) ^ 0xa001) : (crc >> 1);
+  }
+  return crc & 0xffff;
+}
+
+function onText(bytes) {
+  textBuffer += textDecoder.decode(bytes, { stream: true });
+  let i;
+  while ((i = textBuffer.indexOf("\n")) >= 0) {
+    const line = textBuffer.slice(0, i).replace(/\r$/, "");
+    textBuffer = textBuffer.slice(i + 1);
+    if (line) logLine(line);
+  }
+  if (textBuffer.length > 2000) textBuffer = "";
+}
+
+function drawRect(x, y, w, h, bytes, offset) {
+  const img = fctx.createImageData(w, h);
+  const d = img.data;
+  for (let i = 0, p = offset; i < w * h; i++, p += 2) {
+    const c = bytes[p] | (bytes[p + 1] << 8);
+    const r5 = (c >> 11) & 31, g6 = (c >> 5) & 63, b5 = c & 31;
+    d[i * 4] = (r5 << 3) | (r5 >> 2); d[i * 4 + 1] = (g6 << 2) | (g6 >> 4); d[i * 4 + 2] = (b5 << 3) | (b5 >> 2); d[i * 4 + 3] = 255;
+  }
+  fctx.putImageData(img, x, y);
+  dirty = true;
+}
+
+function parse() {
+  let i = 0;
+  while (i < rx.length) {
+    const nul = rx.indexOf(0, i);
+    if (nul < 0) { onText(rx.subarray(i)); i = rx.length; break; }
+    if (nul > i) { onText(rx.subarray(i, nul)); i = nul; }
+    if (rx.length - i < 13) break;                                  // the header is not complete yet
+    if (rx[i + 1] !== 0x4d || rx[i + 2] !== 0x49 || rx[i + 3] !== 0x52 || rx[i + 4] !== 0x46) { i++; continue; }
+    const x = rx[i + 5] | (rx[i + 6] << 8), y = rx[i + 7] | (rx[i + 8] << 8), w = rx[i + 9] | (rx[i + 10] << 8), h = rx[i + 11] | (rx[i + 12] << 8);
+    if (w === 0 || h === 0 || x + w > W || y + h > H) { i++; stats.bad++; continue; }   // not a packet of this screen
+    const total = 13 + w * h * 2 + 2;
+    if (rx.length - i < total) break;                                // the rest is still to come
+    const crc = rx[i + total - 2] | (rx[i + total - 1] << 8);
+    if (crc16(rx, i + 4, i + total - 2) !== crc) { i++; stats.bad++; continue; }
+    drawRect(x, y, w, h, rx, i + 13);
+    stats.packets++; stats.bytes += total; stats.last = x + "," + y + " " + w + "x" + h;
+    stats.window.push([performance.now(), total]);
+    i += total;
+  }
+  rx = rx.slice(i);
+}
+
+function feed(chunk) {
+  const merged = new Uint8Array(rx.length + chunk.length);
+  merged.set(rx, 0); merged.set(chunk, rx.length);
+  rx = merged;
+  parse();
+  if (rx.length > 400000) rx = new Uint8Array(0);   // never grow without bound
+}
+
+// ---------------------------------------------------------------- display
+function paint() {
+  if (dirty) {
+    const s = parseInt($("scale").value, 10);
+    if (screen.width !== W * s) { screen.width = W * s; screen.height = H * s; }
+    sctx.imageSmoothingEnabled = false;
+    sctx.drawImage(frame, 0, 0, W * s, H * s);
+    if ($("round").checked) {   // outside the circle is black: the bezel hides it
+      sctx.globalCompositeOperation = "destination-in";
+      sctx.beginPath(); sctx.arc(W * s / 2, H * s / 2, W * s / 2, 0, Math.PI * 2); sctx.fill();
+      sctx.globalCompositeOperation = "source-over";
+    }
+    dirty = false;
+  }
+  const now = performance.now();
+  while (stats.window.length && now - stats.window[0][0] > 1000) stats.window.shift();
+  $("packets").textContent = stats.packets; $("bad").textContent = stats.bad; $("rect").textContent = stats.last || "–";
+  $("pps").textContent = stats.window.length; $("kbs").textContent = (stats.window.reduce((a, p) => a + p[1], 0) / 1024).toFixed(1);
+  requestAnimationFrame(paint);
+}
+function applyLook() {
+  const round = $("round").checked;
+  $("bezel").classList.toggle("square", !round);
+  $("size").textContent = W + " x " + H + (round ? " (round, like the GC9A01A)" : "");
+  dirty = true;
+}
+$("scale").addEventListener("change", () => { dirty = true; });
+$("round").addEventListener("change", applyLook);
+$("save").addEventListener("click", () => {
+  frame.toBlob((blob) => { const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "screen_" + new Date().toISOString().replace(/[:T]/g, "-").slice(0, 19) + ".png"; a.click(); URL.revokeObjectURL(a.href); });
+});
+
+function logLine(text) {
+  const el = $("log");
+  el.textContent += text + "\n";
+  if (el.textContent.length > 30000) el.textContent = el.textContent.slice(-20000);
+  el.scrollTop = el.scrollHeight;
+}
+function setStatus(text, cls) { $("status").textContent = text; $("dot").className = "dot " + (cls || ""); }
+
+// ---------------------------------------------------------------- Web Serial
+let port = null, reader = null, writer = null, closing = false, demoTimer = null;
+const HAS_SERIAL = "serial" in navigator;
+
+async function send(text) {
+  if (!writer) return;
+  try { await writer.write(new TextEncoder().encode(text)); } catch (e) { logLine("-- write failed: " + e.message + " --"); }
+}
+
+async function openPort(p) {
+  port = p;
+  await port.open({ baudRate: 115200 });
+  try { await port.setSignals({ dataTerminalReady: false, requestToSend: false }); } catch (e) { /* not supported */ }
+  writer = port.writable.getWriter();
+  closing = false;
+  rx = new Uint8Array(0);
+  setStatus("connected, waiting for the screen", "warn");
+  $("connect").textContent = "Disconnect";
+  for (const id of ["redraw", "tare"]) $(id).disabled = false;
+  logLine("-- serial port open --");
+  setTimeout(() => send("R\n"), 400);   // the board sends the whole screen
+  readLoop();
+}
+
+async function readLoop() {
+  try {
+    reader = port.readable.getReader();
+    for (;;) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      feed(value);
+      if (stats.packets > 0) setStatus("receiving the screen", "good");
+    }
+  } catch (e) {
+    if (!closing) logLine("-- serial error: " + e.message + " --");
+  } finally {
+    try { reader && reader.releaseLock(); } catch (e) { /* released */ }
+    reader = null;
+    await closePort(false);
+  }
+}
+
+async function closePort(user) {
+  if (!port) return;
+  closing = true;
+  try { if (reader) await reader.cancel(); } catch (e) { /* closed */ }
+  try { if (writer) writer.releaseLock(); } catch (e) { /* closed */ }
+  writer = null;
+  try { await port.close(); } catch (e) { /* closed */ }
+  port = null;
+  $("connect").textContent = "Connect";
+  for (const id of ["redraw", "tare"]) $(id).disabled = true;
+  setStatus(user ? "not connected" : "disconnected (unplugged?)", user ? "" : "bad");
+  logLine("-- serial port closed --");
+}
+
+$("connect").addEventListener("click", async () => {
+  if (demoTimer) stopDemo();
+  if (port) { await closePort(true); return; }
+  if (!HAS_SERIAL) return;
+  try { await openPort(await navigator.serial.requestPort()); }
+  catch (e) { if (e.name !== "NotFoundError") { setStatus("cannot open the port", "bad"); logLine("-- " + e.message + " (is another program using it?) --"); } }
+});
+$("redraw").addEventListener("click", () => send("R\n"));
+$("tare").addEventListener("click", () => send("t\n"));
+if (!HAS_SERIAL) { $("nosupport").style.display = "block"; $("connect").disabled = true; }
+else navigator.serial.addEventListener("disconnect", () => { if (port) closePort(false); });
+
+// ---------------------------------------------------------------- demo: a made-up screen goes through the same decoder
+function encodeRect(imageData, x, y, w, h) {
+  const out = new Uint8Array(13 + w * h * 2 + 2);
+  out.set([0, 0x4d, 0x49, 0x52, 0x46, x & 255, x >> 8, y & 255, y >> 8, w & 255, w >> 8, h & 255, h >> 8], 0);
+  let p = 13;
+  for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
+    const o = ((y + j) * W + (x + i)) * 4, d = imageData.data;
+    const c = ((d[o] >> 3) << 11) | ((d[o + 1] >> 2) << 5) | (d[o + 2] >> 3);
+    out[p++] = c & 255; out[p++] = c >> 8;
+  }
+  const crc = crc16(out, 4, p);
+  out[p++] = crc & 255; out[p++] = crc >> 8;
+  return out;
+}
+function startDemo() {
+  const scene = document.createElement("canvas"); scene.width = W; scene.height = H;
+  const c = scene.getContext("2d"); let t0 = performance.now(), first = true;
+  setStatus("demo (made-up screen)", "warn"); $("demo").textContent = "Stop demo";
+  demoTimer = setInterval(() => {
+    const t = (performance.now() - t0) / 1000, g = Math.max(0, Math.min(300, (t % 40) * 8 - 20)), flow = g > 0 && g < 300 ? 8 : 0;
+    c.fillStyle = "#000"; c.fillRect(0, 0, W, H);
+    c.lineWidth = 9; c.strokeStyle = "#202020"; c.beginPath(); c.arc(120, 120, 113, 0.75 * Math.PI, 2.25 * Math.PI); c.stroke();
+    c.strokeStyle = "#17c964"; c.beginPath(); c.arc(120, 120, 113, 0.75 * Math.PI, (0.75 + 1.5 * 0.87) * Math.PI); c.stroke();
+    c.fillStyle = "#888"; c.font = "14px sans-serif"; c.textAlign = "center"; c.fillText("TIMEMORE DOT", 120, 52);
+    c.fillStyle = "#fff"; c.font = "bold 44px sans-serif"; c.fillText(g.toFixed(1), 112, 118);
+    c.fillStyle = "#888"; c.font = "20px sans-serif"; c.fillText("g", 205, 118);
+    c.fillStyle = "#0ff"; c.font = "19px sans-serif"; c.fillText(flow.toFixed(1) + " g/s", 75, 168);
+    c.fillStyle = "#ffa500"; c.fillText(Math.floor(t % 40 / 60) + ":" + String(Math.floor(t % 40)).padStart(2, "0"), 166, 168);
+    const img = c.getImageData(0, 0, W, H);
+    const packet = first ? encodeRect(img, 0, 0, W, H) : encodeRect(img, 24, 70, 192, 110);
+    first = false;
+    for (let i = 0; i < packet.length; i += 997) feed(packet.subarray(i, Math.min(packet.length, i + 997)));   // in pieces, as the serial line does
+  }, 100);
+}
+function stopDemo() { clearInterval(demoTimer); demoTimer = null; $("demo").textContent = "Demo"; setStatus("not connected", ""); }
+$("demo").addEventListener("click", () => { if (demoTimer) stopDemo(); else { if (port) closePort(true); startDemo(); } });
+
+// ---------------------------------------------------------------- self test: open the page with #test
+function selfTest() {
+  const fails = []; const lines = [];
+  const origLog = logLine; window.logLine = (l) => lines.push(l);
+  const img = fctx.createImageData(W, H);
+  for (let i = 0; i < W * H; i++) { img.data[i * 4] = (i % W) * 255 / W; img.data[i * 4 + 1] = Math.floor(i / W) * 255 / H; img.data[i * 4 + 2] = 128; img.data[i * 4 + 3] = 255; }
+  const tmp = document.createElement("canvas"); tmp.width = W; tmp.height = H; const tctx = tmp.getContext("2d"); tctx.putImageData(img, 0, 0);
+  const src = tctx.getImageData(0, 0, W, H);
+  const packet = encodeRect(src, 10, 20, 30, 12);
+  const stream = new Uint8Array([...new TextEncoder().encode("hello\npart"), ...packet, ...new TextEncoder().encode("ial line\n"), 0, 0x4d, 9, ...packet.subarray(0, 20)]);
+  for (let i = 0; i < stream.length; i += 7) feed(stream.subarray(i, Math.min(stream.length, i + 7)));
+  if (stats.packets !== 1) fails.push("packets " + stats.packets);
+  const px = fctx.getImageData(10 + 5, 20 + 3, 1, 1).data;
+  const exp = src.data.slice(((20 + 3) * W + 15) * 4, ((20 + 3) * W + 15) * 4 + 3);
+  if (Math.abs(px[0] - exp[0]) > 8 || Math.abs(px[1] - exp[1]) > 4 || Math.abs(px[2] - exp[2]) > 8) fails.push("pixel " + [...px] + " vs " + [...exp]);
+  const bad = new Uint8Array(packet); bad[20] ^= 0xff;                // a damaged packet must be refused
+  const before = stats.packets; feed(bad); feed(new Uint8Array([10]));
+  if (stats.packets !== before) fails.push("a damaged packet was accepted");
+  if (lines.join("|").indexOf("hello") < 0 || lines.join("|").indexOf("partial line") < 0) fails.push("text lines: " + lines.join("|"));
+  window.logLine = origLog;
+  $("selftest").textContent = fails.length ? "FAIL " + fails.join(" ; ") : "ALL OK";
+  document.title = $("selftest").textContent;
+}
+
+applyLook();
+requestAnimationFrame(paint);
+if (location.hash === "#test") selfTest();
+if (location.hash === "#demo") startDemo();
+</script>
+</body>
+</html>

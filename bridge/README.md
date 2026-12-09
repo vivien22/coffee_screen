@@ -1,0 +1,290 @@
+# esp32_bridge
+
+The ESP32-S3 between the coffee machine (its Arduino Nano R4, `coffee_screen`) and the rest: the Timemore Dot scale and the Wi-Fi
+(see "Bridge to the coffee machine" below). It was `esp32_timemore_dot`, the scale library and its demo, which it still holds.
+
+A Bluetooth LE client for the **Timemore Dot** (TES017) coffee scale, for the ESP32 (Arduino framework, PlatformIO / VS Code).
+
+- **A demo program** (`src/main.cpp`) that connects to the scale and prints the weight, the flow rate, the timer and the battery on
+  the serial line, as soon as the board is plugged into the PC. It also takes one-letter commands (tare, timer, power off).
+- **A library** (`lib/TimemoreDot`) that does the work, to be used in another project.
+
+> Status: the code builds and the protocol layer is tested on the PC. The protocol comes from published sources (below) that were
+> run against real scales. This project has **not been run against a real Dot yet**: if something does not connect, see
+> [Troubleshooting](#troubleshooting) and tell me what the log says.
+
+## Quick start
+
+1. Install [VS Code](https://code.visualstudio.com/) and its **PlatformIO IDE** extension, and open this folder.
+2. Plug the ESP32-S3 board into the PC with its USB port (the first upload may need the BOOT button held while plugging).
+3. Build and upload: `pio run -e esp32s3 -t upload` (or the PlatformIO buttons of the status bar).
+4. Open the serial monitor: `pio device monitor`. Switch the scale on; it is found, connected and you see:
+
+```
+[TimemoreDot] State: scanning
+[TimemoreDot] Scale found: aa:bb:cc:dd:ee:ff
+[TimemoreDot] State: connecting
+[TimemoreDot] State: connected
+[   3.412 s]      0.0 g | flow    0.0 g/s | timer    0 s | battery 87 %
+[   4.020 s]     12.3 g | flow    4.1 g/s | timer    0 s | battery 87 %
+```
+
+One line is printed for each change of the weight, and one every second otherwise. For lines to paste in a spreadsheet, build with
+`-DCSV_OUTPUT=1` (`milliseconds,grams,grams_per_second,timer_seconds,battery_percent`).
+
+Commands typed in the monitor: `t` tare, `s` start the timer, `x` stop it, `r` reset it, `b` ask for the battery, `o` power off
+the scale, `f` forget the pairing keys, `v` list the Bluetooth devices that are seen (to find what the scale advertises), `h` help.
+
+While the scale is not connected (switched off, out of range, connected to a phone), a line is printed every 5 seconds:
+`waiting for the scale (scanning, N advertisements seen)`. That is the normal state without the scale.
+
+The board is the **ESP32-S3 NANO N16R8**: an ESP32-S3R8 (8 MB of octal PSRAM) with 16 MB of external flash, a Type-C port, BOOT and
+RST buttons, 3.3 V pins (never connect a 5 V signal to them). Its Type-C port goes **straight to the USB pins of the chip**: there is no
+USB-to-serial chip on the board (the footprint for one, a SOP-8 between the buttons and the flash, is empty). So the serial line is the
+USB-Serial-JTAG of the chip (a CDC device: no driver, no baud rate to set), which is what the build flags `ARDUINO_USB_MODE=1` and
+`ARDUINO_USB_CDC_ON_BOOT=1` select. If an upload does not start: hold BOOT, press and release RST, release BOOT, upload again.
+
+The reset that esptool does after an upload leaves this board in its bootloader ("waiting for download"): the program would only start
+after a press on RST. `tools/upload_reset.py` (a PlatformIO post-upload script) resets the chip itself, with DTR and RTS set low
+before the port is opened, so the program starts right after the upload. The same reset can be done by hand in Python with pyserial. For
+another board, change the `[env:esp32s3]` section of `platformio.ini` (with a USB-to-serial chip, use `ARDUINO_USB_MODE=0` and
+`ARDUINO_USB_CDC_ON_BOOT=0`).
+
+## Live viewer on the PC
+
+`tools/dot_viewer.html` is a single page (no install, no network) that draws what the scale reports **in real time**: the weight and
+the flow rate on a scrolling chart, and the weight, flow, scale timer, battery, peak and sample rate as numbers.
+
+1. Flash the demo program and **close the PlatformIO serial monitor** (only one program can hold the port).
+2. Open `tools/dot_viewer.html` in **Chrome or Edge** (it reads the serial port with the Web Serial API) and press **Connect**.
+3. Choose the port of the board. The page reads the lines of the demo program (the text format, or the CSV one with
+   `-DCSV_OUTPUT=1`) and shows the serial log of the library (`scanning`, `connecting`, `connected`...) in the status.
+
+You can choose the time window (10 s to 10 min, or all), pause and resume the chart, hover it for the exact values, send the tare and
+the timer commands with the buttons, and **download everything as a CSV**. The **Demo** button plays a simulated pour-over, to try the
+page without a board. The board may restart when the page opens the port (the library then connects again by itself).
+
+## Round screen on the PC (mirror, without a display)
+
+`pio run -e esp32s3_hmi -t upload` builds the demo with a **virtual 240 x 240 round screen**, the size of a GC9A01A. `src/ScaleScreen.*`
+draws on it with Adafruit GFX: the weight in large digits, the flow rate, the timer, the connection state, and the battery as a ring
+gauge. The library `lib/MirrorDisplay` is that virtual display: it keeps the picture in PSRAM and sends only the rectangle that changed
+(RGB565 pixels, CRC-16 checked) in the same USB serial line as the text, as packets that start with the bytes `00 'M' 'I' 'R'`.
+
+Open `tools/hmi_view.html` in **Chrome or Edge**, close the serial monitor, press **Connect**: the screen appears in a round bezel
+(1x to 3x, save as PNG, tare button, full redraw), and the text lines of the program go to a log pane. **Demo** shows a made-up screen
+without a board. The command `R` asks the board for the whole screen again.
+
+`ScaleScreen` only needs an `Adafruit_GFX`: with the real GC9A01A, give it that display instead of `MirrorDisplay` and the same code runs.
+Not tested yet on the real board with a switched-on scale (see the status of the Dot test above).
+
+## Using the library in another project
+
+In the `platformio.ini` of the other project:
+
+```ini
+[env:myboard]
+platform = espressif32@6.9.0
+framework = arduino
+lib_deps =
+    https://github.com/vivien22/esp32_bridge.git
+    h2zero/NimBLE-Arduino@1.4.3
+```
+
+(or copy the folder `lib/TimemoreDot` into the `lib` folder of the other project). Then:
+
+```cpp
+#include <TimemoreDot.h>
+
+TimemoreDot dot;
+
+void setup() {
+  Serial.begin(115200);
+  dot.setLog(&Serial);        // optional: what the library does
+  dot.begin();                // starts the search; dot.begin("aa:bb:cc:dd:ee:ff") uses that scale only
+}
+
+void loop() {
+  dot.update();               // runs the connection: call it on every pass
+
+  TimemoreDot::Reading r;
+  if (dot.takeReading(r)) {   // true once for each new sample
+    Serial.printf("%.1f g, %.1f g/s, timer %u s\n", r.grams, r.gramsPerSecond, r.timerSeconds);
+  }
+  // dot.isConnected(), dot.batteryPercent(), dot.tare(), dot.startTimer() ...
+}
+```
+
+### API
+
+| | |
+|---|---|
+| `begin(address = nullptr)` | starts the Bluetooth stack and the search; with an address only that scale is used |
+| `end()` | disconnects and stops |
+| `update()` | runs the connection (scan, connect, reconnect); blocks for a few seconds while it connects |
+| `isConnected()`, `state()`, `stateName(s)` | `STATE_IDLE`, `STATE_SCANNING`, `STATE_CONNECTING`, `STATE_CONNECTED`, `STATE_RETRY_WAIT` |
+| `takeReading(r)` | true once for each new sample; fills `r` |
+| `reading()` | a copy of the latest sample (`sequence == 0`: none yet) |
+| `Reading` | `grams`, `gramsPerSecond`, `timerSeconds`, `flags`, `timestampMs`, `sequence` |
+| `batteryPercent()` | percent, `-1` while unknown |
+| `tare()`, `startTimer()`, `stopTimer()`, `resetTimer()`, `requestBattery()`, `powerOff()` | commands; false if not connected |
+| `onReading(callback, context)` | called for each sample, in the Bluetooth task: keep it short |
+| `setLog(&Serial)` | where the messages of the library go |
+| `forgetBonds()` | erases the pairing keys kept by the ESP32 |
+
+The readings are copied under a lock, so `loop()` can read them while the Bluetooth task receives. The library reconnects by
+itself when the link is lost (the scale switched off, out of range...): the scan starts again after one second.
+
+## How it works
+
+The Dot is a Bluetooth LE peripheral with the GATT service `FFF0`: notifications on `FFF1` (the readings) and writes on `FFF2`
+(the commands). Everything is in frames, big-endian:
+
+```
+A5 5A | class | type | payload length (2) | payload | CRC (2)
+```
+
+The CRC is CRC-16/MODBUS (initial value `0xFFFF`, reflected polynomial `0xA001`). The commands carry it; the notifications of the
+scale do not (`00 00`), so the parser trusts the magic bytes and the length only.
+
+| Command (class `03`, to `FFF2`) | Frame |
+|---|---|
+| tare | `A5 5A 03 0D 00 00 64 D1` |
+| timer start / stop / reset | `A5 5A 03 02 00 01 01\|02\|03 CRC` |
+| unit: gram | `A5 5A 03 06 00 01 00 E8 A7` |
+| mode: standard weighing | `A5 5A 03 08 00 02 01 00 EB 31` |
+| battery query (class `02`) | `A5 5A 02 05 00 00 5A 51` |
+| power off | type `0B` |
+
+| Report (class `01`, or `02` for the answer to a query, from `FFF1`) | Payload |
+|---|---|
+| `01` weight | int32 weight in tenths of g, int16 flow in tenths of g/s, uint16 timer in seconds, one overload byte |
+| `05` battery | bar count, percentage |
+| `06` unit | 0 gram, 1 ounce (sent when it changes) |
+
+What the library does on connect: it finds the scale (its name is `TIMEMORE_Dot...`, or contains `TES017`; or a name with `dot` and
+the service `FFF0`), connects (three attempts: the scale can keep its end of an old link open), **secures the link** (the Dot only
+streams on an encrypted link: bonding, no PIN), subscribes to `FFF1`, then sends "gram", "standard mode" and one battery query.
+It never tares by itself.
+
+The overload byte (byte 8 of the weight report, `Reading::flags`) is 1 when the positive or negative limit of the scale is
+exceeded (official protocol); it is passed on as it is.
+
+If the scale reports that its unit is no longer the gram, the library drops the samples and writes "gram" again (every second until
+the scale confirms). This has not been tried on a real Dot yet. The "standard mode" command (type `08`) is not in the official
+protocol: it comes from the third-party drivers.
+
+### Other Timemore scales
+
+The Beanconqueror app (GPL-3.0, `src/classes/devices/`) has three Timemore drivers. Two of them are this protocol; the third is another one:
+
+| Scale | Service / characteristics | Protocol |
+|---|---|---|
+| Dot (TES017), Basic 3 (TES016) | `FFF0`: `FFF1` notifications, `FFF2` commands (write without response) | the frames above: the two drivers are the same code, they only differ by the name they look for |
+| "Timemore Scale" (older, name contains `timemore scale`) | `181D`, notifications on `2A9D`, commands on `553F4E49-BF21-4468-9C6C-0E4FB5B17697` (write with response) | no frames: tare = `00`, timer start / stop / reset = `08` / `09` / `0A`; the notification holds **two weights**, int16 little-endian in tenths of g at bytes 1 to 2 and at bytes 5 to 6 |
+
+What Beanconqueror does at connect (Dot): on Android it asks for an **MTU of 247** (a failure is ignored), subscribes to `FFF1`, waits 500 ms,
+sends "gram", waits 200 ms, sends "standard mode". That is what this library does too (the same pauses), except for the MTU request: a
+frame is 15 bytes, so the default MTU is enough, but a notification may carry several frames and Beanconqueror's parser expects that (so does
+`FrameParser`). `NimBLEDevice::setMTU(247)` before connecting would do the same here; it is not done, to keep what is sent to the scale as it
+was tested. Beanconqueror reads only the weight (and the battery from byte 2 of a `05` report); it ignores the flow, the timer and the
+flags byte (no more information there about its meaning), and it never asks for the battery, never powers the scale off and does no explicit
+bonding (nothing in its code: on Android the pairing may happen by itself when the scale asks for an encrypted link, which an ESP32 client has to do on purpose, as here).
+
+## Troubleshooting
+
+- **Nothing is found**: the scale must be on and not connected to a phone (a Dot talks to one device at a time). Close the app on
+  the phone. If it advertises without a name, give its address to `begin("aa:bb:cc:dd:ee:ff")`.
+- **"Securing the link failed"**: the ESP32 may keep pairing keys that the scale no longer knows (after a factory reset of the
+  scale). Send `f` in the monitor (or call `forgetBonds()`), then switch the scale off and on.
+- **It connects but no weight comes**: the link is probably not encrypted. Look at the log; tell me what it says.
+- **No serial output**: the serial line is the native USB of the chip. Open the monitor (or the viewer) after the board has restarted;
+  in the monitor, DTR and RTS are not toggled (`monitor_dtr = 0`, `monitor_rts = 0`), which would reset the chip.
+- **The Basic 3 Link** (TES016) uses the same protocol: the Beanconqueror app drives it with exactly the same code as the Dot (same service,
+  same frames, same CRC), which confirms the reports of others. It advertises `Basic3 Link`. Not tested here: give its address to `begin()`
+  to try (`isBasic3Name()` recognises its name, the library does not connect to it by itself).
+
+## Tests
+
+`./test/run.sh` builds and runs the tests of the protocol and of the mirror packets (CRC, rectangles, differences) on the PC (any `g++`): the command frames are compared with the published
+ones byte for byte (which checks the CRC), the notifications are decoded, and the byte stream is cut, glued and filled with garbage.
+GitHub Actions runs them, and builds the firmware, on every push.
+
+## Layout
+
+```
+lib/TimemoreDot/src/TimemoreDotProtocol.*   frames, CRC, parser, decoding (no Arduino: tested on the PC)
+lib/TimemoreDot/src/TimemoreDot.*           the Bluetooth client (NimBLE-Arduino): scan, connect, secure, subscribe, reconnect
+lib/MirrorDisplay/src/                      the virtual screen (Adafruit GFX) sent over the serial line (env esp32s3_hmi)
+src/main.cpp                                the demo: serial output and commands
+src/ScaleScreen.*                           the round 240 x 240 screen of the scale
+tools/hmi_view.html                         the viewer of that screen for the PC (Web Serial, one page)
+tools/dot_viewer.html                       the live viewer for the PC (Web Serial, one page)
+library.json                                makes the repository usable as a PlatformIO library (lib_deps = the git URL)
+test/                                       the host test
+```
+
+## Sources and licence
+
+The protocol is the one of Timemore's published *Black Mirror SCALE BLE Protocol* (v1.0.3,
+[open-scale-protocol](https://github.com/TIMEMORE-COFFEE/open-scale-protocol/)), as used for the Dot by the
+[Decaid plugin](https://github.com/Sofronio/decaid-timemore-dot), by the Dot and Basic 3 drivers of
+[Beanconqueror](https://github.com/graphefruit/Beanconqueror) (read to compare, nothing copied: it is GPL-3.0) and by the Dot driver of
+[esp-arduino-ble-scales](https://github.com/gaggimate/esp-arduino-ble-scales) as used by
+[GaggiMate](https://github.com/gaggimate/gaggimate). The Bluetooth client follows the structure of that driver (MIT licence,
+Copyright (c) 2023 kstam); the library here is written for the Dot only, without the plugin registry of that project.
+
+MIT licence, see [LICENSE](LICENSE).
+
+## Bridge to the coffee machine
+
+`pio run -e esp32s3_bridge` builds a second program: the board is the USB host of the Arduino Nano R4 of the coffee machine.
+
+- **Scale:** it connects to the Timemore Dot and sends each weight to the R4 (`w 36.4`), so an extraction can stop on the weight.
+  When the R4 prints the line `TARE` (its start button, or a short push of its encoder), the scale is tared.
+- **Journal page:** http://coffee-screen.local is the journal page of coffee_screen (the curves, every extraction, the settings, the
+  weight and the Tare button), from a PC or a phone on the same Wi-Fi, no cable. `web/journal_viewer.html` is a copy of
+  `tools/journal_viewer.html` of coffee_screen (copy it again after a change there); `web/bridge_shim.js` links it to the bridge;
+  `tools/embed_page.py` puts both, compressed, into the firmware at the build.
+- **Bridge page:** http://coffee-screen.local/status shows the R4, the scale, the Wi-Fi, the R4 update and the journal as text.
+- **For the phone app** (coffee_screen `tools/android`, used when the R4 is not plugged into the phone):
+  - `GET /command?c=<cmd>`: a console command of the app (`j`, `s`, `s @N`, `s [@N ]name value`, and `p`: the performance line of the R4, `PERF loop max ... ms | screen max ... ms | ...`; it starts the maxima again), answered with the text of the R4
+    (200; 206 if cut; 400 for any other command; 503 without the R4; 504 without an answer);
+  - `GET /state`: JSON `{"r4":true,"scale":"connected","grams":36.4,"battery":80,"weightsSent":..,"weightsFailed":..,"rssi":-84}`,
+    `grams` null without a weight, `battery` -1 without the scale;
+  - `POST /tare`; `GET /journal` (the same as `/command?c=j`).
+- **Event log:** `GET /log` (text, also linked from `/status`): the last 90 events, oldest first, each with its boot number and uptime:
+  Wi-Fi association, IP, disconnections (with the reason, repeats counted), weak signal (< -82 dBm), scale Bluetooth messages (state
+  changes, failed connections), USB state of the R4, failed weights, R4 update steps, low memory, and at each boot the reset reason
+  (power on, CRASH, watchdog, BROWNOUT...). Kept in RTC memory: it survives a crash or software restart, not a power loss.
+  `lib/EventLog` is pure C++ (`test/test_eventlog.cpp`).
+- **R4 update over the Wi-Fi:** send the `firmware.bin` of coffee_screen (`.pio/build/nano_r4/firmware.bin`), from the page (user
+  `admin`, the OTA password) or with
+  `curl -u admin:<OTA password> -F firmware=@.pio/build/nano_r4/firmware.bin http://coffee-screen.local/update`.
+  The bridge checks it is a Nano R4 sketch, restarts the R4 into its bootloader (1200 baud, DTR low) and writes it by DFU
+  (`lib/UsbCdcHost/src/DfuProtocol.*`, the same as `dfu-util -a 0 -D ... -Q`): about 8 s; `/state` follows it (`update`,
+  `updatePercent`, `usb`). The settings and the journal of the R4 (data flash) are kept. If it fails, the R4 waits in its
+  bootloader: send it again.
+  The answer (202) starts with `STARTED:` when the R4 is there, `PENDING:` when it is absent (the machine is off): the image is
+  then kept in the PSRAM, with a copy in the flash (LittleFS, the `spiffs` partition: a restart of the bridge keeps it, with its
+  tries), and written 3 s after the R4 comes back. It stays pending until it is written: a write cut (machine
+  switched off during it) is tried again at the next start, 3 writes at most, then it is dropped. A new upload replaces the pending
+  image; `POST /update/cancel` (same user) drops it (also a button on `/status`). After a restart of the bridge, `pendingMinutes`
+  counts from that restart.
+- **Versions** (on `/status`, in `/state`, and the bridge's at each boot in `/log`): `bridgeVersion`, from git at the build
+  (`tools/version.py` writes `src/bridge/version.h`, not committed: `<hash>[+dirty] <date of the commit>`); `r4Version`, the answer
+  of the R4 to the console command `v` (line `VERSION <version>`), asked 2 s after it connects, `unknown` for a firmware that does
+  not answer it, the last one seen while the R4 is off; `pending`, the version of the pending image (the text
+  `COFFEE_VERSION=<version>` ended by a zero in the firmware, `unknown` without it) or null, with `pendingMinutes` and
+  `pendingTries`. A version is letters, digits and ` .:+_-` only.
+
+1. Copy `src/bridge/wifi_secrets.example.h` to `src/bridge/wifi_secrets.h` and fill it in. A second network is optional (`WIFI_SSID_2`,
+   and `WIFI_PASSWORD_2` if its password differs): with no order of preference, the bridge scans at start-up and after 10 s
+   without a connection, and joins the known access point it hears best. While connected, every 5 min and only when the signal is
+   bad (below -75 dBm), it scans again and moves to a known access point heard at least 10 dB better (never during an update of
+   the R4 or of the bridge); a good signal is never left.
+2. First upload by USB: `pio run -e esp32s3_bridge -t upload`.
+3. Wiring: the USB cable to the R4 with its VBUS wire cut, both boards fed by the same 5 V supply (common ground). Disconnect the 5 V of
+   the supply from the ESP32 board before plugging it into a PC.
+4. Later updates go over the Wi-Fi: `pio run -e esp32s3_bridge_ota -t upload` (if the name is not found, add
+   `--upload-port <IP>`; with a weak signal, retry).
