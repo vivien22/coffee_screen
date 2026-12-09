@@ -152,6 +152,30 @@ int main() {
   sketch[5] = 0x01; sketch[6] = 0x00;                               // 0x0199: in the bootloader
   CHECK(checkR4Image(sketch.data(), sketch.size()) != nullptr);
 
+  // The version of an image: "COFFEE_VERSION=" then the text, ended by a zero
+  char version[VERSION_SIZE];
+  std::vector<uint8_t> tagged(4096, 0xFF);
+  const char tag[] = "COFFEE_VERSION=2fa2b4e+dirty 2026-12-09";
+  memcpy(tagged.data() + 3000, tag, sizeof(tag));                   // with its zero
+  CHECK(findImageVersion(tagged.data(), tagged.size(), version, sizeof(version)));
+  CHECK(strcmp(version, "2fa2b4e+dirty 2026-12-09") == 0);
+  CHECK(!findImageVersion(tagged.data(), 3000 + sizeof(tag) - 1, version, sizeof(version)));   // cut before its zero
+  CHECK(!findImageVersion(sketch.data(), sketch.size(), version, sizeof(version)));          // no version (an older firmware)
+  CHECK(!findImageVersion(tagged.data(), tagged.size(), version, 8));                         // does not fit
+  tagged[3000 + 20] = '"';                                          // a quote: refused (it goes into the JSON)
+  CHECK(!findImageVersion(tagged.data(), tagged.size(), version, sizeof(version)));
+  std::vector<uint8_t> empty(64, 0);
+  memcpy(empty.data() + 10, "COFFEE_VERSION=", 15);                 // an empty version, then a good one further on
+  memcpy(empty.data() + 30, "COFFEE_VERSION=abc", 18);
+  CHECK(findImageVersion(empty.data(), empty.size(), version, sizeof(version)) && strcmp(version, "abc") == 0);
+
+  // The answer of the R4 to v
+  CHECK(parseVersionLine("VERSION 2fa2b4e", 15, version, sizeof(version)) && strcmp(version, "2fa2b4e") == 0);
+  CHECK(!parseVersionLine("VERSION ", 8, version, sizeof(version)));
+  CHECK(!parseVersionLine("VERSIONS x", 10, version, sizeof(version)));
+  CHECK(!parseVersionLine("TARE", 4, version, sizeof(version)));
+  CHECK(!parseVersionLine("VERSION a{b", 11, version, sizeof(version)));
+
   printf(failures ? "DFU: %d FAILURE(S)\n" : "DFU: all tests passed\n", failures);
   return failures ? 1 : 0;
 }

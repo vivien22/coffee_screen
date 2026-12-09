@@ -1,6 +1,7 @@
 // DfuProtocol.cpp: see DfuProtocol.h
 
 #include "DfuProtocol.h"
+#include <string.h>
 
 namespace {
 constexpr uint8_t TYPE_INTERFACE = 4;
@@ -190,4 +191,53 @@ const char *checkR4Image(const uint8_t *image, size_t size) {
     return "not a Nano R4 sketch (its start is not in the image placed at 0x4000)";
   }
   return nullptr;
+}
+
+static bool isVersionChar(char c) {
+  return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == ' ' || c == '.' || c == ':' || c == '+' ||
+         c == '_' || c == '-';
+}
+
+// Copies text[0..length) if it is a version that fits: false otherwise (nothing usable written)
+static bool copyVersion(const char *text, size_t length, char *version, size_t versionSize) {
+  if (length == 0 || length >= versionSize || length >= VERSION_SIZE) {
+    return false;
+  }
+  for (size_t i = 0; i < length; i++) {
+    if (!isVersionChar(text[i])) {
+      return false;
+    }
+  }
+  memcpy(version, text, length);
+  version[length] = '\0';
+  return true;
+}
+
+bool findImageVersion(const uint8_t *image, size_t size, char *version, size_t versionSize) {
+  static const char TAG[] = "COFFEE_VERSION=";
+  const size_t tagLength = sizeof(TAG) - 1;
+  for (size_t at = 0; at + tagLength < size; at++) {
+    if (image[at] != (uint8_t)TAG[0] || memcmp(image + at, TAG, tagLength) != 0) {
+      continue;
+    }
+    const char *text = reinterpret_cast<const char *>(image + at + tagLength);
+    const size_t room = size - at - tagLength;
+    size_t length = 0;
+    while (length < room && length < VERSION_SIZE && text[length] != '\0') {
+      length++;
+    }
+    if (length < room && text[length] == '\0' && copyVersion(text, length, version, versionSize)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+bool parseVersionLine(const char *line, size_t length, char *version, size_t versionSize) {
+  static const char HEAD[] = "VERSION ";
+  const size_t headLength = sizeof(HEAD) - 1;
+  if (length <= headLength || memcmp(line, HEAD, headLength) != 0) {
+    return false;
+  }
+  return copyVersion(line + headLength, length - headLength, version, versionSize);
 }

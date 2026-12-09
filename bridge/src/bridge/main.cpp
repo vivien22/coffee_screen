@@ -7,7 +7,11 @@
 //   /command?c=... (the console commands j, s and p, answered with the text of the R4), /state (JSON), POST /tare.
 // - The R4 asks for a tare with the console line TARE (at its start button, or a short push of its encoder): the scale is tared.
 // - R4 update over the Wi-Fi: POST /update with the firmware.bin of coffee_screen (user admin, the OTA password). The bridge restarts
-//   the R4 into its bootloader and writes it by DFU, as the Arduino tools do; /state tells how far it is.
+//   the R4 into its bootloader and writes it by DFU, as the Arduino tools do; /state tells how far it is. An image sent while the
+//   R4 is absent (the machine is off) is kept PENDING in the PSRAM and written when the R4 comes back; it stays pending until it is
+//   written (a write cut by the machine switched off is tried again at its next start, 3 tries at most). POST /update/cancel drops it.
+// - Versions: the bridge's own (git, tools/version.py), the R4's (its answer to v, asked at each connection) and the pending image's
+//   (the text COFFEE_VERSION= in it), on /status and /state.
 
 #include <Arduino.h>
 #include <ArduinoOTA.h>
@@ -20,7 +24,8 @@
 
 #include <EventLog.h>
 
-#include "page.h"   // the journal page, generated at the build (tools/embed_page.py)
+#include "page.h"      // the journal page, generated at the build (tools/embed_page.py)
+#include "version.h"   // BRIDGE_VERSION, generated at the build (tools/version.py)
 
 #if __has_include("wifi_secrets.h")
 #include "wifi_secrets.h"
@@ -132,15 +137,33 @@ static volatile uint32_t weightsSent = 0;
 static volatile uint32_t weightsFailed = 0;
 static volatile bool tareAsked = false;   // the R4 printed TARE (or POST /tare): the scale task tares the scale
 
-// The R4 update: the image received, and where the update is
+// The R4 update. An upload lands in `received`; once checked it becomes `image` (the two are swapped), the pending image: a refused
+// upload never spoils the one that waits for the R4.
 static const size_t IMAGE_SIZE = 256 * 1024;
-static uint8_t *image = nullptr;
-static size_t imageLength = 0;
+static uint8_t *received = nullptr;
+static size_t receivedLength = 0;
 static bool imageTooBig = false;
 static bool imageComplete = false;   // the upload of the image ended (UPLOAD_FILE_END): only such an image is written
+static uint8_t *image = nullptr;
+static size_t imageLength = 0;
 static volatile bool updating = false;
 static char updateText[160] = "none since the start";
 static volatile int updatePercent = -1;   // the writing, -1 outside it
+
+// The pending image: kept until it is written (a power loss of the bridge loses it: send it again)
+static const int MAX_TRIES = 3;           // writes started for one image; then it is dropped (the R4 needs a look)
+static const uint32_t SETTLE_MS = 3000;   // after the R4 appears, before it is restarted into its bootloader
+static bool pending = false;
+static bool startAsked = false;           // try now: set at the upload and when the R4 appears (never in a loop on a failure)
+static uint32_t startAtMs = 0;
+static int tries = 0;
+static uint32_t pendingSinceMs = 0;
+static char pendingVersion[VERSION_SIZE] = "";
+
+// The version the R4 runs: its answer to v, asked once it is connected. Kept when it goes (the last one seen).
+static char r4Version[VERSION_SIZE] = "unknown";
+static bool versionAsked = true;          // nothing to ask before the R4 is there
+static uint32_t askVersionAtMs = 0;
 
 // ---------------------------------------------------------------- R4
 
@@ -151,18 +174,23 @@ static void onR4Data(const uint8_t *data, size_t length) {
     answerLength = answerLength + length;
   }
 
-  static char line[8];
+  static char line[8 + VERSION_SIZE];
   static size_t lineLength = 0;
   for (size_t i = 0; i < length; i++) {
     const char c = (char)data[i];
     if (c == '\n' || c == '\r') {
       if (lineLength == 4 && memcmp(line, "TARE", 4) == 0) {
         tareAsked = true;
+      } else if (lineLength < sizeof(line)) {
+        char version[VERSION_SIZE];
+        if (parseVersionLine(line, lineLength, version, sizeof(version))) {
+          strcpy(r4Version, version);
+        }
       }
       lineLength = 0;
     } else if (lineLength < sizeof(line)) {
       line[lineLength++] = c;
-    }   // a longer line is not TARE: it stays full until its end
+    }   // a longer line is neither TARE nor VERSION: it stays full until its end
   }
 }
 
@@ -256,34 +284,72 @@ static bool waitFor(bool (*condition)(), uint32_t ms) {
   return true;
 }
 
+// One try at the pending image. It stays pending unless written; after MAX_TRIES writes started it is dropped.
 static void updateTask(void *) {
+  bool written = false;
+  bool writeStarted = false;
   if (!r4.isInBootloader()) {
     setUpdate("restarting the R4 into its bootloader");
     if (!r4.rebootToBootloader()) {
-      setUpdate("failed: the R4 is not connected");
+      setUpdate("not started: the R4 is gone (still pending, tried when it comes back)");
     } else if (!waitFor([] { return r4.isInBootloader(); }, 10000)) {
-      setUpdate("failed: the bootloader of the R4 did not come (its old firmware runs on)");
+      setUpdate("not started: the bootloader of the R4 did not come, its old firmware runs on (still pending, tried when it comes "
+                "back, or send the update again)");
     }
   }
   if (r4.isInBootloader()) {
-    setUpdate("writing");
+    tries++;
+    writeStarted = true;
+    char text[160];
+    snprintf(text, sizeof(text), "writing %s (try %d of %d)", pendingVersion, tries, MAX_TRIES);
+    setUpdate(text);
     updatePercent = 0;
     R4Dfu dfu;
     const char *error = dfuDownload(dfu, r4.dfuInterface(), image, imageLength, onUpdateProgress, nullptr);
     updatePercent = -1;
     if (error) {
-      char text[160];
-      snprintf(text, sizeof(text), "failed: %s (the R4 waits in its bootloader: send the update again)", error);
+      snprintf(text, sizeof(text), "failed: %s (the R4 waits in its bootloader; %s)", error,
+               tries < MAX_TRIES ? "tried again when it comes back, or send the update again" : "send the update again");
       setUpdate(text);
     } else {
+      written = true;
       setUpdate("written, the R4 restarts");
       dfuDetach(dfu, r4.dfuInterface());
       setUpdate(waitFor([] { return r4.isConnected(); }, 15000) ? "done: the R4 runs its new firmware"
                                                                  : "written, but the R4 did not come back: press its reset button");
     }
   }
+  if (written) {
+    pending = false;
+  } else if (writeStarted && tries >= MAX_TRIES) {
+    pending = false;
+    logEvent("R4 update: %s dropped after %d tries", pendingVersion, tries);
+  }
   updating = false;
   vTaskDelete(nullptr);
+}
+
+// Called from the loop: starts a try at the pending image when one is asked and the R4 has settled
+static void startPendingUpdate() {
+  if (!pending || !startAsked || updating || (int32_t)(millis() - startAtMs) < 0) {
+    return;
+  }
+  if (!r4.isConnected() && !r4.isInBootloader()) {
+    return;   // gone again before its settle time: asked again when it comes back
+  }
+  startAsked = false;
+  updating = true;
+  setUpdate("starting");
+  xTaskCreate(updateTask, "r4update", 6144, nullptr, 2, nullptr);
+}
+
+// Called from the loop: the R4 is asked its version once it has settled after it connected (a firmware without v answers nothing)
+static void askVersion() {
+  if (versionAsked || updating || (int32_t)(millis() - askVersionAtMs) < 0 || !r4.isConnected()) {
+    return;
+  }
+  versionAsked = true;
+  writeToR4("v\n");
 }
 
 // ---------------------------------------------------------------- Web
@@ -431,7 +497,12 @@ static void handleStatus() {
   String page = F("<!DOCTYPE html><meta name=viewport content='width=device-width'><title>Coffee bridge</title>"
                   "<h2>Coffee bridge</h2><p><a href=/>The journal and its curves</a></p><p>Nano R4: <b>");
   page += r4.isConnected() ? F("connected") : r4.isInBootloader() ? F("in its bootloader") : F("absent");
-  page += F("</b><br>Scale: ");
+  page += F("</b>, version ");
+  page += r4Version;
+  if (!r4.isConnected()) {
+    page += F(" (last seen)");
+  }
+  page += F("<br>Scale: ");
   page += scale;
   page += F("<br>Weights sent to the R4: ");
   page += (unsigned long)weightsSent;
@@ -448,10 +519,21 @@ static void handleStatus() {
     page += updatePercent;
     page += '%';
   }
+  if (pending) {
+    page += F("<br><b>Pending: ");
+    page += pendingVersion;
+    page += F("</b>, received ");
+    page += (unsigned long)((millis() - pendingSinceMs) / 60000);
+    page += F(" min ago, ");
+    page += tries;
+    page += F(" of ");
+    page += MAX_TRIES;
+    page += F(" tries used</p><form method=post action=/update/cancel><button>Cancel the pending update</button></form><p>");
+  }
   page += F("</p><form method=post action=/update enctype=multipart/form-data><input type=file name=firmware accept=.bin> "
             "<button>Update the R4</button></form><p>Wi-Fi ");
   page += WiFi.RSSI();
-  page += F(" dBm<br>Built " __DATE__ " " __TIME__ "<br>Free memory ");
+  page += F(" dBm<br>Bridge version " BRIDGE_VERSION ", built " __DATE__ " " __TIME__ "<br>Free memory ");
   page += ESP.getFreeHeap();
   page += F(" B</p>");
   web.send(200, "text/html", page);
@@ -462,26 +544,36 @@ static const char *UPDATE_USER = "admin";
 // The body of POST /update, piece by piece (a multipart form: the file field)
 static void handleUpdateUpload() {
   HTTPUpload &upload = web.upload();
-  if (updating || image == nullptr || !web.authenticate(UPDATE_USER, OTA_PASSWORD)) {
+  if (received == nullptr || !web.authenticate(UPDATE_USER, OTA_PASSWORD)) {
     return;
   }
   if (upload.status == UPLOAD_FILE_START) {
-    imageLength = 0;
+    receivedLength = 0;
     imageTooBig = false;
     imageComplete = false;
   } else if (upload.status == UPLOAD_FILE_END) {
     imageComplete = true;
   } else if (upload.status == UPLOAD_FILE_ABORTED) {
-    imageLength = 0;
+    receivedLength = 0;
     imageComplete = false;
   } else if (upload.status == UPLOAD_FILE_WRITE) {
-    if (imageLength + upload.currentSize > IMAGE_SIZE) {
+    if (receivedLength + upload.currentSize > IMAGE_SIZE) {
       imageTooBig = true;
     } else {
-      memcpy(image + imageLength, upload.buf, upload.currentSize);
-      imageLength += upload.currentSize;
+      memcpy(received + receivedLength, upload.buf, upload.currentSize);
+      receivedLength += upload.currentSize;
     }
   }
+}
+
+static void sendPendingText(int code, const char *format, ...) __attribute__((format(printf, 2, 3)));
+static void sendPendingText(int code, const char *format, ...) {
+  char text[200];
+  va_list args;
+  va_start(args, format);
+  vsnprintf(text, sizeof(text), format, args);
+  va_end(args);
+  web.send(code, "text/plain", text);
 }
 
 static void handleUpdate() {
@@ -490,34 +582,79 @@ static void handleUpdate() {
     return;
   }
   if (updating) {
+    imageComplete = false;   // what this request brought is dropped
     web.send(409, "text/plain", "An update is already going on.\n");
     return;
   }
-  if (image == nullptr) {
+  if (image == nullptr || received == nullptr) {
     web.send(503, "text/plain", "No PSRAM on this board: no room for the firmware.\n");
     return;
   }
   // Only an image whose upload ended in this request: never what an earlier, cut or refused upload left
   const char *wrong = !imageComplete ? "no complete firmware file in the request"
                       : imageTooBig  ? "too big for the Nano R4"
-                                     : checkR4Image(image, imageLength);
+                                     : checkR4Image(received, receivedLength);
   imageComplete = false;
   if (wrong) {
-    char text[128];
-    snprintf(text, sizeof(text), "Refused, nothing was written: %s.\n", wrong);
-    web.send(400, "text/plain", text);
+    sendPendingText(400, "Refused, nothing was written: %s.\n", wrong);
     return;
   }
-  if (!r4.isConnected() && !r4.isInBootloader()) {
-    web.send(503, "text/plain", "The Nano R4 is not connected.\n");
+
+  // The new image becomes the pending one (it replaces one that waited)
+  char version[VERSION_SIZE];
+  if (!findImageVersion(received, receivedLength, version, sizeof(version))) {
+    strcpy(version, "unknown");   // a firmware older than the versions
+  }
+  if (pending) {
+    logEvent("R4 update: %s replaces the pending %s", version, pendingVersion);
+  }
+  std::swap(image, received);
+  imageLength = receivedLength;
+  receivedLength = 0;
+  strcpy(pendingVersion, version);
+  pending = true;
+  tries = 0;
+  pendingSinceMs = millis();
+
+  // The first line tells the result to tools/check.sh of coffee_screen: STARTED or PENDING
+  if (r4.isConnected() || r4.isInBootloader()) {
+    startAsked = true;
+    startAtMs = millis();
+    setUpdate("received, starting");
+    sendPendingText(202, "STARTED: update of the Nano R4 to %s started (%u bytes): follow it on /status or /state.\n", version,
+                    (unsigned)imageLength);
+  } else {
+    startAsked = false;
+    char text[120];
+    snprintf(text, sizeof(text), "pending: %s waits for the R4 (machine off?)", version);
+    setUpdate(text);
+    sendPendingText(202,
+                    "PENDING: update of the Nano R4 to %s (%u bytes): the R4 is absent (machine off?), it is written when it comes "
+                    "back. POST /update/cancel to drop it.\n",
+                    version, (unsigned)imageLength);
+  }
+}
+
+static void handleUpdateCancel() {
+  if (!web.authenticate(UPDATE_USER, OTA_PASSWORD)) {
+    web.requestAuthentication();
     return;
   }
-  updating = true;
-  setUpdate("starting");
-  xTaskCreate(updateTask, "r4update", 6144, nullptr, 2, nullptr);
-  char text[128];
-  snprintf(text, sizeof(text), "Update of the Nano R4 started (%u bytes): follow it on / or /state.\n", (unsigned)imageLength);
-  web.send(202, "text/plain", text);
+  if (updating) {
+    web.send(409, "text/plain", "The R4 is being written: too late to cancel.\n");
+    return;
+  }
+  if (!pending) {
+    web.send(404, "text/plain", "No pending update.\n");
+    return;
+  }
+  pending = false;
+  startAsked = false;
+  char text[120];
+  snprintf(text, sizeof(text), "cancelled: %s will not be written", pendingVersion);
+  setUpdate(text);
+  web.sendHeader("Location", "/status");
+  web.send(303, "text/plain", "");
 }
 
 // 303: the tare is ASKED (the scale task sends it); 503: the scale is not connected
@@ -555,13 +692,22 @@ static void handleState() {
   } else {
     strcpy(grams, "null");
   }
-  char json[480];
+  char pendingJson[VERSION_SIZE + 2];
+  if (pending) {
+    snprintf(pendingJson, sizeof(pendingJson), "\"%s\"", pendingVersion);
+  } else {
+    strcpy(pendingJson, "null");
+  }
+  // The versions (letters, digits and " .:+_-" only: no escaping needed). r4Version is the last one seen when "r4" is false.
+  char json[800];
   snprintf(json, sizeof(json),
            "{\"r4\":%s,\"bootloader\":%s,\"scale\":\"%s\",\"grams\":%s,\"battery\":%d,\"weightsSent\":%lu,\"weightsFailed\":%lu,"
-           "\"rssi\":%d,\"usb\":\"%s\",\"updating\":%s,\"update\":\"%s\",\"updatePercent\":%d}",
+           "\"rssi\":%d,\"usb\":\"%s\",\"updating\":%s,\"update\":\"%s\",\"updatePercent\":%d,"
+           "\"bridgeVersion\":\"%s\",\"r4Version\":\"%s\",\"pending\":%s,\"pendingMinutes\":%ld,\"pendingTries\":%d}",
            r4.isConnected() ? "true" : "false", r4.isInBootloader() ? "true" : "false", TimemoreDot::stateName(dot.state()), grams,
            connected ? dot.batteryPercent() : -1, (unsigned long)weightsSent, (unsigned long)weightsFailed, (int)WiFi.RSSI(),
-           r4.status(), updating ? "true" : "false", updateText, (int)updatePercent);
+           r4.status(), updating ? "true" : "false", updateText, (int)updatePercent, BRIDGE_VERSION, r4Version, pendingJson,
+           pending ? (long)((millis() - pendingSinceMs) / 60000) : -1L, pending ? tries : 0);
   web.sendHeader("Cache-Control", "no-store");
   web.send(200, "application/json", json);
 }
@@ -578,16 +724,27 @@ static void watchEvents() {
 
   static bool first = true;
   static bool r4Was = false, bootloaderWas = false;
-  static char statusWas[40] = "";
+  static char statusWas[64] = "";
   const bool r4Now = r4.isConnected();
   const bool bootloaderNow = r4.isInBootloader();
   if (first || r4Now != r4Was || bootloaderNow != bootloaderWas) {
     logEvent("USB: Nano R4 %s", r4Now ? "connected" : bootloaderNow ? "in its bootloader" : "gone");
+    if (r4Now && !r4Was) {
+      strcpy(r4Version, "unknown");   // until it answers v (an older firmware never does)
+      versionAsked = false;
+      askVersionAtMs = millis() + 2000;
+    }
+    // The R4 appears (the machine is switched on): the pending image is tried. Not while a try runs: the R4 comes and goes then.
+    if ((r4Now || bootloaderNow) && !r4Was && !bootloaderWas && pending && !updating) {
+      startAsked = true;
+      startAtMs = millis() + SETTLE_MS;
+      logEvent("R4 update: the R4 is back, %s written in %lu s", pendingVersion, (unsigned long)(SETTLE_MS / 1000));
+    }
     r4Was = r4Now;
     bootloaderWas = bootloaderNow;
   }
   const char *status = r4.status();   // the text of the USB host: why it does not connect, the errors
-  if (strcmp(status, statusWas) != 0) {
+  if (strncmp(status, statusWas, sizeof(statusWas) - 1) != 0) {   // a longer text is compared on what is kept: no line each pass
     strncpy(statusWas, status, sizeof(statusWas) - 1);
     logEvent("USB: %s", status);
   }
@@ -684,6 +841,8 @@ void setup() {
   logEvent("Boot %u: %s%s", (unsigned)events.boot(), resetReasonName(esp_reset_reason()), kept ? "" : " (log was empty)");
   answer = static_cast<char *>(psramFound() ? ps_malloc(ANSWER_SIZE + 1) : malloc(ANSWER_SIZE + 1));
   image = static_cast<uint8_t *>(psramFound() ? ps_malloc(IMAGE_SIZE) : nullptr);   // no PSRAM: no update (too big for the RAM)
+  received = static_cast<uint8_t *>(psramFound() ? ps_malloc(IMAGE_SIZE) : nullptr);
+  logEvent("Bridge version " BRIDGE_VERSION);
 
 #if ARDUINO_USB_CDC_ON_BOOT
   Serial.begin(115200);
@@ -741,6 +900,7 @@ void setup() {
   web.on("/log", handleLog);
   web.on("/tare", HTTP_POST, handleTare);
   web.on("/update", HTTP_POST, handleUpdate, handleUpdateUpload);
+  web.on("/update/cancel", HTTP_POST, handleUpdateCancel);
   web.begin();
 }
 
@@ -749,6 +909,8 @@ void loop() {
   printState();
 #endif
   watchEvents();
+  startPendingUpdate();
+  askVersion();
   if (!updating) {
     ArduinoOTA.handle();   // never an update of the bridge (and its restart) while it writes the R4
   }

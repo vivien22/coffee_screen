@@ -6,3 +6,4 @@
 *.log
 src/bridge/wifi_secrets.h
 src/bridge/page.h
+src/bridge/version.h

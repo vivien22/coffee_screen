@@ -42,3 +42,14 @@ bool dfuDetach(DfuTransport &transport, const DfuInterface &dfu);
 // A sketch for the Nano R4 (RA4M1): placed at 0x4000 after its bootloader, its stack in the 32 KB of RAM. nullptr if it looks right,
 // otherwise why not: a wrong file is refused before the bootloader erases anything.
 const char *checkR4Image(const uint8_t *image, size_t size);
+
+// The version of a coffee_screen firmware. The sketch holds the text "COFFEE_VERSION=<version>" ended by a zero, and its console
+// answers the command v with the line "VERSION <version>". A version is 1 to VERSION_SIZE - 1 characters among letters, digits and
+// " .:+_-" (no quote: it goes into the JSON of /state as it is).
+static const size_t VERSION_SIZE = 48;
+
+// The version written in an image: false if it has none (a firmware older than the versions) or a wrong one
+bool findImageVersion(const uint8_t *image, size_t size, char *version, size_t versionSize);
+
+// The version in a line of the R4 (without its end of line): false if the line is not "VERSION <version>"
+bool parseVersionLine(const char *line, size_t length, char *version, size_t versionSize);

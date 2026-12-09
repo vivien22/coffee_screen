@@ -265,6 +265,16 @@ MIT licence, see [LICENSE](LICENSE).
   (`lib/UsbCdcHost/src/DfuProtocol.*`, the same as `dfu-util -a 0 -D ... -Q`): about 8 s; `/state` follows it (`update`,
   `updatePercent`, `usb`). The settings and the journal of the R4 (data flash) are kept. If it fails, the R4 waits in its
   bootloader: send it again.
+  The answer (202) starts with `STARTED:` when the R4 is there, `PENDING:` when it is absent (the machine is off): the image is
+  then kept in the PSRAM and written 3 s after the R4 comes back. It stays pending until it is written: a write cut (machine
+  switched off during it) is tried again at the next start, 3 writes at most, then it is dropped. A new upload replaces the pending
+  image; `POST /update/cancel` (same user) drops it (also a button on `/status`). A power loss of the bridge loses it: send it again.
+- **Versions** (on `/status`, in `/state`, and the bridge's at each boot in `/log`): `bridgeVersion`, from git at the build
+  (`tools/version.py` writes `src/bridge/version.h`, not committed: `<hash>[+dirty] <date of the commit>`); `r4Version`, the answer
+  of the R4 to the console command `v` (line `VERSION <version>`), asked 2 s after it connects, `unknown` for a firmware that does
+  not answer it, the last one seen while the R4 is off; `pending`, the version of the pending image (the text
+  `COFFEE_VERSION=<version>` ended by a zero in the firmware, `unknown` without it) or null, with `pendingMinutes` and
+  `pendingTries`. A version is letters, digits and ` .:+_-` only.
 
 1. Copy `src/bridge/wifi_secrets.example.h` to `src/bridge/wifi_secrets.h` and fill it in.
 2. First upload by USB: `pio run -e esp32s3_bridge -t upload`.
