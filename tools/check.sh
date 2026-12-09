@@ -1,0 +1,193 @@
+#!/bin/sh
+# Every check of the repository (the machine and the bridge) in one run, with a SHORT report: one line per step, the details only of
+# what fails. Made to be run by Claude on the PC of the machine: a few lines to read instead of whole logs.
+#   sh tools/check.sh                  machine: host tests, firmware build, tool builds, cppcheck, self-test of the journal page;
+#                                      bridge: host tests and build
+#   sh tools/check.sh app              the same, then the Android app is built
+#   sh tools/check.sh versions         only what runs (asked to the bridge) against what this tree builds, for the R4 and the bridge
+#   sh tools/check.sh deploy [parts]   the checks and the app, then every part whose running version differs from the one built here:
+#                                      r4 (flashed by the bridge), bridge (OTA), app (adb). [parts] limits it, e.g. "deploy bridge app".
+#                                      Machine off: the R4 is written later by the bridge (line WAIT, exit status 2 instead of 0)
+#
+# The paths of the PC come from the environment, or from tools/check.local.sh (not committed) if it exists, e.g.:
+#   PIO=/c/Users/me/.platformio/penv/Scripts/pio.exe        (default: pio)
+#   CHROME="/c/Program Files/Google/Chrome/Application/chrome.exe"   (default: chrome)
+#   ADB=/c/Users/me/AppData/Local/Android/Sdk/platform-tools/adb.exe (default: adb)
+#   JBR="C:/Program Files/Android/Android Studio/jbr"       (the Java of Android Studio, for the app)
+#   EXTRA_PATH=/c/.../mingw64/bin                            (g++ and cppcheck for the host tests)
+#   BRIDGE=coffee-screen.local                               (the address of the bridge on the Wi-Fi, the default)
+cd "$(dirname "$0")/.." || exit 1
+ROOT=$PWD
+[ -f tools/check.local.sh ] && . tools/check.local.sh
+PIO=${PIO:-pio}
+CHROME=${CHROME:-chrome}
+ADB=${ADB:-adb}
+BRIDGE=${BRIDGE:-coffee-screen.local}
+[ -n "$EXTRA_PATH" ] && export PATH="$PATH:$EXTRA_PATH"
+LOG=${TMPDIR:-/tmp}/coffee_check
+mkdir -p "$LOG"
+status=0
+pending=0
+fail() { echo "FAIL $1"; [ -n "$2" ] && grep -E "$3" "$2" | head -${4:-15}; status=1; }
+
+# ---- versions: the one a part builds here (its generated header) and the one it runs (the /state of the bridge)
+built() { sed -n "s/.*$2 \"\(.*\)\".*/\1/p" "$1" 2>/dev/null; }
+r4_built() { built machine/src/version_generated.h FIRMWARE_VERSION; }
+bridge_built() { built bridge/src/bridge/version.h BRIDGE_VERSION; }
+state() { curl -s -m 5 "http://$BRIDGE/state"; }
+field() { sed -n "s/.*\"$1\":\"\([^\"]*\)\".*/\1/p"; }
+
+# The pathspecs of a part, as its platformio.ini gives them to tools/version.py (custom_version_paths): one list for both
+paths() { awk '/^custom_version_paths/ {on=1; next} on && /^[ \t]+[^ \t]/ {print $1; next} on {exit}' "$1/platformio.ini" | tr -d '\r'; }
+
+# "up to date", or how many commits of that part the running firmware is behind (its hash taken from the version)
+compare() {   # name, running version, built version, part folder
+  if [ -z "$2" ]; then echo "?    $1: the bridge does not say what runs (not answering at $BRIDGE?)"; return; fi
+  if [ "$2" = "$3" ]; then echo "ok   $1 runs $2: up to date"; return; fi
+  hash=${2%% *}; hash=${hash%+dirty}
+  if git merge-base --is-ancestor "$hash" HEAD 2>/dev/null; then   # in the history of this tree (not a hash of the old repositories)
+    set -f   # the pathspecs are not globs of the shell
+    # shellcheck disable=SC2046
+    n=$(git rev-list --count "$hash..HEAD" -- $(paths "$4"))
+    set +f
+    echo "OLD  $1 runs $2, this tree builds $3 ($n commit(s) of $4 since)"
+  else
+    echo "OLD  $1 runs $2, this tree builds $3 (that commit is not in the history of this tree: built from the old repositories or another branch)"
+  fi
+}
+
+versions() {
+  # the headers are written by the builds: build first if they are missing
+  [ -f machine/src/version_generated.h ] || (cd machine && "$PIO" run -e nano_r4 >"$LOG/build.log" 2>&1)
+  [ -f bridge/src/bridge/version.h ] || (cd bridge && "$PIO" run -e esp32s3_bridge >"$LOG/bridge_build.log" 2>&1)
+  s=$(state)
+  compare R4 "$(echo "$s" | field r4Version)" "$(r4_built)" machine
+  compare bridge "$(echo "$s" | field bridgeVersion)" "$(bridge_built)" bridge
+}
+
+if [ "$1" = versions ]; then versions; exit 0; fi
+
+# ==== the machine
+cd "$ROOT/machine" || exit 1
+
+# 1. host tests: the summary line of each failing test only
+if sh test/run.sh >"$LOG/tests.log" 2>&1; then
+  echo "ok   tests ($(grep -c "ALL OK\|all passed" "$LOG/tests.log") files)"
+else
+  fail "tests" "$LOG/tests.log" "FAIL|BUILD FAILED|error" 30
+  for exe in $(grep -oE "^test_[a-z_]+: .*FAIL" "$LOG/tests.log" | cut -d: -f1); do
+    "${TMPDIR:-/tmp}/coffee_screen_test/$exe" 2>&1 | grep "FAIL line" | head -10
+  done
+fi
+
+# 2. firmware build: the size, or the errors
+if "$PIO" run -e nano_r4 >"$LOG/build.log" 2>&1; then
+  echo "ok   build $(grep -E "^(RAM|Flash):" "$LOG/build.log" | sed 's/\[.*\]//' | tr -s ' ' | tr '\n' ' ')"
+else
+  fail "build" "$LOG/build.log" "error" 20
+fi
+
+# 2b. the tools that compile the drivers of the machine (a renamed function breaks them)
+for env in flow_calibration pump_level; do
+  "$PIO" run -e $env >"$LOG/$env.log" 2>&1 && echo "ok   build $env" || fail "build $env" "$LOG/$env.log" "error" 10
+done
+
+# 3. cppcheck as the CI runs it (the known uninitMemberVarNoCtor warnings left out)
+cppcheck --enable=warning,performance,portability --inline-suppr --error-exitcode=1 --suppress=missingInclude \
+  --suppress=unusedFunction -DPROGMEM= -I src src -q >"$LOG/cppcheck.log" 2>&1
+n=$(grep -v uninitMemberVarNoCtor "$LOG/cppcheck.log" | grep -cE "error|warning")
+if [ "$n" = 0 ]; then echo "ok   cppcheck"; else fail "cppcheck ($n)" "$LOG/cppcheck.log" "error|warning"; fi
+
+# 4. the self-test of the journal page in headless Chrome (its title says ALL OK)
+page="file:///$(cygpath -m "$PWD/tools/journal_viewer.html" 2>/dev/null || echo "$PWD/tools/journal_viewer.html")#test"
+title=$("$CHROME" --headless=new --disable-gpu --virtual-time-budget=5000 --dump-dom "$page" 2>/dev/null | grep -o "<title>[^<]*</title>" | head -1)
+case "$title" in
+  "<title>ALL OK</title>") echo "ok   page self-test" ;;
+  *) echo "FAIL page self-test: $title"
+     "$CHROME" --headless=new --disable-gpu --enable-logging=stderr --v=0 --virtual-time-budget=5000 --dump-dom "$page" 2>&1 >/dev/null \
+       | grep "CONSOLE" | head -5
+     status=1 ;;
+esac
+
+# ==== the bridge: host tests and build (it embeds the journal page of the machine)
+cd "$ROOT/bridge" || exit 1
+if sh test/run.sh >"$LOG/bridge_tests.log" 2>&1; then echo "ok   bridge tests"; else fail "bridge tests" "$LOG/bridge_tests.log" "FAIL|error" 10; fi
+"$PIO" run -e esp32s3_bridge >"$LOG/bridge_build.log" 2>&1 && echo "ok   bridge build" || fail "bridge build" "$LOG/bridge_build.log" "error" 10
+
+cd "$ROOT" || exit 1
+[ "$1" = app ] || [ "$1" = deploy ] || exit $status
+[ $status = 0 ] || { echo "not going further: fix the failures first"; exit 1; }
+
+# 5. the Android app (the page is copied into it by the build)
+if (cd machine/tools/android && JAVA_HOME="$JBR" ./gradlew assembleDebug --no-daemon ${JBR:+"-Dorg.gradle.java.home=$JBR"} -q >"$LOG/app.log" 2>&1); then
+  echo "ok   app built"
+else
+  fail "app" "$LOG/app.log" "error|FAIL|e: " 20; exit 1
+fi
+
+[ "$1" = deploy ] || exit 0
+shift
+parts=${*:-r4 bridge app}
+wants() { case " $parts " in *" $1 "*) return 0 ;; esac; return 1; }
+s=$(state)
+
+# 6. the R4 over Wi-Fi through the bridge, if it does not run this version (the OTA password is in the bridge's wifi_secrets.h).
+#    The bridge answers STARTED (the R4 is there: written now) or PENDING (the R4 is absent, the machine is off: kept by the bridge and
+#    written when it comes back). PENDING is not a failure but not a full success either: a line WAIT, and the exit status 2.
+version=$(r4_built)
+running=$(echo "$s" | field r4Version)
+if ! wants r4; then
+  echo "skip R4 (not asked)"
+elif [ "$running" = "$version" ]; then
+  echo "ok   R4 already runs $version (not flashed)"
+else
+  OTA=$(sed -n 's/.*OTA_PASSWORD *"\(.*\)".*/\1/p' bridge/src/bridge/wifi_secrets.h)
+  reply=$(curl -s -m 120 -u "admin:$OTA" -F firmware=@machine/.pio/build/nano_r4/firmware.bin "http://$BRIDGE/update")
+  case "$reply" in
+    STARTED*)
+      sleep 12
+      update=$(state | grep -o '"update":"[^"]*"')
+      case "$update" in
+        *done*)
+          sleep 3   # the bridge asks the version 2 s after the R4 is back
+          running=$(state | field r4Version)
+          if [ "$running" = "$version" ]; then echo "ok   R4 flashed, it runs $running"
+          else echo "FAIL R4 flashed but it says it runs '$running', not '$version'"; status=1; fi ;;
+        *) echo "FAIL R4 flash: $update"; status=1 ;;
+      esac ;;
+    PENDING*)
+      echo "WAIT R4 absent (machine off?): $version kept by the bridge, written when the machine is switched on (see http://$BRIDGE/status)"
+      pending=1 ;;
+    *)
+      echo "FAIL R4 flash: the bridge did not take the firmware ($BRIDGE): $(echo "$reply" | head -1)"; status=1 ;;
+  esac
+fi
+
+# 7. the bridge itself (OTA), if it does not run this version: its code or the journal page changed
+version=$(bridge_built)
+running=$(echo "$s" | field bridgeVersion)
+if ! wants bridge; then
+  echo "skip bridge (not asked)"
+elif [ "$running" = "$version" ]; then
+  echo "ok   bridge already runs $version (not updated)"
+elif (cd bridge && "$PIO" run -e esp32s3_bridge_ota -t upload --upload-port "$BRIDGE" >"$LOG/bridge.log" 2>&1); then
+  echo "ok   bridge updated ($running -> $version)"
+else
+  fail "bridge OTA (often stops at 97 %: run again)" "$LOG/bridge.log" "Error|error" 5
+fi
+
+# 8. the app on the phone
+if ! wants app; then
+  echo "skip app install (not asked)"
+elif "$ADB" devices | grep -q "device$"; then
+  if "$ADB" install -r machine/tools/android/app/build/outputs/apk/debug/app-debug.apk 2>&1 | grep -q Success; then
+    echo "ok   app installed"
+  else
+    echo "FAIL app install"; status=1
+  fi
+else
+  echo "skip app install: no phone on adb (USB debugging)"
+fi
+# 2: everything went well but the R4 is not written yet (PENDING above)
+[ $status = 0 ] && [ $pending = 1 ] && exit 2
+exit $status
