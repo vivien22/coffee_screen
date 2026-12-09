@@ -352,16 +352,27 @@ The letter `p` prints one line of the **performance trace** (`src/drivers/Perf.{
 loop (`CoffeeMachine::update()`, without the console), the longest drawing (`ScreenController::update()`) and the number and the longest
 time of the data flash block operations, all since the previous `p`, for example
 `PERF loop avg 0.42 sd 0.31 max 12.3 ms | screen avg 0.10 sd 0.50 max 9.8 ms | flash 3 ops max 45.1 ms | pump 120 passes loop avg 0.40 sd 0.30 max 8.2 ms | pump hist ms <1:100 1-2:15 2-5:4 5-10:1 10-20:0 >=20:0` (the histogram counts the passes with the pump on by duration, to see how often a long one happens, which the mean and the standard deviation do not tell; avg: the mean, sd: the standard deviation, both in ms with two decimals; a measure only adds to a count, a sum and a sum of squares, so it costs nothing to speak of. The last part: the passes that ran while the pump was on, the ones the pressure control depends on; the data flash is never written then, so a flash operation or a long drawing outside an extraction does not show in it). It shows what blocks the loop (the animations and the heater
-need a pass every few milliseconds). It writes nothing. A second line says what the temperature probe gave since the previous `p`:
+need a pass every few milliseconds). It writes nothing. The pass that switches the pump on is not counted as a pump pass (it starts
+with the pump off). The next line gives the longest time of each task of the loop, all passes and, in brackets, with the pump on:
+`TASKS max ms (pump on) | console 3.4 (0.0) | inputs 0.1 (0.0) | pressure 0.0 (0.0) | extraction 0.1 (0.0) | dimmer 0.3 (0.3) | flash 51.0 (0.0) | probe 0.1 (0.1) | heater 0.1 (0.1) | show 0.2 (0.2) | screen 143.0 (18.0)`
+(`TaskScope` in `Perf.h` around each step of `CoffeeMachine::update()`; it shows which task makes a long pass). A further line says what the temperature probe gave since the previous `p`:
 `PROBE ok | config 0xC1 test 0x00 | 40 readings, 0 faults (bits 0x00), 0 out of range | 93.1 to 93.4 C | last rtd 0x2E4C` (config: the
 register of the MAX31865 read back, 0xC1 = bias, continuous conversion, 50 Hz filter; test: the result of its fault detection of the
 inputs, run at that moment; the raw temperatures, without the offset; the fault bits of the MAX31865: 0x80 RTD high, 0x40 RTD low, 0x20 / 0x10 REFIN-, 0x08 RTDIN-, 0x04 over / under voltage; a
-last rtd of 0x0000 or 0xFFFF means the chip does not answer). A third line gives why the board restarted, for the last 8 starts, the last
+last rtd of 0x0000 or 0xFFFF means the chip does not answer). The last line gives why the board restarted, for the last 8 starts, the last
 one first, e.g. `BOOT watchdog, power-on, power-on` (`power-on`, `low voltage`, `watchdog`, `software`, `other (reset button,
 upload)`; kept in the EEPROM from address 8110, written 30 s after the start, not at once: a supply that fails again and again does not erase the block of the profile values each time, `src/settings/BootLog.h`). A restart by the watchdog also says
 where the loop was and which command of the console came last, e.g. `watchdog (in screen, last command j)`; inside the console it names the call: `usb room`, `usb write`, `usb flush` or
 `journal read`. The console does not wait
 for the other end (except the debugging command `d`): when nothing is read any more, the rest of an answer is dropped (`src/drivers/ConsoleOut.h`).
+
+The answer to `j` (about 20 to 40 KB) is NOT written in one go, which kept the loop about 700 ms and would have stalled the pressure
+regulation and the weights of the scale during an extraction: `SerialConsole::continueJournal()` writes a little in each pass, only what
+the USB buffer takes at once and 2 ms at most, with at most one search of a curve in the data flash per pass. The text is the same. The
+longest console pass while the journal goes out is about 29 ms (measured 2026-12-09): the checksum of one curve read from the data
+flash, about 21 ms (the data flash reads about 23 µs a byte), and the walk of the chain about 5 ms. Another line of the machine meanwhile (the
+answer to `p`, a TARE) first ends the journal line being written, then the journal goes on. A host that reads nothing for 2 s drops the
+rest of the journal.
 
 **The simplest way: double-click `tools/read_journal.bat`** (or open `tools/journal_viewer.html` in Chrome or Edge). The page reads the USB serial
 port itself (Web Serial API), sends `j`, and draws the journal: a summary, the water of each extraction,

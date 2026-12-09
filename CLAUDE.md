@@ -121,8 +121,9 @@ CJMCU-111 encoder, MAX31865 + PT100, PID heater, pump and 3-way valve relays, tw
   extraction (the last first) and `END` (`src/drivers/SerialConsole.{h,cpp}`, the entry line is made by `src/settings/JournalFormat.cpp`,
   integers only, same format as before). The letter `e` prints (and resets) the counters of the filters of the encoder push (asked 2026-12-08, see above). The letter `p` prints one line of the performance trace (`src/drivers/Perf.{h,cpp}`: longest loop pass,
   longest `screen_.update()`, number and longest time of the data flash block operations, since the previous `p`) and resets it. It says nothing by itself and writes nothing.
-  The USB write of the R4 waits without limit for the host: `SerialConsole` feeds the watchdog while it sends the journal (idle only,
-  15 s at most) and sends the curves by pieces of 256 bytes (2026-12-05: reading from a phone rebooted the board). Since the same day
+  The USB write of the R4 waits without limit for the host (2026-12-05: reading from a phone rebooted the board). Since 2026-12-09 the
+  answer to `j` goes out a little in each pass (`SerialConsole::continueJournal()`: what the USB takes, 2 ms, one curve search per pass;
+  longest console pass ~29 ms, the checksum of one curve read from the data flash) so that it never stalls the pump regulation; `p` also prints a `TASKS` line (longest time per task, pump on in brackets). Since the same day
   console text goes through `drivers/ConsoleOut` (never more than `availableForWrite()`, dropped when nothing is read; the command `d` too since
   2026-12-08, and the `DEBUG_PRINT` traces are dropped when the buffer is short): do not use `Serial.print` for the console. `settings/BootLog` + `platformTrace()` (VBTBKR[500]) keep
   why and where it restarted. `tools/journal_viewer.html` (double-click `tools/read_journal.bat`: Chrome or Edge, Web Serial, sends `j`, closes the
