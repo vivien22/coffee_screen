@@ -9,7 +9,8 @@
 unsigned long stubNow = 0;   // what millis() returns
 int stubPins[32];            // the last level written to each pin; digitalRead() gives it back
 
-unsigned long millis() { return stubNow; }
+unsigned long stubMillisStep = 0;   // a test that wants a clock that moves during one pass of the machine (a real one does) sets it
+unsigned long millis() { unsigned long now = stubNow; stubNow += stubMillisStep; return now; }
 unsigned long micros() { return stubNow * 1000UL; }   // the clock of the tests has a resolution of 1 ms
 
 // The "flash" of the stub: the strings of F() (see Arduino.h)

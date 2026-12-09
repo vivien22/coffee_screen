@@ -1515,6 +1515,16 @@ static void tare(){
   weight=50.0f; feed(300); m.handleStartButton(); feed(TARE_WAIT_MAX_MS-300); CHECK(!m.extraction_.isActive());
   feed(500); CHECK(m.extraction_.isActive() && m.extraction_.startedWeighed());
   finish();
+  // The clock of the board moves during a pass: the extraction that starts on the tared weight reads it AFTER the pass read its own, and
+  // must not take that for an old start (the pre-infusion ended at once and "no water" was declared: asked by the user 2026-12-09)
+  weight=50.0f; feed(300); m.handleStartButton(); feed(300); CHECK(m.tareStartPending_);
+  weight=0.0f;
+  for(int i=0;i<30 && !m.extraction_.isActive();i++){ stubMillisStep=1; if(t%100==0){ char s[24]; snprintf(s,24,"w %.1f\n",weight); Serial.in+=s; } t+=10; m.update(); stubMillisStep=0; }
+  t=(t+9)/10*10;   // the clock that moved during the pass is a multiple of 10 ms again (feed() sends the weights on the hundreds)
+  CHECK(m.extraction_.isActive() && !m.extraction_.paused() && !m.extraction_.hasNoWaterError());
+  feed(200);
+  CHECK(m.extraction_.isActive() && !m.extraction_.paused() && PUMPON);
+  finish(); weight=50.0f; feed(300);   // (the next ones start on a weight that is not 0)
   // a second push while it waits: nothing starts
   m.handleStartButton(); feed(300); m.handleStartButton(); feed(TARE_WAIT_MAX_MS+500);
   CHECK(!m.extraction_.isActive() && !m.tareStartPending_ && !PUMPON);

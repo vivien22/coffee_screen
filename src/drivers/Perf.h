@@ -13,14 +13,18 @@
 #pragma once
 #include <Arduino.h>
 
+static const uint8_t HISTOGRAM_BUCKETS = 6;   // of the passes with the pump on, see perfTakeLine()
+
 enum PerfCategory : uint8_t { PERF_LOOP, PERF_SCREEN, PERF_FLASH, PERF_LOOP_PUMP, PERF_COUNT };
 
 // One measure of that category, in microseconds
 void perfRecord(PerfCategory category, uint32_t micros);
 
 // The line for the console, without a newline:
-//   PERF loop max 12.3 ms | screen max 9.8 ms | flash 3 ops max 45.1 ms | pump 120 passes loop max 8.2 ms
-// then the counters are reset. Integers only (tenths of ms). Returns the length; never more than size bytes (size 120 is enough).
+//   PERF loop avg 0.42 sd 0.31 max 12.3 ms | screen avg 0.10 sd 0.50 max 9.8 ms | flash 3 ops max 45.1 ms | pump 120 passes loop avg 0.40 sd 0.30 max 8.2 ms
+//   | pump hist ms <1:20000 1-2:600 2-5:200 5-10:20 10-20:5 >=20:0   (the passes with the pump on, by duration: how often a long one happens)
+// (avg = mean, sd = standard deviation; each measure only adds to a count, a sum and a sum of squares, integers: no cost to speak of)
+// then the counters are reset. Integers only. Returns the length; never more than size bytes (size 260 is enough).
 size_t perfTakeLine(char *out, size_t size);
 
 // Measures the time of the block that contains it (the destructor records it)

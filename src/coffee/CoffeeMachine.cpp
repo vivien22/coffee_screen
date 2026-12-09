@@ -105,8 +105,14 @@ void CoffeeMachine::update() {
   pollStartButton();
   pollSteamSwitch();
 
-  const uint32_t now = millis();
-  updateTareStart(now);
+  uint32_t now = millis();
+  if (tareStartPending_) {
+    updateTareStart(now);
+    // The extraction that starts here took its own times from millis() (and may have written the settings: a block of the data flash
+    // takes about 50 ms). Read the clock again: a "now" older than the start of the phase would make every elapsed time of this pass
+    // wrap around to about 49 days (no-flow safety: "no water", the timed phases ended at once).
+    now = millis();
+  }
 
   if (settingsMode_ && (uint32_t)(now - lastActivityAt_) >= SETTINGS_MODE_TIMEOUT_MS) {
     leaveSettingsMode();

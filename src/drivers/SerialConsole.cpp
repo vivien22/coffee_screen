@@ -194,7 +194,7 @@ void SerialConsole::update(const Journal &journal, bool idle) {
     } else if (command == 'p' || command == 'P') {
       platformTraceCommand(TRACE_COMMAND_PERF);
       consoleStart(idle);
-      char line[120];
+      char line[260];
       perfTakeLine(line, sizeof(line));   // the maxima start again from here
       perfAsked_ = true;
       consolePrintln((const char *)line);
