@@ -348,8 +348,8 @@ says nothing by itself, and reading writes nothing: nothing has to be flashed. W
 pio device monitor                     # (or any serial monitor, 115200 baud), then type j
 ```
 
-The letter `v` prints the **version** of the firmware, `VERSION <short git hash>[+dirty] <date of that commit>` (for example
-`VERSION 0ffdb6d+dirty 2026-12-09`): `tools/version.py` writes it at the build of `nano_r4` into `src/version_generated.h` (not
+The letter `v` prints the **version** of the firmware, `VERSION <short git hash>[+dirty] <date and time of that commit>` (for example
+`VERSION 0ffdb6d+dirty 2026-12-09 18:42`): `tools/version.py` writes it at the build of `nano_r4` into `src/version_generated.h` (not
 committed), `src/Version.h` gives `unknown` without it. The firmware image also holds it as the text `COFFEE_VERSION=<version>`, so
 that the ESP32 bridge knows the version of an image before it writes it.
 

@@ -1,5 +1,5 @@
 # PlatformIO extra script of the env nano_r4: the version of the firmware, from git, written to src/version_generated.h (generated, not
-# committed): "<short hash>[+dirty] <date of that commit>". Rewritten only when it changes, so that a build does not start again.
+# committed): "<short hash>[+dirty] <date and time of that commit>". Rewritten only when it changes, so that a build does not start again.
 # src/Version.h reads it (FIRMWARE_VERSION); the console answers v with it, and the ESP32 bridge finds it in the image (esp32_bridge).
 import os
 import subprocess
@@ -28,7 +28,7 @@ def changed():
 commit = git("rev-parse", "--short=7", "HEAD")
 if commit:
     dirty = "+dirty" if changed() else ""
-    version = commit + dirty + " " + git("log", "-1", "--format=%cd", "--date=format:%Y-%m-%d")
+    version = commit + dirty + " " + git("log", "-1", "--format=%cd", "--date=format:%Y-%m-%d %H:%M")
 else:
     version = "unknown"
 
