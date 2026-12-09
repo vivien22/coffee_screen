@@ -145,11 +145,11 @@ CJMCU-111 encoder, MAX31865 + PT100, PID heater, pump and 3-way valve relays, tw
   of the R4 is the last commit that touches the firmware (`custom_version_paths` of `platformio.ini`: `machine/` without its tests,
   tools and docs), not the HEAD. `tools/check.sh deploy` (at the root) prints `WAIT` and exits 2 when the R4 is pending. The app uses it
   (`BridgeLink`) when the board is not on its USB.
-- Android app (`tools/android/`, asked by the user 2026-12-05, tried on their S26+): Java, usb-serial-for-android, a WebView of
+- Android app (`app/` at the root of the repository, `machine/tools/android/` until 2026-12-09; asked by the user 2026-12-05, tried on their S26+): Java, usb-serial-for-android, a WebView of
   `tools/journal_viewer.html` (copied at build: a single viewer; the page talks to the app through `window.AndroidSerial`, hides the raw
   text there, smoothing checked by default everywhere). The page has the Journal / Settings tabs in the browser too (Web Serial, port closed after each command; asked 2026-12-05). Plugging the board in opens the app and connects (asked 2026-12-05, REPLACES the "no automatic connection" asked earlier that day); else a Connect button (port kept open, `MachineLink`), tabs Journal / Settings. A change of the `j` or `s` answers or of the page needs the app rebuilt:
-  `./gradlew assembleDebug` in `tools/android/` with `JAVA_HOME` = `C:/Program Files/Android/Android Studio/jbr`.
-  The CI builds it too on every push (job `android` of `.github/workflows/machine.yml` at the root, asked by the user 2026-12-06) and keeps the debug
+  `./gradlew assembleDebug` in `app/` (root) with `JAVA_HOME` = `C:/Program Files/Android/Android Studio/jbr`.
+  The CI builds it too on every push (job `android` of `.github/workflows/app.yml` at the root, asked by the user 2026-12-06) and keeps the debug
   APK as the artifact `coffee-journal-debug-apk` (signed with the runner's debug key: uninstall an app from the PC before installing it).
 - Bluetooth scale (asked by the user 2026-12-05): the app (`ScaleLink`, `TimemoreProtocol` = port of `bridge/lib/TimemoreDot`, keep
   both the same) connects to the Timemore Dot by itself and sends `w <grams>` (never answered) while the machine is connected.
@@ -215,7 +215,7 @@ CJMCU-111 encoder, MAX31865 + PT100, PID heater, pump and 3-way valve relays, tw
   `tools/icons_raw.h`; after changing it run `./tools/compress_icons.sh` (it checks that the decoded icons equal the source).
   It also holds the welcome picture (96 x 96, shown `WELCOME_MS` = 2 s at start-up). Since 2026-12-06 (asked by the user) it is drawn from the vector
   `tools/twemoji_hot_beverage.svg` (the Twemoji cup it was made from) by `tools/welcome_from_svg.py` (Pillow + rsvg-convert; then `compress_icons.sh` and
-  `render_screens.sh`), same size as the R3 one; the Android app icon is the same cup (`tools/android/.../res/drawable/ic_launcher_foreground.xml`). To change it from a PNG instead, convert one with
+  `render_screens.sh`), same size as the R3 one; the Android app icon is the same cup (`app/.../res/drawable/ic_launcher_foreground.xml` at the root). To change it from a PNG instead, convert one with
   `tools/png_to_icon.ps1` (Windows PowerShell, the palette maps each color to a level 0..3, see its header), paste the
   result in `icons_raw.h` and run the script. `test_welcome` checks that the decoder draws the pictures exactly.
   Since 2026-11-24 `icons_raw.h` holds 4-bit pixels (levels 0..15, 15ths of the icon color): the thermometer, drop and clock were smoothed

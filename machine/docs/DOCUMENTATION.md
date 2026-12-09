@@ -393,7 +393,7 @@ most recent extraction on the left (2026-12-08).
 
 #### The journal on a phone
 
-`tools/android/` is a small app, "Ascaso connect", that shows the same page on an Android phone (10 or later) plugged into the board by a
+`app/` (at the root of the repository) is a small app, "Ascaso connect", that shows the same page on an Android phone (10 or later) plugged into the board by a
 USB-C data cable; the phone powers the board. Plugging the board in opens the app and connects it (the first time Android asks
 whether to open Ascaso connect for this device: "always" also grants the access to it); in an app opened by hand, **Connect** opens
 the serial line. The scale is looked for and connected by itself while the app is open. The tab **Journal** reads the journal and keeps
@@ -405,7 +405,7 @@ same page to a browser, and flashes the board over the Wi-Fi (see its README). S
 the bridge and written when the machine is switched on (`sh tools/check.sh deploy` then prints a line `WAIT` and ends with the
 status 2); the bridge page `/status` shows the version the board runs (its answer to `v`) and the one waiting. The page is `tools/journal_viewer.html`, copied into the app at every build.
 
-Build it with Android Studio (*Open*, the `tools/android` folder) or from that folder with `./gradlew assembleDebug` (`JAVA_HOME` = the
+Build it with Android Studio (*Open*, the `app` folder at the root of the repository) or from that folder with `./gradlew assembleDebug` (`JAVA_HOME` = the
 `jbr` folder of Android Studio, `local.properties` with `sdk.dir=...`), then install `app/build/outputs/apk/debug/app-debug.apk` on
 the phone. A debug APK is signed with the key of the computer that built it: one built elsewhere needs the app uninstalled first.
 
@@ -673,7 +673,7 @@ the update.**
 
 ### With the Bluetooth scale (Timemore Dot)
 
-The Android app (`tools/android/`) looks for the Timemore Dot by itself from its start (Bluetooth permissions asked the first
+The Android app (`app/`) looks for the Timemore Dot by itself from its start (Bluetooth permissions asked the first
 time, the address of the scale remembered), connects to it, and once the machine is connected (Connect) sends it every weight of
 the scale on the serial line: `w 36.4` (grams), about 10 a second. The machine never answers these lines. While the scale is
 connected the app shows its weight in large digits at the top in the middle, with "sent to the machine" (or "the machine is not

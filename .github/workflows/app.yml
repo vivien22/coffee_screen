@@ -1,0 +1,40 @@
+# The Android app (app/): built on every push and pull request that touches the app or the journal page it shows
+name: app
+on:
+  push:
+    paths:
+      - "app/**"
+      - "machine/tools/journal_viewer.html"
+      - ".github/workflows/app.yml"
+  pull_request:
+    paths:
+      - "app/**"
+      - "machine/tools/journal_viewer.html"
+      - ".github/workflows/app.yml"
+jobs:
+  android:
+    # The Android app (app/, with machine/tools/journal_viewer.html copied in at the build): built on every push so that a change of
+    # the app or of the page that does not compile is seen at once, without a PC. The debug APK is kept as an artifact of the run (signed
+    # with the debug key of the runner, not the one of the PC: an app installed from Android Studio must be uninstalled first).
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      # the Android SDK (the build gets the platform it needs, compileSdk, by itself) and a cache of the Gradle downloads
+      # its default packages ("tools platform-tools") fail: the package "tools" is gone from the SDK (run of 2026-12-06)
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
+      - uses: gradle/actions/setup-gradle@v4
+      - run: ./gradlew assembleDebug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: coffee-journal-debug-apk
+          path: app/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error

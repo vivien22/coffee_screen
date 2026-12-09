@@ -20,8 +20,8 @@ android {
     }
 }
 
-// The page of the app is tools/journal_viewer.html of the firmware, the same one as on the PC: it is copied into the
-// assets at every build, so there is only one viewer to maintain.
+// The page of the app is machine/tools/journal_viewer.html of this repository, the same one as on the PC and in the bridge: it
+// is copied into the assets at every build, so there is only one viewer to maintain.
 abstract class CopyViewer : DefaultTask() {
     @get:InputFile
     abstract val page: RegularFileProperty
@@ -38,7 +38,7 @@ abstract class CopyViewer : DefaultTask() {
 }
 
 val copyViewer = tasks.register<CopyViewer>("copyViewer") {
-    page.set(rootProject.layout.projectDirectory.file("../journal_viewer.html"))
+    page.set(rootProject.layout.projectDirectory.file("../machine/tools/journal_viewer.html"))
 }
 
 androidComponents {

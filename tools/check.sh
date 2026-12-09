@@ -119,7 +119,7 @@ cd "$ROOT" || exit 1
 [ $status = 0 ] || { echo "not going further: fix the failures first"; exit 1; }
 
 # 5. the Android app (the page is copied into it by the build)
-if (cd machine/tools/android && JAVA_HOME="$JBR" ./gradlew assembleDebug --no-daemon ${JBR:+"-Dorg.gradle.java.home=$JBR"} -q >"$LOG/app.log" 2>&1); then
+if (cd app && JAVA_HOME="$JBR" ./gradlew assembleDebug --no-daemon ${JBR:+"-Dorg.gradle.java.home=$JBR"} -q >"$LOG/app.log" 2>&1); then
   echo "ok   app built"
 else
   fail "app" "$LOG/app.log" "error|FAIL|e: " 20; exit 1
@@ -180,7 +180,7 @@ fi
 if ! wants app; then
   echo "skip app install (not asked)"
 elif "$ADB" devices | grep -q "device$"; then
-  if "$ADB" install -r machine/tools/android/app/build/outputs/apk/debug/app-debug.apk 2>&1 | grep -q Success; then
+  if "$ADB" install -r app/app/build/outputs/apk/debug/app-debug.apk 2>&1 | grep -q Success; then
     echo "ok   app installed"
   else
     echo "FAIL app install"; status=1
