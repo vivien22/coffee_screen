@@ -21,6 +21,6 @@
   baud on the R4 except in `rebootToBootloader()`: with DTR low it reboots into its bootloader. `wifi_secrets.h` is never committed. `web/journal_viewer.html` is a COPY of
   coffee_screen `tools/journal_viewer.html`: never edit it here, change it there and copy it (`/` serves it, `/status` the bridge page). Done: the journal, the scale
   weights to the R4, the tare on its line TARE, `/command` and `/state` for the phone app (README). The commands accepted by
-  `/command` are only those of the app (`commandKind`). R4 update by DFU over the Wi-Fi (POST /update),
+  `/command` are only those of the app (`commandKind`), plus `p` (the PERF line of the R4, kind 3, 2026-12-09). R4 update by DFU over the Wi-Fi (POST /update),
   VALIDATED on the machine 2026-12-08 (twice, ~8 s, settings kept). The bootloader 2341:0374 has two alternate settings (CodeFlash,
   DataFlash): its DFU functional descriptor follows the second. Planned next: a stored journal.

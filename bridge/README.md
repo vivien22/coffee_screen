@@ -248,7 +248,7 @@ MIT licence, see [LICENSE](LICENSE).
   `tools/embed_page.py` puts both, compressed, into the firmware at the build.
 - **Bridge page:** http://coffee-screen.local/status shows the R4, the scale, the Wi-Fi, the R4 update and the journal as text.
 - **For the phone app** (coffee_screen `tools/android`, used when the R4 is not plugged into the phone):
-  - `GET /command?c=<cmd>`: a console command of the app (`j`, `s`, `s @N`, `s [@N ]name value`), answered with the text of the R4
+  - `GET /command?c=<cmd>`: a console command of the app (`j`, `s`, `s @N`, `s [@N ]name value`, and `p`: the performance line of the R4, `PERF loop max ... ms | screen max ... ms | ...`; it starts the maxima again), answered with the text of the R4
     (200; 206 if cut; 400 for any other command; 503 without the R4; 504 without an answer);
   - `GET /state`: JSON `{"r4":true,"scale":"connected","grams":36.4,"battery":80,"weightsSent":..,"weightsFailed":..,"rssi":-84}`,
     `grams` null without a weight, `battery` -1 without the scale;

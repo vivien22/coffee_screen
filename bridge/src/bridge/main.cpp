@@ -4,7 +4,7 @@
 // - Wi-Fi: http://coffee-screen.local shows the journal page of coffee_screen (curves, settings, weight, tare), /status the state of
 //   the bridge. Updates over the Wi-Fi too (env esp32s3_bridge_ota): the only USB port is taken by the R4.
 // - The phone app (coffee_screen tools/android) talks to the R4 through it when the R4 is not plugged into the phone:
-//   /command?c=... (the console commands j and s, answered with the text of the R4), /state (JSON), POST /tare.
+//   /command?c=... (the console commands j, s and p, answered with the text of the R4), /state (JSON), POST /tare.
 // - The R4 asks for a tare with the console line TARE (at its start button, or a short push of its encoder): the scale is tared.
 // - R4 update over the Wi-Fi: POST /update with the firmware.bin of coffee_screen (user admin, the OTA password). The bridge restarts
 //   the R4 into its bootloader and writes it by DFU, as the Arduino tools do; /state tells how far it is.
@@ -224,6 +224,22 @@ static bool hasReply() {
   return false;
 }
 
+// The performance line (command p) is complete on its line "PERF ...", ended
+static bool hasPerfLine() {
+  const size_t length = answerLength;
+  size_t lineStart = 0;
+  for (size_t i = 0; i < length; i++) {
+    if (answer[i] != '\n') {
+      continue;
+    }
+    if (i - lineStart >= 5 && memcmp(answer + lineStart, "PERF ", 5) == 0) {
+      return true;
+    }
+    lineStart = i + 1;
+  }
+  return false;
+}
+
 static bool isDigits(const char *text, size_t length) {
   if (length == 0) {
     return false;
@@ -236,9 +252,13 @@ static bool isDigits(const char *text, size_t length) {
   return true;
 }
 
-// The commands the web may send, those of the phone app (MainActivity.Bridge): j, s, "s @N", "s [@N ]name value".
-// Returns 0 if refused, 1 for those answered by a list ending with END, 2 for a change answered by OK or ERR.
+// The commands the web may send, those of the phone app (MainActivity.Bridge): j, s, "s @N", "s [@N ]name value", and p (the
+// performance line of the R4, to read its loop time over the Wi-Fi: it also starts the maxima again, as on the serial line).
+// Returns 0 if refused, 1 for those answered by a list ending with END, 2 for a change answered by OK or ERR, 3 for p (a PERF line).
 static int commandKind(const char *command) {
+  if (strcmp(command, "p") == 0) {
+    return 3;
+  }
   if (strcmp(command, "j") == 0 || strcmp(command, "s") == 0) {
     return 1;
   }
@@ -288,7 +308,7 @@ static void exchange(const char *command, int kind) {
   const uint32_t start = millis();
   bool complete = false;
   while (sent && r4.isConnected() && millis() - start < ANSWER_TIMEOUT_MS) {
-    complete = kind == 2 ? hasReply() : endsWithEnd();
+    complete = kind == 3 ? hasPerfLine() : kind == 2 ? hasReply() : endsWithEnd();
     if (complete) {
       break;
     }
@@ -431,7 +451,7 @@ static void handleCommand() {
   const String command = web.arg("c");
   const int kind = command.length() < 40 ? commandKind(command.c_str()) : 0;
   if (kind == 0) {
-    web.send(400, "text/plain", "Not a command of the app: j, s, s @N, s [@N ]name value.\n");
+    web.send(400, "text/plain", "Not a command of the app: j, s, s @N, s [@N ]name value, p.\n");
     return;
   }
   exchange(command.c_str(), kind);
