@@ -8,14 +8,16 @@
 // - The R4 asks for a tare with the console line TARE (at its start button, or a short push of its encoder): the scale is tared.
 // - R4 update over the Wi-Fi: POST /update with the firmware.bin of coffee_screen (user admin, the OTA password). The bridge restarts
 //   the R4 into its bootloader and writes it by DFU, as the Arduino tools do; /state tells how far it is. An image sent while the
-//   R4 is absent (the machine is off) is kept PENDING in the PSRAM and written when the R4 comes back; it stays pending until it is
-//   written (a write cut by the machine switched off is tried again at its next start, 3 tries at most). POST /update/cancel drops it.
+//   R4 is absent (the machine is off) is kept PENDING (in the PSRAM, and a copy in the flash: a restart of the bridge keeps it) and
+//   written when the R4 comes back; it stays pending until it is written (a write cut by the machine switched off is tried again at
+//   its next start, 3 tries at most). POST /update/cancel drops it.
 // - Versions: the bridge's own (git, tools/version.py), the R4's (its answer to v, asked at each connection) and the pending image's
 //   (the text COFFEE_VERSION= in it), on /status and /state.
 
 #include <Arduino.h>
 #include <ArduinoOTA.h>
 #include <ESPmDNS.h>
+#include <LittleFS.h>
 #include <TimemoreDot.h>
 #include <UsbCdcHost.h>
 #include <WebServer.h>
@@ -147,10 +149,12 @@ static bool imageComplete = false;   // the upload of the image ended (UPLOAD_FI
 static uint8_t *image = nullptr;
 static size_t imageLength = 0;
 static volatile bool updating = false;
+static volatile uint32_t lastUploadMs = 0;      // the last piece of a POST /update received (0: none): the Wi-Fi does not move then
+static volatile bool bridgeOtaRunning = false;  // the bridge itself is being updated (ArduinoOTA)
 static char updateText[160] = "none since the start";
 static volatile int updatePercent = -1;   // the writing, -1 outside it
 
-// The pending image: kept until it is written (a power loss of the bridge loses it: send it again)
+// The pending image: kept until it is written, with a copy in the flash (LittleFS) so that a restart of the bridge keeps it
 static const int MAX_TRIES = 3;           // writes started for one image; then it is dropped (the R4 needs a look)
 static const uint32_t SETTLE_MS = 3000;   // after the R4 appears, before it is restarted into its bootloader
 static bool pending = false;
@@ -284,6 +288,85 @@ static bool waitFor(bool (*condition)(), uint32_t ms) {
   return true;
 }
 
+// ---------------------------------------------------------------- Pending image in the flash
+
+// The image, then a small text: its tries on the first line, its version on the second. The text is written last and removed first:
+// an image without it (a write cut by a restart) is never loaded.
+static const char *PENDING_IMAGE_FILE = "/pending.bin";
+static const char *PENDING_INFO_FILE = "/pending.txt";
+static bool flashReady = false;
+
+static void savePendingInfo() {
+  if (!flashReady) {
+    return;
+  }
+  File file = LittleFS.open(PENDING_INFO_FILE, "w");
+  if (!file) {
+    logEvent("Flash: the pending update could not be saved");
+    return;
+  }
+  file.printf("%d\n%s\n", tries, pendingVersion);
+  file.close();
+}
+
+static void forgetPendingImage() {
+  if (flashReady) {
+    LittleFS.remove(PENDING_INFO_FILE);
+    LittleFS.remove(PENDING_IMAGE_FILE);
+  }
+}
+
+static void savePendingImage() {
+  if (!flashReady) {
+    return;
+  }
+  forgetPendingImage();
+  File file = LittleFS.open(PENDING_IMAGE_FILE, "w");
+  const bool saved = file && file.write(image, imageLength) == imageLength;
+  if (file) {
+    file.close();
+  }
+  if (!saved) {
+    LittleFS.remove(PENDING_IMAGE_FILE);
+    logEvent("Flash: the pending update could not be saved (kept in the PSRAM only)");
+    return;
+  }
+  savePendingInfo();
+}
+
+// At the start: a pending image left by the last run is pending again
+static void loadPendingImage() {
+  if (!flashReady || image == nullptr || !LittleFS.exists(PENDING_INFO_FILE) || !LittleFS.exists(PENDING_IMAGE_FILE)) {
+    return;
+  }
+  File info = LittleFS.open(PENDING_INFO_FILE, "r");
+  const int triesSaved = info ? (int)info.readStringUntil('\n').toInt() : MAX_TRIES;
+  String version = info ? info.readStringUntil('\n') : String();
+  if (info) {
+    info.close();
+  }
+  File file = LittleFS.open(PENDING_IMAGE_FILE, "r");
+  const size_t length = file ? file.size() : 0;
+  const bool read = file && length > 0 && length <= IMAGE_SIZE && file.read(image, length) == length;
+  if (file) {
+    file.close();
+  }
+  if (!read || checkR4Image(image, length) != nullptr || triesSaved < 0 || triesSaved >= MAX_TRIES || version.length() == 0 ||
+      version.length() >= VERSION_SIZE) {
+    logEvent("Flash: the saved pending update is not usable, dropped");
+    forgetPendingImage();
+    return;
+  }
+  imageLength = length;
+  tries = triesSaved;
+  strcpy(pendingVersion, version.c_str());
+  pending = true;
+  pendingSinceMs = millis();
+  char text[120];
+  snprintf(text, sizeof(text), "pending: %s (kept in the flash, %d tries used) waits for the R4", pendingVersion, tries);
+  setUpdate(text);
+}
+
 // One try at the pending image. It stays pending unless written; after MAX_TRIES writes started it is dropped.
 static void updateTask(void *) {
   bool written = false;
@@ -299,6 +382,7 @@ static void updateTask(void *) {
   }
   if (r4.isInBootloader()) {
     tries++;
+    savePendingInfo();   // a restart of the bridge during the write keeps the count
     writeStarted = true;
     char text[160];
     snprintf(text, sizeof(text), "writing %s (try %d of %d)", pendingVersion, tries, MAX_TRIES);
@@ -321,8 +405,10 @@ static void updateTask(void *) {
   }
   if (written) {
     pending = false;
+    forgetPendingImage();
   } else if (writeStarted && tries >= MAX_TRIES) {
     pending = false;
+    forgetPendingImage();
     logEvent("R4 update: %s dropped after %d tries", pendingVersion, tries);
   }
   updating = false;
@@ -547,6 +633,7 @@ static void handleUpdateUpload() {
   if (received == nullptr || !web.authenticate(UPDATE_USER, OTA_PASSWORD)) {
     return;
   }
+  lastUploadMs = millis() | 1;
   if (upload.status == UPLOAD_FILE_START) {
     receivedLength = 0;
     imageTooBig = false;
@@ -615,6 +702,7 @@ static void handleUpdate() {
   pending = true;
   tries = 0;
   pendingSinceMs = millis();
+  savePendingImage();   // about 1 s; before any try starts (the loop starts it)
 
   // The first line tells the result to tools/check.sh of coffee_screen: STARTED or PENDING
   if (r4.isConnected() || r4.isInBootloader()) {
@@ -650,6 +738,7 @@ static void handleUpdateCancel() {
   }
   pending = false;
   startAsked = false;
+  forgetPendingImage();
   char text[120];
   snprintf(text, sizeof(text), "cancelled: %s will not be written", pendingVersion);
   setUpdate(text);
@@ -819,8 +908,10 @@ static void printState() {
 
 // ---------------------------------------------------------------- Wi-Fi: the network heard best
 // WIFI_SSID / WIFI_PASSWORD, plus WIFI_SSID_2 / WIFI_PASSWORD_2 if wifi_secrets.h defines them (WIFI_PASSWORD if no WIFI_PASSWORD_2). No order of preference: at start-up,
-// and after 10 s without a connection, the bridge scans and joins the known network it hears best. It never leaves a working network
-// for a better one (that would cut the connections); on a short loss the Wi-Fi of the core first retries the same network by itself.
+// and after 10 s without a connection, the bridge scans and joins the known access point it hears best. While connected, every 5 min,
+// and only if the signal is bad (below ROAM_BELOW_DBM), it scans again and moves to a known access point heard ROAM_MARGIN_DB better;
+// never while the R4 or the bridge is being updated. A good signal is never left (moving cuts the connections). On a short loss the
+// Wi-Fi of the core first retries the same access point by itself.
 #if defined(WIFI_SSID_2) && !defined(WIFI_PASSWORD_2)
 #define WIFI_PASSWORD_2 WIFI_PASSWORD
 #endif
@@ -835,20 +926,47 @@ static const KnownNetwork knownNetworks[] = {
 #endif
 };
 static constexpr size_t KNOWN_NETWORKS = sizeof(knownNetworks) / sizeof(knownNetworks[0]);
+static const uint32_t ROAM_CHECK_MS = 5UL * 60 * 1000;
+static const int ROAM_BELOW_DBM = -75;
+static const int ROAM_MARGIN_DB = 10;
+
+// Not a good time to move: the R4 or the bridge is being updated, or an image is being uploaded
+static bool wifiBusy() {
+  const uint32_t upload = lastUploadMs;
+  return updating || bridgeOtaRunning || (upload != 0 && millis() - upload < 60000);
+}
 
 static void keepWifi() {
-  static uint32_t lostSinceMs = 0;   // 0: connected
-  static uint32_t lastTryMs = 0;     // 0: nothing tried yet (start-up)
-  static bool scanning = false;
-  if (WiFi.status() == WL_CONNECTED) {
-    lostSinceMs = 0;
-    return;
-  }
+  enum Scan { NONE, TO_JOIN, TO_ROAM };
+  static Scan scan = NONE;
+  static uint32_t lostSinceMs = 0;     // 0: connected
+  static uint32_t lastTryMs = 0;       // 0: nothing tried yet (start-up)
+  static uint32_t lastRoamCheckMs = 0; // 0: not connected yet (the first check is 5 min after the connection)
   const uint32_t now = millis();
-  if (lostSinceMs == 0) {
-    lostSinceMs = now | 1;
-  }
-  if (!scanning) {
+  if (scan == NONE) {
+    if (WiFi.status() == WL_CONNECTED) {
+      lostSinceMs = 0;
+      if (lastRoamCheckMs == 0) {
+        lastRoamCheckMs = now | 1;
+      }
+      if (now - lastRoamCheckMs < ROAM_CHECK_MS) {
+        return;
+      }
+      lastRoamCheckMs = now | 1;
+      const int rssi = WiFi.RSSI();
+      if (rssi >= ROAM_BELOW_DBM || wifiBusy()) {
+        return;
+      }
+      if (WiFi.scanNetworks(true) != WIFI_SCAN_FAILED) {   // asynchronous, and the connection stays up during it
+        scan = TO_ROAM;
+        logEvent("Wi-Fi: bad signal %d dBm, looking for a better access point", rssi);
+      }
+      return;
+    }
+    lastRoamCheckMs = 0;
+    if (lostSinceMs == 0) {
+      lostSinceMs = now | 1;
+    }
     const bool due = lastTryMs == 0 || (now - lostSinceMs >= 10000 && now - lastTryMs >= 20000);
     if (!due) {
       return;
@@ -860,36 +978,66 @@ static void keepWifi() {
       WiFi.begin(knownNetworks[0].ssid, knownNetworks[0].password);
       return;
     }
-    scanning = true;
+    scan = TO_JOIN;
     return;
   }
   const int count = WiFi.scanComplete();
   if (count == WIFI_SCAN_RUNNING) {
     return;
   }
-  scanning = false;
+  const bool roaming = scan == TO_ROAM;
+  scan = NONE;
   lastTryMs = millis() | 1;
+
+  // The known access point heard best, and the one in use (when roaming)
+  uint8_t currentBssid[6] = {0};
+  const bool connected = WiFi.status() == WL_CONNECTED;
+  if (connected) {
+    memcpy(currentBssid, WiFi.BSSID(), 6);
+  }
+  int currentRssi = connected ? WiFi.RSSI() : -1000;
   int best = -1;
   int bestRssi = -1000;
+  int32_t bestChannel = 0;
+  uint8_t bestBssid[6] = {0};
   for (int i = 0; i < count; i++) {
 #if ARDUINO_USB_CDC_ON_BOOT
     Serial.printf("  %-32s channel %2d  %4d dBm\n", WiFi.SSID(i).c_str(), (int)WiFi.channel(i), (int)WiFi.RSSI(i));
 #endif
+    if (connected && memcmp(WiFi.BSSID(i), currentBssid, 6) == 0) {
+      currentRssi = WiFi.RSSI(i);   // measured with the others
+    }
     for (size_t k = 0; k < KNOWN_NETWORKS; k++) {
       if (WiFi.SSID(i) == knownNetworks[k].ssid && WiFi.RSSI(i) > bestRssi) {
         best = (int)k;
         bestRssi = WiFi.RSSI(i);
+        bestChannel = WiFi.channel(i);
+        memcpy(bestBssid, WiFi.BSSID(i), 6);
       }
     }
   }
   WiFi.scanDelete();
-  if (best < 0) {
-    best = 0;
-    logEvent("Wi-Fi: no known network heard (%d seen), trying %s", count, knownNetworks[0].ssid);
-  } else {
-    logEvent("Wi-Fi: joining %s, heard best (%d dBm)", knownNetworks[best].ssid, bestRssi);
+
+  if (roaming) {
+    if (!connected) {
+      return;   // lost during the scan: the loss path joins the best one
+    }
+    if (best < 0 || memcmp(bestBssid, currentBssid, 6) == 0 || bestRssi < currentRssi + ROAM_MARGIN_DB || wifiBusy()) {
+      logEvent("Wi-Fi: staying on %s (%d dBm), nothing heard %d dB better", WiFi.SSID().c_str(), currentRssi, ROAM_MARGIN_DB);
+      return;
+    }
+    logEvent("Wi-Fi: moving from %s (%d dBm) to %s (%d dBm)", WiFi.SSID().c_str(), currentRssi, knownNetworks[best].ssid, bestRssi);
+    WiFi.disconnect();
+    WiFi.begin(knownNetworks[best].ssid, knownNetworks[best].password, bestChannel, bestBssid);
+    return;
   }
-  WiFi.begin(knownNetworks[best].ssid, knownNetworks[best].password);
+  if (best < 0) {
+    logEvent("Wi-Fi: no known network heard (%d seen), trying %s", count, knownNetworks[0].ssid);
+    WiFi.begin(knownNetworks[0].ssid, knownNetworks[0].password);
+    return;
+  }
+  logEvent("Wi-Fi: joining %s, heard best (%d dBm)", knownNetworks[best].ssid, bestRssi);
+  WiFi.begin(knownNetworks[best].ssid, knownNetworks[best].password, bestChannel, bestBssid);
 }
 
 // ----------------------------------------------------------------
@@ -902,6 +1050,11 @@ void setup() {
   answer = static_cast<char *>(psramFound() ? ps_malloc(ANSWER_SIZE + 1) : malloc(ANSWER_SIZE + 1));
   image = static_cast<uint8_t *>(psramFound() ? ps_malloc(IMAGE_SIZE) : nullptr);   // no PSRAM: no update (too big for the RAM)
   received = static_cast<uint8_t *>(psramFound() ? ps_malloc(IMAGE_SIZE) : nullptr);
+  flashReady = LittleFS.begin(true);   // the spiffs partition; formatted at the first start (a few seconds)
+  if (!flashReady) {
+    logEvent("Flash: no file system, a pending update is lost if the bridge restarts");
+  }
+  loadPendingImage();
   logEvent("Bridge version " BRIDGE_VERSION);
 
 #if ARDUINO_USB_CDC_ON_BOOT
@@ -949,6 +1102,9 @@ void setup() {
 
   ArduinoOTA.setHostname(HOST_NAME);      // also starts the .local name
   ArduinoOTA.setPassword(OTA_PASSWORD);
+  ArduinoOTA.onStart([] { bridgeOtaRunning = true; });
+  ArduinoOTA.onEnd([] { bridgeOtaRunning = false; });
+  ArduinoOTA.onError([](ota_error_t) { bridgeOtaRunning = false; });
   ArduinoOTA.begin();
   MDNS.addService("http", "tcp", 80);
 

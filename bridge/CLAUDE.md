@@ -24,5 +24,5 @@
   `/command` are only those of the app (`commandKind`), plus `p` (the PERF line of the R4, kind 3, 2026-12-09). R4 update by DFU over the Wi-Fi (POST /update),
   VALIDATED on the machine 2026-12-08 (twice, ~8 s, settings kept). The bootloader 2341:0374 has two alternate settings (CodeFlash,
   DataFlash): its DFU functional descriptor follows the second. An image sent while the R4 is absent is kept PENDING and written when it
-  comes back (2026-12-09, not yet tried on the machine). Versions: the R4 answers `v` with `VERSION <v>` and holds `COFFEE_VERSION=<v>`
+  comes back (2026-12-09, validated on the machine), with a copy in LittleFS (`/pending.bin` + `/pending.txt`: tries, version) so a restart of the bridge keeps it (2026-12-09, VALIDATED: power cut of the bridge, then written at the R4 start). Versions: the R4 answers `v` with `VERSION <v>` and holds `COFFEE_VERSION=<v>`
   in its image (the R4 side is to be done in coffee_screen, by another session: do not change that format alone). Planned next: a stored journal.
