@@ -62,7 +62,8 @@ class SerialConsole {
     // Call on every loop pass: answers the commands received since the last pass. idle: nothing runs (no pump), a long answer
     // may then keep the loop away longer than the watchdog allows. The journal (j) is the exception: it is sent piece by piece, a
     // little in each pass and never waiting for the USB (see continueJournal() in SerialConsole.cpp).
-    void update(const Journal &journal, bool idle = true);
+    // journalTurn: the journal may go on in this pass (CoffeeMachine gives it every other pass, the screen draws in the others)
+    void update(const Journal &journal, bool idle = true, bool journalTurn = true);
 
     // A journal is being sent (not all of it written yet)
     bool sendingJournal() const { return !journalDone() || journalOutSent_ < journalOutLength_; }

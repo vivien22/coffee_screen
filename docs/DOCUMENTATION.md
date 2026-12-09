@@ -370,7 +370,9 @@ The answer to `j` (about 20 to 40 KB) is NOT written in one go, which kept the l
 regulation and the weights of the scale during an extraction: `SerialConsole::continueJournal()` writes a little in each pass, only what
 the USB buffer takes at once and 2 ms at most, with at most one search of a curve in the data flash per pass. The text is the same. The
 longest console pass while the journal goes out is about 29 ms (measured 2026-12-09): the checksum of one curve read from the data
-flash, about 21 ms (the data flash reads about 23 µs a byte), and the walk of the chain about 5 ms. Another line of the machine meanwhile (the
+flash, about 21 ms (the data flash reads about 23 µs a byte), and the walk of the chain about 5 ms. While the journal is sent the passes
+alternate: the journal goes on in one, the screen draws in the next (`CoffeeMachine::oddPass_`), so that the two longest tasks
+(~29 ms and up to ~26 ms) never add up in one pass beyond the 50 ms of the pump regulation; each waits less than a millisecond. Another line of the machine meanwhile (the
 answer to `p`, a TARE) first ends the journal line being written, then the journal goes on. A host that reads nothing for 2 s drops the
 rest of the journal.
 

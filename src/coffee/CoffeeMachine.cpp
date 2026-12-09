@@ -79,10 +79,16 @@ void CoffeeMachine::begin() {
 void CoffeeMachine::update() {
   PerfScope pass(PERF_LOOP);   // the time of this pass, console included, until the end of update()
 
+  // The two longest tasks of a pass never share one: the journal goes on (a search of a curve in the data flash, ~29 ms) in the even
+  // passes, the screen draws (up to ~26 ms) in the odd ones, while a journal is being sent (else it draws in every pass). A pass lasts
+  // well under 1 ms otherwise: either waits that much at most. Both together could have made a pass of ~55 ms, longer than the period
+  // of the pump regulation (50 ms).
+  oddPass_ = !oddPass_;
+
   platformTrace(TRACE_CONSOLE);
   {
     TaskScope task(TASK_CONSOLE);
-    console_.update(journal_.journal(), flashQuiet());   // answers a command of the serial line (reads only)
+    console_.update(journal_.journal(), flashQuiet(), !oddPass_);   // answers a command of the serial line (reads only)
     if (const char *line = console_.takeSettingsLine()) {
       consoleStart(flashQuiet());
       handleSettingsLine(line);
@@ -255,7 +261,7 @@ void CoffeeMachine::update() {
   // The pressure: the compact top of the screen while something runs, under STEAM in the steaming mode
   screen_.showPressure(now, pressure_.present(), extraction_.isActive(), pressure_.bar(), pressure_.valid());
   }   // (what the screen shows: TASK_SHOW)
-  {
+  if (oddPass_ || !console_.sendingJournal()) {   // (the journal goes on in the other passes: see above)
     PerfScope drawing(PERF_SCREEN);
     TaskScope task(TASK_SCREEN);
     screen_.update(now);

@@ -385,8 +385,10 @@ void SerialConsole::begin() {
   Serial.begin(115200);
 }
 
-void SerialConsole::update(const Journal &journal, bool idle) {
-  continueJournal();
+void SerialConsole::update(const Journal &journal, bool idle, bool journalTurn) {
+  if (journalTurn) {
+    continueJournal();
+  }
   while (Serial.available() > 0) {
     const int command = Serial.read();
     if (collecting_) {
@@ -433,7 +435,9 @@ void SerialConsole::update(const Journal &journal, bool idle) {
         piecePending_ = false;
         journalOutLength_ = journalOutSent_ = 0;
         journalProgressAt_ = millis();
-        continueJournal();   // the first slice at once
+        if (journalTurn) {
+          continueJournal();   // the first slice at once (else in the next pass)
+        }
       }
     } else if (command == 'p' || command == 'P') {
       platformTraceCommand(TRACE_COMMAND_PERF);
