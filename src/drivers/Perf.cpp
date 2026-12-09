@@ -75,7 +75,7 @@ static void statistics(char *text, size_t size, PerfCategory category) {
 
 static uint32_t taskMaxima[TASK_COUNT];
 static uint32_t taskMaximaPump[TASK_COUNT];
-static bool pumpOn = false;
+static uint32_t passTimes[TASK_COUNT];   // the longest run of each task in the pass going on (classed at its end)
 static const char *const TASK_NAMES[TASK_COUNT] = {
   "console", "inputs", "pressure", "extraction", "dimmer", "flash", "probe", "heater", "show", "screen"
 };
@@ -84,13 +84,18 @@ void perfTask(PerfTask task, uint32_t micros) {
   if (micros > taskMaxima[task]) {
     taskMaxima[task] = micros;
   }
-  if (pumpOn && micros > taskMaximaPump[task]) {
-    taskMaximaPump[task] = micros;
+  if (micros > passTimes[task]) {
+    passTimes[task] = micros;
   }
 }
 
-void perfSetPumpOn(bool on) {
-  pumpOn = on;
+void perfEndTasks(bool pumpPass) {
+  for (uint8_t i = 0; i < TASK_COUNT; i++) {
+    if (pumpPass && passTimes[i] > taskMaximaPump[i]) {
+      taskMaximaPump[i] = passTimes[i];
+    }
+    passTimes[i] = 0;
+  }
 }
 
 static void resetTasks() {

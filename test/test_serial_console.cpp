@@ -276,7 +276,7 @@ int main() {
     Serial.out.clear(); Serial.in = "p";
     console.update(j);
     CHECK(Serial.out == "PERF loop avg 0.00 sd 0.00 max 0.0 ms | screen avg 0.00 sd 0.00 max 0.0 ms | flash 0 ops max 0.0 ms | pump 0 passes loop avg 0.00 sd 0.00 max 0.0 ms | pump hist ms <1:0 1-2:0 2-5:0 5-10:0 10-20:0 >=20:0\nTASKS max ms (pump on) | console 0.0 (0.0) | inputs 0.0 (0.0) | pressure 0.0 (0.0) | extraction 0.0 (0.0) | dimmer 0.0 (0.0) | flash 0.0 (0.0) | probe 0.0 (0.0) | heater 0.0 (0.0) | show 0.0 (0.0) | screen 0.0 (0.0)\n");
-    perfSetPumpOn(true); perfTask(TASK_DIMMER, 12345); perfSetPumpOn(false); perfTask(TASK_SCREEN, 57100);   // the longest of each task, all and pump on
+    perfTask(TASK_DIMMER, 12345); perfEndTasks(true); perfTask(TASK_SCREEN, 57100); perfEndTasks(false);   // the longest of each task, all and pump on
     perfRecord(PERF_LOOP_PUMP, 8200); perfRecord(PERF_LOOP_PUMP, 3000);
     perfRecord(PERF_LOOP, 12345); perfRecord(PERF_LOOP, 800); perfRecord(PERF_SCREEN, 9849);
     perfRecord(PERF_FLASH, 45050); perfRecord(PERF_FLASH, 3000); perfRecord(PERF_FLASH, 100);

@@ -49,8 +49,9 @@ enum PerfTask : uint8_t {
 // The time of one run of a task, in microseconds
 void perfTask(PerfTask task, uint32_t micros);
 
-// The pump runs or not: the tasks measured from now count with the pump on, or not
-void perfSetPumpOn(bool on);
+// The end of a pass: its task times count with the pump on when pumpPass (the same rule as PERF_LOOP_PUMP: the pump ran from the
+// start of the pass to its end), else only in the maxima of all the passes
+void perfEndTasks(bool pumpPass);
 
 // The line for the console, without a newline: the longest time of each task, over all the passes and (in brackets) over those with
 // the pump on, then the maxima are reset:

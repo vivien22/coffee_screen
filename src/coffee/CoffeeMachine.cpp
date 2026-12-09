@@ -154,11 +154,11 @@ void CoffeeMachine::update() {
   // A pass counts in the loop time with the pump on (command p) when the pump ran from its start to its end: not the pass that starts
   // it (the settings are written before the pump starts, ~50 ms: the regulation has not begun) nor the one that stops it
   const bool pumpOn = extraction_.pumpLevel() > 0;
-  if (pumpOn && pumpWasOn_) {
+  const bool pumpPass = pumpOn && pumpWasOn_;   // the task times of this pass count with the pump on by the same rule (perfEndTasks())
+  if (pumpPass) {
     pass.also(PERF_LOOP_PUMP);
   }
   pumpWasOn_ = pumpOn;
-  perfSetPumpOn(pumpOn);   // the tasks from here (and the console and the inputs of the next pass) count with it
   {
     TaskScope task(TASK_DIMMER);
     dimmer_.setLevel(extraction_.pumpLevel());   // the extraction switches the SSR, the dimmer gets the level (drivers/PumpDimmer.h)
@@ -260,6 +260,7 @@ void CoffeeMachine::update() {
     TaskScope task(TASK_SCREEN);
     screen_.update(now);
   }
+  perfEndTasks(pumpPass);
 }
 
 
