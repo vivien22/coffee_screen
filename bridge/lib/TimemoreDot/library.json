@@ -5,7 +5,7 @@
   "keywords": "timemore, dot, scale, ble, bluetooth, nimble, esp32, coffee",
   "repository": {
     "type": "git",
-    "url": "https://github.com/vivien22/esp32_bridge.git"
+    "url": "https://github.com/vivien22/coffee_screen.git"
   },
   "authors": [
     {
@@ -13,7 +13,7 @@
       "url": "https://github.com/vivien22"
     }
   ],
-  "license": "MIT",
+  "license": "PolyForm-Noncommercial-1.0.0",
   "frameworks": "arduino",
   "platforms": "espressif32",
   "dependencies": [
