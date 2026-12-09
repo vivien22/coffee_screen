@@ -48,7 +48,7 @@ static SemaphoreHandle_t r4WriteLock;   // the web page and the weight task both
 // ---------------------------------------------------------------- Event log
 // The last events (Wi-Fi lost and back, Bluetooth errors, USB device gone, restarts), at /log. Kept in the RTC memory that survives a
 // software reset, a crash or the watchdog (not a power loss): what happened just before a restart is still there after it.
-static const size_t EVENT_STORAGE_SIZE = 6000;   // about 75 events
+static const size_t EVENT_STORAGE_SIZE = 7216;   // 90 events (the RTC memory of the ESP32-S3 is 8 KB)
 RTC_NOINIT_ATTR static uint32_t eventStorage[EVENT_STORAGE_SIZE / 4];
 static EventLog events;
 static SemaphoreHandle_t eventLock;

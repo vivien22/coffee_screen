@@ -253,7 +253,7 @@ MIT licence, see [LICENSE](LICENSE).
   - `GET /state`: JSON `{"r4":true,"scale":"connected","grams":36.4,"battery":80,"weightsSent":..,"weightsFailed":..,"rssi":-84}`,
     `grams` null without a weight, `battery` -1 without the scale;
   - `POST /tare`; `GET /journal` (the same as `/command?c=j`).
-- **Event log:** `GET /log` (text, also linked from `/status`): the last ~75 events, oldest first, each with its boot number and uptime:
+- **Event log:** `GET /log` (text, also linked from `/status`): the last 90 events, oldest first, each with its boot number and uptime:
   Wi-Fi association, IP, disconnections (with the reason, repeats counted), weak signal (< -82 dBm), scale Bluetooth messages (state
   changes, failed connections), USB state of the R4, failed weights, R4 update steps, low memory, and at each boot the reset reason
   (power on, CRASH, watchdog, BROWNOUT...). Kept in RTC memory: it survives a crash or software restart, not a power loss.
