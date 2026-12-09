@@ -364,12 +364,12 @@ where the loop was and which command of the console came last, e.g. `watchdog (i
 for the other end (except the debugging command `d`): when nothing is read any more, the rest of an answer is dropped (`src/drivers/ConsoleOut.h`).
 
 **The simplest way: double-click `tools/read_journal.bat`** (or open `tools/journal_viewer.html` in Chrome or Edge). The page reads the USB serial
-port itself (Web Serial API), sends `j`, and draws the journal: a summary, the water of each extraction, the duration and the temperatures,
+port itself (Web Serial API), sends `j`, and draws the journal: a summary, the water of each extraction,
 the **flow curves** (below), a table, and the text the machine sent. The first time it asks which port is the machine (then it remembers: the next time the journal is read
 as soon as the page opens). It closes the port after the answer, so nothing stays blocked; close the serial monitors before. The button
 Opened with `#demo` at the end of its address, the page shows made up extractions without a machine. The box **only target reached** hides, in the charts, the curves and the table, the
 extractions that ended otherwise (button, no water, maximum time); the cards of the summary still count them all, and the browser
-remembers the choice. It is checked until unchecked, and the charts of the water, the duration and the temperatures show the
+remembers the choice. It is checked until unchecked, and the chart of the water shows the
 most recent extraction on the left (2026-12-08).
 
 #### The journal on a phone
