@@ -82,9 +82,9 @@ size_t formatJournalEntry(const JournalEntry &entry, char *out, size_t size) {
     }
   }
 
-  // A long pass of the loop while the pump ran (the regulation every 50 ms is late from there on), at the very end of the line:
+  // The longest pass of the loop while the pump ran (the regulation every 50 ms is late from 50 ms on), at the very end of the line:
   // the page and journal_view.py read the fields before it and ignore the rest
-  if (entry.slowPass * SLOW_PASS_STEP_MS >= SLOW_PASS_SHOW_MS) {
+  if (entry.slowPass > 0) {
     length += (size_t)snprintf(out + length, size - length, " | pass %u ms", (unsigned)(entry.slowPass * SLOW_PASS_STEP_MS));
   }
   return length >= size ? size - 1 : length;

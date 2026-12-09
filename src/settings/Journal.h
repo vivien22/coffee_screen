@@ -79,10 +79,9 @@ struct __attribute__((packed)) JournalEntry {
 static_assert(sizeof(JournalEntry) == 19, "the layout of the journal in the data flash");
 
 // The longest pass of the loop (CoffeeMachine::update(), the console included) while the pump ran, kept in the entry in steps of 2 ms (6 bits:
-// 0..126 ms, more is kept as 126). The line of the journal says it from SLOW_PASS_SHOW_MS on, so that the usual lines stay as they were.
+// 0..126 ms, more is kept as 126). The line of the journal says it whenever it is not 0 (0 = no pump pass, or an entry before 2026-12-09).
 static const uint8_t SLOW_PASS_STEP_MS = 2;
 static const uint8_t SLOW_PASS_MAX_STEPS = 63;
-static const uint8_t SLOW_PASS_SHOW_MS = 40;
 
 static const uint8_t JOURNAL_COUNT = 50;
 static const uint16_t CURVE_BYTES = 5 * CURVE_SAMPLES;         // the most data of one curve: In, Out, pressure, weight and pump of each sample
