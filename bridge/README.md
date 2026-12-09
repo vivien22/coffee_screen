@@ -276,7 +276,9 @@ MIT licence, see [LICENSE](LICENSE).
   `COFFEE_VERSION=<version>` ended by a zero in the firmware, `unknown` without it) or null, with `pendingMinutes` and
   `pendingTries`. A version is letters, digits and ` .:+_-` only.
 
-1. Copy `src/bridge/wifi_secrets.example.h` to `src/bridge/wifi_secrets.h` and fill it in.
+1. Copy `src/bridge/wifi_secrets.example.h` to `src/bridge/wifi_secrets.h` and fill it in. A second network is optional (`WIFI_SSID_2`,
+   and `WIFI_PASSWORD_2` if its password differs): with no order of preference, the bridge scans at start-up and after 10 s
+   without a connection, and joins the known network it hears best; it never leaves a working network for a better one.
 2. First upload by USB: `pio run -e esp32s3_bridge -t upload`.
 3. Wiring: the USB cable to the R4 with its VBUS wire cut, both boards fed by the same 5 V supply (common ground). Disconnect the 5 V of
    the supply from the ESP32 board before plugging it into a PC.

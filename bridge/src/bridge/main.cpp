@@ -801,7 +801,6 @@ static void handleLog() {
 #if ARDUINO_USB_CDC_ON_BOOT
 static void printState() {
   static uint32_t lastMs = 0;
-  static uint32_t lastScanMs = 0;
   if (millis() - lastMs < 5000) {
     return;
   }
@@ -811,26 +810,87 @@ static void printState() {
   Serial.printf("Scale: %s, %.1f g\n", TimemoreDot::stateName(dot.state()), reading.grams);
 
   if (WiFi.status() == WL_CONNECTED) {
-    Serial.printf("Connected to %s: http://%s (%d dBm)\n", WIFI_SSID, WiFi.localIP().toString().c_str(), (int)WiFi.RSSI());
+    Serial.printf("Connected to %s: http://%s (%d dBm)\n", WiFi.SSID().c_str(), WiFi.localIP().toString().c_str(), (int)WiFi.RSSI());
     return;
   }
-  if (lastScanMs != 0 && millis() - lastScanMs < 30000) {   // a scan stops the connection being tried: give it time
-    Serial.printf("Connecting to %s (status %d)\n", WIFI_SSID, (int)WiFi.status());
-    return;
-  }
-  lastScanMs = millis();
-  Serial.printf("Not connected to %s (status %d). Networks seen:\n", WIFI_SSID, (int)WiFi.status());
-  WiFi.disconnect();
-  delay(500);
-  const int count = WiFi.scanNetworks();   // blocks a few seconds
-  Serial.printf("  %d network(s)\n", count);   // negative: the scan itself failed
-  for (int i = 0; i < count; i++) {
-    Serial.printf("  %-32s channel %2d  %4d dBm  security %d\n", WiFi.SSID(i).c_str(), (int)WiFi.channel(i), (int)WiFi.RSSI(i), (int)WiFi.encryptionType(i));
-  }
-  WiFi.scanDelete();
-  WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
+  Serial.printf("Not connected (status %d); the networks heard are listed at each scan\n", (int)WiFi.status());
 }
 #endif
+
+// ---------------------------------------------------------------- Wi-Fi: the network heard best
+// WIFI_SSID / WIFI_PASSWORD, plus WIFI_SSID_2 / WIFI_PASSWORD_2 if wifi_secrets.h defines them (WIFI_PASSWORD if no WIFI_PASSWORD_2). No order of preference: at start-up,
+// and after 10 s without a connection, the bridge scans and joins the known network it hears best. It never leaves a working network
+// for a better one (that would cut the connections); on a short loss the Wi-Fi of the core first retries the same network by itself.
+#if defined(WIFI_SSID_2) && !defined(WIFI_PASSWORD_2)
+#define WIFI_PASSWORD_2 WIFI_PASSWORD
+#endif
+struct KnownNetwork {
+  const char *ssid;
+  const char *password;
+};
+static const KnownNetwork knownNetworks[] = {
+  {WIFI_SSID, WIFI_PASSWORD},
+#ifdef WIFI_SSID_2
+  {WIFI_SSID_2, WIFI_PASSWORD_2},
+#endif
+};
+static constexpr size_t KNOWN_NETWORKS = sizeof(knownNetworks) / sizeof(knownNetworks[0]);
+
+static void keepWifi() {
+  static uint32_t lostSinceMs = 0;   // 0: connected
+  static uint32_t lastTryMs = 0;     // 0: nothing tried yet (start-up)
+  static bool scanning = false;
+  if (WiFi.status() == WL_CONNECTED) {
+    lostSinceMs = 0;
+    return;
+  }
+  const uint32_t now = millis();
+  if (lostSinceMs == 0) {
+    lostSinceMs = now | 1;
+  }
+  if (!scanning) {
+    const bool due = lastTryMs == 0 || (now - lostSinceMs >= 10000 && now - lastTryMs >= 20000);
+    if (!due) {
+      return;
+    }
+    lastTryMs = now | 1;
+    WiFi.disconnect();
+    if (WiFi.scanNetworks(true) == WIFI_SCAN_FAILED) {   // asynchronous: the web server and the R4 keep running
+      logEvent("Wi-Fi: scan failed, joining %s", knownNetworks[0].ssid);
+      WiFi.begin(knownNetworks[0].ssid, knownNetworks[0].password);
+      return;
+    }
+    scanning = true;
+    return;
+  }
+  const int count = WiFi.scanComplete();
+  if (count == WIFI_SCAN_RUNNING) {
+    return;
+  }
+  scanning = false;
+  lastTryMs = millis() | 1;
+  int best = -1;
+  int bestRssi = -1000;
+  for (int i = 0; i < count; i++) {
+#if ARDUINO_USB_CDC_ON_BOOT
+    Serial.printf("  %-32s channel %2d  %4d dBm\n", WiFi.SSID(i).c_str(), (int)WiFi.channel(i), (int)WiFi.RSSI(i));
+#endif
+    for (size_t k = 0; k < KNOWN_NETWORKS; k++) {
+      if (WiFi.SSID(i) == knownNetworks[k].ssid && WiFi.RSSI(i) > bestRssi) {
+        best = (int)k;
+        bestRssi = WiFi.RSSI(i);
+      }
+    }
+  }
+  WiFi.scanDelete();
+  if (best < 0) {
+    best = 0;
+    logEvent("Wi-Fi: no known network heard (%d seen), trying %s", count, knownNetworks[0].ssid);
+  } else {
+    logEvent("Wi-Fi: joining %s, heard best (%d dBm)", knownNetworks[best].ssid, bestRssi);
+  }
+  WiFi.begin(knownNetworks[best].ssid, knownNetworks[best].password);
+}
 
 // ----------------------------------------------------------------
 
@@ -881,7 +941,7 @@ void setup() {
   dot.setLog(&scaleLog);
   WiFi.setHostname(HOST_NAME);
   WiFi.mode(WIFI_STA);
-  WiFi.begin(WIFI_SSID, WIFI_PASSWORD);   // it connects again by itself after a loss
+  // joined by keepWifi() from the loop: the known network heard best; the core then reconnects by itself after a short loss
 
   dot.begin();   // never a tare on connection: the R4 takes the weight at the start of the extraction as its zero
   xTaskCreate(scaleTask, "scale", 8192, nullptr, 3, nullptr);
@@ -905,6 +965,7 @@ void setup() {
 }
 
 void loop() {
+  keepWifi();
 #if ARDUINO_USB_CDC_ON_BOOT
   printState();
 #endif
