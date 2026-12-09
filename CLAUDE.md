@@ -74,7 +74,7 @@ CJMCU-111 encoder, MAX31865 + PT100, PID heater, pump and 3-way valve relays, tw
   `PREINFUSION_AUTO` (51) = "Auto"; the encoder goes Off, Auto, 1 ml... (notches in `ParameterEditor::adjust`). The words are drawn with `FontWord` (6 letters, size of the small digits, appended to `Fonts.h`
   from the Poppins-Bold.ttf of Google Fonts main, whose digits are identical to ours) by `drawPreinfusionSetting()`. Auto =
   `PROFILE_TARGET_RESISTANCE` in the pre-infusion phase (not a GaggiMate target), ended by `coffee/PuckResistance.h` (In - Out drops
-  under 60 % of its peak for 0.5 s, first guesses); at `pretimeout` without it the extraction is NOT lost any more (asked by the user 2026-12-06,
+  under 80 % of its peak for 0.3 s; 60 % / 0.5 s until 2026-12-09, changed because the end was often not detected; still guesses); at `pretimeout` without it the extraction is NOT lost any more (asked by the user 2026-12-06,
   REPLACES "the WHOLE extraction stops (END_TIMER)"): it goes straight on to the RUNNING phase, the wait skipped, up to the target volume
   (estimate or weight); `ExtractionController::update()`. Such an extraction (and one paused for lack of water) is `degraded()`: NOT
   `calibratable()`, so no CAL offered and no loss correction by the scale (asked by the user 2026-12-06). ONE timeout for the pre-infusion in volume and Auto (asked by the user): `pretimeout` (phone setting, 5..120 s, default = the

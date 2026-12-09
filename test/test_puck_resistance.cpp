@@ -31,12 +31,12 @@ int main() {
     p.begin(0);
     CHECK(!p.tick(1000, 0.5f));                 // the pump starts: not judged, even a low flow
     CHECK(!p.tick(2000, 5.0f) && p.peak() == 5.0f);
-    CHECK(!p.tick(2500, 4.0f));                 // 80 %: the puck still takes the water
-    CHECK(!p.tick(3000, 2.9f));                 // under 60 %: not yet confirmed
-    CHECK(!p.tick(3250, 4.5f));                 // a short dip is forgotten
+    CHECK(!p.tick(2500, 4.5f));                 // 90 %: the puck still takes the water
+    CHECK(!p.tick(3000, 3.9f));                 // under 80 %: not yet confirmed
+    CHECK(!p.tick(3150, 4.5f));                 // a short dip is forgotten
     CHECK(!p.tick(3500, 2.0f));
-    CHECK(!p.tick(3900, 2.0f));
-    CHECK(p.tick(4000, 2.0f));                  // 500 ms under 60 %: the puck resists
+    CHECK(!p.tick(3700, 2.0f));
+    CHECK(p.tick(3800, 2.0f));                  // 300 ms under 80 %: the puck resists
   }
   {
     PuckResistance p;                           // the pump hardly runs: no resistance seen in a weak flow

@@ -184,8 +184,8 @@
 // in the pre-infusion too low never makes it open); later a pressure transducer (PIN_PRESSURE) will judge it instead. First guesses,
 // to tune on the machine with the curves of the journal.
 #define PREINFUSION_AUTO_SETTLE_MS            2000UL
-#define PREINFUSION_AUTO_DROP_PERCENT         60
-#define PREINFUSION_AUTO_CONFIRM_MS           500UL
+#define PREINFUSION_AUTO_DROP_PERCENT         80      // 60 until 2026-12-09 (the end of the pre-infusion was often not detected)
+#define PREINFUSION_AUTO_CONFIRM_MS           300UL   // 500 until 2026-12-09
 #define PREINFUSION_AUTO_MIN_PEAK_ML_PER_S    1.0f    // a lower highest flow is not judged (the pump hardly runs)
 
 // Standby: after STANDBY_MINUTES without any action (encoder turn or push, extraction) the heater is switched
