@@ -133,7 +133,10 @@ CJMCU-111 encoder, MAX31865 + PT100, PID heater, pump and 3-way valve relays, tw
   (`ScreenController::standbyScreenOff()`), until the wake-up. A setting of the phone since the same day: `screenoff`, the 8th value
   of the remote area (10 bytes, 8100..8109: it is FULL, the boot log is at 8110).
 - ESP32 bridge (repo esp32_bridge, 2026-12-08): the ESP32-S3 as USB host of the R4: scale, journal page over Wi-Fi, R4 flash
-  (`POST /update`). It keeps a COPY of `tools/journal_viewer.html` (`web/`): copy it there after any change. The app uses it
+  (`POST /update`). It keeps a COPY of `tools/journal_viewer.html` (`web/`): copy it there after any change. Since 2026-12-09 (asked by the user)
+  an image sent while the R4 is off waits in the bridge and is written at the next power-on; console `v` answers `VERSION <v>` and the
+  image holds `COFFEE_VERSION=<v>` (`src/Version.h`, `tools/version.py`): keep that format, the bridge reads it. `tools/check.sh deploy`
+  (local only, in `.git/info/exclude`) prints `WAIT` and exits 2 when the R4 is pending. The app uses it
   (`BridgeLink`) when the board is not on its USB.
 - Android app (`tools/android/`, asked by the user 2026-12-05, tried on their S26+): Java, usb-serial-for-android, a WebView of
   `tools/journal_viewer.html` (copied at build: a single viewer; the page talks to the app through `window.AndroidSerial`, hides the raw

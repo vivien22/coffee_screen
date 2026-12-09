@@ -348,6 +348,11 @@ says nothing by itself, and reading writes nothing: nothing has to be flashed. W
 pio device monitor                     # (or any serial monitor, 115200 baud), then type j
 ```
 
+The letter `v` prints the **version** of the firmware, `VERSION <short git hash>[+dirty] <date of that commit>` (for example
+`VERSION 0ffdb6d+dirty 2026-12-09`): `tools/version.py` writes it at the build of `nano_r4` into `src/version_generated.h` (not
+committed), `src/Version.h` gives `unknown` without it. The firmware image also holds it as the text `COFFEE_VERSION=<version>`, so
+that the ESP32 bridge knows the version of an image before it writes it.
+
 The letter `p` prints one line of the **performance trace** (`src/drivers/Perf.{h,cpp}`) and starts it again: the longest pass of the
 loop (`CoffeeMachine::update()`, the console included since 2026-12-09; the pass that prints this line counts in the next `p`), the longest drawing (`ScreenController::update()`) and the number and the longest
 time of the data flash block operations, all since the previous `p`, for example
@@ -395,7 +400,9 @@ the last one, to look at it again without the machine; the tab **Settings** list
 Without the board on its USB, the app looks for the **coffee bridge** on the Wi-Fi (an ESP32-S3 plugged into the board, repo
 [esp32_bridge](https://github.com/vivien22/esp32_bridge), http://coffee-screen.local): journal and settings go through it, the weight
 and the Tare button are those of the scale it holds. That is the only use the app makes of the network. The bridge also serves this
-same page to a browser, and flashes the board over the Wi-Fi (see its README). The page is `tools/journal_viewer.html`, copied into the app at every build.
+same page to a browser, and flashes the board over the Wi-Fi (see its README). Sent while the machine is off, the firmware is kept by
+the bridge and written when the machine is switched on (`sh tools/check.sh deploy` then prints a line `WAIT` and ends with the
+status 2); the bridge page `/status` shows the version the board runs (its answer to `v`) and the one waiting. The page is `tools/journal_viewer.html`, copied into the app at every build.
 
 Build it with Android Studio (*Open*, the `tools/android` folder) or from that folder with `./gradlew assembleDebug` (`JAVA_HOME` = the
 `jbr` folder of Android Studio, `local.properties` with `sdk.dir=...`), then install `app/build/outputs/apk/debug/app-debug.apk` on

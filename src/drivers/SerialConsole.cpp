@@ -5,8 +5,13 @@
 #include "Perf.h"
 #include "../platform/Platform.h"
 #include "ConsoleOut.h"
+#include "../Version.h"
 #include <stdio.h>
 #include <string.h>
+
+// The version, as the ESP32 bridge looks for it in the image (src/Version.h): the answer to v prints what follows the '='
+static const char FIRMWARE_VERSION_TAG[] = "COFFEE_VERSION=" FIRMWARE_VERSION;
+static const size_t VERSION_TAG_HEAD = sizeof("COFFEE_VERSION=") - 1;
 
 // The text of a curve line is gathered and sent by pieces: one write (a USB packet) per number would be thousands of them
 struct Pieces {
@@ -449,6 +454,10 @@ void SerialConsole::update(const Journal &journal, bool idle, bool journalTurn) 
       char tasks[320];
       perfTakeTaskLine(tasks, sizeof(tasks));   // the longest time of each task of a pass
       consolePrintln((const char *)tasks);
+    } else if (command == 'v' || command == 'V') {
+      consoleStart(idle);
+      consolePrint("VERSION ");
+      consolePrintln(FIRMWARE_VERSION_TAG + VERSION_TAG_HEAD);
     } else if (command == 'd' || command == 'D') {
       dimmerAsked_ = true;
     } else if (command == 'b' || command == 'B') {

@@ -8,6 +8,9 @@
     p   prints one line of the performance trace (drivers/Perf.h): the longest pass of the loop, the longest drawing and the data flash
         block operations since the last p, then a line "BOOT ..." with the causes of the last starts (settings/BootLog.h), e.g. "PERF loop max 12.3 ms | screen max 9.8 ms | flash 3 ops max 45.1 ms", then starts it again
 
+    v   prints the version of the firmware (src/Version.h), e.g. "VERSION 2fa2b4e+dirty 2026-12-09"; the ESP32 bridge asks it when
+        the machine connects
+
     d   prints one line of the state of the pump dimmer (drivers/PumpDimmer.h), e.g. "DIMMER I2C ready 1 | 50 Hz 420 ms ago | level
         100 % asked 100 % | last answer 120 ms ago | operations 5310 lost 0 | bus recoveries 0 | resets 0 | silences 0"; the console
         only notes the letter (dimmerAsked()), the machine prints it

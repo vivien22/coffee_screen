@@ -1,0 +1,12 @@
+// The version of the firmware: "<short git hash>[+dirty] <date of that commit>", written by tools/version.py at the build of the env
+// nano_r4 into src/version_generated.h (not committed). "unknown" without it (the host tests, the other envs).
+// The console answers v with "VERSION <version>", and the image holds "COFFEE_VERSION=<version>" ended by a zero (FIRMWARE_VERSION_TAG
+// in SerialConsole.cpp): the ESP32 bridge (esp32_bridge) reads both. Letters, digits and " .:+_-" only, 47 characters at most.
+#pragma once
+
+#if __has_include("version_generated.h")
+#include "version_generated.h"
+#endif
+#ifndef FIRMWARE_VERSION
+#define FIRMWARE_VERSION "unknown"
+#endif

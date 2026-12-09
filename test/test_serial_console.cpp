@@ -13,6 +13,7 @@
 #include "src/drivers/Perf.h"
 #include "TestSupport.h"
 #include "src/drivers/ConsoleOut.h"
+#include "src/Version.h"
 
 extern unsigned long watchdogKicks;   // ArduinoStubs.cpp
 
@@ -267,6 +268,16 @@ int main() {
     Serial.out.clear(); Serial.in = "j";
     console.update(j);
     CHECK(watchdogKicks == kicks && Serial.out == whole);
+  }
+
+  // ---- the command v: the version (src/Version.h), the text the ESP32 bridge reads
+  {
+    Serial.out.clear(); Serial.in = "v";
+    console.update(j);
+    CHECK(Serial.out == std::string("VERSION ") + FIRMWARE_VERSION + "\n");
+    Serial.out.clear(); Serial.in = "V\n";
+    console.update(j);
+    CHECK(Serial.out == std::string("VERSION ") + FIRMWARE_VERSION + "\n");
   }
 
   // ---- the command p: one line of the performance trace, then the maxima start again
