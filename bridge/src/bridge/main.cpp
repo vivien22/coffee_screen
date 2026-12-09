@@ -16,6 +16,9 @@
 #include <UsbCdcHost.h>
 #include <WebServer.h>
 #include <WiFi.h>
+#include <esp_system.h>
+
+#include <EventLog.h>
 
 #include "page.h"   // the journal page, generated at the build (tools/embed_page.py)
 
@@ -41,6 +44,85 @@ static TimemoreDot dot;
 static WebServer web(80);
 
 static SemaphoreHandle_t r4WriteLock;   // the web page and the weight task both write to the R4
+
+// ---------------------------------------------------------------- Event log
+// The last events (Wi-Fi lost and back, Bluetooth errors, USB device gone, restarts), at /log. Kept in the RTC memory that survives a
+// software reset, a crash or the watchdog (not a power loss): what happened just before a restart is still there after it.
+static const size_t EVENT_STORAGE_SIZE = 6000;   // about 75 events
+RTC_NOINIT_ATTR static uint32_t eventStorage[EVENT_STORAGE_SIZE / 4];
+static EventLog events;
+static SemaphoreHandle_t eventLock;
+
+static void logEvent(const char *format, ...) __attribute__((format(printf, 1, 2)));
+static void logEvent(const char *format, ...) {
+  char text[EventLog::TEXT_SIZE + 24];
+  va_list args;
+  va_start(args, format);
+  vsnprintf(text, sizeof(text), format, args);
+  va_end(args);
+  if (eventLock == nullptr) {
+    return;
+  }
+  xSemaphoreTake(eventLock, portMAX_DELAY);
+  events.add(millis(), text);
+  xSemaphoreGive(eventLock);
+#if ARDUINO_USB_CDC_ON_BOOT
+  Serial.printf("[%8.3f s] %s\n", millis() / 1000.0f, text);   // the diagnostic env shows them live
+#endif
+}
+
+// What the scale library says (state changes, failed connections, Bluetooth errors), line by line, into the log
+class ScaleLogPrint : public Print {
+  public:
+    size_t write(uint8_t c) override {
+      if (c == '\n') {
+        line_[length_] = '\0';
+        if (length_ > 0) {
+          logEvent("scale: %s", line_);
+        }
+        length_ = 0;
+      } else if (c != '\r' && length_ < sizeof(line_) - 1) {
+        line_[length_++] = (char)c;
+      }
+      return 1;
+    }
+  private:
+    char line_[EventLog::TEXT_SIZE - 8];
+    size_t length_ = 0;
+};
+static ScaleLogPrint scaleLog;
+
+static const char *resetReasonName(esp_reset_reason_t reason) {
+  switch (reason) {
+    case ESP_RST_POWERON: return "power on";
+    case ESP_RST_SW: return "software restart (update or OTA)";
+    case ESP_RST_PANIC: return "CRASH (panic)";
+    case ESP_RST_INT_WDT: return "CRASH (interrupt watchdog)";
+    case ESP_RST_TASK_WDT: return "CRASH (task watchdog)";
+    case ESP_RST_WDT: return "CRASH (watchdog)";
+    case ESP_RST_BROWNOUT: return "BROWNOUT (supply dipped)";
+    case ESP_RST_DEEPSLEEP: return "deep sleep";
+    case ESP_RST_EXT: return "reset pin";
+    default: return "unknown";
+  }
+}
+
+// The reasons of a Wi-Fi loss that matter here (esp_wifi_types.h); the others by their number only
+static const char *wifiReasonName(int reason) {
+  switch (reason) {
+    case 2: return "auth expired";
+    case 4: return "inactivity";
+    case 8: return "left by the access point";
+    case 15: return "4-way handshake timeout (password?)";
+    case 200: return "beacon timeout (signal lost)";
+    case 201: return "no access point found";
+    case 202: return "authentication failed (password?)";
+    case 203: return "association failed";
+    case 204: return "handshake timeout";
+    case 205: return "connection failed";
+    default: return "";
+  }
+}
 
 static char *answer = nullptr;
 static volatile size_t answerLength = 0;
@@ -123,6 +205,11 @@ static void weightTask(void *) {
         weightsSent = weightsSent + 1;
       } else {
         weightsFailed = weightsFailed + 1;
+        static uint32_t lastFailLogMs = 0;
+        if (millis() - lastFailLogMs > 30000) {   // not one line for each weight
+          lastFailLogMs = millis();
+          logEvent("USB: a weight could not be sent to the R4 (%lu failed so far)", (unsigned long)weightsFailed);
+        }
       }
     }
     vTaskDelay(pdMS_TO_TICKS(10));
@@ -132,6 +219,7 @@ static void weightTask(void *) {
 // ---------------------------------------------------------------- R4 update (DFU)
 
 static void setUpdate(const char *text) {
+  logEvent("R4 update: %s", text);
   strncpy(updateText, text, sizeof(updateText) - 1);
   updateText[sizeof(updateText) - 1] = '\0';
 }
@@ -353,7 +441,7 @@ static void handleStatus() {
     page += F(")");
   }
   page += F("</p><form method=post action=/tare><button>Tare</button></form>"
-            "<p><a href=/journal>The journal as text</a></p><p>R4 update: ");
+            "<p><a href=/journal>The journal as text</a> | <a href=/log>The event log of the bridge</a></p><p>R4 update: ");
   page += updateText;
   if (updatePercent >= 0) {
     page += ' ';
@@ -478,6 +566,79 @@ static void handleState() {
   web.send(200, "application/json", json);
 }
 
+// ---------------------------------------------------------------- Event log: watching and page
+
+// Called from the loop: the changes that no callback tells (the R4 on the USB, the signal, the memory)
+static void watchEvents() {
+  static uint32_t lastMs = 0;
+  if (millis() - lastMs < 500) {
+    return;
+  }
+  lastMs = millis();
+
+  static bool first = true;
+  static bool r4Was = false, bootloaderWas = false;
+  static char statusWas[40] = "";
+  const bool r4Now = r4.isConnected();
+  const bool bootloaderNow = r4.isInBootloader();
+  if (first || r4Now != r4Was || bootloaderNow != bootloaderWas) {
+    logEvent("USB: Nano R4 %s", r4Now ? "connected" : bootloaderNow ? "in its bootloader" : "gone");
+    r4Was = r4Now;
+    bootloaderWas = bootloaderNow;
+  }
+  const char *status = r4.status();   // the text of the USB host: why it does not connect, the errors
+  if (strcmp(status, statusWas) != 0) {
+    strncpy(statusWas, status, sizeof(statusWas) - 1);
+    logEvent("USB: %s", status);
+  }
+
+  // The signal: one line when it gets weak, one when it is back (two thresholds, so that it does not flap)
+  static bool weak = false;
+  if (WiFi.status() == WL_CONNECTED) {
+    const int rssi = WiFi.RSSI();
+    if (!weak && rssi < -82) {
+      weak = true;
+      logEvent("Wi-Fi: weak signal %d dBm", rssi);
+    } else if (weak && rssi > -76) {
+      weak = false;
+      logEvent("Wi-Fi: signal back to %d dBm", rssi);
+    }
+  }
+
+  static bool lowMemory = false;
+  const uint32_t freeNow = ESP.getFreeHeap();
+  if (!lowMemory && freeNow < 30000) {
+    lowMemory = true;
+    logEvent("Memory: only %lu B free", (unsigned long)freeNow);
+  } else if (lowMemory && freeNow > 45000) {
+    lowMemory = false;
+    logEvent("Memory: back to %lu B free", (unsigned long)freeNow);
+  }
+  first = false;
+}
+
+// /log : the events, oldest first, with the number of their boot and the uptime of it
+static void handleLog() {
+  String text;
+  text.reserve(7000);
+  xSemaphoreTake(eventLock, portMAX_DELAY);
+  char head[112];
+  snprintf(head, sizeof(head), "Boot %u, uptime %lu s, %lu events since the log was cleared (%u kept)\n", (unsigned)events.boot(),
+           (unsigned long)(millis() / 1000), (unsigned long)events.total(), (unsigned)events.size());
+  text += head;
+  for (size_t i = 0; i < events.size(); i++) {
+    EventLog::Entry entry;
+    if (events.get(i, entry)) {
+      char line[EventLog::TEXT_SIZE + 40];
+      snprintf(line, sizeof(line), "boot %u  %9.3f s  %s\n", (unsigned)entry.boot, entry.ms / 1000.0f, entry.text);
+      text += line;
+    }
+  }
+  xSemaphoreGive(eventLock);
+  web.sendHeader("Cache-Control", "no-store");
+  web.send(200, "text/plain; charset=utf-8", text);
+}
+
 // ---------------------------------------------------------------- Diagnostic (env esp32s3_bridge_diag)
 // The USB port stays a serial line to the PC (no R4): it tells what the Wi-Fi and the scale do.
 #if ARDUINO_USB_CDC_ON_BOOT
@@ -518,20 +679,47 @@ static void printState() {
 
 void setup() {
   r4WriteLock = xSemaphoreCreateMutex();
+  eventLock = xSemaphoreCreateMutex();
+  const bool kept = events.begin(eventStorage, sizeof(eventStorage));
+  logEvent("Boot %u: %s%s", (unsigned)events.boot(), resetReasonName(esp_reset_reason()), kept ? "" : " (log was empty)");
   answer = static_cast<char *>(psramFound() ? ps_malloc(ANSWER_SIZE + 1) : malloc(ANSWER_SIZE + 1));
   image = static_cast<uint8_t *>(psramFound() ? ps_malloc(IMAGE_SIZE) : nullptr);   // no PSRAM: no update (too big for the RAM)
 
 #if ARDUINO_USB_CDC_ON_BOOT
   Serial.begin(115200);
-  WiFi.onEvent([](arduino_event_id_t, arduino_event_info_t info) {
-    Serial.printf("Wi-Fi disconnected, reason %d\n", (int)info.wifi_sta_disconnected.reason);
-  }, ARDUINO_EVENT_WIFI_STA_DISCONNECTED);
-  dot.setLog(&Serial);
 #else
   r4.setDfuProduct(R4_BOOTLOADER);
   r4.begin(R4_VENDOR, R4_PRODUCT, onR4Data);
 #endif
 
+  WiFi.onEvent([](arduino_event_id_t event, arduino_event_info_t info) {   // runs in the Wi-Fi task
+    switch (event) {
+      case ARDUINO_EVENT_WIFI_STA_CONNECTED:
+        logEvent("Wi-Fi: associated, channel %d", (int)info.wifi_sta_connected.channel);
+        break;
+      case ARDUINO_EVENT_WIFI_STA_GOT_IP:
+        logEvent("Wi-Fi: got %s (%d dBm)", IPAddress(info.got_ip.ip_info.ip.addr).toString().c_str(), (int)WiFi.RSSI());
+        break;
+      case ARDUINO_EVENT_WIFI_STA_LOST_IP:
+        logEvent("Wi-Fi: lost its IP address");
+        break;
+      case ARDUINO_EVENT_WIFI_STA_DISCONNECTED: {
+        static uint32_t lastMs = 0;
+        static uint32_t suppressed = 0;
+        if (lastMs != 0 && millis() - lastMs < 10000) {   // a lost access point is retried every second: not a line each time
+          suppressed++;
+          break;
+        }
+        lastMs = millis();
+        const int reason = (int)info.wifi_sta_disconnected.reason;
+        logEvent("Wi-Fi: disconnected, reason %d %s (+%lu repeats)", reason, wifiReasonName(reason), (unsigned long)suppressed);
+        suppressed = 0;
+        break;
+      }
+      default: break;
+    }
+  });
+  dot.setLog(&scaleLog);
   WiFi.setHostname(HOST_NAME);
   WiFi.mode(WIFI_STA);
   WiFi.begin(WIFI_SSID, WIFI_PASSWORD);   // it connects again by itself after a loss
@@ -550,6 +738,7 @@ void setup() {
   web.on("/journal", handleJournal);
   web.on("/command", handleCommand);
   web.on("/state", handleState);
+  web.on("/log", handleLog);
   web.on("/tare", HTTP_POST, handleTare);
   web.on("/update", HTTP_POST, handleUpdate, handleUpdateUpload);
   web.begin();
@@ -559,6 +748,7 @@ void loop() {
 #if ARDUINO_USB_CDC_ON_BOOT
   printState();
 #endif
+  watchEvents();
   if (!updating) {
     ArduinoOTA.handle();   // never an update of the bridge (and its restart) while it writes the R4
   }

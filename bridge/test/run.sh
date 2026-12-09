@@ -12,3 +12,5 @@ g++ -std=c++11 -Wall -Wextra -Ilib/UsbCdcHost/src test/test_cdc.cpp lib/UsbCdcHo
 "$B/test_cdc"
 g++ -std=c++11 -Wall -Wextra -Ilib/UsbCdcHost/src test/test_dfu.cpp lib/UsbCdcHost/src/DfuProtocol.cpp -o "$B/test_dfu"
 "$B/test_dfu"
+g++ -std=c++11 -Wall -Wextra -Ilib/EventLog/src test/test_eventlog.cpp lib/EventLog/src/EventLog.cpp -o "$B/test_eventlog"
+"$B/test_eventlog"
