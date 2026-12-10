@@ -23,6 +23,7 @@
 #include <WebServer.h>
 #include <WiFi.h>
 #include <esp_flash.h>
+#include <esp_heap_caps.h>
 #include <esp_system.h>
 
 #include <EventLog.h>
@@ -599,7 +600,7 @@ static void handleStatus() {
     page += F(")");
   }
   page += F("</p><form method=post action=/tare><button>Tare</button></form>"
-            "<p><a href=/journal>The journal as text</a> | <a href=/log>The event log of the bridge</a></p><p>R4 update: ");
+            "<p><a href=/journal>The journal as text</a> | <a href=/log>The event log of the bridge</a> | <a href=/memory>Its memory</a></p><p>R4 update: ");
   page += updateText;
   if (updatePercent >= 0) {
     page += ' ';
@@ -897,6 +898,58 @@ static void handleLog() {
   web.send(200, "text/plain; charset=utf-8", text);
 }
 
+// ---------------------------------------------------------------- Memory history (to find a leak)
+// One sample every 5 min, the last 24 h, in RAM (lost at a restart), at /memory: the free internal heap, its largest block, and what
+// the scale and the R4 were doing then, so that a slow fall can be tied to what ran.
+static const uint32_t MEMORY_PERIOD_MS = 5UL * 60UL * 1000UL;
+static const size_t MEMORY_SAMPLES = 288;
+struct MemorySample {
+  uint32_t seconds;
+  uint32_t freeHeap;
+  uint32_t largestBlock;
+  uint32_t freePsram;
+  uint8_t scaleState;
+  bool r4;
+};
+static MemorySample memorySamples[MEMORY_SAMPLES];
+static size_t memoryCount = 0;   // samples taken since the start; the ring keeps the last MEMORY_SAMPLES
+
+static void sampleMemory() {
+  static uint32_t lastMs = 0;
+  if (memoryCount > 0 && millis() - lastMs < MEMORY_PERIOD_MS) {
+    return;
+  }
+  lastMs = millis();
+  MemorySample &sample = memorySamples[memoryCount % MEMORY_SAMPLES];
+  sample.seconds = millis() / 1000;
+  sample.freeHeap = heap_caps_get_free_size(MALLOC_CAP_INTERNAL);
+  sample.largestBlock = heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL);
+  sample.freePsram = ESP.getFreePsram();
+  sample.scaleState = static_cast<uint8_t>(dot.state());
+  sample.r4 = r4.isConnected();
+  memoryCount++;
+}
+
+static void handleMemory() {
+  String text;
+  text.reserve(20000);
+  char line[128];
+  snprintf(line, sizeof(line), "Uptime %lu s, free now %lu B, lowest since the start %lu B\nuptime_s free_B largest_B psram_KB r4 scale\n",
+           (unsigned long)(millis() / 1000), (unsigned long)heap_caps_get_free_size(MALLOC_CAP_INTERNAL),
+           (unsigned long)heap_caps_get_minimum_free_size(MALLOC_CAP_INTERNAL));
+  text += line;
+  const size_t kept = memoryCount < MEMORY_SAMPLES ? memoryCount : MEMORY_SAMPLES;
+  for (size_t i = memoryCount - kept; i < memoryCount; i++) {
+    const MemorySample &sample = memorySamples[i % MEMORY_SAMPLES];
+    snprintf(line, sizeof(line), "%lu %lu %lu %lu %s %s\n", (unsigned long)sample.seconds, (unsigned long)sample.freeHeap,
+             (unsigned long)sample.largestBlock, (unsigned long)(sample.freePsram / 1024UL), sample.r4 ? "yes" : "no",
+             TimemoreDot::stateName(static_cast<TimemoreDot::State>(sample.scaleState)));
+    text += line;
+  }
+  web.sendHeader("Cache-Control", "no-store");
+  web.send(200, "text/plain; charset=utf-8", text);
+}
+
 // ---------------------------------------------------------------- Diagnostic (env esp32s3_bridge_diag)
 // The USB port stays a serial line to the PC (no R4): it tells what the Wi-Fi and the scale do.
 #if ARDUINO_USB_CDC_ON_BOOT
@@ -1126,6 +1179,7 @@ void setup() {
   web.on("/command", handleCommand);
   web.on("/state", handleState);
   web.on("/log", handleLog);
+  web.on("/memory", handleMemory);
   web.on("/tare", HTTP_POST, handleTare);
   web.on("/update", HTTP_POST, handleUpdate, handleUpdateUpload);
   web.on("/update/cancel", HTTP_POST, handleUpdateCancel);
@@ -1138,6 +1192,7 @@ void loop() {
   printState();
 #endif
   watchEvents();
+  sampleMemory();
   startPendingUpdate();
   askVersion();
   if (!updating) {
