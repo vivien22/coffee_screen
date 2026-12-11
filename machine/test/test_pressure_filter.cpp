@@ -68,8 +68,8 @@ int main() {
       }
     }
     printf("ramp 3 bar/s: worst error %.3f bar, rate %.2f bar/s, overshoot after it %.3f bar\n", worstLag, rateAtEnd, overshoot);
-    CHECK(worstLag < 0.7f);    // the values of GaggiMate (Config.h) lag by 0.53; Q 20 / leak 0.98 gave 0.18
-    CHECK(fabsf(rateAtEnd - 3.0f) < 2.2f);   // the strong leak keeps the rate under the real one (1.1 of 3)
+    CHECK(worstLag < 0.3f);    // R 0.001 / Q 5 (Config.h, 2026-12-11): 0.16; the values of GaggiMate (0.01 / 0.5) lagged by 0.53
+    CHECK(fabsf(rateAtEnd - 3.0f) < 1.2f);   // the leak keeps the rate a little under the real one (2.1 of 3)
     CHECK(overshoot < 0.3f);
   }
 
@@ -88,8 +88,8 @@ int main() {
       }
     }
     printf("step 0 -> 6 bar: 95 %% after %.2f s, peak %.2f bar\n", reachedAt, peak);
-    CHECK(reachedAt > 0.0f && reachedAt < 0.7f);
-    CHECK(peak < 6.8f);
+    CHECK(reachedAt > 0.0f && reachedAt < 0.4f);   // 0.18 s (0.5 s with the values of GaggiMate)
+    CHECK(peak < 6.7f);                            // a step of 6 bar at once does not happen: 6.49
     CHECK(fabsf(f.pressure() - 6.0f) < 0.05f);
   }
 

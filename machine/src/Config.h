@@ -358,12 +358,14 @@
 // The 20 ms windows are compared, not the filtered pressure (the filter overshoots the end of a ramp a little).
 #define PRESSURE_MAX_BAR              12.0f     // the top of the range of the transducer (asked by the user 2026-12-11; 11 before)
 #define PRESSURE_MAX_WINDOWS          3
-// The Kalman filter (drivers/PressureFilter.h). The values of GaggiMate (asked by the user 2026-12-11: the same as theirs, to start
-// from settings proven on real machines; same dt of 20 ms, same definition of Q), to RETUNE on recordings of this machine.
-// The simulation of test_pressure_filter (+/- 0.3 bar of noise on the windows) gives for them: 0.55 bar behind on a ramp of 3 bar/s,
-// a heavy smoothing. Before: Q 20 / leak 0.98 gave 0.18 bar behind, 0.18 bar of overshoot, 95 % of a step in 0.2 s, noise / 3.5.
-#define PRESSURE_KF_MEASUREMENT_NOISE 0.01f     // R (bar^2): (0.1 bar)^2, the ripple of the pump left after the 20 ms average
-#define PRESSURE_KF_ACCEL_NOISE       0.5f      // Q scale ((bar/s^2)^2): higher follows faster, lower smooths more
+// The Kalman filter (drivers/PressureFilter.h). RETUNED on the machine 2026-12-11 (asked by the user) from "c filter": against the closed
+// valve the raw windows have only 8 mbar of noise (second differences), and the values of GaggiMate (R 0.01 / Q 0.5, kept at first as
+// settings proven elsewhere) assume 100 mbar: 138 ms behind on the rise (0.3 bar of mean error), for nothing. Replaying the recorded
+// rise through the filter gave, R 0.001 / Q 5: 26 ms behind (0.07 bar of mean error), 1 mbar of noise left (7 times less than the raw
+// windows), the same overshoot (+0.01 bar). The leak stays 0.95: 0.98 overshoots by 0.06 to 0.2 bar at the end of the rise.
+// Only measured against the OPV: the noise through a puck may be higher (then raise R first).
+#define PRESSURE_KF_MEASUREMENT_NOISE 0.001f    // R (bar^2): (0.03 bar)^2, 4 times the noise measured (8 mbar), on purpose
+#define PRESSURE_KF_ACCEL_NOISE       5.0f      // Q scale ((bar/s^2)^2): higher follows faster, lower smooths more
 #define PRESSURE_KF_RATE_LEAK         0.95f     // pull of the rate back to 0, per 30 ms (scaled to the window): lower = less
                                                 // overshoot after a ramp, but more lag during it
 
