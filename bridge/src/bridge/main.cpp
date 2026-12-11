@@ -138,6 +138,14 @@ static volatile size_t answerLength = 0;
 static volatile bool collecting = false;
 static volatile uint32_t lastDataMs = 0;   // when the R4 last sent something while an answer was awaited (the end of a free command)
 
+// The console of the status page: EVERYTHING the R4 says, kept in a ring (the last CONSOLE_SIZE bytes) with a count of the bytes ever
+// received, so that a page can follow a long test (c sweep, c step: a minute, with silences) by asking for what came after the
+// position it has (asked by the user 2026-12-11: the answer of /command is cut at the first silence).
+static const size_t CONSOLE_SIZE = 16 * 1024;
+static char *consoleRing = nullptr;
+static volatile uint32_t consoleTotal = 0;
+static SemaphoreHandle_t consoleLock = nullptr;
+
 static volatile uint32_t weightsSent = 0;
 static volatile uint32_t weightsFailed = 0;
 static volatile bool tareAsked = false;   // the R4 printed TARE (or POST /tare): the scale task tares the scale
@@ -176,6 +184,14 @@ static uint32_t askVersionAtMs = 0;
 
 // Runs in the USB task. The text of the R4 is kept while an answer is awaited; every line is looked at for TARE, an answer or not.
 static void onR4Data(const uint8_t *data, size_t length) {
+  if (consoleRing != nullptr && consoleLock != nullptr) {
+    xSemaphoreTake(consoleLock, portMAX_DELAY);
+    for (size_t i = 0; i < length; i++) {
+      consoleRing[(consoleTotal + i) % CONSOLE_SIZE] = (char)data[i];
+    }
+    consoleTotal = consoleTotal + length;
+    xSemaphoreGive(consoleLock);
+  }
   if (collecting && answerLength + length <= ANSWER_SIZE) {
     memcpy(answer + answerLength, data, length);
     answerLength = answerLength + length;
@@ -592,6 +608,55 @@ static void exchange(const char *command, int kind) {
   web.send_P(complete ? 200 : 206, "text/plain", answer);   // a cut answer is still shown, and says so
 }
 
+// /send?c=line : sends one console line to the R4 and answers at once (200 "sent", 400 refused, 503 without the R4). What the R4 says
+// is read from /console. The same lines as /command accept (commandKind), but nothing is awaited: a test may last minutes.
+static void handleSend() {
+  const String command = web.arg("c");
+  if (command.length() >= 40 || commandKind(command.c_str()) == 0) {
+    web.send(400, "text/plain", "Not a console line: one printable line of 1 to 39 characters.\n");
+    return;
+  }
+  if (!r4.isConnected()) {
+    web.send(503, "text/plain", "The Nano R4 is not connected.\n");
+    return;
+  }
+  char line[48];
+  snprintf(line, sizeof(line), "%s\n", command.c_str());
+  const bool sent = writeToR4(line);
+  web.send(sent ? 200 : 500, "text/plain", sent ? "sent\n" : "could not send\n");
+}
+
+// /console?since=N : the text the R4 said after the byte N (N = the X-Next of the previous answer; without it, nothing: only the position
+// to start from). X-Next is the position to ask next. X-Lost is 1 when the ring had already overwritten some of the text asked.
+static void handleConsole() {
+  String text;
+  uint32_t next = 0;
+  bool lost = false;
+  if (consoleRing != nullptr) {
+    xSemaphoreTake(consoleLock, portMAX_DELAY);
+    next = consoleTotal;
+    if (web.hasArg("since")) {
+      uint32_t from = (uint32_t)strtoul(web.arg("since").c_str(), nullptr, 10);
+      if (from > next) {
+        from = next;   // a position from before a restart of the bridge: from now on
+      }
+      if (next - from > CONSOLE_SIZE) {
+        from = next - CONSOLE_SIZE;
+        lost = true;
+      }
+      text.reserve(next - from);
+      for (uint32_t i = from; i < next; i++) {
+        text += consoleRing[i % CONSOLE_SIZE];
+      }
+    }
+    xSemaphoreGive(consoleLock);
+  }
+  web.sendHeader("X-Next", String((unsigned long)next));
+  web.sendHeader("X-Lost", lost ? "1" : "0");
+  web.sendHeader("Cache-Control", "no-store");
+  web.send(200, "text/plain; charset=utf-8", text);
+}
+
 // The journal page of coffee_screen, with its link to the machine through this bridge (web/bridge_shim.js)
 static void handlePage() {
   web.sendHeader("Content-Encoding", "gzip");
@@ -646,14 +711,20 @@ static void handleStatus() {
   }
   // The console of the R4: one line to /command, the answer under it (the last lines stay, the up arrow gives back the previous line)
   page += F("</p><h3>Console of the R4</h3><form id=cf><input id=ci size=30 maxlength=39 autocomplete=off placeholder='b, d, e, p, c zero...'> "
-            "<button>Send</button></form><pre id=co style='background:#111;color:#ddd;padding:6px;max-height:50vh;overflow:auto;"
-            "white-space:pre-wrap'></pre><script>"
-            "var cf=document.getElementById('cf'),ci=document.getElementById('ci'),co=document.getElementById('co'),h=[],k=0;"
-            "cf.onsubmit=function(e){e.preventDefault();var c=ci.value.trim();if(!c)return;h.push(c);k=h.length;ci.value='';"
-            "co.textContent+='> '+c+'\\n';co.scrollTop=co.scrollHeight;"
-            "fetch('/command?c='+encodeURIComponent(c)).then(function(r){return r.text().then(function(t){"
-            "co.textContent+=(r.status==200?'':'['+r.status+'] ')+t+(t.slice(-1)=='\\n'?'':'\\n');co.scrollTop=co.scrollHeight;});})"
-            ".catch(function(x){co.textContent+='[no answer from the bridge]\\n';});};"
+            "<button>Send</button> <button type=button onclick=\"co.textContent=''\">Clear</button></form>"
+            "<pre id=co style='background:#111;color:#ddd;padding:6px;max-height:50vh;overflow:auto;white-space:pre-wrap'></pre><script>"
+            "var cf=document.getElementById('cf'),ci=document.getElementById('ci'),co=document.getElementById('co'),h=[],k=0,next=null,busy=false;"
+            // everything the R4 says comes by /console, followed from the position of the previous answer (a test of a minute, with silences)
+            "function add(t){var near=co.scrollHeight-co.scrollTop-co.clientHeight<40;co.textContent+=t;"
+            "if(co.textContent.length>60000)co.textContent=co.textContent.slice(-40000);if(near)co.scrollTop=co.scrollHeight;}"
+            "function poll(){if(busy)return;busy=true;fetch('/console'+(next===null?'':'?since='+next)).then(function(r){"
+            "var n=r.headers.get('X-Next');return r.text().then(function(t){if(next!==null){"
+            "if(r.headers.get('X-Lost')=='1')add('[some text was lost]\\n');if(t)add(t);}next=n;});})"
+            ".catch(function(x){}).then(function(){busy=false;});}"
+            "setInterval(poll,400);poll();"
+            "cf.onsubmit=function(e){e.preventDefault();var c=ci.value.trim();if(!c)return;h.push(c);k=h.length;ci.value='';add('> '+c+'\\n');"
+            "fetch('/send?c='+encodeURIComponent(c)).then(function(r){if(r.status!=200)return r.text().then(function(t){add('['+r.status+'] '+t);});})"
+            ".catch(function(x){add('[no answer from the bridge]\\n');});};"
             "ci.onkeydown=function(e){if(e.key=='ArrowUp'&&k>0){k--;ci.value=h[k];e.preventDefault();}"
             "else if(e.key=='ArrowDown'&&k<h.length){k++;ci.value=h[k]||'';e.preventDefault();}};"
             "</script>");
@@ -1170,6 +1241,8 @@ static void keepWifi() {
 void setup() {
   r4WriteLock = xSemaphoreCreateMutex();
   eventLock = xSemaphoreCreateMutex();
+  consoleLock = xSemaphoreCreateMutex();
+  consoleRing = static_cast<char *>(psramFound() ? ps_malloc(CONSOLE_SIZE) : malloc(CONSOLE_SIZE));
   const bool kept = events.begin(eventStorage, sizeof(eventStorage));
   logEvent("Boot %u: %s%s", (unsigned)events.boot(), resetReasonName(esp_reset_reason()), kept ? "" : " (log was empty)");
   answer = static_cast<char *>(psramFound() ? ps_malloc(ANSWER_SIZE + 1) : malloc(ANSWER_SIZE + 1));
@@ -1237,6 +1310,8 @@ void setup() {
   web.on("/status", handleStatus);
   web.on("/journal", handleJournal);
   web.on("/command", handleCommand);
+  web.on("/send", handleSend);
+  web.on("/console", handleConsole);
   web.on("/state", handleState);
   web.on("/log", handleLog);
   web.on("/memory", handleMemory);
