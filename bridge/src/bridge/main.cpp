@@ -657,6 +657,27 @@ static void handleStatus() {
             "ci.onkeydown=function(e){if(e.key=='ArrowUp'&&k>0){k--;ci.value=h[k];e.preventDefault();}"
             "else if(e.key=='ArrowDown'&&k<h.length){k++;ci.value=h[k]||'';e.preventDefault();}};"
             "</script>");
+  // The commands of the R4 (machine/src/drivers/SerialConsole.cpp): a click puts the line in the field above
+  page += F("<details><summary>Commands</summary><style>#cl td{padding:2px 10px 2px 0;vertical-align:top}#cl code{cursor:pointer;color:#06c}</style>"
+            "<table id=cl onclick=\"if(event.target.tagName=='CODE'){ci.value=event.target.textContent;ci.focus();}\">"
+            "<tr><td><code>v</code><td>version of the R4"
+            "<tr><td><code>b</code><td>pressure: value, rate, min / max, zero, faults"
+            "<tr><td><code>d</code><td>pump dimmer: I2C, frequency, level, errors"
+            "<tr><td><code>e</code><td>encoder push counters (then reset)"
+            "<tr><td><code>p</code><td>loop time (PERF and TASKS lines, then the maxima restart)"
+            "<tr><td><code>j</code><td>the journal with its curves (long), until END"
+            "<tr><td><code>s</code><td>list of the settings, until END"
+            "<tr><td><code>s @3</code><td>list of the settings of profile 3 (0 to 7)"
+            "<tr><td><code>s temp 94</code><td>change a setting (<code>s @N name value</code> for a profile), refused during an extraction"
+            "<tr><td><td>names: boiler, offset, standby, screenoff, steamtemp, steamtimeout, temp, volume, time, preml, prewait, prepump,"
+            " pretimeout, flowlimit, loss, flush, warm, flowgain, scalegain, flowstop, scalestop"
+            "<tr><td><code>c zero</code><td>pressure zero (empty circuit, no pressure)"
+            "<tr><td><code>c opv</code><td>find the OPV pressure (stops at 10.5 bar) - <b>runs the pump</b>"
+            "<tr><td><code>c sweep</code><td>level where the pump starts - <b>runs the pump</b>"
+            "<tr><td><code>c step 60</code><td>pump step, for the PI gains - <b>runs the pump</b>"
+            "<tr><td><code>c stop</code><td>stops the calibration"
+            "<tr><td><code>w 36.5</code><td>a weight of the scale (the bridge sends them itself: not by hand)"
+            "</table></details>");
   page += F("<form method=post action=/update enctype=multipart/form-data><input type=file name=firmware accept=.bin> "
             "<button>Update the R4</button></form><p>Wi-Fi ");
   page += WiFi.RSSI();
