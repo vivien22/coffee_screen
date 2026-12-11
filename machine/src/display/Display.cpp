@@ -476,15 +476,15 @@ static void pressureNumber(float bar, bool valid, char *text) {
     return;
   }
   const float shown = bar < 0.0f ? 0.0f : bar;
-  const long tenths = (long)(shown * 10.0f + 0.5f);
-  if (tenths < 100) {
-    text[1] = (char)('0' + tenths / 10);
-    text[2] = ':';
-    text[3] = (char)('0' + tenths % 10);
-    text[4] = 0;
-  } else {
-    itoa((int)((tenths + 5) / 10), text + 1, 10);
-  }
+  // Always the tenths (asked by the user 2026-12-11: also from 10 bar, where the safety and the OPV are); the transducer reads at most
+  // about 12.9 bar, so "99.9" is a bound that is never reached
+  long tenths = (long)(shown * 10.0f + 0.5f);
+  tenths = tenths > 999 ? 999 : tenths;
+  itoa((int)(tenths / 10), text + 1, 10);
+  const size_t length = strlen(text);
+  text[length] = ':';
+  text[length + 1] = (char)('0' + tenths % 10);
+  text[length + 2] = 0;
 }
 
 // A row: the number from x (drawn over what is there, its rectangle painted), then its unit; what is left of a longer row is erased

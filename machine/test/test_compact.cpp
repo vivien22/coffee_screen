@@ -100,11 +100,15 @@ int main() {
     sc.showHeaterState(true);
     sc.showExtractionStarted();
     sc.showExtractionProgress(26, 19);
-    sc.showPressure(t, true, true, 10.0f, true);   // the widest pressure text ("10 bar")
-    run(sc, 1);
-    settle(sc);
-    CHECK(sc.compact());
-    CHECK(litOutside() == 0);
+    // the widest pressure texts: from 10.0 to 12.9 bar (the most the transducer reads), with their tenths
+    for (int tenths = 100; tenths <= 129; tenths++) {
+      t += 600;
+      sc.showPressure(t, true, true, tenths / 10.0f, true);
+      run(sc, 1);
+      settle(sc);
+      CHECK(sc.compact());
+      CHECK(litOutside() == 0);
+    }
     sc.showPressure(t, true, false, 0.0f, true);
     CHECK(!sc.compact());
     sc.showPressure(t, false, true, 0.0f, true);   // no transducer: never compact

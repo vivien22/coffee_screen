@@ -1037,13 +1037,13 @@ void ScreenController::render(uint32_t now) {
 // ------------------------------------------------------------
 // The pressure transducer
 
-// The text of a pressure as a number (redrawn only when it changes): tenths under 10 bar, whole bar above (as drawCompactPressure())
+// The text of a pressure as a number (redrawn only when it changes): always the tenths, as drawCompactPressure()
 int16_t ScreenController::pressureKeyOf(float bar, bool valid) {
   if (!valid) {
     return -1;
   }
   const int16_t tenths = (int16_t)((bar < 0.0f ? 0.0f : bar) * 10.0f + 0.5f);
-  return tenths < 100 ? tenths : (int16_t)(((tenths + 5) / 10) * 10);
+  return tenths > 999 ? 999 : tenths;
 }
 
 void ScreenController::showPressure(uint32_t now, bool present, bool extracting, float bar, bool valid) {
