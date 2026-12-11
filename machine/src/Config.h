@@ -334,7 +334,10 @@
 // PRESSURE_SENSOR: the transducer is fitted. Without it nothing is read (no timer), the pressure stays 0 and the overpressure safety
 // cannot act: an input left open "floats" and could read anything, even a false overpressure that would stop the machine until
 // the reboot. Fit a 100 kOhm resistor from A7 to GND with the transducer: if its wire is cut, the input reads 0 V (a fault), not noise.
-// #define PRESSURE_SENSOR
+// (NO_PRESSURE_SENSOR is for the host test of the menu of a machine without the transducer, see test/run.sh)
+#ifndef NO_PRESSURE_SENSOR
+#define PRESSURE_SENSOR
+#endif
 #define PRESSURE_SAMPLE_HZ            1000      // readings per second (timer interrupt, platform/PressureAdcRenesas.cpp)
 #define PRESSURE_WINDOW_SAMPLES       20        // readings averaged into one window: 20 ms
 #define PRESSURE_FULL_SCALE_BAR       12.0f     // the pressure at the top of the span (1.2 MPa)
