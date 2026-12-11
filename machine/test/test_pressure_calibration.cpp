@@ -98,7 +98,7 @@ int main() {
     CHECK(!cal.active() && cal.pumpLevel() == 0);
     CHECK(has(lines, "CAL OPV 9.") && has(lines, "ml/s back through it"));
   }
-  // an OPV over the limit of the calibration: stopped at 10.5 bar, never 11
+  // an OPV over the limit of the calibration: stopped at PRESSURE_CAL_STOP_BAR, never at the safety (PRESSURE_MAX_BAR)
   {
     PressureCalibration cal; Rig rig; rig.opv = 12.5f; uint32_t now = 0;
     cal.start(PRESSURE_CAL_OPV, now, rig.inMl);
@@ -108,8 +108,8 @@ int main() {
       peak = rig.p > peak ? rig.p : peak;
     }
     const char *line = cal.takeLine();
-    CHECK(line && strstr(line, "over 10.5 bar"));
-    CHECK(peak < 11.0f);
+    CHECK(line && strstr(line, "over 11.5 bar"));
+    CHECK(peak < PRESSURE_MAX_BAR);
   }
 
   // ---- the sweep, nothing in the grouphead: the flow of each level, where the pump starts

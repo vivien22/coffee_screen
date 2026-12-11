@@ -90,7 +90,7 @@
 #define PROFILE_NAME_SHOW_MS          2500UL   // the profile screen stays this long after the last turn (5 s until 2026-12-07)
 
 // ---------- The calibration of the pressure regulation (coffee/PressureCalibration.h, console line "c <step>", 2026-12-06) ----------
-#define PRESSURE_CAL_STOP_BAR         10.5f    // the pump stops here: the overpressure safety (PRESSURE_MAX_BAR) would lock the machine until a reboot
+#define PRESSURE_CAL_STOP_BAR         11.5f    // (10.5 until 2026-12-11) the pump stops here: the overpressure safety (PRESSURE_MAX_BAR) would lock the machine until a reboot
 #define PRESSURE_CAL_OPV_MAX_MS       20000UL  // the OPV step gives up without a plateau
 #define PRESSURE_CAL_PLATEAU_BAR      0.1f     // the OPV plateau: the peak grows by less than this...
 #define PRESSURE_CAL_PLATEAU_MS       2000UL   // ...for this long

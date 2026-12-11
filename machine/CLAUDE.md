@@ -297,7 +297,7 @@ CJMCU-111 encoder, MAX31865 + PT100, PID heater, pump and 3-way valve relays, tw
   - Journal: `wait` is 4 bits, + `profile` (3 bits) + `pressure` bit; pressure samples (tenths of bar) after In / Out in the curve
     record, before the weight, every sample (chain of records, 2026-12-06). Console `| pressure` / `| profile <name>`; journal_viewer.html draws it.
   - Calibration from the console, line `c zero|opv|sweep|step [level]|stop` (`coffee/PressureCalibration`, test_pressure_calibration,
-    `pressureCalibration()` of test_machine): zero kept at EEPROM 8180; OPV stops at 10.5 bar; PI gains printed, not applied.
+    `pressureCalibration()` of test_machine): zero kept at EEPROM 8180; OPV stops at 11.5 bar (10.5 until 2026-12-11, asked by the user); PI gains printed, not applied.
   - Settings mode (asked 2026-12-06, also for master's behaviour): the entry keeps the volume selected and the row being set blinks
     (`ScreenController::setSettingsBlink`; since 2026-12-07, asked by the user, 50 % shown with fades: 0.45 s shown, 0.15 s out, 0.45 s hidden, 0.15 s in; a turn shows it at once); before, the entry selected the next
     parameter to show the mode.

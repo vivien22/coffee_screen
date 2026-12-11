@@ -1056,7 +1056,7 @@ Steps run one at a time from the serial line, the machine at rest; each answers 
 |---|---|
 | `c` | the list of the steps |
 | `c zero` | the transducer reads 0 bar now (machine at rest, pressure let out by a flush): its ratio becomes the zero, refused out of 0.4..0.6 V |
-| `c opv` | valve closed (water only through the OPV), pump 100 %: `CAL OPV 9.4 bar (plateau after 1080 ms), 4.2 ml/s back through it`. Stops at 10.5 bar (`PRESSURE_CAL_STOP_BAR`) so that the overpressure safety does not lock the machine |
+| `c opv` | valve closed (water only through the OPV), pump 100 %: `CAL OPV 9.4 bar (plateau after 1080 ms), 4.2 ml/s back through it`. Stops at 11.5 bar (`PRESSURE_CAL_STOP_BAR`, 10.5 until 2026-12-11) so that the overpressure safety does not lock the machine |
 | `c sweep` | valve open, levels 30 to 100 % by 5, 4 s each: `CAL LEVEL 60 % 3.21 bar 2.40 ml/s` per level (the grouphead empty gives the flow, a blind basket or a test puck the pressure), then where the pump starts to pump |
 | `c step [level]` | valve open, pump stopped 1 s, then a jump to the level (80 % by default) for 4 s: a first order model with a dead time and the gains of a PI, `... dead 0.04 s, tau 0.92 s \| PI: KP 18.6 KI 20.2`. Printed only: copy them into `Config.h` |
 | `c stop` | stops the step running |
