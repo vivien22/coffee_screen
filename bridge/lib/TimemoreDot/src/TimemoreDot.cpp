@@ -17,6 +17,7 @@ const uint8_t CONNECT_TIMEOUT_S = 8;
 const uint32_t SETTLE_AFTER_SUBSCRIBE_MS = 500;
 const uint32_t SETTLE_BETWEEN_COMMANDS_MS = 200;
 const uint32_t RETRY_WAIT_MS = 1000;
+const uint32_t SCAN_WINDOW_S = 60;   // see startScan(): a scan of the scale ends after this, and a new one starts at once
 
 // Does the name contain "dot" (any case)? With the service FFF0 that is how the Dot is recognised when its name differs.
 bool containsDot(const std::string &name) {
@@ -128,6 +129,8 @@ void TimemoreDot::update() {
         NimBLEDevice::getScan()->stop();
         log("Scale found: %s", target_.toString().c_str());
         setState(STATE_CONNECTING);
+      } else if (!NimBLEDevice::getScan()->isScanning()) {
+        startScan();   // the window is over (see startScan()): a new one, its leftovers freed
       }
       break;
 
@@ -222,8 +225,13 @@ void TimemoreDot::startScan() {
   scan->setActiveScan(true);   // the name can be in the scan response
   scan->setInterval(100);
   scan->setWindow(99);
+  // By default NimBLE keeps every device it hears in its results until clearResults(): with a scan that never ends, each phone,
+  // watch or beacon around (and they change their address every few minutes) adds a few hundred bytes, for ever (about 70 KB in
+  // 7 h measured on the bridge, given back only at the next scan). 0: each device is freed once its callback is done; the devices
+  // that never send their scan response stay until the end of the scan, so the scan is also cut into windows (update() restarts it).
+  scan->setMaxResults(0);
   scan->clearResults();
-  scan->start(0, nullptr, false);   // 0: until stopped
+  scan->start(SCAN_WINDOW_S, nullptr, false);
   setState(STATE_SCANNING);
 }
 
