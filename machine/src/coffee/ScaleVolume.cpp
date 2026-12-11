@@ -20,6 +20,8 @@ void ScaleVolume::begin() {
   stopDelay_.cancel();   // a new extraction ends the measure of the previous one
   tareG_ = scale_.grams();
   cupG_ = cupLiveG_ = rateG_ = 0.0f;
+  recentCount_ = recentNewest_ = 0;   // only the weights since the start count for the lift (before it, the scale may have been tared)
+  recentAt_ = scale_.sampledAt();
 }
 
 void ScaleVolume::update(uint32_t now, bool pressurePhase) {
@@ -31,7 +33,28 @@ void ScaleVolume::update(uint32_t now, bool pressurePhase) {
     return;
   }
 
-  cupG_ = scale_.grams() - tareG_;
+  const float weight = scale_.grams() - tareG_;
+
+  // The highest of the last weights (this one too): a weight far under it is a cup being lifted, not followed (see the top of ScaleVolume.h)
+  if (scale_.sampledAt() != recentAt_ || recentCount_ == 0) {
+    recentAt_ = scale_.sampledAt();
+    recentNewest_ = recentCount_ == 0 ? 0 : (uint8_t)((recentNewest_ + 1) % SCALE_LIFT_SAMPLES);
+    recentG_[recentNewest_] = weight;
+    if (recentCount_ < SCALE_LIFT_SAMPLES) {
+      recentCount_++;
+    }
+  }
+  float peak = weight;
+  for (uint8_t i = 0; i < recentCount_; i++) {
+    peak = recentG_[i] > peak ? recentG_[i] : peak;
+  }
+  if (weight < peak - SCALE_LIFT_G) {
+    cupG_ = peak > cupG_ ? peak : cupG_;   // never lower while it falls
+    cupLiveG_ = cupG_;
+    return;
+  }
+
+  cupG_ = weight;
   rateG_ = scale_.rateGramsPerSec();
 
   // The sample is a little old (up to 100 ms between two): the cup has gone on filling at that flow meanwhile

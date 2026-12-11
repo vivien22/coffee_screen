@@ -160,6 +160,47 @@ int main() {
     CHECK(s.e.weighed());                                     // still the weight of the extraction (not the flow sensors)
   }
 
+  // ---- the cup LIFTED (journal #180 of 2026-12-11: 7 g for a cup of 60 g): the weight falls through every value on its way down, the
+  //      result must stay the weight it had, not a sample caught half way
+  {
+    Shot s;
+    s.settleScale();
+    s.f.in = 0; s.cup = 0;
+    s.e.start(t, 0, 0);
+    for (int i = 0; i < 6000 && s.e.isActive(); i++) s.step(36);
+    CHECK(s.e.weighed() && s.e.settlePending());
+    for (int i = 0; i < 80; i++) s.step(36);                  // 0.8 s of drops
+    const uint16_t before = (uint16_t)(s.cup + 0.5f);
+    const float base = s.offset;
+    for (int k = 0; k < 5; k++) {                             // a slow start: 3.7 g in half a second, as the curve of #180
+      s.offset -= 0.75f;
+      for (int i = 0; i < 10; i++) s.step(36);
+    }
+    s.offset = base - s.cup + 7.0f;                           // then half way: 7 g
+    for (int i = 0; i < 10; i++) s.step(36);
+    s.offset = -200;                                          // and gone
+    for (int i = 0; i < 100; i++) s.step(36);
+    CHECK(!s.e.settlePending() && !s.e.scaleStopDelayLearned());
+    CHECK(s.e.volumeMl() + 2 >= before && s.e.volumeMl() <= before + 1);   // the weight it had (before: 7)
+    CHECK(s.e.weighed());
+  }
+
+  // ---- a cup lifted and put back at once, during the measure: followed again, the weight is the one of the cup on the scale
+  {
+    Shot s;
+    s.settleScale();
+    s.f.in = 0; s.cup = 0;
+    s.e.start(t, 0, 0);
+    for (int i = 0; i < 6000 && s.e.isActive(); i++) s.step(36);
+    for (int i = 0; i < 80; i++) s.step(36);
+    const float base = s.offset;
+    s.offset = base - 8.0f;                                   // a knock: 8 g under for a moment
+    for (int i = 0; i < 10; i++) s.step(36);
+    s.offset = base;
+    for (int i = 0; i < 600 && s.e.settlePending(); i++) s.step(36);   // the measure goes on to its end (SCALE_SETTLE_MS)
+    CHECK(!s.e.settlePending() && s.e.weighed() && std::fabs(s.e.volumeMl() - s.cup) <= 1.0f);
+  }
+
   // ---- the scale display: the weight as it is (not from the start of the extraction), negative too; gone after a long gap
   {
     Shot s;

@@ -391,6 +391,11 @@
 #define SCALE_RATE_MIN_SPAN_MS       300UL     // fewer milliseconds of samples than this: no flow yet (0)
 #define SCALE_EXTRAPOLATE_MAX_MS     150UL     // between two samples the weight goes on at that flow, for this long at most
 #define SCALE_DROP_G                 5.0f      // the weight falls this far below the start: the cup was taken, the scale is left
+// The cup being lifted: the weight falls through every value on its way down, so the last one under SCALE_DROP_G would become the result
+// (journal #180, 2026-12-11: 7 g for a cup of 60 g). A weight this far under the highest of the last samples is not followed: the
+// result stays that peak (ScaleVolume::update(); the samples kept are SCALE_LIFT_SAMPLES, about 1.6 s at 10 a second).
+#define SCALE_LIFT_G                 3.0f
+#define SCALE_LIFT_SAMPLES           16
 #define SCALE_STOP_DELAY_DEFAULT_S   1.00f     // the first delay (the drops after the stop + the lag of the scale), then learned
 #define SCALE_STOP_DELAY_MAX_S       4.0f
 // How far each weighed extraction moves the delay toward the one that would have been right (STOP_DELAY_GAIN_TENTHS for the flow sensors),

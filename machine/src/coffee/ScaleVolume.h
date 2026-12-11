@@ -12,7 +12,9 @@
   goes on at the flow of the weight, for SCALE_EXTRAPOLATE_MAX_MS at most.
 
   The last good weight is kept: a cup taken while the drops after the stop are measured ends that measure (nothing learned) and the
-  result stays the weight it had.
+  result stays the weight it had. A cup being LIFTED passes through every weight on its way down: a weight more than SCALE_LIFT_G
+  under the highest of the last SCALE_LIFT_SAMPLES is not followed, the result stays that peak (2026-12-11, journal #180 said 7 g
+  for 60 g: the last sample before the drop of SCALE_DROP_G).
 */
 
 #pragma once
@@ -21,6 +23,7 @@
 #include "FlowVolume.h"
 #include "Scale.h"
 #include "StopDelay.h"
+#include "../Config.h"
 
 class ScaleVolume : public Volume {
   public:
@@ -76,4 +79,8 @@ class ScaleVolume : public Volume {
     float cupLiveG_ = 0.0f;    // the same, carried on at the flow since that sample
     float rateG_ = 0.0f;       // the flow into the cup (g/s) at the last good sample
     uint32_t now_ = 0;         // the time of the last update()
+    float recentG_[SCALE_LIFT_SAMPLES] = {};   // the last weights since the start (one per sample of the scale), for the lift
+    uint8_t recentCount_ = 0;
+    uint8_t recentNewest_ = 0;
+    uint32_t recentAt_ = 0;    // the time of the sample last added
 };

@@ -162,6 +162,8 @@ CJMCU-111 encoder, MAX31865 + PT100, PID heater, pump and 3-way valve relays, tw
   the wait, none in "Auto", then weight / target, kept after the stop while the drops are measured (`arcOnDrops_`). The flow sensor mode keeps its single arc. Learning gain of the scale delay:
   phone setting `scalegain` (0.5, was STOP_DELAY_GAIN 0.3);
   `flowgain` (0.3) is the same for the flow sensors (asked by the user 2026-12-07).
+  A cup LIFTED during the measure after the stop (fixed 2026-12-11, journal #180 said 7 g for 60 g): `ScaleVolume::update()` does not follow a weight
+  more than `SCALE_LIFT_G` (3 g) under the highest of the last `SCALE_LIFT_SAMPLES` (16): the result stays that peak. Test `test_scale_volume`.
   The learned stop delays themselves are phone settings too (asked by the user 2026-12-07, first read only, then editable): `flowstop` / `scalestop`, hundredths of a s, `isDelaySetting()` / `setDelaySetting()` in RemoteSettings (not in `Settings`: own EEPROM place, written at once by `handleSettingsLine`).
 - Weights ~1 s late, until the scale is switched off (2026-12-08): the HCI log showed that the official app asks MTU 247 (then the
   Dot puts several frames in a packet) and ours did not: now `requestMtu(247)` before the discovery
