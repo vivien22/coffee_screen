@@ -948,7 +948,7 @@ reaches it), output on **A7**.
   next pass, so a slow pass (a drawing) delays them but never changes their timing.
 - **Filter** (`src/drivers/PressureFilter.h`): a Kalman filter with two states, the pressure and its rate, the idea of the one of
   GaggiMate (code written for this project). Following the slope, it smooths the noise without lagging behind a ramp of the pump.
-  Values in `Config.h` (`PRESSURE_KF_*`): chosen on a simulation, to retune on recordings of the machine.
+  Values in `Config.h` (`PRESSURE_KF_*`): those of GaggiMate (R 0.01, Q 0.5, leak 0.95; asked 2026-12-11), to retune on recordings of the machine.
 - **Fault** (`src/drivers/PressureSensor.h`): a window under 0.2 V or over 4.8 V (unplugged, cut, short) 5 times in a row (100 ms)
   makes the transducer faulty: the pressure reads 0 until a good window comes back.
 - **Zero:** 0.5 V (`PRESSURE_ZERO_RATIO`) until `c zero` measures the real one (see the calibration below; kept at EEPROM 8180).
@@ -1059,6 +1059,7 @@ Steps run one at a time from the serial line, the machine at rest; each answers 
 | `c opv` | valve closed (water only through the OPV), pump 100 %: `CAL OPV 9.4 bar (plateau after 1080 ms), 4.2 ml/s back through it`. Stops at 11.5 bar (`PRESSURE_CAL_STOP_BAR`, 10.5 until 2026-12-11) so that the overpressure safety does not lock the machine |
 | `c sweep` | valve open, levels 30 to 100 % by 5, 4 s each: `CAL LEVEL 60 % 3.21 bar 2.40 ml/s` per level (the grouphead empty gives the flow, a blind basket or a test puck the pressure), then where the pump starts to pump |
 | `c step [level]` | valve open, pump stopped 1 s, then a jump to the level (80 % by default) for 4 s: a first order model with a dead time and the gains of a PI, `... dead 0.04 s, tau 0.92 s \| PI: KP 18.6 KI 20.2`. Printed only: copy them into `Config.h` |
+| `c filter [level]` | valve CLOSED (like `c opv`), pump at `level` (80 % by default), every 20 ms window of the transducer kept raw and filtered for 6 s (stops at 11.5 bar). Two lines: `CAL FILTER 300 windows \| 63% raw 0.86 s filt 0.94 s \| end 9.6 bar, slope 0.00 bar/s \| noise raw 29 filt 8 mbar \| peak ...` (the lag of the filter, the noise of both on the last 1.5 s, residual of a straight line) and `CAL FILTER OPV: Out over 0.5 ml/s from 1.7 s, at 9.5 bar \| ... In 2.7 Out 2.7 ml/s` (when the OPV opens, and whether Out has caught In at the end). To tune `PRESSURE_KF_*` |
 | `c stop` | stops the step running |
 
 Either button, no water (In counts nothing at a level that pumps), a transducer fault, the dimmer or an overpressure also stop a step.

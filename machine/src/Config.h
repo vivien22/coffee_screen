@@ -353,13 +353,13 @@
 // The 20 ms windows are compared, not the filtered pressure (the filter overshoots the end of a ramp a little).
 #define PRESSURE_MAX_BAR              12.0f     // the top of the range of the transducer (asked by the user 2026-12-11; 11 before)
 #define PRESSURE_MAX_WINDOWS          3
-// The Kalman filter (drivers/PressureFilter.h). First values, chosen on a simulation (test_pressure_filter: +/- 0.3 bar of noise
-// on the windows, a guess) to RETUNE on recordings of the machine. GaggiMate uses 0.01 / 0.5 / 0.95: on a ramp of 3 bar/s its
-// leak keeps the estimate 0.55 bar behind; 20 / 0.98 give 0.18 bar behind, 0.18 bar of overshoot at the end of the ramp, 95 % of a
-// step in 0.2 s, and divide the noise by 3.5 (0.95 more for 0.38 bar behind).
+// The Kalman filter (drivers/PressureFilter.h). The values of GaggiMate (asked by the user 2026-12-11: the same as theirs, to start
+// from settings proven on real machines; same dt of 20 ms, same definition of Q), to RETUNE on recordings of this machine.
+// The simulation of test_pressure_filter (+/- 0.3 bar of noise on the windows) gives for them: 0.55 bar behind on a ramp of 3 bar/s,
+// a heavy smoothing. Before: Q 20 / leak 0.98 gave 0.18 bar behind, 0.18 bar of overshoot, 95 % of a step in 0.2 s, noise / 3.5.
 #define PRESSURE_KF_MEASUREMENT_NOISE 0.01f     // R (bar^2): (0.1 bar)^2, the ripple of the pump left after the 20 ms average
-#define PRESSURE_KF_ACCEL_NOISE       20.0f     // Q scale ((bar/s^2)^2): higher follows faster, lower smooths more
-#define PRESSURE_KF_RATE_LEAK         0.98f     // pull of the rate back to 0, per 30 ms (scaled to the window): lower = less
+#define PRESSURE_KF_ACCEL_NOISE       0.5f      // Q scale ((bar/s^2)^2): higher follows faster, lower smooths more
+#define PRESSURE_KF_RATE_LEAK         0.95f     // pull of the rate back to 0, per 30 ms (scaled to the window): lower = less
                                                 // overshoot after a ramp, but more lag during it
 
 #define CALIBRATION_GAIN             0.75f     // 1 = a weighing replaces the loss, 0.75 = converges faster
