@@ -136,6 +136,7 @@ static const char *wifiReasonName(int reason) {
 static char *answer = nullptr;
 static volatile size_t answerLength = 0;
 static volatile bool collecting = false;
+static volatile uint32_t lastDataMs = 0;   // when the R4 last sent something while an answer was awaited (the end of a free command)
 
 static volatile uint32_t weightsSent = 0;
 static volatile uint32_t weightsFailed = 0;
@@ -178,6 +179,7 @@ static void onR4Data(const uint8_t *data, size_t length) {
   if (collecting && answerLength + length <= ANSWER_SIZE) {
     memcpy(answer + answerLength, data, length);
     answerLength = answerLength + length;
+    lastDataMs = millis();
   }
 
   static char line[8 + VERSION_SIZE];
@@ -494,10 +496,10 @@ static bool isDigits(const char *text, size_t length) {
   return true;
 }
 
-// The commands the web may send, those of the phone app (MainActivity.Bridge): j, s, "s @N", "s [@N ]name value", and p (the
-// performance line of the R4, to read its loop time over the Wi-Fi: it also starts the maxima again, as on the serial line).
-// Returns 0 if refused, 1 for those answered by a list ending with END, 2 for a change answered by OK or ERR, 3 for p (a PERF line).
-static int commandKind(const char *command) {
+// The commands of the phone app (MainActivity.Bridge) have a known end: j, s, "s @N", "s [@N ]name value", and p (the performance
+// line of the R4, to read its loop time over the Wi-Fi: it also starts the maxima again, as on the serial line).
+// Returns 0 if it is none of them, 1 for those answered by a list ending with END, 2 for a change answered by OK or ERR, 3 for p (a PERF line).
+static int knownCommandKind(const char *command) {
   if (strcmp(command, "p") == 0) {
     return 3;
   }
@@ -534,6 +536,26 @@ static int commandKind(const char *command) {
   return point - value <= 6 && isDigits(value, point - value) && strlen(point + 1) == 1 && isDigits(point + 1, 1) ? 2 : 0;
 }
 
+// Every line of the serial console of the R4 may be sent (asked by the user 2026-12-11: b, d, e, v, c ..., w ..., whatever it learns):
+// one printable line, not empty. Kind 4 = a free command, its answer ends when the R4 has been quiet for FREE_ANSWER_QUIET_MS.
+static const uint32_t FREE_ANSWER_QUIET_MS = 400;
+static int commandKind(const char *command) {
+  const int known = knownCommandKind(command);
+  if (known != 0) {
+    return known;
+  }
+  const size_t length = strlen(command);
+  if (length == 0) {
+    return 0;
+  }
+  for (size_t i = 0; i < length; i++) {
+    if ((unsigned char)command[i] < 0x20 || (unsigned char)command[i] > 0x7E) {
+      return 0;
+    }
+  }
+  return 4;
+}
+
 // Sends one command to the R4 and answers the web with its text: 200, 206 if cut (sent all the same), 503 without the R4, 504 without
 // an answer. The web is served by the loop only: one command at a time.
 static void exchange(const char *command, int kind) {
@@ -550,7 +572,11 @@ static void exchange(const char *command, int kind) {
   const uint32_t start = millis();
   bool complete = false;
   while (sent && r4.isConnected() && millis() - start < ANSWER_TIMEOUT_MS) {
-    complete = kind == 3 ? hasPerfLine() : kind == 2 ? hasReply() : endsWithEnd();
+    if (kind == 4) {
+      complete = answerLength > 0 && millis() - lastDataMs >= FREE_ANSWER_QUIET_MS;
+    } else {
+      complete = kind == 3 ? hasPerfLine() : kind == 2 ? hasReply() : endsWithEnd();
+    }
     if (complete) {
       break;
     }
@@ -778,7 +804,7 @@ static void handleCommand() {
   const String command = web.arg("c");
   const int kind = command.length() < 40 ? commandKind(command.c_str()) : 0;
   if (kind == 0) {
-    web.send(400, "text/plain", "Not a command of the app: j, s, s @N, s [@N ]name value, p.\n");
+    web.send(400, "text/plain", "Not a console line: one printable line of 1 to 39 characters.\n");
     return;
   }
   exchange(command.c_str(), kind);

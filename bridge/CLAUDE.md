@@ -24,8 +24,9 @@ repository esp32_bridge, archived), beside the machine in `machine/`. It is a Pl
   baud on the R4 except in `rebootToBootloader()`: with DTR low it reboots into its bootloader. `wifi_secrets.h` is never committed. The journal page is
   `machine/tools/journal_viewer.html` (the only copy, embedded at every build by `tools/embed_page.py` with `web/bridge_shim.js`: `/`
   serves it, `/status` the bridge page); a change of the page is a change of the machine AND of the bridge (both read it). Done: the journal, the scale
-  weights to the R4, the tare on its line TARE, `/command` and `/state` for the phone app (README). The commands accepted by
-  `/command` are only those of the app (`commandKind`), plus `p` (the PERF line of the R4, kind 3, 2026-12-09). R4 update by DFU over the Wi-Fi (POST /update),
+  weights to the R4, the tare on its line TARE, `/command` and `/state` for the phone app (README). `/command?c=...` accepts EVERY console line of the R4
+  (asked by the user 2026-12-11: `b`, `d`, `e`, `c ...`, ...): those of the app and `p` keep their end marker (kinds 1 to 3), any other printable
+  line is kind 4, answered when the R4 has been quiet for 400 ms (`commandKind`). R4 update by DFU over the Wi-Fi (POST /update),
   VALIDATED on the machine 2026-12-08 (twice, ~8 s, settings kept). The bootloader 2341:0374 has two alternate settings (CodeFlash,
   DataFlash): its DFU functional descriptor follows the second. An image sent while the R4 is absent is kept PENDING and written when it
   comes back (2026-12-09, validated on the machine), with a copy in LittleFS (`/pending.bin` + `/pending.txt`: tries, version) so a restart of the bridge keeps it (2026-12-09, VALIDATED: power cut of the bridge, then written at the R4 start). Versions: the R4 answers `v` with `VERSION <v>` and holds `COFFEE_VERSION=<v>`
