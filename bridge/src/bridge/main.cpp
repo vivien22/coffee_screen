@@ -644,7 +644,20 @@ static void handleStatus() {
     page += MAX_TRIES;
     page += F(" tries used</p><form method=post action=/update/cancel><button>Cancel the pending update</button></form><p>");
   }
-  page += F("</p><form method=post action=/update enctype=multipart/form-data><input type=file name=firmware accept=.bin> "
+  // The console of the R4: one line to /command, the answer under it (the last lines stay, the up arrow gives back the previous line)
+  page += F("</p><h3>Console of the R4</h3><form id=cf><input id=ci size=30 maxlength=39 autocomplete=off placeholder='b, d, e, p, c zero...'> "
+            "<button>Send</button></form><pre id=co style='background:#111;color:#ddd;padding:6px;max-height:50vh;overflow:auto;"
+            "white-space:pre-wrap'></pre><script>"
+            "var cf=document.getElementById('cf'),ci=document.getElementById('ci'),co=document.getElementById('co'),h=[],k=0;"
+            "cf.onsubmit=function(e){e.preventDefault();var c=ci.value.trim();if(!c)return;h.push(c);k=h.length;ci.value='';"
+            "co.textContent+='> '+c+'\\n';co.scrollTop=co.scrollHeight;"
+            "fetch('/command?c='+encodeURIComponent(c)).then(function(r){return r.text().then(function(t){"
+            "co.textContent+=(r.status==200?'':'['+r.status+'] ')+t+(t.slice(-1)=='\\n'?'':'\\n');co.scrollTop=co.scrollHeight;});})"
+            ".catch(function(x){co.textContent+='[no answer from the bridge]\\n';});};"
+            "ci.onkeydown=function(e){if(e.key=='ArrowUp'&&k>0){k--;ci.value=h[k];e.preventDefault();}"
+            "else if(e.key=='ArrowDown'&&k<h.length){k++;ci.value=h[k]||'';e.preventDefault();}};"
+            "</script>");
+  page += F("<form method=post action=/update enctype=multipart/form-data><input type=file name=firmware accept=.bin> "
             "<button>Update the R4</button></form><p>Wi-Fi ");
   page += WiFi.RSSI();
   page += F(" dBm<br>Bridge version " BRIDGE_VERSION ", built " __DATE__ " " __TIME__ "<br>Free memory ");
