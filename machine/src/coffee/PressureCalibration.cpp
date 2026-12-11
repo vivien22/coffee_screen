@@ -57,6 +57,9 @@ void PressureCalibration::start(PressureCalibrationStep step, uint32_t now, floa
   baselineCount_ = 0;
   jumped_ = false;
   nextSampleAt_ = now;
+  filterCount_ = 0;
+  line2Ready_ = false;
+  lastWindows_ = 0xFFFFFFFFUL;   // the first window seen is a new one
 
   switch (step) {
     case PRESSURE_CAL_OPV:
@@ -76,6 +79,15 @@ void PressureCalibration::start(PressureCalibrationStep step, uint32_t now, floa
       say(text);
       break;
     }
+    case PRESSURE_CAL_FILTER: {
+      level_ = level == 0 ? PRESSURE_CAL_FILTER_LEVEL : (level > PUMP_LEVEL_FULL ? PUMP_LEVEL_FULL : level);
+      char text[sizeof(line_)], limit[12];
+      formatFixed(limit, sizeof(limit), PRESSURE_CAL_STOP_BAR, 1);
+      snprintf(text, sizeof(text), "CAL FILTER: valve closed, pump at %u %% for %lu ms (stops at %s bar)", (unsigned)level_,
+               (unsigned long)PRESSURE_CAL_FILTER_MS, limit);
+      say(text);
+      break;
+    }
     default:
       step_ = PRESSURE_CAL_NONE;
       level_ = 0;
@@ -83,7 +95,7 @@ void PressureCalibration::start(PressureCalibrationStep step, uint32_t now, floa
   }
 }
 
-void PressureCalibration::update(uint32_t now, float bar, bool valid, float inMl) {
+void PressureCalibration::update(uint32_t now, float bar, bool valid, float inMl, float rawBar, uint32_t windows, float outMl) {
   if (!active()) {
     return;
   }
@@ -108,6 +120,7 @@ void PressureCalibration::update(uint32_t now, float bar, bool valid, float inMl
     case PRESSURE_CAL_OPV:   updateOpv(now, bar, inMl); break;
     case PRESSURE_CAL_SWEEP: updateSweep(now, bar, inMl); break;
     case PRESSURE_CAL_STEP:  updateStep(now, bar); break;
+    case PRESSURE_CAL_FILTER: updateFilter(now, bar, rawBar, windows, inMl, outMl); break;
     default: break;
   }
 }
@@ -290,4 +303,145 @@ bool PressureCalibration::fitStep(const float *times, const float *pressures, ui
   const float ti = tau < 8.0f * seen ? tau : 8.0f * seen;
   model.ki = model.kp / ti;
   return true;
+}
+
+
+// ---------------------------------------------------------------------------------------------------------------------------------
+// The filter ("c filter"): every window of the transducer, raw and filtered, while the pump pushes against the closed valve (the OPV)
+
+static int16_t hundredths(float bar) {
+  const float h = bar * 100.0f;
+  return (int16_t)(h > 32000.0f ? 32000 : (h < -32000.0f ? -32000 : lroundf(h)));
+}
+
+void PressureCalibration::updateFilter(uint32_t now, float bar, float rawBar, uint32_t windows, float inMl, float outMl) {
+  // The limit first: the pump stops and what was recorded is judged (the overpressure safety is 0.5 bar higher)
+  const bool atLimit = bar >= PRESSURE_CAL_STOP_BAR || rawBar >= PRESSURE_CAL_STOP_BAR;
+  if (windows != lastWindows_ && filterCount_ < FILTER_SAMPLES) {
+    lastWindows_ = windows;
+    if (filterCount_ == 0) {
+      filterInStart_ = inMl;
+      filterOutStart_ = outMl;
+    }
+    filterRaw_[filterCount_] = hundredths(rawBar);
+    filterFiltered_[filterCount_] = hundredths(bar);
+    if (filterCount_ % 5 == 0) {
+      filterIn_[filterCount_ / 5] = inMl - filterInStart_;
+      filterOut_[filterCount_ / 5] = outMl - filterOutStart_;
+    }
+    filterCount_++;
+  }
+  if (atLimit || filterCount_ >= FILTER_SAMPLES) {
+    finishFilter(atLimit);
+    return;
+  }
+  if ((uint32_t)(now - startedAt_) >= PRESSURE_CAL_FILTER_MS + 2000UL) {   // the windows do not come
+    abort("no window from the transducer");
+  }
+}
+
+// A straight line through values[from..to) (hundredths of a bar, one every dt seconds): its value in the middle, its slope (bar/s) and
+// the root mean square of what is left (bar): the noise, whatever the plateau does slowly
+static void lineFit(const int16_t *values, uint16_t from, uint16_t to, float dt, float &middle, float &slope, float &rms) {
+  const uint16_t n = to - from;
+  float sumY = 0.0f, sumT = 0.0f;
+  for (uint16_t i = 0; i < n; i++) {
+    sumY += values[from + i] / 100.0f;
+    sumT += i * dt;
+  }
+  const float meanY = sumY / n, meanT = sumT / n;
+  float covariance = 0.0f, variance = 0.0f;
+  for (uint16_t i = 0; i < n; i++) {
+    const float dT = i * dt - meanT;
+    covariance += dT * (values[from + i] / 100.0f - meanY);
+    variance += dT * dT;
+  }
+  slope = variance > 0.0f ? covariance / variance : 0.0f;
+  middle = meanY;
+  float sum = 0.0f;
+  for (uint16_t i = 0; i < n; i++) {
+    const float residual = values[from + i] / 100.0f - (meanY + slope * (i * dt - meanT));
+    sum += residual * residual;
+  }
+  rms = sqrtf(sum / n);
+}
+
+// The first window at or above a level, in seconds from the first one (-1: never)
+static float timeAbove(const int16_t *values, uint16_t count, float level, float dt) {
+  for (uint16_t i = 0; i < count; i++) {
+    if (values[i] / 100.0f >= level) {
+      return (i + 1) * dt;
+    }
+  }
+  return -1.0f;
+}
+
+void PressureCalibration::finishFilter(bool atLimit) {
+  const uint16_t n = filterCount_;
+  char text[sizeof(line_)];
+  if (n < 40) {
+    snprintf(text, sizeof(text), "CAL FILTER: only %u windows (%s)", (unsigned)n, atLimit ? "the pressure went over the limit at once" : "too few");
+    finish(text);
+    return;
+  }
+  const float dt = (float)PRESSURE_WINDOW_SAMPLES / (float)PRESSURE_SAMPLE_HZ;   // one window, in seconds
+  uint16_t window = (uint16_t)(PRESSURE_CAL_FILTER_WINDOW_MS / 1000.0f / dt);
+  window = window > n / 2 ? n / 2 : window;
+  const uint16_t from = n - window;
+
+  float rawMiddle, rawSlope, rawNoise, filteredMiddle, filteredSlope, filteredNoise;
+  lineFit(filterRaw_, from, n, dt, rawMiddle, rawSlope, rawNoise);
+  lineFit(filterFiltered_, from, n, dt, filteredMiddle, filteredSlope, filteredNoise);
+
+  // The time to 63 % of the rise, from the first window to the plateau
+  const float base = filterRaw_[0] / 100.0f;
+  const float level = base + 0.632f * (rawMiddle - base);
+  const float rawRise = timeAbove(filterRaw_, n, level, dt);
+  const float filteredRise = timeAbove(filterFiltered_, n, level, dt);
+
+  int16_t peakRaw = filterRaw_[0], peakFiltered = filterFiltered_[0];
+  for (uint16_t i = 1; i < n; i++) {
+    peakRaw = filterRaw_[i] > peakRaw ? filterRaw_[i] : peakRaw;
+    peakFiltered = filterFiltered_[i] > peakFiltered ? filterFiltered_[i] : peakFiltered;
+  }
+
+  // The water of the plateau window (stored every 5 windows): the OPV has reached its plateau when Out is as much as In
+  const uint16_t slotFrom = (from + 4) / 5, slotTo = (n - 1) / 5;
+  char flowIn[12] = "-", flowOut[12] = "-";
+  if (slotTo > slotFrom) {
+    const float seconds = (slotTo - slotFrom) * 5 * dt;
+    formatFixed(flowIn, sizeof(flowIn), (filterIn_[slotTo] - filterIn_[slotFrom]) / seconds, 1);
+    formatFixed(flowOut, sizeof(flowOut), (filterOut_[slotTo] - filterOut_[slotFrom]) / seconds, 1);
+  }
+
+  char rise[12] = "-", riseFiltered[12] = "-", plateau[12], slope[12], noiseRaw[12], noiseFiltered[12], peakR[12], peakF[12];
+  if (rawRise >= 0.0f) formatFixed(rise, sizeof(rise), rawRise, 2);
+  if (filteredRise >= 0.0f) formatFixed(riseFiltered, sizeof(riseFiltered), filteredRise, 2);
+  formatFixed(plateau, sizeof(plateau), rawMiddle, 1);
+  formatFixed(slope, sizeof(slope), rawSlope, 2);
+  formatFixed(noiseRaw, sizeof(noiseRaw), rawNoise * 1000.0f, 0);   // in mbar: the filtered noise is a few
+  formatFixed(noiseFiltered, sizeof(noiseFiltered), filteredNoise * 1000.0f, 0);
+  formatFixed(peakR, sizeof(peakR), peakRaw / 100.0f, 1);
+  formatFixed(peakF, sizeof(peakF), peakFiltered / 100.0f, 1);
+  (void)filteredMiddle;
+  (void)filteredSlope;
+  // When the flow of Out becomes significant: the OPV opens. The water of Out over 0.3 s (3 slots of 0.1 s) at or over OPV_OUT_ML_PER_S
+  const float OPV_OUT_ML_PER_S = 0.5f;
+  const uint16_t slots = (n - 1) / 5;
+  char onset[64] = "Out never over 0.5 ml/s";
+  for (uint16_t slot = 3; slot <= slots; slot++) {
+    if ((filterOut_[slot] - filterOut_[slot - 3]) / (3 * 5 * dt) >= OPV_OUT_ML_PER_S) {
+      char at[12], bar[12];
+      formatFixed(at, sizeof(at), slot * 5 * dt, 1);
+      formatFixed(bar, sizeof(bar), filterFiltered_[slot * 5] / 100.0f, 1);
+      snprintf(onset, sizeof(onset), "Out over 0.5 ml/s from %s s, at %s bar", at, bar);
+      break;
+    }
+  }
+
+  snprintf(text, sizeof(text), "CAL FILTER %s%u windows | 63%% raw %s s filt %s s | end %s bar, slope %s bar/s | noise raw %s filt %s mbar | peak raw %s filt %s",
+           atLimit ? "(stopped at the limit) " : "", (unsigned)n, rise, riseFiltered, plateau, slope, noiseRaw, noiseFiltered, peakR, peakF);
+  snprintf(line2_, sizeof(line2_), "CAL FILTER OPV: %s | end of the record: In %s Out %s ml/s", onset, flowIn, flowOut);
+  line2Ready_ = true;
+  finish(text);
 }

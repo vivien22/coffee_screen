@@ -4,7 +4,7 @@
   (test_pressure_calibration): the machine gives it the time, the pressure and the water counted by the In sensor, and applies the pump
   level and the valve it asks for.
 
-  The steps (one at a time, each started by the user, the machine at rest):
+  The steps (one at a time, each started by the user, the machine at rest; "filter" is the last, below):
     - zero   (in CoffeeMachine, no pump): the transducer reads 0 bar now -> its zero ratio, kept in the EEPROM.
     - opv    valve CLOSED (the grouphead is shut: the water can only go back through the OPV), pump at 100 %: the pressure where the OPV
              opens, and the flow through it. Stopped at PRESSURE_CAL_STOP_BAR: the overpressure safety would lock the machine until a reboot.
@@ -14,6 +14,11 @@
     - step   valve OPEN, the pump stopped, then a jump to one level (default PRESSURE_CAL_STEP_LEVEL): the pressure in time gives a first
              order model with a dead time (two point method, 28 % and 63 % of the change), and from it the gains of a PI (SIMC rules,
              closed loop time = the dead time). They are printed, not applied: Config.h keeps PRESSURE_KP / PRESSURE_KI.
+    - filter valve CLOSED like opv, the pump at one level (default PRESSURE_CAL_FILTER_LEVEL): every window of the transducer is kept raw and
+             filtered for PRESSURE_CAL_FILTER_MS; the line gives the time to 63 % of the rise (raw, filtered: the lag of the filter), and on
+             the end of the record the plateau, its slope, the noise of both (the residual of a straight line, so a plateau that still
+             creeps does not count as noise); a second line says when the flow of Out becomes significant (the OPV opens: at what
+             pressure and when) and the flows In and Out on the end of the record (the OPV is at its plateau when Out catches In).
   Any of them stops on "c stop", a button, no water (no pulse of In for PRESSURE_CAL_NO_WATER_MS at a level where the pump pumps), a
   pressure that cannot be trusted, or its own end. The overpressure safety of the machine (PRESSURE_MAX_BAR) stays in force.
 */
@@ -26,7 +31,8 @@ enum PressureCalibrationStep : uint8_t {
   PRESSURE_CAL_NONE = 0,
   PRESSURE_CAL_OPV,
   PRESSURE_CAL_SWEEP,
-  PRESSURE_CAL_STEP
+  PRESSURE_CAL_STEP,
+  PRESSURE_CAL_FILTER
 };
 
 class PressureCalibration {
@@ -34,21 +40,29 @@ class PressureCalibration {
     // Starts a step (level: the level of the step, 0 = PRESSURE_CAL_STEP_LEVEL). inMl: the water counted by In now.
     void start(PressureCalibrationStep step, uint32_t now, float inMl, uint8_t level = 0);
 
-    // Call on every pass while active(): bar / valid from the transducer, inMl the water counted by In since the start of the machine
-    void update(uint32_t now, float bar, bool valid, float inMl);
+    // Call on every pass while active(): bar / valid from the transducer, inMl the water counted by In since the start of the machine.
+    // Only "c filter" needs the rest: rawBar = the last window of the transducer (not filtered), windows = how many came since the
+    // start (a sample is taken at each new one), outMl = the water counted by Out.
+    void update(uint32_t now, float bar, bool valid, float inMl, float rawBar = 0.0f, uint32_t windows = 0, float outMl = 0.0f);
 
     // Stops at once (the pump is stopped by the machine), with the reason in a line
     void abort(const char *why);
 
     bool active() const { return step_ != PRESSURE_CAL_NONE; }
     uint8_t pumpLevel() const { return active() ? level_ : 0; }
-    bool valveOpen() const { return step_ != PRESSURE_CAL_OPV; }
+    bool valveOpen() const { return step_ != PRESSURE_CAL_OPV && step_ != PRESSURE_CAL_FILTER; }
 
     // The next line for the console, nullptr if none (one line is made at a time: the machine prints it on the same pass)
     const char *takeLine() {
-      if (!lineReady_) return nullptr;
-      lineReady_ = false;
-      return line_;
+      if (lineReady_) {
+        lineReady_ = false;
+        return line_;
+      }
+      if (line2Ready_) {   // a second line (c filter), taken on the next pass
+        line2Ready_ = false;
+        return line2_;
+      }
+      return nullptr;
     }
 
     // The model of a step response and its PI (public for the test). times in s from the jump, pressures in bar, dDrive in % of the
@@ -90,14 +104,28 @@ class PressureCalibration {
     uint16_t baselineCount_ = 0;
     bool jumped_ = false;
 
-    char line_[128] = {};
+    // The filter: every window (20 ms) of the transducer, raw and filtered, in hundredths of a bar; the water of In and Out every 5th one
+    static const uint16_t FILTER_SAMPLES = PRESSURE_CAL_FILTER_MS * PRESSURE_SAMPLE_HZ / 1000 / PRESSURE_WINDOW_SAMPLES;
+    int16_t filterRaw_[FILTER_SAMPLES] = {};
+    int16_t filterFiltered_[FILTER_SAMPLES] = {};
+    float filterIn_[FILTER_SAMPLES / 5 + 1] = {};
+    float filterOut_[FILTER_SAMPLES / 5 + 1] = {};
+    uint16_t filterCount_ = 0;
+    uint32_t lastWindows_ = 0;
+    float filterInStart_ = 0.0f, filterOutStart_ = 0.0f;
+
+    char line_[160] = {};
+    char line2_[160] = {};
     bool lineReady_ = false;
+    bool line2Ready_ = false;
 
     void say(const char *text);
     void finish(const char *text);
     void updateOpv(uint32_t now, float bar, float inMl);
     void updateSweep(uint32_t now, float bar, float inMl);
     void updateStep(uint32_t now, float bar);
+    void updateFilter(uint32_t now, float bar, float rawBar, uint32_t windows, float inMl, float outMl);
+    void finishFilter(bool atLimit);
 };
 
 // "9.42" (two decimals) or "9.4" (one), no float printing (the board's printf has none): used by the lines of the calibration

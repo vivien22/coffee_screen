@@ -746,6 +746,7 @@ static void handleStatus() {
             "<tr><td><code>c opv</code><td>find the OPV pressure (stops at 10.5 bar) - <b>runs the pump</b>"
             "<tr><td><code>c sweep</code><td>level where the pump starts - <b>runs the pump</b>"
             "<tr><td><code>c step 60</code><td>pump step, for the PI gains - <b>runs the pump</b>"
+            "<tr><td><code>c filter</code><td>pressure filter, valve closed: lag, noise, when Out opens - <b>runs the pump</b>"
             "<tr><td><code>c stop</code><td>stops the calibration"
             "<tr><td><code>w 36.5</code><td>a weight of the scale (the bridge sends them itself: not by hand)"
             "</table></details>");

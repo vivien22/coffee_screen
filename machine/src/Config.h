@@ -101,6 +101,11 @@
 #define PRESSURE_CAL_STEP_LEVEL       80       // the jump of the step response
 #define PRESSURE_CAL_BASELINE_MS      1000UL   // the pump stopped before the jump
 #define PRESSURE_CAL_STEP_MS          4000UL   // recorded after the jump
+// "c filter" (2026-12-11): the valve CLOSED (the pressure climbs to the OPV and stays), every window of the transducer recorded raw and
+// filtered; the end of the record (the last PRESSURE_CAL_FILTER_WINDOW_MS) gives the noise of both and the slope, the rise gives the lag
+#define PRESSURE_CAL_FILTER_LEVEL     80       // the pump level (less than 100 %: a smaller overshoot at the OPV)
+#define PRESSURE_CAL_FILTER_MS        6000UL   // recorded from the start of the pump
+#define PRESSURE_CAL_FILTER_WINDOW_MS 1500UL   // the end of the record that is judged
 #define PRESSURE_CAL_STEP_SAMPLE_MS   20UL     // one sample per window of the transducer
 #define PRESSURE_CAL_MIN_CHANGE_BAR   0.5f     // a smaller change of the step gives no model
 #define PRESSURE_CAL_NO_WATER_MS      3000UL   // no pulse of In this long at a level that pumps: stopped

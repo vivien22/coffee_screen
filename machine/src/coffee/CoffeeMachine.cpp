@@ -1327,7 +1327,7 @@ void CoffeeMachine::handleCalibrationLine(const char *line, uint32_t now) {
   const char *name = strtok(text, " ");
   const char *value = name ? strtok(0, " ") : 0;
   if (!name) {
-    consolePrintln("CAL steps: c zero | c opv | c sweep | c step [level] | c stop");
+    consolePrintln("CAL steps: c zero | c opv | c sweep | c step [level] | c filter [level] | c stop");
     return;
   }
   if (strcmp(name, "stop") == 0) {
@@ -1358,6 +1358,7 @@ void CoffeeMachine::handleCalibrationLine(const char *line, uint32_t now) {
   if (strcmp(name, "opv") == 0) step = PRESSURE_CAL_OPV;
   else if (strcmp(name, "sweep") == 0) step = PRESSURE_CAL_SWEEP;
   else if (strcmp(name, "step") == 0) step = PRESSURE_CAL_STEP;
+  else if (strcmp(name, "filter") == 0) step = PRESSURE_CAL_FILTER;
   if (step == PRESSURE_CAL_NONE) {
     consolePrintln("ERR unknown step");
     return;
@@ -1393,7 +1394,8 @@ void CoffeeMachine::calibratePressureZero() {
 
 void CoffeeMachine::updateCalibration(uint32_t now) {
   if (calibration_.active()) {
-    calibration_.update(now, pressure_.bar(), pressure_.valid(), flow_.getVolumeIn());
+    calibration_.update(now, pressure_.bar(), pressure_.valid(), flow_.getVolumeIn(), pressure_.windowBar(), pressure_.windows(),
+                        flow_.getVolumeOut());
     lastActivityAt_ = now;
   }
   if (calibration_.active()) {
