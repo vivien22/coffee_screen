@@ -59,6 +59,7 @@ void PressureCalibration::start(PressureCalibrationStep step, uint32_t now, floa
   nextSampleAt_ = now;
   filterCount_ = 0;
   line2Ready_ = false;
+  dumpLine_ = dumpLines_ = 0;
   lastWindows_ = 0xFFFFFFFFUL;   // the first window seen is a new one
 
   switch (step) {
@@ -366,6 +367,23 @@ static void lineFit(const int16_t *values, uint16_t from, uint16_t to, float dt,
   rms = sqrtf(sum / n);
 }
 
+// The noise of a record, whatever its slope or curve: the second difference of three windows in a row, x[i-1] - 2 x[i] + x[i+1], has the
+// variance 6 sigma^2 for a white noise of sigma and is zero for a straight line, and nearly for a smooth curve (hundredths of a bar in,
+// bar out). A ramp does not count as noise, as it does for a residual of a straight line.
+static float roughness(const int16_t *values, uint16_t from, uint16_t to) {
+  if (to < from + 3) {
+    return 0.0f;
+  }
+  float sum = 0.0f;
+  uint16_t count = 0;
+  for (uint16_t i = from + 1; i + 1 < to; i++) {
+    const float d2 = (values[i - 1] - 2.0f * values[i] + values[i + 1]) / 100.0f;
+    sum += d2 * d2;
+    count++;
+  }
+  return sqrtf(sum / count / 6.0f);
+}
+
 // The first window at or above a level, in seconds from the first one (-1: never)
 static float timeAbove(const int16_t *values, uint16_t count, float level, float dt) {
   for (uint16_t i = 0; i < count; i++) {
@@ -389,20 +407,28 @@ void PressureCalibration::finishFilter(bool atLimit) {
   window = window > n / 2 ? n / 2 : window;
   const uint16_t from = n - window;
 
-  float rawMiddle, rawSlope, rawNoise, filteredMiddle, filteredSlope, filteredNoise;
-  lineFit(filterRaw_, from, n, dt, rawMiddle, rawSlope, rawNoise);
-  lineFit(filterFiltered_, from, n, dt, filteredMiddle, filteredSlope, filteredNoise);
+  float rawMiddle, rawSlope, rawResidual, filteredMiddle, filteredSlope, filteredResidual;
+  lineFit(filterRaw_, from, n, dt, rawMiddle, rawSlope, rawResidual);   // the plateau and its slope (the residual is not the noise)
+  lineFit(filterFiltered_, from, n, dt, filteredMiddle, filteredSlope, filteredResidual);
+  const float rawNoise = roughness(filterRaw_, from, n);
+  const float filteredNoise = roughness(filterFiltered_, from, n);
 
-  // The time to 63 % of the rise, from the first window to the plateau
-  const float base = filterRaw_[0] / 100.0f;
-  const float level = base + 0.632f * (rawMiddle - base);
-  const float rawRise = timeAbove(filterRaw_, n, level, dt);
-  const float filteredRise = timeAbove(filterFiltered_, n, level, dt);
-
+  // The lag of the filter: at each level of 1, 2, 3... bar up to the peak, how much later the filtered pressure reaches it than the raw
+  // one (the mean): it does not depend on a plateau being reached
   int16_t peakRaw = filterRaw_[0], peakFiltered = filterFiltered_[0];
   for (uint16_t i = 1; i < n; i++) {
     peakRaw = filterRaw_[i] > peakRaw ? filterRaw_[i] : peakRaw;
     peakFiltered = filterFiltered_[i] > peakFiltered ? filterFiltered_[i] : peakFiltered;
+  }
+  float lagSum = 0.0f;
+  uint8_t levels = 0;
+  for (float level = 1.0f; level <= peakFiltered / 100.0f - 0.2f; level += 1.0f) {
+    const float rawAt = timeAbove(filterRaw_, n, level, dt);
+    const float filteredAt = timeAbove(filterFiltered_, n, level, dt);
+    if (rawAt >= 0.0f && filteredAt >= 0.0f) {
+      lagSum += filteredAt - rawAt;
+      levels++;
+    }
   }
 
   // The water of the plateau window (stored every 5 windows): the OPV has reached its plateau when Out is as much as In
@@ -414,9 +440,8 @@ void PressureCalibration::finishFilter(bool atLimit) {
     formatFixed(flowOut, sizeof(flowOut), (filterOut_[slotTo] - filterOut_[slotFrom]) / seconds, 1);
   }
 
-  char rise[12] = "-", riseFiltered[12] = "-", plateau[12], slope[12], noiseRaw[12], noiseFiltered[12], peakR[12], peakF[12];
-  if (rawRise >= 0.0f) formatFixed(rise, sizeof(rise), rawRise, 2);
-  if (filteredRise >= 0.0f) formatFixed(riseFiltered, sizeof(riseFiltered), filteredRise, 2);
+  char lag[12] = "-", plateau[12], slope[12], noiseRaw[12], noiseFiltered[12], peakR[12], peakF[12];
+  if (levels > 0) formatFixed(lag, sizeof(lag), lagSum / levels * 1000.0f, 0);   // in ms
   formatFixed(plateau, sizeof(plateau), rawMiddle, 1);
   formatFixed(slope, sizeof(slope), rawSlope, 2);
   formatFixed(noiseRaw, sizeof(noiseRaw), rawNoise * 1000.0f, 0);   // in mbar: the filtered noise is a few
@@ -425,6 +450,8 @@ void PressureCalibration::finishFilter(bool atLimit) {
   formatFixed(peakF, sizeof(peakF), peakFiltered / 100.0f, 1);
   (void)filteredMiddle;
   (void)filteredSlope;
+  (void)filteredResidual;
+  (void)rawResidual;
   // When the flow of Out becomes significant: the OPV opens. The water of Out over 0.3 s (3 slots of 0.1 s) at or over OPV_OUT_ML_PER_S
   const float OPV_OUT_ML_PER_S = 0.5f;
   const uint16_t slots = (n - 1) / 5;
@@ -439,9 +466,29 @@ void PressureCalibration::finishFilter(bool atLimit) {
     }
   }
 
-  snprintf(text, sizeof(text), "CAL FILTER %s%u windows | 63%% raw %s s filt %s s | end %s bar, slope %s bar/s | noise raw %s filt %s mbar | peak raw %s filt %s",
-           atLimit ? "(stopped at the limit) " : "", (unsigned)n, rise, riseFiltered, plateau, slope, noiseRaw, noiseFiltered, peakR, peakF);
+  // A slope over 1 bar/s at the end: the pressure is still climbing (a circuit that fills, an OPV that has not opened), no plateau
+  snprintf(text, sizeof(text), "CAL FILTER %s%u windows | lag %s ms (%u levels) | end %s bar, slope %s bar/s%s | noise raw %s filt %s mbar | peak %s / %s",
+           atLimit ? "(at the limit) " : "", (unsigned)n, lag, (unsigned)levels, plateau, slope, fabsf(rawSlope) > 1.0f ? " STILL RISING" : "",
+           noiseRaw, noiseFiltered, peakR, peakF);
   snprintf(line2_, sizeof(line2_), "CAL FILTER OPV: %s | end of the record: In %s Out %s ml/s", onset, flowIn, flowOut);
   line2Ready_ = true;
+  const uint16_t perSeries = (uint16_t)(((n + 1) / 2 + DUMP_VALUES_PER_LINE - 1) / DUMP_VALUES_PER_LINE);
+  dumpLine_ = 0;
+  dumpLines_ = 2 * perSeries;
   finish(text);
+}
+
+// A few windows of the record (every second one: 40 ms), in hundredths of a bar: "CAL FILTER raw 40 ms from 48: 12 15 ..." (the number is the
+// first value's place in the record), the raw ones then the filtered ones. Each line says where it starts, so one lost on the way is seen.
+const char *PressureCalibration::nextDumpLine() {
+  const uint16_t perSeries = dumpLines_ / 2;
+  const bool filtered = dumpLine_ >= perSeries;
+  const uint16_t first = (uint16_t)((dumpLine_ % perSeries) * DUMP_VALUES_PER_LINE);
+  const int16_t *values = filtered ? filterFiltered_ : filterRaw_;
+  int used = snprintf(line2_, sizeof(line2_), "CAL FILTER %s 40 ms from %u:", filtered ? "filt" : "raw", (unsigned)first);
+  for (uint16_t i = first; i < first + DUMP_VALUES_PER_LINE && i * 2 < filterCount_ && used > 0 && (size_t)used < sizeof(line2_) - 8; i++) {
+    used += snprintf(line2_ + used, sizeof(line2_) - used, " %d", (int)values[i * 2]);
+  }
+  dumpLine_++;
+  return line2_;
 }

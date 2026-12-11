@@ -15,10 +15,11 @@
              order model with a dead time (two point method, 28 % and 63 % of the change), and from it the gains of a PI (SIMC rules,
              closed loop time = the dead time). They are printed, not applied: Config.h keeps PRESSURE_KP / PRESSURE_KI.
     - filter valve CLOSED like opv, the pump at one level (default PRESSURE_CAL_FILTER_LEVEL): every window of the transducer is kept raw and
-             filtered for PRESSURE_CAL_FILTER_MS; the line gives the time to 63 % of the rise (raw, filtered: the lag of the filter), and on
-             the end of the record the plateau, its slope, the noise of both (the residual of a straight line, so a plateau that still
-             creeps does not count as noise); a second line says when the flow of Out becomes significant (the OPV opens: at what
-             pressure and when) and the flows In and Out on the end of the record (the OPV is at its plateau when Out catches In).
+             filtered for PRESSURE_CAL_FILTER_MS; the line gives the lag of the filter (the mean, over the levels of 1, 2, 3... bar, of how much later the
+             filtered pressure reaches a level than the raw one), and on the end of the record the plateau, its slope (STILL RISING over
+             1 bar/s: no plateau) and the noise of both (second differences: a ramp or a curve does not count as noise); a second line says when the flow of Out becomes significant (the OPV opens: at what
+             pressure and when) and the flows In and Out on the end of the record (the OPV is at its plateau when Out catches In);
+             then the windows themselves, every second one, raw then filtered, in hundredths of a bar (to tune the filter on the PC).
   Any of them stops on "c stop", a button, no water (no pulse of In for PRESSURE_CAL_NO_WATER_MS at a level where the pump pumps), a
   pressure that cannot be trusted, or its own end. The overpressure safety of the machine (PRESSURE_MAX_BAR) stays in force.
 */
@@ -61,6 +62,9 @@ class PressureCalibration {
       if (line2Ready_) {   // a second line (c filter), taken on the next pass
         line2Ready_ = false;
         return line2_;
+      }
+      if (dumpLine_ < dumpLines_) {   // then the windows themselves (c filter), a few at a time
+        return nextDumpLine();
       }
       return nullptr;
     }
@@ -105,6 +109,7 @@ class PressureCalibration {
     bool jumped_ = false;
 
     // The filter: every window (20 ms) of the transducer, raw and filtered, in hundredths of a bar; the water of In and Out every 5th one
+    static const uint16_t DUMP_VALUES_PER_LINE = 16;
     static const uint16_t FILTER_SAMPLES = PRESSURE_CAL_FILTER_MS * PRESSURE_SAMPLE_HZ / 1000 / PRESSURE_WINDOW_SAMPLES;
     int16_t filterRaw_[FILTER_SAMPLES] = {};
     int16_t filterFiltered_[FILTER_SAMPLES] = {};
@@ -118,6 +123,8 @@ class PressureCalibration {
     char line2_[160] = {};
     bool lineReady_ = false;
     bool line2Ready_ = false;
+    uint16_t dumpLine_ = 0, dumpLines_ = 0;   // the lines of the record still to say (raw first, then filtered)
+    const char *nextDumpLine();
 
     void say(const char *text);
     void finish(const char *text);

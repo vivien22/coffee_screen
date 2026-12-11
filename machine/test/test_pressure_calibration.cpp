@@ -95,8 +95,9 @@ int main() {
     while (const char *line = cal.takeLine()) lines.push_back(line);
     print(lines);
     CHECK(!cal.active() && cal.pumpLevel() == 0);
-    CHECK(lines.size() == 3);   // the start, the result, the OPV
-    CHECK(has(lines, "windows") && has(lines, "noise raw") && has(lines, "63% raw"));
+    CHECK(lines.size() == 3 + 20);   // the start, the result, the OPV, then 150 raw and 150 filtered values, 16 to a line
+    CHECK(has(lines, "windows") && has(lines, "noise raw") && has(lines, "lag "));
+    CHECK(has(lines, "CAL FILTER raw 40 ms from 0:") && has(lines, "CAL FILTER filt 40 ms from 144:"));
     CHECK(has(lines, "CAL FILTER OPV: Out over 0.5 ml/s from") && has(lines, "In ") && has(lines, "Out "));
     float noiseRaw = 0, noiseFiltered = 0;
     for (const std::string &l : lines) {
@@ -120,7 +121,7 @@ int main() {
       while (const char *line = cal.takeLine()) lines.push_back(line);
     }
     while (const char *line = cal.takeLine()) lines.push_back(line);
-    CHECK(has(lines, "stopped at the limit"));
+    CHECK(has(lines, "(at the limit)"));
     CHECK(rig.p < PRESSURE_MAX_BAR);
   }
 
