@@ -114,6 +114,9 @@ class ExtractionController {
     // the flow measured for a CONSTANT_FLOW pump (0 while it is measured); 0 otherwise
     float pumpSetpoint(uint32_t now) const;
 
+    // The setpoint of the pressure now (bar): pumpSetpoint() in a phase with a PRESSURE pump, 0 otherwise (the journal records it)
+    float pressureSetpoint(uint32_t now) const;
+
     // Level (%) of the pump during the pre-infusion of the next AUTO extractions, 0 = the level of the profile
     void setPreinfusionPump(uint8_t level) { preinfusionPump_ = level; }
 

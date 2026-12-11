@@ -42,7 +42,7 @@
 // passes, and printCurve() uses it too, so both give the same text
 class CurveText {
   public:
-    void begin(uint8_t sequence, uint16_t count, const uint8_t *samples, bool weighed, bool pressure, bool pump);
+    void begin(uint8_t sequence, uint16_t count, const uint8_t *samples, bool weighed, bool pressure, bool pump, bool setpoint = false);
     // The next piece of the line, its newline the last one; false once the line is over
     bool next(char *piece, size_t size);
 
@@ -53,6 +53,7 @@ class CurveText {
     bool weighed_ = false;
     bool pressure_ = false;
     bool pump_ = false;
+    bool setpoint_ = false;
     uint8_t section_ = 0;
     uint16_t index_ = 0;
 };
@@ -112,7 +113,7 @@ class SerialConsole {
     // Prints one curve line ("CURVE #12 500 ms 84 | in 0,5,14,20 | out 0,0,0,2", see JournalFormat.h), piece by piece: no line buffer.
     // update() calls it for each curve of the journal; it is public because the journal never gives back an empty curve (the test uses it).
     static void printCurve(uint8_t sequence, uint16_t count, const uint8_t *samples, bool weighed = false, bool pressure = false,
-                           bool pump = false);
+                           bool pump = false, bool setpoint = false);
 
   private:
     bool dimmerAsked_ = false;

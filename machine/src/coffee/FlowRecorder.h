@@ -24,12 +24,13 @@ class FlowRecorder {
     // weightG: the weight in the cup since the start (g), nullptr without a recent one (no change is recorded then)
     // bar: the pressure now, nullptr without the transducer (0 is recorded)
     // pumpLevel: the level of the pump now (%, 0 = stopped)
+    // setpointBar: the setpoint of the pressure now, nullptr when no phase regulates it (0 is recorded)
     void update(uint32_t now, float inMl, float outMl, const float *weightG = nullptr, const float *bar = nullptr,
-                uint8_t pumpLevel = 0);
+                uint8_t pumpLevel = 0, const float *setpointBar = nullptr);
 
     // Once stopped: the pressure samples (pressure), the weight samples (weighed), then the pump samples (pump) are put after the
     // In / Out ones, as the journal stores them (settings/Journal.h)
-    void appendExtras(bool weighed, bool pressure, bool pump = false);
+    void appendExtras(bool weighed, bool pressure, bool pump = false, bool setpoint = false);
 
     // No more samples (the curve is kept until the next begin())
     void stop() { recording_ = false; }
@@ -52,4 +53,5 @@ class FlowRecorder {
     int32_t lastWeight_ = 0;                      // the weight (tenths of g) already in the samples
     uint8_t pressures_[CURVE_SAMPLES] = {};        // the pressure at the end of each sample (tenths of bar)
     uint8_t pumps_[CURVE_SAMPLES] = {};            // the level of the pump at the end of each sample (%)
+    uint8_t setpoints_[CURVE_SAMPLES] = {};        // the setpoint of the pressure at the end of each sample (tenths of bar)
 };

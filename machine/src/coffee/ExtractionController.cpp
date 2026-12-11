@@ -797,6 +797,10 @@ float ExtractionController::pumpSetpoint(uint32_t now) const {
   return phaseStartSetpoint_ + (target - phaseStartSetpoint_) * transitionProgress(phase.transition, fraction);
 }
 
+float ExtractionController::pressureSetpoint(uint32_t now) const {
+  return pumpRegulated() && profile_.phases[phaseIndex_].pump.mode == PROFILE_PUMP_PRESSURE ? pumpSetpoint(now) : 0.0f;
+}
+
 // The setpoints of the previous phase are kept for the transitions that are not adaptive (GaggiMate: they start from the setpoint of
 // the pump, the adaptive ones from the measure). The level of the pump goes on as it is: no jump between two phases.
 void ExtractionController::beginRegulation(uint32_t now) {

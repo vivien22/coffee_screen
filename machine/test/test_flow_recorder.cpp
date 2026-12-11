@@ -66,10 +66,27 @@ static void pump() {
   CHECK(r.samples()[6] == 100 && r.samples()[7] == 42 && r.samples()[8] == 0);
 }
 
+// The setpoint of the pressure (2026-12-12): one byte per sample, tenths of bar, after the pump; 0 when no phase regulates it
+static void setpoint() {
+  FlowRecorder r;
+  r.begin(0);
+  float g = 1.0f, bar = 9.0f, sp1 = 9.0f, sp2 = 4.5f;
+  r.update(CURVE_SAMPLE_MS, 1.0f, 0.0f, &g, &bar, 100, &sp1);
+  r.update(2 * CURVE_SAMPLE_MS, 2.0f, 0.0f, &g, &bar, 42, &sp2);
+  r.update(3 * CURVE_SAMPLE_MS, 2.0f, 0.0f, &g, &bar, 0, nullptr);
+  r.stop();
+  r.appendExtras(true, true, true, true);
+  const uint8_t *s = r.samples() + 2 * r.count() + 3 * r.count();   // after the pressure, the weight and the pump
+  CHECK(s[0] == 90 && s[1] == 45 && s[2] == 0);
+  r.appendExtras(false, false, false, true);                          // alone: right after In / Out
+  CHECK(r.samples()[6] == 90 && r.samples()[7] == 45 && r.samples()[8] == 0);
+}
+
 int main() {
   weight();
   pressure();
   pump();
+  setpoint();
   FlowRecorder r;
   CHECK(!r.recording() && r.count() == 0);
 

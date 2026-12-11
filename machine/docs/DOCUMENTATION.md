@@ -465,6 +465,11 @@ stopped), printed last as `| pump 100,100,42...`; the page draws it in a small c
 cup**, In less Out (never under 0): computed, not measured, so at the start it includes the water that fills the puck. The curves made
 before that date have no pump.
 
+**The setpoint of the pressure** (2026-12-12). The curve also holds the setpoint of the pressure at the end of each sample (tenths of bar, 0
+where no phase regulates the pressure: only a PRESSURE pump counts, not the pressure limit of a flow phase), printed after the pump as
+`| setpoint 0,0,90...`; the page draws it as a dashed line on the pressure. It is there to judge the regulation (PRESSURE_KP / KI): a
+curve of 90 s now takes 1086 bytes in the EEPROM (6 curves of that length fit). The curves made before that date have no setpoint.
+
 **With the scale**, the curve of a weighed extraction also holds the weight in the cup (since the start), and the page draws it in
 place of the volume Out (which stays near 0 without coffee: nothing goes back through the OPV without pressure). It has the weight
 for the first 60 s; a longer extraction has less of it (it shares the slot with In and Out). The extractions made before 2026-12-05

@@ -22,7 +22,8 @@
   area the next one starts again at its beginning, over the oldest ones. A record = a header of CURVE_HEADER_SIZE bytes (sequence of the
   entry, number of samples, flags weighed / pressure, the address of the previous record, CRC-8 of all of it and of the data), then the
   data: In and Out of each sample, then the pressure of each sample (flag pressure), then the weight of each sample (flag weighed), then
-  the level of the pump of each sample (flag pump, every curve since 2026-12-08). A short extraction takes little room: 30 s is 186 bytes
+  the level of the pump of each sample (flag pump, every curve since 2026-12-08), then the setpoint of the pressure of each sample
+  (flag setpoint, tenths of bar, 0 outside a phase that regulates the pressure, every curve since 2026-12-12). A short extraction takes little room: 30 s is 186 bytes
   (39 such curves fit), 30 s weighed with the pressure 306 (23).
   The chain is read backwards from the head (CURVE_HEAD_ADDRESS, written once the record is complete): a record overwritten, cut by a
   power failure or of an older layout is not shown (its checksum, its place or its number does not match), and a damaged header ends the
@@ -84,7 +85,7 @@ static const uint8_t SLOW_PASS_STEP_MS = 2;
 static const uint8_t SLOW_PASS_MAX_STEPS = 63;
 
 static const uint8_t JOURNAL_COUNT = 50;
-static const uint16_t CURVE_BYTES = 5 * CURVE_SAMPLES;         // the most data of one curve: In, Out, pressure, weight and pump of each sample
+static const uint16_t CURVE_BYTES = 6 * CURVE_SAMPLES;         // the most data of one curve: In, Out, pressure, weight, pump and setpoint of each sample
 static const uint8_t CURVE_HEADER_SIZE = 6;                    // sequence, number of samples, flags, previous record (2), checksum
 static const uint16_t CURVE_ADDRESS = 24 + 1 + JOURNAL_COUNT * sizeof(JournalEntry);   // just after the entries of the journal
 static const uint16_t CURVE_AREA_END = 8000;                   // the values of the profiles start there (settings/Settings.h)
@@ -93,13 +94,14 @@ static const uint16_t CURVE_NONE = 0xFFFF;                     // no previous re
 static const uint8_t CURVE_FLAG_WEIGHED = 0x01;
 static const uint8_t CURVE_FLAG_PRESSURE = 0x02;
 static const uint8_t CURVE_FLAG_PUMP = 0x04;
+static const uint8_t CURVE_FLAG_SETPOINT = 0x08;
 // The recorder keeps the weight and the pressure of every sample
 static const uint16_t CURVE_WEIGHT_SAMPLES = CURVE_SAMPLES;
 // The bytes of pressure and of weight of a curve of count samples: all of them (kept for the callers of the old layout, which cut them)
 inline uint16_t curvePressureCount(uint16_t count, bool pressure = true) { return pressure ? count : 0; }
 inline uint16_t curveWeightCount(uint16_t count, bool pressure = false) { (void)pressure; return count; }
-inline uint16_t curveDataBytes(uint16_t count, bool weighed, bool pressure, bool pump = false) {
-  return (uint16_t)(2 * count + curvePressureCount(count, pressure) + (weighed ? count : 0) + (pump ? count : 0));
+inline uint16_t curveDataBytes(uint16_t count, bool weighed, bool pressure, bool pump = false, bool setpoint = false) {
+  return (uint16_t)(2 * count + curvePressureCount(count, pressure) + (weighed ? count : 0) + (pump ? count : 0) + (setpoint ? count : 0));
 }
 static_assert(CURVE_ADDRESS <= 1024, "the entries must stay in the first block of the data flash");
 static_assert(CURVE_AREA_END <= 8192 && CURVE_ADDRESS + CURVE_HEADER_SIZE + CURVE_BYTES <= CURVE_AREA_END, "the curves must fit");
@@ -118,9 +120,11 @@ class Journal {
 
     // ----- The curves -----
     // The curve of the extraction whose entry has this sequence number (count samples, see FlowRecorder: In and Out of each, then the
-    // pressure of each if pressure, then the weight of each if weighed, then the pump of each if pump) goes after the newest one. samples must stay as it is until
+    // pressure of each if pressure, then the weight of each if weighed, then the pump of each if pump, then the pressure setpoint of each
+    // if setpoint) goes after the newest one. samples must stay as it is until
     // stepCurve() has returned false (or flushCurve() was called). Nothing is written here: stepCurve() does it.
-    void beginCurve(uint8_t sequence, const uint8_t *samples, uint16_t count, bool weighed = false, bool pressure = false, bool pump = false);
+    void beginCurve(uint8_t sequence, const uint8_t *samples, uint16_t count, bool weighed = false, bool pressure = false, bool pump = false,
+                    bool setpoint = false);
     // Writes the next part: ONE block operation of the data flash (the part of the record in its second block, then the block of its
     // header, then the head when it is in another block). Returns true while there is more to write.
     bool stepCurve();
@@ -131,7 +135,7 @@ class Journal {
     // The curve of the extraction with this sequence number, into samples (CURVE_BYTES bytes), with its flags. Returns false if the chain
     // does not hold it (overwritten by newer ones, never written, damaged).
     bool readCurve(uint8_t sequence, uint8_t *samples, uint16_t &count, bool *weighed = nullptr, bool *pressure = nullptr,
-                   bool *pump = nullptr) const;
+                   bool *pump = nullptr, bool *setpoint = nullptr) const;
 
     // The number of curves the chain holds now (the console, the tests)
     uint8_t curveCount() const;

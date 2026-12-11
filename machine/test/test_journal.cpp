@@ -69,7 +69,7 @@ int main() {
   CHECK(!j.readCurve(0, back, n) && !j.readCurve(7, back, n) && !j.readCurve(255, back, n) && j.curveCount() == 0);   // blank: none
   CHECK(CURVE_ADDRESS == 24 + 1 + JOURNAL_COUNT * (int)sizeof(JournalEntry));                  // right after the entries
   CHECK(CURVE_ADDRESS == 975 && CURVE_AREA_END == 8000 && CURVE_HEAD_ADDRESS == 22);           // the map of Journal.h
-  CHECK(CURVE_HEADER_SIZE == 6 && CURVE_BYTES == 5 * CURVE_SAMPLES);
+  CHECK(CURVE_HEADER_SIZE == 6 && CURVE_BYTES == 6 * CURVE_SAMPLES);
   CHECK(curveDataBytes(60, false, true) == 180 && curveDataBytes(60, true, true) == 240 && curveDataBytes(60, false, false) == 120);
   auto fill = [&](uint8_t seed, uint16_t bytes) { for (uint16_t i = 0; i < bytes; i++) samples[i] = (uint8_t)(seed + i * 13); };
   auto head = [&]() { return EEPROM.mem[CURVE_HEAD_ADDRESS] | (EEPROM.mem[CURVE_HEAD_ADDRESS + 1] << 8); };
@@ -217,11 +217,23 @@ int main() {
   // nothing to write (no sample), too many samples: nothing pending
   j.beginCurve(1, samples, 0); CHECK(!j.curvePending());
   j.beginCurve(1, samples, CURVE_SAMPLES + 1); CHECK(!j.curvePending());
-  // the longest curve (90 s, weighed, pressure, pump: 906 bytes) fits and is read whole
+  // the longest curve (90 s, weighed, pressure, pump, setpoint: 1086 bytes) fits and is read whole
   memset(EEPROM.mem, 0xFF, sizeof(EEPROM.mem));
-  for (int i = 0; i < 12; i++) { fill((uint8_t)(i * 5), CURVE_BYTES); j.beginCurve((uint8_t)i, samples, CURVE_SAMPLES, true, true, true); j.flushCurve(); }
+  for (int i = 0; i < 12; i++) { fill((uint8_t)(i * 5), CURVE_BYTES); j.beginCurve((uint8_t)i, samples, CURVE_SAMPLES, true, true, true, true); j.flushCurve(); }
   CHECK(j.readCurve(11, back, n, &w, &p) && n == CURVE_SAMPLES && w && p && memcmp(back, samples, CURVE_BYTES) == 0);
-  CHECK(j.curveCount() >= 7);   // 8 would need 7248 bytes, the area has 7025
+  CHECK(j.curveCount() >= 6);   // 7 would need 7602 bytes, the area has 7025
+  // the setpoint flag: stored, given back, counted in the size
+  {
+    memset(EEPROM.mem, 0xFF, sizeof(EEPROM.mem));
+    bool sp = false, pu = false;
+    CHECK(curveDataBytes(60, true, true, true, true) == 6 * 60 && curveDataBytes(60, false, true, false, true) == 4 * 60);
+    fill(40, curveDataBytes(20, true, true, true, true)); j.beginCurve(31, samples, 20, true, true, true, true); j.flushCurve();
+    fill(50, curveDataBytes(20, true, true, true, false)); j.beginCurve(32, samples, 20, true, true, true, false); j.flushCurve();
+    CHECK(j.readCurve(32, back, n, &w, &p, &pu, &sp) && n == 20 && w && p && pu && !sp);
+    CHECK(j.readCurve(31, back, n, &w, &p, &pu, &sp) && n == 20 && w && p && pu && sp);
+    fill(40, curveDataBytes(20, true, true, true, true));
+    CHECK(memcmp(back, samples, curveDataBytes(20, true, true, true, true)) == 0);
+  }
   // the entries of the journal are not touched by the curves
   memset(EEPROM.mem, 0xFF, sizeof(EEPROM.mem));
   j.add(entry(END_TARGET, 11)); fill(0, CURVE_BYTES); j.beginCurve(0, samples, CURVE_SAMPLES); j.flushCurve();
