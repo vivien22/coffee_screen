@@ -46,6 +46,13 @@ void PressureSensor::addWindow(float ratio, float dt) {
   ratio_ = ratio;
 
   // ----- Out of range: unplugged, cut or short. Faulty after a few windows in a row, good again at the first good one -----
+  if (ratio > PRESSURE_FAULT_HIGH_RATIO) {
+    if (highWindows_ < 255) {
+      highWindows_++;   // over the top: maybe a pressure the transducer cannot read (see saturated())
+    }
+  } else {
+    highWindows_ = 0;
+  }
   if (ratio < PRESSURE_FAULT_LOW_RATIO || ratio > PRESSURE_FAULT_HIGH_RATIO) {
     if (outOfRange_ < 255) {
       outOfRange_++;

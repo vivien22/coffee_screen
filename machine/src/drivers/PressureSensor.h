@@ -50,6 +50,10 @@ class PressureSensor {
 
     // PRESSURE_MAX_WINDOWS windows in a row at or over PRESSURE_MAX_BAR (never while faulty): the machine stops the pump for good
     bool overLimit() const { return overWindows_ >= PRESSURE_MAX_WINDOWS; }
+    // PRESSURE_MAX_WINDOWS windows in a row over the top of the range (PRESSURE_FAULT_HIGH_RATIO, about 12.9 bar): a short to the 5 V
+    // OR a pressure beyond what the transducer can read. The sensor cannot tell them apart: the machine treats it as an overpressure
+    // while the pump runs (a pressure that jumped over the range in less than PRESSURE_MAX_WINDOWS windows), as a fault otherwise.
+    bool saturated() const { return highWindows_ >= PRESSURE_MAX_WINDOWS; }
     float peakBar() const { return peakBar_; }   // the highest window since the start, for the console
     uint32_t windows() const { return windows_; }
 
@@ -69,6 +73,7 @@ class PressureSensor {
     float windowBar_ = 0.0f;
     uint8_t outOfRange_ = 0;     // windows out of range in a row
     uint8_t overWindows_ = 0;    // windows at or over PRESSURE_MAX_BAR in a row
+    uint8_t highWindows_ = 0;    // windows over PRESSURE_FAULT_HIGH_RATIO in a row
     float peakBar_ = 0.0f;
     bool faulty_ = false;
     bool filtered_ = false;      // a good window went through the filter since the start or the last fault

@@ -323,15 +323,18 @@ void CoffeeMachine::updateExtraction(uint32_t now) {
 // mode and the cooldown). The pump stops at once and for good (only a reboot clears it), the drop blinks as for the no-water error.
 // It goes to the journal: an AUTO extraction through its own line (its end reason), anything else (MANUAL, flush, warm up, cooldown,
 // nothing running) through a line made here, with the phase it stopped.
+// A reading over the top of the range while the pump runs counts too (asked by the user 2026-12-11): a pressure that jumped over
+// what the transducer reads within PRESSURE_MAX_WINDOWS windows would otherwise be only a "fault" and the pump would go on.
 void CoffeeMachine::checkPressure(uint32_t now) {
-  if (!pressure_.overLimit() || extraction_.pressureLocked()) {
+  const bool over = pressure_.overLimit() || (pressure_.saturated() && extraction_.pumpLevel() > 0);
+  if (!over || extraction_.pressureLocked()) {
     return;
   }
   const ExtractionState stopped = extraction_.isActive() ? extraction_.state() : EXTRACTION_IDLE;
   const bool autoExtraction = journal_.waiting();   // an AUTO extraction is being recorded: its line comes the usual way
 
   stopCooldown();
-  stopCalibration("overpressure (11 bar safety: reboot the machine)");
+  stopCalibration("overpressure (safety: reboot the machine)");
   extraction_.pressureFault();
 
   if (!autoExtraction) {

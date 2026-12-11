@@ -242,7 +242,8 @@ CJMCU-111 encoder, MAX31865 + PT100, PID heater, pump and 3-way valve relays, tw
   Tests `test_pressure_filter`, `test_pressure_sensor` (stub queue `stubPressureWindows` in ArduinoStubs.cpp).
 - `PRESSURE_SENSOR` (Config.h) is OFF until the transducer arrives (not received on 2026-12-06): nothing read, no safety (a floating
   A7 could fake an overpressure). Advised: 100 kOhm from A7 to GND.
-- Overpressure (done 2026-12-06, asked by the user): 3 windows >= `PRESSURE_MAX_BAR` 11 bar -> `CoffeeMachine::checkPressure()` stops
+- Overpressure (done 2026-12-06, asked by the user): 3 windows >= `PRESSURE_MAX_BAR` 12 bar (11 until 2026-12-11, asked by the user), or 3 windows over the range (> 4.8 V,
+  `PressureSensor::saturated()`) while `pumpLevel() > 0` -> `CoffeeMachine::checkPressure()` stops
   the cooldown and calls `ExtractionController::pressureFault()`: state EXTRACTION_ERROR_NO_WATER (the drop blinks) with
   `pressureLocked_`, `clearError()` ignored, cooldown pump refused: only a reboot. Journal reason END_OVERPRESSURE (7, the bits of a
   blank slot: `Journal::read()` now treats only an all-0xFF slot as blank, which also fixed END_DIMMER entries that were taken for

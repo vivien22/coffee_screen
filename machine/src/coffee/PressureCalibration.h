@@ -7,7 +7,7 @@
   The steps (one at a time, each started by the user, the machine at rest):
     - zero   (in CoffeeMachine, no pump): the transducer reads 0 bar now -> its zero ratio, kept in the EEPROM.
     - opv    valve CLOSED (the grouphead is shut: the water can only go back through the OPV), pump at 100 %: the pressure where the OPV
-             opens, and the flow through it. Stopped at PRESSURE_CAL_STOP_BAR: the 11 bar safety would lock the machine until a reboot.
+             opens, and the flow through it. Stopped at PRESSURE_CAL_STOP_BAR: the overpressure safety would lock the machine until a reboot.
     - sweep  valve OPEN (the water through the grouphead: nothing in it gives the flow of each level, a blind basket or a test puck the
              pressure), the levels PRESSURE_CAL_SWEEP_FIRST..100 % by PRESSURE_CAL_SWEEP_STEP, each PRESSURE_CAL_HOLD_MS: the mean
              pressure and flow of the second half of each. Says where the pump starts to pump (PUMP_START_LEVEL is a guess).
@@ -15,7 +15,7 @@
              order model with a dead time (two point method, 28 % and 63 % of the change), and from it the gains of a PI (SIMC rules,
              closed loop time = the dead time). They are printed, not applied: Config.h keeps PRESSURE_KP / PRESSURE_KI.
   Any of them stops on "c stop", a button, no water (no pulse of In for PRESSURE_CAL_NO_WATER_MS at a level where the pump pumps), a
-  pressure that cannot be trusted, or its own end. The 11 bar safety of the machine stays in force.
+  pressure that cannot be trusted, or its own end. The overpressure safety of the machine (PRESSURE_MAX_BAR) stays in force.
 */
 
 #pragma once

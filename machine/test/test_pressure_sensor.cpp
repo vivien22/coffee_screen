@@ -89,6 +89,12 @@ int main() {
     PressureSensor shorted;
     hold(shorted, 0.99f, 20);   // a short to the 5 V reads "13.4 bar": a fault, not an overpressure
     CHECK(shorted.faulty() && !shorted.overLimit());
+    CHECK(shorted.saturated());   // over the range: the machine decides (an overpressure while the pump runs)
+    shorted.addWindow(0.5f, DT);
+    CHECK(!shorted.saturated() && !shorted.faulty());
+    PressureSensor low;
+    hold(low, 0.01f, 20);   // under the range (a cut wire): never "saturated"
+    CHECK(low.faulty() && !low.saturated());
   }
 
   // ---- the windows of the interrupt: sum and count of 14-bit readings

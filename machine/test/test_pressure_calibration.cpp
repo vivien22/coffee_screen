@@ -1,5 +1,5 @@
 // PressureCalibration: the steps of the calibration (OPV, sweep, step response) on a simulated pump, puck and OPV, and the fit of the model
-// of a step response. Made up numbers (no transducer yet): the point is that each step ends with the right line, stops before the 11 bar
+// of a step response. Made up numbers (no transducer yet): the point is that each step ends with the right line, stops before the 12 bar
 // safety and stops on a fault.
 
 #include <math.h>

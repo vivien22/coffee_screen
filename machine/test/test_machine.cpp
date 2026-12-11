@@ -1110,8 +1110,8 @@ static void overpressure(){
     CoffeeMachine m; t=1000; m.begin();
     m.startFlush(); t+=100; m.flow_.in+=1.0f; m.update(); CHECK(m.extraction_.isFlush() && PUMPON);
     pressureWindows(m,9.5f,5); CHECK(m.extraction_.isFlush() && PUMPON);               // high, under the limit: nothing
-    pressureWindows(m,11.3f,PRESSURE_MAX_WINDOWS-1); CHECK(PUMPON);                    // not yet
-    pressureWindows(m,11.3f,1);
+    pressureWindows(m,12.3f,PRESSURE_MAX_WINDOWS-1); CHECK(PUMPON);                    // not yet
+    pressureWindows(m,12.3f,1);
     CHECK(!PUMPON && m.extraction_.pumpLevel()==0 && m.extraction_.hasNoWaterError() && m.extraction_.pressureLocked());
     pressureWindows(m,2.0f,5);                                                         // the pressure falls: still stopped
     m.handleStartButton(); t+=100; m.update(); m.handleStartButton(); t+=100; m.update();
@@ -1127,7 +1127,7 @@ static void overpressure(){
     m.handleStartButton(); unsigned long t0=t;
     for(int i=0;i<20;i++){ t+=100; m.flow_.in=(t-t0)*0.003f; m.update(); }
     CHECK(m.extraction_.state()==EXTRACTION_RUNNING);
-    pressureWindows(m,12.0f,PRESSURE_MAX_WINDOWS);
+    pressureWindows(m,12.5f,PRESSURE_MAX_WINDOWS);
     CHECK(!PUMPON && m.extraction_.pressureLocked());
     for(int i=0;i<40;i++){ t+=100; m.update(); }
     CHECK(j.read(0,e) && e.reason==END_OVERPRESSURE && e.phase==EXTRACTION_RUNNING && e.inTenths>0 && j.read(1,e) && !j.read(2,e));
@@ -1135,11 +1135,23 @@ static void overpressure(){
   // 3. nothing running (the boiler under pressure): stopped all the same, journalled as IDLE
   {
     CoffeeMachine m; t+=1000; m.begin();
-    pressureWindows(m,11.5f,PRESSURE_MAX_WINDOWS);
+    pressureWindows(m,12.5f,PRESSURE_MAX_WINDOWS);
     CHECK(m.extraction_.pressureLocked() && m.extraction_.hasNoWaterError());
     for(int i=0;i<40;i++){ t+=100; m.update(); }
     CHECK(j.read(0,e) && e.reason==END_OVERPRESSURE && e.phase==EXTRACTION_IDLE && j.read(2,e) && !j.read(3,e));
     m.handleStartButton(); t+=100; m.update(); m.handleStartButton(); t+=100; m.update(); CHECK(!m.extraction_.isActive() && !PUMPON);
+  }
+  // 4. over the range of the transducer (over 4.8 V, "13.5 bar"): pump off = a fault only (a short to the 5 V), pump on = an
+  //    overpressure (a pressure that jumped over what the transducer reads, never seen at 12 bar first)
+  {
+    CoffeeMachine m; t+=1000; m.begin();
+    pressureWindows(m,13.5f,PRESSURE_MAX_WINDOWS+5);
+    CHECK(m.pressure_.faulty() && m.pressure_.saturated() && !m.extraction_.pressureLocked());
+    pressureWindows(m,1.0f,5); CHECK(!m.pressure_.saturated() && !m.pressure_.faulty());
+    m.startFlush(); t+=100; m.flow_.in+=1.0f; m.update(); CHECK(m.extraction_.isFlush() && PUMPON);
+    pressureWindows(m,13.5f,PRESSURE_MAX_WINDOWS-1); CHECK(PUMPON);                    // not yet
+    pressureWindows(m,13.5f,1);
+    CHECK(!PUMPON && m.extraction_.pressureLocked());
   }
   stubPressureCount=0;
   printf("overpressure: ok\n");
@@ -1332,7 +1344,7 @@ static void pressureCalibration(){
   // an overpressure during a step stops it (and locks the machine as always)
   for(int i=0;i<5;i++) pressureWindows(m,0.0f,16);
   Serial.out.clear(); Serial.in="c opv\n"; step(m,20); CHECK(m.calibration_.active());
-  pressureWindows(m,11.5f,PRESSURE_MAX_WINDOWS);
+  pressureWindows(m,12.5f,PRESSURE_MAX_WINDOWS);
   CHECK(!m.calibration_.active() && !PUMPON && m.extraction_.pressureLocked() && Serial.out.find("CAL stopped: overpressure")!=std::string::npos);
   stubPressureCount=0;
   printf("pressure calibration: ok\n");

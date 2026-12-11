@@ -118,7 +118,7 @@ void PressureCalibration::updateOpv(uint32_t now, float bar, float inMl) {
   char text[sizeof(line_)], value[12];
   if (bar >= PRESSURE_CAL_STOP_BAR) {
     formatFixed(value, sizeof(value), PRESSURE_CAL_STOP_BAR, 1);
-    snprintf(text, sizeof(text), "CAL OPV over %s bar: stopped before the 11 bar safety (the OPV opens higher)", value);
+    snprintf(text, sizeof(text), "CAL OPV over %s bar: stopped before the overpressure safety (the OPV opens higher)", value);
     finish(text);
     return;
   }
@@ -148,7 +148,7 @@ void PressureCalibration::updateOpv(uint32_t now, float bar, float inMl) {
 void PressureCalibration::updateSweep(uint32_t now, float bar, float inMl) {
   char text[sizeof(line_)];
   if (bar >= PRESSURE_CAL_STOP_BAR) {
-    snprintf(text, sizeof(text), "CAL SWEEP stopped at %u %%: over the limit of the calibration (11 bar safety)", (unsigned)level_);
+    snprintf(text, sizeof(text), "CAL SWEEP stopped at %u %%: over the limit of the calibration (overpressure safety)", (unsigned)level_);
     finish(text);
     return;
   }
