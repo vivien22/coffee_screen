@@ -12,7 +12,7 @@
 // ============================== 1. Colors ==============================
 #define COLOR_BG                      0x1040 // mockup background (21,8,1)
 #define COLOR_TEXT                    0xFFBC // cream (254,245,228)
-#define COLOR_ICON                    0xFD07 // icon orange (about 255,160,56; was 0xFDAA (255,182,82), 0xFDCD pale (255,186,107)); edges are blended with COLOR_BG
+#define COLOR_ICON                    0xFDAA // icon orange (about 255,182,82, asked as 255,180,80; was 0xFD07 (255,160,60), 0xFDCD pale (255,186,107)); edges are blended with COLOR_BG
 #define COLOR_TAG                     COLOR_ICON // phase tag (PRE, WAIT): same orange as the icons
 
 // ========================== 2. Positions ============================

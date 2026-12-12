@@ -79,11 +79,11 @@ $bytes = New-Object byte[] ($source.Width * $source.Height * 4)
 $source.UnlockBits($data)
 $levels = [IconReducer]::Reduce($bytes, $source.Width, $source.Height, $Size, $rgb.ToArray(), $ink.ToArray())
 
-# preview: the icon color over the background color, as the screen will show it (COLOR_BG 0x1040, COLOR_ICON 0xFD07)
+# preview: the icon color over the background color, as the screen will show it (COLOR_BG 0x1040, COLOR_ICON 0xFDAA)
 if ($Preview) {
   $scale = 4
   $bitmap = [System.Drawing.Bitmap]::new($Size * $scale, $Size * $scale)
-  $bg = @(16, 8, 0); $fg = @(255, 160, 60)
+  $bg = @(16, 8, 0); $fg = @(255, 182, 82)
   for ($y = 0; $y -lt $Size; $y++) { for ($x = 0; $x -lt $Size; $x++) {
     $l = $levels[$y * $Size + $x]
     $c = [System.Drawing.Color]::FromArgb([int]($bg[0] + ($fg[0] - $bg[0]) * $l / 3), [int]($bg[1] + ($fg[1] - $bg[1]) * $l / 3), [int]($bg[2] + ($fg[2] - $bg[2]) * $l / 3))
