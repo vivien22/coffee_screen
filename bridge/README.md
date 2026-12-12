@@ -253,8 +253,8 @@ bridge was a repository of its own (github.com/vivien22/esp32_bridge, archived) 
     (200; 206 if cut; 400 for any other command; 503 without the R4; 504 without an answer);
   - the last complete journal (`j`) read from the R4 is kept in the PSRAM and in the flash (LittleFS, `/journal.txt`). When the
     R4 is off or does not answer, `j` gets that copy (200) with the header `X-Journal-Time` (the time of the read, seconds since
-    1970 from NTP, 0 if unknown); the page and the app show its date. It is the journal of the last read, not read by the bridge on
-    its own. The settings are not kept;
+    1970 from NTP, 0 if unknown); the page and the app show its date. The bridge also reads the journal by itself when the R4
+    connects and when it prints the line `NEWSHOT` (a line of the journal and its curve were written). The settings are not kept;
   - `GET /state`: JSON `{"r4":true,"scale":"connected","grams":36.4,"battery":80,"weightsSent":..,"weightsFailed":..,"rssi":-84}`,
     `grams` null without a weight, `battery` -1 without the scale;
   - `POST /tare`; `GET /journal` (the same as `/command?c=j`).

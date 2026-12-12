@@ -33,6 +33,7 @@ void ExtractionJournal::capture(const JournalEntry &entry) {
 
 void ExtractionJournal::write() {
   writePending_ = false;
+  changed_ = true;
   const uint8_t sequence = journal_.add(entry_);
   journal_.beginCurve(sequence, recorder_.samples(), recorder_.count(), entry_.weighed, entry_.pressure, true, true);   // written by the next passes (stepCurve())
 }
@@ -42,4 +43,5 @@ void ExtractionJournal::setLastCal(uint8_t weight) {
     write();   // the line has to be in the journal to receive the weight (no extraction is going on here)
   }
   journal_.setLastCal(weight);
+  changed_ = true;
 }

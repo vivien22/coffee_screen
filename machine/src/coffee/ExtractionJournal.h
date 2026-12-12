@@ -60,6 +60,14 @@ class ExtractionJournal {
       if (writePending_) entry_.cal = weight;
     }
 
+    // true once after a line was written or changed (CAL): the machine then tells whoever keeps a copy of the journal, once
+    // writePending() and curvePending() are over
+    bool takeChanged() {
+      const bool changed = changed_;
+      changed_ = false;
+      return changed;
+    }
+
     bool curvePending() const { return journal_.curvePending(); }
     void stepCurve() { journal_.stepCurve(); }
 
@@ -70,4 +78,5 @@ class ExtractionJournal {
     uint8_t tempStart_ = 0;
     bool waiting_ = false;        // an AUTO extraction was started and is not in the journal yet
     bool writePending_ = false;   // its line is made (entry_) and waits for write()
+    bool changed_ = false;        // the journal changed since takeChanged()
 };

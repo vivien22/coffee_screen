@@ -1649,4 +1649,30 @@ static void screenOffNever(){
   printf("screen off never: ok\n");
 }
 
-int main(){ selectButton(); SPI.hook=answer; probeAt(93.0); scenario(); water(); autoSave(); noWater(); temperatureError(); startup(); manualMode(); calibration(); turnOverResult(); startButton(); journal(); coldBoiler(); remoteSettings(); bootLog(); steaming(); steamTimeout(); steamSwitch(); flashOutsideExtraction(); stopDelay(); weighed(); weighedArc(); standby(); boilerOff(); overpressure(); profiles(); ownValuesAndCycle(); manualAndTime(); pressureCalibration(); settingsNavigation(); holdArc(); tare(); regulationGrid(); pumpPassesCounted(); journalAndScreenApart(); slowPassJournaled(); screenOffNever(); printf(fails?"%d FAIL\n":"ALL OK\n",fails); return fails!=0; }
+// The line NEWSHOT: once per change of the journal, when the line and its curve are in the flash (the bridge then reads the journal)
+static void journalNotified(){
+  consoleSetBeforeAnswer(nullptr);   // the console of an earlier test that sent the journal is destroyed (the firmware has one console, for ever)
+  memset(EEPROM.mem,0xFF,sizeof(EEPROM.mem)); SettingsStore st; st.load(); SAVE(st,preinfusion,0); SAVE(st,preinfusionWait,0); SAVE(st,volume,20);
+  CoffeeMachine m; t=1000; m.begin();
+  Serial.out.clear();
+  auto count=[](){ int n=0; for(size_t at=Serial.out.find("NEWSHOT\n"); at!=std::string::npos; at=Serial.out.find("NEWSHOT\n",at+1)) n++; return n; };
+  for(int i=0;i<100;i++){ t+=10; m.update(); }
+  CHECK(count()==0);
+  m.handleStartButton(); const unsigned long t0=t;
+  for(int i=0;i<3000;i++){
+    t+=10;
+    if(m.extraction_.isActive()){ m.flow_.in=(t-t0)*0.005f; m.flow_.rate=300; CHECK(count()==0); } else m.flow_.rate=0;
+    const bool before=count()>0; m.update();
+    if(!before && count()>0){
+      Journal j; JournalEntry e; uint8_t curve[CURVE_BYTES]; uint16_t n=0;
+      CHECK(!m.journal_.curvePending() && j.read(0,e) && j.readCurve(e.sequence,curve,n) && n>0);
+    }
+  }
+  CHECK(count()==1);
+  m.journal_.setLastCal(38); Serial.out.clear();
+  for(int i=0;i<100;i++){ t+=10; m.update(); }
+  CHECK(count()==1);
+  printf("journal notified: ok\n");
+}
+
+int main(){ selectButton(); SPI.hook=answer; probeAt(93.0); scenario(); water(); autoSave(); noWater(); temperatureError(); startup(); manualMode(); calibration(); turnOverResult(); startButton(); journal(); coldBoiler(); remoteSettings(); bootLog(); steaming(); steamTimeout(); steamSwitch(); flashOutsideExtraction(); stopDelay(); weighed(); weighedArc(); standby(); boilerOff(); overpressure(); profiles(); ownValuesAndCycle(); manualAndTime(); pressureCalibration(); settingsNavigation(); holdArc(); tare(); regulationGrid(); pumpPassesCounted(); journalAndScreenApart(); slowPassJournaled(); screenOffNever(); journalNotified(); printf(fails?"%d FAIL\n":"ALL OK\n",fails); return fails!=0; }

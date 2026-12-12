@@ -6,7 +6,8 @@
 // - The phone app (coffee_screen tools/android) talks to the R4 through it when the R4 is not plugged into the phone:
 //   /command?c=... (the console commands j, s and p, answered with the text of the R4), /state (JSON), POST /tare.
 // - The last complete journal read from the R4 is kept (PSRAM and flash): when the R4 is off or silent, j is answered with that copy,
-//   marked by the header X-Journal-Time.
+//   marked by the header X-Journal-Time. The bridge reads it by itself when the R4 connects and on its line NEWSHOT (a line of the
+//   journal was written), so that the copy has the last curves.
 // - The R4 asks for a tare with the console line TARE (at its start button, or a short push of its encoder): the scale is tared.
 // - R4 update over the Wi-Fi: POST /update with the firmware.bin of coffee_screen (user admin, the OTA password). The bridge restarts
 //   the R4 into its bootloader and writes it by DFU, as the Arduino tools do; /state tells how far it is. An image sent while the
@@ -153,6 +154,13 @@ static volatile uint32_t weightsSent = 0;
 static volatile uint32_t weightsFailed = 0;
 static volatile bool tareAsked = false;   // the R4 printed TARE (or POST /tare): the scale task tares the scale
 
+// The copy of the journal to read again by the loop (refreshJournal()): asked by NEWSHOT and by the connection of the R4
+static const int JOURNAL_TRIES = 3;
+static const uint32_t JOURNAL_RETRY_MS = 5000;
+static volatile int journalTries = 0;      // reads left, 0: nothing to read
+static volatile uint32_t journalAtMs = 0;
+static volatile bool quietRead = false;    // the bridge reads for itself: not shown in the console of /status
+
 // The R4 update. An upload lands in `received`; once checked it becomes `image` (the two are swapped), the pending image: a refused
 // upload never spoils the one that waits for the R4.
 static const size_t IMAGE_SIZE = 256 * 1024;
@@ -187,7 +195,7 @@ static uint32_t askVersionAtMs = 0;
 
 // Runs in the USB task. The text of the R4 is kept while an answer is awaited; every line is looked at for TARE, an answer or not.
 static void onR4Data(const uint8_t *data, size_t length) {
-  if (consoleRing != nullptr && consoleLock != nullptr) {
+  if (!quietRead && consoleRing != nullptr && consoleLock != nullptr) {
     xSemaphoreTake(consoleLock, portMAX_DELAY);
     for (size_t i = 0; i < length; i++) {
       consoleRing[(consoleTotal + i) % CONSOLE_SIZE] = (char)data[i];
@@ -208,6 +216,9 @@ static void onR4Data(const uint8_t *data, size_t length) {
     if (c == '\n' || c == '\r') {
       if (lineLength == 4 && memcmp(line, "TARE", 4) == 0) {
         tareAsked = true;
+      } else if (lineLength == 7 && memcmp(line, "NEWSHOT", 7) == 0) {
+        journalAtMs = millis() + 500;
+        journalTries = JOURNAL_TRIES;
       } else if (lineLength < sizeof(line)) {
         char version[VERSION_SIZE];
         if (parseVersionLine(line, lineLength, version, sizeof(version))) {
@@ -595,10 +606,14 @@ static void keepJournal(const char *text, size_t length) {
   if (journalCopy == nullptr) {
     return;
   }
-  journalCopyTime = clockSeconds();
+  const uint32_t now = clockSeconds();
   if (length == journalCopyLength && memcmp(journalCopy, text, length) == 0) {
+    if (now != 0) {
+      journalCopyTime = now;
+    }
     return;
   }
+  journalCopyTime = now;
   memcpy(journalCopy, text, length);
   journalCopy[length] = '\0';
   journalCopyLength = length;
@@ -647,25 +662,16 @@ static bool sendJournalCopy() {
   return true;
 }
 
-// Sends one command to the R4 and answers the web with its text: 200, 206 if cut (sent all the same), 503 without the R4, 504 without
-// an answer. For j, the kept copy replaces the 503 and the 504. The web is served by the loop only: one command at a time.
-static void exchange(const char *command, int kind) {
-  const bool journal = strcmp(command, "j") == 0;
-  if (!r4.isConnected()) {
-    if (journal && sendJournalCopy()) {
-      return;
-    }
-    web.send(503, "text/plain", "The Nano R4 is not connected.\n");
-    return;
-  }
-
+// Sends one command to the R4 and collects its text in `answer` until it is complete (see commandKind), the R4 goes or
+// ANSWER_TIMEOUT_MS. false: it could not be sent.
+static bool askR4(const char *command, int kind, bool &complete) {
   char line[48];
   snprintf(line, sizeof(line), "%s\n", command);
   answerLength = 0;
   collecting = true;
   const bool sent = writeToR4(line);
   const uint32_t start = millis();
-  bool complete = false;
+  complete = false;
   while (sent && r4.isConnected() && millis() - start < ANSWER_TIMEOUT_MS) {
     if (kind == 4) {
       complete = answerLength > 0 && millis() - lastDataMs >= FREE_ANSWER_QUIET_MS;
@@ -678,6 +684,23 @@ static void exchange(const char *command, int kind) {
     delay(20);
   }
   collecting = false;
+  return sent;
+}
+
+// Sends one command to the R4 and answers the web with its text: 200, 206 if cut (sent all the same), 503 without the R4, 504 without
+// an answer. For j, the kept copy replaces the 503 and the 504. The web is served by the loop only: one command at a time.
+static void exchange(const char *command, int kind) {
+  const bool journal = strcmp(command, "j") == 0;
+  if (!r4.isConnected()) {
+    if (journal && sendJournalCopy()) {
+      return;
+    }
+    web.send(503, "text/plain", "The Nano R4 is not connected.\n");
+    return;
+  }
+
+  bool complete = false;
+  const bool sent = askR4(command, kind, complete);
 
   if (answerLength == 0) {
     if (journal && sendJournalCopy()) {
@@ -690,6 +713,25 @@ static void exchange(const char *command, int kind) {
   web.send_P(complete ? 200 : 206, "text/plain", answer);   // a cut answer is still shown, and says so
   if (journal && complete) {
     keepJournal(answer, answerLength);   // after the answer: the flash write takes a moment
+  }
+}
+
+// Called from the loop: the journal read for the copy alone (the web waits meanwhile, a few seconds; the weights have their task)
+static void refreshJournal() {
+  if (journalTries == 0 || updating || !r4.isConnected() || (int32_t)(millis() - journalAtMs) < 0) {
+    return;
+  }
+  journalTries = journalTries - 1;
+  journalAtMs = millis() + JOURNAL_RETRY_MS;
+  quietRead = true;
+  bool complete = false;
+  askR4("j", 1, complete);
+  quietRead = false;
+  if (complete) {
+    keepJournal(answer, answerLength);
+    journalTries = 0;
+  } else if (journalTries == 0) {
+    logEvent("Journal: the R4 did not send it, the copy is the previous one");
   }
 }
 
@@ -1052,6 +1094,9 @@ static void watchEvents() {
       strcpy(r4Version, "unknown");   // until it answers v (an older firmware never does)
       versionAsked = false;
       askVersionAtMs = millis() + 2000;
+      // the journal too, after v; at the start of the bridge, once NTP had the time to set the clock that dates the copy
+      journalAtMs = max(millis() + 5000, 30000UL);
+      journalTries = JOURNAL_TRIES;
     }
     // The R4 appears (the machine is switched on): the pending image is tried. Not while a try runs: the R4 comes and goes then.
     if ((r4Now || bootloaderNow) && !r4Was && !bootloaderWas && pending && !updating) {
@@ -1420,6 +1465,7 @@ void loop() {
   sampleMemory();
   startPendingUpdate();
   askVersion();
+  refreshJournal();
   if (!updating) {
     ArduinoOTA.handle();   // never an update of the bridge (and its restart) while it writes the R4
   }

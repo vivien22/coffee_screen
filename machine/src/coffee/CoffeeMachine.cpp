@@ -399,7 +399,8 @@ bool CoffeeMachine::flashQuiet() const {
 
 // The writes to the data flash that are due: ONE block operation at most per pass (the loop never waits for two), and none while the
 // extraction is going on or the screen is animating. By priority: the entry of the journal, the learned stop delay, the settings
-// (SETTINGS_SAVE_DELAY_MS after the last change, so that a series of changes is written once), the pieces of the curve, then the
+// (SETTINGS_SAVE_DELAY_MS after the last change, so that a series of changes is written once), the pieces of the curve, then (no
+// write) the line "NEWSHOT" for the bridge, which reads the journal again, then the
 // cause of this start (BOOT_LOG_WRITE_DELAY_MS after it).
 void CoffeeMachine::writeFlash(uint32_t now) {
   if (!flashQuiet() || screen_.animating()) {
@@ -419,6 +420,9 @@ void CoffeeMachine::writeFlash(uint32_t now) {
     store_.save(pendingSettings_);
   } else if (journal_.curvePending()) {
     journal_.stepCurve();
+  } else if (journal_.takeChanged()) {   // the line and its curve are in the flash: whoever keeps a copy reads them now
+    consoleStart(true);
+    consolePrintln("NEWSHOT");
   } else if (bootLogPending() && now >= BOOT_LOG_WRITE_DELAY_MS) {
     bootLogWrite();   // the cause of this start, once the board has run a while (settings/BootLog.h)
   }

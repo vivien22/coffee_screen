@@ -137,6 +137,9 @@ CJMCU-111 encoder, MAX31865 + PT100, PID heater, pump and 3-way valve relays, tw
 - Standby screen off (asked by the user 2026-12-08): `STANDBY_SCREEN_OFF_MINUTES` 10 after the standby began the backlight goes off
   (`ScreenController::standbyScreenOff()`), until the wake-up. A setting of the phone since the same day: `screenoff`, the 8th value
   of the remote area (10 bytes, 8100..8109: it is FULL, the boot log is at 8110).
+- The console line `NEWSHOT` (asked by the user 2026-12-12): printed by `writeFlash()` once a line of the journal (or its CAL weight)
+  and its curve are in the flash (`ExtractionJournal::takeChanged()`); the bridge then reads `j` to renew its copy. Test
+  `journalNotified()` of `test_machine`.
 - ESP32 bridge (`bridge/` of this repository, 2026-12-08): the ESP32-S3 as USB host of the R4: scale, journal page over Wi-Fi, R4 flash
   (`POST /update`). It embeds `tools/journal_viewer.html` at every build (no copy any more since 2026-12-09): a change of the page is a
   change of the bridge too. Since 2026-12-09 (asked by the user)
