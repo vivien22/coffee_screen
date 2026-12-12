@@ -800,25 +800,18 @@ static void handleStatus() {
     snprintf(scale, sizeof(scale), "%s (switch it on, and close the scale in the phone app)", TimemoreDot::stateName(dot.state()));
   }
 
+  // Two groups by processor: the Nano R4 (the coffee machine, on USB) and the ESP32 Bridge (scale, Wi-Fi, the bridge itself).
+  // The console of the R4 comes last, at the bottom of the page.
   String page = F("<!DOCTYPE html><meta name=viewport content='width=device-width'><title>Coffee bridge</title>"
-                  "<h2>Coffee bridge</h2><p><a href=/>The journal and its curves</a></p><p>Nano R4: <b>");
+                  "<h2>Coffee bridge</h2><p><a href=/>The journal and its curves</a></p>"
+                  "<section><h2>Nano R4: the coffee machine (USB)</h2><p>State: <b>");
   page += r4.isConnected() ? F("connected") : r4.isInBootloader() ? F("in its bootloader") : F("absent");
   page += F("</b>, version ");
   page += r4Version;
   if (!r4.isConnected()) {
     page += F(" (last seen)");
   }
-  page += F("<br>Scale: ");
-  page += scale;
-  page += F("<br>Weights sent to the R4: ");
-  page += (unsigned long)weightsSent;
-  if (weightsFailed) {
-    page += F(" (failed: ");
-    page += (unsigned long)weightsFailed;
-    page += F(")");
-  }
-  page += F("</p><form method=post action=/tare><button>Tare</button></form>"
-            "<p><a href=/journal>The journal as text</a> | <a href=/log>The event log of the bridge</a> | <a href=/memory>Its memory</a></p><p>R4 update: ");
+  page += F("<br>R4 update: ");
   page += updateText;
   if (updatePercent >= 0) {
     page += ' ';
@@ -834,10 +827,46 @@ static void handleStatus() {
     page += tries;
     page += F(" of ");
     page += MAX_TRIES;
-    page += F(" tries used</p><form method=post action=/update/cancel><button>Cancel the pending update</button></form><p>");
+    page += F(" tries used");
   }
-  // The console of the R4: one line to /command, the answer under it (the last lines stay, the up arrow gives back the previous line)
-  page += F("</p><h3>Console of the R4</h3><form id=cf><input id=ci size=30 maxlength=39 autocomplete=off placeholder='b, d, e, p, c zero...'> "
+  page += F("</p>");
+  if (pending) {
+    page += F("<form method=post action=/update/cancel><button>Cancel the pending update</button></form>");
+  }
+  page += F("<form method=post action=/update enctype=multipart/form-data><input type=file name=firmware accept=.bin> "
+            "<button>Update the R4</button></form></section>");
+
+  // The ESP32 Bridge: the scale it reads, the weights it sends to the R4, its Wi-Fi and its own memory
+  page += F("<section><h2>ESP32 Bridge: scale and Wi-Fi</h2><p>Scale: ");
+  page += scale;
+  page += F("<br>Weights sent to the R4: ");
+  page += (unsigned long)weightsSent;
+  if (weightsFailed) {
+    page += F(" (failed: ");
+    page += (unsigned long)weightsFailed;
+    page += F(")");
+  }
+  page += F("</p><form method=post action=/tare><button>Tare</button></form>"
+            "<p>Wi-Fi ");
+  page += WiFi.RSSI();
+  page += F(" dBm<br>Bridge version " BRIDGE_VERSION ", built " __DATE__ " " __TIME__ "<br>Free memory ");
+  page += ESP.getFreeHeap();
+  // the sizes the chip reports (the flash chip ID, the PSRAM found at boot), not the ones of the build
+  page += F(" B<br>Flash ");
+  page += ESP.getFlashChipSize() / (1024UL * 1024UL);
+  page += F(" MB (chip ID says ");
+  uint32_t flashId = 0;
+  esp_flash_read_id(nullptr, &flashId);   // JEDEC ID: its low byte is log2 of the size in bytes
+  page += (1UL << (flashId & 0x1F)) / (1024UL * 1024UL);
+  page += F(" MB), PSRAM ");
+  page += (ESP.getPsramSize() + 512UL * 1024UL) / (1024UL * 1024UL);   // the heap keeps a little of it: round
+  page += F(" MB (free ");
+  page += ESP.getFreePsram() / 1024UL;
+  page += F(" KB)</p>"
+            "<p><a href=/journal>The journal as text</a> | <a href=/log>The event log of the bridge</a> | <a href=/memory>Its memory</a></p></section>");
+
+  // The console of the R4 (at the bottom): one line to /send, the answer under it (the last lines stay, the up arrow gives back the previous line)
+  page += F("<section><h2>Console of the Nano R4</h2><form id=cf><input id=ci size=30 maxlength=39 autocomplete=off placeholder='b, d, e, p, c zero...'> "
             "<button>Send</button> <button type=button onclick=\"co.textContent=''\">Clear</button></form>"
             "<pre id=co style='background:#111;color:#ddd;padding:6px;max-height:50vh;overflow:auto;white-space:pre-wrap'></pre><script>"
             "var cf=document.getElementById('cf'),ci=document.getElementById('ci'),co=document.getElementById('co'),h=[],k=0,next=null,busy=false;"
@@ -876,24 +905,7 @@ static void handleStatus() {
             "<tr><td><code>c filter</code><td>pressure filter, valve closed: lag, noise, when Out opens - <b>runs the pump</b>"
             "<tr><td><code>c stop</code><td>stops the calibration"
             "<tr><td><code>w 36.5</code><td>a weight of the scale (the bridge sends them itself: not by hand)"
-            "</table></details>");
-  page += F("<form method=post action=/update enctype=multipart/form-data><input type=file name=firmware accept=.bin> "
-            "<button>Update the R4</button></form><p>Wi-Fi ");
-  page += WiFi.RSSI();
-  page += F(" dBm<br>Bridge version " BRIDGE_VERSION ", built " __DATE__ " " __TIME__ "<br>Free memory ");
-  page += ESP.getFreeHeap();
-  // the sizes the chip reports (the flash chip ID, the PSRAM found at boot), not the ones of the build
-  page += F(" B<br>Flash ");
-  page += ESP.getFlashChipSize() / (1024UL * 1024UL);
-  page += F(" MB (chip ID says ");
-  uint32_t flashId = 0;
-  esp_flash_read_id(nullptr, &flashId);   // JEDEC ID: its low byte is log2 of the size in bytes
-  page += (1UL << (flashId & 0x1F)) / (1024UL * 1024UL);
-  page += F(" MB), PSRAM ");
-  page += (ESP.getPsramSize() + 512UL * 1024UL) / (1024UL * 1024UL);   // the heap keeps a little of it: round
-  page += F(" MB (free ");
-  page += ESP.getFreePsram() / 1024UL;
-  page += F(" KB)</p>");
+            "</table></details></section>");
   web.send(200, "text/html", page);
 }
 
