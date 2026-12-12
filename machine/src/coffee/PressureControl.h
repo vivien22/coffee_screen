@@ -39,5 +39,6 @@ class PressureControl {
     float integral_ = 0.0f;   // % of drive
     float drive_ = 0.0f;
     bool started_ = false;
+    float lastSetpoint_ = 0.0f;   // the setpoint of the previous step, to know whether it is moving
     float startDrive_ = 0.0f;
 };

@@ -314,6 +314,7 @@
 #define PRESSURE_KP                       12.0f  // % of drive per bar of error
 #define PRESSURE_KI                       10.0f  // % of drive per bar of error and per second
 #define PRESSURE_KD                       1.0f   // % of drive per bar/s of the measured rate (damping)
+#define PRESSURE_KI_RAMP_BAR_PER_S        0.3f   // the integral waits while the setpoint moves faster than this (a ramp: journal #181)
 #define PRESSURE_CONTROL_PERIOD_MS        50UL   // the level of the pump is computed this often...
 #define PUMP_LEVEL_HOLD_MS                200UL  // ...and given to the dimmer at most this often (each write is read back 150 ms later)
 // The pressure and flow targets of a phase are not judged in its first moment: the pressure of the boiler at rest (closed valve, hot

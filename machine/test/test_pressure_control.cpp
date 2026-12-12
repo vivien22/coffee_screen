@@ -19,6 +19,9 @@ static const uint32_t DIMMER_DELAY_MS = 20;   // the write of a level reaches th
 struct Rig {
   float p = 0.0f;           // bar
   float r = 4.5f;           // bar per ml/s (2 ml/s at 9 bar)
+  float k = K;              // ml/s at full drive, no pressure
+  float pMax = P_MAX;       // bar: the pump gives nothing more above
+  float c = C;              // ml per bar
   uint8_t applied = 0;      // the level the pump has
   uint8_t asked = 0;
   uint32_t askedAt = 0;
@@ -29,8 +32,8 @@ struct Rig {
       applied = asked;
     }
     const float drive = driveOfPumpLevel(applied);
-    const float pumpFlow = K * drive / 100.0f * (1.0f - p / P_MAX);
-    const float dp = (pumpFlow - p / r) / C * dt;
+    const float pumpFlow = k * drive / 100.0f * (1.0f - p / pMax);
+    const float dp = (pumpFlow - p / r) / c * dt;
     p += dp;
     if (p < 0.0f) p = 0.0f;
     rate = dp / dt;
@@ -105,9 +108,32 @@ int main() {
     const float before = control.drive();
     run(rig, control, now, 6000, [](uint32_t t) { return t < 3000 ? 2.0f + 7.0f * t / 3000.0f : 9.0f; }, 0, worst, peak);
     printf("ramp 2 -> 9 bar in 3 s: worst error %.2f bar, peak %.2f bar\n", worst, peak);
-    CHECK(worst < 1.2f);
-    CHECK(peak < 9.8f);
+    CHECK(worst < 1.4f);   // the integral waits during the ramp: the pressure lags it a little more (1.0 bar before 2026-12-12)
+    CHECK(peak < 9.5f);    // and goes less over (9.7 bar before)
     (void)before;
+  }
+
+  // ---- the journal #181 (blind basket, the first coffee of Gagne on the new transducer): the soak leaves the pressure at 3.5 bar with
+  // the pump low, the ramp of the setpoint (3 s, from the measure) runs away from the pressure, the integral fills and the pressure goes
+  // to 10.4 bar for a setpoint of 9. The plant is fitted on that journal (6 ml/s at full drive, 20 bar of pump head, 6 bar per ml/s
+  // of leak, 0.8 ml/bar: 1.5 ml/s at 9 bar, the pump at 69 %)
+  {
+    Rig rig;
+    rig.k = 6.0f;
+    rig.pMax = 20.0f;
+    rig.r = 6.0f;
+    rig.c = 0.8f;
+    rig.p = 3.5f;
+    PressureControl control;
+    uint32_t now = 0;
+    float worst, peak;
+    const float startDrive = driveOfPumpLevel(59);
+    rig.asked = rig.applied = 59;
+    control.begin(startDrive);
+    run(rig, control, now, 12000, [](uint32_t t) { return t < 3000 ? 3.5f + 5.5f * t / 3000.0f : 9.0f; }, 8000, worst, peak);
+    printf("slow start, ramp 3.5 -> 9 bar in 3 s: error after 8 s %.2f bar, peak %.2f bar\n", worst, peak);
+    CHECK(worst < 0.3f);
+    CHECK(peak < 9.7f);   // 9.95 bar with the integral filling during the ramp (the journal: 10.4)
   }
 
   // ---- no wind-up: a setpoint the pump cannot reach (a blocked pump), then a reachable one is reached soon
