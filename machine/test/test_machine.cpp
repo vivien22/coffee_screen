@@ -1651,7 +1651,6 @@ static void screenOffNever(){
 
 // The line NEWSHOT: once per change of the journal, when the line and its curve are in the flash (the bridge then reads the journal)
 static void journalNotified(){
-  consoleSetBeforeAnswer(nullptr);   // the console of an earlier test that sent the journal is destroyed (the firmware has one console, for ever)
   memset(EEPROM.mem,0xFF,sizeof(EEPROM.mem)); SettingsStore st; st.load(); SAVE(st,preinfusion,0); SAVE(st,preinfusionWait,0); SAVE(st,volume,20);
   CoffeeMachine m; t=1000; m.begin();
   Serial.out.clear();

@@ -60,6 +60,8 @@ class CurveText {
 
 class SerialConsole {
   public:
+    ~SerialConsole();
+
     // Opens the serial line.
     void begin();
 

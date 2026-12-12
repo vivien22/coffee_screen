@@ -403,6 +403,14 @@ bool SerialConsole::parseWeight(const char *text, float &grams) {
   return true;
 }
 
+// The hook of consoleStart() must not outlive its console (the machine has one, for ever; the tests make many)
+SerialConsole::~SerialConsole() {
+  if (journalConsole == this) {
+    journalConsole = nullptr;
+    consoleSetBeforeAnswer(nullptr);
+  }
+}
+
 void SerialConsole::begin() {
   Serial.begin(115200);
 }
