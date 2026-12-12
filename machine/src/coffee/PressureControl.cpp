@@ -32,21 +32,27 @@ float PressureControl::step(float setpointBar, float measuredBar, float rateBarP
   const float proportional = PRESSURE_KP * error - PRESSURE_KD * rateBarPerS;
 
   if (!started_) {
-    // No jump at the start: the integral takes what is missing between the terms and the drive of the pump as it was
-    integral_ = startDrive_ - feedforward - proportional;
+    // No jump at the start: the integral takes what is missing between the terms and the drive of the pump as it was. Never far below
+    // 0: with a large error at the start it would slow the whole approach (KP 20: 1 bar short of 9 after 4 s)
+    integral_ = clampf(startDrive_ - feedforward - proportional, -PRESSURE_KI_START_MIN, 100.0f);
     lastSetpoint_ = setpointBar;   // the first step is not a ramp
     started_ = true;
   }
 
-  // The integral, kept so that the drive stays in 0..100 % with the other terms (no wind-up: at a bound it stops growing at once, and
-  // the drive leaves the bound as soon as the error changes sign)
+  // No wind-up: the integral does not grow while the drive is at a bound in the direction of the error, so that the drive leaves the
+  // bound as soon as the error changes sign; it stays within what the feedforward leaves of 0..100 %
   // While the setpoint moves (the ramp of a phase) the integral does not grow: the pressure always lags a ramp, and the integral that
   // fills during the lag stays when the pressure catches up (journal #181, blind basket: 10.4 bar for a setpoint of 9). The feedforward
   // and the proportional term follow the ramp; the integral takes over when the setpoint stops.
   const bool ramping = dtSeconds > 0.0f && fabsf(setpointBar - lastSetpoint_) > PRESSURE_KI_RAMP_BAR_PER_S * dtSeconds;
   lastSetpoint_ = setpointBar;
   const float gain = ramping ? 0.0f : PRESSURE_KI;
-  integral_ = clampf(integral_ + gain * error * dtSeconds, -feedforward - proportional, 100.0f - feedforward - proportional);
+  const float grown = integral_ + gain * error * dtSeconds;
+  const float unbounded = feedforward + proportional + grown;
+  if (!((unbounded > 100.0f && error > 0.0f) || (unbounded < 0.0f && error < 0.0f))) {
+    integral_ = grown;
+  }
+  integral_ = clampf(integral_, -feedforward, 100.0f - feedforward);
 
   drive_ = clampf(feedforward + proportional + integral_, 0.0f, 100.0f);
   return drive_;

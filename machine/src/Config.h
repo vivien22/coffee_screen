@@ -311,9 +311,10 @@
 // FIRST GUESSES, no transducer yet (2026-12-06): the calibration wizard is meant to measure them. The drive is 0..100 % of
 // PUMP_START_LEVEL..100 % of the dimmer.
 #define PRESSURE_FF_PERCENT_PER_BAR       6.0f   // drive for each bar of the setpoint (9 bar: 54 %), before any correction
-#define PRESSURE_KP                       12.0f  // % of drive per bar of error
+#define PRESSURE_KP                       20.0f  // % of drive per bar of error (12 until 2026-12-12: the ramp lagged 1.5 bar, journal #184)
 #define PRESSURE_KI                       10.0f  // % of drive per bar of error and per second
 #define PRESSURE_KD                       1.0f   // % of drive per bar/s of the measured rate (damping)
+#define PRESSURE_KI_START_MIN             20.0f  // the integral at the start of a phase is not below minus this (% of drive)
 #define PRESSURE_KI_RAMP_BAR_PER_S        0.3f   // the integral waits while the setpoint moves faster than this (a ramp: journal #181)
 #define PRESSURE_CONTROL_PERIOD_MS        50UL   // the level of the pump is computed this often...
 #define PUMP_LEVEL_HOLD_MS                200UL  // ...and given to the dimmer at most this often (each write is read back 150 ms later)
