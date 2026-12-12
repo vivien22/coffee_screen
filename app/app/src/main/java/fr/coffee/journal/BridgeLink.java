@@ -121,9 +121,13 @@ final class BridgeLink {
         return base.substring("http://".length());
     }
 
-    /** A console command (j, s, s @N, s name value): the text of the R4, the same as over the USB. A cut answer is returned too. */
-    String exchange(String command) throws IOException {
-        return request("GET", "/command?c=" + URLEncoder.encode(command, "UTF-8"), COMMAND_TIMEOUT_MS);
+    /**
+     * A console command (j, s, s @N, s name value): the text of the R4, the same as over the USB. A cut answer is returned too.
+     * copyTime[0] is set when the bridge answers j with the journal it kept (the machine off): the time of that read in ms, 0 if
+     * unknown. It is left as it is for an answer of the R4.
+     */
+    String exchange(String command, long[] copyTime) throws IOException {
+        return request("GET", "/command?c=" + URLEncoder.encode(command, "UTF-8"), COMMAND_TIMEOUT_MS, copyTime);
     }
 
     /** {"r4":true,"scale":"connected","grams":36.4,"battery":80,...}, grams null without a weight */
@@ -143,8 +147,12 @@ final class BridgeLink {
         request("POST", "/tare", CHECK_TIMEOUT_MS);
     }
 
-    // The text of the answer; an error of the bridge (R4 absent, no answer) is thrown with its text
     private String request(String method, String path, int timeoutMs) throws IOException {
+        return request(method, path, timeoutMs, null);
+    }
+
+    // The text of the answer; an error of the bridge (R4 absent, no answer) is thrown with its text
+    private String request(String method, String path, int timeoutMs, long[] copyTime) throws IOException {
         HttpURLConnection connection = (HttpURLConnection) URI.create(base + path).toURL().openConnection();
         try {
             connection.setRequestMethod(method);
@@ -156,6 +164,14 @@ final class BridgeLink {
             String text = stream == null ? "" : read(stream);
             if (code >= 400) {
                 throw new IOException(text.isEmpty() ? "the bridge answered " + code : text.trim());
+            }
+            String kept = connection.getHeaderField("X-Journal-Time");
+            if (copyTime != null && kept != null) {
+                try {
+                    copyTime[0] = Long.parseLong(kept.trim()) * 1000;
+                } catch (NumberFormatException e) {
+                    copyTime[0] = 0;
+                }
             }
             return text;
         } finally {

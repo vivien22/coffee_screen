@@ -8,13 +8,17 @@
 
   function stored(key) { try { return localStorage.getItem(key); } catch (e) { return null; } }
 
-  // A console command of the machine: its text, or the reason of the bridge as an error
-  async function command(text) {
+  // A console command of the machine: its text, or the reason of the bridge as an error. copyTime: null for an answer of the machine,
+  // the time of the read (ms, 0 if unknown) when the bridge answers with the journal it kept.
+  async function exchange(text) {
     const answer = await fetch("/command?c=" + encodeURIComponent(text), { cache: "no-store" });
     const body = await answer.text();
     if (!answer.ok) throw new Error(body.trim() || "the bridge answered " + answer.status);
-    return body;
+    const kept = answer.headers.get("X-Journal-Time");
+    return { body, copyTime: kept === null ? null : Number(kept) * 1000 };
   }
+
+  async function command(text) { return (await exchange(text)).body; }
 
   function settingsCommand(text) {
     command(text).then((body) => settingsReceived(body), (e) => settingsFailed("Cannot talk to the machine: " + e.message));
@@ -55,12 +59,14 @@
     disconnect() { disconnect(""); },
     read() {
       journalBusy();
-      command("j").then((body) => {
-        const now = Date.now();
-        if (/^END\r?$/m.test(body)) {
-          try { localStorage.setItem(TEXT_KEY, body); localStorage.setItem(TIME_KEY, String(now)); } catch (e) { /* not kept */ }
+      exchange("j").then(({ body, copyTime }) => {
+        const copy = copyTime !== null;
+        const when = copy ? copyTime : Date.now();
+        // a copy of the bridge never replaces a journal read later
+        if (/^END\r?$/m.test(body) && (!copy || !stored(TEXT_KEY) || when > Number(stored(TIME_KEY)))) {
+          try { localStorage.setItem(TEXT_KEY, body); localStorage.setItem(TIME_KEY, String(when)); } catch (e) { /* not kept */ }
         }
-        journalReceived(body, now);
+        journalReceived(body, when, copy);
       }, (e) => journalFailed("Cannot talk to the machine: " + e.message));
     },
     settings(slot) { settingsCommand(/^[0-7]$/.test(slot) ? "s @" + slot : "s"); },

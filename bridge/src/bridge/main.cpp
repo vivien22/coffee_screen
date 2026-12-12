@@ -5,6 +5,8 @@
 //   the bridge. Updates over the Wi-Fi too (env esp32s3_bridge_ota): the only USB port is taken by the R4.
 // - The phone app (coffee_screen tools/android) talks to the R4 through it when the R4 is not plugged into the phone:
 //   /command?c=... (the console commands j, s and p, answered with the text of the R4), /state (JSON), POST /tare.
+// - The last complete journal read from the R4 is kept (PSRAM and flash): when the R4 is off or silent, j is answered with that copy,
+//   marked by the header X-Journal-Time.
 // - The R4 asks for a tare with the console line TARE (at its start button, or a short push of its encoder): the scale is tared.
 // - R4 update over the Wi-Fi: POST /update with the firmware.bin of coffee_screen (user admin, the OTA password). The bridge restarts
 //   the R4 into its bootloader and writes it by DFU, as the Arduino tools do; /state tells how far it is. An image sent while the
@@ -25,6 +27,7 @@
 #include <esp_flash.h>
 #include <esp_heap_caps.h>
 #include <esp_system.h>
+#include <time.h>
 
 #include <EventLog.h>
 
@@ -572,10 +575,86 @@ static int commandKind(const char *command) {
   return 4;
 }
 
+// ---------------------------------------------------------------- Copy of the journal
+// The last complete answer to j, so that the journal can still be read when the machine is off. In the PSRAM, and in the flash (a
+// restart of the bridge keeps it): the time of the read on the first line (seconds since 1970, 0 if the clock was not set), then the
+// text. The flash is written only when the text changed.
+static const char *JOURNAL_FILE = "/journal.txt";
+static const char *JOURNAL_TEMP_FILE = "/journal.tmp";
+static char *journalCopy = nullptr;
+static size_t journalCopyLength = 0;
+static uint32_t journalCopyTime = 0;
+
+// The time set by NTP, or 0 before it is
+static uint32_t clockSeconds() {
+  const time_t now = time(nullptr);
+  return now > 1700000000 ? (uint32_t)now : 0;
+}
+
+static void keepJournal(const char *text, size_t length) {
+  if (journalCopy == nullptr) {
+    return;
+  }
+  journalCopyTime = clockSeconds();
+  if (length == journalCopyLength && memcmp(journalCopy, text, length) == 0) {
+    return;
+  }
+  memcpy(journalCopy, text, length);
+  journalCopy[length] = '\0';
+  journalCopyLength = length;
+  if (!flashReady) {
+    return;
+  }
+  // written aside, then renamed: a restart during the write leaves the previous copy
+  File file = LittleFS.open(JOURNAL_TEMP_FILE, "w");
+  const bool saved = file && file.printf("%lu\n", (unsigned long)journalCopyTime) > 0 &&
+                     file.write(reinterpret_cast<const uint8_t *>(journalCopy), length) == length;
+  if (file) {
+    file.close();
+  }
+  if (!saved || !LittleFS.rename(JOURNAL_TEMP_FILE, JOURNAL_FILE)) {
+    LittleFS.remove(JOURNAL_TEMP_FILE);
+    logEvent("Flash: the copy of the journal could not be saved (kept in the PSRAM only)");
+  }
+}
+
+static void loadJournalCopy() {
+  if (!flashReady || journalCopy == nullptr || !LittleFS.exists(JOURNAL_FILE)) {
+    return;
+  }
+  File file = LittleFS.open(JOURNAL_FILE, "r");
+  if (!file) {
+    return;
+  }
+  const uint32_t readTime = (uint32_t)strtoul(file.readStringUntil('\n').c_str(), nullptr, 10);
+  const size_t length = file.size() - file.position();
+  if (length > 0 && length <= ANSWER_SIZE && file.read(reinterpret_cast<uint8_t *>(journalCopy), length) == length) {
+    journalCopy[length] = '\0';
+    journalCopyLength = length;
+    journalCopyTime = readTime;
+  }
+  file.close();
+}
+
+// false without a copy
+static bool sendJournalCopy() {
+  if (journalCopyLength == 0) {
+    return false;
+  }
+  web.sendHeader("X-Journal-Time", String((unsigned long)journalCopyTime));
+  web.sendHeader("Cache-Control", "no-store");
+  web.send_P(200, "text/plain", journalCopy);
+  return true;
+}
+
 // Sends one command to the R4 and answers the web with its text: 200, 206 if cut (sent all the same), 503 without the R4, 504 without
-// an answer. The web is served by the loop only: one command at a time.
+// an answer. For j, the kept copy replaces the 503 and the 504. The web is served by the loop only: one command at a time.
 static void exchange(const char *command, int kind) {
+  const bool journal = strcmp(command, "j") == 0;
   if (!r4.isConnected()) {
+    if (journal && sendJournalCopy()) {
+      return;
+    }
     web.send(503, "text/plain", "The Nano R4 is not connected.\n");
     return;
   }
@@ -601,11 +680,17 @@ static void exchange(const char *command, int kind) {
   collecting = false;
 
   if (answerLength == 0) {
+    if (journal && sendJournalCopy()) {
+      return;
+    }
     web.send(504, "text/plain", sent ? "No answer from the Nano R4.\n" : "Could not send to the Nano R4.\n");
     return;
   }
   answer[answerLength] = '\0';
   web.send_P(complete ? 200 : 206, "text/plain", answer);   // a cut answer is still shown, and says so
+  if (journal && complete) {
+    keepJournal(answer, answerLength);   // after the answer: the flash write takes a moment
+  }
 }
 
 // /send?c=line : sends one console line to the R4 and answers at once (200 "sent", 400 refused, 503 without the R4). What the R4 says
@@ -1254,6 +1339,8 @@ void setup() {
     logEvent("Flash: no file system, a pending update is lost if the bridge restarts");
   }
   loadPendingImage();
+  journalCopy = static_cast<char *>(psramFound() ? ps_malloc(ANSWER_SIZE + 1) : nullptr);   // no PSRAM: no copy
+  loadJournalCopy();
   logEvent("Bridge version " BRIDGE_VERSION);
 
 #if ARDUINO_USB_CDC_ON_BOOT
@@ -1294,6 +1381,8 @@ void setup() {
   WiFi.setHostname(HOST_NAME);
   WiFi.mode(WIFI_STA);
   // joined by keepWifi() from the loop: the known network heard best; the core then reconnects by itself after a short loss
+
+  configTime(0, 0, "pool.ntp.org", "time.google.com");   // UTC, to date the copy of the journal
 
   dot.begin();   // never a tare on connection: the R4 takes the weight at the start of the extraction as its zero
   xTaskCreate(scaleTask, "scale", 8192, nullptr, 3, nullptr);

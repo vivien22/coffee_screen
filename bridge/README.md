@@ -251,6 +251,10 @@ bridge was a repository of its own (github.com/vivien22/esp32_bridge, archived) 
 - **For the phone app** (`app/` of this repository, used when the R4 is not plugged into the phone):
   - `GET /command?c=<cmd>`: a console command of the app (`j`, `s`, `s @N`, `s [@N ]name value`, and `p`: the performance line of the R4, `PERF loop max ... ms | screen max ... ms | ...`; it starts the maxima again), answered with the text of the R4
     (200; 206 if cut; 400 for any other command; 503 without the R4; 504 without an answer);
+  - the last complete journal (`j`) read from the R4 is kept in the PSRAM and in the flash (LittleFS, `/journal.txt`). When the
+    R4 is off or does not answer, `j` gets that copy (200) with the header `X-Journal-Time` (the time of the read, seconds since
+    1970 from NTP, 0 if unknown); the page and the app show its date. It is the journal of the last read, not read by the bridge on
+    its own. The settings are not kept;
   - `GET /state`: JSON `{"r4":true,"scale":"connected","grams":36.4,"battery":80,"weightsSent":..,"weightsFailed":..,"rssi":-84}`,
     `grams` null without a weight, `battery` -1 without the scale;
   - `POST /tare`; `GET /journal` (the same as `/command?c=j`).

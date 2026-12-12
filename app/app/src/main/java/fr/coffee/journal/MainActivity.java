@@ -413,8 +413,9 @@ public class MainActivity extends Activity {
                 if (link == null && bridge == null) {
                     throw new IOException("not connected");
                 }
-                String text = link != null ? link.exchange(command) : bridge.exchange(command);
-                runOnUiThread(() -> finish(command, text));
+                long[] copyTime = {-1};   // set by the bridge when it answers with the journal it kept
+                String text = link != null ? link.exchange(command) : bridge.exchange(command, copyTime);
+                runOnUiThread(() -> finish(command, text, copyTime[0]));
             } catch (Exception e) {
                 closeLink();   // the line is not to be trusted any more: Connect again
                 runOnUiThread(() -> {
@@ -426,7 +427,8 @@ public class MainActivity extends Activity {
         });
     }
 
-    private void finish(String command, String text) {
+    // copyTime: -1 for an answer of the machine, else the time of the journal kept by the bridge (0 if unknown)
+    private void finish(String command, String text, long copyTime) {
         busy = false;
 
         if (!command.equals(JOURNAL)) {
@@ -435,11 +437,14 @@ public class MainActivity extends Activity {
         }
 
         // A complete journal is kept, to be looked at again without the machine
-        long now = System.currentTimeMillis();
-        if (MachineLink.complete(text)) {
-            preferences().edit().putString(KEY_TEXT, text).putLong(KEY_TIME, now).apply();
+        boolean copy = copyTime >= 0;
+        long when = copy ? copyTime : System.currentTimeMillis();
+        // a copy of the bridge never replaces a journal read later
+        boolean newer = !copy || !preferences().contains(KEY_TEXT) || when > preferences().getLong(KEY_TIME, 0);
+        if (MachineLink.complete(text) && newer) {
+            preferences().edit().putString(KEY_TEXT, text).putLong(KEY_TIME, when).apply();
         }
-        call("journalReceived(" + JSONObject.quote(text) + ", " + now + ")");
+        call("journalReceived(" + JSONObject.quote(text) + ", " + when + ", " + copy + ")");
     }
 
     private void fail(String command, String message) {

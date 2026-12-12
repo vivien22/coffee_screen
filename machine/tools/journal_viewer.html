@@ -411,8 +411,9 @@ $("only-target").addEventListener("change", () => {
 function setStatus(text) { $("status").textContent = text; }
 function showError(text) { $("error").hidden = !text; $("error").textContent = text || ""; }
 
-// What the machine answered to j, whichever way it was read; "when" is the time it was read
-function useAnswer(text, when) {
+// What the machine answered to j, whichever way it was read; "when" is the time it was read. copy: the journal the bridge kept, given
+// while the machine does not answer
+function useAnswer(text, when, copy) {
   $("log").textContent = text.replace(/\r/g, "") || "(no answer)";
   if (!/\bEND\b/.test(text)) {
     setStatus("no answer");
@@ -422,14 +423,18 @@ function useAnswer(text, when) {
   const entries = parse(text), found = parseCurves(text);
   allEntries = entries; allCurves = found;
   render();
-  setStatus(`read at ${when.toLocaleTimeString()}: ${entries.length} extraction${entries.length === 1 ? "" : "s"}, ${Object.keys(found).length} with a flow curve`);
+  const read = copy ? `copy kept by the bridge, ${journalDate(when)}` : `read at ${when.toLocaleTimeString()}`;
+  setStatus(`${read}: ${entries.length} extraction${entries.length === 1 ? "" : "s"}, ${Object.keys(found).length} with a flow curve`);
 }
+
+// The date of a journal that is not of now; 0: the bridge did not know the time
+function journalDate(when) { return when.getTime() ? `journal of ${when.toLocaleString()}` : "journal of an unknown date"; }
 
 // ---- the Android app: it reads the serial line itself and calls these
 const APP = window.AndroidSerial || null;
 let connected = false;
 function journalBusy() { showError(""); setStatus("reading..."); $("read").disabled = true; }
-function journalReceived(text, time) { $("read").disabled = !connected; showError(""); useAnswer(text, new Date(time)); afterJournal(); }
+function journalReceived(text, time, copy) { $("read").disabled = !connected; showError(""); useAnswer(text, new Date(time), copy); afterJournal(); }
 function journalFailed(message) { $("read").disabled = !connected; setStatus("cannot read"); showError(message); afterJournal(); }
 // A settings command refused while the journal was read waits for its end: the settings are read again (the tab open), or the
 // buttons come back
@@ -856,7 +861,7 @@ else if (APP) {
   if (saved) {
     const when = new Date(APP.savedTime());
     useAnswer(saved, when);
-    setStatus(`journal of ${when.toLocaleString()}`);
+    setStatus(journalDate(when));
   }
 }
 else if (HAS_SERIAL) {
