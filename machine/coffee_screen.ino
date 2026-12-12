@@ -34,6 +34,18 @@
 
 CoffeeMachine machine;
 
+// The backlight goes off as early as the program can act: the constructor of a static object runs before main(), so before the
+// core starts the USB and the serial line (Serial.begin, __USBStart) and before setup(). Until then the pin is in its state after
+// the reset, so the screen may show a flash. Only GPIO here: analogWrite() needs the PWM objects of the core, not built yet at
+// this point. LOW is the backlight off; the PWM takes the pin over later (setBacklight() in beginDisplay()).
+struct BacklightOffAtBoot {
+  BacklightOffAtBoot() {
+    pinMode(PIN_TFT_BL, OUTPUT);
+    digitalWrite(PIN_TFT_BL, LOW);
+  }
+};
+static BacklightOffAtBoot backlightOffAtBoot;
+
 void setup()
 {
   platformWatchdogPrepare();   // nothing on the R4 (its watchdog does not run after a reset): kept as the hook of the board
