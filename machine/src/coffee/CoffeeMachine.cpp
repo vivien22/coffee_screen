@@ -181,6 +181,9 @@ void CoffeeMachine::update() {
     char probe[160];
     temperature_.takeDiagnosis(probe, sizeof(probe));   // after the line of the performance trace: the probe, then the restarts
     consolePrintln((const char *)probe);
+    for (uint8_t i = 0; temperature_.outOfRangeLine(i, probe, sizeof(probe)); i++) {
+      consolePrintln((const char *)probe);
+    }
     bootLogPrint();
   }
   if (console_.encoderAsked()) {

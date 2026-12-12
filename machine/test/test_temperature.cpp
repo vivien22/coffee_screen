@@ -54,5 +54,25 @@ int main(){
     s.takeDiagnosis(text,sizeof(text));
     CHECK(std::string(text)=="PROBE ERR | config 0x00 test 0x00 | 0 readings, 0 faults (bits 0x00), 0 out of range | last rtd 0x0000");
   }
+  // The readings out of range are kept: the first ones since the start, whatever the diagnoses taken meanwhile
+  {
+    char line[160]; char text[160];
+    const double A=3.9083e-3,B=-5.775e-7; const double r=RNOMINAL*(1+A*93+B*93*93);
+    const uint16_t good=(uint16_t)(((uint16_t)(r/RREF*32768.0+0.5))<<1);
+    rtdRegister=good; TemperatureSensor s(6); t=0; s.begin();
+    CHECK(!s.outOfRangeLine(0,line,sizeof(line)));
+    rtdRegister=0; t=12000; s.update(t);
+    rtdRegister=(uint16_t)(32767u<<1); t=15000; s.update(t);
+    s.takeDiagnosis(text,sizeof(text));                             // does not erase them
+    CHECK(s.outOfRangeLine(0,line,sizeof(line))); printf("%s\n",line);
+    CHECK(std::string(line)=="PROBE out 1/2 | 12 s | rtd 0x0000 | 0.0 ohm | -245.0 C");
+    CHECK(s.outOfRangeLine(1,line,sizeof(line))); printf("%s\n",line);
+    CHECK(std::string(line).find("PROBE out 2/2 | 15 s | rtd 0xFFFE | 428.0 ohm | ")==0);
+    CHECK(!s.outOfRangeLine(2,line,sizeof(line)));
+    rtdRegister=0; for(int n=0;n<20;n++){ t+=SENSOR_PERIOD_MS; s.update(t); }
+    int kept=0; while(s.outOfRangeLine((uint8_t)kept,line,sizeof(line))) kept++;
+    CHECK(kept==TemperatureSensor::OUT_OF_RANGE_KEPT);
+    CHECK(s.outOfRangeLine(0,line,sizeof(line)) && std::string(line).find("PROBE out 1/22 | 12 s |")==0);
+  }
   printf(fails?"%d FAIL\n":"ALL OK\n",fails); return fails!=0;
 }

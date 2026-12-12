@@ -365,7 +365,10 @@ with the pump off). The next line gives the longest time of each task of the loo
 `PROBE ok | config 0xC1 test 0x00 | 40 readings, 0 faults (bits 0x00), 0 out of range | 93.1 to 93.4 C | last rtd 0x2E4C` (config: the
 register of the MAX31865 read back, 0xC1 = bias, continuous conversion, 50 Hz filter; test: the result of its fault detection of the
 inputs, run at that moment; the raw temperatures, without the offset; the fault bits of the MAX31865: 0x80 RTD high, 0x40 RTD low, 0x20 / 0x10 REFIN-, 0x08 RTDIN-, 0x04 over / under voltage; a
-last rtd of 0x0000 or 0xFFFF means the chip does not answer). The last line gives why the board restarted, for the last 8 starts, the last
+last rtd of 0x0000 or 0xFFFF means the chip does not answer). When readings were out of range (`VALID_TEMPERATURE_MIN` / `MAX`,
+`src/Config.h`), one line follows for each of the 8 first ones since the start (the first of them made the probe invalid; they are kept
+until the reboot, `p` does not erase them): `PROBE out 1/7 | 12 s | rtd 0x0000 | 0.0 ohm | -245.0 C` (first of 7 seen since the start,
+12 s after it, the raw register, the resistance and the temperature of the conversion, approximate that far out). The last line gives why the board restarted, for the last 8 starts, the last
 one first, e.g. `BOOT watchdog, power-on, power-on` (`power-on`, `low voltage`, `watchdog`, `software`, `other (reset button,
 upload)`; kept in the EEPROM from address 8110, written 30 s after the start, not at once: a supply that fails again and again does not erase the block of the profile values each time, `src/settings/BootLog.h`). A restart by the watchdog also says
 where the loop was and which command of the console came last, e.g. `watchdog (in screen, last command j)`; inside the console it names the call: `usb room`, `usb write`, `usb flush` or

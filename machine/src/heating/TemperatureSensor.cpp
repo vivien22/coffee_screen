@@ -31,6 +31,15 @@ static const float RTD_C2 = 1.05828606e-3f;
 static const float RTD_C1 = 2.55580861f;
 static const float RTD_C0 = 1.83700867e-2f;
 
+static float rtdOhms(uint16_t rtdRegister) {
+  return (float)(rtdRegister >> 1) / 32768.0f * (float)RREF;
+}
+
+static float rtdCelsius(uint16_t rtdRegister) {
+  const float x = rtdOhms(rtdRegister) * (100.0f / (float)RNOMINAL) - 100.0f;
+  return (RTD_C2 * x + RTD_C1) * x + RTD_C0;
+}
+
 // ---------- SPI access (mode 1: the screen uses mode 0, so every access is a transaction) ----------
 static void writeRegister(uint8_t csPin, uint8_t reg, uint8_t value) {
   SPI.beginTransaction(SPISettings(MAX31865_SPI_HZ, MSBFIRST, SPI_MODE1));
@@ -125,14 +134,18 @@ void TemperatureSensor::sample(uint32_t now) {
     return;
   }
 
-  const float resistance = (float)(rtdRegister >> 1) / 32768.0f * (float)RREF;
-  const float x = resistance * (100.0f / (float)RNOMINAL) - 100.0f;
-  const float raw = (RTD_C2 * x + RTD_C1) * x + RTD_C0;
+  const float raw = rtdCelsius(rtdRegister);
 
   if (raw <= VALID_TEMPERATURE_MIN || raw > VALID_TEMPERATURE_MAX) {
     fail();
     if (outOfRange_ < 0xFFFF) {
       outOfRange_++;
+    }
+    if (outOfRangeSeen_ < OUT_OF_RANGE_KEPT) {
+      kept_[outOfRangeSeen_] = {now / 1000UL, rtdRegister};
+    }
+    if (outOfRangeSeen_ < 0xFFFF) {
+      outOfRangeSeen_++;
     }
     return;
   }
@@ -181,6 +194,21 @@ void TemperatureSensor::takeDiagnosis(char *text, size_t size) {
   }
   readings_ = faults_ = outOfRange_ = 0;
   faultBits_ = 0;
+}
+
+bool TemperatureSensor::outOfRangeLine(uint8_t index, char *text, size_t size) const {
+  if (index >= OUT_OF_RANGE_KEPT || index >= outOfRangeSeen_) {
+    return false;
+  }
+  const uint16_t rtd = kept_[index].rtd;
+  const long ohms = (long)(rtdOhms(rtd) * 10.0f + 0.5f);   // tenths
+  const float celsius = rtdCelsius(rtd);
+  const long degrees = (long)(celsius * 10.0f + (celsius < 0.0f ? -0.5f : 0.5f));   // tenths
+  const long magnitude = degrees < 0 ? -degrees : degrees;
+  snprintf(text, size, "PROBE out %u/%u | %lu s | rtd 0x%04X | %ld.%ld ohm | %s%ld.%ld C", (unsigned)(index + 1),
+           (unsigned)outOfRangeSeen_, (unsigned long)kept_[index].seconds, (unsigned)rtd, ohms / 10, ohms % 10,
+           degrees < 0 ? "-" : "", magnitude / 10, magnitude % 10);
+  return true;
 }
 
 // A faulty reading, even a single one: the temperature is not to be trusted any more, until the next reboot (asked by the user

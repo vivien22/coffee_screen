@@ -34,6 +34,14 @@ class TemperatureSensor {
     // voltage); "last rtd" is the raw register (0x0000 or 0xFFFF: the chip does not answer).
     void takeDiagnosis(char *text, size_t size);
 
+    // The readings out of range, one line each, for the command p after the one of takeDiagnosis(): the OUT_OF_RANGE_KEPT first
+    // ones since the start (the first of them made the probe invalid), kept until the reboot. index from 0, false past the last:
+    // "PROBE out 1/7 | 12 s | rtd 0x0000 | 0.0 ohm | -245.0 C"
+    // 1/7: the first of 7 seen since the start; 12 s: after the start; C: what the conversion gives, approximate that far out.
+    bool outOfRangeLine(uint8_t index, char *text, size_t size) const;
+
+    static const uint8_t OUT_OF_RANGE_KEPT = 8;
+
   private:
     void sample(uint32_t now);
     void fail();
@@ -53,4 +61,12 @@ class TemperatureSensor {
     uint8_t faultBits_ = 0;                  // all the fault bits seen
     int16_t minTenths_ = 0, maxTenths_ = 0;  // the raw temperatures accepted (not filtered), tenths of degree
     uint16_t lastRtd_ = 0;
+
+    // Since the start
+    struct OutOfRange {
+      uint32_t seconds;
+      uint16_t rtd;
+    };
+    OutOfRange kept_[OUT_OF_RANGE_KEPT] = {};
+    uint16_t outOfRangeSeen_ = 0;
 };
