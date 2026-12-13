@@ -27,32 +27,13 @@ uint8_t FlowRecorder::takeDelta(float ml, int32_t &last) {
 }
 
 void FlowRecorder::appendExtras(bool weighed, bool pressure, bool pump, bool setpoint, bool heat) {
-  const uint16_t pressures = curvePressureCount(count_, pressure);
-  for (uint16_t i = 0; i < pressures; i++) {
-    samples_[2 * count_ + i] = pressures_[i];
-  }
-  if (weighed) {
-    for (uint16_t i = 0; i < curveWeightCount(count_); i++) {
-      samples_[2 * count_ + pressures + i] = (uint8_t)weights_[i];
-    }
-  }
-  if (pump) {
-    const uint16_t start = (uint16_t)(2 * count_ + pressures + (weighed ? curveWeightCount(count_) : 0));
-    for (uint16_t i = 0; i < count_; i++) {
-      samples_[start + i] = pumps_[i];
-    }
-  }
-  if (setpoint) {
-    const uint16_t start = (uint16_t)(2 * count_ + pressures + (weighed ? curveWeightCount(count_) : 0) + (pump ? count_ : 0));
-    for (uint16_t i = 0; i < count_; i++) {
-      samples_[start + i] = setpoints_[i];
-    }
-  }
-  if (heat) {
-    const uint16_t start = curveDataBytes(count_, weighed, pressure, pump, setpoint);
-    for (uint16_t i = 0; i < count_; i++) {
-      samples_[start + i] = temperatures_[i];
-      samples_[start + count_ + i] = heater_[i];
+  const bool kept[EXTRAS] = {pressure, weighed, pump, setpoint, heat, heat};   // in the order of Extra
+  uint16_t end = (uint16_t)(2 * count_);
+  for (uint8_t extra = 0; extra < EXTRAS; extra++) {
+    if (kept[extra]) {
+      // Always towards the start, and never over a place not yet moved: count_ is at most CURVE_SAMPLES
+      memmove(samples_ + end, place((Extra)extra), count_);
+      end = (uint16_t)(end + count_);
     }
   }
 }
@@ -75,13 +56,13 @@ void FlowRecorder::update(uint32_t now, float inMl, float outMl, const float *we
       delta = constrain(delta, (int32_t)-127, (int32_t)127);
       lastWeight_ += delta;
     }
-    weights_[count_] = (int8_t)delta;
+    place(WEIGHT)[count_] = (uint8_t)(int8_t)delta;
     // The pressure at the end of the sample, tenths of bar (0 .. 25.5: the safety stops at 11)
-    pressures_[count_] = bar ? (uint8_t)constrain(*bar * 10.0f + 0.5f, 0.0f, 255.0f) : 0;
-    pumps_[count_] = pumpLevel;
-    setpoints_[count_] = setpointBar ? (uint8_t)constrain(*setpointBar * 10.0f + 0.5f, 0.0f, 255.0f) : 0;
-    temperatures_[count_] = celsius ? curveTemperatureByte(*celsius) : 0;
-    heater_[count_] = heaterPercent;
+    place(PRESSURE)[count_] = bar ? (uint8_t)constrain(*bar * 10.0f + 0.5f, 0.0f, 255.0f) : 0;
+    place(PUMP)[count_] = pumpLevel;
+    place(SETPOINT)[count_] = setpointBar ? (uint8_t)constrain(*setpointBar * 10.0f + 0.5f, 0.0f, 255.0f) : 0;
+    place(TEMPERATURE)[count_] = celsius ? curveTemperatureByte(*celsius) : 0;
+    place(HEATER)[count_] = heaterPercent;
     count_++;
     nextAt_ += CURVE_SAMPLE_MS;
   }
