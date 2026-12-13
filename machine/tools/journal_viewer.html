@@ -190,7 +190,9 @@ function parse(text) {
 // Since 2026-12-08 "| pump 100,100,42..." follows: the level of the pump at the end of each sample, in %
 // Since 2026-12-12 "| setpoint 0,0,90..." ends the line: the setpoint of the pressure at the end of each sample, in tenths of bar (0 = no
 // phase regulates the pressure)
-const CURVE = /^CURVE #(\d+) (\d+) ms (\d+) \| in ([\d,]*) \| out ([\d,]*)(?: \| pressure ([\d,]*))?(?: \| weight ([-\d,]*))?(?: \| pump ([\d,]*))?(?: \| setpoint ([\d,]*))?\s*$/;
+// Since 2026-12-14 "| temp 930,935... | heat 0,100..." ends the line: the temperature shown at the end of each sample, in tenths of C (0 = no
+// reading), and the power asked of the heater then, in %
+const CURVE = /^CURVE #(\d+) (\d+) ms (\d+) \| in ([\d,]*) \| out ([\d,]*)(?: \| pressure ([\d,]*))?(?: \| weight ([-\d,]*))?(?: \| pump ([\d,]*))?(?: \| setpoint ([\d,]*))?(?: \| temp ([\d,]*) \| heat ([\d,]*))?\s*$/;
 function parseCurves(text) {
   const curves = {};
   for (const raw of text.split(/\r?\n/)) {
@@ -199,7 +201,8 @@ function parseCurves(text) {
     const list = (t) => (t ? t.split(",").map(Number) : []);
     const inn = list(m[4]), out = list(m[5]);
     if (inn.length !== +m[3] || out.length !== +m[3]) continue;   // damaged line
-    curves[+m[1]] = { n: +m[1], ms: +m[2], inn, out, pressure: m[6] ? list(m[6]).map((v) => v / 10) : null, weight: m[7] ? list(m[7]) : null, pump: m[8] ? list(m[8]) : null, setpoint: m[9] ? list(m[9]).map((v) => v / 10) : null };
+    curves[+m[1]] = { n: +m[1], ms: +m[2], inn, out, pressure: m[6] ? list(m[6]).map((v) => v / 10) : null, weight: m[7] ? list(m[7]) : null, pump: m[8] ? list(m[8]) : null, setpoint: m[9] ? list(m[9]).map((v) => v / 10) : null,
+      temp: m[10] ? list(m[10]).map((v) => (v ? v / 10 : null)) : null, heat: m[11] ? list(m[11]) : null };
   }
   return curves;
 }
@@ -284,14 +287,17 @@ function curveSeries(c, smooth) {
   for (let i = 0; i < n; i++) { t.push((i + 1) * dt); sIn += c.inn[i] / 10; sOut += c.out[i] / 10; vin.push(sIn); vout.push(sOut); }
   let weight = null, sum = 0;   // the weight in the cup (g), for a weighed extraction
   if (c.weight) weight = c.weight.map((v) => (sum += v) / 10);
-  return { dt, n, t, fin, fout, fcup, vin, vout, weight, pressure: c.pressure, pump: c.pump, setpoint: c.setpoint };
+  return { dt, n, t, fin, fout, fcup, vin, vout, weight, pressure: c.pressure, pump: c.pump, setpoint: c.setpoint, temp: c.temp, heat: c.heat };
 }
 
 function flowChart(c, entry, smooth) {
   const d = curveSeries(c, smooth);
   const W = 900, left = 50, right = d.pressure ? 44 : 16, plotW = W - left - right;
   const topA = 12, hA = 190, topP = topA + hA + 26, hP = d.pump ? 60 : 0;   // the pump has its own small chart in the middle
-  const topB = d.pump ? topP + hP + 30 : topA + hA + 34, hB = 130, H = topB + hB + 34;
+  // then the temperature, with the power of the heater (its own scale on the right)
+  const temps = d.temp ? d.temp.filter((v) => v !== null) : [];
+  const topT = d.pump ? topP + hP + 26 : topP, hT = temps.length ? 90 : 0;
+  const topB = hT ? topT + hT + 30 : d.pump ? topP + hP + 30 : topA + hA + 34, hB = 130, H = topB + hB + 34;
   const tMax = Math.max(5, d.t[d.n - 1] || 5);
   const tStep = tMax > 60 ? 10 : 5, tEnd = Math.ceil(tMax / tStep) * tStep;
   // the lower chart: the weight in the cup when the scale weighed it, else the volume Out
@@ -322,6 +328,22 @@ function flowChart(c, entry, smooth) {
     const xs = [], ys = [];
     d.pump.forEach((v, i) => { xs.push(i * d.dt, d.t[i]); ys.push(yL(v), yL(v)); });
     s += line(xs, ys, "var(--pump)", 2);
+  }
+  if (hT) {
+    let lo = Math.floor(Math.min(...temps) - 1), hi = Math.ceil(Math.max(...temps) + 1);
+    if (hi - lo < 6) { lo -= 2; hi += 2; }
+    const yT = (v) => topT + hT - ((v - lo) / (hi - lo)) * hT, yH = (v) => topT + hT - (Math.min(v, 100) / 100) * hT;
+    for (const v of [lo, (lo + hi) / 2, hi]) s += `<line class="grid" x1="${left}" x2="${W - right}" y1="${yT(v)}" y2="${yT(v)}"/><text x="${left - 6}" y="${yT(v) + 4}" text-anchor="end">${+v.toFixed(1)}</text>`;
+    s += `<text x="${left}" y="${topT - 6}">°C (temperature) and heater (%, dashed)</text>`;
+    if (d.heat) {
+      const xs = [], ys = [];
+      d.heat.forEach((v, i) => { xs.push(i * d.dt, d.t[i]); ys.push(yH(v), yH(v)); });
+      s += line(xs, ys, "var(--muted)", 1.2).replace("<polyline ", '<polyline stroke-dasharray="3 3" ');
+    }
+    let run = [];
+    const flush = () => { if (run.length > 1) s += line(run.map((r) => r[0]), run.map((r) => r[1]), "var(--warn)", 2); run = []; };
+    d.temp.forEach((v, i) => { if (v !== null) run.push([d.t[i], yT(v)]); else flush(); });
+    flush();
   }
   if (d.pressure && d.pressure.length) {   // the pressure on the upper chart, its own scale on the right (0 to 12 bar)
     const yP = (v) => topA + hA - (Math.min(v, 12) / 12) * hA;
@@ -387,7 +409,9 @@ function curveHover(ev) {
     (!d.weight ? `volume Out ${d.vout[i].toFixed(1)} ml` : i < d.weight.length ? `weight ${d.weight[i].toFixed(1)} g` : "") +
     (d.pressure && i < d.pressure.length ? `<br>pressure ${d.pressure[i].toFixed(1)} bar` : "") +
     (d.setpoint && i < d.setpoint.length && d.setpoint[i] > 0 ? `<br>setpoint ${d.setpoint[i].toFixed(1)} bar` : "") +
-    (d.pump && i < d.pump.length ? `<br>pump ${d.pump[i]} %` : "");
+    (d.pump && i < d.pump.length ? `<br>pump ${d.pump[i]} %` : "") +
+    (d.temp && i < d.temp.length && d.temp[i] !== null ? `<br>temperature ${d.temp[i].toFixed(1)} °C` : "") +
+    (d.heat && i < d.heat.length ? `<br>heater ${d.heat[i]} %` : "");
   const host = $("flow").getBoundingClientRect();
   const wantLeft = (cx / W) * box.width + 12;
   tip.style.left = Math.min(wantLeft, host.width - tip.offsetWidth - 4) + "px";
@@ -785,7 +809,7 @@ END
 // A made up curve like the ones of the machine: the pre-infusion, the wait (no water in), the extraction, the water that comes after the stop
 // withPressure: a made up pressure too (tenths of bar), as the machine sends it with the transducer
 function demoCurve(n, dur, preMl, waitS, outRate, withPressure) {
-  const inn = [], out = [], pressure = [], dt = 0.5;
+  const inn = [], out = [], pressure = [], temp = [], heat = [], dt = 0.5;
   let vIn = 0, tPre = null;
   for (let i = 1; i <= (dur + 3) / dt; i++) {
     const t = i * dt;
@@ -801,9 +825,13 @@ function demoCurve(n, dur, preMl, waitS, outRate, withPressure) {
     const bar = tPre === null ? 1.5 * (1 - Math.exp(-t / 2)) : t <= tPre + waitS ? 1.5 * Math.exp(-(t - tPre) / 3)
       : t <= dur ? 9 * (1 - Math.exp(-(t - tPre - waitS) / 1.5)) : 9 * Math.exp(-(t - dur) / 0.6);
     pressure.push(Math.max(0, Math.round(bar * 10)));
+    // a made up drop of the temperature and the heater that answers it
+    const drop = t < 6 ? 0 : 5 * (1 - Math.exp(-(t - 6) / 12));
+    temp.push(Math.round((93 - drop) * 2) * 5);
+    heat.push(t < 1 ? 8 : Math.min(100, Math.round(8 + fIn * 11 + drop * 6)));
   }
   return `CURVE #${n} 500 ms ${inn.length} | in ${inn.join(",")} | out ${out.join(",")}` + (withPressure ? ` | pressure ${pressure.join(",")}` : "") +
-    ` | pump ${inn.map((v) => (v > 0 ? 100 : 0)).join(",")}`;
+    ` | pump ${inn.map((v) => (v > 0 ? 100 : 0)).join(",")} | temp ${temp.join(",")} | heat ${heat.join(",")}`;
 }
 const EXAMPLE_FULL = EXAMPLE.replace("END\n", demoCurve(5, 46, 40, 5, 1.6, true) + "\n" + demoCurve(4, 40, 40, 5, 1.4) + "\nEND\n");
 
@@ -837,6 +865,8 @@ function selfTest() {
   const withSetpoint = parseCurves("CURVE #8 500 ms 3 | in 10,20,5 | out 0,1,0 | pressure 15,92,90 | setpoint 0,90,90\nCURVE #9 500 ms 3 | in 10,20,5 | out 0,1,0 | pressure 15,92,90 | weight 1,2,3 | pump 100,50,0 | setpoint 0,90,90\n");
   if (!withSetpoint[8] || withSetpoint[8].setpoint[1] !== 9 || withSetpoint[8].setpoint[0] !== 0 || !withSetpoint[9] || withSetpoint[9].pump[1] !== 50 || withSetpoint[9].setpoint[2] !== 9) fails.push("setpoint curve");
   if (!flowChart(withSetpoint[8], null, false).svg.includes("stroke-dasharray")) fails.push("setpoint chart");
+  const heated = parseCurves("CURVE #9 500 ms 3 | in 10,20,5 | out 0,1,0 | pump 100,50,0 | temp 930,0,915 | heat 0,100,55\n");
+  if (!heated[9] || heated[9].temp[0] !== 93 || heated[9].temp[1] !== null || heated[9].heat[2] !== 55 || !flowChart(heated[9], null, false).svg.includes("heater (%")) fails.push("temperature curve");
   const pumped = parseCurves("CURVE #8 500 ms 2 | in 10,20 | out 15,1 | pump 100,42\n");
   if (!pumped[8] || pumped[8].pump[1] !== 42 || found[2].pump !== null) fails.push("pump curve");
   else {

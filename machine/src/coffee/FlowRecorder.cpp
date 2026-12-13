@@ -26,7 +26,7 @@ uint8_t FlowRecorder::takeDelta(float ml, int32_t &last) {
   return (uint8_t)delta;
 }
 
-void FlowRecorder::appendExtras(bool weighed, bool pressure, bool pump, bool setpoint) {
+void FlowRecorder::appendExtras(bool weighed, bool pressure, bool pump, bool setpoint, bool heat) {
   const uint16_t pressures = curvePressureCount(count_, pressure);
   for (uint16_t i = 0; i < pressures; i++) {
     samples_[2 * count_ + i] = pressures_[i];
@@ -48,10 +48,18 @@ void FlowRecorder::appendExtras(bool weighed, bool pressure, bool pump, bool set
       samples_[start + i] = setpoints_[i];
     }
   }
+  if (heat) {
+    const uint16_t start = curveDataBytes(count_, weighed, pressure, pump, setpoint);
+    for (uint16_t i = 0; i < count_; i++) {
+      samples_[start + i] = temperatures_[i];
+      samples_[start + count_ + i] = heater_[i];
+    }
+  }
 }
 
 void FlowRecorder::update(uint32_t now, float inMl, float outMl, const float *weightG, const float *bar,
-                          uint8_t pumpLevel, const float *setpointBar) {
+                          uint8_t pumpLevel, const float *setpointBar,
+                          const float *celsius, uint8_t heaterPercent) {
   // One sample per interval; if the loop was late, the samples that were due come at once (the water is in the first one)
   while (recording_ && (int32_t)(now - nextAt_) >= 0) {
     if (count_ >= CURVE_SAMPLES) {
@@ -72,6 +80,8 @@ void FlowRecorder::update(uint32_t now, float inMl, float outMl, const float *we
     pressures_[count_] = bar ? (uint8_t)constrain(*bar * 10.0f + 0.5f, 0.0f, 255.0f) : 0;
     pumps_[count_] = pumpLevel;
     setpoints_[count_] = setpointBar ? (uint8_t)constrain(*setpointBar * 10.0f + 0.5f, 0.0f, 255.0f) : 0;
+    temperatures_[count_] = celsius ? curveTemperatureByte(*celsius) : 0;
+    heater_[count_] = heaterPercent;
     count_++;
     nextAt_ += CURVE_SAMPLE_MS;
   }

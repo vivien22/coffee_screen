@@ -32,6 +32,9 @@ class HeaterController {
 
     bool isOn() const { return on_; }
 
+    // The power asked by the last update(), in % of the window (0 after rest() or without a valid temperature): the journal keeps it
+    uint8_t dutyPercent() const { return dutyPercent_; }
+
   private:
     int computeFeedforwardMs(float inflowMlPerSec) const;
     void setRelay(bool on);
@@ -45,6 +48,7 @@ class HeaterController {
     PID pid_;
 
     bool on_;
+    uint8_t dutyPercent_ = 0;
     bool manualMode_;           // far from the setpoint: full power, PID off
     double fullPowerBelow_ = 0.0;
     int feedforwardMs_;         // part of the window given by the feedforward; the PID output is added to it

@@ -480,6 +480,11 @@ where no phase regulates the pressure: only a PRESSURE pump counts, not the pres
 `| setpoint 0,0,90...`; the page draws it as a dashed line on the pressure. It is there to judge the regulation (PRESSURE_KP / KI): a
 curve of 90 s now takes 1086 bytes in the EEPROM (6 curves of that length fit). The curves made before that date have no setpoint.
 
+**The temperature and the heater** (2026-12-14). The curve also holds, every half second, the temperature shown (probe - offset, steps of
+0.5 °C) and the power asked of the heater (%, the time on in the PID window, not the state of the relay): `| temp 930,935... | heat 0,100...`
+(tenths of °C, 0 = no reading). The page draws both under the pump. They are there to judge the temperature regulation: a curve of 90 s with
+everything now takes 1446 bytes (4 curves of that length fit; about 14 of 30 s). The curves made before have neither, and stay readable.
+
 **With the scale**, the curve of a weighed extraction also holds the weight in the cup (since the start), and the page draws it in
 place of the volume Out (which stays near 0 without coffee: nothing goes back through the OPV without pressure). It has the weight
 for the first 60 s; a longer extraction has less of it (it shares the slot with In and Out). The extractions made before 2026-12-05

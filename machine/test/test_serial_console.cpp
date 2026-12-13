@@ -206,6 +206,11 @@ int main() {
     Serial.out.clear();
     SerialConsole::printCurve(7, 2, onlySetpoint, false, true, false, true);
     CHECK(Serial.out == "CURVE #7 500 ms 2 | in 10,20 | out 0,1 | pressure 15,92 | setpoint 90,45\n");
+    // the temperature (tenths of C, 0 = no reading) then the heater (%) last
+    uint8_t heated[2 * 2 + 2 + 2] = {10, 0, 20, 1, curveTemperatureByte(93.0f), 0, 0, 100};
+    Serial.out.clear();
+    SerialConsole::printCurve(7, 2, heated, false, false, false, false, true);
+    CHECK(Serial.out == "CURVE #7 500 ms 2 | in 10,20 | out 0,1 | temp 930,0 | heat 0,100\n");
   }
 
   // ---- the curves in the answer of j: one line each after the entries, the last one first, before END

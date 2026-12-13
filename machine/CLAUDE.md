@@ -93,6 +93,10 @@ CJMCU-111 encoder, MAX31865 + PT100, PID heater, pump and 3-way valve relays, tw
   call `tft.print()` / `setFont` / `setCursor`), the icons are stored compressed, `F()` and `pgm_read_*` (no-ops on the R4, the tests
   rely on them), the journal of 50 entries of 16 bytes (since 2026-11-24, to make room for the flow curves).
 
+- Temperature and heater curves (asked by the user 2026-12-14, to judge the regulation before any change of it): flag
+  `CURVE_FLAG_HEAT`, two bytes a sample after the setpoint (`curveTemperatureByte()`, `HeaterController::dutyPercent()`), printed as
+  `| temp ... | heat ...`. Older curves stay readable: no `journal_clear`.
+
 ## Steaming mode (two position switch on A6)
 - Asked by the user 2026-11-19. Since 2026-12-04 (asked by the user) it is selected by a two position switch between A6 and GND
   (`drivers/SteamSwitch`, internal pull-up, closed = steam) and NOT by the long push of the encoder any more (which does nothing).

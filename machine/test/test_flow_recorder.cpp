@@ -82,11 +82,24 @@ static void setpoint() {
   CHECK(r.samples()[6] == 90 && r.samples()[7] == 45 && r.samples()[8] == 0);
 }
 
+// The temperature (half degrees from 20 C, 0 = none) and the power of the heater, after everything else
+static void heat() {
+  FlowRecorder r;
+  r.begin(0);
+  float c = 93.5f;
+  r.update(CURVE_SAMPLE_MS, 1.0f, 0.0f, nullptr, nullptr, 0, nullptr, &c, 55);
+  r.update(2 * CURVE_SAMPLE_MS, 2.0f, 0.0f, nullptr, nullptr, 0, nullptr, nullptr, 0);
+  r.stop();
+  r.appendExtras(false, false, true, true, true);
+  CHECK(r.samples()[8] == 147 && r.samples()[9] == 0 && r.samples()[10] == 55 && r.samples()[11] == 0);
+}
+
 int main() {
   weight();
   pressure();
   pump();
   setpoint();
+  heat();
   FlowRecorder r;
   CHECK(!r.recording() && r.count() == 0);
 

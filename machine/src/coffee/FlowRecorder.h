@@ -26,11 +26,13 @@ class FlowRecorder {
     // pumpLevel: the level of the pump now (%, 0 = stopped)
     // setpointBar: the setpoint of the pressure now, nullptr when no phase regulates it (0 is recorded)
     void update(uint32_t now, float inMl, float outMl, const float *weightG = nullptr, const float *bar = nullptr,
-                uint8_t pumpLevel = 0, const float *setpointBar = nullptr);
+                uint8_t pumpLevel = 0, const float *setpointBar = nullptr,
+                const float *celsius = nullptr, uint8_t heaterPercent = 0);
+    // celsius: the temperature shown now, nullptr without a valid one (0 is recorded); heaterPercent: the power asked of the heater
 
     // Once stopped: the pressure samples (pressure), the weight samples (weighed), then the pump samples (pump) are put after the
     // In / Out ones, as the journal stores them (settings/Journal.h)
-    void appendExtras(bool weighed, bool pressure, bool pump = false, bool setpoint = false);
+    void appendExtras(bool weighed, bool pressure, bool pump = false, bool setpoint = false, bool heat = false);
 
     // No more samples (the curve is kept until the next begin())
     void stop() { recording_ = false; }
@@ -54,4 +56,6 @@ class FlowRecorder {
     uint8_t pressures_[CURVE_SAMPLES] = {};        // the pressure at the end of each sample (tenths of bar)
     uint8_t pumps_[CURVE_SAMPLES] = {};            // the level of the pump at the end of each sample (%)
     uint8_t setpoints_[CURVE_SAMPLES] = {};        // the setpoint of the pressure at the end of each sample (tenths of bar)
+    uint8_t temperatures_[CURVE_SAMPLES] = {};    // the temperature at the end of each sample (curveTemperatureByte(), 0 = none)
+    uint8_t heater_[CURVE_SAMPLES] = {};          // the power asked of the heater at the end of each sample (%)
 };

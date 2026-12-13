@@ -43,10 +43,11 @@ static const char NEWLINE[] = "\r\n";
 // The sections of a CURVE line, in their order
 enum CurveSection : uint8_t {
   CURVE_HEADER, CURVE_IN, CURVE_OUT_LABEL, CURVE_OUT, CURVE_PRESSURE_LABEL, CURVE_PRESSURE, CURVE_WEIGHT_LABEL, CURVE_WEIGHT,
-  CURVE_PUMP_LABEL, CURVE_PUMP, CURVE_SETPOINT_LABEL, CURVE_SETPOINT, CURVE_NEWLINE, CURVE_OVER
+  CURVE_PUMP_LABEL, CURVE_PUMP, CURVE_SETPOINT_LABEL, CURVE_SETPOINT,
+  CURVE_TEMP_LABEL, CURVE_TEMP, CURVE_HEAT_LABEL, CURVE_HEAT, CURVE_NEWLINE, CURVE_OVER
 };
 
-void CurveText::begin(uint8_t sequence, uint16_t count, const uint8_t *samples, bool weighed, bool pressure, bool pump, bool setpoint) {
+void CurveText::begin(uint8_t sequence, uint16_t count, const uint8_t *samples, bool weighed, bool pressure, bool pump, bool setpoint, bool heat) {
   sequence_ = sequence;
   count_ = count;
   samples_ = samples;
@@ -54,13 +55,15 @@ void CurveText::begin(uint8_t sequence, uint16_t count, const uint8_t *samples, 
   pressure_ = pressure;
   pump_ = pump;
   setpoint_ = setpoint;
+  heat_ = heat;
   section_ = CURVE_HEADER;
   index_ = 0;
 }
 
-// "CURVE #12 500 ms 5 | in 0,32,... | out 0,4,... [| pressure ...] [| weight ...] [| pump ...] [| setpoint ...]" and the newline. The numbers: In and
+// "CURVE #12 500 ms 5 | in 0,32,... | out 0,4,... [| pressure ...] [| weight ...] [| pump ...] [| setpoint ...] [| temp ... | heat ...]" and the newline. The numbers: In and
 // Out in tenths of ml, the pressure at the end of each sample in tenths of bar, the change of the weight during each sample in tenths
-// of g, the level of the pump at the end of each sample in %, the setpoint of the pressure at the end of each sample in tenths of bar.
+// of g, the level of the pump at the end of each sample in %, the setpoint of the pressure at the end of each sample in tenths of bar, the
+// temperature at the end of each sample in TENTHS of C (0 = no reading), the power asked of the heater in %.
 bool CurveText::next(char *piece, size_t size) {
   const uint16_t pressures = curvePressureCount(count_, pressure_);
   const uint16_t weights = weighed_ ? curveWeightCount(count_) : 0;
@@ -135,7 +138,7 @@ bool CurveText::next(char *piece, size_t size) {
         section_ = CURVE_SETPOINT_LABEL;
         break;
       case CURVE_SETPOINT_LABEL:
-        section_ = setpoint_ ? CURVE_SETPOINT : CURVE_NEWLINE;
+        section_ = setpoint_ ? CURVE_SETPOINT : CURVE_TEMP_LABEL;
         index_ = 0;
         if (setpoint_) {
           snprintf(piece, size, " | setpoint ");
@@ -148,8 +151,35 @@ bool CurveText::next(char *piece, size_t size) {
           index_++;
           return true;
         }
-        section_ = CURVE_NEWLINE;
+        section_ = CURVE_TEMP_LABEL;
         break;
+      case CURVE_TEMP_LABEL:
+        section_ = heat_ ? CURVE_TEMP : CURVE_NEWLINE;
+        index_ = 0;
+        if (heat_) {
+          snprintf(piece, size, " | temp ");
+          return true;
+        }
+        break;
+      case CURVE_TEMP:
+      case CURVE_HEAT:
+        if (index_ < count_) {
+          const uint16_t start = curveDataBytes(count_, weighed_, pressure_, pump_, setpoint_);
+          unsigned value = samples_[start + (section_ == CURVE_HEAT ? count_ : 0) + index_];
+          if (section_ == CURVE_TEMP && value != 0) {
+            value = CURVE_TEMPERATURE_ZERO_C * 10 + value * 5;   // half degrees from 20 C, printed in tenths
+          }
+          snprintf(piece, size, "%s%u", index_ > 0 ? "," : "", value);
+          index_++;
+          return true;
+        }
+        section_ = section_ == CURVE_TEMP ? CURVE_HEAT_LABEL : CURVE_NEWLINE;
+        break;
+      case CURVE_HEAT_LABEL:
+        snprintf(piece, size, " | heat ");
+        section_ = CURVE_HEAT;
+        index_ = 0;
+        return true;
       case CURVE_NEWLINE:
         snprintf(piece, size, "%s", NEWLINE);
         section_ = CURVE_OVER;
@@ -160,9 +190,10 @@ bool CurveText::next(char *piece, size_t size) {
   }
 }
 
-void SerialConsole::printCurve(uint8_t sequence, uint16_t count, const uint8_t *samples, bool weighed, bool pressure, bool pump, bool setpoint) {
+void SerialConsole::printCurve(uint8_t sequence, uint16_t count, const uint8_t *samples, bool weighed, bool pressure, bool pump, bool setpoint,
+                               bool heat) {
   CurveText curve;
-  curve.begin(sequence, count, samples, weighed, pressure, pump, setpoint);
+  curve.begin(sequence, count, samples, weighed, pressure, pump, setpoint, heat);
   Pieces out;
   char piece[40];   // the longest piece, the header "CURVE #255 500 ms 180 | in ", is 27 characters
   while (curve.next(piece, sizeof(piece))) {
@@ -221,10 +252,10 @@ bool SerialConsole::nextJournalPiece(char *piece, size_t size) {
           // one pass kept the loop 225 ms. Such an entry gives an empty piece, the next pass goes on (fillJournalOut() counts the time).
           JournalEntry entry;
           uint16_t count = 0;
-          bool weighed = false, pressure = false, pump = false, setpoint = false;
+          bool weighed = false, pressure = false, pump = false, setpoint = false, heat = false;
           platformTrace(TRACE_JOURNAL_READ);
-          if (journal_->read(journalAge_, entry) && journal_->readCurve(entry.sequence, curveSamples, count, &weighed, &pressure, &pump, &setpoint)) {
-            curve_.begin(entry.sequence, count, curveSamples, weighed, pressure, pump, setpoint);
+          if (journal_->read(journalAge_, entry) && journal_->readCurve(entry.sequence, curveSamples, count, &weighed, &pressure, &pump, &setpoint, &heat)) {
+            curve_.begin(entry.sequence, count, curveSamples, weighed, pressure, pump, setpoint, heat);
             curveActive_ = true;
           }
           journalAge_++;

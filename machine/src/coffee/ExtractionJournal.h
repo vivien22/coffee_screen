@@ -32,9 +32,10 @@ class ExtractionJournal {
     // bar: the pressure now, nullptr without the transducer
     // pumpLevel: the level of the pump now (%)
     // setpointBar: the setpoint of the pressure now, nullptr when no phase regulates it
+    // celsius: the temperature shown, nullptr without a valid one; heaterPercent: the power asked of the heater
     void record(uint32_t now, float inMl, float outMl, const float *weightG, const float *bar, uint8_t pumpLevel,
-                const float *setpointBar) {
-      recorder_.update(now, inMl, outMl, weightG, bar, pumpLevel, setpointBar);
+                const float *setpointBar, const float *celsius, uint8_t heaterPercent) {
+      recorder_.update(now, inMl, outMl, weightG, bar, pumpLevel, setpointBar, celsius, heaterPercent);
     }
 
     // The extraction paused this long (no water): the curve goes on after it, without it
