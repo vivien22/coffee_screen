@@ -120,10 +120,13 @@ class CoffeeMachine {
     bool settingsPending_ = false;    // settings changed (pendingSettings_) and not written yet
     Settings pendingSettings_;        // as they were at the last change: what is being edited afterwards is not saved with them
     uint32_t settingsChangedAt_ = 0;
-    void flushStopDelay();   // writes the learned flow delay of the last extraction now, if it is still waiting
+    void flushStopDelay();   // writes the learned flow delay of the last extraction now, if it is still waiting (and the loss from 1 bar)
+    void keepBarLoss(float before);   // a calibration changed barLoss_: bounded, given to the extraction, to be written
     bool stopDelayPending_ = false;   // the learned stop delay is to be written (the one of extractionProfile_)
     uint8_t extractionProfile_ = 0;   // the profile of the last extraction (its stop delay is learned and saved)
     bool scaleStopDelayPending_ = false;   // the same for the one learned on the scale
+    float barLoss_ = DEFAULT_BAR_LOSS_ML;  // the loss counted from 1 bar of extractionProfile_ (coffee/FlowVolume.h)
+    bool barLossPending_ = false;          // corrected, and not written yet
     bool arcOnDrops_ = false;   // the arc of a weighed extraction stays after its stop, while the drops are measured
     uint32_t slowPassUs_ = 0;         // the longest pass with the pump running in the extraction going on (for the journal, Journal.h)
     bool oddPass_ = false;            // the passes alternate while a journal is sent: the journal in the even ones, the screen in the odd ones

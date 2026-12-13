@@ -345,13 +345,13 @@ void ScreenController::breatheRing(uint32_t now) {
 // The arc follows the water that went through the machine (In - Out) against what the target needs: the target volume plus the loss
 // (the cup holds In - Out - loss), plus the wait of the pre-infusion at ARC_WAIT_ML_PER_S. It moves from the first millilitre, even while the
 // cup is still at 0, and it does not stop during the wait. AUTO only: in MANUAL there is no target.
-void ScreenController::showWaterSent(float netMl, float waitSeconds, float waitTotalSeconds) {
+void ScreenController::showWaterSent(float netMl, float waitSeconds, float waitTotalSeconds, float lossMl) {
   // The wait of the pre-infusion counts as water at ARC_WAIT_ML_PER_S: the arc does not stop while the pump is off
   if (waitTotalSeconds < 0.0f) {
     waitTotalSeconds = settings().usedPreinfusion() > 0 ? settings().usedWait() : 0.0f;
   }
   const float waitMl = waitTotalSeconds * ARC_WAIT_ML_PER_S;
-  const float needed = settings().volume + settings().loss + waitMl;
+  const float needed = settings().volume + (lossMl < 0.0f ? settings().loss : lossMl) + waitMl;
   if (editor_.manualLike() || needed < 1.0f) {
     return;
   }
@@ -421,8 +421,8 @@ void ScreenController::applySettings(const Settings &settings) {
 }
 
 // The cup weight entered in CAL is validated (see ParameterEditor::applyCalibration()). Returns the loss.
-float ScreenController::applyCalibration(float netMl) {
-  if (editor_.applyCalibration(netMl)) {
+float ScreenController::applyCalibration(float netMl, float *loss) {
+  if (editor_.applyCalibration(netMl, loss)) {
     activate(PARAMETER_VOLUME);   // the calibration is done: back to the volume, not on to the next parameter
   }
   return settings().loss;

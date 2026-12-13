@@ -286,6 +286,17 @@
 #endif
 #define LOSS_MAX_ML                  200.0f
 
+// Without the scale, once the pressure shows that the group and the puck are full, the water is counted from that point (2026-12-13).
+// What enters before changes from one extraction to the next (In - Out - weight from 37 to 55 ml on journal #180, #189..#192); counted
+// from 1 bar it is 3 to 7 ml above the weight on the same five. So the loss above is only used while (or if) the pressure never got
+// there; from there on it is a small one of its own, per profile, corrected by the scale and by CAL like the other.
+#define PUCK_FULL_BAR                1.0f      // the pressure that says the puck is full...
+#define PUCK_FULL_HOLD_MS            500UL     // ...held this long (a spike of the pump that starts is not it)
+#define PUCK_FULL_MIN_ML             20.0f     // ...and not before this much water (In - Out): no puck is full earlier
+#define PUCK_SHOW_MIN_ML             65.0f     // until the puck is full or this much water, the cup stays at 0 (no number that falls back)
+#define DEFAULT_BAR_LOSS_ML          4.4f      // the loss counted from there, until it has been corrected (mean of the five above)
+#define BAR_LOSS_MAX_ML              25.0f
+
 // ---------- Flow limit of the main extraction (see coffee/FlowLimit.h) ----------
 #define DEFAULT_FLOW_LIMIT_TENTHS         0      // default: 0 = no limit (0.0 ml/s on the screen), also when the EEPROM is blank
 #define FLOW_LIMIT_MIN_TENTHS             5      // 0.5 ml/s, the lowest limit: the no-flow safety needs 2 ml in 5 s

@@ -96,22 +96,24 @@ void ParameterEditor::offerCalibration(uint16_t estimateMl) {
   calibrationValue_ = calibrationStart_ = estimateMl;
 }
 
-bool ParameterEditor::applyCalibration(float netMl) {
+bool ParameterEditor::applyCalibration(float netMl, float *loss) {
+  float &corrected = loss ? *loss : settings_.loss;
   const bool changed = calibrationChanged();
   if (changed) {
-    const float loss = settings_.loss + CALIBRATION_GAIN * (netMl - calibrationValue_ - settings_.loss);
-    settings_.loss = constrain(loss, 0.0f, LOSS_MAX_ML);
+    const float next = corrected + CALIBRATION_GAIN * (netMl - calibrationValue_ - corrected);
+    corrected = constrain(next, 0.0f, LOSS_MAX_ML);
   }
   calibrationAvailable_ = false;
   return changed;
 }
 
-bool ParameterEditor::calibrateByWeight(float netMl, float weightG) {
+bool ParameterEditor::calibrateByWeight(float netMl, float weightG, float *loss) {
+  float &corrected = loss ? *loss : settings_.loss;
   const float measured = netMl - weightG;
-  if (fabsf(measured - settings_.loss) < SCALE_CALIBRATION_MIN_ML) {
+  if (fabsf(measured - corrected) < SCALE_CALIBRATION_MIN_ML) {
     return false;   // close enough: no write of the EEPROM
   }
-  const float loss = settings_.loss + SCALE_CALIBRATION_GAIN * (measured - settings_.loss);
-  settings_.loss = constrain(loss, 0.0f, LOSS_MAX_ML);
+  const float next = corrected + SCALE_CALIBRATION_GAIN * (measured - corrected);
+  corrected = constrain(next, 0.0f, LOSS_MAX_ML);
   return true;
 }

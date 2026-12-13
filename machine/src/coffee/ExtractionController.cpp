@@ -461,6 +461,12 @@ void ExtractionController::update(uint32_t now, uint16_t targetVolumeMl) {
     DEBUG_PRINTLN(F("Scale lost: the flow sensors go on"));
   }
 
+  // The pressure says when the puck is full: only an AUTO extraction counts from there (not MANUAL, the flush, the warm up)
+  if (!manual_ && !isWarming() && !paused_ &&
+      (state_ == EXTRACTION_PREINFUSION || state_ == EXTRACTION_PREINFUSION_WAIT || state_ == EXTRACTION_RUNNING)) {
+    flowVolume_.watchPressure(now, pressureBar_, pressureValid_);
+  }
+
   settle(now);
 
   if (!isActive()) {

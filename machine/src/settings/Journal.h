@@ -15,6 +15,7 @@
     8110 .. 8126          the log of the restarts (settings/BootLog.h)
     8130 .. 8133          the stop delay learned on the scale (settings/Settings.h)
     8140 .. 8171          the stop delays learned for the profiles 1..8 (settings/Settings.h)
+    8172 .. 8179          the loss counted from 1 bar of each profile (settings/Settings.h)
     8180 .. 8183          the zero of the pressure transducer (settings/Settings.h, "c zero")
     the rest              free
   The curves (2026-12-06, asked by the user: everything of every curve kept, as many curves as fit; the slots of fixed size and the

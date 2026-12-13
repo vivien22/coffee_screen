@@ -21,6 +21,15 @@ class FlowVolume : public Volume {
     void update(uint32_t now, bool pressurePhase) override;
     void end() override;
 
+    // The pressure on every pass of an AUTO extraction: once it says the puck is full (PUCK_FULL_* in Config.h), the cup is the water
+    // counted since then, less a small loss (barLoss), instead of the water since the start less the loss
+    void watchPressure(uint32_t now, float bar, bool valid);
+    bool countedFromPressure() const { return puckFull_; }
+    float pressureOffsetMl() const { return puckFull_ ? puckFullMl_ : 0.0f; }   // the water that was there then
+    void setBarLossMl(float ml) { barLossMl_ = ml; }
+    // All that is not in the cup, for the journal and the arc
+    float effectiveLossMl() const { return puckFull_ ? puckFullMl_ + barLossMl_ : lossMl_; }
+
     float waterMl() override { return flow_.getNetVolume() - estimatedOutMl(); }
     float waterLiveMl() override { return flow_.getNetVolumeLive() - estimatedOutMl(); }
     float waterRateMlPerSec() override { return (flow_.getInflowRate() - outRateMlPerMin()) / 60.0f; }
@@ -62,4 +71,10 @@ class FlowVolume : public Volume {
     FlowSensor &flow_;
     float lossMl_ = DEFAULT_LOSS_ML;   // water that does not end in the cup (setting)
     StopDelay stopDelay_;
+    float barLossMl_ = DEFAULT_BAR_LOSS_ML;
+    bool puckFull_ = false;
+    bool pressureRising_ = false;   // 1 bar reached, not yet held PUCK_FULL_HOLD_MS
+    bool pressureSeen_ = false;     // a pressure that can be trusted was given in this extraction
+    float puckFullMl_ = 0.0f;       // the water when it reached 1 bar
+    uint32_t pressureRoseAt_ = 0;
 };

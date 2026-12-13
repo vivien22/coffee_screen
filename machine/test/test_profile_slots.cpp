@@ -3,6 +3,7 @@
 // Written without any assumption on that order: it holds for every Profiles.h.
 
 #include <cstdio>
+#include <cmath>
 #include <string.h>
 #include "EEPROM.h"
 #include "src/Config.h"
@@ -58,6 +59,15 @@ int main() {
   CHECK(store.loadProfileStopDelay(indexOf("constant_flow")) == 0.75f);
   CHECK(store.loadProfileStopDelay(indexOf("gagne")) == 0.5f);
   CHECK(store.loadProfileStopDelay(indexOf("current_auto")) == 0.25f);
+
+  // The loss counted from 1 bar: blank = the default, then one value per profile
+  CHECK(store.loadBarLoss(indexOf("gagne")) == DEFAULT_BAR_LOSS_ML);
+  store.saveBarLoss(indexOf("gagne"), 5.2f);
+  store.saveBarLoss(indexOf("current_auto"), 99.0f);   // bounded
+  CHECK(std::fabs(store.loadBarLoss(indexOf("gagne")) - 5.2f) < 0.01f);
+  CHECK(store.loadBarLoss(indexOf("current_auto")) == BAR_LOSS_MAX_ML);
+  CHECK(store.loadBarLoss(indexOf("constant_flow")) == DEFAULT_BAR_LOSS_ML);
+  CHECK(store.loadProfileStopDelay(indexOf("gagne")) == 0.5f);
 
   if (fails == 0) {
     printf("test_profile_slots: ALL OK\n");

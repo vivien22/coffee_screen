@@ -80,10 +80,10 @@ class ParameterEditor {
     // selects the volume again); otherwise nothing is corrected. CAL leaves the cycle either way.
     void offerCalibration(uint16_t estimateMl);
     void withdrawCalibration() { calibrationAvailable_ = false; }
-    bool applyCalibration(float netMl);
+    bool applyCalibration(float netMl, float *loss = nullptr);   // loss: the one corrected, the setting if nullptr
     // The cup was weighed by the scale (weightG): the loss moves toward the measured one (netMl - weightG) by SCALE_CALIBRATION_GAIN,
     // only if they differ by SCALE_CALIBRATION_MIN_ML at least. True when the loss changed. CAL is not offered for this extraction.
-    bool calibrateByWeight(float netMl, float weightG);
+    bool calibrateByWeight(float netMl, float weightG, float *loss = nullptr);
     bool calibrationAvailable() const { return calibrationAvailable_; }
     bool calibrationChanged() const { return calibrationValue_ != calibrationStart_; }   // a weight was entered in CAL
     int16_t calibrationValue() const { return calibrationValue_; }

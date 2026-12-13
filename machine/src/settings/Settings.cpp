@@ -304,6 +304,16 @@ void SettingsStore::saveProfileStopDelay(uint8_t profile, float seconds) const {
   }
 }
 
+float SettingsStore::loadBarLoss(uint8_t profile) const {
+  const uint8_t tenths = EEPROM.read(BAR_LOSS_ADDRESS + profileAt(profile).slot);
+  return tenths <= (uint8_t)(BAR_LOSS_MAX_ML * 10.0f) ? tenths / 10.0f : DEFAULT_BAR_LOSS_ML;
+}
+
+void SettingsStore::saveBarLoss(uint8_t profile, float ml) const {
+  const uint8_t tenths = (uint8_t)(constrain(ml, 0.0f, BAR_LOSS_MAX_ML) * 10.0f + 0.5f);
+  flashWrite(BAR_LOSS_ADDRESS + profileAt(profile).slot, &tenths, sizeof(tenths));
+}
+
 float SettingsStore::loadPressureZero() const {
   float ratio;
   EEPROM.get(PRESSURE_ZERO_ADDRESS, ratio);

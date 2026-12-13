@@ -92,9 +92,9 @@ class ScreenController {
     // corrected and CAL stays selected (the caller goes on to the next parameter). Returns the loss. CAL leaves the cycle.
     void offerCalibration(uint16_t estimateMl) { editor_.offerCalibration(estimateMl); }
     void withdrawCalibration() { editor_.withdrawCalibration(); }
-    float applyCalibration(float netMl);
+    float applyCalibration(float netMl, float *loss = nullptr);
     // The cup weighed by the scale corrects the loss (ParameterEditor::calibrateByWeight()); true when it changed (the caller saves it)
-    bool calibrateByWeight(float netMl, float weightG) { return editor_.calibrateByWeight(netMl, weightG); }
+    bool calibrateByWeight(float netMl, float weightG, float *loss = nullptr) { return editor_.calibrateByWeight(netMl, weightG, loss); }
     bool calibrationAvailable() const { return editor_.calibrationAvailable(); }
     bool calibrationChanged() const { return editor_.calibrationChanged(); }   // a weight was entered in CAL
     uint8_t calibrationWeight() const { return (uint8_t)editor_.calibrationValue(); }
@@ -145,7 +145,7 @@ class ScreenController {
     // with showReady() or the next extraction.
     // waitSeconds: the seconds of the wait of the pre-infusion that went by (see ARC_WAIT_ML_PER_S): the arc goes on while no water flows.
     // waitTotalSeconds: the whole wait of the profile that runs; negative: the one of the settings.
-    void showWaterSent(float netMl, float waitSeconds = 0.0f, float waitTotalSeconds = -1.0f);
+    void showWaterSent(float netMl, float waitSeconds = 0.0f, float waitTotalSeconds = -1.0f, float lossMl = -1.0f);   // lossMl < 0: the setting
 
     // The arc of a flush or of a warm up: done goes from 0 to 1, call it on every pass. startFlushArc() empties the ring for a flush.
     void showArcProgress(float done);

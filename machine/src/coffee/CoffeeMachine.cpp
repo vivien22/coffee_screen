@@ -412,6 +412,9 @@ void CoffeeMachine::writeFlash(uint32_t now) {
   } else if (stopDelayPending_) {
     stopDelayPending_ = false;
     store_.saveProfileStopDelay(extractionProfile_, extraction_.flowStopDelaySeconds());   // each profile has its own
+  } else if (barLossPending_) {
+    barLossPending_ = false;
+    store_.saveBarLoss(extractionProfile_, barLoss_);
   } else if (scaleStopDelayPending_) {
     scaleStopDelayPending_ = false;
     store_.saveScaleStopDelay(extraction_.scaleStopDelaySeconds());
@@ -438,7 +441,22 @@ void CoffeeMachine::validateCalibration() {
   if (screen_.calibrationChanged()) {
     journal_.setLastCal(screen_.calibrationWeight());
   }
+  // Counted from 1 bar: the weight corrects the loss of that count, and the loss since the start stays as it is
+  if (extraction_.countedFromPressure()) {
+    const float before = barLoss_;
+    screen_.applyCalibration(extraction_.netVolumeMl() - extraction_.pressureOffsetMl(), &barLoss_);
+    keepBarLoss(before);
+    return;
+  }
   extraction_.setLossMl(screen_.applyCalibration(extraction_.netVolumeMl()));
+}
+
+void CoffeeMachine::keepBarLoss(float before) {
+  barLoss_ = constrain(barLoss_, 0.0f, BAR_LOSS_MAX_ML);
+  if (barLoss_ != before) {
+    extraction_.setBarLossMl(barLoss_);
+    barLossPending_ = true;
+  }
 }
 
 // The scale weighed the cup (the volume of the extraction is its weight): the weight goes into the line of the journal (the CAL
@@ -447,7 +465,11 @@ void CoffeeMachine::validateCalibration() {
 void CoffeeMachine::calibrateByWeight() {
   const uint16_t weight = extraction_.volumeMl();
   journal_.setPendingCal((uint8_t)min(weight, (uint16_t)255));
-  if (screen_.calibrateByWeight(extraction_.netVolumeMl(), (float)weight)) {
+  if (extraction_.countedFromPressure()) {
+    const float before = barLoss_;
+    screen_.calibrateByWeight(extraction_.netVolumeMl() - extraction_.pressureOffsetMl(), (float)weight, &barLoss_);
+    keepBarLoss(before);
+  } else if (screen_.calibrateByWeight(extraction_.netVolumeMl(), (float)weight)) {
     extraction_.setLossMl(screen_.settings().loss);
     saveSettings();   // the loss (written by writeFlash() a moment later)
   }
@@ -525,7 +547,7 @@ void CoffeeMachine::showExtraction(uint32_t now) {
     if (shotPhase && extraction_.weighed()) {
       showWeighedArc(now);
     } else if (shotPhase) {
-      screen_.showWaterSent(extraction_.netVolumeMl(), extraction_.waitElapsedSeconds(now), extraction_.waitTotalSeconds());   // the arc around the screen
+      screen_.showWaterSent(extraction_.netVolumeMl(), extraction_.waitElapsedSeconds(now), extraction_.waitTotalSeconds(), extraction_.loss());   // the arc around the screen
     } else if (state == EXTRACTION_FLUSHING || state == EXTRACTION_WARMING) {
       screen_.showArcProgress(extraction_.onDemandProgress(now));
     } else if (extraction_.timedProgress(now) >= 0.0f) {
@@ -1006,6 +1028,10 @@ void CoffeeMachine::flushStopDelay() {
     stopDelayPending_ = false;
     store_.saveProfileStopDelay(extractionProfile_, extraction_.flowStopDelaySeconds());
   }
+  if (barLossPending_) {
+    barLossPending_ = false;
+    store_.saveBarLoss(extractionProfile_, barLoss_);
+  }
 }
 
 // Starts the AUTO extraction with the settings as they are, after saving them: what was just set is validated by
@@ -1025,12 +1051,12 @@ void CoffeeMachine::startExtraction(uint32_t pressTime) {
   extraction_.setScaleLearningGain(settings.scaleStopGain / 10.0f);
   // The profile chosen at rest: the AUTO one (and "Constant Flow") with the pre-infusion, wait and flow limit of the menu, any other as its
   // JSON says (with the target volume of the menu). Each has its own learned stop delay.
-  if (stopDelayPending_) {
-    // the delay of the last extraction, not written yet (the pump does not run yet): it would be lost with the delay of another profile
-    stopDelayPending_ = false;
-    store_.saveProfileStopDelay(extractionProfile_, extraction_.flowStopDelaySeconds());
-  }
+  // the delay (and the loss from 1 bar) of the last extraction, not written yet (the pump does not run yet): they would be lost with
+  // those of another profile
+  flushStopDelay();
   extractionProfile_ = (uint8_t)settings.profile;
+  barLoss_ = store_.loadBarLoss(extractionProfile_);
+  extraction_.setBarLossMl(barLoss_);
   extraction_.setStopDelaySeconds(store_.loadProfileStopDelay(extractionProfile_));
   const ProfileStyle style = profileStyle(extractionProfile_);
   if (style == PROFILE_STYLE_MANUAL) {

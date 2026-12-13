@@ -394,6 +394,13 @@ extractions that ended otherwise (button, no water, maximum time); the cards of 
 remembers the choice. It is checked until unchecked, and the chart of the water shows the
 most recent extraction on the left (2026-12-08).
 
+**Water from 1 bar.** For each extraction recorded with the pressure, the page shows In − Out counted only from the moment the pressure
+passes 1 bar, and, when the scale weighed the cup, how much that is above the weight. The machine uses the same count without the scale
+(2026-12-13): once the pressure has held 1 bar for 0.5 s (after 20 ml at least), the cup is the water counted from there less a small loss,
+one per profile (4.4 ml at first, then corrected by the scale or by CAL). Without the pressure sensor, or while the pressure stays under
+1 bar, the cup is In − Out − loss as before, with the loss of the settings. The journal keeps in `loss` all the water that is not in the
+cup.
+
 #### The journal on a phone
 
 `app/` (at the root of the repository) is a small app, "Ascaso connect", that shows the same page on an Android phone (10 or later) plugged into the board by a

@@ -168,7 +168,11 @@ class ExtractionController {
     EndReason endReason() const { return (EndReason)endReason_; }
     uint8_t endPhase() const { return endPhase_; }
     bool isManual() const { return manual_; }
-    float loss() const { return volume_->lossMl(); }
+    float loss() const { return flowVolume_.effectiveLossMl(); }
+    // The loss counted from 1 bar (see FlowVolume::watchPressure()), given by the machine before the start
+    void setBarLossMl(float ml) { flowVolume_.setBarLossMl(ml); }
+    bool countedFromPressure() const { return flowVolume_.countedFromPressure(); }
+    float pressureOffsetMl() const { return flowVolume_.pressureOffsetMl(); }
     // The water counted by the sensors, final like volumeMl() (not those of a flush)
     float volumeInMl() const { return finalInMl_; }
     float volumeOutMl() const { return finalOutMl_; }
