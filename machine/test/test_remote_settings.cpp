@@ -36,14 +36,25 @@ int main() {
   // the stop delays learned by the machine: in the list after the settings (two decimals), and changeable like them
   CHECK(Serial.out.find("flowstop") == std::string::npos);   // none given: left out
   {
-    const LearnedDelay delays[] = {{"flowstop", 0.4f}, {"scalestop", 1.246f}};
+    const LearnedDelay delays[] = {{"flowstop", 0.4f}, {"scalestop", 1.246f}, {"barloss", 4.4f}};
     Serial.out.clear();
-    printRemoteSettings(s, delays, 2);
+    printRemoteSettings(s, delays, 3);
     CHECK(has("SET flowstop 0.40 0.00 1.50 0.40 0.00") && has("SET scalestop 1.25 0.00 4.00 1.00 0.00"));
+    CHECK(has("SET barloss 4.40 0.00 25.00 4.40 0.00"));
+    Settings manual = s;   // no count from 1 bar in MANUAL: not listed
+    for (uint8_t i = 0; i < profileCount(); i++) {
+      if (profileStyle(i) == PROFILE_STYLE_MANUAL) manual.switchProfile(i);
+    }
+    CHECK(profileStyle((uint8_t)manual.profile) == PROFILE_STYLE_MANUAL);
+    Serial.out.clear();
+    printRemoteSettings(manual, delays, 3);
+    CHECK(Serial.out.find("barloss") == std::string::npos && Serial.out.find("SET scalestop") != std::string::npos);
+    Serial.out.clear();
+    printRemoteSettings(s, delays, 3);
     CHECK(Serial.out.find("SET flowstop") < Serial.out.find("MACHINE") && Serial.out.find("SET scalestop") > Serial.out.find("SET scalegain"));
   CHECK(Serial.out.find("SET scalestop") < Serial.out.find("END\n"));
   }
-  CHECK(isDelaySetting("flowstop") && isDelaySetting("scalestop") && !isDelaySetting("temp"));
+  CHECK(isDelaySetting("flowstop") && isDelaySetting("scalestop") && isDelaySetting("barloss") && !isDelaySetting("temp"));
   {
     float d = -1.0f;
     CHECK(setDelaySetting("flowstop", "0.45", d) == REMOTE_OK && d > 0.449f && d < 0.451f);

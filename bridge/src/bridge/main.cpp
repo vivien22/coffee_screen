@@ -897,7 +897,7 @@ static void handleStatus() {
             "<tr><td><code>s @3</code><td>list of the settings of profile 3 (0 to 7)"
             "<tr><td><code>s temp 94</code><td>change a setting (<code>s @N name value</code> for a profile), refused during an extraction"
             "<tr><td><td>names: boiler, offset, standby, screenoff, steamtemp, steamtimeout, temp, volume, time, preml, prewait, prepump,"
-            " pretimeout, flowlimit, loss, flush, warm, flowgain, scalegain, flowstop, scalestop"
+            " pretimeout, flowlimit, loss, flush, warm, flowgain, scalegain, flowstop, scalestop, barloss"
             "<tr><td><code>c zero</code><td>pressure zero (empty circuit, no pressure)"
             "<tr><td><code>c opv</code><td>find the OPV pressure (stops at 10.5 bar) - <b>runs the pump</b>"
             "<tr><td><code>c sweep</code><td>level where the pump starts - <b>runs the pump</b>"

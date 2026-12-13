@@ -538,6 +538,7 @@ const SETTING_TEXT = {
   scalegain: ["Learning speed of the stop with the scale", "", "Share of each error corrected at the next extraction; 0 = no more learning"],
   flowstop: ["Stop delay, flow meters", "s", "Of this profile. Learned by the machine after each extraction. The pump stops this long (at the flow of that moment) before the target"],
   boiler: ["Boiler", "", "1 = heats, 0 = never heats"],
+  barloss: ["Loss with puck pressure detection", "ml", "Of this profile. Without the scale, the water counted from the moment the pressure shows the puck is full (1 bar), less this loss. Corrected by the scale and by CAL"],
   scalestop: ["Stop delay, scale", "s", "Learned by the machine after each weighed extraction. The pump stops this long (at the flow of that moment) before the target"]
 };
 const SETTING = /^SET (\w+) ([\d.]+) ([\d.]+) ([\d.]+) ([\d.]+) ([\d.]+)\s*$/;

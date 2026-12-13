@@ -12,8 +12,9 @@
                                          END
   "s @<slot>" lists another profile than the chosen one, and "s @<slot> <name> <value>" changes a value of that profile.
   The two stop delays the machine learns by itself (coffee/StopDelay.h: "flowstop" for the flow meters, "scalestop" for the scale)
-  are in the list too, in seconds with two decimals, and can be changed like the others: they are not in Settings (they have their
-  own place in the EEPROM, the machine reads and writes them), so they have their own functions below.
+  and the loss counted from 1 bar of the puck pressure ("barloss", coffee/FlowVolume.h, in ml) are in the list too, with two decimals,
+  and can be changed like the others: they are not in Settings (they have their own place in the EEPROM, the machine reads and writes
+  them), so they have their own functions below.
   "s <name> <value>" changes one and answers "OK <name> <value>" or "ERR <reason>" (the machine does it, CoffeeMachine).
   <lowest> is not 0 for a setting that is either 0 (off) or at least that value.
 
@@ -31,7 +32,7 @@ RemoteResult setRemoteSetting(Settings &settings, const char *name, const char *
 
 // A stop delay learned by the machine, as it is now
 struct LearnedDelay {
-  const char *name;   // "flowstop" or "scalestop"
+  const char *name;   // "flowstop", "scalestop" or "barloss"
   float seconds;
 };
 

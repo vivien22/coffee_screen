@@ -49,6 +49,9 @@ void CoffeeMachine::begin() {
   heater_.setSetpoint(settings.temperature + settings.tempOffset);
   extraction_.setLossMl(settings.loss);
   extraction_.setStopDelaySeconds(store_.loadProfileStopDelay((uint8_t)settings.profile));
+  extractionProfile_ = (uint8_t)settings.profile;
+  barLoss_ = store_.loadBarLoss(extractionProfile_);
+  extraction_.setBarLossMl(barLoss_);
   extraction_.setScaleStopDelaySeconds(store_.loadScaleStopDelay());
   extraction_.setFlowLearningGain(settings.flowStopGain / 10.0f);
   extraction_.setScaleLearningGain(settings.scaleStopGain / 10.0f);
@@ -452,7 +455,7 @@ void CoffeeMachine::validateCalibration() {
 }
 
 void CoffeeMachine::keepBarLoss(float before) {
-  barLoss_ = constrain(barLoss_, 0.0f, BAR_LOSS_MAX_ML);
+  barLoss_ = (int)(constrain(barLoss_, 0.0f, BAR_LOSS_MAX_ML) * 10.0f + 0.5f) / 10.0f;   // tenths, as it is kept
   if (barLoss_ != before) {
     extraction_.setBarLossMl(barLoss_);
     barLossPending_ = true;
@@ -1262,6 +1265,7 @@ void CoffeeMachine::handleSettingsLine(const char *line) {
     const LearnedDelay delays[] = {
       {"flowstop", delayWaits ? extraction_.flowStopDelaySeconds() : store_.loadProfileStopDelay(profile)},
       {"scalestop", extraction_.scaleStopDelaySeconds()},
+      {"barloss", profile == extractionProfile_ ? barLoss_ : store_.loadBarLoss(profile)},
     };
     printRemoteSettings(view, delays, sizeof(delays) / sizeof(delays[0]), profileAt(chosen).slot);
     return;
@@ -1287,7 +1291,15 @@ void CoffeeMachine::handleSettingsLine(const char *line) {
     if (journal_.writePending()) {
       journal_.write();   // the entry first: it was made with the old delay
     }
-    if (strcmp(name, "flowstop") == 0) {
+    if (strcmp(name, "barloss") == 0) {
+      // The loss counted from 1 bar of that profile (the one of the last extraction is not written over it)
+      flushStopDelay();
+      if (profile == extractionProfile_) {
+        barLoss_ = seconds;
+        extraction_.setBarLossMl(seconds);
+      }
+      store_.saveBarLoss(profile, seconds);
+    } else if (strcmp(name, "flowstop") == 0) {
       // The delay of that profile; the last extraction's is not written over it
       flushStopDelay();
       if (profile == extractionProfile_) {

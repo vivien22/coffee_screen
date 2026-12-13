@@ -168,6 +168,7 @@ CJMCU-111 encoder, MAX31865 + PT100, PID heater, pump and 3-way valve relays, tw
   A cup LIFTED during the measure after the stop (fixed 2026-12-11, journal #180 said 7 g for 60 g): `ScaleVolume::update()` does not follow a weight
   more than `SCALE_LIFT_G` (3 g) under the highest of the last `SCALE_LIFT_SAMPLES` (16): the result stays that peak. Test `test_scale_volume`.
   The learned stop delays themselves are phone settings too (asked by the user 2026-12-07, first read only, then editable): `flowstop` / `scalestop`, hundredths of a s, `isDelaySetting()` / `setDelaySetting()` in RemoteSettings (not in `Settings`: own EEPROM place, written at once by `handleSettingsLine`).
+  `barloss` (the loss counted from 1 bar of the puck pressure, `coffee/FlowVolume.h`, per profile, not listed for MANUAL, 0 to 25 ml kept in tenths) goes the same way.
 - Weights ~1 s late, until the scale is switched off (2026-12-08): the HCI log showed that the official app asks MTU 247 (then the
   Dot puts several frames in a packet) and ours did not: now `requestMtu(247)` before the discovery
   (the bridge needs nothing: NimBLE asks 255 by itself). The link details shown next to the scale state were removed. VALIDATED by the user on the phone (no lag any more). Why it works (a queue of one frame per packet) is NOT proven.

@@ -57,16 +57,18 @@ static const RemoteItem ITEMS[] = {
 };
 static const uint8_t ITEM_COUNT = sizeof(ITEMS) / sizeof(ITEMS[0]);
 
-// A stop delay: hundredths of a second (the same SET line as the others, with two decimals). The limits are those of the learning
-// (STOP_DELAY_MAX_S, SCALE_STOP_DELAY_MAX_S), so that a value typed here is one the machine could have learned.
+// A learned value with two decimals, per profile (the same SET line as the others): the stop delays, in seconds (the limits are those
+// of the learning, STOP_DELAY_MAX_S, SCALE_STOP_DELAY_MAX_S, so that a value typed here is one the machine could have learned), and the
+// loss counted from 1 bar of the puck pressure (barloss, in ml: BAR_LOSS_MAX_ML, coffee/FlowVolume.h).
 struct DelayItem {
   const char *name;
-  int16_t maximum;   // hundredths of a second
+  int16_t maximum;   // hundredths
   int16_t standard;
 };
 static const DelayItem DELAY_ITEMS[] = {
   {"flowstop",  (int16_t)(STOP_DELAY_MAX_S * 100.0f + 0.5f),       (int16_t)(STOP_DELAY_DEFAULT_S * 100.0f + 0.5f)},
   {"scalestop", (int16_t)(SCALE_STOP_DELAY_MAX_S * 100.0f + 0.5f), (int16_t)(SCALE_STOP_DELAY_DEFAULT_S * 100.0f + 0.5f)},
+  {"barloss",   (int16_t)(BAR_LOSS_MAX_ML * 100.0f + 0.5f),        (int16_t)(DEFAULT_BAR_LOSS_ML * 100.0f + 0.5f)},
 };
 static const uint8_t DELAY_ITEM_COUNT = sizeof(DELAY_ITEMS) / sizeof(DELAY_ITEMS[0]);
 
@@ -120,6 +122,9 @@ RemoteResult setDelaySetting(const char *name, const char *value, float &seconds
   }
   if (hundredths > item->maximum) {
     return REMOTE_OUT_OF_RANGE;
+  }
+  if (strcmp(name, "barloss") == 0) {
+    hundredths = (hundredths + 5) / 10 * 10;   // kept in tenths (SettingsStore::saveBarLoss): what is answered is what stays
   }
   seconds = hundredths / 100.0f;
   return REMOTE_OK;
@@ -268,6 +273,10 @@ void printRemoteSettings(const Settings &settings, const LearnedDelay *delays, u
   }
   for (uint8_t i = 0; i < delayCount; i++) {
     if (strcmp(delays[i].name, "flowstop") == 0 && shows(settings, SCOPE_VOLUME)) {
+      printDelayLine(delays[i]);
+    }
+    // The count from 1 bar is made for every profile but MANUAL
+    if (strcmp(delays[i].name, "barloss") == 0 && profileStyle((uint8_t)settings.profile) != PROFILE_STYLE_MANUAL) {
       printDelayLine(delays[i]);
     }
   }
