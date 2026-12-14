@@ -1,5 +1,5 @@
 // The link of the journal page to the machine when the bridge serves it: the same window.AndroidSerial as the phone app gives
-// (coffee_screen tools/android, MainActivity), through /command, /state and /tare. Put before the script of the page at the build
+// (app/ in this repository, MainActivity), through /command, /state and /tare. Put before the script of the page at the build
 // (tools/embed_page.py).
 (function () {
   const TEXT_KEY = "bridge-journal", TIME_KEY = "bridge-journal-time";

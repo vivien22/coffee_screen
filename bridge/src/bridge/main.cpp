@@ -3,7 +3,7 @@
 // - Scale: it connects to the Timemore Dot and sends each weight to the R4 ("w 36.4"), so that an extraction can stop on the weight.
 // - Wi-Fi: http://coffee-screen.local shows the journal page of coffee_screen (curves, settings, weight, tare), /status the state of
 //   the bridge. Updates over the Wi-Fi too (env esp32s3_bridge_ota): the only USB port is taken by the R4.
-// - The phone app (coffee_screen tools/android) talks to the R4 through it when the R4 is not plugged into the phone:
+// - The phone app (app/ in this repository) talks to the R4 through it when the R4 is not plugged into the phone:
 //   /command?c=... (the console commands j, s and p, answered with the text of the R4), /state (JSON), POST /tare.
 // - The last complete journal read from the R4 is kept (PSRAM and flash): when the R4 is off or silent, j is answered with that copy,
 //   marked by the header X-Journal-Time. The bridge reads it by itself when the R4 connects and on its line NEWSHOT (a line of the
