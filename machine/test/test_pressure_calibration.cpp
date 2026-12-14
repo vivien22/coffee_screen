@@ -1,5 +1,4 @@
-// PressureCalibration: the steps of the calibration (OPV, sweep, step response) on a simulated pump, puck and OPV, and the fit of the model
-// of a step response. Made up numbers (no transducer yet): the point is that each step ends with the right line, stops before the 12 bar
+// PressureCalibration: the steps of the calibration (OPV, filter) on a simulated pump, puck and OPV. Made up numbers (no transducer yet): the point is that each step ends with the right line, stops before the 12 bar
 // safety and stops on a fault.
 
 #include <math.h>
@@ -125,23 +124,6 @@ int main() {
     CHECK(rig.p < PRESSURE_MAX_BAR);
   }
 
-  // ---- the fit of a step response: a first order with a dead time, known
-  {
-    const float K = 0.1f, theta = 0.15f, tau = 0.4f, dDrive = 60.0f;
-    std::vector<float> p;
-    for (int i = 0; i < 200; i++) {
-      const float t = i * 0.02f;
-      p.push_back(1.0f + (t > theta ? K * dDrive * (1.0f - expf(-(t - theta) / tau)) : 0.0f));
-    }
-    PressureCalibration::Model m;
-    CHECK(PressureCalibration::fitStep(p.data(), 200, 0.02f, 1.0f, 1.0f + K * dDrive, dDrive, m));
-    printf("fit: gain %.3f dead %.3f tau %.3f -> KP %.1f KI %.1f\n", m.gain, m.deadTime, m.timeConstant, m.kp, m.ki);
-    CHECK(fabsf(m.gain - K) < 0.005f && fabsf(m.deadTime - theta) < 0.03f && fabsf(m.timeConstant - tau) < 0.04f);
-    CHECK(m.kp > 0.0f && m.ki > 0.0f);
-    // too small a change: no model
-    CHECK(!PressureCalibration::fitStep(p.data(), 200, 0.02f, 1.0f, 1.2f, dDrive, m));
-  }
-
   // ---- OPV: the valve closed, the pump at 100 %: the plateau is the pressure of the OPV
   {
     PressureCalibration cal; Rig rig; uint32_t now = 0;
@@ -166,38 +148,6 @@ int main() {
     CHECK(peak < PRESSURE_MAX_BAR);
   }
 
-  // ---- the sweep, nothing in the grouphead: the flow of each level, where the pump starts
-  {
-    PressureCalibration cal; Rig rig; rig.r = 0.0f; uint32_t now = 0;
-    cal.start(PRESSURE_CAL_SWEEP, now, rig.inMl);
-    CHECK(cal.valveOpen() && cal.pumpLevel() == PRESSURE_CAL_SWEEP_FIRST);
-    const std::vector<std::string> lines = run(cal, rig, now, 100000);
-    print(lines);
-    CHECK(!cal.active());
-    CHECK(has(lines, "CAL LEVEL 30 % 0.00 bar 0.00 ml/s") && has(lines, "CAL LEVEL 100 %"));
-    char start[64];
-    snprintf(start, sizeof(start), "pumps from %u %%", (unsigned)(PUMP_START_LEVEL + PRESSURE_CAL_SWEEP_STEP));
-    CHECK(has(lines, start));   // the first level of the sweep over PUMP_START_LEVEL gives water
-    CHECK(lines.size() == (size_t)((100 - PRESSURE_CAL_SWEEP_FIRST) / PRESSURE_CAL_SWEEP_STEP + 2));   // the header and each level
-  }
-
-  // ---- the step response on a puck: a model and gains
-  {
-    PressureCalibration cal; Rig rig; uint32_t now = 0;
-    cal.start(PRESSURE_CAL_STEP, now, rig.inMl);
-    CHECK(cal.pumpLevel() == 0 && cal.valveOpen());
-    const std::vector<std::string> lines = run(cal, rig, now, 10000);
-    print(lines);
-    CHECK(!cal.active() && has(lines, "| PI: KP "));
-  }
-  // nothing in the grouphead: too small a change
-  {
-    PressureCalibration cal; Rig rig; rig.r = 0.0f; uint32_t now = 0;
-    cal.start(PRESSURE_CAL_STEP, now, rig.inMl, 60);
-    const std::vector<std::string> lines = run(cal, rig, now, 10000);
-    CHECK(has(lines, "too small a change"));
-  }
-
   // ---- the faults: no water, a pressure that cannot be trusted, a stop asked
   {
     PressureCalibration cal; Rig rig; rig.water = false; uint32_t now = 0;
@@ -207,13 +157,13 @@ int main() {
   }
   {
     PressureCalibration cal; Rig rig; uint32_t now = 0;
-    cal.start(PRESSURE_CAL_SWEEP, now, rig.inMl);
+    cal.start(PRESSURE_CAL_OPV, now, rig.inMl);
     const std::vector<std::string> lines = run(cal, rig, now, 1000, false);
     CHECK(!cal.active() && has(lines, "cannot be trusted"));
   }
   {
     PressureCalibration cal; Rig rig; uint32_t now = 0;
-    cal.start(PRESSURE_CAL_SWEEP, now, rig.inMl);
+    cal.start(PRESSURE_CAL_OPV, now, rig.inMl);
     run(cal, rig, now, 500);
     cal.abort("asked");
     const char *line = cal.takeLine();

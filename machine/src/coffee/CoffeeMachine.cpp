@@ -1370,7 +1370,7 @@ void CoffeeMachine::handleCalibrationLine(const char *line, uint32_t now) {
   const char *name = strtok(text, " ");
   const char *value = name ? strtok(0, " ") : 0;
   if (!name) {
-    consolePrintln("CAL steps: c zero | c opv | c sweep | c step [level] | c filter [level] | c stop");
+    consolePrintln("CAL steps: c zero | c opv | c filter [level] | c stop");
     return;
   }
   if (strcmp(name, "stop") == 0) {
@@ -1399,8 +1399,6 @@ void CoffeeMachine::handleCalibrationLine(const char *line, uint32_t now) {
   }
   PressureCalibrationStep step = PRESSURE_CAL_NONE;
   if (strcmp(name, "opv") == 0) step = PRESSURE_CAL_OPV;
-  else if (strcmp(name, "sweep") == 0) step = PRESSURE_CAL_SWEEP;
-  else if (strcmp(name, "step") == 0) step = PRESSURE_CAL_STEP;
   else if (strcmp(name, "filter") == 0) step = PRESSURE_CAL_FILTER;
   if (step == PRESSURE_CAL_NONE) {
     consolePrintln("ERR unknown step");

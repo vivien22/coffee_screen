@@ -94,20 +94,11 @@
 #define PRESSURE_CAL_OPV_MAX_MS       20000UL  // the OPV step gives up without a plateau
 #define PRESSURE_CAL_PLATEAU_BAR      0.1f     // the OPV plateau: the peak grows by less than this...
 #define PRESSURE_CAL_PLATEAU_MS       2000UL   // ...for this long
-#define PRESSURE_CAL_SWEEP_FIRST      30       // the first level of the sweep (below PUMP_START_LEVEL: where the pump starts is measured)
-#define PRESSURE_CAL_SWEEP_STEP       5
-#define PRESSURE_CAL_HOLD_MS          4000UL   // each level of the sweep (the mean of its second half)
-#define PRESSURE_CAL_START_FLOW       0.3f     // ml/s: the first level of the sweep with this flow is where the pump starts
-#define PRESSURE_CAL_STEP_LEVEL       80       // the jump of the step response
-#define PRESSURE_CAL_BASELINE_MS      1000UL   // the pump stopped before the jump
-#define PRESSURE_CAL_STEP_MS          4000UL   // recorded after the jump
 // "c filter" (2026-12-11): the valve CLOSED (the pressure climbs to the OPV and stays), every window of the transducer recorded raw and
 // filtered; the end of the record (the last PRESSURE_CAL_FILTER_WINDOW_MS) gives the noise of both and the slope, the rise gives the lag
 #define PRESSURE_CAL_FILTER_LEVEL     80       // the pump level (less than 100 %: a smaller overshoot at the OPV)
 #define PRESSURE_CAL_FILTER_MS        6000UL   // recorded from the start of the pump
 #define PRESSURE_CAL_FILTER_WINDOW_MS 1500UL   // the end of the record that is judged
-#define PRESSURE_CAL_STEP_SAMPLE_MS   20UL     // one sample per window of the transducer
-#define PRESSURE_CAL_MIN_CHANGE_BAR   0.5f     // a smaller change of the step gives no model
 #define PRESSURE_CAL_NO_WATER_MS      3000UL   // no pulse of In this long at a level that pumps: stopped
 #define PRESSURE_ZERO_MIN_RATIO       0.08f    // the zero taken by "c zero" must be within 0.4..0.6 V (nominal 0.5 V)
 #define PRESSURE_ZERO_MAX_RATIO       0.12f

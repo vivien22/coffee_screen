@@ -143,7 +143,7 @@ static volatile bool collecting = false;
 static volatile uint32_t lastDataMs = 0;   // when the R4 last sent something while an answer was awaited (the end of a free command)
 
 // The console of the status page: EVERYTHING the R4 says, kept in a ring (the last CONSOLE_SIZE bytes) with a count of the bytes ever
-// received, so that a page can follow a long test (c sweep, c step: a minute, with silences) by asking for what came after the
+// received, so that a page can follow a long test (c filter, with its silences) by asking for what came after the
 // position it has (asked by the user 2026-12-11: the answer of /command is cut at the first silence).
 static const size_t CONSOLE_SIZE = 16 * 1024;
 static char *consoleRing = nullptr;
@@ -900,8 +900,6 @@ static void handleStatus() {
             " pretimeout, flowlimit, loss, flush, warm, flowgain, scalegain, flowstop, scalestop, barloss"
             "<tr><td><code>c zero</code><td>pressure zero (empty circuit, no pressure)"
             "<tr><td><code>c opv</code><td>find the OPV pressure (stops at 10.5 bar) - <b>runs the pump</b>"
-            "<tr><td><code>c sweep</code><td>level where the pump starts - <b>runs the pump</b>"
-            "<tr><td><code>c step 60</code><td>pump step, for the PI gains - <b>runs the pump</b>"
             "<tr><td><code>c filter</code><td>pressure filter, valve closed: lag, noise, when Out opens - <b>runs the pump</b>"
             "<tr><td><code>c stop</code><td>stops the calibration"
             "<tr><td><code>w 36.5</code><td>a weight of the scale (the bridge sends them itself: not by hand)"

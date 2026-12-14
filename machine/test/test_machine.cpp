@@ -1335,12 +1335,12 @@ static void pressureCalibration(){
   CHECK(PUMPON && pins[PIN_VALVE_RELAY]==0 && m.extraction_.pumpLevel()==PUMP_LEVEL_FULL && !m.flashQuiet());
   Serial.out.clear(); m.handleStartButton(); step(m,20);
   CHECK(!PUMPON && m.extraction_.pumpLevel()==0 && !m.extraction_.isActive() && Serial.out.find("CAL stopped: button")==0);
-  // a sweep, stopped from the console; a step with a bad level; nothing to stop
-  Serial.out.clear(); Serial.in="c sweep\n"; step(m,20); m.flow_.in+=0.5f; step(m,20);
-  CHECK(pins[PIN_VALVE_RELAY]==1 && m.extraction_.pumpLevel()==PRESSURE_CAL_SWEEP_FIRST);
+  // a filter, stopped from the console; a bad level; nothing to stop
+  Serial.out.clear(); Serial.in="c filter\n"; step(m,20); m.flow_.in+=0.5f; step(m,20);
+  CHECK(pins[PIN_VALVE_RELAY]==0 && m.extraction_.pumpLevel()==PRESSURE_CAL_FILTER_LEVEL);
   Serial.out.clear(); Serial.in="c stop\n"; step(m,20);
   CHECK(m.extraction_.pumpLevel()==0 && pins[PIN_VALVE_RELAY]==0 && Serial.out=="CAL stopped: asked\n");
-  Serial.out.clear(); Serial.in="c step 20\n"; step(m,20); CHECK(Serial.out=="ERR bad level\n");
+  Serial.out.clear(); Serial.in="c filter 20\n"; step(m,20); CHECK(Serial.out=="ERR bad level\n");
   Serial.out.clear(); Serial.in="c stop\n"; step(m,20); CHECK(Serial.out=="CAL nothing to stop\n");
   Serial.out.clear(); Serial.in="c nonsense\n"; step(m,20); CHECK(Serial.out=="ERR unknown step\n");
   // busy: not during an extraction

@@ -95,7 +95,7 @@ class SerialConsole {
       return line_;
     }
 
-    // The same for a line that started with c: the calibration of the pressure (" zero", " opv", " sweep", " step 80", " stop")
+    // The same for a line that started with c: the calibration of the pressure (" zero", " opv", " filter 80", " stop")
     const char *takeCalibrationLine() {
       if (!lineReady_ || lineKind_ != 'c') return 0;
       lineReady_ = false;
