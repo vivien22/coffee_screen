@@ -17,8 +17,11 @@ LOGS = os.environ.get("MPC_LOGS", os.path.join(HERE, "..", "..", "..", "logs"))
 # the first one has #196 to #198 only: #195 is in the other two
 JOURNALS = ("journal_blank_and_coffee_2026-12-14.txt", "journal_cold_start_2026-12-14.txt", "journal_blank_shot_2026-12-14.txt",
             "journal_hot_rest_2026-12-14.txt", "journal_full_cold_start_2026-12-14.txt",
-            "journal_blank_after_heatup_2026-12-14.txt")
+            "journal_blank_after_heatup_2026-12-14.txt", "journal_blank_after_rest_2026-12-14.txt")
 COLD_START = (200, 201, 202)    # one cold start in three curves: a start closes the curve before it and opens the next one
+TANK = {203: 22.4, 204: 22.4}   # water of the tank, measured; 21.2 C for the other curves of 2026-12-14
+# the slow mass minus the block at the start, limits for the fit: at rest for #199 and #204, still cold for #203
+SLOW_START = {199: (-5, 3), 203: (-40, 3), 204: (-5, 3)}
 PROBE_OFFSET = 5.0              # displayed = probe - 5
 OLD_IN_PULSES, NEW_IN_PULSES = 12.56, 11.81   # the pid-tuning logs were counted with the old calibration
 
@@ -52,7 +55,8 @@ def journal_record(number):
     t_obs = np.arange(len(c["temp"])) * rep + rep - 1
     y = c["temp"] / 10.0
     keep = y > 20.5                                  # clipped under 20.5, 0 = no reading
-    return Record("#%d" % number, duty, flow, t_obs[keep], y[keep] + PROBE_OFFSET, 0.2, {"curve": c})
+    return Record("#%d" % number, duty, flow, t_obs[keep], y[keep] + PROBE_OFFSET, 0.2,
+                  {"curve": c, "Tin": TANK.get(number, 21.2), "slow": SLOW_START.get(number, (-15, 3))})
 
 
 def joined_record(numbers, name):

@@ -5,9 +5,9 @@ import numpy as np
 from compare import SP, SECONDS, flow_end, flow_of
 from control import DT, CurrentPid, ModelControl
 from loop import run, score
-from plants import NOMINAL, OTHERS
+from plants import AFTER_HEATUP, NOMINAL, OTHERS
 
-MPC = dict(r=1.2e-05, q_disturbance=0.75)           # tuned by compare.py
+MPC = dict(r=2.4e-05, q_disturbance=1.3)           # tuned by compare.py
 
 
 def cut(flow, seconds):
@@ -31,17 +31,19 @@ CASES = {
 
 if __name__ == "__main__":
     spread = [{**p, "eff": e, "Tin": t} for p in [NOMINAL, *OTHERS.values()] for e in (0.70, 0.85, 1.0) for t in (16.0, 22.0)]
-    groups = {"7 coffees, nominal boiler": ([NOMINAL], (198, 189, 190, 191, 192, 193, 194)),
-              "2 blank shots, nominal boiler": ([NOMINAL], (196, 197)),
-              "7 coffees x 24 boilers": (spread, (198, 189, 190, 191, 192, 193, 194))}
-    for title, (plants, numbers) in groups.items():
+    groups = {"7 coffees, nominal boiler": ([NOMINAL], (198, 189, 190, 191, 192, 193, 194), 0.0),
+              "3 blank shots, nominal boiler": ([NOMINAL], (196, 197, 204), 0.0),
+              "7 coffees x 24 boilers": (spread, (198, 189, 190, 191, 192, 193, 194), 0.0),
+              "the same right after the heat-up": (spread, (198, 189, 190, 191, 192, 193, 194), AFTER_HEATUP)}
+    for title, (plants, numbers, slow) in groups.items():
         print("\n" + title)
         for name, (make, early) in CASES.items():
             rows = []
             for p in plants:
                 for n in numbers:
                     f = flow_of(n)
-                    T, _, _ = run(p, make(), f, SP, seconds=SECONDS, preview=None if early is None else cut(f, early), noise=0.02)
+                    T, _, _ = run(p, make(), f, SP, seconds=SECONDS, preview=None if early is None else cut(f, early), noise=0.02,
+                                  slow=slow)
                     rows.append(score(T, SP, flow_end(f)))
             a = np.array(rows)
             print("  %-23s drop %.1f (%.1f) | overshoot %.1f (%.1f) | back %3.0f s, never %d/%d" % (
