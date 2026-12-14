@@ -7,15 +7,16 @@ DT = 0.25
 FLOW_TAU = 0.5        # smoothing of the measured flow
 
 
-def run(p, controller, flow, T0, cold=False, preview=None, seconds=None, noise=0.0, seed=0):
+def run(p, controller, flow, T0, cold=False, preview=None, seconds=None, noise=0.0, seed=0, slow=0.0):
     """flow: ml/s on the DT grid. preview: the flow told to the
-    controller at each step in place of the measured one (the model of the MPC still follows the measured one)."""
+    controller at each step in place of the measured one (the model of the MPC still follows the measured one).
+    slow: the slow mass minus the block at the start (not at rest: the minutes after a heat-up)."""
     n = len(flow) if seconds is None else int(seconds / DT)
     flow = np.concatenate([flow, np.zeros(max(0, n - len(flow)))])[:n]
     Ch, Cb = p["C"] * p["fh"], p["C"] * (1 - p["fh"])
     g = Ch / p["tau_h"]
-    rest = 0.0 if cold else p["loss"] * (T0 - p["Troom"])
-    Th, Tb, Ts, Tp, Tf = T0 + rest / g, T0, T0, T0, T0
+    rest = 0.0 if cold else p["loss"] * (T0 - p["Troom"]) - p["ks"] * slow
+    Th, Tb, Ts, Tp, Tf = T0 + rest / g, T0, T0 + slow, T0, T0
     nu, nw = int(round(p["du"] / DT)), int(round(p["dw"] / DT))
     us, w_meas = [rest / p["P"]] * (nu + 1), 0.0
     if not cold:

@@ -15,7 +15,10 @@ DT = 0.25
 HERE = os.path.dirname(os.path.abspath(__file__))
 LOGS = os.environ.get("MPC_LOGS", os.path.join(HERE, "..", "..", "..", "logs"))
 # the first one has #196 to #198 only: #195 is in the other two
-JOURNALS = ("journal_blank_and_coffee_2026-12-14.txt", "journal_cold_start_2026-12-14.txt", "journal_blank_shot_2026-12-14.txt")
+JOURNALS = ("journal_blank_and_coffee_2026-12-14.txt", "journal_cold_start_2026-12-14.txt", "journal_blank_shot_2026-12-14.txt",
+            "journal_hot_rest_2026-12-14.txt", "journal_full_cold_start_2026-12-14.txt",
+            "journal_blank_after_heatup_2026-12-14.txt")
+COLD_START = (200, 201, 202)    # one cold start in three curves: a start closes the curve before it and opens the next one
 PROBE_OFFSET = 5.0              # displayed = probe - 5
 OLD_IN_PULSES, NEW_IN_PULSES = 12.56, 11.81   # the pid-tuning logs were counted with the old calibration
 
@@ -50,6 +53,14 @@ def journal_record(number):
     y = c["temp"] / 10.0
     keep = y > 20.5                                  # clipped under 20.5, 0 = no reading
     return Record("#%d" % number, duty, flow, t_obs[keep], y[keep] + PROBE_OFFSET, 0.2, {"curve": c})
+
+
+def joined_record(numbers, name):
+    """Curves that follow each other without a gap, put end to end"""
+    parts = [journal_record(n) for n in numbers]
+    begin = np.cumsum([0] + [len(r.duty) for r in parts[:-1]])
+    return Record(name, np.concatenate([r.duty for r in parts]), np.concatenate([r.flow for r in parts]),
+                  np.concatenate([r.t_obs + b for r, b in zip(parts, begin)]), np.concatenate([r.y for r in parts]), 0.2)
 
 
 def tuning_record(name):

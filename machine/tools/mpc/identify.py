@@ -21,10 +21,12 @@ def fit(records, free, fixed=None, per=(), start=None, slow=True, tries=1, seed=
     for k in free:
         add((start or {}).get(k, base[k]), *BOUNDS[k])
     for r in records:
+        little = r.flow.sum() * DT < 15           # a start of 1 s: eff would only absorb the errors of the rest of the model
         for k in per:
-            add((start or {}).get(k, base[k]), *BOUNDS[k])
+            v = (start or {}).get(k, base[k])
+            add(v, *((v - 1e-3, v + 1e-3) if little else BOUNDS[k]))
         cold = r.y[0] < 40
-        add(21.0 if cold else r.y[0], 8 if cold else r.y[0] - 5, 30 if cold else r.y[0] + 5)
+        add(21.0 if cold else r.y[0], 8 if cold else r.y[0] - 5, 35 if cold else r.y[0] + 5)
         add(0.0, *((-1, 1) if cold else STATE_BOUNDS[0]))
         add(0.0, *((-1, 1) if cold or not slow else STATE_BOUNDS[1]))
     size = len(per) + 3
