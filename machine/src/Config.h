@@ -261,11 +261,11 @@
 #define FLOW_UPDATE_MS               250UL     // period of the volume / flow rate computation
 // The curve of the flow In and Out of each AUTO extraction, kept in the journal (see settings/Journal.h, coffee/FlowRecorder.h): one sample
 // every CURVE_SAMPLE_MS (twice the period of the sensors: the pulses of In are 0.08 ml each, so a sample is good to 0.2 ml/s), up to
-// CURVE_SAMPLES of them (90 s: an extraction lasts 40 to 50 s with its pre-infusion; a longer one is recorded up to 90 s).
+// CURVE_SAMPLES of them (120 s: an extraction lasts 40 to 50 s with its pre-infusion; 90 s before the branch mpc).
 #define CURVE_SAMPLE_MS              500UL
-#define CURVE_SAMPLES                180
+#define CURVE_SAMPLES                240
 // Branch mpc (development of a model of the boiler): 1 = the curve goes on after the end of the extraction, up to CURVE_SAMPLES
-// (90 s), to record how the temperature comes back; a flush made meanwhile is in it. The curve is written when it is full, or at
+// (120 s), to record how the temperature comes back; a flush made meanwhile is in it. The curve is written when it is full, or at
 // the next start; a machine switched off before loses it (not the line). 0 = the curve stops with the extraction.
 #ifndef JOURNAL_CURVE_TAIL            // (the host tests set it)
 #define JOURNAL_CURVE_TAIL           1

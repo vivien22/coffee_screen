@@ -169,7 +169,7 @@ int main() {
     Serial.out.clear();
     SerialConsole::printCurve(12, 5, one);
     CHECK(Serial.out == "CURVE #12 500 ms 5 | in 0,32,255,9,100 | out 0,4,0,10,1\n");
-    // the longest line: 180 samples of 255 (In and Out), 3 digits each, no comma after the last one
+    // the longest line: CURVE_SAMPLES samples of 255 (In and Out), 3 digits each, no comma after the last one
     uint8_t full[CURVE_BYTES];
     memset(full, 255, sizeof(full));
     std::string list;
@@ -179,7 +179,7 @@ int main() {
     }
     Serial.out.clear();
     SerialConsole::printCurve(255, CURVE_SAMPLES, full);
-    CHECK(Serial.out == "CURVE #255 500 ms 180 | in " + list + " | out " + list + "\n");
+    CHECK(Serial.out == "CURVE #255 500 ms " + std::to_string(CURVE_SAMPLES) + " | in " + list + " | out " + list + "\n");
     // no sample: "in " and " | out " with nothing between them (two spaces before the bar)
     Serial.out.clear();
     SerialConsole::printCurve(1, 0, one);
