@@ -37,8 +37,7 @@ enum PhaseFlags : uint8_t {
 
 // The controller drives the pump and the valve relays; the flow sensor is shared with the rest of the machine.
 ExtractionController::ExtractionController(uint8_t pumpPin, uint8_t valvePin, FlowSensor &flow) :
-  pumpPin_(pumpPin),
-  valvePin_(valvePin),
+  pump_(pumpPin, valvePin),
   flow_(flow),
   flowVolume_(flow),
   scaleVolume_(flowVolume_, scale_),
@@ -70,37 +69,21 @@ ExtractionController::ExtractionController(uint8_t pumpPin, uint8_t valvePin, Fl
 
 // Pump and valve off, as at every stop.
 void ExtractionController::begin() {
-  pinMode(pumpPin_, OUTPUT);
-  pinMode(valvePin_, OUTPUT);
-  setPump(0);
-  setValve(false);
+  pump_.begin();
 }
 
-// The valve is opened before the pump starts and closed after it stops, as in the flush.
 void ExtractionController::setCooldownPump(bool valveOpen, bool pumpOn) {
   if (isActive()) {
     return;
   }
-  if (pumpOn && !pressureLocked_) {
-    setValve(valveOpen);
-    setPump(PUMP_LEVEL_FULL);
-  } else {
-    setPump(0);
-    setValve(valveOpen);
-  }
+  pump_.run(valveOpen, pumpOn ? PUMP_LEVEL_FULL : 0);
 }
 
 void ExtractionController::setCalibrationPump(bool valveOpen, uint8_t level) {
   if (isActive()) {
     return;
   }
-  if (level > 0 && !pressureLocked_) {
-    setValve(valveOpen);
-    setPump(level);
-  } else {
-    setPump(0);
-    setValve(valveOpen);
-  }
+  pump_.run(valveOpen, level);
 }
 
 void ExtractionController::setNoWaterError() {
@@ -111,7 +94,7 @@ void ExtractionController::setNoWaterError() {
 
 // Clears the no-water error (the user did a long push).
 void ExtractionController::clearError() {
-  if (state_ == EXTRACTION_ERROR_NO_WATER && !pressureLocked_) {
+  if (state_ == EXTRACTION_ERROR_NO_WATER && !pump_.locked()) {
     state_ = EXTRACTION_IDLE;
   }
 }
@@ -204,23 +187,20 @@ void ExtractionController::pressureFault() {
   if (isActive()) {
     endedBy(END_OVERPRESSURE);
     stop(EXTRACTION_ERROR_NO_WATER);   // the pump off, then the valve closed
-  } else {
-    setPump(0);   // the cooldown, or nothing
-    setValve(false);
   }
+  pump_.lock();   // the cooldown, or nothing: off too
   state_ = EXTRACTION_ERROR_NO_WATER;
-  pressureLocked_ = true;
 }
 
 void ExtractionController::pumpFault() {
-  if (pumpLevel_ == 0) {
+  if (pump_.level() == 0) {
     return;
   }
   if (isActive()) {
     endedBy(END_DIMMER);
     stop(EXTRACTION_ERROR);
   } else {
-    setPump(0);   // the cooldown
+    pump_.stopPump();   // the cooldown
   }
 }
 
@@ -311,10 +291,7 @@ void ExtractionController::stop(ExtractionState finalState) {
   phaseSecondsLeft_ = 0;
   preinfusionMlLeft_ = 0;
 
-  // Pump first, valve second: the pressure is released to the drip tray once the pump is
-  // stopped. Closing the valve before the pump would dead-head it.
-  setPump(0);
-  setValve(false);
+  pump_.off();   // pump first, valve second
 
   if (!flushing) {
     volume_->end();
@@ -480,8 +457,8 @@ void ExtractionController::update(uint32_t now, uint16_t targetVolumeMl) {
     return;   // no water: nothing runs, nothing counts until resume()
   }
 
-  if (pumpRegulated()) {
-    regulatePump(now);   // the level that holds the flow or the pressure of the phase (FlowLimit.h, PressureControl.h)
+  if (pumpRegulated() && pump_.stepDue(now)) {
+    pump_.step(pumpCommand(now), pumpMeasures(), now);   // the level that holds the flow or the pressure of the phase
   }
 
   uint8_t flags = flagsOf(state_);
@@ -707,16 +684,13 @@ void ExtractionController::settle(uint32_t now) {
   settled_ = true;
 }
 
-// Enter a phase: the profile gives the state of the pump and of the valve. The valve is opened BEFORE the
-// pump is started, so the pump never pushes against a closed valve. Stopping the pump is the opposite:
-// pump first.
+// Enter a phase: the profile gives the state of the pump and of the valve (PumpController keeps the order of the relays).
 void ExtractionController::enterPhase(ExtractionState phase, uint32_t now) {
   state_ = phase;
   phaseStartedAt_ = now;
   waterEnd_.reset();
   phaseStartWaterMl_ = volume_->waterMl();   // the "pumped" target of this phase counts from here
-  constantFlowMlPerS_ = 0.0f;                // a CONSTANT_FLOW pump measures its flow in each phase (not again after a pause)
-  constantFlowStartMl_ = -1.0f;
+  pump_.newPhase();                          // a CONSTANT_FLOW pump measures its flow in each phase (not again after a pause)
 
   const uint8_t flags = flagsOf(phase);
   const bool valveOpen = (flags & PHASE_VALVE) != 0;
@@ -730,8 +704,7 @@ void ExtractionController::enterPhase(ExtractionState phase, uint32_t now) {
   if (flags & PHASE_PUMP) {
     startPhasePump(phase, now, valveOpen);
   } else {
-    setPump(0);
-    setValve(valveOpen);   // PREINFUSION_WAIT keeps it open: the pressure is held in the puck
+    pump_.run(valveOpen, 0);   // PREINFUSION_WAIT keeps it open: the pressure is held in the puck
   }
 
   // What the screen shows at once: the volume of the pre-infusion, the duration of a phase with a countdown
@@ -749,13 +722,12 @@ void ExtractionController::enterPhase(ExtractionState phase, uint32_t now) {
 
 // The pump of a phase starts (the valve opened first): its level from the regulation, the profile, or full for the flush and the warm up
 void ExtractionController::startPhasePump(ExtractionState phase, uint32_t now, bool valveOpen) {
-  setValve(valveOpen);
   if (pumpRegulated()) {
-    beginRegulation(now);   // the level of the pump comes from the regulation from now on
+    beginRegulation(now, valveOpen);   // the level of the pump comes from the regulation from now on
   } else if (phase == EXTRACTION_FLUSHING || phase == EXTRACTION_WARMING) {
-    setPump(PUMP_LEVEL_FULL);
+    pump_.run(valveOpen, PUMP_LEVEL_FULL);
   } else {
-    setPump(profile_.phases[phaseIndex_].pump.level);
+    pump_.run(valveOpen, profile_.phases[phaseIndex_].pump.level);
   }
 }
 
@@ -766,7 +738,7 @@ void ExtractionController::pause(uint32_t now) {
   pausedAt_ = now;
   waterEnd_.reset();   // judged afresh after it
   degraded_ = true;   // its loss is not a normal one: no CAL
-  setPump(0);
+  pump_.stopPump();
   DEBUG_PRINTLN(F("No water: paused"));
 }
 
@@ -791,19 +763,8 @@ uint32_t ExtractionController::resume(uint32_t now) {
   return pausedMs;
 }
 
-// The relays are active high. The pump SSR is after the dimmer: it is on whenever the pump runs, at any level; the level itself is
-// sent to the dimmer by the machine (pumpLevel()).
-void ExtractionController::setPump(uint8_t level) {
-  pumpLevel_ = level;
-  digitalWrite(pumpPin_, level > 0 ? HIGH : LOW);
-}
-
-void ExtractionController::setValve(bool open) {
-  digitalWrite(valvePin_, open ? HIGH : LOW);
-}
-
 // ------------------------------------------------------------
-// The regulation of the pump (FLOW and PRESSURE pumps of the profiles)
+// The regulated pumps of the profiles (FLOW, PRESSURE, CONSTANT_FLOW): what the phase asks for, pump/PumpController.h does it
 
 bool ExtractionController::autoProfile() const {
   return profile_.id != 0 && strcmp(profile_.id, "current_auto") == 0;
@@ -822,7 +783,7 @@ float ExtractionController::pumpSetpoint(uint32_t now) const {
   }
   const ProfilePhase &phase = profile_.phases[phaseIndex_];
   if (phase.pump.mode == PROFILE_PUMP_CONSTANT_FLOW) {
-    return constantFlowMlPerS_;
+    return pump_.constantFlow();
   }
   const float target = phase.pump.mode == PROFILE_PUMP_PRESSURE ? phase.pump.pressureBar : phase.pump.flowMlPerS;
   if (phase.transitionSeconds <= 0.0f) {
@@ -837,142 +798,33 @@ float ExtractionController::pressureSetpoint(uint32_t now) const {
 }
 
 // The setpoints of the previous phase are kept for the transitions that are not adaptive (GaggiMate: they start from the setpoint of
-// the pump, the adaptive ones from the measure). The level of the pump goes on as it is: no jump between two phases.
-void ExtractionController::beginRegulation(uint32_t now) {
+// the pump, the adaptive ones from the measure).
+void ExtractionController::beginRegulation(uint32_t now, bool valveOpen) {
   const ProfilePhase &phase = profile_.phases[phaseIndex_];
   const bool pressureMode = phase.pump.mode == PROFILE_PUMP_PRESSURE;
   const float measured = pressureMode ? (pressureValid_ ? pressureBar_ : 0.0f) : volume_->waterRateMlPerSec();
-  phaseStartSetpoint_ = phase.adaptive ? measured : (pressureMode ? lastPressureSetpoint_ : lastFlowSetpoint_);
-
-  const uint8_t levelNow = pumpLevel_;   // the pump of the previous phase (0 at the start of the extraction)
-  const float flowStart = phase.pump.mode == PROFILE_PUMP_FLOW ? pumpSetpoint(now) : phase.pump.flowMlPerS;
-  flowLimit_.begin(flowStart > 0.0f ? flowStart : 1.0f, now, flow_.getVolumeIn(), levelNow > 0 ? (float)levelNow : -1.0f);
-  // The pressure: a PRESSURE pump goes on from the level the pump has (or, when it was off, from the feedforward of its setpoint). The
-  // pressure limit of a FLOW pump is a ceiling that starts at the level the pump has (open when it was off): under the limit it opens at
-  // once (the error is large), at the limit it holds the pressure without a jump.
-  if (pressureMode) {
-    pressureControl_.begin(levelNow > 0 ? driveOfPumpLevel(levelNow) : PRESSURE_FF_PERCENT_PER_BAR * pumpSetpoint(now));
-  } else {
-    pressureControl_.begin(levelNow > 0 ? driveOfPumpLevel(levelNow) : 100.0f);
-  }
-  controlAt_ = now;   // the grid of the steps starts here
-  lastControlAt_ = now;
-  levelSentAt_ = now;
-
-  if (phase.pump.mode == PROFILE_PUMP_CONSTANT_FLOW) {
-    if (constantFlowMlPerS_ > 0.0f) {
-      // After a pause: the flow measured before it is held again, from the level of the limit (the pump was off)
-      flowLimit_.begin(constantFlowMlPerS_, now, flowVolume_.waterMl(), levelNow > 0 ? (float)levelNow : -1.0f);
-      setPump(flowLimit_.level());
-    } else {
-      setPump(PUMP_LEVEL_FULL);   // the flow the pump gives at full power is measured first (regulateConstantFlow())
-    }
-    return;
-  }
-
-  if (pressureMode && !pressureValid_) {
-    setPump(PUMP_LEVEL_FULL);
-  } else if (pressureMode) {
-    setPump(pumpLevelOfDrive(pressureControl_.drive()));
-  } else {
-    setPump(flowLimit_.level());
-  }
+  phaseStartSetpoint_ = phase.adaptive ? measured : (pressureMode ? pump_.lastPressureSetpoint() : pump_.lastFlowSetpoint());
+  pump_.beginRegulation(valveOpen, pumpCommand(now), pumpMeasures(), now);
 }
 
-// The steps are on a fixed grid, one every PRESSURE_CONTROL_PERIOD_MS from the start of the regulation (asked by the user 2026-12-09):
-// the next one is due one period after this one was DUE, not after the pass that ran it, so a long pass of the loop delays one step
-// and never shifts the ones after it. A step late by a whole period or more (a pass longer than the period) is not caught up with a
-// burst of steps: the grid starts again from now. The controllers get the real time since the last step (dt).
-void ExtractionController::regulatePump(uint32_t now) {
-  if ((uint32_t)(now - controlAt_) < PRESSURE_CONTROL_PERIOD_MS) {
-    return;
-  }
-  controlAt_ += PRESSURE_CONTROL_PERIOD_MS;   // this step was due then
-  if ((uint32_t)(now - controlAt_) >= PRESSURE_CONTROL_PERIOD_MS) {
-    controlAt_ = now;   // a period or more behind: back on a grid from now
-  }
-  const float dt = (uint32_t)(now - lastControlAt_) / 1000.0f;
-  lastControlAt_ = now;
-
-  const ProfilePhase &phase = profile_.phases[phaseIndex_];
-  const float setpoint = pumpSetpoint(now);
-  uint8_t level;
-
-  if (phase.pump.mode == PROFILE_PUMP_CONSTANT_FLOW) {
-    level = regulateConstantFlow(now);
-    // The pressure limit, as for a FLOW pump
-    if (phase.pump.pressureBar > 0.0f && pressureValid_) {
-      const uint8_t pressureLevel = pumpLevelOfDrive(pressureControl_.step(phase.pump.pressureBar, pressureBar_, pressureRate_, dt));
-      level = pressureLevel < level ? pressureLevel : level;
-    }
-  } else if (phase.pump.mode == PROFILE_PUMP_FLOW) {
-    lastFlowSetpoint_ = setpoint;
-    flowLimit_.setLimit(setpoint);
-    level = flowLimit_.tick(now, flow_.getVolumeIn());
-    // The pressure limit: the lower of the two levels (the pressure controller is a ceiling that climbs to 100 % under the limit)
-    if (phase.pump.pressureBar > 0.0f && pressureValid_) {
-      const uint8_t pressureLevel = pumpLevelOfDrive(pressureControl_.step(phase.pump.pressureBar, pressureBar_, pressureRate_, dt));
-      level = pressureLevel < level ? pressureLevel : level;
-    }
-  } else {
-    lastPressureSetpoint_ = setpoint;
-    if (!pressureValid_) {
-      level = PUMP_LEVEL_FULL;   // no transducer: the pump as before it, the OPV limits the pressure
-    } else {
-      level = pumpLevelOfDrive(pressureControl_.step(setpoint, pressureBar_, pressureRate_, dt));
-    }
-    // The flow limit: the lower of the two levels
-    if (phase.pump.flowMlPerS > 0.0f) {
-      const uint8_t flowLevel = flowLimit_.tick(now, flow_.getVolumeIn());
-      level = flowLevel < level ? flowLevel : level;
-    }
-  }
-  // A new level at most every PUMP_LEVEL_HOLD_MS (the dimmer reads each write back: a level that changes on every write is never
-  // confirmed), at once to stop the pump
-  if (level != pumpLevel_ && ((uint32_t)(now - levelSentAt_) >= PUMP_LEVEL_HOLD_MS || level == 0)) {
-    levelSentAt_ = now;
-    setPump(level);
-  }
+PumpCommand ExtractionController::pumpCommand(uint32_t now) const {
+  const ProfilePump &pump = profile_.phases[phaseIndex_].pump;
+  PumpCommand command;
+  command.mode = pump.mode == PROFILE_PUMP_PRESSURE ? PUMP_HOLD_PRESSURE :
+                 pump.mode == PROFILE_PUMP_FLOW ? PUMP_HOLD_FLOW : PUMP_HOLD_CONSTANT_FLOW;
+  command.setpoint = pumpSetpoint(now);
+  command.pressureLimit = pump.pressureBar;
+  command.flowLimit = pump.flowMlPerS;
+  command.phaseMs = (uint32_t)(now - phaseStartedAt_);
+  return command;
 }
 
-// A CONSTANT_FLOW pump (the "Constant Flow" profile, asked by the user 2026-12-08). The flow through the puck is In - Out: the water that
-// goes back through the OPV does not go through the coffee. The pump runs at full power while the puck settles (CONSTANT_FLOW_SETTLE_MS),
-// then In - Out is averaged over CONSTANT_FLOW_MEASURE_MS: that is the flow the pump can push through this puck. The pump then goes
-// straight to CONSTANT_FLOW_START_LEVEL (above it the level hardly changes the flow) and the measured flow is a
-// ceiling held by FlowLimit on In - Out: when the puck erodes and resists less, the flow would rise and the level of the pump is lowered
-// (the pressure drops, the OPV closes first); under it the level climbs back up to 100 %.
-uint8_t ExtractionController::regulateConstantFlow(uint32_t now) {
-  const float net = flowVolume_.waterMl();   // In - Out (the flow sensors, also in a weighed extraction)
-  if (constantFlowMlPerS_ > 0.0f) {
-    return flowLimit_.tick(now, net);
-  }
-
-  const uint32_t inPhase = (uint32_t)(now - phaseStartedAt_);
-  if (inPhase < CONSTANT_FLOW_SETTLE_MS) {
-    return PUMP_LEVEL_FULL;
-  }
-  if (constantFlowStartMl_ < 0.0f) {
-    constantFlowStartMl_ = net;
-    constantFlowStartAt_ = now;
-    return PUMP_LEVEL_FULL;
-  }
-  const uint32_t measured = (uint32_t)(now - constantFlowStartAt_);
-  if (measured < CONSTANT_FLOW_MEASURE_MS) {
-    return PUMP_LEVEL_FULL;
-  }
-
-  // The flow to hold: at least the lowest flow limit of the menu (under it the no-flow safety could stop a slow puck), at most the cap
-  // of the phase (the LIMIT of the menu), if there is one
-  float flow = (net - constantFlowStartMl_) * 1000.0f / (float)measured;
-  const float lowest = FLOW_LIMIT_MIN_TENTHS / 10.0f;
-  flow = flow < lowest ? lowest : flow;
-  const float cap = profile_.phases[phaseIndex_].pump.flowMlPerS;
-  if (cap > 0.0f && flow > cap) {
-    flow = cap;
-  }
-  constantFlowMlPerS_ = flow;
-  lastFlowSetpoint_ = flow;   // a FLOW phase after it that is not adaptive starts from it
-  flowLimit_.begin(flow, now, net, (float)CONSTANT_FLOW_START_LEVEL);
-  DEBUG_PRINT(F("Constant flow, ml/s ")); DEBUG_PRINTLN(flow);
-  return flowLimit_.tick(now, net);
+PumpMeasures ExtractionController::pumpMeasures() {
+  PumpMeasures measures;
+  measures.pressureBar = pressureBar_;
+  measures.pressureRate = pressureRate_;
+  measures.pressureValid = pressureValid_;
+  measures.inMl = flow_.getVolumeIn();
+  measures.netMl = flowVolume_.waterMl();   // the flow sensors, also in a weighed extraction
+  return measures;
 }

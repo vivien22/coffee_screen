@@ -1568,22 +1568,22 @@ static void regulationGrid(){
   m.handleStartButton(); float in=0;
   for(int i=0;i<200 && !m.extraction_.pumpRegulated();i++){ t+=10; in+=0.03f; m.flow_.in=in; m.flow_.rate=300; m.update(); }
   CHECK(m.extraction_.isActive() && m.extraction_.pumpRegulated());
-  const uint32_t origin=m.extraction_.controlAt_;
+  const uint32_t origin=m.extraction_.pump_.controlAt_;
   const int lengths[]={1,3,7,2,31,1,1,5,13,2,1,1,19,4,1};   // ms: the passes of the loop, one of 31 ms
   int steps=0, offGrid=0; uint32_t last=origin; const unsigned long start=t;
   for(int i=0;t-start<10000;i++){
     t+=lengths[i%15]; in+=lengths[i%15]*0.003f; m.flow_.in=in; m.update();
-    const uint32_t due=m.extraction_.controlAt_;
+    const uint32_t due=m.extraction_.pump_.controlAt_;
     if(due!=last){ steps++; if((due-origin)%PRESSURE_CONTROL_PERIOD_MS!=0) offGrid++; last=due; }
   }
   CHECK(m.extraction_.isActive());
   CHECK(offGrid==0);                                                  // every step on the grid...
   CHECK(steps>=10000/(int)PRESSURE_CONTROL_PERIOD_MS-1 && steps<=10000/(int)PRESSURE_CONTROL_PERIOD_MS+1);   // ...and none lost: 200 in 10 s
   // a pass longer than a period: one step at its end, the grid starts again from there (no burst)
-  t+=130; m.update(); const uint32_t restart=m.extraction_.controlAt_; CHECK(restart==t);
-  int burst=0; for(int i=0;i<10;i++){ t+=1; m.update(); if(m.extraction_.controlAt_!=restart) burst++; }
+  t+=130; m.update(); const uint32_t restart=m.extraction_.pump_.controlAt_; CHECK(restart==t);
+  int burst=0; for(int i=0;i<10;i++){ t+=1; m.update(); if(m.extraction_.pump_.controlAt_!=restart) burst++; }
   CHECK(burst==0);
-  t+=PRESSURE_CONTROL_PERIOD_MS-10; m.update(); CHECK(m.extraction_.controlAt_==restart+PRESSURE_CONTROL_PERIOD_MS);
+  t+=PRESSURE_CONTROL_PERIOD_MS-10; m.update(); CHECK(m.extraction_.pump_.controlAt_==restart+PRESSURE_CONTROL_PERIOD_MS);
   m.extraction_.stop(EXTRACTION_FINISHED); for(int i=0;i<700;i++){ t+=10; m.update(); }
   printf("regulation grid: ok\n");
 }

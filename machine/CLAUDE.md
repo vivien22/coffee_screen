@@ -255,7 +255,7 @@ CJMCU-111 encoder, MAX31865 + PT100, heater driven by a model of the boiler, pum
 - Overpressure (done 2026-12-06, asked by the user): 3 windows >= `PRESSURE_MAX_BAR` 12 bar (11 until 2026-12-11, asked by the user), or 3 windows over the range (> 4.8 V,
   `PressureSensor::saturated()`) while `pumpLevel() > 0` -> `CoffeeMachine::checkPressure()` stops
   the cooldown and calls `ExtractionController::pressureFault()`: state EXTRACTION_ERROR_NO_WATER (the drop blinks) with
-  `pressureLocked_`, `clearError()` ignored, cooldown pump refused: only a reboot. Journal reason END_OVERPRESSURE (7, the bits of a
+  `PumpController::lock()`, `clearError()` ignored, cooldown pump refused: only a reboot. Journal reason END_OVERPRESSURE (7, the bits of a
   blank slot: `Journal::read()` now treats only an all-0xFF slot as blank, which also fixed END_DIMMER entries that were taken for
   blank ones); outside an AUTO extraction a line of its own with the phase (FLUSH, WARM, MANUAL, IDLE). Test `overpressure()` of
   test_machine.
@@ -287,7 +287,7 @@ CJMCU-111 encoder, MAX31865 + PT100, heater driven by a model of the boiler, pum
   `PROFILE_PUMP_CONSTANT_FLOW` (JSON "constant-flow", not GaggiMate): 100 % for `CONSTANT_FLOW_SETTLE_MS`, In - Out averaged over
   `CONSTANT_FLOW_MEASURE_MS`, then the pump jumps to `CONSTANT_FLOW_START_LEVEL` 85 % (asked 2026-12-08 after journal #148 / #149; gain
   unchanged, to raise for this profile only if the flow still rises more than ~15 %) and that flow is a ceiling held by `FlowLimit` on
-  In - Out (`regulateConstantFlow()`); min 0.5 ml/s, the menu LIMIT caps it. Test `test_constant_flow`.
+  In - Out (`PumpController::stepConstantFlow()`); min 0.5 ml/s, the menu LIMIT caps it. Test `test_constant_flow`.
 - "Manual" and "Time" profiles (asked by the user 2026-12-07; `manual.json`, `time.json`): `profileStyle()`, run by
   `ExtractionController::startManual()` (state MANUAL, not journalled); "Time" ends on its duration (`Settings::timeSeconds`, 1..120 s,
   EEPROM 8184) with the arc, and its duration is set in place of the volume (`ParameterEditor::timed()`).
@@ -298,7 +298,7 @@ CJMCU-111 encoder, MAX31865 + PT100, heater driven by a model of the boiler, pum
     short name + dots; first turn = backlight fade `PROFILE_FADE_OUT_MS` 80 / `PROFILE_FADE_IN_MS` 150, next turns fade the name only, back to
     the usual screen 2.5 s (5 s until 2026-12-07) after the last turn or on any button; names "Ascaso" and "Gagne 1/3", '/' = code ':' of FontName; `ScreenController::selectProfile`,
     EEPROM byte 9); the volume is set in the settings mode. Since 2026-12-07 (asked) the FIRST turn only opens the screen on the profile in use. Only the menu volume overrides the JSON; phase temperatures ignored.
-  - Pumps `pressure` / `flow` with limits, transitions, adaptive: `ExtractionController::regulatePump()`, `pump/PressureControl`
+  - Pumps `pressure` / `flow` with limits, transitions, adaptive: `PumpController::step()`, `pump/PressureControl`
     (FF + PID, drive mapped to PUMP_START_LEVEL..100, level to the dimmer at most every PUMP_LEVEL_HOLD_MS). Gains are GUESSES from a
     simulation (test_pressure_control). Without a valid pressure: pressure targets never reached, pressure pump at 100 %.
   - One learned stop delay per profile (EEPROM 8140, 8 slots; AUTO keeps byte 14 and the flow limit rule).
@@ -502,6 +502,9 @@ CJMCU-111 encoder, MAX31865 + PT100, heater driven by a model of the boiler, pum
   steam through the OPV return melted the previous Out sensor.
 
 ## Flow limit of the main extraction
+- `src/pump/PumpController.{h,cpp}` (2026-12-14): HOW the pump is driven; `ExtractionController` (member `pump_`) decides WHAT: phases,
+  setpoints and transitions, who may use the pump. It owns the SSR, the valve and their order, the overpressure lock, the regulation
+  (grid of steps, flow / pressure / constant flow); it knows nothing of `ShotProfile` nor `ExtractionState`. Test `test_pump_controller`.
 - `src/pump/FlowLimit.{h,cpp}`: during RUNNING only (not the pre-infusion, not MANUAL), the level of the pump dimmer. Since
   2026-11-29 (the dimmer replaced the 20 ms slots of the SSR): the flow In is MEASURED over each window of 1 s, and the level is
   corrected by `FLOW_LIMIT_GAIN` % per ml/s of difference with the limit (an integral correction), from `FLOW_LIMIT_START_LEVEL` 60 %,

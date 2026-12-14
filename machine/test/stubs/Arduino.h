@@ -72,6 +72,7 @@ extern StubDimmer stubDimmer;
 extern unsigned long stubNow;   // what millis() returns
 extern unsigned long stubMillisStep;   // added to stubNow after each call of millis() (0: the clock only moves when the test moves it)
 extern int stubPins[32];        // the level written to each pin by digitalWrite(), read by digitalRead()
+extern void (*stubDigitalHook)(uint8_t pin, uint8_t level);   // called at each digitalWrite(), to check the order of the outputs
 extern void (*stubAnalogHook)(uint8_t pin, int value);   // called by analogWrite(), if set (a test can look at the screen at that moment)
 extern void (*stubDelayHook)(unsigned long);   // called by delay(), if set (a test can look at the screen meanwhile)
 char* itoa(int,char*,int);

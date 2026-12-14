@@ -1,6 +1,6 @@
 /*
-  ExtractionController: the extraction state machine and its actuators:
-  the pump (its SSR and the level of its dimmer, see pumpLevel()) and the 3-way solenoid valve relay.
+  ExtractionController: the extraction state machine. It decides what the pump and the 3-way solenoid valve do;
+  PumpController (pump/PumpController.h) does it: the relays, the level of the dimmer, the regulation.
   It uses the flow sensors to know the volume in the cup (estimated, see Config.h) and the flow
   of the water entering the boiler.
   Knows nothing about the encoder, the heater or the screen.
@@ -48,7 +48,7 @@
 #include "../Config.h"
 #include "../drivers/FlowSensor.h"
 #include "../settings/Journal.h"   // EndReason
-#include "../pump/FlowLimit.h"             // the flow limit of RUNNING (test, Nano R4)
+#include "../pump/PumpController.h"   // the pump and the valve, the regulation of the pump
 #include "Volume.h"               // where the water is counted (the interface)
 #include "FlowVolume.h"           // the water from the flow sensors
 #include "Scale.h"                // the weights of the Bluetooth scale, sent by the phone app
@@ -56,7 +56,6 @@
 #include "ShotProfile.h"           // the phases of the extraction (profile in the GaggiMate format)
 #include "PuckResistance.h"        // the end of the "Auto" pre-infusion
 #include "WaterEnd.h"              // the water is about to stop: the heater is told
-#include "../pump/PressureControl.h"       // the level of the pump that holds a pressure (PRESSURE pumps, pressure limits)
 
 // The states PREINFUSION..MANUAL are what the screen and the machine see of the phases of the profile (ShotProfile.h, made by
 // makeAutoProfile() / makeManualProfile()): a pre-infusion phase whose pump runs is PREINFUSION, one whose pump is off is
@@ -203,7 +202,7 @@ class ExtractionController {
     // END_OVERPRESSURE), and the controller stays in EXTRACTION_ERROR_NO_WATER until the reboot: clearError() is ignored, nothing
     // starts, the cooldown pump stays off. The machine shows it as the no-water error (the drop blinks).
     void pressureFault();
-    bool pressureLocked() const { return pressureLocked_; }
+    bool pressureLocked() const { return pump_.locked(); }
 
     // True while something runs (an extraction, a warm up or a flush), even while the pump is stopped (PREINFUSION_WAIT).
     bool isActive() const {
@@ -265,7 +264,7 @@ class ExtractionController {
 
     // The level of the pump (%) the dimmer must apply: 0 when the pump is off (its SSR is off too), the level of the phase in the
     // profile (PUMP_LEVEL_FULL in the flush, the warm up and the cooldown), the level of the flow limit in RUNNING. The machine gives it to the dimmer (drivers/PumpDimmer.h).
-    uint8_t pumpLevel() const { return pumpLevel_; }
+    uint8_t pumpLevel() const { return pump_.level(); }
 
     // The delay (seconds of flow) by which the pump is stopped before the target, see coffee/StopDelay.h. Each source has its own:
     // the flow sensors and the scale. The machine gives the saved ones at the start-up and saves a new one when ...Learned() says
@@ -320,7 +319,6 @@ class ExtractionController {
     bool degraded() const { return degraded_; }
 
   private:
-    bool pressureLocked_ = false;   // an overpressure happened: nothing runs until the reboot (see pressureFault())
     // Seconds left of a phase (rounded up), given its duration
     uint16_t secondsLeft(uint32_t phaseDurationMs, uint32_t now) const;
 
@@ -336,11 +334,11 @@ class ExtractionController {
 
     // The pump of the phase in progress is regulated (a FLOW or a PRESSURE pump of the profile; not the flush nor the warm up)
     bool pumpRegulated() const;
-    // The level of a regulated pump, computed every PRESSURE_CONTROL_PERIOD_MS (FlowLimit for the flow, PressureControl for the
-    // pressure; with a limit, the lower of the two levels)
-    void regulatePump(uint32_t now);
-    // The start of the regulation in a new phase: the start values of its transition and the controllers, from the pump as it is
-    void beginRegulation(uint32_t now);
+    // The start of the regulation in a phase: the start value of its transition, then the pump
+    void beginRegulation(uint32_t now, bool valveOpen);
+    // What the regulated pump of the phase must do now, and the measures it needs
+    PumpCommand pumpCommand(uint32_t now) const;
+    PumpMeasures pumpMeasures();
     // The extraction runs the AUTO profile of the menu (its stop delay is not learned under a flow limit, see finish())
     bool autoProfile() const;
 
@@ -368,11 +366,7 @@ class ExtractionController {
     // brought up to date
     void settle(uint32_t now);
 
-    void setPump(uint8_t level);   // the SSR is on for any level above 0
-    void setValve(bool open);
-
-    uint8_t pumpPin_;
-    uint8_t valvePin_;
+    PumpController pump_;       // the relays of the pump and of the valve, the regulation, the lock after an overpressure
     FlowSensor &flow_;          // shared: the no-flow safety and the flow limit read the volume In
     FlowVolume flowVolume_;     // the water of the flow sensors: always counted
     Scale scale_;               // the weights sent by the phone app
@@ -405,28 +399,14 @@ class ExtractionController {
     float flowCheckMl_;         // volume In at the last progress seen (no-flow safety)
     uint32_t flowCheckAt_;      // time of that progress
 
-    // The pressure (see setPressure()) and the regulation of the pump
+    // The pressure (see setPressure()) and the transition of the phase
     float pressureBar_ = 0.0f;
     float pressureRate_ = 0.0f;
     bool pressureValid_ = false;
-    PressureControl pressureControl_;
     float phaseStartSetpoint_ = 0.0f;   // where the transition of the phase starts (measured if adaptive, else the previous setpoint)
-    float lastPressureSetpoint_ = 0.0f; // the last setpoints of the previous phases, for a transition that is not adaptive
-    float lastFlowSetpoint_ = 0.0f;
-    uint32_t controlAt_ = 0;            // when the last step of the regulation was DUE: the steps are on a fixed grid (regulatePump())
-    uint32_t lastControlAt_ = 0;        // when it really ran: the time step (dt) of the controllers
-    // A CONSTANT_FLOW pump (see ShotProfile.h): the flow it holds (0 = not measured yet in this phase), and the measure under way
-    float constantFlowMlPerS_ = 0.0f;
-    float constantFlowStartMl_ = -1.0f; // In - Out when the measure started (< 0: not started)
-    uint32_t constantFlowStartAt_ = 0;
-    // Its step of the regulation: full pump, the measure, then the ceiling. Returns the level of the pump.
-    uint8_t regulateConstantFlow(uint32_t now);
-    uint32_t levelSentAt_ = 0;          // the last level given to the dimmer by the regulation
 
     WaterEnd waterEnd_;         // see waterEnding()
-    FlowLimit flowLimit_;       // the level of the pump while the limit applies (RUNNING)
     float flowLimitMlPerS_ = 0.0f;   // the setting; put in the profile at start()
-    uint8_t pumpLevel_ = 0;     // the level of the pump (%), see pumpLevel()
     uint8_t preinfusionPump_ = 0;   // see setPreinfusionPump()
     uint16_t preinfusionTimeout_ = 0;   // see setPreinfusionTimeout()
     bool paused_ = false;           // no water in an AUTO / profile extraction: waits for resume()
