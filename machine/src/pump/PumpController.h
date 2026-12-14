@@ -70,6 +70,8 @@ class PumpController {
     // Runs this step (only when stepDue())
     void step(const PumpCommand &command, const PumpMeasures &measures, uint32_t now);
 
+    // A new extraction: the setpoints of the previous one are forgotten
+    void newExtraction();
     // The flow held by PUMP_HOLD_CONSTANT_FLOW (ml/s), 0 = not measured yet in this phase
     float constantFlow() const { return constantFlowMlPerS_; }
     // The last setpoints of the steps that ran, kept from one phase to the next: where a transition that is not adaptive starts

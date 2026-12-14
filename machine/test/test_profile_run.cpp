@@ -189,6 +189,32 @@ int main() {
     CHECK(fabsf(e.pumpSetpoint(now + 1000) - (before + 9.0f / ramp.phases[0].transitionSeconds)) < 0.01f);
   }
 
+  // ---- a transition that is not adaptive in the first regulated phase starts from 0, not from where the previous extraction ended
+  {
+    ShotProfile ramp = profileAt(3);
+    ramp.phases[0] = ramp.phases[2];
+    ramp.phaseCount = 1;
+    ramp.phases[0].targetCount = 0;
+    ramp.phases[0].durationSeconds = 0;
+    ramp.phases[0].adaptive = 0;
+    FlowSensor f;
+    ExtractionController e(4, 16, f);
+    e.begin();
+    t = 0;
+    e.setPressure(0.0f, 0.0f, true);
+    e.startProfile(0, ramp);
+    pass(e, 100, 2.0f);
+    for (uint32_t now = 200; now <= 4000; now += 100) {      // the ramp ends at 9 bar, the setpoint of this extraction
+      f.in += 0.5f;
+      pass(e, now, 9.0f);
+    }
+    CHECK(e.pumpSetpoint(4000) == 9.0f);
+    e.stop(EXTRACTION_IDLE);
+    t = 60000;
+    e.startProfile(60000, ramp);
+    CHECK(fabsf(e.pumpSetpoint(60000)) < 0.01f);
+  }
+
   // ---- Constant Flow, no water during the measure of the flow (or right after it): it is measured again after the pause
   for (uint32_t dryAt = 0; dryAt <= 4000; dryAt += 4000) {   // no water at all; the water stops in the middle of the measure
     ShotProfile constant = profileAt(2);

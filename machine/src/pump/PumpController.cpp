@@ -49,6 +49,11 @@ void PumpController::lock() {
 // ------------------------------------------------------------
 // The regulation
 
+void PumpController::newExtraction() {
+  lastPressureSetpoint_ = 0.0f;
+  lastFlowSetpoint_ = 0.0f;
+}
+
 void PumpController::newPhase() {
   constantFlowMlPerS_ = 0.0f;
   constantFlowStartMl_ = -1.0f;

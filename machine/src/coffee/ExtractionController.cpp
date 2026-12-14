@@ -122,6 +122,7 @@ bool ExtractionController::beginExtraction_(uint32_t pressTime, bool weigh) {
   scaleLost_ = false;
   startedWeighed_ = (volume_ == &scaleVolume_);
   volume_->begin();   // the counters restart
+  pump_.newExtraction();
   volumeMl_ = 0;
   netMl_ = 0.0f;
   finishedNormally_ = false;
