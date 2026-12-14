@@ -702,7 +702,7 @@ void ExtractionController::enterPhase(ExtractionState phase, uint32_t now) {
   }
 
   if (flags & PHASE_PUMP) {
-    startPhasePump(phase, now, valveOpen);
+    startPhasePump(phase, now, valveOpen, false);
   } else {
     pump_.run(valveOpen, 0);   // PREINFUSION_WAIT keeps it open: the pressure is held in the puck
   }
@@ -721,9 +721,9 @@ void ExtractionController::enterPhase(ExtractionState phase, uint32_t now) {
 }
 
 // The pump of a phase starts (the valve opened first): its level from the regulation, the profile, or full for the flush and the warm up
-void ExtractionController::startPhasePump(ExtractionState phase, uint32_t now, bool valveOpen) {
+void ExtractionController::startPhasePump(ExtractionState phase, uint32_t now, bool valveOpen, bool resumed) {
   if (pumpRegulated()) {
-    beginRegulation(now, valveOpen);   // the level of the pump comes from the regulation from now on
+    beginRegulation(now, valveOpen, resumed);   // the level of the pump comes from the regulation from now on
   } else if (phase == EXTRACTION_FLUSHING || phase == EXTRACTION_WARMING) {
     pump_.run(valveOpen, PUMP_LEVEL_FULL);
   } else {
@@ -758,7 +758,7 @@ uint32_t ExtractionController::resume(uint32_t now) {
   if (state_ == EXTRACTION_PREINFUSION) {
     puck_.begin(now);   // "Auto": the pump starts again, its flow is judged afresh
   }
-  startPhasePump(state_, now, (flagsOf(state_) & PHASE_VALVE) != 0);
+  startPhasePump(state_, now, (flagsOf(state_) & PHASE_VALVE) != 0, true);
   DEBUG_PRINTLN(F("Resumed"));
   return pausedMs;
 }
@@ -798,12 +798,17 @@ float ExtractionController::pressureSetpoint(uint32_t now) const {
 }
 
 // The setpoints of the previous phase are kept for the transitions that are not adaptive (GaggiMate: they start from the setpoint of
-// the pump, the adaptive ones from the measure).
-void ExtractionController::beginRegulation(uint32_t now, bool valveOpen) {
+// the pump, the adaptive ones from the measure). After a pause such a transition keeps its start, as its time goes on where it stopped:
+// from the last setpoint, which is already on the way, the setpoint would jump ahead.
+void ExtractionController::beginRegulation(uint32_t now, bool valveOpen, bool resumed) {
   const ProfilePhase &phase = profile_.phases[phaseIndex_];
   const bool pressureMode = phase.pump.mode == PROFILE_PUMP_PRESSURE;
   const float measured = pressureMode ? (pressureValid_ ? pressureBar_ : 0.0f) : volume_->waterRateMlPerSec();
-  phaseStartSetpoint_ = phase.adaptive ? measured : (pressureMode ? pump_.lastPressureSetpoint() : pump_.lastFlowSetpoint());
+  if (phase.adaptive) {
+    phaseStartSetpoint_ = measured;
+  } else if (!resumed) {
+    phaseStartSetpoint_ = pressureMode ? pump_.lastPressureSetpoint() : pump_.lastFlowSetpoint();
+  }
   pump_.beginRegulation(valveOpen, pumpCommand(now), pumpMeasures(), now);
 }
 

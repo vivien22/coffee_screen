@@ -334,8 +334,8 @@ class ExtractionController {
 
     // The pump of the phase in progress is regulated (a FLOW or a PRESSURE pump of the profile; not the flush nor the warm up)
     bool pumpRegulated() const;
-    // The start of the regulation in a phase: the start value of its transition, then the pump
-    void beginRegulation(uint32_t now, bool valveOpen);
+    // The start of the regulation in a phase: the start value of its transition, then the pump. resumed: after a pause, not a new phase
+    void beginRegulation(uint32_t now, bool valveOpen, bool resumed);
     // What the regulated pump of the phase must do now, and the measures it needs
     PumpCommand pumpCommand(uint32_t now) const;
     PumpMeasures pumpMeasures();
@@ -413,7 +413,7 @@ class ExtractionController {
     bool degraded_ = false;         // this extraction had a pause or an "Auto" timeout: not calibratable(), until the next start()
     uint32_t pausedAt_ = 0;
     void pause(uint32_t now);
-    void startPhasePump(ExtractionState phase, uint32_t now, bool valveOpen);
+    void startPhasePump(ExtractionState phase, uint32_t now, bool valveOpen, bool resumed);
     PuckResistance puck_;       // the end of an "Auto" pre-infusion (a phase with a PROFILE_TARGET_RESISTANCE)
 
     bool settled_;              // the water after the stop is measured (given once by takeSettled())

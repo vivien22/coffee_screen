@@ -159,7 +159,38 @@ int main() {
   }
 
   if (fails == 0) {
-    printf("test_profile_run: ALL OK\n");
+    // ---- a pause (no water) in the middle of a transition that is not adaptive: the setpoint goes on from where it stopped
+  {
+    ShotProfile ramp = profileAt(3);
+    ramp.phases[0] = ramp.phases[2];                         // the Ramp of Gagne alone: to 9 bar...
+    ramp.phaseCount = 1;
+    ramp.phases[0].targetCount = 0;
+    ramp.phases[0].durationSeconds = 0;
+    ramp.phases[0].adaptive = 0;                             // ...from the last setpoint (0)
+    ramp.phases[0].transitionSeconds = 2.0f * NO_FLOW_TIMEOUT_MS / 1000.0f;
+    FlowSensor f;
+    ExtractionController e(4, 16, f);
+    e.begin();
+    t = 0;
+    e.setPressure(0.0f, 0.0f, true);
+    e.startProfile(0, ramp);
+    uint32_t now = 0;
+    while (!e.paused() && now < 2 * NO_FLOW_TIMEOUT_MS) {    // no water enters
+      now += 10;
+      pass(e, now, 2.0f);
+    }
+    CHECK(e.paused());
+    const float before = e.pumpSetpoint(now);
+    CHECK(fabsf(before - 4.5f) < 0.1f);                      // half way
+    now += 20000;
+    t = now;
+    CHECK(e.resume(now) == 20000);
+    CHECK(fabsf(e.pumpSetpoint(now) - before) < 0.01f);
+    pass(e, now + 1000, 2.0f);
+    CHECK(fabsf(e.pumpSetpoint(now + 1000) - (before + 9.0f / ramp.phases[0].transitionSeconds)) < 0.01f);
+  }
+
+  printf("test_profile_run: ALL OK\n");
   }
   return fails;
 }
