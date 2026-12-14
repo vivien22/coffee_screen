@@ -1,6 +1,7 @@
 // FlowRecorder.cpp: see FlowRecorder.h
 
 #include "FlowRecorder.h"
+#include <string.h>   // memmove
 
 void FlowRecorder::begin(uint32_t now) {
   count_ = 0;
