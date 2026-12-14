@@ -244,7 +244,7 @@ bridge was a repository of its own (github.com/vivien22/esp32_bridge, archived) 
 - **Scale:** it connects to the Timemore Dot and sends each weight to the R4 (`w 36.4`), so an extraction can stop on the weight.
   When the R4 prints the line `TARE` (its start button, or a short push of its encoder), the scale is tared.
 - **Journal page:** http://coffee-screen.local is the journal page of the machine (the curves, every extraction, the settings, the
-  weight and the Tare button), from a PC or a phone on the same Wi-Fi, no cable. The page is `machine/tools/journal_viewer.html` of
+  weight and the Tare button), from a PC or a phone on the same Wi-Fi, no cable. The page is `web/journal_viewer.html` at the root of
   this repository (the only copy); `web/bridge_shim.js` links it to the bridge; `tools/embed_page.py` puts both, compressed, into the
   firmware at every build. A change of the page changes the version of the bridge: `tools/check.sh deploy` (at the root) updates it.
 - **Bridge page:** http://coffee-screen.local/status shows the R4, the scale, the Wi-Fi, the R4 update and the journal as text.

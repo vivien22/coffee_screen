@@ -1,5 +1,5 @@
 # PlatformIO extra script of the bridge envs: puts the journal page into the firmware. The page of the machine
-# (machine/tools/journal_viewer.html of this repository: the only copy, read here at every build) with web/bridge_shim.js before its
+# (web/journal_viewer.html at the root of the repository: the only copy, read here at every build) with bridge/web/bridge_shim.js before its
 # script, compressed, written to src/bridge/page.h (generated, not committed).
 import gzip
 import os
@@ -14,8 +14,8 @@ def read(*path):
         return file.read()
 
 
-# The bridge and the machine are two PlatformIO projects side by side in the same repository
-PAGE = os.path.join("..", "machine", "tools", "journal_viewer.html")
+# The page is in web/ at the root of the repository, beside this PlatformIO project
+PAGE = os.path.join("..", "web", "journal_viewer.html")
 try:
     page = read(PAGE)
 except OSError:

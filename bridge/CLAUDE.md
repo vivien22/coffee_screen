@@ -22,7 +22,7 @@ repository esp32_bridge, archived), beside the machine in `machine/`. It is a Pl
   through its console (`j`, `s`, `w <grams>`), with a web page and updates over the Wi-Fi (env `esp32s3_bridge_ota`). `lib/UsbCdcHost`
   is our own small CDC-ACM host (the Arduino core has no driver); `CdcDescriptor.*` is pure C++ (`test/test_cdc.cpp`). Never set 1200
   baud on the R4 except in `rebootToBootloader()`: with DTR low it reboots into its bootloader. `wifi_secrets.h` is never committed. The journal page is
-  `machine/tools/journal_viewer.html` (the only copy, embedded at every build by `tools/embed_page.py` with `web/bridge_shim.js`: `/`
+  `web/journal_viewer.html` at the root of this repository (the only copy, embedded at every build by `tools/embed_page.py` with `web/bridge_shim.js`: `/`
   serves it, `/status` the bridge page); a change of the page is a change of the machine AND of the bridge (both read it). Done: the journal, the scale
   weights to the R4, the tare on its line TARE, `/command` and `/state` for the phone app (README). `/command?c=...` accepts EVERY console line of the R4
   (asked by the user 2026-12-11: `b`, `d`, `e`, `c ...`, ...): those of the app and `p` keep their end marker (kinds 1 to 3), any other printable

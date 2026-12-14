@@ -32,7 +32,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
- * The page tools/journal_viewer.html of the firmware, with this class as its serial line. The machine is connected when it is
+ * The page web/journal_viewer.html of the repository, with this class as its serial line. The machine is connected when it is
  * plugged in (that also opens the app, see the manifest), or by AndroidSerial.connect() (the Connect button of the page, for an app
  * opened by hand). The page gets linkChanged(connected, message); once connected, read()
  * gives journalReceived(text) or journalFailed(message), settings() and set(name, value) give settingsReceived(text) or

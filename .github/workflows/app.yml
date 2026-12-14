@@ -4,16 +4,16 @@ on:
   push:
     paths:
       - "app/**"
-      - "machine/tools/journal_viewer.html"
+      - "web/journal_viewer.html"
       - ".github/workflows/app.yml"
   pull_request:
     paths:
       - "app/**"
-      - "machine/tools/journal_viewer.html"
+      - "web/journal_viewer.html"
       - ".github/workflows/app.yml"
 jobs:
   android:
-    # The Android app (app/, with machine/tools/journal_viewer.html copied in at the build): built on every push so that a change of
+    # The Android app (app/, with web/journal_viewer.html copied in at the build): built on every push so that a change of
     # the app or of the page that does not compile is seen at once, without a PC. The debug APK is kept as an artifact of the run (signed
     # with the debug key of the runner, not the one of the PC: an app installed from Android Studio must be uninstalled first).
     runs-on: ubuntu-latest

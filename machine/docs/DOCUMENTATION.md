@@ -387,7 +387,7 @@ alternate: the journal goes on in one, the screen draws in the next (`CoffeeMach
 answer to `p`, a TARE) first ends the journal line being written, then the journal goes on. A host that reads nothing for 2 s drops the
 rest of the journal.
 
-**The simplest way: double-click `tools/read_journal.bat`** (or open `tools/journal_viewer.html` in Chrome or Edge). The page reads the USB serial
+**The simplest way: double-click `web/read_journal.bat`** (at the root of the repository, or open `web/journal_viewer.html` in Chrome or Edge). The page reads the USB serial
 port itself (Web Serial API), sends `j`, and draws the journal: a summary, the water of each extraction,
 the **flow curves** (below), a table, and the text the machine sent. The first time it asks which port is the machine (then it remembers: the next time the journal is read
 as soon as the page opens). It closes the port after the answer, so nothing stays blocked; close the serial monitors before. The button
@@ -415,7 +415,7 @@ Without the board on its USB, the app looks for the **coffee bridge** on the Wi-
 and the Tare button are those of the scale it holds. That is the only use the app makes of the network. The bridge also serves this
 same page to a browser, and flashes the board over the Wi-Fi (see its README). Sent while the machine is off, the firmware is kept by
 the bridge and written when the machine is switched on (`sh tools/check.sh deploy` then prints a line `WAIT` and ends with the
-status 2); the bridge page `/status` shows the version the board runs (its answer to `v`) and the one waiting. The page is `tools/journal_viewer.html`, copied into the app at every build.
+status 2); the bridge page `/status` shows the version the board runs (its answer to `v`) and the one waiting. The page is `web/journal_viewer.html`, copied into the app at every build.
 
 Build it with Android Studio (*Open*, the `app` folder at the root of the repository) or from that folder with `./gradlew assembleDebug` (`JAVA_HOME` = the
 `jbr` folder of Android Studio, `local.properties` with `sdk.dir=...`), then install `app/build/outputs/apk/debug/app-debug.apk` on
@@ -427,7 +427,7 @@ the phone. A debug APK is signed with the key of the computer that built it: one
 
 #### Settings from the phone
 
-The tab **Settings** of the app, and of `tools/journal_viewer.html` in Chrome or Edge on a PC, uses the command `s`. It is a line: `s` and a newline lists the settings, one `SET <name> <value> <min> <max> <default>
+The tab **Settings** of the app, and of `web/journal_viewer.html` in Chrome or Edge on a PC, uses the command `s`. It is a line: `s` and a newline lists the settings, one `SET <name> <value> <min> <max> <default>
 <lowest>` line each between `SETTINGS` and `END`; `s <name> <value>` changes one and answers `OK <name> <value>` once it is applied
 and written, or `ERR <reason>`. A change is refused (`ERR busy`) during an extraction, a flush, a warm up, the steaming mode and
 its cooldown; a value outside its limits is refused (`ERR out of range`). The app is not needed: any serial monitor does.

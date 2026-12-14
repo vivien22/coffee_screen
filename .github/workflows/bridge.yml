@@ -6,13 +6,13 @@ on:
   push:
     paths:
       - "bridge/**"
-      - "machine/tools/journal_viewer.html"
+      - "web/journal_viewer.html"
       - "tools/version.py"
       - ".github/workflows/bridge.yml"
   pull_request:
     paths:
       - "bridge/**"
-      - "machine/tools/journal_viewer.html"
+      - "web/journal_viewer.html"
       - "tools/version.py"
       - ".github/workflows/bridge.yml"
 

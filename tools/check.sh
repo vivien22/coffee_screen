@@ -104,7 +104,7 @@ n=$(grep -v uninitMemberVarNoCtor "$LOG/cppcheck.log" | grep -cE "error|warning"
 if [ "$n" = 0 ]; then echo "ok   cppcheck"; else fail "cppcheck ($n)" "$LOG/cppcheck.log" "error|warning"; fi
 
 # 4. the self-test of the journal page in headless Chrome (its title says ALL OK)
-page="file:///$(cygpath -m "$PWD/tools/journal_viewer.html" 2>/dev/null || echo "$PWD/tools/journal_viewer.html")#test"
+page="file:///$(cygpath -m "$ROOT/web/journal_viewer.html" 2>/dev/null || echo "$ROOT/web/journal_viewer.html")#test"
 title=$("$CHROME" --headless=new --disable-gpu --virtual-time-budget=5000 --dump-dom "$page" 2>/dev/null | grep -o "<title>[^<]*</title>" | head -1)
 case "$title" in
   "<title>ALL OK</title>") echo "ok   page self-test" ;;

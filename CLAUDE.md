@@ -2,10 +2,12 @@
 
 Since 2026-12-09 the repository holds the parts of the coffee machine side by side (asked by the user, so that they can no longer
 drift apart):
-- `machine/`: the firmware of the coffee machine (Arduino Nano R4, PlatformIO), its tests and the journal page. Its own rules:
+- `machine/`: the firmware of the coffee machine (Arduino Nano R4, PlatformIO), its tests and its tools. Its own rules:
   `machine/CLAUDE.md`.
 - `app/`: the Android app (Gradle), which shows the journal page on a phone, by USB to the R4 or by the Wi-Fi to the bridge. Its rules
   are in `machine/CLAUDE.md` (section of the journal), where they were before it moved out of `machine/tools/android` (2026-12-09).
+- `web/`: the journal page (`journal_viewer.html`, and `read_journal.bat` to open it), one copy for the browser, the app and the bridge
+  (it was in `machine/tools/` until 2026-12-14). Its rules are in `machine/CLAUDE.md` (section of the journal).
 - `hardware/`: the mechanical parts (`display_mount`, the 3D printed support of the screen).
 - `bridge/`: the ESP32-S3 bridge (USB host of the Nano R4, scale, Wi-Fi, PlatformIO). Its own rules: `bridge/CLAUDE.md`. It was the repository
   esp32_bridge (archived); its history was rewritten under `bridge/` and merged.
@@ -29,7 +31,7 @@ The rules below apply to both; the rules of a part apply inside its folder.
 ## Versions (`tools/version.py`)
 - Each firmware gets `<short hash>[+dirty] <date and time>` of the LAST COMMIT THAT TOUCHES ITS OWN FILES, listed by
   `custom_version_paths` in its `platformio.ini` (machine: `machine/` without its tests, tools and docs; bridge: `bridge/` without its
-  tests and docs, plus `machine/tools/journal_viewer.html`; both: `tools/version.py`). A new file that changes a firmware must be inside
+  tests and docs, plus `web/journal_viewer.html`; both: `tools/version.py`). A new file that changes a firmware must be inside
   those paths, or the version would not follow it.
 - The R4 answers `v` with `VERSION <v>` and holds `COFFEE_VERSION=<v>` in its image; the bridge reads both. Change that format on both
   sides in the same commit.

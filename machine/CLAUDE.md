@@ -135,7 +135,7 @@ CJMCU-111 encoder, MAX31865 + PT100, heater driven by a model of the boiler, pum
   longest console pass ~29 ms, the checksum of one curve read from the data flash) so that it never stalls the pump regulation (the journal and the drawing of the screen take turns while it goes out, `oddPass_`); the longest pass with the pump of each AUTO extraction is kept in the journal entry (`slowPass`, 6 free bits, 2 ms steps) and shown as `| pass N ms` at the end of the line (not when 0); `p` also prints a `TASKS` line (longest time per task, pump on in brackets). Since the same day
   console text goes through `drivers/ConsoleOut` (never more than `availableForWrite()`, dropped when nothing is read; the command `d` too since
   2026-12-08, and the `DEBUG_PRINT` traces are dropped when the buffer is short): do not use `Serial.print` for the console. `settings/BootLog` + `platformTrace()` (VBTBKR[500]) keep
-  why and where it restarted. `tools/journal_viewer.html` (double-click `tools/read_journal.bat`: Chrome or Edge, Web Serial, sends `j`, closes the
+  why and where it restarted. `../web/journal_viewer.html` (double-click `../web/read_journal.bat`: Chrome or Edge, Web Serial, sends `j`, closes the
   port, draws; `#test` = self test, `#demo` = example) or `tools/journal_view.py --port COM12` ask and draw. The old sketch `tools/journal_dump.cpp` is gone. Tests: `test_journal`, `test_serial_console` (the stub `Serial` of
   `test/stubs/Arduino.h` keeps `out` and gives `in`) and `journal()` of `test_machine`.
 - Standby screen off (asked by the user 2026-12-08): `STANDBY_SCREEN_OFF_MINUTES` 10 after the standby began the backlight goes off
@@ -145,7 +145,7 @@ CJMCU-111 encoder, MAX31865 + PT100, heater driven by a model of the boiler, pum
   and its curve are in the flash (`ExtractionJournal::takeChanged()`); the bridge then reads `j` to renew its copy. Test
   `journalNotified()` of `test_machine`.
 - ESP32 bridge (`bridge/` of this repository, 2026-12-08): the ESP32-S3 as USB host of the R4: scale, journal page over Wi-Fi, R4 flash
-  (`POST /update`). It embeds `tools/journal_viewer.html` at every build (no copy any more since 2026-12-09): a change of the page is a
+  (`POST /update`). It embeds `../web/journal_viewer.html` at every build (no copy any more since 2026-12-09): a change of the page is a
   change of the bridge too. Since 2026-12-09 (asked by the user)
   an image sent while the R4 is off waits in the bridge and is written at the next power-on; console `v` answers `VERSION <v>` and the
   image holds `COFFEE_VERSION=<v>` (`src/Version.h`, `tools/version.py` at the root): keep that format, the bridge reads it. The version
@@ -153,7 +153,7 @@ CJMCU-111 encoder, MAX31865 + PT100, heater driven by a model of the boiler, pum
   tools and docs), not the HEAD. `tools/check.sh deploy` (at the root) prints `WAIT` and exits 2 when the R4 is pending. The app uses it
   (`BridgeLink`) when the board is not on its USB.
 - Android app (`app/` at the root of the repository, `machine/tools/android/` until 2026-12-09; asked by the user 2026-12-05, tried on their S26+): Java, usb-serial-for-android, a WebView of
-  `tools/journal_viewer.html` (copied at build: a single viewer; the page talks to the app through `window.AndroidSerial`, hides the raw
+  `../web/journal_viewer.html` (copied at build: a single viewer; the page talks to the app through `window.AndroidSerial`, hides the raw
   text there, smoothing checked by default everywhere). The page has the Journal / Settings tabs in the browser too (Web Serial, port closed after each command; asked 2026-12-05). Plugging the board in opens the app and connects (asked 2026-12-05, REPLACES the "no automatic connection" asked earlier that day); else a Connect button (port kept open, `MachineLink`), tabs Journal / Settings. A change of the `j` or `s` answers or of the page needs the app rebuilt:
   `./gradlew assembleDebug` in `app/` (root) with `JAVA_HOME` = `C:/Program Files/Android/Android Studio/jbr`.
   The CI builds it too on every push (job `android` of `.github/workflows/app.yml` at the root, asked by the user 2026-12-06) and keeps the debug
@@ -385,7 +385,7 @@ CJMCU-111 encoder, MAX31865 + PT100, heater driven by a model of the boiler, pum
 - Boiler on / off (asked by the user 2026-12-08, to leave the machine powered during the development): remote setting `boiler`
   (`Settings::boiler`, 1 = heats; first of the MACHINE list), stored apart at `BOILER_ADDRESS` 8186 (`BOILER_OFF` 0xB0 = off, blank =
   on; written with the remote area by `saveRemote()`, one block operation). Off: `heating` is false in `CoffeeMachine::update()` (as in
-  standby), kept through a restart; nothing on the screen of the machine. The page (`tools/journal_viewer.html`, also the app and the
+  standby), kept through a restart; nothing on the screen of the machine. The page (`../web/journal_viewer.html`, also the app and the
   bridge) shows it as a switch at the top of the Settings tab, not as a row. Tests: `boilerOff()` of test_machine, test_remote_settings.
 - Errors: no water (MANUAL, warm up, cooldown) makes the drop blink every 600 ms until a push of the start button (the only way to clear it); a probe fault (ONE faulty reading, latched until the
   reboot, asked by the user 2026-12-05; it was 3 in a row before) shows a white, larger "ERR" in place of the temperature (heater off).

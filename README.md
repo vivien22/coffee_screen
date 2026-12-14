@@ -19,13 +19,14 @@
 > This code is not a substitute for an independent thermal fuse / thermostat on the boiler.
 > You work on a mains-powered machine with hot water and pressure: do it at your own risk.
 
-## The two parts
+## The folders
 
 | Folder | What it is | Read |
 |---|---|---|
-| [`machine/`](machine/) | The firmware of the machine on an **Arduino Nano R4**: boiler, pump, valve, flow sensors, round screen and knob, profiles, journal of the extractions. Also the journal page (`machine/tools/journal_viewer.html`). | [README](machine/README.md) · [Documentation](machine/docs/DOCUMENTATION.md) |
+| [`machine/`](machine/) | The firmware of the machine on an **Arduino Nano R4**: boiler, pump, valve, flow sensors, round screen and knob, profiles, journal of the extractions. | [README](machine/README.md) · [Documentation](machine/docs/DOCUMENTATION.md) |
 | [`bridge/`](bridge/) | The **ESP32-S3** plugged into the Nano R4 by USB: the Timemore Dot scale, the journal page over the Wi-Fi (http://coffee-screen.local), the update of the Nano R4 over the Wi-Fi. | [README](bridge/README.md) |
 | [`app/`](app/) | The **Android app** "Ascaso connect": the journal page on a phone, by USB to the Nano R4 or through the bridge, and the scale. | [On a phone](machine/docs/DOCUMENTATION.md#the-journal-on-a-phone) |
+| [`web/`](web/) | The **journal page** (`journal_viewer.html`, and `read_journal.bat` to open it): the same one in a browser, in the app and in the bridge. | [The journal](machine/docs/DOCUMENTATION.md#the-journal-of-the-last-extractions) |
 | [`hardware/`](hardware/) | The mechanical parts: the 3D printed support of the screen. | [Display mount](hardware/display_mount/README.md) |
 
 `machine/` and `bridge/` are PlatformIO projects of their own: run `pio` from inside them (`cd machine && pio run`, `cd bridge && pio
@@ -33,7 +34,7 @@ run -e esp32s3_bridge`); `app/` is a Gradle project (`cd app && ./gradlew assemb
 
 ## What ties them together
 
-- **One journal page.** `machine/tools/journal_viewer.html` is the only copy: the browser opens it, the Android app copies it in at its
+- **One journal page.** [`web/journal_viewer.html`](web/journal_viewer.html) is the only copy: the browser opens it, the Android app copies it in at its
   build, and the bridge embeds it in its firmware at every build.
 - **One version script.** [`tools/version.py`](tools/version.py) gives each firmware the last commit that touches its own files (not the
   last commit of the repository): a change of the bridge alone does not make the Nano R4 look out of date.
