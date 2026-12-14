@@ -661,8 +661,8 @@ static void coldBoiler(){
   for(double probe: {30.0, 60.0, 74.0, 76.0, 93.0}){
     memset(EEPROM.mem,0xFF,64); SettingsStore st; st.load(); SAVE(st,preinfusion,0); SAVE(st,preinfusionWait,0);
     probeAt(probe); CoffeeMachine m; t=1000; m.begin(); for(int i=0;i<60;i++){ t+=100; m.update(); }
-    const bool full = probe < DEFAULT_TEMPERATURE+TEMPERATURE_OFFSET-PID_WORKING_RANGE;
-    if(full) CHECK(m.heater_.isOn());                                   // full power under (setpoint - 20) on the probe
+    const bool full = probe < DEFAULT_TEMPERATURE+TEMPERATURE_OFFSET-20;
+    if(full) CHECK(m.heater_.isOn());                                   // full power that far under the setpoint
     m.handleStartButton();
     bool pumpAlways=true, heaterSeen=false;
     for(int i=0;i<50;i++){ t+=100; m.flow_.in=m.flow_.in+0.05f; m.update(); pumpAlways=pumpAlways&&PUMPON&&pins[PIN_VALVE_RELAY]==1; heaterSeen=heaterSeen||m.heater_.isOn(); }
@@ -720,8 +720,10 @@ static void steaming(){
     CHECK(m.cooldown_.active() && !PUMPON && pins[PIN_VALVE_RELAY]==1);
     for(int i=0;i<(int)(COOLDOWN_REST_MS/100)+5;i++){ t+=100; m.update(); }                      // the rest is over: the second pulse
     CHECK(m.cooldown_.active() && PUMPON && pins[PIN_VALVE_RELAY]==1 && EEPROM.blockOps==ops);   // nothing is written meanwhile
-    // the heater does not take the water that goes through for flow to heat: no feedforward, the probe is far above the setpoint
+    // the heater does not take the water that goes through for flow to heat: the probe is far above the setpoint.
+    // The model of the boiler is told of it all the same (netFlowMlPerSec()): the cold water changes what is needed afterwards
     CHECK(m.extraction_.inflowMlPerSec()==0.0f && !m.heater_.isOn());
+    m.flow_.rate=300; t+=300; m.update(); t+=300; m.update(); CHECK(m.extraction_.netFlowMlPerSec()==5.0f && m.heater_.control_.flow_>2.0f && !m.heater_.isOn()); m.flow_.rate=0;
     // nothing to set on the cooldown screen: the turns and the double push are ignored
     m.adjustActiveParameter(5); m.handlePush(PUSH_DOUBLE); t+=100; m.update();
     CHECK(m.screen_.settings().temperature==DEFAULT_TEMPERATURE && m.screen_.settings().steamingTemperature==140 && m.screen_.coolingDown());
@@ -753,7 +755,7 @@ static void steaming(){
   steamOn(m); CHECK(m.steaming_);
   steamOff(m); CHECK(!m.steaming_ && m.cooldown_.active() && PUMPON && pins[PIN_VALVE_RELAY]==0);
   // the heater stays off for the whole cooldown, even with the probe under the brewing setpoint (asked by the user 2026-12-05), then heats again
-  probeAt(DEFAULT_TEMPERATURE+TEMPERATURE_OFFSET-30);   // far enough under it for full power (the PID of the stubs computes nothing)
+  probeAt(DEFAULT_TEMPERATURE+TEMPERATURE_OFFSET-30);   // far enough under it for full power
   { bool heated=false; for(int i=0;i<(int)(COOLDOWN_RINSE_MS/100)+10;i++){ t+=100; m.flow_.in+=0.5f; m.update(); heated=heated||(m.cooldown_.active() && m.heater_.isOn()); }
     CHECK(!heated); }
   CHECK(!m.cooldown_.active() && m.cooldown_.end()==COOLDOWN_DONE && !PUMPON && pins[PIN_VALVE_RELAY]==0);

@@ -7,7 +7,7 @@
 
 **A controller for an espresso machine on an Arduino Nano R4, built and used on an Ascaso Steel Uno Pro.** (The Nano R3 version is on the `r3` branch, no longer developed.)
 
-A round colour screen, one rotary encoder, a PID-controlled boiler, a pump, a 3-way valve and two flow
+A round colour screen, one rotary encoder, a boiler controlled from a model, a pump, a 3-way valve and two flow
 sensors that measure the volume in the cup. Everything is done with a single knob: turn to change a value,
 push to brew.
 
@@ -31,7 +31,7 @@ push to brew.
 | **Machine** | Ascaso Steel Uno Pro (the one this project is built and used on) |
 | **Screen** | GC9A01 round display, 240 x 240 |
 | **Input** | CJMCU-111 rotary encoder with push button |
-| **Temperature** | MAX31865 amplifier + PT100 probe, PID with feedforward on the water flow |
+| **Temperature** | MAX31865 amplifier + PT100 probe, power from a model of the boiler that knows the water flow |
 | **Brewing** | pump (dimmer in I2C on D0 / D1 and its SSR), 3-way valve relay, flow sensors "In" (A1) and "Out" (A2, OPV return) |
 | **Settings** | saved automatically in the EEPROM |
 
@@ -257,11 +257,12 @@ The **steam switch** (two positions, between A6 and GND) selects it: closed = st
 - **In standby** a move wakes the machine; closing it also enters the mode.
 - The level has to stay 30 ms to count (`STEAM_SWITCH_DEBOUNCE_MS`).
 
-In the steaming mode the machine only regulates the boiler (PID and heater) at the **steaming temperature**
+In the steaming mode the machine only regulates the boiler at the **steaming temperature**
 (**SteamingTemp**, 135 °C by default, `DEFAULT_STEAMING_TEMPERATURE`); the temperature of the brewing (**BrewingTemp**) is the one of the
 other modes, and both are kept in the EEPROM. The heater is at **full power** as soon as the temperature is more than 1 °C under
-SteamingTemp (`STEAM_FULL_POWER_BELOW`): the steam drawn makes it drop about 12 °C in a few seconds, and the PID alone stayed near 80 %.
-The PID keeps running and takes over above that.
+SteamingTemp (`STEAM_FULL_POWER_BELOW`): the steam drawn makes it drop about 12 °C in a few seconds.
+The model of the boiler goes on and takes over above that. It was identified near 90 °C only: simulated at 140 °C (probe) it stays stable
+and goes up to 16 °C over the setpoint with this rule, as the PID did in the same simulation (about 5 °C measured with the PID).
 
 - **No extraction**: the extraction is not updated (no volume is read), the pump and the valve stay off, the start / stop button does
   nothing, and the select button neither.
@@ -281,7 +282,8 @@ The PID keeps running and takes over above that.
   judged on the probe minus what the water of the last 16 s (`COOLDOWN_LAG_MS`) has still to take off (`COOLDOWN_LAG_DEG_PER_ML`, 0.07 °C per ml:
   a guess above the measured 0.044, the heater being off here and the boiler hotter): it stops before the probe has shown the whole fall.
   The console prints one line a second while it runs (`Cooldown probe ... anticipated ... recent ml ... pump ...`) to tune these values. **The heater is off for the whole cooldown**, its last
-  step included (asked 2026-12-05); the PID starts afresh when it is over or stopped. It also stops after 300 ml (`COOLDOWN_MAX_ML`: **close the
+  step included (asked 2026-12-05); the model of the boiler goes on meanwhile with the water that
+  goes through, so the heat needed afterwards is known when it is over or stopped. It also stops after 300 ml (`COOLDOWN_MAX_ML`: **close the
   steam wand before leaving the mode**, or the water comes out of it), after 140 s, or without a valid probe. **Without water** (less
   than 1 ml in the first 3.5 s of any pulse: the tank may run dry on the way) it stops and the drop blinks, as after an extraction, until a
   push of the start / stop button. A push of the start / stop button stops it (and starts nothing), and so does entering the steaming mode
@@ -481,7 +483,7 @@ where no phase regulates the pressure: only a PRESSURE pump counts, not the pres
 curve of 90 s now takes 1086 bytes in the EEPROM (6 curves of that length fit). The curves made before that date have no setpoint.
 
 **The temperature and the heater** (2026-12-14). The curve also holds, every half second, the temperature shown (probe - offset, steps of
-0.5 °C) and the power asked of the heater (%, the time on in the PID window, not the state of the relay): `| temp 930,935... | heat 0,100...`
+0.5 °C) and the power asked of the heater (%, the time on in the window of 1 s, not the state of the relay): `| temp 930,935... | heat 0,100...`
 (tenths of °C, 0 = no reading). The page draws both under the pump. They are there to judge the temperature regulation: a curve of 90 s with
 everything now takes 1446 bytes (4 curves of that length fit; about 14 of 30 s). The curves made before have neither, and stay readable.
 
@@ -642,6 +644,28 @@ it stops: the pump never pushes against a closed valve.
 
 ---
 
+### The regulation of the boiler
+
+Since 2026-12-14 (branch `mpc`) the power of the heater comes from a model of the boiler, in place of a PID with a feedforward.
+Everything known of it so far is simulated: the results, the records and the limits are in `tools/mpc/README.md`.
+
+- **The model** (`heating/BoilerControl`) has four temperatures (element, block, probe, probe after its filter of 2 s) and follows the real
+  boiler every 250 ms with the power the relay really let through and the water that enters (In − Out, smoothed over 0.5 s, 4.1 s late). The
+  probe corrects it, and an unknown power (at most 400 W) takes what it does not explain, as the integral of a PID.
+- **The power asked** is what holds the setpoint (losses and water) plus a gain on the difference between the model and the setpoint. The
+  relay is on for that part of each second. Far below the setpoint it is full power by itself.
+- **The end of the water**: the heat takes more than ten seconds to reach the water, so nothing more is heated for it 6 s before it stops
+  (`coffee/WaterEnd.h`). The end is predicted from what is left to the target volume and the flow into the cup (the one of the weight with the
+  scale), or from the time left in the "Time" profile. If more than 8 s are left after all, the heat comes back. Not in the pre-infusion, a pause, a
+  flush, a warm up, with less than 0.3 ml/s, nor when only the user knows the end ("Manual"). Without coffee it makes the drop larger.
+- **The model never stops** while the probe is valid: in standby, with the boiler switched off and in the cooldown it goes on with the relay
+  off, and is right when the heat comes back. It starts again from the probe at power-up and after a loop blocked for more than 2 s.
+- **The relay is off** whatever the model asks: without a valid probe, in standby, with the boiler switched off, in the cooldown, and with
+  the probe more than 10 °C over the setpoint (`HEATER_OVERHEAT_C`, no message, the heat comes back under it). This protects neither from a
+  relay that sticks nor from a loose probe that reads too low: that takes a thermal fuse.
+- **To change it**: the gains are never edited by hand. `tools/mpc/export_firmware.py` writes `heating/BoilerModel.h` and the traces the
+  host test `test_boiler_control` compares the firmware with. A new identification: `plants.py`, then that script.
+
 ## ⚖️ Cup volume and calibration
 
 The flow sensors measure the water that enters the boiler (**In**) and the water that returns through the
@@ -771,7 +795,7 @@ Out (ml/s) = 1.10 × (5.48 − flow In)        (0 when the flow In is 5.48 ml/s 
   MANUAL, from 3 s after the start of the phase (`OUT_ESTIMATE_SETTLE_MS`: the pump that starts gives a low flow that is not the
   pressure). Not in the pre-infusion (low pressure, the OPV stays closed), nor with a flow limit (the power of the pump is lowered, its
   flow drops by design and the pressure stays under the OPV).
-- The estimate counts as Out everywhere: the cup volume (In − Out − loss), the stop before the target, the heater feedforward, and
+- The estimate counts as Out everywhere: the cup volume (In − Out − loss), the stop before the target, the water the model of the boiler heats, and
   the journal and its curves (the "out" there is then the estimate).
 - **Fitted on one extraction only** (#2 of the journal, the last one with the Out sensor: 42 s, In 159.2 ml, Out 41.9 ml). Over the
   part where the estimate applies it gives 35.2 ml for 35.0 measured; the starts of the phases (about 7 ml there) are not estimated.
@@ -845,7 +869,7 @@ K_IN = 55 681 pulses / 4 435.3 ml = 12.554 pulses per ml      -> 12.56 (until 20
 **Method.** The Out sensor was wired **in series** with the In one, so that both count the same water. The In sensor was taken as
 calibrated (12.56 pulses/ml at that time, see above; the ml of this section are those). A dedicated sketch (the branch `out-calibration`, not the machine firmware)
 ran **10 sequences of 100 ml** after a push: valve open, pump on until In had counted 100 ml, pump off, the pulses of both sensors
-counted for 2 more seconds (the water still moving), 3 s of pause. The heater and the PID were off, the board was powered by a
+counted for 2 more seconds (the water still moving), 3 s of pause. The heater was off, the board was powered by a
 power supply (not a PC), and every sequence was saved in the EEPROM and read afterwards over the serial line.
 
 | Sequence | Pulses In | Pulses Out | In (ml) | K_OUT of the sequence |
@@ -1209,7 +1233,9 @@ Every pin, limit, timing and tuning constant is in `src/Config.h`, with comments
 | `ARC_WAIT_ML_PER_S` | 4.0 | How fast the progress arc goes on during the wait of the pre-infusion (ml of water counted per second of wait) |
 | `ARC_SEGMENTS` / `ARC_SEGMENTS_PER_UPDATE` | 240 / 12 | Steps of the progress arc, and how many are drawn by one `update()` (see [Icons and progress arc](#icons-and-progress-arc)) |
 | `ROLL_DURATION_MS` / `FADE_OUT_MS` / `FADE_IN_MS` | 260 / 60 / 550 | Rolling seconds, fade out and fade in of a change of parameter or of mode (0 = instant, see [Fonts and transitions](#fonts-and-transitions)) |
-| `PID_KP` / `PID_KI` / `PID_KD` | 40 / 0.3 / 500 | PID gains, over a 1 s window |
+| `HEATER_WINDOW_MS` | 1000 | The relay of the heater is on for a part of each window (the gains are in `heating/BoilerModel.h`, generated: see [The regulation of the boiler](#the-regulation-of-the-boiler)) |
+| `HEATER_OVERHEAT_C` | 10 | No heat with the probe this many °C over the setpoint |
+| `WATER_END_S` / `WATER_END_BACK_S` | 6 / 8 | The heat for the water stops this long (s) before its end; it comes back if more than the second is left |
 | `STEAM_FULL_POWER_BELOW` | 1.0 | Steaming mode: full power this many °C under the setpoint |
 | `STANDBY_MINUTES` | 30 | 0 = no standby |
 | `STANDBY_SCREEN_OFF_MINUTES` | 10 | The screen goes off this long after the standby began, 0 = never |
@@ -1249,7 +1275,7 @@ interrupts that count the pulses of the flow sensors and the watchdog (`WATCHDOG
 board, put it in its bootloader by a double push on RESET, then upload again.
 
 The project follows the Arduino sketch layout (`coffee_screen.ino` and the `src/` folder). Libraries:
-Adafruit GFX and Adafruit GC9A01A (display), PID_v1 (heater). The EEPROM, SPI and Wire libraries come
+Adafruit GFX and Adafruit GC9A01A (display). The EEPROM, SPI and Wire libraries come
 with the Arduino core.
 
 The PlatformIO project is the folder of the repository (`platformio.ini` is in it; run `pio` from there).
@@ -1312,12 +1338,15 @@ src/
     StopDelay              the stop before the target and the delay it learns (pure logic)
     FlowLimit              the flow limit of the main extraction: the level of the pump (pure logic)
     BoilerCooldown         the cooldown of the boiler when the steaming mode is left (pure logic)
+    WaterEnd               the water is about to stop: predicted from what is left (pure logic)
     OutEstimate            the water of the OPV estimated from the flow In, without the Out sensor (pure logic)
     ExtractionJournal      the line and the flow curve of the AUTO extraction, for the journal
     FlowRecorder           the curve of the flow In and Out of an extraction
   heating/
     TemperatureSensor      MAX31865 reading, validity, filter, PT100 polynomial
-    HeaterController       PID + feedforward on the flow, heater relay
+    HeaterController       the relay of the heater: its window, what keeps it off
+    BoilerControl          the power needed, from a model of the boiler (pure logic)
+    BoilerModel.h          its gains, generated by tools/mpc/export_firmware.py
   settings/
     Settings               saved values (EEPROM)
     Journal                the last extractions and their flow curves (EEPROM ring)

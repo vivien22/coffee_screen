@@ -234,17 +234,12 @@ void CoffeeMachine::update() {
     screen_.standbyScreenOff();
   }
 
-  // standby: the heater is off (same as a probe error); the same when the boiler was switched off from the phone or the page
-  const bool heating = !standby_ && temperature_.isValid() && screen_.settings().boiler;
+  // No heat in standby, when the boiler was switched off from the phone or the page, and during the cooldown (it takes heat away: nothing
+  // must give some back, not even in its last step). The model of the boiler goes on meanwhile: it is given the water of the cooldown.
+  const bool heating = !standby_ && screen_.settings().boiler && !cooldown_.active();
+  const float inflow = cooldown_.active() && cooldown_.valveOpen() ? extraction_.netFlowMlPerSec() : extraction_.inflowMlPerSec();
   platformTrace(TRACE_HEATER);
-  if (cooldown_.active()) {
-    heater_.rest();   // the cooldown takes heat away: nothing must give some back, not even in its last step
-  } else {
-    heater_.update(now,
-                   heating,
-                   temperature_.celsius(),
-                   extraction_.inflowMlPerSec());
-  }
+  heater_.update(now, temperature_.isValid(), heating, temperature_.celsius(), inflow, extraction_.waterEnding());
 
   }   // (the heater: TASK_HEATER)
 

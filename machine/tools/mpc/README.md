@@ -1,6 +1,7 @@
-# Boiler model and simulated MPC (2026-12-14)
+# Boiler model and MPC (2026-12-14)
 
-PC only: nothing here runs on the machine. Simulation results, not measures, unless said otherwise.
+The MPC is in the firmware (`src/heating/BoilerControl`), with the gains computed here. The tools run on the PC. Simulation results, not
+measures, unless said otherwise: the "current" regulator is the PID it replaced.
 
 ## Run
 Needs Python with numpy, scipy and matplotlib. Every record used is in `records/`: nothing else is read.
@@ -10,7 +11,11 @@ Needs Python with numpy, scipy and matplotlib. Every record used is in `records/
 | `identify_boiler.py [n]` | fits the model in open loop, then validates it on runs it has not seen (n: that fit alone) |
 | `check_loop.py [folder]` | simulated current regulator against the cold starts, the blank shots and the coffee #198, and the two figures |
 | `compare.py` | current regulator, PID tuned again, light MPC, anticipation, robustness, cold start |
-| `simple_fix.py` | small changes of the current regulator against the MPC |
+| `simple_fix.py` | small changes of the current regulator against the MPC, and the tuning used (`MPC`) |
+| `machine_loop.py` | the loop closer to the machine: results of "On the machine" |
+| `export_firmware.py` | writes `src/heating/BoilerModel.h` and the traces of `test/reference` |
+
+**After a new identification**: put the values in `plants.py`, run `export_firmware.py`, then `test/run.sh`.
 
 `model.py` is the boiler, `control.py` the controllers, `loop.py` the closed loop, `plants.py` the fitted parameters.
 
@@ -112,9 +117,58 @@ Cold start from 21 C (probe), time to stay within 1 C of the setpoint, on the 4 
 
 ![coffee](comparison_coffee.png)
 
+## On the machine
+`machine_loop.py` adds what the loop above leaves out: relay window of 1 s, flow counted in pulses, steps of the probe, filter as written in
+the firmware, and the end of the water **predicted** (`src/coffee/WaterEnd.h`). The controller is told how long the relay was on. Same 24 boilers,
+machine at rest, mean and worst. "Back" counts the cases within 0.5 C; the cold start of the PID is shorter than above only because its sag
+stays just inside 1 C here (-0.96 against -1.35 C).
+
+```
+7 coffees x 24 boilers
+  PID                        drop 3.6 (5.6) | overshoot 3.4 (5.6) | back 119 s, never 0/168 | relay 328 changes
+  MPC                        drop 3.3 (5.0) | overshoot 1.6 (3.0) | back  94 s, never 0/168 | relay 384 changes
+  MPC, end predicted         drop 3.3 (5.0) | overshoot 0.4 (1.5) | back  35 s, never 0/168 | relay 452 changes
+  MPC, cut 3 s, -3 s         drop 3.3 (5.0) | overshoot 0.4 (1.5) | back  33 s, never 0/168 | relay 452 changes
+  MPC, cut 3 s, +0 s         drop 3.3 (5.0) | overshoot 0.6 (1.6) | back  42 s, never 0/168 | relay 428 changes
+  MPC, cut 3 s, +3 s         drop 3.3 (5.0) | overshoot 1.5 (3.0) | back  91 s, never 0/168 | relay 388 changes
+  MPC, cut 6 s, -3 s         drop 3.3 (5.0) | overshoot 0.4 (1.5) | back  44 s, never 0/168 | relay 459 changes
+  MPC, cut 6 s, +0 s         drop 3.3 (5.0) | overshoot 0.4 (1.5) | back  33 s, never 0/168 | relay 452 changes
+  MPC, cut 6 s, +3 s         drop 3.3 (5.0) | overshoot 0.6 (1.6) | back  42 s, never 0/168 | relay 428 changes
+  MPC, cut 8 s, -3 s         drop 3.3 (5.0) | overshoot 0.4 (1.4) | back  48 s, never 0/168 | relay 461 changes
+  MPC, cut 8 s, +0 s         drop 3.3 (5.0) | overshoot 0.4 (1.5) | back  43 s, never 0/168 | relay 457 changes
+  MPC, cut 8 s, +3 s         drop 3.3 (5.0) | overshoot 0.4 (1.6) | back  26 s, never 0/168 | relay 447 changes
+
+3 blank shots x 24 boilers
+  PID                        drop 5.3 (8.8) | overshoot 2.1 (3.1) | back 114 s, never 0/72 | relay 363 changes
+  MPC                        drop 4.5 (7.7) | overshoot 1.2 (3.1) | back  92 s, never 0/72 | relay 364 changes
+  MPC, end predicted         drop 5.4 (8.5) | overshoot 0.7 (2.4) | back  64 s, never 0/72 | relay 420 changes
+
+Cold start from 21 C: within 1 C for good, highest
+  PID  111 s +0.8 | 112 s +0.8 | 111 s +0.7 | 112 s +0.8
+  MPC  133 s +0.4 | 136 s +0.5 | 133 s +0.5 | 132 s +0.4
+
+Steam at 140 C (probe), nominal boiler; 1500 W drawn for 20 s at 400 s
+  PID + full power  139 C after  71 s, +15.7 | after the steam: lowest -11.9, +15.8
+  MPC + full power  139 C after  72 s, +15.9 | after the steam: lowest -16.0, +16.4
+  MPC alone         139 C after 104 s, +0.3 | after the steam: lowest -16.6, +1.7
+
+After the cooldown (100 s without heat, 6 pulses of the pump, from 145 C): highest, within 1 C for good
+  observer kept      96.7 258 s | 96.6 226 s | 96.6 288 s | 97.0 400 s
+  observer restarted 98.1 330 s | 98.3 307 s | 98.0 371 s | 98.3 400 s
+```
+
+- The predicted end does as well as the known one, and an end 3 s too early or too late costs at most 0.2 C of overshoot with 6 s.
+  With the real flows of the 7 coffees and 3 blank shots the prediction is within 1 s, the target being the volume really reached.
+- The flush and the warm up of the cup are not cut: it made the drop about 1 C larger for hardly less overshoot.
+- The relay changes state about a third more often than with the PID.
+- Steam: the boiler is identified near 90 C only. The PID with full power was measured at about +5 C at 130 C, the simulation says +16:
+  it is pessimistic there.
+- The filter of the probe is a state of the model. The firmware uses dt / (2 + dt), the model dt / 2 (11.1 % against 12.5 % a step): the
+  difference is in these results.
+
 ## Limits
 - Hood open for every temperature curve of 2026-12-14 (see Records): not checked with the hood closed.
-- The relay window, the jitter of the PID period and the steps of the probe are not simulated.
+- The relay window and the steps of the probe are simulated in `machine_loop.py` only.
 - The MPC is tuned on the nominal boiler, but its own model has no slow mass. The other boilers are fitted on the same machine, so they are
   not independent.
 - The overshoot after the blank shots is overestimated by about 1 C; the only coffee with a temperature curve (#198) is right within 0.5 C.

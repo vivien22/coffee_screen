@@ -33,6 +33,9 @@ class Volume {
     // Its flow (ml/s), can be negative
     virtual float waterRateMlPerSec() = 0;
 
+    // The flow into the cup as this source sees it (ml/s), can be negative: when the target will be reached (WaterEnd.h)
+    virtual float cupRateMlPerSec() = 0;
+
     // The water counted by the sensors, In and Out (ml), for the journal
     virtual float inMl() = 0;
     virtual float outMl() = 0;

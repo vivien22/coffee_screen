@@ -34,6 +34,8 @@ class FlowVolume : public Volume {
     float waterLiveMl() override { return flow_.getNetVolumeLive() - estimatedOutMl(); }
     float waterRateMlPerSec() override { return (flow_.getInflowRate() - outRateMlPerMin()) / 60.0f; }
 
+    float cupRateMlPerSec() override { return waterRateMlPerSec(); }
+
     float inMl() override { return flow_.getVolumeIn(); }
     float outMl() override { return flow_.getVolumeOut() + estimatedOutMl(); }
 

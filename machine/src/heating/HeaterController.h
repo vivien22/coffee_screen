@@ -1,57 +1,58 @@
 /*
-  HeaterController: time-proportional heater control.
-  PID + feedforward on the flow of water entering the boiler, over a PID_WINDOW_MS window.
-  Takes its inputs as parameters (temperature, flow): it does not know the sensor,
-  the extraction or the screen.
+  HeaterController: the relay of the boiler, time-proportional over a HEATER_WINDOW_MS window.
+  The power comes from BoilerControl (a model of the boiler); this class gives it its steps of SENSOR_PERIOD_MS, measures how long the
+  relay was really on, and has the last word on the relay: off without a valid probe, when the machine wants no heat, or with the
+  probe far over the setpoint.
+  Takes its inputs as parameters (temperature, flow): it does not know the sensor, the extraction or the screen.
 */
 
 #pragma once
 #include <Arduino.h>
-#include <PID_v1.h>
+#include "BoilerControl.h"
 
 class HeaterController {
   public:
     explicit HeaterController(uint8_t relayPin);
 
-    // The relay is switched off, the PID is configured.
+    // The relay is switched off.
     void begin();
 
-    void setSetpoint(double celsius);
+    // Setpoint of the PROBE (the machine adds TEMPERATURE_OFFSET to the water temperature wanted)
+    void setSetpoint(float celsius);
 
-    // Full power whenever the temperature is more than `degrees` under the setpoint, the PID running all the same (0 = off).
-    void setFullPowerBelow(double degrees) { fullPowerBelow_ = degrees; }
+    // Full power whenever the temperature is more than `degrees` under the setpoint (0 = off): the steaming mode
+    void setFullPowerBelow(float degrees) { fullPowerBelow_ = degrees; }
 
-    // Call on every loop pass.
-    // If the temperature is not valid, the heater is switched off.
-    // inflowMlPerSec: flow of the water entering the boiler (0 when nothing flows).
-    void update(uint32_t now, bool temperatureValid, double temperature, float inflowMlPerSec);
-
-    // Heater off, in place of update(), while the machine does not want any heat (cooldown of the boiler). The PID forgets what it
-    // had integrated: it starts afresh at the next update().
-    void rest();
+    // Call on every loop pass, also while the machine does not heat: the model goes on and is right when the heat comes back.
+    //   probeValid    false: relay off, and the model starts again from the probe when it is back
+    //   heatAllowed   false: relay off (standby, boiler switched off, cooldown)
+    //   inflowMlPerSec  the water entering the boiler (0 when nothing flows)
+    //   waterEnding   the water is about to stop: no more heat for it (coffee/WaterEnd.h)
+    void update(uint32_t now, bool probeValid, bool heatAllowed, float temperature, float inflowMlPerSec, bool waterEnding = false);
 
     bool isOn() const { return on_; }
 
-    // The power asked by the last update(), in % of the window (0 after rest() or without a valid temperature): the journal keeps it
+    // The power asked by the last update(), in % of the window (0 when the relay must stay off): the journal keeps it
     uint8_t dutyPercent() const { return dutyPercent_; }
 
   private:
-    int computeFeedforwardMs(float inflowMlPerSec) const;
+    void runModel(uint32_t now, float temperature, float inflowMlPerSec, bool waterEnding);
     void setRelay(bool on);
 
     uint8_t relayPin_;
-
-    // PID_v1 works on pointers to these three values
-    double setpoint_;
-    double input_;
-    double output_;
-    PID pid_;
-
-    bool on_;
+    BoilerControl control_;
+    float setpoint_ = 0.0f;
+    float fullPowerBelow_ = 0.0f;
+    bool on_ = false;
     uint8_t dutyPercent_ = 0;
-    bool manualMode_;           // far from the setpoint: full power, PID off
-    double fullPowerBelow_ = 0.0;
-    int feedforwardMs_;         // part of the window given by the feedforward; the PID output is added to it
-    uint32_t windowStart_;
-    uint32_t lastDebugAt_;
+    float duty_ = 0.0f;           // the power asked by the model, 0..1
+    uint32_t windowStart_ = 0;
+
+    // The steps of the model, on a fixed grid, and the time the relay was on since the last one
+    bool running_ = false;        // false: the next pass is the first step
+    uint32_t stepDueAt_ = 0;
+    uint32_t steppedAt_ = 0;
+    uint32_t passAt_ = 0;
+    uint32_t onMs_ = 0;
+    uint32_t lastDebugAt_ = 0;
 };

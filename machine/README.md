@@ -41,7 +41,7 @@ Built and used every day on an **Ascaso Steel Uno Pro**: it controls the boiler 
 - **Manual and Time profiles**: the pump runs until the next push, or for the set duration ("Time"); the screen shows the volume and the time.
 
 ### Temperature
-- **PID boiler control** with a feedforward on the water flow: when cold water enters the boiler the heater anticipates
+- **Boiler control from a model of the boiler** (a light MPC) that knows the water flow: when cold water enters the boiler the heater anticipates
   instead of reacting late. PT100 probe on a MAX31865, with an offset to show the temperature of the water, not of the probe.
 - **Steaming mode**: a two position switch selects a dedicated mode: the machine only regulates the boiler at the steaming
   temperature (135 °C by default), no extraction, the temperature alone on the screen. Opening the switch goes back, through a cooldown of the boiler.
@@ -107,7 +107,7 @@ No-water detection (the pump stops and the screen says so), maximum duration of 
 | **Input** | CJMCU-111 rotary encoder, a select push button (A5) and a push button to start / stop |
 | **Temperature** | MAX31865 amplifier + PT100 probe |
 | **Water** | pump relay, 3-way valve relay, two flow sensors (In, and Out on the return of the OPV valve) |
-| **Heating** | boiler relay, driven by the PID |
+| **Heating** | boiler relay, driven by a model of the boiler |
 | **Power** | everything is powered by the external 5 V 2 A supply (the Nano, the screen, the sensors, the probe board) |
 
 > [!WARNING]
@@ -129,7 +129,7 @@ pio run -t upload                          # Arduino Nano R4
 ```
 
 Everything that depends on your machine is in `src/Config.h`: the pins, the limits and defaults of the settings, the
-temperature offset, the PID gains, the calibration factors of the flow sensors and the optional start button. Each option is described in
+temperature offset, the calibration factors of the flow sensors and the optional start button. Each option is described in
 [Configuration](docs/DOCUMENTATION.md#-configuration).
 
 ---
@@ -173,7 +173,7 @@ The full description is in **[docs/DOCUMENTATION.md](docs/DOCUMENTATION.md)**:
 
 The encoder driver is based on the [CJMCU-111 rotary button demo](https://github.com/ChrisPHL/CJMCU-111-rotary-button-demo)
 by Christian Pohl (push start time, push duration and short / double / long push events were added). The screen uses the
-Adafruit GFX and GC9A01A libraries, the heater the PID_v1 library.
+Adafruit GFX and GC9A01A libraries.
 
 The cup of the welcome picture and of the icon of the Android app comes from the [Twemoji](https://github.com/jdecked/twemoji)
 "hot beverage" emoji (graphics © Twitter, Inc. and other contributors, licensed

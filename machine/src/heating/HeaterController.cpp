@@ -1,120 +1,93 @@
-// HeaterController.cpp: PID window, feedforward from the water flow, full power when far below the setpoint.
+// HeaterController.cpp: the steps of the model, the window of the relay and what keeps it off.
 
 #include "HeaterController.h"
 #include "../Config.h"
 #include "../Debug.h"
 
-// The PID works on the members input_, output_ and setpoint_ (PID_v1 keeps pointers to them).
-HeaterController::HeaterController(uint8_t relayPin) :
-  relayPin_(relayPin),
-  setpoint_(0.0),
-  input_(0.0),
-  output_(0.0),
-  pid_(&input_, &output_, &setpoint_, PID_KP, PID_KI, PID_KD, P_ON_E, DIRECT),
-  on_(false),
-  manualMode_(false),
-  feedforwardMs_(0),
-  windowStart_(0),
-  lastDebugAt_(0)
-{
+// The gains were computed for these values: change them in tools/mpc too, then run tools/mpc/export_firmware.py
+static_assert(SENSOR_PERIOD_MS == (uint32_t)(BoilerModel::PERIOD_S * 1000.0f + 0.5f), "BoilerModel.h was made for another period");
+static_assert((float)TEMP_FILTER_TIME_CONSTANT == BoilerModel::FILTER_TAU_S, "BoilerModel.h was made for another filter of the probe");
+
+HeaterController::HeaterController(uint8_t relayPin) : relayPin_(relayPin) {
 }
 
-// The relay is off; the PID output goes from 0 to the length of one window.
 void HeaterController::begin() {
   pinMode(relayPin_, OUTPUT);
   digitalWrite(relayPin_, LOW);
   on_ = false;
-
-  pid_.SetOutputLimits(0, PID_WINDOW_MS);
-  pid_.SetSampleTime(SENSOR_PERIOD_MS);
-  pid_.SetMode(AUTOMATIC);
-
+  running_ = false;
   windowStart_ = millis();
 }
 
-// Setpoint of the PROBE (the machine adds TEMPERATURE_OFFSET to the water temperature wanted).
-void HeaterController::setSetpoint(double celsius) {
+void HeaterController::setSetpoint(float celsius) {
   setpoint_ = celsius;
+  control_.setSetpoint(celsius);
 }
 
-// The PID is put in MANUAL with an output of 0: the next update() either gives full power (far below the setpoint) or restarts the PID
-// from an empty integral (and no old derivative).
-void HeaterController::rest() {
-  pid_.SetMode(MANUAL);
-  output_ = 0;
-  manualMode_ = false;
-  feedforwardMs_ = 0;
-  dutyPercent_ = 0;
-  setRelay(false);
+// The steps are due every SENSOR_PERIOD_MS on a fixed grid: a late pass does not slow the model down, the steps it missed are made at
+// once with the same measures. After HEATER_MAX_LATE_MS these say nothing of what happened meanwhile: the model starts again.
+void HeaterController::runModel(uint32_t now, float temperature, float inflowMlPerSec, bool waterEnding) {
+  if (running_) {
+    if (on_) {
+      onMs_ += (uint32_t)(now - passAt_);
+    }
+    if ((uint32_t)(now - steppedAt_) > HEATER_MAX_LATE_MS) {
+      running_ = false;
+    }
+  }
+  passAt_ = now;
+
+  uint32_t steps = 1;
+  float applied = 0.0f;
+  if (!running_) {
+    running_ = true;
+    control_.restart();
+    stepDueAt_ = now + SENSOR_PERIOD_MS;
+  } else if ((int32_t)(now - stepDueAt_) >= 0) {
+    steps = 1 + (uint32_t)(now - stepDueAt_) / SENSOR_PERIOD_MS;
+    stepDueAt_ += steps * SENSOR_PERIOD_MS;
+    applied = (float)onMs_ / (float)(uint32_t)(now - steppedAt_);
+  } else {
+    return;
+  }
+  steppedAt_ = now;
+  onMs_ = 0;
+  while (steps-- > 0) {
+    duty_ = control_.step(temperature, inflowMlPerSec, applied, !waterEnding);
+  }
 }
 
-// One pass. The relay is switched on for part of each PID_WINDOW_MS window (time-proportional control):
-//   - invalid temperature (or standby): relay off
-//   - far below the setpoint: full power, the PID stays off so that it cannot wind up
-//   - otherwise: on time = feedforward (from the water flow) + PID correction, kept inside the window
-void HeaterController::update(uint32_t now, bool temperatureValid, double temperature, float inflowMlPerSec) {
-  if (!temperatureValid) {
-    feedforwardMs_ = 0;
+// One pass. The relay is on for part of each window (time-proportional control), or off whatever the model asks.
+void HeaterController::update(uint32_t now, bool probeValid, bool heatAllowed, float temperature, float inflowMlPerSec, bool waterEnding) {
+  if (!probeValid) {
+    running_ = false;
     dutyPercent_ = 0;
     setRelay(false);
     return;
   }
 
-  input_ = temperature;
+  runModel(now, temperature, inflowMlPerSec, waterEnding);
 
-  if (setpoint_ - input_ > PID_WORKING_RANGE) {
-    // Far below the setpoint: full power, the PID would only wind up.
-    if (!manualMode_) {
-      pid_.SetMode(MANUAL);
-      output_ = PID_WINDOW_MS;
-      manualMode_ = true;
-      DEBUG_PRINTLN(F("PID off, manual mode"));
-    }
-    feedforwardMs_ = 0;
-  } else {
-    if (manualMode_) {
-      output_ = 0;
-      manualMode_ = false;
-    }
-
-    // The PID works around the feedforward: it can add to it or take from it, but the total
-    // always stays between 0 and the window (so the PID integral cannot wind up).
-    feedforwardMs_ = computeFeedforwardMs(inflowMlPerSec);
-    pid_.SetMode(AUTOMATIC);
-    pid_.SetOutputLimits(-feedforwardMs_, PID_WINDOW_MS - feedforwardMs_);
-    pid_.Compute();
-  }
-
-  if ((uint32_t)(now - windowStart_) >= (uint32_t)PID_WINDOW_MS) {
+  if ((uint32_t)(now - windowStart_) >= (uint32_t)HEATER_WINDOW_MS) {
     windowStart_ = now;
   }
 
-  const uint32_t elapsedInWindow = (uint32_t)(now - windowStart_);
-  const bool forced = fullPowerBelow_ > 0.0 && setpoint_ - input_ > fullPowerBelow_;
-  const int onTimeMs = forced ? PID_WINDOW_MS : constrain((int)output_ + feedforwardMs_, 0, PID_WINDOW_MS);
-  dutyPercent_ = (uint8_t)((onTimeMs * 100L + PID_WINDOW_MS / 2) / PID_WINDOW_MS);
-  setRelay(elapsedInWindow < (uint32_t)onTimeMs);
+  float duty = duty_;
+  if (fullPowerBelow_ > 0.0f && setpoint_ - temperature > fullPowerBelow_) {
+    duty = 1.0f;
+  }
+  if (!heatAllowed || !(temperature <= setpoint_ + HEATER_OVERHEAT_C)) {
+    duty = 0.0f;
+  }
+  const uint32_t onTimeMs = (uint32_t)(duty * HEATER_WINDOW_MS + 0.5f);
+  dutyPercent_ = (uint8_t)(duty * 100.0f + 0.5f);
+  setRelay((uint32_t)(now - windowStart_) < onTimeMs);
 
   if ((uint32_t)(now - lastDebugAt_) >= 1000UL) {
     lastDebugAt_ = now;
-    DEBUG_PRINT(F("Output = ")); DEBUG_PRINT(onTimeMs);
-    DEBUG_PRINT(F(" FeedforwardMs = ")); DEBUG_PRINT(feedforwardMs_);
-    DEBUG_PRINT(F(" Temperature = ")); DEBUG_PRINTLN(input_);
+    DEBUG_PRINT(F("Heater ms = ")); DEBUG_PRINT(onTimeMs);
+    DEBUG_PRINT(F(" Temperature = ")); DEBUG_PRINTLN(temperature);
   }
-}
-
-// Heater on-time (ms per PID window) needed to heat the water that leaves the boiler.
-int HeaterController::computeFeedforwardMs(float inflowMlPerSec) const {
-  const float heating = (float)setpoint_ - WATER_INLET_TEMPERATURE;   // degrees to give to the new water
-
-  if (inflowMlPerSec <= 0.0f || heating <= 0.0f) {
-    return 0;
-  }
-
-  const float powerW = inflowMlPerSec * WATER_SPECIFIC_HEAT * heating * FEEDFORWARD_GAIN;
-  const float ms = powerW / HEATER_POWER_W * (float)PID_WINDOW_MS;
-
-  return constrain((int)(ms + 0.5f), 0, PID_WINDOW_MS);
 }
 
 // Switches the relay only when its state changes.

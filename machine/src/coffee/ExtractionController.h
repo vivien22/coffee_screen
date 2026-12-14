@@ -55,6 +55,7 @@
 #include "ScaleVolume.h"          // the cup weighed by the scale (an AUTO extraction started while it is there)
 #include "ShotProfile.h"           // the phases of the extraction (profile in the GaggiMate format)
 #include "PuckResistance.h"        // the end of the "Auto" pre-infusion
+#include "WaterEnd.h"              // the water is about to stop: the heater is told
 #include "PressureControl.h"       // the level of the pump that holds a pressure (PRESSURE pumps, pressure limits)
 
 // The states PREINFUSION..MANUAL are what the screen and the machine see of the phases of the profile (ShotProfile.h, made by
@@ -244,8 +245,15 @@ class ExtractionController {
     float preinfusionProgress(uint32_t now);
 
     // Flow of the water to heat (ml/s): In - Out, the water that returns through the OPV valve is not heated; never below 0;
-    // 0 when no extraction is in progress. The heater uses it as feedforward.
+    // 0 when no extraction is in progress. The model of the boiler uses it.
     float inflowMlPerSec();
+
+    // The same whatever runs (the pump of the cooldown too): the caller knows that the water goes through the boiler
+    float netFlowMlPerSec();
+
+    // The water of the extraction is about to stop (WaterEnd.h): the target volume or the end of the last phase is near. False in the
+    // pre-infusion, a pause, an extraction without an end, the flush and the warm up (the heater gains nothing there).
+    bool waterEnding() const { return isActive() && !paused_ && waterEnd_.ending(); }
 
     // Water that does not end in the cup (puck, backflush), see Config.h: the setting of the user,
     // given by the machine. Used to estimate the volume in the cup.
@@ -314,6 +322,8 @@ class ExtractionController {
     bool pressureLocked_ = false;   // an overpressure happened: nothing runs until the reboot (see pressureFault())
     // Seconds left of a phase (rounded up), given its duration
     uint16_t secondsLeft(uint32_t phaseDurationMs, uint32_t now) const;
+
+    void predictWaterEnd(uint32_t now, const ProfileTarget *volumetric);
 
     // Duration (ms) of the phase in progress, from the profile; 0 = no time limit
     uint32_t phaseLimitMs() const;
@@ -412,6 +422,7 @@ class ExtractionController {
     uint8_t regulateConstantFlow(uint32_t now);
     uint32_t levelSentAt_ = 0;          // the last level given to the dimmer by the regulation
 
+    WaterEnd waterEnd_;         // see waterEnding()
     FlowLimit flowLimit_;       // the level of the pump while the limit applies (RUNNING)
     float flowLimitMlPerS_ = 0.0f;   // the setting; put in the profile at start()
     uint8_t pumpLevel_ = 0;     // the level of the pump (%), see pumpLevel()

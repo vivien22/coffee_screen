@@ -105,3 +105,23 @@ class ModelControl:
         u = min(max(u, 0.0), 1.0)
         self.us = self.us[1:] + [u]
         return u
+
+
+FLOW_TAU = 0.5        # smoothing of the flow given by the sensors: one pulse of In in 250 ms is already 0.34 ml/s
+
+
+class FirmwareControl(ModelControl):
+    """ModelControl with what the machine adds, as written in src/heating/BoilerControl.cpp: the sensor flow is smoothed here, the
+    observer is given the power the relay REALLY let through since the last step, and it always starts from the probe alone."""
+
+    def restart(self):
+        self.x = None
+
+    def go(self, temperature, flow, applied, heat_water=True):
+        """One step of 250 ms. applied: the part of the last step the relay was on. heat_water: False = the water is about to stop"""
+        if self.x is None:
+            self.start(temperature, 0.0)
+            self.d, self.smooth = 0.0, 0.0
+        self.smooth += (flow - self.smooth) * DT / FLOW_TAU
+        self.us[-1] = applied
+        return self(temperature, self.smooth, None if heat_water else 0.0)

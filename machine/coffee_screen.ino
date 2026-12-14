@@ -10,7 +10,7 @@
  *   Debug.h                serial traces (off)
  *   Settings, Flash        saved values, in the data flash of the R4 (blocks of 1 KB)
  *   TemperatureSensor      MAX31865: reading, validity, filter
- *   HeaterController       PID + feedforward, heater relay
+ *   HeaterController       heater relay, power from BoilerControl (model of the boiler)
  *   ExtractionController   extraction state machine, pump SSR and valve relay (ShotProfile, FlowLimit, PressureControl)
  *   PumpDimmer             level of the pump through the I2C dimmer
  *   FlowSensor, Scale      flow sensors (one external interrupt per input), weight of the scale (through the USB line)

@@ -619,6 +619,7 @@ void ExtractionController::update(uint32_t now, uint16_t targetVolumeMl) {
   if ((uint32_t)(now - lastVolumeAt_) >= VOLUME_PERIOD_MS) {
     lastVolumeAt_ = now;
     volumeMl_ = cupVolumeMl();
+    predictWaterEnd(now, volumetric);
   }
 
   // ----- Maximum extraction duration guard -----
@@ -626,6 +627,25 @@ void ExtractionController::update(uint32_t now, uint16_t targetVolumeMl) {
     endedBy(END_MAX_TIME);
     stop(EXTRACTION_ERROR);
   }
+}
+
+// One step of WaterEnd: what is left before the target volume, or before the end of the last phase when it has a duration
+void ExtractionController::predictWaterEnd(uint32_t now, const ProfileTarget *volumetric) {
+  if (state_ != EXTRACTION_RUNNING && state_ != EXTRACTION_MANUAL) {
+    waterEnd_.reset();   // the pre-infusion, the warm up
+    return;
+  }
+  float mlLeft = -1.0f;
+  if (volumetric) {
+    mlLeft = max(volumetric->value - volume_->cupLiveMl(manual_) - volume_->anticipationMl(), 0.0f);
+  }
+  float secondsLeft = -1.0f;
+  const uint32_t limitMs = phaseLimitMs();
+  if (limitMs > 0 && (uint8_t)(phaseIndex_ + 1) >= profile_.phaseCount) {
+    const uint32_t elapsedMs = (uint32_t)(now - phaseStartedAt_);
+    secondsLeft = elapsedMs < limitMs ? (limitMs - elapsedMs) / 1000.0f : 0.0f;
+  }
+  waterEnd_.step(mlLeft, volume_->cupRateMlPerSec(), secondsLeft);
 }
 
 // Seconds left in a phase that started at phaseStartedAt_, rounded up; 0 once it has elapsed
@@ -637,14 +657,15 @@ uint16_t ExtractionController::secondsLeft(uint32_t phaseDurationMs, uint32_t no
   return (uint16_t)((phaseDurationMs - phaseElapsedMs + 999UL) / 1000UL);
 }
 
-// Flow of the water that has to be heated, used by the heater as feedforward: In - Out, never below 0. In is the flow of the
+// Flow of the water that has to be heated, used by the model of the boiler (heating/BoilerControl.h): In - Out, never below 0. In is the flow of the
 // pump; the part that goes back through the OPV valve (Out) does not go through the boiler, so it takes no heat. With In alone
 // the heater was given up to 40 % too much power in a long extraction (the OPV opens when the puck gives way: 67 ml of 172 ml on
 // 2026-11-24) and the temperature went over the setpoint. The flow sensors return mL/min.
 float ExtractionController::inflowMlPerSec() {
-  if (!isActive()) {
-    return 0.0f;
-  }
+  return isActive() ? netFlowMlPerSec() : 0.0f;
+}
+
+float ExtractionController::netFlowMlPerSec() {
   const float net = volume_->waterRateMlPerSec();
   return net > 0.0f ? net : 0.0f;
 }
@@ -686,6 +707,7 @@ void ExtractionController::settle(uint32_t now) {
 void ExtractionController::enterPhase(ExtractionState phase, uint32_t now) {
   state_ = phase;
   phaseStartedAt_ = now;
+  waterEnd_.reset();
   phaseStartWaterMl_ = volume_->waterMl();   // the "pumped" target of this phase counts from here
   constantFlowMlPerS_ = 0.0f;                // a CONSTANT_FLOW pump measures its flow in each phase (not again after a pause)
   constantFlowStartMl_ = -1.0f;
@@ -736,6 +758,7 @@ void ExtractionController::startPhasePump(ExtractionState phase, uint32_t now, b
 void ExtractionController::pause(uint32_t now) {
   paused_ = true;
   pausedAt_ = now;
+  waterEnd_.reset();   // judged afresh after it
   degraded_ = true;   // its loss is not a normal one: no CAL
   setPump(0);
   DEBUG_PRINTLN(F("No water: paused"));

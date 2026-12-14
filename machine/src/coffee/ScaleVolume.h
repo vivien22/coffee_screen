@@ -49,6 +49,7 @@ class ScaleVolume : public Volume {
     float waterMl() override { return flow_.waterMl(); }
     float waterLiveMl() override { return flow_.waterLiveMl(); }
     float waterRateMlPerSec() override { return flow_.waterRateMlPerSec(); }
+    float cupRateMlPerSec() override { return rateG_; }   // the one of the weight: the water enters the boiler faster than it fills the cup
     float inMl() override { return flow_.inMl(); }
     float outMl() override { return flow_.outMl(); }
 
