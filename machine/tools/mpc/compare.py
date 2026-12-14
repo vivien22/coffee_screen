@@ -28,7 +28,7 @@ def cost(make):
     for eff, n in ((0.70, 198), (0.85, 198), (1.0, 198), (0.85, 196)):
         T, _, U = run({**NOMINAL, "eff": eff}, make(), flow_of(n), SP, seconds=SECONDS, noise=0.02)
         total += np.mean((T - SP) ** 2) + 2 * np.mean(np.maximum(T - SP, 0) ** 2) + 2 * np.mean(np.abs(np.diff(U)))
-    T, _, U = run({**NOMINAL, "Troom": 16.0}, make(), np.zeros(1), 16.0, cold=True, seconds=500, noise=0.02)
+    T, _, U = run({**NOMINAL, "Troom": 21.0}, make(), np.zeros(1), 21.0, cold=True, seconds=500, noise=0.02)
     late = T[int(90 / DT):] - SP
     return total + np.mean(np.minimum(np.abs(late), 10) ** 2) + 2 * np.mean(np.maximum(late, 0) ** 2)
 
@@ -86,9 +86,9 @@ if __name__ == "__main__":
     for start, stop, wait in ((2, 0, 0), (0, 3, 0), (0, 6, 0), (0, 9, 0), (2, 6, 0), (4, 0, 3), (4, 6, 3), (6, 6, 5), (11, 6, 10)):
         table("heats %d s ahead, cuts %d s before the end, pump delayed by %d s" % (start, stop, wait), two, [NOMINAL], coffee + others,
               early(start, stop), wait)
-    print("\nCold start from 16 C (probe), time to stay within 1 C of the setpoint and overshoot")
+    print("\nCold start from 21 C (probe), time to stay within 1 C of the setpoint and overshoot")
     for bname, p in {"nominal": NOMINAL, **OTHERS}.items():
         for name, make in makers.items():
-            T, _, _ = run({**p, "Troom": 16.0}, make(), np.zeros(1), 16.0, cold=True, seconds=900)
+            T, _, _ = run({**p, "Troom": 21.0}, make(), np.zeros(1), 21.0, cold=True, seconds=900)
             out = np.flatnonzero(np.abs(T - SP) > 1.0)
             print("  %-15s %-14s reaches 94 C at %3.0f s, stays after %3.0f s, max +%.1f C" % (bname, name, np.argmax(T > 94) * DT, out[-1] * DT, T.max() - SP))

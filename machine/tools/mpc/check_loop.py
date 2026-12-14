@@ -28,7 +28,7 @@ fig, ax = plt.subplots(2, 4, figsize=(20, 8), sharex="col")
 for k, (n, eff) in enumerate(((195, 0.85), (196, 0.85), (197, 0.96), (198, 0.89))):
     r = journal_record(n)
     cold = n == 195
-    p = {**NOMINAL, "eff": eff, "Troom": 16.0 if cold else NOMINAL["Troom"]}
+    p = {**NOMINAL, "eff": eff, "Troom": 21.0}
     T, _, U = run(p, (LateStart if cold else CurrentPid)(95.0), r.flow, 21.0 if cold else r.y[0], cold=cold)
     e = T[r.t_obs] - r.y
     print("#%d rms %.2f max %.2f | lowest %.1f (measured %.1f) | highest after %.1f (%.1f) | heat %.1f kJ (%.1f)" % (

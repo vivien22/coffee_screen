@@ -16,14 +16,17 @@ another folder); the 1 Hz logs of 2026-11-17 are read from the branch `pid-tunin
 `model.py` is the boiler, `control.py` the controllers, `loop.py` the closed loop, `plants.py` the fitted parameters.
 
 ## Model
-Element, block, probe, with a dead time for the heat and one for the water. C 1149 J/K, 33 % of it in the element, element to block
-11 s, block to probe 13.5 s, dead times 1.9 s (heat) and 4.2 s (water), losses about 0.7 W/K.
+Element, block, probe, with a dead time for the heat and one for the water. C 1158 J/K, 29 % of it in the element, element to block
+10 s, block to probe 12.8 s, dead times 2.2 s (heat) and 4.2 s (water). Losses 0.62 W/K, about 46 W at 90 C shown: measured on #199 (hot and
+at rest, `journal_hot_rest_2026-12-14.txt`). The tank was at 21.2 C for every record of 2026-12-14.
 
-- Validation (dynamics fixed, only the cooling by the water `eff` fitted on each run): rms 0.3 to 0.9 C, worst error 0.6 to 1.8 C.
-- `eff` moves from 0.68 to 0.96 between runs. It cannot be told apart from the inlet temperature, which is not measured.
+- Validation (dynamics fixed, only the cooling by the water `eff` fitted on each run): rms 0.3 to 0.9 C, worst error 0.5 to 1.9 C.
+- `eff` moves from 0.68 to 0.96 between runs. It cannot be told apart from the inlet temperature; on 2026-12-14 the inlet was the same
+  for all, so it does not explain the gap between #196 and #197 (still unexplained).
 - The time constants are not unique: a model with a slow mass fits about as well (`OTHERS` in `plants.py`, used as other boilers).
 - Closed loop against the measures: lowest temperature within 0.5 C, highest within 0.7 C, heat within 2 % for #196 to #198 (`eff` of
-  #197 and #198 fitted on the curve itself). The cold start #195 is worse: rms 2.9 C, 3 C too high at 120 s.
+  #197 and #198 fitted on the curve itself). The cold start #195 is worse: rms 3.3 C, 3 C too high at 120 s. At rest (#199): 4.6 % of heat for
+  4.8 % measured.
 
 ![check](closed_loop_check.png)
 
@@ -33,24 +36,24 @@ Element, block, probe, with a dead time for the heat and one for the water. C 11
 
 | Regulator | Drop | Overshoot | Back | Never |
 |---|---|---|---|---|
-| current | 3.7 (5.8) | 2.7 (4.9) | 247 s | 76/168 |
-| current, heat cut 6 s before the end | 3.7 (5.7) | 1.0 (2.6) | 108 s | 2/168 |
-| MPC | 3.4 (5.4) | 1.3 (2.6) | 76 s | 0/168 |
-| MPC, cut 3 s before | 3.4 (5.3) | 0.6 (1.5) | 50 s | 0/168 |
-| MPC, cut 6 s before | 3.4 (5.3) | 0.4 (1.5) | 39 s | 0/168 |
+| current | 3.7 (5.6) | 2.8 (5.0) | 242 s | 73/168 |
+| current, heat cut 6 s before the end | 3.6 (5.5) | 1.1 (2.7) | 110 s | 0/168 |
+| MPC | 3.3 (5.2) | 1.3 (2.4) | 75 s | 0/168 |
+| MPC, cut 3 s before | 3.3 (5.2) | 0.6 (1.6) | 44 s | 0/168 |
+| MPC, cut 6 s before | 3.3 (5.2) | 0.4 (1.6) | 35 s | 0/168 |
 
 The cut removes the feedforward only (the PID or the state feedback goes on), and assumes the end of the water is known exactly.
 
-Cold start from 16 C, time to stay within 1 C of the setpoint, on the 4 boilers: current 170 to 258 s (up to 2.3 C over), MPC 129 to
-159 s (0.2 C over at most).
+Cold start from 21 C (probe), time to stay within 1 C of the setpoint, on the 4 boilers: current 167 to 242 s (up to 2.1 C over), MPC 122 to
+153 s (0.2 C over at most).
 
 - The overshoot after a coffee is mostly the heat stored in the element when the water stops: no regulator takes it back. Cutting early
   does more for it than the MPC.
 - The drop hardly depends on the regulator: the heater is already at 100 % when the water starts. Only heating before the water changes
-  it: pump delayed by 3 s, drop 2.0 C; by 5 s, 1.1 C (current regulator, nominal boiler).
-- On the blank shots the cut makes the drop of the current regulator worse (5.0 to 5.9 C): it suits a low flow at the end.
-- A PID tuned again on the simulation removes the overshoot but with Ki near 0: it stays up to 2 C under the setpoint on the boilers
-  with a slow mass. Holding the integral while the water runs helps little and slows the cold start. Both rejected.
+  it: pump delayed by 3 s, drop 1.9 C; by 5 s, 1.0 C (current regulator, nominal boiler).
+- On the blank shots the cut makes the drop of the current regulator worse (4.9 to 5.8 C): it suits a low flow at the end.
+- A PID tuned again on the simulation removes the overshoot but with Ki near 0: it stays up to 2.4 C under the setpoint on the boilers
+  with a slow mass. Holding the integral while the water runs helps little and makes the cold start very slow on the boilers with a slow mass. Both rejected.
 
 ![coffee](comparison_coffee.png)
 
@@ -59,6 +62,5 @@ Cold start from 16 C, time to stay within 1 C of the setpoint, on the 4 boilers:
 - The model is the one the MPC was tuned on; the other boilers are fitted on the same machine, so they are not independent.
 
 ## Records that would help
-1. Machine hot and at rest for 15 to 20 min, started and stopped after 1 s: the losses and the slow mass.
-2. A cold start recorded until it is stable (the record stops at 120 s, before the top).
-3. The temperature of the water in the tank, by hand, at each record: it separates `eff` from the inlet temperature.
+1. A cold start recorded until it is stable (the record stops at 120 s, before the top): the weakest point of the model.
+2. Two identical blank shots, one right after the heat-up, one after 20 min at rest: is the gap #196 / #197 the state of the machine?

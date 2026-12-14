@@ -14,8 +14,8 @@ import numpy as np
 CP = 4.186
 FILTER_TAU = 2.0
 
-DEFAULT = dict(P=1100.0, C=1100.0, fh=0.3, tau_h=8.0, tau_p=6.0, du=1.0, dw=3.0, eff=0.85, split=0.0, loss=0.7, Cs=0.0, ks=0.0,
-               Tin=22.0, Troom=20.0)
+DEFAULT = dict(P=1100.0, C=1100.0, fh=0.3, tau_h=8.0, tau_p=6.0, du=1.0, dw=3.0, eff=0.85, split=0.0, loss=0.62, Cs=0.0, ks=0.0,
+               Tin=21.2, Troom=21.0)
 STATES = ("Th", "Tb", "Ts", "Tp", "Tf")
 
 

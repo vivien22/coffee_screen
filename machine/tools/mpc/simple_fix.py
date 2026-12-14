@@ -7,7 +7,7 @@ from control import DT, CurrentPid, ModelControl
 from loop import run, score
 from plants import NOMINAL, OTHERS
 
-MPC = dict(r=1.2e-5, q_disturbance=0.75)           # tuned by compare.py
+MPC = dict(r=1.2e-05, q_disturbance=0.75)           # tuned by compare.py
 
 
 def cut(flow, seconds):
@@ -46,10 +46,10 @@ if __name__ == "__main__":
             a = np.array(rows)
             print("  %-23s drop %.1f (%.1f) | overshoot %.1f (%.1f) | back %3.0f s, never %d/%d" % (
                 name, a[:, 0].mean(), a[:, 0].max(), a[:, 1].mean(), a[:, 1].max(), np.median(a[:, 2]), np.isinf(a[:, 2]).sum(), len(a)))
-    print("\nCold start from 16 C: time to stay within 1 C, overshoot")
+    print("\nCold start from 21 C: time to stay within 1 C, overshoot")
     for name in ("current", "integral held", "MPC"):
         out = []
         for p in (NOMINAL, *OTHERS.values()):
-            T, _, _ = run({**p, "Troom": 16.0}, CASES[name][0](), np.zeros(1), 16.0, cold=True, seconds=900)
+            T, _, _ = run({**p, "Troom": 21.0}, CASES[name][0](), np.zeros(1), 21.0, cold=True, seconds=900)
             out.append("%3.0f s +%.1f" % ((np.flatnonzero(np.abs(T - SP) > 1.0)[-1] + 1) * DT, max(0, T.max() - SP)))
         print("  %-23s" % name, " | ".join(out))
