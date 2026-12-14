@@ -16,14 +16,29 @@ from model import simulate
 from plants import NOMINAL, OTHERS
 
 DT, SP = 0.25, 95.0
-mpc = partial(firmware_mpc, share=False)      # #205 to #209 were made with 4fe860d. A record made later: share=True
-PID_BLANKS, MPC_BLANKS, COLD = (196, 197, 203, 204), (206, 207, 208), 205
+PID_BLANKS, MPC_BLANKS, COLD = (196, 197, 203, 204), (206, 207, 208, 210, 211), 205
 PID_COFFEE, MPC_COFFEES = 198, (209,)
+
+
+def mpc_of(n):
+    """The regulator the machine had for the record n: 4fe860d up to #209, 7f26d2d after"""
+    return partial(firmware_mpc, share=n > 209)
 
 
 def water_end(c):
     on = np.flatnonzero(c["pump_pct"] > 0)
     return c["t_s"][on[-1]]
+
+
+def seen_flow(r):
+    """The flow the regulator was given: 0 as soon as the pump stops (ExtractionController::inflowMlPerSec()). The journal goes on counting
+    the water of the stop (about 3 ml)."""
+    if "curve" not in r.extra:            # several curves end to end: 1 s of pump each
+        return r.flow
+    c = r.extra["curve"]
+    flow = r.flow.copy()
+    flow[int(round(water_end(c) / DT)):] = 0.0
+    return flow
 
 
 def fit_eff(p, r, slow):
@@ -50,15 +65,15 @@ def measured(n):
                 during=heat[(t > 10) & (t <= 23)].mean(), zero=t[np.flatnonzero((t > end) & (heat < 50))[0]] - end)
 
 
-def replay(r):
+def replay(r, n):
     """The regulator of the firmware on what was measured (no cut): the duty it should have asked. The observer is given heat_pct, the
     real time of the relay is not recorded."""
     t = (np.arange(len(r.duty)) + 1) * DT
     T = np.interp(t, (r.t_obs + 1) * DT, r.y)
-    c = mpc()
+    c, flow = mpc_of(n)(), seen_flow(r)
     c.start(T[0], NOMINAL["loss"] * (T[0] - NOMINAL["Troom"]) / NOMINAL["P"])
     c.smooth = 0.0
-    return np.array([c.go(T[i], r.flow[i], r.duty[max(i - 1, 0)]) for i in range(len(t))])
+    return np.array([c.go(T[i], flow[i], r.duty[max(i - 1, 0)]) for i in range(len(t))])
 
 
 if __name__ == "__main__":
@@ -82,11 +97,11 @@ if __name__ == "__main__":
         t = np.arange(480) * DT
         ax[0, k].plot(c["t_s"], c["temp_c"], "k", label="measured")
         ax[1, k].plot(c["t_s"], c["heat_pct"], "k")
-        again = replay(r)
+        again = replay(r, n)
         ax[1, k].plot(t, again * 100, "C1--", label="regulator replayed on the measures")
         print("  #%d replayed on the measures, heat asked - recorded: rms %.0f %%, worst %.0f %%" % (
             n, 100 * np.sqrt(np.mean((again - r.duty) ** 2)), 100 * np.abs(again - r.duty).max()))
-        for name, make, cut, color in (("MPC, end predicted", mpc, "predicted", "C0"), ("MPC, no cut", mpc, None, "C3"), ("PID", Pid, None, "0.6")):
+        for name, make, cut, color in (("MPC, end predicted", mpc_of(n), "predicted", "C0"), ("MPC, no cut", mpc_of(n), None, "C3"), ("PID", Pid, None, "0.6")):
             p = {**NOMINAL, "eff": effs[n, 0.0], "Tin": r.extra["Tin"]}
             T, U, _ = run(p, make(), Water.of_curve(n), T0=r.y[0], seconds=300, cut=cut)
             low = int(T[:480].argmin())
@@ -107,14 +122,14 @@ if __name__ == "__main__":
         ax[0, k].plot(c["t_s"], c["temp_c"], "k", label="measured")
         ax[1, k].plot(c["t_s"], c["heat_pct"], "k", label="measured")
         if n > 204:
-            again = replay(r)
+            again = replay(r, n)
             ax[1, k].plot(np.arange(480) * DT, again * 100, "C1--", label="regulator replayed on the measures, no cut")
             t, end = c["t_s"], water_end(c)
             late = np.flatnonzero((c["heat_pct"] >= 5) & (t <= end))[-1]
             print("  #%d heat off %.1f s before the end of the water; replayed without the cut: %.0f %% over these seconds" % (
                 n, end - t[late], 100 * again[int(t[late] / DT):int(end / DT)].mean()))
         p = {**NOMINAL, "eff": effs[n, 0.0], "Tin": r.extra["Tin"]}
-        for name, make, cut, color in (("MPC, end predicted", mpc, "predicted", "C0"), ("MPC, no cut", mpc, None, "C3"), ("PID", Pid, None, "0.6")):
+        for name, make, cut, color in (("MPC, end predicted", mpc_of(n), "predicted", "C0"), ("MPC, no cut", mpc_of(n), None, "C3"), ("PID", Pid, None, "0.6")):
             T, U, _ = run(p, make(), Water.of_curve(n), T0=r.y[0], seconds=300, cut=cut)
             low, out = int(T.argmin()), np.flatnonzero(np.abs(T - SP) > 0.5)
             print("  #%d %-18s low %.1f high %.1f, at 120 s %.1f, back %.0f s after the water, heat %.1f kJ (%.1f)" % (
@@ -138,7 +153,7 @@ if __name__ == "__main__":
     for name, p in (("nominal", NOMINAL), *OTHERS.items()):
         T = simulate(p, r.duty, r.flow, [r.y[0]] * 5, DT)
         e = T[r.t_obs] - r.y
-        L, U, _ = run(p, mpc(), T0=r.y[0], cold=True, seconds=600, allowed=lambda t: t >= 1.0)
+        L, U, _ = run(p, mpc_of(COLD)(), T0=r.y[0], cold=True, seconds=600, allowed=lambda t: t >= 1.0)
         out = np.flatnonzero(np.abs(L - SP) > 1)
         print("  #205 %-15s model alone rms %.2f worst %.2f end %+.1f | loop: at 120 s %.1f (measured %.1f), in 1 C at %.0f s, high %.1f, heat %.1f kJ (%.1f)" % (
             name, np.sqrt(np.mean(e ** 2)), np.abs(e).max(), e[-1], L[479] - 5, c["temp_c"][-1], (out[-1] + 1) * DT, L.max() - 5,

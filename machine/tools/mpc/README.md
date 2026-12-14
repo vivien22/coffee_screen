@@ -13,7 +13,7 @@ Needs Python with numpy, scipy and matplotlib. Every record used is in `records/
 | `compare.py` | current regulator, PID tuned again, light MPC, anticipation, robustness, cold start |
 | `simple_fix.py` | small changes of the current regulator against the MPC, and the tuning used (`MPC`) |
 | `machine_loop.py` | the loop closer to the machine: results of "On the machine" |
-| `check_mpc.py` | the records made with the MPC `4fe860d`: tables and figures of "Measured with the MPC" |
+| `check_mpc.py` | the records made with the MPC, each with the regulator the machine had: tables and figures of "Measured with the MPC" |
 | `water_share.py` | before and now, after a lot of water: results of "Less overshoot after a lot of water" |
 | `export_firmware.py` | writes `src/heating/BoilerModel.h` and the traces of `test/reference` |
 
@@ -22,8 +22,8 @@ Needs Python with numpy, scipy and matplotlib. Every record used is in `records/
 `model.py` is the boiler, `control.py` the controllers, `loop.py` the closed loop, `plants.py` the fitted parameters.
 
 ## Records
-**Every record of 2026-12-14 (#195 to #209) was made with the hood of the machine OPEN.** Up to #204 with the PID, from #205 with the MPC
-(`4fe860d`): the journal does not say it, the note of each file does. The results below hold for that state: the
+**Every record of 2026-12-14 (#195 to #211) was made with the hood of the machine OPEN.** Up to #204 with the PID, #205 to #209 with the MPC
+`4fe860d`, from #210 with the MPC `7f26d2d`: the journal does not say it, the note of each file does. The results below hold for that state: the
 behaviour with the hood closed is still to be checked (the losses and the slow mass are the values most likely to change).
 
 One CSV per journal curve, `records/curve_N.csv`: lines `# key: value` first (line of the journal, date, hood, water of the tank, note), then
@@ -42,6 +42,7 @@ shown (probe - 5 C, steps of 0.5 C, clipped at the bottom); `heat_pct` the duty 
 | `curve_205` | MPC: heat-up from 35 C shown, first 120 s | open |
 | `curve_206` to `curve_208` | MPC: blank shots | open |
 | `curve_209` | MPC: coffee, on the scale | open |
+| `curve_210`, `curve_211` | MPC `7f26d2d`: two blank shots 2 to 3 min apart, tank at 25 C | open |
 | `2026-11-17_ff_series`, `2026-11-17_pid_series` | 7 pump runs each at 1 Hz and 0.01 C, setpoint 97 C at the probe; `_results.txt` has the settings of each run | unknown |
 
 A new record: `python import_journal.py journal.txt 205 --date 2026-12-20 --hood closed --tank 21.5 --note "blank shot, 20 min at rest"`, then add
@@ -175,7 +176,7 @@ After the cooldown (100 s without heat, 6 pulses of the pump, from 145 C): highe
 - The lines "end predicted" of the blank shots do not hold with the profile "Gagne": see below, its end cannot be predicted there.
 
 ## Measured with the MPC
-Measures of 2026-12-14, hood open, tank at 22.4 C, (noted for #205 to #207, taken as the same after). One coffee, three blank shots, one heat-up.
+Firmware `4fe860d` (#205 to #209); for `7f26d2d` see the next section. Measures of 2026-12-14, hood open, tank at 22.4 C (noted for #205 to #207, taken as the same after). One coffee, three blank shots, one heat-up.
 
 Coffee, the only one of each regulator with a temperature curve:
 
@@ -244,14 +245,38 @@ Heat-up #205, from 35 C shown (40 C at the probe; the PID record #200 started fr
 Nothing here asks for the PID back, for other gains or for a new identification. The gain on the coffee is the one announced, seen once.
 
 ## Less overshoot after a lot of water (2026-12-14)
-In the firmware after `4fe860d`, **not measured yet**: computed from the records up to #209 by `water_share.py`. "Before" is `4fe860d`
-(`FirmwareControl(share=False)`). The numbers of "On the machine" above are those of `4fe860d` too.
+In the firmware `7f26d2d`. **Measured on two blank shots; on a warm up only its highest temperature was noted; on a coffee nothing yet.** The rest is
+computed by `water_share.py`. "Before" is `4fe860d` (`FirmwareControl(share=False)`). The numbers of "On the machine" above are those of `4fe860d` too.
 
 Cause: the unknown power `d` of the observer winds up like the integral of a PID. In a blank shot the water takes more heat than the model
 expects (`eff` 1.02 to 1.12 against 0.85), `d` takes the difference and reaches -166 to -286 W around the end of the water, then outlives it: heat for water
 that no longer flows. On the coffee #209 it stays within 30 W, so there was nothing to see there.
 
-Now:
+### Measured (2026-12-14, hood open, tank at 25 C)
+
+| Blank shot | Firmware | Start | Lowest | Highest after | Within 0.5 C after the water | Heat in 120 s | `eff` |
+|---|---|---|---|---|---|---|---|
+| #206 / #207 / #208 | `4fe860d` | 90.0 C | 81.5 / 83.0 / 83.5 C | 91.5 / 92.0 / 92.0 C | not in the curve | 45.9 / 44.1 / 44.4 kJ | 1.12 / 1.03 / 1.02 |
+| #210 | `7f26d2d` | 90.0 C | 84.0 C | **90.0 C** | 32 s | 40.5 kJ | 0.98 |
+| #211, 2 to 3 min after #210 | `7f26d2d` | 90.0 C | 84.5 C | **90.5 C** | 28 s | 39.5 kJ | 0.95 |
+
+- **Highest 1.6 C lower on average, but not all of it comes from the firmware**: these two shots also took less heat (`eff`, warmer tank). The same
+  two curves computed again with `4fe860d` give 91.2 and 91.2 C, and 90.4 and 90.6 C with `7f26d2d`: the change itself is worth 0.6 to 0.8 C there.
+- `d` does what was intended. Replayed, it does not move during the water (0 W at its end, against -165 to -293 W on #206 to #208) and the share
+  of the water takes the error (-20 to -22 W per ml/s). The heat is under 50 %
+  one second after the water (then 39 and 24 % at most, 0 from 6 to 7 s after it until about 75 s), against 6.0 to 7.5 s.
+- The smaller drop is not a merit of the regulator: the heater was at 100 % in both cases.
+- The model alone: rms 0.82 and 0.73 C, worst 2.0 and 1.8 C, as on the other blank shots. No new identification needed.
+- Warm up (noted by the user): highest 90.3 C shown, against 92.6 C with `4fe860d`, which started from about 92 C. The start of the new one was not
+  noted: in line with the simulation from 90 C (90.3 C), not a comparison at equal start.
+- #210 was made less than a quarter of an hour after the flash, its rest was not noted.
+
+**Error corrected in the tools**: the regulator is given no flow as soon as the pump stops (`inflowMlPerSec()`), while the replay gave it the
+3 ml that still come. It asked up to 100 % more than the machine for a second on #210 and #211; on #206 to #208 the heater was saturated
+and hid it. With it corrected (`seen_flow()`) the replay is within 2 to 4 % rms on the five shots. The table of the curves computed again below is the corrected
+one (up to 0.7 C lower than first published); the simulated loop was right.
+
+### What changed
 1. While water runs, the error goes to the heat taken by the water (`m`, W per ml/s), not to `d`: it leaves with the water.
 2. From 10 ml of water until 90 s after it, `m` and `d` move at 0.4 times their speed.
 3. The warm up is cut 3 s before its end.
@@ -259,12 +284,13 @@ Now:
 
 The measured curves computed again (the measure + what the model says of the difference of heat), highest temperature shown after the water:
 
-| | #206 | #207 | #208 | #196 | #197 | #203 | #204 | coffee #209 | coffee #198 |
-|---|---|---|---|---|---|---|---|---|---|
-| before | 91.8 | 92.3 | 92.2 | 91.9 | 92.4 | 91.3 | 93.0 | 90.4 | 91.7 |
-| now | 90.5 | 91.0 | 90.6 | 91.1 | 91.0 | 90.1 | 91.7 | 90.3 | 90.7 |
+| | #206 | #207 | #208 | #210 | #211 | #196 | #197 | #203 | #204 | coffee #209 | coffee #198 |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| measured | 91.5 | 92.0 | 92.0 | 90.0 | 90.5 | 91.0 | 91.0 | 91.5 | 90.5 | 90.5 | 93.5 |
+| before | 91.8 | 92.2 | 92.0 | 91.2 | 91.2 | 91.9 | 92.0 | 91.2 | 92.5 | 90.5 | 91.6 |
+| now | 90.4 | 90.9 | 90.5 | 90.4 | 90.6 | 91.1 | 90.6 | 90.1 | 91.0 | 90.3 | 90.6 |
 
-"Before" gives back the measures of #206 to #208 within 0.3 C. The records made with the PID (#196 to #204, #198) are
+"Before" gives back the measures of #206 to #208 within 0.3 C, "now" those of #210 and #211 within 0.4 C. The records made with the PID (#196 to #204, #198) are
 extrapolated further. The lowest temperature does not change.
 
 ![water share](water_share.png)
@@ -284,7 +310,7 @@ Simulated loop, mean and worst:
 
 - A longer cut alone hardly helps the warm up: from 3 to 9 s it gains nothing and costs 1.1 to 1.3 C of drop. The cut only pays once `d` is right, and 3 s are enough.
 - No cut on a blank shot: 1.1 C more drop for nothing. The drop itself cannot be reduced by the regulator, the heater is already at 100 %.
-- The simulated loop is too kind (0.3 C on the blank shots): the curves computed again, with the real defects, say +0.1 to +1.7 C.
+- The simulated loop is too kind (0.3 C on the blank shots): the curves computed again, with the real defects, say +0.1 to +1.1 C.
 - A blank shot, a warm up and a coffee in a row: the coffee starts 0.4 C under the setpoint instead of 0.6 over, so its lowest
   temperature is 0.6 C lower (-4.3 against -3.7); its overshoot goes from 0.7 (1.6) to 0.3 (0.4).
 - Cold start: unchanged (the slow speed needs 10 ml of water). After a cooldown the same (with the new way it would overshoot 0.7 to 0.9 C
@@ -299,7 +325,7 @@ Simulated loop, mean and worst:
 - The overshoot after the blank shots is overestimated by about 1 C; the only coffee with a temperature curve (#198) is right within 0.5 C.
 
 ## Records that would help
-1. Two to four more coffees with the MPC, and with the PID if the comparison has to be proved: there is one of each (#209, #198), and the cut can
+1. Two or three coffees with `7f26d2d`, one of them without a warm up just before: none was made yet. And with the PID if the comparison has to be proved: there is one of each (#209 with `4fe860d`, #198), and the cut can
    only be seen on a coffee.
 2. The blank shot again at rest, two or three times: how far `eff` moves by itself. Without that, #203 cannot be judged.
 3. A heat-up with the MPC followed to the end: start and stop the pump for 1 s every 2 min, as #200 to #202.

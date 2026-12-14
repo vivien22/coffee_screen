@@ -10,7 +10,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
 
-from check_mpc import fit_eff, water_end
+from check_mpc import fit_eff, seen_flow, water_end
 from control import CP, DT, FirmwareControl
 from data import COLD_START, joined_record, journal_curve, journal_record
 from loop import score
@@ -50,10 +50,10 @@ def again(r, stop, control, p, cut=None, cold=False):
     g = Ch / p["tau_h"]
     h = b = s = probe = f = 0.0
     nw, late = int(round(p["dw"] / DT)), [0.0] * (int(round(p["du"] / DT)) + 1)
-    T, U, u = [], [], r.duty[0]
+    T, U, u, seen = [], [], r.duty[0], seen_flow(r)
     for i in range(len(t)):
         T.append(Y[i] + f)
-        u = control.go(T[-1], r.flow[i], u, not (cut is not None and stop - cut <= t[i] <= stop))
+        u = control.go(T[-1], seen[i], u, not (cut is not None and stop - cut <= t[i] <= stop))
         U.append(u)
         late = late[1:] + [u - r.duty[i]]
         w = r.flow[i - nw] if i >= nw else 0.0
@@ -101,15 +101,16 @@ def job(a):
 
 if __name__ == "__main__":
     print("The measured curves computed again: lowest, highest, shown (recorded: lowest, highest)")
-    shots = (206, 207, 208, 196, 197, 203, 204, 209, 198)
-    fig, ax = plt.subplots(2, 4, figsize=(20, 7), sharex=True, sharey="row")
+    drawn = (206, 207, 208, 210, 211, 209)
+    shots = (206, 207, 208, 210, 211, 196, 197, 203, 204, 209, 198)
+    fig, ax = plt.subplots(2, len(drawn), figsize=(5 * len(drawn), 7), sharex=True, sharey="row")
     for n in shots:
         r, c = journal_record(n), journal_curve(n)
         stop = water_end(c)
         p = {**NOMINAL, "Tin": r.extra["Tin"]}
         p["eff"] = fit_eff(p, r, 0.0)[0]
         line = "  #%d (%.1f %.1f)" % (n, r.y.min() - 5, r.y[r.y.argmin():].max() - 5)
-        k = (206, 207, 208, 209).index(n) if n in (206, 207, 208, 209) else None
+        k = drawn.index(n) if n in drawn else None
         if k is not None:
             ax[0, k].plot(c["t_s"], c["temp_c"], "k", label="measured"); ax[1, k].plot(c["t_s"], c["heat_pct"], "k")
             ax[0, k].set_title("#%d, %s" % (n, "coffee" if n == 209 else "blank shot"))
