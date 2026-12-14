@@ -21,7 +21,7 @@ Needs Python with numpy, scipy and matplotlib. Every record used is in `records/
 `model.py` is the boiler, `control.py` the controllers, `loop.py` the closed loop, `plants.py` the fitted parameters.
 
 ## Records
-**Every record of 2026-12-14 (#195 to #207) was made with the hood of the machine OPEN.** Up to #204 with the PID, from #205 with the MPC
+**Every record of 2026-12-14 (#195 to #209) was made with the hood of the machine OPEN.** Up to #204 with the PID, from #205 with the MPC
 (`4fe860d`): the journal does not say it, the note of each file does. The results below hold for that state: the
 behaviour with the hood closed is still to be checked (the losses and the slow mass are the values most likely to change).
 
@@ -39,7 +39,8 @@ shown (probe - 5 C, steps of 0.5 C, clipped at the bottom); `heat_pct` the duty 
 | `curve_200` to `curve_202` | full cold start, three curves end to end | open |
 | `curve_203`, `curve_204` | blank shots, right after the heat-up and after a rest | open |
 | `curve_205` | MPC: heat-up from 35 C shown, first 120 s | open |
-| `curve_206`, `curve_207` | MPC: blank shots | open |
+| `curve_206` to `curve_208` | MPC: blank shots | open |
+| `curve_209` | MPC: coffee, on the scale | open |
 | `2026-11-17_ff_series`, `2026-11-17_pid_series` | 7 pump runs each at 1 Hz and 0.01 C, setpoint 97 C at the probe; `_results.txt` has the settings of each run | unknown |
 
 A new record: `python import_journal.py journal.txt 205 --date 2026-12-20 --hood closed --tank 21.5 --note "blank shot, 20 min at rest"`, then add
@@ -173,7 +174,26 @@ After the cooldown (100 s without heat, 6 pulses of the pump, from 145 C): highe
 - The lines "end predicted" of the blank shots do not hold with the profile "Gagne": see below, its end cannot be predicted there.
 
 ## Measured with the MPC
-Measures of 2026-12-14, hood open, tank at 22.4 C, no scale. Two blank shots and one heat-up: **no coffee yet**, so the early cut is not tested.
+Measures of 2026-12-14, hood open, tank at 22.4 C, (noted for #205 to #207, taken as the same after). One coffee, three blank shots, one heat-up.
+
+Coffee, the only one of each regulator with a temperature curve:
+
+| | #198, PID | #209, MPC | #209 simulated, MPC | #209 simulated, PID |
+|---|---|---|---|---|
+| Water, duration of the pump | 107.4 ml, 47 s | 104.6 ml, 46 s | | |
+| Start, lowest | 90.0, 86.5 C | 90.0, 87.0 C | 86.9 C | 86.4 C |
+| Highest after | **93.5 C** | **90.5 C** | 90.3 C | 93.5 C |
+| Within 0.5 C after the water | not in the curve (73 s) | 28 s | 25 s | 128 s |
+| Heat in 120 s | 36.3 kJ | 32.2 kJ | 29.5 kJ | 34.0 kJ |
+| `eff` | 0.89 | 0.88 | | |
+
+- **The early cut works**: the heat goes from 49 % to 0 in one go 6.0 s before the end of the water, once, and does not come back before it.
+  The regulator replayed on the measures without the cut asks 77 % on average over these seconds: the fall is the cut. Without it the simulation
+  gives 92.1 C.
+- The model alone: rms 0.23 C, worst 0.64 C, the best of all the records.
+- One coffee against one, and #209 came after a warm up of the cup: a strong sign (3 C, with the simulation right on both), not a proof.
+
+![coffee](measured_coffee.png)
 
 | Blank shot | Regulator | Start | Lowest | Highest after | 120 s | Heat | `eff` |
 |---|---|---|---|---|---|---|---|
@@ -183,22 +203,27 @@ Measures of 2026-12-14, hood open, tank at 22.4 C, no scale. Two blank shots and
 | #204 | PID | 90.0 C | 82.5 C | 90.5 C | 90.5 C | 40.2 kJ | 0.95 |
 | #206 | MPC | 90.0 C | 81.5 C | 91.5 C | 91.5 C | 45.9 kJ | 1.12 |
 | #207 | MPC | 90.0 C | 83.0 C | 92.0 C | 92.0 C | 44.1 kJ | 1.03 |
+| #208 | MPC | 90.0 C | 83.5 C | 92.0 C | 92.0 C | 44.4 kJ | 1.02 |
 
-- **No early cut on #206 and #207, and there could not be one.** Without coffee the pressure never rises, so "Ramp" (6 s) and "Hold" (5 s) of
+- **No early cut on #206 to #208, and there could not be one.** Without coffee the pressure never rises, so "Ramp" (6 s) and "Hold" (5 s) of
   "Gagne" run to the end of their time. The last phase, the only one with a target volume, starts at 34 s with the target already passed
   and stops at once: nothing to predict. On the coffee #198 that phase lasted 24 s.
 - The firmware does what was designed: its regulator replayed on the measures gives the recorded heat (100 % until 6 s after the water,
-  then 0). The simulated loop without the cut gives 45.6 kJ for 45.9 and 41.9 for 44.1, and a highest temperature of 92.7 and 91.6 C
-  for 91.5 and 92.0.
-- The drop (8.5 and 7.0 C) and the overshoot (1.5 and 2.0 C, heater off) are above the means announced (4.5 and 1.2 C without the cut): `eff`
-  is above the 0.70 to 1.0 simulated. With the cut the simulation gives hardly less overshoot on these two shots (0.1 C).
-- Overshoot of 1.5 to 2.0 C against 0.5 to 1.5 C with the PID: 2 shots against 4, steps of 0.5 C, other `eff`. No better, and not proved worse.
-  None of the two is back at the setpoint when the curve ends, and #207 is at its highest there: its real top is not known.
-- The model alone: rms 0.98 and 0.90 C, worst 2.8 and 2.0 C. A little over the known range for #206, with the known defect (the probe falls
+  then 0). The simulated loop without the cut gives 45.6 kJ for 45.9 and 41.9 for 44.1 (41.4 for 44.4 on #208), and a highest
+  temperature of 92.7, 91.6 and 91.5 C for 91.5, 92.0 and 92.0.
+- The drop (8.5, 7.0 and 6.5 C) and the overshoot are above the means announced (4.5 and 1.2 C without the cut): `eff`
+  is above the 0.70 to 1.0 simulated. With the cut the simulation gives hardly less overshoot on these shots (0.1 C).
+- Overshoot of 1.5, 2.0 and 2.0 C against 0.5 to 1.5 C with the PID (3 shots against 4, steps of 0.5 C): probably a little worse than the PID
+  when nothing is cut. None of the three is back at the setpoint when the curve ends, and #207 and #208 are at their highest there.
+- The model alone: rms 0.98, 0.90 and 0.87 C, worst 2.8, 2.0 and 2.1 C. A little over the known range for #206, with the known defect (the probe falls
   longer than the model).
-- Rest before each shot not noted. The journal was read 18 min after the flash, so both came at most a quarter of an hour after the heat-up.
+- Rest before each shot not noted. The journal was read 18 min after the flash, so #206 and #207 came at most a quarter of an hour after the heat-up.
 
 ![blank](measured_blank.png)
+
+Warm up of the cup (noted by the user, not in the journal): 14 to 15 s of water between #208 and #209, up to 92.6 C shown. Simulated on the 4
+boilers (`eff` 0.85 to 1.1, from rest or after a blank shot), a cut 2 to 6 s before its end takes 0.1 to 0.3 C off the highest temperature
+and makes the drop 0.2 to 1.0 C larger: the warm up stays without a cut.
 
 Heat-up #205, from 35 C shown (40 C at the probe; the PID record #200 started from 27 C shown):
 
@@ -215,7 +240,7 @@ Heat-up #205, from 35 C shown (40 C at the probe; the PID record #200 started fr
 
 ![cold](measured_cold.png)
 
-Nothing here asks for the PID back, for other gains or for a new identification, and nothing shows a gain over the PID either.
+Nothing here asks for the PID back, for other gains or for a new identification. The gain on the coffee is the one announced, seen once.
 
 ## Limits
 - Hood open for every temperature curve of 2026-12-14 (see Records): not checked with the hood closed.
@@ -225,8 +250,8 @@ Nothing here asks for the PID back, for other gains or for a new identification,
 - The overshoot after the blank shots is overestimated by about 1 C; the only coffee with a temperature curve (#198) is right within 0.5 C.
 
 ## Records that would help
-1. Coffees with the MPC (3 to 5), and as many with the PID: there is one coffee with a temperature curve, with the PID (#198), and the cut can only be
-   seen on a coffee.
+1. Two to four more coffees with the MPC, and with the PID if the comparison has to be proved: there is one of each (#209, #198), and the cut can
+   only be seen on a coffee.
 2. The blank shot again at rest, two or three times: how far `eff` moves by itself. Without that, #203 cannot be judged.
 3. A heat-up with the MPC followed to the end: start and stop the pump for 1 s every 2 min, as #200 to #202.
 4. A rest with the MPC (as #199), then the same records with the hood closed.

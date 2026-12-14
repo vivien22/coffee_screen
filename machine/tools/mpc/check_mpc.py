@@ -13,7 +13,8 @@ from model import simulate
 from plants import NOMINAL, OTHERS
 
 DT, SP = 0.25, 95.0
-PID_BLANKS, MPC_BLANKS, COLD = (196, 197, 203, 204), (206, 207), 205
+PID_BLANKS, MPC_BLANKS, COLD = (196, 197, 203, 204), (206, 207, 208), 205
+PID_COFFEE, MPC_COFFEES = 198, (209,)
 
 
 def water_end(c):
@@ -58,11 +59,11 @@ def replay(r):
 
 if __name__ == "__main__":
     print("Measured")
-    for n in PID_BLANKS + MPC_BLANKS:
+    for n in PID_BLANKS + MPC_BLANKS + (PID_COFFEE,) + MPC_COFFEES:
         print("  #%d %s" % (n, "MPC" if n > 204 else "PID"), {k: v if isinstance(v, str) else round(float(v), 1) for k, v in measured(n).items()})
     print("Model alone: eff, rms, worst, error at the end")
     effs = {}
-    for n in PID_BLANKS + MPC_BLANKS:
+    for n in PID_BLANKS + MPC_BLANKS + (PID_COFFEE,) + MPC_COFFEES:
         r = journal_record(n)
         for name, p in (("nominal", NOMINAL), *OTHERS.items()):
             for slow in ((0.0, -10.0, -20.0) if name == "nominal" else (0.0,)):
@@ -71,7 +72,7 @@ if __name__ == "__main__":
                     effs[n, slow] = eff
                 print("  #%d %-15s slow %3.0f: eff %.2f rms %.2f worst %.2f end %+.1f" % (n, name, slow, eff, rms, np.abs(e).max(), e[-1]))
     print("Simulated loop (nominal boiler, eff of the record)")
-    fig, ax = plt.subplots(2, 2, figsize=(12, 7), sharex=True)
+    fig, ax = plt.subplots(2, len(MPC_BLANKS), figsize=(6 * len(MPC_BLANKS), 7), sharex=True)
     for k, n in enumerate(MPC_BLANKS):
         r, c = journal_record(n), journal_curve(n)
         t = np.arange(480) * DT
@@ -94,6 +95,34 @@ if __name__ == "__main__":
         ax[0, k].set_title("#%d, blank shot, eff %.2f" % (n, effs[n, 0.0]))
     ax[0, 0].legend(); ax[1, 0].legend(); ax[0, 0].set_ylabel("displayed, C"); ax[1, 0].set_ylabel("heat, %")
     fig.tight_layout(); fig.savefig("measured_blank.png", dpi=70)
+
+    numbers = (PID_COFFEE,) + MPC_COFFEES
+    fig, ax = plt.subplots(2, len(numbers), figsize=(7 * len(numbers), 7), sharex=True, sharey="row")
+    for k, n in enumerate(numbers):
+        r, c = journal_record(n), journal_curve(n)
+        ax[0, k].plot(c["t_s"], c["temp_c"], "k", label="measured")
+        ax[1, k].plot(c["t_s"], c["heat_pct"], "k", label="measured")
+        if n > 204:
+            again = replay(r)
+            ax[1, k].plot(np.arange(480) * DT, again * 100, "C1--", label="regulator replayed on the measures, no cut")
+            t, end = c["t_s"], water_end(c)
+            late = np.flatnonzero((c["heat_pct"] >= 5) & (t <= end))[-1]
+            print("  #%d heat off %.1f s before the end of the water; replayed without the cut: %.0f %% over these seconds" % (
+                n, end - t[late], 100 * again[int(t[late] / DT):int(end / DT)].mean()))
+        p = {**NOMINAL, "eff": effs[n, 0.0], "Tin": r.extra["Tin"]}
+        for name, make, cut, color in (("MPC, end predicted", mpc, "predicted", "C0"), ("MPC, no cut", mpc, None, "C3"), ("PID", Pid, None, "0.6")):
+            T, U, _ = run(p, make(), Water.of_curve(n), T0=r.y[0], seconds=300, cut=cut)
+            low, out = int(T.argmin()), np.flatnonzero(np.abs(T - SP) > 0.5)
+            print("  #%d %-18s low %.1f high %.1f, at 120 s %.1f, back %.0f s after the water, heat %.1f kJ (%.1f)" % (
+                n, name, T.min() - 5, T[low:].max() - 5, T[479] - 5, (out[-1] + 1) * DT - water_end(c), U[:480].sum() * DT * 1.1,
+                r.duty.sum() * DT * 1.1))
+            ax[0, k].plot(np.arange(480) * DT, T[:480] - 5, color, label="simulated " + name)
+            ax[1, k].plot(np.arange(480) * DT, U[:480] * 100, color)
+        for a in ax[:, k]:
+            a.axvline(water_end(c), color="b", ls=":"); a.grid()
+        ax[0, k].set_title("#%d, coffee, %s, eff %.2f" % (n, "MPC" if n > 204 else "PID", effs[n, 0.0]))
+    ax[0, -1].legend(); ax[1, -1].legend(); ax[0, 0].set_ylabel("displayed, C"); ax[1, 0].set_ylabel("heat, %")
+    fig.tight_layout(); fig.savefig("measured_coffee.png", dpi=70)
 
     r, c = journal_record(COLD), journal_curve(COLD)
     fig, ax = plt.subplots(2, 1, figsize=(9, 7), sharex=True)
