@@ -1,7 +1,7 @@
 # Boiler model and MPC (2026-12-14)
 
 The MPC is in the firmware (`src/heating/BoilerControl`), with the gains computed here. The tools run on the PC. Simulation results, not
-measures, unless said otherwise: the "current" regulator is the PID it replaced.
+measures, unless said otherwise: the "current" regulator is the PID it replaced. What the machine did with it: "Measured with the MPC".
 
 ## Run
 Needs Python with numpy, scipy and matplotlib. Every record used is in `records/`: nothing else is read.
@@ -13,6 +13,7 @@ Needs Python with numpy, scipy and matplotlib. Every record used is in `records/
 | `compare.py` | current regulator, PID tuned again, light MPC, anticipation, robustness, cold start |
 | `simple_fix.py` | small changes of the current regulator against the MPC, and the tuning used (`MPC`) |
 | `machine_loop.py` | the loop closer to the machine: results of "On the machine" |
+| `check_mpc.py` | the records made with the MPC: tables and figures of "Measured with the MPC" |
 | `export_firmware.py` | writes `src/heating/BoilerModel.h` and the traces of `test/reference` |
 
 **After a new identification**: put the values in `plants.py`, run `export_firmware.py`, then `test/run.sh`.
@@ -20,7 +21,8 @@ Needs Python with numpy, scipy and matplotlib. Every record used is in `records/
 `model.py` is the boiler, `control.py` the controllers, `loop.py` the closed loop, `plants.py` the fitted parameters.
 
 ## Records
-**Every record of 2026-12-14 (#195 to #204) was made with the hood of the machine OPEN.** The results below hold for that state: the
+**Every record of 2026-12-14 (#195 to #207) was made with the hood of the machine OPEN.** Up to #204 with the PID, from #205 with the MPC
+(`4fe860d`): the journal does not say it, the note of each file does. The results below hold for that state: the
 behaviour with the hood closed is still to be checked (the losses and the slow mass are the values most likely to change).
 
 One CSV per journal curve, `records/curve_N.csv`: lines `# key: value` first (line of the journal, date, hood, water of the tank, note), then
@@ -36,6 +38,8 @@ shown (probe - 5 C, steps of 0.5 C, clipped at the bottom); `heat_pct` the duty 
 | `curve_199` | hot and at rest | open |
 | `curve_200` to `curve_202` | full cold start, three curves end to end | open |
 | `curve_203`, `curve_204` | blank shots, right after the heat-up and after a rest | open |
+| `curve_205` | MPC: heat-up from 35 C shown, first 120 s | open |
+| `curve_206`, `curve_207` | MPC: blank shots | open |
 | `2026-11-17_ff_series`, `2026-11-17_pid_series` | 7 pump runs each at 1 Hz and 0.01 C, setpoint 97 C at the probe; `_results.txt` has the settings of each run | unknown |
 
 A new record: `python import_journal.py journal.txt 205 --date 2026-12-20 --hood closed --tank 21.5 --note "blank shot, 20 min at rest"`, then add
@@ -166,6 +170,53 @@ After the cooldown (100 s without heat, 6 pulses of the pump, from 145 C): highe
 - The filter of the probe is a state of the model. The firmware uses dt / (2 + dt), the model dt / 2 (11.1 % against 12.5 % a step): the
   difference is in these results.
 
+- The lines "end predicted" of the blank shots do not hold with the profile "Gagne": see below, its end cannot be predicted there.
+
+## Measured with the MPC
+Measures of 2026-12-14, hood open, tank at 22.4 C, no scale. Two blank shots and one heat-up: **no coffee yet**, so the early cut is not tested.
+
+| Blank shot | Regulator | Start | Lowest | Highest after | 120 s | Heat | `eff` |
+|---|---|---|---|---|---|---|---|
+| #196 | PID | 90.5 C | 85.5 C | 91.0 C | 91.0 C | 36.9 kJ | 0.84 |
+| #197 | PID | 89.5 C | 82.5 C | 91.0 C | 90.5 C | 41.4 kJ | 0.97 |
+| #203 | PID | 88.5 C | 80.0 C | 91.5 C | 91.5 C | 47.4 kJ | 1.14 (1.06 with a cold slow mass) |
+| #204 | PID | 90.0 C | 82.5 C | 90.5 C | 90.5 C | 40.2 kJ | 0.95 |
+| #206 | MPC | 90.0 C | 81.5 C | 91.5 C | 91.5 C | 45.9 kJ | 1.12 |
+| #207 | MPC | 90.0 C | 83.0 C | 92.0 C | 92.0 C | 44.1 kJ | 1.03 |
+
+- **No early cut on #206 and #207, and there could not be one.** Without coffee the pressure never rises, so "Ramp" (6 s) and "Hold" (5 s) of
+  "Gagne" run to the end of their time. The last phase, the only one with a target volume, starts at 34 s with the target already passed
+  and stops at once: nothing to predict. On the coffee #198 that phase lasted 24 s.
+- The firmware does what was designed: its regulator replayed on the measures gives the recorded heat (100 % until 6 s after the water,
+  then 0). The simulated loop without the cut gives 45.6 kJ for 45.9 and 41.9 for 44.1, and a highest temperature of 92.7 and 91.6 C
+  for 91.5 and 92.0.
+- The drop (8.5 and 7.0 C) and the overshoot (1.5 and 2.0 C, heater off) are above the means announced (4.5 and 1.2 C without the cut): `eff`
+  is above the 0.70 to 1.0 simulated. With the cut the simulation gives hardly less overshoot on these two shots (0.1 C).
+- Overshoot of 1.5 to 2.0 C against 0.5 to 1.5 C with the PID: 2 shots against 4, steps of 0.5 C, other `eff`. No better, and not proved worse.
+  None of the two is back at the setpoint when the curve ends, and #207 is at its highest there: its real top is not known.
+- The model alone: rms 0.98 and 0.90 C, worst 2.8 and 2.0 C. A little over the known range for #206, with the known defect (the probe falls
+  longer than the model).
+- Rest before each shot not noted. The journal was read 18 min after the flash, so both came at most a quarter of an hour after the heat-up.
+
+![blank](measured_blank.png)
+
+Heat-up #205, from 35 C shown (40 C at the probe; the PID record #200 started from 27 C shown):
+
+| | #200-#202, PID | #205, MPC |
+|---|---|---|
+| from 40 to 80 C shown | 45 s | 51 s |
+| from 40 to 88.5 C shown | 62 s | 89 s |
+| then | 90.5 C, sags to 88.5 C, within 1 C for good at 241 s | 88.5 C at 120 s, still rising, end of the curve |
+
+- The MPC cuts the power earlier (below 50 % from 61 s), gives some back (31 % at 98 s) and did not overshoot within the curve. The
+  simulation announced 1 C at 114 to 118 s from this start; at 120 s it was still 1.5 C under. When it got there is not recorded.
+- The model is too hot in a heat-up: up to 5.4 C on #205, 4.3 C on #200 and 5.9 C on #195 (every mass at the same temperature at the start). Not new, and the
+  observer takes it as an unknown power.
+
+![cold](measured_cold.png)
+
+Nothing here asks for the PID back, for other gains or for a new identification, and nothing shows a gain over the PID either.
+
 ## Limits
 - Hood open for every temperature curve of 2026-12-14 (see Records): not checked with the hood closed.
 - The relay window and the steps of the probe are simulated in `machine_loop.py` only.
@@ -174,6 +225,8 @@ After the cooldown (100 s without heat, 6 pulses of the pump, from 145 C): highe
 - The overshoot after the blank shots is overestimated by about 1 C; the only coffee with a temperature curve (#198) is right within 0.5 C.
 
 ## Records that would help
-1. More coffees with the temperature curve: the overshoot the cut should remove is checked on one coffee only.
+1. Coffees with the MPC (3 to 5), and as many with the PID: there is one coffee with a temperature curve, with the PID (#198), and the cut can only be
+   seen on a coffee.
 2. The blank shot again at rest, two or three times: how far `eff` moves by itself. Without that, #203 cannot be judged.
-3. The same records with the hood closed.
+3. A heat-up with the MPC followed to the end: start and stop the pump for 1 s every 2 min, as #200 to #202.
+4. A rest with the MPC (as #199), then the same records with the hood closed.
