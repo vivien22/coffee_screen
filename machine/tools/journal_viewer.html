@@ -217,7 +217,7 @@ function fromPressure(c, seconds) {
   const first = c.pressure.findIndex((v) => v >= FROM_BAR);
   if (first < 0) return null;
   let water = 0, total = 0, sum = 0, max = 0;
-  // the curve may go on long after the extraction (branch mpc): its water stops counting a little after the end
+  // the curve may go on long after the extraction: its water stops counting a little after the end
   const n = seconds ? Math.min(c.inn.length, Math.ceil((seconds + 3) * 1000 / c.ms)) : c.inn.length;
   for (let i = 0; i < n; i++) {
     const v = (c.inn[i] - c.out[i]) / 10;

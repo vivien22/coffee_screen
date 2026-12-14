@@ -41,7 +41,7 @@ for t in test/test_*.cpp; do
   case "$n" in test_roll) EXTRA="$EXTRA -DROLL_VOLUME_MS=160UL";; esac
   # the tests that follow the cup volume number by number were written for a loss of 30 ml: the default of the machine is free to change
   case "$n" in test_volume|test_pre|test_manual|test_sim_flow) EXTRA="$EXTRA -DDEFAULT_LOSS_ML=30.0f";; esac
-  # the curve stops with the extraction in the tests, which read it at once; test_journal_tail has the curve that goes on (branch mpc)
+  # the curve stops with the extraction in the tests, which read it at once; test_journal_tail has the curve that goes on
   case "$n" in test_journal_tail) EXTRA="$EXTRA -DJOURNAL_CURVE_TAIL=1";; *) EXTRA="$EXTRA -DJOURNAL_CURVE_TAIL=0";; esac
   # sources linked with the test (the test provides the stubs of what it does not link)
   C="$B/$d/src/coffee/ExtractionController.cpp $B/$d/src/coffee/FlowLimit.cpp $B/$d/src/coffee/BoilerCooldown.cpp $B/$d/src/coffee/StopDelay.cpp $B/$d/src/coffee/OutEstimate.cpp $B/$d/src/coffee/FlowVolume.cpp $B/$d/src/coffee/Scale.cpp $B/$d/src/coffee/ScaleVolume.cpp $B/$d/src/coffee/ShotProfile.cpp $B/$d/src/coffee/PressureControl.cpp $B/$d/src/coffee/PressureCalibration.cpp"

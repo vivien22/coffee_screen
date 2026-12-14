@@ -217,7 +217,7 @@ int main() {
   // nothing to write (no sample), too many samples: nothing pending
   j.beginCurve(1, samples, 0); CHECK(!j.curvePending());
   j.beginCurve(1, samples, CURVE_SAMPLES + 1); CHECK(!j.curvePending());
-  // the longest curve (120 s with everything: 1926 bytes) fits and is read whole
+  // the longest curve (90 s with everything: 1446 bytes) fits and is read whole
   memset(EEPROM.mem, 0xFF, sizeof(EEPROM.mem));
   for (int i = 0; i < 12; i++) { fill((uint8_t)(i * 5), CURVE_BYTES); j.beginCurve((uint8_t)i, samples, CURVE_SAMPLES, true, true, true, true, true); j.flushCurve(); }
   CHECK(j.readCurve(11, back, n, &w, &p) && n == CURVE_SAMPLES && w && p && memcmp(back, samples, CURVE_BYTES) == 0);

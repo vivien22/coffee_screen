@@ -646,7 +646,7 @@ it stops: the pump never pushes against a closed valve.
 
 ### The regulation of the boiler
 
-Since 2026-12-14 (branch `mpc`) the power of the heater comes from a model of the boiler, in place of a PID with a feedforward.
+Since 2026-12-14 the power of the heater comes from a model of the boiler, in place of a PID with a feedforward.
 Everything known of it so far is simulated: the results, the records and the limits are in `tools/mpc/README.md`.
 
 - **The model** (`heating/BoilerControl`) has four temperatures (element, block, probe, probe after its filter of 2 s) and follows the real
