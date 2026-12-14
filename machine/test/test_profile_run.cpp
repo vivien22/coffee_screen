@@ -158,8 +158,7 @@ int main() {
     CHECK(e.pumpSetpoint(0) == 0.0f);
   }
 
-  if (fails == 0) {
-    // ---- a pause (no water) in the middle of a transition that is not adaptive: the setpoint goes on from where it stopped
+  // ---- a pause (no water) in the middle of a transition that is not adaptive: the setpoint goes on from where it stopped
   {
     ShotProfile ramp = profileAt(3);
     ramp.phases[0] = ramp.phases[2];                         // the Ramp of Gagne alone: to 9 bar...
@@ -190,7 +189,8 @@ int main() {
     CHECK(fabsf(e.pumpSetpoint(now + 1000) - (before + 9.0f / ramp.phases[0].transitionSeconds)) < 0.01f);
   }
 
-  printf("test_profile_run: ALL OK\n");
+  if (fails == 0) {
+    printf("test_profile_run: ALL OK\n");
   }
   return fails;
 }
