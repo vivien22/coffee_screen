@@ -41,6 +41,8 @@ for t in test/test_*.cpp; do
   case "$n" in test_roll) EXTRA="$EXTRA -DROLL_VOLUME_MS=160UL";; esac
   # the tests that follow the cup volume number by number were written for a loss of 30 ml: the default of the machine is free to change
   case "$n" in test_volume|test_pre|test_manual|test_sim_flow) EXTRA="$EXTRA -DDEFAULT_LOSS_ML=30.0f";; esac
+  # the curve stops with the extraction in the tests, which read it at once; test_journal_tail has the curve that goes on (branch mpc)
+  case "$n" in test_journal_tail) EXTRA="$EXTRA -DJOURNAL_CURVE_TAIL=1";; *) EXTRA="$EXTRA -DJOURNAL_CURVE_TAIL=0";; esac
   # sources linked with the test (the test provides the stubs of what it does not link)
   C="$B/$d/src/coffee/ExtractionController.cpp $B/$d/src/coffee/FlowLimit.cpp $B/$d/src/coffee/BoilerCooldown.cpp $B/$d/src/coffee/StopDelay.cpp $B/$d/src/coffee/OutEstimate.cpp $B/$d/src/coffee/FlowVolume.cpp $B/$d/src/coffee/Scale.cpp $B/$d/src/coffee/ScaleVolume.cpp $B/$d/src/coffee/ShotProfile.cpp $B/$d/src/coffee/PressureControl.cpp $B/$d/src/coffee/PressureCalibration.cpp"
   case "$n" in
@@ -55,6 +57,7 @@ for t in test/test_*.cpp; do
     test_profile_slots) C="$B/$d/src/settings/Settings.cpp $B/$d/src/settings/Flash.cpp $B/$d/src/drivers/Perf.cpp $B/$d/src/coffee/ShotProfile.cpp";;
     test_anticipation) C="$C $B/$d/src/settings/Settings.cpp $B/$d/src/settings/Flash.cpp $B/$d/src/drivers/Perf.cpp";;
     test_flash) C="$B/$d/src/settings/Flash.cpp $B/$d/src/drivers/Perf.cpp";;
+    test_journal_tail) C="$B/$d/src/coffee/ExtractionJournal.cpp $B/$d/src/coffee/FlowRecorder.cpp $B/$d/src/settings/Journal.cpp $B/$d/src/settings/Flash.cpp $B/$d/src/drivers/Perf.cpp";;
     test_journal) C="$B/$d/src/settings/Journal.cpp $B/$d/src/settings/Flash.cpp $B/$d/src/drivers/Perf.cpp";;
     test_temperature) C="$B/$d/src/heating/TemperatureSensor.cpp";;
     test_encoder) C="$B/$d/src/drivers/CJMCU111.cpp";;

@@ -212,12 +212,14 @@ function parseCurves(text) {
 // that ends at FROM_BAR or more. grams: the highest weight of the curve (the cup may be lifted afterwards), null without the scale or
 // under 10 g. null without the pressure, or if it never got there.
 const FROM_BAR = 1;
-function fromPressure(c) {
+function fromPressure(c, seconds) {
   if (!c || !c.pressure) return null;
   const first = c.pressure.findIndex((v) => v >= FROM_BAR);
   if (first < 0) return null;
   let water = 0, total = 0, sum = 0, max = 0;
-  for (let i = 0; i < c.inn.length; i++) {
+  // the curve may go on long after the extraction (branch mpc): its water stops counting a little after the end
+  const n = seconds ? Math.min(c.inn.length, Math.ceil((seconds + 3) * 1000 / c.ms)) : c.inn.length;
+  for (let i = 0; i < n; i++) {
     const v = (c.inn[i] - c.out[i]) / 10;
     total += v;
     if (i > first) water += v;
@@ -228,7 +230,7 @@ function fromPressure(c) {
 // Over the weighed extractions shown: the water above the weight, counted from FROM_BAR and from the start. The narrower the range,
 // the better the cup is known without the scale.
 function fromPressureNote(entries, found) {
-  const list = entries.map((e) => fromPressure(found[e.n])).filter((w) => w && w.grams !== null);
+  const list = entries.map((e) => fromPressure(found[e.n], e.dur)).filter((w) => w && w.grams !== null);
   if (!list.length) return "";
   const range = (a) => `${f1(Math.min(...a))} to ${f1(Math.max(...a))} ml`;
   return `Water above the weight, over ${list.length} weighed extraction${list.length === 1 ? "" : "s"}: counted from ${FROM_BAR} bar ` +

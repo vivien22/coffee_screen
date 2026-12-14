@@ -50,7 +50,8 @@ class ExtractionJournal {
 
     bool writePending() const { return writePending_; }
 
-    // The line goes to the journal (one block operation of the data flash); its curve is written by the next stepCurve()
+    // The line goes to the journal (one block operation of the data flash); its curve is written by the next stepCurve(), with
+    // JOURNAL_CURVE_TAIL once it is recorded to its end
     void write();
 
     // The cup weight entered in CAL, in the line of the last extraction (written first if it was not)
@@ -69,10 +70,16 @@ class ExtractionJournal {
       return changed;
     }
 
-    bool curvePending() const { return journal_.curvePending(); }
-    void stepCurve() { journal_.stepCurve(); }
+    bool curvePending() const { return journal_.curvePending() || tailDone(); }
+    void stepCurve() {
+      if (tailDone()) closeCurve();   // no write of its own: the block operation is the one below
+      journal_.stepCurve();
+    }
 
   private:
+    // The curve recorded after its line (JOURNAL_CURVE_TAIL) is full, and the line is in the journal
+    bool tailDone() const { return tail_ && !writePending_ && !recorder_.recording(); }
+    void closeCurve();             // ends the recording: the curve goes to the journal by the next stepCurve()
     Journal journal_;
     FlowRecorder recorder_;
     JournalEntry entry_ = {};
@@ -80,4 +87,6 @@ class ExtractionJournal {
     bool waiting_ = false;        // an AUTO extraction was started and is not in the journal yet
     bool writePending_ = false;   // its line is made (entry_) and waits for write()
     bool changed_ = false;        // the journal changed since takeChanged()
+    bool tail_ = false;           // the line is made, the curve is still recorded (JOURNAL_CURVE_TAIL)
+    uint8_t sequence_ = 0;        // of the line written, for its curve
 };

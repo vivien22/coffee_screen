@@ -264,6 +264,12 @@
 // CURVE_SAMPLES of them (90 s: an extraction lasts 40 to 50 s with its pre-infusion; a longer one is recorded up to 90 s).
 #define CURVE_SAMPLE_MS              500UL
 #define CURVE_SAMPLES                180
+// Branch mpc (development of a model of the boiler): 1 = the curve goes on after the end of the extraction, up to CURVE_SAMPLES
+// (90 s), to record how the temperature comes back; a flush made meanwhile is in it. The curve is written when it is full, or at
+// the next start; a machine switched off before loses it (not the line). 0 = the curve stops with the extraction.
+#ifndef JOURNAL_CURVE_TAIL            // (the host tests set it)
+#define JOURNAL_CURVE_TAIL           1
+#endif
 
 // ---------- Extraction ----------
 #define VOLUME_PERIOD_MS             250UL     // volume check / end of extraction

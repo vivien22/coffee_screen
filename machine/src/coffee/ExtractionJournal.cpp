@@ -6,6 +6,9 @@ void ExtractionJournal::prepare() {
   if (writePending_) {
     write();                     // (the previous extraction is normally written long before)
   }
+  if (tail_) {
+    closeCurve();                // the curve still recorded ends here
+  }
   journal_.flushCurve();         // the previous curve is in the EEPROM before its buffer is used again
 }
 
@@ -25,8 +28,7 @@ void ExtractionJournal::capture(const JournalEntry &entry) {
   entry_.sequence = 0;            // given by the journal
   entry_.tempStart = tempStart_;
   entry_.cal = 0;                 // set later if the cup weight is entered in CAL
-  recorder_.stop();
-  recorder_.appendExtras(entry_.weighed, entry_.pressure, true, true, true);
+  tail_ = JOURNAL_CURVE_TAIL && recorder_.recording();
   waiting_ = false;
   writePending_ = true;
 }
@@ -34,8 +36,18 @@ void ExtractionJournal::capture(const JournalEntry &entry) {
 void ExtractionJournal::write() {
   writePending_ = false;
   changed_ = true;
-  const uint8_t sequence = journal_.add(entry_);
-  journal_.beginCurve(sequence, recorder_.samples(), recorder_.count(), entry_.weighed, entry_.pressure, true, true, true);   // written by the next passes (stepCurve())
+  sequence_ = journal_.add(entry_);
+  if (!tail_) {
+    closeCurve();                // written by the next passes (stepCurve())
+  }
+}
+
+void ExtractionJournal::closeCurve() {
+  tail_ = false;
+  changed_ = true;               // told again once the curve is in the flash
+  recorder_.stop();
+  recorder_.appendExtras(entry_.weighed, entry_.pressure, true, true, true);
+  journal_.beginCurve(sequence_, recorder_.samples(), recorder_.count(), entry_.weighed, entry_.pressure, true, true, true);
 }
 
 void ExtractionJournal::setLastCal(uint8_t weight) {
