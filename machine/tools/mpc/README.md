@@ -22,7 +22,7 @@ Needs Python with numpy, scipy and matplotlib. Every record used is in `records/
 `model.py` is the boiler, `control.py` the controllers, `loop.py` the closed loop, `plants.py` the fitted parameters.
 
 ## Records
-**Every record of 2026-12-14 (#195 to #211) was made with the hood of the machine OPEN.** Up to #204 with the PID, #205 to #209 with the MPC
+**Every record of 2026-12-14 (#195 to #214) was made with the hood of the machine OPEN.** Up to #204 with the PID, #205 to #209 with the MPC
 `4fe860d`, from #210 with the MPC `7f26d2d`: the journal does not say it, the note of each file does. The results below hold for that state: the
 behaviour with the hood closed is still to be checked (the losses and the slow mass are the values most likely to change).
 
@@ -42,6 +42,7 @@ shown (probe - 5 C, steps of 0.5 C, clipped at the bottom); `heat_pct` the duty 
 | `curve_205` | MPC: heat-up from 35 C shown, first 120 s | open |
 | `curve_206` to `curve_208` | MPC: blank shots | open |
 | `curve_209` | MPC: coffee, on the scale | open |
+| `curve_213`, `curve_214` | MPC `7f26d2d`: heat-up from 31.5 C shown, two curves end to end (224 s) | open |
 | `curve_210`, `curve_211` | MPC `7f26d2d`: two blank shots 2 to 3 min apart, tank at 25 C | open |
 | `2026-11-17_ff_series`, `2026-11-17_pid_series` | 7 pump runs each at 1 Hz and 0.01 C, setpoint 97 C at the probe; `_results.txt` has the settings of each run | unknown |
 
@@ -316,6 +317,21 @@ Simulated loop, mean and worst:
 - Cold start: unchanged (the slow speed needs 10 ml of water). After a cooldown the same (with the new way it would overshoot 0.7 to 0.9 C
   more, hence point 4). Steam right after a coffee: the same. Slowing `d` down all the time was tried: about 10 s more in a cold start.
 - The speed 0.4 and the 90 s were chosen on these same records, hood open: 0.2 to 0.4 and 60 to 180 s give nearly the same.
+### Heat-up with `7f26d2d` (#213 + #214, hood open)
+From 31.5 C shown, followed to the end; `curve_212` (9 s) is not imported. How the boiler was brought down to 31 C was not noted, so the slow
+mass may not be as cold as in #200-#202 (PID, from 27 C).
+
+| | #200-#202, PID | #213 + #214, MPC |
+|---|---|---|
+| from 40 to 80 C shown | 44 s | 50 s |
+| from 40 to 88.5 C shown | 62 s | 84 s |
+| from 40 C to within 1 C for good | 203 s | 87 s |
+| highest, lowest after reaching 89 C | 90.5, 88.5 C | 90.5, 89.0 C |
+
+- The MPC is slower to get near the setpoint and much sooner settled: no sag after the top.
+- The model alone is too hot by up to 8 C (rms 6.3 C, a little more than on the earlier cold starts) and the simulated loop uses 83 kJ in 220 s
+  against 95 measured: the known defect of the model in a heat-up, taken by the observer. Nothing asks for a new identification.
+
 
 ## Limits
 - Hood open for every temperature curve of 2026-12-14 (see Records): not checked with the hood closed.
@@ -328,5 +344,4 @@ Simulated loop, mean and worst:
 1. Two or three coffees with `7f26d2d`, one of them without a warm up just before: none was made yet. And with the PID if the comparison has to be proved: there is one of each (#209 with `4fe860d`, #198), and the cut can
    only be seen on a coffee.
 2. The blank shot again at rest, two or three times: how far `eff` moves by itself. Without that, #203 cannot be judged.
-3. A heat-up with the MPC followed to the end: start and stop the pump for 1 s every 2 min, as #200 to #202.
-4. A rest with the MPC (as #199), then the same records with the hood closed.
+3. A rest with the MPC (as #199), then the same records with the hood closed.
