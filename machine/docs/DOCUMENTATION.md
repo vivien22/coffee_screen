@@ -652,12 +652,15 @@ Everything known of it so far is simulated: the results, the records and the lim
 - **The model** (`heating/BoilerControl`) has four temperatures (element, block, probe, probe after its filter of 2 s) and follows the real
   boiler every 250 ms with the power the relay really let through and the water that enters (In − Out, smoothed over 0.5 s, 4.1 s late). The
   probe corrects it, and an unknown power (at most 400 W) takes what it does not explain, as the integral of a PID.
+- **While water runs** what the model does not explain is put on the heat the water takes, not on the unknown power: it leaves with the water
+  instead of heating after it (the overshoot of a blank shot and of a warm up). From 10 ml of water until 90 s after it, this is learned at 0.4 times the
+  speed. Not in a cooldown. The values are in `heating/BoilerModel.h`.
 - **The power asked** is what holds the setpoint (losses and water) plus a gain on the difference between the model and the setpoint. The
   relay is on for that part of each second. Far below the setpoint it is full power by itself.
 - **The end of the water**: the heat takes more than ten seconds to reach the water, so nothing more is heated for it 6 s before it stops
   (`coffee/WaterEnd.h`). The end is predicted from what is left to the target volume and the flow into the cup (the one of the weight with the
-  scale), or from the time left in the "Time" profile. If more than 8 s are left after all, the heat comes back. Not in the pre-infusion, a pause, a
-  flush, a warm up, with less than 0.3 ml/s, nor when only the user knows the end ("Manual"). Without coffee it makes the drop larger.
+  scale), or from the time left in the "Time" profile. If more than 8 s are left after all, the heat comes back. The warm up of the cup is cut
+  3 s before its volume. Not in the pre-infusion, a pause, a flush, with less than 0.3 ml/s, nor when only the user knows the end ("Manual"). Without coffee it makes the drop larger.
 - **The model never stops** while the probe is valid: in standby, with the boiler switched off and in the cooldown it goes on with the relay
   off, and is right when the heat comes back. It starts again from the probe at power-up and after a loop blocked for more than 2 s.
 - **The relay is off** whatever the model asks: without a valid probe, in standby, with the boiler switched off, in the cooldown, and with
@@ -1235,7 +1238,8 @@ Every pin, limit, timing and tuning constant is in `src/Config.h`, with comments
 | `ROLL_DURATION_MS` / `FADE_OUT_MS` / `FADE_IN_MS` | 260 / 60 / 550 | Rolling seconds, fade out and fade in of a change of parameter or of mode (0 = instant, see [Fonts and transitions](#fonts-and-transitions)) |
 | `HEATER_WINDOW_MS` | 1000 | The relay of the heater is on for a part of each window (the gains are in `heating/BoilerModel.h`, generated: see [The regulation of the boiler](#the-regulation-of-the-boiler)) |
 | `HEATER_OVERHEAT_C` | 10 | No heat with the probe this many °C over the setpoint |
-| `WATER_END_S` / `WATER_END_BACK_S` | 6 / 8 | The heat for the water stops this long (s) before its end; it comes back if more than the second is left |
+| `WATER_END_S` / `WARM_END_S` | 6 / 3 | The heat for the water stops this long (s) before its end: extraction / warm up of the cup |
+| `WATER_END_BACK_S` | 2 | It comes back if more than this (s) over the value above is left after all |
 | `STEAM_FULL_POWER_BELOW` | 1.0 | Steaming mode: full power this many °C under the setpoint |
 | `STANDBY_MINUTES` | 30 | 0 = no standby |
 | `STANDBY_SCREEN_OFF_MINUTES` | 10 | The screen goes off this long after the standby began, 0 = never |

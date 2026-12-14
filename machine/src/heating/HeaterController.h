@@ -28,7 +28,9 @@ class HeaterController {
     //   heatAllowed   false: relay off (standby, boiler switched off, cooldown)
     //   inflowMlPerSec  the water entering the boiler (0 when nothing flows)
     //   waterEnding   the water is about to stop: no more heat for it (coffee/WaterEnd.h)
-    void update(uint32_t now, bool probeValid, bool heatAllowed, float temperature, float inflowMlPerSec, bool waterEnding = false);
+    //   cooldown      the water is the one of a cooldown (BoilerControl::step())
+    void update(uint32_t now, bool probeValid, bool heatAllowed, float temperature, float inflowMlPerSec, bool waterEnding = false,
+                bool cooldown = false);
 
     bool isOn() const { return on_; }
 
@@ -36,7 +38,7 @@ class HeaterController {
     uint8_t dutyPercent() const { return dutyPercent_; }
 
   private:
-    void runModel(uint32_t now, float temperature, float inflowMlPerSec, bool waterEnding);
+    void runModel(uint32_t now, float temperature, float inflowMlPerSec, bool waterEnding, bool cooldown);
     void setRelay(bool on);
 
     uint8_t relayPin_;

@@ -251,8 +251,9 @@ class ExtractionController {
     // The same whatever runs (the pump of the cooldown too): the caller knows that the water goes through the boiler
     float netFlowMlPerSec();
 
-    // The water of the extraction is about to stop (WaterEnd.h): the target volume or the end of the last phase is near. False in the
-    // pre-infusion, a pause, an extraction without an end, the flush and the warm up (the heater gains nothing there).
+    // The water of the extraction is about to stop (WaterEnd.h): the target volume, the end of the last phase or the volume of the warm up
+    // is near. False in the
+    // pre-infusion, a pause, an extraction without an end, the flush.
     bool waterEnding() const { return isActive() && !paused_ && waterEnd_.ending(); }
 
     // Water that does not end in the cup (puck, backflush), see Config.h: the setting of the user,

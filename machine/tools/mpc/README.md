@@ -13,8 +13,8 @@ Needs Python with numpy, scipy and matplotlib. Every record used is in `records/
 | `compare.py` | current regulator, PID tuned again, light MPC, anticipation, robustness, cold start |
 | `simple_fix.py` | small changes of the current regulator against the MPC, and the tuning used (`MPC`) |
 | `machine_loop.py` | the loop closer to the machine: results of "On the machine" |
-| `check_mpc.py` | the records made with the MPC: tables and figures of "Measured with the MPC" |
-| `water_share.py` | the proposal against the overshoot after a lot of water: results of "Proposal" |
+| `check_mpc.py` | the records made with the MPC `4fe860d`: tables and figures of "Measured with the MPC" |
+| `water_share.py` | before and now, after a lot of water: results of "Less overshoot after a lot of water" |
 | `export_firmware.py` | writes `src/heating/BoilerModel.h` and the traces of `test/reference` |
 
 **After a new identification**: put the values in `plants.py`, run `export_firmware.py`, then `test/run.sh`.
@@ -165,7 +165,7 @@ After the cooldown (100 s without heat, 6 pulses of the pump, from 145 C): highe
 
 - The predicted end does as well as the known one, and an end 3 s too early or too late costs at most 0.2 C of overshoot with 6 s.
   With the real flows of the 7 coffees and 3 blank shots the prediction is within 1 s, the target being the volume really reached.
-- The flush and the warm up of the cup are not cut: it made the drop about 1 C larger for hardly less overshoot.
+- The flush is not cut, and the warm up of the cup was not in `4fe860d`: it made the drop about 1 C larger for hardly less overshoot.
 - The relay changes state about a third more often than with the PID.
 - Steam: the boiler is identified near 90 C only. The PID with full power was measured at about +5 C at 130 C, the simulation says +16:
   it is pessimistic there.
@@ -224,7 +224,7 @@ Coffee, the only one of each regulator with a temperature curve:
 
 Warm up of the cup (noted by the user, not in the journal): 14 to 15 s of water between #208 and #209, up to 92.6 C shown. Simulated on the 4
 boilers (`eff` 0.85 to 1.1, from rest or after a blank shot), a cut 2 to 6 s before its end takes 0.1 to 0.3 C off the highest temperature
-and makes the drop 0.2 to 1.0 C larger: the warm up stays without a cut.
+and makes the drop 0.2 to 1.0 C larger: no cut in `4fe860d`. Changed since, see the next section.
 
 Heat-up #205, from 35 C shown (40 C at the probe; the PID record #200 started from 27 C shown):
 
@@ -243,33 +243,35 @@ Heat-up #205, from 35 C shown (40 C at the probe; the PID record #200 started fr
 
 Nothing here asks for the PID back, for other gains or for a new identification. The gain on the coffee is the one announced, seen once.
 
-## Proposal: less overshoot after a blank shot and a warm up (2026-12-14)
-**Not in the firmware, never tried on the machine.** Computed from the records up to #209 by `water_share.py`.
+## Less overshoot after a lot of water (2026-12-14)
+In the firmware after `4fe860d`, **not measured yet**: computed from the records up to #209 by `water_share.py`. "Before" is `4fe860d`
+(`FirmwareControl(share=False)`). The numbers of "On the machine" above are those of `4fe860d` too.
 
 Cause: the unknown power `d` of the observer winds up like the integral of a PID. In a blank shot the water takes more heat than the model
 expects (`eff` 1.02 to 1.12 against 0.85), `d` takes the difference and reaches -166 to -286 W around the end of the water, then outlives it: heat for water
 that no longer flows. On the coffee #209 it stays within 30 W, so there was nothing to see there.
 
-Proposal:
+Now:
 1. While water runs, the error goes to the heat taken by the water (`m`, W per ml/s), not to `d`: it leaves with the water.
 2. From 10 ml of water until 90 s after it, `m` and `d` move at 0.4 times their speed.
 3. The warm up is cut 3 s before its end.
+4. In a cooldown nothing changes: `d` takes the error as before.
 
 The measured curves computed again (the measure + what the model says of the difference of heat), highest temperature shown after the water:
 
 | | #206 | #207 | #208 | #196 | #197 | #203 | #204 | coffee #209 | coffee #198 |
 |---|---|---|---|---|---|---|---|---|---|
-| firmware of today | 91.8 | 92.3 | 92.2 | 91.9 | 92.4 | 91.3 | 93.0 | 90.4 | 91.7 |
-| proposal (1 and 2) | 90.5 | 91.0 | 90.6 | 91.1 | 91.0 | 90.1 | 91.7 | 90.3 | 90.7 |
+| before | 91.8 | 92.3 | 92.2 | 91.9 | 92.4 | 91.3 | 93.0 | 90.4 | 91.7 |
+| now | 90.5 | 91.0 | 90.6 | 91.1 | 91.0 | 90.1 | 91.7 | 90.3 | 90.7 |
 
-"Firmware of today" gives back the measures of #206 to #208 within 0.3 C. The records made with the PID (#196 to #204, #198) are
+"Before" gives back the measures of #206 to #208 within 0.3 C. The records made with the PID (#196 to #204, #198) are
 extrapolated further. The lowest temperature does not change.
 
-![proposal](proposal_water_share.png)
+![water share](water_share.png)
 
 Simulated loop, mean and worst:
 
-| | Drop, today | Overshoot, today | Drop, proposal | Overshoot, proposal |
+| | Drop, before | Overshoot, before | Drop, now | Overshoot, now |
 |---|---|---|---|---|
 | 7 coffees x 24 boilers | 3.3 (5.0) | 0.4 (1.5) | 3.3 (5.1) | 0.3 (1.0) |
 | 3 blank shots x 16 boilers (`eff` 0.85 to 1.12) | 6.1 (8.5) | 1.3 (3.0) | 6.2 (8.6) | 0.3 (0.5) |
@@ -285,8 +287,8 @@ Simulated loop, mean and worst:
 - The simulated loop is too kind (0.3 C on the blank shots): the curves computed again, with the real defects, say +0.1 to +1.7 C.
 - A blank shot, a warm up and a coffee in a row: the coffee starts 0.4 C under the setpoint instead of 0.6 over, so its lowest
   temperature is 0.6 C lower (-4.3 against -3.7); its overshoot goes from 0.7 (1.6) to 0.3 (0.4).
-- Cold start: unchanged (the slow speed needs 10 ml of water). After a cooldown the proposal overshoots 0.7 to 0.9 C more (2.3 to 2.7): the firmware must
-  keep the estimator of today while the cooldown runs. Slowing `d` down all the time was tried: about 10 s more in a cold start.
+- Cold start: unchanged (the slow speed needs 10 ml of water). After a cooldown the same (with the new way it would overshoot 0.7 to 0.9 C
+  more, hence point 4). Steam right after a coffee: the same. Slowing `d` down all the time was tried: about 10 s more in a cold start.
 - The speed 0.4 and the 90 s were chosen on these same records, hood open: 0.2 to 0.4 and 60 to 180 s give nearly the same.
 
 ## Limits

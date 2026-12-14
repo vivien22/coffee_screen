@@ -18,6 +18,13 @@ constexpr float ELEMENT_TO_BLOCK_W_PER_C = 38.6212598f;
 constexpr float ELEMENT_C_PER_W = 0.000509694387f;   // one step of 1 W on the element
 constexpr float BLOCK_C_PER_W = 0.000489706372f;   // one step of 1 W on the block
 constexpr float DISTURBANCE_MAX_W = 400.0f;   // limit of the unknown power
+constexpr float FLOWING_ML_PER_S = 0.3f;   // water runs
+constexpr float SHARE_LEARN_ML_PER_S = 0.5f;   // reaching the block: under it nothing is learned of the heat the water takes
+constexpr float SHARE_MAX = 90.0f;   // limit of that correction (W per ml/s)
+constexpr float NEW_WATER_S = 20.0f;   // without water for this long, the next one is a new one
+constexpr float SLOW_FROM_ML = 10.0f;   // from this much water...
+constexpr float SLOW_FOR_S = 90.0f;   // ... until this long after it...
+constexpr float SLOW = 0.4f;   // ... the observer learns at this part of its speed
 // The states: element, block, probe, filtered probe
 static const float A[4][4] = {
   {0.980314961f, 0.0196850394f, 0.0f, 0.0f},

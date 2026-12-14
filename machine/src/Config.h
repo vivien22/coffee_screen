@@ -229,7 +229,8 @@
 // The heat meant for the water stops this long before the water (coffee/WaterEnd.h, tools/mpc/README.md): simulated, the overshoot after a
 // coffee goes from 1.6 to 0.4 C, and an end predicted 3 s too early or too late hardly changes it
 #define WATER_END_S          6.0f
-#define WATER_END_BACK_S     8.0f      // once stopped, it comes back only if more than this is left
+#define WARM_END_S           3.0f      // the same for the warm up of the cup: longer only makes the drop larger (simulated)
+#define WATER_END_BACK_S     2.0f      // once stopped, it comes back only if this much more than that is left
 #define WATER_END_RATE_TAU_S 2.0f      // smoothing of the flow into the cup
 #define WATER_END_MIN_RATE   0.3f      // ml/s: under it the end is not predicted
 

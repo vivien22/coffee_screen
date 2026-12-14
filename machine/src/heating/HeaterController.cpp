@@ -26,7 +26,7 @@ void HeaterController::setSetpoint(float celsius) {
 
 // The steps are due every SENSOR_PERIOD_MS on a fixed grid: a late pass does not slow the model down, the steps it missed are made at
 // once with the same measures. After HEATER_MAX_LATE_MS these say nothing of what happened meanwhile: the model starts again.
-void HeaterController::runModel(uint32_t now, float temperature, float inflowMlPerSec, bool waterEnding) {
+void HeaterController::runModel(uint32_t now, float temperature, float inflowMlPerSec, bool waterEnding, bool cooldown) {
   if (running_) {
     if (on_) {
       onMs_ += (uint32_t)(now - passAt_);
@@ -53,12 +53,12 @@ void HeaterController::runModel(uint32_t now, float temperature, float inflowMlP
   steppedAt_ = now;
   onMs_ = 0;
   while (steps-- > 0) {
-    duty_ = control_.step(temperature, inflowMlPerSec, applied, !waterEnding);
+    duty_ = control_.step(temperature, inflowMlPerSec, applied, !waterEnding, cooldown);
   }
 }
 
 // One pass. The relay is on for part of each window (time-proportional control), or off whatever the model asks.
-void HeaterController::update(uint32_t now, bool probeValid, bool heatAllowed, float temperature, float inflowMlPerSec, bool waterEnding) {
+void HeaterController::update(uint32_t now, bool probeValid, bool heatAllowed, float temperature, float inflowMlPerSec, bool waterEnding, bool cooldown) {
   if (!probeValid) {
     running_ = false;
     dutyPercent_ = 0;
@@ -66,7 +66,7 @@ void HeaterController::update(uint32_t now, bool probeValid, bool heatAllowed, f
     return;
   }
 
-  runModel(now, temperature, inflowMlPerSec, waterEnding);
+  runModel(now, temperature, inflowMlPerSec, waterEnding, cooldown);
 
   if ((uint32_t)(now - windowStart_) >= (uint32_t)HEATER_WINDOW_MS) {
     windowStart_ = now;

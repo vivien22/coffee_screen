@@ -6,7 +6,9 @@
 #ifdef DELAYED
 #include "reference/BoilerModelDelayed.h"
 #endif
+#define private public   // what the observer has learned
 #include "src/heating/BoilerControl.cpp"
+#undef private
 #include <cstdio>
 #include <cmath>
 #include "TestSupport.h"
@@ -24,10 +26,10 @@ static int play(const char *name, float &worst, bool late = false) {
   float before = 0.0f;
   worst = 0.0f;
   while (fgets(line, sizeof line, f)) {
-    float setpoint, probe, flow, applied, duty; int water;
-    if (line[0] == '#' || sscanf(line, "%f,%f,%f,%f,%d,%f", &setpoint, &probe, &flow, &applied, &water, &duty) != 6) continue;
+    float setpoint, probe, flow, applied, duty; int water, cooldown;
+    if (line[0] == '#' || sscanf(line, "%f,%f,%f,%f,%d,%d,%f", &setpoint, &probe, &flow, &applied, &water, &cooldown, &duty) != 7) continue;
     c.setSetpoint(setpoint);
-    const float got = c.step(probe, late ? before : flow, applied, water != 0);
+    const float got = c.step(probe, late ? before : flow, applied, water != 0, cooldown != 0);
     before = flow;
     worst = fmaxf(worst, fabsf(got - duty));
     steps++;
@@ -59,9 +61,17 @@ int main() {
   // A value that is not a number gives no heat and is forgotten
   { BoilerControl c; c.setSetpoint(95); c.step(95, 0, 0, true); CHECK(c.step(NAN, 0, 0, true) == 0.0f);
     const float after = c.step(95, 0, 0, true); CHECK(after > 0.03f && after < 0.2f); }
+  // A water that takes more heat than the model says (35 s at 5 ml/s, the probe falls by 14 C): what is learned goes to the water and d keeps
+  // nothing of it. The same water in a cooldown: d takes it. The next water starts afresh
+  { BoilerControl a, b; a.setSetpoint(95); b.setSetpoint(95);
+    for (int i = 0; i < 140; i++) { const float probe = 95 - 14 * i / 140.0f; a.step(probe, 5, 1, true); b.step(probe, 5, 1, true, true); }
+    printf("after a cold water: d %.0f W and %.1f W per ml/s, d %.0f W in a cooldown\n", a.unknownW_, a.shareW_, b.unknownW_);
+    CHECK(a.unknownW_ == 0 && a.shareW_ < -10 && b.unknownW_ < -100 && b.shareW_ == 0);
+    for (int i = 0; i < 100; i++) a.step(85, 0, 0, true);
+    a.step(85, 5, 0, true); CHECK(a.shareW_ == 0 && a.waterMl_ < 2); }
   // restart(): as new
   { BoilerControl c, n; c.setSetpoint(95); n.setSetpoint(95); for (int i = 0; i < 50; i++) c.step(80, 3, 1, true);
-    c.restart(); CHECK(c.step(90, 0, 0, true) == n.step(90, 0, 0, true)); }
+    c.restart(); bool same = true; for (int i = 0; i < 50; i++) same &= c.step(90, i % 2, 0, true) == n.step(90, i % 2, 0, true); CHECK(same); }
 #endif
   printf(fails ? "%d FAIL\n" : "ALL OK\n", fails);
   return fails != 0;

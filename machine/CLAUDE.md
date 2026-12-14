@@ -447,7 +447,11 @@ CJMCU-111 encoder, MAX31865 + PT100, heater driven by a model of the boiler, pum
   never edit them by hand. After a new identification: `plants.py`, then the script, then the host tests.
 - The observer gets the time the relay was really on and never stops while the probe is valid (standby, boiler off, cooldown): do not
   skip `heater_.update()` in a new state, pass `heatAllowed` false. A state where water goes through the boiler must give its flow.
-- `coffee/WaterEnd.h`: no more heat for the water 6 s before its end (approved by the user). Not for the flush nor the warm up (no gain simulated).
+- `coffee/WaterEnd.h`: no more heat for the water 6 s before its end (approved by the user). Not for the flush. The warm up is cut 3 s before its end
+  (`WARM_END_S`, asked by the user 2026-12-14; REPLACES "nor the warm up").
+- The error of the observer goes to the heat taken by the water while it runs, not to the unknown power d, and is learned at 0.4 times the speed from
+  10 ml until 90 s after the water (asked by the user 2026-12-14, against the overshoot after a blank shot and a warm up). In a cooldown d takes it as before:
+  a new state with water must say whether it is one (`cooldown` of `heater_.update()`). `FirmwareControl(share=False)` = the firmware 4fe860d.
 - `HEATER_OVERHEAT_C` (10 C over the setpoint: relay off, no message) and the full power rule of the steaming mode were approved by the user.
 - Identified with the hood OPEN and near 90 C only; not tried on the machine when written.
 

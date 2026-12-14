@@ -54,10 +54,11 @@ int main() {
   { FlowSensor f; ExtractionController e(4, 16, f); e.begin(); t = 1000; ShotProfile p = makeManualProfile(); p.phases[0].durationSeconds = 25;
     e.startManual(t, p); const float before = flowing(e, f, 5, 2.5f, end, changes);
     CHECK(end > 24.5f && end < 25.5f && before > 5.5f && before < 6.5f && changes == 1); }
-  // ---- the flush and the warm up of the cup: never
+  // ---- the flush: never; the warm up of the cup: 3 s before its volume, once
   { FlowSensor f; ExtractionController e(4, 16, f); e.begin(); t = 1000; e.startFlush(t, 8);
     CHECK(flowing(e, f, 5, 5, end, changes) == 0 && changes == 0 && !e.isActive());
-    e.startWarm(t, 60); CHECK(flowing(e, f, 5, 5, end, changes) == 0 && changes == 0 && !e.isActive()); }
+    e.startWarm(t, 60); const float before = flowing(e, f, 5, 5, end, changes);
+    CHECK(before > 2.5f && before < 3.5f && changes == 1 && !e.isActive() && !e.waterEnding()); }
 
   printf(fails ? "%d FAIL\n" : "ALL OK\n", fails);
   return fails != 0;

@@ -629,10 +629,16 @@ void ExtractionController::update(uint32_t now, uint16_t targetVolumeMl) {
   }
 }
 
-// One step of WaterEnd: what is left before the target volume, or before the end of the last phase when it has a duration
+// One step of WaterEnd: what is left before the target volume, or before the end of the last phase when it has a duration;
+// the volume of the warm up
 void ExtractionController::predictWaterEnd(uint32_t now, const ProfileTarget *volumetric) {
+  if (isWarming()) {
+    waterEnd_.step(max((float)warmMl_ - carriedMl_ - volume_->cupLiveMl(true) - volume_->anticipationMl(), 0.0f),
+                   volume_->cupRateMlPerSec(), -1.0f, WARM_END_S);
+    return;
+  }
   if (state_ != EXTRACTION_RUNNING && state_ != EXTRACTION_MANUAL) {
-    waterEnd_.reset();   // the pre-infusion, the warm up
+    waterEnd_.reset();   // the pre-infusion
     return;
   }
   float mlLeft = -1.0f;

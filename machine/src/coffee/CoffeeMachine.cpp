@@ -239,7 +239,7 @@ void CoffeeMachine::update() {
   const bool heating = !standby_ && screen_.settings().boiler && !cooldown_.active();
   const float inflow = cooldown_.active() && cooldown_.valveOpen() ? extraction_.netFlowMlPerSec() : extraction_.inflowMlPerSec();
   platformTrace(TRACE_HEATER);
-  heater_.update(now, temperature_.isValid(), heating, temperature_.celsius(), inflow, extraction_.waterEnding());
+  heater_.update(now, temperature_.isValid(), heating, temperature_.celsius(), inflow, extraction_.waterEnding(), cooldown_.active());
 
   }   // (the heater: TASK_HEATER)
 

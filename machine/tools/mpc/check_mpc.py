@@ -8,11 +8,15 @@ from scipy.optimize import minimize_scalar
 
 from data import journal_curve, journal_record
 from identify import balance
-from machine_loop import Pid, Water, mpc, run
+from functools import partial
+
+from machine_loop import Pid, Water, run
+from machine_loop import mpc as firmware_mpc
 from model import simulate
 from plants import NOMINAL, OTHERS
 
 DT, SP = 0.25, 95.0
+mpc = partial(firmware_mpc, share=False)      # #205 to #209 were made with 4fe860d. A record made later: share=True
 PID_BLANKS, MPC_BLANKS, COLD = (196, 197, 203, 204), (206, 207, 208), 205
 PID_COFFEE, MPC_COFFEES = 198, (209,)
 

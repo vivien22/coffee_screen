@@ -110,18 +110,78 @@ class ModelControl:
 FLOW_TAU = 0.5        # smoothing of the flow given by the sensors: one pulse of In in 250 ms is already 0.34 ml/s
 
 
+# The error of the observer while water runs (README.md, "Less overshoot after a lot of water")
+WATER_SHARE = dict(FLOWING=0.3,       # ml/s: water runs
+                   LEARN_FLOW=0.5,    # ml/s reaching the block: under it nothing is learned of the heat the water takes
+                   NEW_WATER_S=20.0,  # without water for this long, the next water is a new one: nothing is kept of the one before
+                   SLOW_FROM_ML=10.0, SLOW_FOR_S=90.0, SLOW=0.4,      # from this much water until this long after it, the learning is slower
+                   MAX=90.0)          # limit of the share, W per ml/s
+
+
 class FirmwareControl(ModelControl):
     """ModelControl with what the machine adds, as written in src/heating/BoilerControl.cpp: the sensor flow is smoothed here, the
-    observer is given the power the relay REALLY let through since the last step, and it always starts from the probe alone."""
+    observer is given the power the relay REALLY let through since the last step, and it always starts from the probe alone.
+    While water runs the error goes to the heat the water takes (m, W per ml/s) and not to d: it leaves with the water.
+    share=False: the firmware 4fe860d, where d took everything (the records #205 to #209)."""
+
+    def __init__(self, *a, share=True, **k):
+        super().__init__(*a, **k)
+        self.share = share
 
     def restart(self):
         self.x = None
 
-    def go(self, temperature, flow, applied, heat_water=True):
-        """One step of 250 ms. applied: the part of the last step the relay was on. heat_water: False = the water is about to stop"""
+    def start(self, temperature, duty):
+        super().start(temperature, duty)
+        self.smooth, self.m, self.got, self.since, self.sharing = 0.0, 0.0, 0.0, 1e6, False
+
+    def go(self, temperature, flow, applied, heat_water=True, cooldown=False):
+        """One step of 250 ms. applied: the part of the last step the relay was on. heat_water: False = the water is about to stop.
+        cooldown: its water does not count, d takes the error (until the next water that is not the one of a cooldown)"""
         if self.x is None:
             self.start(temperature, 0.0)
-            self.d, self.smooth = 0.0, 0.0
+            self.d = 0.0
+        p, c = self.p, WATER_SHARE
         self.smooth += (flow - self.smooth) * DT / FLOW_TAU
         self.us[-1] = applied
-        return self(temperature, self.smooth, None if heat_water else 0.0)
+        if not self.share:
+            return self(temperature, self.smooth, None if heat_water else 0.0)
+        self.ws = self.ws[1:] + [self.smooth]
+        w = self.ws[0]                                       # the water that reaches the block now
+        if cooldown:
+            self.sharing, self.m, self.got = False, 0.0, 0.0
+        elif flow > c["FLOWING"]:
+            if self.since >= c["NEW_WATER_S"] or not self.sharing:
+                self.m = self.got = 0.0
+            self.sharing = True
+            self.got += flow * DT
+            self.since = 0.0
+        elif self.since < 1e6:
+            self.since += DT
+        slow = self.sharing and self.got >= c["SLOW_FROM_ML"] and self.since < c["SLOW_FOR_S"]
+        d = self.d
+        self.d += self.m * w
+        self.x = self.step(self.x, self.us[0], w)
+        e = temperature - self.x[3]
+        self.x = self.x + self.L[:4] * e
+        self.d = d
+        learned = self.L[4] * (c["SLOW"] if slow else 1.0) * e
+        if not self.sharing or max(w, self.smooth) <= c["FLOWING"]:
+            self.d = min(max(d + learned, -400.0), 400.0)
+        elif w > c["LEARN_FLOW"]:
+            self.m = min(max(self.m + learned / max(w, 1.0), -c["MAX"]), c["MAX"])
+        # the state at the end of the dead time of the element, the flow on its way included
+        x = self.x
+        for k in range(1, self.nu + 1):
+            late = self.ws[min(k, self.nw)]
+            d_now = self.d
+            self.d = d_now + self.m * late
+            x = self.step(x, self.us[k], late)
+            self.d = d_now
+        hold = p["loss"] * (self.sp - p["Troom"]) - self.d
+        if heat_water:
+            hold += (p["eff"] * CP * (self.sp - p["Tin"]) - self.m) * self.smooth
+        target = np.array([self.sp + min(hold, p["P"]) / self.g, self.sp, self.sp, self.sp])
+        u = min(max((hold + float(self.K @ (target - x))) / p["P"], 0.0), 1.0)
+        self.us = self.us[1:] + [u]
+        return u
