@@ -148,7 +148,7 @@ int main() {
     CHECK(p.level() == 0 && pins[PUMP] == 0);
   }
 
-  // ---- the constant flow: full pump, the measure, then held; a pause keeps it, a new phase measures again
+  // ---- the constant flow: full pump, the measure, then held; a late pause keeps it, a new phase measures again
   {
     const PumpMode mode = PUMP_HOLD_CONSTANT_FLOW;
     PumpController p(PUMP, VALVE);
@@ -167,9 +167,15 @@ int main() {
     CHECK(fabsf(p.constantFlow() - 2.0f) < 0.01f && p.level() == CONSTANT_FLOW_START_LEVEL);
     CHECK(p.lastFlowSetpoint() == p.constantFlow());
 
-    p.stopPump();                                            // a pause: the flow is not measured again
-    p.beginRegulation(true, command(mode, 0.0f, 0.0f, 0.0f, now), measures(0.0f, true, 0.0f, 10.0f), now + 5000);
+    p.stopPump();                                            // a pause well after the measure: the flow is not measured again
+    const uint32_t later = now + NO_FLOW_TIMEOUT_MS + 50;
+    p.beginRegulation(true, command(mode, 0.0f, 0.0f, 0.0f, later), measures(0.0f, true, 0.0f, 10.0f), later);
     CHECK(fabsf(p.constantFlow() - 2.0f) < 0.01f && p.level() == FLOW_LIMIT_START_LEVEL);
+
+    p.stopPump();                                            // a pause NO_FLOW_TIMEOUT_MS or less after it: measured without water
+    const uint32_t soon = now + NO_FLOW_TIMEOUT_MS;
+    p.beginRegulation(true, command(mode, 0.0f, 0.0f, 0.0f, soon), measures(0.0f, true, 0.0f, 10.0f), soon);
+    CHECK(p.constantFlow() == 0.0f && p.level() == PUMP_LEVEL_FULL);
 
     p.newPhase();
     p.beginRegulation(true, command(mode, 0.0f), measures(0.0f), now + 6000);

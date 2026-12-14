@@ -690,7 +690,7 @@ void ExtractionController::enterPhase(ExtractionState phase, uint32_t now) {
   phaseStartedAt_ = now;
   waterEnd_.reset();
   phaseStartWaterMl_ = volume_->waterMl();   // the "pumped" target of this phase counts from here
-  pump_.newPhase();                          // a CONSTANT_FLOW pump measures its flow in each phase (not again after a pause)
+  pump_.newPhase();                          // a CONSTANT_FLOW pump measures its flow in each phase (see beginRegulation() for a pause)
 
   const uint8_t flags = flagsOf(phase);
   const bool valveOpen = (flags & PHASE_VALVE) != 0;

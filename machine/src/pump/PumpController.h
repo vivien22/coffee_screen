@@ -61,7 +61,7 @@ class PumpController {
     uint8_t level() const { return level_; }
 
     // ----- The regulation -----
-    // A new phase: a constant flow will be measured again. Not called after a pause: the flow measured before it is then held again.
+    // A new phase: a constant flow will be measured again. Not called after a pause: the flow measured well before it is then held again.
     void newPhase();
     // The regulation starts (a phase, or after a pause): the valve, then the pump, from the level it has
     void beginRegulation(bool valveOpen, const PumpCommand &command, const PumpMeasures &measures, uint32_t now);
@@ -99,4 +99,6 @@ class PumpController {
     float constantFlowMlPerS_ = 0.0f;   // see constantFlow()
     float constantFlowStartMl_ = -1.0f; // In - Out when the measure started (< 0: not started)
     uint32_t constantFlowStartAt_ = 0;
+    uint32_t constantFlowSettleFromMs_ = 0;   // time of the phase at which the pump started: the puck settles from there
+    uint32_t constantFlowMeasuredAtMs_ = 0;   // time of the phase at which the flow was measured
 };

@@ -76,8 +76,17 @@ void PumpController::beginRegulation(bool valveOpen, const PumpCommand &command,
   levelSentAt_ = now;
 
   if (command.mode == PUMP_HOLD_CONSTANT_FLOW) {
+    // After a pause the water stopped NO_FLOW_TIMEOUT_MS or less before: a flow measured since then is too low, and is measured
+    // again, as is one not measured yet (the pause is not in the time of the phase, but it would be in the time of the measure)
+    if (constantFlowMlPerS_ > 0.0f && (uint32_t)(command.phaseMs - constantFlowMeasuredAtMs_) <= NO_FLOW_TIMEOUT_MS) {
+      constantFlowMlPerS_ = 0.0f;
+    }
+    if (constantFlowMlPerS_ == 0.0f) {
+      constantFlowStartMl_ = -1.0f;
+      constantFlowSettleFromMs_ = command.phaseMs;
+    }
     if (constantFlowMlPerS_ > 0.0f) {
-      // After a pause: the flow measured before it is held again, from the level of the limit (the pump was off)
+      // After a pause: the flow measured well before it is held again, from the level of the limit (the pump was off)
       flowLimit_.begin(constantFlowMlPerS_, now, measures.netMl, startLevel);
       setPump(flowLimit_.level());
     } else {
@@ -155,7 +164,7 @@ uint8_t PumpController::stepConstantFlow(const PumpCommand &command, float netMl
     return flowLimit_.tick(now, netMl);
   }
 
-  if (command.phaseMs < CONSTANT_FLOW_SETTLE_MS) {
+  if ((uint32_t)(command.phaseMs - constantFlowSettleFromMs_) < CONSTANT_FLOW_SETTLE_MS) {
     return PUMP_LEVEL_FULL;
   }
   if (constantFlowStartMl_ < 0.0f) {
@@ -177,6 +186,7 @@ uint8_t PumpController::stepConstantFlow(const PumpCommand &command, float netMl
     flow = command.flowLimit;
   }
   constantFlowMlPerS_ = flow;
+  constantFlowMeasuredAtMs_ = command.phaseMs;
   lastFlowSetpoint_ = flow;   // a flow phase after it that is not adaptive starts from it
   flowLimit_.begin(flow, now, netMl, (float)CONSTANT_FLOW_START_LEVEL);
   DEBUG_PRINT(F("Constant flow, ml/s ")); DEBUG_PRINTLN(flow);

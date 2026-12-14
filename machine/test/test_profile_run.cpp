@@ -189,6 +189,37 @@ int main() {
     CHECK(fabsf(e.pumpSetpoint(now + 1000) - (before + 9.0f / ramp.phases[0].transitionSeconds)) < 0.01f);
   }
 
+  // ---- Constant Flow, no water during the measure of the flow (or right after it): it is measured again after the pause
+  for (uint32_t dryAt = 0; dryAt <= 4000; dryAt += 4000) {   // no water at all; the water stops in the middle of the measure
+    ShotProfile constant = profileAt(2);
+    constant.phases[0] = constant.phases[2];
+    constant.phaseCount = 1;
+    FlowSensor f;
+    ExtractionController e(4, 16, f);
+    e.begin();
+    t = 0;
+    e.startProfile(0, constant);
+    uint32_t now = 0;
+    while (!e.paused() && now < 30000) {
+      now += 100;
+      if (now <= dryAt) {
+        f.in += 0.2f;                                       // 2 ml/s
+      }
+      pass(e, now, 2.0f);
+    }
+    CHECK(e.paused());
+    now += 60000;
+    t = now;
+    e.resume(now);
+    CHECK(e.pumpLevel() == PUMP_LEVEL_FULL && e.pumpSetpoint(now) == 0.0f);   // measured afresh, the puck settled again
+    for (uint32_t end = now + CONSTANT_FLOW_SETTLE_MS + CONSTANT_FLOW_MEASURE_MS + 500; now < end;) {
+      now += 100;
+      f.in += 0.2f;
+      pass(e, now, 2.0f);
+    }
+    CHECK(fabsf(e.pumpSetpoint(now) - 2.0f) < 0.3f);
+  }
+
   if (fails == 0) {
     printf("test_profile_run: ALL OK\n");
   }
