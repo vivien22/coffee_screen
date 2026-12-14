@@ -14,6 +14,7 @@ Needs Python with numpy, scipy and matplotlib. Every record used is in `records/
 | `simple_fix.py` | small changes of the current regulator against the MPC, and the tuning used (`MPC`) |
 | `machine_loop.py` | the loop closer to the machine: results of "On the machine" |
 | `check_mpc.py` | the records made with the MPC: tables and figures of "Measured with the MPC" |
+| `water_share.py` | the proposal against the overshoot after a lot of water: results of "Proposal" |
 | `export_firmware.py` | writes `src/heating/BoilerModel.h` and the traces of `test/reference` |
 
 **After a new identification**: put the values in `plants.py`, run `export_firmware.py`, then `test/run.sh`.
@@ -241,6 +242,52 @@ Heat-up #205, from 35 C shown (40 C at the probe; the PID record #200 started fr
 ![cold](measured_cold.png)
 
 Nothing here asks for the PID back, for other gains or for a new identification. The gain on the coffee is the one announced, seen once.
+
+## Proposal: less overshoot after a blank shot and a warm up (2026-12-14)
+**Not in the firmware, never tried on the machine.** Computed from the records up to #209 by `water_share.py`.
+
+Cause: the unknown power `d` of the observer winds up like the integral of a PID. In a blank shot the water takes more heat than the model
+expects (`eff` 1.02 to 1.12 against 0.85), `d` takes the difference and reaches -166 to -286 W around the end of the water, then outlives it: heat for water
+that no longer flows. On the coffee #209 it stays within 30 W, so there was nothing to see there.
+
+Proposal:
+1. While water runs, the error goes to the heat taken by the water (`m`, W per ml/s), not to `d`: it leaves with the water.
+2. From 10 ml of water until 90 s after it, `m` and `d` move at 0.4 times their speed.
+3. The warm up is cut 3 s before its end.
+
+The measured curves computed again (the measure + what the model says of the difference of heat), highest temperature shown after the water:
+
+| | #206 | #207 | #208 | #196 | #197 | #203 | #204 | coffee #209 | coffee #198 |
+|---|---|---|---|---|---|---|---|---|---|
+| firmware of today | 91.8 | 92.3 | 92.2 | 91.9 | 92.4 | 91.3 | 93.0 | 90.4 | 91.7 |
+| proposal (1 and 2) | 90.5 | 91.0 | 90.6 | 91.1 | 91.0 | 90.1 | 91.7 | 90.3 | 90.7 |
+
+"Firmware of today" gives back the measures of #206 to #208 within 0.3 C. The records made with the PID (#196 to #204, #198) are
+extrapolated further. The lowest temperature does not change.
+
+![proposal](proposal_water_share.png)
+
+Simulated loop, mean and worst:
+
+| | Drop, today | Overshoot, today | Drop, proposal | Overshoot, proposal |
+|---|---|---|---|---|
+| 7 coffees x 24 boilers | 3.3 (5.0) | 0.4 (1.5) | 3.3 (5.1) | 0.3 (1.0) |
+| 3 blank shots x 16 boilers (`eff` 0.85 to 1.12) | 6.1 (8.5) | 1.3 (3.0) | 6.2 (8.6) | 0.3 (0.5) |
+| warm up from 90 C, no cut | 4.4 (5.5) | 1.0 (1.8) | 4.5 (5.6) | 0.3 (0.9) |
+| warm up from 90 C, cut 3 s | 4.8 (5.8) | 0.8 (1.7) | 4.9 (6.0) | 0.3 (0.3) |
+| warm up from 90 C, cut 6 s | 5.3 (6.3) | 0.8 (1.7) | 5.4 (6.5) | 0.3 (0.3) |
+| warm up from 92 C, no cut | 2.8 (3.9) | 1.4 (2.1) | 2.9 (4.1) | 0.6 (1.6) |
+| warm up from 92 C, cut 3 s | 3.3 (4.4) | 1.0 (1.9) | 3.4 (4.7) | 0.3 (0.6) |
+| warm up from 92 C, cut 6 s | 3.9 (5.0) | 0.9 (1.9) | 4.1 (5.3) | 0.3 (0.3) |
+
+- A longer cut alone hardly helps the warm up: from 3 to 9 s it gains nothing and costs 1.1 to 1.3 C of drop. The cut only pays once `d` is right, and 3 s are enough.
+- No cut on a blank shot: 1.1 C more drop for nothing. The drop itself cannot be reduced by the regulator, the heater is already at 100 %.
+- The simulated loop is too kind (0.3 C on the blank shots): the curves computed again, with the real defects, say +0.1 to +1.7 C.
+- A blank shot, a warm up and a coffee in a row: the coffee starts 0.4 C under the setpoint instead of 0.6 over, so its lowest
+  temperature is 0.6 C lower (-4.3 against -3.7); its overshoot goes from 0.7 (1.6) to 0.3 (0.4).
+- Cold start: unchanged (the slow speed needs 10 ml of water). After a cooldown the proposal overshoots 0.7 to 0.9 C more (2.3 to 2.7): the firmware must
+  keep the estimator of today while the cooldown runs. Slowing `d` down all the time was tried: about 10 s more in a cold start.
+- The speed 0.4 and the 90 s were chosen on these same records, hood open: 0.2 to 0.4 and 60 to 180 s give nearly the same.
 
 ## Limits
 - Hood open for every temperature curve of 2026-12-14 (see Records): not checked with the hood closed.
