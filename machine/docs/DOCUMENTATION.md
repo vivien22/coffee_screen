@@ -649,12 +649,12 @@ it stops: the pump never pushes against a closed valve.
 Since 2026-12-14 the power of the heater comes from a model of the boiler, in place of a PID with a feedforward.
 Everything known of it so far is simulated: the results, the records and the limits are in `tools/mpc/README.md`.
 
-- **The model** (`heating/BoilerControl`) has four temperatures (element, block, probe, probe after its filter of 2 s) and follows the real
+- **The model** (`boiler/BoilerControl`) has four temperatures (element, block, probe, probe after its filter of 2 s) and follows the real
   boiler every 250 ms with the power the relay really let through and the water that enters (In − Out, smoothed over 0.5 s, 4.1 s late). The
   probe corrects it, and an unknown power (at most 400 W) takes what it does not explain, as the integral of a PID.
 - **While water runs** what the model does not explain is put on the heat the water takes, not on the unknown power: it leaves with the water
   instead of heating after it (the overshoot of a blank shot and of a warm up). From 10 ml of water until 90 s after it, this is learned at 0.4 times the
-  speed. Not in a cooldown. The values are in `heating/BoilerModel.h`.
+  speed. Not in a cooldown. The values are in `boiler/BoilerModel.h`.
 - **The power asked** is what holds the setpoint (losses and water) plus a gain on the difference between the model and the setpoint. The
   relay is on for that part of each second. Far below the setpoint it is full power by itself.
 - **The end of the water**: the heat takes more than ten seconds to reach the water, so nothing more is heated for it 6 s before it stops
@@ -666,7 +666,7 @@ Everything known of it so far is simulated: the results, the records and the lim
 - **The relay is off** whatever the model asks: without a valid probe, in standby, with the boiler switched off, in the cooldown, and with
   the probe more than 10 °C over the setpoint (`HEATER_OVERHEAT_C`, no message, the heat comes back under it). This protects neither from a
   relay that sticks nor from a loose probe that reads too low: that takes a thermal fuse.
-- **To change it**: the gains are never edited by hand. `tools/mpc/export_firmware.py` writes `heating/BoilerModel.h` and the traces the
+- **To change it**: the gains are never edited by hand. `tools/mpc/export_firmware.py` writes `boiler/BoilerModel.h` and the traces the
   host test `test_boiler_control` compares the firmware with. A new identification: `plants.py`, then that script.
 
 ## ⚖️ Cup volume and calibration
@@ -1067,7 +1067,7 @@ reaches it), output on **A7**.
 - **What overrides the JSON:** only the volume of the menu (the `volumetric` target of every phase but MANUAL's). The temperatures of
   the phases are ignored (the setpoint of the settings applies). The pre-infusion volume, wait and flow limit of the menu apply to
   the AUTO profile only.
-- **Pumps:** `pump.target = "pressure"` regulates the pressure (`coffee/PressureControl`: feedforward `PRESSURE_FF_PERCENT_PER_BAR` +
+- **Pumps:** `pump.target = "pressure"` regulates the pressure (`pump/PressureControl`: feedforward `PRESSURE_FF_PERCENT_PER_BAR` +
   PID `PRESSURE_KP/KI/KD`, every `PRESSURE_CONTROL_PERIOD_MS`, a new level for the dimmer at most every `PUMP_LEVEL_HOLD_MS` because
   each write is read back; the drive 0..100 % is mapped to the levels `PUMP_START_LEVEL`..100, the pump does not pump below about
   50 %). `pump.target = "flow"` uses the flow limit of the extraction (window of 1 s, the In sensor), with the `pressure` of the JSON as a
@@ -1108,7 +1108,7 @@ Steps run one at a time from the serial line, the machine at rest; each answers 
 | `c stop` | stops the step running |
 
 Either button, no water (In counts nothing at a level that pumps), a transducer fault, the dimmer or an overpressure also stop a step.
-Nothing is written to the data flash and no standby happens meanwhile. Logic in `coffee/PressureCalibration` (test
+Nothing is written to the data flash and no standby happens meanwhile. Logic in `pump/PressureCalibration` (test
 `test_pressure_calibration` on a simulated pump, puck and OPV).
 
 ### The pump dimmer (wired 2026-11-28, driven by the firmware in I2C since 2026-11-29)
@@ -1234,7 +1234,7 @@ Every pin, limit, timing and tuning constant is in `src/Config.h`, with comments
 | `ARC_WAIT_ML_PER_S` | 4.0 | How fast the progress arc goes on during the wait of the pre-infusion (ml of water counted per second of wait) |
 | `ARC_SEGMENTS` / `ARC_SEGMENTS_PER_UPDATE` | 240 / 12 | Steps of the progress arc, and how many are drawn by one `update()` (see [Icons and progress arc](#icons-and-progress-arc)) |
 | `ROLL_DURATION_MS` / `FADE_OUT_MS` / `FADE_IN_MS` | 260 / 60 / 550 | Rolling seconds, fade out and fade in of a change of parameter or of mode (0 = instant, see [Fonts and transitions](#fonts-and-transitions)) |
-| `HEATER_WINDOW_MS` | 1000 | The relay of the heater is on for a part of each window (the gains are in `heating/BoilerModel.h`, generated: see [The regulation of the boiler](#the-regulation-of-the-boiler)) |
+| `HEATER_WINDOW_MS` | 1000 | The relay of the heater is on for a part of each window (the gains are in `boiler/BoilerModel.h`, generated: see [The regulation of the boiler](#the-regulation-of-the-boiler)) |
 | `HEATER_OVERHEAT_C` | 10 | No heat with the probe this many °C over the setpoint |
 | `WATER_END_S` / `WARM_END_S` | 6 / 3 | The heat for the water stops this long (s) before its end: extraction / warm up of the cup |
 | `WATER_END_BACK_S` | 2 | It comes back if more than this (s) over the value above is left after all |
@@ -1338,17 +1338,19 @@ src/
     CoffeeMachine          the application: owns every module, handles the encoder and button actions
     ExtractionController   extraction state machine, pump (SSR and level) / valve relay, safeties, cup volume
     StopDelay              the stop before the target and the delay it learns (pure logic)
-    FlowLimit              the flow limit of the main extraction: the level of the pump (pure logic)
-    BoilerCooldown         the cooldown of the boiler when the steaming mode is left (pure logic)
     WaterEnd               the water is about to stop: predicted from what is left (pure logic)
     OutEstimate            the water of the OPV estimated from the flow In, without the Out sensor (pure logic)
     ExtractionJournal      the line and the flow curve of the AUTO extraction, for the journal
     FlowRecorder           the curve of the flow In and Out of an extraction
-  heating/
-    TemperatureSensor      MAX31865 reading, validity, filter, PT100 polynomial
+  boiler/
     HeaterController       the relay of the heater: its window, what keeps it off
     BoilerControl          the power needed, from a model of the boiler (pure logic)
     BoilerModel.h          its gains, generated by tools/mpc/export_firmware.py
+    BoilerCooldown         the cooldown of the boiler when the steaming mode is left (pure logic)
+  pump/
+    PressureControl        the level of the pump that holds a pressure (pure logic)
+    PressureCalibration    the calibration of the pressure from the console (pure logic)
+    FlowLimit              the flow limit of the main extraction: the level of the pump (pure logic)
   settings/
     Settings               saved values (EEPROM)
     Journal                the last extractions and their flow curves (EEPROM ring)
@@ -1369,6 +1371,7 @@ src/
     CJMCU111               rotary encoder + push button (short, double, long push)
     StartButton            the start / stop button: debounce, push and long push
     SteamSwitch            the two position steam switch: debounce, closed and opened
+    TemperatureSensor      MAX31865 reading, validity, filter, PT100 polynomial
     FlowSensor             flow sensors (pin change interrupt); replaced by a mock or a simulator in the tests
     SerialConsole          the commands of the USB serial line (j = journal, p = performance trace)
     Perf                   the performance trace (longest loop pass, drawing, flash operation), printed by the console command p

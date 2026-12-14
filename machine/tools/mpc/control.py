@@ -119,7 +119,7 @@ WATER_SHARE = dict(FLOWING=0.3,       # ml/s: water runs
 
 
 class FirmwareControl(ModelControl):
-    """ModelControl with what the machine adds, as written in src/heating/BoilerControl.cpp: the sensor flow is smoothed here, the
+    """ModelControl with what the machine adds, as written in src/boiler/BoilerControl.cpp: the sensor flow is smoothed here, the
     observer is given the power the relay REALLY let through since the last step, and it always starts from the probe alone.
     While water runs the error goes to the heat the water takes (m, W per ml/s) and not to d: it leaves with the water.
     share=False: the firmware 4fe860d, where d took everything (the records #205 to #209)."""

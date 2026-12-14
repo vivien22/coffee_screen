@@ -480,7 +480,7 @@ void SerialConsole::update(const Journal &journal, bool idle, bool journalTurn) 
       collecting_ = 's';
       length_ = 0;
     } else if (command == 'c' || command == 'C') {
-      collecting_ = 'c';   // the calibration of the pressure (coffee/PressureCalibration.h)
+      collecting_ = 'c';   // the calibration of the pressure (pump/PressureCalibration.h)
       length_ = 0;
     } else if (command == 'w' || command == 'W') {
       collecting_ = 'w';   // no trace of this command: it comes 10 times a second

@@ -79,7 +79,7 @@ class ScreenController {
     // draws the real screen again in full, with the volume selected. Both change the screen through the fade of the backlight (see
     // BACKLIGHT_FADE_OUT_MS): the new screen is drawn by update() once the backlight is off.
     // leaveSteaming(true) keeps the steaming screen with COOLDOWN in place of STEAM (the boiler is cooled down, see
-    // coffee/BoilerCooldown.h) until endCooldown(), which draws the real screen.
+    // boiler/BoilerCooldown.h) until endCooldown(), which draws the real screen.
     void enterSteaming();
     void leaveSteaming(bool cooldown = false);
     void endCooldown();

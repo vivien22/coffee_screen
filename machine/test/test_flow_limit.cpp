@@ -4,7 +4,7 @@
 #include <cstdio>
 #include <cmath>
 #include "src/Config.h"
-#include "src/coffee/FlowLimit.h"
+#include "src/pump/FlowLimit.h"
 #include "TestSupport.h"
 
 struct Plant {

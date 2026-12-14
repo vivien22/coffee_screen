@@ -25,7 +25,7 @@ struct Settings {
   int16_t flush;             // s, duration of the flush (short push of the select button)
   float loss;                // ml, water that does not end in the cup (puck, backflush), see Config.h
   int16_t steamingTemperature;   // degrees C (SteamingTemp: the setpoint of the steaming mode)
-  int16_t flowLimit;             // tenths of ml/s, the flow limit of the main extraction, 0 = off (see coffee/FlowLimit.h)
+  int16_t flowLimit;             // tenths of ml/s, the flow limit of the main extraction, 0 = off (see pump/FlowLimit.h)
   int16_t warm;                  // ml, water of the warm up of the cup (long push of the select button)
   int16_t profile;               // the profile chosen by turning the encoder at rest (coffee/ShotProfile.h, profileAt()), 0 = AUTO
 

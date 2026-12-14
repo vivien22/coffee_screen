@@ -1,6 +1,6 @@
 # Boiler model and MPC (2026-12-14)
 
-The MPC is in the firmware (`src/heating/BoilerControl`), with the gains computed here. The tools run on the PC. Simulation results, not
+The MPC is in the firmware (`src/boiler/BoilerControl`), with the gains computed here. The tools run on the PC. Simulation results, not
 measures, unless said otherwise: the "current" regulator is the PID it replaced. What the machine did with it: "Measured with the MPC".
 
 ## Run
@@ -15,7 +15,7 @@ Needs Python with numpy, scipy and matplotlib. Every record used is in `records/
 | `machine_loop.py` | the loop closer to the machine: results of "On the machine" |
 | `check_mpc.py` | the records made with the MPC, each with the regulator the machine had: tables and figures of "Measured with the MPC" |
 | `water_share.py` | before and now, after a lot of water: results of "Less overshoot after a lot of water" |
-| `export_firmware.py` | writes `src/heating/BoilerModel.h` and the traces of `test/reference` |
+| `export_firmware.py` | writes `src/boiler/BoilerModel.h` and the traces of `test/reference` |
 
 **After a new identification**: put the values in `plants.py`, run `export_firmware.py`, then `test/run.sh`.
 

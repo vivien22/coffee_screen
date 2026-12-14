@@ -1312,7 +1312,7 @@ static void manualAndTime(){
   }
   printf("manual and time: ok\n");
 }
-// The calibration of the pressure from the console (line c, coffee/PressureCalibration.h): the zero, a step that runs the pump, the stops
+// The calibration of the pressure from the console (line c, pump/PressureCalibration.h): the zero, a step that runs the pump, the stops
 static void pressureCalibration(){
   memset(EEPROM.mem,0xFF,sizeof(EEPROM.mem));
   CoffeeMachine m; t+=1000; m.begin();

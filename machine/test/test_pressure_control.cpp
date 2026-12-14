@@ -8,7 +8,7 @@
 
 #include "TestSupport.h"
 #include "src/Config.h"
-#include "src/coffee/PressureControl.h"
+#include "src/pump/PressureControl.h"
 #include <math.h>
 
 static const float K = 12.0f;        // ml/s at full drive, no pressure

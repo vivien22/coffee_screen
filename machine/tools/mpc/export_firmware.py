@@ -1,4 +1,4 @@
-"""Writes what the firmware needs of the model: src/heating/BoilerModel.h (gains, matrix, dead times) and the reference traces of
+"""Writes what the firmware needs of the model: src/boiler/BoilerModel.h (gains, matrix, dead times) and the reference traces of
 test/test_boiler_control.cpp (test/reference). Run it after a change of plants.py or of the tuning (simple_fix.MPC): nothing is copied by hand.
 
   python export_firmware.py
@@ -83,7 +83,7 @@ def write(path, text):
 
 if __name__ == "__main__":
     os.makedirs(os.path.join(ROOT, "test", "reference"), exist_ok=True)
-    write("src/heating/BoilerModel.h", header(NOMINAL))
+    write("src/boiler/BoilerModel.h", header(NOMINAL))
     # the same with a dead time of the heat, which the nominal boiler does not have but the next identification may give
     delayed = {**NOMINAL, "du": 2.9}
     write("test/reference/BoilerModelDelayed.h", header(delayed))

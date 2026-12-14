@@ -7,7 +7,7 @@
 #include "reference/BoilerModelDelayed.h"
 #endif
 #define private public   // what the observer has learned
-#include "src/heating/BoilerControl.cpp"
+#include "src/boiler/BoilerControl.cpp"
 #undef private
 #include <cstdio>
 #include <cmath>

@@ -44,12 +44,12 @@ for t in test/test_*.cpp; do
   # the curve stops with the extraction in the tests, which read it at once; test_journal_tail has the curve that goes on
   case "$n" in test_journal_tail) EXTRA="$EXTRA -DJOURNAL_CURVE_TAIL=1";; *) EXTRA="$EXTRA -DJOURNAL_CURVE_TAIL=0";; esac
   # sources linked with the test (the test provides the stubs of what it does not link)
-  C="$B/$d/src/coffee/ExtractionController.cpp $B/$d/src/coffee/FlowLimit.cpp $B/$d/src/coffee/BoilerCooldown.cpp $B/$d/src/coffee/StopDelay.cpp $B/$d/src/coffee/OutEstimate.cpp $B/$d/src/coffee/FlowVolume.cpp $B/$d/src/coffee/Scale.cpp $B/$d/src/coffee/ScaleVolume.cpp $B/$d/src/coffee/ShotProfile.cpp $B/$d/src/coffee/PressureControl.cpp $B/$d/src/coffee/PressureCalibration.cpp"
+  C="$B/$d/src/coffee/ExtractionController.cpp $B/$d/src/pump/FlowLimit.cpp $B/$d/src/boiler/BoilerCooldown.cpp $B/$d/src/coffee/StopDelay.cpp $B/$d/src/coffee/OutEstimate.cpp $B/$d/src/coffee/FlowVolume.cpp $B/$d/src/coffee/Scale.cpp $B/$d/src/coffee/ScaleVolume.cpp $B/$d/src/coffee/ShotProfile.cpp $B/$d/src/pump/PressureControl.cpp $B/$d/src/pump/PressureCalibration.cpp"
   case "$n" in
     test_remote_settings) C="$B/$d/src/drivers/ConsoleOut.cpp $B/$d/src/settings/RemoteSettings.cpp $B/$d/src/settings/Settings.cpp $B/$d/src/settings/Flash.cpp $B/$d/src/drivers/Perf.cpp $B/$d/src/coffee/ShotProfile.cpp";;
     test_puck_resistance) C="$C $B/$d/src/display/ParameterEditor.cpp";;
     test_flow_recorder) C="$B/$d/src/coffee/FlowRecorder.cpp";;
-    test_pressure_control) C="$B/$d/src/coffee/PressureControl.cpp";;
+    test_pressure_control) C="$B/$d/src/pump/PressureControl.cpp";;
     test_pressure_filter) C="$B/$d/src/drivers/PressureFilter.cpp";;
     test_pressure_sensor) C="$B/$d/src/drivers/PressureSensor.cpp $B/$d/src/drivers/PressureFilter.cpp";;
     test_flush|test_pre) C="$C $B/$d/src/settings/Settings.cpp $B/$d/src/settings/Flash.cpp $B/$d/src/drivers/Perf.cpp $B/$d/src/display/ScreenController.cpp $B/$d/src/display/ParameterEditor.cpp $B/$d/src/display/DigitRoll.cpp $B/$d/src/display/BacklightFade.cpp";;
@@ -59,14 +59,14 @@ for t in test/test_*.cpp; do
     test_flash) C="$B/$d/src/settings/Flash.cpp $B/$d/src/drivers/Perf.cpp";;
     test_journal_tail) C="$B/$d/src/coffee/ExtractionJournal.cpp $B/$d/src/coffee/FlowRecorder.cpp $B/$d/src/settings/Journal.cpp $B/$d/src/settings/Flash.cpp $B/$d/src/drivers/Perf.cpp";;
     test_journal) C="$B/$d/src/settings/Journal.cpp $B/$d/src/settings/Flash.cpp $B/$d/src/drivers/Perf.cpp";;
-    test_temperature) C="$B/$d/src/heating/TemperatureSensor.cpp";;
+    test_temperature) C="$B/$d/src/drivers/TemperatureSensor.cpp";;
     test_encoder) C="$B/$d/src/drivers/CJMCU111.cpp";;
     test_pump_dimmer) C="$B/$d/src/drivers/PumpDimmer.cpp";;
-    test_heater) C="$B/$d/src/heating/HeaterController.cpp $B/$d/src/heating/BoilerControl.cpp";;
+    test_heater) C="$B/$d/src/boiler/HeaterController.cpp $B/$d/src/boiler/BoilerControl.cpp";;
     test_boiler_control|test_boiler_control_delay) C="";;   # (they include the source: one model each)
     test_display|test_welcome|test_text|test_arc) C="$B/$d/src/display/Display.cpp $B/$d/src/display/DisplayText.cpp $B/$d/src/display/DisplayIcons.cpp $B/$d/src/display/DisplayArc.cpp";;
     test_roll|test_fade|test_fade_random|test_fade_machine|test_backlight|test_steam_dot|test_compact|test_arc_progress) C="$B/$d/src/display/Display.cpp $B/$d/src/display/DisplayText.cpp $B/$d/src/display/DisplayIcons.cpp $B/$d/src/display/DisplayArc.cpp $B/$d/src/display/ScreenController.cpp $B/$d/src/display/ParameterEditor.cpp $B/$d/src/display/DigitRoll.cpp $B/$d/src/display/BacklightFade.cpp $B/$d/src/coffee/ShotProfile.cpp $B/$d/src/settings/Settings.cpp $B/$d/src/settings/Flash.cpp $B/$d/src/drivers/Perf.cpp";;
-    test_machine) C="$C $B/$d/src/coffee/FlowRecorder.cpp $B/$d/src/settings/Journal.cpp $B/$d/src/settings/Settings.cpp $B/$d/src/settings/Flash.cpp $B/$d/src/display/ScreenController.cpp $B/$d/src/display/ParameterEditor.cpp $B/$d/src/display/DigitRoll.cpp $B/$d/src/display/BacklightFade.cpp $B/$d/src/coffee/CoffeeMachine.cpp $B/$d/src/drivers/PumpDimmer.cpp $B/$d/src/drivers/PressureSensor.cpp $B/$d/src/drivers/PressureFilter.cpp $B/$d/src/coffee/ExtractionJournal.cpp $B/$d/src/drivers/StartButton.cpp $B/$d/src/drivers/SteamSwitch.cpp $B/$d/src/heating/HeaterController.cpp $B/$d/src/heating/BoilerControl.cpp $B/$d/src/heating/TemperatureSensor.cpp $B/$d/src/drivers/CJMCU111.cpp $B/$d/src/drivers/SerialConsole.cpp $B/$d/src/drivers/Perf.cpp $B/$d/src/settings/JournalFormat.cpp $B/$d/src/settings/RemoteSettings.cpp $B/$d/src/settings/BootLog.cpp $B/$d/src/drivers/ConsoleOut.cpp";;
+    test_machine) C="$C $B/$d/src/coffee/FlowRecorder.cpp $B/$d/src/settings/Journal.cpp $B/$d/src/settings/Settings.cpp $B/$d/src/settings/Flash.cpp $B/$d/src/display/ScreenController.cpp $B/$d/src/display/ParameterEditor.cpp $B/$d/src/display/DigitRoll.cpp $B/$d/src/display/BacklightFade.cpp $B/$d/src/coffee/CoffeeMachine.cpp $B/$d/src/drivers/PumpDimmer.cpp $B/$d/src/drivers/PressureSensor.cpp $B/$d/src/drivers/PressureFilter.cpp $B/$d/src/coffee/ExtractionJournal.cpp $B/$d/src/drivers/StartButton.cpp $B/$d/src/drivers/SteamSwitch.cpp $B/$d/src/boiler/HeaterController.cpp $B/$d/src/boiler/BoilerControl.cpp $B/$d/src/drivers/TemperatureSensor.cpp $B/$d/src/drivers/CJMCU111.cpp $B/$d/src/drivers/SerialConsole.cpp $B/$d/src/drivers/Perf.cpp $B/$d/src/settings/JournalFormat.cpp $B/$d/src/settings/RemoteSettings.cpp $B/$d/src/settings/BootLog.cpp $B/$d/src/drivers/ConsoleOut.cpp";;
     test_serial_console) C="$B/$d/src/drivers/ConsoleOut.cpp $B/$d/src/settings/Journal.cpp $B/$d/src/settings/Flash.cpp $B/$d/src/settings/JournalFormat.cpp $B/$d/src/drivers/SerialConsole.cpp $B/$d/src/drivers/Perf.cpp $B/$d/src/coffee/ShotProfile.cpp";;
   esac
   g++ -std=c++11 -w $EXTRA -I"$B/$d" -Itest/stubs "$t" test/stubs/ArduinoStubs.cpp \

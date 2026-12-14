@@ -3,7 +3,7 @@
 #include "EEPROM.h"
 #include "src/Config.h"
 #define private public   // the steps of the model
-#include "src/heating/HeaterController.h"
+#include "src/boiler/HeaterController.h"
 #undef private
 #include <cstdio>
 #include <cmath>

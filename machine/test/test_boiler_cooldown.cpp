@@ -2,7 +2,7 @@
 // COOLDOWN_MAX_ML or COOLDOWN_MAX_MS, without water, without a valid probe, or when stopped.
 #include <cstdio>
 #include "src/Config.h"
-#include "src/coffee/BoilerCooldown.h"
+#include "src/boiler/BoilerCooldown.h"
 #include "TestSupport.h"
 
 static const float SETPOINT = 98.0f;

@@ -48,7 +48,7 @@
 #include "../Config.h"
 #include "../drivers/FlowSensor.h"
 #include "../settings/Journal.h"   // EndReason
-#include "FlowLimit.h"             // the flow limit of RUNNING (test, Nano R4)
+#include "../pump/FlowLimit.h"             // the flow limit of RUNNING (test, Nano R4)
 #include "Volume.h"               // where the water is counted (the interface)
 #include "FlowVolume.h"           // the water from the flow sensors
 #include "Scale.h"                // the weights of the Bluetooth scale, sent by the phone app
@@ -56,7 +56,7 @@
 #include "ShotProfile.h"           // the phases of the extraction (profile in the GaggiMate format)
 #include "PuckResistance.h"        // the end of the "Auto" pre-infusion
 #include "WaterEnd.h"              // the water is about to stop: the heater is told
-#include "PressureControl.h"       // the level of the pump that holds a pressure (PRESSURE pumps, pressure limits)
+#include "../pump/PressureControl.h"       // the level of the pump that holds a pressure (PRESSURE pumps, pressure limits)
 
 // The states PREINFUSION..MANUAL are what the screen and the machine see of the phases of the profile (ShotProfile.h, made by
 // makeAutoProfile() / makeManualProfile()): a pre-infusion phase whose pump runs is PREINFUSION, one whose pump is off is
@@ -192,7 +192,7 @@ class ExtractionController {
     // The no-water error found by the cooldown of the boiler (BoilerCooldown.h): the same as the one of an extraction. Ignored during an extraction.
     void setNoWaterError();
 
-    // The pump and the valve of the calibration of the pressure (coffee/PressureCalibration.h), nothing running: the level as it is
+    // The pump and the valve of the calibration of the pressure (pump/PressureCalibration.h), nothing running: the level as it is
     // (never after an overpressure). setCalibrationPump(false, 0) stops it.
     void setCalibrationPump(bool valveOpen, uint8_t level);
 
@@ -260,7 +260,7 @@ class ExtractionController {
     // given by the machine. Used to estimate the volume in the cup.
     void setLossMl(float ml) { volume_->setLossMl(ml); }
 
-    // Flow limit of the main extraction (RUNNING only), ml/s; 0 = no limit. Given before start(). See coffee/FlowLimit.h.
+    // Flow limit of the main extraction (RUNNING only), ml/s; 0 = no limit. Given before start(). See pump/FlowLimit.h.
     void setFlowLimit(float mlPerS) { flowLimitMlPerS_ = mlPerS; }
 
     // The level of the pump (%) the dimmer must apply: 0 when the pump is off (its SSR is off too), the level of the phase in the

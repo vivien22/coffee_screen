@@ -1360,7 +1360,7 @@ void CoffeeMachine::applySetpoint() {
 }
 
 // ------------------------------------------------------------
-// The calibration of the pressure (console line "c <step>", coffee/PressureCalibration.h, asked by the user 2026-12-06). Only at rest:
+// The calibration of the pressure (console line "c <step>", pump/PressureCalibration.h, asked by the user 2026-12-06). Only at rest:
 // nothing running, no steaming, no error, the transducer read and trusted. The answers are lines "CAL ..." (or "ERR ...").
 
 void CoffeeMachine::handleCalibrationLine(const char *line, uint32_t now) {
