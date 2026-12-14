@@ -234,10 +234,6 @@ void PressureCalibration::updateStep(uint32_t now, float bar) {
 
   // The end: the model, from the samples (their times are exact: one every PRESSURE_CAL_STEP_SAMPLE_MS)
   level_ = 0;
-  static float times[STEP_SAMPLES];
-  for (uint16_t i = 0; i < STEP_SAMPLES; i++) {
-    times[i] = i * (PRESSURE_CAL_STEP_SAMPLE_MS / 1000.0f);
-  }
   const uint16_t lastSecond = (uint16_t)(1000UL / PRESSURE_CAL_STEP_SAMPLE_MS);
   float after = 0.0f;
   for (uint16_t i = STEP_SAMPLES - lastSecond; i < STEP_SAMPLES; i++) {
@@ -249,7 +245,7 @@ void PressureCalibration::updateStep(uint32_t now, float bar) {
   char before[12], end[12];
   formatFixed(before, sizeof(before), baseline_, 2);
   formatFixed(end, sizeof(end), after, 2);
-  if (!fitStep(times, stepBar_, STEP_SAMPLES, baseline_, after, driveOfPumpLevel(stepLevel_), model)) {
+  if (!fitStep(stepBar_, STEP_SAMPLES, PRESSURE_CAL_STEP_SAMPLE_MS / 1000.0f, baseline_, after, driveOfPumpLevel(stepLevel_), model)) {
     snprintf(text, sizeof(text), "CAL STEP %s -> %s bar: too small a change to fit (more resistance in the grouphead?)", before, end);
     finish(text);
     return;
@@ -269,7 +265,7 @@ void PressureCalibration::updateStep(uint32_t now, float bar) {
 // loop time constant equal to the dead time: Kc = tau / (K (2 theta)), Ti = min(tau, 8 theta). The dead time the regulation sees is
 // longer than the one of the step: a new level reaches the dimmer at most every PUMP_LEVEL_HOLD_MS (half of it on average) and is
 // computed every PRESSURE_CONTROL_PERIOD_MS.
-bool PressureCalibration::fitStep(const float *times, const float *pressures, uint16_t count, float before, float after, float dDrive,
+bool PressureCalibration::fitStep(const float *pressures, uint16_t count, float dt, float before, float after, float dDrive,
                                   Model &model) {
   const float change = after - before;
   if (fabsf(change) < PRESSURE_CAL_MIN_CHANGE_BAR || dDrive <= 0.0f || count < 2) {
@@ -282,9 +278,9 @@ bool PressureCalibration::fitStep(const float *times, const float *pressures, ui
       const float level = k == 0 ? 0.283f : 0.632f;
       float &at = k == 0 ? t28 : t63;
       if (at < 0.0f && a < level && b >= level) {
-        at = times[i - 1] + (times[i] - times[i - 1]) * (level - a) / (b - a);
+        at = ((i - 1) + (level - a) / (b - a)) * dt;
       } else if (at < 0.0f && i == 1 && a >= level) {
-        at = times[0];
+        at = 0.0f;
       }
     }
   }
@@ -310,8 +306,8 @@ bool PressureCalibration::fitStep(const float *times, const float *pressures, ui
 // ---------------------------------------------------------------------------------------------------------------------------------
 // The filter ("c filter"): every window of the transducer, raw and filtered, while the pump pushes against the closed valve (the OPV)
 
-static int16_t hundredths(float bar) {
-  const float h = bar * 100.0f;
+static int16_t hundredths(float value) {   // of a bar, or of a ml
+  const float h = value * 100.0f;
   return (int16_t)(h > 32000.0f ? 32000 : (h < -32000.0f ? -32000 : lroundf(h)));
 }
 
@@ -324,11 +320,11 @@ void PressureCalibration::updateFilter(uint32_t now, float bar, float rawBar, ui
       filterInStart_ = inMl;
       filterOutStart_ = outMl;
     }
-    filterRaw_[filterCount_] = hundredths(rawBar);
-    filterFiltered_[filterCount_] = hundredths(bar);
+    filter_.raw[filterCount_] = hundredths(rawBar);
+    filter_.filtered[filterCount_] = hundredths(bar);
     if (filterCount_ % 5 == 0) {
-      filterIn_[filterCount_ / 5] = inMl - filterInStart_;
-      filterOut_[filterCount_ / 5] = outMl - filterOutStart_;
+      filter_.in[filterCount_ / 5] = hundredths(inMl - filterInStart_);
+      filter_.out[filterCount_ / 5] = hundredths(outMl - filterOutStart_);
     }
     filterCount_++;
   }
@@ -341,9 +337,8 @@ void PressureCalibration::updateFilter(uint32_t now, float bar, float rawBar, ui
   }
 }
 
-// A straight line through values[from..to) (hundredths of a bar, one every dt seconds): its value in the middle, its slope (bar/s) and
-// the root mean square of what is left (bar): the noise, whatever the plateau does slowly
-static void lineFit(const int16_t *values, uint16_t from, uint16_t to, float dt, float &middle, float &slope, float &rms) {
+// A straight line through values[from..to) (hundredths of a bar, one every dt seconds): its value in the middle and its slope (bar/s)
+static void lineFit(const int16_t *values, uint16_t from, uint16_t to, float dt, float &middle, float &slope) {
   const uint16_t n = to - from;
   float sumY = 0.0f, sumT = 0.0f;
   for (uint16_t i = 0; i < n; i++) {
@@ -359,12 +354,6 @@ static void lineFit(const int16_t *values, uint16_t from, uint16_t to, float dt,
   }
   slope = variance > 0.0f ? covariance / variance : 0.0f;
   middle = meanY;
-  float sum = 0.0f;
-  for (uint16_t i = 0; i < n; i++) {
-    const float residual = values[from + i] / 100.0f - (meanY + slope * (i * dt - meanT));
-    sum += residual * residual;
-  }
-  rms = sqrtf(sum / n);
 }
 
 // The noise of a record, whatever its slope or curve: the second difference of three windows in a row, x[i-1] - 2 x[i] + x[i+1], has the
@@ -407,24 +396,23 @@ void PressureCalibration::finishFilter(bool atLimit) {
   window = window > n / 2 ? n / 2 : window;
   const uint16_t from = n - window;
 
-  float rawMiddle, rawSlope, rawResidual, filteredMiddle, filteredSlope, filteredResidual;
-  lineFit(filterRaw_, from, n, dt, rawMiddle, rawSlope, rawResidual);   // the plateau and its slope (the residual is not the noise)
-  lineFit(filterFiltered_, from, n, dt, filteredMiddle, filteredSlope, filteredResidual);
-  const float rawNoise = roughness(filterRaw_, from, n);
-  const float filteredNoise = roughness(filterFiltered_, from, n);
+  float rawMiddle, rawSlope;
+  lineFit(filter_.raw, from, n, dt, rawMiddle, rawSlope);   // the plateau and its slope
+  const float rawNoise = roughness(filter_.raw, from, n);
+  const float filteredNoise = roughness(filter_.filtered, from, n);
 
   // The lag of the filter: at each level of 1, 2, 3... bar up to the peak, how much later the filtered pressure reaches it than the raw
   // one (the mean): it does not depend on a plateau being reached
-  int16_t peakRaw = filterRaw_[0], peakFiltered = filterFiltered_[0];
+  int16_t peakRaw = filter_.raw[0], peakFiltered = filter_.filtered[0];
   for (uint16_t i = 1; i < n; i++) {
-    peakRaw = filterRaw_[i] > peakRaw ? filterRaw_[i] : peakRaw;
-    peakFiltered = filterFiltered_[i] > peakFiltered ? filterFiltered_[i] : peakFiltered;
+    peakRaw = filter_.raw[i] > peakRaw ? filter_.raw[i] : peakRaw;
+    peakFiltered = filter_.filtered[i] > peakFiltered ? filter_.filtered[i] : peakFiltered;
   }
   float lagSum = 0.0f;
   uint8_t levels = 0;
   for (float level = 1.0f; level <= peakFiltered / 100.0f - 0.2f; level += 1.0f) {
-    const float rawAt = timeAbove(filterRaw_, n, level, dt);
-    const float filteredAt = timeAbove(filterFiltered_, n, level, dt);
+    const float rawAt = timeAbove(filter_.raw, n, level, dt);
+    const float filteredAt = timeAbove(filter_.filtered, n, level, dt);
     if (rawAt >= 0.0f && filteredAt >= 0.0f) {
       lagSum += filteredAt - rawAt;
       levels++;
@@ -436,8 +424,8 @@ void PressureCalibration::finishFilter(bool atLimit) {
   char flowIn[12] = "-", flowOut[12] = "-";
   if (slotTo > slotFrom) {
     const float seconds = (slotTo - slotFrom) * 5 * dt;
-    formatFixed(flowIn, sizeof(flowIn), (filterIn_[slotTo] - filterIn_[slotFrom]) / seconds, 1);
-    formatFixed(flowOut, sizeof(flowOut), (filterOut_[slotTo] - filterOut_[slotFrom]) / seconds, 1);
+    formatFixed(flowIn, sizeof(flowIn), (filter_.in[slotTo] - filter_.in[slotFrom]) / 100.0f / seconds, 1);
+    formatFixed(flowOut, sizeof(flowOut), (filter_.out[slotTo] - filter_.out[slotFrom]) / 100.0f / seconds, 1);
   }
 
   char lag[12] = "-", plateau[12], slope[12], noiseRaw[12], noiseFiltered[12], peakR[12], peakF[12];
@@ -448,19 +436,15 @@ void PressureCalibration::finishFilter(bool atLimit) {
   formatFixed(noiseFiltered, sizeof(noiseFiltered), filteredNoise * 1000.0f, 0);
   formatFixed(peakR, sizeof(peakR), peakRaw / 100.0f, 1);
   formatFixed(peakF, sizeof(peakF), peakFiltered / 100.0f, 1);
-  (void)filteredMiddle;
-  (void)filteredSlope;
-  (void)filteredResidual;
-  (void)rawResidual;
   // When the flow of Out becomes significant: the OPV opens. The water of Out over 0.3 s (3 slots of 0.1 s) at or over OPV_OUT_ML_PER_S
   const float OPV_OUT_ML_PER_S = 0.5f;
   const uint16_t slots = (n - 1) / 5;
   char onset[64] = "Out never over 0.5 ml/s";
   for (uint16_t slot = 3; slot <= slots; slot++) {
-    if ((filterOut_[slot] - filterOut_[slot - 3]) / (3 * 5 * dt) >= OPV_OUT_ML_PER_S) {
+    if ((filter_.out[slot] - filter_.out[slot - 3]) / 100.0f / (3 * 5 * dt) >= OPV_OUT_ML_PER_S) {
       char at[12], bar[12];
       formatFixed(at, sizeof(at), slot * 5 * dt, 1);
-      formatFixed(bar, sizeof(bar), filterFiltered_[slot * 5] / 100.0f, 1);
+      formatFixed(bar, sizeof(bar), filter_.filtered[slot * 5] / 100.0f, 1);
       snprintf(onset, sizeof(onset), "Out over 0.5 ml/s from %s s, at %s bar", at, bar);
       break;
     }
@@ -484,7 +468,7 @@ const char *PressureCalibration::nextDumpLine() {
   const uint16_t perSeries = dumpLines_ / 2;
   const bool filtered = dumpLine_ >= perSeries;
   const uint16_t first = (uint16_t)((dumpLine_ % perSeries) * DUMP_VALUES_PER_LINE);
-  const int16_t *values = filtered ? filterFiltered_ : filterRaw_;
+  const int16_t *values = filtered ? filter_.filtered : filter_.raw;
   int used = snprintf(line2_, sizeof(line2_), "CAL FILTER %s 40 ms from %u:", filtered ? "filt" : "raw", (unsigned)first);
   for (uint16_t i = first; i < first + DUMP_VALUES_PER_LINE && i * 2 < filterCount_ && used > 0 && (size_t)used < sizeof(line2_) - 8; i++) {
     used += snprintf(line2_ + used, sizeof(line2_) - used, " %d", (int)values[i * 2]);

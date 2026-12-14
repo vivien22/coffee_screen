@@ -128,19 +128,18 @@ int main() {
   // ---- the fit of a step response: a first order with a dead time, known
   {
     const float K = 0.1f, theta = 0.15f, tau = 0.4f, dDrive = 60.0f;
-    std::vector<float> times, p;
+    std::vector<float> p;
     for (int i = 0; i < 200; i++) {
       const float t = i * 0.02f;
-      times.push_back(t);
       p.push_back(1.0f + (t > theta ? K * dDrive * (1.0f - expf(-(t - theta) / tau)) : 0.0f));
     }
     PressureCalibration::Model m;
-    CHECK(PressureCalibration::fitStep(times.data(), p.data(), 200, 1.0f, 1.0f + K * dDrive, dDrive, m));
+    CHECK(PressureCalibration::fitStep(p.data(), 200, 0.02f, 1.0f, 1.0f + K * dDrive, dDrive, m));
     printf("fit: gain %.3f dead %.3f tau %.3f -> KP %.1f KI %.1f\n", m.gain, m.deadTime, m.timeConstant, m.kp, m.ki);
     CHECK(fabsf(m.gain - K) < 0.005f && fabsf(m.deadTime - theta) < 0.03f && fabsf(m.timeConstant - tau) < 0.04f);
     CHECK(m.kp > 0.0f && m.ki > 0.0f);
     // too small a change: no model
-    CHECK(!PressureCalibration::fitStep(times.data(), p.data(), 200, 1.0f, 1.2f, dDrive, m));
+    CHECK(!PressureCalibration::fitStep(p.data(), 200, 0.02f, 1.0f, 1.2f, dDrive, m));
   }
 
   // ---- OPV: the valve closed, the pump at 100 %: the plateau is the pressure of the OPV

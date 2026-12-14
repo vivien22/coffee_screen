@@ -69,7 +69,7 @@ class PressureCalibration {
       return nullptr;
     }
 
-    // The model of a step response and its PI (public for the test). times in s from the jump, pressures in bar, dDrive in % of the
+    // The model of a step response and its PI (public for the test). One pressure (bar) every dt seconds from the jump, dDrive in % of the
     // drive (PressureControl). False if the change is too small to say anything.
     struct Model {
       float gain;       // bar per % of drive
@@ -78,7 +78,7 @@ class PressureCalibration {
       float kp;         // % of drive per bar (the units of PRESSURE_KP)
       float ki;         // % of drive per bar and s (PRESSURE_KI)
     };
-    static bool fitStep(const float *times, const float *pressures, uint16_t count, float before, float after, float dDrive, Model &model);
+    static bool fitStep(const float *pressures, uint16_t count, float dt, float before, float after, float dDrive, Model &model);
 
   private:
     PressureCalibrationStep step_ = PRESSURE_CAL_NONE;
@@ -101,7 +101,6 @@ class PressureCalibration {
 
     // The step response: the pressure every PRESSURE_CAL_STEP_SAMPLE_MS, before (baseline) and after the jump
     static const uint16_t STEP_SAMPLES = PRESSURE_CAL_STEP_MS / PRESSURE_CAL_STEP_SAMPLE_MS;
-    float stepBar_[STEP_SAMPLES] = {};
     uint16_t stepCount_ = 0;
     uint32_t nextSampleAt_ = 0;
     float baseline_ = 0.0f;
@@ -111,13 +110,22 @@ class PressureCalibration {
     // The filter: every window (20 ms) of the transducer, raw and filtered, in hundredths of a bar; the water of In and Out every 5th one
     static const uint16_t DUMP_VALUES_PER_LINE = 16;
     static const uint16_t FILTER_SAMPLES = PRESSURE_CAL_FILTER_MS * PRESSURE_SAMPLE_HZ / 1000 / PRESSURE_WINDOW_SAMPLES;
-    int16_t filterRaw_[FILTER_SAMPLES] = {};
-    int16_t filterFiltered_[FILTER_SAMPLES] = {};
-    float filterIn_[FILTER_SAMPLES / 5 + 1] = {};
-    float filterOut_[FILTER_SAMPLES / 5 + 1] = {};
     uint16_t filterCount_ = 0;
     uint32_t lastWindows_ = 0;
     float filterInStart_ = 0.0f, filterOutStart_ = 0.0f;
+
+    // The records of the two steps that keep one. Only one step runs at a time, so they share their memory (asked by the user
+    // 2026-12-14, to save RAM). start() of any step ends the dump of the filter record before it is written over.
+    struct FilterRecord {
+      int16_t raw[FILTER_SAMPLES];             // hundredths of a bar
+      int16_t filtered[FILTER_SAMPLES];
+      int16_t in[FILTER_SAMPLES / 5 + 1];      // hundredths of a ml since the start of the record
+      int16_t out[FILTER_SAMPLES / 5 + 1];
+    };
+    union {
+      FilterRecord filter_ = {};
+      float stepBar_[STEP_SAMPLES];
+    };
 
     char line_[160] = {};
     char line2_[160] = {};
