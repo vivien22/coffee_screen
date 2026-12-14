@@ -31,7 +31,7 @@ def after_heatup(p, cold):
 
 
 if __name__ == "__main__":
-    ff, pid = runs(tuning_record("ff_series_live")), runs(tuning_record("pid_series_live"))
+    ff, pid = runs(tuning_record("2026-11-17_ff_series")), runs(tuning_record("2026-11-17_pid_series"))
     j = {n: journal_record(n) for n in (195, 196, 197, 198, 199, 203, 204)}
     cold = joined_record(COLD_START, "cold")
     training, unseen = ff + [j[195], j[196], j[199], j[204], cold], pid + [j[197], j[198]]

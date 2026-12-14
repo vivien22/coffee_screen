@@ -15,7 +15,7 @@ SECONDS = 300
 
 def flow_of(number):
     c = journal_curve(number)
-    return np.repeat(np.maximum(c["in"] - c["out"], 0) / 5.0, 2)
+    return np.repeat(np.maximum(c["in_ml"] - c["out_ml"], 0) / 0.5, 2)
 
 
 def flow_end(flow):

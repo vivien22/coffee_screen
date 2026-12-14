@@ -3,8 +3,7 @@
 PC only: nothing here runs on the machine. Simulation results, not measures, unless said otherwise.
 
 ## Run
-Needs Python with numpy, scipy and matplotlib. The journals are in `logs/` at the root of the repository (not in git; `MPC_LOGS` gives
-another folder); the 1 Hz logs of 2026-11-17 are read from the branch `pid-tuning` with `git show`.
+Needs Python with numpy, scipy and matplotlib. Every record used is in `records/`: nothing else is read.
 
 | Script | What it does |
 |---|---|
@@ -14,6 +13,28 @@ another folder); the 1 Hz logs of 2026-11-17 are read from the branch `pid-tunin
 | `simple_fix.py` | small changes of the current regulator against the MPC |
 
 `model.py` is the boiler, `control.py` the controllers, `loop.py` the closed loop, `plants.py` the fitted parameters.
+
+## Records
+**Every record of 2026-12-14 (#195 to #204) was made with the hood of the machine OPEN.** The results below hold for that state: the
+behaviour with the hood closed is still to be checked (the losses and the slow mass are the values most likely to change).
+
+One CSV per journal curve, `records/curve_N.csv`: lines `# key: value` first (line of the journal, date, hood, water of the tank, note), then
+one line per 0.5 s. `t_s` is the end of the sample; `in_ml`, `out_ml` and `weight_g` are what came during it; `temp_c` is the temperature
+shown (probe - 5 C, steps of 0.5 C, clipped at the bottom); `heat_pct` the duty of the heater. What was not noted is written `unknown`.
+
+| File | What | Hood |
+|---|---|---|
+| `curve_189` to `curve_194` | coffees, flow only (no temperature yet) | unknown |
+| `curve_195` | cold start, first 120 s | open |
+| `curve_196`, `curve_197` | blank shots | open |
+| `curve_198` | coffee | open |
+| `curve_199` | hot and at rest | open |
+| `curve_200` to `curve_202` | full cold start, three curves end to end | open |
+| `curve_203`, `curve_204` | blank shots, right after the heat-up and after a rest | open |
+| `2026-11-17_ff_series`, `2026-11-17_pid_series` | 7 pump runs each at 1 Hz and 0.01 C, setpoint 97 C at the probe; `_results.txt` has the settings of each run | unknown |
+
+A new record: `python import_journal.py journal.txt 205 --date 2026-12-20 --hood closed --tank 21.5 --note "blank shot, 20 min at rest"`, then add
+its number in `identify_boiler.py`. To compare the hood closed, make the same records again: full cold start, rest, blank shot, coffee.
 
 ## Model
 Element, block, probe, a slow mass hung on the block, a dead time for the heat and one for the water. Nominal: C 1001 J/K, 49 % of it in
@@ -92,6 +113,7 @@ Cold start from 21 C (probe), time to stay within 1 C of the setpoint, on the 4 
 ![coffee](comparison_coffee.png)
 
 ## Limits
+- Hood open for every temperature curve of 2026-12-14 (see Records): not checked with the hood closed.
 - The relay window, the jitter of the PID period and the steps of the probe are not simulated.
 - The MPC is tuned on the nominal boiler, but its own model has no slow mass. The other boilers are fitted on the same machine, so they are
   not independent.
@@ -100,3 +122,4 @@ Cold start from 21 C (probe), time to stay within 1 C of the setpoint, on the 4 
 ## Records that would help
 1. More coffees with the temperature curve: the overshoot the cut should remove is checked on one coffee only.
 2. The blank shot again at rest, two or three times: how far `eff` moves by itself. Without that, #203 cannot be judged.
+3. The same records with the hood closed.
