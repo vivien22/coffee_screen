@@ -246,6 +246,35 @@ int main() {
     CHECK(fabsf(e.pumpSetpoint(now) - 2.0f) < 0.3f);
   }
 
+  // ---- a pause in an adaptive transition: the start measured when the phase began is kept, not measured again
+  {
+    ShotProfile ramp = profileAt(3);
+    ramp.phases[0] = ramp.phases[2];
+    ramp.phaseCount = 1;
+    ramp.phases[0].targetCount = 0;
+    ramp.phases[0].durationSeconds = 0;
+    ramp.phases[0].transitionSeconds = 2.0f * NO_FLOW_TIMEOUT_MS / 1000.0f;
+    FlowSensor f;
+    ExtractionController e(4, 16, f);
+    e.begin();
+    t = 0;
+    e.setPressure(4.0f, 0.0f, true);
+    e.startProfile(0, ramp);
+    uint32_t now = 0;
+    while (!e.paused() && now < 2 * NO_FLOW_TIMEOUT_MS) {
+      now += 10;
+      pass(e, now, 4.0f);
+    }
+    CHECK(e.paused());
+    const float before = e.pumpSetpoint(now);
+    CHECK(fabsf(before - 6.5f) < 0.1f);                      // from 4 to 9 bar, half way
+    now += 20000;
+    t = now;
+    e.setPressure(0.0f, 0.0f, true);                         // the pressure fell during the pause
+    e.resume(now);
+    CHECK(fabsf(e.pumpSetpoint(now) - before) < 0.01f);
+  }
+
   if (fails == 0) {
     printf("test_profile_run: ALL OK\n");
   }

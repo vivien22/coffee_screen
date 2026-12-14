@@ -799,16 +799,16 @@ float ExtractionController::pressureSetpoint(uint32_t now) const {
 }
 
 // The setpoints of the previous phase are kept for the transitions that are not adaptive (GaggiMate: they start from the setpoint of
-// the pump, the adaptive ones from the measure). After a pause such a transition keeps its start, as its time goes on where it stopped:
-// from the last setpoint, which is already on the way, the setpoint would jump ahead.
+// the pump, the adaptive ones from the measure). After a pause every transition keeps its start, as its time goes on where it stopped:
+// taken again, from the last setpoint (already on the way) the setpoint would jump ahead, and from the measure (fallen during the
+// pause) it would jump back.
 void ExtractionController::beginRegulation(uint32_t now, bool valveOpen, bool resumed) {
   const ProfilePhase &phase = profile_.phases[phaseIndex_];
   const bool pressureMode = phase.pump.mode == PROFILE_PUMP_PRESSURE;
-  const float measured = pressureMode ? (pressureValid_ ? pressureBar_ : 0.0f) : volume_->waterRateMlPerSec();
-  if (phase.adaptive) {
-    phaseStartSetpoint_ = measured;
-  } else if (!resumed) {
-    phaseStartSetpoint_ = pressureMode ? pump_.lastPressureSetpoint() : pump_.lastFlowSetpoint();
+  if (!resumed) {
+    const float measured = pressureMode ? (pressureValid_ ? pressureBar_ : 0.0f) : volume_->waterRateMlPerSec();
+    const float last = pressureMode ? pump_.lastPressureSetpoint() : pump_.lastFlowSetpoint();
+    phaseStartSetpoint_ = phase.adaptive ? measured : last;
   }
   pump_.beginRegulation(valveOpen, pumpCommand(now), pumpMeasures(), now);
 }
