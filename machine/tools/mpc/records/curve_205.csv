@@ -2,7 +2,7 @@
 # date: 2026-12-14
 # hood: open
 # tank_c: 22.4
-# note: MPC 4fe860d, start called cold by the user, but the block was lukewarm (35 C shown): start then stop after 1 s, rest before it not noted
+# note: MPC 4fe860d, start called cold by the user, but the block was lukewarm (35 C shown): start then stop after 1 s, rest before it not noted; boiler cooled before with over 600 ml of cold water and a fan
 t_s,in_ml,out_ml,pressure_bar,pump_pct,pressure_setpoint_bar,temp_c,heat_pct
 0.5,0.2,0.0,0.0,60,0.0,35.0,0
 1.0,1.4,0.0,0.0,60,0.0,35.0,0

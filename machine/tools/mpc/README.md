@@ -318,8 +318,8 @@ Simulated loop, mean and worst:
   more, hence point 4). Steam right after a coffee: the same. Slowing `d` down all the time was tried: about 10 s more in a cold start.
 - The speed 0.4 and the 90 s were chosen on these same records, hood open: 0.2 to 0.4 and 60 to 180 s give nearly the same.
 ### Heat-up with `7f26d2d` (#213 + #214, hood open)
-From 31.5 C shown, followed to the end; `curve_212` (9 s) is not imported. How the boiler was brought down to 31 C was not noted, so the slow
-mass may not be as cold as in #200-#202 (PID, from 27 C).
+From 31.5 C shown, followed to the end; `curve_212` (9 s) is not imported. Not a true cold start: the boiler was cooled with more than
+600 ml of cold water and a fan, as for #200-#202 (PID, from 27 C) and every cold start of that day except #195 (from about 16 C).
 
 | | #200-#202, PID | #213 + #214, MPC |
 |---|---|---|

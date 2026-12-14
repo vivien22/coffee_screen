@@ -2,7 +2,7 @@
 # date: 2026-12-14
 # hood: open
 # tank_c: unknown
-# note: cold start in three curves end to end (#200, #201, #202); journal read at 12:08
+# note: cold start in three curves end to end (#200, #201, #202); journal read at 12:08; boiler cooled before with over 600 ml of cold water and a fan
 t_s,in_ml,out_ml,pressure_bar,pump_pct,pressure_setpoint_bar,temp_c,heat_pct
 0.5,0.2,0.0,0.0,60,0.0,27.0,100
 1.0,1.5,0.0,0.0,0,0.0,27.0,100

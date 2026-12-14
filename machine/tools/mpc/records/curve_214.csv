@@ -2,7 +2,7 @@
 # date: 2026-12-14
 # hood: open
 # tank_c: unknown
-# note: MPC 7f26d2d, heat-up from 31.5 C shown, #214 started right after #213 (1 s of pump); how the boiler was brought down to 31 C not noted
+# note: MPC 7f26d2d, heat-up from 31.5 C shown, #214 started right after #213 (1 s of pump); how the boiler was brought down to 31 C not noted; boiler cooled before with over 600 ml of cold water and a fan
 t_s,in_ml,out_ml,pressure_bar,pump_pct,pressure_setpoint_bar,temp_c,heat_pct
 0.5,0.2,0.0,0.4,60,0.0,84.5,27
 1.0,1.5,0.0,0.2,0,0.0,84.5,100
