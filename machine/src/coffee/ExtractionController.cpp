@@ -352,7 +352,7 @@ float ExtractionController::onDemandProgress(uint32_t now) {
   if (isFlush() && flushSeconds_ > 0) {
     done = (uint32_t)(now - phaseStartedAt_) / (flushSeconds_ * 1000.0f);
   } else if (isWarming() && warmMl_ > 0) {
-    done = (carriedMl_ + volume_->cupLiveMl(true) + volume_->anticipationMl()) / (float)warmMl_;   // what ends the warm up (see update())
+    done = warmedMl() / (float)warmMl_;   // what ends the warm up (see update())
     // After a flush the arc goes on from where it was (no jump back, no restart): the rest of the ring is the rest of the water
     const float start = carriedMl_ / (float)warmMl_;
     if (carriedArc_ > 0.0f && start < 1.0f) {
@@ -570,7 +570,7 @@ void ExtractionController::update(uint32_t now, uint16_t targetVolumeMl) {
   }
 
   // The warm up ends on its volume, a little before it as an extraction (the water of the stop fills the rest)
-  if (isWarming() && carriedMl_ + volume_->cupLiveMl(true) + volume_->anticipationMl() >= (float)warmMl_) {
+  if (isWarming() && warmedMl() >= (float)warmMl_) {
     completed_ = true;
     stop(EXTRACTION_FINISHED);
     return;
@@ -611,7 +611,7 @@ void ExtractionController::update(uint32_t now, uint16_t targetVolumeMl) {
 // the volume of the warm up
 void ExtractionController::predictWaterEnd(uint32_t now, const ProfileTarget *volumetric) {
   if (isWarming()) {
-    waterEnd_.step(max((float)warmMl_ - carriedMl_ - volume_->cupLiveMl(true) - volume_->anticipationMl(), 0.0f),
+    waterEnd_.step(max((float)warmMl_ - warmedMl(), 0.0f),
                    volume_->cupRateMlPerSec(), -1.0f, WARM_END_S);
     return;
   }

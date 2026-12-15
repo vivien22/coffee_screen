@@ -356,6 +356,10 @@ class ExtractionController {
     // Volume in the cup from the Volume, >= 0 (also keeps In - Out in netMl_)
     uint16_t cupVolumeMl();
 
+    // The water of the warm up counted so far, the part of a flush it replaced and the water of the stop (anticipation) included:
+    // what ends the warm up when it reaches warmMl_ (update()), what its ring shows and what WaterEnd predicts from
+    float warmedMl() { return carriedMl_ + volume_->cupLiveMl(true) + volume_->anticipationMl(); }
+
     // A warm up that replaced a flush goes on from it (all 0 otherwise): the water of the flush, counted without being shown from
     // flushStartWaterMl_, is part of the warm up, and its progress goes on from the part of the arc the flush had drawn.
     float flushStartWaterMl_ = 0.0f;
