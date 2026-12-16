@@ -1519,6 +1519,12 @@ static void scaleBattery(){
   CHECK(m.screen_.battery_==80 && m.screen_.volumeTag()==PHASE_TAG_BATTERY && m.screen_.volumeField(0)==80);
   feed(600);
   CHECK(m.screen_.battery_==ScreenController::NO_BATTERY && m.screen_.volumeTag()==PHASE_TAG_WEIGHT && m.screen_.volumeField(0)==364);
+  // and it disconnects: no more weights, the battery again for the same time
+  auto idle=[&](int ms){ for(int i=0;i<ms/10;i++){ t+=10; m.update(); } };
+  idle(WEIGHT_DISPLAY_TIMEOUT_MS+200);
+  CHECK(m.screen_.battery_==80 && m.screen_.volumeTag()==PHASE_TAG_BATTERY && m.screen_.volumeField(0)==80);
+  idle(SCALE_BATTERY_SHOW_MS);
+  CHECK(m.screen_.battery_==ScreenController::NO_BATTERY && m.screen_.volumeTag()!=PHASE_TAG_BATTERY);
 }
 
 static void tare(){

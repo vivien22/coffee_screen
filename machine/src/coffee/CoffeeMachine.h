@@ -136,6 +136,8 @@ class CoffeeMachine {
     uint32_t targetShownUntil_ = 0;   // the target stays on the screen, not the weight of the scale, until then
     uint8_t scaleBattery_ = 0;        // the battery of the scale (%), shown while scaleBatteryShown_, until scaleBatteryUntil_
     bool scaleBatteryShown_ = false;
+    bool scaleBatteryKnown_ = false;  // a battery line was received: it is shown again when the scale goes
+    bool scaleWasThere_ = false;      // the scale sent weights on the last pass
     uint32_t scaleBatteryUntil_ = 0;
     bool standby_ = false;            // the heater is off after STANDBY_MINUTES without activity
     uint32_t standbySince_ = 0;      // when it began: the screen goes off STANDBY_SCREEN_OFF_MINUTES later
