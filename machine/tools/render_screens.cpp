@@ -85,6 +85,9 @@ int main(int argc, char **argv) {
     redraw(sc); save("auto-running-weighed"); }
   { ScreenController sc; ready(sc); sc.showVolumeInGrams(true); sc.showWeight(-1523); redraw(sc); save("scale-negative"); }
 
+  // The scale connects: its battery first
+  { ScreenController sc; ready(sc); sc.showScaleBattery(80); redraw(sc); save("scale-battery"); }
+
   // Settings mode: the whole ring is lit
   { ScreenController sc; ready(sc); sc.setSettingsMode(true); sc.selectNextParameter(); redraw(sc); lightRing(sc); save("set-preinfusion"); }
   // The two first notches of the pre-infusion: "Off" (0) and "Auto" (PREINFUSION_AUTO), from the 10 ml of settings()

@@ -134,6 +134,9 @@ class CoffeeMachine {
     bool tareStartPending_ = false;   // the start button was pushed, the extraction waits for the tared weight (updateTareStart)
     uint32_t tareAskedAt_ = 0;
     uint32_t targetShownUntil_ = 0;   // the target stays on the screen, not the weight of the scale, until then
+    uint8_t scaleBattery_ = 0;        // the battery of the scale (%), shown while scaleBatteryShown_, until scaleBatteryUntil_
+    bool scaleBatteryShown_ = false;
+    uint32_t scaleBatteryUntil_ = 0;
     bool standby_ = false;            // the heater is off after STANDBY_MINUTES without activity
     uint32_t standbySince_ = 0;      // when it began: the screen goes off STANDBY_SCREEN_OFF_MINUTES later
     uint32_t lastActivityAt_ = 0;

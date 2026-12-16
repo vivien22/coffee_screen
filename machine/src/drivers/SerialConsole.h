@@ -31,6 +31,9 @@
         every weight the scale gives (~10 a second); the console only reads it (takeWeight()), the machine gives it to
         coffee/Scale.h. The machine NEVER answers it: a host that stops reading can not block the USB write (see ConsoleOut.h).
 
+    a   the battery of the scale, a LINE: "a 80" (percent, 0 to 100). The ESP32 bridge sends it once when the scale is there, before
+        its first weight (takeBattery()); the machine shows it for SCALE_BATTERY_SHOW_MS. Never answered, as w
+
   Only "s <name> <value>" writes anything. Use tools/journal_view.py --port COM<n> for the charts.
 */
 
@@ -110,6 +113,14 @@ class SerialConsole {
       return true;
     }
 
+    // True once for each battery line received ("a 80"): its percent
+    bool takeBattery(uint8_t &percent) {
+      if (!batteryReady_) return false;
+      batteryReady_ = false;
+      percent = battery_;
+      return true;
+    }
+
     // The number of a weight line: an optional minus, digits, an optional dot or comma and digits; spaces around. False for
     // anything else (noise, an empty line). Public for the test.
     static bool parseWeight(const char *text, float &grams);
@@ -133,6 +144,8 @@ class SerialConsole {
 
     float weight_ = 0.0f;       // the last weight line (see takeWeight())
     bool weightReady_ = false;
+    uint8_t battery_ = 0;       // the last battery line (see takeBattery())
+    bool batteryReady_ = false;
 
     // ----- The journal, sent piece by piece (asked by the user 2026-12-09: in one go it kept the loop ~700 ms) -----
     enum JournalPhase : uint8_t { JOURNAL_DONE, JOURNAL_HEADER, JOURNAL_ENTRIES, JOURNAL_CURVES, JOURNAL_END };

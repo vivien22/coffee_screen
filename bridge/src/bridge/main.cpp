@@ -261,10 +261,35 @@ static void scaleTask(void *) {
 
 // Sends each new weight to the R4 at once. The R4 takes the scale as gone after 600 ms without a weight (SCALE_TIMEOUT_MS of
 // coffee_screen), so this task never waits for the web page.
+// When the scale and the R4 are both there, the battery goes first ("a 80", the R4 shows it for a second in place of the weight):
+// the weights wait for it, BATTERY_WAIT_MS at most (the Dot reports it just after the connection).
+static const uint32_t BATTERY_WAIT_MS = 1500;
+
 static void weightTask(void *) {
+  bool batteryDone = false;   // sent (or given up) for this connection
+  bool waiting = false;
+  uint32_t waitingSinceMs = 0;
   for (;;) {
+    if (!dot.isConnected() || !r4.isConnected()) {
+      batteryDone = false;
+      waiting = false;
+    } else if (!batteryDone) {
+      if (!waiting) {
+        waiting = true;
+        waitingSinceMs = millis();
+      }
+      const int percent = dot.batteryPercent();
+      if (percent >= 0) {
+        char line[12];
+        snprintf(line, sizeof(line), "a %d\n", percent);
+        batteryDone = writeToR4(line);
+      }
+      if (millis() - waitingSinceMs >= BATTERY_WAIT_MS) {
+        batteryDone = true;
+      }
+    }
     TimemoreDot::Reading reading;
-    if (dot.takeReading(reading) && r4.isConnected()) {
+    if (dot.takeReading(reading) && batteryDone && r4.isConnected()) {
       char line[24];
       snprintf(line, sizeof(line), "w %.1f\n", reading.grams);   // the format of the phone app (MachineLink.sendWeight)
       if (writeToR4(line)) {

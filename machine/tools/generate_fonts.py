@@ -175,6 +175,7 @@ def main():
     units.append(disc(6.2, 7, 7, -3, -3, 7))          # '5' heater dot: disc of 7 px, centered on the cursor
     units.append(glyph_from_font(slash, "/"))       # '6' slash of "ml/s"
     units.append(glyph_from_font(unit, "g"))        # '7' g: the volume of an extraction weighed by the scale (2026-12-05)
+    units.append(glyph_from_font(unit, "%"))        # '8' percent: the battery of the scale
 
     # Tags: the 17 letters of the words PRE WAIT LIMIT FLUSH CAL STEAM COOLDOWN (and N, M...)
     tag_letters = "PREWAITFLUSHMCODN"
@@ -229,8 +230,8 @@ def main():
                    large.size // SS, "Digits 0-9, large size (41 px high), and the minus")
         write_font(out, "FontUnit", 0x30, units,
                    ["'0' = C", "'1' = l", "'2' = m", "'3' = s", "'4' = degree sign, centered on the cursor",
-                    "'5' = dot of the heater, centered on the cursor", "'6' = slash of \"ml/s\"", "'7' = g"],
-                   unit.size // SS, "Units: C, l, m, s (the \"l\" is 22 px high), the degree sign, the dot of the heater, the slash and g")
+                    "'5' = dot of the heater, centered on the cursor", "'6' = slash of \"ml/s\"", "'7' = g", "'8' = percent"],
+                   unit.size // SS, "Units: C, l, m, s (the \"l\" is 22 px high), the degree sign, the dot of the heater, the slash, g and percent")
         out.write('// Phase tag of the duration ("PRE", "WAIT", "FLUSH"), "STEAM", "COOLDOWN": 13 px capitals, only the 17 letters needed.\n')
         out.write("// The letters use the consecutive codes '0'..'@' instead of their ASCII codes, so the glyph table has 17 entries:\n")
         out.write('// \'0\'=P \'1\'=R \'2\'=E \'3\'=W \'4\'=A \'5\'=I \'6\'=T \'7\'=F \'8\'=L \'9\'=U \':\'=S \';\'=H \'<\'=M \'=\'=C \'>\'=O \'?\'=D \'@\'=N (mode letter in the drop: "4" = A,\n')

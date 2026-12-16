@@ -242,6 +242,7 @@ bridge was a repository of its own (github.com/vivien22/esp32_bridge, archived) 
 `pio run -e esp32s3_bridge` builds a second program: the board is the USB host of the Arduino Nano R4 of the coffee machine.
 
 - **Scale:** it connects to the Timemore Dot and sends each weight to the R4 (`w 36.4`), so an extraction can stop on the weight.
+  When the scale connects, the bridge first sends its battery to the R4 (`a 80`, percent; the R4 shows it for 1 s), then the weights.
   When the R4 prints the line `TARE` (its start button, or a short push of its encoder), the scale is tared.
 - **Journal page:** http://coffee-screen.local is the journal page of the machine (the curves, every extraction, the settings, the
   weight and the Tare button), from a PC or a phone on the same Wi-Fi, no cable. The page is `web/journal_viewer.html` at the root of

@@ -185,11 +185,19 @@ class ScreenController {
     static const int16_t NO_WEIGHT = -32767 - 1;
     void showWeight(int16_t tenths);
 
+    // The battery of the scale in percent, that the volume field shows in place of the volume or the weight ("80 %"), NO_BATTERY = none
+    static const int8_t NO_BATTERY = -1;
+    void showScaleBattery(int8_t percent);
+
   private:
+    bool batteryShown() const { return battery_ != NO_BATTERY && volumeTagShown_ == PHASE_TAG_NONE; }
+    // The number of the volume field: the volume given, the weight or the battery of the scale
+    int16_t volumeField(int16_t volume) const { return batteryShown() ? battery_ : weightShown() ? weightTenths_ : volume; }
     bool weightShown() const { return weightTenths_ != NO_WEIGHT && volumeTagShown_ == PHASE_TAG_NONE; }
     // The tag of the volume field as it is drawn: the one of the phase, or PHASE_TAG_GRAMS for the volume in grams
     PhaseTag volumeTag() const {
-      return weightShown() ? PHASE_TAG_WEIGHT
+      return batteryShown() ? PHASE_TAG_BATTERY
+             : weightShown() ? PHASE_TAG_WEIGHT
              : (volumeTagShown_ == PHASE_TAG_NONE && volumeInGrams_) ? PHASE_TAG_GRAMS : volumeTagShown_;
     }
 
@@ -225,6 +233,7 @@ class ScreenController {
     PhaseTag volumeTagShown_ = PHASE_TAG_NONE;     // tag drawn in the volume field
     bool volumeInGrams_ = false;                    // see showVolumeInGrams()
     int16_t weightTenths_ = NO_WEIGHT;              // see showWeight()
+    int8_t battery_ = NO_BATTERY;                   // see showScaleBattery()
     PhaseTag durationTagShown_ = PHASE_TAG_NONE;   // tag drawn in the duration field
 
     Blinker tagBlink_{FLUSH_BLINK_MS, false};   // the "FLUSH" / "WARM" tag blinks during the flush and the warm up

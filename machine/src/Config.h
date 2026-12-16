@@ -427,6 +427,7 @@
 // The screen shows the weight of the scale instead of the volume while weights arrive (a scale display). A gap this long ends it;
 // a turn of the target shows the target this long.
 #define WEIGHT_DISPLAY_TIMEOUT_MS    2000UL
+#define SCALE_BATTERY_SHOW_MS        1000UL    // the battery of the scale, shown in place of the weight when it connects
 #define WEIGHT_TARGET_SHOW_MS        2000UL
 // The loss of the flow sensors is calibrated by the weight after every extraction stopped on the scale (no CAL to enter): it moves
 // this part of the way toward the measured one (In - Out - weight), only when they differ by SCALE_CALIBRATION_MIN_ML at least

@@ -138,7 +138,8 @@ static void drawTag(PhaseTag tag, int16_t x, int16_t baseline) {
 void drawVolume(uint16_t value, TextSize size, PhaseTag tag, bool redrawTag, uint8_t progress) {
   const bool weight = (tag == PHASE_TAG_WEIGHT);
   const bool grams = (tag == PHASE_TAG_GRAMS) || weight;
-  const bool hasTag = (tag != PHASE_TAG_NONE) && !grams;
+  const bool percent = (tag == PHASE_TAG_BATTERY);
+  const bool hasTag = (tag != PHASE_TAG_NONE) && !grams && !percent;
 
   // The tag already drawn is kept when only the number changes: the zone of the number stops where the
   // tag starts.
@@ -180,7 +181,9 @@ void drawVolume(uint16_t value, TextSize size, PhaseTag tag, bool redrawTag, uin
                                         VOLUME_ZONE_X, VOLUME_ZONE_Y, zoneWidth, VOLUME_ZONE_HEIGHT,
                                         VOLUME_X, VOLUME_BASELINE, moved, decimal, progress);   // (the large digits are kept)
 
-  if (moved && grams) {
+  if (moved && percent) {
+    putText(FONT_UNIT, xNumberEnd + VOLUME_UNIT_DX, VOLUME_UNIT_BASELINE, COLOR_TEXT, F("8"));   // FontUnit code: %
+  } else if (moved && grams) {
     putText(FONT_UNIT, xNumberEnd + VOLUME_UNIT_DX, VOLUME_GRAM_BASELINE, COLOR_TEXT, F("7"));   // FontUnit code: g
   } else if (moved) {
     // The "ml" (small or large digits) can reach under the tag, in a part of the field that the zone

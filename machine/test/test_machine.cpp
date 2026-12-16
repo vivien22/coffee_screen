@@ -1508,6 +1508,19 @@ static void holdArc(){
 // The tare (asked by the user 2026-12-08): the machine asks for it with the console line TARE (the ESP32 bridge or the phone app tares
 // the scale). A short push of the encoder at rest; and the start button, whose extraction waits for the tared weight (TARE_WAIT_MAX_MS
 // at most), starts at once on a scale already at 0, and is cancelled by a second push.
+// The scale connects: its battery ("a 80") in place of the weight for SCALE_BATTERY_SHOW_MS, then the weight
+static void scaleBattery(){
+  memset(EEPROM.mem,0xFF,sizeof(EEPROM.mem));
+  pins[PIN_START_BUTTON]=1; pins[PIN_SELECT_BUTTON]=1; encSet(1,1);
+  CoffeeMachine m; t=1000; m.begin();
+  auto feed=[&](int ms){ for(int i=0;i<ms/10;i++){ t+=10; if(t%100==0) Serial.in+="w 36.4\n"; m.update(); } };
+  feed(200);
+  Serial.in+="a 80\n"; feed(500);
+  CHECK(m.screen_.battery_==80 && m.screen_.volumeTag()==PHASE_TAG_BATTERY && m.screen_.volumeField(0)==80);
+  feed(600);
+  CHECK(m.screen_.battery_==ScreenController::NO_BATTERY && m.screen_.volumeTag()==PHASE_TAG_WEIGHT && m.screen_.volumeField(0)==364);
+}
+
 static void tare(){
   memset(EEPROM.mem,0xFF,sizeof(EEPROM.mem)); SettingsStore st; st.load(); SAVE(st,preinfusion,0); SAVE(st,preinfusionWait,0); SAVE(st,volume,20);
   pins[PIN_START_BUTTON]=1; pins[PIN_SELECT_BUTTON]=1; encSet(1,1);
@@ -1681,4 +1694,4 @@ static void journalNotified(){
   printf("journal notified: ok\n");
 }
 
-int main(){ selectButton(); SPI.hook=answer; probeAt(93.0); scenario(); water(); autoSave(); noWater(); temperatureError(); startup(); manualMode(); calibration(); turnOverResult(); startButton(); journal(); coldBoiler(); remoteSettings(); bootLog(); steaming(); steamTimeout(); steamSwitch(); flashOutsideExtraction(); stopDelay(); weighed(); weighedArc(); standby(); boilerOff(); overpressure(); profiles(); ownValuesAndCycle(); manualAndTime(); pressureCalibration(); settingsNavigation(); holdArc(); tare(); regulationGrid(); pumpPassesCounted(); journalAndScreenApart(); slowPassJournaled(); screenOffNever(); journalNotified(); printf(fails?"%d FAIL\n":"ALL OK\n",fails); return fails!=0; }
+int main(){ selectButton(); SPI.hook=answer; probeAt(93.0); scenario(); water(); autoSave(); noWater(); temperatureError(); startup(); manualMode(); calibration(); turnOverResult(); startButton(); journal(); coldBoiler(); remoteSettings(); bootLog(); steaming(); steamTimeout(); steamSwitch(); flashOutsideExtraction(); stopDelay(); weighed(); weighedArc(); standby(); boilerOff(); overpressure(); profiles(); ownValuesAndCycle(); manualAndTime(); pressureCalibration(); settingsNavigation(); holdArc(); tare(); scaleBattery(); regulationGrid(); pumpPassesCounted(); journalAndScreenApart(); slowPassJournaled(); screenOffNever(); journalNotified(); printf(fails?"%d FAIL\n":"ALL OK\n",fails); return fails!=0; }

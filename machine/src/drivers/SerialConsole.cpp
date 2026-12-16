@@ -466,6 +466,15 @@ void SerialConsole::update(const Journal &journal, bool idle, bool journalTurn) 
           }
           continue;
         }
+        if (kind == 'a') {
+          // The battery of the scale: a whole percent, anything else on the line is noise
+          float percent;
+          if (parseWeight(line_, percent) && percent >= 0.0f && percent <= 100.0f && percent == (float)(uint8_t)percent) {
+            battery_ = (uint8_t)percent;
+            batteryReady_ = true;
+          }
+          continue;
+        }
         lineReady_ = true;
         lineKind_ = kind;
         return;   // the machine answers it before the next command is read
@@ -484,6 +493,9 @@ void SerialConsole::update(const Journal &journal, bool idle, bool journalTurn) 
       length_ = 0;
     } else if (command == 'w' || command == 'W') {
       collecting_ = 'w';   // no trace of this command: it comes 10 times a second
+      length_ = 0;
+    } else if (command == 'a' || command == 'A') {
+      collecting_ = 'a';
       length_ = 0;
     } else if (command == 'j' || command == 'J') {
       platformTraceCommand(TRACE_COMMAND_JOURNAL);

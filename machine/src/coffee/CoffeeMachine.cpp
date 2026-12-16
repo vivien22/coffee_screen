@@ -105,6 +105,10 @@ void CoffeeMachine::update() {
     if (console_.takeWeight(grams)) {
       extraction_.scaleSample(grams, millis());   // a weight of the Bluetooth scale, sent by the phone app (coffee/Scale.h)
     }
+    if (console_.takeBattery(scaleBattery_)) {
+      scaleBatteryShown_ = true;   // the scale has just connected: see showExtraction()
+      scaleBatteryUntil_ = millis() + SCALE_BATTERY_SHOW_MS;
+    }
   }
 
   // ----- 1. User actions -----
@@ -525,6 +529,12 @@ void CoffeeMachine::showExtraction(uint32_t now) {
   // While weights arrive the screen is the display of the scale: its weight, to the tenth, as it is (tare it to read the coffee
   // alone), in place of the volume. Except while the target is being set: in the settings mode, and a moment after a turn.
   const bool targetSet = (settingsMode_ && screen_.activeParameter() == PARAMETER_VOLUME) || (int32_t)(targetShownUntil_ - now) > 0;
+  // When the scale connects, its battery first, for SCALE_BATTERY_SHOW_MS. Not over an extraction nor the settings.
+  if (scaleBatteryShown_ && (int32_t)(scaleBatteryUntil_ - now) <= 0) {
+    scaleBatteryShown_ = false;
+  }
+  const bool battery = scaleBatteryShown_ && !extracting && !settingsMode_ && !targetSet;
+  screen_.showScaleBattery(battery ? (int8_t)scaleBattery_ : ScreenController::NO_BATTERY);
   if (extraction_.scaleShown(now) && !targetSet) {
     const float weight = constrain(extraction_.scaleGrams(), -3000.0f, 3000.0f);
     screen_.showWeight((int16_t)(weight * 10.0f + (weight < 0 ? -0.5f : 0.5f)));

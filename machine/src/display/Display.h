@@ -53,6 +53,7 @@ enum PhaseTag : uint8_t {
   , PHASE_TAG_WARM               // "WARM": the warm up volume is set (volume field), or the warm up runs (duration field)
   , PHASE_TAG_GRAMS              // no tag, but the unit is "g" instead of "ml": the extraction is weighed by the scale (volume field)
   , PHASE_TAG_WEIGHT             // the same for a measured weight: the value is in TENTHS of g (an int16_t, can be negative), "36.4 g" 
+  , PHASE_TAG_BATTERY            // no tag, the unit is "%": the battery of the scale (volume field)
 };
 
 // Initialize the screen and fill it with the background color.
@@ -92,9 +93,9 @@ void drawDrop(bool visible, uint8_t number);
 // the cuts do not matter), eraseArc() clears the whole ring (it is quick: a few rows of pixels).
 void drawArcSegments(uint8_t first, uint8_t last);
 void eraseArc();
-// The whole ring at once at a brightness (255 = as drawArcSegments()), quick: from a copy of its pixels computed by prepareArc() (or by
 // The whole ring, faint (ARC_TRACK_PERCENT): under the arc while it grows, the segments are drawn over it
 void drawArcTrack();
+// The whole ring at once at a brightness (255 = as drawArcSegments()), quick: from a copy of its pixels computed by prepareArc() (or by
 // the first call). For the breathing of the ring in the settings mode.
 void prepareArc();
 void drawArcRing(uint8_t brightness);

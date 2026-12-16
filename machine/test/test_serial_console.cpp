@@ -133,6 +133,17 @@ int main() {
     console.update(j);
     CHECK(!console.takeWeight(g));
 
+    // the battery of the scale: a whole percent, never answered
+    uint8_t percent = 0;
+    Serial.out.clear();
+    Serial.in = "a 80\nw 1.0\n";
+    console.update(j);
+    CHECK(console.takeBattery(percent) && percent == 80 && !console.takeBattery(percent));
+    CHECK(console.takeWeight(g) && Serial.out.empty());
+    Serial.in = "a 101\na 8.5\na -1\na\n";
+    console.update(j);
+    CHECK(!console.takeBattery(percent) && Serial.out.empty());
+
     CHECK(SerialConsole::parseWeight("-0.7", g) && std::fabs(g + 0.7f) < 0.001f);
     CHECK(SerialConsole::parseWeight(" 120 ", g) && g == 120.0f);
     CHECK(SerialConsole::parseWeight("0.05", g) && std::fabs(g - 0.05f) < 0.001f);

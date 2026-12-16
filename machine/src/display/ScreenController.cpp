@@ -405,6 +405,14 @@ void ScreenController::showWeight(int16_t tenths) {
   dirty_ |= DIRTY_VOLUME_NUMBER;   // the unit and the zone follow the look of the field (drawVolume())
 }
 
+void ScreenController::showScaleBattery(int8_t percent) {
+  if (percent == battery_) {
+    return;
+  }
+  battery_ = percent;
+  dirty_ |= DIRTY_VOLUME;   // another look of the field, with its own unit
+}
+
 void ScreenController::showNoWater(bool error) {
   if (error) {
     dropBlink_.start();
@@ -1099,7 +1107,7 @@ void ScreenController::setCompact(bool compact) {
 
 // The volume field as it shows the extraction (see render()), with the progress of a roll
 void ScreenController::drawVolumeValue(int16_t value, bool redrawTag, uint8_t progress) {
-  drawVolume(weightShown() ? weightTenths_ : value, editor_.active() == PARAMETER_VOLUME && !timeBeingSet(editor_.active()) ? TEXT_SIZE_LARGE : TEXT_SIZE_SMALL, volumeTag(), redrawTag, progress);
+  drawVolume(volumeField(value), editor_.active() == PARAMETER_VOLUME && !timeBeingSet(editor_.active()) ? TEXT_SIZE_LARGE : TEXT_SIZE_SMALL, volumeTag(), redrawTag, progress);
 }
 
 void ScreenController::drawDurationValue(int16_t value, bool redrawTag, uint8_t progress) {
@@ -1154,7 +1162,7 @@ ScreenController::RowLook ScreenController::lookOf(Row row, ActiveParameter acti
     } else if (active == PARAMETER_CALIBRATION) {
       look.kind = LOOK_CALIBRATION; look.size = TEXT_SIZE_LARGE; look.tag = PHASE_TAG_CALIBRATION; look.value = editor_.calibrationValue();
     } else {
-      look.size = active == PARAMETER_VOLUME && !timeBeingSet(active) ? TEXT_SIZE_LARGE : TEXT_SIZE_SMALL; look.tag = volumeTag(); look.value = weightShown() ? weightTenths_ : volumeShown_;
+      look.size = active == PARAMETER_VOLUME && !timeBeingSet(active) ? TEXT_SIZE_LARGE : TEXT_SIZE_SMALL; look.tag = volumeTag(); look.value = volumeField(volumeShown_);
     }
   } else {
     if (active == PARAMETER_PREINFUSION_WAIT) {

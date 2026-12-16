@@ -747,6 +747,10 @@ heater and the arc use In - Out as before.
 - **The scale lost during the extraction** (no weight for `SCALE_TIMEOUT_MS`, or the weight falls `SCALE_DROP_G` below the start:
   the cup taken, the scale tared): the extraction goes on at once with the flow sensors (In - Out - loss), never the other way.
   A cup taken while the drops are measured ends that measure (nothing learned), the result stays the last good weight.
+- **The battery of the scale first:** when the scale connects, the volume field shows its battery ("80 %") for
+  `SCALE_BATTERY_SHOW_MS` = 1 s, then the weight (not over an extraction nor the settings). The bridge sends the console line
+  `a <percent>` (0 to 100, never answered) before the first weight, which waits for it 1.5 s at most. Over the USB of a phone there is
+  no battery line: the weight shows at once.
 - **The screen is the display of the scale:** while weights arrive (a gap of `WEIGHT_DISPLAY_TIMEOUT_MS` = 2 s ends it) the
   volume field shows the weight of the scale as it is, to the tenth, negative too ("36.4 g", "-152.3 g"; small digits from
   100 g, no decimal from 1000 g): at rest, during the extraction and after it. Tare the scale (button of the app) to read the
