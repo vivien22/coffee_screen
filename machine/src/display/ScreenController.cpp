@@ -293,6 +293,9 @@ void ScreenController::stepArc(uint8_t most) {
     ringLevel_ = 255;
   }
   if (wanted > arcShown_) {
+    if (arcShown_ == 0 && wanted < ARC_SEGMENTS && !settingsMode_) {
+      drawArcTrack();   // the arc grows over the faint full circle
+    }
     const uint8_t last = (wanted - arcShown_ > most) ? arcShown_ + most : wanted;
     drawArcSegments(arcShown_, last);
     arcShown_ = last;

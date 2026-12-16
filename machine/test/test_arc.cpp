@@ -93,6 +93,20 @@ int main() {
   eraseArc();
   CHECK(snapshot() == clear);
 
+  // 3b. The faint circle under the arc: the pixels of the whole ring, none of them of the color of the arc; the arc is drawn over it as
+  // over the clear screen, and it is erased with it
+  drawArcTrack();
+  const Picture track = snapshot();
+  int trackPixels = 0, different = 0;
+  for (int i = 0; i < 240 * 240; i++) {
+    if (track[i] != clear[i]) { trackPixels++; if (ring[i] == clear[i] || track[i] == ring[i]) different++; }
+  }
+  CHECK(trackPixels > 4000 && different == 0);
+  drawArcSegments(0, ARC_SEGMENTS);
+  CHECK(snapshot() == ring);
+  eraseArc();
+  CHECK(snapshot() == clear);
+
   // 4. The text of the screen is not touched by the erase of the ring (the screen is drawn, then the ring comes and goes)
   drawIcons();
   drawTemperature(92.4, TEXT_SIZE_SMALL);

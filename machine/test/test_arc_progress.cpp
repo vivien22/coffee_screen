@@ -7,6 +7,7 @@
 #include "src/Config.h"
 #include "src/display/ScreenController.h"
 #include "src/display/Layout.h"
+#include "src/display/DisplayText.h"
 #include "TestSupport.h"
 
 uint16_t frameBuffer[240 * 240];
@@ -25,13 +26,13 @@ static Settings settings(uint8_t preinfusion, uint8_t wait) {
   return s;
 }
 
-// The pixels of the ring that are not the background
+// The pixels of the ring that are of the arc (its full color, BLEND_COLOR(12)): not the background nor the faint circle under it
 static int ringPixels() {
   int n = 0;
   for (int y = 0; y < 240; y++) {
     for (int x = 0; x < 240; x++) {
       const double r = hypot(x + 0.5 - 120.0, y + 0.5 - 120.0);
-      if (r > ARC_OUTER_RADIUS - ARC_WIDTH - 0.5 && frameBuffer[y * 240 + x] != COLOR_BG) n++;
+      if (r > ARC_OUTER_RADIUS - ARC_WIDTH - 0.5 && frameBuffer[y * 240 + x] == BLEND_COLOR(12)) n++;
     }
   }
   return n;

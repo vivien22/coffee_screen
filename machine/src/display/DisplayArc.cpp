@@ -120,6 +120,32 @@ void prepareArc() {
   }
 }
 
+static void pushArcCache(const uint16_t *shades);
+
+void drawArcTrack() {
+  if (ARC_TRACK_PERCENT == 0) {
+    return;
+  }
+  prepareArc();
+  if (arcCacheFull) {
+    return;
+  }
+  // Each channel is mixed here: the 16 levels of BLEND_COLOR are too coarse for a faint color with smooth edges
+  uint16_t shades[16];
+  for (uint8_t level = 0; level < 16; level++) {
+    uint16_t color = 0;
+    const uint8_t shifts[3] = {11, 5, 0};
+    const uint8_t masks[3] = {0x1F, 0x3F, 0x1F};
+    for (uint8_t c = 0; c < 3; c++) {
+      const int back = (COLOR_BG >> shifts[c]) & masks[c], icon = (COLOR_ICON >> shifts[c]) & masks[c];
+      const float part = level / 15.0f * ARC_TRACK_PERCENT / 100.0f;
+      color |= (uint16_t)((int)(back + (icon - back) * part + 0.5f) << shifts[c]);
+    }
+    shades[level] = color;
+  }
+  pushArcCache(shades);
+}
+
 void drawArcRing(uint8_t brightness) {
   prepareArc();
   if (arcCacheFull) {
@@ -131,6 +157,11 @@ void drawArcRing(uint8_t brightness) {
     shades[level] = brightness == 255 ? BLEND_COLOR(level) : dimColor(BLEND_COLOR(level));
   }
   setTextBrightness(255);
+  pushArcCache(shades);
+}
+
+// The runs of the cache, their pixels colored by their opacity
+static void pushArcCache(const uint16_t *shades) {
   uint16_t colors[ARC_RUN_MAX];
   uint16_t pixel = 0;
   tft.startWrite();

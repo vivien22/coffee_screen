@@ -185,7 +185,9 @@ pre-infusion**: the seconds of the wait count as water at `ARC_WAIT_ML_PER_S` = 
 the wait (`ARC_SEGMENTS` = 240 steps of 1.5 degree,
 `ARC_OUTER_RADIUS` and `ARC_WIDTH` in `Layout.h`; the machine gives the water with `ScreenController::showWaterSent()`). It is 8 px thick, a little darker than the icons (`ARC_BRIGHTNESS_PERCENT` = 80 %), and the content of the screen stays 12 px inside it (all of it but the welcome picture was reduced to 88 % to leave it room). The arc is erased as soon as the extraction, the flush or the warm up ends, whether it reached its end or was interrupted: the result is shown without it. There is none in MANUAL mode (no target), nor in the steaming mode or its cooldown. The flush and the cup warming use the same arc, over their time and their water. The pixels of the edge are
 blended with the background, and `update()` draws at most `ARC_SEGMENTS_PER_UPDATE` = 12 segments at a time, so a big jump never
-holds the main loop. The zones of the numbers are never erased over the ring (`eraseZone()` in `DisplayArc.cpp`).
+holds the main loop. The zones of the numbers are never erased over the ring (`eraseZone()` in `DisplayArc.cpp`). While the arc grows,
+the **whole circle is shown faint under it** (`ARC_TRACK_PERCENT` = 18 % of the color of the icons, `drawArcTrack()`), drawn with its
+first segment and erased with it.
 
 ---
 

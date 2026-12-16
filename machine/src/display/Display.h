@@ -93,6 +93,8 @@ void drawDrop(bool visible, uint8_t number);
 void drawArcSegments(uint8_t first, uint8_t last);
 void eraseArc();
 // The whole ring at once at a brightness (255 = as drawArcSegments()), quick: from a copy of its pixels computed by prepareArc() (or by
+// The whole ring, faint (ARC_TRACK_PERCENT): under the arc while it grows, the segments are drawn over it
+void drawArcTrack();
 // the first call). For the breathing of the ring in the settings mode.
 void prepareArc();
 void drawArcRing(uint8_t brightness);
