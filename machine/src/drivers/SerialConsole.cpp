@@ -528,9 +528,9 @@ void SerialConsole::update(const Journal &journal, bool idle, bool journalTurn) 
       consolePrintln(FIRMWARE_VERSION_TAG + VERSION_TAG_HEAD);
       // On a line of its own: the bridge compares the VERSION line with the version it built. millis() starts again after 49 days.
       const unsigned long seconds = millis() / 1000UL;
-      char uptime[40];
-      snprintf(uptime, sizeof(uptime), "UPTIME %lu d %lu h %lu min %lu s", seconds / 86400UL, seconds / 3600UL % 24UL,
-               seconds / 60UL % 60UL, seconds % 60UL);
+      char uptime[56];
+      snprintf(uptime, sizeof(uptime), "UPTIME %lu d %lu h %lu min %lu s (%lu s)", seconds / 86400UL, seconds / 3600UL % 24UL,
+               seconds / 60UL % 60UL, seconds % 60UL, seconds);
       consolePrintln((const char *)uptime);
     } else if (command == 'd' || command == 'D') {
       dimmerAsked_ = true;

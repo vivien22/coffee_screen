@@ -312,7 +312,7 @@ int main() {
     stubNow = 90061000UL;   // 1 d 1 h 1 min 1 s
     Serial.out.clear(); Serial.in = "V\n";
     console.update(j);
-    CHECK(Serial.out == std::string("VERSION ") + FIRMWARE_VERSION + "\nUPTIME 1 d 1 h 1 min 1 s\n");
+    CHECK(Serial.out == std::string("VERSION ") + FIRMWARE_VERSION + "\nUPTIME 1 d 1 h 1 min 1 s (90061 s)\n");
     stubNow = before;
   }
 
