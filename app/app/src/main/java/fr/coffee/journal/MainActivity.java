@@ -454,6 +454,15 @@ public class MainActivity extends Activity {
 
     private void linkChanged(boolean connected, String message) {
         call("linkChanged(" + connected + ", " + JSONObject.quote(message) + ")");
+        bridgeFooter(connected && polled != null);
+    }
+
+    // The link to the page of the bridge itself (state, R4 update) at the bottom, as on the PC: only while the bridge is the link
+    private void bridgeFooter(boolean shown) {
+        call("(function(){var f=document.getElementById('bridgeFoot');"
+                + "if(!f){f=document.createElement('p');f.id='bridgeFoot';f.style.textAlign='center';"
+                + "f.innerHTML='<a href=\"#\" onclick=\"AndroidSerial.bridgePage();return false\">Coffee bridge: state and R4 update</a>';"
+                + "document.body.appendChild(f);}f.style.display=" + (shown ? "''" : "'none'") + ";})()");
     }
 
     private void call(String javascript) {
@@ -472,6 +481,16 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public void connect() {
             runOnUiThread(MainActivity.this::connect);
+        }
+
+        @JavascriptInterface
+        public void bridgePage() {
+            runOnUiThread(() -> {
+                BridgeLink target = polled;
+                if (target != null) {
+                    startActivity(new Intent(Intent.ACTION_VIEW, android.net.Uri.parse("http://" + target.address() + "/status")));
+                }
+            });
         }
 
         @JavascriptInterface
