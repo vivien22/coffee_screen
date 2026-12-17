@@ -307,10 +307,13 @@ int main() {
   {
     Serial.out.clear(); Serial.in = "v";
     console.update(j);
-    CHECK(Serial.out == std::string("VERSION ") + FIRMWARE_VERSION + "\n");
+    CHECK(Serial.out.find(std::string("VERSION ") + FIRMWARE_VERSION + "\nUPTIME ") == 0);
+    const unsigned long before = stubNow;
+    stubNow = 90061000UL;   // 1 d 1 h 1 min 1 s
     Serial.out.clear(); Serial.in = "V\n";
     console.update(j);
-    CHECK(Serial.out == std::string("VERSION ") + FIRMWARE_VERSION + "\n");
+    CHECK(Serial.out == std::string("VERSION ") + FIRMWARE_VERSION + "\nUPTIME 1 d 1 h 1 min 1 s\n");
+    stubNow = before;
   }
 
   // ---- the command p: one line of the performance trace, then the maxima start again

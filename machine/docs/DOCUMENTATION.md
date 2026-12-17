@@ -356,7 +356,8 @@ pio device monitor                     # (or any serial monitor, 115200 baud), t
 The letter `v` prints the **version** of the firmware, `VERSION <short git hash>[+dirty] <date and time of that commit>` (for example
 `VERSION 0ffdb6d+dirty 2026-12-09 18:42`): `tools/version.py` writes it at the build of `nano_r4` into `src/version_generated.h` (not
 committed), `src/Version.h` gives `unknown` without it. The firmware image also holds it as the text `COFFEE_VERSION=<version>`, so
-that the ESP32 bridge knows the version of an image before it writes it.
+that the ESP32 bridge knows the version of an image before it writes it. A second line gives the time since the R4 started,
+`UPTIME 0 d 3 h 12 min 5 s` (from `millis()`: it starts again from zero after 49 days).
 
 The letter `p` prints one line of the **performance trace** (`src/drivers/Perf.{h,cpp}`) and starts it again: the longest pass of the
 loop (`CoffeeMachine::update()`, the console included since 2026-12-09; the pass that prints this line counts in the next `p`), the longest drawing (`ScreenController::update()`) and the number and the longest
