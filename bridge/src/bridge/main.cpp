@@ -21,6 +21,7 @@
 #include <ArduinoOTA.h>
 #include <ESPmDNS.h>
 #include <LittleFS.h>
+#include <Preferences.h>
 #include <TimemoreDot.h>
 #include <UsbCdcHost.h>
 #include <WebServer.h>
@@ -1292,6 +1293,30 @@ static const uint32_t ROAM_CHECK_MS = 5UL * 60 * 1000;
 static const int ROAM_BELOW_DBM = -75;
 static const int ROAM_MARGIN_DB = 10;
 
+// The preferred access point, kept from one start to the next (NVS): the one last connected to. The join does not leave it for the one
+// heard best unless the rule of the roaming says so: it is heard below ROAM_BELOW_DBM and another is at least ROAM_MARGIN_DB better.
+static uint8_t preferredBssid[6] = {0};   // all zero: none yet
+
+static void loadPreferredAp() {
+  Preferences store;
+  if (store.begin("wifi", true)) {
+    store.getBytes("bssid", preferredBssid, sizeof(preferredBssid));
+    store.end();
+  }
+}
+
+static void savePreferredAp(const uint8_t *bssid) {
+  if (bssid == nullptr || memcmp(bssid, preferredBssid, sizeof(preferredBssid)) == 0) {
+    return;   // written only when it changes
+  }
+  memcpy(preferredBssid, bssid, sizeof(preferredBssid));
+  Preferences store;
+  if (store.begin("wifi", false)) {
+    store.putBytes("bssid", preferredBssid, sizeof(preferredBssid));
+    store.end();
+  }
+}
+
 // Not a good time to move: the R4 or the bridge is being updated, or an image is being uploaded
 static bool wifiBusy() {
   const uint32_t upload = lastUploadMs;
@@ -1304,11 +1329,14 @@ static void keepWifi() {
   static uint32_t lostSinceMs = 0;     // 0: connected
   static uint32_t lastTryMs = 0;       // 0: nothing tried yet (start-up)
   static uint32_t lastRoamCheckMs = 0; // 0: not connected yet (the first check is 5 min after the connection)
+  static bool preferredTried = false;  // the preferred one was asked and has not connected yet: the next try takes the best
   const uint32_t now = millis();
   if (scan == NONE) {
     if (WiFi.status() == WL_CONNECTED) {
       lostSinceMs = 0;
+      preferredTried = false;
       if (lastRoamCheckMs == 0) {
+        savePreferredAp(WiFi.BSSID());   // the one connected to, at each new connection
         lastRoamCheckMs = now | 1;
       }
       if (now - lastRoamCheckMs < ROAM_CHECK_MS) {
@@ -1362,6 +1390,10 @@ static void keepWifi() {
   int bestRssi = -1000;
   int32_t bestChannel = 0;
   uint8_t bestBssid[6] = {0};
+  bool heard[KNOWN_NETWORKS] = {};
+  int preferred = -1;   // the preferred access point, if this scan heard it
+  int preferredRssi = -1000;
+  int32_t preferredChannel = 0;
   for (int i = 0; i < count; i++) {
 #if ARDUINO_USB_CDC_ON_BOOT
     Serial.printf("  %-32s channel %2d  %4d dBm\n", WiFi.SSID(i).c_str(), (int)WiFi.channel(i), (int)WiFi.RSSI(i));
@@ -1370,7 +1402,19 @@ static void keepWifi() {
       currentRssi = WiFi.RSSI(i);   // measured with the others
     }
     for (size_t k = 0; k < KNOWN_NETWORKS; k++) {
-      if (WiFi.SSID(i) == knownNetworks[k].ssid && WiFi.RSSI(i) > bestRssi) {
+      if (WiFi.SSID(i) != knownNetworks[k].ssid) {
+        continue;
+      }
+      // every access point of a known network goes into the log, before the choice made among them
+      heard[k] = true;
+      logEvent("Wi-Fi: heard %s %d dBm, channel %d%s", knownNetworks[k].ssid, (int)WiFi.RSSI(i), (int)WiFi.channel(i),
+               connected && memcmp(WiFi.BSSID(i), currentBssid, 6) == 0 ? " (in use)" : "");
+      if (memcmp(WiFi.BSSID(i), preferredBssid, 6) == 0) {
+        preferred = (int)k;
+        preferredRssi = WiFi.RSSI(i);
+        preferredChannel = WiFi.channel(i);
+      }
+      if (WiFi.RSSI(i) > bestRssi) {
         best = (int)k;
         bestRssi = WiFi.RSSI(i);
         bestChannel = WiFi.channel(i);
@@ -1379,6 +1423,11 @@ static void keepWifi() {
     }
   }
   WiFi.scanDelete();
+  for (size_t k = 0; k < KNOWN_NETWORKS; k++) {
+    if (!heard[k]) {
+      logEvent("Wi-Fi: %s not heard", knownNetworks[k].ssid);
+    }
+  }
 
   if (roaming) {
     if (!connected) {
@@ -1398,6 +1447,13 @@ static void keepWifi() {
     WiFi.begin(knownNetworks[0].ssid, knownNetworks[0].password);
     return;
   }
+  if (preferred >= 0 && !preferredTried && (preferredRssi >= ROAM_BELOW_DBM || bestRssi < preferredRssi + ROAM_MARGIN_DB)) {
+    preferredTried = true;
+    logEvent("Wi-Fi: joining %s, preferred (%d dBm)", knownNetworks[preferred].ssid, preferredRssi);
+    WiFi.begin(knownNetworks[preferred].ssid, knownNetworks[preferred].password, preferredChannel, preferredBssid);
+    return;
+  }
+  preferredTried = false;
   logEvent("Wi-Fi: joining %s, heard best (%d dBm)", knownNetworks[best].ssid, bestRssi);
   WiFi.begin(knownNetworks[best].ssid, knownNetworks[best].password, bestChannel, bestBssid);
 }
@@ -1459,6 +1515,7 @@ void setup() {
   });
   dot.setLog(&scaleLog);
   WiFi.setHostname(HOST_NAME);
+  loadPreferredAp();
   WiFi.mode(WIFI_STA);
   // joined by keepWifi() from the loop: the known network heard best; the core then reconnects by itself after a short loss
 
