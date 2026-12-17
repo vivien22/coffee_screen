@@ -25,8 +25,9 @@
   data: In and Out of each sample, then the pressure of each sample (flag pressure), then the weight of each sample (flag weighed), then
   the level of the pump of each sample (flag pump, every curve since 2026-12-08), then the setpoint of the pressure of each sample
   (flag setpoint, tenths of bar, 0 outside a phase that regulates the pressure, every curve since 2026-12-12), then the temperature of each
-  sample (curveTemperatureByte()) and then the power asked of the heater in % (flag heat for both, every curve since 2026-12-14). A short extraction takes little room: 30 s is 186 bytes
-  (39 such curves fit), 30 s weighed with the pressure 306 (23).
+  sample (curveTemperatureByte()) and then the power asked of the heater in % (flag heat for both, every curve since 2026-12-14). So a sample is 6 bytes, plus 1 with the pressure and 1 with
+  the weight. A short extraction takes less room: 30 s is 366 bytes (19 such curves fit in the 7025 bytes of the area), 30 s weighed with
+  the pressure 486 (14), the longest one (90 s, everything) 1446 (4).
   The chain is read backwards from the head (CURVE_HEAD_ADDRESS, written once the record is complete): a record overwritten, cut by a
   power failure or of an older layout is not shown (its checksum, its place or its number does not match), and a damaged header ends the
   chain: a curve is either whole or absent, never misread. A damaged newest record loses the history of the curves (not the entries).

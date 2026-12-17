@@ -468,7 +468,7 @@ The answer of the machine is `JOURNAL`, one line per extraction, the last one fi
 
 (`cal` only appears when a weight was entered.)
 
-**The flow curves.** For the last 20 AUTO extractions the machine also keeps how the water flowed: every half second (`CURVE_SAMPLE_MS`,
+**The flow curves.** For the last AUTO extractions (as many as fit, see below) the machine also keeps how the water flowed: every half second (`CURVE_SAMPLE_MS`,
 twice the period of the flow sensors) it records the water that went through the In sensor and through the Out sensor during that half
 second, in tenths of ml, from the push until the entry is written (the pre-infusion, the wait, the extraction and the water that comes
 after the stop; at most `CURVE_SAMPLES` = 180 samples = 90 s: a longer extraction is recorded up to 90 s). They are in the answer of `j`, after the entries, one line per curve
@@ -482,12 +482,12 @@ before that date have no pump.
 **The setpoint of the pressure** (2026-12-12). The curve also holds the setpoint of the pressure at the end of each sample (tenths of bar, 0
 where no phase regulates the pressure: only a PRESSURE pump counts, not the pressure limit of a flow phase), printed after the pump as
 `| setpoint 0,0,90...`; the page draws it as a dashed line on the pressure. It is there to judge the regulation (PRESSURE_KP / KI): a
-curve of 90 s now takes 1086 bytes in the EEPROM (6 curves of that length fit). The curves made before that date have no setpoint.
+curve of 90 s then took 1086 bytes in the EEPROM. The curves made before that date have no setpoint.
 
 **The temperature and the heater** (2026-12-14). The curve also holds, every half second, the temperature shown (probe - offset, steps of
 0.5 °C) and the power asked of the heater (%, the time on in the window of 1 s, not the state of the relay): `| temp 930,935... | heat 0,100...`
 (tenths of °C, 0 = no reading). The page draws both under the pump. They are there to judge the temperature regulation: a curve of 90 s with
-everything now takes 1446 bytes (4 curves of that length fit; about 14 of 30 s). The curves made before have neither, and stay readable.
+everything now takes 1446 bytes (4 curves of that length fit; 14 of 30 s). The curves made before have neither, and stay readable.
 
 **With the scale**, the curve of a weighed extraction also holds the weight in the cup (since the start), and the page draws it in
 place of the volume Out (which stays near 0 without coffee: nothing goes back through the OPV without pressure). It has the weight
@@ -514,20 +514,20 @@ record pointing to the one before; a record that was overwritten, cut by a power
 (its checksum, its place or its number do not match): a curve is either whole or absent, never misread. If the newest one is damaged
 the history of the curves is lost (accepted by the user), not the entries.
 
-How many curves fit in the 7275 bytes (one sample per 500 ms):
+How many curves fit in the 7025 bytes (one sample per 500 ms, 6 bytes a sample, plus 1 with the pressure and 1 with the scale):
 
 | Extraction | Bytes | Curves kept |
 |---|---|---|
-| 30 s, In / Out only | 126 | 57 (but 50 entries in the journal) |
-| 30 s, with the pressure | 186 | 39 |
-| 30 s, with the pressure and the scale | 246 | 29 |
-| 45 s, with the pressure | 276 | 26 |
-| 90 s (the longest), pressure and scale | 726 | 10 |
+| 30 s | 366 | 19 |
+| 30 s, with the pressure or the scale | 426 | 16 |
+| 30 s, with the pressure and the scale | 486 | 14 |
+| 45 s, with the pressure or the scale | 636 | 11 |
+| 90 s (the longest), pressure and scale | 1446 | 4 |
 
 A curve is written once the extraction is over (the pump is never delayed by the flash), by the passes of the main loop that follow the
 journal entry, **one block operation of the data flash per pass**: the part of the record in its second 1 KB block first (when it spans
 two), then the block of its header, then the head (in the same operation when the record is in the first block). The samples are kept
-in RAM during the extraction (720 bytes, `FlowRecorder`).
+in RAM during the extraction (1440 bytes, `FlowRecorder`).
 
 **A graphical view.** `tools/journal_view.py` turns that text into one HTML page (no dependency, no network, light and dark themes): the water
 of each extraction (the volume in the cup, the loss and the Out water, with a tick for the target, and how each one ended: target reached,
@@ -554,7 +554,7 @@ An entry is 19 bytes, one byte per value (the In and Out volumes in tenths of ml
 | 22 .. 23 | the address of the newest curve (the head of the chain) |
 | 24 | the next slot of the journal |
 | 25 .. 974 | the 50 entries of the journal (19 bytes each) |
-| 975 .. 7999 | the curves: records of variable length one after the other (6 bytes of header, then 2 to 4 bytes per sample) |
+| 975 .. 7999 | the curves: records of variable length one after the other (6 bytes of header, then 6 to 8 bytes per sample) |
 | 8000 .. 8095 | the values of each profile |
 | 8100 .. 8183 | the phone settings, the boot log, the stop delays of the scale and of the profiles, the zero of the pressure |
 | 8184 .. 8186 | the duration of "Time", the boiler switched off (`0xB0`; anything else = on) |

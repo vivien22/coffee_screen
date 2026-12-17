@@ -28,7 +28,10 @@ void ExtractionJournal::capture(const JournalEntry &entry) {
   entry_.sequence = 0;            // given by the journal
   entry_.tempStart = tempStart_;
   entry_.cal = 0;                 // set later if the cup weight is entered in CAL
-  tail_ = JOURNAL_CURVE_TAIL && recorder_.recording();
+  if (!JOURNAL_CURVE_TAIL) {
+    recorder_.stop();             // the curve ends with the line, not when it is written
+  }
+  tail_ = recorder_.recording();
   waiting_ = false;
   writePending_ = true;
 }
