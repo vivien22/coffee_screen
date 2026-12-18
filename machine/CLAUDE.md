@@ -414,7 +414,7 @@ CJMCU-111 encoder, MAX31865 + PT100, heater driven by a model of the boiler, pum
 ## The machine (what the code cannot tell)
 - Pump dimmer (2026-11-29): RobotDyn DimmerLink in I2C (0x50) through the HARDWARE I2C (SCI2, 100 kHz) on D1 = SDA (yellow) / D0 = SCL (blue),
   `src/platform/DimmerBus*` (since 2026-12-03, asked by the user; open drain forced after `Wire` begin, external 10 k pull-ups
-  NEEDED; not yet tested with the pump running), VCC 5 V. In UART it hung when asked something
+  NEEDED; the pump runs on it, stated by the user 2026-12-19), VCC 5 V. In UART it hung when asked something
   while the pump ran (S test: 12 s; N test without frames: 60 s held); in the earlier software I2C it held 60 s at 1 and at 20 reads/s. Powered up without
   the mains on its L / N it answers 0 Hz until a reset (register 0x01 = 1): no relay before its L, the pump SSR is between OUT and the
   pump. `drivers/PumpDimmer`: ONE bus transaction per pass, reads twice (a read answers the register asked before), level written then
@@ -453,7 +453,7 @@ CJMCU-111 encoder, MAX31865 + PT100, heater driven by a model of the boiler, pum
   10 ml until 90 s after the water (asked by the user 2026-12-14, against the overshoot after a blank shot and a warm up). In a cooldown d takes it as before:
   a new state with water must say whether it is one (`cooldown` of `heater_.update()`). `FirmwareControl(share=False)` = the firmware 4fe860d.
 - `HEATER_OVERHEAT_C` (10 C over the setpoint: relay off, no message) and the full power rule of the steaming mode were approved by the user.
-- Identified with the hood OPEN and near 90 C only; not tried on the machine when written.
+- Identified with the hood OPEN and near 90 C only. Tried on the machine since 2026-12-14 (records #205 to #214 in `tools/mpc`: heat-up, blank shots, first coffee); other setpoints and the steaming mode are not recorded.
 
 ## `pid-tuning` branch
 - Goal: tune Kp, Ki, Kd and the feedforward gain from serial telemetry (CSV, 115200 baud) plotted on the PC

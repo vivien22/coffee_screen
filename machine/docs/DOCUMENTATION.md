@@ -1160,8 +1160,8 @@ the vibration pump (Olab Silent Green K09541, 38 W) by phase angle, 0 to 100 %. 
   (`TwoWire(0, 1)`: SCL = D0, SDA = D1), about 0.3 ms a transaction, one per pass of the loop. The core leaves these pins push-pull
   (wrong values read): the firmware sets them open drain after `begin()`. A transaction not over after 5 ms is given up and the bus
   opened again; a SDA held at 0 is freed (9 clocks, a stop) and counted. Tried with `tools/dimmer_i2c_hw.cpp` (`pio run -e
-  dimmer_i2c_hw -t upload`): 3000 reads without a failure, levels read back with the mains on; **not yet tested with the pump
-  running**.
+  dimmer_i2c_hw -t upload`): 3000 reads without a failure, levels read back with the mains on; the pump runs on it
+  (stated by the user 2026-12-19).
 - **Pull-ups are needed:** 10 kΩ from SDA and from SCL to 5 V (tested). The internal ones of the R4 do not hold the lines in this
   mode, and the module has no pull-up of its own on SCL in I2C. Not 3.3 V: the I/O of the R4 are 5 V.
 - **Its reads answer the register asked by the PREVIOUS read:** write the register address and read twice, keep the second value.
