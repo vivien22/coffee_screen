@@ -15,6 +15,7 @@ Needs Python with numpy, scipy and matplotlib. Every record used is in `records/
 | `machine_loop.py` | the loop closer to the machine: results of "On the machine" |
 | `check_mpc.py` | the records made with the MPC, each with the regulator the machine had: tables and figures of "Measured with the MPC" |
 | `water_share.py` | before and now, after a lot of water: results of "Less overshoot after a lot of water" |
+| `share_memory.py` | `m` kept from one coffee to the next: the records replayed and the simulated loop, "Keeping `m` from one coffee to the next" |
 | `export_firmware.py` | writes `src/boiler/BoilerModel.h` and the traces of `test/reference` |
 
 **After a new identification**: put the values in `plants.py`, run `export_firmware.py`, then `test/run.sh`.
@@ -331,6 +332,46 @@ From 31.5 C shown, followed to the end; `curve_212` (9 s) is not imported. Not a
 - The MPC is slower to get near the setpoint and much sooner settled: no sag after the top.
 - The model alone is too hot by up to 8 C (rms 6.3 C, a little more than on the earlier cold starts) and the simulated loop uses 83 kJ in 220 s
   against 95 measured: the known defect of the model in a heat-up, taken by the observer. Nothing asks for a new identification.
+
+
+## Keeping `m` from one coffee to the next (2026-12-18, a study: NOT in the firmware)
+The heat taken by the water `m` (`shareW_` in the firmware) starts again from 0 with every new water. Kept from one coffee to the next
+(in the EEPROM), it would follow a slow change that the model does not know: a warmer tank (10 C warmer = about +36 W per ml/s), another
+room. `share_memory.py`.
+
+### The records replayed
+`m` at the end of the water (W per ml/s), and the value the `eff` fitted on the record gives:
+
+| | #196 | #197 | #203 | #204 | #206 | #207 | #208 | #210 | #211 | coffee #198 | coffee #209 |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| tank (C) | 21.2 | 21.2 | 22.4 | 22.4 | 22.4 | 22.4 | 22.4 | 25.0 | 25.0 | 21.2 | 22.4 |
+| end of the water | +7 | -23 | -40 | -23 | -54 | -32 | -28 | -22 | -20 | -7 | -3 |
+| from `eff` | +2 | -31 | -73 | -26 | -70 | -47 | -46 | -33 | -27 | -11 | -9 |
+
+- `m` still moves when the water stops: it reaches 55 to 75 % of the value of `eff`.
+- The blank shots and the coffees are apart (-20 to -54 against -3 / -7), more than 10 C of tank. The blank shots alone spread by 30 at
+  the same tank.
+- The OPV tells them apart: 22 to 25 ml through Out for a coffee, under 1 ml for a blank shot.
+
+### Simulated
+`machine_loop.py`, 7 coffees x 12 boilers (4 boilers x `eff` 0.80 / 0.88 / 0.95), end predicted. The memory is the value `m` ends at
+once it starts from it (what a mean over alike shots reaches). Drop, overshoot: mean (worst), C.
+
+| tank | no memory | memory of the coffee before (another `eff`, another curve) | memory of blank shots (`eff` 1.05) | memory learned at a tank of 22 C |
+|---|---|---|---|---|
+| 15 C | 3.9, 0.3 (0.4) | 3.9, 0.3 (0.4) | 3.8, 0.4 (1.3) | 3.9, 0.3 (0.4) |
+| 22 C | 3.2, 0.3 (0.4) | 3.2, 0.3 (0.3) | 3.1, 0.3 (1.1) | 3.2, 0.3 (0.4) |
+| 28 C | 2.6, 0.3 (0.7) | 2.7, 0.3 (0.3) | 2.6, 0.3 (1.0) | 2.6, 0.3 (0.3) |
+| 35 C | 2.0, 0.5 (1.4) | 2.2, 0.3 (0.5) | 2.0, 0.4 (1.1) | 2.0, 0.4 (0.9) |
+
+The blank shot #207 x 12 boilers given the memory of the coffees: unchanged at 15 and 22 C; at 35 C the drop is 5.5 instead of 4.7 C
+(overshoot 0.3 both).
+
+- Learned on every water, the memory of blank shots spoils the next coffee: worst overshoot 0.4 -> 1.1 to 1.3 C.
+- Learned on the coffees only (the OPV says which), it is harmless, and its use on a blank shot costs nothing but at 35 C.
+- It pays only with a warm tank: at 35 C the worst overshoot goes from 1.4 to 0.5 C, for 0.2 C more drop. From 15 to 28 C nothing changes:
+  the cut 6 s before the end of the water already holds the overshoot. A tank that warms slowly gets part of it (0.9 C learned at 22 C).
+- Not coded: the gain is too small for an EEPROM value and its rules. To come back to it if a coffee overshoots with a warm tank.
 
 
 ## Limits
