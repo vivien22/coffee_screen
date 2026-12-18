@@ -148,7 +148,7 @@
 //
 // The settings are saved in EEPROM by the machine, never by the user, and only at these moments (and
 // only the bytes that changed are written, so the EEPROM wears only when a value really changes):
-//   - a double push (the next parameter is selected: the one that was edited is validated),
+//   - the validation of a parameter in the settings mode,
 //   - the start of an extraction (the volume that was edited is validated).
 // A temperature setpoint is applied to the heater at the same moments.
 
@@ -270,8 +270,8 @@
 //   volume shown on the screen = (In - Out) - loss, never below 0
 // The extraction ends when it reaches the target volume, i.e. when In - Out reaches target + loss.
 // The loss is a setting (saved in EEPROM), corrected by the machine itself: after an AUTO extraction
-// the CAL parameter appears in the cycle of the double push, the real weight of the cup is entered
-// there (1 g = 1 ml), and the double push that validates it corrects the loss:
+// the CAL parameter appears in the settings mode, the real weight of the cup is entered
+// there (1 g = 1 ml), and its validation corrects the loss:
 //     measured loss = (In - Out) - real volume
 //     new loss = loss + CALIBRATION_GAIN * (measured loss - loss)        (kept between 0 and LOSS_MAX_ML)
 // An extraction that gave less than CALIBRATION_MIN_ML (stopped at once...) is not offered.
@@ -518,9 +518,9 @@
 #define ROLL_FRAME_MS            30UL
 
 // ---------- Change of parameter and of mode ----------
-// A double push selects the next parameter: the row (temperature, volume or duration) whose look changes (size of
+// Another parameter is selected (settings mode): the row (temperature, volume or duration) whose look changes (size of
 // the digits, tag, unit) fades out in FADE_OUT_MS (the text goes from 100 % to 0 % of its brightness), then the
-// new look fades in in FADE_IN_MS (0 % to 100 %, ease-out), each at its own size and place: no zoom, the old and the new looks are never drawn
+// new look fades in in FADE_IN_MS (FADE_IN_START_PERCENT to 100 %, ease-out), each at its own size and place: no zoom, the old and the new looks are never drawn
 // together. The same two durations for all the fades. The rows that do not change are not touched. When the selection goes to another row
 // (temperature, volume or duration, not a sub-parameter of the same row), the row of the parameter that was selected goes back to its normal size
 // at once, without a fade. A frame is drawn at most every FADE_FRAME_MS. 0 and 0: the rows change at once (the tests of the logic of the screen

@@ -439,7 +439,7 @@ float ScreenController::applyCalibration(float netMl, float *loss) {
   return settings().loss;
 }
 
-// The next parameter of the cycle of the double push (see ParameterEditor::next())
+// The next parameter of the cycle (see ParameterEditor::next())
 void ScreenController::selectNextParameter() {
   activate(editor_.next(), true);
 }
@@ -968,7 +968,7 @@ void ScreenController::render(uint32_t now) {
 
   if ((dirty & DIRTY_TEMPERATURE) && temperatureError_ && editor_.active() != PARAMETER_TEMPERATURE) {
     // "ERR" erases its zone before it is drawn: it is drawn again only if something else was drawn there since,
-    // not each time the field is marked dirty without a change (a double push to the next parameter)
+    // not each time the field is marked dirty without a change (a change to the next parameter)
     if (!temperatureErrorShown_) {
       drawTemperatureError();
       temperatureErrorShown_ = true;
@@ -1331,12 +1331,12 @@ void ScreenController::stepFades(uint32_t now) {
     }
     fade.nextFrame = now + FADE_FRAME_MS;
 
-    const bool dimming = elapsed < FADE_OUT_MS;
+    // The out phase ends on its dark frame, even if that one is due at FADE_OUT_MS or just after
+    const bool dimming = elapsed < FADE_OUT_MS || (FADE_OUT_MS > 0 && fade.dimming && fade.level != 0);
     uint8_t level;
     if (dimming) {
-      // the old row goes dark, and is dark (0) for the last frame of its phase
-      const uint32_t span = FADE_OUT_MS > FADE_FRAME_MS ? FADE_OUT_MS - FADE_FRAME_MS : 1;
-      level = elapsed >= span ? 0 : (uint8_t)(255 - 255 * elapsed / span);
+      // the old row goes dark linearly, and is dark (0) for the last frame of its phase
+      level = elapsed >= FADE_OUT_MS ? 0 : (uint8_t)(255 - 255 * elapsed / (FADE_OUT_MS ? FADE_OUT_MS : 1));
     } else {
       // the new row comes up, ease-out: fast first, slow at the end
       const uint32_t remaining = 255 - (elapsed - FADE_OUT_MS) * 255 / FADE_IN_MS;

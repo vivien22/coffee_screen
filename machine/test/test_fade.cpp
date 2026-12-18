@@ -158,7 +158,7 @@ int main() {
            (unsigned long)darkAt, inFrames);
     CHECK(othersStill);
     CHECK(firstChange >= (int)FADE_FRAME_MS - 2 && firstChange <= (int)FADE_FRAME_MS + 2);
-    CHECK(outFrames >= (int)(FADE_OUT_MS / FADE_FRAME_MS) - 2);   // the frames of the fade out before the dark one
+    CHECK(outFrames >= (int)(FADE_OUT_MS / FADE_FRAME_MS) - 1);   // the frames of the fade out before the dark one
     CHECK(darkSeen);
     CHECK(darkAt + 5 >= FADE_OUT_MS - 2 * FADE_FRAME_MS && darkAt <= FADE_OUT_MS + 2 * FADE_FRAME_MS);   // about at the end of the fade out
     CHECK(inFrames >= 8);

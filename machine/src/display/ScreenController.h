@@ -87,7 +87,7 @@ class ScreenController {
     bool coolingDown() const { return cooldown_; }
 
 
-    // Calibration of the loss (see ParameterEditor.h). applyCalibration(netMl): the double push that validates CAL; netMl is
+    // Calibration of the loss (see ParameterEditor.h). applyCalibration(netMl): the validation of CAL; netMl is
     // In - Out of the extraction; corrects settings().loss and selects the volume again; if the value was not changed, nothing is
     // corrected and CAL stays selected (the caller goes on to the next parameter). Returns the loss. CAL leaves the cycle.
     void offerCalibration(uint16_t estimateMl) { editor_.offerCalibration(estimateMl); }

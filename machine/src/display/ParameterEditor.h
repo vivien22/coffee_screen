@@ -45,7 +45,7 @@ class ParameterEditor {
     void select(ActiveParameter parameter) { active_ = parameter; }
     bool volumeAvailable() const { return available(PARAMETER_VOLUME); }   // not with "Manual"
 
-    // The parameter after the selected one in the cycle of the double push, skipping CAL when there is none:
+    // The parameter after the selected one in the cycle of the parameters, skipping CAL when there is none:
     //   volume -> [CAL, only after an extraction] -> pre-infusion -> warm -> limit -> wait -> flush -> temperature -> volume
     ActiveParameter next() const;
 
