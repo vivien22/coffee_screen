@@ -23,8 +23,9 @@ pour d'autres moutures, doses ou profils (voir « Ce qu'il faut »).
 | #196, 197, 203-208, 210, 211 | 10 | 0 bar | non | « tirs à blanc » sans galette ni résistance : pression nulle, inutiles ici |
 
 Courbes : un point toutes les 0,5 s ; In, Out (ml dans l'intervalle, au 0,1 ml), pression filtrée en fin d'intervalle (0,1 bar), poids
-(variation au 0,1 g), consigne, niveau de pompe ; température et chauffe depuis #195. Les courbes #181-188 et #148-149 ne viennent
-que de `logs/journal_history.txt`, **non versionné** : sans ce fichier le script ne voit que les 7 cafés.
+(variation au 0,1 g), consigne, niveau de pompe ; température et chauffe depuis #195. Toutes les courbes utilisées sont dans
+`machine/tools/mpc/records/` ; #181-188 et #148-149 y ont été importées le 2026-12-19 depuis `logs/journal_history.txt` (copie des
+relevés du 28-11 au 14-12), avec `mpc/import_journal.py`. Le journal de la machine n'a pas été relu.
 
 À confirmer par toi : #181-187 = panier aveugle vidé, #188 = panier aveugle plein d'eau ?
 

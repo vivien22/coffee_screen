@@ -1,6 +1,4 @@
 == Inventory
-#146 ?           pre 51    2.0 s                                     
-#147 Const_Flow  pre 51    2.5 s  weight                             
 #148 Const_Flow  pre 51   43.0 s  weight                             
 #149 Const_Flow  pre 51   45.5 s  weight pump                        
 #181 Gagne_1/3   pre 0    31.0 s  pressure pump                      blind basket
@@ -34,7 +32,6 @@
 #209 Gagne_1/3   pre 0   120.0 s  pressure weight pump setpoint temp coffee+scale
 #210 Gagne_1/3   pre 0   120.0 s  pressure pump setpoint temp        
 #211 Gagne_1/3   pre 0   120.0 s  pressure pump setpoint temp        
-#212 Gagne_1/3   pre 0     9.0 s  pressure pump setpoint temp        
 #213 Gagne_1/3   pre 0   104.5 s  pressure pump setpoint temp        
 #214 Gagne_1/3   pre 0   120.0 s  pressure pump setpoint temp        
 

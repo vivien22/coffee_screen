@@ -3,8 +3,7 @@
   py first_drop_analysis.py            # tables on stdout, figures in out/
   py first_drop_analysis.py --thr 0.2  # weight threshold of the true first drop (g)
 
-Reads every curve of machine/tools/mpc/records/ and the curves of logs/journal_history.txt (local file, not committed) when it is
-there. Needs numpy and matplotlib. The scale is ONLY the ground truth: no detector reads it.
+Reads every curve of machine/tools/mpc/records/ (add new ones with mpc/import_journal.py). Needs numpy and matplotlib. The scale is ONLY the ground truth: no detector reads it.
 
 The ideas (water through the puck = In - Out minus what the circuit stores, conductance g = flow / sqrt(P)) come from reading the
 virtual scale of GaggiMate (CC BY-NC-SA): read for the idea only, no code taken from it.
@@ -26,7 +25,6 @@ OUT_DIR = os.path.join(HERE, "out")
 
 CSV_COLUMNS = {"in_ml": "in", "out_ml": "out", "pressure_bar": "pressure", "weight_g": "weight", "pump_pct": "pump",
                "pressure_setpoint_bar": "setpoint", "temp_c": "temp", "heat_pct": "heat"}
-RAW_DIVIDERS = {"in": 10, "out": 10, "pressure": 10, "weight": 10, "pump": 1, "setpoint": 10, "temp": 10, "heat": 1}
 
 # Shots on the blind basket of the pressure regulation tuning (2026-12-12, notes of that day: #181 to #187 on the emptied blind basket,
 # #188 "full basket"). Not written in the journal itself: the journal line only says USER, Gagne. To be confirmed by the user.
@@ -80,40 +78,11 @@ def load_csv(path):
     return shot
 
 
-def load_journal_text(path):
-    """Entries and CURVE lines of a journal dump (`j`); the first occurrence of a number wins (the newest dump is on top)."""
-    summaries, curves = {}, {}
-    with open(path, encoding="utf-8") as f:
-        for line in f:
-            line = line.strip()
-            m = re.match(r"#(\d+) ", line)
-            if m and int(m.group(1)) not in summaries:
-                summaries[int(m.group(1))] = line
-            m = re.match(r"CURVE #(\d+) (\d+) ms (\d+)", line)
-            if m and int(m.group(1)) not in curves:
-                curves[int(m.group(1))] = line
-    shots = {}
-    for n, line in curves.items():
-        head, *parts = line.split(" | ")
-        shot = parse_summary(summaries.get(n, ""))
-        shot["meta"] = {"source": os.path.basename(path)}
-        for p in parts:
-            name, values = p.split()
-            shot[name] = np.array([int(x) for x in values.split(",")], dtype=float) / RAW_DIVIDERS[name]
-        shots[n] = shot
-    return shots
-
-
 def load_all(root=REPO):
     shots = {}
     for path in glob.glob(os.path.join(root, "machine", "tools", "mpc", "records", "curve_*.csv")):
         n = int(re.search(r"curve_(\d+)", path).group(1))
         shots[n] = load_csv(path)
-    history = os.path.join(root, "logs", "journal_history.txt")
-    if os.path.exists(history):
-        for n, shot in load_journal_text(history).items():
-            if n not in shots and n > 100:          # #1..#11 belong to an older numbering (journal cleared 2026-11-28)
-                shots[n] = shot
     for n, s in shots.items():
         s["n"] = n
         s["t"] = (np.arange(len(s["in"])) + 1) * PERIOD_S

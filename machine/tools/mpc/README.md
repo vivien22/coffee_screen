@@ -33,6 +33,9 @@ shown (probe - 5 C, steps of 0.5 C, clipped at the bottom); `heat_pct` the duty 
 
 | File | What | Hood |
 |---|---|---|
+| `curve_148`, `curve_149` | coffees on the scale, Const_Flow, Auto pre-infusion, no pressure (imported for `../first_drop`) | unknown |
+| `curve_181` to `curve_187` | blind basket, emptied, pressure regulation tuning (imported for `../first_drop`) | unknown |
+| `curve_188` | blind basket, "full basket" (imported for `../first_drop`) | unknown |
 | `curve_189` to `curve_194` | coffees, flow only (no temperature yet) | unknown |
 | `curve_195` | cold start, first 120 s | open |
 | `curve_196`, `curve_197` | blank shots | open |
