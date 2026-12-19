@@ -68,6 +68,9 @@ select { font: inherit; padding: 5px 8px; border-radius: 8px; border: 1px solid 
 #log { font: 12px ui-monospace, Consolas, monospace; white-space: pre-wrap; color: var(--muted); max-height: 160px; overflow: auto; margin: 0; }
 body.settings main > :not(#settings-card):not(#error) { display: none !important; }
 body.settings .filter, body.settings #status { display: none !important; }
+/* The phone app, kept bare (asked 2026-12-19): no title, no date or count of the journal, no state of the scale in the header */
+body.app header h1, body.app header .status, body.app header .spacer { display: none; }
+body.app header button { flex: 1; }
 nav { display: flex; background: var(--panel); border-bottom: 1px solid var(--line); }
 nav[hidden] { display: none; }
 nav button { flex: 1; border: 0; border-radius: 0; border-bottom: 3px solid transparent; background: none; color: var(--muted); padding: 11px; }
@@ -101,8 +104,8 @@ body.settings #heat { display: none; }
 #weight .value { font-size: 72px; font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: -1px; }
 #weight .unit { font-size: 30px; font-weight: 600; color: var(--muted); margin-left: 6px; }
 #weight .where { font-size: 13px; color: var(--muted); margin-top: 6px; }
-#weight .where.sending { color: var(--accent); }
-#tare { margin-top: 10px; min-width: 140px; padding-top: 10px; padding-bottom: 10px; }
+#weight .where:empty { display: none; }
+#tare { display: block; margin: 10px auto 0; min-width: 140px; padding-top: 10px; padding-bottom: 10px; }
 @media (max-width: 600px) {
   header { padding: 10px 12px; }
   header .spacer { flex-basis: 100%; height: 0; }
@@ -547,8 +550,7 @@ function scaleChanged(state, grams, sending) {
   big.hidden = false;
   $("weight-value").textContent = grams.toFixed(1);
   const where = $("weight-where");
-  where.textContent = sending ? "Connected to Ascaso" : "the machine is not connected";
-  where.classList.toggle("sending", sending);
+  where.textContent = sending ? "" : "the machine is not connected";
 }
 
 // ---- the settings of the machine (app only): "SET <name> <value> <min> <max> <default> <lowest>" lines
@@ -965,6 +967,7 @@ else if (location.hash === "#demo") loadExample();
 else if (APP) {
   // the app: no port to choose; the journal read last is shown while the machine is not there
   $("choose").hidden = true;
+  if (location.protocol === "file:") document.body.classList.add("app");   // the phone, not the page of the bridge
   startApp();
   setStatus("not connected");
   $("log-card").hidden = true;   // the raw text is not shown on the phone
