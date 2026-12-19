@@ -256,6 +256,47 @@ def stats(errors):
     return "median %+5.2f  sd %4.2f  worst %+5.2f  (n %d)" % (np.median(e), np.std(e, ddof=1) if len(e) > 1 else 0.0, worst, len(e))
 
 
+# ------------------------------------------------------------------------------------------------------ the cup, at the end of the shot
+
+def cup_study(shots, coffees, truth):
+    """The weight of the cup predicted from the flow sensors at the end, each coffee with the values learned on the others.
+
+    now:        In - Out since 1 bar, less barloss (FlowVolume.h before the first drop)
+    first drop: the same, plus (typical water from 1 bar to the drop) - (this coffee's), the drop = 1 bar + learned delay (FirstDrop.h)
+    oracle:     In - Out since the TRUE drop less a learned residual (what no detector can beat)"""
+    rows = {}
+    for n in coffees:
+        s = shots[n]
+        net = np.cumsum(s["in"] - s["out"])
+        p1 = pressure_index(s, 1.0)
+        total = float(re.search(r"net (\S+)", s["summary"]).group(1))   # with the water of the settle, as the firmware
+        rows[n] = {"net": net, "p1": p1, "at1": net[p1], "total": total, "weight": float(np.max(np.cumsum(s["weight"])))}
+
+    med = lambda values: float(np.median(values))
+    vdet = lambda m, lag: at(rows[m]["net"], rows[m]["p1"] + lag) - rows[m]["at1"]
+
+    def learn_now(others):
+        return med([rows[m]["total"] - rows[m]["at1"] - rows[m]["weight"] for m in others])
+
+    def learn_drop(others):
+        lag = med([truth[m] - rows[m]["p1"] for m in others])
+        return lag, learn_now(others), med([vdet(m, lag) for m in others])
+
+    def learn_oracle(others):
+        return med([rows[m]["total"] - rows[m]["net"][truth[m]] - rows[m]["weight"] for m in others])
+
+    methods = {
+        "now (from 1 bar - barloss)": (learn_now, lambda n, bl: rows[n]["total"] - rows[n]["at1"] - bl),
+        "first drop (FirstDrop.h)": (learn_drop, lambda n, p: rows[n]["total"] - rows[n]["at1"] - p[1] + (p[2] - vdet(n, p[0]))),
+        "oracle (true drop)": (learn_oracle, lambda n, r: rows[n]["total"] - rows[n]["net"][truth[n]] - r),
+    }
+    for subset, label in ((coffees, "all %d" % len(coffees)), ([n for n in coffees if n < 223], "without #223-226 (Out anomaly)")):
+        print("\n== Cup at the end, leave-one-out, %s; error = predicted - weight (g)" % label)
+        for name, (learn, predict) in methods.items():
+            errors = [predict(n, learn([m for m in subset if m != n])) - rows[n]["weight"] for n in subset]
+            print("   %-28s %s   %s" % (name, stats(errors), " ".join("%+.1f" % e for e in errors)))
+
+
 # ------------------------------------------------------------------------------------------------------------------------ figures
 
 BLUE, ORANGE, AQUA, YELLOW = "#257de0", "#f47230", "#00b894", "#f2a600"
@@ -463,6 +504,12 @@ def main():
         puck = {n: derived[n]["puck"] for n in coffees}
         net = {n: derived[n]["net"] for n in coffees}
 
+        # The volume pumped and kept since 1 bar (what the firmware counts from, FlowVolume::watchPressure()): the first drop when it
+        # reaches V, learned on the others
+        since_p1 = {n: (net[n] - net[n][p1(n)]) if p1(n) is not None else np.full_like(net[n], -1.0) for n in coffees}
+        for n in coffees:
+            since_p1[n][: (p1(n) or 0)] = -1.0
+
         def combined_learn(others):
             return (lag_learner(gs)(others), volume_learner(puck)(others))
 
@@ -477,6 +524,7 @@ def main():
         features = {
             "fixed time from the start": (lag_learner(start), lag_detector(start)),
             "P >= 1 bar + delay": (lag_learner(p1), lag_detector(p1)),
+            "P >= 1 bar + volume since": (volume_learner(since_p1), volume_detector(since_p1)),
             "P >= 8 bar + delay": (lag_learner(p8), lag_detector(p8)),
             "PuckResistance + delay": (lag_learner(pr), lag_detector(pr)),
             "(a) g stable + delay": (lag_learner(gs), lag_detector(gs)),
@@ -500,6 +548,8 @@ def main():
         for name, r in table.items():
             print("   %-32s s:  %s" % (name, stats(r["s"])))
             print("   %-32s ml: %s" % ("", stats(r["ml"])))
+
+    cup_study(shots, coffees, truth)
 
     # The 0.5 s grid: the truth is only known to the sample
     print("\n== Resolution: the true first drop is somewhere in the 0.5 s before its sample (+ the delay of the scale);"
