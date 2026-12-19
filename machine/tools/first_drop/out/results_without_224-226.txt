@@ -1,0 +1,218 @@
+== Inventory
+#148 Const_Flow  pre 51   43.0 s  weight                             
+#149 Const_Flow  pre 51   45.5 s  weight pump                        
+#181 Gagne_1/3   pre 0    31.0 s  pressure pump                      blind basket
+#182 Gagne_1/3   pre 0    17.0 s  pressure pump                      blind basket
+#183 Gagne_1/3   pre 0    14.0 s  pressure pump setpoint             blind basket
+#184 Gagne_1/3   pre 0    20.5 s  pressure pump setpoint             blind basket
+#185 Gagne_1/3   pre 0    11.5 s  pressure pump setpoint             blind basket
+#186 Gagne_1/3   pre 0     9.0 s  pressure pump setpoint             blind basket
+#187 Gagne_1/3   pre 0    22.5 s  pressure pump setpoint             blind basket
+#188 Gagne_1/3   pre 0    10.5 s  pressure pump setpoint             
+#189 Gagne_1/3   pre 0    46.5 s  pressure weight pump setpoint      coffee+scale
+#190 Gagne_1/3   pre 0    59.0 s  pressure weight pump setpoint      coffee+scale
+#191 Gagne_1/3   pre 0    61.0 s  pressure weight pump setpoint      coffee+scale
+#192 Gagne_1/3   pre 0    54.0 s  pressure weight pump setpoint      coffee+scale
+#193 Gagne_1/3   pre 0    52.5 s  pressure weight pump setpoint      coffee+scale
+#194 Gagne_1/3   pre 0    53.5 s  pressure pump setpoint             
+#195 Gagne_1/3   pre 0   120.0 s  pressure pump setpoint temp        
+#196 Gagne_1/3   pre 0   120.0 s  pressure pump setpoint temp        
+#197 Gagne_1/3   pre 0   120.0 s  pressure pump setpoint temp        
+#198 Gagne_1/3   pre 0   120.0 s  pressure weight pump setpoint temp coffee+scale
+#199 Gagne_1/3   pre 0   120.0 s  pressure pump setpoint temp        
+#200 Gagne_1/3   pre 0   110.0 s  pressure pump setpoint temp        
+#201 Gagne_1/3   pre 0   112.0 s  pressure pump setpoint temp        
+#202 Gagne_1/3   pre 0   120.0 s  pressure pump setpoint temp        
+#203 Gagne_1/3   pre 0   120.0 s  pressure pump setpoint temp        
+#204 Gagne_1/3   pre 0   120.0 s  pressure pump setpoint temp        
+#205 Gagne_1/3   pre 0   120.0 s  pressure pump setpoint temp        
+#206 Gagne_1/3   pre 0   120.0 s  pressure pump setpoint temp        
+#207 Gagne_1/3   pre 0   120.0 s  pressure pump setpoint temp        
+#208 Gagne_1/3   pre 0   120.0 s  pressure pump setpoint temp        
+#209 Gagne_1/3   pre 0   120.0 s  pressure weight pump setpoint temp coffee+scale
+#210 Gagne_1/3   pre 0   120.0 s  pressure pump setpoint temp        
+#211 Gagne_1/3   pre 0   120.0 s  pressure pump setpoint temp        
+#213 Gagne_1/3   pre 0   104.5 s  pressure pump setpoint temp        
+#214 Gagne_1/3   pre 0   120.0 s  pressure pump setpoint temp        
+#223 Gagne_1/3   pre 0    90.0 s  pressure weight pump setpoint temp coffee+scale
+#224 Gagne_1/3   pre 0    90.0 s  pressure weight pump setpoint temp 
+#225 Gagne_1/3   pre 0    90.0 s  pressure weight pump setpoint temp 
+#226 Gagne_1/3   pre 0    90.0 s  pressure weight pump setpoint temp 
+
+== Flow sensors at the 9 bar hold of the blind basket: Out / In = 1.221 (1.000 if both agreed)
+
+== Compliance fit (raw): a = -0.001 ml/bar, rms 0.70 ml
+   #181  V0 (air at 1 bar abs)  53.3 ml
+   #182  V0 (air at 1 bar abs)  29.7 ml
+   #183  V0 (air at 1 bar abs)  25.7 ml
+   #184  V0 (air at 1 bar abs)  45.0 ml
+   #185  V0 (air at 1 bar abs)  28.0 ml
+   #186  V0 (air at 1 bar abs)  24.6 ml
+   #187  V0 (air at 1 bar abs)  41.9 ml
+   C(P) = dV/dP with the median V0 29.7 ml: 7.43 ml/bar at 1 bar, 1.86 ml/bar at 3 bar, 0.61 ml/bar at 6 bar, 0.30 ml/bar at 9 bar
+   stored up to 9 bar: 26.7 ml (median V0), -0.0 ml (elastic part alone)
+   #188 (blind basket full of water?): a 0.32 ml/bar, V0 13.0 ml, rms 0.30 ml; 6.3 ml from 1.4 to 8.9 bar = 0.84 ml/bar
+
+== Compliance fit (In x 1.22): a = 0.103 ml/bar, rms 0.86 ml
+   #181  V0 (air at 1 bar abs)  65.4 ml
+   #182  V0 (air at 1 bar abs)  35.8 ml
+   #183  V0 (air at 1 bar abs)  30.7 ml
+   #184  V0 (air at 1 bar abs)  55.0 ml
+   #185  V0 (air at 1 bar abs)  33.3 ml
+   #186  V0 (air at 1 bar abs)  29.0 ml
+   #187  V0 (air at 1 bar abs)  50.6 ml
+   C(P) = dV/dP with the median V0 35.8 ml: 9.06 ml/bar at 1 bar, 2.34 ml/bar at 3 bar, 0.83 ml/bar at 6 bar, 0.46 ml/bar at 9 bar
+   stored up to 9 bar: 33.2 ml (median V0), 0.9 ml (elastic part alone)
+   #188 (blind basket full of water?): a 0.49 ml/bar, V0 15.3 ml, rms 0.33 ml; 8.2 ml from 1.4 to 8.9 bar = 1.10 ml/bar
+
+== True first drop (scale >= 0.2 g, staying above for 3 s)
+   thr 0.1 g: #189 18.5 s  #190 20.0 s  #191 21.0 s  #192 18.5 s  #193 18.0 s  #198 19.5 s  #209 18.0 s  #223 15.0 s
+   thr 0.2 g: #189 18.5 s  #190 20.0 s  #191 21.0 s  #192 18.5 s  #193 18.0 s  #198 19.5 s  #209 18.0 s  #223 15.0 s
+   thr 0.3 g: #189 18.5 s  #190 20.0 s  #191 21.0 s  #192 18.5 s  #193 18.0 s  #198 19.5 s  #209 18.0 s  #223 15.0 s
+   thr 0.5 g: #189 18.5 s  #190 20.0 s  #191 21.0 s  #192 19.0 s  #193 18.0 s  #198 19.5 s  #209 18.5 s  #223 15.5 s
+
+== Coffees, sensors raw, circuit air+elastic
+   #n   t_true  P     net_ml  puck_ml  t(P>=1)  t(g stable)  t(PR)
+   #189   18.5   8.3    59.5    33.0     9.0     20.0        10.5
+   #190   20.0   9.0    52.2    25.5     7.5     17.0        10.5
+   #191   21.0   9.1    59.7    32.9     9.0     19.0        10.5
+   #192   18.5   9.0    58.4    31.7     8.5     24.0        10.5
+   #193   18.0   9.0    55.7    29.0     8.0     11.0        10.5
+   #198   19.5   9.1    61.3    34.5     8.5     18.5        10.5
+   #209   18.0   9.3    58.3    31.5     8.5     25.5        10.5
+   #223   15.0   8.7    53.4    26.7     7.5     17.0        10.5
+
+== Coffees, sensors raw, circuit elastic only
+   #n   t_true  P     net_ml  puck_ml  t(P>=1)  t(g stable)  t(PR)
+   #189   18.5   8.3    59.5    59.5     9.0     13.5        10.5
+   #190   20.0   9.0    52.2    52.2     7.5     17.0        10.5
+   #191   21.0   9.1    59.7    59.7     9.0     13.5        10.5
+   #192   18.5   9.0    58.4    58.4     8.5     13.5        10.5
+   #193   18.0   9.0    55.7    55.7     8.0     21.0        10.5
+   #198   19.5   9.1    61.3    61.3     8.5     13.5        10.5
+   #209   18.0   9.3    58.3    58.3     8.5     13.5        10.5
+   #223   15.0   8.7    53.4    53.4     7.5     20.5        10.5
+
+== Coffees, sensors In x 1.22, circuit air+elastic
+   #n   t_true  P     net_ml  puck_ml  t(P>=1)  t(g stable)  t(PR)
+   #189   18.5   8.3    73.3    40.5     9.0     20.0        10.5
+   #190   20.0   9.0    66.0    32.8     7.5     17.0        10.5
+   #191   21.0   9.1    74.3    41.1     9.0     21.5        10.5
+   #192   18.5   9.0    72.2    39.0     8.5     24.0        10.5
+   #193   18.0   9.0    69.2    36.0     8.0     11.0        10.5
+   #198   19.5   9.1    75.5    42.3     8.5     20.0        10.5
+   #209   18.0   9.3    71.7    38.4     8.5     18.0        10.5
+   #223   15.0   8.7    65.5    32.5     7.5     17.0        10.5
+
+== Coffees, sensors In x 1.22, circuit elastic only
+   #n   t_true  P     net_ml  puck_ml  t(P>=1)  t(g stable)  t(PR)
+   #189   18.5   8.3    73.3    72.5     9.0     13.5        10.5
+   #190   20.0   9.0    66.0    65.0     7.5     13.0        10.5
+   #191   21.0   9.1    74.3    73.4     9.0     13.5        10.5
+   #192   18.5   9.0    72.2    71.3     8.5     13.5        10.5
+   #193   18.0   9.0    69.2    68.3     8.0     17.0        10.5
+   #198   19.5   9.1    75.5    74.6     8.5     13.5        10.5
+   #209   18.0   9.3    71.7    70.7     8.5     13.5        10.5
+   #223   15.0   8.7    65.5    64.6     7.5     17.0        10.5
+
+== Detectors (sensors raw, circuit air+elastic), leave-one-out on 8 coffees; error = detected - true
+   fixed time from the start        s:  median +0.00  sd 1.78  worst +3.50  (n 8)
+                                    ml: median +0.00  sd 1.07  worst +2.30  (n 8)
+   P >= 1 bar + delay               s:  median +0.00  sd 1.58  worst -2.50  (n 8)
+                                    ml: median +0.00  sd 0.90  worst +1.70  (n 8)
+   P >= 8 bar + delay               s:  median +0.00  sd 2.39  worst -5.50  (n 8)
+                                    ml: median -0.10  sd 1.31  worst +2.20  (n 8)
+   PuckResistance + delay           s:  median +0.00  sd 1.78  worst +3.50  (n 8)
+                                    ml: median +0.00  sd 1.07  worst +2.30  (n 8)
+   (a) g stable + delay             s:  median +0.00  sd 5.86  worst -8.50  (n 8)
+                                    ml: median +0.60  sd 7.20  worst -12.90  (n 8)
+   (a) g stable + 2 s (fixed)       s:  median +2.25  sd 4.69  worst +9.50  (n 8)
+                                    ml: median +1.90  sd 5.86  worst +12.90  (n 8)
+   (a') g linear stable + delay     s:  median +0.00  sd 4.85  worst -9.00  (n 8)
+                                    ml: median -0.25  sd 6.36  worst -15.10  (n 8)
+   (b) puck volume >= V             s:  median +0.25  sd 4.29  worst +8.00  (n 8)
+                                    ml: median +0.30  sd 4.04  worst -6.30  (n 8)
+   (b') In - Out >= V (no circuit)  s:  median +0.25  sd 3.99  worst +8.50  (n 8)
+                                    ml: median +0.30  sd 3.22  worst +6.70  (n 8)
+   (c) later of (a) and (b)         s:  median +4.75  sd 4.51  worst +8.50  (n 8)
+                                    ml: median +4.45  sd 4.58  worst +11.00  (n 8)
+   (c') mean of (a) and (b)         s:  median +1.25  sd 3.41  worst +4.75  (n 8)
+                                    ml: median +0.88  sd 3.33  worst -4.70  (n 8)
+
+== Detectors (sensors raw, circuit elastic only), leave-one-out on 8 coffees; error = detected - true
+   fixed time from the start        s:  median +0.00  sd 1.78  worst +3.50  (n 8)
+                                    ml: median +0.00  sd 1.07  worst +2.30  (n 8)
+   P >= 1 bar + delay               s:  median +0.00  sd 1.58  worst -2.50  (n 8)
+                                    ml: median +0.00  sd 0.90  worst +1.70  (n 8)
+   P >= 8 bar + delay               s:  median +0.00  sd 2.39  worst -5.50  (n 8)
+                                    ml: median -0.10  sd 1.31  worst +2.20  (n 8)
+   PuckResistance + delay           s:  median +0.00  sd 1.78  worst +3.50  (n 8)
+                                    ml: median +0.00  sd 1.07  worst +2.30  (n 8)
+   (a) g stable + delay             s:  median +0.00  sd 4.78  worst +10.50  (n 8)
+                                    ml: median -0.05  sd 4.93  worst +10.70  (n 8)
+   (a) g stable + 2 s (fixed)       s:  median -2.75  sd 4.59  worst +7.50  (n 8)
+                                    ml: median -4.30  sd 5.08  worst -6.30  (n 8)
+   (a') g linear stable + delay     s:  median +0.00  sd 4.77  worst +10.50  (n 8)
+                                    ml: median -0.00  sd 4.69  worst +10.70  (n 8)
+   (b) puck volume >= V             s:  median +0.25  sd 3.99  worst +8.50  (n 8)
+                                    ml: median +0.30  sd 3.22  worst +6.70  (n 8)
+   (b') In - Out >= V (no circuit)  s:  median +0.25  sd 3.99  worst +8.50  (n 8)
+                                    ml: median +0.30  sd 3.22  worst +6.70  (n 8)
+   (c) later of (a) and (b)         s:  median +0.25  sd 5.20  worst +10.50  (n 8)
+                                    ml: median +0.30  sd 5.02  worst +10.70  (n 8)
+   (c') mean of (a) and (b)         s:  median +0.12  sd 4.05  worst +8.50  (n 8)
+                                    ml: median +0.12  sd 3.62  worst +7.20  (n 8)
+
+== Detectors (sensors In x 1.22, circuit air+elastic), leave-one-out on 8 coffees; error = detected - true
+   fixed time from the start        s:  median +0.00  sd 1.78  worst +3.50  (n 8)
+                                    ml: median +0.00  sd 1.87  worst +4.00  (n 8)
+   P >= 1 bar + delay               s:  median +0.00  sd 1.58  worst -2.50  (n 8)
+                                    ml: median +0.00  sd 1.55  worst +2.92  (n 8)
+   P >= 8 bar + delay               s:  median +0.00  sd 2.39  worst -5.50  (n 8)
+                                    ml: median -0.11  sd 2.22  worst -3.22  (n 8)
+   PuckResistance + delay           s:  median +0.00  sd 1.78  worst +3.50  (n 8)
+                                    ml: median +0.00  sd 1.87  worst +4.00  (n 8)
+   (a) g stable + delay             s:  median +0.00  sd 3.68  worst -7.50  (n 8)
+                                    ml: median +0.00  sd 5.61  worst -12.55  (n 8)
+   (a) g stable + 2 s (fixed)       s:  median +2.50  sd 3.68  worst +7.50  (n 8)
+                                    ml: median +3.14  sd 6.11  worst +12.09  (n 8)
+   (a') g linear stable + delay     s:  median +0.00  sd 4.36  worst -8.50  (n 8)
+                                    ml: median +0.54  sd 7.31  worst -16.95  (n 8)
+   (b) puck volume >= V             s:  median +0.25  sd 3.65  worst +6.00  (n 8)
+                                    ml: median +0.42  sd 5.13  worst -8.38  (n 8)
+   (b') In - Out >= V (no circuit)  s:  median +0.25  sd 3.21  worst +6.00  (n 8)
+                                    ml: median +0.42  sd 3.86  worst +6.84  (n 8)
+   (c) later of (a) and (b)         s:  median +1.75  sd 2.57  worst +6.00  (n 8)
+                                    ml: median +2.85  sd 3.11  worst +7.33  (n 8)
+   (c') mean of (a) and (b)         s:  median +0.00  sd 2.15  worst +3.50  (n 8)
+                                    ml: median +0.00  sd 2.94  worst -4.33  (n 8)
+
+== Detectors (sensors In x 1.22, circuit elastic only), leave-one-out on 8 coffees; error = detected - true
+   fixed time from the start        s:  median +0.00  sd 1.78  worst +3.50  (n 8)
+                                    ml: median +0.00  sd 1.87  worst +4.00  (n 8)
+   P >= 1 bar + delay               s:  median +0.00  sd 1.58  worst -2.50  (n 8)
+                                    ml: median +0.00  sd 1.55  worst +2.92  (n 8)
+   P >= 8 bar + delay               s:  median +0.00  sd 2.39  worst -5.50  (n 8)
+                                    ml: median -0.11  sd 2.22  worst -3.22  (n 8)
+   PuckResistance + delay           s:  median +0.00  sd 1.78  worst +3.50  (n 8)
+                                    ml: median +0.00  sd 1.87  worst +4.00  (n 8)
+   (a) g stable + delay             s:  median +0.00  sd 3.21  worst +7.00  (n 8)
+                                    ml: median +0.00  sd 4.09  worst +9.14  (n 8)
+   (a) g stable + 2 s (fixed)       s:  median -3.00  sd 3.21  worst -5.50  (n 8)
+                                    ml: median -5.77  sd 4.72  worst -8.38  (n 8)
+   (a') g linear stable + delay     s:  median +0.00  sd 5.14  worst +6.50  (n 8)
+                                    ml: median +0.45  sd 7.78  worst +11.80  (n 8)
+   (b) puck volume >= V             s:  median +0.25  sd 3.21  worst +6.00  (n 8)
+                                    ml: median +0.42  sd 3.86  worst +6.84  (n 8)
+   (b') In - Out >= V (no circuit)  s:  median +0.25  sd 3.21  worst +6.00  (n 8)
+                                    ml: median +0.42  sd 3.86  worst +6.84  (n 8)
+   (c) later of (a) and (b)         s:  median +0.25  sd 3.46  worst +7.00  (n 8)
+                                    ml: median +0.42  sd 4.27  worst +9.14  (n 8)
+   (c') mean of (a) and (b)         s:  median +0.25  sd 2.80  worst +6.25  (n 8)
+                                    ml: median +0.42  sd 3.55  worst +7.93  (n 8)
+
+== Resolution: the true first drop is somewhere in the 0.5 s before its sample (+ the delay of the scale); a perfect detector on these curves still shows sd ~ 0.14 s
+
+== PuckResistance where it ran (Auto pre-infusion, weighed, no pressure curve)
+   #148 Const_Flow: PuckResistance at 9.0 s, first drop at 13.0 s
+   #149 Const_Flow: PuckResistance at 11.0 s, first drop at 15.5 s

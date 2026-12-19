@@ -6,16 +6,17 @@ Rédigé en français à la demande de l'utilisateur.
 
 ## Verdict court
 
-**Sur les données disponibles, l'hypothèse n'est pas confirmée : un délai fixe depuis le départ prédit la première goutte mieux que
-la stabilisation de g, que le volume net et que leur combinaison.** Mais les 7 cafés utilisables ont tous le même profil (Gagne 1/3),
-la même balance et sans doute la même dose : l'horloge du profil y fait presque tout. Les données ne permettent pas de trancher
-pour d'autres moutures, doses ou profils (voir « Ce qu'il faut »).
+**Sur les 11 cafés disponibles, l'hypothèse n'est pas confirmée : le passage de la pression à 1 bar suivi d'un délai appris
+(écart-type 1,7 s, 1,5 ml) et même un délai fixe depuis le départ (1,9 s) prédisent la première goutte bien mieux que la
+stabilisation de g (5,8 s), que le volume net (6,2 s) et que leur combinaison.** Les 11 cafés ont tous le même profil (Gagne 1/3) ;
+dose et mouture ne sont pas notées. Le volume net est en plus faussé sur #224-226 par un comportement nouveau du capteur Out (§4).
 
 ## 1. Inventaire
 
 | Courbes | Nombre | Pression | Balance | Conditions |
 |---|---|---|---|---|
-| Cafés #189-193, #198, #209 | **7** | oui | oui | Gagne 1/3, pas de pré-infusion, cible 60 g ; dose et mouture non notées (#189 trop grossier, #190 plus fin d'après les notes) |
+| Cafés #189-193, #198, #209 | **7** | oui | oui | Gagne 1/3, pas de pré-infusion, cible 60 g ; dose et mouture non notées (#189 trop grossier, #190 plus fin d'après les notes) ; 2026-12-12 à 12-14 |
+| Cafés #223-226 | **4** | oui | oui | Gagne 1/3, cible 60 g, entre le 14 et le 19-12 ; dose et mouture non notées. Lus sur la machine le 2026-12-19 |
 | Café #194 | 1 | oui | non (courbe de poids perdue) | Gagne 1/3 |
 | Cafés #148, #149 | 2 | non | oui | Const_Flow, pré-infusion **Auto** (PuckResistance a tourné) |
 | #181-187 | 7 | oui | non | panier aveugle **vidé** (réglage de la régulation, 2026-12-12) |
@@ -24,17 +25,18 @@ pour d'autres moutures, doses ou profils (voir « Ce qu'il faut »).
 
 Courbes : un point toutes les 0,5 s ; In, Out (ml dans l'intervalle, au 0,1 ml), pression filtrée en fin d'intervalle (0,1 bar), poids
 (variation au 0,1 g), consigne, niveau de pompe ; température et chauffe depuis #195. Toutes les courbes utilisées sont dans
-`machine/tools/mpc/records/` ; #181-188 et #148-149 y ont été importées le 2026-12-19 depuis `logs/journal_history.txt` (copie des
-relevés du 28-11 au 14-12), avec `mpc/import_journal.py`. Le journal de la machine n'a pas été relu.
+`machine/tools/mpc/records/`, importées avec `mpc/import_journal.py` : #181-188 et #148-149 depuis `logs/journal_history.txt` (copie
+des relevés du 28-11 au 14-12), #223-226 depuis le journal lu par le bridge le 2026-12-19 (`logs/journal_2026-12-19.txt`, non versionné).
+#215-222 de ce journal : surpressions en MANUAL et arrêts à froid, sans courbe utile.
 
 À confirmer par toi : #181-187 = panier aveugle vidé, #188 = panier aveugle plein d'eau ?
 
 ## 2. Vérité terrain
 
 Première goutte = premier point où le poids cumulé dépasse le seuil et y reste 3 s. Le premier poids non nul vaut déjà 0,3 à 0,6 g
-(la balance saute) : seuils 0,1 / 0,2 / 0,3 g donnent **exactement les mêmes instants** (0,5 g décale #192 et #209 de 0,5 s).
-Instants : 18,0 à 21,0 s (médiane 18,5 s, écart-type 1,1 s). La goutte arrive toujours à la fin de la rampe de pression du profil,
-à 8,3-9,3 bar.
+(la balance saute) : seuils 0,1 / 0,2 / 0,3 g donnent **exactement les mêmes instants** (0,5 g décale certains tirs de 0,5 s).
+Instants : 15,0 à 21,0 s (médiane 18,5 s, écart-type 1,8 s). La goutte arrive toujours vers la fin de la rampe de pression du profil,
+à 8,0-9,3 bar.
 
 ## 3. Compliance C
 
@@ -54,31 +56,37 @@ Il en ressort V(P) point par point ; la pression de l'OPV (10,6 bar) n'est pas a
 
 ## 4. Détecteurs
 
-Chaque paramètre (délai, seuil) est appris sur les 6 autres cafés et testé sur le 7e (validation « leave-one-out ») : aucun ne voit
-la balance. Erreur = détecté − vrai ; en ml = In − Out entre les deux instants. Variante retenue : In × 1,22, circuit élastique seul
+Chaque paramètre (délai, seuil) est appris sur les 10 autres cafés et testé sur le 11e (validation « leave-one-out ») : aucun ne
+voit la balance. Erreur = détecté − vrai ; en ml = In − Out entre les deux instants. Variante : In × 1,22, circuit élastique seul
 (les autres variantes sont dans `results.txt` et ne changent pas le classement).
 
-| Détecteur | Médiane (s) | Écart-type (s) | Pire (s) | Écart-type (ml) | Pire (ml) |
+| Détecteur | Médiane (s) | Écart-type (s) | Pire (s) | Écart-type (ml) | Sans #224-226, écart-type (s) |
 |---|---|---|---|---|---|
-| Délai fixe depuis le départ | +0,5 | **1,4** | −2,5 | **1,5** | −2,1 |
-| P ≥ 1 bar + délai | +0,5 | 1,5 | −2,5 | 1,5 | +2,1 |
-| P ≥ 8 bar + délai | −0,5 | 2,3 | −5,0 | 2,0 | +3,1 |
-| (a) g stable + délai appris | +0,5 | 2,3 | +4,5 | 3,2 | +7,5 |
-| (a) g stable + 2 s (comme GaggiMate) | −3,0 | 2,1 | −5,5 | 3,4 | −8,4 |
-| (b) volume net dans la galette ≥ seuil | +0,5 | 3,1 | +6,5 | 3,6 | +7,2 |
-| (c) le plus tardif de (a) et (b) | +0,5 | 3,1 | +6,5 | 3,8 | +7,5 |
-| (c') moyenne de (a) et (b) | +0,5 | 2,1 | +3,5 | 2,6 | +5,4 |
+| Délai fixe depuis le départ | −0,3 | 1,9 | +3,5 | 1,7 | 1,8 |
+| **P ≥ 1 bar + délai** | −0,3 | **1,7** | −2,8 | **1,5** | **1,6** |
+| P ≥ 8 bar + délai | −0,5 | 2,0 | −5,0 | 1,6 | – |
+| (a) g stable + délai appris | −1,5 | 5,8 | +12,3 | 7,6 | 4,8 |
+| (a) g stable + 2 s (comme GaggiMate) | −2,5 | 4,9 | +9,5 | 6,1 | 4,6 |
+| (b) volume net dans la galette ≥ seuil | 0,0 | 6,2 | +13,5 | 7,7 | 4,0 |
+| (c) le plus tardif de (a) et (b) | +3,8 | 6,4 | +13,5 | 8,3 | – |
+| (c') moyenne de (a) et (b) | +0,4 | 5,7 | +11,1 | 7,1 | 4,1 |
 
-Capteurs bruts : même classement, (a) et (b) un peu pires (écart-type 3,5 et 4,0 s).
+(Dernière colonne : capteurs bruts, `out/results_without_224-226.txt`.) Sur les 7 premiers cafés seuls, le délai fixe était premier
+(1,4 s) et P ≥ 1 bar second (1,5 s) : avec 11 tirs, l'ordre s'inverse de peu, l'écart n'est pas significatif.
 
 - **(a) g** : g chute pendant le remplissage puis se stabilise vers 12-14 s, quand la pression monte doucement vers 1,5-2 bar, soit
-  5 à 8 s avant la goutte. Le détecteur repère surtout la forme du profil. Sur 48 réglages (tolérance, fenêtre, pression minimale),
-  le meilleur, choisi en connaissant la vérité donc optimiste, ne fait qu'égaler le délai fixe (1,42 s). g en P (linéaire) n'est pas meilleur.
-- **(b) volume** : In − Out à la goutte vaut 52 à 61 ml (écart-type 3,0 ml, 5 %), un écart relatif proche de celui du temps (6 %).
-  Mais près de la goutte le débit net n'est que de ~1 ml/s : 3 ml d'écart = 3 s. **L'hypothèse « le volume est plus constant qu'un délai »
-  ne tient pas ici.** #190 (mouture plus fine) a la goutte la plus tardive (20 s) avec le plus petit volume (52 ml). Le volume s'y
-  trompe de +6,5 s, le temps de −1,5 s seulement.
-- **(c)** : combiner ne gagne pas ; la moyenne lisse les pires cas sans battre le délai fixe.
+  plusieurs secondes avant la goutte. Le détecteur repère surtout la forme du profil. Sur 48 réglages (tolérance, fenêtre, pression
+  minimale), le meilleur, choisi en connaissant la vérité donc optimiste, atteint 2,1 s (médiane des réglages : 5,3 s) : toujours
+  moins bon que la pression. g en P (linéaire) n'est pas meilleur.
+- **(b) volume** : In − Out à la goutte vaut 52 à 61 ml sur #189-209, mais 46-53 ml sur #223-226. Près de la goutte le débit net
+  n'est que de ~1 ml/s : 3 ml d'écart = 3 s. **L'hypothèse « le volume est plus constant qu'un délai » ne tient pas ici.** #190
+  (mouture plus fine) : goutte tardive (20 s) avec un petit volume (52 ml) ; #223 : goutte précoce (15 s), volume moyen (53 ml).
+- **Capteur Out sur #224-226 (nouveau)** : Out compte 0,1-0,3 ml par 0,5 s dès 1,5 s, à 0,1 bar, alors que l'OPV ne s'ouvre qu'à
+  10,6 bar ; puis il débite 0,5-1,3 ml par 0,5 s dès 2-4 bar (0,2-0,4 avant), et sur #225 il dépasse In à 9 bar pendant que le
+  café coule, ce qui est impossible. Out total : 42-58 ml contre 22-43 avant. Cause à chercher (OPV qui fuit à basse pression,
+  vapeur ou bulles dans le retour, parasite sur A2 ?) : tant qu'elle n'est pas comprise, **tout volume net est suspect**. Les
+  détecteurs à pression ne sont pas touchés.
+- **(c)** : combiner ne gagne pas.
 
 ## 5. Résolution de 0,5 s
 
@@ -91,8 +99,8 @@ Capteurs bruts : même classement, (a) et (b) un peu pires (écart-type 3,5 et 4
 
 ## 6. PuckResistance (pré-infusion Auto) contre la pression
 
-- Rejoué sur les 7 cafés Gagne, il se déclenche à **10,5 s à chaque tir** : c'est la baisse de pompe du profil à 9,5 s (80 → 65 → 50 %),
-  pas la galette. La pression dépasse 1 bar plus tôt (7,5 à 9 s) et ne peut monter que si la galette résiste : elle mesure ce qu'on
+- Rejoué sur les 11 cafés Gagne, il se déclenche à **10,0-10,5 s à chaque tir** : c'est la baisse de pompe du profil à 9,5 s (80 → 65 → 50 %),
+  pas la galette. La pression dépasse 1 bar plus tôt (7,5 à 9,5 s) et ne peut monter que si la galette résiste : elle mesure ce qu'on
   veut, sans être trompée par un changement de niveau de pompe.
 - Là où il a vraiment tourné (#148, #149, Const_Flow, sans courbe de pression), la goutte est venue 4,0 et 4,5 s après sa détection.
 - Pour la fin de la pré-infusion, la pression est le meilleur signal, au moins en principe. **Je n'ai aucun tir avec à la fois
@@ -111,7 +119,8 @@ Lecture du journal (par le bridge, comme d'habitude) : `curl http://coffee-scree
 3. **Pré-infusion Auto avec pression et balance** : **5 tirs** (Ascaso ou Const_Flow en Auto) pour comparer PuckResistance et la
    pression à la goutte.
 4. **Compliance** : les 3 + 3 tirs au panier aveugle décrits au §3.
-5. **Capteurs à faible débit** : l'étalonnage pesé des deux capteurs à ~1-2 ml/s, déjà en attente : sans lui tout volume net
+5. **Le capteur Out de #224-226** : comprendre pourquoi il compte à 0,1 bar et dépasse In (§4), avant tout tir où le volume compte.
+6. **Capteurs à faible débit** : l'étalonnage pesé des deux capteurs à ~1-2 ml/s, déjà en attente : sans lui tout volume net
    dérive de ~20 %.
 
 ## Proposition pour FirstDrop.h (non écrite, à valider)

@@ -2,6 +2,7 @@
 
   py first_drop_analysis.py            # tables on stdout, figures in out/
   py first_drop_analysis.py --thr 0.2  # weight threshold of the true first drop (g)
+  py first_drop_analysis.py --exclude 224 225 226 --no-figures   # without some coffees
 
 Reads every curve of machine/tools/mpc/records/ (add new ones with mpc/import_journal.py). Needs numpy and matplotlib. The scale is ONLY the ground truth: no detector reads it.
 
@@ -366,10 +367,11 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--thr", type=float, default=0.2, help="weight threshold of the true first drop (g)")
     ap.add_argument("--no-figures", action="store_true")
+    ap.add_argument("--exclude", type=int, nargs="*", default=[], help="coffees left out (numbers)")
     o = ap.parse_args()
 
     shots = load_all()
-    coffees = weighed_coffees(shots)
+    coffees = [n for n in weighed_coffees(shots) if n not in o.exclude]
     blind = [n for n in BLIND_BASKET if n in shots]
 
     print("== Inventory")
