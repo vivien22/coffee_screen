@@ -11,6 +11,7 @@ import org.json.JSONObject;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URI;
 import java.net.URLEncoder;
@@ -140,6 +141,23 @@ final class BridgeLink {
             return new JSONObject(request("GET", "/state", timeoutMs));
         } catch (JSONException e) {
             throw new IOException("not the coffee bridge");
+        }
+    }
+
+    /** The APK the bridge keeps, written to out; returns its MD5. */
+    String downloadApp(OutputStream out) throws IOException {
+        HttpURLConnection connection = (HttpURLConnection) URI.create(base + "/app.apk").toURL().openConnection();
+        try {
+            connection.setConnectTimeout(COMMAND_TIMEOUT_MS);
+            connection.setReadTimeout(COMMAND_TIMEOUT_MS);
+            if (connection.getResponseCode() != 200) {
+                throw new IOException("the bridge answered " + connection.getResponseCode());
+            }
+            try (InputStream in = connection.getInputStream()) {
+                return AppUpdate.copy(in, out);
+            }
+        } finally {
+            connection.disconnect();
         }
     }
 

@@ -277,6 +277,11 @@ bridge was a repository of its own (github.com/vivien22/esp32_bridge, archived) 
   switched off during it) is tried again at the next start, 3 writes at most, then it is dropped. A new upload replaces the pending
   image; `POST /update/cancel` (same user) drops it (also a button on `/status`). After a restart of the bridge, `pendingMinutes`
   counts from that restart.
+- **The phone app over the Wi-Fi:** `POST /app` (user `admin`, the OTA password) keeps one APK in the flash (LittleFS,
+  `/app.apk`, 3 MB at most with the other files), `GET /app.apk` gives it back and `/state` tells its MD5 (`appMd5`, empty without
+  one). `tools/check.sh deploy app` sends it; the app offers to install it when it is not the one it runs. The web server answers
+  nothing else during the two transfers. The first time, Android asks to allow the app to install apps (on Samsung the "Auto
+  Blocker" may also have to be off), and it only takes an APK signed with the same key (the same PC).
 - **Versions** (on `/status`, in `/state`, and the bridge's at each boot in `/log`): `bridgeVersion`, from git at the build
   (`tools/version.py` at the root of the repository writes `src/bridge/version.h`, not committed: `<hash>[+dirty] <date and time of
   the commit>`, the last commit that touches the bridge or the journal page, `custom_version_paths` of `platformio.ini`); `r4Version`, the answer

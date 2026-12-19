@@ -6,7 +6,8 @@
 #   sh tools/check.sh app              the same, then the Android app is built
 #   sh tools/check.sh versions         only what runs (asked to the bridge) against what this tree builds, for the R4 and the bridge
 #   sh tools/check.sh deploy [parts]   the checks and the app, then every part whose running version differs from the one built here:
-#                                      r4 (flashed by the bridge), bridge (OTA), app (adb). [parts] limits it, e.g. "deploy bridge app".
+#                                      r4 (flashed by the bridge), bridge (OTA), app (sent to the
+#                                      bridge, the app offers it; also installed by adb if a phone is there). [parts] limits it, e.g. "deploy bridge app".
 #                                      Machine off: the R4 is written later by the bridge (line WAIT, exit status 2 instead of 0)
 #
 # The paths of the PC come from the environment, or from tools/check.local.sh (not committed) if it exists, e.g.:
@@ -181,17 +182,30 @@ else
   fail "bridge OTA (often stops at 97 %: run again)" "$LOG/bridge.log" "Error|error" 5
 fi
 
-# 8. the app on the phone
+# 8. the app: kept by the bridge (the app offers it over the Wi-Fi), and installed at once on a phone on adb
+apk=app/app/build/outputs/apk/debug/app-debug.apk
 if ! wants app; then
-  echo "skip app install (not asked)"
-elif "$ADB" devices | grep -q "device$"; then
-  if "$ADB" install -r app/app/build/outputs/apk/debug/app-debug.apk 2>&1 | grep -q Success; then
-    echo "ok   app installed"
-  else
-    echo "FAIL app install"; status=1
-  fi
+  echo "skip app (not asked)"
 else
-  echo "skip app install: no phone on adb (USB debugging)"
+  md5=$(md5sum "$apk" | cut -c1-32)
+  for i in 1 2 3 4 5 6 7 8 9 10; do s=$(state); [ -n "$s" ] && break; sleep 3; done   # the bridge may be restarting
+  if [ "$(echo "$s" | field appMd5)" = "$md5" ]; then
+    echo "ok   bridge already keeps this app"
+  else
+    OTA=$(sed -n 's/.*OTA_PASSWORD *"\(.*\)".*/\1/p' bridge/src/bridge/wifi_secrets.h)
+    reply=$(curl -s -m 300 -u "admin:$OTA" -F "apk=@$apk" "http://$BRIDGE/app")
+    case "$reply" in
+      "OK $md5") echo "ok   app sent to the bridge (the phone app offers the update)" ;;
+      *) echo "FAIL app to the bridge: $(echo "$reply" | head -1)"; status=1 ;;
+    esac
+  fi
+  if "$ADB" devices | grep -q "device$"; then
+    if "$ADB" install -r "$apk" 2>&1 | grep -q Success; then
+      echo "ok   app installed by adb"
+    else
+      echo "FAIL app install"; status=1
+    fi
+  fi
 fi
 # 2: everything went well but the R4 is not written yet (PENDING above)
 [ $status = 0 ] && [ $pending = 1 ] && exit 2

@@ -16,11 +16,14 @@
 //   its next start, 3 tries at most). POST /update/cancel drops it.
 // - Versions: the bridge's own (git, tools/version.py), the R4's (its answer to v, asked at each connection) and the pending image's
 //   (the text COFFEE_VERSION= in it), on /status and /state.
+// - The phone app over the Wi-Fi: POST /app with its APK (user admin, the OTA password) keeps it in the flash, GET /app.apk gives it
+//   back, /state tells its MD5 (appMd5): the app offers to install it when it is not the one it runs.
 
 #include <Arduino.h>
 #include <ArduinoOTA.h>
 #include <ESPmDNS.h>
 #include <LittleFS.h>
+#include <MD5Builder.h>
 #include <Preferences.h>
 #include <TimemoreDot.h>
 #include <UsbCdcHost.h>
@@ -172,7 +175,7 @@ static bool imageComplete = false;   // the upload of the image ended (UPLOAD_FI
 static uint8_t *image = nullptr;
 static size_t imageLength = 0;
 static volatile bool updating = false;
-static volatile uint32_t lastUploadMs = 0;      // the last piece of a POST /update received (0: none): the Wi-Fi does not move then
+static volatile uint32_t lastUploadMs = 0;      // the last piece of a POST /update or /app received (0: none): the Wi-Fi does not move then
 static volatile bool bridgeOtaRunning = false;  // the bridge itself is being updated (ArduinoOTA)
 static char updateText[160] = "none since the start";
 static volatile int updatePercent = -1;   // the writing, -1 outside it
@@ -1065,6 +1068,120 @@ static void handleUpdateCancel() {
   web.send(303, "text/plain", "");
 }
 
+// ---------------------------------------------------------------- The phone app, kept in the flash
+
+// One APK: the old one is removed before the new one is written (the partition has no room for two). The MD5 is written last and
+// removed first: an APK without it (an upload cut by a restart) is never offered.
+static const char *APP_FILE = "/app.apk";
+static const char *APP_MD5_FILE = "/app.md5";
+static char appMd5[33] = "";   // "" = no app kept
+static File appUpload;
+static MD5Builder appDigest;
+static const char *appWrong = nullptr;
+static bool appComplete = false;
+
+static void forgetApp() {
+  appMd5[0] = '\0';
+  LittleFS.remove(APP_MD5_FILE);
+  LittleFS.remove(APP_FILE);
+}
+
+static void loadApp() {
+  if (!flashReady || !LittleFS.exists(APP_MD5_FILE) || !LittleFS.exists(APP_FILE)) {
+    return;
+  }
+  File file = LittleFS.open(APP_MD5_FILE, "r");
+  const String md5 = file ? file.readStringUntil('\n') : String();
+  if (file) {
+    file.close();
+  }
+  if (md5.length() == 32) {
+    strcpy(appMd5, md5.c_str());
+  }
+}
+
+// The body of POST /app, piece by piece, straight to the flash
+static void handleAppUpload() {
+  HTTPUpload &upload = web.upload();
+  if (!flashReady || updating || !web.authenticate(UPDATE_USER, OTA_PASSWORD)) {
+    return;
+  }
+  lastUploadMs = millis() | 1;
+  if (upload.status == UPLOAD_FILE_START) {
+    forgetApp();
+    appComplete = false;
+    appWrong = nullptr;
+    appDigest.begin();
+    appUpload = LittleFS.open(APP_FILE, "w");
+    if (!appUpload) {
+      appWrong = "the flash could not be written";
+    }
+  } else if (upload.status == UPLOAD_FILE_WRITE) {
+    if (appWrong == nullptr && upload.totalSize == 0 && (upload.currentSize < 2 || memcmp(upload.buf, "PK", 2) != 0)) {
+      appWrong = "not an APK";
+    }
+    if (appWrong == nullptr) {
+      if (appUpload.write(upload.buf, upload.currentSize) != upload.currentSize) {
+        appWrong = "too big for the flash of the bridge";
+      }
+      appDigest.add(upload.buf, upload.currentSize);
+    }
+  } else if (upload.status == UPLOAD_FILE_END) {
+    if (appUpload) {
+      appUpload.close();
+    }
+    appComplete = true;
+  } else if (upload.status == UPLOAD_FILE_ABORTED) {
+    if (appUpload) {
+      appUpload.close();
+    }
+    forgetApp();
+  }
+}
+
+static void handleApp() {
+  if (!web.authenticate(UPDATE_USER, OTA_PASSWORD)) {
+    web.requestAuthentication();
+    return;
+  }
+  if (updating) {
+    web.send(409, "text/plain", "The R4 is being written: try again.\n");
+    return;
+  }
+  const char *wrong = !flashReady ? "no file system on this bridge" : !appComplete ? "no complete APK in the request" : appWrong;
+  appComplete = false;
+  if (wrong == nullptr) {
+    appDigest.calculate();
+    const String md5 = appDigest.toString();
+    File file = LittleFS.open(APP_MD5_FILE, "w");
+    if (file && file.print(md5) == md5.length()) {
+      strcpy(appMd5, md5.c_str());
+    } else {
+      wrong = "the flash could not be written";
+    }
+    if (file) {
+      file.close();
+    }
+  }
+  if (wrong) {
+    forgetApp();
+    sendPendingText(400, "Refused: %s.\n", wrong);
+    return;
+  }
+  logEvent("App: a new APK is kept (%.8s)", appMd5);
+  sendPendingText(200, "OK %s\n", appMd5);
+}
+
+static void handleAppDownload() {
+  File file = appMd5[0] ? LittleFS.open(APP_FILE, "r") : File();
+  if (!file) {
+    web.send(404, "text/plain", "No app kept by the bridge.\n");
+    return;
+  }
+  web.streamFile(file, "application/vnd.android.package-archive");
+  file.close();
+}
+
 // 303: the tare is ASKED (the scale task sends it); 503: the scale is not connected
 static void handleTare() {
   const bool done = dot.isConnected();
@@ -1107,15 +1224,15 @@ static void handleState() {
     strcpy(pendingJson, "null");
   }
   // The versions (letters, digits and " .:+_-" only: no escaping needed). r4Version is the last one seen when "r4" is false.
-  char json[800];
+  char json[860];
   snprintf(json, sizeof(json),
            "{\"r4\":%s,\"bootloader\":%s,\"scale\":\"%s\",\"grams\":%s,\"battery\":%d,\"weightsSent\":%lu,\"weightsFailed\":%lu,"
            "\"rssi\":%d,\"usb\":\"%s\",\"updating\":%s,\"update\":\"%s\",\"updatePercent\":%d,"
-           "\"bridgeVersion\":\"%s\",\"r4Version\":\"%s\",\"pending\":%s,\"pendingMinutes\":%ld,\"pendingTries\":%d}",
+           "\"bridgeVersion\":\"%s\",\"r4Version\":\"%s\",\"pending\":%s,\"pendingMinutes\":%ld,\"pendingTries\":%d,\"appMd5\":\"%s\"}",
            r4.isConnected() ? "true" : "false", r4.isInBootloader() ? "true" : "false", TimemoreDot::stateName(dot.state()), grams,
            connected ? dot.batteryPercent() : -1, (unsigned long)weightsSent, (unsigned long)weightsFailed, (int)WiFi.RSSI(),
            r4.status(), updating ? "true" : "false", updateText, (int)updatePercent, BRIDGE_VERSION, r4Version, pendingJson,
-           pending ? (long)((millis() - pendingSinceMs) / 60000) : -1L, pending ? tries : 0);
+           pending ? (long)((millis() - pendingSinceMs) / 60000) : -1L, pending ? tries : 0, appMd5);
   web.sendHeader("Cache-Control", "no-store");
   web.send(200, "application/json", json);
 }
@@ -1486,6 +1603,7 @@ void setup() {
     logEvent("Flash: no file system, a pending update is lost if the bridge restarts");
   }
   loadPendingImage();
+  loadApp();
   journalCopy = static_cast<char *>(psramFound() ? ps_malloc(ANSWER_SIZE + 1) : nullptr);   // no PSRAM: no copy
   loadJournalCopy();
   logEvent("Bridge version " BRIDGE_VERSION);
@@ -1556,6 +1674,8 @@ void setup() {
   web.on("/tare", HTTP_POST, handleTare);
   web.on("/update", HTTP_POST, handleUpdate, handleUpdateUpload);
   web.on("/update/cancel", HTTP_POST, handleUpdateCancel);
+  web.on("/app", HTTP_POST, handleApp, handleAppUpload);
+  web.on("/app.apk", HTTP_GET, handleAppDownload);
   web.begin();
 }
 

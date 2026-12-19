@@ -4,6 +4,8 @@
     <!-- The phone is the USB host. The network: only the coffee bridge (BridgeLink), on the local Wi-Fi, in plain HTTP. -->
     <uses-feature android:name="android.hardware.usb.host" />
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- The update of the app from the bridge (AppUpdate): the user confirms each one -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
     <!-- The Bluetooth scale (Timemore Dot, ScaleLink). Android 12 and later: search and connect, never used for the location.
          Before: the old permissions, and the location that a Bluetooth search needs there. -->

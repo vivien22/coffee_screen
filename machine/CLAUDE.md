@@ -164,6 +164,8 @@ CJMCU-111 encoder, MAX31865 + PT100, heater driven by a model of the boiler, pum
   `./gradlew assembleDebug` in `app/` (root) with `JAVA_HOME` = `C:/Program Files/Android/Android Studio/jbr`.
   The CI builds it too on every push (job `android` of `.github/workflows/app.yml` at the root, asked by the user 2026-12-06) and keeps the debug
   APK as the artifact `coffee-journal-debug-apk` (signed with the runner's debug key: uninstall an app from the PC before installing it).
+  Update over the Wi-Fi (asked 2026-12-19): the bridge keeps the APK sent by `tools/check.sh deploy app` and the app installs it
+  (`AppUpdate`, compared by the MD5 of the APK; `bridge/README.md`).
 - Bluetooth scale (asked by the user 2026-12-05): the app (`ScaleLink`, `TimemoreProtocol` = port of `bridge/lib/TimemoreDot`, keep
   both the same) connects to the Timemore Dot by itself and sends `w <grams>` (never answered) while the machine is connected.
   An AUTO extraction started with fresh weights stops on the weight (`coffee/Scale`, `coffee/ScaleVolume`, Volume step 4 of

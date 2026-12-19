@@ -8,15 +8,18 @@ import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
+import android.content.pm.PackageInstaller;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.graphics.Insets;
+import android.net.Uri;
 import android.hardware.usb.UsbDevice;
 import android.hardware.usb.UsbManager;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.provider.Settings;
 import android.view.WindowInsets;
 import android.view.WindowManager;
 import android.webkit.JavascriptInterface;
@@ -45,11 +48,13 @@ import java.util.concurrent.atomic.AtomicBoolean;
  *
  * Without the machine on the USB, the app uses the coffee bridge over the Wi-Fi (BridgeLink, an ESP32 plugged into the machine in
  * place of the phone): looked for when the page opens, and by Connect. The bridge holds the scale itself: the scale of the phone is
- * stopped meanwhile, and the state and the weight of the bridge are shown instead (polled); the Tare button tares through it.
+ * stopped meanwhile, and the state and the weight of the bridge are shown instead (polled); the Tare button tares through it. The
+ * bridge also keeps an APK of this app: when it is not the one installed, the page offers to install it (AppUpdate).
  */
 public class MainActivity extends Activity {
 
     private static final String ACTION_PERMISSION = "fr.coffee.journal.USB_PERMISSION";
+    private static final String ACTION_INSTALL = "fr.coffee.journal.INSTALL";
     private static final String PREFERENCES = "journal";
     private static final String KEY_TEXT = "text";
     private static final String KEY_TIME = "time";
@@ -82,6 +87,26 @@ public class MainActivity extends Activity {
     private int pollFailures = 0;               // UI thread
     private final ExecutorService poller = Executors.newSingleThreadExecutor();
     private final Handler main = new Handler(Looper.getMainLooper());
+
+    // The update of the app from the bridge (AppUpdate)
+    private volatile String installedMd5 = "";   // of the APK running, read at the start
+    private String offeredMd5 = "";              // the APK of the bridge shown by the page, "" = none (UI thread)
+    private boolean updatingApp = false;         // downloading (UI thread): the bridge answers nothing else then
+
+    // What the installer of Android says
+    private final BroadcastReceiver installReceiver = new BroadcastReceiver() {
+        @SuppressWarnings("deprecation")
+        @Override
+        public void onReceive(Context context, Intent intent) {
+            int status = intent.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE);
+            if (status == PackageInstaller.STATUS_PENDING_USER_ACTION) {
+                startActivity((Intent) intent.getParcelableExtra(Intent.EXTRA_INTENT));   // "install this update?"
+            } else if (status != PackageInstaller.STATUS_SUCCESS) {   // (a success closes the app: nothing to show)
+                String why = intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE);
+                appNotice("App not updated" + (why == null ? "" : ": " + why), true);
+            }
+        }
+    };
 
     // The answer to the "allow access to the USB device?" question, and the machine being unplugged (or restarting)
     private final BroadcastReceiver usbReceiver = new BroadcastReceiver() {
@@ -126,9 +151,12 @@ public class MainActivity extends Activity {
         filter.addAction(UsbManager.ACTION_USB_DEVICE_DETACHED);
         if (Build.VERSION.SDK_INT >= 33) {
             registerReceiver(usbReceiver, filter, Context.RECEIVER_NOT_EXPORTED);
+            registerReceiver(installReceiver, new IntentFilter(ACTION_INSTALL), Context.RECEIVER_NOT_EXPORTED);
         } else {
             registerReceiver(usbReceiver, filter);
+            registerReceiver(installReceiver, new IntentFilter(ACTION_INSTALL));
         }
+        new Thread(() -> installedMd5 = AppUpdate.installedMd5(this)).start();
 
         web.setWebViewClient(new WebViewClient() {
             @Override
@@ -261,6 +289,7 @@ public class MainActivity extends Activity {
         poller.shutdown();
         weights.shutdown();
         unregisterReceiver(usbReceiver);
+        unregisterReceiver(installReceiver);
         serial.execute(this::closeLink);
         serial.shutdown();
         web.destroy();
@@ -345,6 +374,8 @@ public class MainActivity extends Activity {
 
     private void leaveBridge() {
         polled = null;
+        offeredMd5 = "";
+        appNotice("", false);
         main.removeCallbacksAndMessages(null);
         getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         if (!isDestroyed()) {
@@ -381,6 +412,7 @@ public class MainActivity extends Activity {
         }
         String grams = state.isNull("grams") ? "null" : String.valueOf(state.optDouble("grams"));
         call("scaleChanged(" + JSONObject.quote(scaleNow) + ", " + grams + ", " + state.optBoolean("r4") + ")");
+        offerUpdate(state.optString("appMd5"));
         main.postDelayed(this::poll, POLL_MS);
     }
 
@@ -388,11 +420,61 @@ public class MainActivity extends Activity {
         if (polled != target) {
             return;
         }
-        if (++pollFailures >= POLL_FAILURES_MAX) {
+        if (!updatingApp && ++pollFailures >= POLL_FAILURES_MAX) {
             disconnect("The coffee bridge does not answer any more (Wi-Fi).");
             return;
         }
         main.postDelayed(this::poll, POLL_MS);
+    }
+
+    // ------------------------------------------------------------ the update of the app
+
+    // The APK of the bridge is offered once when it is not the one installed
+    private void offerUpdate(String md5) {
+        if (updatingApp || installedMd5.isEmpty() || md5.equals(offeredMd5)) {
+            return;
+        }
+        offeredMd5 = md5;
+        boolean other = !md5.isEmpty() && !md5.equals(installedMd5);
+        appNotice(other ? "Another version of the app is on the bridge." : "", other);
+    }
+
+    // The line at the top of the page, with its Update button; an empty text without a button removes it
+    private void appNotice(String text, boolean button) {
+        call("(function(t,b){var p=document.getElementById('appUpdate');if(!t&&!b){if(p)p.remove();return;}"
+                + "if(!p){p=document.createElement('p');p.id='appUpdate';p.style.textAlign='center';document.body.prepend(p);}"
+                + "p.textContent=t+' ';if(b){var u=document.createElement('button');u.textContent='Update';"
+                + "u.onclick=function(){AndroidSerial.updateApp()};p.appendChild(u);}})("
+                + JSONObject.quote(text) + "," + button + ")");
+    }
+
+    private void updateApp() {
+        BridgeLink target = polled;
+        if (target == null || updatingApp || offeredMd5.isEmpty()) {
+            return;
+        }
+        if (!getPackageManager().canRequestPackageInstalls()) {
+            appNotice("Allow this app to install apps, come back and tap Update.", true);
+            startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + getPackageName())));
+            return;
+        }
+        updatingApp = true;
+        appNotice("Downloading the app...", false);
+        String md5 = offeredMd5;
+        serial.execute(() -> {
+            String failure = null;
+            try {
+                AppUpdate.install(this, target, md5, ACTION_INSTALL);
+            } catch (IOException | RuntimeException e) {
+                failure = "App not updated: " + e.getMessage();
+            }
+            String message = failure;
+            runOnUiThread(() -> {
+                updatingApp = false;
+                // without a failure the installer asks now; the button stays in case the question is dismissed
+                appNotice(message != null ? message : "Confirm the installation.", true);
+            });
+        });
     }
 
     // The temperature and the boiler for the button of the home page. Not a command of the user: nothing is refused while it goes (the
@@ -508,6 +590,11 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public void connect() {
             runOnUiThread(MainActivity.this::connect);
+        }
+
+        @JavascriptInterface
+        public void updateApp() {
+            runOnUiThread(MainActivity.this::updateApp);
         }
 
         @JavascriptInterface
