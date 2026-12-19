@@ -22,7 +22,7 @@
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher"
         android:label="Ascaso connect"
-        android:theme="@android:style/Theme.DeviceDefault.DayNight">
+        android:theme="@style/AppTheme">
 
         <!-- configChanges: turning the phone keeps the page and the connection. Plugging the board in opens the app, which connects
              to it (USB_DEVICE_ATTACHED; Android asks the first time, "always" then also grants the access to the device). -->
