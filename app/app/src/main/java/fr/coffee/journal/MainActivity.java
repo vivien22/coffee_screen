@@ -61,6 +61,7 @@ public class MainActivity extends Activity {
     private final ExecutorService serial = Executors.newSingleThreadExecutor();   // everything that touches the port
     private MachineLink link;        // null = not connected; used by the thread "serial" only
     private boolean busy = false;    // used by the UI thread only
+    private boolean heatAsked = false;   // an h is waiting for its answer (UI thread)
     private boolean pageReady = false;       // the page can be told about the link (UI thread, as the next one)
     private boolean pluggedIn = false;       // the board was plugged in and is not connected yet: connect once the page is there
 
@@ -394,6 +395,32 @@ public class MainActivity extends Activity {
         main.postDelayed(this::poll, POLL_MS);
     }
 
+    // The temperature and the boiler for the button of the home page. Not a command of the user: nothing is refused while it goes (the
+    // others wait their turn on the serial thread), and a failure only hides the button
+    private void askHeat() {
+        if (heatAsked || busy) {
+            return;
+        }
+        heatAsked = true;
+        serial.execute(() -> {
+            String text = "";
+            try {
+                if (link != null) {
+                    text = link.exchange("h");
+                } else if (bridge != null) {
+                    text = bridge.exchange("h", new long[] {-1});
+                }
+            } catch (Exception ignored) {
+                // the next one is asked in a moment
+            }
+            String answer = text;
+            runOnUiThread(() -> {
+                heatAsked = false;
+                call("heatReceived(" + JSONObject.quote(answer) + ")");
+            });
+        });
+    }
+
     // Sends a command on the serial thread (several seconds at worst)
     private void send(String command) {
         if (busy) {
@@ -519,6 +546,11 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public void read() {
             runOnUiThread(() -> send(JOURNAL));
+        }
+
+        @JavascriptInterface
+        public void heat() {
+            runOnUiThread(MainActivity.this::askHeat);
         }
 
         @JavascriptInterface

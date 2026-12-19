@@ -27,7 +27,7 @@ struct Settings {
   int16_t steamingTemperature;   // degrees C (SteamingTemp: the setpoint of the steaming mode)
   int16_t flowLimit;             // tenths of ml/s, the flow limit of the main extraction, 0 = off (see pump/FlowLimit.h)
   int16_t warm;                  // ml, water of the warm up of the cup (long push of the select button)
-  int16_t profile;               // the profile chosen by turning the encoder at rest (coffee/ShotProfile.h, profileAt()), 0 = AUTO
+  int16_t profile;               // the profile chosen by turning the encoder at rest (coffee/ShotProfile.h, profileAt()), the place in the menu
 
   // Not on the screen of the machine: changed from the phone (settings/RemoteSettings.h), stored apart (saveRemote())
   int16_t tempOffset;            // degrees C, the probe reads this much above the water at the grouphead (TEMPERATURE_OFFSET)

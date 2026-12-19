@@ -126,7 +126,7 @@ int main() {
     CHECK(std::abs((name.x0 + name.x1) / 2 - 120) <= 3);
     CHECK(insideTheRoundScreen() && onlyColorsOf(COLOR_TEXT));   // (nothing of the longer name is left)
   }
-  CHECK(profileNameWidth("Gagne 1/3") > profileNameWidth("Gagne 13"));   // the slash has a glyph
+  CHECK(profileNameWidth("Ascaso 1/3") > profileNameWidth("Ascaso 13"));   // the slash has a glyph
   beginDisplay(); drawProfileName("WWWWWWWWWWW", false); CHECK(count(COLOR_BG) == 240 * 240);   // too wide: not drawn
   beginDisplay(); drawProfileTitle();
   { const Ink title = inkIn(); CHECK(title.valid && title.y1 <= PROFILE_TITLE_BASELINE + 1 && std::abs((title.x0 + title.x1) / 2 - 120) <= 3);

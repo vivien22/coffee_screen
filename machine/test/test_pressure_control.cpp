@@ -95,7 +95,7 @@ int main() {
     CHECK(control.drive() < 100.0f);
   }
 
-  // ---- a ramp of 3 s from 2 to 9 bar (the transition of "Ramp 9 bar" of Gagne), from a pump that already runs
+  // ---- a ramp of 3 s from 2 to 9 bar (the transition of "Ramp 9 bar" of Adaptive), from a pump that already runs
   {
     Rig rig;
     PressureControl control;
@@ -113,7 +113,7 @@ int main() {
     (void)before;
   }
 
-  // ---- the journal #181 (blind basket, the first coffee of Gagne on the new transducer): the soak leaves the pressure at 3.5 bar with
+  // ---- the journal #181 (blind basket, the first coffee of Adaptive on the new transducer): the soak leaves the pressure at 3.5 bar with
   // the pump low, the ramp of the setpoint (3 s, from the measure) runs away from the pressure, the integral fills and the pressure goes
   // to 10.4 bar for a setpoint of 9. The plant is fitted on that journal (6 ml/s at full drive, 20 bar of pump head, 6 bar per ml/s
   // of leak, 0.8 ml/bar: 1.5 ml/s at 9 bar, the pump at 69 %)

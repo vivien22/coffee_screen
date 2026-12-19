@@ -2,7 +2,7 @@
   FirstDrop: when the first drop falls in the cup, without the scale (asked by the user 2026-12-19, after the study of
   tools/first_drop/compte_rendu.md). Pure logic: no sensor, no clock of its own (tested by test/test_first_drop.cpp).
 
-  What the study found on 11 weighed coffees (Gagne 1/3): the first drop comes a fairly constant DELAY after the pressure reached 1 bar
+  What the study found on 11 weighed coffees (Adaptive): the first drop comes a fairly constant DELAY after the pressure reached 1 bar
   (standard deviation 1.7 s, learned on the other coffees), far better than a volume pumped since then (6 to 7 ml) or than the
   conductance of the puck (5.8 s). So the drop is "1 bar, then the learned delay", and what is measured is the water pumped (In - Out)
   between 1 bar and that moment: it changes from one coffee to the next with the grind and the dose, and it is the part of the

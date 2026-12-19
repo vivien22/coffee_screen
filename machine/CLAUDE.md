@@ -284,7 +284,7 @@ CJMCU-111 encoder, MAX31865 + PT100, heater driven by a model of the boiler, pum
   `ShotProfile::requiredSensors()` is deduced from the phases (pressure pump / limit / target -> `PRESSURE_SENSOR`, constant flow ->
   `FLOW_OUT_SENSOR`), compared to the sensors of `Config.h` in `ShotProfile.cpp`. The scale never counts (plugged on the fly, said by the
   user). A new sensor = one `ProfileSensor` bit. `profileNameOfSlot()` names a profile that left the menu (journal). Test
-  `test_profile_menu` (built without the transducer; the other tests have it, so their menu is Ascaso, Const Flow, Gagne, Manual, Time).
+  `test_profile_menu` (built without the transducer; the other tests have it, so their menu is Ascaso, Const Flow, Adaptive, Manual, Time).
 - Profile slots (2026-12-08): the flash holds the `"slot"` of the JSON (`ShotProfile::slot`, `profileIndexOfSlot()`), never the index:
   byte 9, the stop delays (8140 by slot), the journal. NEVER change or reuse a slot; a new profile takes the next one (<= 7) and is added
   to `test_profile_slots`.
@@ -299,10 +299,10 @@ CJMCU-111 encoder, MAX31865 + PT100, heater driven by a model of the boiler, pum
   EEPROM 8184) with the arc, and its duration is set in place of the volume (`ParameterEditor::timed()`).
 - Coded on 2026-12-06 (decided by the user that day, nothing tried on the machine: no transducer yet; details in "Profiles with a
   pressure" of docs/DOCUMENTATION.md):
-  - Profiles: `docs/profiles/gagne.json` ("Gagne") built in beside current_auto ("Ascaso"); `PROFILE_LIST` in Profiles.h (manual.json is
+  - Profiles: `docs/profiles/adaptive.json` ("Adaptive") built in beside current_auto ("Ascaso"); `PROFILE_LIST` in Profiles.h (manual.json is
     `"utility": true`). Turning the encoder at rest selects the profile on the PROFILE SCREEN (asked 2026-12-06, variant B: "PROFILE" +
     short name + dots; first turn = backlight fade `PROFILE_FADE_OUT_MS` 80 / `PROFILE_FADE_IN_MS` 150, next turns fade the name only, back to
-    the usual screen 2.5 s (5 s until 2026-12-07) after the last turn or on any button; names "Ascaso" and "Gagne 1/3", '/' = code ':' of FontName; `ScreenController::selectProfile`,
+    the usual screen 2.5 s (5 s until 2026-12-07) after the last turn or on any button; names "Ascaso" and "Adaptive", '/' = code ':' of FontName; `ScreenController::selectProfile`,
     EEPROM byte 9); the volume is set in the settings mode. Since 2026-12-07 (asked) the FIRST turn only opens the screen on the profile in use. Only the menu volume overrides the JSON; phase temperatures ignored.
   - Pumps `pressure` / `flow` with limits, transitions, adaptive: `PumpController::step()`, `pump/PressureControl`
     (FF + PID, drive mapped to PUMP_START_LEVEL..100, level to the dimmer at most every PUMP_LEVEL_HOLD_MS). Gains are GUESSES from a

@@ -59,7 +59,7 @@ int main() {
 
   // ---- the notches of the encoder: Off, Auto, 1 ml, 2 ml... 50 ml
   {
-    Settings s = {};
+    Settings s = {}; s.profile = profileIndexOfSlot(0);
     ParameterEditor editor;
     editor.begin(s);
     editor.select(PARAMETER_PREINFUSION);

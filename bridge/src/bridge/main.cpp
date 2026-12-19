@@ -525,6 +525,10 @@ static bool hasReply() {
 }
 
 // The performance line (command p) is complete on its line "PERF ...", ended
+static bool hasHeatLine() {
+  return answerLength >= 5 && memcmp(answer, "HEAT ", 5) == 0 && memchr(answer, '\n', answerLength) != nullptr;
+}
+
 static bool hasPerfLine() {
   const size_t length = answerLength;
   size_t lineStart = 0;
@@ -553,11 +557,16 @@ static bool isDigits(const char *text, size_t length) {
 }
 
 // The commands of the phone app (MainActivity.Bridge) have a known end: j, s, "s @N", "s [@N ]name value", and p (the performance
-// line of the R4, to read its loop time over the Wi-Fi: it also starts the maxima again, as on the serial line).
-// Returns 0 if it is none of them, 1 for those answered by a list ending with END, 2 for a change answered by OK or ERR, 3 for p (a PERF line).
+// line of the R4, to read its loop time over the Wi-Fi: it also starts the maxima again, as on the serial line), h (the temperature and
+// the boiler, asked every 2 s by the home page).
+// Returns 0 if it is none of them, 1 for those answered by a list ending with END, 2 for a change answered by OK or ERR, 3 for p (a PERF line),
+// 5 for h (a HEAT line).
 static int knownCommandKind(const char *command) {
   if (strcmp(command, "p") == 0) {
     return 3;
+  }
+  if (strcmp(command, "h") == 0) {
+    return 5;
   }
   if (strcmp(command, "j") == 0 || strcmp(command, "s") == 0) {
     return 1;
@@ -702,7 +711,7 @@ static bool askR4(const char *command, int kind, bool &complete) {
     if (kind == 4) {
       complete = answerLength > 0 && millis() - lastDataMs >= FREE_ANSWER_QUIET_MS;
     } else {
-      complete = kind == 3 ? hasPerfLine() : kind == 2 ? hasReply() : endsWithEnd();
+      complete = kind == 5 ? hasHeatLine() : kind == 3 ? hasPerfLine() : kind == 2 ? hasReply() : endsWithEnd();
     }
     if (complete) {
       break;
@@ -726,7 +735,9 @@ static void exchange(const char *command, int kind) {
   }
 
   bool complete = false;
+  quietRead = kind == 5;   // asked every 2 s: not in /console
   const bool sent = askR4(command, kind, complete);
+  quietRead = false;
 
   if (answerLength == 0) {
     if (journal && sendJournalCopy()) {

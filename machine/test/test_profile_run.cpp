@@ -1,5 +1,5 @@
 // The profiles chosen with the encoder (Profiles.h, PROFILE_LIST) and the run of a profile with pressure and flow pumps, pressure
-// targets and a transition ("Gagne", docs/profiles/gagne.json) by ExtractionController, the pressure given by the test.
+// targets and a transition ("Adaptive", docs/profiles/adaptive.json) by ExtractionController, the pressure given by the test.
 
 #include <cstdio>
 #include <string.h>
@@ -17,23 +17,23 @@ static void pass(ExtractionController &e, uint32_t now, float bar, bool valid = 
 }
 
 int main() {
-  // ---- the list, alphabetical, every sensor fitted: Ascaso, Bloom, Const Flow, Gagne, Manual, Time; an index out of range gives the AUTO profile
+  // ---- the list, alphabetical, every sensor fitted: Ascaso, Bloom, Const Flow, Adaptive, Manual, Time; an index out of range gives the AUTO profile
   {
     CHECK(profileCount() == 6);
-    CHECK(profileStyle(0) == PROFILE_STYLE_VOLUME && profileStyle(3) == PROFILE_STYLE_VOLUME);
-    const ShotProfile &bloom = profileAt(1);
+    CHECK(profileStyle(1) == PROFILE_STYLE_VOLUME && profileStyle(0) == PROFILE_STYLE_VOLUME);
+    const ShotProfile &bloom = profileAt(2);
     CHECK(strcmp(bloom.id, "bloom") == 0 && bloom.menu == 1 && bloom.takesFlowLimit() && bloom.phaseCount == 3 && bloom.requiredSensors() == 0);
     CHECK(bloom.phases[0].pump.level == 50 && bloom.phases[1].durationSeconds == 30 && !bloom.phases[1].pumpRuns());
     CHECK(profileStyle(4) == PROFILE_STYLE_MANUAL && strcmp(profileAt(4).shortName, "Manual") == 0);
     CHECK(profileStyle(5) == PROFILE_STYLE_TIME && strcmp(profileAt(5).shortName, "Time") == 0 && profileTimeSeconds() == 30);
-    CHECK(strcmp(profileAt(0).id, "current_auto") == 0 && profileAt(0).requiredSensors() == 0);
-    const ShotProfile &gagne = profileAt(3);
-    CHECK(strcmp(gagne.id, "gagne") == 0 && strcmp(gagne.shortName, "Gagne 1/3") == 0 && gagne.requiredSensors() == PROFILE_SENSOR_PRESSURE);
-    CHECK(gagne.phaseCount == 5);
-    CHECK(gagne.phases[0].pump.mode == PROFILE_PUMP_FLOW && gagne.phases[0].pump.flowMlPerS == 5.0f);
-    CHECK(gagne.phases[2].pump.mode == PROFILE_PUMP_PRESSURE && gagne.phases[2].pump.pressureBar == 9.0f);
-    CHECK(gagne.phases[2].transition == PROFILE_TRANSITION_LINEAR && gagne.phases[2].transitionSeconds == 3.0f && gagne.phases[2].adaptive);
-    CHECK(gagne.phases[4].pump.mode == PROFILE_PUMP_FLOW && gagne.phases[4].pump.pressureBar == 9.0f);   // the pressure limit
+    CHECK(strcmp(profileAt(1).id, "current_auto") == 0 && profileAt(1).requiredSensors() == 0);
+    const ShotProfile &adaptive = profileAt(0);
+    CHECK(strcmp(adaptive.id, "adaptive") == 0 && strcmp(adaptive.shortName, "Adaptive") == 0 && adaptive.requiredSensors() == PROFILE_SENSOR_PRESSURE);
+    CHECK(adaptive.phaseCount == 5);
+    CHECK(adaptive.phases[0].pump.mode == PROFILE_PUMP_FLOW && adaptive.phases[0].pump.flowMlPerS == 5.0f);
+    CHECK(adaptive.phases[2].pump.mode == PROFILE_PUMP_PRESSURE && adaptive.phases[2].pump.pressureBar == 9.0f);
+    CHECK(adaptive.phases[2].transition == PROFILE_TRANSITION_LINEAR && adaptive.phases[2].transitionSeconds == 3.0f && adaptive.phases[2].adaptive);
+    CHECK(adaptive.phases[4].pump.mode == PROFILE_PUMP_FLOW && adaptive.phases[4].pump.pressureBar == 9.0f);   // the pressure limit
     CHECK(strcmp(profileAt(7).id, "current_auto") == 0);
   }
 
@@ -48,14 +48,14 @@ int main() {
     CHECK(transitionProgress(PROFILE_TRANSITION_LINEAR, -1.0f) == 0.0f && transitionProgress(PROFILE_TRANSITION_EASE_IN, 2.0f) == 1.0f);
   }
 
-  // ---- Gagne with the pressure: Fill -> Soak -> Ramp -> Hold -> the flow to the target volume
+  // ---- Adaptive with the pressure: Fill -> Soak -> Ramp -> Hold -> the flow to the target volume
   {
     FlowSensor f;
     ExtractionController e(4, 16, f);
     e.begin();
     t = 0;
     e.setPressure(0.0f, 0.0f, true);
-    e.startProfile(0, profileAt(3));
+    e.startProfile(0, profileAt(0));
     CHECK(e.state() == EXTRACTION_PREINFUSION && e.phaseIndex() == 0);
     CHECK(e.pumpLevel() == FLOW_LIMIT_START_LEVEL);       // a FLOW pump starts from the level of the flow limit
     CHECK(e.pumpSetpoint(0) == 5.0f);
@@ -119,7 +119,7 @@ int main() {
     CHECK(learned);
   }
 
-  // ---- Gagne without a pressure that can be trusted: the pressure targets are not reached (the phases end on their duration), the
+  // ---- Adaptive without a pressure that can be trusted: the pressure targets are not reached (the phases end on their duration), the
   // PRESSURE pump runs at full level
   {
     FlowSensor f;
@@ -127,24 +127,43 @@ int main() {
     e.begin();
     t = 0;
     e.setPressure(5.0f, 0.0f, false);
-    e.startProfile(0, profileAt(3));
+    e.startProfile(0, profileAt(0));
     uint32_t now = 0;
     for (; now < 7900; now += 100) {
       f.in += 0.5f;
-      pass(e, now, 5.0f, false);
+      pass(e, now, 5.0f, false, 500);   // (a target out of reach here)
     }
     CHECK(e.phaseIndex() == 0);                             // Fill: 8 s
     for (; now < 8000 + 15000 + 200; now += 100) {
       f.in += 0.5f;
-      pass(e, now, 5.0f, false);
+      pass(e, now, 5.0f, false, 500);   // (a target out of reach here)
     }
     CHECK(e.phaseIndex() == 2 && e.state() == EXTRACTION_RUNNING);   // Soak: 15 s, then Ramp
     CHECK(e.pumpLevel() == PUMP_LEVEL_FULL);
     for (; now < 23000 + 2000; now += 100) {
       f.in += 0.5f;
-      pass(e, now, 5.0f, false);
+      pass(e, now, 5.0f, false, 500);   // (a target out of reach here)
     }
     CHECK(e.pumpLevel() == PUMP_LEVEL_FULL);
+  }
+
+  // ---- a coarse grind (journal #227): the target passes before the last phase, the Ramp and the Hold stop on it too
+  for (uint8_t phase = 2; phase <= 3; phase++) {
+    FlowSensor f;
+    ExtractionController e(4, 16, f);
+    e.begin();
+    t = 0;
+    e.setPressure(0.0f, 0.0f, true);
+    e.startProfile(0, profileAt(0));
+    f.in = 6.0f; pass(e, 1200, 1.3f);                      // Soak
+    f.in = 10.0f; pass(e, 2300, 3.6f);                     // Ramp
+    if (phase == 3) {
+      pass(e, 3400, 8.7f);                                 // Hold (after the settle time of the Ramp)
+    }
+    CHECK(e.state() == EXTRACTION_RUNNING && e.phaseIndex() == phase);
+    f.in = 36.0f + DEFAULT_LOSS_ML + 5.0f;
+    pass(e, 3500, 3.0f);
+    CHECK(e.state() == EXTRACTION_FINISHED && e.endReason() == END_TARGET && e.pumpLevel() == 0);
   }
 
   // ---- the AUTO profile is not changed by the regulation: its pump has the level of its JSON
@@ -154,14 +173,14 @@ int main() {
     e.begin();
     t = 0;
     e.start(0, 10, 5);
-    CHECK(e.state() == EXTRACTION_PREINFUSION && e.pumpLevel() == profileAt(0).phases[0].pump.level);
+    CHECK(e.state() == EXTRACTION_PREINFUSION && e.pumpLevel() == profileAt(1).phases[0].pump.level);
     CHECK(e.pumpSetpoint(0) == 0.0f);
   }
 
   // ---- a pause (no water) in the middle of a transition that is not adaptive: the setpoint goes on from where it stopped
   {
-    ShotProfile ramp = profileAt(3);
-    ramp.phases[0] = ramp.phases[2];                         // the Ramp of Gagne alone: to 9 bar...
+    ShotProfile ramp = profileAt(0);
+    ramp.phases[0] = ramp.phases[2];                         // the Ramp of Adaptive alone: to 9 bar...
     ramp.phaseCount = 1;
     ramp.phases[0].targetCount = 0;
     ramp.phases[0].durationSeconds = 0;
@@ -191,7 +210,7 @@ int main() {
 
   // ---- a transition that is not adaptive in the first regulated phase starts from 0, not from where the previous extraction ended
   {
-    ShotProfile ramp = profileAt(3);
+    ShotProfile ramp = profileAt(0);
     ramp.phases[0] = ramp.phases[2];
     ramp.phaseCount = 1;
     ramp.phases[0].targetCount = 0;
@@ -217,7 +236,7 @@ int main() {
 
   // ---- Constant Flow, no water during the measure of the flow (or right after it): it is measured again after the pause
   for (uint32_t dryAt = 0; dryAt <= 4000; dryAt += 4000) {   // no water at all; the water stops in the middle of the measure
-    ShotProfile constant = profileAt(2);
+    ShotProfile constant = profileAt(3);
     constant.phases[0] = constant.phases[2];
     constant.phaseCount = 1;
     FlowSensor f;
@@ -248,7 +267,7 @@ int main() {
 
   // ---- a pause in an adaptive transition: the start measured when the phase began is kept, not measured again
   {
-    ShotProfile ramp = profileAt(3);
+    ShotProfile ramp = profileAt(0);
     ramp.phases[0] = ramp.phases[2];
     ramp.phaseCount = 1;
     ramp.phases[0].targetCount = 0;

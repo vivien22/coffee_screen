@@ -190,7 +190,7 @@ def main():
 
     # The short names of the profiles (asked by the user 2026-12-06: chosen with the encoder at rest), 22 px digits: the
     # characters keep their ASCII codes from '0' to 'z' (the fonts start at '0': see glyphOf() of DisplayText.h); '@' is the space,
-    # ':' is the slash (2026-12-06, "Gagne 1/3": '/' comes before '0'), the other codes between them have no glyph
+    # ':' is the slash (2026-12-06, "Adaptive": '/' comes before '0'), the other codes between them have no glyph
     name_glyphs, name_names = [], []
     for code in range(0x30, 0x7B):
         ch = chr(code)
@@ -263,8 +263,8 @@ def main():
         width(tags, "012"), width(tags, "85<56"), width(tags, "3456"), width(tags, "789:;"), width(tags, ":624<"), width(tags, "=48")))
     sys.stderr.write("ERR advance: small %d, large %d\n" % (width(errs, "011"), width(errl, "011")))
     sys.stderr.write("word widths (advance): Off %d Auto %d\n" % (width(words, "011"), width(words, "2345")))
-    sys.stderr.write("name widths (advance): Ascaso %d Gagne %d WWWWWWWW %d\n" % (
-        width(name_glyphs, "Ascaso"), width(name_glyphs, "Gagne"), width(name_glyphs, "WWWWWWWW")))
+    sys.stderr.write("name widths (advance): Ascaso %d Adaptive %d WWWWWWWW %d\n" % (
+        width(name_glyphs, "Ascaso"), width(name_glyphs, "Adaptive"), width(name_glyphs, "WWWWWWWW")))
 
 
 main()

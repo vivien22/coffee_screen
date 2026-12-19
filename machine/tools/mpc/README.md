@@ -48,7 +48,7 @@ shown (probe - 5 C, steps of 0.5 C, clipped at the bottom); `heat_pct` the duty 
 | `curve_209` | MPC: coffee, on the scale | open |
 | `curve_213`, `curve_214` | MPC `7f26d2d`: heat-up from 31.5 C shown, two curves end to end (224 s) | open |
 | `curve_210`, `curve_211` | MPC `7f26d2d`: two blank shots 2 to 3 min apart, tank at 25 C | open |
-| `curve_223` to `curve_226` | coffees on the scale, Gagne, between 2026-12-14 and 2026-12-19 (imported for `../first_drop`) | unknown |
+| `curve_223` to `curve_226` | coffees on the scale, Adaptive, between 2026-12-14 and 2026-12-19 (imported for `../first_drop`) | unknown |
 | `2026-11-17_ff_series`, `2026-11-17_pid_series` | 7 pump runs each at 1 Hz and 0.01 C, setpoint 97 C at the probe; `_results.txt` has the settings of each run | unknown |
 
 A new record: `python import_journal.py journal.txt 205 --date 2026-12-20 --hood closed --tank 21.5 --note "blank shot, 20 min at rest"`, then add
@@ -179,7 +179,7 @@ After the cooldown (100 s without heat, 6 pulses of the pump, from 145 C): highe
 - The filter of the probe is a state of the model. The firmware uses dt / (2 + dt), the model dt / 2 (11.1 % against 12.5 % a step): the
   difference is in these results.
 
-- The lines "end predicted" of the blank shots do not hold with the profile "Gagne": see below, its end cannot be predicted there.
+- The lines "end predicted" of the blank shots do not hold with the profile "Adaptive": see below, its end cannot be predicted there.
 
 ## Measured with the MPC
 Firmware `4fe860d` (#205 to #209); for `7f26d2d` see the next section. Measures of 2026-12-14, hood open, tank at 22.4 C (noted for #205 to #207, taken as the same after). One coffee, three blank shots, one heat-up.
@@ -214,7 +214,7 @@ Coffee, the only one of each regulator with a temperature curve:
 | #208 | MPC | 90.0 C | 83.5 C | 92.0 C | 92.0 C | 44.4 kJ | 1.02 |
 
 - **No early cut on #206 to #208, and there could not be one.** Without coffee the pressure never rises, so "Ramp" (6 s) and "Hold" (5 s) of
-  "Gagne" run to the end of their time. The last phase, the only one with a target volume, starts at 34 s with the target already passed
+  "Adaptive" run to the end of their time. The last phase, the only one with a target volume, starts at 34 s with the target already passed
   and stops at once: nothing to predict. On the coffee #198 that phase lasted 24 s.
 - The firmware does what was designed: its regulator replayed on the measures gives the recorded heat (100 % until 6 s after the water,
   then 0). The simulated loop without the cut gives 45.6 kJ for 45.9 and 41.9 for 44.1 (41.4 for 44.4 on #208), and a highest

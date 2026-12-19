@@ -11,7 +11,7 @@
 uint16_t frameBuffer[240 * 240];
 
 static Settings settings() {
-  Settings s = {};
+  Settings s = {}; s.profile = profileIndexOfSlot(0);
   s.temperature = 93; s.volume = 40; s.preinfusion = 10; s.preinfusionWait = 5; s.flush = 5; s.flowLimit = 0;
   s.loss = DEFAULT_LOSS_ML; s.steamingTemperature = 135;
   return s;

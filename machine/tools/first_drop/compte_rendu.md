@@ -8,7 +8,7 @@ Rédigé en français à la demande de l'utilisateur.
 
 **Sur les 11 cafés disponibles, l'hypothèse n'est pas confirmée : le passage de la pression à 1 bar suivi d'un délai appris
 (écart-type 1,7 s, 1,5 ml) et même un délai fixe depuis le départ (1,9 s) prédisent la première goutte bien mieux que la
-stabilisation de g (5,8 s), que le volume net (6,2 s) et que leur combinaison.** Les 11 cafés ont tous le même profil (Gagne 1/3) ;
+stabilisation de g (5,8 s), que le volume net (6,2 s) et que leur combinaison.** Les 11 cafés ont tous le même profil (Adaptive) ;
 dose et mouture ne sont pas notées. Le volume net est en plus faussé sur #223-226 par un comportement nouveau du capteur Out (§7).
 
 **Mise à jour du 2026-12-19 (demandée par l'utilisateur) :** `FirstDrop.h` est codé (§8). Il ne remplace pas le comptage depuis 1 bar,
@@ -21,9 +21,9 @@ la place à ±1,5 ml.
 
 | Courbes | Nombre | Pression | Balance | Conditions |
 |---|---|---|---|---|
-| Cafés #189-193, #198, #209 | **7** | oui | oui | Gagne 1/3, pas de pré-infusion, cible 60 g ; dose et mouture non notées (#189 trop grossier, #190 plus fin d'après les notes) ; 2026-12-12 à 12-14 |
-| Cafés #223-226 | **4** | oui | oui | Gagne 1/3, cible 60 g, entre le 14 et le 19-12 ; dose et mouture non notées. Lus sur la machine le 2026-12-19 |
-| Café #194 | 1 | oui | non (courbe de poids perdue) | Gagne 1/3 |
+| Cafés #189-193, #198, #209 | **7** | oui | oui | Adaptive, pas de pré-infusion, cible 60 g ; dose et mouture non notées (#189 trop grossier, #190 plus fin d'après les notes) ; 2026-12-12 à 12-14 |
+| Cafés #223-226 | **4** | oui | oui | Adaptive, cible 60 g, entre le 14 et le 19-12 ; dose et mouture non notées. Lus sur la machine le 2026-12-19 |
+| Café #194 | 1 | oui | non (courbe de poids perdue) | Adaptive |
 | Cafés #148, #149 | 2 | non | oui | Const_Flow, pré-infusion **Auto** (PuckResistance a tourné) |
 | #181-187 | 7 | oui | non | panier aveugle **vidé** (réglage de la régulation, 2026-12-12) |
 | #188 | 1 | oui | non | « panier plein » ; à 9 bar In = Out, donc lu ici comme panier aveugle **plein d'eau** |
@@ -58,7 +58,7 @@ Instants : 15,0 à 21,0 s (médiane 18,5 s, écart-type 1,8 s). La goutte arrive
   chaque tir et s'annule dans un seuil appris. C ne compterait que si la goutte tombait à des pressions différentes (autre profil).
 
 **Mesure proposée pour C (à faire avec toi, pompe en marche, chauffe inutile)** : panier aveugle **rempli d'eau à ras** avant de verrouiller
-(pas d'air), profil Gagne (rampe lente jusqu'à 9 bar), 3 fois ; puis 3 fois panier aveugle vidé pour comparer. Me dire lequel est lequel.
+(pas d'air), profil Adaptive (rampe lente jusqu'à 9 bar), 3 fois ; puis 3 fois panier aveugle vidé pour comparer. Me dire lequel est lequel.
 Il en ressort V(P) point par point ; la pression de l'OPV (10,6 bar) n'est pas atteinte, rien ne passe par l'OPV hors de la fuite déjà mesurée par Out.
 
 ## 4. Détecteurs
@@ -107,7 +107,7 @@ voit la balance. Erreur = détecté − vrai ; en ml = In − Out entre les deux
 
 ## 6. PuckResistance (pré-infusion Auto) contre la pression
 
-- Rejoué sur les 11 cafés Gagne, il se déclenche à **10,0-10,5 s à chaque tir** : c'est la baisse de pompe du profil à 9,5 s (80 → 65 → 50 %),
+- Rejoué sur les 11 cafés Adaptive, il se déclenche à **10,0-10,5 s à chaque tir** : c'est la baisse de pompe du profil à 9,5 s (80 → 65 → 50 %),
   pas la galette. La pression dépasse 1 bar plus tôt (7,5 à 9,5 s) et ne peut monter que si la galette résiste : elle mesure ce qu'on
   veut, sans être trompée par un changement de niveau de pompe.
 - Là où il a vraiment tourné (#148, #149, Const_Flow, sans courbe de pression), la goutte est venue 4,0 et 4,5 s après sa détection.
@@ -153,7 +153,7 @@ poids final est prédit à ±16 g. Les détecteurs à pression ne sont pas touch
   profils, des extractions simulées et la place dans l'EEPROM. `tools/check.sh` passe en entier (RAM 21,1 Ko). **Rien n'est flashé.**
 - **Quels profils** : c'est déduit des phases, sans liste de profils ni champ JSON (`ShotProfile::countsFirstDrop()`). Il faut une cible
   de volume dans la tasse (Manual et Time n'en ont pas) et la pompe en marche dans **toutes** les phases. Un trempage pompe arrêtée
-  (l'attente du menu, Bloom) fait tomber la goutte quand la galette s'égoutte, et un délai après 1 bar n'en dit rien. Résultat : Gagne
+  (l'attente du menu, Bloom) fait tomber la goutte quand la galette s'égoutte, et un délai après 1 bar n'en dit rien. Résultat : Adaptive
   oui, Bloom non, Ascaso et Const Flow seulement **sans attente** (`wait 0`), avec ou sans pré-infusion, Auto compris. Le capteur de
   pression est aussi nécessaire.
 - **Effet** : le comptage depuis 1 bar (`barloss`) reste. À la goutte trouvée (1 bar + délai), la tasse gagne le volume habituel moins
@@ -171,7 +171,7 @@ poids final est prédit à ±16 g. Les détecteurs à pression ne sont pas touch
 Lecture du journal (par le bridge, comme d'habitude) : `curl http://coffee-screen.local/journal -o journal.txt` (ou l'IP du bridge si le nom ne répond pas), à faire **tous les
 ~10 tirs** (le journal ne garde que ~14 courbes de 30 s avec pression et poids). Envoie-moi les fichiers ; rien d'autre n'est lu.
 
-1. **Faire varier le moment de la goutte autrement que par le profil** : même panier, balance, Gagne, 3 moutures (fine, normale,
+1. **Faire varier le moment de la goutte autrement que par le profil** : même panier, balance, Adaptive, 3 moutures (fine, normale,
    grossière) × 2 doses (par exemple 16 et 18 g) × 3 tirs = **18 tirs**, avec mouture et dose notées pour chaque numéro. C'est le test
    décisif : si la goutte se décale de plusieurs secondes, le délai fixe doit perdre et l'on verra si le volume suit.
 2. **Un profil où la goutte tombe à basse pression** : pré-infusion longue à pression basse et plate (Bloom ou Auto), **6 tirs** avec

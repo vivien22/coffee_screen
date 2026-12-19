@@ -538,6 +538,8 @@ void SerialConsole::update(const Journal &journal, bool idle, bool journalTurn) 
       pressureAsked_ = true;
     } else if (command == 'e' || command == 'E') {
       encoderAsked_ = true;
+    } else if (command == 'h' || command == 'H') {
+      heatAsked_ = true;
     }
     // any other character (a newline after the letter, noise) is ignored
   }

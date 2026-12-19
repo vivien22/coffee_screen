@@ -75,6 +75,12 @@ nav button.on { color: var(--ink); font-weight: 600; border-bottom-color: var(--
 .setting { display: grid; grid-template-columns: 1fr auto auto; gap: 6px 8px; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--line); }
 .setting .what { grid-column: 1 / -1; }
 .setting .what b { display: block; font-weight: 600; }
+/* The boiler on the home page (app and bridge): green while it is on, with the temperature; a tap switches it */
+#heat { display: block; width: calc(100% - 24px); max-width: 420px; margin: 10px auto 0; padding: 14px; font-size: 20px; font-weight: 700; }
+#heat[hidden] { display: none; }
+#heat.on { background: #2e7d32; border-color: #2e7d32; color: #fff; }
+body.settings #heat { display: none; }
+
 /* The boiler on / off (the firmware setting "boiler"), at the top of the settings */
 #boiler-row { display: flex; align-items: center; gap: 12px; padding: 10px 0 12px; border-bottom: 1px solid var(--line); }
 #boiler-row[hidden] { display: none; }
@@ -119,6 +125,7 @@ nav button.on { color: var(--ink); font-weight: 600; border-bottom-color: var(--
   <button id="choose" title="Choose the port of the machine (asked once, then remembered)">Choose the port</button>
 </header>
 <nav id="tabs" hidden><button data-tab="journal" class="on">Journal</button><button data-tab="settings">Settings</button></nav>
+<button id="heat" hidden></button>
 <main>
   <div class="card msg" id="nosupport" hidden>This browser cannot read a serial port. Open this page in <b>Chrome</b> or <b>Edge</b>.</div>
   <div class="card msg" id="error" hidden></div>
@@ -166,7 +173,7 @@ const $ = (id) => document.getElementById(id);
 const END_LABEL = { TARGET: "target reached", USER: "stopped (button)", NO_WATER: "no water", MAX_TIME: "maximum time", TIMER: "timer", DIMMER: "dimmer not answering", OVERPRESSURE: "overpressure (12 bar)" };
 const END_SHORT = { TARGET: "target", USER: "button", NO_WATER: "no water", MAX_TIME: "max time", TIMER: "timer", DIMMER: "dimmer", OVERPRESSURE: "overpressure" };
 const PHASE_LABEL = { PRE: "pre-infusion", WAIT: "wait", RUN: "extraction", WARM: "cup warm up", FLUSH: "flush", MANUAL: "MANUAL", IDLE: "nothing running" };
-// A profile other than the AUTO one ends the line with "| profile Gagne_1/3" (its short name, spaces as _)
+// A profile other than the AUTO one ends the line with "| profile Adaptive" (its short name, spaces as _)
 const LINE = /#(\d+)\s+(\w+)\s+ended in (\w+)\s+tgt (\d+) pre (\d+) wait (\d+)\s*\|\s*(\d+) s\s*\|\s*in ([\d.]+) out ([\d.]+) net (-?[\d.]+) loss ([\d.]+) cup (\d+)(?: cal (\d+))?\s*\|\s*delay ([\d.]+)\s*\|\s*(\d+) -> (\d+) C(?:\s*\|\s*profile ([\w/]+))?/;
 
 // ---- the text of the machine -> the extractions (the last one first, as sent)
@@ -519,6 +526,7 @@ function linkChanged(isConnected, message) {
   button.classList.toggle("primary", !connected);
   $("read").disabled = !connected;
   settingsBusy(false);
+  if (connected) askHeat(); else $("heat").hidden = true;
   if (message) showError(message); else if (connected) showError("");
   if (!connected) { settingsStatus(message || "not connected: push Connect"); return; }
   if (document.body.classList.contains("settings")) readSettings();
@@ -598,6 +606,18 @@ function settingsBusy(busy) {
   $("boiler").disabled = !connected || busy;
 }
 
+// The button of the home page: "HEAT <degrees C or -> <boiler 0/1>" (the command h); anything else hides it
+function heatReceived(text) {
+  const m = /^HEAT (-?\d+|-) ([01])\s*$/m.exec(text), button = $("heat");
+  button.hidden = !m || !connected;
+  if (!m) return;
+  const on = m[2] === "1";
+  button.dataset.value = m[2];
+  button.classList.toggle("on", on);
+  button.textContent = `Boiler ${on ? "On" : "Off"}` + (m[1] === "-" ? "" : ` · ${m[1]} °C`);
+}
+function askHeat() { if (connected && APP && APP.heat) APP.heat(); }
+
 // The switch of the boiler: the value of the machine ("1" heats, "0" never heats), null = not in the list (older firmware)
 function showBoiler(value) {
   const row = $("boiler-row");
@@ -636,7 +656,7 @@ function settingsReceived(text) {
   const ok = /^OK (\w+) ([\d.]+)/m.exec(text), err = /^ERR (.*?)\s*$/m.exec(text);
   if (ok) {
     const row = $("settings-list").querySelector(`[data-name="${ok[1]}"]`);
-    if (ok[1] === "boiler") showBoiler(ok[2]);
+    if (ok[1] === "boiler") { showBoiler(ok[2]); askHeat(); }
     else if (row) { row.dataset.value = ok[2]; row.querySelector("input").value = ok[2]; rowChanged(row); }
     settingsStatus(`${(SETTING_TEXT[ok[1]] || [ok[1]])[0]}: ${ok[2]} saved in the machine`);
     if (ok[1] === "preml") readSettings();   // the wait is listed only with a pre-infusion
@@ -711,6 +731,8 @@ function startApp() {
   });
   $("read").classList.remove("primary");
   $("read").disabled = true;
+  $("heat").addEventListener("click", () => APP.set("boiler", $("heat").dataset.value === "1" ? "0" : "1"));
+  setInterval(askHeat, 2000);
 }
 
 // ---- the serial line
@@ -854,8 +876,8 @@ function selfTest() {
   if (e[5].cal !== 0 || e[5].phase !== "PRE") fails.push("last entry");
   const neg = parse("#7 NO_WATER  ended in WAIT  tgt 60 pre 40 wait 5 | 12 s | in 10.0 out 25.0 net -15.0 loss 0.0 cup 0 | delay 0.37 | 60 -> 65 C");
   if (neg.length !== 1 || neg[0].net !== -15) fails.push("negative net");
-  const prof = parse("#8 TARGET  ended in RUN  tgt 36 pre 0 wait 0 | 31 s | in 70.0 out 2.0 net 68.0 loss 30.0 cup 38 | delay 0.40 | 93 -> 92 C | profile Gagne_1/3");
-  if (prof.length !== 1 || prof[0].profile !== "Gagne 1/3" || e[0].profile !== "") fails.push("profile");
+  const prof = parse("#8 TARGET  ended in RUN  tgt 36 pre 0 wait 0 | 31 s | in 70.0 out 2.0 net 68.0 loss 30.0 cup 38 | delay 0.40 | 93 -> 92 C | profile Adaptive");
+  if (prof.length !== 1 || prof[0].profile !== "Adaptive" || e[0].profile !== "") fails.push("profile");
   show(e);
   if (!$("water").innerHTML.includes("<svg")) fails.push("charts");
   if ($("rows").children.length !== 6) fails.push("table rows");
@@ -908,6 +930,14 @@ function selfTest() {
   if (!$("chart-water").hidden) fails.push("empty state");
   const settings = parseSettings("SETTINGS\nSET temp 93 0 150 93 0\nSET flowlimit 2.5 0.0 8.0 0.0 0.5\nnoise\nEND\n");
   if (settings.length !== 2 || settings[1].value !== "2.5" || settings[1].lowest !== "0.5") fails.push("settings " + JSON.stringify(settings));
+  // the boiler button of the home page: green and the temperature while on; hidden without an answer
+  connected = true;
+  heatReceived("HEAT 92 1\r\n");
+  if ($("heat").hidden || !$("heat").classList.contains("on") || $("heat").textContent !== "Boiler On · 92 °C") fails.push("heat on");
+  heatReceived("HEAT - 0\n");
+  if ($("heat").classList.contains("on") || $("heat").textContent !== "Boiler Off") fails.push("heat off");
+  heatReceived("");
+  if (!$("heat").hidden) fails.push("heat without an answer");
   // the boiler: a switch at the top, not a row of the list; the answer of the machine moves it
   settingsReceived("SETTINGS\nSET temp 93 0 150 93 0\nMACHINE\nSET boiler 0 0 1 1 0\nEND\n");
   if ($("boiler-row").hidden || $("boiler").checked || $("settings-list").querySelector('[data-name="boiler"]') || !$("settings-list").querySelector('[data-name="temp"]')) fails.push("boiler switch");

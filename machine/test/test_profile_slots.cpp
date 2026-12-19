@@ -25,7 +25,7 @@ static uint8_t indexOf(const char *id) {
 int main() {
   // The slots of the profiles: fixed for ever (the data of the machine are under them). A new profile takes a new number.
   static const struct { const char *id; uint8_t slot; } SLOTS[] = {
-    { "current_auto", 0 }, { "gagne", 1 }, { "manual", 2 }, { "time", 3 }, { "constant_flow", 4 }, { "bloom", 5 } };
+    { "current_auto", 0 }, { "adaptive", 1 }, { "manual", 2 }, { "time", 3 }, { "constant_flow", 4 }, { "bloom", 5 } };
   for (const auto &expected : SLOTS) {
     const uint8_t index = indexOf(expected.id);
     CHECK(profileAt(index).slot == expected.slot);
@@ -43,12 +43,12 @@ int main() {
   store.save(settings);
   CHECK(EEPROM.mem[9] == 4);
   CHECK(store.load().profile == indexOf("constant_flow"));
-  EEPROM.mem[9] = 1;   // what a firmware before the slots wrote for "Gagne" (its index then, which is its slot)
-  CHECK(store.load().profile == indexOf("gagne"));
+  EEPROM.mem[9] = 1;   // what a firmware before the slots wrote for "Adaptive" (its index then, which is its slot)
+  CHECK(store.load().profile == indexOf("adaptive"));
 
   // The stop delays: one place per slot (slot 1 at PROFILE_STOP_DELAY_ADDRESS), the AUTO one among the settings
   store.saveProfileStopDelay(indexOf("constant_flow"), 0.75f);
-  store.saveProfileStopDelay(indexOf("gagne"), 0.5f);
+  store.saveProfileStopDelay(indexOf("adaptive"), 0.5f);
   store.saveProfileStopDelay(indexOf("current_auto"), 0.25f);
   float stored;
   EEPROM.get(PROFILE_STOP_DELAY_ADDRESS + 3 * (int)sizeof(float), stored);
@@ -57,17 +57,17 @@ int main() {
   CHECK(stored == 0.5f);
   CHECK(store.loadStopDelay() == 0.25f);
   CHECK(store.loadProfileStopDelay(indexOf("constant_flow")) == 0.75f);
-  CHECK(store.loadProfileStopDelay(indexOf("gagne")) == 0.5f);
+  CHECK(store.loadProfileStopDelay(indexOf("adaptive")) == 0.5f);
   CHECK(store.loadProfileStopDelay(indexOf("current_auto")) == 0.25f);
 
   // The loss counted from 1 bar: blank = the default, then one value per profile
-  CHECK(store.loadBarLoss(indexOf("gagne")) == DEFAULT_BAR_LOSS_ML);
-  store.saveBarLoss(indexOf("gagne"), 5.2f);
+  CHECK(store.loadBarLoss(indexOf("adaptive")) == DEFAULT_BAR_LOSS_ML);
+  store.saveBarLoss(indexOf("adaptive"), 5.2f);
   store.saveBarLoss(indexOf("current_auto"), 99.0f);   // bounded
-  CHECK(std::fabs(store.loadBarLoss(indexOf("gagne")) - 5.2f) < 0.01f);
+  CHECK(std::fabs(store.loadBarLoss(indexOf("adaptive")) - 5.2f) < 0.01f);
   CHECK(store.loadBarLoss(indexOf("current_auto")) == BAR_LOSS_MAX_ML);
   CHECK(store.loadBarLoss(indexOf("constant_flow")) == DEFAULT_BAR_LOSS_ML);
-  CHECK(store.loadProfileStopDelay(indexOf("gagne")) == 0.5f);
+  CHECK(store.loadProfileStopDelay(indexOf("adaptive")) == 0.5f);
 
   if (fails == 0) {
     printf("test_profile_slots: ALL OK\n");

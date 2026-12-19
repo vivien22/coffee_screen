@@ -15,12 +15,12 @@ int main() {
     CHECK(i == 0 || strcasecmp(profileAt(i - 1).shortName, profileAt(i).shortName) < 0);
   }
 
-  // "Gagne" (slot 1) needs the transducer: gone from the menu, a stored choice of it gives the AUTO profile, its name is still known
+  // "Adaptive" (slot 1) needs the transducer: gone from the menu, a stored choice of it gives the AUTO profile, its name is still known
   for (uint8_t i = 0; i < profileCount(); i++) {
     CHECK(profileAt(i).slot != 1);
   }
   CHECK(strcmp(profileAt(profileIndexOfSlot(1)).id, "current_auto") == 0);
-  CHECK(strcmp(profileNameOfSlot(1), "Gagne 1/3") == 0);
+  CHECK(strcmp(profileNameOfSlot(1), "Adaptive") == 0);
 
   // The others are there (Constant Flow with the Out sensor only)
 #ifdef FLOW_OUT_SENSOR

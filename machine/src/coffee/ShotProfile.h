@@ -176,7 +176,7 @@ float transitionProgress(uint8_t transition, float fraction);
 
 // NOT generic: this is the layer that applies the settings of the menu of THIS machine (pre-infusion, wait, flow limit) to a profile
 // marked "menu": true (PROFILE_CURRENT_AUTO of Profiles.h, and "Constant Flow"). It finds the pre-infusion and the wait by their kind
-// and by whether the pump runs, so it expects the layout of current_auto.json. Any other profile (Gagne, a GaggiMate JSON loaded on the
+// and by whether the pump runs, so it expects the layout of current_auto.json. Any other profile (Adaptive, a GaggiMate JSON loaded on the
 // ESP32) does not go through it: it is given as it is to ExtractionController::startProfile().
 //
 // The profile for an extraction, from the template `source` (makeAutoProfile(): docs/profiles/current_auto.json):

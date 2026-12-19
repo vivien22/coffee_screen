@@ -51,7 +51,7 @@ int main() {
   {
     JournalEntry e = entry(END_TARGET, 3, 0, 30, 500, 0, 30, 36, 0, 40, 93, 92);
     e.profile = 1;
-    CHECK(line(e).find("| 93 -> 92 C | profile Gagne") != std::string::npos);
+    CHECK(line(e).find("| 93 -> 92 C | profile Adaptive") != std::string::npos);
     e.profile = 0;
     CHECK(line(e).find("profile") == std::string::npos);
     // the wait, the profile and the bit of the pressure do not disturb each other

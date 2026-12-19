@@ -201,6 +201,17 @@ void CoffeeMachine::update() {
     CJMCU111::takeStatusLine(line, sizeof(line));   // the command e of the serial console: the counters start again
     consolePrintln((const char *)line);
   }
+  if (console_.heatAsked()) {
+    consoleStart(flashQuiet());
+    const int boiler = screen_.settings().boiler ? 1 : 0;
+    char line[32];
+    if (temperature_.isValid()) {
+      snprintf(line, sizeof(line), "HEAT %d %d", (int)(temperature_.celsius() - screen_.settings().tempOffset + 0.5f), boiler);
+    } else {
+      snprintf(line, sizeof(line), "HEAT - %d", boiler);
+    }
+    consolePrintln((const char *)line);
+  }
   if (console_.dimmerAsked()) {
     consoleStart(flashQuiet());
     char line[240];

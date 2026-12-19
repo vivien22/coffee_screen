@@ -71,6 +71,7 @@
     },
     settings(slot) { settingsCommand(/^[0-7]$/.test(slot) ? "s @" + slot : "s"); },
     set(name, value) { settingsCommand("s " + name + " " + value); },
+    heat() { command("h").then((body) => heatReceived(body), () => heatReceived("")); },
     tare() { fetch("/tare", { method: "POST", redirect: "manual" }).catch(() => {}); },
     savedText() { return stored(TEXT_KEY) || ""; },
     savedTime() { return Number(stored(TIME_KEY)) || 0; }

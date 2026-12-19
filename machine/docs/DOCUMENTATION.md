@@ -414,7 +414,7 @@ way). A puck that took more water before the drop leaves less in the cup. On the
 cup went from 2.4 to 1.8 g (standard deviation, each coffee judged with the values learned on the others).
 - **Which profiles**: read from the phases as they run, nothing in the JSON (`ShotProfile::countsFirstDrop()`): a volume target (not
   Manual, not Time) and the pump running in every phase. A soak with the pump off (the wait of the menu, Bloom) lets the drop come when
-  the puck has drained: a delay after 1 bar says nothing of it. So Gagne, and Ascaso or Constant Flow without wait. The pressure
+  the puck has drained: a delay after 1 bar says nothing of it. So Adaptive, and Ascaso or Constant Flow without wait. The pressure
   transducer is needed too.
 - **Learning**, per profile: the scale gives the true drop (cup weight over 0.3 g for 3 s). The first time, its delay after 1 bar and
   the water of that interval are taken as they are; afterwards 0.3 of the difference. A weight entered in CAL corrects only the typical
@@ -1036,17 +1036,17 @@ reaches it), output on **A7**.
 #### Profiles with a pressure (2026-12-06)
 
 - **The profiles built in** are the JSON files of `docs/profiles/` (GaggiMate format) converted by `tools/profile_to_header.py` into
-  `src/coffee/Profiles.h`: `current_auto.json` (the AUTO extraction as before, short name "Ascaso") then `gagne.json` ("Gagne 1/3": a fill at
+  `src/coffee/Profiles.h`: `current_auto.json` (the AUTO extraction as before, short name "Ascaso") then `adaptive.json` ("Adaptive": a fill at
   5 ml/s until 1.2 bar, a soak at 2 ml/s until 3.5 bar, a ramp to 9 bar in 3 s from the pressure measured, a hold, then 2.2 ml/s limited
   at 9 bar until the volume). Then `manual.json` ("Manual"), `time.json` ("Time"), see below, `constant_flow.json` ("Const Flow") and `bloom.json` ("Bloom").
 - **What the menu holds** (2026-12-08): the profiles in **alphabetical order** of their short names (sorted by
   `tools/profile_to_header.py`), **only those the machine can run**. Each profile knows the sensors it needs from what its phases do
   (`ShotProfile::requiredSensors()`): the pressure transducer for a pressure pump, limit or target; the Out flow sensor for a constant
-  flow. A sensor is fitted or not in `Config.h` (`PRESSURE_SENSOR`, `FLOW_OUT_SENSOR`): without the transducer "Gagne 1/3" is not in the
+  flow. A sensor is fitted or not in `Config.h` (`PRESSURE_SENSOR`, `FLOW_OUT_SENSOR`): without the transducer "Adaptive" is not in the
   menu, and comes back by itself with it. The scale never changes the menu (it comes and goes during the day). A chosen profile that
   leaves the menu gives way to "Ascaso"; the lines of the journal keep its name. Test `test_profile_menu`.
 - **Data flash** (2026-12-08): it never holds a place in the menu but the
-  **slot** of the profile (`"slot"` of its JSON: Ascaso 0, Gagne 1, Manual 2, Time 3, Constant Flow 4, Bloom 5; 7 at most): the chosen profile
+  **slot** of the profile (`"slot"` of its JSON: Ascaso 0, Adaptive 1, Manual 2, Time 3, Constant Flow 4, Bloom 5; 7 at most): the chosen profile
   (byte 9), the learned stop delays and the profile of a journal line. A slot is never changed nor given to another profile.
   Test `test_profile_slots`.
 - **Flow of the pump by level** (measured 2026-12-08 with `tools/pump_level.cpp`, env `pump_level`: valve open, no portafilter, so no
@@ -1085,7 +1085,7 @@ reaches it), output on **A7**.
   push of the encoder, the steam switch, an extraction), the usual screen comes back the same way. The choice is saved (EEPROM byte 9).
   The volume is set in the settings mode (long push of the encoder). A short name has up to 11 characters (letters, digits, spaces and
   "/", the slash being the code ':' of `FontName`) and at most `PROFILE_NAME_MAX_WIDTH` (176 px) wide (`test_text`); in the journal line
-  its spaces become "_" (`| profile Gagne_1/3`).
+  its spaces become "_" (`| profile Adaptive`).
 
   ![profile screen](images/profile-const-flow.png) ![the name fading](images/profile-fade.png) ![profile screen](images/profile-ascaso.png)
 - **What overrides the JSON:** only the volume of the menu (the `volumetric` target of every phase but MANUAL's). The temperatures of
@@ -1115,7 +1115,7 @@ the pressure is shown under STEAM. "--" when the pressure cannot be trusted. Red
 #### The journal with the pressure
 
 Each line keeps the slot of the profile and a bit "pressure". A line of another profile
-than AUTO ends with `| profile Gagne`. The curve of an extraction with the transducer has the pressure (tenths of bar, at the end of
+than AUTO ends with `| profile Adaptive`. The curve of an extraction with the transducer has the pressure (tenths of bar, at the end of
 each 500 ms sample) after the In / Out samples, every sample (the chain of records keeps everything); the `CURVE` line gets `| pressure 0,12,85,...` before `| weight`. `journal_viewer.html` draws it on the flow chart with its
 own scale on the right (the Android app must be rebuilt to get it). Older entries read as AUTO without pressure: no `journal_clear`.
 
@@ -1203,6 +1203,7 @@ the vibration pump (Olab Silent Green K09541, 38 W) by phase angle, 0 to 100 %. 
 - **A dimmer that does not answer any more:** after 3 s without a good operation and 3 failed in a row the driver is SILENT. The pump
   stops, the extraction ends in error (reason `DIMMER` in the journal); the module is still asked every second and a good answer ends
   the silence.
+- **Boiler button of the app and of the bridge page:** the letter `h` answers `HEAT <°C at the grouphead> <boiler 0/1>` (`-` without a valid temperature); the page asks it every 2 s and shows "Boiler On/Off" with the temperature on its home page, green while on; a tap switches the boiler.
 - **State while the machine runs:** the letter `d` on the USB serial line (115200) answers one line, e.g.
   `DIMMER I2C ready 1 | 50 Hz 420 ms ago | level 100 % asked 100 % | last answer 120 ms ago | operations 5310 lost 0 | bus recoveries
   0 | resets 0 | silences 0` (level -1: not confirmed yet; `SILENT` after ready while it is silent).

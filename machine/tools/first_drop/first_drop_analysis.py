@@ -28,13 +28,13 @@ CSV_COLUMNS = {"in_ml": "in", "out_ml": "out", "pressure_bar": "pressure", "weig
                "pressure_setpoint_bar": "setpoint", "temp_c": "temp", "heat_pct": "heat"}
 
 # Shots on the blind basket of the pressure regulation tuning (2026-12-12, notes of that day: #181 to #187 on the emptied blind basket,
-# #188 "full basket"). Not written in the journal itself: the journal line only says USER, Gagne. To be confirmed by the user.
+# #188 "full basket"). Not written in the journal itself: the journal line only says USER, Adaptive. To be confirmed by the user.
 BLIND_BASKET = (181, 182, 183, 184, 185, 186, 187)
 # #188: "full basket" in the notes; at its 9 bar hold In = Out as on the blind basket, so read here as the blind basket FULL OF WATER
 # (little air): the closest thing to the compliance of the circuit alone. Also to be confirmed by the user.
 BLIND_FULL = (188,)
 
-# Coffees with the pressure and the scale (all Gagne_1/3, no pre-infusion). #194 lost its weight curve.
+# Coffees with the pressure and the scale (all Adaptive, no pre-infusion). #194 lost its weight curve.
 MIN_WEIGHT_G = 20.0
 
 # PuckResistance.h, as in Config.h (2026-12-09)

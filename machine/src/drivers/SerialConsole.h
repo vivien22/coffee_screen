@@ -15,6 +15,9 @@
         100 % asked 100 % | last answer 120 ms ago | operations 5310 lost 0 | bus recoveries 0 | resets 0 | silences 0"; the console
         only notes the letter (dimmerAsked()), the machine prints it
 
+    h   prints "HEAT <degrees C at the grouphead> <boiler 0/1>" ("-" without a valid temperature), for the button of the home page
+        of the app; the console only notes the letter (heatAsked()), the machine prints it
+
     b   prints one line of the pressure transducer (drivers/PressureSensor.h): filtered pressure and rate, the last window of 20 ms
         (its ratio of the 5 V and its voltage), the min / max since the last b, the zero, the windows taken and lost, the faults;
         the console only notes the letter (pressureAsked()), the machine prints it
@@ -86,6 +89,7 @@ class SerialConsole {
     bool pressureAsked() { const bool asked = pressureAsked_; pressureAsked_ = false; return asked; }
 
     // True once after the letter e was received
+    bool heatAsked() { const bool asked = heatAsked_; heatAsked_ = false; return asked; }
     bool encoderAsked() { const bool asked = encoderAsked_; encoderAsked_ = false; return asked; }
 
     // True once after the letter p was received (the machine adds its line about the restarts, settings/BootLog.h)
@@ -134,6 +138,7 @@ class SerialConsole {
     bool dimmerAsked_ = false;
     bool pressureAsked_ = false;
     bool encoderAsked_ = false;
+    bool heatAsked_ = false;
     bool perfAsked_ = false;
 
     char line_[32] = {};

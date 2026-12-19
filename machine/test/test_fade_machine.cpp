@@ -18,7 +18,7 @@ static Picture snapshot() {
 }
 
 static Settings settings() {
-  Settings s = {};
+  Settings s = {}; s.profile = profileIndexOfSlot(0);
   s.temperature = 93;
   s.volume = 40;
   s.preinfusion = 10;

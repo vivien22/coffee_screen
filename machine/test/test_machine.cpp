@@ -146,7 +146,7 @@ static void noWater(){
 }
 // Temperature sensor fault: "ERR" replaces the temperature, which comes back with the sensor
 static void temperatureError(){
-  ScreenController sc; Settings in={93,40,10,5,5}; sc.begin(in); sc.showLiveTemperature(0,91.5); calls.clear(); sc.update(0);
+  ScreenController sc; Settings in={93,40,10,5,5}; in.profile=profileIndexOfSlot(0); sc.begin(in); sc.showLiveTemperature(0,91.5); calls.clear(); sc.update(0);
   CHECK(!has("temperr(0,0,0,0)"));
   sc.showTemperatureError(); calls.clear(); sc.update(1); CHECK(has("temperr(0,0,0,0)"));
   sc.showTemperatureError(); calls.clear(); sc.update(2); CHECK(calls.empty());             // drawn once
@@ -272,9 +272,9 @@ static void calibration(){
   // MANUAL extraction: not offered
   m.screen_.editor_.setProfile(profileIndexOfSlot(2)); m.handleStartButton(); for(int i=0;i<60;i++){ t+=100; m.flow_.in=m.flow_.in+0.3f; m.update(); }
   m.handleStartButton(); t+=100; m.update(); CHECK(!m.extraction_.calibratable() && !m.screen_.editor_.calibrationAvailable_);
-  m.screen_.editor_.setProfile(0);
+  m.screen_.editor_.setProfile(profileIndexOfSlot(0));
   // the clamp and the validity of the EEPROM value
-  { ScreenController sc; Settings in={93,40,10,5,5,50.0f}; sc.begin(in); sc.offerCalibration(40); sc.selectNextParameter();
+  { ScreenController sc; Settings in={93,40,10,5,5,50.0f}; in.profile=profileIndexOfSlot(0); sc.begin(in); sc.offerCalibration(40); sc.selectNextParameter();
     for(int i=0;i<8 && sc.activeParameter()!=PARAMETER_CALIBRATION;i++) sc.selectNextParameter();
     sc.adjustActiveParameter(-40);   // 0 g in the cup: measured loss = net, 100 -> clamp
     CHECK(sc.applyCalibration(300.0f)==LOSS_MAX_ML); }
@@ -294,7 +294,7 @@ static void turnOverResult(){
   const float before=m.screen_.settings().loss;
   calls.clear();
   m.adjustActiveParameter(-1);                          // the first turn: the profile in use, the result is over
-  CHECK(!m.resultShown_ && m.screen_.profileScreen() && m.screen_.settings().profile==0 && m.screen_.activeParameter()==PARAMETER_VOLUME);
+  CHECK(!m.resultShown_ && m.screen_.profileScreen() && m.screen_.settings().profile==1 && m.screen_.activeParameter()==PARAMETER_VOLUME);
   CHECK(m.screen_.settings().volume==target && m.screen_.editor_.calibrationAvailable_);   // same profile: CAL stays in the settings cycle
   for(int i=0;i<100;i++) step(m,100);                   // the usual screen comes back, at the target and 0 s
   CHECK(!m.screen_.profileScreen() && has("dur(0,0,0,1)") && m.screen_.settings().loss==before);
@@ -308,10 +308,10 @@ static void turnOverResult(){
   // another profile: CAL is withdrawn
   gotoParam(m,PARAMETER_VOLUME); runAuto(m); CHECK(m.screen_.editor_.calibrationAvailable_);
   m.adjustActiveParameter(1); m.adjustActiveParameter(1);
-  CHECK(m.screen_.settings().profile==1 && !m.screen_.editor_.calibrationAvailable_);
-  m.adjustActiveParameter(-1); CHECK(m.screen_.settings().profile==0);
-  m.adjustActiveParameter(3); CHECK(m.screen_.settings().profile==3);     // the notches that come together all count
-  m.adjustActiveParameter(-3); CHECK(m.screen_.settings().profile==0);
+  CHECK(m.screen_.settings().profile==2 && !m.screen_.editor_.calibrationAvailable_);
+  m.adjustActiveParameter(-1); CHECK(m.screen_.settings().profile==1);
+  m.adjustActiveParameter(3); CHECK(m.screen_.settings().profile==4);     // the notches that come together all count
+  m.adjustActiveParameter(-3); CHECK(m.screen_.settings().profile==1);
   printf("turn over the result: ok\n");
 }
 static bool startsWith(const std::string &s, const char *prefix);
@@ -903,7 +903,7 @@ static void journal(){
   for(int i=0;i<30;i++){ t+=100; m.flow_.in=(t-t0)*0.003f; m.flow_.out=(t-t0)*0.001f; m.update(); }
   m.handleStartButton(); for(int i=0;i<60;i++){ t+=100; m.update(); }
   CHECK(j.read(0,e) && e.reason==END_USER && e.sequence==2 && !j.read(3,e));
-  m.screen_.editor_.setProfile(0);
+  m.screen_.editor_.setProfile(profileIndexOfSlot(0));
   // 5. the maximum duration: the water trickles, the target is never reached
   m.handleStartButton(); t0=t;
   for(int i=0;i<1400 && m.extraction_.state()!=EXTRACTION_ERROR;i++){ t+=100; m.flow_.in=m.flow_.in+0.05f; m.update(); }
@@ -1080,7 +1080,7 @@ static void weighed(){
   for(int i=0;i<3500;i++){ t+=10; weigh(); m.update(); }
   CHECK(m.screen_.weightTenths_!=ScreenController::NO_WEIGHT);
   m.adjustActiveParameter(1); t+=10; weigh(); m.update();
-  CHECK(m.screen_.profileScreen() && m.screen_.settings().profile==0);
+  CHECK(m.screen_.profileScreen() && m.screen_.settings().profile==1);
   for(int i=0;i<(int)(PROFILE_NAME_SHOW_MS/10)+10;i++){ t+=10; weigh(); m.update(); }
   CHECK(!m.screen_.profileScreen() && m.screen_.weightTenths_!=ScreenController::NO_WEIGHT);
   // the target of the settings mode is shown a moment, not the weight
@@ -1182,22 +1182,23 @@ static void profiles(){
   float autoDelay; memcpy(&autoDelay,EEPROM.mem+14,4);   // the delay of the AUTO profile (address 14)
   {
     CoffeeMachine m; t=1000; m.begin();
-    CHECK(m.screen_.settings().profile==0);
+    CHECK(m.screen_.settings().profile==1);
     calls.clear(); m.adjustActiveParameter(1); step(m,20);
-    CHECK(m.screen_.settings().profile==0 && m.screen_.profileScreen() && has("name(Ascaso)") && has("profileTitle"));
-    calls.clear(); m.adjustActiveParameter(1); step(m,20); CHECK(m.screen_.settings().profile==1 && has("name(Bloom)"));
+    CHECK(m.screen_.settings().profile==1 && m.screen_.profileScreen() && has("name(Ascaso)") && has("profileTitle"));
+    calls.clear(); m.adjustActiveParameter(1); step(m,20); CHECK(m.screen_.settings().profile==2 && has("name(Bloom)"));
+    m.adjustActiveParameter(-1); CHECK(m.screen_.settings().profile==1);
     m.adjustActiveParameter(-1); CHECK(m.screen_.settings().profile==0);
     m.adjustActiveParameter(-1); CHECK(m.screen_.settings().profile==5);   // round (the last one: Time)
-    for(int i=0;i<4;i++) m.adjustActiveParameter(1);
-    CHECK(m.screen_.settings().profile==3);                                // "Gagne", slot 1
+    m.adjustActiveParameter(1);
+    CHECK(m.screen_.settings().profile==0);                                // "Adaptive", slot 1
     settle(m); CHECK(EEPROM.mem[9]==1);
   }
   {
     CoffeeMachine m; t+=1000; m.begin();
-    CHECK(m.screen_.settings().profile==3);
+    CHECK(m.screen_.settings().profile==0);
     pressureWindows(m,0.0f,3);
     m.handleStartButton(); unsigned long t0=t;
-    CHECK(m.extraction_.isActive() && strcmp(m.extraction_.profile().id,"gagne")==0 && m.extraction_.state()==EXTRACTION_PREINFUSION);
+    CHECK(m.extraction_.isActive() && strcmp(m.extraction_.profile().id,"adaptive")==0 && m.extraction_.state()==EXTRACTION_PREINFUSION);
     CHECK(!m.screen_.profileScreen());
     // the pressure climbs with the water; In - Out reaches the target volume in the last phase
     float bar=0.0f;
@@ -1212,7 +1213,7 @@ static void profiles(){
     float autoAfter; memcpy(&autoAfter,EEPROM.mem+14,4);
     CHECK(profileDelay==profileDelay && profileDelay>=0.0f);   // written (not the blank NaN)
     CHECK(memcmp(&autoAfter,&autoDelay,4)==0);                   // the delay of the AUTO profile is not touched
-    CHECK(st.loadProfileStopDelay(3)==profileDelay);
+    CHECK(st.loadProfileStopDelay(0)==profileDelay);
     // its line of the journal names the profile, its curve has the pressure (tenths of bar), up to the 9 bar of the test
     Journal jj; JournalEntry je; uint8_t cb[CURVE_BYTES]; uint16_t cn=0;
     CHECK(jj.read(0,je) && je.profile==1 && je.pressure && je.wait==0 && je.preinfusion==0);
@@ -1233,13 +1234,13 @@ static void ownValuesAndCycle(){
   memset(EEPROM.mem,0xFF,sizeof(EEPROM.mem)); SettingsStore st; st.load();
   SAVE(st,preinfusion,5); SAVE(st,preinfusionWait,2); SAVE(st,volume,36); SAVE(st,temperature,92);
   Settings s=st.load();
-  s.switchProfile(1);   // Bloom: its own values, the defaults of its JSON
-  CHECK(strcmp(profileAt(1).id,"bloom")==0 && s.preinfusion==10 && s.preinfusionWait==30 && s.volume==40 && s.temperature==DEFAULT_TEMPERATURE);
-  s.switchProfile(0); CHECK(s.preinfusion==5 && s.preinfusionWait==2 && s.volume==36 && s.temperature==92);
-  s.switchProfile(1); st.save(s);
+  s.switchProfile(2);   // Bloom: its own values, the defaults of its JSON
+  CHECK(strcmp(profileAt(2).id,"bloom")==0 && s.preinfusion==10 && s.preinfusionWait==30 && s.volume==40 && s.temperature==DEFAULT_TEMPERATURE);
+  s.switchProfile(1); CHECK(s.preinfusion==5 && s.preinfusionWait==2 && s.volume==36 && s.temperature==92);
+  s.switchProfile(2); st.save(s);
   {
     CoffeeMachine m; t=1000; m.begin();
-    CHECK(m.screen_.settings().profile==1);
+    CHECK(m.screen_.settings().profile==2);
     CHECK(inCycle(m,PARAMETER_PREINFUSION) && inCycle(m,PARAMETER_PREINFUSION_WAIT) && inCycle(m,PARAMETER_FLOW_LIMIT));
     m.screen_.editor_.select(PARAMETER_PREINFUSION_WAIT); m.screen_.editor_.adjust(-5,false);
     m.screen_.editor_.select(PARAMETER_VOLUME); m.handleStartButton();
@@ -1252,7 +1253,7 @@ static void ownValuesAndCycle(){
     CoffeeMachine m; t+=1000; m.begin();
     consoleStart(true);   // as the machine does before each answer (a time left by an earlier test would drop it)
     Serial.out.clear(); m.handleSettingsLine(" @0 volume 44");
-    CHECK(Serial.out=="OK volume 44\n" && m.screen_.settings().profile==1 && m.screen_.settings().volume==40);
+    CHECK(Serial.out=="OK volume 44\n" && m.screen_.settings().profile==2 && m.screen_.settings().volume==40);
     CHECK(st.load().stored[0].volume==44);
     Serial.out.clear(); m.handleSettingsLine(" temp 96"); CHECK(m.screen_.settings().temperature==96 && st.load().stored[0].temperature==92);
     Serial.out.clear(); m.handleSettingsLine(" @4");
@@ -1264,9 +1265,9 @@ static void ownValuesAndCycle(){
     CoffeeMachine m; t+=1000; m.begin();
     m.screen_.editor_.settings_.preinfusion=0;      // no pre-infusion: no wait to set
     CHECK(inCycle(m,PARAMETER_PREINFUSION) && !inCycle(m,PARAMETER_PREINFUSION_WAIT));
-    m.screen_.editor_.settings_.switchProfile(2);   // "Const Flow": no flow limit
+    m.screen_.editor_.settings_.switchProfile(3);   // "Const Flow": no flow limit
     CHECK(inCycle(m,PARAMETER_PREINFUSION) && !inCycle(m,PARAMETER_FLOW_LIMIT));
-    m.screen_.editor_.settings_.switchProfile(3);   // "Gagne": none of the three
+    m.screen_.editor_.settings_.switchProfile(0);   // "Adaptive": none of the three
     CHECK(!inCycle(m,PARAMETER_PREINFUSION) && !inCycle(m,PARAMETER_PREINFUSION_WAIT) && !inCycle(m,PARAMETER_FLOW_LIMIT) && inCycle(m,PARAMETER_VOLUME));
     m.screen_.editor_.settings_.switchProfile(4);   // "Manual": no volume either, the settings mode starts elsewhere
     CHECK(!inCycle(m,PARAMETER_VOLUME));
@@ -1280,7 +1281,7 @@ static void manualAndTime(){
   memset(EEPROM.mem,0xFF,sizeof(EEPROM.mem)); SettingsStore st; st.load();
   {
     CoffeeMachine m; t=1000; m.begin();
-    for(int i=0;i<5;i++) m.adjustActiveParameter(1);   // opens, then four profiles further: Manual
+    for(int i=0;i<4;i++) m.adjustActiveParameter(1);   // opens, then three profiles further: Manual
     m.screen_.leaveProfileScreen(); step(m,50);
     CHECK(m.screen_.settings().profile==4 && m.screen_.editor_.manualLike() && !m.screen_.editor_.timed());
     CHECK(m.screen_.volumeShown_==0 && m.screen_.durationShown_==0);
@@ -1434,7 +1435,7 @@ static void settingsNavigation(){
   pushButton(m); releaseButton(m);
   encRun(m,2000);
   // the list and its availability rules (ParameterEditor::moved): CAL only after an extraction; "Time" has no pre-infusion, limit nor wait
-  { ParameterEditor e; Settings x={}; e.begin(x);
+  { ParameterEditor e; Settings x={}; x.profile = profileIndexOfSlot(0); e.begin(x);
     CHECK(e.moved(PARAMETER_VOLUME,-1)==PARAMETER_TEMPERATURE && e.moved(PARAMETER_TEMPERATURE,1)==PARAMETER_VOLUME);
     CHECK(e.moved(PARAMETER_VOLUME,1)==PARAMETER_PREINFUSION && e.moved(PARAMETER_PREINFUSION,-1)==PARAMETER_VOLUME);
     e.offerCalibration(30);
@@ -1485,9 +1486,9 @@ static void holdArc(){
   CHECK(!m.settingsMode_ && !m.settingsEditing_ && !m.extraction_.isActive() && m.screen_.settings().temperature==before+1);
   encRun(m,SETTINGS_SAVE_DELAY_MS+100); CHECK(SettingsStore().load().temperature==before+1);
   // on the profile screen a short push keeps the profile shown and brings the usual screen back, without the settings mode
-  encTurn(m,1); encTurn(m,1); encRun(m,400); CHECK(m.screen_.profileScreen() && m.screen_.settings().profile==1);
-  encSet(0,1); encRun(m,150); encSet(1,1); encRun(m,300); CHECK(!m.screen_.profileScreen() && !m.settingsMode_ && m.screen_.settings().profile==1);
-  encTurn(m,1); encTurn(m,-1); encRun(m,400); CHECK(m.screen_.settings().profile==0);
+  encTurn(m,1); encTurn(m,1); encRun(m,400); CHECK(m.screen_.profileScreen() && m.screen_.settings().profile==2);
+  encSet(0,1); encRun(m,150); encSet(1,1); encRun(m,300); CHECK(!m.screen_.profileScreen() && !m.settingsMode_ && m.screen_.settings().profile==2);
+  encTurn(m,1); encTurn(m,-1); encRun(m,400); CHECK(m.screen_.settings().profile==1);
   encSet(0,1); encRun(m,150); encSet(1,1); encRun(m,300); CHECK(!m.screen_.profileScreen());
   // on the profile screen a long push does nothing (a turn stopped half way through a detent looks like it)
   encTurn(m,1); encRun(m,400); CHECK(m.screen_.profileScreen());

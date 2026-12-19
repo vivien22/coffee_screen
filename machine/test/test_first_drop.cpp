@@ -138,7 +138,7 @@ int main() {
 
   // ---- which profiles: read from the phases as they run
   {
-    CHECK(profileWithId("gagne")->countsFirstDrop());           // the pump runs in every phase, a volume target
+    CHECK(profileWithId("adaptive")->countsFirstDrop());           // the pump runs in every phase, a volume target
     CHECK(!profileWithId("bloom")->countsFirstDrop());          // a soak with the pump off
     CHECK(!profileWithId("manual")->countsFirstDrop());         // no volume target
     CHECK(!profileWithId("time")->countsFirstDrop());

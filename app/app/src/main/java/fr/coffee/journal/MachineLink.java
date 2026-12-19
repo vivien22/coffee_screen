@@ -30,6 +30,7 @@ final class MachineLink {
     private static final long SILENCE_TIMEOUT_MS = 1500;   // an answer that stops before END
     private static final int WEIGHT_WRITE_TIMEOUT_MS = 200;   // a weight that cannot go is dropped: the next one comes 100 ms later
     private static final Pattern END = Pattern.compile("(?m)^END\\r?$");            // the journal and the list of settings
+    private static final Pattern HEAT = Pattern.compile("(?m)^HEAT .*\\n");           // the temperature and the boiler
     private static final Pattern REPLY = Pattern.compile("(?m)^(OK|ERR) .*\\n");   // a change of one setting
 
     private final UsbSerialPort port;
@@ -110,7 +111,7 @@ final class MachineLink {
     }
 
     String exchange(String command) throws IOException, InterruptedException {
-        Pattern lastLine = command.startsWith("s ") && !command.matches("s @[0-7]") ? REPLY : END;   // "s @4" is a list
+        Pattern lastLine = command.equals("h") ? HEAT : command.startsWith("s ") && !command.matches("s @[0-7]") ? REPLY : END;   // "s @4" is a list
 
         // what is left of an earlier answer is not part of this one
         synchronized (received) {

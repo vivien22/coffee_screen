@@ -31,7 +31,7 @@ static void hook(uint8_t pin, int value) {
 }
 
 static Settings settings() {
-  Settings s = {};
+  Settings s = {}; s.profile = profileIndexOfSlot(0);
   s.temperature = 93; s.volume = 40; s.preinfusion = 10; s.preinfusionWait = 5; s.flush = 5; s.flowLimit = 0;
   s.loss = DEFAULT_LOSS_ML; s.steamingTemperature = 135;
   return s;
@@ -223,7 +223,7 @@ int main() {
   oldHash = hashOf();
   events.clear();
   requestAt = t;
-  CHECK(!sc.selectProfile(1) && sc.profileScreen() && sc.settings().profile == 0);   // opens on the profile in use
+  CHECK(!sc.selectProfile(1) && sc.profileScreen() && sc.settings().profile == 1);   // opens on the profile in use
   CHECK(hashOf() == oldHash);               // nothing drawn by the call: the old screen is lit
   settle(sc);
   zero = checkFade(oldHash);

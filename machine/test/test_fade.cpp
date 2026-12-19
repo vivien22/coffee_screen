@@ -18,7 +18,7 @@ static Picture snapshot() {
 }
 
 static Settings settings() {
-  Settings s = {};
+  Settings s = {}; s.profile = profileIndexOfSlot(0);
   s.temperature = 93;
   s.volume = 40;
   s.preinfusion = 10;
@@ -450,7 +450,7 @@ int main() {
     const Picture settled = snapshot();
     CHECK(!sameIn(first, rolling, number) && !sameIn(rolling, settled, number) && !sameIn(first, settled, number));
     clearScreen();
-    drawProfileNumber(profileDotX(1, (uint8_t)profileCount()), 2, 2, 1, 255);
+    drawProfileNumber(profileDotX(2, (uint8_t)profileCount()), 3, 3, 1, 255);
     CHECK(sameIn(snapshot(), settled, number));
   }
 
