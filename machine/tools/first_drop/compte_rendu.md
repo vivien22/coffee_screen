@@ -29,7 +29,8 @@ Courbes : un point toutes les 0,5 s ; In, Out (ml dans l'intervalle, au 0,1 ml),
 des relevés du 28-11 au 14-12), #223-226 depuis le journal lu par le bridge le 2026-12-19 (`logs/journal_2026-12-19.txt`, non versionné).
 #215-222 de ce journal : surpressions en MANUAL et arrêts à froid, sans courbe utile.
 
-À confirmer par toi : #181-187 = panier aveugle vidé, #188 = panier aveugle plein d'eau ?
+L'état du panier de #181-188 (vidé ou plein d'eau) n'est pas connu (l'utilisateur ne s'en souvient pas, 2026-12-19) : il est
+déduit des notes du 12-12 et du palier In = Out. Cela ne touche que l'estimation de C (§3), pas les détecteurs.
 
 ## 2. Vérité terrain
 
