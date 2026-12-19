@@ -119,7 +119,6 @@ body.settings #heat { display: none; }
   <h1>Journal of the extractions</h1>
   <span class="status" id="status">not read yet</span>
   <span class="spacer"></span>
-  <label class="filter" title="Hide the extractions stopped by the button, by the lack of water or by the maximum time"><input type="checkbox" id="only-target" checked> only target reached</label>
   <span class="status" id="scale" hidden title="The Bluetooth scale: its weights go to the machine, which stops the extraction on them">scale: -</span>
   <button id="connect" class="primary" hidden>Connect</button>
   <button id="read" class="primary">Read the journal</button>
@@ -146,6 +145,7 @@ body.settings #heat { display: none; }
     <h2>Flow during an extraction</h2>
     <div class="controls">
       <label>Extraction <select id="curve-pick"></select></label>
+      <label class="filter" title="Hide the extractions stopped by the button, by the lack of water or by the maximum time"><input type="checkbox" id="only-target" checked> only target reached</label>
       <label><input type="checkbox" id="curve-smooth" checked> smooth over 1.5 s</label>
     </div>
     <div class="legend"><span><i style="background:var(--flowin)"></i>flow In (ml/s)</span><span><i style="background:var(--out)"></i>flow Out (ml/s)</span><span><i style="background:var(--cup)"></i>flow to the cup, In − Out (ml/s)</span><span id="pump-key" hidden><i style="background:var(--pump)"></i>pump (%)</span><span id="pressure-key" hidden><i style="background:var(--pressure)"></i>pressure (bar, right scale; dashed: setpoint)</span><span><i id="low-key" style="background:var(--out);height:3px;vertical-align:middle"></i><span id="low-name">volume Out (ml, lower chart)</span></span></div>
