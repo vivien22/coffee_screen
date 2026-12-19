@@ -193,6 +193,9 @@ int main() {
     store.saveFirstDrop(1, -1.0f, -1.0f);
     store.loadFirstDrop(1, delay, typical);
     CHECK(delay < 0.0f && typical < 0.0f);
+    for (int a = 8096; a < 8100; a++) EEPROM.mem[a] = 0;   // zeroed bytes are not a learned drop
+    store.loadFirstDrop(0, delay, typical);
+    CHECK(delay < 0.0f && typical < 0.0f);
     // every pair is apart from the others and from the other values: [first, last] of what the EEPROM holds there
     const int used[][2] = {{PROFILE_VALUES_ADDRESS, PROFILE_VALUES_ADDRESS + PROFILE_SLOTS * PROFILE_RECORD_SIZE - 1},
                            {SETTINGS_REMOTE_ADDRESS, SETTINGS_REMOTE_ADDRESS + SETTINGS_REMOTE_SIZE - 1},

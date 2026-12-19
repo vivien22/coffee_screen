@@ -318,8 +318,9 @@ void SettingsStore::loadFirstDrop(uint8_t profile, float &delaySeconds, float &t
   const int address = FIRST_DROP_ADDRESSES[profileAt(profile).slot & 7];
   const uint8_t tenths = EEPROM.read(address);
   const uint8_t halves = EEPROM.read(address + 1);
-  delaySeconds = tenths <= (uint8_t)(FIRST_DROP_DELAY_MAX_S * 10.0f) ? tenths / 10.0f : -1.0f;   // blank (255): not learned
-  typicalMl = halves <= (uint8_t)(FIRST_DROP_VOLUME_MAX_ML * 2.0f) ? halves / 2.0f : -1.0f;
+  // Not learned: blank (255), and 0 too, which is no delay and no volume of a real drop (a byte once zeroed must not move the cup)
+  delaySeconds = tenths > 0 && tenths <= (uint8_t)(FIRST_DROP_DELAY_MAX_S * 10.0f) ? tenths / 10.0f : -1.0f;
+  typicalMl = halves > 0 && halves <= (uint8_t)(FIRST_DROP_VOLUME_MAX_ML * 2.0f) ? halves / 2.0f : -1.0f;
 }
 
 void SettingsStore::saveFirstDrop(uint8_t profile, float delaySeconds, float typicalMl) const {
