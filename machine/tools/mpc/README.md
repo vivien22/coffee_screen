@@ -48,6 +48,7 @@ shown (probe - 5 C, steps of 0.5 C, clipped at the bottom); `heat_pct` the duty 
 | `curve_209` | MPC: coffee, on the scale | open |
 | `curve_213`, `curve_214` | MPC `7f26d2d`: heat-up from 31.5 C shown, two curves end to end (224 s) | open |
 | `curve_210`, `curve_211` | MPC `7f26d2d`: two blank shots 2 to 3 min apart, tank at 25 C | open |
+| `curve_223` to `curve_226` | coffees on the scale, Gagne, between 2026-12-14 and 2026-12-19 (imported for `../first_drop`) | unknown |
 | `2026-11-17_ff_series`, `2026-11-17_pid_series` | 7 pump runs each at 1 Hz and 0.01 C, setpoint 97 C at the probe; `_results.txt` has the settings of each run | unknown |
 
 A new record: `python import_journal.py journal.txt 205 --date 2026-12-20 --hood closed --tank 21.5 --note "blank shot, 20 min at rest"`, then add
