@@ -6,6 +6,7 @@
 #include <vector>
 #include "src/Config.h"
 #include "src/display/ScreenController.h"
+#include "ScreenRig.h"   // the screen with the editor of the machine (step 1b)
 #include "src/display/Layout.h"
 #include "TestSupport.h"
 
@@ -29,7 +30,7 @@ static Settings settings(uint8_t volume = 40) {
   return s;
 }
 
-static void ready(ScreenController &sc, uint8_t volume = 40) {
+static void ready(ScreenRig &sc, uint8_t volume = 40) {
   sc.begin(settings(volume));
   sc.finishWelcome();
   sc.showLiveTemperature(0, 92.4);
@@ -39,7 +40,7 @@ static void ready(ScreenController &sc, uint8_t volume = 40) {
 }
 
 // Runs the screen for ms milliseconds, one update() per millisecond. Returns how many of them changed the picture.
-static int run(ScreenController &sc, uint32_t ms) {
+static int run(ScreenRig &sc, uint32_t ms) {
   int changes = 0;
   Picture before = snapshot();
   for (uint32_t i = 0; i < ms; i++) {
@@ -58,7 +59,7 @@ static int run(ScreenController &sc, uint32_t ms) {
 // DISPLAY_ROLL_DONE and redrawTag (the whole field is erased and drawn, whatever was there), over a screen that has been through the
 // extraction. The reference is made after the picture it is compared with: both use the frame buffer.
 static Picture asItIs(uint16_t volume, uint16_t seconds) {
-  ScreenController sc;
+  ScreenRig sc;
   ready(sc);
   sc.showExtractionStarted();
   sc.showExtractionProgress(volume, seconds);
@@ -87,7 +88,7 @@ static void whereDiffer(const Picture &a, const Picture &b) {
   printf("  differ in x %d..%d, y %d..%d\n", x0, x1, y0, y1);
 }
 
-static void startedAt(ScreenController &sc, uint16_t volume, uint16_t seconds) {
+static void startedAt(ScreenRig &sc, uint16_t volume, uint16_t seconds) {
   ready(sc);
   sc.showExtractionStarted();
   sc.showExtractionProgress(volume, seconds);
@@ -97,7 +98,7 @@ static void startedAt(ScreenController &sc, uint16_t volume, uint16_t seconds) {
 int main() {
   // 1. The end of a roll is the number drawn as it is, for the volume and the duration
   {
-    ScreenController sc;
+    ScreenRig sc;
     startedAt(sc, 25, 18);
     sc.showExtractionProgress(26, 19);
     run(sc, 1000);
@@ -106,7 +107,7 @@ int main() {
 
   // 2. A roll has frames, about one every ROLL_FRAME_MS, and they are neither the old picture nor the new one
   {
-    ScreenController sc;
+    ScreenRig sc;
     startedAt(sc, 25, 18);
     const Picture before = snapshot();
     sc.showExtractionProgress(26, 18);
@@ -127,7 +128,7 @@ int main() {
 
   // 3. The digits that do not change do not move (25 -> 26: the tens)
   {
-    ScreenController sc;
+    ScreenRig sc;
     startedAt(sc, 25, 18);
     const Picture before = snapshot();
     sc.showExtractionProgress(26, 18);
@@ -144,7 +145,7 @@ int main() {
 
   // 4. A number that gains a digit (9 -> 10) rolls too, and ends as drawn as it is
   {
-    ScreenController sc;
+    ScreenRig sc;
     startedAt(sc, 9, 18);
     sc.showExtractionProgress(10, 18);
     run(sc, 1000);
@@ -153,7 +154,7 @@ int main() {
 
   // 5. A new number during a roll ends the roll in progress, then the new one rolls
   {
-    ScreenController sc;
+    ScreenRig sc;
     startedAt(sc, 25, 18);
     sc.showExtractionProgress(26, 18);
     run(sc, 60);
@@ -166,7 +167,7 @@ int main() {
 
   // 6. The duration rolls in ROLL_DURATION_MS, the volume is not touched
   {
-    ScreenController sc;
+    ScreenRig sc;
     startedAt(sc, 25, 18);
     const Picture before = snapshot();
     sc.showExtractionProgress(25, 19);
@@ -184,13 +185,13 @@ int main() {
 
   // 7. A setting does not roll: the new value is on the screen at the first update(), as drawn as it is
   {
-    ScreenController sc;
+    ScreenRig sc;
     ready(sc);
     sc.adjustActiveParameter(1);
     t++;
     sc.update(t);
     const Picture shown = snapshot();
-    ScreenController other;
+    ScreenRig other;
     ready(other, 41);
     CHECK(sameIn(shown, snapshot(), VOLUME_ZONE_X, VOLUME_ZONE_Y, 240, VOLUME_ZONE_Y + VOLUME_ZONE_HEIGHT));
   }

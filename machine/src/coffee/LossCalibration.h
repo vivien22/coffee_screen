@@ -11,8 +11,8 @@
   that one and its net water instead.
 
   Why here (step 1a of logs/architecture_plan.md, 2026-12-19): the correction of the loss is the machine's business, not the screen's.
-  It was in ParameterEditor (display/), which now only keeps what is entered in CAL; CoffeeMachine computes the loss with this and
-  hands it back to the editor (ScreenController::setLoss()).
+  It was in ParameterEditor (then in display/), which now only keeps what is entered in CAL; CoffeeMachine computes the loss with this and
+  hands it back to the editor (ParameterEditor::setLoss()).
 
   Pure logic (no state, no drawing): test/test_loss_calibration.cpp.
 */

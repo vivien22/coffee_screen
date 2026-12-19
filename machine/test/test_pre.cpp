@@ -7,6 +7,7 @@
 #include "settings_test.h"
 #include "src/coffee/ExtractionController.h"
 #include "src/display/ScreenController.h"
+#include "ScreenRig.h"   // the screen with the editor of the machine (step 1b)
 #include <cstdio>
 #include "src/settings/ShotProfile.h"
 #include "TestSupport.h"
@@ -69,7 +70,7 @@ int main(){
   memset(EEPROM.mem+PROFILE_VALUES_ADDRESS,0xFF,PROFILE_RECORD_SIZE); EEPROM.mem[5]=200; s=st.load(); CHECK(s.preinfusion==PREINFUSION_MAX_ML);
   memset(EEPROM.mem+PROFILE_VALUES_ADDRESS,0xFF,PROFILE_RECORD_SIZE); EEPROM.mem[6]=77; s=st.load(); CHECK(s.preinfusionWait==PREINFUSION_WAIT_MAX_SECONDS);
   // ---- screen: the pre-infusion volume is edited in the volume field, with the PRE tag
-  { ScreenController sc; Settings in={93,40,10,5,5}; in.profile=profileIndexOfSlot(0); sc.begin(in); sc.update(0);
+  { ScreenRig sc; Settings in={93,40,10,5,5}; in.profile=profileIndexOfSlot(0); sc.begin(in); sc.update(0);
     sc.selectNextParameter(); CHECK(sc.activeParameter()==PARAMETER_PREINFUSION);
     calls.clear(); sc.update(1); CHECK(has("vol(10,1,1,1)")); CHECK(!has("dur(10,1,1,1)"));
     CHECK(sc.adjustActiveParameter(3)); calls.clear(); sc.update(2); CHECK(calls.size()==1 && calls[0]=="vol(13,1,1,0)");   // number only
@@ -93,7 +94,7 @@ int main(){
     CHECK(sc.adjustActiveParameter(100)); CHECK(sc.settings().preinfusionWait==30); CHECK(!sc.adjustActiveParameter(1)); CHECK(sc.settings().preinfusionWait==30);
   }
   // ---- screen during an extraction
-  { ScreenController sc; Settings in={93,40,10,5,5}; in.profile=profileIndexOfSlot(0); sc.begin(in); sc.update(0); sc.showExtractionStarted(); sc.update(1);
+  { ScreenRig sc; Settings in={93,40,10,5,5}; in.profile=profileIndexOfSlot(0); sc.begin(in); sc.update(0); sc.showExtractionStarted(); sc.update(1);
     sc.showPreinfusion(10,0); calls.clear(); sc.update(2);
     CHECK(has("vol(10,1,1,1)")); CHECK(calls.size()==1);                 // countdown 10 with the PRE tag, large digits (volume selected)
     sc.showPreinfusion(9,0); calls.clear(); sc.update(3); CHECK(calls.size()==1 && calls[0]=="vol(9,1,1,0)");   // number only

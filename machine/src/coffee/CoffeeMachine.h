@@ -8,6 +8,9 @@
   The modules (TemperatureSensor, HeaterController, ExtractionController, ScreenController,
   SettingsStore) do not know each other: all the decisions that involve several of them
   are here.
+
+  The settings in force are its own (editor_): the screen only reads them, and a change it must animate goes through panel_
+  (the editor first, then the screen told).
 */
 
 #pragma once
@@ -29,6 +32,8 @@
 #include "../boiler/HeaterController.h"
 #include "ExtractionController.h"
 #include "../display/ScreenController.h"
+#include "../settings/ParameterEditor.h"
+#include "ParameterPanel.h"
 
 class CoffeeMachine {
   public:
@@ -99,7 +104,9 @@ class CoffeeMachine {
     ExtractionController extraction_;
     PressureSensor pressure_;   // the pressure transducer (read by a timer interrupt, filtered here)
     PumpDimmer dimmer_;       // the power of the pump (the SSR, after it, is switched by the extraction)
-    ScreenController screen_;
+    ParameterEditor editor_;   // the settings being edited and the parameter selected: the one owner of the settings in force
+    ScreenController screen_;  // reads editor_
+    ParameterPanel panel_{editor_, screen_};   // the changes of editor_ that the screen follows (after editor_ and screen_)
     BoilerCooldown cooldown_; // the cooldown of the boiler after the steaming mode
     PressureCalibration calibration_;   // the steps of the calibration of the pressure (console line c)
     bool calibrating_ = false;          // a step was running on the previous pass: its pump is stopped when it ends

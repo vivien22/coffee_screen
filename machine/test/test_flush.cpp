@@ -7,6 +7,7 @@
 #include "settings_test.h"
 #include "src/coffee/ExtractionController.h"
 #include "src/display/ScreenController.h"
+#include "ScreenRig.h"   // the screen with the editor of the machine (step 1b)
 #include <cstdio>
 #include "src/settings/ShotProfile.h"
 #include "TestSupport.h"
@@ -95,7 +96,7 @@ int main(){
   SAVE(st,temperature,95); SAVE(st,volume,75); SAVE(st,preinfusion,7); SAVE(st,preinfusionWait,0); SAVE(st,flush,9);
   s=st.load(); CHECK(s.temperature==95&&s.volume==75&&s.preinfusion==7&&s.preinfusionWait==0&&s.flush==9);
   // ---- screen: parameter order and flush display
-  ScreenController sc; Settings in={93,40,5,5,6}; in.profile=profileIndexOfSlot(0); in.warm=60; sc.begin(in);
+  ScreenRig sc; Settings in={93,40,5,5,6}; in.profile=profileIndexOfSlot(0); in.warm=60; sc.begin(in);
   ActiveParameter seq[]={PARAMETER_PREINFUSION,PARAMETER_WARM,PARAMETER_FLOW_LIMIT,PARAMETER_PREINFUSION_WAIT,PARAMETER_FLUSH,PARAMETER_TEMPERATURE,PARAMETER_VOLUME};
   for(int i=0;i<7;i++){ sc.selectNextParameter(); CHECK(sc.activeParameter()==seq[i]); }
   sc.selectNextParameter(); sc.selectNextParameter();   // pre, warm
@@ -111,7 +112,7 @@ int main(){
   CHECK(sc.adjustActiveParameter(50)); CHECK(sc.settings().flush==FLUSH_MAX_SECONDS); CHECK(!sc.adjustActiveParameter(1));
   CHECK(sc.adjustActiveParameter(-50)); CHECK(sc.settings().flush==FLUSH_MIN_SECONDS);
   // flush during an extraction: tag appears once, then number-only redraws
-  { ScreenController s2; Settings i2={93,40,5,5,5}; i2.profile=profileIndexOfSlot(0); s2.begin(i2); s2.update(0);
+  { ScreenRig s2; Settings i2={93,40,5,5,5}; i2.profile=profileIndexOfSlot(0); s2.begin(i2); s2.update(0);
     s2.showExtractionProgress(40,28); s2.update(1);
     s2.showFlush(40,5,false); calls.clear(); s2.update(2); bool full=false; for(auto&c:calls) if(c=="dur(5,0,3,1)") full=true; CHECK(full && calls.size()==1);
     s2.showFlush(40,5,false); calls.clear(); s2.update(3); CHECK(calls.empty());

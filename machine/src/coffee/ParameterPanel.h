@@ -1,0 +1,64 @@
+/*
+  ParameterPanel: the changes of the settings being edited that the screen must follow.
+
+  The settings in force belong to the machine (CoffeeMachine::editor_, a ParameterEditor); the screen only reads them. A change the
+  screen shows with an animation (a parameter selected, a value turned, a profile chosen) is made in two steps, always in this order:
+  the change in the editor, then the screen told what changed (it fades or rolls its rows from what it shows to what the editor now
+  holds). This class does those pairs, so that the machine and the tests of the screen do them the same way.
+
+  It owns nothing: references to the machine's editor and screen. What does not concern the screen (offering CAL, the loss corrected,
+  the reading of the settings) is done on the editor directly.
+
+  On the ESP32 it will belong to the interface task, with the screen; the control task will read a copy of editor.settings().
+*/
+
+#pragma once
+#include <stdint.h>
+#include "../settings/ParameterEditor.h"
+#include "../display/ScreenController.h"
+
+class ParameterPanel {
+  public:
+    ParameterPanel(ParameterEditor &editor, ScreenController &screen) : editor_(editor), screen_(screen) {}
+
+    // The saved settings, the volume selected; the welcome picture is shown (ScreenController::begin())
+    void begin(const Settings &settings);
+
+    // The parameter after the selected one in the cycle (ParameterEditor::next()), with its fade
+    void selectNextParameter();
+
+    // The volume (the main parameter) is selected again, from whichever parameter was being set (the values stay as they are)
+    void selectVolume();
+
+    // Navigation of the settings mode: `steps` notches (negative: back) from the selected parameter, wrapping around
+    // (ParameterEditor::moved()). The selection changes at once, the screen draws it when the turns pause (ScreenController::selectionMoved()).
+    void moveSelection(int16_t steps);
+
+    // A turn sets the selected parameter (ParameterEditor::adjust(); the steaming temperature in the steaming mode). Returns true if
+    // the value changed.
+    bool adjustActiveParameter(int16_t delta);
+
+    // A turn at rest: the profile screen (ScreenController::profileTurn()). Returns true when the profile changed (the caller saves).
+    bool selectProfile(int16_t delta);
+
+    // Settings changed from the phone while nothing runs: the volume is selected and the screen shows the ready state with them
+    void applySettings(const Settings &settings);
+
+    // CAL was validated, it leaves the cycle; weightEntered (a weight was entered and the loss corrected): the volume is selected
+    // again, else CAL stays selected (the caller goes on to the next parameter)
+    void closeCalibration(bool weightEntered);
+
+    // The steaming mode: the editor sets the steaming temperature; leaving it (or the end of the cooldown) selects the volume again.
+    // See ScreenController::enterSteaming().
+    void enterSteaming();
+    void leaveSteaming(bool cooldown = false);
+    void endCooldown();
+
+  private:
+    // The selection of the editor changes to `parameter` and the screen draws it (animate: the rows fade). A navigation that was
+    // settling is drawn first, as it always was.
+    void select(ActiveParameter parameter, bool animate);
+
+    ParameterEditor &editor_;
+    ScreenController &screen_;
+};

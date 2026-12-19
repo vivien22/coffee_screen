@@ -6,11 +6,12 @@
 #include "Layout.h"                 // profileDotX()
 #include "../settings/ShotProfile.h"   // the short names of the profiles (the profile screen)
 
-// Starts the screen with the saved settings: the volume is selected and every field is drawn.
-void ScreenController::begin(const Settings &settings) {
-  editor_.begin(settings);
-  volumeShown_ = editor_.readyVolume();
-  durationShown_ = editor_.readyDuration();
+// Starts the screen with the settings of the editor (begun by the machine: the volume is selected) and every field is drawn.
+void ScreenController::begin(const ParameterEditor &editor) {
+  editor_ = &editor;
+  shown_ = editor.active();
+  volumeShown_ = editor_->readyVolume();
+  durationShown_ = editor_->readyDuration();
   temperatureShown_ = 0.0;
   temperatureErrorShown_ = false;   // the screen is filled again by beginDisplay()
   dirty_ = DIRTY_ALL_VALUES;
@@ -179,7 +180,7 @@ void ScreenController::enterSteaming() {
   steaming_ = true;
   cooldown_ = false;   // entered again during the cooldown
   steamSetpointShown_ = false;
-  editor_.select(PARAMETER_TEMPERATURE);
+  shown_ = PARAMETER_TEMPERATURE;   // (selected in the editor by the caller)
   temperatureShown_ = liveTemperature_;
   changeScreen();
 }
@@ -207,10 +208,10 @@ void ScreenController::endCooldown() {
   }
 }
 
-// Back to the brewing: the volume is selected, the real screen is drawn again in full.
+// Back to the brewing: the volume (selected in the editor by the caller) is drawn large, the real screen is drawn again in full.
 void ScreenController::showBrewing() {
   cooldown_ = false;
-  activate(PARAMETER_VOLUME);
+  activate(editor_->active());
   showReady();
   changeScreen();
 }
@@ -244,7 +245,7 @@ void ScreenController::update(uint32_t now) {
 
   if (steamScreen()) {   // the temperature alone: no tag, no drop
     if (steamSetpointShown_ && (int32_t)(now - steamSetpointUntil_) >= 0) {
-      const RowLook before = lookOf(ROW_TEMPERATURE, editor_.active());
+      const RowLook before = lookOf(ROW_TEMPERATURE, shown_);
       steamSetpointShown_ = false;      // the setpoint was shown long enough: the measured temperature (or ERR) comes back
       temperatureKey_ = -1;
       temperatureShown_ = liveTemperature_;
@@ -355,7 +356,7 @@ void ScreenController::showWaterSent(float netMl, float waitSeconds, float waitT
   }
   const float waitMl = waitTotalSeconds * ARC_WAIT_ML_PER_S;
   const float needed = settings().volume + (lossMl < 0.0f ? settings().loss : lossMl) + waitMl;
-  if (editor_.manualLike() || needed < 1.0f) {
+  if (editor_->manualLike() || needed < 1.0f) {
     return;
   }
   const float water = netMl + (waitMl > 0.0f ? waitSeconds * ARC_WAIT_ML_PER_S : 0.0f);
@@ -424,37 +425,18 @@ void ScreenController::showNoWater(bool error) {
 // ------------------------------------------------------------
 // User actions
 
-void ScreenController::applySettings(const Settings &settings) {
-  selectVolume();
-  editor_.replace(settings);
+void ScreenController::settingsReplaced() {
   temperatureKey_ = -1;   // the offset may have changed: the temperature is displayed again at once
   showReady();
 }
 
-// The cup weight entered in CAL was validated (the loss is already corrected, CoffeeMachine::validateCalibration())
-void ScreenController::closeCalibration(bool weightEntered) {
-  editor_.withdrawCalibration();
-  if (weightEntered) {
-    activate(PARAMETER_VOLUME);   // the calibration is done: back to the volume, not on to the next parameter
-  }
-}
-
-// The next parameter of the cycle (see ParameterEditor::next())
-void ScreenController::selectNextParameter() {
-  activate(editor_.next(), true);
-}
-
-void ScreenController::moveSelection(int16_t steps) {
-  const ActiveParameter target = editor_.moved(activeParameter(), steps);
-  if (target == activeParameter()) {
-    return;
-  }
+// The selection of the editor moved (navigation of the settings mode, see ParameterPanel::moveSelection())
+void ScreenController::selectionMoved() {
   if (FADE_OUT_MS + FADE_IN_MS == 0 || NAVIGATION_SETTLE_MS == 0 || steamScreen()) {
-    activate(target, true);
+    activate(editor_->active(), true);
     return;
   }
-  navPending_ = true;   // the screen keeps showing editor_.active() until the turning pauses
-  navTarget_ = target;
+  navPending_ = true;   // the screen keeps showing shown_ until the turning pauses
   navAt_ = lastNow_;
 }
 
@@ -464,8 +446,8 @@ void ScreenController::settleNavigation() {
     return;
   }
   navPending_ = false;
-  if (navTarget_ != editor_.active()) {   // (else turned all the way round: nothing changed)
-    activate(navTarget_, true);
+  if (editor_->active() != shown_) {   // (else turned all the way round: nothing changed)
+    activate(editor_->active(), true);
   }
 }
 
@@ -476,25 +458,25 @@ void ScreenController::activate(ActiveParameter next, bool animate, bool modeCha
   // What the rows show now. A row that was fading shows its final look at once: the next change starts from it.
   RowLook before[ROW_COUNT];
   for (uint8_t row = 0; row < ROW_COUNT; row++) {
-    before[row] = lookOf((Row)row, editor_.active());
+    before[row] = lookOf((Row)row, shown_);
   }
   finishFades();
   showSettingsRow();   // the blinking starts again on the new parameter, shown first
 
-  const ActiveParameter previous = editor_.active();
-  editor_.select(next);
+  const ActiveParameter previous = shown_;
+  shown_ = next;
 
   if (previous == PARAMETER_TEMPERATURE) {
     temperatureShown_ = liveTemperature_;
     temperatureKey_ = -1;               // the live temperature is displayed again at once
   }
-  if (editor_.active() == PARAMETER_TEMPERATURE) {
+  if (shown_ == PARAMETER_TEMPERATURE) {
     temperatureShown_ = settings().temperature;   // the setpoint is shown while it is edited
   }
-  if (editor_.active() == PARAMETER_VOLUME) {
-    volumeShown_ = editor_.readyVolume();                // the target volume, not the last extraction
-    if (editor_.timed()) {
-      durationShown_ = editor_.readyDuration();          // "Time": its target is the duration
+  if (shown_ == PARAMETER_VOLUME) {
+    volumeShown_ = editor_->readyVolume();                // the target volume, not the last extraction
+    if (editor_->timed()) {
+      durationShown_ = editor_->readyDuration();          // "Time": its target is the duration
     }
   }
 
@@ -512,7 +494,7 @@ void ScreenController::activate(ActiveParameter next, bool animate, bool modeCha
 
   // The rows that do not change are not touched, the ones that only change their number are drawn again, the others fade
   for (uint8_t row = 0; row < ROW_COUNT; row++) {
-    const RowLook after = lookOf((Row)row, editor_.active());
+    const RowLook after = lookOf((Row)row, shown_);
     if (after == before[row]) {
       continue;
     }
@@ -544,23 +526,23 @@ void ScreenController::activate(ActiveParameter next, bool animate, bool modeCha
   }
 }
 
-// Changes the selected parameter by delta, kept between its limits (ParameterEditor). Returns true if the value changed: its field
-// shows the new value at once.
-bool ScreenController::adjustActiveParameter(int16_t delta) {
+// Before a turn sets the selected parameter (whether its value changes or not)
+void ScreenController::prepareAdjust() {
   finishFades();   // a value is set on a row that shows its final look
   showSettingsRow();   // the value being set is seen while it is set
-  const ActiveParameter active = editor_.active();
-  const RowLook before = lookOf(ROW_TEMPERATURE, active);
-  if (!editor_.adjust(delta, steaming_)) {
-    return false;
-  }
+}
 
-  if (active == PARAMETER_VOLUME && editor_.timed()) {
+// The value of the parameter adjusted changed in the editor (kept between its limits, ParameterEditor::adjust()): its field shows
+// the new value at once.
+void ScreenController::parameterAdjusted(ActiveParameter active) {
+  const RowLook before = lookOf(ROW_TEMPERATURE, active);   // (the temperature row: from what the screen shows, not the editor)
+
+  if (active == PARAMETER_VOLUME && editor_->timed()) {
     durationShown_ = settings().timeSeconds;
   } else if (active == PARAMETER_VOLUME) {
     volumeShown_ = settings().volume;
   } else if (active == PARAMETER_TEMPERATURE) {
-    temperatureShown_ = editor_.temperatureSetting(steaming_);
+    temperatureShown_ = editor_->temperatureSetting(steaming_);
     if (steaming_) {
       steamSetpointShown_ = true;
       steamSetpointUntil_ = millis() + STEAM_SETPOINT_SHOW_MS;
@@ -572,13 +554,12 @@ bool ScreenController::adjustActiveParameter(int16_t delta) {
     }
   }
   dirty_ |= dirtyOfSetting(active);
-  return true;
 }
 
-bool ScreenController::selectProfile(int16_t delta) {
+int16_t ScreenController::profileTurn(int16_t delta) {
   const int16_t count = profileCount();
   if (count < 2 || delta == 0) {
-    return false;
+    return NO_PROFILE;
   }
   const uint32_t turnedAt = millis();
   profileTurnedAt_ = turnedAt;
@@ -592,21 +573,23 @@ bool ScreenController::selectProfile(int16_t delta) {
     profileNamePending_ = false;
     profileNameIndex_ = (uint8_t)settings().profile;
     changeScreen(true);
-    return false;
+    return NO_PROFILE;
   }
   profileDirection_ = delta > 0 ? 1 : -1;
   // One profile per notch: the notches that came together (a quick turn) all count
   const int16_t notches = delta / ENCODER_STEP != 0 ? delta / ENCODER_STEP : (delta > 0 ? 1 : -1);
-  const int16_t next = (int16_t)(((settings().profile + notches) % count + count) % count);
-  editor_.setProfile(next);
-  volumeShown_ = editor_.readyVolume();       // the targets of this profile, for the usual screen that comes back
-  durationShown_ = editor_.readyDuration();
+  return (int16_t)(((settings().profile + notches) % count + count) % count);
+}
+
+// The profile of the editor was changed by a turn (profileTurn())
+void ScreenController::profileChosen() {
+  volumeShown_ = editor_->readyVolume();       // the targets of this profile, for the usual screen that comes back
+  durationShown_ = editor_->readyDuration();
 
   // Only the dots and the numbers scroll, the name stays; it follows after the last turn (stepProfileName). While the screen goes dark,
   // the one drawn in the dark will have the dots of the profile of the settings.
   profileNamePending_ = true;
   profileMoved_ = backlight_.phase() != BacklightFade::OUT;
-  return true;
 }
 
 // The profile screen is replaced by another one (standby, steaming, or leaveProfileScreen()): nothing of it is awaited any more. Its
@@ -743,7 +726,7 @@ void ScreenController::stepProfileName(uint32_t now) {
 // drawn again.
 uint8_t ScreenController::dirtyOfSetting(ActiveParameter parameter) const {
   switch (parameter) {
-    case PARAMETER_VOLUME:           return editor_.timed() ? DIRTY_DURATION : DIRTY_VOLUME;
+    case PARAMETER_VOLUME:           return editor_->timed() ? DIRTY_DURATION : DIRTY_VOLUME;
     case PARAMETER_PREINFUSION:
     case PARAMETER_WARM:
     case PARAMETER_FLOW_LIMIT:
@@ -776,7 +759,7 @@ void ScreenController::showLiveTemperature(uint32_t now, double celsius) {
 
   // While the temperature setpoint is edited, the setpoint is shown instead (steaming: for STEAM_SETPOINT_SHOW_MS after the
   // last turn)
-  if (steamScreen() ? steamSetpointShown_ : editor_.active() == PARAMETER_TEMPERATURE) {
+  if (steamScreen() ? steamSetpointShown_ : shown_ == PARAMETER_TEMPERATURE) {
     return;
   }
 
@@ -827,13 +810,13 @@ void ScreenController::showReady() {
   // The rows that change (their tag, or their number: "27 s" -> "0 s") fade, as at a change of parameter. A row that is in a fade already
   // (a change of mode) goes on with it.
   const bool animate = canAnimate();
-  RowLook before[2] = {lookOf(ROW_VOLUME, editor_.active()), lookOf(ROW_DURATION, editor_.active())};
+  RowLook before[2] = {lookOf(ROW_VOLUME, shown_), lookOf(ROW_DURATION, shown_)};
   if (tagBlink_.blinking() && !tagBlink_.visible() && blinkingTag(before[1].tag)) {
     before[1].tag = PHASE_TAG_NONE;   // the tag is hidden by its blinking: nothing of it to fade out
   }
 
-  volumeShown_ = editor_.readyVolume();   // the target volume, not the last extraction
-  durationShown_ = editor_.readyDuration();
+  volumeShown_ = editor_->readyVolume();   // the target volume, not the last extraction
+  durationShown_ = editor_->readyDuration();
   volumeTagShown_ = PHASE_TAG_NONE;
   durationTagShown_ = PHASE_TAG_NONE;
   tagBlink_.stop();
@@ -886,8 +869,8 @@ void ScreenController::showExtractionValues(uint16_t volumeValue, PhaseTag volum
   const bool animate = (volumeTag != volumeTagShown_ || durationTag != durationTagShown_) && canAnimate();
   RowLook before[2];
   if (animate) {
-    before[0] = lookOf(ROW_VOLUME, editor_.active());
-    before[1] = lookOf(ROW_DURATION, editor_.active());
+    before[0] = lookOf(ROW_VOLUME, shown_);
+    before[1] = lookOf(ROW_DURATION, shown_);
     if (tagBlink_.blinking() && !tagBlink_.visible() && blinkingTag(before[1].tag)) {
       before[1].tag = PHASE_TAG_NONE;   // the tag is hidden by its blinking: nothing of it to fade out
     }
@@ -958,7 +941,7 @@ void ScreenController::render(uint32_t now) {
       drawCompactPressure(pressureShown_, pressureValidShown_);
     }
     if (dirty & DIRTY_TEMPERATURE) {
-      drawCompactTemperature(temperatureShown_, temperatureError_ && editor_.active() != PARAMETER_TEMPERATURE);
+      drawCompactTemperature(temperatureShown_, temperatureError_ && shown_ != PARAMETER_TEMPERATURE);
     }
     if (dirty & (DIRTY_HEATER | DIRTY_TEMPERATURE)) {
       drawCompactHeaterIndicator(heaterShown_);
@@ -966,7 +949,7 @@ void ScreenController::render(uint32_t now) {
     dirty &= ~(DIRTY_TEMPERATURE | DIRTY_HEATER);
   }
 
-  if ((dirty & DIRTY_TEMPERATURE) && temperatureError_ && editor_.active() != PARAMETER_TEMPERATURE) {
+  if ((dirty & DIRTY_TEMPERATURE) && temperatureError_ && shown_ != PARAMETER_TEMPERATURE) {
     // "ERR" erases its zone before it is drawn: it is drawn again only if something else was drawn there since,
     // not each time the field is marked dirty without a change (a change to the next parameter)
     if (!temperatureErrorShown_) {
@@ -974,7 +957,7 @@ void ScreenController::render(uint32_t now) {
       temperatureErrorShown_ = true;
     }
   } else if (dirty & DIRTY_TEMPERATURE) {
-    drawTemperature(temperatureShown_, editor_.active() == PARAMETER_TEMPERATURE ? TEXT_SIZE_LARGE : TEXT_SIZE_SMALL);
+    drawTemperature(temperatureShown_, shown_ == PARAMETER_TEMPERATURE ? TEXT_SIZE_LARGE : TEXT_SIZE_SMALL);
     temperatureErrorShown_ = false;
   }
   if (dirty & (DIRTY_VOLUME | DIRTY_VOLUME_NUMBER)) {
@@ -984,18 +967,18 @@ void ScreenController::render(uint32_t now) {
     // While the pre-infusion volume (or the cup weight of the calibration) is selected, the field shows that
     // setting (large digits, with its tag).
     // Otherwise it shows the volume (or the countdown of the pre-infusion volume).
-    if (editor_.active() == PARAMETER_PREINFUSION) {
+    if (shown_ == PARAMETER_PREINFUSION) {
       volumeRoll_ = DigitRoll();   // a setting is drawn as it is: its number does not roll
       drawPreinfusionSetting(settings().usedPreinfusion(), redrawTag);   // "Off", "Auto" or the volume
-    } else if (editor_.active() == PARAMETER_WARM) {
+    } else if (shown_ == PARAMETER_WARM) {
       volumeRoll_ = DigitRoll();
       drawVolume(settings().warm, TEXT_SIZE_LARGE, PHASE_TAG_WARM, redrawTag);
-    } else if (editor_.active() == PARAMETER_FLOW_LIMIT) {
+    } else if (shown_ == PARAMETER_FLOW_LIMIT) {
       volumeRoll_ = DigitRoll();
       drawFlowLimit(settings().usedFlowLimit(), redrawTag);
-    } else if (editor_.active() == PARAMETER_CALIBRATION) {
+    } else if (shown_ == PARAMETER_CALIBRATION) {
       volumeRoll_ = DigitRoll();
-      drawVolume(editor_.calibrationValue(), TEXT_SIZE_LARGE, PHASE_TAG_CALIBRATION, redrawTag);   // the weight of the cup
+      drawVolume(editor_->calibrationValue(), TEXT_SIZE_LARGE, PHASE_TAG_CALIBRATION, redrawTag);   // the weight of the cup
     } else if (!redrawTag && volumeRoll_.requested()) {
       // A new number during an extraction: it rolls. The screen shows the old one until the first frame.
       int16_t finished;
@@ -1016,10 +999,10 @@ void ScreenController::render(uint32_t now) {
 
     // While the wait or flush time is selected, the field shows that setting (large digits, with its tag).
     // Otherwise it shows the duration of the extraction (or the countdown of the wait or of the flush).
-    if (editor_.active() == PARAMETER_PREINFUSION_WAIT) {
+    if (shown_ == PARAMETER_PREINFUSION_WAIT) {
       durationRoll_ = DigitRoll();
       drawDuration(settings().usedWait(), TEXT_SIZE_LARGE, PHASE_TAG_PREINFUSION_WAIT, redrawTag);
-    } else if (editor_.active() == PARAMETER_FLUSH) {
+    } else if (shown_ == PARAMETER_FLUSH) {
       durationRoll_ = DigitRoll();
       drawDuration(settings().flush, TEXT_SIZE_LARGE, PHASE_TAG_FLUSH, redrawTag);
     } else if (!redrawTag && durationRoll_.requested()) {
@@ -1037,7 +1020,7 @@ void ScreenController::render(uint32_t now) {
   }
   // The blinking tag, after the duration: it also gives the right state to a tag just redrawn. Not while the duration row shows a setting
   // (wait, flush): the tag of that setting is on the screen.
-  if ((dirty & DIRTY_TAG) && blinkingTag(durationTagShown_) && (rowOf(editor_.active()) != ROW_DURATION || editor_.active() == PARAMETER_VOLUME)) {
+  if ((dirty & DIRTY_TAG) && blinkingTag(durationTagShown_) && (rowOf(shown_) != ROW_DURATION || shown_ == PARAMETER_VOLUME)) {
     drawPhaseTag(durationTagShown_, tagBlink_.visible());
   }
   if (dirty & DIRTY_HEATER) {
@@ -1107,16 +1090,16 @@ void ScreenController::setCompact(bool compact) {
 
 // The volume field as it shows the extraction (see render()), with the progress of a roll
 void ScreenController::drawVolumeValue(int16_t value, bool redrawTag, uint8_t progress) {
-  drawVolume(volumeField(value), editor_.active() == PARAMETER_VOLUME && !timeBeingSet(editor_.active()) ? TEXT_SIZE_LARGE : TEXT_SIZE_SMALL, volumeTag(), redrawTag, progress);
+  drawVolume(volumeField(value), shown_ == PARAMETER_VOLUME && !timeBeingSet(shown_) ? TEXT_SIZE_LARGE : TEXT_SIZE_SMALL, volumeTag(), redrawTag, progress);
 }
 
 void ScreenController::drawDurationValue(int16_t value, bool redrawTag, uint8_t progress) {
-  drawDuration(value, durationSize(editor_.active()), durationTagShown_, redrawTag, progress);
+  drawDuration(value, durationSize(shown_), durationTagShown_, redrawTag, progress);
 }
 
 // "Time": the volume stays in large digits as with the other profiles; the duration takes them only while it is being set
 bool ScreenController::timeBeingSet(ActiveParameter active) const {
-  return settingsMode_ && editor_.timed() && active == PARAMETER_VOLUME;
+  return settingsMode_ && editor_->timed() && active == PARAMETER_VOLUME;
 }
 
 TextSize ScreenController::durationSize(ActiveParameter active) const {
@@ -1160,7 +1143,7 @@ ScreenController::RowLook ScreenController::lookOf(Row row, ActiveParameter acti
     } else if (active == PARAMETER_FLOW_LIMIT) {
       look.kind = LOOK_FLOW_LIMIT; look.size = TEXT_SIZE_LARGE; look.tag = PHASE_TAG_LIMIT; look.value = settings().usedFlowLimit();
     } else if (active == PARAMETER_CALIBRATION) {
-      look.kind = LOOK_CALIBRATION; look.size = TEXT_SIZE_LARGE; look.tag = PHASE_TAG_CALIBRATION; look.value = editor_.calibrationValue();
+      look.kind = LOOK_CALIBRATION; look.size = TEXT_SIZE_LARGE; look.tag = PHASE_TAG_CALIBRATION; look.value = editor_->calibrationValue();
     } else {
       look.size = active == PARAMETER_VOLUME && !timeBeingSet(active) ? TEXT_SIZE_LARGE : TEXT_SIZE_SMALL; look.tag = volumeTag(); look.value = volumeField(volumeShown_);
     }
@@ -1236,7 +1219,7 @@ bool ScreenController::fadeRow(Row row, const RowLook &before, bool numberToo) {
   if (row == ROW_TEMPERATURE && compact_) {
     return false;   // the small temperature row of the compact top does not fade: it is drawn at once
   }
-  const RowLook after = lookOf(row, editor_.active());
+  const RowLook after = lookOf(row, shown_);
   if (numberToo ? after == before : after.sameShape(before)) {
     return false;
   }
@@ -1289,7 +1272,7 @@ void ScreenController::finishFades() {
   for (uint8_t row = 0; row < ROW_COUNT; row++) {
     if (fade_[row].active) {
       fade_[row].active = false;
-      drawLook((Row)row, lookOf((Row)row, editor_.active()), 255);
+      drawLook((Row)row, lookOf((Row)row, shown_), 255);
       if (row == ROW_TEMPERATURE) {
         temperatureErrorShown_ = false;
       }
@@ -1315,7 +1298,7 @@ void ScreenController::stepFades(uint32_t now) {
       fade.active = false;
       // The row as it is, whole, at full brightness. Drawn over the last frame, without erasing, when it is the look of that frame (an erase
       // followed by the drawing would blink at the very end of the fade); erased first when something changed meanwhile.
-      if (lookOf((Row)row, editor_.active()) == fade.to) {
+      if (lookOf((Row)row, shown_) == fade.to) {
         repaintField(row);
       } else {
         forgetField(row);
@@ -1348,7 +1331,7 @@ void ScreenController::stepFades(uint32_t now) {
     // another width: that frame is drawn whole, erased first, like the first one of a phase.
     bool numberChanged = false;
     if (!dimming) {
-      const RowLook now = lookOf((Row)row, editor_.active());
+      const RowLook now = lookOf((Row)row, shown_);
       if (now.sameShape(fade.to) && now.value != fade.to.value) {
         fade.to = now;
         numberChanged = true;
@@ -1390,8 +1373,8 @@ void ScreenController::setSettingsMode(bool on) {
     setSettingsBlink(false);
   }
   showSettingsRow();
-  const RowLook volumeBefore = lookOf(ROW_VOLUME, editor_.active());
-  const RowLook durationBefore = lookOf(ROW_DURATION, editor_.active());
+  const RowLook volumeBefore = lookOf(ROW_VOLUME, shown_);
+  const RowLook durationBefore = lookOf(ROW_DURATION, shown_);
   settingsMode_ = on;
   // "Time": the digits of the two rows change size with the mode (see timeBeingSet())
   resizeRow(ROW_VOLUME, volumeBefore);
@@ -1399,7 +1382,7 @@ void ScreenController::setSettingsMode(bool on) {
 }
 
 void ScreenController::resizeRow(Row row, const RowLook &before) {
-  if (lookOf(row, editor_.active()).sameShape(before)) {
+  if (lookOf(row, shown_).sameShape(before)) {
     return;
   }
   if (!canAnimate() || !fadeRow(row, before, false)) {
@@ -1427,7 +1410,7 @@ void ScreenController::stepSettingsBlink(uint32_t now) {
   if (!settingsBlink_ || steamScreen() || !canDraw()) {
     return;
   }
-  const Row row = rowOf(editor_.active());
+  const Row row = rowOf(shown_);
   if (fade_[row].active) {
     settingsBlinkAt_ = now;   // the row fades in after a change of parameter: the time shown starts after it
     return;
@@ -1448,7 +1431,7 @@ void ScreenController::stepSettingsBlink(uint32_t now) {
 
     case BLINK_FADE_OUT:
       if (elapsed >= SETTINGS_BLINK_FADE_MS) {
-        drawLook(row, lookOf(row, editor_.active()), 0, SETTINGS_BLINK_FADE_MS == 0);   // at brightness 0: the row is gone
+        drawLook(row, lookOf(row, shown_), 0, SETTINGS_BLINK_FADE_MS == 0);   // at brightness 0: the row is gone
         blinkPhase_ = BLINK_HIDDEN;
         blinkLevel_ = 0;
         settingsBlinkAt_ = now;
@@ -1471,7 +1454,7 @@ void ScreenController::stepSettingsBlink(uint32_t now) {
           showSettingsRow();
         } else {
           blinkPhase_ = BLINK_SHOWN;
-          drawLook(row, lookOf(row, editor_.active()), 255, false);   // over the last frame
+          drawLook(row, lookOf(row, shown_), 255, false);   // over the last frame
           if (row == ROW_TEMPERATURE) {
             dirty_ |= DIRTY_HEATER;   // its zone was drawn over
             temperatureErrorShown_ = false;
@@ -1496,5 +1479,5 @@ void ScreenController::stepBlinkFrame(uint32_t now, uint8_t level) {
     return;
   }
   blinkLevel_ = level;
-  drawLook((Row)settingsRow_, lookOf((Row)settingsRow_, editor_.active()), level, false);
+  drawLook((Row)settingsRow_, lookOf((Row)settingsRow_, shown_), level, false);
 }

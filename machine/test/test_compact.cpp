@@ -8,6 +8,7 @@
 #include "src/Config.h"
 #define private public   // (drawNewScreen: a fresh profile screen)
 #include "src/display/ScreenController.h"
+#include "ScreenRig.h"   // the screen with the editor of the machine (step 1b)
 #undef private
 #include "src/display/Layout.h"
 #include "TestSupport.h"
@@ -21,14 +22,14 @@ static Settings settings() {
   return s;
 }
 
-static void run(ScreenController &sc, int passes) {
+static void run(ScreenRig &sc, int passes) {
   for (int i = 0; i < passes; i++) {
     t += 10;
     sc.update(t);
   }
 }
 
-static void settle(ScreenController &sc) {
+static void settle(ScreenRig &sc) {
   for (int i = 0; i < 300 && sc.animating(); i++) run(sc, 1);
   run(sc, 5);
 }
@@ -75,7 +76,7 @@ struct State {
 
 // A fresh screen in the state: what the incremental drawing must give
 static Picture fresh(const State &s) {
-  ScreenController sc;
+  ScreenRig sc;
   sc.begin(settings());
   sc.finishWelcome();
   sc.showExtractionStarted();
@@ -93,7 +94,7 @@ int main() {
 
   // ---- the layouts: compact while something runs, the usual one at rest; the rows inside the round screen
   {
-    ScreenController sc;
+    ScreenRig sc;
     sc.begin(settings());
     sc.finishWelcome();
     sc.showLiveTemperature(t, 92.4);
@@ -117,7 +118,7 @@ int main() {
 
   // ---- random histories against a fresh drawing
   for (int round = 0; round < 150; round++) {
-    ScreenController sc;
+    ScreenRig sc;
     sc.begin(settings());
     sc.finishWelcome();
     sc.showExtractionStarted();
@@ -153,7 +154,7 @@ int main() {
 
   // ---- the steaming screen: the pressure under STEAM, drawn again when it changes and as a fresh screen draws it
   {
-    ScreenController sc;
+    ScreenRig sc;
     sc.begin(settings());
     sc.finishWelcome();
     sc.showLiveTemperature(t, 131.0);
@@ -169,7 +170,7 @@ int main() {
     CHECK(!sc.compact());
     const Picture incremental = snapshot();
 
-    ScreenController ref;
+    ScreenRig ref;
     ref.begin(settings());
     ref.finishWelcome();
     ref.showLiveTemperature(t, 131.0);
@@ -185,7 +186,7 @@ int main() {
   // turnAt: the turn made in the fade out, while hidden and in the fade in; the comparison is made at the natural end of a fade in
   for (int parameter = 0; parameter < 4; parameter++)
   for (int turnAt : {3, 12, 30, 60, 70}) {
-    ScreenController sc;
+    ScreenRig sc;
     sc.begin(settings());
     sc.finishWelcome();
     sc.showLiveTemperature(t, 92.4);
@@ -209,7 +210,7 @@ int main() {
     settle(sc);
     const Picture shown = snapshot();
     // the reference: the same parameter selected and set, no blinking
-    ScreenController ref;
+    ScreenRig ref;
     ref.begin(settings());
     ref.finishWelcome();
     ref.showLiveTemperature(t, 92.4);
@@ -232,7 +233,7 @@ int main() {
     timed.timeSeconds = 30;
     const int turns[] = {-25, 4, 1, 85, 5, -21, -90};
     int total = timed.timeSeconds;
-    ScreenController sc;
+    ScreenRig sc;
     sc.begin(timed);
     sc.finishWelcome();
     sc.showLiveTemperature(t, 92.4);
@@ -246,7 +247,7 @@ int main() {
       const Picture incremental = snapshot();
       Settings now = timed;
       now.timeSeconds = (int16_t)total;
-      ScreenController ref;
+      ScreenRig ref;
       ref.begin(now);
       ref.finishWelcome();
       ref.showLiveTemperature(t, 92.4);
@@ -272,7 +273,7 @@ int main() {
   // ---- the profile screen (not the compact top, the same property): turns at any moment, in the middle of the fades of the name; once
   // settled the picture is what a fresh profile screen of the last profile gives (backlight fades are off in this test: drawn at once)
   for (int round = 0; round < 60; round++) {
-    ScreenController sc;
+    ScreenRig sc;
     sc.begin(settings());
     sc.finishWelcome();
     sc.showLiveTemperature(t, 92.4);

@@ -6,6 +6,7 @@
 #include <vector>
 #include "src/Config.h"
 #include "src/display/ScreenController.h"
+#include "ScreenRig.h"   // the screen with the editor of the machine (step 1b)
 #include "src/display/Layout.h"
 #include "TestSupport.h"
 
@@ -29,7 +30,7 @@ static Settings settings() {
   return s;
 }
 
-static void ready(ScreenController &sc) {
+static void ready(ScreenRig &sc) {
   sc.begin(settings());
   sc.finishWelcome();
   sc.showLiveTemperature(0, 92.4);
@@ -43,7 +44,7 @@ static bool flushing = false;
 static int flushLeft = 0;
 static int resultMl = 60;
 
-static void run(ScreenController &sc, uint32_t ms) {
+static void run(ScreenRig &sc, uint32_t ms) {
   for (uint32_t i = 0; i < ms; i++) {
     t++;
     if (t % 1000 == 0) {
@@ -61,7 +62,7 @@ static void run(ScreenController &sc, uint32_t ms) {
 enum Op { PUSH, UP, EXTRACT, PRE, WAIT, READY };
 
 // An extraction ends: the result stays, and the flush starts (what the machine does through showExtractionProgress / showFlush)
-static void apply(ScreenController &sc, Op op) {
+static void apply(ScreenRig &sc, Op op) {
   if (op == EXTRACT) {
     sc.showExtractionStarted();
     sc.showExtractionProgress(resultMl, 27);
@@ -111,7 +112,7 @@ int main() {
       gaps.push_back(g < 30 ? 0 : (g < 60 ? random(120) : random(1500)));
     }
 
-    ScreenController sc;
+    ScreenRig sc;
     ready(sc);
     for (int i = 0; i < count; i++) {
       apply(sc, ops[i]);
@@ -170,7 +171,7 @@ int main() {
   // The flush that counts down from a number of two digits to one (27 s, then 5 s): the "s" moves left and the old one, partly under the tag
   // FLUSH (x 158 to 165), must not stay. The tag is fixed here (not blinking): the picture is compared with a complete redraw.
   {
-    ScreenController sc;
+    ScreenRig sc;
     ready(sc);
     sc.showExtractionStarted();
     sc.showExtractionProgress(resultMl, 27);

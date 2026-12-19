@@ -1,0 +1,85 @@
+// ParameterPanel.cpp: see ParameterPanel.h. Each method changes the editor first, then tells the screen.
+
+#include "ParameterPanel.h"
+
+void ParameterPanel::begin(const Settings &settings) {
+  editor_.begin(settings);
+  screen_.begin(editor_);
+}
+
+void ParameterPanel::select(ActiveParameter parameter, bool animate) {
+  screen_.settleNavigation();   // a selection only known, not drawn yet, is drawn first: the fades start from what is on the screen
+  editor_.select(parameter);
+  screen_.showSelection(animate);
+}
+
+void ParameterPanel::selectNextParameter() {
+  screen_.settleNavigation();   // (the next one of the parameter selected, drawn first)
+  select(editor_.next(), true);
+}
+
+void ParameterPanel::selectVolume() {
+  if (editor_.active() != PARAMETER_VOLUME) {
+    select(PARAMETER_VOLUME, false);
+  }
+}
+
+void ParameterPanel::moveSelection(int16_t steps) {
+  const ActiveParameter target = editor_.moved(editor_.active(), steps);
+  if (target == editor_.active()) {
+    return;   // (turned all the way round, or nothing else in the cycle)
+  }
+  editor_.select(target);
+  screen_.selectionMoved();
+}
+
+bool ParameterPanel::adjustActiveParameter(int16_t delta) {
+  screen_.prepareAdjust();
+  if (!editor_.adjust(delta, screen_.steaming())) {
+    return false;
+  }
+  screen_.parameterAdjusted(editor_.active());
+  return true;
+}
+
+bool ParameterPanel::selectProfile(int16_t delta) {
+  const int16_t profile = screen_.profileTurn(delta);
+  if (profile == ScreenController::NO_PROFILE) {
+    return false;
+  }
+  editor_.setProfile(profile);
+  screen_.profileChosen();
+  return true;
+}
+
+void ParameterPanel::applySettings(const Settings &settings) {
+  selectVolume();
+  editor_.replace(settings);
+  screen_.settingsReplaced();
+}
+
+void ParameterPanel::closeCalibration(bool weightEntered) {
+  editor_.withdrawCalibration();
+  if (weightEntered) {
+    select(PARAMETER_VOLUME, false);   // the calibration is done: back to the volume, not on to the next parameter
+  }
+}
+
+void ParameterPanel::enterSteaming() {
+  editor_.select(PARAMETER_TEMPERATURE);   // the encoder sets the steaming temperature (a navigation that was settling is dropped)
+  screen_.enterSteaming();
+}
+
+void ParameterPanel::leaveSteaming(bool cooldown) {
+  if (!cooldown) {
+    editor_.select(PARAMETER_VOLUME);   // the real screen comes back now, with the volume
+  }
+  screen_.leaveSteaming(cooldown);
+}
+
+void ParameterPanel::endCooldown() {
+  if (screen_.coolingDown()) {
+    editor_.select(PARAMETER_VOLUME);   // the real screen comes back now, with the volume
+  }
+  screen_.endCooldown();
+}

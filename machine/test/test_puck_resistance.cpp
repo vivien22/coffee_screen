@@ -6,7 +6,7 @@
 #include "src/coffee/PuckResistance.h"
 #include "src/settings/ShotProfile.h"
 #include "src/coffee/ExtractionController.h"
-#include "src/display/ParameterEditor.h"
+#include "src/settings/ParameterEditor.h"
 #include "TestSupport.h"
 
 // One pass every 100 ms until `until`: the pump sends inMlPerS through In and outMlPerS through Out

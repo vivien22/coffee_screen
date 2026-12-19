@@ -15,7 +15,8 @@
  *   PumpDimmer             level of the pump through the I2C dimmer
  *   FlowSensor, Scale      flow sensors (one external interrupt per input), weight of the scale (through the USB line)
  *   PressureSensor         pressure transducer (PRESSURE_SENSOR)
- *   ScreenController       what is shown and when
+ *   ParameterEditor        the settings being edited (owned by CoffeeMachine; ParameterPanel tells the screen what changed)
+ *   ScreenController       what is shown and when (reads the editor)
  *   Display                drawing on the GC9A01 (Layout.h, Fonts.h)
  *   CJMCU111               rotary encoder + push button
  *   StartButton, SteamSwitch  the start / stop button and the steam switch

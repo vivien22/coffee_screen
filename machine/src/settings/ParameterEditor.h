@@ -3,15 +3,20 @@
 
   It holds the working values (not saved yet: the machine saves them), which parameter the encoder sets, the cycle of the double
   push, the limits of each value, and the cup weight entered in CAL (the correction of the loss it gives is computed by the machine,
-  coffee/LossCalibration, and comes back through setLoss()). ScreenController shows what it holds.
+  coffee/LossCalibration, and comes back through setLoss()).
+
+  The machine owns it (CoffeeMachine::editor_, the one owner of the settings in force): every change is made here, by the machine
+  or by coffee/ParameterPanel, which then tells the screen what changed. ScreenController only reads it (a const reference) to draw
+  what it holds. It was in display/, inside the screen, until 2026-12-19 (step 1b of the plan for the ESP32: with tasks, the screen
+  must not own what the control reads).
 
   Pure logic (no Arduino): tested through ScreenController and the machine (test/test_machine.cpp...).
 */
 
 #pragma once
 #include <stdint.h>
-#include "../settings/Settings.h"
-#include "../settings/ShotProfile.h"   // profileStyle()
+#include "Settings.h"
+#include "ShotProfile.h"   // profileStyle()
 
 // Parameter selected on the screen (large digits), adjusted by the encoder.
 // A push in the settings mode selects the next one, in the order of this enum, then loops back to the volume.
@@ -71,7 +76,7 @@ class ParameterEditor {
     // The fields when nothing is going on: the target volume (0 without one) and the target duration (0 without one)
     uint16_t readyVolume() const { return manualLike() ? 0 : settings_.volume; }
     uint16_t readyDuration() const { return timed() ? settings_.timeSeconds : 0; }
-    void setProfile(int16_t profile) { settings_.switchProfile(profile); }   // the profile chosen at rest (ScreenController::selectProfile)
+    void setProfile(int16_t profile) { settings_.switchProfile(profile); }   // the profile chosen at rest (ParameterPanel::selectProfile)
 
     // The entry of CAL, the cup weight that calibrates the loss (see Config.h). offerCalibration(): an AUTO extraction that gave
     // estimateMl is over, the CAL parameter joins the cycle, starting at estimateMl (the cup weight is entered there).

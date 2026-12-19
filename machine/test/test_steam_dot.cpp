@@ -5,6 +5,7 @@
 #include <vector>
 #include "src/Config.h"
 #include "src/display/ScreenController.h"
+#include "ScreenRig.h"   // the screen with the editor of the machine (step 1b)
 #include "src/display/Layout.h"
 #include "TestSupport.h"
 
@@ -17,14 +18,14 @@ static Settings settings() {
   return s;
 }
 
-static void run(ScreenController &sc, int passes) {
+static void run(ScreenRig &sc, int passes) {
   for (int i = 0; i < passes; i++) {
     t += 10;
     sc.update(t);
   }
 }
 
-static void settle(ScreenController &sc) {
+static void settle(ScreenRig &sc) {
   for (int i = 0; i < 300 && sc.animating(); i++) run(sc, 1);
   run(sc, 5);
 }
@@ -45,7 +46,7 @@ static int brightestIn() {
 }
 
 // The screen of the same state drawn whole: the standby picture, then the screen again (the picture of the screen is put back after)
-static Picture completeRedraw(ScreenController &sc) {
+static Picture completeRedraw(ScreenRig &sc) {
   const Picture before = snapshot();
   sc.enterStandby();
   sc.leaveStandby();
@@ -66,7 +67,7 @@ static int dotInk(int cx, int cy) {
 }
 
 int main() {
-  ScreenController sc;
+  ScreenRig sc;
   sc.begin(settings());
   sc.finishWelcome();
   sc.showLiveTemperature(t, 92.4);

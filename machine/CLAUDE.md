@@ -34,7 +34,7 @@ CJMCU-111 encoder, MAX31865 + PT100, heater driven by a model of the boiler, pum
   release)" of the notes below and the entry that blinked the row): the long push of the encoder (800 ms) enters / leaves the mode as before,
   in NAVIGATION on the volume: the parameter shown large, NOT blinking, a turn moves to the next / previous parameter (wraps: one notch back
   from the volume = the temperature; list and availability as `ParameterEditor::next()`, `ParameterEditor::moved()`; a quick turn selects at
-  once but only the parameter finally reached is drawn, `ScreenController::moveSelection()` / `settleNavigation()`, `NAVIGATION_SETTLE_MS`).
+  once but only the parameter finally reached is drawn, `ParameterPanel::moveSelection()`, `ScreenController::selectionMoved()` / `settleNavigation()`, `NAVIGATION_SETTLE_MS`).
   A push of the select button (at its release) in navigation = EDIT of that parameter (row blinks, `setSettingsBlink`, a turn changes the
   value); a push in the edit validates (`CoffeeMachine::validateParameter()`: same save / apply / CAL semantics as the old next-parameter
   validation) and goes back to navigation on the same parameter (CAL: back on the volume). `CoffeeMachine::toggleEdit()`, `navigateSettings()`,
@@ -304,7 +304,7 @@ CJMCU-111 encoder, MAX31865 + PT100, heater driven by a model of the boiler, pum
   - Profiles: `docs/profiles/adaptive.json` ("Adaptive") built in beside current_auto ("Ascaso"); `PROFILE_LIST` in Profiles.h (manual.json is
     `"utility": true`). Turning the encoder at rest selects the profile on the PROFILE SCREEN (asked 2026-12-06, variant B: "PROFILE" +
     short name + dots; first turn = backlight fade `PROFILE_FADE_OUT_MS` 80 / `PROFILE_FADE_IN_MS` 150, next turns fade the name only, back to
-    the usual screen 2.5 s (5 s until 2026-12-07) after the last turn or on any button; names "Ascaso" and "Adaptive", '/' = code ':' of FontName; `ScreenController::selectProfile`,
+    the usual screen 2.5 s (5 s until 2026-12-07) after the last turn or on any button; names "Ascaso" and "Adaptive", '/' = code ':' of FontName; `ParameterPanel::selectProfile` / `ScreenController::profileTurn`,
     EEPROM byte 9); the volume is set in the settings mode. Since 2026-12-07 (asked) the FIRST turn only opens the screen on the profile in use. Only the menu volume overrides the JSON; phase temperatures ignored.
   - Pumps `pressure` / `flow` with limits, transitions, adaptive: `PumpController::step()`, `pump/PressureControl`
     (FF + PID, drive mapped to PUMP_START_LEVEL..100, level to the dimmer at most every PUMP_LEVEL_HOLD_MS). Gains are GUESSES from a
@@ -361,6 +361,12 @@ CJMCU-111 encoder, MAX31865 + PT100, heater driven by a model of the boiler, pum
   `_` (`pumpPin_`), tests, tools and scripts are snake_case. `coffee_screen.ino` keeps its name (the Arduino IDE wants
   the name of the folder). The folders are `coffee`, `boiler`, `pump`, `settings`, `display`, `drivers`, `console`, `platform`
   (`settings` holds the data model too: `ShotProfile`, `ExtractionState`; it includes nothing of `coffee`).
+- The settings in force belong to the machine (step 1b of `../logs/architecture_plan.md`, 2026-12-19): `CoffeeMachine::editor_`
+  (`settings/ParameterEditor`). `ScreenController` only reads it (a `const` reference given to `begin()`) and keeps what it draws
+  (`shown_`, the parameter drawn large). A change the screen animates goes through `coffee/ParameterPanel` (`panel_`): the editor
+  first, then the screen told (`showSelection()`, `selectionMoved()`, `prepareAdjust()` / `parameterAdjusted()`, `profileTurn()` /
+  `profileChosen()`, `settingsReplaced()`). Never change the settings from `display/`; read them with `editor_.settings()`. The
+  tests of the screen alone use `test/stubs/ScreenRig.h` (the screen with an editor and a panel, as the machine has them).
 - Still a prototype: no EEPROM versioning or migration. When the layout changes, change `SETTINGS_MAGIC`: the
   settings take their defaults once.
 - One change per commit when several are asked. A risky refactor is tried on a branch, its flash size measured, and

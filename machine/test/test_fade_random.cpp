@@ -5,6 +5,7 @@
 #include <vector>
 #include "src/Config.h"
 #include "src/display/ScreenController.h"
+#include "ScreenRig.h"   // the screen with the editor of the machine (step 1b)
 #include "src/display/Layout.h"
 #include "TestSupport.h"
 
@@ -29,7 +30,7 @@ static Settings settings() {
 }
 
 static bool blinking = false;   // the last phase shown is FLUSHING (its tag blinks)
-static void ready(ScreenController &sc) {
+static void ready(ScreenRig &sc) {
   blinking = false;
   sc.begin(settings());
   sc.finishWelcome();
@@ -41,7 +42,7 @@ static void ready(ScreenController &sc) {
 
 // The live temperature changes every second, as on the machine (the field of the temperature is drawn again meanwhile)
 static bool liveVaries = true;
-static void run(ScreenController &sc, uint32_t ms) {
+static void run(ScreenRig &sc, uint32_t ms) {
   for (uint32_t i = 0; i < ms; i++) {
     t++;
     if (liveVaries && t % 1000 == 0) {
@@ -52,7 +53,7 @@ static void run(ScreenController &sc, uint32_t ms) {
 }
 
 // The end of a sequence: the same live temperature in both screens (it is shown at most once a second), then everything settles
-static void settleTemperature(ScreenController &sc) {
+static void settleTemperature(ScreenRig &sc) {
   liveVaries = false;
   run(sc, 1100);
   sc.showLiveTemperature(t, 88.4);
@@ -66,7 +67,7 @@ enum Op { PUSH, UP, PRE, WAIT, MAIN, FLUSH_WAIT, FLUSHING, READY };
 static int opNumber = 0;
 static uint16_t flushMl = 0, flushLeft = 0;
 
-static void apply(ScreenController &sc, Op op) {
+static void apply(ScreenRig &sc, Op op) {
   if (op == PUSH) {
     sc.selectNextParameter();
   } else if (op == UP) {
@@ -85,7 +86,7 @@ static void apply(ScreenController &sc, Op op) {
 
 // The blinking tag of FLUSHING is shown or hidden according to the time: the end of a sequence that left it blinking shows it fixed (the same
 // tag, no blinking; other operations of the sequence do not stop it), as the machine does when the flush waits for the push, so that both runs of a sequence can be compared
-static void stopBlinking(ScreenController &sc) {
+static void stopBlinking(ScreenRig &sc) {
   if (blinking) {
     sc.showFlush(flushMl, flushLeft, false);
   }
@@ -113,7 +114,7 @@ int main() {
 
     Picture got, expected;
     {
-      ScreenController sc;
+      ScreenRig sc;
       ready(sc);
       for (int i = 0; i < count; i++) {
         opNumber = i * 7;
@@ -125,7 +126,7 @@ int main() {
       got = snapshot();
     }
     {
-      ScreenController sc;
+      ScreenRig sc;
       ready(sc);
       for (int i = 0; i < count; i++) {
         opNumber = i * 7;

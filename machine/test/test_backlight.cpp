@@ -8,6 +8,7 @@
 #define private public
 #include "src/Config.h"
 #include "src/display/ScreenController.h"
+#include "ScreenRig.h"   // the screen with the editor of the machine (step 1b)
 #undef private
 #include "src/display/Layout.h"
 #include "TestSupport.h"
@@ -40,7 +41,7 @@ static Settings settings() {
 static const unsigned long STEP = 5;   // a pass of the main loop
 
 // The loop runs for ms, with the live temperature changing (it must not be drawn on a screen that is going dark)
-static void run(ScreenController &sc, unsigned long ms) {
+static void run(ScreenRig &sc, unsigned long ms) {
   for (unsigned long i = 0; i < ms; i += STEP) {
     t += STEP;
     sc.showLiveTemperature(t, 90.0 + (t / 100) % 7);
@@ -48,12 +49,12 @@ static void run(ScreenController &sc, unsigned long ms) {
   }
 }
 
-static void settle(ScreenController &sc) {
+static void settle(ScreenRig &sc) {
   for (int i = 0; i < 400 && sc.animating(); i++) run(sc, STEP);
   CHECK(!sc.animating());
 }
 
-static void ready(ScreenController &sc) {
+static void ready(ScreenRig &sc) {
   sc.begin(settings());
   sc.finishWelcome();
   sc.showLiveTemperature(0, 92.4);
@@ -90,7 +91,7 @@ static size_t checkFade(uint32_t oldHash, bool newScreenDiffers = true) {
 }
 
 // A complete redraw of the state: what the screen must show when everything has settled
-static Picture completeRedraw(ScreenController &sc) {
+static Picture completeRedraw(ScreenRig &sc) {
   sc.drawNewScreen();
   sc.update(t);
   return snapshot();
@@ -98,7 +99,7 @@ static Picture completeRedraw(ScreenController &sc) {
 
 int main() {
   stubAnalogHook = hook;
-  ScreenController sc;
+  ScreenRig sc;
   ready(sc);
   CHECK(events.back().value == 255);      // the start-up fade in ended
   CHECK(sc.backlight_.level() == 255);

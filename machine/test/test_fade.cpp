@@ -6,6 +6,7 @@
 #include <vector>
 #include "src/Config.h"
 #include "src/display/ScreenController.h"
+#include "ScreenRig.h"   // the screen with the editor of the machine (step 1b)
 #include "src/display/Layout.h"
 #include "TestSupport.h"
 
@@ -29,7 +30,7 @@ static Settings settings() {
   return s;
 }
 
-static void ready(ScreenController &sc) {
+static void ready(ScreenRig &sc) {
   sc.begin(settings());
   sc.finishWelcome();
   sc.showLiveTemperature(0, 92.4);
@@ -85,7 +86,7 @@ static bool inkInside(const Picture &p, const Picture &mask, const Zone &z) {
   return true;
 }
 
-static void run(ScreenController &sc, uint32_t ms) {
+static void run(ScreenRig &sc, uint32_t ms) {
   for (uint32_t i = 0; i < ms; i++) {
     t++;
     sc.update(t);
@@ -99,12 +100,12 @@ int main() {
   // that is checked is made again afterwards (every screen draws into the same frame buffer).
   Picture oldPicture, newPicture;
   {
-    ScreenController sc;
+    ScreenRig sc;
     ready(sc);
     oldPicture = snapshot();
   }
   {
-    ScreenController sc;
+    ScreenRig sc;
     ready(sc);
     sc.selectNextParameter();
     run(sc, TOTAL + 200);
@@ -113,7 +114,7 @@ int main() {
 
   // 1. volume -> pre-infusion: the volume row fades out then in, the other rows are not touched, the end is the row as it is
   {
-    ScreenController sc;
+    ScreenRig sc;
     ready(sc);
     const Picture start = snapshot();
     sc.selectNextParameter();
@@ -173,7 +174,7 @@ int main() {
 
   // 2. A new change during a fade: the final look of the first one is on the screen at once, then the next fade starts from it
   {
-    ScreenController sc;
+    ScreenRig sc;
     ready(sc);
     sc.selectNextParameter();       // volume -> pre-infusion
     run(sc, 120);
@@ -183,7 +184,7 @@ int main() {
     run(sc, TOTAL + 200);
     // the flow limit as it is (the volume row of the third parameter), made after: it uses the same frame buffer
     const Picture got = snapshot();
-    ScreenController other;
+    ScreenRig other;
     ready(other);
     other.selectNextParameter();
     run(other, TOTAL + 100);
@@ -195,7 +196,7 @@ int main() {
 
   // 3. A value set on a row that fades ends the fade at once and is drawn as it is
   {
-    ScreenController sc;
+    ScreenRig sc;
     ready(sc);
     sc.selectNextParameter();
     run(sc, 100);
@@ -203,7 +204,7 @@ int main() {
     t++;
     sc.update(t);
     const Picture got = snapshot();
-    ScreenController other;
+    ScreenRig other;
     ready(other);
     other.selectNextParameter();
     run(other, TOTAL + 100);
@@ -216,7 +217,7 @@ int main() {
 
   // 4. Up to the temperature (6 pushes): the temperature row and the duration row change their look, the picture ends as it is
   {
-    ScreenController sc;
+    ScreenRig sc;
     ready(sc);
     for (int i = 0; i < 6; i++) {
       sc.selectNextParameter();
@@ -237,7 +238,7 @@ int main() {
   {
     Picture finalPicture;
     {
-      ScreenController sc;
+      ScreenRig sc;
       ready(sc);
       for (int i = 0; i < 4; i++) {
         sc.selectNextParameter();
@@ -245,7 +246,7 @@ int main() {
       }
       finalPicture = snapshot();
     }
-    ScreenController sc;
+    ScreenRig sc;
     ready(sc);
     for (int i = 0; i < 3; i++) {
       sc.selectNextParameter();
@@ -271,13 +272,13 @@ int main() {
   {
     Picture preScreen;
     {
-      ScreenController sc;
+      ScreenRig sc;
       ready(sc);
       sc.showPreinfusion(10, 0);
       run(sc, TOTAL + 200);
       preScreen = snapshot();
     }
-    ScreenController sc;
+    ScreenRig sc;
     ready(sc);
     const Picture start = snapshot();
     sc.showPreinfusion(10, 0);
@@ -309,11 +310,11 @@ int main() {
   {
     Picture readyScreen;
     {
-      ScreenController sc;
+      ScreenRig sc;
       ready(sc);
       readyScreen = snapshot();
     }
-    ScreenController sc;
+    ScreenRig sc;
     ready(sc);
     sc.showExtractionStarted();
     sc.showExtractionProgress(35, 27);
@@ -344,7 +345,7 @@ int main() {
   // 9. The tag FLUSH that appears fades in; its blinking waits for the end of the fade (the tag is not hidden or shown in the middle of it)
   // and then goes on
   {
-    ScreenController sc;
+    ScreenRig sc;
     ready(sc);
     sc.showExtractionStarted();
     sc.showExtractionProgress(40, 27);
@@ -375,13 +376,13 @@ int main() {
   {
     Picture reference;
     {
-      ScreenController sc;
+      ScreenRig sc;
       ready(sc);
       sc.selectNextParameter(); sc.selectNextParameter(); sc.selectNextParameter();   // volume -> pre-infusion -> warm -> limit
       run(sc, TOTAL + 200);
       reference = snapshot();
     }
-    ScreenController sc;
+    ScreenRig sc;
     ready(sc);
     const Picture start = snapshot();
     sc.moveSelection(1); CHECK(sc.activeParameter() == PARAMETER_PREINFUSION);
@@ -405,7 +406,7 @@ int main() {
 
   // The profile screen: while the profiles scroll the name stays, it gives way to the new one once the encoder rests
   {
-    ScreenController sc;
+    ScreenRig sc;
     ready(sc);
     const Zone name = {PROFILE_NAME_ZONE_X, PROFILE_NAME_ZONE_Y, PROFILE_NAME_ZONE_WIDTH, PROFILE_NAME_ZONE_HEIGHT};
     sc.selectProfile(1); run(sc, 1000);                    // opens
@@ -439,7 +440,7 @@ int main() {
 
   // The number under the dot rolls sideways: frames between the old place and the new one, then the picture of a settled screen
   {
-    ScreenController sc;
+    ScreenRig sc;
     ready(sc);
     sc.selectProfile(1); run(sc, 1000);
     const Picture first = snapshot();
@@ -456,7 +457,7 @@ int main() {
 
   // The ring of the settings mode blinks once it is complete, as the row being set, and goes with the mode
   {
-    ScreenController sc;
+    ScreenRig sc;
     ready(sc);
     const Picture rest = snapshot();
     sc.setSettingsMode(true); run(sc, 400);

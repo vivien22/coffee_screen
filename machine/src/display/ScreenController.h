@@ -1,8 +1,10 @@
 /*
   ScreenController: what the screen shows and when it is redrawn.
 
-  It holds the working values edited by the user (not saved yet), the selected parameter
-  and the value currently shown in each field. Fields are redrawn only when marked dirty.
+  It holds the value currently shown in each field and the parameter drawn large; fields are redrawn only when marked dirty.
+  The settings being edited and the parameter selected are NOT its own: they are in the ParameterEditor of the machine, which it
+  only reads (begin()). Whoever changes the editor (CoffeeMachine, coffee/ParameterPanel) tells the screen afterwards what changed
+  (showSelection(), parameterAdjusted(), profileChosen(), settingsReplaced()...), so that it can fade or roll the rows.
   The only module that calls Display.h; it knows nothing about the sensors or the heater,
   which are pushed to it through the show...() methods.
 */
@@ -11,7 +13,7 @@
 #include <Arduino.h>
 #include "../settings/Settings.h"
 #include "Display.h"           // PhaseTag
-#include "ParameterEditor.h"   // ActiveParameter, the settings being edited
+#include "../settings/ParameterEditor.h"   // ActiveParameter, the settings being edited (read only)
 #include "Blinker.h"
 #include "DigitRoll.h"
 #include "BacklightFade.h"
@@ -23,7 +25,8 @@ class ScreenController {
     // Initialize the display and show the welcome picture (the backlight goes on). The real screen is not drawn yet:
     // do what has to be done at start-up (it takes place while the picture is shown), then finishWelcome(),
     // update() and show().
-    void begin(const Settings &settings);
+    // editor: the settings being edited, owned by the machine and already begun; the screen keeps a reference and only reads it.
+    void begin(const ParameterEditor &editor);
 
     // Waits until the welcome picture has been shown WELCOME_MS since begin(), clears it in the dark, and draws the
     // icons. Blocks for the rest of that time: call it once, at start-up.
@@ -47,19 +50,15 @@ class ScreenController {
     // Call on every loop pass: blinking of the FLUSH / WARM tag and of the drop, redraw of the dirty fields.
     void update(uint32_t now);
 
-    // ----- User actions -----
-    // The selected parameter (in the navigation of the settings mode: the one the turns reached, even if it is not drawn yet)
-    ActiveParameter activeParameter() const { return navPending_ ? navTarget_ : editor_.active(); }
-    const Settings &settings() const { return editor_.settings(); }   // working values (may not be saved)
+    // ----- What the user changed (the change is already made in the editor; see coffee/ParameterPanel) -----
+    // The parameter selected in the editor is drawn now (animate: the rows fade, see FADE_OUT_MS). A navigation not drawn yet is
+    // drawn first: call settleNavigation() BEFORE changing the selection of the editor, and this after.
+    void showSelection(bool animate = false) { activate(editor_->active(), animate); }
 
-    void selectNextParameter();
-    bool volumeAvailable() const { return editor_.volumeAvailable(); }
-
-    // Navigation of the settings mode: turns `steps` notches (negative: back) from the selected parameter, wrapping around (see
-    // ParameterEditor::moved()). The selection is known at once (activeParameter()); when the turns come fast only the parameter
-    // finally reached is drawn, with its fade, NAVIGATION_SETTLE_MS after the last turn (no fade of the ones passed). settleNavigation()
-    // draws it now (the machine calls it before an edit starts).
-    void moveSelection(int16_t steps);
+    // Navigation of the settings mode: the selection of the editor moved by a turn (ParameterEditor::moved()). When the turns come
+    // fast only the parameter finally reached is drawn, with its fade, NAVIGATION_SETTLE_MS after the last turn (no fade of the ones
+    // passed). settleNavigation() draws it now (the machine calls it before an edit starts, and before any other change of the selection).
+    void selectionMoved();
     void settleNavigation();
 
     // The progress arc of a held encoder (the machine only calls it when nothing runs): done goes from 0 to 1. releaseHoldArc() says it is
@@ -68,11 +67,9 @@ class ScreenController {
     void clearHoldArc();
     void dropHoldArc() { holdArc_ = false; }
 
-    // Settings changed from the phone while nothing runs: the volume is selected and the screen shows the ready state with them
-    void applySettings(const Settings &settings);
-
-    // The volume (the main parameter) is selected again, from whichever parameter was being set (the values stay as they are).
-    void selectVolume() { if (activeParameter() != PARAMETER_VOLUME) activate(PARAMETER_VOLUME); }
+    // The settings of the editor were replaced (from the phone, while nothing runs; the volume is selected and drawn already): the
+    // screen shows the ready state with them
+    void settingsReplaced();
 
     // Steaming mode: the screen shows the temperature alone, in large digits (the rest of the screen is cleared); the encoder sets
     // the steaming temperature (shown STEAM_SETPOINT_SHOW_MS after each turn, then the measured one again). leaveSteaming()
@@ -80,6 +77,7 @@ class ScreenController {
     // BACKLIGHT_FADE_OUT_MS): the new screen is drawn by update() once the backlight is off.
     // leaveSteaming(true) keeps the steaming screen with COOLDOWN in place of STEAM (the boiler is cooled down, see
     // boiler/BoilerCooldown.h) until endCooldown(), which draws the real screen.
+    // The editor selects the temperature before enterSteaming(), and the volume before the real screen comes back (ParameterPanel).
     void enterSteaming();
     void leaveSteaming(bool cooldown = false);
     void endCooldown();
@@ -87,31 +85,23 @@ class ScreenController {
     bool coolingDown() const { return cooldown_; }
 
 
-    // Calibration of the loss (see ParameterEditor.h). The machine computes the loss (coffee/LossCalibration) and gives it with
-    // setLoss(). closeCalibration(): CAL was validated, it leaves the cycle; weightEntered (a weight was entered and the loss
-    // corrected): the volume is selected again, else CAL stays selected (the caller goes on to the next parameter).
-    void offerCalibration(uint16_t estimateMl) { editor_.offerCalibration(estimateMl); }
-    void withdrawCalibration() { editor_.withdrawCalibration(); }
-    void setLoss(float loss) { editor_.setLoss(loss); }
-    void closeCalibration(bool weightEntered);
-    bool calibrationAvailable() const { return editor_.calibrationAvailable(); }
-    bool calibrationChanged() const { return editor_.calibrationChanged(); }   // a weight was entered in CAL
-    uint8_t calibrationWeight() const { return (uint8_t)editor_.calibrationValue(); }
-
     // The profile screen (asked by the user 2026-12-06, variant B of the previews): a turn of the encoder at rest fades the whole screen
     // out with the backlight (PROFILE_FADE_OUT_MS), draws "PROFILE", the short name of the profile and its dots in the dark, and fades the
     // backlight in (PROFILE_FADE_IN_MS). That first turn shows the profile in use; the next ones change it: only the dots and the numbers scroll, the name stays and gives way to the new one PROFILE_NAME_DELAY_MS after the last turn. PROFILE_NAME_SHOW_MS
-    // after the last turn the usual screen comes back the same way. Returns true (the caller saves the settings) when the profile
-    // changed.
-    bool selectProfile(int16_t delta);
+    // after the last turn the usual screen comes back the same way.
+    // profileTurn(): a turn at rest; returns the profile it chooses (the caller sets it in the editor, then calls profileChosen()), or
+    // NO_PROFILE when it changes none (the first turn, which opens the screen, or a single profile).
+    static const int16_t NO_PROFILE = -1;
+    int16_t profileTurn(int16_t delta);
+    void profileChosen();
     bool profileScreen() const { return profileScreen_; }
     // Back to the usual screen now (any other action: a button, the settings mode, an extraction)
     void leaveProfileScreen();
 
-    // Add delta to the selected parameter, kept between VALUE_MIN and its maximum
-    // (VOLUME_MAX, PREINFUSION_MAX_ML, PREINFUSION_WAIT_MAX_SECONDS, FLUSH_MAX_SECONDS, TEMPERATURE_MAX).
-    // Returns true if the value changed.
-    bool adjustActiveParameter(int16_t delta);
+    // A turn sets the selected parameter (ParameterEditor::adjust()): prepareAdjust() before it (a row in a fade shows its final look,
+    // the row being set is shown), parameterAdjusted(adjusted) after it when the value changed (its field shows the new value at once).
+    void prepareAdjust();
+    void parameterAdjusted(ActiveParameter adjusted);
 
 
     // ----- Machine state to show -----
@@ -224,7 +214,11 @@ class ScreenController {
     static bool blinkingTag(uint8_t tag) { return tag == PHASE_TAG_FLUSH || tag == PHASE_TAG_WARM; }
     void showExtractionValues(uint16_t volumeValue, PhaseTag volumeTag, uint16_t durationValue, PhaseTag durationTag);
 
-    ParameterEditor editor_;   // the settings being edited and the parameter selected
+    const ParameterEditor *editor_ = nullptr;   // the settings being edited and the parameter selected: the machine's, read only
+    const Settings &settings() const { return editor_->settings(); }   // working values (may not be saved)
+    // The parameter drawn large. The one selected in the editor while a navigation settles (see selectionMoved()), or just before
+    // the screen is told of a change: the fades start from what is drawn.
+    ActiveParameter shown_ = PARAMETER_VOLUME;
 
     // What each field shows
     int16_t volumeShown_ = 0;
@@ -310,9 +304,8 @@ class ScreenController {
     uint8_t arcTarget_ = 0;
     uint8_t arcShown_ = 0;
     bool holdArc_ = false;      // the ring shows the hold of the encoder (see showHoldArc())
-    // Navigation: the parameter on the screen while the selection of the editor has moved on (see moveSelection())
+    // Navigation: the selection of the editor has moved on, shown_ is still on the screen (see selectionMoved())
     bool navPending_ = false;
-    ActiveParameter navTarget_ = PARAMETER_VOLUME;   // the parameter reached; editor_.active() is the one on the screen until then
     uint32_t navAt_ = 0;
     bool arcErase_ = false;
     void stepArc(uint8_t most);

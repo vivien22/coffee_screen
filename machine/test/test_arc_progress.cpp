@@ -6,6 +6,7 @@
 #define private public
 #include "src/Config.h"
 #include "src/display/ScreenController.h"
+#include "ScreenRig.h"   // the screen with the editor of the machine (step 1b)
 #include "src/display/Layout.h"
 #include "src/display/DisplayText.h"
 #include "TestSupport.h"
@@ -38,7 +39,7 @@ static int ringPixels() {
   return n;
 }
 
-static void settle(ScreenController &sc) {
+static void settle(ScreenRig &sc) {
   for (int i = 0; i < 100; i++) {   // 12 segments per update
     now_ += 40;
     sc.update(now_);
@@ -47,7 +48,7 @@ static void settle(ScreenController &sc) {
 
 int main() {
   // a pre-infusion of 40 ml and a wait of 5 s: the circle is 40 + 50 + 5 x ARC_WAIT_ML_PER_S ml
-  ScreenController sc;
+  ScreenRig sc;
   sc.begin(settings(40, 5));
   sc.finishWelcome();
   now_ += 2000;
@@ -91,7 +92,7 @@ int main() {
   CHECK(ringPixels() == full);
 
   // no pre-infusion: no wait, the wait seconds count for nothing and the circle is the target and the loss
-  ScreenController plain;
+  ScreenRig plain;
   plain.begin(settings(0, 5));
   plain.finishWelcome();
   now_ += 2000;
@@ -106,7 +107,7 @@ int main() {
 
   // a change of the screen (standby): the ring is not drawn on the old screen while it fades out, and it is drawn again, in full, with the
   // new screen in the dark
-  ScreenController change;
+  ScreenRig change;
   change.begin(settings(0, 5));
   change.finishWelcome();
   now_ += 2000;

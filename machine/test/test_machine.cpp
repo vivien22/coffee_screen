@@ -18,6 +18,7 @@
 #include "src/settings/JournalFormat.h"
 #include "src/platform/Platform.h"   // PressureWindow (the stub queue of the pressure transducer)
 #include "TestSupport.h"
+#include "ScreenRig.h"   // the screen alone, with the editor of the machine (step 1b)
 #include "src/platform/Perf.h"
 static const unsigned long RESULT_MS = EXTRACTION_RESULT_DISPLAY_MS;   // how long the values of an extraction stay on the screen (Config.h)
 // The MAX31865 answers the RTD register: the probe is at 93 degrees (PT100, Callendar-Van Dusen) unless a test sets another one
@@ -53,11 +54,11 @@ static bool has(const char*s){ for(auto&c:calls) if(c==s) return true; return fa
 static void step(CoffeeMachine&m,unsigned long dt){ t+=dt; m.update(); }
 // Every access of the tests to the settings and to the modes of the machine goes through these helpers: when they move to another
 // class (logs/architecture_plan.md), only the helpers change, not the tests.
-static const Settings &settings(CoffeeMachine&m){ return m.screen_.settings(); }
-static ParameterEditor &editor(CoffeeMachine&m){ return m.screen_.editor_; }
-static ActiveParameter activeParameter(CoffeeMachine&m){ return m.screen_.activeParameter(); }
-static bool adjustParameter(CoffeeMachine&m,int16_t delta){ return m.screen_.adjustActiveParameter(delta); }
-static void selectNextParameter(CoffeeMachine&m){ m.screen_.selectNextParameter(); }
+static const Settings &settings(CoffeeMachine&m){ return m.editor_.settings(); }
+static ParameterEditor &editor(CoffeeMachine&m){ return m.editor_; }
+static ActiveParameter activeParameter(CoffeeMachine&m){ return m.editor_.active(); }
+static bool adjustParameter(CoffeeMachine&m,int16_t delta){ return m.panel_.adjustActiveParameter(delta); }
+static void selectNextParameter(CoffeeMachine&m){ m.panel_.selectNextParameter(); }
 static bool &inSettingsMode(CoffeeMachine&m){ return m.settingsMode_; }
 static bool &editingParameter(CoffeeMachine&m){ return m.settingsEditing_; }
 static bool &isSteaming(CoffeeMachine&m){ return m.steaming_; }
@@ -160,7 +161,7 @@ static void noWater(){
 }
 // Temperature sensor fault: "ERR" replaces the temperature, which comes back with the sensor
 static void temperatureError(){
-  ScreenController sc; Settings in={93,40,10,5,5}; in.profile=profileIndexOfSlot(0); sc.begin(in); sc.showLiveTemperature(0,91.5); calls.clear(); sc.update(0);
+  ScreenRig sc; Settings in={93,40,10,5,5}; in.profile=profileIndexOfSlot(0); sc.begin(in); sc.showLiveTemperature(0,91.5); calls.clear(); sc.update(0);
   CHECK(!has("temperr(0,0,0,0)"));
   sc.showTemperatureError(); calls.clear(); sc.update(1); CHECK(has("temperr(0,0,0,0)"));
   sc.showTemperatureError(); calls.clear(); sc.update(2); CHECK(calls.empty());             // drawn once
@@ -288,7 +289,7 @@ static void calibration(){
   m.handleStartButton(); t+=100; m.update(); CHECK(!m.extraction_.calibratable() && !editor(m).calibrationAvailable_);
   editor(m).setProfile(profileIndexOfSlot(0));
   // the clamp and the validity of the EEPROM value
-  { ScreenController sc; Settings in={93,40,10,5,5,50.0f}; in.profile=profileIndexOfSlot(0); sc.begin(in); sc.offerCalibration(40); sc.selectNextParameter();
+  { ScreenRig sc; Settings in={93,40,10,5,5,50.0f}; in.profile=profileIndexOfSlot(0); sc.begin(in); sc.offerCalibration(40); sc.selectNextParameter();
     for(int i=0;i<8 && sc.activeParameter()!=PARAMETER_CALIBRATION;i++) sc.selectNextParameter();
     sc.adjustActiveParameter(-40);   // 0 g in the cup: measured loss = net, 100 -> clamp
     CHECK(sc.calibrationChanged());

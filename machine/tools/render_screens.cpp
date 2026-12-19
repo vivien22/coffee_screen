@@ -7,6 +7,7 @@
 #include <string>
 #include "src/Config.h"
 #include "src/display/ScreenController.h"
+#include "ScreenRig.h"   // the screen with the editor of the machine (step 1b)
 
 uint16_t frameBuffer[240 * 240];
 
@@ -40,7 +41,7 @@ static Settings settings(bool manual = false) {
 }
 
 // A screen at rest: 92.4 degrees, heater on
-static void ready(ScreenController &sc, bool manual = false) {
+static void ready(ScreenRig &sc, bool manual = false) {
   sc.begin(settings(manual));
   sc.finishWelcome();   // the start-up sequence: the picture, then the icons
   sc.showLiveTemperature(0, 92.4);
@@ -50,7 +51,7 @@ static void ready(ScreenController &sc, bool manual = false) {
 }
 
 // The ring of the settings mode is drawn a few segments at a time: all of it
-static void lightRing(ScreenController &sc) {
+static void lightRing(ScreenRig &sc) {
   for (int i = 0; i < ARC_SEGMENTS / ARC_SEGMENTS_PER_UPDATE + 1; i++) {
     now_ += 20;
     sc.update(now_);
@@ -58,7 +59,7 @@ static void lightRing(ScreenController &sc) {
 }
 
 // The state is drawn, and the fades of a tag that appears (PRE, WAIT, FLUSH) are over: the picture is the settled screen
-static void redraw(ScreenController &sc) {
+static void redraw(ScreenRig &sc) {
   now_ += 2000;
   sc.update(now_);
   for (int i = 0; i < 200 && sc.animating(); i++) {
@@ -71,55 +72,55 @@ int main(int argc, char **argv) {
   outDir = argc > 1 ? argv[1] : ".";
 
   // The welcome picture: shown at start-up and, in the standby, in place of the screen (begin() draws it)
-  { ScreenController sc; sc.begin(settings()); save("welcome"); }
+  { ScreenRig sc; sc.begin(settings()); save("welcome"); }
 
-  { ScreenController sc; ready(sc); save("auto-ready"); }
+  { ScreenRig sc; ready(sc); save("auto-ready"); }
 
-  { ScreenController sc; ready(sc); sc.showExtractionStarted(); sc.showPreinfusion(7, 3); sc.showWaterSent(33); redraw(sc); save("auto-preinfusion"); }
-  { ScreenController sc; ready(sc); sc.showExtractionStarted(); sc.showPreinfusionWait(10, 4); sc.showWaterSent(40, 1.0f); redraw(sc); save("auto-wait"); }
-  { ScreenController sc; ready(sc); sc.showExtractionStarted(); sc.showExtractionProgress(26, 19); sc.showWaterSent(76, 5.0f); redraw(sc); save("auto-running"); }
-  { ScreenController sc; ready(sc); sc.showExtractionStarted(); sc.showExtractionProgress(40, 27); sc.showWaterSent(90, 5.0f); redraw(sc); save("auto-result"); }
-  { ScreenController sc; ready(sc); sc.showExtractionStarted(); sc.showFlush(40, 4, true); sc.showArcProgress(0.2f); redraw(sc); save("auto-flushing"); }
+  { ScreenRig sc; ready(sc); sc.showExtractionStarted(); sc.showPreinfusion(7, 3); sc.showWaterSent(33); redraw(sc); save("auto-preinfusion"); }
+  { ScreenRig sc; ready(sc); sc.showExtractionStarted(); sc.showPreinfusionWait(10, 4); sc.showWaterSent(40, 1.0f); redraw(sc); save("auto-wait"); }
+  { ScreenRig sc; ready(sc); sc.showExtractionStarted(); sc.showExtractionProgress(26, 19); sc.showWaterSent(76, 5.0f); redraw(sc); save("auto-running"); }
+  { ScreenRig sc; ready(sc); sc.showExtractionStarted(); sc.showExtractionProgress(40, 27); sc.showWaterSent(90, 5.0f); redraw(sc); save("auto-result"); }
+  { ScreenRig sc; ready(sc); sc.showExtractionStarted(); sc.showFlush(40, 4, true); sc.showArcProgress(0.2f); redraw(sc); save("auto-flushing"); }
   // Weighed by the scale: the volume is in g
-  { ScreenController sc; ready(sc); sc.showVolumeInGrams(true); sc.showExtractionStarted(); sc.showExtractionProgress(31, 24); sc.showWeight(314); sc.showWaterSent(70, 5.0f);
+  { ScreenRig sc; ready(sc); sc.showVolumeInGrams(true); sc.showExtractionStarted(); sc.showExtractionProgress(31, 24); sc.showWeight(314); sc.showWaterSent(70, 5.0f);
     redraw(sc); save("auto-running-weighed"); }
-  { ScreenController sc; ready(sc); sc.showVolumeInGrams(true); sc.showWeight(-1523); redraw(sc); save("scale-negative"); }
+  { ScreenRig sc; ready(sc); sc.showVolumeInGrams(true); sc.showWeight(-1523); redraw(sc); save("scale-negative"); }
 
   // The scale connects: its battery first
-  { ScreenController sc; ready(sc); sc.showScaleBattery(80); redraw(sc); save("scale-battery"); }
+  { ScreenRig sc; ready(sc); sc.showScaleBattery(80); redraw(sc); save("scale-battery"); }
 
   // Settings mode: the whole ring is lit
-  { ScreenController sc; ready(sc); sc.setSettingsMode(true); sc.selectNextParameter(); redraw(sc); lightRing(sc); save("set-preinfusion"); }
+  { ScreenRig sc; ready(sc); sc.setSettingsMode(true); sc.selectNextParameter(); redraw(sc); lightRing(sc); save("set-preinfusion"); }
   // The two first notches of the pre-infusion: "Off" (0) and "Auto" (PREINFUSION_AUTO), from the 10 ml of settings()
-  { ScreenController sc; ready(sc); sc.setSettingsMode(true); sc.selectNextParameter(); redraw(sc); sc.adjustActiveParameter(-11); redraw(sc); lightRing(sc); save("set-preinfusion-off"); }
-  { ScreenController sc; ready(sc); sc.setSettingsMode(true); sc.selectNextParameter(); redraw(sc); sc.adjustActiveParameter(-10); redraw(sc); lightRing(sc); save("set-preinfusion-auto"); }
-  { ScreenController sc; ready(sc); sc.setSettingsMode(true); sc.selectNextParameter(); sc.selectNextParameter(); redraw(sc); lightRing(sc); save("set-warm"); }
-  { ScreenController sc; ready(sc); sc.setSettingsMode(true); for (int i = 0; i < 3; i++) sc.selectNextParameter(); sc.adjustActiveParameter(25); redraw(sc); lightRing(sc); save("set-flow-limit"); }
-  { ScreenController sc; ready(sc); sc.setSettingsMode(true); for (int i = 0; i < 4; i++) sc.selectNextParameter(); redraw(sc); lightRing(sc); save("set-wait"); }
-  { ScreenController sc; ready(sc); sc.setSettingsMode(true); for (int i = 0; i < 5; i++) sc.selectNextParameter(); redraw(sc); lightRing(sc); save("set-flush"); }
-  { ScreenController sc; ready(sc); sc.setSettingsMode(true); for (int i = 0; i < 6; i++) sc.selectNextParameter(); redraw(sc); lightRing(sc); save("set-temperature"); }
-  { ScreenController sc; ready(sc); sc.showExtractionStarted(); sc.showExtractionProgress(38, 27); sc.showWaterSent(88, 5.0f); redraw(sc);
+  { ScreenRig sc; ready(sc); sc.setSettingsMode(true); sc.selectNextParameter(); redraw(sc); sc.adjustActiveParameter(-11); redraw(sc); lightRing(sc); save("set-preinfusion-off"); }
+  { ScreenRig sc; ready(sc); sc.setSettingsMode(true); sc.selectNextParameter(); redraw(sc); sc.adjustActiveParameter(-10); redraw(sc); lightRing(sc); save("set-preinfusion-auto"); }
+  { ScreenRig sc; ready(sc); sc.setSettingsMode(true); sc.selectNextParameter(); sc.selectNextParameter(); redraw(sc); lightRing(sc); save("set-warm"); }
+  { ScreenRig sc; ready(sc); sc.setSettingsMode(true); for (int i = 0; i < 3; i++) sc.selectNextParameter(); sc.adjustActiveParameter(25); redraw(sc); lightRing(sc); save("set-flow-limit"); }
+  { ScreenRig sc; ready(sc); sc.setSettingsMode(true); for (int i = 0; i < 4; i++) sc.selectNextParameter(); redraw(sc); lightRing(sc); save("set-wait"); }
+  { ScreenRig sc; ready(sc); sc.setSettingsMode(true); for (int i = 0; i < 5; i++) sc.selectNextParameter(); redraw(sc); lightRing(sc); save("set-flush"); }
+  { ScreenRig sc; ready(sc); sc.setSettingsMode(true); for (int i = 0; i < 6; i++) sc.selectNextParameter(); redraw(sc); lightRing(sc); save("set-temperature"); }
+  { ScreenRig sc; ready(sc); sc.showExtractionStarted(); sc.showExtractionProgress(38, 27); sc.showWaterSent(88, 5.0f); redraw(sc);
     sc.offerCalibration(38); sc.setSettingsMode(true); sc.selectNextParameter(); redraw(sc); lightRing(sc); save("set-calibration"); }
-  { ScreenController sc; ready(sc); sc.setSettingsMode(true); sc.adjustActiveParameter(5); redraw(sc); lightRing(sc); save("set-volume"); }
+  { ScreenRig sc; ready(sc); sc.setSettingsMode(true); sc.adjustActiveParameter(5); redraw(sc); lightRing(sc); save("set-volume"); }
 
   // MANUAL mode
-  { ScreenController sc; ready(sc, true); sc.showExtractionStarted(); sc.showExtractionProgress(18, 14); redraw(sc); save("manual-running"); }
+  { ScreenRig sc; ready(sc, true); sc.showExtractionStarted(); sc.showExtractionProgress(18, 14); redraw(sc); save("manual-running"); }
 
   // Errors
-  { ScreenController sc; ready(sc); sc.showTemperatureError(); redraw(sc); save("error-temperature"); }
-  { ScreenController sc; ready(sc); sc.showExtractionStarted(); sc.showExtractionProgress(3, 6); redraw(sc);
+  { ScreenRig sc; ready(sc); sc.showTemperatureError(); redraw(sc); save("error-temperature"); }
+  { ScreenRig sc; ready(sc); sc.showExtractionStarted(); sc.showExtractionProgress(3, 6); redraw(sc);
     sc.showNoWater(true); redraw(sc); save("error-no-water"); }   // the drop is hidden (first half of the blinking)
 
   // Steaming mode: the temperature alone, large digits (live temperature, then the setpoint just set)
-  { ScreenController sc; ready(sc); sc.enterSteaming(); sc.showLiveTemperature(now_, 131.0); redraw(sc); save("steaming"); }
-  { ScreenController sc; ready(sc); sc.enterSteaming(); sc.showLiveTemperature(now_, 96.4); redraw(sc); save("steaming-heating"); }
-  { ScreenController sc; ready(sc); sc.enterSteaming(); sc.showTemperatureError(); redraw(sc); save("steaming-error"); }
-  { ScreenController sc; ready(sc); sc.enterSteaming(); sc.leaveSteaming(true); sc.showLiveTemperature(now_, 118.0); redraw(sc); save("cooldown"); }
+  { ScreenRig sc; ready(sc); sc.enterSteaming(); sc.showLiveTemperature(now_, 131.0); redraw(sc); save("steaming"); }
+  { ScreenRig sc; ready(sc); sc.enterSteaming(); sc.showLiveTemperature(now_, 96.4); redraw(sc); save("steaming-heating"); }
+  { ScreenRig sc; ready(sc); sc.enterSteaming(); sc.showTemperatureError(); redraw(sc); save("steaming-error"); }
+  { ScreenRig sc; ready(sc); sc.enterSteaming(); sc.leaveSteaming(true); sc.showLiveTemperature(now_, 118.0); redraw(sc); save("cooldown"); }
 
   // The choice of the profile at rest (variant B, 2026-12-06): a turn replaces the whole screen (backlight fade) by the profile screen;
   // the next turn fades the name only (in the middle of that fade, then settled)
   {
-    ScreenController sc; ready(sc); sc.selectProfile(1); sc.selectProfile(1);   // opens, then the next profile
+    ScreenRig sc; ready(sc); sc.selectProfile(1); sc.selectProfile(1);   // opens, then the next profile
     for (int i = 0; i < 40; i++) { now_ += 20; sc.update(now_); }
     save("profile-const-flow");   // (800 ms later: the turn below is not a quick one, it fades)
     sc.selectProfile(-1);   // a turn the other way: back to Ascaso
@@ -130,11 +131,11 @@ int main(int argc, char **argv) {
   }
 
   // The pressure transducer (PRESSURE_SENSOR): the compact top during an extraction, the pressure under STEAM
-  { ScreenController sc; ready(sc); sc.showExtractionStarted(); sc.showExtractionProgress(26, 19); sc.showWaterSent(76, 5.0f);
+  { ScreenRig sc; ready(sc); sc.showExtractionStarted(); sc.showExtractionProgress(26, 19); sc.showWaterSent(76, 5.0f);
     sc.showPressure(now_, true, true, 9.2f, true); redraw(sc); save("pressure-running"); }
-  { ScreenController sc; ready(sc); sc.showExtractionStarted(); sc.showExtractionProgress(3, 2);
+  { ScreenRig sc; ready(sc); sc.showExtractionStarted(); sc.showExtractionProgress(3, 2);
     sc.showPressure(now_, true, true, 0.0f, false); redraw(sc); save("pressure-fault"); }
-  { ScreenController sc; ready(sc); sc.enterSteaming(); sc.showLiveTemperature(now_, 131.0); redraw(sc);
+  { ScreenRig sc; ready(sc); sc.enterSteaming(); sc.showLiveTemperature(now_, 131.0); redraw(sc);
     sc.showPressure(now_, true, false, 1.9f, true); redraw(sc); save("steaming-pressure"); }
 
   return 0;
