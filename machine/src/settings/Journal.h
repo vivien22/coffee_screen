@@ -3,7 +3,7 @@
   extraction, written when its values are final: how it ended and why, the volumes counted by the flow sensors, the final volume,
   the loss, the delay of the stop, the temperatures and the settings it used. The weight of the cup entered in the CAL parameter
   is added to the entry afterwards (setLastCal), only if it was changed: otherwise the field stays 0. The MANUAL extractions are not kept. It is read
-  over the USB serial line: the machine answers the letter j (drivers/SerialConsole.cpp). Nothing else in the machine shows or uses it.
+  over the USB serial line: the machine answers the letter j (console/SerialConsole.cpp). Nothing else in the machine shows or uses it.
 
   EEPROM layout (the data flash of the R4 holds 8192 bytes), from the settings (addresses 0..21):
     22 .. 23              the address of the newest curve (uint16, the head of the chain)  CURVE_HEAD_ADDRESS

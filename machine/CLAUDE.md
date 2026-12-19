@@ -133,13 +133,13 @@ CJMCU-111 encoder, MAX31865 + PT100, heater driven by a model of the boiler, pum
   `CoffeeMachine::captureJournal()` makes the entry when `endReason()` is set and `settlePending()` is over (the water after the stop is
   counted), once, and `writeFlash()` writes it when the extraction (its flush) is over (`add()` = ONE block operation: entry + next slot); the start temperature is taken in `startExtraction()`.
 - Read it WITHOUT flashing: the machine answers the letter `j` on its USB serial line (115200 baud) with `JOURNAL`, one line per
-  extraction (the last first) and `END` (`src/drivers/SerialConsole.{h,cpp}`, the entry line is made by `src/settings/JournalFormat.cpp`,
-  integers only, same format as before). The letter `e` prints (and resets) the counters of the filters of the encoder push (asked 2026-12-08, see above). The letter `p` prints one line of the performance trace (`src/drivers/Perf.{h,cpp}`: longest loop pass,
+  extraction (the last first) and `END` (`src/console/SerialConsole.{h,cpp}`, the entry line is made by `src/settings/JournalFormat.cpp`,
+  integers only, same format as before). The letter `e` prints (and resets) the counters of the filters of the encoder push (asked 2026-12-08, see above). The letter `p` prints one line of the performance trace (`src/platform/Perf.{h,cpp}`: longest loop pass,
   longest `screen_.update()`, number and longest time of the data flash block operations, since the previous `p`) and resets it. It says nothing by itself and writes nothing.
   The USB write of the R4 waits without limit for the host (2026-12-05: reading from a phone rebooted the board). Since 2026-12-09 the
   answer to `j` goes out a little in each pass (`SerialConsole::continueJournal()`: what the USB takes, 2 ms, one curve search per pass;
   longest console pass ~29 ms, the checksum of one curve read from the data flash) so that it never stalls the pump regulation (the journal and the drawing of the screen take turns while it goes out, `oddPass_`); the longest pass with the pump of each AUTO extraction is kept in the journal entry (`slowPass`, 6 free bits, 2 ms steps) and shown as `| pass N ms` at the end of the line (not when 0); `p` also prints a `TASKS` line (longest time per task, pump on in brackets). Since the same day
-  console text goes through `drivers/ConsoleOut` (never more than `availableForWrite()`, dropped when nothing is read; the command `d` too since
+  console text goes through `platform/ConsoleOut` (never more than `availableForWrite()`, dropped when nothing is read; the command `d` too since
   2026-12-08, and the `DEBUG_PRINT` traces are dropped when the buffer is short): do not use `Serial.print` for the console. `settings/BootLog` + `platformTrace()` (VBTBKR[500]) keep
   why and where it restarted. `../web/journal_viewer.html` (double-click `../web/read_journal.bat`: Chrome or Edge, Web Serial, sends `j`, closes the
   port, draws; `#test` = self test, `#demo` = example) or `tools/journal_view.py --port COM12` ask and draw. The old sketch `tools/journal_dump.cpp` is gone. Tests: `test_journal`, `test_serial_console` (the stub `Serial` of
@@ -206,7 +206,7 @@ CJMCU-111 encoder, MAX31865 + PT100, heater driven by a model of the boiler, pum
 ## Writes to the data flash (2026-11-25, branch smooth-ui)
 - The R4 "EEPROM" is the 8 KB data flash in blocks of 1 KB: every call that changes something erases and programs a whole block (the loop waits).
   `src/settings/Flash.{h,cpp}` `flashWrite()` writes several ranges with ONE block operation per block touched (none if nothing changed), counted
-  and timed in `drivers/Perf` (console command `p`). The stub EEPROM (`test/stubs/EEPROM.h`) counts `blockOps` like the board. Do not add
+  and timed in `platform/Perf` (console command `p`). The stub EEPROM (`test/stubs/EEPROM.h`) counts `blockOps` like the board. Do not add
   `EEPROM.update/put` calls in a loop: build the bytes and give them to `flashWrite()`.
 - `SettingsStore::save()` / `saveStopDelay()` = one block operation. `CoffeeMachine`: `saveSettings()` only marks the settings (a copy, applies the setpoint at once),
   `writeFlash()` writes them `SETTINGS_SAVE_DELAY_MS` (1.5 s) after the last change; `saveSettingsNow()` (extraction start) writes at once.
@@ -359,7 +359,8 @@ CJMCU-111 encoder, MAX31865 + PT100, heater driven by a model of the boiler, pum
   steps) and easy for a human to read before it is short. The word is "grouphead".
 - Naming: a source file in `src/` has the name of its class in CamelCase (`CoffeeMachine.cpp`), data members end with
   `_` (`pumpPin_`), tests, tools and scripts are snake_case. `coffee_screen.ino` keeps its name (the Arduino IDE wants
-  the name of the folder). The folders are `coffee`, `boiler`, `pump`, `settings`, `display`, `drivers`, `platform`.
+  the name of the folder). The folders are `coffee`, `boiler`, `pump`, `settings`, `display`, `drivers`, `console`, `platform`
+  (`settings` holds the data model too: `ShotProfile`, `ExtractionState`; it includes nothing of `coffee`).
 - Still a prototype: no EEPROM versioning or migration. When the layout changes, change `SETTINGS_MAGIC`: the
   settings take their defaults once.
 - One change per commit when several are asked. A risky refactor is tried on a branch, its flash size measured, and

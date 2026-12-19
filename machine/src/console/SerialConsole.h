@@ -5,7 +5,7 @@
     j   prints the journal of the last extractions (the text that tools/journal_view.py and web/journal_viewer.html read: "JOURNAL",
         one line per extraction, the last one first, then one "CURVE" line per extraction that has its flow curve, "END")
 
-    p   prints one line of the performance trace (drivers/Perf.h): the longest pass of the loop, the longest drawing and the data flash
+    p   prints one line of the performance trace (platform/Perf.h): the longest pass of the loop, the longest drawing and the data flash
         block operations since the last p, then a line "BOOT ..." with the causes of the last starts (settings/BootLog.h), e.g. "PERF loop max 12.3 ms | screen max 9.8 ms | flash 3 ops max 45.1 ms", then starts it again
 
     v   prints the version of the firmware (src/Version.h), e.g. "VERSION 2fa2b4e+dirty 2026-12-09 18:42"; the ESP32 bridge asks it when

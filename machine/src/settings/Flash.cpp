@@ -1,7 +1,7 @@
 // Flash.cpp: see Flash.h
 
 #include "Flash.h"
-#include "../drivers/Perf.h"
+#include "../platform/Perf.h"
 #include <EEPROM.h>
 
 // Is a byte of the block different from what is wanted?

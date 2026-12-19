@@ -8,7 +8,7 @@
     PUMP    the passes of the loop that ran while the pump was on (the pressure control needs them regular): their number and the
             longest one, so that a long pass of the idle machine (screen, flash) does not hide it
   For each one the trace keeps the number of times and the longest time since the last reset. The serial console prints it with the
-  command p (drivers/SerialConsole.h) and resets the maxima. Costs a few microseconds per pass.
+  command p (console/SerialConsole.h) and resets the maxima. Costs a few microseconds per pass.
 
   The TASKS of a pass are measured one by one too (asked by the user 2026-12-09: to know which ones are long, before keeping them away
   from the steps of the pump regulation): the longest time of each, over all the passes and over those with the pump on. The console

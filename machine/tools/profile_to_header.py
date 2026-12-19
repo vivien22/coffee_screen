@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Converts GaggiMate-format profiles (docs/profiles/*.json) into the constant tables of src/coffee/Profiles.h.
+"""Converts GaggiMate-format profiles (docs/profiles/*.json) into the constant tables of src/settings/Profiles.h.
 
-    python3 tools/profile_to_header.py docs/profiles/current_auto.json docs/profiles/adaptive.json docs/profiles/manual.json docs/profiles/time.json docs/profiles/constant_flow.json docs/profiles/bloom.json > src/coffee/Profiles.h
+    python3 tools/profile_to_header.py docs/profiles/current_auto.json docs/profiles/adaptive.json docs/profiles/manual.json docs/profiles/time.json docs/profiles/constant_flow.json docs/profiles/bloom.json > src/settings/Profiles.h
 
 One constant per file, named PROFILE_<ID> (the "id" of the JSON in capitals, or the name of the file without .json), then
 PROFILE_LIST: the profiles the user chooses with the encoder, every one but those marked "utility": true, in alphabetical order of
@@ -15,7 +15,7 @@ Every profile has its own stored values (settings/Settings.h); those of its JSON
 The pump target "constant-flow" (not GaggiMate either) holds the flow In - Out measured at the start of the phase (ShotProfile.h).
 Standard library only. Keys that start with "_" are notes and are ignored, and so is the "temperature" of a phase (decided by the user
 2026-12-06: the temperature is the setting of the machine). What the machine cannot do is refused with a message, not skipped: another
-target type, an unknown transition, more phases or targets than coffee/ShotProfile.h holds, a duration that is not whole.
+target type, an unknown transition, more phases or targets than settings/ShotProfile.h holds, a duration that is not whole.
 """
 import json
 import os

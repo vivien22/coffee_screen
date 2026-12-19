@@ -924,7 +924,7 @@ static void handleStatus() {
             "ci.onkeydown=function(e){if(e.key=='ArrowUp'&&k>0){k--;ci.value=h[k];e.preventDefault();}"
             "else if(e.key=='ArrowDown'&&k<h.length){k++;ci.value=h[k]||'';e.preventDefault();}};"
             "</script>");
-  // The commands of the R4 (machine/src/drivers/SerialConsole.cpp): a click puts the line in the field above
+  // The commands of the R4 (machine/src/console/SerialConsole.cpp): a click puts the line in the field above
   page += F("<details><summary>Commands</summary><style>#cl td{padding:2px 10px 2px 0;vertical-align:top}#cl code{cursor:pointer;color:#06c}</style>"
             "<table id=cl onclick=\"if(event.target.tagName=='CODE'){ci.value=event.target.textContent;ci.focus();}\">"
             "<tr><td><code>v</code><td>version of the R4"

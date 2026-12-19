@@ -70,7 +70,7 @@ and `FlowVolume` does not learn its delay, as `ExtractionController::finish()` d
    **Done**: `./test/run.sh` gives exactly the same outputs as before.
 3. GaggiMate-format profile read by the controller. **Done** (same output of `./test/run.sh` as before):
    - `docs/profiles/current_auto.json` and `manual.json` are the source; `tools/profile_to_header.py` converts them into
-     `src/coffee/Profiles.h` (generated, `test/run.sh` checks that it is up to date); `src/coffee/ShotProfile.{h,cpp}` defines the
+     `src/settings/Profiles.h` (generated, `test/run.sh` checks that it is up to date); `src/settings/ShotProfile.{h,cpp}` defines the
      structures (`ProfilePhase`, `ProfileTarget`, `ProfilePump`) and builds the profile of an extraction with the settings
      (`makeAutoProfile`, `makeManualProfile`).
    - `ExtractionController` reads in the profile the pump, the valve, the duration and the targets of each phase. No new

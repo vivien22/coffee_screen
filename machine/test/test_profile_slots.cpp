@@ -7,7 +7,7 @@
 #include <string.h>
 #include "EEPROM.h"
 #include "src/Config.h"
-#include "src/coffee/ShotProfile.h"
+#include "src/settings/ShotProfile.h"
 #include "src/settings/Settings.h"
 #include "TestSupport.h"
 

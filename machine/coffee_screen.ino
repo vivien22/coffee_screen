@@ -30,7 +30,7 @@
 #include "src/Config.h"
 #include "src/platform/Platform.h"
 #include "src/coffee/CoffeeMachine.h"
-#include "src/drivers/ConsoleOut.h"
+#include "src/platform/ConsoleOut.h"
 
 CoffeeMachine machine;
 

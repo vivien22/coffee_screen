@@ -5,7 +5,7 @@
 #include <string>
 #include "EEPROM.h"
 #include "src/settings/RemoteSettings.h"
-#include "src/coffee/ShotProfile.h"
+#include "src/settings/ShotProfile.h"
 #include "src/Config.h"
 #include "TestSupport.h"
 

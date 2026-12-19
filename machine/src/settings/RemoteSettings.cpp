@@ -2,8 +2,8 @@
 
 #include "RemoteSettings.h"
 #include "../Config.h"
-#include "../coffee/ShotProfile.h"
-#include "../drivers/ConsoleOut.h"
+#include "ShotProfile.h"
+#include "../platform/ConsoleOut.h"
 #include <stdio.h>
 #include <string.h>
 

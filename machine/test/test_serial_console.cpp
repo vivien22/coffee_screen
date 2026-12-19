@@ -9,10 +9,10 @@
 #include "src/settings/Journal.h"
 #include "src/settings/JournalFormat.h"
 #include "src/coffee/ExtractionController.h"   // the phases of an entry
-#include "src/drivers/SerialConsole.h"
-#include "src/drivers/Perf.h"
+#include "src/console/SerialConsole.h"
+#include "src/platform/Perf.h"
 #include "TestSupport.h"
-#include "src/drivers/ConsoleOut.h"
+#include "src/platform/ConsoleOut.h"
 #include "src/Version.h"
 
 extern unsigned long watchdogKicks;   // ArduinoStubs.cpp

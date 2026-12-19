@@ -3,7 +3,7 @@
 #include "BootLog.h"
 #include "Flash.h"
 #include "../platform/Platform.h"
-#include "../drivers/ConsoleOut.h"
+#include "../platform/ConsoleOut.h"
 #include <EEPROM.h>
 #include <stdio.h>
 #include <string.h>

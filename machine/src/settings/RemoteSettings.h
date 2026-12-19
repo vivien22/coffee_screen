@@ -1,5 +1,5 @@
 /*
-  RemoteSettings: the settings that can be read and changed over the USB serial line (the command s of drivers/SerialConsole.h, used
+  RemoteSettings: the settings that can be read and changed over the USB serial line (the command s of console/SerialConsole.h, used
   by the Android app): the ones of the menu of the machine, and those that have no place on its screen (temperature offset, loss,
   standby, steaming timeout, level of the pump in the pre-infusion).
 

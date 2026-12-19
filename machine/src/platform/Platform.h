@@ -1,7 +1,7 @@
 // Platform.h: what is specific to the board (Nano R4 = RA4M1, Renesas core): the watchdog and the interrupts of the flow
 // sensors. GPIO, SPI, EEPROM and millis() come from the Arduino core. PlatformRenesas.cpp implements the functions below.
 // (The Nano R3 had its own PlatformAvr.cpp: it is on the branch r3.) Keep the board specific code (WDT, attachInterrupt...)
-// in this folder.
+// in this folder. (ConsoleOut and Perf are here too: small services that every layer may use.)
 
 #pragma once
 #include <Arduino.h>
@@ -22,7 +22,7 @@ uint8_t platformResetCause();
 // ---------- Trace for a restart by the watchdog ----------
 // Where the loop is and the last command of the console, in a register that a reset does not clear: after a restart by the watchdog
 // they say where the loop was blocked (settings/BootLog.h). platformTraceRead() gives (command << 4) | step, as they were left.
-// Inside the console (drivers/ConsoleOut.cpp, SerialConsole.cpp) the step says which call: the room of the USB buffer, the write, the
+// Inside the console (platform/ConsoleOut.cpp, SerialConsole.cpp) the step says which call: the room of the USB buffer, the write, the
 // flush, or the reading of the journal from the data flash.
 enum TraceStep : uint8_t { TRACE_OTHER, TRACE_CONSOLE, TRACE_INPUTS, TRACE_EXTRACTION, TRACE_DIMMER, TRACE_FLASH, TRACE_PROBE, TRACE_HEATER,
                            TRACE_SCREEN, TRACE_USB_ROOM, TRACE_USB_WRITE, TRACE_USB_FLUSH, TRACE_JOURNAL_READ };

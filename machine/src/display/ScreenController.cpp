@@ -4,7 +4,7 @@
 #include "../Config.h"
 #include "Display.h"
 #include "Layout.h"                 // profileDotX()
-#include "../coffee/ShotProfile.h"   // the short names of the profiles (the profile screen)
+#include "../settings/ShotProfile.h"   // the short names of the profiles (the profile screen)
 
 // Starts the screen with the saved settings: the volume is selected and every field is drawn.
 void ScreenController::begin(const Settings &settings) {

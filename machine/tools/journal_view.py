@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """journal_view: a graphical view of the journal of the last extractions (one HTML page, no dependency, no network).
 
-The machine prints the journal on its USB serial line when it receives the letter j (src/drivers/SerialConsole.cpp): one line per
+The machine prints the journal on its USB serial line when it receives the letter j (src/console/SerialConsole.cpp): one line per
 extraction. This script turns those lines into a page with three charts and a table:
 
   1. where the water went, for each extraction: the volume in the cup, the loss (CAL) and the water that came back by the Out

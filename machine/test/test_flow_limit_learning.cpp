@@ -5,7 +5,7 @@
 #include "src/coffee/ExtractionController.h"
 #include <cstdio>
 #include <cmath>
-#include "src/coffee/ShotProfile.h"
+#include "src/settings/ShotProfile.h"
 #include "TestSupport.h"
 
 #define PUMP pins[4]

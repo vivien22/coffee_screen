@@ -11,13 +11,13 @@
 #include "settings_test.h"
 #include "src/settings/Settings.h"
 #include "src/settings/BootLog.h"
-#include "src/drivers/ConsoleOut.h"
+#include "src/platform/ConsoleOut.h"
 #include <SPI.h>
-#include "src/coffee/ShotProfile.h"
+#include "src/settings/ShotProfile.h"
 #include "src/settings/JournalFormat.h"
 #include "src/platform/Platform.h"   // PressureWindow (the stub queue of the pressure transducer)
 #include "TestSupport.h"
-#include "src/drivers/Perf.h"
+#include "src/platform/Perf.h"
 static const unsigned long RESULT_MS = EXTRACTION_RESULT_DISPLAY_MS;   // how long the values of an extraction stay on the screen (Config.h)
 // The MAX31865 answers the RTD register: the probe is at 93 degrees (PT100, Callendar-Van Dusen) unless a test sets another one
 static uint16_t rtdRegister=0; static int byteIndex=0;

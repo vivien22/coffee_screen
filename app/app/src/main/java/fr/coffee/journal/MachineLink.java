@@ -148,7 +148,7 @@ final class MachineLink {
     }
 
     /**
-     * A weight of the scale for the machine: the line "w 36.4" (src/drivers/SerialConsole.h). No answer: nothing is read. May be called
+     * A weight of the scale for the machine: the line "w 36.4" (src/console/SerialConsole.h). No answer: nothing is read. May be called
      * from another thread than exchange(): the writes of the library are serialised, and the line is one write, never cut by a command.
      */
     void sendWeight(float grams) throws IOException {

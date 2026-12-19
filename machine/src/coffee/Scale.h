@@ -1,6 +1,6 @@
 /*
   Scale: the weights of the Bluetooth scale (a Timemore Dot), as the phone app sends them on the serial line ("w <grams>", see
-  drivers/SerialConsole.h). The machine has no Bluetooth: the app reads the scale and gives each weight as it comes (~10 a second).
+  console/SerialConsole.h). The machine has no Bluetooth: the app reads the scale and gives each weight as it comes (~10 a second).
 
   It keeps the last samples, tells whether the scale is there (a weight came less than SCALE_TIMEOUT_MS ago) and gives the flow into
   the cup: the slope of the weight over the last SCALE_RATE_WINDOW_MS. The time of a sample is the time it was received: the delay

@@ -4,7 +4,7 @@
 #include <cstdio>
 #include "src/Config.h"
 #include "src/coffee/PuckResistance.h"
-#include "src/coffee/ShotProfile.h"
+#include "src/settings/ShotProfile.h"
 #include "src/coffee/ExtractionController.h"
 #include "src/display/ParameterEditor.h"
 #include "TestSupport.h"

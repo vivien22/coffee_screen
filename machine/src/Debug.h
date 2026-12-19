@@ -1,5 +1,5 @@
 // Debug.h: serial traces, removed from the build when SERIAL_DEBUG is not defined.
-// The USB write of the R4 waits with no limit for the host (see drivers/ConsoleOut.h): a trace is dropped when the buffer has not room
+// The USB write of the R4 waits with no limit for the host (see platform/ConsoleOut.h): a trace is dropped when the buffer has not room
 // for it, so a host that does not read never blocks the loop. The serial console opens the port (SerialConsole::begin()).
 
 #pragma once

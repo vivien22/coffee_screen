@@ -9,7 +9,7 @@
   Double-click it (Chrome or Edge: the Web Serial API is needed; web/read_journal.bat opens it in one of them).
 
   The machine answers the letter j with "JOURNAL", one line per extraction (the last one first), one "CURVE" line per extraction that has its
-  flow curve (the water that went through the In and the Out sensor during each half second) and "END" (src/drivers/SerialConsole.cpp).
+  flow curve (the water that went through the In and the Out sensor during each half second) and "END" (src/console/SerialConsole.cpp).
   This page opens the port, sends one command, reads the answer and closes the port again, so that no other program is blocked.
   The tab Settings lists the settings of the machine (command s) and changes them (src/settings/RemoteSettings.h): the only
   thing that writes anything. Close the serial monitors (PlatformIO, Arduino IDE) first: a port has one user.

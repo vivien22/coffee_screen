@@ -2,7 +2,7 @@
 
 #include "Settings.h"
 #include "../Config.h"
-#include "../coffee/ShotProfile.h"
+#include "ShotProfile.h"
 #include "Flash.h"
 #include <EEPROM.h>
 #include <string.h>

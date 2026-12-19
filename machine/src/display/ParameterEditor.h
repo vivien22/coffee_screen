@@ -11,7 +11,7 @@
 #pragma once
 #include <stdint.h>
 #include "../settings/Settings.h"
-#include "../coffee/ShotProfile.h"   // profileStyle()
+#include "../settings/ShotProfile.h"   // profileStyle()
 
 // Parameter selected on the screen (large digits), adjusted by the encoder.
 // A push in the settings mode selects the next one, in the order of this enum, then loops back to the volume.

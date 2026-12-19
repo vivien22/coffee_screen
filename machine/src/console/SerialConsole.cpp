@@ -2,9 +2,9 @@
 
 #include "SerialConsole.h"
 #include "../settings/JournalFormat.h"
-#include "Perf.h"
+#include "../platform/Perf.h"
 #include "../platform/Platform.h"
-#include "ConsoleOut.h"
+#include "../platform/ConsoleOut.h"
 #include "../Version.h"
 #include <stdio.h>
 #include <string.h>

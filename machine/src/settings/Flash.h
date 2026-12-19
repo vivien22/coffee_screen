@@ -5,7 +5,7 @@
   changes something reads the whole block, changes the byte and ERASES and PROGRAMS the whole block again (some milliseconds, the
   loop of the machine waits). EEPROM.update() of ten bytes of the same block is ten block operations; EEPROM.put() groups the bytes of
   ONE object. flashWrite() groups the bytes of SEVERAL ranges: one erase + program per block that holds a change, and none when
-  nothing changes. Each operation is counted and timed in the performance trace (drivers/Perf.h, command p of the console).
+  nothing changes. Each operation is counted and timed in the performance trace (platform/Perf.h, command p of the console).
 
   Nothing here checks that the machine is not extracting: the callers keep the flash writes out of an active extraction (the stop of
   the pump must never wait for a block).

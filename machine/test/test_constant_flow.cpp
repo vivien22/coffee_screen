@@ -6,7 +6,7 @@
 #include <string.h>
 #include <math.h>
 #include "src/Config.h"
-#include "src/coffee/ShotProfile.h"
+#include "src/settings/ShotProfile.h"
 #include "src/coffee/ExtractionController.h"
 #include "TestSupport.h"
 

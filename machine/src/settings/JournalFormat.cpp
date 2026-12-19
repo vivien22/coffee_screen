@@ -1,8 +1,8 @@
 // JournalFormat.cpp: see JournalFormat.h
 
 #include "JournalFormat.h"
-#include "../coffee/ExtractionController.h"   // the phases the entry can end in
-#include "../coffee/ShotProfile.h"            // the short names of the profiles
+#include "ExtractionState.h"      // the phases the entry can end in
+#include "ShotProfile.h"            // the short names of the profiles
 #include <stdio.h>
 
 static const char *reasonName(uint8_t reason) {

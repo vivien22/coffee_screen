@@ -7,7 +7,7 @@
 
 #pragma once
 #include <Arduino.h>
-#include "../coffee/ShotProfile.h"   // profileAt()
+#include "ShotProfile.h"   // profileAt()
 
 // What each profile keeps for itself (asked by the user 2026-12-08), by SLOT. The others settings are those of the machine.
 struct ProfileValues {
@@ -27,7 +27,7 @@ struct Settings {
   int16_t steamingTemperature;   // degrees C (SteamingTemp: the setpoint of the steaming mode)
   int16_t flowLimit;             // tenths of ml/s, the flow limit of the main extraction, 0 = off (see pump/FlowLimit.h)
   int16_t warm;                  // ml, water of the warm up of the cup (long push of the select button)
-  int16_t profile;               // the profile chosen by turning the encoder at rest (coffee/ShotProfile.h, profileAt()), the place in the menu
+  int16_t profile;               // the profile chosen by turning the encoder at rest (settings/ShotProfile.h, profileAt()), the place in the menu
 
   // Not on the screen of the machine: changed from the phone (settings/RemoteSettings.h), stored apart (saveRemote())
   int16_t tempOffset;            // degrees C, the probe reads this much above the water at the grouphead (TEMPERATURE_OFFSET)
@@ -91,7 +91,7 @@ static const int SETTINGS_REMOTE_OLD_SIZE = 7;   // the shortest area still read
 static const int SCALE_STOP_DELAY_ADDRESS = 8130;   // after the log of the restarts (settings/BootLog.h, 8110..8126)
 
 // The stop delay learned for each profile but the AUTO one (float, seconds; decided by the user 2026-12-06: one per profile), by SLOT
-// (coffee/ShotProfile.h: not the place in the menu), the slot 1 first. The AUTO profile keeps the one at address 6 (loadStopDelay()).
+// (settings/ShotProfile.h: not the place in the menu), the slot 1 first. The AUTO profile keeps the one at address 6 (loadStopDelay()).
 // Blank or out of range = STOP_DELAY_DEFAULT_S.
 static const int PROFILE_STOP_DELAY_ADDRESS = 8140;
 static const uint8_t PROFILE_STOP_DELAY_SLOTS = 8;   // slots 1..8 (the profiles use 1..7: the place of the slot 8 holds first drops)

@@ -1,7 +1,7 @@
 // ConsoleOut.cpp: see ConsoleOut.h
 
 #include "ConsoleOut.h"
-#include "../platform/Platform.h"
+#include "Platform.h"
 #include <string.h>
 
 // How long without anything being read before the answer is dropped, and how long a whole answer may take

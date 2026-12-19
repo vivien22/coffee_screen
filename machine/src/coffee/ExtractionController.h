@@ -47,32 +47,16 @@
 #include <Arduino.h>
 #include "../Config.h"
 #include "../drivers/FlowSensor.h"
+#include "../settings/ExtractionState.h"  // the phases (ExtractionState)
 #include "../settings/Journal.h"   // EndReason
 #include "../pump/PumpController.h"   // the pump and the valve, the regulation of the pump
 #include "Volume.h"               // where the water is counted (the interface)
 #include "FlowVolume.h"           // the water from the flow sensors
 #include "Scale.h"                // the weights of the Bluetooth scale, sent by the phone app
 #include "ScaleVolume.h"          // the cup weighed by the scale (an AUTO extraction started while it is there)
-#include "ShotProfile.h"           // the phases of the extraction (profile in the GaggiMate format)
+#include "../settings/ShotProfile.h"           // the phases of the extraction (profile in the GaggiMate format)
 #include "PuckResistance.h"        // the end of the "Auto" pre-infusion
 #include "WaterEnd.h"              // the water is about to stop: the heater is told
-
-// The states PREINFUSION..MANUAL are what the screen and the machine see of the phases of the profile (ShotProfile.h, made by
-// makeAutoProfile() / makeManualProfile()): a pre-infusion phase whose pump runs is PREINFUSION, one whose pump is off is
-// PREINFUSION_WAIT, a brew phase is RUNNING (MANUAL in a MANUAL extraction). WARMING and FLUSHING are not in the profile.
-// Keep these states together and in this order (the journal stores the number of the phase).
-enum ExtractionState : uint8_t {
-  EXTRACTION_IDLE,
-  EXTRACTION_PREINFUSION,        // pump on, valve open: the puck is wetted
-  EXTRACTION_PREINFUSION_WAIT,   // pump off, valve open: the puck soaks
-  EXTRACTION_RUNNING,            // pump on, valve open: main extraction
-  EXTRACTION_WARMING,            // pump on, valve open: water into the cup to warm it
-  EXTRACTION_FLUSHING,           // pump on, valve open: the grouphead is rinsed
-  EXTRACTION_MANUAL,             // pump on, valve open, until stop(): MANUAL mode
-  EXTRACTION_FINISHED,
-  EXTRACTION_ERROR,              // extraction too long
-  EXTRACTION_ERROR_NO_WATER      // no water entering the boiler: kept until clearError()
-};
 
 class ExtractionController {
   public:

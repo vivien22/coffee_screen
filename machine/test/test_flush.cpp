@@ -8,7 +8,7 @@
 #include "src/coffee/ExtractionController.h"
 #include "src/display/ScreenController.h"
 #include <cstdio>
-#include "src/coffee/ShotProfile.h"
+#include "src/settings/ShotProfile.h"
 #include "TestSupport.h"
 std::vector<std::string> calls;
 static void L(const char*f,double a=0,int b=0,int c=0,int d=0){char s[80];snprintf(s,80,"%s(%g,%d,%d,%d)",f,a,b,c,d);calls.push_back(s);}

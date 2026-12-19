@@ -5,7 +5,7 @@
 #include "../Debug.h"
 #include "../settings/RemoteSettings.h"
 #include "../settings/BootLog.h"
-#include "../drivers/ConsoleOut.h"
+#include "../platform/ConsoleOut.h"
 #include "../platform/Platform.h"
 #include <math.h>
 #include <string.h>
