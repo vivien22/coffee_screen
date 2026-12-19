@@ -138,6 +138,23 @@ struct ShotProfile {
     return menu != 0;
   }
 
+  // The first drop can be found as "1 bar, then a learned delay" (coffee/FirstDrop.h), read from the phases as they will run (the
+  // copy made with the settings of the menu: a wait of 0 s is not there): nothing to declare in the JSON.
+  //   - a VOLUMETRIC target: the cup is counted (MANUAL, Time and a profile that only ends on time or pressure have nothing to correct)
+  //   - the pump runs in EVERY phase: a soak with the pump off (the wait of the menu, Bloom) lets the drop come when the puck has
+  //     drained, so a delay after 1 bar says nothing of it
+  // The pressure transducer is needed too: without a pressure 1 bar is never seen and nothing happens.
+  bool countsFirstDrop() const {
+    bool volumetric = false;
+    for (uint8_t i = 0; i < phaseCount; i++) {
+      if (!phases[i].pumpRuns()) {
+        return false;
+      }
+      volumetric = volumetric || phases[i].find(PROFILE_TARGET_VOLUMETRIC) != 0;
+    }
+    return volumetric;
+  }
+
   // The sensors the profile needs (ProfileSensor bits), read from what its phases do: nothing to declare in the JSON
   uint8_t requiredSensors() const {
     uint8_t sensors = 0;

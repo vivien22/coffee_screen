@@ -48,6 +48,7 @@ for t in test/test_*.cpp; do
   case "$n" in
     test_remote_settings) C="$B/$d/src/drivers/ConsoleOut.cpp $B/$d/src/settings/RemoteSettings.cpp $B/$d/src/settings/Settings.cpp $B/$d/src/settings/Flash.cpp $B/$d/src/drivers/Perf.cpp $B/$d/src/coffee/ShotProfile.cpp";;
     test_puck_resistance) C="$C $B/$d/src/display/ParameterEditor.cpp";;
+    test_first_drop) C="$C $B/$d/src/settings/Settings.cpp $B/$d/src/settings/Flash.cpp $B/$d/src/drivers/Perf.cpp";;
     test_flow_recorder) C="$B/$d/src/coffee/FlowRecorder.cpp";;
     test_pressure_control) C="$B/$d/src/pump/PressureControl.cpp";;
     test_pump_controller) C="$B/$d/src/pump/PumpController.cpp $B/$d/src/pump/FlowLimit.cpp $B/$d/src/pump/PressureControl.cpp";;

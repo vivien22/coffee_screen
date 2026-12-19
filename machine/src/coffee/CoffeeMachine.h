@@ -127,6 +127,10 @@ class CoffeeMachine {
     bool scaleStopDelayPending_ = false;   // the same for the one learned on the scale
     float barLoss_ = DEFAULT_BAR_LOSS_ML;  // the loss counted from 1 bar of extractionProfile_ (coffee/FlowVolume.h)
     bool barLossPending_ = false;          // corrected, and not written yet
+    bool firstDropPending_ = false;        // the first drop of extractionProfile_ was learned, not written yet (coffee/FirstDrop.h)
+    void loadFirstDrop();
+    void saveFirstDrop();
+    void learnFirstDrop(bool weighed);
     bool arcOnDrops_ = false;   // the arc of a weighed extraction stays after its stop, while the drops are measured
     uint32_t slowPassUs_ = 0;         // the longest pass with the pump running in the extraction going on (for the journal, Journal.h)
     bool oddPass_ = false;            // the passes alternate while a journal is sent: the journal in the even ones, the screen in the odd ones

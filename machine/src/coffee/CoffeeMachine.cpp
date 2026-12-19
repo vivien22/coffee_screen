@@ -52,6 +52,7 @@ void CoffeeMachine::begin() {
   extractionProfile_ = (uint8_t)settings.profile;
   barLoss_ = store_.loadBarLoss(extractionProfile_);
   extraction_.setBarLossMl(barLoss_);
+  loadFirstDrop();
   extraction_.setScaleStopDelaySeconds(store_.loadScaleStopDelay());
   extraction_.setFlowLearningGain(settings.flowStopGain / 10.0f);
   extraction_.setScaleLearningGain(settings.scaleStopGain / 10.0f);
@@ -420,6 +421,8 @@ void CoffeeMachine::writeFlash(uint32_t now) {
   } else if (barLossPending_) {
     barLossPending_ = false;
     store_.saveBarLoss(extractionProfile_, barLoss_);
+  } else if (firstDropPending_) {
+    saveFirstDrop();
   } else if (scaleStopDelayPending_) {
     scaleStopDelayPending_ = false;
     store_.saveScaleStopDelay(extraction_.scaleStopDelaySeconds());
@@ -448,9 +451,13 @@ void CoffeeMachine::validateCalibration() {
   }
   // Counted from 1 bar: the weight corrects the loss of that count, and the loss since the start stays as it is
   if (extraction_.countedFromPressure()) {
+    const bool weightEntered = screen_.calibrationChanged();
     const float before = barLoss_;
     screen_.applyCalibration(extraction_.netVolumeMl() - extraction_.pressureOffsetMl(), &barLoss_);
     keepBarLoss(before);
+    if (weightEntered) {
+      learnFirstDrop(false);
+    }
     return;
   }
   extraction_.setLossMl(screen_.applyCalibration(extraction_.netVolumeMl()));
@@ -474,6 +481,7 @@ void CoffeeMachine::calibrateByWeight() {
     const float before = barLoss_;
     screen_.calibrateByWeight(extraction_.netVolumeMl() - extraction_.pressureOffsetMl(), (float)weight, &barLoss_);
     keepBarLoss(before);
+    learnFirstDrop(true);
   } else if (screen_.calibrateByWeight(extraction_.netVolumeMl(), (float)weight)) {
     extraction_.setLossMl(screen_.settings().loss);
     saveSettings();   // the loss (written by writeFlash() a moment later)
@@ -1050,6 +1058,30 @@ void CoffeeMachine::flushStopDelay() {
     barLossPending_ = false;
     store_.saveBarLoss(extractionProfile_, barLoss_);
   }
+  if (firstDropPending_) {
+    saveFirstDrop();
+  }
+}
+
+// The first drop learned for the profile of the extraction (coffee/FirstDrop.h): given to the extraction, written once learned
+void CoffeeMachine::loadFirstDrop() {
+  float delaySeconds, typicalMl;
+  store_.loadFirstDrop(extractionProfile_, delaySeconds, typicalMl);
+  extraction_.firstDrop().setLearned(delaySeconds, typicalMl);
+}
+
+void CoffeeMachine::saveFirstDrop() {
+  firstDropPending_ = false;
+  const FirstDrop &drop = extraction_.firstDrop();
+  store_.saveFirstDrop(extractionProfile_, drop.delaySeconds(), drop.typicalMl());
+}
+
+// The extraction counted from 1 bar has its weight (weighed: by the scale; else entered in CAL): what it teaches of the first drop,
+// after barloss was corrected with the correction this extraction had
+void CoffeeMachine::learnFirstDrop(bool weighed) {
+  if (extraction_.firstDropUsed() && extraction_.firstDrop().learn(weighed)) {
+    firstDropPending_ = true;
+  }
 }
 
 // Starts the AUTO extraction with the settings as they are, after saving them: what was just set is validated by
@@ -1075,6 +1107,7 @@ void CoffeeMachine::startExtraction(uint32_t pressTime) {
   extractionProfile_ = (uint8_t)settings.profile;
   barLoss_ = store_.loadBarLoss(extractionProfile_);
   extraction_.setBarLossMl(barLoss_);
+  loadFirstDrop();
   extraction_.setStopDelaySeconds(store_.loadProfileStopDelay(extractionProfile_));
   const ProfileStyle style = profileStyle(extractionProfile_);
   if (style == PROFILE_STYLE_MANUAL) {

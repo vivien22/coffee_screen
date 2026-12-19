@@ -94,10 +94,15 @@ static const int SCALE_STOP_DELAY_ADDRESS = 8130;   // after the log of the rest
 // (coffee/ShotProfile.h: not the place in the menu), the slot 1 first. The AUTO profile keeps the one at address 6 (loadStopDelay()).
 // Blank or out of range = STOP_DELAY_DEFAULT_S.
 static const int PROFILE_STOP_DELAY_ADDRESS = 8140;
-static const uint8_t PROFILE_STOP_DELAY_SLOTS = 8;   // slots 1..8 (the profiles use 1..7)
+static const uint8_t PROFILE_STOP_DELAY_SLOTS = 8;   // slots 1..8 (the profiles use 1..7: the place of the slot 8 holds first drops)
 // The loss counted from 1 bar (coffee/FlowVolume.h) of each profile, by SLOT, one byte each in tenths of ml. Blank (255) or out of
 // range = DEFAULT_BAR_LOSS_ML.
 static const int BAR_LOSS_ADDRESS = 8172;   // .. 8179
+// The first drop learned for each profile (coffee/FirstDrop.h), by SLOT: two bytes, the delay from 1 bar in tenths of a second and the
+// typical water of that interval in halves of ml. Blank (255) = not learned. The data flash had no 16 free bytes in a row: the pairs
+// are in the free places left between the other values (8096..8099, 8127..8128 after the log of the restarts, 8134..8139 after the
+// scale delay, 8168..8171 = the unused slot 8 of the stop delays).
+static const int FIRST_DROP_ADDRESSES[8] = {8096, 8098, 8127, 8134, 8136, 8138, 8168, 8170};
 // The zero of the pressure transducer (its ratio of the 5 V at 0 bar) taken by the console line "c zero": a float, blank = the nominal
 static const int PRESSURE_ZERO_ADDRESS = 8180;
 // The duration of the "Time" profile (int16, seconds): blank or out of TIME_MIN_SECONDS..TIME_MAX_SECONDS = the one of its JSON
@@ -134,6 +139,9 @@ class SettingsStore {
     // The loss counted from 1 bar of a profile, given by its place in the menu
     float loadBarLoss(uint8_t profile) const;
     void saveBarLoss(uint8_t profile, float ml) const;
+    // The first drop of a profile (FIRST_DROP_ADDRESSES): -1 for a value never learned
+    void loadFirstDrop(uint8_t profile, float &delaySeconds, float &typicalMl) const;
+    void saveFirstDrop(uint8_t profile, float delaySeconds, float typicalMl) const;
 
     // The zero of the pressure transducer: PRESSURE_ZERO_RATIO when none was taken (or out of PRESSURE_ZERO_MIN/MAX_RATIO)
     float loadPressureZero() const;

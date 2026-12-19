@@ -12,6 +12,7 @@
 #include "Volume.h"
 #include "StopDelay.h"
 #include "OutEstimate.h"
+#include "FirstDrop.h"
 
 class FlowVolume : public Volume {
   public:
@@ -22,13 +23,28 @@ class FlowVolume : public Volume {
     void end() override;
 
     // The pressure on every pass of an AUTO extraction: once it says the puck is full (PUCK_FULL_* in Config.h), the cup is the water
-    // counted since then, less a small loss (barLoss), instead of the water since the start less the loss
-    void watchPressure(uint32_t now, float bar, bool valid);
+    // counted since then, less a small loss (barLoss), instead of the water since the start less the loss. elapsedMs: the time of the
+    // extraction (its pauses left out), which the first drop counts in.
+    void watchPressure(uint32_t elapsedMs, float bar, bool valid);
     bool countedFromPressure() const { return puckFull_; }
-    float pressureOffsetMl() const { return puckFull_ ? puckFullMl_ : 0.0f; }   // the water that was there then
+    // The water that was there at 1 bar, moved by the first drop (FirstDrop.h: a puck that took more water before the drop leaves less
+    // in the cup)
+    float pressureOffsetMl() const { return puckFull_ ? puckFullMl_ - firstDrop_.correctionMl() : 0.0f; }
+
+    // The first drop (coffee/FirstDrop.h): used in this extraction (ShotProfile::countsFirstDrop(), given after begin()), the values
+    // learned for the profile, the weight of the scale on every pass of a weighed extraction, and what was found
+    void useFirstDrop(bool on) { firstDropOn_ = on; }
+    bool firstDropUsed() const { return firstDropOn_; }
+    FirstDrop &firstDrop() { return firstDrop_; }
+    const FirstDrop &firstDrop() const { return firstDrop_; }
+    void weighFirstDrop(uint32_t elapsedMs, float grams) {
+      if (firstDropOn_) {
+        firstDrop_.weigh(elapsedMs, grams, waterLiveMl());
+      }
+    }
     void setBarLossMl(float ml) { barLossMl_ = ml; }
     // All that is not in the cup, for the journal and the arc
-    float effectiveLossMl() const { return puckFull_ ? puckFullMl_ + barLossMl_ : lossMl_; }
+    float effectiveLossMl() const { return puckFull_ ? pressureOffsetMl() + barLossMl_ : lossMl_; }
 
     float waterMl() override { return flow_.getNetVolume() - estimatedOutMl(); }
     float waterLiveMl() override { return flow_.getNetVolumeLive() - estimatedOutMl(); }
@@ -79,4 +95,6 @@ class FlowVolume : public Volume {
     bool pressureSeen_ = false;     // a pressure that can be trusted was given in this extraction
     float puckFullMl_ = 0.0f;       // the water when it reached 1 bar
     uint32_t pressureRoseAt_ = 0;
+    bool firstDropOn_ = false;
+    FirstDrop firstDrop_;
 };

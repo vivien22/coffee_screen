@@ -12,11 +12,16 @@ void FlowVolume::begin() {
 #endif
   stopDelay_.cancel();   // a new extraction ends the measure of the previous one
   puckFull_ = pressureRising_ = pressureSeen_ = false;
+  firstDropOn_ = false;   // the extraction says it after begin()
+  firstDrop_.begin();
 }
 
-void FlowVolume::watchPressure(uint32_t now, float bar, bool valid) {
+void FlowVolume::watchPressure(uint32_t elapsedMs, float bar, bool valid) {
   if (puckFull_) {
-    return;   // the pressure may fall afterwards
+    if (firstDropOn_) {
+      firstDrop_.tick(elapsedMs, waterLiveMl());   // the pressure may fall afterwards: the delay runs from 1 bar whatever it does
+    }
+    return;
   }
   pressureSeen_ = pressureSeen_ || valid;
   if (!valid || bar < PUCK_FULL_BAR) {
@@ -24,11 +29,12 @@ void FlowVolume::watchPressure(uint32_t now, float bar, bool valid) {
   } else if (!pressureRising_) {
     if (waterLiveMl() >= PUCK_FULL_MIN_ML) {
       pressureRising_ = true;
-      pressureRoseAt_ = now;
+      pressureRoseAt_ = elapsedMs;
       puckFullMl_ = waterLiveMl();
     }
-  } else if ((uint32_t)(now - pressureRoseAt_) >= PUCK_FULL_HOLD_MS) {
+  } else if ((uint32_t)(elapsedMs - pressureRoseAt_) >= PUCK_FULL_HOLD_MS) {
     puckFull_ = true;
+    firstDrop_.arm(pressureRoseAt_, puckFullMl_);   // from the moment it rose (the hold only confirms it)
   }
 }
 

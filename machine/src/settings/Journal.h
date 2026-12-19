@@ -11,13 +11,19 @@
     25 .. 974             JOURNAL_COUNT (50) entries of 19 bytes (the first block: one operation per entry)
     975 .. 7999           the curves (CURVE_ADDRESS .. CURVE_AREA_END): records of variable length one after the other, see below
     8000 .. 8095          the values of the profiles (settings/Settings.h)
-    8100 .. 8108          the settings of the phone (settings/Settings.h)
+    8096 .. 8099          the first drop of the slots 0 and 1 (settings/Settings.h, FIRST_DROP_ADDRESSES)
+    8100 .. 8109          the settings of the phone (settings/Settings.h)
     8110 .. 8126          the log of the restarts (settings/BootLog.h)
+    8127 .. 8128          the first drop of the slot 2
     8130 .. 8133          the stop delay learned on the scale (settings/Settings.h)
-    8140 .. 8171          the stop delays learned for the profiles 1..8 (settings/Settings.h)
+    8134 .. 8139          the first drop of the slots 3, 4 and 5
+    8140 .. 8167          the stop delays learned for the profiles 1..7 (settings/Settings.h)
+    8168 .. 8171          the first drop of the slots 6 and 7 (the place of a slot 8 of the stop delays, never used)
     8172 .. 8179          the loss counted from 1 bar of each profile (settings/Settings.h)
     8180 .. 8183          the zero of the pressure transducer (settings/Settings.h, "c zero")
-    the rest              free
+    8184 .. 8185          the duration of the "Time" profile
+    8186                  the boiler switched off
+    the rest              free (8129, 8187 .. 8191)
   The curves (2026-12-06, asked by the user: everything of every curve kept, as many curves as fit; the slots of fixed size and the
   cut pressure / weight went): each curve is a RECORD, written just after the previous one; when it does not fit before the end of the
   area the next one starts again at its beginning, over the oldest ones. A record = a header of CURVE_HEADER_SIZE bytes (sequence of the

@@ -172,6 +172,10 @@ class ExtractionController {
     // The loss counted from 1 bar (see FlowVolume::watchPressure()), given by the machine before the start
     void setBarLossMl(float ml) { flowVolume_.setBarLossMl(ml); }
     bool countedFromPressure() const { return flowVolume_.countedFromPressure(); }
+    // The first drop (coffee/FirstDrop.h) of the current (or last) extraction: the machine gives the values learned for the profile
+    // before the start and learns from the extraction once its weight is known
+    FirstDrop &firstDrop() { return flowVolume_.firstDrop(); }
+    bool firstDropUsed() const { return flowVolume_.firstDropUsed(); }
     float pressureOffsetMl() const { return flowVolume_.pressureOffsetMl(); }
     // The water counted by the sensors, final like volumeMl() (not those of a flush)
     float volumeInMl() const { return finalInMl_; }

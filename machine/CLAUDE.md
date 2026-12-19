@@ -93,6 +93,12 @@ CJMCU-111 encoder, MAX31865 + PT100, heater driven by a model of the boiler, pum
   call `tft.print()` / `setFont` / `setCursor`), the icons are stored compressed, `F()` and `pgm_read_*` (no-ops on the R4, the tests
   rely on them), the journal of 50 entries of 16 bytes (since 2026-11-24, to make room for the flow curves).
 
+- First drop without the scale (asked by the user 2026-12-19: "code first drop ... ne code pas en dur en fonction du profil"):
+  `coffee/FirstDrop.h` (pure logic, `test_first_drop`), 1 bar + a learned delay; the water of that interval against its learned typical
+  value corrects the count from 1 bar (`FlowVolume::pressureOffsetMl()`). Which profiles: `ShotProfile::countsFirstDrop()` (a volume
+  target, the pump running in every phase), never a list of profiles. Learned by the scale (delay and typical water) and CAL (typical
+  water) in `CoffeeMachine::learnFirstDrop()`; blank = nothing changes. Stored in the free pairs of bytes `FIRST_DROP_ADDRESSES`.
+  Study and report: `tools/first_drop/`. Not tried on the machine when written.
 - Temperature and heater curves (asked by the user 2026-12-14, to judge the regulation before any change of it): flag
   `CURVE_FLAG_HEAT`, two bytes a sample after the setpoint (`curveTemperatureByte()`, `HeaterController::dutyPercent()`), printed as
   `| temp ... | heat ...`. Older curves stay readable: no `journal_clear`.

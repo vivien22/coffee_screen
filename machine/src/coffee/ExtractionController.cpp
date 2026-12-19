@@ -153,6 +153,7 @@ void ExtractionController::startProfile(uint32_t pressTime, const ShotProfile &p
 
   manual_ = false;
   profile_ = profile;
+  flowVolume_.useFirstDrop(profile_.countsFirstDrop());   // read from the phases as they will run (ShotProfile.h)
 
   // The phase timers start now (the pump really starts now), not at the push time.
   enterProfilePhase(0, millis());
@@ -442,7 +443,11 @@ void ExtractionController::update(uint32_t now, uint16_t targetVolumeMl) {
   // The pressure says when the puck is full: only an AUTO extraction counts from there (not MANUAL, the flush, the warm up)
   if (!manual_ && !isWarming() && !paused_ &&
       (state_ == EXTRACTION_PREINFUSION || state_ == EXTRACTION_PREINFUSION_WAIT || state_ == EXTRACTION_RUNNING)) {
-    flowVolume_.watchPressure(now, pressureBar_, pressureValid_);
+    flowVolume_.watchPressure(now - startedAt_, pressureBar_, pressureValid_);   // the time of the extraction, its pauses left out
+    float grams;
+    if (startedWeighed_ && scaleCupGrams(now, grams)) {
+      flowVolume_.weighFirstDrop(now - startedAt_, grams);   // the scale shows the true first drop, to learn it (FirstDrop.h)
+    }
   }
 
   settle(now);

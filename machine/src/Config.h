@@ -291,6 +291,14 @@
 #define DEFAULT_BAR_LOSS_ML          4.4f      // the loss counted from there, until it has been corrected (mean of the five above)
 #define BAR_LOSS_MAX_ML              25.0f
 
+// The first drop (coffee/FirstDrop.h, 2026-12-19): from 1 bar, a learned delay; the water of that interval corrects the count from 1 bar.
+// Only for a profile that ShotProfile::countsFirstDrop() accepts, and only once the scale has shown a first drop for that profile.
+#define FIRST_DROP_WEIGHT_G            0.3f      // the cup weight that says the first drop fell (the Dot jumps 0.3 to 0.6 g at once)...
+#define FIRST_DROP_WEIGHT_HOLD_MS      3000UL    // ...if it stays over it this long
+#define FIRST_DROP_DELAY_MAX_S         25.0f     // a drop later than this after 1 bar teaches nothing (and the byte holds 25.5 s)
+#define FIRST_DROP_GAIN                0.3f      // the part of the difference learned after the first coffee (as the stop delay)
+#define FIRST_DROP_CORRECTION_MAX_ML   10.0f     // the most the cup is moved by it (the study saw -3 to +3 ml)
+
 // ---------- Flow limit of the main extraction (see pump/FlowLimit.h) ----------
 #define DEFAULT_FLOW_LIMIT_TENTHS         0      // default: 0 = no limit (0.0 ml/s on the screen), also when the EEPROM is blank
 #define FLOW_LIMIT_MIN_TENTHS             5      // 0.5 ml/s, the lowest limit: the no-flow safety needs 2 ml in 5 s

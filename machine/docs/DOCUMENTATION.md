@@ -406,6 +406,22 @@ one per profile (4.4 ml at first, then corrected by the scale or by CAL). Withou
 1 bar, the cup is In − Out − loss as before, with the loss of the settings. The journal keeps in `loss` all the water that is not in the
 cup.
 
+**The first drop** (`coffee/FirstDrop.h`, 2026-12-19, from the study of `tools/first_drop/compte_rendu.md`). The first drop falls a
+fairly constant **delay** after 1 bar (1.7 s of standard deviation on 11 weighed coffees), not after a constant volume. The water pumped
+between 1 bar and that moment changes with the grind and the dose, and a constant loss cannot follow it: once the learned delay is
+reached, the cup gains the difference between the **typical** water of that interval and the water of this coffee (at most 10 ml either
+way). A puck that took more water before the drop leaves less in the cup. On the 7 coffees with a sound Out sensor, the error of the
+cup went from 2.4 to 1.8 g (standard deviation, each coffee judged with the values learned on the others).
+- **Which profiles**: read from the phases as they run, nothing in the JSON (`ShotProfile::countsFirstDrop()`): a volume target (not
+  Manual, not Time) and the pump running in every phase. A soak with the pump off (the wait of the menu, Bloom) lets the drop come when
+  the puck has drained: a delay after 1 bar says nothing of it. So Gagne, and Ascaso or Constant Flow without wait. The pressure
+  transducer is needed too.
+- **Learning**, per profile: the scale gives the true drop (cup weight over 0.3 g for 3 s). The first time, its delay after 1 bar and
+  the water of that interval are taken as they are; afterwards 0.3 of the difference. A weight entered in CAL corrects only the typical
+  water. **Nothing changes before the scale has weighed one coffee of the profile.** Kept in the data flash by slot (two bytes: tenths
+  of a second, halves of ml; `FIRST_DROP_ADDRESSES` in `settings/Settings.h`). Not a setting of the phone (yet).
+- The correction comes at the moment of the drop: the number of the cup can move by a few ml there.
+
 #### The journal on a phone
 
 `app/` (at the root of the repository) is a small app, "Ascaso connect", that shows the same page on an Android phone (10 or later) plugged into the board by a
