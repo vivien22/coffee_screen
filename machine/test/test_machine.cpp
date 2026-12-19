@@ -629,6 +629,19 @@ static void remoteSettings(){
     { CoffeeMachine d2; d2.begin(); CHECK(d2.extraction_.flowStopDelaySeconds()>0.649f && d2.extraction_.flowStopDelaySeconds()<0.651f && d2.extraction_.scaleStopDelaySeconds()==2.5f); }   // written at once
     Serial.out.clear(); Serial.in="s\n"; step(d,20);
     CHECK(Serial.out.find("\nSET flowstop 0.65 ")!=std::string::npos && Serial.out.find("\nSET scalestop 2.50 ")!=std::string::npos);
+    // the first drop: listed for a profile that uses it, set and forgotten by 0 (AUTO without wait; with the wait it is not listed)
+    Serial.out.clear(); Serial.in="s prewait 0\n"; step(d,20);
+    Serial.out.clear(); Serial.in="s\n"; step(d,200);
+    CHECK(Serial.out.find("\nSET dropdelay 0.00 0.00 25.00 0.00 0.00\n")!=std::string::npos);
+    Serial.out.clear(); Serial.in="s dropdelay 10.5\n"; step(d,20); CHECK(Serial.out=="OK dropdelay 10.50\n");
+    Serial.out.clear(); Serial.in="s dropvolume 19\n"; step(d,20); CHECK(Serial.out=="OK dropvolume 19.00\n");
+    CHECK(d.extraction_.firstDrop().learned());
+    Serial.out.clear(); Serial.in="s\n"; step(d,200);
+    CHECK(Serial.out.find("\nSET dropdelay 10.50 ")!=std::string::npos && Serial.out.find("\nSET dropvolume 19.00 ")!=std::string::npos);
+    Serial.out.clear(); Serial.in="s dropdelay 0\n"; step(d,20); CHECK(Serial.out=="OK dropdelay 0.00\n" && !d.extraction_.firstDrop().learned());
+    Serial.out.clear(); Serial.in="s prewait 5\n"; step(d,20);
+    Serial.out.clear(); Serial.in="s\n"; step(d,200);
+    CHECK(Serial.out.find("dropdelay")==std::string::npos);
   }
   memset(EEPROM.mem,0xFF,sizeof(EEPROM.mem));
 }

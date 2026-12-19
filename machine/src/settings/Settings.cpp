@@ -318,17 +318,14 @@ void SettingsStore::loadFirstDrop(uint8_t profile, float &delaySeconds, float &t
   const int address = FIRST_DROP_ADDRESSES[profileAt(profile).slot & 7];
   const uint8_t tenths = EEPROM.read(address);
   const uint8_t halves = EEPROM.read(address + 1);
-  const bool known = tenths != 0xFF && halves != 0xFF && tenths <= (uint8_t)(FIRST_DROP_DELAY_MAX_S * 10.0f);
-  delaySeconds = known ? tenths / 10.0f : -1.0f;
-  typicalMl = known ? halves / 2.0f : -1.0f;
+  delaySeconds = tenths <= (uint8_t)(FIRST_DROP_DELAY_MAX_S * 10.0f) ? tenths / 10.0f : -1.0f;   // blank (255): not learned
+  typicalMl = halves <= (uint8_t)(FIRST_DROP_VOLUME_MAX_ML * 2.0f) ? halves / 2.0f : -1.0f;
 }
 
 void SettingsStore::saveFirstDrop(uint8_t profile, float delaySeconds, float typicalMl) const {
-  if (delaySeconds < 0.0f || typicalMl < 0.0f) {
-    return;   // nothing learned: the place stays blank
-  }
-  const uint8_t bytes[2] = {(uint8_t)(constrain(delaySeconds, 0.0f, FIRST_DROP_DELAY_MAX_S) * 10.0f + 0.5f),
-                            (uint8_t)(constrain(typicalMl, 0.0f, 127.0f) * 2.0f + 0.5f)};
+  const uint8_t bytes[2] = {
+      delaySeconds < 0.0f ? (uint8_t)0xFF : (uint8_t)(constrain(delaySeconds, 0.0f, FIRST_DROP_DELAY_MAX_S) * 10.0f + 0.5f),
+      typicalMl < 0.0f ? (uint8_t)0xFF : (uint8_t)(constrain(typicalMl, 0.0f, FIRST_DROP_VOLUME_MAX_ML) * 2.0f + 0.5f)};
   flashWrite(FIRST_DROP_ADDRESSES[profileAt(profile).slot & 7], bytes, sizeof(bytes));
 }
 

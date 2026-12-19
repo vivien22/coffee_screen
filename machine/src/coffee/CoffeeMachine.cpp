@@ -1076,6 +1076,26 @@ void CoffeeMachine::saveFirstDrop() {
   store_.saveFirstDrop(extractionProfile_, drop.delaySeconds(), drop.typicalMl());
 }
 
+// The values of a profile as they are now: the last extraction's are read where they are (learned and maybe not written yet)
+void CoffeeMachine::firstDropValues(uint8_t profile, float &delaySeconds, float &typicalMl) {
+  if (firstDropPending_ && profile == extractionProfile_) {
+    delaySeconds = extraction_.firstDrop().delaySeconds();
+    typicalMl = extraction_.firstDrop().typicalMl();
+  } else {
+    store_.loadFirstDrop(profile, delaySeconds, typicalMl);
+  }
+}
+
+// Would an extraction of this profile, with the settings of `view`, use the first drop? (ShotProfile::countsFirstDrop())
+bool CoffeeMachine::usesFirstDrop(const Settings &view, uint8_t profile) {
+  if (profileStyle(profile) != PROFILE_STYLE_VOLUME) {
+    return false;
+  }
+  const ShotProfile &source = profileAt(profile);
+  return source.menu ? makeMenuProfile(source, view.preinfusion, view.preinfusionWait, 0.0f).countsFirstDrop()
+                     : source.countsFirstDrop();
+}
+
 // The extraction counted from 1 bar has its weight (weighed: by the scale; else entered in CAL): what it teaches of the first drop,
 // after barloss was corrected with the correction this extraction had
 void CoffeeMachine::learnFirstDrop(bool weighed) {
@@ -1310,12 +1330,17 @@ void CoffeeMachine::handleSettingsLine(const char *line) {
     // The stop delays the machine learned come with the list and can be changed: the flow meters (one per profile) and the scale.
     // Nothing is written here (the pump may run): a delay learned and not written yet is read where it waits.
     const bool delayWaits = stopDelayPending_ && profile == extractionProfile_;
+    float dropDelay, dropVolume;
+    firstDropValues(profile, dropDelay, dropVolume);
     const LearnedDelay delays[] = {
       {"flowstop", delayWaits ? extraction_.flowStopDelaySeconds() : store_.loadProfileStopDelay(profile)},
       {"scalestop", extraction_.scaleStopDelaySeconds()},
       {"barloss", profile == extractionProfile_ ? barLoss_ : store_.loadBarLoss(profile)},
+      {"dropdelay", dropDelay < 0.0f ? 0.0f : dropDelay},   // the two of the first drop stay last: left out when not used
+      {"dropvolume", dropVolume < 0.0f ? 0.0f : dropVolume},
     };
-    printRemoteSettings(view, delays, sizeof(delays) / sizeof(delays[0]), profileAt(chosen).slot);
+    const uint8_t count = sizeof(delays) / sizeof(delays[0]) - (usesFirstDrop(view, profile) ? 0 : 2);
+    printRemoteSettings(view, delays, count, profileAt(chosen).slot);
     return;
   }
   const char *value = strtok(0, " ");
@@ -1347,6 +1372,16 @@ void CoffeeMachine::handleSettingsLine(const char *line) {
         extraction_.setBarLossMl(seconds);
       }
       store_.saveBarLoss(profile, seconds);
+    } else if (strncmp(name, "drop", 4) == 0) {
+      // One of the two values of the first drop of that profile; 0 forgets it
+      flushStopDelay();
+      float delaySeconds, typicalMl;
+      store_.loadFirstDrop(profile, delaySeconds, typicalMl);
+      (strcmp(name, "dropdelay") == 0 ? delaySeconds : typicalMl) = seconds > 0.0f ? seconds : -1.0f;
+      store_.saveFirstDrop(profile, delaySeconds, typicalMl);
+      if (profile == extractionProfile_) {
+        extraction_.firstDrop().setLearned(delaySeconds, typicalMl);
+      }
     } else if (strcmp(name, "flowstop") == 0) {
       // The delay of that profile; the last extraction's is not written over it
       flushStopDelay();

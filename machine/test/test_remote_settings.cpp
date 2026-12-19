@@ -56,6 +56,14 @@ int main() {
   }
   CHECK(isDelaySetting("flowstop") && isDelaySetting("scalestop") && isDelaySetting("barloss") && !isDelaySetting("temp"));
   {
+    float d = 0.0f;                                   // the first drop: tenths of a second, halves of ml, 0 allowed
+    CHECK(isDelaySetting("dropdelay") && isDelaySetting("dropvolume"));
+    CHECK(setDelaySetting("dropdelay", "10.46", d) == REMOTE_OK && d > 10.49f && d < 10.51f);
+    CHECK(setDelaySetting("dropvolume", "19.3", d) == REMOTE_OK && d > 19.49f && d < 19.51f);
+    CHECK(setDelaySetting("dropdelay", "0", d) == REMOTE_OK && d == 0.0f);
+    CHECK(setDelaySetting("dropdelay", "26", d) == REMOTE_OUT_OF_RANGE);
+  }
+  {
     float d = -1.0f;
     CHECK(setDelaySetting("flowstop", "0.45", d) == REMOTE_OK && d > 0.449f && d < 0.451f);
     CHECK(setDelaySetting("flowstop", "1,5", d) == REMOTE_OK && d > 1.499f && d < 1.501f);

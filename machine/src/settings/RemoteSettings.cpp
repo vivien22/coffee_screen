@@ -59,7 +59,9 @@ static const uint8_t ITEM_COUNT = sizeof(ITEMS) / sizeof(ITEMS[0]);
 
 // A learned value with two decimals, per profile (the same SET line as the others): the stop delays, in seconds (the limits are those
 // of the learning, STOP_DELAY_MAX_S, SCALE_STOP_DELAY_MAX_S, so that a value typed here is one the machine could have learned), and the
-// loss counted from 1 bar of the puck pressure (barloss, in ml: BAR_LOSS_MAX_ML, coffee/FlowVolume.h).
+// loss counted from 1 bar of the puck pressure (barloss, in ml: BAR_LOSS_MAX_ML, coffee/FlowVolume.h), and the two values of the first
+// drop (coffee/FirstDrop.h): its delay after 1 bar (dropdelay, s) and the typical water of that interval (dropvolume, ml); 0 = not
+// learned, and typing 0 forgets it.
 struct DelayItem {
   const char *name;
   int16_t maximum;   // hundredths
@@ -69,6 +71,8 @@ static const DelayItem DELAY_ITEMS[] = {
   {"flowstop",  (int16_t)(STOP_DELAY_MAX_S * 100.0f + 0.5f),       (int16_t)(STOP_DELAY_DEFAULT_S * 100.0f + 0.5f)},
   {"scalestop", (int16_t)(SCALE_STOP_DELAY_MAX_S * 100.0f + 0.5f), (int16_t)(SCALE_STOP_DELAY_DEFAULT_S * 100.0f + 0.5f)},
   {"barloss",   (int16_t)(BAR_LOSS_MAX_ML * 100.0f + 0.5f),        (int16_t)(DEFAULT_BAR_LOSS_ML * 100.0f + 0.5f)},
+  {"dropdelay",  (int16_t)(FIRST_DROP_DELAY_MAX_S * 100.0f + 0.5f),  0},
+  {"dropvolume", (int16_t)(FIRST_DROP_VOLUME_MAX_ML * 100.0f + 0.5f), 0},
 };
 static const uint8_t DELAY_ITEM_COUNT = sizeof(DELAY_ITEMS) / sizeof(DELAY_ITEMS[0]);
 
@@ -125,6 +129,10 @@ RemoteResult setDelaySetting(const char *name, const char *value, float &seconds
   }
   if (strcmp(name, "barloss") == 0) {
     hundredths = (hundredths + 5) / 10 * 10;   // kept in tenths (SettingsStore::saveBarLoss): what is answered is what stays
+  } else if (strcmp(name, "dropdelay") == 0) {
+    hundredths = (hundredths + 5) / 10 * 10;   // kept in tenths (SettingsStore::saveFirstDrop)
+  } else if (strcmp(name, "dropvolume") == 0) {
+    hundredths = (hundredths + 25) / 50 * 50;  // kept in halves of ml
   }
   seconds = hundredths / 100.0f;
   return REMOTE_OK;
@@ -277,6 +285,10 @@ void printRemoteSettings(const Settings &settings, const LearnedDelay *delays, u
     }
     // The count from 1 bar is made for every profile but MANUAL
     if (strcmp(delays[i].name, "barloss") == 0 && profileStyle((uint8_t)settings.profile) != PROFILE_STYLE_MANUAL) {
+      printDelayLine(delays[i]);
+    }
+    // The first drop: given only for a profile that uses it (CoffeeMachine::handleSettingsLine)
+    if (strncmp(delays[i].name, "drop", 4) == 0) {
       printDelayLine(delays[i]);
     }
   }

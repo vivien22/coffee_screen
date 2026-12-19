@@ -131,6 +131,8 @@ class CoffeeMachine {
     void loadFirstDrop();
     void saveFirstDrop();
     void learnFirstDrop(bool weighed);
+    void firstDropValues(uint8_t profile, float &delaySeconds, float &typicalMl);   // for the list of the settings
+    bool usesFirstDrop(const Settings &view, uint8_t profile);
     bool arcOnDrops_ = false;   // the arc of a weighed extraction stays after its stop, while the drops are measured
     uint32_t slowPassUs_ = 0;         // the longest pass with the pump running in the extraction going on (for the journal, Journal.h)
     bool oddPass_ = false;            // the passes alternate while a journal is sent: the journal in the even ones, the screen in the odd ones

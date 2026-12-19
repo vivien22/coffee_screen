@@ -296,6 +296,7 @@
 #define FIRST_DROP_WEIGHT_G            0.3f      // the cup weight that says the first drop fell (the Dot jumps 0.3 to 0.6 g at once)...
 #define FIRST_DROP_WEIGHT_HOLD_MS      3000UL    // ...if it stays over it this long
 #define FIRST_DROP_DELAY_MAX_S         25.0f     // a drop later than this after 1 bar teaches nothing (and the byte holds 25.5 s)
+#define FIRST_DROP_VOLUME_MAX_ML       127.0f    // the most water of that interval that is kept (the byte holds halves of ml)
 #define FIRST_DROP_GAIN                0.3f      // the part of the difference learned after the first coffee (as the stop delay)
 #define FIRST_DROP_CORRECTION_MAX_ML   10.0f     // the most the cup is moved by it (the study saw -3 to +3 ml)
 

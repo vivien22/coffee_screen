@@ -14,7 +14,8 @@
   The two stop delays the machine learns by itself (coffee/StopDelay.h: "flowstop" for the flow meters, "scalestop" for the scale)
   and the loss counted from 1 bar of the puck pressure ("barloss", coffee/FlowVolume.h, in ml) are in the list too, with two decimals,
   and can be changed like the others: they are not in Settings (they have their own place in the EEPROM, the machine reads and writes
-  them), so they have their own functions below.
+  them), so they have their own functions below. So do "dropdelay" (s) and "dropvolume" (ml), the values learned for the first drop
+  (coffee/FirstDrop.h), listed only for a profile that uses it; 0 = not learned.
   "s <name> <value>" changes one and answers "OK <name> <value>" or "ERR <reason>" (the machine does it, CoffeeMachine).
   <lowest> is not 0 for a setting that is either 0 (off) or at least that value.
 
@@ -32,7 +33,7 @@ RemoteResult setRemoteSetting(Settings &settings, const char *name, const char *
 
 // A stop delay learned by the machine, as it is now
 struct LearnedDelay {
-  const char *name;   // "flowstop", "scalestop" or "barloss"
+  const char *name;   // "flowstop", "scalestop", "barloss", "dropdelay" or "dropvolume"
   float seconds;
 };
 

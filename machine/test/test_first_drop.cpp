@@ -187,9 +187,12 @@ int main() {
       CHECK(near(delay, 1.0f + p) && near(typical, 10.0f + p));
     }
     CHECK(near(store.loadBarLoss(0), DEFAULT_BAR_LOSS_ML) && EEPROM.read(8186) == 0xFF && EEPROM.read(8129) == 0xFF);
-    store.saveFirstDrop(1, -1.0f, -1.0f);             // nothing learned: nothing written
+    store.saveFirstDrop(1, -1.0f, 8.0f);              // one forgotten: blank again, the other kept
     store.loadFirstDrop(1, delay, typical);
-    CHECK(near(delay, 2.0f));
+    CHECK(delay < 0.0f && near(typical, 8.0f));
+    store.saveFirstDrop(1, -1.0f, -1.0f);
+    store.loadFirstDrop(1, delay, typical);
+    CHECK(delay < 0.0f && typical < 0.0f);
     // every pair is apart from the others and from the other values: [first, last] of what the EEPROM holds there
     const int used[][2] = {{PROFILE_VALUES_ADDRESS, PROFILE_VALUES_ADDRESS + PROFILE_SLOTS * PROFILE_RECORD_SIZE - 1},
                            {SETTINGS_REMOTE_ADDRESS, SETTINGS_REMOTE_ADDRESS + SETTINGS_REMOTE_SIZE - 1},
