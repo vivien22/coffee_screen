@@ -26,9 +26,9 @@ class Scale {
     float grams() const;
     uint32_t sampledAt() const;
 
-    // The flow into the cup (g/s): the slope of the weight over the last SCALE_RATE_WINDOW_MS, 0 with less than
-    // SCALE_RATE_MIN_SPAN_MS of samples
-    float rateGramsPerSec() const;
+    // The flow into the cup (g/s): the slope of the weight over the last windowMs, 0 with less than SCALE_RATE_MIN_SPAN_MS of samples
+    float rateGramsPerSec(uint32_t windowMs) const;
+    float rateGramsPerSec() const;   // over SCALE_RATE_WINDOW_MS
 
     // Forget everything (no scale)
     void clear() { count_ = 0; }

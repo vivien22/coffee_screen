@@ -27,6 +27,10 @@ uint32_t Scale::sampledAt() const {
 // From the last sample back to the oldest one still in the window: the slope between the two ends. Simple and steady enough: the
 // Dot gives tenths of a gram, so over 1 s the flow is good to about 0.1 g/s.
 float Scale::rateGramsPerSec() const {
+  return rateGramsPerSec(SCALE_RATE_WINDOW_MS);
+}
+
+float Scale::rateGramsPerSec(uint32_t windowMs) const {
   if (count_ < 2) {
     return 0.0f;
   }
@@ -34,7 +38,7 @@ float Scale::rateGramsPerSec() const {
   uint8_t oldest = newest_;
   for (uint8_t back = 1; back < count_; back++) {
     const uint8_t slot = (uint8_t)((newest_ + SAMPLES - back) % SAMPLES);
-    if ((uint32_t)(at_[newest_] - at_[slot]) > SCALE_RATE_WINDOW_MS) {
+    if ((uint32_t)(at_[newest_] - at_[slot]) > windowMs) {
       break;
     }
     oldest = slot;

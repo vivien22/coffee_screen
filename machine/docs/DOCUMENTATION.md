@@ -762,9 +762,16 @@ heater and the arc use In - Out as before.
   pump stops a little before it: the arc stays and the drops go on filling it, as long as they are measured (`SCALE_SETTLE_MS`).
 - **The learning speed** of the stop delays is a setting of the app: `scalegain` for the scale (0.5), `flowgain` for the flow meters (0.3); 0 = no more learning.
 - **The learned delays can be read and changed** in the Settings tab of the app: `flowstop` (flow meters, 0 to 1.5 s) and `scalestop` (scale, 0 to 4 s), in seconds with two decimals (console: `s flowstop 0.45`). The loss counted from 1 bar (`barloss`, 0 to 25 ml, per profile, the one of "Water from 1 bar") is in the same list; it is shown in the page of the journal as "Loss with puck pressure detection". A value typed there is applied and written at once, then learning goes on from it; refused while anything runs, like the other settings.
-- **The scale lost during the extraction** (no weight for `SCALE_TIMEOUT_MS`, or the weight falls `SCALE_DROP_G` below the start:
-  the cup taken, the scale tared): the extraction goes on at once with the flow sensors (In - Out - loss), never the other way.
-  A cup taken while the drops are measured ends that measure (nothing learned), the result stays the last good weight.
+- **The cup moved on the scale during the extraction** (asked by the user 2026-12-19): the weight is disturbed when no weight
+  comes for `SCALE_TIMEOUT_MS`, when it falls `SCALE_DROP_G` below the start or `SCALE_LIFT_G` below its recent highest, or when
+  it rises `SCALE_JUMP_G` (4 g) more than the water sent (a hand on the cup). While disturbed, the cup is the last good weight
+  plus what the flow meters counted since, and the stop is decided on that; the screen goes on showing the raw weight, and the
+  tare is never changed. The weight is followed again once steady (no step above `SCALE_STABLE_G` for `SCALE_STABLE_MS`) and
+  between the last good weight less 2 g and the estimate plus 4 g. A weight that stays wrong keeps the estimate to the end; that
+  result calibrates nothing (no CAL, no learned delay).
+- **The scale lost during the extraction** (the cup off it, or no weight, for `SCALE_DISTURB_MAX_MS` = 10 s): the extraction
+  goes on with the flow sensors (In - Out - loss), never the other way. A disturbance while the drops are measured ends that
+  measure (nothing learned), the result stays the last good weight.
 - **The battery of the scale first:** when the scale connects, the volume field shows its battery ("80 %") for
   `SCALE_BATTERY_SHOW_MS` = 1 s, then the weight (not over an extraction nor the settings). The bridge sends the console line
   `a <percent>` (0 to 100, never answered) before the first weight, which waits for it 1.5 s at most. Over the USB of a phone there is

@@ -291,7 +291,7 @@ class ExtractionController {
     // The current (or last) extraction is measured by the scale, to its end: its volumeMl() is the weight in the cup. False for an
     // extraction started without the scale, one where the scale was lost (it went on with the flow sensors), the warm up.
     bool weighed() const { return volume_ == &scaleVolume_; }
-    // The scale was lost during the current (or last) extraction (no weight any more, or the cup was taken): it went on with the flow
+    // The scale was lost during the current (or last) extraction (no weight any more, or the cup was taken, for long): it went on with the flow
     // sensors
     bool scaleLost() const { return scaleLost_; }
 
@@ -319,7 +319,9 @@ class ExtractionController {
     // that went on in a degraded way (asked by the user 2026-12-06): the "Auto" pre-infusion reached its timeout without resistance of
     // the puck, or a pause for lack of water. Its loss says nothing of a normal one: no CAL offered, no correction by the weight.
     float netVolumeMl() const { return netMl_; }
-    bool calibratable() const { return finishedNormally_ && !manual_ && !degraded_ && volumeMl_ >= CALIBRATION_MIN_ML; }
+    bool calibratable() const {
+      return finishedNormally_ && !manual_ && !degraded_ && !(weighed() && scaleVolume_.estimated()) && volumeMl_ >= CALIBRATION_MIN_ML;
+    }
     bool degraded() const { return degraded_; }
 
   private:

@@ -431,10 +431,10 @@ void ExtractionController::update(uint32_t now, uint16_t targetVolumeMl) {
   const bool fullPressure = (state_ == EXTRACTION_RUNNING && !pumpRegulated()) || state_ == EXTRACTION_MANUAL;
   volume_->update(now, fullPressure && (uint32_t)(now - phaseStartedAt_) >= OUT_ESTIMATE_SETTLE_MS);
 
-  // The scale is lost during the extraction (no weight any more, or the cup was taken): it goes on with the flow sensors, which have
+  // The scale is lost during the extraction (the cup off it or no weight for SCALE_DISTURB_MAX_MS): it goes on with the flow sensors, which have
   // counted since the start (no jump of the water; the cup becomes In - Out - loss). Never the other way: the target must stay compared
   // with the same measure.
-  if (volume_ == &scaleVolume_ && isActive() && !scaleVolume_.healthy(now)) {
+  if (volume_ == &scaleVolume_ && isActive() && !scaleVolume_.healthy()) {
     volume_ = &flowVolume_;
     scaleLost_ = true;
     DEBUG_PRINTLN(F("Scale lost: the flow sensors go on"));
@@ -445,7 +445,7 @@ void ExtractionController::update(uint32_t now, uint16_t targetVolumeMl) {
       (state_ == EXTRACTION_PREINFUSION || state_ == EXTRACTION_PREINFUSION_WAIT || state_ == EXTRACTION_RUNNING)) {
     flowVolume_.watchPressure(now - startedAt_, pressureBar_, pressureValid_);   // the time of the extraction, its pauses left out
     float grams;
-    if (startedWeighed_ && scaleCupGrams(now, grams)) {
+    if (startedWeighed_ && !scaleVolume_.disturbed() && scaleCupGrams(now, grams)) {
       flowVolume_.weighFirstDrop(now - startedAt_, grams);   // the scale shows the true first drop, to learn it (FirstDrop.h)
     }
   }

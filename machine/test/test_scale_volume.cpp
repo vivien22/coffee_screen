@@ -127,19 +127,21 @@ int main() {
     CHECK(std::fabs(last - 36.0f) < 0.5f);
   }
 
-  // ---- the app stops sending during the extraction: it goes on with the flow sensors at once, and ends on them
+  // ---- the app stops sending during the extraction for good: after SCALE_DISTURB_MAX_MS it goes on with the flow sensors
   {
     Shot s;
     s.settleScale();
     s.f.in = 0; s.cup = 0;
     s.e.start(t, 0, 0);
-    for (int i = 0; i < 500; i++) s.step(36);                 // 5 s: about 10 g in the cup, 25 ml of water
+    for (int i = 0; i < 500; i++) s.step(100);                 // 5 s: about 10 g in the cup, 25 ml of water
     CHECK(s.e.weighed());
     s.scaleOn = false;
-    for (int i = 0; i < (int)(SCALE_TIMEOUT_MS / 10) + 5; i++) s.step(36);
+    for (int i = 0; i < (int)(SCALE_TIMEOUT_MS / 10) + 5; i++) s.step(100);
+    CHECK(s.e.weighed() && !s.e.scaleLost() && s.e.isActive());   // the estimate meanwhile
+    for (int i = 0; i < (int)(SCALE_DISTURB_MAX_MS / 10) && s.e.isActive(); i++) s.step(100);
     CHECK(!s.e.weighed() && s.e.scaleLost() && s.e.isActive());
-    for (int i = 0; i < 6000 && (s.e.isActive() || s.e.settlePending()); i++) s.step(36);
-    CHECK(s.e.volumeMl() >= 33 && s.e.volumeMl() <= 37);       // the target reached on In - Out - loss (2 ml short, see above)
+    for (int i = 0; i < 6000 && (s.e.isActive() || s.e.settlePending()); i++) s.step(100);
+    CHECK(s.e.volumeMl() >= 96 && s.e.volumeMl() <= 101);      // the target reached on In - Out - loss (2 ml short, see above)
     CHECK(!s.e.scaleStopDelayLearned());
   }
 
@@ -230,16 +232,56 @@ int main() {
     CHECK(s.e.isWarming() && !s.e.weighed());
   }
 
-  // ---- a weight that drops during the extraction (the scale tared by hand): the flow sensors take over
+  // ---- a weight that drops for good during the extraction (the scale tared by hand): the flow sensors take over in the end
   {
     Shot s;
     s.settleScale();
     s.f.in = 0; s.cup = 0;
     s.e.start(t, 0, 0);
-    for (int i = 0; i < 300; i++) s.step(36);
+    for (int i = 0; i < 300; i++) s.step(100);
     s.offset -= 150.0f + 20.0f;                               // tared with the cup on it: back to about 0
-    for (int i = 0; i < 50; i++) s.step(36);
+    for (int i = 0; i < 50; i++) s.step(100);
+    CHECK(s.e.weighed() && !s.e.scaleLost());
+    for (int i = 0; i < (int)(SCALE_DISTURB_MAX_MS / 10); i++) s.step(100);
     CHECK(!s.e.weighed() && s.e.scaleLost() && s.e.isActive());
+  }
+
+  // ---- the cup moved during the extraction (lifted 2 s, a hand pressing 2 s, the app silent 1.5 s): the scale is kept, the stop on
+  //      the target as without it
+  for (int kind = 0; kind < 3; kind++) {
+    Shot s;
+    s.settleScale();
+    s.f.in = 0; s.cup = 0;
+    s.e.start(t, 0, 0);
+    for (int i = 0; i < 500; i++) s.step(36);
+    const float base = s.offset;
+    if (kind == 0) s.offset = -200.0f;                        // lifted
+    if (kind == 1) s.offset = base + 60.0f;                   // pressed
+    if (kind == 2) s.scaleOn = false;                         // silent
+    for (int i = 0; i < (kind == 2 ? 150 : 200); i++) s.step(36);
+    CHECK(s.e.isActive() && s.e.weighed() && !s.e.scaleLost());   // a press must not stop it early
+    s.offset = base;
+    s.scaleOn = true;
+    for (int i = 0; i < 6000 && (s.e.isActive() || s.e.settlePending()); i++) s.step(36);
+    printf("disturbed %d: cup %.2f g, result %u for 36\n", kind, s.cup, (unsigned)s.e.volumeMl());
+    CHECK(s.e.weighed() && std::fabs(s.e.volumeMl() - s.cup) <= 1.0f);
+    CHECK(std::fabs(s.cup - 36.0f) < 3.0f);
+    CHECK(s.e.calibratable());
+  }
+
+  // ---- the cup put back 20 g heavier (something else on the scale): never followed, the result is the estimate, no calibration
+  {
+    Shot s;
+    s.settleScale();
+    s.f.in = 0; s.cup = 0;
+    s.e.start(t, 0, 0);
+    for (int i = 0; i < 500; i++) s.step(36);
+    s.offset += 20.0f;
+    for (int i = 0; i < 6000 && (s.e.isActive() || s.e.settlePending()); i++) s.step(36);
+    CHECK(s.e.weighed() && !s.e.scaleLost() && !s.e.isActive());
+    CHECK(!s.e.calibratable() && !s.e.scaleStopDelayLearned());
+    // the estimate (the water): the simulated puck keeps 3 ml/s, far more than a full one, so it ends above the real cup
+    CHECK(s.e.volumeMl() >= 30 && s.e.volumeMl() <= 39 && s.e.volumeMl() > s.cup);
   }
 
   if (fails == 0) printf("test_scale_volume: ALL OK\n");

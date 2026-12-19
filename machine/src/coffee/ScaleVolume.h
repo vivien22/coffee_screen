@@ -4,14 +4,22 @@
   flow sensors: the pre-infusion, the "Auto" pre-infusion, the heater and the calibration of the loss keep reading them.
 
   Both run side by side: begin(), update() and end() also drive the FlowVolume, so that the controller can go on with it at once,
-  without a jump, when the scale is lost during an extraction (healthy() false: no weight for SCALE_TIMEOUT_MS, or the weight fell
-  SCALE_DROP_G under the start: the cup was taken).
+  without a jump, when the scale is lost during an extraction.
+
+  The cup may be moved on the scale, or the scale go quiet, for a moment (asked by the user 2026-12-19): the weight is DISTURBED when
+  no weight comes for SCALE_TIMEOUT_MS, when it falls SCALE_DROP_G under the start or SCALE_LIFT_G under the highest of the last
+  samples, or when it rises SCALE_JUMP_G more than the water that went in (a hand on the cup). While disturbed the cup is the last
+  good weight plus what the flow sensors counted since (the tare is never changed); the screen goes on showing the raw weight. The
+  weight is followed again once it has been steady for SCALE_STABLE_MS and fits that estimate (between the last good weight less
+  SCALE_RECOVER_UNDER_G and the estimate plus SCALE_RECOVER_TOL_G). The scale is LOST (healthy() false: the flow sensors take over,
+  to the end) only when the cup is off it, or no weight comes, for SCALE_DISTURB_MAX_MS. A weight that stays wrong keeps the
+  estimate. A result that is an estimate (estimated()) calibrates nothing.
 
   The stop before the target is learned on the weight, with its own delay (SCALE_STOP_* in Config.h): the weight comes late (filter of
   the scale, Bluetooth, the phone) and the drops of the puck go on after the stop, the delay takes both. Between two samples the cup
   goes on at the flow of the weight, for SCALE_EXTRAPOLATE_MAX_MS at most.
 
-  The last good weight is kept: a cup taken while the drops after the stop are measured ends that measure (nothing learned) and the
+  The last good weight is kept: a disturbance while the drops after the stop are measured ends that measure (nothing learned) and the
   result stays the weight it had. A cup being LIFTED passes through every weight on its way down: a weight more than SCALE_LIFT_G
   under the highest of the last SCALE_LIFT_SAMPLES is not followed, the result stays that peak (2026-12-11, journal #180 said 7 g
   for 60 g: the last sample before the drop of SCALE_DROP_G).
@@ -32,8 +40,12 @@ class ScaleVolume : public Volume {
     // The scale can be used for an extraction that starts now: a weight came a moment ago
     bool ready(uint32_t now) const { return scale_.fresh(now); }
 
-    // The scale can still be trusted for the extraction in progress (see the top of the file)
-    bool healthy(uint32_t now) const;
+    // The scale is not lost for the extraction in progress (see the top of the file)
+    bool healthy() const { return !lost_; }
+    // The weight is not followed at this moment: the cup is estimated
+    bool disturbed() const { return disturbed_; }
+    // The result of the extraction is an estimate (disturbed at the stop and not back since): it calibrates nothing
+    bool estimated() const { return estimated_; }
 
     void begin() override;
     void update(uint32_t now, bool pressurePhase) override;
@@ -72,6 +84,13 @@ class ScaleVolume : public Volume {
     bool stopDelayLearned() override { return stopDelay_.takeChanged(); }
 
   private:
+    // The weight is not followed any more for now: the cup goes on from anchorG (see the top of the file)
+    void disturb(uint32_t now, float anchorG);
+    // Follow the estimate, and go back to the weight when it is steady and fits
+    void updateDisturbed(uint32_t now);
+    // The cup of the flow sensors (In - Out - loss), never under 0
+    float flowCupMl();
+
     FlowVolume &flow_;
     Scale &scale_;
     StopDelay stopDelay_;
@@ -84,4 +103,19 @@ class ScaleVolume : public Volume {
     uint8_t recentCount_ = 0;
     uint8_t recentNewest_ = 0;
     uint32_t recentAt_ = 0;    // the time of the sample last added
+    float recentWater_[SCALE_LIFT_SAMPLES] = {};   // the water sent at each of those weights, for the jump
+    float goodCupMl_ = 0.0f;   // flowCupMl() at the last good weight
+    bool disturbed_ = false;
+    bool lost_ = false;
+    bool estimated_ = false;   // see estimated()
+    bool frozen_ = false;      // the measure after the stop was ended by a disturbance: the result does not move
+    float anchorG_ = 0.0f;     // the last good weight before the disturbance
+    float anchorCupMl_ = 0.0f; // flowCupMl() then
+    float seenG_ = 0.0f;       // the last weight seen while disturbed
+    uint32_t seenAt_ = 0;
+    uint32_t steadySince_ = 0; // the weight has not jumped since then
+    uint32_t cleanSince_ = 0;  // the samples older than this are not used for the flow (after a disturbance)
+    bool cleaned_ = false;     // cleanSince_ applies
+    bool gone_ = false;        // the cup is off the scale, or no weight
+    uint32_t goneSince_ = 0;
 };

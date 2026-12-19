@@ -419,6 +419,14 @@
 // result stays that peak (ScaleVolume::update(); the samples kept are SCALE_LIFT_SAMPLES, about 1.6 s at 10 a second).
 #define SCALE_LIFT_G                 3.0f
 #define SCALE_LIFT_SAMPLES           16
+// The cup moved on the scale during an extraction (ScaleVolume.h): the weight is left for the estimate of the flow sensors, then
+// followed again once steady
+#define SCALE_JUMP_G                 4.0f      // a rise of this much more than the water sent: a hand on the cup
+#define SCALE_STABLE_G               1.0f      // steady: no step above this between two weights...
+#define SCALE_STABLE_MS              1000UL    // ...for this long
+#define SCALE_RECOVER_UNDER_G        2.0f      // followed again from the last good weight less this...
+#define SCALE_RECOVER_TOL_G          4.0f      // ...to the estimate plus this
+#define SCALE_DISTURB_MAX_MS         10000UL   // the cup off the scale, or no weight, this long: the flow sensors take over
 #define SCALE_STOP_DELAY_DEFAULT_S   1.00f     // the first delay (the drops after the stop + the lag of the scale), then learned
 #define SCALE_STOP_DELAY_MAX_S       4.0f
 // How far each weighed extraction moves the delay toward the one that would have been right (STOP_DELAY_GAIN_TENTHS for the flow sensors),
