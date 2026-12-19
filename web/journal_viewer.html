@@ -75,11 +75,16 @@ nav button.on { color: var(--ink); font-weight: 600; border-bottom-color: var(--
 .setting { display: grid; grid-template-columns: 1fr auto auto; gap: 6px 8px; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--line); }
 .setting .what { grid-column: 1 / -1; }
 .setting .what b { display: block; font-weight: 600; }
-/* The boiler on the home page (app and bridge): green while it is on and red while it is off, with the temperature; a tap switches it */
-#heat { display: block; width: calc(100% - 24px); max-width: 420px; margin: 10px auto 0; padding: 14px; font-size: 20px; font-weight: 700; }
+/* The boiler on the home page (app and bridge): the temperature, large, and a switch, green while it is on and red while it is off; a tap
+   anywhere on the block switches it */
+#heat { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: calc(100% - 24px); max-width: 420px; margin: 10px auto 0; padding: 12px 16px; text-align: left; font-size: 18px; font-weight: 600; }
 #heat[hidden] { display: none; }
-#heat.on { background: #2e7d32; border-color: #2e7d32; color: #fff; }
-#heat:not(.on) { background: #c62828; border-color: #c62828; color: #fff; }
+#heat .label { display: block; margin-bottom: 4px; font-size: 15px; font-weight: 400; color: var(--muted); }
+#heat .temp { display: block; font-size: 44px; font-weight: 700; line-height: 1; }
+#heat .track { flex: none; position: relative; width: 68px; height: 38px; border-radius: 19px; background: #c62828; transition: background .2s; }
+#heat .track::after { content: ""; position: absolute; top: 3px; left: 3px; width: 32px; height: 32px; border-radius: 50%; background: #fff; box-shadow: 0 1px 4px rgba(0,0,0,.35); transition: transform .2s; }
+#heat.on .track { background: #2e7d32; }
+#heat.on .track::after { transform: translateX(30px); }
 body.settings #heat { display: none; }
 
 /* The weight of the Bluetooth scale (app only), large, at the top in the middle, while the scale is connected */
@@ -109,7 +114,7 @@ body.settings #heat { display: none; }
   <button id="choose" title="Choose the port of the machine (asked once, then remembered)">Choose the port</button>
 </header>
 <nav id="tabs" hidden><button data-tab="journal" class="on">Journal</button><button data-tab="settings">Settings</button></nav>
-<button id="heat" hidden></button>
+<button id="heat" role="switch" hidden></button>
 <main>
   <div class="card msg" id="nosupport" hidden>This browser cannot read a serial port. Open this page in <b>Chrome</b> or <b>Edge</b>.</div>
   <div class="card msg" id="error" hidden></div>
@@ -575,7 +580,7 @@ function settingsBusy(busy) {
   for (const b of $("settings-card").querySelectorAll("button")) b.disabled = !connected || busy || b.dataset.same === "1";
 }
 
-// The button of the home page: "HEAT <degrees C or -> <boiler 0/1>" (the command h); anything else hides it
+// The switch of the home page: "HEAT <degrees C or -> <boiler 0/1>" (the command h); anything else hides it
 function heatReceived(text) {
   const m = /^HEAT (-?\d+|-) ([01])\s*$/m.exec(text), button = $("heat");
   button.hidden = !m || !connected;
@@ -583,7 +588,8 @@ function heatReceived(text) {
   const on = m[2] === "1";
   button.dataset.value = m[2];
   button.classList.toggle("on", on);
-  button.textContent = `Boiler ${on ? "On" : "Off"}` + (m[1] === "-" ? "" : ` · ${m[1]} °C`);
+  button.setAttribute("aria-checked", on);
+  button.innerHTML = `<span><span class="label">Boiler</span><span class="temp">${m[1]} °C</span></span><span class="track"></span>`;
 }
 function askHeat() { if (connected && APP && APP.heat) APP.heat(); }
 
@@ -875,15 +881,15 @@ function selfTest() {
   if (!$("chart-water").hidden) fails.push("empty state");
   const settings = parseSettings("SETTINGS\nSET temp 93 0 150 93 0\nSET flowlimit 2.5 0.0 8.0 0.0 0.5\nnoise\nEND\n");
   if (settings.length !== 2 || settings[1].value !== "2.5" || settings[1].lowest !== "0.5") fails.push("settings " + JSON.stringify(settings));
-  // the boiler button of the home page: green and the temperature while on; hidden without an answer
+  // the boiler switch of the home page: on and the temperature while on; hidden without an answer
   connected = true;
   heatReceived("HEAT 92 1\r\n");
-  if ($("heat").hidden || !$("heat").classList.contains("on") || $("heat").textContent !== "Boiler On · 92 °C") fails.push("heat on");
+  if ($("heat").hidden || !$("heat").classList.contains("on") || $("heat").textContent !== "Boiler92 °C") fails.push("heat on");
   heatReceived("HEAT - 0\n");
-  if ($("heat").classList.contains("on") || $("heat").textContent !== "Boiler Off") fails.push("heat off");
+  if ($("heat").classList.contains("on") || $("heat").textContent !== "Boiler- °C") fails.push("heat off");
   heatReceived("");
   if (!$("heat").hidden) fails.push("heat without an answer");
-  // the boiler is not a row of the settings: the button of the home page switches it
+  // the boiler is not a row of the settings: the switch of the home page does
   settingsReceived("SETTINGS\nSET temp 93 0 150 93 0\nMACHINE\nSET boiler 0 0 1 1 0\nEND\n");
   if ($("settings-list").querySelector('[data-name="boiler"]') || !$("settings-list").querySelector('[data-name="temp"]')) fails.push("boiler row");
   settingsBusy(true); journalFailed("x");   // the journal that was going on ends: the settings come back (the tab is not open: no read)
