@@ -618,6 +618,11 @@ static void remoteSettings(){
   // the standby follows the setting: 1 minute
   Serial.out.clear(); Serial.in="s standby 1\n"; step(m,20);
   t+=61000; m.update(); CHECK(isStandby(m));
+  // the boiler switched off leaves the standby as it is, switched on again it wakes the machine (and it stays awake)
+  Serial.out.clear(); Serial.in="s boiler 0\n"; step(m,20); CHECK(Serial.out=="OK boiler 0\n" && isStandby(m));
+  Serial.out.clear(); Serial.in="s boiler 1\n"; step(m,20); CHECK(Serial.out=="OK boiler 1\n" && !isStandby(m));
+  step(m,100); CHECK(!isStandby(m));
+  t+=61000; m.update(); CHECK(isStandby(m));
   // while an extraction runs: refused, the list is still given
   Serial.out.clear(); Serial.in="s standby 0\n"; step(m,20); CHECK(Serial.out=="OK standby 0\n");
   m.wakeUp(); m.startExtraction(t); step(m,100); CHECK(m.extraction_.isActive());

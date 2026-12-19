@@ -1446,6 +1446,10 @@ void CoffeeMachine::handleSettingsLine(const char *line) {
   extraction_.setScaleLearningGain(settings.scaleStopGain / 10.0f);
   saveSettingsNow();           // applies the setpoint (and its offset) too
   store_.saveRemote(screen_.settings());
+  if (strcmp(name, "boiler") == 0 && screen_.settings().boiler) {
+    lastActivityAt_ = millis();   // the boiler switched on again is an action: it wakes the machine, else nothing would heat
+    wakeUp();
+  }
   printRemoteSetting(edited, name);
 }
 

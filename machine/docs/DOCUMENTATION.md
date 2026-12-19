@@ -621,8 +621,8 @@ probe reads the same as the water at the grouphead.
 
 After `STANDBY_MINUTES` (30) without activity the heater is switched off and the **welcome picture** (see
 [The screens](#-the-screens)) replaces the screen (with `WELCOME_MS` 0 there is no picture, and the screen does not change). Any
-action on the encoder wakes the machine up, the real screen comes back, and that first action is ignored. Nothing is saved: after a
-reboot the machine is awake.
+action on the encoder wakes the machine up, the real screen comes back, and that first action is ignored. Switching the boiler on from
+the phone or the page (setting `boiler`) wakes it up too, so that it heats. Nothing is saved: after a reboot the machine is awake.
 
 `STANDBY_SCREEN_OFF_MINUTES` (10) after the standby began, the **screen is switched off** (backlight off), for a machine left powered.
 It comes back with the same actions. 0 = the picture stays lit. Changed from the app or the web page: setting `screenoff`.
