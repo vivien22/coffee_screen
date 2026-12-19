@@ -3,6 +3,7 @@
 #include "CoffeeMachine.h"
 #include "../Config.h"
 #include "../Debug.h"
+#include "LossCalibration.h"
 #include "../settings/RemoteSettings.h"
 #include "../settings/BootLog.h"
 #include "../platform/ConsoleOut.h"
@@ -451,27 +452,37 @@ void CoffeeMachine::writeFlash(uint32_t now) {
 }
 
 // The weight entered in CAL is validated: written in the journal (last entry = the extraction CAL was offered for) only if it was
-// changed, then the loss is corrected. In the settings mode: push of the select button, start button, leaving the mode. Set directly
-// over a result: the select button ONLY.
+// changed, then the loss is corrected (coffee/LossCalibration). In the settings mode: push of the select button, start button,
+// leaving the mode. A weight left as the estimate corrects nothing.
 void CoffeeMachine::validateCalibration() {
   if (journal_.writePending()) {
     journal_.write();   // the entry has to be in the journal to receive the weight (no extraction is going on here)
   }
-  if (screen_.calibrationChanged()) {
+  const bool weightEntered = screen_.calibrationChanged();
+  const float cupG = screen_.calibrationWeight();
+  if (weightEntered) {
     journal_.setLastCal(screen_.calibrationWeight());
   }
+
   // Counted from 1 bar: the weight corrects the loss of that count, and the loss since the start stays as it is
   if (extraction_.countedFromPressure()) {
-    const bool weightEntered = screen_.calibrationChanged();
     const float before = barLoss_;
-    screen_.applyCalibration(extraction_.netVolumeMl() - extraction_.pressureOffsetMl(), &barLoss_);
+    if (weightEntered) {
+      barLoss_ = LossCalibration::byCup(barLoss_, extraction_.netVolumeMl() - extraction_.pressureOffsetMl(), cupG);
+    }
+    screen_.closeCalibration(weightEntered);
     keepBarLoss(before);
     if (weightEntered) {
       learnFirstDrop(false);
     }
     return;
   }
-  extraction_.setLossMl(screen_.applyCalibration(extraction_.netVolumeMl()));
+
+  if (weightEntered) {
+    screen_.setLoss(LossCalibration::byCup(screen_.settings().loss, extraction_.netVolumeMl(), cupG));
+  }
+  screen_.closeCalibration(weightEntered);
+  extraction_.setLossMl(screen_.settings().loss);
 }
 
 void CoffeeMachine::keepBarLoss(float before) {
@@ -490,11 +501,16 @@ void CoffeeMachine::calibrateByWeight() {
   journal_.setPendingCal((uint8_t)min(weight, (uint16_t)255));
   if (extraction_.countedFromPressure()) {
     const float before = barLoss_;
-    screen_.calibrateByWeight(extraction_.netVolumeMl() - extraction_.pressureOffsetMl(), (float)weight, &barLoss_);
+    LossCalibration::byWeight(barLoss_, extraction_.netVolumeMl() - extraction_.pressureOffsetMl(), (float)weight);
     keepBarLoss(before);
     learnFirstDrop(true);
-  } else if (screen_.calibrateByWeight(extraction_.netVolumeMl(), (float)weight)) {
-    extraction_.setLossMl(screen_.settings().loss);
+    return;
+  }
+
+  float loss = screen_.settings().loss;
+  if (LossCalibration::byWeight(loss, extraction_.netVolumeMl(), (float)weight)) {
+    screen_.setLoss(loss);
+    extraction_.setLossMl(loss);
     saveSettings();   // the loss (written by writeFlash() a moment later)
   }
 }

@@ -87,14 +87,13 @@ class ScreenController {
     bool coolingDown() const { return cooldown_; }
 
 
-    // Calibration of the loss (see ParameterEditor.h). applyCalibration(netMl): the validation of CAL; netMl is
-    // In - Out of the extraction; corrects settings().loss and selects the volume again; if the value was not changed, nothing is
-    // corrected and CAL stays selected (the caller goes on to the next parameter). Returns the loss. CAL leaves the cycle.
+    // Calibration of the loss (see ParameterEditor.h). The machine computes the loss (coffee/LossCalibration) and gives it with
+    // setLoss(). closeCalibration(): CAL was validated, it leaves the cycle; weightEntered (a weight was entered and the loss
+    // corrected): the volume is selected again, else CAL stays selected (the caller goes on to the next parameter).
     void offerCalibration(uint16_t estimateMl) { editor_.offerCalibration(estimateMl); }
     void withdrawCalibration() { editor_.withdrawCalibration(); }
-    float applyCalibration(float netMl, float *loss = nullptr);
-    // The cup weighed by the scale corrects the loss (ParameterEditor::calibrateByWeight()); true when it changed (the caller saves it)
-    bool calibrateByWeight(float netMl, float weightG, float *loss = nullptr) { return editor_.calibrateByWeight(netMl, weightG, loss); }
+    void setLoss(float loss) { editor_.setLoss(loss); }
+    void closeCalibration(bool weightEntered);
     bool calibrationAvailable() const { return editor_.calibrationAvailable(); }
     bool calibrationChanged() const { return editor_.calibrationChanged(); }   // a weight was entered in CAL
     uint8_t calibrationWeight() const { return (uint8_t)editor_.calibrationValue(); }

@@ -14,6 +14,7 @@
 #include "src/platform/ConsoleOut.h"
 #include <SPI.h>
 #include "src/settings/ShotProfile.h"
+#include "src/coffee/LossCalibration.h"
 #include "src/settings/JournalFormat.h"
 #include "src/platform/Platform.h"   // PressureWindow (the stub queue of the pressure transducer)
 #include "TestSupport.h"
@@ -290,7 +291,9 @@ static void calibration(){
   { ScreenController sc; Settings in={93,40,10,5,5,50.0f}; in.profile=profileIndexOfSlot(0); sc.begin(in); sc.offerCalibration(40); sc.selectNextParameter();
     for(int i=0;i<8 && sc.activeParameter()!=PARAMETER_CALIBRATION;i++) sc.selectNextParameter();
     sc.adjustActiveParameter(-40);   // 0 g in the cup: measured loss = net, 100 -> clamp
-    CHECK(sc.applyCalibration(300.0f)==LOSS_MAX_ML); }
+    CHECK(sc.calibrationChanged());
+    sc.setLoss(LossCalibration::byCup(sc.settings().loss,300.0f,sc.calibrationWeight())); sc.closeCalibration(true);   // as validateCalibration()
+    CHECK(sc.settings().loss==LOSS_MAX_ML && sc.activeParameter()==PARAMETER_VOLUME && !sc.calibrationAvailable()); }
   memset(EEPROM.mem,0xFF,64); { SettingsStore s2; s2.load(); }
   float bad=1000.0f; memset(EEPROM.mem+PROFILE_VALUES_ADDRESS,0xFF,PROFILE_RECORD_SIZE); memcpy(EEPROM.mem+10,&bad,4); { SettingsStore s2; CHECK(s2.load().loss==DEFAULT_LOSS_ML); }
   bad=-3.0f; memset(EEPROM.mem+PROFILE_VALUES_ADDRESS,0xFF,PROFILE_RECORD_SIZE); memcpy(EEPROM.mem+10,&bad,4); { SettingsStore s2; CHECK(s2.load().loss==DEFAULT_LOSS_ML); }

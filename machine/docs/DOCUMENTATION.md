@@ -1370,6 +1370,7 @@ src/
     CoffeeMachine          the application: owns every module, handles the encoder and button actions
     ExtractionController   extraction state machine: phases, setpoints of the pump, safeties, cup volume
     StopDelay              the stop before the target and the delay it learns (pure logic)
+    LossCalibration        the loss corrected by a weighing of the cup, CAL or the scale (pure logic)
     WaterEnd               the water is about to stop: predicted from what is left (pure logic)
     OutEstimate            the water of the OPV estimated from the flow In, without the Out sensor (pure logic)
     ExtractionJournal      the line and the flow curve of the AUTO extraction, for the journal
@@ -1391,7 +1392,7 @@ src/
     Journal                the last extractions and their flow curves (EEPROM ring)
   display/
     ScreenController       what is shown and when it is redrawn (dirty flags, fades of the rows)
-    ParameterEditor        the settings being edited, the parameter selected, the cycle and the limits (pure logic)
+    ParameterEditor        the settings being edited, the parameter selected, the cycle, the limits, the entry of CAL (pure logic)
     Blinker, DigitRoll,    the timing of the animations: blinking (FLUSH tag, drop), rolling digits,
     BacklightFade            fade of the backlight at a big change of the screen
     Display                drawing of the fields of the screen

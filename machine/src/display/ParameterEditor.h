@@ -2,8 +2,8 @@
   ParameterEditor: the settings being edited by the user and the parameter selected, without any drawing.
 
   It holds the working values (not saved yet: the machine saves them), which parameter the encoder sets, the cycle of the double
-  push, the limits of each value, and the cup weight entered in CAL with the correction of the loss it gives. ScreenController shows
-  what it holds.
+  push, the limits of each value, and the cup weight entered in CAL (the correction of the loss it gives is computed by the machine,
+  coffee/LossCalibration, and comes back through setLoss()). ScreenController shows what it holds.
 
   Pure logic (no Arduino): tested through ScreenController and the machine (test/test_machine.cpp...).
 */
@@ -73,17 +73,13 @@ class ParameterEditor {
     uint16_t readyDuration() const { return timed() ? settings_.timeSeconds : 0; }
     void setProfile(int16_t profile) { settings_.switchProfile(profile); }   // the profile chosen at rest (ScreenController::selectProfile)
 
-    // Calibration of the loss (see Config.h). offerCalibration(): an AUTO extraction that gave estimateMl is over, the CAL
-    // parameter joins the cycle, starting at estimateMl (the cup weight is entered there). withdrawCalibration(): it leaves the cycle
-    // (new extraction). applyCalibration(netMl): CAL is validated; netMl is In - Out of the extraction. If a weight was entered the
-    // loss moves toward the measured one by CALIBRATION_GAIN (kept between 0 and LOSS_MAX_ML) and true is returned (the caller
-    // selects the volume again); otherwise nothing is corrected. CAL leaves the cycle either way.
+    // The entry of CAL, the cup weight that calibrates the loss (see Config.h). offerCalibration(): an AUTO extraction that gave
+    // estimateMl is over, the CAL parameter joins the cycle, starting at estimateMl (the cup weight is entered there).
+    // withdrawCalibration(): it leaves the cycle (new extraction, CAL validated). The correction itself is the machine's
+    // (CoffeeMachine::validateCalibration(), coffee/LossCalibration), which gives the new loss to setLoss().
     void offerCalibration(uint16_t estimateMl);
     void withdrawCalibration() { calibrationAvailable_ = false; }
-    bool applyCalibration(float netMl, float *loss = nullptr);   // loss: the one corrected, the setting if nullptr
-    // The cup was weighed by the scale (weightG): the loss moves toward the measured one (netMl - weightG) by SCALE_CALIBRATION_GAIN,
-    // only if they differ by SCALE_CALIBRATION_MIN_ML at least. True when the loss changed. CAL is not offered for this extraction.
-    bool calibrateByWeight(float netMl, float weightG, float *loss = nullptr);
+    void setLoss(float loss) { settings_.loss = loss; }   // the loss corrected by a weighing (CAL or the scale)
     bool calibrationAvailable() const { return calibrationAvailable_; }
     bool calibrationChanged() const { return calibrationValue_ != calibrationStart_; }   // a weight was entered in CAL
     int16_t calibrationValue() const { return calibrationValue_; }

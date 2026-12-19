@@ -431,12 +431,12 @@ void ScreenController::applySettings(const Settings &settings) {
   showReady();
 }
 
-// The cup weight entered in CAL is validated (see ParameterEditor::applyCalibration()). Returns the loss.
-float ScreenController::applyCalibration(float netMl, float *loss) {
-  if (editor_.applyCalibration(netMl, loss)) {
+// The cup weight entered in CAL was validated (the loss is already corrected, CoffeeMachine::validateCalibration())
+void ScreenController::closeCalibration(bool weightEntered) {
+  editor_.withdrawCalibration();
+  if (weightEntered) {
     activate(PARAMETER_VOLUME);   // the calibration is done: back to the volume, not on to the next parameter
   }
-  return settings().loss;
 }
 
 // The next parameter of the cycle (see ParameterEditor::next())
