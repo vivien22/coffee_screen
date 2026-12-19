@@ -75,10 +75,11 @@ nav button.on { color: var(--ink); font-weight: 600; border-bottom-color: var(--
 .setting { display: grid; grid-template-columns: 1fr auto auto; gap: 6px 8px; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--line); }
 .setting .what { grid-column: 1 / -1; }
 .setting .what b { display: block; font-weight: 600; }
-/* The boiler on the home page (app and bridge): green while it is on, with the temperature; a tap switches it */
+/* The boiler on the home page (app and bridge): green while it is on and red while it is off, with the temperature; a tap switches it */
 #heat { display: block; width: calc(100% - 24px); max-width: 420px; margin: 10px auto 0; padding: 14px; font-size: 20px; font-weight: 700; }
 #heat[hidden] { display: none; }
 #heat.on { background: #2e7d32; border-color: #2e7d32; color: #fff; }
+#heat:not(.on) { background: #c62828; border-color: #c62828; color: #fff; }
 body.settings #heat { display: none; }
 
 /* The boiler on / off (the firmware setting "boiler"), at the top of the settings */

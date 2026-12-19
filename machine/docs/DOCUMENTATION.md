@@ -1203,7 +1203,7 @@ the vibration pump (Olab Silent Green K09541, 38 W) by phase angle, 0 to 100 %. 
 - **A dimmer that does not answer any more:** after 3 s without a good operation and 3 failed in a row the driver is SILENT. The pump
   stops, the extraction ends in error (reason `DIMMER` in the journal); the module is still asked every second and a good answer ends
   the silence.
-- **Boiler button of the app and of the bridge page:** the letter `h` answers `HEAT <°C at the grouphead> <boiler 0/1>` (`-` without a valid temperature); the page asks it every 2 s and shows "Boiler On/Off" with the temperature on its home page, green while on; a tap switches the boiler.
+- **Boiler button of the app and of the bridge page:** the letter `h` answers `HEAT <°C at the grouphead> <boiler 0/1>` (`-` without a valid temperature); the page asks it every 2 s and shows "Boiler On/Off" with the temperature on its home page, green while on, red while off; a tap switches the boiler.
 - **State while the machine runs:** the letter `d` on the USB serial line (115200) answers one line, e.g.
   `DIMMER I2C ready 1 | 50 Hz 420 ms ago | level 100 % asked 100 % | last answer 120 ms ago | operations 5310 lost 0 | bus recoveries
   0 | resets 0 | silences 0` (level -1: not confirmed yet; `SILENT` after ready while it is silent).
