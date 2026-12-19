@@ -9,7 +9,13 @@ Rédigé en français à la demande de l'utilisateur.
 **Sur les 11 cafés disponibles, l'hypothèse n'est pas confirmée : le passage de la pression à 1 bar suivi d'un délai appris
 (écart-type 1,7 s, 1,5 ml) et même un délai fixe depuis le départ (1,9 s) prédisent la première goutte bien mieux que la
 stabilisation de g (5,8 s), que le volume net (6,2 s) et que leur combinaison.** Les 11 cafés ont tous le même profil (Gagne 1/3) ;
-dose et mouture ne sont pas notées. Le volume net est en plus faussé sur #224-226 par un comportement nouveau du capteur Out (§4).
+dose et mouture ne sont pas notées. Le volume net est en plus faussé sur #223-226 par un comportement nouveau du capteur Out (§7).
+
+**Mise à jour du 2026-12-19 (demandée par l'utilisateur) :** `FirstDrop.h` est codé (§8). Il ne remplace pas le comptage depuis 1 bar,
+il le corrige : la goutte = 1 bar + délai appris, et l'eau pompée entre 1 bar et la goutte, comparée à sa valeur habituelle, corrige la
+tasse. Sur les 7 cafés où Out est sain, l'erreur sur le poids final passe de 2,4 à 1,8 g d'écart-type (pire 4,1 → 2,6 g), autant que
+si la vraie goutte était connue. Compter un **volume** depuis 1 bar (ce que fait `barloss`) place la goutte à ±6-7 ml ; le **délai**
+la place à ±1,5 ml.
 
 ## 1. Inventaire
 
@@ -65,6 +71,7 @@ voit la balance. Erreur = détecté − vrai ; en ml = In − Out entre les deux
 |---|---|---|---|---|---|
 | Délai fixe depuis le départ | −0,3 | 1,9 | +3,5 | 1,7 | 1,8 |
 | **P ≥ 1 bar + délai** | −0,3 | **1,7** | −2,8 | **1,5** | **1,6** |
+| P ≥ 1 bar + volume depuis (comme `barloss`) | 0,0 | 5,8 | +15,5 | 6,7 | – |
 | P ≥ 8 bar + délai | −0,5 | 2,0 | −5,0 | 1,6 | – |
 | (a) g stable + délai appris | −1,5 | 5,8 | +12,3 | 7,6 | 4,8 |
 | (a) g stable + 2 s (comme GaggiMate) | −2,5 | 4,9 | +9,5 | 6,1 | 4,6 |
@@ -82,7 +89,7 @@ voit la balance. Erreur = détecté − vrai ; en ml = In − Out entre les deux
 - **(b) volume** : In − Out à la goutte vaut 52 à 61 ml sur #189-209, mais 46-53 ml sur #223-226. Près de la goutte le débit net
   n'est que de ~1 ml/s : 3 ml d'écart = 3 s. **L'hypothèse « le volume est plus constant qu'un délai » ne tient pas ici.** #190
   (mouture plus fine) : goutte tardive (20 s) avec un petit volume (52 ml) ; #223 : goutte précoce (15 s), volume moyen (53 ml).
-- **Capteur Out sur #224-226 (nouveau)** : Out compte 0,1-0,3 ml par 0,5 s dès 1,5 s, à 0,1 bar, alors que l'OPV ne s'ouvre qu'à
+- **Capteur Out sur #224-226 (nouveau ; #223 aussi, cause probable au §7)** : Out compte 0,1-0,3 ml par 0,5 s dès 1,5 s, à 0,1 bar, alors que l'OPV ne s'ouvre qu'à
   10,6 bar ; puis il débite 0,5-1,3 ml par 0,5 s dès 2-4 bar (0,2-0,4 avant), et sur #225 il dépasse In à 9 bar pendant que le
   café coule, ce qui est impossible. Out total : 42-58 ml contre 22-43 avant. Cause à chercher (OPV qui fuit à basse pression,
   vapeur ou bulles dans le retour, parasite sur A2 ?) : tant qu'elle n'est pas comprise, **tout volume net est suspect**. Les
@@ -107,6 +114,58 @@ voit la balance. Erreur = détecté − vrai ; en ml = In − Out entre les deux
 - Pour la fin de la pré-infusion, la pression est le meilleur signal, au moins en principe. **Je n'ai aucun tir avec à la fois
   pré-infusion Auto, pression et balance** pour le chiffrer.
 
+## 7. Le capteur Out depuis #223 : cause probable
+
+Ce que montrent les courbes (`machine/tools/mpc/records/`) :
+
+- **Pompe arrêtée, Out ne compte rien** (après l'arrêt de #223-226 : 0,4 à 3 ml en 40 s, comme avant). Ce n'est donc pas un parasite
+  électrique permanent sur A2.
+- **Pompe en marche, Out compte dès 0,1 bar** (#224 : 0,25 ml/s, #225 : 0,36 ml/s ; 0,00 sur les 26 tirs d'avant, panier aveugle
+  compris). Entre 2 et 8 bar il compte 0,9 à 1,3 ml/s, contre 0,5 à 0,8 ml/s avant, et à 9 bar il **dépasse In** sur #225 et #226,
+  ce qui est impossible pour de l'eau, puisque Out est une branche de In. Le défaut touche les 4 tirs #223-226, pas seulement
+  #224-226 : #223 a 57 ml d'Out.
+- Entre #214 (14-12) et #223, le journal montre **#215-218 : des surpressions à froid (17-18 °C) en MANUAL et même au repos, avec
+  In = 0,0 ml** sur 12 s, puis #219-222 : des arrêts courts à 18 °C. La pompe a donc tourné sans que l'eau passe : réservoir vide,
+  désamorçage ou circuit ouvert. Quelque chose a changé dans l'hydraulique ce jour-là.
+- Aucune modification du firmware entre le 14 et le 19-12 ne touche les impulsions des débitmètres. Il y a eu la restructuration de
+  la pompe (`PumpController`) et la chauffe MPC, mais rien sur A2 ni sur les interruptions.
+
+**Hypothèse la plus probable : de l'air dans la branche de l'OPV, depuis le passage à sec du 15-18.** Le Digmesa est dans un cul-de-sac
+fermé par l'OPV. À chaque coup de la pompe vibrante (50 Hz), l'eau y va et vient. Avec de l'air dans la branche, ce va-et-vient
+grandit. Une turbine à un seul capteur ne sait pas dans quel sens elle tourne, donc elle peut compter les deux sens. Cela explique tout :
+des impulsions pompe en marche seulement, dès 0,1 bar, plus nombreuses quand la pompe pousse fort, et un Out plus grand que In.
+**Autre possibilité : l'OPV fuit** (une saleté sur le siège après les surpressions). Elle explique les débits entre 2 et 8 bar, mais
+pas Out > In.
+
+**Comment trancher (avec toi, sans chauffe) :**
+1. Regarder la sortie de l'OPV vers le réservoir pendant un tir ou un `c opv` arrêté vers 5 bar. Si de l'eau coule sous 10 bar, l'OPV
+   fuit. Si rien ne coule alors que Out compte, c'est l'air ou le va-et-vient.
+2. Purger la branche : `c opv`, qui ouvre l'OPV en grand quelques secondes, 2 ou 3 fois, puis un café pesé. Si Out redevient comme
+   avant (0 sous 1 bar, < 0,8 ml/s entre 2 et 8 bar), c'était de l'air.
+3. Si ça revient, un clapet anti-retour juste avant le Digmesa supprime le va-et-vient.
+
+Tant que ce n'est pas réglé, **tout volume net est faux de 20 à 40 ml** sur ces tirs, `barloss` comme `FirstDrop`. Sur les 11 tirs, le
+poids final est prédit à ±16 g. Les détecteurs à pression ne sont pas touchés.
+
+## 8. FirstDrop.h, codé (2026-12-19)
+
+- `machine/src/coffee/FirstDrop.h`, en logique pure, testé par `test/test_first_drop.cpp` : la classe seule, la règle sur les vrais
+  profils, des extractions simulées et la place dans l'EEPROM. `tools/check.sh` passe en entier (RAM 21,1 Ko). **Rien n'est flashé.**
+- **Quels profils** : c'est déduit des phases, sans liste de profils ni champ JSON (`ShotProfile::countsFirstDrop()`). Il faut une cible
+  de volume dans la tasse (Manual et Time n'en ont pas) et la pompe en marche dans **toutes** les phases. Un trempage pompe arrêtée
+  (l'attente du menu, Bloom) fait tomber la goutte quand la galette s'égoutte, et un délai après 1 bar n'en dit rien. Résultat : Gagne
+  oui, Bloom non, Ascaso et Const Flow seulement **sans attente** (`wait 0`), avec ou sans pré-infusion, Auto compris. Le capteur de
+  pression est aussi nécessaire.
+- **Effet** : le comptage depuis 1 bar (`barloss`) reste. À la goutte trouvée (1 bar + délai), la tasse gagne le volume habituel moins
+  le volume de ce café entre 1 bar et la goutte, borné à ±10 ml. Le chiffre de la tasse peut donc bouger de quelques ml à ce moment-là.
+- **Apprentissage** par profil. La balance donne la vraie goutte : poids > 0,3 g pendant 3 s. La première fois, son délai après 1 bar
+  et le volume de l'intervalle sont pris tels quels ; ensuite 30 % de l'écart. Un poids saisi dans CAL corrige seulement le volume
+  habituel. **Tant qu'aucun café pesé n'a été fait avec ce profil, rien ne change.** Deux octets par profil, dans les places libres de
+  l'EEPROM.
+- Pas encore visible sur le téléphone ni dans le journal. Je l'ajoute si tu veux le suivre (`s` : délai et volume appris).
+- À essayer sur la machine **après avoir réglé le capteur Out (§7)** : avec Out faux, le volume de l'intervalle l'est aussi et la
+  correction serait au mieux du bruit (bornée à ±10 ml).
+
 ## Ce qu'il faut pour conclure
 
 Lecture du journal (par le bridge, comme d'habitude) : `curl http://coffee-screen.local/journal -o journal.txt` (ou l'IP du bridge si le nom ne répond pas), à faire **tous les
@@ -120,20 +179,7 @@ Lecture du journal (par le bridge, comme d'habitude) : `curl http://coffee-scree
 3. **Pré-infusion Auto avec pression et balance** : **5 tirs** (Ascaso ou Const_Flow en Auto) pour comparer PuckResistance et la
    pression à la goutte.
 4. **Compliance** : les 3 + 3 tirs au panier aveugle décrits au §3.
-5. **Le capteur Out de #224-226** : comprendre pourquoi il compte à 0,1 bar et dépasse In (§4), avant tout tir où le volume compte.
+5. **Le capteur Out de #223-226** (à faire EN PREMIER) : les essais du §7, avant tout tir où le volume compte.
 6. **Capteurs à faible débit** : l'étalonnage pesé des deux capteurs à ~1-2 ml/s, déjà en attente : sans lui tout volume net
    dérive de ~20 %.
 
-## Proposition pour FirstDrop.h (non écrite, à valider)
-
-Logique pure comme `PuckResistance.h` (`begin(now)`, `tick(now, pressureBar, inMl, outMl)`, pas de capteur ni d'horloge à elle),
-test `test/test_first_drop.cpp` sur des séquences synthétiques et sur quelques courbes réelles rejouées.
-
-- Armée quand la pression passe `FIRST_DROP_ARM_BAR` (1 bar, comme `barloss`), puis « goutte » après `FIRST_DROP_DELAY_S`
-  (délai **appris** par profil avec la balance, comme les délais d'arrêt). Sur ces données, c'est ce qui marche le mieux tout en
-  restant lié à la galette (pas à l'horloge seule, qui casse si un profil change).
-- Elle calcule et expose aussi, sans s'en servir pour décider, le volume net depuis l'armement et g (sur 1 s d'impulsions), pour
-  les écrire dans le journal et rejouer l'analyse sur les tirs du point 1. Si ces tirs montrent que le volume suit, le critère passe
-  au volume sans changer l'interface.
-- À trancher avant de l'écrire : est-elle utile tout de suite, alors que le firmware compte déjà depuis 1 bar (`barloss`) ? Ou
-  attend-elle les tirs ci-dessus ?
