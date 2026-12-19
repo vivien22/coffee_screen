@@ -391,11 +391,11 @@ answer to `p`, a TARE) first ends the journal line being written, then the journ
 rest of the journal.
 
 **The simplest way: double-click `web/read_journal.bat`** (at the root of the repository, or open `web/journal_viewer.html` in Chrome or Edge). The page reads the USB serial
-port itself (Web Serial API), sends `j`, and draws the journal: a summary, the water of each extraction,
+port itself (Web Serial API), sends `j`, and draws the journal: the water of each extraction,
 the **flow curves** (below), a table, and the text the machine sent. The first time it asks which port is the machine (then it remembers: the next time the journal is read
 as soon as the page opens). It closes the port after the answer, so nothing stays blocked; close the serial monitors before. The button
 Opened with `#demo` at the end of its address, the page shows made up extractions without a machine. The box **only target reached** hides, in the charts, the curves and the table, the
-extractions that ended otherwise (button, no water, maximum time); the cards of the summary still count them all, and the browser
+extractions that ended otherwise (button, no water, maximum time); and the browser
 remembers the choice. It is checked until unchecked, and the chart of the water shows the
 most recent extraction on the left (2026-12-08).
 
@@ -472,7 +472,7 @@ rest.
 | `loss` | water that does not end in the cup, ml | 0 to 200 | 50 |
 | `standby`, `steamtimeout` | standby, and end of the steaming mode, after this many minutes without action (0 = never) | 0 to 240, 0 to 60 | 30, 5 |
 | `screenoff` | the screen goes off this many minutes after the standby began (0 = never) | 0 to 240 | 10 |
-| `boiler` | 1 = the boiler heats, 0 = it never heats, even after a restart (to leave the machine on during the development); a switch at the top of the Settings tab of the page and of the app | 0 or 1 | 1 |
+| `boiler` | 1 = the boiler heats, 0 = it never heats, even after a restart (to leave the machine on during the development); the button "Boiler On/Off" at the top of the home page of the app and of the bridge page switches it (not listed in the Settings tab) | 0 or 1 | 1 |
 
 `prepump`, `pretimeout`, `offset`, `standby`, `screenoff` and `steamtimeout` are only set this way: `TEMPERATURE_OFFSET`,
 `STANDBY_MINUTES`, `STANDBY_SCREEN_OFF_MINUTES`, `STEAM_TIMEOUT_MINUTES` of `Config.h` are their defaults (that of `pretimeout` is the duration of the pre-infusion in the profile). They are stored from address 8100 of the EEPROM, which

@@ -394,7 +394,7 @@ CJMCU-111 encoder, MAX31865 + PT100, heater driven by a model of the boiler, pum
   (`Settings::boiler`, 1 = heats; first of the MACHINE list), stored apart at `BOILER_ADDRESS` 8186 (`BOILER_OFF` 0xB0 = off, blank =
   on; written with the remote area by `saveRemote()`, one block operation). Off: `heating` is false in `CoffeeMachine::update()` (as in
   standby), kept through a restart; nothing on the screen of the machine. The page (`../web/journal_viewer.html`, also the app and the
-  bridge) shows it as a switch at the top of the Settings tab, not as a row. Tests: `boilerOff()` of test_machine, test_remote_settings.
+  bridge) switches it with the button of the home page only, not listed in the Settings tab (asked 2026-12-19; so no switch for a browser on a serial port). Tests: `boilerOff()` of test_machine, test_remote_settings.
 - Errors: no water (MANUAL, warm up, cooldown) makes the drop blink every 600 ms until a push of the start button (the only way to clear it); a probe fault (ONE faulty reading, latched until the
   reboot, asked by the user 2026-12-05; it was 3 in a row before) shows a white, larger "ERR" in place of the temperature (heater off).
 - Relay problems (2026-11-21) are SOLVED and were a POWER SUPPLY issue, not a firmware bug: the screen + backlight on the 5 V of the Nano

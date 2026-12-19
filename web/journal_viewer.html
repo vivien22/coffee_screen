@@ -46,9 +46,6 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 main { max-width: 1100px; margin: 0 auto; padding: 18px 20px 40px; display: grid; gap: 16px; }
 .card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 16px; min-width: 0; }
 .card h2 { margin: 0 0 8px; font-size: 15px; }
-.cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
-.k { font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
-.v { font-size: 22px; font-weight: 600; }
 .legend { display: flex; flex-wrap: wrap; gap: 14px; font-size: 13px; color: var(--muted); margin-bottom: 6px; }
 .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; }
 .scroll { overflow-x: auto; }
@@ -85,20 +82,6 @@ nav button.on { color: var(--ink); font-weight: 600; border-bottom-color: var(--
 #heat:not(.on) { background: #c62828; border-color: #c62828; color: #fff; }
 body.settings #heat { display: none; }
 
-/* The boiler on / off (the firmware setting "boiler"), at the top of the settings */
-#boiler-row { display: flex; align-items: center; gap: 12px; padding: 10px 0 12px; border-bottom: 1px solid var(--line); }
-#boiler-row[hidden] { display: none; }
-#boiler-row .what { flex: 1; }
-#boiler-row .what b { display: block; font-weight: 600; }
-.switch { position: relative; width: 56px; height: 32px; flex: none; }
-.switch input { opacity: 0; width: 0; height: 0; position: absolute; }
-.switch .knob { position: absolute; inset: 0; border-radius: 16px; background: var(--track); border: 1px solid var(--line); transition: background .2s; cursor: pointer; }
-.switch .knob::before { content: ""; position: absolute; width: 26px; height: 26px; left: 2px; top: 2px; border-radius: 50%; background: var(--panel); box-shadow: 0 1px 3px rgba(0,0,0,.3); transition: transform .2s; }
-.switch input:checked + .knob { background: var(--accent); border-color: var(--accent); }
-.switch input:checked + .knob::before { transform: translateX(24px); }
-.switch input:disabled + .knob { opacity: .5; cursor: default; }
-#boiler-row.off .what b { color: var(--warn); }
-.setting input { font: inherit; width: 100%; min-width: 0; padding: 7px 10px; border-radius: 8px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); }
 /* The weight of the Bluetooth scale (app only), large, at the top in the middle, while the scale is connected */
 #weight { text-align: center; padding: 10px 12px 8px; background: var(--panel); border-bottom: 1px solid var(--line); line-height: 1; }
 #weight .value { font-size: 72px; font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: -1px; }
@@ -111,8 +94,6 @@ body.settings #heat { display: none; }
   header .spacer { flex-basis: 100%; height: 0; }
   main { padding: 10px 8px 24px; gap: 10px; }
   .card { padding: 12px; }
-  .cards { grid-template-columns: repeat(2, 1fr); gap: 8px; }
-  .v { font-size: 19px; }
 }
 </style>
 </head>
@@ -134,16 +115,11 @@ body.settings #heat { display: none; }
   <div class="card msg" id="error" hidden></div>
   <section class="card" id="settings-card" hidden>
     <h2>Settings of the machine</h2>
-    <div id="boiler-row" hidden>
-      <div class="what"><b id="boiler-title">Boiler on</b><span class="note" id="boiler-note">The machine heats as usual</span></div>
-      <label class="switch" title="Switch the heating of the boiler on or off"><input type="checkbox" id="boiler" aria-label="Boiler"><span class="knob"></span></label>
-    </div>
     <p class="note" id="settings-status">not read yet</p>
     <p id="settings-profile-row" hidden><label>Profile <select id="settings-profile"></select></label></p>
     <div id="settings-list"></div>
     <p><button id="settings-read">Read again</button></p>
   </section>
-  <section class="cards" id="summary"></section>
   <section class="card" id="chart-flow" hidden>
     <h2>Flow during an extraction</h2>
     <div class="controls">
@@ -446,19 +422,10 @@ function showCurves(entries, found) {
   showCurve();
 }
 
-// entries: what the charts and the table show; all: every extraction read (the cards of the summary count them all)
-function show(entries, all = entries) {
+// entries: what the charts and the table show
+function show(entries) {
   const have = entries.length > 0;
   for (const id of ["chart-water", "table-card"]) $(id).hidden = !have;
-  const full = all.filter((e) => e.reason === "TARGET");
-  const last = all[0];
-  const cards = [["Extractions", String(all.length)]];
-  if (all.length) {
-    cards.push(["Last one", `${last.cup} ml, ${last.dur} s`]);
-    cards.push(["Target reached", `${full.length} of ${all.length}`]);
-    cards.push(["Loss (CAL)", `${f1(last.loss)} ml`]);
-  }
-  $("summary").innerHTML = cards.map(([k, v]) => `<div class="card"><div class="k">${k}</div><div class="v">${v}</div></div>`).join("");
   if (!have) return;
   $("water").innerHTML = waterChart(entries);
   $("from-note").textContent = fromPressureNote(entries, allCurves);
@@ -476,7 +443,7 @@ const ONLY_TARGET_KEY = "journal-only-target";
 try { $("only-target").checked = localStorage.getItem(ONLY_TARGET_KEY) !== "0"; } catch (e) { /* no storage: not remembered */ }
 function render() {
   const list = $("only-target").checked ? allEntries.filter((e) => e.reason === "TARGET") : allEntries;
-  show(list, allEntries);
+  show(list);
   showCurves(list, allCurves);
 }
 $("only-target").addEventListener("change", () => {
@@ -606,7 +573,6 @@ function showProfiles(text) {
 function settingsStatus(text, warn) { const p = $("settings-status"); p.textContent = text; p.className = warn ? "msg" : "note"; }
 function settingsBusy(busy) {
   for (const b of $("settings-card").querySelectorAll("button")) b.disabled = !connected || busy || b.dataset.same === "1";
-  $("boiler").disabled = !connected || busy;
 }
 
 // The button of the home page: "HEAT <degrees C or -> <boiler 0/1>" (the command h); anything else hides it
@@ -620,19 +586,6 @@ function heatReceived(text) {
   button.textContent = `Boiler ${on ? "On" : "Off"}` + (m[1] === "-" ? "" : ` · ${m[1]} °C`);
 }
 function askHeat() { if (connected && APP && APP.heat) APP.heat(); }
-
-// The switch of the boiler: the value of the machine ("1" heats, "0" never heats), null = not in the list (older firmware)
-function showBoiler(value) {
-  const row = $("boiler-row");
-  row.hidden = value === null;
-  if (value === null) return;
-  row.dataset.value = value;
-  const on = value === "1";
-  $("boiler").checked = on;
-  row.classList.toggle("off", !on);
-  $("boiler-title").textContent = on ? "Boiler on" : "Boiler off";
-  $("boiler-note").textContent = on ? "The machine heats as usual" : "The heater stays off, even after a restart, until it is switched on here";
-}
 
 function showSettings(list) {
   let headed = false;
@@ -659,29 +612,24 @@ function settingsReceived(text) {
   const ok = /^OK (\w+) ([\d.]+)/m.exec(text), err = /^ERR (.*?)\s*$/m.exec(text);
   if (ok) {
     const row = $("settings-list").querySelector(`[data-name="${ok[1]}"]`);
-    if (ok[1] === "boiler") { showBoiler(ok[2]); askHeat(); }
+    if (ok[1] === "boiler") askHeat();
     else if (row) { row.dataset.value = ok[2]; row.querySelector("input").value = ok[2]; rowChanged(row); }
     settingsStatus(`${(SETTING_TEXT[ok[1]] || [ok[1]])[0]}: ${ok[2]} saved in the machine`);
     if (ok[1] === "preml") readSettings();   // the wait is listed only with a pre-infusion
   } else if (err) {
-    boilerBack();
     settingsStatus(err[1] === "busy" ? "Not changed: the machine is busy (extraction, flush, steam or cooldown)." : `Not changed: ${err[1]}.`, true);
   } else {
     const list = parseSettings(text);
     if (!list.length) { settingsStatus("No answer. The machine needs a firmware with the settings command.", true); return; }
     showProfiles(text);
-    const boiler = list.find((s) => s.name === "boiler");
-    showBoiler(boiler ? boiler.value : null);
     showSettings(list.filter((s) => s.name !== "boiler"));
     settingsBusy(false);
     settingsStatus("read from the machine");
   }
 }
-// The switch of the boiler back where the machine is (a change that did not reach it)
-function boilerBack() { if ($("boiler-row").dataset.value !== undefined) showBoiler($("boiler-row").dataset.value); }
-function settingsFailed(message) { boilerBack(); settingsBusy(false); settingsStatus(message, true); }
+function settingsFailed(message) { settingsBusy(false); settingsStatus(message, true); }
 // The app refused a command because another one is going on: that one will answer and end the busy state
-function settingsRefused(message) { boilerBack(); settingsStatus(message, true); settingsWaiting = true; }
+function settingsRefused(message) { settingsStatus(message, true); settingsWaiting = true; }
 
 function readSettings() {
   if (!connected) { settingsBusy(false); settingsStatus("not connected: push Connect"); return; }
@@ -704,11 +652,6 @@ function startSettings() {
   for (const b of $("tabs").children) b.addEventListener("click", () => showTab(b.dataset.tab));
   settingsBusy(false);
   $("settings-read").addEventListener("click", readSettings);
-  $("boiler").addEventListener("change", (ev) => {
-    settingsBusy(true);
-    settingsStatus(ev.target.checked ? "switching the boiler on..." : "switching the boiler off...");
-    (APP || browserLink).set("boiler", ev.target.checked ? "1" : "0");
-  });
   $("settings-profile").addEventListener("change", (ev) => { editSlot = ev.target.value; readSettings(); });
   $("settings-list").addEventListener("input", (ev) => rowChanged(ev.target.closest(".setting")));
   $("settings-list").addEventListener("click", (ev) => {
@@ -917,12 +860,11 @@ function selfTest() {
   const wasSmooth = $("curve-smooth").checked;
   $("curve-smooth").checked = true; showCurve(); $("curve-smooth").checked = wasSmooth;
   if (!$("flow").innerHTML.includes("polyline")) fails.push("smooth chart");
-  // the filter: only the extractions that reached their target in the table and the curves, the cards count them all
+  // the filter: only the extractions that reached their target in the table and the curves
   allEntries = e; allCurves = found;
   const targets = e.filter((x) => x.reason === "TARGET").length, wasChecked = $("only-target").checked;
   $("only-target").checked = true; render();
   if ($("rows").children.length !== targets || targets === e.length) fails.push("filter rows " + $("rows").children.length);
-  if (!$("summary").innerHTML.includes(`${targets} of ${e.length}`)) fails.push("filter cards");
   if ([...$("curve-pick").children].some((o) => e.find((x) => x.n === +o.value && x.reason !== "TARGET"))) fails.push("filter curves");
   $("only-target").checked = false; render();
   if ($("rows").children.length !== 6) fails.push("filter off");
@@ -941,19 +883,11 @@ function selfTest() {
   if ($("heat").classList.contains("on") || $("heat").textContent !== "Boiler Off") fails.push("heat off");
   heatReceived("");
   if (!$("heat").hidden) fails.push("heat without an answer");
-  // the boiler: a switch at the top, not a row of the list; the answer of the machine moves it
+  // the boiler is not a row of the settings: the button of the home page switches it
   settingsReceived("SETTINGS\nSET temp 93 0 150 93 0\nMACHINE\nSET boiler 0 0 1 1 0\nEND\n");
-  if ($("boiler-row").hidden || $("boiler").checked || $("settings-list").querySelector('[data-name="boiler"]') || !$("settings-list").querySelector('[data-name="temp"]')) fails.push("boiler switch");
-  settingsReceived("OK boiler 1\n");
-  if (!$("boiler").checked || $("boiler-title").textContent !== "Boiler on") fails.push("boiler on");
-  $("boiler").checked = false; settingsFailed("Cannot talk to the machine");   // switched, but the change did not reach it
-  if (!$("boiler").checked) fails.push("boiler back after a failure");
-  $("boiler").checked = false; settingsRefused("busy");
-  if (!$("boiler").checked) fails.push("boiler back after a refusal");
+  if ($("settings-list").querySelector('[data-name="boiler"]') || !$("settings-list").querySelector('[data-name="temp"]')) fails.push("boiler row");
   settingsBusy(true); journalFailed("x");   // the journal that was going on ends: the settings come back (the tab is not open: no read)
   if (settingsWaiting) fails.push("settings left waiting after the journal");
-  settingsReceived("SETTINGS\nSET temp 93 0 150 93 0\nEND\n");
-  if (!$("boiler-row").hidden) fails.push("boiler with an older firmware");
   document.title = fails.length ? "FAIL " + fails.join(" ; ") : "ALL OK";
 }
 
