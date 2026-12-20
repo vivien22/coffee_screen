@@ -45,10 +45,6 @@ class Volume {
     virtual uint16_t cupMl(bool manual) = 0;
     virtual float cupLiveMl(bool manual) = 0;
 
-    // The loss (ml), a setting corrected by CAL; a source that has none ignores it.
-    virtual void setLossMl(float ml) = 0;
-    virtual float lossMl() const = 0;
-
     // ----- The stop before the target -----
     // Water still to come if the pump stopped now (ml): the pump stops when the cup plus this reaches the target
     virtual float anticipationMl() = 0;

@@ -69,10 +69,6 @@ class ScaleVolume : public Volume {
     uint16_t cupMl(bool manual) override;
     float cupLiveMl(bool manual) override { (void)manual; return cupLiveG_; }
 
-    // The loss belongs to the flow sensors (it is still calibrated, by the weight: see CoffeeMachine)
-    void setLossMl(float ml) override { flow_.setLossMl(ml); }
-    float lossMl() const override { return flow_.lossMl(); }
-
     float anticipationMl() override { return stopDelay_.anticipationMl(rateG_); }
     // The water and the flow at the stop given by the controller are those of the flow sensors: the weight and its flow are taken here
     void beginSettle(uint32_t now, float waterAtStop, float rateAtStop, bool learn) override;

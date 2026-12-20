@@ -53,7 +53,8 @@ class CupCounter {
 
     // ----- The loss -----
     // Water that does not end in the cup (puck, backflush), see Config.h: the setting of the user, given by the machine
-    void setLossMl(float ml) { volume_->setLossMl(ml); }
+    // It belongs to the flow sensors, whatever the source (a weighed extraction still calibrates it: see CoffeeMachine)
+    void setLossMl(float ml) { flowVolume_.setLossMl(ml); }
     float effectiveLossMl() const { return flowVolume_.effectiveLossMl(); }
     // The loss counted from 1 bar (see FlowVolume::watchPressure()), given by the machine before the start
     void setBarLossMl(float ml) { flowVolume_.setBarLossMl(ml); }
