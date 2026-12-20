@@ -16,8 +16,7 @@ CoffeeMachine::CoffeeMachine() :
   encoder_(PIN_ENCODER_GA, PIN_ENCODER_GB, LONG_PUSH_MS, 0),   // 0: no double push to wait for, a short push is reported at once
   temperature_(PIN_MAX31865_CS),
   heater_(PIN_HEATER_RELAY),
-  extraction_(PIN_PUMP_RELAY, PIN_VALVE_RELAY, flow_),
-  wasExtracting_(false)
+  extraction_(PIN_PUMP_RELAY, PIN_VALVE_RELAY, flow_)
 {
 }
 
@@ -108,8 +107,7 @@ void CoffeeMachine::update() {
     }
     if (console_.takeBattery(scaleBattery_)) {
       scaleBatteryKnown_ = true;
-      scaleBatteryShown_ = true;   // the scale has just connected: see showExtraction()
-      scaleBatteryUntil_ = millis() + SCALE_BATTERY_SHOW_MS;
+      feed_.scaleBatteryArrived(millis());   // the scale has just connected: its battery is shown a moment
     }
   }
 
@@ -226,25 +224,17 @@ void CoffeeMachine::update() {
   // What the machine is now, for what shows it (MachineSnapshot.h): the control and the boiler are done for this pass
   takeSnapshot(now);
 
-  // ----- 4. What the screen shows -----
+  // ----- 4. What the screen shows: fed by the snapshot alone (coffee/ScreenFeed.h) -----
   platformTrace(TRACE_SCREEN);
   {
   TaskScope showTask(TASK_SHOW);
-  if (!steaming_) {
-    showExtraction(now);
+  if (!snapshot_.steaming) {
+    feed_.showExtraction(snapshot_);
   }
-  enterSteamingWhenFree(now);   // here: what ended in this pass has been shown and journalled
-
-  if (temperature_.isValid()) {
-    screen_.showLiveTemperature(now, temperature_.celsius() - editor_.settings().tempOffset);
-  } else {
-    screen_.showTemperatureError();   // the heater is off (see HeaterController)
+  if (enterSteamingWhenFree(now)) {   // here: what ended in this pass has been shown and journalled
+    takeSnapshot(now);   // the steaming mode starts: the settings mode was left, and the status shows it in this very pass
   }
-  screen_.showHeaterState(heater_.isOn());
-  screen_.setSettingsMode(settingsMode_);
-  screen_.setSettingsBlink(settingsMode_ && settingsEditing_);   // the row being set blinks in the settings mode (edit), not in the navigation
-  // The pressure: the compact top of the screen while something runs, under STEAM in the steaming mode
-  screen_.showPressure(now, pressure_.present(), extraction_.isActive(), pressure_.bar(), pressure_.valid());
+  feed_.showStatus(snapshot_);   // the temperature, the heater, the settings mode, the pressure
   }   // (what the screen shows: TASK_SHOW)
   if (oddPass_ || !console_.sendingJournal()) {   // (the journal goes on in the other passes: see above)
     PerfScope drawing(PERF_SCREEN);
@@ -281,8 +271,8 @@ void CoffeeMachine::updateExtraction(uint32_t now) {
     scaleStopDelayPending_ = true;   // the same, learned on the weight of the scale
   }
   // The water that came after the stop is counted: the final volume of an extraction without flush is shown again (with a
-  // flush the screen already follows it)
-  if (extraction_.takeSettled() && extraction_.state() == EXTRACTION_FINISHED && resultShown_) {
+  // flush the screen already follows it). Shown here, when it happens, and not by the screen feed (section 4): like the drop below.
+  if (extraction_.takeSettled() && extraction_.state() == EXTRACTION_FINISHED && feed_.resultShown()) {
     screen_.showExtractionProgress(extraction_.volumeMl(), extraction_.durationSeconds());
   }
 
@@ -302,7 +292,8 @@ void CoffeeMachine::updateExtraction(uint32_t now) {
     }
   }
 
-  // The drop icon blinks until the no-water error is cleared
+  // The drop icon blinks until the no-water error is cleared. Told here, in section 2, as before the snapshot (step 3b): an error set
+  // later in this pass (the cooldown, the dimmer) is shown in the next one; from the snapshot it would blink one pass earlier.
   screen_.showNoWater(extraction_.hasNoWaterError());
 }
 
@@ -534,160 +525,6 @@ void CoffeeMachine::takeSnapshot(uint32_t now) {
   s.settingsEditing = settingsEditing_;
 }
 
-// Section 4 of update(): the state of the extraction on the screen; the final values of an extraction are shown once it stopped.
-// The weight in the cup against the target; without a recent weight the arc stays
-void CoffeeMachine::showWeightArc(uint32_t now) {
-  float grams;
-  const uint16_t target = editor_.settings().volume;
-  if (target > 0 && extraction_.scaleCupGrams(now, grams)) {
-    screen_.showArcProgress(grams / target);
-  }
-}
-
-// The arc of an extraction weighed by the scale (asked by the user 2026-12-05): the pre-infusion (in ml) and the wait each have their
-// own circle, an "Auto" pre-infusion has none, and the extraction goes round with the weight the scale gives, the full circle at the
-// target. (The pump stops a little before the target: the drops complete the circle, see showExtraction().)
-void CoffeeMachine::showWeighedArc(uint32_t now) {
-  const ExtractionState state = extraction_.state();
-  if (state != lastState_) {
-    screen_.clearArc();   // another phase: from the start again
-  }
-
-  if (state == EXTRACTION_RUNNING) {
-    showWeightArc(now);
-  } else {
-    const float done = extraction_.preinfusionProgress(now);
-    if (done >= 0.0f) {
-      screen_.showArcProgress(done);
-    }
-  }
-}
-
-void CoffeeMachine::showExtraction(uint32_t now) {
-  // Show the state of the machine; the final values of an extraction are shown once it stopped.
-  const bool extracting = extraction_.isActive();
-  const bool justStopped = wasExtracting_ && !extracting;
-  const bool flushJustEnded = justStopped && lastState_ == EXTRACTION_FLUSHING;
-  const bool warmJustEnded = justStopped && lastState_ == EXTRACTION_WARMING;
-
-  // The unit of the volume: "g" while the volume shown is a weight. An extraction (and its result, also during the flush after it):
-  // weighed by the scale to its end or not. At rest: the scale is there, so the target is a weight. The warm up counts the water (ml).
-  bool grams;
-  if (extracting && !extraction_.isFlush()) {
-    grams = extraction_.weighed();
-  } else if (resultShown_ || (extraction_.isFlush() && resultBeforeFlush_)) {
-    grams = extraction_.weighed();
-  } else {
-    grams = extraction_.scaleReady(now);
-  }
-  screen_.showVolumeInGrams(grams);
-  // While weights arrive the screen is the display of the scale: its weight, to the tenth, as it is (tare it to read the coffee
-  // alone), in place of the volume. Except while the target is being set: in the settings mode, and a moment after a turn.
-  const bool targetSet = (settingsMode_ && editor_.active() == PARAMETER_VOLUME) || (int32_t)(targetShownUntil_ - now) > 0;
-  // When the scale connects, its battery first, for SCALE_BATTERY_SHOW_MS; and again when it disconnects (no weight any more), the
-  // last one received. Not over an extraction nor the settings.
-  const bool scaleThere = extraction_.scaleShown(now);
-  if (scaleWasThere_ && !scaleThere && scaleBatteryKnown_) {
-    scaleBatteryShown_ = true;
-    scaleBatteryUntil_ = now + SCALE_BATTERY_SHOW_MS;
-  }
-  scaleWasThere_ = scaleThere;
-  if (scaleBatteryShown_ && (int32_t)(scaleBatteryUntil_ - now) <= 0) {
-    scaleBatteryShown_ = false;
-  }
-  const bool battery = scaleBatteryShown_ && !extracting && !settingsMode_ && !targetSet;
-  screen_.showScaleBattery(battery ? (int8_t)scaleBattery_ : ScreenController::NO_BATTERY);
-  if (extraction_.scaleShown(now) && !targetSet) {
-    const float weight = constrain(extraction_.scaleGrams(), -3000.0f, 3000.0f);
-    screen_.showWeight((int16_t)(weight * 10.0f + (weight < 0 ? -0.5f : 0.5f)));
-  } else {
-    screen_.showWeight(ScreenController::NO_WEIGHT);
-  }
-
-  if (flushJustEnded) {
-    // End of the flush: what was on the screen comes back (the values of the last extraction for EXTRACTION_RESULT_DISPLAY_MS)
-    if (resultBeforeFlush_) {
-      screen_.showExtractionProgress(extraction_.volumeMl(), extraction_.durationSeconds());
-    } else {
-      screen_.showReady();
-    }
-  } else if (warmJustEnded) {
-    screen_.showReady();   // the water of a warm up is not a result to keep on the screen
-  } else if (extracting || wasExtracting_) {
-    const ExtractionState state = extraction_.state();
-    const bool shotPhase = state == EXTRACTION_PREINFUSION || state == EXTRACTION_PREINFUSION_WAIT || state == EXTRACTION_RUNNING;
-    if (shotPhase && extraction_.weighed()) {
-      showWeighedArc(now);
-    } else if (shotPhase) {
-      screen_.showWaterSent(extraction_.netVolumeMl(), extraction_.waitElapsedSeconds(now), extraction_.waitTotalSeconds(), extraction_.loss());   // the arc around the screen
-    } else if (state == EXTRACTION_FLUSHING || state == EXTRACTION_WARMING) {
-      screen_.showArcProgress(extraction_.onDemandProgress(now));
-    } else if (extraction_.timedProgress(now) >= 0.0f) {
-      screen_.showArcProgress(extraction_.timedProgress(now));   // "Time": the arc follows its duration
-    }
-    switch (extraction_.state()) {
-      case EXTRACTION_FLUSHING:
-        // The seconds left, the tag FLUSH blinking; the volume field keeps what it showed
-        screen_.showFlush(resultBeforeFlush_ ? extraction_.volumeMl() : editor_.settings().volume, extraction_.phaseSecondsLeft(), true);
-        break;
-      case EXTRACTION_WARMING:
-        // The water and the time as in AUTO, the tag WARM blinking
-        screen_.showWarm(extraction_.volumeMl(), extraction_.durationSeconds());
-        break;
-      case EXTRACTION_PREINFUSION:
-        // Millilitres left to send, with the "PRE" tag; the duration runs as usual
-        screen_.showPreinfusion(extraction_.preinfusionMlLeft(), extraction_.durationSeconds());
-        break;
-      case EXTRACTION_PREINFUSION_WAIT:
-        // Seconds left of the wait, with the "WAIT" tag
-        screen_.showPreinfusionWait(extraction_.volumeMl(), extraction_.phaseSecondsLeft());
-        break;
-      default:
-        // Main extraction (AUTO or MANUAL), or final values of an extraction that just stopped
-        screen_.showExtractionProgress(extraction_.volumeMl(), extraction_.durationSeconds());
-        break;
-    }
-  }
-  // The end, reached or interrupted (extraction, flush, warm up): no arc left on the screen, even while the result stays. Except a
-  // weighed extraction stopped in its main phase: its arc goes on filling with the drops, as long as they are measured
-  // (asked by the user 2026-12-05).
-  if (justStopped) {
-    arcOnDrops_ = extraction_.weighed() && extraction_.settlePending();
-    if (!arcOnDrops_) {
-      screen_.clearArc();
-    }
-  }
-  if (extracting) {
-    arcOnDrops_ = false;   // the ring belongs to what has just started
-  } else if (arcOnDrops_) {
-    if (extraction_.settlePending()) {
-      showWeightArc(now);
-    } else {
-      arcOnDrops_ = false;
-      screen_.clearArc();
-    }
-  }
-  wasExtracting_ = extracting;
-  if (extracting) {
-    lastState_ = extraction_.state();
-  }
-
-  // An extraction that ended: its values stay EXTRACTION_RESULT_DISPLAY_MS, then the target volume and 0 s
-  // are shown. A new extraction cancels it.
-  if (justStopped && !warmJustEnded && (!flushJustEnded || resultBeforeFlush_)) {
-    resultShownUntil_ = now + EXTRACTION_RESULT_DISPLAY_MS;
-    resultShown_ = true;
-  }
-  if (resultShown_) {
-    if (extracting) {
-      resultShown_ = false;
-    } else if ((int32_t)(now - resultShownUntil_) >= 0) {
-      resultShown_ = false;
-      screen_.showReady();
-    }
-  }
-}
-
 // ------------------------------------------------------------
 // User actions
 
@@ -697,7 +534,7 @@ void CoffeeMachine::showExtraction(uint32_t now) {
 // A hold is an action: the settings mode does not time out under it.
 void CoffeeMachine::showHoldArc(uint32_t now) {
   const unsigned long held = encoder_.holdProgressMs();
-  const bool idle = !extraction_.isActive() && !extraction_.hasNoWaterError() && !extraction_.settlePending() && !arcOnDrops_ &&
+  const bool idle = !extraction_.isActive() && !extraction_.hasNoWaterError() && !extraction_.settlePending() && !feed_.arcOnDrops() &&
                     !steaming_ && !cooldown_.active() && !standby_;
   if (!idle) {
     screen_.dropHoldArc();   // an extraction has taken the ring (or starts with it empty): leave it alone
@@ -903,7 +740,7 @@ void CoffeeMachine::startFlush() {
   if (!readyForWater()) {
     return;
   }
-  resultBeforeFlush_ = resultShown_;
+  feed_.flushStarted();   // the result on the screen comes back at the end of the flush
   extraction_.startFlush(millis(), editor_.settings().flush);
   if (extraction_.isFlush()) {
     screen_.startFlushArc();   // the arc follows the time of the flush
@@ -940,14 +777,15 @@ void CoffeeMachine::pollSteamSwitch() {
 }
 
 // The steaming mode starts only when nothing is going on: no extraction (its flush included), its end shown, and the water
-// that comes after the stop counted (in the steaming mode the extraction is not updated any more).
-void CoffeeMachine::enterSteamingWhenFree(uint32_t now) {
-  if (!steamAsked_ || extraction_.isActive() || wasExtracting_ || extraction_.settlePending() || calibration_.active()) {
-    return;   // a pressure calibration runs the pump, and the steaming mode no longer updates the flow it watches: it ends first
+// that comes after the stop counted (in the steaming mode the extraction is not updated any more). True: it has started.
+bool CoffeeMachine::enterSteamingWhenFree(uint32_t now) {
+  if (!steamAsked_ || extraction_.isActive() || feed_.wasExtracting() || extraction_.settlePending() || calibration_.active()) {
+    return false;   // a pressure calibration runs the pump, and the steaming mode no longer updates the flow it watches: it ends first
   }
   steamAsked_ = false;   // once: after the timeout, the switch has to be moved again
   lastActivityAt_ = now;
   enterSteaming();
+  return true;
 }
 
 // The steaming mode (the steam switch): the heater regulates the steaming temperature, there is no extraction (it is not
@@ -968,7 +806,7 @@ void CoffeeMachine::enterSteaming() {
 void CoffeeMachine::leaveSteaming() {
   saveSettings();
   steaming_ = false;
-  resultShown_ = false;
+  feed_.dropResult();
   saveSettings();   // the brewing setpoint
   panel_.leaveSteaming(true);
   cooldown_.begin(millis(), flow_.getVolumeIn());
@@ -1028,8 +866,7 @@ void CoffeeMachine::adjustActiveParameter(int16_t delta) {
     if (extraction_.settlePending()) {
       return;   // the water after the stop is still being counted, for this profile: its result stays
     }
-    if (resultShown_) {
-      resultShown_ = false;
+    if (feed_.dropResult()) {
       screen_.showReady();   // what comes back after the profile screen
     }
     if (panel_.selectProfile(delta)) {
@@ -1055,7 +892,7 @@ void CoffeeMachine::adjustActiveParameter(int16_t delta) {
     return;   // the cooldown screen shows the temperature alone: nothing to set there
   }
   if (editor_.active() == PARAMETER_VOLUME && !extraction_.isActive()) {
-    targetShownUntil_ = millis() + WEIGHT_TARGET_SHOW_MS;   // the target is seen, then the weight of the scale comes back
+    feed_.targetTurned(millis());   // the target is seen, then the weight of the scale comes back
   }
   if (panel_.adjustActiveParameter(delta) && steaming_) {
     saveSettings();   // SteamingTemp is applied to the heater at once and saved when the turning stops
@@ -1283,7 +1120,7 @@ void CoffeeMachine::askTare() {
 // its drops after the stop, must not jump) and with the scale there.
 void CoffeeMachine::tareAtRest() {
   const uint32_t now = millis();
-  const bool idle = !extraction_.isActive() && !extraction_.hasNoWaterError() && !extraction_.settlePending() && !arcOnDrops_ &&
+  const bool idle = !extraction_.isActive() && !extraction_.hasNoWaterError() && !extraction_.settlePending() && !feed_.arcOnDrops() &&
                     !steaming_ && !cooldown_.active() && !tareStartPending_;
   if (idle && extraction_.scaleReady(now)) {
     askTare();
@@ -1354,7 +1191,7 @@ bool CoffeeMachine::validateParameter() {
 
 // Something runs, or has just ended: nothing may be changed from the console.
 bool CoffeeMachine::busy() const {
-  return steaming_ || cooldown_.active() || extraction_.isActive() || wasExtracting_ || extraction_.settlePending();
+  return steaming_ || cooldown_.active() || extraction_.isActive() || feed_.wasExtracting() || extraction_.settlePending();
 }
 
 // The stop delay of the flow meters of a profile. Nothing is written here (the pump may run): a delay learned and not written yet is
@@ -1406,7 +1243,7 @@ void CoffeeMachine::setLearnedValue(const char *name, uint8_t profile, float sec
 void CoffeeMachine::applyRemoteSettings(const Settings &settings, bool boilerSwitched) {
   endSettingsMode();       // what was being set on the machine is kept (it is in settings), the volume is selected
   editor_.withdrawCalibration();   // its estimate was made with the old values
-  resultShown_ = false;
+  feed_.dropResult();
   panel_.applySettings(settings);
   extraction_.setLossMl(settings.loss);
   extraction_.setFlowLearningGain(settings.flowStopGain / 10.0f);

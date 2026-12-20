@@ -2,7 +2,7 @@
   MachineSnapshot: what the machine is at the end of the control part of a pass (step 3a of logs/architecture_plan.md).
 
   Plain values, taken ONCE per pass by CoffeeMachine::takeSnapshot(), after the pressure, the extraction and the boiler have been
-  updated (end of section 3 of CoffeeMachine::update()) and before the screen is fed (section 4). Whoever shows the state of the
+  updated (end of section 3 of CoffeeMachine::update()) and before the screen is fed (section 4, coffee/ScreenFeed). Whoever shows the state of the
   machine (the screen, later the console) reads it instead of asking each module: nothing is computed twice, and on the ESP32 the
   interface task will read a copy of it (under a mutex) without ever touching the control modules.
 

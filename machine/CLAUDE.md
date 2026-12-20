@@ -109,7 +109,7 @@ CJMCU-111 encoder, MAX31865 + PT100, heater driven by a model of the boiler, pum
   Only a move counts (not the position at power-up or after the timeout). Closed during an extraction: `steamAsked_`, the mode starts
   in `enterSteamingWhenFree()` once it is over and settled. A6 chosen to keep A4 / A5 (`Wire`) free; its internal pull-up works: no
   external part (validated on the machine 2026-12-04). The switch was a 230 V one: it must be fully disconnected from the mains. SteamingTemp (`Settings::steamingTemperature`, EEPROM after the stop delay, blank = 135) and BrewingTemp (`temperature`).
-  `steaming_`: `updateExtraction()` / `showExtraction()` are not called (no volume read), the start button does nothing, the pushes of the
+  `steaming_`: `updateExtraction()` / `ScreenFeed::showExtraction()` are not called (no volume read), the start button does nothing, the pushes of the
   encoder are ignored, `saveSettings()` applies the steaming setpoint; the screen (`ScreenController::enterSteaming/leaveSteaming`,
   `Display::drawSteamTemperature` / `drawSteamIcon`: thermometer, ICON_STEAM volutes, text STEAM) shows the temperature alone in large digits, the setpoint for `STEAM_SETPOINT_SHOW_MS` after a turn.
   `TEMPERATURE_OFFSET` applies as in the other modes (the user tried without it, then asked to keep it, 2026-11-19). Not saved across a reboot.
@@ -173,8 +173,8 @@ CJMCU-111 encoder, MAX31865 + PT100, heater driven by a model of the boiler, pum
   sensors if the weight stops or drops, loss calibrated by the weight (no CAL offered). Water tests of 2026-12-05 ran 6 g over:
   the anticipation cap went from 8 to 20 g. While weights arrive the screen shows the weight of the scale as it is, tenths and
   negative included (asked by the user: a scale display; `ScreenController::showWeight`), except while the target is set.
-  Arc of a weighed extraction (asked 2026-12-05, `CoffeeMachine::showWeighedArc`): own circle for the pre-infusion in ml and for
-  the wait, none in "Auto", then weight / target, kept after the stop while the drops are measured (`arcOnDrops_`). The flow sensor mode keeps its single arc. Learning gain of the scale delay:
+  Arc of a weighed extraction (asked 2026-12-05, `ScreenFeed::showWeighedArc`): own circle for the pre-infusion in ml and for
+  the wait, none in "Auto", then weight / target, kept after the stop while the drops are measured (`ScreenFeed::arcOnDrops()`). The flow sensor mode keeps its single arc. Learning gain of the scale delay:
   phone setting `scalegain` (0.5, was STOP_DELAY_GAIN 0.3);
   `flowgain` (0.3) is the same for the flow sensors (asked by the user 2026-12-07).
   A cup LIFTED during the measure after the stop (fixed 2026-12-11, journal #180 said 7 g for 60 g): `ScaleVolume::update()` does not follow a weight
@@ -239,7 +239,7 @@ CJMCU-111 encoder, MAX31865 + PT100, heater driven by a model of the boiler, pum
   Since 2026-11-24 `icons_raw.h` holds 4-bit pixels (levels 0..15, 15ths of the icon color): the thermometer, drop and clock were smoothed
   from the old 4-level ones (contour rebuilt at 16 times the resolution); the steam and the welcome picture the same way on 2026-12-03
   (`png_to_icon.ps1` still writes only the levels 0, 5, 10, 15: a new picture made with it has 4 levels). The token format is described in `tools/compress_icons.cpp` and read by `drawIcon()`.
-- Progress arc (AUTO extraction, branch ui-arc): follows In - Out against target + loss + the wait (`showWaterSent(net, waitSeconds)`, called by `CoffeeMachine::showExtraction` (pre-infusion, wait and RUNNING only; a switch to MANUAL clears it; the flush (its time) and the warm up (its water) use it too through `showArcProgress()`, asked by the user 2026-12-05) with
+- Progress arc (AUTO extraction, branch ui-arc): follows In - Out against target + loss + the wait (`showWaterSent(net, waitSeconds)`, called by `ScreenFeed::showExtraction` (pre-infusion, wait and RUNNING only; a switch to MANUAL clears it; the flush (its time) and the warm up (its water) use it too through `showArcProgress()`, asked by the user 2026-12-05) with
   `ExtractionController::waitElapsedSeconds()`; user choices 2026-11-24: it must move from the start, not with the cup volume, and it must NOT stop during
   the wait of the pre-infusion: the wait counts as water at `ARC_WAIT_ML_PER_S`). `test_arc_progress` checks it. A ring of `ARC_SEGMENTS` along the edge, drawn by `ScreenController::stepArc()`
   (12 segments per `update()`), `drawArcSegments()` / `eraseArc()` in `DisplayArc.cpp`. The zones of the fields are erased by `eraseZone()`,
@@ -371,8 +371,16 @@ CJMCU-111 encoder, MAX31865 + PT100, heater driven by a model of the boiler, pum
   given; whatever changes the state of the machine is a request of `ConsoleHost`, which `CoffeeMachine` implements.
 - `coffee/MachineSnapshot.h` (step 3a of the same plan, 2026-12-20): plain values of what is SHOWN (temperature, heater, pressure,
   extraction, arc progress, scale, modes), taken once per pass by `CoffeeMachine::takeSnapshot()` at the end of section 3 of `update()`
-  and read through `snapshot()`. One instance (`snapshot_`); the settings stay in the editor. Not read by the screen yet (step 3b);
-  test `snapshot()` of `test_machine` compares it to the modules in every kind of pass. A value the screen needs goes into it, once.
+  and read through `snapshot()`. One instance (`snapshot_`); the settings stay in the editor. Test `snapshot()` of `test_machine` compares
+  it to the modules in every kind of pass. A value the screen needs goes into it, once.
+- `coffee/ScreenFeed` (step 3b, 2026-12-20; `feed_`): section 4 of `update()`, the screen fed by the snapshot and the editor alone
+  (`showExtraction()`, then `showStatus()`); it keeps what only the screen needs between passes (the result kept 30 s, the arc of the
+  drops, the battery and the target shown a moment, the phase last seen) and the machine tells it the events the snapshot cannot say
+  (`scaleBatteryArrived()`, `targetTurned()`, `flushStarted()`, `dropResult()`). Still direct calls of the screen, by choice: the
+  gestures of section 1 (hold arc, profile screen, start of an extraction / flush / warm up, settings), the modes (standby, steaming,
+  cooldown) and, in section 2, the result updated after the settle and the drop of the no-water error (from the snapshot they would
+  move by one pass). When the steaming mode starts in section 4 the snapshot is taken again, so that the status shows the settings mode
+  left in that very pass.
 - Still a prototype: no EEPROM versioning or migration. When the layout changes, change `SETTINGS_MAGIC`: the
   settings take their defaults once.
 - One change per commit when several are asked. A risky refactor is tried on a branch, its flash size measured, and

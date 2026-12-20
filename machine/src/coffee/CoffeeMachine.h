@@ -36,6 +36,7 @@
 #include "../settings/ParameterEditor.h"
 #include "ParameterPanel.h"
 #include "MachineSnapshot.h"
+#include "ScreenFeed.h"
 
 class CoffeeMachine : private ConsoleHost {
   public:
@@ -74,7 +75,7 @@ class CoffeeMachine : private ConsoleHost {
     bool validateParameter();  // the parameter edited is validated (CAL applied, settings saved); false: CAL went back to the volume
     void showHoldArc(uint32_t now);   // the progress arc of the encoder held (nothing running)
     void pollSteamSwitch();    // a move of the steam switch: closed asks for the steaming mode, open leaves it
-    void enterSteamingWhenFree(uint32_t now);   // the mode asked for starts once nothing is going on
+    bool enterSteamingWhenFree(uint32_t now);   // the mode asked for starts once nothing is going on (true: it started)
     void enterSteaming();
     void leaveSteaming();      // back to the brewing through the cooldown of the boiler (the switch opened, or the mode timed out)
     void updateCooldown(uint32_t now);
@@ -83,10 +84,7 @@ class CoffeeMachine : private ConsoleHost {
     void checkPressure(uint32_t now);   // the overpressure safety: stops everything for good, journalled
     void validateCalibration();   // CAL validated: the weight goes to the journal (if changed), the loss is corrected
     void calibrateByWeight();     // the scale weighed the cup: the loss is corrected with the weight, no CAL offered
-    void updateExtraction(uint32_t now);   // sections 2 and 4 of update()
-    void showExtraction(uint32_t now);
-    void showWeighedArc(uint32_t now);   // the progress arc of an extraction weighed by the scale
-    void showWeightArc(uint32_t now);    // its main phase: the weight in the cup against the target
+    void updateExtraction(uint32_t now);   // section 2 of update()
     void saveSettings();       // the settings are to be saved (written SETTINGS_SAVE_DELAY_MS after the last change) and the setpoint is applied
     void saveSettingsNow();    // the same, written at once (before an extraction starts)
     void applySetpoint();      // the temperature setpoint of the mode to the heater
@@ -126,8 +124,6 @@ class CoffeeMachine : private ConsoleHost {
     ConsoleCommands commands_{{console_, editor_, store_, journal_, temperature_, extraction_, pressure_, dimmer_, flow_,
                                calibration_, *this}};
 
-    bool wasExtracting_;   // to show the final values of an extraction
-    ExtractionState lastState_ = EXTRACTION_IDLE;   // state seen while the extraction was active (to know if a flush ended)
     StartButton selectButton_{PIN_SELECT_BUTTON};
     // What the push of the select button that is going on may still do (at LONG_PUSH_MS or at its release)
     enum SelectHold : uint8_t { SELECT_NOTHING, SELECT_FLUSH, SELECT_SETTINGS };
@@ -155,26 +151,19 @@ class CoffeeMachine : private ConsoleHost {
     void learnFirstDrop(bool weighed);
     void firstDropValues(uint8_t profile, float &delaySeconds, float &typicalMl) override;   // for the list of the settings
     bool usesFirstDrop(const Settings &view, uint8_t profile) override;
-    bool arcOnDrops_ = false;   // the arc of a weighed extraction stays after its stop, while the drops are measured
     uint32_t slowPassUs_ = 0;         // the longest pass with the pump running in the extraction going on (for the journal, Journal.h)
     bool oddPass_ = false;            // the passes alternate while a journal is sent: the journal in the even ones, the screen in the odd ones
     bool pumpWasOn_ = false;          // the pump ran at the end of the previous pass (the trace of the passes with the pump on, Perf.h)
     bool tareStartPending_ = false;   // the start button was pushed, the extraction waits for the tared weight (updateTareStart)
     uint32_t tareAskedAt_ = 0;
-    uint32_t targetShownUntil_ = 0;   // the target stays on the screen, not the weight of the scale, until then
-    uint8_t scaleBattery_ = 0;        // the battery of the scale (%), shown while scaleBatteryShown_, until scaleBatteryUntil_
-    bool scaleBatteryShown_ = false;
+    uint8_t scaleBattery_ = 0;        // the battery of the scale (%), from its last line (shown a moment by feed_)
     bool scaleBatteryKnown_ = false;  // a battery line was received: it is shown again when the scale goes
-    bool scaleWasThere_ = false;      // the scale sent weights on the last pass
-    uint32_t scaleBatteryUntil_ = 0;
     bool standby_ = false;            // the heater is off after STANDBY_MINUTES without activity
     uint32_t standbySince_ = 0;      // when it began: the screen goes off STANDBY_SCREEN_OFF_MINUTES later
     uint32_t lastActivityAt_ = 0;
     uint32_t cooldownTraceAt_ = 0;    // the last trace line of the cooldown (one a second)
     bool calibrationOffered_ = false; // CAL was offered for the last extraction
-    bool resultShown_ = false;        // the values of an extraction are still on the screen
-    bool resultBeforeFlush_ = false;  // they were when the flush started: they come back at its end
     StartButton startButton_{PIN_START_BUTTON};
-    uint32_t resultShownUntil_ = 0;   // end of that display (EXTRACTION_RESULT_DISPLAY_MS after the end)
     MachineSnapshot snapshot_;        // taken by takeSnapshot() in every pass: the one instance
+    ScreenFeed feed_{screen_, editor_};   // section 4 of update(): the screen fed by snapshot_ (and what only the screen keeps)
 };
