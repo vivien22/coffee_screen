@@ -64,8 +64,8 @@ and `FlowVolume` does not learn its delay, as `ExtractionController::finish()` d
 
 ## Migration order (one commit per step, on the branch `gaggimate-format`)
 
-1. `Volume` interface (`src/coffee/Volume.h`). **Done.**
-2. `FlowVolume` (`src/coffee/FlowVolume.{h,cpp}`): takes over from `ExtractionController` the volume (In - Out - loss),
+1. `Volume` interface (`src/volume/Volume.h`). **Done.**
+2. `FlowVolume` (`src/volume/FlowVolume.{h,cpp}`): takes over from `ExtractionController` the volume (In - Out - loss),
    `OutEstimate` and `StopDelay`. `ExtractionController` now only talks to `Volume`, its public interface is unchanged.
    **Done**: `./test/run.sh` gives exactly the same outputs as before.
 3. GaggiMate-format profile read by the controller. **Done** (same output of `./test/run.sh` as before):
@@ -85,7 +85,7 @@ and `FlowVolume` does not learn its delay, as `ExtractionController::finish()` d
    - The values of the profile (pump levels, maximum duration of the pre-infusion) are written in the JSON only; the default
      volume, pre-infusion and wait of the settings (blank EEPROM) come from the profile too (`profileVolumeMl()`...).
 4. `ScaleVolume`, the dynamic selection and the calibration of `FlowVolume` by the scale. **Done (2026-12-05)**: the phone
-   app reads the Timemore Dot and sends `w <grams>` on the serial line (`coffee/Scale.h`); `ScaleVolume` wraps the
+   app reads the Timemore Dot and sends `w <grams>` on the serial line (`volume/Scale.h`); `ScaleVolume` wraps the
    `FlowVolume` (both count), `ExtractionController::beginExtraction_()` chooses the source of an AUTO extraction and
    `update()` falls back to `FlowVolume` when the scale is lost; each learns its own stop delay; the loss is calibrated by the
    weight after each weighed extraction (`CoffeeMachine::calibrateByWeight()`). Test `test_scale_volume`, `weighed()` of

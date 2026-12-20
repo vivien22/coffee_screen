@@ -59,8 +59,8 @@ static const uint8_t ITEM_COUNT = sizeof(ITEMS) / sizeof(ITEMS[0]);
 
 // A learned value with two decimals, per profile (the same SET line as the others): the stop delays, in seconds (the limits are those
 // of the learning, STOP_DELAY_MAX_S, SCALE_STOP_DELAY_MAX_S, so that a value typed here is one the machine could have learned), and the
-// loss counted from 1 bar of the puck pressure (barloss, in ml: BAR_LOSS_MAX_ML, coffee/FlowVolume.h), and the two values of the first
-// drop (coffee/FirstDrop.h): its delay after 1 bar (dropdelay, s) and the typical water of that interval (dropvolume, ml); 0 = not
+// loss counted from 1 bar of the puck pressure (barloss, in ml: BAR_LOSS_MAX_ML, volume/FlowVolume.h), and the two values of the first
+// drop (volume/FirstDrop.h): its delay after 1 bar (dropdelay, s) and the typical water of that interval (dropvolume, ml); 0 = not
 // learned, and typing 0 forgets it.
 struct DelayItem {
   const char *name;

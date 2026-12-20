@@ -1,7 +1,7 @@
 // ShotLearning.cpp: the values learned from the extractions (stop delays, barloss, first drop), kept, given and written.
 
 #include "ShotLearning.h"
-#include "LossCalibration.h"
+#include "../volume/LossCalibration.h"
 #include "../settings/ShotProfile.h"
 #include <string.h>
 
@@ -99,7 +99,7 @@ void ShotLearning::flushProfile() {
   }
 }
 
-// The first drop learned for the profile of the extraction (coffee/FirstDrop.h): given to the extraction, written once learned
+// The first drop learned for the profile of the extraction (volume/FirstDrop.h): given to the extraction, written once learned
 void ShotLearning::loadFirstDrop() {
   float delaySeconds, typicalMl;
   store_.loadFirstDrop(profile_, delaySeconds, typicalMl);

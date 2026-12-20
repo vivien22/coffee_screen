@@ -14,7 +14,7 @@
 #include "src/platform/ConsoleOut.h"
 #include <SPI.h>
 #include "src/settings/ShotProfile.h"
-#include "src/coffee/LossCalibration.h"
+#include "src/volume/LossCalibration.h"
 #include "src/settings/JournalFormat.h"
 #include "src/platform/Platform.h"   // PressureWindow (the stub queue of the pressure transducer)
 #include "TestSupport.h"

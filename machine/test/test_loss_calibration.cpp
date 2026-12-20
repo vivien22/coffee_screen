@@ -1,11 +1,11 @@
-// The correction of the loss by a weighing (coffee/LossCalibration.h, step 1a of logs/architecture_plan.md, 2026-12-19): the math moved
+// The correction of the loss by a weighing (volume/LossCalibration.h, step 1a of logs/architecture_plan.md, 2026-12-19): the math moved
 // out of ParameterEditor (display/) into the machine with no change of behaviour. Checked against a copy of the code it replaced
 // (ParameterEditor before 1a), value for value, on the cases of test_machine and a grid around them. How the machine uses it (CAL, the
 // scale, the loss from 1 bar) is tested by calibration(), turnOverResult() and the weighed tests of test_machine.
 #include <cstdio>
 #include <cmath>
 #include "src/Config.h"
-#include "src/coffee/LossCalibration.h"
+#include "src/volume/LossCalibration.h"
 #include "TestSupport.h"
 
 // ParameterEditor::applyCalibration() before step 1a, the weight entered (calibrationValue_) given as an int16_t as it was

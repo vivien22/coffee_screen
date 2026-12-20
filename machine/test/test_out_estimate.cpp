@@ -4,7 +4,7 @@
 #include <cstdio>
 #include <cmath>
 #include "src/Config.h"
-#include "src/coffee/OutEstimate.h"
+#include "src/volume/OutEstimate.h"
 #include "TestSupport.h"
 
 // Extraction #2: In and Out every 500 ms, tenths of ml (the CURVE line of the journal). Pre-infusion from 0, wait from 9 s, RUNNING

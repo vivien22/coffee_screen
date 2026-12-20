@@ -44,11 +44,11 @@ for t in test/test_*.cpp; do
   # the curve stops with the extraction in the tests, which read it at once; test_journal_tail has the curve that goes on
   case "$n" in test_journal_tail) EXTRA="$EXTRA -DJOURNAL_CURVE_TAIL=1";; *) EXTRA="$EXTRA -DJOURNAL_CURVE_TAIL=0";; esac
   # sources linked with the test (the test provides the stubs of what it does not link)
-  C="$B/$d/src/coffee/ExtractionController.cpp $B/$d/src/pump/FlowLimit.cpp $B/$d/src/boiler/BoilerCooldown.cpp $B/$d/src/coffee/StopDelay.cpp $B/$d/src/coffee/OutEstimate.cpp $B/$d/src/coffee/FlowVolume.cpp $B/$d/src/coffee/Scale.cpp $B/$d/src/coffee/ScaleVolume.cpp $B/$d/src/settings/ShotProfile.cpp $B/$d/src/pump/PressureControl.cpp $B/$d/src/pump/PressureCalibration.cpp $B/$d/src/pump/PumpController.cpp"
+  C="$B/$d/src/coffee/ExtractionController.cpp $B/$d/src/pump/FlowLimit.cpp $B/$d/src/boiler/BoilerCooldown.cpp $B/$d/src/volume/StopDelay.cpp $B/$d/src/volume/OutEstimate.cpp $B/$d/src/volume/FlowVolume.cpp $B/$d/src/volume/Scale.cpp $B/$d/src/volume/ScaleVolume.cpp $B/$d/src/settings/ShotProfile.cpp $B/$d/src/pump/PressureControl.cpp $B/$d/src/pump/PressureCalibration.cpp $B/$d/src/pump/PumpController.cpp"
   case "$n" in
     test_remote_settings) C="$B/$d/src/platform/ConsoleOut.cpp $B/$d/src/settings/RemoteSettings.cpp $B/$d/src/settings/Settings.cpp $B/$d/src/settings/Flash.cpp $B/$d/src/platform/Perf.cpp $B/$d/src/settings/ShotProfile.cpp";;
     test_puck_resistance) C="$C $B/$d/src/settings/ParameterEditor.cpp";;
-    test_loss_calibration) C="";;   # (header only: coffee/LossCalibration.h)
+    test_loss_calibration) C="";;   # (header only: volume/LossCalibration.h)
     test_first_drop) C="$C $B/$d/src/settings/Settings.cpp $B/$d/src/settings/Flash.cpp $B/$d/src/platform/Perf.cpp";;
     test_flow_recorder) C="$B/$d/src/coffee/FlowRecorder.cpp";;
     test_pressure_control) C="$B/$d/src/pump/PressureControl.cpp";;

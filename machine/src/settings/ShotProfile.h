@@ -138,7 +138,7 @@ struct ShotProfile {
     return menu != 0;
   }
 
-  // The first drop can be found as "1 bar, then a learned delay" (coffee/FirstDrop.h), read from the phases as they will run (the
+  // The first drop can be found as "1 bar, then a learned delay" (volume/FirstDrop.h), read from the phases as they will run (the
   // copy made with the settings of the menu: a wait of 0 s is not there): nothing to declare in the JSON.
   //   - a VOLUMETRIC target: the cup is counted (MANUAL, Time and a profile that only ends on time or pressure have nothing to correct)
   //   - the pump runs in EVERY phase: a soak with the pump off (the wait of the menu, Bloom) lets the drop come when the puck has

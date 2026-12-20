@@ -50,10 +50,10 @@
 #include "../settings/ExtractionState.h"  // the phases (ExtractionState)
 #include "../settings/Journal.h"   // EndReason
 #include "../pump/PumpController.h"   // the pump and the valve, the regulation of the pump
-#include "Volume.h"               // where the water is counted (the interface)
-#include "FlowVolume.h"           // the water from the flow sensors
-#include "Scale.h"                // the weights of the Bluetooth scale, sent by the phone app
-#include "ScaleVolume.h"          // the cup weighed by the scale (an AUTO extraction started while it is there)
+#include "../volume/Volume.h"               // where the water is counted (the interface)
+#include "../volume/FlowVolume.h"           // the water from the flow sensors
+#include "../volume/Scale.h"                // the weights of the Bluetooth scale, sent by the phone app
+#include "../volume/ScaleVolume.h"          // the cup weighed by the scale (an AUTO extraction started while it is there)
 #include "../settings/ShotProfile.h"           // the phases of the extraction (profile in the GaggiMate format)
 #include "PuckResistance.h"        // the end of the "Auto" pre-infusion
 #include "WaterEnd.h"              // the water is about to stop: the heater is told
@@ -156,7 +156,7 @@ class ExtractionController {
     // The loss counted from 1 bar (see FlowVolume::watchPressure()), given by the machine before the start
     void setBarLossMl(float ml) { flowVolume_.setBarLossMl(ml); }
     bool countedFromPressure() const { return flowVolume_.countedFromPressure(); }
-    // The first drop (coffee/FirstDrop.h) of the current (or last) extraction: the machine gives the values learned for the profile
+    // The first drop (volume/FirstDrop.h) of the current (or last) extraction: the machine gives the values learned for the profile
     // before the start and learns from the extraction once its weight is known
     FirstDrop &firstDrop() { return flowVolume_.firstDrop(); }
     bool firstDropUsed() const { return flowVolume_.firstDropUsed(); }
@@ -254,7 +254,7 @@ class ExtractionController {
     // profile (PUMP_LEVEL_FULL in the flush, the warm up and the cooldown), the level of the flow limit in RUNNING. The machine gives it to the dimmer (drivers/PumpDimmer.h).
     uint8_t pumpLevel() const { return pump_.level(); }
 
-    // The delay (seconds of flow) by which the pump is stopped before the target, see coffee/StopDelay.h. Each source has its own:
+    // The delay (seconds of flow) by which the pump is stopped before the target, see volume/StopDelay.h. Each source has its own:
     // the flow sensors and the scale. The machine gives the saved ones at the start-up and saves a new one when ...Learned() says
     // it changed. stopDelaySeconds(): the one of the source of the last extraction (for the journal).
     void setStopDelaySeconds(float seconds) { flowVolume_.setStopDelaySeconds(seconds); }
@@ -267,7 +267,7 @@ class ExtractionController {
     void setScaleLearningGain(float gain) { scaleVolume_.setLearningGain(gain); }
     float stopDelaySeconds() const { return volume_->stopDelaySeconds(); }
 
-    // ----- The scale (coffee/Scale.h, coffee/ScaleVolume.h) -----
+    // ----- The scale (volume/Scale.h, volume/ScaleVolume.h) -----
     // A weight sent by the phone app (grams), received now
     void scaleSample(float grams, uint32_t now) { scale_.sample(grams, now); }
     // The scale is there: the next AUTO extraction will be stopped on the weight

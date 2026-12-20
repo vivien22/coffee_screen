@@ -94,7 +94,7 @@ CJMCU-111 encoder, MAX31865 + PT100, heater driven by a model of the boiler, pum
   rely on them), the journal of 50 entries of 16 bytes (since 2026-11-24, to make room for the flow curves).
 
 - First drop without the scale (asked by the user 2026-12-19: "code first drop ... ne code pas en dur en fonction du profil"):
-  `coffee/FirstDrop.h` (pure logic, `test_first_drop`), 1 bar + a learned delay; the water of that interval against its learned typical
+  `volume/FirstDrop.h` (pure logic, `test_first_drop`), 1 bar + a learned delay; the water of that interval against its learned typical
   value corrects the count from 1 bar (`FlowVolume::pressureOffsetMl()`). Which profiles: `ShotProfile::countsFirstDrop()` (a volume
   target, the pump running in every phase), never a list of profiles. Learned by the scale (delay and typical water) and CAL (typical
   water) in `ShotLearning::learnFirstDrop()`; blank = nothing changes. Stored in the free pairs of bytes `FIRST_DROP_ADDRESSES`.
@@ -168,7 +168,7 @@ CJMCU-111 encoder, MAX31865 + PT100, heater driven by a model of the boiler, pum
   (`AppUpdate`, compared by the MD5 of the APK; `bridge/README.md`).
 - Bluetooth scale (asked by the user 2026-12-05): the app (`ScaleLink`, `TimemoreProtocol` = port of `bridge/lib/TimemoreDot`, keep
   both the same) connects to the Timemore Dot by itself and sends `w <grams>` (never answered) while the machine is connected.
-  An AUTO extraction started with fresh weights stops on the weight (`coffee/Scale`, `coffee/ScaleVolume`, Volume step 4 of
+  An AUTO extraction started with fresh weights stops on the weight (`volume/Scale`, `volume/ScaleVolume`, Volume step 4 of
   `docs/profiles/ARCHITECTURE.md`), own learned stop delay (EEPROM 8130, after the boot log 8110..8126), fallback to the flow
   sensors if the weight stops or drops, loss calibrated by the weight (no CAL offered). Water tests of 2026-12-05 ran 6 g over:
   the anticipation cap went from 8 to 20 g. While weights arrive the screen shows the weight of the scale as it is, tenths and
@@ -180,7 +180,7 @@ CJMCU-111 encoder, MAX31865 + PT100, heater driven by a model of the boiler, pum
   A cup LIFTED during the measure after the stop (fixed 2026-12-11, journal #180 said 7 g for 60 g): `ScaleVolume::update()` does not follow a weight
   more than `SCALE_LIFT_G` (3 g) under the highest of the last `SCALE_LIFT_SAMPLES` (16): the result stays that peak. Test `test_scale_volume`.
   The learned stop delays themselves are phone settings too (asked by the user 2026-12-07, first read only, then editable): `flowstop` / `scalestop`, hundredths of a s, `isDelaySetting()` / `setDelaySetting()` in RemoteSettings (not in `Settings`: own EEPROM place, written at once by `handleSettingsLine` of ConsoleCommands).
-  `barloss` (the loss counted from 1 bar of the puck pressure, `coffee/FlowVolume.h`, per profile, not listed for MANUAL, 0 to 25 ml kept in tenths) goes the same way.
+  `barloss` (the loss counted from 1 bar of the puck pressure, `volume/FlowVolume.h`, per profile, not listed for MANUAL, 0 to 25 ml kept in tenths) goes the same way.
 - Weights ~1 s late, until the scale is switched off (2026-12-08): the HCI log showed that the official app asks MTU 247 (then the
   Dot puts several frames in a packet) and ours did not: now `requestMtu(247)` before the discovery
   (the bridge needs nothing: NimBLE asks 255 by itself). The link details shown next to the scale state were removed. VALIDATED by the user on the phone (no lag any more). Why it works (a queue of one frame per packet) is NOT proven.
@@ -546,7 +546,7 @@ CJMCU-111 encoder, MAX31865 + PT100, heater driven by a model of the boiler, pum
   the mode THROUGH the cooldown too (asked by the user 2026-12-04).
 - The local branch `steam-flow-test` (serial `s<n>` / `x`) is a measurement tool only: never merge or push it.
 - 2026-11-26: the Out sensor melted (steam back through the OPV return). `FLOW_OUT_SENSOR` is commented out: A2 not read, and Out is
-  ESTIMATED (`coffee/OutEstimate.h`, 2026-11-28): 1.10 x (5.48 - flow In), 5.15 before 2026-12-02, in RUNNING without limit and MANUAL, 3 s after the phase
+  ESTIMATED (`volume/OutEstimate.h`, 2026-11-28): 1.10 x (5.48 - flow In), 5.15 before 2026-12-02, in RUNNING without limit and MANUAL, 3 s after the phase
   starts; fitted on journal extraction #2 only (the user asked to use only that one). The host tests build with -DFLOW_OUT_SENSOR
   (their made up flows), `test_out_estimate` without it. Planned: a Digmesa Nano Brass Ø1.2 (no divider, ~31 pulses/ml) at the boiler inlet, behind a check
   valve, measuring In − Out directly: the firmware will then use it as the net flow.

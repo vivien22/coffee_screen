@@ -1,10 +1,10 @@
-// The extraction stopped on the weight of the Bluetooth scale (coffee/Scale.h, coffee/ScaleVolume.h, ExtractionController).
+// The extraction stopped on the weight of the Bluetooth scale (volume/Scale.h, volume/ScaleVolume.h, ExtractionController).
 // Simulated: 5 ml/s of In while the pump runs, of which COFFEE_G_PER_S reach the cup; after the stop the puck still drips DRIP_G in
 // half a second or so. The scale gives the weight every 100 ms, SCALE_LAG_MS late, in tenths of a gram, as the Dot does through the app.
 #include "EEPROM.h"
 #include "src/Config.h"
 #include "src/coffee/ExtractionController.h"
-#include "src/coffee/Scale.h"
+#include "src/volume/Scale.h"
 #include <cstdio>
 #include <cmath>
 #include "TestSupport.h"

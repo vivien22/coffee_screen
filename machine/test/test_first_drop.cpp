@@ -1,11 +1,11 @@
-// The first drop without the scale (coffee/FirstDrop.h, asked by the user 2026-12-19): the detector alone, the rule that says which
+// The first drop without the scale (volume/FirstDrop.h, asked by the user 2026-12-19): the detector alone, the rule that says which
 // profiles use it (ShotProfile::countsFirstDrop(), read from the phases), whole extractions counted from 1 bar with the mock flow sensor,
 // and the place of the learned values in the EEPROM.
 #include <cstdio>
 #include <cmath>
 #include "EEPROM.h"
 #include "src/Config.h"
-#include "src/coffee/FirstDrop.h"
+#include "src/volume/FirstDrop.h"
 #include "src/settings/ShotProfile.h"
 #include "src/settings/Profiles.h"
 #include "src/coffee/ExtractionController.h"

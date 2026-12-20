@@ -11,11 +11,11 @@
                                          SET ...                                              (those common to the machine)
                                          END
   "s @<slot>" lists another profile than the chosen one, and "s @<slot> <name> <value>" changes a value of that profile.
-  The two stop delays the machine learns by itself (coffee/StopDelay.h: "flowstop" for the flow meters, "scalestop" for the scale)
-  and the loss counted from 1 bar of the puck pressure ("barloss", coffee/FlowVolume.h, in ml) are in the list too, with two decimals,
+  The two stop delays the machine learns by itself (volume/StopDelay.h: "flowstop" for the flow meters, "scalestop" for the scale)
+  and the loss counted from 1 bar of the puck pressure ("barloss", volume/FlowVolume.h, in ml) are in the list too, with two decimals,
   and can be changed like the others: they are not in Settings (they have their own place in the EEPROM, the machine reads and writes
   them), so they have their own functions below. So do "dropdelay" (s) and "dropvolume" (ml), the values learned for the first drop
-  (coffee/FirstDrop.h), listed only for a profile that uses it; 0 = not learned.
+  (volume/FirstDrop.h), listed only for a profile that uses it; 0 = not learned.
   "s <name> <value>" changes one and answers "OK <name> <value>" or "ERR <reason>" (the machine does it, CoffeeMachine).
   <lowest> is not 0 for a setting that is either 0 (off) or at least that value.
 

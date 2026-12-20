@@ -32,7 +32,7 @@
 
     w   a weight of the Bluetooth scale, a LINE: "w 36.4" (grams, a dot or a comma, may be negative). The phone app sends one for
         every weight the scale gives (~10 a second); the console only reads it (takeWeight()), the machine gives it to
-        coffee/Scale.h. The machine NEVER answers it: a host that stops reading can not block the USB write (see ConsoleOut.h).
+        volume/Scale.h. The machine NEVER answers it: a host that stops reading can not block the USB write (see ConsoleOut.h).
 
     a   the battery of the scale, a LINE: "a 80" (percent, 0 to 100). The ESP32 bridge sends it once when the scale is there, before
         its first weight (takeBattery()); the machine shows it for SCALE_BATTERY_SHOW_MS. Never answered, as w

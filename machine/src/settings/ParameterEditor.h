@@ -3,7 +3,7 @@
 
   It holds the working values (not saved yet: the machine saves them), which parameter the encoder sets, the cycle of the double
   push, the limits of each value, and the cup weight entered in CAL (the correction of the loss it gives is computed by the machine,
-  coffee/LossCalibration, and comes back through setLoss()).
+  volume/LossCalibration, and comes back through setLoss()).
 
   The machine owns it (CoffeeMachine::editor_, the one owner of the settings in force): every change is made here, by the machine
   or by coffee/ParameterPanel, which then tells the screen what changed. ScreenController only reads it (a const reference) to draw
@@ -81,7 +81,7 @@ class ParameterEditor {
     // The entry of CAL, the cup weight that calibrates the loss (see Config.h). offerCalibration(): an AUTO extraction that gave
     // estimateMl is over, the CAL parameter joins the cycle, starting at estimateMl (the cup weight is entered there).
     // withdrawCalibration(): it leaves the cycle (new extraction, CAL validated). The correction itself is the machine's
-    // (CoffeeMachine::validateCalibration(), coffee/LossCalibration), which gives the new loss to setLoss().
+    // (CoffeeMachine::validateCalibration(), volume/LossCalibration), which gives the new loss to setLoss().
     void offerCalibration(uint16_t estimateMl);
     void withdrawCalibration() { calibrationAvailable_ = false; }
     void setLoss(float loss) { settings_.loss = loss; }   // the loss corrected by a weighing (CAL or the scale)

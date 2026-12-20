@@ -406,7 +406,7 @@ one per profile (4.4 ml at first, then corrected by the scale or by CAL). Withou
 1 bar, the cup is In − Out − loss as before, with the loss of the settings. The journal keeps in `loss` all the water that is not in the
 cup.
 
-**The first drop** (`coffee/FirstDrop.h`, 2026-12-19, from the study of `tools/first_drop/compte_rendu.md`). The first drop falls a
+**The first drop** (`volume/FirstDrop.h`, 2026-12-19, from the study of `tools/first_drop/compte_rendu.md`). The first drop falls a
 fairly constant **delay** after 1 bar (1.7 s of standard deviation on 11 weighed coffees), not after a constant volume. The water pumped
 between 1 bar and that moment changes with the grind and the dose, and a constant loss cannot follow it: once the learned delay is
 reached, the cup gains the difference between the **typical** water of that interval and the water of this coffee (at most 10 ml either
@@ -749,7 +749,7 @@ scale (during a weighed extraction a tare makes the machine go on with the flow 
 stays on while the scale is connected.
 
 An AUTO extraction started while weights arrive (one less than `SCALE_TIMEOUT_MS` ago) is **stopped on the weight in the cup**
-(`coffee/ScaleVolume.h`): the weight at the start is the zero (the cup can be on the scale, tared or not; the app never tares),
+(`volume/ScaleVolume.h`): the weight at the start is the zero (the cup can be on the scale, tared or not; the app never tares),
 the target volume of the screen is then grams. The flow sensors keep counting beside it: the pre-infusion (in ml or Auto), the
 heater and the arc use In - Out as before.
 
@@ -813,7 +813,7 @@ On 2026-11-26 the Out sensor melted: in the steaming mode, steam came back from 
 sensor is. It was replaced on 2026-12-02 (the Digmesa, see [Calibration](#-calibration-of-the-flow-sensors)) and
 `FLOW_OUT_SENSOR` is defined again: the estimate below is not used. It applies when `FLOW_OUT_SENSOR` is commented out in
 `Config.h` (no working sensor): the input A2 is then not read at all, and **the water the OPV sends back is estimated** from
-the flow In (`coffee/OutEstimate.h`).
+the flow In (`volume/OutEstimate.h`).
 
 **The estimate.** The vibration pump gives less water as the pressure rises, and once the pressure reaches the OPV, the OPV sends a
 part of it back to the tank. The drop of the flow In below the free flow of the pump tells how much:
@@ -1379,12 +1379,13 @@ src/
     ExtractionController   extraction state machine: phases, setpoints of the pump, safeties, cup volume
     ShotLearning           what is learned from the extractions outside the settings (stop delays, barloss, first drop), kept per profile and written when quiet
     MachineModes           the steaming mode, the cooldown of the boiler that follows it and the standby; whether the boiler may heat
-    StopDelay              the stop before the target and the delay it learns (pure logic)
-    LossCalibration        the loss corrected by a weighing of the cup, CAL or the scale (pure logic)
     WaterEnd               the water is about to stop: predicted from what is left (pure logic)
-    OutEstimate            the water of the OPV estimated from the flow In, without the Out sensor (pure logic)
     ExtractionJournal      the line and the flow curve of the AUTO extraction, for the journal
     FlowRecorder           the curve of the flow In and Out of an extraction
+  volume/
+    StopDelay              the stop before the target and the delay it learns (pure logic)
+    LossCalibration        the loss corrected by a weighing of the cup, CAL or the scale (pure logic)
+    OutEstimate            the water of the OPV estimated from the flow In, without the Out sensor (pure logic)
   boiler/
     HeaterController       the relay of the heater: its window, what keeps it off
     BoilerControl          the power needed, from a model of the boiler (pure logic)

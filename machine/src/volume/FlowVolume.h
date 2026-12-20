@@ -31,7 +31,7 @@ class FlowVolume : public Volume {
     // in the cup)
     float pressureOffsetMl() const { return puckFull_ ? puckFullMl_ - firstDrop_.correctionMl() : 0.0f; }
 
-    // The first drop (coffee/FirstDrop.h): used in this extraction (ShotProfile::countsFirstDrop(), given after begin()), the values
+    // The first drop (volume/FirstDrop.h): used in this extraction (ShotProfile::countsFirstDrop(), given after begin()), the values
     // learned for the profile, the weight of the scale on every pass of a weighed extraction, and what was found
     void useFirstDrop(bool on) { firstDropOn_ = on; }
     bool firstDropUsed() const { return firstDropOn_; }

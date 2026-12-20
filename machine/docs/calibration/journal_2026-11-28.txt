@@ -3,7 +3,7 @@
 #
 # Extractions to keep:
 #   #2  the last AUTO extraction with the Out sensor working (2026-11-26): In 159.2 ml, Out 41.9 ml MEASURED. The fit of the
-#       estimated Out (src/coffee/OutEstimate.h, test/test_out_estimate.cpp) is made on it.
+#       estimated Out (src/volume/OutEstimate.h, test/test_out_estimate.cpp) is made on it.
 #   #11 the first AUTO extraction with the Out ESTIMATED (no sensor, 2026-11-28): Out 23.5 ml estimated, cup weighed 49 g for 60 ml.
 #
 # From #4 on the loss shows 0.0: it was above 63.75 ml and the field (quarters of ml, one byte) wrapped. The real loss of #11 was

@@ -1,4 +1,4 @@
-// The count from 1 bar (coffee/FlowVolume.h, PUCK_FULL_* in Config.h): without the scale, once the pressure says the puck is full, the
+// The count from 1 bar (volume/FlowVolume.h, PUCK_FULL_* in Config.h): without the scale, once the pressure says the puck is full, the
 // cup is the water counted since then less the small loss of that count; without it, the water since the start less the loss.
 // Simulated: 5 ml/s of In while the pump runs, the pressure jumps to 9 bar once `fullAt` ml went in.
 #include "EEPROM.h"

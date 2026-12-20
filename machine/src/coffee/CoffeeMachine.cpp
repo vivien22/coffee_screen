@@ -3,7 +3,7 @@
 #include "CoffeeMachine.h"
 #include "../Config.h"
 #include "../Debug.h"
-#include "LossCalibration.h"
+#include "../volume/LossCalibration.h"
 #include "../settings/BootLog.h"
 #include "../platform/ConsoleOut.h"
 #include "../platform/Platform.h"
@@ -93,7 +93,7 @@ void CoffeeMachine::update() {
     }
     float grams;
     if (console_.takeWeight(grams)) {
-      extraction_.scaleSample(grams, millis());   // a weight of the Bluetooth scale, sent by the phone app (coffee/Scale.h)
+      extraction_.scaleSample(grams, millis());   // a weight of the Bluetooth scale, sent by the phone app (volume/Scale.h)
     }
     if (console_.takeBattery(scaleBattery_)) {
       scaleBatteryKnown_ = true;
@@ -356,7 +356,7 @@ bool CoffeeMachine::flashQuiet() const {
 }
 
 // The weight entered in CAL is validated: written in the journal (last entry = the extraction CAL was offered for) only if it was
-// changed, then the loss is corrected (coffee/LossCalibration). In the settings mode: push of the select button, start button,
+// changed, then the loss is corrected (volume/LossCalibration). In the settings mode: push of the select button, start button,
 // leaving the mode. A weight left as the estimate corrects nothing.
 void CoffeeMachine::validateCalibration() {
   if (journal_.writePending()) {

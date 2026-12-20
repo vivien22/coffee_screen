@@ -86,7 +86,7 @@ static const int SETTINGS_REMOTE_ADDRESS = 8100;
 static const int SETTINGS_REMOTE_SIZE = 10;     // the whole area up to the log of the restarts (8110)
 static const int SETTINGS_REMOTE_OLD_SIZE = 7;   // the shortest area still read
 
-// The stop delay learned on the scale (float, seconds; coffee/ScaleVolume.h): after the settings of the phone, out of what
+// The stop delay learned on the scale (float, seconds; volume/ScaleVolume.h): after the settings of the phone, out of what
 // journal_clear erases. Blank (NaN) or out of range = SCALE_STOP_DELAY_DEFAULT_S.
 static const int SCALE_STOP_DELAY_ADDRESS = 8130;   // after the log of the restarts (settings/BootLog.h, 8110..8126)
 
@@ -95,10 +95,10 @@ static const int SCALE_STOP_DELAY_ADDRESS = 8130;   // after the log of the rest
 // Blank or out of range = STOP_DELAY_DEFAULT_S.
 static const int PROFILE_STOP_DELAY_ADDRESS = 8140;
 static const uint8_t PROFILE_STOP_DELAY_SLOTS = 8;   // slots 1..8 (the profiles use 1..7: the place of the slot 8 holds first drops)
-// The loss counted from 1 bar (coffee/FlowVolume.h) of each profile, by SLOT, one byte each in tenths of ml. Blank (255) or out of
+// The loss counted from 1 bar (volume/FlowVolume.h) of each profile, by SLOT, one byte each in tenths of ml. Blank (255) or out of
 // range = DEFAULT_BAR_LOSS_ML.
 static const int BAR_LOSS_ADDRESS = 8172;   // .. 8179
-// The first drop learned for each profile (coffee/FirstDrop.h), by SLOT: two bytes, the delay from 1 bar in tenths of a second and the
+// The first drop learned for each profile (volume/FirstDrop.h), by SLOT: two bytes, the delay from 1 bar in tenths of a second and the
 // typical water of that interval in halves of ml. Blank (255) = not learned. The data flash had no 16 free bytes in a row: the pairs
 // are in the free places left between the other values (8096..8099, 8127..8128 after the log of the restarts, 8134..8139 after the
 // scale delay, 8168..8171 = the unused slot 8 of the stop delays).

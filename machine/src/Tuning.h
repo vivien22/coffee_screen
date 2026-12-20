@@ -174,7 +174,7 @@
 // the input is not read at all, and the water the OPV sends back to the tank is ESTIMATED from the drop of the flow In (see "Without
 // the Out sensor" in docs/DOCUMENTATION.md); the cooldown of the boiler does not need it.
 #define FLOW_OUT_SENSOR
-// The estimate (coffee/OutEstimate.h): Out = GAIN x (FREE_FLOW - flow In), while the pump runs at full power in RUNNING or MANUAL (no
+// The estimate (volume/OutEstimate.h): Out = GAIN x (FREE_FLOW - flow In), while the pump runs at full power in RUNNING or MANUAL (no
 // flow limit), from OUT_ESTIMATE_SETTLE_MS after the start of the phase. Fitted on extraction #2 of the journal (2026-11-26): over the
 // part where it applies, 35.2 ml estimated, 35.0 measured. Not used with the Out sensor.
 #define OUT_ESTIMATE_FREE_FLOW       5.48f     // ml/s: the flow In of the pump that nothing holds back (5.15 with the old In factor 12.56)
@@ -228,7 +228,7 @@
 #define DEFAULT_BAR_LOSS_ML          4.4f      // the loss counted from there, until it has been corrected (mean of the five above)
 #define BAR_LOSS_MAX_ML              25.0f
 
-// The first drop (coffee/FirstDrop.h, 2026-12-19): from 1 bar, a learned delay; the water of that interval corrects the count from 1 bar.
+// The first drop (volume/FirstDrop.h, 2026-12-19): from 1 bar, a learned delay; the water of that interval corrects the count from 1 bar.
 // Only for a profile that ShotProfile::countsFirstDrop() accepts, and only once the scale has shown a first drop for that profile.
 #define FIRST_DROP_WEIGHT_G            0.3f      // the cup weight that says the first drop fell (the Dot jumps 0.3 to 0.6 g at once)...
 #define FIRST_DROP_WEIGHT_HOLD_MS      3000UL    // ...if it stays over it this long
@@ -341,8 +341,8 @@
 #define STOP_LEARN_MIN_ML_PER_S      2.0f      // no learning from an extraction stopped under this flow (too noisy)
 #define STOP_ANTICIPATION_MAX_ML     6.0f      // the pump never stops more than this before the target
 
-// ---------- The scale (a Timemore Dot read by the phone app, which sends "w <grams>" on the serial line: coffee/Scale.h) ----------
-// An AUTO extraction started while the weight arrives is stopped on the WEIGHT in the cup (coffee/ScaleVolume.h, 1 g = 1 ml of the
+// ---------- The scale (a Timemore Dot read by the phone app, which sends "w <grams>" on the serial line: volume/Scale.h) ----------
+// An AUTO extraction started while the weight arrives is stopped on the WEIGHT in the cup (volume/ScaleVolume.h, 1 g = 1 ml of the
 // target), the flow sensors still count beside it: if the weight stops coming (phone, Bluetooth) or drops (cup taken), the extraction
 // goes on with them at once. The weight comes ~10 times a second and late (the filter of the scale, Bluetooth, the phone): the stop
 // before the target is learned on the weight, with a delay of its own (it is longer than the one of the flow sensors).

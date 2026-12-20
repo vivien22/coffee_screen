@@ -149,7 +149,7 @@ poids final est prédit à ±16 g. Les détecteurs à pression ne sont pas touch
 
 ## 8. FirstDrop.h, codé (2026-12-19)
 
-- `machine/src/coffee/FirstDrop.h`, en logique pure, testé par `test/test_first_drop.cpp` : la classe seule, la règle sur les vrais
+- `machine/src/volume/FirstDrop.h`, en logique pure, testé par `test/test_first_drop.cpp` : la classe seule, la règle sur les vrais
   profils, des extractions simulées et la place dans l'EEPROM. `tools/check.sh` passe en entier (RAM 21,1 Ko). **Rien n'est flashé.**
 - **Quels profils** : c'est déduit des phases, sans liste de profils ni champ JSON (`ShotProfile::countsFirstDrop()`). Il faut une cible
   de volume dans la tasse (Manual et Time n'en ont pas) et la pompe en marche dans **toutes** les phases. Un trempage pompe arrêtée
