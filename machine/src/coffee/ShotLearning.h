@@ -6,7 +6,7 @@
     - the loss counted from 1 bar (barloss, coffee/FlowVolume.h), corrected by a cup weighed by the scale or entered in CAL;
     - the first drop (coffee/FirstDrop.h), learned from the same weights.
   It knows the profile of the last extraction (profile()): its values are kept here, given to the extraction before the start, and
-  written once learned. The writes wait for writeFlash() of the machine, which asks writePending() and lets writeNext() do ONE block
+  written once learned. The writes wait for the StorageScheduler (settings/), which asks writePending() and lets writeNext() do ONE block
   operation of the data flash in a quiet pass; flushProfile() writes those of the profile at once (nothing runs) before another
   profile's are read or written.
 
@@ -22,8 +22,9 @@
 #include "../Config.h"
 #include "ExtractionController.h"
 #include "../settings/Settings.h"
+#include "../settings/StorageScheduler.h"
 
-class ShotLearning {
+class ShotLearning : public LearnedWrites {
   public:
     ShotLearning(ExtractionController &extraction, SettingsStore &store) : extraction_(extraction), store_(store) {}
 
@@ -45,10 +46,10 @@ class ShotLearning {
     void learnFromCal(bool weightEntered, float cupG);
     void learnFromWeight(float grams);
 
-    // The writes to the data flash (CoffeeMachine::writeFlash()): something waits; ONE block operation for the first one that waits
+    // The writes to the data flash (settings/StorageScheduler.h): something waits; ONE block operation for the first one that waits
     // (stop delay, barloss, first drop, stop delay of the scale)
-    bool writePending() const { return stopDelayPending_ || barLossPending_ || firstDropPending_ || scaleStopDelayPending_; }
-    void writeNext();
+    bool writePending() const override { return stopDelayPending_ || barLossPending_ || firstDropPending_ || scaleStopDelayPending_; }
+    void writeNext() override;
     void flushProfile();   // those of profile() at once (the stop delay of the scale is not one of them)
 
     uint8_t profile() const { return profile_; }   // the profile of the last extraction (journal)

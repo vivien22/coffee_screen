@@ -134,7 +134,8 @@ void CoffeeMachine::update() {
   platformTrace(TRACE_FLASH);
   {
     TaskScope task(TASK_FLASH);
-    writeFlash(now);   // the settings, the journal, the stop delay and the curves that wait for a quiet moment
+    // the settings, the journal, the learned values and the curves that wait for a quiet moment (settings/StorageScheduler.h)
+    storage_.run(now, flashQuiet() && !screen_.animating());
   }
 
   // ----- 3. Temperature, standby and heater -----
@@ -252,7 +253,7 @@ void CoffeeMachine::updateExtraction(uint32_t now) {
                     temperature_.isValid() ? &celsius : nullptr, heater_.dutyPercent());
   }
 
-  // The delays of the stop before the target that were learned: kept for the next extractions (written by writeFlash())
+  // The delays of the stop before the target that were learned: kept for the next extractions (written by storage_)
   learning_.update();
   // The water that came after the stop is counted: the final volume of an extraction without flush is shown again (with a
   // flush the screen already follows it). Shown here, when it happens, and not by the screen feed (section 4): like the drop below.
@@ -324,7 +325,7 @@ void CoffeeMachine::checkPressure(uint32_t now) {
 }
 
 // The line for the journal of the last extractions (EEPROM, see Journal.h) is made when its values are final, and written by
-// writeFlash() when the extraction (its flush) is over: the data flash is never written while the pump may have to stop.
+// storage_ when the extraction (its flush) is over: the data flash is never written while the pump may have to stop.
 void CoffeeMachine::captureJournal() {
   const Settings &settings = editor_.settings();
   JournalEntry entry;   // the sequence, the temperature at the start and the weight are set by the journal
@@ -352,33 +353,6 @@ void CoffeeMachine::captureJournal() {
 // flush, warm up or cooldown. The stop of the pump must never wait.
 bool CoffeeMachine::flashQuiet() const {
   return !extraction_.isActive() && !modes_.cooldown() && !calibration_.active();
-}
-
-// The writes to the data flash that are due: ONE block operation at most per pass (the loop never waits for two), and none while the
-// extraction is going on or the screen is animating. By priority: the entry of the journal, the learned stop delay, the settings
-// (SETTINGS_SAVE_DELAY_MS after the last change, so that a series of changes is written once), the pieces of the curve, then (no
-// write) the line "NEWSHOT" for the bridge, which reads the journal again, then the
-// cause of this start (BOOT_LOG_WRITE_DELAY_MS after it).
-void CoffeeMachine::writeFlash(uint32_t now) {
-  if (!flashQuiet() || screen_.animating()) {
-    return;
-  }
-
-  if (journal_.writePending()) {
-    journal_.write();
-  } else if (learning_.writePending()) {
-    learning_.writeNext();   // the stop delay, barloss, first drop, stop delay of the scale (coffee/ShotLearning.h)
-  } else if (settingsPending_ && (uint32_t)(now - settingsChangedAt_) >= SETTINGS_SAVE_DELAY_MS) {
-    settingsPending_ = false;
-    store_.save(pendingSettings_);
-  } else if (journal_.curvePending()) {
-    journal_.stepCurve();
-  } else if (journal_.takeChanged()) {   // the line and its curve are in the flash: whoever keeps a copy reads them now
-    consoleStart(true);
-    consolePrintln("NEWSHOT");
-  } else if (bootLogPending() && now >= BOOT_LOG_WRITE_DELAY_MS) {
-    bootLogWrite();   // the cause of this start, once the board has run a while (settings/BootLog.h)
-  }
 }
 
 // The weight entered in CAL is validated: written in the journal (last entry = the extraction CAL was offered for) only if it was
@@ -423,7 +397,7 @@ void CoffeeMachine::calibrateByWeight() {
   if (LossCalibration::byWeight(loss, extraction_.netVolumeMl(), (float)weight)) {
     editor_.setLoss(loss);
     extraction_.setLossMl(loss);
-    saveSettings();   // the loss (written by writeFlash() a moment later)
+    saveSettings();   // the loss (written by storage_ a moment later)
   }
 }
 
@@ -939,19 +913,16 @@ void CoffeeMachine::applyRemoteSettings(const Settings &settings, bool boilerSwi
 }
 
 // The settings are validated: the temperature is applied to the heater at once, and they are to be written to the EEPROM once the
-// user has stopped changing things for SETTINGS_SAVE_DELAY_MS (writeFlash()): a block of the data flash is erased and programmed for
-// each write, and the loop waits for it. What is being edited afterwards is not saved with them: the values are copied here.
+// user has stopped changing things for SETTINGS_SAVE_DELAY_MS (storage_): a block of the data flash is erased and programmed for
+// each write, and the loop waits for it. What is being edited afterwards is not saved with them: storage_ copies the values.
 void CoffeeMachine::saveSettings() {
-  pendingSettings_ = editor_.settings();
-  settingsPending_ = true;
-  settingsChangedAt_ = millis();
+  storage_.saveSettings(editor_.settings());
   applySetpoint();
 }
 
 // The same, written at once: the extraction that starts must not be delayed by a write, and does not allow one.
 void CoffeeMachine::saveSettingsNow() {
-  settingsPending_ = false;
-  store_.save(editor_.settings());   // nothing is written if nothing changed
+  storage_.saveSettingsNow(editor_.settings());
   applySetpoint();
 }
 

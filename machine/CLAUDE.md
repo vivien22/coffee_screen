@@ -131,7 +131,7 @@ CJMCU-111 encoder, MAX31865 + PT100, heater driven by a model of the boiler, pum
   without asking. If the entry layout changes, run `pio run -e journal_clear -t upload` once (tools/journal_clear.cpp erases EEPROM 24..8191, settings kept) before flashing the machine, or the old entries are misread. AUTO extractions only (`journalPending_` is not set in MANUAL), whichever phase they ended in.
   `ExtractionController::endedBy()` keeps the FIRST reason (target, user, no water, max time) with the phase;
   `CoffeeMachine::captureJournal()` makes the entry when `endReason()` is set and `settlePending()` is over (the water after the stop is
-  counted), once, and `writeFlash()` writes it when the extraction (its flush) is over (`add()` = ONE block operation: entry + next slot); the start temperature is taken in `startExtraction()`.
+  counted), once, and `StorageScheduler::run()` (`settings/StorageScheduler.h`) writes it when the extraction (its flush) is over (`add()` = ONE block operation: entry + next slot); the start temperature is taken in `startExtraction()`.
 - Read it WITHOUT flashing: the machine answers the letter `j` on its USB serial line (115200 baud) with `JOURNAL`, one line per
   extraction (the last first) and `END` (`src/console/SerialConsole.{h,cpp}`, the entry line is made by `src/settings/JournalFormat.cpp`,
   integers only, same format as before). The letter `e` prints (and resets) the counters of the filters of the encoder push (asked 2026-12-08, see above). The letter `p` prints one line of the performance trace (`src/platform/Perf.{h,cpp}`: longest loop pass,
@@ -147,7 +147,7 @@ CJMCU-111 encoder, MAX31865 + PT100, heater driven by a model of the boiler, pum
 - Standby screen off (asked by the user 2026-12-08): `STANDBY_SCREEN_OFF_MINUTES` 10 after the standby began the backlight goes off
   (`ScreenController::standbyScreenOff()`), until the wake-up. A setting of the phone since the same day: `screenoff`, the 8th value
   of the remote area (10 bytes, 8100..8109: it is FULL, the boot log is at 8110).
-- The console line `NEWSHOT` (asked by the user 2026-12-12): printed by `writeFlash()` once a line of the journal (or its CAL weight)
+- The console line `NEWSHOT` (asked by the user 2026-12-12): printed by `StorageScheduler::run()` once a line of the journal (or its CAL weight)
   and its curve are in the flash (`ExtractionJournal::takeChanged()`); the bridge then reads `j` to renew its copy. Test
   `journalNotified()` of `test_machine`.
 - ESP32 bridge (`bridge/` of this repository, 2026-12-08): the ESP32-S3 as USB host of the R4: scale, journal page over Wi-Fi, R4 flash
@@ -195,7 +195,7 @@ CJMCU-111 encoder, MAX31865 + PT100, heater driven by a model of the boiler, pum
   `remoteSettings()` of `test_machine`.
 - Flow curves (branch journal-flow-curves, asked by the user 2026-11-24 to see the flow In / Out and the volume Out in time): `coffee/FlowRecorder.{h,cpp}` takes one
   sample every `CURVE_SAMPLE_MS` = 500 ms (the water through In and Out since the previous sample, tenths of ml, uint8) from the start of an AUTO extraction until
-  `captureJournal()`; since 2026-12-06 (asked by the user: keep everything of every curve, as many curves as fit; losing the old curves once was accepted) the curves are a CHAIN of records of variable length in 975..7999 (`CURVE_AREA_END`), each written right after the previous one, wrapping to 975 over the oldest; header of 6 bytes = sequence, count (<= `CURVE_SAMPLES` 180), flags weighed / pressure, address of the previous record, CRC-8; then In / Out, the pressure of every sample, the weight of every sample (no truncation). The head (address of the newest record) is at EEPROM 22..23 (`CURVE_HEAD_ADDRESS`), written LAST. `walkCurves()` goes back from the head and stops at a record that is not contiguous (one wrap allowed, then nothing under the end of the newest), whose sequence is not older, or whose header is not plausible; checksum checked on the record read. 30 s = 366 B, 19 curves; with the pressure and weighed 486 B, 14. The curve stops with the extraction (`JOURNAL_CURVE_TAIL` 0 since 2026-12-17, asked by the user; 1 = it goes on up to 90 s). Old slots are ignored without `journal_clear`. `Journal::beginCurve / stepCurve / readCurve(sequence, samples, count, &weighed, &pressure) / curveCount()`: `stepCurve()` is ONE block operation of the data flash (1 to 3: the second block of the record first, the header block, then the head if it is in another block), called by `CoffeeMachine::writeFlash()` one per pass and never during an extraction; `curvesFit()` keeps a smaller EEPROM safe). The sequence number links a curve to its entry. `j` prints `CURVE #n 500 ms N | in ... | out ...` lines after the entries (`SerialConsole::printCurve`: the header in a small buffer, then each number with `Serial.print`, no line buffer),
+  `captureJournal()`; since 2026-12-06 (asked by the user: keep everything of every curve, as many curves as fit; losing the old curves once was accepted) the curves are a CHAIN of records of variable length in 975..7999 (`CURVE_AREA_END`), each written right after the previous one, wrapping to 975 over the oldest; header of 6 bytes = sequence, count (<= `CURVE_SAMPLES` 180), flags weighed / pressure, address of the previous record, CRC-8; then In / Out, the pressure of every sample, the weight of every sample (no truncation). The head (address of the newest record) is at EEPROM 22..23 (`CURVE_HEAD_ADDRESS`), written LAST. `walkCurves()` goes back from the head and stops at a record that is not contiguous (one wrap allowed, then nothing under the end of the newest), whose sequence is not older, or whose header is not plausible; checksum checked on the record read. 30 s = 366 B, 19 curves; with the pressure and weighed 486 B, 14. The curve stops with the extraction (`JOURNAL_CURVE_TAIL` 0 since 2026-12-17, asked by the user; 1 = it goes on up to 90 s). Old slots are ignored without `journal_clear`. `Journal::beginCurve / stepCurve / readCurve(sequence, samples, count, &weighed, &pressure) / curveCount()`: `stepCurve()` is ONE block operation of the data flash (1 to 3: the second block of the record first, the header block, then the head if it is in another block), called by `StorageScheduler::run()` one per pass and never during an extraction; `curvesFit()` keeps a smaller EEPROM safe). The sequence number links a curve to its entry. `j` prints `CURVE #n 500 ms N | in ... | out ...` lines after the entries (`SerialConsole::printCurve`: the header in a small buffer, then each number with `Serial.print`, no line buffer),
   `journal_viewer.html` draws them (flow In / Out, volume Out, hover, smoothing). A weighed extraction (bit `weighed` of the entry, since 2026-12-05, asked by the user)
   has the weight too after the In / Out samples (int8, change in tenths of g, every sample), printed as `| weight ...`, drawn instead of the volume Out; `journal_view.py` ignores them. Tests: `test_flow_recorder`, `test_journal`,
   `test_serial_console`, `journal()` of `test_machine` (the stub EEPROM is now 8 KB). After this layout change run `pio run -e journal_clear -t upload` once (it now erases 24..8191 block by block, settings kept) before flashing the machine; NOT needed for the layout of 2026-11-25 (checksum).
@@ -209,8 +209,8 @@ CJMCU-111 encoder, MAX31865 + PT100, heater driven by a model of the boiler, pum
   and timed in `platform/Perf` (console command `p`). The stub EEPROM (`test/stubs/EEPROM.h`) counts `blockOps` like the board. Do not add
   `EEPROM.update/put` calls in a loop: build the bytes and give them to `flashWrite()`.
 - `SettingsStore::save()` / `saveStopDelay()` = one block operation. `CoffeeMachine`: `saveSettings()` only marks the settings (a copy, applies the setpoint at once),
-  `writeFlash()` writes them `SETTINGS_SAVE_DELAY_MS` (1.5 s) after the last change; `saveSettingsNow()` (extraction start) writes at once.
-  `writeFlash()` does ONE block operation per pass at most and NONE while `!flashQuiet()` (an extraction is active, except FLUSH_WAIT where the pump
+  `StorageScheduler::run()` (`settings/StorageScheduler.h`) writes them `SETTINGS_SAVE_DELAY_MS` (1.5 s) after the last change; `saveSettingsNow()` (extraction start) writes at once.
+  It does ONE block operation per pass at most and NONE while `!CoffeeMachine::flashQuiet()` (an extraction is active, except FLUSH_WAIT where the pump
   is off) or `screen_.animating()`: journal entry (captured at the end of the extraction by `captureJournal()`, written by `ExtractionJournal::write()`),
   stop delay, settings, then the pieces of the curve. `validateCalibration()` writes a pending journal entry first (the weight goes into it).
 
@@ -392,7 +392,7 @@ CJMCU-111 encoder, MAX31865 + PT100, heater driven by a model of the boiler, pum
   delays (flow sensors per profile, scale), barloss and the first drop, with the profile of the last extraction (`profile()`), their
   "to be written" flags and the CAL offered once (`calibrationDue()`). `prepare(profile)` before a start (writes what the last
   extraction left, gives this profile's values), `update()` after the extraction in each pass, `learnFromCal()` / `learnFromWeight()`
-  when counted from 1 bar; `writeFlash()` asks `writePending()` and lets `writeNext()` do one block operation, at the same place in
+  when counted from 1 bar; `StorageScheduler::run()` asks `writePending()` and lets `writeNext()` do one block operation, at the same place in
   its order as before. The loss of the settings (`Settings::loss`), the journal and the screen stay in the machine
   (`validateCalibration()`, `calibrateByWeight()`). The console reads and sets the learned values through `ConsoleHost`, which the
   machine hands on to it.
@@ -403,6 +403,9 @@ CJMCU-111 encoder, MAX31865 + PT100, heater driven by a model of the boiler, pum
   (`endSettingsMode()`, `saveSettings()`, which reads `steaming()` for the setpoint). Since this step `CoffeeMachine::update()` reads
   as a row of steps: console, `updateInputs()`, `updateControl()`, dimmer, storage, `updateBoiler()`, `takeSnapshot()`,
   `updateScreen()`; the mechanisms of the R4 (`oddPass_`, `TaskScope`, `PerfScope`, `platformTrace`) stay.
+- `settings/StorageScheduler` (step 5, 2026-12-20; `storage_`): the writes to the data flash that can wait, in their order, and the
+  copy of the settings that wait. It sees the journal and the learned values through `JournalWrites` and `LearnedWrites` (`settings/`
+  includes nothing of `coffee/`); the machine tells it when it is quiet (`flashQuiet() && !screen_.animating()`).
 - Still a prototype: no EEPROM versioning or migration. When the layout changes, change `SETTINGS_MAGIC`: the
   settings take their defaults once.
 - One change per commit when several are asked. A risky refactor is tried on a branch, its flash size measured, and
@@ -431,7 +434,7 @@ CJMCU-111 encoder, MAX31865 + PT100, heater driven by a model of the boiler, pum
   weighed) starts NOTHING (review 2026-12-08): the journal line of the last extraction, its CAL and its learned delay come first.
 - The writes at the start of an extraction (`saveSettingsNow()`, `ExtractionJournal::prepare()`: a pending line, the rest of the
   curve) are done BEFORE the pump starts; `ExtractionJournal::start()` writes nothing. The `s` list writes nothing (a learned delay
-  that waits is listed from RAM). `BootLog` keeps the start in RAM, `writeFlash()` writes it `BOOT_LOG_WRITE_DELAY_MS` (30 s) later:
+  that waits is listed from RAM). `BootLog` keeps the start in RAM, `StorageScheduler::run()` writes it `BOOT_LOG_WRITE_DELAY_MS` (30 s) later:
   the block 7 is not erased at each start of a brown-out loop. `SettingsStore::save()` = ONE `flashWrite()` of 3 ranges.
 - Boiler on / off (asked by the user 2026-12-08, to leave the machine powered during the development): remote setting `boiler`
   (`Settings::boiler`, 1 = heats; first of the MACHINE list), stored apart at `BOILER_ADDRESS` 8186 (`BOILER_OFF` 0xB0 = off, blank =

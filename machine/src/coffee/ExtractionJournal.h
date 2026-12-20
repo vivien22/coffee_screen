@@ -3,16 +3,17 @@
   and the curve of its flow In and Out (FlowRecorder).
 
   The curve is recorded from the push. Once the extraction is over and its volumes are final, the machine gives its line (capture()). It
-  is written to the data flash by write(), which the machine calls only when a block operation (some milliseconds) can delay nothing:
+  is written to the data flash by write(), which the machine (settings/StorageScheduler.h) calls only when a block operation (some milliseconds) can delay nothing:
   never while the pump may have to stop. The curve follows, one piece per pass (stepCurve()). MANUAL extractions are not kept.
 */
 
 #pragma once
 #include <Arduino.h>
 #include "../settings/Journal.h"
+#include "../settings/StorageScheduler.h"
 #include "FlowRecorder.h"
 
-class ExtractionJournal {
+class ExtractionJournal : public JournalWrites {
   public:
     const Journal &journal() const { return journal_; }   // read by the serial console
 
@@ -48,11 +49,11 @@ class ExtractionJournal {
     // recording of the curve stops, the line waits for write()
     void capture(const JournalEntry &entry);
 
-    bool writePending() const { return writePending_; }
+    bool writePending() const override { return writePending_; }
 
     // The line goes to the journal (one block operation of the data flash); its curve is written by the next stepCurve(), with
     // JOURNAL_CURVE_TAIL once it is recorded to its end
-    void write();
+    void write() override;
 
     // The cup weight entered in CAL, in the line of the last extraction (written first if it was not)
     void setLastCal(uint8_t weight);
@@ -64,14 +65,14 @@ class ExtractionJournal {
 
     // true once after a line was written or changed (CAL): the machine then tells whoever keeps a copy of the journal, once
     // writePending() and curvePending() are over
-    bool takeChanged() {
+    bool takeChanged() override {
       const bool changed = changed_;
       changed_ = false;
       return changed;
     }
 
-    bool curvePending() const { return journal_.curvePending() || tailDone(); }
-    void stepCurve() {
+    bool curvePending() const override { return journal_.curvePending() || tailDone(); }
+    void stepCurve() override {
       if (tailDone()) closeCurve();   // no write of its own: the block operation is the one below
       journal_.stepCurve();
     }

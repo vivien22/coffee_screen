@@ -68,7 +68,7 @@ void ShotLearning::keepBarLoss(float before) {
   }
 }
 
-// ONE block operation of the data flash, in the order of the priorities of writeFlash()
+// ONE block operation of the data flash, in the order of the priorities of StorageScheduler::run()
 void ShotLearning::writeNext() {
   if (stopDelayPending_) {
     stopDelayPending_ = false;

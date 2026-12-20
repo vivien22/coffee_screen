@@ -682,7 +682,7 @@ static void bootLog(){
   Serial.out.clear(); Serial.in="p"; step(m,20);
   CHECK(Serial.out.find("watchdog")==std::string::npos && Serial.out.find("low voltage")!=std::string::npos);
   // the start is not written at once (the block holds the values of the profiles: a supply that fails again and again would erase it
-  // at every start), but BOOT_LOG_WRITE_DELAY_MS later, by writeFlash(), one block operation; p shows it meanwhile
+  // at every start), but BOOT_LOG_WRITE_DELAY_MS later, by the StorageScheduler, one block operation; p shows it meanwhile
   { bootLogWrite(); const int ops=EEPROM.blockOps;
     resetCause=3; CoffeeMachine b; t=0; b.begin(); CHECK(EEPROM.blockOps==ops && bootLogPending());
     Serial.out.clear(); Serial.in="p"; step(b,20);

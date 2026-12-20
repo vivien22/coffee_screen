@@ -21,6 +21,7 @@
 #include "../drivers/PumpDimmer.h"
 #include "../drivers/PressureSensor.h"
 #include "../settings/Settings.h"
+#include "../settings/StorageScheduler.h"
 #include "ExtractionJournal.h"
 #include "../pump/PressureCalibration.h"
 #include "../console/SerialConsole.h"
@@ -103,7 +104,6 @@ class CoffeeMachine : private ConsoleHost, private UserInputHost, private Machin
     }
     bool usesFirstDrop(const Settings &view, uint8_t profile) override { return ShotLearning::usesFirstDrop(view, profile); }
     void applyRemoteSettings(const Settings &settings, bool boilerSwitched) override;
-    void writeFlash(uint32_t now);   // the writes to the data flash that are due, one block operation at most per pass, never during an extraction
     bool flashQuiet() const override;   // nothing that a block operation of the flash could delay is going on
     void adjustActiveParameter(int16_t delta);
 
@@ -118,6 +118,7 @@ class CoffeeMachine : private ConsoleHost, private UserInputHost, private Machin
     PressureSensor pressure_;   // the pressure transducer (read by a timer interrupt, filtered here)
     PumpDimmer dimmer_;       // the power of the pump (the SSR, after it, is switched by the extraction)
     ShotLearning learning_{extraction_, store_};   // the stop delays, barloss and first drop learned, and their writes (after both)
+    StorageScheduler storage_{store_, journal_, learning_};   // the writes to the data flash that can wait, and their order
     ParameterEditor editor_;   // the settings being edited and the parameter selected: the one owner of the settings in force
     ScreenController screen_;  // reads editor_
     ParameterPanel panel_{editor_, screen_};   // the changes of editor_ that the screen follows (after editor_ and screen_)
@@ -127,9 +128,6 @@ class CoffeeMachine : private ConsoleHost, private UserInputHost, private Machin
     ConsoleCommands commands_{{console_, editor_, store_, journal_, temperature_, extraction_, pressure_, dimmer_, flow_,
                                calibration_, *this}};
 
-    bool settingsPending_ = false;    // settings changed (pendingSettings_) and not written yet
-    Settings pendingSettings_;        // as they were at the last change: what is being edited afterwards is not saved with them
-    uint32_t settingsChangedAt_ = 0;
     uint32_t slowPassUs_ = 0;         // the longest pass with the pump running in the extraction going on (for the journal, Journal.h)
     bool oddPass_ = false;            // the passes alternate while a journal is sent: the journal in the even ones, the screen in the odd ones
     bool pumpWasOn_ = false;          // the pump ran at the end of the previous pass (the trace of the passes with the pump on, Perf.h)
