@@ -1,0 +1,162 @@
+// UserInput.cpp: the gestures of the encoder, the two buttons and the steam switch, turned into events for the machine.
+
+#include "UserInput.h"
+#include "../Config.h"
+
+UserInput::UserInput() :
+  encoder_(PIN_ENCODER_GA, PIN_ENCODER_GB, LONG_PUSH_MS, 0),   // 0: no double push to wait for, a short push is reported at once
+  selectButton_(PIN_SELECT_BUTTON),
+  startButton_(PIN_START_BUTTON),
+  steamSwitch_(PIN_STEAM_SWITCH)
+{
+}
+
+void UserInput::begin() {
+  encoder_.begin();
+  selectButton_.begin();
+  startButton_.begin();   // a button that is held at power-up does nothing
+  steamSwitch_.begin();   // a switch that is closed at power-up does nothing
+}
+
+void UserInput::send(UserInputHost &host, UserEventType type, uint32_t at, int32_t value) {
+  UserEvent event;
+  event.type = type;
+  event.value = value;
+  event.at = at;
+  host.userEvent(event);
+}
+
+// The encoder is polled on every pass: its debounce / click state machine needs it.
+void UserInput::poll(UserInputHost &host) {
+  pollEncoder(host);
+  send(host, USER_ENCODER_HOLD, millis(), (int32_t)encoder_.holdProgressMs());   // (LONG_PUSH_MS at most: 0 once the long push fired)
+  pollSelectButton(host);
+  pollStartButton(host);
+  pollSteamSwitch(host);
+}
+
+bool UserInput::settingsTimedOut(uint32_t now, uint32_t lastActivityAt) const {
+  return settingsMode_ && (uint32_t)(now - lastActivityAt) >= SETTINGS_MODE_TIMEOUT_MS;
+}
+
+// The turns of the encoder and its pushes: the long one enters and leaves the settings mode, a short one only leaves it, or leaves
+// the profile screen with the profile shown (the long one does nothing there), or elsewhere tares the scale. While the machine is in
+// standby, the first action only wakes it up: it is not handled.
+void UserInput::pollEncoder(UserInputHost &host) {
+  byte leftSteps = 0;
+  byte rightSteps = 0;
+  PushEvent pushEvent = PUSH_NONE;
+
+  if (!encoder_.update(leftSteps, rightSteps, pushEvent)) {
+    return;
+  }
+  const bool profileScreen = host.profileScreen();
+  const bool push = pushEvent == PUSH_LONG || (pushEvent != PUSH_NONE && (settingsMode_ || profileScreen));
+  const bool tarePush = pushEvent == PUSH_SHORT && !push;   // elsewhere a short push tares the scale (asked by the user 2026-12-08)
+  if (leftSteps == 0 && rightSteps == 0 && !push && !tarePush) {
+    return;
+  }
+
+  const uint32_t now = millis();   // any action wakes the machine up...
+  if (host.inStandby()) {
+    send(host, USER_WAKE, now);
+    return;                        // ...and is not handled
+  }
+
+  if (push) {
+    if (profileScreen) {
+      // A short push validates the choice. The long one does nothing there (2026-12-08): a turn stopped half way through a detent
+      // looks exactly like a held button (Ga low, Gb high), and it opened the settings mode while a profile was being chosen.
+      send(host, pushEvent != PUSH_LONG ? USER_PROFILE_CHOSEN : USER_ACTIVITY, now);
+      return;
+    }
+    send(host, USER_SETTINGS_TOGGLE, now);
+    return;
+  }
+  if (tarePush) {
+    send(host, USER_TARE, now);
+  }
+
+  const int16_t delta = ((int16_t)rightSteps - (int16_t)leftSteps) * ENCODER_STEP;
+  if (delta != 0) {
+    // settings mode, navigation: the turn moves to another parameter
+    send(host, settingsMode_ && !settingsEditing_ ? USER_NAVIGATE : USER_PARAMETER_STEP, now, delta);
+  }
+}
+
+// The select button, read on every pass. What a push does depends on the mode:
+//   normal: the flush starts at the push itself (no wait for the release). Held LONG_PUSH_MS, or pushed a second time within
+//           DOUBLE_PUSH_MS of the release, the flush turns into a warm up (the pump keeps running). A push during a flush or a warm
+//           up stops it, and does nothing else.
+//   settings mode (long push of the encoder): a push starts the edit of the parameter shown, or validates it, at its release. A
+//           second push within DOUBLE_PUSH_MS of that release leaves the mode, like a push of the encoder.
+void UserInput::pollSelectButton(UserInputHost &host) {
+  const uint32_t now = millis();
+  const ButtonEvent event = selectButton_.update(now);
+  if (event == BUTTON_NONE) {
+    return;
+  }
+
+  if (event == BUTTON_PUSH) {
+    const bool second = selectClicked_ && (uint32_t)(now - selectReleasedAt_) < DOUBLE_PUSH_MS;
+    selectClicked_ = false;
+    selectHold_ = SELECT_NOTHING;
+    send(host, USER_BUTTON, now);   // any action but a turn at rest brings the usual screen back
+    if (host.inStandby()) {
+      send(host, USER_WAKE, now);   // the first action only wakes the machine
+    } else if (settingsMode_) {
+      if (second) {
+        send(host, USER_SETTINGS_LEAVE, now);   // double push: out of the mode at once, nothing else (no flush)
+      } else {
+        selectHold_ = SELECT_SETTINGS;
+      }
+    } else if (second && host.flushRunning()) {
+      send(host, USER_SELECT_WARM, now);
+    } else {
+      const bool wasActive = host.extractionActive();
+      send(host, USER_SELECT_SHORT, now);
+      if (!wasActive && host.flushRunning()) {
+        selectHold_ = SELECT_FLUSH;   // the push started a flush: held, or pushed again, it becomes a warm up
+      }
+    }
+  } else if (event == BUTTON_LONG) {
+    if (selectHold_ == SELECT_FLUSH && host.flushRunning()) {   // (not if the start button stopped it meanwhile)
+      selectHold_ = SELECT_NOTHING;
+      send(host, USER_SELECT_WARM, now);
+    }
+  } else if (selectHold_ == SELECT_SETTINGS) {   // the release of a short push in the settings mode
+    selectHold_ = SELECT_NOTHING;
+    if (settingsMode_) {
+      send(host, USER_SELECT_SHORT, now);
+      selectClicked_ = true;   // a second push may follow
+      selectReleasedAt_ = now;
+    } else {
+      send(host, USER_ACTIVITY, now);   // the mode was left meanwhile: the release still counts as an action
+    }
+  } else if (selectHold_ == SELECT_FLUSH) {      // the release of the push that started a flush: a second push may follow
+    selectHold_ = SELECT_NOTHING;
+    selectClicked_ = true;
+    selectReleasedAt_ = now;
+  }
+}
+
+// The start / stop button (see StartButton.h): the action is taken at the push (not at the release). Like any action it wakes the
+// machine up, and that first action is not handled.
+void UserInput::pollStartButton(UserInputHost &host) {
+  const uint32_t now = millis();
+  if (startButton_.update(now) != BUTTON_PUSH) {
+    return;   // a push held longer does nothing more
+  }
+  send(host, USER_BUTTON, now);   // any action but a turn at rest brings the usual screen back
+  send(host, host.inStandby() ? USER_WAKE : USER_START, now);
+}
+
+// A move of the steam switch (not its position at power-up): closed asks for the steaming mode, open leaves it.
+void UserInput::pollSteamSwitch(UserInputHost &host) {
+  const uint32_t now = millis();
+  const SwitchEvent event = steamSwitch_.update(now);
+  if (event == SWITCH_NONE) {
+    return;
+  }
+  send(host, event == SWITCH_CLOSED ? USER_STEAM_ON : USER_STEAM_OFF, now);
+}

@@ -38,7 +38,7 @@ CJMCU-111 encoder, MAX31865 + PT100, heater driven by a model of the boiler, pum
   A push of the select button (at its release) in navigation = EDIT of that parameter (row blinks, `setSettingsBlink`, a turn changes the
   value); a push in the edit validates (`CoffeeMachine::validateParameter()`: same save / apply / CAL semantics as the old next-parameter
   validation) and goes back to navigation on the same parameter (CAL: back on the volume). `CoffeeMachine::toggleEdit()`, `navigateSettings()`,
-  member `settingsEditing_`; `ScreenController::setSettingsMode()` (Time shows its duration large in both) and `setSettingsBlink()` (edit
+  `UserInput::editing()`; `ScreenController::setSettingsMode()` (Time shows its duration large in both) and `setSettingsBlink()` (edit
   only). Leaving: long push, 5 s without action (a hold counts as one), start button, steam switch, as before. No flush and no warm up in the
   mode. While the encoder is held the progress arc (the ring of the extraction) fills over `LONG_PUSH_MS`, shown after
   `ENCODER_HOLD_ARC_AFTER_MS` (150) of hold, only when nothing runs (`CoffeeMachine::showHoldArc()`, `CJMCU111::holdProgressMs()`,
@@ -87,7 +87,7 @@ CJMCU-111 encoder, MAX31865 + PT100, heater driven by a model of the boiler, pum
   area, now 7 bytes; the old 6 byte area is still read). Valid only if the OPV pressure is reached; later the pressure transducer
   will judge it. The screen counts the ml sent UP during Auto. Test `test_puck_resistance`.
 - Select button on A5 to GND (asked by the user 2026-12-04): it replaces the push of the encoder, which is not used any more (double
-  push = next parameter, long push = only wakes the machine; `CoffeeMachine::pollSelectButton()`). Where older notes below say "push of
+  push = next parameter, long push = only wakes the machine; `UserInput::pollSelectButton()`). Where older notes below say "push of
   the encoder", read: the select button.
 - Kept from the R3 time because they work (they can be simplified, nothing requires it): every text is drawn by `putText()` (do not
   call `tft.print()` / `setFont` / `setCursor`), the icons are stored compressed, `F()` and `pgm_read_*` (no-ops on the R4, the tests
@@ -381,6 +381,13 @@ CJMCU-111 encoder, MAX31865 + PT100, heater driven by a model of the boiler, pum
   cooldown) and, in section 2, the result updated after the settle and the drop of the no-water error (from the snapshot they would
   move by one pass). When the steaming mode starts in section 4 the snapshot is taken again, so that the status shows the settings mode
   left in that very pass.
+- `coffee/UserInput` (step 4a, 2026-12-20; `input_`): the gestures. It owns the encoder, the two buttons, the steam switch, the state of
+  the select push (hold, double push window) and the settings mode (`settingsMode()`, `editing()`, the timeout); it decides what a
+  gesture means and gives a `UserEvent` to `CoffeeMachine::userEvent()` (interface `UserInputHost`, which also answers standby, profile
+  screen, something running, a flush running), at once and in the order of the pass. Every event but the hold of the encoder is an
+  activity. What an event does stays in the machine (`handlePush()`, `handleStartButton()`, `toggleSettingsMode()`, `toggleEdit()`,
+  `navigateSettings()`, `adjustActiveParameter()`, `tareAtRest()`, `steamSwitched()`, `showHoldArc()`); the machine enters and leaves
+  the settings mode through `input_` (its conditions and the volume selected are machine matters).
 - Still a prototype: no EEPROM versioning or migration. When the layout changes, change `SETTINGS_MAGIC`: the
   settings take their defaults once.
 - One change per commit when several are asked. A risky refactor is tried on a branch, its flash size measured, and

@@ -59,8 +59,8 @@ static ParameterEditor &editor(CoffeeMachine&m){ return m.editor_; }
 static ActiveParameter activeParameter(CoffeeMachine&m){ return m.editor_.active(); }
 static bool adjustParameter(CoffeeMachine&m,int16_t delta){ return m.panel_.adjustActiveParameter(delta); }
 static void selectNextParameter(CoffeeMachine&m){ m.panel_.selectNextParameter(); }
-static bool &inSettingsMode(CoffeeMachine&m){ return m.settingsMode_; }
-static bool &editingParameter(CoffeeMachine&m){ return m.settingsEditing_; }
+static bool &inSettingsMode(CoffeeMachine&m){ return m.input_.settingsMode_; }
+static bool &editingParameter(CoffeeMachine&m){ return m.input_.settingsEditing_; }
 static bool &isSteaming(CoffeeMachine&m){ return m.steaming_; }
 static bool &isStandby(CoffeeMachine&m){ return m.standby_; }
 static auto cooldown(CoffeeMachine&m) -> decltype((m.cooldown_)) { return m.cooldown_; }

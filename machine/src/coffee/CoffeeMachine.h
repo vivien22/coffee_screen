@@ -1,7 +1,7 @@
 /*
   CoffeeMachine: the application. It owns every module and connects them:
 
-      encoder, buttons ──> user actions ──> screen / extraction / settings / heater setpoint
+      encoder, buttons ──> input_ (UserInput) ──> user events ──> screen / extraction / settings / heater setpoint
       temperature sensor ───────> heater controller (+ flow from the extraction)
       extraction, temperature, heater ──> screen
 
@@ -16,9 +16,6 @@
 #pragma once
 #include <Arduino.h>
 
-#include "../drivers/CJMCU111.h"
-#include "../drivers/StartButton.h"
-#include "../drivers/SteamSwitch.h"
 #include "../drivers/FlowSensor.h"
 #include "../drivers/PumpDimmer.h"
 #include "../drivers/PressureSensor.h"
@@ -37,8 +34,9 @@
 #include "ParameterPanel.h"
 #include "MachineSnapshot.h"
 #include "ScreenFeed.h"
+#include "UserInput.h"
 
-class CoffeeMachine : private ConsoleHost {
+class CoffeeMachine : private ConsoleHost, private UserInputHost {
   public:
     CoffeeMachine();
 
@@ -53,10 +51,11 @@ class CoffeeMachine : private ConsoleHost {
 
   private:
     void takeSnapshot(uint32_t now);   // end of section 3 of update(): snapshot_ from the modules, once per pass
-    // User actions
-    void pollEncoder();        // the turns of the encoder and its long push
-    void pollSelectButton();   // the select button: flush, warm up, edit / validate in the settings mode (see the .cpp)
-    void pollStartButton();    // the start / stop button: acts on the push
+    // User actions: the gestures are read by input_ (coffee/UserInput.h), which gives their events here
+    void userEvent(const UserEvent &event) override;   // what each event does to the machine
+    bool profileScreen() const override { return screen_.profileScreen(); }
+    bool extractionActive() const override { return extraction_.isActive(); }
+    bool flushRunning() const override { return extraction_.isFlush(); }
     void handleStartButton();  // extraction running: handleExtractionPush(); nothing running: keep the settings, volume, start
     void startExtraction(uint32_t pressTime);   // keep the settings and start the AUTO extraction
     void askTare();            // the line "TARE" on the console: the bridge or the phone app tares the scale
@@ -73,8 +72,8 @@ class CoffeeMachine : private ConsoleHost {
     void navigateSettings(int16_t steps);   // settings mode, navigation: a turn goes to the next / previous parameter (wraps around)
     void toggleEdit();         // settings mode, push of the select button: navigation -> edit of the parameter shown -> validated, navigation
     bool validateParameter();  // the parameter edited is validated (CAL applied, settings saved); false: CAL went back to the volume
-    void showHoldArc(uint32_t now);   // the progress arc of the encoder held (nothing running)
-    void pollSteamSwitch();    // a move of the steam switch: closed asks for the steaming mode, open leaves it
+    void showHoldArc(uint32_t now, unsigned long held);   // the progress arc of the encoder held (nothing running)
+    void steamSwitched(bool closed);   // a move of the steam switch: closed asks for the steaming mode, open leaves it
     bool enterSteamingWhenFree(uint32_t now);   // the mode asked for starts once nothing is going on (true: it started)
     void enterSteaming();
     void leaveSteaming();      // back to the brewing through the cooldown of the boiler (the switch opened, or the mode timed out)
@@ -93,7 +92,7 @@ class CoffeeMachine : private ConsoleHost {
 
     // What the serial console asks (ConsoleHost, console/ConsoleCommands.h)
     bool busy() const override;
-    bool inStandby() const override { return standby_; }
+    bool inStandby() const override { return standby_; }   // (asked by the console and by input_)
     void noteActivity(uint32_t now) override { lastActivityAt_ = now; }
     float flowStopDelay(uint8_t profile) override;
     float barLoss(uint8_t profile) override;
@@ -105,7 +104,7 @@ class CoffeeMachine : private ConsoleHost {
     void adjustActiveParameter(int16_t delta);
 
     FlowSensor flow_;
-    CJMCU111 encoder_;
+    UserInput input_;   // the encoder, the buttons and the steam switch, the settings mode: the gestures, as events
     SettingsStore store_;
     ExtractionJournal journal_;   // the line and the flow curve of the AUTO extraction, for the journal of the last extractions
     SerialConsole console_;   // the commands of the USB serial line (j = the journal, p = the performance trace)
@@ -124,15 +123,6 @@ class CoffeeMachine : private ConsoleHost {
     ConsoleCommands commands_{{console_, editor_, store_, journal_, temperature_, extraction_, pressure_, dimmer_, flow_,
                                calibration_, *this}};
 
-    StartButton selectButton_{PIN_SELECT_BUTTON};
-    // What the push of the select button that is going on may still do (at LONG_PUSH_MS or at its release)
-    enum SelectHold : uint8_t { SELECT_NOTHING, SELECT_FLUSH, SELECT_SETTINGS };
-    SelectHold selectHold_ = SELECT_NOTHING;
-    bool selectClicked_ = false;        // a push that a second one may follow (flush, settings mode) was released at selectReleasedAt_
-    uint32_t selectReleasedAt_ = 0;
-    bool settingsMode_ = false;         // settings mode (no flush, no warm up): a turn navigates, the select button edits (see settingsEditing_)
-    bool settingsEditing_ = false;      // settings mode: the parameter shown is being edited (its row blinks, a turn changes the value)
-    SteamSwitch steamSwitch_{PIN_STEAM_SWITCH};
     bool steamAsked_ = false;          // the switch was closed and the steaming mode has not started yet
     bool steaming_ = false;           // steaming mode (see enterSteaming)
     bool settingsPending_ = false;    // settings changed (pendingSettings_) and not written yet
@@ -163,7 +153,6 @@ class CoffeeMachine : private ConsoleHost {
     uint32_t lastActivityAt_ = 0;
     uint32_t cooldownTraceAt_ = 0;    // the last trace line of the cooldown (one a second)
     bool calibrationOffered_ = false; // CAL was offered for the last extraction
-    StartButton startButton_{PIN_START_BUTTON};
     MachineSnapshot snapshot_;        // taken by takeSnapshot() in every pass: the one instance
     ScreenFeed feed_{screen_, editor_};   // section 4 of update(): the screen fed by snapshot_ (and what only the screen keeps)
 };

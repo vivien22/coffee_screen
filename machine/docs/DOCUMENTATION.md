@@ -1367,7 +1367,8 @@ src/
   Config.h                 pins, limits, timings, tuning constants
   Debug.h                  serial traces
   coffee/
-    CoffeeMachine          the application: owns every module (and the settings in force, its ParameterEditor), handles the encoder and button actions
+    CoffeeMachine          the application: owns every module (and the settings in force, its ParameterEditor), does what the user events ask
+    UserInput              the gestures (encoder, select and start buttons, steam switch) and the settings mode, turned into events for the machine
     ParameterPanel         the changes of the settings being edited that the screen follows: the editor first, then the screen told
     MachineSnapshot        what the machine is in a pass (temperature, pressure, extraction, scale, modes), taken once after the control
     ScreenFeed             what the screen shows of the machine, read from the snapshot and the settings only (section 4 of a pass)

@@ -13,7 +13,6 @@
 // screen_ is set up by begin(): its members are not given a value by the constructor
 // cppcheck-suppress uninitMemberVar
 CoffeeMachine::CoffeeMachine() :
-  encoder_(PIN_ENCODER_GA, PIN_ENCODER_GB, LONG_PUSH_MS, 0),   // 0: no double push to wait for, a short push is reported at once
   temperature_(PIN_MAX31865_CS),
   heater_(PIN_HEATER_RELAY),
   extraction_(PIN_PUMP_RELAY, PIN_VALVE_RELAY, flow_)
@@ -63,10 +62,7 @@ void CoffeeMachine::begin() {
   }
 
   screen_.finishWelcome();   // the rest of the time of the picture, then the icons are drawn in the dark
-  encoder_.begin();
-  selectButton_.begin();
-  startButton_.begin();   // a button that is held at power-up does nothing
-  steamSwitch_.begin();   // a switch that is closed at power-up does nothing
+  input_.begin();   // a button held or a switch closed at power-up does nothing
   lastActivityAt_ = millis();
   screen_.update(millis());
 
@@ -112,17 +108,12 @@ void CoffeeMachine::update() {
   }
 
   // ----- 1. User actions -----
-  // The encoder is polled on every pass: its debounce / click state machine needs it.
-  // Done before reading the clock: an action may start an extraction, whose start time
-  // must not be later than "now".
+  // The gestures (coffee/UserInput.h), each handled at once by userEvent(): encoder, its hold, select button, start button, steam
+  // switch. Done before reading the clock: an action may start an extraction, whose start time must not be later than "now".
   platformTrace(TRACE_INPUTS);
   {
     TaskScope task(TASK_INPUTS);
-    pollEncoder();
-    showHoldArc(millis());
-    pollSelectButton();
-    pollStartButton();
-    pollSteamSwitch();
+    input_.poll(*this);
   }
 
   uint32_t now = millis();
@@ -137,7 +128,7 @@ void CoffeeMachine::update() {
     now = millis();
   }
 
-  if (settingsMode_ && (uint32_t)(now - lastActivityAt_) >= SETTINGS_MODE_TIMEOUT_MS) {
+  if (input_.settingsTimedOut(now, lastActivityAt_)) {
     leaveSettingsMode();
   }
 
@@ -521,26 +512,79 @@ void CoffeeMachine::takeSnapshot(uint32_t now) {
   s.steaming = steaming_;
   s.cooldown = cooldown_.active();
   s.standby = standby_;
-  s.settingsMode = settingsMode_;
-  s.settingsEditing = settingsEditing_;
+  s.settingsMode = input_.settingsMode();
+  s.settingsEditing = input_.editing();
 }
 
 // ------------------------------------------------------------
 // User actions
 
+// What each gesture does (coffee/UserInput.h reads them, in the order of the pass). Every event but the hold of the encoder is an
+// action: it counts as activity (the standby and the timeout of the settings mode start again), before it does its work.
+void CoffeeMachine::userEvent(const UserEvent &event) {
+  if (event.type == USER_ENCODER_HOLD) {
+    showHoldArc(event.at, (unsigned long)event.value);
+    return;
+  }
+  lastActivityAt_ = event.at;
+
+  switch (event.type) {
+    case USER_WAKE:
+      wakeUp();   // the first action only wakes the machine
+      break;
+    case USER_BUTTON:
+      screen_.leaveProfileScreen();   // any action but a turn at rest brings the usual screen back
+      break;
+    case USER_PROFILE_CHOSEN:
+      screen_.leaveProfileScreen();   // the profile shown is the one chosen
+      break;
+    case USER_SETTINGS_TOGGLE:
+      toggleSettingsMode();
+      break;
+    case USER_SETTINGS_LEAVE:
+      leaveSettingsMode();
+      break;
+    case USER_TARE:
+      tareAtRest();
+      break;
+    case USER_NAVIGATE:
+      navigateSettings((int16_t)event.value);
+      break;
+    case USER_PARAMETER_STEP:
+      adjustActiveParameter((int16_t)event.value);
+      break;
+    case USER_SELECT_SHORT:
+      handlePush(PUSH_SHORT);
+      break;
+    case USER_SELECT_WARM:
+      handlePush(PUSH_LONG);   // (a double push does the same)
+      break;
+    case USER_START:
+      if (!steaming_) {   // the steaming mode has no extraction
+        handleStartButton();
+      }
+      break;
+    case USER_STEAM_ON:
+    case USER_STEAM_OFF:
+      steamSwitched(event.type == USER_STEAM_ON);
+      break;
+    default:   // USER_ACTIVITY: nothing more
+      break;
+  }
+}
+
 // The progress arc while the encoder is held (asked by the user 2026-12-08): from ENCODER_HOLD_ARC_AFTER_MS of hold it fills from 0 to full
 // over LONG_PUSH_MS, to enter or to leave the settings mode; it goes at the release or when the long push fires (the driver gives 0
 // then). Only when nothing runs: the ring is the one of the extraction, flush and warm up (and of the drops measured after the stop).
 // A hold is an action: the settings mode does not time out under it.
-void CoffeeMachine::showHoldArc(uint32_t now) {
-  const unsigned long held = encoder_.holdProgressMs();
+void CoffeeMachine::showHoldArc(uint32_t now, unsigned long held) {
   const bool idle = !extraction_.isActive() && !extraction_.hasNoWaterError() && !extraction_.settlePending() && !feed_.arcOnDrops() &&
                     !steaming_ && !cooldown_.active() && !standby_;
   if (!idle) {
     screen_.dropHoldArc();   // an extraction has taken the ring (or starts with it empty): leave it alone
     return;
   }
-  if (held >= ENCODER_HOLD_ARC_AFTER_MS && !screen_.profileScreen()) {   // no long push there (pollEncoder)
+  if (held >= ENCODER_HOLD_ARC_AFTER_MS && !screen_.profileScreen()) {   // no long push there (UserInput::pollEncoder)
     lastActivityAt_ = now;
     screen_.showHoldArc((float)held / (float)LONG_PUSH_MS);
   } else {
@@ -548,116 +592,11 @@ void CoffeeMachine::showHoldArc(uint32_t now) {
   }
 }
 
-// Reads the turns of the encoder and its pushes: the long one enters and leaves the settings mode, a short one only leaves it, or
-// leaves the profile screen with the profile shown (it does nothing elsewhere; the long one does nothing on the profile screen). While the machine is in standby, the first action only wakes it up: it is not handled.
-void CoffeeMachine::pollEncoder() {
-  byte leftSteps = 0;
-  byte rightSteps = 0;
-  PushEvent pushEvent = PUSH_NONE;
-
-  if (!encoder_.update(leftSteps, rightSteps, pushEvent)) {
-    return;
-  }
-  const bool push = pushEvent == PUSH_LONG || (pushEvent != PUSH_NONE && (settingsMode_ || screen_.profileScreen()));
-  const bool tarePush = pushEvent == PUSH_SHORT && !push;   // elsewhere a short push tares the scale (asked by the user 2026-12-08)
-  if (leftSteps == 0 && rightSteps == 0 && !push && !tarePush) {
-    return;
-  }
-
-  lastActivityAt_ = millis();   // any action wakes the machine up...
-  if (standby_) {
-    wakeUp();
-    return;                     // ...and is not handled
-  }
-
-  if (push) {
-    if (screen_.profileScreen()) {
-      // A short push validates the choice. The long one does nothing there (2026-12-08): a turn stopped half way through a detent
-      // looks exactly like a held button (Ga low, Gb high), and it opened the settings mode while a profile was being chosen.
-      if (pushEvent != PUSH_LONG) {
-        screen_.leaveProfileScreen();
-      }
-      return;
-    }
-    toggleSettingsMode();
-    return;
-  }
-  if (tarePush) {
-    tareAtRest();
-  }
-
-  const int16_t delta = ((int16_t)rightSteps - (int16_t)leftSteps) * ENCODER_STEP;
-  if (delta != 0) {
-    if (settingsMode_ && !settingsEditing_) {
-      navigateSettings(delta);   // settings mode, navigation: the turn moves to another parameter
-    } else {
-      adjustActiveParameter(delta);
-    }
-  }
-}
-
-// The select button, read on every pass. What a push does depends on the mode:
-//   normal: the flush starts at the push itself (no wait for the release). Held LONG_PUSH_MS, or pushed a second time within
-//           DOUBLE_PUSH_MS of the release, the flush turns into a warm up (the pump keeps running). A push during a flush or a warm
-//           up stops it, and does nothing else.
-//   settings mode (long push of the encoder): a push starts the edit of the parameter shown, or validates it, at its release. A
-//           second push within DOUBLE_PUSH_MS of that release leaves the mode, like a push of the encoder.
-void CoffeeMachine::pollSelectButton() {
-  const uint32_t now = millis();
-  const ButtonEvent event = selectButton_.update(now);
-  if (event == BUTTON_NONE) {
-    return;
-  }
-
-  if (event == BUTTON_PUSH) {
-    const bool second = selectClicked_ && (uint32_t)(now - selectReleasedAt_) < DOUBLE_PUSH_MS;
-    selectClicked_ = false;
-    selectHold_ = SELECT_NOTHING;
-    lastActivityAt_ = now;
-    screen_.leaveProfileScreen();   // any action but a turn at rest brings the usual screen back
-    if (standby_) {
-      wakeUp();   // the first action only wakes the machine
-    } else if (settingsMode_) {
-      if (second) {
-        leaveSettingsMode();   // double push: out of the mode at once, nothing else (no flush)
-      } else {
-        selectHold_ = SELECT_SETTINGS;
-      }
-    } else if (second && extraction_.isFlush()) {
-      handlePush(PUSH_DOUBLE);
-    } else {
-      const bool wasActive = extraction_.isActive();
-      handlePush(PUSH_SHORT);
-      if (!wasActive && extraction_.isFlush()) {
-        selectHold_ = SELECT_FLUSH;
-      }
-    }
-  } else if (event == BUTTON_LONG) {
-    if (selectHold_ == SELECT_FLUSH && extraction_.isFlush()) {   // (not if the start button stopped it meanwhile)
-      selectHold_ = SELECT_NOTHING;
-      lastActivityAt_ = now;
-      handlePush(PUSH_LONG);
-    }
-  } else if (selectHold_ == SELECT_SETTINGS) {   // the release of a short push in the settings mode
-    selectHold_ = SELECT_NOTHING;
-    lastActivityAt_ = now;
-    if (settingsMode_) {
-      handlePush(PUSH_SHORT);
-      selectClicked_ = true;   // a second push may follow
-      selectReleasedAt_ = now;
-    }
-  } else if (selectHold_ == SELECT_FLUSH) {      // the release of the push that started a flush: a second push may follow
-    selectHold_ = SELECT_NOTHING;
-    selectClicked_ = true;
-    selectReleasedAt_ = now;
-  }
-}
-
 // What each push of the select button does (nothing in the steaming mode and its cooldown).
 // CAL set directly over a result: the push validates it first (like any other action), then does what it does (a flush, below).
 // Normal mode: short = flush (or stops the flush / warm up), double or long = warm up of the cup.
 // Settings mode: short = start the edit of the parameter shown / validate it (toggleEdit()), nothing else (the double push that
-// leaves the mode is handled by pollSelectButton()).
+// leaves the mode is handled by UserInput::pollSelectButton()).
 void CoffeeMachine::handlePush(PushEvent pushEvent) {
   if (stopCalibration("button")) {
     return;   // the push stops the calibration, nothing else
@@ -665,7 +604,7 @@ void CoffeeMachine::handlePush(PushEvent pushEvent) {
   if (steaming_ || cooldown_.active()) {
     return;
   }
-  if (settingsMode_) {
+  if (input_.settingsMode()) {
     if (pushEvent == PUSH_SHORT) {
       toggleEdit();
     }
@@ -696,11 +635,10 @@ void CoffeeMachine::toggleSettingsMode() {
   if (steaming_ || cooldown_.active()) {
     return;
   }
-  if (settingsMode_) {
+  if (input_.settingsMode()) {
     leaveSettingsMode();
   } else if (!extraction_.isActive() && !extraction_.hasNoWaterError()) {
-    settingsMode_ = true;
-    settingsEditing_ = false;   // the navigation: the volume is shown, not blinking
+    input_.enterSettingsMode();   // the navigation: the volume is shown, not blinking
     panel_.selectVolume();
     if (!editor_.volumeAvailable()) {
       panel_.selectNextParameter();   // "Manual" has no volume to set: the first parameter it has
@@ -709,8 +647,7 @@ void CoffeeMachine::toggleSettingsMode() {
 }
 
 void CoffeeMachine::endSettingsMode() {
-  settingsMode_ = false;
-  settingsEditing_ = false;
+  input_.endSettingsMode();
   screen_.setSettingsMode(false);   // (the blinking stops with it)
 }
 
@@ -762,15 +699,9 @@ void CoffeeMachine::startWarm() {
 // A move of the steam switch. Like any action it counts as activity and wakes the machine up; unlike the first push of a
 // button, closing it is handled at once (the position of the switch says what is wanted). Opening it leaves the steaming mode,
 // and withdraws a request that was still waiting.
-void CoffeeMachine::pollSteamSwitch() {
-  const uint32_t now = millis();
-  const SwitchEvent event = steamSwitch_.update(now);
-  if (event == SWITCH_NONE) {
-    return;
-  }
-  lastActivityAt_ = now;
+void CoffeeMachine::steamSwitched(bool closed) {
   wakeUp();
-  steamAsked_ = (event == SWITCH_CLOSED);
+  steamAsked_ = closed;
   if (!steamAsked_ && steaming_) {
     leaveSteaming();
   }
@@ -861,7 +792,7 @@ void CoffeeMachine::wakeUp() {
 // (asked by the user 2026-12-06; over the result since 2026-12-08: it ends the display of the result, and CAL is set in the settings
 // mode only). The target volume is set in the settings mode only.
 void CoffeeMachine::adjustActiveParameter(int16_t delta) {
-  if (!settingsMode_ && !extraction_.isActive() && !extraction_.hasNoWaterError() && !steaming_ && !cooldown_.active() &&
+  if (!input_.settingsMode() && !extraction_.isActive() && !extraction_.hasNoWaterError() && !steaming_ && !cooldown_.active() &&
       editor_.active() == PARAMETER_VOLUME) {
     if (extraction_.settlePending()) {
       return;   // the water after the stop is still being counted, for this profile: its result stays
@@ -878,7 +809,7 @@ void CoffeeMachine::adjustActiveParameter(int16_t delta) {
   }
 
   // The duration of "Time" is set in the settings mode only: not by a turn over the result (asked by the user 2026-12-07)
-  if (!settingsMode_ && editor_.active() == PARAMETER_VOLUME &&
+  if (!input_.settingsMode() && editor_.active() == PARAMETER_VOLUME &&
       profileStyle((uint8_t)editor_.settings().profile) == PROFILE_STYLE_TIME) {
     return;
   }
@@ -1032,22 +963,6 @@ void CoffeeMachine::startExtraction(uint32_t pressTime) {
   }
 }
 
-// The start / stop button (see StartButton.h), read on every pass: the action is taken at the push (not at the release). Like any
-// action it wakes the machine up, and that first action is not handled.
-void CoffeeMachine::pollStartButton() {
-  const uint32_t now = millis();
-  if (startButton_.update(now) != BUTTON_PUSH) {
-    return;   // a push held longer does nothing more
-  }
-  lastActivityAt_ = now;
-  screen_.leaveProfileScreen();   // any action but a turn at rest brings the usual screen back
-  if (standby_) {
-    wakeUp();
-  } else if (!steaming_) {   // the steaming mode has no extraction
-    handleStartButton();
-  }
-}
-
 // The push of the start / stop button:
 //   an extraction waits for water (paused): it goes on;
 //   something is running: it is ended (extraction, MANUAL, flush, warm up);
@@ -1161,12 +1076,12 @@ void CoffeeMachine::toggleEdit() {
   if (extraction_.isActive() || extraction_.hasNoWaterError()) {
     return;   // the error: ignored until it is cleared by the start button
   }
-  if (!settingsEditing_) {
+  if (!input_.editing()) {
     screen_.settleNavigation();   // the parameter the turns reached is the one on the screen
-    settingsEditing_ = true;
+    input_.setEditing(true);
     return;
   }
-  settingsEditing_ = false;
+  input_.setEditing(false);
   if (validateParameter() && editor_.active() == PARAMETER_CALIBRATION) {
     panel_.selectVolume();   // the weight was not changed: CAL has left the list, the volume is shown
   }
