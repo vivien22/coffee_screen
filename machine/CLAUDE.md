@@ -107,9 +107,9 @@ CJMCU-111 encoder, MAX31865 + PT100, heater driven by a model of the boiler, pum
 - Asked by the user 2026-11-19. Since 2026-12-04 (asked by the user) it is selected by a two position switch between A6 and GND
   (`drivers/SteamSwitch`, internal pull-up, closed = steam) and NOT by the long push of the encoder any more (which does nothing).
   Only a move counts (not the position at power-up or after the timeout). Closed during an extraction: `steamAsked_`, the mode starts
-  in `enterSteamingWhenFree()` once it is over and settled. A6 chosen to keep A4 / A5 (`Wire`) free; its internal pull-up works: no
+  in `MachineModes::enterSteamingWhenFree()` once it is over and settled. A6 chosen to keep A4 / A5 (`Wire`) free; its internal pull-up works: no
   external part (validated on the machine 2026-12-04). The switch was a 230 V one: it must be fully disconnected from the mains. SteamingTemp (`Settings::steamingTemperature`, EEPROM after the stop delay, blank = 135) and BrewingTemp (`temperature`).
-  `steaming_`: `updateExtraction()` / `ScreenFeed::showExtraction()` are not called (no volume read), the start button does nothing, the pushes of the
+  `MachineModes::steaming()`: `updateExtraction()` / `ScreenFeed::showExtraction()` are not called (no volume read), the start button does nothing, the pushes of the
   encoder are ignored, `saveSettings()` applies the steaming setpoint; the screen (`ScreenController::enterSteaming/leaveSteaming`,
   `Display::drawSteamTemperature` / `drawSteamIcon`: thermometer, ICON_STEAM volutes, text STEAM) shows the temperature alone in large digits, the setpoint for `STEAM_SETPOINT_SHOW_MS` after a turn.
   `TEMPERATURE_OFFSET` applies as in the other modes (the user tried without it, then asked to keep it, 2026-11-19). Not saved across a reboot.
@@ -396,6 +396,13 @@ CJMCU-111 encoder, MAX31865 + PT100, heater driven by a model of the boiler, pum
   its order as before. The loss of the settings (`Settings::loss`), the journal and the screen stay in the machine
   (`validateCalibration()`, `calibrateByWeight()`). The console reads and sets the learned values through `ConsoleHost`, which the
   machine hands on to it.
+- `coffee/MachineModes` (step 4c, 2026-12-20; `modes_`): the steaming mode (`steamSwitched()`, `enterSteamingWhenFree()`,
+  `checkSteamTimeout()`), the cooldown of the boiler (`updateCooldown()`, `stopCooldown()`, its `BoilerCooldown`), the standby
+  (`updateStandby()`, `wakeUp()`) and the time of the last action (`noteActivity()`, `lastActivityAt()`, which the settings mode times
+  out from too). It gives the heater `heating()` and `inflowMlPerSec()`. What it needs of the machine goes through `MachineModesHost`
+  (`endSettingsMode()`, `saveSettings()`, which reads `steaming()` for the setpoint). Since this step `CoffeeMachine::update()` reads
+  as a row of steps: console, `updateInputs()`, `updateControl()`, dimmer, storage, `updateBoiler()`, `takeSnapshot()`,
+  `updateScreen()`; the mechanisms of the R4 (`oddPass_`, `TaskScope`, `PerfScope`, `platformTrace`) stay.
 - Still a prototype: no EEPROM versioning or migration. When the layout changes, change `SETTINGS_MAGIC`: the
   settings take their defaults once.
 - One change per commit when several are asked. A risky refactor is tried on a branch, its flash size measured, and
@@ -428,7 +435,7 @@ CJMCU-111 encoder, MAX31865 + PT100, heater driven by a model of the boiler, pum
   the block 7 is not erased at each start of a brown-out loop. `SettingsStore::save()` = ONE `flashWrite()` of 3 ranges.
 - Boiler on / off (asked by the user 2026-12-08, to leave the machine powered during the development): remote setting `boiler`
   (`Settings::boiler`, 1 = heats; first of the MACHINE list), stored apart at `BOILER_ADDRESS` 8186 (`BOILER_OFF` 0xB0 = off, blank =
-  on; written with the remote area by `saveRemote()`, one block operation). Off: `heating` is false in `CoffeeMachine::update()` (as in
+  on; written with the remote area by `saveRemote()`, one block operation). Off: `MachineModes::heating()` is false (as in
   standby), kept through a restart; nothing on the screen of the machine. The page (`../web/journal_viewer.html`, also the app and the
   bridge) switches it with the button of the home page only, not listed in the Settings tab (asked 2026-12-19; so no switch for a browser on a serial port). Tests: `boilerOff()` of test_machine, test_remote_settings.
 - Errors: no water (MANUAL, warm up, cooldown) makes the drop blink every 600 ms until a push of the start button (the only way to clear it); a probe fault (ONE faulty reading, latched until the

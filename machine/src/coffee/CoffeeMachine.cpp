@@ -57,18 +57,17 @@ void CoffeeMachine::begin() {
 
   screen_.finishWelcome();   // the rest of the time of the picture, then the icons are drawn in the dark
   input_.begin();   // a button held or a switch closed at power-up does nothing
-  lastActivityAt_ = millis();
+  modes_.noteActivity(millis());
   screen_.update(millis());
 
   // Everything is drawn (icons, mode letter, the three values): only now does the backlight come on
   screen_.show();
 }
 
-// One pass of the main loop, called as often as possible (no delay anywhere). Order of the work:
-//   1. encoder: the user actions (they may start an extraction)
-//   2. extraction: phases, volume, safeties
-//   3. temperature and heater (heater off during standby)
-//   4. what the screen shows, then the drawing of what changed
+// One pass of the main loop, called as often as possible (no delay anywhere). A row of steps, in this order:
+//   console, inputs (1), pressure and control (2), dimmer, storage, probe and boiler (3), snapshot, screen (4).
+// On the ESP32 each step will become the body of a task (logs/architecture_plan.md); the mechanisms of the R4 (oddPass_, TaskScope,
+// PerfScope, platformTrace, the journal sent in pieces) stay until then.
 void CoffeeMachine::update() {
   PerfScope pass(PERF_LOOP);   // the time of this pass, console included, until the end of update()
   const uint32_t passStart = micros();
@@ -79,6 +78,7 @@ void CoffeeMachine::update() {
   // of the pump regulation (50 ms).
   oddPass_ = !oddPass_;
 
+  // ----- Console -----
   platformTrace(TRACE_CONSOLE);
   {
     TaskScope task(TASK_CONSOLE);
@@ -102,8 +102,59 @@ void CoffeeMachine::update() {
   }
 
   // ----- 1. User actions -----
-  // The gestures (coffee/UserInput.h), each handled at once by userEvent(): encoder, its hold, select button, start button, steam
-  // switch. Done before reading the clock: an action may start an extraction, whose start time must not be later than "now".
+  const uint32_t now = updateInputs();
+
+  // ----- 2. Pressure, then the extraction and the cooldown (not in the steaming mode: no extraction, no volume is read) -----
+  updateControl(now);
+
+  // ----- The pump dimmer -----
+  platformTrace(TRACE_DIMMER);
+  // A pass counts in the loop time with the pump on (command p) when the pump ran from its start to its end: not the pass that starts
+  // it (the settings are written before the pump starts, ~50 ms: the regulation has not begun) nor the one that stops it
+  const bool pumpOn = extraction_.pumpLevel() > 0;
+  const bool pumpPass = pumpOn && pumpWasOn_;   // the task times of this pass count with the pump on by the same rule (perfEndTasks())
+  if (pumpPass) {
+    pass.also(PERF_LOOP_PUMP);
+  }
+  pumpWasOn_ = pumpOn;
+  {
+    TaskScope task(TASK_DIMMER);
+    dimmer_.setLevel(extraction_.pumpLevel());   // the extraction switches the SSR, the dimmer gets the level (drivers/PumpDimmer.h)
+    dimmer_.update(now);
+  }
+  if (dimmer_.silent() && extraction_.pumpLevel() > 0) {
+    modes_.stopCooldown();
+    stopCalibration("the pump dimmer does not answer");
+    extraction_.pumpFault();   // the dimmer hung: the pump stops, the extraction ends in error (END_DIMMER)
+  }
+  commands_.answerRequests(now);   // the commands p, e, h and d of the serial console
+  modes_.checkSteamTimeout(now);   // the steaming mode forgotten: back to the brewing, through the cooldown
+
+  // ----- Storage -----
+  platformTrace(TRACE_FLASH);
+  {
+    TaskScope task(TASK_FLASH);
+    writeFlash(now);   // the settings, the journal, the stop delay and the curves that wait for a quiet moment
+  }
+
+  // ----- 3. Temperature, standby and heater -----
+  updateBoiler(now);
+
+  // What the machine is now, for what shows it (MachineSnapshot.h): the control and the boiler are done for this pass
+  takeSnapshot(now);
+
+  // ----- 4. What the screen shows: fed by the snapshot alone (coffee/ScreenFeed.h), then drawn -----
+  updateScreen(now);
+
+  perfEndTasks(pumpPass);
+  if (pumpPass && (uint32_t)(micros() - passStart) > slowPassUs_) {
+    slowPassUs_ = (uint32_t)(micros() - passStart);   // the longest of this extraction: the journal keeps it (captureJournal())
+  }
+}
+
+// Section 1 of update(). The gestures (coffee/UserInput.h), each handled at once by userEvent(): encoder, its hold, select button, start
+// button, steam switch. Done before reading the clock: an action may start an extraction, whose start time must not be later than "now".
+uint32_t CoffeeMachine::updateInputs() {
   platformTrace(TRACE_INPUTS);
   {
     TaskScope task(TASK_INPUTS);
@@ -122,11 +173,15 @@ void CoffeeMachine::update() {
     now = millis();
   }
 
-  if (input_.settingsTimedOut(now, lastActivityAt_)) {
+  if (input_.settingsTimedOut(now, modes_.lastActivityAt())) {
     leaveSettingsMode();
   }
+  return now;
+}
 
-  // ----- 2. Pressure, then the extraction (not in the steaming mode: no extraction, no volume is read) -----
+// Section 2 of update(): the pressure and its safety, then the extraction and the cooldown of the boiler (not in the steaming mode), the
+// calibration of the pressure.
+void CoffeeMachine::updateControl(uint32_t now) {
   {
     TaskScope task(TASK_PRESSURE);
     pressure_.update();   // the windows of 20 ms read since the last pass, filtered
@@ -138,97 +193,46 @@ void CoffeeMachine::update() {
   {
     TaskScope task(TASK_EXTRACTION);
     extraction_.setPressure(pressure_.bar(), pressure_.rate(), pressure_.valid());   // the regulation of the pump and the pressure targets
-    if (!steaming_) {
+    if (!modes_.steaming()) {
       updateExtraction(now);
-      updateCooldown(now);
+      modes_.updateCooldown(now);
     }
     updateCalibration(now);
   }
-  platformTrace(TRACE_DIMMER);
-  // A pass counts in the loop time with the pump on (command p) when the pump ran from its start to its end: not the pass that starts
-  // it (the settings are written before the pump starts, ~50 ms: the regulation has not begun) nor the one that stops it
-  const bool pumpOn = extraction_.pumpLevel() > 0;
-  const bool pumpPass = pumpOn && pumpWasOn_;   // the task times of this pass count with the pump on by the same rule (perfEndTasks())
-  if (pumpPass) {
-    pass.also(PERF_LOOP_PUMP);
-  }
-  pumpWasOn_ = pumpOn;
-  {
-    TaskScope task(TASK_DIMMER);
-    dimmer_.setLevel(extraction_.pumpLevel());   // the extraction switches the SSR, the dimmer gets the level (drivers/PumpDimmer.h)
-    dimmer_.update(now);
-  }
-  if (dimmer_.silent() && extraction_.pumpLevel() > 0) {
-    stopCooldown();
-    stopCalibration("the pump dimmer does not answer");
-    extraction_.pumpFault();   // the dimmer hung: the pump stops, the extraction ends in error (END_DIMMER)
-  }
-  commands_.answerRequests(now);   // the commands p, e, h and d of the serial console
-  const uint32_t steamTimeout = (uint32_t)editor_.settings().steamTimeoutMinutes * 60000UL;
-  if (steaming_ && steamTimeout > 0 && (uint32_t)(now - lastActivityAt_) >= steamTimeout) {
-    leaveSteaming();   // forgotten: back to the brewing, through the cooldown as when the switch is opened
-  }
-  platformTrace(TRACE_FLASH);
-  {
-    TaskScope task(TASK_FLASH);
-    writeFlash(now);   // the settings, the journal, the stop delay and the curves that wait for a quiet moment
-  }
+}
 
-  // ----- 3. Temperature, standby and heater -----
+// Section 3 of update(): the probe, then the standby (an extraction wakes the machine), then the heater with what the modes allow.
+void CoffeeMachine::updateBoiler(uint32_t now) {
   platformTrace(TRACE_PROBE);
   {
     TaskScope task(TASK_PROBE);
     temperature_.update(now);
   }
 
-  {
   TaskScope heaterTask(TASK_HEATER);
-  const uint32_t standbyAfter = (uint32_t)editor_.settings().standbyMinutes * 60000UL;
-  // An extraction counts as activity (the user actions are counted where they are polled).
-  if (extraction_.isActive()) {
-    lastActivityAt_ = now;
-    wakeUp();
-  } else if (!standby_ && standbyAfter > 0 && (uint32_t)(now - lastActivityAt_) >= standbyAfter) {
-    standby_ = true;
-    standbySince_ = now;
-    screen_.enterStandby();   // the welcome picture replaces the screen
-  } else if (standby_ && editor_.settings().screenOffMinutes > 0 &&
-             (uint32_t)(now - standbySince_) >= (uint32_t)editor_.settings().screenOffMinutes * 60000UL) {
-    screen_.standbyScreenOff();
-  }
-
-  // No heat in standby, when the boiler was switched off from the phone or the page, and during the cooldown (it takes heat away: nothing
-  // must give some back, not even in its last step). The model of the boiler goes on meanwhile: it is given the water of the cooldown.
-  const bool heating = !standby_ && editor_.settings().boiler && !cooldown_.active();
-  const float inflow = cooldown_.active() && cooldown_.valveOpen() ? extraction_.netFlowMlPerSec() : extraction_.inflowMlPerSec();
+  modes_.updateStandby(now);
   platformTrace(TRACE_HEATER);
-  heater_.update(now, temperature_.isValid(), heating, temperature_.celsius(), inflow, extraction_.waterEnding(), cooldown_.active());
+  heater_.update(now, temperature_.isValid(), modes_.heating(), temperature_.celsius(), modes_.inflowMlPerSec(), extraction_.waterEnding(),
+                 modes_.cooldown());
+}
 
-  }   // (the heater: TASK_HEATER)
-
-  // What the machine is now, for what shows it (MachineSnapshot.h): the control and the boiler are done for this pass
-  takeSnapshot(now);
-
-  // ----- 4. What the screen shows: fed by the snapshot alone (coffee/ScreenFeed.h) -----
+// Section 4 of update(): what the screen shows, from the snapshot, then the drawing of what changed.
+void CoffeeMachine::updateScreen(uint32_t now) {
   platformTrace(TRACE_SCREEN);
   {
-  TaskScope showTask(TASK_SHOW);
-  if (!snapshot_.steaming) {
-    feed_.showExtraction(snapshot_);
+    TaskScope showTask(TASK_SHOW);
+    if (!snapshot_.steaming) {
+      feed_.showExtraction(snapshot_);
+    }
+    if (modes_.enterSteamingWhenFree(now)) {   // here: what ended in this pass has been shown and journalled
+      takeSnapshot(now);   // the steaming mode starts: the settings mode was left, and the status shows it in this very pass
+    }
+    feed_.showStatus(snapshot_);   // the temperature, the heater, the settings mode, the pressure
   }
-  if (enterSteamingWhenFree(now)) {   // here: what ended in this pass has been shown and journalled
-    takeSnapshot(now);   // the steaming mode starts: the settings mode was left, and the status shows it in this very pass
-  }
-  feed_.showStatus(snapshot_);   // the temperature, the heater, the settings mode, the pressure
-  }   // (what the screen shows: TASK_SHOW)
-  if (oddPass_ || !console_.sendingJournal()) {   // (the journal goes on in the other passes: see above)
+  if (oddPass_ || !console_.sendingJournal()) {   // (the journal goes on in the other passes: see update())
     PerfScope drawing(PERF_SCREEN);
     TaskScope task(TASK_SCREEN);
     screen_.update(now);
-  }
-  perfEndTasks(pumpPass);
-  if (pumpPass && (uint32_t)(micros() - passStart) > slowPassUs_) {
-    slowPassUs_ = (uint32_t)(micros() - passStart);   // the longest of this extraction: the journal keeps it (captureJournal())
   }
 }
 
@@ -290,7 +294,7 @@ void CoffeeMachine::checkPressure(uint32_t now) {
   const ExtractionState stopped = extraction_.isActive() ? extraction_.state() : EXTRACTION_IDLE;
   const bool autoExtraction = journal_.waiting();   // an AUTO extraction is being recorded: its line comes the usual way
 
-  stopCooldown();
+  modes_.stopCooldown();
   stopCalibration("overpressure (safety: reboot the machine)");
   extraction_.pressureFault();
 
@@ -347,7 +351,7 @@ void CoffeeMachine::captureJournal() {
 // Nothing that a block operation of the data flash (an erase and a program of 1 KB, some milliseconds) could delay: no extraction,
 // flush, warm up or cooldown. The stop of the pump must never wait.
 bool CoffeeMachine::flashQuiet() const {
-  return !extraction_.isActive() && !cooldown_.active() && !calibration_.active();
+  return !extraction_.isActive() && !modes_.cooldown() && !calibration_.active();
 }
 
 // The writes to the data flash that are due: ONE block operation at most per pass (the loop never waits for two), and none while the
@@ -470,9 +474,9 @@ void CoffeeMachine::takeSnapshot(uint32_t now) {
   s.scaleBattery = scaleBattery_;
   s.scaleBatteryKnown = scaleBatteryKnown_;
 
-  s.steaming = steaming_;
-  s.cooldown = cooldown_.active();
-  s.standby = standby_;
+  s.steaming = modes_.steaming();
+  s.cooldown = modes_.cooldown();
+  s.standby = modes_.standby();
   s.settingsMode = input_.settingsMode();
   s.settingsEditing = input_.editing();
 }
@@ -487,11 +491,11 @@ void CoffeeMachine::userEvent(const UserEvent &event) {
     showHoldArc(event.at, (unsigned long)event.value);
     return;
   }
-  lastActivityAt_ = event.at;
+  modes_.noteActivity(event.at);
 
   switch (event.type) {
     case USER_WAKE:
-      wakeUp();   // the first action only wakes the machine
+      modes_.wakeUp();   // the first action only wakes the machine
       break;
     case USER_BUTTON:
       screen_.leaveProfileScreen();   // any action but a turn at rest brings the usual screen back
@@ -521,13 +525,13 @@ void CoffeeMachine::userEvent(const UserEvent &event) {
       handlePush(PUSH_LONG);   // (a double push does the same)
       break;
     case USER_START:
-      if (!steaming_) {   // the steaming mode has no extraction
+      if (!modes_.steaming()) {   // the steaming mode has no extraction
         handleStartButton();
       }
       break;
     case USER_STEAM_ON:
     case USER_STEAM_OFF:
-      steamSwitched(event.type == USER_STEAM_ON);
+      modes_.steamSwitched(event.type == USER_STEAM_ON);
       break;
     default:   // USER_ACTIVITY: nothing more
       break;
@@ -540,13 +544,13 @@ void CoffeeMachine::userEvent(const UserEvent &event) {
 // A hold is an action: the settings mode does not time out under it.
 void CoffeeMachine::showHoldArc(uint32_t now, unsigned long held) {
   const bool idle = !extraction_.isActive() && !extraction_.hasNoWaterError() && !extraction_.settlePending() && !feed_.arcOnDrops() &&
-                    !steaming_ && !cooldown_.active() && !standby_;
+                    !modes_.steaming() && !modes_.cooldown() && !modes_.standby();
   if (!idle) {
     screen_.dropHoldArc();   // an extraction has taken the ring (or starts with it empty): leave it alone
     return;
   }
   if (held >= ENCODER_HOLD_ARC_AFTER_MS && !screen_.profileScreen()) {   // no long push there (UserInput::pollEncoder)
-    lastActivityAt_ = now;
+    modes_.noteActivity(now);
     screen_.showHoldArc((float)held / (float)LONG_PUSH_MS);
   } else {
     screen_.clearHoldArc();
@@ -562,7 +566,7 @@ void CoffeeMachine::handlePush(PushEvent pushEvent) {
   if (stopCalibration("button")) {
     return;   // the push stops the calibration, nothing else
   }
-  if (steaming_ || cooldown_.active()) {
+  if (modes_.steaming() || modes_.cooldown()) {
     return;
   }
   if (input_.settingsMode()) {
@@ -593,7 +597,7 @@ void CoffeeMachine::handlePush(PushEvent pushEvent) {
 // it. The volume stays selected at the entry: the row being set blinks in the mode (ScreenController::setSettingsBlink, asked by the
 // user 2026-12-06; until then the parameter after the volume was selected to show the mode).
 void CoffeeMachine::toggleSettingsMode() {
-  if (steaming_ || cooldown_.active()) {
+  if (modes_.steaming() || modes_.cooldown()) {
     return;
   }
   if (input_.settingsMode()) {
@@ -657,103 +661,12 @@ void CoffeeMachine::startWarm() {
   screen_.showExtractionStarted(fromFlush);
 }
 
-// A move of the steam switch. Like any action it counts as activity and wakes the machine up; unlike the first push of a
-// button, closing it is handled at once (the position of the switch says what is wanted). Opening it leaves the steaming mode,
-// and withdraws a request that was still waiting.
-void CoffeeMachine::steamSwitched(bool closed) {
-  wakeUp();
-  steamAsked_ = closed;
-  if (!steamAsked_ && steaming_) {
-    leaveSteaming();
-  }
-}
-
-// The steaming mode starts only when nothing is going on: no extraction (its flush included), its end shown, and the water
-// that comes after the stop counted (in the steaming mode the extraction is not updated any more). True: it has started.
-bool CoffeeMachine::enterSteamingWhenFree(uint32_t now) {
-  if (!steamAsked_ || extraction_.isActive() || feed_.wasExtracting() || extraction_.settlePending() || calibration_.active()) {
-    return false;   // a pressure calibration runs the pump, and the steaming mode no longer updates the flow it watches: it ends first
-  }
-  steamAsked_ = false;   // once: after the timeout, the switch has to be moved again
-  lastActivityAt_ = now;
-  enterSteaming();
-  return true;
-}
-
-// The steaming mode (the steam switch): the heater regulates the steaming temperature, there is no extraction (it is not
-// updated: no volume is read, the start button does nothing), and the screen shows the temperature alone. What was being set
-// is validated first (and the mode of the machine stays as it is).
-void CoffeeMachine::enterSteaming() {
-  endSettingsMode();
-  stopCooldown();
-  saveSettings();
-  steaming_ = true;
-  panel_.enterSteaming();
-  saveSettings();   // the setpoint of the mode that starts
-}
-
-// Back to the brewing through the cooldown: the boiler is at the steaming temperature, far above the brewing one. Cold water goes through it
-// and out of the grouphead in pulses until the probe is near the brewing setpoint (see BoilerCooldown.h); it also refills what the steam
-// took. The steaming screen stays meanwhile, COOLDOWN in place of STEAM.
-void CoffeeMachine::leaveSteaming() {
-  saveSettings();
-  steaming_ = false;
-  feed_.dropResult();
-  saveSettings();   // the brewing setpoint
-  panel_.leaveSteaming(true);
-  cooldown_.begin(millis(), flow_.getVolumeIn());
-  updateCooldown(millis());   // already cool (a short steaming): over at once, the pump never starts
-}
-
-void CoffeeMachine::updateCooldown(uint32_t now) {
-  if (!cooldown_.active()) {
-    return;
-  }
-  lastActivityAt_ = now;
-  const float setpoint = editor_.settings().temperature + editor_.settings().tempOffset;
-  cooldown_.update(now, flow_.getVolumeIn(), temperature_.isValid(), temperature_.celsius(), setpoint);
-
-  // The valve stays open for the whole cooldown but its last step (closed, the pump on), the pump follows the pulses; both off at the end
-  extraction_.setCooldownPump(cooldown_.valveOpen(), cooldown_.pumpOn());
-
-  // One line a second, to tune the COOLDOWN_* values on the machine
-  if ((uint32_t)(now - cooldownTraceAt_) >= 1000UL) {
-    cooldownTraceAt_ = now;
-    DEBUG_PRINT(F("Cooldown probe ")); DEBUG_PRINT(temperature_.celsius()); DEBUG_PRINT(F(" anticipated ")); DEBUG_PRINT(cooldown_.anticipatedC());
-    DEBUG_PRINT(F(" recent ml ")); DEBUG_PRINT(cooldown_.recentMl()); DEBUG_PRINT(F(" pump ")); DEBUG_PRINTLN(cooldown_.pumpOn());
-  }
-
-  if (!cooldown_.active()) {
-    DEBUG_PRINT(F("Cooldown end ")); DEBUG_PRINT((int)cooldown_.end()); DEBUG_PRINT(F(" water ml ")); DEBUG_PRINTLN(cooldown_.waterMl());
-    if (cooldown_.end() == COOLDOWN_NO_WATER) {
-      extraction_.setNoWaterError();   // the drop blinks until the start button, as after an extraction
-    }
-    panel_.endCooldown();
-  }
-}
-
-void CoffeeMachine::stopCooldown() {
-  if (cooldown_.active()) {
-    cooldown_.stop();
-    extraction_.setCooldownPump(false, false);
-    panel_.endCooldown();
-  }
-}
-
-// The end of the standby: the heater works again and the real screen comes back (see ScreenController::leaveStandby()).
-void CoffeeMachine::wakeUp() {
-  if (standby_) {
-    standby_ = false;
-    screen_.leaveStandby();
-  }
-}
-
 // A turn of the encoder changes the selected parameter. During an extraction only the temperature can be changed.
 // At rest and over the result of an extraction (outside the settings mode, nothing running, no error) a turn chooses the profile
 // (asked by the user 2026-12-06; over the result since 2026-12-08: it ends the display of the result, and CAL is set in the settings
 // mode only). The target volume is set in the settings mode only.
 void CoffeeMachine::adjustActiveParameter(int16_t delta) {
-  if (!input_.settingsMode() && !extraction_.isActive() && !extraction_.hasNoWaterError() && !steaming_ && !cooldown_.active() &&
+  if (!input_.settingsMode() && !extraction_.isActive() && !extraction_.hasNoWaterError() && !modes_.steaming() && !modes_.cooldown() &&
       editor_.active() == PARAMETER_VOLUME) {
     if (extraction_.settlePending()) {
       return;   // the water after the stop is still being counted, for this profile: its result stays
@@ -780,13 +693,13 @@ void CoffeeMachine::adjustActiveParameter(int16_t delta) {
   if (editor_.active() != PARAMETER_TEMPERATURE && extraction_.isActive()) {
     return;
   }
-  if (cooldown_.active()) {
+  if (modes_.cooldown()) {
     return;   // the cooldown screen shows the temperature alone: nothing to set there
   }
   if (editor_.active() == PARAMETER_VOLUME && !extraction_.isActive()) {
     feed_.targetTurned(millis());   // the target is seen, then the weight of the scale comes back
   }
-  if (panel_.adjustActiveParameter(delta) && steaming_) {
+  if (panel_.adjustActiveParameter(delta) && modes_.steaming()) {
     saveSettings();   // SteamingTemp is applied to the heater at once and saved when the turning stops
   }
 }
@@ -881,8 +794,8 @@ void CoffeeMachine::handleStartButton() {
     journal_.skipCurve(extraction_.resume(millis()));
     return;
   }
-  if (cooldown_.active()) {   // the push stops the cooldown of the boiler, nothing else
-    stopCooldown();
+  if (modes_.cooldown()) {   // the push stops the cooldown of the boiler, nothing else
+    modes_.stopCooldown();
     return;
   }
   switch (extraction_.state()) {
@@ -935,7 +848,7 @@ void CoffeeMachine::askTare() {
 void CoffeeMachine::tareAtRest() {
   const uint32_t now = millis();
   const bool idle = !extraction_.isActive() && !extraction_.hasNoWaterError() && !extraction_.settlePending() && !feed_.arcOnDrops() &&
-                    !steaming_ && !cooldown_.active() && !tareStartPending_;
+                    !modes_.steaming() && !modes_.cooldown() && !tareStartPending_;
   if (idle && extraction_.scaleReady(now)) {
     askTare();
   }
@@ -948,7 +861,7 @@ void CoffeeMachine::updateTareStart(uint32_t now) {
   if (!tareStartPending_) {
     return;
   }
-  if (extraction_.isActive() || steaming_ || standby_ || cooldown_.active()) {
+  if (extraction_.isActive() || modes_.steaming() || modes_.standby() || modes_.cooldown()) {
     tareStartPending_ = false;
     return;
   }
@@ -1005,7 +918,7 @@ bool CoffeeMachine::validateParameter() {
 
 // Something runs, or has just ended: nothing may be changed from the console.
 bool CoffeeMachine::busy() const {
-  return steaming_ || cooldown_.active() || extraction_.isActive() || feed_.wasExtracting() || extraction_.settlePending();
+  return modes_.steaming() || modes_.cooldown() || extraction_.isActive() || feed_.wasExtracting() || extraction_.settlePending();
 }
 
 // Settings changed from the console: applied and WRITTEN at once. boilerSwitched: the change was the one of the boiler.
@@ -1020,8 +933,8 @@ void CoffeeMachine::applyRemoteSettings(const Settings &settings, bool boilerSwi
   saveSettingsNow();           // applies the setpoint (and its offset) too
   store_.saveRemote(editor_.settings());
   if (boilerSwitched && editor_.settings().boiler) {
-    lastActivityAt_ = millis();   // the boiler switched on again is an action: it wakes the machine, else nothing would heat
-    wakeUp();
+    modes_.noteActivity(millis());   // the boiler switched on again is an action: it wakes the machine, else nothing would heat
+    modes_.wakeUp();
   }
 }
 
@@ -1044,15 +957,15 @@ void CoffeeMachine::saveSettingsNow() {
 
 void CoffeeMachine::applySetpoint() {
   const Settings &settings = editor_.settings();
-  heater_.setSetpoint((steaming_ ? settings.steamingTemperature : settings.temperature) + settings.tempOffset);
-  heater_.setFullPowerBelow(steaming_ ? STEAM_FULL_POWER_BELOW : 0.0);
+  heater_.setSetpoint((modes_.steaming() ? settings.steamingTemperature : settings.temperature) + settings.tempOffset);
+  heater_.setFullPowerBelow(modes_.steaming() ? STEAM_FULL_POWER_BELOW : 0.0);
 }
 
 void CoffeeMachine::updateCalibration(uint32_t now) {
   if (calibration_.active()) {
     calibration_.update(now, pressure_.bar(), pressure_.valid(), flow_.getVolumeIn(), pressure_.windowBar(), pressure_.windows(),
                         flow_.getVolumeOut());
-    lastActivityAt_ = now;
+    modes_.noteActivity(now);
   }
   if (calibration_.active()) {
     extraction_.setCalibrationPump(calibration_.valveOpen(), calibration_.pumpLevel());

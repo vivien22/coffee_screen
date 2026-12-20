@@ -61,9 +61,9 @@ static bool adjustParameter(CoffeeMachine&m,int16_t delta){ return m.panel_.adju
 static void selectNextParameter(CoffeeMachine&m){ m.panel_.selectNextParameter(); }
 static bool &inSettingsMode(CoffeeMachine&m){ return m.input_.settingsMode_; }
 static bool &editingParameter(CoffeeMachine&m){ return m.input_.settingsEditing_; }
-static bool &isSteaming(CoffeeMachine&m){ return m.steaming_; }
-static bool &isStandby(CoffeeMachine&m){ return m.standby_; }
-static auto cooldown(CoffeeMachine&m) -> decltype((m.cooldown_)) { return m.cooldown_; }
+static bool &isSteaming(CoffeeMachine&m){ return m.modes_.steaming_; }
+static bool &isStandby(CoffeeMachine&m){ return m.modes_.standby_; }
+static auto cooldown(CoffeeMachine&m) -> decltype((m.modes_.cooldown_)) { return m.modes_.cooldown_; }
 static bool &tarePending(CoffeeMachine&m){ return m.tareStartPending_; }
 static bool resultShown(CoffeeMachine&m){ return m.feed_.resultShown(); }   // the values of the last extraction are kept on the screen (coffee/ScreenFeed)
 // The settings are written SETTINGS_SAVE_DELAY_MS after the last change, when nothing is going on: let that time pass
@@ -364,7 +364,7 @@ static void standby(){
   for(int i=0;i<30;i++){ t+=1000; m.screen_.showLiveTemperature(t,80.0+i); m.screen_.showReady(); m.update(); }   // showReady(): the volume and the duration are redrawn if anything is drawn
   CHECK(calls.empty());
   // the wake-up: the backlight goes off, the picture is cleared in the dark, the icons, the drop and every field are drawn again, then the backlight
-  m.wakeUp(); CHECK(!isStandby(m));
+  m.modes_.wakeUp(); CHECK(!isStandby(m));
   {
     const int cleared=count("clearscreen(0,0,0,0)")>0 ? (int)(std::find(calls.begin(),calls.end(),"clearscreen(0,0,0,0)")-calls.begin()) : -1;
     CHECK(calls[0]=="backlight(0,0,0,0)" && cleared==1 && count("icons(0,0,0,0)")==1 && count("backlight(255,0,0,0)")==1 && calls.back()=="backlight(255,0,0,0)");
@@ -372,7 +372,7 @@ static void standby(){
     for(size_t i=0;i<calls.size();i++){ temperature|=startsWith(calls[i],"temp(")||startsWith(calls[i],"temperr("); volume|=startsWith(calls[i],"vol("); duration|=startsWith(calls[i],"dur("); }
     CHECK(temperature && volume && duration);
   }
-  m.wakeUp(); calls.clear(); m.wakeUp(); CHECK(calls.empty());     // already awake: nothing happens
+  m.modes_.wakeUp(); calls.clear(); m.modes_.wakeUp(); CHECK(calls.empty());     // already awake: nothing happens
   // and the standby comes again, then an extraction (not the encoder) wakes it too
   calls.clear();
   unsigned long t1=t; while(t<t1+STANDBY_MINUTES*60000UL+3000){ t+=1000; m.update(); }
@@ -382,11 +382,11 @@ static void standby(){
   CoffeeMachine m2; m2.begin(); CHECK(!isStandby(m2));               // nothing is remembered
   // a long standby: STANDBY_SCREEN_OFF_MINUTES after it began the backlight goes off, once, and nothing is drawn until the wake-up
   { CoffeeMachine s; s.begin(); for(int i=0;i<300 && !isStandby(s);i++){ t+=STANDBY_MINUTES*1000UL/4; s.update(); } CHECK(isStandby(s));
-    const unsigned long since=s.standbySince_; calls.clear();
+    const unsigned long since=s.modes_.standbySince_; calls.clear();
     t=since+STANDBY_SCREEN_OFF_MINUTES*60000UL-2000; s.update(); CHECK(count("backlight(0,0,0,0)")==0);
     t=since+STANDBY_SCREEN_OFF_MINUTES*60000UL+100; s.update(); CHECK(count("backlight(0,0,0,0)")==1 && isStandby(s));
     calls.clear(); for(int i=0;i<100;i++){ t+=1000; s.update(); } CHECK(count("backlight(255,0,0,0)")==0 && count("backlight(0,0,0,0)")==0 && count("standbypic(0,0,0,0)")==0);
-    calls.clear(); s.lastActivityAt_=t; s.wakeUp(); t+=100; s.update(); CHECK(!isStandby(s) && count("icons(0,0,0,0)")==1 && count("backlight(255,0,0,0)")==1); }
+    calls.clear(); s.modes_.lastActivityAt_=t; s.modes_.wakeUp(); t+=100; s.update(); CHECK(!isStandby(s) && count("icons(0,0,0,0)")==1 && count("backlight(255,0,0,0)")==1); }
   printf("standby: ok\n");
 }
 // Start-up: the backlight is switched on once everything is drawn (the icons, the letter of the mode and the three
@@ -456,13 +456,13 @@ static void selectButton(){
     CHECK(hidden && hiddenAt-shownAt!=0 && shownAt-hiddenAt>=SETTINGS_BLINK_OFF_MS && shownAt-hiddenAt<SETTINGS_BLINK_OFF_MS+30);
     while(!m.screen_.settingsRowHidden()){ t+=10; m.update(); }
     m.adjustActiveParameter(1); CHECK(!m.screen_.settingsRowHidden());
-    m.adjustActiveParameter(-1); m.lastActivityAt_=t; }
+    m.adjustActiveParameter(-1); m.modes_.lastActivityAt_=t; }
   selectFor(m,0,LONG_PUSH_MS+200); CHECK(editingParameter(m));
   selectFor(m,1,100); CHECK(!editingParameter(m) && inSettingsMode(m) && activeParameter(m)==first && !m.extraction_.isActive() && !PUMPON);   // validated: navigation, same parameter
   m.toggleSettingsMode(); CHECK(!inSettingsMode(m) && activeParameter(m)==PARAMETER_VOLUME);
   for(int i=0;i<200;i++){ t+=10; m.update(); CHECK(!m.screen_.settingsRowHidden()); }   // no blinking out of the mode
   // left after SETTINGS_MODE_TIMEOUT_MS without any action
-  m.lastActivityAt_=t; m.toggleSettingsMode(); CHECK(inSettingsMode(m));
+  m.modes_.lastActivityAt_=t; m.toggleSettingsMode(); CHECK(inSettingsMode(m));
   t+=SETTINGS_MODE_TIMEOUT_MS-1000; m.update(); CHECK(inSettingsMode(m));
   t+=1100; m.update(); CHECK(!inSettingsMode(m) && activeParameter(m)==PARAMETER_VOLUME);
   // the start button leaves it and starts an extraction
@@ -627,7 +627,7 @@ static void remoteSettings(){
   t+=61000; m.update(); CHECK(isStandby(m));
   // while an extraction runs: refused, the list is still given
   Serial.out.clear(); Serial.in="s standby 0\n"; step(m,20); CHECK(Serial.out=="OK standby 0\n");
-  m.wakeUp(); m.startExtraction(t); step(m,100); CHECK(m.extraction_.isActive());
+  m.modes_.wakeUp(); m.startExtraction(t); step(m,100); CHECK(m.extraction_.isActive());
   Serial.out.clear(); Serial.in="s temp 90\n"; step(m,20); CHECK(Serial.out=="ERR busy\n" && settings(m).temperature==95);
   Serial.out.clear(); Serial.in="s\n"; step(m,20); CHECK(Serial.out.find("SET temp 95 ")!=std::string::npos);
   // the command e: one line of the filters of the encoder push, the counters start again
@@ -1321,7 +1321,7 @@ static void manualAndTime(){
     m.adjustActiveParameter(1); m.adjustActiveParameter(1); m.screen_.leaveProfileScreen(); step(m,50);
     CHECK(settings(m).profile==5 && editor(m).timed() && m.screen_.durationShown_==30 && m.screen_.volumeShown_==0);
     CHECK(m.screen_.durationSize(PARAMETER_VOLUME)==TEXT_SIZE_SMALL);
-    m.lastActivityAt_=t; m.toggleSettingsMode(); step(m,50); CHECK(m.screen_.durationSize(PARAMETER_VOLUME)==TEXT_SIZE_LARGE);
+    m.modes_.lastActivityAt_=t; m.toggleSettingsMode(); step(m,50); CHECK(m.screen_.durationSize(PARAMETER_VOLUME)==TEXT_SIZE_LARGE);
     m.adjustActiveParameter(500); CHECK(settings(m).timeSeconds==120 && m.screen_.durationShown_==120);
     m.adjustActiveParameter(-500); CHECK(settings(m).timeSeconds==1);
     m.adjustActiveParameter(19); CHECK(settings(m).timeSeconds==20);

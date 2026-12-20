@@ -10,7 +10,8 @@
   are here.
 
   The settings in force are its own (editor_): the screen only reads them, and a change it must animate goes through panel_
-  (the editor first, then the screen told).
+  (the editor first, then the screen told). The steaming mode, the cooldown of the boiler and the standby are modes_
+  (coffee/MachineModes.h), which also tells the boiler whether it may heat.
 */
 
 #pragma once
@@ -21,7 +22,6 @@
 #include "../drivers/PressureSensor.h"
 #include "../settings/Settings.h"
 #include "ExtractionJournal.h"
-#include "../boiler/BoilerCooldown.h"
 #include "../pump/PressureCalibration.h"
 #include "../console/SerialConsole.h"
 #include "../console/ConsoleCommands.h"
@@ -36,8 +36,9 @@
 #include "ScreenFeed.h"
 #include "UserInput.h"
 #include "ShotLearning.h"
+#include "MachineModes.h"
 
-class CoffeeMachine : private ConsoleHost, private UserInputHost {
+class CoffeeMachine : private ConsoleHost, private UserInputHost, private MachineModesHost {
   public:
     CoffeeMachine();
 
@@ -68,24 +69,23 @@ class CoffeeMachine : private ConsoleHost, private UserInputHost {
     void startWarm();          // double or long push of the select button: replaces the flush
     void toggleSettingsMode(); // long push of the encoder
     void leaveSettingsMode();  // long push of the encoder, or timeout
-    void endSettingsMode();    // the mode ends, on the machine and on the screen
+    void endSettingsMode() override;   // the mode ends, on the machine and on the screen (also asked by modes_)
     bool readyForWater();      // a flush or a warm up can start: what was being set is kept, the volume is selected
     void navigateSettings(int16_t steps);   // settings mode, navigation: a turn goes to the next / previous parameter (wraps around)
     void toggleEdit();         // settings mode, push of the select button: navigation -> edit of the parameter shown -> validated, navigation
     bool validateParameter();  // the parameter edited is validated (CAL applied, settings saved); false: CAL went back to the volume
     void showHoldArc(uint32_t now, unsigned long held);   // the progress arc of the encoder held (nothing running)
-    void steamSwitched(bool closed);   // a move of the steam switch: closed asks for the steaming mode, open leaves it
-    bool enterSteamingWhenFree(uint32_t now);   // the mode asked for starts once nothing is going on (true: it started)
-    void enterSteaming();
-    void leaveSteaming();      // back to the brewing through the cooldown of the boiler (the switch opened, or the mode timed out)
-    void updateCooldown(uint32_t now);
-    void stopCooldown();       // stopped from outside: the brewing screen comes back
     void captureJournal();     // the extraction is over: its line for the journal is made (and the recording of its curve stops)
     void checkPressure(uint32_t now);   // the overpressure safety: stops everything for good, journalled
     void validateCalibration();   // CAL validated: the weight goes to the journal (if changed), the loss (or barloss: learning_) is corrected
     void calibrateByWeight();     // the scale weighed the cup: the loss (or barloss: learning_) is corrected with the weight, no CAL offered
-    void updateExtraction(uint32_t now);   // section 2 of update()
-    void saveSettings();       // the settings are to be saved (written SETTINGS_SAVE_DELAY_MS after the last change) and the setpoint is applied
+    // The steps of update(), in their order (the console, the pressure and the dimmer stay inline: a few lines each)
+    uint32_t updateInputs();   // section 1: the gestures, the start that waited for the tare, the timeout of the settings mode; returns "now"
+    void updateControl(uint32_t now);      // section 2: the pressure and its safety, the extraction, the cooldown, the calibration
+    void updateExtraction(uint32_t now);   // (in updateControl(), not in the steaming mode)
+    void updateBoiler(uint32_t now);       // section 3: the probe, the standby, the heater
+    void updateScreen(uint32_t now);       // section 4: what the screen shows (fed by the snapshot), the steaming mode that starts
+    void saveSettings() override;   // the settings are to be saved (written SETTINGS_SAVE_DELAY_MS after the last change) and the setpoint is applied
     void saveSettingsNow();    // the same, written at once (before an extraction starts)
     void applySetpoint();      // the temperature setpoint of the mode to the heater
     void updateCalibration(uint32_t now);        // the pump and the valve of a step of the calibration, its lines
@@ -93,8 +93,8 @@ class CoffeeMachine : private ConsoleHost, private UserInputHost {
 
     // What the serial console asks (ConsoleHost, console/ConsoleCommands.h)
     bool busy() const override;
-    bool inStandby() const override { return standby_; }   // (asked by the console and by input_)
-    void noteActivity(uint32_t now) override { lastActivityAt_ = now; }
+    bool inStandby() const override { return modes_.standby(); }   // (asked by the console and by input_)
+    void noteActivity(uint32_t now) override { modes_.noteActivity(now); }
     float flowStopDelay(uint8_t profile) override { return learning_.flowStopDelay(profile); }
     float barLoss(uint8_t profile) override { return learning_.barLoss(profile); }
     void setLearnedValue(const char *name, uint8_t profile, float seconds) override { learning_.setLearnedValue(name, profile, seconds); }
@@ -105,7 +105,6 @@ class CoffeeMachine : private ConsoleHost, private UserInputHost {
     void applyRemoteSettings(const Settings &settings, bool boilerSwitched) override;
     void writeFlash(uint32_t now);   // the writes to the data flash that are due, one block operation at most per pass, never during an extraction
     bool flashQuiet() const override;   // nothing that a block operation of the flash could delay is going on
-    void wakeUp();             // end of the standby: the heater works again, the real screen comes back
     void adjustActiveParameter(int16_t delta);
 
     FlowSensor flow_;
@@ -122,15 +121,12 @@ class CoffeeMachine : private ConsoleHost, private UserInputHost {
     ParameterEditor editor_;   // the settings being edited and the parameter selected: the one owner of the settings in force
     ScreenController screen_;  // reads editor_
     ParameterPanel panel_{editor_, screen_};   // the changes of editor_ that the screen follows (after editor_ and screen_)
-    BoilerCooldown cooldown_; // the cooldown of the boiler after the steaming mode
     PressureCalibration calibration_;   // the steps of the calibration of the pressure (console line c)
     bool calibrating_ = false;          // a step was running on the previous pass: its pump is stopped when it ends
     // The answers to the serial commands (after every module it refers to)
     ConsoleCommands commands_{{console_, editor_, store_, journal_, temperature_, extraction_, pressure_, dimmer_, flow_,
                                calibration_, *this}};
 
-    bool steamAsked_ = false;          // the switch was closed and the steaming mode has not started yet
-    bool steaming_ = false;           // steaming mode (see enterSteaming)
     bool settingsPending_ = false;    // settings changed (pendingSettings_) and not written yet
     Settings pendingSettings_;        // as they were at the last change: what is being edited afterwards is not saved with them
     uint32_t settingsChangedAt_ = 0;
@@ -141,10 +137,8 @@ class CoffeeMachine : private ConsoleHost, private UserInputHost {
     uint32_t tareAskedAt_ = 0;
     uint8_t scaleBattery_ = 0;        // the battery of the scale (%), from its last line (shown a moment by feed_)
     bool scaleBatteryKnown_ = false;  // a battery line was received: it is shown again when the scale goes
-    bool standby_ = false;            // the heater is off after STANDBY_MINUTES without activity
-    uint32_t standbySince_ = 0;      // when it began: the screen goes off STANDBY_SCREEN_OFF_MINUTES later
-    uint32_t lastActivityAt_ = 0;
-    uint32_t cooldownTraceAt_ = 0;    // the last trace line of the cooldown (one a second)
     MachineSnapshot snapshot_;        // taken by takeSnapshot() in every pass: the one instance
     ScreenFeed feed_{screen_, editor_};   // section 4 of update(): the screen fed by snapshot_ (and what only the screen keeps)
+    // The steaming mode, the cooldown of the boiler, the standby and the time of the last action (after every module it refers to)
+    MachineModes modes_{{extraction_, flow_, temperature_, editor_, panel_, screen_, feed_, calibration_, *this}};
 };
