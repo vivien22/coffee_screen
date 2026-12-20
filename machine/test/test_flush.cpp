@@ -35,7 +35,7 @@ const char* nm[]={"IDLE","PRE","WAIT","RUN","WARM","FLUSHING","FIN","ERR"};
 #define VALVE pins[16]
 int main(){
   // ---- the extraction ends by itself: no flush any more. A flush is asked afterwards and keeps the values of the extraction
-  { FlowSensor f; ExtractionController e(4,16,f); e.begin(); t=0; e.start(0,0,0);
+  { FlowSensor f; CupCounter c(f); ExtractionController e(4, 16, f, c); e.begin(); t=0; e.start(0,0,0);
     CHECK(e.state()==EXTRACTION_RUNNING && PUMP==1 && VALVE==1);
     e.startFlush(t,3); CHECK(e.state()==EXTRACTION_RUNNING);                  // ignored during an extraction
     for(t=0;t<30000;t+=50){ f.vol=t/1000.0f*30; e.update(t,40); if(!e.isActive()) break; }
@@ -52,18 +52,18 @@ int main(){
     e.startFlush(t,10); t+=500; e.update(t,40); e.stop(EXTRACTION_FINISHED);                // stopped before its end
     CHECK(e.state()==EXTRACTION_FINISHED && PUMP==0 && VALVE==0 && e.volumeMl()==vol && e.durationSeconds()==dur); }
   // ---- a flush when nothing was ever extracted: no reason of end is recorded
-  { FlowSensor f; ExtractionController e(4,16,f); e.begin(); t=0; e.startFlush(t,5); CHECK(e.state()==EXTRACTION_FLUSHING);
+  { FlowSensor f; CupCounter c(f); ExtractionController e(4, 16, f, c); e.begin(); t=0; e.startFlush(t,5); CHECK(e.state()==EXTRACTION_FLUSHING);
     for(t=0;t<9000;t+=50) e.update(t,40);
     CHECK(e.state()==EXTRACTION_FINISHED && PUMP==0 && e.endReason()==END_NONE); }
   // ---- the warm up: pump and valve until the water (In - Out, no loss) has entered
-  { FlowSensor f; ExtractionController e(4,16,f); e.begin(); e.setLossMl(50); t=0; e.startWarm(0,60);
+  { FlowSensor f; CupCounter c(f); ExtractionController e(4, 16, f, c); e.begin(); c.setLossMl(50); t=0; e.startWarm(0,60);
     CHECK(e.state()==EXTRACTION_WARMING && e.isWarming() && PUMP==1 && VALVE==1 && e.pumpLevel()==PUMP_LEVEL_FULL);
     for(t=0;t<60000;t+=50){ f.vol=t/1000.0f*5; e.update(t,40); if(!e.isActive()) break; }   // 5 ml/s, the target volume (40) does not matter
     CHECK(e.state()==EXTRACTION_FINISHED && PUMP==0 && VALVE==0);
     CHECK(e.volumeMl()>=59 && e.volumeMl()<=60 && e.durationSeconds()>=11 && e.durationSeconds()<=12);
-    CHECK(!e.calibratable() && !e.settlePending() && !e.stopDelayLearned()); }
+    CHECK(!e.calibratable() && !e.settlePending() && !c.stopDelayLearned()); }
   // ---- a flush that becomes a warm up: its water is counted (not shown) and goes on, so does its progress
-  { FlowSensor f; ExtractionController e(4,16,f); e.begin(); e.setLossMl(50); t=0; e.startFlush(0,5);
+  { FlowSensor f; CupCounter c(f); ExtractionController e(4, 16, f, c); e.begin(); c.setLossMl(50); t=0; e.startFlush(0,5);
     for(t=0;t<=1000;t+=50){ f.vol=t/1000.0f*5; e.update(t,40); }
     CHECK(e.volumeMl()==0 && e.durationSeconds()==0);                                    // nothing shown during the flush
     const float before=e.onDemandProgress(t=1000); e.startWarm(t,60);
@@ -75,12 +75,12 @@ int main(){
     CHECK(e.volumeMl()>=59 && e.volumeMl()<=60 && t>=12000 && t<=12200);   // 60 ml in all: 5 of the flush, 55 after it
     CHECK(e.durationSeconds()>=12 && e.durationSeconds()<=13); }
   // ---- the warm up without water: the no-water error, then nothing starts
-  { FlowSensor f; ExtractionController e(4,16,f); e.begin(); t=0; e.startWarm(0,60);
+  { FlowSensor f; CupCounter c(f); ExtractionController e(4, 16, f, c); e.begin(); t=0; e.startWarm(0,60);
     for(t=0;t<=NO_FLOW_TIMEOUT_MS+500;t+=250) e.update(t,40);
     CHECK(e.state()==EXTRACTION_ERROR_NO_WATER && PUMP==0 && VALVE==0);
     e.startFlush(t,5); e.startWarm(t,60); CHECK(e.state()==EXTRACTION_ERROR_NO_WATER && PUMP==0); }
   // ---- ERROR (duration guard) does not go to flush
-  { FlowSensor f; ExtractionController e(4,16,f); e.begin(); t=0; e.start(0,0,0);
+  { FlowSensor f; CupCounter c(f); ExtractionController e(4, 16, f, c); e.begin(); t=0; e.start(0,0,0);
     for(t=0;t<1100000;t+=1000){ f.vol=t*0.0005f; e.update(t,999); if(!e.isActive()) break; }
     CHECK(e.state()==EXTRACTION_ERROR && PUMP==0 && VALVE==0); }
   // ---- settings

@@ -14,7 +14,7 @@
 CoffeeMachine::CoffeeMachine() :
   temperature_(PIN_MAX31865_CS),
   heater_(PIN_HEATER_RELAY),
-  extraction_(PIN_PUMP_RELAY, PIN_VALVE_RELAY, flow_)
+  extraction_(PIN_PUMP_RELAY, PIN_VALVE_RELAY, flow_, cup_)
 {
 }
 
@@ -44,10 +44,10 @@ void CoffeeMachine::begin() {
   pressure_.setZeroRatio(store_.loadPressureZero());   // taken by "c zero" (else the nominal 0.5 V)
 
   heater_.setSetpoint(settings.temperature + settings.tempOffset);
-  extraction_.setLossMl(settings.loss);
+  cup_.setLossMl(settings.loss);
   learning_.begin((uint8_t)settings.profile);   // the stop delays, barloss and first drop learned
-  extraction_.setFlowLearningGain(settings.flowStopGain / 10.0f);
-  extraction_.setScaleLearningGain(settings.scaleStopGain / 10.0f);
+  cup_.setFlowLearningGain(settings.flowStopGain / 10.0f);
+  cup_.setScaleLearningGain(settings.scaleStopGain / 10.0f);
 
   if (temperature_.isValid()) {
     screen_.showLiveTemperature(millis(), temperature_.celsius() - editor_.settings().tempOffset);
@@ -93,7 +93,7 @@ void CoffeeMachine::update() {
     }
     float grams;
     if (console_.takeWeight(grams)) {
-      extraction_.scaleSample(grams, millis());   // a weight of the Bluetooth scale, sent by the phone app (volume/Scale.h)
+      cup_.sample(grams, millis());   // a weight of the Bluetooth scale, sent by the phone app (volume/Scale.h)
     }
     if (console_.takeBattery(scaleBattery_)) {
       scaleBatteryKnown_ = true;
@@ -242,7 +242,7 @@ void CoffeeMachine::updateScreen(uint32_t now) {
 void CoffeeMachine::updateExtraction(uint32_t now) {
   extraction_.update(now, editor_.settings().volume);
   float cupGrams = 0.0f;
-  const bool haveWeight = extraction_.scaleCupGrams(now, cupGrams);
+  const bool haveWeight = cup_.scaleCupGrams(now, cupGrams);
   // does nothing unless an AUTO extraction is being recorded
   const float bar = pressure_.bar();   // 0 while it cannot be trusted
   if (!extraction_.paused()) {   // no water: the curve does not record the pause
@@ -330,7 +330,7 @@ void CoffeeMachine::captureJournal() {
   const Settings &settings = editor_.settings();
   JournalEntry entry;   // the sequence, the temperature at the start and the weight are set by the journal
   entry.reason = extraction_.endReason();
-  entry.weighed = extraction_.startedWeighed();
+  entry.weighed = cup_.startedWeighed();
   entry.phase = extraction_.endPhase();
   entry.target = settings.volume;
   entry.preinfusion = settings.usedPreinfusion();
@@ -342,7 +342,7 @@ void CoffeeMachine::captureJournal() {
   entry.outTenths = (uint16_t)(extraction_.volumeOutMl() * 10.0f + 0.5f);
   entry.loss = (uint8_t)constrain(extraction_.loss() + 0.5f, 0.0f, 255.0f);
   entry.cup = (uint8_t)extraction_.volumeMl();
-  entry.delay100 = (uint8_t)(extraction_.stopDelaySeconds() * 100.0f + 0.5f);
+  entry.delay100 = (uint8_t)(cup_.stopDelaySeconds() * 100.0f + 0.5f);
   entry.tempEnd = (uint8_t)(int)(temperature_.celsius() - editor_.settings().tempOffset);
   const uint32_t slowSteps = slowPassUs_ / (SLOW_PASS_STEP_MS * 1000UL);
   entry.slowPass = (uint8_t)(slowSteps < SLOW_PASS_MAX_STEPS ? slowSteps : SLOW_PASS_MAX_STEPS);   // (6 bits)
@@ -369,7 +369,7 @@ void CoffeeMachine::validateCalibration() {
   }
 
   // Counted from 1 bar: the weight corrects the loss of that count (barloss, learning_), and the loss since the start stays as it is
-  if (extraction_.countedFromPressure()) {
+  if (cup_.countedFromPressure()) {
     learning_.learnFromCal(weightEntered, cupG);
     panel_.closeCalibration(weightEntered);
     return;
@@ -379,7 +379,7 @@ void CoffeeMachine::validateCalibration() {
     editor_.setLoss(LossCalibration::byCup(editor_.settings().loss, extraction_.netVolumeMl(), cupG));
   }
   panel_.closeCalibration(weightEntered);
-  extraction_.setLossMl(editor_.settings().loss);
+  cup_.setLossMl(editor_.settings().loss);
 }
 
 // The scale weighed the cup (the volume of the extraction is its weight): the weight goes into the line of the journal (the CAL
@@ -388,7 +388,7 @@ void CoffeeMachine::validateCalibration() {
 void CoffeeMachine::calibrateByWeight() {
   const uint16_t weight = extraction_.volumeMl();
   journal_.setPendingCal((uint8_t)min(weight, (uint16_t)255));
-  if (extraction_.countedFromPressure()) {
+  if (cup_.countedFromPressure()) {
     learning_.learnFromWeight((float)weight);   // barloss and the first drop
     return;
   }
@@ -396,7 +396,7 @@ void CoffeeMachine::calibrateByWeight() {
   float loss = editor_.settings().loss;
   if (LossCalibration::byWeight(loss, extraction_.netVolumeMl(), (float)weight)) {
     editor_.setLoss(loss);
-    extraction_.setLossMl(loss);
+    cup_.setLossMl(loss);
     saveSettings();   // the loss (written by storage_ a moment later)
   }
 }
@@ -438,10 +438,10 @@ void CoffeeMachine::takeSnapshot(uint32_t now) {
     s.phaseProgress = extraction_.timedProgress(now);   // -1 but in "Time"
   }
 
-  s.scaleReady = extraction_.scaleReady(now);
-  s.scaleShown = extraction_.scaleShown(now);
-  s.scaleGrams = extraction_.scaleGrams();
-  s.cupWeighed = extraction_.scaleCupGrams(now, s.cupGrams);
+  s.scaleReady = cup_.scaleReady(now);
+  s.scaleShown = cup_.scaleShown(now);
+  s.scaleGrams = cup_.scaleGrams();
+  s.cupWeighed = cup_.scaleCupGrams(now, s.cupGrams);
   if (!s.cupWeighed) {
     s.cupGrams = 0.0f;
   }
@@ -650,7 +650,7 @@ void CoffeeMachine::adjustActiveParameter(int16_t delta) {
     }
     if (panel_.selectProfile(delta)) {
       editor_.withdrawCalibration();   // the weight of that cup must not correct the loss of another profile
-      extraction_.setLossMl(editor_.settings().loss);
+      cup_.setLossMl(editor_.settings().loss);
       saveSettings();   // written a moment after the last turn; the setpoint of this profile is applied
     }
     return;
@@ -718,12 +718,12 @@ void CoffeeMachine::startExtraction(uint32_t pressTime) {
   slowPassUs_ = 0;     // the longest pass with the pump of this extraction (journal)
   journal_.prepare();  // the same for the line and the curve of the previous extraction, if they still wait
   editor_.withdrawCalibration();   // the previous extraction can no longer be used to calibrate (learning_.prepare() below too)
-  extraction_.setLossMl(settings.loss);
+  cup_.setLossMl(settings.loss);
   extraction_.setFlowLimit(settings.usedFlowLimit() / 10.0f);
   extraction_.setPreinfusionPump((uint8_t)settings.preinfusionPump);
   extraction_.setPreinfusionTimeout((uint16_t)settings.preinfusionTimeout);
-  extraction_.setFlowLearningGain(settings.flowStopGain / 10.0f);
-  extraction_.setScaleLearningGain(settings.scaleStopGain / 10.0f);
+  cup_.setFlowLearningGain(settings.flowStopGain / 10.0f);
+  cup_.setScaleLearningGain(settings.scaleStopGain / 10.0f);
   // The profile chosen at rest: the AUTO one (and "Constant Flow") with the pre-infusion, wait and flow limit of the menu, any other as its
   // JSON says (with the target volume of the menu). Each has its own learned stop delay, barloss and first drop: those of the last
   // extraction not written yet are written first (the pump does not run yet), then this profile's are given to the extraction.
@@ -802,7 +802,7 @@ void CoffeeMachine::handleStartButton() {
   // The scale is there and not at 0: it is tared first, and the extraction starts on the tared weight (updateTareStart). Its zero is the
   // weight at the start: a tare that came after it would look like the cup taken away.
   const uint32_t now = millis();
-  if (extraction_.scaleReady(now) && fabsf(extraction_.scaleGrams()) >= TARE_ZERO_G) {
+  if (cup_.scaleReady(now) && fabsf(cup_.scaleGrams()) >= TARE_ZERO_G) {
     askTare();
     tareStartPending_ = true;
     tareAskedAt_ = now;
@@ -823,7 +823,7 @@ void CoffeeMachine::tareAtRest() {
   const uint32_t now = millis();
   const bool idle = !extraction_.isActive() && !extraction_.hasNoWaterError() && !extraction_.settlePending() && !feed_.arcOnDrops() &&
                     !modes_.steaming() && !modes_.cooldown() && !tareStartPending_;
-  if (idle && extraction_.scaleReady(now)) {
+  if (idle && cup_.scaleReady(now)) {
     askTare();
   }
 }
@@ -839,8 +839,8 @@ void CoffeeMachine::updateTareStart(uint32_t now) {
     tareStartPending_ = false;
     return;
   }
-  const bool tared = extraction_.scaleReady(now) && fabsf(extraction_.scaleGrams()) < TARE_ZERO_G;
-  if (tared || !extraction_.scaleReady(now) || (uint32_t)(now - tareAskedAt_) >= TARE_WAIT_MAX_MS) {
+  const bool tared = cup_.scaleReady(now) && fabsf(cup_.scaleGrams()) < TARE_ZERO_G;
+  if (tared || !cup_.scaleReady(now) || (uint32_t)(now - tareAskedAt_) >= TARE_WAIT_MAX_MS) {
     tareStartPending_ = false;
     startExtraction(now);
   }
@@ -901,9 +901,9 @@ void CoffeeMachine::applyRemoteSettings(const Settings &settings, bool boilerSwi
   editor_.withdrawCalibration();   // its estimate was made with the old values
   feed_.dropResult();
   panel_.applySettings(settings);
-  extraction_.setLossMl(settings.loss);
-  extraction_.setFlowLearningGain(settings.flowStopGain / 10.0f);
-  extraction_.setScaleLearningGain(settings.scaleStopGain / 10.0f);
+  cup_.setLossMl(settings.loss);
+  cup_.setFlowLearningGain(settings.flowStopGain / 10.0f);
+  cup_.setScaleLearningGain(settings.scaleStopGain / 10.0f);
   saveSettingsNow();           // applies the setpoint (and its offset) too
   store_.saveRemote(editor_.settings());
   if (boilerSwitched && editor_.settings().boiler) {

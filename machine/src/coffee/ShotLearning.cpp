@@ -7,7 +7,7 @@
 
 void ShotLearning::begin(uint8_t profile) {
   prepare(profile);   // nothing waits yet: only the values of the profile are read
-  extraction_.setScaleStopDelaySeconds(store_.loadScaleStopDelay());
+  cup_.setScaleStopDelaySeconds(store_.loadScaleStopDelay());
 }
 
 // The delay (and the loss from 1 bar, the first drop) of the last extraction, not written yet: written before those of another profile
@@ -17,17 +17,17 @@ void ShotLearning::prepare(uint8_t profile) {
   flushProfile();
   profile_ = profile;
   barLoss_ = store_.loadBarLoss(profile_);
-  extraction_.setBarLossMl(barLoss_);
+  cup_.setBarLossMl(barLoss_);
   loadFirstDrop();
-  extraction_.setStopDelaySeconds(store_.loadProfileStopDelay(profile_));   // each profile has its own
+  cup_.setStopDelaySeconds(store_.loadProfileStopDelay(profile_));   // each profile has its own
 }
 
 // The delay of the stop before the target was learned: kept for the next extractions (written by writeNext())
 void ShotLearning::update() {
-  if (extraction_.stopDelayLearned()) {
+  if (cup_.stopDelayLearned()) {
     stopDelayPending_ = true;
   }
-  if (extraction_.scaleStopDelayLearned()) {
+  if (cup_.scaleStopDelayLearned()) {
     scaleStopDelayPending_ = true;   // the same, learned on the weight of the scale
   }
 }
@@ -45,7 +45,7 @@ bool ShotLearning::calibrationDue() {
 void ShotLearning::learnFromCal(bool weightEntered, float cupG) {
   const float before = barLoss_;
   if (weightEntered) {
-    barLoss_ = LossCalibration::byCup(barLoss_, extraction_.netVolumeMl() - extraction_.pressureOffsetMl(), cupG);
+    barLoss_ = LossCalibration::byCup(barLoss_, extraction_.netVolumeMl() - cup_.pressureOffsetMl(), cupG);
   }
   keepBarLoss(before);
   if (weightEntered) {
@@ -55,7 +55,7 @@ void ShotLearning::learnFromCal(bool weightEntered, float cupG) {
 
 void ShotLearning::learnFromWeight(float grams) {
   const float before = barLoss_;
-  LossCalibration::byWeight(barLoss_, extraction_.netVolumeMl() - extraction_.pressureOffsetMl(), grams);
+  LossCalibration::byWeight(barLoss_, extraction_.netVolumeMl() - cup_.pressureOffsetMl(), grams);
   keepBarLoss(before);
   learnFirstDrop(true);
 }
@@ -63,7 +63,7 @@ void ShotLearning::learnFromWeight(float grams) {
 void ShotLearning::keepBarLoss(float before) {
   barLoss_ = (int)(constrain(barLoss_, 0.0f, BAR_LOSS_MAX_ML) * 10.0f + 0.5f) / 10.0f;   // tenths, as it is kept
   if (barLoss_ != before) {
-    extraction_.setBarLossMl(barLoss_);
+    cup_.setBarLossMl(barLoss_);
     barLossPending_ = true;
   }
 }
@@ -72,7 +72,7 @@ void ShotLearning::keepBarLoss(float before) {
 void ShotLearning::writeNext() {
   if (stopDelayPending_) {
     stopDelayPending_ = false;
-    store_.saveProfileStopDelay(profile_, extraction_.flowStopDelaySeconds());   // each profile has its own
+    store_.saveProfileStopDelay(profile_, cup_.flowStopDelaySeconds());   // each profile has its own
   } else if (barLossPending_) {
     barLossPending_ = false;
     store_.saveBarLoss(profile_, barLoss_);
@@ -80,7 +80,7 @@ void ShotLearning::writeNext() {
     saveFirstDrop();
   } else if (scaleStopDelayPending_) {
     scaleStopDelayPending_ = false;
-    store_.saveScaleStopDelay(extraction_.scaleStopDelaySeconds());
+    store_.saveScaleStopDelay(cup_.scaleStopDelaySeconds());
   }
 }
 
@@ -88,7 +88,7 @@ void ShotLearning::writeNext() {
 void ShotLearning::flushProfile() {
   if (stopDelayPending_) {
     stopDelayPending_ = false;
-    store_.saveProfileStopDelay(profile_, extraction_.flowStopDelaySeconds());
+    store_.saveProfileStopDelay(profile_, cup_.flowStopDelaySeconds());
   }
   if (barLossPending_) {
     barLossPending_ = false;
@@ -103,19 +103,19 @@ void ShotLearning::flushProfile() {
 void ShotLearning::loadFirstDrop() {
   float delaySeconds, typicalMl;
   store_.loadFirstDrop(profile_, delaySeconds, typicalMl);
-  extraction_.firstDrop().setLearned(delaySeconds, typicalMl);
+  cup_.firstDrop().setLearned(delaySeconds, typicalMl);
 }
 
 void ShotLearning::saveFirstDrop() {
   firstDropPending_ = false;
-  const FirstDrop &drop = extraction_.firstDrop();
+  const FirstDrop &drop = cup_.firstDrop();
   store_.saveFirstDrop(profile_, drop.delaySeconds(), drop.typicalMl());
 }
 
 // The extraction counted from 1 bar has its weight (weighed: by the scale; else entered in CAL): what it teaches of the first drop,
 // after barloss was corrected with the correction this extraction had
 void ShotLearning::learnFirstDrop(bool weighed) {
-  if (extraction_.firstDropUsed() && extraction_.firstDrop().learn(weighed)) {
+  if (cup_.firstDropUsed() && cup_.firstDrop().learn(weighed)) {
     firstDropPending_ = true;
   }
 }
@@ -127,7 +127,7 @@ void ShotLearning::learnFirstDrop(bool weighed) {
 // read where it waits.
 float ShotLearning::flowStopDelay(uint8_t profile) {
   const bool delayWaits = stopDelayPending_ && profile == profile_;
-  return delayWaits ? extraction_.flowStopDelaySeconds() : store_.loadProfileStopDelay(profile);
+  return delayWaits ? cup_.flowStopDelaySeconds() : store_.loadProfileStopDelay(profile);
 }
 
 // The loss counted from 1 bar of a profile
@@ -138,8 +138,8 @@ float ShotLearning::barLoss(uint8_t profile) {
 // The values of a profile as they are now: the last extraction's are read where they are (learned and maybe not written yet)
 void ShotLearning::firstDropValues(uint8_t profile, float &delaySeconds, float &typicalMl) {
   if (firstDropPending_ && profile == profile_) {
-    delaySeconds = extraction_.firstDrop().delaySeconds();
-    typicalMl = extraction_.firstDrop().typicalMl();
+    delaySeconds = cup_.firstDrop().delaySeconds();
+    typicalMl = cup_.firstDrop().typicalMl();
   } else {
     store_.loadFirstDrop(profile, delaySeconds, typicalMl);
   }
@@ -162,7 +162,7 @@ void ShotLearning::setLearnedValue(const char *name, uint8_t profile, float valu
     flushProfile();
     if (profile == profile_) {
       barLoss_ = value;
-      extraction_.setBarLossMl(value);
+      cup_.setBarLossMl(value);
     }
     store_.saveBarLoss(profile, value);
   } else if (strncmp(name, "drop", 4) == 0) {
@@ -173,17 +173,17 @@ void ShotLearning::setLearnedValue(const char *name, uint8_t profile, float valu
     (strcmp(name, "dropdelay") == 0 ? delaySeconds : typicalMl) = value > 0.0f ? value : -1.0f;
     store_.saveFirstDrop(profile, delaySeconds, typicalMl);
     if (profile == profile_) {
-      extraction_.firstDrop().setLearned(delaySeconds, typicalMl);
+      cup_.firstDrop().setLearned(delaySeconds, typicalMl);
     }
   } else if (strcmp(name, "flowstop") == 0) {
     // The delay of that profile; the last extraction's is not written over it
     flushProfile();
     if (profile == profile_) {
-      extraction_.setStopDelaySeconds(value);
+      cup_.setStopDelaySeconds(value);
     }
     store_.saveProfileStopDelay(profile, value);
   } else {
-    extraction_.setScaleStopDelaySeconds(value);
+    cup_.setScaleStopDelaySeconds(value);
     store_.saveScaleStopDelay(value);
   }
 }

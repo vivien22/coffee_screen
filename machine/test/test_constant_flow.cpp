@@ -50,7 +50,7 @@ int main() {
   {
     FlowSensor f;
     Machine machine(f);
-    ExtractionController e(4, 16, f);
+    CupCounter c(f); ExtractionController e(4, 16, f, c);
     e.begin();
     t = 0;
     e.start(0, 10, 2, &profileAt(CONSTANT_FLOW_INDEX));
@@ -123,7 +123,7 @@ int main() {
     FlowSensor f;
     Machine machine(f);
     machine.puck = 3.0f;
-    ExtractionController e(4, 16, f);
+    CupCounter c(f); ExtractionController e(4, 16, f, c);
     e.begin();
     e.setFlowLimit(1.5f);
     t = 0;
@@ -142,7 +142,7 @@ int main() {
     FlowSensor f;
     Machine machine(f);
     machine.puck = 0.2f;
-    ExtractionController e(4, 16, f);
+    CupCounter c(f); ExtractionController e(4, 16, f, c);
     e.begin();
     t = 0;
     e.start(0, 0, 0, &profileAt(CONSTANT_FLOW_INDEX));

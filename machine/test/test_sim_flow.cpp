@@ -4,7 +4,7 @@
 #include <cstdio>
 #include "TestSupport.h"
 int main(){
-  FlowSensor f; ExtractionController e(PIN_PUMP_RELAY,PIN_VALVE_RELAY,f); e.begin(); f.begin(); t=0;
+  FlowSensor f; CupCounter c(f); ExtractionController e(PIN_PUMP_RELAY, PIN_VALVE_RELAY, f, c); e.begin(); f.begin(); t=0;
   e.start(0,10,3); ExtractionState last=(ExtractionState)99;
   for(t=0;t<60000;t+=10){
     e.update(t,36);

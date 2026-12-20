@@ -639,17 +639,17 @@ static void remoteSettings(){
     Serial.out.clear(); Serial.in="s\n"; step(d,20);
     CHECK(Serial.out.find("\nSET flowstop 0.40 0.00 1.50 0.40 0.00\n")!=std::string::npos && Serial.out.find("\nSET scalestop 1.00 0.00 4.00 1.00 0.00\n")!=std::string::npos);
     Serial.out.clear(); Serial.in="s flowstop 0.65\n"; step(d,20);
-    CHECK(Serial.out=="OK flowstop 0.65\n" && d.extraction_.flowStopDelaySeconds()>0.649f && d.extraction_.flowStopDelaySeconds()<0.651f);
+    CHECK(Serial.out=="OK flowstop 0.65\n" && d.cup_.flowStopDelaySeconds()>0.649f && d.cup_.flowStopDelaySeconds()<0.651f);
     Serial.out.clear(); Serial.in="s scalestop 2.5\n"; step(d,20);
-    CHECK(Serial.out=="OK scalestop 2.50\n" && d.extraction_.scaleStopDelaySeconds()==2.5f);
-    Serial.out.clear(); Serial.in="s flowstop 9\n"; step(d,20); CHECK(Serial.out=="ERR out of range\n" && d.extraction_.flowStopDelaySeconds()<0.651f);
+    CHECK(Serial.out=="OK scalestop 2.50\n" && d.cup_.scaleStopDelaySeconds()==2.5f);
+    Serial.out.clear(); Serial.in="s flowstop 9\n"; step(d,20); CHECK(Serial.out=="ERR out of range\n" && d.cup_.flowStopDelaySeconds()<0.651f);
     Serial.out.clear(); Serial.in="s scalestop 1,5x\n"; step(d,20); CHECK(Serial.out=="ERR bad value\n");
     // the loss counted from 1 bar of the profile: set, bounded to 25 ml, refused above
     Serial.out.clear(); Serial.in="s barloss 6.5\n"; step(d,20); CHECK(Serial.out=="OK barloss 6.50\n" && d.learning_.barLoss_>6.49f && d.learning_.barLoss_<6.51f);
     Serial.out.clear(); Serial.in="s barloss 26\n"; step(d,20); CHECK(Serial.out=="ERR out of range\n" && d.learning_.barLoss_>6.49f);
     { CoffeeMachine d3; d3.begin(); CHECK(d3.learning_.barLoss_>6.49f && d3.learning_.barLoss_<6.51f); }   // kept over a restart
     Serial.out.clear(); Serial.in="s barloss 4.45\n"; step(d,20); CHECK(Serial.out=="OK barloss 4.50\n" && d.learning_.barLoss_==4.5f);
-    { CoffeeMachine d2; d2.begin(); CHECK(d2.extraction_.flowStopDelaySeconds()>0.649f && d2.extraction_.flowStopDelaySeconds()<0.651f && d2.extraction_.scaleStopDelaySeconds()==2.5f); }   // written at once
+    { CoffeeMachine d2; d2.begin(); CHECK(d2.cup_.flowStopDelaySeconds()>0.649f && d2.cup_.flowStopDelaySeconds()<0.651f && d2.cup_.scaleStopDelaySeconds()==2.5f); }   // written at once
     Serial.out.clear(); Serial.in="s\n"; step(d,20);
     CHECK(Serial.out.find("\nSET flowstop 0.65 ")!=std::string::npos && Serial.out.find("\nSET scalestop 2.50 ")!=std::string::npos);
     // the first drop: listed for a profile that uses it, set and forgotten by 0 (AUTO without wait; with the wait it is not listed)
@@ -658,10 +658,10 @@ static void remoteSettings(){
     CHECK(Serial.out.find("\nSET dropdelay 0.00 0.00 25.00 0.00 0.00\n")!=std::string::npos);
     Serial.out.clear(); Serial.in="s dropdelay 10.5\n"; step(d,20); CHECK(Serial.out=="OK dropdelay 10.50\n");
     Serial.out.clear(); Serial.in="s dropvolume 19\n"; step(d,20); CHECK(Serial.out=="OK dropvolume 19.00\n");
-    CHECK(d.extraction_.firstDrop().learned());
+    CHECK(d.cup_.firstDrop().learned());
     Serial.out.clear(); Serial.in="s\n"; step(d,200);
     CHECK(Serial.out.find("\nSET dropdelay 10.50 ")!=std::string::npos && Serial.out.find("\nSET dropvolume 19.00 ")!=std::string::npos);
-    Serial.out.clear(); Serial.in="s dropdelay 0\n"; step(d,20); CHECK(Serial.out=="OK dropdelay 0.00\n" && !d.extraction_.firstDrop().learned());
+    Serial.out.clear(); Serial.in="s dropdelay 0\n"; step(d,20); CHECK(Serial.out=="OK dropdelay 0.00\n" && !d.cup_.firstDrop().learned());
     Serial.out.clear(); Serial.in="s prewait 5\n"; step(d,20);
     Serial.out.clear(); Serial.in="s\n"; step(d,200);
     CHECK(Serial.out.find("dropdelay")==std::string::npos);
@@ -1003,7 +1003,7 @@ static void flashOutsideExtraction(){
 static void stopDelay(){
   memset(EEPROM.mem,0xFF,64); SettingsStore st; st.load(); SAVE(st,preinfusion,0); SAVE(st,preinfusionWait,0); SAVE(st,volume,5);
   CoffeeMachine m; t=1000; m.begin();
-  CHECK(m.extraction_.stopDelaySeconds()==STOP_DELAY_DEFAULT_S);        // nothing learned yet: the default
+  CHECK(m.cup_.stopDelaySeconds()==STOP_DELAY_DEFAULT_S);        // nothing learned yet: the default
   m.handleStartButton(); unsigned long t0=t; bool pumped=false; float tail=0;
   for(int i=0;i<1500;i++){                                               // 5 ml/s of In; 3 ml still come after the pump stops
     t+=10;
@@ -1011,9 +1011,9 @@ static void stopDelay(){
     else if(pumped){ m.flow_.rate=0; float d=tail<0.03f?tail:0.03f; m.flow_.in+=d; tail-=d; }
     m.update();
   }
-  const float learned=m.extraction_.stopDelaySeconds();
+  const float learned=m.cup_.stopDelaySeconds();
   CHECK(learned>STOP_DELAY_DEFAULT_S && learned<STOP_DELAY_DEFAULT_S+0.3f);   // 3 ml at 5 ml/s = 0.6 s: it moved toward it
-  { CoffeeMachine m2; t+=1000; m2.begin(); CHECK(m2.extraction_.stopDelaySeconds()==learned); }   // saved, given back at the start
+  { CoffeeMachine m2; t+=1000; m2.begin(); CHECK(m2.cup_.stopDelaySeconds()==learned); }   // saved, given back at the start
   printf("stop delay: ok\n");
 }
 // The weights of the scale come on the serial line ("w <grams>", the phone app): the extraction is stopped on the weight, the loss
@@ -1068,7 +1068,7 @@ static void weighed(){
                     if(t%100==0){ char s[24]; snprintf(s,24,"w %.1f\n",base+cup); Serial.in+=s; } };
   CHECK(!m.screen_.volumeInGrams_);                                       // no scale yet: ml
   for(int i=0;i<50;i++){ t+=10; weigh(); m.update(); }
-  CHECK(m.extraction_.scaleReady(t) && m.screen_.volumeInGrams_);         // the scale is there: the target is in g
+  CHECK(m.cup_.scaleReady(t) && m.screen_.volumeInGrams_);         // the scale is there: the target is in g
   m.handleStartButton(); for(int i=0;i<30 && !m.extraction_.isActive();i++){ t+=10; weigh(); m.update(); }   // waits for the tare
   CHECK(m.extraction_.isActive() && base+cup==0); unsigned long t0=t; bool pumped=false;
   for(int i=0;i<2500;i++){                                               // 5 ml/s of In, 2 g/s into the cup, 3 g of drops after the stop
@@ -1088,9 +1088,9 @@ static void weighed(){
   CHECK(std::fabs(m.extraction_.loss()-expected)<0.01f);
   { const float saved=SettingsStore().load().loss; CHECK(std::fabs(saved-expected)<0.01f); }   // ADDR_LOSS: written a moment later
   JournalEntry e; CHECK(m.journal_.journal().read(0,e) && e.cal==m.extraction_.volumeMl() && e.cup==m.extraction_.volumeMl());
-  const float learned=m.extraction_.scaleStopDelaySeconds();
+  const float learned=m.cup_.scaleStopDelaySeconds();
   CHECK(learned>SCALE_STOP_DELAY_DEFAULT_S);                              // 3 g at 2 g/s = 1.5 s: it moved toward it
-  { CoffeeMachine m2; t+=1000; m2.begin(); CHECK(m2.extraction_.scaleStopDelaySeconds()==learned); }
+  { CoffeeMachine m2; t+=1000; m2.begin(); CHECK(m2.cup_.scaleStopDelaySeconds()==learned); }
   // the journal knows it was weighed, and its curve has the weight
   { Journal jj; JournalEntry je; uint8_t cb[CURVE_BYTES]; uint16_t cn=0;
     for(int i=0;i<800;i++){ t+=10; weigh(); m.update(); }
@@ -1569,18 +1569,18 @@ static void scaleBattery(){
 // settings mode). The modes are compared once the pass has settled: section 4 may still start the steaming mode after the snapshot.
 static bool near(float a,float b){ return std::fabs(a-b)<1e-4f; }
 static bool snapshotMatches(CoffeeMachine&m,bool modes=true){
-  const MachineSnapshot&s=m.snapshot(); ExtractionController&x=m.extraction_; const uint32_t now=t;
+  const MachineSnapshot&s=m.snapshot(); ExtractionController&x=m.extraction_; CupCounter&c=m.cup_; const uint32_t now=t;
   float progress=x.timedProgress(now);
   if(x.state()==EXTRACTION_PREINFUSION||x.state()==EXTRACTION_PREINFUSION_WAIT) progress=x.preinfusionProgress(now);
   else if(x.state()==EXTRACTION_FLUSHING||x.state()==EXTRACTION_WARMING) progress=x.onDemandProgress(now);
-  float cup=0; const bool cupKnown=x.scaleCupGrams(now,cup);
+  float cup=0; const bool cupKnown=c.scaleCupGrams(now,cup);
   bool ok = s.at==now && s.temperatureValid==m.temperature_.isValid() && near(s.celsius,m.temperature_.celsius()-settings(m).tempOffset)
     && s.heaterOn==m.heater_.isOn() && s.pressurePresent==m.pressure_.present() && s.pressureValid==m.pressure_.valid() && near(s.bar,m.pressure_.bar())
     && s.state==x.state() && s.active==x.isActive() && s.weighed==x.weighed() && s.settlePending==x.settlePending()
     && s.noWaterError==x.hasNoWaterError() && s.volumeMl==x.volumeMl() && s.durationSeconds==x.durationSeconds()
     && s.phaseSecondsLeft==x.phaseSecondsLeft() && s.preinfusionMlLeft==x.preinfusionMlLeft() && near(s.netVolumeMl,x.netVolumeMl())
     && near(s.lossMl,x.loss()) && near(s.waitElapsedSeconds,x.waitElapsedSeconds(now)) && near(s.waitTotalSeconds,x.waitTotalSeconds())
-    && near(s.phaseProgress,progress) && s.scaleReady==x.scaleReady(now) && s.scaleShown==x.scaleShown(now) && near(s.scaleGrams,x.scaleGrams())
+    && near(s.phaseProgress,progress) && s.scaleReady==c.scaleReady(now) && s.scaleShown==c.scaleShown(now) && near(s.scaleGrams,c.scaleGrams())
     && s.cupWeighed==cupKnown && near(s.cupGrams,cupKnown?cup:0.0f) && s.scaleBattery==m.scaleBattery_ && s.scaleBatteryKnown==m.scaleBatteryKnown_;
   if(modes) ok = ok && s.steaming==isSteaming(m) && s.cooldown==cooldown(m).active() && s.standby==isStandby(m)
     && s.settingsMode==inSettingsMode(m) && s.settingsEditing==editingParameter(m);
@@ -1652,7 +1652,7 @@ static void tare(){
   float weight=120.0f;   // what the scale reads (nobody tares it here: the test answers by hand)
   auto feed=[&](int ms){ for(int i=0;i<ms/10;i++){ t+=10; if(t%100==0){ char s[24]; snprintf(s,24,"w %.1f\n",weight); Serial.in+=s; } m.update(); } };
   auto finish=[&](){ m.extraction_.stop(EXTRACTION_FINISHED); feed(SCALE_SETTLE_MS+EXTRACTION_RESULT_DISPLAY_MS+500); };
-  feed(1000); CHECK(m.extraction_.scaleReady(t));
+  feed(1000); CHECK(m.cup_.scaleReady(t));
   // a short push of the encoder at rest asks for a tare, and does nothing else
   Serial.out.clear(); encSet(0,1); feed(150); encSet(1,1); feed(300);
   CHECK(Serial.out=="TARE\n" && !inSettingsMode(m) && !m.extraction_.isActive());
@@ -1660,7 +1660,7 @@ static void tare(){
   Serial.out.clear(); m.handleStartButton(); feed(500);
   CHECK(Serial.out=="TARE\n" && tarePending(m) && !m.extraction_.isActive() && !PUMPON);
   // ...and starts on it, weighed
-  weight=0.0f; feed(200); CHECK(!tarePending(m) && m.extraction_.isActive() && m.extraction_.startedWeighed());
+  weight=0.0f; feed(200); CHECK(!tarePending(m) && m.extraction_.isActive() && m.cup_.startedWeighed());
   // during the extraction a short push of the encoder asks nothing (the weight must not jump)
   Serial.out.clear(); encSet(0,1); feed(150); encSet(1,1); feed(300); CHECK(Serial.out.find("TARE")==std::string::npos);
   finish();
@@ -1670,7 +1670,7 @@ static void tare(){
   finish();
   // no tare comes: it starts anyway after TARE_WAIT_MAX_MS, its zero is the weight at the start
   weight=50.0f; feed(300); m.handleStartButton(); feed(TARE_WAIT_MAX_MS-300); CHECK(!m.extraction_.isActive());
-  feed(500); CHECK(m.extraction_.isActive() && m.extraction_.startedWeighed());
+  feed(500); CHECK(m.extraction_.isActive() && m.cup_.startedWeighed());
   finish();
   // The clock of the board moves during a pass: the extraction that starts on the tared weight reads it AFTER the pass read its own, and
   // must not take that for an old start (the pre-infusion ended at once and "no water" was declared: asked by the user 2026-12-09)
@@ -1688,7 +1688,7 @@ static void tare(){
   // the scale goes away while it waits: it starts at once, on the flow sensors
   m.handleStartButton(); feed(300); CHECK(tarePending(m));
   for(int i=0;i<(int)(SCALE_TIMEOUT_MS/10)+10;i++){ t+=10; m.update(); }
-  CHECK(m.extraction_.isActive() && !m.extraction_.startedWeighed());
+  CHECK(m.extraction_.isActive() && !m.cup_.startedWeighed());
   finish(); Serial.in.clear(); Serial.out.clear();
   printf("tare: ok\n");
 }

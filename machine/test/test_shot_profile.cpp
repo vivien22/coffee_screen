@@ -94,7 +94,7 @@ int main() {
     custom.phaseCount = 4;
 
     FlowSensor f;
-    ExtractionController e(4, 16, f);
+    CupCounter c(f); ExtractionController e(4, 16, f, c);
     e.begin();
     t = 0;
     e.startProfile(0, custom);
@@ -114,7 +114,7 @@ int main() {
   // ---- startProfile(): refused without a phase
   {
     FlowSensor f;
-    ExtractionController e(4, 16, f);
+    CupCounter c(f); ExtractionController e(4, 16, f, c);
     e.begin();
     ShotProfile empty = makeAutoProfile(10, 5, 0.0f);
     empty.phaseCount = 0;

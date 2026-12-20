@@ -51,16 +51,15 @@
 #include "../settings/Journal.h"   // EndReason
 #include "../pump/PumpController.h"   // the pump and the valve, the regulation of the pump
 #include "../volume/Volume.h"               // where the water is counted (the interface)
-#include "../volume/FlowVolume.h"           // the water from the flow sensors
-#include "../volume/Scale.h"                // the weights of the Bluetooth scale, sent by the phone app
-#include "../volume/ScaleVolume.h"          // the cup weighed by the scale (an AUTO extraction started while it is there)
+#include "../volume/CupCounter.h"           // the sources of the volume (flow sensors, scale), owned by the machine
 #include "../settings/ShotProfile.h"           // the phases of the extraction (profile in the GaggiMate format)
 #include "PuckResistance.h"        // the end of the "Auto" pre-infusion
 #include "WaterEnd.h"              // the water is about to stop: the heater is told
 
 class ExtractionController {
   public:
-    ExtractionController(uint8_t pumpPin, uint8_t valvePin, FlowSensor &flow);
+    // cup: the sources of the volume (volume/CupCounter.h), owned by the machine; the controller starts and updates it in its pass
+    ExtractionController(uint8_t pumpPin, uint8_t valvePin, FlowSensor &flow, CupCounter &cup);
 
     // The pump and the valve are switched off.
     void begin();
@@ -152,22 +151,14 @@ class ExtractionController {
     EndReason endReason() const { return (EndReason)endReason_; }
     uint8_t endPhase() const { return endPhase_; }
     bool isManual() const { return manual_; }
-    float loss() const { return flowVolume_.effectiveLossMl(); }
-    // The loss counted from 1 bar (see FlowVolume::watchPressure()), given by the machine before the start
-    void setBarLossMl(float ml) { flowVolume_.setBarLossMl(ml); }
-    bool countedFromPressure() const { return flowVolume_.countedFromPressure(); }
-    // The first drop (volume/FirstDrop.h) of the current (or last) extraction: the machine gives the values learned for the profile
-    // before the start and learns from the extraction once its weight is known
-    FirstDrop &firstDrop() { return flowVolume_.firstDrop(); }
-    bool firstDropUsed() const { return flowVolume_.firstDropUsed(); }
-    float pressureOffsetMl() const { return flowVolume_.pressureOffsetMl(); }
+    float loss() const { return cup_.effectiveLossMl(); }
     // The water counted by the sensors, final like volumeMl() (not those of a flush)
     float volumeInMl() const { return finalInMl_; }
     float volumeOutMl() const { return finalOutMl_; }
     // The same while the extraction runs (and the water that comes after the stop): the volumes counted since its start, for the curve of
     // the journal
-    float liveInMl() { return volume_->inMl(); }
-    float liveOutMl() { return volume_->outMl(); }
+    float liveInMl() { return cup_.source().inMl(); }
+    float liveOutMl() { return cup_.source().outMl(); }
 
     // No-water error: the pump is stopped, the state stays EXTRACTION_ERROR_NO_WATER and start() is
     // ignored until clearError() puts the controller back to IDLE (ignored in any other state).
@@ -243,10 +234,6 @@ class ExtractionController {
     // pre-infusion, a pause, an extraction without an end, the flush.
     bool waterEnding() const { return isActive() && !paused_ && waterEnd_.ending(); }
 
-    // Water that does not end in the cup (puck, backflush), see Config.h: the setting of the user,
-    // given by the machine. Used to estimate the volume in the cup.
-    void setLossMl(float ml) { volume_->setLossMl(ml); }
-
     // Flow limit of the main extraction (RUNNING only), ml/s; 0 = no limit. Given before start(). See pump/FlowLimit.h.
     void setFlowLimit(float mlPerS) { flowLimitMlPerS_ = mlPerS; }
 
@@ -254,48 +241,14 @@ class ExtractionController {
     // profile (PUMP_LEVEL_FULL in the flush, the warm up and the cooldown), the level of the flow limit in RUNNING. The machine gives it to the dimmer (drivers/PumpDimmer.h).
     uint8_t pumpLevel() const { return pump_.level(); }
 
-    // The delay (seconds of flow) by which the pump is stopped before the target, see volume/StopDelay.h. Each source has its own:
-    // the flow sensors and the scale. The machine gives the saved ones at the start-up and saves a new one when ...Learned() says
-    // it changed. stopDelaySeconds(): the one of the source of the last extraction (for the journal).
-    void setStopDelaySeconds(float seconds) { flowVolume_.setStopDelaySeconds(seconds); }
-    float flowStopDelaySeconds() const { return flowVolume_.stopDelaySeconds(); }
-    bool stopDelayLearned() { return flowVolume_.stopDelayLearned(); }
-    void setScaleStopDelaySeconds(float seconds) { scaleVolume_.setStopDelaySeconds(seconds); }
-    float scaleStopDelaySeconds() const { return scaleVolume_.stopDelaySeconds(); }
-    bool scaleStopDelayLearned() { return scaleVolume_.stopDelayLearned(); }
-    void setFlowLearningGain(float gain) { flowVolume_.setLearningGain(gain); }
-    void setScaleLearningGain(float gain) { scaleVolume_.setLearningGain(gain); }
-    float stopDelaySeconds() const { return volume_->stopDelaySeconds(); }
-
-    // ----- The scale (volume/Scale.h, volume/ScaleVolume.h) -----
-    // A weight sent by the phone app (grams), received now
-    void scaleSample(float grams, uint32_t now) { scale_.sample(grams, now); }
-    // The scale is there: the next AUTO extraction will be stopped on the weight
-    bool scaleReady(uint32_t now) const { return scaleVolume_.ready(now); }
-    // The current (or last) extraction is measured by the scale, to its end: its volumeMl() is the weight in the cup. False for an
-    // extraction started without the scale, one where the scale was lost (it went on with the flow sensors), the warm up.
-    bool weighed() const { return volume_ == &scaleVolume_; }
-    // The scale was lost during the current (or last) extraction (no weight any more, or the cup was taken, for long): it went on with the flow
-    // sensors
-    bool scaleLost() const { return scaleLost_; }
+    // The current (or last) extraction is measured by the scale, to its end: its volumeMl() is the weight in the cup (CupCounter::weighed())
+    bool weighed() const { return cup_.weighed(); }
 
     // True while the water that comes after a stop is being measured (STOP_SETTLE_MS): the final volume is not known yet
-    bool settlePending() const { return volume_->settlePending(); }
+    bool settlePending() const { return cup_.source().settlePending(); }
     // True once when that measure is over and volumeMl() / netVolumeMl() have been brought to the final values (the screen
     // shows them again)
     bool takeSettled() { const bool was = settled_; settled_ = false; return was; }
-    // The weight of the scale as it is (not counted from the start of an extraction), for the screen used as the display of the
-    // scale. scaleShown(): a weight came less than WEIGHT_DISPLAY_TIMEOUT_MS ago.
-    bool scaleShown(uint32_t now) const { return scale_.recent(now, WEIGHT_DISPLAY_TIMEOUT_MS); }
-    float scaleGrams() const { return scale_.grams(); }
-    // The extraction (current or last) started on the weight, even if the scale was lost since; and then the weight in the cup
-    // since the start, false without a recent one. For the curve of the journal.
-    bool startedWeighed() const { return startedWeighed_; }
-    bool scaleCupGrams(uint32_t now, float &grams) const {
-      if (!startedWeighed_ || !scale_.fresh(now)) return false;
-      grams = scale_.grams() - scaleVolume_.tareGrams();
-      return true;
-    }
 
     // In - Out at the end of the extraction (final like volumeMl()), and whether this extraction can be
     // used to correct the loss: an AUTO extraction ended normally (finish()) that gave at least
@@ -304,7 +257,7 @@ class ExtractionController {
     // the puck, or a pause for lack of water. Its loss says nothing of a normal one: no CAL offered, no correction by the weight.
     float netVolumeMl() const { return netMl_; }
     bool calibratable() const {
-      return finishedNormally_ && !manual_ && !degraded_ && !(weighed() && scaleVolume_.estimated()) && volumeMl_ >= CALIBRATION_MIN_ML;
+      return finishedNormally_ && !manual_ && !degraded_ && !cup_.estimated() && volumeMl_ >= CALIBRATION_MIN_ML;
     }
     bool degraded() const { return degraded_; }
 
@@ -348,7 +301,7 @@ class ExtractionController {
 
     // The water of the warm up counted so far, the part of a flush it replaced and the water of the stop (anticipation) included:
     // what ends the warm up when it reaches warmMl_ (update()), what its ring shows and what WaterEnd predicts from
-    float warmedMl() { return carriedMl_ + volume_->cupLiveMl(true) + volume_->anticipationMl(); }
+    float warmedMl() { return carriedMl_ + cup_.source().cupLiveMl(true) + cup_.source().anticipationMl(); }
 
     // A warm up that replaced a flush goes on from it (all 0 otherwise): the water of the flush, counted without being shown from
     // flushStartWaterMl_, is part of the warm up, and its progress goes on from the part of the arc the flush had drawn.
@@ -362,12 +315,7 @@ class ExtractionController {
 
     PumpController pump_;       // the relays of the pump and of the valve, the regulation, the lock after an overpressure
     FlowSensor &flow_;          // shared: the no-flow safety and the flow limit read the volume In
-    FlowVolume flowVolume_;     // the water of the flow sensors: always counted
-    Scale scale_;               // the weights sent by the phone app
-    ScaleVolume scaleVolume_;   // the cup weighed (it drives flowVolume_ too)
-    Volume *volume_;            // what the sequencer asks about the water: one of the two, chosen at the start (see Volume.h)
-    bool scaleLost_ = false;    // see scaleLost()
-    bool startedWeighed_ = false;   // see startedWeighed()
+    CupCounter &cup_;           // the sources of the volume: what the sequencer asks about the water is cup_.source(), never kept
 
     ExtractionState state_;
     ShotProfile profile_;       // the phases of the extraction in progress (a copy, with the settings of the user)

@@ -86,7 +86,7 @@ void ConsoleCommands::handleSettingsLine(const char *line) {
     m_.host.firstDropValues(profile, dropDelay, dropVolume);
     const LearnedDelay delays[] = {
       {"flowstop", m_.host.flowStopDelay(profile)},
-      {"scalestop", m_.extraction.scaleStopDelaySeconds()},
+      {"scalestop", m_.cup.scaleStopDelaySeconds()},
       {"barloss", m_.host.barLoss(profile)},
       {"dropdelay", dropDelay < 0.0f ? 0.0f : dropDelay},   // the two of the first drop stay last: left out when not used
       {"dropvolume", dropVolume < 0.0f ? 0.0f : dropVolume},

@@ -12,11 +12,12 @@
 
 struct Water {
   FlowSensor f;
+  CupCounter c;
   ExtractionController e;
   float tail = 0;
   bool pumping = false;
 
-  Water() : e(4, 16, f) { e.begin(); e.setLossMl(0); t = 1000; }
+  Water() : c(f), e(4, 16, f, c) { e.begin(); c.setLossMl(0); t = 1000; }
 
   // 10 ms of time. The flow reported by the sensor stays at 5 ml/s (300 ml/min) while the pump runs, whatever its level: the stop
   // is always made at a flow above STOP_LEARN_MIN_ML_PER_S, so only the limit can prevent the learning.
@@ -65,8 +66,8 @@ int main() {
     w.e.setFlowLimit(2.0f);
     w.run(30);
     CHECK(w.e.state() == EXTRACTION_FINISHED);
-    CHECK(!w.e.stopDelayLearned());
-    CHECK(w.e.stopDelaySeconds() == STOP_DELAY_DEFAULT_S);
+    CHECK(!w.c.stopDelayLearned());
+    CHECK(w.c.stopDelaySeconds() == STOP_DELAY_DEFAULT_S);
   }
 
   // ---- no limit (0): the same extraction learns the delay
@@ -75,8 +76,8 @@ int main() {
     w.e.setFlowLimit(0.0f);
     w.run(30);
     CHECK(w.e.state() == EXTRACTION_FINISHED);
-    CHECK(w.e.stopDelayLearned());
-    CHECK(w.e.stopDelaySeconds() != STOP_DELAY_DEFAULT_S);
+    CHECK(w.c.stopDelayLearned());
+    CHECK(w.c.stopDelaySeconds() != STOP_DELAY_DEFAULT_S);
   }
 
   if (fails == 0) printf("test_flow_limit_learning: ALL OK\n");

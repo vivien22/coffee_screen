@@ -16,6 +16,7 @@ static const uint32_t SCALE_LAG_MS = 300;
 
 struct Shot {
   FlowSensor f;
+  CupCounter c;
   ExtractionController e;
   float cup = 0;                 // the real weight in the cup
   float drip = 0;                // left to drip after the stop
@@ -25,14 +26,14 @@ struct Shot {
   int steps = 0;
   float offset = 150.0f;         // the cup on the scale, not tared: the extraction starts from its weight
 
-  Shot() : e(4, 16, f) { e.begin(); e.setLossMl(0); t = 1000; }
+  Shot() : c(f), e(4, 16, f, c) { e.begin(); c.setLossMl(0); t = 1000; }
 
   // The weight the app sends now (late by SCALE_LAG_MS, rounded to the tenth), every 100 ms
   void scale() {
     if (!scaleOn || t % 100 != 0) return;
     const int back = (int)(SCALE_LAG_MS / 10);
     const float seen = steps > back ? history[(steps - back) % 400] : history[0];
-    e.scaleSample(roundf((offset + seen) * 10.0f) / 10.0f, t);
+    c.sample(roundf((offset + seen) * 10.0f) / 10.0f, t);
   }
 
   void step(uint16_t target) {
@@ -96,7 +97,7 @@ int main() {
     Shot s;
     s.scaleOn = false;
     s.run(36);
-    CHECK(!s.e.weighed() && !s.e.scaleLost());
+    CHECK(!s.e.weighed() && !s.c.scaleLost());
     // In - Out with loss 0: the water, not the coffee; the flow In of this simulation has no water after the stop, so the anticipation
     // of the flow sensors (0.4 s x 5 ml/s) ends it 2 ml short
     CHECK(s.e.volumeMl() >= 33 && s.e.volumeMl() <= 37);
@@ -105,16 +106,16 @@ int main() {
   // ---- the scale is there: the extraction is stopped on the weight, the cup is the weight from the start, the delay is learned
   {
     Shot s;
-    CHECK(s.e.scaleStopDelaySeconds() == SCALE_STOP_DELAY_DEFAULT_S);
-    const float flowDelay = s.e.flowStopDelaySeconds();
+    CHECK(s.c.scaleStopDelaySeconds() == SCALE_STOP_DELAY_DEFAULT_S);
+    const float flowDelay = s.c.flowStopDelaySeconds();
     const float atStop = s.run(36);
-    CHECK(s.e.weighed() && !s.e.scaleLost());
+    CHECK(s.e.weighed() && !s.c.scaleLost());
     CHECK(atStop > 32.0f && atStop < 36.0f);                   // stopped before the target: the drips and the lag fill the rest
     CHECK(std::fabs(s.e.volumeMl() - s.cup) <= 0.6f);          // the result is the weight in the cup (tare = the cup on the scale)
     CHECK(s.e.volumeMl() >= 35 && s.e.volumeMl() <= 38);
-    CHECK(s.e.scaleStopDelayLearned());                        // learned on the weight...
-    CHECK(s.e.scaleStopDelaySeconds() != SCALE_STOP_DELAY_DEFAULT_S);
-    CHECK(!s.e.stopDelayLearned() && s.e.flowStopDelaySeconds() == flowDelay);   // ...the delay of the flow sensors is untouched
+    CHECK(s.c.scaleStopDelayLearned());                        // learned on the weight...
+    CHECK(s.c.scaleStopDelaySeconds() != SCALE_STOP_DELAY_DEFAULT_S);
+    CHECK(!s.c.stopDelayLearned() && s.c.flowStopDelaySeconds() == flowDelay);   // ...the delay of the flow sensors is untouched
     CHECK(s.e.netVolumeMl() > s.e.volumeMl());                 // In - Out stays the water: it calibrates the loss
 
     // a few more cups: the delay converges, the cup ends close to the target
@@ -123,7 +124,7 @@ int main() {
       s.run(36);
       last = s.cup;
     }
-    printf("weighed: delay %.2f s, cup %.2f g for 36\n", s.e.scaleStopDelaySeconds(), last);
+    printf("weighed: delay %.2f s, cup %.2f g for 36\n", s.c.scaleStopDelaySeconds(), last);
     CHECK(std::fabs(last - 36.0f) < 0.5f);
   }
 
@@ -137,12 +138,12 @@ int main() {
     CHECK(s.e.weighed());
     s.scaleOn = false;
     for (int i = 0; i < (int)(SCALE_TIMEOUT_MS / 10) + 5; i++) s.step(100);
-    CHECK(s.e.weighed() && !s.e.scaleLost() && s.e.isActive());   // the estimate meanwhile
+    CHECK(s.e.weighed() && !s.c.scaleLost() && s.e.isActive());   // the estimate meanwhile
     for (int i = 0; i < (int)(SCALE_DISTURB_MAX_MS / 10) && s.e.isActive(); i++) s.step(100);
-    CHECK(!s.e.weighed() && s.e.scaleLost() && s.e.isActive());
+    CHECK(!s.e.weighed() && s.c.scaleLost() && s.e.isActive());
     for (int i = 0; i < 6000 && (s.e.isActive() || s.e.settlePending()); i++) s.step(100);
     CHECK(s.e.volumeMl() >= 96 && s.e.volumeMl() <= 101);      // the target reached on In - Out - loss (2 ml short, see above)
-    CHECK(!s.e.scaleStopDelayLearned());
+    CHECK(!s.c.scaleStopDelayLearned());
   }
 
   // ---- the cup is taken while the drops are measured: the measure ends at once, nothing learned, the result is the last good weight
@@ -157,7 +158,7 @@ int main() {
     const uint16_t before = (uint16_t)(s.cup + 0.5f);
     s.offset = -200;                                          // cup and its weight gone
     for (int i = 0; i < 100; i++) s.step(36);
-    CHECK(!s.e.settlePending() && !s.e.scaleStopDelayLearned());
+    CHECK(!s.e.settlePending() && !s.c.scaleStopDelayLearned());
     CHECK(s.e.volumeMl() + 2 >= before && s.e.volumeMl() <= before + 1);
     CHECK(s.e.weighed());                                     // still the weight of the extraction (not the flow sensors)
   }
@@ -182,7 +183,7 @@ int main() {
     for (int i = 0; i < 10; i++) s.step(36);
     s.offset = -200;                                          // and gone
     for (int i = 0; i < 100; i++) s.step(36);
-    CHECK(!s.e.settlePending() && !s.e.scaleStopDelayLearned());
+    CHECK(!s.e.settlePending() && !s.c.scaleStopDelayLearned());
     CHECK(s.e.volumeMl() + 2 >= before && s.e.volumeMl() <= before + 1);   // the weight it had (before: 7)
     CHECK(s.e.weighed());
   }
@@ -207,15 +208,15 @@ int main() {
   {
     Shot s;
     s.settleScale();
-    CHECK(s.e.scaleShown(t) && std::fabs(s.e.scaleGrams() - 150.0f) < 0.05f);
+    CHECK(s.c.scaleShown(t) && std::fabs(s.c.scaleGrams() - 150.0f) < 0.05f);
     s.offset = -12.3f;
     for (int i = 0; i < 50; i++) s.step(36);
-    CHECK(std::fabs(s.e.scaleGrams() + 12.3f) < 0.05f);
+    CHECK(std::fabs(s.c.scaleGrams() + 12.3f) < 0.05f);
     s.scaleOn = false;
     for (int i = 0; i < 100; i++) s.step(36);                 // 1 s: still shown
-    CHECK(s.e.scaleShown(t));
+    CHECK(s.c.scaleShown(t));
     for (int i = 0; i < 150; i++) s.step(36);
-    CHECK(!s.e.scaleShown(t));
+    CHECK(!s.c.scaleShown(t));
   }
 
   // ---- water at 5 g/s with a scale that lags a lot (the machine of 2026-12-05): the anticipation is not capped too low
@@ -241,9 +242,9 @@ int main() {
     for (int i = 0; i < 300; i++) s.step(100);
     s.offset -= 150.0f + 20.0f;                               // tared with the cup on it: back to about 0
     for (int i = 0; i < 50; i++) s.step(100);
-    CHECK(s.e.weighed() && !s.e.scaleLost());
+    CHECK(s.e.weighed() && !s.c.scaleLost());
     for (int i = 0; i < (int)(SCALE_DISTURB_MAX_MS / 10); i++) s.step(100);
-    CHECK(!s.e.weighed() && s.e.scaleLost() && s.e.isActive());
+    CHECK(!s.e.weighed() && s.c.scaleLost() && s.e.isActive());
   }
 
   // ---- the cup moved during the extraction (lifted 2 s, a hand pressing 2 s, the app silent 1.5 s): the scale is kept, the stop on
@@ -259,7 +260,7 @@ int main() {
     if (kind == 1) s.offset = base + 60.0f;                   // pressed
     if (kind == 2) s.scaleOn = false;                         // silent
     for (int i = 0; i < (kind == 2 ? 150 : 200); i++) s.step(36);
-    CHECK(s.e.isActive() && s.e.weighed() && !s.e.scaleLost());   // a press must not stop it early
+    CHECK(s.e.isActive() && s.e.weighed() && !s.c.scaleLost());   // a press must not stop it early
     s.offset = base;
     s.scaleOn = true;
     for (int i = 0; i < 6000 && (s.e.isActive() || s.e.settlePending()); i++) s.step(36);
@@ -278,8 +279,8 @@ int main() {
     for (int i = 0; i < 500; i++) s.step(36);
     s.offset += 20.0f;
     for (int i = 0; i < 6000 && (s.e.isActive() || s.e.settlePending()); i++) s.step(36);
-    CHECK(s.e.weighed() && !s.e.scaleLost() && !s.e.isActive());
-    CHECK(!s.e.calibratable() && !s.e.scaleStopDelayLearned());
+    CHECK(s.e.weighed() && !s.c.scaleLost() && !s.e.isActive());
+    CHECK(!s.e.calibratable() && !s.c.scaleStopDelayLearned());
     // the estimate (the water): the simulated puck keeps 3 ml/s, far more than a full one, so it ends above the real cup
     CHECK(s.e.volumeMl() >= 30 && s.e.volumeMl() <= 39 && s.e.volumeMl() > s.cup);
   }

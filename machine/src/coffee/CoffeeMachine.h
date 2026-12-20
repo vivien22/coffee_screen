@@ -114,10 +114,11 @@ class CoffeeMachine : private ConsoleHost, private UserInputHost, private Machin
     SerialConsole console_;   // the commands of the USB serial line (j = the journal, p = the performance trace)
     TemperatureSensor temperature_;
     HeaterController heater_;
+    CupCounter cup_{flow_};   // the sources of the volume (flow sensors, scale) and what is learned on them (before extraction_ and learning_)
     ExtractionController extraction_;
     PressureSensor pressure_;   // the pressure transducer (read by a timer interrupt, filtered here)
     PumpDimmer dimmer_;       // the power of the pump (the SSR, after it, is switched by the extraction)
-    ShotLearning learning_{extraction_, store_};   // the stop delays, barloss and first drop learned, and their writes (after both)
+    ShotLearning learning_{extraction_, cup_, store_};   // the stop delays, barloss and first drop learned, and their writes (after both)
     StorageScheduler storage_{store_, journal_, learning_};   // the writes to the data flash that can wait, and their order
     ParameterEditor editor_;   // the settings being edited and the parameter selected: the one owner of the settings in force
     ScreenController screen_;  // reads editor_
@@ -125,7 +126,7 @@ class CoffeeMachine : private ConsoleHost, private UserInputHost, private Machin
     PressureCalibration calibration_;   // the steps of the calibration of the pressure (console line c)
     bool calibrating_ = false;          // a step was running on the previous pass: its pump is stopped when it ends
     // The answers to the serial commands (after every module it refers to)
-    ConsoleCommands commands_{{console_, editor_, store_, journal_, temperature_, extraction_, pressure_, dimmer_, flow_,
+    ConsoleCommands commands_{{console_, editor_, store_, journal_, temperature_, extraction_, cup_, pressure_, dimmer_, flow_,
                                calibration_, *this}};
 
     uint32_t slowPassUs_ = 0;         // the longest pass with the pump running in the extraction going on (for the journal, Journal.h)

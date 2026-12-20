@@ -37,7 +37,7 @@ static const uint32_t preinfusionTimeoutMs = makeAutoProfile(10, 5, 0.0f).phases
 
 int main(){
   // ---- pre-infusion by volume: 10 ml, then 2 s of wait, then RUNNING
-  { FlowSensor f; ExtractionController e(4,16,f); e.begin(); t=0; e.start(0,10,2);
+  { FlowSensor f; CupCounter c(f); ExtractionController e(4, 16, f, c); e.begin(); t=0; e.start(0,10,2);
     CHECK(e.state()==EXTRACTION_PREINFUSION && PUMP==1 && VALVE==1 && e.preinfusionMlLeft()==10);
     f.in=2.5f; t=250; e.update(t,40); CHECK(e.state()==EXTRACTION_PREINFUSION && e.preinfusionMlLeft()==8 && e.phaseSecondsLeft()==0);   // ceil(7.5)
     f.in=9.0f; t=500; e.update(t,40); CHECK(e.preinfusionMlLeft()==1);
@@ -49,20 +49,20 @@ int main(){
     CHECK(e.volumeMl()==0);                                                    // 10 ml entered: still nothing in the cup
   }
   // ---- the target volume does not end the pre-infusion, it is checked in RUNNING only
-  { FlowSensor f; ExtractionController e(4,16,f); e.begin(); t=0; e.start(0,50,0);
+  { FlowSensor f; CupCounter c(f); ExtractionController e(4, 16, f, c); e.begin(); t=0; e.start(0,50,0);
     f.in=45; t=300; e.update(t,5); CHECK(e.state()==EXTRACTION_PREINFUSION && e.isActive());     // cup estimate 15 >= target 5: still pre-infusing
     f.in=50; t=600; e.update(t,5);                                                              // pre-infusion done, RUNNING, then the target (5) is already reached
     CHECK(e.state()==EXTRACTION_FINISHED && e.volumeMl()==20); }
-  { FlowSensor f; ExtractionController e(4,16,f); e.begin(); t=0; e.start(0,50,0);
+  { FlowSensor f; CupCounter c(f); ExtractionController e(4, 16, f, c); e.begin(); t=0; e.start(0,50,0);
     f.in=50; t=300; e.update(t,100); CHECK(e.state()==EXTRACTION_RUNNING);                      // 50 - 30 = 20 < 100
     f.in=130; t=600; e.update(t,100); CHECK(e.state()==EXTRACTION_FINISHED && e.volumeMl()==100); }
   // ---- safety: very low flow (0.5 ml/s: not a no-flow error), the pre-infusion ends after the duration of its phase in the profile
-  { FlowSensor f; ExtractionController e(4,16,f); e.begin(); t=0; e.start(0,20,3);
+  { FlowSensor f; CupCounter c(f); ExtractionController e(4, 16, f, c); e.begin(); t=0; e.start(0,20,3);
     for(t=250;t<preinfusionTimeoutMs;t+=250){ f.in=t*0.0005f; e.update(t,40); }
     CHECK(e.state()==EXTRACTION_PREINFUSION);
     t=preinfusionTimeoutMs; f.in=t*0.0005f; e.update(t,40); CHECK(e.state()==EXTRACTION_PREINFUSION_WAIT && PUMP==0); }
   // ---- pre-infusion volume 0: neither pre-infusion nor wait
-  { FlowSensor f; ExtractionController e(4,16,f); e.begin(); t=0; e.start(0,0,5); CHECK(e.state()==EXTRACTION_RUNNING && PUMP==1); }
+  { FlowSensor f; CupCounter c(f); ExtractionController e(4, 16, f, c); e.begin(); t=0; e.start(0,0,5); CHECK(e.state()==EXTRACTION_RUNNING && PUMP==1); }
   // ---- settings
   memset(EEPROM.mem,0xFF,64); SettingsStore st; Settings s=st.load();
   CHECK(s.preinfusion==profilePreinfusionMl() && EEPROM.mem[0]==0xA8);

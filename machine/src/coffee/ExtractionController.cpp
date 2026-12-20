@@ -36,12 +36,10 @@ enum PhaseFlags : uint8_t {
 // ------------------------------------------------------------
 
 // The controller drives the pump and the valve relays; the flow sensor is shared with the rest of the machine.
-ExtractionController::ExtractionController(uint8_t pumpPin, uint8_t valvePin, FlowSensor &flow) :
+ExtractionController::ExtractionController(uint8_t pumpPin, uint8_t valvePin, FlowSensor &flow, CupCounter &cup) :
   pump_(pumpPin, valvePin),
   flow_(flow),
-  flowVolume_(flow),
-  scaleVolume_(flowVolume_, scale_),
-  volume_(&flowVolume_),
+  cup_(cup),
   state_(EXTRACTION_IDLE),
   profile_(),
   phaseIndex_(0),
@@ -115,13 +113,9 @@ bool ExtractionController::beginExtraction_(uint32_t pressTime, bool weigh) {
     startedAt_ = now;
   }
 
-  // The source of the cup: the scale if a weight came a moment ago (it is kept to the end, see update()), else the flow sensors.
-  // The measure of the previous stop ends on the source that had it.
-  volume_->cancelSettle();
-  volume_ = (weigh && scaleVolume_.ready(now)) ? (Volume *)&scaleVolume_ : (Volume *)&flowVolume_;
-  scaleLost_ = false;
-  startedWeighed_ = (volume_ == &scaleVolume_);
-  volume_->begin();   // the counters restart
+  // The source of the cup: the scale if a weight came a moment ago (kept to the end, see CupCounter::update()), else the flow
+  // sensors; the measure of the previous stop ends on the source that had it, the counters restart
+  cup_.start(now, weigh);
   pump_.newExtraction();
   volumeMl_ = 0;
   netMl_ = 0.0f;
@@ -153,7 +147,7 @@ void ExtractionController::startProfile(uint32_t pressTime, const ShotProfile &p
 
   manual_ = false;
   profile_ = profile;
-  flowVolume_.useFirstDrop(profile_.countsFirstDrop());   // read from the phases as they will run (ShotProfile.h)
+  cup_.useFirstDrop(profile_.countsFirstDrop());   // read from the phases as they will run (ShotProfile.h)
 
   // The phase timers start now (the pump really starts now), not at the push time.
   enterProfilePhase(0, millis());
@@ -219,8 +213,8 @@ void ExtractionController::finish(uint32_t now) {
   // Before stop(): the state changes. Only the AUTO profile keeps the rule below: every other profile has a stop delay of its own,
   // learned with the pump it has (decided by the user 2026-12-06)
   const bool flowLimited = pumpRegulated() && autoProfile();
-  const float netAtStop = volume_->waterLiveMl();
-  const float rateAtStop = volume_->waterRateMlPerSec();
+  const float netAtStop = cup_.source().waterLiveMl();
+  const float rateAtStop = cup_.source().waterRateMlPerSec();
 
   stop(EXTRACTION_FINISHED);
   finishedNormally_ = true;
@@ -235,7 +229,7 @@ void ExtractionController::finish(uint32_t now) {
     // (another EEPROM value), or stop by a fixed volume. Locked by test/test_flow_limit_learning.cpp.
     // Each source also wants a flow strong enough to learn from (FlowVolume: STOP_LEARN_MIN_ML_PER_S; ScaleVolume: its own, on the weight).
     const bool learn = !flowLimited;
-    volume_->beginSettle(now, netAtStop, rateAtStop, learn);
+    cup_.source().beginSettle(now, netAtStop, rateAtStop, learn);
   }
 
 }
@@ -246,7 +240,7 @@ void ExtractionController::startFlush(uint32_t now, uint16_t seconds) {
   }
   flushSeconds_ = seconds;
   completed_ = false;
-  flushStartWaterMl_ = volume_->waterLiveMl();   // not a reset: the values of the last extraction are kept
+  flushStartWaterMl_ = cup_.source().waterLiveMl();   // not a reset: the values of the last extraction are kept
   enterPhase(EXTRACTION_FLUSHING, now);
 }
 
@@ -257,7 +251,7 @@ void ExtractionController::startWarm(uint32_t pressTime, uint16_t ml) {
   const uint32_t flushStartedAt = phaseStartedAt_;
   if (fromFlush) {
     // read before the counters restart (beginExtraction_)
-    flushedMl = max(volume_->waterLiveMl() - flushStartWaterMl_, 0.0f);
+    flushedMl = max(cup_.source().waterLiveMl() - flushStartWaterMl_, 0.0f);
     flushedPart = onDemandProgress(millis());
     state_ = EXTRACTION_IDLE;   // replaces the flush: the pump and the valve stay on (enterPhase() below)
   }
@@ -296,13 +290,13 @@ void ExtractionController::stop(ExtractionState finalState) {
   pump_.off();   // pump first, valve second
 
   if (!flushing) {
-    volume_->end();
+    cup_.source().end();
 
     // Final values
     durationSeconds_ = (uint16_t)((uint32_t)(millis() - startedAt_) / 1000UL);
     volumeMl_ = cupVolumeMl();
-    finalInMl_ = volume_->inMl();
-    finalOutMl_ = volume_->outMl();
+    finalInMl_ = cup_.source().inMl();
+    finalOutMl_ = cup_.source().outMl();
   }
 
   DEBUG_PRINTLN(F("Extraction stopped"));
@@ -339,7 +333,7 @@ float ExtractionController::preinfusionProgress(uint32_t now) {
     if (phase.find(PROFILE_TARGET_RESISTANCE) || !pumped || pumped->value <= 0.0f) {
       return -1.0f;   // "Auto"
     }
-    done = (volume_->waterLiveMl() - phaseStartWaterMl_) / pumped->value;
+    done = (cup_.source().waterLiveMl() - phaseStartWaterMl_) / pumped->value;
   } else if (state_ == EXTRACTION_PREINFUSION_WAIT && phaseLimitMs() > 0) {
     done = (uint32_t)(now - phaseStartedAt_) / (float)phaseLimitMs();
   } else {
@@ -429,25 +423,13 @@ void ExtractionController::update(uint32_t now, uint16_t targetVolumeMl) {
   // runs at full power under pressure (not with the flow limit: the level of the pump is then lowered, its flow drops by design),
   // once the pump has settled
   const bool fullPressure = (state_ == EXTRACTION_RUNNING && !pumpRegulated()) || state_ == EXTRACTION_MANUAL;
-  volume_->update(now, fullPressure && (uint32_t)(now - phaseStartedAt_) >= OUT_ESTIMATE_SETTLE_MS);
-
-  // The scale is lost during the extraction (the cup off it or no weight for SCALE_DISTURB_MAX_MS): it goes on with the flow sensors, which have
-  // counted since the start (no jump of the water; the cup becomes In - Out - loss). Never the other way: the target must stay compared
-  // with the same measure.
-  if (volume_ == &scaleVolume_ && isActive() && !scaleVolume_.healthy()) {
-    volume_ = &flowVolume_;
-    scaleLost_ = true;
-    DEBUG_PRINTLN(F("Scale lost: the flow sensors go on"));
-  }
+  // Then, while something runs, the fall back to the flow sensors if the scale is lost (CupCounter::update())
+  cup_.update(now, fullPressure && (uint32_t)(now - phaseStartedAt_) >= OUT_ESTIMATE_SETTLE_MS, isActive());
 
   // The pressure says when the puck is full: only an AUTO extraction counts from there (not MANUAL, the flush, the warm up)
   if (!manual_ && !isWarming() && !paused_ &&
       (state_ == EXTRACTION_PREINFUSION || state_ == EXTRACTION_PREINFUSION_WAIT || state_ == EXTRACTION_RUNNING)) {
-    flowVolume_.watchPressure(now - startedAt_, pressureBar_, pressureValid_);   // the time of the extraction, its pauses left out
-    float grams;
-    if (startedWeighed_ && !scaleVolume_.disturbed() && scaleCupGrams(now, grams)) {
-      flowVolume_.weighFirstDrop(now - startedAt_, grams);   // the scale shows the true first drop, to learn it (FirstDrop.h)
-    }
+    cup_.watchPuck(now, now - startedAt_, pressureBar_, pressureValid_);   // the time of the extraction, its pauses left out
   }
 
   settle(now);
@@ -498,7 +480,7 @@ void ExtractionController::update(uint32_t now, uint16_t targetVolumeMl) {
   if (!(flags & PHASE_FLUSH) && !isWarming()) {
     // "pumped": the water that went into the boiler (In - Out) since the start of THIS phase, as in GaggiMate
     const ProfileTarget *pumped = profile_.phases[phaseIndex_].find(PROFILE_TARGET_PUMPED);
-    if (pumped && targetReached(*pumped, volume_->waterMl() - phaseStartWaterMl_)) {
+    if (pumped && targetReached(*pumped, cup_.source().waterMl() - phaseStartWaterMl_)) {
       phaseOver = true;
     }
     // The pressure (filtered) and the flow (In - Out) targets, after the first moment of the phase (PROFILE_TARGET_SETTLE_MS). A
@@ -509,7 +491,7 @@ void ExtractionController::update(uint32_t now, uint16_t targetVolumeMl) {
         phaseOver = true;
       }
       const ProfileTarget *flowTarget = profile_.phases[phaseIndex_].find(PROFILE_TARGET_FLOW);
-      if (flowTarget && targetReached(*flowTarget, volume_->waterRateMlPerSec())) {
+      if (flowTarget && targetReached(*flowTarget, cup_.source().waterRateMlPerSec())) {
         phaseOver = true;
       }
     }
@@ -517,7 +499,7 @@ void ExtractionController::update(uint32_t now, uint16_t targetVolumeMl) {
     // extraction is NOT lost (asked by the user 2026-12-06; it stopped before): a puck that does not resist enough, a coarse grind or no
     // OPV pressure. It goes on at once with the extraction (the wait is skipped: nothing was soaked), up to the target volume.
     if (profile_.phases[phaseIndex_].find(PROFILE_TARGET_RESISTANCE)) {
-      if (puck_.tick(now, volume_->waterRateMlPerSec())) {
+      if (puck_.tick(now, cup_.source().waterRateMlPerSec())) {
         DEBUG_PRINT(F("Puck resists, peak ml/s ")); DEBUG_PRINTLN(puck_.peak());
         phaseOver = true;
       } else if (phaseOver) {
@@ -559,7 +541,7 @@ void ExtractionController::update(uint32_t now, uint16_t targetVolumeMl) {
   preinfusionMlLeft_ = 0;
   if (state_ == EXTRACTION_PREINFUSION) {
     const ProfileTarget *pumped = profile_.phases[phaseIndex_].find(PROFILE_TARGET_PUMPED);
-    const float sent = volume_->waterMl() - phaseStartWaterMl_;
+    const float sent = cup_.source().waterMl() - phaseStartWaterMl_;
     if (pumped) {
       const float left = pumped->value - sent;
       preinfusionMlLeft_ = (left > 0.0f) ? (uint16_t)(left + 0.999f) : 0;
@@ -591,7 +573,7 @@ void ExtractionController::update(uint32_t now, uint16_t targetVolumeMl) {
   ProfileTarget *volumetric = manual_ ? 0 : profile_.phases[phaseIndex_].find(PROFILE_TARGET_VOLUMETRIC);
   if (volumetric) {
     volumetric->value = (float)targetVolumeMl;
-    if (targetReached(*volumetric, volume_->cupLiveMl(manual_) + volume_->anticipationMl())) {
+    if (targetReached(*volumetric, cup_.source().cupLiveMl(manual_) + cup_.source().anticipationMl())) {
       endedBy(END_TARGET);
       completed_ = true;
       finish(now);
@@ -617,7 +599,7 @@ void ExtractionController::update(uint32_t now, uint16_t targetVolumeMl) {
 void ExtractionController::predictWaterEnd(uint32_t now, const ProfileTarget *volumetric) {
   if (isWarming()) {
     waterEnd_.step(max((float)warmMl_ - warmedMl(), 0.0f),
-                   volume_->cupRateMlPerSec(), -1.0f, WARM_END_S);
+                   cup_.source().cupRateMlPerSec(), -1.0f, WARM_END_S);
     return;
   }
   if (state_ != EXTRACTION_RUNNING && state_ != EXTRACTION_MANUAL) {
@@ -626,7 +608,7 @@ void ExtractionController::predictWaterEnd(uint32_t now, const ProfileTarget *vo
   }
   float mlLeft = -1.0f;
   if (volumetric) {
-    mlLeft = max(volumetric->value - volume_->cupLiveMl(manual_) - volume_->anticipationMl(), 0.0f);
+    mlLeft = max(volumetric->value - cup_.source().cupLiveMl(manual_) - cup_.source().anticipationMl(), 0.0f);
   }
   float secondsLeft = -1.0f;
   const uint32_t limitMs = phaseLimitMs();
@@ -634,7 +616,7 @@ void ExtractionController::predictWaterEnd(uint32_t now, const ProfileTarget *vo
     const uint32_t elapsedMs = (uint32_t)(now - phaseStartedAt_);
     secondsLeft = elapsedMs < limitMs ? (limitMs - elapsedMs) / 1000.0f : 0.0f;
   }
-  waterEnd_.step(mlLeft, volume_->cupRateMlPerSec(), secondsLeft);
+  waterEnd_.step(mlLeft, cup_.source().cupRateMlPerSec(), secondsLeft);
 }
 
 // Seconds left in a phase that started at phaseStartedAt_, rounded up; 0 once it has elapsed
@@ -655,38 +637,38 @@ float ExtractionController::inflowMlPerSec() {
 }
 
 float ExtractionController::netFlowMlPerSec() {
-  const float net = volume_->waterRateMlPerSec();
+  const float net = cup_.source().waterRateMlPerSec();
   return net > 0.0f ? net : 0.0f;
 }
 
 // The volume in the cup (see FlowVolume::cupMl); netMl_ keeps In - Out for the calibration
 uint16_t ExtractionController::cupVolumeMl() {
-  netMl_ = volume_->waterMl() + carriedMl_;
+  netMl_ = cup_.source().waterMl() + carriedMl_;
   if (carriedMl_ > 0.0f) {
     return (uint16_t)(max(netMl_, 0.0f) + 0.5f);   // a warm up after a flush: all the water, no loss
   }
-  return volume_->cupMl(manual_);
+  return cup_.source().cupMl(manual_);
 }
 
 // Called on every pass. After the pump stopped at the end of the main phase, STOP_SETTLE_MS later the water that came after
 // it is known (StopDelay learns from it): the volume of the extraction is brought up to date (it was taken when the pump stopped,
 // before this water).
 void ExtractionController::settle(uint32_t now) {
-  if (!volume_->settlePending()) {
+  if (!cup_.source().settlePending()) {
     return;
   }
   // The pump started again (flush, warm up) or a new extraction began: the water that comes is not the one of the stop any more
   if (state_ != EXTRACTION_FINISHED) {
-    volume_->cancelSettle();
+    cup_.source().cancelSettle();
     return;
   }
-  if (!volume_->settle(now)) {
+  if (!cup_.source().settle(now)) {
     return;
   }
 
   volumeMl_ = cupVolumeMl();   // with the water that came after the stop (also brings netMl_ up to date)
-  finalInMl_ = volume_->inMl();
-  finalOutMl_ = volume_->outMl();
+  finalInMl_ = cup_.source().inMl();
+  finalOutMl_ = cup_.source().outMl();
   settled_ = true;
 }
 
@@ -695,7 +677,7 @@ void ExtractionController::enterPhase(ExtractionState phase, uint32_t now) {
   state_ = phase;
   phaseStartedAt_ = now;
   waterEnd_.reset();
-  phaseStartWaterMl_ = volume_->waterMl();   // the "pumped" target of this phase counts from here
+  phaseStartWaterMl_ = cup_.source().waterMl();   // the "pumped" target of this phase counts from here
   pump_.newPhase();                          // a CONSTANT_FLOW pump measures its flow in each phase (see beginRegulation() for a pause)
 
   const uint8_t flags = flagsOf(phase);
@@ -811,7 +793,7 @@ void ExtractionController::beginRegulation(uint32_t now, bool valveOpen, bool re
   const ProfilePhase &phase = profile_.phases[phaseIndex_];
   const bool pressureMode = phase.pump.mode == PROFILE_PUMP_PRESSURE;
   if (!resumed) {
-    const float measured = pressureMode ? (pressureValid_ ? pressureBar_ : 0.0f) : volume_->waterRateMlPerSec();
+    const float measured = pressureMode ? (pressureValid_ ? pressureBar_ : 0.0f) : cup_.source().waterRateMlPerSec();
     const float last = pressureMode ? pump_.lastPressureSetpoint() : pump_.lastFlowSetpoint();
     phaseStartSetpoint_ = phase.adaptive ? measured : last;
   }
@@ -836,6 +818,6 @@ PumpMeasures ExtractionController::pumpMeasures() {
   measures.pressureRate = pressureRate_;
   measures.pressureValid = pressureValid_;
   measures.inMl = flow_.getVolumeIn();
-  measures.netMl = flowVolume_.waterMl();   // the flow sensors, also in a weighed extraction
+  measures.netMl = cup_.sensorWaterMl();   // the flow sensors, also in a weighed extraction
   return measures;
 }

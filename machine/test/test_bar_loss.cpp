@@ -12,13 +12,14 @@
 
 struct Shot {
   FlowSensor f;
+  CupCounter c;
   ExtractionController e;
   float fullAt = 50;       // ml: the pressure rises from there (a negative value: it never does)
   float spikeAt = -1;      // ml: a short spike there (200 ms)
   int spike = 0;
   float fellBack = 0;      // the largest drop of the number shown
 
-  Shot() : e(4, 16, f) { e.begin(); e.setLossMl(47); e.setBarLossMl(4); t = 1000; }
+  Shot() : c(f), e(4, 16, f, c) { e.begin(); c.setLossMl(47); c.setBarLossMl(4); t = 1000; }
 
   // Returns the water (In - Out) when the pump stopped
   float run(uint16_t target) {
@@ -49,7 +50,7 @@ int main() {
   {
     Shot s;
     const float atStop = s.run(60);
-    CHECK(s.e.countedFromPressure() && std::fabs(s.e.pressureOffsetMl() - 50.0f) < 0.2f);
+    CHECK(s.c.countedFromPressure() && std::fabs(s.c.pressureOffsetMl() - 50.0f) < 0.2f);
     CHECK(std::fabs(atStop - 112.0f) < 0.3f);
     CHECK(std::fabs(s.e.loss() - 54.0f) < 0.2f);   // the journal: all that is not in the cup
     CHECK(s.fellBack == 0);
@@ -65,21 +66,21 @@ int main() {
     Shot s;
     s.fullAt = -1;
     CHECK(std::fabs(s.run(60) - 105.0f) < 0.3f);
-    CHECK(!s.e.countedFromPressure() && s.e.loss() == 47.0f && s.fellBack == 0);
+    CHECK(!s.c.countedFromPressure() && s.e.loss() == 47.0f && s.fellBack == 0);
   }
   // ---- a spike shorter than PUCK_FULL_HOLD_MS is not the puck
   {
     Shot s;
     s.spikeAt = 30;
     s.run(60);
-    CHECK(std::fabs(s.e.pressureOffsetMl() - 50.0f) < 0.2f);
+    CHECK(std::fabs(s.c.pressureOffsetMl() - 50.0f) < 0.2f);
   }
   // ---- a pressure there from the start: not before PUCK_FULL_MIN_ML
   {
     Shot s;
     s.fullAt = 0;
     s.run(60);
-    CHECK(std::fabs(s.e.pressureOffsetMl() - PUCK_FULL_MIN_ML) < 0.2f);
+    CHECK(std::fabs(s.c.pressureOffsetMl() - PUCK_FULL_MIN_ML) < 0.2f);
   }
   // ---- the next extraction starts afresh
   {
@@ -87,7 +88,7 @@ int main() {
     s.run(60);
     s.fullAt = -1;
     s.run(60);
-    CHECK(!s.e.countedFromPressure());
+    CHECK(!s.c.countedFromPressure());
   }
   if (fails == 0) printf("test_bar_loss: ALL OK\n");
   return fails ? 1 : 0;

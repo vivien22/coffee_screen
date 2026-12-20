@@ -13,13 +13,14 @@
 
 struct Water {
   FlowSensor f;
+  CupCounter c;
   ExtractionController e;
   float tailMl = 2.7f;              // what comes after the pump stops
   float tail = 0;                   // left to come
   bool pumping = false;
   float rateMlPerMin = 300;         // 5 ml/s
 
-  Water() : e(4, 16, f) { e.begin(); e.setLossMl(0); t = 1000; }
+  Water() : c(f), e(4, 16, f, c) { e.begin(); c.setLossMl(0); t = 1000; }
 
   // 10 ms of time: the water follows the pump, then the controller runs
   void step(uint16_t target) {
@@ -57,7 +58,7 @@ int main() {
   // ---- the pump stops before the target by the delay x the flow: 0.4 s x 5 ml/s = 2 ml
   {
     Water w;
-    CHECK(w.e.stopDelaySeconds() == STOP_DELAY_DEFAULT_S);
+    CHECK(w.c.stopDelaySeconds() == STOP_DELAY_DEFAULT_S);
     const float atStop = w.run(100);
     CHECK(atStop > 97.9f && atStop < 98.2f);              // 100 - 2
     CHECK(w.e.state() == EXTRACTION_FINISHED && PUMP == 0);
@@ -71,9 +72,9 @@ int main() {
     CHECK(!w.e.takeSettled());
     CHECK(w.e.volumeMl() == 101);                           // round(98.0 + 2.7)
     CHECK(std::abs(w.e.netVolumeMl() - (atStop + 2.7f)) < 0.05f);
-    CHECK(w.e.stopDelayLearned() && !w.e.stopDelayLearned());
+    CHECK(w.c.stopDelayLearned() && !w.c.stopDelayLearned());
     const float expected = STOP_DELAY_DEFAULT_S + STOP_DELAY_GAIN * (0.54f - STOP_DELAY_DEFAULT_S);
-    CHECK(std::abs(w.e.stopDelaySeconds() - expected) < 0.01f);
+    CHECK(std::abs(w.c.stopDelaySeconds() - expected) < 0.01f);
   }
 
   // ---- it converges: after a few extractions the final volume is the target (100 +- 0.3 ml)
@@ -88,7 +89,7 @@ int main() {
     }
     CHECK(std::abs(first - 100.7f) < 0.3f);                 // the first one is 0.7 ml over (the default delay is 0.14 s short)
     CHECK(std::abs(last - 100.0f) < 0.3f);
-    CHECK(std::abs(w.e.stopDelaySeconds() - 0.54f) < 0.02f);
+    CHECK(std::abs(w.c.stopDelaySeconds() - 0.54f) < 0.02f);
   }
 
   // ---- the tail changes (a bigger one): the delay follows it
@@ -97,7 +98,7 @@ int main() {
     for (int i = 0; i < 20; i++) w.run(100);
     w.tailMl = 4.0f;                                        // 0.8 s at 5 ml/s
     for (int i = 0; i < 25; i++) w.run(100);
-    CHECK(std::abs(w.e.stopDelaySeconds() - 0.8f) < 0.03f);
+    CHECK(std::abs(w.c.stopDelaySeconds() - 0.8f) < 0.03f);
   }
 
   // ---- no water after the stop (the simulator): the delay goes to 0
@@ -105,7 +106,7 @@ int main() {
     Water w;
     w.tailMl = 0;
     for (int i = 0; i < 25; i++) w.run(100);
-    CHECK(w.e.stopDelaySeconds() < 0.02f);
+    CHECK(w.c.stopDelaySeconds() < 0.02f);
   }
 
   // ---- the delay is limited: 1.5 s at most, and never more than STOP_ANTICIPATION_MAX_ML before the target
@@ -113,13 +114,13 @@ int main() {
     Water w;
     w.tailMl = 20.0f;                                       // absurd: 4 s at 5 ml/s
     for (int i = 0; i < 30; i++) w.run(100);
-    CHECK(w.e.stopDelaySeconds() <= STOP_DELAY_MAX_S + 0.001f);
+    CHECK(w.c.stopDelaySeconds() <= STOP_DELAY_MAX_S + 0.001f);
     const float atStop = w.run(100);
     CHECK(atStop >= 100.0f - STOP_ANTICIPATION_MAX_ML - 0.3f);     // never more than 6 ml early
   }
   {
     Water w;
-    w.e.setStopDelaySeconds(1.5f);                          // 7.5 ml at 5 ml/s: limited to 6
+    w.c.setStopDelaySeconds(1.5f);                          // 7.5 ml at 5 ml/s: limited to 6
     const float atStop = w.run(100);
     CHECK(atStop > 93.7f && atStop < 94.3f);
   }
@@ -129,7 +130,7 @@ int main() {
     Water w;
     w.rateMlPerMin = 60;
     w.run(30);                                              // 30 ml at 1 ml/s: 30 s
-    CHECK(!w.e.stopDelayLearned() && w.e.stopDelaySeconds() == STOP_DELAY_DEFAULT_S);
+    CHECK(!w.c.stopDelayLearned() && w.c.stopDelaySeconds() == STOP_DELAY_DEFAULT_S);
     CHECK(w.e.takeSettled());                               // the final volume is still brought up to date
   }
 
@@ -143,7 +144,7 @@ int main() {
     for (int i = 0; i < 50; i++) w.step(100);               // 0.5 s
     w.e.startFlush(t, 3);
     for (int i = 0; i < 300; i++) w.step(100);
-    CHECK(!w.e.settlePending() && !w.e.stopDelayLearned() && w.e.stopDelaySeconds() == STOP_DELAY_DEFAULT_S);
+    CHECK(!w.e.settlePending() && !w.c.stopDelayLearned() && w.c.stopDelaySeconds() == STOP_DELAY_DEFAULT_S);
   }
 
   // ---- a new extraction in the settle window ends the measure
@@ -156,7 +157,7 @@ int main() {
     for (int i = 0; i < 30; i++) w.step(100);
     w.e.start(t, 0, 0);
     w.step(100);
-    CHECK(!w.e.settlePending() && !w.e.stopDelayLearned());
+    CHECK(!w.e.settlePending() && !w.c.stopDelayLearned());
   }
 
   // ---- the user stops the extraction (finish) in the main phase: learned too; in the pre-infusion: not
@@ -167,7 +168,7 @@ int main() {
     for (int i = 0; i < 400; i++) w.step(100);              // 4 s: 20 ml
     w.e.finish(t);
     for (int i = 0; i < 400; i++) w.step(100);
-    CHECK(w.e.stopDelayLearned());
+    CHECK(w.c.stopDelayLearned());
   }
   {
     Water w;
@@ -175,7 +176,7 @@ int main() {
     w.e.start(t, 10, 0);                                 // pre-infusion of 10 ml
     for (int i = 0; i < 400; i++) w.step(100);
     CHECK(w.e.state() != EXTRACTION_PREINFUSION);           // it ended on its volume ...
-    CHECK(!w.e.stopDelayLearned());                         // ... and nothing was learned from it
+    CHECK(!w.c.stopDelayLearned());                         // ... and nothing was learned from it
   }
 
   // ---- the settings keep the delay: a blank EEPROM and a wrong value give the default

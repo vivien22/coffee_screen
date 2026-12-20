@@ -76,7 +76,7 @@ int main() {
   // ---- an extraction: free flow into the puck, then the OPV opens (In drops, Out appears): the wait starts
   {
     FlowSensor f;
-    ExtractionController e(4, 16, f);
+    CupCounter c(f); ExtractionController e(4, 16, f, c);
     e.begin();
     t = 0;
     e.setPreinfusionTimeout(60);
@@ -95,7 +95,7 @@ int main() {
   // ---- the puck never resists (the OPV pressure is not reached): the timeout goes on with the extraction, without the wait, up to the target
   {
     FlowSensor f;
-    ExtractionController e(4, 16, f);
+    CupCounter c(f); ExtractionController e(4, 16, f, c);
     e.begin();
     t = 0;
     e.setPreinfusionTimeout(20);
@@ -121,7 +121,7 @@ int main() {
   // ---- in volume, the timeout still goes on to the next phase
   {
     FlowSensor f;
-    ExtractionController e(4, 16, f);
+    CupCounter c(f); ExtractionController e(4, 16, f, c);
     e.begin();
     t = 0;
     e.setPreinfusionTimeout(10);

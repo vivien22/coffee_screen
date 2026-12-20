@@ -10,7 +10,7 @@ static bool near(float a, float b) { return fabsf(a - b) < 0.001f; }
 
 int main() {
   FlowSensor f;
-  ExtractionController e(4, 16, f);
+  CupCounter c(f); ExtractionController e(4, 16, f, c);
   e.begin();
 
   // nothing runs: no flow, whatever the sensors say

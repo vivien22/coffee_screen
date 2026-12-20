@@ -21,12 +21,13 @@
 
 #include "../Config.h"
 #include "ExtractionController.h"
+#include "../volume/CupCounter.h"
 #include "../settings/Settings.h"
 #include "../settings/StorageScheduler.h"
 
 class ShotLearning : public LearnedWrites {
   public:
-    ShotLearning(ExtractionController &extraction, SettingsStore &store) : extraction_(extraction), store_(store) {}
+    ShotLearning(ExtractionController &extraction, CupCounter &cup, SettingsStore &store) : extraction_(extraction), cup_(cup), store_(store) {}
 
     // In begin() of the machine: the values of the profile chosen, and the stop delay of the scale, given to the extraction
     void begin(uint8_t profile);
@@ -41,7 +42,7 @@ class ShotLearning : public LearnedWrites {
     // An extraction that ended normally can be used to calibrate the loss, once: true in the pass where it becomes possible
     bool calibrationDue();
 
-    // Counted from 1 bar (ExtractionController::countedFromPressure()): the weight of the cup corrects barloss and teaches the first
+    // Counted from 1 bar (CupCounter::countedFromPressure()): the weight of the cup corrects barloss and teaches the first
     // drop. learnFromCal(): CAL validated (weightEntered false: the estimate was kept, nothing is learned); learnFromWeight(): weighed.
     void learnFromCal(bool weightEntered, float cupG);
     void learnFromWeight(float grams);
@@ -69,6 +70,7 @@ class ShotLearning : public LearnedWrites {
     void learnFirstDrop(bool weighed);
 
     ExtractionController &extraction_;
+    CupCounter &cup_;   // the stop delays, barloss and the first drop are learned on the sources of the volume
     SettingsStore &store_;
 
     uint8_t profile_ = 0;                  // the profile of the last extraction (its values are the ones kept here)

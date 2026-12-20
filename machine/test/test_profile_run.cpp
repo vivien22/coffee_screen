@@ -51,7 +51,7 @@ int main() {
   // ---- Adaptive with the pressure: Fill -> Soak -> Ramp -> Hold -> the flow to the target volume
   {
     FlowSensor f;
-    ExtractionController e(4, 16, f);
+    CupCounter c(f); ExtractionController e(4, 16, f, c);
     e.begin();
     t = 0;
     e.setPressure(0.0f, 0.0f, true);
@@ -114,7 +114,7 @@ int main() {
     bool learned = false;
     for (uint32_t now = 10100; now < 10100 + STOP_SETTLE_MS + 500; now += 50) {
       pass(e, now, 0.5f);
-      learned = learned || e.stopDelayLearned();
+      learned = learned || c.stopDelayLearned();
     }
     CHECK(learned);
   }
@@ -123,7 +123,7 @@ int main() {
   // PRESSURE pump runs at full level
   {
     FlowSensor f;
-    ExtractionController e(4, 16, f);
+    CupCounter c(f); ExtractionController e(4, 16, f, c);
     e.begin();
     t = 0;
     e.setPressure(5.0f, 0.0f, false);
@@ -150,7 +150,7 @@ int main() {
   // ---- a coarse grind (journal #227): the target passes before the last phase, the Ramp and the Hold stop on it too
   for (uint8_t phase = 2; phase <= 3; phase++) {
     FlowSensor f;
-    ExtractionController e(4, 16, f);
+    CupCounter c(f); ExtractionController e(4, 16, f, c);
     e.begin();
     t = 0;
     e.setPressure(0.0f, 0.0f, true);
@@ -169,7 +169,7 @@ int main() {
   // ---- the AUTO profile is not changed by the regulation: its pump has the level of its JSON
   {
     FlowSensor f;
-    ExtractionController e(4, 16, f);
+    CupCounter c(f); ExtractionController e(4, 16, f, c);
     e.begin();
     t = 0;
     e.start(0, 10, 5);
@@ -187,7 +187,7 @@ int main() {
     ramp.phases[0].adaptive = 0;                             // ...from the last setpoint (0)
     ramp.phases[0].transitionSeconds = 2.0f * NO_FLOW_TIMEOUT_MS / 1000.0f;
     FlowSensor f;
-    ExtractionController e(4, 16, f);
+    CupCounter c(f); ExtractionController e(4, 16, f, c);
     e.begin();
     t = 0;
     e.setPressure(0.0f, 0.0f, true);
@@ -217,7 +217,7 @@ int main() {
     ramp.phases[0].durationSeconds = 0;
     ramp.phases[0].adaptive = 0;
     FlowSensor f;
-    ExtractionController e(4, 16, f);
+    CupCounter c(f); ExtractionController e(4, 16, f, c);
     e.begin();
     t = 0;
     e.setPressure(0.0f, 0.0f, true);
@@ -240,7 +240,7 @@ int main() {
     constant.phases[0] = constant.phases[2];
     constant.phaseCount = 1;
     FlowSensor f;
-    ExtractionController e(4, 16, f);
+    CupCounter c(f); ExtractionController e(4, 16, f, c);
     e.begin();
     t = 0;
     e.startProfile(0, constant);
@@ -274,7 +274,7 @@ int main() {
     ramp.phases[0].durationSeconds = 0;
     ramp.phases[0].transitionSeconds = 2.0f * NO_FLOW_TIMEOUT_MS / 1000.0f;
     FlowSensor f;
-    ExtractionController e(4, 16, f);
+    CupCounter c(f); ExtractionController e(4, 16, f, c);
     e.begin();
     t = 0;
     e.setPressure(4.0f, 0.0f, true);

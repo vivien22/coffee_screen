@@ -31,14 +31,15 @@ static const ShotProfile *profileWithId(const char *id) {
 // As test_bar_loss: 5 ml/s of In while the pump runs, the pressure jumps to 9 bar once `fullAt` ml went in. Returns In at the stop.
 struct Shot {
   FlowSensor f;
+  CupCounter c;
   ExtractionController e;
   float fullAt = 50;
 
-  Shot() : e(4, 16, f) { e.begin(); e.setLossMl(47); e.setBarLossMl(4); t = 1000; }
+  Shot() : c(f), e(4, 16, f, c) { e.begin(); c.setLossMl(47); c.setBarLossMl(4); t = 1000; }
 
   float run(uint16_t target, float delaySeconds, float typicalMl) {
     f.in = f.out = 0;
-    e.firstDrop().setLearned(delaySeconds, typicalMl);
+    c.firstDrop().setLearned(delaySeconds, typicalMl);
     e.start(t, 0, 0);   // no pre-infusion, no wait: the pump runs in every phase, a volume target
     float atStop = -1;
     for (int i = 0; i < 12000 && (e.isActive() || e.settlePending()); i++) {
@@ -154,13 +155,13 @@ int main() {
   {
     Shot s;                                           // nothing learned: as before
     CHECK(near(s.run(60, -1.0f, -1.0f), 112.0f, 0.3f));
-    CHECK(s.e.firstDropUsed() && !s.e.firstDrop().dropped());
+    CHECK(s.c.firstDropUsed() && !s.c.firstDrop().dropped());
   }
   {
     Shot s;                                           // 2 s after 1 bar = 10 ml at 5 ml/s, 8 usual: 2 ml more stay in the puck
     CHECK(near(s.run(60, 2.0f, 8.0f), 114.0f, 0.3f));
-    CHECK(s.e.firstDrop().dropped() && near(s.e.firstDrop().volumeMl(), 10.0f, 0.2f));
-    CHECK(near(s.e.pressureOffsetMl(), 52.0f, 0.3f) && near(s.e.loss(), 56.0f, 0.3f));
+    CHECK(s.c.firstDrop().dropped() && near(s.c.firstDrop().volumeMl(), 10.0f, 0.2f));
+    CHECK(near(s.c.pressureOffsetMl(), 52.0f, 0.3f) && near(s.e.loss(), 56.0f, 0.3f));
   }
   {
     Shot s;                                           // 12 usual: 2 ml less in the puck, the pump stops 2 ml earlier
@@ -169,7 +170,7 @@ int main() {
   {
     Shot s;                                           // the pressure never rises: nothing armed, the count since the start
     s.fullAt = -1;
-    CHECK(near(s.run(60, 2.0f, 8.0f), 105.0f, 0.3f) && !s.e.firstDrop().armed());
+    CHECK(near(s.run(60, 2.0f, 8.0f), 105.0f, 0.3f) && !s.c.firstDrop().armed());
   }
 
   // ---- the EEPROM: blank = not learned, the values by slot, in places of their own

@@ -18,6 +18,7 @@
 #include "../settings/Settings.h"
 #include "../pump/PressureCalibration.h"
 #include "../coffee/ExtractionController.h"
+#include "../volume/CupCounter.h"
 #include "../coffee/ExtractionJournal.h"
 
 // What the commands ask of the machine
@@ -52,6 +53,7 @@ class ConsoleCommands {
       ExtractionJournal &journal;
       TemperatureSensor &temperature;
       ExtractionController &extraction;
+      CupCounter &cup;
       PressureSensor &pressure;
       PumpDimmer &dimmer;
       FlowSensor &flow;

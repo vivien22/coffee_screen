@@ -32,16 +32,16 @@ int main() {
 
   float end; int changes;
   // ---- an AUTO extraction: 6 s before its target volume, once
-  { FlowSensor f; ExtractionController e(4, 16, f); e.begin(); t = 1000; e.start(t, 0, 0);
+  { FlowSensor f; CupCounter c(f); ExtractionController e(4, 16, f, c); e.begin(); t = 1000; e.start(t, 0, 0);
     const float before = flowing(e, f, 60, 2.5f, end, changes);
     CHECK(e.state() == EXTRACTION_FINISHED && before > 5.4f && before < 6.6f && changes == 1 && !e.waterEnding()); }
   // ---- in the pre-infusion and its wait never, even with a target already near
-  { FlowSensor f; ExtractionController e(4, 16, f); e.begin(); t = 1000; e.start(t, 40, 3); bool said = false; int seen = 0;
+  { FlowSensor f; CupCounter c(f); ExtractionController e(4, 16, f, c); e.begin(); t = 1000; e.start(t, 40, 3); bool said = false; int seen = 0;
     for (int i = 0; i < 400 && e.state() != EXTRACTION_RUNNING; i++) { t += 50; if (e.state() == EXTRACTION_PREINFUSION) { f.in += 0.2f; f.rate = 240; } else f.rate = 0;
       e.update(t, 12); if (e.state() != EXTRACTION_RUNNING) { said |= e.waterEnding(); seen++; } }
     CHECK(seen > 100 && !said); }
   // ---- a pause for lack of water: not ending meanwhile, judged afresh after it
-  { FlowSensor f; ExtractionController e(4, 16, f); e.begin(); t = 1000; e.start(t, 0, 0);
+  { FlowSensor f; CupCounter c(f); ExtractionController e(4, 16, f, c); e.begin(); t = 1000; e.start(t, 0, 0);
     while (!e.waterEnding() && e.isActive()) { t += 50; f.in += 0.125f; f.rate = 150; e.update(t, 60); }
     CHECK(e.waterEnding());
     for (int i = 0; i < 200 && !e.paused(); i++) { t += 50; f.rate = 0; e.update(t, 60); }
@@ -49,13 +49,13 @@ int main() {
     e.resume(t); CHECK(!e.waterEnding());
     flowing(e, f, 60, 2.5f, end, changes); CHECK(e.state() == EXTRACTION_FINISHED && changes == 1); }
   // ---- "Manual": only the user knows; "Time": 6 s before its time, whatever the flow
-  { FlowSensor f; ExtractionController e(4, 16, f); e.begin(); t = 1000; e.startManual(t, makeManualProfile());
+  { FlowSensor f; CupCounter c(f); ExtractionController e(4, 16, f, c); e.begin(); t = 1000; e.startManual(t, makeManualProfile());
     CHECK(flowing(e, f, 5, 2.5f, end, changes, 40) == 0 && changes == 0 && e.isActive()); }
-  { FlowSensor f; ExtractionController e(4, 16, f); e.begin(); t = 1000; ShotProfile p = makeManualProfile(); p.phases[0].durationSeconds = 25;
+  { FlowSensor f; CupCounter c(f); ExtractionController e(4, 16, f, c); e.begin(); t = 1000; ShotProfile p = makeManualProfile(); p.phases[0].durationSeconds = 25;
     e.startManual(t, p); const float before = flowing(e, f, 5, 2.5f, end, changes);
     CHECK(end > 24.5f && end < 25.5f && before > 5.5f && before < 6.5f && changes == 1); }
   // ---- the flush: never; the warm up of the cup: 3 s before its volume, once
-  { FlowSensor f; ExtractionController e(4, 16, f); e.begin(); t = 1000; e.startFlush(t, 8);
+  { FlowSensor f; CupCounter c(f); ExtractionController e(4, 16, f, c); e.begin(); t = 1000; e.startFlush(t, 8);
     CHECK(flowing(e, f, 5, 5, end, changes) == 0 && changes == 0 && !e.isActive());
     e.startWarm(t, 60); const float before = flowing(e, f, 5, 5, end, changes);
     CHECK(before > 2.5f && before < 3.5f && changes == 1 && !e.isActive() && !e.waterEnding()); }
