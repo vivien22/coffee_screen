@@ -12,9 +12,11 @@ ShotSequencer            state machine: pre-infusion, wait, extraction. Reads th
    │            │
    │            └──> PumpOutput    level of the dimmer (or flow setpoint through FlowLimit), SSR, valve
    │
+CupCounter               the two sources, the choice, the fall back, the learned values
+   │
 Volume (interface)       "how much in the cup?", "is the target reached?", "stop delay"
-   ├── FlowVolume   In - Out - loss, OutEstimate, learned StopDelay   (today, without a scale)
-   └── ScaleVolume          weight of the Bluetooth scale, learned brewDelay   (later)
+   ├── FlowVolume   In - Out - loss, OutEstimate, learned StopDelay   (without a scale)
+   └── ScaleVolume          weight of the Bluetooth scale, learned brewDelay
 ```
 
 The choice of the source is not fixed at start-up. Both sources run in parallel during the whole
@@ -86,8 +88,8 @@ and `FlowVolume` does not learn its delay, as `ExtractionController::finish()` d
      volume, pre-infusion and wait of the settings (blank EEPROM) come from the profile too (`profileVolumeMl()`...).
 4. `ScaleVolume`, the dynamic selection and the calibration of `FlowVolume` by the scale. **Done (2026-12-05)**: the phone
    app reads the Timemore Dot and sends `w <grams>` on the serial line (`volume/Scale.h`); `ScaleVolume` wraps the
-   `FlowVolume` (both count), `ExtractionController::beginExtraction_()` chooses the source of an AUTO extraction and
-   `update()` falls back to `FlowVolume` when the scale is lost; each learns its own stop delay; the loss is calibrated by the
+   `FlowVolume` (both count), `CupCounter` (`src/volume/CupCounter.h`, 2026-12-20) chooses the source of an AUTO extraction and
+   falls back to `FlowVolume` when the scale is lost; each learns its own stop delay; the loss is calibrated by the
    weight after each weighed extraction (`CoffeeMachine::calibrateByWeight()`). Test `test_scale_volume`, `weighed()` of
    `test_machine`. Differences from the text above: the scale is chosen at the start only (no switch at rest is needed: nothing
    is counted at rest), no warning on the screen yet.

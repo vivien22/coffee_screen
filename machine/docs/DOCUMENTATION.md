@@ -1383,6 +1383,13 @@ src/
     ExtractionJournal      the line and the flow curve of the AUTO extraction, for the journal
     FlowRecorder           the curve of the flow In and Out of an extraction
   volume/
+    Volume                 where the water of an extraction is counted (the interface the sequencer asks)
+    CupCounter             the two sources below, the choice of one at the start, the fall back when the scale is lost, what is learned
+                             on them; owned by CoffeeMachine, given by reference to ExtractionController, ShotLearning and the console
+    FlowVolume             source: the flow sensors, (In - Out) - loss
+    ScaleVolume            source: the cup weighed by the Bluetooth scale
+    Scale                  the weights sent by the phone app
+    FirstDrop.h            the delay from 1 bar to the first drop, learned (pure logic)
     StopDelay              the stop before the target and the delay it learns (pure logic)
     LossCalibration        the loss corrected by a weighing of the cup, CAL or the scale (pure logic)
     OutEstimate            the water of the OPV estimated from the flow In, without the Out sensor (pure logic)

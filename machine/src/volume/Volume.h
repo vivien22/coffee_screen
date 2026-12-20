@@ -2,8 +2,9 @@
   Volume: where the water of an extraction is counted. ExtractionController (the sequencer of the phases) asks it "how much water
   went through?", "how much is in the cup?", "how much will still come after a stop?" and never reads the volume sensors itself.
 
-  FlowVolume (volume/FlowVolume.h): the flow sensors, (In - Out) - loss. It is the only one for now (the Nano R4 has no scale).
-  A scale (the GaggiMate "volumetric" target) would be a second implementation, with the same questions: see docs/profiles/ARCHITECTURE.md.
+  Two implementations, chosen by CupCounter (volume/CupCounter.h), see docs/profiles/ARCHITECTURE.md:
+  FlowVolume (volume/FlowVolume.h): the flow sensors, (In - Out) - loss.
+  ScaleVolume (volume/ScaleVolume.h): the cup weighed by the Bluetooth scale (the GaggiMate "volumetric" target).
 
   "Water" is In - Out: what stays in the system. The cup is the water minus what does not reach it (a loss, for FlowVolume).
   Each implementation owns the stop delay it learns: its error is measured on its own sensors.

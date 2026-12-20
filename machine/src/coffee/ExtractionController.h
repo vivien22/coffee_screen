@@ -1,8 +1,8 @@
 /*
   ExtractionController: the extraction state machine. It decides what the pump and the 3-way solenoid valve do;
   PumpController (pump/PumpController.h) does it: the relays, the level of the dimmer, the regulation.
-  It uses the flow sensors to know the volume in the cup (estimated, see Config.h) and the flow
-  of the water entering the boiler.
+  The volume in the cup and the flow of the water entering the boiler come from CupCounter (volume/CupCounter.h: the flow sensors,
+  an estimate, or the scale), which it starts and updates in its pass.
   Knows nothing about the encoder, the heater or the screen.
 
   Phases of an extraction (the pre-infusion is optional, see Config.h):

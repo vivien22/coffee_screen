@@ -168,7 +168,7 @@ CJMCU-111 encoder, MAX31865 + PT100, heater driven by a model of the boiler, pum
   (`AppUpdate`, compared by the MD5 of the APK; `bridge/README.md`).
 - Bluetooth scale (asked by the user 2026-12-05): the app (`ScaleLink`, `TimemoreProtocol` = port of `bridge/lib/TimemoreDot`, keep
   both the same) connects to the Timemore Dot by itself and sends `w <grams>` (never answered) while the machine is connected.
-  An AUTO extraction started with fresh weights stops on the weight (`volume/Scale`, `volume/ScaleVolume`, Volume step 4 of
+  An AUTO extraction started with fresh weights stops on the weight (`volume/Scale`, `volume/ScaleVolume`, chosen by `volume/CupCounter`, Volume step 4 of
   `docs/profiles/ARCHITECTURE.md`), own learned stop delay (EEPROM 8130, after the boot log 8110..8126), fallback to the flow
   sensors if the weight stops or drops, loss calibrated by the weight (no CAL offered). Water tests of 2026-12-05 ran 6 g over:
   the anticipation cap went from 8 to 20 g. While weights arrive the screen shows the weight of the scale as it is, tenths and
