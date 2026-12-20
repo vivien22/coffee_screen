@@ -593,7 +593,7 @@ entry is there).
 Settings are saved **automatically**, never by hand, and only when something changed. The EEPROM of the Nano R4 is the 8 KB data flash in
 blocks of 1 KB: whatever the number of bytes that change, a write erases and programs a whole block (some milliseconds, during which the
 loop of the machine waits), so the machine writes as little as possible and at quiet moments (`src/settings/Flash.{h,cpp}` writes
-several ranges of bytes with ONE block operation, none when nothing changed; the command `p` of the serial console counts them, see the
+several ranges of bytes with ONE block operation, none when nothing changed, and is also where every read goes through; the command `p` of the serial console counts them, see the
 performance trace):
 
 - at a push of the select button that validates the edit in the settings mode, at a change of mode and at each turn of the encoder in the steaming mode

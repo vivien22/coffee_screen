@@ -4,7 +4,6 @@
 #include "../Config.h"
 #include "ShotProfile.h"
 #include "Flash.h"
-#include <EEPROM.h>
 #include <string.h>
 
 // EEPROM layout: [magic: 1 byte][temperature: int16][volume: int16][pre-infusion: 1 byte][wait: 1 byte][flush: 1 byte][warm: 1 byte][profile: 1 byte][loss: float]
@@ -53,7 +52,7 @@ static int16_t pumpLevel(int value) {
 // The duration of the "Time" profile: the stored one, or the default
 static int16_t loadTimeSeconds() {
   int16_t seconds;
-  EEPROM.get(TIME_SECONDS_ADDRESS, seconds);
+  flashGet(TIME_SECONDS_ADDRESS, seconds);
   return within(seconds, TIME_MIN_SECONDS, TIME_MAX_SECONDS, profileTimeSeconds());
 }
 
@@ -81,7 +80,7 @@ static void packProfile(uint8_t *record, const ProfileValues &values) {
 static bool loadProfile(uint8_t slot, ProfileValues &values) {
   uint8_t record[PROFILE_RECORD_SIZE];
   for (int i = 0; i < PROFILE_RECORD_SIZE; i++) {
-    record[i] = EEPROM.read(PROFILE_VALUES_ADDRESS + slot * PROFILE_RECORD_SIZE + i);
+    record[i] = flashRead(PROFILE_VALUES_ADDRESS + slot * PROFILE_RECORD_SIZE + i);
   }
   if (record[PROFILE_RECORD_SIZE - 1] != remoteChecksum(record, PROFILE_RECORD_SIZE)) {
     return false;
@@ -104,7 +103,7 @@ static bool loadProfile(uint8_t slot, ProfileValues &values) {
 static void loadRemote(Settings &settings) {
   uint8_t image[SETTINGS_REMOTE_SIZE];
   for (int i = 0; i < SETTINGS_REMOTE_SIZE; i++) {
-    image[i] = EEPROM.read(SETTINGS_REMOTE_ADDRESS + i);
+    image[i] = flashRead(SETTINGS_REMOTE_ADDRESS + i);
   }
   // The size of the area as it was written, the longest first (an older firmware wrote a shorter one); 0: never written
   int size = 0;
@@ -124,7 +123,7 @@ static void loadRemote(Settings &settings) {
   settings.scaleStopGain = within(size >= 8 ? image[6] : -1, 0, STOP_GAIN_MAX_TENTHS, SCALE_STOP_GAIN_TENTHS);
   settings.flowStopGain = within(size >= 9 ? image[7] : -1, 0, STOP_GAIN_MAX_TENTHS, STOP_DELAY_GAIN_TENTHS);
   settings.screenOffMinutes = within(size >= 10 ? image[8] : -1, 0, STANDBY_MINUTES_MAX, STANDBY_SCREEN_OFF_MINUTES);
-  settings.boiler = EEPROM.read(BOILER_ADDRESS) == BOILER_OFF ? 0 : 1;
+  settings.boiler = flashRead(BOILER_ADDRESS) == BOILER_OFF ? 0 : 1;
 }
 
 // Reads the settings. A blank or unknown EEPROM gives the defaults (and writes them); a stored value out of its
@@ -136,35 +135,35 @@ Settings SettingsStore::load() const {
 
   settings.timeSeconds = loadTimeSeconds();
 
-  const bool written = EEPROM.read(ADDR_MAGIC) == SETTINGS_MAGIC;
+  const bool written = flashRead(ADDR_MAGIC) == SETTINGS_MAGIC;
   if (written) {
     // Saved values, clamped to their valid range
-    EEPROM.get(ADDR_TEMPERATURE, settings.temperature);
-    EEPROM.get(ADDR_VOLUME, settings.volume);
+    flashGet(ADDR_TEMPERATURE, settings.temperature);
+    flashGet(ADDR_VOLUME, settings.volume);
     settings.temperature = constrain(settings.temperature, VALUE_MIN, TEMPERATURE_MAX);
     settings.volume = constrain(settings.volume, VALUE_MIN, VOLUME_MAX);
-    const int preinfusion = EEPROM.read(ADDR_PREINFUSION);
+    const int preinfusion = flashRead(ADDR_PREINFUSION);
     settings.preinfusion = (preinfusion == PREINFUSION_AUTO) ? PREINFUSION_AUTO : constrain(preinfusion, VALUE_MIN, PREINFUSION_MAX_ML);
-    settings.preinfusionWait = constrain(EEPROM.read(ADDR_PREINFUSION_WAIT), VALUE_MIN, PREINFUSION_WAIT_MAX_SECONDS);
-    settings.flush = EEPROM.read(ADDR_FLUSH);
+    settings.preinfusionWait = constrain(flashRead(ADDR_PREINFUSION_WAIT), VALUE_MIN, PREINFUSION_WAIT_MAX_SECONDS);
+    settings.flush = flashRead(ADDR_FLUSH);
     if (settings.flush < FLUSH_MIN_SECONDS || settings.flush > FLUSH_MAX_SECONDS) {
       settings.flush = DEFAULT_FLUSH_SECONDS;
     }
-    settings.warm = EEPROM.read(ADDR_WARM);
+    settings.warm = flashRead(ADDR_WARM);
     if (settings.warm < WARM_MIN_ML || settings.warm > WARM_MAX_ML) {
       settings.warm = DEFAULT_WARM_ML;
     }
     // The flash holds the slot of the profile, the settings its place in the menu (a slot not in this firmware: the AUTO profile)
-    settings.profile = profileIndexOfSlot(EEPROM.read(ADDR_PROFILE));
-    EEPROM.get(ADDR_STEAMING_TEMP, settings.steamingTemperature);
+    settings.profile = profileIndexOfSlot(flashRead(ADDR_PROFILE));
+    flashGet(ADDR_STEAMING_TEMP, settings.steamingTemperature);
     if (settings.steamingTemperature < VALUE_MIN || settings.steamingTemperature > TEMPERATURE_MAX) {
       settings.steamingTemperature = DEFAULT_STEAMING_TEMPERATURE;
     }
-    EEPROM.get(ADDR_FLOW_LIMIT, settings.flowLimit);
+    flashGet(ADDR_FLOW_LIMIT, settings.flowLimit);
     if (settings.flowLimit != 0 && (settings.flowLimit < FLOW_LIMIT_MIN_TENTHS || settings.flowLimit > FLOW_LIMIT_MAX_TENTHS)) {
       settings.flowLimit = DEFAULT_FLOW_LIMIT_TENTHS;   // blank (-1) or out of range: the default (0 = no limit)
     }
-    EEPROM.get(ADDR_LOSS, settings.loss);
+    flashGet(ADDR_LOSS, settings.loss);
     if (!(settings.loss >= 0.0f && settings.loss <= LOSS_MAX_ML)) {   // false for NaN too
       settings.loss = DEFAULT_LOSS_ML;
     }
@@ -214,7 +213,7 @@ Settings SettingsStore::load() const {
 void SettingsStore::save(const Settings &settings) const {
   uint8_t image[SETTINGS_SIZE];
   for (int i = 0; i < SETTINGS_SIZE; i++) {
-    image[i] = EEPROM.read(i);   // the stop delay has its own writes; the places of the values now kept per profile are left as they are
+    image[i] = flashRead(i);   // the stop delay has its own writes; the places of the values now kept per profile are left as they are
   }
   if (image[ADDR_MAGIC] != SETTINGS_MAGIC) {   // a blank EEPROM: the former places take the values too
     memcpy(image + ADDR_TEMPERATURE, &settings.temperature, sizeof(int16_t));
@@ -256,7 +255,7 @@ void SettingsStore::saveRemote(const Settings &settings) const {
   image[SETTINGS_REMOTE_SIZE - 1] = remoteChecksum(image, SETTINGS_REMOTE_SIZE);
   // The boiler apart (the area is full), in the same block: ONE operation. Written only to switch it off or back on: on stays blank.
   const uint8_t boiler = settings.boiler ? 0xFF : BOILER_OFF;
-  const bool boilerChanged = (EEPROM.read(BOILER_ADDRESS) == BOILER_OFF) != (boiler == BOILER_OFF);
+  const bool boilerChanged = (flashRead(BOILER_ADDRESS) == BOILER_OFF) != (boiler == BOILER_OFF);
   const FlashRange ranges[] = {
     {SETTINGS_REMOTE_ADDRESS, image, SETTINGS_REMOTE_SIZE},
     {BOILER_ADDRESS, &boiler, 1},
@@ -266,7 +265,7 @@ void SettingsStore::saveRemote(const Settings &settings) const {
 
 float SettingsStore::loadStopDelay() const {
   float seconds;
-  EEPROM.get(ADDR_STOP_DELAY, seconds);
+  flashGet(ADDR_STOP_DELAY, seconds);
   if (!(seconds >= 0.0f && seconds <= STOP_DELAY_MAX_S)) {   // false for NaN too
     seconds = STOP_DELAY_DEFAULT_S;
   }
@@ -288,7 +287,7 @@ float SettingsStore::loadProfileStopDelay(uint8_t profile) const {
     return loadStopDelay();
   }
   float seconds;
-  EEPROM.get(profileStopDelayAddress(slot), seconds);
+  flashGet(profileStopDelayAddress(slot), seconds);
   if (!(seconds >= 0.0f && seconds <= STOP_DELAY_MAX_S)) {   // false for NaN too
     seconds = STOP_DELAY_DEFAULT_S;
   }
@@ -305,7 +304,7 @@ void SettingsStore::saveProfileStopDelay(uint8_t profile, float seconds) const {
 }
 
 float SettingsStore::loadBarLoss(uint8_t profile) const {
-  const uint8_t tenths = EEPROM.read(BAR_LOSS_ADDRESS + profileAt(profile).slot);
+  const uint8_t tenths = flashRead(BAR_LOSS_ADDRESS + profileAt(profile).slot);
   return tenths <= (uint8_t)(BAR_LOSS_MAX_ML * 10.0f) ? tenths / 10.0f : DEFAULT_BAR_LOSS_ML;
 }
 
@@ -316,8 +315,8 @@ void SettingsStore::saveBarLoss(uint8_t profile, float ml) const {
 
 void SettingsStore::loadFirstDrop(uint8_t profile, float &delaySeconds, float &typicalMl) const {
   const int address = FIRST_DROP_ADDRESSES[profileAt(profile).slot & 7];
-  const uint8_t tenths = EEPROM.read(address);
-  const uint8_t halves = EEPROM.read(address + 1);
+  const uint8_t tenths = flashRead(address);
+  const uint8_t halves = flashRead(address + 1);
   // Not learned: blank (255), and 0 too, which is no delay and no volume of a real drop (a byte once zeroed must not move the cup)
   delaySeconds = tenths > 0 && tenths <= (uint8_t)(FIRST_DROP_DELAY_MAX_S * 10.0f) ? tenths / 10.0f : -1.0f;
   typicalMl = halves > 0 && halves <= (uint8_t)(FIRST_DROP_VOLUME_MAX_ML * 2.0f) ? halves / 2.0f : -1.0f;
@@ -332,7 +331,7 @@ void SettingsStore::saveFirstDrop(uint8_t profile, float delaySeconds, float typ
 
 float SettingsStore::loadPressureZero() const {
   float ratio;
-  EEPROM.get(PRESSURE_ZERO_ADDRESS, ratio);
+  flashGet(PRESSURE_ZERO_ADDRESS, ratio);
   if (!(ratio >= PRESSURE_ZERO_MIN_RATIO && ratio <= PRESSURE_ZERO_MAX_RATIO)) {   // false for NaN (blank) too
     ratio = PRESSURE_ZERO_RATIO;
   }
@@ -345,7 +344,7 @@ void SettingsStore::savePressureZero(float ratio) const {
 
 float SettingsStore::loadScaleStopDelay() const {
   float seconds;
-  EEPROM.get(SCALE_STOP_DELAY_ADDRESS, seconds);
+  flashGet(SCALE_STOP_DELAY_ADDRESS, seconds);
   if (!(seconds >= 0.0f && seconds <= SCALE_STOP_DELAY_MAX_S)) {   // false for NaN too
     seconds = SCALE_STOP_DELAY_DEFAULT_S;
   }

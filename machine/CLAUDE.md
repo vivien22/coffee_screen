@@ -204,6 +204,8 @@ CJMCU-111 encoder, MAX31865 + PT100, heater driven by a model of the boiler, pum
   user 2026-11-22. It has no automated test: check it by eye with `--demo` and a Chrome screenshot (`chrome --headless --screenshot`).
 
 ## Writes to the data flash (2026-11-25, branch smooth-ui)
+- `src/settings/Flash.{h,cpp}` is the only file of the firmware that includes `<EEPROM.h>`: READS go through it too (`flashRead()`,
+  `flashGet()`, `flashLength()`), so that the ESP32 port only changes this module.
 - The R4 "EEPROM" is the 8 KB data flash in blocks of 1 KB: every call that changes something erases and programs a whole block (the loop waits).
   `src/settings/Flash.{h,cpp}` `flashWrite()` writes several ranges with ONE block operation per block touched (none if nothing changed), counted
   and timed in `platform/Perf` (console command `p`). The stub EEPROM (`test/stubs/EEPROM.h`) counts `blockOps` like the board. Do not add

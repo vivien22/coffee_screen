@@ -1,5 +1,6 @@
 /*
-  Flash: writes into the EEPROM with as few block operations as possible.
+  Flash: the only door to the EEPROM. Reads go through here too, so that another storage (the ESP32) only changes this module.
+  Writes are done with as few block operations as possible.
 
   The EEPROM of the Arduino Nano R4 is an emulation on the 8 KB data flash, in blocks of 1 KB. Every call of the EEPROM library that
   changes something reads the whole block, changes the byte and ERASES and PROGRAMS the whole block again (some milliseconds, the
@@ -15,6 +16,21 @@
 #include <Arduino.h>
 
 static const int FLASH_BLOCK_BYTES = 1024;   // the erase and program block of the data flash of the R4 (FLASH_BLOCK_SIZE of the core)
+
+// The size of the EEPROM, in bytes
+uint16_t flashLength();
+
+// One byte of the EEPROM
+uint8_t flashRead(int address);
+
+// size bytes of the EEPROM, from address
+void flashGet(int address, void *data, uint16_t size);
+
+// One object, as it was written (what EEPROM.get() does)
+template <typename T>
+inline void flashGet(int address, T &value) {
+  flashGet(address, &value, sizeof(value));
+}
 
 // The bytes to write at an address of the EEPROM
 struct FlashRange {

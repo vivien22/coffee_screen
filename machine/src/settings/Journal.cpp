@@ -2,7 +2,6 @@
 
 #include "Journal.h"
 #include "Flash.h"
-#include <EEPROM.h>
 #include <string.h>
 
 static const int JOURNAL_ADDRESS = 24;   // the settings are at 0..21; the layout of the whole EEPROM is in Journal.h
@@ -14,7 +13,7 @@ static int slotAddress(uint8_t slot) {
 
 // The slot that comes next; a blank or out of range value means 0
 static uint8_t nextSlot() {
-  const uint8_t slot = EEPROM.read(JOURNAL_ADDRESS);
+  const uint8_t slot = flashRead(JOURNAL_ADDRESS);
   return (slot < JOURNAL_COUNT) ? slot : 0;
 }
 
@@ -23,7 +22,7 @@ bool Journal::read(uint8_t age, JournalEntry &entry) const {
     return false;
   }
   const uint8_t slot = (uint8_t)((nextSlot() + 2 * JOURNAL_COUNT - 1 - age) % JOURNAL_COUNT);
-  EEPROM.get(slotAddress(slot), entry);
+  flashGet(slotAddress(slot), entry);
 
   return entry.reason > END_NONE && entry.reason <= END_OVERPRESSURE;   // a blank slot is all 0xFF
 }
@@ -53,7 +52,7 @@ void Journal::setLastCal(uint8_t cal) const {
 
 // The chain of curves is where the data flash is long enough for it (the test EEPROM and the R4 are; a smaller one has no curves)
 static bool curvesFit() {
-  return EEPROM.length() >= CURVE_AREA_END;
+  return flashLength() >= CURVE_AREA_END;
 }
 
 // CRC-8 (polynomial 0x07), one byte at a time: the checksum of a record covers its header (but itself) and its data
@@ -87,11 +86,11 @@ static bool readHeader(int address, CurveHeader &header) {
   if (address < CURVE_ADDRESS || address + CURVE_HEADER_SIZE > CURVE_AREA_END) {
     return false;
   }
-  header.sequence = EEPROM.read(address);
-  header.count = EEPROM.read(address + 1);
-  const uint8_t flags = EEPROM.read(address + 2);
-  header.previous = (uint16_t)(EEPROM.read(address + 3) | (EEPROM.read(address + 4) << 8));
-  header.checksum = EEPROM.read(address + 5);
+  header.sequence = flashRead(address);
+  header.count = flashRead(address + 1);
+  const uint8_t flags = flashRead(address + 2);
+  header.previous = (uint16_t)(flashRead(address + 3) | (flashRead(address + 4) << 8));
+  header.checksum = flashRead(address + 5);
   header.weighed = flags & CURVE_FLAG_WEIGHED;
   header.pressure = flags & CURVE_FLAG_PRESSURE;
   header.pump = flags & CURVE_FLAG_PUMP;
@@ -107,11 +106,11 @@ static bool readHeader(int address, CurveHeader &header) {
 static uint8_t recordChecksum(int address, const CurveHeader &header, uint8_t *samples) {
   uint8_t crc = 0;
   for (uint8_t i = 0; i < CURVE_HEADER_SIZE - 1; i++) {
-    crc = crc8(crc, EEPROM.read(address + i));
+    crc = crc8(crc, flashRead(address + i));
   }
   const uint16_t bytes = curveDataBytes(header.count, header.weighed, header.pressure, header.pump, header.setpoint, header.heat);
   for (uint16_t i = 0; i < bytes; i++) {
-    const uint8_t byte = EEPROM.read(address + CURVE_HEADER_SIZE + i);
+    const uint8_t byte = flashRead(address + CURVE_HEADER_SIZE + i);
     if (samples != nullptr) {
       samples[i] = byte;
     }
@@ -125,7 +124,7 @@ static bool recordValid(int address, CurveHeader &header) {
 }
 
 static uint16_t readHead() {
-  return (uint16_t)(EEPROM.read(CURVE_HEAD_ADDRESS) | (EEPROM.read(CURVE_HEAD_ADDRESS + 1) << 8));
+  return (uint16_t)(flashRead(CURVE_HEAD_ADDRESS) | (flashRead(CURVE_HEAD_ADDRESS + 1) << 8));
 }
 
 // Walks the chain from the newest record back. For each record whose header is believable, calls visit(address, header); stops when

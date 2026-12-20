@@ -4,7 +4,6 @@
 #include "Flash.h"
 #include "../platform/Platform.h"
 #include "../platform/ConsoleOut.h"
-#include <EEPROM.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -24,7 +23,7 @@ static const char *nameOf(uint8_t cause) {
 // The signature, the causes and the traces as they are in the EEPROM; an area never written is an empty log (0 = no start)
 static void load(uint8_t *image) {
   for (uint8_t i = 0; i < IMAGE_SIZE; i++) {
-    image[i] = EEPROM.read(BOOT_LOG_ADDRESS + i);
+    image[i] = flashRead(BOOT_LOG_ADDRESS + i);
   }
   if (image[0] != MAGIC) {
     memset(image, 0, IMAGE_SIZE);

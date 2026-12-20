@@ -4,6 +4,21 @@
 #include "../platform/Perf.h"
 #include <EEPROM.h>
 
+uint16_t flashLength() {
+  return EEPROM.length();
+}
+
+uint8_t flashRead(int address) {
+  return EEPROM.read(address);
+}
+
+void flashGet(int address, void *data, uint16_t size) {
+  uint8_t *bytes = (uint8_t *)data;
+  for (uint16_t i = 0; i < size; i++) {
+    bytes[i] = EEPROM.read(address + i);   // byte by byte, as EEPROM.get() of the core does
+  }
+}
+
 // Is a byte of the block different from what is wanted?
 static bool blockChanges(const FlashRange *ranges, uint8_t count, int block) {
   const int blockStart = block * FLASH_BLOCK_BYTES;
