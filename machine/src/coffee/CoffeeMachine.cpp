@@ -223,6 +223,9 @@ void CoffeeMachine::update() {
 
   }   // (the heater: TASK_HEATER)
 
+  // What the machine is now, for what shows it (MachineSnapshot.h): the control and the boiler are done for this pass
+  takeSnapshot(now);
+
   // ----- 4. What the screen shows -----
   platformTrace(TRACE_SCREEN);
   {
@@ -475,6 +478,60 @@ void CoffeeMachine::calibrateByWeight() {
     extraction_.setLossMl(loss);
     saveSettings();   // the loss (written by writeFlash() a moment later)
   }
+}
+
+// End of section 3 of update(): what the machine is in this pass, read once from its modules (MachineSnapshot.h). It only reads:
+// nothing of the machine changes here.
+void CoffeeMachine::takeSnapshot(uint32_t now) {
+  MachineSnapshot &s = snapshot_;
+  s.at = now;
+
+  s.temperatureValid = temperature_.isValid();
+  s.celsius = temperature_.celsius() - editor_.settings().tempOffset;
+  s.heaterOn = heater_.isOn();
+
+  s.pressurePresent = pressure_.present();
+  s.pressureValid = pressure_.valid();
+  s.bar = pressure_.bar();
+
+  const ExtractionState state = extraction_.state();
+  s.state = state;
+  s.active = extraction_.isActive();
+  s.weighed = extraction_.weighed();
+  s.settlePending = extraction_.settlePending();
+  s.noWaterError = extraction_.hasNoWaterError();
+  s.volumeMl = extraction_.volumeMl();
+  s.durationSeconds = extraction_.durationSeconds();
+  s.phaseSecondsLeft = extraction_.phaseSecondsLeft();
+  s.preinfusionMlLeft = extraction_.preinfusionMlLeft();
+  s.netVolumeMl = extraction_.netVolumeMl();
+  s.lossMl = extraction_.loss();
+  s.waitElapsedSeconds = extraction_.waitElapsedSeconds(now);
+  s.waitTotalSeconds = extraction_.waitTotalSeconds();
+  // One arc per phase: each of these is -1 (or 0) outside its own phases, so only the one of the phase that runs is asked
+  if (state == EXTRACTION_PREINFUSION || state == EXTRACTION_PREINFUSION_WAIT) {
+    s.phaseProgress = extraction_.preinfusionProgress(now);
+  } else if (state == EXTRACTION_FLUSHING || state == EXTRACTION_WARMING) {
+    s.phaseProgress = extraction_.onDemandProgress(now);
+  } else {
+    s.phaseProgress = extraction_.timedProgress(now);   // -1 but in "Time"
+  }
+
+  s.scaleReady = extraction_.scaleReady(now);
+  s.scaleShown = extraction_.scaleShown(now);
+  s.scaleGrams = extraction_.scaleGrams();
+  s.cupWeighed = extraction_.scaleCupGrams(now, s.cupGrams);
+  if (!s.cupWeighed) {
+    s.cupGrams = 0.0f;
+  }
+  s.scaleBattery = scaleBattery_;
+  s.scaleBatteryKnown = scaleBatteryKnown_;
+
+  s.steaming = steaming_;
+  s.cooldown = cooldown_.active();
+  s.standby = standby_;
+  s.settingsMode = settingsMode_;
+  s.settingsEditing = settingsEditing_;
 }
 
 // Section 4 of update(): the state of the extraction on the screen; the final values of an extraction are shown once it stopped.

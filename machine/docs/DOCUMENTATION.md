@@ -1369,6 +1369,7 @@ src/
   coffee/
     CoffeeMachine          the application: owns every module (and the settings in force, its ParameterEditor), handles the encoder and button actions
     ParameterPanel         the changes of the settings being edited that the screen follows: the editor first, then the screen told
+    MachineSnapshot        what the machine is in a pass (temperature, pressure, extraction, scale, modes), taken once after the control
     ExtractionController   extraction state machine: phases, setpoints of the pump, safeties, cup volume
     StopDelay              the stop before the target and the delay it learns (pure logic)
     LossCalibration        the loss corrected by a weighing of the cup, CAL or the scale (pure logic)

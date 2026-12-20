@@ -1563,6 +1563,87 @@ static void scaleBattery(){
   CHECK(m.screen_.battery_==ScreenController::NO_BATTERY && m.screen_.volumeTag()!=PHASE_TAG_BATTERY);
 }
 
+// The snapshot (step 3a of logs/architecture_plan.md): after every pass it says what the modules say, in every kind of pass (an
+// extraction with its pre-infusion and wait, the flush, the warm up, a weighed extraction, the steaming mode and the cooldown, the
+// settings mode). The modes are compared once the pass has settled: section 4 may still start the steaming mode after the snapshot.
+static bool near(float a,float b){ return std::fabs(a-b)<1e-4f; }
+static bool snapshotMatches(CoffeeMachine&m,bool modes=true){
+  const MachineSnapshot&s=m.snapshot(); ExtractionController&x=m.extraction_; const uint32_t now=t;
+  float progress=x.timedProgress(now);
+  if(x.state()==EXTRACTION_PREINFUSION||x.state()==EXTRACTION_PREINFUSION_WAIT) progress=x.preinfusionProgress(now);
+  else if(x.state()==EXTRACTION_FLUSHING||x.state()==EXTRACTION_WARMING) progress=x.onDemandProgress(now);
+  float cup=0; const bool cupKnown=x.scaleCupGrams(now,cup);
+  bool ok = s.at==now && s.temperatureValid==m.temperature_.isValid() && near(s.celsius,m.temperature_.celsius()-settings(m).tempOffset)
+    && s.heaterOn==m.heater_.isOn() && s.pressurePresent==m.pressure_.present() && s.pressureValid==m.pressure_.valid() && near(s.bar,m.pressure_.bar())
+    && s.state==x.state() && s.active==x.isActive() && s.weighed==x.weighed() && s.settlePending==x.settlePending()
+    && s.noWaterError==x.hasNoWaterError() && s.volumeMl==x.volumeMl() && s.durationSeconds==x.durationSeconds()
+    && s.phaseSecondsLeft==x.phaseSecondsLeft() && s.preinfusionMlLeft==x.preinfusionMlLeft() && near(s.netVolumeMl,x.netVolumeMl())
+    && near(s.lossMl,x.loss()) && near(s.waitElapsedSeconds,x.waitElapsedSeconds(now)) && near(s.waitTotalSeconds,x.waitTotalSeconds())
+    && near(s.phaseProgress,progress) && s.scaleReady==x.scaleReady(now) && s.scaleShown==x.scaleShown(now) && near(s.scaleGrams,x.scaleGrams())
+    && s.cupWeighed==cupKnown && near(s.cupGrams,cupKnown?cup:0.0f) && s.scaleBattery==m.scaleBattery_ && s.scaleBatteryKnown==m.scaleBatteryKnown_;
+  if(modes) ok = ok && s.steaming==isSteaming(m) && s.cooldown==cooldown(m).active() && s.standby==isStandby(m)
+    && s.settingsMode==inSettingsMode(m) && s.settingsEditing==editingParameter(m);
+  return ok;
+}
+static void snapshot(){
+  memset(EEPROM.mem,0xFF,sizeof(EEPROM.mem)); SettingsStore st; st.load(); SAVE(st,preinfusion,10); SAVE(st,preinfusionWait,4); SAVE(st,volume,20);
+  pins[PIN_START_BUTTON]=1; pins[PIN_SELECT_BUTTON]=1; pins[PIN_STEAM_SWITCH]=1; encSet(1,1);
+  CoffeeMachine m; t=1000; m.begin(); m.flow_.in=0; m.flow_.out=0; m.flow_.rate=0;
+  int bad=0; bool seen[EXTRACTION_ERROR_NO_WATER+1]={}; bool preArc=false, waitArc=false, onDemandArc=false;
+  auto pass=[&](unsigned long dt){ t+=dt; m.update(); if(!snapshotMatches(m,false)) bad++;
+    const MachineSnapshot&s=m.snapshot(); seen[s.state]=true;
+    if(s.state==EXTRACTION_PREINFUSION && s.phaseProgress>0.5f) preArc=true;
+    if(s.state==EXTRACTION_PREINFUSION_WAIT && s.phaseProgress>0.5f) waitArc=true;
+    if((s.state==EXTRACTION_FLUSHING||s.state==EXTRACTION_WARMING) && s.phaseProgress>0.2f) onDemandArc=true; };
+  for(int i=0;i<10;i++) pass(20);
+  CHECK(snapshotMatches(m) && m.snapshot().temperatureValid && !m.snapshot().active);
+  // an extraction with its pre-infusion and its wait, without the scale, then the water after the stop
+  m.handleStartButton(); { float in=0;
+    for(int i=0;i<4000 && m.extraction_.isActive();i++){
+      const ExtractionState s=m.extraction_.state();
+      if(s==EXTRACTION_PREINFUSION||s==EXTRACTION_RUNNING){ in+=0.05f; m.flow_.in=in; m.flow_.rate=300; } else m.flow_.rate=0;
+      pass(10); } }
+  m.flow_.rate=0; for(int i=0;i<300;i++) pass(10);
+  CHECK(seen[EXTRACTION_PREINFUSION] && seen[EXTRACTION_PREINFUSION_WAIT] && seen[EXTRACTION_RUNNING] && seen[EXTRACTION_FINISHED]);
+  CHECK(preArc && waitArc && m.snapshot().volumeMl>0 && m.snapshot().netVolumeMl>0 && !m.snapshot().settlePending);
+  // the flush, then the warm up
+  m.startFlush(); for(int i=0;i<200 && m.extraction_.isActive();i++){ m.flow_.in=m.flow_.in+0.03f; pass(10); }
+  m.startWarm(); for(int i=0;i<3000 && m.extraction_.isActive();i++){ m.flow_.in=m.flow_.in+0.03f; m.flow_.rate=300; pass(10); }
+  m.flow_.rate=0; for(int i=0;i<10;i++) pass(10);
+  CHECK(seen[EXTRACTION_FLUSHING] && seen[EXTRACTION_WARMING] && onDemandArc && snapshotMatches(m));
+  // the settings mode, navigation then edit
+  m.toggleSettingsMode(); pass(10); CHECK(snapshotMatches(m) && m.snapshot().settingsMode && !m.snapshot().settingsEditing);
+  m.toggleEdit(); pass(10); CHECK(snapshotMatches(m) && m.snapshot().settingsEditing);
+  m.toggleEdit(); m.leaveSettingsMode(); pass(10); CHECK(snapshotMatches(m) && !m.snapshot().settingsMode);
+  // a weighed extraction: the scale, its battery, the weight in the cup
+  { float cup=0, base=120.0f;
+    auto weigh=[&](){ if(Serial.out.find("TARE\n")!=std::string::npos){ base=-cup; Serial.out.clear(); }
+                      if(t%100==0){ char s[24]; snprintf(s,24,"w %.1f\n",base+cup); Serial.in+=s; } };
+    for(int i=0;i<50;i++){ weigh(); pass(10); }
+    Serial.in+="a 80\n"; for(int i=0;i<20;i++){ weigh(); pass(10); }
+    CHECK(m.snapshot().scaleReady && m.snapshot().scaleShown && m.snapshot().scaleBatteryKnown && m.snapshot().scaleBattery==80);
+    m.handleStartButton(); for(int i=0;i<30 && !m.extraction_.isActive();i++){ weigh(); pass(10); }
+    CHECK(m.extraction_.isActive()); bool cupSeen=false; float in=m.flow_.in;
+    for(int i=0;i<4000 && m.extraction_.isActive();i++){
+      const ExtractionState s=m.extraction_.state();
+      if(s==EXTRACTION_PREINFUSION||s==EXTRACTION_RUNNING){ in+=0.05f; m.flow_.in=in; m.flow_.rate=300; } else m.flow_.rate=0;
+      if(s==EXTRACTION_RUNNING) cup+=0.02f;
+      weigh(); pass(10);
+      if(m.snapshot().state==EXTRACTION_RUNNING && m.snapshot().cupWeighed && m.snapshot().cupGrams>1.0f) cupSeen=true; }
+    m.flow_.rate=0; for(int i=0;i<600;i++){ weigh(); pass(10); }
+    CHECK(cupSeen && m.snapshot().weighed && snapshotMatches(m)); }
+  Serial.in.clear();
+  // the steaming mode, then the cooldown
+  steamOn(m); pass(10); CHECK(snapshotMatches(m) && m.snapshot().steaming);
+  probeAt(140); for(int i=0;i<20;i++) pass(100);
+  steamOff(m); pass(10); CHECK(snapshotMatches(m) && m.snapshot().cooldown && !m.snapshot().steaming);
+  for(int i=0;i<50;i++){ m.flow_.in=m.flow_.in+0.5f; pass(100); }
+  probeAt(93.0); for(int i=0;i<3000 && cooldown(m).active();i++) pass(100);
+  CHECK(snapshotMatches(m) && !m.snapshot().cooldown);
+  CHECK(bad==0);
+  printf("snapshot: ok\n");
+}
+
 static void tare(){
   memset(EEPROM.mem,0xFF,sizeof(EEPROM.mem)); SettingsStore st; st.load(); SAVE(st,preinfusion,0); SAVE(st,preinfusionWait,0); SAVE(st,volume,20);
   pins[PIN_START_BUTTON]=1; pins[PIN_SELECT_BUTTON]=1; encSet(1,1);
@@ -1736,4 +1817,4 @@ static void journalNotified(){
   printf("journal notified: ok\n");
 }
 
-int main(){ selectButton(); SPI.hook=answer; probeAt(93.0); scenario(); water(); autoSave(); noWater(); temperatureError(); startup(); manualMode(); calibration(); turnOverResult(); startButton(); journal(); coldBoiler(); remoteSettings(); bootLog(); steaming(); steamTimeout(); steamSwitch(); flashOutsideExtraction(); stopDelay(); weighed(); weighedArc(); standby(); boilerOff(); overpressure(); profiles(); ownValuesAndCycle(); manualAndTime(); pressureCalibration(); settingsNavigation(); holdArc(); tare(); scaleBattery(); regulationGrid(); pumpPassesCounted(); journalAndScreenApart(); slowPassJournaled(); screenOffNever(); journalNotified(); printf(fails?"%d FAIL\n":"ALL OK\n",fails); return fails!=0; }
+int main(){ selectButton(); SPI.hook=answer; probeAt(93.0); scenario(); water(); autoSave(); noWater(); temperatureError(); startup(); manualMode(); calibration(); turnOverResult(); startButton(); journal(); coldBoiler(); remoteSettings(); bootLog(); steaming(); steamTimeout(); steamSwitch(); flashOutsideExtraction(); stopDelay(); weighed(); weighedArc(); standby(); boilerOff(); overpressure(); profiles(); ownValuesAndCycle(); manualAndTime(); pressureCalibration(); settingsNavigation(); holdArc(); tare(); scaleBattery(); regulationGrid(); pumpPassesCounted(); journalAndScreenApart(); slowPassJournaled(); screenOffNever(); journalNotified(); snapshot(); printf(fails?"%d FAIL\n":"ALL OK\n",fails); return fails!=0; }

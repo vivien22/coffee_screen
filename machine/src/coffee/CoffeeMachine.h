@@ -35,6 +35,7 @@
 #include "../display/ScreenController.h"
 #include "../settings/ParameterEditor.h"
 #include "ParameterPanel.h"
+#include "MachineSnapshot.h"
 
 class CoffeeMachine : private ConsoleHost {
   public:
@@ -46,7 +47,11 @@ class CoffeeMachine : private ConsoleHost {
     // Call on every loop pass: cooperative loop, no delay().
     void update();
 
+    // What the machine is, as taken in the last pass (after the control and the boiler, before the screen): see MachineSnapshot.h
+    const MachineSnapshot &snapshot() const { return snapshot_; }
+
   private:
+    void takeSnapshot(uint32_t now);   // end of section 3 of update(): snapshot_ from the modules, once per pass
     // User actions
     void pollEncoder();        // the turns of the encoder and its long push
     void pollSelectButton();   // the select button: flush, warm up, edit / validate in the settings mode (see the .cpp)
@@ -171,4 +176,5 @@ class CoffeeMachine : private ConsoleHost {
     bool resultBeforeFlush_ = false;  // they were when the flush started: they come back at its end
     StartButton startButton_{PIN_START_BUTTON};
     uint32_t resultShownUntil_ = 0;   // end of that display (EXTRACTION_RESULT_DISPLAY_MS after the end)
+    MachineSnapshot snapshot_;        // taken by takeSnapshot() in every pass: the one instance
 };

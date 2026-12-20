@@ -369,6 +369,10 @@ CJMCU-111 encoder, MAX31865 + PT100, heater driven by a model of the boiler, pum
   tests of the screen alone use `test/stubs/ScreenRig.h` (the screen with an editor and a panel, as the machine has them).
 - The answers to the serial commands are in `console/ConsoleCommands` (step 2 of the same plan, 2026-12-20). It reads the modules it is
   given; whatever changes the state of the machine is a request of `ConsoleHost`, which `CoffeeMachine` implements.
+- `coffee/MachineSnapshot.h` (step 3a of the same plan, 2026-12-20): plain values of what is SHOWN (temperature, heater, pressure,
+  extraction, arc progress, scale, modes), taken once per pass by `CoffeeMachine::takeSnapshot()` at the end of section 3 of `update()`
+  and read through `snapshot()`. One instance (`snapshot_`); the settings stay in the editor. Not read by the screen yet (step 3b);
+  test `snapshot()` of `test_machine` compares it to the modules in every kind of pass. A value the screen needs goes into it, once.
 - Still a prototype: no EEPROM versioning or migration. When the layout changes, change `SETTINGS_MAGIC`: the
   settings take their defaults once.
 - One change per commit when several are asked. A risky refactor is tried on a branch, its flash size measured, and
