@@ -27,6 +27,7 @@
 #include "../boiler/BoilerCooldown.h"
 #include "../pump/PressureCalibration.h"
 #include "../console/SerialConsole.h"
+#include "../console/ConsoleCommands.h"
 #include "../platform/Perf.h"
 #include "../drivers/TemperatureSensor.h"
 #include "../boiler/HeaterController.h"
@@ -35,7 +36,7 @@
 #include "../settings/ParameterEditor.h"
 #include "ParameterPanel.h"
 
-class CoffeeMachine {
+class CoffeeMachine : private ConsoleHost {
   public:
     CoffeeMachine();
 
@@ -84,13 +85,19 @@ class CoffeeMachine {
     void saveSettings();       // the settings are to be saved (written SETTINGS_SAVE_DELAY_MS after the last change) and the setpoint is applied
     void saveSettingsNow();    // the same, written at once (before an extraction starts)
     void applySetpoint();      // the temperature setpoint of the mode to the heater
-    void handleSettingsLine(const char *line);   // the command s of the serial console: list, or change one setting
-    void handleCalibrationLine(const char *line, uint32_t now);   // the command c: the calibration of the pressure
-    void calibratePressureZero();                // "c zero": the transducer reads 0 bar now
     void updateCalibration(uint32_t now);        // the pump and the valve of a step of the calibration, its lines
-    bool stopCalibration(const char *why);       // true if one was running (stopped)
+    bool stopCalibration(const char *why) override;   // true if one was running (stopped)
+
+    // What the serial console asks (ConsoleHost, console/ConsoleCommands.h)
+    bool busy() const override;
+    bool inStandby() const override { return standby_; }
+    void noteActivity(uint32_t now) override { lastActivityAt_ = now; }
+    float flowStopDelay(uint8_t profile) override;
+    float barLoss(uint8_t profile) override;
+    void setLearnedValue(const char *name, uint8_t profile, float seconds) override;
+    void applyRemoteSettings(const Settings &settings, bool boilerSwitched) override;
     void writeFlash(uint32_t now);   // the writes to the data flash that are due, one block operation at most per pass, never during an extraction
-    bool flashQuiet() const;   // nothing that a block operation of the flash could delay is going on
+    bool flashQuiet() const override;   // nothing that a block operation of the flash could delay is going on
     void wakeUp();             // end of the standby: the heater works again, the real screen comes back
     void adjustActiveParameter(int16_t delta);
 
@@ -110,6 +117,9 @@ class CoffeeMachine {
     BoilerCooldown cooldown_; // the cooldown of the boiler after the steaming mode
     PressureCalibration calibration_;   // the steps of the calibration of the pressure (console line c)
     bool calibrating_ = false;          // a step was running on the previous pass: its pump is stopped when it ends
+    // The answers to the serial commands (after every module it refers to)
+    ConsoleCommands commands_{{console_, editor_, store_, journal_, temperature_, extraction_, pressure_, dimmer_, flow_,
+                               calibration_, *this}};
 
     bool wasExtracting_;   // to show the final values of an extraction
     ExtractionState lastState_ = EXTRACTION_IDLE;   // state seen while the extraction was active (to know if a flush ended)
@@ -138,8 +148,8 @@ class CoffeeMachine {
     void loadFirstDrop();
     void saveFirstDrop();
     void learnFirstDrop(bool weighed);
-    void firstDropValues(uint8_t profile, float &delaySeconds, float &typicalMl);   // for the list of the settings
-    bool usesFirstDrop(const Settings &view, uint8_t profile);
+    void firstDropValues(uint8_t profile, float &delaySeconds, float &typicalMl) override;   // for the list of the settings
+    bool usesFirstDrop(const Settings &view, uint8_t profile) override;
     bool arcOnDrops_ = false;   // the arc of a weighed extraction stays after its stop, while the drops are measured
     uint32_t slowPassUs_ = 0;         // the longest pass with the pump running in the extraction going on (for the journal, Journal.h)
     bool oddPass_ = false;            // the passes alternate while a journal is sent: the journal in the even ones, the screen in the odd ones

@@ -179,7 +179,7 @@ CJMCU-111 encoder, MAX31865 + PT100, heater driven by a model of the boiler, pum
   `flowgain` (0.3) is the same for the flow sensors (asked by the user 2026-12-07).
   A cup LIFTED during the measure after the stop (fixed 2026-12-11, journal #180 said 7 g for 60 g): `ScaleVolume::update()` does not follow a weight
   more than `SCALE_LIFT_G` (3 g) under the highest of the last `SCALE_LIFT_SAMPLES` (16): the result stays that peak. Test `test_scale_volume`.
-  The learned stop delays themselves are phone settings too (asked by the user 2026-12-07, first read only, then editable): `flowstop` / `scalestop`, hundredths of a s, `isDelaySetting()` / `setDelaySetting()` in RemoteSettings (not in `Settings`: own EEPROM place, written at once by `handleSettingsLine`).
+  The learned stop delays themselves are phone settings too (asked by the user 2026-12-07, first read only, then editable): `flowstop` / `scalestop`, hundredths of a s, `isDelaySetting()` / `setDelaySetting()` in RemoteSettings (not in `Settings`: own EEPROM place, written at once by `handleSettingsLine` of ConsoleCommands).
   `barloss` (the loss counted from 1 bar of the puck pressure, `coffee/FlowVolume.h`, per profile, not listed for MANUAL, 0 to 25 ml kept in tenths) goes the same way.
 - Weights ~1 s late, until the scale is switched off (2026-12-08): the HCI log showed that the official app asks MTU 247 (then the
   Dot puts several frames in a packet) and ours did not: now `requestMtu(247)` before the discovery
@@ -189,7 +189,7 @@ CJMCU-111 encoder, MAX31865 + PT100, heater driven by a model of the boiler, pum
   (`com.timemore.blackmirror`) can hold the link in the background: force-stop it before a test.
 - Settings from the phone (asked by the user 2026-12-05: the menu's settings, temperature offset, loss, standby, steaming timeout,
   pump level in the pre-infusion): serial LINE `s` / `s <name> <value>` (`src/settings/RemoteSettings.{h,cpp}`, table of names and
-  limits; `CoffeeMachine::handleSettingsLine`): refused while anything runs, written at once. `offset`, `standby`, `steamtimeout`,
+  limits; `console/ConsoleCommands::handleSettingsLine`): refused while anything runs, written at once. `offset`, `standby`, `steamtimeout`,
   `prepump` are stored at EEPROM 8100 (signature + checksum, `journal_clear` stops there); their `Config.h` names are only the
   defaults. `prepump` 0 = the profile's level, else it overrides the JSON for the pre-infusion. Tests: `test_remote_settings`,
   `remoteSettings()` of `test_machine`.
@@ -367,6 +367,8 @@ CJMCU-111 encoder, MAX31865 + PT100, heater driven by a model of the boiler, pum
   first, then the screen told (`showSelection()`, `selectionMoved()`, `prepareAdjust()` / `parameterAdjusted()`, `profileTurn()` /
   `profileChosen()`, `settingsReplaced()`). Never change the settings from `display/`; read them with `editor_.settings()`. The
   tests of the screen alone use `test/stubs/ScreenRig.h` (the screen with an editor and a panel, as the machine has them).
+- The answers to the serial commands are in `console/ConsoleCommands` (step 2 of the same plan, 2026-12-20). It reads the modules it is
+  given; whatever changes the state of the machine is a request of `ConsoleHost`, which `CoffeeMachine` implements.
 - Still a prototype: no EEPROM versioning or migration. When the layout changes, change `SETTINGS_MAGIC`: the
   settings take their defaults once.
 - One change per commit when several are asked. A risky refactor is tried on a branch, its flash size measured, and

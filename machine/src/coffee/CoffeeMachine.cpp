@@ -4,7 +4,6 @@
 #include "../Config.h"
 #include "../Debug.h"
 #include "LossCalibration.h"
-#include "../settings/RemoteSettings.h"
 #include "../settings/BootLog.h"
 #include "../platform/ConsoleOut.h"
 #include "../platform/Platform.h"
@@ -97,11 +96,11 @@ void CoffeeMachine::update() {
     console_.update(journal_.journal(), flashQuiet(), !oddPass_);   // answers a command of the serial line (reads only)
     if (const char *line = console_.takeSettingsLine()) {
       consoleStart(flashQuiet());
-      handleSettingsLine(line);
+      commands_.handleSettingsLine(line);
     }
     if (const char *line = console_.takeCalibrationLine()) {
       consoleStart(flashQuiet());
-      handleCalibrationLine(line, millis());
+      commands_.handleCalibrationLine(line, millis());
     }
     float grams;
     if (console_.takeWeight(grams)) {
@@ -149,12 +148,7 @@ void CoffeeMachine::update() {
     TaskScope task(TASK_PRESSURE);
     pressure_.update();   // the windows of 20 ms read since the last pass, filtered
     checkPressure(now);
-    if (console_.pressureAsked()) {
-      consoleStart(flashQuiet());
-      char line[200];
-      pressure_.takeStatus(line, sizeof(line));   // the command b of the serial console
-      consolePrintln((const char *)line);
-    }
+    commands_.answerPressure();   // the command b of the serial console
   }
 
   platformTrace(TRACE_EXTRACTION);
@@ -186,39 +180,7 @@ void CoffeeMachine::update() {
     stopCalibration("the pump dimmer does not answer");
     extraction_.pumpFault();   // the dimmer hung: the pump stops, the extraction ends in error (END_DIMMER)
   }
-  if (console_.perfAsked()) {
-    consoleStart(flashQuiet());
-    char probe[160];
-    temperature_.takeDiagnosis(probe, sizeof(probe));   // after the line of the performance trace: the probe, then the restarts
-    consolePrintln((const char *)probe);
-    for (uint8_t i = 0; temperature_.outOfRangeLine(i, probe, sizeof(probe)); i++) {
-      consolePrintln((const char *)probe);
-    }
-    bootLogPrint();
-  }
-  if (console_.encoderAsked()) {
-    consoleStart(flashQuiet());
-    char line[100];
-    CJMCU111::takeStatusLine(line, sizeof(line));   // the command e of the serial console: the counters start again
-    consolePrintln((const char *)line);
-  }
-  if (console_.heatAsked()) {
-    consoleStart(flashQuiet());
-    const int boiler = editor_.settings().boiler ? 1 : 0;
-    char line[32];
-    if (temperature_.isValid()) {
-      snprintf(line, sizeof(line), "HEAT %d %d", (int)(temperature_.celsius() - editor_.settings().tempOffset + 0.5f), boiler);
-    } else {
-      snprintf(line, sizeof(line), "HEAT - %d", boiler);
-    }
-    consolePrintln((const char *)line);
-  }
-  if (console_.dimmerAsked()) {
-    consoleStart(flashQuiet());
-    char line[240];
-    dimmer_.takeStatus(now, line, sizeof(line));   // the command d of the serial console
-    consolePrintln((const char *)line);
-  }
+  commands_.answerRequests(now);   // the commands p, e, h and d of the serial console
   const uint32_t steamTimeout = (uint32_t)editor_.settings().steamTimeoutMinutes * 60000UL;
   if (steaming_ && steamTimeout > 0 && (uint32_t)(now - lastActivityAt_) >= steamTimeout) {
     leaveSteaming();   // forgotten: back to the brewing, through the cooldown as when the switch is opened
@@ -1330,127 +1292,74 @@ bool CoffeeMachine::validateParameter() {
   return true;
 }
 
-// The command s of the serial console (settings/RemoteSettings.h). The list can always be read. A change is refused while
-// something runs (extraction, flush, warm up, steaming, cooldown): it is applied and WRITTEN at once, so that "OK" means saved
-// (the phone may be unplugged right after, and it is the only power of the board when the machine is off).
-void CoffeeMachine::handleSettingsLine(const char *line) {
-  char text[32];
-  strncpy(text, line, sizeof(text) - 1);
-  text[sizeof(text) - 1] = '\0';
-  const char *name = strtok(text, " ");
+// ------------------------------------------------------------
+// What the serial console asks of the machine (console/ConsoleCommands.h, ConsoleHost).
 
-  // "@<slot>": the profile the line is about; without it, the one chosen on the machine
-  const uint8_t chosen = (uint8_t)editor_.settings().profile;
-  uint8_t profile = chosen;
-  if (name && name[0] == '@') {
-    profile = profileIndexOfSlot((uint8_t)atoi(name + 1));
-    if (line[0] != ' ' || name[1] < '0' || name[1] > '7' || name[2] || profileAt(profile).slot != (uint8_t)(name[1] - '0')) {
-      consolePrintln("ERR unknown profile");
-      return;
+// Something runs, or has just ended: nothing may be changed from the console.
+bool CoffeeMachine::busy() const {
+  return steaming_ || cooldown_.active() || extraction_.isActive() || wasExtracting_ || extraction_.settlePending();
+}
+
+// The stop delay of the flow meters of a profile. Nothing is written here (the pump may run): a delay learned and not written yet is
+// read where it waits.
+float CoffeeMachine::flowStopDelay(uint8_t profile) {
+  const bool delayWaits = stopDelayPending_ && profile == extractionProfile_;
+  return delayWaits ? extraction_.flowStopDelaySeconds() : store_.loadProfileStopDelay(profile);
+}
+
+// The loss counted from 1 bar of a profile
+float CoffeeMachine::barLoss(uint8_t profile) {
+  return profile == extractionProfile_ ? barLoss_ : store_.loadBarLoss(profile);
+}
+
+// A learned value set from the console: given to the extraction and written to its own place (one block operation).
+void CoffeeMachine::setLearnedValue(const char *name, uint8_t profile, float seconds) {
+  if (strcmp(name, "barloss") == 0) {
+    // The loss counted from 1 bar of that profile (the one of the last extraction is not written over it)
+    flushStopDelay();
+    if (profile == extractionProfile_) {
+      barLoss_ = seconds;
+      extraction_.setBarLossMl(seconds);
     }
-    name = strtok(0, " ");
-  }
-  Settings view = editor_.settings();   // the settings as seen with that profile chosen
-  view.switchProfile(profile);
-
-  if (!name) {
-    // The stop delays the machine learned come with the list and can be changed: the flow meters (one per profile) and the scale.
-    // Nothing is written here (the pump may run): a delay learned and not written yet is read where it waits.
-    const bool delayWaits = stopDelayPending_ && profile == extractionProfile_;
-    float dropDelay, dropVolume;
-    firstDropValues(profile, dropDelay, dropVolume);
-    const LearnedDelay delays[] = {
-      {"flowstop", delayWaits ? extraction_.flowStopDelaySeconds() : store_.loadProfileStopDelay(profile)},
-      {"scalestop", extraction_.scaleStopDelaySeconds()},
-      {"barloss", profile == extractionProfile_ ? barLoss_ : store_.loadBarLoss(profile)},
-      {"dropdelay", dropDelay < 0.0f ? 0.0f : dropDelay},   // the two of the first drop stay last: left out when not used
-      {"dropvolume", dropVolume < 0.0f ? 0.0f : dropVolume},
-    };
-    const uint8_t count = sizeof(delays) / sizeof(delays[0]) - (usesFirstDrop(view, profile) ? 0 : 2);
-    printRemoteSettings(view, delays, count, profileAt(chosen).slot);
-    return;
-  }
-  const char *value = strtok(0, " ");
-  if ((line[0] != ' ') || !value || strtok(0, " ")) {
-    consolePrintln("ERR syntax: s <name> <value>");
-    return;
-  }
-  if (steaming_ || cooldown_.active() || extraction_.isActive() || wasExtracting_ || extraction_.settlePending()) {
-    consolePrintln("ERR busy");
-    return;
-  }
-
-  if (isDelaySetting(name)) {
-    // A stop delay is not in Settings: it is given to the extraction and written to its own place (one block operation)
-    float seconds = 0.0f;
-    switch (setDelaySetting(name, value, seconds)) {
-      case REMOTE_BAD_VALUE:     consolePrintln("ERR bad value");     return;
-      case REMOTE_OUT_OF_RANGE:  consolePrintln("ERR out of range");  return;
-      default:                   break;
+    store_.saveBarLoss(profile, seconds);
+  } else if (strncmp(name, "drop", 4) == 0) {
+    // One of the two values of the first drop of that profile; 0 forgets it
+    flushStopDelay();
+    float delaySeconds, typicalMl;
+    store_.loadFirstDrop(profile, delaySeconds, typicalMl);
+    (strcmp(name, "dropdelay") == 0 ? delaySeconds : typicalMl) = seconds > 0.0f ? seconds : -1.0f;
+    store_.saveFirstDrop(profile, delaySeconds, typicalMl);
+    if (profile == extractionProfile_) {
+      extraction_.firstDrop().setLearned(delaySeconds, typicalMl);
     }
-    if (journal_.writePending()) {
-      journal_.write();   // the entry first: it was made with the old delay
+  } else if (strcmp(name, "flowstop") == 0) {
+    // The delay of that profile; the last extraction's is not written over it
+    flushStopDelay();
+    if (profile == extractionProfile_) {
+      extraction_.setStopDelaySeconds(seconds);
     }
-    if (strcmp(name, "barloss") == 0) {
-      // The loss counted from 1 bar of that profile (the one of the last extraction is not written over it)
-      flushStopDelay();
-      if (profile == extractionProfile_) {
-        barLoss_ = seconds;
-        extraction_.setBarLossMl(seconds);
-      }
-      store_.saveBarLoss(profile, seconds);
-    } else if (strncmp(name, "drop", 4) == 0) {
-      // One of the two values of the first drop of that profile; 0 forgets it
-      flushStopDelay();
-      float delaySeconds, typicalMl;
-      store_.loadFirstDrop(profile, delaySeconds, typicalMl);
-      (strcmp(name, "dropdelay") == 0 ? delaySeconds : typicalMl) = seconds > 0.0f ? seconds : -1.0f;
-      store_.saveFirstDrop(profile, delaySeconds, typicalMl);
-      if (profile == extractionProfile_) {
-        extraction_.firstDrop().setLearned(delaySeconds, typicalMl);
-      }
-    } else if (strcmp(name, "flowstop") == 0) {
-      // The delay of that profile; the last extraction's is not written over it
-      flushStopDelay();
-      if (profile == extractionProfile_) {
-        extraction_.setStopDelaySeconds(seconds);
-      }
-      store_.saveProfileStopDelay(profile, seconds);
-    } else {
-      extraction_.setScaleStopDelaySeconds(seconds);
-      store_.saveScaleStopDelay(seconds);
-    }
-    printRemoteDelay(name, seconds);
-    return;
+    store_.saveProfileStopDelay(profile, seconds);
+  } else {
+    extraction_.setScaleStopDelaySeconds(seconds);
+    store_.saveScaleStopDelay(seconds);
   }
+}
 
-  switch (setRemoteSetting(view, name, value)) {
-    case REMOTE_UNKNOWN_NAME:  consolePrintln("ERR unknown name");  return;
-    case REMOTE_BAD_VALUE:     consolePrintln("ERR bad value");     return;
-    case REMOTE_OUT_OF_RANGE:  consolePrintln("ERR out of range");  return;
-    default:                   break;
-  }
-
-  if (journal_.writePending()) {
-    journal_.write();   // the entry first: it was made with the old values
-  }
+// Settings changed from the console: applied and WRITTEN at once. boilerSwitched: the change was the one of the boiler.
+void CoffeeMachine::applyRemoteSettings(const Settings &settings, bool boilerSwitched) {
   endSettingsMode();       // what was being set on the machine is kept (it is in settings), the volume is selected
   editor_.withdrawCalibration();   // its estimate was made with the old values
   resultShown_ = false;
-  const Settings edited = view;
-  view.switchProfile(chosen);   // back to the profile of the machine, with the change kept under the one edited
-  const Settings &settings = view;
   panel_.applySettings(settings);
   extraction_.setLossMl(settings.loss);
   extraction_.setFlowLearningGain(settings.flowStopGain / 10.0f);
   extraction_.setScaleLearningGain(settings.scaleStopGain / 10.0f);
   saveSettingsNow();           // applies the setpoint (and its offset) too
   store_.saveRemote(editor_.settings());
-  if (strcmp(name, "boiler") == 0 && editor_.settings().boiler) {
+  if (boilerSwitched && editor_.settings().boiler) {
     lastActivityAt_ = millis();   // the boiler switched on again is an action: it wakes the machine, else nothing would heat
     wakeUp();
   }
-  printRemoteSetting(edited, name);
 }
 
 // The settings are validated: the temperature is applied to the heater at once, and they are to be written to the EEPROM once the
@@ -1474,80 +1383,6 @@ void CoffeeMachine::applySetpoint() {
   const Settings &settings = editor_.settings();
   heater_.setSetpoint((steaming_ ? settings.steamingTemperature : settings.temperature) + settings.tempOffset);
   heater_.setFullPowerBelow(steaming_ ? STEAM_FULL_POWER_BELOW : 0.0);
-}
-
-// ------------------------------------------------------------
-// The calibration of the pressure (console line "c <step>", pump/PressureCalibration.h, asked by the user 2026-12-06). Only at rest:
-// nothing running, no steaming, no error, the transducer read and trusted. The answers are lines "CAL ..." (or "ERR ...").
-
-void CoffeeMachine::handleCalibrationLine(const char *line, uint32_t now) {
-  char text[24];
-  strncpy(text, line, sizeof(text) - 1);
-  text[sizeof(text) - 1] = '\0';
-  const char *name = strtok(text, " ");
-  const char *value = name ? strtok(0, " ") : 0;
-  if (!name) {
-    consolePrintln("CAL steps: c zero | c opv | c filter [level] | c stop");
-    return;
-  }
-  if (strcmp(name, "stop") == 0) {
-    if (!stopCalibration("asked")) {
-      consolePrintln("CAL nothing to stop");
-    }
-    return;
-  }
-  if (!pressure_.present()) {
-    consolePrintln("ERR no pressure transducer (PRESSURE_SENSOR is off)");
-    return;
-  }
-  if (!pressure_.valid()) {
-    consolePrintln("ERR the pressure cannot be trusted (transducer fault)");
-    return;
-  }
-  if (calibration_.active() || steaming_ || cooldown_.active() || extraction_.isActive() || wasExtracting_ ||
-      extraction_.settlePending() || extraction_.state() == EXTRACTION_ERROR_NO_WATER || standby_) {
-    consolePrintln("ERR busy");
-    return;
-  }
-
-  if (strcmp(name, "zero") == 0) {
-    calibratePressureZero();
-    return;
-  }
-  PressureCalibrationStep step = PRESSURE_CAL_NONE;
-  if (strcmp(name, "opv") == 0) step = PRESSURE_CAL_OPV;
-  else if (strcmp(name, "filter") == 0) step = PRESSURE_CAL_FILTER;
-  if (step == PRESSURE_CAL_NONE) {
-    consolePrintln("ERR unknown step");
-    return;
-  }
-  const int level = value ? atoi(value) : 0;
-  if (value && (level < PUMP_START_LEVEL || level > PUMP_LEVEL_FULL)) {
-    consolePrintln("ERR bad level");
-    return;
-  }
-  lastActivityAt_ = now;   // no standby in the middle of it
-  calibration_.start(step, now, flow_.getVolumeIn(), (uint8_t)level);
-}
-
-// The transducer reads 0 bar now (the user knows it: the machine at rest, the pressure let out by a flush): the ratio of its filtered
-// pressure becomes the zero, kept in the EEPROM. Refused out of 0.4..0.6 V (a pressure left in the circuit, or another transducer).
-void CoffeeMachine::calibratePressureZero() {
-  const float before = pressure_.zeroRatio();
-  const float ratio = before + pressure_.bar() * (PRESSURE_SPAN_RATIO / PRESSURE_FULL_SCALE_BAR);
-  char line[96], was[12], now[12], bar[12];
-  formatFixed(bar, sizeof(bar), pressure_.bar(), 2);
-  if (!(ratio >= PRESSURE_ZERO_MIN_RATIO && ratio <= PRESSURE_ZERO_MAX_RATIO)) {
-    snprintf(line, sizeof(line), "ERR zero refused: it reads %s bar, out of 0.4..0.6 V (pressure left in the circuit?)", bar);
-    consolePrintln((const char *)line);
-    return;
-  }
-  pressure_.setZeroRatio(ratio);
-  store_.savePressureZero(ratio);
-  formatFixed(was, sizeof(was), before * 100.0f, 2);   // in % of the 5 V
-  formatFixed(now, sizeof(now), ratio * 100.0f, 2);
-  snprintf(line, sizeof(line), "CAL ZERO %s %% of 5 V (was %s %%, it read %s bar)", now, was, bar);
-  consolePrintln((const char *)line);
 }
 
 void CoffeeMachine::updateCalibration(uint32_t now) {

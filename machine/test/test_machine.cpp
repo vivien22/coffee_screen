@@ -1274,14 +1274,14 @@ static void ownValuesAndCycle(){
     // the phone: a profile that is not the one of the machine, then a value of the chosen one
     CoffeeMachine m; t+=1000; m.begin();
     consoleStart(true);   // as the machine does before each answer (a time left by an earlier test would drop it)
-    Serial.out.clear(); m.handleSettingsLine(" @0 volume 44");
+    Serial.out.clear(); m.commands_.handleSettingsLine(" @0 volume 44");
     CHECK(Serial.out=="OK volume 44\n" && settings(m).profile==2 && settings(m).volume==40);
     CHECK(st.load().stored[0].volume==44);
-    Serial.out.clear(); m.handleSettingsLine(" temp 96"); CHECK(settings(m).temperature==96 && st.load().stored[0].temperature==92);
-    Serial.out.clear(); m.handleSettingsLine(" @4");
+    Serial.out.clear(); m.commands_.handleSettingsLine(" temp 96"); CHECK(settings(m).temperature==96 && st.load().stored[0].temperature==92);
+    Serial.out.clear(); m.commands_.handleSettingsLine(" @4");
     CHECK(Serial.out.find("PROFILE 5 1 Bloom\n")!=std::string::npos && Serial.out.find("EDIT 4\n")!=std::string::npos);
     CHECK(Serial.out.find("SET preml")!=std::string::npos && Serial.out.find("SET flowlimit")==std::string::npos);   // "Const Flow"
-    Serial.out.clear(); m.handleSettingsLine(" @7 volume 44"); CHECK(Serial.out=="ERR unknown profile\n");
+    Serial.out.clear(); m.commands_.handleSettingsLine(" @7 volume 44"); CHECK(Serial.out=="ERR unknown profile\n");
   }
   {
     CoffeeMachine m; t+=1000; m.begin();
