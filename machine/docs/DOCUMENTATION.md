@@ -1373,6 +1373,7 @@ src/
     MachineSnapshot        what the machine is in a pass (temperature, pressure, extraction, scale, modes), taken once after the control
     ScreenFeed             what the screen shows of the machine, read from the snapshot and the settings only (section 4 of a pass)
     ExtractionController   extraction state machine: phases, setpoints of the pump, safeties, cup volume
+    ShotLearning           what is learned from the extractions outside the settings (stop delays, barloss, first drop), kept per profile and written when quiet
     StopDelay              the stop before the target and the delay it learns (pure logic)
     LossCalibration        the loss corrected by a weighing of the cup, CAL or the scale (pure logic)
     WaterEnd               the water is about to stop: predicted from what is left (pure logic)

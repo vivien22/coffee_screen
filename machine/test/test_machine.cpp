@@ -645,10 +645,10 @@ static void remoteSettings(){
     Serial.out.clear(); Serial.in="s flowstop 9\n"; step(d,20); CHECK(Serial.out=="ERR out of range\n" && d.extraction_.flowStopDelaySeconds()<0.651f);
     Serial.out.clear(); Serial.in="s scalestop 1,5x\n"; step(d,20); CHECK(Serial.out=="ERR bad value\n");
     // the loss counted from 1 bar of the profile: set, bounded to 25 ml, refused above
-    Serial.out.clear(); Serial.in="s barloss 6.5\n"; step(d,20); CHECK(Serial.out=="OK barloss 6.50\n" && d.barLoss_>6.49f && d.barLoss_<6.51f);
-    Serial.out.clear(); Serial.in="s barloss 26\n"; step(d,20); CHECK(Serial.out=="ERR out of range\n" && d.barLoss_>6.49f);
-    { CoffeeMachine d3; d3.begin(); CHECK(d3.barLoss_>6.49f && d3.barLoss_<6.51f); }   // kept over a restart
-    Serial.out.clear(); Serial.in="s barloss 4.45\n"; step(d,20); CHECK(Serial.out=="OK barloss 4.50\n" && d.barLoss_==4.5f);
+    Serial.out.clear(); Serial.in="s barloss 6.5\n"; step(d,20); CHECK(Serial.out=="OK barloss 6.50\n" && d.learning_.barLoss_>6.49f && d.learning_.barLoss_<6.51f);
+    Serial.out.clear(); Serial.in="s barloss 26\n"; step(d,20); CHECK(Serial.out=="ERR out of range\n" && d.learning_.barLoss_>6.49f);
+    { CoffeeMachine d3; d3.begin(); CHECK(d3.learning_.barLoss_>6.49f && d3.learning_.barLoss_<6.51f); }   // kept over a restart
+    Serial.out.clear(); Serial.in="s barloss 4.45\n"; step(d,20); CHECK(Serial.out=="OK barloss 4.50\n" && d.learning_.barLoss_==4.5f);
     { CoffeeMachine d2; d2.begin(); CHECK(d2.extraction_.flowStopDelaySeconds()>0.649f && d2.extraction_.flowStopDelaySeconds()<0.651f && d2.extraction_.scaleStopDelaySeconds()==2.5f); }   // written at once
     Serial.out.clear(); Serial.in="s\n"; step(d,20);
     CHECK(Serial.out.find("\nSET flowstop 0.65 ")!=std::string::npos && Serial.out.find("\nSET scalestop 2.50 ")!=std::string::npos);
@@ -977,7 +977,7 @@ static void flashOutsideExtraction(){
     last=EEPROM.blockOps;
     m.flow_.in=(t+100-t0)*0.003f; pass(100);
     if(i==50){ editor(m).settings_.temperature+=1; m.saveSettings(); }                // a change during the extraction (not the user's way, but it can be pending)
-    if(i==60){ m.stopDelayPending_=true; Serial.out.clear(); Serial.in="s\n"; }               // the phone lists the settings, a learned delay waits
+    if(i==60){ m.learning_.stopDelayPending_=true; Serial.out.clear(); Serial.in="s\n"; }               // the phone lists the settings, a learned delay waits
     if(i==61) CHECK(Serial.out.find("\nSET flowstop ")!=std::string::npos);                    // listed (from where it waits), not written
   }
   CHECK(m.extraction_.state()==EXTRACTION_FINISHED && bad==0 && last==ops);   // nothing written from the start of the pump to its stop (the pass that ends it may write)

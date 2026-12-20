@@ -8,7 +8,6 @@
 #include "../platform/ConsoleOut.h"
 #include "../platform/Platform.h"
 #include <math.h>
-#include <string.h>
 
 // screen_ is set up by begin(): its members are not given a value by the constructor
 // cppcheck-suppress uninitMemberVar
@@ -46,12 +45,7 @@ void CoffeeMachine::begin() {
 
   heater_.setSetpoint(settings.temperature + settings.tempOffset);
   extraction_.setLossMl(settings.loss);
-  extraction_.setStopDelaySeconds(store_.loadProfileStopDelay((uint8_t)settings.profile));
-  extractionProfile_ = (uint8_t)settings.profile;
-  barLoss_ = store_.loadBarLoss(extractionProfile_);
-  extraction_.setBarLossMl(barLoss_);
-  loadFirstDrop();
-  extraction_.setScaleStopDelaySeconds(store_.loadScaleStopDelay());
+  learning_.begin((uint8_t)settings.profile);   // the stop delays, barloss and first drop learned
   extraction_.setFlowLearningGain(settings.flowStopGain / 10.0f);
   extraction_.setScaleLearningGain(settings.scaleStopGain / 10.0f);
 
@@ -254,13 +248,8 @@ void CoffeeMachine::updateExtraction(uint32_t now) {
                     temperature_.isValid() ? &celsius : nullptr, heater_.dutyPercent());
   }
 
-  // The delay of the stop before the target was learned: kept for the next extractions (written by writeFlash())
-  if (extraction_.stopDelayLearned()) {
-    stopDelayPending_ = true;
-  }
-  if (extraction_.scaleStopDelayLearned()) {
-    scaleStopDelayPending_ = true;   // the same, learned on the weight of the scale
-  }
+  // The delays of the stop before the target that were learned: kept for the next extractions (written by writeFlash())
+  learning_.update();
   // The water that came after the stop is counted: the final volume of an extraction without flush is shown again (with a
   // flush the screen already follows it). Shown here, when it happens, and not by the screen feed (section 4): like the drop below.
   if (extraction_.takeSettled() && extraction_.state() == EXTRACTION_FINISHED && feed_.resultShown()) {
@@ -274,8 +263,7 @@ void CoffeeMachine::updateExtraction(uint32_t now) {
 
   // An extraction that ended normally can be used to calibrate the loss: once. Weighed by the scale, the loss is corrected at once
   // with the weight (after the line of the journal is made: the weight goes into it); otherwise the CAL parameter is offered.
-  if (extraction_.calibratable() && !extraction_.settlePending() && !calibrationOffered_) {
-    calibrationOffered_ = true;
+  if (learning_.calibrationDue()) {
     if (extraction_.weighed()) {
       calibrateByWeight();
     } else {
@@ -342,7 +330,7 @@ void CoffeeMachine::captureJournal() {
   entry.target = settings.volume;
   entry.preinfusion = settings.usedPreinfusion();
   entry.wait = settings.usedWait();
-  entry.profile = profileAt(extractionProfile_).slot;
+  entry.profile = profileAt(learning_.profile()).slot;
   entry.pressure = pressure_.present();
   entry.duration = (uint8_t)extraction_.durationSeconds();   // 120 s at most (DURATION_MAX)
   entry.inTenths = (uint16_t)(extraction_.volumeInMl() * 10.0f + 0.5f);
@@ -374,17 +362,8 @@ void CoffeeMachine::writeFlash(uint32_t now) {
 
   if (journal_.writePending()) {
     journal_.write();
-  } else if (stopDelayPending_) {
-    stopDelayPending_ = false;
-    store_.saveProfileStopDelay(extractionProfile_, extraction_.flowStopDelaySeconds());   // each profile has its own
-  } else if (barLossPending_) {
-    barLossPending_ = false;
-    store_.saveBarLoss(extractionProfile_, barLoss_);
-  } else if (firstDropPending_) {
-    saveFirstDrop();
-  } else if (scaleStopDelayPending_) {
-    scaleStopDelayPending_ = false;
-    store_.saveScaleStopDelay(extraction_.scaleStopDelaySeconds());
+  } else if (learning_.writePending()) {
+    learning_.writeNext();   // the stop delay, barloss, first drop, stop delay of the scale (coffee/ShotLearning.h)
   } else if (settingsPending_ && (uint32_t)(now - settingsChangedAt_) >= SETTINGS_SAVE_DELAY_MS) {
     settingsPending_ = false;
     store_.save(pendingSettings_);
@@ -411,17 +390,10 @@ void CoffeeMachine::validateCalibration() {
     journal_.setLastCal((uint8_t)editor_.calibrationValue());
   }
 
-  // Counted from 1 bar: the weight corrects the loss of that count, and the loss since the start stays as it is
+  // Counted from 1 bar: the weight corrects the loss of that count (barloss, learning_), and the loss since the start stays as it is
   if (extraction_.countedFromPressure()) {
-    const float before = barLoss_;
-    if (weightEntered) {
-      barLoss_ = LossCalibration::byCup(barLoss_, extraction_.netVolumeMl() - extraction_.pressureOffsetMl(), cupG);
-    }
+    learning_.learnFromCal(weightEntered, cupG);
     panel_.closeCalibration(weightEntered);
-    keepBarLoss(before);
-    if (weightEntered) {
-      learnFirstDrop(false);
-    }
     return;
   }
 
@@ -432,14 +404,6 @@ void CoffeeMachine::validateCalibration() {
   extraction_.setLossMl(editor_.settings().loss);
 }
 
-void CoffeeMachine::keepBarLoss(float before) {
-  barLoss_ = (int)(constrain(barLoss_, 0.0f, BAR_LOSS_MAX_ML) * 10.0f + 0.5f) / 10.0f;   // tenths, as it is kept
-  if (barLoss_ != before) {
-    extraction_.setBarLossMl(barLoss_);
-    barLossPending_ = true;
-  }
-}
-
 // The scale weighed the cup (the volume of the extraction is its weight): the weight goes into the line of the journal (the CAL
 // field, as a weighing entered by hand), and the loss of the flow sensors is corrected with it, gently (SCALE_CALIBRATION_GAIN), and
 // saved when it changed. Nothing to enter, nothing to validate.
@@ -447,10 +411,7 @@ void CoffeeMachine::calibrateByWeight() {
   const uint16_t weight = extraction_.volumeMl();
   journal_.setPendingCal((uint8_t)min(weight, (uint16_t)255));
   if (extraction_.countedFromPressure()) {
-    const float before = barLoss_;
-    LossCalibration::byWeight(barLoss_, extraction_.netVolumeMl() - extraction_.pressureOffsetMl(), (float)weight);
-    keepBarLoss(before);
-    learnFirstDrop(true);
+    learning_.learnFromWeight((float)weight);   // barloss and the first drop
     return;
   }
 
@@ -862,62 +823,6 @@ void CoffeeMachine::handleExtractionPush() {
   }
 }
 
-// The flow delay of the last extraction, if it was not written yet: before another one is read or written (nothing runs: the pump is off)
-void CoffeeMachine::flushStopDelay() {
-  if (stopDelayPending_) {
-    stopDelayPending_ = false;
-    store_.saveProfileStopDelay(extractionProfile_, extraction_.flowStopDelaySeconds());
-  }
-  if (barLossPending_) {
-    barLossPending_ = false;
-    store_.saveBarLoss(extractionProfile_, barLoss_);
-  }
-  if (firstDropPending_) {
-    saveFirstDrop();
-  }
-}
-
-// The first drop learned for the profile of the extraction (coffee/FirstDrop.h): given to the extraction, written once learned
-void CoffeeMachine::loadFirstDrop() {
-  float delaySeconds, typicalMl;
-  store_.loadFirstDrop(extractionProfile_, delaySeconds, typicalMl);
-  extraction_.firstDrop().setLearned(delaySeconds, typicalMl);
-}
-
-void CoffeeMachine::saveFirstDrop() {
-  firstDropPending_ = false;
-  const FirstDrop &drop = extraction_.firstDrop();
-  store_.saveFirstDrop(extractionProfile_, drop.delaySeconds(), drop.typicalMl());
-}
-
-// The values of a profile as they are now: the last extraction's are read where they are (learned and maybe not written yet)
-void CoffeeMachine::firstDropValues(uint8_t profile, float &delaySeconds, float &typicalMl) {
-  if (firstDropPending_ && profile == extractionProfile_) {
-    delaySeconds = extraction_.firstDrop().delaySeconds();
-    typicalMl = extraction_.firstDrop().typicalMl();
-  } else {
-    store_.loadFirstDrop(profile, delaySeconds, typicalMl);
-  }
-}
-
-// Would an extraction of this profile, with the settings of `view`, use the first drop? (ShotProfile::countsFirstDrop())
-bool CoffeeMachine::usesFirstDrop(const Settings &view, uint8_t profile) {
-  if (profileStyle(profile) != PROFILE_STYLE_VOLUME) {
-    return false;
-  }
-  const ShotProfile &source = profileAt(profile);
-  return source.menu ? makeMenuProfile(source, view.preinfusion, view.preinfusionWait, 0.0f).countsFirstDrop()
-                     : source.countsFirstDrop();
-}
-
-// The extraction counted from 1 bar has its weight (weighed: by the scale; else entered in CAL): what it teaches of the first drop,
-// after barloss was corrected with the correction this extraction had
-void CoffeeMachine::learnFirstDrop(bool weighed) {
-  if (extraction_.firstDropUsed() && extraction_.firstDrop().learn(weighed)) {
-    firstDropPending_ = true;
-  }
-}
-
 // Starts the AUTO extraction with the settings as they are, after saving them: what was just set is validated by
 // the start (written only if it changed). Used by the start / stop button.
 void CoffeeMachine::startExtraction(uint32_t pressTime) {
@@ -925,8 +830,7 @@ void CoffeeMachine::startExtraction(uint32_t pressTime) {
   saveSettingsNow();   // before the pump starts: it will not be written during the extraction
   slowPassUs_ = 0;     // the longest pass with the pump of this extraction (journal)
   journal_.prepare();  // the same for the line and the curve of the previous extraction, if they still wait
-  calibrationOffered_ = false;   // the previous extraction can no longer be used to calibrate
-  editor_.withdrawCalibration();
+  editor_.withdrawCalibration();   // the previous extraction can no longer be used to calibrate (learning_.prepare() below too)
   extraction_.setLossMl(settings.loss);
   extraction_.setFlowLimit(settings.usedFlowLimit() / 10.0f);
   extraction_.setPreinfusionPump((uint8_t)settings.preinfusionPump);
@@ -934,25 +838,20 @@ void CoffeeMachine::startExtraction(uint32_t pressTime) {
   extraction_.setFlowLearningGain(settings.flowStopGain / 10.0f);
   extraction_.setScaleLearningGain(settings.scaleStopGain / 10.0f);
   // The profile chosen at rest: the AUTO one (and "Constant Flow") with the pre-infusion, wait and flow limit of the menu, any other as its
-  // JSON says (with the target volume of the menu). Each has its own learned stop delay.
-  // the delay (and the loss from 1 bar) of the last extraction, not written yet (the pump does not run yet): they would be lost with
-  // those of another profile
-  flushStopDelay();
-  extractionProfile_ = (uint8_t)settings.profile;
-  barLoss_ = store_.loadBarLoss(extractionProfile_);
-  extraction_.setBarLossMl(barLoss_);
-  loadFirstDrop();
-  extraction_.setStopDelaySeconds(store_.loadProfileStopDelay(extractionProfile_));
-  const ProfileStyle style = profileStyle(extractionProfile_);
+  // JSON says (with the target volume of the menu). Each has its own learned stop delay, barloss and first drop: those of the last
+  // extraction not written yet are written first (the pump does not run yet), then this profile's are given to the extraction.
+  const uint8_t profile = (uint8_t)settings.profile;
+  learning_.prepare(profile);
+  const ProfileStyle style = profileStyle(profile);
   if (style == PROFILE_STYLE_MANUAL) {
     extraction_.startManual(pressTime, makeManualProfile());
   } else if (style == PROFILE_STYLE_TIME) {
     extraction_.startManual(pressTime, makeTimeProfile((uint16_t)settings.timeSeconds));
-  } else if (profileAt(extractionProfile_).menu) {
+  } else if (profileAt(profile).menu) {
     // The AUTO profile and those marked "menu" ("Constant Flow", "Bloom"): the pre-infusion, wait and flow limit of the settings
-    extraction_.start(pressTime, settings.usedPreinfusion(), settings.usedWait(), &profileAt(extractionProfile_));
+    extraction_.start(pressTime, settings.usedPreinfusion(), settings.usedWait(), &profileAt(profile));
   } else {
-    extraction_.startProfile(pressTime, profileAt(extractionProfile_));
+    extraction_.startProfile(pressTime, profileAt(profile));
   }
   screen_.showExtractionStarted();
   // The journal gets this extraction when its values are final (not a manual one: "Manual" and "Time" profiles)
@@ -1107,51 +1006,6 @@ bool CoffeeMachine::validateParameter() {
 // Something runs, or has just ended: nothing may be changed from the console.
 bool CoffeeMachine::busy() const {
   return steaming_ || cooldown_.active() || extraction_.isActive() || feed_.wasExtracting() || extraction_.settlePending();
-}
-
-// The stop delay of the flow meters of a profile. Nothing is written here (the pump may run): a delay learned and not written yet is
-// read where it waits.
-float CoffeeMachine::flowStopDelay(uint8_t profile) {
-  const bool delayWaits = stopDelayPending_ && profile == extractionProfile_;
-  return delayWaits ? extraction_.flowStopDelaySeconds() : store_.loadProfileStopDelay(profile);
-}
-
-// The loss counted from 1 bar of a profile
-float CoffeeMachine::barLoss(uint8_t profile) {
-  return profile == extractionProfile_ ? barLoss_ : store_.loadBarLoss(profile);
-}
-
-// A learned value set from the console: given to the extraction and written to its own place (one block operation).
-void CoffeeMachine::setLearnedValue(const char *name, uint8_t profile, float seconds) {
-  if (strcmp(name, "barloss") == 0) {
-    // The loss counted from 1 bar of that profile (the one of the last extraction is not written over it)
-    flushStopDelay();
-    if (profile == extractionProfile_) {
-      barLoss_ = seconds;
-      extraction_.setBarLossMl(seconds);
-    }
-    store_.saveBarLoss(profile, seconds);
-  } else if (strncmp(name, "drop", 4) == 0) {
-    // One of the two values of the first drop of that profile; 0 forgets it
-    flushStopDelay();
-    float delaySeconds, typicalMl;
-    store_.loadFirstDrop(profile, delaySeconds, typicalMl);
-    (strcmp(name, "dropdelay") == 0 ? delaySeconds : typicalMl) = seconds > 0.0f ? seconds : -1.0f;
-    store_.saveFirstDrop(profile, delaySeconds, typicalMl);
-    if (profile == extractionProfile_) {
-      extraction_.firstDrop().setLearned(delaySeconds, typicalMl);
-    }
-  } else if (strcmp(name, "flowstop") == 0) {
-    // The delay of that profile; the last extraction's is not written over it
-    flushStopDelay();
-    if (profile == extractionProfile_) {
-      extraction_.setStopDelaySeconds(seconds);
-    }
-    store_.saveProfileStopDelay(profile, seconds);
-  } else {
-    extraction_.setScaleStopDelaySeconds(seconds);
-    store_.saveScaleStopDelay(seconds);
-  }
 }
 
 // Settings changed from the console: applied and WRITTEN at once. boilerSwitched: the change was the one of the boiler.

@@ -35,6 +35,7 @@
 #include "MachineSnapshot.h"
 #include "ScreenFeed.h"
 #include "UserInput.h"
+#include "ShotLearning.h"
 
 class CoffeeMachine : private ConsoleHost, private UserInputHost {
   public:
@@ -81,8 +82,8 @@ class CoffeeMachine : private ConsoleHost, private UserInputHost {
     void stopCooldown();       // stopped from outside: the brewing screen comes back
     void captureJournal();     // the extraction is over: its line for the journal is made (and the recording of its curve stops)
     void checkPressure(uint32_t now);   // the overpressure safety: stops everything for good, journalled
-    void validateCalibration();   // CAL validated: the weight goes to the journal (if changed), the loss is corrected
-    void calibrateByWeight();     // the scale weighed the cup: the loss is corrected with the weight, no CAL offered
+    void validateCalibration();   // CAL validated: the weight goes to the journal (if changed), the loss (or barloss: learning_) is corrected
+    void calibrateByWeight();     // the scale weighed the cup: the loss (or barloss: learning_) is corrected with the weight, no CAL offered
     void updateExtraction(uint32_t now);   // section 2 of update()
     void saveSettings();       // the settings are to be saved (written SETTINGS_SAVE_DELAY_MS after the last change) and the setpoint is applied
     void saveSettingsNow();    // the same, written at once (before an extraction starts)
@@ -94,9 +95,13 @@ class CoffeeMachine : private ConsoleHost, private UserInputHost {
     bool busy() const override;
     bool inStandby() const override { return standby_; }   // (asked by the console and by input_)
     void noteActivity(uint32_t now) override { lastActivityAt_ = now; }
-    float flowStopDelay(uint8_t profile) override;
-    float barLoss(uint8_t profile) override;
-    void setLearnedValue(const char *name, uint8_t profile, float seconds) override;
+    float flowStopDelay(uint8_t profile) override { return learning_.flowStopDelay(profile); }
+    float barLoss(uint8_t profile) override { return learning_.barLoss(profile); }
+    void setLearnedValue(const char *name, uint8_t profile, float seconds) override { learning_.setLearnedValue(name, profile, seconds); }
+    void firstDropValues(uint8_t profile, float &delaySeconds, float &typicalMl) override {   // for the list of the settings
+      learning_.firstDropValues(profile, delaySeconds, typicalMl);
+    }
+    bool usesFirstDrop(const Settings &view, uint8_t profile) override { return ShotLearning::usesFirstDrop(view, profile); }
     void applyRemoteSettings(const Settings &settings, bool boilerSwitched) override;
     void writeFlash(uint32_t now);   // the writes to the data flash that are due, one block operation at most per pass, never during an extraction
     bool flashQuiet() const override;   // nothing that a block operation of the flash could delay is going on
@@ -113,6 +118,7 @@ class CoffeeMachine : private ConsoleHost, private UserInputHost {
     ExtractionController extraction_;
     PressureSensor pressure_;   // the pressure transducer (read by a timer interrupt, filtered here)
     PumpDimmer dimmer_;       // the power of the pump (the SSR, after it, is switched by the extraction)
+    ShotLearning learning_{extraction_, store_};   // the stop delays, barloss and first drop learned, and their writes (after both)
     ParameterEditor editor_;   // the settings being edited and the parameter selected: the one owner of the settings in force
     ScreenController screen_;  // reads editor_
     ParameterPanel panel_{editor_, screen_};   // the changes of editor_ that the screen follows (after editor_ and screen_)
@@ -128,19 +134,6 @@ class CoffeeMachine : private ConsoleHost, private UserInputHost {
     bool settingsPending_ = false;    // settings changed (pendingSettings_) and not written yet
     Settings pendingSettings_;        // as they were at the last change: what is being edited afterwards is not saved with them
     uint32_t settingsChangedAt_ = 0;
-    void flushStopDelay();   // writes the learned flow delay of the last extraction now, if it is still waiting (and the loss from 1 bar)
-    void keepBarLoss(float before);   // a calibration changed barLoss_: bounded, given to the extraction, to be written
-    bool stopDelayPending_ = false;   // the learned stop delay is to be written (the one of extractionProfile_)
-    uint8_t extractionProfile_ = 0;   // the profile of the last extraction (its stop delay is learned and saved)
-    bool scaleStopDelayPending_ = false;   // the same for the one learned on the scale
-    float barLoss_ = DEFAULT_BAR_LOSS_ML;  // the loss counted from 1 bar of extractionProfile_ (coffee/FlowVolume.h)
-    bool barLossPending_ = false;          // corrected, and not written yet
-    bool firstDropPending_ = false;        // the first drop of extractionProfile_ was learned, not written yet (coffee/FirstDrop.h)
-    void loadFirstDrop();
-    void saveFirstDrop();
-    void learnFirstDrop(bool weighed);
-    void firstDropValues(uint8_t profile, float &delaySeconds, float &typicalMl) override;   // for the list of the settings
-    bool usesFirstDrop(const Settings &view, uint8_t profile) override;
     uint32_t slowPassUs_ = 0;         // the longest pass with the pump running in the extraction going on (for the journal, Journal.h)
     bool oddPass_ = false;            // the passes alternate while a journal is sent: the journal in the even ones, the screen in the odd ones
     bool pumpWasOn_ = false;          // the pump ran at the end of the previous pass (the trace of the passes with the pump on, Perf.h)
@@ -152,7 +145,6 @@ class CoffeeMachine : private ConsoleHost, private UserInputHost {
     uint32_t standbySince_ = 0;      // when it began: the screen goes off STANDBY_SCREEN_OFF_MINUTES later
     uint32_t lastActivityAt_ = 0;
     uint32_t cooldownTraceAt_ = 0;    // the last trace line of the cooldown (one a second)
-    bool calibrationOffered_ = false; // CAL was offered for the last extraction
     MachineSnapshot snapshot_;        // taken by takeSnapshot() in every pass: the one instance
     ScreenFeed feed_{screen_, editor_};   // section 4 of update(): the screen fed by snapshot_ (and what only the screen keeps)
 };
