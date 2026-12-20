@@ -986,7 +986,7 @@ before the target and learns the delay itself, see [The stop before the target](
 | Water level of the tank (idea, not coded) | A4, reserved: HC-SR04P ultrasonic sensor in one wire mode (Trig and Echo on the same pin: 10 kΩ on both M1 and M2 on the boards that have these pads, else the two pins tied together, about 1 kΩ in series on Echo). Not tried; the board is not waterproof (condensation above the tank) |
 
 The TFT and the MAX31865 share the hardware SPI (SCK D13, MOSI D11, MISO D12), each with its own chip select.
-The pins are defined in `src/Config.h`.
+The pins are defined in `src/Pins.h`.
 
 **Board:** the **Arduino Nano R4** (RA4M1, 5 V I/O). The flow sensors need an external interrupt channel, and A0 has none. That
 is why the flow sensors are on A1 (In) and A2 (Out): A1 and A2 are interrupt channels 6 and 7 of the R4 (checked in the pin table
@@ -1250,7 +1250,8 @@ The calibration factors, in pulses per millilitre, are `FLOW_K_FACTOR_IN` (11.81
 
 ## ⚙️ Configuration
 
-Every pin, limit, timing and tuning constant is in `src/Config.h`, with comments. The main ones:
+Every pin, limit, timing and tuning constant is in `src/`, with comments: the pins in `Pins.h`, the limits, defaults, thresholds
+and regulation in `Tuning.h`, the gestures, screen durations and animations in `UiConfig.h` (`Config.h` includes the three). The main ones:
 
 | Constant | Default | Meaning |
 |---|---|---|
@@ -1364,7 +1365,10 @@ change of the display code or of a font (`tools/generate_fonts.py`).
 coffee_screen.ino          setup / loop, watchdog
 platformio.ini             the PlatformIO project: board, libraries, build flags that make the firmware fit
 src/
-  Config.h                 pins, limits, timings, tuning constants
+  Config.h                 includes the three files below
+  Pins.h                   the wiring of the board
+  Tuning.h                 limits, defaults, thresholds, calibrations, safeties, regulations
+  UiConfig.h               gestures, screen durations, animations
   Debug.h                  serial traces
   coffee/
     CoffeeMachine          the application: owns every module (and the settings in force, its ParameterEditor), does what the user events ask

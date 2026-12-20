@@ -1,0 +1,138 @@
+/*
+  UiConfig.h: the interface: the gestures (encoder, buttons, switch), how long things stay on the screen and the timings of the
+  animations. The positions on the screen are in display/Layout.h. Included by Config.h.
+*/
+
+#pragma once
+
+// ---------- CJMCU-111 rotary encoder ----------
+#define ENCODER_STEP      1     // value change per detent
+#define LONG_PUSH_MS      800   // a push held this long (ms) is a long push (reported before the release):
+                                // warm up (select), settings mode (encoder)
+#define DOUBLE_PUSH_MS    350   // max delay (ms) from the release of a push to the next one for a double push
+// Filters of the push of the encoder (drivers/CJMCU111.cpp, asked by the user 2026-12-08: a turn stopped half way through a detent
+// looked like a push):
+// - a push whose press starts less than ENCODER_PUSH_AFTER_TURN_MS after the last counted detent (a turn step) is rejected;
+// - a push is cancelled when Gb moves (any edge) between the press and the release, or within ENCODER_PUSH_GB_QUIET_MS after the
+//   release: the push is only reported once Gb has stayed still that long after the release (a push is reported that much later).
+// The long push (LONG_PUSH_MS) is not concerned by the first rule: holding 0.8 s is deliberate.
+#define ENCODER_PUSH_AFTER_TURN_MS 300
+#define ENCODER_PUSH_GB_QUIET_MS   100
+// Settings mode (asked by the user 2026-12-08): the progress arc fills from 0 to full over LONG_PUSH_MS while the encoder is held (to
+// enter or to leave the mode), shown only after ENCODER_HOLD_ARC_AFTER_MS of hold so that a brush does not flash it; nothing running only.
+#define ENCODER_HOLD_ARC_AFTER_MS  150
+// In the navigation of the settings mode, the parameters of a quick turn are selected at once but only the one finally reached is
+// drawn (and faded in): it is drawn once the turning has paused this long (ms). 0 or no fades: every parameter is drawn at once.
+#define NAVIGATION_SETTLE_MS       70
+#define SETTINGS_MODE_TIMEOUT_MS 5000UL    // the settings mode is left after this long without any action (30 s before 2026-12-07)
+
+// ---------- Start / stop button ----------
+// A push button between PIN_START_BUTTON and GND (the internal pull-up is used: no resistor) that only starts and stops the
+// extraction. Nothing running: whatever was being set is kept (saved), the volume is selected again and an extraction starts.
+// During an extraction: it ends it (it also stops the flush or the warm up). A push held longer does nothing more.
+// After a no-water error a push clears the error (nothing is started); in standby the first push only wakes the machine.
+#define START_BUTTON_DEBOUNCE_MS  30UL   // the level has to stay this long (ms) to count
+
+// The switch of the steaming mode (see "Steaming mode" in Tuning.h)
+#define STEAM_SWITCH_DEBOUNCE_MS      30UL   // the level has to stay this long (ms) to count
+#define STEAM_SETPOINT_SHOW_MS        2000UL
+// The profile screen (a turn of the encoder at rest) stays this long after the last turn, then the usual screen comes back
+#define PROFILE_NAME_SHOW_MS          2500UL   // the profile screen stays this long after the last turn (5 s until 2026-12-07)
+
+// The screen shows the weight of the scale instead of the volume while weights arrive (a scale display). A gap this long ends it;
+// a turn of the target shows the target this long.
+#define WEIGHT_DISPLAY_TIMEOUT_MS    2000UL
+#define SCALE_BATTERY_SHOW_MS        1000UL    // the battery of the scale, shown in place of the weight when it connects or goes
+#define WEIGHT_TARGET_SHOW_MS        2000UL
+#define EXTRACTION_RESULT_DISPLAY_MS 30000UL   // the volume and duration of an extraction (end of the flush if any) stay on the screen
+                                               // this long, then the screen shows the target volume and 0 s again
+
+#define MAX_PRESS_TIME_AGE_MS        5000UL    // older push timestamps are ignored (timer starts "now")
+
+// ---------- Screen ----------
+// The welcome picture (a cup of coffee) stays on the screen this long at start-up (ms); 0 = none, and its data
+// (about 1.2 KB of flash, its use in the standby included) is then not in the flash.
+#define WELCOME_MS               2000UL
+
+// ---------- Rolling digits ----------
+// During an extraction the digits of the volume and of the duration that change roll: the old one leaves upward while the new one comes
+// up from below, in ROLL_VOLUME_MS (the volume goes up by about 5 ml/s) and ROLL_DURATION_MS (the seconds); ease-out. A frame is drawn
+// at most every ROLL_FRAME_MS (the main loop goes on meanwhile). 0 as a duration: the digits are replaced at once (the tests of the logic
+// of the screen, which look at what is drawn after each update(), are built with 0: test/run.sh).
+// The volume does not roll (asked by the user, 2026-11-24): its digits are replaced at once; only the seconds roll.
+#ifndef ROLL_VOLUME_MS
+#define ROLL_VOLUME_MS           0UL
+#endif
+#ifndef ROLL_DURATION_MS
+#define ROLL_DURATION_MS         260UL
+#endif
+// Progress arc (AUTO extraction, a ring along the edge of the screen, see Layout.h): its number of steps (1.5 degree each, at most 255), and at most
+// ARC_SEGMENTS_PER_UPDATE of them drawn by one update() (the loop goes on between two)
+#define ARC_SEGMENTS             240
+#define ARC_SEGMENTS_PER_UPDATE  12
+// The arc does not stop during the wait of the pre-infusion (no water flows then): it goes on as if the water kept coming at this rate (ml/s, about
+// the flow of the pump), so the whole circle is made of the target, the loss and the seconds of the wait at that rate
+#define ARC_WAIT_ML_PER_S        4.0f
+#define ROLL_FRAME_MS            30UL
+
+// ---------- Change of parameter and of mode ----------
+// Another parameter is selected (settings mode): the row (temperature, volume or duration) whose look changes (size of
+// the digits, tag, unit) fades out in FADE_OUT_MS (the text goes from 100 % to 0 % of its brightness), then the
+// new look fades in in FADE_IN_MS (FADE_IN_START_PERCENT to 100 %, ease-out), each at its own size and place: no zoom, the old and the new looks are never drawn
+// together. The same two durations for all the fades. The rows that do not change are not touched. When the selection goes to another row
+// (temperature, volume or duration, not a sub-parameter of the same row), the row of the parameter that was selected goes back to its normal size
+// at once, without a fade. A frame is drawn at most every FADE_FRAME_MS. 0 and 0: the rows change at once (the tests of the logic of the screen
+// are built so: test/run.sh).
+#ifndef FADE_OUT_MS
+#define FADE_OUT_MS              60UL
+#endif
+#ifndef FADE_IN_MS
+#define FADE_IN_MS               550UL
+#endif
+// The fade out goes down to 0 % of the brightness; the fade in starts from FADE_IN_START_PERCENT of it (the new look appears at once, already
+// visible, then comes up to 100 %).
+#ifndef FADE_IN_START_PERCENT
+#define FADE_IN_START_PERCENT    20UL
+#endif
+#define FADE_FRAME_MS            30UL
+
+// ---------- Backlight fades (big changes of the screen) ----------
+// Entering and leaving the steaming mode and the standby: the backlight (PWM, perceptual curve, see setBacklight()) fades out in BACKLIGHT_FADE_OUT_MS,
+// the new screen is drawn in the dark, then the backlight fades in in BACKLIGHT_FADE_IN_MS. Run by ScreenController::update(), no delay().
+// 0 and 0: the new screen is drawn at once (the tests of the logic of the screen are built so: test/run.sh).
+#ifndef BACKLIGHT_FADE_OUT_MS
+#define BACKLIGHT_FADE_OUT_MS    150UL
+#endif
+#ifndef BACKLIGHT_FADE_IN_MS
+#define BACKLIGHT_FADE_IN_MS     250UL
+#endif
+// The profile screen (a turn of the encoder at rest, asked by the user 2026-12-06): the same fade of the backlight, faster. Without the
+// backlight fades (the tests of the logic) none either.
+#ifndef PROFILE_FADE_OUT_MS
+#define PROFILE_FADE_OUT_MS      (BACKLIGHT_FADE_OUT_MS > 0 ? 80UL : 0UL)
+#endif
+#ifndef PROFILE_FADE_IN_MS
+#define PROFILE_FADE_IN_MS       (BACKLIGHT_FADE_IN_MS > 0 ? 150UL : 0UL)
+#endif
+
+// ---------- Screen refresh ----------
+#define TEMPERATURE_DISPLAY_MS   500UL     // max refresh rate of the live temperature
+// The blinking of the row being set in the settings mode (asked by the user 2026-12-07: half of the time shown, half hidden, with fades):
+// shown, fade out, hidden, fade in, 1.2 s in all. The ring of the settings mode follows the same cycle (asked 2026-12-08). No fade where the fades of the rows are switched off (tests of the logic).
+#define SETTINGS_BLINK_ON_MS     450UL     // the row is shown at full brightness this long...
+#define SETTINGS_BLINK_OFF_MS    450UL     // ...and hidden this long
+#ifndef SETTINGS_BLINK_FADE_MS
+#define SETTINGS_BLINK_FADE_MS   (FADE_OUT_MS + FADE_IN_MS > 0 ? 150UL : 0UL)   // each of the fade out and the fade in
+#endif
+// The horizontal roll of the number on the profile screen (asked the same day)
+#ifndef PROFILE_ROLL_MS
+#define PROFILE_ROLL_MS          (FADE_OUT_MS + FADE_IN_MS > 0 ? 180UL : 0UL)
+#endif
+#define PROFILE_ROLL_FRAME_MS     15UL
+// While the profiles scroll only the numbers move (the name stays): it gives way to the one of the chosen profile this long after the last turn
+#ifndef PROFILE_NAME_DELAY_MS
+#define PROFILE_NAME_DELAY_MS    (FADE_OUT_MS + FADE_IN_MS > 0 ? 100UL : 0UL)
+#endif
+#define PRESSURE_DISPLAY_MS      200UL     // max refresh rate of the pressure (its tenths move fast while the pump regulates)
+#define FLUSH_BLINK_MS           600UL     // the "FLUSH" tag is alternately shown and hidden this long during FLUSHING
+#define DROP_BLINK_MS            600UL     // the drop icon is alternately shown and hidden this long after a no-flow error
