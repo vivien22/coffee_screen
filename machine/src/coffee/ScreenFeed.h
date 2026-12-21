@@ -1,20 +1,20 @@
 /*
   ScreenFeed: what the screen shows of the machine, read from the snapshot (step 3b of logs/architecture_plan.md).
 
-  Once per pass, after CoffeeMachine::takeSnapshot(), the machine gives the snapshot (coffee/MachineSnapshot.h) to this class, which
+  Once per pass, after CoffeeMachine::takeSnapshot(), the interface (coffee/UserInterface) gives the snapshot (coffee/MachineSnapshot.h) to this class, which
   tells the screen what to show: the state of the extraction (its values, its tag, the progress arc, the result kept on the screen,
   the weight and the battery of the scale) and the status (temperature, heater dot, settings mode, pressure). It reads nothing else
-  of the machine: the snapshot for what the machine is, the editor (settings/ParameterEditor) for the settings in force. On the ESP32
-  it will belong to the interface task, which will read a copy of the snapshot under a mutex at the pace of the screen.
+  of the machine: the snapshot for what the machine is; for what the user is doing, the draft (settings/ParameterEditor) and the settings
+  mode (coffee/UserInput). On the ESP32 it will belong to the interface task, which will read a copy of the snapshot under a mutex at the pace of the screen.
 
   It keeps what only the screen needs to know between two passes: whether the last pass shown had an extraction (to show its end
   once), the phase it was in, the result kept for EXTRACTION_RESULT_DISPLAY_MS, the arc kept while the drops of a weighed extraction
   are measured, the battery of the scale shown for a moment, the target shown a moment after a turn. The machine decides NOTHING with
-  it (step 10: on the ESP32 the control task would read the state of the interface task); it only tells it what the snapshot cannot
+  it (step 10: on the ESP32 the control task would read the state of the interface task); it is only told what the snapshot cannot
   say: the events of the user and of the console (a battery line came, the target was turned, the result was dropped). The start of an
   extraction, a flush or a warm up is seen in the snapshot (showStart(), step 13b): the control starts them without knowing the screen.
 
-  The gestures that draw at once (the arc of the encoder held, the profile screen) still call the screen themselves (CoffeeMachine):
+  The gestures that draw at once (the arc of the encoder held, the profile screen) still call the screen themselves (UserInterface):
   they happen in section 1 of a pass, before its snapshot, and must be seen in that very pass.
 
   It lives in coffee/ (like ParameterPanel), so that display/ includes nothing of coffee/.
@@ -23,19 +23,20 @@
 #pragma once
 #include <stdint.h>
 #include "MachineSnapshot.h"
+#include "UserInput.h"
 #include "../settings/ParameterEditor.h"
 #include "../display/ScreenController.h"
 
 class ScreenFeed {
   public:
-    ScreenFeed(ScreenController &screen, const ParameterEditor &editor) : screen_(screen), editor_(editor) {}
+    ScreenFeed(ScreenController &screen, const ParameterEditor &editor, const UserInput &input) : screen_(screen), editor_(editor), input_(input) {}
 
-    // Section 4 of CoffeeMachine::update(), in this order: the extraction (not in the steaming mode), then the status. Both use s.at
+    // Section 4 of the pass, in this order: the extraction (not in the steaming mode), then the status. Both use s.at
     // as the time of the pass.
     void showExtraction(const MachineSnapshot &s);
     void showStatus(const MachineSnapshot &s);
 
-    // ----- What the machine tells it -----
+    // ----- What it is told -----
     void scaleBatteryArrived(uint32_t now);   // a battery line of the scale (it has just connected): shown SCALE_BATTERY_SHOW_MS
     void targetTurned(uint32_t now);          // the target was turned at rest: it stays on the screen, not the weight of the scale
     // The result of the last extraction is no longer kept (a turn over it, settings from the phone, the steaming mode).
@@ -60,6 +61,7 @@ class ScreenFeed {
 
     ScreenController &screen_;
     const ParameterEditor &editor_;
+    const UserInput &input_;   // the settings mode only
 
     bool wasExtracting_ = false;                    // to show the final values of an extraction
     ExtractionState lastState_ = EXTRACTION_IDLE;   // state seen while the extraction was active (to know what started or ended)

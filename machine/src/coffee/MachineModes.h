@@ -14,8 +14,9 @@
   It does not know the screen (step 12): it only changes its state. The snapshot of the pass carries that state (steaming, cooldown,
   standby, screenOff), and ParameterPanel::followModes() makes the screen follow it.
 
-  What stays in the machine, through MachineModesHost: the end of the settings mode (UserInput and the screen) and the settings saved
-  with the setpoint of the mode (saveSettings() reads steaming()).
+  What stays in the machine, through MachineModesHost: the settings saved with the setpoint of the mode (saveSettings() reads steaming()).
+  The settings mode is ended, and what was being set validated, by the interface when it sees the steaming mode start
+  (UserInterface::followMachine()).
 
   On the ESP32 the steaming mode and the standby belong with the interface (they follow the actions), the cooldown with the control (it
   drives the pump): to be split then, if the tasks need it.
@@ -34,8 +35,7 @@
 // What the modes ask of the machine
 class MachineModesHost {
   public:
-    virtual void endSettingsMode() = 0;   // the settings mode ends, on the machine and on the screen
-    virtual void saveSettings() = 0;      // the settings are to be saved, and the setpoint of the mode (steaming() or not) applied
+    virtual void saveSettings() = 0;      // the settings in force are to be saved, and the setpoint of the mode (steaming() or not) applied
 
   protected:
     ~MachineModesHost() {}

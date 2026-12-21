@@ -1,12 +1,12 @@
 /*
   ParameterPanel: the changes of the settings being edited that the screen must follow.
 
-  The settings being edited are a draft (CoffeeMachine::editor_, a ParameterEditor); the screen only reads it, and the machine
-  validates it (the settings in force: CoffeeMachine::settings_). A change the screen shows with an animation (a parameter selected, a
+  The settings being edited are a draft (UserInterface::editor_, a ParameterEditor); the screen only reads it, and the control
+  gets it when it is validated (the settings in force: CoffeeMachine::settings_). A change the screen shows with an animation (a parameter selected, a
   value turned, a profile chosen) is made in two steps, always in this order: the change in the editor, then the screen told what changed (it fades or rolls its rows from what it shows to what the editor now
-  holds). This class does those pairs, so that the machine and the tests of the screen do them the same way.
+  holds). This class does those pairs, so that the interface and the tests of the screen do them the same way.
 
-  It owns nothing but the modes the screen follows (followModes()): references to the machine's editor and screen.
+  It owns nothing but the modes the screen follows (followModes()): references to the editor and the screen of the interface.
   What does not concern the screen (offering CAL, the loss corrected,
   the reading of the settings) is done on the editor directly.
 

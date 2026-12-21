@@ -5,8 +5,8 @@
   push, the limits of each value, and the cup weight entered in CAL (the correction of the loss it gives is computed by the machine,
   volume/LossCalibration, and comes back through setLoss()).
 
-  The machine owns it (CoffeeMachine::editor_): it is the DRAFT of the settings, which the machine copies to those in force
-  (CoffeeMachine::settings_) when they are validated (step 14 of the plan, 2026-12-21). Every change is made here, by the machine
+  The user interface owns it (UserInterface::editor_): it is the DRAFT of the settings, given to the control when it is validated
+  (CoffeeMachine::settings_, those in force; steps 14 and 13c of the plan, 2026-12-21). Every change is made here, by the interface
   or by coffee/ParameterPanel, which then tells the screen what changed. ScreenController only reads it (a const reference) to draw
   what it holds. It was in display/, inside the screen, until 2026-12-19 (step 1b of the plan for the ESP32: with tasks, the screen
   must not own what the control reads).
@@ -82,7 +82,7 @@ class ParameterEditor {
     // The entry of CAL, the cup weight that calibrates the loss (see Config.h). offerCalibration(): an AUTO extraction that gave
     // estimateMl is over, the CAL parameter joins the cycle, starting at estimateMl (the cup weight is entered there).
     // withdrawCalibration(): it leaves the cycle (new extraction, CAL validated). The correction itself is the machine's
-    // (CoffeeMachine::validateCalibration(), volume/LossCalibration), which gives the new loss to setLoss().
+    // (CoffeeMachine::cupWeightEntered(), volume/LossCalibration), which gives the new loss to setLoss() through the snapshot.
     void offerCalibration(uint16_t estimateMl);
     void withdrawCalibration() { calibrationAvailable_ = false; }
     void setLoss(float loss) { settings_.loss = loss; }   // the loss corrected by a weighing (CAL or the scale)

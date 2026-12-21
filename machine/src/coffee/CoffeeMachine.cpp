@@ -1,4 +1,4 @@
-// CoffeeMachine.cpp: the main update() pass and the handlers of the user actions (encoder, buttons, steam switch).
+// CoffeeMachine.cpp: the main update() pass, and what the user (MachineRequests) and the console (ConsoleHost) ask of the control.
 
 #include "CoffeeMachine.h"
 #include "../Config.h"
@@ -10,7 +10,7 @@
 #include "../platform/Platform.h"
 #include <math.h>
 
-// screen_ is set up by begin(): its members are not given a value by the constructor
+// The screen (in ui_) is set up by begin(): its members are not given a value by the constructor
 // cppcheck-suppress uninitMemberVar
 CoffeeMachine::CoffeeMachine() :
   temperature_(PIN_MAX31865_CS),
@@ -35,7 +35,7 @@ void CoffeeMachine::begin() {
 
   settings_ = store_.load();
 
-  panel_.begin(settings_);   // the welcome picture is shown from here, for WELCOME_MS
+  ui_.begin(settings_);   // the welcome picture is shown from here, for WELCOME_MS
 
   // The sensors start while the picture is shown (the probe waits 100 ms): the screen stays dark for less time
   // afterwards. The encoder does not: a push during the picture must not start anything.
@@ -48,19 +48,9 @@ void CoffeeMachine::begin() {
   applyCupSettings();
   learning_.begin((uint8_t)settings_.profile);   // the stop delays, barloss and first drop learned
 
-  if (temperature_.isValid()) {
-    screen_.showLiveTemperature(millis(), temperature_.celsius() - settings_.tempOffset);
-  } else {
-    screen_.showTemperatureError();
-  }
-
-  screen_.finishWelcome();   // the rest of the time of the picture, then the icons are drawn in the dark
-  input_.begin();   // a button held or a switch closed at power-up does nothing
+  takeSnapshot(millis());   // what the first screen shows, and what the gestures of the first pass are judged on
+  ui_.showFirstScreen();
   modes_.noteActivity(millis());
-  screen_.update(millis());
-
-  // Everything is drawn (icons, mode letter, the three values): only now does the backlight come on
-  screen_.show();
 }
 
 // One pass of the main loop, called as often as possible (no delay anywhere). A row of steps, in this order:
@@ -103,7 +93,7 @@ void CoffeeMachine::update() {
     // animating() yet
     const bool modeChanged = modes_.steaming() != snapshot_.steaming || modes_.cooldown() != snapshot_.cooldown ||
                              modes_.standby() != snapshot_.standby;
-    storage_.run(now, flashQuiet() && !screen_.animating() && !justSettled && !modeChanged);
+    storage_.run(now, flashQuiet() && !ui_.animating() && !justSettled && !modeChanged);
   }
 
   // ----- 3. Temperature, standby and heater -----
@@ -112,7 +102,7 @@ void CoffeeMachine::update() {
   // What the machine is now, for what shows it (MachineSnapshot.h): the control and the boiler are done for this pass
   takeSnapshot(now);
 
-  // ----- 4. What the screen shows: fed by the snapshot alone (coffee/ScreenFeed.h), then drawn -----
+  // ----- 4. What the screen shows: fed by the snapshot alone (coffee/UserInterface.h), then drawn -----
   updateScreen(now);
 
   perfEndTasks(pumpPass);
@@ -145,7 +135,7 @@ void CoffeeMachine::updateConsole() {
     }
     if (console_.takeBattery(scaleBattery_)) {
       scaleBatteryKnown_ = true;
-      feed_.scaleBatteryArrived(millis());   // the scale has just connected: its battery is shown a moment
+      ui_.scaleBatteryArrived(millis());   // the scale has just connected: its battery is shown a moment
     }
   }
 }
@@ -174,13 +164,14 @@ bool CoffeeMachine::updateDimmer(uint32_t now, PerfScope &pass) {
   return pumpPass;
 }
 
-// Section 1 of update(). The gestures (coffee/UserInput.h), each handled at once by userEvent(): encoder, its hold, select button, start
-// button, steam switch. Done before reading the clock: an action may start an extraction, whose start time must not be later than "now".
+// Section 1 of update(). The gestures (coffee/UserInterface.h), judged on the snapshot of the last pass; what they ask of the control is
+// done at once (the requests, below): encoder, its hold, select button, start button, steam switch. Done before reading the clock: an
+// action may start an extraction, whose start time must not be later than "now".
 uint32_t CoffeeMachine::updateInputs() {
   platformTrace(TRACE_INPUTS);
   {
     TaskScope task(TASK_INPUTS);
-    input_.poll(*this);
+    ui_.pollInputs();
   }
 
   uint32_t now = millis();
@@ -195,9 +186,7 @@ uint32_t CoffeeMachine::updateInputs() {
     now = millis();
   }
 
-  if (input_.settingsTimedOut(now, modes_.lastActivityAt())) {
-    leaveSettingsMode();
-  }
+  ui_.checkSettingsTimeout(now);
   return now;
 }
 
@@ -244,23 +233,19 @@ void CoffeeMachine::updateScreen(uint32_t now) {
   platformTrace(TRACE_SCREEN);
   {
     TaskScope showTask(TASK_SHOW);
-    panel_.followModes(snapshot_);   // first: the screen of the mode, then what it shows
-    if (!snapshot_.steaming) {
-      feed_.showExtraction(snapshot_);
-    }
+    ui_.showMachine();
     if (modes_.enterSteamingWhenFree(now)) {   // here: what ended in this pass has been shown and journalled
-      takeSnapshot(now);   // the steaming mode starts: the settings mode was left, and the status shows it in this very pass
-      panel_.followModes(snapshot_);
+      takeSnapshot(now);   // the steaming mode starts: the settings mode is left, and the status shows it in this very pass
+      ui_.followMachine();
     }
-    feed_.showStatus(snapshot_);   // the temperature, the heater, the settings mode, the pressure
+    ui_.showStatus();   // the temperature, the heater, the settings mode, the pressure
   }
   if (oddPass_ || !console_.sendingJournal()) {   // (the journal goes on in the other passes: see update())
     PerfScope drawing(PERF_SCREEN);
     TaskScope task(TASK_SCREEN);
-    screen_.update(now);
+    ui_.draw(now);
   }
 }
-
 
 // Section 2 of update(): the extraction (phases, volume, safeties) and what follows from it.
 void CoffeeMachine::updateExtraction(uint32_t now) {
@@ -291,7 +276,8 @@ void CoffeeMachine::updateExtraction(uint32_t now) {
     if (extraction_.weighed()) {
       calibrateByWeight();
     } else {
-      editor_.offerCalibration(extraction_.volumeMl());
+      calOffered_ = true;   // (the interface sees it in the snapshot)
+      calEstimateMl_ = extraction_.volumeMl();
     }
   }
 }
@@ -348,30 +334,28 @@ bool CoffeeMachine::flashQuiet() const {
   return !extraction_.isActive() && !modes_.cooldown() && !calibration_.active();
 }
 
-// The weight entered in CAL is validated: written in the journal (last entry = the extraction CAL was offered for) only if it was
-// changed, then the loss is corrected (volume/LossCalibration). In the settings mode: push of the select button, start button,
-// leaving the mode. A weight left as the estimate corrects nothing.
-void CoffeeMachine::validateCalibration() {
+// CAL is over (validated in the settings mode, by the start button or when the mode is left). A weight that was entered is written in the
+// journal (last entry = the extraction CAL was offered for), then the loss is corrected with it (volume/LossCalibration). A weight left
+// as the estimate corrects nothing. The settings are not saved here: the interface validates them right after (settingsValidated()).
+void CoffeeMachine::cupWeightEntered(uint8_t grams, bool changed) {
+  calOffered_ = false;
   if (journal_.writePending()) {
     journal_.write();   // the entry has to be in the journal to receive the weight (no extraction is going on here)
   }
-  const bool weightEntered = editor_.calibrationChanged();
-  const float cupG = (uint8_t)editor_.calibrationValue();
-  if (weightEntered) {
-    journal_.setLastCal((uint8_t)editor_.calibrationValue());
+  const float cupG = grams;
+  if (changed) {
+    journal_.setLastCal(grams);
   }
 
   // Counted from 1 bar: the weight corrects the loss of that count (barloss, learning_), and the loss since the start stays as it is
   if (cup_.countedFromPressure()) {
-    learning_.learnFromCal(weightEntered, cupG);
-    panel_.closeCalibration(weightEntered);
+    learning_.learnFromCal(changed, cupG);
     return;
   }
 
-  if (weightEntered) {
-    correctLoss(LossCalibration::byCup(settings_.loss, extraction_.netVolumeMl(), cupG));
+  if (changed) {
+    settings_.loss = LossCalibration::byCup(settings_.loss, extraction_.netVolumeMl(), cupG);   // (the draft follows: UserInterface::followMachine())
   }
-  panel_.closeCalibration(weightEntered);
   cup_.setLossMl(settings_.loss);
 }
 
@@ -388,17 +372,10 @@ void CoffeeMachine::calibrateByWeight() {
 
   float loss = settings_.loss;
   if (LossCalibration::byWeight(loss, extraction_.netVolumeMl(), (float)weight)) {
-    correctLoss(loss);
+    settings_.loss = loss;   // (the draft follows: UserInterface::followMachine(); a value being edited is not validated by it)
     cup_.setLossMl(loss);
-    storage_.saveSettings();   // the loss alone (written a moment later): not saveSettings(), a value being edited is not validated by it
+    storage_.saveSettings();   // written a moment later
   }
-}
-
-// The loss corrected by a weighing (CAL or the scale): the one value that goes to the settings in force without going through the draft.
-// The draft gets it too, or its next validation would bring the old loss back.
-void CoffeeMachine::correctLoss(float loss) {
-  settings_.loss = loss;
-  editor_.setLoss(loss);
 }
 
 // End of section 3 of update(): what the machine is in this pass, read once from its modules (MachineSnapshot.h). It only reads:
@@ -452,164 +429,78 @@ void CoffeeMachine::takeSnapshot(uint32_t now) {
   s.cooldown = modes_.cooldown();
   s.standby = modes_.standby();
   s.screenOff = modes_.screenOff();
-  s.settingsMode = input_.settingsMode();
-  s.settingsEditing = input_.editing();
+  s.lastActivityAt = modes_.lastActivityAt();
+
+  s.calibrating = calibration_.active();
+  s.tarePending = tareStartPending_;
+  s.calOffered = calOffered_;
+  s.calEstimateMl = calEstimateMl_;
+  s.settingsLossMl = settings_.loss;
 }
 
 // ------------------------------------------------------------
-// User actions
+// What the user asks (MachineRequests), sent by the interface (coffee/UserInterface.h) and decided here with the real state
 
-// What each gesture does (coffee/UserInput.h reads them, in the order of the pass). Every event but the hold of the encoder is an
-// action: it counts as activity (the standby and the timeout of the settings mode start again), before it does its work.
-void CoffeeMachine::userEvent(const UserEvent &event) {
-  if (event.type == USER_ENCODER_HOLD) {
-    showHoldArc(event.at, (unsigned long)event.value);
-    return;
+void CoffeeMachine::activity(uint32_t at) {
+  modes_.noteActivity(at);
+}
+
+void CoffeeMachine::wake() {
+  modes_.wakeUp();
+}
+
+void CoffeeMachine::steamSwitched(bool closed) {
+  modes_.steamSwitched(closed);
+}
+
+// The draft becomes the settings in force, here only. The losses stay those of the control, which corrects them with the weighings: the
+// draft gets them with the next snapshot, so it may still hold the old ones (the settings that follow a weight of CAL, always).
+void CoffeeMachine::settingsValidated(const Settings &settings) {
+  const bool otherProfile = settings.profile != settings_.profile;
+  if (otherProfile) {
+    settings_.switchProfile(settings.profile);   // the loss of the profile left goes to its place
   }
-  modes_.noteActivity(event.at);
+  const float loss = settings_.loss;
+  float losses[PROFILE_SLOTS];
+  for (uint8_t i = 0; i < PROFILE_SLOTS; i++) {
+    losses[i] = settings_.stored[i].loss;
+  }
+  settings_ = settings;
+  settings_.loss = loss;
+  for (uint8_t i = 0; i < PROFILE_SLOTS; i++) {
+    settings_.stored[i].loss = losses[i];
+  }
 
-  switch (event.type) {
-    case USER_WAKE:
-      modes_.wakeUp();   // the first action only wakes the machine
-      break;
-    case USER_BUTTON:
-      screen_.leaveProfileScreen();   // any action but a turn at rest brings the usual screen back
-      break;
-    case USER_PROFILE_CHOSEN:
-      screen_.leaveProfileScreen();   // the profile shown is the one chosen
-      break;
-    case USER_SETTINGS_TOGGLE:
-      toggleSettingsMode();
-      break;
-    case USER_SETTINGS_LEAVE:
-      leaveSettingsMode();
-      break;
-    case USER_TARE:
-      tareAtRest();
-      break;
-    case USER_NAVIGATE:
-      navigateSettings((int16_t)event.value);
-      break;
-    case USER_PARAMETER_STEP:
-      adjustActiveParameter((int16_t)event.value);
-      break;
-    case USER_SELECT_SHORT:
-      handlePush(PUSH_SHORT);
-      break;
-    case USER_SELECT_WARM:
-      handlePush(PUSH_LONG);   // (a double push does the same)
-      break;
-    case USER_START:
-      if (!modes_.steaming()) {   // the steaming mode has no extraction
-        handleStartButton();
-      }
-      break;
-    case USER_STEAM_ON:
-    case USER_STEAM_OFF:
-      modes_.steamSwitched(event.type == USER_STEAM_ON);
-      break;
-    default:   // USER_ACTIVITY: nothing more
-      break;
+  saveSettings();
+  if (otherProfile) {
+    cup_.setLossMl(settings_.loss);
+    calOffered_ = false;   // the weight of that cup must not correct the loss of another profile
   }
 }
 
-// The progress arc while the encoder is held (asked by the user 2026-12-08): from ENCODER_HOLD_ARC_AFTER_MS of hold it fills from 0 to full
-// over LONG_PUSH_MS, to enter or to leave the settings mode; it goes at the release or when the long push fires (the driver gives 0
-// then). Only when nothing runs: the ring is the one of the extraction, flush and warm up (and of the drops measured after the stop:
-// settlePending()).
-// A hold is an action: the settings mode does not time out under it.
-void CoffeeMachine::showHoldArc(uint32_t now, unsigned long held) {
-  const bool idle = !extraction_.isActive() && !extraction_.hasNoWaterError() && !extraction_.settlePending() &&
-                    !modes_.steaming() && !modes_.cooldown() && !modes_.standby();
-  if (!idle) {
-    screen_.dropHoldArc();   // an extraction has taken the ring (or starts with it empty): leave it alone
-    return;
-  }
-  if (held >= ENCODER_HOLD_ARC_AFTER_MS && !screen_.profileScreen()) {   // no long push there (UserInput::pollEncoder)
-    modes_.noteActivity(now);
-    screen_.showHoldArc((float)held / (float)LONG_PUSH_MS);
-  } else {
-    screen_.clearHoldArc();
-  }
-}
-
-// What each push of the select button does (nothing in the steaming mode and its cooldown).
-// CAL set directly over a result: the push validates it first (like any other action), then does what it does (a flush, below).
-// Normal mode: short = flush (or stops the flush / warm up), double or long = warm up of the cup.
-// Settings mode: short = start the edit of the parameter shown / validate it (toggleEdit()), nothing else (the double push that
-// leaves the mode is handled by UserInput::pollSelectButton()).
-void CoffeeMachine::handlePush(PushEvent pushEvent) {
+// A push of the select button outside the settings mode (a double or a long one: warm). Short = flush (or stops the flush / warm up), warm =
+// warm up of the cup. Nothing in the steaming mode and its cooldown.
+void CoffeeMachine::selectPushed(bool warm) {
   if (stopCalibration("button")) {
     return;   // the push stops the calibration, nothing else
   }
   if (modes_.steaming() || modes_.cooldown()) {
     return;
   }
-  if (input_.settingsMode()) {
-    if (pushEvent == PUSH_SHORT) {
-      toggleEdit();
-    }
-    return;
-  }
-  switch (pushEvent) {
-    case PUSH_SHORT:
-      if (extraction_.isFlush() || extraction_.isWarming()) {
-        extraction_.stop(EXTRACTION_FINISHED);
-      } else {
-        startFlush();
-      }
-      break;
-    case PUSH_DOUBLE:
-    case PUSH_LONG:
-      startWarm();
-      break;
-    default:
-      break;
+  if (warm) {
+    startWarm();
+  } else if (extraction_.isFlush() || extraction_.isWarming()) {
+    extraction_.stop(EXTRACTION_FINISHED);
+  } else {
+    startFlush();
   }
 }
 
-// Long push of the encoder: into the settings mode, in NAVIGATION on the volume (asked by the user 2026-12-08; it REPLACES the entry that
-// blinked the row and the select button as next parameter), and out of it. (Only when nothing runs: not during an extraction, a flush or a warm up) and out of
-// it. The volume stays selected at the entry: the row being set blinks in the mode (ScreenController::setSettingsBlink, asked by the
-// user 2026-12-06; until then the parameter after the volume was selected to show the mode).
-void CoffeeMachine::toggleSettingsMode() {
-  if (modes_.steaming() || modes_.cooldown()) {
-    return;
-  }
-  if (input_.settingsMode()) {
-    leaveSettingsMode();
-  } else if (!extraction_.isActive() && !extraction_.hasNoWaterError()) {
-    input_.enterSettingsMode();   // the navigation: the volume is shown, not blinking
-    panel_.selectVolume();
-    if (!editor_.volumeAvailable()) {
-      panel_.selectNextParameter();   // "Manual" has no volume to set: the first parameter it has
-    }
-  }
-}
-
-void CoffeeMachine::endSettingsMode() {
-  input_.endSettingsMode();
-  screen_.setSettingsMode(false);   // (the blinking stops with it)
-}
-
-// Long push of the encoder or SETTINGS_MODE_TIMEOUT_MS without any action: what was being set is kept, the volume is selected again.
-void CoffeeMachine::leaveSettingsMode() {
-  endSettingsMode();
-  if (editor_.active() == PARAMETER_CALIBRATION) {
-    validateCalibration();
-  }
-  panel_.selectVolume();
-  saveSettings();
-}
-
+// A flush or a warm up can start (what was being set was validated by the interface, before the push)
 bool CoffeeMachine::readyForWater() {
   if (extraction_.isActive() || extraction_.hasNoWaterError()) {
     return false;
   }
-  if (editor_.active() == PARAMETER_CALIBRATION) {
-    validateCalibration();
-  }
-  panel_.selectVolume();
   saveSettingsNow();   // before the pump starts: it will not be written while it runs
   return true;
 }
@@ -627,51 +518,8 @@ void CoffeeMachine::startWarm() {
   if (extraction_.settlePending() || !(extraction_.isFlush() || readyForWater())) {
     return;
   }
-  editor_.withdrawCalibration();
+  calOffered_ = false;
   extraction_.startWarm(millis(), settings_.warm);
-}
-
-// A turn of the encoder changes the selected parameter. During an extraction only the temperature can be changed.
-// At rest and over the result of an extraction (outside the settings mode, nothing running, no error) a turn chooses the profile
-// (asked by the user 2026-12-06; over the result since 2026-12-08: it ends the display of the result, and CAL is set in the settings
-// mode only). The target volume is set in the settings mode only.
-void CoffeeMachine::adjustActiveParameter(int16_t delta) {
-  if (!input_.settingsMode() && !extraction_.isActive() && !extraction_.hasNoWaterError() && !modes_.steaming() && !modes_.cooldown() &&
-      editor_.active() == PARAMETER_VOLUME) {
-    if (extraction_.settlePending()) {
-      return;   // the water after the stop is still being counted, for this profile: its result stays
-    }
-    if (feed_.dropResult()) {
-      screen_.showReady();   // what comes back after the profile screen
-    }
-    if (panel_.selectProfile(delta)) {
-      editor_.withdrawCalibration();   // the weight of that cup must not correct the loss of another profile
-      saveSettings();   // written a moment after the last turn; the setpoint of this profile is applied
-      cup_.setLossMl(settings_.loss);   // after saveSettings(): the loss of this profile is in force from there
-    }
-    return;
-  }
-
-  // The duration of "Time" is set in the settings mode only: not by a turn over the result (asked by the user 2026-12-07)
-  if (!input_.settingsMode() && editor_.active() == PARAMETER_VOLUME &&
-      profileStyle((uint8_t)editor_.settings().profile) == PROFILE_STYLE_TIME) {
-    return;
-  }
-
-  // Only the temperature can be changed during an extraction (flush included): the volume and
-  // the times are read when it starts
-  if (editor_.active() != PARAMETER_TEMPERATURE && extraction_.isActive()) {
-    return;
-  }
-  if (modes_.cooldown()) {
-    return;   // the cooldown screen shows the temperature alone: nothing to set there
-  }
-  if (editor_.active() == PARAMETER_VOLUME && !extraction_.isActive()) {
-    feed_.targetTurned(millis());   // the target is seen, then the weight of the scale comes back
-  }
-  if (panel_.adjustActiveParameter(delta) && modes_.steaming()) {
-    saveSettings();   // SteamingTemp is applied to the heater at once and saved when the turning stops
-  }
 }
 
 // What the start / stop button does while an extraction runs.
@@ -706,15 +554,15 @@ void CoffeeMachine::handleExtractionPush() {
   }
 }
 
-// Starts the AUTO extraction with the settings as they are, after saving them: what was just set is validated by
-// the start (written only if it changed). Used by the start / stop button.
+// Starts the AUTO extraction with the settings in force, after writing them (only if they changed): what was just set was validated by
+// the interface before the push. Used by the start / stop button.
 void CoffeeMachine::startExtraction(uint32_t pressTime) {
   saveSettingsNow();   // before the pump starts: it will not be written during the extraction
   const Settings &settings = settings_;
   slowPassUs_ = 0;     // the longest pass with the pump of this extraction (journal)
   startSettings_ = StartSettings(settings);   // for its line of the journal, made after the stop
   journal_.prepare();  // the same for the line and the curve of the previous extraction, if they still wait
-  editor_.withdrawCalibration();   // the previous extraction can no longer be used to calibrate (learning_.prepare() below too)
+  calOffered_ = false;   // the previous extraction can no longer be used to calibrate (learning_.prepare() below too)
   applyCupSettings();
   extraction_.setFlowLimit(settings.usedFlowLimit() / 10.0f);
   extraction_.setPreinfusionPump((uint8_t)settings.preinfusionPump);
@@ -747,18 +595,14 @@ void CoffeeMachine::startExtraction(uint32_t pressTime) {
 //   an extraction waits for water (paused): it goes on;
 //   something is running: it is ended (extraction, MANUAL, flush, warm up);
 //   after a no-water error: the error is cleared, nothing is started;
-//   nothing is running: whatever was being set is kept, the volume is selected again and an extraction starts.
-void CoffeeMachine::handleStartButton() {
+//   nothing is running: an extraction starts (what was being set was validated by the interface, before the push).
+void CoffeeMachine::startPushed() {
+  if (modes_.steaming()) {
+    return;   // the steaming mode has no extraction
+  }
   if (tareStartPending_) {
     tareStartPending_ = false;   // a second push while the start waits for the tare: nothing starts
     return;
-  }
-  // The start button leaves the settings mode, and what was being set is validated, whatever the push does next (a start refused below
-  // too): the screen must not show a value that is not in force
-  const bool wasSetting = input_.settingsMode();
-  endSettingsMode();
-  if (wasSetting) {
-    saveSettings();
   }
   if (stopCalibration("button")) {
     return;   // the push stops the calibration, nothing else
@@ -792,13 +636,6 @@ void CoffeeMachine::handleStartButton() {
     return;
   }
 
-  // The weight that was being entered for CAL (in the settings mode) is validated (the loss is
-  // corrected). Every other value is validated by startExtraction().
-  if (editor_.active() == PARAMETER_CALIBRATION) {
-    validateCalibration();
-  }
-  panel_.selectVolume();
-
   // The scale is there and not at 0: it is tared first, and the extraction starts on the tared weight (updateTareStart). Its zero is the
   // weight at the start: a tare that came after it would look like the cup taken away.
   const uint32_t now = millis();
@@ -817,9 +654,9 @@ void CoffeeMachine::askTare() {
   consolePrintln("TARE");
 }
 
-// Short push of the encoder outside the settings mode and the profile screen: only at rest (the weight of a running extraction, or of
+// Short push of the encoder outside the settings mode and the profile screen: a tare, only at rest (the weight of a running extraction, or of
 // its drops after the stop, must not jump) and with the scale there.
-void CoffeeMachine::tareAtRest() {
+void CoffeeMachine::tareAsked() {
   const uint32_t now = millis();
   const bool idle = !extraction_.isActive() && !extraction_.hasNoWaterError() && !extraction_.settlePending() &&
                     !modes_.steaming() && !modes_.cooldown() && !tareStartPending_;
@@ -846,47 +683,6 @@ void CoffeeMachine::updateTareStart(uint32_t now) {
   }
 }
 
-// Settings mode, navigation (asked by the user 2026-12-08): a turn goes to the next / previous parameter of the cycle, wrapping around (the
-// list and the availability are those of the old select button: ParameterEditor::moved()). The parameter is shown in large digits, not
-// blinking. Ignored while something runs (extraction, flush, warm up) or after a no-water error.
-void CoffeeMachine::navigateSettings(int16_t steps) {
-  if (extraction_.isActive() || extraction_.hasNoWaterError()) {
-    return;
-  }
-  panel_.moveSelection(steps);
-}
-
-// Settings mode, push of the select button (at its release): in navigation it starts the edit of the parameter shown (its row blinks, a
-// turn changes the value); in edit it validates it and goes back to the navigation on the same parameter. Ignored while something runs.
-void CoffeeMachine::toggleEdit() {
-  if (extraction_.isActive() || extraction_.hasNoWaterError()) {
-    return;   // the error: ignored until it is cleared by the start button
-  }
-  if (!input_.editing()) {
-    screen_.settleNavigation();   // the parameter the turns reached is the one on the screen
-    input_.setEditing(true);
-    return;
-  }
-  input_.setEditing(false);
-  if (validateParameter() && editor_.active() == PARAMETER_CALIBRATION) {
-    panel_.selectVolume();   // the weight was not changed: CAL has left the list, the volume is shown
-  }
-}
-
-// The parameter being edited is validated: written (only if it changed) and applied; the weight entered in CAL corrects the loss, used by the
-// next extractions. False when CAL went back to the volume (a weight was entered: CAL is done).
-bool CoffeeMachine::validateParameter() {
-  if (editor_.active() == PARAMETER_CALIBRATION) {
-    validateCalibration();
-    if (editor_.active() == PARAMETER_VOLUME) {
-      saveSettings();
-      return false;
-    }
-  }
-  saveSettings();   // the parameter that was edited is validated (written only if it changed)
-  return true;
-}
-
 // ------------------------------------------------------------
 // What the serial console asks of the machine (console/ConsoleCommands.h, ConsoleHost).
 
@@ -908,11 +704,9 @@ void CoffeeMachine::applyCupSettings() {
 
 // Settings changed from the console: applied and WRITTEN at once. boilerSwitched: the change was the one of the boiler.
 void CoffeeMachine::applyRemoteSettings(const Settings &settings, bool boilerSwitched) {
-  endSettingsMode();       // what was being set on the machine is kept (it is in settings), the volume is selected
-  editor_.withdrawCalibration();   // its estimate was made with the old values
-  feed_.dropResult();
+  calOffered_ = false;   // its estimate was made with the old values
   settings_ = settings;
-  panel_.applySettings(settings);   // (the draft too)
+  ui_.settingsReplaced(settings);   // the draft too: what was being set on the machine is kept (it is in settings), the volume is selected
   applyCupSettings();
   saveSettingsNow();           // applies the setpoint (and its offset) too
   store_.saveRemote(settings_);
@@ -922,19 +716,16 @@ void CoffeeMachine::applyRemoteSettings(const Settings &settings, bool boilerSwi
   }
 }
 
-// The settings are validated: the draft (editor_) becomes the settings in force (settings_), here and in saveSettingsNow() only. The
-// temperature is applied to the heater at once, and they are to be written to the EEPROM once the user has stopped changing things for
-// SETTINGS_SAVE_DELAY_MS (storage_): a block of the data flash is erased and programmed for each write, and the loop waits for it.
-// What is being edited afterwards is not saved with them: it is in the draft only.
+// The settings in force are to be written to the EEPROM once the user has stopped changing things for SETTINGS_SAVE_DELAY_MS (storage_: a
+// block of the data flash is erased and programmed for each write, and the loop waits for it). The temperature (of the mode) is applied
+// to the heater at once.
 void CoffeeMachine::saveSettings() {
-  settings_ = editor_.settings();
   storage_.saveSettings();
   applySetpoint();
 }
 
 // The same, written at once: the extraction that starts must not be delayed by a write, and does not allow one.
 void CoffeeMachine::saveSettingsNow() {
-  settings_ = editor_.settings();
   storage_.saveSettingsNow();
   applySetpoint();
 }

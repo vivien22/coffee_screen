@@ -2,12 +2,13 @@
   MachineSnapshot: what the machine is at the end of the control part of a pass (step 3a of logs/architecture_plan.md).
 
   Plain values, taken ONCE per pass by CoffeeMachine::takeSnapshot(), after the pressure, the extraction and the boiler have been
-  updated (end of section 3 of CoffeeMachine::update()) and before the screen is fed (section 4, coffee/ScreenFeed). Whoever shows the state of the
+  updated (end of section 3 of CoffeeMachine::update()) and before the screen is fed (section 4, coffee/UserInterface). Whoever shows the state of the
   machine (the screen, later the console) reads it instead of asking each module: nothing is computed twice, and on the ESP32 the
   interface task will read a copy of it (under a mutex) without ever touching the control modules.
 
-  Only what is SHOWN is here: what the machine decides with (learning, safeties, the flash) reads its modules as before. The settings
-  are not here either: they are read from the editor (settings/ParameterEditor), their one owner.
+  Only what the interface shows or judges the gestures with is here (in section 1 of a pass: the snapshot of the pass before): what the
+  machine decides with (learning, safeties, the flash) reads its modules as before. The settings are not here either: the interface has
+  its draft (settings/ParameterEditor). Nor is the settings mode, which is the interface's own (coffee/UserInput).
 
   Kept small (RAM): one instance, a member of CoffeeMachine, no copy on the R4.
 */
@@ -62,6 +63,12 @@ struct MachineSnapshot {
   bool cooldown = false;            // the cooldown of the boiler after the steaming mode
   bool standby = false;
   bool screenOff = false;           // the standby has lasted screenOffMinutes: the backlight goes off
-  bool settingsMode = false;
-  bool settingsEditing = false;     // in the settings mode, a parameter is being edited (its row blinks)
+  uint32_t lastActivityAt = 0;      // the last action, or what counts as one (an extraction, a calibration...): the timeout of the settings mode
+
+  // ----- What the gestures need to know -----
+  bool calibrating = false;         // a step of the calibration of the pressure runs (console line c): a push stops it, nothing else
+  bool tarePending = false;         // the start button was pushed, the extraction waits for the tared weight: a second push cancels it
+  bool calOffered = false;          // the last extraction can be calibrated with the weight of its cup (CAL is in the menu)...
+  uint16_t calEstimateMl = 0;       // ...and what it gave: the first value of CAL
+  float settingsLossMl = 0.0f;      // the loss of the settings in force: the control corrects it (CAL, scale), the draft follows
 };

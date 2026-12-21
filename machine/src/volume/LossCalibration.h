@@ -3,7 +3,7 @@
   weighing of the cup. Two ways, same idea: the loss of this extraction is measured (In - Out - weight of the cup), and the loss kept
   moves part of the way toward it, so that one odd cup does not throw it off.
 
-  - byCup(): the weight entered by hand in CAL (CoffeeMachine::validateCalibration()), gain CALIBRATION_GAIN.
+  - byCup(): the weight entered by hand in CAL (CoffeeMachine::cupWeightEntered()), gain CALIBRATION_GAIN.
   - byWeight(): the cup weighed by the scale (CoffeeMachine::calibrateByWeight()), on every cup, so gentler: SCALE_CALIBRATION_GAIN,
     and only when the measured loss differs by SCALE_CALIBRATION_MIN_ML at least (no write of the EEPROM for nothing).
 

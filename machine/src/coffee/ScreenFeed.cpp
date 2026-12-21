@@ -107,7 +107,7 @@ void ScreenFeed::showExtraction(const MachineSnapshot &s) {
   screen_.showVolumeInGrams(grams);
   // While weights arrive the screen is the display of the scale: its weight, to the tenth, as it is (tare it to read the coffee
   // alone), in place of the volume. Except while the target is being set: in the settings mode, and a moment after a turn.
-  const bool targetSet = (s.settingsMode && editor_.active() == PARAMETER_VOLUME) || (int32_t)(targetShownUntil_ - now) > 0;
+  const bool targetSet = (input_.settingsMode() && editor_.active() == PARAMETER_VOLUME) || (int32_t)(targetShownUntil_ - now) > 0;
   // When the scale connects, its battery first, for SCALE_BATTERY_SHOW_MS; and again when it disconnects (no weight any more), the
   // last one received. Not over an extraction nor the settings.
   const bool scaleThere = s.scaleShown;
@@ -119,7 +119,7 @@ void ScreenFeed::showExtraction(const MachineSnapshot &s) {
   if (scaleBatteryShown_ && (int32_t)(scaleBatteryUntil_ - now) <= 0) {
     scaleBatteryShown_ = false;
   }
-  const bool battery = scaleBatteryShown_ && !extracting && !s.settingsMode && !targetSet;
+  const bool battery = scaleBatteryShown_ && !extracting && !input_.settingsMode() && !targetSet;
   screen_.showScaleBattery(battery ? (int8_t)s.scaleBattery : ScreenController::NO_BATTERY);
   if (s.scaleShown && !targetSet) {
     const float weight = constrain(s.scaleGrams, -3000.0f, 3000.0f);
@@ -223,8 +223,8 @@ void ScreenFeed::showStatus(const MachineSnapshot &s) {
     screen_.showTemperatureError();   // the heater is off (see HeaterController)
   }
   screen_.showHeaterState(s.heaterOn);
-  screen_.setSettingsMode(s.settingsMode);
-  screen_.setSettingsBlink(s.settingsMode && s.settingsEditing);   // the row being set blinks in the settings mode (edit), not in the navigation
+  screen_.setSettingsMode(input_.settingsMode());
+  screen_.setSettingsBlink(input_.settingsMode() && input_.editing());   // the row being set blinks in the settings mode (edit), not in the navigation
   // The pressure: the compact top of the screen while something runs, under STEAM in the steaming mode
   screen_.showPressure(s.at, s.pressurePresent, s.active, s.bar, s.pressureValid);
 }

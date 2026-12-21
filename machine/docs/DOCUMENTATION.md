@@ -1371,11 +1371,13 @@ src/
   UiConfig.h               gestures, screen durations, animations
   Debug.h                  serial traces
   coffee/
-    CoffeeMachine          the application: owns every module (the settings in force, and their draft in its ParameterEditor), does what the user events ask
-    UserInput              the gestures (encoder, select and start buttons, steam switch) and the settings mode, turned into events for the machine
+    CoffeeMachine          the application: the control: owns every module and the settings in force, decides what the requests of the interface do
+    UserInterface          the user's side: what the gestures do, the settings mode, the draft of the settings and the screen; reads the snapshot only
+    MachineRequests        what the interface asks of the control (starts, stops, tare, settings validated, weight of CAL): the only way back
+    UserInput              the gestures (encoder, select and start buttons, steam switch) and the settings mode, turned into events for the interface
     ParameterPanel         the changes of the settings being edited that the screen follows: the editor first, then the screen told
     MachineSnapshot        what the machine is in a pass (temperature, pressure, extraction, scale, modes), taken once after the control
-    ScreenFeed             what the screen shows of the machine, read from the snapshot and the settings only (section 4 of a pass)
+    ScreenFeed             what the screen shows of the machine, read from the snapshot, the draft of the settings and the settings mode only (section 4 of a pass)
     ExtractionController   extraction state machine: phases, setpoints of the pump, safeties, cup volume
     ShotLearning           what is learned from the extractions outside the settings (stop delays, barloss, first drop), kept per profile and written when quiet
     MachineModes           the steaming mode, the cooldown of the boiler that follows it and the standby; whether the boiler may heat
@@ -1410,7 +1412,7 @@ src/
     Settings               saved values (EEPROM)
     StorageScheduler       the writes to the data flash that can wait, their order: one block operation at most per pass, none unless quiet
     ParameterEditor        the settings being edited, the parameter selected, the cycle, the limits, the entry of CAL (pure logic);
-                             owned by CoffeeMachine, read by the screen
+                             owned by UserInterface, read by the screen
     Journal                the last extractions and their flow curves (EEPROM ring)
   display/
     ScreenController       what is shown and when it is redrawn (dirty flags, fades of the rows); reads the ParameterEditor, never changes it

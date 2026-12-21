@@ -1,0 +1,36 @@
+/*
+  MachineRequests: what the user interface asks of the control (step 13c of logs/architecture_plan.md).
+
+      UserInterface (gestures, settings mode, screen) ──> MachineRequests ──> CoffeeMachine (starts, stops, safeties, settings in force)
+
+  The interface sends what the user wants, judged on the snapshot of the pass before; the control decides with its REAL state (a start
+  may be refused: the next snapshot says what happened). Nothing comes back from a request, and the interface never reads
+  the state of the control again right after one: on the ESP32 these calls become messages in a queue, handled later.
+
+  The order counts: before a start or a flush the interface sends the weight of CAL (cupWeightEntered()), then the settings
+  (settingsValidated()), THEN the push. A queue keeps that order.
+*/
+
+#pragma once
+#include <stdint.h>
+#include "../settings/Settings.h"
+
+class MachineRequests {
+  public:
+    virtual void activity(uint32_t at) = 0;   // an action of the user at that time: the standby and the timeouts start again
+    virtual void wake() = 0;                  // the first action in standby: it only wakes the machine
+
+    virtual void startPushed() = 0;           // the start / stop button: start, stop, resume, clear an error, cancel... as the state says
+    virtual void selectPushed(bool warm) = 0;   // the select button outside the settings mode: flush (or its stop); warm: the warm up
+    virtual void tareAsked() = 0;             // a tare of the scale, at rest
+    virtual void steamSwitched(bool closed) = 0;   // the steam switch moved
+
+    // What the user set is validated: these settings are in force from now on. Their loss is not taken: it is the control's, which
+    // corrects it with the weighings (the draft may still hold the one of before).
+    virtual void settingsValidated(const Settings &settings) = 0;
+    // CAL is over: the weight of the cup of the last extraction; changed: the user entered it (else the estimate was left as it was)
+    virtual void cupWeightEntered(uint8_t grams, bool changed) = 0;
+
+  protected:
+    ~MachineRequests() {}
+};

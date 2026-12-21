@@ -41,9 +41,8 @@ void MachineModes::checkSteamTimeout(uint32_t now) {
 
 // The steaming mode (the steam switch): the heater regulates the steaming temperature, there is no extraction (it is not
 // updated: no volume is read, the start button does nothing), and the screen shows the temperature alone. What was being set
-// is validated first (and the mode of the machine stays as it is).
+// is validated by the interface, which sees the mode start in the same pass (UserInterface::followMachine()).
 void MachineModes::enterSteaming() {
-  m_.host.endSettingsMode();
   stopCooldown();
   m_.host.saveSettings();
   steaming_ = true;

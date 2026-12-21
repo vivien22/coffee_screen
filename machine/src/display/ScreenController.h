@@ -3,7 +3,7 @@
 
   It holds the value currently shown in each field and the parameter drawn large; fields are redrawn only when marked dirty.
   The settings being edited and the parameter selected are NOT its own: they are in the ParameterEditor of the machine, which it
-  only reads (begin()). Whoever changes the editor (CoffeeMachine, coffee/ParameterPanel) tells the screen afterwards what changed
+  only reads (begin()). Whoever changes the editor (coffee/UserInterface, coffee/ParameterPanel) tells the screen afterwards what changed
   (showSelection(), parameterAdjusted(), profileChosen(), settingsReplaced()...), so that it can fade or roll the rows.
   The only module that calls Display.h; it knows nothing about the sensors or the heater,
   which are pushed to it through the show...() methods.
@@ -214,7 +214,7 @@ class ScreenController {
     static bool blinkingTag(uint8_t tag) { return tag == PHASE_TAG_FLUSH || tag == PHASE_TAG_WARM; }
     void showExtractionValues(uint16_t volumeValue, PhaseTag volumeTag, uint16_t durationValue, PhaseTag durationTag);
 
-    const ParameterEditor *editor_ = nullptr;   // the settings being edited and the parameter selected: the machine's, read only
+    const ParameterEditor *editor_ = nullptr;   // the settings being edited and the parameter selected: the interface's, read only
     const Settings &settings() const { return editor_->settings(); }   // working values (may not be saved)
     // The parameter drawn large. The one selected in the editor while a navigation settles (see selectionMoved()), or just before
     // the screen is told of a change: the fades start from what is drawn.

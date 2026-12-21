@@ -1,7 +1,7 @@
 /*
   UserInput: the gestures of the user turned into events (step 4a of logs/architecture_plan.md).
 
-      encoder (turns, pushes, hold), select button, start button, steam switch ──> UserEvent ──> UserInputHost (CoffeeMachine)
+      encoder (turns, pushes, hold), select button, start button, steam switch ──> UserEvent ──> UserInputHost (UserInterface)
 
   It owns the input drivers and the state of the gestures: what the push of the select button that is going on may still do, the
   double push window, and the settings mode (in it, navigation or edit) with its timeout. It decides what a gesture MEANS; what the
@@ -10,7 +10,7 @@
 
   The host answers the few questions a gesture depends on (standby, profile screen, something running, a flush running). The host
   changes the settings mode through enterSettingsMode() / endSettingsMode() / setEditing(): its conditions (nothing running, not in
-  the steaming mode...) and what comes with it (the volume selected, the settings saved) are machine matters.
+  the steaming mode...) and what comes with it (the volume selected, the settings validated) are not matters of the gestures.
 
   On the ESP32 this becomes the interface task: the events go into a queue for the control task.
 */
@@ -46,7 +46,7 @@ struct UserEvent {
   uint32_t at;     // millis() when the gesture was read: the time of the activity
 };
 
-// What the gestures ask of the machine (CoffeeMachine implements it)
+// What the gestures ask (UserInterface implements it: it answers with the snapshot of the last pass)
 class UserInputHost {
   public:
     virtual bool inStandby() const = 0;          // the first action only wakes the machine

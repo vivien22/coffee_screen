@@ -29,7 +29,7 @@ struct ScreenRig : ScreenController {
   void leaveSteaming(bool cooldown = false) { panel.leaveSteaming(cooldown); }
   void endCooldown() { panel.endCooldown(); }
 
-  // CAL, as CoffeeMachine::validateCalibration() does it
+  // CAL, as UserInterface::validateCalibration() and the machine do it
   void offerCalibration(uint16_t estimateMl) { editor.offerCalibration(estimateMl); }
   bool calibrationAvailable() const { return editor.calibrationAvailable(); }
   bool calibrationChanged() const { return editor.calibrationChanged(); }
