@@ -44,6 +44,9 @@ void CoffeeMachine::update() {
   oddPass_ = !oddPass_;
 
   // ----- Console -----
+  // How long this pass may wait for whoever reads the console, in all (platform/ConsoleOut.h): every answer and every line printed
+  // until the end of the pass draws on it. The state now says which budget; an answer printed after something started says its own.
+  consolePassStart(control_.flashQuiet());
   updateConsole();
 
   // ----- 1. User actions -----

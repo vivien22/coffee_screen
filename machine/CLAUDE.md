@@ -139,11 +139,16 @@ CJMCU-111 encoder, MAX31865 + PT100, heater driven by a model of the boiler, pum
   The USB write of the R4 waits without limit for the host (2026-12-05: reading from a phone rebooted the board). Since 2026-12-09 the
   answer to `j` goes out a little in each pass (`SerialConsole::continueJournal()`: what the USB takes, 2 ms, one curve search per pass;
   longest console pass ~29 ms, the checksum of one curve read from the data flash) so that it never stalls the pump regulation (the journal and the drawing of the screen take turns while it goes out, `oddPass_`); the longest pass with the pump of each AUTO extraction is kept in the journal entry (`slowPass`, 6 free bits, 2 ms steps) and shown as `| pass N ms` at the end of the line (not when 0); `p` also prints a `TASKS` line (longest time per task, pump on in brackets). Since the same day
-  console text goes through `platform/ConsoleOut` (never more than `availableForWrite()`, dropped when nothing is read; the command `d` too since
+  console text goes through `platform/ConsoleOut` (never more than `availableForWrite()`; the command `d` too since
   2026-12-08, and the `DEBUG_PRINT` traces are dropped when the buffer is short): do not use `Serial.print` for the console.
-  `consoleStart(idle)` before each answer decides its waits by the state at THAT moment: a line printed later (the calibration) starts an
-  answer of its own when the pump changed (`updateCalibration()`: the first line of a step comes in the pass that switched the pump on;
-  review R2 2026-12-21, test `calibrationLinesWait()`). `storage/BootLog` + `platformTrace()` (VBTBKR[500]) keep
+  The wait for a reader that stalls or reads slowly is a budget of the PASS (review R2 2026-12-21, chosen by the user: one pass answers
+  every letter and line that came, so waits per answer added up): `consolePassStart(idle)` at the top of `CoffeeMachine::update()`,
+  `CONSOLE_PASS_IDLE_MS` 1 s in all at rest, `CONSOLE_PASS_BUSY_MS` 100 ms in all while the pump may run; once spent, the rest of what
+  the pass prints is dropped at once. `consoleStart(idle)` before each answer says which budget applies by the state at THAT moment
+  (what the pass already waited counts against either): a line printed in the pass that switches the pump on is an answer of its own
+  (`updateCalibration()`). The console does not feed the watchdog. A reader that keeps up loses nothing (`s`
+  and `p` are under 1 KB); a slower one loses the end of what a pass prints: accepted by the user. Do not add a wait of its own to an
+  answer. Tests `consolePassBudget()` and `calibrationLinesWait()` of `test_machine`, `test_serial_console`. `storage/BootLog` + `platformTrace()` (VBTBKR[500]) keep
   why and where it restarted. `../web/journal_viewer.html` (double-click `../web/read_journal.bat`: Chrome or Edge, Web Serial, sends `j`, closes the
   port, draws; `#test` = self test, `#demo` = example) or `tools/journal_view.py --port COM12` ask and draw. The old sketch `tools/journal_dump.cpp` is gone. Tests: `test_journal`, `test_serial_console` (the stub `Serial` of
   `test/stubs/Arduino.h` keeps `out` and gives `in`) and `journal()` of `test_machine`.

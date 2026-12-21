@@ -45,7 +45,10 @@ struct SerialT {
   void print(long v) { out += std::to_string(v); }
   void print(unsigned long v) { out += std::to_string(v); }
   void println(const char *s) { out += s; out += "\n"; }
-  int room = 1 << 20;   // what the USB buffer takes; 0 = the host does not read any more (availableForWrite() then lets the time pass)
+  // What the USB buffer takes. 0 = the host does not read any more (availableForWrite() then lets 10 ms pass). -1 = a slow reader:
+  // one byte every 900 ms (slowByteAt: when the next one is taken), 10 ms passing at each call in between.
+  int room = 1 << 20;
+  unsigned long slowByteAt = 0;
   int availableForWrite();
   void write(const uint8_t *data, size_t size) { out.append((const char *)data, size); }
   void flush() {}

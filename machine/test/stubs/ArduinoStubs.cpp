@@ -109,4 +109,12 @@ bool platformPressureTake(PressureWindow &window) {
   return true;
 }
 uint32_t platformPressureLost() { return 0; }
-int SerialT::availableForWrite() { if (room == 0) stubNow += 10; return room; }
+int SerialT::availableForWrite() {
+  if (room == -1) {   // the slow reader: a byte now and then
+    if (stubNow >= slowByteAt) { slowByteAt = stubNow + 900; return 1; }
+    stubNow += 10;
+    return 0;
+  }
+  if (room == 0) stubNow += 10;
+  return room;
+}

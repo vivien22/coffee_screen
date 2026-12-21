@@ -2438,4 +2438,57 @@ static void calibrationLinesWait(){
   printf("calibration lines wait: ok\n");
 }
 
-int main(){ selectButton(); SPI.hook=answer; probeAt(93.0); scenario(); water(); selectRefused(); autoSave(); noWater(); temperatureError(); startup(); manualMode(); calibration(); turnOverResult(); startButton(); journal(); coldBoiler(); remoteSettings(); bootLog(); steaming(); steamTimeout(); steamSwitch(); flashOutsideExtraction(); stopDelay(); weighed(); weighedArc(); standby(); boilerOff(); overpressure(); profiles(); ownValuesAndCycle(); manualAndTime(); pressureCalibration(); valveByHand(); settingsNavigation(); holdArc(); tare(); calWithdrawnThenValidated(); calWithdrawnValidatedAtNextStart(); weightWithoutOffer(); scaleBattery(); regulationGrid(); pumpPassesCounted(); journalAndScreenApart(); slowPassJournaled(); screenOffNever(); journalNotified(); settledShownThenWritten(); journalKeepsItsSettings(); modesFollowed(); draftAndInForce(); startsSeen(); requestOrder(); gesturesOnSnapshot(); snapshot(); consoleOnSnapshot(); calibrationDuringTare(); calibrationLinesWait(); printf(fails?"%d FAIL\n":"ALL OK\n",fails); return fails!=0; }
+// The console waits for a reader that stalls or reads slowly (platform/ConsoleOut.h), and ONE pass answers every letter and line that
+// came: the wait is a budget of the PASS, shared by all its answers. At rest a pass never waits more than 1 s in all (the heater relay
+// keeps its state meanwhile, the probe is not read); with the pump on, 100 ms in all (the overpressure is not checked meanwhile).
+// The watchdog is never fed by the console: no pass can come near WATCHDOG_MS, so a loop that hangs there is still reset.
+static unsigned long consolePass(CoffeeMachine&m,const char*in,int room,const char*label){
+  Serial.out.clear(); Serial.in=in; Serial.room=room; Serial.slowByteAt=0;
+  const unsigned long kicks=watchdogKicks; t+=10; const unsigned long before=t;
+  m.update();
+  const unsigned long lasted=t-before;
+  printf("  %-52s pass %5lu ms | watchdog kicks %lu | %3zu bytes out\n",label,lasted,watchdogKicks-kicks,Serial.out.size());
+  CHECK(watchdogKicks==kicks);
+  // the reader is back: the next pass answers whole again
+  Serial.room=1<<20; Serial.in="v"; Serial.out.clear(); t+=10; m.update();
+  CHECK(Serial.out.find("VERSION ")==0 && Serial.out.find("UPTIME ")!=std::string::npos && Serial.out.back()=='\n');
+  Serial.in.clear(); Serial.out.clear();
+  for(int i=0;i<5;i++) step(m,20);
+  return lasted;
+}
+static void consolePassBudget(){
+  memset(EEPROM.mem,0xFF,sizeof(EEPROM.mem)); SettingsStore st; st.load(); SAVE(st,preinfusion,0); SAVE(st,preinfusionWait,0); SAVE(st,volume,90);
+  pins[PIN_START_BUTTON]=1; pins[PIN_SELECT_BUTTON]=1; pins[PIN_STEAM_SWITCH]=1;
+  CoffeeMachine m; t+=1000; m.begin();
+  for(int i=0;i<50;i++) step(m,20);
+  printf("console, one wait budget per pass:\n");
+  // a reader that keeps up loses nothing and waits for nothing: the longest answers (the list of the settings, the performance lines)
+  Serial.out.clear(); Serial.in="s\n"; unsigned long before=t; m.update();
+  CHECK(t==before && Serial.out.find("SETTINGS\n")==0 && Serial.out.rfind("END\n")==Serial.out.size()-4);
+  printf("  the list s: %zu bytes\n",Serial.out.size());
+  Serial.out.clear(); Serial.in="p"; before=t; m.update();
+  CHECK(t==before && Serial.out.find("BOOT")!=std::string::npos && Serial.out.back()=='\n');
+  printf("  the answer p: %zu bytes\n",Serial.out.size());
+  // at rest: 1 s in all, however many answers the pass has and whatever the reader does
+  CHECK(consolePass(m,"v",0,"rest, reader stalled, v")<=1000);
+  CHECK(consolePass(m,"vvvvvvvvvv",0,"rest, reader stalled, 10 x v")<=1000);
+  CHECK(consolePass(m,"pvpvpvpvpvpvpvpvpvpv",0,"rest, reader stalled, 10 x (p v)")<=1000);
+  CHECK(consolePass(m,"s\n",0,"rest, reader stalled, s")<=1000);
+  CHECK(consolePass(m,"s\n",-1,"rest, 1 byte / 900 ms, s")<=1000);
+  CHECK(consolePass(m,"vvvv",-1,"rest, 1 byte / 900 ms, 4 x v")<=1000);
+  CHECK(consolePass(m,"c zero\nvvvv",0,"rest, reader stalled, a line and 4 x v")<=1000);
+  // the pump on: 100 ms in all (ten letters were 1 s without an overpressure check; sixty would have outlasted the watchdog)
+  pressStart(m); for(int i=0;i<5;i++){ flowOf(m).in+=0.5f; step(m,100); }
+  CHECK(extractionOf(m).isActive() && PUMPON);
+  CHECK(consolePass(m,"v",0,"extraction, reader stalled, v")<=100);
+  CHECK(consolePass(m,"vvvvvvvvvv",0,"extraction, reader stalled, 10 x v")<=100);
+  { std::string sixty(60,'v'); CHECK(consolePass(m,sixty.c_str(),0,"extraction, reader stalled, 60 x v")<=100); }
+  CHECK(consolePass(m,"vvvv",-1,"extraction, 1 byte / 900 ms, 4 x v")<=100);
+  CHECK(consolePass(m,"pdbev",0,"extraction, reader stalled, p d b e v")<=100);
+  CHECK(extractionOf(m).isActive() && PUMPON);
+  extractionOf(m).stop(EXTRACTION_FINISHED); journalOf(m).forget();
+  for(int i=0;i<300;i++) step(m,20);
+  Serial.in.clear(); Serial.out.clear();
+}
+
+int main(){ selectButton(); SPI.hook=answer; probeAt(93.0); scenario(); water(); selectRefused(); autoSave(); noWater(); temperatureError(); startup(); manualMode(); calibration(); turnOverResult(); startButton(); journal(); coldBoiler(); remoteSettings(); bootLog(); steaming(); steamTimeout(); steamSwitch(); flashOutsideExtraction(); stopDelay(); weighed(); weighedArc(); standby(); boilerOff(); overpressure(); profiles(); ownValuesAndCycle(); manualAndTime(); pressureCalibration(); valveByHand(); settingsNavigation(); holdArc(); tare(); calWithdrawnThenValidated(); calWithdrawnValidatedAtNextStart(); weightWithoutOffer(); scaleBattery(); regulationGrid(); pumpPassesCounted(); journalAndScreenApart(); slowPassJournaled(); screenOffNever(); journalNotified(); settledShownThenWritten(); journalKeepsItsSettings(); modesFollowed(); draftAndInForce(); startsSeen(); requestOrder(); gesturesOnSnapshot(); snapshot(); consoleOnSnapshot(); calibrationDuringTare(); calibrationLinesWait(); consolePassBudget(); printf(fails?"%d FAIL\n":"ALL OK\n",fails); return fails!=0; }

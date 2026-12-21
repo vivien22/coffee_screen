@@ -303,6 +303,57 @@ int main() {
     CHECK(watchdogKicks == kicks && Serial.out == whole);
   }
 
+  // ---- the wait for a reader that stalls is a budget of the PASS (platform/ConsoleOut.h): the answers of one pass share it
+  {
+    const unsigned long kicks = watchdogKicks;
+    Serial.room = 0; Serial.out.clear();
+    consolePassStart(true);
+    unsigned long start = t;
+    consoleStart(true); consolePrintln("FIRST");
+    CHECK(t - start == CONSOLE_PASS_IDLE_MS && consoleDropped());   // the first answer of the pass spends it
+    start = t;
+    consoleStart(true); consolePrintln("SECOND");
+    consolePrintln("THIRD");   // (a line printed without an answer of its own)
+    CHECK(t == start && consoleDropped());   // the others are dropped at once
+
+    // the pump may run: the short budget, shared the same way
+    consolePassStart(false);
+    start = t;
+    consoleStart(false); consolePrintln("FIRST");
+    consoleStart(false); consolePrintln("SECOND");
+    CHECK(t - start == CONSOLE_PASS_BUSY_MS);
+    // what the pass has waited counts against either budget: an answer at rest (the pump has just stopped) gets the rest of the long
+    // one, and an answer with the pump on, after an idle one that waited longer than the short one, none at all
+    start = t;
+    consoleStart(true); consolePrintln("THIRD");
+    CHECK(t - start == CONSOLE_PASS_IDLE_MS - CONSOLE_PASS_BUSY_MS);
+    consolePassStart(true);
+    Serial.room = -1; Serial.slowByteAt = t + 300;   // a reader that takes a byte after 300 ms, then one every 900 ms
+    start = t;
+    consoleStart(true); consolePrint("a");
+    CHECK(t - start == 300 && Serial.out == "a" && !consoleDropped());
+    start = t;
+    consoleStart(false); consolePrintln("TARE");   // (as the line of a start: the pump is starting)
+    CHECK(t == start && consoleDropped() && Serial.out == "a");
+    // a slow reader spends the budget like one that stalls: the bytes it took, then nothing more of that pass
+    consolePassStart(true);
+    Serial.out.clear(); Serial.slowByteAt = 0;
+    start = t;
+    consoleStart(true); consolePrintln("SLOWLY"); consoleStart(true); consolePrintln("SLOWLY");
+    CHECK(t - start == CONSOLE_PASS_IDLE_MS && Serial.out == "SL");
+
+    // the next pass has its budget again, also for a line printed without an answer of its own (a calibration prints its result over
+    // several passes); a buffer that takes a few bytes at a time without making anything wait costs nothing
+    Serial.room = 3; Serial.out.clear();
+    consolePassStart(true);
+    start = t;
+    consolePrintln("RESULT 1"); consoleStart(true); consolePrintln("RESULT 2");
+    CHECK(t == start && Serial.out == "RESULT 1\nRESULT 2\n" && !consoleDropped());
+    CHECK(watchdogKicks == kicks);   // the console never feeds the watchdog: no pass waits long enough to need it
+    Serial.room = 1 << 20; Serial.out.clear();
+    consolePassStart(true);
+  }
+
   // ---- the command v: the version (src/Version.h), the text the ESP32 bridge reads
   {
     Serial.out.clear(); Serial.in = "v";

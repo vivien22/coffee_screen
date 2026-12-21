@@ -377,11 +377,18 @@ until the reboot, `p` does not erase them): `PROBE out 1/7 | 12 s | rtd 0x0000 |
 one first, e.g. `BOOT watchdog, power-on, power-on` (`power-on`, `low voltage`, `watchdog`, `software`, `other (reset button,
 upload)`; kept in the EEPROM from address 8110, written 30 s after the start, not at once: a supply that fails again and again does not erase the block of the profile values each time, `src/storage/BootLog.h`). A restart by the watchdog also says
 where the loop was and which command of the console came last, e.g. `watchdog (in screen, last command j)`; inside the console it names the call: `usb room`, `usb write`, `usb flush` or
-`journal read`. The console does not wait
-for the other end (except the debugging command `d`): when nothing is read any more, the rest of an answer is dropped (`src/platform/ConsoleOut.h`).
-It waits 1 s without progress (15 s in all) at rest, 100 ms (300 ms) while the pump may run, judged when the answer starts; the
-first line of a step of the pressure calibration, printed in the pass that switches its pump on, is an answer of its own with the
-short wait (review 2026-12-21), and its result lines another one, idle.
+`journal read`. The console never waits long
+for the other end: it writes no more than the USB buffer takes, and the wait for room in it is a budget of the PASS of the main loop
+(`src/platform/ConsoleOut.h`, `consolePassStart()` at the top of `CoffeeMachine::update()`), shared by every answer and line the pass
+prints (one pass answers every letter that came: waits counted per answer added up). A pass waits **1 s in all** at rest
+(`CONSOLE_PASS_IDLE_MS`; the heater relay keeps its state meanwhile) and **100 ms in all** while the pump may run
+(`CONSOLE_PASS_BUSY_MS`; the pump is not regulated and the overpressure not checked meanwhile), whatever the reader does (stalled, or
+taking a byte now and then); once the budget is spent, the rest of what the pass prints is dropped at once. Which of the two applies is
+the state when each answer starts (`consoleStart(idle)`): the first line of a step of the pressure calibration and the `TARE` of a
+start, printed in the pass that switches the pump on, get the short one. A reader that keeps up loses nothing (the longest answers,
+`s` and `p`, are under 1 KB and go out without any wait; `j` goes out a little per pass and never waits); a reader slower than
+about 1 KB a second loses the end of what a pass prints, and may get the start of a line without its end. The console does not feed
+the watchdog: no pass comes near `WATCHDOG_MS`, so a loop that hangs in the USB is still reset.
 
 The answer to `j` (about 20 to 40 KB) is NOT written in one go, which kept the loop about 700 ms and would have stalled the pressure
 regulation and the weights of the scale during an extraction: `SerialConsole::continueJournal()` writes a little in each pass, only what
