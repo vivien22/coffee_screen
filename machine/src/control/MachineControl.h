@@ -1,0 +1,195 @@
+/*
+  MachineControl: the control of the machine. It owns every module that measures, decides or drives, and connects them:
+
+      requests of the user (MachineRequests) ───┐
+      requests of the console (ConsoleRequests) ┼──> extraction / settings in force / modes ──> pump, valve, heater
+      weights of the scale ─────────────────────┘
+      temperature probe ──> heater controller (+ the flow of the extraction)
+      extraction, temperature, heater, modes ──> the snapshot ──> whoever shows the machine
+
+  What it does: starts, stops, flush, warm up, the tare and its wait, the calibration of the pressure, the safeties (overpressure,
+  dimmer), the loss and its corrections (CAL, the scale), the journal of the extractions, the writes to the data flash. The modules
+  (TemperatureSensor, HeaterController, ExtractionController, CupCounter, ShotLearning, MachineModes...) do not know each other:
+  every decision that involves several of them is here.
+
+  It knows NOTHING of the user's side: no screen, no gesture, no serial line (the layers forbid the includes). The only ways in are
+  its public members:
+    - what the user asks (model/MachineRequests.h) and what the console asks (model/ConsoleRequests.h), decided here on the REAL
+      state, whatever the one who asks believed (it judged on a snapshot);
+    - the steps of a pass, which the application calls in their order (app/CoffeeMachine.cpp): this class has no loop of its own and
+      measures no time of its own, so that the order of a pass is written in ONE place;
+    - the snapshot (model/MachineSnapshot.h), taken once per pass, and the settings in force, both read only: all that the screen
+      and the console know of the machine. What they must see once (the scale has just connected) is a count in the snapshot.
+
+  The settings in force are its own (settings_): the control, the boiler, the modes, the journal and the storage read them. What
+  the user is setting is a draft, in the interface; settingsValidated() is the only way from the draft to the settings in force (the
+  phone replaces them: replaceSettings(), and the application replaces the draft). The steaming mode, the cooldown of the boiler and
+  the standby are modes_ (MachineModes.h), which also tells the boiler whether it may heat.
+
+  The data flash: the writes that can wait are storage_ (storage/StorageScheduler.h), run by updateStorage(); it never writes
+  while the pump may have to stop (flashQuiet()), and the application adds when the screen allows it. The writes that cannot wait
+  (the settings before a start, the journal entry before a value it was made with changes) are done here, at once.
+
+  On the ESP32 this is the control task: the requests become messages of a queue, the snapshot a copy taken under a mutex.
+*/
+
+#pragma once
+#include <Arduino.h>
+
+#include "../drivers/FlowSensor.h"
+#include "../drivers/PumpDimmer.h"
+#include "../drivers/PressureSensor.h"
+#include "../drivers/TemperatureSensor.h"
+#include "../model/Settings.h"
+#include "../model/MachineSnapshot.h"
+#include "../model/MachineRequests.h"
+#include "../model/ConsoleRequests.h"
+#include "../storage/SettingsStore.h"
+#include "../storage/StorageScheduler.h"
+#include "../pump/PressureCalibration.h"
+#include "../boiler/HeaterController.h"
+#include "ExtractionJournal.h"
+#include "JournalLines.h"
+#include "ExtractionController.h"
+#include "ShotLearning.h"
+#include "MachineModes.h"
+
+class MachineControl : public MachineRequests, public ConsoleRequests, private MachineModesHost {
+  public:
+    MachineControl();
+
+    // ----- The start, in this order. The application records why the board restarted between the first two, and the interface
+    // shows its welcome picture between the last two (the sensors start under it).
+    void beginOutputs();   // the heater, the pump and the valve off, before anything else
+    void loadSettings();   // the settings in force, from the data flash
+    void beginSensors();   // the probe, the flow sensors, the transducer; the setpoint, the loss, what was learned; the first snapshot
+
+    // ----- What the machine is: read only -----
+    // As taken in the last pass (after the control and the boiler, before the screen): see MachineSnapshot.h
+    const MachineSnapshot &snapshot() const { return snapshot_; }
+    const Settings &settings() const { return settings_; }   // in force
+    const Journal &journal() const { return journal_.journal(); }   // the last extractions, as the console sends them
+
+    // ----- What the user asks (MachineRequests, sent by ui/UserInterface) -----
+    void activity(uint32_t at) override;
+    void wake() override;
+    void startPushed() override;   // extraction running: handleExtractionPush(); nothing running: the tare if needed, then the start
+    void selectPushed(bool warm) override;   // short (flush, or its stop), double or long (warm up)
+    void tareAsked() override;     // short push of the encoder: a tare, when nothing runs and the scale is there
+    void steamSwitched(bool closed) override;
+    void settingsValidated(const Settings &settings) override;   // the draft becomes the settings in force (but their losses)
+    void cupWeightEntered(uint8_t grams, bool changed) override;   // CAL: the weight goes to the journal (if changed), the loss (or barloss: learning_) is corrected
+
+    // ----- What the serial console asks (ConsoleRequests, sent by console/ConsoleCommands) -----
+    bool flashQuiet() const override;   // nothing that a block operation of the flash could delay is going on
+    float flowStopDelay(uint8_t profile) override { return learning_.flowStopDelay(profile); }
+    float scaleStopDelay() override { return cup_.scaleStopDelaySeconds(); }
+    float barLoss(uint8_t profile) override { return learning_.barLoss(profile); }
+    void firstDropValues(uint8_t profile, float &delaySeconds, float &typicalMl) override {   // for the list of the settings
+      learning_.firstDropValues(profile, delaySeconds, typicalMl);
+    }
+    bool usesFirstDrop(const Settings &view, uint8_t profile) override { return ShotLearning::usesFirstDrop(view, profile); }
+    void setLearnedValue(const char *name, uint8_t profile, float seconds) override;   // the journal entry that waits is written first
+    bool startCalibration(PressureCalibrationStep step, uint32_t now, uint8_t level) override;   // checked again: false = refused
+    bool stopCalibration(const char *why) override;   // true if one was running (stopped)
+    bool openValve(bool open) override;   // checked again: false = refused (closing is always accepted)
+    float pressureBar() override { return pressure_.bar(); }
+    float pressureZero() override { return pressure_.zeroRatio(); }
+    void setPressureZero(float ratio) override;
+    void pressureStatus(char *text, size_t size) override { pressure_.takeStatus(text, size); }
+    void probeDiagnosis(char *text, size_t size) override { temperature_.takeDiagnosis(text, size); }
+    bool probeOutOfRangeLine(uint8_t index, char *text, size_t size) override { return temperature_.outOfRangeLine(index, text, size); }
+    void dimmerStatus(uint32_t now, char *text, uint16_t size) override { dimmer_.takeStatus(now, text, size); }
+
+    // The settings changed from the phone replace those in force: applied and WRITTEN at once (the entry of the journal that waits
+    // first). Asked by the application, which replaces the draft of the interface too: not a request of the console alone.
+    void replaceSettings(const Settings &settings, bool boilerSwitched);
+
+    // ----- The steps of a pass, in the order the application calls them (app/CoffeeMachine.cpp: update()) -----
+    // What came by the serial line
+    void scaleWeight(float grams, uint32_t at) { cup_.sample(grams, at); }   // a weight of the Bluetooth scale (volume/Scale.h)
+    void scaleBatteryArrived(uint8_t percent, uint32_t at);   // its battery: the scale has just connected
+
+    // After the gestures: the extraction asked by the start button waits for the tared weight
+    bool startWaitsForTare() const { return tareStartPending_; }
+    void updateTareStart(uint32_t now);
+
+    void updatePressure(uint32_t now);   // the transducer, filtered, and the overpressure safety
+    void updateWater(uint32_t now);      // what drives the pump and the valve: the extraction, the cooldown, the calibration, the valve by hand
+
+    bool pumpOn() const { return extraction_.pumpLevel() > 0; }
+    void updateDimmer(uint32_t now);     // the level of the extraction to the dimmer (drivers/PumpDimmer.h)
+    void checkDimmerFault();             // the dimmer hung while the pump runs: everything stops
+
+    void checkSteamTimeout(uint32_t now) { modes_.checkSteamTimeout(now); }   // the steaming mode forgotten: back to the brewing, through the cooldown
+
+    // The writes to the data flash that waited: ONE block at most, none while the pump may have to stop (flashQuiet()), and none
+    // unless the application says the screen allows it (screenQuiet). snapshotStale(): the snapshot of the last pass no longer says
+    // what the machine is, in a way the screen will draw in this very pass.
+    bool snapshotStale() const;
+    void updateStorage(uint32_t now, bool screenQuiet) { storage_.run(now, flashQuiet() && screenQuiet); }
+
+    void updateProbe(uint32_t now) { temperature_.update(now); }
+    void updateStandby(uint32_t now) { modes_.updateStandby(now); }   // before the heater: an extraction wakes the machine
+    void updateHeater(uint32_t now);     // with what the modes allow
+
+    void takeSnapshot(uint32_t now);     // what the machine is now: snapshot_ from the modules, once per pass (again if the steaming mode starts)
+
+    // After the screen was fed: the steaming mode asked starts once nothing is going on (true: it has started; the snapshot is to be
+    // taken again, so that the interface sees it in this very pass)
+    bool enterSteamingWhenFree(uint32_t now) { return modes_.enterSteamingWhenFree(now); }
+
+    // The pass that began at startedAtUs (micros()) ran with the pump on from its start to its end: the longest one of the extraction
+    // going on is kept for its line of the journal
+    void notePumpPass(uint32_t startedAtUs);
+
+  private:
+    void startExtraction(uint32_t pressTime);   // write the settings and start the AUTO extraction
+    void askTare();            // the line "TARE" on the console: the bridge or the phone app tares the scale
+    void handleExtractionPush();   // what the start / stop button does while something runs: end the extraction, the flush or the warm up
+    void startFlush();         // push of the select button, nothing running
+    void startWarm();          // double or long push of the select button: replaces the flush
+    bool readyForWater();      // a flush or a warm up can start: the settings are written
+    void captureJournal();     // the extraction is over: its line for the journal is made (and the recording of its curve stops)
+    void checkPressure(uint32_t now);   // the overpressure safety: stops everything for good, journalled
+    void calibrateByWeight();     // the scale weighed the cup: the loss (or barloss: learning_) is corrected with the weight, no CAL offered
+    void updateExtraction(uint32_t now);   // (in updateWater(), not in the steaming mode)
+    void saveSettings() override;   // (MachineModesHost) the settings in force are to be saved (written SETTINGS_SAVE_DELAY_MS after the last change) and the setpoint is applied
+    void saveSettingsNow();    // the same, written at once (before an extraction starts)
+    void applySetpoint();      // the temperature setpoint of the mode to the heater
+    void applyCupSettings();   // the loss and the two learning gains of the settings to the cup counter (begin, start, phone)
+    void updateCalibration(uint32_t now);        // the pump and the valve of a step of the calibration, its lines
+    void updateManualValve();                    // the valve held by hand is taken back when something starts
+    bool busy() const;   // something runs, or has just ended: the valve by hand and the calibration wait
+    void writeJournalEntry();   // the entry that waits is written before a value it was made with changes
+
+    FlowSensor flow_;
+    SettingsStore store_;
+    ExtractionJournal journal_;   // the line and the flow curve of the AUTO extraction, for the journal of the last extractions
+    TemperatureSensor temperature_;
+    HeaterController heater_;
+    CupCounter cup_{flow_};   // the sources of the volume (flow sensors, scale) and what is learned on them (before extraction_ and learning_)
+    ExtractionController extraction_;
+    PressureSensor pressure_;   // the pressure transducer (read by a timer interrupt, filtered here)
+    PumpDimmer dimmer_;       // the power of the pump (the SSR, after it, is switched by the extraction)
+    ShotLearning learning_{extraction_, cup_, store_};   // the stop delays, barloss and first drop learned, and their writes (after both)
+    Settings settings_ = {};   // the settings in force, from settingsValidated(): what everything but the interface reads (before storage_ and modes_)
+    StorageScheduler storage_{store_, settings_, journal_, learning_};   // the writes to the data flash that can wait, and their order
+    MachineSnapshot snapshot_;        // taken by takeSnapshot() in every pass: the one instance
+    PressureCalibration calibration_;   // the steps of the calibration of the pressure (console line c)
+    bool calibrating_ = false;          // a step was running on the previous pass: its pump is stopped when it ends
+    bool manualValve_ = false;          // the valve opened by hand (console line o)
+
+    StartSettings startSettings_;     // the settings the last extraction started with (for the journal, JournalLines.h)
+    uint32_t slowPassUs_ = 0;         // the longest pass with the pump running in the extraction going on (for the journal, Journal.h)
+    bool tareStartPending_ = false;   // the start button was pushed, the extraction waits for the tared weight (updateTareStart)
+    uint32_t tareAskedAt_ = 0;
+    uint8_t scaleBattery_ = 0;        // the battery of the scale (%), from its last line
+    bool scaleBatteryKnown_ = false;  // a battery line was received: it is shown again when the scale goes
+    uint8_t scaleBatteryLines_ = 0;   // how many were received (wraps around) and when the last one came: the interface sees the scale
+    uint32_t scaleBatteryAt_ = 0;     // connect in the snapshot, and shows the battery a moment
+    bool calOffered_ = false;         // the last extraction can be calibrated with the weight of its cup, not weighed: CAL is in the menu
+    uint16_t calEstimateMl_ = 0;      // what it gave, the first value of CAL
+    // The steaming mode, the cooldown of the boiler, the standby and the time of the last action (after every module it refers to)
+    MachineModes modes_{{extraction_, flow_, temperature_, settings_, calibration_, *this}};
+};

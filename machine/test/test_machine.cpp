@@ -53,18 +53,18 @@ void drawSteamPressure(float b,bool v,bool sh){char s[40];snprintf(s,sizeof s,"s
 static bool has(const char*s){ for(auto&c:calls) if(c==s) return true; return false; }
 static void step(CoffeeMachine&m,unsigned long dt){ t+=dt; m.update(); }
 // The control and its modules, one helper each: when a module moves to another class, only its helper changes, not the tests.
-static CoffeeMachine &controlOf(CoffeeMachine&m){ return m; }   // what decides: the requests, the snapshot, the state of its own
-static FlowSensor &flowOf(CoffeeMachine&m){ return m.flow_; }
-static TemperatureSensor &probeOf(CoffeeMachine&m){ return m.temperature_; }
-static HeaterController &heaterOf(CoffeeMachine&m){ return m.heater_; }
-static CupCounter &cupOf(CoffeeMachine&m){ return m.cup_; }
-static ExtractionController &extractionOf(CoffeeMachine&m){ return m.extraction_; }
-static PressureSensor &pressureOf(CoffeeMachine&m){ return m.pressure_; }
-static ShotLearning &learningOf(CoffeeMachine&m){ return m.learning_; }
-static ExtractionJournal &journalOf(CoffeeMachine&m){ return m.journal_; }
-static PressureCalibration &calibrationOf(CoffeeMachine&m){ return m.calibration_; }
-static MachineModes &modesOf(CoffeeMachine&m){ return m.modes_; }
-static StorageScheduler &storageOf(CoffeeMachine&m){ return m.storage_; }
+static MachineControl &controlOf(CoffeeMachine&m){ return m.control_; }   // what decides: the requests, the snapshot, the state of its own
+static FlowSensor &flowOf(CoffeeMachine&m){ return m.control_.flow_; }
+static TemperatureSensor &probeOf(CoffeeMachine&m){ return m.control_.temperature_; }
+static HeaterController &heaterOf(CoffeeMachine&m){ return m.control_.heater_; }
+static CupCounter &cupOf(CoffeeMachine&m){ return m.control_.cup_; }
+static ExtractionController &extractionOf(CoffeeMachine&m){ return m.control_.extraction_; }
+static PressureSensor &pressureOf(CoffeeMachine&m){ return m.control_.pressure_; }
+static ShotLearning &learningOf(CoffeeMachine&m){ return m.control_.learning_; }
+static ExtractionJournal &journalOf(CoffeeMachine&m){ return m.control_.journal_; }
+static PressureCalibration &calibrationOf(CoffeeMachine&m){ return m.control_.calibration_; }
+static MachineModes &modesOf(CoffeeMachine&m){ return m.control_.modes_; }
+static StorageScheduler &storageOf(CoffeeMachine&m){ return m.control_.storage_; }
 // Every access of the tests to the settings and to the modes of the machine goes through these helpers: when they move to another
 // class (logs/architecture_plan.md), only the helpers change, not the tests.
 static const Settings &settings(CoffeeMachine&m){ return m.ui_.editor_.settings(); }   // the draft: what the user sees and edits
