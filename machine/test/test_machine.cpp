@@ -2200,4 +2200,59 @@ static void gesturesOnSnapshot(){
   printf("gestures judged on the snapshot: ok\n");
 }
 
-int main(){ selectButton(); SPI.hook=answer; probeAt(93.0); scenario(); water(); selectRefused(); autoSave(); noWater(); temperatureError(); startup(); manualMode(); calibration(); turnOverResult(); startButton(); journal(); coldBoiler(); remoteSettings(); bootLog(); steaming(); steamTimeout(); steamSwitch(); flashOutsideExtraction(); stopDelay(); weighed(); weighedArc(); standby(); boilerOff(); overpressure(); profiles(); ownValuesAndCycle(); manualAndTime(); pressureCalibration(); valveByHand(); settingsNavigation(); holdArc(); tare(); scaleBattery(); regulationGrid(); pumpPassesCounted(); journalAndScreenApart(); slowPassJournaled(); screenOffNever(); journalNotified(); settledShownThenWritten(); journalKeepsItsSettings(); modesFollowed(); draftAndInForce(); startsSeen(); requestOrder(); gesturesOnSnapshot(); snapshot(); printf(fails?"%d FAIL\n":"ALL OK\n",fails); return fails!=0; }
+// Step 15: the console sees the snapshot and the settings in force, and asks the control through requests
+static void consoleOnSnapshot(){
+  memset(EEPROM.mem,0xFF,sizeof(EEPROM.mem)); pins[PIN_START_BUTTON]=1; pins[PIN_STEAM_SWITCH]=1; pins[PIN_VALVE_RELAY]=0;
+  { // "s" during an edit: the list shows the settings in force; a change validates what is being set first, and keeps it
+    CoffeeMachine m; t=1000; m.begin(); pressureWindows(m,0.0f,10);
+    const int volume=inForce(m).volume;
+    toggleSettings(m); toggleEdit(m); turnActive(m,3); step(m,20);
+    CHECK(settings(m).volume==volume+3 && inForce(m).volume==volume);
+    Serial.out.clear(); Serial.in="s\n"; step(m,20);
+    char shown[40]; snprintf(shown,sizeof shown,"SET volume %d ",volume);
+    CHECK(Serial.out.find(shown)!=std::string::npos && inForce(m).volume==volume && settings(m).volume==volume+3);   // not validated by a list
+    Serial.out.clear(); Serial.in="s temp 95\n"; step(m,20);
+    CHECK(Serial.out=="OK temp 95\n" && inForce(m).temperature==95 && settings(m).temperature==95);
+    CHECK(inForce(m).volume==volume+3 && settings(m).volume==volume+3);   // what was being set is in force too
+    Serial.out.clear(); Serial.in="s temp 400\n"; step(m,20); CHECK(Serial.out=="ERR out of range\n" && inForce(m).temperature==95);
+  }
+  { // a refused line changes nothing of what is being set
+    CoffeeMachine m; t=1000; m.begin(); pressureWindows(m,0.0f,10);
+    const int volume=inForce(m).volume;
+    toggleSettings(m); toggleEdit(m); turnActive(m,3); step(m,20);
+    Serial.out.clear(); Serial.in="s nothing 1\n"; step(m,20);
+    CHECK(Serial.out=="ERR unknown name\n" && inForce(m).volume==volume && settings(m).volume==volume+3);
+  }
+  { // two commands in the same pass: the second is decided on the real state, not on the snapshot
+    CoffeeMachine m; t=1000; m.begin(); pressureWindows(m,0.0f,10);
+    for(int i=0;i<5;i++) pressureWindows(m,0.0f,16);
+    Serial.out.clear(); m.commands_.handleValveLine(" 1"); m.commands_.handleCalibrationLine("opv",t);   // the valve by hand, then a calibration
+    CHECK(Serial.out.find("VALVE open\n")==0 && m.calibration_.active() && m.manualValve_);   // (the pass takes the valve back: below)
+    step(m,20); CHECK(!m.manualValve_ && m.calibration_.active());
+    Serial.out.clear(); m.commands_.handleCalibrationLine("opv",t); CHECK(Serial.out=="ERR busy\n");   // the snapshot is older than the first one
+    Serial.out.clear(); m.commands_.handleValveLine(" 1"); CHECK(Serial.out=="VALVE refused (busy)\n");
+    Serial.in="c stop\n"; step(m,20);
+    // the other way round: a calibration, then the valve, in one pass
+    Serial.out.clear(); m.commands_.handleCalibrationLine("filter",t); m.commands_.handleValveLine(" 1");
+    CHECK(m.calibration_.active() && Serial.out.find("VALVE refused (busy)\n")!=std::string::npos && !m.manualValve_);
+  }
+  { // refusals while something runs
+    CoffeeMachine m; t=1000; m.begin(); pressureWindows(m,0.0f,10);
+    pressStart(m); for(int i=0;i<5;i++){ m.flow_.in+=0.5f; step(m,100); }
+    CHECK(m.extraction_.isActive());
+    Serial.out.clear(); Serial.in="s temp 90\n"; step(m,20); CHECK(Serial.out=="ERR busy\n" && inForce(m).temperature!=90);
+    Serial.out.clear(); Serial.in="s flowstop 0.6\n"; step(m,20); CHECK(Serial.out=="ERR busy\n");
+    Serial.out.clear(); Serial.in="c opv\n"; step(m,20); CHECK(Serial.out=="ERR busy\n" && !m.calibration_.active());
+    Serial.out.clear(); Serial.in="o 1\n"; step(m,20); CHECK(Serial.out=="VALVE refused (busy)\n" && !m.manualValve_);
+    Serial.out.clear(); Serial.in="s\n"; step(m,20); CHECK(Serial.out.find("SETTINGS")==0);   // the list can always be read
+    Serial.out.clear(); Serial.in="h\n"; step(m,20); CHECK(Serial.out.find("HEAT ")==0);
+  }
+  { // steaming and standby refuse too
+    CoffeeMachine m; t=1000; m.begin(); pressureWindows(m,0.0f,10);
+    steamOn(m); for(int i=0;i<3;i++) step(m,20);
+    Serial.out.clear(); Serial.in="s temp 90\n"; step(m,20); CHECK(Serial.out=="ERR busy\n");
+    Serial.out.clear(); Serial.in="c opv\n"; step(m,20); CHECK(Serial.out=="ERR busy\n");
+  }
+  printf("console on the snapshot: ok\n");
+}
+int main(){ selectButton(); SPI.hook=answer; probeAt(93.0); scenario(); water(); selectRefused(); autoSave(); noWater(); temperatureError(); startup(); manualMode(); calibration(); turnOverResult(); startButton(); journal(); coldBoiler(); remoteSettings(); bootLog(); steaming(); steamTimeout(); steamSwitch(); flashOutsideExtraction(); stopDelay(); weighed(); weighedArc(); standby(); boilerOff(); overpressure(); profiles(); ownValuesAndCycle(); manualAndTime(); pressureCalibration(); valveByHand(); settingsNavigation(); holdArc(); tare(); scaleBattery(); regulationGrid(); pumpPassesCounted(); journalAndScreenApart(); slowPassJournaled(); screenOffNever(); journalNotified(); settledShownThenWritten(); journalKeepsItsSettings(); modesFollowed(); draftAndInForce(); startsSeen(); requestOrder(); gesturesOnSnapshot(); snapshot(); consoleOnSnapshot(); printf(fails?"%d FAIL\n":"ALL OK\n",fails); return fails!=0; }

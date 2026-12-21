@@ -89,17 +89,20 @@ class CoffeeMachine : private ConsoleHost, private MachineRequests, private Mach
     void applySetpoint();      // the temperature setpoint of the mode to the heater
     void applyCupSettings();   // the loss and the two learning gains of the settings to the cup counter (begin, start, phone)
     void updateCalibration(uint32_t now);        // the pump and the valve of a step of the calibration, its lines
-    void handleValveLine(const char *line);      // console line o: the valve opened / closed by hand
     void updateManualValve();                    // the valve held by hand is taken back when something starts
     bool stopCalibration(const char *why) override;   // true if one was running (stopped)
 
     // What the serial console asks (ConsoleHost, console/ConsoleCommands.h)
-    bool busy() const override;
-    bool inStandby() const override { return modes_.standby(); }
-    void noteActivity(uint32_t now) override { modes_.noteActivity(now); }
+    bool busy() const;   // something runs, or has just ended: the valve by hand and the settings of the phone wait
     float flowStopDelay(uint8_t profile) override { return learning_.flowStopDelay(profile); }
+    float scaleStopDelay() override { return cup_.scaleStopDelaySeconds(); }
     float barLoss(uint8_t profile) override { return learning_.barLoss(profile); }
-    void setLearnedValue(const char *name, uint8_t profile, float seconds) override { learning_.setLearnedValue(name, profile, seconds); }
+    void setLearnedValue(const char *name, uint8_t profile, float seconds) override;   // the journal entry that waits is written first
+    const Settings &settingsForChange() override;   // the draft is validated (the interface is asked), then the settings in force are given
+    bool startCalibration(PressureCalibrationStep step, uint32_t now, uint8_t level) override;   // checked again: false = refused
+    bool openValve(bool open) override;   // checked again: false = refused (closing is always accepted)
+    void setPressureZero(float ratio) override;
+    void writeJournalEntry();   // the entry that waits is written before a value it was made with changes
     void firstDropValues(uint8_t profile, float &delaySeconds, float &typicalMl) override {   // for the list of the settings
       learning_.firstDropValues(profile, delaySeconds, typicalMl);
     }
@@ -126,8 +129,7 @@ class CoffeeMachine : private ConsoleHost, private MachineRequests, private Mach
     bool calibrating_ = false;          // a step was running on the previous pass: its pump is stopped when it ends
     bool manualValve_ = false;          // the valve opened by hand (console line o)
     // The answers to the serial commands (after every module it refers to)
-    ConsoleCommands commands_{{console_, ui_.editor(), store_, journal_, temperature_, extraction_, cup_, pressure_, dimmer_, flow_,
-                               calibration_, *this}};
+    ConsoleCommands commands_{{console_, settings_, snapshot_, temperature_, pressure_, dimmer_, *this}};
 
     StartSettings startSettings_;     // the settings the last extraction started with (for the journal, JournalLines.h)
     uint32_t slowPassUs_ = 0;         // the longest pass with the pump running in the extraction going on (for the journal, Journal.h)

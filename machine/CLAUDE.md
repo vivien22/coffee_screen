@@ -368,7 +368,7 @@ CJMCU-111 encoder, MAX31865 + PT100, heater driven by a model of the boiler, pum
   (`settings` holds the data model too: `ShotProfile`, `ExtractionState`; it includes nothing of `coffee`).
 - Draft and settings in force (step 14 of `../logs/architecture_plan.md`, 2026-12-21; the settings belong to the machine since step 1b):
   `CoffeeMachine::settings_` = the settings IN FORCE, read by the control, the boiler, the modes, the learning, the journal and the storage;
-  `UserInterface::editor_` = the DRAFT the user edits, read by the screen, `ParameterPanel` and (until step 15) `ConsoleCommands`. Only
+  `UserInterface::editor_` = the DRAFT the user edits, read by the screen and `ParameterPanel` only (the console reads `settings_` since step 15). Only
   `settingsValidated()` (a request of the interface, `validateDraft()`) copies the draft to `settings_`, all but the LOSSES (the one in force
   and those of `stored[]`): they are the control's, corrected by the weighings, and the draft follows them through the snapshot
   (`settingsLossMl`, `followMachine()`). `applyRemoteSettings()` replaces both. Every exit of the settings mode validates, a start that is
@@ -391,6 +391,14 @@ CJMCU-111 encoder, MAX31865 + PT100, heater driven by a model of the boiler, pum
   tests of the screen alone use `test/stubs/ScreenRig.h` (the screen with an editor and a panel, as the machine has them).
 - The answers to the serial commands are in `console/ConsoleCommands` (step 2 of the same plan, 2026-12-20). It reads the modules it is
   given; whatever changes the state of the machine is a request of `ConsoleHost`, which `CoffeeMachine` implements.
+  Step 15 (2026-12-21): `ConsoleCommands::Modules` has 7 references (console, `settings_`, snapshot, probe, pressure, dimmer, host); it no longer
+  reads the draft (`UserInterface::editor()` is gone), the extraction, the cup counter, the store, the journal or the flow sensor. The refusals
+  ("ERR busy", no water, standby, calibrating) are judged on the snapshot (taken at the end of the pass before; the console is the first step of
+  a pass). The requests: `settingsForChange()` (the draft is validated by `UserInterface::validateDraft()`, now public, BEFORE the value is
+  built from `settings_`), `applyRemoteSettings()` and `setLearnedValue()` (both write the journal entry that waits first,
+  `CoffeeMachine::writeJournalEntry()`), `startCalibration()` and `openValve()` (checked again on the REAL state, accepted / refused: a command
+  of the same pass may have changed it; the texts of `o` are in `ConsoleCommands::handleValveLine()`), `setPressureZero()`. `b`, `p`, `e`, `d`
+  stay direct. The list `s` shows the settings in force, not the value being set (the only deviation). Test `consoleOnSnapshot()`.
 - `coffee/MachineSnapshot.h` (step 3a of the same plan, 2026-12-20): plain values of what is SHOWN (temperature, heater, pressure,
   extraction, arc progress, scale, modes) and of what the gestures are judged with (step 13c: `calibrating`, `tarePending`, `calOffered`,
   `calEstimateMl`, `settingsLossMl`, `lastActivityAt`; the settings mode left it, it is the interface's own state), taken once per pass by `CoffeeMachine::takeSnapshot()` at the end of section 3 of `update()`

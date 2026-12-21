@@ -1434,7 +1434,7 @@ src/
     FlowSensor             flow sensors (pin change interrupt); replaced by a mock or a simulator in the tests
   console/
     SerialConsole          the commands of the USB serial line (j = journal, p = performance trace)
-    ConsoleCommands        the answers that need the machine (s settings, c calibration, status lines); changes go through ConsoleHost
+    ConsoleCommands        the answers that need the machine (s settings, c calibration, o valve, status lines); reads the snapshot and the settings in force, changes go through ConsoleHost
   platform/
     Platform, DimmerBus    what is specific to the board (watchdog, interrupts, I2C of the dimmer)
     ConsoleOut             console text that never blocks the loop

@@ -58,7 +58,7 @@ class UserInterface : private UserInputHost {
     void settingsReplaced(const Settings &settings);   // changed from the phone: the draft is replaced, what was going on here is over
 
     bool animating() const { return screen_.animating(); }   // a block of the data flash written now would be seen
-    const ParameterEditor &editor() const { return editor_; }   // for the console, which reads the draft (until step 15 of the plan)
+    void validateDraft() { requests_.settingsValidated(editor_.settings()); }   // the only way from the draft to the settings in force
 
   private:
     // The questions of input_ and its events (UserInputHost)
@@ -80,7 +80,6 @@ class UserInterface : private UserInputHost {
     bool validateParameter();         // the parameter edited is validated (CAL applied, settings saved); false: CAL went back to the volume
     void adjustActiveParameter(int16_t delta);   // a turn anywhere but in the navigation
     void showHoldArc(uint32_t now, unsigned long held);   // the progress arc of the encoder held (nothing running)
-    void validateDraft() { requests_.settingsValidated(editor_.settings()); }   // the only way from the draft to the settings in force
     void validateCalibration();       // CAL validated: the weight goes to the control, CAL leaves the cycle
 
     // Nothing runs and no error waits: a flush can start, a parameter can be set

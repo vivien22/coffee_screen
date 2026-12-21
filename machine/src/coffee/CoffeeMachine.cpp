@@ -127,7 +127,7 @@ void CoffeeMachine::updateConsole() {
     }
     if (const char *line = console_.takeValveLine()) {
       consoleStart(flashQuiet());
-      handleValveLine(line);
+      commands_.handleValveLine(line);
     }
     float grams;
     if (console_.takeWeight(grams)) {
@@ -704,6 +704,7 @@ void CoffeeMachine::applyCupSettings() {
 
 // Settings changed from the console: applied and WRITTEN at once. boilerSwitched: the change was the one of the boiler.
 void CoffeeMachine::applyRemoteSettings(const Settings &settings, bool boilerSwitched) {
+  writeJournalEntry();   // the entry first: it was made with the old values
   calOffered_ = false;   // its estimate was made with the old values
   settings_ = settings;
   ui_.settingsReplaced(settings);   // the draft too: what was being set on the machine is kept (it is in settings), the volume is selected
@@ -754,30 +755,55 @@ void CoffeeMachine::updateCalibration(uint32_t now) {
   }
 }
 
-// Console line o: "o 1" opens the valve, "o 0" closes it. Refused when anything runs (the pump or the valve belong to it).
-void CoffeeMachine::handleValveLine(const char *line) {
-  while (*line == ' ') {
-    line++;
-  }
-  const bool open = (*line == '1' || *line == 'o' || *line == 'O');
-  const bool close = (*line == '0' || *line == 'c' || *line == 'C');
-  if (!open && !close) {
-    consolePrintln("VALVE ? (o 1 opens, o 0 closes)");
-    return;
-  }
-  if (close) {
+// Console line o (the text is ConsoleCommands'): the valve by hand. Refused when anything runs (the pump or the valve belong to it), checked
+// on the real state: another command of this pass may have started a calibration.
+bool CoffeeMachine::openValve(bool open) {
+  if (!open) {
     if (manualValve_) {
       manualValve_ = false;
       extraction_.setValveByHand(false);
     }
-  } else if (!busy() && !calibration_.active() && !modes_.cooldown() && !extraction_.pressureLocked()) {
-    manualValve_ = true;
-    extraction_.setValveByHand(true);
-  } else {
-    consolePrintln("VALVE refused (busy)");
-    return;
+    return true;
   }
-  consolePrintln(manualValve_ ? "VALVE open" : "VALVE closed");
+  if (busy() || calibration_.active() || modes_.cooldown() || extraction_.pressureLocked()) {
+    return false;
+  }
+  manualValve_ = true;
+  extraction_.setValveByHand(true);
+  return true;
+}
+
+// Console line c (opv, filter): checked again here with the real state, the snapshot of the console may be older than a command of this pass
+bool CoffeeMachine::startCalibration(PressureCalibrationStep step, uint32_t now, uint8_t level) {
+  if (calibration_.active() || busy() || extraction_.state() == EXTRACTION_ERROR_NO_WATER || modes_.standby()) {
+    return false;
+  }
+  modes_.noteActivity(now);   // no standby in the middle of it
+  calibration_.start(step, now, flow_.getVolumeIn(), level);
+  return true;
+}
+
+// Console line c zero: the transducer reads 0 bar now, the zero is kept in the EEPROM
+void CoffeeMachine::setPressureZero(float ratio) {
+  pressure_.setZeroRatio(ratio);
+  store_.savePressureZero(ratio);
+}
+
+// The entry of the journal that waits is written before a value it was made with is changed by the console
+void CoffeeMachine::writeJournalEntry() {
+  if (journal_.writePending()) {
+    journal_.write();
+  }
+}
+
+void CoffeeMachine::setLearnedValue(const char *name, uint8_t profile, float seconds) {
+  writeJournalEntry();   // the entry first: it was made with the old delay
+  learning_.setLearnedValue(name, profile, seconds);
+}
+
+const Settings &CoffeeMachine::settingsForChange() {
+  ui_.validateDraft();   // before the value is built from the settings in force: what was being set is kept in them
+  return settings_;
 }
 
 // The valve held open by hand is taken back when something starts (it sets the valve for itself) or after an overpressure. The steaming

@@ -40,10 +40,10 @@ void ConsoleCommands::answerRequests(uint32_t now) {
   }
   if (m_.console.heatAsked()) {
     consoleStart(m_.host.flashQuiet());
-    const int boiler = m_.editor.settings().boiler ? 1 : 0;
+    const int boiler = m_.settings.boiler ? 1 : 0;
     char line[32];
-    if (m_.temperature.isValid()) {
-      snprintf(line, sizeof(line), "HEAT %d %d", (int)(m_.temperature.celsius() - m_.editor.settings().tempOffset + 0.5f), boiler);
+    if (m_.snapshot.temperatureValid) {
+      snprintf(line, sizeof(line), "HEAT %d %d", (int)(m_.snapshot.celsius + 0.5f), boiler);   // (celsius: the probe minus the offset)
     } else {
       snprintf(line, sizeof(line), "HEAT - %d", boiler);
     }
@@ -67,9 +67,11 @@ void ConsoleCommands::handleSettingsLine(const char *line) {
   const char *name = strtok(text, " ");
 
   // "@<slot>": the profile the line is about; without it, the one chosen on the machine
-  const uint8_t chosen = (uint8_t)m_.editor.settings().profile;
+  uint8_t chosen = (uint8_t)m_.settings.profile;
   uint8_t profile = chosen;
+  bool explicitProfile = false;
   if (name && name[0] == '@') {
+    explicitProfile = true;
     profile = profileIndexOfSlot((uint8_t)atoi(name + 1));
     if (line[0] != ' ' || name[1] < '0' || name[1] > '7' || name[2] || profileAt(profile).slot != (uint8_t)(name[1] - '0')) {
       consolePrintln("ERR unknown profile");
@@ -77,7 +79,7 @@ void ConsoleCommands::handleSettingsLine(const char *line) {
     }
     name = strtok(0, " ");
   }
-  Settings view = m_.editor.settings();   // the settings as seen with that profile chosen
+  Settings view = m_.settings;   // the settings in force as seen with that profile chosen (what is being set on the machine is not in them)
   view.switchProfile(profile);
 
   if (!name) {
@@ -86,7 +88,7 @@ void ConsoleCommands::handleSettingsLine(const char *line) {
     m_.host.firstDropValues(profile, dropDelay, dropVolume);
     const LearnedDelay delays[] = {
       {"flowstop", m_.host.flowStopDelay(profile)},
-      {"scalestop", m_.cup.scaleStopDelaySeconds()},
+      {"scalestop", m_.host.scaleStopDelay()},
       {"barloss", m_.host.barLoss(profile)},
       {"dropdelay", dropDelay < 0.0f ? 0.0f : dropDelay},   // the two of the first drop stay last: left out when not used
       {"dropvolume", dropVolume < 0.0f ? 0.0f : dropVolume},
@@ -100,7 +102,7 @@ void ConsoleCommands::handleSettingsLine(const char *line) {
     consolePrintln("ERR syntax: s <name> <value>");
     return;
   }
-  if (m_.host.busy()) {
+  if (busy()) {
     consolePrintln("ERR busy");
     return;
   }
@@ -113,14 +115,12 @@ void ConsoleCommands::handleSettingsLine(const char *line) {
       case REMOTE_OUT_OF_RANGE:  consolePrintln("ERR out of range");  return;
       default:                   break;
     }
-    if (m_.journal.writePending()) {
-      m_.journal.write();   // the entry first: it was made with the old delay
-    }
     m_.host.setLearnedValue(name, profile, seconds);
     printRemoteDelay(name, seconds);
     return;
   }
 
+  // The line is checked first, on the settings as they are: a refused line changes nothing
   switch (setRemoteSetting(view, name, value)) {
     case REMOTE_UNKNOWN_NAME:  consolePrintln("ERR unknown name");  return;
     case REMOTE_BAD_VALUE:     consolePrintln("ERR bad value");     return;
@@ -128,9 +128,15 @@ void ConsoleCommands::handleSettingsLine(const char *line) {
     default:                   break;
   }
 
-  if (m_.journal.writePending()) {
-    m_.journal.write();   // the entry first: it was made with the old values
+  // What the user was setting on the machine is validated first (nothing of it is lost), then the value is built from the settings in
+  // force. The profile of a line without "@" is the one of the machine, which that validation may have changed.
+  view = m_.host.settingsForChange();
+  chosen = (uint8_t)view.profile;
+  if (!explicitProfile) {
+    profile = chosen;
   }
+  view.switchProfile(profile);
+  setRemoteSetting(view, name, value);
   const Settings edited = view;
   view.switchProfile(chosen);   // back to the profile of the machine, with the change kept under the one edited
   m_.host.applyRemoteSettings(view, strcmp(name, "boiler") == 0);
@@ -157,15 +163,15 @@ void ConsoleCommands::handleCalibrationLine(const char *line, uint32_t now) {
     }
     return;
   }
-  if (!m_.pressure.present()) {
+  if (!m_.snapshot.pressurePresent) {
     consolePrintln("ERR no pressure transducer (PRESSURE_SENSOR is off)");
     return;
   }
-  if (!m_.pressure.valid()) {
+  if (!m_.snapshot.pressureValid) {
     consolePrintln("ERR the pressure cannot be trusted (transducer fault)");
     return;
   }
-  if (m_.calibration.active() || m_.host.busy() || m_.extraction.state() == EXTRACTION_ERROR_NO_WATER || m_.host.inStandby()) {
+  if (m_.snapshot.calibrating || busy() || m_.snapshot.state == EXTRACTION_ERROR_NO_WATER || m_.snapshot.standby) {
     consolePrintln("ERR busy");
     return;
   }
@@ -186,8 +192,29 @@ void ConsoleCommands::handleCalibrationLine(const char *line, uint32_t now) {
     consolePrintln("ERR bad level");
     return;
   }
-  m_.host.noteActivity(now);   // no standby in the middle of it
-  m_.calibration.start(step, now, m_.flow.getVolumeIn(), (uint8_t)level);
+  // The control checks again with its real state (a command of this very pass may have started something): the same answer as above
+  if (!m_.host.startCalibration(step, now, (uint8_t)level)) {
+    consolePrintln("ERR busy");
+  }
+}
+
+// Console line o: "o 1" opens the valve, "o 0" closes it. Refused when anything runs (the pump or the valve belong to it): the control
+// decides, with its real state.
+void ConsoleCommands::handleValveLine(const char *line) {
+  while (*line == ' ') {
+    line++;
+  }
+  const bool open = (*line == '1' || *line == 'o' || *line == 'O');
+  const bool close = (*line == '0' || *line == 'c' || *line == 'C');
+  if (!open && !close) {
+    consolePrintln("VALVE ? (o 1 opens, o 0 closes)");
+    return;
+  }
+  if (!m_.host.openValve(open)) {
+    consolePrintln("VALVE refused (busy)");
+    return;
+  }
+  consolePrintln(open ? "VALVE open" : "VALVE closed");
 }
 
 // The transducer reads 0 bar now (the user knows it: the machine at rest, the pressure let out by a flush): the ratio of its filtered
@@ -202,8 +229,7 @@ void ConsoleCommands::calibratePressureZero() {
     consolePrintln((const char *)line);
     return;
   }
-  m_.pressure.setZeroRatio(ratio);
-  m_.store.savePressureZero(ratio);
+  m_.host.setPressureZero(ratio);
   formatFixed(was, sizeof(was), before * 100.0f, 2);   // in % of the 5 V
   formatFixed(now, sizeof(now), ratio * 100.0f, 2);
   snprintf(line, sizeof(line), "CAL ZERO %s %% of 5 V (was %s %%, it read %s bar)", now, was, bar);
