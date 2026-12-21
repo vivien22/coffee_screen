@@ -287,7 +287,7 @@ void printRemoteSettings(const Settings &settings, const LearnedDelay *delays, u
     if (strcmp(delays[i].name, "barloss") == 0 && profileStyle((uint8_t)settings.profile) != PROFILE_STYLE_MANUAL) {
       printDelayLine(delays[i]);
     }
-    // The first drop: given only for a profile that uses it (CoffeeMachine::handleSettingsLine)
+    // The first drop: given only for a profile that uses it (ConsoleCommands::handleSettingsLine())
     if (strncmp(delays[i].name, "drop", 4) == 0) {
       printDelayLine(delays[i]);
     }

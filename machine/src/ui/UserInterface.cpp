@@ -103,7 +103,7 @@ void UserInterface::showHoldArc(uint32_t now, unsigned long held) {
 
 // What each push of the select button does (nothing in the steaming mode and its cooldown).
 // Normal mode: short = flush (or stops the flush / warm up), double or long = warm up of the cup: the control does it
-// (CoffeeMachine::selectPushed()), what was being set is validated first when the water may start.
+// (MachineControl::selectPushed()), what was being set is validated first when the water may start.
 // Settings mode: short = start the edit of the parameter shown / validate it (toggleEdit()), nothing else (the double push that
 // leaves the mode is handled by UserInput::pollSelectButton()).
 void UserInterface::handlePush(PushEvent pushEvent) {
@@ -127,7 +127,7 @@ void UserInterface::handlePush(PushEvent pushEvent) {
   requests_.selectPushed(warm);
 }
 
-// The push of the start / stop button. The control does what the state of the machine asks (CoffeeMachine::startPushed()); here: the
+// The push of the start / stop button. The control does what the state of the machine asks (MachineControl::startPushed()); here: the
 // settings mode is left and what was being set is validated, whatever the push does next (a start refused too): the screen must not show
 // a value that is not in force. The volume is selected again only when an extraction may start: a push during the measure of the
 // drops leaves the mode with the parameter that was selected.
@@ -277,7 +277,7 @@ bool UserInterface::validateParameter() {
 }
 
 // The weight entered in CAL is validated: in the settings mode, push of the select button, start button, leaving the mode. The control
-// corrects the loss with it (CoffeeMachine::cupWeightEntered()); a weight left as the estimate corrects nothing.
+// corrects the loss with it (MachineControl::cupWeightEntered()); a weight left as the estimate corrects nothing.
 void UserInterface::validateCalibration() {
   const bool weightEntered = editor_.calibrationChanged();
   requests_.cupWeightEntered((uint8_t)editor_.calibrationValue(), weightEntered);

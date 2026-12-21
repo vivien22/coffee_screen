@@ -90,7 +90,7 @@ and `FlowVolume` does not learn its delay, as `ExtractionController::finish()` d
    app reads the Timemore Dot and sends `w <grams>` on the serial line (`volume/Scale.h`); `ScaleVolume` wraps the
    `FlowVolume` (both count), `CupCounter` (`src/volume/CupCounter.h`, 2026-12-20) chooses the source of an AUTO extraction and
    falls back to `FlowVolume` when the scale is lost; each learns its own stop delay; the loss is calibrated by the
-   weight after each weighed extraction (`CoffeeMachine::calibrateByWeight()`). Test `test_scale_volume`, `weighed()` of
+   weight after each weighed extraction (`MachineControl::calibrateByWeight()`). Test `test_scale_volume`, `weighed()` of
    `test_machine`. Differences from the text above: the scale is chosen at the start only (no switch at rest is needed: nothing
    is counted at rest), no warning on the screen yet.
 

@@ -16,7 +16,7 @@
   and can be changed like the others: they are not in Settings (they have their own place in the EEPROM, the machine reads and writes
   them), so they have their own functions below. So do "dropdelay" (s) and "dropvolume" (ml), the values learned for the first drop
   (volume/FirstDrop.h), listed only for a profile that uses it; 0 = not learned.
-  "s <name> <value>" changes one and answers "OK <name> <value>" or "ERR <reason>" (the machine does it, CoffeeMachine).
+  "s <name> <value>" changes one and answers "OK <name> <value>" or "ERR <reason>" (ConsoleCommands::handleSettingsLine() does it).
   <lowest> is not 0 for a setting that is either 0 (off) or at least that value.
 
   Pure logic on a Settings object (and the printing on Serial): test/test_remote_settings.cpp.

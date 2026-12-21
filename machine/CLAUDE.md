@@ -56,7 +56,7 @@ CJMCU-111 encoder, MAX31865 + PT100, heater driven by a model of the boiler, pum
   the console letter `e` (`ENCODER pushes N | rejected after turn N | rejected gb N`, `CJMCU111::takeStatusLine()`). Tests `test_encoder`,
   `test_serial_console`, `test_machine`.
 - Tare (asked by the user 2026-12-08; REPLACES "outside the mode a short push does nothing" when the scale is there): the machine prints
-  the console line `TARE` (`CoffeeMachine::askTare()`), the ESP32 bridge (`bridge/`) or the app tares the scale. At the start
+  the console line `TARE` (`MachineControl::askTare()`), the ESP32 bridge (`bridge/`) or the app tares the scale. At the start
   button with the scale there and not within `TARE_ZERO_G` of 0, the pump waits for the tared weight (`tareStartPending_`,
   `updateTareStart()`, `TARE_WAIT_MAX_MS` 2 s then starts anyway; a second push cancels). A short push of the encoder at rest
   (`tareAsked()`: nothing running, no drops measured) asks a tare. Test `tare()` of `test_machine`; the weighed tests answer the TARE.
@@ -126,11 +126,11 @@ CJMCU-111 encoder, MAX31865 + PT100, heater driven by a model of the boiler, pum
 - `src/storage/Journal.{h,cpp}`: a ring of 50 entries of 16 bytes in the EEPROM from address 24 (25..824; 66 entries became 62 when `cal` was added and 50 on 2026-11-24 for the flow curves, as the user allowed; the
   settings are at 0..19): `JournalEntry` = reason + phase (4 bits each), target, pre-infusion, wait, duration, In and Out in tenths of ml
   (16 bits), loss in whole ml (quarters of ml before 2026-11-28: wrapped above 63.75; the journal of that day is in docs/calibration/journal_2026-11-28.txt), cup, stop delay in hundredths of s, temperature at the start and at the end, sequence number, `cal` (the cup weight entered in CAL: written afterwards by
-  `CoffeeMachine::cupWeightEntered()` through `Journal::setLastCal()`, only when the weight was changed, else 0). The
+  `MachineControl::cupWeightEntered()` through `Journal::setLastCal()`, only when the weight was changed, else 0). The
   user asked for 100 compact entries, then for all these fields back "even if there are fewer entries": do not trade them again
   without asking. If the entry layout changes, run `pio run -e journal_clear -t upload` once (tools/journal_clear.cpp erases EEPROM 24..8191, settings kept) before flashing the machine, or the old entries are misread. AUTO extractions only (`journalPending_` is not set in MANUAL), whichever phase they ended in.
   `ExtractionController::endedBy()` keeps the FIRST reason (target, user, no water, max time) with the phase;
-  `CoffeeMachine::captureJournal()` makes the entry when `endReason()` is set and `settlePending()` is over (the water after the stop is
+  `MachineControl::captureJournal()` makes the entry when `endReason()` is set and `settlePending()` is over (the water after the stop is
   counted), once, and `StorageScheduler::run()` (`storage/StorageScheduler.h`) writes it when the extraction (its flush) is over (`add()` = ONE block operation: entry + next slot); the start temperature is taken in `startExtraction()`.
 - Read it WITHOUT flashing: the machine answers the letter `j` on its USB serial line (115200 baud) with `JOURNAL`, one line per
   extraction (the last first) and `END` (`src/console/SerialConsole.{h,cpp}`, the entry line is made by `src/storage/JournalFormat.cpp`,
@@ -213,10 +213,11 @@ CJMCU-111 encoder, MAX31865 + PT100, heater driven by a model of the boiler, pum
   `src/storage/Flash.{h,cpp}` `flashWrite()` writes several ranges with ONE block operation per block touched (none if nothing changed), counted
   and timed in `platform/Perf` (console command `p`). The stub EEPROM (`test/stubs/EEPROM.h`) counts `blockOps` like the board. Do not add
   `EEPROM.update/put` calls in a loop: build the bytes and give them to `flashWrite()`.
-- `storage/SettingsStore` keeps the settings (`model/Settings.h`: plain data, no flash) and the learned values in the data flash. `SettingsStore::save()` / `saveStopDelay()` = one block operation. `CoffeeMachine`: `saveSettings()` only marks the settings in force to be written (applies the setpoint at once),
+- `storage/SettingsStore` keeps the settings (`model/Settings.h`: plain data, no flash) and the learned values in the data flash. `SettingsStore::save()` / `saveStopDelay()` = one block operation. `MachineControl` (`control/`, which owns the store and the scheduler): `saveSettings()` only marks the settings in force to be written (applies the setpoint at once),
   `StorageScheduler::run()` (`storage/StorageScheduler.h`) writes them `SETTINGS_SAVE_DELAY_MS` (1.5 s) after the last change; `saveSettingsNow()` (extraction start) writes at once.
-  It does ONE block operation per pass at most and NONE while `!CoffeeMachine::flashQuiet()` (an extraction is active, except FLUSH_WAIT where the pump
-  is off) or `ui_.animating()`: journal entry (captured at the end of the extraction by `captureJournal()`, made by `extractionLine()` of `control/JournalLines.h` like the overpressure line, written by `ExtractionJournal::write()`),
+  It does ONE block operation per pass at most and NONE while `!MachineControl::flashQuiet()` (an extraction is active, except FLUSH_WAIT where the pump
+  is off; the control adds it itself in `updateStorage(now, screenQuiet)`) or while the screen does not allow it, which `CoffeeMachine::updateStorage()` tells
+  (`!ui_.animating() && !control_.snapshotStale()`): journal entry (captured at the end of the extraction by `captureJournal()`, made by `extractionLine()` of `control/JournalLines.h` like the overpressure line, written by `ExtractionJournal::write()`),
   stop delay, settings, then the pieces of the curve. `cupWeightEntered()` writes a pending journal entry first (the weight goes into it).
 
 ## Tests (host, no Arduino)
@@ -266,7 +267,7 @@ CJMCU-111 encoder, MAX31865 + PT100, heater driven by a model of the boiler, pum
 - `PRESSURE_SENSOR` (Config.h) is OFF until the transducer arrives (not received on 2026-12-06): nothing read, no safety (a floating
   A7 could fake an overpressure). Advised: 100 kOhm from A7 to GND.
 - Overpressure (done 2026-12-06, asked by the user): 3 windows >= `PRESSURE_MAX_BAR` 12 bar (11 until 2026-12-11, asked by the user), or 3 windows over the range (> 4.8 V,
-  `PressureSensor::saturated()`) while `pumpLevel() > 0` -> `CoffeeMachine::checkPressure()` stops
+  `PressureSensor::saturated()`) while `pumpLevel() > 0` -> `MachineControl::checkPressure()` stops
   the cooldown and calls `ExtractionController::pressureFault()`: state EXTRACTION_ERROR_NO_WATER (the drop blinks) with
   `PumpController::lock()`, `clearError()` ignored, cooldown pump refused: only a reboot. Journal reason END_OVERPRESSURE (7, the bits of a
   blank slot: `Journal::read()` now treats only an all-0xFF slot as blank, which also fixed END_DIMMER entries that were taken for
@@ -370,23 +371,41 @@ CJMCU-111 encoder, MAX31865 + PT100, heater driven by a model of the boiler, pum
   the name of the folder). The folders are the layers: `config`, `model`, `platform`, `drivers`, `pump`, `boiler`, `volume`, `storage`, `control`, `display`, `ui`, `console`, `app`
   (`model` holds the data every layer shares: `ShotProfile`, `ExtractionState`, `Settings` (the values only: `storage/SettingsStore` keeps them in the data flash), the snapshot; who may include whom is the table of
   `tools/check_layers.sh`, run by `tools/check.sh` and the CI).
-- Draft and settings in force (step 14 of `../logs/architecture_plan.md`, 2026-12-21; the settings belong to the machine since step 1b):
-  `CoffeeMachine::settings_` = the settings IN FORCE, read by the control, the boiler, the modes, the learning, the journal and the storage;
+- The control and the application (2026-12-21): `control/MachineControl` (`control_`) owns every module that measures, decides or drives
+  (`flow_`, `temperature_`, `heater_`, `cup_`, `extraction_`, `pressure_`, `dimmer_`, `learning_`, `modes_`, `calibration_`, `journal_`,
+  `store_`, `storage_`), the settings in force (`settings_`) and the snapshot. Its public members are the only way in: the requests of
+  the user (`model/MachineRequests.h`) and of the console (`model/ConsoleRequests.h`), both inherited publicly; `snapshot()`,
+  `settings()`, `journal()`, read only; `replaceSettings()`; and the steps of a pass (`beginOutputs()`, `loadSettings()`,
+  `beginSensors()`; `scaleWeight()`, `scaleBatteryArrived()`, `startWaitsForTare()` / `updateTareStart()`, `updatePressure()`,
+  `updateWater()`, `pumpOn()`, `updateDimmer()`, `checkDimmerFault()`, `checkSteamTimeout()`, `snapshotStale()` /
+  `updateStorage(now, screenQuiet)`, `updateProbe()`, `updateStandby()`, `updateHeater()`, `takeSnapshot()`, `enterSteamingWhenFree()`,
+  `notePumpPass()`). It includes nothing of `ui/`, `display/`, `console/`, `app/` and never calls the interface: an event the interface
+  must see once is a count in the snapshot (`scaleBatteryLines`, compared in `UserInterface::followMachine()`).
+  `app/CoffeeMachine` owns `control_`, `console_`, `ui_`, `commands_` and nothing else but `oddPass_` and `pumpWasOn_`: `begin()` and
+  `update()` are the ORDER of the steps of the three, with the mechanisms of the R4 (`oddPass_`, `PerfScope`, `TaskScope`,
+  `platformTrace`, when the screen allows a block of the data flash), and it answers `ConsoleHost` (what needs the control AND the
+  interface). It decides nothing about the pump, the valve, the heater or the settings: a new decision goes to `MachineControl`, a new
+  step of the pass is called from `CoffeeMachine::update()` at its place in the order. Keep the order of a pass, of the readings of
+  `millis()` and of the block operations when touching either (`test_machine` checks them; its helpers `controlOf(m)`,
+  `extractionOf(m)`, `flowOf(m)`... are the only place that knows where a module is).
+- Draft and settings in force (2026-12-21):
+  `MachineControl::settings_` = the settings IN FORCE, read by the control, the boiler, the modes, the learning, the journal and the storage;
   `UserInterface::editor_` = the DRAFT the user edits, read by the screen and `ParameterPanel` only (the console reads `settings_` since step 15). Only
   `settingsValidated()` (a request of the interface, `validateDraft()`) copies the draft to `settings_`, all but the LOSSES (the one in force
   and those of `stored[]`): they are the control's, corrected by the weighings, and the draft follows them through the snapshot
-  (`settingsLossMl`, `followMachine()`). `applyRemoteSettings()` replaces both. Every exit of the settings mode validates, a start that is
+  (`settingsLossMl`, `followMachine()`). `CoffeeMachine::applyRemoteSettings()` replaces both (`MachineControl::replaceSettings()`: in force and
+  written; then `UserInterface::settingsReplaced()`: the draft). Every exit of the settings mode validates, a start that is
   refused too. `StorageScheduler` refers to `settings_` (no copy). Test `draftAndInForce()`.
 - `ui/UserInterface` (step 13c, 2026-12-21; `ui_`): the user's side. It owns `input_`, `editor_`, `screen_`, `panel_`, `feed_`: what each
   gesture does (`userEvent()`, `handlePush()`, `handleStartButton()`), the settings mode, the hold arc, section 4. It reads ONLY the
   snapshot (in section 1: the one of the pass before; two gestures of one pass are judged on the same one) and the draft, no module of
   the control, and never looks at the snapshot to know what a request it has just sent did. It asks through `model/MachineRequests.h`
-  (the future queue), which `CoffeeMachine` implements and decides with its REAL state: `startPushed()`, `selectPushed(warm)`, `tareAsked()`,
+  (the future queue), which `MachineControl` implements and decides with its REAL state: `startPushed()`, `selectPushed(warm)`, `tareAsked()`,
   `steamSwitched()`, `settingsValidated()`, `cupWeightEntered()`, `activity()`, `wake()`. Order before a start or a flush
   (`keepWhatIsSet()`): the weight of CAL, the settings, THEN the push. A CAL withdrawn (offer gone in the snapshot, another profile,
   `settingsReplaced()`) goes through `UserInterface::withdrawCalibration()` / `ParameterPanel::withdrawCalibration()`: its edit ends and the
   volume is selected, never validated later; the weight is sent only while CAL is offered (`calibrationSelected()`), and
-  `CoffeeMachine::cupWeightEntered()` ignores it without `calOffered_` or while water runs (tests
+  `MachineControl::cupWeightEntered()` ignores it without `calOffered_` or while water runs (tests
   `calWithdrawnThenValidated()`, `calWithdrawnValidatedAtNextStart()`, `weightWithoutOffer()`). Starts, stops, flush, warm up, tare and its wait, calibration,
   safeties, loss and journal are the control's. The start button during the measure of the drops leaves the settings mode WITHOUT going back
   to the volume: on purpose. A turn while a start waits for the tare is validated at once (the control starts by itself). Tests
@@ -397,33 +416,37 @@ CJMCU-111 encoder, MAX31865 + PT100, heater driven by a model of the boiler, pum
   first, then the screen told (`showSelection()`, `selectionMoved()`, `prepareAdjust()` / `parameterAdjusted()`, `profileTurn()` /
   `profileChosen()`, `settingsReplaced()`). Never change the settings from `display/`, which reads the draft (`draft_->settings()`). The
   tests of the screen alone use `test/stubs/ScreenRig.h` (the screen with an editor and a panel, as the machine has them).
-- The answers to the serial commands are in `console/ConsoleCommands` (step 2 of the same plan, 2026-12-20). It reads the modules it is
-  given; whatever changes the state of the machine is a request of `ConsoleHost`, which `CoffeeMachine` implements.
-  Step 15 (2026-12-21): `ConsoleCommands::Modules` has 7 references (console, `settings_`, snapshot, probe, pressure, dimmer, host); it no longer
-  reads the draft (`UserInterface::editor()` is gone), the extraction, the cup counter, the store, the journal or the flow sensor. The refusals
+- The answers to the serial commands are in `console/ConsoleCommands` (2026-12-20). `ConsoleCommands::Modules` has 5 references: the
+  console, the settings in force (read only), the snapshot, `ConsoleRequests &control` and `ConsoleHost &host`; it holds no module of the
+  control, no driver, and does not read the draft. The refusals
   ("ERR busy", no water, standby, calibrating) are judged on the snapshot (taken at the end of the pass before; the console is the first step of
-  a pass). The requests: `settingsForChange()` (the draft is validated by `UserInterface::validateDraft()`, now public, BEFORE the value is
-  built from `settings_`), `applyRemoteSettings()` and `setLearnedValue()` (both write the journal entry that waits first,
-  `CoffeeMachine::writeJournalEntry()`), `startCalibration()` and `openValve()` (checked again on the REAL state, accepted / refused: a command
-  of the same pass may have changed it; the texts of `o` are in `ConsoleCommands::handleValveLine()`), `setPressureZero()`. `b`, `p`, `e`, `d`
-  stay direct. The list `s` shows the settings in force, not the value being set (the only deviation). Test `consoleOnSnapshot()`.
+  a pass). What it asks of the control is `model/ConsoleRequests.h`, which `MachineControl` implements: `flashQuiet()`, the learned values
+  and `setLearnedValue()` (it writes the journal entry that waits first, `MachineControl::writeJournalEntry()`), `startCalibration()`,
+  `stopCalibration()` and `openValve()` (checked again on the REAL state, accepted / refused: a command
+  of the same pass may have changed it; the texts of `o` are in `ConsoleCommands::handleValveLine()`), `pressureBar()` / `pressureZero()` /
+  `setPressureZero()` (c zero), and the status lines of the drivers the control owns (`pressureStatus()` for `b`, `probeDiagnosis()` /
+  `probeOutOfRangeLine()` for `p`, `dimmerStatus()` for `d`; `e` reads the static counters of the encoder driver). A change of the
+  settings is asked of the application, `ConsoleHost` (in `console/ConsoleCommands.h`, implemented by `CoffeeMachine`), because it needs
+  both sides: `settingsForChange()` (the draft is validated by `UserInterface::validateDraft()` BEFORE the value is
+  built from the settings in force) and `applyRemoteSettings()` (`MachineControl::replaceSettings()` writes the journal entry that waits,
+  then the settings; then the draft is replaced). The list `s` shows the settings in force, not the value being set (the only deviation). Test `consoleOnSnapshot()`.
   A start that waits for the tare (`tareStartPending_`, `snapshot.tarePending`) is busy for `c` and `o 1` (review R2, 2026-12-21): the
   extraction and a calibration never own the pump together (`updateTareStart()` also gives up the start if a calibration runs). Test
   `calibrationDuringTare()`.
 - `model/MachineSnapshot.h` (step 3a of the same plan, 2026-12-20): plain values of what is SHOWN (temperature, heater, pressure,
   extraction, arc progress, scale, modes) and of what the gestures are judged with (step 13c: `calibrating`, `tarePending`, `calOffered`,
-  `calEstimateMl`, `settingsLossMl`, `lastActivityAt`; the settings mode left it, it is the interface's own state), taken once per pass by `CoffeeMachine::takeSnapshot()` at the end of section 3 of `update()`
+  `calEstimateMl`, `settingsLossMl`, `lastActivityAt`; the settings mode left it, it is the interface's own state), and the events to be seen once (`scaleBatteryLines`, a count, with `scaleBatteryAt`), taken once per pass by `MachineControl::takeSnapshot()` at the end of section 3 of `CoffeeMachine::update()`
   and read through `snapshot()`. One instance (`snapshot_`); the settings are not in it. Test `snapshot()` of `test_machine` compares
   it to the modules in every kind of pass. A value the screen needs goes into it, once.
 - `ui/ScreenFeed` (step 3b, 2026-12-20; `feed_`): section 4 of `update()`, the screen fed by the snapshot, the draft and the settings mode (`input_`) alone
   (`showExtraction()`, then `showStatus()`); it keeps what only the screen needs between passes (the result kept 30 s, the arc of the
-  drops, the battery and the target shown a moment, the phase last seen) and the machine tells it the events the snapshot cannot say
-  (`scaleBatteryArrived()`, `targetTurned()`, `dropResult()`). The start of an extraction / flush / warm up is seen in the snapshot
+  drops, the battery and the target shown a moment, the phase last seen) and the interface tells it the events the snapshot cannot say
+  (`targetTurned()`, `dropResult()`) and the one it sees there (`scaleBatteryArrived()`, when the count `scaleBatteryLines` of the snapshot changes). The start of an extraction / flush / warm up is seen in the snapshot
   (`showStart()`, step 13b, 2026-12-21; test `startsSeen()`): `startExtraction()`, `startFlush()`, `startWarm()` do not call the screen.
   Still direct calls of the screen: the gestures of section 1 (hold arc, profile screen, settings). Step 10 (2026-12-21): the machine decides nothing with `feed_` any more (`busy()` reads `snapshot_.active`, the last state
   published; `resultShown()` is for the tests), and the drop of the no-water error and the final volume after the settle come from the
-  snapshot too (`settlePending` going to false). The data flash is not written in that very pass (`justSettled` in `update()`): the volume is
-  drawn first. When the steaming mode starts in section 4 the snapshot is taken again: the interface sees it (`followMachine()`), validates
+  snapshot too (`settlePending` going to false). The data flash is not written in that very pass (`justSettled` in `MachineControl::snapshotStale()`, asked by `CoffeeMachine::updateStorage()`): the volume is
+  drawn first. When the steaming mode starts in section 4 the snapshot is taken again (by `CoffeeMachine::updateScreen()`): the interface sees it (`followMachine()`), validates
   the draft and leaves the settings mode in that very pass.
 - `ui/UserInput` (step 4a, 2026-12-20; `input_`): the gestures. It owns the encoder, the two buttons, the steam switch, the state of
   the select push (hold, double push window) and the settings mode (`settingsMode()`, `editing()`, the timeout); it decides what a
@@ -437,19 +460,19 @@ CJMCU-111 encoder, MAX31865 + PT100, heater driven by a model of the boiler, pum
   extraction left, gives this profile's values), `update()` after the extraction in each pass, `learnFromCal()` / `learnFromWeight()`
   when counted from 1 bar; `StorageScheduler::run()` asks `writePending()` and lets `writeNext()` do one block operation, at the same place in
   its order as before. The loss of the settings (`Settings::loss`), the journal and the screen stay in the machine
-  (`cupWeightEntered()`, `calibrateByWeight()`). The console reads and sets the learned values through `ConsoleHost`, which the
+  (`cupWeightEntered()`, `calibrateByWeight()`). The console reads and sets the learned values through `ConsoleRequests`, which the
   machine hands on to it.
 - `MachineModes` does not know the screen (step 12, 2026-12-21): it only changes its state, carried by the snapshot (`steaming`, `cooldown`,
   `standby`, `screenOff`); `ParameterPanel::followModes()` tells the editor and the screen what changed (called by `UserInterface::followMachine()`), first thing in section 4 and
   again when the steaming mode starts there. No block of the data flash is written in the pass where a mode changes (`modeChanged` in
-  `update()`: the fade is not in `animating()` yet). Test `modesFollowed()` of `test_machine`.
+  `MachineControl::snapshotStale()`: the fade is not in `animating()` yet). Test `modesFollowed()` of `test_machine`.
 - `control/MachineModes` (step 4c, 2026-12-20; `modes_`): the steaming mode (`steamSwitched()`, `enterSteamingWhenFree()`,
   `checkSteamTimeout()`), the cooldown of the boiler (`updateCooldown()`, `stopCooldown()`, its `BoilerCooldown`), the standby
   (`updateStandby()`, `wakeUp()`) and the time of the last action (`noteActivity()`, `lastActivityAt()`, which the settings mode times
   out from too). It gives the heater `heating()` and `inflowMlPerSec()`. What it needs of the machine goes through `MachineModesHost`
-  (`saveSettings()`, which reads `steaming()` for the setpoint). Since this step `CoffeeMachine::update()` reads
-  as a row of steps: console, `updateInputs()`, `updateControl()`, dimmer, storage, `updateBoiler()`, `takeSnapshot()`,
-  `updateScreen()`; the mechanisms of the R4 (`oddPass_`, `TaskScope`, `PerfScope`, `platformTrace`) stay.
+  (`saveSettings()`, which reads `steaming()` for the setpoint). `CoffeeMachine::update()` reads
+  as a row of steps: `updateConsole()`, `updateInputs()`, `updateControl()`, `updateDimmer()`, `updateStorage()`, `updateBoiler()`, `control_.takeSnapshot()`,
+  `updateScreen()`, each calling the steps of `control_` and `ui_`; the mechanisms of the R4 (`oddPass_`, `TaskScope`, `PerfScope`, `platformTrace`) stay.
 - `ExtractionController::update()` (step 16 of `../logs/architecture_plan.md`, 2026-12-21; no change of behaviour, checked against the old code
   on 3000 random runs) is a row of steps in a fixed order: `pauseExpired()`, the pump regulation, `waterMissing()`, `phaseOver()`,
   `puckTimedOut()`, `nextPhaseOrEnd()`, `updateCountdowns()`, `targetVolumeReached()` (the warm up and the target volume), the volume
@@ -458,7 +481,8 @@ CJMCU-111 encoder, MAX31865 + PT100, heater driven by a model of the boiler, pum
   Keep that order and those three points when adding a step.
 - `storage/StorageScheduler` (step 5, 2026-12-20; `storage_`): the writes to the data flash that can wait, in their order; it
   refers to the settings in force, which wait there to be written. It sees the journal and the learned values through `JournalWrites` and `LearnedWrites` (`storage/`
-  includes nothing of `control/`); the machine tells it when it is quiet (`flashQuiet() && !ui_.animating()`).
+  includes nothing of `control/`); `MachineControl` owns it and runs it in `updateStorage(now, screenQuiet)`, quiet = `flashQuiet()` and what the application says of the screen
+  (`!ui_.animating() && !control_.snapshotStale()`).
 - Still a prototype: no EEPROM versioning or migration. When the layout changes, change `SETTINGS_MAGIC`: the
   settings take their defaults once.
 - One change per commit when several are asked. A risky refactor is tried on a branch, its flash size measured, and

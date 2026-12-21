@@ -3,8 +3,9 @@
  * Arduino Nano R4 (RA4M1, 256 KB Flash / 32 KB SRAM). What is specific to the board (flow interrupts, watchdog) is in
  * src/platform/. The Nano R3 version is on the branch r3.
  *
- * Cooperative loop, no RTOS and no delay(). Everything is in CoffeeMachine
- * (CoffeeMachine.h), which connects the independent modules:
+ * Cooperative loop, no RTOS and no delay(). Everything is in CoffeeMachine (src/app/CoffeeMachine.h), the application: it owns
+ * the control (src/control/MachineControl.h: every module that measures, decides or drives), the user interface
+ * (src/ui/UserInterface.h) and the serial console, and calls their steps in the order of a pass. The independent modules:
  *
  *   Config.h               pins, limits, timings, tuning constants
  *   Debug.h                serial traces (off)
@@ -15,7 +16,7 @@
  *   PumpDimmer             level of the pump through the I2C dimmer
  *   FlowSensor, Scale      flow sensors (one external interrupt per input), weight of the scale (through the USB line)
  *   PressureSensor         pressure transducer (PRESSURE_SENSOR)
- *   ParameterEditor        the settings being edited (owned by CoffeeMachine; ParameterPanel tells the screen what changed)
+ *   ParameterEditor        the settings being edited (owned by UserInterface; ParameterPanel tells the screen what changed)
  *   ScreenController       what is shown and when (reads the editor)
  *   Display                drawing on the GC9A01 (Layout.h, Fonts.h)
  *   CJMCU111               rotary encoder + push button

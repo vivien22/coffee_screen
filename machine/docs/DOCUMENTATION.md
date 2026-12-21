@@ -1208,7 +1208,7 @@ the vibration pump (Olab Silent Green K09541, 38 W) by phase angle, 0 to 100 %. 
   acknowledged, never 2 in a row, no hang), all with an automatic stop. Flash the machine again afterwards.
 - **The labels are confusing:** the wire first taken for the RX of the module is its TX (= SDA). A module without its 5 V pulls its
   lines to 0.
-- **In the firmware** (`src/drivers/PumpDimmer.{h,cpp}`, called by `CoffeeMachine` on every pass, one bus transaction per pass at most):
+- **In the firmware** (`src/drivers/PumpDimmer.{h,cpp}`, called by `MachineControl` on every pass, one bus transaction per pass at most):
   the extraction switches the SSR and gives a level (`ExtractionController::pumpLevel()`: 0 when the pump is off, the level of the
   phase in the profile (`docs/profiles/current_auto.json`: 100 % in the pre-infusion and the extraction), 100 % when it runs otherwise, the level of the flow limit in RUNNING); the driver writes it
   (register 0x10) whenever it differs from the one confirmed, and reads it back 150 ms later. Every second it reads the frequency and
@@ -1380,7 +1380,8 @@ src/
     UiConfig.h             gestures, screen durations, animations
     Debug.h                serial traces
   app/
-    CoffeeMachine          the application: the control: owns every module and the settings in force, decides what the requests of the interface do
+    CoffeeMachine          the application: owns the control, the user interface and the console; the order of the steps of a pass, when the screen
+                             allows a write of the data flash, and a change of the settings from the console (which concerns the control and the draft)
   ui/
     UserInterface          the user's side: what the gestures do, the settings mode, the draft of the settings and the screen; reads the snapshot only
     UserInput              the gestures (encoder, select and start buttons, steam switch) and the settings mode, turned into events for the interface
@@ -1389,6 +1390,8 @@ src/
     ParameterPanel         the changes of the settings being edited that the screen follows: the editor first, then the screen told
     ScreenFeed             what the screen shows of the machine, read from the snapshot, the draft of the settings and the settings mode only (section 4 of a pass)
   control/
+    MachineControl         the control: owns every module that measures, decides or drives, the settings in force and the snapshot; decides what the
+                             requests of the interface and of the console do; knows nothing of the screen, the gestures or the serial line
     ExtractionController   extraction state machine: phases, setpoints of the pump, safeties, cup volume  (its `update()` is a row of steps: pause, no-flow safety, end of the phase, countdowns, target volume, maximum duration)
     ShotLearning           what is learned from the extractions outside the settings (stop delays, barloss, first drop), kept per profile and written when quiet
     MachineModes           the steaming mode, the cooldown of the boiler that follows it and the standby; whether the boiler may heat
@@ -1402,10 +1405,12 @@ src/
     Settings               the values the user sets and what each profile keeps for itself (plain data and its logic)
     MachineSnapshot        what the machine is in a pass (temperature, pressure, extraction, scale, modes), taken once after the control
     MachineRequests        what the interface asks of the control (starts, stops, tare, settings validated, weight of CAL): the only way back
+    ConsoleRequests        what the console asks of the control (learned values, calibration of the pressure, valve, status lines of its drivers)
+    PressureCalibrationStep.h  the names of the steps of the calibration of the pressure
   volume/
     Volume                 where the water of an extraction is counted (the interface the sequencer asks)
     CupCounter             the two sources below, the choice of one at the start, the fall back when the scale is lost, what is learned
-                             on them; owned by CoffeeMachine, given by reference to ExtractionController, ShotLearning and the console
+                             on them; owned by MachineControl, given by reference to ExtractionController and ShotLearning
     FlowVolume             source: the flow sensors, (In - Out) - loss
     ScaleVolume            source: the cup weighed by the Bluetooth scale
     Scale                  the weights sent by the phone app
@@ -1448,7 +1453,7 @@ src/
     FlowSensor             flow sensors (pin change interrupt); replaced by a mock or a simulator in the tests
   console/
     SerialConsole          the commands of the USB serial line (j = journal, p = performance trace)
-    ConsoleCommands        the answers that need the machine (s settings, c calibration, o valve, status lines); reads the snapshot and the settings in force, changes go through ConsoleHost
+    ConsoleCommands        the answers that need the machine (s settings, c calibration, o valve, status lines); reads the snapshot and the settings in force, asks the control through ConsoleRequests (a change of the settings: the application, ConsoleHost)
   platform/
     Platform, DimmerBus    what is specific to the board (watchdog, interrupts, I2C of the dimmer)
     ConsoleOut             console text that never blocks the loop
@@ -1460,9 +1465,11 @@ images/               the screen pictures
 ```
 
 The main loop is cooperative: no RTOS and no `delay()`. Each pass calls `CoffeeMachine::update()`, which
-polls the encoder, runs the extraction, reads the temperature, drives the heater and redraws what changed.
-The modules do not know each other: `CoffeeMachine` connects them, and the heater and the extraction
-receive their inputs as parameters.
+calls in a fixed order the steps of the console, of the user interface (`UserInterface`: polls the encoder and the buttons, redraws
+what changed) and of the control (`MachineControl`: runs the extraction, reads the temperature, drives the heater).
+The modules do not know each other: `MachineControl` connects those that measure and drive (the heater and the extraction
+receive their inputs as parameters); the interface and the console only see its snapshot and ask through `MachineRequests` and
+`ConsoleRequests`.
 
 **Conventions.** Identifiers and comments are in English. A source file has the name of the class it holds
 (`CoffeeMachine.cpp`), the data members of a class end with `_` (`pumpPin_`), and the tests, tools and

@@ -13,7 +13,7 @@
   water before the drop gets less in the cup. On the 7 coffees with a sound Out sensor, cup error 2.4 g -> 1.8 g (standard deviation,
   leave-one-out). Before anything was learned for a profile (blank), nothing changes: the correction is 0.
 
-  Learning (CoffeeMachine): the scale gives the true drop (the cup weight goes over FIRST_DROP_WEIGHT_G and stays there
+  Learning (control/ShotLearning): the scale gives the true drop (the cup weight goes over FIRST_DROP_WEIGHT_G and stays there
   FIRST_DROP_WEIGHT_HOLD_MS); its time after 1 bar corrects the delay, and the water of the interval corrects the typical water. A
   weight entered in CAL corrects only the typical water (no time of the drop), and only once the delay is known.
   The time is the time of the extraction (its pauses left out): the caller gives it, not millis().

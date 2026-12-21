@@ -1,5 +1,5 @@
 /*
-  MachineModes: the modes of the machine outside the brewing (step 4c of logs/architecture_plan.md).
+  MachineModes: the modes of the machine outside the brewing.
 
     - the steaming mode (the steam switch): asked when the switch closes, started once nothing is going on, left when the switch
       opens or after steamTimeoutMinutes without any action;
@@ -11,10 +11,10 @@
   It keeps the time of the last action (noteActivity()), which the standby, the timeout of the steaming mode and the one of the settings
   mode count from. It tells the boiler whether it may heat (heating()) and which flow of water goes through it (inflowMlPerSec()).
 
-  It does not know the screen (step 12): it only changes its state. The snapshot of the pass carries that state (steaming, cooldown,
+  It does not know the screen: it only changes its state. The snapshot of the pass carries that state (steaming, cooldown,
   standby, screenOff), and ParameterPanel::followModes() makes the screen follow it.
 
-  What stays in the machine, through MachineModesHost: the settings saved with the setpoint of the mode (saveSettings() reads steaming()).
+  What stays in MachineControl, through MachineModesHost: the settings saved with the setpoint of the mode (saveSettings() reads steaming()).
   The settings mode is ended, and what was being set validated, by the interface when it sees the steaming mode start
   (UserInterface::followMachine()).
 
@@ -32,7 +32,7 @@
 #include "../model/Settings.h"
 #include "ExtractionController.h"
 
-// What the modes ask of the machine
+// What the modes ask of the control that owns them
 class MachineModesHost {
   public:
     virtual void saveSettings() = 0;      // the settings in force are to be saved, and the setpoint of the mode (steaming() or not) applied

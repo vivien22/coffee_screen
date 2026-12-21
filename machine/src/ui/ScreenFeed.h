@@ -1,7 +1,7 @@
 /*
-  ScreenFeed: what the screen shows of the machine, read from the snapshot (step 3b of logs/architecture_plan.md).
+  ScreenFeed: what the screen shows of the machine, read from the snapshot.
 
-  Once per pass, after CoffeeMachine::takeSnapshot(), the interface (ui/UserInterface) gives the snapshot (model/MachineSnapshot.h) to this class, which
+  Once per pass, after MachineControl::takeSnapshot(), the interface (ui/UserInterface) gives the snapshot (model/MachineSnapshot.h) to this class, which
   tells the screen what to show: the state of the extraction (its values, its tag, the progress arc, the result kept on the screen,
   the weight and the battery of the scale) and the status (temperature, heater dot, settings mode, pressure). It reads nothing else
   of the machine: the snapshot for what the machine is; for what the user is doing, the draft (ui/ParameterEditor) and the settings
@@ -10,10 +10,10 @@
   It keeps what only the screen needs to know between two passes: whether the last pass shown had an extraction (to show its end
   once), the phase it was in, the result kept for EXTRACTION_RESULT_DISPLAY_MS, the arc kept while the drops of a weighed extraction
   are measured, the battery of the scale shown for a moment, the target shown a moment after a turn. The machine decides NOTHING with
-  it (step 10: on the ESP32 the control task would read the state of the interface task); it is only told what the snapshot cannot
+  it (on the ESP32 the control task would read the state of the interface task); it is only told what the snapshot cannot
   say: the events of the user and of the console (the target was turned, the result was dropped), and the one the interface sees in it
   (a battery line came: UserInterface::followMachine()). The start of an
-  extraction, a flush or a warm up is seen in the snapshot (showStart(), step 13b): the control starts them without knowing the screen.
+  extraction, a flush or a warm up is seen in the snapshot (showStart()): the control starts them without knowing the screen.
 
   The gestures that draw at once (the arc of the encoder held, the profile screen) still call the screen themselves (UserInterface):
   they happen in section 1 of a pass, before its snapshot, and must be seen in that very pass.

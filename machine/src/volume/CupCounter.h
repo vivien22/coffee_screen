@@ -3,8 +3,8 @@
   one at the start of an extraction, the fall back to the flow sensors when the scale is lost, and what is learned on them (the stop
   delays, barloss, the first drop).
 
-  Owned by CoffeeMachine and given by reference to ExtractionController (the sequencer: start(), update(), source(), watchPuck()),
-  ShotLearning (the learned values) and the console. The sequencer asks source() about the water and never keeps it: the fall back
+  Owned by MachineControl and given by reference to ExtractionController (the sequencer: start(), update(), source(), watchPuck()),
+  ShotLearning (the learned values). The sequencer asks source() about the water and never keeps it: the fall back
   changes it in the middle of an extraction. On the ESP32 it belongs to the control task with the sequencer; sample() (a weight sent by
   the phone app) is its only input from the communication.
 */
@@ -53,7 +53,7 @@ class CupCounter {
 
     // ----- The loss -----
     // Water that does not end in the cup (puck, backflush), see Config.h: the setting of the user, given by the machine
-    // It belongs to the flow sensors, whatever the source (a weighed extraction still calibrates it: see CoffeeMachine)
+    // It belongs to the flow sensors, whatever the source (a weighed extraction still calibrates it: see MachineControl)
     void setLossMl(float ml) { flowVolume_.setLossMl(ml); }
     float effectiveLossMl() const { return flowVolume_.effectiveLossMl(); }
     // The loss counted from 1 bar (see FlowVolume::watchPressure()), given by the machine before the start

@@ -1,7 +1,7 @@
 /*
-  MachineRequests: what the user interface asks of the control (step 13c of logs/architecture_plan.md).
+  MachineRequests: what the user interface asks of the control.
 
-      UserInterface (gestures, settings mode, screen) ──> MachineRequests ──> CoffeeMachine (starts, stops, safeties, settings in force)
+      UserInterface (gestures, settings mode, screen) ──> MachineRequests ──> MachineControl (starts, stops, safeties, settings in force)
 
   The interface sends what the user wants, judged on the snapshot of the pass before; the control decides with its REAL state (a start
   may be refused: the next snapshot says what happened). Nothing comes back from a request, and the interface never reads

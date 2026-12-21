@@ -1,16 +1,17 @@
 /*
-  MachineSnapshot: what the machine is at the end of the control part of a pass (step 3a of logs/architecture_plan.md).
+  MachineSnapshot: what the machine is at the end of the control part of a pass.
 
-  Plain values, taken ONCE per pass by CoffeeMachine::takeSnapshot(), after the pressure, the extraction and the boiler have been
+  Plain values, taken ONCE per pass by MachineControl::takeSnapshot(), after the pressure, the extraction and the boiler have been
   updated (end of section 3 of CoffeeMachine::update()) and before the screen is fed (section 4, ui/UserInterface). Whoever shows the state of the
-  machine (the screen, later the console) reads it instead of asking each module: nothing is computed twice, and on the ESP32 the
-  interface task will read a copy of it (under a mutex) without ever touching the control modules.
+  machine (the screen, the console) reads it instead of asking each module: nothing is computed twice, and on the ESP32 the
+  interface task will read a copy of it (under a mutex) without ever touching the control modules. (It is taken a second time in the
+  pass where the steaming mode starts, after the screen was fed: the interface follows the mode in that very pass.)
 
   Only what the interface shows or judges the gestures with is here (in section 1 of a pass: the snapshot of the pass before): what the
   machine decides with (learning, safeties, the flash) reads its modules as before. The settings are not here either: the interface has
   its draft (ui/ParameterEditor). Nor is the settings mode, which is the interface's own (ui/UserInput).
 
-  Kept small (RAM): one instance, a member of CoffeeMachine, no copy on the R4.
+  Kept small (RAM): one instance, a member of MachineControl, no copy on the R4.
 */
 
 #pragma once

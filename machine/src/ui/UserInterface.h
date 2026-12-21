@@ -1,9 +1,8 @@
 /*
-  UserInterface: the user's side of the machine (step 13c of logs/architecture_plan.md): the gestures, the settings mode, the draft of
-  the settings and the screen.
+  UserInterface: the user's side of the machine: the gestures, the settings mode, the draft of the settings and the screen.
 
       gestures (input_) ──> userEvent() ──> draft (editor_), screen
-                                       └──> requests (model/MachineRequests.h) ──> the control (CoffeeMachine)
+                                       └──> requests (model/MachineRequests.h) ──> the control (control/MachineControl.h)
       snapshot of the control (model/MachineSnapshot.h) ──> screen (feed_, panel_)
 
   It knows of the machine what the snapshot says and nothing else: no module of the control is seen from here. In section 1 of a pass
@@ -16,7 +15,9 @@
   validated, the settings mode left, a profile chosen, a start, the steaming mode. The loss alone goes the other way: the control corrects
   it, the draft follows the snapshot (followMachine()).
 
-  Not here: starts, stops, flush, warm up, tare and its wait, calibration, safeties, loss, journal. They are the control's.
+  Not here: starts, stops, flush, warm up, tare and its wait, calibration, safeties, loss, journal. They are the control's, which
+  never calls this class: the application (app/CoffeeMachine) calls its steps in the order of the pass, and tells it what the snapshot
+  cannot say (settingsReplaced()).
 
   On the ESP32 this is the interface task: the snapshot becomes a copy taken under a mutex, the requests a queue.
 */
@@ -53,11 +54,13 @@ class UserInterface : private UserInputHost {
     void showStatus() { feed_.showStatus(snapshot_); }
     void draw(uint32_t now) { screen_.update(now); }
 
-    // What the snapshot cannot say
-    void settingsReplaced(const Settings &settings);   // changed from the phone: the draft is replaced, what was going on here is over
+    // What the snapshot cannot say, told by the application: the settings in force were replaced from the phone. The draft is replaced
+    // too, what was going on here is over
+    void settingsReplaced(const Settings &settings);
 
-    bool animating() const { return screen_.animating(); }   // a block of the data flash written now would be seen
-    void validateDraft() { requests_.settingsValidated(editor_.settings()); }   // the only way from the draft to the settings in force
+    bool animating() const { return screen_.animating(); }   // a block of the data flash written now would be seen: the application waits
+    // The only way from the draft to the settings in force. Also asked by the application before a value of the console is built on them.
+    void validateDraft() { requests_.settingsValidated(editor_.settings()); }
 
   private:
     // The questions of input_ and its events (UserInputHost)

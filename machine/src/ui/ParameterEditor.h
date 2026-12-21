@@ -6,10 +6,10 @@
   volume/LossCalibration, and comes back through setLoss()).
 
   The user interface owns it (UserInterface::editor_): it is the DRAFT of the settings, given to the control when it is validated
-  (CoffeeMachine::settings_, those in force; steps 14 and 13c of the plan, 2026-12-21). Every change is made here, by the interface
+  (MachineControl::settings_, those in force). Every change is made here, by the interface
   or by ui/ParameterPanel, which then tells the screen what changed. ScreenController only reads it, through the narrow view it
-  is given (display/DraftView.h, which this class implements), to draw what it holds. It was in display/, inside the screen, until 2026-12-19 (step 1b of the plan for the ESP32: with tasks, the screen
-  must not own what the control reads).
+  is given (display/DraftView.h, which this class implements), to draw what it holds. It is not in display/, inside the screen (it was until 2026-12-19): with the tasks
+  of the ESP32, the screen must not own what the control reads.
 
   Pure logic (no Arduino): tested through ScreenController and the machine (test/test_machine.cpp...).
 */
@@ -54,7 +54,7 @@ class ParameterEditor final : public DraftView {
     // estimateMl is over, the CAL parameter joins the cycle, starting at estimateMl (the cup weight is entered there).
     // withdrawCalibration(): it leaves the cycle (new extraction, CAL validated); the selection is not moved here, the interface does it
     // (ParameterPanel::withdrawCalibration(), closeCalibration()). The correction itself is the machine's
-    // (CoffeeMachine::cupWeightEntered(), volume/LossCalibration), which gives the new loss to setLoss() through the snapshot.
+    // (MachineControl::cupWeightEntered(), volume/LossCalibration), which gives the new loss to setLoss() through the snapshot.
     void offerCalibration(uint16_t estimateMl);
     void withdrawCalibration() { calibrationAvailable_ = false; }
     void setLoss(float loss) { settings_.loss = loss; }   // the loss corrected by a weighing (CAL or the scale)

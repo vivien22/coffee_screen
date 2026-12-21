@@ -121,7 +121,7 @@ void ShotLearning::learnFirstDrop(bool weighed) {
 }
 
 // ------------------------------------------------------------
-// What the console reads and sets (through ConsoleHost of the machine).
+// What the console reads and sets (through model/ConsoleRequests.h, which MachineControl answers).
 
 // The stop delay of the flow meters of a profile. Nothing is written here (the pump may run): a delay learned and not written yet is
 // read where it waits.
