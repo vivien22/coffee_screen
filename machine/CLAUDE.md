@@ -439,6 +439,12 @@ CJMCU-111 encoder, MAX31865 + PT100, heater driven by a model of the boiler, pum
   (`saveSettings()`, which reads `steaming()` for the setpoint). Since this step `CoffeeMachine::update()` reads
   as a row of steps: console, `updateInputs()`, `updateControl()`, dimmer, storage, `updateBoiler()`, `takeSnapshot()`,
   `updateScreen()`; the mechanisms of the R4 (`oddPass_`, `TaskScope`, `PerfScope`, `platformTrace`) stay.
+- `ExtractionController::update()` (step 16 of `../logs/architecture_plan.md`, 2026-12-21; no change of behaviour, checked against the old code
+  on 3000 random runs) is a row of steps in a fixed order: `pauseExpired()`, the pump regulation, `waterMissing()`, `phaseOver()`,
+  `puckTimedOut()`, `nextPhaseOrEnd()`, `updateCountdowns()`, `targetVolumeReached()` (the warm up and the target volume), the volume
+  period, `tooLong()`. A step that may end the extraction returns true and `update()` returns. `flags` is read again after each change of
+  phase; `puck_.tick()` is called on every pass of "Auto", even when the phase is already over; the volume target is compared on every pass.
+  Keep that order and those three points when adding a step.
 - `settings/StorageScheduler` (step 5, 2026-12-20; `storage_`): the writes to the data flash that can wait, in their order; it
   refers to the settings in force, which wait there to be written. It sees the journal and the learned values through `JournalWrites` and `LearnedWrites` (`settings/`
   includes nothing of `coffee/`); the machine tells it when it is quiet (`flashQuiet() && !ui_.animating()`).

@@ -423,8 +423,9 @@ void ExtractionController::enterProfilePhase(uint8_t index, uint32_t now) {
   enterPhase(stateOfPhase(index), now);
 }
 
-// One pass, in this order: the flow sensor, the duration, the no-flow safety, the end of the phase (from the
-// phase table), the countdowns for the screen, the volume and the target volume, the maximum duration.
+// One pass, in this order: the flow sensor, the pause, the pump regulation, the duration, the no-flow safety (waterMissing()), the end of
+// the phase (phaseOver(), puckTimedOut(), nextPhaseOrEnd()), the countdowns for the screen, the warm up and the target volume
+// (targetVolumeReached()), the volume, the maximum duration (tooLong()). A step that ends the extraction returns true: the pass is over.
 void ExtractionController::update(uint32_t now, uint16_t targetVolumeMl) {
   // The sensors are read (the flow sensor is shared with the rest of the machine). The water of the OPV is estimated while the pump
   // runs at full power under pressure (not with the flow limit: the level of the pump is then lowered, its flow drops by design),
@@ -444,12 +445,8 @@ void ExtractionController::update(uint32_t now, uint16_t targetVolumeMl) {
   if (!isActive()) {
     return;
   }
-  if (paused_) {
-    if ((uint32_t)(now - pausedAt_) >= NO_WATER_PAUSE_MAX_MS) {
-      endedBy(END_NO_WATER);              // nobody came back: the extraction ends, the standby can come
-      stop(EXTRACTION_ERROR_NO_WATER);    // the valve closes (the pump is already off)
-    }
-    return;   // no water: nothing runs, nothing counts until resume()
+  if (pauseExpired(now)) {
+    return;
   }
 
   if (pumpRegulated() && pump_.stepDue(now)) {
@@ -464,86 +461,156 @@ void ExtractionController::update(uint32_t now, uint16_t targetVolumeMl) {
     durationSeconds_ = (uint16_t)min(elapsedSeconds, (uint32_t)UINT16_MAX);
   }
 
-  // ----- No-flow safety: the pump runs but the water does not enter the boiler -----
-  if (flags & PHASE_FLOW_CHECK) {
-    const float in = flow_.getVolumeIn();
-    if (in - flowCheckMl_ >= NO_FLOW_MIN_ML) {
-      flowCheckMl_ = in;
-      flowCheckAt_ = now;
-    } else if ((uint32_t)(now - flowCheckAt_) >= NO_FLOW_TIMEOUT_MS) {
-      if (state_ == EXTRACTION_PREINFUSION || state_ == EXTRACTION_RUNNING) {
-        pause(now);   // AUTO / profile: waits for the start button (not MANUAL, the flush, the warm up: they stop)
-        return;
-      }
-      endedBy(END_NO_WATER);
-      stop(EXTRACTION_ERROR_NO_WATER);
-      return;
-    }
+  // Each step that may end the extraction (or pause it) returns true: the pass is over. `flags` is read again by the steps that
+  // change the phase, and the following steps use the new ones.
+  if (waterMissing(now)) {
+    return;
   }
 
-  // ----- End of the phase: its duration has elapsed (profile), or its pumped volume is reached (the pre-infusion) -----
+  bool phaseEnded = phaseOver(now, flags);
+  if (puckTimedOut(now, flags, phaseEnded)) {
+    return;
+  }
+  if (nextPhaseOrEnd(now, flags, phaseEnded)) {
+    return;
+  }
+
+  updateCountdowns(now, flags);
+
+  if (flags & PHASE_FLUSH) {
+    return;   // the volume of the extraction is final
+  }
+
+  ProfileTarget *volumetric = 0;
+  if (targetVolumeReached(now, targetVolumeMl, volumetric)) {
+    return;
+  }
+
+  if ((uint32_t)(now - lastVolumeAt_) >= VOLUME_PERIOD_MS) {
+    lastVolumeAt_ = now;
+    volumeMl_ = cupVolumeMl();
+    predictWaterEnd(now, volumetric);
+  }
+
+  tooLong(elapsedSeconds);   // the last step: nothing follows
+}
+
+// The pause for lack of water: nothing runs and nothing counts until resume(), so the pass is over (true). A pause nobody ends stops
+// the extraction after NO_WATER_PAUSE_MAX_MS.
+bool ExtractionController::pauseExpired(uint32_t now) {
+  if (!paused_) {
+    return false;
+  }
+  if ((uint32_t)(now - pausedAt_) >= NO_WATER_PAUSE_MAX_MS) {
+    endedBy(END_NO_WATER);              // nobody came back: the extraction ends, the standby can come
+    stop(EXTRACTION_ERROR_NO_WATER);    // the valve closes (the pump is already off)
+  }
+  return true;   // no water: nothing runs, nothing counts until resume()
+}
+
+// ----- No-flow safety: the pump runs but the water does not enter the boiler -----
+// True when the extraction was paused or stopped for lack of water.
+bool ExtractionController::waterMissing(uint32_t now) {
+  if (!(flagsOf(state_) & PHASE_FLOW_CHECK)) {
+    return false;
+  }
+  const float in = flow_.getVolumeIn();
+  if (in - flowCheckMl_ >= NO_FLOW_MIN_ML) {
+    flowCheckMl_ = in;
+    flowCheckAt_ = now;
+  } else if ((uint32_t)(now - flowCheckAt_) >= NO_FLOW_TIMEOUT_MS) {
+    if (state_ == EXTRACTION_PREINFUSION || state_ == EXTRACTION_RUNNING) {
+      pause(now);   // AUTO / profile: waits for the start button (not MANUAL, the flush, the warm up: they stop)
+      return true;
+    }
+    endedBy(END_NO_WATER);
+    stop(EXTRACTION_ERROR_NO_WATER);
+    return true;
+  }
+  return false;
+}
+
+// ----- End of the phase: its duration has elapsed (profile), or its pumped volume is reached (the pre-infusion) -----
+// Only reads: true when the phase is over by its duration or by one of its targets (not the volume target, see targetVolumeReached()).
+bool ExtractionController::phaseOver(uint32_t now, uint8_t flags) const {
   const uint32_t limitMs = phaseLimitMs();
-  bool phaseOver = (flags & PHASE_TIMED) && limitMs > 0 && (uint32_t)(now - phaseStartedAt_) >= limitMs;
+  bool over = (flags & PHASE_TIMED) && limitMs > 0 && (uint32_t)(now - phaseStartedAt_) >= limitMs;
   if (!(flags & PHASE_FLUSH) && !isWarming()) {
     // "pumped": the water that went into the boiler (In - Out) since the start of THIS phase, as in GaggiMate
     const ProfileTarget *pumped = profile_.phases[phaseIndex_].find(PROFILE_TARGET_PUMPED);
     if (pumped && targetReached(*pumped, cup_.source().waterMl() - phaseStartWaterMl_)) {
-      phaseOver = true;
+      over = true;
     }
     // The pressure (filtered) and the flow (In - Out) targets, after the first moment of the phase (PROFILE_TARGET_SETTLE_MS). A
     // pressure target is never reached without a pressure that can be trusted: the phase ends on its duration.
     if ((uint32_t)(now - phaseStartedAt_) >= PROFILE_TARGET_SETTLE_MS) {
       const ProfileTarget *pressure = profile_.phases[phaseIndex_].find(PROFILE_TARGET_PRESSURE);
       if (pressure && pressureValid_ && targetReached(*pressure, pressureBar_)) {
-        phaseOver = true;
+        over = true;
       }
       const ProfileTarget *flowTarget = profile_.phases[phaseIndex_].find(PROFILE_TARGET_FLOW);
       if (flowTarget && targetReached(*flowTarget, cup_.source().waterRateMlPerSec())) {
-        phaseOver = true;
-      }
-    }
-    // "Auto" pre-infusion: the puck resists (the flow In - Out has dropped, see PuckResistance.h). At its timeout without that, the
-    // extraction is NOT lost (asked by the user 2026-12-06; it stopped before): a puck that does not resist enough, a coarse grind or no
-    // OPV pressure. It goes on at once with the extraction (the wait is skipped: nothing was soaked), up to the target volume.
-    if (profile_.phases[phaseIndex_].find(PROFILE_TARGET_RESISTANCE)) {
-      if (puck_.tick(now, cup_.source().waterRateMlPerSec())) {
-        DEBUG_PRINT(F("Puck resists, peak ml/s ")); DEBUG_PRINTLN(puck_.peak());
-        phaseOver = true;
-      } else if (phaseOver) {
-        degraded_ = true;   // the puck did not resist: its loss is not a normal one, no CAL
-        uint8_t next = (uint8_t)(phaseIndex_ + 1);
-        while (next < profile_.phaseCount && profile_.phases[next].kind == PROFILE_KIND_PREINFUSION && !profile_.phases[next].pumpRuns()) {
-          next++;   // the wait (pump off) is not done
-        }
-        if (next < profile_.phaseCount) {
-          phaseOver = false;
-          enterProfilePhase(next, now);
-          flags = flagsOf(state_);
-        } else {   // (no phase after it in the profile: the end of the extraction, as for the last phase)
-          endedBy(END_TIMER);
-          stop(EXTRACTION_FINISHED);
-          return;
-        }
+        over = true;
       }
     }
   }
-  if (phaseOver) {
-    if (!(flags & PHASE_FLUSH) && (uint8_t)(phaseIndex_ + 1) < profile_.phaseCount) {
-      enterProfilePhase(phaseIndex_ + 1, now);   // the next phase of the profile
-      flags = flagsOf(state_);
-    } else {
-      // The last phase ended by its duration, or the flush is over
-      if (!(flags & PHASE_FLUSH)) {
-        endedBy(END_TIMER);
-      }
-      completed_ = true;
-      stop(EXTRACTION_FINISHED);
-      return;
-    }
-  }
+  return over;
+}
 
-  // ----- Countdowns shown on the screen (rounded up: 5, 4, 3...) -----
-  // PREINFUSION: millilitres left to send. Phases with a countdown: seconds left.
+// "Auto" pre-infusion: the puck resists (the flow In - Out has dropped, see PuckResistance.h). At its timeout without that, the
+// extraction is NOT lost (asked by the user 2026-12-06; it stopped before): a puck that does not resist enough, a coarse grind or no
+// OPV pressure. It goes on at once with the extraction (the wait is skipped: nothing was soaked), up to the target volume.
+// puck_.tick() is called on EVERY pass of an "Auto" phase, even when the phase is already over. `phaseEnded` is the answer of phaseOver():
+// it becomes true when the puck resists, false when the next phase was entered here (`flags` are read again then). True when the extraction
+// ended (no phase after the pre-infusion).
+bool ExtractionController::puckTimedOut(uint32_t now, uint8_t &flags, bool &phaseEnded) {
+  if ((flags & PHASE_FLUSH) || isWarming() || !profile_.phases[phaseIndex_].find(PROFILE_TARGET_RESISTANCE)) {
+    return false;
+  }
+  if (puck_.tick(now, cup_.source().waterRateMlPerSec())) {
+    DEBUG_PRINT(F("Puck resists, peak ml/s ")); DEBUG_PRINTLN(puck_.peak());
+    phaseEnded = true;
+  } else if (phaseEnded) {
+    degraded_ = true;   // the puck did not resist: its loss is not a normal one, no CAL
+    uint8_t next = (uint8_t)(phaseIndex_ + 1);
+    while (next < profile_.phaseCount && profile_.phases[next].kind == PROFILE_KIND_PREINFUSION && !profile_.phases[next].pumpRuns()) {
+      next++;   // the wait (pump off) is not done
+    }
+    if (next < profile_.phaseCount) {
+      phaseEnded = false;
+      enterProfilePhase(next, now);
+      flags = flagsOf(state_);
+    } else {   // (no phase after it in the profile: the end of the extraction, as for the last phase)
+      endedBy(END_TIMER);
+      stop(EXTRACTION_FINISHED);
+      return true;
+    }
+  }
+  return false;
+}
+
+// The phase is over: the next phase of the profile, or the end of the extraction (true) for the last phase and for the flush.
+bool ExtractionController::nextPhaseOrEnd(uint32_t now, uint8_t &flags, bool phaseEnded) {
+  if (!phaseEnded) {
+    return false;
+  }
+  if (!(flags & PHASE_FLUSH) && (uint8_t)(phaseIndex_ + 1) < profile_.phaseCount) {
+    enterProfilePhase(phaseIndex_ + 1, now);   // the next phase of the profile
+    flags = flagsOf(state_);
+    return false;
+  }
+  // The last phase ended by its duration, or the flush is over
+  if (!(flags & PHASE_FLUSH)) {
+    endedBy(END_TIMER);
+  }
+  completed_ = true;
+  stop(EXTRACTION_FINISHED);
+  return true;
+}
+
+// ----- Countdowns shown on the screen (rounded up: 5, 4, 3...) -----
+// PREINFUSION: millilitres left to send. Phases with a countdown: seconds left.
+void ExtractionController::updateCountdowns(uint32_t now, uint8_t flags) {
   phaseSecondsLeft_ = 0;
   preinfusionMlLeft_ = 0;
   if (state_ == EXTRACTION_PREINFUSION) {
@@ -558,47 +625,44 @@ void ExtractionController::update(uint32_t now, uint16_t targetVolumeMl) {
   } else if (flags & PHASE_COUNTDOWN) {
     phaseSecondsLeft_ = secondsLeft(phaseLimitMs(), now);
   }
+}
 
-  if (flags & PHASE_FLUSH) {
-    return;   // the volume of the extraction is final
-  }
-
-  // The warm up ends on its volume, a little before it as an extraction (the water of the stop fills the rest)
+// The end on a volume: the warm up on its volume, an AUTO extraction on its target volume (true when it ended). `volumetric` is the
+// volume target of the phase in progress (0 without), for the prediction of the end of the water.
+// The warm up ends a little before its volume as an extraction does (the water of the stop fills the rest).
+// The target is checked on EVERY pass, with the volume counted so far (the pulses not yet converted included), and the pump
+// stops a little BEFORE it: the water that still comes after the stop fills the rest (see StopDelay.h).
+// The volume target of the profile is the one of the settings, given on every pass. Any phase of a profile may have it (its value is
+// always the volume of the menu); the AUTO profile has it in RUNNING only. The volume is updated in every phase (the pre-infusion
+// water is counted), but only RUNNING ends on the target volume.
+bool ExtractionController::targetVolumeReached(uint32_t now, uint16_t targetVolumeMl, ProfileTarget *&volumetric) {
   if (isWarming() && warmedMl() >= (float)warmMl_) {
     completed_ = true;
     stop(EXTRACTION_FINISHED);
-    return;
+    return true;
   }
 
-  // ----- Volume in the cup, and target volume -----
-  // The volume is updated in every phase (the pre-infusion water is counted), but only RUNNING ends
-  // on the target volume.
-  // The target is checked on every pass, with the volume counted so far (the pulses not yet converted included), and the pump
-  // stops a little BEFORE it: the water that still comes after the stop fills the rest (see StopDelay.h).
-  // The volume target of the profile is the one of the settings, given on every pass.
-  // Any phase of a profile may have it (its value is always the volume of the menu); the AUTO profile has it in RUNNING only.
-  ProfileTarget *volumetric = manual_ ? 0 : profile_.phases[phaseIndex_].find(PROFILE_TARGET_VOLUMETRIC);
+  volumetric = manual_ ? 0 : profile_.phases[phaseIndex_].find(PROFILE_TARGET_VOLUMETRIC);
   if (volumetric) {
     volumetric->value = (float)targetVolumeMl;
     if (targetReached(*volumetric, cup_.source().cupLiveMl(manual_) + cup_.source().anticipationMl())) {
       endedBy(END_TARGET);
       completed_ = true;
       finish(now);
-      return;
+      return true;
     }
   }
+  return false;
+}
 
-  if ((uint32_t)(now - lastVolumeAt_) >= VOLUME_PERIOD_MS) {
-    lastVolumeAt_ = now;
-    volumeMl_ = cupVolumeMl();
-    predictWaterEnd(now, volumetric);
-  }
-
-  // ----- Maximum extraction duration guard -----
+// ----- Maximum extraction duration guard -----
+bool ExtractionController::tooLong(uint32_t elapsedSeconds) {
   if (elapsedSeconds > (uint32_t)DURATION_MAX) {
     endedBy(END_MAX_TIME);
     stop(EXTRACTION_ERROR);
+    return true;
   }
+  return false;
 }
 
 // One step of WaterEnd: what is left before the target volume, or before the end of the last phase when it has a duration;

@@ -270,6 +270,16 @@ class ExtractionController {
 
     void predictWaterEnd(uint32_t now, const ProfileTarget *volumetric);
 
+    // The steps of update(), in its order (step 16, 2026-12-21). Each one that may end the extraction returns true: the pass is over.
+    bool pauseExpired(uint32_t now);
+    bool waterMissing(uint32_t now);
+    bool phaseOver(uint32_t now, uint8_t flags) const;
+    bool puckTimedOut(uint32_t now, uint8_t &flags, bool &phaseEnded);
+    bool nextPhaseOrEnd(uint32_t now, uint8_t &flags, bool phaseEnded);
+    void updateCountdowns(uint32_t now, uint8_t flags);
+    bool targetVolumeReached(uint32_t now, uint16_t targetVolumeMl, ProfileTarget *&volumetric);
+    bool tooLong(uint32_t elapsedSeconds);
+
     // Duration (ms) of the phase in progress, from the profile; 0 = no time limit
     uint32_t phaseLimitMs() const;
 

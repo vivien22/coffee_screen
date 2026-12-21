@@ -1378,7 +1378,7 @@ src/
     ParameterPanel         the changes of the settings being edited that the screen follows: the editor first, then the screen told
     MachineSnapshot        what the machine is in a pass (temperature, pressure, extraction, scale, modes), taken once after the control
     ScreenFeed             what the screen shows of the machine, read from the snapshot, the draft of the settings and the settings mode only (section 4 of a pass)
-    ExtractionController   extraction state machine: phases, setpoints of the pump, safeties, cup volume
+    ExtractionController   extraction state machine: phases, setpoints of the pump, safeties, cup volume  (its `update()` is a row of steps: pause, no-flow safety, end of the phase, countdowns, target volume, maximum duration)
     ShotLearning           what is learned from the extractions outside the settings (stop delays, barloss, first drop), kept per profile and written when quiet
     MachineModes           the steaming mode, the cooldown of the boiler that follows it and the standby; whether the boiler may heat
     WaterEnd               the water is about to stop: predicted from what is left (pure logic)
