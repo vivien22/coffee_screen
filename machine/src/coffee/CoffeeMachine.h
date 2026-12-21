@@ -23,6 +23,7 @@
 #include "../settings/Settings.h"
 #include "../settings/StorageScheduler.h"
 #include "ExtractionJournal.h"
+#include "JournalLines.h"
 #include "../pump/PressureCalibration.h"
 #include "../console/SerialConsole.h"
 #include "../console/ConsoleCommands.h"
@@ -135,6 +136,7 @@ class CoffeeMachine : private ConsoleHost, private UserInputHost, private Machin
     ConsoleCommands commands_{{console_, editor_, store_, journal_, temperature_, extraction_, cup_, pressure_, dimmer_, flow_,
                                calibration_, *this}};
 
+    StartSettings startSettings_;     // the settings the last extraction started with (for the journal, JournalLines.h)
     uint32_t slowPassUs_ = 0;         // the longest pass with the pump running in the extraction going on (for the journal, Journal.h)
     bool oddPass_ = false;            // the passes alternate while a journal is sent: the journal in the even ones, the screen in the odd ones
     bool pumpWasOn_ = false;          // the pump ran at the end of the previous pass (the trace of the passes with the pump on, Perf.h)

@@ -333,7 +333,7 @@ void CoffeeMachine::captureJournal() {
   v.stopDelaySeconds = cup_.stopDelaySeconds();
   v.tempEnd = (uint8_t)(int)(temperature_.celsius() - editor_.settings().tempOffset);
   v.slowPassUs = slowPassUs_;
-  journal_.capture(extractionLine(editor_.settings(), v));
+  journal_.capture(extractionLine(startSettings_, v));
 }
 
 // Nothing that a block operation of the data flash (an erase and a program of 1 KB, some milliseconds) could delay: no extraction,
@@ -704,6 +704,7 @@ void CoffeeMachine::startExtraction(uint32_t pressTime) {
   const Settings &settings = editor_.settings();
   saveSettingsNow();   // before the pump starts: it will not be written during the extraction
   slowPassUs_ = 0;     // the longest pass with the pump of this extraction (journal)
+  startSettings_ = StartSettings(settings);   // for its line of the journal, made after the stop
   journal_.prepare();  // the same for the line and the curve of the previous extraction, if they still wait
   editor_.withdrawCalibration();   // the previous extraction can no longer be used to calibrate (learning_.prepare() below too)
   applyCupSettings();

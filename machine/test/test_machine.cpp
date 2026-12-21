@@ -1885,4 +1885,24 @@ static void settledShownThenWritten(){
   printf("settled shown then written: ok\n");
 }
 
-int main(){ selectButton(); SPI.hook=answer; probeAt(93.0); scenario(); water(); autoSave(); noWater(); temperatureError(); startup(); manualMode(); calibration(); turnOverResult(); startButton(); journal(); coldBoiler(); remoteSettings(); bootLog(); steaming(); steamTimeout(); steamSwitch(); flashOutsideExtraction(); stopDelay(); weighed(); weighedArc(); standby(); boilerOff(); overpressure(); profiles(); ownValuesAndCycle(); manualAndTime(); pressureCalibration(); valveByHand(); settingsNavigation(); holdArc(); tare(); scaleBattery(); regulationGrid(); pumpPassesCounted(); journalAndScreenApart(); slowPassJournaled(); screenOffNever(); journalNotified(); settledShownThenWritten(); snapshot(); printf(fails?"%d FAIL\n":"ALL OK\n",fails); return fails!=0; }
+// The line of the journal is made some seconds after the stop, with the settings the extraction STARTED with: what is turned in the
+// settings mode while the last water is counted belongs to the next one
+static void journalKeepsItsSettings(){
+  memset(EEPROM.mem,0xFF,sizeof(EEPROM.mem)); SettingsStore st; st.load(); SAVE(st,preinfusion,10); SAVE(st,preinfusionWait,3);
+  CoffeeMachine m; t=1000; m.begin(); for(int i=0;i<10;i++) step(m,20);
+  const int volume=settings(m).volume;
+  m.handleStartButton(); for(int i=0;i<200 && m.extraction_.state()!=EXTRACTION_RUNNING;i++){ m.flow_.in=m.flow_.in+0.3f; step(m,100); }
+  for(int i=0;i<20;i++){ m.flow_.in=m.flow_.in+0.3f; step(m,100); }
+  m.handleStartButton(); step(m,100);
+  CHECK(!m.extraction_.isActive() && m.extraction_.settlePending());
+  m.toggleSettingsMode(); CHECK(inSettingsMode(m)); m.adjustActiveParameter(7);
+  gotoParam(m,PARAMETER_PREINFUSION); m.adjustActiveParameter(5);
+  gotoParam(m,PARAMETER_PREINFUSION_WAIT); m.adjustActiveParameter(2);
+  CHECK(settings(m).volume==volume+7 && settings(m).preinfusion==15 && settings(m).preinfusionWait==5 && m.extraction_.settlePending());
+  for(int i=0;i<150;i++) step(m,100);
+  Journal j; JournalEntry e;
+  CHECK(j.read(0,e) && e.reason==END_USER && e.target==volume && e.preinfusion==10 && e.wait==3);
+  printf("journal keeps its settings: ok\n");
+}
+
+int main(){ selectButton(); SPI.hook=answer; probeAt(93.0); scenario(); water(); autoSave(); noWater(); temperatureError(); startup(); manualMode(); calibration(); turnOverResult(); startButton(); journal(); coldBoiler(); remoteSettings(); bootLog(); steaming(); steamTimeout(); steamSwitch(); flashOutsideExtraction(); stopDelay(); weighed(); weighedArc(); standby(); boilerOff(); overpressure(); profiles(); ownValuesAndCycle(); manualAndTime(); pressureCalibration(); valveByHand(); settingsNavigation(); holdArc(); tare(); scaleBattery(); regulationGrid(); pumpPassesCounted(); journalAndScreenApart(); slowPassJournaled(); screenOffNever(); journalNotified(); settledShownThenWritten(); journalKeepsItsSettings(); snapshot(); printf(fails?"%d FAIL\n":"ALL OK\n",fails); return fails!=0; }

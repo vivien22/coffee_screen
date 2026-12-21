@@ -12,6 +12,18 @@
 #include "../settings/Journal.h"
 #include "../settings/Settings.h"
 
+// The settings an extraction started with, as its line gives them. Kept at the start: the line is made some seconds after the stop
+// (STOP_SETTLE_MS, SCALE_SETTLE_MS), and the settings can be changed meanwhile for the next one.
+struct StartSettings {
+  uint8_t target = 0;        // ml
+  uint8_t preinfusion = 0;   // ml (PREINFUSION_AUTO: "Auto"), 0 for a profile that does not take the one of the menu
+  uint8_t wait = 0;          // s
+
+  StartSettings() {}
+  explicit StartSettings(const Settings &settings) :
+    target((uint8_t)settings.volume), preinfusion((uint8_t)settings.usedPreinfusion()), wait((uint8_t)settings.usedWait()) {}
+};
+
 // What the line of an extraction that ended the usual way is made of
 struct ExtractionLineValues {
   uint8_t reason;          // EndReason
@@ -28,14 +40,14 @@ struct ExtractionLineValues {
   uint32_t slowPassUs;     // the longest pass with the pump running
 };
 
-inline JournalEntry extractionLine(const Settings &settings, const ExtractionLineValues &v) {
+inline JournalEntry extractionLine(const StartSettings &started, const ExtractionLineValues &v) {
   JournalEntry entry = {};   // the sequence, the temperature at the start and the weight are set by the journal
   entry.reason = v.reason;
   entry.weighed = v.weighed;
   entry.phase = v.phase;
-  entry.target = settings.volume;
-  entry.preinfusion = settings.usedPreinfusion();
-  entry.wait = settings.usedWait();
+  entry.target = started.target;
+  entry.preinfusion = started.preinfusion;
+  entry.wait = started.wait;
   entry.profile = v.profileSlot;
   entry.pressure = v.pressureRead;
   entry.duration = v.durationSeconds;   // 120 s at most (DURATION_MAX)
