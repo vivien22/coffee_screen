@@ -2,12 +2,11 @@
 // steps given to the model, what it is told of the relay, and the relay off whenever it must be, whatever the model asks.
 #include "EEPROM.h"
 #include "src/config/Config.h"
-#define private public   // the steps of the model
 #include "src/boiler/HeaterController.h"
-#undef private
 #include <cstdio>
 #include <cmath>
 #include "TestSupport.h"
+#include "HeaterControllerTestAccess.h"   // dutyOf(), stepDueAt(): the steps of the model
 
 #define HEATER pins[PIN_HEATER_RELAY]
 #define SETPOINT 97.0f
@@ -83,12 +82,12 @@ int main() {
     for (t = 0; t <= 6000; t += 250) a.update(t, true, false, 96.8f, 0.5f);
     for (t = 0; t <= 5000; t += 250) b.update(t, true, false, 96.8f, 0.5f);
     t = 6000; b.update(t, true, false, 96.8f, 0.5f);
-    CHECK(fabsf(a.duty_ - b.duty_) < 1e-6f && a.duty_ > 0.05f && a.duty_ < 0.95f);
+    CHECK(fabsf(dutyOf(a) - dutyOf(b)) < 1e-6f && dutyOf(a) > 0.05f && dutyOf(a) < 0.95f);
     HeaterController n = fresh(); t = 10000; n.update(t, true, false, 96.8f, 0.5f); b.update(t, true, false, 96.8f, 0.5f);
-    CHECK(b.duty_ == n.duty_ && a.duty_ != n.duty_); }
+    CHECK(dutyOf(b) == dutyOf(n) && dutyOf(a) != dutyOf(n)); }
   // irregular passes do not slow the model down: 10 s in passes of 70 ms = 40 steps and the first one
   { HeaterController h = fresh(); uint32_t last = 0; int steps = 0;
-    for (t = 0; t <= 10010; t += 70) { h.update(t, true, true, 93, 0); if (h.stepDueAt_ != last) { steps += last ? (h.stepDueAt_ - last) / SENSOR_PERIOD_MS : 1; last = h.stepDueAt_; } }
+    for (t = 0; t <= 10010; t += 70) { h.update(t, true, true, 93, 0); if (stepDueAt(h) != last) { steps += last ? (stepDueAt(h) - last) / SENSOR_PERIOD_MS : 1; last = stepDueAt(h); } }
     CHECK(steps == 41); }
 
   // ---- the whole of it on a simulated boiler (the one of BoilerModel.h with its slow mass), passes of 15 ms: the cold start, then the

@@ -38,6 +38,8 @@ class HeaterController {
     uint8_t dutyPercent() const { return dutyPercent_; }
 
   private:
+    friend struct HeaterControllerTestAccess;   // the host tests (test/stubs/HeaterControllerTestAccess.h)
+
     void runModel(uint32_t now, float temperature, float inflowMlPerSec, bool waterEnding, bool cooldown);
     void setRelay(bool on);
 

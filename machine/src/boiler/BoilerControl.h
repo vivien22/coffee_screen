@@ -35,6 +35,8 @@ class BoilerControl {
     float step(float probeC, float flowMlPerSec, float applied, bool heatWater, bool cooldown = false);
 
   private:
+    friend struct BoilerControlTestAccess;   // the host tests (test/stubs/BoilerControlTestAccess.h)
+
     void followWater(float flowMlPerSec, bool cooldown);
     void advance(float x[4], float duty, float flow) const;   // the model, one step on
 

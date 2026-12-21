@@ -6,12 +6,11 @@
 #ifdef DELAYED
 #include "reference/BoilerModelDelayed.h"
 #endif
-#define private public   // what the observer has learned
 #include "src/boiler/BoilerControl.cpp"
-#undef private
 #include <cstdio>
 #include <cmath>
 #include "TestSupport.h"
+#include "BoilerControlTestAccess.h"   // unknownW(), shareW(), waterMl(): what the observer has learned
 
 static const float TOLERANCE = 0.001f;
 
@@ -65,10 +64,10 @@ int main() {
   // nothing of it. The same water in a cooldown: d takes it. The next water starts afresh
   { BoilerControl a, b; a.setSetpoint(95); b.setSetpoint(95);
     for (int i = 0; i < 140; i++) { const float probe = 95 - 14 * i / 140.0f; a.step(probe, 5, 1, true); b.step(probe, 5, 1, true, true); }
-    printf("after a cold water: d %.0f W and %.1f W per ml/s, d %.0f W in a cooldown\n", a.unknownW_, a.shareW_, b.unknownW_);
-    CHECK(a.unknownW_ == 0 && a.shareW_ < -10 && b.unknownW_ < -100 && b.shareW_ == 0);
+    printf("after a cold water: d %.0f W and %.1f W per ml/s, d %.0f W in a cooldown\n", unknownW(a), shareW(a), unknownW(b));
+    CHECK(unknownW(a) == 0 && shareW(a) < -10 && unknownW(b) < -100 && shareW(b) == 0);
     for (int i = 0; i < 100; i++) a.step(85, 0, 0, true);
-    a.step(85, 5, 0, true); CHECK(a.shareW_ == 0 && a.waterMl_ < 2); }
+    a.step(85, 5, 0, true); CHECK(shareW(a) == 0 && waterMl(a) < 2); }
   // restart(): as new
   { BoilerControl c, n; c.setSetpoint(95); n.setSetpoint(95); for (int i = 0; i < 50; i++) c.step(80, 3, 1, true);
     c.restart(); bool same = true; for (int i = 0; i < 50; i++) same &= c.step(90, i % 2, 0, true) == n.step(90, i % 2, 0, true); CHECK(same); }
