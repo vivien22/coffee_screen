@@ -404,6 +404,9 @@ CJMCU-111 encoder, MAX31865 + PT100, heater driven by a model of the boiler, pum
   `CoffeeMachine::writeJournalEntry()`), `startCalibration()` and `openValve()` (checked again on the REAL state, accepted / refused: a command
   of the same pass may have changed it; the texts of `o` are in `ConsoleCommands::handleValveLine()`), `setPressureZero()`. `b`, `p`, `e`, `d`
   stay direct. The list `s` shows the settings in force, not the value being set (the only deviation). Test `consoleOnSnapshot()`.
+  A start that waits for the tare (`tareStartPending_`, `snapshot.tarePending`) is busy for `c` and `o 1` (review R2, 2026-12-21): the
+  extraction and a calibration never own the pump together (`updateTareStart()` also gives up the start if a calibration runs). Test
+  `calibrationDuringTare()`.
 - `model/MachineSnapshot.h` (step 3a of the same plan, 2026-12-20): plain values of what is SHOWN (temperature, heater, pressure,
   extraction, arc progress, scale, modes) and of what the gestures are judged with (step 13c: `calibrating`, `tarePending`, `calOffered`,
   `calEstimateMl`, `settingsLossMl`, `lastActivityAt`; the settings mode left it, it is the interface's own state), taken once per pass by `CoffeeMachine::takeSnapshot()` at the end of section 3 of `update()`

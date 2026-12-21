@@ -674,12 +674,13 @@ void CoffeeMachine::tareAsked() {
 
 // The extraction asked by the start button starts on the first weight near 0, or after TARE_WAIT_MAX_MS whatever it reads (a tare
 // that never came: the weight at the start is the zero, as without a tare), or at once if the scale went away. Something else that
-// started meanwhile (a flush, the steaming mode) cancels it.
+// started meanwhile (a flush, the steaming mode) cancels it. So does a calibration of the pressure, which owns the pump: it is refused
+// while the start waits, this only keeps the rule "never both" whatever the order of the requests.
 void CoffeeMachine::updateTareStart(uint32_t now) {
   if (!tareStartPending_) {
     return;
   }
-  if (extraction_.isActive() || modes_.steaming() || modes_.standby() || modes_.cooldown()) {
+  if (extraction_.isActive() || calibration_.active() || modes_.steaming() || modes_.standby() || modes_.cooldown()) {
     tareStartPending_ = false;
     return;
   }
@@ -763,7 +764,8 @@ void CoffeeMachine::updateCalibration(uint32_t now) {
 }
 
 // Console line o (the text is ConsoleCommands'): the valve by hand. Refused when anything runs (the pump or the valve belong to it), checked
-// on the real state: another command of this pass may have started a calibration.
+// on the real state: another command of this pass may have started a calibration. A start that waits for the tare counts as running (its
+// extraction will set the valve).
 bool CoffeeMachine::openValve(bool open) {
   if (!open) {
     if (manualValve_) {
@@ -772,7 +774,7 @@ bool CoffeeMachine::openValve(bool open) {
     }
     return true;
   }
-  if (busy() || calibration_.active() || modes_.cooldown() || extraction_.pressureLocked()) {
+  if (busy() || tareStartPending_ || calibration_.active() || modes_.cooldown() || extraction_.pressureLocked()) {
     return false;
   }
   manualValve_ = true;
@@ -780,9 +782,11 @@ bool CoffeeMachine::openValve(bool open) {
   return true;
 }
 
-// Console line c (opv, filter): checked again here with the real state, the snapshot of the console may be older than a command of this pass
+// Console line c (opv, filter): checked again here with the real state, the snapshot of the console may be older than a command of this pass.
+// A start that waits for the tare counts as running: its extraction starts by itself on the tared weight, and the extraction and the
+// calibration must never own the pump together.
 bool CoffeeMachine::startCalibration(PressureCalibrationStep step, uint32_t now, uint8_t level) {
-  if (calibration_.active() || busy() || extraction_.state() == EXTRACTION_ERROR_NO_WATER || modes_.standby()) {
+  if (calibration_.active() || busy() || tareStartPending_ || extraction_.state() == EXTRACTION_ERROR_NO_WATER || modes_.standby()) {
     return false;
   }
   modes_.noteActivity(now);   // no standby in the middle of it

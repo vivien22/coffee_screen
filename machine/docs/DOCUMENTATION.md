@@ -1131,7 +1131,9 @@ own scale on the right (the Android app must be rebuilt to get it). Older entrie
 
 #### Calibration from the console (the "wizard")
 
-Steps run one at a time from the serial line, the machine at rest; each answers lines starting with `CAL` (or `ERR`):
+Steps run one at a time from the serial line, the machine at rest; each answers lines starting with `CAL` (or `ERR`). A start of the
+start button that waits for the tare of the scale is not "at rest": `ERR busy` (its extraction starts by itself, and the extraction and
+a step never own the pump together); the valve by hand (`o 1`) is refused the same way (`VALVE refused (busy)`).
 
 | Line | What it does |
 |---|---|

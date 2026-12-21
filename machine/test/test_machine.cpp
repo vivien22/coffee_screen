@@ -2333,4 +2333,57 @@ static void consoleOnSnapshot(){
   }
   printf("console on the snapshot: ok\n");
 }
-int main(){ selectButton(); SPI.hook=answer; probeAt(93.0); scenario(); water(); selectRefused(); autoSave(); noWater(); temperatureError(); startup(); manualMode(); calibration(); turnOverResult(); startButton(); journal(); coldBoiler(); remoteSettings(); bootLog(); steaming(); steamTimeout(); steamSwitch(); flashOutsideExtraction(); stopDelay(); weighed(); weighedArc(); standby(); boilerOff(); overpressure(); profiles(); ownValuesAndCycle(); manualAndTime(); pressureCalibration(); valveByHand(); settingsNavigation(); holdArc(); tare(); calWithdrawnThenValidated(); calWithdrawnValidatedAtNextStart(); weightWithoutOffer(); scaleBattery(); regulationGrid(); pumpPassesCounted(); journalAndScreenApart(); slowPassJournaled(); screenOffNever(); journalNotified(); settledShownThenWritten(); journalKeepsItsSettings(); modesFollowed(); draftAndInForce(); startsSeen(); requestOrder(); gesturesOnSnapshot(); snapshot(); consoleOnSnapshot(); printf(fails?"%d FAIL\n":"ALL OK\n",fails); return fails!=0; }
+// A pressure calibration (or the valve by hand) asked from the console while a start waits for the tare (review R2): refused, since the
+// extraction will start by itself on the tared weight and both would own the same pump. Checked on every pass: the extraction and the
+// calibration never run together.
+static void calibrationDuringTare(){
+  memset(EEPROM.mem,0xFF,sizeof(EEPROM.mem)); SettingsStore st; st.load(); SAVE(st,preinfusion,0); SAVE(st,preinfusionWait,0); SAVE(st,volume,200);
+  pins[PIN_START_BUTTON]=1; pins[PIN_SELECT_BUTTON]=1; pins[PIN_STEAM_SWITCH]=1; encSet(1,1);
+  int both=0;   // passes where the extraction and the calibration ran together (the invariant: never)
+  {
+    CoffeeMachine m; t=1000; m.begin();
+    float weight=50.0f;
+    auto feed=[&](int ms){ for(int i=0;i<ms/10;i++){ t+=10; if(t%100==0){ char s[24]; snprintf(s,24,"w %.1f\n",weight); Serial.in+=s; }
+                                                     if(m.extraction_.pumpLevel()>0) m.flow_.in+=0.03f; m.update();
+                                                     if(m.extraction_.isActive() && m.calibration_.active()) both++; } };
+    for(int i=0;i<5;i++) pressureWindows(m,0.0f,16);
+    feed(1000); CHECK(m.cup_.scaleReady(t) && m.pressure_.valid());
+    pressStart(m); feed(100); CHECK(tarePending(m) && !m.extraction_.isActive());   // the start waits for the tare
+    // the valve by hand is refused, and so is the calibration: the extraction that waits owns the valve and the pump
+    Serial.out.clear(); Serial.in+="o 1\n"; feed(20);
+    CHECK(!m.manualValve_ && pins[PIN_VALVE_RELAY]==0 && Serial.out.find("VALVE refused (busy)")!=std::string::npos);
+    // the control refuses too, on its real state (a command of the very pass the start was pushed: the snapshot does not know it yet)
+    CHECK(!m.startCalibration(PRESSURE_CAL_OPV,t,0) && !m.openValve(true) && !m.calibration_.active() && tarePending(m));
+    Serial.out.clear(); Serial.in+="c opv\n"; feed(20);
+    CHECK(!m.calibration_.active() && !PUMPON && Serial.out.find("ERR busy")!=std::string::npos);
+    weight=0.0f; feed(300);            // the tare comes: the extraction starts, alone
+    CHECK(m.extraction_.isActive() && !m.calibration_.active());
+    // the user stops what runs with the start button: everything stops
+    pressStart(m); feed(20);
+    CHECK(!m.extraction_.isActive() && !PUMPON);
+    m.extraction_.stop(EXTRACTION_FINISHED); Serial.in.clear(); Serial.out.clear();
+    feed(STOP_SETTLE_MS+EXTRACTION_RESULT_DISPLAY_MS+500);
+  }
+  // 2. the same, and the extraction runs to its target: it ends there, and nothing pumps after it
+  memset(EEPROM.mem,0xFF,sizeof(EEPROM.mem)); SettingsStore st2; st2.load(); SAVE(st2,preinfusion,0); SAVE(st2,preinfusionWait,0); SAVE(st2,volume,20);
+  {
+    CoffeeMachine k; t+=1000; k.begin();
+    float w=50.0f; float in0=1e9f;
+    auto feed2=[&](int ms){ for(int i=0;i<ms/10;i++){ t+=10; if(t%100==0){ char s[24]; snprintf(s,24,"w %.1f\n",w); Serial.in+=s; }
+                                                      if(k.extraction_.pumpLevel()>0) k.flow_.in+=0.03f; if(k.extraction_.isActive()) w=(k.flow_.in-in0)*0.8f; k.update();
+                                                      if(k.extraction_.isActive() && k.calibration_.active()) both++; } };
+    for(int i=0;i<5;i++) pressureWindows(k,0.0f,16);
+    feed2(1000); pressStart(k); feed2(100); Serial.in+="c opv\n"; feed2(20); w=0.0f; in0=k.flow_.in; feed2(300);
+    CHECK(k.extraction_.isActive() && !k.calibration_.active());   // the calibration was refused: the extraction runs alone
+    for(int i=0;i<3000 && k.extraction_.isActive();i++) feed2(10);
+    CHECK(!k.extraction_.isActive() && k.extraction_.endReason()==END_TARGET);
+    feed2(100);
+    CHECK(!PUMPON && !k.calibration_.active());   // the extraction is over, nothing pumps
+    k.stopCalibration("test");
+  }
+  CHECK(both==0);
+  Serial.in.clear(); Serial.out.clear(); stubPressureCount=0;
+  printf("calibration during tare: ok\n");
+}
+
+int main(){ selectButton(); SPI.hook=answer; probeAt(93.0); scenario(); water(); selectRefused(); autoSave(); noWater(); temperatureError(); startup(); manualMode(); calibration(); turnOverResult(); startButton(); journal(); coldBoiler(); remoteSettings(); bootLog(); steaming(); steamTimeout(); steamSwitch(); flashOutsideExtraction(); stopDelay(); weighed(); weighedArc(); standby(); boilerOff(); overpressure(); profiles(); ownValuesAndCycle(); manualAndTime(); pressureCalibration(); valveByHand(); settingsNavigation(); holdArc(); tare(); calWithdrawnThenValidated(); calWithdrawnValidatedAtNextStart(); weightWithoutOffer(); scaleBattery(); regulationGrid(); pumpPassesCounted(); journalAndScreenApart(); slowPassJournaled(); screenOffNever(); journalNotified(); settledShownThenWritten(); journalKeepsItsSettings(); modesFollowed(); draftAndInForce(); startsSeen(); requestOrder(); gesturesOnSnapshot(); snapshot(); consoleOnSnapshot(); calibrationDuringTare(); printf(fails?"%d FAIL\n":"ALL OK\n",fails); return fails!=0; }
