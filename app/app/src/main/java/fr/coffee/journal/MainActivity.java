@@ -505,6 +505,27 @@ public class MainActivity extends Activity {
 
     // Sends a command on the serial thread (several seconds at worst)
     private void send(String command) {
+        if (busy && command.matches(SETTINGS + " boiler [01]")) {
+            // The boiler switch of the home page is allowed during a read of the journal: it waits its turn on the serial thread (the
+            // read goes on, `busy` stays), and the page already shows the new position. A failure is told, the line is left as it is.
+            serial.execute(() -> {
+                String message = null;
+                String text = "";
+                try {
+                    if (link == null && bridge == null) {
+                        throw new IOException("not connected");
+                    }
+                    text = link != null ? link.exchange(command) : bridge.exchange(command, new long[] {-1});
+                } catch (Exception e) {
+                    message = "Cannot talk to the machine: " + e.getMessage();
+                }
+                String failure = message;
+                String answer = text;
+                runOnUiThread(() -> call(failure != null ? "settingsFailed(" + JSONObject.quote(failure) + ")"
+                                                         : "settingsReceived(" + JSONObject.quote(answer) + ")"));
+            });
+            return;
+        }
         if (busy) {
             // another command is going on (a journal takes seconds): the page is told, else it would wait for an answer forever
             // (settings: the page stays busy until the command going on answers)
