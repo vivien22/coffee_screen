@@ -1,0 +1,287 @@
+# Architecture of the firmware (`machine/src`)
+
+How the code of the machine is organised: the layers, who owns what, how the data moves, what one pass of the main loop does, and
+the rules to follow when something is added. It describes the code as it is, nothing of how it came to be.
+
+Other documents, not repeated here:
+
+- [`DOCUMENTATION.md`](DOCUMENTATION.md): what the machine DOES (screens, gestures, extraction, journal, safeties, wiring,
+  configuration). Its section "Code architecture" lists every file with one line.
+- [`DECISIONS.md`](DECISIONS.md): why it is so: what the user asked, validated, measured or refused, with the dates.
+- [`profiles/ARCHITECTURE.md`](profiles/ARCHITECTURE.md): another subject despite its name, the design of the PROFILES (the phases
+  read from a JSON, the two sources of the cup volume, the stop delay). This file is about the structure of the whole firmware.
+- [`../test/README.md`](../test/README.md): the host tests.
+- [`../CLAUDE.md`](../CLAUDE.md): the working rules (build, conventions, what must not be changed without asking).
+
+Paths are relative to `machine/`.
+
+## 1. The layers
+
+The folders of `src/` are the layers. A folder may include only the folders its line allows: the table is in
+[`tools/check_layers.sh`](../tools/check_layers.sh), which is the source of truth (it reads every `#include "..."`, fails with one
+line per include the table does not allow, and refuses a table with a cycle). `tools/check.sh` and the CI run it. It has no exception.
+
+| Folder | What belongs there | May include |
+|---|---|---|
+| `config/` | The constants: `Pins.h` (wiring), `Tuning.h` (limits, defaults, thresholds, calibrations, safeties, regulations), `UiConfig.h` (gestures, screen durations, animations), `Debug.h`. `Config.h` includes the first three. | nothing |
+| `model/` | Plain data every layer shares, and the interfaces between the sides: `Settings`, `ShotProfile` / `Profiles.h`, `ExtractionState.h`, `MachineSnapshot.h`, `MachineRequests.h`, `ConsoleRequests.h`. Knows nobody. | `config` |
+| `platform/` | What is specific to the board: interrupts of the flow pulses, watchdog, trace of where the loop is, ADC timer of the pressure, I2C bus of the dimmer, console output, performance trace. | `config` |
+| `drivers/` | One sensor or actuator each: encoder, buttons, steam switch, probe, flow sensor, pressure sensor and its filter, pump dimmer. | `config platform` |
+| `pump/` | How the pump is driven: SSR, valve, lock, the regulations (flow limit, pressure, constant flow), the calibration of the pressure. Pure logic over the drivers. | `config model platform drivers` |
+| `boiler/` | The heater relay, the model of the boiler that gives its power, the cooldown after the steam. | `config model platform drivers` |
+| `volume/` | Where the water of an extraction is counted: flow sensors, scale, the choice between them, stop delay, first drop, loss calibration. | `config model platform drivers` |
+| `storage/` | The data flash: what is kept and where (`SettingsStore`, `Journal`, `BootLog`), the only door to it (`Flash`), the writes that can wait (`StorageScheduler`). Not who decides. | `config model platform` |
+| `control/` | The extraction, the modes, the learning, the journal of an extraction, and `MachineControl`, which owns them. Never the user's side. | all of the above |
+| `display/` | Drawing: shows plain data, decides nothing. Reads the draft of the settings through `DraftView.h`. | `config model` |
+| `ui/` | The user's side: gestures, settings mode, draft of the settings, what the screen is fed with. Asks through `model/MachineRequests.h`. | `config model drivers display` |
+| `console/` | The USB serial line: letters and lines read, answers, names and limits of the settings of the phone. Reads the snapshot, asks through `model/ConsoleRequests.h`. | `config model platform drivers pump storage` and `src/Version.h` |
+| `app/` | The composition: `CoffeeMachine` owns the control, the interface and the console, and orders the pass. Touches no module of the control. | `model platform storage control ui console` |
+| `coffee_screen.ino` | `setup()` and `loop()`. | `config platform app` |
+
+Three regulations (`pump/`, `boiler/`, `volume/`) do not know each other, and neither do the three sides (`control/`, `ui/` with
+`display/`, `console/`): what one side needs of another goes through `model/`.
+
+```
+                         app/CoffeeMachine   (owns the three sides, orders the pass)
+              ┌──────────────────┼──────────────────────┐
+        ui/UserInterface   control/MachineControl   console/ConsoleCommands + SerialConsole
+              │                  │                      │
+          display/      pump/  boiler/  volume/  storage/
+              │                  │                      │
+              └──────── drivers/ ─ platform/ ───────────┘
+                    model/ (data and interfaces)   config/ (constants)
+```
+
+## 2. Who owns what
+
+**`control/MachineControl`** owns every module that measures, decides or drives, and connects them (they do not know each other):
+
+| Member | Class | What it is |
+|---|---|---|
+| `flow_` | `drivers/FlowSensor` | the pulses In and Out |
+| `temperature_` | `drivers/TemperatureSensor` | the probe (MAX31865) |
+| `pressure_` | `drivers/PressureSensor` | the transducer, filtered |
+| `dimmer_` | `drivers/PumpDimmer` | the power of the pump |
+| `heater_` | `boiler/HeaterController` | the relay of the heater, with `BoilerControl` (the model) |
+| `cup_` | `volume/CupCounter` | the sources of the volume and what is learned on them; given by reference to the extraction and the learning |
+| `extraction_` | `control/ExtractionController` | the state machine of an extraction, flush, warm up; decides WHAT the pump does; holds `pump/PumpController`, which knows HOW |
+| `learning_` | `control/ShotLearning` | stop delays, barloss, first drop: learned per profile, outside the settings |
+| `modes_` | `control/MachineModes` | steaming, cooldown (`boiler/BoilerCooldown`), standby, time of the last action; tells the heater whether it may heat |
+| `calibration_` | `pump/PressureCalibration` | the steps of the console line `c` |
+| `journal_` | `control/ExtractionJournal` | the line and the curve of the extraction (`FlowRecorder`, `storage/Journal`) |
+| `store_`, `storage_` | `storage/SettingsStore`, `StorageScheduler` | where the settings are kept; the writes that can wait |
+| `settings_` | `model/Settings` | the settings IN FORCE |
+| `snapshot_` | `model/MachineSnapshot` | the one instance of the snapshot |
+
+Starts, stops, flush, warm up, tare, calibration, safeties (overpressure, dimmer), the loss and its corrections, the journal and
+the writes to the data flash are decided there, on its real state. It includes nothing of `ui/`, `display/`, `console/`, `app/` and
+never calls the interface. Its public members are the only way in: the requests (section 3), `snapshot()`, `settings()` and
+`journal()` read only, `replaceSettings()`, and the steps of a pass. It has no loop of its own and measures no time of its own.
+
+**`ui/UserInterface`** owns the user's side:
+
+| Member | Class | What it is |
+|---|---|---|
+| `input_` | `ui/UserInput` | encoder, select and start buttons, steam switch; what a gesture MEANS (a `UserEvent`), the settings mode (navigation or edit) and its state |
+| `editor_` | `ui/ParameterEditor` | the DRAFT of the settings, the parameter selected, the cycle, the limits, the entry of CAL |
+| `screen_` | `display/ScreenController` | what is shown and when it is redrawn; reads the draft through `display/DraftView.h`, never changes it |
+| `panel_` | `ui/ParameterPanel` | a change of the draft that the screen animates: the editor first, then the screen told; follows the modes of the snapshot |
+| `feed_` | `ui/ScreenFeed` | the screen fed by the snapshot; keeps what only the screen needs between passes (the result kept a moment, the arc of the drops...) |
+
+It decides what each gesture does (`userEvent()`), reads ONLY the snapshot and its draft, and asks the control through
+`MachineRequests`. It never looks at the snapshot to know what a request it has just sent did.
+
+**`console/`**: `SerialConsole` reads the letters and the lines and sends the journal; `ConsoleCommands` answers what needs the
+machine. It holds five references and no module: the console, the settings in force (read only), the snapshot, `ConsoleRequests`
+(the control) and `ConsoleHost` (the application). `RemoteSettings` is the table of the names and limits of the line `s`. The
+commands `b`, `p`, `d` print status lines the control hands over; `e` reads the static counters of the encoder driver.
+
+**`app/CoffeeMachine`** owns `control_`, `console_`, `ui_`, `commands_` and nothing else but `oddPass_` and `pumpWasOn_`.
+`begin()` and `update()` are the ORDER of the steps of the three (section 4). It answers `ConsoleHost`, the one thing that needs
+two sides at once. It decides nothing about the pump, the valve, the heater or the settings.
+
+## 3. How the data moves
+
+```
+   gestures ──> UserInterface ──(MachineRequests)──────────┐
+                     ▲                                      ▼
+                     │ snapshot (read only)          MachineControl ──> pump, valve, heater, data flash
+                     │ settings in force (read only)        ▲
+   serial line ──> ConsoleCommands ──(ConsoleRequests)──────┤
+                     └──(ConsoleHost)──> CoffeeMachine ─────┘  (and the draft of the interface)
+```
+
+**The snapshot** (`model/MachineSnapshot.h`). Plain values of what is shown and of what the gestures and the console are judged
+with, taken ONCE per pass by `MachineControl::takeSnapshot()` after the control and the boiler, before the screen is fed. One
+instance, no copy. It is taken a second time only in the pass where the steaming mode starts after the screen was fed, so that the
+interface follows the mode in that very pass. Consequences:
+
+- in section 1 of a pass (the gestures) and in the console step, the snapshot is the one of the END OF THE PASS BEFORE; two
+  gestures or two commands of the same pass are judged on the same one;
+- so the control checks again, on its real state, whatever may start or move something (`startPushed()`, `cupWeightEntered()`,
+  `startCalibration()`, `openValve()`), and a request may be refused: the next snapshot says what happened;
+- the settings are not in it (the interface has its draft), nor is the settings mode (the interface's own state).
+
+**Events are counts.** What must be seen exactly once (the scale has just connected: one battery line) is a counter in the snapshot
+(`scaleBatteryLines`, with `scaleBatteryAt`). The reader keeps the count it handled last and acts when they differ
+(`UserInterface::followMachine()`): read late or twice, the event is still seen once, and the control never calls the interface.
+
+**The requests.**
+
+- `model/MachineRequests.h`, from the interface: `activity()`, `wake()`, `startPushed()`, `selectPushed(warm)`, `tareAsked()`,
+  `steamSwitched()`, `settingsValidated()`, `cupWeightEntered()`. Nothing comes back. The ORDER counts: before a start or a flush
+  the interface sends the weight of CAL, then the settings, THEN the push (`UserInterface::keepWhatIsSet()`).
+- `model/ConsoleRequests.h`, from the console: `flashQuiet()`, the learned values and `setLearnedValue()`, `startCalibration()` /
+  `stopCalibration()` / `openValve()` (accepted or refused), the zero of the transducer, the status lines of the drivers.
+- `ConsoleHost` (in `console/ConsoleCommands.h`, answered by `CoffeeMachine`): a change of the settings from the phone, which
+  concerns both sides. `settingsForChange()` validates the draft first and gives the settings in force, the value is built on them;
+  `applyRemoteSettings()` calls `MachineControl::replaceSettings()` (in force and written, the waiting journal entry first), then
+  `UserInterface::settingsReplaced()` (the draft).
+
+**Draft and settings in force.** `MachineControl::settings_` is what the control, the boiler, the modes, the learning, the journal
+and the storage read. `UserInterface::editor_` is what the user edits and what the screen draws. The only way from the draft to
+the settings in force is `settingsValidated()` (`UserInterface::validateDraft()`), called at every exit: an edit validated, the
+settings mode left (timeout included), a profile chosen, a start (a refused one too), a flush, the steaming mode. A value being
+edited is neither in force, nor written, nor listed by `s`.
+
+**The losses belong to the control.** `settingsValidated()` takes everything from the draft but the loss in force and those of
+`stored[]`: the control corrects them with the weighings (CAL, the scale). The draft follows them through the snapshot
+(`settingsLossMl`, `followMachine()`).
+
+**CAL.** The control offers it in the snapshot (`calOffered`, `calEstimateMl`). The interface sends the weight only while CAL is
+selected AND still offered; an offer withdrawn (another extraction, another profile, settings replaced) ends its edit and selects
+the volume (`withdrawCalibration()`), and `MachineControl::cupWeightEntered()` ignores a weight without an offer or while water
+runs.
+
+## 4. One pass of `CoffeeMachine::update()`
+
+The loop is cooperative: no RTOS, no `delay()`. A pass lasts well under 1 ms unless it draws, writes a block or sends the journal.
+
+| # | Step | What it does |
+|---|---|---|
+| 0 | `oddPass_`, `consolePassStart()` | The pass flips its parity and gets its budget of waiting for the reader of the console. |
+| 1 | `updateConsole()` | Letters answered (`SerialConsole::update()`, the journal a piece at a time in the even passes), then the lines `s`, `c`, `o`, then the weight and the battery of the scale handed to the control. Judged on the snapshot of the pass before. Reads `millis()` itself. |
+| 2 | `updateInputs()` (section 1) | `ui_.pollInputs()`: each gesture handled at once, requests included (a start writes the settings and starts the pump here). THEN `now = millis()`, then the timeout of the settings mode. |
+| 3 | `updateControl(now)` (section 2) | `updatePressure()` (windows filtered, overpressure safety) and the answer to `b`; `updateWater()`: the extraction and the cooldown (not in the steaming mode), the calibration, the valve by hand. |
+| 4 | `updateDimmer(now)` | The level of the extraction to the dimmer, its fault. Decides whether the pass counts as a pass with the pump on. |
+| 5 | `commands_.answerRequests(now)`, `checkSteamTimeout(now)` | The answers to `p`, `e`, `h`, `d`; the steaming mode forgotten. |
+| 6 | `updateStorage(now)` | One waiting write of the data flash, if the control and the screen both allow it. |
+| 7 | `updateBoiler(now)` (section 3) | The probe, the standby, the heater. |
+| 8 | `control_.takeSnapshot(now)` | The snapshot of this pass. |
+| 9 | `updateScreen(now)` (section 4) | `ui_.showMachine()`; `enterSteamingWhenFree()` (if it starts: snapshot again, `ui_.followMachine()`); `ui_.showStatus()`; then `ui_.draw(now)`, in the odd passes only while a journal is sent. |
+| 10 | `perfEndTasks()`, `notePumpPass()` | The times of the tasks; the longest pass with the pump goes to the journal line. |
+
+At start-up `begin()` has its own order: outputs off first, the cause of the restart kept, the settings loaded, the welcome picture,
+the sensors started under it (ending with the first snapshot), the first screen.
+
+### Invariants to keep
+
+`test_machine` checks most of them; a change that breaks one is a change of behaviour.
+
+1. **The order of the steps** above, and inside `ExtractionController::update()`: `pauseExpired()`, the pump regulation,
+   `waterMissing()`, `phaseOver()`, `puckTimedOut()`, `nextPhaseOrEnd()`, `updateCountdowns()`, `targetVolumeReached()`, the volume
+   period, `tooLong()`. A step that may end the extraction returns true and `update()` returns. Three points with it: `flags` is
+   read again after each change of phase; `puck_.tick()` is called on every pass of an "Auto" pre-infusion, even when the phase is
+   already over; the volume target is compared on every pass.
+2. **The reads of `millis()`.** `now` is read AFTER the gestures: a start takes its own times from `millis()` and may have written a
+   block (~50 ms); a `now` older than the start of a phase would wrap every elapsed time of the pass. The console step reads its
+   own clock. Every later step gets the same `now`.
+3. **The data flash.** A block operation erases and programs 1 KB and the loop waits (~50 ms):
+   - ONE block operation per pass at most for the writes that can wait (`StorageScheduler::run()`), in this order: journal line,
+     learned values (one per pass), settings (`SETTINGS_SAVE_DELAY_MS` after the last change), pieces of the curve, then the line
+     `NEWSHOT`, then the boot log (`BOOT_LOG_WRITE_DELAY_MS` after the start);
+   - NONE while the pump may have to stop: `MachineControl::flashQuiet()` (no extraction, flush, warm up, paused extraction,
+     cooldown or calibration);
+   - NONE while the screen would show it: `!ui_.animating() && !control_.snapshotStale()` (not in the pass where the final volume
+     after the stop or a change of mode is about to be drawn);
+   - the writes that cannot wait are done at once by their owner, with nothing running: at a start, the settings
+     (`saveSettingsNow()`) and what the last extraction left (`ExtractionJournal::prepare()`, `ShotLearning::prepare()`) are
+     written BEFORE the pump starts; a journal entry that waits is written before a value it was made with changes
+     (`writeJournalEntry()`).
+   - the order of the block operations is part of the behaviour (the stub EEPROM counts `blockOps`).
+4. **The console budget is per pass** (`platform/ConsoleOut.h`): `CONSOLE_PASS_IDLE_MS` in all at rest, `CONSOLE_PASS_BUSY_MS` in all
+   while the pump may run; once spent, the rest of what the pass prints is dropped. `consoleStart(idle)` before each answer says
+   which applies by the state at THAT moment (a line printed in the pass that switches the pump on is an answer of its own). No
+   answer has a wait of its own, and the console does not feed the watchdog.
+5. **A start is immediate.** `startPushed()` starts the pump in the very pass of the push; the line `TARE` goes out before the
+   writes of the start, and nothing waits for the tared weight.
+6. **The extraction and a calibration never own the pump together**: the control refuses on its real state.
+7. **The heater model never stops** while the probe is valid: `heater_.update()` is called in every state, with `heatAllowed` false
+   where it must not heat, and a state where water goes through the boiler gives its flow.
+8. **The journal and the screen take turns** while a journal is sent (`oddPass_`): together they could make a pass longer than the
+   period of the pump regulation.
+
+## 5. Adding things
+
+- **A new decision** (about the pump, the valve, the heater, the settings, the journal): in `MachineControl`, or in the module of
+  `control/` it belongs to. Never in `CoffeeMachine`, never in `ui/`. If it needs a moment of the pass, it is a step of
+  `MachineControl` called from `CoffeeMachine::update()` at its place in the order.
+- **A new value the screen (or the console) needs**: one field of `MachineSnapshot`, filled in `takeSnapshot()`, once. Add it to
+  the comparison of `snapshot()` in `test_machine`. Do not give the interface a module to read.
+- **A new once-only event** towards the interface: a count in the snapshot (and its time if it is shown from then), compared by
+  the reader with the count it handled last. Not a call from the control.
+- **A new gesture**: its meaning in `UserInput` (a `UserEventType`), what it does in `UserInterface::userEvent()`; if the machine
+  must act, a new function of `MachineRequests`, decided by `MachineControl` on its real state.
+- **A new console command**: the letter or the line in `SerialConsole`; the answer in `ConsoleCommands`, from the snapshot and the
+  settings in force; what it changes or what only a module can say goes through a new function of `ConsoleRequests`. Whatever
+  touches the pump or the valve answers accepted / refused. Print through `platform/ConsoleOut` (never `Serial.print`), with
+  `consoleStart()` first. The format of the lines is read by the bridge, the journal page and the app: change all sides together.
+- **A new setting**: the field and its logic in `model/Settings` (per profile: `ProfileValues`); its place and its validation in
+  `storage/SettingsStore` (a new layout: change `SETTINGS_MAGIC`, there is no migration); on the screen, the cycle and the limits in
+  `ui/ParameterEditor` and its drawing; for the phone, its name and limits in `console/RemoteSettings`. The control reads it in
+  `settings_`. A value the machine LEARNS is not a setting: it goes to `ShotLearning` and has its own place in the flash.
+- **A new sensor**: its pins in `config/Pins.h`, what is board specific in `platform/`, its driver in `drivers/`, owned by
+  `MachineControl`. If profiles need it, one more `ProfileSensor` bit, so that the menu only lists what the machine can run.
+- **A new profile**: a JSON in `docs/profiles/` with the next free `"slot"` (never a slot already used, 7 at most), then
+  `tools/profile_to_header.py`, and the slot added to `test_profile_slots`.
+- **A new delayed write to the data flash**: an entry of `StorageScheduler::run()` at its priority, ONE block operation per call,
+  seen through a small interface declared in `storage/` (as `JournalWrites`, `LearnedWrites`) if its owner is in `control/`. Bytes
+  go through `flashWrite()` of `storage/Flash` (build the ranges, one call), never `EEPROM.put/update`.
+- **A new dependency between two folders**: change the table of `tools/check_layers.sh` and say why on its line.
+
+## 6. How the tests reach the firmware
+
+The host tests (`test/run.sh`) never redefine `private` or `protected` (`run.sh` refuses it). A helper reads or acts, in this
+order of preference:
+
+1. **from outside**: the hardware of the stubs (`pins[]`, the clock `t`, `Serial.in` / `Serial.out`, `EEPROM.mem`, the pixels...)
+   and `snapshot()`;
+2. **a public `const` accessor**, only if the firmware could ask the same question;
+3. **the one test access of the class**: `friend struct <Class>TestAccess;`, defined in `test/stubs/`.
+
+The bodies of the tests call helpers (`extractionOf(m)`, `settings(m)`, `pressStart(m)`...), which are the only place that knows
+where a module is. Details: [`../test/README.md`](../test/README.md).
+
+## 7. Towards the ESP32
+
+Facts about the code as it stands; the port itself is not designed here.
+
+**Mechanisms that exist because of the Nano R4** (one core, one cooperative loop, a data flash that blocks):
+
+- `oddPass_`: the journal and the drawing in alternate passes, and the journal sent a piece per pass
+  (`SerialConsole::continueJournal()`);
+- `PerfScope` / `TaskScope` (`platform/Perf`): the times of a pass and of its tasks, the line `TASKS` of `p`, `slowPass` in the
+  journal line;
+- `platformTrace()` and `storage/BootLog`: where the loop was when the watchdog reset the board;
+- the blocking block operations of the data flash, and everything built around them: one per pass, `flashQuiet()`,
+  `snapshotStale()`, `animating()`, the writes before the pump;
+- the console budget per pass (`platform/ConsoleOut`), because the USB write of the R4 waits for the host;
+- `platform/` itself: `PlatformRenesas.cpp`, `PressureAdcRenesas.cpp`, `DimmerBusRenesas.cpp`, `nano_r4/wiring_private.h`.
+
+**What is already isolated:**
+
+- `storage/Flash` is the only file that includes `<EEPROM.h>`, reads included: another storage changes this module only;
+- board specific code is only in `platform/`;
+- the modules of pure logic (`BoilerControl`, `PressureFilter`, `PressureControl`, `FlowLimit`, `PuckResistance`, `FirstDrop`,
+  `StopDelay`, `ScaleVolume`, `LossCalibration`...) use no Arduino call beyond the types.
+
+**The seams that become queues or copies between tasks:**
+
+- the snapshot: read only, taken at one point of the pass, events as counts: it can become a copy taken under a mutex;
+- `MachineRequests` and `ConsoleRequests`: calls that return nothing, or only accepted / refused, in an order that a queue keeps;
+- the weight and the battery of the scale, handed by the console step to the control (`scaleWeight()`,
+  `scaleBatteryArrived()`).
+
+**What is still a direct call across the sides**, all in `CoffeeMachine`: the steps of the pass themselves; `ui_.animating()` (the
+flash waits for the screen); `ui_.validateDraft()` and `ui_.settingsReplaced()` (`ConsoleHost`); and the values `ConsoleRequests`
+returns at once (learned values, accepted / refused, status lines).

@@ -1,5 +1,8 @@
 # Target architecture: profiles, sequencer and volume source
 
+This file is about the PROFILES and the sources of the cup volume only. The structure of the whole firmware (layers, owners, the pass
+of the main loop) is in [`../ARCHITECTURE.md`](../ARCHITECTURE.md).
+
 Status: **proposal**, not coded yet. The file `current_auto.json`
 describes the current behaviour in the GaggiMate format, without the flush.
 
