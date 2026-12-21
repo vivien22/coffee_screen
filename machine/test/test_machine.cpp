@@ -2386,4 +2386,43 @@ static void calibrationDuringTare(){
   printf("calibration during tare: ok\n");
 }
 
-int main(){ selectButton(); SPI.hook=answer; probeAt(93.0); scenario(); water(); selectRefused(); autoSave(); noWater(); temperatureError(); startup(); manualMode(); calibration(); turnOverResult(); startButton(); journal(); coldBoiler(); remoteSettings(); bootLog(); steaming(); steamTimeout(); steamSwitch(); flashOutsideExtraction(); stopDelay(); weighed(); weighedArc(); standby(); boilerOff(); overpressure(); profiles(); ownValuesAndCycle(); manualAndTime(); pressureCalibration(); valveByHand(); settingsNavigation(); holdArc(); tare(); calWithdrawnThenValidated(); calWithdrawnValidatedAtNextStart(); weightWithoutOffer(); scaleBattery(); regulationGrid(); pumpPassesCounted(); journalAndScreenApart(); slowPassJournaled(); screenOffNever(); journalNotified(); settledShownThenWritten(); journalKeepsItsSettings(); modesFollowed(); draftAndInForce(); startsSeen(); requestOrder(); gesturesOnSnapshot(); snapshot(); consoleOnSnapshot(); calibrationDuringTare(); printf(fails?"%d FAIL\n":"ALL OK\n",fails); return fails!=0; }
+// The lines of the pressure calibration are answers like the others: the console waits for a stalled reader by the state of the machine
+// WHEN the line is printed, not by the state when the command was read (review R2). The start line is printed in the very pass that
+// switched the pump on: it must not keep the loop for the long wait of an idle answer (IDLE_STALL_MS) with the SSR on, the valve closed
+// and no overpressure check in that time.
+extern unsigned long watchdogKicks;   // ArduinoStubs.cpp
+static void calibrationLinesWait(){
+  memset(EEPROM.mem,0xFF,sizeof(EEPROM.mem));
+  pins[PIN_START_BUTTON]=1; pins[PIN_SELECT_BUTTON]=1; pins[PIN_STEAM_SWITCH]=1;
+  CoffeeMachine m; t+=1000; m.begin();
+  for(int i=0;i<5;i++) pressureWindows(m,0.0f,16);
+  for(int i=0;i<10;i++) step(m,20);
+  CHECK(m.pressure_.valid() && !PUMPON && stubDimmer.regs[0x10]==0);
+  // 1. a step from rest, the reader stalled: the pass that starts the pump waits only as long as any pass with the pump on may
+  Serial.out.clear(); Serial.in="c opv\n"; Serial.room=0;
+  const unsigned moduleAtRest=stubDimmer.regs[0x10];   // (the pass gives the dimmer its level after the control: the module has this one meanwhile)
+  unsigned long kicks=watchdogKicks; t+=20; unsigned long before=t; m.update(); const unsigned long waited=t-before;
+  printf("c opv, reader stalled: pass %lu ms, SSR %d, valve %d, level %u, dimmer module before %u %%, watchdog kicks %lu\n",waited,(int)PUMPON,
+         pins[PIN_VALVE_RELAY],(unsigned)m.extraction_.pumpLevel(),moduleAtRest,watchdogKicks-kicks);
+  CHECK(m.calibration_.active() && PUMPON && pins[PIN_VALVE_RELAY]==0);
+  CHECK(waited<=110 && watchdogKicks==kicks);   // (busy limits: BUSY_STALL_MS 100, no kick of the watchdog)
+  Serial.room=1<<20;
+  // 2. a step running (the dimmer module at its level), then "c stop" and "c opv" sent together while the reader stalls: the module may
+  // still hold the level of the step that stopped when the next one switches the SSR on
+  m.stopCalibration("test"); for(int i=0;i<20;i++) step(m,20);
+  Serial.in="c filter\n"; for(int i=0;i<10;i++){ m.flow_.in+=0.2f; pressureWindows(m,5.0f,1); }
+  CHECK(m.calibration_.active() && stubDimmer.regs[0x10]==PRESSURE_CAL_FILTER_LEVEL);
+  Serial.room=0; Serial.in="c stop\nc opv\n";
+  t+=20; before=t; m.update(); const unsigned long stopPass=t-before;
+  const unsigned moduleBefore=stubDimmer.regs[0x10];
+  kicks=watchdogKicks; t+=20; before=t; m.update(); const unsigned long opvPass=t-before;
+  printf("c stop + c opv, reader stalled: stop pass %lu ms, opv pass %lu ms, SSR %d, dimmer module before the opv pass %u %%, watchdog kicks %lu\n",
+         stopPass,opvPass,(int)PUMPON,moduleBefore,watchdogKicks-kicks);
+  CHECK(m.calibration_.active() && PUMPON && opvPass<=110 && watchdogKicks==kicks);
+  Serial.room=1<<20; m.stopCalibration("test"); for(int i=0;i<20;i++) step(m,20);
+  CHECK(!PUMPON);
+  Serial.in.clear(); Serial.out.clear(); stubPressureCount=0;
+  printf("calibration lines wait: ok\n");
+}
+
+int main(){ selectButton(); SPI.hook=answer; probeAt(93.0); scenario(); water(); selectRefused(); autoSave(); noWater(); temperatureError(); startup(); manualMode(); calibration(); turnOverResult(); startButton(); journal(); coldBoiler(); remoteSettings(); bootLog(); steaming(); steamTimeout(); steamSwitch(); flashOutsideExtraction(); stopDelay(); weighed(); weighedArc(); standby(); boilerOff(); overpressure(); profiles(); ownValuesAndCycle(); manualAndTime(); pressureCalibration(); valveByHand(); settingsNavigation(); holdArc(); tare(); calWithdrawnThenValidated(); calWithdrawnValidatedAtNextStart(); weightWithoutOffer(); scaleBattery(); regulationGrid(); pumpPassesCounted(); journalAndScreenApart(); slowPassJournaled(); screenOffNever(); journalNotified(); settledShownThenWritten(); journalKeepsItsSettings(); modesFollowed(); draftAndInForce(); startsSeen(); requestOrder(); gesturesOnSnapshot(); snapshot(); consoleOnSnapshot(); calibrationDuringTare(); calibrationLinesWait(); printf(fails?"%d FAIL\n":"ALL OK\n",fails); return fails!=0; }

@@ -379,6 +379,9 @@ upload)`; kept in the EEPROM from address 8110, written 30 s after the start, no
 where the loop was and which command of the console came last, e.g. `watchdog (in screen, last command j)`; inside the console it names the call: `usb room`, `usb write`, `usb flush` or
 `journal read`. The console does not wait
 for the other end (except the debugging command `d`): when nothing is read any more, the rest of an answer is dropped (`src/platform/ConsoleOut.h`).
+It waits 1 s without progress (15 s in all) at rest, 100 ms (300 ms) while the pump may run, judged when the answer starts; the
+first line of a step of the pressure calibration, printed in the pass that switches its pump on, is an answer of its own with the
+short wait (review 2026-12-21), and its result lines another one, idle.
 
 The answer to `j` (about 20 to 40 KB) is NOT written in one go, which kept the loop about 700 ms and would have stalled the pressure
 regulation and the weights of the scale during an extraction: `SerialConsole::continueJournal()` writes a little in each pass, only what

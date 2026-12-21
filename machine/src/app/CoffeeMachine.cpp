@@ -751,6 +751,7 @@ void CoffeeMachine::updateCalibration(uint32_t now) {
                         flow_.getVolumeOut());
     modes_.noteActivity(now);
   }
+  const bool wasCalibrating = calibrating_;
   if (calibration_.active()) {
     extraction_.setCalibrationPump(calibration_.valveOpen(), calibration_.pumpLevel());
     calibrating_ = true;
@@ -759,6 +760,14 @@ void CoffeeMachine::updateCalibration(uint32_t now) {
     calibrating_ = false;
   }
   if (const char *line = calibration_.takeLine()) {
+    // How long the console may wait for a reader that stalls (ConsoleOut.h) is the state of the pump when its line is printed, not
+    // when the command c was read (nothing ran then). The pump of the step has just been switched on or off in this pass: a new
+    // answer. The first line of a step comes in the very pass that switched the pump on, so it gets the short wait of a running pump,
+    // never the long one of an idle machine (the overpressure is not checked while the loop waits). The lines of the result (the pump
+    // off) are one idle answer, printed over the next passes.
+    if (calibrating_ != wasCalibrating) {
+      consoleStart(flashQuiet());
+    }
     consolePrintln(line);
   }
 }
