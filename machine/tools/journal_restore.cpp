@@ -3,8 +3,8 @@
 // Only into an EMPTY journal (after pio run -e journal_clear -t upload): it refuses otherwise. Flash it with:
 // pio run -e journal_restore -t upload, then flash the machine again: pio run -t upload.
 #include <Arduino.h>
-#include "../src/storage/Journal.h"
-#include "../src/control/ExtractionController.h"   // the phases (ExtractionState)
+#include "../src/core/storage/Journal.h"
+#include "../src/core/control/ExtractionController.h"   // the phases (ExtractionState)
 
 struct RestoredEntry {
   uint8_t reason, phase, target, preinfusion, wait, duration;

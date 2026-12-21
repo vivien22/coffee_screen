@@ -8,9 +8,9 @@
 // It is a ScreenController: the functions of the tests that take a `ScreenController &` take it as it is.
 
 #pragma once
-#include "src/display/ScreenController.h"
-#include "src/ui/ParameterEditor.h"
-#include "src/ui/ParameterPanel.h"
+#include "src/user/display/ScreenController.h"
+#include "src/user/ui/ParameterEditor.h"
+#include "src/user/ui/ParameterPanel.h"
 
 struct ScreenRig : ScreenController {
   ParameterEditor editor;

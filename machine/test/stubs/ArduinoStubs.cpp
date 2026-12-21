@@ -55,7 +55,7 @@ char *itoa(int value, char *text, int) { sprintf(text, "%d", value); return text
 
 SerialT Serial;
 
-// The bus of the pump dimmer (src/platform/DimmerBus.h) with the module of Arduino.h on it
+// The bus of the pump dimmer (src/hw/platform/DimmerBus.h) with the module of Arduino.h on it
 StubDimmer stubDimmer;
 static bool stubDimmerAcknowledges() {
   stubDimmer.transactions++;
@@ -96,7 +96,7 @@ void platformWatchdogKick() { watchdogKicks++; }
 unsigned char resetCause = 1;   // what the board says about its start (platform/Platform.h)
 unsigned char platformResetCause() { return resetCause; }
 unsigned char traceRegister = 0;   // the register that a reset does not clear
-#include "src/platform/Platform.h"
+#include "src/hw/platform/Platform.h"
 void platformTrace(TraceStep step) { traceRegister = (unsigned char)((traceRegister & 0xF0) | step); }
 void platformTraceCommand(TraceCommand command) { traceRegister = (unsigned char)((traceRegister & 0x0F) | (command << 4)); }
 uint8_t platformTraceRead() { return traceRegister; }

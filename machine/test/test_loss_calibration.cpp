@@ -4,8 +4,8 @@
 // and the weighed tests of test_machine.
 #include <cstdio>
 #include <cmath>
-#include "src/config/Config.h"
-#include "src/volume/LossCalibration.h"
+#include "src/common/config/Config.h"
+#include "src/core/volume/LossCalibration.h"
 #include "TestSupport.h"
 
 // The reference of byCup(): the weight entered in CAL is a whole number of grams (an int16_t, as the editor holds it)

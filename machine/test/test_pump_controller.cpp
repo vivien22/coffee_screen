@@ -4,8 +4,8 @@
 #include <cstdio>
 #include <string>
 #include <math.h>
-#include "src/config/Config.h"
-#include "src/pump/PumpController.h"
+#include "src/common/config/Config.h"
+#include "src/core/pump/PumpController.h"
 #include "TestSupport.h"
 
 static const uint8_t PUMP = 4;

@@ -1,0 +1,694 @@
+// MachineControl.cpp: the steps of a pass of the control, then what the user (MachineRequests) and the console (ConsoleRequests) ask
+// of it.
+
+#include "MachineControl.h"
+#include "../../common/config/Config.h"
+#include "../../common/config/Debug.h"
+#include "../volume/LossCalibration.h"
+#include "JournalLines.h"
+#include "../../hw/platform/ConsoleOut.h"
+#include <math.h>
+
+MachineControl::MachineControl() :
+  temperature_(PIN_MAX31865_CS),
+  heater_(PIN_HEATER_RELAY),
+  extraction_(PIN_PUMP_RELAY, PIN_VALVE_RELAY, flow_, cup_)
+{
+}
+
+// ------------------------------------------------------------
+// The start. The order matters: the outputs (heater, pump, valve) are switched off first, then the saved settings are loaded and
+// every module is started with them.
+
+// Outputs first: heater, pump and valve off.
+void MachineControl::beginOutputs() {
+  heater_.begin();
+  extraction_.begin();
+  dimmer_.begin();   // the level 0 is sent on the first passes (the SSR is already off)
+}
+
+void MachineControl::loadSettings() {
+  settings_ = store_.load();
+}
+
+// The sensors start while the welcome picture is shown (the probe waits 100 ms): the screen stays dark for less time afterwards.
+void MachineControl::beginSensors() {
+  temperature_.begin();
+  flow_.begin();
+  pressure_.begin();   // its timer interrupt reads the transducer from here
+  pressure_.setZeroRatio(store_.loadPressureZero());   // taken by "c zero" (else the nominal 0.5 V)
+
+  heater_.setSetpoint(settings_.temperature + settings_.tempOffset);
+  applyCupSettings();
+  learning_.begin((uint8_t)settings_.profile);   // the stop delays, barloss and first drop learned
+
+  takeSnapshot(millis());   // what the first screen shows, and what the gestures of the first pass are judged on
+}
+
+// ------------------------------------------------------------
+// The steps of a pass, in the order the application calls them (app/CoffeeMachine.cpp: update()).
+
+// A battery line of the scale: it has just connected. The interface sees the count change in the snapshot of this pass, and shows the
+// battery a moment from that time.
+void MachineControl::scaleBatteryArrived(uint8_t percent, uint32_t at) {
+  scaleBattery_ = percent;
+  scaleBatteryKnown_ = true;
+  scaleBatteryLines_++;
+  scaleBatteryAt_ = at;
+}
+
+// The pressure and its safety: before the extraction, which regulates the pump with it.
+void MachineControl::updatePressure(uint32_t now) {
+  pressure_.update();   // the windows of 20 ms read since the last pass, filtered
+  checkPressure(now);
+}
+
+// The extraction and the cooldown of the boiler (not in the steaming mode: no extraction, no volume is read), then the calibration of
+// the pressure and the valve by hand.
+void MachineControl::updateWater(uint32_t now) {
+  extraction_.setPressure(pressure_.bar(), pressure_.rate(), pressure_.valid());   // the regulation of the pump and the pressure targets
+  if (!modes_.steaming()) {
+    updateExtraction(now);
+    modes_.updateCooldown(now);
+  }
+  updateCalibration(now);
+  updateManualValve();
+}
+
+void MachineControl::updateDimmer(uint32_t now) {
+  dimmer_.setLevel(extraction_.pumpLevel());   // the extraction switches the SSR, the dimmer gets the level (drivers/PumpDimmer.h)
+  dimmer_.update(now);
+}
+
+void MachineControl::checkDimmerFault() {
+  if (dimmer_.silent() && extraction_.pumpLevel() > 0) {
+    modes_.stopCooldown();
+    stopCalibration("the pump dimmer does not answer");
+    extraction_.pumpFault();   // the dimmer hung: the pump stops, the extraction ends in error (END_DIMMER)
+  }
+}
+
+// What the snapshot of the last pass says is no longer true, in a way that whoever shows the machine will draw in this very pass:
+//   - the water after the stop has just become final: its volume is shown at the end of this pass, and the line of the journal is
+//     ready, so a block written now (~50 ms) would come before the volume is drawn;
+//   - a mode has changed (steaming, cooldown, standby): the screen follows at the end of this pass only.
+// The application keeps the data flash for the next pass (updateStorage()).
+bool MachineControl::snapshotStale() const {
+  const bool justSettled = snapshot_.settlePending && !extraction_.settlePending();   // (snapshot_: still the one of the last pass)
+  const bool modeChanged = modes_.steaming() != snapshot_.steaming || modes_.cooldown() != snapshot_.cooldown ||
+                           modes_.standby() != snapshot_.standby;
+  return justSettled || modeChanged;
+}
+
+// The heater, with what the modes allow: after the probe and the standby.
+void MachineControl::updateHeater(uint32_t now) {
+  heater_.update(now, temperature_.isValid(), modes_.heating(), temperature_.celsius(), modes_.inflowMlPerSec(), extraction_.waterEnding(),
+                 modes_.cooldown());
+}
+
+void MachineControl::notePumpPass(uint32_t startedAtUs) {
+  if ((uint32_t)(micros() - startedAtUs) > slowPassUs_) {
+    slowPassUs_ = (uint32_t)(micros() - startedAtUs);   // the longest of this extraction: the journal keeps it (captureJournal())
+  }
+}
+
+// In updateWater(): the extraction (phases, volume, safeties) and what follows from it.
+void MachineControl::updateExtraction(uint32_t now) {
+  extraction_.update(now, settings_.volume);
+  float cupGrams = 0.0f;
+  const bool haveWeight = cup_.scaleCupGrams(now, cupGrams);
+  // does nothing unless an AUTO extraction is being recorded
+  const float bar = pressure_.bar();   // 0 while it cannot be trusted
+  if (!extraction_.paused()) {   // no water: the curve does not record the pause
+    const float setpointBar = extraction_.pressureSetpoint(now);   // 0 outside a phase that regulates the pressure
+    const float celsius = temperature_.celsius() - settings_.tempOffset;
+    journal_.record(now, extraction_.liveInMl(), extraction_.liveOutMl(), haveWeight ? &cupGrams : nullptr,
+                    pressure_.present() ? &bar : nullptr, extraction_.pumpLevel(), setpointBar > 0.0f ? &setpointBar : nullptr,
+                    temperature_.isValid() ? &celsius : nullptr, heater_.dutyPercent());
+  }
+
+  // The delays of the stop before the target that were learned: kept for the next extractions (written by storage_)
+  learning_.update();
+
+  // The journal: the extraction is over (how it ended is known) and its volumes are final
+  if (journal_.waiting() && extraction_.endReason() != END_NONE && !extraction_.settlePending()) {
+    captureJournal();
+  }
+
+  // An extraction that ended normally can be used to calibrate the loss: once. Weighed by the scale, the loss is corrected at once
+  // with the weight (after the line of the journal is made: the weight goes into it); otherwise the CAL parameter is offered.
+  if (learning_.calibrationDue()) {
+    if (extraction_.weighed()) {
+      calibrateByWeight();
+    } else {
+      calOffered_ = true;   // (the interface sees it in the snapshot)
+      calEstimateMl_ = extraction_.volumeMl();
+    }
+  }
+}
+
+// The overpressure safety (PRESSURE_MAX_BAR, asked by the user 2026-12-06): checked on every pass, in every mode (also the steaming
+// mode and the cooldown). The pump stops at once and for good (only a reboot clears it), the drop blinks as for the no-water error.
+// It goes to the journal: an AUTO extraction through its own line (its end reason), anything else (MANUAL, flush, warm up, cooldown,
+// nothing running) through a line made here, with the phase it stopped.
+// A reading over the top of the range while the pump runs counts too (asked by the user 2026-12-11): a pressure that jumped over
+// what the transducer reads within PRESSURE_MAX_WINDOWS windows would otherwise be only a "fault" and the pump would go on.
+void MachineControl::checkPressure(uint32_t now) {
+  const bool over = pressure_.overLimit() || (pressure_.saturated() && extraction_.pumpLevel() > 0);
+  if (!over || extraction_.pressureLocked()) {
+    return;
+  }
+  const ExtractionState stopped = extraction_.isActive() ? extraction_.state() : EXTRACTION_IDLE;
+  const bool autoExtraction = journal_.waiting();   // an AUTO extraction is being recorded: its line comes the usual way
+
+  modes_.stopCooldown();
+  stopCalibration("overpressure (safety: reboot the machine)");
+  extraction_.pressureFault();
+
+  if (!autoExtraction) {
+    const uint8_t temperature = (uint8_t)(int)(temperature_.celsius() - settings_.tempOffset);
+    journal_.prepare();   // a line or a curve of the last extraction still waiting: written first (the pump is already off)
+    journal_.start(now, temperature);
+    journal_.capture(overpressureLine(settings_, stopped, (uint8_t)extraction_.durationSeconds(), extraction_.loss(), temperature));
+  }
+}
+
+// The line for the journal of the last extractions (EEPROM, see Journal.h) is made when its values are final, and written by
+// storage_ when the extraction (its flush) is over: the data flash is never written while the pump may have to stop.
+void MachineControl::captureJournal() {
+  ExtractionLineValues v;
+  v.reason = extraction_.endReason();
+  v.weighed = cup_.startedWeighed();
+  v.phase = extraction_.endPhase();
+  v.profileSlot = profileAt(learning_.profile()).slot;
+  v.pressureRead = pressure_.present();
+  v.durationSeconds = (uint8_t)extraction_.durationSeconds();
+  v.inMl = extraction_.volumeInMl();
+  v.outMl = extraction_.volumeOutMl();
+  v.lossMl = extraction_.loss();
+  v.cupMl = extraction_.volumeMl();
+  v.stopDelaySeconds = cup_.stopDelaySeconds();
+  v.tempEnd = (uint8_t)(int)(temperature_.celsius() - settings_.tempOffset);
+  v.slowPassUs = slowPassUs_;
+  journal_.capture(extractionLine(startSettings_, v));
+}
+
+// Nothing that a block operation of the data flash (an erase and a program of 1 KB, some milliseconds) could delay: no extraction,
+// flush, warm up or cooldown. The stop of the pump must never wait.
+bool MachineControl::flashQuiet() const {
+  return !extraction_.isActive() && !modes_.cooldown() && !calibration_.active();
+}
+
+// CAL is over (validated in the settings mode, by the start button or when the mode is left). A weight that was entered is written in the
+// journal (last entry = the extraction CAL was offered for), then the loss is corrected with it (volume/LossCalibration). A weight left
+// as the estimate corrects nothing. The settings are not saved here: the interface validates them right after (settingsValidated()).
+// Decided on the REAL state, whatever the interface believed: a weight is taken only while CAL is offered and no water runs. Otherwise
+// the extraction it was entered for is no longer the last one (another started, another profile, settings replaced), and its weight would
+// correct the loss against the net volume of another extraction, go into another line of the journal, and teach barloss a wrong value.
+// (Before a start the interface sends the weight first, while the offer still stands: MachineRequests.h.)
+void MachineControl::cupWeightEntered(uint8_t grams, bool changed) {
+  if (!calOffered_ || extraction_.isActive()) {
+    return;   // the offer stays as it is: a flush that runs leaves it for after
+  }
+  calOffered_ = false;
+  if (journal_.writePending()) {
+    journal_.write();   // the entry has to be in the journal to receive the weight (no extraction is going on here)
+  }
+  const float cupG = grams;
+  if (changed) {
+    journal_.setLastCal(grams);
+  }
+
+  // Counted from 1 bar: the weight corrects the loss of that count (barloss, learning_), and the loss since the start stays as it is
+  if (cup_.countedFromPressure()) {
+    learning_.learnFromCal(changed, cupG);
+    return;
+  }
+
+  if (changed) {
+    settings_.loss = LossCalibration::byCup(settings_.loss, extraction_.netVolumeMl(), cupG);   // (the draft follows: UserInterface::followMachine())
+  }
+  cup_.setLossMl(settings_.loss);
+}
+
+// The scale weighed the cup (the volume of the extraction is its weight): the weight goes into the line of the journal (the CAL
+// field, as a weighing entered by hand), and the loss of the flow sensors is corrected with it, gently (SCALE_CALIBRATION_GAIN), and
+// saved when it changed. Nothing to enter, nothing to validate.
+void MachineControl::calibrateByWeight() {
+  const uint16_t weight = extraction_.volumeMl();
+  journal_.setPendingCal((uint8_t)min(weight, (uint16_t)255));
+  if (cup_.countedFromPressure()) {
+    learning_.learnFromWeight((float)weight);   // barloss and the first drop
+    return;
+  }
+
+  float loss = settings_.loss;
+  if (LossCalibration::byWeight(loss, extraction_.netVolumeMl(), (float)weight)) {
+    settings_.loss = loss;   // (the draft follows: UserInterface::followMachine(); a value being edited is not validated by it)
+    cup_.setLossMl(loss);
+    storage_.saveSettings();   // written a moment later
+  }
+}
+
+// What the machine is in this pass, read once from its modules (MachineSnapshot.h), after the control and the boiler are done. It
+// only reads: nothing of the machine changes here.
+void MachineControl::takeSnapshot(uint32_t now) {
+  MachineSnapshot &s = snapshot_;
+  s.at = now;
+
+  s.temperatureValid = temperature_.isValid();
+  s.celsius = temperature_.celsius() - settings_.tempOffset;
+  s.heaterOn = heater_.isOn();
+
+  s.pressurePresent = pressure_.present();
+  s.pressureValid = pressure_.valid();
+  s.bar = pressure_.bar();
+
+  const ExtractionState state = extraction_.state();
+  s.state = state;
+  s.active = extraction_.isActive();
+  s.weighed = extraction_.weighed();
+  s.settlePending = extraction_.settlePending();
+  s.noWaterError = extraction_.hasNoWaterError();
+  s.volumeMl = extraction_.volumeMl();
+  s.durationSeconds = extraction_.durationSeconds();
+  s.phaseSecondsLeft = extraction_.phaseSecondsLeft();
+  s.preinfusionMlLeft = extraction_.preinfusionMlLeft();
+  s.netVolumeMl = extraction_.netVolumeMl();
+  s.lossMl = extraction_.loss();
+  s.waitElapsedSeconds = extraction_.waitElapsedSeconds(now);
+  s.waitTotalSeconds = extraction_.waitTotalSeconds();
+  // One arc per phase: each of these is -1 (or 0) outside its own phases, so only the one of the phase that runs is asked
+  if (state == EXTRACTION_PREINFUSION || state == EXTRACTION_PREINFUSION_WAIT) {
+    s.phaseProgress = extraction_.preinfusionProgress(now);
+  } else if (state == EXTRACTION_FLUSHING || state == EXTRACTION_WARMING) {
+    s.phaseProgress = extraction_.onDemandProgress(now);
+  } else {
+    s.phaseProgress = extraction_.timedProgress(now);   // -1 but in "Time"
+  }
+
+  s.scaleReady = cup_.scaleReady(now);
+  s.scaleShown = cup_.scaleShown(now);
+  s.scaleGrams = cup_.scaleGrams();
+  s.cupWeighed = cup_.scaleCupGrams(now, s.cupGrams);
+  if (!s.cupWeighed) {
+    s.cupGrams = 0.0f;
+  }
+  s.scaleBattery = scaleBattery_;
+  s.scaleBatteryKnown = scaleBatteryKnown_;
+  s.scaleBatteryLines = scaleBatteryLines_;
+  s.scaleBatteryAt = scaleBatteryAt_;
+
+  s.steaming = modes_.steaming();
+  s.cooldown = modes_.cooldown();
+  s.standby = modes_.standby();
+  s.screenOff = modes_.screenOff();
+  s.lastActivityAt = modes_.lastActivityAt();
+
+  s.calibrating = calibration_.active();
+  s.calOffered = calOffered_;
+  s.calEstimateMl = calEstimateMl_;
+  s.settingsLossMl = settings_.loss;
+}
+
+// ------------------------------------------------------------
+// What the user asks (MachineRequests), sent by the interface (ui/UserInterface.h) and decided here with the real state
+
+void MachineControl::activity(uint32_t at) {
+  modes_.noteActivity(at);
+}
+
+void MachineControl::wake() {
+  modes_.wakeUp();
+}
+
+void MachineControl::steamSwitched(bool closed) {
+  modes_.steamSwitched(closed);
+}
+
+// The draft becomes the settings in force, here only. The losses stay those of the control, which corrects them with the weighings: the
+// draft gets them with the next snapshot, so it may still hold the old ones (the settings that follow a weight of CAL, always).
+void MachineControl::settingsValidated(const Settings &settings) {
+  const bool otherProfile = settings.profile != settings_.profile;
+  if (otherProfile) {
+    settings_.switchProfile(settings.profile);   // the loss of the profile left goes to its place
+  }
+  const float loss = settings_.loss;
+  float losses[PROFILE_SLOTS];
+  for (uint8_t i = 0; i < PROFILE_SLOTS; i++) {
+    losses[i] = settings_.stored[i].loss;
+  }
+  settings_ = settings;
+  settings_.loss = loss;
+  for (uint8_t i = 0; i < PROFILE_SLOTS; i++) {
+    settings_.stored[i].loss = losses[i];
+  }
+
+  saveSettings();
+  if (otherProfile) {
+    cup_.setLossMl(settings_.loss);
+    calOffered_ = false;   // the weight of that cup must not correct the loss of another profile
+  }
+}
+
+// A push of the select button outside the settings mode (a double or a long one: warm). Short = flush (or stops the flush / warm up), warm =
+// warm up of the cup. Nothing in the steaming mode and its cooldown.
+void MachineControl::selectPushed(bool warm) {
+  if (stopCalibration("button")) {
+    return;   // the push stops the calibration, nothing else
+  }
+  if (modes_.steaming() || modes_.cooldown()) {
+    return;
+  }
+  if (warm) {
+    startWarm();
+  } else if (extraction_.isFlush() || extraction_.isWarming()) {
+    extraction_.stop(EXTRACTION_FINISHED);
+  } else {
+    startFlush();
+  }
+}
+
+// A flush or a warm up can start (what was being set was validated by the interface, before the push)
+bool MachineControl::readyForWater() {
+  if (extraction_.isActive() || extraction_.hasNoWaterError()) {
+    return false;
+  }
+  saveSettingsNow();   // before the pump starts: it will not be written while it runs
+  return true;
+}
+
+void MachineControl::startFlush() {
+  if (!readyForWater()) {
+    return;
+  }
+  extraction_.startFlush(millis(), settings_.flush);   // (the screen sees it in the snapshot: ScreenFeed::showStart())
+}
+
+// The warm up replaces a flush that is running (the pump keeps running), or starts when nothing runs. It restarts the counters of the
+// water: not while the water of the last stop is still being counted (2 s).
+void MachineControl::startWarm() {
+  if (extraction_.settlePending() || !(extraction_.isFlush() || readyForWater())) {
+    return;
+  }
+  calOffered_ = false;
+  extraction_.startWarm(millis(), settings_.warm);
+}
+
+// What the start / stop button does while an extraction runs.
+void MachineControl::handleExtractionPush() {
+  switch (extraction_.state()) {
+    case EXTRACTION_ERROR_NO_WATER:
+      // No extraction until the error is cleared by the start button
+      break;
+
+    case EXTRACTION_PREINFUSION:
+    case EXTRACTION_PREINFUSION_WAIT:
+    case EXTRACTION_RUNNING:
+      // The user ends the extraction: next is the flush (if its time is not 0)
+      extraction_.endedBy(END_USER);
+      extraction_.finish(millis());
+      break;
+
+    case EXTRACTION_MANUAL:
+      // MANUAL mode: the second push stops the pump (no flush)
+      extraction_.endedBy(END_USER);
+      extraction_.stop(EXTRACTION_FINISHED);
+      break;
+
+    case EXTRACTION_FLUSHING:
+    case EXTRACTION_WARMING:
+      // Stopped before its end
+      extraction_.stop(EXTRACTION_FINISHED);
+      break;
+
+    default:   // IDLE, FINISHED, ERROR: nothing to do here, the extraction is started (the start / stop button does)
+      break;
+  }
+}
+
+// Starts the AUTO extraction with the settings in force, after writing them (only if they changed): what was just set was validated by
+// the interface before the push. Used by the start / stop button.
+void MachineControl::startExtraction(uint32_t pressTime) {
+  saveSettingsNow();   // before the pump starts: it will not be written during the extraction
+  const Settings &settings = settings_;
+  slowPassUs_ = 0;     // the longest pass with the pump of this extraction (journal)
+  startSettings_ = StartSettings(settings);   // for its line of the journal, made after the stop
+  journal_.prepare();  // the same for the line and the curve of the previous extraction, if they still wait
+  calOffered_ = false;   // the previous extraction can no longer be used to calibrate (learning_.prepare() below too)
+  applyCupSettings();
+  extraction_.setFlowLimit(settings.usedFlowLimit() / 10.0f);
+  extraction_.setPreinfusionPump((uint8_t)settings.preinfusionPump);
+  extraction_.setPreinfusionTimeout((uint16_t)settings.preinfusionTimeout);
+  // The profile chosen at rest: the AUTO one (and "Constant Flow") with the pre-infusion, wait and flow limit of the menu, any other as its
+  // JSON says (with the target volume of the menu). Each has its own learned stop delay, barloss and first drop: those of the last
+  // extraction not written yet are written first (the pump does not run yet), then this profile's are given to the extraction.
+  const uint8_t profile = (uint8_t)settings.profile;
+  learning_.prepare(profile);
+  const ProfileStyle style = profileStyle(profile);
+  if (style == PROFILE_STYLE_MANUAL) {
+    extraction_.startManual(pressTime, makeManualProfile());
+  } else if (style == PROFILE_STYLE_TIME) {
+    extraction_.startManual(pressTime, makeTimeProfile((uint16_t)settings.timeSeconds));
+  } else if (profileAt(profile).menu) {
+    // The AUTO profile and those marked "menu" ("Constant Flow", "Bloom"): the pre-infusion, wait and flow limit of the settings
+    extraction_.start(pressTime, settings.usedPreinfusion(), settings.usedWait(), &profileAt(profile));
+  } else {
+    extraction_.startProfile(pressTime, profileAt(profile));
+  }
+  // The journal gets this extraction when its values are final (not a manual one: "Manual" and "Time" profiles)
+  if (extraction_.isActive() && !extraction_.isManual()) {
+    journal_.start(pressTime, (uint8_t)(int)(temperature_.celsius() - settings_.tempOffset));
+  } else {
+    journal_.forget();
+  }
+}
+
+// The push of the start / stop button:
+//   an extraction waits for water (paused): it goes on;
+//   something is running: it is ended (extraction, MANUAL, flush, warm up);
+//   after a no-water error: the error is cleared, nothing is started;
+//   nothing is running: an extraction starts, in this very pass (what was being set was validated by the interface, before the push).
+void MachineControl::startPushed() {
+  if (modes_.steaming()) {
+    return;   // the steaming mode has no extraction
+  }
+  if (stopCalibration("button")) {
+    return;   // the push stops the calibration, nothing else
+  }
+  // An AUTO / profile extraction that waits for water (the tank was empty): it goes on where it stopped
+  if (extraction_.paused()) {
+    journal_.skipCurve(extraction_.resume(millis()));
+    return;
+  }
+  if (modes_.cooldown()) {   // the push stops the cooldown of the boiler, nothing else
+    modes_.stopCooldown();
+    return;
+  }
+  switch (extraction_.state()) {
+    case EXTRACTION_ERROR_NO_WATER:
+      extraction_.clearError();   // the only way to clear it; the next push starts an extraction
+      return;
+
+    case EXTRACTION_IDLE:
+    case EXTRACTION_FINISHED:
+    case EXTRACTION_ERROR:
+      break;
+
+    default:
+      handleExtractionPush();
+      return;
+  }
+  // The water after the stop of the last extraction is still counted (STOP_SETTLE_MS, SCALE_SETTLE_MS): nothing starts before its line
+  // is made for the journal (with its curve, its CAL and its learned stop delay); the user pushes again a moment later.
+  if (extraction_.settlePending()) {
+    return;
+  }
+
+  // The pump starts AT ONCE (asked by the user 2026-12-21: the push must be felt, like a haptic feedback), whatever the scale reads.
+  // The scale that is there and not at 0 is asked to tare in parallel: nothing falls into the cup for a while, the tared weight has
+  // the time to come. Until it does the zero of the cup is the weight at the start; the cup counter takes the zero again on the tared
+  // weight (CupCounter::expectTare(), ScaleVolume.h), or keeps the first one if no tare comes. The line goes out BEFORE the writes of
+  // the start (a block of the data flash is ~50 ms each): the scale is being tared meanwhile. It is printed as with the pump on, which
+  // starts in this pass: a reader that stalls must not delay it more than any pass of an extraction may wait.
+  const uint32_t now = millis();
+  const bool tare = cup_.scaleReady(now) && fabsf(cup_.scaleGrams()) >= TARE_ZERO_G;
+  if (tare) {
+    askTare(false);
+  }
+  startExtraction(now);
+  if (tare && extraction_.isActive()) {
+    cup_.expectTare(now);
+  }
+}
+
+// The bridge (or the phone app) reads the line and tares the scale; nothing comes back but the weights. Nobody reading: dropped.
+// idle: nothing runs and nothing is about to (which wait of the console applies, platform/ConsoleOut.h).
+void MachineControl::askTare(bool idle) {
+  consoleStart(idle);
+  consolePrintln("TARE");
+}
+
+// Short push of the encoder outside the settings mode and the profile screen: a tare, only at rest (the weight of a running extraction, or of
+// its drops after the stop, must not jump) and with the scale there.
+void MachineControl::tareAsked() {
+  const uint32_t now = millis();
+  const bool idle = !extraction_.isActive() && !extraction_.hasNoWaterError() && !extraction_.settlePending() &&
+                    !modes_.steaming() && !modes_.cooldown();
+  if (idle && cup_.scaleReady(now)) {
+    askTare(true);
+  }
+}
+
+// ------------------------------------------------------------
+// What the serial console asks of the control (model/ConsoleRequests.h), and the settings of the phone (replaceSettings()).
+
+// Something runs, or has just ended (it ran in the last snapshot: its end is not published yet, so not shown): the console may
+// start nothing.
+bool MachineControl::busy() const {
+  return modes_.steaming() || modes_.cooldown() || extraction_.isActive() || snapshot_.active || extraction_.settlePending();
+}
+
+// What the cup counter takes from the settings: the loss and the gains of the learned stop delays (tenths in the settings). Given at the
+// start of the machine, at the start of an extraction (a gain changed in the menu counts from the next start) and after a phone change.
+// The other places that correct the loss (CAL, weight, menu) give the loss alone on purpose: the gains must not apply earlier.
+void MachineControl::applyCupSettings() {
+  const Settings &settings = settings_;
+  cup_.setLossMl(settings.loss);
+  cup_.setFlowLearningGain(settings.flowStopGain / 10.0f);
+  cup_.setScaleLearningGain(settings.scaleStopGain / 10.0f);
+}
+
+// Settings changed from the console: applied and WRITTEN at once. boilerSwitched: the change was the one of the boiler. The draft of
+// the interface is replaced by the application, which asked (CoffeeMachine::applyRemoteSettings()).
+void MachineControl::replaceSettings(const Settings &settings, bool boilerSwitched) {
+  writeJournalEntry();   // the entry first: it was made with the old values
+  calOffered_ = false;   // its estimate was made with the old values
+  settings_ = settings;
+  applyCupSettings();
+  saveSettingsNow();           // applies the setpoint (and its offset) too
+  store_.saveRemote(settings_);
+  if (boilerSwitched && settings_.boiler) {
+    modes_.noteActivity(millis());   // the boiler switched on again is an action: it wakes the machine, else nothing would heat
+    modes_.wakeUp();
+  }
+}
+
+// The settings in force are to be written to the EEPROM once the user has stopped changing things for SETTINGS_SAVE_DELAY_MS (storage_: a
+// block of the data flash is erased and programmed for each write, and the loop waits for it). The temperature (of the mode) is applied
+// to the heater at once.
+void MachineControl::saveSettings() {
+  storage_.saveSettings();
+  applySetpoint();
+}
+
+// The same, written at once: the extraction that starts must not be delayed by a write, and does not allow one.
+void MachineControl::saveSettingsNow() {
+  storage_.saveSettingsNow();
+  applySetpoint();
+}
+
+void MachineControl::applySetpoint() {
+  const Settings &settings = settings_;
+  heater_.setSetpoint((modes_.steaming() ? settings.steamingTemperature : settings.temperature) + settings.tempOffset);
+  heater_.setFullPowerBelow(modes_.steaming() ? STEAM_FULL_POWER_BELOW : 0.0);
+}
+
+void MachineControl::updateCalibration(uint32_t now) {
+  if (calibration_.active()) {
+    calibration_.update(now, pressure_.bar(), pressure_.valid(), flow_.getVolumeIn(), pressure_.windowBar(), pressure_.windows(),
+                        flow_.getVolumeOut());
+    modes_.noteActivity(now);
+  }
+  const bool wasCalibrating = calibrating_;
+  if (calibration_.active()) {
+    extraction_.setCalibrationPump(calibration_.valveOpen(), calibration_.pumpLevel());
+    calibrating_ = true;
+  } else if (calibrating_) {
+    extraction_.setCalibrationPump(false, 0);   // the step is over: pump stopped, valve closed (at rest)
+    calibrating_ = false;
+  }
+  if (const char *line = calibration_.takeLine()) {
+    // How long the console may wait for a reader that stalls (ConsoleOut.h) is the state of the pump when its line is printed, not
+    // when the command c was read (nothing ran then). The pump of the step has just been switched on or off in this pass: a new
+    // answer. The first line of a step comes in the very pass that switched the pump on, so it gets the short wait of a running pump,
+    // never the long one of an idle machine (the overpressure is not checked while the loop waits). The lines of the result (the pump
+    // off) are one idle answer, printed over the next passes.
+    if (calibrating_ != wasCalibrating) {
+      consoleStart(flashQuiet());
+    }
+    consolePrintln(line);
+  }
+}
+
+// Console line o (the text is ConsoleCommands'): the valve by hand. Refused when anything runs (the pump or the valve belong to it), checked
+// on the real state: another command of this pass may have started a calibration.
+bool MachineControl::openValve(bool open) {
+  if (!open) {
+    if (manualValve_) {
+      manualValve_ = false;
+      extraction_.setValveByHand(false);
+    }
+    return true;
+  }
+  if (busy() || calibration_.active() || modes_.cooldown() || extraction_.pressureLocked()) {
+    return false;
+  }
+  manualValve_ = true;
+  extraction_.setValveByHand(true);
+  return true;
+}
+
+// Console line c (opv, filter): checked again here with the real state, the snapshot of the console may be older than a command of this
+// pass (the start button pushed in it: the extraction runs, the snapshot does not say so yet). The extraction and the calibration must
+// never own the pump together.
+bool MachineControl::startCalibration(PressureCalibrationStep step, uint32_t now, uint8_t level) {
+  if (calibration_.active() || busy() || extraction_.state() == EXTRACTION_ERROR_NO_WATER || modes_.standby()) {
+    return false;
+  }
+  modes_.noteActivity(now);   // no standby in the middle of it
+  calibration_.start(step, now, flow_.getVolumeIn(), level);
+  return true;
+}
+
+// Console line c zero: the transducer reads 0 bar now, the zero is kept in the EEPROM
+void MachineControl::setPressureZero(float ratio) {
+  pressure_.setZeroRatio(ratio);
+  store_.savePressureZero(ratio);
+}
+
+// The entry of the journal that waits is written before a value it was made with is changed by the console
+void MachineControl::writeJournalEntry() {
+  if (journal_.writePending()) {
+    journal_.write();
+  }
+}
+
+void MachineControl::setLearnedValue(const char *name, uint8_t profile, float seconds) {
+  writeJournalEntry();   // the entry first: it was made with the old delay
+  learning_.setLearnedValue(name, profile, seconds);
+}
+
+// The valve held open by hand is taken back when something starts (it sets the valve for itself) or after an overpressure. The steaming
+// mode does not touch the valve: it is closed here, once (the extraction, the calibration and the cooldown own the valve and the pump).
+void MachineControl::updateManualValve() {
+  if (manualValve_ && (busy() || calibration_.active() || modes_.cooldown() || extraction_.pressureLocked())) {
+    manualValve_ = false;
+    if (modes_.steaming() && !calibration_.active() && !modes_.cooldown() && !extraction_.pressureLocked()) {
+      extraction_.setValveByHand(false);
+    }
+  }
+}
+
+bool MachineControl::stopCalibration(const char *why) {
+  if (!calibration_.active()) {
+    return false;
+  }
+  calibration_.abort(why);
+  extraction_.setCalibrationPump(false, 0);
+  calibrating_ = false;
+  if (const char *line = calibration_.takeLine()) {
+    consolePrintln(line);
+  }
+  return true;
+}

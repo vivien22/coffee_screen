@@ -5,7 +5,7 @@
 #include <cstring>
 #include <cstdlib>
 #include <vector>
-#include "src/display/Display.h"
+#include "src/user/display/Display.h"
 #include "TestSupport.h"
 
 uint16_t frameBuffer[240 * 240];

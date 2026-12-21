@@ -2,9 +2,9 @@
 // of the control and the interface together (ConsoleHost).
 
 #include "CoffeeMachine.h"
-#include "../storage/BootLog.h"
-#include "../platform/ConsoleOut.h"
-#include "../platform/Platform.h"
+#include "../core/storage/BootLog.h"
+#include "../hw/platform/ConsoleOut.h"
+#include "../hw/platform/Platform.h"
 
 // Start order matters: the outputs (heater, pump, valve) are switched off first, then the saved settings are loaded
 // and every module is started with them.

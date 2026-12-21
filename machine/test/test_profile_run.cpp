@@ -4,9 +4,9 @@
 #include <cstdio>
 #include <string.h>
 #include <math.h>
-#include "src/config/Config.h"
-#include "src/model/ShotProfile.h"
-#include "src/control/ExtractionController.h"
+#include "src/common/config/Config.h"
+#include "src/common/model/ShotProfile.h"
+#include "src/core/control/ExtractionController.h"
 #include "TestSupport.h"
 
 // One pass of the machine: the pressure, then the extraction

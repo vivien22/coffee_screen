@@ -5,9 +5,9 @@
 #include <cstdio>
 #include <string.h>
 #include <math.h>
-#include "src/config/Config.h"
-#include "src/model/ShotProfile.h"
-#include "src/control/ExtractionController.h"
+#include "src/common/config/Config.h"
+#include "src/common/model/ShotProfile.h"
+#include "src/core/control/ExtractionController.h"
 #include "TestSupport.h"
 
 static const uint8_t CONSTANT_FLOW_INDEX = 3;   // its place in the menu (alphabetical: after Adaptive, Ascaso and Bloom)

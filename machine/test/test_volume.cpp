@@ -2,8 +2,8 @@
 #include <string>
 #include <cstring>
 #include "EEPROM.h"
-#include "src/config/Config.h"
-#include "src/control/ExtractionController.h"
+#include "src/common/config/Config.h"
+#include "src/core/control/ExtractionController.h"
 #include <cstdio>
 #include "TestSupport.h"
 #define PUMP pins[4]

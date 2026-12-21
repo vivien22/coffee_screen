@@ -3,18 +3,18 @@
 #include <string>
 #include <cstring>
 #include "src/app/CoffeeMachine.h"
-#include "src/config/Config.h"
+#include "src/common/config/Config.h"
 #include <cstdio>
 #include "EEPROM.h"
 #include "settings_test.h"
-#include "src/storage/SettingsStore.h"
-#include "src/storage/BootLog.h"
-#include "src/platform/ConsoleOut.h"
+#include "src/core/storage/SettingsStore.h"
+#include "src/core/storage/BootLog.h"
+#include "src/hw/platform/ConsoleOut.h"
 #include <SPI.h>
-#include "src/model/ShotProfile.h"
-#include "src/volume/LossCalibration.h"
-#include "src/storage/JournalFormat.h"
-#include "src/platform/Platform.h"   // PressureWindow (the stub queue of the pressure transducer)
+#include "src/common/model/ShotProfile.h"
+#include "src/core/volume/LossCalibration.h"
+#include "src/core/storage/JournalFormat.h"
+#include "src/hw/platform/Platform.h"   // PressureWindow (the stub queue of the pressure transducer)
 #include "TestSupport.h"
 #include "ScreenRig.h"   // the screen alone, with the editor of the machine
 // What the helpers below reach inside the classes (their test accesses): the bodies of the tests call the helpers, never these
@@ -22,7 +22,7 @@
 #include "ScreenControllerTestAccess.h"
 #include "HeaterControllerTestAccess.h"
 #include "BoilerControlTestAccess.h"
-#include "src/platform/Perf.h"
+#include "src/hw/platform/Perf.h"
 static const unsigned long RESULT_MS = EXTRACTION_RESULT_DISPLAY_MS;   // how long the values of an extraction stay on the screen (Config.h)
 // The MAX31865 answers the RTD register: the probe is at 93 degrees (PT100, Callendar-Van Dusen) unless a test sets another one
 static uint16_t rtdRegister=0; static int byteIndex=0;

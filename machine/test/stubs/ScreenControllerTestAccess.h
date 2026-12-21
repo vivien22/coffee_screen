@@ -6,7 +6,7 @@
 // screen alone read the pixels of the stub; what is here is what the pixels do not say.
 
 #pragma once
-#include "src/display/ScreenController.h"
+#include "src/user/display/ScreenController.h"
 
 struct ScreenControllerTestAccess {
   // The fade of the backlight (its phase, its level). The pin only has the duty cycle, which is the square of the level (0 a little

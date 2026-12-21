@@ -7,8 +7,8 @@
 // dimmer is read back), and the pump does not pump under PUMP_START_LEVEL.
 
 #include "TestSupport.h"
-#include "src/config/Config.h"
-#include "src/pump/PressureControl.h"
+#include "src/common/config/Config.h"
+#include "src/core/pump/PressureControl.h"
 #include <math.h>
 
 static const float K = 12.0f;        // ml/s at full drive, no pressure

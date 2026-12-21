@@ -4,14 +4,14 @@
 #include <cstdio>
 #include <cmath>
 #include "EEPROM.h"
-#include "src/config/Config.h"
-#include "src/volume/FirstDrop.h"
-#include "src/model/ShotProfile.h"
-#include "src/model/Profiles.h"
-#include "src/control/ExtractionController.h"
-#include "src/storage/SettingsStore.h"
-#include "src/storage/BootLog.h"
-#include "src/storage/Journal.h"
+#include "src/common/config/Config.h"
+#include "src/core/volume/FirstDrop.h"
+#include "src/common/model/ShotProfile.h"
+#include "src/common/model/Profiles.h"
+#include "src/core/control/ExtractionController.h"
+#include "src/core/storage/SettingsStore.h"
+#include "src/core/storage/BootLog.h"
+#include "src/core/storage/Journal.h"
 #include "TestSupport.h"
 
 #define PUMP pins[4]

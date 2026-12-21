@@ -1,0 +1,103 @@
+/*
+  PressureCalibration: the measurements that tune the pressure regulation on the machine (asked by the user 2026-12-06, the "wizard"),
+  driven from the serial console (line "c <step>", answered by lines "CAL ..."). Plain logic, tested on the computer
+  (test_pressure_calibration): the machine gives it the time, the pressure and the water counted by the In sensor, and applies the pump
+  level and the valve it asks for.
+
+  The steps (one at a time, each started by the user, the machine at rest; "filter" is the last, below):
+    - zero   (not here, no pump: ConsoleCommands::calibratePressureZero()): the transducer reads 0 bar now -> its zero ratio, kept in the EEPROM.
+    - opv    valve CLOSED (the grouphead is shut: the water can only go back through the OPV), pump at 100 %: the pressure where the OPV
+             opens, and the flow through it. Stopped at PRESSURE_CAL_STOP_BAR: the overpressure safety would lock the machine until a reboot.
+    - filter valve CLOSED like opv, the pump at one level (default PRESSURE_CAL_FILTER_LEVEL): every window of the transducer is kept raw and
+             filtered for PRESSURE_CAL_FILTER_MS; the line gives the lag of the filter (the mean, over the levels of 1, 2, 3... bar, of how much later the
+             filtered pressure reaches a level than the raw one), and on the end of the record the plateau, its slope (STILL RISING over
+             1 bar/s: no plateau) and the noise of both (second differences: a ramp or a curve does not count as noise); a second line says when the flow of Out becomes significant (the OPV opens: at what
+             pressure and when) and the flows In and Out on the end of the record (the OPV is at its plateau when Out catches In);
+             then the windows themselves, every second one, raw then filtered, in hundredths of a bar (to tune the filter on the PC).
+  Any of them stops on "c stop", a button, no water (no pulse of In for PRESSURE_CAL_NO_WATER_MS at a level where the pump pumps), a
+  pressure that cannot be trusted, or its own end. The overpressure safety of the machine (PRESSURE_MAX_BAR) stays in force.
+*/
+
+#pragma once
+#include <Arduino.h>
+#include "../../common/config/Config.h"
+#include "../../common/model/PressureCalibrationStep.h"   // PRESSURE_CAL_NONE, _OPV, _FILTER: the console names them too
+
+class PressureCalibration {
+  public:
+    // Starts a step (level: the pump level of "filter", 0 = PRESSURE_CAL_FILTER_LEVEL). inMl: the water counted by In now.
+    void start(PressureCalibrationStep step, uint32_t now, float inMl, uint8_t level = 0);
+
+    // Call on every pass while active(): bar / valid from the transducer, inMl the water counted by In since the start of the machine.
+    // Only "c filter" needs the rest: rawBar = the last window of the transducer (not filtered), windows = how many came since the
+    // start (a sample is taken at each new one), outMl = the water counted by Out.
+    void update(uint32_t now, float bar, bool valid, float inMl, float rawBar = 0.0f, uint32_t windows = 0, float outMl = 0.0f);
+
+    // Stops at once (the pump is stopped by the machine), with the reason in a line
+    void abort(const char *why);
+
+    bool active() const { return step_ != PRESSURE_CAL_NONE; }
+    uint8_t pumpLevel() const { return active() ? level_ : 0; }
+    bool valveOpen() const { return step_ != PRESSURE_CAL_OPV && step_ != PRESSURE_CAL_FILTER; }
+
+    // The next line for the console, nullptr if none (one line is made at a time: the machine prints it on the same pass)
+    const char *takeLine() {
+      if (lineReady_) {
+        lineReady_ = false;
+        return line_;
+      }
+      if (line2Ready_) {   // a second line (c filter), taken on the next pass
+        line2Ready_ = false;
+        return line2_;
+      }
+      if (dumpLine_ < dumpLines_) {   // then the windows themselves (c filter), a few at a time
+        return nextDumpLine();
+      }
+      return nullptr;
+    }
+
+  private:
+    PressureCalibrationStep step_ = PRESSURE_CAL_NONE;
+    uint8_t level_ = 0;
+    uint32_t startedAt_ = 0;     // of the step
+    uint32_t lastPulseAt_ = 0;   // the last time the water counted by In moved
+    float lastInMl_ = 0.0f;
+
+    float inAtPeak_ = 0.0f;      // the water counted by In when the OPV plateau was reached
+
+    // The OPV: the highest pressure and when it was reached
+    float peakBar_ = 0.0f;
+    uint32_t peakAt_ = 0;
+
+    // The filter: every window (20 ms) of the transducer, raw and filtered, in hundredths of a bar; the water of In and Out every 5th one
+    static const uint16_t DUMP_VALUES_PER_LINE = 16;
+    static const uint16_t FILTER_SAMPLES = PRESSURE_CAL_FILTER_MS * PRESSURE_SAMPLE_HZ / 1000 / PRESSURE_WINDOW_SAMPLES;
+    uint16_t filterCount_ = 0;
+    uint32_t lastWindows_ = 0;
+    float filterInStart_ = 0.0f, filterOutStart_ = 0.0f;
+
+    // The record of "c filter". start() of any step ends the dump of the record before it is written over.
+    struct FilterRecord {
+      int16_t raw[FILTER_SAMPLES];             // hundredths of a bar
+      int16_t filtered[FILTER_SAMPLES];
+      int16_t in[FILTER_SAMPLES / 5 + 1];      // hundredths of a ml since the start of the record
+      int16_t out[FILTER_SAMPLES / 5 + 1];
+    };
+    FilterRecord filter_ = {};
+
+    char line_[160] = {};
+    char line2_[160] = {};
+    bool lineReady_ = false;
+    bool line2Ready_ = false;
+    uint16_t dumpLine_ = 0, dumpLines_ = 0;   // the lines of the record still to say (raw first, then filtered)
+    const char *nextDumpLine();
+
+    void say(const char *text);
+    void finish(const char *text);
+    void updateOpv(uint32_t now, float bar, float inMl);
+    void updateFilter(uint32_t now, float bar, float rawBar, uint32_t windows, float inMl, float outMl);
+    void finishFilter(bool atLimit);
+};
+
+// "9.42" (two decimals) or "9.4" (one), no float printing (the board's printf has none): used by the lines of the calibration
+void formatFixed(char *out, size_t size, float value, uint8_t decimals);

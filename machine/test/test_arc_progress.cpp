@@ -3,12 +3,12 @@
 // the target, the loss and the wait. The real ScreenController and Display.cpp draw into the frame buffer of the GFX stub.
 #include <cstdio>
 #include <cmath>
-#include "src/config/Config.h"
-#include "src/display/ScreenController.h"
+#include "src/common/config/Config.h"
+#include "src/user/display/ScreenController.h"
 #include "ScreenRig.h"   // the screen with the editor of the machine
 #include "ScreenControllerTestAccess.h"   // backlightOf(): the phase of the fade of the backlight
-#include "src/display/Layout.h"
-#include "src/display/DisplayText.h"
+#include "src/user/display/Layout.h"
+#include "src/user/display/DisplayText.h"
 #include "TestSupport.h"
 
 uint16_t frameBuffer[240 * 240];

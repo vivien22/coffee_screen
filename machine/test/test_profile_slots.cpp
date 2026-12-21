@@ -6,9 +6,9 @@
 #include <cmath>
 #include <string.h>
 #include "EEPROM.h"
-#include "src/config/Config.h"
-#include "src/model/ShotProfile.h"
-#include "src/storage/SettingsStore.h"
+#include "src/common/config/Config.h"
+#include "src/common/model/ShotProfile.h"
+#include "src/core/storage/SettingsStore.h"
 #include "TestSupport.h"
 
 // The place in the menu of the profile with this id

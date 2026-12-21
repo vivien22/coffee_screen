@@ -1,4 +1,4 @@
-// Test replacement of src/drivers/FlowSensor.h: the flow sensor values are set by the tests.
+// Test replacement of src/hw/drivers/FlowSensor.h: the flow sensor values are set by the tests.
 //
 // It is hardware, as pins[] is: a test reaches the sensor of a machine from outside, without opening the machine, with
 // mockFlowSensorOf(machine). Every mock sensor alive is known here, and the one of a machine is the one that lies inside it (a member

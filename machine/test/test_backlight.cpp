@@ -5,11 +5,11 @@
 // stub; analogWrite() of the stub calls a hook that looks at the frame buffer at that very moment.
 #include <cstdio>
 #include <vector>
-#include "src/config/Config.h"
-#include "src/display/ScreenController.h"
+#include "src/common/config/Config.h"
+#include "src/user/display/ScreenController.h"
 #include "ScreenRig.h"   // the screen with the editor of the machine
 #include "ScreenControllerTestAccess.h"   // backlightOf(), drawNewScreen(), standbyPictureShown()
-#include "src/display/Layout.h"
+#include "src/user/display/Layout.h"
 #include "TestSupport.h"
 
 uint16_t frameBuffer[240 * 240];

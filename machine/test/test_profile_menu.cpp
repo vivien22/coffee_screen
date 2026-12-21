@@ -4,8 +4,8 @@
 #include <cstdio>
 #include <string.h>
 #include <strings.h>
-#include "src/config/Config.h"
-#include "src/model/ShotProfile.h"
+#include "src/common/config/Config.h"
+#include "src/common/model/ShotProfile.h"
 #include "TestSupport.h"
 
 int main() {

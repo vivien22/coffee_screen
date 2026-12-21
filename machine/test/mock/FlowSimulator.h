@@ -1,5 +1,5 @@
 /*
-  FlowSimulator: test replacement of src/drivers/FlowSensor.h (run.sh copies it there for the test_sim_* tests), in place of
+  FlowSimulator: test replacement of src/hw/drivers/FlowSensor.h (run.sh copies it there for the test_sim_* tests), in place of
   the real FlowSensor. Same interface; no input is read.
 
   The simulated water follows the pump relay: while the pump is on, water enters the boiler at
@@ -10,7 +10,7 @@
 
 #pragma once
 #include <Arduino.h>
-#include "../config/Config.h"
+#include "../../common/config/Config.h"
 
 #define FLOW_SIM_PUMP_ML_PER_S       3.0f      // water entering the boiler while the pump is on (ml/s)
 #define FLOW_SIM_OPV_RATIO           0.1f      // part of it returning through the OPV (0 = none, 0.1 = 10 %)

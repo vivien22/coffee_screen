@@ -2,9 +2,9 @@
 // Simulated: 5 ml/s of In while the pump runs, of which COFFEE_G_PER_S reach the cup; after the stop the puck still drips DRIP_G in
 // half a second or so. The scale gives the weight every 100 ms, SCALE_LAG_MS late, in tenths of a gram, as the Dot does through the app.
 #include "EEPROM.h"
-#include "src/config/Config.h"
-#include "src/control/ExtractionController.h"
-#include "src/volume/Scale.h"
+#include "src/common/config/Config.h"
+#include "src/core/control/ExtractionController.h"
+#include "src/core/volume/Scale.h"
 #include <cstdio>
 #include <cmath>
 #include "TestSupport.h"

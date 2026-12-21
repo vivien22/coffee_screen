@@ -24,12 +24,12 @@
 #pragma once
 #include <Arduino.h>
 
-#include "../control/MachineControl.h"
+#include "../core/control/MachineControl.h"
 #include "../console/SerialConsole.h"
 #include "../console/ConsoleCommands.h"
-#include "../model/MachineSnapshot.h"
-#include "../platform/Perf.h"
-#include "../ui/UserInterface.h"
+#include "../common/model/MachineSnapshot.h"
+#include "../hw/platform/Perf.h"
+#include "../user/ui/UserInterface.h"
 
 class CoffeeMachine : private ConsoleHost {
   public:

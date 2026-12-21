@@ -5,10 +5,10 @@
 // the units and on the dot of the heater).
 #include <cstdio>
 #include <cstdlib>
-#include "src/config/Config.h"
-#include "src/display/Display.h"
-#include "src/display/Layout.h"
-#include "src/model/Profiles.h"   // the short names of the profiles (PROFILE_LIST)
+#include "src/common/config/Config.h"
+#include "src/user/display/Display.h"
+#include "src/user/display/Layout.h"
+#include "src/common/model/Profiles.h"   // the short names of the profiles (PROFILE_LIST)
 #include "TestSupport.h"
 
 uint16_t frameBuffer[240 * 240];

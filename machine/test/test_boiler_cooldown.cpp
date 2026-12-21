@@ -1,8 +1,8 @@
 // BoilerCooldown: after the steaming mode the pump works in pulses until the probe is near the brewing setpoint; it also stops after
 // COOLDOWN_MAX_ML or COOLDOWN_MAX_MS, without water, without a valid probe, or when stopped.
 #include <cstdio>
-#include "src/config/Config.h"
-#include "src/boiler/BoilerCooldown.h"
+#include "src/common/config/Config.h"
+#include "src/core/boiler/BoilerCooldown.h"
 #include "TestSupport.h"
 
 static const float SETPOINT = 98.0f;

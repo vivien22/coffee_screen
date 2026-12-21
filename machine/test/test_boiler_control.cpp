@@ -6,7 +6,7 @@
 #ifdef DELAYED
 #include "reference/BoilerModelDelayed.h"
 #endif
-#include "src/boiler/BoilerControl.cpp"
+#include "src/core/boiler/BoilerControl.cpp"
 #include <cstdio>
 #include <cmath>
 #include "TestSupport.h"

@@ -4,9 +4,9 @@
 #include <cstdio>
 #include <cmath>
 #include <vector>
-#include "src/config/Config.h"
-#include "src/display/Display.h"
-#include "src/display/Layout.h"
+#include "src/common/config/Config.h"
+#include "src/user/display/Display.h"
+#include "src/user/display/Layout.h"
 #include "TestSupport.h"
 
 uint16_t frameBuffer[240 * 240];

@@ -2,11 +2,11 @@
 // resists (the flow In - Out drops, control/PuckResistance.h); at its timeout the extraction goes on without the wait. The detector alone, the profile, and whole
 // extractions with the mock flow sensor (rates in ml/min).
 #include <cstdio>
-#include "src/config/Config.h"
-#include "src/control/PuckResistance.h"
-#include "src/model/ShotProfile.h"
-#include "src/control/ExtractionController.h"
-#include "src/ui/ParameterEditor.h"
+#include "src/common/config/Config.h"
+#include "src/core/control/PuckResistance.h"
+#include "src/common/model/ShotProfile.h"
+#include "src/core/control/ExtractionController.h"
+#include "src/user/ui/ParameterEditor.h"
 #include "TestSupport.h"
 
 // One pass every 100 ms until `until`: the pump sends inMlPerS through In and outMlPerS through Out

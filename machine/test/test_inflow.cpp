@@ -1,7 +1,7 @@
 // The flow given to the heater as feedforward: In - Out (the water that goes back through the OPV valve is not heated), never
 // below 0, 0 when nothing runs. The mock sensor gives the rates in ml/min; the controller gives ml/s.
-#include "src/config/Config.h"
-#include "src/control/ExtractionController.h"
+#include "src/common/config/Config.h"
+#include "src/core/control/ExtractionController.h"
 #include <cstdio>
 #include <cmath>
 #include "TestSupport.h"

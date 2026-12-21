@@ -3,8 +3,8 @@
 // pio run -t upload. Needed once when the layout of the journal or of the curves changes (the old ones would be misread).
 #include <Arduino.h>
 #include <EEPROM.h>
-#include "../src/storage/Flash.h"
-#include "../src/storage/Journal.h"   // CURVE_AREA_END
+#include "../src/core/storage/Flash.h"
+#include "../src/core/storage/Journal.h"   // CURVE_AREA_END
 
 // The data flash is erased and programmed one block of 1 KB at a time: the addresses 24 to 7999 are blanked block by block, one erase and
 // program per block that holds something (EEPROM.update() byte by byte would be one block operation per byte: minutes).

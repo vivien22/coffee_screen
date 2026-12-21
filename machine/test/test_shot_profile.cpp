@@ -1,9 +1,9 @@
-// ShotProfile: the AUTO and MANUAL profiles of the machine (docs/profiles, converted into src/model/Profiles.h). The values of
+// ShotProfile: the AUTO and MANUAL profiles of the machine (docs/profiles, converted into src/common/model/Profiles.h). The values of
 // the profile are not repeated here: the structure of the phases is checked, and the settings of the user must change the phases they concern.
 #include <cstdio>
-#include "src/config/Config.h"
-#include "src/model/ShotProfile.h"
-#include "src/control/ExtractionController.h"
+#include "src/common/config/Config.h"
+#include "src/common/model/ShotProfile.h"
+#include "src/core/control/ExtractionController.h"
 #include "TestSupport.h"
 
 int main() {

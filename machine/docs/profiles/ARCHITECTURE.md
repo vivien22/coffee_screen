@@ -69,13 +69,13 @@ and `FlowVolume` does not learn its delay, as `ExtractionController::finish()` d
 
 ## Migration order (one commit per step, on the branch `gaggimate-format`)
 
-1. `Volume` interface (`src/volume/Volume.h`). **Done.**
-2. `FlowVolume` (`src/volume/FlowVolume.{h,cpp}`): takes over from `ExtractionController` the volume (In - Out - loss),
+1. `Volume` interface (`src/core/volume/Volume.h`). **Done.**
+2. `FlowVolume` (`src/core/volume/FlowVolume.{h,cpp}`): takes over from `ExtractionController` the volume (In - Out - loss),
    `OutEstimate` and `StopDelay`. `ExtractionController` now only talks to `Volume`, its public interface is unchanged.
    **Done**: `./test/run.sh` gives exactly the same outputs as before.
 3. GaggiMate-format profile read by the controller. **Done** (same output of `./test/run.sh` as before):
    - `docs/profiles/current_auto.json` and `manual.json` are the source; `tools/profile_to_header.py` converts them into
-     `src/model/Profiles.h` (generated, `test/run.sh` checks that it is up to date); `src/model/ShotProfile.{h,cpp}` defines the
+     `src/common/model/Profiles.h` (generated, `test/run.sh` checks that it is up to date); `src/common/model/ShotProfile.{h,cpp}` defines the
      structures (`ProfilePhase`, `ProfileTarget`, `ProfilePump`) and builds the profile of an extraction with the settings
      (`makeAutoProfile`, `makeManualProfile`).
    - `ExtractionController` reads in the profile the pump, the valve, the duration and the targets of each phase. No new
@@ -91,7 +91,7 @@ and `FlowVolume` does not learn its delay, as `ExtractionController::finish()` d
      volume, pre-infusion and wait of the settings (blank EEPROM) come from the profile too (`profileVolumeMl()`...).
 4. `ScaleVolume`, the dynamic selection and the calibration of `FlowVolume` by the scale. **Done (2026-12-05)**: the phone
    app reads the Timemore Dot and sends `w <grams>` on the serial line (`volume/Scale.h`); `ScaleVolume` wraps the
-   `FlowVolume` (both count), `CupCounter` (`src/volume/CupCounter.h`, 2026-12-20) chooses the source of an AUTO extraction and
+   `FlowVolume` (both count), `CupCounter` (`src/core/volume/CupCounter.h`, 2026-12-20) chooses the source of an AUTO extraction and
    falls back to `FlowVolume` when the scale is lost; each learns its own stop delay; the loss is calibrated by the
    weight after each weighed extraction (`MachineControl::calibrateByWeight()`). Test `test_scale_volume`, `weighed()` of
    `test_machine`. Differences from the text above: the scale is chosen at the start only (no switch at rest is needed: nothing

@@ -6,9 +6,9 @@
 #include <string>
 #include <vector>
 #include "TestSupport.h"
-#include "src/config/Config.h"
-#include "src/pump/PressureCalibration.h"
-#include "src/pump/PressureControl.h"
+#include "src/common/config/Config.h"
+#include "src/core/pump/PressureCalibration.h"
+#include "src/core/pump/PressureControl.h"
 
 // The pump gives K x drive x (1 - p / P_MAX) ml/s (nothing under PUMP_START_LEVEL: driveOfPumpLevel), the water leaves through the
 // grouphead (valve open: p / r, r = 0 for nothing in it: the pressure stays near 0) and through the OPV above its pressure.

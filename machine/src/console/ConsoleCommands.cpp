@@ -1,12 +1,12 @@
 // ConsoleCommands.cpp: the answers to the commands of the serial console that the machine gives (see ConsoleCommands.h).
 
 #include "ConsoleCommands.h"
-#include "../config/Config.h"
+#include "../common/config/Config.h"
 #include "RemoteSettings.h"
-#include "../storage/BootLog.h"
-#include "../drivers/CJMCU111.h"
-#include "../pump/PressureCalibration.h"   // formatFixed()
-#include "../platform/ConsoleOut.h"
+#include "../core/storage/BootLog.h"
+#include "../hw/drivers/CJMCU111.h"
+#include "../core/pump/PressureCalibration.h"   // formatFixed()
+#include "../hw/platform/ConsoleOut.h"
 #include <stdlib.h>
 #include <string.h>
 

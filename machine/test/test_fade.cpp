@@ -4,10 +4,10 @@
 // Display.cpp draw into the frame buffer of the GFX stub; the clock is the one of the stubs.
 #include <cstdio>
 #include <vector>
-#include "src/config/Config.h"
-#include "src/display/ScreenController.h"
+#include "src/common/config/Config.h"
+#include "src/user/display/ScreenController.h"
 #include "ScreenRig.h"   // the screen with the editor of the machine
-#include "src/display/Layout.h"
+#include "src/user/display/Layout.h"
 #include "TestSupport.h"
 
 uint16_t frameBuffer[240 * 240];

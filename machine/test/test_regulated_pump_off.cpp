@@ -3,9 +3,9 @@
 // the shot must not be paused. A tank that is really empty is still found as soon as the pump runs again, and DURATION_MAX still ends a
 // shot that stays choked.
 #include "EEPROM.h"
-#include "src/config/Config.h"
-#include "src/control/ExtractionController.h"
-#include "src/model/Profiles.h"
+#include "src/common/config/Config.h"
+#include "src/core/control/ExtractionController.h"
+#include "src/common/model/Profiles.h"
 #include <cstdio>
 #include "TestSupport.h"
 #define PUMP pins[4]

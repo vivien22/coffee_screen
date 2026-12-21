@@ -3,7 +3,7 @@
 // setpoint are mixed: where an error went cannot be read from it. The tests call the helpers under it, not the struct.
 
 #pragma once
-#include "src/boiler/BoilerControl.h"
+#include "src/core/boiler/BoilerControl.h"
 
 struct BoilerControlTestAccess {
   static float unknownW(const BoilerControl &control) { return control.unknownW_; }   // d, W

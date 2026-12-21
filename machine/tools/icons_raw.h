@@ -1,5 +1,5 @@
 // The icons of the coffee screen as 4-bit opacity masks (2 pixels per byte): the readable source of the data of
-// src/display/IconsData.h, which holds them compressed. Edit the icons here, then run ./tools/compress_icons.sh.
+// src/user/display/IconsData.h, which holds them compressed. Edit the icons here, then run ./tools/compress_icons.sh.
 //
 // Pixel i: byte i/2, bits 7-4 for the first pixel of the byte, then 3-0.
 // 0 = background, 15 = full color, between = that many 15ths of the icon color (smooth edges).

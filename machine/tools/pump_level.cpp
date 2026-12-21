@@ -11,9 +11,9 @@
 #include <Arduino.h>
 #include <WDT.h>
 #include <Adafruit_GC9A01A.h>
-#include "../src/config/Config.h"
-#include "../src/drivers/CJMCU111.h"
-#include "../src/drivers/PumpDimmer.h"
+#include "../src/common/config/Config.h"
+#include "../src/hw/drivers/CJMCU111.h"
+#include "../src/hw/drivers/PumpDimmer.h"
 
 static const uint8_t LEVELS[] = {10, 12, 14, 16, 18, 20, 22, 24, 26, 28, 30, 32, 34, 36, 38, 40, 42, 44, 46, 48, 50, 60, 70, 80, 100};
 static const uint8_t LEVEL_COUNT = sizeof(LEVELS);

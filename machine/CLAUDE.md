@@ -24,10 +24,10 @@ dated notes, no history here.
 - `master` is for the Nano R4 only (256 KB of flash, 32 KB of RAM). Do not port anything back to the branch `r3` unless asked.
 - No flash budget. RAM budget 24000 B: `./tools/check_flash.sh` builds, shows the sizes and fails over it (a stack overflow corrupts
   the memory without any message); the CI runs it.
-- What is board specific lives in `src/platform/` and nowhere else.
+- What is board specific lives in `src/hw/platform/` and nowhere else.
 - A new file of the firmware goes under `src/`, or the version would not follow it (root `CLAUDE.md`, Versions).
 
-## Pins (`src/config/Pins.h`)
+## Pins (`src/common/config/Pins.h`)
 
 - Pump SSR D4 (after the dimmer, which is on the hardware I2C: D1 SDA / D0 SCL, external 10 k pull-ups needed), valve A3, flow In
   A1, flow Out A2, start button A0, select button A5, steam switch A6, pressure transducer A7, backlight D9.
@@ -42,7 +42,7 @@ dated notes, no history here.
 - The code is airy (blank lines between steps) and easy for a human to read before it is short. The word is "grouphead".
 - A source file of `src/` has the name of its class in CamelCase (`CoffeeMachine.cpp`); data members end with `_`; tests, tools and
   scripts are snake_case. `coffee_screen.ino` keeps its name (the Arduino IDE wants the name of the folder).
-- The constants are in `src/config/`: `Pins.h` (wiring), `Tuning.h` (limits, defaults, thresholds, calibrations, safeties,
+- The constants are in `src/common/config/`: `Pins.h` (wiring), `Tuning.h` (limits, defaults, thresholds, calibrations, safeties,
   regulations), `UiConfig.h` (gestures, screen durations, animations). Include `Config.h`, which includes the three.
 - File names are case-sensitive on the CI (Linux): write every `#include` and script path with the exact case, rename with
   `git mv` (twice for a change of case only).
@@ -71,7 +71,7 @@ dated notes, no history here.
 
 ## The data flash
 
-- `src/storage/Flash.{h,cpp}` is the only file that includes `<EEPROM.h>`, for reads too. Do not add `EEPROM.update/put` calls:
+- `src/core/storage/Flash.{h,cpp}` is the only file that includes `<EEPROM.h>`, for reads too. Do not add `EEPROM.update/put` calls:
   build the bytes and give them to `flashWrite()` (one block operation per block touched).
 - A block operation makes the loop wait about 50 ms: ONE per pass at most, NONE while the pump may have to stop
   (`MachineControl::flashQuiet()`), NONE while the screen animates or is about to change. A write that can wait is an entry of
@@ -115,11 +115,11 @@ dated notes, no history here.
 | After a change of | Run |
 |---|---|
 | anything | `sh tools/check.sh` from the root: every line `ok`; note the RAM and the flash |
-| `src/display/`, a font, an icon | `./tools/render_screens.sh`: the PNGs of `docs/images` must stay identical unless the look was meant to change. It needs Pillow: on this PC `PYTHON=/c/Espressif/tools/python/python sh tools/render_screens.sh` (`python3` is a Store stub; no `-I`, which hides the user site) |
-| `tools/icons_raw.h` | `./tools/compress_icons.sh` (writes `src/display/IconsData.h` and checks it), then `render_screens.sh` |
+| `src/user/display/`, a font, an icon | `./tools/render_screens.sh`: the PNGs of `docs/images` must stay identical unless the look was meant to change. It needs Pillow: on this PC `PYTHON=/c/Espressif/tools/python/python sh tools/render_screens.sh` (`python3` is a Store stub; no `-I`, which hides the user site) |
+| `tools/icons_raw.h` | `./tools/compress_icons.sh` (writes `src/user/display/IconsData.h` and checks it), then `render_screens.sh` |
 | a font | `python tools/generate_fonts.py Poppins-Bold.ttf` (the URL of the TTF is in the script), then `render_screens.sh` |
-| `docs/profiles/*.json` | `tools/profile_to_header.py` (writes `src/model/Profiles.h`; `run.sh` checks that it is up to date) |
-| a new identification of the boiler | `tools/mpc/plants.py`, then `tools/mpc/export_firmware.py` (writes `src/boiler/BoilerModel.h`), then the host tests |
+| `docs/profiles/*.json` | `tools/profile_to_header.py` (writes `src/common/model/Profiles.h`; `run.sh` checks that it is up to date) |
+| a new identification of the boiler | `tools/mpc/plants.py`, then `tools/mpc/export_firmware.py` (writes `src/core/boiler/BoilerModel.h`), then the host tests |
 | the welcome picture | `tools/welcome_from_svg.py`, then `compress_icons.sh` and `render_screens.sh` |
 | the journal page, the `j` or `s` answers | the bridge and the app are concerned too (root `CLAUDE.md`) |
 
@@ -186,8 +186,8 @@ Steaming, cooldown, standby
 ## What not to do
 
 - Licence: never copy GaggiMate (CC BY-NC-SA), Gaggiuino (CC BY-NC) or GPL code (root `CLAUDE.md`); they are read for ideas only.
-- Generated files, never edited by hand: `src/display/Fonts.h`, `src/display/IconsData.h`, `src/boiler/BoilerModel.h`,
-  `src/model/Profiles.h`, `src/version_generated.h`.
+- Generated files, never edited by hand: `src/user/display/Fonts.h`, `src/user/display/IconsData.h`, `src/core/boiler/BoilerModel.h`,
+  `src/common/model/Profiles.h`, `src/version_generated.h`.
 - The PID of the boiler was removed for good: no setting to go back.
 - Do not add a pump "steam assist", a refill after the steam, a start that waits for the tare, the direct CAL over the result, or
   an automatic opening of the valve at rest: all tried and dropped (`docs/DECISIONS.md`).

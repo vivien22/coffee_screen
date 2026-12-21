@@ -4,7 +4,7 @@
 #include <cstdlib>
 #include <vector>
 #include "EEPROM.h"
-#include "src/storage/Journal.h"
+#include "src/core/storage/Journal.h"
 #include "TestSupport.h"
 
 static JournalEntry entry(uint8_t reason, uint16_t in) {

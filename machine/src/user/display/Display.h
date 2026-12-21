@@ -1,0 +1,161 @@
+/*
+  display: drawing of the coffee screen on the GC9A01 round display (240 x 240).
+
+  It only draws what it is given: the three values shown on the screen
+  (temperature in degrees C, volume in ml, duration in s) and the heater indicator.
+  It knows nothing about the machine; what to show and when is decided by ScreenController.
+
+  Positions, colors and icon data are in Layout.h, the fonts are in Fonts.h
+  (both are only used by Display.cpp), the pins are in Config.h.
+
+  Requires the Adafruit GFX Library and Adafruit GC9A01A.
+*/
+
+#pragma once
+
+#include <Arduino.h>
+#include <Adafruit_GFX.h>
+#include <Adafruit_GC9A01A.h>
+#include "../../common/config/Config.h"
+
+// The progress of the rolling digits of drawVolume() and drawDuration(): 0 to 254 draws a frame of the roll from the number drawn last
+// to the new one, DISPLAY_ROLL_DONE draws the new number as it is (see drawNumber in Display.cpp).
+#define DISPLAY_ROLL_DONE 255
+
+// The brightness of the texts drawn from now on (0 to 255, 255 = their color): the colors of the text are blended with COLOR_BG. The icons
+// are not texts. Set it back to 255 after a faded drawing (see ScreenController, change of parameter).
+void setTextBrightness(uint8_t level);
+
+// The next drawing of a number field (0 = temperature, 1 = volume, 2 = duration) is complete: its zone, its number, its unit and its tag are drawn,
+// even if the field already shows the same look. Used by the faded rows: what is on the screen is at another brightness.
+void forgetField(uint8_t field);
+
+// The same, but the zone is not erased first: the number, the unit and the tag are drawn over what is there (the frames of a fade at
+// another brightness, where an erase followed by a drawing would make the unit and the tag blink).
+void repaintField(uint8_t field);
+
+// Size of the digits of a value
+enum TextSize {
+  TEXT_SIZE_SMALL,
+  TEXT_SIZE_LARGE
+};
+
+// Phase tag drawn in the volume field ("PRE": the volume then counts down the millilitres left
+// to send) or in the duration field ("WAIT", "FLUSH": the duration then counts down the seconds
+// left in the phase).
+enum PhaseTag : uint8_t {
+  PHASE_TAG_NONE,              // nothing: normal extraction or no extraction
+  PHASE_TAG_PREINFUSION,       // "PRE":  the puck is being wetted (volume field)
+  PHASE_TAG_PREINFUSION_WAIT,  // "WAIT": the puck is soaking (duration field)
+  PHASE_TAG_FLUSH,             // "FLUSH": the grouphead is rinsed, or waits to be (duration field)
+  PHASE_TAG_CALIBRATION        // "CAL": the weight of the cup is entered (volume field)
+  , PHASE_TAG_LIMIT              // "LIMIT": the flow limit of the extraction (volume field, test)
+  , PHASE_TAG_WARM               // "WARM": the warm up volume is set (volume field), or the warm up runs (duration field)
+  , PHASE_TAG_GRAMS              // no tag, but the unit is "g" instead of "ml": the extraction is weighed by the scale (volume field)
+  , PHASE_TAG_WEIGHT             // the same for a measured weight: the value is in TENTHS of g (an int16_t, can be negative), "36.4 g" 
+  , PHASE_TAG_BATTERY            // no tag, the unit is "%": the battery of the scale (volume field)
+};
+
+// Initialize the screen and fill it with the background color.
+// The backlight stays off, to avoid artefacts at power-on and so that the first drawing (icons, values) is not
+// seen piece by piece: call showDisplay() once everything is drawn.
+void beginDisplay();
+
+// Switch the backlight on: the screen appears complete.
+void showDisplay();
+
+// The brightness of the backlight, 0 (off) to 255, as the eye should see it: the duty cycle of the PWM is the square of it (perceptual curve).
+// The pin is only driven with analogWrite(): nothing else writes to it.
+void setBacklight(uint8_t level);
+
+// The welcome picture of the start-up: beginWelcome() draws it (right after beginDisplay()) and switches the backlight
+// on; it stays until endWelcome() (the caller waits WELCOME_MS between the two, and starts what has to be done in the
+// meantime), which switches the backlight off and clears the picture. Both do nothing if WELCOME_MS is 0.
+void beginWelcome();
+void endWelcome();
+
+// The standby: the welcome picture replaces the whole screen (the screen is cleared and the picture drawn; the backlight is not touched: the
+// caller switches it off before and on after). The caller then draws the real screen again in full (clearScreen() first). Does nothing if
+// WELCOME_MS is 0.
+void showStandbyPicture();
+
+// Draw the three icons (thermometer, drop, clock)
+void drawIcons();
+// The icons of the top of the screen alone (the zone erased by the caller): the gauge and the small thermometer, or the big thermometer
+void drawTopIcons(bool compact);
+
+// Show or hide the drop icon alone: at start-up, when the screen is drawn again and for the blinking after a no-flow error.
+// number: the number of the profile in use (its place in the menu from 1, one digit), inside the drop.
+void drawDrop(bool visible, uint8_t number);
+
+// The progress arc: a ring of ARC_SEGMENTS segments along the edge of the screen, clockwise from 12 o'clock, in the icon color
+// with smooth edges. drawArcSegments() draws the segments from first to last - 1 (each pixel belongs to one segment, so the order and
+// the cuts do not matter), eraseArc() clears the whole ring (it is quick: a few rows of pixels).
+void drawArcSegments(uint8_t first, uint8_t last);
+void eraseArc();
+// The whole ring, faint (ARC_TRACK_PERCENT): under the arc while it grows, the segments are drawn over it
+void drawArcTrack();
+// The whole ring at once at a brightness (255 = as drawArcSegments()), quick: from a copy of its pixels computed by prepareArc() (or by
+// the first call). For the breathing of the ring in the settings mode.
+void prepareArc();
+void drawArcRing(uint8_t brightness);
+
+// Steaming mode: the screen is cleared (everything gone, the fields are drawn again in full afterwards), then only the
+// temperature is drawn, in large digits in the middle of the screen. error: "ERR" instead (probe fault).
+void clearScreen();
+// The decoration of the steaming screen: the thermometer left of the temperature, volutes above it; drawSteamTag() writes the text under it.
+void drawSteamIcon();
+void drawSteamTag(bool cooldown);   // "STEAM", or "COOLDOWN" while the boiler is cooled down after it (the zone of the text is erased first)
+void drawSteamTemperature(double value, bool error);
+
+// Draw one value: its zone is erased, then the value and its unit are drawn
+void drawTemperature(double value, TextSize size);
+// Temperature sensor fault: "ERR" replaces the value and its unit
+void drawTemperatureError();
+// tag: top right of the field, above the unit (PHASE_TAG_PREINFUSION in the volume field).
+// redrawTag false: only the number and its unit are erased and redrawn, the tag already on the
+// screen is left as it is (use it when only the number changed). true: the whole field is redrawn.
+// The flow limit of the extraction, tenths of ml/s shown as "2:5 ml/s" in the volume field, with the tag LIMIT (test)
+void drawFlowLimit(uint16_t tenths, bool redrawTag);
+// progress: DISPLAY_ROLL_DONE, or a frame of the roll from the number drawn last (the digits that change leave upward, the new ones come
+// from below); only when the field shows the same look (size, tag) as before.
+void drawVolume(uint16_t value, TextSize size, PhaseTag tag, bool redrawTag, uint8_t progress = DISPLAY_ROLL_DONE);
+// The setting of the pre-infusion in the volume field, with the tag PRE: "Off" (0), "Auto" (PREINFUSION_AUTO), else the volume in
+// large digits as drawVolume(). redrawTag as drawVolume().
+void drawPreinfusionSetting(uint16_t value, bool redrawTag);
+// The profile screen (see PROFILE_* in Layout.h), over a cleared screen: "PROFILE", then the name and the dots
+void drawProfileTitle();
+// The short name of a profile in the middle of the profile screen (letters, digits, spaces, '/'), at the brightness of setTextBrightness
+// (the frames of the fade of a change of name are drawn over the previous one); erase: its zone is cleared first (a new name)
+void drawProfileName(const char *name, bool erase);
+// The dots under the name: one per profile, the chosen one (index) orange and larger
+void drawProfileDots(uint8_t index, uint8_t count);
+// The number of the profile (its place in the menu from 1), centred on x under the chosen dot; progress < 255: a frame of the horizontal roll from
+// previous (direction 1 = the numbers move to the left)
+void drawProfileNumber(int16_t x, uint8_t number, uint8_t previous, int8_t direction, uint8_t progress);
+// The width (px) a short name takes (its advances)
+int16_t profileNameWidth(const char *name);
+// tag: top right of the field, above the unit, whatever the size of the digits.
+// redrawTag false: only the number and its unit are erased and redrawn, the tag already on the
+// screen is left as it is (use it when only the number changed). true: the whole field is redrawn.
+void drawDuration(uint16_t value, TextSize size, PhaseTag tag, bool redrawTag, uint8_t progress = DISPLAY_ROLL_DONE);
+
+// Show or hide the phase tag of the duration field alone (blinking tag): drawn again at its
+// place, or erased.
+void drawPhaseTag(PhaseTag tag, bool visible);
+
+// ----- The pressure transducer -----
+// The layout of the top of the screen during an extraction: compact = the gauge and the small thermometer (the zone of the thermometer and
+// of the temperature is erased first), the rows are drawn by the next two; false = the zone erased and the big thermometer drawn again
+// (the temperature is drawn again by drawTemperature(), its field forgotten).
+void drawCompactIcons(bool compact);
+// The pressure row: "9.2 bar" (one decimal under 10 bar, whole bar above, never below 0), "-- bar" when it cannot be trusted
+void drawCompactPressure(float bar, bool valid);
+// The temperature row: "92.4 C" (one decimal under 100 degrees), "-- C" for a probe fault
+void drawCompactTemperature(double celsius, bool error);
+void drawCompactHeaterIndicator(bool visible);
+// The pressure under STEAM in the steaming screen, centered; shown false erases it
+void drawSteamPressure(float bar, bool valid, bool shown);
+
+// Dot next to the temperature, visible while the heater is on
+void drawHeaterIndicator(bool visible, bool steaming = false);   // steaming: the place of the steaming screen

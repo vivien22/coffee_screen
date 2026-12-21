@@ -1,11 +1,11 @@
 /*
  * coffee_screen.ino
  * Arduino Nano R4 (RA4M1, 256 KB Flash / 32 KB SRAM). What is specific to the board (flow interrupts, watchdog) is in
- * src/platform/. The Nano R3 version is on the branch r3.
+ * src/hw/platform/. The Nano R3 version is on the branch r3.
  *
  * Cooperative loop, no RTOS and no delay(). Everything is in CoffeeMachine (src/app/CoffeeMachine.h), the application: it owns
- * the control (src/control/MachineControl.h: every module that measures, decides or drives), the user interface
- * (src/ui/UserInterface.h) and the serial console, and calls their steps in the order of a pass. The independent modules:
+ * the control (src/core/control/MachineControl.h: every module that measures, decides or drives), the user interface
+ * (src/user/ui/UserInterface.h) and the serial console, and calls their steps in the order of a pass. The independent modules:
  *
  *   Config.h               pins, limits, timings, tuning constants
  *   Debug.h                serial traces (off)
@@ -29,10 +29,10 @@
  * None of this replaces an independent thermal fuse / thermostat.
  */
 
-#include "src/config/Config.h"
-#include "src/platform/Platform.h"
+#include "src/common/config/Config.h"
+#include "src/hw/platform/Platform.h"
 #include "src/app/CoffeeMachine.h"
-#include "src/platform/ConsoleOut.h"
+#include "src/hw/platform/ConsoleOut.h"
 
 CoffeeMachine machine;
 

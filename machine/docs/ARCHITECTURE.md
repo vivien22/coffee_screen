@@ -17,7 +17,10 @@ Paths are relative to `machine/`.
 
 ## 1. The layers
 
-The folders of `src/` are the layers. A folder may include only the folders its line allows: the table is in
+The folders of `src/` are the layers, shown in four groups that only keep the list short: `core/` (`control`, `pump`, `boiler`, `volume`,
+`storage`), `user/` (`ui`, `display`), `hw/` (`drivers`, `platform`) and `common/` (`model`, `config`); `app/` and `console/` stand alone.
+In the table and in the rules below a layer is named by its own folder (`control/`, not `core/control/`); the path of a file is
+`src/<group>/<layer>/File.h`. A layer may include only the folders its line allows: the table is in
 [`tools/check_layers.sh`](../tools/check_layers.sh), which is the source of truth (it reads every `#include "..."`, fails with one
 line per include the table does not allow, and refuses a table with a cycle). `tools/check.sh` and the CI run it. It has no exception.
 

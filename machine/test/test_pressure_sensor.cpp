@@ -3,9 +3,9 @@
 #include <cstdio>
 #include <cmath>
 #include <cstring>
-#include "src/config/Config.h"
-#include "src/drivers/PressureSensor.h"
-#include "src/platform/Platform.h"
+#include "src/common/config/Config.h"
+#include "src/hw/drivers/PressureSensor.h"
+#include "src/hw/platform/Platform.h"
 #include "TestSupport.h"
 
 extern PressureWindow stubPressureWindows[16];

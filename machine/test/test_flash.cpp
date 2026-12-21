@@ -3,7 +3,7 @@
 #include <cstdio>
 #include <cstring>
 #include "EEPROM.h"
-#include "src/storage/Flash.h"
+#include "src/core/storage/Flash.h"
 #include "TestSupport.h"
 
 int main() {

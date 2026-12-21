@@ -57,7 +57,7 @@ struct SerialT {
 };
 extern SerialT Serial;
 
-// The pump dimmer behind src/platform/DimmerBus.h (its functions are in ArduinoStubs.cpp): the registers of a DimmerLink at 50 Hz. A
+// The pump dimmer behind src/hw/platform/DimmerBus.h (its functions are in ArduinoStubs.cpp): the registers of a DimmerLink at 50 Hz. A
 // read answers the register that was asked at the read before, as the real module does. Tests change the fields.
 struct StubDimmer {
   bool present = true;        // false: nothing is acknowledged (hung, no power)

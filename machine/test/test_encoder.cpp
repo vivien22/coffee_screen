@@ -1,5 +1,5 @@
 // CJMCU111: pushes and rotations decoded by the interrupt routine (pins driven by the test)
-#include "src/drivers/CJMCU111.h"
+#include "src/hw/drivers/CJMCU111.h"
 #include <cstdio>
 #include <cstring>
 #include "TestSupport.h"

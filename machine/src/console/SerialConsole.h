@@ -44,7 +44,7 @@
 
 #pragma once
 #include <Arduino.h>
-#include "../storage/Journal.h"
+#include "../core/storage/Journal.h"
 
 // The text of one CURVE line, given piece by piece (a label, or one number with its comma): the journal is sent by pieces over several
 // passes, and printCurve() uses it too, so both give the same text

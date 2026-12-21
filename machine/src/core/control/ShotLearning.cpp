@@ -1,0 +1,189 @@
+// ShotLearning.cpp: the values learned from the extractions (stop delays, barloss, first drop), kept, given and written.
+
+#include "ShotLearning.h"
+#include "../volume/LossCalibration.h"
+#include "../../common/model/ShotProfile.h"
+#include <string.h>
+
+void ShotLearning::begin(uint8_t profile) {
+  prepare(profile);   // nothing waits yet: only the values of the profile are read
+  cup_.setScaleStopDelaySeconds(store_.loadScaleStopDelay());
+}
+
+// The delay (and the loss from 1 bar, the first drop) of the last extraction, not written yet: written before those of another profile
+// are read, else they would be lost (the pump does not run yet).
+void ShotLearning::prepare(uint8_t profile) {
+  calibrationOffered_ = false;
+  flushProfile();
+  profile_ = profile;
+  barLoss_ = store_.loadBarLoss(profile_);
+  cup_.setBarLossMl(barLoss_);
+  loadFirstDrop();
+  cup_.setStopDelaySeconds(store_.loadProfileStopDelay(profile_));   // each profile has its own
+}
+
+// The delay of the stop before the target was learned: kept for the next extractions (written by writeNext())
+void ShotLearning::update() {
+  if (cup_.stopDelayLearned()) {
+    stopDelayPending_ = true;
+  }
+  if (cup_.scaleStopDelayLearned()) {
+    scaleStopDelayPending_ = true;   // the same, learned on the weight of the scale
+  }
+}
+
+// Once its water after the stop is counted (its volume is final), and once only
+bool ShotLearning::calibrationDue() {
+  if (extraction_.calibratable() && !extraction_.settlePending() && !calibrationOffered_) {
+    calibrationOffered_ = true;
+    return true;
+  }
+  return false;
+}
+
+// Counted from 1 bar: the weight corrects the loss of that count, and the loss since the start stays as it is
+void ShotLearning::learnFromCal(bool weightEntered, float cupG) {
+  const float before = barLoss_;
+  if (weightEntered) {
+    barLoss_ = LossCalibration::byCup(barLoss_, extraction_.netVolumeMl() - cup_.pressureOffsetMl(), cupG);
+  }
+  keepBarLoss(before);
+  if (weightEntered) {
+    learnFirstDrop(false);
+  }
+}
+
+void ShotLearning::learnFromWeight(float grams) {
+  const float before = barLoss_;
+  LossCalibration::byWeight(barLoss_, extraction_.netVolumeMl() - cup_.pressureOffsetMl(), grams);
+  keepBarLoss(before);
+  learnFirstDrop(true);
+}
+
+void ShotLearning::keepBarLoss(float before) {
+  barLoss_ = (int)(constrain(barLoss_, 0.0f, BAR_LOSS_MAX_ML) * 10.0f + 0.5f) / 10.0f;   // tenths, as it is kept
+  if (barLoss_ != before) {
+    cup_.setBarLossMl(barLoss_);
+    barLossPending_ = true;
+  }
+}
+
+// ONE block operation of the data flash, in the order of the priorities of StorageScheduler::run()
+void ShotLearning::writeNext() {
+  if (stopDelayPending_) {
+    stopDelayPending_ = false;
+    store_.saveProfileStopDelay(profile_, cup_.flowStopDelaySeconds());   // each profile has its own
+  } else if (barLossPending_) {
+    barLossPending_ = false;
+    store_.saveBarLoss(profile_, barLoss_);
+  } else if (firstDropPending_) {
+    saveFirstDrop();
+  } else if (scaleStopDelayPending_) {
+    scaleStopDelayPending_ = false;
+    store_.saveScaleStopDelay(cup_.scaleStopDelaySeconds());
+  }
+}
+
+// The flow delay of the last extraction, if it was not written yet: before another one is read or written (nothing runs: the pump is off)
+void ShotLearning::flushProfile() {
+  if (stopDelayPending_) {
+    stopDelayPending_ = false;
+    store_.saveProfileStopDelay(profile_, cup_.flowStopDelaySeconds());
+  }
+  if (barLossPending_) {
+    barLossPending_ = false;
+    store_.saveBarLoss(profile_, barLoss_);
+  }
+  if (firstDropPending_) {
+    saveFirstDrop();
+  }
+}
+
+// The first drop learned for the profile of the extraction (volume/FirstDrop.h): given to the extraction, written once learned
+void ShotLearning::loadFirstDrop() {
+  float delaySeconds, typicalMl;
+  store_.loadFirstDrop(profile_, delaySeconds, typicalMl);
+  cup_.firstDrop().setLearned(delaySeconds, typicalMl);
+}
+
+void ShotLearning::saveFirstDrop() {
+  firstDropPending_ = false;
+  const FirstDrop &drop = cup_.firstDrop();
+  store_.saveFirstDrop(profile_, drop.delaySeconds(), drop.typicalMl());
+}
+
+// The extraction counted from 1 bar has its weight (weighed: by the scale; else entered in CAL): what it teaches of the first drop,
+// after barloss was corrected with the correction this extraction had
+void ShotLearning::learnFirstDrop(bool weighed) {
+  if (cup_.firstDropUsed() && cup_.firstDrop().learn(weighed)) {
+    firstDropPending_ = true;
+  }
+}
+
+// ------------------------------------------------------------
+// What the console reads and sets (through model/ConsoleRequests.h, which MachineControl answers).
+
+// The stop delay of the flow meters of a profile. Nothing is written here (the pump may run): a delay learned and not written yet is
+// read where it waits.
+float ShotLearning::flowStopDelay(uint8_t profile) {
+  const bool delayWaits = stopDelayPending_ && profile == profile_;
+  return delayWaits ? cup_.flowStopDelaySeconds() : store_.loadProfileStopDelay(profile);
+}
+
+// The loss counted from 1 bar of a profile
+float ShotLearning::barLoss(uint8_t profile) {
+  return profile == profile_ ? barLoss_ : store_.loadBarLoss(profile);
+}
+
+// The values of a profile as they are now: the last extraction's are read where they are (learned and maybe not written yet)
+void ShotLearning::firstDropValues(uint8_t profile, float &delaySeconds, float &typicalMl) {
+  if (firstDropPending_ && profile == profile_) {
+    delaySeconds = cup_.firstDrop().delaySeconds();
+    typicalMl = cup_.firstDrop().typicalMl();
+  } else {
+    store_.loadFirstDrop(profile, delaySeconds, typicalMl);
+  }
+}
+
+// Would an extraction of this profile, with the settings of `view`, use the first drop? (ShotProfile::countsFirstDrop())
+bool ShotLearning::usesFirstDrop(const Settings &view, uint8_t profile) {
+  if (profileStyle(profile) != PROFILE_STYLE_VOLUME) {
+    return false;
+  }
+  const ShotProfile &source = profileAt(profile);
+  return source.menu ? makeMenuProfile(source, view.preinfusion, view.preinfusionWait, 0.0f).countsFirstDrop()
+                     : source.countsFirstDrop();
+}
+
+// A learned value set from the console: given to the extraction and written to its own place (one block operation).
+void ShotLearning::setLearnedValue(const char *name, uint8_t profile, float value) {
+  if (strcmp(name, "barloss") == 0) {
+    // The loss counted from 1 bar of that profile (the one of the last extraction is not written over it)
+    flushProfile();
+    if (profile == profile_) {
+      barLoss_ = value;
+      cup_.setBarLossMl(value);
+    }
+    store_.saveBarLoss(profile, value);
+  } else if (strncmp(name, "drop", 4) == 0) {
+    // One of the two values of the first drop of that profile; 0 forgets it
+    flushProfile();
+    float delaySeconds, typicalMl;
+    store_.loadFirstDrop(profile, delaySeconds, typicalMl);
+    (strcmp(name, "dropdelay") == 0 ? delaySeconds : typicalMl) = value > 0.0f ? value : -1.0f;
+    store_.saveFirstDrop(profile, delaySeconds, typicalMl);
+    if (profile == profile_) {
+      cup_.firstDrop().setLearned(delaySeconds, typicalMl);
+    }
+  } else if (strcmp(name, "flowstop") == 0) {
+    // The delay of that profile; the last extraction's is not written over it
+    flushProfile();
+    if (profile == profile_) {
+      cup_.setStopDelaySeconds(value);
+    }
+    store_.saveProfileStopDelay(profile, value);
+  } else {
+    cup_.setScaleStopDelaySeconds(value);
+    store_.saveScaleStopDelay(value);
+  }
+}

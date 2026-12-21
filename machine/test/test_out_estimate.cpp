@@ -3,8 +3,8 @@
 // that was measured. Also: nothing while not active, nothing at the free flow, reset.
 #include <cstdio>
 #include <cmath>
-#include "src/config/Config.h"
-#include "src/volume/OutEstimate.h"
+#include "src/common/config/Config.h"
+#include "src/core/volume/OutEstimate.h"
 #include "TestSupport.h"
 
 // Extraction #2: In and Out every 500 ms, tenths of ml (the CURVE line of the journal). Pre-infusion from 0, wait from 9 s, RUNNING

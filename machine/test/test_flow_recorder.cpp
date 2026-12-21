@@ -1,7 +1,7 @@
 // The curve of the flow In and Out (FlowRecorder.cpp): one sample every CURVE_SAMPLE_MS with the water that went through each sensor since
 // the previous sample, in tenths of ml.
 #include <cstdio>
-#include "src/control/FlowRecorder.h"
+#include "src/core/control/FlowRecorder.h"
 #include "TestSupport.h"
 
 // The weight of a weighed extraction: changes in tenths of g, appended after the In / Out samples

@@ -1,10 +1,10 @@
 // SerialConsole.cpp: see SerialConsole.h
 
 #include "SerialConsole.h"
-#include "../storage/JournalFormat.h"
-#include "../platform/Perf.h"
-#include "../platform/Platform.h"
-#include "../platform/ConsoleOut.h"
+#include "../core/storage/JournalFormat.h"
+#include "../hw/platform/Perf.h"
+#include "../hw/platform/Platform.h"
+#include "../hw/platform/ConsoleOut.h"
 #include "../Version.h"
 #include <stdio.h>
 #include <string.h>

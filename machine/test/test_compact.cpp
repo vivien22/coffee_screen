@@ -5,11 +5,11 @@
 #include <cstdio>
 #include <cstdlib>
 #include <vector>
-#include "src/config/Config.h"
-#include "src/display/ScreenController.h"
+#include "src/common/config/Config.h"
+#include "src/user/display/ScreenController.h"
 #include "ScreenRig.h"   // the screen with the editor of the machine
 #include "ScreenControllerTestAccess.h"   // drawNewScreen() (a fresh profile screen), durationSizeFor()
-#include "src/display/Layout.h"
+#include "src/user/display/Layout.h"
 #include "TestSupport.h"
 
 uint16_t frameBuffer[240 * 240];

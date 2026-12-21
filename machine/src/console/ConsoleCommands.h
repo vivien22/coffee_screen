@@ -17,9 +17,9 @@
 #include <Arduino.h>
 
 #include "SerialConsole.h"
-#include "../model/ConsoleRequests.h"
-#include "../model/MachineSnapshot.h"
-#include "../model/Settings.h"
+#include "../common/model/ConsoleRequests.h"
+#include "../common/model/MachineSnapshot.h"
+#include "../common/model/Settings.h"
 
 // What a change of the settings from the console asks of the application: it concerns the settings in force (the control's) AND the
 // draft the user is editing (the interface's), and only the application sees both.

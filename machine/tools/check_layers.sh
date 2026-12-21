@@ -1,7 +1,7 @@
 #!/bin/sh
-# The folders of src/ are the layers of the firmware: this check reads every #include "..." of src/ (and of the sketch), finds the
+# The folders of src/ are the layers of the firmware (core/, user/, hw/ and common/ only group them: the layer is the folder under them): this check reads every #include "..." of src/ (and of the sketch), finds the
 # folder of the file that includes and of the file included, and fails with one line per include the table below does not allow:
-#   src/ui/ScreenFeed.h:12: ui/ must not include control/ (control/ExtractionController.h)
+#   src/user/ui/ScreenFeed.h:12: ui/ must not include control/ (control/ExtractionController.h)
 # Run it from anywhere: ./tools/check_layers.sh   (POSIX sh, find, grep and awk: nothing to install; tools/check.sh and the CI run it)
 #
 # To add a dependency between two folders, change the table, and say why on its line. Do not add to the exceptions: that list is
@@ -39,14 +39,17 @@ EXCEPTIONS='
   echo "@includes";   find src coffee_screen.ino -type f \( -name '*.h' -o -name '*.cpp' -o -name '*.ino' \) \
                         -exec grep -n '^[[:space:]]*#[[:space:]]*include[[:space:]]*"' /dev/null {} +
 } | awk '
-  # the folder of a path from machine/: src/ui/X.h -> ui, src/Version.h -> src, coffee_screen.ino -> sketch
+  # the folder of a path from machine/: src/user/ui/X.h -> ui, src/Version.h -> src, coffee_screen.ino -> sketch
   function folderOf(path,    parts, n) {
     n = split(path, parts, "/")
     if (parts[1] != "src") return "sketch"
-    return n == 2 ? "src" : parts[2]
+    if (n == 2) return "src"
+    # core/, user/, hw/ and common/ only group the layers: the layer is the folder under them (app/ and console/ stand alone)
+    if (parts[2] ~ /^(core|user|hw|common)$/ && n > 3) return parts[3]
+    return parts[2]
   }
 
-  # "src/ui" + "../model/Settings.h" -> "src/model/Settings.h"
+  # "src/user/ui" + "../model/Settings.h" -> "src/common/model/Settings.h"
   function resolve(dir, include,    parts, n, i, out, depth, result) {
     n = split(dir "/" include, parts, "/")
     depth = 0
@@ -84,7 +87,7 @@ EXCEPTIONS='
   section == "@files" { exists[$0] = 1; next }
 
   section == "@includes" {
-    # src/ui/ScreenFeed.h:12:#include "../model/MachineSnapshot.h"   // a comment
+    # src/user/ui/ScreenFeed.h:12:#include "../model/MachineSnapshot.h"   // a comment
     file = $0; sub(/:.*/, "", file); sub(/^\.\//, "", file)
     line = $0; sub(/^[^:]*:/, "", line); sub(/:.*/, "", line)
     include = $0; sub(/^[^"]*"/, "", include); sub(/".*/, "", include)

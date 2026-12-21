@@ -6,13 +6,13 @@
 #include <cmath>
 #include <string>
 #include "EEPROM.h"
-#include "src/storage/Journal.h"
-#include "src/storage/JournalFormat.h"
-#include "src/control/ExtractionController.h"   // the phases of an entry
+#include "src/core/storage/Journal.h"
+#include "src/core/storage/JournalFormat.h"
+#include "src/core/control/ExtractionController.h"   // the phases of an entry
 #include "src/console/SerialConsole.h"
-#include "src/platform/Perf.h"
+#include "src/hw/platform/Perf.h"
 #include "TestSupport.h"
-#include "src/platform/ConsoleOut.h"
+#include "src/hw/platform/ConsoleOut.h"
 #include "src/Version.h"
 
 extern unsigned long watchdogKicks;   // ArduinoStubs.cpp

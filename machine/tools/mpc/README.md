@@ -1,6 +1,6 @@
 # Boiler model and MPC (2026-12-14)
 
-The MPC is in the firmware (`src/boiler/BoilerControl`), with the gains computed here. The tools run on the PC. Simulation results, not
+The MPC is in the firmware (`src/core/boiler/BoilerControl`), with the gains computed here. The tools run on the PC. Simulation results, not
 measures, unless said otherwise: the "current" regulator is the PID it replaced. What the machine did with it: "Measured with the MPC".
 
 ## Run
@@ -16,7 +16,7 @@ Needs Python with numpy, scipy and matplotlib. Every record used is in `records/
 | `check_mpc.py` | the records made with the MPC, each with the regulator the machine had: tables and figures of "Measured with the MPC" |
 | `water_share.py` | before and now, after a lot of water: results of "Less overshoot after a lot of water" |
 | `share_memory.py` | `m` kept from one coffee to the next: the records replayed and the simulated loop, "Keeping `m` from one coffee to the next" |
-| `export_firmware.py` | writes `src/boiler/BoilerModel.h` and the traces of `test/reference` |
+| `export_firmware.py` | writes `src/core/boiler/BoilerModel.h` and the traces of `test/reference` |
 
 **After a new identification**: put the values in `plants.py`, run `export_firmware.py`, then `test/run.sh`.
 
@@ -132,7 +132,7 @@ Cold start from 21 C (probe), time to stay within 1 C of the setpoint, on the 4 
 
 ## On the machine
 `machine_loop.py` adds what the loop above leaves out: relay window of 1 s, flow counted in pulses, steps of the probe, filter as written in
-the firmware, and the end of the water **predicted** (`src/control/WaterEnd.h`). The controller is told how long the relay was on. Same 24 boilers,
+the firmware, and the end of the water **predicted** (`src/core/control/WaterEnd.h`). The controller is told how long the relay was on. Same 24 boilers,
 machine at rest, mean and worst. "Back" counts the cases within 0.5 C; the cold start of the PID is shorter than above only because its sag
 stays just inside 1 C here (-0.96 against -1.35 C).
 

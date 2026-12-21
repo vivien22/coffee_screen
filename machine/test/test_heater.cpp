@@ -1,8 +1,8 @@
 // HeaterController alone: the relay of the boiler (pin PIN_HEATER_RELAY). BoilerControl has its own test: checked here are the window, the
 // steps given to the model, what it is told of the relay, and the relay off whenever it must be, whatever the model asks.
 #include "EEPROM.h"
-#include "src/config/Config.h"
-#include "src/boiler/HeaterController.h"
+#include "src/common/config/Config.h"
+#include "src/core/boiler/HeaterController.h"
 #include <cstdio>
 #include <cmath>
 #include "TestSupport.h"

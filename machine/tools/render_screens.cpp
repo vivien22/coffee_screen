@@ -5,8 +5,8 @@
 
 #include <cstdio>
 #include <string>
-#include "src/config/Config.h"
-#include "src/display/ScreenController.h"
+#include "src/common/config/Config.h"
+#include "src/user/display/ScreenController.h"
 #include "ScreenRig.h"   // the screen with the editor of the machine
 
 uint16_t frameBuffer[240 * 240];

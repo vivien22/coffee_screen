@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-# Generates src/display/Fonts.h: the anti-aliased fonts of the screen, from Poppins Bold.
+# Generates src/user/display/Fonts.h: the anti-aliased fonts of the screen, from Poppins Bold.
 #
-#   usage: python3 tools/generate_fonts.py <Poppins-Bold.ttf> [output (default src/display/Fonts.h)]
+#   usage: python3 tools/generate_fonts.py <Poppins-Bold.ttf> [output (default src/user/display/Fonts.h)]
 #
 # The font is Poppins Bold (SIL Open Font License 1.1, https://github.com/google/fonts/tree/main/ofl/poppins). The TTF file is
 # not part of the repository: download it from
@@ -143,7 +143,7 @@ def main():
     if len(sys.argv) < 2:
         sys.exit(__doc__)
     path = sys.argv[1]
-    target = sys.argv[2] if len(sys.argv) > 2 else "src/display/Fonts.h"
+    target = sys.argv[2] if len(sys.argv) > 2 else "src/user/display/Fonts.h"
 
     large = Face(path, "0", 41)
     small = Face(path, "0", 26)

@@ -1,7 +1,7 @@
 // Temperature sensor: PT100 resistance -> degrees C (polynomial) against the exact Callendar-Van Dusen formula
 #include <cmath>
-#include "src/config/Config.h"
-#include "src/drivers/TemperatureSensor.h"
+#include "src/common/config/Config.h"
+#include "src/hw/drivers/TemperatureSensor.h"
 #include <SPI.h>
 #include <cstdio>
 #include <string>

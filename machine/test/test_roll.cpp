@@ -4,10 +4,10 @@
 // that do not change do not move, a new number during a roll ends the roll in progress, and a setting does not roll.
 #include <cstdio>
 #include <vector>
-#include "src/config/Config.h"
-#include "src/display/ScreenController.h"
+#include "src/common/config/Config.h"
+#include "src/user/display/ScreenController.h"
 #include "ScreenRig.h"   // the screen with the editor of the machine
-#include "src/display/Layout.h"
+#include "src/user/display/Layout.h"
 #include "TestSupport.h"
 
 uint16_t frameBuffer[240 * 240];

@@ -2,8 +2,8 @@
 // cup is the water counted since then less the small loss of that count; without it, the water since the start less the loss.
 // Simulated: 5 ml/s of In while the pump runs, the pressure jumps to 9 bar once `fullAt` ml went in.
 #include "EEPROM.h"
-#include "src/config/Config.h"
-#include "src/control/ExtractionController.h"
+#include "src/common/config/Config.h"
+#include "src/core/control/ExtractionController.h"
 #include <cstdio>
 #include <cmath>
 #include "TestSupport.h"

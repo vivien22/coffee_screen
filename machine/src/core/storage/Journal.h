@@ -1,0 +1,170 @@
+/*
+  Journal: the last JOURNAL_COUNT (50) AUTO extractions, kept in the EEPROM (a ring: the oldest one is overwritten). One entry per
+  extraction, written when its values are final: how it ended and why, the volumes counted by the flow sensors, the final volume,
+  the loss, the delay of the stop, the temperatures and the settings it used. The weight of the cup entered in the CAL parameter
+  is added to the entry afterwards (setLastCal), only if it was changed: otherwise the field stays 0. The MANUAL extractions are not kept. It is read
+  over the USB serial line: the machine answers the letter j (console/SerialConsole.cpp). Nothing else in the machine shows or uses it.
+
+  EEPROM layout (the data flash of the R4 holds 8192 bytes), from the settings (addresses 0..21):
+    22 .. 23              the address of the newest curve (uint16, the head of the chain)  CURVE_HEAD_ADDRESS
+    24                    next slot of the journal (1 byte)                    JOURNAL_ADDRESS (Journal.cpp)
+    25 .. 974             JOURNAL_COUNT (50) entries of 19 bytes (the first block: one operation per entry)
+    975 .. 7999           the curves (CURVE_ADDRESS .. CURVE_AREA_END): records of variable length one after the other, see below
+    8000 .. 8095          the values of the profiles (storage/SettingsStore.h)
+    8096 .. 8099          the first drop of the slots 0 and 1 (storage/SettingsStore.h, FIRST_DROP_ADDRESSES)
+    8100 .. 8109          the settings of the phone (storage/SettingsStore.h)
+    8110 .. 8126          the log of the restarts (storage/BootLog.h)
+    8127 .. 8128          the first drop of the slot 2
+    8130 .. 8133          the stop delay learned on the scale (storage/SettingsStore.h)
+    8134 .. 8139          the first drop of the slots 3, 4 and 5
+    8140 .. 8167          the stop delays learned for the profiles 1..7 (storage/SettingsStore.h)
+    8168 .. 8171          the first drop of the slots 6 and 7 (the place of a slot 8 of the stop delays, never used)
+    8172 .. 8179          the loss counted from 1 bar of each profile (storage/SettingsStore.h)
+    8180 .. 8183          the zero of the pressure transducer (storage/SettingsStore.h, "c zero")
+    8184 .. 8185          the duration of the "Time" profile
+    8186                  the boiler switched off
+    the rest              free (8129, 8187 .. 8191)
+  The curves (asked by the user 2026-12-06: everything of every curve kept, as many curves as fit): each curve is a RECORD, written just after the previous one; when it does not fit before the end of the
+  area the next one starts again at its beginning, over the oldest ones. A record = a header of CURVE_HEADER_SIZE bytes (sequence of the
+  entry, number of samples, flags weighed / pressure, the address of the previous record, CRC-8 of all of it and of the data), then the
+  data: In and Out of each sample, then the pressure of each sample (flag pressure), then the weight of each sample (flag weighed), then
+  the level of the pump of each sample (flag pump), then the setpoint of the pressure of each sample
+  (flag setpoint, tenths of bar, 0 outside a phase that regulates the pressure), then the temperature of each
+  sample (curveTemperatureByte()) and then the power asked of the heater in % (flag heat for both). A flag says what a record holds: the first curves have fewer. So a sample is 6 bytes, plus 1 with the pressure and 1 with
+  the weight. A short extraction takes less room: 30 s is 366 bytes (19 such curves fit in the 7025 bytes of the area), 30 s weighed with
+  the pressure 486 (14), the longest one (90 s, everything) 1446 (4).
+  The chain is read backwards from the head (CURVE_HEAD_ADDRESS, written once the record is complete): a record overwritten, cut by a
+  power failure or of an older layout is not shown (its checksum, its place or its number does not match), and a damaged header ends the
+  chain: a curve is either whole or absent, never misread. A damaged newest record loses the history of the curves (not the entries).
+
+  The data flash is erased and programmed one block of 1 KB at a time (storage/Flash.h): an entry and the next slot are ONE block
+  operation, a curve is one to three (the part of the record in the block that does not hold its header first, the block of the header
+  next, then the head if it is not in that block).
+  The curve is written by stepCurve(), one block operation per call, so that the loop of the machine never waits for more than one.
+*/
+
+#pragma once
+#include <Arduino.h>
+#include "../../common/config/Config.h"
+
+// Why the extraction ended (the first reason wins: the end of a flush does not replace it)
+enum EndReason : uint8_t {
+  END_NONE = 0,
+  END_TARGET,      // the target volume was reached (AUTO)
+  END_USER,        // the start / stop button
+  END_NO_WATER,    // the no-flow safety: no water entering the boiler
+  END_MAX_TIME,    // the maximum duration of an extraction (DURATION_MAX)
+  END_TIMER,       // the last timed phase of the profile elapsed (not the timeout of an "Auto" pre-infusion: the extraction goes on)
+  END_DIMMER,      // the pump dimmer stopped answering (drivers/PumpDimmer.h, silent)
+  END_OVERPRESSURE // the pressure reached PRESSURE_MAX_BAR (drivers/PressureSensor.h): the last value of the 3 bits of the field
+};
+
+// 19 bytes, written as they are (packed: the same size on every board), one byte per value (asked by the user 2026-12-08: as plain as
+// possible, rather than values packed in bits)
+struct __attribute__((packed)) JournalEntry {
+  // ----- Which extraction, how it ended -----
+  uint8_t sequence;      // number of the extraction, from 0, wraps at 256: gives the order
+  uint8_t reason;        // EndReason
+  uint8_t phase;         // ExtractionState it was in when it ended (PREINFUSION, PREINFUSION_WAIT, RUNNING)
+  uint8_t profile;       // the slot of the profile it ran (ShotProfile::slot, 0 = the AUTO profile)
+  uint8_t weighed : 1;   // started on the weight of the scale: its curve has the weight too
+  uint8_t pressure : 1;  // the pressure transducer was read: its curve has the pressure too
+  uint8_t slowPass : 6;  // the longest loop pass with the pump running, in steps of SLOW_PASS_STEP_MS (0 = also the entries before 2026-12-09)
+  // ----- The settings it used -----
+  uint8_t target;        // target volume (ml)
+  uint8_t preinfusion;   // pre-infusion volume (ml)
+  uint8_t wait;          // wait time (s)
+  // ----- What was measured -----
+  uint8_t duration;      // duration of the extraction (s)
+  uint16_t inTenths;     // water counted by the In sensor, in tenths of ml
+  uint16_t outTenths;    // water counted by the Out sensor, in tenths of ml
+  uint8_t loss;          // the loss (CAL) used, in ml, rounded (up to 255: LOSS_MAX_ML is 200)
+  uint8_t cup;           // final volume shown (ml): In - Out - loss
+  uint8_t cal;           // the cup weight (g = ml) entered in CAL and validated, 0 = not entered
+  uint8_t delay100;      // the delay of the stop before the target, in hundredths of a second of flow
+  uint8_t tempStart;     // temperature shown at the start of the extraction (degrees C)
+  uint8_t tempEnd;       // temperature shown when the entry was written (a few seconds after the end)
+};
+static_assert(sizeof(JournalEntry) == 19, "the layout of the journal in the data flash");
+
+// The longest pass of the loop (CoffeeMachine::update(), the console included) while the pump ran, kept in the entry in steps of 2 ms (6 bits:
+// 0..126 ms, more is kept as 126). The line of the journal says it whenever it is not 0 (0 = no pump pass, or an entry before 2026-12-09).
+static const uint8_t SLOW_PASS_STEP_MS = 2;
+static const uint8_t SLOW_PASS_MAX_STEPS = 63;
+
+static const uint8_t JOURNAL_COUNT = 50;
+static const uint16_t CURVE_BYTES = 8 * CURVE_SAMPLES;         // the most data of one curve: In, Out, pressure, weight, pump, setpoint, temperature and heater
+static const uint8_t CURVE_HEADER_SIZE = 6;                    // sequence, number of samples, flags, previous record (2), checksum
+static const uint16_t CURVE_ADDRESS = 24 + 1 + JOURNAL_COUNT * sizeof(JournalEntry);   // just after the entries of the journal
+static const uint16_t CURVE_AREA_END = 8000;                   // the values of the profiles start there (storage/SettingsStore.h)
+static const int CURVE_HEAD_ADDRESS = 22;                      // 2 bytes between the settings and the next slot of the journal
+static const uint16_t CURVE_NONE = 0xFFFF;                     // no previous record (or a blank head)
+static const uint8_t CURVE_FLAG_WEIGHED = 0x01;
+static const uint8_t CURVE_FLAG_PRESSURE = 0x02;
+static const uint8_t CURVE_FLAG_PUMP = 0x04;
+static const uint8_t CURVE_FLAG_SETPOINT = 0x08;
+static const uint8_t CURVE_FLAG_HEAT = 0x10;                   // temperature and heater power
+// The temperature of a sample (the one SHOWN: probe - offset) in one byte: steps of 0.5 C from 20 C (20.5 .. 147.5), 0 = no reading
+static const uint8_t CURVE_TEMPERATURE_ZERO_C = 20;
+inline uint8_t curveTemperatureByte(float celsius) {
+  const float steps = (celsius - CURVE_TEMPERATURE_ZERO_C) * 2.0f + 0.5f;
+  return steps < 1.0f ? 1 : (steps > 255.0f ? 255 : (uint8_t)steps);
+}
+// The recorder keeps the weight and the pressure of every sample
+static const uint16_t CURVE_WEIGHT_SAMPLES = CURVE_SAMPLES;
+// The bytes of pressure and of weight of a curve of count samples: one per sample, nothing is cut
+inline uint16_t curvePressureCount(uint16_t count, bool pressure = true) { return pressure ? count : 0; }
+inline uint16_t curveWeightCount(uint16_t count, bool pressure = false) { (void)pressure; return count; }
+inline uint16_t curveDataBytes(uint16_t count, bool weighed, bool pressure, bool pump = false, bool setpoint = false,
+                               bool heat = false) {
+  return (uint16_t)(2 * count + curvePressureCount(count, pressure) + (weighed ? count : 0) + (pump ? count : 0) + (setpoint ? count : 0) +
+                    (heat ? 2 * count : 0));
+}
+static_assert(CURVE_ADDRESS <= 1024, "the entries must stay in the first block of the data flash");
+static_assert(CURVE_AREA_END <= 8192 && CURVE_ADDRESS + CURVE_HEADER_SIZE + CURVE_BYTES <= CURVE_AREA_END, "the curves must fit");
+static_assert(CURVE_SAMPLES < 255, "the number of samples is one byte and 255 (blank) means no curve");
+
+class Journal {
+  public:
+    // Writes an entry (the sequence is given here): the next slot of the ring. Returns the sequence.
+    uint8_t add(JournalEntry entry) const;
+
+    // The cup weight entered in CAL (validated, changed) goes to the last entry: the extraction CAL was offered for.
+    void setLastCal(uint8_t cal) const;
+
+    // age 0 = the last extraction, 1 = the one before... Returns false if there is none.
+    bool read(uint8_t age, JournalEntry &entry) const;
+
+    // ----- The curves -----
+    // The curve of the extraction whose entry has this sequence number (count samples, see FlowRecorder: In and Out of each, then the
+    // pressure of each if pressure, then the weight of each if weighed, then the pump of each if pump, then the pressure setpoint of each
+    // if setpoint) goes after the newest one. samples must stay as it is until
+    // stepCurve() has returned false (or flushCurve() was called). Nothing is written here: stepCurve() does it.
+    void beginCurve(uint8_t sequence, const uint8_t *samples, uint16_t count, bool weighed = false, bool pressure = false, bool pump = false,
+                    bool setpoint = false, bool heat = false);
+    // Writes the next part: ONE block operation of the data flash (the part of the record in its second block, then the block of its
+    // header, then the head when it is in another block). Returns true while there is more to write.
+    bool stepCurve();
+    // Writes what remains, at once (before the samples are needed for another curve)
+    void flushCurve() { while (stepCurve()) {} }
+    bool curvePending() const { return stage_ != STAGE_NONE; }
+
+    // The curve of the extraction with this sequence number, into samples (CURVE_BYTES bytes), with its flags. Returns false if the chain
+    // does not hold it (overwritten by newer ones, never written, damaged).
+    bool readCurve(uint8_t sequence, uint8_t *samples, uint16_t &count, bool *weighed = nullptr, bool *pressure = nullptr,
+                   bool *pump = nullptr, bool *setpoint = nullptr, bool *heat = nullptr) const;
+
+    // The number of curves the chain holds now (the console, the tests)
+    uint8_t curveCount() const;
+
+  private:
+    enum Stage : uint8_t { STAGE_NONE, STAGE_SECOND_BLOCK, STAGE_FIRST_BLOCK, STAGE_HEAD };
+    Stage stage_ = STAGE_NONE;
+    int address_ = 0;                       // of the record
+    uint8_t header_[CURVE_HEADER_SIZE] = {};
+    const uint8_t *samples_ = nullptr;
+    uint16_t bytes_ = 0;                    // of the data
+    int boundary_ = 0;                      // the first address of the next block after the header
+    uint8_t head_[2] = {};                  // the new head (address_, little endian), written last
+    void writePart(int from, int to, bool withHead) const;   // the bytes of the record between these addresses (and the head)
+};

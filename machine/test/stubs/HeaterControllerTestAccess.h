@@ -2,7 +2,7 @@
 // saying why the public interface is not enough. The tests call the helpers under it, not the struct.
 
 #pragma once
-#include "src/boiler/HeaterController.h"
+#include "src/core/boiler/HeaterController.h"
 
 struct HeaterControllerTestAccess {
   // The power the model asked, 0..1 as a float: dutyPercent() rounds it to 1 %, too coarse to tell that late steps give the very same

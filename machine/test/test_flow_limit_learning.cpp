@@ -1,11 +1,11 @@
 // The stop delay is NOT learned while a flow limit applies (decision of the user, 2026-11-24, may change: see the REMINDER in
 // ExtractionController::finish() and CLAUDE.md). Without a limit the same extraction learns it.
 // The water is simulated: 5 ml of In per second of ON pump, and a tail of 2.7 ml after the stop (as in test_anticipation).
-#include "src/config/Config.h"
-#include "src/control/ExtractionController.h"
+#include "src/common/config/Config.h"
+#include "src/core/control/ExtractionController.h"
 #include <cstdio>
 #include <cmath>
-#include "src/model/ShotProfile.h"
+#include "src/common/model/ShotProfile.h"
 #include "TestSupport.h"
 
 #define PUMP pins[4]
