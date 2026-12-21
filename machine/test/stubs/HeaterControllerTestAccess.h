@@ -13,9 +13,6 @@ struct HeaterControllerTestAccess {
   // nothing on the relay)
   static uint32_t stepDueAt(const HeaterController &heater) { return heater.stepDueAt_; }
 
-  // The setpoint of the probe, as the machine gave it (setSetpoint())
-  static float setpoint(const HeaterController &heater) { return heater.setpoint_; }
-
   // The margin of the full power of the steaming mode (setFullPowerBelow()), as the machine set it: on the relay it shows only with
   // a boiler that far under the setpoint
   static float fullPowerBelow(const HeaterController &heater) { return heater.fullPowerBelow_; }

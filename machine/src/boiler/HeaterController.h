@@ -19,6 +19,7 @@ class HeaterController {
 
     // Setpoint of the PROBE (the machine adds TEMPERATURE_OFFSET to the water temperature wanted)
     void setSetpoint(float celsius);
+    float setpoint() const { return setpoint_; }   // as it was last set
 
     // Full power whenever the temperature is more than `degrees` under the setpoint (0 = off): the steaming mode
     void setFullPowerBelow(float degrees) { fullPowerBelow_ = degrees; }

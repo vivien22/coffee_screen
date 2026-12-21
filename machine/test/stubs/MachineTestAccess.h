@@ -23,8 +23,8 @@ struct CoffeeMachineTestAccess {
 // ----- The control -----
 struct MachineControlTestAccess {
   // Its modules. Their public interfaces are what the tests use: the state of the extraction at this very moment (after a request,
-  // before the pass that would put it in the snapshot), the modes, the journal, the learning...
-  static FlowSensor &flow(MachineControl &control) { return control.flow_; }
+  // before the pass that would put it in the snapshot), the modes, the journal, the learning... (The flow sensor is not here: the
+  // mock is hardware, reached from outside, test/mock/FlowSensor.h.)
   static TemperatureSensor &probe(MachineControl &control) { return control.temperature_; }
   static HeaterController &heater(MachineControl &control) { return control.heater_; }
   static CupCounter &cup(MachineControl &control) { return control.cup_; }
@@ -59,10 +59,10 @@ struct MachineControlTestAccess {
 struct MachineModesTestAccess {
   // Forced, to reach a branch without the minutes or the heating that lead to it (the standby comes after STANDBY_MINUTES without
   // activity, the steaming mode through the switch and its passes)
-  static bool &steaming(MachineModes &modes) { return modes.steaming_; }
-  static bool &standby(MachineModes &modes) { return modes.standby_; }
-  // The cooldown itself (how it ended, its water): the modes only say whether one runs
-  static BoilerCooldown &cooldown(MachineModes &modes) { return modes.cooldown_; }
+  static void setSteaming(MachineModes &modes, bool on) { modes.steaming_ = on; }
+  static void setStandby(MachineModes &modes) { modes.standby_ = true; }
+  // The cooldown itself (how it ended): the modes only say whether one runs
+  static const BoilerCooldown &cooldown(const MachineModes &modes) { return modes.cooldown_; }
   // When the standby began: the screen goes off screenOffMinutes later
   static uint32_t standbySince(const MachineModes &modes) { return modes.standbySince_; }
 };
@@ -121,9 +121,4 @@ struct UserInterfaceTestAccess {
 
   // The last action the interface counted: the time left before the settings mode times out
   static uint32_t lastActionAt(const UserInterface &ui) { return ui.lastActionAt_; }
-};
-
-struct ParameterEditorTestAccess {
-  // The draft, to change a value by hand (not the user's way: the turns of the encoder are bounded and go through the menu)
-  static Settings &settings(ParameterEditor &editor) { return editor.settings_; }
 };
