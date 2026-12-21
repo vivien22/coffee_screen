@@ -1371,7 +1371,7 @@ src/
   UiConfig.h               gestures, screen durations, animations
   Debug.h                  serial traces
   coffee/
-    CoffeeMachine          the application: owns every module (and the settings in force, its ParameterEditor), does what the user events ask
+    CoffeeMachine          the application: owns every module (the settings in force, and their draft in its ParameterEditor), does what the user events ask
     UserInput              the gestures (encoder, select and start buttons, steam switch) and the settings mode, turned into events for the machine
     ParameterPanel         the changes of the settings being edited that the screen follows: the editor first, then the screen told
     MachineSnapshot        what the machine is in a pass (temperature, pressure, extraction, scale, modes), taken once after the control

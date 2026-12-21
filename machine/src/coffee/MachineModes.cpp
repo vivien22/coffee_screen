@@ -33,7 +33,7 @@ bool MachineModes::enterSteamingWhenFree(uint32_t now) {
 
 // Forgotten: back to the brewing, through the cooldown as when the switch is opened
 void MachineModes::checkSteamTimeout(uint32_t now) {
-  const uint32_t steamTimeout = (uint32_t)m_.editor.settings().steamTimeoutMinutes * 60000UL;
+  const uint32_t steamTimeout = (uint32_t)m_.settings.steamTimeoutMinutes * 60000UL;
   if (steaming_ && steamTimeout > 0 && (uint32_t)(now - lastActivityAt_) >= steamTimeout) {
     leaveSteaming();
   }
@@ -69,7 +69,7 @@ void MachineModes::updateCooldown(uint32_t now) {
     return;
   }
   lastActivityAt_ = now;
-  const float setpoint = m_.editor.settings().temperature + m_.editor.settings().tempOffset;
+  const float setpoint = m_.settings.temperature + m_.settings.tempOffset;
   cooldown_.update(now, m_.flow.getVolumeIn(), m_.temperature.isValid(), m_.temperature.celsius(), setpoint);
 
   // The valve stays open for the whole cooldown but its last step (closed, the pump on), the pump follows the pulses; both off at the end
@@ -108,7 +108,7 @@ float MachineModes::inflowMlPerSec() const {
 
 // An extraction counts as activity (the user actions are counted where they are polled).
 void MachineModes::updateStandby(uint32_t now) {
-  const Settings &settings = m_.editor.settings();
+  const Settings &settings = m_.settings;
   const uint32_t standbyAfter = (uint32_t)settings.standbyMinutes * 60000UL;
   if (m_.extraction.isActive()) {
     lastActivityAt_ = now;

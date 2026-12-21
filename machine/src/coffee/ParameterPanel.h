@@ -1,16 +1,16 @@
 /*
   ParameterPanel: the changes of the settings being edited that the screen must follow.
 
-  The settings in force belong to the machine (CoffeeMachine::editor_, a ParameterEditor); the screen only reads them. A change the
-  screen shows with an animation (a parameter selected, a value turned, a profile chosen) is made in two steps, always in this order:
-  the change in the editor, then the screen told what changed (it fades or rolls its rows from what it shows to what the editor now
+  The settings being edited are a draft (CoffeeMachine::editor_, a ParameterEditor); the screen only reads it, and the machine
+  validates it (the settings in force: CoffeeMachine::settings_). A change the screen shows with an animation (a parameter selected, a
+  value turned, a profile chosen) is made in two steps, always in this order: the change in the editor, then the screen told what changed (it fades or rolls its rows from what it shows to what the editor now
   holds). This class does those pairs, so that the machine and the tests of the screen do them the same way.
 
   It owns nothing but the modes the screen follows (followModes()): references to the machine's editor and screen.
   What does not concern the screen (offering CAL, the loss corrected,
   the reading of the settings) is done on the editor directly.
 
-  On the ESP32 it will belong to the interface task, with the screen; the control task will read a copy of editor.settings().
+  On the ESP32 it will belong to the interface task, with the screen; the control task has its own copy, the settings in force.
 */
 
 #pragma once

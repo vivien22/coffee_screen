@@ -9,7 +9,9 @@
   SettingsStore) do not know each other: all the decisions that involve several of them
   are here.
 
-  The settings in force are its own (editor_): the screen only reads them, and a change it must animate goes through panel_
+  The settings in force are its own (settings_): the control, the boiler, the modes, the journal and the storage read them. What the
+  user is setting is a draft (editor_), read by the screen; saveSettings() / saveSettingsNow() validate it, the only way from the draft
+  to the settings in force. A change the screen must animate goes through panel_
   (the editor first, then the screen told). The steaming mode, the cooldown of the boiler and the standby are modes_
   (coffee/MachineModes.h), which also tells the boiler whether it may heat.
 */
@@ -89,7 +91,8 @@ class CoffeeMachine : private ConsoleHost, private UserInputHost, private Machin
     void updateExtraction(uint32_t now);   // (in updateControl(), not in the steaming mode)
     void updateBoiler(uint32_t now);       // section 3: the probe, the standby, the heater
     void updateScreen(uint32_t now);       // section 4: what the screen shows (fed by the snapshot), the steaming mode that starts
-    void saveSettings() override;   // the settings are to be saved (written SETTINGS_SAVE_DELAY_MS after the last change) and the setpoint is applied
+    void saveSettings() override;   // the draft is validated: it becomes the settings in force, which are to be saved (written SETTINGS_SAVE_DELAY_MS after the last change) and the setpoint is applied
+    void correctLoss(float loss);   // a weighing corrected the loss: in force at once, and in the draft (which is not validated by it)
     void saveSettingsNow();    // the same, written at once (before an extraction starts)
     void applySetpoint();      // the temperature setpoint of the mode to the heater
     void applyCupSettings();   // the loss and the two learning gains of the settings to the cup counter (begin, start, phone)
@@ -125,8 +128,9 @@ class CoffeeMachine : private ConsoleHost, private UserInputHost, private Machin
     PressureSensor pressure_;   // the pressure transducer (read by a timer interrupt, filtered here)
     PumpDimmer dimmer_;       // the power of the pump (the SSR, after it, is switched by the extraction)
     ShotLearning learning_{extraction_, cup_, store_};   // the stop delays, barloss and first drop learned, and their writes (after both)
-    StorageScheduler storage_{store_, journal_, learning_};   // the writes to the data flash that can wait, and their order
-    ParameterEditor editor_;   // the settings being edited and the parameter selected: the one owner of the settings in force
+    Settings settings_ = {};   // the settings in force (validated), from saveSettings(): what everything but the screen reads (before storage_ and modes_)
+    StorageScheduler storage_{store_, settings_, journal_, learning_};   // the writes to the data flash that can wait, and their order
+    ParameterEditor editor_;   // the draft of the settings, as the user edits them, and the parameter selected
     ScreenController screen_;  // reads editor_
     ParameterPanel panel_{editor_, screen_};   // the changes of editor_ that the screen follows (after editor_ and screen_)
     PressureCalibration calibration_;   // the steps of the calibration of the pressure (console line c)
@@ -147,5 +151,5 @@ class CoffeeMachine : private ConsoleHost, private UserInputHost, private Machin
     MachineSnapshot snapshot_;        // taken by takeSnapshot() in every pass: the one instance
     ScreenFeed feed_{screen_, editor_};   // section 4 of update(): the screen fed by snapshot_ (and what only the screen keeps)
     // The steaming mode, the cooldown of the boiler, the standby and the time of the last action (after every module it refers to)
-    MachineModes modes_{{extraction_, flow_, temperature_, editor_, calibration_, *this}};
+    MachineModes modes_{{extraction_, flow_, temperature_, settings_, calibration_, *this}};
 };

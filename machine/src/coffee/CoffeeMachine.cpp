@@ -33,9 +33,9 @@ void CoffeeMachine::begin() {
   platformTraceCommand(TRACE_COMMAND_NONE);
   platformTrace(TRACE_OTHER);
 
-  const Settings settings = store_.load();
+  settings_ = store_.load();
 
-  panel_.begin(settings);   // the welcome picture is shown from here, for WELCOME_MS
+  panel_.begin(settings_);   // the welcome picture is shown from here, for WELCOME_MS
 
   // The sensors start while the picture is shown (the probe waits 100 ms): the screen stays dark for less time
   // afterwards. The encoder does not: a push during the picture must not start anything.
@@ -44,12 +44,12 @@ void CoffeeMachine::begin() {
   pressure_.begin();   // its timer interrupt reads the transducer from here
   pressure_.setZeroRatio(store_.loadPressureZero());   // taken by "c zero" (else the nominal 0.5 V)
 
-  heater_.setSetpoint(settings.temperature + settings.tempOffset);
+  heater_.setSetpoint(settings_.temperature + settings_.tempOffset);
   applyCupSettings();
-  learning_.begin((uint8_t)settings.profile);   // the stop delays, barloss and first drop learned
+  learning_.begin((uint8_t)settings_.profile);   // the stop delays, barloss and first drop learned
 
   if (temperature_.isValid()) {
-    screen_.showLiveTemperature(millis(), temperature_.celsius() - editor_.settings().tempOffset);
+    screen_.showLiveTemperature(millis(), temperature_.celsius() - settings_.tempOffset);
   } else {
     screen_.showTemperatureError();
   }
@@ -264,14 +264,14 @@ void CoffeeMachine::updateScreen(uint32_t now) {
 
 // Section 2 of update(): the extraction (phases, volume, safeties) and what follows from it.
 void CoffeeMachine::updateExtraction(uint32_t now) {
-  extraction_.update(now, editor_.settings().volume);
+  extraction_.update(now, settings_.volume);
   float cupGrams = 0.0f;
   const bool haveWeight = cup_.scaleCupGrams(now, cupGrams);
   // does nothing unless an AUTO extraction is being recorded
   const float bar = pressure_.bar();   // 0 while it cannot be trusted
   if (!extraction_.paused()) {   // no water: the curve does not record the pause
     const float setpointBar = extraction_.pressureSetpoint(now);   // 0 outside a phase that regulates the pressure
-    const float celsius = temperature_.celsius() - editor_.settings().tempOffset;
+    const float celsius = temperature_.celsius() - settings_.tempOffset;
     journal_.record(now, extraction_.liveInMl(), extraction_.liveOutMl(), haveWeight ? &cupGrams : nullptr,
                     pressure_.present() ? &bar : nullptr, extraction_.pumpLevel(), setpointBar > 0.0f ? &setpointBar : nullptr,
                     temperature_.isValid() ? &celsius : nullptr, heater_.dutyPercent());
@@ -315,10 +315,10 @@ void CoffeeMachine::checkPressure(uint32_t now) {
   extraction_.pressureFault();
 
   if (!autoExtraction) {
-    const uint8_t temperature = (uint8_t)(int)(temperature_.celsius() - editor_.settings().tempOffset);
+    const uint8_t temperature = (uint8_t)(int)(temperature_.celsius() - settings_.tempOffset);
     journal_.prepare();   // a line or a curve of the last extraction still waiting: written first (the pump is already off)
     journal_.start(now, temperature);
-    journal_.capture(overpressureLine(editor_.settings(), stopped, (uint8_t)extraction_.durationSeconds(), extraction_.loss(), temperature));
+    journal_.capture(overpressureLine(settings_, stopped, (uint8_t)extraction_.durationSeconds(), extraction_.loss(), temperature));
   }
 }
 
@@ -337,7 +337,7 @@ void CoffeeMachine::captureJournal() {
   v.lossMl = extraction_.loss();
   v.cupMl = extraction_.volumeMl();
   v.stopDelaySeconds = cup_.stopDelaySeconds();
-  v.tempEnd = (uint8_t)(int)(temperature_.celsius() - editor_.settings().tempOffset);
+  v.tempEnd = (uint8_t)(int)(temperature_.celsius() - settings_.tempOffset);
   v.slowPassUs = slowPassUs_;
   journal_.capture(extractionLine(startSettings_, v));
 }
@@ -369,10 +369,10 @@ void CoffeeMachine::validateCalibration() {
   }
 
   if (weightEntered) {
-    editor_.setLoss(LossCalibration::byCup(editor_.settings().loss, extraction_.netVolumeMl(), cupG));
+    correctLoss(LossCalibration::byCup(settings_.loss, extraction_.netVolumeMl(), cupG));
   }
   panel_.closeCalibration(weightEntered);
-  cup_.setLossMl(editor_.settings().loss);
+  cup_.setLossMl(settings_.loss);
 }
 
 // The scale weighed the cup (the volume of the extraction is its weight): the weight goes into the line of the journal (the CAL
@@ -386,12 +386,19 @@ void CoffeeMachine::calibrateByWeight() {
     return;
   }
 
-  float loss = editor_.settings().loss;
+  float loss = settings_.loss;
   if (LossCalibration::byWeight(loss, extraction_.netVolumeMl(), (float)weight)) {
-    editor_.setLoss(loss);
+    correctLoss(loss);
     cup_.setLossMl(loss);
-    saveSettings();   // the loss (written by storage_ a moment later)
+    storage_.saveSettings();   // the loss alone (written a moment later): not saveSettings(), a value being edited is not validated by it
   }
+}
+
+// The loss corrected by a weighing (CAL or the scale): the one value that goes to the settings in force without going through the draft.
+// The draft gets it too, or its next validation would bring the old loss back.
+void CoffeeMachine::correctLoss(float loss) {
+  settings_.loss = loss;
+  editor_.setLoss(loss);
 }
 
 // End of section 3 of update(): what the machine is in this pass, read once from its modules (MachineSnapshot.h). It only reads:
@@ -401,7 +408,7 @@ void CoffeeMachine::takeSnapshot(uint32_t now) {
   s.at = now;
 
   s.temperatureValid = temperature_.isValid();
-  s.celsius = temperature_.celsius() - editor_.settings().tempOffset;
+  s.celsius = temperature_.celsius() - settings_.tempOffset;
   s.heaterOn = heater_.isOn();
 
   s.pressurePresent = pressure_.present();
@@ -612,7 +619,7 @@ void CoffeeMachine::startFlush() {
     return;
   }
   feed_.flushStarted();   // the result on the screen comes back at the end of the flush
-  extraction_.startFlush(millis(), editor_.settings().flush);
+  extraction_.startFlush(millis(), settings_.flush);
   if (extraction_.isFlush()) {
     screen_.startFlushArc();   // the arc follows the time of the flush
   }
@@ -626,7 +633,7 @@ void CoffeeMachine::startWarm() {
   }
   editor_.withdrawCalibration();
   const bool fromFlush = extraction_.isFlush();
-  extraction_.startWarm(millis(), editor_.settings().warm);
+  extraction_.startWarm(millis(), settings_.warm);
   screen_.showExtractionStarted(fromFlush);
 }
 
@@ -645,8 +652,8 @@ void CoffeeMachine::adjustActiveParameter(int16_t delta) {
     }
     if (panel_.selectProfile(delta)) {
       editor_.withdrawCalibration();   // the weight of that cup must not correct the loss of another profile
-      cup_.setLossMl(editor_.settings().loss);
       saveSettings();   // written a moment after the last turn; the setpoint of this profile is applied
+      cup_.setLossMl(settings_.loss);   // after saveSettings(): the loss of this profile is in force from there
     }
     return;
   }
@@ -708,8 +715,8 @@ void CoffeeMachine::handleExtractionPush() {
 // Starts the AUTO extraction with the settings as they are, after saving them: what was just set is validated by
 // the start (written only if it changed). Used by the start / stop button.
 void CoffeeMachine::startExtraction(uint32_t pressTime) {
-  const Settings &settings = editor_.settings();
   saveSettingsNow();   // before the pump starts: it will not be written during the extraction
+  const Settings &settings = settings_;
   slowPassUs_ = 0;     // the longest pass with the pump of this extraction (journal)
   startSettings_ = StartSettings(settings);   // for its line of the journal, made after the stop
   journal_.prepare();  // the same for the line and the curve of the previous extraction, if they still wait
@@ -737,7 +744,7 @@ void CoffeeMachine::startExtraction(uint32_t pressTime) {
   screen_.showExtractionStarted();
   // The journal gets this extraction when its values are final (not a manual one: "Manual" and "Time" profiles)
   if (extraction_.isActive() && !extraction_.isManual()) {
-    journal_.start(pressTime, (uint8_t)(int)(temperature_.celsius() - editor_.settings().tempOffset));
+    journal_.start(pressTime, (uint8_t)(int)(temperature_.celsius() - settings_.tempOffset));
   } else {
     journal_.forget();
   }
@@ -753,7 +760,13 @@ void CoffeeMachine::handleStartButton() {
     tareStartPending_ = false;   // a second push while the start waits for the tare: nothing starts
     return;
   }
-  endSettingsMode();   // the start button leaves the settings mode (what was being set is kept below)
+  // The start button leaves the settings mode, and what was being set is validated, whatever the push does next (a start refused below
+  // too): the screen must not show a value that is not in force
+  const bool wasSetting = input_.settingsMode();
+  endSettingsMode();
+  if (wasSetting) {
+    saveSettings();
+  }
   if (stopCalibration("button")) {
     return;   // the push stops the calibration, nothing else
   }
@@ -787,7 +800,7 @@ void CoffeeMachine::handleStartButton() {
   }
 
   // The weight that was being entered for CAL (in the settings mode) is validated (the loss is
-  // corrected). Every other value is already in the settings, startExtraction() saves them.
+  // corrected). Every other value is validated by startExtraction().
   if (editor_.active() == PARAMETER_CALIBRATION) {
     validateCalibration();
   }
@@ -894,7 +907,7 @@ bool CoffeeMachine::busy() const {
 // start of the machine, at the start of an extraction (a gain changed in the menu counts from the next start) and after a phone change.
 // The other places that correct the loss (CAL, weight, menu) give the loss alone on purpose: the gains must not apply earlier.
 void CoffeeMachine::applyCupSettings() {
-  const Settings &settings = editor_.settings();
+  const Settings &settings = settings_;
   cup_.setLossMl(settings.loss);
   cup_.setFlowLearningGain(settings.flowStopGain / 10.0f);
   cup_.setScaleLearningGain(settings.scaleStopGain / 10.0f);
@@ -905,32 +918,36 @@ void CoffeeMachine::applyRemoteSettings(const Settings &settings, bool boilerSwi
   endSettingsMode();       // what was being set on the machine is kept (it is in settings), the volume is selected
   editor_.withdrawCalibration();   // its estimate was made with the old values
   feed_.dropResult();
-  panel_.applySettings(settings);
+  settings_ = settings;
+  panel_.applySettings(settings);   // (the draft too)
   applyCupSettings();
   saveSettingsNow();           // applies the setpoint (and its offset) too
-  store_.saveRemote(editor_.settings());
-  if (boilerSwitched && editor_.settings().boiler) {
+  store_.saveRemote(settings_);
+  if (boilerSwitched && settings_.boiler) {
     modes_.noteActivity(millis());   // the boiler switched on again is an action: it wakes the machine, else nothing would heat
     modes_.wakeUp();
   }
 }
 
-// The settings are validated: the temperature is applied to the heater at once, and they are to be written to the EEPROM once the
-// user has stopped changing things for SETTINGS_SAVE_DELAY_MS (storage_): a block of the data flash is erased and programmed for
-// each write, and the loop waits for it. What is being edited afterwards is not saved with them: storage_ copies the values.
+// The settings are validated: the draft (editor_) becomes the settings in force (settings_), here and in saveSettingsNow() only. The
+// temperature is applied to the heater at once, and they are to be written to the EEPROM once the user has stopped changing things for
+// SETTINGS_SAVE_DELAY_MS (storage_): a block of the data flash is erased and programmed for each write, and the loop waits for it.
+// What is being edited afterwards is not saved with them: it is in the draft only.
 void CoffeeMachine::saveSettings() {
-  storage_.saveSettings(editor_.settings());
+  settings_ = editor_.settings();
+  storage_.saveSettings();
   applySetpoint();
 }
 
 // The same, written at once: the extraction that starts must not be delayed by a write, and does not allow one.
 void CoffeeMachine::saveSettingsNow() {
-  storage_.saveSettingsNow(editor_.settings());
+  settings_ = editor_.settings();
+  storage_.saveSettingsNow();
   applySetpoint();
 }
 
 void CoffeeMachine::applySetpoint() {
-  const Settings &settings = editor_.settings();
+  const Settings &settings = settings_;
   heater_.setSetpoint((modes_.steaming() ? settings.steamingTemperature : settings.temperature) + settings.tempOffset);
   heater_.setFullPowerBelow(modes_.steaming() ? STEAM_FULL_POWER_BELOW : 0.0);
 }

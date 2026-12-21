@@ -210,7 +210,7 @@ CJMCU-111 encoder, MAX31865 + PT100, heater driven by a model of the boiler, pum
   `src/settings/Flash.{h,cpp}` `flashWrite()` writes several ranges with ONE block operation per block touched (none if nothing changed), counted
   and timed in `platform/Perf` (console command `p`). The stub EEPROM (`test/stubs/EEPROM.h`) counts `blockOps` like the board. Do not add
   `EEPROM.update/put` calls in a loop: build the bytes and give them to `flashWrite()`.
-- `SettingsStore::save()` / `saveStopDelay()` = one block operation. `CoffeeMachine`: `saveSettings()` only marks the settings (a copy, applies the setpoint at once),
+- `SettingsStore::save()` / `saveStopDelay()` = one block operation. `CoffeeMachine`: `saveSettings()` only validates and marks the settings (applies the setpoint at once),
   `StorageScheduler::run()` (`settings/StorageScheduler.h`) writes them `SETTINGS_SAVE_DELAY_MS` (1.5 s) after the last change; `saveSettingsNow()` (extraction start) writes at once.
   It does ONE block operation per pass at most and NONE while `!CoffeeMachine::flashQuiet()` (an extraction is active, except FLUSH_WAIT where the pump
   is off) or `screen_.animating()`: journal entry (captured at the end of the extraction by `captureJournal()`, made by `extractionLine()` of `coffee/JournalLines.h` like the overpressure line, written by `ExtractionJournal::write()`),
@@ -366,11 +366,16 @@ CJMCU-111 encoder, MAX31865 + PT100, heater driven by a model of the boiler, pum
   `_` (`pumpPin_`), tests, tools and scripts are snake_case. `coffee_screen.ino` keeps its name (the Arduino IDE wants
   the name of the folder). The folders are `coffee`, `boiler`, `pump`, `settings`, `display`, `drivers`, `console`, `platform`
   (`settings` holds the data model too: `ShotProfile`, `ExtractionState`; it includes nothing of `coffee`).
-- The settings in force belong to the machine (step 1b of `../logs/architecture_plan.md`, 2026-12-19): `CoffeeMachine::editor_`
-  (`settings/ParameterEditor`). `ScreenController` only reads it (a `const` reference given to `begin()`) and keeps what it draws
+- Draft and settings in force (step 14 of `../logs/architecture_plan.md`, 2026-12-21; the settings belong to the machine since step 1b):
+  `CoffeeMachine::settings_` = the settings IN FORCE, read by the control, the boiler, the modes, the learning, the journal and the storage;
+  `editor_` = the DRAFT the user edits, read by the screen, `ParameterPanel` and (until step 15) `ConsoleCommands`. Only `saveSettings()` /
+  `saveSettingsNow()` copy the draft to `settings_`; the other way, only `correctLoss()` (CAL, scale: it does not validate the draft) and
+  `applyRemoteSettings()` write both. Copy first, then read `settings_` (`cup_.setLossMl()` after a change of profile). Every exit of the
+  settings mode validates, a start that is refused too. `StorageScheduler` refers to `settings_` (no copy). Test `draftAndInForce()`.
+- The draft: `CoffeeMachine::editor_` (`settings/ParameterEditor`). `ScreenController` only reads it (a `const` reference given to `begin()`) and keeps what it draws
   (`shown_`, the parameter drawn large). A change the screen animates goes through `coffee/ParameterPanel` (`panel_`): the editor
   first, then the screen told (`showSelection()`, `selectionMoved()`, `prepareAdjust()` / `parameterAdjusted()`, `profileTurn()` /
-  `profileChosen()`, `settingsReplaced()`). Never change the settings from `display/`; read them with `editor_.settings()`. The
+  `profileChosen()`, `settingsReplaced()`). Never change the settings from `display/`, which reads the draft (`editor_.settings()`). The
   tests of the screen alone use `test/stubs/ScreenRig.h` (the screen with an editor and a panel, as the machine has them).
 - The answers to the serial commands are in `console/ConsoleCommands` (step 2 of the same plan, 2026-12-20). It reads the modules it is
   given; whatever changes the state of the machine is a request of `ConsoleHost`, which `CoffeeMachine` implements.
@@ -414,8 +419,8 @@ CJMCU-111 encoder, MAX31865 + PT100, heater driven by a model of the boiler, pum
   (`endSettingsMode()`, `saveSettings()`, which reads `steaming()` for the setpoint). Since this step `CoffeeMachine::update()` reads
   as a row of steps: console, `updateInputs()`, `updateControl()`, dimmer, storage, `updateBoiler()`, `takeSnapshot()`,
   `updateScreen()`; the mechanisms of the R4 (`oddPass_`, `TaskScope`, `PerfScope`, `platformTrace`) stay.
-- `settings/StorageScheduler` (step 5, 2026-12-20; `storage_`): the writes to the data flash that can wait, in their order, and the
-  copy of the settings that wait. It sees the journal and the learned values through `JournalWrites` and `LearnedWrites` (`settings/`
+- `settings/StorageScheduler` (step 5, 2026-12-20; `storage_`): the writes to the data flash that can wait, in their order; it
+  refers to the settings in force, which wait there to be written. It sees the journal and the learned values through `JournalWrites` and `LearnedWrites` (`settings/`
   includes nothing of `coffee/`); the machine tells it when it is quiet (`flashQuiet() && !screen_.animating()`).
 - Still a prototype: no EEPROM versioning or migration. When the layout changes, change `SETTINGS_MAGIC`: the
   settings take their defaults once.

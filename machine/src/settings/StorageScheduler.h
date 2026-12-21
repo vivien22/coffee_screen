@@ -11,7 +11,7 @@
     6. the cause of this start (BootLog.h), BOOT_LOG_WRITE_DELAY_MS after it.
 
   The journal and the learning are in coffee/, which settings/ does not include: they are seen through the two interfaces below.
-  The settings that wait are its own (a copy). The writes that cannot wait (before an extraction starts, CAL validated) are done by
+  The settings are the machine's, those in force (a reference): what is being edited is not in them. The writes that cannot wait (before an extraction starts, CAL validated) are done by
   their owners; only saveSettingsNow() is here, to forget what was waiting.
 
   On the ESP32 this is the storage task.
@@ -44,25 +44,25 @@ class LearnedWrites {
 
 class StorageScheduler {
   public:
-    StorageScheduler(SettingsStore &store, JournalWrites &journal, LearnedWrites &learning)
-      : store_(store), journal_(journal), learning_(learning) {}
+    // settings: those in force, which only change when they are validated
+    StorageScheduler(SettingsStore &store, const Settings &settings, JournalWrites &journal, LearnedWrites &learning)
+      : store_(store), settings_(settings), journal_(journal), learning_(learning) {}
 
-    // The settings are to be written, once they have not changed for SETTINGS_SAVE_DELAY_MS. They are copied: what is being edited
-    // afterwards is not saved with them.
-    void saveSettings(const Settings &settings);
+    // The settings are to be written, once they have not changed for SETTINGS_SAVE_DELAY_MS
+    void saveSettings();
 
     // The same, written at once (nothing is written if nothing changed): the extraction that starts must not be delayed by a write
-    void saveSettingsNow(const Settings &settings);
+    void saveSettingsNow();
 
     // Once per pass. quiet: nothing that a block operation could delay is going on
     void run(uint32_t now, bool quiet);
 
   private:
     SettingsStore &store_;
+    const Settings &settings_;
     JournalWrites &journal_;
     LearnedWrites &learning_;
 
-    bool settingsPending_ = false;    // settings changed (pendingSettings_) and not written yet
-    Settings pendingSettings_ = {};   // as they were at the last change
+    bool settingsPending_ = false;    // settings changed and not written yet
     uint32_t settingsChangedAt_ = 0;
 };

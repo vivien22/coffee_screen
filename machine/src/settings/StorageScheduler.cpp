@@ -6,15 +6,14 @@
 #include "../platform/ConsoleOut.h"
 #include "BootLog.h"
 
-void StorageScheduler::saveSettings(const Settings &settings) {
-  pendingSettings_ = settings;
+void StorageScheduler::saveSettings() {
   settingsPending_ = true;
   settingsChangedAt_ = millis();
 }
 
-void StorageScheduler::saveSettingsNow(const Settings &settings) {
+void StorageScheduler::saveSettingsNow() {
   settingsPending_ = false;
-  store_.save(settings);
+  store_.save(settings_);
 }
 
 void StorageScheduler::run(uint32_t now, bool quiet) {
@@ -28,7 +27,7 @@ void StorageScheduler::run(uint32_t now, bool quiet) {
     learning_.writeNext();
   } else if (settingsPending_ && (uint32_t)(now - settingsChangedAt_) >= SETTINGS_SAVE_DELAY_MS) {
     settingsPending_ = false;
-    store_.save(pendingSettings_);
+    store_.save(settings_);
   } else if (journal_.curvePending()) {
     journal_.stepCurve();
   } else if (journal_.takeChanged()) {   // the line and its curve are in the flash: whoever keeps a copy reads them now

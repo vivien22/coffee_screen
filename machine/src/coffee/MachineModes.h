@@ -28,7 +28,7 @@
 #include "../drivers/FlowSensor.h"
 #include "../drivers/TemperatureSensor.h"
 #include "../pump/PressureCalibration.h"
-#include "../settings/ParameterEditor.h"
+#include "../settings/Settings.h"
 #include "ExtractionController.h"
 
 // What the modes ask of the machine
@@ -47,7 +47,7 @@ class MachineModes {
       ExtractionController &extraction;
       FlowSensor &flow;
       TemperatureSensor &temperature;
-      const ParameterEditor &editor;
+      const Settings &settings;   // in force (not what is being edited)
       const PressureCalibration &calibration;
       MachineModesHost &host;
     };
@@ -82,7 +82,7 @@ class MachineModes {
     // What the boiler gets (HeaterController::update()): no heat in standby, when the boiler was switched off from the phone or the page,
     // and during the cooldown (it takes heat away: nothing must give some back, not even in its last step). The model of the boiler goes
     // on meanwhile: it is given the water of the cooldown.
-    bool heating() const { return !standby_ && m_.editor.settings().boiler && !cooldown_.active(); }
+    bool heating() const { return !standby_ && m_.settings.boiler && !cooldown_.active(); }
     float inflowMlPerSec() const;
 
   private:

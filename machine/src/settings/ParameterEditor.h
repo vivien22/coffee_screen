@@ -5,7 +5,8 @@
   push, the limits of each value, and the cup weight entered in CAL (the correction of the loss it gives is computed by the machine,
   volume/LossCalibration, and comes back through setLoss()).
 
-  The machine owns it (CoffeeMachine::editor_, the one owner of the settings in force): every change is made here, by the machine
+  The machine owns it (CoffeeMachine::editor_): it is the DRAFT of the settings, which the machine copies to those in force
+  (CoffeeMachine::settings_) when they are validated (step 14 of the plan, 2026-12-21). Every change is made here, by the machine
   or by coffee/ParameterPanel, which then tells the screen what changed. ScreenController only reads it (a const reference) to draw
   what it holds. It was in display/, inside the screen, until 2026-12-19 (step 1b of the plan for the ESP32: with tasks, the screen
   must not own what the control reads).

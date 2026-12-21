@@ -54,7 +54,8 @@ static bool has(const char*s){ for(auto&c:calls) if(c==s) return true; return fa
 static void step(CoffeeMachine&m,unsigned long dt){ t+=dt; m.update(); }
 // Every access of the tests to the settings and to the modes of the machine goes through these helpers: when they move to another
 // class (logs/architecture_plan.md), only the helpers change, not the tests.
-static const Settings &settings(CoffeeMachine&m){ return m.editor_.settings(); }
+static const Settings &settings(CoffeeMachine&m){ return m.editor_.settings(); }   // the draft: what the user sees and edits
+static const Settings &inForce(CoffeeMachine&m){ return m.settings_; }              // the settings validated, which the control uses
 static ParameterEditor &editor(CoffeeMachine&m){ return m.editor_; }
 static ActiveParameter activeParameter(CoffeeMachine&m){ return m.editor_.active(); }
 static bool adjustParameter(CoffeeMachine&m,int16_t delta){ return m.panel_.adjustActiveParameter(delta); }
@@ -1926,7 +1927,7 @@ static void modesFollowed(){
 
   // nothing is written in the pass where the mode changes, even a line that is due: the screen has not begun its fade yet
   settle(m); m.saveSettings(); t+=SETTINGS_SAVE_DELAY_MS+10;
-  { const int ops=EEPROM.blockOps; editor(m).settings_.steamingTemperature+=1; m.storage_.saveSettings(settings(m));
+  { const int ops=EEPROM.blockOps; editor(m).settings_.steamingTemperature+=1; m.saveSettings();
     m.storage_.settingsChangedAt_=t-SETTINGS_SAVE_DELAY_MS-10; m.modes_.steaming_=false; m.update();
     CHECK(EEPROM.blockOps==ops && brewing()); step(m,10); CHECK(EEPROM.blockOps==ops+1); }
   m.modes_.steaming_=true; step(m,10); CHECK(m.screen_.steaming());
@@ -1960,4 +1961,54 @@ static void modesFollowed(){
   printf("modes followed by the screen: ok\n");
 }
 
-int main(){ selectButton(); SPI.hook=answer; probeAt(93.0); scenario(); water(); autoSave(); noWater(); temperatureError(); startup(); manualMode(); calibration(); turnOverResult(); startButton(); journal(); coldBoiler(); remoteSettings(); bootLog(); steaming(); steamTimeout(); steamSwitch(); flashOutsideExtraction(); stopDelay(); weighed(); weighedArc(); standby(); boilerOff(); overpressure(); profiles(); ownValuesAndCycle(); manualAndTime(); pressureCalibration(); valveByHand(); settingsNavigation(); holdArc(); tare(); scaleBattery(); regulationGrid(); pumpPassesCounted(); journalAndScreenApart(); slowPassJournaled(); screenOffNever(); journalNotified(); settledShownThenWritten(); journalKeepsItsSettings(); modesFollowed(); snapshot(); printf(fails?"%d FAIL\n":"ALL OK\n",fails); return fails!=0; }
+// What is being edited is a draft (step 14): the control, the heater and the flash get it when it is validated, not before
+static void draftAndInForce(){
+  memset(EEPROM.mem,0xFF,sizeof(EEPROM.mem)); SettingsStore st; st.load(); SAVE(st,preinfusion,0); SAVE(st,preinfusionWait,0); SAVE(st,volume,20);
+  pins[PIN_START_BUTTON]=1; pins[PIN_STEAM_SWITCH]=1; probeAt(93.0); Serial.in.clear(); Serial.out.clear();
+  {
+    CoffeeMachine m; t=1000; m.begin(); for(int i=0;i<10;i++) step(m,20);
+    const double setpoint=m.heater_.setpoint_; const int before=inForce(m).temperature;
+    m.toggleSettingsMode(); gotoParam(m,PARAMETER_TEMPERATURE); settle(m); m.toggleEdit(); m.adjustActiveParameter(3); settle(m);
+    CHECK(settings(m).temperature==before+3 && inForce(m).temperature==before && m.heater_.setpoint_==setpoint && st.load().temperature==before);
+    m.modes_.noteActivity(t); m.toggleEdit(); CHECK(inForce(m).temperature==before+3 && m.heater_.setpoint_==setpoint+3);
+    settle(m); CHECK(st.load().temperature==before+3);
+    // the mode left by its timeout validates too
+    m.modes_.noteActivity(t); m.toggleEdit(); m.adjustActiveParameter(-3); CHECK(inForce(m).temperature==before+3);
+    for(int i=0;i<(int)(SETTINGS_MODE_TIMEOUT_MS/100)+2;i++) step(m,100);
+    CHECK(!inSettingsMode(m) && inForce(m).temperature==before && m.heater_.setpoint_==setpoint); settle(m); CHECK(st.load().temperature==before);
+
+    // the start button refused (the water after the stop is counted) leaves the mode: what was being set is in force all the same
+    m.handleStartButton(); for(int i=0;i<40;i++){ m.flow_.in=m.flow_.in+0.3f; step(m,100); }
+    m.handleStartButton(); step(m,20); CHECK(!m.extraction_.isActive() && m.extraction_.settlePending());
+    m.toggleSettingsMode(); m.toggleEdit(); m.adjustActiveParameter(4); CHECK(settings(m).volume==24 && inForce(m).volume==20);
+    m.handleStartButton(); CHECK(!inSettingsMode(m) && !m.extraction_.isActive() && inForce(m).volume==24);
+    waitSettle(m); settle(m); CHECK(st.load().volume==24);
+
+    // a loss from the phone reaches the cup counter at once, in the draft and in force
+    Serial.in="s loss 44\n"; step(m,20); CHECK(inForce(m).loss==44 && settings(m).loss==44 && m.extraction_.loss()==44);
+    // a turn at rest to another profile: the cup counter gets the loss of the new one
+    m.adjustActiveParameter(1); m.adjustActiveParameter(1);   // (the first turn only opens the screen of the profiles)
+    CHECK(inForce(m).profile==settings(m).profile && inForce(m).loss!=44 && m.extraction_.loss()==inForce(m).loss);
+  }
+
+  // the scale corrects the loss during an edit: the loss is saved, the value being edited is not
+  memset(EEPROM.mem,0xFF,sizeof(EEPROM.mem)); st.load(); SAVE(st,preinfusion,0); SAVE(st,preinfusionWait,0); SAVE(st,volume,20);
+  CoffeeMachine m; t=1000; m.begin(); Serial.in.clear(); Serial.out.clear();
+  const float loss=inForce(m).loss; float cup=0;
+  const auto weigh=[&](){ if(t%100==0){ char s[24]; snprintf(s,24,"w %.1f\n",cup); Serial.in+=s; } };
+  for(int i=0;i<50;i++){ t+=10; weigh(); m.update(); }
+  m.handleStartButton(); CHECK(m.extraction_.isActive()); const unsigned long t0=t;
+  for(int i=0;i<2500 && m.extraction_.isActive();i++){ t+=10; m.flow_.in=(t-t0)*0.005f; m.flow_.rate=300; cup+=0.02f; weigh(); m.update(); }
+  m.flow_.rate=0; CHECK(m.extraction_.settlePending() && m.extraction_.endReason()==END_TARGET);
+  m.toggleSettingsMode(); m.toggleEdit(); m.adjustActiveParameter(9); CHECK(settings(m).volume==29);
+  for(int i=0;i<900;i++){ t+=10; weigh(); m.modes_.noteActivity(t); m.update(); }   // the drops, the correction, its write; still in the edit
+  CHECK(inSettingsMode(m) && editingParameter(m) && m.extraction_.weighed());
+  CHECK(inForce(m).loss!=loss && settings(m).loss==inForce(m).loss && m.extraction_.loss()==inForce(m).loss);
+  CHECK(settings(m).volume==29 && inForce(m).volume==20);
+  { const Settings saved=st.load(); CHECK(saved.volume==20 && std::fabs(saved.loss-inForce(m).loss)<0.01f); }
+  m.toggleEdit(); CHECK(inForce(m).volume==29 && inForce(m).loss!=loss);
+  Serial.in.clear(); Serial.out.clear();
+  printf("draft and settings in force: ok\n");
+}
+
+int main(){ selectButton(); SPI.hook=answer; probeAt(93.0); scenario(); water(); autoSave(); noWater(); temperatureError(); startup(); manualMode(); calibration(); turnOverResult(); startButton(); journal(); coldBoiler(); remoteSettings(); bootLog(); steaming(); steamTimeout(); steamSwitch(); flashOutsideExtraction(); stopDelay(); weighed(); weighedArc(); standby(); boilerOff(); overpressure(); profiles(); ownValuesAndCycle(); manualAndTime(); pressureCalibration(); valveByHand(); settingsNavigation(); holdArc(); tare(); scaleBattery(); regulationGrid(); pumpPassesCounted(); journalAndScreenApart(); slowPassJournaled(); screenOffNever(); journalNotified(); settledShownThenWritten(); journalKeepsItsSettings(); modesFollowed(); draftAndInForce(); snapshot(); printf(fails?"%d FAIL\n":"ALL OK\n",fails); return fails!=0; }
