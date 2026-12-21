@@ -515,6 +515,17 @@ bool ExtractionController::waterMissing(uint32_t now) {
     return false;
   }
   const float in = flow_.getVolumeIn();
+
+  // A regulated pump that its regulation has stopped (level 0: the pressure is over the setpoint or the limit of the phase, a choked
+  // puck) moves no water by design: that time is not "no water". The reference follows meanwhile, so the safety counts again from the
+  // moment the pump runs again (a tank that emptied meanwhile is found NO_FLOW_TIMEOUT_MS later). Only the regulated phases: a pump off
+  // by the profile has no flow check, and MANUAL, the warm up and the levels of a profile never give 0 while they run.
+  if (pumpRegulated() && pump_.level() == 0) {
+    flowCheckMl_ = in;
+    flowCheckAt_ = now;
+    return false;
+  }
+
   if (in - flowCheckMl_ >= NO_FLOW_MIN_ML) {
     flowCheckMl_ = in;
     flowCheckAt_ = now;

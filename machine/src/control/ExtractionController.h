@@ -18,7 +18,8 @@
       Safety: no flow while the pump runs (PREINFUSION, RUNNING, MANUAL, WARMING) for NO_FLOW_TIMEOUT_MS. In PREINFUSION and RUNNING
       (AUTO / profile, asked by the user 2026-12-06) the extraction is PAUSED: the pump stops, the valve stays as it is, the state and
       the phase are kept, until resume() (start button) goes on where it stopped. MANUAL and the warm up: stop(ERROR_NO_WATER), nothing
-      can start until clearError() (start button).
+      can start until clearError() (start button). The time a regulated pump is stopped by its own regulation (level 0: the pressure
+      over the setpoint or the limit, a choked puck) is not counted: the safety counts again from when the pump runs again.
 
       State              Pump   3-way valve               Ends when
       -----------------  -----  ------------------------  --------------------------------

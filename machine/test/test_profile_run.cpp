@@ -199,7 +199,11 @@ int main() {
     }
     CHECK(e.paused());
     const float before = e.pumpSetpoint(now);
-    CHECK(fabsf(before - 4.5f) < 0.1f);                      // half way
+    // About half way: the ramp is twice the no-flow timeout long. A little more than half, because the timeout does not count the
+    // first moments, where the regulation itself keeps the pump off (the setpoint is still under the pressure read): the expected
+    // setpoint is the place of the pause on the ramp, not a fixed 4.5 bar.
+    CHECK(now >= NO_FLOW_TIMEOUT_MS && now < NO_FLOW_TIMEOUT_MS + 500);
+    CHECK(fabsf(before - 9.0f * now / (2.0f * NO_FLOW_TIMEOUT_MS)) < 0.1f);
     now += 20000;
     t = now;
     CHECK(e.resume(now) == 20000);

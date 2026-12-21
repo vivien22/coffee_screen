@@ -482,7 +482,9 @@ CJMCU-111 encoder, MAX31865 + PT100, heater driven by a model of the boiler, pum
   (`startedAt_`, `phaseStartedAt_`, the curve via `ExtractionJournal::skipCurve()`) shifted by the pause, so neither the duration nor
   `DURATION_MAX` count it; the next push ends it as usual. A pause nobody ends stops in ERROR_NO_WATER after `NO_WATER_PAUSE_MAX_MS`
   (5 min, review 2026-12-08: a paused extraction counts as activity, the standby never came). MANUAL and the warm up still stop in
-  ERROR_NO_WATER. test_noflow, noWater() of test_machine.
+  ERROR_NO_WATER. test_noflow, noWater() of test_machine. A regulated pump at level 0 by its own regulation (pressure over the
+  setpoint / limit, choked puck) is not counted as no water (`waterMissing()`, review R2 2026-12-21): the 5 s restart when it runs
+  again; `DURATION_MAX` still ends a shot that stays choked. test_regulated_pump_off.
 - A push of the start button while the water after the stop is counted (`settlePending()`: STOP_SETTLE_MS 2 s, SCALE_SETTLE_MS 5 s
   weighed) starts NOTHING (review 2026-12-08): the journal line of the last extraction, its CAL and its learned delay come first.
 - The writes at the start of an extraction (`saveSettingsNow()`, `ExtractionJournal::prepare()`: a pending line, the rest of the
