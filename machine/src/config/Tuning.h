@@ -374,11 +374,13 @@
 // every time, with the delay learned up to 2 s that this cap did not let act.
 #define SCALE_ANTICIPATION_MAX_G     20.0f
 #define SCALE_LEARN_MIN_G_PER_S      0.5f      // nothing is learned from a weaker flow into the cup
-// Tare (asked by the user 2026-12-08): the machine asks for it with the console line "TARE" (the ESP32 bridge or the phone app tares the
-// scale). At the start button, when the scale is there and does not read about 0, the pump waits for the tared weight: a tare that came
-// after the start would look like the cup taken away (SCALE_DROP_G). Also a short push of the encoder at rest.
-#define TARE_ZERO_G                  0.5f      // closer to 0 than this: already tared, the extraction starts at once
-#define TARE_WAIT_MAX_MS             2000UL    // no tared weight by then: the extraction starts anyway (its zero is the weight at the start)
+// Tare: the machine asks for it with the console line "TARE" (the ESP32 bridge or the phone app tares the scale). At the start button,
+// when the scale is there and does not read about 0, the line is printed and the pump starts AT ONCE (asked by the user 2026-12-21:
+// nothing falls into the cup for a while, the tare has the time to come). The zero of the cup is the weight at the start, and it is
+// taken again when the tared weight arrives (ScaleVolume::expectTare()). Also a short push of the encoder at rest.
+#define TARE_ZERO_G                  0.5f      // closer to 0 than this: already tared, no tare is asked at the start
+#define TARE_WINDOW_MS               2000UL    // the tared weight is expected this long after the start; later, a weight that falls is the cup taken away
+#define TARE_ARRIVED_G               1.0f      // the tared weight: within this of 0 (the scale reads 0 after its tare, plus the drops of a sample or two)
 // The loss of the flow sensors is calibrated by the weight after every extraction stopped on the scale (no CAL to enter): it moves
 // this part of the way toward the measured one (In - Out - weight), only when they differ by SCALE_CALIBRATION_MIN_ML at least
 // (no write of the EEPROM for nothing). Gentler than CALIBRATION_GAIN: it happens on every cup, and the puck changes the loss.

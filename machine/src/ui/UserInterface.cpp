@@ -136,14 +136,12 @@ void UserInterface::handleStartButton() {
   if (s.steaming) {
     return;   // the steaming mode has no extraction
   }
-  if (!s.tarePending) {   // (else the push cancels the start that waits for the tare, nothing else)
-    const bool wasSetting = input_.settingsMode();
-    endSettingsMode();
-    if (!s.calibrating && !s.cooldown && !s.settlePending && atRest()) {
-      keepWhatIsSet();
-    } else if (wasSetting) {
-      validateDraft();
-    }
+  const bool wasSetting = input_.settingsMode();
+  endSettingsMode();
+  if (!s.calibrating && !s.cooldown && !s.settlePending && atRest()) {
+    keepWhatIsSet();
+  } else if (wasSetting) {
+    validateDraft();
   }
   requests_.startPushed();
 }
@@ -231,9 +229,8 @@ void UserInterface::adjustActiveParameter(int16_t delta) {
   if (editor_.active() == PARAMETER_VOLUME && !snapshot_.active) {
     feed_.targetTurned(millis());   // the target is seen, then the weight of the scale comes back
   }
-  // Validated at each turn in the steaming mode (SteamingTemp is applied to the heater at once and saved when the turning stops), and
-  // while a start waits for the tare: the control starts by itself, with what is set then
-  if (panel_.adjustActiveParameter(delta) && (snapshot_.steaming || snapshot_.tarePending)) {
+  // Validated at each turn in the steaming mode (SteamingTemp is applied to the heater at once and saved when the turning stops)
+  if (panel_.adjustActiveParameter(delta) && snapshot_.steaming) {
     validateDraft();
   }
 }

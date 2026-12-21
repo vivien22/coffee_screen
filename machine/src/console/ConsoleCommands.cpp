@@ -172,8 +172,7 @@ void ConsoleCommands::handleCalibrationLine(const char *line, uint32_t now) {
     consolePrintln("ERR the pressure cannot be trusted (transducer fault)");
     return;
   }
-  // (a start that waits for the tare is busy too: its extraction starts by itself and would share the pump with the calibration)
-  if (m_.snapshot.calibrating || busy() || m_.snapshot.tarePending || m_.snapshot.state == EXTRACTION_ERROR_NO_WATER || m_.snapshot.standby) {
+  if (m_.snapshot.calibrating || busy() || m_.snapshot.state == EXTRACTION_ERROR_NO_WATER || m_.snapshot.standby) {
     consolePrintln("ERR busy");
     return;
   }

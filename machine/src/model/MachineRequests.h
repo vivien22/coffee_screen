@@ -20,7 +20,7 @@ class MachineRequests {
     virtual void activity(uint32_t at) = 0;   // an action of the user at that time: the standby and the timeouts start again
     virtual void wake() = 0;                  // the first action in standby: it only wakes the machine
 
-    virtual void startPushed() = 0;           // the start / stop button: start, stop, resume, clear an error, cancel... as the state says
+    virtual void startPushed() = 0;           // the start / stop button: start, stop, resume, clear an error... as the state says
     virtual void selectPushed(bool warm) = 0;   // the select button outside the settings mode: flush (or its stop); warm: the warm up
     virtual void tareAsked() = 0;             // a tare of the scale, at rest
     virtual void steamSwitched(bool closed) = 0;   // the steam switch moved

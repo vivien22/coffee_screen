@@ -91,7 +91,6 @@ static bool &isStandby(CoffeeMachine&m){ return modesOf(m).standby_; }
 // The end of the standby, and the screen that follows it at once (it does in section 4 of the pass, from the snapshot)
 static void wake(CoffeeMachine&m){ modesOf(m).wakeUp(); controlOf(m).takeSnapshot(t); m.ui_.followMachine(); }
 static auto cooldown(CoffeeMachine&m) -> decltype((modesOf(m).cooldown_)) { return modesOf(m).cooldown_; }
-static bool &tarePending(CoffeeMachine&m){ return controlOf(m).tareStartPending_; }
 static bool resultShown(CoffeeMachine&m){ return m.ui_.feed_.resultShown(); }   // the values of the last extraction are kept on the screen (ui/ScreenFeed)
 // The settings are written SETTINGS_SAVE_DELAY_MS after the last change, when nothing is going on: let that time pass
 // What the select button did in the settings mode before 2026-12-08 (validate the parameter, select the next one): the tests use it to
@@ -1056,7 +1055,7 @@ static void weighedArc(){
   auto weigh=[&](){ if(Serial.out.find("TARE\n")!=std::string::npos){ base=-cup; Serial.out.clear(); }
                     if(t%100==0){ char s[24]; snprintf(s,24,"w %.1f\n",base+cup); Serial.in+=s; } };
   for(int i=0;i<50;i++){ t+=10; weigh(); m.update(); }
-  pressStart(m); for(int i=0;i<30 && !extractionOf(m).isActive();i++){ t+=10; weigh(); m.update(); }   // waits for the tare
+  pressStart(m); for(int i=0;i<30;i++){ t+=10; weigh(); m.update(); }   // (the pump is on at once: the tare comes meanwhile)
   CHECK(extractionOf(m).isActive() && base+cup==0); const unsigned long t0=t; float in=0;
   int preMax=0, waitStart=-1, waitMax=0, runStart=-1, atHalf=-1;
   for(int i=0;i<4000 && extractionOf(m).isActive();i++){
@@ -1098,7 +1097,7 @@ static void weighed(){
   CHECK(!m.ui_.screen_.volumeInGrams_);                                       // no scale yet: ml
   for(int i=0;i<50;i++){ t+=10; weigh(); m.update(); }
   CHECK(cupOf(m).scaleReady(t) && m.ui_.screen_.volumeInGrams_);         // the scale is there: the target is in g
-  pressStart(m); for(int i=0;i<30 && !extractionOf(m).isActive();i++){ t+=10; weigh(); m.update(); }   // waits for the tare
+  pressStart(m); for(int i=0;i<30;i++){ t+=10; weigh(); m.update(); }   // (the pump is on at once: the tare comes meanwhile)
   CHECK(extractionOf(m).isActive() && base+cup==0); unsigned long t0=t; bool pumped=false;
   for(int i=0;i<2500;i++){                                               // 5 ml/s of In, 2 g/s into the cup, 3 g of drops after the stop
     t+=10;
@@ -1148,7 +1147,7 @@ static void weighed(){
     flowOf(m3).in=0; flowOf(m3).out=0; flowOf(m3).rate=0;
     for(int i=0;i<50;i++){ t+=10; weigh(); m3.update(); }
     const float before=extractionOf(m3).loss();
-    pressStart(m3); for(int i=0;i<30 && !extractionOf(m3).isActive();i++){ t+=10; weigh(); m3.update(); }   // waits for the tare
+    pressStart(m3); for(int i=0;i<30;i++){ t+=10; weigh(); m3.update(); }   // (the pump is on at once: the tare comes meanwhile)
     CHECK(extractionOf(m3).isActive());
     for(int i=0;i<(int)(NO_FLOW_TIMEOUT_MS/10)+50;i++){ t+=10; weigh(); m3.update(); }   // the tank is empty
     CHECK(extractionOf(m3).paused());
@@ -1611,9 +1610,6 @@ static void holdArc(){
   pressStart(m); encRun(m,3000);
   printf("hold arc: ok\n");
 }
-// The tare (asked by the user 2026-12-08): the machine asks for it with the console line TARE (the ESP32 bridge or the phone app tares
-// the scale). A short push of the encoder at rest; and the start button, whose extraction waits for the tared weight (TARE_WAIT_MAX_MS
-// at most), starts at once on a scale already at 0, and is cancelled by a second push.
 // The scale connects: its battery ("a 80") in place of the weight for SCALE_BATTERY_SHOW_MS, then the weight
 static void scaleBattery(){
   memset(EEPROM.mem,0xFF,sizeof(EEPROM.mem));
@@ -1653,7 +1649,7 @@ static bool snapshotMatches(CoffeeMachine&m,bool modes=true){
     && s.cupWeighed==cupKnown && near(s.cupGrams,cupKnown?cup:0.0f) && s.scaleBattery==controlOf(m).scaleBattery_ && s.scaleBatteryKnown==controlOf(m).scaleBatteryKnown_;
   if(modes) ok = ok && s.steaming==isSteaming(m) && s.cooldown==cooldown(m).active() && s.standby==isStandby(m)
     && m.ui_.screen_.settingsMode_==inSettingsMode(m) && m.ui_.screen_.settingsBlink_==editingParameter(m)
-    && s.calibrating==calibrationOf(m).active() && s.tarePending==tarePending(m) && s.calOffered==editor(m).calibrationAvailable()
+    && s.calibrating==calibrationOf(m).active() && s.calOffered==editor(m).calibrationAvailable()
     && s.settingsLossMl==inForce(m).loss && settings(m).loss==inForce(m).loss && s.lastActivityAt==modesOf(m).lastActivityAt();
   return ok;
 }
@@ -1743,52 +1739,197 @@ static void snapshot(){
   printf("snapshot: ok\n");
 }
 
+// The tare (asked by the user 2026-12-08): the machine asks for it with the console line TARE (the ESP32 bridge or the phone app tares
+// the scale): at a short push of the encoder at rest, and at the start button when the scale does not read 0. The pump does NOT wait
+// for it (asked by the user 2026-12-21): it is on in the very pass of the push, and the zero of the cup is taken again when the tared
+// weight arrives (volume/ScaleVolume.h; the stop on the target weight: startOnTare(), test_scale_volume).
 static void tare(){
   memset(EEPROM.mem,0xFF,sizeof(EEPROM.mem)); SettingsStore st; st.load(); SAVE(st,preinfusion,0); SAVE(st,preinfusionWait,0); SAVE(st,volume,20);
   pins[PIN_START_BUTTON]=1; pins[PIN_SELECT_BUTTON]=1; encSet(1,1);
   CoffeeMachine m; t=1000; m.begin();
   float weight=120.0f;   // what the scale reads (nobody tares it here: the test answers by hand)
-  auto feed=[&](int ms){ for(int i=0;i<ms/10;i++){ t+=10; if(t%100==0){ char s[24]; snprintf(s,24,"w %.1f\n",weight); Serial.in+=s; } m.update(); } };
-  auto finish=[&](){ extractionOf(m).stop(EXTRACTION_FINISHED); feed(SCALE_SETTLE_MS+EXTRACTION_RESULT_DISPLAY_MS+500); };
+  auto pass=[&](){ t+=10; if(t%100==0){ char s[24]; snprintf(s,24,"w %.1f\n",weight); Serial.in+=s; }
+                   if(PUMPON) flowOf(m).in+=0.01f; m.update(); };
+  auto feed=[&](int ms){ for(int i=0;i<ms/10;i++) pass(); };
+  auto finish=[&](){ extractionOf(m).stop(EXTRACTION_FINISHED); pins[PIN_START_BUTTON]=1; feed(SCALE_SETTLE_MS+EXTRACTION_RESULT_DISPLAY_MS+500); };
+  ScaleVolume &scale=cupOf(m).scaleVolume_;
   feed(1000); CHECK(cupOf(m).scaleReady(t));
   // a short push of the encoder at rest asks for a tare, and does nothing else
   Serial.out.clear(); encSet(0,1); feed(150); encSet(1,1); feed(300);
   CHECK(Serial.out=="TARE\n" && !inSettingsMode(m) && !extractionOf(m).isActive());
-  // the start button: the tare is asked, the pump waits for the tared weight...
-  Serial.out.clear(); pressStart(m); feed(500);
-  CHECK(Serial.out=="TARE\n" && tarePending(m) && !extractionOf(m).isActive() && !PUMPON);
-  // ...and starts on it, weighed
-  weight=0.0f; feed(200); CHECK(!tarePending(m) && extractionOf(m).isActive() && cupOf(m).startedWeighed());
+
+  // the start button, a cup of 120 g on the scale: the pump is on in the very pass that takes the push (the SSR and its level; the
+  // dimmer module gets the level in that pass too), and the line TARE is printed in it. Nothing waits for the tared weight.
+  Serial.out.clear(); pins[PIN_START_BUTTON]=0;
+  int passes=0; bool startedInOnePass=false;
+  for(;passes<20 && !PUMPON;passes++){
+    const bool before=extractionOf(m).isActive() || Serial.out.size()>0;
+    pass();
+    startedInOnePass=!before && PUMPON && pins[PIN_VALVE_RELAY]==1 && extractionOf(m).pumpLevel()>0 && Serial.out=="TARE\n" && m.snapshot().active;
+  }
+  CHECK(startedInOnePass && passes<=(int)(START_BUTTON_DEBOUNCE_MS/10)+2);   // (the passes before it: the debounce of the button)
+  CHECK(extractionOf(m).state()==EXTRACTION_RUNNING && cupOf(m).startedWeighed() && scale.tareGrams()==120.0f);
+  feed(40); CHECK(stubDimmer.regs[0x10]==extractionOf(m).pumpLevel() && stubDimmer.regs[0x10]>0);
+  pins[PIN_START_BUTTON]=1;
+  // until the tared weight arrives the zero is the weight at the start: the cup reads 0, the screen the scale as it is
+  feed(250); CHECK(m.snapshot().cupWeighed && m.snapshot().cupGrams==0.0f && m.snapshot().scaleGrams==120.0f && !scale.disturbed());
+  // the tared weight, 300 ms after the push: the zero again. The fall of 120 g is not a cup taken away
+  weight=0.0f; feed(100);
+  CHECK(scale.tareGrams()==0.0f && !scale.disturbed() && extractionOf(m).weighed() && PUMPON);
+  CHECK(m.snapshot().cupWeighed && m.snapshot().cupGrams==0.0f && m.snapshot().scaleGrams==0.0f && m.snapshot().volumeMl==0);
+  feed(1000); CHECK(!scale.disturbed() && !cupOf(m).scaleLost() && PUMPON);
   // during the extraction a short push of the encoder asks nothing (the weight must not jump)
   Serial.out.clear(); encSet(0,1); feed(150); encSet(1,1); feed(300); CHECK(Serial.out.find("TARE")==std::string::npos);
   finish();
-  // already at 0: no tare, the extraction starts at once
+
+  // already at 0: no tare, and the same start at once
   weight=0.2f; feed(300); Serial.out.clear(); pressStart(m);
-  CHECK(extractionOf(m).isActive() && !tarePending(m) && Serial.out.find("TARE")==std::string::npos);
+  CHECK(extractionOf(m).isActive() && PUMPON && Serial.out.find("TARE")==std::string::npos);
+  feed(TARE_WINDOW_MS/2); weight=0.0f; feed(300); CHECK(scale.tareGrams()==0.2f && !scale.disturbed());   // (no tare was asked: no new zero)
   finish();
-  // no tare comes: it starts anyway after TARE_WAIT_MAX_MS, its zero is the weight at the start
-  weight=50.0f; feed(300); pressStart(m); feed(TARE_WAIT_MAX_MS-300); CHECK(!extractionOf(m).isActive());
-  feed(500); CHECK(extractionOf(m).isActive() && cupOf(m).startedWeighed());
+
+  // a second push shortly after the start, before the tared weight came: it stops the extraction, as any push during one does
+  weight=50.0f; feed(300); Serial.out.clear(); pressStart(m);
+  CHECK(extractionOf(m).isActive() && PUMPON && Serial.out=="TARE\n");   // (a gesture between two passes: started with no pass at all)
+  feed(200); pressStart(m);
+  CHECK(!PUMPON && extractionOf(m).endReason()==END_USER);
+  weight=0.0f; feed(300);   // the tare arrives over the measure of the drops: the result does not move
+  CHECK(scale.tareGrams()==50.0f && extractionOf(m).volumeMl()==0);
   finish();
-  // The clock of the board moves during a pass: the extraction that starts on the tared weight reads it AFTER the pass read its own, and
-  // must not take that for an old start (the pre-infusion ended at once and "no water" was declared: asked by the user 2026-12-09)
-  weight=50.0f; feed(300); pressStart(m); feed(300); CHECK(tarePending(m));
-  weight=0.0f;
-  for(int i=0;i<30 && !extractionOf(m).isActive();i++){ stubMillisStep=1; if(t%100==0){ char s[24]; snprintf(s,24,"w %.1f\n",weight); Serial.in+=s; } t+=10; m.update(); stubMillisStep=0; }
+
+  // no tare comes: nothing changes, the zero is the weight at the start
+  weight=50.0f; feed(300); pressStart(m); CHECK(PUMPON);
+  feed(TARE_WINDOW_MS+1500);
+  CHECK(extractionOf(m).isActive() && extractionOf(m).weighed() && scale.tareGrams()==50.0f && !scale.disturbed() && m.snapshot().cupGrams==0.0f);
+  finish();
+
+  // the tare comes after TARE_WINDOW_MS: a weight that falls, as a cup taken away (the cup is estimated, then the flow sensors go on)
+  weight=50.0f; feed(300); pressStart(m); feed(TARE_WINDOW_MS+200); CHECK(!scale.disturbed());
+  weight=0.0f; feed(300);
+  CHECK(scale.disturbed() && scale.tareGrams()==50.0f && extractionOf(m).weighed() && PUMPON);
+  feed(SCALE_DISTURB_MAX_MS+500);
+  CHECK(cupOf(m).scaleLost() && !extractionOf(m).weighed() && extractionOf(m).isActive() && PUMPON);
+  finish();
+
+  // The clock of the board moves during a pass: the extraction that starts in the gestures reads it BEFORE the pass reads its own, and
+  // must not be taken for an old start (the pre-infusion ended at once and "no water" was declared: asked by the user 2026-12-09)
+  weight=50.0f; feed(300); pins[PIN_START_BUTTON]=0;
+  for(int i=0;i<10 && !extractionOf(m).isActive();i++){ stubMillisStep=1; if(t%100==0){ char s[24]; snprintf(s,24,"w %.1f\n",weight); Serial.in+=s; } t+=10; m.update(); stubMillisStep=0; }
   t=(t+9)/10*10;   // the clock that moved during the pass is a multiple of 10 ms again (feed() sends the weights on the hundreds)
   CHECK(extractionOf(m).isActive() && !extractionOf(m).paused() && !extractionOf(m).hasNoWaterError());
-  feed(200);
-  CHECK(extractionOf(m).isActive() && !extractionOf(m).paused() && PUMPON);
-  finish(); weight=50.0f; feed(300);   // (the next ones start on a weight that is not 0)
-  // a second push while it waits: nothing starts
-  pressStart(m); feed(300); pressStart(m); feed(TARE_WAIT_MAX_MS+500);
-  CHECK(!extractionOf(m).isActive() && !tarePending(m) && !PUMPON);
-  // the scale goes away while it waits: it starts at once, on the flow sensors
-  pressStart(m); feed(300); CHECK(tarePending(m));
-  for(int i=0;i<(int)(SCALE_TIMEOUT_MS/10)+10;i++){ t+=10; m.update(); }
-  CHECK(extractionOf(m).isActive() && !cupOf(m).startedWeighed());
+  pins[PIN_START_BUTTON]=1; weight=0.0f; feed(200);
+  CHECK(extractionOf(m).isActive() && !extractionOf(m).paused() && PUMPON && scale.tareGrams()==0.0f);
+  finish();
+
+  // whoever reads the console stalls at the push: the line TARE is printed as with the pump on, the pass that starts the pump waits
+  // no longer than any pass of an extraction may (platform/ConsoleOut.h), and the pump is on at its end
+  weight=50.0f; feed(300); Serial.room=0; pins[PIN_START_BUTTON]=0;
+  unsigned long longest=0;
+  for(int i=0;i<10 && !PUMPON;i++){ const unsigned long before=t; pass(); if(t-before-10>longest) longest=t-before-10; }
+  CHECK(PUMPON && longest==CONSOLE_PASS_BUSY_MS);
+  Serial.room=1<<20; pins[PIN_START_BUTTON]=1; feed(100);
   finish(); Serial.in.clear(); Serial.out.clear();
   printf("tare: ok\n");
+}
+
+// The stop on the target WEIGHT of an extraction whose scale is tared after the start, against a twin that starts on a scale at 0:
+// 3 ml/s through a puck that holds the first puckMl (nothing falls before), 80 % of the rest in the cup. The bridge tares the scale
+// tareAfterMs after the line TARE (never: -1).
+struct TaredRun { unsigned volume=0; float cup=0, atTare=-1, loss=0; std::vector<int> curve; std::string line; bool tareAsked=false, disturbed=false, lost=false; EndReason reason=END_NONE; };
+static TaredRun taredRun(float base,int tareAfterMs,float puckMl){
+  memset(EEPROM.mem,0xFF,sizeof(EEPROM.mem)); SettingsStore st; st.load(); SAVE(st,preinfusion,0); SAVE(st,preinfusionWait,0); SAVE(st,volume,30);
+  pins[PIN_START_BUTTON]=1; pins[PIN_SELECT_BUTTON]=1; encSet(1,1); Serial.in.clear(); Serial.out.clear();
+  TaredRun r; float cup=0; long tareAt=-1;
+  CoffeeMachine m; t=(t/100+20)*100; m.begin();
+  auto pass=[&](){ t+=10;
+    if(Serial.out.find("TARE\n")!=std::string::npos){ r.tareAsked=true; Serial.out.clear(); if(tareAfterMs>=0) tareAt=(long)t+tareAfterMs-10; }
+    if(tareAt>=0 && (long)t>=tareAt){ r.atTare=cup; base=-cup; tareAt=-1; }   // the scale is tared: it shows the weight since now
+    if(PUMPON){ flowOf(m).in+=0.03f; const float through=flowOf(m).in-puckMl; if(through>0) cup=through*0.8f; }
+    if(t%100==0){ char s[24]; snprintf(s,24,"w %.1f\n",base+cup); Serial.in+=s; }
+    m.update();
+    if(cupOf(m).scaleVolume_.disturbed()) r.disturbed=true; };
+  for(int i=0;i<100;i++) pass();
+  pressStart(m); CHECK(PUMPON);
+  for(int i=0;i<9000 && extractionOf(m).isActive();i++) pass();
+  for(int i=0;i<(int)(SCALE_SETTLE_MS/10)+400;i++) pass();   // the drops are measured, then the line and the curve are written
+  r.volume=extractionOf(m).volumeMl(); r.cup=cup; r.loss=inForce(m).loss; r.lost=cupOf(m).scaleLost(); r.reason=extractionOf(m).endReason();
+  // the line of the journal and the weight of its curve (tenths of g between two samples), as the console gives them
+  Serial.out.clear(); Serial.in="j"; for(int i=0;i<200 || m.console_.sendingJournal();i++){ t+=10; m.update(); if(i>100000) break; }
+  const size_t first=Serial.out.find("#"); if(first!=std::string::npos) r.line=Serial.out.substr(first,Serial.out.find("\n",first)-first);
+  size_t at=Serial.out.find("| weight ");
+  if(at!=std::string::npos){ at+=9; while(at<Serial.out.size()){ r.curve.push_back(atoi(Serial.out.c_str()+at)); at=Serial.out.find_first_of(",|\n",at); if(at==std::string::npos || Serial.out[at]!=',') break; at++; } }
+  Serial.in.clear(); Serial.out.clear();
+  return r;
+}
+static void startOnTare(){
+  const TaredRun zero=taredRun(0.0f,-1,12.0f);   // the twin: the scale at 0, no tare asked
+  CHECK(!zero.tareAsked && zero.reason==END_TARGET && !zero.lost && !zero.disturbed && zero.curve.size()>10);
+  CHECK(zero.volume>=27 && zero.volume<=32 && zero.line.find(" cal ")!=std::string::npos);
+  printf("start on a tare, target 30 g: from 0 cup %.2f g, result %u | %s\n",zero.cup,zero.volume,zero.line.c_str());
+  // a cup of 120 g, tared 300 ms and 1.5 s after the start: the same stop, the same result, the same line of the journal (the loss
+  // corrected by the weight the same way) and the same curve of the weight: the fall of the tare is nowhere in it
+  const int after[2]={300,1500};
+  for(int k=0;k<2;k++){
+    const TaredRun r=taredRun(120.0f,after[k],12.0f);
+    int lowest=0; for(int v:r.curve) lowest=min(lowest,v);
+    printf("  tared %4d ms after the start: cup %.2f g, result %u, lowest step of the curve %d\n",after[k],r.cup,r.volume,lowest);
+    CHECK(r.tareAsked && r.atTare==0.0f && r.reason==END_TARGET && !r.lost && !r.disturbed);
+    CHECK(fabsf(r.cup-zero.cup)<=0.05f && r.volume==zero.volume && r.loss==zero.loss);
+    CHECK(r.curve==zero.curve && lowest>=0 && r.line==zero.line);
+  }
+  // the tare never comes: the zero stays the weight at the start, the same again
+  { const TaredRun r=taredRun(120.0f,-1,12.0f);
+    CHECK(r.tareAsked && r.reason==END_TARGET && !r.lost && !r.disturbed && fabsf(r.cup-zero.cup)<=0.05f && r.volume==zero.volume && r.curve==zero.curve); }
+  // the tare comes after TARE_WINDOW_MS: the cup taken away (disturbed, then lost: the flow sensors end the extraction, no calibration)
+  { const TaredRun r=taredRun(120.0f,(int)TARE_WINDOW_MS+300,12.0f);
+    CHECK(r.tareAsked && r.disturbed && r.lost && r.reason==END_TARGET && r.line.find(" cal ")==std::string::npos); }
+  // What is lost: water without a puck falls from the start, and what is in the cup when the scale is tared is not counted. The cup
+  // ends over the one of the twin by that much, no more; the curve steps back by it once, not by the weight of the cup.
+  { const TaredRun plain=taredRun(0.0f,-1,0.0f);
+    const TaredRun r=taredRun(120.0f,1500,0.0f);
+    int lowest=0; for(int v:r.curve) lowest=min(lowest,v);
+    printf("  water from the start, tared after 1.5 s: %.2f g not counted, cup %.2f g (%.2f g from 0), result %u, lowest step of the curve %d\n",
+           r.atTare,r.cup,plain.cup,r.volume,lowest);
+    CHECK(r.reason==END_TARGET && !r.lost && !r.disturbed && r.atTare>2.0f && r.atTare<=2.4f*TARE_WINDOW_MS/1000.0f);
+    CHECK(fabsf((r.cup-plain.cup)-r.atTare)<=0.5f && fabsf((float)r.volume-(r.cup-r.atTare))<=1.0f);
+    CHECK(lowest>=-(int)(r.atTare*10.0f)-1); }
+  printf("start on a tare: ok\n");
+}
+
+// The writes to the data flash done BEFORE the pump starts (decided by the user: the settings in force, the line and the curve of the
+// last extraction, what it taught): how many block operations a start can do, each about 50 ms on the board. The worst realistic
+// case: a long weighed extraction with the pressure (the longest curve, 90 s), counted from 1 bar (barloss and the first drop learned
+// by the weight), has just ended its measure of the drops; a setting is changed and the start button pushed before the storage had
+// a pass to write anything.
+static void writesBeforeThePump(){
+  memset(EEPROM.mem,0xFF,sizeof(EEPROM.mem)); SettingsStore st; st.load(); SAVE(st,preinfusion,0); SAVE(st,preinfusionWait,0); SAVE(st,volume,95);
+  pins[PIN_START_BUTTON]=1; pins[PIN_SELECT_BUTTON]=1; encSet(1,1); Serial.in.clear(); Serial.out.clear();
+  CoffeeMachine m; t=(t/100+20)*100; m.begin();
+  float cup=0, bar=0;
+  auto pass=[&](){
+    if(PUMPON){ flowOf(m).in+=0.02f; bar=min(9.0f,bar+0.05f); const float through=flowOf(m).in-12.0f; if(through>0) cup=through*0.5f; } else bar=max(0.0f,bar-0.2f);
+    if((t+10)%100==0){ char s[24]; snprintf(s,24,"w %.1f\n",cup); Serial.in+=s; }
+    if((t+10)%20==0){ const float ratio=PRESSURE_ZERO_RATIO+bar*PRESSURE_SPAN_RATIO/PRESSURE_FULL_SCALE_BAR;
+      stubPressureCount=1; stubPressureWindows[0].count=PRESSURE_WINDOW_SAMPLES; stubPressureWindows[0].sum=(uint32_t)(ratio*16384.0f*PRESSURE_WINDOW_SAMPLES); }
+    t+=10; m.update(); };
+  for(int i=0;i<100;i++) pass();
+  // nothing waits: a start writes nothing
+  int ops=EEPROM.blockOps; pressStart(m); CHECK(PUMPON && EEPROM.blockOps==ops);
+  for(int i=0;i<11500 && extractionOf(m).isActive();i++) pass();
+  CHECK(extractionOf(m).endReason()==END_TARGET && extractionOf(m).durationSeconds()>=90 && extractionOf(m).weighed());
+  ops=EEPROM.blockOps;
+  for(int i=0;i<1000 && extractionOf(m).settlePending();i++) pass();   // the very pass that ends the measure: nothing is written in it
+  CHECK(!extractionOf(m).settlePending() && EEPROM.blockOps==ops && journalOf(m).writePending());
+  turnActive(m,1); m.ui_.screen_.leaveProfileScreen();   // (a turn at rest: another profile, a setting in force that changes)
+  pressStart(m);
+  const int worst=EEPROM.blockOps-ops;
+  printf("writes before the pump, worst case: %d block operations (about %d ms on the board)\n",worst,worst*50);
+  // here: the settings, the line, its curve (2: it lies over two blocks), barloss. The most by the code: 7 (a curve over two blocks
+  // whose head is in a third, and the first drop learned too)
+  CHECK(PUMPON && worst>=4 && worst<=7);
+  extractionOf(m).stop(EXTRACTION_FINISHED); journalOf(m).forget(); stubPressureCount=0;
+  for(int i=0;i<300;i++){ t+=20; m.update(); }
+  Serial.in.clear(); Serial.out.clear();
 }
 
 // No journal line holds the weight entered for a CAL that was withdrawn (it was never validated)
@@ -1798,55 +1939,57 @@ static bool journalHasCal(int16_t grams){
   return false;
 }
 
-// A CAL withdrawn by the control (the extraction that waited for the tare started) while the settings mode is on it must not be validated
-// later: its weight would correct the loss against the net volume of the NEW extraction. The interface goes back to the volume.
+// A CAL withdrawn while the settings mode is on it (a weight entered, not validated) must not be validated later: its weight would
+// correct the loss against the net volume of ANOTHER extraction. The interface goes back to the volume. Here the phone withdraws it:
+// a setting changed from the console replaces the settings, the estimate of CAL was made with the old ones.
 static void calWithdrawnThenValidated(){
   memset(EEPROM.mem,0xFF,sizeof(EEPROM.mem)); SettingsStore st; st.load(); SAVE(st,preinfusion,0); SAVE(st,preinfusionWait,0);
-  pins[PIN_START_BUTTON]=1; pins[PIN_SELECT_BUTTON]=1; encSet(1,1);
+  pins[PIN_START_BUTTON]=1; pins[PIN_SELECT_BUTTON]=1; encSet(1,1); Serial.in.clear(); Serial.out.clear();
   CoffeeMachine m; t=1000; m.begin();
   runAuto(m);   // extraction A, no scale: CAL offered
   CHECK(editor(m).calibrationAvailable_ && controlOf(m).calOffered_);
-  float weight=120.0f;   // the scale connects, a cup on it
-  auto feed=[&](int ms){ for(int i=0;i<ms/10;i++){ t+=10; if(t%100==0){ char s[24]; snprintf(s,24,"w %.1f\n",weight); Serial.in+=s; } m.update(); } };
-  feed(1000); CHECK(cupOf(m).scaleReady(t));
-  pressStart(m); feed(100); CHECK(tarePending(m) && !extractionOf(m).isActive());   // waits for the tare (CAL not selected: not validated)
-  toggleSettings(m); CHECK(inSettingsMode(m));   // during the wait: the settings mode, CAL, a weight entered
+  toggleSettings(m); CHECK(inSettingsMode(m));   // the settings mode, CAL, a weight entered
   gotoParam(m,PARAMETER_CALIBRATION); CHECK(activeParameter(m)==PARAMETER_CALIBRATION);
   look(m); m.ui_.toggleEdit(); turnActive(m,-10); CHECK(editor(m).calibrationChanged());
   const int16_t entered=editor(m).calibrationValue_;
-  weight=0.0f; feed(200); CHECK(extractionOf(m).isActive());   // the tare comes: B starts by itself
-  CHECK(!editor(m).calibrationAvailable_);                   // CAL withdrawn (snapshot)...
-  CHECK(activeParameter(m)==PARAMETER_VOLUME && !m.ui_.input_.editing());   // ...and no longer selected, nor edited
   const float lossBefore=inForce(m).loss;
-  toggleSettings(m);   // the user leaves the settings mode (long push of the encoder) during B
-  CHECK(!inSettingsMode(m));
+  Serial.in="s flush 3\n"; step(m,20); CHECK(Serial.out.find("OK flush 3")!=std::string::npos);   // the phone changes a setting
+  CHECK(!controlOf(m).calOffered_ && !editor(m).calibrationAvailable_);   // CAL withdrawn...
+  CHECK(activeParameter(m)==PARAMETER_VOLUME && !m.ui_.input_.editing());   // ...and no longer selected, nor edited
   CHECK(inForce(m).loss==lossBefore);
-  extractionOf(m).stop(EXTRACTION_FINISHED); feed(SCALE_SETTLE_MS+500);
+  if(inSettingsMode(m)) toggleSettings(m);   // the user leaves the settings mode (long push of the encoder)
+  CHECK(!inSettingsMode(m) && inForce(m).loss==lossBefore);
+  pressStart(m); CHECK(extractionOf(m).isActive());   // extraction B: its start validates nothing of A either
+  toggleSettings(m); toggleSettings(m);
+  CHECK(inForce(m).loss==lossBefore);
+  extractionOf(m).stop(EXTRACTION_FINISHED); for(int i=0;i<(int)(STOP_SETTLE_MS/20)+25;i++) step(m,20);
   CHECK(!journalHasCal(entered));
   Serial.in.clear(); Serial.out.clear();
   printf("calWithdrawnThenValidated: ok\n");
 }
 
-// Variant: the start button that stops B leaves the mode without validating CAL; CAL must not stay selected (withdrawn), or the start
-// of the next extraction would validate it with the weight entered for A.
+// Variant: the control withdraws CAL alone (a warm up it was asked for restarts the counters of the water), and the interface learns it
+// from the snapshot while CAL is being edited. CAL must not stay selected, or the start of the next extraction would validate it with
+// the weight entered for A.
 static void calWithdrawnValidatedAtNextStart(){
   memset(EEPROM.mem,0xFF,sizeof(EEPROM.mem)); SettingsStore st; st.load(); SAVE(st,preinfusion,0); SAVE(st,preinfusionWait,0);
-  pins[PIN_START_BUTTON]=1; pins[PIN_SELECT_BUTTON]=1; encSet(1,1);
+  pins[PIN_START_BUTTON]=1; pins[PIN_SELECT_BUTTON]=1; encSet(1,1); Serial.in.clear(); Serial.out.clear();
   CoffeeMachine m; t=1000; m.begin();
   runAuto(m);
-  float weight=120.0f;
-  auto feed=[&](int ms){ for(int i=0;i<ms/10;i++){ t+=10; if(t%100==0){ char s[24]; snprintf(s,24,"w %.1f\n",weight); Serial.in+=s; } m.update(); } };
-  feed(1000);
-  pressStart(m); feed(100); CHECK(tarePending(m));
   toggleSettings(m); gotoParam(m,PARAMETER_CALIBRATION); look(m); m.ui_.toggleEdit(); turnActive(m,-10);
+  CHECK(activeParameter(m)==PARAMETER_CALIBRATION && editor(m).calibrationChanged());
   const int16_t entered=editor(m).calibrationValue_;
-  weight=0.0f; feed(200); CHECK(extractionOf(m).isActive());
-  pressStart(m); feed(100);   // B stopped by hand: the settings mode ends, the volume is selected (CAL was withdrawn at B's start)
-  CHECK(!inSettingsMode(m) && activeParameter(m)==PARAMETER_VOLUME && !editor(m).calibrationAvailable_);
-  feed(SCALE_SETTLE_MS+500);
   const float lossBefore=inForce(m).loss;
-  pressStart(m);   // the next extraction
+  controlOf(m).selectPushed(true);   // (the request alone: the interface sends no warm up from the settings mode)
+  CHECK(extractionOf(m).isWarming() && !controlOf(m).calOffered_);
+  step(m,20);   // the snapshot says the offer is gone
+  CHECK(!editor(m).calibrationAvailable_ && activeParameter(m)==PARAMETER_VOLUME && !m.ui_.input_.editing());
+  pressStart(m); step(m,20);   // the warm up stopped by the start button: the settings mode ends, the volume is selected
+  CHECK(!extractionOf(m).isActive() && !inSettingsMode(m) && activeParameter(m)==PARAMETER_VOLUME && !editor(m).calibrationAvailable_);
+  for(int i=0;i<(int)(STOP_SETTLE_MS/20)+25;i++) step(m,20);
   CHECK(inForce(m).loss==lossBefore);
+  pressStart(m);   // the next extraction
+  CHECK(extractionOf(m).isActive() && inForce(m).loss==lossBefore);
   CHECK(!journalHasCal(entered));
   extractionOf(m).stop(EXTRACTION_FINISHED); Serial.in.clear(); Serial.out.clear();
   printf("calWithdrawnValidatedAtNextStart: ok\n");
@@ -2149,7 +2292,7 @@ static void startsSeen(){
   pins[PIN_START_BUTTON]=1; pins[PIN_SELECT_BUTTON]=1; pins[PIN_STEAM_SWITCH]=1; probeAt(93.0); Serial.in.clear(); Serial.out.clear();
   CoffeeMachine m; t=1000; m.begin(); for(int i=0;i<10;i++) step(m,20);
 
-  // an extraction started over the profile screen (a tare that ends there): the usual screen, the values from 0, in that very pass
+  // an extraction started over the profile screen: the usual screen, the values from 0, in that very pass
   turnActive(m,1); step(m,20); CHECK(m.ui_.screen_.profileScreen());
   controlOf(m).startExtraction(t); step(m,20);
   CHECK(extractionOf(m).isActive() && !m.ui_.screen_.profileScreen() && m.ui_.screen_.volumeShown_==0 && m.ui_.screen_.durationShown_==0);
@@ -2217,10 +2360,9 @@ static void requestOrder(){
   pins[PIN_SELECT_BUTTON]=0; run(100); CHECK(r.take()=="settings flush "); s.active=true; s.state=EXTRACTION_FLUSHING;
   run(LONG_PUSH_MS); CHECK(r.take()=="warm "); pins[PIN_SELECT_BUTTON]=1; s.state=EXTRACTION_WARMING; run(DOUBLE_PUSH_MS+100);
   click(PIN_SELECT_BUTTON,100); CHECK(r.take()=="flush ");   // (its stop: the control's to say)
-  // a push over what runs, a calibration, a start that waits for the tare or a cooldown: the push alone
+  // a push over what runs, a calibration or a cooldown: the push alone
   click(PIN_START_BUTTON,100); CHECK(r.take()=="start "); s.active=false; s.state=EXTRACTION_FINISHED;
   s.calibrating=true; click(PIN_START_BUTTON,100); click(PIN_SELECT_BUTTON,100); CHECK(r.take()=="start flush "); s.calibrating=false;
-  s.tarePending=true; click(PIN_START_BUTTON,100); CHECK(r.take()=="start "); s.tarePending=false;
   s.cooldown=true; click(PIN_START_BUTTON,100); click(PIN_SELECT_BUTTON,100); CHECK(r.take()=="start "); s.cooldown=false;
   // no start in the steaming mode, which leaves the settings mode and validates what was being set
   ui.toggleSettingsMode(); ui.toggleEdit(); ui.adjustActiveParameter(1); CHECK(r.take()=="");
@@ -2273,13 +2415,6 @@ static void gesturesOnSnapshot(){
   controlOf(m).settings_.loss=corrected+4; turnActive(m,1); CHECK(inForce(m).profile!=profile && inForce(m).stored[slot].loss==corrected+4);
   turnActive(m,-1); CHECK(inForce(m).profile==profile && inForce(m).loss==corrected+4); step(m,20); CHECK(settings(m).loss==corrected+4);
   m.ui_.screen_.leaveProfileScreen(); settle(m);
-
-  // a value set while the start waits for the tare is the one of the extraction, which starts by itself
-  float weight=60.0f; auto feed=[&](int ms){ for(int i=0;i<ms/10;i++){ t+=10; if(t%100==0){ char s[24]; snprintf(s,24,"w %.1f\n",weight); Serial.in+=s; } m.update(); } };
-  t=(t+99)/100*100; feed(1000); pushButton(m); releaseButton(m); feed(100); CHECK(tarePending(m) && m.snapshot().tarePending);
-  toggleSettings(m); toggleEdit(m); const int volume=settings(m).volume; turnActive(m,6);
-  weight=0.0f; feed(300); CHECK(extractionOf(m).isActive() && inForce(m).volume==volume+6);
-  extractionOf(m).stop(EXTRACTION_FINISHED); feed(SCALE_SETTLE_MS+500); Serial.in.clear(); Serial.out.clear();
 
   // the timeout of the settings mode: put off by a gesture of the very pass it was due in, and by what the control counts as an action
   if(inSettingsMode(m)) toggleSettings(m); encRun(m,3000);
@@ -2346,10 +2481,10 @@ static void consoleOnSnapshot(){
   }
   printf("console on the snapshot: ok\n");
 }
-// A pressure calibration (or the valve by hand) asked from the console while a start waits for the tare (review R2): refused, since the
-// extraction will start by itself on the tared weight and both would own the same pump. Checked on every pass: the extraction and the
-// calibration never run together.
-static void calibrationDuringTare(){
+// A pressure calibration (or the valve by hand) asked from the console in the very pass the start button is pushed, with a cup on the
+// scale (a tare is asked, the pump starts at once): the snapshot the console judges on does not know the extraction yet, the control
+// refuses on its real state. Checked on every pass: the extraction and the calibration never own the pump together (review R2).
+static void calibrationAtStart(){
   memset(EEPROM.mem,0xFF,sizeof(EEPROM.mem)); SettingsStore st; st.load(); SAVE(st,preinfusion,0); SAVE(st,preinfusionWait,0); SAVE(st,volume,200);
   pins[PIN_START_BUTTON]=1; pins[PIN_SELECT_BUTTON]=1; pins[PIN_STEAM_SWITCH]=1; encSet(1,1);
   int both=0;   // passes where the extraction and the calibration ran together (the invariant: never)
@@ -2361,42 +2496,46 @@ static void calibrationDuringTare(){
                                                      if(extractionOf(m).isActive() && calibrationOf(m).active()) both++; } };
     for(int i=0;i<5;i++) pressureWindows(m,0.0f,16);
     feed(1000); CHECK(cupOf(m).scaleReady(t) && pressureOf(m).valid());
-    pressStart(m); feed(100); CHECK(tarePending(m) && !extractionOf(m).isActive());   // the start waits for the tare
-    // the valve by hand is refused, and so is the calibration: the extraction that waits owns the valve and the pump
-    Serial.out.clear(); Serial.in+="o 1\n"; feed(20);
-    CHECK(!controlOf(m).manualValve_ && pins[PIN_VALVE_RELAY]==0 && Serial.out.find("VALVE refused (busy)")!=std::string::npos);
-    // the control refuses too, on its real state (a command of the very pass the start was pushed: the snapshot does not know it yet)
-    CHECK(!controlOf(m).startCalibration(PRESSURE_CAL_OPV,t,0) && !controlOf(m).openValve(true) && !calibrationOf(m).active() && tarePending(m));
+    // the valve by hand, its line read in the pass of the push (the console is the first step of a pass, the gestures come after it:
+    // here the push comes just before the pass, the snapshot is still the one of a machine at rest)
+    Serial.out.clear(); pressStart(m); CHECK(extractionOf(m).isActive() && PUMPON && !m.snapshot().active);
+    Serial.in+="o 1\n"; feed(10);
+    CHECK(!controlOf(m).manualValve_ && Serial.out.find("VALVE refused (busy)")!=std::string::npos && extractionOf(m).isActive());
+    // the control refuses on its real state, whoever asks
+    CHECK(!controlOf(m).startCalibration(PRESSURE_CAL_OPV,t,0) && !controlOf(m).openValve(true) && !calibrationOf(m).active());
     Serial.out.clear(); Serial.in+="c opv\n"; feed(20);
-    CHECK(!calibrationOf(m).active() && !PUMPON && Serial.out.find("ERR busy")!=std::string::npos);
-    weight=0.0f; feed(300);            // the tare comes: the extraction starts, alone
-    CHECK(extractionOf(m).isActive() && !calibrationOf(m).active());
+    CHECK(!calibrationOf(m).active() && Serial.out.find("ERR busy")!=std::string::npos);
+    weight=0.0f; feed(300);            // the tare comes: the extraction goes on, alone
+    CHECK(extractionOf(m).isActive() && !calibrationOf(m).active() && cupOf(m).scaleVolume_.tareGrams()==0.0f);
     // the user stops what runs with the start button: everything stops
     pressStart(m); feed(20);
     CHECK(!extractionOf(m).isActive() && !PUMPON);
     extractionOf(m).stop(EXTRACTION_FINISHED); Serial.in.clear(); Serial.out.clear();
-    feed(STOP_SETTLE_MS+EXTRACTION_RESULT_DISPLAY_MS+500);
+    feed(SCALE_SETTLE_MS+EXTRACTION_RESULT_DISPLAY_MS+500);
   }
-  // 2. the same, and the extraction runs to its target: it ends there, and nothing pumps after it
+  // 2. the calibration asked in the very pass of the push (its line is read before the gestures: accepted by the console on its
+  // snapshot, refused by the control), and the extraction runs to its target: it ends there, and nothing pumps after it
   memset(EEPROM.mem,0xFF,sizeof(EEPROM.mem)); SettingsStore st2; st2.load(); SAVE(st2,preinfusion,0); SAVE(st2,preinfusionWait,0); SAVE(st2,volume,20);
   {
     CoffeeMachine k; t+=1000; k.begin();
     float w=50.0f; float in0=1e9f;
     auto feed2=[&](int ms){ for(int i=0;i<ms/10;i++){ t+=10; if(t%100==0){ char s[24]; snprintf(s,24,"w %.1f\n",w); Serial.in+=s; }
-                                                      if(extractionOf(k).pumpLevel()>0) flowOf(k).in+=0.03f; if(extractionOf(k).isActive()) w=(flowOf(k).in-in0)*0.8f; k.update();
+                                                      if(extractionOf(k).pumpLevel()>0) flowOf(k).in+=0.03f; if(extractionOf(k).isActive() && in0<1e8f) w=(flowOf(k).in-in0)*0.8f; k.update();
                                                       if(extractionOf(k).isActive() && calibrationOf(k).active()) both++; } };
     for(int i=0;i<5;i++) pressureWindows(k,0.0f,16);
-    feed2(1000); pressStart(k); feed2(100); Serial.in+="c opv\n"; feed2(20); w=0.0f; in0=flowOf(k).in; feed2(300);
+    feed2(1000); Serial.out.clear(); pressStart(k); Serial.in+="c opv\n"; feed2(20);
+    CHECK(extractionOf(k).isActive() && !calibrationOf(k).active() && Serial.out.find("ERR busy")!=std::string::npos);
+    feed2(100); w=0.0f; in0=flowOf(k).in; feed2(300);   // the tare comes
     CHECK(extractionOf(k).isActive() && !calibrationOf(k).active());   // the calibration was refused: the extraction runs alone
     for(int i=0;i<3000 && extractionOf(k).isActive();i++) feed2(10);
-    CHECK(!extractionOf(k).isActive() && extractionOf(k).endReason()==END_TARGET);
+    CHECK(!extractionOf(k).isActive() && extractionOf(k).endReason()==END_TARGET && extractionOf(k).weighed());
     feed2(100);
     CHECK(!PUMPON && !calibrationOf(k).active());   // the extraction is over, nothing pumps
     controlOf(k).stopCalibration("test");
   }
   CHECK(both==0);
   Serial.in.clear(); Serial.out.clear(); stubPressureCount=0;
-  printf("calibration during tare: ok\n");
+  printf("calibration at the start: ok\n");
 }
 
 // The lines of the pressure calibration are answers like the others: the console waits for a stalled reader by the state of the machine
@@ -2491,4 +2630,4 @@ static void consolePassBudget(){
   Serial.in.clear(); Serial.out.clear();
 }
 
-int main(){ selectButton(); SPI.hook=answer; probeAt(93.0); scenario(); water(); selectRefused(); autoSave(); noWater(); temperatureError(); startup(); manualMode(); calibration(); turnOverResult(); startButton(); journal(); coldBoiler(); remoteSettings(); bootLog(); steaming(); steamTimeout(); steamSwitch(); flashOutsideExtraction(); stopDelay(); weighed(); weighedArc(); standby(); boilerOff(); overpressure(); profiles(); ownValuesAndCycle(); manualAndTime(); pressureCalibration(); valveByHand(); settingsNavigation(); holdArc(); tare(); calWithdrawnThenValidated(); calWithdrawnValidatedAtNextStart(); weightWithoutOffer(); scaleBattery(); regulationGrid(); pumpPassesCounted(); journalAndScreenApart(); slowPassJournaled(); screenOffNever(); journalNotified(); settledShownThenWritten(); journalKeepsItsSettings(); modesFollowed(); draftAndInForce(); startsSeen(); requestOrder(); gesturesOnSnapshot(); snapshot(); consoleOnSnapshot(); calibrationDuringTare(); calibrationLinesWait(); consolePassBudget(); printf(fails?"%d FAIL\n":"ALL OK\n",fails); return fails!=0; }
+int main(){ selectButton(); SPI.hook=answer; probeAt(93.0); scenario(); water(); selectRefused(); autoSave(); noWater(); temperatureError(); startup(); manualMode(); calibration(); turnOverResult(); startButton(); journal(); coldBoiler(); remoteSettings(); bootLog(); steaming(); steamTimeout(); steamSwitch(); flashOutsideExtraction(); stopDelay(); weighed(); weighedArc(); standby(); boilerOff(); overpressure(); profiles(); ownValuesAndCycle(); manualAndTime(); pressureCalibration(); valveByHand(); settingsNavigation(); holdArc(); tare(); startOnTare(); writesBeforeThePump(); calWithdrawnThenValidated(); calWithdrawnValidatedAtNextStart(); weightWithoutOffer(); scaleBattery(); regulationGrid(); pumpPassesCounted(); journalAndScreenApart(); slowPassJournaled(); screenOffNever(); journalNotified(); settledShownThenWritten(); journalKeepsItsSettings(); modesFollowed(); draftAndInForce(); startsSeen(); requestOrder(); gesturesOnSnapshot(); snapshot(); consoleOnSnapshot(); calibrationAtStart(); calibrationLinesWait(); consolePassBudget(); printf(fails?"%d FAIL\n":"ALL OK\n",fails); return fails!=0; }

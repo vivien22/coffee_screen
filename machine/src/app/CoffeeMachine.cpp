@@ -117,17 +117,10 @@ uint32_t CoffeeMachine::updateInputs() {
     ui_.pollInputs();
   }
 
-  uint32_t now = millis();
-  if (control_.startWaitsForTare()) {
-    {
-      TaskScope task(TASK_INPUTS);   // the extraction that waited for the tare starts here
-      control_.updateTareStart(now);
-    }
-    // The extraction that starts here took its own times from millis() (and may have written the settings: a block of the data flash
-    // takes about 50 ms). Read the clock again: a "now" older than the start of the phase would make every elapsed time of this pass
-    // wrap around to about 49 days (no-flow safety: "no water", the timed phases ended at once).
-    now = millis();
-  }
+  // Read AFTER the gestures: an extraction that started there took its own times from millis() (and may have written the settings: a
+  // block of the data flash takes about 50 ms). A "now" older than the start of the phase would make every elapsed time of this pass
+  // wrap around to about 49 days (no-flow safety: "no water", the timed phases ended at once).
+  const uint32_t now = millis();
 
   ui_.checkSettingsTimeout(now);
   return now;

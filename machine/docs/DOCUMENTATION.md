@@ -723,8 +723,7 @@ new loss = loss + 0.75 × (measured loss − loss)       kept between 0 and 200 
 CAL appears 2 s after the end of the extraction (the water of the stop is counted first) and is set in the settings mode only.
 A **turn of the encoder over the result** (30 s) ends its display and opens the profile screen; it does nothing during those first
 2 s. Choosing another profile withdraws CAL: the weight of that cup must not correct the loss of another profile.
-The next extraction (also one that starts by itself after waiting for the tare of the scale), a warm up and settings changed from
-the phone withdraw it too. A CAL withdrawn while it is being set is NOT validated: the edit ends and the volume is selected again,
+The next extraction, a warm up and settings changed from the phone withdraw it too. A CAL withdrawn while it is being set is NOT validated: the edit ends and the volume is selected again,
 the weight entered is dropped. The machine itself also ignores a weight when CAL is no longer offered or while water runs.
 
 CAL is offered only after an AUTO extraction that ended normally and gave at least 10 ml. If you do not
@@ -762,7 +761,8 @@ scale (during a weighed extraction a tare makes the machine go on with the flow 
 stays on while the scale is connected.
 
 An AUTO extraction started while weights arrive (one less than `SCALE_TIMEOUT_MS` ago) is **stopped on the weight in the cup**
-(`volume/ScaleVolume.h`): the weight at the start is the zero (the cup can be on the scale, tared or not; the app never tares),
+(`volume/ScaleVolume.h`): the weight at the start is the zero (the cup can be on the scale, tared or not; the app never tares by
+itself; the tare the machine asks at the start button moves the zero to the tared weight, see "The tare from the machine" below),
 the target volume of the screen is then grams. The flow sensors keep counting beside it: the pre-infusion (in ml or Auto), the
 heater and the arc use In - Out as before.
 
@@ -804,10 +804,22 @@ heater and the arc use In - Out as before.
 - The warm up of the cup counts the water, never the weight. A manual extraction keeps the weight.
 - **The tare from the machine** (asked by the user 2026-12-08): the machine prints the console line `TARE`, and whoever holds the
   scale (the ESP32 bridge `bridge/`, or the app) tares it. Two moments:
-  - **at the start button**, when the scale is there and does not read about 0 (`TARE_ZERO_G` 0.5 g): the tare is asked and the
-    pump waits for the tared weight, at most `TARE_WAIT_MAX_MS` (2 s; then it starts anyway, the zero being the weight at the
-    start as before). A tare that came after the start would look like the cup taken away. Already at 0: it starts at once. A
-    second push of the start button during the wait cancels it; the scale lost meanwhile starts it at once on the flow sensors.
+  - **at the start button**, when the scale is there and does not read about 0 (`TARE_ZERO_G` 0.5 g): the tare is asked and
+    **the pump starts at once, in the very pass of the push** (asked by the user 2026-12-21: the push must be felt at once;
+    nothing falls into the cup for the first seconds of a coffee, so the tare runs in parallel). The line `TARE` goes out before
+    the writes of the start. The zero of the weighed cup is the weight at the start, and it is **taken again on the tared weight**
+    when it arrives within `TARE_WINDOW_MS` (2 s) of the start (`ScaleVolume::expectTare()`, `rezero()`): a weight within
+    `TARE_ARRIVED_G` (1 g) of 0, at least `TARE_ZERO_G` and half the weight at the start away from what the scale would read
+    without a tare. From that weight on everything restarts: the cup at 0, the samples of the lift and the jump, the flow of the
+    weight, a disturbance that a weight on its way down had started; the fall of the tare is neither a cup taken away nor a step
+    of the journal curve, and the target, the arc, the loss corrected by the weight and the first drop read the cup from the new
+    zero. Once per extraction, only when a tare was asked, never after the pump has stopped. No tare within the window: nothing
+    changes, the zero stays the weight at the start. A tare that comes later is a weight that falls: the cup is estimated
+    (disturbed), then the flow sensors go on. Already at 0: no tare is asked. A second push shortly after the start stops the
+    extraction, as any push during one does.
+    **Limit:** what falls into the cup before the tared weight arrives is not counted (the scale takes it into its zero): the cup
+    ends over the target by that much. With a puck nothing falls that early; water without a puck, tared 1.5 s after the start,
+    loses about 3 g (2 s of flow at the very most).
   - **a short push of the encoder** outside the settings mode and the profile screen, at rest only (not while anything runs,
     nor while the drops after a weighed extraction are measured), with the scale there. Without a scale it still does nothing.
 - **The screen shows "g" instead of "ml"** wherever the volume is a weight: the target at rest while the weights arrive, the cup
@@ -1141,9 +1153,10 @@ own scale on the right (the Android app must be rebuilt to get it). Older entrie
 
 #### Calibration from the console (the "wizard")
 
-Steps run one at a time from the serial line, the machine at rest; each answers lines starting with `CAL` (or `ERR`). A start of the
-start button that waits for the tare of the scale is not "at rest": `ERR busy` (its extraction starts by itself, and the extraction and
-a step never own the pump together); the valve by hand (`o 1`) is refused the same way (`VALVE refused (busy)`).
+Steps run one at a time from the serial line, the machine at rest; each answers lines starting with `CAL` (or `ERR`). An extraction
+started by the start button in the very pass the line was read is not "at rest" either (the control checks again on its real state):
+`ERR busy`, the extraction and a step never own the pump together; the valve by hand (`o 1`) is refused the same way
+(`VALVE refused (busy)`).
 
 | Line | What it does |
 |---|---|

@@ -55,11 +55,24 @@ CJMCU-111 encoder, MAX31865 + PT100, heater driven by a model of the boiler, pum
   release (a push is reported 100 ms after its release). The long push is not concerned by the first rule. Counters printed and reset by
   the console letter `e` (`ENCODER pushes N | rejected after turn N | rejected gb N`, `CJMCU111::takeStatusLine()`). Tests `test_encoder`,
   `test_serial_console`, `test_machine`.
-- Tare (asked by the user 2026-12-08; REPLACES "outside the mode a short push does nothing" when the scale is there): the machine prints
-  the console line `TARE` (`MachineControl::askTare()`), the ESP32 bridge (`bridge/`) or the app tares the scale. At the start
-  button with the scale there and not within `TARE_ZERO_G` of 0, the pump waits for the tared weight (`tareStartPending_`,
-  `updateTareStart()`, `TARE_WAIT_MAX_MS` 2 s then starts anyway; a second push cancels). A short push of the encoder at rest
-  (`tareAsked()`: nothing running, no drops measured) asks a tare. Test `tare()` of `test_machine`; the weighed tests answer the TARE.
+- Tare (asked by the user 2026-12-08): the machine prints the console line `TARE` (`MachineControl::askTare()`), the ESP32 bridge
+  (`bridge/`) or the app tares the scale. A short push of the encoder at rest (`tareAsked()`: nothing running, no drops measured) asks
+  one. At the start button with the scale there and not within `TARE_ZERO_G` of 0, `TARE` is printed and THE PUMP STARTS AT ONCE, in
+  the very pass of the push (asked by the user 2026-12-21: the delay before the pump bothered them, "like haptic feedback"; nothing
+  falls into the cup for a while, so the tare runs in parallel). `MachineControl::startPushed()` always starts; nothing in the control
+  waits for the tare (no pending state, nothing in the snapshot; a second push simply stops the extraction). The line goes out before
+  the writes of the start, with the console budget of a running pump. The zero of the weighed cup is the weight at the start and is
+  taken AGAIN on the tared weight: `CupCounter::expectTare()` -> `ScaleVolume::expectTare()` / `tareArrived()` / `rezero()`, pure logic
+  in `volume/`: within `TARE_WINDOW_MS` (2 s) of the start, a weight within `TARE_ARRIVED_G` (1 g) of 0 whose step from what the scale
+  would read without a tare is at least `TARE_ZERO_G` and half the start weight; once per extraction, only if a tare was asked, not
+  after the pump stopped. `rezero()` restarts everything that compares two weights (cup, lift / jump samples, the flow of the weight
+  through `cleanSince_`, a disturbance in progress): never compare a weight from before the tare with one from after it. `begin()`
+  also keeps the weights from before the start out of the flow of the weight (a cup put down just before the push). Everything reads
+  the cup through `tareGrams()` (`scaleCupGrams()`: journal curve, arc, first drop), so the fall of the tare is nowhere. No tare in
+  the window: the zero stays the start weight. A tare after the window: a weight that falls (disturbed, then lost). LIMIT (accepted):
+  what falls into the cup before the tared weight arrives is not counted. Flush, warm up: no tare; "Manual" and "Time" start by the
+  start button like the others. Tests `tare()`, `startOnTare()` (against a twin started at 0), `calibrationAtStart()` of
+  `test_machine`, `test_scale_volume`; the weighed tests answer the TARE.
 - A turn over the result opens the profile screen (asked by the user 2026-12-08, "Toujours le profil"; REPLACES the direct CAL of the
   note below and `CALIBRATION_TIMEOUT_MS`, both removed): CAL is set in the settings mode only, and a change of profile withdraws it
   (my choice). Ignored while the water of the stop is counted. Test `turnOverResult()` of `test_machine`.
@@ -146,7 +159,7 @@ CJMCU-111 encoder, MAX31865 + PT100, heater driven by a model of the boiler, pum
   `CONSOLE_PASS_IDLE_MS` 1 s in all at rest, `CONSOLE_PASS_BUSY_MS` 100 ms in all while the pump may run; once spent, the rest of what
   the pass prints is dropped at once. `consoleStart(idle)` before each answer says which budget applies by the state at THAT moment
   (what the pass already waited counts against either): a line printed in the pass that switches the pump on is an answer of its own
-  (`updateCalibration()`). The console does not feed the watchdog. A reader that keeps up loses nothing (`s`
+  (`updateCalibration()`, the `TARE` of a start). The console does not feed the watchdog. A reader that keeps up loses nothing (`s`
   and `p` are under 1 KB); a slower one loses the end of what a pass prints: accepted by the user. Do not add a wait of its own to an
   answer. Tests `consolePassBudget()` and `calibrationLinesWait()` of `test_machine`, `test_serial_console`. `storage/BootLog` + `platformTrace()` (VBTBKR[500]) keep
   why and where it restarted. `../web/journal_viewer.html` (double-click `../web/read_journal.bat`: Chrome or Edge, Web Serial, sends `j`, closes the
@@ -381,7 +394,7 @@ CJMCU-111 encoder, MAX31865 + PT100, heater driven by a model of the boiler, pum
   `store_`, `storage_`), the settings in force (`settings_`) and the snapshot. Its public members are the only way in: the requests of
   the user (`model/MachineRequests.h`) and of the console (`model/ConsoleRequests.h`), both inherited publicly; `snapshot()`,
   `settings()`, `journal()`, read only; `replaceSettings()`; and the steps of a pass (`beginOutputs()`, `loadSettings()`,
-  `beginSensors()`; `scaleWeight()`, `scaleBatteryArrived()`, `startWaitsForTare()` / `updateTareStart()`, `updatePressure()`,
+  `beginSensors()`; `scaleWeight()`, `scaleBatteryArrived()`, `updatePressure()`,
   `updateWater()`, `pumpOn()`, `updateDimmer()`, `checkDimmerFault()`, `checkSteamTimeout()`, `snapshotStale()` /
   `updateStorage(now, screenQuiet)`, `updateProbe()`, `updateStandby()`, `updateHeater()`, `takeSnapshot()`, `enterSteamingWhenFree()`,
   `notePumpPass()`). It includes nothing of `ui/`, `display/`, `console/`, `app/` and never calls the interface: an event the interface
@@ -411,9 +424,9 @@ CJMCU-111 encoder, MAX31865 + PT100, heater driven by a model of the boiler, pum
   `settingsReplaced()`) goes through `UserInterface::withdrawCalibration()` / `ParameterPanel::withdrawCalibration()`: its edit ends and the
   volume is selected, never validated later; the weight is sent only while CAL is offered (`calibrationSelected()`), and
   `MachineControl::cupWeightEntered()` ignores it without `calOffered_` or while water runs (tests
-  `calWithdrawnThenValidated()`, `calWithdrawnValidatedAtNextStart()`, `weightWithoutOffer()`). Starts, stops, flush, warm up, tare and its wait, calibration,
+  `calWithdrawnThenValidated()`, `calWithdrawnValidatedAtNextStart()`, `weightWithoutOffer()`). Starts, stops, flush, warm up, tare, calibration,
   safeties, loss and journal are the control's. The start button during the measure of the drops leaves the settings mode WITHOUT going back
-  to the volume: on purpose. A turn while a start waits for the tare is validated at once (the control starts by itself). Tests
+  to the volume: on purpose. Tests
   `requestOrder()` (the interface alone, over a `RequestLog`) and `gesturesOnSnapshot()` of `test_machine`; its helpers take the snapshot again
   before a gesture made between two passes (`look()`).
 - The draft: `UserInterface::editor_` (`ui/ParameterEditor`). `ScreenController` only reads it, through `display/DraftView.h` (the narrow read-only view `ParameterEditor` implements: `settings()`, `active()`, `calibrationValue()`; `display/` includes nothing of `ui/`), given to `begin()`, and keeps what it draws
@@ -435,11 +448,10 @@ CJMCU-111 encoder, MAX31865 + PT100, heater driven by a model of the boiler, pum
   both sides: `settingsForChange()` (the draft is validated by `UserInterface::validateDraft()` BEFORE the value is
   built from the settings in force) and `applyRemoteSettings()` (`MachineControl::replaceSettings()` writes the journal entry that waits,
   then the settings; then the draft is replaced). The list `s` shows the settings in force, not the value being set (the only deviation). Test `consoleOnSnapshot()`.
-  A start that waits for the tare (`tareStartPending_`, `snapshot.tarePending`) is busy for `c` and `o 1` (review R2, 2026-12-21): the
-  extraction and a calibration never own the pump together (`updateTareStart()` also gives up the start if a calibration runs). Test
-  `calibrationDuringTare()`.
+  The extraction and a calibration never own the pump together (review R2, 2026-12-21): a `c` or `o 1` read in the very pass of a
+  start is refused by the control on its real state. Test `calibrationAtStart()`.
 - `model/MachineSnapshot.h` (step 3a of the same plan, 2026-12-20): plain values of what is SHOWN (temperature, heater, pressure,
-  extraction, arc progress, scale, modes) and of what the gestures are judged with (step 13c: `calibrating`, `tarePending`, `calOffered`,
+  extraction, arc progress, scale, modes) and of what the gestures are judged with (step 13c: `calibrating`, `calOffered`,
   `calEstimateMl`, `settingsLossMl`, `lastActivityAt`; the settings mode left it, it is the interface's own state), and the events to be seen once (`scaleBatteryLines`, a count, with `scaleBatteryAt`), taken once per pass by `MachineControl::takeSnapshot()` at the end of section 3 of `CoffeeMachine::update()`
   and read through `snapshot()`. One instance (`snapshot_`); the settings are not in it. Test `snapshot()` of `test_machine` compares
   it to the modules in every kind of pass. A value the screen needs goes into it, once.
@@ -517,7 +529,8 @@ CJMCU-111 encoder, MAX31865 + PT100, heater driven by a model of the boiler, pum
 - A push of the start button while the water after the stop is counted (`settlePending()`: STOP_SETTLE_MS 2 s, SCALE_SETTLE_MS 5 s
   weighed) starts NOTHING (review 2026-12-08): the journal line of the last extraction, its CAL and its learned delay come first.
 - The writes at the start of an extraction (`saveSettingsNow()`, `ExtractionJournal::prepare()`: a pending line, the rest of the
-  curve) are done BEFORE the pump starts; `ExtractionJournal::start()` writes nothing. The `s` list writes nothing (a learned delay
+  curve) are done BEFORE the pump starts (decided by the user; measured in the worst realistic case, `writesBeforeThePump()` of
+  `test_machine`: 5 block operations, about 250 ms; 7 at most by the code); `ExtractionJournal::start()` writes nothing. The `s` list writes nothing (a learned delay
   that waits is listed from RAM). `BootLog` keeps the start in RAM, `StorageScheduler::run()` writes it `BOOT_LOG_WRITE_DELAY_MS` (30 s) later:
   the block 7 is not erased at each start of a brown-out loop. `SettingsStore::save()` = ONE `flashWrite()` of 3 ranges.
 - Boiler on / off (asked by the user 2026-12-08, to leave the machine powered during the development): remote setting `boiler`

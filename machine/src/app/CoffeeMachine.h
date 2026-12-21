@@ -45,7 +45,7 @@ class CoffeeMachine : private ConsoleHost {
   private:
     // The steps of update(), in their order
     void updateConsole();      // the console: its commands, the lines of the phone, the weight of the scale, the battery
-    uint32_t updateInputs();   // section 1: the gestures (ui_), the start that waited for the tare, the timeout of the settings mode; returns "now"
+    uint32_t updateInputs();   // section 1: the gestures (ui_), the timeout of the settings mode; returns "now"
     void updateControl(uint32_t now);      // section 2: the pressure and its safety, the extraction, the cooldown, the calibration
     bool updateDimmer(uint32_t now, PerfScope &pass);   // the dimmer and its fault; true when this pass counts with the pump on
     void updateStorage(uint32_t now);      // the data flash, when neither the pump nor the screen would notice

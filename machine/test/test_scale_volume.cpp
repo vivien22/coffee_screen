@@ -25,6 +25,10 @@ struct Shot {
   float history[400];            // the real weight every 10 ms, for the lag of the scale
   int steps = 0;
   float offset = 150.0f;         // the cup on the scale, not tared: the extraction starts from its weight
+  uint32_t firstDropMs = 0;      // nothing reaches the cup before this time of pumping (a real puck: some seconds)
+  uint32_t pumpedMs = 0;
+  unsigned long tareAt = 0;      // the scale is tared at this time (0: never): from then on it shows the weight since that moment
+  float tareLostG = 0;           // what it showed in the cup at that moment: taken into its zero
 
   Shot() : c(f), e(4, 16, f, c) { e.begin(); c.setLossMl(0); t = 1000; }
 
@@ -33,6 +37,11 @@ struct Shot {
     if (!scaleOn || t % 100 != 0) return;
     const int back = (int)(SCALE_LAG_MS / 10);
     const float seen = steps > back ? history[(steps - back) % 400] : history[0];
+    if (tareAt != 0 && t >= tareAt) {
+      tareAt = 0;
+      tareLostG = seen;
+      offset = -seen;
+    }
     c.sample(roundf((offset + seen) * 10.0f) / 10.0f, t);
   }
 
@@ -41,8 +50,9 @@ struct Shot {
     if (PUMP == 1) {
       f.in += 5.0f * 0.010f;
       f.rate = 300;
-      cup += COFFEE_G_PER_S * 0.010f;
-      drip = dripG;
+      pumpedMs += 10;
+      if (pumpedMs > firstDropMs) cup += COFFEE_G_PER_S * 0.010f;
+      drip = pumpedMs > firstDropMs ? dripG : 0.0f;
     } else {
       f.rate = 0;
       const float d = drip < 0.04f ? drip : 0.04f;   // 4 g/s while it drips
@@ -61,12 +71,18 @@ struct Shot {
   }
 
   // One extraction up to its end and the measure after it; returns the real weight in the cup when the pump stopped
+  int tareAfterMs = -1;          // run(): the machine asks for a tare at the start, and the scale is tared this long after it
   float run(uint16_t target) {
     f.in = f.out = 0; cup = 0; drip = 0;
     for (int i = 0; i < 400; i++) history[i] = 0;
     steps = 0;
+    pumpedMs = 0;
     settleScale();
     e.start(t, 0, 0);
+    if (tareAfterMs >= 0) {   // as the machine does at the start button: the tare is asked, the pump is already on
+      c.expectTare(t);
+      tareAt = t + (unsigned long)tareAfterMs;
+    }
     float atStop = -1;
     for (int i = 0; i < 12000 && (e.isActive() || e.settlePending()); i++) {
       const bool was = (PUMP == 1);
@@ -283,6 +299,214 @@ int main() {
     CHECK(!s.e.calibratable() && !s.c.scaleStopDelayLearned());
     // the estimate (the water): the simulated puck keeps 3 ml/s, far more than a full one, so it ends above the real cup
     CHECK(s.e.volumeMl() >= 30 && s.e.volumeMl() <= 39 && s.e.volumeMl() > s.cup);
+  }
+
+  // ---- ScaleVolume alone: the tare asked at the start arrives after it (the pump does not wait for it). The zero of the cup is taken
+  //      again on the tared weight; nothing measured before it is compared with what comes after
+  {
+    struct Rig {
+      FlowSensor f; FlowVolume flow; Scale scale; ScaleVolume v;
+      float raw;
+      Rig(float start) : flow(f), v(flow, scale), raw(start) {
+        t = 100000;
+        for (int i = 0; i < 12; i++) weigh(raw);   // the scale is there, the cup on it
+        v.begin();
+      }
+      void weigh(float grams) { t += 100; raw = grams; scale.sample(grams, t); v.update(t, false); }
+      void pass(unsigned long ms) { t += ms; v.update(t, false); }   // a pass between two weights
+    };
+    const float LIVE_TOL = 0.001f;
+
+    // the tared weight 300 ms after the start: the cup reads 0 from it, the fall of 120 g is no disturbance
+    {
+      Rig r(120.0f);
+      r.v.expectTare(t);
+      r.weigh(120.0f); r.weigh(120.1f);
+      CHECK(r.v.tareGrams() == 120.0f && std::fabs(r.v.cupLiveMl(false) - 0.1f) < LIVE_TOL);
+      r.weigh(0.0f);
+      CHECK(!r.v.disturbed() && r.v.healthy() && r.v.tareGrams() == 0.0f && r.v.cupLiveMl(false) == 0.0f && r.v.cupMl(false) == 0);
+      CHECK(r.v.cupRateMlPerSec() == 0.0f);
+      // the cup fills (0.2 g more every 150 ms): the flow of the weight is made of the weights since the tare alone (with those before it, the window
+      // of 1 s would give about -120 g/s), and the cup carried on between two samples never goes back
+      float worst = 0.0f, last = 0.0f;
+      for (int i = 1; i <= 30; i++) {
+        r.weigh(0.2f * i);
+        const float rate = r.v.cupRateMlPerSec();
+        if (rate < 0.0f || rate > 1.5f) worst = rate;
+        CHECK(!r.v.disturbed());
+        r.pass(50);
+        CHECK(r.v.cupLiveMl(false) >= last - LIVE_TOL && r.v.cupLiveMl(false) <= 0.2f * i + 0.3f);
+        last = r.v.cupLiveMl(false);
+      }
+      CHECK(worst == 0.0f && std::fabs(r.v.cupRateMlPerSec() - 0.2f / 0.150f) < 0.05f && r.v.cupMl(false) == 6);
+      // only once: the scale tared again later in the window is a weight that falls
+      Rig again(120.0f);
+      again.v.expectTare(t);
+      again.weigh(0.0f); CHECK(again.v.tareGrams() == 0.0f);
+      for (int i = 1; i <= 8; i++) again.weigh(0.3f * i);
+      again.weigh(0.0f);
+      CHECK(again.v.tareGrams() == 0.0f && again.v.cupLiveMl(false) <= 0.0f + LIVE_TOL);   // 2.4 g under what it was: not a new zero
+    }
+    // the cup put on the scale just before the push (the pump starts at once): the rise of the weight before the start is not a flow
+    // into the cup, nothing is anticipated from it
+    {
+      Rig r(0.0f);
+      r.weigh(40.0f); r.weigh(120.0f);
+      r.v.begin();
+      r.v.expectTare(t);
+      r.pass(50);
+      CHECK(r.v.cupRateMlPerSec() == 0.0f && r.v.anticipationMl() == 0.0f && r.v.cupLiveMl(false) == 0.0f);
+      r.weigh(120.0f); r.weigh(120.0f);
+      CHECK(r.v.cupRateMlPerSec() == 0.0f && r.v.anticipationMl() == 0.0f && !r.v.disturbed());
+      r.weigh(0.0f); r.weigh(0.0f); r.weigh(0.0f); r.weigh(0.0f);
+      CHECK(r.v.tareGrams() == 0.0f && r.v.cupRateMlPerSec() == 0.0f && r.v.anticipationMl() == 0.0f && !r.v.disturbed());
+    }
+    // the first weight after the tare already holds the drops that fell since: within TARE_ARRIVED_G of 0, it is the zero
+    {
+      Rig r(120.0f);
+      r.v.expectTare(t);
+      r.weigh(0.8f);
+      CHECK(!r.v.disturbed() && r.v.tareGrams() == 0.8f && r.v.cupLiveMl(false) == 0.0f);
+    }
+    // late in the window (1.9 s), and a scale that was under 0 (something taken off it before the start): a rise to 0 is the tare too
+    {
+      Rig r(120.0f);
+      r.v.expectTare(t);
+      for (int i = 0; i < 18; i++) r.weigh(120.0f);
+      r.weigh(0.1f);
+      CHECK(!r.v.disturbed() && r.v.tareGrams() == 0.1f);
+      Rig under(-30.0f);
+      under.v.expectTare(t);
+      under.weigh(-30.0f); under.weigh(0.0f);
+      CHECK(!under.v.disturbed() && under.v.tareGrams() == 0.0f && under.v.cupLiveMl(false) == 0.0f);
+    }
+    // a weight on its way down (a scale that shows one) starts a disturbance; the tared weight that follows ends it, as the zero
+    {
+      Rig r(120.0f);
+      r.v.expectTare(t);
+      r.weigh(120.0f); r.weigh(60.0f);
+      CHECK(r.v.disturbed() && r.v.tareGrams() == 120.0f);
+      r.weigh(0.0f);
+      CHECK(!r.v.disturbed() && !r.v.estimated() && r.v.tareGrams() == 0.0f && r.v.cupLiveMl(false) == 0.0f);
+      for (int i = 1; i <= 12; i++) { r.weigh(0.2f * i); CHECK(!r.v.disturbed()); }
+      CHECK(std::fabs(r.v.cupRateMlPerSec() - 2.0f) < 0.1f);
+    }
+    // a fall that does not end near 0 (the cup taken halfway) is not the tare: disturbed, the zero stays
+    {
+      Rig r(120.0f);
+      r.v.expectTare(t);
+      r.weigh(120.0f); r.weigh(60.0f); r.weigh(60.0f); r.weigh(60.0f);
+      CHECK(r.v.disturbed() && r.v.tareGrams() == 120.0f);
+    }
+    // no tare was asked: a weight that falls to 0 is the cup taken away, as ever
+    {
+      Rig r(120.0f);
+      r.weigh(120.0f); r.weigh(0.0f);
+      CHECK(r.v.disturbed() && r.v.tareGrams() == 120.0f);
+    }
+    // the tare never comes: nothing changes, the zero is the weight at the start
+    {
+      Rig r(120.0f);
+      r.v.expectTare(t);
+      for (int i = 1; i <= 40; i++) { r.weigh(120.0f + 0.2f * i); CHECK(!r.v.disturbed()); }
+      CHECK(r.v.tareGrams() == 120.0f && r.v.cupMl(false) == 8 && std::fabs(r.v.cupRateMlPerSec() - 2.0f) < 0.1f);
+    }
+    // the tare comes after the window: the cup taken away (disturbed, the cup estimated; lost after SCALE_DISTURB_MAX_MS)
+    {
+      Rig r(120.0f);
+      r.v.expectTare(t);
+      for (uint32_t i = 0; i < TARE_WINDOW_MS / 100; i++) r.weigh(120.0f);
+      r.weigh(0.0f);
+      CHECK(r.v.disturbed() && r.v.healthy() && r.v.tareGrams() == 120.0f && r.v.cupLiveMl(false) == 0.0f);
+      for (uint32_t i = 0; i <= SCALE_DISTURB_MAX_MS / 100; i++) r.weigh(0.0f);
+      CHECK(!r.v.healthy());
+    }
+    // a light cup (0.8 g: a tare is asked from TARE_ZERO_G): its noise is not a tare, the real one is
+    {
+      Rig r(0.8f);
+      r.v.expectTare(t);
+      r.weigh(0.9f); r.weigh(0.6f); r.weigh(0.8f);
+      CHECK(r.v.tareGrams() == 0.8f && !r.v.disturbed());
+      r.weigh(0.0f);
+      CHECK(r.v.tareGrams() == 0.0f && r.v.cupLiveMl(false) == 0.0f && !r.v.disturbed());
+    }
+    // the pump stopped before the tare came (a second push): the measure after the stop is not re-zeroed, the fall ends it and the
+    // result stays the last good weight
+    {
+      Rig r(120.0f);
+      r.v.expectTare(t);
+      r.weigh(120.3f);
+      r.v.beginSettle(t, 0.0f, 0.0f, true);
+      r.weigh(0.0f);
+      CHECK(r.v.tareGrams() == 120.0f && r.v.settle(t) && !r.v.settlePending());
+      r.weigh(0.0f);
+      CHECK(r.v.cupMl(false) == 0 && std::fabs(r.v.cupLiveMl(false) - 0.3f) < LIVE_TOL);
+    }
+  }
+
+  // ---- the same through the extraction: started on a cup of 150 g that is tared a moment later, it stops on the target WEIGHT as a
+  //      twin that started on a scale at 0 does (nothing falls into the cup for the first seconds, as with a real puck)
+  {
+    Shot zero;
+    zero.offset = 0.0f; zero.firstDropMs = 3000;
+    const float zeroAtStop = zero.run(36);
+    CHECK(zero.e.weighed() && zero.e.endReason() == END_TARGET && std::fabs(zero.e.volumeMl() - zero.cup) <= 0.6f);
+
+    const int after[3] = { 300, 1500, 1900 };
+    for (int k = 0; k < 3; k++) {
+      Shot s;
+      s.firstDropMs = 3000; s.tareAfterMs = after[k];
+      const float atStop = s.run(36);
+      printf("tare %4d ms after the start: cup %.2f g (twin from 0: %.2f g), result %u (twin %u)\n", after[k], s.cup, zero.cup,
+             (unsigned)s.e.volumeMl(), (unsigned)zero.e.volumeMl());
+      CHECK(s.offset == 0.0f && s.tareLostG == 0.0f);                 // (the scale was tared, with nothing in the cup yet)
+      CHECK(s.e.weighed() && !s.c.scaleLost() && !s.c.estimated() && s.e.endReason() == END_TARGET && s.e.calibratable());
+      CHECK(std::fabs(atStop - zeroAtStop) <= 0.05f && std::fabs(s.cup - zero.cup) <= 0.05f && s.e.volumeMl() == zero.e.volumeMl());
+      CHECK(s.c.scaleStopDelayLearned() && s.c.scaleStopDelaySeconds() == zero.c.scaleStopDelaySeconds());   // and learns the same
+    }
+
+    // the tare never comes: the zero stays the weight at the start, the same cup again
+    {
+      Shot s;
+      s.firstDropMs = 3000;
+      s.e.start(t, 0, 0);   // (run() below starts it again: the scale must be asked without ever being tared)
+      s.e.stop(EXTRACTION_FINISHED);
+      s.tareAfterMs = 1 << 30;
+      const float atStop = s.run(36);
+      CHECK(s.offset == 150.0f && s.e.weighed() && !s.c.scaleLost() && s.e.endReason() == END_TARGET);
+      CHECK(std::fabs(atStop - zeroAtStop) <= 0.05f && s.e.volumeMl() == zero.e.volumeMl());
+    }
+
+    // the tare comes after the window: the cup taken away. The extraction goes on with the estimate (a short one ends on it, and
+    // calibrates nothing), then with the flow sensors
+    {
+      Shot s;
+      s.firstDropMs = 3000; s.tareAfterMs = (int)TARE_WINDOW_MS + 500;
+      s.run(36);
+      CHECK(s.offset == 0.0f && s.e.weighed() && s.c.estimated() && !s.e.calibratable() && s.e.endReason() == END_TARGET);
+      Shot longer;
+      longer.firstDropMs = 3000; longer.tareAfterMs = (int)TARE_WINDOW_MS + 500;
+      longer.run(80);
+      CHECK(longer.offset == 0.0f && !longer.e.weighed() && longer.c.scaleLost() && longer.e.endReason() == END_TARGET);
+    }
+
+    // What is lost: the coffee that fell before the tared weight arrived is not counted (the scale took it into its zero). Water
+    // without a puck falls from the start: the cup ends over the target by what the scale showed when it was tared, and by nothing
+    // more; that cannot be more than the flow for TARE_WINDOW_MS.
+    {
+      Shot plain;
+      plain.offset = 0.0f;
+      plain.run(36);
+      Shot s;
+      s.tareAfterMs = 1500;
+      s.run(36);
+      printf("water from the start, tare after 1.5 s: %.2f g not counted, cup %.2f g (%.2f g from 0), result %u\n", s.tareLostG, s.cup,
+             plain.cup, (unsigned)s.e.volumeMl());
+      CHECK(s.e.weighed() && !s.c.scaleLost() && s.e.endReason() == END_TARGET);
+      CHECK(s.tareLostG > 1.5f && s.tareLostG <= COFFEE_G_PER_S * TARE_WINDOW_MS / 1000.0f);
+      CHECK(std::fabs((s.cup - plain.cup) - s.tareLostG) <= 0.3f);
+      CHECK(std::fabs(s.e.volumeMl() - (s.cup - s.tareLostG)) <= 0.6f);
+    }
   }
 
   if (fails == 0) printf("test_scale_volume: ALL OK\n");

@@ -7,7 +7,7 @@
       temperature probe ──> heater controller (+ the flow of the extraction)
       extraction, temperature, heater, modes ──> the snapshot ──> whoever shows the machine
 
-  What it does: starts, stops, flush, warm up, the tare and its wait, the calibration of the pressure, the safeties (overpressure,
+  What it does: starts, stops, flush, warm up, the tare, the calibration of the pressure, the safeties (overpressure,
   dimmer), the loss and its corrections (CAL, the scale), the journal of the extractions, the writes to the data flash. The modules
   (TemperatureSensor, HeaterController, ExtractionController, CupCounter, ShotLearning, MachineModes...) do not know each other:
   every decision that involves several of them is here.
@@ -73,7 +73,7 @@ class MachineControl : public MachineRequests, public ConsoleRequests, private M
     // ----- What the user asks (MachineRequests, sent by ui/UserInterface) -----
     void activity(uint32_t at) override;
     void wake() override;
-    void startPushed() override;   // extraction running: handleExtractionPush(); nothing running: the tare if needed, then the start
+    void startPushed() override;   // extraction running: handleExtractionPush(); nothing running: the start, at once (and the tare if needed)
     void selectPushed(bool warm) override;   // short (flush, or its stop), double or long (warm up)
     void tareAsked() override;     // short push of the encoder: a tare, when nothing runs and the scale is there
     void steamSwitched(bool closed) override;
@@ -110,10 +110,6 @@ class MachineControl : public MachineRequests, public ConsoleRequests, private M
     void scaleWeight(float grams, uint32_t at) { cup_.sample(grams, at); }   // a weight of the Bluetooth scale (volume/Scale.h)
     void scaleBatteryArrived(uint8_t percent, uint32_t at);   // its battery: the scale has just connected
 
-    // After the gestures: the extraction asked by the start button waits for the tared weight
-    bool startWaitsForTare() const { return tareStartPending_; }
-    void updateTareStart(uint32_t now);
-
     void updatePressure(uint32_t now);   // the transducer, filtered, and the overpressure safety
     void updateWater(uint32_t now);      // what drives the pump and the valve: the extraction, the cooldown, the calibration, the valve by hand
 
@@ -145,7 +141,7 @@ class MachineControl : public MachineRequests, public ConsoleRequests, private M
 
   private:
     void startExtraction(uint32_t pressTime);   // write the settings and start the AUTO extraction
-    void askTare();            // the line "TARE" on the console: the bridge or the phone app tares the scale
+    void askTare(bool idle);   // the line "TARE" on the console: the bridge or the phone app tares the scale (idle: nothing is starting)
     void handleExtractionPush();   // what the start / stop button does while something runs: end the extraction, the flush or the warm up
     void startFlush();         // push of the select button, nothing running
     void startWarm();          // double or long push of the select button: replaces the flush
@@ -182,8 +178,6 @@ class MachineControl : public MachineRequests, public ConsoleRequests, private M
 
     StartSettings startSettings_;     // the settings the last extraction started with (for the journal, JournalLines.h)
     uint32_t slowPassUs_ = 0;         // the longest pass with the pump running in the extraction going on (for the journal, Journal.h)
-    bool tareStartPending_ = false;   // the start button was pushed, the extraction waits for the tared weight (updateTareStart)
-    uint32_t tareAskedAt_ = 0;
     uint8_t scaleBattery_ = 0;        // the battery of the scale (%), from its last line
     bool scaleBatteryKnown_ = false;  // a battery line was received: it is shown again when the scale goes
     uint8_t scaleBatteryLines_ = 0;   // how many were received (wraps around) and when the last one came: the interface sees the scale

@@ -15,7 +15,7 @@
   validated, the settings mode left, a profile chosen, a start, the steaming mode. The loss alone goes the other way: the control corrects
   it, the draft follows the snapshot (followMachine()).
 
-  Not here: starts, stops, flush, warm up, tare and its wait, calibration, safeties, loss, journal. They are the control's, which
+  Not here: starts, stops, flush, warm up, tare, calibration, safeties, loss, journal. They are the control's, which
   never calls this class: the application (app/CoffeeMachine) calls its steps in the order of the pass, and tells it what the snapshot
   cannot say (settingsReplaced()).
 

@@ -73,7 +73,6 @@ struct MachineSnapshot {
 
   // ----- What the gestures need to know -----
   bool calibrating = false;         // a step of the calibration of the pressure runs (console line c): a push stops it, nothing else
-  bool tarePending = false;         // the start button was pushed, the extraction waits for the tared weight: a second push cancels it
   bool calOffered = false;          // the last extraction can be calibrated with the weight of its cup (CAL is in the menu)...
   uint16_t calEstimateMl = 0;       // ...and what it gave: the first value of CAL
   float settingsLossMl = 0.0f;      // the loss of the settings in force: the control corrects it (CAL, scale), the draft follows

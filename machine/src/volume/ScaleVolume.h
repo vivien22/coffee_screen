@@ -19,6 +19,16 @@
   the scale, Bluetooth, the phone) and the drops of the puck go on after the stop, the delay takes both. Between two samples the cup
   goes on at the flow of the weight, for SCALE_EXTRAPOLATE_MAX_MS at most.
 
+  The scale tared right after the start (asked by the user 2026-12-21: the pump does not wait for the tare, see
+  MachineControl::startPushed()): when the machine has asked for a tare (expectTare()), the weight falls from the weight at the start to
+  about 0 a moment later. That fall is the tare, not the cup taken away: the zero of the cup is taken AGAIN on that weight (rezero()),
+  once, and only within TARE_WINDOW_MS of the start. Everything that compares two weights starts again from it (the samples of the
+  lift and of the jump, the flow of the weight, a disturbance in progress): no weight from before the tare is ever compared with one
+  from after it. The tared weight is recognised by where it lands (within TARE_ARRIVED_G of 0) and by its step from what the scale
+  would read without a tare (at least TARE_ZERO_G, and half the weight at the start: the noise of a light cup is not a tare).
+  What fell into the cup before the tared weight arrived is not counted: the scale has taken it into its zero. Without a tare in the
+  window the zero stays the weight at the start; a tare that comes later is a weight that falls (disturbed, then lost).
+
   The last good weight is kept: a disturbance while the drops after the stop are measured ends that measure (nothing learned) and the
   result stays the weight it had. A cup being LIFTED passes through every weight on its way down: a weight more than SCALE_LIFT_G
   under the highest of the last SCALE_LIFT_SAMPLES is not followed, the result stays that peak (2026-12-11, journal #180 said 7 g
@@ -51,10 +61,14 @@ class ScaleVolume : public Volume {
     void update(uint32_t now, bool pressurePhase) override;
     void end() override { flow_.end(); }
 
+    // The scale has just been asked to tare (the extraction started at now, on a weight that was not 0): its tared weight, if it
+    // comes within TARE_WINDOW_MS, is the new zero of the cup (see the top of the file). Call it right after begin().
+    void expectTare(uint32_t now);
+
     // How fast the delay of the stop is learned (a setting of the phone)
     void setLearningGain(float gain) { stopDelay_.setGain(gain); }
 
-    // The weight when the extraction started
+    // The zero of the cup: the weight when the extraction started, or the tared weight that came after it
     float tareGrams() const { return tareG_; }
 
     // The water stays the one of the flow sensors
@@ -86,11 +100,19 @@ class ScaleVolume : public Volume {
     void updateDisturbed(uint32_t now);
     // The cup of the flow sensors (In - Out - loss), never under 0
     float flowCupMl();
+    // The tare that was asked has arrived with the last weight (see the top of the file)
+    bool tareArrived(uint32_t now) const;
+    // The last weight is the new zero of the cup: everything restarts from it
+    void rezero();
+    // The samples kept for the lift and the jump start again from the weight of the last sample (the cup: weight)
+    void restartRecent(float weight);
 
     FlowVolume &flow_;
     Scale &scale_;
     StopDelay stopDelay_;
-    float tareG_ = 0.0f;       // the weight when the extraction started
+    float tareG_ = 0.0f;       // the zero of the cup: the weight when the extraction started (or the tared weight, see expectTare())
+    bool tareExpected_ = false;   // a tare was asked at the start and has not come yet (TARE_WINDOW_MS at most)
+    uint32_t tareAskedAt_ = 0;
     float cupG_ = 0.0f;        // the last good weight in the cup (since the start)
     float cupLiveG_ = 0.0f;    // the same, carried on at the flow since that sample
     float rateG_ = 0.0f;       // the flow into the cup (g/s) at the last good sample

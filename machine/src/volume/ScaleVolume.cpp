@@ -16,15 +16,53 @@ void ScaleVolume::begin() {
   flow_.begin();
   stopDelay_.cancel();   // a new extraction ends the measure of the previous one
   tareG_ = scale_.grams();
+  tareExpected_ = false;
   cupG_ = cupLiveG_ = rateG_ = 0.0f;
-  disturbed_ = lost_ = estimated_ = frozen_ = cleaned_ = gone_ = false;
+  disturbed_ = lost_ = estimated_ = frozen_ = gone_ = false;
+  // The flow of the weight is made of the weights since the start alone: a cup put on the scale a moment before the push (the pump
+  // starts at once) is not a flow into the cup, and would stop a small target at once through the anticipation
+  cleaned_ = true;
+  cleanSince_ = scale_.sampledAt();
   goodCupMl_ = flowCupMl();
   // Only the weights since the start count for the lift and the jump (before it, the scale may have been tared); the start is the first
+  restartRecent(0.0f);
+}
+
+void ScaleVolume::restartRecent(float weight) {
   recentCount_ = 1;
   recentNewest_ = 0;
-  recentG_[0] = 0.0f;
+  recentG_[0] = weight;
   recentWater_[0] = flow_.waterLiveMl();
   recentAt_ = scale_.sampledAt();
+}
+
+void ScaleVolume::expectTare(uint32_t now) {
+  tareExpected_ = true;
+  tareAskedAt_ = now;
+}
+
+// The last weight is the one of a scale that has just been tared: near 0, and far enough from what the scale would read without a
+// tare (the zero plus the cup so far) for the step not to be the noise of a light cup.
+bool ScaleVolume::tareArrived(uint32_t now) const {
+  if (!scale_.fresh(now)) {
+    return false;
+  }
+  const float raw = scale_.grams();
+  const float step = fabsf(tareG_ + cupG_ - raw);
+  return fabsf(raw) <= TARE_ARRIVED_G && step >= TARE_ZERO_G && step >= fabsf(tareG_) / 2.0f;
+}
+
+// The zero of the cup is taken again on the last weight (the tared one). Nothing that was measured before may be compared with what
+// comes after: the cup restarts at 0, the samples of the lift and the jump from this one, the flow of the weight from this sample only
+// (cleanSince_), and a disturbance that the fall itself (or a weight on its way down) had started is over.
+void ScaleVolume::rezero() {
+  tareG_ = scale_.grams();
+  cupG_ = cupLiveG_ = rateG_ = 0.0f;
+  disturbed_ = estimated_ = gone_ = false;
+  cleaned_ = true;
+  cleanSince_ = scale_.sampledAt();
+  goodCupMl_ = flowCupMl();
+  restartRecent(0.0f);
 }
 
 float ScaleVolume::flowCupMl() {
@@ -44,6 +82,17 @@ void ScaleVolume::disturb(uint32_t now, float anchorG) {
 void ScaleVolume::update(uint32_t now, bool pressurePhase) {
   flow_.update(now, pressurePhase);
   now_ = now;
+
+  // The tare asked at the start: its weight is the new zero, once, and only while it is expected (see ScaleVolume.h). Checked before
+  // anything else looks at the weight: the fall of the tare must not be seen as the cup taken away.
+  if (tareExpected_) {
+    if ((uint32_t)(now - tareAskedAt_) >= TARE_WINDOW_MS) {
+      tareExpected_ = false;   // it did not come: the zero stays the weight at the start
+    } else if (tareArrived(now)) {
+      tareExpected_ = false;
+      rezero();
+    }
+  }
 
   if (lost_ || frozen_) {
     cupLiveG_ = cupG_;   // the last good weight stays
@@ -138,11 +187,7 @@ void ScaleVolume::updateDisturbed(uint32_t now) {
     cupG_ = cupLiveG_ = weight;
     rateG_ = scale_.rateGramsPerSec(SCALE_STABLE_MS);
     goodCupMl_ = flowCupMl();
-    recentCount_ = 1;
-    recentNewest_ = 0;
-    recentG_[0] = weight;
-    recentWater_[0] = flow_.waterLiveMl();
-    recentAt_ = seenAt_;
+    restartRecent(weight);
   }
 }
 
@@ -155,6 +200,7 @@ uint16_t ScaleVolume::cupMl(bool manual) {
 void ScaleVolume::beginSettle(uint32_t now, float waterAtStop, float rateAtStop, bool learn) {
   (void)waterAtStop;
   (void)rateAtStop;
+  tareExpected_ = false;   // the pump has stopped: a weight that falls from here on is the cup taken away, the result must not move
   estimated_ = disturbed_;
   stopDelay_.beginSettle(now, cupLiveG_, rateG_, learn && rateG_ >= SCALE_LEARN_MIN_G_PER_S && !disturbed_);
 }

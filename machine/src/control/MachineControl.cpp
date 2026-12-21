@@ -306,7 +306,6 @@ void MachineControl::takeSnapshot(uint32_t now) {
   s.lastActivityAt = modes_.lastActivityAt();
 
   s.calibrating = calibration_.active();
-  s.tarePending = tareStartPending_;
   s.calOffered = calOffered_;
   s.calEstimateMl = calEstimateMl_;
   s.settingsLossMl = settings_.loss;
@@ -469,14 +468,10 @@ void MachineControl::startExtraction(uint32_t pressTime) {
 //   an extraction waits for water (paused): it goes on;
 //   something is running: it is ended (extraction, MANUAL, flush, warm up);
 //   after a no-water error: the error is cleared, nothing is started;
-//   nothing is running: an extraction starts (what was being set was validated by the interface, before the push).
+//   nothing is running: an extraction starts, in this very pass (what was being set was validated by the interface, before the push).
 void MachineControl::startPushed() {
   if (modes_.steaming()) {
     return;   // the steaming mode has no extraction
-  }
-  if (tareStartPending_) {
-    tareStartPending_ = false;   // a second push while the start waits for the tare: nothing starts
-    return;
   }
   if (stopCalibration("button")) {
     return;   // the push stops the calibration, nothing else
@@ -510,21 +505,27 @@ void MachineControl::startPushed() {
     return;
   }
 
-  // The scale is there and not at 0: it is tared first, and the extraction starts on the tared weight (updateTareStart). Its zero is the
-  // weight at the start: a tare that came after it would look like the cup taken away.
+  // The pump starts AT ONCE (asked by the user 2026-12-21: the push must be felt, like a haptic feedback), whatever the scale reads.
+  // The scale that is there and not at 0 is asked to tare in parallel: nothing falls into the cup for a while, the tared weight has
+  // the time to come. Until it does the zero of the cup is the weight at the start; the cup counter takes the zero again on the tared
+  // weight (CupCounter::expectTare(), ScaleVolume.h), or keeps the first one if no tare comes. The line goes out BEFORE the writes of
+  // the start (a block of the data flash is ~50 ms each): the scale is being tared meanwhile. It is printed as with the pump on, which
+  // starts in this pass: a reader that stalls must not delay it more than any pass of an extraction may wait.
   const uint32_t now = millis();
-  if (cup_.scaleReady(now) && fabsf(cup_.scaleGrams()) >= TARE_ZERO_G) {
-    askTare();
-    tareStartPending_ = true;
-    tareAskedAt_ = now;
-    return;
+  const bool tare = cup_.scaleReady(now) && fabsf(cup_.scaleGrams()) >= TARE_ZERO_G;
+  if (tare) {
+    askTare(false);
   }
   startExtraction(now);
+  if (tare && extraction_.isActive()) {
+    cup_.expectTare(now);
+  }
 }
 
 // The bridge (or the phone app) reads the line and tares the scale; nothing comes back but the weights. Nobody reading: dropped.
-void MachineControl::askTare() {
-  consoleStart(true);   // nothing runs: the pump is off
+// idle: nothing runs and nothing is about to (which wait of the console applies, platform/ConsoleOut.h).
+void MachineControl::askTare(bool idle) {
+  consoleStart(idle);
   consolePrintln("TARE");
 }
 
@@ -533,28 +534,9 @@ void MachineControl::askTare() {
 void MachineControl::tareAsked() {
   const uint32_t now = millis();
   const bool idle = !extraction_.isActive() && !extraction_.hasNoWaterError() && !extraction_.settlePending() &&
-                    !modes_.steaming() && !modes_.cooldown() && !tareStartPending_;
+                    !modes_.steaming() && !modes_.cooldown();
   if (idle && cup_.scaleReady(now)) {
-    askTare();
-  }
-}
-
-// The extraction asked by the start button starts on the first weight near 0, or after TARE_WAIT_MAX_MS whatever it reads (a tare
-// that never came: the weight at the start is the zero, as without a tare), or at once if the scale went away. Something else that
-// started meanwhile (a flush, the steaming mode) cancels it. So does a calibration of the pressure, which owns the pump: it is refused
-// while the start waits, this only keeps the rule "never both" whatever the order of the requests.
-void MachineControl::updateTareStart(uint32_t now) {
-  if (!tareStartPending_) {
-    return;
-  }
-  if (extraction_.isActive() || calibration_.active() || modes_.steaming() || modes_.standby() || modes_.cooldown()) {
-    tareStartPending_ = false;
-    return;
-  }
-  const bool tared = cup_.scaleReady(now) && fabsf(cup_.scaleGrams()) < TARE_ZERO_G;
-  if (tared || !cup_.scaleReady(now) || (uint32_t)(now - tareAskedAt_) >= TARE_WAIT_MAX_MS) {
-    tareStartPending_ = false;
-    startExtraction(now);
+    askTare(true);
   }
 }
 
@@ -640,8 +622,7 @@ void MachineControl::updateCalibration(uint32_t now) {
 }
 
 // Console line o (the text is ConsoleCommands'): the valve by hand. Refused when anything runs (the pump or the valve belong to it), checked
-// on the real state: another command of this pass may have started a calibration. A start that waits for the tare counts as running (its
-// extraction will set the valve).
+// on the real state: another command of this pass may have started a calibration.
 bool MachineControl::openValve(bool open) {
   if (!open) {
     if (manualValve_) {
@@ -650,7 +631,7 @@ bool MachineControl::openValve(bool open) {
     }
     return true;
   }
-  if (busy() || tareStartPending_ || calibration_.active() || modes_.cooldown() || extraction_.pressureLocked()) {
+  if (busy() || calibration_.active() || modes_.cooldown() || extraction_.pressureLocked()) {
     return false;
   }
   manualValve_ = true;
@@ -658,11 +639,11 @@ bool MachineControl::openValve(bool open) {
   return true;
 }
 
-// Console line c (opv, filter): checked again here with the real state, the snapshot of the console may be older than a command of this pass.
-// A start that waits for the tare counts as running: its extraction starts by itself on the tared weight, and the extraction and the
-// calibration must never own the pump together.
+// Console line c (opv, filter): checked again here with the real state, the snapshot of the console may be older than a command of this
+// pass (the start button pushed in it: the extraction runs, the snapshot does not say so yet). The extraction and the calibration must
+// never own the pump together.
 bool MachineControl::startCalibration(PressureCalibrationStep step, uint32_t now, uint8_t level) {
-  if (calibration_.active() || busy() || tareStartPending_ || extraction_.state() == EXTRACTION_ERROR_NO_WATER || modes_.standby()) {
+  if (calibration_.active() || busy() || extraction_.state() == EXTRACTION_ERROR_NO_WATER || modes_.standby()) {
     return false;
   }
   modes_.noteActivity(now);   // no standby in the middle of it
