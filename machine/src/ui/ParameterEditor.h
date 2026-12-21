@@ -62,6 +62,8 @@ class ParameterEditor final : public DraftView {
     bool calibrationChanged() const { return calibrationValue_ != calibrationStart_; }   // a weight was entered in CAL
 
   private:
+    friend struct ParameterEditorTestAccess;   // the host tests (test/stubs/MachineTestAccess.h)
+
     bool available(ActiveParameter parameter) const;   // the parameter is in the cycle
 
     Settings settings_ = {};

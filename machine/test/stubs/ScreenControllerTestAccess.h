@@ -25,6 +25,27 @@ struct ScreenControllerTestAccess {
 
   // The size the duration is drawn with while `active` is selected: the decision, before any frame of the fade that follows it
   static TextSize durationSize(const ScreenController &screen, ActiveParameter active) { return screen.durationSize(active); }
+
+  // ----- What the screen was told and holds, for the tests of the machine as a whole (test_machine.cpp). Its drawing functions are
+  // replaced there by a log of the calls: a call says what was drawn at one moment, not what the screen holds now, and nothing is
+  // logged for the ring.
+  static uint8_t arcTarget(const ScreenController &screen) { return screen.arcTarget_; }   // segments of the ring wanted
+  static uint8_t arcShown(const ScreenController &screen) { return screen.arcShown_; }     // segments drawn
+  static bool holdArc(const ScreenController &screen) { return screen.holdArc_; }          // the ring shows the hold of the encoder
+  static int16_t volumeShown(const ScreenController &screen) { return screen.volumeShown_; }
+  static int16_t durationShown(const ScreenController &screen) { return screen.durationShown_; }
+  static PhaseTag durationTagShown(const ScreenController &screen) { return screen.durationTagShown_; }
+  static PhaseTag volumeTag(const ScreenController &screen) { return screen.volumeTag(); }   // the tag of the volume field as it is drawn
+  static int16_t volumeField(const ScreenController &screen, int16_t volume) { return screen.volumeField(volume); }   // its number
+  static bool weightShown(const ScreenController &screen) { return screen.weightShown(); }
+  static int16_t weightTenths(const ScreenController &screen) { return screen.weightTenths_; }
+  static int8_t battery(const ScreenController &screen) { return screen.battery_; }
+  static bool volumeInGrams(const ScreenController &screen) { return screen.volumeInGrams_; }
+  static bool settingsBlink(const ScreenController &screen) { return screen.settingsBlink_; }
+  static bool settingsMode(const ScreenController &screen) { return screen.settingsMode_; }
+  static bool screenOff(const ScreenController &screen) { return screen.screenOff_; }       // the backlight is held off (long standby)
+  static bool tagBlinking(const ScreenController &screen) { return screen.tagBlink_.blinking(); }     // FLUSH / WARM
+  static bool dropBlinking(const ScreenController &screen) { return screen.dropBlink_.blinking(); }   // no water
 };
 
 // ----- The helpers of the tests -----
@@ -36,3 +57,21 @@ static inline bool standbyPictureShown(const ScreenController &screen) { return 
 static inline TextSize durationSizeFor(const ScreenController &screen, ActiveParameter active) {
   return ScreenControllerTestAccess::durationSize(screen, active);
 }
+// What the screen holds (test_machine.cpp)
+static inline uint8_t arcWanted(const ScreenController &screen) { return ScreenControllerTestAccess::arcTarget(screen); }
+static inline uint8_t arcDrawn(const ScreenController &screen) { return ScreenControllerTestAccess::arcShown(screen); }
+static inline bool holdArcShown(const ScreenController &screen) { return ScreenControllerTestAccess::holdArc(screen); }
+static inline int16_t volumeShown(const ScreenController &screen) { return ScreenControllerTestAccess::volumeShown(screen); }
+static inline int16_t durationShown(const ScreenController &screen) { return ScreenControllerTestAccess::durationShown(screen); }
+static inline PhaseTag durationTagShown(const ScreenController &screen) { return ScreenControllerTestAccess::durationTagShown(screen); }
+static inline PhaseTag volumeTagShown(const ScreenController &screen) { return ScreenControllerTestAccess::volumeTag(screen); }
+static inline int16_t volumeFieldShown(const ScreenController &screen, int16_t volume) { return ScreenControllerTestAccess::volumeField(screen, volume); }
+static inline bool weightShown(const ScreenController &screen) { return ScreenControllerTestAccess::weightShown(screen); }
+static inline int16_t weightTenthsShown(const ScreenController &screen) { return ScreenControllerTestAccess::weightTenths(screen); }
+static inline int8_t scaleBatteryShown(const ScreenController &screen) { return ScreenControllerTestAccess::battery(screen); }
+static inline bool volumeInGrams(const ScreenController &screen) { return ScreenControllerTestAccess::volumeInGrams(screen); }
+static inline bool settingsBlinkOn(const ScreenController &screen) { return ScreenControllerTestAccess::settingsBlink(screen); }
+static inline bool settingsModeOn(const ScreenController &screen) { return ScreenControllerTestAccess::settingsMode(screen); }
+static inline bool backlightHeldOff(const ScreenController &screen) { return ScreenControllerTestAccess::screenOff(screen); }
+static inline bool tagBlinking(const ScreenController &screen) { return ScreenControllerTestAccess::tagBlinking(screen); }
+static inline bool dropBlinking(const ScreenController &screen) { return ScreenControllerTestAccess::dropBlinking(screen); }

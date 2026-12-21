@@ -63,6 +63,8 @@ class UserInterface : private UserInputHost {
     void validateDraft() { requests_.settingsValidated(editor_.settings()); }
 
   private:
+    friend struct UserInterfaceTestAccess;   // the host tests (test/stubs/MachineTestAccess.h)
+
     // The questions of input_ and its events (UserInputHost)
     bool inStandby() const override { return snapshot_.standby; }
     bool profileScreen() const override { return screen_.profileScreen(); }

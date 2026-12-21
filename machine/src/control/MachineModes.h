@@ -86,6 +86,8 @@ class MachineModes {
     float inflowMlPerSec() const;
 
   private:
+    friend struct MachineModesTestAccess;   // the host tests (test/stubs/MachineTestAccess.h)
+
     void enterSteaming();
     void leaveSteaming();   // back to the brewing through the cooldown of the boiler (the switch opened, or the mode timed out)
 

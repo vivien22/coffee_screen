@@ -58,6 +58,8 @@ class StorageScheduler {
     void run(uint32_t now, bool quiet);
 
   private:
+    friend struct StorageSchedulerTestAccess;   // the host tests (test/stubs/MachineTestAccess.h)
+
     SettingsStore &store_;
     const Settings &settings_;
     JournalWrites &journal_;

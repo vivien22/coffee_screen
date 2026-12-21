@@ -79,6 +79,8 @@ class PumpController {
     float lastFlowSetpoint() const { return lastFlowSetpoint_; }           // ml/s
 
   private:
+    friend struct PumpControllerTestAccess;   // the host tests (test/stubs/MachineTestAccess.h)
+
     void setPump(uint8_t level);   // the SSR is on for any level above 0; never after lock()
     void setValve(bool open);
     // The lower of this level and the one that holds the pressure limit of the command (if it has one and the pressure is valid)

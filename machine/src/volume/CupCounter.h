@@ -105,6 +105,8 @@ class CupCounter {
     }
 
   private:
+    friend struct CupCounterTestAccess;   // the host tests (test/stubs/MachineTestAccess.h)
+
     FlowVolume flowVolume_;     // the water of the flow sensors: always counted
     Scale scale_;               // the weights sent by the phone app
     ScaleVolume scaleVolume_;   // the cup weighed (it drives flowVolume_ too)

@@ -43,6 +43,8 @@ class CoffeeMachine : private ConsoleHost {
     const MachineSnapshot &snapshot() const { return control_.snapshot(); }
 
   private:
+    friend struct CoffeeMachineTestAccess;   // the host tests (test/stubs/MachineTestAccess.h)
+
     // The steps of update(), in their order
     void updateConsole();      // the console: its commands, the lines of the phone, the weight of the scale, the battery
     uint32_t updateInputs();   // section 1: the gestures (ui_), the timeout of the settings mode; returns "now"

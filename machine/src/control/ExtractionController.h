@@ -266,6 +266,8 @@ class ExtractionController {
     bool degraded() const { return degraded_; }
 
   private:
+    friend struct ExtractionControllerTestAccess;   // the host tests (test/stubs/MachineTestAccess.h)
+
     // Seconds left of a phase (rounded up), given its duration
     uint16_t secondsLeft(uint32_t phaseDurationMs, uint32_t now) const;
 

@@ -64,6 +64,8 @@ class ShotLearning : public LearnedWrites {
     void setLearnedValue(const char *name, uint8_t profile, float value);
 
   private:
+    friend struct ShotLearningTestAccess;   // the host tests (test/stubs/MachineTestAccess.h)
+
     void keepBarLoss(float before);   // barLoss_ corrected: bounded, given to the extraction, to be written
     void loadFirstDrop();
     void saveFirstDrop();
