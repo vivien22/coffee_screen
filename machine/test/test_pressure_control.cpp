@@ -108,8 +108,8 @@ int main() {
     const float before = control.drive();
     run(rig, control, now, 6000, [](uint32_t t) { return t < 3000 ? 2.0f + 7.0f * t / 3000.0f : 9.0f; }, 0, worst, peak);
     printf("ramp 2 -> 9 bar in 3 s: worst error %.2f bar, peak %.2f bar\n", worst, peak);
-    CHECK(worst < 1.4f);   // the integral waits during the ramp: the pressure lags it a little more (1.0 bar before 2026-12-12)
-    CHECK(peak < 9.5f);    // and goes less over (9.7 bar before)
+    CHECK(worst < 1.4f);   // the integral waits during the ramp: the pressure lags it a little more than with an integral that runs
+    CHECK(peak < 9.5f);    // but goes less over the setpoint
     (void)before;
   }
 

@@ -108,7 +108,7 @@ int main() {
     CHECK(two.rateGramsPerSec() == 0.0f);   // too short a span: no flow yet
   }
 
-  // ---- no scale: the flow sensors (as before), the cup is In - Out - loss
+  // ---- no scale: the flow sensors, the cup is In - Out - loss
   {
     Shot s;
     s.scaleOn = false;
@@ -200,7 +200,7 @@ int main() {
     s.offset = -200;                                          // and gone
     for (int i = 0; i < 100; i++) s.step(36);
     CHECK(!s.e.settlePending() && !s.c.scaleStopDelayLearned());
-    CHECK(s.e.volumeMl() + 2 >= before && s.e.volumeMl() <= before + 1);   // the weight it had (before: 7)
+    CHECK(s.e.volumeMl() + 2 >= before && s.e.volumeMl() <= before + 1);   // the weight it had (not the 7 g read on the way down)
     CHECK(s.e.weighed());
   }
 

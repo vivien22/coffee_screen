@@ -156,10 +156,9 @@ void UserInterface::keepWhatIsSet() {
   validateDraft();
 }
 
-// Long push of the encoder: into the settings mode, in NAVIGATION on the volume (asked by the user 2026-12-08; it REPLACES the entry that
-// blinked the row and the select button as next parameter), and out of it. (Only when nothing runs: not during an extraction, a flush or a warm up) and out of
-// it. The volume stays selected at the entry: the row being set blinks in the mode (ScreenController::setSettingsBlink, asked by the
-// user 2026-12-06; until then the parameter after the volume was selected to show the mode).
+// Long push of the encoder: into the settings mode, in NAVIGATION on the volume, and out of it (asked by the user 2026-12-08). Only
+// when nothing runs: not during an extraction, a flush or a warm up. The volume stays selected at the entry (asked by the user
+// 2026-12-06); the row blinks only while it is being edited (ScreenController::setSettingsBlink).
 void UserInterface::toggleSettingsMode() {
   if (steamingOrCooldown()) {
     return;
@@ -195,7 +194,7 @@ void UserInterface::checkSettingsTimeout(uint32_t now) {
 
 // A turn of the encoder changes the selected parameter. During an extraction only the temperature can be changed.
 // At rest and over the result of an extraction (outside the settings mode, nothing running, no error) a turn chooses the profile
-// (asked by the user 2026-12-06; over the result since 2026-12-08: it ends the display of the result, and CAL is set in the settings
+// (asked by the user 2026-12-06, and over the result 2026-12-08: it ends the display of the result, and CAL is set in the settings
 // mode only). The target volume is set in the settings mode only.
 void UserInterface::adjustActiveParameter(int16_t delta) {
   if (!input_.settingsMode() && atRest() && !steamingOrCooldown() && editor_.active() == PARAMETER_VOLUME) {
@@ -236,7 +235,7 @@ void UserInterface::adjustActiveParameter(int16_t delta) {
 }
 
 // Settings mode, navigation (asked by the user 2026-12-08): a turn goes to the next / previous parameter of the cycle, wrapping around (the
-// list and the availability are those of the old select button: ParameterEditor::moved()). The parameter is shown in large digits, not
+// list and the availability are those of ParameterEditor::moved()). The parameter is shown in large digits, not
 // blinking. Ignored while something runs (extraction, flush, warm up) or after a no-water error.
 void UserInterface::navigateSettings(int16_t steps) {
   if (atRest()) {

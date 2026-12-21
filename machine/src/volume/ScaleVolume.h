@@ -1,5 +1,5 @@
 /*
-  ScaleVolume: the Volume of an extraction weighed by the Bluetooth scale (docs/profiles/ARCHITECTURE.md, step 4). The cup is the
+  ScaleVolume: the Volume of an extraction weighed by the Bluetooth scale (the sources of the volume: docs/profiles/ARCHITECTURE.md). The cup is the
   WEIGHT since the start of the extraction (1 g = 1 ml of the target); the water (In - Out), its flow and the loss stay those of the
   flow sensors: the pre-infusion, the "Auto" pre-infusion, the heater and the calibration of the loss keep reading them.
 

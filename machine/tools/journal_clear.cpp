@@ -7,7 +7,7 @@
 #include "../src/storage/Journal.h"   // CURVE_AREA_END
 
 // The data flash is erased and programmed one block of 1 KB at a time: the addresses 24 to 7999 are blanked block by block, one erase and
-// program per block that holds something (the old way, EEPROM.update() byte by byte, was one block operation per byte: minutes).
+// program per block that holds something (EEPROM.update() byte by byte would be one block operation per byte: minutes).
 static uint8_t blank[FLASH_BLOCK_BYTES];
 
 void setup() {

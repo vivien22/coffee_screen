@@ -1,6 +1,6 @@
 /*
   StartButton: a push button between its pin and GND (the internal pull-up is used: no resistor): the start / stop button
-  (START_BUTTON in Config.h) and the select button (PIN_SELECT_BUTTON).
+  (PIN_START_BUTTON) and the select button (PIN_SELECT_BUTTON).
 
   The level has to stay START_BUTTON_DEBOUNCE_MS to count. update() gives the push once, when it counts (the action is taken at the
   push, not at the release), and the long push once, when the button is still held LONG_PUSH_MS after the push (without waiting for

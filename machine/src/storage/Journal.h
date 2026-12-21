@@ -24,14 +24,13 @@
     8184 .. 8185          the duration of the "Time" profile
     8186                  the boiler switched off
     the rest              free (8129, 8187 .. 8191)
-  The curves (2026-12-06, asked by the user: everything of every curve kept, as many curves as fit; the slots of fixed size and the
-  cut pressure / weight went): each curve is a RECORD, written just after the previous one; when it does not fit before the end of the
+  The curves (asked by the user 2026-12-06: everything of every curve kept, as many curves as fit): each curve is a RECORD, written just after the previous one; when it does not fit before the end of the
   area the next one starts again at its beginning, over the oldest ones. A record = a header of CURVE_HEADER_SIZE bytes (sequence of the
   entry, number of samples, flags weighed / pressure, the address of the previous record, CRC-8 of all of it and of the data), then the
   data: In and Out of each sample, then the pressure of each sample (flag pressure), then the weight of each sample (flag weighed), then
-  the level of the pump of each sample (flag pump, every curve since 2026-12-08), then the setpoint of the pressure of each sample
-  (flag setpoint, tenths of bar, 0 outside a phase that regulates the pressure, every curve since 2026-12-12), then the temperature of each
-  sample (curveTemperatureByte()) and then the power asked of the heater in % (flag heat for both, every curve since 2026-12-14). So a sample is 6 bytes, plus 1 with the pressure and 1 with
+  the level of the pump of each sample (flag pump), then the setpoint of the pressure of each sample
+  (flag setpoint, tenths of bar, 0 outside a phase that regulates the pressure), then the temperature of each
+  sample (curveTemperatureByte()) and then the power asked of the heater in % (flag heat for both). A flag says what a record holds: the first curves have fewer. So a sample is 6 bytes, plus 1 with the pressure and 1 with
   the weight. A short extraction takes less room: 30 s is 366 bytes (19 such curves fit in the 7025 bytes of the area), 30 s weighed with
   the pressure 486 (14), the longest one (90 s, everything) 1446 (4).
   The chain is read backwards from the head (CURVE_HEAD_ADDRESS, written once the record is complete): a record overwritten, cut by a
@@ -55,13 +54,13 @@ enum EndReason : uint8_t {
   END_USER,        // the start / stop button
   END_NO_WATER,    // the no-flow safety: no water entering the boiler
   END_MAX_TIME,    // the maximum duration of an extraction (DURATION_MAX)
-  END_TIMER,       // the last timed phase of the profile elapsed (the timeout of an "Auto" pre-infusion no longer ends the extraction)
+  END_TIMER,       // the last timed phase of the profile elapsed (not the timeout of an "Auto" pre-infusion: the extraction goes on)
   END_DIMMER,      // the pump dimmer stopped answering (drivers/PumpDimmer.h, silent)
   END_OVERPRESSURE // the pressure reached PRESSURE_MAX_BAR (drivers/PressureSensor.h): the last value of the 3 bits of the field
 };
 
-// 19 bytes, written as they are (packed: the same size on every board), one byte per value (since 2026-12-08, asked by the user; before,
-// 16 bytes with the values packed in bits: tools/journal_migrate.cpp rewrites an old journal)
+// 19 bytes, written as they are (packed: the same size on every board), one byte per value (asked by the user 2026-12-08: as plain as
+// possible, rather than values packed in bits)
 struct __attribute__((packed)) JournalEntry {
   // ----- Which extraction, how it ended -----
   uint8_t sequence;      // number of the extraction, from 0, wraps at 256: gives the order
@@ -113,7 +112,7 @@ inline uint8_t curveTemperatureByte(float celsius) {
 }
 // The recorder keeps the weight and the pressure of every sample
 static const uint16_t CURVE_WEIGHT_SAMPLES = CURVE_SAMPLES;
-// The bytes of pressure and of weight of a curve of count samples: all of them (kept for the callers of the old layout, which cut them)
+// The bytes of pressure and of weight of a curve of count samples: one per sample, nothing is cut
 inline uint16_t curvePressureCount(uint16_t count, bool pressure = true) { return pressure ? count : 0; }
 inline uint16_t curveWeightCount(uint16_t count, bool pressure = false) { (void)pressure; return count; }
 inline uint16_t curveDataBytes(uint16_t count, bool weighed, bool pressure, bool pump = false, bool setpoint = false,

@@ -6,7 +6,7 @@
 #include <vector>
 #include "src/config/Config.h"
 #include "src/display/ScreenController.h"
-#include "ScreenRig.h"   // the screen with the editor of the machine (step 1b)
+#include "ScreenRig.h"   // the screen with the editor of the machine
 #include "src/display/Layout.h"
 #include "TestSupport.h"
 
@@ -370,7 +370,7 @@ int main() {
     CHECK(shown > 5 && hidden > 5);   // it blinks
   }
 
-  // Navigation of the settings mode (2026-12-08): quick turns select at once (activeParameter()) but draw ONLY the parameter finally reached,
+  // Navigation of the settings mode: quick turns select at once (activeParameter()) but draw ONLY the parameter finally reached,
   // NAVIGATION_SETTLE_MS after the last turn: nothing of the parameters passed on the way is drawn, and the end is the same as three
   // plain changes of parameter
   {

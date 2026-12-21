@@ -1,5 +1,5 @@
 /*
-  UserInput: the gestures of the user turned into events (step 4a of logs/architecture_plan.md).
+  UserInput: the gestures of the user turned into events.
 
       encoder (turns, pushes, hold), select button, start button, steam switch ──> UserEvent ──> UserInputHost (UserInterface)
 

@@ -3,7 +3,7 @@
 
   Every CURVE_SAMPLE_MS (Config.h) one sample is taken: the water that went through each sensor since the previous sample, in tenths of
   ml (0..255), In then Out, and the pressure, the change of the weight and the level of the pump. The tool that reads the journal turns them into flows (ml/s)
-  and into the volume that came out. The samples are kept in RAM (CURVE_BYTES bytes, all of them: since 2026-12-06 the journal stores
+  and into the volume that came out. The samples are kept in RAM (CURVE_BYTES bytes, all of them: the journal stores
   every sample of the pressure and of the weight) until the journal writes them in the EEPROM. When the curve is full (CURVE_SAMPLES)
   the end of the extraction is not recorded.
 

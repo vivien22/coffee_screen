@@ -1,7 +1,7 @@
 /*
   Perf: a tiny trace of the time the machine spends in a few places, to find what blocks the loop (the screen animations and the
   heater need a pass every few milliseconds). Three categories are measured with micros():
-    LOOP    one pass of CoffeeMachine::update(), the serial console included (since 2026-12-09: the journal goes out in pieces; the pass
+    LOOP    one pass of CoffeeMachine::update(), the serial console included (the journal goes out in pieces; the pass
             that prints the line of p counts in the next one)
     SCREEN  the drawing, ScreenController::update()
     FLASH   one block operation of the data flash (erase + program of 1 KB, see storage/Flash.h)

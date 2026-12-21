@@ -1,4 +1,4 @@
-// No-flow safety and a regulated pump that the regulation itself stops (review R2): a choked puck keeps the pressure over the setpoint
+// No-flow safety and a regulated pump that the regulation itself stops: a choked puck keeps the pressure over the setpoint
 // or the limit of the phase, the regulation sets the level to 0, the SSR is off and the In sensor counts nothing. That is not "no water":
 // the shot must not be paused. A tank that is really empty is still found as soon as the pump runs again, and DURATION_MAX still ends a
 // shot that stays choked.

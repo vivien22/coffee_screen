@@ -8,7 +8,7 @@
   pass where the steaming mode starts, after the screen was fed: the interface follows the mode in that very pass.)
 
   Only what the interface shows or judges the gestures with is here (in section 1 of a pass: the snapshot of the pass before): what the
-  machine decides with (learning, safeties, the flash) reads its modules as before. The settings are not here either: the interface has
+  machine decides with (learning, safeties, the flash) reads its modules directly. The settings are not here either: the interface has
   its draft (ui/ParameterEditor). Nor is the settings mode, which is the interface's own (ui/UserInput).
 
   Kept small (RAM): one instance, a member of MachineControl, no copy on the R4.

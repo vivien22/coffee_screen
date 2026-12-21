@@ -569,7 +569,7 @@ bool ExtractionController::phaseOver(uint32_t now, uint8_t flags) const {
 }
 
 // "Auto" pre-infusion: the puck resists (the flow In - Out has dropped, see PuckResistance.h). At its timeout without that, the
-// extraction is NOT lost (asked by the user 2026-12-06; it stopped before): a puck that does not resist enough, a coarse grind or no
+// extraction is NOT lost (asked by the user 2026-12-06): a puck that does not resist enough, a coarse grind or no
 // OPV pressure. It goes on at once with the extraction (the wait is skipped: nothing was soaked), up to the target volume.
 // puck_.tick() is called on EVERY pass of an "Auto" phase, even when the phase is already over. `phaseEnded` is the answer of phaseOver():
 // it becomes true when the puck resists, false when the next phase was entered here (`flags` are read again then). True when the extraction

@@ -82,7 +82,7 @@ class ExtractionController {
 
     // The pressure of the transducer (drivers/PressureSensor.h), given by the machine on every pass before update(): filtered (bar),
     // its rate (bar/s), and whether it can be trusted (read, not faulty). Without it the pressure targets are never reached (the
-    // phases end on their duration), a PRESSURE pump runs at PUMP_LEVEL_FULL (the OPV limits the pressure, as before the transducer)
+    // phases end on their duration), a PRESSURE pump runs at PUMP_LEVEL_FULL (the OPV limits the pressure, as on a machine without the transducer)
     // and the pressure limit of a FLOW pump is not applied.
     void setPressure(float bar, float rateBarPerS, bool valid) {
       pressureBar_ = bar;
@@ -273,7 +273,7 @@ class ExtractionController {
 
     void predictWaterEnd(uint32_t now, const ProfileTarget *volumetric);
 
-    // The steps of update(), in its order (step 16, 2026-12-21). Each one that may end the extraction returns true: the pass is over.
+    // The steps of update(), in its order. Each one that may end the extraction returns true: the pass is over.
     bool pauseExpired(uint32_t now);
     bool waterMissing(uint32_t now);
     bool phaseOver(uint32_t now, uint8_t flags) const;

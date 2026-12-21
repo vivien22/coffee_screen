@@ -1,5 +1,5 @@
 /*
-  ShotLearning: what the machine learns from its extractions, outside the settings (step 4b of logs/architecture_plan.md).
+  ShotLearning: what the machine learns from its extractions, outside the settings.
 
   It owns the values learned per profile that live in their own places of the data flash, not in Settings:
     - the stop delay of the flow sensors (one per profile) and the one of the scale (shared), learned by the extraction itself;

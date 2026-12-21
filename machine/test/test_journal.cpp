@@ -51,7 +51,7 @@ int main() {
   // a slot of the ring that was never written (0xFF) is empty
   memset(EEPROM.mem, 0xFF, sizeof(EEPROM.mem)); j.add(entry(END_TARGET, 1));
   CHECK(j.read(0, e) && !j.read(1, e) && !j.read(JOURNAL_COUNT - 1, e));
-  // every reason is kept, also DIMMER (taken for a blank slot before 2026-12-06) and OVERPRESSURE, the last one
+  // every reason is kept, also DIMMER and OVERPRESSURE, the last one (only a slot of 0xFF bytes is blank)
   memset(EEPROM.mem, 0xFF, sizeof(EEPROM.mem));
   j.add(entry(END_DIMMER, 2)); j.add(entry(END_OVERPRESSURE, 3));
   CHECK(j.read(0, e) && e.reason == END_OVERPRESSURE && e.inTenths == 3 && e.sequence == 1);

@@ -1,20 +1,20 @@
-// The correction of the loss by a weighing (volume/LossCalibration.h, step 1a of logs/architecture_plan.md, 2026-12-19): the math moved
-// out of ParameterEditor (display/) into the machine with no change of behaviour. Checked against a copy of the code it replaced
-// (ParameterEditor before 1a), value for value, on the cases of test_machine and a grid around them. How the machine uses it (CAL, the
-// scale, the loss from 1 bar) is tested by calibration(), turnOverResult() and the weighed tests of test_machine.
+// The correction of the loss by a weighing (volume/LossCalibration.h). Checked value for value against a reference written out here
+// (oldByCup(), oldByWeight(): the same formulas, as the editor of the settings first computed them), on the cases of test_machine and
+// a grid around them. How the machine uses it (CAL, the scale, the loss from 1 bar) is tested by calibration(), turnOverResult()
+// and the weighed tests of test_machine.
 #include <cstdio>
 #include <cmath>
 #include "src/config/Config.h"
 #include "src/volume/LossCalibration.h"
 #include "TestSupport.h"
 
-// ParameterEditor::applyCalibration() before step 1a, the weight entered (calibrationValue_) given as an int16_t as it was
+// The reference of byCup(): the weight entered in CAL is a whole number of grams (an int16_t, as the editor holds it)
 static float oldByCup(float corrected, float netMl, int16_t calibrationValue) {
   const float next = corrected + CALIBRATION_GAIN * (netMl - calibrationValue - corrected);
   return constrain(next, 0.0f, LOSS_MAX_ML);
 }
 
-// ParameterEditor::calibrateByWeight() before step 1a
+// The reference of byWeight(): the cup weighed by the scale
 static bool oldByWeight(float &corrected, float netMl, float weightG) {
   const float measured = netMl - weightG;
   if (fabsf(measured - corrected) < SCALE_CALIBRATION_MIN_ML) {
@@ -40,7 +40,7 @@ int main() {
   { float loss = 1.0f;  CHECK(LossCalibration::byWeight(loss, 30.0f, 60.0f) && loss == 0.0f); }
   { float loss = 199.0f; CHECK(LossCalibration::byWeight(loss, 900.0f, 0.0f) && loss == LOSS_MAX_ML); }
 
-  // Value for value against the old code (the same float operations: equal, not only near)
+  // Value for value against the reference (the same float operations: equal, not only near)
   int differences = 0;
   for (int lossTenths = 0; lossTenths <= 2000; lossTenths += 37) {
     for (int net = -10; net <= 320; net += 7) {

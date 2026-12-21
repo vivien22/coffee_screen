@@ -7,7 +7,7 @@
 #include <vector>
 #include "src/config/Config.h"
 #include "src/display/ScreenController.h"
-#include "ScreenRig.h"   // the screen with the editor of the machine (step 1b)
+#include "ScreenRig.h"   // the screen with the editor of the machine
 #include "ScreenControllerTestAccess.h"   // backlightOf(), drawNewScreen(), standbyPictureShown()
 #include "src/display/Layout.h"
 #include "TestSupport.h"
@@ -216,7 +216,7 @@ int main() {
   CHECK(snapshot() == completeRedraw(sc));
   CHECK(snapshot().size() == before.size());
 
-  // ---- the profile screen (2026-12-06): a turn at rest fades the whole screen out, faster than the steaming mode (PROFILE_FADE_*), the
+  // ---- the profile screen: a turn at rest fades the whole screen out, faster than the steaming mode (PROFILE_FADE_*), the
   // profile screen is drawn in the dark; the next turns change the name without a dark screen; PROFILE_NAME_SHOW_MS after the last turn the usual screen
   // comes back the same way
   CHECK(PROFILE_FADE_OUT_MS < BACKLIGHT_FADE_OUT_MS && PROFILE_FADE_IN_MS < BACKLIGHT_FADE_IN_MS);

@@ -24,7 +24,7 @@
 // In the navigation of the settings mode, the parameters of a quick turn are selected at once but only the one finally reached is
 // drawn (and faded in): it is drawn once the turning has paused this long (ms). 0 or no fades: every parameter is drawn at once.
 #define NAVIGATION_SETTLE_MS       70
-#define SETTINGS_MODE_TIMEOUT_MS 5000UL    // the settings mode is left after this long without any action (30 s before 2026-12-07)
+#define SETTINGS_MODE_TIMEOUT_MS 5000UL    // the settings mode is left after this long without any action
 
 // ---------- Start / stop button ----------
 // A push button between PIN_START_BUTTON and GND (the internal pull-up is used: no resistor) that only starts and stops the
@@ -37,7 +37,7 @@
 #define STEAM_SWITCH_DEBOUNCE_MS      30UL   // the level has to stay this long (ms) to count
 #define STEAM_SETPOINT_SHOW_MS        2000UL
 // The profile screen (a turn of the encoder at rest) stays this long after the last turn, then the usual screen comes back
-#define PROFILE_NAME_SHOW_MS          2500UL   // the profile screen stays this long after the last turn (5 s until 2026-12-07)
+#define PROFILE_NAME_SHOW_MS          2500UL   // the profile screen stays this long after the last turn
 
 // The screen shows the weight of the scale instead of the volume while weights arrive (a scale display). A gap this long ends it;
 // a turn of the target shows the target this long.

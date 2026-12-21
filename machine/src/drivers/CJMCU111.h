@@ -7,10 +7,10 @@
   turn started then cancelled is no longer counted as a push; press start time, push duration
   and short / double / long push events added).
 
-  Phantom pushes (2026-11-29, since the pump dimmer: its switching and its UART on D0 / D1 next to the encoder): a glitch on Ga
-  could start a push, and when the interrupt of its end was lost the state stayed "pressed", which update() took for a held
-  (long) push, or the next edge for a push. And a glitch UP while the button was held cut one push in two (a double push read as a
-  triple one or more). Now: a push must last isrGxDebounceDuration_ (30 ms); its release counts only once Ga has stayed up for
+  Phantom pushes (seen 2026-11-29, the pump dimmer switching next to the wires of the encoder): a glitch on Ga can start a push,
+  and when the interrupt of its end is lost the state stays "pressed", which would be taken for a held (long) push, or the next
+  edge for a push. And a glitch UP while the button is held would cut one push in two (a double push read as a triple one or
+  more). So a push must last isrGxDebounceDuration_ (30 ms); its release counts only once Ga has stayed up for
   kReleaseMs (20 ms): Ga down again before that is the same push going on. update() and read() poll the pins (poll()): the poll
   confirms a press it sees still down, ends the releases, and a press whose pins are back up without an interrupt is counted only
   if a poll had confirmed it (a real push), else forgotten (a glitch). A held push is reported only once confirmed.

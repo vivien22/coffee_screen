@@ -1,5 +1,5 @@
 /*
-  StorageScheduler: the writes to the data flash that can wait, and their order (step 5 of logs/architecture_plan.md).
+  StorageScheduler: the writes to the data flash that can wait, and their order.
 
   A block operation of the data flash (an erase and a program of 1 KB) makes the loop wait some milliseconds: run() does ONE at most
   per pass, and none when the machine says it is not quiet (an extraction, a flush... or the screen animating). By priority:

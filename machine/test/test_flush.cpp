@@ -7,7 +7,7 @@
 #include "settings_test.h"
 #include "src/control/ExtractionController.h"
 #include "src/display/ScreenController.h"
-#include "ScreenRig.h"   // the screen with the editor of the machine (step 1b)
+#include "ScreenRig.h"   // the screen with the editor of the machine
 #include <cstdio>
 #include "src/model/ShotProfile.h"
 #include "TestSupport.h"
@@ -34,7 +34,7 @@ const char* nm[]={"IDLE","PRE","WAIT","RUN","WARM","FLUSHING","FIN","ERR"};
 #define PUMP pins[4]
 #define VALVE pins[16]
 int main(){
-  // ---- the extraction ends by itself: no flush any more. A flush is asked afterwards and keeps the values of the extraction
+  // ---- the extraction ends by itself: no flush follows. A flush is asked afterwards and keeps the values of the extraction
   { FlowSensor f; CupCounter c(f); ExtractionController e(4, 16, f, c); e.begin(); t=0; e.start(0,0,0);
     CHECK(e.state()==EXTRACTION_RUNNING && PUMP==1 && VALVE==1);
     e.startFlush(t,3); CHECK(e.state()==EXTRACTION_RUNNING);                  // ignored during an extraction
@@ -89,7 +89,7 @@ int main(){
   SAVE(st,flush,8); SAVE(st,preinfusion,2); SAVE(st,warm,100); s=st.load(); CHECK(s.flush==8 && s.preinfusion==2 && s.warm==100);
   EEPROM.mem[7]=0; EEPROM.mem[8]=0; s=st.load(); CHECK(s.flush==DEFAULT_FLUSH_SECONDS && s.warm==DEFAULT_WARM_ML);   // as the older firmware left them
   EEPROM.mem[7]=200; EEPROM.mem[8]=200; s=st.load(); CHECK(s.flush==DEFAULT_FLUSH_SECONDS && s.warm==DEFAULT_WARM_ML);
-  // unknown magic (old layouts are no longer migrated): defaults
+  // unknown magic (there is no migration of another layout): defaults
   memset(EEPROM.mem,0xFF,64); EEPROM.mem[0]=0xA6; int16_t tv=91,vv=36; memcpy(EEPROM.mem+1,&tv,2); memcpy(EEPROM.mem+3,&vv,2); EEPROM.mem[5]=7; EEPROM.mem[6]=2;
   s=st.load(); CHECK(s.temperature==DEFAULT_TEMPERATURE&&s.volume==profileVolumeMl()&&s.preinfusion==profilePreinfusionMl()&&s.preinfusionWait==profileWaitSeconds()&&s.flush==5&&EEPROM.mem[0]==0xA8);
   s=st.load(); CHECK(s.temperature==DEFAULT_TEMPERATURE&&s.flush==5);   // stable on the next boot

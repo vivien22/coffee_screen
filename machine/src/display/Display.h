@@ -144,7 +144,7 @@ void drawDuration(uint16_t value, TextSize size, PhaseTag tag, bool redrawTag, u
 // place, or erased.
 void drawPhaseTag(PhaseTag tag, bool visible);
 
-// ----- The pressure transducer (2026-12-06) -----
+// ----- The pressure transducer -----
 // The layout of the top of the screen during an extraction: compact = the gauge and the small thermometer (the zone of the thermometer and
 // of the temperature is erased first), the rows are drawn by the next two; false = the zone erased and the big thermometer drawn again
 // (the temperature is drawn again by drawTemperature(), its field forgotten).

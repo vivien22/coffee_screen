@@ -19,7 +19,7 @@
 // The select button (momentary, to GND, internal pull-up): push = flush (at once), held LONG_PUSH_MS or double push = warm up the
 // cup (a push stops either). Settings mode: a long push of the encoder enters and leaves it (SETTINGS_MODE_TIMEOUT_MS, UiConfig.h, too); there a
 // turn goes to the next / previous parameter (navigation) and the select button starts / validates the edit of the one shown
-// (2026-12-08). Polled: no interrupt.
+// (asked by the user 2026-12-08). Polled: no interrupt.
 #define PIN_SELECT_BUTTON A5
 // Flow sensors: they need an external interrupt. On the Nano R4, A1 is external interrupt channel 6 and A2 channel 7 (A0 has
 // none; D2 / D3, the encoder, are channels 0 / 1; keep A4 free: it shares channel 1 with D3, and A5: it shares channel 2 with

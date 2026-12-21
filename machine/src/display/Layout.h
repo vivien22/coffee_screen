@@ -1,7 +1,7 @@
 // Layout of the GC9A01 coffee screen (240 x 240): colors, sizes and POSITIONS of everything that is drawn
 // Mockup: Interface_circulaire_minimaliste_92_C_38_ml_48s.png (1186 px circle -> 240 px screen)
-// Everything but the welcome picture and the progress arc was reduced to 88 % around the middle of the screen on 2026-12-05 (asked by the
-// user: more room between the content and the arc).
+// Everything but the welcome picture and the progress arc is at 88 % of the size it has on that mockup, around the middle of the screen
+// (asked by the user 2026-12-05: more room between the content and the arc).
 //
 //   1. Colors (background, text, icons)
 //   2. Sizes and positions of icons and texts (everything is here: the code contains no coordinates)
@@ -83,7 +83,7 @@
 #define STEAM_ERROR_X                 67    // "ERR" (sensor fault), 40 px capitals, centered
 #define STEAM_ERROR_BASELINE          139
 
-// ---------- The pressure transducer (2026-12-06): the top of the screen during an extraction, and a row of the steaming screen ----------
+// ---------- The pressure transducer: the top of the screen during an extraction, and a row of the steaming screen ----------
 // During an extraction (the mockup validated by the user): two small rows in the font FontMini, "9.2 bar" with a gauge, then "92.4 C"
 // with a small thermometer and its heater dot, in place of the thermometer and the temperature. The icons are on the vertical axis of
 // the clock, the values start at the x of the duration. At rest the usual temperature row comes back.

@@ -1,7 +1,8 @@
 /*
   BootLog: why the board restarted, for the last BOOT_LOG_COUNT starts, kept in the EEPROM (a restart cannot be looked at while it
-  happens: powered by a phone, or by nothing at all a moment later). One block operation at each start. The serial command p prints
-  them, the last one first, e.g. "BOOT watchdog, power-on, power-on". Added 2026-12-05 for restarts of the board powered by a phone.
+  happens: powered by a phone, or by nothing at all a moment later). One block operation for each start, done later by the
+  StorageScheduler (BOOT_LOG_WRITE_DELAY_MS: a board that restarts in a loop does not wear the block). The serial command p prints
+  them, the last one first, e.g. "BOOT watchdog, power-on, power-on".
 */
 
 #pragma once

@@ -10,8 +10,8 @@
 #
 # Each glyph is a mask of 4 bits per pixel (16 levels of opacity, as the icons of tools/icons_raw.h): 0 = background, 15 = full color,
 # 2 pixels per byte, the first pixel of a byte in the high bits, the pixels row after row. The glyphs are drawn 8 times larger,
-# reduced by the mean of 8 x 8 pixels, then the opacity is rounded to 16 levels. The sizes were those of the old pixel
-# fonts, then all reduced to 88 % on 2026-12-05 to leave room inside the progress arc (the height of the ink of a digit: 41 px large,
+# reduced by the mean of 8 x 8 pixels, then the opacity is rounded to 16 levels. The sizes are those of the pixel
+# fonts the screen first had, reduced to 88 % to leave room inside the progress arc (the height of the ink of a digit: 41 px large,
 # 26 px small; of the "l" of the units: 22 px; of the capitals of the tags: 13 px; of the capitals of "ERR": 26 and 40 px).
 # The structure is the one of Adafruit GFX (GFXfont / GFXglyph); DisplayText.cpp reads the masks itself (the library draws 1 bit fonts).
 #
@@ -174,7 +174,7 @@ def main():
     units.append(ring(8, 4.4, 9, -4, -4, 9))        # '4' degree sign: ring of 2 px, 9 px wide, centered on the cursor
     units.append(disc(6.2, 7, 7, -3, -3, 7))          # '5' heater dot: disc of 7 px, centered on the cursor
     units.append(glyph_from_font(slash, "/"))       # '6' slash of "ml/s"
-    units.append(glyph_from_font(unit, "g"))        # '7' g: the volume of an extraction weighed by the scale (2026-12-05)
+    units.append(glyph_from_font(unit, "g"))        # '7' g: the volume of an extraction weighed by the scale
     units.append(glyph_from_font(unit, "%"))        # '8' percent: the battery of the scale
 
     # Tags: the 17 letters of the words PRE WAIT LIMIT FLUSH CAL STEAM COOLDOWN (and N, M...)
@@ -190,7 +190,7 @@ def main():
 
     # The short names of the profiles (asked by the user 2026-12-06: chosen with the encoder at rest), 22 px digits: the
     # characters keep their ASCII codes from '0' to 'z' (the fonts start at '0': see glyphOf() of DisplayText.h); '@' is the space,
-    # ':' is the slash (2026-12-06, "Adaptive": '/' comes before '0'), the other codes between them have no glyph
+    # ':' is the slash ("Adaptive": '/' comes before '0'), the other codes between them have no glyph
     name_glyphs, name_names = [], []
     for code in range(0x30, 0x7B):
         ch = chr(code)
@@ -207,7 +207,7 @@ def main():
             name_glyphs.append(Glyph([], 0, 0, 0, 0, 0))
             name_names.append("(none)")
 
-    # The two small rows of an extraction with the pressure transducer (2026-12-06): "9.2 bar" and "92.4 C" in 16 px digits.
+    # The two small rows of an extraction with the pressure transducer: "9.2 bar" and "92.4 C" in 16 px digits.
     # '0'..'9', ':' = decimal point, ';' = minus, '<' = b, '=' = a, '>' = r, '?' = C, '@' = degree sign (centered on the cursor)
     minis = [glyph_from_font(mini, c) for c in "0123456789"]
     minis += [disc(3.4, 4, 4, 0, -4, 4), bar(8, 3, -9, 10)]

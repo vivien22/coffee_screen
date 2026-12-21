@@ -19,10 +19,10 @@ static void weight() {
   r.appendExtras(true, false);
   const int8_t *w = (const int8_t *)(r.samples() + 2 * r.count());
   CHECK(r.count() == 6 && w[0] == 0 && w[1] == 27 && w[2] == 0 && w[3] == -12 && w[4] == -127 && w[5] == -127);
-  CHECK(curveWeightCount(120) == 120 && curveWeightCount(CURVE_SAMPLES) == CURVE_SAMPLES);   // every sample (2026-12-06)
+  CHECK(curveWeightCount(120) == 120 && curveWeightCount(CURVE_SAMPLES) == CURVE_SAMPLES);   // every sample
 }
 
-// The pressure (2026-12-06): one byte per sample, tenths of bar at its end, appended after the In / Out samples, before the weight
+// The pressure: one byte per sample, tenths of bar at its end, appended after the In / Out samples, before the weight
 static void pressure() {
   FlowRecorder r;
   r.begin(0);
@@ -38,7 +38,7 @@ static void pressure() {
   CHECK(r.count() == 5 && p[0] == 0 && p[1] == 93 && p[2] == 0 && p[3] == 255 && p[4] == 0);
   const int8_t *w = (const int8_t *)(p + curvePressureCount(5));
   CHECK(w[0] == 10 && w[1] == 20 && w[2] == 0);
-  // the records of variable length (2026-12-06) keep the pressure and the weight of every sample, up to the last one
+  // the records of variable length keep the pressure and the weight of every sample, up to the last one
   CHECK(curvePressureCount(CURVE_SAMPLES) == CURVE_SAMPLES && curvePressureCount(50, false) == 0);
   FlowRecorder full;
   full.begin(0);
@@ -50,7 +50,7 @@ static void pressure() {
   CHECK(fp[CURVE_SAMPLES] == 10 && fp[2 * CURVE_SAMPLES - 1] == 10);   // the weight: +1 g each sample, to the last
 }
 
-// The level of the pump (2026-12-08): one byte per sample, %, after the other extras
+// The level of the pump: one byte per sample, %, after the other extras
 static void pump() {
   FlowRecorder r;
   r.begin(0);
@@ -66,7 +66,7 @@ static void pump() {
   CHECK(r.samples()[6] == 100 && r.samples()[7] == 42 && r.samples()[8] == 0);
 }
 
-// The setpoint of the pressure (2026-12-12): one byte per sample, tenths of bar, after the pump; 0 when no phase regulates it
+// The setpoint of the pressure: one byte per sample, tenths of bar, after the pump; 0 when no phase regulates it
 static void setpoint() {
   FlowRecorder r;
   r.begin(0);

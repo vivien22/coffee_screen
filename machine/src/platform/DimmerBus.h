@@ -1,6 +1,6 @@
 /*
   DimmerBus: the I2C bus of the pump dimmer, the HARDWARE I2C of D0 (SCL, blue wire) and D1 (SDA, yellow wire): the simple I2C of SCI2
-  at 100 kHz, through the Wire class of the core (a software I2C until 2026-12-03). Board specific (DimmerBusRenesas.cpp); the host
+  at 100 kHz, through the Wire class of the core. Board specific (DimmerBusRenesas.cpp); the host
   tests have their own (test/stubs/ArduinoStubs.cpp).
 
   Open drain, set by hand after the core has opened the bus. EXTERNAL PULL-UPS ARE NEEDED on both lines (10 k to 5 V tested).

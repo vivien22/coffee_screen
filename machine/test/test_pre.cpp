@@ -7,7 +7,7 @@
 #include "settings_test.h"
 #include "src/control/ExtractionController.h"
 #include "src/display/ScreenController.h"
-#include "ScreenRig.h"   // the screen with the editor of the machine (step 1b)
+#include "ScreenRig.h"   // the screen with the editor of the machine
 #include <cstdio>
 #include "src/model/ShotProfile.h"
 #include "TestSupport.h"

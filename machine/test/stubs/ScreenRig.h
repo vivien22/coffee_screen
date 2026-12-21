@@ -1,9 +1,9 @@
 // ScreenRig: a ScreenController with the ParameterEditor and the ParameterPanel the machine gives it, for the tests of the screen
 // alone and tools/render_screens.cpp.
 //
-// Since step 1b of logs/architecture_plan.md (2026-12-19) the screen no longer owns the settings being edited: the machine does, and
-// it changes them through ui/ParameterPanel (the editor first, then the screen told); the screen reads them through the DraftView
-// the editor is (display/DraftView.h). The rig keeps the old calls of these tests
+// The screen does not own the settings being edited: the user interface does (ui/ParameterEditor), and it changes them through
+// ui/ParameterPanel (the editor first, then the screen told); the screen reads them through the DraftView the editor is
+// (display/DraftView.h). The rig gives these tests the calls of a screen that would hold its settings
 // (begin(settings), selectNextParameter(), adjustActiveParameter()...) and does them exactly as the machine does, through the panel.
 // It is a ScreenController: the functions of the tests that take a `ScreenController &` take it as it is.
 

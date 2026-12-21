@@ -130,7 +130,7 @@ void PumpController::step(const PumpCommand &command, const PumpMeasures &measur
   } else {
     lastPressureSetpoint_ = command.setpoint;
     if (!measures.pressureValid) {
-      level = PUMP_LEVEL_FULL;   // no transducer: the pump as before it, the OPV limits the pressure
+      level = PUMP_LEVEL_FULL;   // no transducer: full power, the OPV limits the pressure
     } else {
       level = pumpLevelOfDrive(pressureControl_.step(command.setpoint, measures.pressureBar, measures.pressureRate, dt));
     }

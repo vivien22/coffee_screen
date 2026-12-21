@@ -5,7 +5,7 @@
 # Run it from anywhere: ./tools/check_layers.sh   (POSIX sh, find, grep and awk: nothing to install; tools/check.sh and the CI run it)
 #
 # To add a dependency between two folders, change the table, and say why on its line. Do not add to the exceptions: that list is
-# the debt left by the move to these folders (2026-12-21) and can only shrink. An exception that is no longer needed fails the
+# a debt (an include that broke the table on the day the table was written) and can only shrink. An exception that is no longer needed fails the
 # check until its line is removed.
 cd "$(dirname "$0")/.." || exit 1
 

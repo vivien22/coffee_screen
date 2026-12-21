@@ -7,7 +7,7 @@
 #include <string>
 #include "src/config/Config.h"
 #include "src/display/ScreenController.h"
-#include "ScreenRig.h"   // the screen with the editor of the machine (step 1b)
+#include "ScreenRig.h"   // the screen with the editor of the machine
 
 uint16_t frameBuffer[240 * 240];
 
@@ -117,7 +117,7 @@ int main(int argc, char **argv) {
   { ScreenRig sc; ready(sc); sc.enterSteaming(); sc.showTemperatureError(); redraw(sc); save("steaming-error"); }
   { ScreenRig sc; ready(sc); sc.enterSteaming(); sc.leaveSteaming(true); sc.showLiveTemperature(now_, 118.0); redraw(sc); save("cooldown"); }
 
-  // The choice of the profile at rest (variant B, 2026-12-06): a turn replaces the whole screen (backlight fade) by the profile screen;
+  // The choice of the profile at rest (variant B of the previews): a turn replaces the whole screen (backlight fade) by the profile screen;
   // the next turn fades the name only (in the middle of that fade, then settled)
   {
     ScreenRig sc; ready(sc); sc.selectProfile(1); sc.selectProfile(1);   // opens, then the next profile

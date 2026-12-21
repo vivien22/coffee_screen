@@ -16,7 +16,7 @@
 #include "src/storage/JournalFormat.h"
 #include "src/platform/Platform.h"   // PressureWindow (the stub queue of the pressure transducer)
 #include "TestSupport.h"
-#include "ScreenRig.h"   // the screen alone, with the editor of the machine (step 1b)
+#include "ScreenRig.h"   // the screen alone, with the editor of the machine
 // What the helpers below reach inside the classes (their test accesses): the bodies of the tests call the helpers, never these
 #include "MachineTestAccess.h"
 #include "ScreenControllerTestAccess.h"
@@ -86,7 +86,7 @@ static UserInput &inputOf(UserInterface&ui){ return UserInterfaceTestAccess::inp
 static UserInput &inputOf(CoffeeMachine&m){ return inputOf(uiOf(m)); }
 static ParameterPanel &panelOf(UserInterface&ui){ return UserInterfaceTestAccess::panel(ui); }
 // Every access of the tests to the settings and to the modes of the machine goes through these helpers: when they move to another
-// class (logs/architecture_plan.md), only the helpers change, not the tests.
+// class, only the helpers change, not the tests.
 static ParameterEditor &editor(CoffeeMachine&m){ return editorOf(uiOf(m)); }
 static const Settings &settings(CoffeeMachine&m){ return editor(m).settings(); }   // the draft: what the user sees and edits
 // A value of the draft changed by hand (not the user's way: the turns are bounded and go through the menu): the draft is replaced by
@@ -149,8 +149,8 @@ static ScaleVolume &scaleVolumeOf(CoffeeMachine&m){ return CupCounterTestAccess:
 static float heaterSetpoint(CoffeeMachine&m){ return heaterOf(m).setpoint(); }
 static float heaterModelFlow(CoffeeMachine&m){ return modelFlow(HeaterControllerTestAccess::model(heaterOf(m))); }   // the flow the model of the boiler was given
 // The settings are written SETTINGS_SAVE_DELAY_MS after the last change, when nothing is going on: let that time pass
-// What the select button did in the settings mode before 2026-12-08 (validate the parameter, select the next one): the tests use it to
-// reach a parameter or to check the validation; the machine no longer has it (a turn navigates, the select button edits).
+// Validates the parameter and selects the next one, in one call: the tests use it to reach a parameter or to check the validation.
+// The machine has no such gesture (a turn navigates, the select button edits).
 static void nextParam(CoffeeMachine&m){
   if(extractionOf(m).isActive()||extractionOf(m).hasNoWaterError()) return;
   if(!UserInterfaceTestAccess::validateParameter(uiOf(m))) return;
@@ -385,7 +385,7 @@ static void calibration(){
   { memset(EEPROM.mem,0xFF,64); CoffeeMachine m3; t=1000; m3.begin(); CHECK(heaterSetpoint(m3)==DEFAULT_TEMPERATURE+TEMPERATURE_OFFSET); }   // regulated on the probe
   printf("calibration: ok\n");
 }
-// A turn over the result ends it and opens the profile screen (2026-12-08); CAL is set in the settings mode only
+// A turn over the result ends it and opens the profile screen; CAL is set in the settings mode only
 static void turnOverResult(){
   memset(EEPROM.mem,0xFF,64); SettingsStore st; st.load(); SAVE(st,preinfusion,0); SAVE(st,preinfusionWait,0);
   CoffeeMachine m; t=1000; m.begin();
@@ -398,7 +398,7 @@ static void turnOverResult(){
   CHECK(settings(m).volume==target && editor(m).calibrationAvailable());   // same profile: CAL stays in the settings cycle
   for(int i=0;i<100;i++) step(m,100);                   // the usual screen comes back, at the target and 0 s
   CHECK(!screenOf(m).profileScreen() && has("dur(0,0,0,1)") && settings(m).loss==before);
-  // settings mode: leaving it validates the weight, as before
+  // settings mode: leaving it validates the weight
   float net=extractionOf(m).netVolumeMl();
   toggleSettings(m); gotoParam(m,PARAMETER_CALIBRATION); turnActive(m,35-editor(m).calibrationValue());
   toggleSettings(m);
@@ -614,7 +614,7 @@ static void startButton(){
   CHECK(extractionOf(m).state()==EXTRACTION_RUNNING);                  // held: still running
   releaseButton(m);
   CHECK(extractionOf(m).state()==EXTRACTION_RUNNING);                  // the release does nothing
-  // a push during the extraction ends it: nothing follows (no flush any more)
+  // a push during the extraction ends it: nothing follows (no flush)
   pushButton(m);  CHECK(extractionOf(m).state()==EXTRACTION_FINISHED && !PUMPON && pins[PIN_VALVE_RELAY]==0);
   releaseButton(m);
   // pushed again at once: nothing starts while the water after the stop is counted (its journal line comes first)
@@ -1283,7 +1283,7 @@ static void overpressure(){
   stubPressureCount=0;
   printf("overpressure: ok\n");
 }
-// The profile chosen by turning the encoder at rest (2026-12-06): saved, and the extraction runs it; its stop delay is its own
+// The profile chosen by turning the encoder at rest: saved, and the extraction runs it; its stop delay is its own
 static void profiles(){
   memset(EEPROM.mem,0xFF,sizeof(EEPROM.mem)); SettingsStore st; st.load();
   float autoDelay; memcpy(&autoDelay,EEPROM.mem+14,4);   // the delay of the AUTO profile (address 14)
@@ -1383,7 +1383,7 @@ static void ownValuesAndCycle(){
   }
   printf("own values and cycle: ok\n");
 }
-// The "Manual" and "Time" profiles (2026-12-07): no target volume, run until a push; "Time" also ends on its duration, with the arc
+// The "Manual" and "Time" profiles: no target volume, run until a push; "Time" also ends on its duration, with the arc
 static void manualAndTime(){
   memset(EEPROM.mem,0xFF,sizeof(EEPROM.mem)); SettingsStore st; st.load();
   {
@@ -1685,7 +1685,7 @@ static void scaleBattery(){
   CHECK(scaleBatteryShown(screenOf(m))==ScreenController::NO_BATTERY && volumeTagShown(screenOf(m))!=PHASE_TAG_BATTERY);
 }
 
-// The snapshot (step 3a of logs/architecture_plan.md): after every pass it says what the modules say, in every kind of pass (an
+// The snapshot: after every pass it says what the modules say, in every kind of pass (an
 // extraction with its pre-infusion and wait, the flush, the warm up, a weighed extraction, the steaming mode and the cooldown, the
 // settings mode). The modes are compared once the pass has settled: section 4 may still start the steaming mode after the snapshot.
 static bool near(float a,float b){ return std::fabs(a-b)<1e-4f; }
@@ -1709,7 +1709,7 @@ static bool snapshotMatches(CoffeeMachine&m,bool modes=true){
     && s.settingsLossMl==inForce(m).loss && settings(m).loss==inForce(m).loss && s.lastActivityAt==modesOf(m).lastActivityAt();
   return ok;
 }
-// The select button through the pins when the flush is REFUSED (step 13 bis: the hold is armed before the machine answers, so the long
+// The select button through the pins when the flush is REFUSED (the hold is armed before the machine answers, so the long
 // push and the second push must still do nothing): the calibration of a step, then the no-water error
 static void selectRefused(){
   memset(EEPROM.mem,0xFF,64); SettingsStore st; st.load(); SAVE(st,preinfusion,0); SAVE(st,preinfusionWait,0);
@@ -2292,7 +2292,7 @@ static void modesFollowed(){
   printf("modes followed by the screen: ok\n");
 }
 
-// What is being edited is a draft (step 14): the control, the heater and the flash get it when it is validated, not before
+// What is being edited is a draft: the control, the heater and the flash get it when it is validated, not before
 static void draftAndInForce(){
   memset(EEPROM.mem,0xFF,sizeof(EEPROM.mem)); SettingsStore st; st.load(); SAVE(st,preinfusion,0); SAVE(st,preinfusionWait,0); SAVE(st,volume,20);
   pins[PIN_START_BUTTON]=1; pins[PIN_STEAM_SWITCH]=1; probeAt(93.0); Serial.in.clear(); Serial.out.clear();
@@ -2342,7 +2342,7 @@ static void draftAndInForce(){
   printf("draft and settings in force: ok\n");
 }
 
-// The starts do not call the screen (step 13b): it sees them in the snapshot of the same pass
+// The starts do not call the screen: it sees them in the snapshot of the same pass
 static void startsSeen(){
   memset(EEPROM.mem,0xFF,sizeof(EEPROM.mem)); SettingsStore st; st.load(); SAVE(st,preinfusion,0); SAVE(st,preinfusionWait,0); SAVE(st,volume,20); SAVE(st,flush,4);
   pins[PIN_START_BUTTON]=1; pins[PIN_SELECT_BUTTON]=1; pins[PIN_STEAM_SWITCH]=1; probeAt(93.0); Serial.in.clear(); Serial.out.clear();
@@ -2378,7 +2378,7 @@ static void startsSeen(){
   printf("starts seen by the screen: ok\n");
 }
 
-// What the interface asks, in its order (step 13c): the interface alone, over a control that only writes the requests down
+// What the interface asks, in its order: the interface alone, over a control that only writes the requests down
 struct RequestLog : MachineRequests {
   std::string log; Settings last;
   void activity(uint32_t) override {}
@@ -2427,7 +2427,7 @@ static void requestOrder(){
   printf("order of the requests: ok\n");
 }
 
-// The gestures judged on the snapshot of the last pass, the control deciding with its real state (step 13c)
+// The gestures judged on the snapshot of the last pass, the control deciding with its real state
 static void gesturesOnSnapshot(){
   memset(EEPROM.mem,0xFF,sizeof(EEPROM.mem)); SettingsStore st; st.load(); SAVE(st,preinfusion,0); SAVE(st,preinfusionWait,0); SAVE(st,volume,20); SAVE(st,flush,5);
   pins[PIN_START_BUTTON]=1; pins[PIN_SELECT_BUTTON]=1; pins[PIN_STEAM_SWITCH]=1; encSet(1,1); probeAt(93.0); Serial.in.clear(); Serial.out.clear();
@@ -2482,7 +2482,7 @@ static void gesturesOnSnapshot(){
   printf("gestures judged on the snapshot: ok\n");
 }
 
-// Step 15: the console sees the snapshot and the settings in force, and asks the control through requests
+// The console sees the snapshot and the settings in force, and asks the control through requests
 static void consoleOnSnapshot(){
   memset(EEPROM.mem,0xFF,sizeof(EEPROM.mem)); pins[PIN_START_BUTTON]=1; pins[PIN_STEAM_SWITCH]=1; pins[PIN_VALVE_RELAY]=0;
   { // "s" during an edit: the list shows the settings in force; a change validates what is being set first, and keeps it
@@ -2539,7 +2539,7 @@ static void consoleOnSnapshot(){
 }
 // A pressure calibration (or the valve by hand) asked from the console in the very pass the start button is pushed, with a cup on the
 // scale (a tare is asked, the pump starts at once): the snapshot the console judges on does not know the extraction yet, the control
-// refuses on its real state. Checked on every pass: the extraction and the calibration never own the pump together (review R2).
+// refuses on its real state. Checked on every pass: the extraction and the calibration never own the pump together.
 static void calibrationAtStart(){
   memset(EEPROM.mem,0xFF,sizeof(EEPROM.mem)); SettingsStore st; st.load(); SAVE(st,preinfusion,0); SAVE(st,preinfusionWait,0); SAVE(st,volume,200);
   pins[PIN_START_BUTTON]=1; pins[PIN_SELECT_BUTTON]=1; pins[PIN_STEAM_SWITCH]=1; encSet(1,1);
@@ -2595,8 +2595,8 @@ static void calibrationAtStart(){
 }
 
 // The lines of the pressure calibration are answers like the others: the console waits for a stalled reader by the state of the machine
-// WHEN the line is printed, not by the state when the command was read (review R2). The start line is printed in the very pass that
-// switched the pump on: it must not keep the loop for the long wait of an idle answer (IDLE_STALL_MS) with the SSR on, the valve closed
+// WHEN the line is printed, not by the state when the command was read. The start line is printed in the very pass that
+// switched the pump on: it must not keep the loop for the long wait of an idle answer (CONSOLE_PASS_IDLE_MS) with the SSR on, the valve closed
 // and no overpressure check in that time.
 extern unsigned long watchdogKicks;   // ArduinoStubs.cpp
 static void calibrationLinesWait(){

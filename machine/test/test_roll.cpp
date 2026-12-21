@@ -6,7 +6,7 @@
 #include <vector>
 #include "src/config/Config.h"
 #include "src/display/ScreenController.h"
-#include "ScreenRig.h"   // the screen with the editor of the machine (step 1b)
+#include "ScreenRig.h"   // the screen with the editor of the machine
 #include "src/display/Layout.h"
 #include "TestSupport.h"
 

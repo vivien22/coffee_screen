@@ -8,7 +8,7 @@
   The user interface owns it (UserInterface::editor_): it is the DRAFT of the settings, given to the control when it is validated
   (MachineControl::settings_, those in force). Every change is made here, by the interface
   or by ui/ParameterPanel, which then tells the screen what changed. ScreenController only reads it, through the narrow view it
-  is given (display/DraftView.h, which this class implements), to draw what it holds. It is not in display/, inside the screen (it was until 2026-12-19): with the tasks
+  is given (display/DraftView.h, which this class implements), to draw what it holds. It is not in display/, inside the screen: with the tasks
   of the ESP32, the screen must not own what the control reads.
 
   Pure logic (no Arduino): tested through ScreenController and the machine (test/test_machine.cpp...).

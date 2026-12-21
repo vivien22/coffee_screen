@@ -47,7 +47,7 @@ int main() {
   // the overpressure safety can stop anything: its phases are named too (IDLE: nothing ran)
   CHECK(line(entry(END_OVERPRESSURE, EXTRACTION_FLUSHING, 0, 3, 0, 0, 0, 0, 0, 0, 92, 92)).find("OVERPRESSURE  ended in FLUSH") != std::string::npos);
   CHECK(line(entry(END_OVERPRESSURE, EXTRACTION_IDLE, 0, 0, 0, 0, 0, 0, 0, 0, 92, 92)).find("OVERPRESSURE  ended in IDLE") != std::string::npos);
-  // a profile other than the AUTO one: its short name at the end (the AUTO one: nothing, the line as before the profiles)
+  // a profile other than the AUTO one: its short name at the end (the AUTO one: nothing)
   {
     JournalEntry e = entry(END_TARGET, 3, 0, 30, 500, 0, 30, 36, 0, 40, 93, 92);
     e.profile = 1;
@@ -246,7 +246,7 @@ int main() {
     console.update(j);
     CHECK(Serial.out == head + "CURVE #0 500 ms 3 | in 1,3,5 | out 2,4,6\n" "END\n");
     EEPROM.mem[record1 + CURVE_HEADER_SIZE] ^= 1;
-    // the curves of every entry of the journal are looked for (the old slots gave only the last 20): 30 more entries, #0 and #1 are
+    // the curves of every entry of the journal are looked for (not only those of the last entries): 30 more entries, #0 and #1 are
     // still printed; each curve with its own flags (#21 has the pressure, which its entry does not say)
     for (int i = 0; i < 30; i++) j.add(entry(END_USER, 1, 5, 0, 14, 0, 30, 0, 0, 39, 18, 18));
     uint8_t withPressure[2 * 2 + 2] = {7, 8, 9, 10, 15, 92};
@@ -296,7 +296,7 @@ int main() {
     Serial.room = 1 << 20; Serial.in = "j";
     console.update(j);
     CHECK(Serial.out == whole);
-    // the watchdog is not fed by the journal any more: it never keeps the loop long enough to need it
+    // the watchdog is not fed by the journal: it never keeps the loop long enough to need it
     const unsigned long kicks = watchdogKicks;
     Serial.out.clear(); Serial.in = "j";
     console.update(j);

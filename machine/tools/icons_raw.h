@@ -3,11 +3,10 @@
 //
 // Pixel i: byte i/2, bits 7-4 for the first pixel of the byte, then 3-0.
 // 0 = background, 15 = full color, between = that many 15ths of the icon color (smooth edges).
-// The thermometer, the drop and the clock were smoothed on 2026-11-24 (the contour of the old 4-level icons, rebuilt at 16 times the
-// resolution, then reduced to 16 levels), and the steam and the welcome picture the same way on 2026-12-03 (the welcome picture keeps
-// its flat tones 5, 10 and 15: only its edges have the other levels). On 2026-12-06 it was drawn again from the vector (Twemoji, see
-// tools/welcome_from_svg.py): same size and place, smoother edges, the side of the saucer at level 7.
-// All but the welcome picture were reduced to 88 % on 2026-12-05 (contour rebuilt at 16 times the resolution), for the progress arc.
+// The thermometer, the drop, the clock and the steam are smoothed 4-level drawings: their contour rebuilt at 16 times the resolution,
+// then reduced to 16 levels, at 88 % of their first size (room for the progress arc). The welcome picture is drawn from the vector
+// (Twemoji, see tools/welcome_from_svg.py): flat tones 5, 10 and 15, the side of the saucer at level 7, the other levels on its
+// edges only.
 #pragma once
 #include <stdint.h>
 #define PROGMEM
@@ -606,7 +605,7 @@ const uint8_t ICON_WELCOME[] PROGMEM = {
   0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
 };
 
-// The gauge of the pressure row (2026-12-06, drawn by a script: a ring, three ticks, a needle), 24 x 24
+// The gauge of the pressure row (drawn by a script: a ring, three ticks, a needle), 24 x 24
 #define ICON_GAUGE_WIDTH 24
 #define ICON_GAUGE_HEIGHT 24
 const uint8_t ICON_GAUGE[] PROGMEM = {
@@ -636,7 +635,7 @@ const uint8_t ICON_GAUGE[] PROGMEM = {
   0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
 };
 
-// The thermometer of the temperature row under the pressure (2026-12-06): the thermometer reduced to 68 %, 15 x 25
+// The thermometer of the temperature row under the pressure: the thermometer reduced to 68 %, 15 x 25
 #define ICON_THERMOMETER_SMALL_WIDTH 15
 #define ICON_THERMOMETER_SMALL_HEIGHT 25
 const uint8_t ICON_THERMOMETER_SMALL[] PROGMEM = {

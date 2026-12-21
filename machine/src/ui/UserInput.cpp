@@ -65,8 +65,8 @@ void UserInput::pollEncoder(UserInputHost &host) {
 
   if (push) {
     if (profileScreen) {
-      // A short push validates the choice. The long one does nothing there (2026-12-08): a turn stopped half way through a detent
-      // looks exactly like a held button (Ga low, Gb high), and it opened the settings mode while a profile was being chosen.
+      // A short push validates the choice. The long one does nothing there: a turn stopped half way through a detent
+      // looks exactly like a held button (Ga low, Gb high), and it would open the settings mode while a profile is being chosen.
       send(host, pushEvent != PUSH_LONG ? USER_PROFILE_CHOSEN : USER_ACTIVITY, now);
       return;
     }

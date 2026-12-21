@@ -77,7 +77,7 @@ int main(){
     t+=1000; set(0,1); t+=850; e3.update(l,r,ev); CHECK(ev==PUSH_LONG);
     t+=10; set(1,1); t+=1; e3.update(l,r,ev); CHECK(ev==PUSH_NONE);
     for (int i=0;i<60;i++){ t+=10; e3.update(l,r,ev); CHECK(ev==PUSH_NONE); } }
-  // ---- filters of the short push (2026-12-08)
+  // ---- filters of the short push
   { unsigned long acc, turn, gb; CJMCU111::takeStats(acc, turn, gb);   // counters from zero
     // a left turn, then the knob stops half way through the NEXT left detent (Ga down, Gb still up) and rests > 30 ms: not a push
     t+=1000; set(0,1); set(0,0); set(1,0); set(1,1);
