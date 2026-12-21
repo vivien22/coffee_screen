@@ -3,7 +3,7 @@
 // half a second or so. The scale gives the weight every 100 ms, SCALE_LAG_MS late, in tenths of a gram, as the Dot does through the app.
 #include "EEPROM.h"
 #include "src/config/Config.h"
-#include "src/coffee/ExtractionController.h"
+#include "src/control/ExtractionController.h"
 #include "src/volume/Scale.h"
 #include <cstdio>
 #include <cmath>

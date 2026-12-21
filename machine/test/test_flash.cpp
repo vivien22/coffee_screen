@@ -1,9 +1,9 @@
-// The flash write helper (settings/Flash.cpp) and the block operations counted by the stub EEPROM: the data flash of the R4 is erased
+// The flash write helper (storage/Flash.cpp) and the block operations counted by the stub EEPROM: the data flash of the R4 is erased
 // and programmed one block of 1 KB at a time, so what matters is the number of blocks that a write touches, not the number of bytes.
 #include <cstdio>
 #include <cstring>
 #include "EEPROM.h"
-#include "src/settings/Flash.h"
+#include "src/storage/Flash.h"
 #include "TestSupport.h"
 
 int main() {

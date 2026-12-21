@@ -1,11 +1,11 @@
-// The settings of the phone (settings/RemoteSettings.cpp): the list, a change within and outside the limits, and the four that are
+// The settings of the phone (console/RemoteSettings.cpp): the list, a change within and outside the limits, and the four that are
 // stored apart (SettingsStore::saveRemote), which a blank EEPROM leaves at their defaults.
 #include <cstdio>
 #include <cstring>
 #include <string>
 #include "EEPROM.h"
-#include "src/settings/RemoteSettings.h"
-#include "src/settings/ShotProfile.h"
+#include "src/console/RemoteSettings.h"
+#include "src/model/ShotProfile.h"
 #include "src/config/Config.h"
 #include "TestSupport.h"
 

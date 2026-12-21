@@ -1,5 +1,5 @@
 /*
-  FlowRecorder: the flow of the water During an extraction, kept as a curve for the journal (see settings/Journal.h).
+  FlowRecorder: the flow of the water During an extraction, kept as a curve for the journal (see storage/Journal.h).
 
   Every CURVE_SAMPLE_MS (Config.h) one sample is taken: the water that went through each sensor since the previous sample, in tenths of
   ml (0..255), In then Out, and the pressure, the change of the weight and the level of the pump. The tool that reads the journal turns them into flows (ml/s)
@@ -13,7 +13,7 @@
 #pragma once
 #include <Arduino.h>
 #include "../config/Config.h"
-#include "../settings/Journal.h"
+#include "../storage/Journal.h"
 
 class FlowRecorder {
   public:
@@ -31,7 +31,7 @@ class FlowRecorder {
     // celsius: the temperature shown now, nullptr without a valid one (0 is recorded); heaterPercent: the power asked of the heater
 
     // Once stopped, once per curve: the pressure samples (pressure), the weight samples (weighed), then the pump, setpoint and heat
-    // ones are moved right after the In / Out ones, as the journal stores them (settings/Journal.h)
+    // ones are moved right after the In / Out ones, as the journal stores them (storage/Journal.h)
     void appendExtras(bool weighed, bool pressure, bool pump = false, bool setpoint = false, bool heat = false);
 
     // No more samples (the curve is kept until the next begin())

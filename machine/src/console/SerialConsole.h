@@ -6,7 +6,7 @@
         one line per extraction, the last one first, then one "CURVE" line per extraction that has its flow curve, "END")
 
     p   prints one line of the performance trace (platform/Perf.h): the longest pass of the loop, the longest drawing and the data flash
-        block operations since the last p, then a line "BOOT ..." with the causes of the last starts (settings/BootLog.h), e.g. "PERF loop max 12.3 ms | screen max 9.8 ms | flash 3 ops max 45.1 ms", then starts it again
+        block operations since the last p, then a line "BOOT ..." with the causes of the last starts (storage/BootLog.h), e.g. "PERF loop max 12.3 ms | screen max 9.8 ms | flash 3 ops max 45.1 ms", then starts it again
 
     v   prints the version of the firmware (src/Version.h), e.g. "VERSION 2fa2b4e+dirty 2026-12-09 18:42"; the ESP32 bridge asks it when
         the machine connects, then the time since the R4 started, e.g. "UPTIME 0 d 3 h 12 min 5 s (11525 s)"
@@ -29,7 +29,7 @@
         cancelled by a move of Gb, since the last e; then starts the counters again. The console only notes the letter (encoderAsked()),
         the machine prints it
 
-    s   the settings (settings/RemoteSettings.h), a LINE: "s" and a newline prints the list, "s <name> <value>" changes one. The
+    s   the settings (console/RemoteSettings.h), a LINE: "s" and a newline prints the list, "s <name> <value>" changes one. The
         console only collects the line (takeSettingsLine()), the machine answers it
 
     w   a weight of the Bluetooth scale, a LINE: "w 36.4" (grams, a dot or a comma, may be negative). The phone app sends one for
@@ -44,7 +44,7 @@
 
 #pragma once
 #include <Arduino.h>
-#include "../settings/Journal.h"
+#include "../storage/Journal.h"
 
 // The text of one CURVE line, given piece by piece (a label, or one number with its comma): the journal is sent by pieces over several
 // passes, and printCurve() uses it too, so both give the same text
@@ -94,7 +94,7 @@ class SerialConsole {
     bool heatAsked() { const bool asked = heatAsked_; heatAsked_ = false; return asked; }
     bool encoderAsked() { const bool asked = encoderAsked_; encoderAsked_ = false; return asked; }
 
-    // True once after the letter p was received (the machine adds its line about the restarts, settings/BootLog.h)
+    // True once after the letter p was received (the machine adds its line about the restarts, storage/BootLog.h)
     bool perfAsked() { const bool asked = perfAsked_; perfAsked_ = false; return asked; }
 
     // The rest of a line that started with s, once its newline came ("" or " temp 93"), else 0. Given once.

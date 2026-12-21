@@ -4,7 +4,7 @@
 #include "../config/Config.h"
 #include "Display.h"
 #include "Layout.h"                 // profileDotX()
-#include "../settings/ShotProfile.h"   // the short names of the profiles (the profile screen)
+#include "../model/ShotProfile.h"   // the short names of the profiles (the profile screen)
 
 // Starts the screen with the settings of the editor (begun by the machine: the volume is selected) and every field is drawn.
 void ScreenController::begin(const ParameterEditor &editor) {

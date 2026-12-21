@@ -21,7 +21,7 @@ uint8_t platformResetCause();
 
 // ---------- Trace for a restart by the watchdog ----------
 // Where the loop is and the last command of the console, in a register that a reset does not clear: after a restart by the watchdog
-// they say where the loop was blocked (settings/BootLog.h). platformTraceRead() gives (command << 4) | step, as they were left.
+// they say where the loop was blocked (storage/BootLog.h). platformTraceRead() gives (command << 4) | step, as they were left.
 // Inside the console (platform/ConsoleOut.cpp, SerialConsole.cpp) the step says which call: the room of the USB buffer, the write, the
 // flush, or the reading of the journal from the data flash.
 enum TraceStep : uint8_t { TRACE_OTHER, TRACE_CONSOLE, TRACE_INPUTS, TRACE_EXTRACTION, TRACE_DIMMER, TRACE_FLASH, TRACE_PROBE, TRACE_HEATER,

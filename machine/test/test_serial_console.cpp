@@ -6,9 +6,9 @@
 #include <cmath>
 #include <string>
 #include "EEPROM.h"
-#include "src/settings/Journal.h"
-#include "src/settings/JournalFormat.h"
-#include "src/coffee/ExtractionController.h"   // the phases of an entry
+#include "src/storage/Journal.h"
+#include "src/storage/JournalFormat.h"
+#include "src/control/ExtractionController.h"   // the phases of an entry
 #include "src/console/SerialConsole.h"
 #include "src/platform/Perf.h"
 #include "TestSupport.h"

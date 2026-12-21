@@ -3,7 +3,7 @@
 #include "Settings.h"
 #include "../config/Config.h"
 #include "ShotProfile.h"
-#include "Flash.h"
+#include "../storage/Flash.h"
 #include <string.h>
 
 // EEPROM layout: [magic: 1 byte][temperature: int16][volume: int16][pre-infusion: 1 byte][wait: 1 byte][flush: 1 byte][warm: 1 byte][profile: 1 byte][loss: float]
@@ -23,7 +23,7 @@ static const int ADDR_STOP_DELAY       = ADDR_LOSS + (int)sizeof(float);   // sa
 static const int ADDR_STEAMING_TEMP    = ADDR_STOP_DELAY + (int)sizeof(float);   // int16: blank (-1) or out of range = the default (no new magic needed)
 static const int ADDR_FLOW_LIMIT       = ADDR_STEAMING_TEMP + (int)sizeof(int16_t);   // int16 at 20: blank (-1) = off; before the journal (24)
 static const int SETTINGS_SIZE         = ADDR_FLOW_LIMIT + (int)sizeof(int16_t);      // 22 bytes, all in the first 1 KB block of the data flash
-static_assert(SETTINGS_SIZE == 22, "the settings area is 0..21: the journal starts at 24 (settings/Journal.h)");
+static_assert(SETTINGS_SIZE == 22, "the settings area is 0..21: the journal starts at 24 (storage/Journal.h)");
 
 // The settings of the phone: [signature][offset][standby][steaming timeout][pre-infusion pump][pre-infusion timeout][scale gain][flow gain][screen off][checksum]
 // (the areas of before had no screen off, no flow gain, or no gain at all)

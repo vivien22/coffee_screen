@@ -27,7 +27,7 @@ class HeaterController {
     //   probeValid    false: relay off, and the model starts again from the probe when it is back
     //   heatAllowed   false: relay off (standby, boiler switched off, cooldown)
     //   inflowMlPerSec  the water entering the boiler (0 when nothing flows)
-    //   waterEnding   the water is about to stop: no more heat for it (coffee/WaterEnd.h)
+    //   waterEnding   the water is about to stop: no more heat for it (control/WaterEnd.h)
     //   cooldown      the water is the one of a cooldown (BoilerControl::step())
     void update(uint32_t now, bool probeValid, bool heatAllowed, float temperature, float inflowMlPerSec, bool waterEnding = false,
                 bool cooldown = false);

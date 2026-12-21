@@ -7,7 +7,7 @@
 
   The user interface owns it (UserInterface::editor_): it is the DRAFT of the settings, given to the control when it is validated
   (CoffeeMachine::settings_, those in force; steps 14 and 13c of the plan, 2026-12-21). Every change is made here, by the interface
-  or by coffee/ParameterPanel, which then tells the screen what changed. ScreenController only reads it (a const reference) to draw
+  or by ui/ParameterPanel, which then tells the screen what changed. ScreenController only reads it (a const reference) to draw
   what it holds. It was in display/, inside the screen, until 2026-12-19 (step 1b of the plan for the ESP32: with tasks, the screen
   must not own what the control reads).
 
@@ -16,8 +16,8 @@
 
 #pragma once
 #include <stdint.h>
-#include "Settings.h"
-#include "ShotProfile.h"   // profileStyle()
+#include "../model/Settings.h"
+#include "../model/ShotProfile.h"   // profileStyle()
 
 // Parameter selected on the screen (large digits), adjusted by the encoder.
 // A push in the settings mode selects the next one, in the order of this enum, then loops back to the volume.

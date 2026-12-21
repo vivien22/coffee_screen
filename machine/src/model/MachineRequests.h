@@ -13,7 +13,7 @@
 
 #pragma once
 #include <stdint.h>
-#include "../settings/Settings.h"
+#include "Settings.h"
 
 class MachineRequests {
   public:

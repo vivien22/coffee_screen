@@ -10,7 +10,7 @@
     5. (no write) the line "NEWSHOT" for the bridge, which reads the journal again;
     6. the cause of this start (BootLog.h), BOOT_LOG_WRITE_DELAY_MS after it.
 
-  The journal and the learning are in coffee/, which settings/ does not include: they are seen through the two interfaces below.
+  The journal and the learning are in control/, which storage/ does not include: they are seen through the two interfaces below.
   The settings are the machine's, those in force (a reference): what is being edited is not in them. The writes that cannot wait (before an extraction starts, CAL validated) are done by
   their owners; only saveSettingsNow() is here, to forget what was waiting.
 
@@ -19,9 +19,9 @@
 
 #pragma once
 #include <Arduino.h>
-#include "Settings.h"
+#include "../model/Settings.h"
 
-// The journal of the last extractions, as far as its writes go (coffee/ExtractionJournal.h)
+// The journal of the last extractions, as far as its writes go (control/ExtractionJournal.h)
 class JournalWrites {
   public:
     virtual bool writePending() const = 0;   // a line waits for write()
@@ -33,7 +33,7 @@ class JournalWrites {
     ~JournalWrites() {}
 };
 
-// What was learned from the extractions, as far as its writes go (coffee/ShotLearning.h)
+// What was learned from the extractions, as far as its writes go (control/ShotLearning.h)
 class LearnedWrites {
   public:
     virtual bool writePending() const = 0;

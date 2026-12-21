@@ -2,14 +2,14 @@
 // alone and tools/render_screens.cpp.
 //
 // Since step 1b of logs/architecture_plan.md (2026-12-19) the screen no longer owns the settings being edited: the machine does, and
-// it changes them through coffee/ParameterPanel (the editor first, then the screen told). The rig keeps the old calls of these tests
+// it changes them through ui/ParameterPanel (the editor first, then the screen told). The rig keeps the old calls of these tests
 // (begin(settings), selectNextParameter(), adjustActiveParameter()...) and does them exactly as the machine does, through the panel.
 // It is a ScreenController: the functions of the tests that take a `ScreenController &` take it as it is.
 
 #pragma once
 #include "src/display/ScreenController.h"
-#include "src/settings/ParameterEditor.h"
-#include "src/coffee/ParameterPanel.h"
+#include "src/ui/ParameterEditor.h"
+#include "src/ui/ParameterPanel.h"
 
 struct ScreenRig : ScreenController {
   ParameterEditor editor;

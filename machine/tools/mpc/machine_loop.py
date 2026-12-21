@@ -72,7 +72,7 @@ NO_WATER = Water(np.zeros(1), np.zeros(1), 0.0)
 
 
 class WaterEnd:
-    """src/coffee/WaterEnd.h"""
+    """src/control/WaterEnd.h"""
 
     def __init__(self):
         self.rate, self.ending = 0.0, False

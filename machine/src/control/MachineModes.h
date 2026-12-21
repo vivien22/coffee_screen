@@ -29,7 +29,7 @@
 #include "../drivers/FlowSensor.h"
 #include "../drivers/TemperatureSensor.h"
 #include "../pump/PressureCalibration.h"
-#include "../settings/Settings.h"
+#include "../model/Settings.h"
 #include "ExtractionController.h"
 
 // What the modes ask of the machine

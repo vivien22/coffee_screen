@@ -2,7 +2,7 @@
   ConsoleCommands: the answers to the commands of the USB serial line that need the machine (SerialConsole only reads the letters
   and the lines): s (the settings), c (the calibration of the pressure), o (the valve), b, p, e, h and d (status lines).
 
-  Step 15 of logs/architecture_plan.md: it sees the machine through the snapshot (coffee/MachineSnapshot.h, taken at the end of the pass
+  Step 15 of logs/architecture_plan.md: it sees the machine through the snapshot (model/MachineSnapshot.h, taken at the end of the pass
   before: the console is the first step of a pass, so nothing changed since), the settings in force (read only) and the few drivers
   that b, p and d print. What changes the state of the machine goes through ConsoleHost, a narrow set of requests that CoffeeMachine
   answers (the future queue towards the control). A request that touches the pump or the valve is checked again by the control on its
@@ -18,9 +18,9 @@
 #include "../drivers/PumpDimmer.h"
 #include "../drivers/PressureSensor.h"
 #include "../drivers/TemperatureSensor.h"
-#include "../settings/Settings.h"
+#include "../model/Settings.h"
 #include "../pump/PressureCalibration.h"
-#include "../coffee/MachineSnapshot.h"
+#include "../model/MachineSnapshot.h"
 
 // What the commands ask of the machine
 class ConsoleHost {

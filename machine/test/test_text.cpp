@@ -8,7 +8,7 @@
 #include "src/config/Config.h"
 #include "src/display/Display.h"
 #include "src/display/Layout.h"
-#include "src/settings/Profiles.h"   // the short names of the profiles (PROFILE_LIST)
+#include "src/model/Profiles.h"   // the short names of the profiles (PROFILE_LIST)
 #include "TestSupport.h"
 
 uint16_t frameBuffer[240 * 240];

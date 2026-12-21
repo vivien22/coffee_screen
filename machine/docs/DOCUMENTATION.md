@@ -112,7 +112,7 @@ Since 2026-12-08 the settings mode has two levels: **navigation** (a turn picks 
 into it; once it is full the pressure rises up to the OPV, which opens, so the flow In drops and the flow Out appears (In + Out
 stays about the same). The firmware watches the flow of the water that stays (In - Out, which drops twice as fast as In alone): the
 pre-infusion ends when it stays under 60 % of the highest flow of the phase for 0.5 s (the first 2 s are not judged:
-`PREINFUSION_AUTO_*` in `Config.h`, first guesses, `coffee/PuckResistance.h`). During it the screen shows the millilitres sent,
+`PREINFUSION_AUTO_*` in `Config.h`, first guesses, `control/PuckResistance.h`). During it the screen shows the millilitres sent,
 counting up, with PRE. It only works if the pressure of the OPV is reached (a low `prepump` may never open it); otherwise the
 timeout of the pre-infusion `pretimeout` (set from the phone, 30 s by default, the same as in volume) does **not** lose the extraction: it goes on at once
 with the extraction itself, **without the wait**, up to the target volume (the estimate or the weight), as if the puck had resisted. Such an extraction teaches nothing about the loss: CAL is
@@ -375,7 +375,7 @@ last rtd of 0x0000 or 0xFFFF means the chip does not answer). When readings were
 until the reboot, `p` does not erase them): `PROBE out 1/7 | 12 s | rtd 0x0000 | 0.0 ohm | -245.0 C` (first of 7 seen since the start,
 12 s after it, the raw register, the resistance and the temperature of the conversion, approximate that far out). The last line gives why the board restarted, for the last 8 starts, the last
 one first, e.g. `BOOT watchdog, power-on, power-on` (`power-on`, `low voltage`, `watchdog`, `software`, `other (reset button,
-upload)`; kept in the EEPROM from address 8110, written 30 s after the start, not at once: a supply that fails again and again does not erase the block of the profile values each time, `src/settings/BootLog.h`). A restart by the watchdog also says
+upload)`; kept in the EEPROM from address 8110, written 30 s after the start, not at once: a supply that fails again and again does not erase the block of the profile values each time, `src/storage/BootLog.h`). A restart by the watchdog also says
 where the loop was and which command of the console came last, e.g. `watchdog (in screen, last command j)`; inside the console it names the call: `usb room`, `usb write`, `usb flush` or
 `journal read`. The console does not wait
 for the other end (except the debugging command `d`): when nothing is read any more, the rest of an answer is dropped (`src/platform/ConsoleOut.h`).
@@ -419,7 +419,7 @@ cup went from 2.4 to 1.8 g (standard deviation, each coffee judged with the valu
 - **Learning**, per profile: the scale gives the true drop (cup weight over 0.3 g for 3 s). The first time, its delay after 1 bar and
   the water of that interval are taken as they are; afterwards 0.3 of the difference. A weight entered in CAL corrects only the typical
   water. **Nothing changes before the scale has weighed one coffee of the profile.** Kept in the data flash by slot (two bytes: tenths
-  of a second, halves of ml; `FIRST_DROP_ADDRESSES` in `settings/Settings.h`). In the Settings tab of the phone, for a profile that uses
+  of a second, halves of ml; `FIRST_DROP_ADDRESSES` in `model/Settings.h`). In the Settings tab of the phone, for a profile that uses
   it: `dropdelay` (s) and `dropvolume` (ml); 0 = not learned, and typing 0 forgets the value (console: `s dropdelay 0`).
 - The correction comes at the moment of the drop: the number of the cup can move by a few ml there.
 
@@ -564,7 +564,7 @@ It writes `journal.html` (`-o` to change the name); open it in a browser.
 *The picture is the example (made up extractions), not a real machine.*
 
 An entry is 19 bytes, one byte per value (the In and Out volumes in tenths of ml on two bytes, the loss in whole ml, up to 255). The map of the EEPROM (8192 bytes; the layout is in
-`src/settings/Journal.h`):
+`src/storage/Journal.h`):
 
 | Addresses | Content |
 |---|---|
@@ -592,7 +592,7 @@ entry is there).
 
 Settings are saved **automatically**, never by hand, and only when something changed. The EEPROM of the Nano R4 is the 8 KB data flash in
 blocks of 1 KB: whatever the number of bytes that change, a write erases and programs a whole block (some milliseconds, during which the
-loop of the machine waits), so the machine writes as little as possible and at quiet moments (`src/settings/Flash.{h,cpp}` writes
+loop of the machine waits), so the machine writes as little as possible and at quiet moments (`src/storage/Flash.{h,cpp}` writes
 several ranges of bytes with ONE block operation, none when nothing changed, and is also where every read goes through; the command `p` of the serial console counts them, see the
 performance trace):
 
@@ -607,7 +607,7 @@ performance trace):
 phase, MANUAL, a flush, a warm up): the stop of the pump must not wait for a block. What is due waits for the end, and
 the settings also wait while a fade or a roll of the screen is in progress. At most ONE block operation is done per pass of the loop.
 
-The EEPROM layout is in `src/settings/Settings.cpp`.
+The EEPROM layout is in `src/model/Settings.cpp`.
 
 ### Temperature offset
 
@@ -678,7 +678,7 @@ Everything known of it so far is simulated: the results, the records and the lim
 - **The power asked** is what holds the setpoint (losses and water) plus a gain on the difference between the model and the setpoint. The
   relay is on for that part of each second. Far below the setpoint it is full power by itself.
 - **The end of the water**: the heat takes more than ten seconds to reach the water, so nothing more is heated for it 6 s before it stops
-  (`coffee/WaterEnd.h`). The end is predicted from what is left to the target volume and the flow into the cup (the one of the weight with the
+  (`control/WaterEnd.h`). The end is predicted from what is left to the target volume and the flow into the cup (the one of the weight with the
   scale), or from the time left in the "Time" profile. If more than 8 s are left after all, the heat comes back. The warm up of the cup is cut
   3 s before its volume. Not in the pre-infusion, a pause, a flush, with less than 0.3 ml/s, nor when only the user knows the end ("Manual"). Without coffee it makes the drop larger.
 - **The model never stops** while the probe is valid: in standby, with the boiler switched off and in the cooldown it goes on with the relay
@@ -1043,7 +1043,7 @@ reaches it), output on **A7**.
 #### Profiles with a pressure (2026-12-06)
 
 - **The profiles built in** are the JSON files of `docs/profiles/` (GaggiMate format) converted by `tools/profile_to_header.py` into
-  `src/settings/Profiles.h`: `current_auto.json` (the AUTO extraction as before, short name "Ascaso") then `adaptive.json` ("Adaptive": a fill at
+  `src/model/Profiles.h`: `current_auto.json` (the AUTO extraction as before, short name "Ascaso") then `adaptive.json` ("Adaptive": a fill at
   5 ml/s until 1.2 bar, a soak at 2 ml/s until 3.5 bar, a ramp to 9 bar in 3 s from the pressure measured, a hold, then 2.2 ml/s limited
   at 9 bar until the volume). Then `manual.json` ("Manual"), `time.json` ("Time"), see below, `constant_flow.json` ("Const Flow") and `bloom.json` ("Bloom").
 - **What the menu holds** (2026-12-08): the profiles in **alphabetical order** of their short names (sorted by
@@ -1371,14 +1371,16 @@ src/
     Tuning.h               limits, defaults, thresholds, calibrations, safeties, regulations
     UiConfig.h             gestures, screen durations, animations
     Debug.h                serial traces
-  coffee/
+  app/
     CoffeeMachine          the application: the control: owns every module and the settings in force, decides what the requests of the interface do
+  ui/
     UserInterface          the user's side: what the gestures do, the settings mode, the draft of the settings and the screen; reads the snapshot only
-    MachineRequests        what the interface asks of the control (starts, stops, tare, settings validated, weight of CAL): the only way back
     UserInput              the gestures (encoder, select and start buttons, steam switch) and the settings mode, turned into events for the interface
+    ParameterEditor        the settings being edited, the parameter selected, the cycle, the limits, the entry of CAL (pure logic);
+                             owned by UserInterface, read by the screen
     ParameterPanel         the changes of the settings being edited that the screen follows: the editor first, then the screen told
-    MachineSnapshot        what the machine is in a pass (temperature, pressure, extraction, scale, modes), taken once after the control
     ScreenFeed             what the screen shows of the machine, read from the snapshot, the draft of the settings and the settings mode only (section 4 of a pass)
+  control/
     ExtractionController   extraction state machine: phases, setpoints of the pump, safeties, cup volume  (its `update()` is a row of steps: pause, no-flow safety, end of the phase, countdowns, target volume, maximum duration)
     ShotLearning           what is learned from the extractions outside the settings (stop delays, barloss, first drop), kept per profile and written when quiet
     MachineModes           the steaming mode, the cooldown of the boiler that follows it and the standby; whether the boiler may heat
@@ -1386,6 +1388,12 @@ src/
     ExtractionJournal      the line and the flow curve of the AUTO extraction, for the journal
     JournalLines           the two places that make a line of the journal (extraction end, overpressure stop), pure functions
     FlowRecorder           the curve of the flow In and Out of an extraction
+  model/
+    ShotProfile            the profile of an extraction and its phases; Profiles.h generated by tools/profile_to_header.py
+    ExtractionState.h      the phases an extraction goes through
+    Settings               saved values (EEPROM)
+    MachineSnapshot        what the machine is in a pass (temperature, pressure, extraction, scale, modes), taken once after the control
+    MachineRequests        what the interface asks of the control (starts, stops, tare, settings validated, weight of CAL): the only way back
   volume/
     Volume                 where the water of an extraction is counted (the interface the sequencer asks)
     CupCounter             the two sources below, the choice of one at the start, the fall back when the scale is lost, what is learned
@@ -1407,13 +1415,8 @@ src/
     PressureControl        the level of the pump that holds a pressure (pure logic)
     PressureCalibration    the calibration of the pressure from the console (pure logic)
     FlowLimit              the flow limit of the main extraction: the level of the pump (pure logic)
-  settings/
-    ShotProfile            the profile of an extraction and its phases; Profiles.h generated by tools/profile_to_header.py
-    ExtractionState.h      the phases an extraction goes through
-    Settings               saved values (EEPROM)
+  storage/
     StorageScheduler       the writes to the data flash that can wait, their order: one block operation at most per pass, none unless quiet
-    ParameterEditor        the settings being edited, the parameter selected, the cycle, the limits, the entry of CAL (pure logic);
-                             owned by UserInterface, read by the screen
     Journal                the last extractions and their flow curves (EEPROM ring)
   display/
     ScreenController       what is shown and when it is redrawn (dirty flags, fades of the rows); reads the ParameterEditor, never changes it

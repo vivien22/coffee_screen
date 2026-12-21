@@ -25,7 +25,7 @@ void UserInterface::showFirstScreen() {
 // ------------------------------------------------------------
 // User actions
 
-// What each gesture does (coffee/UserInput.h reads them, in the order of the pass). Every event but the hold of the encoder is an
+// What each gesture does (ui/UserInput.h reads them, in the order of the pass). Every event but the hold of the encoder is an
 // action: it counts as activity (the standby and the timeout of the settings mode start again), before it does its work.
 void UserInterface::userEvent(const UserEvent &event) {
   if (event.type == USER_ENCODER_HOLD) {

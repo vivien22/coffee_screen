@@ -15,9 +15,9 @@
 
 #pragma once
 #include <stdint.h>
-#include "../settings/ParameterEditor.h"
+#include "ParameterEditor.h"
 #include "../display/ScreenController.h"
-#include "MachineSnapshot.h"
+#include "../model/MachineSnapshot.h"
 
 class ParameterPanel {
   public:
@@ -50,7 +50,7 @@ class ParameterPanel {
     // again, else CAL stays selected (the caller goes on to the next parameter)
     void closeCalibration(bool weightEntered);
 
-    // The modes of the machine (coffee/MachineModes.h, which does not know the screen): what changed in the snapshot since the last call
+    // The modes of the machine (control/MachineModes.h, which does not know the screen): what changed in the snapshot since the last call
     // is told to the editor and the screen (steaming mode, cooldown, standby, screen off). At the start of section 4 of the pass, and
     // again when the steaming mode starts there.
     void followModes(const MachineSnapshot &s);

@@ -10,13 +10,13 @@
   are here.
 
   It is the control (step 13c of logs/architecture_plan.md): starts, stops, flush, warm up, tare, calibration, safeties, loss, journal.
-  The gestures, the settings mode and the screen are ui_ (coffee/UserInterface.h), which only sees the snapshot and asks through
+  The gestures, the settings mode and the screen are ui_ (ui/UserInterface.h), which only sees the snapshot and asks through
   MachineRequests; the control never reads what the interface is doing.
 
   The settings in force are its own (settings_): the control, the boiler, the modes, the journal and the storage read them. What the
   user is setting is a draft, in the interface; settingsValidated() is the only way from the draft to the settings in force (the phone
   replaces both: applyRemoteSettings()). The steaming mode, the cooldown of the boiler and the standby are modes_
-  (coffee/MachineModes.h), which also tells the boiler whether it may heat.
+  (control/MachineModes.h), which also tells the boiler whether it may heat.
 */
 
 #pragma once
@@ -25,22 +25,22 @@
 #include "../drivers/FlowSensor.h"
 #include "../drivers/PumpDimmer.h"
 #include "../drivers/PressureSensor.h"
-#include "../settings/Settings.h"
-#include "../settings/StorageScheduler.h"
-#include "ExtractionJournal.h"
-#include "JournalLines.h"
+#include "../model/Settings.h"
+#include "../storage/StorageScheduler.h"
+#include "../control/ExtractionJournal.h"
+#include "../control/JournalLines.h"
 #include "../pump/PressureCalibration.h"
 #include "../console/SerialConsole.h"
 #include "../console/ConsoleCommands.h"
 #include "../platform/Perf.h"
 #include "../drivers/TemperatureSensor.h"
 #include "../boiler/HeaterController.h"
-#include "ExtractionController.h"
-#include "MachineSnapshot.h"
-#include "MachineRequests.h"
-#include "UserInterface.h"
-#include "ShotLearning.h"
-#include "MachineModes.h"
+#include "../control/ExtractionController.h"
+#include "../model/MachineSnapshot.h"
+#include "../model/MachineRequests.h"
+#include "../ui/UserInterface.h"
+#include "../control/ShotLearning.h"
+#include "../control/MachineModes.h"
 
 class CoffeeMachine : private ConsoleHost, private MachineRequests, private MachineModesHost {
   public:
@@ -57,7 +57,7 @@ class CoffeeMachine : private ConsoleHost, private MachineRequests, private Mach
 
   private:
     void takeSnapshot(uint32_t now);   // end of section 3 of update(): snapshot_ from the modules, once per pass
-    // What the interface asks (MachineRequests, coffee/UserInterface.h)
+    // What the interface asks (MachineRequests, ui/UserInterface.h)
     void activity(uint32_t at) override;
     void wake() override;
     void startPushed() override;   // extraction running: handleExtractionPush(); nothing running: the tare if needed, then the start

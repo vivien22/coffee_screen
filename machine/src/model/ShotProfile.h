@@ -1,7 +1,7 @@
 /*
   ShotProfile: the phases of an extraction, in the data layout of the GaggiMate profiles (docs/profiles/*.json, schema of GaggiMate:
   a phase has a kind, a valve, a duration, a transition, a pump and targets that end it). On the Nano R4 there is no JSON parser: the
-  profiles are converted by tools/profile_to_header.py into src/settings/Profiles.h (a constant table), and the same structures would be
+  profiles are converted by tools/profile_to_header.py into src/model/Profiles.h (a constant table), and the same structures would be
   filled by a parser on the ESP32.
 
   What the machine understands (the rest of the format is refused by the converter):

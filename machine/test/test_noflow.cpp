@@ -1,7 +1,7 @@
 // No-flow safety: the pump runs but the water does not enter the boiler
 #include "EEPROM.h"
 #include "src/config/Config.h"
-#include "src/coffee/ExtractionController.h"
+#include "src/control/ExtractionController.h"
 #include <cstdio>
 #include "TestSupport.h"
 #define PUMP pins[4]

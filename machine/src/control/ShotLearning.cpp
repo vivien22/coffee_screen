@@ -2,7 +2,7 @@
 
 #include "ShotLearning.h"
 #include "../volume/LossCalibration.h"
-#include "../settings/ShotProfile.h"
+#include "../model/ShotProfile.h"
 #include <string.h>
 
 void ShotLearning::begin(uint8_t profile) {

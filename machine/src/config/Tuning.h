@@ -96,7 +96,7 @@
 // probe - TEMPERATURE_OFFSET (degrees C). Set it to 0 if your probe reads the same as the water at the grouphead.
 #define TEMPERATURE_OFFSET   5
 // The offset, the standby, the steaming timeout and the level of the pump in the pre-infusion can be changed from the phone
-// (settings/RemoteSettings.h): TEMPERATURE_OFFSET, STANDBY_MINUTES and STEAM_TIMEOUT_MINUTES are then only the defaults.
+// (console/RemoteSettings.h): TEMPERATURE_OFFSET, STANDBY_MINUTES and STEAM_TIMEOUT_MINUTES are then only the defaults.
 #define TEMPERATURE_OFFSET_MAX     15
 #define STANDBY_MINUTES_MAX        240   // 0 = no standby
 #define STEAM_TIMEOUT_MINUTES_MAX  60    // 0 = never
@@ -154,7 +154,7 @@
 // ~12 C in a few seconds, measured 2026-11-26); the model goes on and takes over above it
 #define STEAM_FULL_POWER_BELOW  1.0f
 
-// The heat meant for the water stops this long before the water (coffee/WaterEnd.h, tools/mpc/README.md): simulated, the overshoot after a
+// The heat meant for the water stops this long before the water (control/WaterEnd.h, tools/mpc/README.md): simulated, the overshoot after a
 // coffee goes from 1.6 to 0.4 C, and an end predicted 3 s too early or too late hardly changes it
 #define WATER_END_S          6.0f
 #define WARM_END_S           3.0f      // the same for the warm up of the cup: longer only makes the drop larger (simulated)
@@ -183,7 +183,7 @@
 #define OUT_ESTIMATE_SETTLE_MS       3000UL    // the pump that starts gives a low flow that is not the pressure: not before
 #define OUT_ESTIMATE_MIN_FLOW        1.0f      // ml/s: under it the pump does not really run (its stop, no water)
 #define FLOW_UPDATE_MS               250UL     // period of the volume / flow rate computation
-// The curve of the flow In and Out of each AUTO extraction, kept in the journal (see settings/Journal.h, coffee/FlowRecorder.h): one sample
+// The curve of the flow In and Out of each AUTO extraction, kept in the journal (see storage/Journal.h, control/FlowRecorder.h): one sample
 // every CURVE_SAMPLE_MS (twice the period of the sensors: the pulses of In are 0.08 ml each, so a sample is good to 0.2 ml/s), up to
 // CURVE_SAMPLES of them (90 s: an extraction lasts 40 to 50 s with its pre-infusion; a longer one is recorded up to 90 s).
 #define CURVE_SAMPLE_MS              500UL
@@ -431,6 +431,6 @@
 // the watchdog would not start at all: PlatformRenesas.cpp refuses to build.
 #define WATCHDOG_MS        5592UL
 
-// The cause of a start (settings/BootLog.h) is written to the data flash this long after it, not at once: a supply that fails again and
+// The cause of a start (storage/BootLog.h) is written to the data flash this long after it, not at once: a supply that fails again and
 // again would erase the block of the profile values at every start.
 #define BOOT_LOG_WRITE_DELAY_MS   30000UL

@@ -3,7 +3,7 @@
 
   It holds the value currently shown in each field and the parameter drawn large; fields are redrawn only when marked dirty.
   The settings being edited and the parameter selected are NOT its own: they are in the ParameterEditor of the machine, which it
-  only reads (begin()). Whoever changes the editor (coffee/UserInterface, coffee/ParameterPanel) tells the screen afterwards what changed
+  only reads (begin()). Whoever changes the editor (ui/UserInterface, ui/ParameterPanel) tells the screen afterwards what changed
   (showSelection(), parameterAdjusted(), profileChosen(), settingsReplaced()...), so that it can fade or roll the rows.
   The only module that calls Display.h; it knows nothing about the sensors or the heater,
   which are pushed to it through the show...() methods.
@@ -11,9 +11,9 @@
 
 #pragma once
 #include <Arduino.h>
-#include "../settings/Settings.h"
+#include "../model/Settings.h"
 #include "Display.h"           // PhaseTag
-#include "../settings/ParameterEditor.h"   // ActiveParameter, the settings being edited (read only)
+#include "../ui/ParameterEditor.h"   // ActiveParameter, the settings being edited (read only)
 #include "Blinker.h"
 #include "DigitRoll.h"
 #include "BacklightFade.h"
@@ -50,7 +50,7 @@ class ScreenController {
     // Call on every loop pass: blinking of the FLUSH / WARM tag and of the drop, redraw of the dirty fields.
     void update(uint32_t now);
 
-    // ----- What the user changed (the change is already made in the editor; see coffee/ParameterPanel) -----
+    // ----- What the user changed (the change is already made in the editor; see ui/ParameterPanel) -----
     // The parameter selected in the editor is drawn now (animate: the rows fade, see FADE_OUT_MS). A navigation not drawn yet is
     // drawn first: call settleNavigation() BEFORE changing the selection of the editor, and this after.
     void showSelection(bool animate = false) { activate(editor_->active(), animate); }

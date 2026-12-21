@@ -3,8 +3,8 @@
 // The water is simulated: 5 ml/s of In while the pump runs, and a "tail" of TAIL_ML that comes after it stops, in half a second.
 #include "EEPROM.h"
 #include "src/config/Config.h"
-#include "src/coffee/ExtractionController.h"
-#include "src/settings/Settings.h"
+#include "src/control/ExtractionController.h"
+#include "src/model/Settings.h"
 #include <cstdio>
 #include <cmath>
 #include "TestSupport.h"

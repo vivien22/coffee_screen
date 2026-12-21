@@ -2,20 +2,20 @@
   MachineSnapshot: what the machine is at the end of the control part of a pass (step 3a of logs/architecture_plan.md).
 
   Plain values, taken ONCE per pass by CoffeeMachine::takeSnapshot(), after the pressure, the extraction and the boiler have been
-  updated (end of section 3 of CoffeeMachine::update()) and before the screen is fed (section 4, coffee/UserInterface). Whoever shows the state of the
+  updated (end of section 3 of CoffeeMachine::update()) and before the screen is fed (section 4, ui/UserInterface). Whoever shows the state of the
   machine (the screen, later the console) reads it instead of asking each module: nothing is computed twice, and on the ESP32 the
   interface task will read a copy of it (under a mutex) without ever touching the control modules.
 
   Only what the interface shows or judges the gestures with is here (in section 1 of a pass: the snapshot of the pass before): what the
   machine decides with (learning, safeties, the flash) reads its modules as before. The settings are not here either: the interface has
-  its draft (settings/ParameterEditor). Nor is the settings mode, which is the interface's own (coffee/UserInput).
+  its draft (ui/ParameterEditor). Nor is the settings mode, which is the interface's own (ui/UserInput).
 
   Kept small (RAM): one instance, a member of CoffeeMachine, no copy on the R4.
 */
 
 #pragma once
 #include <stdint.h>
-#include "../settings/ExtractionState.h"
+#include "ExtractionState.h"
 
 struct MachineSnapshot {
   uint32_t at = 0;                  // millis() of the pass it was taken in (the "now" of update())

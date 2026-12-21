@@ -27,9 +27,9 @@ struct Settings {
   int16_t steamingTemperature;   // degrees C (SteamingTemp: the setpoint of the steaming mode)
   int16_t flowLimit;             // tenths of ml/s, the flow limit of the main extraction, 0 = off (see pump/FlowLimit.h)
   int16_t warm;                  // ml, water of the warm up of the cup (long push of the select button)
-  int16_t profile;               // the profile chosen by turning the encoder at rest (settings/ShotProfile.h, profileAt()), the place in the menu
+  int16_t profile;               // the profile chosen by turning the encoder at rest (model/ShotProfile.h, profileAt()), the place in the menu
 
-  // Not on the screen of the machine: changed from the phone (settings/RemoteSettings.h), stored apart (saveRemote())
+  // Not on the screen of the machine: changed from the phone (console/RemoteSettings.h), stored apart (saveRemote())
   int16_t tempOffset;            // degrees C, the probe reads this much above the water at the grouphead (TEMPERATURE_OFFSET)
   int16_t standbyMinutes;        // 0 = no standby
   int16_t steamTimeoutMinutes;   // 0 = the steaming mode is never left by itself
@@ -88,10 +88,10 @@ static const int SETTINGS_REMOTE_OLD_SIZE = 7;   // the shortest area still read
 
 // The stop delay learned on the scale (float, seconds; volume/ScaleVolume.h): after the settings of the phone, out of what
 // journal_clear erases. Blank (NaN) or out of range = SCALE_STOP_DELAY_DEFAULT_S.
-static const int SCALE_STOP_DELAY_ADDRESS = 8130;   // after the log of the restarts (settings/BootLog.h, 8110..8126)
+static const int SCALE_STOP_DELAY_ADDRESS = 8130;   // after the log of the restarts (storage/BootLog.h, 8110..8126)
 
 // The stop delay learned for each profile but the AUTO one (float, seconds; decided by the user 2026-12-06: one per profile), by SLOT
-// (settings/ShotProfile.h: not the place in the menu), the slot 1 first. The AUTO profile keeps the one at address 6 (loadStopDelay()).
+// (model/ShotProfile.h: not the place in the menu), the slot 1 first. The AUTO profile keeps the one at address 6 (loadStopDelay()).
 // Blank or out of range = STOP_DELAY_DEFAULT_S.
 static const int PROFILE_STOP_DELAY_ADDRESS = 8140;
 static const uint8_t PROFILE_STOP_DELAY_SLOTS = 8;   // slots 1..8 (the profiles use 1..7: the place of the slot 8 holds first drops)
@@ -111,7 +111,7 @@ static const int TIME_SECONDS_ADDRESS = 8184;
 static const int BOILER_ADDRESS = 8186;
 static const uint8_t BOILER_OFF = 0xB0;
 // The values of the profiles (ProfileValues), PROFILE_SLOTS records of PROFILE_RECORD_SIZE bytes (the values, then a checksum), after
-// the curves of the journal (CURVE_AREA_END, settings/Journal.h)
+// the curves of the journal (CURVE_AREA_END, storage/Journal.h)
 static const int PROFILE_VALUES_ADDRESS = 8000;
 static const int PROFILE_RECORD_SIZE = 12;
 
@@ -120,7 +120,7 @@ class SettingsStore {
     Settings load() const;
 
     // Writes the settings (the 22 bytes at address 0) in ONE block operation of the data flash, and none when nothing changed
-    // (settings/Flash.h): it can be called as often as wanted without wearing the EEPROM. The machine calls it a moment after the
+    // (storage/Flash.h): it can be called as often as wanted without wearing the EEPROM. The machine calls it a moment after the
     // last change, never during an extraction (CoffeeMachine).
     void save(const Settings &settings) const;
 

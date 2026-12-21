@@ -6,12 +6,12 @@
 #include "EEPROM.h"
 #include "src/config/Config.h"
 #include "src/volume/FirstDrop.h"
-#include "src/settings/ShotProfile.h"
-#include "src/settings/Profiles.h"
-#include "src/coffee/ExtractionController.h"
-#include "src/settings/Settings.h"
-#include "src/settings/BootLog.h"
-#include "src/settings/Journal.h"
+#include "src/model/ShotProfile.h"
+#include "src/model/Profiles.h"
+#include "src/control/ExtractionController.h"
+#include "src/model/Settings.h"
+#include "src/storage/BootLog.h"
+#include "src/storage/Journal.h"
 #include "TestSupport.h"
 
 #define PUMP pins[4]

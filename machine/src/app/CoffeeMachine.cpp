@@ -4,8 +4,8 @@
 #include "../config/Config.h"
 #include "../config/Debug.h"
 #include "../volume/LossCalibration.h"
-#include "JournalLines.h"
-#include "../settings/BootLog.h"
+#include "../control/JournalLines.h"
+#include "../storage/BootLog.h"
 #include "../platform/ConsoleOut.h"
 #include "../platform/Platform.h"
 #include <math.h>
@@ -85,7 +85,7 @@ void CoffeeMachine::update() {
   platformTrace(TRACE_FLASH);
   {
     TaskScope task(TASK_FLASH);
-    // the settings, the journal, the learned values and the curves that wait for a quiet moment (settings/StorageScheduler.h)
+    // the settings, the journal, the learned values and the curves that wait for a quiet moment (storage/StorageScheduler.h)
     // Not in the very pass where the water after the stop is final either: its volume is shown in section 4 (ScreenFeed), and a block
     // written now (~50 ms, the line of the journal is ready) would come before it is drawn. The next pass may write.
     const bool justSettled = snapshot_.settlePending && !extraction_.settlePending();   // (snapshot_: still the one of the last pass)
@@ -102,7 +102,7 @@ void CoffeeMachine::update() {
   // What the machine is now, for what shows it (MachineSnapshot.h): the control and the boiler are done for this pass
   takeSnapshot(now);
 
-  // ----- 4. What the screen shows: fed by the snapshot alone (coffee/UserInterface.h), then drawn -----
+  // ----- 4. What the screen shows: fed by the snapshot alone (ui/UserInterface.h), then drawn -----
   updateScreen(now);
 
   perfEndTasks(pumpPass);
@@ -164,7 +164,7 @@ bool CoffeeMachine::updateDimmer(uint32_t now, PerfScope &pass) {
   return pumpPass;
 }
 
-// Section 1 of update(). The gestures (coffee/UserInterface.h), judged on the snapshot of the last pass; what they ask of the control is
+// Section 1 of update(). The gestures (ui/UserInterface.h), judged on the snapshot of the last pass; what they ask of the control is
 // done at once (the requests, below): encoder, its hold, select button, start button, steam switch. Done before reading the clock: an
 // action may start an extraction, whose start time must not be later than "now".
 uint32_t CoffeeMachine::updateInputs() {
@@ -439,7 +439,7 @@ void CoffeeMachine::takeSnapshot(uint32_t now) {
 }
 
 // ------------------------------------------------------------
-// What the user asks (MachineRequests), sent by the interface (coffee/UserInterface.h) and decided here with the real state
+// What the user asks (MachineRequests), sent by the interface (ui/UserInterface.h) and decided here with the real state
 
 void CoffeeMachine::activity(uint32_t at) {
   modes_.noteActivity(at);

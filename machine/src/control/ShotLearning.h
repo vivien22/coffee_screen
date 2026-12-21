@@ -6,7 +6,7 @@
     - the loss counted from 1 bar (barloss, volume/FlowVolume.h), corrected by a cup weighed by the scale or entered in CAL;
     - the first drop (volume/FirstDrop.h), learned from the same weights.
   It knows the profile of the last extraction (profile()): its values are kept here, given to the extraction before the start, and
-  written once learned. The writes wait for the StorageScheduler (settings/), which asks writePending() and lets writeNext() do ONE block
+  written once learned. The writes wait for the StorageScheduler (storage/), which asks writePending() and lets writeNext() do ONE block
   operation of the data flash in a quiet pass; flushProfile() writes those of the profile at once (nothing runs) before another
   profile's are read or written.
 
@@ -22,8 +22,8 @@
 #include "../config/Config.h"
 #include "ExtractionController.h"
 #include "../volume/CupCounter.h"
-#include "../settings/Settings.h"
-#include "../settings/StorageScheduler.h"
+#include "../model/Settings.h"
+#include "../storage/StorageScheduler.h"
 
 class ShotLearning : public LearnedWrites {
   public:
@@ -47,7 +47,7 @@ class ShotLearning : public LearnedWrites {
     void learnFromCal(bool weightEntered, float cupG);
     void learnFromWeight(float grams);
 
-    // The writes to the data flash (settings/StorageScheduler.h): something waits; ONE block operation for the first one that waits
+    // The writes to the data flash (storage/StorageScheduler.h): something waits; ONE block operation for the first one that waits
     // (stop delay, barloss, first drop, stop delay of the scale)
     bool writePending() const override { return stopDelayPending_ || barLossPending_ || firstDropPending_ || scaleStopDelayPending_; }
     void writeNext() override;

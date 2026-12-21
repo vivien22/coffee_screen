@@ -5,7 +5,7 @@
 #include <string.h>
 #include <strings.h>
 #include "src/config/Config.h"
-#include "src/settings/ShotProfile.h"
+#include "src/model/ShotProfile.h"
 #include "TestSupport.h"
 
 int main() {

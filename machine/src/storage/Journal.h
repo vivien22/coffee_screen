@@ -10,17 +10,17 @@
     24                    next slot of the journal (1 byte)                    JOURNAL_ADDRESS (Journal.cpp)
     25 .. 974             JOURNAL_COUNT (50) entries of 19 bytes (the first block: one operation per entry)
     975 .. 7999           the curves (CURVE_ADDRESS .. CURVE_AREA_END): records of variable length one after the other, see below
-    8000 .. 8095          the values of the profiles (settings/Settings.h)
-    8096 .. 8099          the first drop of the slots 0 and 1 (settings/Settings.h, FIRST_DROP_ADDRESSES)
-    8100 .. 8109          the settings of the phone (settings/Settings.h)
-    8110 .. 8126          the log of the restarts (settings/BootLog.h)
+    8000 .. 8095          the values of the profiles (model/Settings.h)
+    8096 .. 8099          the first drop of the slots 0 and 1 (model/Settings.h, FIRST_DROP_ADDRESSES)
+    8100 .. 8109          the settings of the phone (model/Settings.h)
+    8110 .. 8126          the log of the restarts (storage/BootLog.h)
     8127 .. 8128          the first drop of the slot 2
-    8130 .. 8133          the stop delay learned on the scale (settings/Settings.h)
+    8130 .. 8133          the stop delay learned on the scale (model/Settings.h)
     8134 .. 8139          the first drop of the slots 3, 4 and 5
-    8140 .. 8167          the stop delays learned for the profiles 1..7 (settings/Settings.h)
+    8140 .. 8167          the stop delays learned for the profiles 1..7 (model/Settings.h)
     8168 .. 8171          the first drop of the slots 6 and 7 (the place of a slot 8 of the stop delays, never used)
-    8172 .. 8179          the loss counted from 1 bar of each profile (settings/Settings.h)
-    8180 .. 8183          the zero of the pressure transducer (settings/Settings.h, "c zero")
+    8172 .. 8179          the loss counted from 1 bar of each profile (model/Settings.h)
+    8180 .. 8183          the zero of the pressure transducer (model/Settings.h, "c zero")
     8184 .. 8185          the duration of the "Time" profile
     8186                  the boiler switched off
     the rest              free (8129, 8187 .. 8191)
@@ -38,7 +38,7 @@
   power failure or of an older layout is not shown (its checksum, its place or its number does not match), and a damaged header ends the
   chain: a curve is either whole or absent, never misread. A damaged newest record loses the history of the curves (not the entries).
 
-  The data flash is erased and programmed one block of 1 KB at a time (settings/Flash.h): an entry and the next slot are ONE block
+  The data flash is erased and programmed one block of 1 KB at a time (storage/Flash.h): an entry and the next slot are ONE block
   operation, a curve is one to three (the part of the record in the block that does not hold its header first, the block of the header
   next, then the head if it is not in that block).
   The curve is written by stepCurve(), one block operation per call, so that the loop of the machine never waits for more than one.
@@ -97,7 +97,7 @@ static const uint8_t JOURNAL_COUNT = 50;
 static const uint16_t CURVE_BYTES = 8 * CURVE_SAMPLES;         // the most data of one curve: In, Out, pressure, weight, pump, setpoint, temperature and heater
 static const uint8_t CURVE_HEADER_SIZE = 6;                    // sequence, number of samples, flags, previous record (2), checksum
 static const uint16_t CURVE_ADDRESS = 24 + 1 + JOURNAL_COUNT * sizeof(JournalEntry);   // just after the entries of the journal
-static const uint16_t CURVE_AREA_END = 8000;                   // the values of the profiles start there (settings/Settings.h)
+static const uint16_t CURVE_AREA_END = 8000;                   // the values of the profiles start there (model/Settings.h)
 static const int CURVE_HEAD_ADDRESS = 22;                      // 2 bytes between the settings and the next slot of the journal
 static const uint16_t CURVE_NONE = 0xFFFF;                     // no previous record (or a blank head)
 static const uint8_t CURVE_FLAG_WEIGHED = 0x01;

@@ -14,12 +14,12 @@ done
 cp test/mock/FlowSensor.h "$B/mock/src/drivers/FlowSensor.h"
 cp test/mock/FlowSimulator.h "$B/real/src/drivers/FlowSensor.h"
 status=0
-# src/settings/Profiles.h is generated from docs/profiles/*.json: it must be up to date (skipped if python3 is not usable)
+# src/model/Profiles.h is generated from docs/profiles/*.json: it must be up to date (skipped if python3 is not usable)
 if python3 -c "import sys" >/dev/null 2>&1; then
-  if python3 tools/profile_to_header.py docs/profiles/current_auto.json docs/profiles/adaptive.json docs/profiles/manual.json docs/profiles/time.json docs/profiles/constant_flow.json docs/profiles/bloom.json | cmp -s - src/settings/Profiles.h; then
+  if python3 tools/profile_to_header.py docs/profiles/current_auto.json docs/profiles/adaptive.json docs/profiles/manual.json docs/profiles/time.json docs/profiles/constant_flow.json docs/profiles/bloom.json | cmp -s - src/model/Profiles.h; then
     echo "profiles: Profiles.h is up to date"
   else
-    echo "FAIL: src/settings/Profiles.h is not what tools/profile_to_header.py makes from docs/profiles (run it, see its header)"
+    echo "FAIL: src/model/Profiles.h is not what tools/profile_to_header.py makes from docs/profiles (run it, see its header)"
     exit 1
   fi
 fi
@@ -44,33 +44,33 @@ for t in test/test_*.cpp; do
   # the curve stops with the extraction in the tests, which read it at once; test_journal_tail has the curve that goes on
   case "$n" in test_journal_tail) EXTRA="$EXTRA -DJOURNAL_CURVE_TAIL=1";; *) EXTRA="$EXTRA -DJOURNAL_CURVE_TAIL=0";; esac
   # sources linked with the test (the test provides the stubs of what it does not link)
-  C="$B/$d/src/coffee/ExtractionController.cpp $B/$d/src/pump/FlowLimit.cpp $B/$d/src/boiler/BoilerCooldown.cpp $B/$d/src/volume/StopDelay.cpp $B/$d/src/volume/OutEstimate.cpp $B/$d/src/volume/FlowVolume.cpp $B/$d/src/volume/Scale.cpp $B/$d/src/volume/ScaleVolume.cpp $B/$d/src/volume/CupCounter.cpp $B/$d/src/settings/ShotProfile.cpp $B/$d/src/pump/PressureControl.cpp $B/$d/src/pump/PressureCalibration.cpp $B/$d/src/pump/PumpController.cpp"
+  C="$B/$d/src/control/ExtractionController.cpp $B/$d/src/pump/FlowLimit.cpp $B/$d/src/boiler/BoilerCooldown.cpp $B/$d/src/volume/StopDelay.cpp $B/$d/src/volume/OutEstimate.cpp $B/$d/src/volume/FlowVolume.cpp $B/$d/src/volume/Scale.cpp $B/$d/src/volume/ScaleVolume.cpp $B/$d/src/volume/CupCounter.cpp $B/$d/src/model/ShotProfile.cpp $B/$d/src/pump/PressureControl.cpp $B/$d/src/pump/PressureCalibration.cpp $B/$d/src/pump/PumpController.cpp"
   case "$n" in
-    test_remote_settings) C="$B/$d/src/platform/ConsoleOut.cpp $B/$d/src/settings/RemoteSettings.cpp $B/$d/src/settings/Settings.cpp $B/$d/src/settings/Flash.cpp $B/$d/src/platform/Perf.cpp $B/$d/src/settings/ShotProfile.cpp";;
-    test_puck_resistance) C="$C $B/$d/src/settings/ParameterEditor.cpp";;
+    test_remote_settings) C="$B/$d/src/platform/ConsoleOut.cpp $B/$d/src/console/RemoteSettings.cpp $B/$d/src/model/Settings.cpp $B/$d/src/storage/Flash.cpp $B/$d/src/platform/Perf.cpp $B/$d/src/model/ShotProfile.cpp";;
+    test_puck_resistance) C="$C $B/$d/src/ui/ParameterEditor.cpp";;
     test_loss_calibration) C="";;   # (header only: volume/LossCalibration.h)
-    test_first_drop) C="$C $B/$d/src/settings/Settings.cpp $B/$d/src/settings/Flash.cpp $B/$d/src/platform/Perf.cpp";;
-    test_flow_recorder) C="$B/$d/src/coffee/FlowRecorder.cpp";;
+    test_first_drop) C="$C $B/$d/src/model/Settings.cpp $B/$d/src/storage/Flash.cpp $B/$d/src/platform/Perf.cpp";;
+    test_flow_recorder) C="$B/$d/src/control/FlowRecorder.cpp";;
     test_pressure_control) C="$B/$d/src/pump/PressureControl.cpp";;
     test_pump_controller) C="$B/$d/src/pump/PumpController.cpp $B/$d/src/pump/FlowLimit.cpp $B/$d/src/pump/PressureControl.cpp";;
     test_pressure_filter) C="$B/$d/src/drivers/PressureFilter.cpp";;
     test_pressure_sensor) C="$B/$d/src/drivers/PressureSensor.cpp $B/$d/src/drivers/PressureFilter.cpp";;
-    test_flush|test_pre) C="$C $B/$d/src/settings/Settings.cpp $B/$d/src/settings/Flash.cpp $B/$d/src/platform/Perf.cpp $B/$d/src/display/ScreenController.cpp $B/$d/src/settings/ParameterEditor.cpp $B/$d/src/coffee/ParameterPanel.cpp $B/$d/src/display/DigitRoll.cpp $B/$d/src/display/BacklightFade.cpp";;
-    test_profile_menu) C="$B/$d/src/settings/ShotProfile.cpp";;
-    test_profile_slots) C="$B/$d/src/settings/Settings.cpp $B/$d/src/settings/Flash.cpp $B/$d/src/platform/Perf.cpp $B/$d/src/settings/ShotProfile.cpp";;
-    test_anticipation) C="$C $B/$d/src/settings/Settings.cpp $B/$d/src/settings/Flash.cpp $B/$d/src/platform/Perf.cpp";;
-    test_flash) C="$B/$d/src/settings/Flash.cpp $B/$d/src/platform/Perf.cpp";;
-    test_journal_tail) C="$B/$d/src/coffee/ExtractionJournal.cpp $B/$d/src/coffee/FlowRecorder.cpp $B/$d/src/settings/Journal.cpp $B/$d/src/settings/Flash.cpp $B/$d/src/platform/Perf.cpp";;
-    test_journal) C="$B/$d/src/settings/Journal.cpp $B/$d/src/settings/Flash.cpp $B/$d/src/platform/Perf.cpp";;
+    test_flush|test_pre) C="$C $B/$d/src/model/Settings.cpp $B/$d/src/storage/Flash.cpp $B/$d/src/platform/Perf.cpp $B/$d/src/display/ScreenController.cpp $B/$d/src/ui/ParameterEditor.cpp $B/$d/src/ui/ParameterPanel.cpp $B/$d/src/display/DigitRoll.cpp $B/$d/src/display/BacklightFade.cpp";;
+    test_profile_menu) C="$B/$d/src/model/ShotProfile.cpp";;
+    test_profile_slots) C="$B/$d/src/model/Settings.cpp $B/$d/src/storage/Flash.cpp $B/$d/src/platform/Perf.cpp $B/$d/src/model/ShotProfile.cpp";;
+    test_anticipation) C="$C $B/$d/src/model/Settings.cpp $B/$d/src/storage/Flash.cpp $B/$d/src/platform/Perf.cpp";;
+    test_flash) C="$B/$d/src/storage/Flash.cpp $B/$d/src/platform/Perf.cpp";;
+    test_journal_tail) C="$B/$d/src/control/ExtractionJournal.cpp $B/$d/src/control/FlowRecorder.cpp $B/$d/src/storage/Journal.cpp $B/$d/src/storage/Flash.cpp $B/$d/src/platform/Perf.cpp";;
+    test_journal) C="$B/$d/src/storage/Journal.cpp $B/$d/src/storage/Flash.cpp $B/$d/src/platform/Perf.cpp";;
     test_temperature) C="$B/$d/src/drivers/TemperatureSensor.cpp";;
     test_encoder) C="$B/$d/src/drivers/CJMCU111.cpp";;
     test_pump_dimmer) C="$B/$d/src/drivers/PumpDimmer.cpp";;
     test_heater) C="$B/$d/src/boiler/HeaterController.cpp $B/$d/src/boiler/BoilerControl.cpp";;
     test_boiler_control|test_boiler_control_delay) C="";;   # (they include the source: one model each)
     test_display|test_welcome|test_text|test_arc) C="$B/$d/src/display/Display.cpp $B/$d/src/display/DisplayText.cpp $B/$d/src/display/DisplayIcons.cpp $B/$d/src/display/DisplayArc.cpp";;
-    test_roll|test_fade|test_fade_random|test_fade_machine|test_backlight|test_steam_dot|test_compact|test_arc_progress) C="$B/$d/src/display/Display.cpp $B/$d/src/display/DisplayText.cpp $B/$d/src/display/DisplayIcons.cpp $B/$d/src/display/DisplayArc.cpp $B/$d/src/display/ScreenController.cpp $B/$d/src/settings/ParameterEditor.cpp $B/$d/src/coffee/ParameterPanel.cpp $B/$d/src/display/DigitRoll.cpp $B/$d/src/display/BacklightFade.cpp $B/$d/src/settings/ShotProfile.cpp $B/$d/src/settings/Settings.cpp $B/$d/src/settings/Flash.cpp $B/$d/src/platform/Perf.cpp";;
-    test_machine) C="$C $B/$d/src/coffee/FlowRecorder.cpp $B/$d/src/settings/Journal.cpp $B/$d/src/settings/Settings.cpp $B/$d/src/settings/Flash.cpp $B/$d/src/display/ScreenController.cpp $B/$d/src/settings/ParameterEditor.cpp $B/$d/src/coffee/ParameterPanel.cpp $B/$d/src/display/DigitRoll.cpp $B/$d/src/display/BacklightFade.cpp $B/$d/src/coffee/CoffeeMachine.cpp $B/$d/src/coffee/UserInterface.cpp $B/$d/src/coffee/ScreenFeed.cpp $B/$d/src/coffee/UserInput.cpp $B/$d/src/coffee/ShotLearning.cpp $B/$d/src/coffee/MachineModes.cpp $B/$d/src/settings/StorageScheduler.cpp $B/$d/src/drivers/PumpDimmer.cpp $B/$d/src/drivers/PressureSensor.cpp $B/$d/src/drivers/PressureFilter.cpp $B/$d/src/coffee/ExtractionJournal.cpp $B/$d/src/drivers/StartButton.cpp $B/$d/src/drivers/SteamSwitch.cpp $B/$d/src/boiler/HeaterController.cpp $B/$d/src/boiler/BoilerControl.cpp $B/$d/src/drivers/TemperatureSensor.cpp $B/$d/src/drivers/CJMCU111.cpp $B/$d/src/console/SerialConsole.cpp $B/$d/src/console/ConsoleCommands.cpp $B/$d/src/platform/Perf.cpp $B/$d/src/settings/JournalFormat.cpp $B/$d/src/settings/RemoteSettings.cpp $B/$d/src/settings/BootLog.cpp $B/$d/src/platform/ConsoleOut.cpp";;
-    test_serial_console) C="$B/$d/src/platform/ConsoleOut.cpp $B/$d/src/settings/Journal.cpp $B/$d/src/settings/Flash.cpp $B/$d/src/settings/JournalFormat.cpp $B/$d/src/console/SerialConsole.cpp $B/$d/src/platform/Perf.cpp $B/$d/src/settings/ShotProfile.cpp";;
+    test_roll|test_fade|test_fade_random|test_fade_machine|test_backlight|test_steam_dot|test_compact|test_arc_progress) C="$B/$d/src/display/Display.cpp $B/$d/src/display/DisplayText.cpp $B/$d/src/display/DisplayIcons.cpp $B/$d/src/display/DisplayArc.cpp $B/$d/src/display/ScreenController.cpp $B/$d/src/ui/ParameterEditor.cpp $B/$d/src/ui/ParameterPanel.cpp $B/$d/src/display/DigitRoll.cpp $B/$d/src/display/BacklightFade.cpp $B/$d/src/model/ShotProfile.cpp $B/$d/src/model/Settings.cpp $B/$d/src/storage/Flash.cpp $B/$d/src/platform/Perf.cpp";;
+    test_machine) C="$C $B/$d/src/control/FlowRecorder.cpp $B/$d/src/storage/Journal.cpp $B/$d/src/model/Settings.cpp $B/$d/src/storage/Flash.cpp $B/$d/src/display/ScreenController.cpp $B/$d/src/ui/ParameterEditor.cpp $B/$d/src/ui/ParameterPanel.cpp $B/$d/src/display/DigitRoll.cpp $B/$d/src/display/BacklightFade.cpp $B/$d/src/app/CoffeeMachine.cpp $B/$d/src/ui/UserInterface.cpp $B/$d/src/ui/ScreenFeed.cpp $B/$d/src/ui/UserInput.cpp $B/$d/src/control/ShotLearning.cpp $B/$d/src/control/MachineModes.cpp $B/$d/src/storage/StorageScheduler.cpp $B/$d/src/drivers/PumpDimmer.cpp $B/$d/src/drivers/PressureSensor.cpp $B/$d/src/drivers/PressureFilter.cpp $B/$d/src/control/ExtractionJournal.cpp $B/$d/src/drivers/StartButton.cpp $B/$d/src/drivers/SteamSwitch.cpp $B/$d/src/boiler/HeaterController.cpp $B/$d/src/boiler/BoilerControl.cpp $B/$d/src/drivers/TemperatureSensor.cpp $B/$d/src/drivers/CJMCU111.cpp $B/$d/src/console/SerialConsole.cpp $B/$d/src/console/ConsoleCommands.cpp $B/$d/src/platform/Perf.cpp $B/$d/src/storage/JournalFormat.cpp $B/$d/src/console/RemoteSettings.cpp $B/$d/src/storage/BootLog.cpp $B/$d/src/platform/ConsoleOut.cpp";;
+    test_serial_console) C="$B/$d/src/platform/ConsoleOut.cpp $B/$d/src/storage/Journal.cpp $B/$d/src/storage/Flash.cpp $B/$d/src/storage/JournalFormat.cpp $B/$d/src/console/SerialConsole.cpp $B/$d/src/platform/Perf.cpp $B/$d/src/model/ShotProfile.cpp";;
   esac
   g++ -std=c++11 -w $EXTRA -I"$B/$d" -Itest/stubs "$t" test/stubs/ArduinoStubs.cpp \
       $C -o "$B/$n" 2>"$B/$n.log" || { echo "$n: BUILD FAILED"; head -5 "$B/$n.log"; status=1; continue; }

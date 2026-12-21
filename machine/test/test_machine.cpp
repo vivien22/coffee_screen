@@ -3,19 +3,19 @@
 #include <string>
 #include <cstring>
 #define private public
-#include "src/coffee/CoffeeMachine.h"
+#include "src/app/CoffeeMachine.h"
 #undef private
 #include "src/config/Config.h"
 #include <cstdio>
 #include "EEPROM.h"
 #include "settings_test.h"
-#include "src/settings/Settings.h"
-#include "src/settings/BootLog.h"
+#include "src/model/Settings.h"
+#include "src/storage/BootLog.h"
 #include "src/platform/ConsoleOut.h"
 #include <SPI.h>
-#include "src/settings/ShotProfile.h"
+#include "src/model/ShotProfile.h"
 #include "src/volume/LossCalibration.h"
-#include "src/settings/JournalFormat.h"
+#include "src/storage/JournalFormat.h"
 #include "src/platform/Platform.h"   // PressureWindow (the stub queue of the pressure transducer)
 #include "TestSupport.h"
 #include "ScreenRig.h"   // the screen alone, with the editor of the machine (step 1b)
@@ -79,7 +79,7 @@ static bool &isStandby(CoffeeMachine&m){ return m.modes_.standby_; }
 static void wake(CoffeeMachine&m){ m.modes_.wakeUp(); m.takeSnapshot(t); m.ui_.followMachine(); }
 static auto cooldown(CoffeeMachine&m) -> decltype((m.modes_.cooldown_)) { return m.modes_.cooldown_; }
 static bool &tarePending(CoffeeMachine&m){ return m.tareStartPending_; }
-static bool resultShown(CoffeeMachine&m){ return m.ui_.feed_.resultShown(); }   // the values of the last extraction are kept on the screen (coffee/ScreenFeed)
+static bool resultShown(CoffeeMachine&m){ return m.ui_.feed_.resultShown(); }   // the values of the last extraction are kept on the screen (ui/ScreenFeed)
 // The settings are written SETTINGS_SAVE_DELAY_MS after the last change, when nothing is going on: let that time pass
 // What the select button did in the settings mode before 2026-12-08 (validate the parameter, select the next one): the tests use it to
 // reach a parameter or to check the validation; the machine no longer has it (a turn navigates, the select button edits).

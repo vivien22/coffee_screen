@@ -1,12 +1,12 @@
 // The "Auto" pre-infusion (asked by the user 2026-12-05): the setting PREINFUSION_AUTO makes a pre-infusion that ends when the puck
-// resists (the flow In - Out drops, coffee/PuckResistance.h); at its timeout the extraction goes on without the wait. The detector alone, the profile, and whole
+// resists (the flow In - Out drops, control/PuckResistance.h); at its timeout the extraction goes on without the wait. The detector alone, the profile, and whole
 // extractions with the mock flow sensor (rates in ml/min).
 #include <cstdio>
 #include "src/config/Config.h"
-#include "src/coffee/PuckResistance.h"
-#include "src/settings/ShotProfile.h"
-#include "src/coffee/ExtractionController.h"
-#include "src/settings/ParameterEditor.h"
+#include "src/control/PuckResistance.h"
+#include "src/model/ShotProfile.h"
+#include "src/control/ExtractionController.h"
+#include "src/ui/ParameterEditor.h"
 #include "TestSupport.h"
 
 // One pass every 100 ms until `until`: the pump sends inMlPerS through In and outMlPerS through Out

@@ -1,7 +1,7 @@
 // The curve that goes on after the end of the extraction (JOURNAL_CURVE_TAIL): the line is written as before, the curve once
 // it is full (90 s), or at the next start.
 #include <cstdio>
-#include "src/coffee/ExtractionJournal.h"
+#include "src/control/ExtractionJournal.h"
 #include "TestSupport.h"
 
 static uint32_t now = 0;

@@ -3,8 +3,8 @@
   the settings and the screen.
 
       gestures (input_) ──> userEvent() ──> draft (editor_), screen
-                                       └──> requests (coffee/MachineRequests.h) ──> the control (CoffeeMachine)
-      snapshot of the control (coffee/MachineSnapshot.h) ──> screen (feed_, panel_)
+                                       └──> requests (model/MachineRequests.h) ──> the control (CoffeeMachine)
+      snapshot of the control (model/MachineSnapshot.h) ──> screen (feed_, panel_)
 
   It knows of the machine what the snapshot says and nothing else: no module of the control is seen from here. In section 1 of a pass
   that snapshot is the one of the pass before (nothing has changed since but what the console and the gestures of this very pass did: two
@@ -25,9 +25,9 @@
 #include <Arduino.h>
 
 #include "../display/ScreenController.h"
-#include "../settings/ParameterEditor.h"
-#include "MachineRequests.h"
-#include "MachineSnapshot.h"
+#include "ParameterEditor.h"
+#include "../model/MachineRequests.h"
+#include "../model/MachineSnapshot.h"
 #include "ParameterPanel.h"
 #include "ScreenFeed.h"
 #include "UserInput.h"

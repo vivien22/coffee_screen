@@ -132,7 +132,7 @@ Cold start from 21 C (probe), time to stay within 1 C of the setpoint, on the 4 
 
 ## On the machine
 `machine_loop.py` adds what the loop above leaves out: relay window of 1 s, flow counted in pulses, steps of the probe, filter as written in
-the firmware, and the end of the water **predicted** (`src/coffee/WaterEnd.h`). The controller is told how long the relay was on. Same 24 boilers,
+the firmware, and the end of the water **predicted** (`src/control/WaterEnd.h`). The controller is told how long the relay was on. Same 24 boilers,
 machine at rest, mean and worst. "Back" counts the cases within 0.5 C; the cold start of the PID is shorter than above only because its sag
 stays just inside 1 C here (-0.96 against -1.35 C).
 

@@ -5,8 +5,8 @@
 #include <string.h>
 #include <math.h>
 #include "src/config/Config.h"
-#include "src/settings/ShotProfile.h"
-#include "src/coffee/ExtractionController.h"
+#include "src/model/ShotProfile.h"
+#include "src/control/ExtractionController.h"
 #include "TestSupport.h"
 
 // One pass of the machine: the pressure, then the extraction

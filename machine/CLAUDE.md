@@ -78,7 +78,7 @@ CJMCU-111 encoder, MAX31865 + PT100, heater driven by a model of the boiler, pum
 - Pre-infusion Off / Auto (asked by the user 2026-12-05): the setting `preinfusion` 0 = "Off", 1..50 = ml,
   `PREINFUSION_AUTO` (51) = "Auto"; the encoder goes Off, Auto, 1 ml... (notches in `ParameterEditor::adjust`). The words are drawn with `FontWord` (6 letters, size of the small digits, appended to `Fonts.h`
   from the Poppins-Bold.ttf of Google Fonts main, whose digits are identical to ours) by `drawPreinfusionSetting()`. Auto =
-  `PROFILE_TARGET_RESISTANCE` in the pre-infusion phase (not a GaggiMate target), ended by `coffee/PuckResistance.h` (In - Out drops
+  `PROFILE_TARGET_RESISTANCE` in the pre-infusion phase (not a GaggiMate target), ended by `control/PuckResistance.h` (In - Out drops
   under 80 % of its peak for 0.3 s; 60 % / 0.5 s until 2026-12-09, changed because the end was often not detected; still guesses); at `pretimeout` without it the extraction is NOT lost any more (asked by the user 2026-12-06,
   REPLACES "the WHOLE extraction stops (END_TIMER)"): it goes straight on to the RUNNING phase, the wait skipped, up to the target volume
   (estimate or weight); `ExtractionController::update()`. Such an extraction (and one paused for lack of water) is `degraded()`: NOT
@@ -123,7 +123,7 @@ CJMCU-111 encoder, MAX31865 + PT100, heater driven by a model of the boiler, pum
   pre-infusion timeout and loss (`ProfileValues`, EEPROM 8000..8095 by slot; the fields of `Settings` are those of the chosen profile,
   `Settings::switchProfile()`); the phone sets any profile (`s @<slot> ...`). A setting a profile does not use is shown NOWHERE (screen and
   phone); "Const Flow" has no flow limit.
-- `src/settings/Journal.{h,cpp}`: a ring of 50 entries of 16 bytes in the EEPROM from address 24 (25..824; 66 entries became 62 when `cal` was added and 50 on 2026-11-24 for the flow curves, as the user allowed; the
+- `src/storage/Journal.{h,cpp}`: a ring of 50 entries of 16 bytes in the EEPROM from address 24 (25..824; 66 entries became 62 when `cal` was added and 50 on 2026-11-24 for the flow curves, as the user allowed; the
   settings are at 0..19): `JournalEntry` = reason + phase (4 bits each), target, pre-infusion, wait, duration, In and Out in tenths of ml
   (16 bits), loss in whole ml (quarters of ml before 2026-11-28: wrapped above 63.75; the journal of that day is in docs/calibration/journal_2026-11-28.txt), cup, stop delay in hundredths of s, temperature at the start and at the end, sequence number, `cal` (the cup weight entered in CAL: written afterwards by
   `CoffeeMachine::cupWeightEntered()` through `Journal::setLastCal()`, only when the weight was changed, else 0). The
@@ -131,16 +131,16 @@ CJMCU-111 encoder, MAX31865 + PT100, heater driven by a model of the boiler, pum
   without asking. If the entry layout changes, run `pio run -e journal_clear -t upload` once (tools/journal_clear.cpp erases EEPROM 24..8191, settings kept) before flashing the machine, or the old entries are misread. AUTO extractions only (`journalPending_` is not set in MANUAL), whichever phase they ended in.
   `ExtractionController::endedBy()` keeps the FIRST reason (target, user, no water, max time) with the phase;
   `CoffeeMachine::captureJournal()` makes the entry when `endReason()` is set and `settlePending()` is over (the water after the stop is
-  counted), once, and `StorageScheduler::run()` (`settings/StorageScheduler.h`) writes it when the extraction (its flush) is over (`add()` = ONE block operation: entry + next slot); the start temperature is taken in `startExtraction()`.
+  counted), once, and `StorageScheduler::run()` (`storage/StorageScheduler.h`) writes it when the extraction (its flush) is over (`add()` = ONE block operation: entry + next slot); the start temperature is taken in `startExtraction()`.
 - Read it WITHOUT flashing: the machine answers the letter `j` on its USB serial line (115200 baud) with `JOURNAL`, one line per
-  extraction (the last first) and `END` (`src/console/SerialConsole.{h,cpp}`, the entry line is made by `src/settings/JournalFormat.cpp`,
+  extraction (the last first) and `END` (`src/console/SerialConsole.{h,cpp}`, the entry line is made by `src/storage/JournalFormat.cpp`,
   integers only, same format as before). The letter `e` prints (and resets) the counters of the filters of the encoder push (asked 2026-12-08, see above). The letter `p` prints one line of the performance trace (`src/platform/Perf.{h,cpp}`: longest loop pass,
   longest `screen_.update()`, number and longest time of the data flash block operations, since the previous `p`) and resets it. It says nothing by itself and writes nothing.
   The USB write of the R4 waits without limit for the host (2026-12-05: reading from a phone rebooted the board). Since 2026-12-09 the
   answer to `j` goes out a little in each pass (`SerialConsole::continueJournal()`: what the USB takes, 2 ms, one curve search per pass;
   longest console pass ~29 ms, the checksum of one curve read from the data flash) so that it never stalls the pump regulation (the journal and the drawing of the screen take turns while it goes out, `oddPass_`); the longest pass with the pump of each AUTO extraction is kept in the journal entry (`slowPass`, 6 free bits, 2 ms steps) and shown as `| pass N ms` at the end of the line (not when 0); `p` also prints a `TASKS` line (longest time per task, pump on in brackets). Since the same day
   console text goes through `platform/ConsoleOut` (never more than `availableForWrite()`, dropped when nothing is read; the command `d` too since
-  2026-12-08, and the `DEBUG_PRINT` traces are dropped when the buffer is short): do not use `Serial.print` for the console. `settings/BootLog` + `platformTrace()` (VBTBKR[500]) keep
+  2026-12-08, and the `DEBUG_PRINT` traces are dropped when the buffer is short): do not use `Serial.print` for the console. `storage/BootLog` + `platformTrace()` (VBTBKR[500]) keep
   why and where it restarted. `../web/journal_viewer.html` (double-click `../web/read_journal.bat`: Chrome or Edge, Web Serial, sends `j`, closes the
   port, draws; `#test` = self test, `#demo` = example) or `tools/journal_view.py --port COM12` ask and draw. The old sketch `tools/journal_dump.cpp` is gone. Tests: `test_journal`, `test_serial_console` (the stub `Serial` of
   `test/stubs/Arduino.h` keeps `out` and gives `in`) and `journal()` of `test_machine`.
@@ -188,12 +188,12 @@ CJMCU-111 encoder, MAX31865 + PT100, heater driven by a model of the boiler, pum
   Android keeps the physical link ~4 s after the last client leaves (`dumpsys bluetooth_manager` shows it). The official app
   (`com.timemore.blackmirror`) can hold the link in the background: force-stop it before a test.
 - Settings from the phone (asked by the user 2026-12-05: the menu's settings, temperature offset, loss, standby, steaming timeout,
-  pump level in the pre-infusion): serial LINE `s` / `s <name> <value>` (`src/settings/RemoteSettings.{h,cpp}`, table of names and
+  pump level in the pre-infusion): serial LINE `s` / `s <name> <value>` (`src/console/RemoteSettings.{h,cpp}`, table of names and
   limits; `console/ConsoleCommands::handleSettingsLine`): refused while anything runs, written at once. `offset`, `standby`, `steamtimeout`,
   `prepump` are stored at EEPROM 8100 (signature + checksum, `journal_clear` stops there); their `Config.h` names are only the
   defaults. `prepump` 0 = the profile's level, else it overrides the JSON for the pre-infusion. Tests: `test_remote_settings`,
   `remoteSettings()` of `test_machine`.
-- Flow curves (branch journal-flow-curves, asked by the user 2026-11-24 to see the flow In / Out and the volume Out in time): `coffee/FlowRecorder.{h,cpp}` takes one
+- Flow curves (branch journal-flow-curves, asked by the user 2026-11-24 to see the flow In / Out and the volume Out in time): `control/FlowRecorder.{h,cpp}` takes one
   sample every `CURVE_SAMPLE_MS` = 500 ms (the water through In and Out since the previous sample, tenths of ml, uint8) from the start of an AUTO extraction until
   `captureJournal()`; since 2026-12-06 (asked by the user: keep everything of every curve, as many curves as fit; losing the old curves once was accepted) the curves are a CHAIN of records of variable length in 975..7999 (`CURVE_AREA_END`), each written right after the previous one, wrapping to 975 over the oldest; header of 6 bytes = sequence, count (<= `CURVE_SAMPLES` 180), flags weighed / pressure, address of the previous record, CRC-8; then In / Out, the pressure of every sample, the weight of every sample (no truncation). The head (address of the newest record) is at EEPROM 22..23 (`CURVE_HEAD_ADDRESS`), written LAST. `walkCurves()` goes back from the head and stops at a record that is not contiguous (one wrap allowed, then nothing under the end of the newest), whose sequence is not older, or whose header is not plausible; checksum checked on the record read. 30 s = 366 B, 19 curves; with the pressure and weighed 486 B, 14. The curve stops with the extraction (`JOURNAL_CURVE_TAIL` 0 since 2026-12-17, asked by the user; 1 = it goes on up to 90 s). Old slots are ignored without `journal_clear`. `Journal::beginCurve / stepCurve / readCurve(sequence, samples, count, &weighed, &pressure) / curveCount()`: `stepCurve()` is ONE block operation of the data flash (1 to 3: the second block of the record first, the header block, then the head if it is in another block), called by `StorageScheduler::run()` one per pass and never during an extraction; `curvesFit()` keeps a smaller EEPROM safe). The sequence number links a curve to its entry. `j` prints `CURVE #n 500 ms N | in ... | out ...` lines after the entries (`SerialConsole::printCurve`: the header in a small buffer, then each number with `Serial.print`, no line buffer),
   `journal_viewer.html` draws them (flow In / Out, volume Out, hover, smoothing). A weighed extraction (bit `weighed` of the entry, since 2026-12-05, asked by the user)
@@ -204,16 +204,16 @@ CJMCU-111 encoder, MAX31865 + PT100, heater driven by a model of the boiler, pum
   user 2026-11-22. It has no automated test: check it by eye with `--demo` and a Chrome screenshot (`chrome --headless --screenshot`).
 
 ## Writes to the data flash (2026-11-25, branch smooth-ui)
-- `src/settings/Flash.{h,cpp}` is the only file of the firmware that includes `<EEPROM.h>`: READS go through it too (`flashRead()`,
+- `src/storage/Flash.{h,cpp}` is the only file of the firmware that includes `<EEPROM.h>`: READS go through it too (`flashRead()`,
   `flashGet()`, `flashLength()`), so that the ESP32 port only changes this module.
 - The R4 "EEPROM" is the 8 KB data flash in blocks of 1 KB: every call that changes something erases and programs a whole block (the loop waits).
-  `src/settings/Flash.{h,cpp}` `flashWrite()` writes several ranges with ONE block operation per block touched (none if nothing changed), counted
+  `src/storage/Flash.{h,cpp}` `flashWrite()` writes several ranges with ONE block operation per block touched (none if nothing changed), counted
   and timed in `platform/Perf` (console command `p`). The stub EEPROM (`test/stubs/EEPROM.h`) counts `blockOps` like the board. Do not add
   `EEPROM.update/put` calls in a loop: build the bytes and give them to `flashWrite()`.
 - `SettingsStore::save()` / `saveStopDelay()` = one block operation. `CoffeeMachine`: `saveSettings()` only marks the settings in force to be written (applies the setpoint at once),
-  `StorageScheduler::run()` (`settings/StorageScheduler.h`) writes them `SETTINGS_SAVE_DELAY_MS` (1.5 s) after the last change; `saveSettingsNow()` (extraction start) writes at once.
+  `StorageScheduler::run()` (`storage/StorageScheduler.h`) writes them `SETTINGS_SAVE_DELAY_MS` (1.5 s) after the last change; `saveSettingsNow()` (extraction start) writes at once.
   It does ONE block operation per pass at most and NONE while `!CoffeeMachine::flashQuiet()` (an extraction is active, except FLUSH_WAIT where the pump
-  is off) or `ui_.animating()`: journal entry (captured at the end of the extraction by `captureJournal()`, made by `extractionLine()` of `coffee/JournalLines.h` like the overpressure line, written by `ExtractionJournal::write()`),
+  is off) or `ui_.animating()`: journal entry (captured at the end of the extraction by `captureJournal()`, made by `extractionLine()` of `control/JournalLines.h` like the overpressure line, written by `ExtractionJournal::write()`),
   stop delay, settings, then the pieces of the curve. `cupWeightEntered()` writes a pending journal entry first (the weight goes into it).
 
 ## Tests (host, no Arduino)
@@ -364,8 +364,9 @@ CJMCU-111 encoder, MAX31865 + PT100, heater driven by a model of the boiler, pum
   steps) and easy for a human to read before it is short. The word is "grouphead".
 - Naming: a source file in `src/` has the name of its class in CamelCase (`CoffeeMachine.cpp`), data members end with
   `_` (`pumpPin_`), tests, tools and scripts are snake_case. `coffee_screen.ino` keeps its name (the Arduino IDE wants
-  the name of the folder). The folders are `coffee`, `boiler`, `pump`, `settings`, `display`, `drivers`, `console`, `platform`
-  (`settings` holds the data model too: `ShotProfile`, `ExtractionState`; it includes nothing of `coffee`).
+  the name of the folder). The folders are the layers: `config`, `model`, `platform`, `drivers`, `pump`, `boiler`, `volume`, `storage`, `control`, `display`, `ui`, `console`, `app`
+  (`model` holds the data every layer shares: `ShotProfile`, `ExtractionState`, `Settings`, the snapshot; who may include whom is the table of
+  `tools/check_layers.sh`, run by `tools/check.sh` and the CI).
 - Draft and settings in force (step 14 of `../logs/architecture_plan.md`, 2026-12-21; the settings belong to the machine since step 1b):
   `CoffeeMachine::settings_` = the settings IN FORCE, read by the control, the boiler, the modes, the learning, the journal and the storage;
   `UserInterface::editor_` = the DRAFT the user edits, read by the screen and `ParameterPanel` only (the console reads `settings_` since step 15). Only
@@ -373,10 +374,10 @@ CJMCU-111 encoder, MAX31865 + PT100, heater driven by a model of the boiler, pum
   and those of `stored[]`): they are the control's, corrected by the weighings, and the draft follows them through the snapshot
   (`settingsLossMl`, `followMachine()`). `applyRemoteSettings()` replaces both. Every exit of the settings mode validates, a start that is
   refused too. `StorageScheduler` refers to `settings_` (no copy). Test `draftAndInForce()`.
-- `coffee/UserInterface` (step 13c, 2026-12-21; `ui_`): the user's side. It owns `input_`, `editor_`, `screen_`, `panel_`, `feed_`: what each
+- `ui/UserInterface` (step 13c, 2026-12-21; `ui_`): the user's side. It owns `input_`, `editor_`, `screen_`, `panel_`, `feed_`: what each
   gesture does (`userEvent()`, `handlePush()`, `handleStartButton()`), the settings mode, the hold arc, section 4. It reads ONLY the
   snapshot (in section 1: the one of the pass before; two gestures of one pass are judged on the same one) and the draft, no module of
-  the control, and never looks at the snapshot to know what a request it has just sent did. It asks through `coffee/MachineRequests.h`
+  the control, and never looks at the snapshot to know what a request it has just sent did. It asks through `model/MachineRequests.h`
   (the future queue), which `CoffeeMachine` implements and decides with its REAL state: `startPushed()`, `selectPushed(warm)`, `tareAsked()`,
   `steamSwitched()`, `settingsValidated()`, `cupWeightEntered()`, `activity()`, `wake()`. Order before a start or a flush
   (`keepWhatIsSet()`): the weight of CAL, the settings, THEN the push. Starts, stops, flush, warm up, tare and its wait, calibration,
@@ -384,8 +385,8 @@ CJMCU-111 encoder, MAX31865 + PT100, heater driven by a model of the boiler, pum
   to the volume: on purpose. A turn while a start waits for the tare is validated at once (the control starts by itself). Tests
   `requestOrder()` (the interface alone, over a `RequestLog`) and `gesturesOnSnapshot()` of `test_machine`; its helpers take the snapshot again
   before a gesture made between two passes (`look()`).
-- The draft: `UserInterface::editor_` (`settings/ParameterEditor`). `ScreenController` only reads it (a `const` reference given to `begin()`) and keeps what it draws
-  (`shown_`, the parameter drawn large). A change the screen animates goes through `coffee/ParameterPanel` (`panel_`): the editor
+- The draft: `UserInterface::editor_` (`ui/ParameterEditor`). `ScreenController` only reads it (a `const` reference given to `begin()`) and keeps what it draws
+  (`shown_`, the parameter drawn large). A change the screen animates goes through `ui/ParameterPanel` (`panel_`): the editor
   first, then the screen told (`showSelection()`, `selectionMoved()`, `prepareAdjust()` / `parameterAdjusted()`, `profileTurn()` /
   `profileChosen()`, `settingsReplaced()`). Never change the settings from `display/`, which reads the draft (`editor_.settings()`). The
   tests of the screen alone use `test/stubs/ScreenRig.h` (the screen with an editor and a panel, as the machine has them).
@@ -399,12 +400,12 @@ CJMCU-111 encoder, MAX31865 + PT100, heater driven by a model of the boiler, pum
   `CoffeeMachine::writeJournalEntry()`), `startCalibration()` and `openValve()` (checked again on the REAL state, accepted / refused: a command
   of the same pass may have changed it; the texts of `o` are in `ConsoleCommands::handleValveLine()`), `setPressureZero()`. `b`, `p`, `e`, `d`
   stay direct. The list `s` shows the settings in force, not the value being set (the only deviation). Test `consoleOnSnapshot()`.
-- `coffee/MachineSnapshot.h` (step 3a of the same plan, 2026-12-20): plain values of what is SHOWN (temperature, heater, pressure,
+- `model/MachineSnapshot.h` (step 3a of the same plan, 2026-12-20): plain values of what is SHOWN (temperature, heater, pressure,
   extraction, arc progress, scale, modes) and of what the gestures are judged with (step 13c: `calibrating`, `tarePending`, `calOffered`,
   `calEstimateMl`, `settingsLossMl`, `lastActivityAt`; the settings mode left it, it is the interface's own state), taken once per pass by `CoffeeMachine::takeSnapshot()` at the end of section 3 of `update()`
   and read through `snapshot()`. One instance (`snapshot_`); the settings are not in it. Test `snapshot()` of `test_machine` compares
   it to the modules in every kind of pass. A value the screen needs goes into it, once.
-- `coffee/ScreenFeed` (step 3b, 2026-12-20; `feed_`): section 4 of `update()`, the screen fed by the snapshot, the draft and the settings mode (`input_`) alone
+- `ui/ScreenFeed` (step 3b, 2026-12-20; `feed_`): section 4 of `update()`, the screen fed by the snapshot, the draft and the settings mode (`input_`) alone
   (`showExtraction()`, then `showStatus()`); it keeps what only the screen needs between passes (the result kept 30 s, the arc of the
   drops, the battery and the target shown a moment, the phase last seen) and the machine tells it the events the snapshot cannot say
   (`scaleBatteryArrived()`, `targetTurned()`, `dropResult()`). The start of an extraction / flush / warm up is seen in the snapshot
@@ -414,13 +415,13 @@ CJMCU-111 encoder, MAX31865 + PT100, heater driven by a model of the boiler, pum
   snapshot too (`settlePending` going to false). The data flash is not written in that very pass (`justSettled` in `update()`): the volume is
   drawn first. When the steaming mode starts in section 4 the snapshot is taken again: the interface sees it (`followMachine()`), validates
   the draft and leaves the settings mode in that very pass.
-- `coffee/UserInput` (step 4a, 2026-12-20; `input_`): the gestures. It owns the encoder, the two buttons, the steam switch, the state of
+- `ui/UserInput` (step 4a, 2026-12-20; `input_`): the gestures. It owns the encoder, the two buttons, the steam switch, the state of
   the select push (hold, double push window) and the settings mode (`settingsMode()`, `editing()`, the timeout); it decides what a
   gesture means and gives a `UserEvent` to `UserInterface::userEvent()` (interface `UserInputHost`, which also answers standby, profile
   screen, something running, a flush running), at once and in the order of the pass. Every event but the hold of the encoder is an
   activity. What an event does is in `UserInterface`, which enters and leaves the settings mode through `input_` (its conditions and the
   volume selected are not matters of the gestures).
-- `coffee/ShotLearning` (step 4b, 2026-12-20; `learning_`): the values learned from the extractions OUTSIDE the settings: the stop
+- `control/ShotLearning` (step 4b, 2026-12-20; `learning_`): the values learned from the extractions OUTSIDE the settings: the stop
   delays (flow sensors per profile, scale), barloss and the first drop, with the profile of the last extraction (`profile()`), their
   "to be written" flags and the CAL offered once (`calibrationDue()`). `prepare(profile)` before a start (writes what the last
   extraction left, gives this profile's values), `update()` after the extraction in each pass, `learnFromCal()` / `learnFromWeight()`
@@ -432,7 +433,7 @@ CJMCU-111 encoder, MAX31865 + PT100, heater driven by a model of the boiler, pum
   `standby`, `screenOff`); `ParameterPanel::followModes()` tells the editor and the screen what changed (called by `UserInterface::followMachine()`), first thing in section 4 and
   again when the steaming mode starts there. No block of the data flash is written in the pass where a mode changes (`modeChanged` in
   `update()`: the fade is not in `animating()` yet). Test `modesFollowed()` of `test_machine`.
-- `coffee/MachineModes` (step 4c, 2026-12-20; `modes_`): the steaming mode (`steamSwitched()`, `enterSteamingWhenFree()`,
+- `control/MachineModes` (step 4c, 2026-12-20; `modes_`): the steaming mode (`steamSwitched()`, `enterSteamingWhenFree()`,
   `checkSteamTimeout()`), the cooldown of the boiler (`updateCooldown()`, `stopCooldown()`, its `BoilerCooldown`), the standby
   (`updateStandby()`, `wakeUp()`) and the time of the last action (`noteActivity()`, `lastActivityAt()`, which the settings mode times
   out from too). It gives the heater `heating()` and `inflowMlPerSec()`. What it needs of the machine goes through `MachineModesHost`
@@ -445,9 +446,9 @@ CJMCU-111 encoder, MAX31865 + PT100, heater driven by a model of the boiler, pum
   period, `tooLong()`. A step that may end the extraction returns true and `update()` returns. `flags` is read again after each change of
   phase; `puck_.tick()` is called on every pass of "Auto", even when the phase is already over; the volume target is compared on every pass.
   Keep that order and those three points when adding a step.
-- `settings/StorageScheduler` (step 5, 2026-12-20; `storage_`): the writes to the data flash that can wait, in their order; it
-  refers to the settings in force, which wait there to be written. It sees the journal and the learned values through `JournalWrites` and `LearnedWrites` (`settings/`
-  includes nothing of `coffee/`); the machine tells it when it is quiet (`flashQuiet() && !ui_.animating()`).
+- `storage/StorageScheduler` (step 5, 2026-12-20; `storage_`): the writes to the data flash that can wait, in their order; it
+  refers to the settings in force, which wait there to be written. It sees the journal and the learned values through `JournalWrites` and `LearnedWrites` (`storage/`
+  includes nothing of `control/`); the machine tells it when it is quiet (`flashQuiet() && !ui_.animating()`).
 - Still a prototype: no EEPROM versioning or migration. When the layout changes, change `SETTINGS_MAGIC`: the
   settings take their defaults once.
 - One change per commit when several are asked. A risky refactor is tried on a branch, its flash size measured, and
@@ -543,7 +544,7 @@ CJMCU-111 encoder, MAX31865 + PT100, heater driven by a model of the boiler, pum
   never edit them by hand. After a new identification: `plants.py`, then the script, then the host tests.
 - The observer gets the time the relay was really on and never stops while the probe is valid (standby, boiler off, cooldown): do not
   skip `heater_.update()` in a new state, pass `heatAllowed` false. A state where water goes through the boiler must give its flow.
-- `coffee/WaterEnd.h`: no more heat for the water 6 s before its end (approved by the user). Not for the flush. The warm up is cut 3 s before its end
+- `control/WaterEnd.h`: no more heat for the water 6 s before its end (approved by the user). Not for the flush. The warm up is cut 3 s before its end
   (`WARM_END_S`, asked by the user 2026-12-14; REPLACES "nor the warm up").
 - The error of the observer goes to the heat taken by the water while it runs, not to the unknown power d, and is learned at 0.4 times the speed from
   10 ml until 90 s after the water (asked by the user 2026-12-14, against the overshoot after a blank shot and a warm up). In a cooldown d takes it as before:

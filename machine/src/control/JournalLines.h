@@ -1,5 +1,5 @@
 /*
-  JournalLines: the two places that make a line of the journal (settings/Journal.h), side by side, so that what a line holds is read
+  JournalLines: the two places that make a line of the journal (storage/Journal.h), side by side, so that what a line holds is read
   in one file. Pure functions: the machine gives the values, nothing is read from a module here.
 
   The sequence, the temperature at the start and the cal field are not set here: the journal sets them (ExtractionJournal::capture()).
@@ -9,8 +9,8 @@
 
 #pragma once
 #include <Arduino.h>
-#include "../settings/Journal.h"
-#include "../settings/Settings.h"
+#include "../storage/Journal.h"
+#include "../model/Settings.h"
 
 // The settings an extraction started with, as its line gives them. Kept at the start: the line is made some seconds after the stop
 // (STOP_SETTLE_MS, SCALE_SETTLE_MS), and the settings can be changed meanwhile for the next one.

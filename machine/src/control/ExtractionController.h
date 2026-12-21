@@ -47,12 +47,12 @@
 #include <Arduino.h>
 #include "../config/Config.h"
 #include "../drivers/FlowSensor.h"
-#include "../settings/ExtractionState.h"  // the phases (ExtractionState)
-#include "../settings/Journal.h"   // EndReason
+#include "../model/ExtractionState.h"  // the phases (ExtractionState)
+#include "../storage/Journal.h"   // EndReason
 #include "../pump/PumpController.h"   // the pump and the valve, the regulation of the pump
 #include "../volume/Volume.h"               // where the water is counted (the interface)
 #include "../volume/CupCounter.h"           // the sources of the volume (flow sensors, scale), owned by the machine
-#include "../settings/ShotProfile.h"           // the phases of the extraction (profile in the GaggiMate format)
+#include "../model/ShotProfile.h"           // the phases of the extraction (profile in the GaggiMate format)
 #include "PuckResistance.h"        // the end of the "Auto" pre-infusion
 #include "WaterEnd.h"              // the water is about to stop: the heater is told
 

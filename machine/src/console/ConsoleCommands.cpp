@@ -2,8 +2,8 @@
 
 #include "ConsoleCommands.h"
 #include "../config/Config.h"
-#include "../settings/RemoteSettings.h"
-#include "../settings/BootLog.h"
+#include "RemoteSettings.h"
+#include "../storage/BootLog.h"
 #include "../drivers/CJMCU111.h"
 #include "../platform/ConsoleOut.h"
 #include <stdlib.h>
@@ -57,7 +57,7 @@ void ConsoleCommands::answerRequests(uint32_t now) {
   }
 }
 
-// The command s of the serial console (settings/RemoteSettings.h). The list can always be read. A change is refused while
+// The command s of the serial console (console/RemoteSettings.h). The list can always be read. A change is refused while
 // something runs (extraction, flush, warm up, steaming, cooldown): it is applied and WRITTEN at once, so that "OK" means saved
 // (the phone may be unplugged right after, and it is the only power of the board when the machine is off).
 void ConsoleCommands::handleSettingsLine(const char *line) {

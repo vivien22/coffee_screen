@@ -1,16 +1,16 @@
 /*
-  ExtractionJournal: what the journal of the last extractions (settings/Journal.h) gets from the AUTO extraction in progress: its line
+  ExtractionJournal: what the journal of the last extractions (storage/Journal.h) gets from the AUTO extraction in progress: its line
   and the curve of its flow In and Out (FlowRecorder).
 
   The curve is recorded from the push. Once the extraction is over and its volumes are final, the machine gives its line (capture()). It
-  is written to the data flash by write(), which the machine (settings/StorageScheduler.h) calls only when a block operation (some milliseconds) can delay nothing:
+  is written to the data flash by write(), which the machine (storage/StorageScheduler.h) calls only when a block operation (some milliseconds) can delay nothing:
   never while the pump may have to stop. The curve follows, one piece per pass (stepCurve()). MANUAL extractions are not kept.
 */
 
 #pragma once
 #include <Arduino.h>
-#include "../settings/Journal.h"
-#include "../settings/StorageScheduler.h"
+#include "../storage/Journal.h"
+#include "../storage/StorageScheduler.h"
 #include "FlowRecorder.h"
 
 class ExtractionJournal : public JournalWrites {

@@ -4,7 +4,7 @@
     LOOP    one pass of CoffeeMachine::update(), the serial console included (since 2026-12-09: the journal goes out in pieces; the pass
             that prints the line of p counts in the next one)
     SCREEN  the drawing, ScreenController::update()
-    FLASH   one block operation of the data flash (erase + program of 1 KB, see settings/Flash.h)
+    FLASH   one block operation of the data flash (erase + program of 1 KB, see storage/Flash.h)
     PUMP    the passes of the loop that ran while the pump was on (the pressure control needs them regular): their number and the
             longest one, so that a long pass of the idle machine (screen, flash) does not hide it
   For each one the trace keeps the number of times and the longest time since the last reset. The serial console prints it with the

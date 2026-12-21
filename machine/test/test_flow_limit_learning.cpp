@@ -2,10 +2,10 @@
 // ExtractionController::finish() and CLAUDE.md). Without a limit the same extraction learns it.
 // The water is simulated: 5 ml of In per second of ON pump, and a tail of 2.7 ml after the stop (as in test_anticipation).
 #include "src/config/Config.h"
-#include "src/coffee/ExtractionController.h"
+#include "src/control/ExtractionController.h"
 #include <cstdio>
 #include <cmath>
-#include "src/settings/ShotProfile.h"
+#include "src/model/ShotProfile.h"
 #include "TestSupport.h"
 
 #define PUMP pins[4]

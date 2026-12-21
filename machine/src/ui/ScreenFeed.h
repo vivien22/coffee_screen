@@ -1,11 +1,11 @@
 /*
   ScreenFeed: what the screen shows of the machine, read from the snapshot (step 3b of logs/architecture_plan.md).
 
-  Once per pass, after CoffeeMachine::takeSnapshot(), the interface (coffee/UserInterface) gives the snapshot (coffee/MachineSnapshot.h) to this class, which
+  Once per pass, after CoffeeMachine::takeSnapshot(), the interface (ui/UserInterface) gives the snapshot (model/MachineSnapshot.h) to this class, which
   tells the screen what to show: the state of the extraction (its values, its tag, the progress arc, the result kept on the screen,
   the weight and the battery of the scale) and the status (temperature, heater dot, settings mode, pressure). It reads nothing else
-  of the machine: the snapshot for what the machine is; for what the user is doing, the draft (settings/ParameterEditor) and the settings
-  mode (coffee/UserInput). On the ESP32 it will belong to the interface task, which will read a copy of the snapshot under a mutex at the pace of the screen.
+  of the machine: the snapshot for what the machine is; for what the user is doing, the draft (ui/ParameterEditor) and the settings
+  mode (ui/UserInput). On the ESP32 it will belong to the interface task, which will read a copy of the snapshot under a mutex at the pace of the screen.
 
   It keeps what only the screen needs to know between two passes: whether the last pass shown had an extraction (to show its end
   once), the phase it was in, the result kept for EXTRACTION_RESULT_DISPLAY_MS, the arc kept while the drops of a weighed extraction
@@ -17,14 +17,14 @@
   The gestures that draw at once (the arc of the encoder held, the profile screen) still call the screen themselves (UserInterface):
   they happen in section 1 of a pass, before its snapshot, and must be seen in that very pass.
 
-  It lives in coffee/ (like ParameterPanel), so that display/ includes nothing of coffee/.
+  It lives in ui/ (like ParameterPanel), so that display/ includes nothing of the control.
 */
 
 #pragma once
 #include <stdint.h>
-#include "MachineSnapshot.h"
+#include "../model/MachineSnapshot.h"
 #include "UserInput.h"
-#include "../settings/ParameterEditor.h"
+#include "ParameterEditor.h"
 #include "../display/ScreenController.h"
 
 class ScreenFeed {

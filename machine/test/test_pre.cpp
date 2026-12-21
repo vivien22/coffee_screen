@@ -3,13 +3,13 @@
 #include <cstring>
 #include "EEPROM.h"
 #include "src/config/Config.h"
-#include "src/settings/Settings.h"
+#include "src/model/Settings.h"
 #include "settings_test.h"
-#include "src/coffee/ExtractionController.h"
+#include "src/control/ExtractionController.h"
 #include "src/display/ScreenController.h"
 #include "ScreenRig.h"   // the screen with the editor of the machine (step 1b)
 #include <cstdio>
-#include "src/settings/ShotProfile.h"
+#include "src/model/ShotProfile.h"
 #include "TestSupport.h"
 std::vector<std::string> calls;
 static void L(const char*f,double a=0,int b=0,int c=0,int d=0){char s[80];snprintf(s,80,"%s(%g,%d,%d,%d)",f,a,b,c,d);calls.push_back(s);}

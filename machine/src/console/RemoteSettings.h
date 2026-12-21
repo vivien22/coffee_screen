@@ -24,7 +24,7 @@
 
 #pragma once
 #include <Arduino.h>
-#include "Settings.h"
+#include "../model/Settings.h"
 
 enum RemoteResult : uint8_t { REMOTE_OK, REMOTE_UNKNOWN_NAME, REMOTE_BAD_VALUE, REMOTE_OUT_OF_RANGE };
 

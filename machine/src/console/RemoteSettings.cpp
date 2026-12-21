@@ -2,7 +2,7 @@
 
 #include "RemoteSettings.h"
 #include "../config/Config.h"
-#include "ShotProfile.h"
+#include "../model/ShotProfile.h"
 #include "../platform/ConsoleOut.h"
 #include <stdio.h>
 #include <string.h>

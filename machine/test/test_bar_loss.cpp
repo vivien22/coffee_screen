@@ -3,7 +3,7 @@
 // Simulated: 5 ml/s of In while the pump runs, the pressure jumps to 9 bar once `fullAt` ml went in.
 #include "EEPROM.h"
 #include "src/config/Config.h"
-#include "src/coffee/ExtractionController.h"
+#include "src/control/ExtractionController.h"
 #include <cstdio>
 #include <cmath>
 #include "TestSupport.h"
