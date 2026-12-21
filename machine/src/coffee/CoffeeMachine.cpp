@@ -971,10 +971,14 @@ void CoffeeMachine::handleValveLine(const char *line) {
   consolePrintln(manualValve_ ? "VALVE open" : "VALVE closed");
 }
 
-// The valve held open by hand is taken back when something starts (it sets the valve for itself) or after an overpressure.
+// The valve held open by hand is taken back when something starts (it sets the valve for itself) or after an overpressure. The steaming
+// mode does not touch the valve: it is closed here, once (the extraction, the calibration and the cooldown own the valve and the pump).
 void CoffeeMachine::updateManualValve() {
   if (manualValve_ && (busy() || calibration_.active() || modes_.cooldown() || extraction_.pressureLocked())) {
     manualValve_ = false;
+    if (modes_.steaming() && !calibration_.active() && !modes_.cooldown() && !extraction_.pressureLocked()) {
+      extraction_.setValveByHand(false);
+    }
   }
 }
 

@@ -1395,6 +1395,46 @@ static void pressureCalibration(){
   printf("pressure calibration: ok\n");
 }
 
+// ---- The valve opened by hand (console line o): who may close it, and who keeps the valve (and the pump) when something starts
+static void valveByHand(){
+  memset(EEPROM.mem,0xFF,sizeof(EEPROM.mem));
+  pins[PIN_START_BUTTON]=1; pins[PIN_STEAM_SWITCH]=1;
+  CoffeeMachine m; t+=1000; m.begin();
+  pressureWindows(m,0.0f,10);
+  // o 1 then o 0: the valve relay follows, the pump stays off
+  Serial.out.clear(); Serial.in="o 1\n"; step(m,20);
+  CHECK(Serial.out=="VALVE open\n" && pins[PIN_VALVE_RELAY]==1 && !PUMPON && m.manualValve_);
+  Serial.out.clear(); Serial.in="o 0\n"; step(m,20);
+  CHECK(Serial.out=="VALVE closed\n" && pins[PIN_VALVE_RELAY]==0 && !PUMPON && !m.manualValve_);
+  // o 1 then the steaming mode (which does not set the valve): the valve is closed, and "VALVE closed" is true
+  Serial.in="o 1\n"; step(m,20); CHECK(pins[PIN_VALVE_RELAY]==1);
+  steamOn(m); for(int i=0;i<3;i++) step(m,20);
+  CHECK(isSteaming(m) && pins[PIN_VALVE_RELAY]==0 && !PUMPON && !m.manualValve_);
+  Serial.out.clear(); Serial.in="o 0\n"; step(m,20); CHECK(Serial.out=="VALVE closed\n" && pins[PIN_VALVE_RELAY]==0);
+  Serial.out.clear(); Serial.in="o 1\n"; step(m,20); CHECK(Serial.out=="VALVE refused (busy)\n" && pins[PIN_VALVE_RELAY]==0 && !m.manualValve_);   // busy while steaming
+  steamOff(m); for(int i=0;i<(int)(COOLDOWN_FIRST_PULSE_MS/100)+5;i++){ t+=100; m.flow_.in+=0.5f; m.update(); }
+  m.modes_.stopCooldown(); for(int i=0;i<5;i++) step(m,20);   // (back to rest: the cooldown is stopped by the test)
+  CHECK(!m.modes_.cooldown() && pins[PIN_VALVE_RELAY]==0 && !PUMPON);
+  // o 1 then an extraction: the extraction keeps the valve (open) and the pump, then closes them at its end
+  Serial.in="o 1\n"; step(m,20); CHECK(pins[PIN_VALVE_RELAY]==1);
+  m.handleStartButton(); for(int i=0;i<5;i++){ m.flow_.in+=0.5f; step(m,100); }
+  CHECK(m.extraction_.isActive() && !m.manualValve_ && PUMPON && pins[PIN_VALVE_RELAY]==1);
+  // o 1 refused during the extraction (and nothing is taken by the refusal)
+  Serial.out.clear(); Serial.in="o 1\n"; step(m,20); CHECK(Serial.out=="VALVE refused (busy)\n" && !m.manualValve_ && PUMPON);
+  m.handleStartButton(); waitSettle(m);
+  CHECK(!m.extraction_.isActive() && !PUMPON && pins[PIN_VALVE_RELAY]==0);
+  // o 1 then a pressure calibration: it keeps the pump (full) and sets the valve (closed) itself, a later pass does not cut it
+  for(int i=0;i<5;i++) pressureWindows(m,0.0f,16);
+  Serial.in="o 1\n"; step(m,20); CHECK(pins[PIN_VALVE_RELAY]==1);
+  Serial.out.clear(); Serial.in="c opv\n"; step(m,20);
+  CHECK(Serial.out.find("CAL OPV: valve closed")==0 && m.calibration_.active());
+  for(int i=0;i<5;i++){ m.flow_.in+=0.5f; pressureWindows(m,5.0f,1); }
+  CHECK(m.calibration_.active() && !m.manualValve_ && PUMPON && pins[PIN_VALVE_RELAY]==0 && m.extraction_.pumpLevel()==PUMP_LEVEL_FULL);
+  Serial.out.clear(); Serial.in="c stop\n"; step(m,20); CHECK(!PUMPON && pins[PIN_VALVE_RELAY]==0);
+  stubPressureCount=0;
+  printf("valve by hand: ok\n");
+}
+
 // ---- The settings mode through the real encoder (asked 2026-12-08): long push = navigation, a turn moves, the select button edits
 static void encSet(int ga,int gb){ pins[PIN_ENCODER_GA]=ga; pins[PIN_ENCODER_GB]=gb; CJMCU111::isrGx(); }
 static void encRun(CoffeeMachine&m,int ms){ for(int i=0;i<ms/10;i++){ t+=10; m.update(); } }
@@ -1845,4 +1885,4 @@ static void settledShownThenWritten(){
   printf("settled shown then written: ok\n");
 }
 
-int main(){ selectButton(); SPI.hook=answer; probeAt(93.0); scenario(); water(); autoSave(); noWater(); temperatureError(); startup(); manualMode(); calibration(); turnOverResult(); startButton(); journal(); coldBoiler(); remoteSettings(); bootLog(); steaming(); steamTimeout(); steamSwitch(); flashOutsideExtraction(); stopDelay(); weighed(); weighedArc(); standby(); boilerOff(); overpressure(); profiles(); ownValuesAndCycle(); manualAndTime(); pressureCalibration(); settingsNavigation(); holdArc(); tare(); scaleBattery(); regulationGrid(); pumpPassesCounted(); journalAndScreenApart(); slowPassJournaled(); screenOffNever(); journalNotified(); settledShownThenWritten(); snapshot(); printf(fails?"%d FAIL\n":"ALL OK\n",fails); return fails!=0; }
+int main(){ selectButton(); SPI.hook=answer; probeAt(93.0); scenario(); water(); autoSave(); noWater(); temperatureError(); startup(); manualMode(); calibration(); turnOverResult(); startButton(); journal(); coldBoiler(); remoteSettings(); bootLog(); steaming(); steamTimeout(); steamSwitch(); flashOutsideExtraction(); stopDelay(); weighed(); weighedArc(); standby(); boilerOff(); overpressure(); profiles(); ownValuesAndCycle(); manualAndTime(); pressureCalibration(); valveByHand(); settingsNavigation(); holdArc(); tare(); scaleBattery(); regulationGrid(); pumpPassesCounted(); journalAndScreenApart(); slowPassJournaled(); screenOffNever(); journalNotified(); settledShownThenWritten(); snapshot(); printf(fails?"%d FAIL\n":"ALL OK\n",fails); return fails!=0; }
