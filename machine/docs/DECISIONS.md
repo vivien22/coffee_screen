@@ -1,0 +1,515 @@
+# Decisions log of the machine firmware
+
+What the code alone cannot explain: what was decided, when, by whom and why, and the measurements the choices rest on.
+[`DOCUMENTATION.md`](DOCUMENTATION.md) says what the machine does, [`ARCHITECTURE.md`](ARCHITECTURE.md) how the code is organised,
+[`../CLAUDE.md`](../CLAUDE.md) the rules in force; this file is the memory behind them.
+
+How to read an entry:
+
+- **Who.** "Asked by the user", "validated by the user", "told by the user", "chosen by the user" are the owner's words or tests.
+  "Choice of the assistant" is a choice made while coding that the user did not ask for (it may be changed without regret). An entry
+  that names nobody has no author recorded in the notes it comes from.
+- **In force.** Every entry describes what is in force today unless it says "superseded" or sits in "Tried and dropped". When a
+  decision replaced another, the entry says what it replaced in one clause.
+- **To confirm.** Marked so when the notes and the code do not settle whether it still holds.
+- Volumes recorded before 2026-12-02 (journal, CSV, figures) are in the ml of the old In factor: multiply by 1.064.
+
+Add an entry when a behaviour, a constant or a structure is decided for a reason the code does not show. Do not rewrite the past
+entries: add the new one and mark the old one superseded.
+
+---
+
+## 1. Gestures and settings mode
+
+- **2026-12-04, asked by the user.** A select button on A5 to GND takes over what the push of the encoder did. Where an older text
+  says "push of the encoder" for a flush or a parameter, it is the select button ("bouton façade").
+- **2026-12-05, asked by the user.** Select button: the flush starts AT THE PUSH itself; a long push OR a double push turns it into
+  a warm up of the cup (tag WARM blinking in the duration field); a push stops either. It replaced the flush at the release and
+  "double push = next parameter".
+- **2026-12-05, asked by the user.** The settings mode is entered and left by a LONG push of the encoder (800 ms). No flush and no
+  warm up in the mode. It is also left after `SETTINGS_MODE_TIMEOUT_MS` without action, by the start button and by the steam switch.
+- **2026-12-06, asked by the user.** Entering the settings mode keeps the VOLUME selected (before, the parameter after the volume was
+  selected to show the mode). The row being set blinks.
+- **2026-12-07, asked by the user.** The blinking of the row being set: 50 % shown with fades, 0.45 s shown, 0.15 s out, 0.45 s
+  hidden, 0.15 s in; a turn shows it at once.
+- **2026-12-07.** The timeout of the settings mode is 5 s (30 s before). A hold of the encoder counts as an action.
+- **2026-12-08, asked by the user.** Settings mode in two states. NAVIGATION: the parameter is shown large, NOT blinking, a turn goes
+  to the next / previous parameter and wraps (one notch back from the volume = the temperature); a quick turn selects at once but only
+  the parameter finally reached is drawn (`NAVIGATION_SETTLE_MS`). EDIT: a push of the select button (at its release) makes the row
+  blink and a turn changes the value; a second push validates (same save / apply / CAL semantics as before) and goes back to
+  navigation on the same parameter (CAL: back on the volume). It replaced "select button = next parameter" and the entry that blinked
+  the row.
+- **2026-12-08, asked by the user.** While the encoder is held, the progress ring fills over `LONG_PUSH_MS`, shown after 150 ms of
+  hold (`ENCODER_HOLD_ARC_AFTER_MS`), only when nothing runs.
+- **2026-12-08, asked by the user** (after the encoder filter proved good). The whole ring stays lit while in the settings mode
+  (the visual confirmation of the entry that was missing), and a SHORT push of the encoder leaves the mode, like the long one.
+  Outside the mode a short push does not enter it.
+- **2026-12-08, asked by the user.** A DOUBLE push of the select button leaves the settings mode, like a push of the encoder: the
+  first push starts / validates an edit at its release as usual, a second one within `DOUBLE_PUSH_MS` leaves.
+- **2026-12-08, asked by the user.** The ring of the settings mode blinks with the very cycle of the edited row. It first "breathed"
+  on its own at 1.6 s; replaced the same day. It is drawn from a copy of its pixels (about 5 KB of RAM).
+- **2026-12-08, asked by the user.** Filter of the short push of the encoder (no change of what a push does): a push whose press
+  starts less than `ENCODER_PUSH_AFTER_TURN_MS` (300 ms) after the last counted detent is rejected, and one is cancelled when Gb moves
+  between the press and the release or within `ENCODER_PUSH_GB_QUIET_MS` (100 ms) after it. Why: a turn stopped half way through a
+  detent was read as a push. The long push is not concerned by the first rule. Counters on the console letter `e`.
+- **2026-12-08.** On the profile screen the LONG push of the encoder does nothing: a turn stopped half way through a detent looks
+  like a held button and opened the settings mode while a profile was being chosen.
+- **2026-11-29.** Phantom pushes of the encoder since the pump dimmer switches next to its wires: a push must last 30 ms, its release
+  counts once Ga has stayed up 20 ms, and a press is confirmed by a poll.
+- **Decided by the user (rule).** A missed push is better than a false one: no encoder detection that can invent a push.
+- **Decided by the user (rule).** During an extraction a long push does nothing and neither does a double push.
+- **2026-12-07, asked by the user.** The start / stop button (A0 to GND) is always there (the `START_BUTTON` option was removed).
+  Nothing running: keep what was being set, select the volume again, start the extraction of the profile. Something running: end
+  it. No-water error: clear it. Standby: wake only. A push held longer does nothing more: the long push that turned an AUTO
+  extraction into MANUAL was removed; manual extractions are the "Manual" and "Time" profiles.
+- **2026-12-08 (review).** A push of the start button while the water after the stop is counted (2 s, 5 s weighed) starts NOTHING:
+  the journal line of the last extraction, its CAL and its learned delay come first.
+- **2026-12-21, on purpose.** The start button during the measure of the drops leaves the settings mode WITHOUT going back to the
+  volume.
+- **2026-12-21, asked by the user.** The pump starts AT ONCE on the start button, in the very pass of the push: the delay before
+  the pump bothered them ("like haptic feedback"). See "Tare and scale". It replaced a start that waited up to 2 s for the tared
+  weight.
+- **To confirm (session note of 2026-12-18, not in the project notes).** The user said that double pushes are "no longer current":
+  a parameter is changed in the settings mode. The code still handles the two double pushes above (flush to warm up, leaving the
+  settings mode); removing them has not been asked.
+
+## 2. Profiles and the profile screen
+
+- **2026-12-06, decided by the user.** Profiles in the GaggiMate JSON format are built in (`docs/profiles/*.json`, converted by
+  `tools/profile_to_header.py`): "Ascaso" (`current_auto.json`) and "Adaptive". Only the volume of the menu overrides a JSON; the
+  temperatures of the phases are ignored (the temperature is the setting of the machine).
+- **2026-12-06, asked by the user (variant B of the previews).** Turning the encoder at rest chooses the profile on a PROFILE SCREEN:
+  "PROFILE", the short name, dots. The first turn fades the backlight (`PROFILE_FADE_OUT_MS` 80 / `PROFILE_FADE_IN_MS` 150). The
+  target volume is set in the settings mode only.
+- **2026-12-07, asked by the user.** The FIRST turn only opens the screen on the profile in use, without changing it. The usual
+  screen comes back 2.5 s after the last turn (5 s before) or on any button.
+- **2026-12-07, asked by the user.** "Manual" and "Time" profiles: no target volume, not journalled; "Time" ends on its duration (1
+  to 120 s) with the arc, and its duration is set in place of the volume. On the "Time" screen the volume stays LARGE as with the
+  other profiles; the duration is large only while it is set in the settings mode, and outside that mode a turn never changes it
+  (not even over the result).
+- **2026-12-07, asked by the user.** The A / M letter in the drop is gone: the choice of the profile replaces it (`DISPLAY_ICONS`,
+  an option of the R3 flash, went with it).
+- **2026-12-08.** The flash holds the SLOT of a profile (the `"slot"` of its JSON), never its index in the menu: the choice, the
+  stop delays, the journal. A slot is never changed or reused; a new profile takes the next one (7 at most).
+- **2026-12-08, asked by the user ("elegant", nothing removed by hand).** The menu is alphabetical by short name and lists only the
+  profiles the machine can run: the sensors a profile needs are deduced from its phases and compared to those fitted. The scale
+  never counts (plugged on the fly, said by the user). It replaced "the order of the menu is the order of the files".
+- **2026-12-08, asked by the user.** The number of a profile is its place in the menu from 1 (the user wants 1, 2, 3, 4), shown
+  inside the drop of the main screen and under the chosen dot of the profile screen.
+- **2026-12-08, asked by the user.** A short push of the encoder on the profile screen validates the choice (back to the usual
+  screen, no settings mode). The number under the dot rolls sideways from the previous one, following the turn.
+- **2026-12-08, asked by the user as a TRY.** While turning, only the numbers and the dots move; the name STAYS ("do not erase it")
+  and gives way to the new one `PROFILE_NAME_DELAY_MS` after the last turn: 100 ms (400 at first, "shortened drastically" at the
+  user's request the same day). It replaced the fade of the name at each turn and the quick scrolling that snapped the name.
+- **2026-12-08, asked by the user.** A turn over the result of an extraction opens the profile screen ("Toujours le profil"),
+  ignored while the water of the stop is counted. CAL is set in the settings mode only. *Choice of the assistant:* a change of
+  profile withdraws CAL. It replaced the "direct CAL" (see "Tried and dropped").
+- **2026-12-08, asked by the user.** "Constant Flow" profile (slot 4): as "Ascaso", then the pump at 100 % for
+  `CONSTANT_FLOW_SETTLE_MS`, In - Out averaged over `CONSTANT_FLOW_MEASURE_MS`, and that flow is a ceiling held by the flow limit
+  (minimum 0.5 ml/s; a flow limit of the phase caps it if there is one, but the menu offers no LIMIT for this profile, asked by the
+  user the same day: a constant flow sets its own flow). The pump target is "constant-flow" in the JSON, not a GaggiMate one. First
+  coffees the same day.
+  After journal #148 / #149 the pump jumps to `CONSTANT_FLOW_START_LEVEL` 85 % once measured (asked by the user); the gain is
+  unchanged, to raise for this profile only if the flow still rises more than about 15 %.
+- **2026-12-08.** "Bloom" profile (slot 5, `bloom.json`), and the wait of the menu goes up to 30 s (9 before; asked by the user). The
+  progress arc takes the wait of the running profile.
+- **2026-12-08, asked by the user.** EVERY profile keeps its own temperature, volume, pre-infusion, wait, limit, pump level,
+  pre-infusion timeout and loss (EEPROM 8000..8095 by slot); the phone sets any profile (`s @<slot> ...`). A setting a profile does
+  not use is shown NOWHERE (screen and phone).
+- **2026-12-06, decided by the user.** One learned stop delay per profile (EEPROM 8140, 8 slots; the AUTO profile keeps byte 14
+  and the flow limit rule).
+- **2026-12-02, decided.** On the ESP32, changing the temperature with the encoder will modify the JSON of the profile. Nothing
+  coded.
+- **Licence rule.** GaggiMate (CC BY-NC-SA) and Gaggiuino (CC BY-NC) are read for ideas only, never copied; GPL code
+  (Beanconqueror) is never copied.
+
+## 3. Extraction, pre-infusion, flush and warm up
+
+- **2026-12-05, asked by the user.** The flush and the warm up of the cup are NOT part of an extraction (no flush after it, no
+  `FLUSH_WAIT`). Short push of the select button = flush (setting `flush`, 1..10 s, default 5); long or double push = warm up
+  (setting `warm`, 30..100 ml, default 60, tag WARM; In - Out without loss, not journalled, no 30 s result: ready at once).
+- **2026-12-05, asked by the user.** A flush that becomes a warm up: the water of the flush is counted without being shown and is
+  part of the warm up volume, its time is part of the duration, and the arc goes on from where the flush had it.
+- **2026-12-05, asked by the user.** Pre-infusion Off / Auto: the setting is 0 = "Off", 1..50 = ml, 51 = "Auto"; the encoder goes
+  Off, Auto, 1 ml... "Auto" ends when the puck resists: In - Out drops under 80 % of its peak for 0.3 s (60 % / 0.5 s until
+  2026-12-09, changed because the end was often not detected; still guesses). Valid only if the OPV pressure is reached. The screen
+  counts the ml sent UP during "Auto". The words "Off" / "Auto" are drawn with their own font (`FontWord`). Later the pressure
+  transducer is meant to judge the end.
+- **2026-12-06, asked by the user.** At the timeout of an "Auto" pre-infusion without resistance the extraction is NOT lost: it
+  goes straight on to the main phase, the wait skipped, up to the target. It replaced "the WHOLE extraction stops".
+- **2026-12-06, asked by the user.** Such an extraction, and one paused for lack of water, is "degraded": no CAL offered and no loss
+  correction by the scale.
+- **Asked by the user.** ONE timeout for the pre-infusion in volume and "Auto": `pretimeout` (phone setting, 5..120 s, default the
+  30 s of the profile); in volume the timeout goes on to the next phase.
+- **2026-12-06, asked by the user ("do not waste the coffee").** No water in an AUTO / profile extraction PAUSES it: pump off, the
+  VALVE AS IT WAS, state and phase kept, the drop blinks, no journal line, the curve not recorded. The start button resumes: same
+  phase, the times shifted by the pause (neither the duration nor `DURATION_MAX` count it). It replaced the stop with `END_NO_WATER`.
+  MANUAL and the warm up still stop in error.
+- **2026-12-08 (review).** A pause nobody ends stops in error after `NO_WATER_PAUSE_MAX_MS` (5 min): a paused extraction counted
+  as activity and the standby never came.
+- **2026-12-21 (review).** A regulated pump at level 0 by its own regulation (pressure over the setpoint or the limit, a choked
+  puck) is not counted as "no water": the 5 s start again when it runs; `DURATION_MAX` still ends a shot that stays choked.
+- **Asked by the user (precision on the volume).** The pump stops BEFORE the target: `volume + stopDelay x flow >= target`, checked
+  on every pass. The stop delay is learned after every extraction that ends in the main phase (water that came / flow at the stop).
+  Do not remove the learning. Measured 2026-11-19: 100 ml of In are followed by 2 to 3 ml more.
+- **2026-11-24, decision of the user, may change (reminder).** While a flow limit applies the stop delay is NOT learned: the flow
+  read at the stop is noisy with a lowered pump, and the water after a stop is probably partly a fixed volume, so a delay in
+  seconds does not carry over. Options for later: a second learned delay for the limited mode, or a stop by a fixed volume.
+- **2026-12-07, asked by the user.** The learning gains are phone settings: `flowgain` (0.3) and `scalegain` (0.5, was a fixed 0.3).
+  The learned stop delays themselves too (`flowstop`, `scalestop`: first read only, then editable), and `barloss`.
+- **2026-12-21.** The warm up by a long or double push is armed as soon as nothing ran BEFORE the push, without asking the machine
+  again whether the flush started (the interface only knows the snapshot of the pass before); the long push and the second push
+  check that a flush runs, passes later. Kept in mind for the port: a second push that comes before the flush is published would be
+  taken for a stop; the control will have to decide.
+- **2026-12-09, asked by the user.** The steps of the pump regulation are on a fixed grid (`PRESSURE_CONTROL_PERIOD_MS`), and the
+  writes of a start are done before the pump starts (an old start time must not end the pre-infusion at once).
+- **Decided by the user.** The writes at the start of an extraction (settings, the pending journal line, the rest of the curve)
+  are done BEFORE the pump starts. Measured in the worst realistic case: 5 block operations, about 250 ms; 7 at most by the code.
+- **Limits.** `DURATION_MAX` 120 s. The result of an extraction stays 30 s (10 s before 2026-11-24, asked by the user), no
+  blinking (asked by the user 2026-11-19), then the target volume and 0 s come back.
+
+## 4. Cup volume, loss and calibration (CAL)
+
+- **The machine.** Cup volume = In - Out - loss: about 24 ml stay in the puck and 5 to 6 ml leave at the backflush when the valve
+  opens. Pre-infusion is controlled by volume.
+- **2026-11-24.** `DEFAULT_LOSS_ML` 50: with a 40 ml pre-infusion the journal showed 37 to 53 ml, and the loss was capped at 60.
+  `LOSS_MAX_ML` 200, `CALIBRATION_GAIN` 0.75.
+- **Rule.** MANUAL: the volume at rest is 0 (it is not a target). CAL comes right after the volume in the cycle of the settings;
+  validating a weight goes back to the volume.
+- **2026-12-06, asked by the user.** A weight of CAL is validated by itself or by the next action, which validates first and then
+  does its own work; nothing is dropped (a setting changed from the phone still withdraws CAL: its estimate is void).
+- **2026-12-21 (review).** A CAL withdrawn by the control is never validated later: the interface ends its edit and selects the
+  volume, the control ignores a weight without an offer or while water runs. Before, the old weight corrected the loss against
+  another extraction (50 -> 0).
+- **2026-12-13.** Without the scale, once the pressure shows that the group and the puck are full, the water is counted from that
+  point (1 bar), with its own loss `barloss` (per profile, 0 to 25 ml). Journal #180, #189..#192: In - Out - weight varies from 37
+  to 55 ml; counted from 1 bar it is 3 to 7 ml above the weight on the same five.
+- **2026-12-19, asked by the user ("code first drop ... ne code pas en dur en fonction du profil").** First drop without the scale
+  (`volume/FirstDrop.h`): 1 bar plus a learned delay; the water of that interval against its learned typical value corrects the
+  count from 1 bar. Which profiles: a rule (`ShotProfile::countsFirstDrop()`: a volume target, the pump running in every phase),
+  never a list. Learned by the scale and by CAL; blank = nothing changes. Study and report in `tools/first_drop/`. Not tried on the
+  machine when written.
+- **2026-11-26 / 2026-11-28.** Without the Out sensor, Out is ESTIMATED (`volume/OutEstimate.h`): 1.10 x (5.48 - flow In) (5.15
+  before the In factor of 2026-12-02), in the main phase without limit and in MANUAL, 3 s after the phase starts. Fitted on journal
+  extraction #2 only (the user asked to use only that one): 35.2 ml estimated, 35.0 measured. Not used while `FLOW_OUT_SENSOR` is
+  defined.
+- **Open points (2026-12-06).** Flow pumps measure In (not In - Out); the stop delay of the scale is shared by all profiles;
+  `PUMP_START_LEVEL` 45 is a guess (2026-12-08: the pump starts at 42 % without pressure).
+
+## 5. Tare and scale
+
+- **2026-12-05, asked by the user.** Bluetooth scale (Timemore Dot): the app reads it and sends `w <grams>` (never answered) while
+  the machine is connected; since 2026-12-08 the ESP32 bridge does too. An AUTO extraction started with fresh weights stops on the
+  weight, with its own learned stop delay; it falls back to the flow sensors if the weight stops or drops; the loss is calibrated
+  by the weight (no CAL offered).
+- **2026-12-05, measured.** Water tests (journal #107 to #111, no coffee, about 5 g/s) ran 6 g over the target every time: the cap
+  of the anticipation went from 8 g (as GaggiMate) to 20 g.
+- **2026-12-05, asked by the user ("a scale display").** While weights arrive the screen shows the weight as it is, tenths and
+  negative included, except while the target is set.
+- **2026-12-05, asked by the user.** Arc of a weighed extraction: its own circle for the pre-infusion in ml and for the wait, none
+  in "Auto", then weight / target, kept after the stop while the drops are measured. The flow sensor mode keeps its single arc.
+- **2026-12-08, asked by the user.** Tare: the machine prints the console line `TARE`; the bridge or the app tares the scale. A
+  short push of the encoder at rest asks one (nothing running, no drops measured).
+- **2026-12-21, asked by the user.** At the start button with the scale there and not within `TARE_ZERO_G` (0.5 g) of 0, `TARE` is
+  printed and THE PUMP STARTS AT ONCE (nothing falls into the cup for a while, so the tare runs in parallel). The zero of the
+  weighed cup is the weight at the start and is taken AGAIN on the tared weight: within `TARE_WINDOW_MS` (2 s), a weight within
+  `TARE_ARRIVED_G` (1 g) of 0 whose step is at least `TARE_ZERO_G` and half the start weight; once per extraction. No tare in the
+  window: the zero stays the start weight. A tare after it: a weight that falls. LIMIT, accepted: what falls into the cup before the
+  tared weight arrives is not counted. Flush and warm up: no tare. Rule kept from it: never compare a weight from before the tare
+  with one from after it. It replaced the start that waited for the tared weight (and the pending start, its cancel by a second
+  push, the console "busy" on it).
+- **2026-12-08, measured.** Weights about 1 s late until the scale was switched off: the official app asks MTU 247 (the Dot then
+  puts several frames in a packet); the app now does `requestMtu(247)` before the discovery (the bridge needs nothing: NimBLE asks
+  255). The link details shown next to the state of the scale were removed. VALIDATED by the user on the phone. Why it works is
+  NOT proven. Command `0x08` is no longer sent (not in the official protocol; it was NOT the cause). A forced disconnection did
+  not help: Android keeps the link about 4 s after the last client leaves. The official app (`com.timemore.blackmirror`) can hold the link in the background: force-stop it before a test.
+- **2026-12-11, fixed.** A cup LIFTED during the measure after the stop (journal #180 said 7 g for 60 g): a weight more than
+  `SCALE_LIFT_G` (3 g) under the highest of the last 16 is not followed, the result stays that peak.
+- **2026-12-19, asked by the user.** The cup moved or pressed, or the scale quiet for a moment: the weight is "disturbed", the cup
+  is estimated, then followed again once steady.
+
+## 6. Journal and data flash
+
+- **2026-11-22, asked by the user (to understand a cup of 12 ml).** A journal of the last extractions in the EEPROM, read WITHOUT
+  flashing by the console letter `j`. AUTO extractions only, whichever phase they ended in; the FIRST end reason is kept.
+- **Asked by the user.** The user asked for 100 compact entries, then for all the fields back "even if there are fewer entries": do
+  not trade them again without asking. 66 entries became 62 when `cal` was added, and 50 on 2026-11-24 for the flow curves, as the
+  user allowed.
+- **2026-11-24, asked by the user.** Flow curves (In, Out, then more): one sample every 500 ms from the start of an AUTO extraction.
+- **2026-11-28.** The loss is kept in whole ml (quarters of ml wrapped above 63.75). The journal of that day is in
+  `docs/calibration/journal_2026-11-28.txt`.
+- **2026-12-05, asked by the user.** A weighed extraction records the weight of each sample too.
+- **2026-12-06, asked by the user.** The curves are a CHAIN of records of variable length (EEPROM 975..7999): everything of every
+  curve, as many curves as fit; losing the old curves once was accepted. 30 s = 366 bytes (19 curves); with the pressure and
+  weighed 486 (14). The head is written LAST.
+- **2026-12-08, asked by the user ("as clean as possible, even if everything is rewritten").** The entry is 19 bytes, one byte per
+  value (25..974), in place of 16 bytes packed in bits. The one-time migration tool was removed once the machine was migrated.
+- **2026-12-08 / 12 / 14.** The level of the pump, the setpoint of the pressure, then the temperature and the power of the heater
+  (asked by the user 2026-12-14, to judge the regulation before any change of it) are recorded per sample. Older curves stay
+  readable: no `journal_clear`.
+- **2026-12-17, asked by the user.** The curve stops with the extraction (`JOURNAL_CURVE_TAIL` 0; 1 = it goes on up to 90 s).
+- **2026-11-25.** Writes to the data flash: the R4 "EEPROM" is the 8 KB data flash in blocks of 1 KB, and every change erases and
+  programs a whole block while the loop waits. Hence `flashWrite()` (one operation per block touched), one block operation per pass,
+  none during an extraction or an animation, the settings written 1.5 s after the last change.
+- **Rule.** `storage/Flash` is the only file that includes `<EEPROM.h>`, reads included, so that the ESP32 port only changes it.
+- **Rule.** Still a prototype: no EEPROM versioning or migration. When the layout of the settings changes, change `SETTINGS_MAGIC`:
+  the settings take their defaults once. When the layout of the journal or of the curves changes, run
+  `pio run -e journal_clear -t upload` once (settings kept).
+- **2026-12-05.** `storage/BootLog` and `platformTrace()` keep why and where the board restarted (restarts of the board powered by
+  a phone). It is written 30 s after the start, not at once: the block is not erased at each start of a brown-out loop.
+- **2026-12-06.** Only a slot of 0xFF bytes is a blank journal entry: the reasons DIMMER and OVERPRESSURE were taken for blank
+  slots before. Outside an AUTO extraction an overpressure makes a line of its own with the phase (FLUSH, WARM, MANUAL, IDLE).
+- **2026-12-12, asked by the user.** The console line `NEWSHOT` once a line of the journal (or its CAL weight) and its curve are in
+  the flash: the bridge then reads `j` again.
+- **2026-12-21.** The settings read by the journal line are those the extraction STARTED with (a bug of settings read after the
+  stop, fixed apart).
+
+## 7. Console, phone, bridge and app
+
+- **2026-11-22, asked by the user.** `tools/journal_view.py` (standard library only) draws the journal as one HTML page. No
+  automated test: check it by eye with `--demo`.
+- **2026-12-05.** The USB write of the R4 waits without limit for the host (reading from a phone rebooted the board): console text
+  goes through `platform/ConsoleOut`, never more than the USB buffer takes. Do not use `Serial.print` for the console.
+- **2026-12-05, asked by the user; tried on their S26+.** Android app (`app/`): a WebView of the one journal page, tabs Journal /
+  Settings (in the browser too). Plugging the board in opens the app and connects (it replaced the "no automatic connection" asked
+  earlier that day).
+- **2026-12-05, asked by the user.** Settings from the phone: the line `s` / `s <name> <value>`, refused while anything runs,
+  written at once: the settings of the menu, temperature offset, loss, standby, steaming timeout, pump level of the pre-infusion.
+  `prepump` 0 = the level of the profile.
+- **2026-12-09.** The app moved from `machine/tools/android/` to `app/`, and the journal page to `web/` on 2026-12-14. The old
+  sketch `tools/journal_dump.cpp` is gone (the letter `j` does its work).
+- **2026-12-06, asked by the user.** The CI builds the app on every push and keeps the debug APK.
+- **2026-12-08.** ESP32-S3 bridge (`bridge/`), USB host of the R4: scale, journal page over Wi-Fi, R4 flash. It embeds the journal
+  page at every build: a change of the page is a change of the bridge too.
+- **2026-12-08, asked by the user.** Standby screen off: the backlight goes off `screenoff` minutes (default 10) after the standby
+  began, until the wake-up; a phone setting. The remote area (10 bytes at 8100) is FULL.
+- **2026-12-08, asked by the user (to leave the machine powered during the development).** Boiler on / off: remote setting
+  `boiler`, kept through a restart, nothing on the screen of the machine. Since 2026-12-19 (asked) the page switches it with the
+  button of its home page only, not in the Settings tab.
+- **2026-12-09, asked by the user.** An image sent while the R4 is off waits in the bridge and is written at the next power-on.
+  The console `v` answers `VERSION <v>` and the image holds `COFFEE_VERSION=<v>`: keep that format, the bridge reads it.
+- **2026-12-09, asked by the user.** The answer to `j` goes out a little in each pass (in one go it kept the loop about 700 ms): what
+  the USB takes, one curve search per pass, longest console pass about 29 ms. The journal and the drawing take turns meanwhile.
+  The longest pass with the pump of each extraction is kept in its journal line (`slowPass`), and `p` prints a `TASKS` line (asked
+  by the user: to know which tasks are long).
+- **2026-12-14, asked by the user.** The calibration steps `c sweep` and `c step` were removed; `c zero|opv|filter [level]|stop`
+  remain.
+- **2026-12-19, asked by the user.** Update of the app over the Wi-Fi: the bridge keeps the APK and the app installs it.
+- **2026-12-21, chosen by the user (review).** The wait for a reader of the console that stalls or reads slowly is a budget of the
+  PASS: 1 s in all at rest, 100 ms in all while the pump may run; once spent, the rest of what the pass prints is dropped; the
+  console does not feed the watchdog. A reader that keeps up loses nothing; a slower one loses the end of what a pass prints:
+  accepted by the user. It replaced one wait per answer, which added up: proven, 10 letters to a stalled reader made a pass of
+  10 s at rest (60 s with a slow reader, the heater relay frozen, about 1.1 °C/s at full power) and of 1 s with the pump on.
+- **2026-12-21 (review).** The first line of a step of the pressure calibration is printed with the budget of a running pump
+  (proven: a pass of 1000 ms, pump on, valve closed, no overpressure check).
+- **2026-12-21 (review).** The extraction and a calibration never own the pump together: a `c` or `o 1` read in the very pass of a
+  start is refused by the control on its real state.
+- **Noted 2026-12-21 (review), not changed.** The valve opened by hand (`o 1`) has no time limit and stays open in standby.
+
+## 8. Boiler regulation
+
+- **The machine.** The PT100 is screwed on the OUTSIDE of the boiler body: the boiler answers with a delay of 10 s or more, and
+  the pre-infusion changes the disturbance. The probe reads about 5 °C above the water at the grouphead (`TEMPERATURE_OFFSET`); the
+  user measures the grouphead water himself to adjust it. Typical water inlet 22-24 °C (32 °C in summer).
+- **2026-11-24, asked by the user (after an overshoot on a long extraction).** The heater feedforward uses the flow In - Out: the
+  water that goes back through the OPV is not heated. Journal entry #5 of the R4: 67 ml of 172 ml went back (39 %), so In alone
+  gave about 430 W too much for 46 s. It assumes that the OPV sends the water back BEFORE the boiler: NOT confirmed by a
+  temperature log (to do). If the overshoot stays, the other cause is the heat stored in the boiler body.
+- **2026-12-14, asked by the user.** The PID was REMOVED, with no setting to go back (the way back is to flash d5ac209). The
+  regulation is a model of the boiler (`boiler/BoilerControl` = `FirmwareControl` of `tools/mpc/control.py`), its gains GENERATED
+  into `boiler/BoilerModel.h` by `tools/mpc/export_firmware.py`.
+- **Approved by the user.** No more heat for the water 6 s before its end (`control/WaterEnd.h`). Not for the flush.
+- **2026-12-14, asked by the user.** The warm up is cut 3 s before its end (it replaced "nor the warm up").
+- **2026-12-14, asked by the user (against the overshoot after a blank shot and a warm up).** The error of the observer goes to
+  the heat taken by the water while it runs, not to the unknown power, and is learned at 0.4 times the speed from 10 ml until 90 s
+  after the water. In a cooldown the unknown power takes it as before. `FirmwareControl(share=False)` of `tools/mpc` is the
+  firmware before it (4fe860d).
+- **Approved by the user.** `HEATER_OVERHEAT_C`: relay off 10 °C over the setpoint, no message (asked 2026-12-14). The full power
+  rule of the steaming mode.
+- **Identification.** With the hood OPEN and near 90 °C only. Tried on the machine since 2026-12-14 (records #205 to #214 in
+  `tools/mpc`: heat-up, blank shots, first coffee); other setpoints and the steaming mode are not recorded.
+- **2026-12-05, asked by the user.** A probe fault is ONE faulty reading, latched until the reboot (3 in a row before): a white,
+  larger "ERR" in place of the temperature, heater off.
+
+## 9. Steaming and cooldown
+
+- **2026-11-19, asked by the user.** A steaming mode with its own setpoint (default 135 °C). `TEMPERATURE_OFFSET` applies as in the
+  other modes (the user tried without it, then asked to keep it). Not saved across a reboot.
+- **2026-11-26, measured.** Frothing drops the temperature 12 to 20 °C and the 1100 W heater is the limit; the pump during the
+  steam makes it worse (cold water). So no pump "steam assist"; full power more than 1 °C under the setpoint instead. The overshoot
+  of about 5 °C after it was accepted by the user.
+- **2026-12-04, asked by the user.** The mode is selected by a two position switch between A6 and GND (internal pull-up validated on
+  the machine that day), not by the long push of the encoder. Only a MOVE counts, not the position at power-up or after the timeout.
+  Closed during an extraction: the mode starts once it is over and settled. The switch was a 230 V one: fully disconnected from the
+  mains.
+- **2026-12-04, asked by the user.** Leaving the mode COOLS the boiler: valve open, pump in pulses (water out of the grouphead)
+  until the probe is at most 2 °C over the brewing setpoint. It replaced a refill with the valve closed. The first pulse is 10 s
+  (asked by the user). Last step (asked): 20 s (10 before 2026-12-05) with the pump on and the valve CLOSED, to cool the OPV circuit.
+- **Measured (pid-tuning data of 2026-11-17, 14 runs of 100 ml, valve open, heater on).** The probe starts to fall 7.5 s after the
+  pump starts and falls on for 8 to 11 s after it stops (+4.4 °C per 100 ml); the lag correction 0.07 °C per ml is a guess. The
+  thermal mass of the boiler is NOT known (energy balance 0.35-1 kJ/K, a fit 2.7-3.7 kJ/K: both poor): 135 -> 98 °C could need 50
+  to 300 ml. Limits: 300 ml, 140 s, no probe, no water (checked in every pulse).
+- **2026-12-04, validated by the user.** The cooldown values are FIRST GUESSES that WORK on the machine: do not retune them unasked.
+- **2026-12-04, asked by the user.** The steaming screen stays during the cooldown with COOLDOWN in place of STEAM. The steaming
+  timeout is 5 min (10 before) and leaves the mode THROUGH the cooldown too.
+- **2026-12-05, asked by the user.** The heater is OFF for the whole cooldown. The start button stops the cooldown.
+- **2026-11-26.** The Out sensor melted (steam back through the OPV return).
+- **Above about 120-130 °C the water turns to steam**: another system (why `pid-tuning` cuts the heater at 110 °C).
+
+## 10. Pump, pressure and flow limit
+
+- **2026-11-29.** The pump dimmer (RobotDyn DimmerLink) replaced the 20 ms slots of the SSR. Flow limit of the main phase only: the
+  flow In measured over windows of 1 s, the level corrected by `FLOW_LIMIT_GAIN` per ml/s, from 60 %, between 42 % and 100 %. First
+  guesses, to tune.
+- **2026-11-24, asked by the user.** The flow limit is always built (the `FLOW_LIMIT` option of the test branch was removed).
+  Setting 0 = off, 0.5 to 8.0 ml/s, tag "LIMIT". "Const Flow" has none.
+- **2026-12-08, measured (`docs/calibration/pump_level_2026-12-08.txt`).** The pump gives nothing up to 40 %, 0.14 ml/s at 42 %,
+  0.93 at 44 %: `FLOW_LIMIT_MIN_LEVEL` 42, `PREINFUSION_PUMP_MIN` 44.
+- **2026-12-06, decided by the user; coded before the transducer arrived.** Pumps `pressure` / `flow` with limits and transitions
+  (`pump/PressureControl`: feedforward + PID on a drive mapped to `PUMP_START_LEVEL`..100 %). Without a valid pressure: pressure
+  targets are never reached, a pressure pump runs at 100 %. The gains were GUESSES from a simulation when written.
+- **2026-12-06, asked by the user.** Overpressure: 3 windows (60 ms) at or over `PRESSURE_MAX_BAR` stop the pump EVERYWHERE and lock
+  it until a reboot; journalled. The limit is 12 bar (11 until 2026-12-11, asked by the user); since 2026-12-11 (asked) a reading
+  over the range while the pump runs counts too.
+- **2026-12-11, asked by the user.** The OPV step of the calibration stops at 11.5 bar (10.5 before).
+- **2026-12-11, retuned on the machine (asked by the user), from `c filter`.** Kalman filter of the pressure R 0.001 / Q 5: the raw
+  windows have only 8 mbar of noise against the closed valve; the values of GaggiMate (R 0.01 / Q 0.5) lagged 138 ms on the rise.
+- **2026-12-11, asked by the user.** The pressure is shown with its tenths also from 10 bar.
+- **2026-12-12.** `PRESSURE_KP` 20 (12 before: the ramp lagged 1.5 bar, journal #184), and the integral waits during a ramp.
+- **2026-12-14.** `pump/PumpController` says HOW the pump is driven (SSR, valve and their order, lock, regulation);
+  `ExtractionController` decides WHAT.
+- **2026-12-06, asked by the user.** Calibration of the pressure from the console (the "wizard"), line `c`; the zero is kept at
+  EEPROM 8180.
+- **Pressure transducer.** 0.5-4.5 V = 0-12 bar on A7, between the pump and the boiler, same 5 V as the Nano (ratiometric). 1 kHz
+  timer, windows of 20 ms (a mains period). Advised: 100 kOhm from A7 to GND. Started 2026-12-06 on a branch, merged 2026-12-07.
+
+## 11. Display
+
+- **2026-11-24, chosen by the user.** Anti-aliased fonts, Poppins Bold. 16 levels since 2026-12-03 (4 before: steps on slanted
+  edges). `Fonts.h` is GENERATED.
+- **2026-11-24, user.** The seconds roll; the volume does NOT roll (after trying the tens only).
+- **Validated by the user on the real screen.** A change of parameter or mode fades out (60 ms) then fades in (550 ms, from 20 %),
+  uniform for every row, no zoom, old and new never drawn together. Ask before changing a timing.
+- **Rule (user).** The numbers never change colour; the tags (PRE, WAIT, FLUSH, CAL) use the icon orange. A tag keeps its place and
+  is not redrawn when only the number changes; the units move as little as possible while a value is set (flicker).
+- **2026-11-24, choices of the user.** Progress arc of an AUTO extraction: it must move from the start, not with the cup volume,
+  and it must NOT stop during the wait of the pre-infusion (the wait counts as water).
+- **2026-11-25.** Big changes of the screen (steaming, standby) fade the backlight out (150 ms), draw in the dark, fade in (250 ms).
+  The backlight (D9) is driven by PWM only. Fast SPI output (`Screen::pushPixels()`).
+- **2026-12-05, asked by the user.** The ring is 8 px thick at 80 % of the brightness of the icons, and EVERYTHING else but the
+  welcome picture is reduced to 88 % (12 px of room instead of 2). The flush and the warm up use the arc too. The arc is erased as
+  soon as an extraction, flush or warm up ends.
+- **2026-12-06, asked by the user.** The welcome picture (96 x 96, 2 s) is drawn from the Twemoji vector; the icon of the app is
+  the same cup.
+- **2026-12-06, mockup validated by the user.** With the transducer, the top of the screen is compact during anything that runs: a
+  pressure row and a smaller temperature row.
+- **Icons.** 4 bits per pixel since 2026-11-24 (thermometer, drop and clock smoothed from the 4-level ones), the steam and the
+  welcome picture on 2026-12-03. `png_to_icon.ps1` still writes only the levels 0, 5, 10, 15: a picture made with it has 4 levels.
+- **Fonts.** Regenerated on 2026-12-05 from a Poppins-Bold.ttf that gives the same glyphs as before. The "/" of "ml/s" is the
+  glyph '6' of `FontUnit`; the '/' of a profile name is the code ':' of `FontName`.
+- **To confirm.** Two notes of 2026-11-25 were never closed in writing: the byte order of the fast SPI output "not yet confirmed
+  on the board (wrong colours would show at once)", and the backlight fades of the big changes of the screen "not yet seen on the
+  board". The machine has been used with both since.
+- **2026-12-04.** The letters O, D, N of COOLDOWN were spliced into `FontTag` (a full regeneration changes other glyphs).
+- **Measured on the board.** 311 ms of black screen between the welcome picture and the real screen, 193 ms of which are the first
+  values.
+- **Limits that keep the layout valid.** Volume <= 99, pre-infusion <= 50; from 10 s on a tagged duration is drawn in small digits.
+- **Standby.** After 30 min without action: heater off, the welcome picture replaces the screen, the first action only wakes the
+  machine, nothing is saved across a reboot.
+
+## 12. Hardware and measurements
+
+- **2026-11-24.** `master` is for the Arduino Nano R4 ONLY (RA4M1, 256 KB of flash, 32 KB of RAM). The Nano R3 version is the
+  branch `r3` (commit 1e4b2ab), frozen: nothing is ported back unless asked. Kept from the R3 time because they work: `putText()`,
+  the compressed icons, `F()` and `pgm_read_*`.
+- **Sizes.** No flash budget (the R3 one, 30720 B, went with it). 2026-11-25: 102 KB of flash, 5.1 KB of RAM. 2026-12-21: 191336 B
+  of flash, 21512 B of RAM. The RAM budget is 24000 B (a stack overflow corrupts the memory without any message).
+- **2026-11-19.** The pins were chosen so that the same wiring works on the R3 and the R4 (the flow inputs of the R4 need an
+  external interrupt): pump D4, valve A3, flow In A1, flow Out A2 (the user went through a few combinations that day; this is the
+  last one). The pump and the valve are always driven: no option to leave them off.
+- **2026-11-21, SOLVED: a POWER SUPPLY issue, not a firmware bug.** Relays that did not switch: the screen and its backlight on the
+  5 V of the Nano (USB) left the SSR inputs at 3.4 V (threshold about 3-3.5 V). With a dedicated 5 V supply everything works. Do
+  not look for a firmware cause.
+- **2026-11-19.** Out sensor calibrated against the In one in series (10 sequences of 100 ml, the sixth left out): 74.18 pulses/ml
+  (report in `DOCUMENTATION.md` and `docs/calibration/`). Superseded by the Digmesa below.
+- **2026-11-21, at the user's request.** The options `FLOW_OUT_SENSOR` (with an estimated Out) and `FLOW_SIMULATOR` were removed;
+  `FLOW_OUT_SENSOR` came back on 2026-11-26 when the sensor melted.
+- **2026-12-02.** The Digmesa Nano Brass Ø1.2 works on the board. It gives NO pulse when the flow is reversed (told by the user).
+- **2026-12-02, both sensors weighed.** In 11.81 pulses/ml (12.56 before), the old Out 69.75 (same ratio), Digmesa 30.68. The loss
+  has to be learned again.
+- **2026-12-02, later.** The user put the Digmesa on A2 just before the OPV valve as the Out sensor: `FLOW_OUT_SENSOR` is ON,
+  factor 30.68 (it replaced the plan of a sensor at the boiler inlet). Rated 100 °C: steam melted the previous one.
+- **Pump dimmer.** I2C (0x50) and not UART: in UART it hung when asked something while the pump ran (12 s at one frame a second; 60
+  s without frames); in the earlier software I2C it held 60 s at 1 and at 20 reads a second. Since 2026-12-03 (asked by the user)
+  on the HARDWARE I2C, D1 = SDA / D0 = SCL, open drain, external 10 k pull-ups NEEDED; the pump runs on it (stated by the user
+  2026-12-19). Powered up without the mains it answers 0 Hz until a reset: no relay before its L, the pump SSR is between its OUT
+  and the pump.
+- **2026-12-08, chosen by the user.** A4 is reserved for a water level sensor of the tank: HC-SR04P in one wire mode (over its I2C
+  mode). Nothing coded.
+- **Interrupts of the R4.** A1 = channel 6, A2 = channel 7, D2 / D3 = channels 0 / 1; no interrupt on A4 nor A5.
+- **Relay inputs.** A pull-down resistor on each relay input is advised (`DOCUMENTATION.md`, hardware).
+- **A GPIO of the R4 gives 8 mA at most.** No software safety replaces an independent thermal fuse.
+
+## 13. Architecture and repository
+
+- **2026-12-09, asked by the user.** One repository for the machine, the bridge, the app and the page, so that they can no longer
+  drift apart. Licence PolyForm Noncommercial 1.0.0 (no commercial use).
+- **Asked by the user (conventions).** Identifiers and comments in English; comments generous, saying why; airy code, easy to read
+  before it is short; the word is "grouphead"; one class per file, members ending with `_`.
+- **2026-12-19, decided by the user.** Restructure the firmware NOW, on the R4, in steps, without changing the behaviour, in view
+  of the ESP32 (FreeRTOS tasks): one owner of the settings, inputs as events, outputs as a snapshot. The port comes after.
+- **2026-12-19 to 21.** The steps: the loss computed outside the screen (in the machine: choice of the user); the settings owned
+  by the machine; `ConsoleCommands`; `MachineSnapshot`; the screen fed by the snapshot alone; `UserInput`; `ShotLearning`;
+  `MachineModes`; `StorageScheduler`; `Config.h` split; flash reads through `Flash`; the draft and the settings in force;
+  `UserInterface`; the console on the snapshot and the requests; `ExtractionController::update()` as a row of steps (checked against
+  the old code on 3000 random runs: identical, 104 459 manual stops included).
+- **2026-12-21.** The folders of `src/` are the layers, enforced by `tools/check_layers.sh`; `control/MachineControl` is the
+  control and `app/CoffeeMachine` only composes and orders the pass; an event towards the interface is a count in the snapshot.
+- **2026-12-21.** No test redefines `private` / `protected`; `run.sh` refuses it.
+- **Accepted differences of behaviour (do not report them again).** A start cut in the same pass (overpressure, silent dimmer) is
+  never shown on the screen. A REFUSED select push, then the settings mode and another push within 350 ms: the latter leaves the
+  mode. Two gestures in the same pass are judged on the same snapshot. A value not validated is neither in force, nor written, nor
+  listed by `s`. The scale that corrects the loss during an edit no longer writes the half-set value.
+- **Review of 2026-12-21.** Lots R1 (the new control / interface) and R2 (pump, valve, heater: the safeties) are done: no state
+  switches the pump, the valve or the heater on without a way out; their defects are the "(review)" entries of this file, fixed.
+  A theoretical race, not proven: `selectPushed()` does not know the settings mode (a `c stop` of the console and a select push in
+  the same pass = a flush in the settings mode). Lots R3 (ready for tasks?), R4 (tests and documentation against the code) and R5
+  (sorting with the user, then fixes: NOTHING without their agreement) were still open.
+- **Sizes of the restructuring.** `CoffeeMachine.cpp` 1562 lines before; RAM 21496 B and flash 189584 B at the end of its steps
+  (RAM 21048 B on 2026-12-14).
+- **Later, at the port (not designed).** Tasks foreseen: control = pressure + extraction + dimmer; boiler = probe + heater;
+  interface = gestures + screen; communications = console + Wi-Fi + BLE; storage = the scheduler. Settings and snapshot: copies
+  under a mutex; events: a queue; the weight of the scale: an event, not a direct call. Then drop `oddPass_`, the journal sent in
+  pieces and the `TASKS` line, and review the 50 ms grid.
+- **Not to do (2026-12-21).** No tasks, queues or mutexes simulated on the R4. Do not rework the inside of `ScreenController` (the
+  display library may change on the ESP32). Do not touch the modules of pure logic for the port. Do not remove the mechanisms of
+  the R4 before it.
+- **Trials on the machine by the user (2026-12-21).** Good: flush, warm up (long and double push), settings (validation, 5 s
+  timeout, change from the phone during an edit), choice of the profile, steaming, tare then start, coffee #235 (target 50, cup
+  48 g), journal. Still to do: a coffee stopped by hand; the volume changed then start while the value blinks; start during the
+  drops in the settings mode; a cooldown to its end; a CAL weight entered by hand, scale off; wake-up after the standby.
+
+## 14. Tried and dropped
+
+- **Direct CAL (2026-12-05 to 2026-12-08, asked then removed by the user).** A turn over the result selected CAL without the
+  settings mode; from 2026-12-06 the weight validated itself 5 s after the last turn. Removed: a turn over the result opens the
+  profile screen.
+- **A safety "no pump under 70 degrees"** (2026-11-21): the user did not ask for it. The pump never depends on the temperature.
+- **Releasing the heater relay 500 ms at the pump start** (2026-11-21): made it worse.
+- **Other safety limits.** The user does NOT want a cap of the setpoint nor an over-temperature cut-off beyond those listed in
+  `CLAUDE.md`: `TEMPERATURE_MAX` is 150 because the steaming temperature (140-145 °C) is set by hand.
+- **Merging `drawVolume` and `drawDuration`**: tried on a branch, deleted (did not fit the R3: 30792 B).
+- **Measuring the inlet water temperature at power-up**: abandoned by the user.
+- **`-fno-jump-tables`, `-ffunction-sections`, `-Wl,--gc-sections`**: no gain on the R3.
+- **The phase table** (one row per phase): saved about 400 B, merged on 2026-11-17; the user found it harder to read at first.
+- **Pump "steam assist"**: makes the temperature drop worse (measured 2026-11-26).
+- **A refill of the boiler after the steam** (`BoilerRefill`, valve closed until the OPV sent the water back): replaced by the
+  cooldown on 2026-12-04.
+- **The PID of the boiler**: removed 2026-12-14.
+- **A start that waits for the tared weight**: removed 2026-12-21.
+- **`c sweep`, `c step`** of the pressure calibration: removed 2026-12-14.
+- **An automatic opening of the valve at rest when the pressure rises** (session note of 2026-12-21, to confirm): coded, then
+  removed from master on purpose the same day; only the console command `o` was kept. Do not put it back unasked.
+- **Branches.** `pid-tuning`: tuning firmware without the UI (serial CSV, `set <temperature>`, setpoint limited to 105 °C, heater
+  cut above 110 °C); not rebased on `master` (the user cancelled it). `steam-flow-test`: a local measurement tool, never merged or
+  pushed. Both, and `r3`, keep the layout before the monorepo.
