@@ -63,6 +63,8 @@ static bool &inSettingsMode(CoffeeMachine&m){ return m.input_.settingsMode_; }
 static bool &editingParameter(CoffeeMachine&m){ return m.input_.settingsEditing_; }
 static bool &isSteaming(CoffeeMachine&m){ return m.modes_.steaming_; }
 static bool &isStandby(CoffeeMachine&m){ return m.modes_.standby_; }
+// The end of the standby, and the screen that follows it at once (it does in section 4 of the pass, from the snapshot)
+static void wake(CoffeeMachine&m){ m.modes_.wakeUp(); m.takeSnapshot(t); m.panel_.followModes(m.snapshot_); }
 static auto cooldown(CoffeeMachine&m) -> decltype((m.modes_.cooldown_)) { return m.modes_.cooldown_; }
 static bool &tarePending(CoffeeMachine&m){ return m.tareStartPending_; }
 static bool resultShown(CoffeeMachine&m){ return m.feed_.resultShown(); }   // the values of the last extraction are kept on the screen (coffee/ScreenFeed)
@@ -364,7 +366,7 @@ static void standby(){
   for(int i=0;i<30;i++){ t+=1000; m.screen_.showLiveTemperature(t,80.0+i); m.screen_.showReady(); m.update(); }   // showReady(): the volume and the duration are redrawn if anything is drawn
   CHECK(calls.empty());
   // the wake-up: the backlight goes off, the picture is cleared in the dark, the icons, the drop and every field are drawn again, then the backlight
-  m.modes_.wakeUp(); CHECK(!isStandby(m));
+  wake(m); m.screen_.update(t); CHECK(!isStandby(m));
   {
     const int cleared=count("clearscreen(0,0,0,0)")>0 ? (int)(std::find(calls.begin(),calls.end(),"clearscreen(0,0,0,0)")-calls.begin()) : -1;
     CHECK(calls[0]=="backlight(0,0,0,0)" && cleared==1 && count("icons(0,0,0,0)")==1 && count("backlight(255,0,0,0)")==1 && calls.back()=="backlight(255,0,0,0)");
@@ -372,7 +374,7 @@ static void standby(){
     for(size_t i=0;i<calls.size();i++){ temperature|=startsWith(calls[i],"temp(")||startsWith(calls[i],"temperr("); volume|=startsWith(calls[i],"vol("); duration|=startsWith(calls[i],"dur("); }
     CHECK(temperature && volume && duration);
   }
-  m.modes_.wakeUp(); calls.clear(); m.modes_.wakeUp(); CHECK(calls.empty());     // already awake: nothing happens
+  wake(m); calls.clear(); wake(m); CHECK(calls.empty());     // already awake: nothing happens
   // and the standby comes again, then an extraction (not the encoder) wakes it too
   calls.clear();
   unsigned long t1=t; while(t<t1+STANDBY_MINUTES*60000UL+3000){ t+=1000; m.update(); }
@@ -1905,4 +1907,57 @@ static void journalKeepsItsSettings(){
   printf("journal keeps its settings: ok\n");
 }
 
-int main(){ selectButton(); SPI.hook=answer; probeAt(93.0); scenario(); water(); autoSave(); noWater(); temperatureError(); startup(); manualMode(); calibration(); turnOverResult(); startButton(); journal(); coldBoiler(); remoteSettings(); bootLog(); steaming(); steamTimeout(); steamSwitch(); flashOutsideExtraction(); stopDelay(); weighed(); weighedArc(); standby(); boilerOff(); overpressure(); profiles(); ownValuesAndCycle(); manualAndTime(); pressureCalibration(); valveByHand(); settingsNavigation(); holdArc(); tare(); scaleBattery(); regulationGrid(); pumpPassesCounted(); journalAndScreenApart(); slowPassJournaled(); screenOffNever(); journalNotified(); settledShownThenWritten(); journalKeepsItsSettings(); snapshot(); printf(fails?"%d FAIL\n":"ALL OK\n",fails); return fails!=0; }
+// The screen follows the modes from the snapshot (ParameterPanel::followModes()): the transitions that skip a step or share a pass
+static void modesFollowed(){
+  memset(EEPROM.mem,0xFF,sizeof(EEPROM.mem)); SettingsStore st; st.load(); SAVE(st,preinfusion,0); SAVE(st,preinfusionWait,0); SAVE(st,volume,20);
+  pins[PIN_START_BUTTON]=1; pins[PIN_STEAM_SWITCH]=1; probeAt(93.0);
+  CoffeeMachine m; t=1000; m.begin(); for(int i=0;i<50;i++) step(m,20);
+  const auto brewing=[&](){ return !m.screen_.steaming() && !m.screen_.coolingDown() && activeParameter(m)==PARAMETER_VOLUME; };
+
+  // the result of an extraction is dropped by the steaming mode: it does not come back after it
+  m.handleStartButton(); for(int i=0;i<600 && m.extraction_.isActive();i++){ m.flow_.in=m.flow_.in+0.3f; step(m,100); }
+  waitSettle(m); CHECK(resultShown(m));
+  steamOn(m); CHECK(isSteaming(m) && m.screen_.steaming() && !resultShown(m) && activeParameter(m)==PARAMETER_TEMPERATURE);
+
+  // steaming -> cooldown -> steaming again
+  probeAt(140); for(int i=0;i<20;i++) step(m,100);
+  steamOff(m); CHECK(cooldown(m).active() && m.screen_.coolingDown() && !m.screen_.steaming());
+  steamOn(m); CHECK(isSteaming(m) && m.screen_.steaming() && !m.screen_.coolingDown() && activeParameter(m)==PARAMETER_TEMPERATURE);
+
+  // nothing is written in the pass where the mode changes, even a line that is due: the screen has not begun its fade yet
+  settle(m); m.saveSettings(); t+=SETTINGS_SAVE_DELAY_MS+10;
+  { const int ops=EEPROM.blockOps; editor(m).settings_.steamingTemperature+=1; m.storage_.saveSettings(settings(m));
+    m.storage_.settingsChangedAt_=t-SETTINGS_SAVE_DELAY_MS-10; m.modes_.steaming_=false; m.update();
+    CHECK(EEPROM.blockOps==ops && brewing()); step(m,10); CHECK(EEPROM.blockOps==ops+1); }
+  m.modes_.steaming_=true; step(m,10); CHECK(m.screen_.steaming());
+
+  probeAt(93.0); steamOff(m); m.modes_.stopCooldown(); step(m,20); CHECK(brewing());
+
+  // the standby comes in the steaming mode (it is never left by itself here): the switch opened wakes and leaves the mode in one pass
+  editor(m).settings_.steamTimeoutMinutes=0; steamOn(m); CHECK(isSteaming(m));
+  for(int i=0;i<STANDBY_MINUTES*60+40;i++) step(m,1000);
+  CHECK(isStandby(m) && isSteaming(m) && m.screen_.standbyShown_);
+  probeAt(140); for(int i=0;i<200 && !(m.temperature_.isValid() && m.temperature_.celsius()>135);i++) step(m,100);
+  CHECK(isStandby(m) && m.temperature_.isValid());
+  steamOff(m); CHECK(!isStandby(m) && !m.screen_.standbyShown_ && cooldown(m).active() && m.screen_.coolingDown());
+  m.handleStartButton(); step(m,20); CHECK(!cooldown(m).active() && brewing() && !PUMPON);
+
+  // the screen off in the standby is over with it, and comes again in the next one
+  probeAt(93.0);
+  for(int n=0;n<2;n++){
+    for(int i=0;i<(STANDBY_MINUTES+STANDBY_SCREEN_OFF_MINUTES)*60+60;i++) step(m,1000);
+    CHECK(isStandby(m) && m.snapshot().screenOff && m.screen_.screenOff_);
+    m.modes_.noteActivity(t); m.modes_.wakeUp(); step(m,20);
+    CHECK(!m.snapshot().screenOff && !m.screen_.screenOff_ && brewing());
+  }
+  // left without the probe: the cooldown is over in the same pass, the brewing screen comes back directly
+  // (last: a probe that failed stays so until a restart)
+  steamOn(m); CHECK(m.screen_.steaming());
+  rtdRegister=0; for(int i=0;i<50 && m.temperature_.isValid();i++) step(m,200);
+  CHECK(!m.temperature_.isValid() && m.screen_.steaming());
+  steamOff(m); CHECK(!cooldown(m).active() && cooldown(m).end()==COOLDOWN_NO_PROBE && brewing() && !PUMPON);
+  probeAt(93.0);
+  printf("modes followed by the screen: ok\n");
+}
+
+int main(){ selectButton(); SPI.hook=answer; probeAt(93.0); scenario(); water(); autoSave(); noWater(); temperatureError(); startup(); manualMode(); calibration(); turnOverResult(); startButton(); journal(); coldBoiler(); remoteSettings(); bootLog(); steaming(); steamTimeout(); steamSwitch(); flashOutsideExtraction(); stopDelay(); weighed(); weighedArc(); standby(); boilerOff(); overpressure(); profiles(); ownValuesAndCycle(); manualAndTime(); pressureCalibration(); valveByHand(); settingsNavigation(); holdArc(); tare(); scaleBattery(); regulationGrid(); pumpPassesCounted(); journalAndScreenApart(); slowPassJournaled(); screenOffNever(); journalNotified(); settledShownThenWritten(); journalKeepsItsSettings(); modesFollowed(); snapshot(); printf(fails?"%d FAIL\n":"ALL OK\n",fails); return fails!=0; }

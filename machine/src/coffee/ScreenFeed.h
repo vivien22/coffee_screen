@@ -39,7 +39,7 @@ class ScreenFeed {
     void scaleBatteryArrived(uint32_t now);   // a battery line of the scale (it has just connected): shown SCALE_BATTERY_SHOW_MS
     void targetTurned(uint32_t now);          // the target was turned at rest: it stays on the screen, not the weight of the scale
     void flushStarted() { resultBeforeFlush_ = resultShown_; }   // the result on the screen comes back at the end of the flush
-    // The result of the last extraction is no longer kept (a turn over it, settings from the phone, the steaming mode left).
+    // The result of the last extraction is no longer kept (a turn over it, settings from the phone, the steaming mode).
     // Returns whether it was on the screen.
     bool dropResult() {
       const bool was = resultShown_;

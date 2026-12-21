@@ -65,6 +65,37 @@ void ParameterPanel::closeCalibration(bool weightEntered) {
   }
 }
 
+// The order matters: the real screen is back from the standby before another mode is drawn, and the picture of a standby that begins comes
+// over everything.
+void ParameterPanel::followModes(const MachineSnapshot &s) {
+  if (standby_ && !s.standby) {
+    screen_.leaveStandby();
+  }
+
+  if (s.steaming && !steaming_) {
+    if (cooldown_) {
+      endCooldown();   // the mode starts again during the cooldown
+    }
+    enterSteaming();
+  } else if (steaming_ && !s.steaming) {
+    leaveSteaming(s.cooldown);   // (no cooldown: over already in the same pass)
+  } else if (cooldown_ && !s.cooldown) {
+    endCooldown();
+  }
+
+  if (s.standby && !standby_) {
+    screen_.enterStandby();
+  }
+  if (s.screenOff && !screenOff_) {
+    screen_.standbyScreenOff();
+  }
+
+  steaming_ = s.steaming;
+  cooldown_ = s.cooldown;
+  standby_ = s.standby;
+  screenOff_ = s.screenOff;
+}
+
 void ParameterPanel::enterSteaming() {
   editor_.select(PARAMETER_TEMPERATURE);   // the encoder sets the steaming temperature (a navigation that was settling is dropped)
   screen_.enterSteaming();

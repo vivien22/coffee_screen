@@ -11,6 +11,9 @@
   It keeps the time of the last action (noteActivity()), which the standby, the timeout of the steaming mode and the one of the settings
   mode count from. It tells the boiler whether it may heat (heating()) and which flow of water goes through it (inflowMlPerSec()).
 
+  It does not know the screen (step 12): it only changes its state. The snapshot of the pass carries that state (steaming, cooldown,
+  standby, screenOff), and ParameterPanel::followModes() makes the screen follow it.
+
   What stays in the machine, through MachineModesHost: the end of the settings mode (UserInput and the screen) and the settings saved
   with the setpoint of the mode (saveSettings() reads steaming()).
 
@@ -26,10 +29,7 @@
 #include "../drivers/TemperatureSensor.h"
 #include "../pump/PressureCalibration.h"
 #include "../settings/ParameterEditor.h"
-#include "../display/ScreenController.h"
 #include "ExtractionController.h"
-#include "ParameterPanel.h"
-#include "ScreenFeed.h"
 
 // What the modes ask of the machine
 class MachineModesHost {
@@ -48,9 +48,6 @@ class MachineModes {
       FlowSensor &flow;
       TemperatureSensor &temperature;
       const ParameterEditor &editor;
-      ParameterPanel &panel;
-      ScreenController &screen;
-      ScreenFeed &feed;
       const PressureCalibration &calibration;
       MachineModesHost &host;
     };
@@ -70,16 +67,17 @@ class MachineModes {
     bool steaming() const { return steaming_; }
 
     // Cooldown of the boiler after the steaming mode. updateCooldown(): section 2 of the pass (not in the steaming mode);
-    // stopCooldown(): stopped from outside (start button, a safety), the brewing screen comes back.
+    // stopCooldown(): stopped from outside (start button, a safety).
     void updateCooldown(uint32_t now);
     void stopCooldown();
     bool cooldown() const { return cooldown_.active(); }
 
     // Standby. updateStandby(): section 3 of the pass, before the heater (an extraction counts as activity and wakes the machine);
-    // wakeUp(): the end of the standby, the heater works again and the real screen comes back.
+    // wakeUp(): the end of the standby, the heater works again. screenOff(): it has lasted screenOffMinutes.
     void updateStandby(uint32_t now);
     void wakeUp();
     bool standby() const { return standby_; }
+    bool screenOff() const { return screenOff_; }
 
     // What the boiler gets (HeaterController::update()): no heat in standby, when the boiler was switched off from the phone or the page,
     // and during the cooldown (it takes heat away: nothing must give some back, not even in its last step). The model of the boiler goes
@@ -98,6 +96,7 @@ class MachineModes {
     bool steamAsked_ = false;          // the switch was closed and the steaming mode has not started yet
     bool steaming_ = false;            // steaming mode (see enterSteaming)
     bool standby_ = false;             // the heater is off after standbyMinutes without activity
+    bool screenOff_ = false;           // the standby has lasted screenOffMinutes: the screen is to be off
     uint32_t standbySince_ = 0;        // when it began: the screen goes off screenOffMinutes later
     uint32_t lastActivityAt_ = 0;
 };

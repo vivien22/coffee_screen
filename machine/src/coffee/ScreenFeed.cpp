@@ -176,6 +176,9 @@ void ScreenFeed::showExtraction(const MachineSnapshot &s) {
 
 // The rest of section 4: the temperature, the heater dot, the settings mode and the pressure, in every mode.
 void ScreenFeed::showStatus(const MachineSnapshot &s) {
+  if (s.steaming) {
+    dropResult();   // the steaming screen has replaced it: it does not come back afterwards
+  }
   if (s.temperatureValid) {
     screen_.showLiveTemperature(s.at, s.celsius);
   } else {

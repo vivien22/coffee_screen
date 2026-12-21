@@ -403,6 +403,10 @@ CJMCU-111 encoder, MAX31865 + PT100, heater driven by a model of the boiler, pum
   its order as before. The loss of the settings (`Settings::loss`), the journal and the screen stay in the machine
   (`validateCalibration()`, `calibrateByWeight()`). The console reads and sets the learned values through `ConsoleHost`, which the
   machine hands on to it.
+- `MachineModes` does not know the screen (step 12, 2026-12-21): it only changes its state, carried by the snapshot (`steaming`, `cooldown`,
+  `standby`, `screenOff`); `ParameterPanel::followModes()` tells the editor and the screen what changed, first thing in `updateScreen()` and
+  again when the steaming mode starts there. No block of the data flash is written in the pass where a mode changes (`modeChanged` in
+  `update()`: the fade is not in `animating()` yet). Test `modesFollowed()` of `test_machine`.
 - `coffee/MachineModes` (step 4c, 2026-12-20; `modes_`): the steaming mode (`steamSwitched()`, `enterSteamingWhenFree()`,
   `checkSteamTimeout()`), the cooldown of the boiler (`updateCooldown()`, `stopCooldown()`, its `BoilerCooldown`), the standby
   (`updateStandby()`, `wakeUp()`) and the time of the last action (`noteActivity()`, `lastActivityAt()`, which the settings mode times

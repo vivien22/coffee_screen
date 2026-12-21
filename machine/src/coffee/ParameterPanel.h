@@ -6,7 +6,8 @@
   the change in the editor, then the screen told what changed (it fades or rolls its rows from what it shows to what the editor now
   holds). This class does those pairs, so that the machine and the tests of the screen do them the same way.
 
-  It owns nothing: references to the machine's editor and screen. What does not concern the screen (offering CAL, the loss corrected,
+  It owns nothing but the modes the screen follows (followModes()): references to the machine's editor and screen.
+  What does not concern the screen (offering CAL, the loss corrected,
   the reading of the settings) is done on the editor directly.
 
   On the ESP32 it will belong to the interface task, with the screen; the control task will read a copy of editor.settings().
@@ -16,6 +17,7 @@
 #include <stdint.h>
 #include "../settings/ParameterEditor.h"
 #include "../display/ScreenController.h"
+#include "MachineSnapshot.h"
 
 class ParameterPanel {
   public:
@@ -48,6 +50,11 @@ class ParameterPanel {
     // again, else CAL stays selected (the caller goes on to the next parameter)
     void closeCalibration(bool weightEntered);
 
+    // The modes of the machine (coffee/MachineModes.h, which does not know the screen): what changed in the snapshot since the last call
+    // is told to the editor and the screen (steaming mode, cooldown, standby, screen off). At the start of section 4 of the pass, and
+    // again when the steaming mode starts there.
+    void followModes(const MachineSnapshot &s);
+
     // The steaming mode: the editor sets the steaming temperature; leaving it (or the end of the cooldown) selects the volume again.
     // See ScreenController::enterSteaming().
     void enterSteaming();
@@ -61,4 +68,10 @@ class ParameterPanel {
 
     ParameterEditor &editor_;
     ScreenController &screen_;
+
+    // The modes the screen shows: those of the last followModes()
+    bool steaming_ = false;
+    bool cooldown_ = false;
+    bool standby_ = false;
+    bool screenOff_ = false;
 };

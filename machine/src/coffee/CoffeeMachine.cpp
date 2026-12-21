@@ -99,7 +99,11 @@ void CoffeeMachine::update() {
     // Not in the very pass where the water after the stop is final either: its volume is shown in section 4 (ScreenFeed), and a block
     // written now (~50 ms, the line of the journal is ready) would come before it is drawn. The next pass may write.
     const bool justSettled = snapshot_.settlePending && !extraction_.settlePending();   // (snapshot_: still the one of the last pass)
-    storage_.run(now, flashQuiet() && !screen_.animating() && !justSettled);
+    // Nor in the pass where a mode has changed (steaming, cooldown, standby): the screen follows in section 4 only, its fade is not in
+    // animating() yet
+    const bool modeChanged = modes_.steaming() != snapshot_.steaming || modes_.cooldown() != snapshot_.cooldown ||
+                             modes_.standby() != snapshot_.standby;
+    storage_.run(now, flashQuiet() && !screen_.animating() && !justSettled && !modeChanged);
   }
 
   // ----- 3. Temperature, standby and heater -----
@@ -240,11 +244,13 @@ void CoffeeMachine::updateScreen(uint32_t now) {
   platformTrace(TRACE_SCREEN);
   {
     TaskScope showTask(TASK_SHOW);
+    panel_.followModes(snapshot_);   // first: the screen of the mode, then what it shows
     if (!snapshot_.steaming) {
       feed_.showExtraction(snapshot_);
     }
     if (modes_.enterSteamingWhenFree(now)) {   // here: what ended in this pass has been shown and journalled
       takeSnapshot(now);   // the steaming mode starts: the settings mode was left, and the status shows it in this very pass
+      panel_.followModes(snapshot_);
     }
     feed_.showStatus(snapshot_);   // the temperature, the heater, the settings mode, the pressure
   }
@@ -438,6 +444,7 @@ void CoffeeMachine::takeSnapshot(uint32_t now) {
   s.steaming = modes_.steaming();
   s.cooldown = modes_.cooldown();
   s.standby = modes_.standby();
+  s.screenOff = modes_.screenOff();
   s.settingsMode = input_.settingsMode();
   s.settingsEditing = input_.editing();
 }

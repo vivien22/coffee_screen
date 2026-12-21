@@ -61,6 +61,7 @@ struct MachineSnapshot {
   bool steaming = false;
   bool cooldown = false;            // the cooldown of the boiler after the steaming mode
   bool standby = false;
+  bool screenOff = false;           // the standby has lasted screenOffMinutes: the backlight goes off
   bool settingsMode = false;
   bool settingsEditing = false;     // in the settings mode, a parameter is being edited (its row blinks)
 };

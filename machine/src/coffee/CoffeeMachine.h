@@ -147,5 +147,5 @@ class CoffeeMachine : private ConsoleHost, private UserInputHost, private Machin
     MachineSnapshot snapshot_;        // taken by takeSnapshot() in every pass: the one instance
     ScreenFeed feed_{screen_, editor_};   // section 4 of update(): the screen fed by snapshot_ (and what only the screen keeps)
     // The steaming mode, the cooldown of the boiler, the standby and the time of the last action (after every module it refers to)
-    MachineModes modes_{{extraction_, flow_, temperature_, editor_, panel_, screen_, feed_, calibration_, *this}};
+    MachineModes modes_{{extraction_, flow_, temperature_, editor_, calibration_, *this}};
 };

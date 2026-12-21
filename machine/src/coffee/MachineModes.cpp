@@ -47,7 +47,6 @@ void MachineModes::enterSteaming() {
   stopCooldown();
   m_.host.saveSettings();
   steaming_ = true;
-  m_.panel.enterSteaming();
   m_.host.saveSettings();   // the setpoint of the mode that starts
 }
 
@@ -57,9 +56,7 @@ void MachineModes::enterSteaming() {
 void MachineModes::leaveSteaming() {
   m_.host.saveSettings();
   steaming_ = false;
-  m_.feed.dropResult();
   m_.host.saveSettings();   // the brewing setpoint
-  m_.panel.leaveSteaming(true);
   cooldown_.begin(millis(), m_.flow.getVolumeIn());
   updateCooldown(millis());   // already cool (a short steaming): over at once, the pump never starts
 }
@@ -90,7 +87,6 @@ void MachineModes::updateCooldown(uint32_t now) {
     if (cooldown_.end() == COOLDOWN_NO_WATER) {
       m_.extraction.setNoWaterError();   // the drop blinks until the start button, as after an extraction
     }
-    m_.panel.endCooldown();
   }
 }
 
@@ -98,7 +94,6 @@ void MachineModes::stopCooldown() {
   if (cooldown_.active()) {
     cooldown_.stop();
     m_.extraction.setCooldownPump(false, false);
-    m_.panel.endCooldown();
   }
 }
 
@@ -120,18 +115,15 @@ void MachineModes::updateStandby(uint32_t now) {
     wakeUp();
   } else if (!standby_ && standbyAfter > 0 && (uint32_t)(now - lastActivityAt_) >= standbyAfter) {
     standby_ = true;
-    standbySince_ = now;
-    m_.screen.enterStandby();   // the welcome picture replaces the screen
+    standbySince_ = now;   // (the welcome picture replaces the screen: ParameterPanel::followModes())
   } else if (standby_ && settings.screenOffMinutes > 0 &&
              (uint32_t)(now - standbySince_) >= (uint32_t)settings.screenOffMinutes * 60000UL) {
-    m_.screen.standbyScreenOff();
+    screenOff_ = true;
   }
 }
 
-// The end of the standby: the heater works again and the real screen comes back (see ScreenController::leaveStandby()).
+// The end of the standby: the heater works again (and the real screen comes back: ParameterPanel::followModes()).
 void MachineModes::wakeUp() {
-  if (standby_) {
-    standby_ = false;
-    m_.screen.leaveStandby();
-  }
+  standby_ = false;
+  screenOff_ = false;
 }
