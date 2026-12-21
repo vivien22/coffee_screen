@@ -53,8 +53,7 @@ class UserInterface : private UserInputHost {
     void showStatus() { feed_.showStatus(snapshot_); }
     void draw(uint32_t now) { screen_.update(now); }
 
-    // What the snapshot cannot say: the events of the console
-    void scaleBatteryArrived(uint32_t now) { feed_.scaleBatteryArrived(now); }   // the scale has just connected
+    // What the snapshot cannot say
     void settingsReplaced(const Settings &settings);   // changed from the phone: the draft is replaced, what was going on here is over
 
     bool animating() const { return screen_.animating(); }   // a block of the data flash written now would be seen
@@ -99,4 +98,5 @@ class UserInterface : private UserInputHost {
 
     uint32_t lastActionAt_ = 0;    // the last action of the user: the snapshot does not have those of this pass yet
     bool calOfferSeen_ = false;    // calOffered of the last snapshot followed: CAL enters and leaves the cycle when it changes
+    uint8_t batteryLinesSeen_ = 0; // scaleBatteryLines of the last snapshot followed: the battery is shown a moment when it changes
 };

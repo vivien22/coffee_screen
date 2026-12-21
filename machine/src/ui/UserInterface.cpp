@@ -334,6 +334,13 @@ void UserInterface::followMachine() {
     }
   }
 
+  // The scale has just connected: its battery is shown a moment, counted from the time its line came. Seen once however often the
+  // snapshot is followed (twice in a pass when the steaming mode starts).
+  if (s.scaleBatteryLines != batteryLinesSeen_) {
+    batteryLinesSeen_ = s.scaleBatteryLines;
+    feed_.scaleBatteryArrived(s.scaleBatteryAt);
+  }
+
   if (s.steaming && !screen_.steaming()) {   // the steaming mode starts: the settings mode is over, what was being set is validated
     endSettingsMode();
     validateDraft();

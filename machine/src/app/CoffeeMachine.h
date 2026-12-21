@@ -140,6 +140,8 @@ class CoffeeMachine : private ConsoleHost, private MachineRequests, private Mach
     uint32_t tareAskedAt_ = 0;
     uint8_t scaleBattery_ = 0;        // the battery of the scale (%), from its last line (shown a moment by ui_)
     bool scaleBatteryKnown_ = false;  // a battery line was received: it is shown again when the scale goes
+    uint8_t scaleBatteryLines_ = 0;   // how many were received (wraps around) and when the last one came: the interface sees the scale
+    uint32_t scaleBatteryAt_ = 0;     // connect in the snapshot, and shows the battery a moment
     bool calOffered_ = false;         // the last extraction can be calibrated with the weight of its cup, not weighed: CAL is in the menu
     uint16_t calEstimateMl_ = 0;      // what it gave, the first value of CAL
     // The steaming mode, the cooldown of the boiler, the standby and the time of the last action (after every module it refers to)

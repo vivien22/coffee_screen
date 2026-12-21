@@ -135,7 +135,8 @@ void CoffeeMachine::updateConsole() {
     }
     if (console_.takeBattery(scaleBattery_)) {
       scaleBatteryKnown_ = true;
-      ui_.scaleBatteryArrived(millis());   // the scale has just connected: its battery is shown a moment
+      scaleBatteryLines_++;           // the scale has just connected: the interface sees the count change in the snapshot of this
+      scaleBatteryAt_ = millis();     // pass, and shows the battery a moment from that time
     }
   }
 }
@@ -431,6 +432,8 @@ void CoffeeMachine::takeSnapshot(uint32_t now) {
   }
   s.scaleBattery = scaleBattery_;
   s.scaleBatteryKnown = scaleBatteryKnown_;
+  s.scaleBatteryLines = scaleBatteryLines_;
+  s.scaleBatteryAt = scaleBatteryAt_;
 
   s.steaming = modes_.steaming();
   s.cooldown = modes_.cooldown();

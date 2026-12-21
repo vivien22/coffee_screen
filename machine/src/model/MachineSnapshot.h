@@ -57,6 +57,11 @@ struct MachineSnapshot {
   float cupGrams = 0.0f;            // ...and here it is (the arc of a weighed extraction)
   uint8_t scaleBattery = 0;         // %, the last battery line of the scale
   bool scaleBatteryKnown = false;   // one was received
+  // An event, not a state: the scale has just connected (it sends its battery once). The count goes up by one at each battery line
+  // (it wraps around); whoever shows it keeps the count it handled last and acts when the two differ. Read late, or twice, the event is
+  // still seen exactly once: nothing has to be told to the interface at the moment the line comes.
+  uint8_t scaleBatteryLines = 0;
+  uint32_t scaleBatteryAt = 0;      // millis() when the last one came: what it is shown from
 
   // ----- Modes -----
   bool steaming = false;

@@ -11,7 +11,8 @@
   once), the phase it was in, the result kept for EXTRACTION_RESULT_DISPLAY_MS, the arc kept while the drops of a weighed extraction
   are measured, the battery of the scale shown for a moment, the target shown a moment after a turn. The machine decides NOTHING with
   it (step 10: on the ESP32 the control task would read the state of the interface task); it is only told what the snapshot cannot
-  say: the events of the user and of the console (a battery line came, the target was turned, the result was dropped). The start of an
+  say: the events of the user and of the console (the target was turned, the result was dropped), and the one the interface sees in it
+  (a battery line came: UserInterface::followMachine()). The start of an
   extraction, a flush or a warm up is seen in the snapshot (showStart(), step 13b): the control starts them without knowing the screen.
 
   The gestures that draw at once (the arc of the encoder held, the profile screen) still call the screen themselves (UserInterface):
