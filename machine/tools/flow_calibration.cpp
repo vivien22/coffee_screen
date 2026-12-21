@@ -12,7 +12,7 @@
 // a step lasts 60 s. Watchdog: 4 s without a refresh = restart, the SSR opens (pins released).
 #include <Arduino.h>
 #include <WDT.h>
-#include "../src/Config.h"
+#include "../src/config/Config.h"
 #include "../src/drivers/PumpDimmer.h"
 
 static const uint8_t STEPS = 10;           // the weighed steps, after the priming

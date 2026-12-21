@@ -40,7 +40,7 @@
 
 #include <Arduino.h>
 #include <stdio.h>
-#include "../Config.h"   // ENCODER_PUSH_AFTER_TURN_MS, ENCODER_PUSH_GB_QUIET_MS
+#include "../config/Config.h"   // ENCODER_PUSH_AFTER_TURN_MS, ENCODER_PUSH_GB_QUIET_MS
 
 // Uncomment to output a signal on two pins during the ISR (for oscilloscope analysis)
 //#define CJMCU_111_DEBUG 1

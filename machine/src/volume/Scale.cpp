@@ -1,7 +1,7 @@
 // Scale.cpp: see Scale.h
 
 #include "Scale.h"
-#include "../Config.h"
+#include "../config/Config.h"
 
 void Scale::sample(float grams, uint32_t now) {
   newest_ = (count_ == 0) ? 0 : (uint8_t)((newest_ + 1) % SAMPLES);

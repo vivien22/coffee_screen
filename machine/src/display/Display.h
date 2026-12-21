@@ -16,7 +16,7 @@
 #include <Arduino.h>
 #include <Adafruit_GFX.h>
 #include <Adafruit_GC9A01A.h>
-#include "../Config.h"
+#include "../config/Config.h"
 
 // The progress of the rolling digits of drawVolume() and drawDuration(): 0 to 254 draws a frame of the roll from the number drawn last
 // to the new one, DISPLAY_ROLL_DONE draws the new number as it is (see drawNumber in Display.cpp).

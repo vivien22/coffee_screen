@@ -4,7 +4,7 @@
 #include <cstdio>
 #include <string.h>
 #include <math.h>
-#include "src/Config.h"
+#include "src/config/Config.h"
 #include "src/settings/ShotProfile.h"
 #include "src/coffee/ExtractionController.h"
 #include "TestSupport.h"

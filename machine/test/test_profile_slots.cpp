@@ -6,7 +6,7 @@
 #include <cmath>
 #include <string.h>
 #include "EEPROM.h"
-#include "src/Config.h"
+#include "src/config/Config.h"
 #include "src/settings/ShotProfile.h"
 #include "src/settings/Settings.h"
 #include "TestSupport.h"

@@ -1,7 +1,7 @@
 // PressureSensor.cpp: see PressureSensor.h
 
 #include "PressureSensor.h"
-#include "../Config.h"
+#include "../config/Config.h"
 #include "../platform/Platform.h"
 #include <math.h>
 #include <stdio.h>

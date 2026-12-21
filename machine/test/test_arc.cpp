@@ -4,7 +4,7 @@
 #include <cstdio>
 #include <cmath>
 #include <vector>
-#include "src/Config.h"
+#include "src/config/Config.h"
 #include "src/display/Display.h"
 #include "src/display/Layout.h"
 #include "TestSupport.h"

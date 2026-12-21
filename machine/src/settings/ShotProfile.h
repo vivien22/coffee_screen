@@ -28,7 +28,7 @@
 
 #pragma once
 #include <stdint.h>
-#include "../Config.h"   // PREINFUSION_AUTO
+#include "../config/Config.h"   // PREINFUSION_AUTO
 
 #define PROFILE_MAX_PHASES   6
 #define PROFILE_MAX_TARGETS  3

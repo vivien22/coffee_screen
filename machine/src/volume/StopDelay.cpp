@@ -1,7 +1,7 @@
 // StopDelay.cpp: see StopDelay.h
 
 #include "StopDelay.h"
-#include "../Config.h"
+#include "../config/Config.h"
 
 StopDelay::StopDelay() :
   StopDelay(STOP_DELAY_DEFAULT_S, STOP_DELAY_MAX_S, STOP_SETTLE_MS, STOP_ANTICIPATION_MAX_ML) {

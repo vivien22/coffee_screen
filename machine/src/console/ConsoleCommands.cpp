@@ -1,7 +1,7 @@
 // ConsoleCommands.cpp: the answers to the commands of the serial console that the machine gives (see ConsoleCommands.h).
 
 #include "ConsoleCommands.h"
-#include "../Config.h"
+#include "../config/Config.h"
 #include "../settings/RemoteSettings.h"
 #include "../settings/BootLog.h"
 #include "../drivers/CJMCU111.h"

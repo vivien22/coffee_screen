@@ -45,7 +45,7 @@
 
 #pragma once
 #include <Arduino.h>
-#include "../Config.h"
+#include "../config/Config.h"
 #include "../drivers/FlowSensor.h"
 #include "../settings/ExtractionState.h"  // the phases (ExtractionState)
 #include "../settings/Journal.h"   // EndReason

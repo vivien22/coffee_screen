@@ -10,7 +10,7 @@
 
 #pragma once
 #include <Arduino.h>
-#include "../Config.h"
+#include "../config/Config.h"
 
 #define FLOW_SIM_PUMP_ML_PER_S       3.0f      // water entering the boiler while the pump is on (ml/s)
 #define FLOW_SIM_OPV_RATIO           0.1f      // part of it returning through the OPV (0 = none, 0.1 = 10 %)

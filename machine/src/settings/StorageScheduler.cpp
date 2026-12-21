@@ -2,7 +2,7 @@
 
 #include "StorageScheduler.h"
 
-#include "../Config.h"
+#include "../config/Config.h"
 #include "../platform/ConsoleOut.h"
 #include "BootLog.h"
 

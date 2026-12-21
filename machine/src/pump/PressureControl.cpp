@@ -1,7 +1,7 @@
 // PressureControl.cpp: see PressureControl.h
 
 #include "PressureControl.h"
-#include "../Config.h"
+#include "../config/Config.h"
 
 static float clampf(float v, float lo, float hi) { return v < lo ? lo : (v > hi ? hi : v); }
 

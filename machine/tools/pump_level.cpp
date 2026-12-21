@@ -11,7 +11,7 @@
 #include <Arduino.h>
 #include <WDT.h>
 #include <Adafruit_GC9A01A.h>
-#include "../src/Config.h"
+#include "../src/config/Config.h"
 #include "../src/drivers/CJMCU111.h"
 #include "../src/drivers/PumpDimmer.h"
 

@@ -4,7 +4,7 @@
 // scale, the loss from 1 bar) is tested by calibration(), turnOverResult() and the weighed tests of test_machine.
 #include <cstdio>
 #include <cmath>
-#include "src/Config.h"
+#include "src/config/Config.h"
 #include "src/volume/LossCalibration.h"
 #include "TestSupport.h"
 

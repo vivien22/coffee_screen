@@ -1,5 +1,5 @@
 #include "CupCounter.h"
-#include "../Debug.h"
+#include "../config/Debug.h"
 
 CupCounter::CupCounter(FlowSensor &flow) :
   flowVolume_(flow),

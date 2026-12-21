@@ -19,7 +19,7 @@
 #pragma once
 #include <Arduino.h>
 
-#include "../Config.h"
+#include "../config/Config.h"
 #include "ExtractionController.h"
 #include "../volume/CupCounter.h"
 #include "../settings/Settings.h"

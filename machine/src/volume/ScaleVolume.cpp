@@ -1,7 +1,7 @@
 // ScaleVolume.cpp: the cup weighed by the scale (see ScaleVolume.h).
 
 #include "ScaleVolume.h"
-#include "../Config.h"
+#include "../config/Config.h"
 #include <math.h>
 
 ScaleVolume::ScaleVolume(FlowVolume &flow, Scale &scale) :

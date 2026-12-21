@@ -1,6 +1,6 @@
 // WaterEnd (the prediction) and ExtractionController::waterEnding(): when the heater is told that the water is about to stop
 #include "EEPROM.h"
-#include "src/Config.h"
+#include "src/config/Config.h"
 #include "src/coffee/ExtractionController.h"
 #include <cstdio>
 #include "TestSupport.h"

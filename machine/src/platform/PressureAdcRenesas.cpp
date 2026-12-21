@@ -3,7 +3,7 @@
 // A timer of the RA4M1 (FspTimer of the core: one of the GPT or AGT left free by the core) calls onTick() PRESSURE_SAMPLE_HZ times
 // a second. The interrupt only reads the ADC and adds: no float, no I2C, no Serial. analogRead() of this core waits for its
 // conversion (a few microseconds at 14 bits), which is fine in an interrupt as long as nothing else uses the ADC (nothing does).
-#include "../Config.h"
+#include "../config/Config.h"
 #include "Platform.h"
 #include <FspTimer.h>
 

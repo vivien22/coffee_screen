@@ -1,7 +1,7 @@
 // SteamSwitch.cpp: see SteamSwitch.h
 
 #include "SteamSwitch.h"
-#include "../Config.h"
+#include "../config/Config.h"
 
 void SteamSwitch::begin() {
   pinMode(pin_, INPUT_PULLUP);

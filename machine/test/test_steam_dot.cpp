@@ -3,7 +3,7 @@
 // ScreenController and Display.cpp draw into the frame buffer of the GFX stub.
 #include <cstdio>
 #include <vector>
-#include "src/Config.h"
+#include "src/config/Config.h"
 #include "src/display/ScreenController.h"
 #include "ScreenRig.h"   // the screen with the editor of the machine (step 1b)
 #include "src/display/Layout.h"

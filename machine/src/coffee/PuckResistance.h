@@ -15,7 +15,7 @@
 
 #pragma once
 #include <stdint.h>
-#include "../Config.h"
+#include "../config/Config.h"
 
 class PuckResistance {
   public:

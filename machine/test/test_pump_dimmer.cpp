@@ -2,7 +2,7 @@
 // asked the time before, as the real one). Checked: one transaction per pass, the level set and read back, the shifted reads, the
 // frequency and readiness, the level set again after a restart, the reset on 0 Hz, the silence and its end.
 #include <cstdio>
-#include "src/Config.h"
+#include "src/config/Config.h"
 #include "src/drivers/PumpDimmer.h"
 #include "TestSupport.h"
 

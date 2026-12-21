@@ -5,7 +5,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <vector>
-#include "src/Config.h"
+#include "src/config/Config.h"
 #define private public   // (drawNewScreen: a fresh profile screen)
 #include "src/display/ScreenController.h"
 #include "ScreenRig.h"   // the screen with the editor of the machine (step 1b)

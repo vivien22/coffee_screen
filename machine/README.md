@@ -128,7 +128,7 @@ cd coffee_screen
 pio run -t upload                          # Arduino Nano R4
 ```
 
-Everything that depends on your machine is in `src/Config.h`: the pins, the limits and defaults of the settings, the
+Everything that depends on your machine is in `src/config/Config.h`: the pins, the limits and defaults of the settings, the
 temperature offset, the calibration factors of the flow sensors and the optional start button. Each option is described in
 [Configuration](docs/DOCUMENTATION.md#-configuration).
 

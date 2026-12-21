@@ -12,7 +12,7 @@
 
 #pragma once
 #include <Arduino.h>
-#include "../Config.h"
+#include "../config/Config.h"
 #include "../settings/Journal.h"
 
 class FlowRecorder {

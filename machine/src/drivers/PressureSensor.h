@@ -16,7 +16,7 @@
 #pragma once
 #include <Arduino.h>
 #include "PressureFilter.h"
-#include "../Config.h"
+#include "../config/Config.h"
 
 class PressureSensor {
   public:

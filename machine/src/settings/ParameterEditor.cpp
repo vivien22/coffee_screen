@@ -1,7 +1,7 @@
 // ParameterEditor.cpp: see ParameterEditor.h
 
 #include "ParameterEditor.h"
-#include "../Config.h"
+#include "../config/Config.h"
 
 void ParameterEditor::begin(const Settings &settings) {
   settings_ = settings;

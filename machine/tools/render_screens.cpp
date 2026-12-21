@@ -5,7 +5,7 @@
 
 #include <cstdio>
 #include <string>
-#include "src/Config.h"
+#include "src/config/Config.h"
 #include "src/display/ScreenController.h"
 #include "ScreenRig.h"   // the screen with the editor of the machine (step 1b)
 

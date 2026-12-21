@@ -371,7 +371,7 @@ with the pump off). The next line gives the longest time of each task of the loo
 register of the MAX31865 read back, 0xC1 = bias, continuous conversion, 50 Hz filter; test: the result of its fault detection of the
 inputs, run at that moment; the raw temperatures, without the offset; the fault bits of the MAX31865: 0x80 RTD high, 0x40 RTD low, 0x20 / 0x10 REFIN-, 0x08 RTDIN-, 0x04 over / under voltage; a
 last rtd of 0x0000 or 0xFFFF means the chip does not answer). When readings were out of range (`VALID_TEMPERATURE_MIN` / `MAX`,
-`src/Config.h`), one line follows for each of the 8 first ones since the start (the first of them made the probe invalid; they are kept
+`src/config/Config.h`), one line follows for each of the 8 first ones since the start (the first of them made the probe invalid; they are kept
 until the reboot, `p` does not erase them): `PROBE out 1/7 | 12 s | rtd 0x0000 | 0.0 ohm | -245.0 C` (first of 7 seen since the start,
 12 s after it, the raw register, the resistance and the temperature of the conversion, approximate that far out). The last line gives why the board restarted, for the last 8 starts, the last
 one first, e.g. `BOOT watchdog, power-on, power-on` (`power-on`, `low voltage`, `watchdog`, `software`, `other (reset button,
@@ -986,7 +986,7 @@ before the target and learns the delay itself, see [The stop before the target](
 | Water level of the tank (idea, not coded) | A4, reserved: HC-SR04P ultrasonic sensor in one wire mode (Trig and Echo on the same pin: 10 kΩ on both M1 and M2 on the boards that have these pads, else the two pins tied together, about 1 kΩ in series on Echo). Not tried; the board is not waterproof (condensation above the tank) |
 
 The TFT and the MAX31865 share the hardware SPI (SCK D13, MOSI D11, MISO D12), each with its own chip select.
-The pins are defined in `src/Pins.h`.
+The pins are defined in `src/config/Pins.h`.
 
 **Board:** the **Arduino Nano R4** (RA4M1, 5 V I/O). The flow sensors need an external interrupt channel, and A0 has none. That
 is why the flow sensors are on A1 (In) and A2 (Out): A1 and A2 are interrupt channels 6 and 7 of the R4 (checked in the pin table
@@ -1250,7 +1250,7 @@ The calibration factors, in pulses per millilitre, are `FLOW_K_FACTOR_IN` (11.81
 
 ## ⚙️ Configuration
 
-Every pin, limit, timing and tuning constant is in `src/`, with comments: the pins in `Pins.h`, the limits, defaults, thresholds
+Every pin, limit, timing and tuning constant is in `src/config/`, with comments: the pins in `Pins.h`, the limits, defaults, thresholds
 and regulation in `Tuning.h`, the gestures, screen durations and animations in `UiConfig.h` (`Config.h` includes the three). The main ones:
 
 | Constant | Default | Meaning |
@@ -1315,7 +1315,7 @@ with the Arduino core.
 
 The PlatformIO project is the folder of the repository (`platformio.ini` is in it; run `pio` from there).
 
-Serial debug traces are switched on by uncommenting `#define SERIAL_DEBUG` in `src/Debug.h` (115200 baud);
+Serial debug traces are switched on by uncommenting `#define SERIAL_DEBUG` in `src/config/Debug.h` (115200 baud);
 they are removed from the build otherwise. The USB serial of the R4 loses what is printed before a monitor has opened the port.
 
 > [!TIP]
@@ -1365,11 +1365,12 @@ change of the display code or of a font (`tools/generate_fonts.py`).
 coffee_screen.ino          setup / loop, watchdog
 platformio.ini             the PlatformIO project: board, libraries, build flags that make the firmware fit
 src/
-  Config.h                 includes the three files below
-  Pins.h                   the wiring of the board
-  Tuning.h                 limits, defaults, thresholds, calibrations, safeties, regulations
-  UiConfig.h               gestures, screen durations, animations
-  Debug.h                  serial traces
+  config/
+    Config.h               includes the three files below
+    Pins.h                 the wiring of the board
+    Tuning.h               limits, defaults, thresholds, calibrations, safeties, regulations
+    UiConfig.h             gestures, screen durations, animations
+    Debug.h                serial traces
   coffee/
     CoffeeMachine          the application: the control: owns every module and the settings in force, decides what the requests of the interface do
     UserInterface          the user's side: what the gestures do, the settings mode, the draft of the settings and the screen; reads the snapshot only

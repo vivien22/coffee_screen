@@ -28,7 +28,7 @@
  * None of this replaces an independent thermal fuse / thermostat.
  */
 
-#include "src/Config.h"
+#include "src/config/Config.h"
 #include "src/platform/Platform.h"
 #include "src/coffee/CoffeeMachine.h"
 #include "src/platform/ConsoleOut.h"

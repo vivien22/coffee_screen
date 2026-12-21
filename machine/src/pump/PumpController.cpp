@@ -1,8 +1,8 @@
 // PumpController.cpp: see PumpController.h
 
 #include "PumpController.h"
-#include "../Config.h"
-#include "../Debug.h"
+#include "../config/Config.h"
+#include "../config/Debug.h"
 
 void PumpController::begin() {
   pinMode(pumpPin_, OUTPUT);

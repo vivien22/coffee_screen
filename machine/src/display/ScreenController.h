@@ -17,7 +17,7 @@
 #include "Blinker.h"
 #include "DigitRoll.h"
 #include "BacklightFade.h"
-#include "../Config.h"
+#include "../config/Config.h"
 
 
 class ScreenController {

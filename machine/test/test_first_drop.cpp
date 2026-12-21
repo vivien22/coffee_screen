@@ -4,7 +4,7 @@
 #include <cstdio>
 #include <cmath>
 #include "EEPROM.h"
-#include "src/Config.h"
+#include "src/config/Config.h"
 #include "src/volume/FirstDrop.h"
 #include "src/settings/ShotProfile.h"
 #include "src/settings/Profiles.h"

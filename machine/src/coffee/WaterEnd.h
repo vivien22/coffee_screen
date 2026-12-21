@@ -11,7 +11,7 @@
 */
 
 #pragma once
-#include "../Config.h"
+#include "../config/Config.h"
 
 class WaterEnd {
   public:

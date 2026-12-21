@@ -2,7 +2,7 @@
 #include <string>
 #include <cstring>
 #include "EEPROM.h"
-#include "src/Config.h"
+#include "src/config/Config.h"
 #include "src/settings/Settings.h"
 #include "settings_test.h"
 #include "src/coffee/ExtractionController.h"

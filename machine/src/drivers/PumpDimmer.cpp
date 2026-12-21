@@ -3,7 +3,7 @@
 #include "PumpDimmer.h"
 #include <stdio.h>
 #include <Arduino.h>
-#include "../Config.h"
+#include "../config/Config.h"
 #include "../platform/DimmerBus.h"
 
 static const uint8_t REG_COMMAND = 0x01;

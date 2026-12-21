@@ -1,7 +1,7 @@
 // ShotProfile: the AUTO and MANUAL profiles of the machine (docs/profiles, converted into src/settings/Profiles.h). The values of
 // the profile are not repeated here: the structure of the phases is checked, and the settings of the user must change the phases as the old phase table did.
 #include <cstdio>
-#include "src/Config.h"
+#include "src/config/Config.h"
 #include "src/settings/ShotProfile.h"
 #include "src/coffee/ExtractionController.h"
 #include "TestSupport.h"

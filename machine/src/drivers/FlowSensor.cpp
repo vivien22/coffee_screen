@@ -1,5 +1,5 @@
 // FlowSensor.cpp: pulse counting of the two flow sensors, volumes and flow rate.
-#include "../Config.h"
+#include "../config/Config.h"
 
 #include "FlowSensor.h"
 #include "../platform/Platform.h"

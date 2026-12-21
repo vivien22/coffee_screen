@@ -18,7 +18,7 @@
 */
 
 #pragma once
-#include "../Config.h"   // CALIBRATION_GAIN, SCALE_CALIBRATION_GAIN, SCALE_CALIBRATION_MIN_ML, LOSS_MAX_ML (and constrain, fabsf)
+#include "../config/Config.h"   // CALIBRATION_GAIN, SCALE_CALIBRATION_GAIN, SCALE_CALIBRATION_MIN_ML, LOSS_MAX_ML (and constrain, fabsf)
 
 class LossCalibration {
   public:

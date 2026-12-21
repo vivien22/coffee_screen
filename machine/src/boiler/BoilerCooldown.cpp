@@ -1,7 +1,7 @@
 // BoilerCooldown.cpp: see BoilerCooldown.h
 
 #include "BoilerCooldown.h"
-#include "../Config.h"
+#include "../config/Config.h"
 
 void BoilerCooldown::begin(uint32_t now, float inMl) {
   started_ = true;

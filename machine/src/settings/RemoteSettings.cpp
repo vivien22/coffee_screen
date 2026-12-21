@@ -1,7 +1,7 @@
 // RemoteSettings.cpp: see RemoteSettings.h
 
 #include "RemoteSettings.h"
-#include "../Config.h"
+#include "../config/Config.h"
 #include "ShotProfile.h"
 #include "../platform/ConsoleOut.h"
 #include <stdio.h>

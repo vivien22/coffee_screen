@@ -6,7 +6,7 @@
 #include <string>
 #include <vector>
 #include "TestSupport.h"
-#include "src/Config.h"
+#include "src/config/Config.h"
 #include "src/pump/PressureCalibration.h"
 #include "src/pump/PressureControl.h"
 

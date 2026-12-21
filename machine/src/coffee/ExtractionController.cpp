@@ -1,8 +1,8 @@
 // ExtractionController.cpp: phases of an extraction, safeties (no flow, maximum duration) and the volume estimate.
 
 #include "ExtractionController.h"
-#include "../Config.h"
-#include "../Debug.h"
+#include "../config/Config.h"
+#include "../config/Debug.h"
 #include <string.h>
 
 // ------------------------------------------------------------

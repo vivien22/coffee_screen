@@ -3,7 +3,7 @@
 #include <cstdio>
 #include <cmath>
 #include <cstring>
-#include "src/Config.h"
+#include "src/config/Config.h"
 #include "src/drivers/PressureSensor.h"
 #include "src/platform/Platform.h"
 #include "TestSupport.h"

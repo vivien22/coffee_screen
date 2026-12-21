@@ -1,8 +1,8 @@
 // TemperatureSensor.cpp: MAX31865 registers over SPI, PT100 resistance to degrees (polynomial), filter and validity.
 
 #include "TemperatureSensor.h"
-#include "../Config.h"
-#include "../Debug.h"
+#include "../config/Config.h"
+#include "../config/Debug.h"
 #include <SPI.h>
 #include <stdio.h>
 

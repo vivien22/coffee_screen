@@ -7,7 +7,7 @@
 // dimmer is read back), and the pump does not pump under PUMP_START_LEVEL.
 
 #include "TestSupport.h"
-#include "src/Config.h"
+#include "src/config/Config.h"
 #include "src/pump/PressureControl.h"
 #include <math.h>
 

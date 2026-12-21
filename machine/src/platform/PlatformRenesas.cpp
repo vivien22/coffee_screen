@@ -1,5 +1,5 @@
 // PlatformRenesas.cpp: Platform.h for the Arduino Nano R4 (RA4M1, Renesas core).
-#include "../Config.h"
+#include "../config/Config.h"
 #include "Platform.h"
 #include <WDT.h>
 

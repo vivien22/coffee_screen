@@ -20,7 +20,7 @@
 
 #pragma once
 #include <Arduino.h>
-#include "../Config.h"
+#include "../config/Config.h"
 
 enum PressureCalibrationStep : uint8_t {
   PRESSURE_CAL_NONE = 0,

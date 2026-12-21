@@ -3,7 +3,7 @@
 // level; its strength changes while the test runs (the puck gives way). The checks are on the flow it delivers.
 #include <cstdio>
 #include <cmath>
-#include "src/Config.h"
+#include "src/config/Config.h"
 #include "src/pump/FlowLimit.h"
 #include "TestSupport.h"
 

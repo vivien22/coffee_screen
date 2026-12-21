@@ -3,7 +3,7 @@
 // endWelcome()), and the screen after its end.
 #include <cstdio>
 #include <vector>
-#include "src/Config.h"
+#include "src/config/Config.h"
 #include "src/display/Display.h"
 #include "src/display/Layout.h"
 // The source of the pictures, under other names (the compressed ones have the names ICON_...)

@@ -2,7 +2,7 @@
 // resists (the flow In - Out drops, coffee/PuckResistance.h); at its timeout the extraction goes on without the wait. The detector alone, the profile, and whole
 // extractions with the mock flow sensor (rates in ml/min).
 #include <cstdio>
-#include "src/Config.h"
+#include "src/config/Config.h"
 #include "src/coffee/PuckResistance.h"
 #include "src/settings/ShotProfile.h"
 #include "src/coffee/ExtractionController.h"

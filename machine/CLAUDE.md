@@ -357,8 +357,8 @@ CJMCU-111 encoder, MAX31865 + PT100, heater driven by a model of the boiler, pum
   tagged duration is drawn in small digits.
 
 ## Code conventions (asked by the user)
-- The constants (step 6 of `../logs/architecture_plan.md`, 2026-12-20): `src/Pins.h` (wiring), `src/Tuning.h` (limits, defaults,
-  thresholds, calibrations, safeties, regulations), `src/UiConfig.h` (gestures, screen durations, animations). Include `Config.h`,
+- The constants (step 6 of `../logs/architecture_plan.md`, 2026-12-20): `src/config/Pins.h` (wiring), `src/config/Tuning.h` (limits, defaults,
+  thresholds, calibrations, safeties, regulations), `src/config/UiConfig.h` (gestures, screen durations, animations). Include `Config.h`,
   which includes the three; where notes here say "Config.h", the value is in one of them.
 - Identifiers and comments in English. Comments are generous and say why; the code is airy (blank lines between
   steps) and easy for a human to read before it is short. The word is "grouphead".

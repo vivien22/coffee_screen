@@ -1,7 +1,7 @@
 // BacklightFade.cpp: see BacklightFade.h
 
 #include "BacklightFade.h"
-#include "../Config.h"
+#include "../config/Config.h"
 #include "Display.h"   // setBacklight()
 
 void BacklightFade::set(uint8_t level) {

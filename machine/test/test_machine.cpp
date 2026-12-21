@@ -5,7 +5,7 @@
 #define private public
 #include "src/coffee/CoffeeMachine.h"
 #undef private
-#include "src/Config.h"
+#include "src/config/Config.h"
 #include <cstdio>
 #include "EEPROM.h"
 #include "settings_test.h"

@@ -1,7 +1,7 @@
 // StartButton.cpp: see StartButton.h
 
 #include "StartButton.h"
-#include "../Config.h"
+#include "../config/Config.h"
 
 void StartButton::begin() {
   pinMode(pin_, INPUT_PULLUP);

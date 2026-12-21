@@ -2,7 +2,7 @@
 // (the flow times a delay) reaches the target; the delay is learned from the water that comes after each stop.
 // The water is simulated: 5 ml/s of In while the pump runs, and a "tail" of TAIL_ML that comes after it stops, in half a second.
 #include "EEPROM.h"
-#include "src/Config.h"
+#include "src/config/Config.h"
 #include "src/coffee/ExtractionController.h"
 #include "src/settings/Settings.h"
 #include <cstdio>

@@ -1,7 +1,7 @@
 // ScreenController.cpp: parameter cycle, dirty flags and the redraw rules (what is drawn, when).
 
 #include "ScreenController.h"
-#include "../Config.h"
+#include "../config/Config.h"
 #include "Display.h"
 #include "Layout.h"                 // profileDotX()
 #include "../settings/ShotProfile.h"   // the short names of the profiles (the profile screen)

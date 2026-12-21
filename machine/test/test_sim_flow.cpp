@@ -1,5 +1,5 @@
 #include <cstring>
-#include "src/Config.h"
+#include "src/config/Config.h"
 #include "src/coffee/ExtractionController.h"
 #include <cstdio>
 #include "TestSupport.h"

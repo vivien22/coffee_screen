@@ -1,8 +1,8 @@
 // MachineModes.cpp: the steaming mode, the cooldown of the boiler and the standby (see MachineModes.h).
 
 #include "MachineModes.h"
-#include "../Config.h"
-#include "../Debug.h"
+#include "../config/Config.h"
+#include "../config/Debug.h"
 
 // ------------------------------------------------------------
 // Steaming mode

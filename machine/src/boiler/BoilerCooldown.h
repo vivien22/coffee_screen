@@ -19,7 +19,7 @@
 #pragma once
 
 #include <stdint.h>
-#include "../Config.h"
+#include "../config/Config.h"
 
 enum CooldownEnd : uint8_t { COOLDOWN_RUNNING, COOLDOWN_DONE, COOLDOWN_MAX_VOLUME, COOLDOWN_MAX_TIME, COOLDOWN_NO_WATER, COOLDOWN_NO_PROBE, COOLDOWN_STOPPED };
 

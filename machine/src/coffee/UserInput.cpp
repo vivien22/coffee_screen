@@ -1,7 +1,7 @@
 // UserInput.cpp: the gestures of the encoder, the two buttons and the steam switch, turned into events for the machine.
 
 #include "UserInput.h"
-#include "../Config.h"
+#include "../config/Config.h"
 
 UserInput::UserInput() :
   encoder_(PIN_ENCODER_GA, PIN_ENCODER_GB, LONG_PUSH_MS, 0),   // 0: no double push to wait for, a short push is reported at once

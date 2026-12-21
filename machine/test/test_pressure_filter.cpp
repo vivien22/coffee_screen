@@ -2,7 +2,7 @@
 // and windows of 20 ms. A noisy hold, a ramp of the pump, a step, the end of a ramp (no overshoot), a reset.
 #include <cstdio>
 #include <cmath>
-#include "src/Config.h"
+#include "src/config/Config.h"
 #include "src/drivers/PressureFilter.h"
 #include "TestSupport.h"
 

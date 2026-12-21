@@ -1,7 +1,7 @@
 // DigitRoll.cpp: see DigitRoll.h
 
 #include "DigitRoll.h"
-#include "../Config.h"
+#include "../config/Config.h"
 #include "Display.h"   // DISPLAY_ROLL_DONE
 
 // The progress (0 to DISPLAY_ROLL_DONE - 1) of a roll that has lasted elapsed ms of duration: ease-out, fast first, slow at the end

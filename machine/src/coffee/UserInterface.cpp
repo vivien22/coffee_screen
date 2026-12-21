@@ -1,7 +1,7 @@
 // UserInterface.cpp: the gestures of the user and the settings mode, then what the screen shows (see UserInterface.h).
 
 #include "UserInterface.h"
-#include "../Config.h"
+#include "../config/Config.h"
 
 void UserInterface::begin(const Settings &settings) {
   panel_.begin(settings);   // the welcome picture is shown from here, for WELCOME_MS

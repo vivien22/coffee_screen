@@ -1,7 +1,7 @@
 // ScreenFeed.cpp: see ScreenFeed.h. Section 4 of CoffeeMachine::update(), fed by the snapshot of the pass.
 
 #include "ScreenFeed.h"
-#include "../Config.h"
+#include "../config/Config.h"
 
 void ScreenFeed::scaleBatteryArrived(uint32_t now) {
   scaleBatteryShown_ = true;   // the scale has just connected: see showExtraction()

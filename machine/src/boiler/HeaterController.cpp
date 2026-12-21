@@ -1,8 +1,8 @@
 // HeaterController.cpp: the steps of the model, the window of the relay and what keeps it off.
 
 #include "HeaterController.h"
-#include "../Config.h"
-#include "../Debug.h"
+#include "../config/Config.h"
+#include "../config/Debug.h"
 
 // The gains were computed for these values: change them in tools/mpc too, then run tools/mpc/export_firmware.py
 static_assert(SENSOR_PERIOD_MS == (uint32_t)(BoilerModel::PERIOD_S * 1000.0f + 0.5f), "BoilerModel.h was made for another period");

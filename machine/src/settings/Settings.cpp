@@ -1,7 +1,7 @@
 // Settings.cpp: EEPROM layout, validation of the stored values, writing of the bytes that changed.
 
 #include "Settings.h"
-#include "../Config.h"
+#include "../config/Config.h"
 #include "ShotProfile.h"
 #include "Flash.h"
 #include <string.h>

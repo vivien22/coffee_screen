@@ -31,7 +31,7 @@
 #include "FlowVolume.h"
 #include "Scale.h"
 #include "StopDelay.h"
-#include "../Config.h"
+#include "../config/Config.h"
 
 class ScaleVolume : public Volume {
   public:

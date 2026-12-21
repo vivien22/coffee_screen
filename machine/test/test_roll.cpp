@@ -4,7 +4,7 @@
 // that do not change do not move, a new number during a roll ends the roll in progress, and a setting does not roll.
 #include <cstdio>
 #include <vector>
-#include "src/Config.h"
+#include "src/config/Config.h"
 #include "src/display/ScreenController.h"
 #include "ScreenRig.h"   // the screen with the editor of the machine (step 1b)
 #include "src/display/Layout.h"

@@ -6,7 +6,7 @@
 #include "EEPROM.h"
 #include "src/settings/RemoteSettings.h"
 #include "src/settings/ShotProfile.h"
-#include "src/Config.h"
+#include "src/config/Config.h"
 #include "TestSupport.h"
 
 static bool has(const char *line) { return Serial.out.find(std::string(line) + "\n") != std::string::npos; }

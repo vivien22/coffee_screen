@@ -1,8 +1,8 @@
 // CoffeeMachine.cpp: the main update() pass, and what the user (MachineRequests) and the console (ConsoleHost) ask of the control.
 
 #include "CoffeeMachine.h"
-#include "../Config.h"
-#include "../Debug.h"
+#include "../config/Config.h"
+#include "../config/Debug.h"
 #include "../volume/LossCalibration.h"
 #include "JournalLines.h"
 #include "../settings/BootLog.h"

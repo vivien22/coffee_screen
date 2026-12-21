@@ -46,7 +46,7 @@
 
 #pragma once
 #include <Arduino.h>
-#include "../Config.h"
+#include "../config/Config.h"
 
 // Why the extraction ended (the first reason wins: the end of a flush does not replace it)
 enum EndReason : uint8_t {

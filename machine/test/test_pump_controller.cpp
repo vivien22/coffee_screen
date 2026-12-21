@@ -4,7 +4,7 @@
 #include <cstdio>
 #include <string>
 #include <math.h>
-#include "src/Config.h"
+#include "src/config/Config.h"
 #include "src/pump/PumpController.h"
 #include "TestSupport.h"
 

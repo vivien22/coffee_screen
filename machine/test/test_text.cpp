@@ -5,7 +5,7 @@
 // the units and on the dot of the heater).
 #include <cstdio>
 #include <cstdlib>
-#include "src/Config.h"
+#include "src/config/Config.h"
 #include "src/display/Display.h"
 #include "src/display/Layout.h"
 #include "src/settings/Profiles.h"   // the short names of the profiles (PROFILE_LIST)

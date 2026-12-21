@@ -3,7 +3,7 @@
 // that was measured. Also: nothing while not active, nothing at the free flow, reset.
 #include <cstdio>
 #include <cmath>
-#include "src/Config.h"
+#include "src/config/Config.h"
 #include "src/volume/OutEstimate.h"
 #include "TestSupport.h"
 
