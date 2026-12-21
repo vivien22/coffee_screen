@@ -124,12 +124,13 @@ You need [PlatformIO](https://platformio.org/) and the parts above wired as desc
 
 ```
 git clone https://github.com/vivien22/coffee_screen.git
-cd coffee_screen
+cd coffee_screen/machine
 pio run -t upload                          # Arduino Nano R4
 ```
 
-Everything that depends on your machine is in `src/config/Config.h`: the pins, the limits and defaults of the settings, the
-temperature offset, the calibration factors of the flow sensors and the optional start button. Each option is described in
+Everything that depends on your machine is in `src/config/` (`Pins.h`, `Tuning.h` and `UiConfig.h`, all included by `Config.h`): the
+pins, the limits and defaults of the settings, the temperature offset, the calibration factors of the flow sensors. Each option is
+described in
 [Configuration](docs/DOCUMENTATION.md#-configuration).
 
 ---
@@ -147,7 +148,8 @@ The firmware drives a heater, a pump and a valve, so it is tested like software 
 - **Continuous integration**: every push runs the tests, builds the firmware for the R4, checks the memory use,
   and runs cppcheck.
 
-See [Tests](docs/DOCUMENTATION.md#-tests) and [Code architecture](docs/DOCUMENTATION.md#-code-architecture).
+See [Tests](docs/DOCUMENTATION.md#-tests), [how a test reaches the firmware](test/README.md) and the
+[architecture of the firmware](docs/ARCHITECTURE.md).
 
 ---
 
@@ -166,6 +168,16 @@ The full description is in **[docs/DOCUMENTATION.md](docs/DOCUMENTATION.md)**:
 | [Hardware and wiring](docs/DOCUMENTATION.md#-hardware-and-wiring) | pins, boards, power, relays |
 | [Configuration](docs/DOCUMENTATION.md#-configuration) | every option of `Config.h` |
 | [Build and upload](docs/DOCUMENTATION.md#-build-and-upload) | environments, libraries, memory |
+
+For whoever reads or changes the code:
+
+| | |
+|---|---|
+| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | the layers, who owns what, how the data moves, one pass of the main loop, where a new thing goes |
+| [docs/DECISIONS.md](docs/DECISIONS.md) | why it is so: what was asked, validated, measured or dropped, with the dates |
+| [docs/profiles/ARCHITECTURE.md](docs/profiles/ARCHITECTURE.md) | the profiles and the two sources of the cup volume |
+| [test/README.md](test/README.md) | the host tests |
+| [CLAUDE.md](CLAUDE.md) | the working rules in force |
 
 ---
 

@@ -1,5 +1,8 @@
 # Tests
 
+Where the tests stand in the firmware (the layers, the snapshot they read, the order of a pass they check):
+[`../docs/ARCHITECTURE.md`](../docs/ARCHITECTURE.md).
+
 Host tests of the logic (state machine, settings, screen controller), no Arduino needed:
 
     ./test/run.sh

@@ -23,7 +23,7 @@
 
 | Folder | What it is | Read |
 |---|---|---|
-| [`machine/`](machine/) | The firmware of the machine on an **Arduino Nano R4**: boiler, pump, valve, flow sensors, round screen and knob, profiles, journal of the extractions. | [README](machine/README.md) · [Documentation](machine/docs/DOCUMENTATION.md) |
+| [`machine/`](machine/) | The firmware of the machine on an **Arduino Nano R4**: boiler, pump, valve, flow sensors, round screen and knob, profiles, journal of the extractions. | [README](machine/README.md) · [Documentation](machine/docs/DOCUMENTATION.md) · [Architecture](machine/docs/ARCHITECTURE.md) · [Decisions](machine/docs/DECISIONS.md) |
 | [`bridge/`](bridge/) | The **ESP32-S3** plugged into the Nano R4 by USB: the Timemore Dot scale, the journal page over the Wi-Fi (http://coffee-screen.local), the update of the Nano R4 over the Wi-Fi. | [README](bridge/README.md) |
 | [`app/`](app/) | The **Android app** "Ascaso connect": the journal page on a phone, by USB to the Nano R4 or through the bridge, and the scale. | [On a phone](machine/docs/DOCUMENTATION.md#the-journal-on-a-phone) |
 | [`web/`](web/) | The **journal page** (`journal_viewer.html`, and `read_journal.bat` to open it): the same one in a browser, in the app and in the bridge. | [The journal](machine/docs/DOCUMENTATION.md#the-journal-of-the-last-extractions) |
