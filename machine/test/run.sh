@@ -15,6 +15,12 @@ done
 cp test/mock/FlowSensor.h "$B/mock/src/drivers/FlowSensor.h"
 cp test/mock/FlowSimulator.h "$B/real/src/drivers/FlowSensor.h"
 status=0
+# No test and no tool opens the classes by redefining the keywords private or protected: a test reaches the firmware through what is
+# seen from outside, a public accessor, or the named test access of a class (test/README.md)
+if grep -rnE '#[[:space:]]*define[[:space:]]+(private|protected)' src test tools; then
+  echo "FAIL: the keywords private / protected are redefined (lines above): use a helper and a <Class>TestAccess, see test/README.md"
+  exit 1
+fi
 # src/model/Profiles.h is generated from docs/profiles/*.json: it must be up to date (skipped if python3 is not usable)
 if python3 -c "import sys" >/dev/null 2>&1; then
   if python3 tools/profile_to_header.py docs/profiles/current_auto.json docs/profiles/adaptive.json docs/profiles/manual.json docs/profiles/time.json docs/profiles/constant_flow.json docs/profiles/bloom.json | cmp -s - src/model/Profiles.h; then

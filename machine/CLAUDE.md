@@ -244,7 +244,15 @@ CJMCU-111 encoder, MAX31865 + PT100, heater driven by a model of the boiler, pum
   (copied over `FlowSensor.h` by `run.sh`); the other tests use the mock `test/mock/FlowSensor.h`.
 - The tests share the Arduino stand-in `test/stubs/ArduinoStubs.cpp` (clock `t`, `pins[]`, `Serial`, `SPI`, `EEPROM`) and
   `test/stubs/TestSupport.h` (`CHECK`): a new test includes `TestSupport.h`, and `run.sh` links the stubs. Do not copy
-  those definitions into a test again.
+  those definitions into a test again. `./test/run.sh test_machine test_heater` runs only the tests named.
+- How a test reaches the firmware (2026-12-21; no test redefines the keywords `private` / `protected` any more, `run.sh` refuses it;
+  details in `test/README.md`). The bodies of the tests call helpers (top of `test_machine.cpp`: `extractionOf(m)`, `flowOf(m)`,
+  `settings(m)`, `pressStart(m)`, `look(m)`...), and a helper reads or acts, in this order of preference:
+  1. from outside: the hardware of the stubs (`pins[]`, `t`, `Serial.in` / `Serial.out`, `EEPROM.mem`, `stubDimmer`, the pressure
+     windows, the pixels, `stubInterrupt(pin)`, `mockFlowSensorOf(machine)`) and `snapshot()` (the state at the end of the last pass);
+  2. a public `const` accessor, only if the firmware could ask the same question (never added just to make a test compile);
+  3. the ONE test access of the class: `friend struct <Class>TestAccess;` in the class, the struct in `test/stubs/` (or at the top of
+     the only test that uses it), one small function per thing reached with a comment saying why the interface is not enough.
 - File names are case-sensitive on the CI (Linux) but not on Windows: write every `#include` and every script path with
   the exact case of the file, and rename a file with `git mv` (twice for a change of case only).
 - `./tools/render_screens.sh` regenerates the PNGs of `docs/images` (README and documentation); they must stay identical after display changes

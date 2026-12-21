@@ -10,3 +10,32 @@ Host tests of the logic (state machine, settings, screen controller), no Arduino
 All the tests share `test/stubs/ArduinoStubs.cpp` (the clock `t`, the pins `pins[]`, `Serial`, `SPI`, `EEPROM`)
 and `test/stubs/TestSupport.h` (`CHECK` and the count of failures): include `TestSupport.h`, `run.sh` links the
 stubs.
+
+`./test/run.sh test_machine test_heater` runs only the tests named.
+
+## How a test reaches the firmware
+
+No test redefines the keywords `private` or `protected` (`run.sh` refuses it): what a test may touch is explicit, small and named.
+For each thing a test reads or does, in this order of preference:
+
+1. **From outside.** The hardware is global in the stubs: `pins[]`, the clock `t`, `Serial.in` / `Serial.out`, `EEPROM.mem`,
+   `stubDimmer`, the pressure windows (`stubPressureWindows`), the pixels of the stub screen (`frameBuffer`), the interrupt of a pin
+   (`stubInterrupt(pin)`, the routine `attachInterrupt()` was given), the mock flow sensor of a machine (`mockFlowSensorOf(machine)`,
+   `test/mock/FlowSensor.h`). The machine publishes `snapshot()`: the state at the END of the last pass (a test that needs the state
+   right after a request it made must not read a stale one). "The pump is on" is a pin, a console command is `Serial.in`.
+2. **A public `const` accessor** of the class, when the firmware could ask the same question (`HeaterController::setpoint()`). None is
+   added only to make a test compile.
+3. **The test access of the class**, when the test needs the inside (the state of a filter, a rare branch forced, a private step called
+   alone): the class declares `friend struct <Class>TestAccess;` (a forward declaration: nothing in the firmware) and the struct is
+   defined in `test/stubs/` (`MachineTestAccess.h` for the machine and its modules, `ScreenControllerTestAccess.h`,
+   `HeaterControllerTestAccess.h`, `BoilerControlTestAccess.h`) or at the top of the only test that uses it (`CJMCU111TestAccess` in
+   `test_encoder.cpp`). One small function per thing reached, with a comment that says why the public interface is not enough.
+
+The bodies of the tests never name a `...TestAccess`: they call helpers (at the top of `test_machine.cpp`: `extractionOf(m)`,
+`flowOf(m)`, `settings(m)`, `pressStart(m)`, `look(m)`...; under each struct in `test/stubs/`), and the helper decides how. When a
+value becomes visible from outside, only its helper changes.
+
+The gestures of `test_machine.cpp` (`pressStart(m)`, `pushSelect(m, ...)`, `turnActive(m, ...)`...) call what the gesture does,
+through the test access of the interface, and not the pins: a real gesture is a sequence of levels over several passes (debounce,
+double push window), and most scenarios count their passes and their milliseconds. The tests of the gestures themselves drive the
+pins (`pushButton(m)`, `selectFor(m, ...)`, `encTurn(m, ...)`).
