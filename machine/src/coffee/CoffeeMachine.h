@@ -80,7 +80,9 @@ class CoffeeMachine : private ConsoleHost, private UserInputHost, private Machin
     void checkPressure(uint32_t now);   // the overpressure safety: stops everything for good, journalled
     void validateCalibration();   // CAL validated: the weight goes to the journal (if changed), the loss (or barloss: learning_) is corrected
     void calibrateByWeight();     // the scale weighed the cup: the loss (or barloss: learning_) is corrected with the weight, no CAL offered
-    // The steps of update(), in their order (the console, the pressure and the dimmer stay inline: a few lines each)
+    // The steps of update(), in their order 
+    void updateConsole();      // the console: its commands, the lines of the phone, the weight of the scale, the battery
+    bool updateDimmer(uint32_t now, PerfScope &pass);   // the dimmer and its fault; true when this pass counts with the pump on
     uint32_t updateInputs();   // section 1: the gestures, the start that waited for the tare, the timeout of the settings mode; returns "now"
     void updateControl(uint32_t now);      // section 2: the pressure and its safety, the extraction, the cooldown, the calibration
     void updateExtraction(uint32_t now);   // (in updateControl(), not in the steaming mode)

@@ -78,27 +78,7 @@ void CoffeeMachine::update() {
   oddPass_ = !oddPass_;
 
   // ----- Console -----
-  platformTrace(TRACE_CONSOLE);
-  {
-    TaskScope task(TASK_CONSOLE);
-    console_.update(journal_.journal(), flashQuiet(), !oddPass_);   // answers a command of the serial line (reads only)
-    if (const char *line = console_.takeSettingsLine()) {
-      consoleStart(flashQuiet());
-      commands_.handleSettingsLine(line);
-    }
-    if (const char *line = console_.takeCalibrationLine()) {
-      consoleStart(flashQuiet());
-      commands_.handleCalibrationLine(line, millis());
-    }
-    float grams;
-    if (console_.takeWeight(grams)) {
-      cup_.sample(grams, millis());   // a weight of the Bluetooth scale, sent by the phone app (volume/Scale.h)
-    }
-    if (console_.takeBattery(scaleBattery_)) {
-      scaleBatteryKnown_ = true;
-      feed_.scaleBatteryArrived(millis());   // the scale has just connected: its battery is shown a moment
-    }
-  }
+  updateConsole();
 
   // ----- 1. User actions -----
   const uint32_t now = updateInputs();
@@ -107,25 +87,7 @@ void CoffeeMachine::update() {
   updateControl(now);
 
   // ----- The pump dimmer -----
-  platformTrace(TRACE_DIMMER);
-  // A pass counts in the loop time with the pump on (command p) when the pump ran from its start to its end: not the pass that starts
-  // it (the settings are written before the pump starts, ~50 ms: the regulation has not begun) nor the one that stops it
-  const bool pumpOn = extraction_.pumpLevel() > 0;
-  const bool pumpPass = pumpOn && pumpWasOn_;   // the task times of this pass count with the pump on by the same rule (perfEndTasks())
-  if (pumpPass) {
-    pass.also(PERF_LOOP_PUMP);
-  }
-  pumpWasOn_ = pumpOn;
-  {
-    TaskScope task(TASK_DIMMER);
-    dimmer_.setLevel(extraction_.pumpLevel());   // the extraction switches the SSR, the dimmer gets the level (drivers/PumpDimmer.h)
-    dimmer_.update(now);
-  }
-  if (dimmer_.silent() && extraction_.pumpLevel() > 0) {
-    modes_.stopCooldown();
-    stopCalibration("the pump dimmer does not answer");
-    extraction_.pumpFault();   // the dimmer hung: the pump stops, the extraction ends in error (END_DIMMER)
-  }
+  const bool pumpPass = updateDimmer(now, pass);
   commands_.answerRequests(now);   // the commands p, e, h and d of the serial console
   modes_.checkSteamTimeout(now);   // the steaming mode forgotten: back to the brewing, through the cooldown
 
@@ -153,6 +115,55 @@ void CoffeeMachine::update() {
   if (pumpPass && (uint32_t)(micros() - passStart) > slowPassUs_) {
     slowPassUs_ = (uint32_t)(micros() - passStart);   // the longest of this extraction: the journal keeps it (captureJournal())
   }
+}
+
+// Console step of update(): answers the commands, takes the lines and the weight the phone sent (reads millis() itself).
+void CoffeeMachine::updateConsole() {
+  platformTrace(TRACE_CONSOLE);
+  {
+    TaskScope task(TASK_CONSOLE);
+    console_.update(journal_.journal(), flashQuiet(), !oddPass_);   // answers a command of the serial line (reads only)
+    if (const char *line = console_.takeSettingsLine()) {
+      consoleStart(flashQuiet());
+      commands_.handleSettingsLine(line);
+    }
+    if (const char *line = console_.takeCalibrationLine()) {
+      consoleStart(flashQuiet());
+      commands_.handleCalibrationLine(line, millis());
+    }
+    float grams;
+    if (console_.takeWeight(grams)) {
+      cup_.sample(grams, millis());   // a weight of the Bluetooth scale, sent by the phone app (volume/Scale.h)
+    }
+    if (console_.takeBattery(scaleBattery_)) {
+      scaleBatteryKnown_ = true;
+      feed_.scaleBatteryArrived(millis());   // the scale has just connected: its battery is shown a moment
+    }
+  }
+}
+
+// Dimmer step of update(): the level of the extraction to the dimmer, its fault. Returns pumpPass (the pass counts with the pump on).
+bool CoffeeMachine::updateDimmer(uint32_t now, PerfScope &pass) {
+  platformTrace(TRACE_DIMMER);
+  // A pass counts in the loop time with the pump on (command p) when the pump ran from its start to its end: not the pass that starts
+  // it (the settings are written before the pump starts, ~50 ms: the regulation has not begun) nor the one that stops it
+  const bool pumpOn = extraction_.pumpLevel() > 0;
+  const bool pumpPass = pumpOn && pumpWasOn_;   // the task times of this pass count with the pump on by the same rule (perfEndTasks())
+  if (pumpPass) {
+    pass.also(PERF_LOOP_PUMP);
+  }
+  pumpWasOn_ = pumpOn;
+  {
+    TaskScope task(TASK_DIMMER);
+    dimmer_.setLevel(extraction_.pumpLevel());   // the extraction switches the SSR, the dimmer gets the level (drivers/PumpDimmer.h)
+    dimmer_.update(now);
+  }
+  if (dimmer_.silent() && extraction_.pumpLevel() > 0) {
+    modes_.stopCooldown();
+    stopCalibration("the pump dimmer does not answer");
+    extraction_.pumpFault();   // the dimmer hung: the pump stops, the extraction ends in error (END_DIMMER)
+  }
+  return pumpPass;
 }
 
 // Section 1 of update(). The gestures (coffee/UserInput.h), each handled at once by userEvent(): encoder, its hold, select button, start
