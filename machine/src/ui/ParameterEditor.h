@@ -7,8 +7,8 @@
 
   The user interface owns it (UserInterface::editor_): it is the DRAFT of the settings, given to the control when it is validated
   (CoffeeMachine::settings_, those in force; steps 14 and 13c of the plan, 2026-12-21). Every change is made here, by the interface
-  or by ui/ParameterPanel, which then tells the screen what changed. ScreenController only reads it (a const reference) to draw
-  what it holds. It was in display/, inside the screen, until 2026-12-19 (step 1b of the plan for the ESP32: with tasks, the screen
+  or by ui/ParameterPanel, which then tells the screen what changed. ScreenController only reads it, through the narrow view it
+  is given (display/DraftView.h, which this class implements), to draw what it holds. It was in display/, inside the screen, until 2026-12-19 (step 1b of the plan for the ESP32: with tasks, the screen
   must not own what the control reads).
 
   Pure logic (no Arduino): tested through ScreenController and the machine (test/test_machine.cpp...).
@@ -17,37 +17,20 @@
 #pragma once
 #include <stdint.h>
 #include "../model/Settings.h"
-#include "../model/ShotProfile.h"   // profileStyle()
+#include "../display/DraftView.h"   // ActiveParameter, and the view of the draft the screen reads
 
-// Parameter selected on the screen (large digits), adjusted by the encoder.
-// A push in the settings mode selects the next one, in the order of this enum, then loops back to the volume.
-// AUTO mode: volume, CAL (only after an extraction), pre-infusion, warm, limit, wait, flush, temperature. Nothing is set in MANUAL (it only
-// lasts one extraction).
-// The warm up volume too, with the "WARM" tag.
-// The pre-infusion volume is shown in the volume field with the "PRE" tag; the wait and flush times
-// are shown in the duration field with the "WAIT" / "FLUSH" tag.
-enum ActiveParameter {
-  PARAMETER_VOLUME,
-  PARAMETER_CALIBRATION,        // AUTO mode, after an extraction: the real weight of the cup (g), corrects the loss
-  PARAMETER_PREINFUSION,        // pre-infusion volume (ml)
-  PARAMETER_WARM,               // water of the warm up of the cup (ml)
-  PARAMETER_FLOW_LIMIT,         // AUTO, after the pre-infusion: flow limit of the extraction (ml/s, 0.1 steps), 0 = none
-  PARAMETER_PREINFUSION_WAIT,   // wait time after the pre-infusion (s)
-  PARAMETER_FLUSH,              // flush time (s)
-  PARAMETER_TEMPERATURE,
-  PARAMETER_COUNT
-};
-
-class ParameterEditor {
+class ParameterEditor final : public DraftView {
   public:
     // The saved settings; the volume is selected
     void begin(const Settings &settings);
 
-    const Settings &settings() const { return settings_; }   // working values (may not be saved)
+    // ----- What the screen reads (display/DraftView.h, which works out the rest: style(), timed(), readyVolume()...) -----
+    const Settings &settings() const override { return settings_; }   // working values (may not be saved)
+    ActiveParameter active() const override { return active_; }
+    int16_t calibrationValue() const override { return calibrationValue_; }   // the cup weight entered in CAL
 
     // Values that come from outside (the phone): they replace the working ones
     void replace(const Settings &settings) { settings_ = settings; }
-    ActiveParameter active() const { return active_; }
     void select(ActiveParameter parameter) { active_ = parameter; }
     bool volumeAvailable() const { return available(PARAMETER_VOLUME); }   // not with "Manual"
 
@@ -65,18 +48,6 @@ class ParameterEditor {
     // steaming one. Returns true if the value changed. With the "Manual" profile the volume is not a target: it does not change.
     bool adjust(int16_t delta, bool steaming);
 
-    // The temperature being set: the steaming one in the steaming mode
-    int16_t temperatureSetting(bool steaming) const { return steaming ? settings_.steamingTemperature : settings_.temperature; }
-
-    ProfileStyle style() const { return profileStyle((uint8_t)settings_.profile); }
-    // No target volume: the "Manual" or "Time" profile
-    bool manualLike() const { return style() != PROFILE_STYLE_VOLUME; }
-    // The "Time" profile: where the volume is the main parameter of the others, its duration is (shown large, set by the encoder)
-    bool timed() const { return style() == PROFILE_STYLE_TIME; }
-
-    // The fields when nothing is going on: the target volume (0 without one) and the target duration (0 without one)
-    uint16_t readyVolume() const { return manualLike() ? 0 : settings_.volume; }
-    uint16_t readyDuration() const { return timed() ? settings_.timeSeconds : 0; }
     void setProfile(int16_t profile) { settings_.switchProfile(profile); }   // the profile chosen at rest (ParameterPanel::selectProfile)
 
     // The entry of CAL, the cup weight that calibrates the loss (see Config.h). offerCalibration(): an AUTO extraction that gave
@@ -88,7 +59,6 @@ class ParameterEditor {
     void setLoss(float loss) { settings_.loss = loss; }   // the loss corrected by a weighing (CAL or the scale)
     bool calibrationAvailable() const { return calibrationAvailable_; }
     bool calibrationChanged() const { return calibrationValue_ != calibrationStart_; }   // a weight was entered in CAL
-    int16_t calibrationValue() const { return calibrationValue_; }
 
   private:
     bool available(ActiveParameter parameter) const;   // the parameter is in the cycle

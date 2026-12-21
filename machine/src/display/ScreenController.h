@@ -3,7 +3,7 @@
 
   It holds the value currently shown in each field and the parameter drawn large; fields are redrawn only when marked dirty.
   The settings being edited and the parameter selected are NOT its own: they are in the ParameterEditor of the machine, which it
-  only reads (begin()). Whoever changes the editor (ui/UserInterface, ui/ParameterPanel) tells the screen afterwards what changed
+  only reads, through a DraftView (begin()). Whoever changes the editor (ui/UserInterface, ui/ParameterPanel) tells the screen afterwards what changed
   (showSelection(), parameterAdjusted(), profileChosen(), settingsReplaced()...), so that it can fade or roll the rows.
   The only module that calls Display.h; it knows nothing about the sensors or the heater,
   which are pushed to it through the show...() methods.
@@ -13,7 +13,7 @@
 #include <Arduino.h>
 #include "../model/Settings.h"
 #include "Display.h"           // PhaseTag
-#include "../ui/ParameterEditor.h"   // ActiveParameter, the settings being edited (read only)
+#include "DraftView.h"         // ActiveParameter, the settings being edited (read only)
 #include "Blinker.h"
 #include "DigitRoll.h"
 #include "BacklightFade.h"
@@ -25,8 +25,8 @@ class ScreenController {
     // Initialize the display and show the welcome picture (the backlight goes on). The real screen is not drawn yet:
     // do what has to be done at start-up (it takes place while the picture is shown), then finishWelcome(),
     // update() and show().
-    // editor: the settings being edited, owned by the machine and already begun; the screen keeps a reference and only reads it.
-    void begin(const ParameterEditor &editor);
+    // draft: the settings being edited, owned by the machine and already begun; the screen keeps a reference and only reads it.
+    void begin(const DraftView &draft);
 
     // Waits until the welcome picture has been shown WELCOME_MS since begin(), clears it in the dark, and draws the
     // icons. Blocks for the rest of that time: call it once, at start-up.
@@ -53,7 +53,7 @@ class ScreenController {
     // ----- What the user changed (the change is already made in the editor; see ui/ParameterPanel) -----
     // The parameter selected in the editor is drawn now (animate: the rows fade, see FADE_OUT_MS). A navigation not drawn yet is
     // drawn first: call settleNavigation() BEFORE changing the selection of the editor, and this after.
-    void showSelection(bool animate = false) { activate(editor_->active(), animate); }
+    void showSelection(bool animate = false) { activate(draft_->active(), animate); }
 
     // Navigation of the settings mode: the selection of the editor moved by a turn (ParameterEditor::moved()). When the turns come
     // fast only the parameter finally reached is drawn, with its fade, NAVIGATION_SETTLE_MS after the last turn (no fade of the ones
@@ -214,8 +214,8 @@ class ScreenController {
     static bool blinkingTag(uint8_t tag) { return tag == PHASE_TAG_FLUSH || tag == PHASE_TAG_WARM; }
     void showExtractionValues(uint16_t volumeValue, PhaseTag volumeTag, uint16_t durationValue, PhaseTag durationTag);
 
-    const ParameterEditor *editor_ = nullptr;   // the settings being edited and the parameter selected: the interface's, read only
-    const Settings &settings() const { return editor_->settings(); }   // working values (may not be saved)
+    const DraftView *draft_ = nullptr;   // the settings being edited and the parameter selected: the interface's, read only
+    const Settings &settings() const { return draft_->settings(); }   // working values (may not be saved)
     // The parameter drawn large. The one selected in the editor while a navigation settles (see selectionMoved()), or just before
     // the screen is told of a change: the fades start from what is drawn.
     ActiveParameter shown_ = PARAMETER_VOLUME;

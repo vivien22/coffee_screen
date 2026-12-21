@@ -7,11 +7,11 @@
 #include "../model/ShotProfile.h"   // the short names of the profiles (the profile screen)
 
 // Starts the screen with the settings of the editor (begun by the machine: the volume is selected) and every field is drawn.
-void ScreenController::begin(const ParameterEditor &editor) {
-  editor_ = &editor;
-  shown_ = editor.active();
-  volumeShown_ = editor_->readyVolume();
-  durationShown_ = editor_->readyDuration();
+void ScreenController::begin(const DraftView &draft) {
+  draft_ = &draft;
+  shown_ = draft.active();
+  volumeShown_ = draft_->readyVolume();
+  durationShown_ = draft_->readyDuration();
   temperatureShown_ = 0.0;
   temperatureErrorShown_ = false;   // the screen is filled again by beginDisplay()
   dirty_ = DIRTY_ALL_VALUES;
@@ -211,7 +211,7 @@ void ScreenController::endCooldown() {
 // Back to the brewing: the volume (selected in the editor by the caller) is drawn large, the real screen is drawn again in full.
 void ScreenController::showBrewing() {
   cooldown_ = false;
-  activate(editor_->active());
+  activate(draft_->active());
   showReady();
   changeScreen();
 }
@@ -356,7 +356,7 @@ void ScreenController::showWaterSent(float netMl, float waitSeconds, float waitT
   }
   const float waitMl = waitTotalSeconds * ARC_WAIT_ML_PER_S;
   const float needed = settings().volume + (lossMl < 0.0f ? settings().loss : lossMl) + waitMl;
-  if (editor_->manualLike() || needed < 1.0f) {
+  if (draft_->manualLike() || needed < 1.0f) {
     return;
   }
   const float water = netMl + (waitMl > 0.0f ? waitSeconds * ARC_WAIT_ML_PER_S : 0.0f);
@@ -433,7 +433,7 @@ void ScreenController::settingsReplaced() {
 // The selection of the editor moved (navigation of the settings mode, see ParameterPanel::moveSelection())
 void ScreenController::selectionMoved() {
   if (FADE_OUT_MS + FADE_IN_MS == 0 || NAVIGATION_SETTLE_MS == 0 || steamScreen()) {
-    activate(editor_->active(), true);
+    activate(draft_->active(), true);
     return;
   }
   navPending_ = true;   // the screen keeps showing shown_ until the turning pauses
@@ -446,8 +446,8 @@ void ScreenController::settleNavigation() {
     return;
   }
   navPending_ = false;
-  if (editor_->active() != shown_) {   // (else turned all the way round: nothing changed)
-    activate(editor_->active(), true);
+  if (draft_->active() != shown_) {   // (else turned all the way round: nothing changed)
+    activate(draft_->active(), true);
   }
 }
 
@@ -474,9 +474,9 @@ void ScreenController::activate(ActiveParameter next, bool animate, bool modeCha
     temperatureShown_ = settings().temperature;   // the setpoint is shown while it is edited
   }
   if (shown_ == PARAMETER_VOLUME) {
-    volumeShown_ = editor_->readyVolume();                // the target volume, not the last extraction
-    if (editor_->timed()) {
-      durationShown_ = editor_->readyDuration();          // "Time": its target is the duration
+    volumeShown_ = draft_->readyVolume();                // the target volume, not the last extraction
+    if (draft_->timed()) {
+      durationShown_ = draft_->readyDuration();          // "Time": its target is the duration
     }
   }
 
@@ -537,12 +537,12 @@ void ScreenController::prepareAdjust() {
 void ScreenController::parameterAdjusted(ActiveParameter active) {
   const RowLook before = lookOf(ROW_TEMPERATURE, active);   // (the temperature row: from what the screen shows, not the editor)
 
-  if (active == PARAMETER_VOLUME && editor_->timed()) {
+  if (active == PARAMETER_VOLUME && draft_->timed()) {
     durationShown_ = settings().timeSeconds;
   } else if (active == PARAMETER_VOLUME) {
     volumeShown_ = settings().volume;
   } else if (active == PARAMETER_TEMPERATURE) {
-    temperatureShown_ = editor_->temperatureSetting(steaming_);
+    temperatureShown_ = draft_->temperatureSetting(steaming_);
     if (steaming_) {
       steamSetpointShown_ = true;
       steamSetpointUntil_ = millis() + STEAM_SETPOINT_SHOW_MS;
@@ -583,8 +583,8 @@ int16_t ScreenController::profileTurn(int16_t delta) {
 
 // The profile of the editor was changed by a turn (profileTurn())
 void ScreenController::profileChosen() {
-  volumeShown_ = editor_->readyVolume();       // the targets of this profile, for the usual screen that comes back
-  durationShown_ = editor_->readyDuration();
+  volumeShown_ = draft_->readyVolume();       // the targets of this profile, for the usual screen that comes back
+  durationShown_ = draft_->readyDuration();
 
   // Only the dots and the numbers scroll, the name stays; it follows after the last turn (stepProfileName). While the screen goes dark,
   // the one drawn in the dark will have the dots of the profile of the settings.
@@ -726,7 +726,7 @@ void ScreenController::stepProfileName(uint32_t now) {
 // drawn again.
 uint8_t ScreenController::dirtyOfSetting(ActiveParameter parameter) const {
   switch (parameter) {
-    case PARAMETER_VOLUME:           return editor_->timed() ? DIRTY_DURATION : DIRTY_VOLUME;
+    case PARAMETER_VOLUME:           return draft_->timed() ? DIRTY_DURATION : DIRTY_VOLUME;
     case PARAMETER_PREINFUSION:
     case PARAMETER_WARM:
     case PARAMETER_FLOW_LIMIT:
@@ -815,8 +815,8 @@ void ScreenController::showReady() {
     before[1].tag = PHASE_TAG_NONE;   // the tag is hidden by its blinking: nothing of it to fade out
   }
 
-  volumeShown_ = editor_->readyVolume();   // the target volume, not the last extraction
-  durationShown_ = editor_->readyDuration();
+  volumeShown_ = draft_->readyVolume();   // the target volume, not the last extraction
+  durationShown_ = draft_->readyDuration();
   volumeTagShown_ = PHASE_TAG_NONE;
   durationTagShown_ = PHASE_TAG_NONE;
   tagBlink_.stop();
@@ -978,7 +978,7 @@ void ScreenController::render(uint32_t now) {
       drawFlowLimit(settings().usedFlowLimit(), redrawTag);
     } else if (shown_ == PARAMETER_CALIBRATION) {
       volumeRoll_ = DigitRoll();
-      drawVolume(editor_->calibrationValue(), TEXT_SIZE_LARGE, PHASE_TAG_CALIBRATION, redrawTag);   // the weight of the cup
+      drawVolume(draft_->calibrationValue(), TEXT_SIZE_LARGE, PHASE_TAG_CALIBRATION, redrawTag);   // the weight of the cup
     } else if (!redrawTag && volumeRoll_.requested()) {
       // A new number during an extraction: it rolls. The screen shows the old one until the first frame.
       int16_t finished;
@@ -1099,7 +1099,7 @@ void ScreenController::drawDurationValue(int16_t value, bool redrawTag, uint8_t 
 
 // "Time": the volume stays in large digits as with the other profiles; the duration takes them only while it is being set
 bool ScreenController::timeBeingSet(ActiveParameter active) const {
-  return settingsMode_ && editor_->timed() && active == PARAMETER_VOLUME;
+  return settingsMode_ && draft_->timed() && active == PARAMETER_VOLUME;
 }
 
 TextSize ScreenController::durationSize(ActiveParameter active) const {
@@ -1143,7 +1143,7 @@ ScreenController::RowLook ScreenController::lookOf(Row row, ActiveParameter acti
     } else if (active == PARAMETER_FLOW_LIMIT) {
       look.kind = LOOK_FLOW_LIMIT; look.size = TEXT_SIZE_LARGE; look.tag = PHASE_TAG_LIMIT; look.value = settings().usedFlowLimit();
     } else if (active == PARAMETER_CALIBRATION) {
-      look.kind = LOOK_CALIBRATION; look.size = TEXT_SIZE_LARGE; look.tag = PHASE_TAG_CALIBRATION; look.value = editor_->calibrationValue();
+      look.kind = LOOK_CALIBRATION; look.size = TEXT_SIZE_LARGE; look.tag = PHASE_TAG_CALIBRATION; look.value = draft_->calibrationValue();
     } else {
       look.size = active == PARAMETER_VOLUME && !timeBeingSet(active) ? TEXT_SIZE_LARGE : TEXT_SIZE_SMALL; look.tag = volumeTag(); look.value = volumeField(volumeShown_);
     }

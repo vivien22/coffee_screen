@@ -385,10 +385,10 @@ CJMCU-111 encoder, MAX31865 + PT100, heater driven by a model of the boiler, pum
   to the volume: on purpose. A turn while a start waits for the tare is validated at once (the control starts by itself). Tests
   `requestOrder()` (the interface alone, over a `RequestLog`) and `gesturesOnSnapshot()` of `test_machine`; its helpers take the snapshot again
   before a gesture made between two passes (`look()`).
-- The draft: `UserInterface::editor_` (`ui/ParameterEditor`). `ScreenController` only reads it (a `const` reference given to `begin()`) and keeps what it draws
+- The draft: `UserInterface::editor_` (`ui/ParameterEditor`). `ScreenController` only reads it, through `display/DraftView.h` (the narrow read-only view `ParameterEditor` implements: `settings()`, `active()`, `calibrationValue()`; `display/` includes nothing of `ui/`), given to `begin()`, and keeps what it draws
   (`shown_`, the parameter drawn large). A change the screen animates goes through `ui/ParameterPanel` (`panel_`): the editor
   first, then the screen told (`showSelection()`, `selectionMoved()`, `prepareAdjust()` / `parameterAdjusted()`, `profileTurn()` /
-  `profileChosen()`, `settingsReplaced()`). Never change the settings from `display/`, which reads the draft (`editor_.settings()`). The
+  `profileChosen()`, `settingsReplaced()`). Never change the settings from `display/`, which reads the draft (`draft_->settings()`). The
   tests of the screen alone use `test/stubs/ScreenRig.h` (the screen with an editor and a panel, as the machine has them).
 - The answers to the serial commands are in `console/ConsoleCommands` (step 2 of the same plan, 2026-12-20). It reads the modules it is
   given; whatever changes the state of the machine is a request of `ConsoleHost`, which `CoffeeMachine` implements.

@@ -1419,7 +1419,8 @@ src/
     StorageScheduler       the writes to the data flash that can wait, their order: one block operation at most per pass, none unless quiet
     Journal                the last extractions and their flow curves (EEPROM ring)
   display/
-    ScreenController       what is shown and when it is redrawn (dirty flags, fades of the rows); reads the ParameterEditor, never changes it
+    ScreenController       what is shown and when it is redrawn (dirty flags, fades of the rows); reads the draft through a DraftView, never changes it
+    DraftView              what the screen reads of the draft (settings, parameter selected, weight of CAL): implemented by ui/ParameterEditor
     Blinker, DigitRoll,    the timing of the animations: blinking (FLUSH tag, drop), rolling digits,
     BacklightFade            fade of the backlight at a big change of the screen
     Display                drawing of the fields of the screen
