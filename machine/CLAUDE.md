@@ -213,7 +213,7 @@ CJMCU-111 encoder, MAX31865 + PT100, heater driven by a model of the boiler, pum
 - `SettingsStore::save()` / `saveStopDelay()` = one block operation. `CoffeeMachine`: `saveSettings()` only marks the settings (a copy, applies the setpoint at once),
   `StorageScheduler::run()` (`settings/StorageScheduler.h`) writes them `SETTINGS_SAVE_DELAY_MS` (1.5 s) after the last change; `saveSettingsNow()` (extraction start) writes at once.
   It does ONE block operation per pass at most and NONE while `!CoffeeMachine::flashQuiet()` (an extraction is active, except FLUSH_WAIT where the pump
-  is off) or `screen_.animating()`: journal entry (captured at the end of the extraction by `captureJournal()`, written by `ExtractionJournal::write()`),
+  is off) or `screen_.animating()`: journal entry (captured at the end of the extraction by `captureJournal()`, made by `extractionLine()` of `coffee/JournalLines.h` like the overpressure line, written by `ExtractionJournal::write()`),
   stop delay, settings, then the pieces of the curve. `validateCalibration()` writes a pending journal entry first (the weight goes into it).
 
 ## Tests (host, no Arduino)

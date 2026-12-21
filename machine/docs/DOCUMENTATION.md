@@ -1381,6 +1381,7 @@ src/
     MachineModes           the steaming mode, the cooldown of the boiler that follows it and the standby; whether the boiler may heat
     WaterEnd               the water is about to stop: predicted from what is left (pure logic)
     ExtractionJournal      the line and the flow curve of the AUTO extraction, for the journal
+    JournalLines           the two places that make a line of the journal (extraction end, overpressure stop), pure functions
     FlowRecorder           the curve of the flow In and Out of an extraction
   volume/
     Volume                 where the water of an extraction is counted (the interface the sequencer asks)

@@ -4,6 +4,7 @@
 #include "../Config.h"
 #include "../Debug.h"
 #include "../volume/LossCalibration.h"
+#include "JournalLines.h"
 #include "../settings/BootLog.h"
 #include "../platform/ConsoleOut.h"
 #include "../platform/Platform.h"
@@ -301,50 +302,28 @@ void CoffeeMachine::checkPressure(uint32_t now) {
     const uint8_t temperature = (uint8_t)(int)(temperature_.celsius() - editor_.settings().tempOffset);
     journal_.prepare();   // a line or a curve of the last extraction still waiting: written first (the pump is already off)
     journal_.start(now, temperature);
-    JournalEntry entry;
-    entry.reason = END_OVERPRESSURE;
-    entry.weighed = 0;
-    entry.phase = stopped;
-    entry.target = editor_.settings().volume;
-    entry.preinfusion = editor_.settings().usedPreinfusion();
-    entry.wait = editor_.settings().usedWait();
-    entry.profile = 0;
-    entry.pressure = 0;   // no curve worth keeping: the line says what stopped
-    entry.duration = (uint8_t)extraction_.durationSeconds();
-    entry.inTenths = 0;
-    entry.outTenths = 0;
-    entry.loss = (uint8_t)constrain(extraction_.loss() + 0.5f, 0.0f, 255.0f);
-    entry.cup = 0;
-    entry.delay100 = 0;
-    entry.tempEnd = temperature;
-    entry.slowPass = 0;
-    journal_.capture(entry);
+    journal_.capture(overpressureLine(editor_.settings(), stopped, (uint8_t)extraction_.durationSeconds(), extraction_.loss(), temperature));
   }
 }
 
 // The line for the journal of the last extractions (EEPROM, see Journal.h) is made when its values are final, and written by
 // storage_ when the extraction (its flush) is over: the data flash is never written while the pump may have to stop.
 void CoffeeMachine::captureJournal() {
-  const Settings &settings = editor_.settings();
-  JournalEntry entry;   // the sequence, the temperature at the start and the weight are set by the journal
-  entry.reason = extraction_.endReason();
-  entry.weighed = cup_.startedWeighed();
-  entry.phase = extraction_.endPhase();
-  entry.target = settings.volume;
-  entry.preinfusion = settings.usedPreinfusion();
-  entry.wait = settings.usedWait();
-  entry.profile = profileAt(learning_.profile()).slot;
-  entry.pressure = pressure_.present();
-  entry.duration = (uint8_t)extraction_.durationSeconds();   // 120 s at most (DURATION_MAX)
-  entry.inTenths = (uint16_t)(extraction_.volumeInMl() * 10.0f + 0.5f);
-  entry.outTenths = (uint16_t)(extraction_.volumeOutMl() * 10.0f + 0.5f);
-  entry.loss = (uint8_t)constrain(extraction_.loss() + 0.5f, 0.0f, 255.0f);
-  entry.cup = (uint8_t)extraction_.volumeMl();
-  entry.delay100 = (uint8_t)(cup_.stopDelaySeconds() * 100.0f + 0.5f);
-  entry.tempEnd = (uint8_t)(int)(temperature_.celsius() - editor_.settings().tempOffset);
-  const uint32_t slowSteps = slowPassUs_ / (SLOW_PASS_STEP_MS * 1000UL);
-  entry.slowPass = (uint8_t)(slowSteps < SLOW_PASS_MAX_STEPS ? slowSteps : SLOW_PASS_MAX_STEPS);   // (6 bits)
-  journal_.capture(entry);
+  ExtractionLineValues v;
+  v.reason = extraction_.endReason();
+  v.weighed = cup_.startedWeighed();
+  v.phase = extraction_.endPhase();
+  v.profileSlot = profileAt(learning_.profile()).slot;
+  v.pressureRead = pressure_.present();
+  v.durationSeconds = (uint8_t)extraction_.durationSeconds();
+  v.inMl = extraction_.volumeInMl();
+  v.outMl = extraction_.volumeOutMl();
+  v.lossMl = extraction_.loss();
+  v.cupMl = extraction_.volumeMl();
+  v.stopDelaySeconds = cup_.stopDelaySeconds();
+  v.tempEnd = (uint8_t)(int)(temperature_.celsius() - editor_.settings().tempOffset);
+  v.slowPassUs = slowPassUs_;
+  journal_.capture(extractionLine(editor_.settings(), v));
 }
 
 // Nothing that a block operation of the data flash (an erase and a program of 1 KB, some milliseconds) could delay: no extraction,
