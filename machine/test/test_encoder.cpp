@@ -1,12 +1,21 @@
 // CJMCU111: pushes and rotations decoded by the interrupt routine (pins driven by the test)
-#define private public
 #include "src/drivers/CJMCU111.h"
-#undef private
 #include <cstdio>
 #include <cstring>
 #include "TestSupport.h"
+
+// What this test reaches inside the decoder
+struct CJMCU111TestAccess {
+  // The decoder is back at rest (both pins up, no push or turn in progress). No event is the only thing the interface says of a glitch
+  // that was forgotten, and a decoder left in the middle of a push gives no event either until the next edge.
+  static bool atRest() { return CJMCU111::rotationStatus_ == CJMCU111::kRotationStatusWaiting; }
+};
+static bool decoderAtRest() { return CJMCU111TestAccess::atRest(); }
+
+// The edge of Ga or Gb raises the interrupt that begin() attached (the same routine on both pins)
+static void interrupt() { stubInterrupt(2); }
 // Set Ga / Gb, 10 ms later, and run the interrupt routine
-static void set(int ga,int gb){ t+=10; pins[2]=ga; pins[3]=gb; CJMCU111::isrGx(); }
+static void set(int ga,int gb){ t+=10; pins[2]=ga; pins[3]=gb; interrupt(); }
 // The pins change and the interrupt is lost (a glitch faster than the interrupt, or a lost edge)
 static void setNoIsr(int ga,int gb){ pins[2]=ga; pins[3]=gb; }
 // A push: Ga down for 40 ms (a push must last isrGxDebounceDuration_), then up for 110 ms (its release counts after kReleaseMs, and it
@@ -35,10 +44,10 @@ int main(){
   t+=1000; set(0,1); t+=30; set(1,1); t+=150; l=r=p=0; enc.read(l,r,p); CHECK(p==1); set(1,0); set(0,0); set(0,1); set(1,1); l=r=p=0; enc.read(l,r,p); CHECK(p==0 && r==1);
   // ---- glitches on Ga (the switching of the pump dimmer)
   // a glitch of 1 ms with both interrupts: too short, not a push
-  { t+=10; pins[2]=0; CJMCU111::isrGx(); t+=1; pins[2]=1; CJMCU111::isrGx(); t+=30;
+  { t+=10; pins[2]=0; interrupt(); t+=1; pins[2]=1; interrupt(); t+=30;
     l=r=p=0; enc.read(l,r,p); CHECK(p==0); }
   // a glitch UP of 2 ms while the button is held: still ONE push
-  { t+=1000; set(0,1); t+=100; set(1,1); t+=2; pins[2]=0; CJMCU111::isrGx(); t+=100; set(1,1); t+=130;
+  { t+=1000; set(0,1); t+=100; set(1,1); t+=2; pins[2]=0; interrupt(); t+=100; set(1,1); t+=130;
     l=r=p=0; enc.read(l,r,p); CHECK(p==1); }
   // the same with the interrupt of the glitch end lost (the poll sees Ga down again)
   { t+=1000; set(0,1); t+=100; set(1,1); t+=2; setNoIsr(0,1); enc.read(l,r,p); t+=100; set(1,1); t+=130;
@@ -46,7 +55,7 @@ int main(){
   // a double push with glitches up while held: one double push, nothing after
   { CJMCU111 e(2,3,800,350); byte l,r; PushEvent ev; int doubles=0, others=0;
     t+=1000;
-    for (int k=0;k<2;k++){ set(0,1); t+=40; set(1,1); t+=1; pins[2]=0; CJMCU111::isrGx(); t+=40; set(1,1);
+    for (int k=0;k<2;k++){ set(0,1); t+=40; set(1,1); t+=1; pins[2]=0; interrupt(); t+=40; set(1,1);
                            for (int i=0;i<8;i++){ t+=10; e.update(l,r,ev); if (ev==PUSH_DOUBLE) doubles++; else if (ev!=PUSH_NONE) others++; } }
     for (int i=0;i<100;i++){ t+=10; e.update(l,r,ev); if (ev==PUSH_DOUBLE) doubles++; else if (ev!=PUSH_NONE) others++; }
     CHECK(doubles==1 && others==0); }
@@ -55,7 +64,7 @@ int main(){
     t+=1000; set(0,1); setNoIsr(1,1);
     for (int i=0;i<200;i++){ t+=10; e.update(l,r,ev); if (ev!=PUSH_NONE) any=true; }
     CHECK(!any);
-    CHECK(CJMCU111::rotationStatus_==CJMCU111::kRotationStatusWaiting);
+    CHECK(decoderAtRest());
     // the next real edge is not taken for the end of a push
     set(1,0); set(1,1); t+=500; e.update(l,r,ev); CHECK(ev==PUSH_NONE); }
   // a real push whose release lost its interrupt: the poll saw it down, it is counted when the pins are back up

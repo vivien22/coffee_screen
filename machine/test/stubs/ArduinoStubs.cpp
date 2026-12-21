@@ -46,6 +46,9 @@ void digitalWrite(uint8_t pin, uint8_t level) { stubPins[pin] = level; if (stubD
 void (*stubAnalogHook)(uint8_t, int) = nullptr;
 void analogWrite(uint8_t pin, int value) { stubPins[pin] = value; if (stubAnalogHook) stubAnalogHook(pin, value); }
 int digitalRead(uint8_t pin) { return stubPins[pin]; }
+static void (*stubInterruptRoutines[32])();   // the routine attached to each pin
+void attachInterrupt(uint8_t pin, void (*routine)(), int) { stubInterruptRoutines[pin] = routine; }
+void stubInterrupt(uint8_t pin) { if (stubInterruptRoutines[pin]) stubInterruptRoutines[pin](); }
 void noInterrupts() {}
 void interrupts() {}
 char *itoa(int value, char *text, int) { sprintf(text, "%d", value); return text; }

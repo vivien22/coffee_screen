@@ -82,5 +82,8 @@ char* itoa(int,char*,int);
 uint8_t stubPgmReadByte(const void *address);
 #define pgm_read_byte(p) stubPgmReadByte(p)
 #define pgm_read_word(p) (*(p))
-#define attachInterrupt(a,b,c) 
+// The interrupt of a pin: attachInterrupt() keeps its routine, and a test raises it with stubInterrupt(pin) after it has set the level
+// of the pin, as the board does at an edge (nothing is called for a pin without a routine)
+void attachInterrupt(uint8_t pin, void (*routine)(), int mode);
+void stubInterrupt(uint8_t pin);
 #define digitalPinToInterrupt(x) x

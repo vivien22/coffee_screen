@@ -1,5 +1,6 @@
 #!/bin/sh
 # Host tests of the logic (no Arduino needed): ./test/run.sh
+#   ./test/run.sh test_encoder test_heater   only the tests named (without .cpp)
 # The sources are copied to a build folder. Two flavours:
 #   test_*.cpp      the flow sensor is replaced by test/mock/FlowSensor.h (values set by the test)
 #   test_sim_*.cpp  the flow sensor is replaced by test/mock/FlowSimulator.h: the simulated water follows the pump relay
@@ -25,6 +26,7 @@ if python3 -c "import sys" >/dev/null 2>&1; then
 fi
 for t in test/test_*.cpp; do
   n=$(basename "$t" .cpp)
+  if [ $# -gt 0 ]; then case " $* " in *" $n "*) ;; *) continue;; esac; fi
   case "$n" in test_sim_*) d=real;; *) d=mock;; esac
   # no fade of the backlight at a big change of the screen (steaming, standby): the new screen is drawn at once; test_backlight has its own
   EXTRA="-DBACKLIGHT_FADE_OUT_MS=0UL -DBACKLIGHT_FADE_IN_MS=0UL"

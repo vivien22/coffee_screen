@@ -100,6 +100,8 @@ class CJMCU111 {
     bool read(byte &left, byte &right, byte &push, unsigned long &pushDurationMs);
 
   private:
+    friend struct CJMCU111TestAccess;   // the host tests (test/test_encoder.cpp): the state of the decoder
+
     // Only one instance is possible: the ISR and its state are static
     static void isrGx();
 
