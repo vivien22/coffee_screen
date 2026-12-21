@@ -151,7 +151,7 @@ void UserInterface::handleStartButton() {
 // The weight of CAL, then the settings, before the push that may start the pump: the control writes them before it does (nothing is
 // written while the pump runs).
 void UserInterface::keepWhatIsSet() {
-  if (editor_.active() == PARAMETER_CALIBRATION) {
+  if (calibrationSelected()) {
     validateCalibration();
   }
   panel_.selectVolume();
@@ -208,7 +208,7 @@ void UserInterface::adjustActiveParameter(int16_t delta) {
       screen_.showReady();   // what comes back after the profile screen
     }
     if (panel_.selectProfile(delta)) {
-      editor_.withdrawCalibration();   // the weight of that cup must not correct the loss of another profile
+      withdrawCalibration();   // the weight of that cup must not correct the loss of another profile
       validateDraft();   // written a moment after the last turn; the setpoint and the loss of this profile are applied
     }
     return;
@@ -268,7 +268,7 @@ void UserInterface::toggleEdit() {
 // next extractions. False when CAL went back to the volume (a weight was entered: CAL is done).
 bool UserInterface::validateParameter() {
   bool calDone = false;
-  if (editor_.active() == PARAMETER_CALIBRATION) {
+  if (calibrationSelected()) {
     validateCalibration();
     calDone = editor_.active() == PARAMETER_VOLUME;
   }
@@ -284,10 +284,26 @@ void UserInterface::validateCalibration() {
   panel_.closeCalibration(weightEntered);
 }
 
+// The weight of CAL may be sent only while CAL is offered: a CAL that is selected but withdrawn (it cannot stay so, withdrawCalibration()
+// moves the selection; this is the second guard) belongs to an extraction that is no longer the last one. The control checks it again.
+bool UserInterface::calibrationSelected() const {
+  return editor_.active() == PARAMETER_CALIBRATION && editor_.calibrationAvailable();
+}
+
+// CAL leaves the cycle without being validated: the control no longer offers it (another extraction started: followMachine()), another
+// profile was chosen, or the settings were replaced. The single place of every withdrawal of the interface: if CAL was being set, its
+// edit ends (the navigation goes on in the settings mode) and the volume is selected, as after a validated weight.
+void UserInterface::withdrawCalibration() {
+  if (editor_.active() == PARAMETER_CALIBRATION) {
+    input_.setEditing(false);
+  }
+  panel_.withdrawCalibration();
+}
+
 // Settings changed from the console, in force already: what was being set on the machine is kept (it is in them), the volume is selected
 void UserInterface::settingsReplaced(const Settings &settings) {
   endSettingsMode();
-  editor_.withdrawCalibration();   // its estimate was made with the old values
+  withdrawCalibration();   // its estimate was made with the old values
   feed_.dropResult();
   panel_.applySettings(settings);
 }
@@ -314,7 +330,7 @@ void UserInterface::followMachine() {
     if (s.calOffered) {
       editor_.offerCalibration(s.calEstimateMl);
     } else {
-      editor_.withdrawCalibration();
+      withdrawCalibration();   // (if CAL was being set, the settings mode goes on, on the volume)
     }
   }
 

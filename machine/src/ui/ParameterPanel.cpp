@@ -58,6 +58,17 @@ void ParameterPanel::applySettings(const Settings &settings) {
   screen_.settingsReplaced();
 }
 
+// CAL leaves the cycle without being validated. If it was the parameter selected, the volume is selected instead, as after a validated
+// weight: a CAL left selected but no longer offered would be validated by the next exit of the settings mode or the next start, with a
+// weight meant for an extraction that is no longer the last one.
+void ParameterPanel::withdrawCalibration() {
+  const bool selected = editor_.active() == PARAMETER_CALIBRATION;
+  editor_.withdrawCalibration();
+  if (selected) {
+    select(PARAMETER_VOLUME, false);
+  }
+}
+
 void ParameterPanel::closeCalibration(bool weightEntered) {
   editor_.withdrawCalibration();
   if (weightEntered) {

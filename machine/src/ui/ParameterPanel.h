@@ -50,6 +50,10 @@ class ParameterPanel {
     // again, else CAL stays selected (the caller goes on to the next parameter)
     void closeCalibration(bool weightEntered);
 
+    // CAL is withdrawn without being validated (the control no longer offers it, another profile, settings replaced): it leaves the
+    // cycle and, if it was selected, the volume is selected again, so that no later validation can send its weight
+    void withdrawCalibration();
+
     // The modes of the machine (control/MachineModes.h, which does not know the screen): what changed in the snapshot since the last call
     // is told to the editor and the screen (steaming mode, cooldown, standby, screen off). At the start of section 4 of the pass, and
     // again when the steaming mode starts there.

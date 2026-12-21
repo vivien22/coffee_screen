@@ -713,6 +713,9 @@ new loss = loss + 0.75 × (measured loss − loss)       kept between 0 and 200 
 CAL appears 2 s after the end of the extraction (the water of the stop is counted first) and is set in the settings mode only.
 A **turn of the encoder over the result** (30 s) ends its display and opens the profile screen; it does nothing during those first
 2 s. Choosing another profile withdraws CAL: the weight of that cup must not correct the loss of another profile.
+The next extraction (also one that starts by itself after waiting for the tare of the scale), a warm up and settings changed from
+the phone withdraw it too. A CAL withdrawn while it is being set is NOT validated: the edit ends and the volume is selected again,
+the weight entered is dropped. The machine itself also ignores a weight when CAL is no longer offered or while water runs.
 
 CAL is offered only after an AUTO extraction that ended normally and gave at least 10 ml. If you do not
 change the value, nothing changes. The constants are `DEFAULT_LOSS_ML`, `LOSS_MAX_ML`, `CALIBRATION_GAIN`

@@ -1778,6 +1778,84 @@ static void tare(){
   printf("tare: ok\n");
 }
 
+// No journal line holds the weight entered for a CAL that was withdrawn (it was never validated)
+static bool journalHasCal(int16_t grams){
+  Journal jj; JournalEntry je;
+  for(int i=0;i<4;i++){ if(jj.read(i,je) && je.cal==grams) return true; }
+  return false;
+}
+
+// A CAL withdrawn by the control (the extraction that waited for the tare started) while the settings mode is on it must not be validated
+// later: its weight would correct the loss against the net volume of the NEW extraction. The interface goes back to the volume.
+static void calWithdrawnThenValidated(){
+  memset(EEPROM.mem,0xFF,sizeof(EEPROM.mem)); SettingsStore st; st.load(); SAVE(st,preinfusion,0); SAVE(st,preinfusionWait,0);
+  pins[PIN_START_BUTTON]=1; pins[PIN_SELECT_BUTTON]=1; encSet(1,1);
+  CoffeeMachine m; t=1000; m.begin();
+  runAuto(m);   // extraction A, no scale: CAL offered
+  CHECK(editor(m).calibrationAvailable_ && m.calOffered_);
+  float weight=120.0f;   // the scale connects, a cup on it
+  auto feed=[&](int ms){ for(int i=0;i<ms/10;i++){ t+=10; if(t%100==0){ char s[24]; snprintf(s,24,"w %.1f\n",weight); Serial.in+=s; } m.update(); } };
+  feed(1000); CHECK(m.cup_.scaleReady(t));
+  pressStart(m); feed(100); CHECK(tarePending(m) && !m.extraction_.isActive());   // waits for the tare (CAL not selected: not validated)
+  toggleSettings(m); CHECK(inSettingsMode(m));   // during the wait: the settings mode, CAL, a weight entered
+  gotoParam(m,PARAMETER_CALIBRATION); CHECK(activeParameter(m)==PARAMETER_CALIBRATION);
+  look(m); m.ui_.toggleEdit(); turnActive(m,-10); CHECK(editor(m).calibrationChanged());
+  const int16_t entered=editor(m).calibrationValue_;
+  weight=0.0f; feed(200); CHECK(m.extraction_.isActive());   // the tare comes: B starts by itself
+  CHECK(!editor(m).calibrationAvailable_);                   // CAL withdrawn (snapshot)...
+  CHECK(activeParameter(m)==PARAMETER_VOLUME && !m.ui_.input_.editing());   // ...and no longer selected, nor edited
+  const float lossBefore=inForce(m).loss;
+  toggleSettings(m);   // the user leaves the settings mode (long push of the encoder) during B
+  CHECK(!inSettingsMode(m));
+  CHECK(inForce(m).loss==lossBefore);
+  m.extraction_.stop(EXTRACTION_FINISHED); feed(SCALE_SETTLE_MS+500);
+  CHECK(!journalHasCal(entered));
+  Serial.in.clear(); Serial.out.clear();
+  printf("calWithdrawnThenValidated: ok\n");
+}
+
+// Variant: the start button that stops B leaves the mode without validating CAL; CAL must not stay selected (withdrawn), or the start
+// of the next extraction would validate it with the weight entered for A.
+static void calWithdrawnValidatedAtNextStart(){
+  memset(EEPROM.mem,0xFF,sizeof(EEPROM.mem)); SettingsStore st; st.load(); SAVE(st,preinfusion,0); SAVE(st,preinfusionWait,0);
+  pins[PIN_START_BUTTON]=1; pins[PIN_SELECT_BUTTON]=1; encSet(1,1);
+  CoffeeMachine m; t=1000; m.begin();
+  runAuto(m);
+  float weight=120.0f;
+  auto feed=[&](int ms){ for(int i=0;i<ms/10;i++){ t+=10; if(t%100==0){ char s[24]; snprintf(s,24,"w %.1f\n",weight); Serial.in+=s; } m.update(); } };
+  feed(1000);
+  pressStart(m); feed(100); CHECK(tarePending(m));
+  toggleSettings(m); gotoParam(m,PARAMETER_CALIBRATION); look(m); m.ui_.toggleEdit(); turnActive(m,-10);
+  const int16_t entered=editor(m).calibrationValue_;
+  weight=0.0f; feed(200); CHECK(m.extraction_.isActive());
+  pressStart(m); feed(100);   // B stopped by hand: the settings mode ends, the volume is selected (CAL was withdrawn at B's start)
+  CHECK(!inSettingsMode(m) && activeParameter(m)==PARAMETER_VOLUME && !editor(m).calibrationAvailable_);
+  feed(SCALE_SETTLE_MS+500);
+  const float lossBefore=inForce(m).loss;
+  pressStart(m);   // the next extraction
+  CHECK(inForce(m).loss==lossBefore);
+  CHECK(!journalHasCal(entered));
+  m.extraction_.stop(EXTRACTION_FINISHED); Serial.in.clear(); Serial.out.clear();
+  printf("calWithdrawnValidatedAtNextStart: ok\n");
+}
+
+// The control alone (MachineRequests::cupWeightEntered()): a weight is refused when no CAL is offered or while the water runs, whatever
+// the interface sends; the offer stays for a weight entered later
+static void weightWithoutOffer(){
+  memset(EEPROM.mem,0xFF,sizeof(EEPROM.mem)); SettingsStore st; st.load(); SAVE(st,preinfusion,0); SAVE(st,preinfusionWait,0);
+  pins[PIN_START_BUTTON]=1; pins[PIN_SELECT_BUTTON]=1; encSet(1,1);
+  CoffeeMachine m; t=1000; m.begin();
+  const float loss=inForce(m).loss;
+  m.cupWeightEntered(5,true);   // nothing offered yet
+  CHECK(inForce(m).loss==loss && !m.calOffered_);
+  runAuto(m); CHECK(m.calOffered_);
+  m.selectPushed(false); CHECK(m.extraction_.isFlush());   // a flush keeps the offer...
+  m.cupWeightEntered(5,true);                                 // ...but no weight while it runs
+  CHECK(inForce(m).loss==loss && m.calOffered_ && !journalHasCal(5));
+  m.extraction_.stop(EXTRACTION_FINISHED);
+  printf("weightWithoutOffer: ok\n");
+}
+
 // The steps of the regulation of the pump are on a fixed grid of PRESSURE_CONTROL_PERIOD_MS (asked by the user 2026-12-09): passes of
 // the loop of every length (a long one of 31 ms among them) delay a step, never the ones after it; a pass longer than a period starts
 // the grid again from its end, without a burst of steps to catch up
@@ -2255,4 +2333,4 @@ static void consoleOnSnapshot(){
   }
   printf("console on the snapshot: ok\n");
 }
-int main(){ selectButton(); SPI.hook=answer; probeAt(93.0); scenario(); water(); selectRefused(); autoSave(); noWater(); temperatureError(); startup(); manualMode(); calibration(); turnOverResult(); startButton(); journal(); coldBoiler(); remoteSettings(); bootLog(); steaming(); steamTimeout(); steamSwitch(); flashOutsideExtraction(); stopDelay(); weighed(); weighedArc(); standby(); boilerOff(); overpressure(); profiles(); ownValuesAndCycle(); manualAndTime(); pressureCalibration(); valveByHand(); settingsNavigation(); holdArc(); tare(); scaleBattery(); regulationGrid(); pumpPassesCounted(); journalAndScreenApart(); slowPassJournaled(); screenOffNever(); journalNotified(); settledShownThenWritten(); journalKeepsItsSettings(); modesFollowed(); draftAndInForce(); startsSeen(); requestOrder(); gesturesOnSnapshot(); snapshot(); consoleOnSnapshot(); printf(fails?"%d FAIL\n":"ALL OK\n",fails); return fails!=0; }
+int main(){ selectButton(); SPI.hook=answer; probeAt(93.0); scenario(); water(); selectRefused(); autoSave(); noWater(); temperatureError(); startup(); manualMode(); calibration(); turnOverResult(); startButton(); journal(); coldBoiler(); remoteSettings(); bootLog(); steaming(); steamTimeout(); steamSwitch(); flashOutsideExtraction(); stopDelay(); weighed(); weighedArc(); standby(); boilerOff(); overpressure(); profiles(); ownValuesAndCycle(); manualAndTime(); pressureCalibration(); valveByHand(); settingsNavigation(); holdArc(); tare(); calWithdrawnThenValidated(); calWithdrawnValidatedAtNextStart(); weightWithoutOffer(); scaleBattery(); regulationGrid(); pumpPassesCounted(); journalAndScreenApart(); slowPassJournaled(); screenOffNever(); journalNotified(); settledShownThenWritten(); journalKeepsItsSettings(); modesFollowed(); draftAndInForce(); startsSeen(); requestOrder(); gesturesOnSnapshot(); snapshot(); consoleOnSnapshot(); printf(fails?"%d FAIL\n":"ALL OK\n",fails); return fails!=0; }

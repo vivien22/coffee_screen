@@ -380,7 +380,11 @@ CJMCU-111 encoder, MAX31865 + PT100, heater driven by a model of the boiler, pum
   the control, and never looks at the snapshot to know what a request it has just sent did. It asks through `model/MachineRequests.h`
   (the future queue), which `CoffeeMachine` implements and decides with its REAL state: `startPushed()`, `selectPushed(warm)`, `tareAsked()`,
   `steamSwitched()`, `settingsValidated()`, `cupWeightEntered()`, `activity()`, `wake()`. Order before a start or a flush
-  (`keepWhatIsSet()`): the weight of CAL, the settings, THEN the push. Starts, stops, flush, warm up, tare and its wait, calibration,
+  (`keepWhatIsSet()`): the weight of CAL, the settings, THEN the push. A CAL withdrawn (offer gone in the snapshot, another profile,
+  `settingsReplaced()`) goes through `UserInterface::withdrawCalibration()` / `ParameterPanel::withdrawCalibration()`: its edit ends and the
+  volume is selected, never validated later; the weight is sent only while CAL is offered (`calibrationSelected()`), and
+  `CoffeeMachine::cupWeightEntered()` ignores it without `calOffered_` or while water runs (tests
+  `calWithdrawnThenValidated()`, `calWithdrawnValidatedAtNextStart()`, `weightWithoutOffer()`). Starts, stops, flush, warm up, tare and its wait, calibration,
   safeties, loss and journal are the control's. The start button during the measure of the drops leaves the settings mode WITHOUT going back
   to the volume: on purpose. A turn while a start waits for the tare is validated at once (the control starts by itself). Tests
   `requestOrder()` (the interface alone, over a `RequestLog`) and `gesturesOnSnapshot()` of `test_machine`; its helpers take the snapshot again

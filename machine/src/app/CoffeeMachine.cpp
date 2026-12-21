@@ -337,7 +337,14 @@ bool CoffeeMachine::flashQuiet() const {
 // CAL is over (validated in the settings mode, by the start button or when the mode is left). A weight that was entered is written in the
 // journal (last entry = the extraction CAL was offered for), then the loss is corrected with it (volume/LossCalibration). A weight left
 // as the estimate corrects nothing. The settings are not saved here: the interface validates them right after (settingsValidated()).
+// Decided on the REAL state, whatever the interface believed: a weight is taken only while CAL is offered and no water runs. Otherwise
+// the extraction it was entered for is no longer the last one (another started, another profile, settings replaced), and its weight would
+// correct the loss against the net volume of another extraction, go into another line of the journal, and teach barloss a wrong value.
+// (Before a start the interface sends the weight first, while the offer still stands: MachineRequests.h.)
 void CoffeeMachine::cupWeightEntered(uint8_t grams, bool changed) {
+  if (!calOffered_ || extraction_.isActive()) {
+    return;   // the offer stays as it is: a flush that runs leaves it for after
+  }
   calOffered_ = false;
   if (journal_.writePending()) {
     journal_.write();   // the entry has to be in the journal to receive the weight (no extraction is going on here)

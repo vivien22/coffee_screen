@@ -81,6 +81,8 @@ class UserInterface : private UserInputHost {
     void adjustActiveParameter(int16_t delta);   // a turn anywhere but in the navigation
     void showHoldArc(uint32_t now, unsigned long held);   // the progress arc of the encoder held (nothing running)
     void validateCalibration();       // CAL validated: the weight goes to the control, CAL leaves the cycle
+    bool calibrationSelected() const;   // CAL is the parameter selected AND still offered: only then may its weight be sent
+    void withdrawCalibration();       // CAL withdrawn, not validated: its edit ends, the volume is selected if it was CAL
 
     // Nothing runs and no error waits: a flush can start, a parameter can be set
     bool atRest() const { return !snapshot_.active && !snapshot_.noWaterError; }
