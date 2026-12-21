@@ -44,10 +44,8 @@ void CoffeeMachine::begin() {
   pressure_.setZeroRatio(store_.loadPressureZero());   // taken by "c zero" (else the nominal 0.5 V)
 
   heater_.setSetpoint(settings.temperature + settings.tempOffset);
-  cup_.setLossMl(settings.loss);
+  applyCupSettings();
   learning_.begin((uint8_t)settings.profile);   // the stop delays, barloss and first drop learned
-  cup_.setFlowLearningGain(settings.flowStopGain / 10.0f);
-  cup_.setScaleLearningGain(settings.scaleStopGain / 10.0f);
 
   if (temperature_.isValid()) {
     screen_.showLiveTemperature(millis(), temperature_.celsius() - editor_.settings().tempOffset);
@@ -718,12 +716,10 @@ void CoffeeMachine::startExtraction(uint32_t pressTime) {
   slowPassUs_ = 0;     // the longest pass with the pump of this extraction (journal)
   journal_.prepare();  // the same for the line and the curve of the previous extraction, if they still wait
   editor_.withdrawCalibration();   // the previous extraction can no longer be used to calibrate (learning_.prepare() below too)
-  cup_.setLossMl(settings.loss);
+  applyCupSettings();
   extraction_.setFlowLimit(settings.usedFlowLimit() / 10.0f);
   extraction_.setPreinfusionPump((uint8_t)settings.preinfusionPump);
   extraction_.setPreinfusionTimeout((uint16_t)settings.preinfusionTimeout);
-  cup_.setFlowLearningGain(settings.flowStopGain / 10.0f);
-  cup_.setScaleLearningGain(settings.scaleStopGain / 10.0f);
   // The profile chosen at rest: the AUTO one (and "Constant Flow") with the pre-infusion, wait and flow limit of the menu, any other as its
   // JSON says (with the target volume of the menu). Each has its own learned stop delay, barloss and first drop: those of the last
   // extraction not written yet are written first (the pump does not run yet), then this profile's are given to the extraction.
@@ -895,15 +891,23 @@ bool CoffeeMachine::busy() const {
   return modes_.steaming() || modes_.cooldown() || extraction_.isActive() || feed_.wasExtracting() || extraction_.settlePending();
 }
 
+// What the cup counter takes from the settings: the loss and the gains of the learned stop delays (tenths in the settings). Given at the
+// start of the machine, at the start of an extraction (a gain changed in the menu counts from the next start) and after a phone change.
+// The other places that correct the loss (CAL, weight, menu) give the loss alone on purpose: the gains must not apply earlier.
+void CoffeeMachine::applyCupSettings() {
+  const Settings &settings = editor_.settings();
+  cup_.setLossMl(settings.loss);
+  cup_.setFlowLearningGain(settings.flowStopGain / 10.0f);
+  cup_.setScaleLearningGain(settings.scaleStopGain / 10.0f);
+}
+
 // Settings changed from the console: applied and WRITTEN at once. boilerSwitched: the change was the one of the boiler.
 void CoffeeMachine::applyRemoteSettings(const Settings &settings, bool boilerSwitched) {
   endSettingsMode();       // what was being set on the machine is kept (it is in settings), the volume is selected
   editor_.withdrawCalibration();   // its estimate was made with the old values
   feed_.dropResult();
   panel_.applySettings(settings);
-  cup_.setLossMl(settings.loss);
-  cup_.setFlowLearningGain(settings.flowStopGain / 10.0f);
-  cup_.setScaleLearningGain(settings.scaleStopGain / 10.0f);
+  applyCupSettings();
   saveSettingsNow();           // applies the setpoint (and its offset) too
   store_.saveRemote(editor_.settings());
   if (boilerSwitched && editor_.settings().boiler) {

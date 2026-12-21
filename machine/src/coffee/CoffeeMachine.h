@@ -89,6 +89,7 @@ class CoffeeMachine : private ConsoleHost, private UserInputHost, private Machin
     void saveSettings() override;   // the settings are to be saved (written SETTINGS_SAVE_DELAY_MS after the last change) and the setpoint is applied
     void saveSettingsNow();    // the same, written at once (before an extraction starts)
     void applySetpoint();      // the temperature setpoint of the mode to the heater
+    void applyCupSettings();   // the loss and the two learning gains of the settings to the cup counter (begin, start, phone)
     void updateCalibration(uint32_t now);        // the pump and the valve of a step of the calibration, its lines
     bool stopCalibration(const char *why) override;   // true if one was running (stopped)
 
