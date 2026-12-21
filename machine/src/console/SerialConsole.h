@@ -11,6 +11,8 @@
     v   prints the version of the firmware (src/Version.h), e.g. "VERSION 2fa2b4e+dirty 2026-12-09 18:42"; the ESP32 bridge asks it when
         the machine connects, then the time since the R4 started, e.g. "UPTIME 0 d 3 h 12 min 5 s (11525 s)"
 
+    o   the valve by hand: "o 1" opens it, "o 0" closes it (only at rest, the pump off); the machine answers "VALVE open|closed|refused"
+
     d   prints one line of the state of the pump dimmer (drivers/PumpDimmer.h), e.g. "DIMMER I2C ready 1 | 50 Hz 420 ms ago | level
         100 % asked 100 % | last answer 120 ms ago | operations 5310 lost 0 | bus recoveries 0 | resets 0 | silences 0"; the console
         only notes the letter (dimmerAsked()), the machine prints it
@@ -105,6 +107,13 @@ class SerialConsole {
     // The same for a line that started with c: the calibration of the pressure (" zero", " opv", " filter 80", " stop")
     const char *takeCalibrationLine() {
       if (!lineReady_ || lineKind_ != 'c') return 0;
+      lineReady_ = false;
+      return line_;
+    }
+
+    // The same for a line that started with o: the valve by hand (" 1" / " open", " 0" / " close")
+    const char *takeValveLine() {
+      if (!lineReady_ || lineKind_ != 'o') return 0;
       lineReady_ = false;
       return line_;
     }

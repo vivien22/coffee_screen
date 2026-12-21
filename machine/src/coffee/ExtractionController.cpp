@@ -77,6 +77,13 @@ void ExtractionController::setCooldownPump(bool valveOpen, bool pumpOn) {
   pump_.run(valveOpen, pumpOn ? PUMP_LEVEL_FULL : 0);
 }
 
+void ExtractionController::setValveByHand(bool open) {
+  if (isActive()) {
+    return;
+  }
+  pump_.run(open, 0);
+}
+
 void ExtractionController::setCalibrationPump(bool valveOpen, uint8_t level) {
   if (isActive()) {
     return;

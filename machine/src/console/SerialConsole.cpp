@@ -491,6 +491,9 @@ void SerialConsole::update(const Journal &journal, bool idle, bool journalTurn) 
     } else if (command == 'c' || command == 'C') {
       collecting_ = 'c';   // the calibration of the pressure (pump/PressureCalibration.h)
       length_ = 0;
+    } else if (command == 'o' || command == 'O') {
+      collecting_ = 'o';   // the valve by hand (" 1" open, " 0" close), taken by takeValveLine()
+      length_ = 0;
     } else if (command == 'w' || command == 'W') {
       collecting_ = 'w';   // no trace of this command: it comes 10 times a second
       length_ = 0;

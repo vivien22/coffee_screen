@@ -93,6 +93,8 @@ class CoffeeMachine : private ConsoleHost, private UserInputHost, private Machin
     void applySetpoint();      // the temperature setpoint of the mode to the heater
     void applyCupSettings();   // the loss and the two learning gains of the settings to the cup counter (begin, start, phone)
     void updateCalibration(uint32_t now);        // the pump and the valve of a step of the calibration, its lines
+    void handleValveLine(const char *line);      // console line o: the valve opened / closed by hand
+    void updateManualValve();                    // the valve held by hand is taken back when something starts
     bool stopCalibration(const char *why) override;   // true if one was running (stopped)
 
     // What the serial console asks (ConsoleHost, console/ConsoleCommands.h)
@@ -128,6 +130,7 @@ class CoffeeMachine : private ConsoleHost, private UserInputHost, private Machin
     ParameterPanel panel_{editor_, screen_};   // the changes of editor_ that the screen follows (after editor_ and screen_)
     PressureCalibration calibration_;   // the steps of the calibration of the pressure (console line c)
     bool calibrating_ = false;          // a step was running on the previous pass: its pump is stopped when it ends
+    bool manualValve_ = false;          // the valve opened by hand (console line o)
     // The answers to the serial commands (after every module it refers to)
     ConsoleCommands commands_{{console_, editor_, store_, journal_, temperature_, extraction_, cup_, pressure_, dimmer_, flow_,
                                calibration_, *this}};

@@ -174,6 +174,9 @@ class ExtractionController {
     // (never after an overpressure). setCalibrationPump(false, 0) stops it.
     void setCalibrationPump(bool valveOpen, uint8_t level);
 
+    // The valve alone, the pump off (console line o). Ignored while something runs.
+    void setValveByHand(bool open);
+
     // Cleared by the start button, except after an overpressure (pressureFault()): only a reboot clears that one
     void clearError();
 

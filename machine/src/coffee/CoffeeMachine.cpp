@@ -131,6 +131,10 @@ void CoffeeMachine::updateConsole() {
       consoleStart(flashQuiet());
       commands_.handleCalibrationLine(line, millis());
     }
+    if (const char *line = console_.takeValveLine()) {
+      consoleStart(flashQuiet());
+      handleValveLine(line);
+    }
     float grams;
     if (console_.takeWeight(grams)) {
       cup_.sample(grams, millis());   // a weight of the Bluetooth scale, sent by the phone app (volume/Scale.h)
@@ -212,6 +216,7 @@ void CoffeeMachine::updateControl(uint32_t now) {
       modes_.updateCooldown(now);
     }
     updateCalibration(now);
+    updateManualValve();
   }
 }
 
@@ -937,6 +942,39 @@ void CoffeeMachine::updateCalibration(uint32_t now) {
   }
   if (const char *line = calibration_.takeLine()) {
     consolePrintln(line);
+  }
+}
+
+// Console line o: "o 1" opens the valve, "o 0" closes it. Refused when anything runs (the pump or the valve belong to it).
+void CoffeeMachine::handleValveLine(const char *line) {
+  while (*line == ' ') {
+    line++;
+  }
+  const bool open = (*line == '1' || *line == 'o' || *line == 'O');
+  const bool close = (*line == '0' || *line == 'c' || *line == 'C');
+  if (!open && !close) {
+    consolePrintln("VALVE ? (o 1 opens, o 0 closes)");
+    return;
+  }
+  if (close) {
+    if (manualValve_) {
+      manualValve_ = false;
+      extraction_.setValveByHand(false);
+    }
+  } else if (!busy() && !calibration_.active() && !modes_.cooldown() && !extraction_.pressureLocked()) {
+    manualValve_ = true;
+    extraction_.setValveByHand(true);
+  } else {
+    consolePrintln("VALVE refused (busy)");
+    return;
+  }
+  consolePrintln(manualValve_ ? "VALVE open" : "VALVE closed");
+}
+
+// The valve held open by hand is taken back when something starts (it sets the valve for itself) or after an overpressure.
+void CoffeeMachine::updateManualValve() {
+  if (manualValve_ && (busy() || calibration_.active() || modes_.cooldown() || extraction_.pressureLocked())) {
+    manualValve_ = false;
   }
 }
 
