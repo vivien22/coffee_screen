@@ -1635,6 +1635,33 @@ static bool snapshotMatches(CoffeeMachine&m,bool modes=true){
     && s.settingsMode==inSettingsMode(m) && s.settingsEditing==editingParameter(m);
   return ok;
 }
+// The select button through the pins when the flush is REFUSED (step 13 bis: the hold is armed before the machine answers, so the long
+// push and the second push must still do nothing): the calibration of a step, then the no-water error
+static void selectRefused(){
+  memset(EEPROM.mem,0xFF,64); SettingsStore st; st.load(); SAVE(st,preinfusion,0); SAVE(st,preinfusionWait,0);
+  pins[PIN_START_BUTTON]=1; pins[PIN_SELECT_BUTTON]=1;
+  CoffeeMachine m; t=1000; m.begin(); step(m,100);
+  // a calibration step runs: the push stops it and starts nothing; held, then released, nothing
+  Serial.out.clear(); for(int i=0;i<5;i++) pressureWindows(m,0.0f,16); Serial.in="c opv\n"; step(m,20); CHECK(m.calibration_.active());
+  selectFor(m,0,100); CHECK(!m.calibration_.active() && !m.extraction_.isActive() && !PUMPON);
+  selectFor(m,0,LONG_PUSH_MS); CHECK(!m.extraction_.isActive() && !PUMPON && !inSettingsMode(m));   // held: no warm up
+  selectFor(m,1,100); CHECK(!m.extraction_.isActive() && !PUMPON);
+  selectFor(m,1,600);
+  // the same, but pushed again right after the release: that push is a normal one, it flushes
+  Serial.out.clear(); for(int i=0;i<5;i++) pressureWindows(m,0.0f,16); Serial.in="c opv\n"; step(m,20); CHECK(m.calibration_.active());
+  selectFor(m,0,100); selectFor(m,1,100); CHECK(!m.calibration_.active() && !m.extraction_.isActive());
+  selectFor(m,0,100); CHECK(m.extraction_.isFlush() && PUMPON && !m.extraction_.isWarming());
+  selectFor(m,1,600); selectFor(m,0,100); selectFor(m,1,600); CHECK(!m.extraction_.isActive() && !PUMPON);
+  // no water: the extraction ends in the error, the push is refused, held or doubled it still does nothing
+  pressStart(m); for(int i=0;i<(int)(NO_FLOW_TIMEOUT_MS/100)+5;i++){ t+=100; m.update(); }
+  for(unsigned long ms=0;ms<NO_WATER_PAUSE_MAX_MS+2000;ms+=1000){ t+=1000; m.update(); }
+  CHECK(!m.extraction_.isActive() && m.extraction_.hasNoWaterError() && !PUMPON);
+  selectFor(m,0,100); CHECK(!m.extraction_.isActive() && !PUMPON);
+  selectFor(m,0,LONG_PUSH_MS); CHECK(!m.extraction_.isActive() && !PUMPON && !m.extraction_.isWarming());
+  selectFor(m,1,100); selectFor(m,0,100); CHECK(!m.extraction_.isActive() && !PUMPON);   // pushed again within DOUBLE_PUSH_MS
+  selectFor(m,1,600); CHECK(!m.extraction_.isActive() && !PUMPON && m.extraction_.hasNoWaterError());
+  printf("select refused: ok\n");
+}
 static void snapshot(){
   memset(EEPROM.mem,0xFF,sizeof(EEPROM.mem)); SettingsStore st; st.load(); SAVE(st,preinfusion,10); SAVE(st,preinfusionWait,4); SAVE(st,volume,20);
   pins[PIN_START_BUTTON]=1; pins[PIN_SELECT_BUTTON]=1; pins[PIN_STEAM_SWITCH]=1; encSet(1,1);
@@ -2052,4 +2079,4 @@ static void startsSeen(){
   printf("starts seen by the screen: ok\n");
 }
 
-int main(){ selectButton(); SPI.hook=answer; probeAt(93.0); scenario(); water(); autoSave(); noWater(); temperatureError(); startup(); manualMode(); calibration(); turnOverResult(); startButton(); journal(); coldBoiler(); remoteSettings(); bootLog(); steaming(); steamTimeout(); steamSwitch(); flashOutsideExtraction(); stopDelay(); weighed(); weighedArc(); standby(); boilerOff(); overpressure(); profiles(); ownValuesAndCycle(); manualAndTime(); pressureCalibration(); valveByHand(); settingsNavigation(); holdArc(); tare(); scaleBattery(); regulationGrid(); pumpPassesCounted(); journalAndScreenApart(); slowPassJournaled(); screenOffNever(); journalNotified(); settledShownThenWritten(); journalKeepsItsSettings(); modesFollowed(); draftAndInForce(); startsSeen(); snapshot(); printf(fails?"%d FAIL\n":"ALL OK\n",fails); return fails!=0; }
+int main(){ selectButton(); SPI.hook=answer; probeAt(93.0); scenario(); water(); selectRefused(); autoSave(); noWater(); temperatureError(); startup(); manualMode(); calibration(); turnOverResult(); startButton(); journal(); coldBoiler(); remoteSettings(); bootLog(); steaming(); steamTimeout(); steamSwitch(); flashOutsideExtraction(); stopDelay(); weighed(); weighedArc(); standby(); boilerOff(); overpressure(); profiles(); ownValuesAndCycle(); manualAndTime(); pressureCalibration(); valveByHand(); settingsNavigation(); holdArc(); tare(); scaleBattery(); regulationGrid(); pumpPassesCounted(); journalAndScreenApart(); slowPassJournaled(); screenOffNever(); journalNotified(); settledShownThenWritten(); journalKeepsItsSettings(); modesFollowed(); draftAndInForce(); startsSeen(); snapshot(); printf(fails?"%d FAIL\n":"ALL OK\n",fails); return fails!=0; }

@@ -115,8 +115,11 @@ void UserInput::pollSelectButton(UserInputHost &host) {
     } else {
       const bool wasActive = host.extractionActive();
       send(host, USER_SELECT_SHORT, now);
-      if (!wasActive && host.flushRunning()) {
-        selectHold_ = SELECT_FLUSH;   // the push started a flush: held, or pushed again, it becomes a warm up
+      if (!wasActive) {
+        // Nothing ran before the push: a flush may have started. Armed without asking the machine again (it may answer from the
+        // state of the pass before). The long push and the second push ask flushRunning() themselves, later: a refused flush
+        // (no water, calibration...) gives no warm up there.
+        selectHold_ = SELECT_FLUSH;
       }
     }
   } else if (event == BUTTON_LONG) {
