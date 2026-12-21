@@ -4,7 +4,7 @@
 #include "EEPROM.h"
 #include "src/config/Config.h"
 #include "src/control/ExtractionController.h"
-#include "src/model/Settings.h"
+#include "src/storage/SettingsStore.h"
 #include <cstdio>
 #include <cmath>
 #include "TestSupport.h"

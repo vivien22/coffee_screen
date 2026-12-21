@@ -8,7 +8,7 @@
 #include "EEPROM.h"
 #include "src/config/Config.h"
 #include "src/model/ShotProfile.h"
-#include "src/model/Settings.h"
+#include "src/storage/SettingsStore.h"
 #include "TestSupport.h"
 
 // The place in the menu of the profile with this id

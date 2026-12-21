@@ -9,7 +9,7 @@
 #include "src/model/ShotProfile.h"
 #include "src/model/Profiles.h"
 #include "src/control/ExtractionController.h"
-#include "src/model/Settings.h"
+#include "src/storage/SettingsStore.h"
 #include "src/storage/BootLog.h"
 #include "src/storage/Journal.h"
 #include "TestSupport.h"

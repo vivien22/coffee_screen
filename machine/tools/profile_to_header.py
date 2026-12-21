@@ -25,7 +25,7 @@ import unicodedata
 
 MAX_PHASES = 6
 MAX_TARGETS = 3
-MAX_SLOT = 7  # the 8 places of the learned stop delays (model/Settings.h)
+MAX_SLOT = 7  # the 8 places of the learned stop delays (storage/SettingsStore.h)
 SHORT_NAME_MAX = 11  # the characters the profile screen shows (see ScreenController::selectProfile; its width is checked by test_text)
 
 EMPTY_TARGET = "{ 0, 0, 0.0f }"

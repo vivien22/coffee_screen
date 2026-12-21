@@ -419,7 +419,7 @@ cup went from 2.4 to 1.8 g (standard deviation, each coffee judged with the valu
 - **Learning**, per profile: the scale gives the true drop (cup weight over 0.3 g for 3 s). The first time, its delay after 1 bar and
   the water of that interval are taken as they are; afterwards 0.3 of the difference. A weight entered in CAL corrects only the typical
   water. **Nothing changes before the scale has weighed one coffee of the profile.** Kept in the data flash by slot (two bytes: tenths
-  of a second, halves of ml; `FIRST_DROP_ADDRESSES` in `model/Settings.h`). In the Settings tab of the phone, for a profile that uses
+  of a second, halves of ml; `FIRST_DROP_ADDRESSES` in `storage/SettingsStore.h`). In the Settings tab of the phone, for a profile that uses
   it: `dropdelay` (s) and `dropvolume` (ml); 0 = not learned, and typing 0 forgets the value (console: `s dropdelay 0`).
 - The correction comes at the moment of the drop: the number of the cup can move by a few ml there.
 
@@ -607,7 +607,7 @@ performance trace):
 phase, MANUAL, a flush, a warm up): the stop of the pump must not wait for a block. What is due waits for the end, and
 the settings also wait while a fade or a roll of the screen is in progress. At most ONE block operation is done per pass of the loop.
 
-The EEPROM layout is in `src/model/Settings.cpp`.
+The EEPROM layout is in `src/storage/SettingsStore.cpp`.
 
 ### Temperature offset
 

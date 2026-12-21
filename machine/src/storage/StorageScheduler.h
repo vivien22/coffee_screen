@@ -19,7 +19,7 @@
 
 #pragma once
 #include <Arduino.h>
-#include "../model/Settings.h"
+#include "SettingsStore.h"
 
 // The journal of the last extractions, as far as its writes go (control/ExtractionJournal.h)
 class JournalWrites {

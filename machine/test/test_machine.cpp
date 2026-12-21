@@ -9,7 +9,7 @@
 #include <cstdio>
 #include "EEPROM.h"
 #include "settings_test.h"
-#include "src/model/Settings.h"
+#include "src/storage/SettingsStore.h"
 #include "src/storage/BootLog.h"
 #include "src/platform/ConsoleOut.h"
 #include <SPI.h>

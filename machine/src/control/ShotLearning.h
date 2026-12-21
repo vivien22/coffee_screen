@@ -22,7 +22,7 @@
 #include "../config/Config.h"
 #include "ExtractionController.h"
 #include "../volume/CupCounter.h"
-#include "../model/Settings.h"
+#include "../storage/SettingsStore.h"
 #include "../storage/StorageScheduler.h"
 
 class ShotLearning : public LearnedWrites {

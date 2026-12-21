@@ -210,7 +210,7 @@ CJMCU-111 encoder, MAX31865 + PT100, heater driven by a model of the boiler, pum
   `src/storage/Flash.{h,cpp}` `flashWrite()` writes several ranges with ONE block operation per block touched (none if nothing changed), counted
   and timed in `platform/Perf` (console command `p`). The stub EEPROM (`test/stubs/EEPROM.h`) counts `blockOps` like the board. Do not add
   `EEPROM.update/put` calls in a loop: build the bytes and give them to `flashWrite()`.
-- `SettingsStore::save()` / `saveStopDelay()` = one block operation. `CoffeeMachine`: `saveSettings()` only marks the settings in force to be written (applies the setpoint at once),
+- `storage/SettingsStore` keeps the settings (`model/Settings.h`: plain data, no flash) and the learned values in the data flash. `SettingsStore::save()` / `saveStopDelay()` = one block operation. `CoffeeMachine`: `saveSettings()` only marks the settings in force to be written (applies the setpoint at once),
   `StorageScheduler::run()` (`storage/StorageScheduler.h`) writes them `SETTINGS_SAVE_DELAY_MS` (1.5 s) after the last change; `saveSettingsNow()` (extraction start) writes at once.
   It does ONE block operation per pass at most and NONE while `!CoffeeMachine::flashQuiet()` (an extraction is active, except FLUSH_WAIT where the pump
   is off) or `ui_.animating()`: journal entry (captured at the end of the extraction by `captureJournal()`, made by `extractionLine()` of `control/JournalLines.h` like the overpressure line, written by `ExtractionJournal::write()`),
@@ -365,7 +365,7 @@ CJMCU-111 encoder, MAX31865 + PT100, heater driven by a model of the boiler, pum
 - Naming: a source file in `src/` has the name of its class in CamelCase (`CoffeeMachine.cpp`), data members end with
   `_` (`pumpPin_`), tests, tools and scripts are snake_case. `coffee_screen.ino` keeps its name (the Arduino IDE wants
   the name of the folder). The folders are the layers: `config`, `model`, `platform`, `drivers`, `pump`, `boiler`, `volume`, `storage`, `control`, `display`, `ui`, `console`, `app`
-  (`model` holds the data every layer shares: `ShotProfile`, `ExtractionState`, `Settings`, the snapshot; who may include whom is the table of
+  (`model` holds the data every layer shares: `ShotProfile`, `ExtractionState`, `Settings` (the values only: `storage/SettingsStore` keeps them in the data flash), the snapshot; who may include whom is the table of
   `tools/check_layers.sh`, run by `tools/check.sh` and the CI).
 - Draft and settings in force (step 14 of `../logs/architecture_plan.md`, 2026-12-21; the settings belong to the machine since step 1b):
   `CoffeeMachine::settings_` = the settings IN FORCE, read by the control, the boiler, the modes, the learning, the journal and the storage;

@@ -5,6 +5,7 @@
 #include <string>
 #include "EEPROM.h"
 #include "src/console/RemoteSettings.h"
+#include "src/storage/SettingsStore.h"
 #include "src/model/ShotProfile.h"
 #include "src/config/Config.h"
 #include "TestSupport.h"

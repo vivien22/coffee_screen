@@ -3,7 +3,7 @@
 #include <cstring>
 #include "Arduino.h"
 #include "EEPROM.h"
-#include "src/model/Settings.h"
+#include "src/storage/SettingsStore.h"
 #include "settings_test.h"
 #include "src/control/ExtractionController.h"
 #include "src/display/ScreenController.h"

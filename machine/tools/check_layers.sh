@@ -30,8 +30,6 @@ sketch:   config platform app                                         # coffee_s
 
 # The includes of today that break the table: "includer -> included" (paths from src/), each under the line that says what removes it.
 EXCEPTIONS='
-# Settings.h also holds SettingsStore (the settings in the data flash): gone when SettingsStore moves to storage/
-model/Settings.cpp -> storage/Flash.h
 # the screen reads the draft through the editor itself (a cycle display/ <-> ui/): gone when it is given a plain view of the draft
 display/ScreenController.h -> ui/ParameterEditor.h
 '

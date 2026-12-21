@@ -26,6 +26,7 @@
 #include "../drivers/PumpDimmer.h"
 #include "../drivers/PressureSensor.h"
 #include "../model/Settings.h"
+#include "../storage/SettingsStore.h"
 #include "../storage/StorageScheduler.h"
 #include "../control/ExtractionJournal.h"
 #include "../control/JournalLines.h"
