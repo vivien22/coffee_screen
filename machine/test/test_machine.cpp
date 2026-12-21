@@ -2016,4 +2016,40 @@ static void draftAndInForce(){
   printf("draft and settings in force: ok\n");
 }
 
-int main(){ selectButton(); SPI.hook=answer; probeAt(93.0); scenario(); water(); autoSave(); noWater(); temperatureError(); startup(); manualMode(); calibration(); turnOverResult(); startButton(); journal(); coldBoiler(); remoteSettings(); bootLog(); steaming(); steamTimeout(); steamSwitch(); flashOutsideExtraction(); stopDelay(); weighed(); weighedArc(); standby(); boilerOff(); overpressure(); profiles(); ownValuesAndCycle(); manualAndTime(); pressureCalibration(); valveByHand(); settingsNavigation(); holdArc(); tare(); scaleBattery(); regulationGrid(); pumpPassesCounted(); journalAndScreenApart(); slowPassJournaled(); screenOffNever(); journalNotified(); settledShownThenWritten(); journalKeepsItsSettings(); modesFollowed(); draftAndInForce(); snapshot(); printf(fails?"%d FAIL\n":"ALL OK\n",fails); return fails!=0; }
+// The starts do not call the screen (step 13b): it sees them in the snapshot of the same pass
+static void startsSeen(){
+  memset(EEPROM.mem,0xFF,sizeof(EEPROM.mem)); SettingsStore st; st.load(); SAVE(st,preinfusion,0); SAVE(st,preinfusionWait,0); SAVE(st,volume,20); SAVE(st,flush,4);
+  pins[PIN_START_BUTTON]=1; pins[PIN_SELECT_BUTTON]=1; pins[PIN_STEAM_SWITCH]=1; probeAt(93.0); Serial.in.clear(); Serial.out.clear();
+  CoffeeMachine m; t=1000; m.begin(); for(int i=0;i<10;i++) step(m,20);
+
+  // an extraction started over the profile screen (a tare that ends there): the usual screen, the values from 0, in that very pass
+  turnActive(m,1); step(m,20); CHECK(m.screen_.profileScreen());
+  m.startExtraction(t); step(m,20);
+  CHECK(m.extraction_.isActive() && !m.screen_.profileScreen() && m.screen_.volumeShown_==0 && m.screen_.durationShown_==0);
+  for(int i=0;i<600 && m.extraction_.isActive();i++){ m.flow_.in=m.flow_.in+0.3f; step(m,100); }
+  waitSettle(m); CHECK(resultShown(m)); const int result=m.screen_.volumeShown_; CHECK(result>10);
+
+  // a flush over the result: its arc from empty, the result back at its end
+  pushSelect(m,PUSH_SHORT); step(m,20);
+  CHECK(m.extraction_.isFlush() && m.screen_.arcTarget_<=2 && m.screen_.volumeShown_==result && m.screen_.durationTagShown_==PHASE_TAG_FLUSH);
+  for(int i=0;i<60;i++) step(m,100);
+  CHECK(!m.extraction_.isActive() && resultShown(m) && m.screen_.volumeShown_==result && m.screen_.arcTarget_==0);
+
+  // a flush that becomes a warm up keeps its arc, the result does not come back
+  pushSelect(m,PUSH_SHORT); for(int i=0;i<20;i++) step(m,100);
+  { const int arc=m.screen_.arcTarget_; CHECK(arc>ARC_SEGMENTS/3);
+    pushSelect(m,PUSH_LONG); step(m,20);
+    CHECK(m.extraction_.isWarming() && m.screen_.arcTarget_>=arc-3 && m.screen_.durationTagShown_==PHASE_TAG_WARM); }
+  pushSelect(m,PUSH_SHORT); step(m,20); CHECK(!m.extraction_.isActive() && !resultShown(m) && m.screen_.volumeShown_==20);
+  waitSettle(m);
+
+  // a flush stopped and an extraction started between two passes: never seen at rest, the extraction starts from 0 all the same
+  pushSelect(m,PUSH_SHORT); for(int i=0;i<20;i++) step(m,100);
+  CHECK(m.extraction_.isFlush() && m.screen_.arcTarget_>0);
+  pressStart(m); pressStart(m); step(m,20);
+  CHECK(m.extraction_.state()==EXTRACTION_RUNNING && m.screen_.arcTarget_==0 && m.screen_.volumeShown_==0 && m.screen_.durationTagShown_==PHASE_TAG_NONE);
+  pressStart(m); step(m,20); waitSettle(m);
+  printf("starts seen by the screen: ok\n");
+}
+
+int main(){ selectButton(); SPI.hook=answer; probeAt(93.0); scenario(); water(); autoSave(); noWater(); temperatureError(); startup(); manualMode(); calibration(); turnOverResult(); startButton(); journal(); coldBoiler(); remoteSettings(); bootLog(); steaming(); steamTimeout(); steamSwitch(); flashOutsideExtraction(); stopDelay(); weighed(); weighedArc(); standby(); boilerOff(); overpressure(); profiles(); ownValuesAndCycle(); manualAndTime(); pressureCalibration(); valveByHand(); settingsNavigation(); holdArc(); tare(); scaleBattery(); regulationGrid(); pumpPassesCounted(); journalAndScreenApart(); slowPassJournaled(); screenOffNever(); journalNotified(); settledShownThenWritten(); journalKeepsItsSettings(); modesFollowed(); draftAndInForce(); startsSeen(); snapshot(); printf(fails?"%d FAIL\n":"ALL OK\n",fails); return fails!=0; }

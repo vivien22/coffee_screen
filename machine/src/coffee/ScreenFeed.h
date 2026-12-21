@@ -11,11 +11,11 @@
   once), the phase it was in, the result kept for EXTRACTION_RESULT_DISPLAY_MS, the arc kept while the drops of a weighed extraction
   are measured, the battery of the scale shown for a moment, the target shown a moment after a turn. The machine decides NOTHING with
   it (step 10: on the ESP32 the control task would read the state of the interface task); it only tells it what the snapshot cannot
-  say: the events of the user and of the console (a battery line came, the target was turned, a flush started, the result was dropped).
+  say: the events of the user and of the console (a battery line came, the target was turned, the result was dropped). The start of an
+  extraction, a flush or a warm up is seen in the snapshot (showStart(), step 13b): the control starts them without knowing the screen.
 
-  The gestures that draw at once (the arc of the encoder held, the profile screen, the start of an extraction or a flush) still call
-  the screen themselves (CoffeeMachine; UserInput at step 4a): they happen in section 1 of a pass, before its snapshot, and must
-  be seen in that very pass.
+  The gestures that draw at once (the arc of the encoder held, the profile screen) still call the screen themselves (CoffeeMachine):
+  they happen in section 1 of a pass, before its snapshot, and must be seen in that very pass.
 
   It lives in coffee/ (like ParameterPanel), so that display/ includes nothing of coffee/.
 */
@@ -38,7 +38,6 @@ class ScreenFeed {
     // ----- What the machine tells it -----
     void scaleBatteryArrived(uint32_t now);   // a battery line of the scale (it has just connected): shown SCALE_BATTERY_SHOW_MS
     void targetTurned(uint32_t now);          // the target was turned at rest: it stays on the screen, not the weight of the scale
-    void flushStarted() { resultBeforeFlush_ = resultShown_; }   // the result on the screen comes back at the end of the flush
     // The result of the last extraction is no longer kept (a turn over it, settings from the phone, the steaming mode).
     // Returns whether it was on the screen.
     bool dropResult() {
@@ -51,6 +50,11 @@ class ScreenFeed {
     bool resultShown() const { return resultShown_; }
 
   private:
+    // What runs, whatever its phase
+    enum Run : uint8_t { RUN_NONE, RUN_SHOT, RUN_FLUSH, RUN_WARM, RUN_MANUAL };
+    static Run runOf(ExtractionState state);
+
+    void showStart(const MachineSnapshot &s);        // an extraction, a flush or a warm up has started since the last pass shown
     void showWeighedArc(const MachineSnapshot &s);   // the progress arc of an extraction weighed by the scale
     void showWeightArc(const MachineSnapshot &s);    // its main phase: the weight in the cup against the target
 
@@ -58,7 +62,7 @@ class ScreenFeed {
     const ParameterEditor &editor_;
 
     bool wasExtracting_ = false;                    // to show the final values of an extraction
-    ExtractionState lastState_ = EXTRACTION_IDLE;   // state seen while the extraction was active (to know if a flush ended)
+    ExtractionState lastState_ = EXTRACTION_IDLE;   // state seen while the extraction was active (to know what started or ended)
     bool resultShown_ = false;        // the values of an extraction are still on the screen
     bool resultBeforeFlush_ = false;  // they were when the flush started: they come back at its end
     uint32_t resultShownUntil_ = 0;   // end of that display (EXTRACTION_RESULT_DISPLAY_MS after the end)

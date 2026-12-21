@@ -38,6 +38,42 @@ void ScreenFeed::showWeighedArc(const MachineSnapshot &s) {
   }
 }
 
+// What runs, seen by the user: the phases of one extraction are the same thing, a flush, a warm up and MANUAL are others
+ScreenFeed::Run ScreenFeed::runOf(ExtractionState state) {
+  switch (state) {
+    case EXTRACTION_PREINFUSION:
+    case EXTRACTION_PREINFUSION_WAIT:
+    case EXTRACTION_RUNNING:
+      return RUN_SHOT;
+    case EXTRACTION_FLUSHING:
+      return RUN_FLUSH;
+    case EXTRACTION_WARMING:
+      return RUN_WARM;
+    case EXTRACTION_MANUAL:
+      return RUN_MANUAL;
+    default:
+      return RUN_NONE;
+  }
+}
+
+// Something has started since the last pass shown: the machine does not say it, the snapshot does. Nothing ran before, or something else
+// did (a flush that became a warm up; a flush stopped and an extraction started within one pass).
+void ScreenFeed::showStart(const MachineSnapshot &s) {
+  const Run before = wasExtracting_ ? runOf(lastState_) : RUN_NONE;
+  const Run run = runOf(s.state);
+  if (!s.active || run == before) {
+    return;
+  }
+
+  if (run == RUN_FLUSH) {
+    resultBeforeFlush_ = resultShown_;   // the result on the screen comes back at the end of the flush
+    screen_.startFlushArc();             // the arc follows the time of the flush
+  } else {
+    // The values start again at 0. A warm up that goes on from a flush keeps its arc
+    screen_.showExtractionStarted(before == RUN_FLUSH && run == RUN_WARM);
+  }
+}
+
 // The state of the extraction on the screen; the final values of an extraction are shown once it stopped.
 void ScreenFeed::showExtraction(const MachineSnapshot &s) {
   const uint32_t now = s.at;
@@ -46,6 +82,8 @@ void ScreenFeed::showExtraction(const MachineSnapshot &s) {
   const bool justStopped = wasExtracting_ && !extracting;
   const bool flushJustEnded = justStopped && lastState_ == EXTRACTION_FLUSHING;
   const bool warmJustEnded = justStopped && lastState_ == EXTRACTION_WARMING;
+
+  showStart(s);   // first: what follows (the unit, the values, the arc) reads what it sets
 
   // The water that came after the stop is counted: the final volume of an extraction without flush is shown again (a flush ends that
   // measure, in another state). First, with resultShown_ as the last pass left it: the end of the result, below, wins.

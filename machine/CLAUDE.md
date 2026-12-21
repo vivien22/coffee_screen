@@ -386,9 +386,9 @@ CJMCU-111 encoder, MAX31865 + PT100, heater driven by a model of the boiler, pum
 - `coffee/ScreenFeed` (step 3b, 2026-12-20; `feed_`): section 4 of `update()`, the screen fed by the snapshot and the editor alone
   (`showExtraction()`, then `showStatus()`); it keeps what only the screen needs between passes (the result kept 30 s, the arc of the
   drops, the battery and the target shown a moment, the phase last seen) and the machine tells it the events the snapshot cannot say
-  (`scaleBatteryArrived()`, `targetTurned()`, `flushStarted()`, `dropResult()`). Still direct calls of the screen, by choice: the
-  gestures of section 1 (hold arc, profile screen, start of an extraction / flush / warm up, settings) and the modes (standby, steaming,
-  cooldown). Step 10 (2026-12-21): the machine decides nothing with `feed_` any more (`busy()` reads `snapshot_.active`, the last state
+  (`scaleBatteryArrived()`, `targetTurned()`, `dropResult()`). The start of an extraction / flush / warm up is seen in the snapshot
+  (`showStart()`, step 13b, 2026-12-21; test `startsSeen()`): `startExtraction()`, `startFlush()`, `startWarm()` do not call the screen.
+  Still direct calls of the screen: the gestures of section 1 (hold arc, profile screen, settings). Step 10 (2026-12-21): the machine decides nothing with `feed_` any more (`busy()` reads `snapshot_.active`, the last state
   published; `resultShown()` is for the tests), and the drop of the no-water error and the final volume after the settle come from the
   snapshot too (`settlePending` going to false). The data flash is not written in that very pass (`justSettled` in `update()`): the volume is
   drawn first. When the steaming mode starts in section 4 the snapshot is taken again, so that the status shows the settings mode

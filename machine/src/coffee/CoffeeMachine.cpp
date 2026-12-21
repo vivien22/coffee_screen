@@ -618,11 +618,7 @@ void CoffeeMachine::startFlush() {
   if (!readyForWater()) {
     return;
   }
-  feed_.flushStarted();   // the result on the screen comes back at the end of the flush
-  extraction_.startFlush(millis(), settings_.flush);
-  if (extraction_.isFlush()) {
-    screen_.startFlushArc();   // the arc follows the time of the flush
-  }
+  extraction_.startFlush(millis(), settings_.flush);   // (the screen sees it in the snapshot: ScreenFeed::showStart())
 }
 
 // The warm up replaces a flush that is running (the pump keeps running), or starts when nothing runs. It restarts the counters of the
@@ -632,9 +628,7 @@ void CoffeeMachine::startWarm() {
     return;
   }
   editor_.withdrawCalibration();
-  const bool fromFlush = extraction_.isFlush();
   extraction_.startWarm(millis(), settings_.warm);
-  screen_.showExtractionStarted(fromFlush);
 }
 
 // A turn of the encoder changes the selected parameter. During an extraction only the temperature can be changed.
@@ -741,7 +735,6 @@ void CoffeeMachine::startExtraction(uint32_t pressTime) {
   } else {
     extraction_.startProfile(pressTime, profileAt(profile));
   }
-  screen_.showExtractionStarted();
   // The journal gets this extraction when its values are final (not a manual one: "Manual" and "Time" profiles)
   if (extraction_.isActive() && !extraction_.isManual()) {
     journal_.start(pressTime, (uint8_t)(int)(temperature_.celsius() - settings_.tempOffset));
