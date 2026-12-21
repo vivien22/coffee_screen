@@ -9,7 +9,8 @@
   climbs) and a highest flow under PREINFUSION_AUTO_MIN_PEAK_ML_PER_S is not either (the pump hardly runs: no water is no
   resistance, the no-flow safety of ExtractionController handles it).
 
-  Without the OPV pressure (a pump level too low in the pre-infusion) the flow never drops this way: the timeout of the phase stops the extraction.
+  Without the OPV pressure (a pump level too low in the pre-infusion) the flow never drops this way: at the timeout of the
+  phase the extraction goes on to its main phase (ExtractionController::puckTimedOut()).
   Later a pressure transducer will tell it instead.
 */
 
