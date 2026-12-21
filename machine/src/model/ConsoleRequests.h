@@ -1,0 +1,58 @@
+/*
+  ConsoleRequests: what the serial console asks of the control.
+
+      ConsoleCommands (the lines s, c, o, b, p, d) ──> ConsoleRequests ──> the control (starts, stops, safeties, learned values)
+
+  The console knows of the machine what the snapshot says (model/MachineSnapshot.h) and the settings in force, read only. Whatever
+  changes the state of the machine, and whatever only the modules of the control can say (what was learned, the status lines of its
+  drivers), is asked here: the console never touches a module of the control. A request that touches the pump or the valve is
+  decided by the control on its REAL state and answers accepted / refused: two commands can come in the same pass, and the snapshot
+  the console judged them on may be older than the first.
+
+  It is in model/, beside MachineRequests.h (what the user interface asks), because the control and the console do not know each
+  other: both only know this. On the ESP32 these calls become messages towards the control task.
+
+  Not here: a change of the settings from the phone, which concerns the draft of the interface as much as the settings in force. The
+  application answers that one (ConsoleHost, console/ConsoleCommands.h): it is the only one that sees both.
+*/
+
+#pragma once
+#include <stddef.h>
+#include <stdint.h>
+#include "PressureCalibrationStep.h"
+#include "Settings.h"
+
+class ConsoleRequests {
+  public:
+    // Nothing that a long answer (or a block of the data flash) could delay is going on: no extraction, flush, warm up, cooldown or
+    // calibration. It tells how long the console may wait for a reader that stalls (platform/ConsoleOut.h).
+    virtual bool flashQuiet() const = 0;
+
+    // ----- The values the machine learned -----
+    virtual float flowStopDelay(uint8_t profile) = 0;
+    virtual float scaleStopDelay() = 0;
+    virtual float barLoss(uint8_t profile) = 0;
+    virtual void firstDropValues(uint8_t profile, float &delaySeconds, float &typicalMl) = 0;
+    virtual bool usesFirstDrop(const Settings &view, uint8_t profile) = 0;
+    // A learned value is set (the entry of the journal that waits is written first: it was made with the old one)
+    virtual void setLearnedValue(const char *name, uint8_t profile, float seconds) = 0;
+
+    // ----- The pump and the valve: checked again on the real state, accepted or refused -----
+    virtual bool startCalibration(PressureCalibrationStep step, uint32_t now, uint8_t level) = 0;
+    virtual bool stopCalibration(const char *why) = 0;   // true if one was running (stopped)
+    virtual bool openValve(bool open) = 0;               // closing is always accepted
+
+    // ----- The zero of the pressure transducer (c zero) -----
+    virtual float pressureBar() = 0;                 // what it reads now, filtered (0 while it cannot be trusted)...
+    virtual float pressureZero() = 0;                // ...with this zero (a ratio of the 5 V)
+    virtual void setPressureZero(float ratio) = 0;   // the new zero: applied and kept in the EEPROM
+
+    // ----- The status lines of the drivers the control owns (b, p, d): each "take" starts its counters again -----
+    virtual void pressureStatus(char *text, size_t size) = 0;
+    virtual void probeDiagnosis(char *text, size_t size) = 0;
+    virtual bool probeOutOfRangeLine(uint8_t index, char *text, size_t size) = 0;   // false: no more line
+    virtual void dimmerStatus(uint32_t now, char *text, uint16_t size) = 0;
+
+  protected:
+    ~ConsoleRequests() {}
+};

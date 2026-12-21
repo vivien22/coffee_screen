@@ -5,6 +5,7 @@
 #include "RemoteSettings.h"
 #include "../storage/BootLog.h"
 #include "../drivers/CJMCU111.h"
+#include "../pump/PressureCalibration.h"   // formatFixed()
 #include "../platform/ConsoleOut.h"
 #include <stdlib.h>
 #include <string.h>
@@ -14,32 +15,32 @@ void ConsoleCommands::answerPressure() {
   if (!m_.console.pressureAsked()) {
     return;
   }
-  consoleStart(m_.host.flashQuiet());
+  consoleStart(m_.control.flashQuiet());
   char line[200];
-  m_.pressure.takeStatus(line, sizeof(line));
+  m_.control.pressureStatus(line, sizeof(line));
   consolePrintln((const char *)line);
 }
 
 // The commands p, e, h and d, in this order
 void ConsoleCommands::answerRequests(uint32_t now) {
   if (m_.console.perfAsked()) {
-    consoleStart(m_.host.flashQuiet());
+    consoleStart(m_.control.flashQuiet());
     char probe[160];
-    m_.temperature.takeDiagnosis(probe, sizeof(probe));   // after the line of the performance trace: the probe, then the restarts
+    m_.control.probeDiagnosis(probe, sizeof(probe));   // after the line of the performance trace: the probe, then the restarts
     consolePrintln((const char *)probe);
-    for (uint8_t i = 0; m_.temperature.outOfRangeLine(i, probe, sizeof(probe)); i++) {
+    for (uint8_t i = 0; m_.control.probeOutOfRangeLine(i, probe, sizeof(probe)); i++) {
       consolePrintln((const char *)probe);
     }
     bootLogPrint();
   }
   if (m_.console.encoderAsked()) {
-    consoleStart(m_.host.flashQuiet());
+    consoleStart(m_.control.flashQuiet());
     char line[100];
     CJMCU111::takeStatusLine(line, sizeof(line));   // the command e of the serial console: the counters start again
     consolePrintln((const char *)line);
   }
   if (m_.console.heatAsked()) {
-    consoleStart(m_.host.flashQuiet());
+    consoleStart(m_.control.flashQuiet());
     const int boiler = m_.settings.boiler ? 1 : 0;
     char line[32];
     if (m_.snapshot.temperatureValid) {
@@ -50,9 +51,9 @@ void ConsoleCommands::answerRequests(uint32_t now) {
     consolePrintln((const char *)line);
   }
   if (m_.console.dimmerAsked()) {
-    consoleStart(m_.host.flashQuiet());
+    consoleStart(m_.control.flashQuiet());
     char line[240];
-    m_.dimmer.takeStatus(now, line, sizeof(line));   // the command d of the serial console
+    m_.control.dimmerStatus(now, line, sizeof(line));   // the command d of the serial console
     consolePrintln((const char *)line);
   }
 }
@@ -85,15 +86,15 @@ void ConsoleCommands::handleSettingsLine(const char *line) {
   if (!name) {
     // The stop delays the machine learned come with the list and can be changed: the flow meters (one per profile) and the scale.
     float dropDelay, dropVolume;
-    m_.host.firstDropValues(profile, dropDelay, dropVolume);
+    m_.control.firstDropValues(profile, dropDelay, dropVolume);
     const LearnedDelay delays[] = {
-      {"flowstop", m_.host.flowStopDelay(profile)},
-      {"scalestop", m_.host.scaleStopDelay()},
-      {"barloss", m_.host.barLoss(profile)},
+      {"flowstop", m_.control.flowStopDelay(profile)},
+      {"scalestop", m_.control.scaleStopDelay()},
+      {"barloss", m_.control.barLoss(profile)},
       {"dropdelay", dropDelay < 0.0f ? 0.0f : dropDelay},   // the two of the first drop stay last: left out when not used
       {"dropvolume", dropVolume < 0.0f ? 0.0f : dropVolume},
     };
-    const uint8_t count = sizeof(delays) / sizeof(delays[0]) - (m_.host.usesFirstDrop(view, profile) ? 0 : 2);
+    const uint8_t count = sizeof(delays) / sizeof(delays[0]) - (m_.control.usesFirstDrop(view, profile) ? 0 : 2);
     printRemoteSettings(view, delays, count, profileAt(chosen).slot);
     return;
   }
@@ -115,7 +116,7 @@ void ConsoleCommands::handleSettingsLine(const char *line) {
       case REMOTE_OUT_OF_RANGE:  consolePrintln("ERR out of range");  return;
       default:                   break;
     }
-    m_.host.setLearnedValue(name, profile, seconds);
+    m_.control.setLearnedValue(name, profile, seconds);
     printRemoteDelay(name, seconds);
     return;
   }
@@ -158,7 +159,7 @@ void ConsoleCommands::handleCalibrationLine(const char *line, uint32_t now) {
     return;
   }
   if (strcmp(name, "stop") == 0) {
-    if (!m_.host.stopCalibration("asked")) {
+    if (!m_.control.stopCalibration("asked")) {
       consolePrintln("CAL nothing to stop");
     }
     return;
@@ -194,7 +195,7 @@ void ConsoleCommands::handleCalibrationLine(const char *line, uint32_t now) {
     return;
   }
   // The control checks again with its real state (a command of this very pass may have started something): the same answer as above
-  if (!m_.host.startCalibration(step, now, (uint8_t)level)) {
+  if (!m_.control.startCalibration(step, now, (uint8_t)level)) {
     consolePrintln("ERR busy");
   }
 }
@@ -211,7 +212,7 @@ void ConsoleCommands::handleValveLine(const char *line) {
     consolePrintln("VALVE ? (o 1 opens, o 0 closes)");
     return;
   }
-  if (!m_.host.openValve(open)) {
+  if (!m_.control.openValve(open)) {
     consolePrintln("VALVE refused (busy)");
     return;
   }
@@ -221,16 +222,16 @@ void ConsoleCommands::handleValveLine(const char *line) {
 // The transducer reads 0 bar now (the user knows it: the machine at rest, the pressure let out by a flush): the ratio of its filtered
 // pressure becomes the zero, kept in the EEPROM. Refused out of 0.4..0.6 V (a pressure left in the circuit, or another transducer).
 void ConsoleCommands::calibratePressureZero() {
-  const float before = m_.pressure.zeroRatio();
-  const float ratio = before + m_.pressure.bar() * (PRESSURE_SPAN_RATIO / PRESSURE_FULL_SCALE_BAR);
+  const float before = m_.control.pressureZero();
+  const float ratio = before + m_.control.pressureBar() * (PRESSURE_SPAN_RATIO / PRESSURE_FULL_SCALE_BAR);
   char line[96], was[12], now[12], bar[12];
-  formatFixed(bar, sizeof(bar), m_.pressure.bar(), 2);
+  formatFixed(bar, sizeof(bar), m_.control.pressureBar(), 2);
   if (!(ratio >= PRESSURE_ZERO_MIN_RATIO && ratio <= PRESSURE_ZERO_MAX_RATIO)) {
     snprintf(line, sizeof(line), "ERR zero refused: it reads %s bar, out of 0.4..0.6 V (pressure left in the circuit?)", bar);
     consolePrintln((const char *)line);
     return;
   }
-  m_.host.setPressureZero(ratio);
+  m_.control.setPressureZero(ratio);
   formatFixed(was, sizeof(was), before * 100.0f, 2);   // in % of the 5 V
   formatFixed(now, sizeof(now), ratio * 100.0f, 2);
   snprintf(line, sizeof(line), "CAL ZERO %s %% of 5 V (was %s %%, it read %s bar)", now, was, bar);

@@ -21,12 +21,7 @@
 #pragma once
 #include <Arduino.h>
 #include "../config/Config.h"
-
-enum PressureCalibrationStep : uint8_t {
-  PRESSURE_CAL_NONE = 0,
-  PRESSURE_CAL_OPV,
-  PRESSURE_CAL_FILTER
-};
+#include "../model/PressureCalibrationStep.h"   // PRESSURE_CAL_NONE, _OPV, _FILTER: the console names them too
 
 class PressureCalibration {
   public:

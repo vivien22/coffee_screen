@@ -1,0 +1,15 @@
+/*
+  PressureCalibrationStep: the steps of the calibration of the pressure that drive the pump (pump/PressureCalibration.h), by name.
+
+  Here, in model/, because the name of a step travels between layers that do not know each other: the console reads it on its line
+  ("c opv", "c filter") and asks for it through model/ConsoleRequests.h; the control starts it.
+*/
+
+#pragma once
+#include <stdint.h>
+
+enum PressureCalibrationStep : uint8_t {
+  PRESSURE_CAL_NONE = 0,
+  PRESSURE_CAL_OPV,
+  PRESSURE_CAL_FILTER
+};
