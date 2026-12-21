@@ -1,4 +1,4 @@
-# The machine (machine/): host tests of the logic (no Arduino needed), static analysis, the build of the firmware for the Nano and
+# The machine (machine/): host tests of the logic (no Arduino needed), the layers of the folders, static analysis, the build of the firmware for the Nano and
 # its size, on every push and pull request that touches the machine (the bridge has bridge.yml, the Android app app.yml)
 name: machine
 on:
@@ -21,6 +21,12 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: ./test/run.sh
+  layers:
+    # Who includes whom between the folders of src/: the table of tools/check_layers.sh
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: ./tools/check_layers.sh
   firmware:
     # The firmware is built for the Nano R4 (the machine); tools/check_flash.sh shows the flash size and fails over the RAM budget.
     name: firmware (${{ matrix.name }})

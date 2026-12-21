@@ -1,7 +1,7 @@
 #!/bin/sh
 # Every check of the repository (the machine and the bridge) in one run, with a SHORT report: one line per step, the details only of
 # what fails. Made to be run by Claude on the PC of the machine: a few lines to read instead of whole logs.
-#   sh tools/check.sh                  machine: host tests, firmware build, tool builds, cppcheck, self-test of the journal page;
+#   sh tools/check.sh                  machine: host tests, layers, firmware build, tool builds, cppcheck, self-test of the journal page;
 #                                      bridge: host tests and build
 #   sh tools/check.sh app              the same, then the Android app is built
 #   sh tools/check.sh versions         only what runs (asked to the bridge) against what this tree builds, for the R4 and the bridge
@@ -84,6 +84,13 @@ else
   for exe in $(grep -oE "^test_[a-z_]+: .*FAIL" "$LOG/tests.log" | cut -d: -f1); do
     "${TMPDIR:-/tmp}/coffee_screen_test/$exe" 2>&1 | grep "FAIL line" | head -10
   done
+fi
+
+# 1b. the layers: who includes whom between the folders of src/ (the table of machine/tools/check_layers.sh)
+if sh tools/check_layers.sh >"$LOG/layers.log" 2>&1; then
+  echo "ok   $(cat "$LOG/layers.log")"
+else
+  fail "layers" "$LOG/layers.log" "" 30
 fi
 
 # 2. firmware build: the size, or the errors
