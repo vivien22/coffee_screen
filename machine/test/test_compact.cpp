@@ -6,10 +6,9 @@
 #include <cstdlib>
 #include <vector>
 #include "src/config/Config.h"
-#define private public   // (drawNewScreen: a fresh profile screen)
 #include "src/display/ScreenController.h"
 #include "ScreenRig.h"   // the screen with the editor of the machine (step 1b)
-#undef private
+#include "ScreenControllerTestAccess.h"   // drawNewScreen() (a fresh profile screen), durationSizeFor()
 #include "src/display/Layout.h"
 #include "TestSupport.h"
 
@@ -261,10 +260,10 @@ int main() {
     const Picture atRest = snapshot();
     for (int when : {1, 100, 700, 1300}) {
       sc.setSettingsMode(true); sc.setSettingsBlink(true);
-      CHECK(sc.durationSize(PARAMETER_VOLUME) == TEXT_SIZE_LARGE);
+      CHECK(durationSizeFor(sc, PARAMETER_VOLUME) == TEXT_SIZE_LARGE);
       run(sc, when);
       sc.setSettingsMode(false);
-      CHECK(sc.durationSize(PARAMETER_VOLUME) == TEXT_SIZE_SMALL);
+      CHECK(durationSizeFor(sc, PARAMETER_VOLUME) == TEXT_SIZE_SMALL);
       settle(sc);
       CHECK(differences(atRest, snapshot()) == 0);
     }
@@ -289,7 +288,7 @@ int main() {
     settle(sc);
     CHECK(sc.profileScreen());
     const Picture incremental = snapshot();
-    sc.drawNewScreen();   // a fresh profile screen of the same profile
+    drawNewScreen(sc);   // a fresh profile screen of the same profile
     const int diff = differences(incremental, snapshot());
     if (diff) printf("profile screen, round %d (%d turns): %d pixels differ\n", round, turns, diff);
     CHECK(diff == 0);

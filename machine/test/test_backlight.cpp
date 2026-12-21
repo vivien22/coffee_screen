@@ -5,11 +5,10 @@
 // stub; analogWrite() of the stub calls a hook that looks at the frame buffer at that very moment.
 #include <cstdio>
 #include <vector>
-#define private public
 #include "src/config/Config.h"
 #include "src/display/ScreenController.h"
 #include "ScreenRig.h"   // the screen with the editor of the machine (step 1b)
-#undef private
+#include "ScreenControllerTestAccess.h"   // backlightOf(), drawNewScreen(), standbyPictureShown()
 #include "src/display/Layout.h"
 #include "TestSupport.h"
 
@@ -92,7 +91,7 @@ static size_t checkFade(uint32_t oldHash, bool newScreenDiffers = true) {
 
 // A complete redraw of the state: what the screen must show when everything has settled
 static Picture completeRedraw(ScreenRig &sc) {
-  sc.drawNewScreen();
+  drawNewScreen(sc);
   sc.update(t);
   return snapshot();
 }
@@ -102,7 +101,7 @@ int main() {
   ScreenRig sc;
   ready(sc);
   CHECK(events.back().value == 255);      // the start-up fade in ended
-  CHECK(sc.backlight_.level() == 255);
+  CHECK(backlightOf(sc).level() == 255);
 
   // ---- the start-up: the welcome picture is drawn in the dark, then the backlight rises to full in steps (no jump)
   CHECK(events.size() > 8 && events[0].value == 0);
@@ -160,8 +159,8 @@ int main() {
   events.clear();
   sc.enterSteaming();
   run(sc, BACKLIGHT_FADE_OUT_MS + 60);      // dark, drawn, rising
-  CHECK(sc.backlight_.phase() == BacklightFade::IN);
-  const int level = sc.backlight_.level();
+  CHECK(backlightOf(sc).phase() == BacklightFade::IN);
+  const int level = backlightOf(sc).level();
   CHECK(level > 0 && level < 255);
   const uint32_t steamHash = hashOf();
   CHECK(steamHash != oldHash);
@@ -197,12 +196,12 @@ int main() {
   sc.standbyScreenOff();
   CHECK(sc.animating());                    // going dark
   run(sc, BACKLIGHT_FADE_OUT_MS + 100);
-  CHECK(sc.backlight_.level() == 0 && !sc.animating());
+  CHECK(backlightOf(sc).level() == 0 && !sc.animating());
   run(sc, 3000);
-  CHECK(sc.backlight_.level() == 0 && !sc.animating());
+  CHECK(backlightOf(sc).level() == 0 && !sc.animating());
   sc.leaveStandby();
   settle(sc);
-  CHECK(sc.backlight_.level() == 255 && completeRedraw(sc) == snapshot());
+  CHECK(backlightOf(sc).level() == 255 && completeRedraw(sc) == snapshot());
 
   // ---- standby entered then left before the picture was drawn: the real screen comes back, nothing is left of a picture
   oldHash = hashOf();
@@ -213,7 +212,7 @@ int main() {
   sc.leaveStandby();
   settle(sc);
   checkFade(oldHash, false);
-  CHECK(sc.backlight_.level() == 255 && !sc.standbyShown_);
+  CHECK(backlightOf(sc).level() == 255 && !standbyPictureShown(sc));
   CHECK(snapshot() == completeRedraw(sc));
   CHECK(snapshot().size() == before.size());
 

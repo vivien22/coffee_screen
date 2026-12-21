@@ -179,6 +179,8 @@ class ScreenController {
     void showScaleBattery(int8_t percent);
 
   private:
+    friend struct ScreenControllerTestAccess;   // the host tests (test/stubs/ScreenControllerTestAccess.h)
+
     bool batteryShown() const { return battery_ != NO_BATTERY && volumeTagShown_ == PHASE_TAG_NONE; }
     // The number of the volume field: the volume given, the weight or the battery of the scale
     int16_t volumeField(int16_t volume) const { return batteryShown() ? battery_ : weightShown() ? weightTenths_ : volume; }

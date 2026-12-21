@@ -3,10 +3,10 @@
 // the target, the loss and the wait. The real ScreenController and Display.cpp draw into the frame buffer of the GFX stub.
 #include <cstdio>
 #include <cmath>
-#define private public
 #include "src/config/Config.h"
 #include "src/display/ScreenController.h"
 #include "ScreenRig.h"   // the screen with the editor of the machine (step 1b)
+#include "ScreenControllerTestAccess.h"   // backlightOf(): the phase of the fade of the backlight
 #include "src/display/Layout.h"
 #include "src/display/DisplayText.h"
 #include "TestSupport.h"
@@ -120,19 +120,19 @@ int main() {
   change.enterStandby();
   change.showWaterSent(90.0f, 0.0f);                 // more water while the old screen fades out
   int outFrames = 0;
-  while (change.backlight_.phase() == BacklightFade::OUT) {
+  while (backlightOf(change).phase() == BacklightFade::OUT) {
     now_ += 10;
     change.update(now_);
     outFrames++;
     CHECK(outFrames < 1000);
-    if (change.backlight_.phase() == BacklightFade::OUT) CHECK(ringPixels() == before);   // untouched until it is dark
+    if (backlightOf(change).phase() == BacklightFade::OUT) CHECK(ringPixels() == before);   // untouched until it is dark
   }
   change.leaveStandby();
   for (int i = 0; i < 400; i++) {
     now_ += 10;
     change.update(now_);
   }
-  CHECK(change.backlight_.phase() == BacklightFade::STEADY);
+  CHECK(backlightOf(change).phase() == BacklightFade::STEADY);
   CHECK(ringPixels() == full);                       // the ring was redrawn with the screen, at the water of that moment
 
   if (fails == 0) printf("test_arc_progress: ALL OK\n");
