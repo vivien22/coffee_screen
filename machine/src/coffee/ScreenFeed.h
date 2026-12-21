@@ -9,9 +9,9 @@
 
   It keeps what only the screen needs to know between two passes: whether the last pass shown had an extraction (to show its end
   once), the phase it was in, the result kept for EXTRACTION_RESULT_DISPLAY_MS, the arc kept while the drops of a weighed extraction
-  are measured, the battery of the scale shown for a moment, the target shown a moment after a turn. The machine reads some of it
-  (resultShown(), arcOnDrops(), wasExtracting()) and tells it what the snapshot cannot say: the events of the user and of the console
-  (a battery line came, the target was turned, a flush started, the result was dropped).
+  are measured, the battery of the scale shown for a moment, the target shown a moment after a turn. The machine decides NOTHING with
+  it (step 10: on the ESP32 the control task would read the state of the interface task); it only tells it what the snapshot cannot
+  say: the events of the user and of the console (a battery line came, the target was turned, a flush started, the result was dropped).
 
   The gestures that draw at once (the arc of the encoder held, the profile screen, the start of an extraction or a flush) still call
   the screen themselves (CoffeeMachine; UserInput at step 4a): they happen in section 1 of a pass, before its snapshot, and must
@@ -47,10 +47,8 @@ class ScreenFeed {
       return was;
     }
 
-    // ----- What the machine reads -----
-    bool resultShown() const { return resultShown_; }       // the values of an extraction are still on the screen
-    bool arcOnDrops() const { return arcOnDrops_; }         // the ring is the one of the drops after a weighed extraction
-    bool wasExtracting() const { return wasExtracting_; }   // something ran in the last pass shown: its end is not shown yet
+    // The values of an extraction are still on the screen: for the tests only, the machine decides nothing with it
+    bool resultShown() const { return resultShown_; }
 
   private:
     void showWeighedArc(const MachineSnapshot &s);   // the progress arc of an extraction weighed by the scale
@@ -64,6 +62,7 @@ class ScreenFeed {
     bool resultShown_ = false;        // the values of an extraction are still on the screen
     bool resultBeforeFlush_ = false;  // they were when the flush started: they come back at its end
     uint32_t resultShownUntil_ = 0;   // end of that display (EXTRACTION_RESULT_DISPLAY_MS after the end)
+    bool wasSettling_ = false;        // the water after the stop was still counted in the last pass shown: its end brings the final volume
     bool arcOnDrops_ = false;         // the arc of a weighed extraction stays after its stop, while the drops are measured
     uint32_t targetShownUntil_ = 0;   // the target stays on the screen, not the weight of the scale, until then
     bool scaleBatteryShown_ = false;  // the battery of the scale is shown, until scaleBatteryUntil_

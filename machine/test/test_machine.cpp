@@ -783,6 +783,7 @@ static void steaming(){
   for(int i=0;i<(int)(COOLDOWN_FIRST_PULSE_MS/100)+5;i++){ t+=100; m.flow_.in+=0.5f; m.update(); }   // the first pulse has water
   for(int i=0;i<(int)((COOLDOWN_REST_MS+COOLDOWN_NO_FLOW_MS)/100)+5 && cooldown(m).active();i++){ t+=100; m.update(); }   // the second has none
   CHECK(!cooldown(m).active() && cooldown(m).end()==COOLDOWN_NO_WATER && !PUMPON && pins[PIN_VALVE_RELAY]==0);
+  CHECK(m.screen_.dropBlink_.blinking());   // the drop blinks from the pass that found the error (ScreenFeed, from the snapshot)
   t+=100; m.update(); CHECK(!m.screen_.coolingDown() && m.extraction_.hasNoWaterError());
   pushButton(m); releaseButton(m); CHECK(!m.extraction_.hasNoWaterError() && !m.extraction_.isActive());   // the start button clears it
   probeAt(DEFAULT_TEMPERATURE+TEMPERATURE_OFFSET);
@@ -1818,4 +1819,30 @@ static void journalNotified(){
   printf("journal notified: ok\n");
 }
 
-int main(){ selectButton(); SPI.hook=answer; probeAt(93.0); scenario(); water(); autoSave(); noWater(); temperatureError(); startup(); manualMode(); calibration(); turnOverResult(); startButton(); journal(); coldBoiler(); remoteSettings(); bootLog(); steaming(); steamTimeout(); steamSwitch(); flashOutsideExtraction(); stopDelay(); weighed(); weighedArc(); standby(); boilerOff(); overpressure(); profiles(); ownValuesAndCycle(); manualAndTime(); pressureCalibration(); settingsNavigation(); holdArc(); tare(); scaleBattery(); regulationGrid(); pumpPassesCounted(); journalAndScreenApart(); slowPassJournaled(); screenOffNever(); journalNotified(); snapshot(); printf(fails?"%d FAIL\n":"ALL OK\n",fails); return fails!=0; }
+// The pass where the water after the stop is final (ScreenFeed, from the snapshot): the final volume is shown in that very pass, and the
+// line of the journal, ready in it too, is not written before it is drawn: in a later pass
+static void settledShownThenWritten(){
+  memset(EEPROM.mem,0xFF,sizeof(EEPROM.mem)); SettingsStore st; st.load(); SAVE(st,preinfusion,0); SAVE(st,preinfusionWait,0); SAVE(st,volume,20);
+  CoffeeMachine m; t=1000; m.begin();
+  for(int i=0;i<100;i++){ t+=10; m.update(); }
+  m.handleStartButton(); const unsigned long t0=t;
+  for(int i=0;i<3000 && m.extraction_.isActive();i++){ t+=10; m.flow_.in=(t-t0)*0.005f; m.flow_.rate=300; m.update(); }
+  m.flow_.rate=0;
+  CHECK(m.extraction_.settlePending() && m.busy());   // (its end counted, not shown yet or the water still coming: nothing from the console)
+  const uint16_t atStop=m.extraction_.volumeMl(); m.flow_.in=m.flow_.in+6.0f;   // the water of the stop
+  bool seen=false;
+  for(int i=0;i<1000 && !seen;i++){
+    t+=10; const int ops=EEPROM.blockOps; m.update();
+    if(!m.extraction_.settlePending()){
+      seen=true;
+      CHECK(m.extraction_.volumeMl()>atStop && m.screen_.volumeShown_==(int)m.extraction_.volumeMl() && resultShown(m));
+      CHECK(m.journal_.writePending() && EEPROM.blockOps==ops);
+    }
+  }
+  CHECK(seen);
+  for(int i=0;i<100;i++){ t+=10; m.update(); }
+  CHECK(!m.journal_.writePending() && !m.busy());
+  printf("settled shown then written: ok\n");
+}
+
+int main(){ selectButton(); SPI.hook=answer; probeAt(93.0); scenario(); water(); autoSave(); noWater(); temperatureError(); startup(); manualMode(); calibration(); turnOverResult(); startButton(); journal(); coldBoiler(); remoteSettings(); bootLog(); steaming(); steamTimeout(); steamSwitch(); flashOutsideExtraction(); stopDelay(); weighed(); weighedArc(); standby(); boilerOff(); overpressure(); profiles(); ownValuesAndCycle(); manualAndTime(); pressureCalibration(); settingsNavigation(); holdArc(); tare(); scaleBattery(); regulationGrid(); pumpPassesCounted(); journalAndScreenApart(); slowPassJournaled(); screenOffNever(); journalNotified(); settledShownThenWritten(); snapshot(); printf(fails?"%d FAIL\n":"ALL OK\n",fails); return fails!=0; }

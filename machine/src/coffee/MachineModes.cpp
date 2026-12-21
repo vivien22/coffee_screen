@@ -19,9 +19,10 @@ void MachineModes::steamSwitched(bool closed) {
 }
 
 // The steaming mode starts only when nothing is going on: no extraction (its flush included), its end shown, and the water
-// that comes after the stop counted (in the steaming mode the extraction is not updated any more). True: it has started.
+// that comes after the stop counted (in the steaming mode the extraction is not updated any more). Its end is shown because the machine
+// asks this after ScreenFeed::showExtraction() (CoffeeMachine::updateScreen()). True: it has started.
 bool MachineModes::enterSteamingWhenFree(uint32_t now) {
-  if (!steamAsked_ || m_.extraction.isActive() || m_.feed.wasExtracting() || m_.extraction.settlePending() || m_.calibration.active()) {
+  if (!steamAsked_ || m_.extraction.isActive() || m_.extraction.settlePending() || m_.calibration.active()) {
     return false;   // a pressure calibration runs the pump, and the steaming mode no longer updates the flow it watches: it ends first
   }
   steamAsked_ = false;   // once: after the timeout, the switch has to be moved again

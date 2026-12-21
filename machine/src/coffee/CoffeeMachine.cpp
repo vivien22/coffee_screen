@@ -134,7 +134,10 @@ void CoffeeMachine::update() {
   {
     TaskScope task(TASK_FLASH);
     // the settings, the journal, the learned values and the curves that wait for a quiet moment (settings/StorageScheduler.h)
-    storage_.run(now, flashQuiet() && !screen_.animating());
+    // Not in the very pass where the water after the stop is final either: its volume is shown in section 4 (ScreenFeed), and a block
+    // written now (~50 ms, the line of the journal is ready) would come before it is drawn. The next pass may write.
+    const bool justSettled = snapshot_.settlePending && !extraction_.settlePending();   // (snapshot_: still the one of the last pass)
+    storage_.run(now, flashQuiet() && !screen_.animating() && !justSettled);
   }
 
   // ----- 3. Temperature, standby and heater -----
@@ -254,11 +257,6 @@ void CoffeeMachine::updateExtraction(uint32_t now) {
 
   // The delays of the stop before the target that were learned: kept for the next extractions (written by storage_)
   learning_.update();
-  // The water that came after the stop is counted: the final volume of an extraction without flush is shown again (with a
-  // flush the screen already follows it). Shown here, when it happens, and not by the screen feed (section 4): like the drop below.
-  if (extraction_.takeSettled() && extraction_.state() == EXTRACTION_FINISHED && feed_.resultShown()) {
-    screen_.showExtractionProgress(extraction_.volumeMl(), extraction_.durationSeconds());
-  }
 
   // The journal: the extraction is over (how it ended is known) and its volumes are final
   if (journal_.waiting() && extraction_.endReason() != END_NONE && !extraction_.settlePending()) {
@@ -274,10 +272,6 @@ void CoffeeMachine::updateExtraction(uint32_t now) {
       editor_.offerCalibration(extraction_.volumeMl());
     }
   }
-
-  // The drop icon blinks until the no-water error is cleared. Told here, in section 2, as before the snapshot (step 3b): an error set
-  // later in this pass (the cooldown, the dimmer) is shown in the next one; from the snapshot it would blink one pass earlier.
-  screen_.showNoWater(extraction_.hasNoWaterError());
 }
 
 // The overpressure safety (PRESSURE_MAX_BAR, asked by the user 2026-12-06): checked on every pass, in every mode (also the steaming
@@ -491,10 +485,11 @@ void CoffeeMachine::userEvent(const UserEvent &event) {
 
 // The progress arc while the encoder is held (asked by the user 2026-12-08): from ENCODER_HOLD_ARC_AFTER_MS of hold it fills from 0 to full
 // over LONG_PUSH_MS, to enter or to leave the settings mode; it goes at the release or when the long push fires (the driver gives 0
-// then). Only when nothing runs: the ring is the one of the extraction, flush and warm up (and of the drops measured after the stop).
+// then). Only when nothing runs: the ring is the one of the extraction, flush and warm up (and of the drops measured after the stop:
+// settlePending()).
 // A hold is an action: the settings mode does not time out under it.
 void CoffeeMachine::showHoldArc(uint32_t now, unsigned long held) {
-  const bool idle = !extraction_.isActive() && !extraction_.hasNoWaterError() && !extraction_.settlePending() && !feed_.arcOnDrops() &&
+  const bool idle = !extraction_.isActive() && !extraction_.hasNoWaterError() && !extraction_.settlePending() &&
                     !modes_.steaming() && !modes_.cooldown() && !modes_.standby();
   if (!idle) {
     screen_.dropHoldArc();   // an extraction has taken the ring (or starts with it empty): leave it alone
@@ -796,7 +791,7 @@ void CoffeeMachine::askTare() {
 // its drops after the stop, must not jump) and with the scale there.
 void CoffeeMachine::tareAtRest() {
   const uint32_t now = millis();
-  const bool idle = !extraction_.isActive() && !extraction_.hasNoWaterError() && !extraction_.settlePending() && !feed_.arcOnDrops() &&
+  const bool idle = !extraction_.isActive() && !extraction_.hasNoWaterError() && !extraction_.settlePending() &&
                     !modes_.steaming() && !modes_.cooldown() && !tareStartPending_;
   if (idle && cup_.scaleReady(now)) {
     askTare();
@@ -865,9 +860,10 @@ bool CoffeeMachine::validateParameter() {
 // ------------------------------------------------------------
 // What the serial console asks of the machine (console/ConsoleCommands.h, ConsoleHost).
 
-// Something runs, or has just ended: nothing may be changed from the console.
+// Something runs, or has just ended (it ran in the last snapshot: its end is not published yet, so not shown): nothing may be changed
+// from the console.
 bool CoffeeMachine::busy() const {
-  return modes_.steaming() || modes_.cooldown() || extraction_.isActive() || feed_.wasExtracting() || extraction_.settlePending();
+  return modes_.steaming() || modes_.cooldown() || extraction_.isActive() || snapshot_.active || extraction_.settlePending();
 }
 
 // What the cup counter takes from the settings: the loss and the gains of the learned stop delays (tenths in the settings). Given at the

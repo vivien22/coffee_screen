@@ -47,6 +47,15 @@ void ScreenFeed::showExtraction(const MachineSnapshot &s) {
   const bool flushJustEnded = justStopped && lastState_ == EXTRACTION_FLUSHING;
   const bool warmJustEnded = justStopped && lastState_ == EXTRACTION_WARMING;
 
+  // The water that came after the stop is counted: the final volume of an extraction without flush is shown again (a flush ends that
+  // measure, in another state). First, with resultShown_ as the last pass left it: the end of the result, below, wins.
+  if (wasSettling_ && !s.settlePending && s.state == EXTRACTION_FINISHED && resultShown_) {
+    screen_.showExtractionProgress(s.volumeMl, s.durationSeconds);
+  }
+  wasSettling_ = s.settlePending;
+
+  screen_.showNoWater(s.noWaterError);   // the drop icon blinks until the error is cleared
+
   // The unit of the volume: "g" while the volume shown is a weight. An extraction (and its result, also during the flush after it):
   // weighed by the scale to its end or not. At rest: the scale is there, so the target is a weight. The warm up counts the water (ml).
   bool grams;

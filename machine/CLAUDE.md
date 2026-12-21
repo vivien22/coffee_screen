@@ -174,7 +174,7 @@ CJMCU-111 encoder, MAX31865 + PT100, heater driven by a model of the boiler, pum
   the anticipation cap went from 8 to 20 g. While weights arrive the screen shows the weight of the scale as it is, tenths and
   negative included (asked by the user: a scale display; `ScreenController::showWeight`), except while the target is set.
   Arc of a weighed extraction (asked 2026-12-05, `ScreenFeed::showWeighedArc`): own circle for the pre-infusion in ml and for
-  the wait, none in "Auto", then weight / target, kept after the stop while the drops are measured (`ScreenFeed::arcOnDrops()`). The flow sensor mode keeps its single arc. Learning gain of the scale delay:
+  the wait, none in "Auto", then weight / target, kept after the stop while the drops are measured (`ScreenFeed::arcOnDrops_`). The flow sensor mode keeps its single arc. Learning gain of the scale delay:
   phone setting `scalegain` (0.5, was STOP_DELAY_GAIN 0.3);
   `flowgain` (0.3) is the same for the flow sensors (asked by the user 2026-12-07).
   A cup LIFTED during the measure after the stop (fixed 2026-12-11, journal #180 said 7 g for 60 g): `ScaleVolume::update()` does not follow a weight
@@ -382,9 +382,11 @@ CJMCU-111 encoder, MAX31865 + PT100, heater driven by a model of the boiler, pum
   (`showExtraction()`, then `showStatus()`); it keeps what only the screen needs between passes (the result kept 30 s, the arc of the
   drops, the battery and the target shown a moment, the phase last seen) and the machine tells it the events the snapshot cannot say
   (`scaleBatteryArrived()`, `targetTurned()`, `flushStarted()`, `dropResult()`). Still direct calls of the screen, by choice: the
-  gestures of section 1 (hold arc, profile screen, start of an extraction / flush / warm up, settings), the modes (standby, steaming,
-  cooldown) and, in section 2, the result updated after the settle and the drop of the no-water error (from the snapshot they would
-  move by one pass). When the steaming mode starts in section 4 the snapshot is taken again, so that the status shows the settings mode
+  gestures of section 1 (hold arc, profile screen, start of an extraction / flush / warm up, settings) and the modes (standby, steaming,
+  cooldown). Step 10 (2026-12-21): the machine decides nothing with `feed_` any more (`busy()` reads `snapshot_.active`, the last state
+  published; `resultShown()` is for the tests), and the drop of the no-water error and the final volume after the settle come from the
+  snapshot too (`settlePending` going to false). The data flash is not written in that very pass (`justSettled` in `update()`): the volume is
+  drawn first. When the steaming mode starts in section 4 the snapshot is taken again, so that the status shows the settings mode
   left in that very pass.
 - `coffee/UserInput` (step 4a, 2026-12-20; `input_`): the gestures. It owns the encoder, the two buttons, the steam switch, the state of
   the select push (hold, double push window) and the settings mode (`settingsMode()`, `editing()`, the timeout); it decides what a
