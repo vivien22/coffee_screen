@@ -1483,6 +1483,7 @@ static void opvSeries(){
   CHECK(std::fabs(stored-9.5f)<0.02f && EEPROM.blockOps==ops+1);
   memcpy(flashBefore+OPV_PRESSURE_ADDRESS,&stored,4); CHECK(memcmp(flashBefore,EEPROM.mem,sizeof(flashBefore))==0);
   // stopped on the way, or without the option: the value kept stays
+  for(int i=0;i<50;i++) pressureWindows(m,0.0f,1);   // (the pressure of the run before has gone)
   Serial.out.clear(); Serial.in="c opv 3 save\n"; step(m,20); opvPlateau(m,8.0f); Serial.in="c stop\n"; for(int i=0;i<50;i++) step(m,100);
   CHECK(said("1 of 3 measurements | not stored") && !said("CAL OPV stored"));
   Serial.out.clear(); Serial.in="c opv\n"; step(m,20); opvPlateau(m,8.0f); for(int i=0;i<50;i++) step(m,100);

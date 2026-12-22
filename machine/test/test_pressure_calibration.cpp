@@ -313,6 +313,60 @@ int main() {
     cal.abort("asked");
     CHECK(cal.takeLine() != nullptr && strcmp(cal.takeLine(), "CAL OPV not stored (no complete measurement)") == 0 && !cal.takeOpvToStore(bar));
   }
+  // the tank runs dry on the plateau, at any moment of it: the pressure that falls is not the one of the OPV. The measurement fails (or, cut
+  // in the very last moments, is still right), alone and as the last one of a series, and nothing false is stored
+  for (int count = 1; count <= 3; count += 2) {
+    int failed = 0;
+    for (uint32_t cut = 50; cut < PRESSURE_CAL_PLATEAU_MS; cut += 50) {
+      PressureCalibration cal; Rig rig; rig.leak = 0.34f; uint32_t now = 0, plateauAt = 0; float stored = 0.0f, plateau = 0.0f;
+      cal.start(PRESSURE_CAL_OPV_SAVE, now, rig.inMl, count);
+      std::vector<std::string> lines;
+      int climbs = 0;
+      uint8_t before = 0;
+      while (cal.active() && now < 120000) {
+        now += 5;
+        if (cal.pumpLevel() > 0 && before == 0) climbs++;
+        before = cal.pumpLevel();
+        rig.step(cal.pumpLevel(), cal.valveOpen(), 0.005f);
+        cal.update(now, rig.p, true, rig.inMl);
+        if (climbs == count && plateauAt == 0 && rig.p > rig.opv) plateauAt = now;
+        if (plateauAt && now == plateauAt + cut) { plateau = rig.p; rig.water = false; }
+        if (const char *line = cal.takeLine()) lines.push_back(line);
+      }
+      while (const char *line = cal.takeLine()) lines.push_back(line);
+      if (cal.takeOpvToStore(stored)) {
+        if (count == 1) CHECK(fabsf(stored - plateau) < 0.35f);
+        else CHECK(fabsf(stored - plateau) < 0.15f);   // (the mean of three)
+      } else {
+        failed++;
+        CHECK(has(lines, "CAL stopped: ") && has(lines, "not stored") && !has(lines, "to be stored"));
+        CHECK(count == 1 || has(lines, ", 2 of 3 measurements | not stored"));
+      }
+    }
+    CHECK(failed >= 36);   // of 39: only a cut in the last 0.15 s goes unseen
+  }
+  // the start of the pump overshoots (peak 0.85 bar over the OPV seen on the machine, 2026-12-11): the plateau after it is measured
+  {
+    PressureCalibration cal; Rig rig; rig.leak = 0.2f; rig.opv = 10.5f; uint32_t now = 0; float bar = 0.0f;
+    cal.start(PRESSURE_CAL_OPV_SAVE, now, rig.inMl);
+    while (cal.active() && now < 30000) {
+      now += 5; rig.step(cal.pumpLevel(), cal.valveOpen(), 0.005f); cal.update(now, rig.p, true, rig.inMl);
+      if (rig.p > 10.5f) rig.opv = 9.6f;
+    }
+    CHECK(cal.takeOpvToStore(bar) && bar > 9.5f && bar < 9.9f);
+  }
+  // the circuit emptied during the rest fills again, water through In, before the pressure rises (about 8 ml, seen 2026-12-22): the pressure
+  // left over at the start is not a plateau
+  {
+    PressureCalibration cal; float in = 0.0f, bar = 0.0f; uint32_t now = 0;
+    cal.start(PRESSURE_CAL_OPV_SAVE, now, in);
+    while (cal.active() && now < 30000) {
+      now += 5; in += 0.0175f;
+      const float p = now < 3000 ? 2.0f - now * 0.0005f : (now < 4000 ? 0.5f + (now - 3000) * 0.0091f : 9.6f);
+      cal.update(now, p, true, in);
+    }
+    CHECK(cal.takeOpvToStore(bar) && fabsf(bar - 9.6f) < 0.01f);
+  }
   // a series that does not reach its end: the reason, then the mean of the complete measurements
   {
     PressureCalibration cal; Rig rig; uint32_t now = 0;   // (no leak) the pressure does not fall

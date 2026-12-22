@@ -8,6 +8,8 @@
     - zero   (not here, no pump: ConsoleCommands::calibratePressureZero()): the transducer reads 0 bar now -> its zero ratio, kept in the EEPROM.
     - opv    valve CLOSED (the grouphead is shut: the water can only go back through the OPV), pump at 100 %: the pressure where the OPV
              opens, and the flow through it. Stopped at PRESSURE_CAL_STOP_BAR: the overpressure safety would lock the machine until a reboot.
+             The plateau
+             counts only while In still counts water and the pressure holds (a tank that runs dry on it fails the measurement).
              With a count ("c opv 5", asked by the user 2026-12-22: one measurement is light) as many measurements in a row, one line each,
              then their mean, min and max. Between two the pump rests until the pressure is under PRESSURE_CAL_OPV_REST_BAR, so that each
              is a new climb. The valve stays closed: the OPV leaks enough to let the pressure down, and an opened valve would empty the
@@ -102,6 +104,8 @@ class PressureCalibration {
     // The OPV: the highest pressure and when it was reached
     float peakBar_ = 0.0f;
     uint32_t peakAt_ = 0;
+    bool holdStarted_ = false;   // the end of the plateau (PRESSURE_CAL_OPV_HOLD_MS): the pressure when it began
+    float holdBar_ = 0.0f;
     // Its series: how many measurements are asked and complete, what they gave, and the rest between two (the pump off)
     uint8_t opvWanted_ = 1, opvDone_ = 0;
     float opvSum_ = 0.0f, opvMin_ = 0.0f, opvMax_ = 0.0f;

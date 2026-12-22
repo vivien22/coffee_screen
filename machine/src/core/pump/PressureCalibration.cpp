@@ -129,6 +129,7 @@ void PressureCalibration::startOpvMeasurement(uint32_t now, float inMl) {
   inAtPeak_ = inMl;
   peakBar_ = 0.0f;
   peakAt_ = now;
+  holdStarted_ = false;
 }
 
 // The OPV: the pressure climbs to the opening of the valve, then stays. The plateau is reached when the peak has not grown by
@@ -156,11 +157,25 @@ void PressureCalibration::updateOpv(uint32_t now, float bar, float inMl) {
     peakBar_ = bar;
     peakAt_ = now;
     inAtPeak_ = inMl;   // the flow through the OPV is measured on the plateau
+    holdStarted_ = false;
   }
-  // Water goes through on a real plateau. Without this the pressure left in the circuit (up to PRESSURE_CAL_OPV_REST_BAR in a series), which
-  // does not grow either when the tank is empty, would be taken for the OPV before the no-water stop comes.
-  const bool flows = inMl > inAtPeak_ + 0.05f;
-  if (flows && (uint32_t)(now - peakAt_) >= PRESSURE_CAL_PLATEAU_MS && peakBar_ > 1.0f) {
+  if (!holdStarted_ && (uint32_t)(now - peakAt_) >= PRESSURE_CAL_PLATEAU_MS - PRESSURE_CAL_OPV_HOLD_MS) {
+    holdStarted_ = true;
+    holdBar_ = bar;
+  }
+  // (Under PRESSURE_CAL_OPV_MIN_BAR it is the pressure left in the circuit, which does not grow either while the circuit fills or the tank
+  // is empty: nothing to judge, the climb or the no-water stop comes.)
+  if ((uint32_t)(now - peakAt_) >= PRESSURE_CAL_PLATEAU_MS && peakBar_ > PRESSURE_CAL_OPV_MIN_BAR) {
+    if ((uint32_t)(now - lastPulseAt_) >= PRESSURE_CAL_OPV_PULSE_MS) {
+      abort("no water counted by In on the plateau (tank empty?)");
+      return;
+    }
+    if (bar < holdBar_ - PRESSURE_CAL_OPV_HOLD_BAR || bar < peakBar_ - PRESSURE_CAL_OPV_UNDER_PEAK_BAR) {
+      formatFixed(value, sizeof(value), bar, 1);
+      snprintf(text, sizeof(text), "the pressure does not hold on the plateau (%s bar, tank empty?)", value);
+      abort(text);
+      return;
+    }
     const float seconds = (now - peakAt_) / 1000.0f;
     char flow[12];
     formatFixed(value, sizeof(value), bar, 1);

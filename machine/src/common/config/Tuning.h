@@ -31,6 +31,13 @@
 #define PRESSURE_CAL_OPV_MAX_MS       20000UL  // the OPV step gives up without a plateau
 #define PRESSURE_CAL_PLATEAU_BAR      0.1f     // the OPV plateau: the peak grows by less than this...
 #define PRESSURE_CAL_PLATEAU_MS       2000UL   // ...for this long
+// The plateau is real only if the pump still pushes water and the pressure holds: a tank that runs dry on it lets the pressure fall by some
+// 4 bar/s, without a new peak either. Not judged against the peak alone: the start of the pump overshoots (0.85 bar seen, 2026-12-11).
+#define PRESSURE_CAL_OPV_MIN_BAR      3.0f     // no plateau under this: a pressure left over while the circuit fills (OPV: 9 to 11 bar)
+#define PRESSURE_CAL_OPV_PULSE_MS     300UL    // the last pulse of In is newer than this (2 ml/s or more: one every 42 ms, 11.81 pulses/ml)
+#define PRESSURE_CAL_OPV_HOLD_MS      500UL    // over the end of the plateau, this long...
+#define PRESSURE_CAL_OPV_HOLD_BAR     0.3f     // ...the pressure falls by less than this
+#define PRESSURE_CAL_OPV_UNDER_PEAK_BAR 1.5f   // and it is not further under the peak
 // "c opv <count>": several measurements in a row. Between two the pump rests, the valve still closed, until the pressure has gone back through
 // the OPV (it lets about 0.34 ml/s per bar through from the first bar, measured 2026-12-22): each one is a new climb to the plateau.
 #define PRESSURE_CAL_OPV_COUNT_MAX    10       // a measurement takes about 5 s of pump at 100 %: a minute of it in all, spread over the rests
