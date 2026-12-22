@@ -483,7 +483,7 @@ entries: add the new one and mark the old one superseded.
   from the datasheet, the tests and the behaviours the user had asked for; quadrature decoded by a state table). The earlier
   version came from the CJMCU-111 demo of Christian Pohl (GPL v3), which does not fit the PolyForm Noncommercial licence of the
   repository; it stays in the git history and on the branches `r3` and `pid-tuning`, untouched. Same public interface, same
-  filters and tuning values; `CJMCU_111_DEBUG` is gone. On the branch `encoder-rewrite` until tried on the machine.
+  filters and tuning values; `CJMCU_111_DEBUG` is gone. Tried on the machine and validated by the user the same day.
 - **Accepted differences of behaviour (do not report them again).** A start cut in the same pass (overpressure, silent dimmer) is
   never shown on the screen. A REFUSED select push, then the settings mode and another push within 350 ms: the latter leaves the
   mode. Two gestures in the same pass are judged on the same snapshot. A value not validated is neither in force, nor written, nor
@@ -505,12 +505,12 @@ entries: add the new one and mark the old one superseded.
 - **2026-12-22, decided by the user.** Adafruit GFX is KEPT on the ESP32 (no LovyanGFX, no LVGL). Two blocks leave
   `ScreenController`: `ProfileScreen` (the profile screen) and `ProgressRing` (the progress arc and ring). Its core (pressure row,
   blinking of the settings mode, fades, temperature) stays as it is, because those are interleaved.
-- **2026-12-22 (branch `esp32-prep`, not merged).** The learned values the line `s` lists are no longer asked of the control
+- **2026-12-22.** The learned values the line `s` lists are no longer asked of the control
   (five synchronous questions of `ConsoleRequests`): `ShotLearning` publishes them in `model/LearnedValues.h` at each change and
   the console reads that. Same numbers, same lines (proved by comparing the published table with the old answers after every
   pass of every host test). `flashQuiet()`, the zero of the transducer, accepted / refused and the status lines stay questions:
   their answer depends on the state at the very moment.
-- **2026-12-22 (branch `esp32-prep`, not merged).** The snapshot counts the replacements of the settings in force
+- **2026-12-22.** The snapshot counts the replacements of the settings in force
   (`settingsReplacedCount`). It is published and NOT read yet: `CoffeeMachine::applyRemoteSettings()` still tells the interface
   in the pass of the line. Following the count in `followMachine()` would replace the draft at the screen step instead of the
   console step, so a gesture of the same pass would validate the old draft over the settings of the phone: a change of
