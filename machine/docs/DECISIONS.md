@@ -382,6 +382,8 @@ entries: add the new one and mark the old one superseded.
   it until a reboot; journalled. The limit is 12 bar (11 until 2026-12-11, asked by the user); since 2026-12-11 (asked) a reading
   over the range while the pump runs counts too.
 - **2026-12-11, asked by the user.** The OPV step of the calibration stops at 11.5 bar (10.5 before).
+- **2026-12-22, decided by the user.** Closing the steam switch does NOT stop a `c opv [count]` series: the steaming waits for the end
+  of the whole series, as it waits for any step of the calibration.
 - **2026-12-22, asked by the user.** `c opv [count] save` keeps the mean in the EEPROM: an OPTION, never automatic (the user's choice,
   the same day). Only a complete series is stored. At 8187 .. 8190, free until then beside the zero (8180): nothing moved, no
   migration. The value is only stored and shown (`b`): using it in a regulation or a safety is for the user to decide.
