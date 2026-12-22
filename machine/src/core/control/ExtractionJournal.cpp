@@ -1,10 +1,16 @@
 // ExtractionJournal.cpp: see ExtractionJournal.h
 
 #include "ExtractionJournal.h"
+#include "../storage/Flash.h"
 
 void ExtractionJournal::prepare() {
   if (writePending_) {
     write();                     // (the previous extraction is normally written long before)
+    if (writePending_) {
+      writePending_ = false;     // it could not be written, and the extraction that starts does not wait: that line is lost,
+      tail_ = false;             // with its curve (it would go under the sequence of another line)
+      recorder_.stop();
+    }
   }
   if (tail_) {
     closeCurve();                // the curve still recorded ends here
@@ -37,9 +43,12 @@ void ExtractionJournal::capture(const JournalEntry &entry) {
 }
 
 void ExtractionJournal::write() {
+  sequence_ = journal_.add(entry_);
+  if (flashWriteFailed()) {
+    return;                      // not written: the line still waits (asked again by the StorageScheduler, the same slot and sequence)
+  }
   writePending_ = false;
   changed_ = true;
-  sequence_ = journal_.add(entry_);
   if (!tail_) {
     closeCurve();                // written by the next passes (stepCurve())
   }
@@ -56,6 +65,10 @@ void ExtractionJournal::closeCurve() {
 void ExtractionJournal::setLastCal(uint8_t weight) {
   if (writePending_) {
     write();   // the line has to be in the journal to receive the weight (no extraction is going on here)
+  }
+  if (writePending_) {
+    entry_.cal = weight;   // the line could not be written: the weight goes with it when it is
+    return;
   }
   journal_.setLastCal(weight);
   changed_ = true;

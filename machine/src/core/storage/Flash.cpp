@@ -19,6 +19,17 @@ void flashGet(int address, void *data, uint16_t size) {
   }
 }
 
+static bool lastWriteFailed = false;   // a block of the last flashWrite() could not be written
+static uint16_t failures = 0;          // the blocks that could not be written since the start
+
+bool flashWriteFailed() {
+  return lastWriteFailed;
+}
+
+uint16_t flashFailures() {
+  return failures;
+}
+
 // Is a byte of the block different from what is wanted?
 static bool blockChanges(const FlashRange *ranges, uint8_t count, int block) {
   const int blockStart = block * FLASH_BLOCK_BYTES;
@@ -43,7 +54,10 @@ static bool writeBlock(const FlashRange *ranges, uint8_t count, int block) {
   PerfScope scope(PERF_FLASH);
 
 #ifdef ARDUINO_STUB
-  if (EEPROM.refuses) {
+  if (EEPROM.refuses || EEPROM.failOps > 0) {
+    if (EEPROM.failOps > 0) {
+      EEPROM.failOps--;   // a test asks for some blocks that cannot be written (refuses: none can)
+    }
     return false;
   }
   EEPROM.blockOps++;   // the EEPROM of the tests counts the operations as the board does
@@ -51,7 +65,7 @@ static bool writeBlock(const FlashRange *ranges, uint8_t count, int block) {
   veeprom &flash = veeprom::getInstance();   // what EEPROM.put() does, for the whole block at once
   uint32_t bytesToEnd = 0;
   if (flash.read_block(blockStart, bytesToEnd) != ReadStatus::ALLOCATED) {
-    return false;   // no memory for the page: nothing written, the next call tries again
+    return false;   // no memory for the page: nothing written (flashWriteFailed(): whoever asked keeps it and asks again)
   }
 #endif
 
@@ -94,9 +108,16 @@ uint8_t flashWrite(const FlashRange *ranges, uint8_t count) {
   }
 
   uint8_t operations = 0;
+  lastWriteFailed = false;
   for (int block = first; first >= 0 && block <= last; block++) {
-    if (blockChanges(ranges, count, block) && writeBlock(ranges, count, block)) {
+    if (!blockChanges(ranges, count, block)) {
+      continue;
+    }
+    if (writeBlock(ranges, count, block)) {
       operations++;
+    } else {
+      lastWriteFailed = true;
+      failures++;
     }
   }
   return operations;

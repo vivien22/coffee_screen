@@ -15,6 +15,9 @@
   The settings are the machine's, those in force (a reference): what is being edited is not in them. The writes that cannot wait (before an extraction starts, CAL validated) are done by
   their owners; only saveSettingsNow() is here, to forget what was waiting.
 
+  A block that could not be written (storage/Flash.h, flashWriteFailed()) is not lost: its owner keeps it pending, and run() asks
+  again FLASH_RETRY_MS later, as long as it takes.
+
   On the ESP32 this is the storage task.
 */
 
@@ -73,4 +76,6 @@ class StorageScheduler {
     uint32_t settingsChangedAt_ = 0;
     bool opvPending_ = false;         // a pressure of the OPV waits to be written
     float opvBar_ = 0.0f;
+    bool retryWait_ = false;          // a block could not be written at failedAt_: nothing is asked before FLASH_RETRY_MS
+    uint32_t failedAt_ = 0;
 };

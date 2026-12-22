@@ -6,6 +6,7 @@
 #include "../../hw/platform/ConsoleOut.h"
 #include "../../hw/platform/FormatFixed.h"
 #include "BootLog.h"
+#include "Flash.h"
 
 void StorageScheduler::saveSettings() {
   settingsPending_ = true;
@@ -13,8 +14,8 @@ void StorageScheduler::saveSettings() {
 }
 
 void StorageScheduler::saveSettingsNow() {
-  settingsPending_ = false;
   store_.save(settings_);
+  settingsPending_ = flashWriteFailed();   // not written: they wait again, for run() (the extraction that starts does not wait)
 }
 
 void StorageScheduler::saveOpvPressure(float bar) {
@@ -26,6 +27,11 @@ void StorageScheduler::run(uint32_t now, bool quiet) {
   if (!quiet) {
     return;
   }
+  if (retryWait_ && (uint32_t)(now - failedAt_) < FLASH_RETRY_MS) {
+    return;   // a block could not be written a moment ago: what waits is asked again later, not in every pass
+  }
+  retryWait_ = false;
+  const uint16_t failuresBefore = flashFailures();
 
   if (journal_.writePending()) {
     journal_.write();
@@ -40,8 +46,8 @@ void StorageScheduler::run(uint32_t now, bool quiet) {
     consoleStart(true);
     consolePrintln((const char *)line);
   } else if (settingsPending_ && (uint32_t)(now - settingsChangedAt_) >= SETTINGS_SAVE_DELAY_MS) {
-    settingsPending_ = false;
     store_.save(settings_);
+    settingsPending_ = flashWriteFailed();
   } else if (journal_.curvePending()) {
     journal_.stepCurve();
   } else if (journal_.takeChanged()) {   // the line and its curve are in the flash: whoever keeps a copy reads them now
@@ -49,5 +55,11 @@ void StorageScheduler::run(uint32_t now, bool quiet) {
     consolePrintln("NEWSHOT");
   } else if (bootLogPending() && now >= BOOT_LOG_WRITE_DELAY_MS) {
     bootLogWrite();   // the cause of this start, once the board has run a while (BootLog.h)
+  }
+
+  // Each owner kept what it could not write (it is still pending): the next try comes FLASH_RETRY_MS later
+  if (flashFailures() != failuresBefore) {
+    retryWait_ = true;
+    failedAt_ = now;
   }
 }

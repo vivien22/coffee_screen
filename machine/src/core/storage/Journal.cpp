@@ -260,18 +260,25 @@ bool Journal::stepCurve() {
   const int end = address_ + CURVE_HEADER_SIZE + (int)bytes_;
   const bool headInHeaderBlock = address_ / FLASH_BLOCK_BYTES == CURVE_HEAD_ADDRESS / FLASH_BLOCK_BYTES;
   switch (stage_) {
+    // (a part that could not be written stays the next one: the stage does not move)
     case STAGE_SECOND_BLOCK:
       writePart(boundary_, end, false);
-      stage_ = STAGE_FIRST_BLOCK;
+      if (!flashWriteFailed()) {
+        stage_ = STAGE_FIRST_BLOCK;
+      }
       return true;
     case STAGE_FIRST_BLOCK:
       writePart(address_, end < boundary_ ? end : boundary_, headInHeaderBlock);
-      stage_ = headInHeaderBlock ? STAGE_NONE : STAGE_HEAD;
+      if (!flashWriteFailed()) {
+        stage_ = headInHeaderBlock ? STAGE_NONE : STAGE_HEAD;
+      }
       return stage_ != STAGE_NONE;
     case STAGE_HEAD:
       flashWrite(CURVE_HEAD_ADDRESS, head_, 2);
-      stage_ = STAGE_NONE;
-      return false;
+      if (!flashWriteFailed()) {
+        stage_ = STAGE_NONE;
+      }
+      return stage_ != STAGE_NONE;
     default:
       return false;
   }

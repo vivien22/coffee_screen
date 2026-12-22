@@ -462,7 +462,8 @@ the phone. A debug APK is signed with the key of the computer that built it: one
 The tab **Settings** of the app, and of `web/journal_viewer.html` in Chrome or Edge on a PC, uses the command `s`. It is a line: `s` and a newline lists the settings, one `SET <name> <value> <min> <max> <default>
 <lowest>` line each between `SETTINGS` and `END`; `s <name> <value>` changes one and answers `OK <name> <value>` once it is applied
 and written, or `ERR <reason>`. A change is refused (`ERR busy`) during an extraction, a flush, a warm up, the steaming mode and
-its cooldown; a value outside its limits is refused (`ERR out of range`). The app is not needed: any serial monitor does.
+its cooldown; a value outside its limits is refused (`ERR out of range`). `ERR not saved`: the value is applied but a block of the
+data flash could not be written, send the line again. The app is not needed: any serial monitor does.
 
 **Each profile keeps its own** brewing temperature, volume, pre-infusion, wait, flow limit, pump level and timeout of the
 pre-infusion, and loss (2026-12-08). The list has a line `PROFILE <slot> <1 = chosen on the machine> <name>` per profile, `EDIT <slot>`,

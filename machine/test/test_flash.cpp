@@ -57,5 +57,26 @@ int main() {
   // the last block of the data flash
   CHECK(flashWrite(8190, e, 2) == 1 && EEPROM.mem[8191] == e[1]);
 
+  // a block that cannot be written: nothing changes, it is said and counted; asking again writes it
+  {
+    const uint16_t failures = flashFailures();
+    uint8_t f[4] = {1, 2, 3, 4};
+    memset(EEPROM.mem + 2000, 0xFF, 100);
+    EEPROM.blockOps = 0;
+    EEPROM.failOps = 1;
+    CHECK(flashWrite(2000, f, sizeof(f)) == 0 && flashWriteFailed() && flashFailures() == failures + 1 && EEPROM.mem[2000] == 0xFF && EEPROM.blockOps == 0);
+    CHECK(flashWrite(2000, f, sizeof(f)) == 1 && !flashWriteFailed() && flashFailures() == failures + 1 && memcmp(EEPROM.mem + 2000, f, 4) == 0);
+    // two blocks, the first one fails: the second is written, the call says one failed
+    uint8_t two[40]; memset(two, 0x55, sizeof(two));
+    EEPROM.failOps = 1;
+    CHECK(flashWrite(3050, two, sizeof(two)) == 1 && flashWriteFailed() && flashFailures() == failures + 2 && EEPROM.mem[3089] == 0x55 && EEPROM.mem[3050] != 0x55);
+    CHECK(flashWrite(3050, two, sizeof(two)) == 1 && !flashWriteFailed() && EEPROM.mem[3050] == 0x55);
+    // nothing to write is not a failure, and forgets the last one
+    EEPROM.failOps = 1; f[0] = 9;
+    CHECK(flashWrite(2000, f, sizeof(f)) == 0 && flashWriteFailed());
+    CHECK(flashWrite(3050, two, sizeof(two)) == 0 && !flashWriteFailed());
+    CHECK(flashWrite(2000, f, sizeof(f)) == 1 && EEPROM.mem[2000] == 9);
+  }
+
   printf(fails ? "%d FAIL\n" : "ALL OK\n", fails); return fails != 0;
 }

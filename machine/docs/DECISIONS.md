@@ -275,6 +275,11 @@ entries: add the new one and mark the old one superseded.
   the flash: the bridge then reads `j` again.
 - **2026-12-21.** The settings read by the journal line are those the extraction STARTED with (a bug of settings read after the
   stop, fixed apart).
+- **2026-12-22 (review).** A block of the data flash that could not be written was lost without a trace (every caller had already
+  cleared its pending flag). `flashWriteFailed()` / `flashFailures()` say it: the line of the journal, the learned values, the
+  settings, the pieces of the curve and the cause of the start stay pending and the scheduler asks again every `FLASH_RETRY_MS`
+  (1 s); `s <name> <value>` answers `ERR not saved` instead of `OK`. Not retried: what must be written just before a start or a
+  change of profile (one try, the pump does not wait), the CAL weight of a line already written, the zero of `c zero`.
 
 ## 7. Console, phone, bridge and app
 

@@ -144,10 +144,12 @@ class Journal {
     void beginCurve(uint8_t sequence, const uint8_t *samples, uint16_t count, bool weighed = false, bool pressure = false, bool pump = false,
                     bool setpoint = false, bool heat = false);
     // Writes the next part: ONE block operation of the data flash (the part of the record in its second block, then the block of its
-    // header, then the head when it is in another block). Returns true while there is more to write.
+    // header, then the head when it is in another block). Returns true while there is more to write. A part that could not be written
+    // (storage/Flash.h, flashWriteFailed()) is still the next one.
     bool stepCurve();
-    // Writes what remains, at once (before the samples are needed for another curve)
-    void flushCurve() { while (stepCurve()) {} }
+    // Writes what remains, at once (before the samples are needed for another curve): one try per part, and what could not be
+    // written by then is dropped (the extraction that starts does not wait, and its curve takes the buffer)
+    void flushCurve() { for (uint8_t part = 0; part < 3 && stepCurve(); part++) {} stage_ = STAGE_NONE; }
     bool curvePending() const { return stage_ != STAGE_NONE; }
 
     // The curve of the extraction with this sequence number, into samples (CURVE_BYTES bytes), with its flags. Returns false if the chain

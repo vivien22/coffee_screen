@@ -42,6 +42,13 @@ struct FlashRange {
 // Writes the ranges. Returns the number of block operations done (0 when every byte is already as wanted).
 uint8_t flashWrite(const FlashRange *ranges, uint8_t count);
 
+// A block may fail to be written (no memory for its page, or the erase / program refused): nothing says so in the bytes, which stay
+// as they were. flashWriteFailed(): the LAST flashWrite() left at least one block unwritten: whoever has something that waits keeps
+// it and asks again later (a write is only the bytes that differ: asking again is harmless). flashFailures(): how many blocks since the
+// start, for whoever answers "saved" after several writes (the console).
+bool flashWriteFailed();
+uint16_t flashFailures();
+
 // One range
 inline uint8_t flashWrite(int address, const void *data, uint16_t size) {
   const FlashRange range = {address, data, size};

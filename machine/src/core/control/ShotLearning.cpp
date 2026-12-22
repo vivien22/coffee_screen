@@ -1,6 +1,7 @@
 // ShotLearning.cpp: the values learned from the extractions (stop delays, barloss, first drop), kept, given and written.
 
 #include "ShotLearning.h"
+#include "../storage/Flash.h"
 #include "../volume/LossCalibration.h"
 #include "../../common/model/ShotProfile.h"
 #include <string.h>
@@ -79,23 +80,26 @@ void ShotLearning::keepBarLoss(float before) {
 }
 
 // ONE block operation of the data flash, in the order of the priorities of StorageScheduler::run()
+// A value that could not be written (storage/Flash.h) still waits: the scheduler asks again.
 void ShotLearning::writeNext() {
   if (stopDelayPending_) {
-    stopDelayPending_ = false;
     store_.saveProfileStopDelay(profile_, cup_.flowStopDelaySeconds());   // each profile has its own
+    stopDelayPending_ = flashWriteFailed();
   } else if (barLossPending_) {
-    barLossPending_ = false;
     store_.saveBarLoss(profile_, barLoss_);
+    barLossPending_ = flashWriteFailed();
   } else if (firstDropPending_) {
     saveFirstDrop();
+    firstDropPending_ = flashWriteFailed();
   } else if (scaleStopDelayPending_) {
-    scaleStopDelayPending_ = false;
     store_.saveScaleStopDelay(cup_.scaleStopDelaySeconds());
+    scaleStopDelayPending_ = flashWriteFailed();
   }
   publish();   // what was written is read back from the data flash, which rounds it
 }
 
-// The flow delay of the last extraction, if it was not written yet: before another one is read or written (nothing runs: the pump is off)
+// The flow delay of the last extraction, if it was not written yet: before another one is read or written (nothing runs: the pump is off).
+// One try each: a value that cannot be written here is dropped, since what waits belongs to profile_, which is about to change.
 void ShotLearning::flushProfile() {
   if (stopDelayPending_) {
     stopDelayPending_ = false;

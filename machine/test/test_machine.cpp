@@ -2923,6 +2923,36 @@ static void flushCutsSettle(){
   printf("flush during the settle: ok\n");
 }
 
+// A block of the data flash that cannot be written is not lost: the line of the journal, the learned stop delay and the settings wait
+// and are asked again FLASH_RETRY_MS later; the console does not answer OK for what was not saved
+static void flashFailureRetried(){
+  memset(EEPROM.mem,0xFF,64); SettingsStore st; st.load(); SAVE(st,preinfusion,0); SAVE(st,preinfusionWait,0); SAVE(st,volume,5);
+  CoffeeMachine m; t=1000; m.begin();
+  Journal jj; JournalEntry before; const bool had=jj.read(0,before);
+  pressStart(m); unsigned long t0=t; bool pumped=false; float tail=0;
+  for(int i=0;i<1500 && !(pumped && !extractionOf(m).isActive());i++){   // 5 ml/s of In, as stopDelay()
+    t+=10; if(extractionOf(m).isActive()){ flowOf(m).in=(t-t0)*0.005f; flowOf(m).rate=300; pumped=true; tail=3.0f; } m.update();
+  }
+  EEPROM.failOps=3;                                                       // the next three block operations fail
+  const int ops=EEPROM.blockOps;
+  for(int i=0;i<250;i++){ t+=10; flowOf(m).rate=0; { float d=tail<0.03f?tail:0.03f; flowOf(m).in+=d; tail-=d; } m.update(); }   // the settle, and the first try
+  { JournalEntry e; const bool has=jj.read(0,e); CHECK(EEPROM.failOps<3 && EEPROM.blockOps==ops && has==had && (!had || e.sequence==before.sequence)); }   // not written yet
+  for(int i=0;i<800;i++){ t+=10; m.update(); }                           // the tries, one a second, then everything that waited
+  const float learned=cupOf(m).stopDelaySeconds();
+  { JournalEntry e; CHECK(EEPROM.failOps==0 && jj.read(0,e) && e.reason==END_TARGET && (!had || e.sequence==(uint8_t)(before.sequence+1))); }
+  { CoffeeMachine m2; t+=1000; m2.begin(); CHECK(learned!=STOP_DELAY_DEFAULT_S && cupOf(m2).stopDelaySeconds()==learned); }   // the delay too
+  // the console: a setting that could not be saved is not answered OK; the settings themselves wait and are written a moment later
+  EEPROM.failOps=1; Serial.out.clear(); Serial.in="s temp 95\n"; step(m,20);
+  CHECK(Serial.out=="ERR not saved\n" && SettingsStore().load().temperature!=95);
+  for(int i=0;i<300;i++){ t+=10; m.update(); }
+  CHECK(SettingsStore().load().temperature==95);
+  Serial.out.clear(); Serial.in="s temp 94\n"; step(m,20); CHECK(Serial.out=="OK temp 94\n" && SettingsStore().load().temperature==94);
+  EEPROM.failOps=1; Serial.out.clear(); Serial.in="s scalestop 1.20\n"; step(m,20); CHECK(Serial.out=="ERR not saved\n");
+  Serial.out.clear(); Serial.in="s scalestop 1.20\n"; step(m,20); CHECK(Serial.out=="OK scalestop 1.20\n");
+  Serial.out.clear(); EEPROM.failOps=0;
+  printf("flash failure retried: ok\n");
+}
+
 // The stop delay of the line is one byte of hundredths: a delay of the scale above 2.55 s is bounded, not wrapped
 static void journalDelayBounded(){
   ExtractionLineValues v={}; v.reason=END_TARGET;
@@ -2933,4 +2963,4 @@ static void journalDelayBounded(){
   printf("journal delay bounded: ok\n");
 }
 
-int main(){ selectButton(); SPI.hook=answer; probeAt(93.0); scenario(); water(); selectRefused(); autoSave(); noWater(); temperatureError(); startup(); manualMode(); calibration(); flushCutsSettle(); journalDelayBounded(); turnOverResult(); startButton(); journal(); coldBoiler(); remoteSettings(); bootLog(); steaming(); steamTimeout(); steamSwitch(); flashOutsideExtraction(); stopDelay(); weighed(); weighedArc(); standby(); boilerOff(); overpressure(); profiles(); ownValuesAndCycle(); manualAndTime(); pressureCalibration(); opvSeries(); valveByHand(); settingsNavigation(); holdArc(); tare(); startOnTare(); writesBeforeThePump(); calWithdrawnThenValidated(); calWithdrawnValidatedAtNextStart(); weightWithoutOffer(); scaleBattery(); regulationGrid(); pumpPassesCounted(); journalAndScreenApart(); slowPassJournaled(); screenOffNever(); journalNotified(); settledShownThenWritten(); journalKeepsItsSettings(); modesFollowed(); draftAndInForce(); startsSeen(); requestOrder(); gesturesOnSnapshot(); snapshot(); consoleOnSnapshot(); calibrationAtStart(); calibrationLinesWait(); consolePassBudget(); outputsAndStarts(); journalSentWhileWritten(); printf(fails?"%d FAIL\n":"ALL OK\n",fails); return fails!=0; }
+int main(){ selectButton(); SPI.hook=answer; probeAt(93.0); scenario(); water(); selectRefused(); autoSave(); noWater(); temperatureError(); startup(); manualMode(); calibration(); flushCutsSettle(); journalDelayBounded(); flashFailureRetried(); turnOverResult(); startButton(); journal(); coldBoiler(); remoteSettings(); bootLog(); steaming(); steamTimeout(); steamSwitch(); flashOutsideExtraction(); stopDelay(); weighed(); weighedArc(); standby(); boilerOff(); overpressure(); profiles(); ownValuesAndCycle(); manualAndTime(); pressureCalibration(); opvSeries(); valveByHand(); settingsNavigation(); holdArc(); tare(); startOnTare(); writesBeforeThePump(); calWithdrawnThenValidated(); calWithdrawnValidatedAtNextStart(); weightWithoutOffer(); scaleBattery(); regulationGrid(); pumpPassesCounted(); journalAndScreenApart(); slowPassJournaled(); screenOffNever(); journalNotified(); settledShownThenWritten(); journalKeepsItsSettings(); modesFollowed(); draftAndInForce(); startsSeen(); requestOrder(); gesturesOnSnapshot(); snapshot(); consoleOnSnapshot(); calibrationAtStart(); calibrationLinesWait(); consolePassBudget(); outputsAndStarts(); journalSentWhileWritten(); printf(fails?"%d FAIL\n":"ALL OK\n",fails); return fails!=0; }

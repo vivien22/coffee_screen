@@ -67,8 +67,8 @@ void bootLogWrite() {
   }
   uint8_t bytes[IMAGE_SIZE];
   image(bytes);
-  pending = false;
   flashWrite(BOOT_LOG_ADDRESS, bytes, sizeof(bytes));
+  pending = flashWriteFailed();   // not written: asked again (StorageScheduler::run())
 }
 
 // " (in <step>, last command <letter>)"

@@ -83,6 +83,9 @@
 // The settings are written to the EEPROM this long after the last change (a block of the data flash is erased and programmed, the
 // loop waits for it): turning the encoder in the steaming mode writes once, when the user stops, and never during an extraction.
 #define SETTINGS_SAVE_DELAY_MS        1500UL
+// A block of the data flash that could not be written is asked again this long after (storage/StorageScheduler.h), not in every pass:
+// a try that fails may cost the time of a block operation
+#define FLASH_RETRY_MS                1000UL
 // Pre-infusion: volume (ml) and wait time (seconds). 0 skips the matching step (see docs/DOCUMENTATION.md, "Extraction phases").
 // The setting of the pre-infusion: 0 = "Off" (none), 1 to PREINFUSION_MAX_ML = the volume (ml), PREINFUSION_AUTO = "Auto" (it ends
 // when the puck resists, see below). The encoder goes Off, Auto, 1 ml, 2 ml... (ParameterEditor.cpp): Auto is stored above the
