@@ -76,4 +76,8 @@ struct MachineSnapshot {
   bool calOffered = false;          // the last extraction can be calibrated with the weight of its cup (CAL is in the menu)...
   uint16_t calEstimateMl = 0;       // ...and what it gave: the first value of CAL
   float settingsLossMl = 0.0f;      // the loss of the settings in force: the control corrects it (CAL, scale), the draft follows
+  // The settings in force were REPLACED (from the phone, MachineControl::replaceSettings()): an event to be seen once, so a count (it
+  // wraps around), as scaleBatteryLines. Nobody reads it on the R4, where the application tells the interface in the very pass of
+  // the line (ConsoleHost): it is the seam of the ESP32 port, where the draft of the interface will follow it.
+  uint8_t settingsReplacedCount = 0;
 };

@@ -505,6 +505,11 @@ entries: add the new one and mark the old one superseded.
   the console reads that. Same numbers, same lines (proved by comparing the published table with the old answers after every
   pass of every host test). `flashQuiet()`, the zero of the transducer, accepted / refused and the status lines stay questions:
   their answer depends on the state at the very moment.
+- **2026-12-22 (branch `esp32-prep`, not merged).** The snapshot counts the replacements of the settings in force
+  (`settingsReplacedCount`). It is published and NOT read yet: `CoffeeMachine::applyRemoteSettings()` still tells the interface
+  in the pass of the line. Following the count in `followMachine()` would replace the draft at the screen step instead of the
+  console step, so a gesture of the same pass would validate the old draft over the settings of the phone: a change of
+  behaviour, left for the port (the settings in force would have to be published too).
 - **2026-12-22.** The public steps of `MachineControl` stay one by one (the console command `p` times each of them); grouping them
   waits for the split into tasks of the ESP32 port.
 - **Trials on the machine by the user (2026-12-21).** Good: flush, warm up (long and double push), settings (validation, 5 s

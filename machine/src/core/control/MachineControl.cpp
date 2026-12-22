@@ -308,6 +308,7 @@ void MachineControl::takeSnapshot(uint32_t now) {
   s.calOffered = calOffered_;
   s.calEstimateMl = calEstimateMl_;
   s.settingsLossMl = settings_.loss;
+  s.settingsReplacedCount = settingsReplaced_;
 }
 
 // ------------------------------------------------------------
@@ -567,6 +568,7 @@ void MachineControl::replaceSettings(const Settings &settings, bool boilerSwitch
   applyCupSettings();
   saveSettingsNow();           // applies the setpoint (and its offset) too
   store_.saveRemote(settings_);
+  settingsReplaced_++;         // published in the snapshot: an event is a count
   if (boilerSwitched && settings_.boiler) {
     modes_.noteActivity(millis());   // the boiler switched on again is an action: it wakes the machine, else nothing would heat
     modes_.wakeUp();

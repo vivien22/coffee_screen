@@ -132,7 +132,7 @@ prepared, a delay learned, a weight used, a value written or set from the consol
 asks the control nothing for a list; `setLearnedValue()` publishes before it returns, so a list asked in the same pass shows it.
 
 **Events are counts.** What must be seen exactly once (the scale has just connected: one battery line) is a counter in the snapshot
-(`scaleBatteryLines`, with `scaleBatteryAt`). The reader keeps the count it handled last and acts when they differ
+(`scaleBatteryLines`, with `scaleBatteryAt`; `settingsReplacedCount` is published the same way for the port, and not read yet). The reader keeps the count it handled last and acts when they differ
 (`UserInterface::followMachine()`): read late or twice, the event is still seen once, and the control never calls the interface.
 
 **The requests.**

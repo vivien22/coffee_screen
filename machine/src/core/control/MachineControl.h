@@ -179,6 +179,7 @@ class MachineControl : public MachineRequests, public ConsoleRequests, private M
     bool scaleBatteryKnown_ = false;  // a battery line was received: it is shown again when the scale goes
     uint8_t scaleBatteryLines_ = 0;   // how many were received (wraps around) and when the last one came: the interface sees the scale
     uint32_t scaleBatteryAt_ = 0;     // connect in the snapshot, and shows the battery a moment
+    uint8_t settingsReplaced_ = 0;    // how many times the settings in force were replaced from the phone (wraps around): the snapshot
     bool calOffered_ = false;         // the last extraction can be calibrated with the weight of its cup, not weighed: CAL is in the menu
     uint16_t calEstimateMl_ = 0;      // what it gave, the first value of CAL
     // The steaming mode, the cooldown of the boiler, the standby and the time of the last action (after every module it refers to)
