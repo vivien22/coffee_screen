@@ -84,9 +84,12 @@
 // "Manual" and "Time" profiles).
 //
 // The settings are saved in EEPROM by the machine, never by the user, and only at these moments (and
-// only the bytes that changed are written, so the EEPROM wears only when a value really changes):
-//   - the validation of a parameter in the settings mode,
-//   - the start of an extraction (the volume that was edited is validated).
+// only when a byte changed, so the EEPROM wears only when a value really changes):
+//   - the validation of a parameter in the settings mode, and every way out of the mode,
+//   - the start of an extraction, a flush or a warm up (what was being set is validated),
+//   - the choice of a profile, a CAL weight, the loss corrected by the scale,
+//   - the steaming temperature turned in the steaming mode,
+//   - a line "s <name> <value>" of the phone.
 // A temperature setpoint is applied to the heater at the same moments.
 
 // ---------- Temperature offset and standby ----------

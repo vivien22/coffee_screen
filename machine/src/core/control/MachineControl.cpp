@@ -405,7 +405,7 @@ void MachineControl::handleExtractionPush() {
     case EXTRACTION_PREINFUSION:
     case EXTRACTION_PREINFUSION_WAIT:
     case EXTRACTION_RUNNING:
-      // The user ends the extraction: next is the flush (if its time is not 0)
+      // The user ends the extraction (no flush follows by itself: it is asked by the select button)
       extraction_.endedBy(END_USER);
       extraction_.finish(millis());
       break;
@@ -427,7 +427,7 @@ void MachineControl::handleExtractionPush() {
   }
 }
 
-// Starts the AUTO extraction with the settings in force, after writing them (only if they changed): what was just set was validated by
+// Starts the extraction of the profile in force with the settings in force, after writing them (only if they changed): what was just set was validated by
 // the interface before the push. Used by the start / stop button.
 void MachineControl::startExtraction(uint32_t pressTime) {
   saveSettingsNow();   // before the pump starts: it will not be written during the extraction

@@ -11,7 +11,7 @@
 //      read in a row. One line per second, the real rate at the end.
 //   R  pump ON 60 s, valve closed, the level written every 50 ms, from 50 to 100 % and back by steps of 5 %; every 10th write the
 //      level is read back. The SSR goes off at the 10th failure in a row (write not acknowledged, or a read back far from the level).
-// Watchdog: 4 s without a refresh = restart, the SSR opens (pins released).
+// Watchdog: 5.6 s (WDT.begin(4000) takes the next period the R4 can do) without a refresh = restart, the SSR opens (pins released).
 #include <Arduino.h>
 #include <WDT.h>
 

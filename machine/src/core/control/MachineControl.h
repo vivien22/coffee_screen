@@ -137,7 +137,7 @@ class MachineControl : public MachineRequests, public ConsoleRequests, private M
   private:
     friend struct MachineControlTestAccess;   // the host tests (test/stubs/MachineTestAccess.h)
 
-    void startExtraction(uint32_t pressTime);   // write the settings and start the AUTO extraction
+    void startExtraction(uint32_t pressTime);   // write the settings and start the extraction of the profile in force
     void askTare(bool idle);   // the line "TARE" on the console: the bridge or the phone app tares the scale (idle: nothing is starting)
     void handleExtractionPush();   // what the start / stop button does while something runs: end the extraction, the flush or the warm up
     void startFlush();         // push of the select button, nothing running

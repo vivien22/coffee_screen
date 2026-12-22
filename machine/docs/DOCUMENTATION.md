@@ -120,12 +120,12 @@ not offered and the scale does not correct the loss (the same after a pause for 
 (`PIN_PRESSURE`) will judge it instead. Mind `DURATION_MAX` (120 s from the push): a long Auto pre-infusion leaves less time for
 the extraction. The journal shows the setting as Off / Auto in the viewer (stored 0 / 51).
 
-**LIMIT** (AUTO only, right after PRE) limits the flow of the pump during the main extraction, in ml/s with one decimal: `0.0` means no
-limit (the default), then 0.5 to 8.0. It does not apply to the pre-infusion nor to MANUAL. There is no pressure sensor: the flow of the
+**LIMIT** (the profiles that take it: "Ascaso" and "Bloom"; in the cycle after PRE and WARM) limits the flow of the pump during the main extraction, in ml/s with one decimal: `0.0` means no
+limit (the default), then 0.5 to 8.0. It does not apply to the pre-infusion nor to MANUAL. The pressure is not used: the flow of the
 pump is measured by the In sensor every second, and the power of the pump (the level of its dimmer, see "The pump dimmer") is
 corrected to bring it to the limit: it starts at 60 %, goes down when the flow is above the limit, up when it is below, never under 42 %
-nor above 100 % (`FLOW_LIMIT_START_LEVEL`, `FLOW_LIMIT_MIN_LEVEL`, `FLOW_LIMIT_GAIN`: first values, to tune on the machine). While a limit
-applies the stop delay is not learned (see `CLAUDE.md`).
+nor above 100 % (`FLOW_LIMIT_START_LEVEL`, `FLOW_LIMIT_MIN_LEVEL`, `FLOW_LIMIT_GAIN`: first values, to tune on the machine). On "Ascaso", while a limit
+applies the stop delay is not learned (see `CLAUDE.md`); "Bloom" learns its own delay with its limit.
 
 ### MANUAL mode and errors
 
@@ -225,9 +225,10 @@ The profile chosen at rest says how an extraction runs.
 3. **Pre-infusion**: volume sent at the start to wet the puck (ml, 0 = no pre-infusion)
 4. **Warm**: water of the cup warming (ml, 30 to 100, 60 by default); in the cycle it comes right after the pre-infusion,
    before the flow limit
-5. **Wait**: soak time after the pre-infusion (s, 0 = no wait)
-6. **Flush**: duration of the grouphead rinse (s, 1 to 10, 5 by default)
-7. **Temperature**: water setpoint (°C, up to `TEMPERATURE_MAX` = 150: the steaming temperature, 140-145 °C, can be set by hand)
+5. **Limit**: flow limit of the main extraction (ml/s, 0.0 = none), only for a profile that takes it, see LIMIT above
+6. **Wait**: soak time after the pre-infusion (s, 0 = no wait)
+7. **Flush**: duration of the grouphead rinse (s, 1 to 10, 5 by default)
+8. **Temperature**: water setpoint (°C, up to `TEMPERATURE_MAX` = 150: the steaming temperature, 140-145 °C, can be set by hand)
 
 **MANUAL**: the pump runs until you push the start button again, or for `DURATION_MAX` (120 s) at most. Only the warm up, the
 flush and the temperature are set. The volume shown is simply In − Out, with no loss subtracted.
@@ -404,7 +405,7 @@ rest of the journal.
 **The simplest way: double-click `web/read_journal.bat`** (at the root of the repository, or open `web/journal_viewer.html` in Chrome or Edge). The page reads the USB serial
 port itself (Web Serial API), sends `j`, and draws the journal: the water of each extraction,
 the **flow curves** (below), a table, and the text the machine sent. The first time it asks which port is the machine (then it remembers: the next time the journal is read
-as soon as the page opens). It closes the port after the answer, so nothing stays blocked; close the serial monitors before. The button
+as soon as the page opens). It closes the port after the answer, so nothing stays blocked; close the serial monitors before.
 Opened with `#demo` at the end of its address, the page shows made up extractions without a machine. The box **only target reached** hides, in the charts, the curves and the table, the
 extractions that ended otherwise (button, no water, maximum time); and the browser
 remembers the choice. It is checked until unchecked, and the chart of the water shows the
@@ -467,11 +468,11 @@ its cooldown; a value outside its limits is refused (`ERR out of range`). The ap
 pre-infusion, and loss (2026-12-08). The list has a line `PROFILE <slot> <1 = chosen on the machine> <name>` per profile, `EDIT <slot>`,
 the settings of that profile (only those it uses: `time` for "Time"), then `MACHINE` and the settings common to all. `s @<slot>` lists
 another profile than the chosen one and `s @<slot> <name> <value>` changes it. The page has a "Profile" choice for that. The defaults of
-a profile are the values of its JSON. They are stored at EEPROM 8000..8095 (12 bytes per slot, with a checksum); at the first start of
-this firmware the former common values went to every profile for the temperature and the loss, and to "Ascaso" and "Const Flow" for the
-rest.
+a profile are the values of its JSON. They are stored at EEPROM 8000..8095 (12 bytes per slot, with a checksum); a profile
+without a valid record takes the values of its JSON (the layouts of before the records are no longer read, 2026-12-22).
 
 | Name | Setting | Limits | Default |
+|---|---|---|---|
 | `temp`, `steamtemp` | brewing and steaming temperature, °C | 0 to 150 | 93, 135 |
 | `volume` | volume in the cup, ml | 0 to 99 | the profile (40) |
 | `preml`, `prewait` | pre-infusion volume (ml; 0 = Off, 51 = Auto), wait after it (s) | 0 to 51, 0 to 30 | the profile (10, 5) |
@@ -488,6 +489,8 @@ rest.
 `prepump`, `pretimeout`, `offset`, `standby`, `screenoff` and `steamtimeout` are only set this way: `TEMPERATURE_OFFSET`,
 `STANDBY_MINUTES`, `STANDBY_SCREEN_OFF_MINUTES`, `STEAM_TIMEOUT_MINUTES` of `Config.h` are their defaults (that of `pretimeout` is the duration of the pre-infusion in the profile). They are stored from address 8100 of the EEPROM, which
 `journal_clear` leaves alone. A low `prepump` may not move any water: the no-water safety then pauses the extraction (the drop blinks, the start button resumes it).
+
+#### The answer of `j`: the entries and the curves
 
 The answer of the machine is `JOURNAL`, one line per extraction, the last one first, then `END`:
 
@@ -585,7 +588,8 @@ An entry is 19 bytes, one byte per value (the In and Out volumes in tenths of ml
 | 25 .. 974 | the 50 entries of the journal (19 bytes each) |
 | 975 .. 7999 | the curves: records of variable length one after the other (6 bytes of header, then 6 to 8 bytes per sample) |
 | 8000 .. 8095 | the values of each profile |
-| 8100 .. 8183 | the phone settings, the boot log, the stop delays of the scale and of the profiles, the zero of the pressure |
+| 8096 .. 8099 | the first drop learned for two profiles (the others are in the free places of the area below: `FIRST_DROP_ADDRESSES`) |
+| 8100 .. 8183 | the phone settings, the boot log, the stop delays of the scale and of the profiles, the losses from 1 bar, the first drops, the zero of the pressure |
 | 8184 .. 8186 | the duration of "Time", the boiler switched off (`0xB0`; anything else = on) |
 
 After a change of the layout of the ENTRIES, erase the old journal once with `pio run -e journal_clear -t upload` (then flash the machine
@@ -632,7 +636,7 @@ probe reads the same as the water at the grouphead.
 
 After `STANDBY_MINUTES` (30) without activity the heater is switched off and the **welcome picture** (see
 [The screens](#-the-screens)) replaces the screen. Any
-action on the encoder wakes the machine up, the real screen comes back, and that first action is ignored. Switching the boiler on from
+action (the encoder, a button, the steam switch) wakes the machine up, the real screen comes back, and that first action is ignored. Switching the boiler on from
 the phone or the page (setting `boiler`) wakes it up too, so that it heats. Nothing is saved: after a reboot the machine is awake.
 
 `STANDBY_SCREEN_OFF_MINUTES` (10) after the standby began, the **screen is switched off** (backlight off), for a machine left powered.
@@ -787,7 +791,7 @@ heater and the arc use In - Out as before.
   goes on with the flow sensors (In - Out - loss), never the other way. A disturbance while the drops are measured ends that
   measure (nothing learned), the result stays the last good weight.
 - **The battery of the scale first:** when the scale connects, the volume field shows its battery ("80 %") for
-  `SCALE_BATTERY_SHOW_MS` = 1 s, then the weight (not over an extraction nor the settings). The bridge sends the console line
+  `SCALE_BATTERY_SHOW_MS` = 1 s, then the weight; when it disconnects, the last battery received is shown again for as long (not over an extraction nor the settings). The bridge sends the console line
   `a <percent>` (0 to 100, never answered) before the first weight, which waits for it 1.5 s at most. Over the USB of a phone there is
   no battery line: the weight shows at once.
 - **The screen is the display of the scale:** while weights arrive (a gap of `WEIGHT_DISPLAY_TIMEOUT_MS` = 2 s ends it) the
@@ -945,7 +949,7 @@ before the target and learns the delay itself, see [The stop before the target](
 | **No-flow** | If the water entering the boiler (In sensor) does not increase by 2 ml in 5 s while the pump runs, the pump stops and the drop blinks. A pump that the regulation of a profile phase has stopped itself (the pressure over the setpoint or the limit of the phase: a choked puck) does not run: that time is not counted, the 5 s start again when the pump runs again (review 2026-12-21; `DURATION_MAX` still ends a shot that stays choked). **AUTO / profile extraction** (pre-infusion or main phase, asked 2026-12-06): it is only **paused**, the valve stays as it was and the phase is kept; after refilling the tank, a push of the start button makes it **go on where it stopped** (the pause counts neither in the duration nor in the curve, nor for `DURATION_MAX`), up to the target; a second push ends it as usual. Nobody comes back: after **5 min** (`NO_WATER_PAUSE_MAX_MS`) the extraction ends in the no-water error (the valve closes) and the standby can come. No CAL is offered after it and the scale does not correct the loss. **MANUAL and the cup warming** stop: a push of the start button clears the error (the only way) |
 | **Overpressure** (with `PRESSURE_SENSOR`) | 3 windows of 20 ms in a row at **12 bar** or more (`PRESSURE_MAX_BAR`, the top of the range of the transducer; 11 bar until 2026-12-11), or over the range (over 4.8 V, about 12.9 bar) **while the pump runs** (a pressure the transducer cannot read; pump off it is only a fault: a short to the 5 V), stop the pump **whatever runs**: extraction, MANUAL, flush, warm up, cooldown, or even nothing (the boiler under pressure). The drop blinks as for the no-flow error, but the start button does NOT clear it: **only a reboot** does. Written in the journal with the reason `OVERPRESSURE` and the phase it stopped (`RUN`, `FLUSH`, `WARM`, `MANUAL`, `IDLE` = nothing ran) |
 | **Maximum duration** | An extraction stops with an error after `DURATION_MAX` seconds (120 by default) |
-| **Pre-infusion timeout** | The pre-infusion ends after 30 s even if its volume is not reached |
+| **Pre-infusion timeout** | The pre-infusion ends after `pretimeout` (30 s by default, 5 to 120, set from the phone) even if its volume is not reached |
 | **Temperature sensor** | MAX31865 fault or implausible value, even a single reading: the heater is off and the screen shows **ERR** **until the next reboot** (power off and on), even if the next readings are good |
 | **Standby** | Heater off after 30 minutes without activity, the welcome picture is shown |
 | **Watchdog** | If `loop()` is blocked for 5.6 s the board resets (pump and valve relays go back to idle) |
@@ -1021,7 +1025,7 @@ reaches it), output on **A7**.
   next pass, so a slow pass (a drawing) delays them but never changes their timing.
 - **Filter** (`src/hw/drivers/PressureFilter.h`): a Kalman filter with two states, the pressure and its rate, the idea of the one of
   GaggiMate (code written for this project). Following the slope, it smooths the noise without lagging behind a ramp of the pump.
-  Values in `Config.h` (`PRESSURE_KF_*`): those of GaggiMate (R 0.01, Q 0.5, leak 0.95; asked 2026-12-11), to retune on recordings of the machine.
+  Values in `Config.h` (`PRESSURE_KF_*`): R 0.001, Q 5, leak 0.95: those of GaggiMate at first (R 0.01, Q 0.5; asked 2026-12-11), retuned the same day on recordings of the machine (`c filter`).
 - **Fault** (`src/hw/drivers/PressureSensor.h`): a window under 0.2 V or over 4.8 V (unplugged, cut, short) 5 times in a row (100 ms)
   makes the transducer faulty: the pressure reads 0 until a good window comes back.
 - **Zero:** 0.5 V (`PRESSURE_ZERO_RATIO`) until `c zero` measures the real one (see the calibration below; kept at EEPROM 8180).
@@ -1367,103 +1371,107 @@ requests, one pass of the main loop, where a new thing goes) is in [`ARCHITECTUR
 
 ```
 coffee_screen.ino          setup / loop, watchdog
-platformio.ini             the PlatformIO project: board, libraries, build flags that make the firmware fit
+platformio.ini             the PlatformIO project: board, pinned libraries, the include path of the board
 src/
-  config/
-    Config.h               includes the three files below
-    Pins.h                 the wiring of the board
-    Tuning.h               limits, defaults, thresholds, calibrations, safeties, regulations
-    UiConfig.h             gestures, screen durations, animations
   app/
     CoffeeMachine          the application: owns the control, the user interface and the console; the order of the steps of a pass, when the screen
                              allows a write of the data flash, and a change of the settings from the console (which concerns the control and the draft)
-  ui/
-    UserInterface          the user's side: what the gestures do, the settings mode, the draft of the settings and the screen; reads the snapshot only
-    UserInput              the gestures (encoder, select and start buttons, steam switch) and the settings mode, turned into events for the interface
-    ParameterEditor        the settings being edited, the parameter selected, the cycle, the limits, the entry of CAL (pure logic);
-                             owned by UserInterface, read by the screen
-    ParameterPanel         the changes of the settings being edited that the screen follows: the editor first, then the screen told
-    ScreenFeed             what the screen shows of the machine, read from the snapshot, the draft of the settings and the settings mode only (section 4 of a pass)
-  control/
-    MachineControl         the control: owns every module that measures, decides or drives, the settings in force and the snapshot; decides what the
-                             requests of the interface and of the console do; knows nothing of the screen, the gestures or the serial line
-    ExtractionController   extraction state machine: phases, setpoints of the pump, safeties, cup volume  (its `update()` is a row of steps: pause, no-flow safety, end of the phase, countdowns, target volume, maximum duration)
-    ShotLearning           what is learned from the extractions outside the settings (stop delays, barloss, first drop), kept per profile and written when quiet
-    MachineModes           the steaming mode, the cooldown of the boiler that follows it and the standby; whether the boiler may heat
-    WaterEnd               the water is about to stop: predicted from what is left (pure logic)
-    ExtractionJournal      the line and the flow curve of the AUTO extraction, for the journal
-    JournalLines           the two places that make a line of the journal (extraction end, overpressure stop), pure functions
-    FlowRecorder           the curve of the flow In and Out of an extraction
-    PuckResistance.h       the end of an "Auto" pre-infusion: the puck resists (pure logic)
-  model/
-    ShotProfile            the profile of an extraction and its phases
-    Profiles.h             the profiles of docs/profiles/*.json (generated by tools/profile_to_header.py)
-    ExtractionState.h      the phases an extraction goes through
-    Settings               the values the user sets and what each profile keeps for itself (plain data and its logic)
-    MachineSnapshot        what the machine is in a pass (temperature, pressure, extraction, scale, modes), taken once after the control
-    MachineRequests        what the interface asks of the control (starts, stops, tare, settings validated, weight of CAL): the only way back
-    LearnedValues          what the machine learned (stop delays, barloss, first drop of each profile), published by the control for the list of the console
-    ConsoleRequests        what the console asks of the control (a learned value set, calibration of the pressure, valve, status lines of its drivers)
-    PressureCalibrationStep.h  the names of the steps of the calibration of the pressure
-  volume/
-    Volume                 where the water of an extraction is counted (the interface the sequencer asks)
-    CupCounter             the two sources below, the choice of one at the start, the fall back when the scale is lost, what is learned
-                             on them; owned by MachineControl, given by reference to ExtractionController and ShotLearning
-    FlowVolume             source: the flow sensors, (In - Out) - loss
-    ScaleVolume            source: the cup weighed by the Bluetooth scale
-    Scale                  the weights sent by the phone app
-    FirstDrop.h            the delay from 1 bar to the first drop, learned (pure logic)
-    StopDelay              the stop before the target and the delay it learns (pure logic)
-    LossCalibration        the loss corrected by a weighing of the cup, CAL or the scale (pure logic)
-  boiler/
-    HeaterController       the relay of the heater: its window, what keeps it off
-    BoilerControl          the power needed, from a model of the boiler (pure logic)
-    BoilerModel.h          its gains, generated by tools/mpc/export_firmware.py
-    BoilerCooldown         the cooldown of the boiler when the steaming mode is left (pure logic)
-  pump/
-    PumpController         the pump (SSR and level) and the valve relay, the overpressure lock, the regulation
-    PressureControl        the level of the pump that holds a pressure (pure logic)
-    PressureCalibration    the calibration of the pressure from the console (pure logic)
-    FlowLimit              the flow limit of the main extraction: the level of the pump (pure logic)
-  storage/
-    SettingsStore          the settings and the learned values in the data flash: layout, addresses, validation of what is read back
-    StorageScheduler       the writes to the data flash that can wait, their order: one block operation at most per pass, none unless quiet
-    Journal                the last extractions and their flow curves (EEPROM ring)
-    JournalFormat          a line of the journal as the console prints it
-    BootLog                why the board restarted, for the last starts
-    Flash                  the only door to the EEPROM (reads and writes), one block operation per block touched
-  display/
-    ScreenController       what is shown and when it is redrawn (dirty flags, fades of the rows); reads the draft through a DraftView, never changes it
-    DraftView              what the screen reads of the draft (settings, parameter selected, weight of CAL): implemented by ui/ParameterEditor
-    Blinker, DigitRoll,    the timing of the animations: blinking (FLUSH tag, drop), rolling digits,
-    BacklightFade            fade of the backlight at a big change of the screen
-    ProfileScreen          the profile screen: its dots, the roll of its number, the fade of its name
-    ProgressRing           the ring around the screen: the progress arc, the full ring of the settings mode and its blinking
-    Display                drawing of the fields of the screen
-    DisplayText            the text engine: anti-aliased glyphs, numbers that roll
-    DisplayIcons           the icons and the pictures
-    DisplayArc             the progress arc around the screen, and the erasing of the zones that never touches it
-    Screen.h               the GC9A01 driver with a fast SPI output
-    Layout.h               colours, sizes and positions
-    Fonts.h                the anti-aliased fonts (generated by tools/generate_fonts.py from Poppins Bold)
-    IconsData.h            the icons and the welcome picture, compressed (generated from tools/icons_raw.h)
-  drivers/
-    CJMCU111               rotary encoder + push button (short, double, long push)
-    PushButton             the start / stop and select buttons: debounce, push and long push
-    SteamSwitch            the two position steam switch: debounce, closed and opened
-    TemperatureSensor      MAX31865 reading, validity, filter, PT100 polynomial
-    FlowSensor             flow sensors (pin change interrupt); replaced by a mock or a simulator in the tests
-    PressureSensor         the pressure transducer: conversion, faults; PressureFilter, its Kalman filter (pure logic)
-    PumpDimmer             the dimmer of the pump (I2C): level written and read back, silence detected
+  core/                    what measures, decides and drives
+    control/
+      MachineControl         the control: owns every module that measures, decides or drives, the settings in force and the snapshot; decides what the
+                               requests of the interface and of the console do; knows nothing of the screen, the gestures or the serial line
+      ExtractionController   extraction state machine: phases, setpoints of the pump, safeties, cup volume  (its `update()` is a row of steps: pause, no-flow safety, end of the phase, countdowns, target volume, maximum duration)
+      ShotLearning           what is learned from the extractions outside the settings (stop delays, barloss, first drop), kept per profile and written when quiet
+      MachineModes           the steaming mode, the cooldown of the boiler that follows it and the standby; whether the boiler may heat
+      WaterEnd               the water is about to stop: predicted from what is left (pure logic)
+      ExtractionJournal      the line and the flow curve of the AUTO extraction, for the journal
+      JournalLines           the two places that make a line of the journal (extraction end, overpressure stop), pure functions
+      FlowRecorder           the curve of the flow In and Out of an extraction
+      PuckResistance.h       the end of an "Auto" pre-infusion: the puck resists (pure logic)
+    volume/
+      Volume                 where the water of an extraction is counted (the interface the sequencer asks)
+      CupCounter             the two sources below, the choice of one at the start, the fall back when the scale is lost, what is learned
+                               on them; owned by MachineControl, given by reference to ExtractionController and ShotLearning
+      FlowVolume             source: the flow sensors, (In - Out) - loss
+      ScaleVolume            source: the cup weighed by the Bluetooth scale
+      Scale                  the weights sent by the phone app
+      FirstDrop.h            the delay from 1 bar to the first drop, learned (pure logic)
+      StopDelay              the stop before the target and the delay it learns (pure logic)
+      LossCalibration        the loss corrected by a weighing of the cup, CAL or the scale (pure logic)
+    boiler/
+      HeaterController       the relay of the heater: its window, what keeps it off
+      BoilerControl          the power needed, from a model of the boiler (pure logic)
+      BoilerModel.h          its gains, generated by tools/mpc/export_firmware.py
+      BoilerCooldown         the cooldown of the boiler when the steaming mode is left (pure logic)
+    pump/
+      PumpController         the pump (SSR and level) and the valve relay, the overpressure lock, the regulation
+      PressureControl        the level of the pump that holds a pressure (pure logic)
+      PressureCalibration    the calibration of the pressure from the console (pure logic)
+      FlowLimit              the flow limit of the main extraction: the level of the pump (pure logic)
+    storage/
+      SettingsStore          the settings and the learned values in the data flash: layout, addresses, validation of what is read back
+      StorageScheduler       the writes to the data flash that can wait, their order: one block operation at most per pass, none unless quiet
+      Journal                the last extractions and their flow curves (EEPROM ring)
+      JournalFormat          a line of the journal as the console prints it
+      BootLog                why the board restarted, for the last starts
+      Flash                  the only door to the EEPROM (reads and writes), one block operation per block touched
+  user/                    the user's side: the gestures and the screen
+    ui/
+      UserInterface          the user's side: what the gestures do, the settings mode, the draft of the settings and the screen; reads the snapshot only
+      UserInput              the gestures (encoder, select and start buttons, steam switch) and the settings mode, turned into events for the interface
+      ParameterEditor        the settings being edited, the parameter selected, the cycle, the limits, the entry of CAL (pure logic);
+                               owned by UserInterface, read by the screen
+      ParameterPanel         the changes of the settings being edited that the screen follows: the editor first, then the screen told
+      ScreenFeed             what the screen shows of the machine, read from the snapshot, the draft of the settings and the settings mode only (section 4 of a pass)
+    display/
+      ScreenController       what is shown and when it is redrawn (dirty flags, fades of the rows); reads the draft through a DraftView, never changes it
+      DraftView              what the screen reads of the draft (settings, parameter selected, weight of CAL): implemented by ui/ParameterEditor
+      Blinker, DigitRoll,    the timing of the animations: blinking (FLUSH tag, drop), rolling digits,
+      BacklightFade            fade of the backlight at a big change of the screen
+      ProfileScreen          the profile screen: its dots, the roll of its number, the fade of its name
+      ProgressRing           the ring around the screen: the progress arc, the full ring of the settings mode and its blinking
+      Display                drawing of the fields of the screen
+      DisplayText            the text engine: anti-aliased glyphs, numbers that roll
+      DisplayIcons           the icons and the pictures
+      DisplayArc             the progress arc around the screen, and the erasing of the zones that never touches it
+      Screen.h               the GC9A01 driver with a fast SPI output
+      Layout.h               colours, sizes and positions
+      Fonts.h                the anti-aliased fonts (generated by tools/generate_fonts.py from Poppins Bold)
+      IconsData.h            the icons and the welcome picture, compressed (generated from tools/icons_raw.h)
   console/
     SerialConsole          the commands of the USB serial line (j = journal, p = performance trace)
     RemoteSettings         the names and the limits of the settings of the line s (the phone)
     ConsoleCommands        the answers that need the machine (s settings, c calibration, o valve, status lines); reads the snapshot and the settings in force, asks the control through ConsoleRequests (a change of the settings: the application, ConsoleHost)
-  platform/
-    Platform, DimmerBus    what is specific to the board (watchdog, interrupts, ADC timer of the pressure, I2C of the dimmer)
-    ConsoleOut             console text that never blocks the loop
-    FormatFixed            a number as text for the console lines, without the float printing of printf
-    Perf                   the performance trace (longest loop pass, drawing, flash operation), printed by the console command p
+  hw/                      the parts of the board
+    drivers/
+      CJMCU111               rotary encoder + push button (short, double, long push)
+      PushButton             the start / stop and select buttons: debounce, push and long push
+      SteamSwitch            the two position steam switch: debounce, closed and opened
+      TemperatureSensor      MAX31865 reading, validity, filter, PT100 polynomial
+      FlowSensor             flow sensors (external interrupts); replaced by a mock or a simulator in the tests
+      PressureSensor         the pressure transducer: conversion, faults; PressureFilter, its Kalman filter (pure logic)
+      PumpDimmer             the dimmer of the pump (I2C): level written and read back, silence detected
+    platform/
+      Platform, DimmerBus    what is specific to the board (watchdog, interrupts, ADC timer of the pressure, I2C of the dimmer)
+      ConsoleOut             console text that never blocks the loop
+      FormatFixed            a number as text for the console lines, without the float printing of printf
+      Perf                   the performance trace (longest loop pass, drawing, flash operation), printed by the console command p
+  common/                  what every layer may include
+    config/
+      Config.h               includes the three files below
+      Pins.h                 the wiring of the board
+      Tuning.h               limits, defaults, thresholds, calibrations, safeties, regulations
+      UiConfig.h             gestures, screen durations, animations
+    model/
+      ShotProfile            the profile of an extraction and its phases
+      Profiles.h             the profiles of docs/profiles/*.json (generated by tools/profile_to_header.py)
+      ExtractionState.h      the phases an extraction goes through
+      Settings               the values the user sets and what each profile keeps for itself (plain data and its logic)
+      MachineSnapshot        what the machine is in a pass (temperature, pressure, extraction, scale, modes), taken once after the control
+      MachineRequests        what the interface asks of the control (starts, stops, tare, settings validated, weight of CAL): the only way back
+      LearnedValues          what the machine learned (stop delays, barloss, first drop of each profile), published by the control for the list of the console
+      ConsoleRequests        what the console asks of the control (a learned value set, calibration of the pressure, valve, status lines of its drivers)
+      PressureCalibrationStep.h  the names of the steps of the calibration of the pressure
 test/                      host tests (run.sh, stubs, mocks)
 tools/                     screen pictures (render_screens), fonts (generate_fonts), icons (compress_icons, png_to_icon.ps1), size and RAM budget (check_flash), layers (check_layers)
 docs/                      this documentation, ARCHITECTURE.md, DECISIONS.md, the profiles (JSON), the calibration data, images/ (the screen pictures)

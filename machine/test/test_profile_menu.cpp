@@ -22,7 +22,7 @@ int main() {
   CHECK(strcmp(profileAt(profileIndexOfSlot(1)).id, "current_auto") == 0);
   CHECK(strcmp(profileNameOfSlot(1), "Adaptive") == 0);
 
-  // The others are there (Constant Flow with the Out sensor only)
+  // The others are there
   CHECK(profileCount() == 5 && strcmp(profileAt(2).id, "constant_flow") == 0);
 
   if (fails == 0) {

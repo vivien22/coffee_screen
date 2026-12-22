@@ -12,7 +12,7 @@
   The scale (ScaleVolume.h) learns its own delay the same way, on the weight in the cup, with its own limits (SCALE_STOP_* in Config.h):
   the second constructor gives them. The words "water" and "ml" below are then grams in the cup.
 
-  Pure logic (no Arduino): the time, the volumes and the flows are given by the caller (ExtractionController; test/test_anticipation.cpp).
+  Pure logic (no Arduino): the time, the volumes and the flows are given by the caller (FlowVolume and ScaleVolume, which each hold one; test/test_anticipation.cpp).
 */
 
 #pragma once

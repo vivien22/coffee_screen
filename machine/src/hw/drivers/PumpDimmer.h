@@ -4,7 +4,7 @@
   while the pump ran (2026-11-29, after 12 s at one frame a second); in I2C it held 60 s at 20 register reads a second.
 
   The pump SSR is AFTER the dimmer (between its OUT and the pump): the SSR says whether the pump runs, the dimmer at which power. The
-  extraction sets the SSR itself and gives the level (ExtractionController::pumpLevel()); the machine passes it to setLevel() and
+  extraction decides both: PumpController (pump/) switches the SSR and holds the level (ExtractionController::pumpLevel()); the machine passes it to setLevel() and
   calls update() on every pass of the loop.
 
   update() makes ONE bus transaction at most (1 to 2 ms): an operation is cut in steps, DIMMER_STEP_MS apart.

@@ -3,15 +3,14 @@
   from the filtered pressure of the transducer (drivers/PressureSensor.h). Own code (not GaggiMate's nor Gaggiuino's).
 
   The controller works on a "drive" of 0..100 %, not on the level of the dimmer: the pump does not pump at all under some level
-  (PUMP_START_LEVEL, about 50 % on this machine, told by the user 2026-12-06), so the drive is spread over PUMP_START_LEVEL..100 % of
+  (PUMP_START_LEVEL, 45 % on this machine: measured 2026-12-08, it starts at 42 %), so the drive is spread over PUMP_START_LEVEL..100 % of
   the dimmer and a drive of 0 stops the pump (pumpLevelOfDrive()). Then a pressure grows with the drive about in proportion.
 
       drive = feedforward (PRESSURE_FF_PERCENT_PER_BAR x setpoint)       what the pump needs, about, for that pressure
             + PRESSURE_KP x error + integral (PRESSURE_KI x error x dt)  the correction
             - PRESSURE_KD x rate                                         the damping (the rate comes from the Kalman filter)
 
-  The integral is kept so that the drive stays in 0..100 % with the other terms (no wind-up). The gains are FIRST GUESSES (no transducer yet on 2026-12-06): the calibration wizard is meant to measure the pump (level ->
-  pressure) and set them.
+  The integral is kept so that the drive stays in 0..100 % with the other terms (no wind-up). The gains were first guesses, tuned on the machine since (2026-12-12, see Tuning.h and docs/DECISIONS.md).
 
   Pure logic (no Arduino): the time step is given by the caller (test/test_pressure_control.cpp, simulated pump and puck).
 */

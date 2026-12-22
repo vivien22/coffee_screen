@@ -1,8 +1,8 @@
 /*
   ExtractionController: the extraction state machine. It decides what the pump and the 3-way solenoid valve do;
   PumpController (pump/PumpController.h) does it: the relays, the level of the dimmer, the regulation.
-  The volume in the cup and the flow of the water entering the boiler come from CupCounter (volume/CupCounter.h: the flow sensors,
-  an estimate, or the scale), which it starts and updates in its pass.
+  The volume in the cup and the flow of the water entering the boiler come from CupCounter (volume/CupCounter.h: the flow sensors
+  or the scale), which it starts and updates in its pass.
   Knows nothing about the encoder, the heater or the screen.
 
   Phases of an extraction (the pre-infusion is optional, see Config.h):
@@ -39,7 +39,7 @@
   sensors, see Config.h), or after the duration of the phase in the profile. An "Auto" pre-infusion (volume PREINFUSION_AUTO) ends
   when the puck resists (PuckResistance.h); at its timeout the extraction goes on with RUNNING, the wait skipped (the target volume ends it). The timeout is the same in both cases
   (the duration of the phase, set on the phone). The target volume (in the cup) is
-  checked in RUNNING only; the water of the pre-infusion is counted in the volume, as it stays in
+  checked in the phases that have a volumetric target (RUNNING only, in the profiles of today); the water of the pre-infusion is counted in the volume, as it stays in
   the puck. RUNNING also ends after DURATION_MAX seconds, or when stop() is called. The volume and
   the duration of the extraction are final at the end of RUNNING: a flush does not change them.
 */

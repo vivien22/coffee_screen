@@ -9,7 +9,7 @@
 //     with the pulses counted AFTER the end of the last step (drips, a siphon)
 // A step: pump on until In has counted its volume, pump off, the pulses still counted for 2 s.
 // Safety: the run is abandoned if the dimmer is silent or not ready, if one of the sensors counts (almost) nothing after 5 s, or if
-// a step lasts 60 s. Watchdog: 4 s without a refresh = restart, the SSR opens (pins released).
+// a step lasts 60 s. Watchdog: 5.6 s (the period the R4 can do, WATCHDOG_MS) without a refresh = restart, the SSR opens (pins released).
 #include <Arduino.h>
 #include <WDT.h>
 #include "../src/common/config/Config.h"

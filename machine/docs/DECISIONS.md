@@ -152,7 +152,7 @@ entries: add the new one and mark the old one superseded.
 - **Asked by the user (precision on the volume).** The pump stops BEFORE the target: `volume + stopDelay x flow >= target`, checked
   on every pass. The stop delay is learned after every extraction that ends in the main phase (water that came / flow at the stop).
   Do not remove the learning. Measured 2026-11-19: 100 ml of In are followed by 2 to 3 ml more.
-- **2026-11-24, decision of the user, may change (reminder).** While a flow limit applies the stop delay is NOT learned: the flow
+- **2026-11-24, decision of the user, may change (reminder).** While a flow limit applies the stop delay is NOT learned (as coded: on the "Ascaso" profile only; "Bloom", added later with its own delay, learns it with its limit; kept so 2026-12-22): the flow
   read at the stop is noisy with a lowered pump, and the water after a stop is probably partly a fixed volume, so a delay in
   seconds does not carry over. Options for later: a second learned delay for the limited mode, or a stop by a fixed volume.
 - **2026-12-07, asked by the user.** The learning gains are phone settings: `flowgain` (0.3) and `scalegain` (0.5, was a fixed 0.3).
@@ -547,7 +547,7 @@ entries: add the new one and mark the old one superseded.
 - **The PID of the boiler**: removed 2026-12-14.
 - **A start that waits for the tared weight**: removed 2026-12-21.
 - **`c sweep`, `c step`** of the pressure calibration: removed 2026-12-14.
-- **An automatic opening of the valve at rest when the pressure rises** (session note of 2026-12-21, to confirm): coded, then
+- **An automatic opening of the valve at rest when the pressure rises** (2026-12-21, confirmed by the user): coded, then
   removed from master on purpose the same day; only the console command `o` was kept. Do not put it back unasked.
 - **Branches.** `pid-tuning`: tuning firmware without the UI (serial CSV, `set <temperature>`, setpoint limited to 105 °C, heater
   cut above 110 °C); not rebased on `master` (the user cancelled it). `steam-flow-test`: a local measurement tool, never merged or

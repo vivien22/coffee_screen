@@ -5,7 +5,7 @@
 //
 //   1. Colors (background, text, icons)
 //   2. Sizes and positions of icons and texts (everything is here: the code contains no coordinates)
-//   3. Icons: 2-bit opacity masks, compressed (IconsData.h, included at the end), drawn with COLOR_ICON
+//   3. Icons: 4-bit opacity masks (16 levels), compressed (IconsData.h, included at the end), drawn with COLOR_ICON
 #pragma once
 #include <Arduino.h>
 
@@ -176,7 +176,7 @@ inline int16_t profileDotX(uint8_t index, uint8_t count) { return 120 + (int16_t
 #define DURATION_WARM_TAG_X           (DURATION_TAG_X - 6)  // "WARM" is wider than "FLUSH": it starts further left, to end at the same place
 #define DURATION_TAG_HEIGHT           13                  // height of the letters of the tag (erased when the tag blinks)
 
-// ============================ 3. Icons (compressed 2-bit opacity) ============================
+// ============================ 3. Icons (compressed 4-bit opacity) ============================
 // 0 = background, 1 = 1/3 of the icon color, 2 = 2/3, 3 = full color. The data (size of each icon, then a bit
 // stream of runs, read by drawIcon() in Display.cpp) is generated from tools/icons_raw.h by
 // ./tools/compress_icons.sh: edit the icons there, not here.

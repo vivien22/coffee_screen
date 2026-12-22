@@ -1,4 +1,4 @@
-// ExtractionController.cpp: phases of an extraction, safeties (no flow, maximum duration) and the volume estimate.
+// ExtractionController.cpp: phases of an extraction and its safeties (no flow, maximum duration); the volume comes from core/volume/.
 
 #include "ExtractionController.h"
 #include "../../common/config/Config.h"
@@ -96,7 +96,7 @@ void ExtractionController::setNoWaterError() {
   }
 }
 
-// Clears the no-water error (the user did a long push).
+// Clears the no-water error (the user pushed the start button).
 void ExtractionController::clearError() {
   if (state_ == EXTRACTION_ERROR_NO_WATER && !pump_.locked()) {
     state_ = EXTRACTION_IDLE;
@@ -637,7 +637,7 @@ void ExtractionController::updateCountdowns(uint32_t now, uint8_t flags) {
 // stops a little BEFORE it: the water that still comes after the stop fills the rest (see StopDelay.h).
 // The volume target of the profile is the one of the settings, given on every pass. Any phase of a profile may have it (its value is
 // always the volume of the menu); the AUTO profile has it in RUNNING only. The volume is updated in every phase (the pre-infusion
-// water is counted), but only RUNNING ends on the target volume.
+// water is counted), but only a phase that has a volumetric target ends on the target volume.
 bool ExtractionController::targetVolumeReached(uint32_t now, uint16_t targetVolumeMl, ProfileTarget *&volumetric) {
   if (isWarming() && warmedMl() >= (float)warmMl_) {
     completed_ = true;

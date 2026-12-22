@@ -114,7 +114,7 @@ void drawTemperatureError();
 // tag: top right of the field, above the unit (PHASE_TAG_PREINFUSION in the volume field).
 // redrawTag false: only the number and its unit are erased and redrawn, the tag already on the
 // screen is left as it is (use it when only the number changed). true: the whole field is redrawn.
-// The flow limit of the extraction, tenths of ml/s shown as "2:5 ml/s" in the volume field, with the tag LIMIT (test)
+// The flow limit of the extraction, tenths of ml/s shown as "2:5 ml/s" in the volume field, with the tag LIMIT
 void drawFlowLimit(uint16_t tenths, bool redrawTag);
 // progress: DISPLAY_ROLL_DONE, or a frame of the roll from the number drawn last (the digits that change leave upward, the new ones come
 // from below); only when the field shows the same look (size, tag) as before.

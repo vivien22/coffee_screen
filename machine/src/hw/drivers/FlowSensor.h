@@ -11,7 +11,7 @@ class FlowSensor {
 public:
     FlowSensor();
 
-    // Configure the pins and enable pin-change interrupts.
+    // Configure the pins and attach their external interrupts (attachInterrupt(), on both edges).
     void begin();
 
     // Call on every loop pass. Calculations are rate-limited internally.

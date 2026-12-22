@@ -22,7 +22,7 @@
     - temperature: ignored (the temperature is the setting of the machine, decided by the user 2026-12-06)
   The plain structures (no constructor, no default value) keep them aggregates in C++11, so the table can be written as constants.
   The values of the user are put in a copy of the profile when the extraction starts, as GaggiMate adjusts its profile in memory:
-  the pre-infusion, wait and flow limit of the menu go into the AUTO profile only (makeAutoProfile()); the target volume of the menu
+  the pre-infusion, wait and flow limit of the menu go into the profiles marked "menu" only (makeMenuProfile()); the target volume of the menu
   replaces every VOLUMETRIC target of any profile (ExtractionController::update(), the only value of the menu that overrides a JSON).
 */
 
@@ -175,7 +175,7 @@ inline bool targetReached(const ProfileTarget &target, float value) {
 float transitionProgress(uint8_t transition, float fraction);
 
 // NOT generic: this is the layer that applies the settings of the menu of THIS machine (pre-infusion, wait, flow limit) to a profile
-// marked "menu": true (PROFILE_CURRENT_AUTO of Profiles.h, and "Constant Flow"). It finds the pre-infusion and the wait by their kind
+// marked "menu": true (PROFILE_CURRENT_AUTO of Profiles.h, "Constant Flow" and "Bloom"). It finds the pre-infusion and the wait by their kind
 // and by whether the pump runs, so it expects the layout of current_auto.json. Any other profile (Adaptive, a GaggiMate JSON loaded on the
 // ESP32) does not go through it: it is given as it is to ExtractionController::startProfile().
 //

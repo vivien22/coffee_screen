@@ -144,7 +144,7 @@ class SerialConsole {
     static bool parseWeight(const char *text, float &grams);
 
     // Prints one curve line ("CURVE #12 500 ms 84 | in 0,5,14,20 | out 0,0,0,2", see JournalFormat.h), piece by piece: no line buffer.
-    // update() calls it for each curve of the journal; it is public because the journal never gives back an empty curve (the test uses it).
+    // Used by the test only (the journal itself is sent by pieces, with the same CurveText): it gives the whole text of a curve at once.
     static void printCurve(uint8_t sequence, uint16_t count, const uint8_t *samples, bool weighed = false, bool pressure = false,
                            bool pump = false, bool setpoint = false, bool heat = false);
 

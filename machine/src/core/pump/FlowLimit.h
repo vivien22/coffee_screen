@@ -1,9 +1,9 @@
 /*
-  FlowLimit: limits the flow of the pump during the main extraction (RUNNING), without a pressure sensor.
-  The limit is a setting of the user (menu LIMIT, after PRE); 0 means no limit.
+  FlowLimit: limits the flow of the pump during the main extraction (RUNNING), from the flow sensor alone (the pressure is not used).
+  The limit is a setting of the user (menu LIMIT, after PRE and WARM); 0 means no limit.
 
   The pump runs through the dimmer (drivers/PumpDimmer.h): its power is a level from 0 to 100 %. The flow that a level gives is not
-  known (it depends on the pressure, which is not measured, and the pump does not pump at all below some level): it is measured
+  known (it depends on the pressure, and the pump does not pump at all below some level): it is measured
   instead. Once per window (FLOW_LIMIT_WINDOW_MS) the water that entered the boiler (In, flow sensor) gives the flow, and the level
   is corrected by FLOW_LIMIT_GAIN % per ml/s of difference with the limit, kept between FLOW_LIMIT_MIN_LEVEL and 100 %: a flow
   under the limit makes the level climb up to 100 % (the limit is a ceiling, the pump is never held back below it).

@@ -16,9 +16,9 @@
 #include "../../common/model/ShotProfile.h"   // profileStyle()
 
 // Parameter selected on the screen (large digits), adjusted by the encoder.
-// A push in the settings mode selects the next one, in the order of this enum, then loops back to the volume.
-// AUTO mode: volume, CAL (only after an extraction), pre-infusion, warm, limit, wait, flush, temperature. Nothing is set in MANUAL (it only
-// lasts one extraction).
+// A turn in the settings mode moves to the next or the previous one, in the order of this enum (it loops), and a push of the select
+// button edits it. AUTO: volume, CAL (only after an extraction), pre-infusion, warm, limit, wait, flush, temperature; a parameter the
+// profile does not use is skipped (MANUAL: warm, flush, temperature).
 // The warm up volume too, with the "WARM" tag.
 // The pre-infusion volume is shown in the volume field with the "PRE" tag; the wait and flush times
 // are shown in the duration field with the "WAIT" / "FLUSH" tag.

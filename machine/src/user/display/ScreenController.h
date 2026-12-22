@@ -5,7 +5,7 @@
   The settings being edited and the parameter selected are NOT its own: they are in the ParameterEditor of the machine, which it
   only reads, through a DraftView (begin()). Whoever changes the editor (ui/UserInterface, ui/ParameterPanel) tells the screen afterwards what changed
   (showSelection(), parameterAdjusted(), profileChosen(), settingsReplaced()...), so that it can fade or roll the rows.
-  The only module that calls Display.h; it knows nothing about the sensors or the heater,
+  With ProfileScreen and ProgressRing, the only modules that call Display.h; it knows nothing about the sensors or the heater,
   which are pushed to it through the show...() methods.
 */
 
@@ -63,8 +63,8 @@ class ScreenController {
     void selectionMoved();
     void settleNavigation();
 
-    // The progress arc of a held encoder (the machine only calls it when nothing runs): done goes from 0 to 1. releaseHoldArc() says it is
-    // over: the ring is emptied (clearHoldArc(), nothing running) or left to what has taken it over (an extraction started).
+    // The progress arc of a held encoder (the machine only calls it when nothing runs): done goes from 0 to 1. When it is
+    // over, the ring is emptied (clearHoldArc(), nothing running) or left to what has taken it over (dropHoldArc(), an extraction started).
     void showHoldArc(float done);
     void clearHoldArc();
     void dropHoldArc() { ring_.dropHold(); }
@@ -256,7 +256,7 @@ class ScreenController {
     bool heaterShown_ = false;
     bool heaterKnown_ = false;
 
-    // The pressure (see showPressure())
+    // The settings mode: the row being edited blinks
     bool settingsBlink_ = false;        // see setSettingsBlink()
     bool settingsMode_ = false;         // see setSettingsMode()
     enum BlinkPhase : uint8_t { BLINK_SHOWN, BLINK_FADE_OUT, BLINK_HIDDEN, BLINK_FADE_IN };
@@ -268,6 +268,7 @@ class ScreenController {
     void stepSettingsBlink(uint32_t now);
     void stepBlinkFrame(uint32_t now, uint8_t level);
     void showSettingsRow();             // shown again at once, the time shown starts again
+    // The pressure (see showPressure())
     bool compact_ = false;              // the top of the screen is compact (wanted, and drawn as such unless the screen is about to change)
     bool pressurePresent_ = false;
     float pressureShown_ = 0.0f;

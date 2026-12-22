@@ -1,4 +1,4 @@
-// ScreenController.cpp: parameter cycle, dirty flags and the redraw rules (what is drawn, when).
+// ScreenController.cpp: dirty flags and the redraw rules (what is drawn, when).
 
 #include "ScreenController.h"
 #include "../../common/config/Config.h"

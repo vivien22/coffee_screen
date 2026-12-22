@@ -7,7 +7,7 @@
 // Automatic (serial 115200): the letter s runs the sweep (3 s of priming at 100 %, then each level of LEVELS for SETTLE_MS +
 // MEASURE_MS, one line SWEEP per level), x or the start button stops it. l<number> + enter sets a level as the encoder does.
 //
-// Safety: the pump stops if the dimmer is silent or not ready. Watchdog: 4 s without a refresh = restart (the relays open).
+// Safety: the pump stops if the dimmer is silent or not ready. Watchdog: 5.6 s (the period the R4 can do, WATCHDOG_MS) without a refresh = restart (the relays open).
 #include <Arduino.h>
 #include <WDT.h>
 #include <Adafruit_GC9A01A.h>

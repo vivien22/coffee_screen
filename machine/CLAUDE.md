@@ -145,7 +145,7 @@ Gestures
 
 Extraction
 - The pump stops BEFORE the target and the stop delay is learned after every extraction that ends in the main phase: do not remove
-  the learning. It is NOT learned while a flow limit applies (a reminder: the user may change this).
+  the learning. It is NOT learned on "Ascaso" while a flow limit applies (a reminder: the user may change this); "Bloom" learns its own with its limit.
 - No water in an AUTO / profile extraction PAUSES it (valve as it was; the start button resumes); MANUAL and the warm up stop in
   error. A pump held at 0 by its own regulation is not "no water".
 - An "Auto" pre-infusion that reaches its timeout goes on to the main phase; such an extraction and a paused one offer no CAL and
