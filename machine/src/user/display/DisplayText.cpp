@@ -5,8 +5,9 @@
 #include "Layout.h"
 #include "Screen.h"
 
-// The brightness of the texts (see setTextBrightness): the color of the text is moved toward COLOR_BG
-uint8_t textBrightness = 255;
+// The brightness of the texts (see setTextBrightness): the color of the text is moved toward COLOR_BG. 255 = full. Private to this
+// file: the other files of the display get a color through dimColor().
+static uint8_t textBrightness = 255;
 
 void setTextBrightness(uint8_t level) {
   textBrightness = level;
@@ -20,6 +21,9 @@ static uint16_t dimChannel(uint8_t shift, uint8_t mask, uint16_t foreground) {
 
 // A color moved toward COLOR_BG by the brightness (an icon at the brightness of a fade)
 uint16_t dimColor(uint16_t color) {
+  if (textBrightness == 255) {
+    return color;
+  }
   return (dimChannel(11, 0x1F, color) << 11) | (dimChannel(5, 0x3F, color) << 5) | dimChannel(0, 0x1F, color);
 }
 
@@ -45,9 +49,7 @@ static uint16_t blendChannel(uint8_t shift, uint8_t mask, uint16_t foreground, u
 }
 
 static void makePalette(uint16_t foreground, uint16_t palette[TEXT_LEVELS]) {
-  if (textBrightness != 255) {
-    foreground = (dimChannel(11, 0x1F, foreground) << 11) | (dimChannel(5, 0x3F, foreground) << 5) | dimChannel(0, 0x1F, foreground);
-  }
+  foreground = dimColor(foreground);
   for (uint8_t level = 0; level < TEXT_LEVELS; level++) {
     palette[level] = (blendChannel(11, 0x1F, foreground, level) << 11) | (blendChannel(5, 0x3F, foreground, level) << 5) |
                      blendChannel(0, 0x1F, foreground, level);
@@ -85,8 +87,8 @@ static void drawCell(const GFXfont *font, const CellGlyph *glyphs, uint8_t count
   uint8_t levels[DIGIT_CELL_LARGE];   // one row of the block
   uint16_t line[DIGIT_CELL_LARGE];
 
-  tft.startWrite();
-  tft.setAddrWindow(x, y, blockWidth, height);
+  screen().startWrite();
+  screen().setAddrWindow(x, y, blockWidth, height);
   for (int16_t row = 0; row < height; row++) {
     memset(levels, 0, blockWidth);
     for (uint8_t i = 0; i < count; i++) {
@@ -111,9 +113,9 @@ static void drawCell(const GFXfont *font, const CellGlyph *glyphs, uint8_t count
     for (uint8_t column = 0; column < blockWidth; column++) {
       line[column] = palette[levels[column]];
     }
-    tft.pushPixels(line, blockWidth);
+    screen().pushPixels(line, blockWidth);
   }
-  tft.endWrite();
+  screen().endWrite();
 }
 
 // The longest text of putText(): the short name of a profile on the profile screen (PROFILE_NAME_MAX_WIDTH, Layout.h, + its ink overhang)
@@ -161,8 +163,8 @@ void putText(const GFXfont *font, int16_t x, int16_t baseline, uint16_t color, T
   uint8_t levels[TEXT_MAX_WIDTH];
   uint16_t line[TEXT_MAX_WIDTH];
 
-  tft.startWrite();
-  tft.setAddrWindow(left, top, width, bottom - top);
+  screen().startWrite();
+  screen().setAddrWindow(left, top, width, bottom - top);
   for (int16_t row = top; row < bottom; row++) {
     memset(levels, 0, width);
     cursor = x;
@@ -185,9 +187,9 @@ void putText(const GFXfont *font, int16_t x, int16_t baseline, uint16_t color, T
     for (int16_t column = 0; column < width; column++) {
       line[column] = palette[levels[column]];
     }
-    tft.pushPixels(line, width);
+    screen().pushPixels(line, width);
   }
-  tft.endWrite();
+  screen().endWrite();
 }
 
 void drawDigit(uint8_t digit, int16_t x, int16_t baseline, uint16_t color) {
@@ -206,8 +208,8 @@ void drawRolledDigits(int16_t left, int16_t top, uint8_t width, uint8_t height, 
   uint8_t levels[DIGIT_CELL_LARGE];
   uint16_t line[DIGIT_CELL_LARGE];
 
-  tft.startWrite();
-  tft.setAddrWindow(left, top, width, height);
+  screen().startWrite();
+  screen().setAddrWindow(left, top, width, height);
   for (int16_t row = top; row < top + height; row++) {
     memset(levels, 0, width);
     for (uint8_t i = 0; i < 2; i++) {
@@ -234,9 +236,9 @@ void drawRolledDigits(int16_t left, int16_t top, uint8_t width, uint8_t height, 
     for (uint8_t column = 0; column < width; column++) {
       line[column] = palette[levels[column]];
     }
-    tft.pushPixels(line, width);
+    screen().pushPixels(line, width);
   }
-  tft.endWrite();
+  screen().endWrite();
 }
 
 // Draws a number (small or large digits) left-aligned at x, on the given baseline. Every digit is a block that

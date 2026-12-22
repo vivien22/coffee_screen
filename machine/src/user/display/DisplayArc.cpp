@@ -19,11 +19,15 @@ struct ArcRun {
 };
 static const uint16_t ARC_CACHE_RUNS = 640;
 static const uint16_t ARC_CACHE_PIXELS = 7000;
-static ArcRun arcRuns[ARC_CACHE_RUNS];
-static uint8_t arcOpacities[ARC_CACHE_PIXELS / 2];
-static uint16_t arcRunCount = 0;
-static uint16_t arcPixelCount = 0;
-static bool arcCacheFull = false;   // (it did not fit: the ring keeps its brightness)
+// One object, private to this file: the functions below are the only ones that read or fill it.
+struct ArcCache {
+  ArcRun runs[ARC_CACHE_RUNS];
+  uint8_t opacities[ARC_CACHE_PIXELS / 2];
+  uint16_t runCount = 0;
+  uint16_t pixelCount = 0;
+  bool full = false;   // (it did not fit: the ring keeps its brightness)
+};
+static ArcCache arcCache;
 
 // Goes through the pixels of the segments first..last - 1; they are drawn, or only kept in the cache (record)
 static void walkArc(uint8_t first, uint8_t last, bool record) {
@@ -47,7 +51,7 @@ static void walkArc(uint8_t first, uint8_t last, bool record) {
     // (a window costs several command bytes, a pixel two). A row holds several runs where it leaves the range.
     uint16_t colors[ARC_RUN_MAX];
     uint8_t opacities[ARC_RUN_MAX];
-    if (!record) tft.startWrite();
+    if (!record) screen().startWrite();
     for (int16_t y = (int16_t)top - 1; y <= (int16_t)bottom + 1; y++) {
       // Only the pixels near the ring are tested: the row stops at the outer circle and jumps over the inside of the inner one
       // (a pixel of the ring has its center between inner - 0.5 and outer + 0.5; a pixel more all around)
@@ -90,23 +94,23 @@ static void walkArc(uint8_t first, uint8_t last, bool record) {
         }
         if (count && (!opacity || count == ARC_RUN_MAX)) {   // the run ends here: send it
           if (!record) {
-            tft.setAddrWindow(runX, y, count, 1);
-            tft.pushPixels(colors, count);
-          } else if (arcRunCount < ARC_CACHE_RUNS && arcPixelCount + count <= ARC_CACHE_PIXELS) {
-            arcRuns[arcRunCount++] = {(uint8_t)runX, (uint8_t)y, count};
-            for (uint8_t i = 0; i < count; i++, arcPixelCount++) {
-              uint8_t &byte = arcOpacities[arcPixelCount / 2];
-              byte = (arcPixelCount & 1) ? (uint8_t)((byte & 0xF0) | opacities[i]) : (uint8_t)(opacities[i] << 4);
+            screen().setAddrWindow(runX, y, count, 1);
+            screen().pushPixels(colors, count);
+          } else if (arcCache.runCount < ARC_CACHE_RUNS && arcCache.pixelCount + count <= ARC_CACHE_PIXELS) {
+            arcCache.runs[arcCache.runCount++] = {(uint8_t)runX, (uint8_t)y, count};
+            for (uint8_t i = 0; i < count; i++, arcCache.pixelCount++) {
+              uint8_t &byte = arcCache.opacities[arcCache.pixelCount / 2];
+              byte = (arcCache.pixelCount & 1) ? (uint8_t)((byte & 0xF0) | opacities[i]) : (uint8_t)(opacities[i] << 4);
             }
           } else {
-            arcCacheFull = true;
+            arcCache.full = true;
           }
           count = 0;
         }
         if (jump) x = (int16_t)floorf(ARC_CENTER + innerHalf - 0.5f);   // the next pixel is the first one outside
       }
     }
-    if (!record) tft.endWrite();
+    if (!record) screen().endWrite();
   }
 }
 
@@ -115,7 +119,7 @@ void drawArcSegments(uint8_t first, uint8_t last) {
 }
 
 void prepareArc() {
-  if (arcRunCount == 0) {
+  if (arcCache.runCount == 0) {
     walkArc(0, ARC_SEGMENTS, true);
   }
 }
@@ -127,7 +131,7 @@ void drawArcTrack() {
     return;
   }
   prepareArc();
-  if (arcCacheFull) {
+  if (arcCache.full) {
     return;
   }
   // Each channel is mixed here: the 16 levels of BLEND_COLOR are too coarse for a faint color with smooth edges
@@ -148,7 +152,7 @@ void drawArcTrack() {
 
 void drawArcRing(uint8_t brightness) {
   prepareArc();
-  if (arcCacheFull) {
+  if (arcCache.full) {
     return;
   }
   setTextBrightness(brightness);
@@ -164,16 +168,16 @@ void drawArcRing(uint8_t brightness) {
 static void pushArcCache(const uint16_t *shades) {
   uint16_t colors[ARC_RUN_MAX];
   uint16_t pixel = 0;
-  tft.startWrite();
-  for (uint16_t run = 0; run < arcRunCount; run++) {
-    const ArcRun &r = arcRuns[run];
+  screen().startWrite();
+  for (uint16_t run = 0; run < arcCache.runCount; run++) {
+    const ArcRun &r = arcCache.runs[run];
     for (uint8_t i = 0; i < r.count; i++, pixel++) {
-      colors[i] = shades[(pixel & 1) ? (arcOpacities[pixel / 2] & 15) : (arcOpacities[pixel / 2] >> 4)];
+      colors[i] = shades[(pixel & 1) ? (arcCache.opacities[pixel / 2] & 15) : (arcCache.opacities[pixel / 2] >> 4)];
     }
-    tft.setAddrWindow(r.x, r.y, r.count, 1);
-    tft.pushPixels(colors, r.count);
+    screen().setAddrWindow(r.x, r.y, r.count, 1);
+    screen().pushPixels(colors, r.count);
   }
-  tft.endWrite();
+  screen().endWrite();
 }
 
 void eraseArc() {
@@ -186,10 +190,10 @@ void eraseArc() {
     if (outerHalf > 120) outerHalf = 120;
     if (dy > -inner && dy < inner) {   // the two ends of the row, left of the inner circle and right of it
       const int16_t innerHalf = (int16_t)floorf(sqrtf(inner * inner - dy * dy));
-      tft.fillRect(120 - outerHalf, y, outerHalf - innerHalf, 1, COLOR_BG);
-      tft.fillRect(120 + innerHalf, y, outerHalf - innerHalf, 1, COLOR_BG);
+      screen().fillRect(120 - outerHalf, y, outerHalf - innerHalf, 1, COLOR_BG);
+      screen().fillRect(120 + innerHalf, y, outerHalf - innerHalf, 1, COLOR_BG);
     } else {
-      tft.fillRect(120 - outerHalf, y, 2 * outerHalf, 1, COLOR_BG);
+      screen().fillRect(120 - outerHalf, y, 2 * outerHalf, 1, COLOR_BG);
     }
   }
 }
@@ -207,6 +211,6 @@ void eraseZone(int16_t x, int16_t y, int16_t width, int16_t height) {
     int16_t left = (int16_t)ceilf(ARC_CENTER - 0.5f - half);       // the first one whose center is inside
     if (right > x + width) right = x + width;
     if (left < x) left = x;
-    if (right > left) tft.fillRect(left, row, right - left, 1, COLOR_BG);
+    if (right > left) screen().fillRect(left, row, right - left, 1, COLOR_BG);
   }
 }

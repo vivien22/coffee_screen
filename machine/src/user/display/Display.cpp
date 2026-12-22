@@ -9,7 +9,11 @@
 #include "Layout.h"
 #include "Screen.h"
 
-Screen tft(PIN_TFT_CS, PIN_TFT_DC, PIN_TFT_RST);
+static Screen theScreen(PIN_TFT_CS, PIN_TFT_DC, PIN_TFT_RST);   // private to this file: see screen() in Screen.h
+
+Screen &screen() {
+  return theScreen;
+}
 
 static NumberField temperatureField, volumeField, durationField;
 
@@ -20,8 +24,8 @@ void beginDisplay() {
   pinMode(PIN_TFT_BL, OUTPUT);
   setBacklight(0);   // from now on the pin is only driven by analogWrite (never digitalWrite: they do not mix)
 
-  tft.begin();
-  tft.fillScreen(COLOR_BG);
+  screen().begin();
+  screen().fillScreen(COLOR_BG);
   temperatureField.valid = volumeField.valid = durationField.valid = false;
   prepareArc();   // here, in the dark: not at the first entry of the settings mode
 }
@@ -85,14 +89,14 @@ void drawTemperature(double value, TextSize size) {
 
 // The whole screen cleared (steaming mode, standby): the number fields are not valid any more.
 void clearScreen() {
-  tft.fillScreen(COLOR_BG);
+  screen().fillScreen(COLOR_BG);
   temperatureField.valid = volumeField.valid = durationField.valid = false;
 }
 
 // Steaming mode: the temperature in large digits (integer), left-aligned next to the thermometer; the unit follows it.
 void drawSteamTemperature(double value, bool error) {
   if (error) {
-    tft.fillRect(STEAM_ZONE_X, STEAM_ZONE_Y, STEAM_ZONE_WIDTH, STEAM_ZONE_HEIGHT, COLOR_BG);
+    screen().fillRect(STEAM_ZONE_X, STEAM_ZONE_Y, STEAM_ZONE_WIDTH, STEAM_ZONE_HEIGHT, COLOR_BG);
     temperatureField.valid = false;
     putText(FONT_ERROR_LARGE, STEAM_ERROR_X, STEAM_ERROR_BASELINE, COLOR_TEXT, F("011"));   // FontError codes: E R R
     return;
@@ -283,12 +287,12 @@ void drawProfileName(const char *name, bool erase) {
     const int16_t zoneRight = PROFILE_NAME_ZONE_X + PROFILE_NAME_ZONE_WIDTH;
     const int16_t zoneBottom = PROFILE_NAME_ZONE_Y + PROFILE_NAME_ZONE_HEIGHT;
     if (!drawn) {
-      tft.fillRect(PROFILE_NAME_ZONE_X, PROFILE_NAME_ZONE_Y, PROFILE_NAME_ZONE_WIDTH, PROFILE_NAME_ZONE_HEIGHT, COLOR_BG);
+      screen().fillRect(PROFILE_NAME_ZONE_X, PROFILE_NAME_ZONE_Y, PROFILE_NAME_ZONE_WIDTH, PROFILE_NAME_ZONE_HEIGHT, COLOR_BG);
     } else {
-      tft.fillRect(PROFILE_NAME_ZONE_X, PROFILE_NAME_ZONE_Y, PROFILE_NAME_ZONE_WIDTH, top - PROFILE_NAME_ZONE_Y, COLOR_BG);
-      tft.fillRect(PROFILE_NAME_ZONE_X, bottom, PROFILE_NAME_ZONE_WIDTH, zoneBottom - bottom, COLOR_BG);
-      tft.fillRect(PROFILE_NAME_ZONE_X, top, left - PROFILE_NAME_ZONE_X, bottom - top, COLOR_BG);
-      tft.fillRect(right, top, zoneRight - right, bottom - top, COLOR_BG);
+      screen().fillRect(PROFILE_NAME_ZONE_X, PROFILE_NAME_ZONE_Y, PROFILE_NAME_ZONE_WIDTH, top - PROFILE_NAME_ZONE_Y, COLOR_BG);
+      screen().fillRect(PROFILE_NAME_ZONE_X, bottom, PROFILE_NAME_ZONE_WIDTH, zoneBottom - bottom, COLOR_BG);
+      screen().fillRect(PROFILE_NAME_ZONE_X, top, left - PROFILE_NAME_ZONE_X, bottom - top, COLOR_BG);
+      screen().fillRect(right, top, zoneRight - right, bottom - top, COLOR_BG);
     }
   }
   if (drawn) {
@@ -313,8 +317,8 @@ static uint16_t towardColor(uint16_t color, uint8_t amount) {
 static void drawDot(int16_t cx, int16_t cy, uint8_t radius, uint16_t color) {
   const int16_t r = PROFILE_DOT_RADIUS + 1;
   uint16_t line[2 * PROFILE_DOT_RADIUS + 3];
-  tft.startWrite();
-  tft.setAddrWindow(cx - r, cy - r, 2 * r + 1, 2 * r + 1);
+  screen().startWrite();
+  screen().setAddrWindow(cx - r, cy - r, 2 * r + 1, 2 * r + 1);
   for (int16_t y = -r; y <= r; y++) {
     for (int16_t x = -r; x <= r; x++) {
       uint8_t inside = 0;
@@ -327,9 +331,9 @@ static void drawDot(int16_t cx, int16_t cy, uint8_t radius, uint16_t color) {
       }
       line[x + r] = towardColor(color, inside);
     }
-    tft.pushPixels(line, 2 * r + 1);
+    screen().pushPixels(line, 2 * r + 1);
   }
-  tft.endWrite();
+  screen().endWrite();
 }
 
 void drawProfileDots(uint8_t index, uint8_t count) {
@@ -347,8 +351,8 @@ void drawProfileNumber(int16_t x, uint8_t number, uint8_t previous, int8_t direc
   const int16_t left = x - PROFILE_NUMBER_WINDOW / 2;
   const int16_t rowLeft = 120 - PROFILE_NUMBER_ROW_HALF;
   // What is beside the window is erased (it moves with the dot), the window itself is one opaque block
-  tft.fillRect(rowLeft, PROFILE_NUMBER_ZONE_Y, left - rowLeft, PROFILE_NUMBER_ZONE_HEIGHT, COLOR_BG);
-  tft.fillRect(left + PROFILE_NUMBER_WINDOW, PROFILE_NUMBER_ZONE_Y,
+  screen().fillRect(rowLeft, PROFILE_NUMBER_ZONE_Y, left - rowLeft, PROFILE_NUMBER_ZONE_HEIGHT, COLOR_BG);
+  screen().fillRect(left + PROFILE_NUMBER_WINDOW, PROFILE_NUMBER_ZONE_Y,
                120 + PROFILE_NUMBER_ROW_HALF - left - PROFILE_NUMBER_WINDOW, PROFILE_NUMBER_ZONE_HEIGHT, COLOR_BG);
   const int16_t shift = (int16_t)((int32_t)PROFILE_NUMBER_TRAVEL * progress / 255);
   drawRolledDigits(left, PROFILE_NUMBER_ZONE_Y, PROFILE_NUMBER_WINDOW, PROFILE_NUMBER_ZONE_HEIGHT, PROFILE_NUMBER_BASELINE,

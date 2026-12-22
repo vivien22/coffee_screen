@@ -73,8 +73,6 @@ int16_t drawNumber(NumberField &field, const char *text, TextSize size, PhaseTag
 // Erases a zone of a field (a rectangle of COLOR_BG) except where the progress arc may be (DisplayArc.cpp)
 void eraseZone(int16_t x, int16_t y, int16_t width, int16_t height);
 
-// The brightness of the texts (setTextBrightness): 255 = full
-extern uint8_t textBrightness;
-
-// A color moved toward COLOR_BG by the brightness of the texts (an icon at the brightness of a fade)
+// A color moved toward COLOR_BG by the brightness of the texts (setTextBrightness; an icon at the brightness of a fade). At the full
+// brightness the color comes back as it is. The brightness itself is private to DisplayText.cpp.
 uint16_t dimColor(uint16_t color);

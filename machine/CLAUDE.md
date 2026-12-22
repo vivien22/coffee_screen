@@ -66,6 +66,8 @@ dated notes, no history here.
   them), and the order of the steps of `ExtractionController::update()`.
 - The flow sensors are read by ONE call per pass, in every mode (`MachineControl::updatePressure()`): no module calls
   `FlowSensor::update()`, and no new mode skips it (the sensor corrects In with the time since its last update).
+- The state of the drawing (the screen, the brightness of the texts, the cache of the arc) is private to its file of `display/`:
+  no `extern` variable there; the screen is reached by `screen()` (`Screen.h`), from the files of `display/` only.
 - The model of the boiler never stops while the probe is valid: do not skip `heater_.update()` in a new state, pass `heatAllowed`
   false. A state where water goes through the boiler must give its flow, and say whether it is a cooldown.
 - The R4 mechanisms (`oddPass_`, `PerfScope` / `TaskScope`, `platformTrace`, the journal sent in pieces) stay until the ESP32 port.

@@ -47,7 +47,7 @@ static void drawIcon(int16_t x, int16_t y, const uint8_t *data, uint8_t width, u
   IconBits bits = {data, 0, 0};
   uint8_t row = 0, column = 0;   // the next pixel of the icon
 
-  tft.startWrite();
+  screen().startWrite();
   while (row < height) {
     const uint8_t kind = bits.get(2);
     uint8_t level = 0, run = 1;
@@ -61,9 +61,9 @@ static void drawIcon(int16_t x, int16_t y, const uint8_t *data, uint8_t width, u
     while (run) {
       const uint8_t part = (run < width - column) ? run : (uint8_t)(width - column);   // up to the end of the row
       if (level) {
-        tft.setAddrWindow(x + column, y + row, part, 1);
+        screen().setAddrWindow(x + column, y + row, part, 1);
         const uint16_t color = BLEND_COLOR(level);
-        tft.pushColor(textBrightness == 255 ? color : dimColor(color), part);
+        screen().pushColor(dimColor(color), part);
       }
       run -= part;
       column += part;
@@ -73,7 +73,7 @@ static void drawIcon(int16_t x, int16_t y, const uint8_t *data, uint8_t width, u
       }
     }
   }
-  tft.endWrite();
+  screen().endWrite();
 }
 
 // The welcome picture, at start-up: drawn while the backlight is off, so that it appears complete, then the
@@ -95,7 +95,7 @@ void beginWelcome() {
 // is then drawn in the dark, and shown at once by showDisplay().
 void endWelcome() {
   setBacklight(0);
-  tft.fillRect(WELCOME_X, WELCOME_Y, ICON_WELCOME_WIDTH, ICON_WELCOME_HEIGHT, COLOR_BG);
+  screen().fillRect(WELCOME_X, WELCOME_Y, ICON_WELCOME_WIDTH, ICON_WELCOME_HEIGHT, COLOR_BG);
 }
 
 // The standby: the welcome picture replaces the whole screen. The screen is cleared and the picture drawn without touching the
@@ -131,7 +131,7 @@ void drawSteamIcon() {
 }
 
 void drawSteamTag(bool cooldown) {
-  tft.fillRect(STEAM_TAG_ZONE_X, STEAM_TAG_ZONE_Y, STEAM_TAG_ZONE_WIDTH, STEAM_TAG_ZONE_HEIGHT, COLOR_BG);
+  screen().fillRect(STEAM_TAG_ZONE_X, STEAM_TAG_ZONE_Y, STEAM_TAG_ZONE_WIDTH, STEAM_TAG_ZONE_HEIGHT, COLOR_BG);
   if (cooldown) {
     putText(FONT_TAG, COOLDOWN_TAG_X, STEAM_TAG_BASELINE, COLOR_TAG, F("=>>8?>3@"));   // FontTag codes: C O O L D O W N
   } else {
@@ -141,7 +141,7 @@ void drawSteamTag(bool cooldown) {
 
 // The drop icon alone, with the number of the profile in it. Not visible = both are erased (blinking).
 void drawDrop(bool visible, uint8_t number) {
-  tft.fillRect(ICON_DROP_X, ICON_DROP_Y, ICON_DROP_WIDTH, ICON_DROP_HEIGHT, COLOR_BG);
+  screen().fillRect(ICON_DROP_X, ICON_DROP_Y, ICON_DROP_WIDTH, ICON_DROP_HEIGHT, COLOR_BG);
   if (visible) {
     drawIcon(ICON_DROP_X, ICON_DROP_Y, ICON_DROP, ICON_DROP_WIDTH, ICON_DROP_HEIGHT);
     drawDigit(number, DROP_NUMBER_X, DROP_NUMBER_BASELINE, COLOR_TAG);

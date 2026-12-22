@@ -608,6 +608,10 @@ entries: add the new one and mark the old one superseded.
   timeout, change from the phone during an edit), choice of the profile, steaming, tare then start, coffee #235 (target 50, cup
   48 g), journal. Still to do: a coffee stopped by hand; the volume changed then start while the value blinks; start during the
   drops in the settings mode; a cooldown to its end; a CAL weight entered by hand, scale off; wake-up after the standby.
+- **2026-12-22, asked by the user after a review.** No `extern` variable in `display/` any more: the screen is an object of
+  `Display.cpp` reached by `screen()`, the brightness of the texts is private to `DisplayText.cpp` (`dimColor()` gives a color at
+  that brightness, unchanged at the full one), the cache of the arc is one object of `DisplayArc.cpp`. The drawing stays a set of
+  functions over one screen (not an object given to every caller): on the ESP32 whatever draws runs in the task that owns it.
 
 ## 14. Tried and dropped
 

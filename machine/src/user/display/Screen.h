@@ -1,6 +1,6 @@
 /*
   Screen: the GC9A01 driver of the display, with a fast pixel output (see below). Used by the files of the display only
-  (Display.cpp, DisplayText.cpp, DisplayIcons.cpp): the rest of the firmware draws through Display.h.
+  (Display.cpp, DisplayText.cpp, DisplayIcons.cpp, DisplayArc.cpp), through screen(): the rest of the firmware draws through Display.h.
 */
 
 #pragma once
@@ -78,4 +78,6 @@ class Screen : public Adafruit_GC9A01A {
 #endif
 };
 
-extern Screen tft;   // the one screen (Display.cpp)
+// The one screen. It is an object of Display.cpp that no other file can name: the files of the display reach it here, and nothing
+// outside display/ includes this header. Whatever draws does it from the task that owns the screen (the loop on the R4).
+Screen &screen();
