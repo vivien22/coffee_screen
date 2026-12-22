@@ -242,19 +242,20 @@ int main() {
     CHECK(peak < PRESSURE_MAX_BAR);
   }
 
-  // ---- c opv <count>: a series, the pump off between two until the pressure has fallen, the valve closed all along, then the mean
+  // ---- c opv <count>: a series, the pump off and the valve OPEN between two until the pressure is gone, closed while it measures, then the mean
   {
     PressureCalibration cal; Rig rig; rig.leak = 0.34f; uint32_t now = 0;
     cal.start(PRESSURE_CAL_OPV, now, rig.inMl, 3);
     std::vector<std::string> lines;
-    int climbs = 0, valveOpened = 0;
+    int climbs = 0, openWhilePumping = 0, closedWhileResting = 0;
     uint32_t stoppedAt = 0;
     uint8_t before = 0;
     float barAtPlateau[3] = {}, sum = 0.0f;
     while (cal.active() && now < 120000) {
       now += 5;
-      if (cal.valveOpen()) valveOpened++;
       const uint8_t level = cal.pumpLevel();
+      if (level > 0 && cal.valveOpen()) openWhilePumping++;
+      if (level == 0 && !cal.valveOpen()) closedWhileResting++;   // the pressure is let out between two
       if (level > 0 && before == 0) {
         climbs++;
         if (climbs > 1) CHECK(rig.p <= PRESSURE_CAL_OPV_REST_BAR && now - stoppedAt >= PRESSURE_CAL_OPV_REST_MIN_MS);   // a real new climb
@@ -269,7 +270,7 @@ int main() {
     }
     while (const char *line = cal.takeLine()) lines.push_back(line);
     print(lines);
-    CHECK(!cal.active() && cal.pumpLevel() == 0 && climbs == 3 && valveOpened == 0 && lines.size() == 5);
+    CHECK(!cal.active() && cal.pumpLevel() == 0 && climbs == 3 && openWhilePumping == 0 && closedWhileResting == 0 && lines.size() == 5);
     CHECK(has(lines, "blind basket is not needed), 3 measurements") && has(lines, "CAL OPV 1/3: ") && has(lines, "CAL OPV 2/3: ") && has(lines, "CAL OPV 3/3: "));
     char expected[96], mean[12], low[12], high[12];
     formatFixed(mean, sizeof(mean), sum / 3, 2); formatFixed(low, sizeof(low), barAtPlateau[2], 2); formatFixed(high, sizeof(high), barAtPlateau[1], 2);
@@ -369,7 +370,7 @@ int main() {
   }
   // a series that does not reach its end: the reason, then the mean of the complete measurements
   {
-    PressureCalibration cal; Rig rig; uint32_t now = 0;   // (no leak) the pressure does not fall
+    PressureCalibration cal; Rig rig; rig.r = 1.0e6f; uint32_t now = 0;   // (a blind basket, no leak) the pressure does not fall
     cal.start(PRESSURE_CAL_OPV, now, rig.inMl, 3);
     const std::vector<std::string> lines = run(cal, rig, now, 120000);
     print(lines);
@@ -400,7 +401,7 @@ int main() {
     CHECK(strcmp(cal.takeLine(), "CAL stopped: asked") == 0 && cal.takeLine() == nullptr);   // nothing complete: no mean
     cal.start(PRESSURE_CAL_OPV, now, rig.inMl, 5);
     while (cal.pumpLevel() > 0) { now += 5; rig.step(cal.pumpLevel(), false, 0.005f); cal.update(now, rig.p, true, rig.inMl); }
-    CHECK(cal.active() && !cal.valveOpen());   // resting: still a step, the valve closed
+    CHECK(cal.active() && cal.valveOpen());   // resting: still a step, the valve open
     cal.update(now + 5, 0.0f, false, rig.inMl);
     CHECK(!cal.active() && strstr(cal.takeLine(), "cannot be trusted") && strstr(cal.takeLine(), "1 of 5 measurements"));
   }

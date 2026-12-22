@@ -382,6 +382,10 @@ entries: add the new one and mark the old one superseded.
   it until a reboot; journalled. The limit is 12 bar (11 until 2026-12-11, asked by the user); since 2026-12-11 (asked) a reading
   over the range while the pump runs counts too.
 - **2026-12-11, asked by the user.** The OPV step of the calibration stops at 11.5 bar (10.5 before).
+- **2026-12-22, asked by the user.** The valve is OPEN during the rest between two measurements of `c opv [count]` (closed at
+  first, the pressure going back through the leak of the OPV, down to 2 bar). Reason: in the first series on the machine the first
+  measurement read lower than the nine others (10.8 then 11.0 to 11.2 bar, mean 11.07); the user thinks the OPV does not close again
+  between two. The rest now ends under 0.5 bar.
 - **2026-12-22, agreed by the user (found by a review).** `s <name> <value>` answers `ERR busy` during a calibration (`c opv`,
   `c filter`, `c flow`), as during an extraction: the change wrote the data flash at once (two block operations, about 100 ms
   without a look at the pressure) while the pump pushed against the closed valve.

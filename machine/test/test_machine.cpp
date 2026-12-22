@@ -1458,7 +1458,7 @@ static void opvSeries(){
   for(const char*line:bad){ Serial.out.clear(); Serial.in=line; step(m,20); CHECK(Serial.out=="ERR bad count (1 to 10)\n" && !PUMPON); }
   Serial.out.clear(); Serial.in="c opv 2\n"; step(m,20); CHECK(PUMPON && said(", 2 measurements"));
   opvPlateau(m,9.0f);
-  CHECK(!PUMPON && calibrationOf(m).active() && pins[PIN_VALVE_RELAY]==0 && !controlOf(m).flashQuiet() && said("CAL OPV 1/2: 9.0 bar"));   // resting: still busy
+  step(m,20); CHECK(!PUMPON && calibrationOf(m).active() && pins[PIN_VALVE_RELAY]==1 && !controlOf(m).flashQuiet() && said("CAL OPV 1/2: 9.0 bar"));   // resting: still busy, the valve open
   CHECK(opvRest(m) && extractionOf(m).pumpLevel()==PUMP_LEVEL_FULL && pins[PIN_VALVE_RELAY]==0);
   opvPlateau(m,10.0f); step(m,20);
   CHECK(!PUMPON && !calibrationOf(m).active() && said("CAL OPV 2/2: 10.0 bar") && said("CAL OPV mean 9.50 bar (min 9.00, max 10.00), 2 measurements"));

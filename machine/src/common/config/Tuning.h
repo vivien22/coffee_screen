@@ -38,12 +38,12 @@
 #define PRESSURE_CAL_OPV_HOLD_MS      500UL    // over the end of the plateau, this long...
 #define PRESSURE_CAL_OPV_HOLD_BAR     0.3f     // ...the pressure falls by less than this
 #define PRESSURE_CAL_OPV_UNDER_PEAK_BAR 1.5f   // and it is not further under the peak
-// "c opv <count>": several measurements in a row. Between two the pump rests, the valve still closed, until the pressure has gone back through
-// the OPV (it lets about 0.34 ml/s per bar through from the first bar, measured 2026-12-22): each one is a new climb to the plateau.
+// "c opv <count>": several measurements in a row. Between two the pump rests with the valve OPEN (asked by the user 2026-12-22: the
+// pressure is let out through the grouphead so that the OPV closes again): each one is a new climb to the plateau, from no pressure.
 #define PRESSURE_CAL_OPV_COUNT_MAX    10       // a measurement takes about 5 s of pump at 100 %: a minute of it in all, spread over the rests
-#define PRESSURE_CAL_OPV_REST_BAR     2.0f     // the next measurement starts under this (not lower: the leak of the OPV ends near 1 bar)...
-#define PRESSURE_CAL_OPV_REST_MIN_MS  2000UL   // ...and not before this
-#define PRESSURE_CAL_OPV_REST_MAX_MS  30000UL  // the pressure does not fall: the series stops
+#define PRESSURE_CAL_OPV_REST_BAR     0.5f     // the next measurement starts under this (the valve is open: the pressure is gone)...
+#define PRESSURE_CAL_OPV_REST_MIN_MS  2000UL   // ...and not before this (the OPV has the time to close)
+#define PRESSURE_CAL_OPV_REST_MAX_MS  30000UL  // the pressure does not fall (a blind basket in the grouphead): the series stops
 // "c filter": the valve CLOSED (the pressure climbs to the OPV and stays), every window of the transducer recorded raw and
 // filtered; the end of the record (the last PRESSURE_CAL_FILTER_WINDOW_MS) gives the noise of both and the slope, the rise gives the lag
 #define PRESSURE_CAL_FILTER_LEVEL     80       // the pump level (less than 100 %: a smaller overshoot at the OPV)

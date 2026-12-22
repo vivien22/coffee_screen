@@ -12,8 +12,9 @@
              counts only while In still counts water and the pressure holds (a tank that runs dry on it fails the measurement).
              With a count ("c opv 5", asked by the user 2026-12-22: one measurement is light) as many measurements in a row, one line each,
              then their mean, min and max. Between two the pump rests until the pressure is under PRESSURE_CAL_OPV_REST_BAR, so that each
-             is a new climb. The valve stays closed: the OPV leaks enough to let the pressure down, and an opened valve would empty the
-             circuit into the drip tray and measure its filling again. Whatever stops one measurement stops the series: the last line
+             is a new climb. The valve is OPEN during that rest (asked by the user 2026-12-22): the pressure is let out through the
+             grouphead so that the OPV really closes again; with the valve closed the first measurement of a series read lower than
+             the next ones (10.8 then 11.0 to 11.2 bar), as if the OPV had not closed in between. Whatever stops one measurement stops the series: the last line
              then gives the mean of the complete ones and says how many of how many.
              With the option "save" (PRESSURE_CAL_OPV_SAVE, an option asked by the user 2026-12-22) the mean of a series that is COMPLETE is
              given to the machine (takeOpvToStore()), which keeps it in the data flash beside the zero. Nothing else is ever stored, and the
@@ -65,6 +66,9 @@ class PressureCalibration {
     bool active() const { return step_ != PRESSURE_CAL_NONE; }
     uint8_t pumpLevel() const { return active() ? level_ : 0; }
     bool valveOpen() const {
+      if (opvResting_ && active()) {
+        return true;   // between two measurements of "c opv <count>": the pressure is let out, the OPV closes again
+      }
       return step_ == PRESSURE_CAL_NONE || step_ == PRESSURE_CAL_FLOW_OPEN;   // every other step pushes against the closed valve
     }
 
