@@ -56,6 +56,7 @@
 #include "../../common/model/ShotProfile.h"           // the phases of the extraction (profile in the GaggiMate format)
 #include "PuckResistance.h"        // the end of the "Auto" pre-infusion
 #include "WaterEnd.h"              // the water is about to stop: the heater is told
+#include "NoFlowWatch.h"           // the no-flow safety: the pump runs, no water enters
 
 class ExtractionController {
   public:
@@ -356,8 +357,7 @@ class ExtractionController {
     uint8_t endPhase_;
     float finalInMl_;           // In and Out when the volume was last made final (stop() and settle())
     float finalOutMl_;
-    float flowCheckMl_;         // volume In at the last progress seen (no-flow safety)
-    uint32_t flowCheckAt_;      // time of that progress
+    NoFlowWatch noFlow_;        // the no-flow safety of the phases where the pump runs (waterMissing() decides what is done)
 
     // The pressure (see setPressure()) and the transition of the phase
     float pressureBar_ = 0.0f;

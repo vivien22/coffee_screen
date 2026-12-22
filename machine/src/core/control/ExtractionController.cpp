@@ -58,8 +58,6 @@ ExtractionController::ExtractionController(uint8_t pumpPin, uint8_t valvePin, Fl
   endPhase_(0),
   finalInMl_(0.0f),
   finalOutMl_(0.0f),
-  flowCheckMl_(0.0f),
-  flowCheckAt_(0),
   settled_(false)
 {
 }
@@ -502,37 +500,27 @@ bool ExtractionController::pauseExpired(uint32_t now) {
   return true;   // no water: nothing runs, nothing counts until resume()
 }
 
-// ----- No-flow safety: the pump runs but the water does not enter the boiler -----
+// ----- No-flow safety: the pump runs but the water does not enter the boiler (NoFlowWatch.h says so, this decides) -----
 // True when the extraction was paused or stopped for lack of water.
 bool ExtractionController::waterMissing(uint32_t now) {
   if (!(flagsOf(state_) & PHASE_FLOW_CHECK)) {
     return false;
   }
-  const float in = flow_.getVolumeIn();
 
-  // A regulated pump that its regulation has stopped (level 0: the pressure is over the setpoint or the limit of the phase, a choked
-  // puck) moves no water by design: that time is not "no water". The reference follows meanwhile, so the safety counts again from the
-  // moment the pump runs again (a tank that emptied meanwhile is found NO_FLOW_TIMEOUT_MS later). Only the regulated phases: a pump off
-  // by the profile has no flow check, and MANUAL, the warm up and the levels of a profile never give 0 while they run.
-  if (pumpRegulated() && pump_.level() == 0) {
-    flowCheckMl_ = in;
-    flowCheckAt_ = now;
+  // A regulated pump held at 0 by its own regulation is not "no water". Only the regulated phases: a pump off by the profile has no
+  // flow check, and MANUAL, the warm up and the levels of a profile never give 0 while they run.
+  const bool pumpHeld = pumpRegulated() && pump_.level() == 0;
+  if (!noFlow_.missing(flow_.getVolumeIn(), now, pumpHeld)) {
     return false;
   }
 
-  if (in - flowCheckMl_ >= NO_FLOW_MIN_ML) {
-    flowCheckMl_ = in;
-    flowCheckAt_ = now;
-  } else if ((uint32_t)(now - flowCheckAt_) >= NO_FLOW_TIMEOUT_MS) {
-    if (state_ == EXTRACTION_PREINFUSION || state_ == EXTRACTION_RUNNING) {
-      pause(now);   // AUTO / profile: waits for the start button (not MANUAL, the flush, the warm up: they stop)
-      return true;
-    }
-    endedBy(END_NO_WATER);
-    stop(EXTRACTION_ERROR_NO_WATER);
+  if (state_ == EXTRACTION_PREINFUSION || state_ == EXTRACTION_RUNNING) {
+    pause(now);   // AUTO / profile: waits for the start button (not MANUAL, the flush, the warm up: they stop)
     return true;
   }
-  return false;
+  endedBy(END_NO_WATER);
+  stop(EXTRACTION_ERROR_NO_WATER);
+  return true;
 }
 
 // ----- End of the phase: its duration has elapsed (profile), or its pumped volume is reached (the pre-infusion) -----
@@ -761,8 +749,7 @@ void ExtractionController::enterPhase(ExtractionState phase, uint32_t now) {
 
   // The no-flow safety watches the pump phases: its reference restarts each time the pump starts
   if (flags & PHASE_FLOW_CHECK) {
-    flowCheckMl_ = flow_.getVolumeIn();
-    flowCheckAt_ = now;
+    noFlow_.restart(flow_.getVolumeIn(), now);
   }
 
   if (flags & PHASE_PUMP) {
@@ -814,8 +801,7 @@ uint32_t ExtractionController::resume(uint32_t now) {
   startedAt_ += pausedMs;
   phaseStartedAt_ += pausedMs;
   lastVolumeAt_ = now;
-  flowCheckMl_ = flow_.getVolumeIn();
-  flowCheckAt_ = now;
+  noFlow_.restart(flow_.getVolumeIn(), now);
   if (state_ == EXTRACTION_PREINFUSION) {
     puck_.begin(now);   // "Auto": the pump starts again, its flow is judged afresh
   }
