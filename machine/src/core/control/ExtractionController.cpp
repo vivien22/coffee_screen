@@ -820,54 +820,31 @@ bool ExtractionController::pumpRegulated() const {
   if (!isActive() || isFlush() || isWarming() || manual_) {
     return false;
   }
-  return profile_.phases[phaseIndex_].pump.mode != PROFILE_PUMP_LEVEL;
+  return PhaseSetpoint::regulated(phase());
 }
 
 float ExtractionController::pumpSetpoint(uint32_t now) const {
-  if (!pumpRegulated()) {
-    return 0.0f;
-  }
-  const ProfilePhase &phase = profile_.phases[phaseIndex_];
-  if (phase.pump.mode == PROFILE_PUMP_CONSTANT_FLOW) {
-    return pump_.constantFlow();
-  }
-  const float target = phase.pump.mode == PROFILE_PUMP_PRESSURE ? phase.pump.pressureBar : phase.pump.flowMlPerS;
-  if (phase.transitionSeconds <= 0.0f) {
-    return target;
-  }
-  const float fraction = (uint32_t)(now - phaseStartedAt_) / (phase.transitionSeconds * 1000.0f);
-  return phaseStartSetpoint_ + (target - phaseStartSetpoint_) * transitionProgress(phase.transition, fraction);
+  return pumpRegulated() ? setpoint_.at(phase(), phaseMs(now), pump_.constantFlow()) : 0.0f;
 }
 
 float ExtractionController::pressureSetpoint(uint32_t now) const {
-  return pumpRegulated() && profile_.phases[phaseIndex_].pump.mode == PROFILE_PUMP_PRESSURE ? pumpSetpoint(now) : 0.0f;
+  return pumpRegulated() && PhaseSetpoint::holdsPressure(phase()) ? pumpSetpoint(now) : 0.0f;
 }
 
-// The setpoints of the previous phase are kept for the transitions that are not adaptive (GaggiMate: they start from the setpoint of
-// the pump, the adaptive ones from the measure). After a pause every transition keeps its start, as its time goes on where it stopped:
-// taken again, from the last setpoint (already on the way) the setpoint would jump ahead, and from the measure (fallen during the
-// pause) it would jump back.
+// The transition of a new phase takes its start (PhaseSetpoint.h): the measure, or the last setpoint the pump had. After a pause it
+// keeps the one it has.
 void ExtractionController::beginRegulation(uint32_t now, bool valveOpen, bool resumed) {
-  const ProfilePhase &phase = profile_.phases[phaseIndex_];
-  const bool pressureMode = phase.pump.mode == PROFILE_PUMP_PRESSURE;
   if (!resumed) {
+    const bool pressureMode = PhaseSetpoint::holdsPressure(phase());
     const float measured = pressureMode ? (pressureValid_ ? pressureBar_ : 0.0f) : cup_.source().waterRateMlPerSec();
     const float last = pressureMode ? pump_.lastPressureSetpoint() : pump_.lastFlowSetpoint();
-    phaseStartSetpoint_ = phase.adaptive ? measured : last;
+    setpoint_.begin(phase(), measured, last);
   }
   pump_.beginRegulation(valveOpen, pumpCommand(now), pumpMeasures(), now);
 }
 
 PumpCommand ExtractionController::pumpCommand(uint32_t now) const {
-  const ProfilePump &pump = profile_.phases[phaseIndex_].pump;
-  PumpCommand command;
-  command.mode = pump.mode == PROFILE_PUMP_PRESSURE ? PUMP_HOLD_PRESSURE :
-                 pump.mode == PROFILE_PUMP_FLOW ? PUMP_HOLD_FLOW : PUMP_HOLD_CONSTANT_FLOW;
-  command.setpoint = pumpSetpoint(now);
-  command.pressureLimit = pump.pressureBar;
-  command.flowLimit = pump.flowMlPerS;
-  command.phaseMs = (uint32_t)(now - phaseStartedAt_);
-  return command;
+  return setpoint_.command(phase(), phaseMs(now), pump_.constantFlow());
 }
 
 PumpMeasures ExtractionController::pumpMeasures() {

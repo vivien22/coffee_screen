@@ -56,6 +56,7 @@
 #include "../../common/model/ShotProfile.h"           // the phases of the extraction (profile in the GaggiMate format)
 #include "PuckResistance.h"        // the end of the "Auto" pre-infusion
 #include "WaterEnd.h"              // the water is about to stop: the heater is told
+#include "PhaseSetpoint.h"         // the setpoint of a regulated pump, with the transition of its phase
 #include "NoFlowWatch.h"           // the no-flow safety: the pump runs, no water enters
 
 class ExtractionController {
@@ -298,9 +299,12 @@ class ExtractionController {
     bool pumpRegulated() const;
     // The start of the regulation in a phase: the start value of its transition, then the pump. resumed: after a pause, not a new phase
     void beginRegulation(uint32_t now, bool valveOpen, bool resumed);
-    // What the regulated pump of the phase must do now, and the measures it needs
+    // What the regulated pump of the phase must do now (PhaseSetpoint.h), and the measures it needs
     PumpCommand pumpCommand(uint32_t now) const;
     PumpMeasures pumpMeasures();
+    // The phase of the profile in progress, and the time in it (the pauses not counted)
+    const ProfilePhase &phase() const { return profile_.phases[phaseIndex_]; }
+    uint32_t phaseMs(uint32_t now) const { return (uint32_t)(now - phaseStartedAt_); }
     // The extraction runs the AUTO profile of the menu (its stop delay is not learned under a flow limit, see finish())
     bool autoProfile() const;
 
@@ -359,11 +363,11 @@ class ExtractionController {
     float finalOutMl_;
     NoFlowWatch noFlow_;        // the no-flow safety of the phases where the pump runs (waterMissing() decides what is done)
 
-    // The pressure (see setPressure()) and the transition of the phase
+    // The pressure (see setPressure()) and the setpoint of the regulated pump of the phase, with its transition
     float pressureBar_ = 0.0f;
     float pressureRate_ = 0.0f;
     bool pressureValid_ = false;
-    float phaseStartSetpoint_ = 0.0f;   // where the transition of the phase starts (measured if adaptive, else the previous setpoint)
+    PhaseSetpoint setpoint_;
 
     WaterEnd waterEnd_;         // see waterEnding()
     float flowLimitMlPerS_ = 0.0f;   // the setting; put in the profile at start()
