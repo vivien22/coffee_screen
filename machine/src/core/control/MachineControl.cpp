@@ -598,7 +598,7 @@ void MachineControl::applySetpoint() {
 void MachineControl::updateCalibration(uint32_t now) {
   if (calibration_.active()) {
     calibration_.update(now, pressure_.bar(), pressure_.valid(), flow_.getVolumeIn(), pressure_.windowBar(), pressure_.windows(),
-                        flow_.getVolumeOut());
+                        flow_.getVolumeOut(), cup_.scaleGrams(), cup_.scaleFresh(now));
     modes_.noteActivity(now);
   }
   const bool wasCalibrating = calibrating_;
@@ -648,6 +648,9 @@ bool MachineControl::startCalibration(PressureCalibrationStep step, uint32_t now
     return false;
   }
   modes_.noteActivity(now);   // no standby in the middle of it
+  if (step == PRESSURE_CAL_FLOW_SCALE && !cup_.scaleFresh(now)) {
+    return false;   // nothing to weigh with: the pump does not start (the console has said why)
+  }
   calibration_.start(step, now, flow_.getVolumeIn(), level);
   return true;
 }

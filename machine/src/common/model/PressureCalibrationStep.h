@@ -2,7 +2,7 @@
   PressureCalibrationStep: the steps of the calibration of the pressure that drive the pump (pump/PressureCalibration.h), by name.
 
   Here, in model/, because the name of a step travels between layers that do not know each other: the console reads it on its line
-  ("c opv", "c filter", "c flow") and asks for it through model/ConsoleRequests.h; the control starts it.
+  ("c opv", "c filter", "c flow", "c flow scale") and asks for it through model/ConsoleRequests.h; the control starts it.
 */
 
 #pragma once
@@ -12,5 +12,6 @@ enum PressureCalibrationStep : uint8_t {
   PRESSURE_CAL_NONE = 0,
   PRESSURE_CAL_OPV,
   PRESSURE_CAL_FILTER,
-  PRESSURE_CAL_FLOW
+  PRESSURE_CAL_FLOW,
+  PRESSURE_CAL_FLOW_SCALE   // "c flow [level] scale": the same step, the water also weighed by the scale
 };

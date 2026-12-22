@@ -18,6 +18,10 @@
              PRESSURE_CAL_FLOW_SETTLE_MS all the water of In comes back through Out, so the two sensors count the same water. The line
              gives both volumes, their ratio and the pressure held: the sensors against each other at that flow (asked by the user
              2026-12-22: Out read more than In at low flow).
+             With the option "scale" (PRESSURE_CAL_FLOW_SCALE, asked by the user 2026-12-22) the return hose of the OPV is put by the
+             user into a container on the scale instead of the tank: the same water is then weighed, and the line also gives the
+             weight gained over the same time, which tells WHICH sensor is wrong. No tare is needed (a difference of two weights);
+             the step refuses to run, and stops, without a weight from the scale.
   Any of them stops on "c stop", a button, no water (no pulse of In for PRESSURE_CAL_NO_WATER_MS at a level where the pump pumps), a
   pressure that cannot be trusted, or its own end. The overpressure safety of the machine (PRESSURE_MAX_BAR) stays in force.
 */
@@ -35,15 +39,19 @@ class PressureCalibration {
 
     // Call on every pass while active(): bar / valid from the transducer, inMl the water counted by In since the start of the machine.
     // Only "c filter" needs rawBar = the last window of the transducer (not filtered) and windows = how many came since the
-    // start (a sample is taken at each new one); "c filter" and "c flow" need outMl = the water counted by Out.
-    void update(uint32_t now, float bar, bool valid, float inMl, float rawBar = 0.0f, uint32_t windows = 0, float outMl = 0.0f);
+    // start (a sample is taken at each new one); "c filter" and "c flow" need outMl = the water counted by Out. Only "c flow scale" needs
+    // scaleGrams = the last weight of the scale and scaleFresh = it is still sending.
+    void update(uint32_t now, float bar, bool valid, float inMl, float rawBar = 0.0f, uint32_t windows = 0, float outMl = 0.0f,
+                float scaleGrams = 0.0f, bool scaleFresh = false);
 
     // Stops at once (the pump is stopped by the machine), with the reason in a line
     void abort(const char *why);
 
     bool active() const { return step_ != PRESSURE_CAL_NONE; }
     uint8_t pumpLevel() const { return active() ? level_ : 0; }
-    bool valveOpen() const { return step_ != PRESSURE_CAL_OPV && step_ != PRESSURE_CAL_FILTER && step_ != PRESSURE_CAL_FLOW; }
+    bool valveOpen() const {
+      return step_ != PRESSURE_CAL_OPV && step_ != PRESSURE_CAL_FILTER && step_ != PRESSURE_CAL_FLOW && step_ != PRESSURE_CAL_FLOW_SCALE;
+    }
 
     // The next line for the console, nullptr if none (one line is made at a time: the machine prints it on the same pass)
     const char *takeLine() {
@@ -79,6 +87,7 @@ class PressureCalibration {
     uint32_t flowSince_ = 0;
     float flowInStart_ = 0.0f, flowOutStart_ = 0.0f;
     float flowMinBar_ = 0.0f, flowMaxBar_ = 0.0f;
+    float flowGramsStart_ = 0.0f;   // the weight of the scale then ("c flow scale")
 
     // The filter: every window (20 ms) of the transducer, raw and filtered, in hundredths of a bar; the water of In and Out every 5th one
     static const uint16_t DUMP_VALUES_PER_LINE = 16;
@@ -108,5 +117,5 @@ class PressureCalibration {
     void updateOpv(uint32_t now, float bar, float inMl);
     void updateFilter(uint32_t now, float bar, float rawBar, uint32_t windows, float inMl, float outMl);
     void finishFilter(bool atLimit);
-    void updateFlow(uint32_t now, float bar, float inMl, float outMl);
+    void updateFlow(uint32_t now, float bar, float inMl, float outMl, float scaleGrams, bool scaleFresh);
 };

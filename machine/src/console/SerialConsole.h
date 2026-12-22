@@ -30,7 +30,8 @@
         the machine prints it
 
     c   the calibration of the pressure (pump/PressureCalibration.h), a LINE, only at rest: "c zero" takes the zero of the transducer
-        (written to the data flash), "c opv", "c filter [level]" and "c flow [level]" RUN THE PUMP, the valve closed, "c stop" (or a button) stops them.
+        (written to the data flash), "c opv", "c filter [level]" and "c flow [level] [scale]" RUN THE PUMP, the valve closed, "c stop" (or a button) stops them.
+        "scale": the return hose of the OPV is in a container on the scale, the water is weighed too.
         The console only collects the line, the machine answers with lines "CAL ..."
 
     s   the settings (console/RemoteSettings.h), a LINE: "s" and a newline prints the list, "s <name> <value>" changes one. The

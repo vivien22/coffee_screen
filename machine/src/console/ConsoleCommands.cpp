@@ -155,8 +155,14 @@ void ConsoleCommands::handleCalibrationLine(const char *line, uint32_t now) {
   text[sizeof(text) - 1] = '\0';
   const char *name = strtok(text, " ");
   const char *value = name ? strtok(0, " ") : 0;
+  const char *option = value ? strtok(0, " ") : 0;
+  if (value && strcmp(value, "scale") == 0) {   // "c flow scale": the option without a level
+    option = value;
+    value = 0;
+  }
   if (!name) {
-    consolePrintln("CAL steps: c zero | c opv | c filter [level] | c flow [level] | c stop");
+    consolePrintln("CAL steps: c zero | c opv | c filter [level] | c flow [level] [scale] | c stop");
+    consolePrintln("CAL c flow: valve closed, In against Out; scale = OPV return into a container on the scale, weighed too");
     return;
   }
   if (strcmp(name, "stop") == 0) {
@@ -194,6 +200,17 @@ void ConsoleCommands::handleCalibrationLine(const char *line, uint32_t now) {
   if (value && (level < PUMP_START_LEVEL || level > PUMP_LEVEL_FULL)) {
     consolePrintln("ERR bad level");
     return;
+  }
+  if (option) {   // the only one: "scale", and only for the flow
+    if (step != PRESSURE_CAL_FLOW || strcmp(option, "scale") != 0) {
+      consolePrintln("ERR unknown option");
+      return;
+    }
+    if (!m_.snapshot.scaleReady) {
+      consolePrintln("ERR no weight from the scale");
+      return;
+    }
+    step = PRESSURE_CAL_FLOW_SCALE;
   }
   // The control checks again with its real state (a command of this very pass may have started something): the same answer as above
   if (!m_.control.startCalibration(step, now, (uint8_t)level)) {

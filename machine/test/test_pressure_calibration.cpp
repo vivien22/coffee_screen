@@ -107,6 +107,44 @@ int main() {
     CHECK(!high.active() && now < PRESSURE_CAL_FLOW_MS && closed.p < PRESSURE_MAX_BAR && has(lines, "CAL FLOW over 11.5 bar"));
   }
 
+  // ---- c flow scale: the same step, the water of the OPV return weighed; the weight gained over the counted time ends the line
+  {
+    PressureCalibration cal; Rig rig; rig.opv = 6.0f; uint32_t now = 0;
+    cal.start(PRESSURE_CAL_FLOW_SCALE, now, rig.inMl, 0);
+    CHECK(cal.pumpLevel() == PRESSURE_CAL_FLOW_LEVEL && !cal.valveOpen());
+    std::vector<std::string> lines;
+    float gramsAtSettle = 0.0f;
+    const float before = 123.4f;   // what the container weighed: no tare is asked
+    while (cal.active() && now < PRESSURE_CAL_FLOW_MS + 1000) {
+      now += 5;
+      rig.step(cal.pumpLevel(), cal.valveOpen(), 0.005f);
+      const float grams = before + rig.outMl;   // the water that came back through the OPV
+      if (now == PRESSURE_CAL_FLOW_SETTLE_MS) gramsAtSettle = grams;
+      cal.update(now, rig.p, true, rig.inMl, rig.p, now / 20, rig.outMl, grams, true);
+      if (const char *line = cal.takeLine()) lines.push_back(line);
+    }
+    print(lines);
+    CHECK(!cal.active() && now == PRESSURE_CAL_FLOW_MS && has(lines, "weighed: the OPV return goes into the container on the scale"));
+    char expected[48], weight[12];
+    formatFixed(weight, sizeof(weight), before + rig.outMl - gramsAtSettle, 1);
+    snprintf(expected, sizeof(expected), "bar | scale %s g (", weight); CHECK(has(lines, expected));
+    CHECK(has(lines, "Out / In 100.0 %"));
+
+    // the scale stops sending: the pump stops, no result
+    PressureCalibration lost; Rig other; other.opv = 6.0f; now = 0;
+    lost.start(PRESSURE_CAL_FLOW_SCALE, now, other.inMl, 0);
+    lines.clear();
+    while (lost.active() && now < PRESSURE_CAL_FLOW_MS + 1000) {
+      now += 5;
+      other.step(lost.pumpLevel(), lost.valveOpen(), 0.005f);
+      lost.update(now, other.p, true, other.inMl, other.p, now / 20, other.outMl, other.outMl, now < 10000);
+      if (const char *line = lost.takeLine()) lines.push_back(line);
+    }
+    CHECK(!lost.active() && lost.pumpLevel() == 0 && now == 10000 && has(lines, "CAL stopped: no weight from the scale") && !has(lines, "| scale"));
+
+    // without the option, no weight on the line (the plain step is checked above)
+  }
+
   // ---- c filter: valve closed, every window raw and filtered; the noise of both, the lag of the filter, when Out opens
   {
     PressureCalibration cal; Rig rig; rig.opv = 9.5f; uint32_t now = 0;

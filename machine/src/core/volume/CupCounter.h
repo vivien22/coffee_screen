@@ -96,6 +96,7 @@ class CupCounter {
     // scale. scaleShown(): a weight came less than WEIGHT_DISPLAY_TIMEOUT_MS ago.
     bool scaleShown(uint32_t now) const { return scale_.recent(now, WEIGHT_DISPLAY_TIMEOUT_MS); }
     float scaleGrams() const { return scale_.grams(); }
+    bool scaleFresh(uint32_t now) const { return scale_.fresh(now); }   // still sending (SCALE_TIMEOUT_MS)
     // The weight in the cup since the start of an extraction started on the weight (from its zero: the weight at the start, or the
     // tared weight that came after it); false without a recent one. For the curve of the journal, the arc, the first drop.
     bool scaleCupGrams(uint32_t now, float &grams) const {
