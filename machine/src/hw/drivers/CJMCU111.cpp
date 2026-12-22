@@ -13,8 +13,8 @@ const int8_t CJMCU111::kStepTable[4][4] = {
   /* 11 */ { kMissedEdge,          -1,          +1,           0 },
 };
 
-uint8_t CJMCU111::gaPin_ = 2;
-uint8_t CJMCU111::gbPin_ = 3;
+uint8_t CJMCU111::gaPin_;
+uint8_t CJMCU111::gbPin_;
 
 volatile uint8_t CJMCU111::lines_ = CJMCU111::kLinesRest;
 volatile int8_t CJMCU111::steps_ = 0;

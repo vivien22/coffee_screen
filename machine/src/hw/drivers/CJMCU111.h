@@ -52,7 +52,7 @@ class CJMCU111 {
     // longPushMs:   how long (ms) the button is held for a long push
     // doublePushMs: the longest time (ms) from the release of a push to the next press for a double push. A short push is given only
     //               after that time; 0 = no double push, a short push is given as soon as it is sure.
-    CJMCU111(byte pinGa = 2, byte pinGb = 3, unsigned int longPushMs = 800, unsigned int doublePushMs = 350);
+    CJMCU111(byte pinGa, byte pinGb, unsigned int longPushMs = 800, unsigned int doublePushMs = 350);
 
     // Call in setup(): the pins, the interrupts, the decoder at rest
     void begin();
@@ -149,7 +149,7 @@ class CJMCU111 {
     PushEvent nextEvent(unsigned long now, const Hold &hold);
 
     // ---------- The decoder: written by the interrupt routine, touched by the loop with the interrupts masked only ----------
-    static uint8_t gaPin_;                        // (set by begin(), before the interrupts)
+    static uint8_t gaPin_;                        // (the pins of the constructor, copied by begin() before the interrupts)
     static uint8_t gbPin_;
 
     static volatile uint8_t lines_;               // the lines at the last look
