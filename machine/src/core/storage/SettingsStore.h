@@ -23,7 +23,7 @@ static const int SETTINGS_REMOTE_SIZE = 10;     // the whole area up to the log 
 static const int SCALE_STOP_DELAY_ADDRESS = 8130;   // after the log of the restarts (storage/BootLog.h, 8110..8126)
 
 // The stop delay learned for each profile but the AUTO one (float, seconds; decided by the user 2026-12-06: one per profile), by SLOT
-// (model/ShotProfile.h: not the place in the menu), the slot 1 first. The AUTO profile keeps the one at address 6 (loadStopDelay()).
+// (model/ShotProfile.h: not the place in the menu), the slot 1 first. The AUTO profile keeps the one at address 14 (loadStopDelay()).
 // Blank or out of range = STOP_DELAY_DEFAULT_S.
 static const int PROFILE_STOP_DELAY_ADDRESS = 8140;
 static const uint8_t PROFILE_STOP_DELAY_SLOTS = 8;   // slots 1..8 (the profiles use 1..7: the place of the slot 8 holds first drops)

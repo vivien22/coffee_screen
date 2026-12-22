@@ -583,7 +583,7 @@ An entry is 19 bytes, one byte per value (the In and Out volumes in tenths of ml
 
 | Addresses | Content |
 |---|---|
-| 0 .. 21 | the settings (marker, temperature, volume, pre-infusion, wait, flush, warm, profile, loss, stop delay, steaming temperature, flow limit) |
+| 0 .. 21 | the settings common to all the profiles: marker (0), flush (7), warm (8), profile (9), stop delay of the AUTO profile (14 .. 17), steaming temperature (18 .. 19). The other bytes are not used any more (each profile has its values at 8000 .. 8095) |
 | 22 .. 23 | the address of the newest curve (the head of the chain) |
 | 24 | the next slot of the journal |
 | 25 .. 974 | the 50 entries of the journal (19 bytes each) |
@@ -595,7 +595,7 @@ An entry is 19 bytes, one byte per value (the In and Out volumes in tenths of ml
 | 8187 .. 8190 | the pressure of the OPV kept by `c opv [count] save` (float, bar; blank = none) |
 
 After a change of the layout of the ENTRIES, erase the old journal once with `pio run -e journal_clear -t upload` (then flash the machine
-again; it erases the addresses 24 to 8191 block by block, the settings stay): the old entries would be misread. The curves do not need
+again; it erases the addresses 24 to 7999 block by block, the settings stay): the old entries would be misread. The curves do not need
 it (the checksum and the sequence number reject the old ones). A saved journal (the text of `j`) can be written back into the
 empty journal, in the new layout: `python tools/journal_restore_gen.py <file>` writes `tools/journal_restore_data.h`, then
 `pio run -e journal_restore -t upload` writes the entries (with their numbers) and the curves, and the machine is flashed again. It
