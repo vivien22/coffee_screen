@@ -612,6 +612,12 @@ entries: add the new one and mark the old one superseded.
   `Display.cpp` reached by `screen()`, the brightness of the texts is private to `DisplayText.cpp` (`dimColor()` gives a color at
   that brightness, unchanged at the full one), the cache of the arc is one object of `DisplayArc.cpp`. The drawing stays a set of
   functions over one screen (not an object given to every caller): on the ESP32 whatever draws runs in the task that owns it.
+- **2026-12-22, asked by the user after a review.** `ExtractionController` cut into parts, without changing what it does: it stays
+  the sequencer (states, starts and stops, the steps of a pass in their order) and five small classes of pure logic left it, each
+  with its host test: `NoFlowWatch`, `PhaseSetpoint`, `OnDemandWater`, `ExtractionOutcome`, `PhaseProgress`. Its public interface
+  is the same, so nothing else moved. Checked against the code before on 3000 random runs through that interface (every value it
+  shows hashed on every pass: pauses, flushes replaced by a warm up, regulated pumps, faults): identical. Not cut: the flush and
+  the warm up stay states of the same sequencer (they share its pump, its stop and its safeties).
 
 ## 14. Tried and dropped
 

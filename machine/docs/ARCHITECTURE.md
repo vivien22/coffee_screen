@@ -67,7 +67,7 @@ Three regulations (`pump/`, `boiler/`, `volume/`) do not know each other, and ne
 | `dimmer_` | `drivers/PumpDimmer` | the power of the pump |
 | `heater_` | `boiler/HeaterController` | the relay of the heater, with `BoilerControl` (the model) |
 | `cup_` | `volume/CupCounter` | the sources of the volume and what is learned on them; given by reference to the extraction and the learning |
-| `extraction_` | `control/ExtractionController` | the state machine of an extraction, flush, warm up; decides WHAT the pump does; holds `pump/PumpController`, which knows HOW |
+| `extraction_` | `control/ExtractionController` | the sequencer of an extraction, flush, warm up: the states, the starts and the stops, the order of the steps of a pass; decides WHAT the pump does; holds `pump/PumpController`, which knows HOW. What it sequences is beside it in `control/`, each a small class of pure logic it owns: `NoFlowWatch` (the no-flow safety), `PhaseSetpoint` (the setpoint of a regulated pump and its transition), `OnDemandWater` (what the flush and the warm up count), `ExtractionOutcome` (what it gave and how it ended), `PhaseProgress` (the countdowns and the progress for the screen), `PuckResistance`, `WaterEnd` |
 | `learning_` | `control/ShotLearning` | stop delays, barloss, first drop: learned per profile, outside the settings |
 | `modes_` | `control/MachineModes` | steaming, cooldown (`boiler/BoilerCooldown`), standby, time of the last action; tells the heater whether it may heat |
 | `calibration_` | `pump/PressureCalibration` | the steps of the console line `c` |
@@ -281,7 +281,7 @@ Facts about the code as it stands; the port itself is not designed here.
 
 - `storage/Flash` is the only file that includes `<EEPROM.h>`, reads included: another storage changes this module only;
 - board specific code is only in `platform/`;
-- the modules of pure logic (`BoilerControl`, `PressureFilter`, `PressureControl`, `FlowLimit`, `PuckResistance`, `FirstDrop`,
+- the modules of pure logic (`BoilerControl`, `PressureFilter`, `PressureControl`, `FlowLimit`, `PuckResistance`, `NoFlowWatch`, `PhaseSetpoint`, `OnDemandWater`, `PhaseProgress`, `FirstDrop`,
   `StopDelay`, `ScaleVolume`, `LossCalibration`...) use no Arduino call beyond the types.
 
 **The seams that become queues or copies between tasks:**
