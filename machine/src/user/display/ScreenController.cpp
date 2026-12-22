@@ -134,9 +134,7 @@ void ScreenController::redrawScreen() {
   }
   dirty_ = steamScreen() ? (DIRTY_TEMPERATURE | DIRTY_HEATER) : (DIRTY_ALL_VALUES | DIRTY_HEATER);
   dirty_ |= DIRTY_PRESSURE;
-  ringLevel_ = 255;
-  arcShown_ = 0;                    // the ring is drawn again as it is wanted (the screen was cleared, or the ring is not on it)
-  arcErase_ = false;
+  ring_.redrawn();                  // the ring is drawn again as it is wanted (the screen was cleared, or the ring is not on it)
   temperatureErrorShown_ = false;   // ERR is gone with the rest of the screen
   temperatureKey_ = -1;             // the live temperature is drawn again at once
   volumeRoll_ = DigitRoll();             // the fields are drawn as they are: no roll goes on
@@ -146,7 +144,7 @@ void ScreenController::redrawScreen() {
   }
   render(lastNow_);
   if (!steamScreen()) {
-    stepArc(255);
+    ring_.step(255, settingsMode_);
   }
 }
 
@@ -251,116 +249,33 @@ void ScreenController::update(uint32_t now) {
   stepSettingsBlink(now);
   render(now);
   stepRolls(now);
-  stepArc(ARC_SEGMENTS_PER_UPDATE);
-  breatheRing(now);
+  ring_.step(ARC_SEGMENTS_PER_UPDATE, settingsMode_);
+  // The ring blinks with the row being set: it takes the brightness that row has on the screen
+  const uint8_t rowLevel = blinkPhase_ == BLINK_SHOWN ? 255 : blinkPhase_ == BLINK_HIDDEN ? 0 : blinkLevel_;
+  ring_.breathe(now, settingsMode_, settingsBlink_, rowLevel);
 }
 
-// The segments of the arc that are missing are drawn, at most "most" of them (the loop goes on between two calls). A target smaller
-// than what is shown, or none, erases the ring first.
-void ScreenController::stepArc(uint8_t most) {
-  // In the settings mode the whole ring stays lit: it is what says that the mode is on (the navigation looks like the ready screen)
-  const uint8_t wanted = settingsMode_ ? (uint8_t)ARC_SEGMENTS : arcTarget_;
-  // (out of the mode a ring left dimmed by its breathing is drawn again as it should be)
-  if (arcErase_ || wanted < arcShown_ || (!settingsMode_ && ringLevel_ != 255)) {
-    eraseArc();
-    arcShown_ = 0;
-    arcErase_ = false;
-    ringLevel_ = 255;
-  }
-  if (wanted > arcShown_) {
-    if (arcShown_ == 0 && wanted < ARC_SEGMENTS && !settingsMode_) {
-      drawArcTrack();   // the arc grows over the faint full circle
-    }
-    const uint8_t last = (wanted - arcShown_ > most) ? arcShown_ + most : wanted;
-    drawArcSegments(arcShown_, last);
-    arcShown_ = last;
-  }
-}
-
-// The full ring of the settings mode blinks as the row being set does: SETTINGS_BLINK_ON_MS shown, fading out, SETTINGS_BLINK_OFF_MS
-// hidden, fading in. In the edit it takes the brightness of that row itself (together, and a turn shows both at once); in the
-// navigation, where no row blinks, it runs the same cycle alone. Only once the ring is complete: it starts at full brightness.
-void ScreenController::breatheRing(uint32_t now) {
-  const uint32_t fade = SETTINGS_BLINK_FADE_MS;
-  if (!settingsMode_ || arcShown_ < ARC_SEGMENTS || fade == 0) {
-    ringStarted_ = false;
-    return;
-  }
-  uint8_t level = ringLevel_;
-  if (settingsBlink_) {
-    ringStarted_ = false;   // (the navigation starts its cycle again, shown first)
-    if (blinkPhase_ == BLINK_SHOWN) {
-      level = 255;
-    } else if (blinkPhase_ == BLINK_HIDDEN) {
-      level = 0;
-    } else {
-      level = blinkLevel_;
-    }
-  } else {
-    if (!ringStarted_) {
-      ringStarted_ = true;
-      ringStart_ = now;
-      ringFrameAt_ = now;
-    }
-    const uint32_t phase = (now - ringStart_) % (SETTINGS_BLINK_ON_MS + fade + SETTINGS_BLINK_OFF_MS + fade);
-    if (phase < SETTINGS_BLINK_ON_MS) {
-      level = 255;
-    } else if (phase >= SETTINGS_BLINK_ON_MS + fade && phase < SETTINGS_BLINK_ON_MS + fade + SETTINGS_BLINK_OFF_MS) {
-      level = 0;
-    } else if ((int32_t)(now - ringFrameAt_) >= 0) {   // a frame of a fade, at most every FADE_FRAME_MS
-      ringFrameAt_ = now + FADE_FRAME_MS;
-      level = phase < SETTINGS_BLINK_ON_MS + fade
-                ? (uint8_t)(255 - 255 * (phase - SETTINGS_BLINK_ON_MS) / fade)
-                : (uint8_t)(255 * (phase - SETTINGS_BLINK_ON_MS - fade - SETTINGS_BLINK_OFF_MS) / fade);
-    }
-  }
-  if (level != ringLevel_) {
-    ringLevel_ = level;
-    drawArcRing(level);
-  }
-}
-
-// The arc follows the water that went through the machine (In - Out) against what the target needs: the target volume plus the loss
-// (the cup holds In - Out - loss), plus the wait of the pre-infusion at ARC_WAIT_ML_PER_S. It moves from the first millilitre, even while the
-// cup is still at 0, and it does not stop during the wait. AUTO only: in MANUAL there is no target.
+// The arc of an AUTO extraction (see ProgressRing::showWaterSent())
 void ScreenController::showWaterSent(float netMl, float waitSeconds, float waitTotalSeconds, float lossMl) {
-  // The wait of the pre-infusion counts as water at ARC_WAIT_ML_PER_S: the arc does not stop while the pump is off
-  if (waitTotalSeconds < 0.0f) {
-    waitTotalSeconds = settings().usedPreinfusion() > 0 ? settings().usedWait() : 0.0f;
-  }
-  const float waitMl = waitTotalSeconds * ARC_WAIT_ML_PER_S;
-  const float needed = settings().volume + (lossMl < 0.0f ? settings().loss : lossMl) + waitMl;
-  if (draft_->manualLike() || needed < 1.0f) {
-    return;
-  }
-  const float water = netMl + (waitMl > 0.0f ? waitSeconds * ARC_WAIT_ML_PER_S : 0.0f);
-  showArcProgress(water / needed);
+  ring_.showWaterSent(*draft_, netMl, waitSeconds, waitTotalSeconds, lossMl);
 }
 
 // The hold of the encoder (settings mode, nothing running): the ring fills with the time held. It uses the ring of the extraction, which is
 // empty when nothing runs.
 void ScreenController::showHoldArc(float done) {
-  holdArc_ = true;
-  showArcProgress(done);
+  ring_.showHold(done);
 }
 
 void ScreenController::clearHoldArc() {
-  if (holdArc_) {
-    holdArc_ = false;
-    arcTarget_ = 0;   // erased by the next stepArc()
-  }
+  ring_.clearHold();
 }
 
 void ScreenController::startFlushArc() {
-  arcTarget_ = 0;
+  ring_.clear();
 }
 
 void ScreenController::showArcProgress(float done) {
-  const float segments = done <= 0.0f ? 0.0f : done * ARC_SEGMENTS;
-  const uint8_t target = segments >= ARC_SEGMENTS ? ARC_SEGMENTS : (uint8_t)segments;
-  if (target > arcTarget_ || target + 3 < arcTarget_) {   // it only goes back for a real drop (a new extraction), not for the noise of the sensors
-    arcTarget_ = target;
-  }
+  ring_.showProgress(done);
 }
 
 // The drop icon blinks while the no-water error lasts, and stays on again once it is cleared.
@@ -647,13 +562,13 @@ void ScreenController::showExtractionStarted(bool keepArc) {
   tagBlink_.stop();
   dirty_ |= DIRTY_VOLUME | DIRTY_DURATION;
   if (!keepArc) {
-    arcTarget_ = 0;   // the ring of the last extraction (if it is still there) goes, the new one starts empty
+    ring_.clear();   // the ring of the last extraction (if it is still there) goes, the new one starts empty
   }
 }
 
 // Nothing is going on: the fields show the target volume (0 in MANUAL) and 0 s.
 void ScreenController::showReady() {
-  arcTarget_ = 0;                 // nothing is going on: no ring
+  ring_.clear();                  // nothing is going on: no ring
   // The rows that change (their tag, or their number: "27 s" -> "0 s") fade, as at a change of parameter. A row that is in a fade already
   // (a change of mode) goes on with it.
   const bool animate = canAnimate();

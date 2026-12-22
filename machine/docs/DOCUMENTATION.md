@@ -1435,7 +1435,8 @@ src/
     DraftView              what the screen reads of the draft (settings, parameter selected, weight of CAL): implemented by ui/ParameterEditor
     Blinker, DigitRoll,    the timing of the animations: blinking (FLUSH tag, drop), rolling digits,
     BacklightFade            fade of the backlight at a big change of the screen
-    ProfileScreen            the profile screen: its dots, the roll of its number, the fade of its name
+    ProfileScreen          the profile screen: its dots, the roll of its number, the fade of its name
+    ProgressRing           the ring around the screen: the progress arc, the full ring of the settings mode and its blinking
     Display                drawing of the fields of the screen
     DisplayText            the text engine: anti-aliased glyphs, numbers that roll
     DisplayIcons           the icons and the pictures

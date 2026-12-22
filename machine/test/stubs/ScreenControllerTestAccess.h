@@ -8,6 +8,13 @@
 #pragma once
 #include "src/user/display/ScreenController.h"
 
+// The ring of the screen (display/ProgressRing.h): what it was told and what it holds. It publishes nothing: the screen only gives it orders.
+struct ProgressRingTestAccess {
+  static uint8_t arcTarget(const ProgressRing &ring) { return ring.arcTarget_; }
+  static uint8_t arcShown(const ProgressRing &ring) { return ring.arcShown_; }
+  static bool holdArc(const ProgressRing &ring) { return ring.holdArc_; }
+};
+
 struct ScreenControllerTestAccess {
   // The fade of the backlight (its phase, its level). The pin only has the duty cycle, which is the square of the level (0 a little
   // before the level is) and says nothing of the phase: "rising again" and "steady" cannot be told apart at one moment.
@@ -27,9 +34,9 @@ struct ScreenControllerTestAccess {
   // ----- What the screen was told and holds, for the tests of the machine as a whole (test_machine.cpp). Its drawing functions are
   // replaced there by a log of the calls: a call says what was drawn at one moment, not what the screen holds now, and nothing is
   // logged for the ring.
-  static uint8_t arcTarget(const ScreenController &screen) { return screen.arcTarget_; }   // segments of the ring wanted
-  static uint8_t arcShown(const ScreenController &screen) { return screen.arcShown_; }     // segments drawn
-  static bool holdArc(const ScreenController &screen) { return screen.holdArc_; }          // the ring shows the hold of the encoder
+  static uint8_t arcTarget(const ScreenController &screen) { return ProgressRingTestAccess::arcTarget(screen.ring_); }   // segments of the ring wanted
+  static uint8_t arcShown(const ScreenController &screen) { return ProgressRingTestAccess::arcShown(screen.ring_); }     // segments drawn
+  static bool holdArc(const ScreenController &screen) { return ProgressRingTestAccess::holdArc(screen.ring_); }          // the ring shows the hold of the encoder
   static int16_t volumeShown(const ScreenController &screen) { return screen.volumeShown_; }
   static int16_t durationShown(const ScreenController &screen) { return screen.durationShown_; }
   static PhaseTag durationTagShown(const ScreenController &screen) { return screen.durationTagShown_; }

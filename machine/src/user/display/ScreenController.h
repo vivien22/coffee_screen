@@ -18,6 +18,7 @@
 #include "DigitRoll.h"
 #include "BacklightFade.h"
 #include "ProfileScreen.h"
+#include "ProgressRing.h"
 #include "../../common/config/Config.h"
 
 
@@ -66,7 +67,7 @@ class ScreenController {
     // over: the ring is emptied (clearHoldArc(), nothing running) or left to what has taken it over (an extraction started).
     void showHoldArc(float done);
     void clearHoldArc();
-    void dropHoldArc() { holdArc_ = false; }
+    void dropHoldArc() { ring_.dropHold(); }
 
     // The settings of the editor were replaced (from the phone, while nothing runs; the volume is selected and drawn already): the
     // screen shows the ready state with them
@@ -140,7 +141,7 @@ class ScreenController {
     // The arc of a flush or of a warm up: done goes from 0 to 1, call it on every pass. startFlushArc() empties the ring for a flush.
     void showArcProgress(float done);
     void startFlushArc();
-    void clearArc() { arcTarget_ = 0; }   // the end of an extraction, a flush or a warm up
+    void clearArc() { ring_.clear(); }   // the end of an extraction, a flush or a warm up
 
     // Pre-infusion: the volume field counts down the millilitres left to send, with the "PRE" tag;
     // the duration of the extraction runs as usual.
@@ -278,22 +279,11 @@ class ScreenController {
 
     uint8_t dirty_ = DIRTY_NONE;
 
-    // Progress arc (AUTO extraction, see ARC_SEGMENTS in Config.h): arcTarget_ segments are wanted, arcShown_ are on the screen.
-    // update() draws the missing ones a few at a time (stepArc); a smaller target (or the end) erases the ring first.
-    uint8_t arcTarget_ = 0;
-    uint8_t arcShown_ = 0;
-    bool holdArc_ = false;      // the ring shows the hold of the encoder (see showHoldArc())
+    // The ring around the screen: the progress arc of what runs, the full ring of the settings mode (see ProgressRing.h)
+    ProgressRing ring_;
     // Navigation: the selection of the editor has moved on, shown_ is still on the screen (see selectionMoved())
     bool navPending_ = false;
     uint32_t navAt_ = 0;
-    bool arcErase_ = false;
-    void stepArc(uint8_t most);
-    // The blinking of the ring in the settings mode, with the row being set (see SETTINGS_BLINK_ON_MS)
-    void breatheRing(uint32_t now);
-    bool ringStarted_ = false;
-    uint8_t ringLevel_ = 255;   // the brightness the ring has on the screen
-    uint32_t ringStart_ = 0;
-    uint32_t ringFrameAt_ = 0;
 
     // Rolling digits (see DigitRoll.h): the number of the volume or of the duration that changes during an extraction rolls from the
     // old one to the new one. The frames are drawn by update().
