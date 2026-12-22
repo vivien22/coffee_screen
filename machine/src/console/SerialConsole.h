@@ -165,6 +165,7 @@ class SerialConsole {
     enum JournalPhase : uint8_t { JOURNAL_DONE, JOURNAL_HEADER, JOURNAL_ENTRIES, JOURNAL_CURVES, JOURNAL_END };
     void continueJournal();
     bool nextJournalPiece(char *piece, size_t size);
+    bool readAsAsked(uint8_t age, JournalEntry &entry) const;
     void fillJournalOut();
     bool journalDone() const { return journalPhase_ == JOURNAL_DONE && !piecePending_; }   // every piece made and taken
     void stopJournal();
@@ -174,6 +175,8 @@ class SerialConsole {
     JournalPhase journalPhase_ = JOURNAL_DONE;
     uint8_t journalAge_ = 0;
     uint8_t journalCount_ = 0;
+    bool journalHadEntries_ = false;   // the journal held an extraction when it was asked...
+    uint8_t journalNewest_ = 0;        // ...and the number of the last one then: what is sent is the journal of that moment
     CurveText curve_;
     bool curveActive_ = false;
     char journalOut_[257] = {};   // the text gathered for the USB (one write per packet, not one per number), and its end

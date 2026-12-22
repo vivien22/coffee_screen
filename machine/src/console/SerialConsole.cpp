@@ -212,6 +212,18 @@ static uint8_t curveSamples[CURVE_BYTES];        // the curve being written (not
 static SerialConsole *journalConsole = nullptr;  // the console whose journal finishJournalLine() ends
 
 // The next piece of the journal: "JOURNAL", each entry, the curves piece by piece, "END" (each line with its newline); false at the end
+// The entry that had this age when the journal was asked. The journal is sent over many passes, and an extraction that ends meanwhile
+// adds its line: every age then moves by one, and reading by the age of now would send an extraction twice and skip another. The line
+// added is not sent: NEWSHOT follows it, and the host asks for the journal again.
+bool SerialConsole::readAsAsked(uint8_t age, JournalEntry &entry) const {
+  JournalEntry newest;
+  if (!journalHadEntries_ || !journal_->read(0, newest)) {
+    return false;
+  }
+  const uint16_t now = (uint16_t)(age + (uint8_t)(newest.sequence - journalNewest_));   // (the numbers wrap around: the difference does not)
+  return now < JOURNAL_COUNT && journal_->read((uint8_t)now, entry);
+}
+
 bool SerialConsole::nextJournalPiece(char *piece, size_t size) {
   for (;;) {
     switch (journalPhase_) {
@@ -220,12 +232,17 @@ bool SerialConsole::nextJournalPiece(char *piece, size_t size) {
         journalPhase_ = JOURNAL_ENTRIES;
         journalAge_ = 0;
         journalCount_ = 0;
+        {
+          JournalEntry newest;
+          journalHadEntries_ = journal_->read(0, newest);
+          journalNewest_ = newest.sequence;
+        }
         return true;
       case JOURNAL_ENTRIES:
         while (journalAge_ < JOURNAL_COUNT) {
           JournalEntry entry;
           platformTrace(TRACE_JOURNAL_READ);
-          if (journal_->read(journalAge_++, entry)) {   // (an empty slot: skipped)
+          if (readAsAsked(journalAge_++, entry)) {   // (an empty slot: skipped)
             journalCount_++;
             formatJournalEntry(entry, piece, size - sizeof(NEWLINE));
             strcat(piece, NEWLINE);
@@ -254,7 +271,7 @@ bool SerialConsole::nextJournalPiece(char *piece, size_t size) {
           uint16_t count = 0;
           bool weighed = false, pressure = false, pump = false, setpoint = false, heat = false;
           platformTrace(TRACE_JOURNAL_READ);
-          if (journal_->read(journalAge_, entry) && journal_->readCurve(entry.sequence, curveSamples, count, &weighed, &pressure, &pump, &setpoint, &heat)) {
+          if (readAsAsked(journalAge_, entry) && journal_->readCurve(entry.sequence, curveSamples, count, &weighed, &pressure, &pump, &setpoint, &heat)) {
             curve_.begin(entry.sequence, count, curveSamples, weighed, pressure, pump, setpoint, heat);
             curveActive_ = true;
           }

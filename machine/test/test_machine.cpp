@@ -2775,4 +2775,34 @@ static void outputsAndStarts(){
   printf("outputs after the stops and the faults, starts over a setting and a result: ok\n");
 }
 
-int main(){ selectButton(); SPI.hook=answer; probeAt(93.0); scenario(); water(); selectRefused(); autoSave(); noWater(); temperatureError(); startup(); manualMode(); calibration(); turnOverResult(); startButton(); journal(); coldBoiler(); remoteSettings(); bootLog(); steaming(); steamTimeout(); steamSwitch(); flashOutsideExtraction(); stopDelay(); weighed(); weighedArc(); standby(); boilerOff(); overpressure(); profiles(); ownValuesAndCycle(); manualAndTime(); pressureCalibration(); valveByHand(); settingsNavigation(); holdArc(); tare(); startOnTare(); writesBeforeThePump(); calWithdrawnThenValidated(); calWithdrawnValidatedAtNextStart(); weightWithoutOffer(); scaleBattery(); regulationGrid(); pumpPassesCounted(); journalAndScreenApart(); slowPassJournaled(); screenOffNever(); journalNotified(); settledShownThenWritten(); journalKeepsItsSettings(); modesFollowed(); draftAndInForce(); startsSeen(); requestOrder(); gesturesOnSnapshot(); snapshot(); consoleOnSnapshot(); calibrationAtStart(); calibrationLinesWait(); consolePassBudget(); outputsAndStarts(); printf(fails?"%d FAIL\n":"ALL OK\n",fails); return fails!=0; }
+// A journal asked while the line of the extraction that has just ended is not written yet: the line is written while the journal is
+// being sent. What is sent must hold each extraction once.
+static void journalSentWhileWritten(){
+  memset(EEPROM.mem,0xFF,sizeof(EEPROM.mem)); SettingsStore st; st.load(); SAVE(st,preinfusion,0); SAVE(st,preinfusionWait,0); SAVE(st,volume,20);
+  pins[PIN_START_BUTTON]=1; pins[PIN_STEAM_SWITCH]=1; probeAt(93.0); Serial.in.clear(); Serial.out.clear(); Serial.room=1<<20;
+  CoffeeMachine m; t=1000; m.begin(); for(int i=0;i<10;i++) step(m,20);
+  auto extraction=[&](){ pressStart(m); for(int i=0;i<600 && extractionOf(m).isActive();i++){ flowOf(m).in=flowOf(m).in+0.2f; step(m,100); } };
+  for(int n=0;n<2;n++){ extraction(); waitSettle(m); settle(m); for(int i=0;i<50;i++) step(m,100); }
+  Journal j; JournalEntry e; CHECK(j.read(1,e) && !j.read(2,e));
+
+  extraction(); CHECK(!extractionOf(m).isActive() && !j.read(2,e));   // the third one has ended, its line is not written yet
+  Serial.out.clear(); Serial.in="j"; Serial.room=1; stubMillisStep=1;   // a byte at a time: the journal takes many passes
+  bool written=false; for(int i=0;i<3000 && !written;i++){ step(m,10); written=j.read(2,e); }
+  CHECK(written && consoleOf(m).sendingJournal());                      // written while the journal is being sent
+  Serial.room=1<<20; for(int i=0;i<2000 && consoleOf(m).sendingJournal();i++) step(m,10);
+  stubMillisStep=0; t=(t+9)/10*10;
+
+  const size_t from=Serial.out.find("JOURNAL\n"), end=Serial.out.find("END\n");
+  CHECK(from!=std::string::npos && end!=std::string::npos);
+  std::vector<std::string> lines; int curves=0; std::vector<std::string> curveHeads;
+  { size_t at=from+8; while(at<end){ const size_t nl=Serial.out.find('\n',at); const std::string line=Serial.out.substr(at,nl-at); at=nl+1;
+      if(line.compare(0,7,"NEWSHOT")==0 || line.empty()) continue;
+      if(line.compare(0,5,"CURVE")==0){ curves++; curveHeads.push_back(line.substr(0,line.find(' ',6))); } else lines.push_back(line); } }
+  bool twice=false; for(size_t a=0;a<lines.size();a++) for(size_t b=a+1;b<lines.size();b++) twice=twice || lines[a]==lines[b];
+  bool curveTwice=false; for(size_t a=0;a<curveHeads.size();a++) for(size_t b=a+1;b<curveHeads.size();b++) curveTwice=curveTwice || curveHeads[a]==curveHeads[b];
+  printf("journal sent while written: %d lines, %d curves\n",(int)lines.size(),curves);
+  CHECK(!twice && !curveTwice && lines.size()<=3);
+  Serial.in.clear(); Serial.out.clear();
+}
+
+int main(){ selectButton(); SPI.hook=answer; probeAt(93.0); scenario(); water(); selectRefused(); autoSave(); noWater(); temperatureError(); startup(); manualMode(); calibration(); turnOverResult(); startButton(); journal(); coldBoiler(); remoteSettings(); bootLog(); steaming(); steamTimeout(); steamSwitch(); flashOutsideExtraction(); stopDelay(); weighed(); weighedArc(); standby(); boilerOff(); overpressure(); profiles(); ownValuesAndCycle(); manualAndTime(); pressureCalibration(); valveByHand(); settingsNavigation(); holdArc(); tare(); startOnTare(); writesBeforeThePump(); calWithdrawnThenValidated(); calWithdrawnValidatedAtNextStart(); weightWithoutOffer(); scaleBattery(); regulationGrid(); pumpPassesCounted(); journalAndScreenApart(); slowPassJournaled(); screenOffNever(); journalNotified(); settledShownThenWritten(); journalKeepsItsSettings(); modesFollowed(); draftAndInForce(); startsSeen(); requestOrder(); gesturesOnSnapshot(); snapshot(); consoleOnSnapshot(); calibrationAtStart(); calibrationLinesWait(); consolePassBudget(); outputsAndStarts(); journalSentWhileWritten(); printf(fails?"%d FAIL\n":"ALL OK\n",fails); return fails!=0; }
