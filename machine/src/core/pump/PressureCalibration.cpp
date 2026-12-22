@@ -15,6 +15,9 @@ void PressureCalibration::say(const char *text) {
 
 void PressureCalibration::finish(const char *text) {
   say(text);
+  if (step_ == PRESSURE_CAL_OPV || step_ == PRESSURE_CAL_OPV_SAVE) {
+    finishOpvSeries();   // whatever ended it: the complete measurements are not lost
+  }
   step_ = PRESSURE_CAL_NONE;
   level_ = 0;
 }
@@ -28,14 +31,11 @@ void PressureCalibration::abort(const char *why) {
   finish(text);
 }
 
-void PressureCalibration::start(PressureCalibrationStep step, uint32_t now, float inMl, uint8_t level) {
+void PressureCalibration::start(PressureCalibrationStep step, uint32_t now, float inMl, uint8_t value) {
   step_ = step;
   startedAt_ = now;
   lastPulseAt_ = now;
   lastInMl_ = inMl;
-  inAtPeak_ = inMl;
-  peakBar_ = 0.0f;
-  peakAt_ = now;
   filterCount_ = 0;
   flowMeasuring_ = false;
   line2Ready_ = false;
@@ -44,11 +44,22 @@ void PressureCalibration::start(PressureCalibrationStep step, uint32_t now, floa
 
   switch (step) {
     case PRESSURE_CAL_OPV:
-      level_ = PUMP_LEVEL_FULL;
-      say("CAL OPV: valve closed, pump at 100 % (a blind basket is not needed)");
+    case PRESSURE_CAL_OPV_SAVE: {
+      opvToStore_ = false;
+      opvWanted_ = value == 0 ? 1 : (value > PRESSURE_CAL_OPV_COUNT_MAX ? PRESSURE_CAL_OPV_COUNT_MAX : value);
+      opvDone_ = 0;
+      opvSum_ = opvMin_ = opvMax_ = 0.0f;
+      startOpvMeasurement(now, inMl);
+      char text[sizeof(line_)], series[24] = "";
+      if (opvWanted_ > 1) {
+        snprintf(series, sizeof(series), ", %u measurements", (unsigned)opvWanted_);
+      }
+      snprintf(text, sizeof(text), "CAL OPV: valve closed, pump at 100 %% (a blind basket is not needed)%s", series);
+      say(text);
       break;
+    }
     case PRESSURE_CAL_FILTER: {
-      level_ = level == 0 ? PRESSURE_CAL_FILTER_LEVEL : (level > PUMP_LEVEL_FULL ? PUMP_LEVEL_FULL : level);
+      level_ = value == 0 ? PRESSURE_CAL_FILTER_LEVEL : (value > PUMP_LEVEL_FULL ? PUMP_LEVEL_FULL : value);
       char text[sizeof(line_)], limit[12];
       formatFixed(limit, sizeof(limit), PRESSURE_CAL_STOP_BAR, 1);
       snprintf(text, sizeof(text), "CAL FILTER: valve closed, pump at %u %% for %lu ms (stops at %s bar)", (unsigned)level_,
@@ -59,7 +70,7 @@ void PressureCalibration::start(PressureCalibrationStep step, uint32_t now, floa
     case PRESSURE_CAL_FLOW:
     case PRESSURE_CAL_FLOW_SCALE:
     case PRESSURE_CAL_FLOW_OPEN: {
-      level_ = level == 0 ? PRESSURE_CAL_FLOW_LEVEL : (level > PUMP_LEVEL_FULL ? PUMP_LEVEL_FULL : level);
+      level_ = value == 0 ? PRESSURE_CAL_FLOW_LEVEL : (value > PUMP_LEVEL_FULL ? PUMP_LEVEL_FULL : value);
       char text[sizeof(line_)], limit[12];
       formatFixed(limit, sizeof(limit), PRESSURE_CAL_STOP_BAR, 1);
       snprintf(text, sizeof(text), "CAL FLOW: valve %s, pump at %u %% for %lu s, counted after %lu s (stops at %s bar)%s",
@@ -100,7 +111,8 @@ void PressureCalibration::update(uint32_t now, float bar, bool valid, float inMl
   }
 
   switch (step_) {
-    case PRESSURE_CAL_OPV:   updateOpv(now, bar, inMl); break;
+    case PRESSURE_CAL_OPV:
+    case PRESSURE_CAL_OPV_SAVE: updateOpv(now, bar, inMl); break;
     case PRESSURE_CAL_FILTER: updateFilter(now, bar, rawBar, windows, inMl, outMl); break;
     case PRESSURE_CAL_FLOW:
     case PRESSURE_CAL_FLOW_SCALE:
@@ -109,8 +121,19 @@ void PressureCalibration::update(uint32_t now, float bar, bool valid, float inMl
   }
 }
 
+// One climb to the plateau of the OPV: the pump starts, everything it looks at starts again
+void PressureCalibration::startOpvMeasurement(uint32_t now, float inMl) {
+  opvResting_ = false;
+  level_ = PUMP_LEVEL_FULL;
+  startedAt_ = now;
+  inAtPeak_ = inMl;
+  peakBar_ = 0.0f;
+  peakAt_ = now;
+  holdStarted_ = false;
+}
+
 // The OPV: the pressure climbs to the opening of the valve, then stays. The plateau is reached when the peak has not grown by
-// PRESSURE_CAL_PLATEAU_BAR for PRESSURE_CAL_PLATEAU_MS.
+// PRESSURE_CAL_PLATEAU_BAR for PRESSURE_CAL_PLATEAU_MS. In a series the pump then rests until the pressure has fallen.
 void PressureCalibration::updateOpv(uint32_t now, float bar, float inMl) {
   char text[sizeof(line_)], value[12];
   if (bar >= PRESSURE_CAL_STOP_BAR) {
@@ -119,19 +142,62 @@ void PressureCalibration::updateOpv(uint32_t now, float bar, float inMl) {
     finish(text);
     return;
   }
+  if (opvResting_) {
+    const uint32_t rested = (uint32_t)(now - opvRestAt_);
+    if (rested >= PRESSURE_CAL_OPV_REST_MIN_MS && bar <= PRESSURE_CAL_OPV_REST_BAR) {
+      startOpvMeasurement(now, inMl);
+    } else if (rested >= PRESSURE_CAL_OPV_REST_MAX_MS) {
+      formatFixed(value, sizeof(value), bar, 1);
+      snprintf(text, sizeof(text), "the pressure does not fall between two measurements (still %s bar)", value);
+      abort(text);
+    }
+    return;
+  }
   if (bar > peakBar_ + PRESSURE_CAL_PLATEAU_BAR) {
     peakBar_ = bar;
     peakAt_ = now;
     inAtPeak_ = inMl;   // the flow through the OPV is measured on the plateau
+    holdStarted_ = false;
   }
-  if ((uint32_t)(now - peakAt_) >= PRESSURE_CAL_PLATEAU_MS && peakBar_ > 1.0f) {
+  if (!holdStarted_ && (uint32_t)(now - peakAt_) >= PRESSURE_CAL_PLATEAU_MS - PRESSURE_CAL_OPV_HOLD_MS) {
+    holdStarted_ = true;
+    holdBar_ = bar;
+  }
+  // (Under PRESSURE_CAL_OPV_MIN_BAR it is the pressure left in the circuit, which does not grow either while the circuit fills or the tank
+  // is empty: nothing to judge, the climb or the no-water stop comes.)
+  if ((uint32_t)(now - peakAt_) >= PRESSURE_CAL_PLATEAU_MS && peakBar_ > PRESSURE_CAL_OPV_MIN_BAR) {
+    if ((uint32_t)(now - lastPulseAt_) >= PRESSURE_CAL_OPV_PULSE_MS) {
+      abort("no water counted by In on the plateau (tank empty?)");
+      return;
+    }
+    if (bar < holdBar_ - PRESSURE_CAL_OPV_HOLD_BAR || bar < peakBar_ - PRESSURE_CAL_OPV_UNDER_PEAK_BAR) {
+      formatFixed(value, sizeof(value), bar, 1);
+      snprintf(text, sizeof(text), "the pressure does not hold on the plateau (%s bar, tank empty?)", value);
+      abort(text);
+      return;
+    }
     const float seconds = (now - peakAt_) / 1000.0f;
     char flow[12];
     formatFixed(value, sizeof(value), bar, 1);
     formatFixed(flow, sizeof(flow), (inMl - inAtPeak_) / seconds, 1);
-    snprintf(text, sizeof(text), "CAL OPV %s bar (plateau after %lu ms), %s ml/s back through it", value,
+    opvDone_++;
+    opvSum_ += bar;
+    opvMin_ = opvDone_ == 1 || bar < opvMin_ ? bar : opvMin_;
+    opvMax_ = opvDone_ == 1 || bar > opvMax_ ? bar : opvMax_;
+    char place[12] = "";   // which one of the series
+    if (opvWanted_ > 1) {
+      snprintf(place, sizeof(place), " %u/%u:", (unsigned)opvDone_, (unsigned)opvWanted_);
+    }
+    snprintf(text, sizeof(text), "CAL OPV%s %s bar (plateau after %lu ms), %s ml/s back through it", place, value,
              (unsigned long)(peakAt_ - startedAt_), flow);
-    finish(text);
+    if (opvDone_ >= opvWanted_) {
+      finish(text);
+      return;
+    }
+    say(text);
+    level_ = 0;   // the valve stays closed: the pressure goes back through the OPV
+    opvResting_ = true;
+    opvRestAt_ = now;
     return;
   }
   if ((uint32_t)(now - startedAt_) >= PRESSURE_CAL_OPV_MAX_MS) {
@@ -139,6 +205,34 @@ void PressureCalibration::updateOpv(uint32_t now, float bar, float inMl) {
     snprintf(text, sizeof(text), "CAL OPV no plateau in %lu ms (peak %s bar)", (unsigned long)PRESSURE_CAL_OPV_MAX_MS, value);
     finish(text);
   }
+}
+
+// The last line of "c opv": the mean, the lowest and the highest of the complete measurements of a series (a single one is said by its
+// own line), and whether the result is stored: only with "save", and only if every measurement asked is complete.
+void PressureCalibration::finishOpvSeries() {
+  const bool save = step_ == PRESSURE_CAL_OPV_SAVE;
+  if (opvDone_ == 0) {   // stopped before any result: the line of the stop is enough, unless a storage was asked
+    if (save) {
+      snprintf(line2_, sizeof(line2_), "CAL OPV not stored (no complete measurement)");
+      line2Ready_ = true;
+    }
+    return;
+  }
+  opvToStore_ = save && opvDone_ >= opvWanted_;
+  line2Ready_ = true;
+  if (opvWanted_ < 2) {
+    snprintf(line2_, sizeof(line2_), save ? "CAL OPV to be stored" : "CAL OPV not stored (option save)");
+    return;
+  }
+  char mean[12], low[12], high[12], of[12] = "";
+  formatFixed(mean, sizeof(mean), opvSum_ / opvDone_, 2);
+  formatFixed(low, sizeof(low), opvMin_, 2);
+  formatFixed(high, sizeof(high), opvMax_, 2);
+  if (opvDone_ < opvWanted_) {   // stopped on the way
+    snprintf(of, sizeof(of), " of %u", (unsigned)opvWanted_);
+  }
+  snprintf(line2_, sizeof(line2_), "CAL OPV mean %s bar (min %s, max %s), %u%s measurements | %s", mean, low, high, (unsigned)opvDone_, of,
+           opvToStore_ ? "to be stored" : (save ? "not stored" : "not stored (option save)"));
 }
 
 // The flow: once the pressure has settled, the water that In counts is the water that Out counts (the valve is closed, it can only

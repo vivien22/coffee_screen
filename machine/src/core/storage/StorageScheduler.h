@@ -5,10 +5,11 @@
   per pass, and none when the machine says it is not quiet (an extraction, a flush... or the screen animating). By priority:
     1. the line of the last extraction, for the journal;
     2. what was learned (stop delays, barloss, first drop), one value per pass;
-    3. the settings, SETTINGS_SAVE_DELAY_MS after the last change, so that a series of changes is written once;
-    4. the pieces of the curve of the journal;
-    5. (no write) the line "NEWSHOT" for the bridge, which reads the journal again;
-    6. the cause of this start (BootLog.h), BOOT_LOG_WRITE_DELAY_MS after it.
+    3. the pressure of the OPV ("c opv [count] save"), then its line "CAL OPV stored": said once it is in the flash (else an ERR line);
+    4. the settings, SETTINGS_SAVE_DELAY_MS after the last change, so that a series of changes is written once;
+    5. the pieces of the curve of the journal;
+    6. (no write) the line "NEWSHOT" for the bridge, which reads the journal again;
+    7. the cause of this start (BootLog.h), BOOT_LOG_WRITE_DELAY_MS after it.
 
   The journal and the learning are in control/, which storage/ does not include: they are seen through the two interfaces below.
   The settings are the machine's, those in force (a reference): what is being edited is not in them. The writes that cannot wait (before an extraction starts, CAL validated) are done by
@@ -54,6 +55,9 @@ class StorageScheduler {
     // The same, written at once (nothing is written if nothing changed): the extraction that starts must not be delayed by a write
     void saveSettingsNow();
 
+    // The pressure of the OPV just measured (bar) is to be written
+    void saveOpvPressure(float bar);
+
     // Once per pass. quiet: nothing that a block operation could delay is going on
     void run(uint32_t now, bool quiet);
 
@@ -67,4 +71,6 @@ class StorageScheduler {
 
     bool settingsPending_ = false;    // settings changed and not written yet
     uint32_t settingsChangedAt_ = 0;
+    bool opvPending_ = false;         // a pressure of the OPV waits to be written
+    float opvBar_ = 0.0f;
 };

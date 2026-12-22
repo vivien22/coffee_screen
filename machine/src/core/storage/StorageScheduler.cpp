@@ -4,6 +4,7 @@
 
 #include "../../common/config/Config.h"
 #include "../../hw/platform/ConsoleOut.h"
+#include "../../hw/platform/FormatFixed.h"
 #include "BootLog.h"
 
 void StorageScheduler::saveSettings() {
@@ -16,6 +17,11 @@ void StorageScheduler::saveSettingsNow() {
   store_.save(settings_);
 }
 
+void StorageScheduler::saveOpvPressure(float bar) {
+  opvBar_ = bar;
+  opvPending_ = true;
+}
+
 void StorageScheduler::run(uint32_t now, bool quiet) {
   if (!quiet) {
     return;
@@ -25,6 +31,14 @@ void StorageScheduler::run(uint32_t now, bool quiet) {
     journal_.write();
   } else if (learning_.writePending()) {
     learning_.writeNext();
+  } else if (opvPending_) {
+    opvPending_ = false;
+    const bool stored = store_.saveOpvPressure(opvBar_);   // (refused: said, not tried again, the user has the value on the console)
+    char bar[12], line[72];
+    formatFixed(bar, sizeof(bar), opvBar_, 2);
+    snprintf(line, sizeof(line), stored ? "CAL OPV stored: %s bar" : "ERR CAL OPV not stored: the EEPROM did not take %s bar", bar);
+    consoleStart(true);
+    consolePrintln((const char *)line);
   } else if (settingsPending_ && (uint32_t)(now - settingsChangedAt_) >= SETTINGS_SAVE_DELAY_MS) {
     settingsPending_ = false;
     store_.save(settings_);

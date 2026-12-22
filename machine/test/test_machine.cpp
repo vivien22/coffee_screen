@@ -1440,6 +1440,76 @@ static void manualAndTime(){
   }
   printf("manual and time: ok\n");
 }
+// One measurement of "c opv" as the machine sees it: the pressure climbs to bar and stays there, In counts, until the pump stops
+static void opvPlateau(CoffeeMachine&m,float bar){
+  for(int i=0;i<400 && PUMPON;i++){ flowOf(m).in+=0.05f; pressureWindows(m,bar,1); }
+}
+// The rest between two: no pressure any more, until the pump runs again (or not: false)
+static bool opvRest(CoffeeMachine&m){
+  for(int i=0;i<400 && !PUMPON;i++) pressureWindows(m,0.0f,1);
+  return PUMPON;
+}
+static bool said(const char*text){ return Serial.out.find(text)!=std::string::npos; }
+// "c opv [count]": the series on the whole machine
+static void opvSeries(){
+  memset(EEPROM.mem,0xFF,sizeof(EEPROM.mem)); pins[PIN_START_BUTTON]=1;
+  CoffeeMachine m; t+=1000; m.begin(); pressureWindows(m,0.0f,10);
+  const char*const bad[]={"c opv 0\n","c opv 11\n","c opv five\n"};
+  for(const char*line:bad){ Serial.out.clear(); Serial.in=line; step(m,20); CHECK(Serial.out=="ERR bad count (1 to 10)\n" && !PUMPON); }
+  Serial.out.clear(); Serial.in="c opv 2\n"; step(m,20); CHECK(PUMPON && said(", 2 measurements"));
+  opvPlateau(m,9.0f);
+  CHECK(!PUMPON && calibrationOf(m).active() && pins[PIN_VALVE_RELAY]==0 && !controlOf(m).flashQuiet() && said("CAL OPV 1/2: 9.0 bar"));   // resting: still busy
+  CHECK(opvRest(m) && extractionOf(m).pumpLevel()==PUMP_LEVEL_FULL && pins[PIN_VALVE_RELAY]==0);
+  opvPlateau(m,10.0f); step(m,20);
+  CHECK(!PUMPON && !calibrationOf(m).active() && said("CAL OPV 2/2: 10.0 bar") && said("CAL OPV mean 9.50 bar (min 9.00, max 10.00), 2 measurements"));
+  // a button in a rest: the series is over, nothing starts, the mean of the complete ones is still said
+  Serial.out.clear(); Serial.in="c opv 3\n"; step(m,20); opvPlateau(m,9.0f); CHECK(!PUMPON && calibrationOf(m).active());
+  pressStart(m); step(m,20);
+  CHECK(!calibrationOf(m).active() && !extractionOf(m).isActive() && !PUMPON && said("CAL stopped: button") && said(", 1 of 3 measurements"));
+  CHECK(!opvRest(m));
+  // the option "save": where it may be, and nothing after it
+  const char*const wrong[]={"c opv 3 keep\n","c opv save 3\n","c opv 3 save now\n","c filter 80 save\n","c flow save\n"};
+  for(const char*line:wrong){ Serial.out.clear(); Serial.in=line; step(m,20); CHECK(Serial.out=="ERR unknown option\n" && !PUMPON); }
+  // nothing was stored by the series above: every byte of the place is as it was, and b says so
+  for(int i=0;i<100;i++) step(m,100);
+  for(int a=OPV_PRESSURE_ADDRESS;a<OPV_PRESSURE_ADDRESS+4;a++) CHECK(EEPROM.mem[a]==0xFF);
+  Serial.out.clear(); Serial.in="b\n"; step(m,20); CHECK(said("PRESSURE ") && said("| OPV stored none\n"));
+  // "save": ONE block operation, once the pump is off, and nothing else of the flash moves
+  uint8_t flashBefore[sizeof(EEPROM.mem)]; memcpy(flashBefore,EEPROM.mem,sizeof(flashBefore)); const int ops=EEPROM.blockOps;
+  Serial.out.clear(); Serial.in="c opv 2 save\n"; step(m,20); opvPlateau(m,9.0f); CHECK(opvRest(m) && EEPROM.blockOps==ops);
+  opvPlateau(m,10.0f); CHECK(!PUMPON); for(int i=0;i<100;i++) step(m,100);
+  CHECK(said("2 measurements | to be stored") && said("CAL OPV stored: 9.50 bar") && Serial.out.find("to be stored")<Serial.out.find("CAL OPV stored"));
+  float stored; memcpy(&stored,EEPROM.mem+OPV_PRESSURE_ADDRESS,4);
+  CHECK(std::fabs(stored-9.5f)<0.02f && EEPROM.blockOps==ops+1);
+  memcpy(flashBefore+OPV_PRESSURE_ADDRESS,&stored,4); CHECK(memcmp(flashBefore,EEPROM.mem,sizeof(flashBefore))==0);
+  // stopped on the way, or without the option: the value kept stays
+  for(int i=0;i<50;i++) pressureWindows(m,0.0f,1);   // (the pressure of the run before has gone)
+  Serial.out.clear(); Serial.in="c opv 3 save\n"; step(m,20); opvPlateau(m,8.0f); Serial.in="c stop\n"; for(int i=0;i<50;i++) step(m,100);
+  CHECK(said("1 of 3 measurements | not stored") && !said("CAL OPV stored"));
+  Serial.out.clear(); Serial.in="c opv\n"; step(m,20); opvPlateau(m,8.0f); for(int i=0;i<50;i++) step(m,100);
+  CHECK(said("CAL OPV 8.0 bar") && said("CAL OPV not stored (option save)") && EEPROM.blockOps==ops+1);
+  // "save" without a count, and the start button right after: the pump starts at once, the write waits for its end
+  Serial.out.clear(); Serial.in="c opv save\n"; step(m,20); opvPlateau(m,8.0f); CHECK(!PUMPON && !calibrationOf(m).active() && !said("CAL OPV stored"));
+  pressStart(m); CHECK(PUMPON); for(int i=0;i<10;i++){ flowOf(m).in+=0.5f; step(m,100); CHECK(PUMPON && !said("CAL OPV stored")); }
+  pressStart(m); waitSettle(m); for(int i=0;i<100;i++) step(m,100);
+  CHECK(said("CAL OPV stored: 8.00 bar"));
+  // the data flash does not take it: an error, never "stored" with the value of before
+  EEPROM.refuses=true;
+  Serial.out.clear(); Serial.in="c opv save\n"; step(m,20); opvPlateau(m,9.0f); for(int i=0;i<50;i++) step(m,100);
+  CHECK(said("ERR CAL OPV not stored: the EEPROM did not take 9.00 bar") && !said("CAL OPV stored"));
+  EEPROM.refuses=false;
+  Serial.out.clear(); Serial.in="b\n"; step(m,20); CHECK(said("| OPV stored 8.00 bar"));
+  // the value that is already there: nothing to write, and it is stored
+  { const int same=EEPROM.blockOps; const SettingsStore store; CHECK(store.saveOpvPressure(store.loadOpvPressure()) && EEPROM.blockOps==same); }
+  // shown after a start; the zero and the boiler beside it are not touched
+  { CoffeeMachine again; again.begin(); Serial.out.clear(); Serial.in="b\n"; step(again,20); CHECK(said("| OPV stored 8.00 bar\n")); }
+  for(int a=PRESSURE_ZERO_ADDRESS;a<PRESSURE_ZERO_ADDRESS+4;a++) CHECK(EEPROM.mem[a]==0xFF);
+  CHECK(EEPROM.mem[BOILER_ADDRESS]==0xFF && EEPROM.mem[8191]==0xFF);
+  // not a pressure of an OPV (never written, another content): none
+  for(float odd:{0.0f,-3.0f,55.0f}){ memcpy(EEPROM.mem+OPV_PRESSURE_ADDRESS,&odd,4); CHECK(SettingsStore().loadOpvPressure()==0.0f); }
+  stubPressureCount=0;
+  printf("opv series: ok\n");
+}
 // The calibration of the pressure from the console (line c, pump/PressureCalibration.h): the zero, a step that runs the pump, the stops
 static void pressureCalibration(){
   memset(EEPROM.mem,0xFF,sizeof(EEPROM.mem));
@@ -2823,4 +2893,4 @@ static void journalSentWhileWritten(){
   Serial.in.clear(); Serial.out.clear();
 }
 
-int main(){ selectButton(); SPI.hook=answer; probeAt(93.0); scenario(); water(); selectRefused(); autoSave(); noWater(); temperatureError(); startup(); manualMode(); calibration(); turnOverResult(); startButton(); journal(); coldBoiler(); remoteSettings(); bootLog(); steaming(); steamTimeout(); steamSwitch(); flashOutsideExtraction(); stopDelay(); weighed(); weighedArc(); standby(); boilerOff(); overpressure(); profiles(); ownValuesAndCycle(); manualAndTime(); pressureCalibration(); valveByHand(); settingsNavigation(); holdArc(); tare(); startOnTare(); writesBeforeThePump(); calWithdrawnThenValidated(); calWithdrawnValidatedAtNextStart(); weightWithoutOffer(); scaleBattery(); regulationGrid(); pumpPassesCounted(); journalAndScreenApart(); slowPassJournaled(); screenOffNever(); journalNotified(); settledShownThenWritten(); journalKeepsItsSettings(); modesFollowed(); draftAndInForce(); startsSeen(); requestOrder(); gesturesOnSnapshot(); snapshot(); consoleOnSnapshot(); calibrationAtStart(); calibrationLinesWait(); consolePassBudget(); outputsAndStarts(); journalSentWhileWritten(); printf(fails?"%d FAIL\n":"ALL OK\n",fails); return fails!=0; }
+int main(){ selectButton(); SPI.hook=answer; probeAt(93.0); scenario(); water(); selectRefused(); autoSave(); noWater(); temperatureError(); startup(); manualMode(); calibration(); turnOverResult(); startButton(); journal(); coldBoiler(); remoteSettings(); bootLog(); steaming(); steamTimeout(); steamSwitch(); flashOutsideExtraction(); stopDelay(); weighed(); weighedArc(); standby(); boilerOff(); overpressure(); profiles(); ownValuesAndCycle(); manualAndTime(); pressureCalibration(); opvSeries(); valveByHand(); settingsNavigation(); holdArc(); tare(); startOnTare(); writesBeforeThePump(); calWithdrawnThenValidated(); calWithdrawnValidatedAtNextStart(); weightWithoutOffer(); scaleBattery(); regulationGrid(); pumpPassesCounted(); journalAndScreenApart(); slowPassJournaled(); screenOffNever(); journalNotified(); settledShownThenWritten(); journalKeepsItsSettings(); modesFollowed(); draftAndInForce(); startsSeen(); requestOrder(); gesturesOnSnapshot(); snapshot(); consoleOnSnapshot(); calibrationAtStart(); calibrationLinesWait(); consolePassBudget(); outputsAndStarts(); journalSentWhileWritten(); printf(fails?"%d FAIL\n":"ALL OK\n",fails); return fails!=0; }

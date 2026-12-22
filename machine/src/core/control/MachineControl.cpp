@@ -2,10 +2,13 @@
 // of it.
 
 #include "MachineControl.h"
+#include <stdio.h>
+#include <string.h>
 #include "../../common/config/Config.h"
 #include "../volume/LossCalibration.h"
 #include "JournalLines.h"
 #include "../../hw/platform/ConsoleOut.h"
+#include "../../hw/platform/FormatFixed.h"
 #include <math.h>
 
 MachineControl::MachineControl() :
@@ -602,6 +605,7 @@ void MachineControl::updateCalibration(uint32_t now) {
     modes_.noteActivity(now);
   }
   const bool wasCalibrating = calibrating_;
+  const bool pumpWasOn = pumpOn();
   if (calibration_.active()) {
     extraction_.setCalibrationPump(calibration_.valveOpen(), calibration_.pumpLevel());
     calibrating_ = true;
@@ -614,11 +618,22 @@ void MachineControl::updateCalibration(uint32_t now) {
     // when the command c was read (nothing ran then). The pump of the step has just been switched on or off in this pass: a new
     // answer. The first line of a step comes in the very pass that switched the pump on, so it gets the short wait of a running pump,
     // never the long one of an idle machine (the overpressure is not checked while the loop waits). The lines of the result (the pump
-    // off) are one idle answer, printed over the next passes.
-    if (calibrating_ != wasCalibrating) {
+    // off) are one idle answer, printed over the next passes. In a series of "c opv" the pump rests between two measurements and may
+    // start again at any pass: the step is still going on (flashQuiet()), so its lines keep the short wait.
+    if (calibrating_ != wasCalibrating || pumpOn() != pumpWasOn) {
       consoleStart(flashQuiet());
     }
     consolePrintln(line);
+  } else {
+    storeOpvPressure();   // once every line is said: the one of the storage comes last
+  }
+}
+
+// "c opv [count] save", complete: the mean goes to the writes that wait (a quiet pass, the pump off)
+void MachineControl::storeOpvPressure() {
+  float bar;
+  if (calibration_.takeOpvToStore(bar)) {
+    storage_.saveOpvPressure(bar);
   }
 }
 
@@ -643,7 +658,7 @@ bool MachineControl::openValve(bool open) {
 // Console line c (opv, filter): checked again here with the real state, the snapshot of the console may be older than a command of this
 // pass (the start button pushed in it: the extraction runs, the snapshot does not say so yet). The extraction and the calibration must
 // never own the pump together.
-bool MachineControl::startCalibration(PressureCalibrationStep step, uint32_t now, uint8_t level) {
+bool MachineControl::startCalibration(PressureCalibrationStep step, uint32_t now, uint8_t value) {
   if (calibration_.active() || busy() || extraction_.state() == EXTRACTION_ERROR_NO_WATER || modes_.standby()) {
     return false;
   }
@@ -651,7 +666,8 @@ bool MachineControl::startCalibration(PressureCalibrationStep step, uint32_t now
   if ((step == PRESSURE_CAL_FLOW_SCALE || step == PRESSURE_CAL_FLOW_OPEN) && !cup_.scaleFresh(now)) {
     return false;   // nothing to weigh with: the pump does not start (the console has said why)
   }
-  calibration_.start(step, now, flow_.getVolumeIn(), level);
+  storeOpvPressure();   // the result of the step before, if it still waits
+  calibration_.start(step, now, flow_.getVolumeIn(), value);
   return true;
 }
 
@@ -659,6 +675,18 @@ bool MachineControl::startCalibration(PressureCalibrationStep step, uint32_t now
 void MachineControl::setPressureZero(float ratio) {
   pressure_.setZeroRatio(ratio);
   store_.savePressureZero(ratio);
+}
+
+// Console line b: the line of the transducer, then the pressure of the OPV kept by "c opv [count] save" (shown only, nothing uses it)
+void MachineControl::pressureStatus(char *text, size_t size) {
+  pressure_.takeStatus(text, size);
+  char opv[12] = "none";
+  const float bar = store_.loadOpvPressure();
+  if (bar > 0.0f) {
+    formatFixed(opv, sizeof(opv), bar, 2);
+  }
+  const size_t used = strlen(text);
+  snprintf(text + used, size - used, " | OPV stored %s%s", opv, bar > 0.0f ? " bar" : "");
 }
 
 // The entry of the journal that waits is written before a value it was made with is changed by the console

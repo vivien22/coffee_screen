@@ -43,6 +43,9 @@ static bool writeBlock(const FlashRange *ranges, uint8_t count, int block) {
   PerfScope scope(PERF_FLASH);
 
 #ifdef ARDUINO_STUB
+  if (EEPROM.refuses) {
+    return false;
+  }
   EEPROM.blockOps++;   // the EEPROM of the tests counts the operations as the board does
 #else
   veeprom &flash = veeprom::getInstance();   // what EEPROM.put() does, for the whole block at once

@@ -6,6 +6,7 @@
 // whole block: "blockOps" counts those operations, as the board does (update() that changes = 1, put() = 1 per block with a change,
 // and storage/Flash.cpp = 1 per block with a change). A test reads the counters before and after what it looks at.
 struct EEPROMClass { uint8_t mem[8192] = {0}; int writes = 0; int blockOps = 0;   // 8 KB like the data flash of the R4
+ bool refuses = false;   // the data flash does not take a block (storage/Flash.cpp: no memory for the page): nothing is written
  static const int BLOCK = 1024;   // FLASH_BLOCK_SIZE of the R4
  uint16_t length(){return sizeof(mem);}
  uint8_t read(int a){return mem[a];}

@@ -8,6 +8,16 @@
     - zero   (not here, no pump: ConsoleCommands::calibratePressureZero()): the transducer reads 0 bar now -> its zero ratio, kept in the EEPROM.
     - opv    valve CLOSED (the grouphead is shut: the water can only go back through the OPV), pump at 100 %: the pressure where the OPV
              opens, and the flow through it. Stopped at PRESSURE_CAL_STOP_BAR: the overpressure safety would lock the machine until a reboot.
+             The plateau
+             counts only while In still counts water and the pressure holds (a tank that runs dry on it fails the measurement).
+             With a count ("c opv 5", asked by the user 2026-12-22: one measurement is light) as many measurements in a row, one line each,
+             then their mean, min and max. Between two the pump rests until the pressure is under PRESSURE_CAL_OPV_REST_BAR, so that each
+             is a new climb. The valve stays closed: the OPV leaks enough to let the pressure down, and an opened valve would empty the
+             circuit into the drip tray and measure its filling again. Whatever stops one measurement stops the series: the last line
+             then gives the mean of the complete ones and says how many of how many.
+             With the option "save" (PRESSURE_CAL_OPV_SAVE, an option asked by the user 2026-12-22) the mean of a series that is COMPLETE is
+             given to the machine (takeOpvToStore()), which keeps it in the data flash beside the zero. Nothing else is ever stored, and the
+             last line says it. The value is only shown (line b): no regulation and no safety uses it.
     - filter valve CLOSED like opv, the pump at one level (default PRESSURE_CAL_FILTER_LEVEL): every window of the transducer is kept raw and
              filtered for PRESSURE_CAL_FILTER_MS; the line gives the lag of the filter (the mean, over the levels of 1, 2, 3... bar, of how much later the
              filtered pressure reaches a level than the raw one), and on the end of the record the plateau, its slope (STILL RISING over
@@ -38,8 +48,9 @@
 
 class PressureCalibration {
   public:
-    // Starts a step (level: the pump level of "filter" and "flow", 0 = their default). inMl: the water counted by In now.
-    void start(PressureCalibrationStep step, uint32_t now, float inMl, uint8_t level = 0);
+    // Starts a step. inMl: the water counted by In now. value: the number of the line, 0 = the default of the step: the pump level of
+    // "filter" and "flow", the number of measurements of "opv" (1; PRESSURE_CAL_OPV_COUNT_MAX at most).
+    void start(PressureCalibrationStep step, uint32_t now, float inMl, uint8_t value = 0);
 
     // Call on every pass while active(): bar / valid from the transducer, inMl the water counted by In since the start of the machine.
     // Only "c filter" needs rawBar = the last window of the transducer (not filtered) and windows = how many came since the
@@ -57,13 +68,21 @@ class PressureCalibration {
       return step_ == PRESSURE_CAL_NONE || step_ == PRESSURE_CAL_FLOW_OPEN;   // every other step pushes against the closed valve
     }
 
+    // True once after a complete "c opv [count] save": its mean, to be kept in the data flash
+    bool takeOpvToStore(float &bar) {
+      if (!opvToStore_) return false;
+      opvToStore_ = false;
+      bar = opvSum_ / opvDone_;
+      return true;
+    }
+
     // The next line for the console, nullptr if none (one line is made at a time: the machine prints it on the same pass)
     const char *takeLine() {
       if (lineReady_) {
         lineReady_ = false;
         return line_;
       }
-      if (line2Ready_) {   // a second line (c filter), taken on the next pass
+      if (line2Ready_) {   // a second line (c filter, the mean of c opv), taken on the next pass
         line2Ready_ = false;
         return line2_;
       }
@@ -76,7 +95,7 @@ class PressureCalibration {
   private:
     PressureCalibrationStep step_ = PRESSURE_CAL_NONE;
     uint8_t level_ = 0;
-    uint32_t startedAt_ = 0;     // of the step
+    uint32_t startedAt_ = 0;     // of the step ("opv": of the measurement)
     uint32_t lastPulseAt_ = 0;   // the last time the water counted by In moved
     float lastInMl_ = 0.0f;
 
@@ -85,6 +104,14 @@ class PressureCalibration {
     // The OPV: the highest pressure and when it was reached
     float peakBar_ = 0.0f;
     uint32_t peakAt_ = 0;
+    bool holdStarted_ = false;   // the end of the plateau (PRESSURE_CAL_OPV_HOLD_MS): the pressure when it began
+    float holdBar_ = 0.0f;
+    // Its series: how many measurements are asked and complete, what they gave, and the rest between two (the pump off)
+    uint8_t opvWanted_ = 1, opvDone_ = 0;
+    float opvSum_ = 0.0f, opvMin_ = 0.0f, opvMax_ = 0.0f;
+    bool opvResting_ = false;
+    uint32_t opvRestAt_ = 0;
+    bool opvToStore_ = false;    // the mean of a complete series waits for takeOpvToStore()
 
     // The flow: the water of both sensors and the pressure, once the settling is over
     bool flowMeasuring_ = false;
@@ -118,7 +145,9 @@ class PressureCalibration {
 
     void say(const char *text);
     void finish(const char *text);
+    void startOpvMeasurement(uint32_t now, float inMl);
     void updateOpv(uint32_t now, float bar, float inMl);
+    void finishOpvSeries();
     void updateFilter(uint32_t now, float bar, float rawBar, uint32_t windows, float inMl, float outMl);
     void finishFilter(bool atLimit);
     void updateFlow(uint32_t now, float bar, float inMl, float outMl, float scaleGrams, bool scaleFresh);

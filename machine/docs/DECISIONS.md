@@ -385,6 +385,18 @@ entries: add the new one and mark the old one superseded.
 - **2026-12-22, agreed by the user (found by a review).** `s <name> <value>` answers `ERR busy` during a calibration (`c opv`,
   `c filter`, `c flow`), as during an extraction: the change wrote the data flash at once (two block operations, about 100 ms
   without a look at the pressure) while the pump pushed against the closed valve.
+- **2026-12-22, decided by the user.** Closing the steam switch does NOT stop a `c opv [count]` series: the steaming waits for the end
+  of the whole series, as it waits for any step of the calibration.
+- **2026-12-22, asked by the user.** `c opv [count] save` keeps the mean in the EEPROM: an OPTION, never automatic (the user's choice,
+  the same day). Only a complete series is stored. At 8187 .. 8190, free until then beside the zero (8180): nothing moved, no
+  migration. The value is only stored and shown (`b`): using it in a regulation or a safety is for the user to decide.
+- **2026-12-22, asked by the user.** `c opv [count]`: several measurements in a row and their mean, one alone being light. 10 at most
+  (about a minute of pump at 100 % in all). Between two the pump rests with the valve CLOSED until the pressure is under 2 bar: the
+  OPV lets about 0.34 ml/s per bar back from the first bar (measured the same day), so the pressure falls by itself, and opening the
+  valve would empty the circuit into the drip tray. A measurement that fails stops the series: what stopped it would stop the next.
+  A plateau needs more than 3 bar (what the measurement before leaves is not one), a pulse of In within 300 ms and a pressure that
+  holds over its last 0.5 s: a tank that runs dry on it gave 4.1 bar. Not "0.3 bar under the peak": the start of the pump overshoots
+  the plateau by up to 0.85 bar (2026-12-11), good measurements would be refused.
 - **2026-12-22, asked by the user.** Option `open` of `c flow`: valve open, no portafilter, the water of the grouphead weighed.
   Reason: the weighed series with the closed valve (below) showed that Out agrees with the scale and that IN reads 0.16 to 0.21 ml/s
   too little from 0.6 to 2.2 ml/s (flow = 0.97 x In + 0.23 ml/s); a coffee runs from 2.3 to 4.4 ml/s, and the factor of In was
