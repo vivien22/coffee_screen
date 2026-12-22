@@ -6,8 +6,8 @@ reached 1 bar (held one sample, 20 ml at least), less `barloss`, plus the correc
 stop `flowstop` seconds of flow before the target (volume/StopDelay.h). The weight curve of the same extraction then says what was
 in the cup at the moment the pump would have stopped, plus what fell after the real stop.
 
-    python tools/no_scale_estimate.py journal.txt
-    curl -s http://coffee-screen.local/journal | python tools/no_scale_estimate.py -
+    python tools/flow/no_scale_estimate.py journal.txt
+    curl -s http://coffee-screen.local/journal | python tools/flow/no_scale_estimate.py -
 
 The journal is the answer of the console letter j (the bridge gives it at /journal). The four learned values are those of ONE
 profile, as the line `s @<slot>` lists them today: give them with the options. They change after every extraction, so an old

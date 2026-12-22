@@ -121,7 +121,7 @@ dated notes, no history here.
 | anything | `sh tools/check.sh` from the root: every line `ok`; note the RAM and the flash |
 | `src/user/display/`, a font, an icon | `./tools/display/render_screens.sh`: the PNGs of `docs/images` must stay identical unless the look was meant to change. It needs Pillow: on this PC `PYTHON=/c/Espressif/tools/python/python sh tools/display/render_screens.sh` (`python3` is a Store stub; no `-I`, which hides the user site) |
 | `tools/display/icons_raw.h` | `./tools/display/compress_icons.sh` (writes `src/user/display/IconsData.h` and checks it), then `render_screens.sh` |
-| a font | `python tools/generate_fonts.py Poppins-Bold.ttf` (the URL of the TTF is in the script), then `render_screens.sh` |
+| a font | `python tools/display/generate_fonts.py Poppins-Bold.ttf` (the URL of the TTF is in the script), then `render_screens.sh` |
 | what is kept in the data flash (an address, a value, a default) | `./tools/mapping/flash_map.sh` (writes `docs/flash_map.html`; `run.sh` checks that it is up to date). A NEW value is added to `buildMap()` and `testReadBack()` of `test/test_flash_map.cpp` first |
 | `docs/profiles/*.json` | `tools/profile_to_header.py` (writes `src/common/model/Profiles.h`; `run.sh` checks that it is up to date) |
 | a new identification of the boiler | `tools/mpc/plants.py`, then `tools/mpc/export_firmware.py` (writes `src/core/boiler/BoilerModel.h`), then the host tests |

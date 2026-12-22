@@ -297,7 +297,7 @@ entries: add the new one and mark the old one superseded.
 
 ## 7. Console, phone, bridge and app
 
-- **2026-11-22, asked by the user.** `tools/journal_view.py` (standard library only) draws the journal as one HTML page. No
+- **2026-11-22, asked by the user.** `tools/journal/journal_view.py` (standard library only) draws the journal as one HTML page. No
   automated test: check it by eye with `--demo`.
 - **2026-12-05.** The USB write of the R4 waits without limit for the host (reading from a phone rebooted the board): console text
   goes through `platform/ConsoleOut`, never more than the USB buffer takes. Do not use `Serial.print` for the console.

@@ -75,7 +75,7 @@ struct CellGlyph {
 // Draws a digit cell as a block of the zone height, in one burst: the glyph blended with the background (the 16 colors of the
 // palette) and the background around it. The old character is replaced at once, without a moment where the place is blank (what a
 // erase followed by a print would show). The block is as wide as the cell of the character, and the glyph is centered in it: no
-// glyph goes beyond its cell (tools/generate_fonts.py cuts the 1 or 2 columns that would), so the blocks never overlap.
+// glyph goes beyond its cell (tools/display/generate_fonts.py cuts the 1 or 2 columns that would), so the blocks never overlap.
 // The block is sent row by row: an anti-aliased glyph has no long runs of one color.
 // Up to two glyphs share the cell, one leaving it and one coming in (the digits that roll, see drawNumber): on every row the most
 // opaque of the two wins (they are never on the same rows: the shifts are a zone height apart).
@@ -121,7 +121,7 @@ static void drawCell(const GFXfont *font, const CellGlyph *glyphs, uint8_t count
 
 // A text with a font of the file, the cursor at x on the baseline: drawn as ONE block, the smallest rectangle around the glyphs, sent
 // row by row (the pixels around the glyphs, inside the rectangle, are the background: the text is always drawn on it). The glyphs of a
-// word can overlap by a pixel or two (their advance is a little shorter than their ink, see tools/generate_fonts.py): on every row
+// word can overlap by a pixel or two (their advance is a little shorter than their ink, see tools/display/generate_fonts.py): on every row
 // the most opaque of the glyphs wins. The text is a string of FLASH on the board (F("...")): every character is read with
 // pgm_read_byte(), never with *c (that would read the RAM at an address of the flash: garbage characters, garbage glyphs). The codes of
 // the characters are those of Fonts.h. The text of the call has to be drawn on the background: the heater dot is erased by drawing it

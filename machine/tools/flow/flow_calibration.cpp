@@ -12,8 +12,8 @@
 // a step lasts 60 s. Watchdog: 5.6 s (the period the R4 can do, WATCHDOG_MS) without a refresh = restart, the SSR opens (pins released).
 #include <Arduino.h>
 #include <WDT.h>
-#include "../src/common/config/Config.h"
-#include "../src/hw/drivers/PumpDimmer.h"
+#include "../../src/common/config/Config.h"
+#include "../../src/hw/drivers/PumpDimmer.h"
 
 static const uint8_t STEPS = 10;           // the weighed steps, after the priming
 static const float PRIMING_ML = 50.0f;

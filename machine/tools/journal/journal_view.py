@@ -10,11 +10,11 @@ extraction. This script turns those lines into a page with three charts and a ta
   3. the temperature at the start and at the end.
 
 Usage:
-  python tools/journal_view.py dump.txt                 # the text printed by the machine (saved from a serial monitor)
-  python tools/journal_view.py --port COM12             # asks the machine itself (needs pyserial: pip install pyserial); the
+  python tools/journal/journal_view.py dump.txt                 # the text printed by the machine (saved from a serial monitor)
+  python tools/journal/journal_view.py --port COM12             # asks the machine itself (needs pyserial: pip install pyserial); the
                                                         # machine keeps running, nothing is flashed
-  python tools/journal_view.py dump.txt -o page.html    # another name for the page (default: journal.html)
-  python tools/journal_view.py --demo                   # an example with made up extractions
+  python tools/journal/journal_view.py dump.txt -o page.html    # another name for the page (default: journal.html)
+  python tools/journal/journal_view.py --demo                   # an example with made up extractions
 
 The extractions are drawn from the oldest (left) to the last one (right). The page follows the light or dark theme of the system.
 """

@@ -232,7 +232,7 @@ void drawPreinfusionSetting(uint16_t value, bool redrawTag) {
   }
 }
 
-// The characters of FontName are the ASCII ones from '0' to 'z', the space is '@', the slash ':' (see tools/generate_fonts.py); anything
+// The characters of FontName are the ASCII ones from '0' to 'z', the space is '@', the slash ':' (see tools/display/generate_fonts.py); anything
 // else is dropped
 static void nameCodes(const char *name, char *codes, uint8_t size) {
   uint8_t n = 0;

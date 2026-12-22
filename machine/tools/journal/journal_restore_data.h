@@ -1,4 +1,4 @@
-// Written by tools/journal_restore/journal_restore_gen.py from docs/calibration/journal_2026-11-28.txt: do not edit.
+// Written by tools/journal/journal_restore_gen.py from docs/calibration/journal_2026-11-28.txt: do not edit.
 // reason, phase, target, preinfusion, wait, duration, inTenths, outTenths, loss (ml), cup, delay100, tempStart, tempEnd, cal
 static const RestoredEntry RESTORED_ENTRIES[] = {
   {END_USER, EXTRACTION_PREINFUSION, 60, 40, 5, 2, 0, 0, 58, 0, 37, 17, 17, 0},   // #0

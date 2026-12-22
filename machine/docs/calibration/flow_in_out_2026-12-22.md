@@ -95,7 +95,7 @@ the pressure, and a turbine reads a pulsed flow badly.
 
 ## The correction of In
 
-Least squares on the 21 weighed points (`tools/flow_in_correction.py`, which also draws the chart):
+Least squares on the 21 weighed points (`tools/flow/flow_in_correction.py`, which also draws the chart):
 
     real = 0.906 x read + 0.266 ml/s + 0.0159 ml/s x max(0, bar - 5)
 

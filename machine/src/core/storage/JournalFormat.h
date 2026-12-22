@@ -1,5 +1,5 @@
 /*
-  JournalFormat: one entry of the journal as one line of text, the format that tools/journal_view.py reads:
+  JournalFormat: one entry of the journal as one line of text, the format that tools/journal/journal_view.py reads:
 
     #12 TARGET  ended in RUN  tgt 60 pre 40 wait 5 | 27 s | in 102.3 out 54.1 net 48.2 loss 36.3 cup 12 cal 10 | delay 0.37 | 88 -> 91 C
 

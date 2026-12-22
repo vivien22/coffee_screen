@@ -1,5 +1,5 @@
 // The serial console (SerialConsole.cpp) and the text of a journal entry (JournalFormat.cpp): the command j prints the journal in the
-// format that tools/journal_view.py reads, and nothing else is printed. The stub Serial keeps what is sent to it (Serial.out) and
+// format that tools/journal/journal_view.py reads, and nothing else is printed. The stub Serial keeps what is sent to it (Serial.out) and
 // gives what a test puts in Serial.in.
 #include <cstdio>
 #include <cstring>

@@ -1,8 +1,8 @@
 """
 journal_restore_gen.py: turns a saved journal (the text the machine answers to j, e.g. docs/calibration/journal_2026-11-28.txt)
-into tools/journal_restore/journal_restore_data.h, that tools/journal_restore/journal_restore.cpp writes back into the EEPROM of the machine (env journal_restore).
+into tools/journal/journal_restore_data.h, that tools/journal/journal_restore.cpp writes back into the EEPROM of the machine (env journal_restore).
 
-    python tools/journal_restore/journal_restore_gen.py docs/calibration/journal_2026-11-28.txt [--loss SEQ=ML ...]
+    python tools/journal/journal_restore_gen.py docs/calibration/journal_2026-11-28.txt [--loss SEQ=ML ...]
 
 The loss of the journal is now in whole ml. In the text it is a decimal: it is rounded. The text of a journal written before 2026-11-28
 shows 0.0 for a loss above 63.75 ml (the old field wrapped): give the real value with --loss (e.g. --loss 4-11=64), otherwise
@@ -48,7 +48,7 @@ def main():
     seqs = [int(e["seq"]) for e in entries]
     assert seqs == list(range(len(seqs))), "the entries must be #0, #1, ... in a row: " + str(seqs)
 
-    out = ["// Written by tools/journal_restore/journal_restore_gen.py from " + path.replace("\\", "/") + ": do not edit.",
+    out = ["// Written by tools/journal/journal_restore_gen.py from " + path.replace("\\", "/") + ": do not edit.",
            "// reason, phase, target, preinfusion, wait, duration, inTenths, outTenths, loss (ml), cup, delay100, tempStart, tempEnd, cal",
            "static const RestoredEntry RESTORED_ENTRIES[] = {"]
     for e in entries:
@@ -73,7 +73,7 @@ def main():
     for seq, (ins, _) in sorted(curves.items()):
         out.append("  {%d, %d, RESTORED_CURVE_%d}," % (seq, len(ins), seq))
     out.append("};")
-    open("tools/journal_restore/journal_restore_data.h", "w", encoding="utf-8", newline="\n").write("\n".join(out) + "\n")
+    open("tools/journal/journal_restore_data.h", "w", encoding="utf-8", newline="\n").write("\n".join(out) + "\n")
     print("%d entries, %d curves" % (len(entries), len(curves)))
 
 

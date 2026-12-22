@@ -1,4 +1,4 @@
-# Pump level sweep, 2026-12-08, tools/pump_level.cpp: valve open, no portafilter (no pressure), 2 s settle + 3 s measure per level
+# Pump level sweep, 2026-12-08, tools/flow/pump_level.cpp: valve open, no portafilter (no pressure), 2 s settle + 3 s measure per level
 SWEEP start
 SWEEP level 10 dimmer 10 in_pulses 0 in_ml_s 0.00 out_pulses 0
 SWEEP level 12 dimmer 12 in_pulses 0 in_ml_s 0.00 out_pulses 0

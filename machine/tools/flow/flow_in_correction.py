@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """The correction of the In flow sensor from weighed points: the fit, and its chart.
 
-    python tools/flow_in_correction.py docs/calibration/flow_in_out_2026-12-22.csv [chart.png]
+    python tools/flow/flow_in_correction.py docs/calibration/flow_in_out_2026-12-22.csv [chart.png]
 
 Reads the points kept of the series closed_weighed and open_weighed (the flow read by In with FLOW_K_FACTOR_IN, the flow weighed by
 the scale, the pressure), fits  real = gain x In + offset + slope x max(0, bar - PRESSURE_FROM)  by least squares and prints the

@@ -1,5 +1,5 @@
 # The journal of the machine as read on 2026-11-28 (serial command j), kept before the journal was cleared for the change of the
-# loss field (quarters of ml up to 63.75, then whole ml). Readable by tools/journal_view.py and tools/journal_viewer.html.
+# loss field (quarters of ml up to 63.75, then whole ml). Readable by tools/journal/journal_view.py and tools/journal/journal_viewer.html.
 #
 # Extractions to keep:
 #   #2  the last AUTO extraction with the Out sensor working (2026-11-26): In 159.2 ml, Out 41.9 ml MEASURED. The fit of the
