@@ -8,6 +8,7 @@
 void ShotLearning::begin(uint8_t profile) {
   prepare(profile);   // nothing waits yet: only the values of the profile are read
   cup_.setScaleStopDelaySeconds(store_.loadScaleStopDelay());
+  publish();
 }
 
 // The delay (and the loss from 1 bar, the first drop) of the last extraction, not written yet: written before those of another profile
@@ -20,15 +21,22 @@ void ShotLearning::prepare(uint8_t profile) {
   cup_.setBarLossMl(barLoss_);
   loadFirstDrop();
   cup_.setStopDelaySeconds(store_.loadProfileStopDelay(profile_));   // each profile has its own
+  publish();
 }
 
 // The delay of the stop before the target was learned: kept for the next extractions (written by writeNext())
 void ShotLearning::update() {
+  bool learned = false;
   if (cup_.stopDelayLearned()) {
     stopDelayPending_ = true;
+    learned = true;
   }
   if (cup_.scaleStopDelayLearned()) {
     scaleStopDelayPending_ = true;   // the same, learned on the weight of the scale
+    learned = true;
+  }
+  if (learned) {
+    publish();
   }
 }
 
@@ -51,6 +59,7 @@ void ShotLearning::learnFromCal(bool weightEntered, float cupG) {
   if (weightEntered) {
     learnFirstDrop(false);
   }
+  publish();
 }
 
 void ShotLearning::learnFromWeight(float grams) {
@@ -58,6 +67,7 @@ void ShotLearning::learnFromWeight(float grams) {
   LossCalibration::byWeight(barLoss_, extraction_.netVolumeMl() - cup_.pressureOffsetMl(), grams);
   keepBarLoss(before);
   learnFirstDrop(true);
+  publish();
 }
 
 void ShotLearning::keepBarLoss(float before) {
@@ -82,6 +92,7 @@ void ShotLearning::writeNext() {
     scaleStopDelayPending_ = false;
     store_.saveScaleStopDelay(cup_.scaleStopDelaySeconds());
   }
+  publish();   // what was written is read back from the data flash, which rounds it
 }
 
 // The flow delay of the last extraction, if it was not written yet: before another one is read or written (nothing runs: the pump is off)
@@ -121,7 +132,20 @@ void ShotLearning::learnFirstDrop(bool weighed) {
 }
 
 // ------------------------------------------------------------
-// What the console reads and sets (through model/ConsoleRequests.h, which MachineControl answers).
+// What the console reads (learned(), model/LearnedValues.h) and sets (through model/ConsoleRequests.h, which MachineControl answers).
+
+// Every value the console lists, for every profile of the menu. Called when one may have changed, not on every pass: it reads the
+// data flash for the profiles other than the last extraction's (reads only, no block operation).
+void ShotLearning::publish() {
+  const uint8_t count = profileCount() < PROFILE_SLOTS ? profileCount() : PROFILE_SLOTS;
+  for (uint8_t i = 0; i < count; i++) {
+    LearnedValues::OfProfile &values = learned_.profile[i];
+    values.flowStop = flowStopDelay(i);
+    values.barLoss = barLoss(i);
+    firstDropValues(i, values.dropDelay, values.dropVolume);
+  }
+  learned_.scaleStop = cup_.scaleStopDelaySeconds();
+}
 
 // The stop delay of the flow meters of a profile. Nothing is written here (the pump may run): a delay learned and not written yet is
 // read where it waits.
@@ -143,16 +167,6 @@ void ShotLearning::firstDropValues(uint8_t profile, float &delaySeconds, float &
   } else {
     store_.loadFirstDrop(profile, delaySeconds, typicalMl);
   }
-}
-
-// Would an extraction of this profile, with the settings of `view`, use the first drop? (ShotProfile::countsFirstDrop())
-bool ShotLearning::usesFirstDrop(const Settings &view, uint8_t profile) {
-  if (profileStyle(profile) != PROFILE_STYLE_VOLUME) {
-    return false;
-  }
-  const ShotProfile &source = profileAt(profile);
-  return source.menu ? makeMenuProfile(source, view.preinfusion, view.preinfusionWait, 0.0f).countsFirstDrop()
-                     : source.countsFirstDrop();
 }
 
 // A learned value set from the console: given to the extraction and written to its own place (one block operation).
@@ -186,4 +200,5 @@ void ShotLearning::setLearnedValue(const char *name, uint8_t profile, float valu
     cup_.setScaleStopDelaySeconds(value);
     store_.saveScaleStopDelay(value);
   }
+  publish();
 }

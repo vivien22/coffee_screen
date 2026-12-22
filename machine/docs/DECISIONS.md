@@ -500,6 +500,11 @@ entries: add the new one and mark the old one superseded.
 - **2026-12-22, decided by the user.** Adafruit GFX is KEPT on the ESP32 (no LovyanGFX, no LVGL). Two blocks leave
   `ScreenController`: `ProfileScreen` (the profile screen) and `ProgressRing` (the progress arc and ring). Its core (pressure row,
   blinking of the settings mode, fades, temperature) stays as it is, because those are interleaved.
+- **2026-12-22 (branch `esp32-prep`, not merged).** The learned values the line `s` lists are no longer asked of the control
+  (five synchronous questions of `ConsoleRequests`): `ShotLearning` publishes them in `model/LearnedValues.h` at each change and
+  the console reads that. Same numbers, same lines (proved by comparing the published table with the old answers after every
+  pass of every host test). `flashQuiet()`, the zero of the transducer, accepted / refused and the status lines stay questions:
+  their answer depends on the state at the very moment.
 - **2026-12-22.** The public steps of `MachineControl` stay one by one (the console command `p` times each of them); grouping them
   waits for the split into tasks of the ESP32 port.
 - **Trials on the machine by the user (2026-12-21).** Good: flush, warm up (long and double push), settings (validation, 5 s

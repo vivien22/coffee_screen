@@ -85,16 +85,17 @@ void ConsoleCommands::handleSettingsLine(const char *line) {
 
   if (!name) {
     // The stop delays the machine learned come with the list and can be changed: the flow meters (one per profile) and the scale.
-    float dropDelay, dropVolume;
-    m_.control.firstDropValues(profile, dropDelay, dropVolume);
+    // Read where the control publishes them (model/LearnedValues.h): nothing is asked of it for a list.
+    const LearnedValues::OfProfile &learned = m_.learned.of(profile);
+    const float dropDelay = learned.dropDelay, dropVolume = learned.dropVolume;
     const LearnedDelay delays[] = {
-      {"flowstop", m_.control.flowStopDelay(profile)},
-      {"scalestop", m_.control.scaleStopDelay()},
-      {"barloss", m_.control.barLoss(profile)},
+      {"flowstop", learned.flowStop},
+      {"scalestop", m_.learned.scaleStop},
+      {"barloss", learned.barLoss},
       {"dropdelay", dropDelay < 0.0f ? 0.0f : dropDelay},   // the two of the first drop stay last: left out when not used
       {"dropvolume", dropVolume < 0.0f ? 0.0f : dropVolume},
     };
-    const uint8_t count = sizeof(delays) / sizeof(delays[0]) - (m_.control.usesFirstDrop(view, profile) ? 0 : 2);
+    const uint8_t count = sizeof(delays) / sizeof(delays[0]) - (usesFirstDrop(view, profile) ? 0 : 2);
     printRemoteSettings(view, delays, count, profileAt(chosen).slot);
     return;
   }

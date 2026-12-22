@@ -62,7 +62,7 @@ class CoffeeMachine : private ConsoleHost {
     SerialConsole console_;    // the commands of the USB serial line (j = the journal, p = the performance trace)
     UserInterface ui_{control_, control_.snapshot()};   // the gestures, the settings mode, the draft of the settings and the screen
     // The answers to the serial commands (after everything it refers to)
-    ConsoleCommands commands_{{console_, control_.settings(), control_.snapshot(), control_, *this}};
+    ConsoleCommands commands_{{console_, control_.settings(), control_.snapshot(), control_.learned(), control_, *this}};
 
     bool oddPass_ = false;     // the passes alternate while a journal is sent: the journal in the even ones, the screen in the odd ones
     bool pumpWasOn_ = false;   // the pump ran at the end of the previous pass (the trace of the passes with the pump on, Perf.h)

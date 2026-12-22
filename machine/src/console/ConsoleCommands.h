@@ -19,6 +19,7 @@
 #include "SerialConsole.h"
 #include "../common/model/ConsoleRequests.h"
 #include "../common/model/MachineSnapshot.h"
+#include "../common/model/LearnedValues.h"
 #include "../common/model/Settings.h"
 
 // What a change of the settings from the console asks of the application: it concerns the settings in force (the control's) AND the
@@ -42,6 +43,7 @@ class ConsoleCommands {
       SerialConsole &console;
       const Settings &settings;           // in force
       const MachineSnapshot &snapshot;
+      const LearnedValues &learned;       // what the machine learned (stop delays, barloss, first drop), published by the control
       ConsoleRequests &control;           // what is asked of the control (model/ConsoleRequests.h)
       ConsoleHost &host;                  // a change of the settings: the application
     };

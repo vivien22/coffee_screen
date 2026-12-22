@@ -27,7 +27,7 @@ line per include the table does not allow, and refuses a table with a cycle). `t
 | Folder | What belongs there | May include |
 |---|---|---|
 | `config/` | The constants: `Pins.h` (wiring), `Tuning.h` (limits, defaults, thresholds, calibrations, safeties, regulations), `UiConfig.h` (gestures, screen durations, animations). `Config.h` includes the three. | nothing |
-| `model/` | Plain data every layer shares, and the interfaces between the sides: `Settings`, `ShotProfile` / `Profiles.h`, `ExtractionState.h`, `MachineSnapshot.h`, `MachineRequests.h`, `ConsoleRequests.h`. Knows nobody. | `config` |
+| `model/` | Plain data every layer shares, and the interfaces between the sides: `Settings`, `ShotProfile` / `Profiles.h`, `ExtractionState.h`, `MachineSnapshot.h`, `LearnedValues.h`, `MachineRequests.h`, `ConsoleRequests.h`. Knows nobody. | `config` |
 | `platform/` | What is specific to the board: interrupts of the flow pulses, watchdog, trace of where the loop is, ADC timer of the pressure, I2C bus of the dimmer, console output and the text of its numbers, performance trace. | `config` |
 | `drivers/` | One sensor or actuator each: encoder, buttons, steam switch, probe, flow sensor, pressure sensor and its filter, pump dimmer. | `config platform` |
 | `pump/` | How the pump is driven: SSR, valve, lock, the regulations (flow limit, pressure, constant flow), the calibration of the pressure. Pure logic over the drivers. | `config model platform drivers` |
@@ -95,7 +95,8 @@ It decides what each gesture does (`userEvent()`), reads ONLY the snapshot and i
 `MachineRequests`. It never looks at the snapshot to know what a request it has just sent did.
 
 **`console/`**: `SerialConsole` reads the letters and the lines and sends the journal; `ConsoleCommands` answers what needs the
-machine. It holds five references and no module: the console, the settings in force (read only), the snapshot, `ConsoleRequests`
+machine. It holds six references and no module: the console, the settings in force (read only), the snapshot, the learned values
+(`model/LearnedValues.h`, read only), `ConsoleRequests`
 (the control) and `ConsoleHost` (the application). `RemoteSettings` is the table of the names and limits of the line `s`. The
 commands `b`, `p`, `d` print status lines the control hands over; `e` reads the static counters of the encoder driver.
 
@@ -125,6 +126,11 @@ interface follows the mode in that very pass. Consequences:
   `startCalibration()`, `openValve()`), and a request may be refused: the next snapshot says what happened;
 - the settings are not in it (the interface has its draft), nor is the settings mode (the interface's own state).
 
+**The learned values** (`model/LearnedValues.h`). The stop delays, the loss counted from 1 bar and the first drop of every profile,
+as the line `s` lists them: one instance, filled by `control/ShotLearning` whenever one may have changed (start-up, another profile
+prepared, a delay learned, a weight used, a value written or set from the console), never on every pass. The console reads it and
+asks the control nothing for a list; `setLearnedValue()` publishes before it returns, so a list asked in the same pass shows it.
+
 **Events are counts.** What must be seen exactly once (the scale has just connected: one battery line) is a counter in the snapshot
 (`scaleBatteryLines`, with `scaleBatteryAt`). The reader keeps the count it handled last and acts when they differ
 (`UserInterface::followMachine()`): read late or twice, the event is still seen once, and the control never calls the interface.
@@ -134,7 +140,7 @@ interface follows the mode in that very pass. Consequences:
 - `model/MachineRequests.h`, from the interface: `activity()`, `wake()`, `startPushed()`, `selectPushed(warm)`, `tareAsked()`,
   `steamSwitched()`, `settingsValidated()`, `cupWeightEntered()`. Nothing comes back. The ORDER counts: before a start or a flush
   the interface sends the weight of CAL, then the settings, THEN the push (`UserInterface::keepWhatIsSet()`).
-- `model/ConsoleRequests.h`, from the console: `flashQuiet()`, the learned values and `setLearnedValue()`, `startCalibration()` /
+- `model/ConsoleRequests.h`, from the console: `flashQuiet()`, `setLearnedValue()`, `startCalibration()` /
   `stopCalibration()` / `openValve()` (accepted or refused), the zero of the transducer, the status lines of the drivers.
 - `ConsoleHost` (in `console/ConsoleCommands.h`, answered by `CoffeeMachine`): a change of the settings from the phone, which
   concerns both sides. `settingsForChange()` validates the draft first and gives the settings in force, the value is built on them;
@@ -287,4 +293,4 @@ Facts about the code as it stands; the port itself is not designed here.
 
 **What is still a direct call across the sides**, all in `CoffeeMachine`: the steps of the pass themselves; `ui_.animating()` (the
 flash waits for the screen); `ui_.validateDraft()` and `ui_.settingsReplaced()` (`ConsoleHost`); and the values `ConsoleRequests`
-returns at once (learned values, accepted / refused, status lines).
+returns at once (accepted / refused, the zero of the transducer, status lines; the learned values are published, see section 3).

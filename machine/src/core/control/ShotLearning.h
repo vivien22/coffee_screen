@@ -7,8 +7,8 @@
     - the first drop (volume/FirstDrop.h), learned from the same weights.
   It knows the profile of the last extraction (profile()): its values are kept here, given to the extraction before the start, and
   written once learned. The writes wait for the StorageScheduler (storage/), which asks writePending() and lets writeNext() do ONE block
-  operation of the data flash in a quiet pass; flushProfile() writes those of the profile at once (nothing runs) before another
-  profile's are read or written.
+  operation of the data flash in a quiet pass; those of the profile are written at once (nothing runs) before another profile's
+  are read or written. The console reads them in learned(), published at each change (model/LearnedValues.h).
 
   What stays in the machine: the loss of the settings (Settings::loss, owned by the editor, corrected by the same weights through
   volume/LossCalibration), the journal (the CAL weight goes into its line), the screen (CAL offered, closed).
@@ -24,6 +24,7 @@
 #include "../volume/CupCounter.h"
 #include "../storage/SettingsStore.h"
 #include "../storage/StorageScheduler.h"
+#include "../../common/model/LearnedValues.h"
 
 class ShotLearning : public LearnedWrites {
   public:
@@ -51,20 +52,25 @@ class ShotLearning : public LearnedWrites {
     // (stop delay, barloss, first drop, stop delay of the scale)
     bool writePending() const override { return stopDelayPending_ || barLossPending_ || firstDropPending_ || scaleStopDelayPending_; }
     void writeNext() override;
-    void flushProfile();   // those of profile() at once (the stop delay of the scale is not one of them)
+
 
     uint8_t profile() const { return profile_; }   // the profile of the last extraction (journal)
 
-    // What the console reads and sets (console/ConsoleCommands.h, through the machine). Nothing is written by the reads: a value learned
-    // and not written yet is read where it waits.
-    float flowStopDelay(uint8_t profile);
-    float barLoss(uint8_t profile);
-    void firstDropValues(uint8_t profile, float &delaySeconds, float &typicalMl);
-    static bool usesFirstDrop(const Settings &view, uint8_t profile);
+    // What the console reads: the values learned, published whenever one may have changed (model/LearnedValues.h)
+    const LearnedValues &learned() const { return learned_; }
+    // What the console sets (through model/ConsoleRequests.h, which the machine answers): given to the extraction, written, published
     void setLearnedValue(const char *name, uint8_t profile, float value);
 
   private:
     friend struct ShotLearningTestAccess;   // the host tests (test/stubs/MachineTestAccess.h)
+
+    // The values of a profile as they are now. Nothing is written by these reads: a value of the last extraction that is learned and
+    // not written yet is read where it waits.
+    float flowStopDelay(uint8_t profile);
+    float barLoss(uint8_t profile);
+    void firstDropValues(uint8_t profile, float &delaySeconds, float &typicalMl);
+    void publish();        // learned_ filled again from them, for every profile of the menu
+    void flushProfile();   // the values of profile() that wait are written at once (the stop delay of the scale is not one of them)
 
     void keepBarLoss(float before);   // barLoss_ corrected: bounded, given to the extraction, to be written
     void loadFirstDrop();
@@ -81,5 +87,6 @@ class ShotLearning : public LearnedWrites {
     bool scaleStopDelayPending_ = false;   // the same for the one learned on the scale
     bool barLossPending_ = false;          // barLoss_ corrected, and not written yet
     bool firstDropPending_ = false;        // the first drop of profile_ was learned, not written yet (volume/FirstDrop.h)
+    LearnedValues learned_;                // what the console lists (see publish())
     bool calibrationOffered_ = false;      // the last extraction was used to calibrate (CAL offered, or weighed)
 };

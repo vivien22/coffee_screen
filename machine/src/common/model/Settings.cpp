@@ -11,3 +11,12 @@ ProfileValues profileDefaults(uint8_t slot) {
   return {DEFAULT_TEMPERATURE, (int16_t)json.volume, (int16_t)json.preinfusion, (int16_t)json.wait, DEFAULT_FLOW_LIMIT_TENTHS, 0,
           (int16_t)json.timeout, DEFAULT_LOSS_ML};
 }
+
+bool usesFirstDrop(const Settings &view, uint8_t profile) {
+  if (profileStyle(profile) != PROFILE_STYLE_VOLUME) {
+    return false;
+  }
+  const ShotProfile &source = profileAt(profile);
+  return source.menu ? makeMenuProfile(source, view.preinfusion, view.preinfusionWait, 0.0f).countsFirstDrop()
+                     : source.countsFirstDrop();
+}

@@ -67,6 +67,8 @@ class MachineControl : public MachineRequests, public ConsoleRequests, private M
     // ----- What the machine is: read only -----
     // As taken in the last pass (after the control and the boiler, before the screen): see MachineSnapshot.h
     const MachineSnapshot &snapshot() const { return snapshot_; }
+    // What the machine learned, for the list of the console: published by the learning when a value changes (model/LearnedValues.h)
+    const LearnedValues &learned() const { return learning_.learned(); }
     const Settings &settings() const { return settings_; }   // in force
     const Journal &journal() const { return journal_.journal(); }   // the last extractions, as the console sends them
 
@@ -82,13 +84,6 @@ class MachineControl : public MachineRequests, public ConsoleRequests, private M
 
     // ----- What the serial console asks (ConsoleRequests, sent by console/ConsoleCommands) -----
     bool flashQuiet() const override;   // nothing that a block operation of the flash could delay is going on
-    float flowStopDelay(uint8_t profile) override { return learning_.flowStopDelay(profile); }
-    float scaleStopDelay() override { return cup_.scaleStopDelaySeconds(); }
-    float barLoss(uint8_t profile) override { return learning_.barLoss(profile); }
-    void firstDropValues(uint8_t profile, float &delaySeconds, float &typicalMl) override {   // for the list of the settings
-      learning_.firstDropValues(profile, delaySeconds, typicalMl);
-    }
-    bool usesFirstDrop(const Settings &view, uint8_t profile) override { return ShotLearning::usesFirstDrop(view, profile); }
     void setLearnedValue(const char *name, uint8_t profile, float seconds) override;   // the journal entry that waits is written first
     bool startCalibration(PressureCalibrationStep step, uint32_t now, uint8_t level) override;   // checked again: false = refused
     bool stopCalibration(const char *why) override;   // true if one was running (stopped)

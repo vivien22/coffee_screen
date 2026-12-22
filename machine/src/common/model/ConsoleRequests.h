@@ -3,9 +3,9 @@
 
       ConsoleCommands (the lines s, c, o, b, p, d) ──> ConsoleRequests ──> the control (starts, stops, safeties, learned values)
 
-  The console knows of the machine what the snapshot says (model/MachineSnapshot.h) and the settings in force, read only. Whatever
-  changes the state of the machine, and whatever only the modules of the control can say (what was learned, the status lines of its
-  drivers), is asked here: the console never touches a module of the control. A request that touches the pump or the valve is
+  The console knows of the machine what the snapshot says (model/MachineSnapshot.h), the settings in force and the values the
+  machine learned (model/LearnedValues.h), all read only. Whatever changes the state of the machine, and whatever only the modules
+  of the control can say at the very moment (the status lines of its drivers, the zero of the transducer), is asked here: the console never touches a module of the control. A request that touches the pump or the valve is
   decided by the control on its REAL state and answers accepted / refused: two commands can come in the same pass, and the snapshot
   the console judged them on may be older than the first.
 
@@ -28,13 +28,9 @@ class ConsoleRequests {
     // calibration. It tells how long the console may wait for a reader that stalls (platform/ConsoleOut.h).
     virtual bool flashQuiet() const = 0;
 
-    // ----- The values the machine learned -----
-    virtual float flowStopDelay(uint8_t profile) = 0;
-    virtual float scaleStopDelay() = 0;
-    virtual float barLoss(uint8_t profile) = 0;
-    virtual void firstDropValues(uint8_t profile, float &delaySeconds, float &typicalMl) = 0;
-    virtual bool usesFirstDrop(const Settings &view, uint8_t profile) = 0;
-    // A learned value is set (the entry of the journal that waits is written first: it was made with the old one)
+    // ----- The values the machine learned: READ in model/LearnedValues.h, which the control publishes, not asked here -----
+    // A learned value is set (the entry of the journal that waits is written first: it was made with the old one); it is published
+    // before this returns, so that a list asked in the same pass shows it
     virtual void setLearnedValue(const char *name, uint8_t profile, float seconds) = 0;
 
     // ----- The pump and the valve: checked again on the real state, accepted or refused -----

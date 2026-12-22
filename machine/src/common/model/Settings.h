@@ -76,5 +76,9 @@ struct Settings {
   int16_t usedFlowLimit() const { return profileAt((uint8_t)profile).takesFlowLimit() ? flowLimit : 0; }
 };
 
+// Would an extraction of this profile (its place in the menu), with the settings of `view`, use the first drop
+// (ShotProfile::countsFirstDrop())? The list of the settings shows its two learned values only then.
+bool usesFirstDrop(const Settings &view, uint8_t profile);
+
 // The defaults of the profile of a slot: its JSON, and those of the machine for what a JSON does not say
 ProfileValues profileDefaults(uint8_t slot);

@@ -1401,7 +1401,8 @@ src/
     Settings               the values the user sets and what each profile keeps for itself (plain data and its logic)
     MachineSnapshot        what the machine is in a pass (temperature, pressure, extraction, scale, modes), taken once after the control
     MachineRequests        what the interface asks of the control (starts, stops, tare, settings validated, weight of CAL): the only way back
-    ConsoleRequests        what the console asks of the control (learned values, calibration of the pressure, valve, status lines of its drivers)
+    LearnedValues          what the machine learned (stop delays, barloss, first drop of each profile), published by the control for the list of the console
+    ConsoleRequests        what the console asks of the control (a learned value set, calibration of the pressure, valve, status lines of its drivers)
     PressureCalibrationStep.h  the names of the steps of the calibration of the pressure
   volume/
     Volume                 where the water of an extraction is counted (the interface the sequencer asks)
