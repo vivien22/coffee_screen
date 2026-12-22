@@ -119,6 +119,7 @@ dated notes, no history here.
 | `src/user/display/`, a font, an icon | `./tools/render_screens.sh`: the PNGs of `docs/images` must stay identical unless the look was meant to change. It needs Pillow: on this PC `PYTHON=/c/Espressif/tools/python/python sh tools/render_screens.sh` (`python3` is a Store stub; no `-I`, which hides the user site) |
 | `tools/icons_raw.h` | `./tools/compress_icons.sh` (writes `src/user/display/IconsData.h` and checks it), then `render_screens.sh` |
 | a font | `python tools/generate_fonts.py Poppins-Bold.ttf` (the URL of the TTF is in the script), then `render_screens.sh` |
+| what is kept in the data flash (an address, a value, a default) | `./tools/flash_map.sh` (writes `docs/flash_map.html`; `run.sh` checks that it is up to date). A NEW value is added to `buildMap()` and `testReadBack()` of `test/test_flash_map.cpp` first |
 | `docs/profiles/*.json` | `tools/profile_to_header.py` (writes `src/common/model/Profiles.h`; `run.sh` checks that it is up to date) |
 | a new identification of the boiler | `tools/mpc/plants.py`, then `tools/mpc/export_firmware.py` (writes `src/core/boiler/BoilerModel.h`), then the host tests |
 | the welcome picture | `tools/welcome_from_svg.py`, then `compress_icons.sh` and `render_screens.sh` |
@@ -188,7 +189,7 @@ Steaming, cooldown, standby
 
 - Licence: never copy GaggiMate (CC BY-NC-SA), Gaggiuino (CC BY-NC) or GPL code (root `CLAUDE.md`); they are read for ideas only.
 - Generated files, never edited by hand: `src/user/display/Fonts.h`, `src/user/display/IconsData.h`, `src/core/boiler/BoilerModel.h`,
-  `src/common/model/Profiles.h`, `src/version_generated.h`.
+  `src/common/model/Profiles.h`, `src/version_generated.h`, `docs/flash_map.html`.
 - The PID of the boiler was removed for good: no setting to go back.
 - Do not add a pump "steam assist", a refill after the steam, a start that waits for the tare, the direct CAL over the result, or
   an automatic opening of the valve at rest: all tried and dropped (`docs/DECISIONS.md`).

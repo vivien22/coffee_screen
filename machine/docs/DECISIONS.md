@@ -281,6 +281,10 @@ entries: add the new one and mark the old one superseded.
   (1 s); `s <name> <value>` answers `ERR not saved` instead of `OK`. Not retried: what must be written just before a start or a
   change of profile (one try, the pump does not wait), the CAL weight of a line already written, the zero of `c zero`.
 
+- **2026-12-22, asked by the user.** The map of the data flash is a picture kept in the repository (`docs/flash_map.html`), rewritten by
+  `tools/flash_map.sh` only when the map changed. The addresses are not copied: `test/test_flash_map.cpp` saves each value and looks at
+  the bytes it touched, and fails when two values share a byte.
+
 ## 7. Console, phone, bridge and app
 
 - **2026-11-22, asked by the user.** `tools/journal_view.py` (standard library only) draws the journal as one HTML page. No

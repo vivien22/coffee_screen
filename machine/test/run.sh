@@ -65,6 +65,7 @@ for t in test/test_*.cpp; do
     test_profile_menu) C="$B/$d/src/common/model/ShotProfile.cpp";;
     test_profile_slots) C="$B/$d/src/common/model/Settings.cpp $B/$d/src/core/storage/SettingsStore.cpp $B/$d/src/core/storage/Flash.cpp $B/$d/src/hw/platform/Perf.cpp $B/$d/src/common/model/ShotProfile.cpp";;
     test_anticipation) C="$C $B/$d/src/common/model/Settings.cpp $B/$d/src/core/storage/SettingsStore.cpp $B/$d/src/core/storage/Flash.cpp $B/$d/src/hw/platform/Perf.cpp";;
+    test_flash_map) C="$B/$d/src/common/model/Settings.cpp $B/$d/src/core/storage/SettingsStore.cpp $B/$d/src/core/storage/Flash.cpp $B/$d/src/core/storage/Journal.cpp $B/$d/src/core/storage/BootLog.cpp $B/$d/src/hw/platform/ConsoleOut.cpp $B/$d/src/hw/platform/Perf.cpp $B/$d/src/common/model/ShotProfile.cpp";;
     test_flash) C="$B/$d/src/core/storage/Flash.cpp $B/$d/src/hw/platform/Perf.cpp";;
     test_journal_tail) C="$B/$d/src/core/control/ExtractionJournal.cpp $B/$d/src/core/control/FlowRecorder.cpp $B/$d/src/core/storage/Journal.cpp $B/$d/src/core/storage/Flash.cpp $B/$d/src/hw/platform/Perf.cpp";;
     test_journal) C="$B/$d/src/core/storage/Journal.cpp $B/$d/src/core/storage/Flash.cpp $B/$d/src/hw/platform/Perf.cpp";;
@@ -84,5 +85,15 @@ for t in test/test_*.cpp; do
   rc=0; out=$("$B/$n") || rc=$?   # (set -e: a failing test must not stop the script before the others)
   printf "%s: %s\n" "$n" "$(printf '%s\n' "$out" | tail -3)"
   [ $rc -eq 0 ] || status=1
+  # docs/flash_map.html is generated from that test: it must be the map of this firmware
+  if [ "$n" = test_flash_map ] && [ $rc -eq 0 ]; then
+    "$B/$n" --page tools/flash_map_template.html | tr -d '\r' >"$B/flash_map.html"
+    if tr -d '\r' <docs/flash_map.html | cmp -s - "$B/flash_map.html"; then
+      echo "flash map: docs/flash_map.html is up to date"
+    else
+      echo "FAIL: docs/flash_map.html is not the map of this firmware: run ./tools/flash_map.sh and commit the page"
+      status=1
+    fi
+  fi
 done
 exit $status
