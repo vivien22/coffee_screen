@@ -38,8 +38,8 @@ class BoilerCooldown {
     bool valveOpen() const { return active() && !rinsing_; }   // closed during the last step (the rinse of the Out sensor)
     CooldownEnd end() const { return end_; }
     float waterMl() const { return waterMl_; }   // the water pumped since begin()
-    float recentMl() const { return recentMl_; }   // the water of the last COOLDOWN_LAG_MS: the probe has not shown it all yet
-    float anticipatedC() const { return anticipatedC_; }   // the probe minus the fall still to come
+    float recentMl() const { return recentMl_; }   // the water of the last COOLDOWN_LAG_MS: the probe has not shown it all yet (read by the tests only)
+    float anticipatedC() const { return anticipatedC_; }   // the probe minus the fall still to come (read by the tests only)
 
   private:
     void finish(CooldownEnd end) { end_ = end; pumpOn_ = false; }

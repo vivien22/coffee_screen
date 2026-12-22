@@ -10,10 +10,9 @@ void ProgressRing::step(uint8_t most, bool settingsMode) {
   // In the settings mode the whole ring stays lit: it is what says that the mode is on (the navigation looks like the ready screen)
   const uint8_t wanted = settingsMode ? (uint8_t)ARC_SEGMENTS : arcTarget_;
   // (out of the mode a ring left dimmed by its breathing is drawn again as it should be)
-  if (arcErase_ || wanted < arcShown_ || (!settingsMode && ringLevel_ != 255)) {
+  if (wanted < arcShown_ || (!settingsMode && ringLevel_ != 255)) {
     eraseArc();
     arcShown_ = 0;
-    arcErase_ = false;
     ringLevel_ = 255;
   }
   if (wanted > arcShown_) {
@@ -101,5 +100,4 @@ void ProgressRing::showProgress(float done) {
 void ProgressRing::redrawn() {
   ringLevel_ = 255;
   arcShown_ = 0;
-  arcErase_ = false;
 }

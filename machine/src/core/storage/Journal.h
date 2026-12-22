@@ -155,7 +155,7 @@ class Journal {
                    bool *pump = nullptr, bool *setpoint = nullptr, bool *heat = nullptr) const;
 
     // The number of curves the chain holds now (the console, the tests)
-    uint8_t curveCount() const;
+    uint8_t curveCount() const;   // read by the tests only
 
   private:
     enum Stage : uint8_t { STAGE_NONE, STAGE_SECOND_BLOCK, STAGE_FIRST_BLOCK, STAGE_HEAD };

@@ -54,7 +54,7 @@ class PuckResistance {
     }
 
     // The highest flow seen (ml/s), for the trace
-    float peak() const { return peak_; }
+    float peak() const { return peak_; }   // read by the tests only
 
   private:
     uint32_t startedAt_ = 0;

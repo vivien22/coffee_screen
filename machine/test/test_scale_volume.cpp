@@ -312,8 +312,8 @@ int main() {
         for (int i = 0; i < 12; i++) weigh(raw);   // the scale is there, the cup on it
         v.begin();
       }
-      void weigh(float grams) { t += 100; raw = grams; scale.sample(grams, t); v.update(t, false); }
-      void pass(unsigned long ms) { t += ms; v.update(t, false); }   // a pass between two weights
+      void weigh(float grams) { t += 100; raw = grams; scale.sample(grams, t); v.update(t); }
+      void pass(unsigned long ms) { t += ms; v.update(t); }   // a pass between two weights
     };
     const float LIVE_TOL = 0.001f;
 

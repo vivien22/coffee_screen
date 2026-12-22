@@ -126,8 +126,8 @@ class ScreenController {
     // The settings mode itself (a navigation, where nothing blinks, and an edit, where the row does): the whole ring
     // stays lit and "Time" shows its duration large in both. Call it on every pass; leaving the mode stops the blinking too.
     void setSettingsMode(bool on);
-    bool settingsRowHidden() const { return blinkPhase_ != BLINK_SHOWN; }   // not at full brightness (fading or hidden)
-    bool compact() const { return compact_; }
+    bool settingsRowHidden() const { return blinkPhase_ != BLINK_SHOWN; }   // not at full brightness (fading or hidden) (read by the tests only)
+    bool compact() const { return compact_; }   // read by the tests only
     void showExtractionStarted(bool keepArc = false);   // keepArc: a warm up that goes on from a flush
     void showExtractionProgress(uint16_t volumeMl, uint16_t durationSeconds);
 

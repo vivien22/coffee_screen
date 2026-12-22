@@ -20,8 +20,8 @@ class Volume {
     // A new extraction starts: the counters restart, the measure of a previous stop ends.
     virtual void begin() = 0;
 
-    // Called on every pass: the sensors are read. No source reads pressurePhase (the host tests of ScaleVolume give it).
-    virtual void update(uint32_t now, bool pressurePhase) = 0;
+    // Called on every pass: the sensors are read.
+    virtual void update(uint32_t now) = 0;
 
     // The extraction is over: the counting stops (the values are kept).
     virtual void end() = 0;

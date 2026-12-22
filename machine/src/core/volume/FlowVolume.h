@@ -17,7 +17,7 @@ class FlowVolume : public Volume {
     explicit FlowVolume(FlowSensor &flow);
 
     void begin() override;
-    void update(uint32_t now, bool pressurePhase) override;
+    void update(uint32_t now) override;
     void end() override;
 
     // The pressure on every pass of an AUTO extraction: once it says the puck is full (PUCK_FULL_* in Config.h), the cup is the water

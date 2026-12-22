@@ -92,7 +92,7 @@ class ExtractionController {
 
     // The profile of the extraction in progress (or the last one)
     const ShotProfile &profile() const { return profile_; }
-    uint8_t phaseIndex() const { return phaseIndex_; }
+    uint8_t phaseIndex() const { return phaseIndex_; }   // read by the tests only
 
     // The setpoint of the pump now, in a phase that regulates it (with its transition): bar for a PRESSURE pump, ml/s for a FLOW pump,
     // the flow measured for a CONSTANT_FLOW pump (0 while it is measured); 0 otherwise
@@ -197,7 +197,7 @@ class ExtractionController {
 
     // The last thing that ran (extraction, flush or warm up) went to its own end: target volume, time or water reached. False when it was
     // interrupted (a push, no water, maximum time, dimmer): the progress arc is then erased at once.
-    bool completed() const { return completed_; }
+    bool completed() const { return completed_; }   // read by the tests only
 
     // Values of the current (or last) extraction, final from the end of RUNNING. The duration is
     // counted from the push that started the extraction, so it includes the pre-infusion.
@@ -252,7 +252,7 @@ class ExtractionController {
     bool settlePending() const { return cup_.source().settlePending(); }
     // True once when that measure is over and volumeMl() / netVolumeMl() have been brought to the final values (for the tests: the
     // screen sees it in the snapshot, by the end of settlePending(), see ScreenFeed)
-    bool takeSettled() { const bool was = settled_; settled_ = false; return was; }
+    bool takeSettled() { const bool was = settled_; settled_ = false; return was; }   // read by the tests only
 
     // In - Out at the end of the extraction (final like volumeMl()), and whether this extraction can be
     // used to correct the loss: an AUTO extraction ended normally (finish()) that gave at least
@@ -263,7 +263,7 @@ class ExtractionController {
     bool calibratable() const {
       return finishedNormally_ && !manual_ && !degraded_ && !cup_.estimated() && volumeMl_ >= CALIBRATION_MIN_ML;
     }
-    bool degraded() const { return degraded_; }
+    bool degraded() const { return degraded_; }   // read by the tests only
 
   private:
     friend struct ExtractionControllerTestAccess;   // the host tests (test/stubs/MachineTestAccess.h)

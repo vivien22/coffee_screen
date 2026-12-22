@@ -82,8 +82,8 @@ class FirstDrop {
       }
     }
 
-    bool armed() const { return armed_; }
-    bool dropped() const { return dropped_; }
+    bool armed() const { return armed_; }   // read by the tests only
+    bool dropped() const { return dropped_; }   // read by the tests only
 
     // The water pumped between 1 bar and the drop found by the delay (ml)
     float volumeMl() const { return dropped_ ? droppedMl_ - armedMl_ : 0.0f; }

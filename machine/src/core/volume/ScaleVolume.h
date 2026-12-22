@@ -58,7 +58,7 @@ class ScaleVolume : public Volume {
     bool estimated() const { return estimated_; }
 
     void begin() override;
-    void update(uint32_t now, bool pressurePhase) override;
+    void update(uint32_t now) override;
     void end() override { flow_.end(); }
 
     // The scale has just been asked to tare (the extraction started at now, on a weight that was not 0): its tared weight, if it

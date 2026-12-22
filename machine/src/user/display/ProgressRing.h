@@ -51,7 +51,6 @@ class ProgressRing {
     uint8_t arcTarget_ = 0;
     uint8_t arcShown_ = 0;
     bool holdArc_ = false;      // the ring shows the hold of the encoder (see showHold())
-    bool arcErase_ = false;
     // The blinking of the ring in the settings mode (see breathe())
     bool ringStarted_ = false;
     uint8_t ringLevel_ = 255;   // the brightness the ring has on the screen

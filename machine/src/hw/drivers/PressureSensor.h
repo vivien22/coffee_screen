@@ -40,10 +40,10 @@ class PressureSensor {
     float bar() const { return faulty_ ? 0.0f : filter_.pressure(); }   // filtered
     float rate() const { return faulty_ ? 0.0f : filter_.rate(); }      // bar/s, filtered
     float windowBar() const { return faulty_ ? 0.0f : windowBar_; }     // the last window, not filtered (20 ms average)
-    float ratio() const { return ratio_; }                               // the last window, as a ratio of the 5 V
+    float ratio() const { return ratio_; }                               // the last window, as a ratio of the 5 V (read by the tests only)
 
     bool present() const { return started_; }   // the timer runs
-    bool faulty() const { return faulty_; }     // out of range now (see above)
+    bool faulty() const { return faulty_; }     // out of range now (see above) (read by the tests only)
     // The pressure can be trusted: read, not faulty, and filtered since the last good window (what the regulation of the pump and the
     // pressure targets of the profiles need)
     bool valid() const { return started_ && !faulty_ && filtered_; }
@@ -54,7 +54,7 @@ class PressureSensor {
     // OR a pressure beyond what the transducer can read. The sensor cannot tell them apart: the machine treats it as an overpressure
     // while the pump runs (a pressure that jumped over the range in less than PRESSURE_MAX_WINDOWS windows), as a fault otherwise.
     bool saturated() const { return highWindows_ >= PRESSURE_MAX_WINDOWS; }
-    float peakBar() const { return peakBar_; }   // the highest window since the start, for the console
+    float peakBar() const { return peakBar_; }   // the highest window since the start (the line b prints it; this accessor is read by the tests only)
     uint32_t windows() const { return windows_; }
 
     // One line for the console (command b), then starts the min / max again:

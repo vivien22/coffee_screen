@@ -29,7 +29,7 @@ class FlowLimit {
     uint8_t tick(uint32_t now, float inMl);
 
     uint8_t level() const { return (uint8_t)(level_ + 0.5f); }   // the level of the pump (%)
-    float measuredFlow() const { return flow_; }                  // the flow In of the last window (ml/s)
+    float measuredFlow() const { return flow_; }                  // the flow In of the last window (ml/s) (read by the tests only)
 
   private:
     float limit_ = 0.0f;          // ml/s

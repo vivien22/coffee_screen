@@ -36,7 +36,7 @@ class PumpDimmer {
     bool silent() const { return silent_; }            // the module does not answer any more (see above)
     // The line of the command d of the serial console (SerialConsole.h), printed by the machine through ConsoleOut (never blocking)
     void takeStatus(uint32_t now, char *line, uint16_t size) const;
-    uint8_t frequency() const { return frequency_; }   // the last frequency read (Hz), 0 before any
+    uint8_t frequency() const { return frequency_; }   // the last frequency read (Hz), 0 before any (read by the tests only)
     int16_t level() const { return applied_; }         // the level confirmed by the module (%), -1 if not known
 
   private:

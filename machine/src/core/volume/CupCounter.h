@@ -49,7 +49,7 @@ class CupCounter {
     // Started on the weight, even if the scale was lost since
     bool startedWeighed() const { return startedWeighed_; }
     // The scale was lost (no weight any more, or the cup was taken, for long): it went on with the flow sensors
-    bool scaleLost() const { return scaleLost_; }
+    bool scaleLost() const { return scaleLost_; }   // read by the tests only
 
     // ----- The loss -----
     // Water that does not end in the cup (puck, backflush), see Config.h: the setting of the user, given by the machine

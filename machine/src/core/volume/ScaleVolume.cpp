@@ -79,8 +79,8 @@ void ScaleVolume::disturb(uint32_t now, float anchorG) {
   steadySince_ = now;
 }
 
-void ScaleVolume::update(uint32_t now, bool pressurePhase) {
-  flow_.update(now, pressurePhase);
+void ScaleVolume::update(uint32_t now) {
+  flow_.update(now);
   now_ = now;
 
   // The tare asked at the start: its weight is the new zero, once, and only while it is expected (see ScaleVolume.h). Checked before
