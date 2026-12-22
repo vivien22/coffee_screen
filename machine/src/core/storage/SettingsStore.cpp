@@ -298,8 +298,13 @@ float SettingsStore::loadOpvPressure() const {
   return bar >= PRESSURE_OPV_STORED_MIN_BAR && bar <= PRESSURE_CAL_STOP_BAR ? bar : 0.0f;   // false for NaN (blank) too
 }
 
-void SettingsStore::saveOpvPressure(float bar) const {
-  flashWrite(OPV_PRESSURE_ADDRESS, &bar, sizeof(bar));
+bool SettingsStore::saveOpvPressure(float bar) const {
+  float before, after;
+  flashGet(OPV_PRESSURE_ADDRESS, before);
+  // No block operation is the right answer only when the value was already there
+  const bool written = flashWrite(OPV_PRESSURE_ADDRESS, &bar, sizeof(bar)) > 0 || memcmp(&before, &bar, sizeof(bar)) == 0;
+  flashGet(OPV_PRESSURE_ADDRESS, after);
+  return written && memcmp(&after, &bar, sizeof(bar)) == 0;
 }
 
 float SettingsStore::loadScaleStopDelay() const {

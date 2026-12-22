@@ -84,7 +84,7 @@ class SettingsStore {
 
     // The pressure of the OPV measured last (bar), 0 when none was stored
     float loadOpvPressure() const;
-    void saveOpvPressure(float bar) const;     // one block operation
+    bool saveOpvPressure(float bar) const;     // one block operation; false: the flash did not take it
 
     // The same for the delay learned on the weight of the scale (its own place, SCALE_STOP_DELAY_ADDRESS)
     float loadScaleStopDelay() const;

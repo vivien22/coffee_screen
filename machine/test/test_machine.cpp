@@ -1493,6 +1493,14 @@ static void opvSeries(){
   pressStart(m); CHECK(PUMPON); for(int i=0;i<10;i++){ flowOf(m).in+=0.5f; step(m,100); CHECK(PUMPON && !said("CAL OPV stored")); }
   pressStart(m); waitSettle(m); for(int i=0;i<100;i++) step(m,100);
   CHECK(said("CAL OPV stored: 8.00 bar"));
+  // the data flash does not take it: an error, never "stored" with the value of before
+  EEPROM.refuses=true;
+  Serial.out.clear(); Serial.in="c opv save\n"; step(m,20); opvPlateau(m,9.0f); for(int i=0;i<50;i++) step(m,100);
+  CHECK(said("ERR CAL OPV not stored: the EEPROM did not take 9.00 bar") && !said("CAL OPV stored"));
+  EEPROM.refuses=false;
+  Serial.out.clear(); Serial.in="b\n"; step(m,20); CHECK(said("| OPV stored 8.00 bar"));
+  // the value that is already there: nothing to write, and it is stored
+  { const int same=EEPROM.blockOps; const SettingsStore store; CHECK(store.saveOpvPressure(store.loadOpvPressure()) && EEPROM.blockOps==same); }
   // shown after a start; the zero and the boiler beside it are not touched
   { CoffeeMachine again; again.begin(); Serial.out.clear(); Serial.in="b\n"; step(again,20); CHECK(said("| OPV stored 8.00 bar\n")); }
   for(int a=PRESSURE_ZERO_ADDRESS;a<PRESSURE_ZERO_ADDRESS+4;a++) CHECK(EEPROM.mem[a]==0xFF);

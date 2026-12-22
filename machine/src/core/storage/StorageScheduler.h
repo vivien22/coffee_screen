@@ -5,7 +5,7 @@
   per pass, and none when the machine says it is not quiet (an extraction, a flush... or the screen animating). By priority:
     1. the line of the last extraction, for the journal;
     2. what was learned (stop delays, barloss, first drop), one value per pass;
-    3. the pressure of the OPV ("c opv [count] save"), then its line "CAL OPV stored": said once it is in the flash;
+    3. the pressure of the OPV ("c opv [count] save"), then its line "CAL OPV stored": said once it is in the flash (else an ERR line);
     4. the settings, SETTINGS_SAVE_DELAY_MS after the last change, so that a series of changes is written once;
     5. the pieces of the curve of the journal;
     6. (no write) the line "NEWSHOT" for the bridge, which reads the journal again;

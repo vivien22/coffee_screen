@@ -33,10 +33,10 @@ void StorageScheduler::run(uint32_t now, bool quiet) {
     learning_.writeNext();
   } else if (opvPending_) {
     opvPending_ = false;
-    store_.saveOpvPressure(opvBar_);
-    char bar[12], line[48];
-    formatFixed(bar, sizeof(bar), store_.loadOpvPressure(), 2);   // what the flash holds now
-    snprintf(line, sizeof(line), "CAL OPV stored: %s bar", bar);
+    const bool stored = store_.saveOpvPressure(opvBar_);   // (refused: said, not tried again, the user has the value on the console)
+    char bar[12], line[72];
+    formatFixed(bar, sizeof(bar), opvBar_, 2);
+    snprintf(line, sizeof(line), stored ? "CAL OPV stored: %s bar" : "ERR CAL OPV not stored: the EEPROM did not take %s bar", bar);
     consoleStart(true);
     consolePrintln((const char *)line);
   } else if (settingsPending_ && (uint32_t)(now - settingsChangedAt_) >= SETTINGS_SAVE_DELAY_MS) {
