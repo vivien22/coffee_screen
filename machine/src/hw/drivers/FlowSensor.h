@@ -14,7 +14,8 @@ public:
     // Configure the pins and attach their external interrupts (attachInterrupt(), on both edges).
     void begin();
 
-    // Call on every loop pass. Calculations are rate-limited internally.
+    // Call on every loop pass, in every mode, from ONE place (MachineControl::updatePressure()): In is corrected with the time since
+    // the last call. Calculations are rate-limited internally.
     void update();
 
     // The pressure now (bar, 0 when it is not known), for the correction of In: give it on every pass, before update().

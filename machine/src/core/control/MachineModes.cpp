@@ -22,7 +22,7 @@ void MachineModes::steamSwitched(bool closed) {
 // asks this after ScreenFeed::showExtraction() (CoffeeMachine::updateScreen()). True: it has started.
 bool MachineModes::enterSteamingWhenFree(uint32_t now) {
   if (!steamAsked_ || m_.extraction.isActive() || m_.extraction.settlePending() || m_.calibration.active()) {
-    return false;   // a pressure calibration runs the pump, and the steaming mode no longer updates the flow it watches: it ends first
+    return false;   // a pressure calibration runs the pump, which the steaming mode would leave without its extraction step: it ends first
   }
   steamAsked_ = false;   // once: after the timeout, the switch has to be moved again
   lastActivityAt_ = now;
@@ -39,7 +39,7 @@ void MachineModes::checkSteamTimeout(uint32_t now) {
 }
 
 // The steaming mode (the steam switch): the heater regulates the steaming temperature, there is no extraction (it is not
-// updated: no volume is read, the start button does nothing), and the screen shows the temperature alone. What was being set
+// updated: the start button does nothing; the flow sensors go on being read), and the screen shows the temperature alone. What was being set
 // is validated by the interface, which sees the mode start in the same pass (UserInterface::followMachine()).
 void MachineModes::enterSteaming() {
   stopCooldown();

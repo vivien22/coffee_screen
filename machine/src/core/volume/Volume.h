@@ -20,7 +20,8 @@ class Volume {
     // A new extraction starts: the counters restart, the measure of a previous stop ends.
     virtual void begin() = 0;
 
-    // Called on every pass: the sensors are read.
+    // Called on every pass with its time: what the source follows by itself (the weight of the scale). The flow sensor is read by the
+    // machine, before this (MachineControl::updatePressure()).
     virtual void update(uint32_t now) = 0;
 
     // The extraction is over: the counting stops (the values are kept).

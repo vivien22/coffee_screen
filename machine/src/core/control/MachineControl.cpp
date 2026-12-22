@@ -59,14 +59,20 @@ void MachineControl::scaleBatteryArrived(uint8_t percent, uint32_t at) {
   scaleBatteryAt_ = at;
 }
 
-// The pressure and its safety: before the extraction, which regulates the pump with it.
+// The pressure and its safety, then the flow sensors: before the extraction, which regulates the pump with the first and counts the
+// water of the second.
 void MachineControl::updatePressure(uint32_t now) {
   pressure_.update();   // the windows of 20 ms read since the last pass, filtered
   flow_.setPressureBar(pressure_.bar());   // In reads less against the pressure (0 while it cannot be trusted: no correction for it)
   checkPressure(now);
+
+  // The ONE place where the pulses become volumes, on every pass and in every mode (the steaming mode and the standby too). The sensor
+  // corrects In with the time since its last update: a mode that skipped it would give the next one minutes of that correction at
+  // once (water that never flowed, counted by the cooldown that follows the steaming mode).
+  flow_.update();
 }
 
-// The extraction and the cooldown of the boiler (not in the steaming mode: no extraction, no volume is read), then the calibration of
+// The extraction and the cooldown of the boiler (not in the steaming mode: no extraction), then the calibration of
 // the pressure and the valve by hand.
 void MachineControl::updateWater(uint32_t now) {
   extraction_.setPressure(pressure_.bar(), pressure_.rate(), pressure_.valid());   // the regulation of the pump and the pressure targets

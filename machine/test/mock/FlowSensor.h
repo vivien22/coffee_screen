@@ -24,7 +24,8 @@ class FlowSensor {
     float in = 0, out = 0, rate = 0;   // volumes In / Out (ml) and inflow rate (ml/min), set by the tests
     float &vol = in;                  // old name of In, used by some tests
     void begin() {}
-    void update() {}
+    int updates = 0;                  // the calls of update(): the machine makes ONE per pass, in every mode
+    void update() { updates++; }
     void setPressureBar(float) {}     // (the correction of In is tested on its own: test_flow_in_correction)
     void startExtraction() { in = 0; out = 0; }
     void stopExtraction() { rate = 0; }

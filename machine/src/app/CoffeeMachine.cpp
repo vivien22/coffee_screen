@@ -52,7 +52,7 @@ void CoffeeMachine::update() {
   // ----- 1. User actions -----
   const uint32_t now = updateInputs();
 
-  // ----- 2. Pressure, then the extraction and the cooldown (not in the steaming mode: no extraction, no volume is read) -----
+  // ----- 2. Pressure and flow sensors (every pass), then the extraction and the cooldown (not in the steaming mode: no extraction) -----
   updateControl(now);
 
   // ----- The pump dimmer -----

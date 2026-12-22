@@ -171,7 +171,7 @@ The loop is cooperative: no RTOS, no `delay()`. A pass lasts well under 1 ms unl
 | 0 | `oddPass_`, `consolePassStart()` | The pass flips its parity and gets its budget of waiting for the reader of the console. |
 | 1 | `updateConsole()` | Letters answered (`SerialConsole::update()`, the journal a piece at a time in the even passes), then the lines `s`, `c`, `o`, then the weight and the battery of the scale handed to the control. Judged on the snapshot of the pass before. Reads `millis()` itself. |
 | 2 | `updateInputs()` (section 1) | `ui_.pollInputs()`: each gesture handled at once, requests included (a start writes the settings and starts the pump here). THEN `now = millis()`, then the timeout of the settings mode. |
-| 3 | `updateControl(now)` (section 2) | `updatePressure()` (windows filtered, overpressure safety) and the answer to `b`; `updateWater()`: the extraction and the cooldown (not in the steaming mode), the calibration, the valve by hand. |
+| 3 | `updateControl(now)` (section 2) | `updatePressure()` (windows filtered, overpressure safety, then the flow sensors read: the ONE call of `FlowSensor::update()`, in every mode) and the answer to `b`; `updateWater()`: the extraction and the cooldown (not in the steaming mode), the calibration, the valve by hand. |
 | 4 | `updateDimmer(now)` | The level of the extraction to the dimmer, its fault. Decides whether the pass counts as a pass with the pump on. |
 | 5 | `commands_.answerRequests(now)`, `checkSteamTimeout(now)` | The answers to `p`, `e`, `h`, `d`; the steaming mode forgotten. |
 | 6 | `updateStorage(now)` | One waiting write of the data flash, if the control and the screen both allow it. |

@@ -393,6 +393,11 @@ entries: add the new one and mark the old one superseded.
   the start button only woke the machine. The standby comes back `standby` minutes after the cooldown.
 - **2026-11-26.** The Out sensor melted (steam back through the OPV return).
 - **Above about 120-130 °C the water turns to steam**: another system (why `pid-tuning` cuts the heater at 110 °C).
+- **2026-12-22, asked by the user after a review.** The flow sensors are read by one call per pass, in every mode
+  (`MachineControl::updatePressure()`); `FlowVolume` and `ScaleVolume` no longer call `FlowSensor::update()`. The steaming mode
+  skips the extraction step, which was the only caller: the clock of the sensor stopped, and the first update after the mode
+  applied the correction of In (0.266 ml/s) to the whole time of the steaming as soon as one pulse was there, about 80 ml of
+  water that never flowed after 5 minutes, counted by the cooldown. Not seen on the machine: found by reading the code.
 
 ## 10. Pump, pressure and flow limit
 

@@ -1,7 +1,8 @@
 /*
   FlowVolume: the Volume of the machine without a scale. The water is In - Out of the flow sensors, the cup is that water minus the loss (see "The
   target volume" in Config.h), and the pump is stopped before the target by the delay StopDelay.h learns.
-  The flow sensor is shared with the rest of the machine (the no-flow safety and the flow limit read the volume In).
+  The flow sensor is shared with the rest of the machine (the no-flow safety and the flow limit read the volume In), which
+  reads it once per pass, in every mode: nothing here calls FlowSensor::update().
 */
 
 #pragma once
@@ -17,7 +18,7 @@ class FlowVolume : public Volume {
     explicit FlowVolume(FlowSensor &flow);
 
     void begin() override;
-    void update(uint32_t now) override;
+    void update(uint32_t) override {}   // nothing: the machine reads the flow sensor itself, once per pass (MachineControl::updatePressure())
     void end() override;
 
     // The pressure on every pass of an AUTO extraction: once it says the puck is full (PUCK_FULL_* in Config.h), the cup is the water

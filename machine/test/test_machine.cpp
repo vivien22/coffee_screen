@@ -1102,6 +1102,19 @@ static void flashOutsideExtraction(){
   CHECK(bad==0);
   printf("flash outside the extraction: ok\n");
 }
+// The flow sensors are read once per pass, in every mode: the sensor corrects In with the time since its last update, and a mode that
+// skipped it (the steaming mode did) gave the cooldown that follows minutes of that correction at once, water that never flowed.
+static void flowSensorEveryPass(){
+  blankSettings(); CoffeeMachine m; t=1000; m.begin();
+  auto onePerPass=[&](int passes){ bool ok=true; for(int i=0;i<passes;i++){ const int before=flowOf(m).updates; step(m,20); ok=ok && flowOf(m).updates==before+1; } return ok; };
+  CHECK(onePerPass(20));                                                    // at rest
+  pressStart(m); CHECK(extractionOf(m).isActive() && onePerPass(20));       // an extraction
+  pressStart(m); CHECK(!extractionOf(m).isActive() && onePerPass(20));      // the water after its stop
+  forceSteaming(m,true); CHECK(isSteaming(m) && onePerPass(50));            // the steaming mode: no extraction step, the sensor all the same
+  forceSteaming(m,false); CHECK(onePerPass(20));
+  forceStandby(m); CHECK(isStandby(m) && onePerPass(20));                   // the standby
+  printf("flow sensor read once per pass in every mode: ok\n");
+}
 // The delay of the stop before the target is learned, saved and given back at the next start
 static void stopDelay(){
   blankSettings(); SettingsStore st; st.load(); SAVE(st,preinfusion,0); SAVE(st,preinfusionWait,0); SAVE(st,volume,5);
@@ -2968,4 +2981,4 @@ static void journalDelayBounded(){
   printf("journal delay bounded: ok\n");
 }
 
-int main(){ selectButton(); SPI.hook=answer; probeAt(93.0); scenario(); water(); selectRefused(); autoSave(); noWater(); temperatureError(); startup(); manualMode(); calibration(); flushCutsSettle(); journalDelayBounded(); flashFailureRetried(); turnOverResult(); startButton(); journal(); coldBoiler(); remoteSettings(); bootLog(); steaming(); steamTimeout(); steamSwitch(); flashOutsideExtraction(); stopDelay(); weighed(); weighedArc(); standby(); boilerOff(); overpressure(); profiles(); ownValuesAndCycle(); manualAndTime(); pressureCalibration(); opvSeries(); valveByHand(); settingsNavigation(); holdArc(); tare(); startOnTare(); writesBeforeThePump(); calWithdrawnThenValidated(); calWithdrawnValidatedAtNextStart(); weightWithoutOffer(); scaleBattery(); regulationGrid(); pumpPassesCounted(); journalAndScreenApart(); slowPassJournaled(); screenOffNever(); journalNotified(); settledShownThenWritten(); journalKeepsItsSettings(); modesFollowed(); draftAndInForce(); startsSeen(); requestOrder(); gesturesOnSnapshot(); snapshot(); consoleOnSnapshot(); calibrationAtStart(); calibrationLinesWait(); consolePassBudget(); outputsAndStarts(); journalSentWhileWritten(); printf(fails?"%d FAIL\n":"ALL OK\n",fails); return fails!=0; }
+int main(){ selectButton(); SPI.hook=answer; probeAt(93.0); scenario(); water(); selectRefused(); autoSave(); noWater(); temperatureError(); startup(); manualMode(); calibration(); flushCutsSettle(); journalDelayBounded(); flashFailureRetried(); turnOverResult(); startButton(); journal(); coldBoiler(); remoteSettings(); bootLog(); steaming(); steamTimeout(); steamSwitch(); flashOutsideExtraction(); flowSensorEveryPass(); stopDelay(); weighed(); weighedArc(); standby(); boilerOff(); overpressure(); profiles(); ownValuesAndCycle(); manualAndTime(); pressureCalibration(); opvSeries(); valveByHand(); settingsNavigation(); holdArc(); tare(); startOnTare(); writesBeforeThePump(); calWithdrawnThenValidated(); calWithdrawnValidatedAtNextStart(); weightWithoutOffer(); scaleBattery(); regulationGrid(); pumpPassesCounted(); journalAndScreenApart(); slowPassJournaled(); screenOffNever(); journalNotified(); settledShownThenWritten(); journalKeepsItsSettings(); modesFollowed(); draftAndInForce(); startsSeen(); requestOrder(); gesturesOnSnapshot(); snapshot(); consoleOnSnapshot(); calibrationAtStart(); calibrationLinesWait(); consolePassBudget(); outputsAndStarts(); journalSentWhileWritten(); printf(fails?"%d FAIL\n":"ALL OK\n",fails); return fails!=0; }

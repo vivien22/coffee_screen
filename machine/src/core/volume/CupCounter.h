@@ -27,7 +27,7 @@ class CupCounter {
     // A new extraction: the measure of the previous stop ends on the source that had it, the source is chosen (the scale if a weight
     // came a moment ago and weigh: the AUTO extractions; the warm up counts the water), its counters restart
     void start(uint32_t now, bool weigh);
-    // Every pass: the sensors are read; then, while something runs,
+    // Every pass: the source follows the scale (the machine has read the flow sensor before); then, while something runs,
     // the fall back to the flow sensors if the scale is lost
     void update(uint32_t now, bool running);
     // The source of the extraction in progress (or the last one). Do not keep it: the fall back changes it in the middle of a coffee

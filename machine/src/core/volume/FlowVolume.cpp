@@ -35,10 +35,6 @@ void FlowVolume::watchPressure(uint32_t elapsedMs, float bar, bool valid) {
   }
 }
 
-void FlowVolume::update(uint32_t) {
-  flow_.update();
-}
-
 void FlowVolume::end() {
   flow_.stopExtraction();
 }

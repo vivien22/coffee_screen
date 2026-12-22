@@ -7,7 +7,7 @@ int main(){
   FlowSensor f; CupCounter c(f); ExtractionController e(PIN_PUMP_RELAY, PIN_VALVE_RELAY, f, c); e.begin(); f.begin(); t=0;
   e.start(0,10,3); ExtractionState last=(ExtractionState)99;
   for(t=0;t<60000;t+=10){
-    e.update(t,36);
+    f.update(); e.update(t,36);   // a pass of the machine: the flow sensor first (MachineControl::updatePressure())
     if(e.state()!=last || t%2000==0){ printf("t=%5lu st=%d pump=%d valve=%d cup=%3d ml dur=%ds in=%.1f net=%.1f\n",t,e.state(),pins[PIN_PUMP_RELAY],pins[PIN_VALVE_RELAY],e.volumeMl(),e.durationSeconds(),f.getVolumeIn(),f.getNetVolume()); last=e.state(); }
     if(e.state()==EXTRACTION_FINISHED) break;
   }

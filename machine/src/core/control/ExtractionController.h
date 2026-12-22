@@ -140,7 +140,7 @@ class ExtractionController {
     // (reason END_DIMMER in the journal), the cooldown pump stops. Nothing happens when the pump is off.
     void pumpFault();
 
-    // Call on every loop pass (also updates the flow sensor): sequences the phases,
+    // Call on every loop pass, after the flow sensor was read (MachineControl::updatePressure()): sequences the phases,
     // ends the extraction when targetVolumeMl is reached.
     void update(uint32_t now, uint16_t targetVolumeMl);
 

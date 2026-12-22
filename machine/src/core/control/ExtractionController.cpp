@@ -420,12 +420,12 @@ void ExtractionController::enterProfilePhase(uint8_t index, uint32_t now) {
   enterPhase(stateOfPhase(index), now);
 }
 
-// One pass, in this order: the flow sensor, the pause, the pump regulation, the duration, the no-flow safety (waterMissing()), the end of
+// One pass, in this order: the source of the volume, the pause, the pump regulation, the duration, the no-flow safety (waterMissing()), the end of
 // the phase (phaseOver(), puckTimedOut(), nextPhaseOrEnd()), the countdowns for the screen, the warm up and the target volume
 // (targetVolumeReached()), the volume, the maximum duration (tooLong()). A step that ends the extraction returns true: the pass is over.
 void ExtractionController::update(uint32_t now, uint16_t targetVolumeMl) {
-  // The sensors are read (the flow sensor is shared with the rest of the machine). Then, while something runs, the fall back to the
-  // flow sensors if the scale is lost (CupCounter::update())
+  // The source of the volume follows the scale (the flow sensor was read by the machine at the start of the pass). Then, while
+  // something runs, the fall back to the flow sensors if the scale is lost (CupCounter::update())
   cup_.update(now, isActive());
 
   // The pressure says when the puck is full: only an AUTO extraction counts from there (not MANUAL, the flush, the warm up)
