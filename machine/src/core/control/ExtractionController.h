@@ -6,9 +6,10 @@
   Knows nothing about the encoder, the heater or the screen.
 
   It is the SEQUENCER: the states, the starts and the stops, and the steps of a pass in their order (update()). What it sequences is
-  in small classes beside it, which know nothing of the states: NoFlowWatch.h (the no-flow safety), PhaseSetpoint.h (the setpoint of a
-  regulated pump, its transition), OnDemandWater.h (what the flush and the warm up count), ExtractionOutcome.h (what the extraction
-  gave and how it ended), PhaseProgress.h (the countdowns and the progress for the screen), PuckResistance.h, WaterEnd.h.
+  in small files beside it, which know nothing of the states: the classes NoFlowWatch.h (the no-flow safety), PhaseSetpoint.h (the
+  setpoint of a regulated pump, its transition), OnDemandWater.h (what the flush and the warm up count), PuckResistance.h and
+  WaterEnd.h; the data of ExtractionOutcome.h (what the extraction gave and how it ended); the functions of PhaseProgress.h (the
+  countdowns and the progress for the screen).
 
   Phases of an extraction (the pre-infusion is optional, see Config.h):
 

@@ -16,8 +16,9 @@ int main() {
 
   // a new extraction: the values and the reason are cleared, the phase of the last end is left
   { ExtractionOutcome o = good(); o.durationSeconds = 27; o.netMl = 70; o.finalInMl = 80; o.finalOutMl = 10;
-    o.completed = o.degraded = o.settleCut = true; o.endedBy(END_TARGET, 3);
+    o.completed = o.degraded = o.settleCut = o.settled = true; o.endedBy(END_TARGET, 3);
     o.begin();
+    CHECK(o.settled);                                                              // not taken yet: it stays
     CHECK(o.volumeMl == 0 && o.durationSeconds == 0 && o.netMl == 0 && o.finalInMl == 0 && o.finalOutMl == 0);
     CHECK(o.endReason == END_NONE && o.endPhase == 3 && !o.finishedNormally && !o.completed && !o.degraded && !o.settleCut);
     o.endedBy(END_USER, 1); CHECK(o.endReason == END_USER && o.endPhase == 1); }   // and the next reason is taken

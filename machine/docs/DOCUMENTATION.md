@@ -1444,9 +1444,14 @@ src/
     control/
       MachineControl         the control: owns every module that measures, decides or drives, the settings in force and the snapshot; decides what the
                                requests of the interface and of the console do; knows nothing of the screen, the gestures or the serial line
-      ExtractionController   extraction state machine: phases, setpoints of the pump, safeties, cup volume  (its `update()` is a row of steps: pause, no-flow safety, end of the phase, countdowns, target volume, maximum duration)
+      ExtractionController   the sequencer of an extraction, a flush, a warm up: states, starts and stops, the steps of a pass  (its `update()` is a row of steps: pause, no-flow safety, end of the phase, countdowns, target volume, maximum duration)
       ShotLearning           what is learned from the extractions outside the settings (stop delays, barloss, first drop), kept per profile and written when quiet
       MachineModes           the steaming mode, the cooldown of the boiler that follows it and the standby; whether the boiler may heat
+      NoFlowWatch.h          the no-flow safety: the pump runs, no water enters (pure logic)
+      PhaseSetpoint.h        the setpoint of a regulated pump, with the transition of its phase (pure logic)
+      OnDemandWater.h        what the flush and the warm up count; a warm up that goes on from a flush (pure logic)
+      ExtractionOutcome.h    what an extraction gave and how it ended; what makes it calibratable (data)
+      PhaseProgress.h        the countdowns and the progress of a phase, for the screen (functions)
       WaterEnd               the water is about to stop: predicted from what is left (pure logic)
       ExtractionJournal      the line and the flow curve of the AUTO extraction, for the journal
       JournalLines           the two places that make a line of the journal (extraction end, overpressure stop), pure functions

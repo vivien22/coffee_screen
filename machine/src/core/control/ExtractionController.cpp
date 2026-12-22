@@ -280,7 +280,7 @@ void ExtractionController::stop(ExtractionState finalState) {
 }
 
 float ExtractionController::waitTotalSeconds() const {
-  return profileWaitSeconds(profile_);
+  return waitSecondsOf(profile_);
 }
 
 float ExtractionController::waitElapsedSeconds(uint32_t now) const {
@@ -297,7 +297,10 @@ float ExtractionController::waitElapsedSeconds(uint32_t now) const {
 
 float ExtractionController::preinfusionProgress(uint32_t now) {
   if (state_ == EXTRACTION_PREINFUSION) {
-    return pumpedPart(phase(), cup_.source().waterLiveMl() - phaseStartWaterMl_);   // negative in "Auto"
+    if (!pumpedPartKnown(phase())) {
+      return -1.0f;   // "Auto": the water is not even read (the flow sensor is left alone)
+    }
+    return pumpedPart(phase(), cup_.source().waterLiveMl() - phaseStartWaterMl_);
   }
   if (state_ == EXTRACTION_PREINFUSION_WAIT && phaseLimitMs() > 0) {
     return timePart(phaseMs(now), phaseLimitMs());

@@ -30,8 +30,8 @@ struct ExtractionOutcome {
   bool settleCut = false;         // a flush started before the water after the stop was counted
   bool settled = false;           // the water after the stop is counted (given once to whoever asks)
 
-  // A new extraction starts. The phase of the last end and `settled` are left as they are: the first is written with the next
-  // reason, the second belongs to the measure of the stop, which the start cancels by itself.
+  // A new extraction starts. The phase of the last end and `settled` are LEFT as they are: the first is written with the next
+  // reason; the second is given once to whoever asks, and one that nobody took stays true across the start.
   void begin() {
     volumeMl = 0;
     durationSeconds = 0;
