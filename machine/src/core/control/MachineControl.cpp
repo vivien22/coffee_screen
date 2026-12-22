@@ -2,10 +2,13 @@
 // of it.
 
 #include "MachineControl.h"
+#include <stdio.h>
+#include <string.h>
 #include "../../common/config/Config.h"
 #include "../volume/LossCalibration.h"
 #include "JournalLines.h"
 #include "../../hw/platform/ConsoleOut.h"
+#include "../../hw/platform/FormatFixed.h"
 #include <math.h>
 
 MachineControl::MachineControl() :
@@ -621,6 +624,16 @@ void MachineControl::updateCalibration(uint32_t now) {
       consoleStart(flashQuiet());
     }
     consolePrintln(line);
+  } else {
+    storeOpvPressure();   // once every line is said: the one of the storage comes last
+  }
+}
+
+// "c opv [count] save", complete: the mean goes to the writes that wait (a quiet pass, the pump off)
+void MachineControl::storeOpvPressure() {
+  float bar;
+  if (calibration_.takeOpvToStore(bar)) {
+    storage_.saveOpvPressure(bar);
   }
 }
 
@@ -653,6 +666,7 @@ bool MachineControl::startCalibration(PressureCalibrationStep step, uint32_t now
   if ((step == PRESSURE_CAL_FLOW_SCALE || step == PRESSURE_CAL_FLOW_OPEN) && !cup_.scaleFresh(now)) {
     return false;   // nothing to weigh with: the pump does not start (the console has said why)
   }
+  storeOpvPressure();   // the result of the step before, if it still waits
   calibration_.start(step, now, flow_.getVolumeIn(), value);
   return true;
 }
@@ -661,6 +675,18 @@ bool MachineControl::startCalibration(PressureCalibrationStep step, uint32_t now
 void MachineControl::setPressureZero(float ratio) {
   pressure_.setZeroRatio(ratio);
   store_.savePressureZero(ratio);
+}
+
+// Console line b: the line of the transducer, then the pressure of the OPV kept by "c opv [count] save" (shown only, nothing uses it)
+void MachineControl::pressureStatus(char *text, size_t size) {
+  pressure_.takeStatus(text, size);
+  char opv[12] = "none";
+  const float bar = store_.loadOpvPressure();
+  if (bar > 0.0f) {
+    formatFixed(opv, sizeof(opv), bar, 2);
+  }
+  const size_t used = strlen(text);
+  snprintf(text + used, size - used, " | OPV stored %s%s", opv, bar > 0.0f ? " bar" : "");
 }
 
 // The entry of the journal that waits is written before a value it was made with is changed by the console

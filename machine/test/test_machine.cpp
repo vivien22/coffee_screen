@@ -1467,6 +1467,37 @@ static void opvSeries(){
   pressStart(m); step(m,20);
   CHECK(!calibrationOf(m).active() && !extractionOf(m).isActive() && !PUMPON && said("CAL stopped: button") && said(", 1 of 3 measurements"));
   CHECK(!opvRest(m));
+  // the option "save": where it may be, and nothing after it
+  const char*const wrong[]={"c opv 3 keep\n","c opv save 3\n","c opv 3 save now\n","c filter 80 save\n","c flow save\n"};
+  for(const char*line:wrong){ Serial.out.clear(); Serial.in=line; step(m,20); CHECK(Serial.out=="ERR unknown option\n" && !PUMPON); }
+  // nothing was stored by the series above: every byte of the place is as it was, and b says so
+  for(int i=0;i<100;i++) step(m,100);
+  for(int a=OPV_PRESSURE_ADDRESS;a<OPV_PRESSURE_ADDRESS+4;a++) CHECK(EEPROM.mem[a]==0xFF);
+  Serial.out.clear(); Serial.in="b\n"; step(m,20); CHECK(said("PRESSURE ") && said("| OPV stored none\n"));
+  // "save": ONE block operation, once the pump is off, and nothing else of the flash moves
+  uint8_t flashBefore[sizeof(EEPROM.mem)]; memcpy(flashBefore,EEPROM.mem,sizeof(flashBefore)); const int ops=EEPROM.blockOps;
+  Serial.out.clear(); Serial.in="c opv 2 save\n"; step(m,20); opvPlateau(m,9.0f); CHECK(opvRest(m) && EEPROM.blockOps==ops);
+  opvPlateau(m,10.0f); CHECK(!PUMPON); for(int i=0;i<100;i++) step(m,100);
+  CHECK(said("2 measurements | to be stored") && said("CAL OPV stored: 9.50 bar") && Serial.out.find("to be stored")<Serial.out.find("CAL OPV stored"));
+  float stored; memcpy(&stored,EEPROM.mem+OPV_PRESSURE_ADDRESS,4);
+  CHECK(std::fabs(stored-9.5f)<0.02f && EEPROM.blockOps==ops+1);
+  memcpy(flashBefore+OPV_PRESSURE_ADDRESS,&stored,4); CHECK(memcmp(flashBefore,EEPROM.mem,sizeof(flashBefore))==0);
+  // stopped on the way, or without the option: the value kept stays
+  Serial.out.clear(); Serial.in="c opv 3 save\n"; step(m,20); opvPlateau(m,8.0f); Serial.in="c stop\n"; for(int i=0;i<50;i++) step(m,100);
+  CHECK(said("1 of 3 measurements | not stored") && !said("CAL OPV stored"));
+  Serial.out.clear(); Serial.in="c opv\n"; step(m,20); opvPlateau(m,8.0f); for(int i=0;i<50;i++) step(m,100);
+  CHECK(said("CAL OPV 8.0 bar") && said("CAL OPV not stored (option save)") && EEPROM.blockOps==ops+1);
+  // "save" without a count, and the start button right after: the pump starts at once, the write waits for its end
+  Serial.out.clear(); Serial.in="c opv save\n"; step(m,20); opvPlateau(m,8.0f); CHECK(!PUMPON && !calibrationOf(m).active() && !said("CAL OPV stored"));
+  pressStart(m); CHECK(PUMPON); for(int i=0;i<10;i++){ flowOf(m).in+=0.5f; step(m,100); CHECK(PUMPON && !said("CAL OPV stored")); }
+  pressStart(m); waitSettle(m); for(int i=0;i<100;i++) step(m,100);
+  CHECK(said("CAL OPV stored: 8.00 bar"));
+  // shown after a start; the zero and the boiler beside it are not touched
+  { CoffeeMachine again; again.begin(); Serial.out.clear(); Serial.in="b\n"; step(again,20); CHECK(said("| OPV stored 8.00 bar\n")); }
+  for(int a=PRESSURE_ZERO_ADDRESS;a<PRESSURE_ZERO_ADDRESS+4;a++) CHECK(EEPROM.mem[a]==0xFF);
+  CHECK(EEPROM.mem[BOILER_ADDRESS]==0xFF && EEPROM.mem[8191]==0xFF);
+  // not a pressure of an OPV (never written, another content): none
+  for(float odd:{0.0f,-3.0f,55.0f}){ memcpy(EEPROM.mem+OPV_PRESSURE_ADDRESS,&odd,4); CHECK(SettingsStore().loadOpvPressure()==0.0f); }
   stubPressureCount=0;
   printf("opv series: ok\n");
 }

@@ -292,6 +292,16 @@ void SettingsStore::savePressureZero(float ratio) const {
   flashWrite(PRESSURE_ZERO_ADDRESS, &ratio, sizeof(ratio));
 }
 
+float SettingsStore::loadOpvPressure() const {
+  float bar;
+  flashGet(OPV_PRESSURE_ADDRESS, bar);
+  return bar >= PRESSURE_OPV_STORED_MIN_BAR && bar <= PRESSURE_CAL_STOP_BAR ? bar : 0.0f;   // false for NaN (blank) too
+}
+
+void SettingsStore::saveOpvPressure(float bar) const {
+  flashWrite(OPV_PRESSURE_ADDRESS, &bar, sizeof(bar));
+}
+
 float SettingsStore::loadScaleStopDelay() const {
   float seconds;
   flashGet(SCALE_STOP_DELAY_ADDRESS, seconds);

@@ -42,6 +42,9 @@ static const int TIME_SECONDS_ADDRESS = 8184;
 // The boiler switched off from the phone or the page (Settings::boiler): BOILER_OFF there, anything else (blank) = on
 static const int BOILER_ADDRESS = 8186;
 static const uint8_t BOILER_OFF = 0xB0;
+// The pressure where the OPV opens, measured by the console line "c opv [count] save": a float (bar), in what was free after the zero of
+// the transducer and its neighbours (nothing moved). Blank or out of PRESSURE_OPV_STORED_MIN_BAR..PRESSURE_CAL_STOP_BAR = none. Only shown.
+static const int OPV_PRESSURE_ADDRESS = 8187;   // .. 8190
 // The values of the profiles (ProfileValues), PROFILE_SLOTS records of PROFILE_RECORD_SIZE bytes (the values, then a checksum), after
 // the curves of the journal (CURVE_AREA_END, storage/Journal.h)
 static const int PROFILE_VALUES_ADDRESS = 8000;
@@ -78,6 +81,10 @@ class SettingsStore {
     // The zero of the pressure transducer: PRESSURE_ZERO_RATIO when none was taken (or out of PRESSURE_ZERO_MIN/MAX_RATIO)
     float loadPressureZero() const;
     void savePressureZero(float ratio) const;   // one block operation
+
+    // The pressure of the OPV measured last (bar), 0 when none was stored
+    float loadOpvPressure() const;
+    void saveOpvPressure(float bar) const;     // one block operation
 
     // The same for the delay learned on the weight of the scale (its own place, SCALE_STOP_DELAY_ADDRESS)
     float loadScaleStopDelay() const;

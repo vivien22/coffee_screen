@@ -927,10 +927,11 @@ static void handleStatus() {
   // The commands of the R4 (machine/src/console/SerialConsole.cpp): a click puts the line in the field above
   page += F("<details><summary>Commands</summary><style>#cl td{padding:2px 10px 2px 0;vertical-align:top}#cl code{cursor:pointer;color:#06c}</style>"
             "<table id=cl onclick=\"if(event.target.tagName=='CODE'){ci.value=event.target.textContent;ci.focus();}\">"
-            "<tr><td><code>b</code><td>pressure: value, rate, min / max, zero, faults"
+            "<tr><td><code>b</code><td>pressure: value, rate, min / max, zero, faults, stored OPV pressure"
             "<tr><td><code>c zero</code><td>pressure zero (empty circuit, no pressure)"
             "<tr><td><code>c opv</code><td>find the OPV pressure (stops at 11.5 bar) - <b>runs the pump</b>"
             "<tr><td><code>c opv 5</code><td>the same, 5 measurements in a row (10 at most), then the mean, min and max - <b>runs the pump</b>"
+            "<tr><td><code>c opv 5 save</code><td>the same, and the mean is stored in the EEPROM if all are complete (shown by b) - <b>runs the pump</b>"
             "<tr><td><code>c filter</code><td>pressure filter, valve closed: lag, noise, when Out opens - <b>runs the pump</b>"
             "<tr><td><code>c flow 60</code><td>In against Out, valve closed, 30 s at that pump level - <b>runs the pump</b>"
             "<tr><td><code>c flow 60 scale</code><td>the same, weighed: first put the return hose of the OPV into a container on the scale - <b>runs the pump</b>"

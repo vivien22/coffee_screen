@@ -48,6 +48,7 @@
 #define PRESSURE_CAL_FLOW_SETTLE_MS   5000UL   // the pressure climbs and the circuit fills: not counted
 #define PRESSURE_CAL_FLOW_MS          30000UL  // the whole step, the settling included
 #define PRESSURE_CAL_NO_WATER_MS      3000UL   // no pulse of In this long at a level that pumps: stopped
+#define PRESSURE_OPV_STORED_MIN_BAR   1.0f     // the pressure of the OPV kept by "c opv save" is read back from here to PRESSURE_CAL_STOP_BAR, else "none"
 #define PRESSURE_ZERO_MIN_RATIO       0.08f    // the zero taken by "c zero" must be within 0.4..0.6 V (nominal 0.5 V)
 #define PRESSURE_ZERO_MAX_RATIO       0.12f
 // Without any action for STEAM_TIMEOUT_MINUTES the steaming mode is left by itself (through the cooldown, as when the switch is opened). 0 = never.

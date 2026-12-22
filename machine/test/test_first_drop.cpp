@@ -203,7 +203,8 @@ int main() {
                            {BOOT_LOG_ADDRESS, BOOT_LOG_ADDRESS + 16},
                            {SCALE_STOP_DELAY_ADDRESS, SCALE_STOP_DELAY_ADDRESS + 3},
                            {PROFILE_STOP_DELAY_ADDRESS, PROFILE_STOP_DELAY_ADDRESS + 7 * 4 - 1},   // slots 1..7
-                           {BAR_LOSS_ADDRESS, BOILER_ADDRESS}};
+                           {BAR_LOSS_ADDRESS, BOILER_ADDRESS},
+                           {OPV_PRESSURE_ADDRESS, OPV_PRESSURE_ADDRESS + 3}};
     for (int i = 0; i < 8; i++) {
       const int a = FIRST_DROP_ADDRESSES[i];
       for (int j = 0; j < 8; j++) {

@@ -13,6 +13,9 @@
              is a new climb. The valve stays closed: the OPV leaks enough to let the pressure down, and an opened valve would empty the
              circuit into the drip tray and measure its filling again. Whatever stops one measurement stops the series: the last line
              then gives the mean of the complete ones and says how many of how many.
+             With the option "save" (PRESSURE_CAL_OPV_SAVE, an option asked by the user 2026-12-22) the mean of a series that is COMPLETE is
+             given to the machine (takeOpvToStore()), which keeps it in the data flash beside the zero. Nothing else is ever stored, and the
+             last line says it. The value is only shown (line b): no regulation and no safety uses it.
     - filter valve CLOSED like opv, the pump at one level (default PRESSURE_CAL_FILTER_LEVEL): every window of the transducer is kept raw and
              filtered for PRESSURE_CAL_FILTER_MS; the line gives the lag of the filter (the mean, over the levels of 1, 2, 3... bar, of how much later the
              filtered pressure reaches a level than the raw one), and on the end of the record the plateau, its slope (STILL RISING over
@@ -63,6 +66,14 @@ class PressureCalibration {
       return step_ == PRESSURE_CAL_NONE || step_ == PRESSURE_CAL_FLOW_OPEN;   // every other step pushes against the closed valve
     }
 
+    // True once after a complete "c opv [count] save": its mean, to be kept in the data flash
+    bool takeOpvToStore(float &bar) {
+      if (!opvToStore_) return false;
+      opvToStore_ = false;
+      bar = opvSum_ / opvDone_;
+      return true;
+    }
+
     // The next line for the console, nullptr if none (one line is made at a time: the machine prints it on the same pass)
     const char *takeLine() {
       if (lineReady_) {
@@ -96,6 +107,7 @@ class PressureCalibration {
     float opvSum_ = 0.0f, opvMin_ = 0.0f, opvMax_ = 0.0f;
     bool opvResting_ = false;
     uint32_t opvRestAt_ = 0;
+    bool opvToStore_ = false;    // the mean of a complete series waits for takeOpvToStore()
 
     // The flow: the water of both sensors and the pressure, once the settling is over
     bool flowMeasuring_ = false;
@@ -131,7 +143,7 @@ class PressureCalibration {
     void finish(const char *text);
     void startOpvMeasurement(uint32_t now, float inMl);
     void updateOpv(uint32_t now, float bar, float inMl);
-    void sayOpvSeries();
+    void finishOpvSeries();
     void updateFilter(uint32_t now, float bar, float rawBar, uint32_t windows, float inMl, float outMl);
     void finishFilter(bool atLimit);
     void updateFlow(uint32_t now, float bar, float inMl, float outMl, float scaleGrams, bool scaleFresh);

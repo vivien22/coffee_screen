@@ -16,7 +16,7 @@ void ConsoleCommands::answerPressure() {
     return;
   }
   consoleStart(m_.control.flashQuiet());
-  char line[200];
+  char line[260];
   m_.control.pressureStatus(line, sizeof(line));
   consolePrintln((const char *)line);
 }
@@ -156,13 +156,16 @@ void ConsoleCommands::handleCalibrationLine(const char *line, uint32_t now) {
   const char *name = strtok(text, " ");
   const char *value = name ? strtok(0, " ") : 0;
   const char *option = value ? strtok(0, " ") : 0;
-  if (value && (strcmp(value, "scale") == 0 || strcmp(value, "open") == 0)) {   // "c flow scale": the option without a level
+  const char *extra = option ? strtok(0, " ") : 0;
+  if (value && (strcmp(value, "scale") == 0 || strcmp(value, "open") == 0 || strcmp(value, "save") == 0)) {
+    extra = option;   // "c flow scale", "c opv save": the option without a number
     option = value;
     value = 0;
   }
   if (!name) {
-    consolePrintln("CAL steps: c zero | c opv [count] | c filter [level] | c flow [level] [scale|open] | c stop");
+    consolePrintln("CAL steps: c zero | c opv [count] [save] | c filter [level] | c flow [level] [scale|open] | c stop");
     consolePrintln("CAL c opv [count]: that many measurements in a row (10 at most), then the mean, the min and the max");
+    consolePrintln("CAL c opv [count] save: the mean is also stored in the EEPROM if every measurement is complete (shown by b)");
     consolePrintln("CAL c flow: valve closed, In against Out; scale = OPV return into a container on the scale, weighed too");
     consolePrintln("CAL c flow open: valve OPEN, no portafilter, container on the scale under the grouphead, In against the weight");
     return;
@@ -207,7 +210,13 @@ void ConsoleCommands::handleCalibrationLine(const char *line, uint32_t now) {
     consolePrintln((const char *)error);
     return;
   }
-  if (option) {   // "scale" or "open", and only for the flow: both are weighed
+  if (step == PRESSURE_CAL_OPV && option) {   // "save", and nothing after it ("c opv save 5" must not store a single measurement)
+    if (extra || strcmp(option, "save") != 0) {
+      consolePrintln("ERR unknown option");
+      return;
+    }
+    step = PRESSURE_CAL_OPV_SAVE;
+  } else if (option) {   // "scale" or "open", and only for the flow: both are weighed
     const bool open = strcmp(option, "open") == 0;
     if (step != PRESSURE_CAL_FLOW || (!open && strcmp(option, "scale") != 0)) {
       consolePrintln("ERR unknown option");

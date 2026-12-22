@@ -287,6 +287,32 @@ int main() {
     char expected[24]; snprintf(expected, sizeof(expected), ", %d measurements", PRESSURE_CAL_OPV_COUNT_MAX);
     CHECK(line && strstr(line, expected));
   }
+  // the storage is an option: said on the last line, and only a complete "save" gives a value to store, once
+  {
+    PressureCalibration cal; Rig rig; rig.leak = 0.34f; uint32_t now = 0; float bar = 0.0f;
+    cal.start(PRESSURE_CAL_OPV, now, rig.inMl);
+    std::vector<std::string> lines = run(cal, rig, now, 30000);
+    CHECK(lines.back() == "CAL OPV not stored (option save)" && !cal.takeOpvToStore(bar));
+    rig.p = 0.0f; cal.start(PRESSURE_CAL_OPV, now, rig.inMl, 2);
+    lines = run(cal, rig, now, 60000);
+    CHECK(has(lines, ", 2 measurements | not stored (option save)") && !cal.takeOpvToStore(bar));
+    rig.p = 0.0f; cal.start(PRESSURE_CAL_OPV_SAVE, now, rig.inMl);
+    CHECK(cal.pumpLevel() == PUMP_LEVEL_FULL && !cal.valveOpen());
+    lines = run(cal, rig, now, 30000);
+    CHECK(lines.back() == "CAL OPV to be stored" && cal.takeOpvToStore(bar) && fabsf(bar - rig.p) < 0.01f && !cal.takeOpvToStore(bar));
+    rig.p = 0.0f; cal.start(PRESSURE_CAL_OPV_SAVE, now, rig.inMl, 2);
+    lines = run(cal, rig, now, 60000);
+    print(lines);
+    CHECK(has(lines, ", 2 measurements | to be stored") && cal.takeOpvToStore(bar) && bar > 9.0f && bar < 10.0f);
+    // not complete: nothing to store
+    rig.p = 0.0f; cal.start(PRESSURE_CAL_OPV_SAVE, now, rig.inMl, 3);
+    while (cal.pumpLevel() > 0) { now += 5; rig.step(cal.pumpLevel(), false, 0.005f); cal.update(now, rig.p, true, rig.inMl); }
+    cal.abort("asked");
+    CHECK(strcmp(cal.takeLine(), "CAL stopped: asked") == 0 && strstr(cal.takeLine(), "1 of 3 measurements | not stored") && !cal.takeOpvToStore(bar));
+    cal.start(PRESSURE_CAL_OPV_SAVE, now, rig.inMl);
+    cal.abort("asked");
+    CHECK(cal.takeLine() != nullptr && strcmp(cal.takeLine(), "CAL OPV not stored (no complete measurement)") == 0 && !cal.takeOpvToStore(bar));
+  }
   // a series that does not reach its end: the reason, then the mean of the complete measurements
   {
     PressureCalibration cal; Rig rig; uint32_t now = 0;   // (no leak) the pressure does not fall

@@ -15,8 +15,8 @@ void PressureCalibration::say(const char *text) {
 
 void PressureCalibration::finish(const char *text) {
   say(text);
-  if (step_ == PRESSURE_CAL_OPV) {
-    sayOpvSeries();   // whatever ended it: the complete measurements are not lost
+  if (step_ == PRESSURE_CAL_OPV || step_ == PRESSURE_CAL_OPV_SAVE) {
+    finishOpvSeries();   // whatever ended it: the complete measurements are not lost
   }
   step_ = PRESSURE_CAL_NONE;
   level_ = 0;
@@ -43,7 +43,9 @@ void PressureCalibration::start(PressureCalibrationStep step, uint32_t now, floa
   lastWindows_ = 0xFFFFFFFFUL;   // the first window seen is a new one
 
   switch (step) {
-    case PRESSURE_CAL_OPV: {
+    case PRESSURE_CAL_OPV:
+    case PRESSURE_CAL_OPV_SAVE: {
+      opvToStore_ = false;
       opvWanted_ = value == 0 ? 1 : (value > PRESSURE_CAL_OPV_COUNT_MAX ? PRESSURE_CAL_OPV_COUNT_MAX : value);
       opvDone_ = 0;
       opvSum_ = opvMin_ = opvMax_ = 0.0f;
@@ -109,7 +111,8 @@ void PressureCalibration::update(uint32_t now, float bar, bool valid, float inMl
   }
 
   switch (step_) {
-    case PRESSURE_CAL_OPV:   updateOpv(now, bar, inMl); break;
+    case PRESSURE_CAL_OPV:
+    case PRESSURE_CAL_OPV_SAVE: updateOpv(now, bar, inMl); break;
     case PRESSURE_CAL_FILTER: updateFilter(now, bar, rawBar, windows, inMl, outMl); break;
     case PRESSURE_CAL_FLOW:
     case PRESSURE_CAL_FLOW_SCALE:
@@ -189,9 +192,21 @@ void PressureCalibration::updateOpv(uint32_t now, float bar, float inMl) {
   }
 }
 
-// The last line of a series: the mean, the lowest and the highest of the complete measurements (nothing for a single one: its line says it)
-void PressureCalibration::sayOpvSeries() {
-  if (opvWanted_ < 2 || opvDone_ == 0) {
+// The last line of "c opv": the mean, the lowest and the highest of the complete measurements of a series (a single one is said by its
+// own line), and whether the result is stored: only with "save", and only if every measurement asked is complete.
+void PressureCalibration::finishOpvSeries() {
+  const bool save = step_ == PRESSURE_CAL_OPV_SAVE;
+  if (opvDone_ == 0) {   // stopped before any result: the line of the stop is enough, unless a storage was asked
+    if (save) {
+      snprintf(line2_, sizeof(line2_), "CAL OPV not stored (no complete measurement)");
+      line2Ready_ = true;
+    }
+    return;
+  }
+  opvToStore_ = save && opvDone_ >= opvWanted_;
+  line2Ready_ = true;
+  if (opvWanted_ < 2) {
+    snprintf(line2_, sizeof(line2_), save ? "CAL OPV to be stored" : "CAL OPV not stored (option save)");
     return;
   }
   char mean[12], low[12], high[12], of[12] = "";
@@ -201,8 +216,8 @@ void PressureCalibration::sayOpvSeries() {
   if (opvDone_ < opvWanted_) {   // stopped on the way
     snprintf(of, sizeof(of), " of %u", (unsigned)opvWanted_);
   }
-  snprintf(line2_, sizeof(line2_), "CAL OPV mean %s bar (min %s, max %s), %u%s measurements", mean, low, high, (unsigned)opvDone_, of);
-  line2Ready_ = true;
+  snprintf(line2_, sizeof(line2_), "CAL OPV mean %s bar (min %s, max %s), %u%s measurements | %s", mean, low, high, (unsigned)opvDone_, of,
+           opvToStore_ ? "to be stored" : (save ? "not stored" : "not stored (option save)"));
 }
 
 // The flow: once the pressure has settled, the water that In counts is the water that Out counts (the valve is closed, it can only

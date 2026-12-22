@@ -23,7 +23,8 @@
     8180 .. 8183          the zero of the pressure transducer (storage/SettingsStore.h, "c zero")
     8184 .. 8185          the duration of the "Time" profile
     8186                  the boiler switched off
-    the rest              free (8129, 8187 .. 8191)
+    8187 .. 8190          the pressure of the OPV (storage/SettingsStore.h, "c opv [count] save")
+    the rest              free (8129, 8191)
   The curves (asked by the user 2026-12-06: everything of every curve kept, as many curves as fit): each curve is a RECORD, written just after the previous one; when it does not fit before the end of the
   area the next one starts again at its beginning, over the oldest ones. A record = a header of CURVE_HEADER_SIZE bytes (sequence of the
   entry, number of samples, flags weighed / pressure, the address of the previous record, CRC-8 of all of it and of the data), then the

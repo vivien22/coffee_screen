@@ -4,6 +4,7 @@
 
 #include "../../common/config/Config.h"
 #include "../../hw/platform/ConsoleOut.h"
+#include "../../hw/platform/FormatFixed.h"
 #include "BootLog.h"
 
 void StorageScheduler::saveSettings() {
@@ -16,6 +17,11 @@ void StorageScheduler::saveSettingsNow() {
   store_.save(settings_);
 }
 
+void StorageScheduler::saveOpvPressure(float bar) {
+  opvBar_ = bar;
+  opvPending_ = true;
+}
+
 void StorageScheduler::run(uint32_t now, bool quiet) {
   if (!quiet) {
     return;
@@ -25,6 +31,14 @@ void StorageScheduler::run(uint32_t now, bool quiet) {
     journal_.write();
   } else if (learning_.writePending()) {
     learning_.writeNext();
+  } else if (opvPending_) {
+    opvPending_ = false;
+    store_.saveOpvPressure(opvBar_);
+    char bar[12], line[48];
+    formatFixed(bar, sizeof(bar), store_.loadOpvPressure(), 2);   // what the flash holds now
+    snprintf(line, sizeof(line), "CAL OPV stored: %s bar", bar);
+    consoleStart(true);
+    consolePrintln((const char *)line);
   } else if (settingsPending_ && (uint32_t)(now - settingsChangedAt_) >= SETTINGS_SAVE_DELAY_MS) {
     settingsPending_ = false;
     store_.save(settings_);
