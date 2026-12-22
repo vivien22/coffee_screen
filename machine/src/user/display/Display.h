@@ -70,13 +70,12 @@ void setBacklight(uint8_t level);
 
 // The welcome picture of the start-up: beginWelcome() draws it (right after beginDisplay()) and switches the backlight
 // on; it stays until endWelcome() (the caller waits WELCOME_MS between the two, and starts what has to be done in the
-// meantime), which switches the backlight off and clears the picture. Both do nothing if WELCOME_MS is 0.
+// meantime), which switches the backlight off and clears the picture.
 void beginWelcome();
 void endWelcome();
 
 // The standby: the welcome picture replaces the whole screen (the screen is cleared and the picture drawn; the backlight is not touched: the
-// caller switches it off before and on after). The caller then draws the real screen again in full (clearScreen() first). Does nothing if
-// WELCOME_MS is 0.
+// caller switches it off before and on after). The caller then draws the real screen again in full (clearScreen() first).
 void showStandbyPicture();
 
 // Draw the three icons (thermometer, drop, clock)

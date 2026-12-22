@@ -41,7 +41,7 @@ class ScreenController {
 
     // The standby: the welcome picture replaces the screen (the backlight fades out, the picture is drawn in the dark, the backlight fades in),
     // and nothing else is drawn (update() only runs the fade) until leaveStandby(), which does the same with the real screen, drawn
-    // again in full. Both do nothing if there is no welcome picture (WELCOME_MS 0): the screen is then left as it is.
+    // again in full.
     void enterStandby();
     void leaveStandby();
     // A long standby: the backlight goes off and stays off (nothing is drawn) until leaveStandby(). May be called again and again.
@@ -369,11 +369,7 @@ class ScreenController {
     BacklightFade backlight_;   // the fade of the backlight at a big change of the screen (see BacklightFade.h)
     bool screenOff_ = false;    // standbyScreenOff(): the backlight stays off
 
-    // When the welcome picture was shown (millis). The last member, and only with a picture: a member in the middle
-    // of the class moves the ones after it, and the far ones of an object cost more code on the AVR.
-#if WELCOME_MS > 0
-    uint32_t welcomeStartedAt_ = 0;
+    uint32_t welcomeStartedAt_ = 0;     // when the welcome picture was shown (millis)
     bool standbyShown_ = false;         // the picture of the standby is on the screen: nothing else is drawn
-#endif
 
 };

@@ -630,7 +630,7 @@ probe reads the same as the water at the grouphead.
 ### Standby
 
 After `STANDBY_MINUTES` (30) without activity the heater is switched off and the **welcome picture** (see
-[The screens](#-the-screens)) replaces the screen (with `WELCOME_MS` 0 there is no picture, and the screen does not change). Any
+[The screens](#-the-screens)) replaces the screen. Any
 action on the encoder wakes the machine up, the real screen comes back, and that first action is ignored. Switching the boiler on from
 the phone or the page (setting `boiler`) wakes it up too, so that it heats. Nothing is saved: after a reboot the machine is awake.
 
@@ -1310,7 +1310,7 @@ and regulation in `Tuning.h`, the gestures, screen durations and animations in `
 | `COOLDOWN_LAG_MS` / `_LAG_DEG_PER_ML` | 16000 / 0.07 | The lag of the probe: the water of this last time still has to cool the boiler by this many degrees per ml |
 | `FLOW_OUT_SENSOR` | defined | The Out sensor is read (A2); commented out, A2 is not read and the water of the OPV is estimated (see [Without the Out sensor](#without-the-out-sensor)) |
 | `BACKLIGHT_FADE_OUT_MS` / `BACKLIGHT_FADE_IN_MS` | 150 / 250 | Fade of the backlight at the big changes of the screen: steaming mode and standby (0 and 0 = instant) |
-| `WELCOME_MS` | 2000 | The welcome picture stays this long at start-up, ms (0 = no picture, at start-up nor in standby: about 1.2 KB of flash back, 40 bytes more than master then) |
+| `WELCOME_MS` | 2000 | The welcome picture stays this long at start-up, ms |
 | `NO_FLOW_TIMEOUT_MS` / `NO_FLOW_MIN_ML` | 5000 / 2 | No-flow safety |
 | `DURATION_MAX` | 120 | An extraction stops with an error after this many seconds |
 | `WATCHDOG_MS` | 5592 | The watchdog resets the board if `loop()` is blocked this long, ms. The R4 rounds UP to its steps (2796 or 5592 here; 4000 gave 5592): the build refuses more than 5592 |

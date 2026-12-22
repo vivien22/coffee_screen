@@ -79,7 +79,6 @@ static void drawIcon(int16_t x, int16_t y, const uint8_t *data, uint8_t width, u
 // The welcome picture, at start-up: drawn while the backlight is off, so that it appears complete, then the
 // backlight goes on. It stays until endWelcome().
 void beginWelcome() {
-#if WELCOME_MS > 0
   drawIcon(WELCOME_X, WELCOME_Y, ICON_WELCOME, ICON_WELCOME_WIDTH, ICON_WELCOME_HEIGHT);   // drawn in the dark
   // The backlight rises to full in BACKLIGHT_FADE_IN_MS, like the other fades of the backlight (same curve). This runs in setup(), where the
   // loop does not exist yet and finishWelcome() waits anyway: a plain delay() is fine here (a fixed number of steps, no clock needed).
@@ -89,27 +88,22 @@ void beginWelcome() {
     delay(BACKLIGHT_FADE_IN_MS / steps);
   }
   setBacklight(255);
-#endif
 }
 
 // The end of the welcome picture: the backlight goes off and only the square of the picture is cleared (the rest of
 // the screen is already clear: 6 times less to send than a whole screen, and nothing is seen anyway). The real screen
 // is then drawn in the dark, and shown at once by showDisplay().
 void endWelcome() {
-#if WELCOME_MS > 0
   setBacklight(0);
   tft.fillRect(WELCOME_X, WELCOME_Y, ICON_WELCOME_WIDTH, ICON_WELCOME_HEIGHT, COLOR_BG);
-#endif
 }
 
 // The standby: the welcome picture replaces the whole screen. The screen is cleared and the picture drawn without touching the
 // backlight: the caller has switched it off (ScreenController, fade) and lights it again. The values that were on the screen are gone: the
 // number fields are not valid any more, so the real screen is drawn in full when it comes back.
 void showStandbyPicture() {
-#if WELCOME_MS > 0
   clearScreen();
   drawIcon(WELCOME_X, WELCOME_Y, ICON_WELCOME, ICON_WELCOME_WIDTH, ICON_WELCOME_HEIGHT);
-#endif
 }
 
 // The fixed icons: thermometer, drop and clock.

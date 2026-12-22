@@ -51,8 +51,7 @@
 #define MAX_PRESS_TIME_AGE_MS        5000UL    // older push timestamps are ignored (timer starts "now")
 
 // ---------- Screen ----------
-// The welcome picture (a cup of coffee) stays on the screen this long at start-up (ms); 0 = none, and its data
-// (about 1.2 KB of flash, its use in the standby included) is then not in the flash.
+// The welcome picture (a cup of coffee) stays on the screen this long at start-up (ms).
 #define WELCOME_MS               2000UL
 
 // ---------- Rolling digits ----------

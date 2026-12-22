@@ -17,11 +17,9 @@ struct ScreenControllerTestAccess {
   // the reference of the property "what was drawn step by step is what a fresh drawing gives".
   static void drawNewScreen(ScreenController &screen) { screen.drawNewScreen(); }
 
-#if WELCOME_MS > 0
   // The picture of the standby is what the screen holds (nothing else is drawn meanwhile). The pixels say it only where the real
   // drawing functions are linked, and a standby left before the picture was drawn leaves no pixel to look at.
   static bool standbyPictureShown(const ScreenController &screen) { return screen.standbyShown_; }
-#endif
 
   // The size the duration is drawn with while `active` is selected: the decision, before any frame of the fade that follows it
   static TextSize durationSize(const ScreenController &screen, ActiveParameter active) { return screen.durationSize(active); }
@@ -51,9 +49,7 @@ struct ScreenControllerTestAccess {
 // ----- The helpers of the tests -----
 static inline const BacklightFade &backlightOf(const ScreenController &screen) { return ScreenControllerTestAccess::backlight(screen); }
 static inline void drawNewScreen(ScreenController &screen) { ScreenControllerTestAccess::drawNewScreen(screen); }
-#if WELCOME_MS > 0
 static inline bool standbyPictureShown(const ScreenController &screen) { return ScreenControllerTestAccess::standbyPictureShown(screen); }
-#endif
 static inline TextSize durationSizeFor(const ScreenController &screen, ActiveParameter active) {
   return ScreenControllerTestAccess::durationSize(screen, active);
 }

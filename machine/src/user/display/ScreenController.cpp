@@ -18,22 +18,18 @@ void ScreenController::begin(const DraftView &draft) {
 
   beginDisplay();
   beginWelcome();                // the welcome picture is shown (the backlight goes on)
-  backlight_.reset(WELCOME_MS > 0 ? 255 : 0);   // beginDisplay() switched it off, beginWelcome() on
-#if WELCOME_MS > 0
+  backlight_.reset(255);   // beginDisplay() switched it off, beginWelcome() on
   welcomeStartedAt_ = millis();
-#endif
 }
 
 // The end of the welcome picture: waits for what is left of WELCOME_MS (the caller has started the sensors
 // meanwhile), then the picture is cleared in the dark and the fixed part of the real screen is drawn: the icons and the
 // letter of the mode. The values are drawn by the next update() and the backlight comes on with show().
 void ScreenController::finishWelcome() {
-#if WELCOME_MS > 0
   const uint32_t shownFor = millis() - welcomeStartedAt_;
   if (shownFor < WELCOME_MS) {
     delay(WELCOME_MS - shownFor);
   }
-#endif
   endWelcome();
   backlight_.reset(0);   // endWelcome() switched it off
   drawIcons();
@@ -52,11 +48,9 @@ void ScreenController::show() {
 // The screen is going to be replaced (steaming, standby): the old one must not be drawn on any more, and nothing of the new one may be
 // drawn while the old one is lit. The standby picture is not to be drawn over either.
 bool ScreenController::canDraw() const {
-#if WELCOME_MS > 0
   if (standbyShown_) {
     return false;
   }
-#endif
   if (profileScreen_) {
     return false;   // the profile screen replaces the usual one: what changes meanwhile is drawn when it comes back (in full)
   }
@@ -86,12 +80,10 @@ void ScreenController::changeScreen(bool fast) {
 
 // The screen as the state describes it, over a cleared screen
 void ScreenController::drawNewScreen() {
-#if WELCOME_MS > 0
   if (standbyShown_) {
     showStandbyPicture();
     return;
   }
-#endif
   clearScreen();
   if (profileScreen_) {
     drawProfileScreen();
@@ -104,26 +96,16 @@ void ScreenController::drawNewScreen() {
 // dirty: leaveStandby() draws them all again.
 void ScreenController::enterStandby() {
   dropProfileScreen();   // (the picture replaces it)
-#if WELCOME_MS > 0
   standbyShown_ = true;
   changeScreen();   // the picture replaces what was fading
-#endif
 }
 
 // The end of the standby: the picture goes dark, then the icons, the drop (as it is: the no-water error
 // may be blinking) and every field are drawn again in the dark, and the screen is lit: it comes back complete, as at start-up.
 void ScreenController::leaveStandby() {
-  const bool wasOff = screenOff_;
   screenOff_ = false;
-#if WELCOME_MS > 0
-  (void)wasOff;
   standbyShown_ = false;
   changeScreen();
-#else
-  if (wasOff) {
-    changeScreen();
-  }
-#endif
 }
 
 void ScreenController::standbyScreenOff() {
@@ -227,11 +209,9 @@ void ScreenController::update(uint32_t now) {
   if (backlight_.phase() == BacklightFade::OUT) {
     return;             // the old screen is going dark: nothing is drawn on it
   }
-#if WELCOME_MS > 0
   if (standbyShown_) {
     return;   // the picture of the standby is on the screen: nothing is drawn over it
   }
-#endif
 
   if (profileScreen_) {   // the profile screen: its numbers scroll, then the name comes; long enough after the last one the usual screen comes back
     if ((int32_t)(now - profileNameUntil_) >= 0) {

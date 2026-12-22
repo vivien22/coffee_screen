@@ -122,7 +122,7 @@
 #define PREINFUSION_AUTO_MIN_PEAK_ML_PER_S    1.0f    // a lower highest flow is not judged (the pump hardly runs)
 
 // Standby: after STANDBY_MINUTES without any action (encoder turn or push, extraction) the heater is switched
-// off and the welcome picture replaces the screen (nothing changes on the screen if WELCOME_MS is 0). Any action wakes
+// off and the welcome picture replaces the screen. Any action wakes
 // the machine up (that first action is ignored) and the screen comes back. Nothing is saved:
 // after a reboot the machine is awake. 0 = no standby.
 #define STANDBY_MINUTES      30
