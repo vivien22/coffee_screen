@@ -318,6 +318,9 @@ entries: add the new one and mark the old one superseded.
   start is refused by the control on its real state.
 - **Noted 2026-12-21 (review), not changed.** The valve opened by hand (`o 1`) has no time limit and stays open in standby.
   Intended (it is a tuning tool), confirmed by the user 2026-12-22.
+- **2026-12-22 (review).** A console line longer than 31 characters is dropped WITH its tail, up to its newline (the tail was read
+  as commands: an `o 1` in it opened the valve). The drop also ends 500 ms after the last character, because noise may never send
+  a newline and the bridge sends `j`, `p` and `v` without one.
 
 ## 8. Boiler regulation
 

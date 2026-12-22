@@ -110,6 +110,25 @@ int main() {
   Serial.in = "s" + std::string(60, 'x') + "\n";   // far too long: dropped
   console.update(j);
   CHECK(console.takeSettingsLine() == nullptr);
+  // ... with its tail, which is not read as commands (an "o 1" would open the valve, a j would send the journal)
+  Serial.in = "s flowlimit 2.5" + std::string(30, ' ') + "o 1\n";
+  console.update(j);
+  CHECK(console.takeSettingsLine() == nullptr && console.takeValveLine() == nullptr && Serial.out.empty());
+  Serial.in = "s" + std::string(40, 'x') + "jv";   // in two pieces, the newline in the second one
+  console.update(j);
+  Serial.in = "pj o 1\ns volume 40\n";
+  console.update(j);
+  {
+    const char *line = console.takeSettingsLine();
+    CHECK(Serial.out.empty() && console.takeValveLine() == nullptr && line != nullptr && std::string(line) == " volume 40");
+  }
+  // a dropped line that never ends (noise): the console listens again a moment after its last character
+  Serial.in = "s" + std::string(40, 'x');
+  console.update(j);
+  stubNow += 200; Serial.in = "v"; console.update(j);
+  CHECK(Serial.out.empty());                                  // still the same line
+  stubNow += 600; Serial.in = "v"; console.update(j);
+  CHECK(Serial.out.find("VERSION") != std::string::npos);    // the bridge sends v, j and p without a newline
   Serial.in.clear(); Serial.out.clear();
 
   // ---- the weights of the scale ("w <grams>", sent by the phone app): never answered, the last one of a pass is given, once

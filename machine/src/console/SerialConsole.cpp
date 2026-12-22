@@ -207,6 +207,11 @@ void SerialConsole::printCurve(uint8_t sequence, uint16_t count, const uint8_t *
 // pump runs (the regulation every 50 ms, the weights of the scale). It is written a little in each pass instead: at most
 // JOURNAL_SLICE_US, and only what the USB buffer takes at once (the loop never waits for the host). The text is the same.
 static const uint32_t JOURNAL_SLICE_US = 2000;   // per pass
+// A line far too long is dropped to its newline (its tail must not be read as commands: an "o 1" in it would open the valve). Noise
+// may have no newline at all, and the bridge sends j, p and v without one: nothing received for this long ends the drop too.
+static const char LINE_DROPPED = '!';
+static const uint32_t LINE_DROP_MS = 500;
+
 static const uint32_t JOURNAL_STALL_MS = 2000;   // nothing read by the host for this long: the rest of the journal is dropped
 static uint8_t curveSamples[CURVE_BYTES];        // the curve being written (not on the stack: 900 bytes)
 static SerialConsole *journalConsole = nullptr;  // the console whose journal finishJournalLine() ends
@@ -467,9 +472,17 @@ void SerialConsole::update(const Journal &journal, bool idle, bool journalTurn) 
   if (journalTurn) {
     continueJournal();
   }
+  if (collecting_ == LINE_DROPPED && (uint32_t)(millis() - droppedAt_) >= LINE_DROP_MS) {
+    collecting_ = 0;   // the line that was dropped never ended: what comes now is something else
+  }
   while (Serial.available() > 0) {
     const int command = Serial.read();
-    if (collecting_) {
+    if (collecting_ == LINE_DROPPED) {
+      if (command == '\n' || command == '\r') {
+        collecting_ = 0;
+      }
+      droppedAt_ = millis();
+    } else if (collecting_) {
       if (command == '\n' || command == '\r') {
         line_[length_] = '\0';
         const char kind = collecting_;
@@ -499,7 +512,8 @@ void SerialConsole::update(const Journal &journal, bool idle, bool journalTurn) 
       if (length_ < sizeof(line_) - 1) {
         line_[length_++] = (char)command;
       } else {
-        collecting_ = 0;   // far too long: noise, dropped
+        collecting_ = LINE_DROPPED;   // far too long: noise, dropped with what follows up to its newline
+        droppedAt_ = millis();
       }
     } else if (command == 's' || command == 'S') {
       platformTraceCommand(TRACE_COMMAND_SETTINGS);

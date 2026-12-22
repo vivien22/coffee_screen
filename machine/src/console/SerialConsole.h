@@ -161,7 +161,9 @@ class SerialConsole {
 
     char line_[32] = {};
     uint8_t length_ = 0;
-    char collecting_ = 0;       // 's' or 'w' was received: what follows is its line, not commands (0: commands)
+    char collecting_ = 0;       // the letter of a line (s, c, o, w, a) was received: what follows is its line, not commands (0: commands;
+                                // LINE_DROPPED: a line far too long, ignored up to its newline)
+    uint32_t droppedAt_ = 0;    // the last character of a dropped line (its end is not waited for ever)
     bool lineReady_ = false;
     char lineKind_ = 0;         // the letter that started the line ready (s or c)
 
