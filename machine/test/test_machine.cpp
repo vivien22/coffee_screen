@@ -931,6 +931,15 @@ static void steamTimeout(){
   for(int s=0;s<30;s++){ t+=1000; m.update(); }  CHECK(!m.snapshot().steaming);
   steamOff(m); CHECK(!m.snapshot().steaming && !m.snapshot().cooldown && !PUMPON);
   steamOn(m); CHECK(m.snapshot().steaming);
+  // a standby shorter than the timeout comes first, in the steaming mode; the timeout then wakes the machine for its cooldown: the pump
+  // never runs behind the welcome picture or a dark screen, and the start button stops it
+  mutableInForce(m).standbyMinutes=3; pushButton(m); releaseButton(m);
+  pump=false;
+  for(int s=0;s<3*60+10;s++){ t+=1000; m.update(); pump|=PUMPON; }
+  CHECK(m.snapshot().standby && m.snapshot().steaming && !pump);
+  for(int s=0;s<2*60 && !pump;s++){ t+=1000; m.update(); pump|=PUMPON; }
+  CHECK(pump && !m.snapshot().steaming && m.snapshot().cooldown && !m.snapshot().standby && screenOf(m).coolingDown());
+  pushButton(m); releaseButton(m); CHECK(!m.snapshot().cooldown && !PUMPON);
   printf("steam timeout: ok\n");
 }
 // The moves of the steam switch (the rest of the mode is in steaming() and steamTimeout())

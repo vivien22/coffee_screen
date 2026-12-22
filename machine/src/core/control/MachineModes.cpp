@@ -51,7 +51,10 @@ void MachineModes::enterSteaming() {
 // Back to the brewing through the cooldown: the boiler is at the steaming temperature, far above the brewing one. Cold water goes through it
 // and out of the grouphead in pulses until the probe is near the brewing setpoint (see BoilerCooldown.h); it also refills what the steam
 // took. The steaming screen stays meanwhile, COOLDOWN in place of STEAM.
+// The machine wakes up for it: the timeout may come during the standby (a standby shorter than the timeout), and the pump must not
+// run behind the welcome picture or a dark screen, where the start button would only wake the machine instead of stopping it.
 void MachineModes::leaveSteaming() {
+  wakeUp();
   m_.host.saveSettings();
   steaming_ = false;
   m_.host.saveSettings();   // the brewing setpoint

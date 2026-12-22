@@ -369,6 +369,9 @@ entries: add the new one and mark the old one superseded.
 - **2026-12-04, asked by the user.** The steaming screen stays during the cooldown with COOLDOWN in place of STEAM. The steaming
   timeout is 5 min (10 before) and leaves the mode THROUGH the cooldown too.
 - **2026-12-05, asked by the user.** The heater is OFF for the whole cooldown. The start button stops the cooldown.
+- **2026-12-22 (review).** The standby still comes in the steaming mode (the heater goes off), but the steaming timeout that
+  follows WAKES the machine for its cooldown: with a standby shorter than the timeout the pump ran behind the welcome picture, and
+  the start button only woke the machine. The standby comes back `standby` minutes after the cooldown.
 - **2026-11-26.** The Out sensor melted (steam back through the OPV return).
 - **Above about 120-130 °C the water turns to steam**: another system (why `pid-tuning` cuts the heater at 110 °C).
 
