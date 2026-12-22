@@ -413,6 +413,10 @@ entries: add the new one and mark the old one superseded.
   glyph '6' of `FontUnit`; the '/' of a profile name is the code ':' of `FontName`.
 - **2026-12-22, confirmed by the user.** The colours (byte order of the fast SPI output) and the backlight fades of the big changes
   of the screen are right on the board. It closes two notes of 2026-11-25.
+- **2026-12-22, asked by the user.** `BacklightOffAtBoot` was removed from `coffee_screen.ino` (a static object whose constructor
+  drove the backlight pin LOW by `digitalWrite` before `main()`). The pin is set to 0 by `beginDisplay()`, called by the start of
+  the interface in `CoffeeMachine::begin()`, and from then on it is driven by `analogWrite` only. Until that call the pin is in its
+  state after the reset: to be looked at on the screen at the next power-up (a flash before the welcome picture).
 - **2026-12-22.** The three Adafruit libraries are pinned in `platformio.ini` (GFX 2.0.1, BusIO 1.17.4, GC9A01A 1.2.0, commit
   `4ef00cc`): the machine ran with GFX 1.13.0 while a new download took the latest, so the CI, a new PC and the machine could
   differ. The code the firmware runs in the GFX is identical in 1.13.0 and 2.0.1. To be looked at on the screen after the next
