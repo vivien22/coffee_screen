@@ -163,7 +163,9 @@ static const int JOURNAL_TRIES = 3;
 static const uint32_t JOURNAL_RETRY_MS = 5000;
 static volatile int journalTries = 0;      // reads left, 0: nothing to read
 static volatile uint32_t journalAtMs = 0;
-static volatile bool quietRead = false;    // the bridge reads for itself: not shown in the console of /status
+// The bridge reads for itself (h every 2 s, the journal for its copy): the answer is not shown in the console of /status. Only the
+// answer: what else the R4 says meanwhile (the lines of a test that runs) is shown once the read is over (endAnswer()).
+static volatile bool quietRead = false;
 
 // The R4 update. An upload lands in `received`; once checked it becomes `image` (the two are swapped), the pending image: a refused
 // upload never spoils the one that waits for the R4.
@@ -197,21 +199,31 @@ static uint32_t askVersionAtMs = 0;
 
 // ---------------------------------------------------------------- R4
 
+// Adds text to the ring of /console. The caller holds consoleLock.
+static void consoleAdd(const char *text, size_t length) {
+  if (consoleRing == nullptr) {
+    return;
+  }
+  for (size_t i = 0; i < length; i++) {
+    consoleRing[(consoleTotal + i) % CONSOLE_SIZE] = text[i];
+  }
+  consoleTotal = consoleTotal + length;
+}
+
 // Runs in the USB task. The text of the R4 is kept while an answer is awaited; every line is looked at for TARE, an answer or not.
 static void onR4Data(const uint8_t *data, size_t length) {
-  if (!quietRead && consoleRing != nullptr && consoleLock != nullptr) {
-    xSemaphoreTake(consoleLock, portMAX_DELAY);
-    for (size_t i = 0; i < length; i++) {
-      consoleRing[(consoleTotal + i) % CONSOLE_SIZE] = (char)data[i];
-    }
-    consoleTotal = consoleTotal + length;
-    xSemaphoreGive(consoleLock);
-  }
-  if (collecting && answerLength + length <= ANSWER_SIZE) {
+  // Under the lock that askR4() and endAnswer() take: an answer never grows after its end, and no byte is lost or shown twice
+  xSemaphoreTake(consoleLock, portMAX_DELAY);
+  const bool kept = collecting && answerLength + length <= ANSWER_SIZE;
+  if (kept) {
     memcpy(answer + answerLength, data, length);
     answerLength = answerLength + length;
     lastDataMs = millis();
   }
+  if (!(quietRead && kept)) {   // a quiet read: shown by endAnswer(), without the answer itself
+    consoleAdd(reinterpret_cast<const char *>(data), length);
+  }
+  xSemaphoreGive(consoleLock);
 
   static char line[8 + VERSION_SIZE];
   static size_t lineLength = 0;
@@ -527,19 +539,17 @@ static bool hasReply() {
   return false;
 }
 
-// The performance line (command p) is complete on its line "PERF ...", ended
-static bool hasHeatLine() {
-  return answerLength >= 5 && memcmp(answer, "HEAT ", 5) == 0 && memchr(answer, '\n', answerLength) != nullptr;
-}
-
-static bool hasPerfLine() {
+// The performance line (command p) is complete on its line "PERF ...", the temperature (command h) on its line "HEAT ...", ended.
+// Anywhere in the answer: the R4 may say something else first (TARE, NEWSHOT, the lines of a test that runs).
+static bool hasLineStarting(const char *head) {
+  const size_t headLength = strlen(head);
   const size_t length = answerLength;
   size_t lineStart = 0;
   for (size_t i = 0; i < length; i++) {
     if (answer[i] != '\n') {
       continue;
     }
-    if (i - lineStart >= 5 && memcmp(answer + lineStart, "PERF ", 5) == 0) {
+    if (i - lineStart >= headLength && memcmp(answer + lineStart, head, headLength) == 0) {
       return true;
     }
     lineStart = i + 1;
@@ -700,13 +710,69 @@ static bool sendJournalCopy() {
   return true;
 }
 
-// Sends one command to the R4 and collects its text in `answer` until it is complete (see commandKind), the R4 goes or
-// ANSWER_TIMEOUT_MS. false: it could not be sent.
-static bool askR4(const char *command, int kind, bool &complete) {
+// The answer of a quiet read inside what was collected, answer[from..to): the line HEAT of h (kind 5), or the journal from its line
+// JOURNAL to its line END (to the end of the text if it was cut before). from == to: there is none.
+static void findQuietAnswer(int kind, size_t &from, size_t &to) {
+  const size_t length = answerLength;
+  from = length;
+  to = length;
+  bool inJournal = false;
+  size_t lineStart = 0;
+  for (size_t i = 0; i < length; i++) {
+    if (answer[i] != '\n') {
+      continue;
+    }
+    const char *line = answer + lineStart;
+    size_t lineLength = i - lineStart;
+    if (lineLength > 0 && line[lineLength - 1] == '\r') {
+      lineLength--;
+    }
+    if (kind == 5) {
+      if (lineLength >= 5 && memcmp(line, "HEAT ", 5) == 0) {
+        from = lineStart;
+        to = i + 1;
+        return;
+      }
+    } else if (!inJournal) {
+      if (lineLength == 7 && memcmp(line, "JOURNAL", 7) == 0) {
+        inJournal = true;
+        from = lineStart;
+      }
+    } else if (lineLength == 3 && memcmp(line, "END", 3) == 0) {
+      to = i + 1;
+      return;
+    }
+    lineStart = i + 1;
+  }
+}
+
+// The end of an answer: nothing is added to it after this. What a quiet read kept from /console and is not its answer goes there
+// now, before anything the R4 says next.
+static void endAnswer(int kind) {
+  xSemaphoreTake(consoleLock, portMAX_DELAY);
+  collecting = false;
+  if (quietRead) {
+    size_t from = 0, to = 0;
+    findQuietAnswer(kind, from, to);
+    consoleAdd(answer, from);
+    consoleAdd(answer + to, answerLength - to);
+    quietRead = false;
+  }
+  answer[answerLength] = '\0';
+  xSemaphoreGive(consoleLock);
+}
+
+// Sends one command to the R4 and collects its text in `answer` (ended by a zero) until it is complete (see commandKind), the R4
+// goes or ANSWER_TIMEOUT_MS. quiet: the answer is not shown in /console (h and j only, see findQuietAnswer()). false: it could not
+// be sent.
+static bool askR4(const char *command, int kind, bool quiet, bool &complete) {
   char line[48];
   snprintf(line, sizeof(line), "%s\n", command);
+  xSemaphoreTake(consoleLock, portMAX_DELAY);
   answerLength = 0;
+  quietRead = quiet;
   collecting = true;
+  xSemaphoreGive(consoleLock);
   const bool sent = writeToR4(line);
   const uint32_t start = millis();
   complete = false;
@@ -714,14 +780,14 @@ static bool askR4(const char *command, int kind, bool &complete) {
     if (kind == 4) {
       complete = answerLength > 0 && millis() - lastDataMs >= FREE_ANSWER_QUIET_MS;
     } else {
-      complete = kind == 5 ? hasHeatLine() : kind == 3 ? hasPerfLine() : kind == 2 ? hasReply() : endsWithEnd();
+      complete = kind == 5 ? hasLineStarting("HEAT ") : kind == 3 ? hasLineStarting("PERF ") : kind == 2 ? hasReply() : endsWithEnd();
     }
     if (complete) {
       break;
     }
     delay(20);
   }
-  collecting = false;
+  endAnswer(kind);
   return sent;
 }
 
@@ -738,9 +804,7 @@ static void exchange(const char *command, int kind) {
   }
 
   bool complete = false;
-  quietRead = kind == 5;   // asked every 2 s: not in /console
-  const bool sent = askR4(command, kind, complete);
-  quietRead = false;
+  const bool sent = askR4(command, kind, kind == 5, complete);   // h is asked every 2 s: not in /console
 
   if (answerLength == 0) {
     if (journal && sendJournalCopy()) {
@@ -749,7 +813,6 @@ static void exchange(const char *command, int kind) {
     web.send(504, "text/plain", sent ? "No answer from the Nano R4.\n" : "Could not send to the Nano R4.\n");
     return;
   }
-  answer[answerLength] = '\0';
   web.send_P(complete ? 200 : 206, "text/plain", answer);   // a cut answer is still shown, and says so
   if (journal && complete) {
     keepJournal(answer, answerLength);   // after the answer: the flash write takes a moment
@@ -763,10 +826,8 @@ static void refreshJournal() {
   }
   journalTries = journalTries - 1;
   journalAtMs = millis() + JOURNAL_RETRY_MS;
-  quietRead = true;
   bool complete = false;
-  askR4("j", 1, complete);
-  quietRead = false;
+  askR4("j", 1, true, complete);
   if (complete) {
     keepJournal(answer, answerLength);
     journalTries = 0;
