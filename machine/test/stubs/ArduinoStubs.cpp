@@ -1,4 +1,4 @@
-// The Arduino API of the host tests (and of tools/render_screens): a clock, the pins and the few library objects
+// The Arduino API of the host tests (and of tools/display/render_screens): a clock, the pins and the few library objects
 // the code uses. The tests drive it through stubNow and stubPins (declared in Arduino.h, see TestSupport.h).
 // Link it with every test program.
 #include <stdio.h>

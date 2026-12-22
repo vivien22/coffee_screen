@@ -1,5 +1,5 @@
 // ScreenRig: a ScreenController with the ParameterEditor and the ParameterPanel the machine gives it, for the tests of the screen
-// alone and tools/render_screens.cpp.
+// alone and tools/display/render_screens.cpp.
 //
 // The screen does not own the settings being edited: the user interface does (ui/ParameterEditor), and it changes them through
 // ui/ParameterPanel (the editor first, then the screen told); the screen reads them through the DraftView the editor is

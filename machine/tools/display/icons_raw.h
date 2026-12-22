@@ -1,11 +1,11 @@
 // The icons of the coffee screen as 4-bit opacity masks (2 pixels per byte): the readable source of the data of
-// src/user/display/IconsData.h, which holds them compressed. Edit the icons here, then run ./tools/compress_icons.sh.
+// src/user/display/IconsData.h, which holds them compressed. Edit the icons here, then run ./tools/display/compress_icons.sh.
 //
 // Pixel i: byte i/2, bits 7-4 for the first pixel of the byte, then 3-0.
 // 0 = background, 15 = full color, between = that many 15ths of the icon color (smooth edges).
 // The thermometer, the drop, the clock and the steam are smoothed 4-level drawings: their contour rebuilt at 16 times the resolution,
 // then reduced to 16 levels, at 88 % of their first size (room for the progress arc). The welcome picture is drawn from the vector
-// (Twemoji, see tools/welcome_from_svg.py): flat tones 5, 10 and 15, the side of the saucer at level 7, the other levels on its
+// (Twemoji, see tools/display/welcome_from_svg.py): flat tones 5, 10 and 15, the side of the saucer at level 7, the other levels on its
 // edges only.
 #pragma once
 #include <stdint.h>
@@ -162,7 +162,7 @@ const uint8_t ICON_CLOCK[] PROGMEM = {
   0x00, 0x00,
 };
 
-// The welcome picture (shown WELCOME_MS at start-up), made from a PNG by tools/png_to_icon.ps1, 96 x 96:
+// The welcome picture (shown WELCOME_MS at start-up), first made from a PNG, 96 x 96:
 // the coffee is level 5, the rim, the handle and the saucer 10, the cup and the steam 15 (smoothed afterwards, see above).
 #define ICON_STEAM_WIDTH 32
 #define ICON_STEAM_HEIGHT 35

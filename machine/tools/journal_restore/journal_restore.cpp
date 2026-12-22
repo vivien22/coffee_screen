@@ -1,10 +1,10 @@
 // journal_restore: writes a saved journal back into the EEPROM of the machine: the entries (with their numbers) and their flow curves,
-// from tools/journal_restore_data.h (made by tools/journal_restore_gen.py from the text of the journal). The settings are not touched.
+// from tools/journal_restore/journal_restore_data.h (made by tools/journal_restore/journal_restore_gen.py from the text of the journal). The settings are not touched.
 // Only into an EMPTY journal (after pio run -e journal_clear -t upload): it refuses otherwise. Flash it with:
 // pio run -e journal_restore -t upload, then flash the machine again: pio run -t upload.
 #include <Arduino.h>
-#include "../src/core/storage/Journal.h"
-#include "../src/core/control/ExtractionController.h"   // the phases (ExtractionState)
+#include "../../src/core/storage/Journal.h"
+#include "../../src/core/control/ExtractionController.h"   // the phases (ExtractionState)
 
 struct RestoredEntry {
   uint8_t reason, phase, target, preinfusion, wait, duration;

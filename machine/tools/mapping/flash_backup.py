@@ -2,9 +2,9 @@
 """Carries the settings and what the machine learned over a change of the layout of the data flash (storage/FlashMap.h), through the
 console of the machine as the bridge gives it (GET /command?c=...): the firmware has no migration.
 
-    python tools/flash_backup.py save <folder>      BEFORE flashing: the answers of the machine, as text files
+    python tools/mapping/flash_backup.py save <folder>      BEFORE flashing: the answers of the machine, as text files
     (flash the new firmware: its zones take their defaults)
-    python tools/flash_backup.py restore <folder>   AFTER: every value is set again, then read back and compared
+    python tools/mapping/flash_backup.py restore <folder>   AFTER: every value is set again, then read back and compared
 
 What is carried: every line SET of "s" and of "s @<slot>" for each profile (the settings, the stop delays, the losses, the first drop)
 and the pressure of the OPV shown by "b". What is only kept as text: the journal (j), the log of the restarts (p), the version (v).

@@ -32,7 +32,7 @@ struct IconBits {
 };
 
 // Draw an icon stored as 4-bit opacity (16 levels), compressed (PROGMEM), row by row. The data is a stream of tokens
-// (tools/compress_icons.cpp writes it from tools/icons_raw.h):
+// (tools/display/compress_icons.cpp writes it from tools/display/icons_raw.h):
 // the first two bits are the kind of the token:
 //     00 nnnnn           nnnnn + 1 pixels of level 0 (the background)
 //     11 nnnn            nnnn + 1 pixels of level 15 (the full color)

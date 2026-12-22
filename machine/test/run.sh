@@ -87,11 +87,11 @@ for t in test/test_*.cpp; do
   [ $rc -eq 0 ] || status=1
   # docs/flash_map.html is generated from that test: it must be the map of this firmware
   if [ "$n" = test_flash_map ] && [ $rc -eq 0 ]; then
-    "$B/$n" --page tools/flash_map_template.html | tr -d '\r' >"$B/flash_map.html"
+    "$B/$n" --page tools/mapping/flash_map_template.html | tr -d '\r' >"$B/flash_map.html"
     if tr -d '\r' <docs/flash_map.html | cmp -s - "$B/flash_map.html"; then
       echo "flash map: docs/flash_map.html is up to date"
     else
-      echo "FAIL: docs/flash_map.html is not the map of this firmware: run ./tools/flash_map.sh and commit the page"
+      echo "FAIL: docs/flash_map.html is not the map of this firmware: run ./tools/mapping/flash_map.sh and commit the page"
       status=1
     fi
   fi

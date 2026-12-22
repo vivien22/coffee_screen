@@ -289,10 +289,10 @@ entries: add the new one and mark the old one superseded.
   settings; the loss of a profile, which the machine corrects, is kept with the learned values for that reason. What an extraction
   taught is ONE block operation (it was one per value). The steaming temperature and the duration of "Time" are one byte. The curves
   lose 113 bytes (6912). The addresses given in the older entries of this file are those of before.
-- **2026-12-22.** The values of the machine were carried over that change through the console (`tools/flash_backup.py`: read, flash,
+- **2026-12-22.** The values of the machine were carried over that change through the console (`tools/mapping/flash_backup.py`: read, flash,
   set again, compare), as asked by the user; the firmware still has no migration. `s opv <bar>` was added for it.
 - **2026-12-22, asked by the user.** The map of the data flash is a picture kept in the repository (`docs/flash_map.html`), rewritten by
-  `tools/flash_map.sh` only when the map changed. The addresses are not copied: `test/test_flash_map.cpp` saves each value and looks at
+  `tools/mapping/flash_map.sh` only when the map changed. The addresses are not copied: `test/test_flash_map.cpp` saves each value and looks at
   the bytes it touched, and fails when two values share a byte.
 
 ## 7. Console, phone, bridge and app
@@ -481,7 +481,8 @@ entries: add the new one and mark the old one superseded.
 - **2026-12-06, mockup validated by the user.** With the transducer, the top of the screen is compact during anything that runs: a
   pressure row and a smaller temperature row.
 - **Icons.** 4 bits per pixel since 2026-11-24 (thermometer, drop and clock smoothed from the 4-level ones), the steam and the
-  welcome picture on 2026-12-03. `png_to_icon.ps1` still writes only the levels 0, 5, 10, 15: a picture made with it has 4 levels.
+  welcome picture on 2026-12-03. `png_to_icon.ps1` (4 levels only) was removed on 2026-12-22: the welcome picture comes from
+  `tools/display/welcome_from_svg.py`.
 - **Fonts.** Regenerated on 2026-12-05 from a Poppins-Bold.ttf that gives the same glyphs as before. The "/" of "ml/s" is the
   glyph '6' of `FontUnit`; the '/' of a profile name is the code ':' of `FontName`.
 - **2026-12-22, confirmed by the user.** The colours (byte order of the fast SPI output) and the backlight fades of the big changes

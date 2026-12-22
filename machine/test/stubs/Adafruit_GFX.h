@@ -1,6 +1,6 @@
 // Adafruit_GFX stand-in for the host: draws into a 240 x 240 RGB565 frame buffer. It only has what Display.cpp calls: rectangles,
 // and the window and bursts of the driver (the texts are drawn by Display.cpp itself, from the masks of Fonts.h). Used by
-// tools/render_screens.cpp (the pictures of the documentation) and by test/test_display.cpp. A program that links Display.cpp must
+// tools/display/render_screens.cpp (the pictures of the documentation) and by test/test_display.cpp. A program that links Display.cpp must
 // define frameBuffer.
 #pragma once
 #include "Arduino.h"

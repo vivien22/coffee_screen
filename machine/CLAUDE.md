@@ -82,7 +82,7 @@ dated notes, no history here.
   block 7. What an extraction writes never goes in the block of the settings (a power cut during a write loses the block):
   `test_flash_map` checks it. A new value takes a free place of its zone.
 - No EEPROM versioning or migration in the firmware. When the layout of a zone changes, change its marker (`SETTINGS_MAGIC`,
-  `LEARNED_SIGNATURE`: the zone takes its defaults once) and carry the values of the machine over: `python tools/flash_backup.py save
+  `LEARNED_SIGNATURE`: the zone takes its defaults once) and carry the values of the machine over: `python tools/mapping/flash_backup.py save
   <folder>` BEFORE flashing, `restore <folder>` after. When the layout of the journal or of the curves changes, `pio run -e
   journal_clear -t upload` once before flashing the machine (it erases the journal and the curves, the rest is kept).
 - Profile slots: the flash holds the `"slot"` of the JSON, never the index of the menu. NEVER change or reuse a slot; a new profile
@@ -119,13 +119,13 @@ dated notes, no history here.
 | After a change of | Run |
 |---|---|
 | anything | `sh tools/check.sh` from the root: every line `ok`; note the RAM and the flash |
-| `src/user/display/`, a font, an icon | `./tools/render_screens.sh`: the PNGs of `docs/images` must stay identical unless the look was meant to change. It needs Pillow: on this PC `PYTHON=/c/Espressif/tools/python/python sh tools/render_screens.sh` (`python3` is a Store stub; no `-I`, which hides the user site) |
-| `tools/icons_raw.h` | `./tools/compress_icons.sh` (writes `src/user/display/IconsData.h` and checks it), then `render_screens.sh` |
+| `src/user/display/`, a font, an icon | `./tools/display/render_screens.sh`: the PNGs of `docs/images` must stay identical unless the look was meant to change. It needs Pillow: on this PC `PYTHON=/c/Espressif/tools/python/python sh tools/display/render_screens.sh` (`python3` is a Store stub; no `-I`, which hides the user site) |
+| `tools/display/icons_raw.h` | `./tools/display/compress_icons.sh` (writes `src/user/display/IconsData.h` and checks it), then `render_screens.sh` |
 | a font | `python tools/generate_fonts.py Poppins-Bold.ttf` (the URL of the TTF is in the script), then `render_screens.sh` |
-| what is kept in the data flash (an address, a value, a default) | `./tools/flash_map.sh` (writes `docs/flash_map.html`; `run.sh` checks that it is up to date). A NEW value is added to `buildMap()` and `testReadBack()` of `test/test_flash_map.cpp` first |
+| what is kept in the data flash (an address, a value, a default) | `./tools/mapping/flash_map.sh` (writes `docs/flash_map.html`; `run.sh` checks that it is up to date). A NEW value is added to `buildMap()` and `testReadBack()` of `test/test_flash_map.cpp` first |
 | `docs/profiles/*.json` | `tools/profile_to_header.py` (writes `src/common/model/Profiles.h`; `run.sh` checks that it is up to date) |
 | a new identification of the boiler | `tools/mpc/plants.py`, then `tools/mpc/export_firmware.py` (writes `src/core/boiler/BoilerModel.h`), then the host tests |
-| the welcome picture | `tools/welcome_from_svg.py`, then `compress_icons.sh` and `render_screens.sh` |
+| the welcome picture | `tools/display/welcome_from_svg.py`, then `compress_icons.sh` and `render_screens.sh` |
 | the journal page, the `j` or `s` answers | the bridge and the app are concerned too (root `CLAUDE.md`) |
 
 ## Behaviour decided by the user: ask before changing

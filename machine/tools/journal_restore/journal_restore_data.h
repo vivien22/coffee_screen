@@ -1,17 +1,17 @@
-// Written by tools/journal_restore_gen.py from docs/calibration/journal_2026-11-28.txt: do not edit.
+// Written by tools/journal_restore/journal_restore_gen.py from docs/calibration/journal_2026-11-28.txt: do not edit.
 // reason, phase, target, preinfusion, wait, duration, inTenths, outTenths, loss (ml), cup, delay100, tempStart, tempEnd, cal
 static const RestoredEntry RESTORED_ENTRIES[] = {
   {END_USER, EXTRACTION_PREINFUSION, 60, 40, 5, 2, 0, 0, 58, 0, 37, 17, 17, 0},   // #0
   {END_NO_WATER, EXTRACTION_PREINFUSION, 60, 40, 5, 5, 0, 0, 58, 0, 37, 17, 17, 0},   // #1
   {END_TARGET, EXTRACTION_RUNNING, 60, 40, 5, 42, 1592, 421, 58, 59, 37, 90, 85, 62},   // #2
   {END_TARGET, EXTRACTION_RUNNING, 60, 40, 5, 29, 1179, 21, 56, 60, 36, 90, 83, 49},   // #3
-  {END_USER, EXTRACTION_PREINFUSION, 60, 40, 5, 1, 40, 0, 64, 0, 36, 88, 89, 0},   // #4
-  {END_USER, EXTRACTION_PREINFUSION_WAIT, 60, 40, 5, 10, 427, 22, 64, 0, 36, 128, 119, 0},   // #5
-  {END_USER, EXTRACTION_PREINFUSION, 60, 40, 5, 1, 0, 0, 64, 0, 36, 88, 88, 0},   // #6
-  {END_USER, EXTRACTION_PREINFUSION, 60, 40, 5, 0, 0, 0, 64, 0, 36, 88, 88, 0},   // #7
-  {END_NO_WATER, EXTRACTION_PREINFUSION, 60, 40, 5, 5, 0, 0, 64, 0, 36, 88, 87, 0},   // #8
-  {END_NO_WATER, EXTRACTION_PREINFUSION, 60, 40, 5, 5, 0, 9, 64, 0, 36, 113, 112, 0},   // #9
-  {END_USER, EXTRACTION_PREINFUSION, 60, 40, 5, 0, 0, 1, 64, 0, 36, 98, 98, 0},   // #10
+  {END_USER, EXTRACTION_PREINFUSION, 60, 40, 5, 1, 40, 0, 0, 0, 36, 88, 89, 0},   // #4
+  {END_USER, EXTRACTION_PREINFUSION_WAIT, 60, 40, 5, 10, 427, 22, 0, 0, 36, 128, 119, 0},   // #5
+  {END_USER, EXTRACTION_PREINFUSION, 60, 40, 5, 1, 0, 0, 0, 0, 36, 88, 88, 0},   // #6
+  {END_USER, EXTRACTION_PREINFUSION, 60, 40, 5, 0, 0, 0, 0, 0, 36, 88, 88, 0},   // #7
+  {END_NO_WATER, EXTRACTION_PREINFUSION, 60, 40, 5, 5, 0, 0, 0, 0, 36, 88, 87, 0},   // #8
+  {END_NO_WATER, EXTRACTION_PREINFUSION, 60, 40, 5, 5, 0, 9, 0, 0, 36, 113, 112, 0},   // #9
+  {END_USER, EXTRACTION_PREINFUSION, 60, 40, 5, 0, 0, 1, 0, 0, 36, 98, 98, 0},   // #10
   {END_TARGET, EXTRACTION_RUNNING, 60, 40, 5, 38, 1479, 235, 64, 60, 39, 90, 85, 49},   // #11
 };
 

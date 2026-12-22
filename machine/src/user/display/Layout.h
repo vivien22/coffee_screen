@@ -178,6 +178,6 @@ inline int16_t profileDotX(uint8_t index, uint8_t count) { return 120 + (int16_t
 
 // ============================ 3. Icons (compressed 4-bit opacity) ============================
 // 0 = background, 1 = 1/3 of the icon color, 2 = 2/3, 3 = full color. The data (size of each icon, then a bit
-// stream of runs, read by drawIcon() in Display.cpp) is generated from tools/icons_raw.h by
-// ./tools/compress_icons.sh: edit the icons there, not here.
+// stream of runs, read by drawIcon() in Display.cpp) is generated from tools/display/icons_raw.h by
+// ./tools/display/compress_icons.sh: edit the icons there, not here.
 #include "IconsData.h"

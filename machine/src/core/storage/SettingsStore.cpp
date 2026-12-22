@@ -8,7 +8,7 @@
 #include <string.h>
 
 // The marker only tells a written zone from a blank or an older one. There is no migration of older layouts: change the value when
-// the layout of the zone changes, the settings then take their defaults once (tools/flash_backup.py carries them over).
+// the layout of the zone changes, the settings then take their defaults once (tools/mapping/flash_backup.py carries them over).
 static const uint8_t SETTINGS_MAGIC = 0xA9;   // 0xA9: the two zones of FlashMap.h
 static const uint8_t LEARNED_SIGNATURE[LEARNED_SIGNATURE_SIZE] = {'L', 'R', 'N', '1'};
 

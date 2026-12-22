@@ -8,7 +8,7 @@
 #   https://github.com/google/fonts/raw/main/ofl/poppins/Poppins-Bold.ttf
 # Needs Python 3 with Pillow (with FreeType).
 #
-# Each glyph is a mask of 4 bits per pixel (16 levels of opacity, as the icons of tools/icons_raw.h): 0 = background, 15 = full color,
+# Each glyph is a mask of 4 bits per pixel (16 levels of opacity, as the icons of tools/display/icons_raw.h): 0 = background, 15 = full color,
 # 2 pixels per byte, the first pixel of a byte in the high bits, the pixels row after row. The glyphs are drawn 8 times larger,
 # reduced by the mean of 8 x 8 pixels, then the opacity is rounded to 16 levels. The sizes are those of the pixel
 # fonts the screen first had, reduced to 88 % to leave room inside the progress arc (the height of the ink of a digit: 41 px large,

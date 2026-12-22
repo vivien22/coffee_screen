@@ -1,5 +1,5 @@
 // The welcome picture and the three icons, drawn by the real decoder of Display.cpp (compressed data of IconsData.h),
-// are exactly the 2-bit source of tools/icons_raw.h. The welcome picture is looked at while it is shown (before
+// are exactly the 2-bit source of tools/display/icons_raw.h. The welcome picture is looked at while it is shown (before
 // endWelcome()), and the screen after its end.
 #include <cstdio>
 #include <vector>
@@ -14,7 +14,7 @@
 #define ICON_WELCOME RAW_WELCOME
 #define ICON_GAUGE RAW_GAUGE
 #define ICON_THERMOMETER_SMALL RAW_THERMOMETER_SMALL
-#include "../tools/icons_raw.h"
+#include "../tools/display/icons_raw.h"
 #include "TestSupport.h"
 
 uint16_t frameBuffer[240 * 240];

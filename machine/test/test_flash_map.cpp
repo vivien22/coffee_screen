@@ -3,7 +3,7 @@
 // It fails when two values share a byte, when a value is cut in pieces, or when what was saved is not read back once all is saved.
 //
 //   test_flash_map                    the checks
-//   test_flash_map --page <template>  the checks, then the page docs/flash_map.html on the output (tools/flash_map.sh)
+//   test_flash_map --page <template>  the checks, then the page docs/flash_map.html on the output (tools/mapping/flash_map.sh)
 //
 // A value ADDED to the storage has to be added to buildMap(): the test cannot guess it exists.
 // The power cut at the end is the reason of the two zones (storage/FlashMap.h): a block lost takes only what is in it.

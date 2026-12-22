@@ -1,6 +1,6 @@
 /*
   FlashMap: where everything is in the data flash of the R4 (8192 bytes, in blocks of 1 KB). The picture of every byte is
-  docs/flash_map.html, made by tools/flash_map.sh from what the firmware really writes (test/test_flash_map.cpp).
+  docs/flash_map.html, made by tools/mapping/flash_map.sh from what the firmware really writes (test/test_flash_map.cpp).
 
   A write erases and programs a WHOLE block, and a power cut during it can lose the block. So what is written after every extraction
   is kept away from what the user set, which is only written when it is changed:
