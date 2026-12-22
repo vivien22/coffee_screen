@@ -727,6 +727,8 @@ new loss = loss + 0.75 × (measured loss − loss)       kept between 0 and 200 
 ```
 
 CAL appears 2 s after the end of the extraction (the water of the stop is counted first) and is set in the settings mode only.
+A flush started during those 2 s (5 s on the scale) cuts the count short: CAL is not offered for that extraction and the weight of the
+scale corrects nothing, its volume being the one at the stop of the pump.
 A **turn of the encoder over the result** (30 s) ends its display and opens the profile screen; it does nothing during those first
 2 s. Choosing another profile withdraws CAL: the weight of that cup must not correct the loss of another profile.
 The next extraction, a warm up and settings changed from the phone withdraw it too. A CAL withdrawn while it is being set is NOT validated: the edit ends and the volume is selected again,

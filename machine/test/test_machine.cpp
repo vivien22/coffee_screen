@@ -2893,4 +2893,24 @@ static void journalSentWhileWritten(){
   Serial.in.clear(); Serial.out.clear();
 }
 
-int main(){ selectButton(); SPI.hook=answer; probeAt(93.0); scenario(); water(); selectRefused(); autoSave(); noWater(); temperatureError(); startup(); manualMode(); calibration(); turnOverResult(); startButton(); journal(); coldBoiler(); remoteSettings(); bootLog(); steaming(); steamTimeout(); steamSwitch(); flashOutsideExtraction(); stopDelay(); weighed(); weighedArc(); standby(); boilerOff(); overpressure(); profiles(); ownValuesAndCycle(); manualAndTime(); pressureCalibration(); opvSeries(); valveByHand(); settingsNavigation(); holdArc(); tare(); startOnTare(); writesBeforeThePump(); calWithdrawnThenValidated(); calWithdrawnValidatedAtNextStart(); weightWithoutOffer(); scaleBattery(); regulationGrid(); pumpPassesCounted(); journalAndScreenApart(); slowPassJournaled(); screenOffNever(); journalNotified(); settledShownThenWritten(); journalKeepsItsSettings(); modesFollowed(); draftAndInForce(); startsSeen(); requestOrder(); gesturesOnSnapshot(); snapshot(); consoleOnSnapshot(); calibrationAtStart(); calibrationLinesWait(); consolePassBudget(); outputsAndStarts(); journalSentWhileWritten(); printf(fails?"%d FAIL\n":"ALL OK\n",fails); return fails!=0; }
+// A flush started while the water after the stop is still counted: the count is cut short, so the volume of that extraction is not
+// final and teaches nothing (no CAL offered, the loss stays)
+static void flushCutsSettle(){
+  memset(EEPROM.mem,0xFF,64); SettingsStore st; st.load(); SAVE(st,preinfusion,0); SAVE(st,preinfusionWait,0); SAVE(st,flush,3);
+  CoffeeMachine m; t=1000; m.begin();
+  pressStart(m); unsigned long t0=t;
+  for(int i=0;i<600 && extractionOf(m).isActive();i++){ t+=100; flowOf(m).in=(t-t0)*0.003f; flowOf(m).out=0; m.update(); }
+  for(int i=0;i<3;i++){ t+=100; m.update(); }
+  CHECK(m.snapshot().state==EXTRACTION_FINISHED && m.snapshot().settlePending);
+  pushSelect(m,PUSH_SHORT); CHECK(extractionOf(m).isFlush());                       // the flush is not refused
+  for(int i=0;i<80;i++){ t+=100; m.update(); }                                      // the flush ends, and long after
+  CHECK(!extractionOf(m).isActive() && !m.snapshot().settlePending);
+  CHECK(!extractionOf(m).calibratable() && !editor(m).calibrationAvailable());
+  CHECK(savedLoss()==DEFAULT_LOSS_ML);
+  { Journal jj; JournalEntry je; CHECK(jj.read(0,je) && je.reason==END_TARGET); }   // its line is in the journal all the same
+  // the next extraction is offered again
+  runAuto(m); CHECK(extractionOf(m).calibratable() && editor(m).calibrationAvailable());
+  printf("flush during the settle: ok\n");
+}
+
+int main(){ selectButton(); SPI.hook=answer; probeAt(93.0); scenario(); water(); selectRefused(); autoSave(); noWater(); temperatureError(); startup(); manualMode(); calibration(); flushCutsSettle(); turnOverResult(); startButton(); journal(); coldBoiler(); remoteSettings(); bootLog(); steaming(); steamTimeout(); steamSwitch(); flashOutsideExtraction(); stopDelay(); weighed(); weighedArc(); standby(); boilerOff(); overpressure(); profiles(); ownValuesAndCycle(); manualAndTime(); pressureCalibration(); opvSeries(); valveByHand(); settingsNavigation(); holdArc(); tare(); startOnTare(); writesBeforeThePump(); calWithdrawnThenValidated(); calWithdrawnValidatedAtNextStart(); weightWithoutOffer(); scaleBattery(); regulationGrid(); pumpPassesCounted(); journalAndScreenApart(); slowPassJournaled(); screenOffNever(); journalNotified(); settledShownThenWritten(); journalKeepsItsSettings(); modesFollowed(); draftAndInForce(); startsSeen(); requestOrder(); gesturesOnSnapshot(); snapshot(); consoleOnSnapshot(); calibrationAtStart(); calibrationLinesWait(); consolePassBudget(); outputsAndStarts(); journalSentWhileWritten(); printf(fails?"%d FAIL\n":"ALL OK\n",fails); return fails!=0; }

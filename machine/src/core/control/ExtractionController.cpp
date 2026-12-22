@@ -128,6 +128,7 @@ bool ExtractionController::beginExtraction_(uint32_t pressTime, bool weigh) {
   finishedNormally_ = false;
   completed_ = false;
   degraded_ = false;
+  settleCut_ = false;
   carriedMl_ = carriedArc_ = 0.0f;
   endReason_ = END_NONE;
   finalInMl_ = finalOutMl_ = 0.0f;
@@ -734,6 +735,7 @@ void ExtractionController::settle(uint32_t now) {
   // The pump started again (flush, warm up) or a new extraction began: the water that comes is not the one of the stop any more
   if (state_ != EXTRACTION_FINISHED) {
     cup_.source().cancelSettle();
+    settleCut_ = true;   // the volume of that extraction stays the one at the stop of the pump: it teaches nothing (calibratable())
     return;
   }
   if (!cup_.source().settle(now)) {

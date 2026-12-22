@@ -195,6 +195,9 @@ entries: add the new one and mark the old one superseded.
   defined. Superseded on 2026-12-22: the estimate was removed (next entry).
 - **2026-12-22, asked by the user.** The Out sensor is mandatory: the option `FLOW_OUT_SENSOR` and the estimate of the OPV water
   (`volume/OutEstimate.h`, `test_out_estimate`) were removed.
+- **2026-12-22 (review).** A flush started while the water after the stop is still counted is NOT refused (the push must be felt),
+  but it cuts the count short: that extraction is no longer calibratable (no CAL offered, no correction by the weight of the scale,
+  nothing learned of barloss or the first drop). Its line of the journal keeps the volume at the stop of the pump.
 - **Open points (2026-12-06).** Flow pumps measure In (not In - Out); the stop delay of the scale is shared by all profiles;
   `PUMP_START_LEVEL` 45 is a guess (2026-12-08: the pump starts at 42 % without pressure).
 
