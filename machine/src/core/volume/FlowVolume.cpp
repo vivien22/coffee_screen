@@ -7,9 +7,6 @@ FlowVolume::FlowVolume(FlowSensor &flow) : flow_(flow) {
 
 void FlowVolume::begin() {
   flow_.startExtraction();
-#ifndef FLOW_OUT_SENSOR
-  outEstimate_.reset();
-#endif
   stopDelay_.cancel();   // a new extraction ends the measure of the previous one
   puckFull_ = pressureRising_ = pressureSeen_ = false;
   firstDropOn_ = false;   // the extraction says it after begin()
@@ -38,15 +35,8 @@ void FlowVolume::watchPressure(uint32_t elapsedMs, float bar, bool valid) {
   }
 }
 
-// The flow sensor first, then the estimate of the water of the OPV, which reads the volume In.
-void FlowVolume::update(uint32_t now, bool pressurePhase) {
+void FlowVolume::update(uint32_t, bool) {
   flow_.update();
-#ifndef FLOW_OUT_SENSOR
-  outEstimate_.update(now, flow_.getVolumeIn(), pressurePhase);
-#else
-  (void)now;
-  (void)pressurePhase;
-#endif
 }
 
 void FlowVolume::end() {

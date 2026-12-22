@@ -192,7 +192,9 @@ entries: add the new one and mark the old one superseded.
 - **2026-11-26 / 2026-11-28.** Without the Out sensor, Out is ESTIMATED (`volume/OutEstimate.h`): 1.10 x (5.48 - flow In) (5.15
   before the In factor of 2026-12-02), in the main phase without limit and in MANUAL, 3 s after the phase starts. Fitted on journal
   extraction #2 only (the user asked to use only that one): 35.2 ml estimated, 35.0 measured. Not used while `FLOW_OUT_SENSOR` is
-  defined.
+  defined. Superseded on 2026-12-22: the estimate was removed (next entry).
+- **2026-12-22, asked by the user.** The Out sensor is mandatory: the option `FLOW_OUT_SENSOR` and the estimate of the OPV water
+  (`volume/OutEstimate.h`, `test_out_estimate`) were removed.
 - **Open points (2026-12-06).** Flow pumps measure In (not In - Out); the stop delay of the scale is shared by all profiles;
   `PUMP_START_LEVEL` 45 is a guess (2026-12-08: the pump starts at 42 % without pressure).
 

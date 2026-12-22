@@ -1,7 +1,6 @@
 /*
-  FlowVolume: the Volume of the machine without a scale. The water is In - Out of the flow sensors (Out is the sensor, or the
-  estimate of OutEstimate.h without it), the cup is that water minus the loss (see "The target volume" in Config.h), and the
-  pump is stopped before the target by the delay StopDelay.h learns.
+  FlowVolume: the Volume of the machine without a scale. The water is In - Out of the flow sensors, the cup is that water minus the loss (see "The
+  target volume" in Config.h), and the pump is stopped before the target by the delay StopDelay.h learns.
   The flow sensor is shared with the rest of the machine (the no-flow safety and the flow limit read the volume In).
 */
 
@@ -11,7 +10,6 @@
 #include "../../hw/drivers/FlowSensor.h"
 #include "Volume.h"
 #include "StopDelay.h"
-#include "OutEstimate.h"
 #include "FirstDrop.h"
 
 class FlowVolume : public Volume {
@@ -46,14 +44,14 @@ class FlowVolume : public Volume {
     // All that is not in the cup, for the journal and the arc
     float effectiveLossMl() const { return puckFull_ ? pressureOffsetMl() + barLossMl_ : lossMl_; }
 
-    float waterMl() override { return flow_.getNetVolume() - estimatedOutMl(); }
-    float waterLiveMl() override { return flow_.getNetVolumeLive() - estimatedOutMl(); }
-    float waterRateMlPerSec() override { return (flow_.getInflowRate() - outRateMlPerMin()) / 60.0f; }
+    float waterMl() override { return flow_.getNetVolume(); }
+    float waterLiveMl() override { return flow_.getNetVolumeLive(); }
+    float waterRateMlPerSec() override { return (flow_.getInflowRate() - flow_.getOutflowRate()) / 60.0f; }   // the sensors return ml/min
 
     float cupRateMlPerSec() override { return waterRateMlPerSec(); }
 
     float inMl() override { return flow_.getVolumeIn(); }
-    float outMl() override { return flow_.getVolumeOut() + estimatedOutMl(); }
+    float outMl() override { return flow_.getVolumeOut(); }
 
     uint16_t cupMl(bool manual) override;
     float cupLiveMl(bool manual) override;
@@ -75,17 +73,6 @@ class FlowVolume : public Volume {
     void setLearningGain(float gain) { stopDelay_.setGain(gain); }   // setting "flowgain"
 
   private:
-    // The flow sensors return ml/min; the estimate of the water of the OPV is 0 with the Out sensor
-    float outRateMlPerMin() { return flow_.getOutflowRate() + estimatedOutRate() * 60.0f; }
-#ifdef FLOW_OUT_SENSOR
-    float estimatedOutMl() const { return 0.0f; }
-    float estimatedOutRate() const { return 0.0f; }
-#else
-    float estimatedOutMl() const { return outEstimate_.ml(); }
-    float estimatedOutRate() const { return outEstimate_.rateMlPerS(); }
-    OutEstimate outEstimate_;
-#endif
-
     FlowSensor &flow_;
     float lossMl_ = DEFAULT_LOSS_ML;   // water that does not end in the cup (setting)
     StopDelay stopDelay_;

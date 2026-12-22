@@ -176,13 +176,10 @@ float transitionProgress(uint8_t transition, float fraction) {
   }
 }
 
-// The sensors fitted on this machine (Config.h)
-static const uint8_t FITTED_SENSORS = 0
+// The sensors fitted on this machine: the Out sensor always is, the pressure transducer as Config.h says
+static const uint8_t FITTED_SENSORS = PROFILE_SENSOR_FLOW_OUT
 #ifdef PRESSURE_SENSOR
   | PROFILE_SENSOR_PRESSURE
-#endif
-#ifdef FLOW_OUT_SENSOR
-  | PROFILE_SENSOR_FLOW_OUT
 #endif
   ;
 

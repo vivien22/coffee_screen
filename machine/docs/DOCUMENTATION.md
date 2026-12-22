@@ -832,37 +832,6 @@ heater and the arc use In - Out as before.
 Not tested on the real scale yet: the delay of the Dot through the phone, the Dot's behaviour with the app (the frames are those
 of `bridge/lib/TimemoreDot`, cross-checked byte for byte).
 
-### Without the Out sensor
-
-On 2026-11-26 the Out sensor melted: in the steaming mode, steam came back from the boiler through the OPV return, where the
-sensor is. It was replaced on 2026-12-02 (the Digmesa, see [Calibration](#-calibration-of-the-flow-sensors)) and
-`FLOW_OUT_SENSOR` is defined again: the estimate below is not used. It applies when `FLOW_OUT_SENSOR` is commented out in
-`Config.h` (no working sensor): the input A2 is then not read at all, and **the water the OPV sends back is estimated** from
-the flow In (`volume/OutEstimate.h`).
-
-**The estimate.** The vibration pump gives less water as the pressure rises, and once the pressure reaches the OPV, the OPV sends a
-part of it back to the tank. The drop of the flow In below the free flow of the pump tells how much:
-
-```
-Out (ml/s) = 1.10 × (5.48 − flow In)        (0 when the flow In is 5.48 ml/s or more)
-```
-
-- 5.48 ml/s is the flow In when nothing holds the pump back (`OUT_ESTIMATE_FREE_FLOW`: 5.15 as measured with the old In
-  factor of 12.56, see [Calibration](#-calibration-of-the-flow-sensors); the figures of that extraction below are in the old ml); 1.10 is
-  `OUT_ESTIMATE_GAIN`. The flow In is taken over the last 2 s (`OUT_ESTIMATE_WINDOW_MS`).
-- It applies only while the pump runs at full power in a pressure phase: the main extraction (RUNNING) without a flow limit, and
-  MANUAL, from 3 s after the start of the phase (`OUT_ESTIMATE_SETTLE_MS`: the pump that starts gives a low flow that is not the
-  pressure). Not in the pre-infusion (low pressure, the OPV stays closed), nor with a flow limit (the power of the pump is lowered, its
-  flow drops by design and the pressure stays under the OPV).
-- The estimate counts as Out everywhere: the cup volume (In − Out − loss), the stop before the target, the water the model of the boiler heats, and
-  the journal and its curves (the "out" there is then the estimate).
-- **Fitted on one extraction only** (#2 of the journal, the last one with the Out sensor: 42 s, In 159.2 ml, Out 41.9 ml). Over the
-  part where the estimate applies it gives 35.2 ml for 35.0 measured; the starts of the phases (about 7 ml there) are not estimated.
-  `test/test_out_estimate.cpp` replays that extraction. Another grind, another dose or another pump may differ: **weigh some cups
-  (CAL)**, the loss then takes up what the estimate misses.
-- The cooldown of the boiler after the steaming mode stops on the probe temperature (see
-  [Steaming mode](#steaming-mode)): it does not use the Out estimate.
-
 ---
 
 ## 📏 Calibration of the flow sensors
@@ -892,7 +861,7 @@ Grams are turned into ml with a density of 0.998 g/ml. Raw data: [`calibration/w
 
 > [!IMPORTANT]
 > The machine now counts 6 % more millilitres for the same pulses: the loss learned before is no longer right,
-> **weigh a few cups (CAL)**. `OUT_ESTIMATE_FREE_FLOW` was converted (5.15 → 5.48 ml/s). A flow limit set before now
+> **weigh a few cups (CAL)**. A flow limit set before now
 > lets about 6 % less water through at the same setting.
 
 ### The In sensor against a measured volume (earlier series, replaced)
@@ -1074,7 +1043,7 @@ reaches it), output on **A7**.
 - **What the menu holds** (2026-12-08): the profiles in **alphabetical order** of their short names (sorted by
   `tools/profile_to_header.py`), **only those the machine can run**. Each profile knows the sensors it needs from what its phases do
   (`ShotProfile::requiredSensors()`): the pressure transducer for a pressure pump, limit or target; the Out flow sensor for a constant
-  flow. A sensor is fitted or not in `Config.h` (`PRESSURE_SENSOR`, `FLOW_OUT_SENSOR`): without the transducer "Adaptive" is not in the
+  flow. The Out sensor is always there; the transducer is fitted or not in `Config.h` (`PRESSURE_SENSOR`): without the transducer "Adaptive" is not in the
   menu, and comes back by itself with it. The scale never changes the menu (it comes and goes during the day). A chosen profile that
   leaves the menu gives way to "Ascaso"; the lines of the journal keep its name. Test `test_profile_menu`.
 - **Data flash** (2026-12-08): it never holds a place in the menu but the
@@ -1308,7 +1277,6 @@ and regulation in `Tuning.h`, the gestures, screen durations and animations in `
 | `COOLDOWN_RINSE_MS` | 20000 | The last step of the cooldown: the pump with the valve closed, through the OPV and the Out sensor |
 | `COOLDOWN_MAX_ML` / `_MAX_MS` / `_NO_FLOW_MS` | 300 / 140000 / 3500 | Its limits: volume, time, and the time without water after which it stops |
 | `COOLDOWN_LAG_MS` / `_LAG_DEG_PER_ML` | 16000 / 0.07 | The lag of the probe: the water of this last time still has to cool the boiler by this many degrees per ml |
-| `FLOW_OUT_SENSOR` | defined | The Out sensor is read (A2); commented out, A2 is not read and the water of the OPV is estimated (see [Without the Out sensor](#without-the-out-sensor)) |
 | `BACKLIGHT_FADE_OUT_MS` / `BACKLIGHT_FADE_IN_MS` | 150 / 250 | Fade of the backlight at the big changes of the screen: steaming mode and standby (0 and 0 = instant) |
 | `WELCOME_MS` | 2000 | The welcome picture stays this long at start-up, ms |
 | `NO_FLOW_TIMEOUT_MS` / `NO_FLOW_MIN_ML` | 5000 / 2 | No-flow safety |
@@ -1445,7 +1413,6 @@ src/
     FirstDrop.h            the delay from 1 bar to the first drop, learned (pure logic)
     StopDelay              the stop before the target and the delay it learns (pure logic)
     LossCalibration        the loss corrected by a weighing of the cup, CAL or the scale (pure logic)
-    OutEstimate            the water of the OPV estimated from the flow In, without the Out sensor (pure logic)
   boiler/
     HeaterController       the relay of the heater: its window, what keeps it off
     BoilerControl          the power needed, from a model of the boiler (pure logic)

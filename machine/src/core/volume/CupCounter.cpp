@@ -17,8 +17,8 @@ void CupCounter::start(uint32_t now, bool weigh) {
   volume_->begin();   // the counters restart
 }
 
-void CupCounter::update(uint32_t now, bool pressurePhase, bool running) {
-  volume_->update(now, pressurePhase);
+void CupCounter::update(uint32_t now, bool running) {
+  volume_->update(now, false);
 
   // The scale is lost during the extraction (the cup off it or no weight for SCALE_DISTURB_MAX_MS): it goes on with the flow sensors, which have
   // counted since the start (no jump of the water; the cup becomes In - Out - loss). Never the other way: the target must stay compared

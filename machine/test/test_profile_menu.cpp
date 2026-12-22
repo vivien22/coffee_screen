@@ -23,11 +23,7 @@ int main() {
   CHECK(strcmp(profileNameOfSlot(1), "Adaptive") == 0);
 
   // The others are there (Constant Flow with the Out sensor only)
-#ifdef FLOW_OUT_SENSOR
   CHECK(profileCount() == 5 && strcmp(profileAt(2).id, "constant_flow") == 0);
-#else
-  CHECK(profileCount() == 4);
-#endif
 
   if (fails == 0) {
     printf("test_profile_menu: ALL OK\n");

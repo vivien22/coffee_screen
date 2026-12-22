@@ -168,18 +168,6 @@
 // See docs/DOCUMENTATION.md, "Calibration of the flow sensors".
 #define FLOW_K_FACTOR_IN             11.81f
 #define FLOW_K_FACTOR_OUT            30.68f
-// Defined: the Out sensor is connected and works. Commented out (no sensor, or a broken one: steam coming back through the OPV return melted one):
-// the input is not read at all, and the water the OPV sends back to the tank is ESTIMATED from the drop of the flow In (see "Without
-// the Out sensor" in docs/DOCUMENTATION.md); the cooldown of the boiler does not need it.
-#define FLOW_OUT_SENSOR
-// The estimate (volume/OutEstimate.h): Out = GAIN x (FREE_FLOW - flow In), while the pump runs at full power in RUNNING or MANUAL (no
-// flow limit), from OUT_ESTIMATE_SETTLE_MS after the start of the phase. Fitted on extraction #2 of the journal (2026-11-26): over the
-// part where it applies, 35.2 ml estimated, 35.0 measured. Not used with the Out sensor.
-#define OUT_ESTIMATE_FREE_FLOW       5.48f     // ml/s: the flow In of the pump that nothing holds back
-#define OUT_ESTIMATE_GAIN            1.10f
-#define OUT_ESTIMATE_WINDOW_MS       2000UL    // the flow In is taken over this window
-#define OUT_ESTIMATE_SETTLE_MS       3000UL    // the pump that starts gives a low flow that is not the pressure: not before
-#define OUT_ESTIMATE_MIN_FLOW        1.0f      // ml/s: under it the pump does not really run (its stop, no water)
 #define FLOW_UPDATE_MS               250UL     // period of the volume / flow rate computation
 // The curve of the flow In and Out of each AUTO extraction, kept in the journal (see storage/Journal.h, control/FlowRecorder.h): one sample
 // every CURVE_SAMPLE_MS (twice the period of the sensors: the pulses of In are 0.08 ml each, so a sample is good to 0.2 ml/s), up to

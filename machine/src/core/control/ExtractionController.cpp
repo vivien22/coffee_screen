@@ -423,12 +423,9 @@ void ExtractionController::enterProfilePhase(uint8_t index, uint32_t now) {
 // the phase (phaseOver(), puckTimedOut(), nextPhaseOrEnd()), the countdowns for the screen, the warm up and the target volume
 // (targetVolumeReached()), the volume, the maximum duration (tooLong()). A step that ends the extraction returns true: the pass is over.
 void ExtractionController::update(uint32_t now, uint16_t targetVolumeMl) {
-  // The sensors are read (the flow sensor is shared with the rest of the machine). The water of the OPV is estimated while the pump
-  // runs at full power under pressure (not with the flow limit: the level of the pump is then lowered, its flow drops by design),
-  // once the pump has settled
-  const bool fullPressure = (state_ == EXTRACTION_RUNNING && !pumpRegulated()) || state_ == EXTRACTION_MANUAL;
-  // Then, while something runs, the fall back to the flow sensors if the scale is lost (CupCounter::update())
-  cup_.update(now, fullPressure && (uint32_t)(now - phaseStartedAt_) >= OUT_ESTIMATE_SETTLE_MS, isActive());
+  // The sensors are read (the flow sensor is shared with the rest of the machine). Then, while something runs, the fall back to the
+  // flow sensors if the scale is lost (CupCounter::update())
+  cup_.update(now, isActive());
 
   // The pressure says when the puck is full: only an AUTO extraction counts from there (not MANUAL, the flush, the warm up)
   if (!manual_ && !isWarming() && !paused_ &&

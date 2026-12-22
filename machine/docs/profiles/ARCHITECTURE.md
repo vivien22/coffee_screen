@@ -18,7 +18,7 @@ ShotSequencer            state machine: pre-infusion, wait, extraction. Reads th
 CupCounter               the two sources, the choice, the fall back, the learned values
    │
 Volume (interface)       "how much in the cup?", "is the target reached?", "stop delay"
-   ├── FlowVolume   In - Out - loss, OutEstimate, learned StopDelay   (without a scale)
+   ├── FlowVolume   In - Out - loss, learned StopDelay   (without a scale)
    └── ScaleVolume          weight of the Bluetooth scale, learned brewDelay
 ```
 
@@ -70,8 +70,8 @@ and `FlowVolume` does not learn its delay, as `ExtractionController::finish()` d
 ## Migration order (one commit per step, on the branch `gaggimate-format`)
 
 1. `Volume` interface (`src/core/volume/Volume.h`). **Done.**
-2. `FlowVolume` (`src/core/volume/FlowVolume.{h,cpp}`): takes over from `ExtractionController` the volume (In - Out - loss),
-   `OutEstimate` and `StopDelay`. `ExtractionController` now only talks to `Volume`, its public interface is unchanged.
+2. `FlowVolume` (`src/core/volume/FlowVolume.{h,cpp}`): takes over from `ExtractionController` the volume (In - Out - loss)
+   and `StopDelay`. `ExtractionController` now only talks to `Volume`, its public interface is unchanged.
    **Done**: `./test/run.sh` gives exactly the same outputs as before.
 3. GaggiMate-format profile read by the controller. **Done** (same output of `./test/run.sh` as before):
    - `docs/profiles/current_auto.json` and `manual.json` are the source; `tools/profile_to_header.py` converts them into

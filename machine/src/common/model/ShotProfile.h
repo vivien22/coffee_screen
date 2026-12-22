@@ -76,7 +76,7 @@ struct ProfilePhase {
 
   // The sensors the phase needs (ProfileSensor bits, see below):
   //   pressure: a pump in PRESSURE mode, a pressure limit or a pressure target
-  //   flow Out: a constant flow, which holds In - Out while it moves the pump (the estimate of Out only holds at full power)
+  //   flow Out: a constant flow, which holds In - Out while it moves the pump
   uint8_t requiredSensors() const;
 
   // The first target of a type, or 0 (writable: the machine puts the values of the user in its copy of the profile)
@@ -102,7 +102,7 @@ struct ProfilePhase {
 // neither is the scale: it comes and goes during the day, a profile never depends on it.
 enum ProfileSensor : uint8_t {
   PROFILE_SENSOR_PRESSURE = 1,   // the transducer (PRESSURE_SENSOR)
-  PROFILE_SENSOR_FLOW_OUT = 2    // the water back through the OPV, measured and not estimated (FLOW_OUT_SENSOR)
+  PROFILE_SENSOR_FLOW_OUT = 2    // the water back through the OPV, measured by the Out sensor (always fitted)
 };
 
 inline uint8_t ProfilePhase::requiredSensors() const {
