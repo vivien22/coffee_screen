@@ -34,7 +34,8 @@ class ConsoleRequests {
     virtual void setLearnedValue(const char *name, uint8_t profile, float seconds) = 0;
 
     // ----- The pump and the valve: checked again on the real state, accepted or refused -----
-    virtual bool startCalibration(PressureCalibrationStep step, uint32_t now, uint8_t level) = 0;
+    // value: the number of the line (the pump level, or the number of measurements of "c opv"), 0 = the default of the step
+    virtual bool startCalibration(PressureCalibrationStep step, uint32_t now, uint8_t value) = 0;
     virtual bool stopCalibration(const char *why) = 0;   // true if one was running (stopped)
     virtual bool openValve(bool open) = 0;               // closing is always accepted
 

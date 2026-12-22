@@ -85,7 +85,7 @@ class MachineControl : public MachineRequests, public ConsoleRequests, private M
     // ----- What the serial console asks (ConsoleRequests, sent by console/ConsoleCommands) -----
     bool flashQuiet() const override;   // nothing that a block operation of the flash could delay is going on
     void setLearnedValue(const char *name, uint8_t profile, float seconds) override;   // the journal entry that waits is written first
-    bool startCalibration(PressureCalibrationStep step, uint32_t now, uint8_t level) override;   // checked again: false = refused
+    bool startCalibration(PressureCalibrationStep step, uint32_t now, uint8_t value) override;   // checked again: false = refused
     bool stopCalibration(const char *why) override;   // true if one was running (stopped)
     bool openValve(bool open) override;   // checked again: false = refused (closing is always accepted)
     float pressureBar() override { return pressure_.bar(); }

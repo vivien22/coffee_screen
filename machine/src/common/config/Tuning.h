@@ -31,6 +31,12 @@
 #define PRESSURE_CAL_OPV_MAX_MS       20000UL  // the OPV step gives up without a plateau
 #define PRESSURE_CAL_PLATEAU_BAR      0.1f     // the OPV plateau: the peak grows by less than this...
 #define PRESSURE_CAL_PLATEAU_MS       2000UL   // ...for this long
+// "c opv <count>": several measurements in a row. Between two the pump rests, the valve still closed, until the pressure has gone back through
+// the OPV (it lets about 0.34 ml/s per bar through from the first bar, measured 2026-12-22): each one is a new climb to the plateau.
+#define PRESSURE_CAL_OPV_COUNT_MAX    10       // a measurement takes about 5 s of pump at 100 %: a minute of it in all, spread over the rests
+#define PRESSURE_CAL_OPV_REST_BAR     2.0f     // the next measurement starts under this (not lower: the leak of the OPV ends near 1 bar)...
+#define PRESSURE_CAL_OPV_REST_MIN_MS  2000UL   // ...and not before this
+#define PRESSURE_CAL_OPV_REST_MAX_MS  30000UL  // the pressure does not fall: the series stops
 // "c filter": the valve CLOSED (the pressure climbs to the OPV and stays), every window of the transducer recorded raw and
 // filtered; the end of the record (the last PRESSURE_CAL_FILTER_WINDOW_MS) gives the noise of both and the slope, the rise gives the lag
 #define PRESSURE_CAL_FILTER_LEVEL     80       // the pump level (less than 100 %: a smaller overshoot at the OPV)

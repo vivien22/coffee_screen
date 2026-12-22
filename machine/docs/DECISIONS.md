@@ -382,6 +382,11 @@ entries: add the new one and mark the old one superseded.
   it until a reboot; journalled. The limit is 12 bar (11 until 2026-12-11, asked by the user); since 2026-12-11 (asked) a reading
   over the range while the pump runs counts too.
 - **2026-12-11, asked by the user.** The OPV step of the calibration stops at 11.5 bar (10.5 before).
+- **2026-12-22, asked by the user.** `c opv [count]`: several measurements in a row and their mean, one alone being light. 10 at most
+  (about a minute of pump at 100 % in all). Between two the pump rests with the valve CLOSED until the pressure is under 2 bar: the
+  OPV lets about 0.34 ml/s per bar back from the first bar (measured the same day), so the pressure falls by itself, and opening the
+  valve would empty the circuit into the drip tray. A measurement that fails stops the series: what stopped it would stop the next.
+  A plateau now needs water through In: the 2 bar left by the measurement before, the tank empty, would else pass for the OPV.
 - **2026-12-22, asked by the user.** Option `open` of `c flow`: valve open, no portafilter, the water of the grouphead weighed.
   Reason: the weighed series with the closed valve (below) showed that Out agrees with the scale and that IN reads 0.16 to 0.21 ml/s
   too little from 0.6 to 2.2 ml/s (flow = 0.97 x In + 0.23 ml/s); a coffee runs from 2.3 to 4.4 ml/s, and the factor of In was

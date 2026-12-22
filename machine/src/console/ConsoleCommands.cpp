@@ -161,7 +161,8 @@ void ConsoleCommands::handleCalibrationLine(const char *line, uint32_t now) {
     value = 0;
   }
   if (!name) {
-    consolePrintln("CAL steps: c zero | c opv | c filter [level] | c flow [level] [scale|open] | c stop");
+    consolePrintln("CAL steps: c zero | c opv [count] | c filter [level] | c flow [level] [scale|open] | c stop");
+    consolePrintln("CAL c opv [count]: that many measurements in a row (10 at most), then the mean, the min and the max");
     consolePrintln("CAL c flow: valve closed, In against Out; scale = OPV return into a container on the scale, weighed too");
     consolePrintln("CAL c flow open: valve OPEN, no portafilter, container on the scale under the grouphead, In against the weight");
     return;
@@ -197,9 +198,13 @@ void ConsoleCommands::handleCalibrationLine(const char *line, uint32_t now) {
     consolePrintln("ERR unknown step");
     return;
   }
-  const int level = value ? atoi(value) : 0;
-  if (value && (level < PUMP_START_LEVEL || level > PUMP_LEVEL_FULL)) {
-    consolePrintln("ERR bad level");
+  const int number = value ? atoi(value) : 0;   // a pump level, but for "opv": how many measurements
+  const int lowest = step == PRESSURE_CAL_OPV ? 1 : PUMP_START_LEVEL;
+  const int highest = step == PRESSURE_CAL_OPV ? PRESSURE_CAL_OPV_COUNT_MAX : PUMP_LEVEL_FULL;
+  if (value && (number < lowest || number > highest)) {
+    char error[32];
+    snprintf(error, sizeof(error), step == PRESSURE_CAL_OPV ? "ERR bad count (%d to %d)" : "ERR bad level", lowest, highest);
+    consolePrintln((const char *)error);
     return;
   }
   if (option) {   // "scale" or "open", and only for the flow: both are weighed
@@ -215,7 +220,7 @@ void ConsoleCommands::handleCalibrationLine(const char *line, uint32_t now) {
     step = open ? PRESSURE_CAL_FLOW_OPEN : PRESSURE_CAL_FLOW_SCALE;
   }
   // The control checks again with its real state (a command of this very pass may have started something): the same answer as above
-  if (!m_.control.startCalibration(step, now, (uint8_t)level)) {
+  if (!m_.control.startCalibration(step, now, (uint8_t)number)) {
     consolePrintln("ERR busy");
   }
 }

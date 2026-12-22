@@ -30,7 +30,8 @@
         the machine prints it
 
     c   the calibration of the pressure (pump/PressureCalibration.h), a LINE, only at rest: "c zero" takes the zero of the transducer
-        (written to the data flash), "c opv", "c filter [level]" and "c flow [level] [scale|open]" RUN THE PUMP, the valve closed, "c stop" (or a button) stops them.
+        (written to the data flash), "c opv [count]", "c filter [level]" and "c flow [level] [scale|open]" RUN THE PUMP, the valve closed, "c stop" (or a button) stops them.
+        count: that many measurements of the OPV in a row, then their mean, min and max.
         "scale": the return hose of the OPV is in a container on the scale, the water is weighed too.
         "open": the valve OPEN instead, no portafilter, the container on the scale under the grouphead.
         The console only collects the line, the machine answers with lines "CAL ..."

@@ -17,6 +17,7 @@ struct Rig {
   float r = 4.5f;          // bar per ml/s of the puck; 0 = nothing in the grouphead
   float opv = 9.5f;        // bar
   float c = 0.8f;          // ml per bar
+  float leak = 0.0f;       // ml/s per bar that the OPV lets back over 1 bar, before it opens
   bool water = true;
   uint8_t applied = 0;
   std::vector<uint8_t> delay = std::vector<uint8_t>(4, 0);   // the level reaches the pump 4 steps (20 ms) late
@@ -27,6 +28,7 @@ struct Rig {
     delay.erase(delay.begin());
     const float pump = water ? 12.0f * driveOfPumpLevel(applied) / 100.0f * (1.0f - p / 15.0f) : 0.0f;
     float out = p > opv ? (p - opv) * 20.0f : 0.0f;
+    if (p > 1.0f) out += p * leak;
     if (valveOpen) out += r > 0.0f ? p / r : p * 50.0f;
     outMl += (p > opv ? (p - opv) * 20.0f : 0.0f) * dt;
     p += (pump - out) / c * dt;
@@ -238,6 +240,89 @@ int main() {
     const char *line = cal.takeLine();
     CHECK(line && strstr(line, "over 11.5 bar"));
     CHECK(peak < PRESSURE_MAX_BAR);
+  }
+
+  // ---- c opv <count>: a series, the pump off between two until the pressure has fallen, the valve closed all along, then the mean
+  {
+    PressureCalibration cal; Rig rig; rig.leak = 0.34f; uint32_t now = 0;
+    cal.start(PRESSURE_CAL_OPV, now, rig.inMl, 3);
+    std::vector<std::string> lines;
+    int climbs = 0, valveOpened = 0;
+    uint32_t stoppedAt = 0;
+    uint8_t before = 0;
+    float barAtPlateau[3] = {}, sum = 0.0f;
+    while (cal.active() && now < 120000) {
+      now += 5;
+      if (cal.valveOpen()) valveOpened++;
+      const uint8_t level = cal.pumpLevel();
+      if (level > 0 && before == 0) {
+        climbs++;
+        if (climbs > 1) CHECK(rig.p <= PRESSURE_CAL_OPV_REST_BAR && now - stoppedAt >= PRESSURE_CAL_OPV_REST_MIN_MS);   // a real new climb
+      }
+      before = level;
+      rig.step(level, cal.valveOpen(), 0.005f);
+      if (climbs == 2) rig.opv = 9.8f;   // not the same pressure each time
+      if (climbs == 3) rig.opv = 9.2f;
+      cal.update(now, rig.p, true, rig.inMl);
+      if (level > 0 && cal.pumpLevel() == 0) { barAtPlateau[climbs - 1] = rig.p; sum += rig.p; stoppedAt = now; }
+      if (const char *line = cal.takeLine()) lines.push_back(line);
+    }
+    while (const char *line = cal.takeLine()) lines.push_back(line);
+    print(lines);
+    CHECK(!cal.active() && cal.pumpLevel() == 0 && climbs == 3 && valveOpened == 0 && lines.size() == 5);
+    CHECK(has(lines, "blind basket is not needed), 3 measurements") && has(lines, "CAL OPV 1/3: ") && has(lines, "CAL OPV 2/3: ") && has(lines, "CAL OPV 3/3: "));
+    char expected[96], mean[12], low[12], high[12];
+    formatFixed(mean, sizeof(mean), sum / 3, 2); formatFixed(low, sizeof(low), barAtPlateau[2], 2); formatFixed(high, sizeof(high), barAtPlateau[1], 2);
+    snprintf(expected, sizeof(expected), "CAL OPV mean %s bar (min %s, max %s), 3 measurements", mean, low, high);
+    CHECK(lines.back().find(expected) == 0 && barAtPlateau[1] > barAtPlateau[0] && barAtPlateau[0] > barAtPlateau[2]);
+  }
+  // one measurement, asked or by default: the line as it is without a series, no mean; more than the maximum: the maximum
+  {
+    PressureCalibration cal; Rig rig; uint32_t now = 0;
+    cal.start(PRESSURE_CAL_OPV, now, rig.inMl, 1);
+    const std::vector<std::string> lines = run(cal, rig, now, 30000);
+    CHECK(has(lines, "CAL OPV 9.") && !has(lines, "mean") && !has(lines, "1/1") && !has(lines, "measurements"));
+    cal.start(PRESSURE_CAL_OPV, now, rig.inMl, 200);
+    const char *line = cal.takeLine();
+    char expected[24]; snprintf(expected, sizeof(expected), ", %d measurements", PRESSURE_CAL_OPV_COUNT_MAX);
+    CHECK(line && strstr(line, expected));
+  }
+  // a series that does not reach its end: the reason, then the mean of the complete measurements
+  {
+    PressureCalibration cal; Rig rig; uint32_t now = 0;   // (no leak) the pressure does not fall
+    cal.start(PRESSURE_CAL_OPV, now, rig.inMl, 3);
+    const std::vector<std::string> lines = run(cal, rig, now, 120000);
+    print(lines);
+    CHECK(!cal.active() && has(lines, "CAL OPV 1/3: ") && has(lines, "CAL stopped: the pressure does not fall") && has(lines, ", 1 of 3 measurements"));
+    CHECK(now >= PRESSURE_CAL_OPV_REST_MAX_MS && now < PRESSURE_CAL_OPV_REST_MAX_MS + PRESSURE_CAL_OPV_MAX_MS);
+  }
+  {
+    PressureCalibration cal; Rig rig; rig.leak = 0.34f; uint32_t now = 0;   // the tank runs empty after the first one
+    cal.start(PRESSURE_CAL_OPV, now, rig.inMl, 5);
+    while (cal.pumpLevel() > 0) { now += 5; rig.step(cal.pumpLevel(), false, 0.005f); cal.update(now, rig.p, true, rig.inMl); }
+    rig.water = false;
+    const std::vector<std::string> lines = run(cal, rig, now, 120000);
+    CHECK(!cal.active() && has(lines, "CAL OPV 1/5: ") && has(lines, "no water") && has(lines, ", 1 of 5 measurements"));
+  }
+  {
+    PressureCalibration cal; Rig rig; rig.leak = 0.1f; uint32_t now = 0;   // the OPV sticks: the limit holds for every measurement
+    cal.start(PRESSURE_CAL_OPV, now, rig.inMl, 5);
+    while (cal.pumpLevel() > 0) { now += 5; rig.step(cal.pumpLevel(), false, 0.005f); cal.update(now, rig.p, true, rig.inMl); }
+    rig.opv = 12.5f;
+    const std::vector<std::string> lines = run(cal, rig, now, 120000);
+    CHECK(!cal.active() && rig.p < PRESSURE_MAX_BAR && has(lines, "over 11.5 bar") && has(lines, ", 1 of 5 measurements"));
+  }
+  {
+    PressureCalibration cal; Rig rig; uint32_t now = 0;   // stopped by hand, in the first one, then in a rest; a fault in a rest
+    cal.start(PRESSURE_CAL_OPV, now, rig.inMl, 5);
+    run(cal, rig, now, 500);
+    cal.abort("asked");
+    CHECK(strcmp(cal.takeLine(), "CAL stopped: asked") == 0 && cal.takeLine() == nullptr);   // nothing complete: no mean
+    cal.start(PRESSURE_CAL_OPV, now, rig.inMl, 5);
+    while (cal.pumpLevel() > 0) { now += 5; rig.step(cal.pumpLevel(), false, 0.005f); cal.update(now, rig.p, true, rig.inMl); }
+    CHECK(cal.active() && !cal.valveOpen());   // resting: still a step, the valve closed
+    cal.update(now + 5, 0.0f, false, rig.inMl);
+    CHECK(!cal.active() && strstr(cal.takeLine(), "cannot be trusted") && strstr(cal.takeLine(), "1 of 5 measurements"));
   }
 
   // ---- the faults: no water, a pressure that cannot be trusted, a stop asked

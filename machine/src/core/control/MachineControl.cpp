@@ -602,6 +602,7 @@ void MachineControl::updateCalibration(uint32_t now) {
     modes_.noteActivity(now);
   }
   const bool wasCalibrating = calibrating_;
+  const bool pumpWasOn = pumpOn();
   if (calibration_.active()) {
     extraction_.setCalibrationPump(calibration_.valveOpen(), calibration_.pumpLevel());
     calibrating_ = true;
@@ -614,8 +615,9 @@ void MachineControl::updateCalibration(uint32_t now) {
     // when the command c was read (nothing ran then). The pump of the step has just been switched on or off in this pass: a new
     // answer. The first line of a step comes in the very pass that switched the pump on, so it gets the short wait of a running pump,
     // never the long one of an idle machine (the overpressure is not checked while the loop waits). The lines of the result (the pump
-    // off) are one idle answer, printed over the next passes.
-    if (calibrating_ != wasCalibrating) {
+    // off) are one idle answer, printed over the next passes. In a series of "c opv" the pump rests between two measurements and may
+    // start again at any pass: the step is still going on (flashQuiet()), so its lines keep the short wait.
+    if (calibrating_ != wasCalibrating || pumpOn() != pumpWasOn) {
       consoleStart(flashQuiet());
     }
     consolePrintln(line);
@@ -643,7 +645,7 @@ bool MachineControl::openValve(bool open) {
 // Console line c (opv, filter): checked again here with the real state, the snapshot of the console may be older than a command of this
 // pass (the start button pushed in it: the extraction runs, the snapshot does not say so yet). The extraction and the calibration must
 // never own the pump together.
-bool MachineControl::startCalibration(PressureCalibrationStep step, uint32_t now, uint8_t level) {
+bool MachineControl::startCalibration(PressureCalibrationStep step, uint32_t now, uint8_t value) {
   if (calibration_.active() || busy() || extraction_.state() == EXTRACTION_ERROR_NO_WATER || modes_.standby()) {
     return false;
   }
@@ -651,7 +653,7 @@ bool MachineControl::startCalibration(PressureCalibrationStep step, uint32_t now
   if ((step == PRESSURE_CAL_FLOW_SCALE || step == PRESSURE_CAL_FLOW_OPEN) && !cup_.scaleFresh(now)) {
     return false;   // nothing to weigh with: the pump does not start (the console has said why)
   }
-  calibration_.start(step, now, flow_.getVolumeIn(), level);
+  calibration_.start(step, now, flow_.getVolumeIn(), value);
   return true;
 }
 
