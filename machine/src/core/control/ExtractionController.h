@@ -57,6 +57,7 @@
 #include "PuckResistance.h"        // the end of the "Auto" pre-infusion
 #include "WaterEnd.h"              // the water is about to stop: the heater is told
 #include "PhaseSetpoint.h"         // the setpoint of a regulated pump, with the transition of its phase
+#include "OnDemandWater.h"         // what the flush and the warm up count
 #include "NoFlowWatch.h"           // the no-flow safety: the pump runs, no water enters
 
 class ExtractionController {
@@ -322,15 +323,11 @@ class ExtractionController {
     // Volume in the cup from the Volume, >= 0 (also keeps In - Out in netMl_)
     uint16_t cupVolumeMl();
 
-    // The water of the warm up counted so far, the part of a flush it replaced and the water of the stop (anticipation) included:
-    // what ends the warm up when it reaches warmMl_ (update()), what its ring shows and what WaterEnd predicts from
-    float warmedMl() { return carriedMl_ + cup_.source().cupLiveMl(true) + cup_.source().anticipationMl(); }
+    // The water of the warm up counted so far (OnDemandWater.h): what ends it (update()), what its ring shows and what WaterEnd
+    // predicts from
+    float warmedMl() { return onDemand_.warmedMl(cup_.source().cupLiveMl(true), cup_.source().anticipationMl()); }
 
-    // A warm up that replaced a flush goes on from it (all 0 otherwise): the water of the flush, counted without being shown from
-    // flushStartWaterMl_, is part of the warm up, and its progress goes on from the part of the arc the flush had drawn.
-    float flushStartWaterMl_ = 0.0f;
-    float carriedMl_ = 0.0f;      // water of the flush
-    float carriedArc_ = 0.0f;     // progress of the flush (its time), 0 to 1
+    OnDemandWater onDemand_;    // the time of the flush, the water of the warm up, what a warm up carries from the flush it replaced
 
     // After finish(): once the water that came after the stop is measured (StopDelay), the final volume of the extraction is
     // brought up to date
@@ -343,8 +340,6 @@ class ExtractionController {
     ExtractionState state_;
     ShotProfile profile_;       // the phases of the extraction in progress (a copy, with the settings of the user)
     uint8_t phaseIndex_;        // the phase of profile_ in progress
-    uint16_t flushSeconds_;     // the time of the flush in progress
-    uint16_t warmMl_ = 0;       // the water of the warm up in progress
     uint32_t startedAt_;        // start of the extraction (push time): total duration
     uint32_t phaseStartedAt_;   // start of the current phase: PREINFUSION / PREINFUSION_WAIT / FLUSHING timers
     float phaseStartWaterMl_;   // In - Out when the current phase started: the "pumped" target counts from there

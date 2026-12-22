@@ -42,7 +42,6 @@ ExtractionController::ExtractionController(uint8_t pumpPin, uint8_t valvePin, Fl
   state_(EXTRACTION_IDLE),
   profile_(),
   phaseIndex_(0),
-  flushSeconds_(0),
   startedAt_(0),
   phaseStartedAt_(0),
   phaseStartWaterMl_(0.0f),
@@ -127,7 +126,7 @@ bool ExtractionController::beginExtraction_(uint32_t pressTime, bool weigh) {
   completed_ = false;
   degraded_ = false;
   settleCut_ = false;
-  carriedMl_ = carriedArc_ = 0.0f;
+  onDemand_.newExtraction();
   endReason_ = END_NONE;
   finalInMl_ = finalOutMl_ = 0.0f;
   durationSeconds_ = 0;
@@ -242,9 +241,8 @@ void ExtractionController::startFlush(uint32_t now, uint16_t seconds) {
   if (isActive() || state_ == EXTRACTION_ERROR_NO_WATER || seconds == 0) {
     return;
   }
-  flushSeconds_ = seconds;
   completed_ = false;
-  flushStartWaterMl_ = cup_.source().waterLiveMl();   // not a reset: the values of the last extraction are kept
+  onDemand_.beginFlush(seconds, cup_.source().waterLiveMl());   // not a reset: the values of the last extraction are kept
   enterPhase(EXTRACTION_FLUSHING, now);
 }
 
@@ -255,22 +253,20 @@ void ExtractionController::startWarm(uint32_t pressTime, uint16_t ml) {
   const uint32_t flushStartedAt = phaseStartedAt_;
   if (fromFlush) {
     // read before the counters restart (beginExtraction_)
-    flushedMl = max(cup_.source().waterLiveMl() - flushStartWaterMl_, 0.0f);
+    flushedMl = onDemand_.flushedMl(cup_.source().waterLiveMl());
     flushedPart = onDemandProgress(millis());
     state_ = EXTRACTION_IDLE;   // replaces the flush: the pump and the valve stay on (enterPhase() below)
   }
   if (!beginExtraction_(pressTime, false)) {
     return;
   }
-  carriedMl_ = flushedMl;
-  carriedArc_ = flushedPart;
-  volumeMl_ = (uint16_t)(carriedMl_ + 0.5f);
+  onDemand_.beginWarm(ml, flushedMl, flushedPart);
+  volumeMl_ = (uint16_t)(flushedMl + 0.5f);
   if (fromFlush) {
     startedAt_ = flushStartedAt;   // the time of the flush is part of the duration too
     durationSeconds_ = (uint16_t)((uint32_t)(millis() - startedAt_) / 1000UL);
   }
   manual_ = true;
-  warmMl_ = ml;
   enterPhase(EXTRACTION_WARMING, millis());
 }
 
@@ -345,19 +341,13 @@ float ExtractionController::preinfusionProgress(uint32_t now) {
 }
 
 float ExtractionController::onDemandProgress(uint32_t now) {
-  float done = 0.0f;
-  if (isFlush() && flushSeconds_ > 0) {
-    done = (uint32_t)(now - phaseStartedAt_) / (flushSeconds_ * 1000.0f);
-  } else if (isWarming() && warmMl_ > 0) {
-    done = warmedMl() / (float)warmMl_;   // what ends the warm up (see update())
-    // After a flush the arc goes on from where it was (no jump back, no restart): the rest of the ring is the rest of the water
-    const float start = carriedMl_ / (float)warmMl_;
-    if (carriedArc_ > 0.0f && start < 1.0f) {
-      const float rest = max(done - start, 0.0f) / (1.0f - start);
-      done = carriedArc_ + rest * (1.0f - carriedArc_);
-    }
+  if (isFlush()) {
+    return onDemand_.flushProgress(phaseMs(now));
   }
-  return done < 0.0f ? 0.0f : (done > 1.0f ? 1.0f : done);
+  if (isWarming()) {
+    return onDemand_.warmProgress(warmedMl());   // what ends the warm up (see update())
+  }
+  return 0.0f;
 }
 
 uint32_t ExtractionController::phaseLimitMs() const {
@@ -367,7 +357,7 @@ uint32_t ExtractionController::phaseLimitMs() const {
 // The duration of a phase (s): the profile's, or the time of the flush; none for the warm up
 uint16_t ExtractionController::phaseDurationSeconds(ExtractionState phase) const {
   if (phase == EXTRACTION_FLUSHING) {
-    return flushSeconds_;
+    return onDemand_.flushSeconds();
   }
   if (phase == EXTRACTION_WARMING) {
     return 0;
@@ -628,7 +618,7 @@ void ExtractionController::updateCountdowns(uint32_t now, uint8_t flags) {
 // always the volume of the menu); the AUTO profile has it in RUNNING only. The volume is updated in every phase (the pre-infusion
 // water is counted), but only a phase that has a volumetric target ends on the target volume.
 bool ExtractionController::targetVolumeReached(uint32_t now, uint16_t targetVolumeMl, ProfileTarget *&volumetric) {
-  if (isWarming() && warmedMl() >= (float)warmMl_) {
+  if (isWarming() && onDemand_.warmDone(warmedMl())) {
     completed_ = true;
     stop(EXTRACTION_FINISHED);
     return true;
@@ -661,8 +651,7 @@ bool ExtractionController::tooLong(uint32_t elapsedSeconds) {
 // the volume of the warm up
 void ExtractionController::predictWaterEnd(uint32_t now, const ProfileTarget *volumetric) {
   if (isWarming()) {
-    waterEnd_.step(max((float)warmMl_ - warmedMl(), 0.0f),
-                   cup_.source().cupRateMlPerSec(), -1.0f, WARM_END_S);
+    waterEnd_.step(onDemand_.warmLeftMl(warmedMl()), cup_.source().cupRateMlPerSec(), -1.0f, WARM_END_S);
     return;
   }
   if (state_ != EXTRACTION_RUNNING && state_ != EXTRACTION_MANUAL) {
@@ -706,8 +695,8 @@ float ExtractionController::netFlowMlPerSec() {
 
 // The volume in the cup (see FlowVolume::cupMl); netMl_ keeps In - Out for the calibration
 uint16_t ExtractionController::cupVolumeMl() {
-  netMl_ = cup_.source().waterMl() + carriedMl_;
-  if (carriedMl_ > 0.0f) {
+  netMl_ = cup_.source().waterMl() + onDemand_.carriedMl();
+  if (onDemand_.carriedMl() > 0.0f) {
     return (uint16_t)(max(netMl_, 0.0f) + 0.5f);   // a warm up after a flush: all the water, no loss
   }
   return cup_.source().cupMl(manual_);
