@@ -70,6 +70,43 @@ int main() {
     formatFixed(t, sizeof(t), 0.05f, 2);  CHECK(strcmp(t, "0.05") == 0);
   }
 
+  // ---- c flow: valve closed, the water of In and of Out over the same time once the pressure has settled, and their ratio
+  {
+    PressureCalibration cal; Rig rig; rig.opv = 6.0f; uint32_t now = 0;
+    cal.start(PRESSURE_CAL_FLOW, now, rig.inMl, 0);
+    CHECK(cal.pumpLevel() == PRESSURE_CAL_FLOW_LEVEL && !cal.valveOpen());
+    std::vector<std::string> lines;
+    float inAtSettle = 0.0f, outAtSettle = 0.0f;
+    while (cal.active() && now < PRESSURE_CAL_FLOW_MS + 1000) {
+      now += 5;
+      rig.step(cal.pumpLevel(), cal.valveOpen(), 0.005f);
+      if (now == PRESSURE_CAL_FLOW_SETTLE_MS) { inAtSettle = rig.inMl; outAtSettle = rig.outMl; }
+      cal.update(now, rig.p, true, rig.inMl, rig.p, now / 20, rig.outMl);
+      if (now < PRESSURE_CAL_FLOW_MS) CHECK(cal.active());   // not before its time
+      if (const char *line = cal.takeLine()) lines.push_back(line);
+    }
+    print(lines);
+    CHECK(!cal.active() && cal.pumpLevel() == 0 && now == PRESSURE_CAL_FLOW_MS);
+    CHECK(has(lines, "CAL FLOW: valve closed, pump at 60 % for 30 s, counted after 5 s") && has(lines, "CAL FLOW 60 %: 25.0 s"));
+    char expected[48], in[12], out[12];
+    formatFixed(in, sizeof(in), rig.inMl - inAtSettle, 2); formatFixed(out, sizeof(out), rig.outMl - outAtSettle, 2);
+    snprintf(expected, sizeof(expected), "| In %s ml", in); CHECK(has(lines, expected));       // what came in the first 5 s is not in it
+    snprintf(expected, sizeof(expected), "| Out %s ml", out); CHECK(has(lines, expected));
+    CHECK(has(lines, "Out / In 100.0 %") && inAtSettle > 1.0f);
+
+    // a level that goes over the limit: stopped before the overpressure safety
+    PressureCalibration high; Rig closed; closed.opv = 14.0f; now = 0;
+    high.start(PRESSURE_CAL_FLOW, now, closed.inMl, 100);
+    lines.clear();
+    while (high.active() && now < PRESSURE_CAL_FLOW_MS + 1000) {
+      now += 5;
+      closed.step(high.pumpLevel(), high.valveOpen(), 0.005f);
+      high.update(now, closed.p, true, closed.inMl, closed.p, now / 20, closed.outMl);
+      if (const char *line = high.takeLine()) lines.push_back(line);
+    }
+    CHECK(!high.active() && now < PRESSURE_CAL_FLOW_MS && closed.p < PRESSURE_MAX_BAR && has(lines, "CAL FLOW over 11.5 bar"));
+  }
+
   // ---- c filter: valve closed, every window raw and filtered; the noise of both, the lag of the filter, when Out opens
   {
     PressureCalibration cal; Rig rig; rig.opv = 9.5f; uint32_t now = 0;

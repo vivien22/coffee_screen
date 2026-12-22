@@ -156,7 +156,7 @@ void ConsoleCommands::handleCalibrationLine(const char *line, uint32_t now) {
   const char *name = strtok(text, " ");
   const char *value = name ? strtok(0, " ") : 0;
   if (!name) {
-    consolePrintln("CAL steps: c zero | c opv | c filter [level] | c stop");
+    consolePrintln("CAL steps: c zero | c opv | c filter [level] | c flow [level] | c stop");
     return;
   }
   if (strcmp(name, "stop") == 0) {
@@ -185,6 +185,7 @@ void ConsoleCommands::handleCalibrationLine(const char *line, uint32_t now) {
   PressureCalibrationStep step = PRESSURE_CAL_NONE;
   if (strcmp(name, "opv") == 0) step = PRESSURE_CAL_OPV;
   else if (strcmp(name, "filter") == 0) step = PRESSURE_CAL_FILTER;
+  else if (strcmp(name, "flow") == 0) step = PRESSURE_CAL_FLOW;
   if (step == PRESSURE_CAL_NONE) {
     consolePrintln("ERR unknown step");
     return;

@@ -14,6 +14,10 @@
              1 bar/s: no plateau) and the noise of both (second differences: a ramp or a curve does not count as noise); a second line says when the flow of Out becomes significant (the OPV opens: at what
              pressure and when) and the flows In and Out on the end of the record (the OPV is at its plateau when Out catches In);
              then the windows themselves, every second one, raw then filtered, in hundredths of a bar (to tune the filter on the PC).
+    - flow   valve CLOSED like opv, the pump at one level (default PRESSURE_CAL_FLOW_LEVEL) for PRESSURE_CAL_FLOW_MS: after
+             PRESSURE_CAL_FLOW_SETTLE_MS all the water of In comes back through Out, so the two sensors count the same water. The line
+             gives both volumes, their ratio and the pressure held: the sensors against each other at that flow (asked by the user
+             2026-12-22: Out read more than In at low flow).
   Any of them stops on "c stop", a button, no water (no pulse of In for PRESSURE_CAL_NO_WATER_MS at a level where the pump pumps), a
   pressure that cannot be trusted, or its own end. The overpressure safety of the machine (PRESSURE_MAX_BAR) stays in force.
 */
@@ -26,12 +30,12 @@
 
 class PressureCalibration {
   public:
-    // Starts a step (level: the pump level of "filter", 0 = PRESSURE_CAL_FILTER_LEVEL). inMl: the water counted by In now.
+    // Starts a step (level: the pump level of "filter" and "flow", 0 = their default). inMl: the water counted by In now.
     void start(PressureCalibrationStep step, uint32_t now, float inMl, uint8_t level = 0);
 
     // Call on every pass while active(): bar / valid from the transducer, inMl the water counted by In since the start of the machine.
-    // Only "c filter" needs the rest: rawBar = the last window of the transducer (not filtered), windows = how many came since the
-    // start (a sample is taken at each new one), outMl = the water counted by Out.
+    // Only "c filter" needs rawBar = the last window of the transducer (not filtered) and windows = how many came since the
+    // start (a sample is taken at each new one); "c filter" and "c flow" need outMl = the water counted by Out.
     void update(uint32_t now, float bar, bool valid, float inMl, float rawBar = 0.0f, uint32_t windows = 0, float outMl = 0.0f);
 
     // Stops at once (the pump is stopped by the machine), with the reason in a line
@@ -39,7 +43,7 @@ class PressureCalibration {
 
     bool active() const { return step_ != PRESSURE_CAL_NONE; }
     uint8_t pumpLevel() const { return active() ? level_ : 0; }
-    bool valveOpen() const { return step_ != PRESSURE_CAL_OPV && step_ != PRESSURE_CAL_FILTER; }
+    bool valveOpen() const { return step_ != PRESSURE_CAL_OPV && step_ != PRESSURE_CAL_FILTER && step_ != PRESSURE_CAL_FLOW; }
 
     // The next line for the console, nullptr if none (one line is made at a time: the machine prints it on the same pass)
     const char *takeLine() {
@@ -70,6 +74,12 @@ class PressureCalibration {
     float peakBar_ = 0.0f;
     uint32_t peakAt_ = 0;
 
+    // The flow: the water of both sensors and the pressure, once the settling is over
+    bool flowMeasuring_ = false;
+    uint32_t flowSince_ = 0;
+    float flowInStart_ = 0.0f, flowOutStart_ = 0.0f;
+    float flowMinBar_ = 0.0f, flowMaxBar_ = 0.0f;
+
     // The filter: every window (20 ms) of the transducer, raw and filtered, in hundredths of a bar; the water of In and Out every 5th one
     static const uint16_t DUMP_VALUES_PER_LINE = 16;
     static const uint16_t FILTER_SAMPLES = PRESSURE_CAL_FILTER_MS * PRESSURE_SAMPLE_HZ / 1000 / PRESSURE_WINDOW_SAMPLES;
@@ -98,4 +108,5 @@ class PressureCalibration {
     void updateOpv(uint32_t now, float bar, float inMl);
     void updateFilter(uint32_t now, float bar, float rawBar, uint32_t windows, float inMl, float outMl);
     void finishFilter(bool atLimit);
+    void updateFlow(uint32_t now, float bar, float inMl, float outMl);
 };

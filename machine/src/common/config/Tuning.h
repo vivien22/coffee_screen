@@ -36,6 +36,11 @@
 #define PRESSURE_CAL_FILTER_LEVEL     80       // the pump level (less than 100 %: a smaller overshoot at the OPV)
 #define PRESSURE_CAL_FILTER_MS        6000UL   // recorded from the start of the pump
 #define PRESSURE_CAL_FILTER_WINDOW_MS 1500UL   // the end of the record that is judged
+// The flow step: the two flow sensors against each other. With the valve closed all the water of In comes back through Out, so once the
+// pressure has settled both count the same water; long enough for the pulses to give the ratio to better than 1 %.
+#define PRESSURE_CAL_FLOW_LEVEL       60       // the pump level when none is given
+#define PRESSURE_CAL_FLOW_SETTLE_MS   5000UL   // the pressure climbs and the circuit fills: not counted
+#define PRESSURE_CAL_FLOW_MS          30000UL  // the whole step, the settling included
 #define PRESSURE_CAL_NO_WATER_MS      3000UL   // no pulse of In this long at a level that pumps: stopped
 #define PRESSURE_ZERO_MIN_RATIO       0.08f    // the zero taken by "c zero" must be within 0.4..0.6 V (nominal 0.5 V)
 #define PRESSURE_ZERO_MAX_RATIO       0.12f

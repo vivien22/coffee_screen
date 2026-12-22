@@ -37,6 +37,7 @@ void PressureCalibration::start(PressureCalibrationStep step, uint32_t now, floa
   peakBar_ = 0.0f;
   peakAt_ = now;
   filterCount_ = 0;
+  flowMeasuring_ = false;
   line2Ready_ = false;
   dumpLine_ = dumpLines_ = 0;
   lastWindows_ = 0xFFFFFFFFUL;   // the first window seen is a new one
@@ -52,6 +53,15 @@ void PressureCalibration::start(PressureCalibrationStep step, uint32_t now, floa
       formatFixed(limit, sizeof(limit), PRESSURE_CAL_STOP_BAR, 1);
       snprintf(text, sizeof(text), "CAL FILTER: valve closed, pump at %u %% for %lu ms (stops at %s bar)", (unsigned)level_,
                (unsigned long)PRESSURE_CAL_FILTER_MS, limit);
+      say(text);
+      break;
+    }
+    case PRESSURE_CAL_FLOW: {
+      level_ = level == 0 ? PRESSURE_CAL_FLOW_LEVEL : (level > PUMP_LEVEL_FULL ? PUMP_LEVEL_FULL : level);
+      char text[sizeof(line_)], limit[12];
+      formatFixed(limit, sizeof(limit), PRESSURE_CAL_STOP_BAR, 1);
+      snprintf(text, sizeof(text), "CAL FLOW: valve closed, pump at %u %% for %lu s, counted after %lu s (stops at %s bar)", (unsigned)level_,
+               (unsigned long)(PRESSURE_CAL_FLOW_MS / 1000UL), (unsigned long)(PRESSURE_CAL_FLOW_SETTLE_MS / 1000UL), limit);
       say(text);
       break;
     }
@@ -86,6 +96,7 @@ void PressureCalibration::update(uint32_t now, float bar, bool valid, float inMl
   switch (step_) {
     case PRESSURE_CAL_OPV:   updateOpv(now, bar, inMl); break;
     case PRESSURE_CAL_FILTER: updateFilter(now, bar, rawBar, windows, inMl, outMl); break;
+    case PRESSURE_CAL_FLOW:   updateFlow(now, bar, inMl, outMl); break;
     default: break;
   }
 }
@@ -120,6 +131,53 @@ void PressureCalibration::updateOpv(uint32_t now, float bar, float inMl) {
     snprintf(text, sizeof(text), "CAL OPV no plateau in %lu ms (peak %s bar)", (unsigned long)PRESSURE_CAL_OPV_MAX_MS, value);
     finish(text);
   }
+}
+
+// The flow: once the pressure has settled, the water that In counts is the water that Out counts (the valve is closed, it can only
+// come back through the OPV). Both volumes over the same time, and the pressure held meanwhile.
+void PressureCalibration::updateFlow(uint32_t now, float bar, float inMl, float outMl) {
+  char text[sizeof(line_)], value[12];
+  if (bar >= PRESSURE_CAL_STOP_BAR) {
+    formatFixed(value, sizeof(value), PRESSURE_CAL_STOP_BAR, 1);
+    snprintf(text, sizeof(text), "CAL FLOW over %s bar: stopped before the overpressure safety (try a lower level)", value);
+    finish(text);
+    return;
+  }
+  const uint32_t elapsed = (uint32_t)(now - startedAt_);
+  if (elapsed < PRESSURE_CAL_FLOW_SETTLE_MS) {
+    return;
+  }
+  if (!flowMeasuring_) {
+    flowMeasuring_ = true;
+    flowSince_ = now;
+    flowInStart_ = inMl;
+    flowOutStart_ = outMl;
+    flowMinBar_ = flowMaxBar_ = bar;
+  }
+  flowMinBar_ = bar < flowMinBar_ ? bar : flowMinBar_;
+  flowMaxBar_ = bar > flowMaxBar_ ? bar : flowMaxBar_;
+  if (elapsed < PRESSURE_CAL_FLOW_MS) {
+    return;
+  }
+
+  const float seconds = (now - flowSince_) / 1000.0f;
+  const float in = inMl - flowInStart_, out = outMl - flowOutStart_;
+  char time[12], inText[12], outText[12], inRate[12], outRate[12], ratio[12], low[12], high[12];
+  formatFixed(time, sizeof(time), seconds, 1);
+  formatFixed(inText, sizeof(inText), in, 2);
+  formatFixed(outText, sizeof(outText), out, 2);
+  formatFixed(inRate, sizeof(inRate), in / seconds, 2);
+  formatFixed(outRate, sizeof(outRate), out / seconds, 2);
+  if (in > 0.0f) {
+    formatFixed(ratio, sizeof(ratio), out / in * 100.0f, 1);   // in percent: formatFixed() gives two decimals at most
+  } else {
+    strcpy(ratio, "-");
+  }
+  formatFixed(low, sizeof(low), flowMinBar_, 2);
+  formatFixed(high, sizeof(high), flowMaxBar_, 2);
+  snprintf(text, sizeof(text), "CAL FLOW %u %%: %s s | In %s ml (%s ml/s) | Out %s ml (%s ml/s) | Out / In %s %% | %s to %s bar", (unsigned)level_,
+           time, inText, inRate, outText, outRate, ratio, low, high);
+  finish(text);
 }
 
 

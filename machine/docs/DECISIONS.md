@@ -382,6 +382,9 @@ entries: add the new one and mark the old one superseded.
   it until a reboot; journalled. The limit is 12 bar (11 until 2026-12-11, asked by the user); since 2026-12-11 (asked) a reading
   over the range while the pump runs counts too.
 - **2026-12-11, asked by the user.** The OPV step of the calibration stops at 11.5 bar (10.5 before).
+- **2026-12-22, asked by the user.** Console step `c flow [level]`: valve closed, 30 s at one pump level, the water of In and of Out
+  over the last 25 s and their ratio. Reason: since the user set the OPV again, 1 to 3 ml/s come back through Out during a whole
+  coffee, the cup is the difference of two close flows, and Out read more than In at low flow on the 6 s of `c filter`.
 - **2026-12-11, retuned on the machine (asked by the user), from `c filter`.** Kalman filter of the pressure R 0.001 / Q 5: the raw
   windows have only 8 mbar of noise against the closed valve; the values of GaggiMate (R 0.01 / Q 0.5) lagged 138 ms on the rise.
 - **2026-12-11, asked by the user.** The pressure is shown with its tenths also from 10 bar.
