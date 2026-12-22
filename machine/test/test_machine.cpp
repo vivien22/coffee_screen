@@ -62,6 +62,8 @@ static void step(CoffeeMachine&m,unsigned long dt){ t+=dt; m.update(); }
 //
 // The control and its modules, one helper each. The tests use the public interface of the module returned, at this very moment: the
 // snapshot of the machine is the state at the end of the last pass, not after the request a test has just made.
+// So a test reads m.snapshot() where nothing touched the machine since the end of its last pass, and the module (or the mode: isSteaming(m)...)
+// wherever something did (a gesture, a request, a value set by hand): there the snapshot would be the old one.
 static MachineControl &controlOf(CoffeeMachine&m){ return CoffeeMachineTestAccess::control(m); }   // what decides: the requests, the snapshot, the state of its own
 static FlowSensor &flowOf(CoffeeMachine&m){ return mockFlowSensorOf(m); }   // hardware, as pins[]: the mock sensor that lies in this machine (test/mock/FlowSensor.h)
 static TemperatureSensor &probeOf(CoffeeMachine&m){ return MachineControlTestAccess::probe(controlOf(m)); }
@@ -238,7 +240,7 @@ static void noWater(){
   CHECK(!m.snapshot().active && !extractionOf(m).paused() && extractionOf(m).state()==EXTRACTION_ERROR_NO_WATER);
   CHECK(!PUMPON && pins[PIN_VALVE_RELAY]==0 && extractionOf(m).endReason()==END_NO_WATER && extractionOf(m).hasNoWaterError());
   for(unsigned long ms=0;ms<=STANDBY_MINUTES*60000UL;ms+=1000){ t+=1000; m.update(); }
-  CHECK(isStandby(m) && !HEATERON);
+  CHECK(m.snapshot().standby && !HEATERON);
   pressStart(m); CHECK(extractionOf(m).state()==EXTRACTION_IDLE || !extractionOf(m).hasNoWaterError());   // the push clears it
   printf("no-water: ok\n");
 }
@@ -436,11 +438,11 @@ static void boilerOff(){
 static void standby(){
   memset(EEPROM.mem,0xFF,64); CoffeeMachine m; t=1000; m.begin(); calls.clear();
   unsigned long t0=t; bool before=false;
-  while(t<t0+STANDBY_MINUTES*60000UL-2000){ t+=1000; m.update(); before=before||isStandby(m); }
-  CHECK(!before && !isStandby(m));
+  while(t<t0+STANDBY_MINUTES*60000UL-2000){ t+=1000; m.update(); before=before||m.snapshot().standby; }
+  CHECK(!before && !m.snapshot().standby);
   CHECK(count("standbypic(0,0,0,0)")==0);                         // the screen is the normal one until then
   while(t<t0+STANDBY_MINUTES*60000UL+3000){ t+=1000; m.update(); }
-  CHECK(isStandby(m) && !HEATERON);                         // heater off
+  CHECK(m.snapshot().standby && !HEATERON);                         // heater off
   CHECK(count("standbypic(0,0,0,0)")==1);                         // the welcome picture replaces the screen, once
   // during the standby nothing is drawn over the picture, even when what is shown changes
   calls.clear();
@@ -459,17 +461,17 @@ static void standby(){
   // and the standby comes again, then an extraction (not the encoder) wakes it too
   calls.clear();
   unsigned long t1=t; while(t<t1+STANDBY_MINUTES*60000UL+3000){ t+=1000; m.update(); }
-  CHECK(isStandby(m) && count("standbypic(0,0,0,0)")==1);
-  calls.clear(); pressStart(m); t+=100; m.update(); CHECK(!isStandby(m) && m.snapshot().active);   // an extraction wakes it
+  CHECK(m.snapshot().standby && count("standbypic(0,0,0,0)")==1);
+  calls.clear(); pressStart(m); t+=100; m.update(); CHECK(!m.snapshot().standby && m.snapshot().active);   // an extraction wakes it
   CHECK(count("clearscreen(0,0,0,0)")==1 && count("backlight(255,0,0,0)")==1);   // the real screen came back
   CoffeeMachine m2; m2.begin(); CHECK(!isStandby(m2));               // nothing is remembered
   // a long standby: STANDBY_SCREEN_OFF_MINUTES after it began the backlight goes off, once, and nothing is drawn until the wake-up
-  { CoffeeMachine s; s.begin(); for(int i=0;i<300 && !isStandby(s);i++){ t+=STANDBY_MINUTES*1000UL/4; s.update(); } CHECK(isStandby(s));
+  { CoffeeMachine s; s.begin(); for(int i=0;i<300 && !isStandby(s);i++){ t+=STANDBY_MINUTES*1000UL/4; s.update(); } CHECK(s.snapshot().standby);
     const unsigned long since=standbySince(s); calls.clear();
     t=since+STANDBY_SCREEN_OFF_MINUTES*60000UL-2000; s.update(); CHECK(count("backlight(0,0,0,0)")==0);
-    t=since+STANDBY_SCREEN_OFF_MINUTES*60000UL+100; s.update(); CHECK(count("backlight(0,0,0,0)")==1 && isStandby(s));
+    t=since+STANDBY_SCREEN_OFF_MINUTES*60000UL+100; s.update(); CHECK(count("backlight(0,0,0,0)")==1 && s.snapshot().standby);
     calls.clear(); for(int i=0;i<100;i++){ t+=1000; s.update(); } CHECK(count("backlight(255,0,0,0)")==0 && count("backlight(0,0,0,0)")==0 && count("standbypic(0,0,0,0)")==0);
-    calls.clear(); controlOf(s).activity(t); controlOf(s).wake(); t+=100; s.update(); CHECK(!isStandby(s) && count("icons(0,0,0,0)")==1 && count("backlight(255,0,0,0)")==1); }
+    calls.clear(); controlOf(s).activity(t); controlOf(s).wake(); t+=100; s.update(); CHECK(!s.snapshot().standby && count("icons(0,0,0,0)")==1 && count("backlight(255,0,0,0)")==1); }
   printf("standby: ok\n");
 }
 // Start-up: the backlight is switched on once everything is drawn (the icons, the letter of the mode and the three
@@ -551,8 +553,8 @@ static void selectButton(){
   // the start button leaves it and starts an extraction
   toggleSettings(m); pushButton(m); releaseButton(m);
   CHECK(!inSettingsMode(m) && extractionOf(m).isActive()); pushButton(m); releaseButton(m);
-  forceStandby(m); selectFor(m,0,100); CHECK(!isStandby(m) && !m.snapshot().active); selectFor(m,1,600);   // standby: only wakes
-  forceStandby(m); selectFor(m,0,LONG_PUSH_MS+200); selectFor(m,1,100); CHECK(!isStandby(m) && !m.snapshot().active && !inSettingsMode(m));
+  forceStandby(m); selectFor(m,0,100); CHECK(!m.snapshot().standby && !m.snapshot().active); selectFor(m,1,600);   // standby: only wakes
+  forceStandby(m); selectFor(m,0,LONG_PUSH_MS+200); selectFor(m,1,100); CHECK(!m.snapshot().standby && !m.snapshot().active && !inSettingsMode(m));
 }
 // The flush and the warm up seen from the machine and the screen
 static void water(){
@@ -680,8 +682,8 @@ static void startButton(){
   // standby: the first push only wakes the machine
   { memset(EEPROM.mem,0xFF,64); SettingsStore s4; s4.load();
     CoffeeMachine b; t=1000; b.begin(); pins[PIN_START_BUTTON]=1; for(int i=0;i<5;i++){ t+=20; b.update(); }
-    t+=STANDBY_MINUTES*60000UL+1000; b.update(); CHECK(isStandby(b));
-    pushButton(b); CHECK(!isStandby(b) && !b.snapshot().active);
+    t+=STANDBY_MINUTES*60000UL+1000; b.update(); CHECK(b.snapshot().standby);
+    pushButton(b); CHECK(!b.snapshot().standby && !b.snapshot().active);
     releaseButton(b); pushButton(b); CHECK(b.snapshot().active);   // the next one starts
     releaseButton(b); }
   printf("start button: ok\n");
@@ -702,12 +704,12 @@ static void remoteSettings(){
   Serial.out.clear(); Serial.in="s nothing 1\n"; step(m,20); CHECK(Serial.out=="ERR unknown name\n");
   // the standby follows the setting: 1 minute
   Serial.out.clear(); Serial.in="s standby 1\n"; step(m,20);
-  t+=61000; m.update(); CHECK(isStandby(m));
+  t+=61000; m.update(); CHECK(m.snapshot().standby);
   // the boiler switched off leaves the standby as it is, switched on again it wakes the machine (and it stays awake)
-  Serial.out.clear(); Serial.in="s boiler 0\n"; step(m,20); CHECK(Serial.out=="OK boiler 0\n" && isStandby(m));
-  Serial.out.clear(); Serial.in="s boiler 1\n"; step(m,20); CHECK(Serial.out=="OK boiler 1\n" && !isStandby(m));
-  step(m,100); CHECK(!isStandby(m));
-  t+=61000; m.update(); CHECK(isStandby(m));
+  Serial.out.clear(); Serial.in="s boiler 0\n"; step(m,20); CHECK(Serial.out=="OK boiler 0\n" && m.snapshot().standby);
+  Serial.out.clear(); Serial.in="s boiler 1\n"; step(m,20); CHECK(Serial.out=="OK boiler 1\n" && !m.snapshot().standby);
+  step(m,100); CHECK(!m.snapshot().standby);
+  t+=61000; m.update(); CHECK(m.snapshot().standby);
   // while an extraction runs: refused, the list is still given
   Serial.out.clear(); Serial.in="s standby 0\n"; step(m,20); CHECK(Serial.out=="OK standby 0\n");
   controlOf(m).wake(); startExtraction(m,t); step(m,100); CHECK(m.snapshot().active);
@@ -802,10 +804,10 @@ static void steaming(){
   CHECK(SettingsStore().load().steamingTemperature==DEFAULT_STEAMING_TEMPERATURE && DEFAULT_STEAMING_TEMPERATURE==135);
   pins[PIN_START_BUTTON]=1; pins[PIN_STEAM_SWITCH]=1;
   CoffeeMachine m; t=1000; m.begin(); for(int i=0;i<10;i++){ t+=20; m.update(); }
-  CHECK(!isSteaming(m) && heaterSetpoint(m)==DEFAULT_TEMPERATURE+TEMPERATURE_OFFSET);
+  CHECK(!m.snapshot().steaming && heaterSetpoint(m)==DEFAULT_TEMPERATURE+TEMPERATURE_OFFSET);
   // the switch closed enters it: the screen is cleared, the heater regulates SteamingTemp, BrewingTemp stays
   calls.clear(); steamOn(m);
-  CHECK(isSteaming(m) && screenOf(m).steaming() && has("clearscreen(0,0,0,0)") && has("steamicon(0,0,0,0)") && !lastSteam().empty());   // the thermometer stays
+  CHECK(m.snapshot().steaming && screenOf(m).steaming() && has("clearscreen(0,0,0,0)") && has("steamicon(0,0,0,0)") && !lastSteam().empty());   // the thermometer stays
   CHECK(fullPowerBelow(heaterOf(m))==STEAM_FULL_POWER_BELOW);   // full power under the setpoint in the steaming mode
   CHECK(heaterSetpoint(m)==135+TEMPERATURE_OFFSET && settings(m).temperature==DEFAULT_TEMPERATURE);
   // no extraction: the start button does nothing (held or not), the pushes of the encoder neither, the pump and the valve stay off
@@ -831,14 +833,14 @@ static void steaming(){
   // the switch opened leaves it: the brewing setpoint (BrewingTemp), and the boiler is cooled down at once (the probe is at 140: far above the
   // brewing setpoint): the valve open, the pump in pulses, no extraction. The steaming screen stays, COOLDOWN in place of STEAM
   calls.clear(); steamOff(m);
-  CHECK(!isSteaming(m) && !screenOf(m).steaming() && screenOf(m).coolingDown() && has("steamtag(1,0,0,0)") && !has("clearscreen(0,0,0,0)"));
+  CHECK(!m.snapshot().steaming && !screenOf(m).steaming() && screenOf(m).coolingDown() && has("steamtag(1,0,0,0)") && !has("clearscreen(0,0,0,0)"));
   CHECK(fullPowerBelow(heaterOf(m))==0.0 && heaterSetpoint(m)==DEFAULT_TEMPERATURE+TEMPERATURE_OFFSET);
   CHECK(cooldownRunning(m) && PUMPON && pins[PIN_VALVE_RELAY]==1 && !extractionOf(m).isActive());
   { const int ops=EEPROM.blockOps;
     for(int i=0;i<(int)(COOLDOWN_FIRST_PULSE_MS/100)+5;i++){ t+=100; flowOf(m).in+=0.5f; m.update(); }   // the first (long) pulse is over: the pump rests, the valve stays open
-    CHECK(cooldownRunning(m) && !PUMPON && pins[PIN_VALVE_RELAY]==1);
+    CHECK(m.snapshot().cooldown && !PUMPON && pins[PIN_VALVE_RELAY]==1);
     for(int i=0;i<(int)(COOLDOWN_REST_MS/100)+5;i++){ t+=100; m.update(); }                      // the rest is over: the second pulse
-    CHECK(cooldownRunning(m) && PUMPON && pins[PIN_VALVE_RELAY]==1 && EEPROM.blockOps==ops);   // nothing is written meanwhile
+    CHECK(m.snapshot().cooldown && PUMPON && pins[PIN_VALVE_RELAY]==1 && EEPROM.blockOps==ops);   // nothing is written meanwhile
     // the heater does not take the water that goes through for flow to heat: the probe is far above the setpoint.
     // The model of the boiler is told of it all the same (netFlowMlPerSec()): the cold water changes what is needed afterwards
     CHECK(extractionOf(m).inflowMlPerSec()==0.0f && !HEATERON);
@@ -850,11 +852,11 @@ static void steaming(){
     // sensor), the cooldown screen stays; then done, the pump and the valve are off, the real screen in full with the volume selected
     probeAt(DEFAULT_TEMPERATURE+TEMPERATURE_OFFSET+1);
     for(int i=0;i<300 && pins[PIN_VALVE_RELAY]==1;i++){ t+=100; if(PUMPON) flowOf(m).in+=0.5f; m.update(); }
-    CHECK(cooldownRunning(m) && PUMPON && pins[PIN_VALVE_RELAY]==0 && screenOf(m).coolingDown() && !extractionOf(m).isActive());
+    CHECK(m.snapshot().cooldown && PUMPON && pins[PIN_VALVE_RELAY]==0 && screenOf(m).coolingDown() && !extractionOf(m).isActive());
     for(int i=0;i<(int)(COOLDOWN_RINSE_MS/100)-20;i++){ t+=100; flowOf(m).in+=0.5f; m.update(); }
-    CHECK(cooldownRunning(m) && PUMPON && pins[PIN_VALVE_RELAY]==0);
-    calls.clear(); for(int i=0;i<300 && cooldownRunning(m);i++){ t+=100; if(PUMPON) flowOf(m).in+=0.5f; m.update(); }
-    CHECK(!cooldownRunning(m) && cooldownEnd(m)==COOLDOWN_DONE && !PUMPON && pins[PIN_VALVE_RELAY]==0 && !extractionOf(m).isActive());
+    CHECK(m.snapshot().cooldown && PUMPON && pins[PIN_VALVE_RELAY]==0);
+    calls.clear(); for(int i=0;i<300 && m.snapshot().cooldown;i++){ t+=100; if(PUMPON) flowOf(m).in+=0.5f; m.update(); }
+    CHECK(!m.snapshot().cooldown && cooldownEnd(m)==COOLDOWN_DONE && !PUMPON && pins[PIN_VALVE_RELAY]==0 && !extractionOf(m).isActive());
     t+=100; m.update();
     CHECK(!screenOf(m).coolingDown() && has("clearscreen(0,0,0,0)") && activeParameter(m)==PARAMETER_VOLUME && !extractionOf(m).hasNoWaterError());
     { bool temp=false; for(auto&c:calls) temp|=c.rfind("temp(",0)==0||c.rfind("temperr(",0)==0;
@@ -862,39 +864,39 @@ static void steaming(){
   }
   // the tank runs dry during the cooldown (a later pulse gives no water): it stops, the brewing screen comes back with the no-water error
   probeAt(140); step(m,1500);
-  steamOn(m); steamOff(m); CHECK(cooldownRunning(m));
+  steamOn(m); steamOff(m); CHECK(m.snapshot().cooldown);
   for(int i=0;i<(int)(COOLDOWN_FIRST_PULSE_MS/100)+5;i++){ t+=100; flowOf(m).in+=0.5f; m.update(); }   // the first pulse has water
-  for(int i=0;i<(int)((COOLDOWN_REST_MS+COOLDOWN_NO_FLOW_MS)/100)+5 && cooldownRunning(m);i++){ t+=100; m.update(); }   // the second has none
-  CHECK(!cooldownRunning(m) && cooldownEnd(m)==COOLDOWN_NO_WATER && !PUMPON && pins[PIN_VALVE_RELAY]==0);
+  for(int i=0;i<(int)((COOLDOWN_REST_MS+COOLDOWN_NO_FLOW_MS)/100)+5 && m.snapshot().cooldown;i++){ t+=100; m.update(); }   // the second has none
+  CHECK(!m.snapshot().cooldown && cooldownEnd(m)==COOLDOWN_NO_WATER && !PUMPON && pins[PIN_VALVE_RELAY]==0);
   CHECK(dropBlinking(screenOf(m)));   // the drop blinks from the pass that found the error (ScreenFeed, from the snapshot)
   t+=100; m.update(); CHECK(!screenOf(m).coolingDown() && extractionOf(m).hasNoWaterError());
   pushButton(m); releaseButton(m); CHECK(!m.snapshot().noWaterError && !m.snapshot().active);   // the start button clears it
   probeAt(DEFAULT_TEMPERATURE+TEMPERATURE_OFFSET);
   // already cool when the mode is left (short steaming): no pulse, only the last step (the valve stays closed)
   for(int i=0;i<100;i++) step(m,100);
-  steamOn(m); CHECK(isSteaming(m));
-  steamOff(m); CHECK(!isSteaming(m) && cooldownRunning(m) && PUMPON && pins[PIN_VALVE_RELAY]==0);
+  steamOn(m); CHECK(m.snapshot().steaming);
+  steamOff(m); CHECK(!m.snapshot().steaming && m.snapshot().cooldown && PUMPON && pins[PIN_VALVE_RELAY]==0);
   // the heater stays off for the whole cooldown, even with the probe under the brewing setpoint (asked by the user 2026-12-05), then heats again
   probeAt(DEFAULT_TEMPERATURE+TEMPERATURE_OFFSET-30);   // far enough under it for full power
-  { bool heated=false; for(int i=0;i<(int)(COOLDOWN_RINSE_MS/100)+10;i++){ t+=100; flowOf(m).in+=0.5f; m.update(); heated=heated||(cooldownRunning(m) && HEATERON); }
+  { bool heated=false; for(int i=0;i<(int)(COOLDOWN_RINSE_MS/100)+10;i++){ t+=100; flowOf(m).in+=0.5f; m.update(); heated=heated||(m.snapshot().cooldown && HEATERON); }
     CHECK(!heated); }
-  CHECK(!cooldownRunning(m) && cooldownEnd(m)==COOLDOWN_DONE && !PUMPON && pins[PIN_VALVE_RELAY]==0);
+  CHECK(!m.snapshot().cooldown && cooldownEnd(m)==COOLDOWN_DONE && !PUMPON && pins[PIN_VALVE_RELAY]==0);
   { bool heated=false; for(int i=0;i<30;i++){ t+=100; m.update(); heated=heated||HEATERON; } CHECK(heated); }
   probeAt(DEFAULT_TEMPERATURE+TEMPERATURE_OFFSET);
   // a push of the start button during the cooldown stops it and starts nothing
   probeAt(140); for(int i=0;i<100;i++) step(m,100);
-  steamOn(m); steamOff(m); for(int i=0;i<30;i++){ t+=100; flowOf(m).in+=0.5f; m.update(); } CHECK(!isSteaming(m) && cooldownRunning(m));
+  steamOn(m); steamOff(m); for(int i=0;i<30;i++){ t+=100; flowOf(m).in+=0.5f; m.update(); } CHECK(!m.snapshot().steaming && m.snapshot().cooldown);
   pushButton(m); CHECK(!screenOf(m).coolingDown() && !cooldownRunning(m) && cooldownEnd(m)==COOLDOWN_STOPPED && !PUMPON && pins[PIN_VALVE_RELAY]==0 && !extractionOf(m).isActive()); releaseButton(m);
   CHECK(!m.snapshot().active && !PUMPON);
   // entering the steaming mode again during the cooldown stops it
-  steamOn(m); steamOff(m); CHECK(!isSteaming(m) && cooldownRunning(m));
-  steamOn(m); CHECK(isSteaming(m) && !cooldownRunning(m) && !PUMPON && pins[PIN_VALVE_RELAY]==0);
+  steamOn(m); steamOff(m); CHECK(!m.snapshot().steaming && m.snapshot().cooldown);
+  steamOn(m); CHECK(m.snapshot().steaming && !m.snapshot().cooldown && !PUMPON && pins[PIN_VALVE_RELAY]==0);
   // leaving it and pushing the start button at once: the cooldown stops, then an extraction starts
-  steamOff(m); pushButton(m); releaseButton(m); CHECK(!isSteaming(m) && !cooldownRunning(m) && !PUMPON);
+  steamOff(m); pushButton(m); releaseButton(m); CHECK(!m.snapshot().steaming && !m.snapshot().cooldown && !PUMPON);
   probeAt(DEFAULT_TEMPERATURE+TEMPERATURE_OFFSET);
   // an extraction works again, and the long push of the select button does nothing to the extraction
   pushButton(m); CHECK(m.snapshot().active && PUMPON); releaseButton(m);
-  pushSelect(m,PUSH_LONG); t+=100; m.update(); CHECK(!isSteaming(m) && m.snapshot().active);
+  pushSelect(m,PUSH_LONG); t+=100; m.update(); CHECK(!m.snapshot().steaming && m.snapshot().active);
   pushButton(m); releaseButton(m);
   // SteamingTemp is remembered at the next start
   { pins[PIN_STEAM_SWITCH]=1; CoffeeMachine m2; t=1000; m2.begin(); steamOn(m2); CHECK(heaterSetpoint(m2)==140+TEMPERATURE_OFFSET); }
@@ -905,24 +907,24 @@ static void steamTimeout(){
   memset(EEPROM.mem,0xFF,64);
   pins[PIN_START_BUTTON]=1; pins[PIN_STEAM_SWITCH]=1;
   CoffeeMachine m; t=1000; m.begin(); for(int i=0;i<10;i++){ t+=20; m.update(); }
-  steamOn(m); CHECK(isSteaming(m));
+  steamOn(m); CHECK(m.snapshot().steaming);
   bool pump=false;
   for(unsigned long s=0;s<STEAM_TIMEOUT_MINUTES*60UL/2;s++){ t+=1000; m.update(); pump|=PUMPON; }
   pushButton(m); releaseButton(m);                                     // an action: the time starts again
   for(unsigned long s=0;s<STEAM_TIMEOUT_MINUTES*60UL-5;s++){ t+=1000; m.update(); pump|=PUMPON; }
-  CHECK(isSteaming(m) && !pump);
+  CHECK(m.snapshot().steaming && !pump);
   probeAt(140);   // the boiler is at the steaming temperature
   for(int s=0;s<10 && !pump;s++){ t+=1000; m.update(); pump|=PUMPON; }
-  CHECK(!isSteaming(m) && !screenOf(m).steaming() && screenOf(m).coolingDown() && cooldownRunning(m) && pump && pins[PIN_VALVE_RELAY]==1 && !isStandby(m));
+  CHECK(!m.snapshot().steaming && !screenOf(m).steaming() && screenOf(m).coolingDown() && cooldownRunning(m) && pump && pins[PIN_VALVE_RELAY]==1 && !isStandby(m));
   CHECK(heaterSetpoint(m)==DEFAULT_TEMPERATURE+TEMPERATURE_OFFSET && fullPowerBelow(heaterOf(m))==0.0);
   probeAt(DEFAULT_TEMPERATURE+TEMPERATURE_OFFSET);   // cool: the cooldown ends, the brewing screen comes back
   for(int s=0;s<60 && cooldownRunning(m);s++){ t+=1000; if(PUMPON) flowOf(m).in+=5.0f; m.update(); }
   t+=100; m.update();
-  CHECK(!cooldownRunning(m) && cooldownEnd(m)==COOLDOWN_DONE && !PUMPON && !screenOf(m).coolingDown() && !isSteaming(m));
+  CHECK(!m.snapshot().cooldown && cooldownEnd(m)==COOLDOWN_DONE && !PUMPON && !screenOf(m).coolingDown() && !isSteaming(m));
   // the switch is still closed: the mode does not come back by itself, opening it does nothing, closing it again enters the mode
-  for(int s=0;s<30;s++){ t+=1000; m.update(); }  CHECK(!isSteaming(m));
-  steamOff(m); CHECK(!isSteaming(m) && !cooldownRunning(m) && !PUMPON);
-  steamOn(m); CHECK(isSteaming(m));
+  for(int s=0;s<30;s++){ t+=1000; m.update(); }  CHECK(!m.snapshot().steaming);
+  steamOff(m); CHECK(!m.snapshot().steaming && !m.snapshot().cooldown && !PUMPON);
+  steamOn(m); CHECK(m.snapshot().steaming);
   printf("steam timeout: ok\n");
 }
 // The moves of the steam switch (the rest of the mode is in steaming() and steamTimeout())
@@ -930,38 +932,38 @@ static void steamSwitch(){
   memset(EEPROM.mem,0xFF,64); SettingsStore st; st.load(); SAVE(st,preinfusion,0); SAVE(st,preinfusionWait,0);
   pins[PIN_START_BUTTON]=1;
   // closed at power-up: nothing, until it is opened and closed again
-  { pins[PIN_STEAM_SWITCH]=0; CoffeeMachine h; t=1000; h.begin(); for(int i=0;i<50;i++){ t+=20; h.update(); }  CHECK(!isSteaming(h));
-    steamOff(h); CHECK(!isSteaming(h) && !cooldownRunning(h)); steamOn(h); CHECK(isSteaming(h)); }
+  { pins[PIN_STEAM_SWITCH]=0; CoffeeMachine h; t=1000; h.begin(); for(int i=0;i<50;i++){ t+=20; h.update(); }  CHECK(!h.snapshot().steaming);
+    steamOff(h); CHECK(!h.snapshot().steaming && !h.snapshot().cooldown); steamOn(h); CHECK(h.snapshot().steaming); }
   pins[PIN_STEAM_SWITCH]=1;
   CoffeeMachine m; t=1000; m.begin(); for(int i=0;i<10;i++){ t+=20; m.update(); }
   // a bounce shorter than the debounce does not count, and the double push of the select button warms the cup, it does not steam
   pins[PIN_STEAM_SWITCH]=0; m.update(); t+=10; m.update(); pins[PIN_STEAM_SWITCH]=1; for(int i=0;i<5;i++){ t+=20; m.update(); }
-  CHECK(!isSteaming(m));
-  pushSelect(m,PUSH_DOUBLE); t+=100; m.update(); CHECK(!isSteaming(m) && extractionOf(m).isWarming());
+  CHECK(!m.snapshot().steaming);
+  pushSelect(m,PUSH_DOUBLE); t+=100; m.update(); CHECK(!m.snapshot().steaming && extractionOf(m).isWarming());
   pressStart(m); t+=100; m.update(); CHECK(!m.snapshot().active);
   // closed during an extraction: it goes on; the mode starts once it is over and the water after the stop is counted (journalled)
   Journal j; JournalEntry e; memset(EEPROM.mem+24,0xFF,sizeof(EEPROM.mem)-24);
   pressStart(m); unsigned long t0=t;
   for(int i=0;i<20;i++){ t+=100; flowOf(m).in=(t-t0)*0.003f; m.update(); }
-  steamOn(m); CHECK(!isSteaming(m) && m.snapshot().active && PUMPON);
+  steamOn(m); CHECK(!m.snapshot().steaming && m.snapshot().active && PUMPON);
   for(int i=0;i<600 && m.snapshot().active;i++){ t+=100; flowOf(m).in=(t-t0)*0.003f; m.update(); }
-  CHECK(!m.snapshot().active && !isSteaming(m));                     // the pump just stopped: not yet
+  CHECK(!m.snapshot().active && !m.snapshot().steaming);                     // the pump just stopped: not yet
   for(int i=0;i<60;i++){ t+=100; m.update(); }
-  CHECK(isSteaming(m) && j.read(0,e) && e.reason==END_TARGET);
-  steamOff(m); CHECK(!isSteaming(m));
+  CHECK(m.snapshot().steaming && j.read(0,e) && e.reason==END_TARGET);
+  steamOff(m); CHECK(!m.snapshot().steaming);
   pushButton(m); releaseButton(m);                                      // (stops the cooldown)
   // closed then opened during an extraction: nothing happens at its end, no cooldown
   pushButton(m); releaseButton(m); CHECK(m.snapshot().active);
-  steamOn(m); steamOff(m); CHECK(m.snapshot().active && !cooldownRunning(m));
+  steamOn(m); steamOff(m); CHECK(m.snapshot().active && !m.snapshot().cooldown);
   pushButton(m); releaseButton(m); for(int i=0;i<60;i++){ t+=100; m.update(); }
-  CHECK(!m.snapshot().active && !isSteaming(m) && !cooldownRunning(m));
+  CHECK(!m.snapshot().active && !m.snapshot().steaming && !m.snapshot().cooldown);
   // standby: closing the switch wakes the machine and enters the mode
-  for(int i=0;i<STANDBY_MINUTES*60+40;i++){ t+=1000; m.update(); }  CHECK(isStandby(m));
-  steamOn(m); CHECK(!isStandby(m) && isSteaming(m));
+  for(int i=0;i<STANDBY_MINUTES*60+40;i++){ t+=1000; m.update(); }  CHECK(m.snapshot().standby);
+  steamOn(m); CHECK(!m.snapshot().standby && m.snapshot().steaming);
   // opening it in standby (after the timeout, the switch left closed) only wakes the machine
   for(int i=0;i<(STEAM_TIMEOUT_MINUTES+STANDBY_MINUTES)*60+200;i++){ t+=1000; if(PUMPON) flowOf(m).in+=5.0f; m.update(); }
-  CHECK(!isSteaming(m) && isStandby(m));
-  steamOff(m); CHECK(!isStandby(m) && !isSteaming(m) && !cooldownRunning(m) && !PUMPON);
+  CHECK(!m.snapshot().steaming && m.snapshot().standby);
+  steamOff(m); CHECK(!m.snapshot().standby && !m.snapshot().steaming && !m.snapshot().cooldown && !PUMPON);
   printf("steam switch: ok\n");
 }
 // The journal of the last extractions: how each AUTO one ended and the volumes it counted (see Journal.h)
@@ -1492,7 +1494,7 @@ static void valveByHand(){
   // o 1 then the steaming mode (which does not set the valve): the valve is closed, and "VALVE closed" is true
   Serial.in="o 1\n"; step(m,20); CHECK(pins[PIN_VALVE_RELAY]==1);
   steamOn(m); for(int i=0;i<3;i++) step(m,20);
-  CHECK(isSteaming(m) && pins[PIN_VALVE_RELAY]==0 && !PUMPON && !valveHeldByHand(m));
+  CHECK(m.snapshot().steaming && pins[PIN_VALVE_RELAY]==0 && !PUMPON && !valveHeldByHand(m));
   Serial.out.clear(); Serial.in="o 0\n"; step(m,20); CHECK(Serial.out=="VALVE closed\n" && pins[PIN_VALVE_RELAY]==0);
   Serial.out.clear(); Serial.in="o 1\n"; step(m,20); CHECK(Serial.out=="VALVE refused (busy)\n" && pins[PIN_VALVE_RELAY]==0 && !valveHeldByHand(m));   // busy while steaming
   steamOff(m); for(int i=0;i<(int)(COOLDOWN_FIRST_PULSE_MS/100)+5;i++){ t+=100; flowOf(m).in+=0.5f; m.update(); }
@@ -2162,8 +2164,8 @@ static void journalAndScreenApart(){
 static void screenOffNever(){
   // "screenoff" 0: the picture stays lit
   { CoffeeMachine z; z.begin(); Serial.in="s screenoff 0\n"; for(int i=0;i<30;i++){ t+=10; z.update(); } CHECK(settings(z).screenOffMinutes==0);
-    for(int i=0;i<300 && !isStandby(z);i++){ t+=STANDBY_MINUTES*1000UL/4; z.update(); } CHECK(isStandby(z));
-    calls.clear(); for(int i=0;i<200;i++){ t+=60000; z.update(); } CHECK(isStandby(z) && count("backlight(0,0,0,0)")==0);
+    for(int i=0;i<300 && !isStandby(z);i++){ t+=STANDBY_MINUTES*1000UL/4; z.update(); } CHECK(z.snapshot().standby);
+    calls.clear(); for(int i=0;i<200;i++){ t+=60000; z.update(); } CHECK(z.snapshot().standby && count("backlight(0,0,0,0)")==0);
     Serial.in="s screenoff 10\n"; for(int i=0;i<30;i++){ t+=10; z.update(); } Serial.in.clear(); Serial.out.clear(); }
   printf("screen off never: ok\n");
 }
@@ -2249,12 +2251,12 @@ static void modesFollowed(){
   // the result of an extraction is dropped by the steaming mode: it does not come back after it
   pressStart(m); for(int i=0;i<600 && extractionOf(m).isActive();i++){ flowOf(m).in=flowOf(m).in+0.3f; step(m,100); }
   waitSettle(m); CHECK(resultShown(m));
-  steamOn(m); CHECK(isSteaming(m) && screenOf(m).steaming() && !resultShown(m) && activeParameter(m)==PARAMETER_TEMPERATURE);
+  steamOn(m); CHECK(m.snapshot().steaming && screenOf(m).steaming() && !resultShown(m) && activeParameter(m)==PARAMETER_TEMPERATURE);
 
   // steaming -> cooldown -> steaming again
   probeAt(140); for(int i=0;i<20;i++) step(m,100);
-  steamOff(m); CHECK(cooldownRunning(m) && screenOf(m).coolingDown() && !screenOf(m).steaming());
-  steamOn(m); CHECK(isSteaming(m) && screenOf(m).steaming() && !screenOf(m).coolingDown() && activeParameter(m)==PARAMETER_TEMPERATURE);
+  steamOff(m); CHECK(m.snapshot().cooldown && screenOf(m).coolingDown() && !screenOf(m).steaming());
+  steamOn(m); CHECK(m.snapshot().steaming && screenOf(m).steaming() && !screenOf(m).coolingDown() && activeParameter(m)==PARAMETER_TEMPERATURE);
 
   // nothing is written in the pass where the mode changes, even a line that is due: the screen has not begun its fade yet
   settle(m); saveDraft(m); t+=SETTINGS_SAVE_DELAY_MS+10;
@@ -2266,19 +2268,19 @@ static void modesFollowed(){
   probeAt(93.0); steamOff(m); modesOf(m).stopCooldown(); step(m,20); CHECK(brewing());
 
   // the standby comes in the steaming mode (it is never left by itself here): the switch opened wakes and leaves the mode in one pass
-  setDraft(m,&Settings::steamTimeoutMinutes,0); steamOn(m); CHECK(isSteaming(m));
+  setDraft(m,&Settings::steamTimeoutMinutes,0); steamOn(m); CHECK(m.snapshot().steaming);
   for(int i=0;i<STANDBY_MINUTES*60+40;i++) step(m,1000);
-  CHECK(isStandby(m) && isSteaming(m) && standbyPictureShown(screenOf(m)));
+  CHECK(m.snapshot().standby && m.snapshot().steaming && standbyPictureShown(screenOf(m)));
   probeAt(140); for(int i=0;i<200 && !(probeOf(m).isValid() && probeOf(m).celsius()>135);i++) step(m,100);
   CHECK(isStandby(m) && probeOf(m).isValid());
-  steamOff(m); CHECK(!isStandby(m) && !standbyPictureShown(screenOf(m)) && cooldownRunning(m) && screenOf(m).coolingDown());
-  pressStart(m); step(m,20); CHECK(!cooldownRunning(m) && brewing() && !PUMPON);
+  steamOff(m); CHECK(!m.snapshot().standby && !standbyPictureShown(screenOf(m)) && cooldownRunning(m) && screenOf(m).coolingDown());
+  pressStart(m); step(m,20); CHECK(!m.snapshot().cooldown && brewing() && !PUMPON);
 
   // the screen off in the standby is over with it, and comes again in the next one
   probeAt(93.0);
   for(int n=0;n<2;n++){
     for(int i=0;i<(STANDBY_MINUTES+STANDBY_SCREEN_OFF_MINUTES)*60+60;i++) step(m,1000);
-    CHECK(isStandby(m) && m.snapshot().screenOff && backlightHeldOff(screenOf(m)));
+    CHECK(m.snapshot().standby && m.snapshot().screenOff && backlightHeldOff(screenOf(m)));
     controlOf(m).activity(t); controlOf(m).wake(); step(m,20);
     CHECK(!m.snapshot().screenOff && !backlightHeldOff(screenOf(m)) && brewing());
   }
@@ -2287,7 +2289,7 @@ static void modesFollowed(){
   steamOn(m); CHECK(screenOf(m).steaming());
   rtdRegister=0; for(int i=0;i<50 && probeOf(m).isValid();i++) step(m,200);
   CHECK(!probeOf(m).isValid() && screenOf(m).steaming());
-  steamOff(m); CHECK(!cooldownRunning(m) && cooldownEnd(m)==COOLDOWN_NO_PROBE && brewing() && !PUMPON);
+  steamOff(m); CHECK(!m.snapshot().cooldown && cooldownEnd(m)==COOLDOWN_NO_PROBE && brewing() && !PUMPON);
   probeAt(93.0);
   printf("modes followed by the screen: ok\n");
 }
@@ -2438,7 +2440,7 @@ static void gesturesOnSnapshot(){
   both(0); CHECK(!m.snapshot().active && !PUMPON && pins[PIN_VALVE_RELAY]==0); both(1); for(int i=0;i<30;i++) step(m,20);
   CHECK(!m.snapshot().active && !PUMPON);
   // in standby: they only wake the machine, both of them
-  forceStandby(m); step(m,20); both(0); both(1); CHECK(!isStandby(m) && !m.snapshot().active && !PUMPON); for(int i=0;i<30;i++) step(m,20);
+  forceStandby(m); step(m,20); both(0); both(1); CHECK(!m.snapshot().standby && !m.snapshot().active && !PUMPON); for(int i=0;i<30;i++) step(m,20);
 
   // the start button while the drops are measured: out of the settings mode, validated, WITHOUT going back to the volume; nothing starts
   pushButton(m); releaseButton(m); for(int i=0;i<40;i++){ flowOf(m).in=flowOf(m).in+0.3f; step(m,100); }
