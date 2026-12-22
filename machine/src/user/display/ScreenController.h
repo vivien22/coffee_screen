@@ -17,6 +17,7 @@
 #include "Blinker.h"
 #include "DigitRoll.h"
 #include "BacklightFade.h"
+#include "ProfileScreen.h"
 #include "../../common/config/Config.h"
 
 
@@ -91,7 +92,7 @@ class ScreenController {
     // after the last turn the usual screen comes back the same way.
     // profileTurn(): a turn at rest; returns the profile it chooses (the caller sets it in the editor, then calls profileChosen()), or
     // NO_PROFILE when it changes none (the first turn, which opens the screen, or a single profile).
-    static const int16_t NO_PROFILE = -1;
+    static const int16_t NO_PROFILE = ProfileScreen::NO_PROFILE;
     int16_t profileTurn(int16_t delta);
     void profileChosen();
     bool profileScreen() const { return profileScreen_; }
@@ -239,34 +240,10 @@ class ScreenController {
     bool cooldown_ = false;               // the cooldown after it: the same screen, COOLDOWN in place of STEAM
     bool steamScreen() const { return steaming_ || cooldown_; }
     void showBrewing();
-    bool profileScreen_ = false;          // see selectProfile()
-    uint8_t profileIndexShown_ = 0;       // the profile the dots of the profile screen show
-    uint8_t profileNameIndex_ = 0;        // the profile whose name is on that screen
-    uint32_t profileNameUntil_ = 0;
-    uint32_t profileTurnedAt_ = 0;        // the last turn: the name follows PROFILE_NAME_DELAY_MS after it
-    bool profileMoved_ = false;           // a turn: the dots and the number are to be moved
-    bool profileNamePending_ = false;     // the name stays while the profiles scroll, the new one is awaited
-    uint8_t profileNumber() const;        // the number of the profile of the settings: its place in the menu, from 1
-    // The fade from the old name to the new one once the scrolling has stopped
-    bool profileFading_ = false;
-    uint32_t profileFadeStart_ = 0;
-    uint32_t profileFrameAt_ = 0;
-    void drawProfileScreen();             // over a cleared screen
-    void dropProfileScreen();             // replaced by another screen: its fade, roll and awaited name are dropped
-    // The number under the chosen dot and its horizontal roll (see PROFILE_ROLL_MS)
-    void showProfilePosition();
-    void stepProfileRoll(uint32_t now);
-    bool profileRolling_ = false;
-    bool profileRollStarted_ = false;
-    int8_t profileDirection_ = 1;         // the way of the last turn
-    uint8_t numberShown_ = 1;
-    uint8_t numberPrevious_ = 1;
-    int16_t numberX_ = 120;
-    int16_t numberFrom_ = 120;
-    int16_t numberTo_ = 120;
-    uint32_t profileRollStart_ = 0;
-    uint32_t profileRollFrameAt_ = 0;
-    void stepProfileName(uint32_t now);
+    // The profile screen is shown (or being opened): what it shows and its animations are the ProfileScreen's
+    bool profileScreen_ = false;
+    ProfileScreen profile_;
+    void dropProfileScreen();             // replaced by another screen
     bool steamSetpointShown_ = false;     // steaming: the setpoint is shown (just set), not the measured temperature
     uint32_t steamSetpointUntil_ = 0;
     double liveTemperature_ = 0.0;

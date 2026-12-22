@@ -3,12 +3,11 @@
 #include "ScreenController.h"
 #include "../../common/config/Config.h"
 #include "Display.h"
-#include "Layout.h"                 // profileDotX()
-#include "../../common/model/ShotProfile.h"   // the short names of the profiles (the profile screen)
 
 // Starts the screen with the settings of the editor (begun by the machine: the volume is selected) and every field is drawn.
 void ScreenController::begin(const DraftView &draft) {
   draft_ = &draft;
+  profile_.begin(draft);
   shown_ = draft.active();
   volumeShown_ = draft_->readyVolume();
   durationShown_ = draft_->readyDuration();
@@ -33,7 +32,7 @@ void ScreenController::finishWelcome() {
   endWelcome();
   backlight_.reset(0);   // endWelcome() switched it off
   drawIcons();
-  drawDrop(true, profileNumber());
+  drawDrop(true, profile_.number());
 }
 
 // The backlight comes up after the first drawing: the whole screen appears at once, and fades in (BACKLIGHT_FADE_IN_MS) while the loop runs.
@@ -86,7 +85,7 @@ void ScreenController::drawNewScreen() {
   }
   clearScreen();
   if (profileScreen_) {
-    drawProfileScreen();
+    profile_.draw();
     return;
   }
   redrawScreen();
@@ -120,10 +119,6 @@ void ScreenController::standbyScreenOff() {
   }
 }
 
-uint8_t ScreenController::profileNumber() const {
-  return (uint8_t)(settings().profile + 1);
-}
-
 // The screen in full: the icons, the drop (as it is: the no-water error may be blinking) and every field, or the steaming
 // temperature alone.
 void ScreenController::redrawScreen() {
@@ -132,7 +127,7 @@ void ScreenController::redrawScreen() {
     drawSteamTag(cooldown_);
   } else {
     drawIcons();
-    drawDrop(dropBlink_.visible(), profileNumber());
+    drawDrop(dropBlink_.visible(), profile_.number());
   }
   if (compact_ && !steamScreen()) {
     drawCompactIcons(true);   // over the big thermometer just drawn
@@ -214,11 +209,10 @@ void ScreenController::update(uint32_t now) {
   }
 
   if (profileScreen_) {   // the profile screen: its numbers scroll, then the name comes; long enough after the last one the usual screen comes back
-    if ((int32_t)(now - profileNameUntil_) >= 0) {
+    if (profile_.over(now)) {
       leaveProfileScreen();
     } else {
-      stepProfileName(now);
-      stepProfileRoll(now);
+      profile_.step(now);
     }
     return;
   }
@@ -247,7 +241,7 @@ void ScreenController::update(uint32_t now) {
 
   // Blinking drop icon (no-water error): hidden at once, then toggled every DROP_BLINK_MS
   if (dropBlink_.update(now)) {
-    drawDrop(dropBlink_.visible(), profileNumber());
+    drawDrop(dropBlink_.visible(), profile_.number());
   }
 
   if (navPending_ && (uint32_t)(now - navAt_) >= NAVIGATION_SETTLE_MS) {
@@ -398,7 +392,7 @@ void ScreenController::showNoWater(bool error) {
   if (error) {
     dropBlink_.start();
   } else if (dropBlink_.stop() && canDraw()) {
-    drawDrop(true, profileNumber());   // the error is cleared: the drop stays on
+    drawDrop(true, profile_.number());   // the error is cleared: the drop stays on
   }
 }
 
@@ -537,28 +531,18 @@ void ScreenController::parameterAdjusted(ActiveParameter active) {
 }
 
 int16_t ScreenController::profileTurn(int16_t delta) {
-  const int16_t count = profileCount();
-  if (count < 2 || delta == 0) {
+  if (!profile_.turned(delta)) {
     return NO_PROFILE;
   }
-  const uint32_t turnedAt = millis();
-  profileTurnedAt_ = turnedAt;
-  profileNameUntil_ = turnedAt + PROFILE_NAME_SHOW_MS;
   if (!profileScreen_) {
     // The first turn opens the screen on the profile in use, without changing it (asked by the user 2026-12-07): the whole screen goes
     // dark, the profile screen is drawn in the dark (drawNewScreen) and lit
     profileScreen_ = true;
-    profileFading_ = false;
-    profileMoved_ = false;
-    profileNamePending_ = false;
-    profileNameIndex_ = (uint8_t)settings().profile;
+    profile_.open();
     changeScreen(true);
     return NO_PROFILE;
   }
-  profileDirection_ = delta > 0 ? 1 : -1;
-  // One profile per notch: the notches that came together (a quick turn) all count
-  const int16_t notches = delta / ENCODER_STEP != 0 ? delta / ENCODER_STEP : (delta > 0 ? 1 : -1);
-  return (int16_t)(((settings().profile + notches) % count + count) % count);
+  return profile_.chosenBy(delta);
 }
 
 // The profile of the editor was changed by a turn (profileTurn())
@@ -566,20 +550,14 @@ void ScreenController::profileChosen() {
   volumeShown_ = draft_->readyVolume();       // the targets of this profile, for the usual screen that comes back
   durationShown_ = draft_->readyDuration();
 
-  // Only the dots and the numbers scroll, the name stays; it follows after the last turn (stepProfileName). While the screen goes dark,
-  // the one drawn in the dark will have the dots of the profile of the settings.
-  profileNamePending_ = true;
-  profileMoved_ = backlight_.phase() != BacklightFade::OUT;
+  // While the screen goes dark, the one drawn in the dark will have the dots of the profile of the settings
+  profile_.chosen(backlight_.phase() != BacklightFade::OUT);
 }
 
-// The profile screen is replaced by another one (standby, steaming, or leaveProfileScreen()): nothing of it is awaited any more. Its
-// fade left on would keep animating() true, and the data flash would never be written.
+// The profile screen is replaced by another one (standby, steaming, or leaveProfileScreen()): nothing of it is awaited any more
 void ScreenController::dropProfileScreen() {
   profileScreen_ = false;
-  profileFading_ = false;
-  profileRolling_ = false;
-  profileMoved_ = false;
-  profileNamePending_ = false;
+  profile_.drop();
 }
 
 void ScreenController::leaveProfileScreen() {
@@ -589,117 +567,6 @@ void ScreenController::leaveProfileScreen() {
   dropProfileScreen();
   setTextBrightness(255);
   changeScreen(true);   // the usual screen, drawn in the dark (every field: what changed meanwhile too)
-}
-
-// The profile screen, over a cleared screen: "PROFILE", the dots of the profile of the settings, and the name at full brightness (the
-// one of the profile before the turns, if its follower is still awaited: see stepProfileName)
-void ScreenController::drawProfileScreen() {
-  profileIndexShown_ = (uint8_t)settings().profile;
-  profileFading_ = false;
-  profileMoved_ = false;
-  setTextBrightness(255);
-  drawProfileTitle();
-  drawProfileName(profileAt(profileNameIndex_).shortName, false);
-  drawProfileDots(profileIndexShown_, (uint8_t)profileCount());
-  profileRolling_ = false;
-  numberShown_ = profileNumber();
-  numberX_ = profileDotX(profileIndexShown_, (uint8_t)profileCount());
-  drawProfileNumber(numberX_, numberShown_, numberShown_, 1, 255);
-}
-
-// The dots show the profile of the settings and its number rolls there from where it is
-void ScreenController::showProfilePosition() {
-  drawProfileDots(profileIndexShown_, (uint8_t)profileCount());
-  numberPrevious_ = numberShown_;
-  numberShown_ = profileNumber();
-  numberFrom_ = numberX_;
-  numberTo_ = profileDotX(profileIndexShown_, (uint8_t)profileCount());
-  if (PROFILE_ROLL_MS == 0 || (numberShown_ == numberPrevious_ && numberTo_ == numberFrom_)) {
-    profileRolling_ = false;
-    numberX_ = numberTo_;
-    drawProfileNumber(numberX_, numberShown_, numberShown_, 1, 255);
-    return;
-  }
-  profileRolling_ = true;
-  profileRollStarted_ = false;
-}
-
-void ScreenController::stepProfileRoll(uint32_t now) {
-  if (!profileRolling_) {
-    return;
-  }
-  if (!profileRollStarted_) {
-    profileRollStarted_ = true;
-    profileRollStart_ = now;
-    profileRollFrameAt_ = now;
-  }
-  if ((int32_t)(now - profileRollFrameAt_) < 0) {
-    return;
-  }
-  profileRollFrameAt_ = now + PROFILE_ROLL_FRAME_MS;
-  const uint32_t elapsed = now - profileRollStart_;
-  const uint32_t duration = PROFILE_ROLL_MS > 0 ? PROFILE_ROLL_MS : 1;
-  const uint32_t remaining = elapsed >= duration ? 0 : 255 - elapsed * 255 / duration;
-  const uint8_t progress = (uint8_t)(255 - remaining * remaining / 255);   // fast first, slow at the end
-  numberX_ = numberFrom_ + (int16_t)((int32_t)(numberTo_ - numberFrom_) * progress / 255);
-  drawProfileNumber(numberX_, numberShown_, numberPrevious_, profileDirection_, progress);
-  if (elapsed >= duration) {
-    profileRolling_ = false;
-  }
-}
-
-// After a turn: the dots and the number move, the name stays. PROFILE_NAME_DELAY_MS after the last turn it gives way to the name of the
-// chosen profile as at a change of parameter: down to dark in FADE_OUT_MS, then the new one from FADE_IN_START_PERCENT up (ease-out) in
-// FADE_IN_MS, a frame every FADE_FRAME_MS at most. A turn during that fade brings the name on the screen back to full brightness.
-void ScreenController::stepProfileName(uint32_t now) {
-  if (profileMoved_) {
-    profileMoved_ = false;
-    profileIndexShown_ = (uint8_t)settings().profile;
-    showProfilePosition();
-    if (profileFading_) {
-      profileFading_ = false;
-      drawProfileName(profileAt(profileNameIndex_).shortName, false);
-    }
-  }
-  if (profileNamePending_) {
-    if ((int32_t)(now - profileTurnedAt_) < (int32_t)PROFILE_NAME_DELAY_MS) {
-      return;
-    }
-    profileNamePending_ = false;
-    profileFading_ = true;   // (nothing to do if the turns came back to the name on the screen: it ends at once)
-    profileFadeStart_ = now;
-    profileFrameAt_ = now;
-    if (profileNameIndex_ == (uint8_t)settings().profile) {
-      profileFading_ = false;
-    }
-  }
-  if (!profileFading_ || (int32_t)(now - profileFrameAt_) < 0) {
-    return;
-  }
-  profileFrameAt_ = now + FADE_FRAME_MS;
-
-  const uint32_t elapsed = now - profileFadeStart_;
-  const bool outgoing = profileNameIndex_ != (uint8_t)settings().profile;
-  uint8_t level = 255;
-  bool swap = false;
-  if (outgoing && elapsed < FADE_OUT_MS) {
-    level = (uint8_t)(255 - elapsed * 255 / FADE_OUT_MS);
-  } else {
-    swap = outgoing;   // dark: the new name replaces the old one
-    profileNameIndex_ = (uint8_t)settings().profile;
-    const uint32_t inElapsed = elapsed > FADE_OUT_MS ? elapsed - FADE_OUT_MS : 0;
-    if (inElapsed >= FADE_IN_MS) {
-      profileFading_ = false;
-    } else {
-      const uint32_t start = 255 * FADE_IN_START_PERCENT / 100;
-      const uint32_t remaining = 255 - inElapsed * 255 / FADE_IN_MS;
-      const uint32_t eased = 255 - remaining * remaining * remaining / (255 * 255);   // 0 to 255, fast first
-      level = (uint8_t)(start + eased * (255 - start) / 255);
-    }
-  }
-  setTextBrightness(level);
-  drawProfileName(profileAt(profileNameIndex_).shortName, swap);
-  setTextBrightness(255);
 }
 
 // The volume and the temperature are drawn whole; a setting shown with its tag (pre-infusion, limit, CAL, wait, flush) only has its number
@@ -1233,7 +1100,7 @@ bool ScreenController::animating() const {
   if (backlight_.phase() != BacklightFade::STEADY && !(screenOff_ && backlight_.level() == 0)) {
     return true;   // the backlight fades at a big change of the screen (switched off in standby: once dark it stays at the end of its fade out)
   }
-  if (profileFading_ || (profileScreen_ && (profileRolling_ || profileNamePending_))) {
+  if (profile_.fading() || (profileScreen_ && profile_.moving())) {
     return true;   // the name of the profile screen is awaited or fades in, its number rolls
   }
   if (blinkPhase_ == BLINK_FADE_OUT || blinkPhase_ == BLINK_FADE_IN) {
