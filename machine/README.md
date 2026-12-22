@@ -183,9 +183,9 @@ For whoever reads or changes the code:
 
 ## 🙏 Credits
 
-The encoder driver is based on the [CJMCU-111 rotary button demo](https://github.com/ChrisPHL/CJMCU-111-rotary-button-demo)
-by Christian Pohl (push start time, push duration and short / double / long push events were added). The screen uses the
-Adafruit GFX and GC9A01A libraries.
+The encoder driver is the project's own, rewritten from the datasheet and the tests; an earlier version came from the
+[CJMCU-111 rotary button demo](https://github.com/ChrisPHL/CJMCU-111-rotary-button-demo) of Christian Pohl (GPL v3) and is no
+longer used. The screen uses the Adafruit GFX and GC9A01A libraries.
 
 The cup of the welcome picture and of the icon of the Android app comes from the [Twemoji](https://github.com/jdecked/twemoji)
 "hot beverage" emoji (graphics © Twitter, Inc. and other contributors, licensed

@@ -479,6 +479,11 @@ entries: add the new one and mark the old one superseded.
 - **2026-12-21.** No test redefines `private` / `protected`; `run.sh` refuses it.
 - **2026-12-22.** The button driver and its debounce constant are named `PushButton` / `PUSH_BUTTON_DEBOUNCE_MS`: they serve the start
   and the select buttons. `SteamSwitch` stays a class of its own (its rule at power-up differs).
+- **2026-12-22, decided by the user.** The encoder driver `hw/drivers/CJMCU111.{h,cpp}` was rewritten from scratch (clean room:
+  from the datasheet, the tests and the behaviours the user had asked for; quadrature decoded by a state table). The earlier
+  version came from the CJMCU-111 demo of Christian Pohl (GPL v3), which does not fit the PolyForm Noncommercial licence of the
+  repository; it stays in the git history and on the branches `r3` and `pid-tuning`, untouched. Same public interface, same
+  filters and tuning values; `CJMCU_111_DEBUG` is gone. On the branch `encoder-rewrite` until tried on the machine.
 - **Accepted differences of behaviour (do not report them again).** A start cut in the same pass (overpressure, silent dimmer) is
   never shown on the screen. A REFUSED select push, then the settings mode and another push within 350 ms: the latter leaves the
   mode. Two gestures in the same pass are judged on the same snapshot. A value not validated is neither in force, nor written, nor

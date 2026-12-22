@@ -208,7 +208,7 @@ The **select button** is a momentary button between **A5 and GND** (internal pul
 leaves the settings mode, or the profile screen with the profile shown (since 2026-12-08, at its release; it does nothing elsewhere). It is filtered, as it is easy to make by accident: a push is
 **rejected** when its press starts less than `ENCODER_PUSH_AFTER_TURN_MS` (300 ms) after the last counted detent (a turn stopped half way
 through a detent looks like a push), and **cancelled** when Gb moves (any edge) between the press and the release or within
-`ENCODER_PUSH_GB_QUIET_MS` (100 ms) after the release; so a push is reported 100 ms after its release (Ga up 20 ms, `kReleaseMs`, then Gb
+`ENCODER_PUSH_GB_QUIET_MS` (100 ms) after the release; so a push is reported 100 ms after its release (Ga up 20 ms, `kReleaseStableMs`, then Gb
 still). The long push is not concerned by the first rule, and **does nothing on the profile screen** (2026-12-08: a turn stopped half way
 through a detent for 800 ms looks exactly like it, and opened the settings mode while a profile was being chosen). The console letter `e` prints the counters since the last `e` and resets them, e.g.
 `ENCODER pushes 3 | rejected after turn 12 | rejected gb 5` (pushes accepted, rejected after a turn, cancelled by Gb; a press shorter than the
@@ -1484,6 +1484,7 @@ scripts are in snake_case.
 
 ## 🙏 Credits
 
-- The encoder driver is based on the [CJMCU-111 rotary button demo](https://github.com/ChrisPHL/CJMCU-111-rotary-button-demo)
-  by Christian Pohl (push start time, push duration and short / double / long push events were added).
+- The encoder driver is the project's own, rewritten from the datasheet and the tests; an earlier version came from the
+  [CJMCU-111 rotary button demo](https://github.com/ChrisPHL/CJMCU-111-rotary-button-demo) of Christian Pohl (GPL v3) and is no
+  longer used.
 - Ideas from similar open source projects: Gaggiuino, CleverCoffee, espgaggia.

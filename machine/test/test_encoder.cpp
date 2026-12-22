@@ -8,7 +8,7 @@
 struct CJMCU111TestAccess {
   // The decoder is back at rest (both pins up, no push or turn in progress). No event is the only thing the interface says of a glitch
   // that was forgotten, and a decoder left in the middle of a push gives no event either until the next edge.
-  static bool atRest() { return CJMCU111::rotationStatus_ == CJMCU111::kRotationStatusWaiting; }
+  static bool atRest() { return CJMCU111::lines_ == CJMCU111::kLinesRest && CJMCU111::press_ == CJMCU111::NOT_PRESSED && !CJMCU111::quietWait_; }
 };
 static bool decoderAtRest() { return CJMCU111TestAccess::atRest(); }
 
@@ -18,7 +18,7 @@ static void interrupt() { stubInterrupt(2); }
 static void set(int ga,int gb){ t+=10; pins[2]=ga; pins[3]=gb; interrupt(); }
 // The pins change and the interrupt is lost (a glitch faster than the interrupt, or a lost edge)
 static void setNoIsr(int ga,int gb){ pins[2]=ga; pins[3]=gb; }
-// A push: Ga down for 40 ms (a push must last isrGxDebounceDuration_), then up for 110 ms (its release counts after kReleaseMs, and it
+// A push: Ga down for 40 ms (a push must last 30 ms), then up for 110 ms (its release counts after 20 ms, and it
 // is registered once Gb has stayed still ENCODER_PUSH_GB_QUIET_MS after the release); 1 s after the last turn, which the filters ask
 static void push(){ t+=1000; set(0,1); t+=30; set(1,1); t+=110; }
 int main(){
@@ -26,7 +26,7 @@ int main(){
   byte l,r,p;
   // push: Ga LOW then HIGH, Gb does not move
   push(); l=r=p=0; enc.read(l,r,p); CHECK(p==1 && l==0 && r==0);
-  // the release is counted only once Ga has stayed up kReleaseMs, and registered ENCODER_PUSH_GB_QUIET_MS after the release
+  // the release is counted only once Ga has stayed up 20 ms, and registered ENCODER_PUSH_GB_QUIET_MS after the release
   t+=1000; set(0,1); t+=30; set(1,1); l=r=p=0; enc.read(l,r,p); CHECK(p==0);
   t+=25; l=r=p=0; enc.read(l,r,p); CHECK(p==0);
   t+=80; l=r=p=0; enc.read(l,r,p); CHECK(p==1);

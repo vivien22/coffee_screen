@@ -1,181 +1,199 @@
-/**
-  This file is part of the CJMCU-111 rotary button demo distribution
-  (https://github.com/ChrisPHL/CJMCU-111-rotary-button-demo).
-  Copyright (c) 2020 Christian Pohl, aka ChrisPHL, www.chpohl.de.
+/*
+  CJMCU111: the CJMCU-111 module, a mechanical rotary encoder with a push switch.
 
-  Packaged as a library from the demo code (ISR counting logic unchanged, except that a left
-  turn started then cancelled is no longer counted as a push; press start time, push duration
-  and short / double / long push events added).
+  Rewritten on 2026-12-22 from the datasheet and the tests; an earlier version came from the CJMCU-111 demo of Christian Pohl (GPL v3) and is no longer used.
 
-  Phantom pushes (seen 2026-11-29, the pump dimmer switching next to the wires of the encoder): a glitch on Ga can start a push,
-  and when the interrupt of its end is lost the state stays "pressed", which would be taken for a held (long) push, or the next
-  edge for a push. And a glitch UP while the button is held would cut one push in two (a double push read as a triple one or
-  more). So a push must last isrGxDebounceDuration_ (30 ms); its release counts only once Ga has stayed up for
-  kReleaseMs (20 ms): Ga down again before that is the same push going on. update() and read() poll the pins (poll()): the poll
-  confirms a press it sees still down, ends the releases, and a press whose pins are back up without an interrupt is counted only
-  if a poll had confirmed it (a real push), else forgotten (a glitch). A held push is reported only once confirmed.
+  THE SIGNALS. The rotation and the push share two lines, Ga and Gb, pulled up and active LOW. (Ga,Gb) goes:
+    one detent to the left:   (1,1) -> (0,1) -> (0,0) -> (1,0) -> (1,1)
+    one detent to the right:  (1,1) -> (1,0) -> (0,0) -> (0,1) -> (1,1)
+    a push:                   (1,1) -> (0,1) -> (1,1)
+  So a left turn begins exactly like a push: only what follows tells them apart (Gb goes low: a turn; Ga comes back up and Gb has
+  never moved: a push). The contacts bounce, and the pump dimmer switches the mains next to the wires: glitches of about 1 ms on Ga
+  and lost interrupts are normal life here.
 
-  Filters of the short push (2026-12-08, asked by the user: a turn stopped half way through a detent was read as a push):
-  - a push whose press starts less than ENCODER_PUSH_AFTER_TURN_MS (300 ms) after the last counted detent is rejected;
-  - a push is cancelled when Gb moves (any edge) between the press and the release, or within ENCODER_PUSH_GB_QUIET_MS (100 ms)
-    after the release: a push is registered once those 100 ms have passed with Gb still (Ga up kReleaseMs, then Gb quiet).
-  Both are counted (takeStats(), console letter e) to tune them on the machine. A long push (held longPushMs) is reported while it
-  is held and is not concerned by the first rule.
+  THE ROTATION. Each change of the lines is looked up in a quadrature table, which says one step to the left, one to the right, or
+  "impossible" (both lines changed at once: an edge was missed). The steps are added up from rest to rest: a full turn of the cycle
+  is a detent; a cycle that comes back the way it went adds up to nothing; a cycle with a missed edge is not trusted, and dropped.
 
-  This program is free software: you can redistribute it and/or modify
-  it under the terms of the GNU General Public License as published by
-  the Free Software Foundation, version 3.
+  THE PUSH. The rule of the user: a missed push is better than a false one. A push goes through these filters:
+  - it lasts at least 30 ms without a break: anything shorter is a glitch;
+  - it ends once Ga has stayed up for 20 ms: Ga low again before that is the same push going on, so that a glitch while the button is
+    held does not cut one push in two;
+  - Gb does not move between the press and ENCODER_PUSH_GB_QUIET_MS after the release: a move of Gb means that the knob is turning;
+  - it does not start less than ENCODER_PUSH_AFTER_TURN_MS after a detent: a turn stopped half way through the next detent looks like
+    a push. A long push is not concerned: holding the button that long is deliberate.
+  The pushes that the last two reject are counted, to tune them on the machine (takeStats(), console letter e).
 
-  This program is distributed in the hope that it will be useful, but
-  WITHOUT ANY WARRANTY; without even the implied warranty of
-  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU
-  General Public License for more details.
+  INTERRUPTS AND POLL. The interrupt routine follows the edges with their exact time, so that a turn is not missed while the loop is
+  busy. update() and read() also look at the lines at each call, because an interrupt can be lost. What only the poll has seen is
+  trusted less. When the interrupt of a release is lost, a poll finds the lines up with nobody having said so: the press counts only if
+  an earlier poll had seen it still down at least 20 ms after its start, and if 30 ms have passed since that start. Otherwise it is
+  forgotten, as a glitch whose end was lost. The long push and the progress of the hold wait for a press seen down for 30 ms.
 
-  You should have received a copy of the GNU General Public License
-  along with this program. If not, see <http://www.gnu.org/licenses/>.
+  There is one encoder in the firmware: the decoder is static, and shared by the objects of this class.
 */
 
-#ifndef CJMCU111_H
-#define CJMCU111_H
-
+#pragma once
 #include <Arduino.h>
 #include <stdio.h>
 #include "../../common/config/Config.h"   // ENCODER_PUSH_AFTER_TURN_MS, ENCODER_PUSH_GB_QUIET_MS
 
-// Uncomment to output a signal on two pins during the ISR (for oscilloscope analysis)
-//#define CJMCU_111_DEBUG 1
-
-// Push events returned by CJMCU111::update()
+// What update() says of the push button
 enum PushEvent {
-  PUSH_NONE,     // nothing happened
-  PUSH_SHORT,    // one short push (reported after the double push delay)
+  PUSH_NONE,     // nothing new
+  PUSH_SHORT,    // one short push, given once a second one can no longer make it a double push
   PUSH_DOUBLE,   // two short pushes in a row
-  PUSH_LONG      // push held for longPushMs (reported as soon as the delay has elapsed, button still held)
+  PUSH_LONG      // the button has been held for longPushMs, and still is
 };
 
 class CJMCU111 {
   public:
-    // pinGa and pinGb must be interrupt pins (D2 and D3 on Nano / Uno)
-    // longPushMs:   a push held this long (ms) is a long push, reported when the delay
-    //               has elapsed (the release that follows is not reported again)
-    // doublePushMs: max delay (ms) between two short pushes for a double push.
-    //               A short push is reported once this delay has passed, 0 disables the double push.
+    // pinGa, pinGb: two pins with an external interrupt
+    // longPushMs:   how long (ms) the button is held for a long push
+    // doublePushMs: the longest time (ms) from the release of a push to the next press for a double push. A short push is given only
+    //               after that time; 0 = no double push, a short push is given as soon as it is sure.
     CJMCU111(byte pinGa = 2, byte pinGb = 3, unsigned int longPushMs = 800, unsigned int doublePushMs = 350);
 
-    // Call in setup()
+    // Call in setup(): the pins, the interrupts, the decoder at rest
     void begin();
 
-    // --- Recommended: rotation + classified push events ---
-    // Call it on every loop(): the delay for a short push is checked here.
-    // left, right: detents turned left / right since the last call.
-    // event: PUSH_NONE, PUSH_SHORT, PUSH_DOUBLE or PUSH_LONG (one event per call).
-    // Returns true if there was a rotation or a push event.
+    // --- The usual reading: the detents and the kind of push. Call it on every pass, the delays are watched here ---
+    // left, right: the detents since the last call. event: one event per call.
+    // Returns true if there was a detent or an event.
     bool update(byte &left, byte &right, PushEvent &event);
 
-    // How long (ms) the button has been held toward a long push, as of the last update(): 0 when it is not held (or not confirmed
-    // yet), and 0 again once the long push has been reported, until the release. For the progress arc of the hold.
+    // How long (ms) the button has been held toward a long push, as of the last update(), longPushMs at most: 0 when it is not held or
+    // not sure yet, and 0 from the long push to the release. For the arc that fills during the hold.
     unsigned long holdProgressMs() const { return holdMs_; }
 
-    // Time (millis() value) at which the button was pressed for the push behind the last
-    // event returned by update(). A short push is reported after the double push delay:
-    // use this time instead of millis() to start a timer exactly when the button was pressed.
-    unsigned long eventPressTime() const;
+    // When (millis()) the button was pressed for the last event given by update(), the first press for a double push. An event comes
+    // later than the press: a timer that starts with the gesture starts from this time.
+    unsigned long eventPressTime() const { return eventPressMs_; }
 
-    // The counters of the filters since the last call (then reset): short pushes accepted, pushes rejected because they
-    // started less than ENCODER_PUSH_AFTER_TURN_MS after a detent, pushes cancelled by a move of Gb (only a press that had lasted
-    // longer than the glitch filter counts: the start of every left turn moves Gb at once)
+    // The counters of the filters since the last call, then zero: the short pushes accepted, those rejected because they started too
+    // soon after a detent, and those cancelled by a move of Gb (the press had lasted 30 ms: the start of a left turn is not one)
     static void takeStats(unsigned long &accepted, unsigned long &rejectedAfterTurn, unsigned long &rejectedGb);
 
-    // The same as one line for the serial console ("ENCODER pushes 3 | rejected after turn 12 | rejected gb 5"), the counters reset
+    // The same as a line for the console, "ENCODER pushes 3 | rejected after turn 12 | rejected gb 5". Returns its length.
     static size_t takeStatusLine(char *line, size_t size);
 
-    // --- Raw reading (do not mix with update()) ---
-    // Returns true if there was a rotation or a push since the last call.
-    // left, right: detents turned left / right; push: number of pushes.
-    // Counters are reset after reading.
+    // --- The raw reading, not to be mixed with update() ---
+    // The detents and the pushes (short or long) since the last call. Returns true if there was any.
     bool read(byte &left, byte &right, byte &push);
 
-    // Same, and also returns the duration (ms) of the last push, measured from
-    // press to release. Use it to tell a short push from a long push.
+    // The same, with the duration (ms) of the last push, from the press to the release (left as it is when there was no push)
     bool read(byte &left, byte &right, byte &push, unsigned long &pushDurationMs);
 
   private:
-    friend struct CJMCU111TestAccess;   // the host tests (test/test_encoder.cpp): the state of the decoder
+    friend struct CJMCU111TestAccess;   // test/test_encoder.cpp
 
-    // Only one instance is possible: the ISR and its state are static
-    static void isrGx();
+    // Who looks at the lines: the interrupt knows when they changed, the poll only that they did since the last look
+    enum Observer : uint8_t { BY_INTERRUPT, BY_POLL };
 
-    static byte rotaryPinGa_;
-    static byte rotaryPinGb_;
-
-#ifdef CJMCU_111_DEBUG
-    static byte rotaryIsrDebugPinA_;
-    static byte rotaryIsrDebugPinB_;
-#endif
-
-    enum RotationInputStatus {
-      kRotationStatusWaiting, // Ga: HIGH and Gb: HIGH
-      kRotationStatusStartLorPush, // Ga: FALLING, Gb: HIGH
-      kRotationStatusStartR, // Ga: HIGH, Gb: FALLING
-      kRotationStatusTurningL, // Ga: RISING, Gb: LOW
-      kRotationStatusTurningR, // Ga: LOW, Gb: RISING
-      kRotationStatusWaitForFinishL, // Ga: RISING, Gb: LOW
-      kRotationStatusWaitForFinishR, // Ga: LOW, Gb RISING
-      kRotationStatusReleasing, // Ga: RISING after a push, Gb: HIGH; the push counts once Ga stayed up kReleaseMs
+    // The button, as far as Ga tells
+    enum PressState : uint8_t {
+      NOT_PRESSED,
+      PRESSED,     // Ga is low and Gb has not moved
+      RELEASING    // Ga is up again, for less than kReleaseStableMs: this may be a glitch of a button still held
     };
 
-    static volatile RotationInputStatus rotationStatus_;
+    // A push that went through the filters of the lines. What kind of push it is, the loop decides (it knows the delays).
+    struct Push {
+      unsigned long pressMs;
+      unsigned long releaseMs;
+      bool afterTurn;    // it started too soon after a detent
+    };
 
-    static volatile bool rotaryInputDetected_;
-    static volatile byte rotationCountL_;
-    static volatile byte rotationCountR_;
-    static volatile byte rotaryPushCount_;
-    static volatile unsigned long rotaryPushDuration_; // msec, last push
-    static volatile unsigned long rotaryPressStart_;   // time (ms) the button was pressed
-    static volatile unsigned long rotaryPushPressTime_; // time (ms) the last registered push was pressed
-    static volatile bool rotaryPressCandidate_;        // true while Ga stays LOW and Gb HIGH after a fresh press
-    static volatile bool rotaryPressConfirmed_;        // a poll saw the press still down (it is not a glitch)
+    // What update() needs to know of the push in progress, copied while the interrupts are masked
+    struct Hold {
+      bool possible;            // a press is in progress, or a push waits for the quiet time of Gb: a push may still come
+      unsigned long pressMs;    // when that one was pressed
+      unsigned long heldMs;     // how long the button has been held toward a long push; 0: not held, not sure, or already given
+      bool longDue;             // the long push is to be given
+    };
 
-    static const byte isrGxDebounceDuration_ = 30; // msec: a push shorter than this is a glitch (was 2 in the demo)
-    static const byte kReleaseMs = 20;             // msec: Ga up this long ends a push (shorter: a glitch, the push goes on)
-    static volatile unsigned long rotaryReleaseAt_; // time Ga went up (kRotationStatusReleasing)
-    static void confirmPush(unsigned long releasedAt);   // Ga stayed up kReleaseMs: the push waits for Gb to stay still
-    static void noteGbEdge(byte level, unsigned long now);
-    static unsigned int pushLongMs_;                      // longPushMs of the instance (for the count of short pushes)
+    // The two lines as a number of 2 bits, Ga then Gb
+    static constexpr uint8_t kGbBit = 0b01;
+    static constexpr uint8_t kLinesRest = 0b11;
+    static constexpr uint8_t kLinesPush = 0b01;     // Ga low, Gb high
 
-    // Filters (ISR and poll(), interrupts off)
-    static volatile byte rotaryGbLevel_;               // Gb as last seen: any change is an edge
-    static volatile bool rotaryHasDetent_;             // a detent was counted since begin()
-    static volatile unsigned long rotaryLastDetentAt_; // time (ms) of the last counted detent
-    static volatile bool rotaryPressAfterTurn_;        // the press in progress started too soon after a detent
-    static volatile bool rotaryPushPending_;           // a push waits for ENCODER_PUSH_GB_QUIET_MS of still Gb after its release
-    static volatile unsigned long rotaryPendingReleaseAt_;
-    static volatile unsigned long rotaryPendingPressAt_;
-    static volatile unsigned long rotaryPushesAccepted_;
-    static volatile unsigned long rotaryRejectedAfterTurn_;
-    static volatile unsigned long rotaryRejectedGb_;
+    static constexpr int8_t kStepsPerDetent = 4;
+    static constexpr int8_t kMissedEdge = 2;        // in the table: both lines changed, the direction is unknown
+    static const int8_t kStepTable[4][4];           // [lines before][lines now]
 
-    // The pins read by the main loop: see the comment at the top. Called by update().
-    static void poll();
+    static constexpr unsigned long kPressStableMs = 30;     // shorter is a glitch
+    static constexpr unsigned long kReleaseStableMs = 20;   // Ga up for less is a glitch of a button still held
 
-    static volatile unsigned long isrGxTime_;
-    static volatile unsigned long isrGxLastTime_;
+    // A poll that sees the press still down this long after its start vouches for it, should the interrupt of its release be lost. It is
+    // less than kPressStableMs because the poll comes when it can: the loop polls far more often than every 10 ms, so any real push (30
+    // ms at least) is seen between 20 and 30 ms. A shorter low whose end is lost is forgotten: a missed push is better than a false one.
+    static constexpr unsigned long kSeenDownMs = 20;
 
-    // Push classification (main context only, used by update())
-    unsigned int longPushThresholdMs_;
-    unsigned int doublePushWindowMs_;
-    bool shortPushPending_;            // a short push is waiting to know if a second one follows
-    unsigned long shortPushTime_;      // time (ms) of the pending short push
-    PushEvent queuedPushEvent_;        // event to return on the next update() call
-    unsigned long holdMs_ = 0;          // see holdProgressMs()
-    bool longPushReported_;            // long push already reported while held: ignore its release
-    unsigned long eventPressMs_;       // press time of the push behind the last event
-    unsigned long shortPushPressMs_;   // press time of the pending short push
-    unsigned long queuedEventPressMs_; // press time of the queued event
-    unsigned long lastReadPushPressMs_;// press time of the last push read from the ISR
+    // The pushes that wait for the loop. One takes 130 ms at least: 8 of them are more than a second without a single call.
+    static constexpr uint8_t kQueueSize = 8;
 
-    // True while the button is held down; heldMs = time since the press, pressStartMs = time of the press
-    bool pushHeld(unsigned long &heldMs, unsigned long &pressStartMs);
+    static void onEdge();                                          // the interrupt routine of both pins
+    static void observe(Observer observer, unsigned long now);     // look at the lines, follow what changed
+    static void followRotation(uint8_t before, uint8_t lines, unsigned long now);
+    static void followGa(uint8_t lines, Observer observer, unsigned long now);
+    static void startPress(unsigned long now);
+    static void cancelByGb(unsigned long now);
+    static void settle(unsigned long now);                         // the delays after a release
+    static void queuePush(unsigned long pressMs, unsigned long releaseMs, bool afterTurn);
+
+    static void takeDetents(byte &left, byte &right);              // (interrupts masked)
+    static bool takePush(Push &push);                              // the oldest push of the queue, false when it is empty
+
+    Hold lookAtHold(unsigned long now) const;                      // (interrupts masked)
+    static bool accept(const Push &push, bool isLong);             // the filter "after a turn", and the counters
+    PushEvent nextEvent(unsigned long now, const Hold &hold);
+
+    // ---------- The decoder: written by the interrupt routine, touched by the loop with the interrupts masked only ----------
+    static uint8_t gaPin_;                        // (set by begin(), before the interrupts)
+    static uint8_t gbPin_;
+
+    static volatile uint8_t lines_;               // the lines at the last look
+    static volatile int8_t steps_;                // the steps since rest: negative to the left
+    static volatile bool edgeMissed_;             // this cycle is not trusted
+    static volatile byte left_;                   // the detents that the loop has not read
+    static volatile byte right_;
+    static volatile unsigned long detentMs_;      // the last detent
+
+    static volatile PressState press_;
+    static volatile bool confirmed_;              // the press has been seen to last kPressStableMs
+    static volatile bool seenDown_;               // a poll has seen the press still down after kSeenDownMs
+    static volatile bool longGiven_;              // its long push was given: the release gives nothing
+    static volatile bool afterTurn_;
+    static volatile unsigned long pressMs_;
+    static volatile unsigned long releaseMs_;
+
+    // A push that is over and waits for the quiet time of Gb. It is kept apart from press_ because the second press of a quick double
+    // push may start before the end of that time.
+    static volatile bool quietWait_;
+    static volatile bool quietAfterTurn_;
+    static volatile unsigned long quietPressMs_;
+    static volatile unsigned long quietReleaseMs_;
+
+    static volatile uint8_t queueFirst_;
+    static volatile uint8_t queueCount_;
+    static volatile unsigned long queuePressMs_[kQueueSize];
+    static volatile unsigned long queueReleaseMs_[kQueueSize];
+    static volatile bool queueAfterTurn_[kQueueSize];
+
+    static volatile unsigned long accepted_;
+    static volatile unsigned long rejectedAfterTurn_;
+    static volatile unsigned long rejectedGb_;
+
+    // ---------- The loop only ----------
+    const uint8_t pinGa_;
+    const uint8_t pinGb_;
+    const unsigned long longPushMs_;
+    const unsigned long doublePushMs_;
+
+    bool firstWaits_ = false;            // a short push waits for a possible second one
+    unsigned long firstPressMs_ = 0;
+    unsigned long firstReleaseMs_ = 0;
+
+    unsigned long holdMs_ = 0;
+    unsigned long eventPressMs_ = 0;
 };
-
-#endif
