@@ -46,18 +46,9 @@ ExtractionController::ExtractionController(uint8_t pumpPin, uint8_t valvePin, Fl
   phaseStartedAt_(0),
   phaseStartWaterMl_(0.0f),
   lastVolumeAt_(0),
-  volumeMl_(0),
-  durationSeconds_(0),
   phaseSecondsLeft_(0),
   preinfusionMlLeft_(0),
-  manual_(false),
-  netMl_(0.0f),
-  finishedNormally_(false),
-  endReason_(END_NONE),
-  endPhase_(0),
-  finalInMl_(0.0f),
-  finalOutMl_(0.0f),
-  settled_(false)
+  manual_(false)
 {
 }
 
@@ -120,16 +111,8 @@ bool ExtractionController::beginExtraction_(uint32_t pressTime, bool weigh) {
   // sensors; the measure of the previous stop ends on the source that had it, the counters restart
   cup_.start(now, weigh);
   pump_.newExtraction();
-  volumeMl_ = 0;
-  netMl_ = 0.0f;
-  finishedNormally_ = false;
-  completed_ = false;
-  degraded_ = false;
-  settleCut_ = false;
+  outcome_.begin();
   onDemand_.newExtraction();
-  endReason_ = END_NONE;
-  finalInMl_ = finalOutMl_ = 0.0f;
-  durationSeconds_ = 0;
   lastVolumeAt_ = now;
 
   return true;
@@ -176,10 +159,7 @@ float ExtractionController::timedProgress(uint32_t now) const {
 
 // The reason why the extraction ended, with the phase it was in: the first reason is kept
 void ExtractionController::endedBy(EndReason reason) {
-  if (endReason_ == END_NONE) {
-    endReason_ = reason;
-    endPhase_ = state_;
-  }
+  outcome_.endedBy(reason, state_);
 }
 
 void ExtractionController::pressureFault() {
@@ -220,10 +200,10 @@ void ExtractionController::finish(uint32_t now) {
   const float rateAtStop = cup_.source().waterRateMlPerSec();
 
   stop(EXTRACTION_FINISHED);
-  finishedNormally_ = true;
+  outcome_.finishedNormally = true;
 
   if (measureTail) {
-    settled_ = false;
+    outcome_.settled = false;
     // Nothing is learned from a weak flow.
     // REMINDER (flow_control, decision of the user 2026-11-24, may change): the stop delay is NOT learned while a flow limit
     // applies. The level of the pump is then lowered, the flow read at the stop is noisy, and the water that comes after a stop is probably
@@ -241,7 +221,7 @@ void ExtractionController::startFlush(uint32_t now, uint16_t seconds) {
   if (isActive() || state_ == EXTRACTION_ERROR_NO_WATER || seconds == 0) {
     return;
   }
-  completed_ = false;
+  outcome_.completed = false;
   onDemand_.beginFlush(seconds, cup_.source().waterLiveMl());   // not a reset: the values of the last extraction are kept
   enterPhase(EXTRACTION_FLUSHING, now);
 }
@@ -261,10 +241,10 @@ void ExtractionController::startWarm(uint32_t pressTime, uint16_t ml) {
     return;
   }
   onDemand_.beginWarm(ml, flushedMl, flushedPart);
-  volumeMl_ = (uint16_t)(flushedMl + 0.5f);
+  outcome_.volumeMl = (uint16_t)(flushedMl + 0.5f);
   if (fromFlush) {
     startedAt_ = flushStartedAt;   // the time of the flush is part of the duration too
-    durationSeconds_ = (uint16_t)((uint32_t)(millis() - startedAt_) / 1000UL);
+    outcome_.durationSeconds = (uint16_t)((uint32_t)(millis() - startedAt_) / 1000UL);
   }
   manual_ = true;
   enterPhase(EXTRACTION_WARMING, millis());
@@ -293,10 +273,10 @@ void ExtractionController::stop(ExtractionState finalState) {
     cup_.source().end();
 
     // Final values
-    durationSeconds_ = (uint16_t)((uint32_t)(millis() - startedAt_) / 1000UL);
-    volumeMl_ = cupVolumeMl();
-    finalInMl_ = cup_.source().inMl();
-    finalOutMl_ = cup_.source().outMl();
+    outcome_.durationSeconds = (uint16_t)((uint32_t)(millis() - startedAt_) / 1000UL);
+    outcome_.volumeMl = cupVolumeMl();
+    outcome_.finalInMl = cup_.source().inMl();
+    outcome_.finalOutMl = cup_.source().outMl();
   }
 }
 
@@ -440,7 +420,7 @@ void ExtractionController::update(uint32_t now, uint16_t targetVolumeMl) {
 
   if (!(flags & PHASE_FLUSH)) {
     // A flush is not an extraction: its duration is not counted
-    durationSeconds_ = (uint16_t)min(elapsedSeconds, (uint32_t)UINT16_MAX);
+    outcome_.durationSeconds = (uint16_t)min(elapsedSeconds, (uint32_t)UINT16_MAX);
   }
 
   // Each step that may end the extraction (or pause it) returns true: the pass is over. `flags` is read again by the steps that
@@ -470,7 +450,7 @@ void ExtractionController::update(uint32_t now, uint16_t targetVolumeMl) {
 
   if ((uint32_t)(now - lastVolumeAt_) >= VOLUME_PERIOD_MS) {
     lastVolumeAt_ = now;
-    volumeMl_ = cupVolumeMl();
+    outcome_.volumeMl = cupVolumeMl();
     predictWaterEnd(now, volumetric);
   }
 
@@ -553,7 +533,7 @@ bool ExtractionController::puckTimedOut(uint32_t now, uint8_t &flags, bool &phas
   if (puck_.tick(now, cup_.source().waterRateMlPerSec())) {
     phaseEnded = true;
   } else if (phaseEnded) {
-    degraded_ = true;   // the puck did not resist: its loss is not a normal one, no CAL
+    outcome_.degraded = true;   // the puck did not resist: its loss is not a normal one, no CAL
     uint8_t next = (uint8_t)(phaseIndex_ + 1);
     while (next < profile_.phaseCount && profile_.phases[next].kind == PROFILE_KIND_PREINFUSION && !profile_.phases[next].pumpRuns()) {
       next++;   // the wait (pump off) is not done
@@ -585,7 +565,7 @@ bool ExtractionController::nextPhaseOrEnd(uint32_t now, uint8_t &flags, bool pha
   if (!(flags & PHASE_FLUSH)) {
     endedBy(END_TIMER);
   }
-  completed_ = true;
+  outcome_.completed = true;
   stop(EXTRACTION_FINISHED);
   return true;
 }
@@ -619,7 +599,7 @@ void ExtractionController::updateCountdowns(uint32_t now, uint8_t flags) {
 // water is counted), but only a phase that has a volumetric target ends on the target volume.
 bool ExtractionController::targetVolumeReached(uint32_t now, uint16_t targetVolumeMl, ProfileTarget *&volumetric) {
   if (isWarming() && onDemand_.warmDone(warmedMl())) {
-    completed_ = true;
+    outcome_.completed = true;
     stop(EXTRACTION_FINISHED);
     return true;
   }
@@ -629,7 +609,7 @@ bool ExtractionController::targetVolumeReached(uint32_t now, uint16_t targetVolu
     volumetric->value = (float)targetVolumeMl;
     if (targetReached(*volumetric, cup_.source().cupLiveMl(manual_) + cup_.source().anticipationMl())) {
       endedBy(END_TARGET);
-      completed_ = true;
+      outcome_.completed = true;
       finish(now);
       return true;
     }
@@ -693,11 +673,11 @@ float ExtractionController::netFlowMlPerSec() {
   return net > 0.0f ? net : 0.0f;
 }
 
-// The volume in the cup (see FlowVolume::cupMl); netMl_ keeps In - Out for the calibration
+// The volume in the cup (see FlowVolume::cupMl); outcome_.netMl keeps In - Out for the calibration
 uint16_t ExtractionController::cupVolumeMl() {
-  netMl_ = cup_.source().waterMl() + onDemand_.carriedMl();
+  outcome_.netMl = cup_.source().waterMl() + onDemand_.carriedMl();
   if (onDemand_.carriedMl() > 0.0f) {
-    return (uint16_t)(max(netMl_, 0.0f) + 0.5f);   // a warm up after a flush: all the water, no loss
+    return (uint16_t)(max(outcome_.netMl, 0.0f) + 0.5f);   // a warm up after a flush: all the water, no loss
   }
   return cup_.source().cupMl(manual_);
 }
@@ -712,17 +692,17 @@ void ExtractionController::settle(uint32_t now) {
   // The pump started again (flush, warm up) or a new extraction began: the water that comes is not the one of the stop any more
   if (state_ != EXTRACTION_FINISHED) {
     cup_.source().cancelSettle();
-    settleCut_ = true;   // the volume of that extraction stays the one at the stop of the pump: it teaches nothing (calibratable())
+    outcome_.settleCut = true;   // the volume of that extraction stays the one at the stop of the pump: it teaches nothing (calibratable())
     return;
   }
   if (!cup_.source().settle(now)) {
     return;
   }
 
-  volumeMl_ = cupVolumeMl();   // with the water that came after the stop (also brings netMl_ up to date)
-  finalInMl_ = cup_.source().inMl();
-  finalOutMl_ = cup_.source().outMl();
-  settled_ = true;
+  outcome_.volumeMl = cupVolumeMl();   // with the water that came after the stop (also brings outcome_.netMl up to date)
+  outcome_.finalInMl = cup_.source().inMl();
+  outcome_.finalOutMl = cup_.source().outMl();
+  outcome_.settled = true;
 }
 
 // Enter a phase: the profile gives the state of the pump and of the valve (PumpController keeps the order of the relays).
@@ -775,7 +755,7 @@ void ExtractionController::pause(uint32_t now) {
   paused_ = true;
   pausedAt_ = now;
   waterEnd_.reset();   // judged afresh after it
-  degraded_ = true;   // its loss is not a normal one: no CAL
+  outcome_.degraded = true;   // its loss is not a normal one: no CAL
   pump_.stopPump();
 }
 

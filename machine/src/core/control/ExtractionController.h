@@ -58,6 +58,7 @@
 #include "WaterEnd.h"              // the water is about to stop: the heater is told
 #include "PhaseSetpoint.h"         // the setpoint of a regulated pump, with the transition of its phase
 #include "OnDemandWater.h"         // what the flush and the warm up count
+#include "ExtractionOutcome.h"     // what it gave and how it ended
 #include "NoFlowWatch.h"           // the no-flow safety: the pump runs, no water enters
 
 class ExtractionController {
@@ -152,13 +153,13 @@ class ExtractionController {
     // Why the extraction (or the last one) ended, and in which phase: given by whoever ends it, the first reason is kept
     // (the end of a flush does not replace it). END_NONE until it ends. See Journal.h.
     void endedBy(EndReason reason);
-    EndReason endReason() const { return (EndReason)endReason_; }
-    uint8_t endPhase() const { return endPhase_; }
+    EndReason endReason() const { return (EndReason)outcome_.endReason; }
+    uint8_t endPhase() const { return outcome_.endPhase; }
     bool isManual() const { return manual_; }
     float loss() const { return cup_.effectiveLossMl(); }
     // The water counted by the sensors, final like volumeMl() (not those of a flush)
-    float volumeInMl() const { return finalInMl_; }
-    float volumeOutMl() const { return finalOutMl_; }
+    float volumeInMl() const { return outcome_.finalInMl; }
+    float volumeOutMl() const { return outcome_.finalOutMl; }
     // The same while the extraction runs (and the water that comes after the stop): the volumes counted since its start, for the curve of
     // the journal
     float liveInMl() { return cup_.source().inMl(); }
@@ -200,12 +201,12 @@ class ExtractionController {
 
     // The last thing that ran (extraction, flush or warm up) went to its own end: target volume, time or water reached. False when it was
     // interrupted (a push, no water, maximum time, dimmer): the progress arc is then erased at once.
-    bool completed() const { return completed_; }   // read by the tests only
+    bool completed() const { return outcome_.completed; }   // read by the tests only
 
     // Values of the current (or last) extraction, final from the end of RUNNING. The duration is
     // counted from the push that started the extraction, so it includes the pre-infusion.
-    uint16_t volumeMl() const { return volumeMl_; }
-    uint16_t durationSeconds() const { return durationSeconds_; }
+    uint16_t volumeMl() const { return outcome_.volumeMl; }
+    uint16_t durationSeconds() const { return outcome_.durationSeconds; }
 
     // Seconds left in the timed phase in progress, rounded up (5, 4, 3, 2, 1), updated by
     // update(): PREINFUSION_WAIT, FLUSHING and MANUAL with a time (0 without time: nothing to count down). 0 in the
@@ -255,7 +256,7 @@ class ExtractionController {
     bool settlePending() const { return cup_.source().settlePending(); }
     // True once when that measure is over and volumeMl() / netVolumeMl() have been brought to the final values (for the tests: the
     // screen sees it in the snapshot, by the end of settlePending(), see ScreenFeed)
-    bool takeSettled() { const bool was = settled_; settled_ = false; return was; }   // read by the tests only
+    bool takeSettled() { const bool was = outcome_.settled; outcome_.settled = false; return was; }   // read by the tests only
 
     // In - Out at the end of the extraction (final like volumeMl()), and whether this extraction can be
     // used to correct the loss: an AUTO extraction ended normally (finish()) that gave at least
@@ -264,11 +265,11 @@ class ExtractionController {
     // the puck, or a pause for lack of water. Its loss says nothing of a normal one: no CAL offered, no correction by the weight.
     // False as well when a flush started while the water after the stop was still being counted: the count was cut short, the volume
     // is the one at the stop of the pump, a few grams short of the cup.
-    float netVolumeMl() const { return netMl_; }
+    float netVolumeMl() const { return outcome_.netMl; }
     bool calibratable() const {
-      return finishedNormally_ && !manual_ && !degraded_ && !settleCut_ && !cup_.estimated() && volumeMl_ >= CALIBRATION_MIN_ML;
+      return outcome_.calibratable(manual_, cup_.estimated());
     }
-    bool degraded() const { return degraded_; }   // read by the tests only
+    bool degraded() const { return outcome_.degraded; }   // read by the tests only
 
   private:
     friend struct ExtractionControllerTestAccess;   // the host tests (test/stubs/MachineTestAccess.h)
@@ -320,13 +321,14 @@ class ExtractionController {
     // Enter a phase: set the pump and the valve, restart the phase timer.
     void enterPhase(ExtractionState phase, uint32_t now);
 
-    // Volume in the cup from the Volume, >= 0 (also keeps In - Out in netMl_)
+    // Volume in the cup from the Volume, >= 0 (also keeps In - Out in the outcome)
     uint16_t cupVolumeMl();
 
     // The water of the warm up counted so far (OnDemandWater.h): what ends it (update()), what its ring shows and what WaterEnd
     // predicts from
     float warmedMl() { return onDemand_.warmedMl(cup_.source().cupLiveMl(true), cup_.source().anticipationMl()); }
 
+    ExtractionOutcome outcome_; // the volume, the duration, the reason of the end, what the calibration may use: see the accessors
     OnDemandWater onDemand_;    // the time of the flush, the water of the warm up, what a warm up carries from the flush it replaced
 
     // After finish(): once the water that came after the stop is measured (StopDelay), the final volume of the extraction is
@@ -344,18 +346,9 @@ class ExtractionController {
     uint32_t phaseStartedAt_;   // start of the current phase: PREINFUSION / PREINFUSION_WAIT / FLUSHING timers
     float phaseStartWaterMl_;   // In - Out when the current phase started: the "pumped" target counts from there
     uint32_t lastVolumeAt_;
-    uint16_t volumeMl_;         // estimated volume in the cup
-    uint16_t durationSeconds_;
     uint16_t phaseSecondsLeft_;
     uint16_t preinfusionMlLeft_;
     bool manual_;               // the extraction in progress (or the last one) is a MANUAL one
-    float netMl_;               // In - Out when volumeMl_ was last computed
-    bool finishedNormally_;     // the last extraction ended with finish()
-    bool completed_ = false;    // see completed()
-    uint8_t endReason_;         // why it ended (EndReason) and in which phase, see endedBy()
-    uint8_t endPhase_;
-    float finalInMl_;           // In and Out when the volume was last made final (stop() and settle())
-    float finalOutMl_;
     NoFlowWatch noFlow_;        // the no-flow safety of the phases where the pump runs (waterMissing() decides what is done)
 
     // The pressure (see setPressure()) and the setpoint of the regulated pump of the phase, with its transition
@@ -369,12 +362,9 @@ class ExtractionController {
     uint8_t preinfusionPump_ = 0;   // see setPreinfusionPump()
     uint16_t preinfusionTimeout_ = 0;   // see setPreinfusionTimeout()
     bool paused_ = false;           // no water in an AUTO / profile extraction: waits for resume()
-    bool degraded_ = false;         // this extraction had a pause or an "Auto" timeout: not calibratable(), until the next start()
-    bool settleCut_ = false;        // a flush started before the water after the stop was counted: not calibratable(), until the next start()
     uint32_t pausedAt_ = 0;
     void pause(uint32_t now);
     void startPhasePump(ExtractionState phase, uint32_t now, bool valveOpen, bool resumed);
     PuckResistance puck_;       // the end of an "Auto" pre-infusion (a phase with a PROFILE_TARGET_RESISTANCE)
 
-    bool settled_;              // the water after the stop is measured (given once by takeSettled())
 };
