@@ -1313,7 +1313,7 @@ and regulation in `Tuning.h`, the gestures, screen durations and animations in `
 | `WELCOME_MS` | 2000 | The welcome picture stays this long at start-up, ms (0 = no picture, at start-up nor in standby: about 1.2 KB of flash back, 40 bytes more than master then) |
 | `NO_FLOW_TIMEOUT_MS` / `NO_FLOW_MIN_ML` | 5000 / 2 | No-flow safety |
 | `DURATION_MAX` | 120 | An extraction stops with an error after this many seconds |
-| `WATCHDOG_MS` | 5592 | The watchdog resets the board if `loop()` is blocked this long, ms. The R4 rounds UP to its steps (2796 or 5592 here; 4000 gave 5592): the build refuses more than 5592. Remove to disable it |
+| `WATCHDOG_MS` | 5592 | The watchdog resets the board if `loop()` is blocked this long, ms. The R4 rounds UP to its steps (2796 or 5592 here; 4000 gave 5592): the build refuses more than 5592 |
 | `PIN_START_BUTTON` | A0 | The start / stop button (between the pin and GND); `PUSH_BUTTON_DEBOUNCE_MS` 30 (also the select button) |
 | `FLOW_K_FACTOR_IN` / `FLOW_K_FACTOR_OUT` | 11.81 / 30.68 | Pulses per ml of the two flow sensors (both weighed on 2026-12-02; Out is the Digmesa) |
 | `STOP_DELAY_DEFAULT_S` / `STOP_DELAY_MAX_S` / `STOP_DELAY_GAIN_TENTHS` | 0.40 / 1.5 / 3 | Stop before the target: first delay, its limit, and how fast it is learned (default of `flowgain`; seconds of flow, see "Cup volume") |

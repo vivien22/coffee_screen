@@ -56,7 +56,7 @@ void setup()
   // already set off by machine.begin() (heater, pump and valve first): nothing heats or pumps until the machine is switched off.
   machine.begin();
 
-  if (!platformWatchdogStart()) {   // if WATCHDOG_MS is defined: from here the loop has to run
+  if (!platformWatchdogStart()) {   // from here the loop has to run
     consoleStart(true);
     consolePrintln("ERR watchdog not started");
   }

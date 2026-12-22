@@ -425,7 +425,7 @@
 
 // ---------- Watchdog ----------
 // If loop() does not run for WATCHDOG_MS, the board resets itself: the pump, the valve and the heater relays are released
-// (pins back to inputs) until the setup runs again. Comment the line out to disable it.
+// (pins back to inputs) until the setup runs again.
 // The watchdog of the R4 counts PCLKB (24 MHz) / prescaler up to a reload value, and the library rounds the time UP to the next of these
 // steps: 4000 ms gave 8192 x 16384 = 5592 ms, the longest one. So it is written as it is. The next shorter step is 2796 ms. Over 5592
 // the watchdog would not start at all: PlatformRenesas.cpp refuses to build.

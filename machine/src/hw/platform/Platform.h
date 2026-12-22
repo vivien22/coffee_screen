@@ -6,7 +6,7 @@
 #pragma once
 #include <Arduino.h>
 
-// ---------- Watchdog (WATCHDOG_MS in Config.h: not defined = no watchdog, these do nothing) ----------
+// ---------- Watchdog (its time is WATCHDOG_MS in Config.h) ----------
 // Call platformWatchdogPrepare() first thing in setup(), platformWatchdogStart() at the end of it (the welcome picture
 // of several seconds is shown during the setup), and platformWatchdogKick() on every pass of loop().
 void platformWatchdogPrepare();
