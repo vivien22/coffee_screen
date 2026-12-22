@@ -177,7 +177,7 @@ int main() {
   {
     SettingsStore store;
     float delay, typical;
-    for (int a = 8096; a < 8192; a++) EEPROM.mem[a] = 0xFF;   // blank, as the data flash
+    memset(EEPROM.mem + LEARNED_ADDRESS, 0xFF, LEARNED_ZONE_SIZE);   // blank, as the data flash
     store.loadFirstDrop(0, delay, typical);
     CHECK(delay < 0.0f && typical < 0.0f);
     for (uint8_t p = 0; p < profileCount(); p++) {
@@ -187,34 +187,17 @@ int main() {
       store.loadFirstDrop(p, delay, typical);
       CHECK(near(delay, 1.0f + p) && near(typical, 10.0f + p));
     }
-    CHECK(near(store.loadBarLoss(0), DEFAULT_BAR_LOSS_ML) && EEPROM.read(8186) == 0xFF && EEPROM.read(8129) == 0xFF);
+    CHECK(near(store.loadBarLoss(0), DEFAULT_BAR_LOSS_ML) && EEPROM.read(learnedAddress(profileAt(0).slot, LEARNED_BAR_LOSS)) == 0xFF);   // its neighbour in the record
     store.saveFirstDrop(1, -1.0f, 8.0f);              // one forgotten: blank again, the other kept
     store.loadFirstDrop(1, delay, typical);
     CHECK(delay < 0.0f && near(typical, 8.0f));
     store.saveFirstDrop(1, -1.0f, -1.0f);
     store.loadFirstDrop(1, delay, typical);
     CHECK(delay < 0.0f && typical < 0.0f);
-    for (int a = 8096; a < 8100; a++) EEPROM.mem[a] = 0;   // zeroed bytes are not a learned drop
+    memset(EEPROM.mem + learnedAddress(profileAt(0).slot, LEARNED_DROP_DELAY), 0, 2);   // zeroed bytes are not a learned drop
     store.loadFirstDrop(0, delay, typical);
     CHECK(delay < 0.0f && typical < 0.0f);
-    // every pair is apart from the others and from the other values: [first, last] of what the EEPROM holds there
-    const int used[][2] = {{PROFILE_VALUES_ADDRESS, PROFILE_VALUES_ADDRESS + PROFILE_SLOTS * PROFILE_RECORD_SIZE - 1},
-                           {SETTINGS_REMOTE_ADDRESS, SETTINGS_REMOTE_ADDRESS + SETTINGS_REMOTE_SIZE - 1},
-                           {BOOT_LOG_ADDRESS, BOOT_LOG_ADDRESS + 16},
-                           {SCALE_STOP_DELAY_ADDRESS, SCALE_STOP_DELAY_ADDRESS + 3},
-                           {PROFILE_STOP_DELAY_ADDRESS, PROFILE_STOP_DELAY_ADDRESS + 7 * 4 - 1},   // slots 1..7
-                           {BAR_LOSS_ADDRESS, BOILER_ADDRESS},
-                           {OPV_PRESSURE_ADDRESS, OPV_PRESSURE_ADDRESS + 3}};
-    for (int i = 0; i < 8; i++) {
-      const int a = FIRST_DROP_ADDRESSES[i];
-      for (int j = 0; j < 8; j++) {
-        CHECK(i == j || std::abs(a - FIRST_DROP_ADDRESSES[j]) >= 2);
-      }
-      for (const auto &range : used) {
-        CHECK(a + 1 < range[0] || a > range[1]);
-      }
-      CHECK(a >= CURVE_AREA_END && a + 1 < 8192);
-    }
+    // (that no value shares a byte with another is checked by test_flash_map, for every value of the data flash)
   }
 
   if (fails == 0) printf("test_first_drop: ALL OK\n");

@@ -67,8 +67,8 @@ int main() {
   memset(EEPROM.mem, 0xFF, sizeof(EEPROM.mem));
   static uint8_t samples[CURVE_BYTES], back[CURVE_BYTES]; uint16_t n; bool w, p;
   CHECK(!j.readCurve(0, back, n) && !j.readCurve(7, back, n) && !j.readCurve(255, back, n) && j.curveCount() == 0);   // blank: none
-  CHECK(CURVE_ADDRESS == 24 + 1 + JOURNAL_COUNT * (int)sizeof(JournalEntry));                  // right after the entries
-  CHECK(CURVE_ADDRESS == 975 && CURVE_AREA_END == 8000 && CURVE_HEAD_ADDRESS == 22);           // the map of Journal.h
+  CHECK(JOURNAL_ADDRESS + 1 + JOURNAL_COUNT * (int)sizeof(JournalEntry) <= 1024);              // the entries are in the first block
+  CHECK(CURVE_ADDRESS == 1152 && CURVE_AREA_END == 8064 && CURVE_HEAD_ADDRESS == 22);          // the map of FlashMap.h
   CHECK(CURVE_HEADER_SIZE == 6 && CURVE_BYTES == 8 * CURVE_SAMPLES);
   CHECK(curveDataBytes(60, false, true) == 180 && curveDataBytes(60, true, true) == 240 && curveDataBytes(60, false, false) == 120);
   auto fill = [&](uint8_t seed, uint16_t bytes) { for (uint16_t i = 0; i < bytes; i++) samples[i] = (uint8_t)(seed + i * 13); };
@@ -80,7 +80,7 @@ int main() {
   CHECK(j.curvePending() && !j.readCurve(7, back, n) && EEPROM.blockOps == 0);
   int steps = 0;
   while (j.stepCurve()) { steps++; CHECK(head() == 0xFFFF); }
-  CHECK(!j.curvePending() && steps == 0 && EEPROM.blockOps == 1);   // 975..1004 and the head: all in block 0, one operation
+  CHECK(!j.curvePending() && steps == 1 && EEPROM.blockOps == 2);   // the record in the block 1, then the head in the block 0
   CHECK(head() == CURVE_ADDRESS);
   w = true; p = false;
   CHECK(j.readCurve(7, back, n, &w, &p) && n == 8 && !w && p && memcmp(back, samples, curveDataBytes(8, false, true)) == 0);
@@ -90,7 +90,7 @@ int main() {
   fill(20, curveDataBytes(3, true, false)); j.beginCurve(8, samples, 3, true, false); j.flushCurve();
   CHECK(head() == CURVE_ADDRESS + CURVE_HEADER_SIZE + curveDataBytes(8, false, true));
   CHECK(j.readCurve(8, back, n, &w, &p) && n == 3 && w && !p && j.readCurve(7, back, n) && n == 8 && j.curveCount() == 2);
-  // one that crosses into block 1: that part first, then block 0 with the header and the head
+  // the record first, then the head: a curve cannot be read before its head is written
   fill(30, curveDataBytes(60, false, true)); EEPROM.blockOps = 0; j.beginCurve(9, samples, 60, false, true);
   CHECK(j.stepCurve() && EEPROM.blockOps == 1 && !j.readCurve(9, back, n));
   CHECK(!j.stepCurve() && EEPROM.blockOps == 2 && j.readCurve(9, back, n) && j.curveCount() == 3);

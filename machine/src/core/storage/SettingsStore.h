@@ -1,82 +1,120 @@
 /*
   SettingsStore: the settings (model/Settings.h) and the values the machine learns, as they are kept in the data flash.
 
-  It knows WHERE each value is and how it is checked when read back: a magic byte tells a written flash from a blank one, a blank
-  or unknown flash gives the defaults, and a stored value out of its valid range takes its default. No migration of older
-  layouts. It does not decide WHEN to write: the machine and storage/StorageScheduler.h do.
+  It knows WHERE each value is and how it is checked when read back: a blank or unknown flash gives the defaults, and a stored value
+  out of its valid range takes its default. No migration of older layouts. It does not decide WHEN to write: the machine and
+  storage/StorageScheduler.h do.
 
-  Every read and write goes through Flash.h, each save in ONE block operation of the data flash (none when nothing changed).
+  Two zones, in two blocks of the data flash (storage/FlashMap.h; the picture: docs/flash_map.html):
+
+  The SETTINGS, what the user set, written only when one is changed (SETTINGS_ADDRESS, 128 bytes):
+     +0   the settings of the machine, 8 bytes: [marker][flush][warm][profile: its slot][steaming temperature][duration of "Time"]
+                                               [boiler off][free]
+     +8   the settings of the phone, 8 bytes:  [offset][standby][steaming timeout][scale gain][flow gain][screen off][free][checksum]
+     +16  the calibrations, 8 bytes:           [zero of the pressure transducer: float][pressure of the OPV: float]
+     +24  the values of each profile, 8 records of 8 bytes by SLOT:
+                                               [temperature][volume][pre-infusion][wait][flow limit][pump][timeout][checksum]
+     +88  free (40 bytes)
+  The marker tells a written zone from a blank or older one: without it the whole zone takes its defaults. Change SETTINGS_MAGIC
+  when the layout of the zone changes.
+
+  What the machine LEARNED, written after an extraction (LEARNED_ADDRESS, 128 bytes):
+     +0   the signature of the zone, 4 bytes (LEARNED_SIGNATURE: change it when the layout of the zone changes)
+     +4   the stop delay learned on the scale (float, seconds)
+     +8   what was learned for each profile, 8 records of 12 bytes by SLOT:
+                                               [stop delay: float, s][loss: float, ml][loss from 1 bar: tenths of ml]
+                                               [first drop: its delay in tenths of s][its typical water in halves of ml][free]
+     +104 free (24 bytes)
+  Without its signature the zone is blanked: every learned value takes its default. A blank value (0xFF) is "not learned".
+  The loss of a profile is one of its settings (Settings::loss) but the machine corrects it after a weighed cup: it is kept here, so
+  that an extraction does not write the block of the settings.
+
+  A slot is the "slot" of the JSON of the profile (model/ShotProfile.h), not its place in the menu.
+  Every read and write goes through Flash.h, each save in ONE block operation per zone touched (none when nothing changed).
 */
 
 #pragma once
 #include <Arduino.h>
 #include "../../common/model/Settings.h"
+#include "FlashMap.h"
 
-// Where the settings of the phone are in the EEPROM: after the journal and its curves, in what was free (tools/journal_clear.cpp
-// erases up to here only). A signature, the eight values and a checksum: without both (never written: the content of such an area is
-// not known) the values are the defaults.
-static const int SETTINGS_REMOTE_ADDRESS = 8100;
-static const int SETTINGS_REMOTE_SIZE = 10;     // the whole area up to the log of the restarts (8110)
-
-// The stop delay learned on the scale (float, seconds; volume/ScaleVolume.h): after the settings of the phone, out of what
-// journal_clear erases. Blank (NaN) or out of range = SCALE_STOP_DELAY_DEFAULT_S.
-static const int SCALE_STOP_DELAY_ADDRESS = 8130;   // after the log of the restarts (storage/BootLog.h, 8110..8126)
-
-// The stop delay learned for each profile but the AUTO one (float, seconds; decided by the user 2026-12-06: one per profile), by SLOT
-// (model/ShotProfile.h: not the place in the menu), the slot 1 first. The AUTO profile keeps the one at address 14 (loadStopDelay()).
-// Blank or out of range = STOP_DELAY_DEFAULT_S.
-static const int PROFILE_STOP_DELAY_ADDRESS = 8140;
-static const uint8_t PROFILE_STOP_DELAY_SLOTS = 8;   // slots 1..8 (the profiles use 1..7: the place of the slot 8 holds first drops)
-// The loss counted from 1 bar (volume/FlowVolume.h) of each profile, by SLOT, one byte each in tenths of ml. Blank (255) or out of
-// range = DEFAULT_BAR_LOSS_ML.
-static const int BAR_LOSS_ADDRESS = 8172;   // .. 8179
-// The first drop learned for each profile (volume/FirstDrop.h), by SLOT: two bytes, the delay from 1 bar in tenths of a second and the
-// typical water of that interval in halves of ml. Blank (255) = not learned. The data flash had no 16 free bytes in a row: the pairs
-// are in the free places left between the other values (8096..8099, 8127..8128 after the log of the restarts, 8134..8139 after the
-// scale delay, 8168..8171 = the unused slot 8 of the stop delays).
-static const int FIRST_DROP_ADDRESSES[8] = {8096, 8098, 8127, 8134, 8136, 8138, 8168, 8170};
-// The zero of the pressure transducer (its ratio of the 5 V at 0 bar) taken by the console line "c zero": a float, blank = the nominal
-static const int PRESSURE_ZERO_ADDRESS = 8180;
-// The duration of the "Time" profile (int16, seconds): blank or out of TIME_MIN_SECONDS..TIME_MAX_SECONDS = the one of its JSON
-static const int TIME_SECONDS_ADDRESS = 8184;
-// The boiler switched off from the phone or the page (Settings::boiler): BOILER_OFF there, anything else (blank) = on
-static const int BOILER_ADDRESS = 8186;
+// ----- The zone of the settings
+static const int MACHINE_SETTINGS_ADDRESS = SETTINGS_ADDRESS;
+static const int MACHINE_SETTINGS_SIZE = 8;
+enum MachineSettingsByte : uint8_t { MACHINE_MARKER, MACHINE_FLUSH, MACHINE_WARM, MACHINE_PROFILE, MACHINE_STEAMING, MACHINE_TIME, MACHINE_BOILER };
+static const int BOILER_ADDRESS = MACHINE_SETTINGS_ADDRESS + MACHINE_BOILER;   // BOILER_OFF there, anything else (blank) = on
 static const uint8_t BOILER_OFF = 0xB0;
-// The pressure where the OPV opens, measured by the console line "c opv [count] save": a float (bar), in what was free after the zero of
-// the transducer and its neighbours (nothing moved). Blank or out of PRESSURE_OPV_STORED_MIN_BAR..PRESSURE_CAL_STOP_BAR = none. Only shown.
-static const int OPV_PRESSURE_ADDRESS = 8187;   // .. 8190
-// The values of the profiles (ProfileValues), PROFILE_SLOTS records of PROFILE_RECORD_SIZE bytes (the values, then a checksum), after
-// the curves of the journal (CURVE_AREA_END, storage/Journal.h)
-static const int PROFILE_VALUES_ADDRESS = 8000;
-static const int PROFILE_RECORD_SIZE = 12;
+
+static const int SETTINGS_REMOTE_ADDRESS = MACHINE_SETTINGS_ADDRESS + MACHINE_SETTINGS_SIZE;
+static const int SETTINGS_REMOTE_SIZE = 8;
+
+// The zero of the pressure transducer (its ratio of the 5 V at 0 bar) taken by the console line "c zero": blank = the nominal one.
+// The pressure where the OPV opens, measured by "c opv [count] save" (bar): blank or out of range = none. Only shown.
+static const int PRESSURE_ZERO_ADDRESS = SETTINGS_REMOTE_ADDRESS + SETTINGS_REMOTE_SIZE;
+static const int OPV_PRESSURE_ADDRESS = PRESSURE_ZERO_ADDRESS + (int)sizeof(float);
+
+static const int PROFILE_VALUES_ADDRESS = OPV_PRESSURE_ADDRESS + (int)sizeof(float);
+static const int PROFILE_RECORD_SIZE = 8;
+static_assert(PROFILE_VALUES_ADDRESS + PROFILE_SLOTS * PROFILE_RECORD_SIZE <= SETTINGS_ADDRESS + SETTINGS_ZONE_SIZE, "the settings fit in their zone");
+
+// ----- The zone of the learned values
+static const int LEARNED_SIGNATURE_SIZE = 4;
+static const int SCALE_STOP_DELAY_ADDRESS = LEARNED_ADDRESS + LEARNED_SIGNATURE_SIZE;
+static const int LEARNED_RECORDS_ADDRESS = SCALE_STOP_DELAY_ADDRESS + (int)sizeof(float);
+static const int LEARNED_RECORD_SIZE = 12;
+enum LearnedByte : uint8_t { LEARNED_STOP_DELAY = 0, LEARNED_LOSS = 4, LEARNED_BAR_LOSS = 8, LEARNED_DROP_DELAY = 9, LEARNED_DROP_VOLUME = 10 };
+static_assert(LEARNED_RECORDS_ADDRESS + PROFILE_SLOTS * LEARNED_RECORD_SIZE <= LEARNED_ADDRESS + LEARNED_ZONE_SIZE, "the learned values fit in their zone");
+
+// Where a value learned for the profile of this SLOT is
+inline int learnedAddress(uint8_t slot, LearnedByte value) {
+  return LEARNED_RECORDS_ADDRESS + (slot < PROFILE_SLOTS ? slot : 0) * LEARNED_RECORD_SIZE + value;
+}
+
+// Learned values to write together (saveLearned()): only those marked are written
+struct LearnedUpdate {
+  bool stopDelay, barLoss, firstDrop, scaleStopDelay;
+  float stopDelaySeconds;        // of the flow sensors, for the profile
+  float barLossMl;               // the loss counted from 1 bar of the profile
+  float dropDelaySeconds;        // the first drop of the profile: -1 for a value not learned
+  float dropTypicalMl;
+  float scaleStopDelaySeconds;   // one for the machine
+};
 
 class SettingsStore {
   public:
+    // Reads the settings. A zone without its marker or signature is written again, with the defaults.
     Settings load() const;
 
-    // Writes the settings (the 22 bytes at address 0) in ONE block operation of the data flash, and none when nothing changed
-    // (storage/Flash.h): it can be called as often as wanted without wearing the EEPROM. The machine calls it a moment after the
-    // last change, never during an extraction (MachineControl, StorageScheduler).
+    // Writes the settings of the machine and of the profiles (and the loss of each profile, which is in the zone of the learned values):
+    // ONE block operation per zone that changed, and none when nothing changed (storage/Flash.h): it can be called as often as wanted
+    // without wearing the flash. The machine calls it a moment after the last change, never during an extraction (MachineControl,
+    // StorageScheduler).
     void save(const Settings &settings) const;
 
-    // The delay (seconds of flow) by which the pump stops before the target, learned by the machine (STOP_DELAY_* in
-    // Config.h). Not a setting of the user: it has its own place, after the loss. A blank EEPROM gives the default.
-    // The settings of the phone (the last eight of Settings; load() reads them too). One block operation when they changed.
+    // The settings of the phone (the eight after timeSeconds of Settings; load() reads them too). One block operation when they changed.
     void saveRemote(const Settings &settings) const;
 
-    float loadStopDelay() const;
-    void saveStopDelay(float seconds) const;
-
-    // The same for a profile, given by its place in the menu (kept under its slot; the AUTO profile: loadStopDelay() / saveStopDelay())
+    // The delay (seconds of flow) by which the pump stops before the target, learned by the machine for each profile, given by its
+    // place in the menu (STOP_DELAY_* in Config.h). A blank flash gives the default.
     float loadProfileStopDelay(uint8_t profile) const;
     void saveProfileStopDelay(uint8_t profile, float seconds) const;
+    // The one of the AUTO profile (the slot 0)
+    float loadStopDelay() const;
+    void saveStopDelay(float seconds) const;
 
     // The loss counted from 1 bar of a profile, given by its place in the menu
     float loadBarLoss(uint8_t profile) const;
     void saveBarLoss(uint8_t profile, float ml) const;
-    // The first drop of a profile (FIRST_DROP_ADDRESSES): -1 for a value never learned
+    // The first drop of a profile: -1 for a value never learned
     void loadFirstDrop(uint8_t profile, float &delaySeconds, float &typicalMl) const;
     void saveFirstDrop(uint8_t profile, float delaySeconds, float typicalMl) const;
+
+    // The delay learned on the weight of the scale
+    float loadScaleStopDelay() const;
+    void saveScaleStopDelay(float seconds) const;
+
+    // Several learned values (those of a profile, given by its place in the menu, and the delay of the scale) in ONE block operation
+    void saveLearned(uint8_t profile, const LearnedUpdate &update) const;
 
     // The zero of the pressure transducer: PRESSURE_ZERO_RATIO when none was taken (or out of PRESSURE_ZERO_MIN/MAX_RATIO)
     float loadPressureZero() const;
@@ -86,7 +124,6 @@ class SettingsStore {
     float loadOpvPressure() const;
     bool saveOpvPressure(float bar) const;     // one block operation; false: the flash did not take it
 
-    // The same for the delay learned on the weight of the scale (its own place, SCALE_STOP_DELAY_ADDRESS)
-    float loadScaleStopDelay() const;
-    void saveScaleStopDelay(float seconds) const;
+  private:
+    void write(const Settings &settings, bool freshSettings, bool freshLearned) const;
 };

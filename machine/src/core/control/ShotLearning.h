@@ -6,8 +6,8 @@
     - the loss counted from 1 bar (barloss, volume/FlowVolume.h), corrected by a cup weighed by the scale or entered in CAL;
     - the first drop (volume/FirstDrop.h), learned from the same weights.
   It knows the profile of the last extraction (profile()): its values are kept here, given to the extraction before the start, and
-  written once learned. The writes wait for the StorageScheduler (storage/), which asks writePending() and lets writeNext() do ONE block
-  operation of the data flash in a quiet pass; those of the profile are written at once (nothing runs) before another profile's
+  written once learned. The writes wait for the StorageScheduler (storage/), which asks writePending() and lets writeNext() write them
+  all in ONE block operation of the data flash in a quiet pass; those of the profile are written at once (nothing runs) before another profile's
   are read or written. The console reads them in learned(), published at each change (model/LearnedValues.h).
 
   What stays in the machine: the loss of the settings (Settings::loss, owned by the editor, corrected by the same weights through
@@ -48,7 +48,7 @@ class ShotLearning : public LearnedWrites {
     void learnFromCal(bool weightEntered, float cupG);
     void learnFromWeight(float grams);
 
-    // The writes to the data flash (storage/StorageScheduler.h): something waits; ONE block operation for the first one that waits
+    // The writes to the data flash (storage/StorageScheduler.h): something waits; ONE block operation for all that waits
     // (stop delay, barloss, first drop, stop delay of the scale)
     bool writePending() const override { return stopDelayPending_ || barLossPending_ || firstDropPending_ || scaleStopDelayPending_; }
     void writeNext() override;
@@ -74,7 +74,7 @@ class ShotLearning : public LearnedWrites {
 
     void keepBarLoss(float before);   // barLoss_ corrected: bounded, given to the extraction, to be written
     void loadFirstDrop();
-    void saveFirstDrop();
+    void writeWaiting(bool withScale);   // what waits, in ONE block operation
     void learnFirstDrop(bool weighed);
 
     ExtractionController &extraction_;

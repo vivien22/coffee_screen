@@ -64,11 +64,11 @@ int main(){
   // ---- pre-infusion volume 0: neither pre-infusion nor wait
   { FlowSensor f; CupCounter c(f); ExtractionController e(4, 16, f, c); e.begin(); t=0; e.start(0,0,5); CHECK(e.state()==EXTRACTION_RUNNING && PUMP==1); }
   // ---- settings
-  memset(EEPROM.mem,0xFF,64); SettingsStore st; Settings s=st.load();
-  CHECK(s.preinfusion==profilePreinfusionMl() && EEPROM.mem[0]==0xA8);
+  blankSettings(); SettingsStore st; Settings s=st.load();
+  CHECK(s.preinfusion==profilePreinfusionMl() && EEPROM.mem[MACHINE_SETTINGS_ADDRESS]==0xA9);
   SAVE(st,preinfusion,50); s=st.load(); CHECK(s.preinfusion==50);
-  // a profile without its record takes its defaults: the bytes 5 and 6, which held the two values before the records, are not read
-  memset(EEPROM.mem+PROFILE_VALUES_ADDRESS,0xFF,PROFILE_RECORD_SIZE); EEPROM.mem[5]=20; EEPROM.mem[6]=7; s=st.load();
+  // a profile without its record takes its defaults
+  memset(EEPROM.mem+PROFILE_VALUES_ADDRESS,0xFF,PROFILE_RECORD_SIZE); s=st.load();
   CHECK(s.preinfusion==profilePreinfusionMl() && s.preinfusionWait==profileWaitSeconds());
   // ---- screen: the pre-infusion volume is edited in the volume field, with the PRE tag
   { ScreenRig sc; Settings in={93,40,10,5,5}; in.profile=profileIndexOfSlot(0); sc.begin(in); sc.update(0);

@@ -1,0 +1,112 @@
+#!/usr/bin/env python3
+"""Carries the settings and what the machine learned over a change of the layout of the data flash (storage/FlashMap.h), through the
+console of the machine as the bridge gives it (GET /command?c=...): the firmware has no migration.
+
+    python tools/flash_backup.py save <folder>      BEFORE flashing: the answers of the machine, as text files
+    (flash the new firmware: its zones take their defaults)
+    python tools/flash_backup.py restore <folder>   AFTER: every value is set again, then read back and compared
+
+What is carried: every line SET of "s" and of "s @<slot>" for each profile (the settings, the stop delays, the losses, the first drop)
+and the pressure of the OPV shown by "b". What is only kept as text: the journal (j), the log of the restarts (p), the version (v).
+Not carried: the profile chosen on the machine (turn the encoder), the zero of the pressure when it is not the nominal one (c zero),
+and the values a profile does not list (it does not use them). The values are those the console prints (two decimals for the delays).
+The machine must be at rest. Standard library only. The bridge: the environment variable BRIDGE (default coffee-screen.local).
+"""
+import os
+import re
+import sys
+import urllib.parse
+import urllib.request
+
+BRIDGE = os.environ.get("BRIDGE", "coffee-screen.local")
+
+
+def command(text):
+    url = "http://%s/command?c=%s" % (BRIDGE, urllib.parse.quote(text))
+    with urllib.request.urlopen(url, timeout=30) as answer:
+        return answer.read().decode("utf-8", "replace").replace("\r", "")
+
+
+def parse(listing):
+    """The slots of the menu, then the lines SET of the profile and of the machine: [(name, value)] each."""
+    slots = [int(m.group(1)) for m in re.finditer(r"^PROFILE (\d+) ", listing, re.M)]
+    profile, machine, target = [], [], None
+    for line in listing.splitlines():
+        if line.startswith("EDIT"):
+            target = profile
+        elif line == "MACHINE":
+            target = machine
+        elif line.startswith("SET ") and target is not None:
+            target.append(tuple(line.split()[1:3]))
+    return slots, profile, machine
+
+
+def read_all():
+    """The files of a backup, by name"""
+    files = {"s": command("s")}
+    slots, _, _ = parse(files["s"])
+    if not slots or "END" not in files["s"]:
+        sys.exit("the machine does not answer the command s:\n" + files["s"])
+    for slot in slots:
+        files["s_%d" % slot] = command("s @%d" % slot)
+    for name in ("b", "p", "v", "j"):
+        files[name] = command(name)
+    return files
+
+
+def opv_of(text):
+    found = re.search(r"OPV stored ([0-9.]+) bar", text)
+    return found.group(1) if found else None
+
+
+def values_of(files):
+    """{(slot or 'machine', name): value} of a backup"""
+    slots, _, machine = parse(files["s"])
+    values = {("machine", name): value for name, value in machine}
+    for slot in slots:
+        for name, value in parse(files["s_%d" % slot])[1]:
+            values[(slot, name)] = value
+    if opv_of(files["b"]):
+        values[("machine", "opv")] = opv_of(files["b"])
+    return values
+
+
+def save(folder):
+    os.makedirs(folder, exist_ok=True)
+    files = read_all()
+    for name, text in files.items():
+        with open(os.path.join(folder, name + ".txt"), "w", encoding="utf-8", newline="\n") as out:
+            out.write(text)
+    print("%d values saved in %s (%s)" % (len(values_of(files)), folder, files["v"].splitlines()[0]))
+
+
+def restore(folder):
+    files = {}
+    for name in os.listdir(folder):
+        if name.endswith(".txt"):
+            with open(os.path.join(folder, name), encoding="utf-8") as text:
+                files[name[:-4]] = text.read()
+    wanted = values_of(files)
+    now = values_of(read_all())
+    failed = 0
+    for (where, name), value in wanted.items():
+        if now.get((where, name)) == value:
+            continue
+        line = "s %s %s" % (name, value) if where == "machine" else "s @%d %s %s" % (where, name, value)
+        answer = command(line).strip()
+        if not answer.startswith("OK"):
+            failed += 1
+            print("%-28s %s" % (line, answer))
+    after = values_of(read_all())
+    different = [(key, value, after.get(key)) for key, value in wanted.items() if after.get(key) != value]
+    for (where, name), value, got in different:
+        print("DIFFERENT %s %s: saved %s, the machine has %s" % (where, name, value, got))
+    print("%d values, %d set, %d refused, %d different after the restore" %
+          (len(wanted), sum(1 for key in wanted if now.get(key) != wanted[key]), failed, len(different)))
+    sys.exit(1 if different else 0)
+
+
+if __name__ == "__main__":
+    if len(sys.argv) != 3 or sys.argv[1] not in ("save", "restore"):
+        sys.exit(__doc__)
+    (save if sys.argv[1] == "save" else restore)(sys.argv[2])

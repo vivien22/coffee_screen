@@ -6,6 +6,7 @@
 //   test_flash_map --page <template>  the checks, then the page docs/flash_map.html on the output (tools/flash_map.sh)
 //
 // A value ADDED to the storage has to be added to buildMap(): the test cannot guess it exists.
+// The power cut at the end is the reason of the two zones (storage/FlashMap.h): a block lost takes only what is in it.
 #include <cstdio>
 #include <cstring>
 #include <fstream>
@@ -126,7 +127,7 @@ static Bytes ofField(const Field &set, bool remote) {
 
 static void buildSettings(const Settings &standard) {
   Settings s = plain();
-  Bytes left = touched([&] { store.save(s); });
+  Bytes left = common(touched([&] { store.save(s); }), area(SETTINGS_ADDRESS, SETTINGS_ZONE_SIZE));
   auto field = [&](const char *family, const char *code, const char *text, const char *format, const std::string &def, const Field &set) {
     const Bytes bytes = ofField(set, false);
     add(bytes, family, code, text, format, def);
@@ -135,10 +136,10 @@ static void buildSettings(const Settings &standard) {
   field("set", "Fl", "Duration of the flush", "1 byte, s", number(standard.flush), [](Settings &x, int16_t v) { x.flush = v; });
   field("set", "Wa", "Water of the warm up of the cup", "1 byte, ml", number(standard.warm), [](Settings &x, int16_t v) { x.warm = v; });
   field("set", "Pr", "Profile chosen (its slot)", "1 byte", number(standard.slot()), [](Settings &x, int16_t v) { x.profile = v == ONE ? 0 : 1; });
-  field("set", "Steam", "Steaming temperature", "int16, °C", number(standard.steamingTemperature), [](Settings &x, int16_t v) { x.steamingTemperature = v; });
-  field("set", "Time", "Duration of the profile Time", "int16, s", number(standard.timeSeconds), [](Settings &x, int16_t v) { x.timeSeconds = v; });
+  field("set", "Stm", "Steaming temperature", "1 byte, °C", number(standard.steamingTemperature), [](Settings &x, int16_t v) { x.steamingTemperature = v; });
+  field("set", "Ti", "Duration of the profile Time", "1 byte, s", number(standard.timeSeconds), [](Settings &x, int16_t v) { x.timeSeconds = v; });
 
-  // The record of each profile, seen while another one is chosen
+  // The record of each profile, seen while another one is chosen. Its loss is with what the machine learned.
   for (int slot = 0; slot < PROFILE_SLOTS; slot++) {
     struct { const char *family, *code, *text, *format; std::function<void(ProfileValues &, int16_t)> set; } fields[] = {
       {"set", "T°", "Temperature", "1 byte, °C", [](ProfileValues &p, int16_t v) { p.temperature = v; }},
@@ -148,7 +149,6 @@ static void buildSettings(const Settings &standard) {
       {"set", "Lim", "Flow limit (0 = none)", "1 byte, 0.1 ml/s", [](ProfileValues &p, int16_t v) { p.flowLimit = v; }},
       {"set", "Pu", "Pump in the pre-infusion (0 = the profile's)", "1 byte, %", [](ProfileValues &p, int16_t v) { p.preinfusionPump = v; }},
       {"set", "Max", "Timeout of the pre-infusion", "1 byte, s", [](ProfileValues &p, int16_t v) { p.preinfusionTimeout = v; }},
-      {"learn", "Loss", "Loss, corrected by the machine", "float, ml", [](ProfileValues &p, int16_t v) { p.loss = pattern((uint8_t)v); }},
     };
     std::vector<Bytes> found;
     for (auto &f : fields) {
@@ -160,69 +160,69 @@ static void buildSettings(const Settings &standard) {
     const Bytes checksum = common(found[0], found[1]);   // what two different fields both change
     for (size_t i = 0; i < found.size(); i++) {
       const Bytes own = minus(found[i], checksum);
-      add(own, fields[i].family, fields[i].code, fields[i].text, fields[i].format, "", slot);
+      add(own, fields[i].family, fields[i].code, fields[i].text, fields[i].format, "its JSON", slot);
       left = minus(left, own);
     }
     add(checksum, "sys", "Σ", "Checksum", "1 byte", "", slot);
     left = minus(left, checksum);
+
+    const Bytes loss = ofField([&](Settings &x, int16_t v) {
+      x.profile = profileIndexOfSlot(slot == 0 ? 1 : 0);
+      x.stored[slot].loss = pattern((uint8_t)v);
+    }, false);
+    add(loss, "learn", "Loss", "Loss, a setting the machine corrects", "float, ml", "its JSON", slot);
   }
-  add(left, "sys", "Mark", "Marker of a written flash", "1 byte");   // the only byte that no field changes
+  add(left, "sys", "Mark", "Marker of a written zone", "1 byte");   // the only byte that no field changes
 }
 
 static void buildRemote(const Settings &standard) {
-  Settings s = plain();
-  Bytes left = touched([&] { store.saveRemote(s); });
-  struct { const char *family, *code, *text, *format; std::string standard; Field set; } fields[] = {
-    {"set", "Off", "Temperature offset", "1 byte, °C", number(standard.tempOffset), [](Settings &x, int16_t v) { x.tempOffset = v; }},
-    {"set", "Stby", "Standby", "1 byte, min", number(standard.standbyMinutes), [](Settings &x, int16_t v) { x.standbyMinutes = v; }},
-    {"set", "St", "Timeout of the steaming mode", "1 byte, min", number(standard.steamTimeoutMinutes), [](Settings &x, int16_t v) { x.steamTimeoutMinutes = v; }},
-    {"old", "–", "Pump of the pre-infusion (written, not read any more)", "", "", [](Settings &x, int16_t v) { x.preinfusionPump = v; }},
-    {"old", "–", "Timeout of the pre-infusion (written, not read any more)", "", "", [](Settings &x, int16_t v) { x.preinfusionTimeout = v; }},
-    {"set", "GS", "Learning gain, scale", "1 byte, tenths", number(standard.scaleStopGain), [](Settings &x, int16_t v) { x.scaleStopGain = v; }},
-    {"set", "GF", "Learning gain, flow sensors", "1 byte, tenths", number(standard.flowStopGain), [](Settings &x, int16_t v) { x.flowStopGain = v; }},
-    {"set", "Scr", "Screen off in standby", "1 byte, min", number(standard.screenOffMinutes), [](Settings &x, int16_t v) { x.screenOffMinutes = v; }},
+  struct { const char *code, *text, *format; std::string standard; Field set; } fields[] = {
+    {"Off", "Temperature offset", "1 byte, °C", number(standard.tempOffset), [](Settings &x, int16_t v) { x.tempOffset = v; }},
+    {"Sby", "Standby", "1 byte, min", number(standard.standbyMinutes), [](Settings &x, int16_t v) { x.standbyMinutes = v; }},
+    {"St", "Timeout of the steaming mode", "1 byte, min", number(standard.steamTimeoutMinutes), [](Settings &x, int16_t v) { x.steamTimeoutMinutes = v; }},
+    {"GS", "Learning gain, scale", "1 byte, tenths", number(standard.scaleStopGain), [](Settings &x, int16_t v) { x.scaleStopGain = v; }},
+    {"GF", "Learning gain, flow sensors", "1 byte, tenths", number(standard.flowStopGain), [](Settings &x, int16_t v) { x.flowStopGain = v; }},
+    {"Scr", "Screen off in standby", "1 byte, min", number(standard.screenOffMinutes), [](Settings &x, int16_t v) { x.screenOffMinutes = v; }},
   };
   std::vector<Bytes> found;
   for (auto &f : fields) found.push_back(ofField(f.set, true));
   const Bytes checksum = common(found[0], found[1]);
   for (size_t i = 0; i < found.size(); i++) {
-    const Bytes own = minus(found[i], checksum);
-    add(own, fields[i].family, fields[i].code, fields[i].text, fields[i].format, fields[i].standard);
-    left = minus(left, own);
+    add(minus(found[i], checksum), "set", fields[i].code, fields[i].text, fields[i].format, fields[i].standard);
   }
   add(checksum, "sys", "Σ", "Phone settings: checksum", "1 byte");
-  left = minus(left, checksum);
-
-  const Bytes boiler = ofField([](Settings &x, int16_t v) { x.boiler = v == ONE; }, true);
-  add(boiler, "set", "Boil", "Boiler on or off", "1 byte, 0xB0 = off", standard.boiler ? "on" : "off");
-  left = minus(left, boiler);
-  add(left, "sys", "Sig", "Phone settings: signature", "1 byte");
+  add(ofField([](Settings &x, int16_t v) { x.boiler = v == ONE; }, true), "set", "Bo", "Boiler on or off", "1 byte, 0xB0 = off",
+      standard.boiler ? "on" : "off");
 }
 
 static void buildLearned() {
   for (uint8_t slot = 0; slot < PROFILE_SLOTS; slot++) {
-    const std::string n = std::to_string((int)slot);
     const uint8_t index = profileIndexOfSlot(slot);
     const bool used = profileAt(index).slot == slot;   // the store is asked by profile: a slot without one has its reserved place only
-    Bytes delay, loss = area(BAR_LOSS_ADDRESS + slot, 1), drop = area(FIRST_DROP_ADDRESSES[slot], 2);
-    if (slot > 0) delay = area(PROFILE_STOP_DELAY_ADDRESS + (slot - 1) * 4, 4);
+    const Bytes delay = area(learnedAddress(slot, LEARNED_STOP_DELAY), 4), loss = area(learnedAddress(slot, LEARNED_BAR_LOSS), 1);
+    const Bytes drop = area(learnedAddress(slot, LEARNED_DROP_DELAY), 2);
     if (used) {
-      const Bytes d = touched([&] { store.saveProfileStopDelay(index, pattern(0x11)); });
-      CHECK(slot == 0 || d == delay);
-      delay = d;
+      CHECK(touched([&] { store.saveProfileStopDelay(index, pattern(0x11)); }) == delay);
       CHECK(touched([&] { store.saveBarLoss(index, 5.0f); }) == loss);
       CHECK(touched([&] { store.saveFirstDrop(index, 5.0f, 5.0f); }) == drop);
     }
-    // The last slot has no stop delay (its place holds first drops)
-    if (slot < PROFILE_STOP_DELAY_SLOTS) {
-      add(delay, "learn", "Stop " + n, "Stop delay of each profile (Stop 0 to Stop 7, by slot)", "float, s", number(STOP_DELAY_DEFAULT_S, 2));
-    }
-    add(loss, "learn", "L" + n, "Loss from 1 bar of each profile (L0 to L7, by slot)", "1 byte, 0.1 ml", number(DEFAULT_BAR_LOSS_ML, 1) + " ml");
-    add(drop, "learn", "D" + n, "First drop of each profile (D0 to D7, by slot)", "delay 0.1 s, volume 0.5 ml", "not learned");
+    add(delay, "learn", "Stop", "Stop delay of the flow sensors", "float, s", number(STOP_DELAY_DEFAULT_S, 2), slot);
+    add(loss, "learn", "L1", "Loss counted from 1 bar", "1 byte, 0.1 ml", number(DEFAULT_BAR_LOSS_ML, 1) + " ml", slot);
+    add(drop, "learn", "Drop", "First drop: its delay, its typical water", "0.1 s, then 0.5 ml", "not learned", slot);
+    add(area(learnedAddress(slot, LEARNED_DROP_VOLUME) + 1, LEARNED_RECORD_SIZE - LEARNED_DROP_VOLUME - 1), "free", "", "Free", "", "", slot);
   }
   add(touched([] { store.saveScaleStopDelay(pattern(0x11)); }), "learn", "Scale", "Stop delay on the scale", "float, s", number(SCALE_STOP_DELAY_DEFAULT_S, 2));
   add(touched([] { store.savePressureZero(pattern(0x11)); }), "meas", "Zero", "Zero of the pressure transducer (c zero)", "float, ratio of the 5 V", number(PRESSURE_ZERO_RATIO, 3));
   add(touched([] { store.saveOpvPressure(pattern(0x11)); }), "meas", "OPV", "Opening pressure of the OPV (c opv save)", "float, bar", "none");
+
+  // The signature of the zone: what a blank flash gets at its first load(), apart from the losses
+  memset(EEPROM.mem, 0xFF, sizeof(EEPROM.mem));
+  store.load();
+  Bytes signature;
+  for (int a = LEARNED_ADDRESS; a < LEARNED_ADDRESS + LEARNED_ZONE_SIZE; a++) {
+    if (EEPROM.mem[a] != 0xFF && owner[a] < 0) signature.insert(a);
+  }
+  add(signature, "sys", "Sign", "Signature of the zone of the learned values", "4 bytes");
 }
 
 static void buildJournal() {
@@ -264,13 +264,12 @@ static void buildMap() {
   add(touched([] { bootLogRecord(0x11, 0x11); bootLogWrite(); }), "sys", "Restarts", "Log of the last " + number(BOOT_LOG_COUNT) + " restarts",
       "signature, causes, traces");
 
-  // What nothing writes: before the journal, the places of values that each profile has in its record now
+  // What nothing writes: free
   for (int a = 0; a < FLASH_BYTES; ) {
     int end = a;
     while (end < FLASH_BYTES && owner[end] < 0) end++;
     if (end > a) {
-      const bool old = end <= CURVE_HEAD_ADDRESS;
-      add(area(a, end - a), old ? "old" : "free", old ? "old" : "", old ? "Not used any more (old settings)" : "Free");
+      add(area(a, end - a), "free", "", "Free");
     }
     a = end + 1;
   }
@@ -322,6 +321,70 @@ static void testReadBack() {
   for (int i = 0; i < JOURNAL_COUNT; i++) CHECK(journal.read((uint8_t)i, entry) && entry.cup == 36);
 }
 
+// ----- A block lost (a power cut while it is erased): the other zones keep their values
+static void saveEverything() {
+  memset(EEPROM.mem, 0xFF, sizeof(EEPROM.mem));
+  Settings s = store.load();
+  s.flush = 7; s.tempOffset = 3; s.temperature = 88; s.loss = 33.5f;
+  store.save(s);
+  store.saveRemote(s);
+  store.saveProfileStopDelay((uint8_t)s.profile, 0.75f);
+  store.saveBarLoss((uint8_t)s.profile, 2.5f);
+  store.savePressureZero(0.11f);
+  bootLogRecord(1, 1);
+  bootLogWrite();
+  const Journal journal;
+  JournalEntry entry = {};
+  entry.reason = END_TARGET;
+  journal.add(entry);
+}
+
+static void testBlockLost() {
+  const Journal journal;
+  JournalEntry entry;
+
+  // The block of the journal: the settings and what was learned stay
+  saveEverything();
+  memset(EEPROM.mem, 0xFF, FLASH_BLOCK_BYTES);
+  Settings r = store.load();
+  CHECK(r.flush == 7 && r.tempOffset == 3 && r.temperature == 88 && r.loss == 33.5f && store.loadPressureZero() == 0.11f);
+  CHECK(store.loadProfileStopDelay((uint8_t)r.profile) == 0.75f && store.loadBarLoss((uint8_t)r.profile) == 2.5f && !journal.read(0, entry));
+
+  // The block of what was learned: the settings and the journal stay, the loss and the delays take their defaults
+  saveEverything();
+  memset(EEPROM.mem + LEARNED_ADDRESS / FLASH_BLOCK_BYTES * FLASH_BLOCK_BYTES, 0xFF, FLASH_BLOCK_BYTES);
+  r = store.load();
+  CHECK(r.flush == 7 && r.tempOffset == 3 && r.temperature == 88 && store.loadPressureZero() == 0.11f && journal.read(0, entry));
+  CHECK(r.loss == profileDefaults(r.slot()).loss && store.loadProfileStopDelay((uint8_t)r.profile) == STOP_DELAY_DEFAULT_S);
+
+  // The block of the settings: what was learned stays, the loss of the profile too
+  saveEverything();
+  memset(EEPROM.mem + SETTINGS_ADDRESS / FLASH_BLOCK_BYTES * FLASH_BLOCK_BYTES, 0xFF, FLASH_BLOCK_BYTES);
+  r = store.load();
+  CHECK(r.flush == DEFAULT_FLUSH_SECONDS && r.tempOffset == TEMPERATURE_OFFSET && store.loadPressureZero() == PRESSURE_ZERO_RATIO);
+  CHECK(r.loss == 33.5f && store.loadProfileStopDelay((uint8_t)r.profile) == 0.75f && store.loadBarLoss((uint8_t)r.profile) == 2.5f && journal.read(0, entry));
+}
+
+// ----- What an extraction writes (its line, what it taught, the loss corrected) never touches the block of the settings
+static void testWritesOfAnExtraction() {
+  saveEverything();
+  static uint8_t before[FLASH_BLOCK_BYTES];
+  const int block = SETTINGS_ADDRESS / FLASH_BLOCK_BYTES * FLASH_BLOCK_BYTES;
+  memcpy(before, EEPROM.mem + block, sizeof(before));
+  Settings s = store.load();
+  const int ops = EEPROM.blockOps;
+
+  LearnedUpdate update = {};
+  update.stopDelay = update.barLoss = update.firstDrop = update.scaleStopDelay = true;
+  update.stopDelaySeconds = 0.5f; update.barLossMl = 3.0f; update.dropDelaySeconds = 6.0f; update.dropTypicalMl = 9.0f; update.scaleStopDelaySeconds = 1.5f;
+  store.saveLearned((uint8_t)s.profile, update);
+  CHECK(EEPROM.blockOps == ops + 1);   // the four of them: ONE block operation
+  s.loss = 40.25f;
+  store.save(s);
+  CHECK(EEPROM.blockOps == ops + 2 && store.load().loss == 40.25f);
+  CHECK(memcmp(before, EEPROM.mem + block, sizeof(before)) == 0);
+}
+
 // ----- The page: the template, its line "/*DATA*/" replaced by the map
 static void printData() {
   printf("const BLOCK = %d, SIZE = %d;\nconst SLOTS = [", FLASH_BLOCK_BYTES, FLASH_BYTES);
@@ -342,6 +405,8 @@ int main(int argc, char **argv) {
   CHECK(flashLength() == FLASH_BYTES);
   buildMap();
   testReadBack();
+  testBlockLost();
+  testWritesOfAnExtraction();
   if (fails == 0 && argc == 3 && std::string(argv[1]) == "--page") {
     std::ifstream page(argv[2]);
     std::string line;

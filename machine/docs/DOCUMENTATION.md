@@ -377,7 +377,7 @@ last rtd of 0x0000 or 0xFFFF means the chip does not answer). When readings were
 until the reboot, `p` does not erase them): `PROBE out 1/7 | 12 s | rtd 0x0000 | 0.0 ohm | -245.0 C` (first of 7 seen since the start,
 12 s after it, the raw register, the resistance and the temperature of the conversion, approximate that far out). The last line gives why the board restarted, for the last 8 starts, the last
 one first, e.g. `BOOT watchdog, power-on, power-on` (`power-on`, `low voltage`, `watchdog`, `software`, `other (reset button,
-upload)`; kept in the EEPROM from address 8110, written 30 s after the start, not at once: a supply that fails again and again does not erase the block of the profile values each time, `src/core/storage/BootLog.h`). A restart by the watchdog also says
+upload)`; kept at the start of the EEPROM, written 30 s after the start, not at once: a supply that fails again and again does not wear its block at each try, `src/core/storage/BootLog.h`). A restart by the watchdog also says
 where the loop was and which command of the console came last, e.g. `watchdog (in screen, last command j)`; inside the console it names the call: `usb room`, `usb write`, `usb flush` or
 `journal read`. The console never waits long
 for the other end: it writes no more than the USB buffer takes, and the wait for room in it is a budget of the PASS of the main loop
@@ -469,7 +469,7 @@ data flash could not be written, send the line again. The app is not needed: any
 pre-infusion, and loss (2026-12-08). The list has a line `PROFILE <slot> <1 = chosen on the machine> <name>` per profile, `EDIT <slot>`,
 the settings of that profile (only those it uses: `time` for "Time"), then `MACHINE` and the settings common to all. `s @<slot>` lists
 another profile than the chosen one and `s @<slot> <name> <value>` changes it. The page has a "Profile" choice for that. The defaults of
-a profile are the values of its JSON. They are stored at EEPROM 8000..8095 (12 bytes per slot, with a checksum); a profile
+a profile are the values of its JSON. They are stored in the zone of the settings of the EEPROM (8 bytes per slot, with a checksum; the loss with what the machine learned); a profile
 without a valid record takes the values of its JSON (the layouts of before the records are no longer read, 2026-12-22).
 
 | Name | Setting | Limits | Default |
@@ -488,7 +488,7 @@ without a valid record takes the values of its JSON (the layouts of before the r
 | `boiler` | 1 = the boiler heats, 0 = it never heats, even after a restart (to leave the machine on during the development); the button "Boiler On/Off" at the top of the home page of the app and of the bridge page switches it (not listed in the Settings tab) | 0 or 1 | 1 |
 
 `prepump`, `pretimeout`, `offset`, `standby`, `screenoff` and `steamtimeout` are only set this way: `TEMPERATURE_OFFSET`,
-`STANDBY_MINUTES`, `STANDBY_SCREEN_OFF_MINUTES`, `STEAM_TIMEOUT_MINUTES` of `Config.h` are their defaults (that of `pretimeout` is the duration of the pre-infusion in the profile). They are stored from address 8100 of the EEPROM, which
+`STANDBY_MINUTES`, `STANDBY_SCREEN_OFF_MINUTES`, `STEAM_TIMEOUT_MINUTES` of `Config.h` are their defaults (that of `pretimeout` is the duration of the pre-infusion in the profile). They are stored in the zone of the settings of the EEPROM, which
 `journal_clear` leaves alone. A low `prepump` may not move any water: the no-water safety then pauses the extraction (the drop blinks, the start button resumes it).
 
 #### The answer of `j`: the entries and the curves
@@ -579,26 +579,36 @@ It writes `journal.html` (`-o` to change the name); open it in a browser.
 *The picture is the example (made up extractions), not a real machine.*
 
 An entry is 19 bytes, one byte per value (the In and Out volumes in tenths of ml on two bytes, the loss in whole ml, up to 255). The map of the EEPROM (8192 bytes; the layout is in
-`src/core/storage/Journal.h`):
+`src/core/storage/FlashMap.h`):
 
 | Addresses | Content |
 |---|---|
-| 0 .. 21 | the settings common to all the profiles: marker (0), flush (7), warm (8), profile (9), stop delay of the AUTO profile (14 .. 17), steaming temperature (18 .. 19). The other bytes are not used any more (each profile has its values at 8000 .. 8095) |
+| 0 .. 16 | the log of the restarts |
 | 22 .. 23 | the address of the newest curve (the head of the chain) |
 | 24 | the next slot of the journal |
 | 25 .. 974 | the 50 entries of the journal (19 bytes each) |
-| 975 .. 7999 | the curves: records of variable length one after the other (6 bytes of header, then 6 to 8 bytes per sample) |
-| 8000 .. 8095 | the values of each profile |
-| 8096 .. 8099 | the first drop learned for two profiles (the others are in the free places of the area below: `FIRST_DROP_ADDRESSES`) |
-| 8100 .. 8183 | the phone settings, the boot log, the stop delays of the scale and of the profiles, the losses from 1 bar, the first drops, the zero of the pressure |
-| 8184 .. 8186 | the duration of "Time", the boiler switched off (`0xB0`; anything else = on) |
-| 8187 .. 8190 | the pressure of the OPV kept by `c opv [count] save` (float, bar; blank = none) |
+| 1024 .. 1151 | what the machine LEARNED: the stop delay of the scale, then for each profile its stop delay, its loss, its loss from 1 bar and its first drop (12 bytes per slot) |
+| 1152 .. 8063 | the curves: records of variable length one after the other (6 bytes of header, then 6 to 8 bytes per sample) |
+| 8064 .. 8191 | the SETTINGS: those of the machine, those of the phone, the zero of the pressure and the pressure of the OPV, the values of each profile (8 bytes per slot) |
+
+The rest is free. A write erases and programs a whole block of 1 KB, and a power cut during it can lose the block: so what is written
+after every extraction (the journal in the block 0, what was learned in the block 1) is not in the block of the settings (the block 7),
+which is written only when a setting is changed. The curves go round the blocks 1 to 7: each is written once in several extractions.
+The loss of a profile is one of its settings, but the machine corrects it after a weighed cup: it is kept with what was learned.
+An extraction writes its line (one block operation), what it taught (one, whatever the number of values), the loss if it was
+corrected (one) and its curve (two or three).
 
 **Every byte of it, as a picture: [`flash_map.html`](flash_map.html)** (to open in a browser). It is generated by `./tools/flash_map.sh` from
 what the firmware really writes (`test/test_flash_map.cpp`), and only rewritten when the map changed; the tests fail when it is out of date.
 
+**A new layout loses nothing:** there is no migration in the firmware (a zone of another layout takes its defaults), the values are
+carried through the console. `python tools/flash_backup.py save <folder>` before flashing (the settings and the learned values of
+every profile, the pressure of the OPV, and the journal as text), `python tools/flash_backup.py restore <folder>` after: it sets every
+value again, reads them back and says what differs. Not carried: the profile chosen (turn the encoder) and a zero of the pressure
+other than the nominal one (`c zero` again). `s opv <bar>` sets the pressure of the OPV that `b` shows (it is not in the list of `s`).
+
 After a change of the layout of the ENTRIES, erase the old journal once with `pio run -e journal_clear -t upload` (then flash the machine
-again; it erases the addresses 24 to 7999 block by block, the settings stay): the old entries would be misread. The curves do not need
+again; it erases the journal and the curves block by block; the settings and what the machine learned stay): the old entries would be misread. The curves do not need
 it (the checksum and the sequence number reject the old ones). A saved journal (the text of `j`) can be written back into the
 empty journal, in the new layout: `python tools/journal_restore_gen.py <file>` writes `tools/journal_restore_data.h`, then
 `pio run -e journal_restore -t upload` writes the entries (with their numbers) and the curves, and the machine is flashed again. It
@@ -781,7 +791,7 @@ heater and the arc use In - Out as before.
 - **The stop before the target** works as above, on the weight: `weight + delay x flow into the cup >= target`, the flow being
   the slope of the weight over the last second. The weight comes late (the filter of the scale, Bluetooth, the phone: a few
   hundred ms) and the puck drips after the stop: the delay takes both and is **learned** the same way, with its own value
-  (`SCALE_STOP_DELAY_*`, first 1.0 s, saved at EEPROM 8130), measured `SCALE_SETTLE_MS` (5 s) after the stop.
+  (`SCALE_STOP_DELAY_*`, first 1.0 s, saved in the EEPROM), measured `SCALE_SETTLE_MS` (5 s) after the stop.
 - **The progress arc** of a weighed extraction: the pre-infusion in ml and its wait each have their own circle (from its start to
   its end), an "Auto" pre-infusion has none, and the extraction follows the weight of the cup, the full circle at the target. The
   pump stops a little before it: the arc stays and the drops go on filling it, as long as they are measured (`SCALE_SETTLE_MS`).
@@ -1075,7 +1085,7 @@ reaches it), output on **A7**.
   Values in `Config.h` (`PRESSURE_KF_*`): R 0.001, Q 5, leak 0.95: those of GaggiMate at first (R 0.01, Q 0.5; asked 2026-12-11), retuned the same day on recordings of the machine (`c filter`).
 - **Fault** (`src/hw/drivers/PressureSensor.h`): a window under 0.2 V or over 4.8 V (unplugged, cut, short) 5 times in a row (100 ms)
   makes the transducer faulty: the pressure reads 0 until a good window comes back.
-- **Zero:** 0.5 V (`PRESSURE_ZERO_RATIO`) until `c zero` measures the real one (see the calibration below; kept at EEPROM 8180).
+- **Zero:** 0.5 V (`PRESSURE_ZERO_RATIO`) until `c zero` measures the real one (see the calibration below; kept in the EEPROM).
 - **Fitted or not:** `#define PRESSURE_SENSOR` in `src/common/config/Tuning.h` (defined: the transducer is fitted; comment it out on a machine without one). Without it nothing is
   read and the overpressure safety cannot act: an open input "floats" and could read a false overpressure. With the transducer, fit
   a **100 kΩ resistor from A7 to GND**: a cut wire then reads 0 V (a fault), not noise.
@@ -1101,7 +1111,7 @@ reaches it), output on **A7**.
   leaves the menu gives way to "Ascaso"; the lines of the journal keep its name. Test `test_profile_menu`.
 - **Data flash** (2026-12-08): it never holds a place in the menu but the
   **slot** of the profile (`"slot"` of its JSON: Ascaso 0, Adaptive 1, Manual 2, Time 3, Constant Flow 4, Bloom 5; 7 at most): the chosen profile
-  (byte 9), the learned stop delays and the profile of a journal line. A slot is never changed nor given to another profile.
+  (in the settings of the machine), the learned stop delays and the profile of a journal line. A slot is never changed nor given to another profile.
   Test `test_profile_slots`.
 - **Flow of the pump by level** (measured 2026-12-08 with `tools/pump_level.cpp`, env `pump_level`: valve open, no portafilter, so no
   pressure; `docs/calibration/pump_level_2026-12-08.txt`): nothing up to 40 %, 42 % 0.14 ml/s, 44 % 0.93, 46 % 1.21, 48 % 1.50, 50 % 1.81,
@@ -1136,7 +1146,7 @@ reaches it), output on **A7**.
   the new one comes in from the side of the turn, following the dot (`PROFILE_ROLL_MS`, 180 ms). While the profiles scroll **only the
   numbers and the dots move**: the name stays, and `PROFILE_NAME_DELAY_MS` (100 ms; 400 until 2026-12-08, shortened at the user's request) after the last turn it gives way to the one of the
   chosen profile (as a change of parameter: `FADE_OUT_MS` then `FADE_IN_MS`, no dark screen). `PROFILE_NAME_SHOW_MS` (2.5 s) after the last turn, or at once on any other action (a button, a short
-  push of the encoder, the steam switch, an extraction), the usual screen comes back the same way. The choice is saved (EEPROM byte 9).
+  push of the encoder, the steam switch, an extraction), the usual screen comes back the same way. The choice is saved in the EEPROM.
   The volume is set in the settings mode (long push of the encoder). A short name has up to 11 characters (letters, digits, spaces and
   "/", the slash being the code ':' of `FontName`) and at most `PROFILE_NAME_MAX_WIDTH` (176 px) wide (`test_text`); in the journal line
   its spaces become "_" (`| profile Adaptive`).
@@ -1154,7 +1164,7 @@ reaches it), output on **A7**.
 - **Targets:** `pressure` and `flow` (judged after `PROFILE_TARGET_SETTLE_MS` = 1 s in the phase), `volumetric` (the menu volume),
   `pumped`, and the phase durations. Without a pressure that can be trusted (no transducer, fault) the pressure targets are never
   reached (the phases end on their duration) and a pressure pump runs at 100 %.
-- **Stop delay:** each profile learns its own (EEPROM 8140.., 8 slots); the AUTO profile keeps the one at byte 14 and the rule "not
+- **Stop delay:** each profile learns its own (EEPROM, 8 slots); the AUTO profile keeps the rule "not
   learned under a flow limit".
 
 #### The screen with the pressure
@@ -1186,7 +1196,7 @@ started by the start button in the very pass the line was read is not "at rest" 
 | `c zero` | the transducer reads 0 bar now (machine at rest, pressure let out by a flush): its ratio becomes the zero, refused out of 0.4..0.6 V |
 | `c opv` | valve closed (water only through the OPV), pump 100 %: `CAL OPV 9.4 bar (plateau after 1080 ms), 4.2 ml/s back through it`. Stops at 11.5 bar (`PRESSURE_CAL_STOP_BAR`, 10.5 until 2026-12-11) so that the overpressure safety does not lock the machine. The plateau counts only if In still counts water and the pressure holds (less than 0.3 bar lost over its last 0.5 s, at most 1.5 bar under the peak of the start): a tank that runs dry on it gives `CAL stopped: ...`, no value |
 | `c opv [count]` | `count` measurements in a row (1 by default, 10 at most: `PRESSURE_CAL_OPV_COUNT_MAX`), one line each (`CAL OPV 2/5: 9.4 bar (plateau after 1080 ms), ...`), then `CAL OPV mean 9.42 bar (min 9.38, max 9.47), 5 measurements`. Between two the pump is off and the valve OPEN (the pressure is let out through the grouphead, so that the OPV closes again: a little water falls from it), until the pressure is under 0.5 bar (`PRESSURE_CAL_OPV_REST_BAR`) and 2 s at least: each one is a new climb from no pressure. Not with a blind basket (the pressure would not fall). Whatever stops one measurement (11.5 bar, no water, no plateau, a fault, a button, `c stop`, or 30 s without the pressure falling) stops the series; the mean of the complete ones is given all the same (`2 of 5 measurements`). NOTHING is written to the EEPROM, and the last line says so: `\| not stored (option save)`, or `CAL OPV not stored (option save)` after the line of a single measurement. Closing the steam switch does not stop a series: the steaming waits for the end of the whole series, as for any step (decided by the user 2026-12-22) |
-| `c opv [count] save` | the same (with or without a count), and the mean is kept in the EEPROM (8187) when EVERY measurement asked is complete: the last line ends with `\| to be stored`, then `CAL OPV stored: 9.42 bar` once it is written and read back (at the first quiet moment, the pump off), or `ERR CAL OPV not stored: ...` if the EEPROM did not take it. A series that was stopped stores nothing (`\| not stored`) and the value kept before stays. The stored value is shown by `b`; nothing else uses it, neither the regulation nor a safety (2026-12-22) |
+| `c opv [count] save` | the same (with or without a count), and the mean is kept in the EEPROM when EVERY measurement asked is complete: the last line ends with `\| to be stored`, then `CAL OPV stored: 9.42 bar` once it is written and read back (at the first quiet moment, the pump off), or `ERR CAL OPV not stored: ...` if the EEPROM did not take it. A series that was stopped stores nothing (`\| not stored`) and the value kept before stays. The stored value is shown by `b`; nothing else uses it, neither the regulation nor a safety (2026-12-22) |
 | `c filter [level]` | valve CLOSED (like `c opv`), pump at `level` (80 % by default), every 20 ms window of the transducer kept raw and filtered for 6 s (stops at 11.5 bar). Two lines: `CAL FILTER 300 windows \| lag 80 ms (9 levels) \| end 9.6 bar, slope 0.00 bar/s \| noise raw 29 filt 5 mbar \| peak ...` (the lag of the filter, the mean over the levels of 1, 2, 3... bar; `STILL RISING` after the slope when it is over 1 bar/s: no plateau yet, run it again with the circuit full, e.g. right after `c opv`; the noise of both on the last 1.5 s by second differences) and `CAL FILTER OPV: Out over 0.5 ml/s from 1.7 s, at 9.5 bar \| ... In 2.7 Out 2.7 ml/s` (when the OPV opens, and whether Out has caught In at the end), then 20 lines `CAL FILTER raw 40 ms from N: ...` and `CAL FILTER filt ...` (every second window, hundredths of a bar; each line says where it starts): the record itself, to tune `PRESSURE_KF_*` on the PC |
 | `c flow [level]` | valve CLOSED, pump at `level` (60 % by default) for 30 s, the first 5 s not counted (stops at 11.5 bar): the water counted by both flow sensors, which is the same water (all of In comes back through Out). `CAL FLOW 60 %: 25.0 s \| In 40.12 ml (1.60 ml/s) \| Out 42.55 ml (1.70 ml/s) \| Out / In 106.1 % \| 5.52 to 5.61 bar`: the sensors against each other at that flow (2026-12-22) |
 | `c flow [level] scale` | the same step, weighed: BEFORE it, take the return hose of the OPV out of the tank and put it into a container on the scale (no tare needed, 20 to 60 g per run). The same water is counted by In, by Out and by the scale, so the line ends with the weight gained over the same 25 s: `... \| 5.52 to 5.61 bar \| scale 40.3 g (1.61 g/s)`, which tells which sensor is wrong. `ERR no weight from the scale` when the scale does not send; the step stops if it stops sending (2026-12-22) |

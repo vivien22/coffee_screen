@@ -16,7 +16,7 @@ p{max-width:68ch;margin:0 0 16px}
 .key{display:flex;flex-wrap:wrap;gap:8px 18px;margin:0 0 20px;padding:0;list-style:none;font-size:14px}
 .key i{display:inline-block;width:16px;height:16px;margin-right:6px;vertical-align:-3px}
 .set{background:#0a5cff;color:#fff}.learn{background:#ffb400;color:#14161a}.meas{background:#e6261f;color:#fff}
-.jour{background:#00804a;color:#fff}.sys{background:var(--sys);color:#fff}.old{background:var(--old);color:var(--ink)}
+.jour{background:#00804a;color:#fff}.sys{background:var(--sys);color:#fff}
 .free{outline:1px dashed var(--line);outline-offset:-2px}
 .blk{display:grid;grid-template-columns:84px minmax(0,1fr);gap:4px 10px;align-items:center;font-size:14px}
 .bar{display:flex;height:34px}.bar span{flex:none;overflow:hidden;white-space:nowrap;font-size:13px;font-weight:600;line-height:34px}
@@ -33,19 +33,19 @@ td i{display:inline-block;width:12px;height:12px;margin-right:8px}
 </style></head><body><main>
 <h1>Data flash of the Nano R4</h1>
 <p id="intro"></p>
-<ul class="key"><li><i class="set"></i>Setting</li><li><i class="learn"></i>Learned by the machine</li><li><i class="meas"></i>Measured from the console</li><li><i class="jour"></i>Journal and curves</li><li><i class="sys"></i>Technical</li><li><i class="old"></i>Not read any more</li><li><i class="free"></i>Free</li></ul>
+<ul class="key"><li><i class="set"></i>Setting</li><li><i class="learn"></i>Learned by the machine</li><li><i class="meas"></i>Measured from the console</li><li><i class="jour"></i>Journal and curves</li><li><i class="sys"></i>Technical</li><li><i class="free"></i>Free</li></ul>
 <div class="blk" id="blocks"></div>
 <div id="zones"></div>
 </main>
 <script>{
 /*DATA*/
-const ROW = 12, BIG = 100;   // bytes per row; an item larger than BIG is shown in the overview only
+const ROW = 12, BIG = 100;   // bytes per row; an item larger than BIG, or a free area longer than a row, is shown in the overview only
 const $ = id => document.getElementById(id);
 const range = (a, n) => n > 1 ? `${a} – ${a + n - 1}` : `${a}`;
 const total = family => MAP.filter(i => i[2] === family).reduce((sum, i) => sum + i[1], 0);
 
 $('intro').textContent = `${SIZE} bytes in ${SIZE / BLOCK} blocks of ${BLOCK}: a write erases and programs whole blocks. ` +
-  `${total('free')} bytes are free and ${total('old')} more are not read any more.`;
+  `What every extraction writes (the journal in the block 0, what the machine learned in the block 1) is kept away from the settings (the block 7): a power cut during a write loses one block at most. ${total('free')} bytes are free: ${MAP.filter(i => i[2] === 'free' && i[1] > 1).map(i => range(i[0], i[1])).join(', ')} and a byte in some records.`;
 
 // The blocks, to scale
 let html = '';
@@ -63,7 +63,7 @@ $('blocks').innerHTML = html;
 const zones = [];
 let kind = null;
 for (const item of MAP) {
-  const now = item[1] > BIG ? null : item[7] >= 0 ? 'records' : 'values';
+  const now = item[1] > BIG || (item[2] === 'free' && item[1] > ROW) ? null : item[7] >= 0 ? 'records' : 'values';
   if (now && now !== kind) zones.push({kind: now, items: []});
   if (now) zones[zones.length - 1].items.push(item);
   kind = now;
@@ -102,6 +102,6 @@ $('zones').innerHTML = zones.map(({kind, items}) => {
   const one = items.filter(i => i[7] === items[0][7]), size = one.reduce((sum, i) => sum + i[1], 0);
   return `<h2>${title}: one record of ${size} bytes per profile</h2><p>Address = ${from} + ${size} × slot. The slot is the one of the JSON of the profile, not its place in the menu.</p>` +
     items.filter((i, k) => !k || i[7] !== items[k - 1][7]).map(i => rows(items.filter(x => x[7] === i[7]), r => `<b>${r}</b> · ${i[7]} ${SLOTS[i[7]]}`)).join('') +
-    table(one.map(i => [...i.slice(0, 6), 'its JSON', i[7]]).map(i => i[2] === 'sys' ? [...i.slice(0, 6), '', i[7]] : i), 'Offset', from);
+    table(one, 'Offset', from);
 }).join('');
 }</script></body></html>

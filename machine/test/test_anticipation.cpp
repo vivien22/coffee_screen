@@ -5,6 +5,7 @@
 #include "src/common/config/Config.h"
 #include "src/core/control/ExtractionController.h"
 #include "src/core/storage/SettingsStore.h"
+#include "settings_test.h"
 #include <cstdio>
 #include <cmath>
 #include "TestSupport.h"
@@ -181,7 +182,7 @@ int main() {
 
   // ---- the settings keep the delay: a blank EEPROM and a wrong value give the default
   {
-    memset(EEPROM.mem, 0xFF, 64);
+    blankSettings();
     SettingsStore store;
     CHECK(store.loadStopDelay() == STOP_DELAY_DEFAULT_S);
     store.saveStopDelay(0.55f);
@@ -191,7 +192,7 @@ int main() {
     store.saveStopDelay(-1.0f);
     CHECK(store.loadStopDelay() == STOP_DELAY_DEFAULT_S);
     // the settings of the user are not touched by it
-    memset(EEPROM.mem, 0xFF, 64);
+    blankSettings();
     store.load();
     const Settings before = store.load();
     store.saveStopDelay(0.5f);

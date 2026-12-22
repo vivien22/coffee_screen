@@ -699,6 +699,10 @@ void MachineControl::writeJournalEntry() {
 
 void MachineControl::setLearnedValue(const char *name, uint8_t profile, float seconds) {
   writeJournalEntry();   // the entry first: it was made with the old delay
+  if (strcmp(name, "opv") == 0) {
+    store_.saveOpvPressure(seconds);   // the pressure of the OPV, only shown (console line b): not a value of the learning
+    return;
+  }
   learning_.setLearnedValue(name, profile, seconds);
 }
 

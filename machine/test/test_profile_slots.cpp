@@ -36,24 +36,24 @@ int main() {
   memset(EEPROM.mem, 0xFF, sizeof(EEPROM.mem));
   SettingsStore store;
   Settings settings = store.load();   // a blank flash: the AUTO profile, wherever it is in the menu
-  CHECK(settings.profile == indexOf("current_auto") && EEPROM.mem[9] == 0);
+  CHECK(settings.profile == indexOf("current_auto") && EEPROM.mem[MACHINE_SETTINGS_ADDRESS + MACHINE_PROFILE] == 0);
 
-  // The choice: byte 9 holds the slot
+  // The choice: the settings of the machine hold the slot
   settings.profile = indexOf("constant_flow");
   store.save(settings);
-  CHECK(EEPROM.mem[9] == 4);
+  CHECK(EEPROM.mem[MACHINE_SETTINGS_ADDRESS + MACHINE_PROFILE] == 4);
   CHECK(store.load().profile == indexOf("constant_flow"));
-  EEPROM.mem[9] = 1;   // what a firmware before the slots wrote for "Adaptive" (its index then, which is its slot)
+  EEPROM.mem[MACHINE_SETTINGS_ADDRESS + MACHINE_PROFILE] = 1;   // what a firmware before the slots wrote for "Adaptive" (its index then, which is its slot)
   CHECK(store.load().profile == indexOf("adaptive"));
 
-  // The stop delays: one place per slot (slot 1 at PROFILE_STOP_DELAY_ADDRESS), the AUTO one among the settings
+  // The stop delays: one place per slot (the record of what was learned for the profile), the AUTO one as the others
   store.saveProfileStopDelay(indexOf("constant_flow"), 0.75f);
   store.saveProfileStopDelay(indexOf("adaptive"), 0.5f);
   store.saveProfileStopDelay(indexOf("current_auto"), 0.25f);
   float stored;
-  EEPROM.get(PROFILE_STOP_DELAY_ADDRESS + 3 * (int)sizeof(float), stored);
+  EEPROM.get(learnedAddress(4, LEARNED_STOP_DELAY), stored);
   CHECK(stored == 0.75f);
-  EEPROM.get(PROFILE_STOP_DELAY_ADDRESS, stored);
+  EEPROM.get(learnedAddress(1, LEARNED_STOP_DELAY), stored);
   CHECK(stored == 0.5f);
   CHECK(store.loadStopDelay() == 0.25f);
   CHECK(store.loadProfileStopDelay(indexOf("constant_flow")) == 0.75f);

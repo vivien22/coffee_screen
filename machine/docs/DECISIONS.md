@@ -281,6 +281,16 @@ entries: add the new one and mark the old one superseded.
   (1 s); `s <name> <value>` answers `ERR not saved` instead of `OK`. Not retried: what must be written just before a start or a
   change of profile (one try, the pump does not wait), the CAL weight of a line already written, the zero of `c zero`.
 
+- **2026-12-22, asked by the user ("not ugly, optimised, as long as the values are kept").** New map of the data flash
+  (`storage/FlashMap.h`). Before: the settings at 0..21 and at 8000..8191 with the learned values in the holes between them, 2 free
+  bytes, and the block 7 erased up to 5 times per extraction though it held the values of the profiles. Now: the log of the restarts
+  and the journal in the block 0, what the machine learned in the block 1 (1024..1151, a record of 12 bytes per slot), the settings
+  in the block 7 (8064..8191, a record of 8 bytes per slot), 128 free bytes. An extraction no longer writes the block of the
+  settings; the loss of a profile, which the machine corrects, is kept with the learned values for that reason. What an extraction
+  taught is ONE block operation (it was one per value). The steaming temperature and the duration of "Time" are one byte. The curves
+  lose 113 bytes (6912). The addresses given in the older entries of this file are those of before.
+- **2026-12-22.** The values of the machine were carried over that change through the console (`tools/flash_backup.py`: read, flash,
+  set again, compare), as asked by the user; the firmware still has no migration. `s opv <bar>` was added for it.
 - **2026-12-22, asked by the user.** The map of the data flash is a picture kept in the repository (`docs/flash_map.html`), rewritten by
   `tools/flash_map.sh` only when the map changed. The addresses are not copied: `test/test_flash_map.cpp` saves each value and looks at
   the bytes it touched, and fails when two values share a byte.

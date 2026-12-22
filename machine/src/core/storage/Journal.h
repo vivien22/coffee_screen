@@ -5,26 +5,11 @@
   is added to the entry afterwards (setLastCal), only if it was changed: otherwise the field stays 0. The MANUAL extractions are not kept. It is read
   over the USB serial line: the machine answers the letter j (console/SerialConsole.cpp). Nothing else in the machine shows or uses it.
 
-  EEPROM layout (the data flash of the R4 holds 8192 bytes), from the settings (addresses 0..21):
+  In the data flash (storage/FlashMap.h has the whole map, docs/flash_map.html its picture):
     22 .. 23              the address of the newest curve (uint16, the head of the chain)  CURVE_HEAD_ADDRESS
-    24                    next slot of the journal (1 byte)                    JOURNAL_ADDRESS (Journal.cpp)
+    24                    next slot of the journal (1 byte)                    JOURNAL_ADDRESS
     25 .. 974             JOURNAL_COUNT (50) entries of 19 bytes (the first block: one operation per entry)
-    975 .. 7999           the curves (CURVE_ADDRESS .. CURVE_AREA_END): records of variable length one after the other, see below
-    8000 .. 8095          the values of the profiles (storage/SettingsStore.h)
-    8096 .. 8099          the first drop of the slots 0 and 1 (storage/SettingsStore.h, FIRST_DROP_ADDRESSES)
-    8100 .. 8109          the settings of the phone (storage/SettingsStore.h)
-    8110 .. 8126          the log of the restarts (storage/BootLog.h)
-    8127 .. 8128          the first drop of the slot 2
-    8130 .. 8133          the stop delay learned on the scale (storage/SettingsStore.h)
-    8134 .. 8139          the first drop of the slots 3, 4 and 5
-    8140 .. 8167          the stop delays learned for the profiles 1..7 (storage/SettingsStore.h)
-    8168 .. 8171          the first drop of the slots 6 and 7 (the place of a slot 8 of the stop delays, never used)
-    8172 .. 8179          the loss counted from 1 bar of each profile (storage/SettingsStore.h)
-    8180 .. 8183          the zero of the pressure transducer (storage/SettingsStore.h, "c zero")
-    8184 .. 8185          the duration of the "Time" profile
-    8186                  the boiler switched off
-    8187 .. 8190          the pressure of the OPV (storage/SettingsStore.h, "c opv [count] save")
-    the rest              free (8129, 8191)
+    1152 .. 8063          the curves (CURVE_ADDRESS .. CURVE_AREA_END): records of variable length one after the other, see below
   The curves (asked by the user 2026-12-06: everything of every curve kept, as many curves as fit): each curve is a RECORD, written just after the previous one; when it does not fit before the end of the
   area the next one starts again at its beginning, over the oldest ones. A record = a header of CURVE_HEADER_SIZE bytes (sequence of the
   entry, number of samples, flags weighed / pressure, the address of the previous record, CRC-8 of all of it and of the data), then the
@@ -32,21 +17,22 @@
   the level of the pump of each sample (flag pump), then the setpoint of the pressure of each sample
   (flag setpoint, tenths of bar, 0 outside a phase that regulates the pressure), then the temperature of each
   sample (curveTemperatureByte()) and then the power asked of the heater in % (flag heat for both). A flag says what a record holds: the first curves have fewer. So a sample is 6 bytes, plus 1 with the pressure and 1 with
-  the weight. A short extraction takes less room: 30 s is 366 bytes (19 such curves fit in the 7025 bytes of the area), 30 s weighed with
+  the weight. A short extraction takes less room: 30 s is 366 bytes (18 such curves fit in the 6912 bytes of the area), 30 s weighed with
   the pressure 486 (14), the longest one (90 s, everything) 1446 (4).
   The chain is read backwards from the head (CURVE_HEAD_ADDRESS, written once the record is complete): a record overwritten, cut by a
   power failure or of an older layout is not shown (its checksum, its place or its number does not match), and a damaged header ends the
   chain: a curve is either whole or absent, never misread. A damaged newest record loses the history of the curves (not the entries).
 
   The data flash is erased and programmed one block of 1 KB at a time (storage/Flash.h): an entry and the next slot are ONE block
-  operation, a curve is one to three (the part of the record in the block that does not hold its header first, the block of the header
-  next, then the head if it is not in that block).
+  operation, a curve is two or three (the part of the record in the block that does not hold its header first, the block of the header
+  next, then the head, which is in the first block).
   The curve is written by stepCurve(), one block operation per call, so that the loop of the machine never waits for more than one.
 */
 
 #pragma once
 #include <Arduino.h>
 #include "../../common/config/Config.h"
+#include "FlashMap.h"
 
 // Why the extraction ended (the first reason wins: the end of a flush does not replace it)
 enum EndReason : uint8_t {
@@ -96,9 +82,6 @@ static const uint8_t SLOW_PASS_MAX_STEPS = 63;
 static const uint8_t JOURNAL_COUNT = 50;
 static const uint16_t CURVE_BYTES = 8 * CURVE_SAMPLES;         // the most data of one curve: In, Out, pressure, weight, pump, setpoint, temperature and heater
 static const uint8_t CURVE_HEADER_SIZE = 6;                    // sequence, number of samples, flags, previous record (2), checksum
-static const uint16_t CURVE_ADDRESS = 24 + 1 + JOURNAL_COUNT * sizeof(JournalEntry);   // just after the entries of the journal
-static const uint16_t CURVE_AREA_END = 8000;                   // the values of the profiles start there (storage/SettingsStore.h)
-static const int CURVE_HEAD_ADDRESS = 22;                      // 2 bytes between the settings and the next slot of the journal
 static const uint16_t CURVE_NONE = 0xFFFF;                     // no previous record (or a blank head)
 static const uint8_t CURVE_FLAG_WEIGHED = 0x01;
 static const uint8_t CURVE_FLAG_PRESSURE = 0x02;
@@ -121,7 +104,7 @@ inline uint16_t curveDataBytes(uint16_t count, bool weighed, bool pressure, bool
   return (uint16_t)(2 * count + curvePressureCount(count, pressure) + (weighed ? count : 0) + (pump ? count : 0) + (setpoint ? count : 0) +
                     (heat ? 2 * count : 0));
 }
-static_assert(CURVE_ADDRESS <= 1024, "the entries must stay in the first block of the data flash");
+static_assert(JOURNAL_ADDRESS + 1 + JOURNAL_COUNT * (int)sizeof(JournalEntry) <= JOURNAL_AREA_END, "the entries must stay in the first block of the data flash");
 static_assert(CURVE_AREA_END <= 8192 && CURVE_ADDRESS + CURVE_HEADER_SIZE + CURVE_BYTES <= CURVE_AREA_END, "the curves must fit");
 static_assert(CURVE_SAMPLES < 255, "the number of samples is one byte and 255 (blank) means no curve");
 

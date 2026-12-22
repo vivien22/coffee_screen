@@ -3,7 +3,6 @@
 #include "Journal.h"
 #include "Flash.h"
 
-static const int JOURNAL_ADDRESS = 24;   // the settings are at 0..21; the layout of the whole EEPROM is in Journal.h
 static const int ENTRY_SIZE = (int)sizeof(JournalEntry);
 
 static int slotAddress(uint8_t slot) {

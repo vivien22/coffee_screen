@@ -7,10 +7,9 @@
 
 #pragma once
 #include <Arduino.h>
+#include "FlashMap.h"
 
-// After the settings of the phone (SETTINGS_REMOTE_ADDRESS): [signature][causes, the last first][their traces]; journal_clear leaves
-// it alone
-static const int BOOT_LOG_ADDRESS = 8110;
+// At BOOT_LOG_ADDRESS (storage/FlashMap.h): [signature][causes, the last first][their traces]; journal_clear leaves it alone
 static const uint8_t BOOT_LOG_COUNT = 8;
 
 // Keeps the cause of this start and the trace left before it (platformResetCause(), platformTraceRead(), platform/Platform.h), in RAM.

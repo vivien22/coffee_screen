@@ -161,7 +161,7 @@ static void nextParam(CoffeeMachine&m){
 }
 static void settle(CoffeeMachine&m){ step(m,SETTINGS_SAVE_DELAY_MS+10); for(int i=0;i<5;i++) step(m,20); }
 static void scenario(){
-  memset(EEPROM.mem,0xFF,64); SettingsStore st; st.load(); SAVE(st,preinfusion,0); SAVE(st,preinfusionWait,0);
+  blankSettings(); SettingsStore st; st.load(); SAVE(st,preinfusion,0); SAVE(st,preinfusionWait,0);
   CoffeeMachine m; t=1000; m.begin(); calls.clear();
   pressStart(m);                          // start the extraction (volume selected)
   CHECK(extractionOf(m).state()==EXTRACTION_RUNNING);
@@ -193,7 +193,7 @@ static void scenario(){
 }
 // No-water error: the drop blinks every DROP_BLINK_MS until a long push; short / double pushes do nothing
 static void noWater(){
-  memset(EEPROM.mem,0xFF,64); SettingsStore st; st.load(); SAVE(st,preinfusion,0); SAVE(st,preinfusionWait,0);
+  blankSettings(); SettingsStore st; st.load(); SAVE(st,preinfusion,0); SAVE(st,preinfusionWait,0);
   CoffeeMachine m; t=1000; m.begin(); calls.clear();
   pressStart(m); CHECK(extractionOf(m).state()==EXTRACTION_RUNNING);
   calls.clear();
@@ -263,7 +263,7 @@ static void temperatureError(){
 }
 // The "Manual" profile: the push starts the pump, the next one stops it, the volume is In - Out
 static void manualMode(){
-  memset(EEPROM.mem,0xFF,64); SettingsStore st; st.load(); SAVE(st,preinfusion,0); SAVE(st,profile,profileIndexOfSlot(2));
+  blankSettings(); SettingsStore st; st.load(); SAVE(st,preinfusion,0); SAVE(st,profile,profileIndexOfSlot(2));
   CoffeeMachine m; t=1000; m.begin(); calls.clear();
   pushSelect(m,PUSH_SHORT); CHECK(extractionOf(m).isFlush());   // the short push of the select button flushes
   pushSelect(m,PUSH_SHORT); CHECK(!extractionOf(m).isActive() && !PUMPON);   // and stops it
@@ -285,7 +285,7 @@ static void manualMode(){
 // Automatic saving: at a double push and at the start of an extraction (the volume),
 // and only what changed is written
 static void autoSave(){
-  memset(EEPROM.mem,0xFF,64); SettingsStore st; st.load(); SAVE(st,preinfusion,0);
+  blankSettings(); SettingsStore st; st.load(); SAVE(st,preinfusion,0);
   CoffeeMachine m; t=1000; m.begin(); calls.clear();
   int16_t v; auto savedVolume=[&](){ v=SettingsStore().load().volume; return v; };
   auto savedTemperature=[&](){ return SettingsStore().load().temperature; };
@@ -311,14 +311,16 @@ static void autoSave(){
   // double pushes without any change write nothing
   adjustParameter(m,-1); nextParam(m); settle(m);
   w=EEPROM.writes; ops=EEPROM.blockOps; for(int i=0;i<10;i++) nextParam(m); settle(m); CHECK(EEPROM.writes==w && EEPROM.blockOps==ops);
-  // the store itself: the 22 bytes are ONE block operation, nothing when nothing changed; the stop delay too
+  // the store itself: the settings are ONE block operation, nothing when nothing changed; the loss, which the machine corrects, is in
+  // the block of what it learned (storage/FlashMap.h), and the stop delay too
   { SettingsStore s; Settings x=s.load(); const int o=EEPROM.blockOps;
     s.save(x); CHECK(EEPROM.blockOps==o);
-    x.volume=x.volume+1; x.temperature=x.temperature+1; x.loss=x.loss+1.5f; x.flowLimit=20; s.save(x); CHECK(EEPROM.blockOps==o+1);   // four fields, one operation
+    x.volume=x.volume+1; x.temperature=x.temperature+1; x.flowLimit=20; s.save(x); CHECK(EEPROM.blockOps==o+1);   // three fields, one operation
     s.save(x); CHECK(EEPROM.blockOps==o+1);
+    { const int o1=EEPROM.blockOps; x.loss=x.loss+1.5f; s.save(x); CHECK(EEPROM.blockOps==o1+1); s.save(x); CHECK(EEPROM.blockOps==o1+1); }   // the loss alone: one, in the other block
     Settings y=s.load(); CHECK(y.volume==x.volume && y.temperature==x.temperature && y.loss==x.loss && y.flowLimit==20);
-    s.saveStopDelay(0.42f); CHECK(EEPROM.blockOps==o+2); s.saveStopDelay(0.42f); CHECK(EEPROM.blockOps==o+2 && s.loadStopDelay()==0.42f);
-    s.save(x); CHECK(EEPROM.blockOps==o+2 && s.loadStopDelay()==0.42f); }   // the settings keep the stop delay as it is
+    s.saveStopDelay(0.42f); CHECK(EEPROM.blockOps==o+3); s.saveStopDelay(0.42f); CHECK(EEPROM.blockOps==o+3 && s.loadStopDelay()==0.42f);
+    s.save(x); CHECK(EEPROM.blockOps==o+3 && s.loadStopDelay()==0.42f); }   // the settings keep the stop delay as it is
   printf("auto save: ok\n");
 }
 // Calibration of the loss: CAL appears after a normal AUTO extraction, the cup weight corrects the loss
@@ -331,7 +333,7 @@ static void runAuto(CoffeeMachine&m){   // 3 ml/s, nothing back through the OPV,
 }
 static void gotoParam(CoffeeMachine&m,ActiveParameter p){ for(int i=0;i<8 && activeParameter(m)!=p;i++) nextParam(m); }
 static void calibration(){
-  memset(EEPROM.mem,0xFF,64); SettingsStore st; st.load(); SAVE(st,preinfusion,0); SAVE(st,preinfusionWait,0);
+  blankSettings(); SettingsStore st; st.load(); SAVE(st,preinfusion,0); SAVE(st,preinfusionWait,0);
   CoffeeMachine m; t=1000; m.begin();
   CHECK(savedLoss()==DEFAULT_LOSS_ML);                    // written by the defaults
   runAuto(m);
@@ -381,21 +383,21 @@ static void calibration(){
     CHECK(sc.calibrationChanged());
     sc.setLoss(LossCalibration::byCup(sc.settings().loss,300.0f,sc.calibrationWeight())); sc.closeCalibration(true);   // as validateCalibration()
     CHECK(sc.settings().loss==LOSS_MAX_ML && sc.activeParameter()==PARAMETER_VOLUME && !sc.calibrationAvailable()); }
-  memset(EEPROM.mem,0xFF,64); { SettingsStore s2; s2.load(); }
-  // The loss in the record of the profile: out of its range it is the default; a profile without its record takes its defaults (the
-  // bytes 10..13, which held the loss before the records, are not read)
-  auto lossInRecord=[](float loss){ uint8_t *r=EEPROM.mem+PROFILE_VALUES_ADDRESS; memcpy(r+7,&loss,4); uint8_t sum=0;
-    for(int i=0;i<PROFILE_RECORD_SIZE-1;i++) sum=(uint8_t)(sum+r[i]); r[PROFILE_RECORD_SIZE-1]=(uint8_t)~sum; };
+  blankSettings(); { SettingsStore s2; s2.load(); }
+  // The loss of the profile, kept with what the machine learned: out of its range it is the default. A profile that lost its record
+  // (the block of the settings) takes its defaults but keeps the loss the machine corrected.
+  auto lossInRecord=[](float loss){ memcpy(EEPROM.mem+learnedAddress(0,LEARNED_LOSS),&loss,4); };
   lossInRecord(1000.0f); { SettingsStore s2; CHECK(s2.load().loss==DEFAULT_LOSS_ML); }
   lossInRecord(-3.0f); { SettingsStore s2; CHECK(s2.load().loss==DEFAULT_LOSS_ML); }
   lossInRecord(42.5f); { SettingsStore s2; CHECK(s2.load().loss==42.5f); }
-  float old=42.5f; memset(EEPROM.mem+PROFILE_VALUES_ADDRESS,0xFF,PROFILE_RECORD_SIZE); memcpy(EEPROM.mem+10,&old,4); { SettingsStore s2; CHECK(s2.load().loss==DEFAULT_LOSS_ML); }
-  { memset(EEPROM.mem,0xFF,64); CoffeeMachine m3; t=1000; m3.begin(); CHECK(heaterSetpoint(m3)==DEFAULT_TEMPERATURE+TEMPERATURE_OFFSET); }   // regulated on the probe
+  memset(EEPROM.mem+PROFILE_VALUES_ADDRESS,0xFF,PROFILE_RECORD_SIZE); { SettingsStore s2; CHECK(s2.load().loss==42.5f); }
+  blankSettings(); { SettingsStore s2; CHECK(s2.load().loss==DEFAULT_LOSS_ML); }
+  { blankSettings(); CoffeeMachine m3; t=1000; m3.begin(); CHECK(heaterSetpoint(m3)==DEFAULT_TEMPERATURE+TEMPERATURE_OFFSET); }   // regulated on the probe
   printf("calibration: ok\n");
 }
 // A turn over the result ends it and opens the profile screen; CAL is set in the settings mode only
 static void turnOverResult(){
-  memset(EEPROM.mem,0xFF,64); SettingsStore st; st.load(); SAVE(st,preinfusion,0); SAVE(st,preinfusionWait,0);
+  blankSettings(); SettingsStore st; st.load(); SAVE(st,preinfusion,0); SAVE(st,preinfusionWait,0);
   CoffeeMachine m; t=1000; m.begin();
   const int16_t target=settings(m).volume;
   runAuto(m);
@@ -442,7 +444,7 @@ static void boilerOff(){
   printf("boiler off: ok\n");
 }
 static void standby(){
-  memset(EEPROM.mem,0xFF,64); CoffeeMachine m; t=1000; m.begin(); calls.clear();
+  blankSettings(); CoffeeMachine m; t=1000; m.begin(); calls.clear();
   unsigned long t0=t; bool before=false;
   while(t<t0+STANDBY_MINUTES*60000UL-2000){ t+=1000; m.update(); before=before||m.snapshot().standby; }
   CHECK(!before && !m.snapshot().standby);
@@ -510,7 +512,7 @@ static void releaseButton(CoffeeMachine&m){ pins[PIN_START_BUTTON]=1; for(int i=
 static void waitSettle(CoffeeMachine&m){ for(int i=0;i<(int)(STOP_SETTLE_MS/100)+5;i++){ t+=100; m.update(); } }
 static void selectFor(CoffeeMachine&m,int level,int ms){ pins[PIN_SELECT_BUTTON]=level; for(int i=0;i<ms/20;i++){ t+=20; m.update(); } }
 static void selectButton(){
-  memset(EEPROM.mem,0xFF,64); pins[PIN_START_BUTTON]=1; pins[PIN_SELECT_BUTTON]=0;   // held at power-up
+  blankSettings(); pins[PIN_START_BUTTON]=1; pins[PIN_SELECT_BUTTON]=0;   // held at power-up
   CoffeeMachine m; t=1000; m.begin();
   selectFor(m,0,LONG_PUSH_MS+200); selectFor(m,1,600);                              // held at power-up: nothing, its release neither
   CHECK(!m.snapshot().active && !inSettingsMode(m));
@@ -564,7 +566,7 @@ static void selectButton(){
 }
 // The flush and the warm up seen from the machine and the screen
 static void water(){
-  memset(EEPROM.mem,0xFF,64); SettingsStore st; st.load(); SAVE(st,preinfusion,0); SAVE(st,preinfusionWait,0); SAVE(st,flush,3);
+  blankSettings(); SettingsStore st; st.load(); SAVE(st,preinfusion,0); SAVE(st,preinfusionWait,0); SAVE(st,flush,3);
   CoffeeMachine m; t=1000; m.begin(); calls.clear();
   pushSelect(m,PUSH_SHORT); CHECK(extractionOf(m).isFlush() && PUMPON && pins[PIN_VALVE_RELAY]==1);
   for(int i=0;i<15;i++){ t+=100; m.update(); } CHECK(arcWanted(screenOf(m))>ARC_SEGMENTS*2/5 && arcWanted(screenOf(m))<ARC_SEGMENTS*3/5);   // half of the 3 s
@@ -604,7 +606,7 @@ static void water(){
   printf("flush and warm up: ok\n");
 }
 static void startButton(){
-  memset(EEPROM.mem,0xFF,64); SettingsStore st; st.load(); SAVE(st,preinfusion,0); SAVE(st,preinfusionWait,0);
+  blankSettings(); SettingsStore st; st.load(); SAVE(st,preinfusion,0); SAVE(st,preinfusionWait,0);
   pins[PIN_START_BUTTON]=1;                                           // released
   // a button held at power-up does nothing
   { pins[PIN_START_BUTTON]=0; CoffeeMachine h; t=1000; h.begin(); for(int i=0;i<20;i++){ t+=20; h.update(); }
@@ -655,7 +657,7 @@ static void startButton(){
   pushButton(m); releaseButton(m);   // end
   CHECK(!m.snapshot().active);
   // the weight that was being entered for CAL is validated (the loss is corrected), then the extraction starts
-  { memset(EEPROM.mem,0xFF,64); SettingsStore s2; s2.load(); SAVE(s2,preinfusion,0); SAVE(s2,preinfusionWait,0);
+  { blankSettings(); SettingsStore s2; s2.load(); SAVE(s2,preinfusion,0); SAVE(s2,preinfusionWait,0);
     CoffeeMachine c; t=1000; c.begin(); pins[PIN_START_BUTTON]=1;
     runAuto(c); float net=c.snapshot().netVolumeMl; CHECK(editor(c).calibrationAvailable());
     gotoParam(c,PARAMETER_CALIBRATION); adjustParameter(c,-(editor(c).calibrationValue()-30));   // the cup holds 30 g
@@ -667,7 +669,7 @@ static void startButton(){
     releaseButton(c); }
 
   // no water in an AUTO extraction: the button makes it go on
-  { memset(EEPROM.mem,0xFF,64); SettingsStore s3; s3.load();
+  { blankSettings(); SettingsStore s3; s3.load();
     CoffeeMachine w; t=1000; w.begin(); pins[PIN_START_BUTTON]=1; for(int i=0;i<5;i++){ t+=20; w.update(); }
     pushButton(w); CHECK(w.snapshot().active);                   // no water counted by the (mock) flow sensor
     releaseButton(w);
@@ -676,7 +678,7 @@ static void startButton(){
     pushButton(w); CHECK(!w.snapshot().noWaterError && PUMPON && w.snapshot().active);
     releaseButton(w); }
   // MANUAL: no water still stops it; the button clears the error and starts nothing
-  { memset(EEPROM.mem,0xFF,64); SettingsStore s3; s3.load(); SAVE(s3,profile,profileIndexOfSlot(2));
+  { blankSettings(); SettingsStore s3; s3.load(); SAVE(s3,profile,profileIndexOfSlot(2));
     CoffeeMachine w; t=1000; w.begin(); pins[PIN_START_BUTTON]=1; for(int i=0;i<5;i++){ t+=20; w.update(); }
     pressStart(w); CHECK(extractionOf(w).isManual());
     for(int i=0;i<80;i++){ t+=100; w.update(); }
@@ -686,7 +688,7 @@ static void startButton(){
     releaseButton(w); }
 
   // standby: the first push only wakes the machine
-  { memset(EEPROM.mem,0xFF,64); SettingsStore s4; s4.load();
+  { blankSettings(); SettingsStore s4; s4.load();
     CoffeeMachine b; t=1000; b.begin(); pins[PIN_START_BUTTON]=1; for(int i=0;i<5;i++){ t+=20; b.update(); }
     t+=STANDBY_MINUTES*60000UL+1000; b.update(); CHECK(b.snapshot().standby);
     pushButton(b); CHECK(!b.snapshot().standby && !b.snapshot().active);
@@ -786,7 +788,7 @@ static void bootLog(){
 }
 static void coldBoiler(){
   for(double probe: {30.0, 60.0, 74.0, 76.0, 93.0}){
-    memset(EEPROM.mem,0xFF,64); SettingsStore st; st.load(); SAVE(st,preinfusion,0); SAVE(st,preinfusionWait,0);
+    blankSettings(); SettingsStore st; st.load(); SAVE(st,preinfusion,0); SAVE(st,preinfusionWait,0);
     probeAt(probe); CoffeeMachine m; t=1000; m.begin(); for(int i=0;i<60;i++){ t+=100; m.update(); }
     const bool full = probe < DEFAULT_TEMPERATURE+TEMPERATURE_OFFSET-20;
     if(full) CHECK(HEATERON);                                   // full power that far under the setpoint
@@ -806,7 +808,7 @@ static void steamOff(CoffeeMachine&m){ moveSteamSwitch(m,false); }
 // The steaming mode (steam switch): the heater alone at SteamingTemp, no extraction, the temperature alone on the screen
 static std::string lastSteam(){ std::string r; for(auto&c:calls) if(c.rfind("steam(",0)==0) r=c; return r; }
 static void steaming(){
-  memset(EEPROM.mem,0xFF,64);
+  blankSettings();
   CHECK(SettingsStore().load().steamingTemperature==DEFAULT_STEAMING_TEMPERATURE && DEFAULT_STEAMING_TEMPERATURE==135);
   pins[PIN_START_BUTTON]=1; pins[PIN_STEAM_SWITCH]=1;
   CoffeeMachine m; t=1000; m.begin(); for(int i=0;i<10;i++){ t+=20; m.update(); }
@@ -910,7 +912,7 @@ static void steaming(){
 }
 // The steaming mode left alone STEAM_TIMEOUT_MINUTES: back to the brewing through the cooldown, as when the switch is opened; an action restarts the time
 static void steamTimeout(){
-  memset(EEPROM.mem,0xFF,64);
+  blankSettings();
   pins[PIN_START_BUTTON]=1; pins[PIN_STEAM_SWITCH]=1;
   CoffeeMachine m; t=1000; m.begin(); for(int i=0;i<10;i++){ t+=20; m.update(); }
   steamOn(m); CHECK(m.snapshot().steaming);
@@ -944,7 +946,7 @@ static void steamTimeout(){
 }
 // The moves of the steam switch (the rest of the mode is in steaming() and steamTimeout())
 static void steamSwitch(){
-  memset(EEPROM.mem,0xFF,64); SettingsStore st; st.load(); SAVE(st,preinfusion,0); SAVE(st,preinfusionWait,0);
+  blankSettings(); SettingsStore st; st.load(); SAVE(st,preinfusion,0); SAVE(st,preinfusionWait,0);
   pins[PIN_START_BUTTON]=1;
   // closed at power-up: nothing, until it is opened and closed again
   { pins[PIN_STEAM_SWITCH]=0; CoffeeMachine h; t=1000; h.begin(); for(int i=0;i<50;i++){ t+=20; h.update(); }  CHECK(!h.snapshot().steaming);
@@ -1102,7 +1104,7 @@ static void flashOutsideExtraction(){
 }
 // The delay of the stop before the target is learned, saved and given back at the next start
 static void stopDelay(){
-  memset(EEPROM.mem,0xFF,64); SettingsStore st; st.load(); SAVE(st,preinfusion,0); SAVE(st,preinfusionWait,0); SAVE(st,volume,5);
+  blankSettings(); SettingsStore st; st.load(); SAVE(st,preinfusion,0); SAVE(st,preinfusionWait,0); SAVE(st,volume,5);
   CoffeeMachine m; t=1000; m.begin();
   CHECK(cupOf(m).stopDelaySeconds()==STOP_DELAY_DEFAULT_S);        // nothing learned yet: the default
   pressStart(m); unsigned long t0=t; bool pumped=false; float tail=0;
@@ -1303,7 +1305,7 @@ static void overpressure(){
 // The profile chosen by turning the encoder at rest: saved, and the extraction runs it; its stop delay is its own
 static void profiles(){
   memset(EEPROM.mem,0xFF,sizeof(EEPROM.mem)); SettingsStore st; st.load();
-  float autoDelay; memcpy(&autoDelay,EEPROM.mem+14,4);   // the delay of the AUTO profile (address 14)
+  float autoDelay; memcpy(&autoDelay,EEPROM.mem+learnedAddress(0,LEARNED_STOP_DELAY),4);   // the delay of the AUTO profile (address 14)
   {
     CoffeeMachine m; t=1000; m.begin();
     CHECK(settings(m).profile==1);
@@ -1315,7 +1317,7 @@ static void profiles(){
     turnActive(m,-1); CHECK(settings(m).profile==5);   // round (the last one: Time)
     turnActive(m,1);
     CHECK(settings(m).profile==0);                                // "Adaptive", slot 1
-    settle(m); CHECK(EEPROM.mem[9]==1);
+    settle(m); CHECK(EEPROM.mem[MACHINE_SETTINGS_ADDRESS+MACHINE_PROFILE]==1);
   }
   {
     CoffeeMachine m; t+=1000; m.begin();
@@ -1333,8 +1335,8 @@ static void profiles(){
     CHECK(m.snapshot().state==EXTRACTION_FINISHED && extractionOf(m).endReason()==END_TARGET && extractionOf(m).phaseIndex()==4);
     flowOf(m).rate=0.0f; for(int i=0;i<100;i++){ t+=50; m.update(); }
     settle(m);
-    float profileDelay; memcpy(&profileDelay,EEPROM.mem+PROFILE_STOP_DELAY_ADDRESS,4);
-    float autoAfter; memcpy(&autoAfter,EEPROM.mem+14,4);
+    float profileDelay; memcpy(&profileDelay,EEPROM.mem+learnedAddress(1,LEARNED_STOP_DELAY),4);
+    float autoAfter; memcpy(&autoAfter,EEPROM.mem+learnedAddress(0,LEARNED_STOP_DELAY),4);
     CHECK(profileDelay==profileDelay && profileDelay>=0.0f);   // written (not the blank NaN)
     CHECK(memcmp(&autoAfter,&autoDelay,4)==0);                   // the delay of the AUTO profile is not touched
     CHECK(st.loadProfileStopDelay(0)==profileDelay);
@@ -1515,6 +1517,9 @@ static void opvSeries(){
   { CoffeeMachine again; again.begin(); Serial.out.clear(); Serial.in="b\n"; step(again,20); CHECK(said("| OPV stored 8.00 bar\n")); }
   for(int a=PRESSURE_ZERO_ADDRESS;a<PRESSURE_ZERO_ADDRESS+4;a++) CHECK(EEPROM.mem[a]==0xFF);
   CHECK(EEPROM.mem[BOILER_ADDRESS]==0xFF && EEPROM.mem[8191]==0xFF);
+  // the pressure of the OPV set from the console (to carry it over a new layout of the data flash): kept, shown by b
+  { CoffeeMachine again; again.begin(); Serial.out.clear(); Serial.in="s opv 10.95\n"; step(again,20); CHECK(Serial.out=="OK opv 10.95\n");
+    Serial.out.clear(); Serial.in="b\n"; step(again,20); CHECK(said("| OPV stored 10.95 bar\n")); Serial.in="s opv 8\n"; step(again,20); }
   // not a pressure of an OPV (never written, another content): none
   for(float odd:{0.0f,-3.0f,55.0f}){ memcpy(EEPROM.mem+OPV_PRESSURE_ADDRESS,&odd,4); CHECK(SettingsStore().loadOpvPressure()==0.0f); }
   stubPressureCount=0;
@@ -1633,7 +1638,7 @@ static void encTurn(CoffeeMachine&m,int dir){   // one detent, then a pause (the
 }
 static void encHoldLong(CoffeeMachine&m){ encSet(0,1); encRun(m,LONG_PUSH_MS+100); encSet(1,1); encRun(m,300); }   // enters / leaves the mode
 static void settingsNavigation(){
-  memset(EEPROM.mem,0xFF,64); pins[PIN_START_BUTTON]=1; pins[PIN_SELECT_BUTTON]=1; encSet(1,1);
+  blankSettings(); pins[PIN_START_BUTTON]=1; pins[PIN_SELECT_BUTTON]=1; encSet(1,1);
   SettingsStore st; st.load(); SAVE(st,preinfusion,5); SAVE(st,preinfusionWait,2);
   CoffeeMachine m; t=1000; m.begin(); encRun(m,3000);
   int16_t temperature=settings(m).temperature;
@@ -1711,7 +1716,7 @@ static void settingsNavigation(){
 }
 // The progress arc of the held encoder
 static void holdArc(){
-  memset(EEPROM.mem,0xFF,64); pins[PIN_START_BUTTON]=1; pins[PIN_SELECT_BUTTON]=1; encSet(1,1);
+  blankSettings(); pins[PIN_START_BUTTON]=1; pins[PIN_SELECT_BUTTON]=1; encSet(1,1);
   SettingsStore st; st.load(); SAVE(st,preinfusion,0); SAVE(st,preinfusionWait,0); SAVE(st,flush,5);
   CoffeeMachine m; t=1000; m.begin(); encRun(m,3000);
   // a brush (shorter than ENCODER_HOLD_ARC_AFTER_MS): no ring at all
@@ -1817,7 +1822,7 @@ static bool snapshotMatches(CoffeeMachine&m,bool modes=true){
 // The select button through the pins when the flush is REFUSED (the hold is armed before the machine answers, so the long
 // push and the second push must still do nothing): the calibration of a step, then the no-water error
 static void selectRefused(){
-  memset(EEPROM.mem,0xFF,64); SettingsStore st; st.load(); SAVE(st,preinfusion,0); SAVE(st,preinfusionWait,0);
+  blankSettings(); SettingsStore st; st.load(); SAVE(st,preinfusion,0); SAVE(st,preinfusionWait,0);
   pins[PIN_START_BUTTON]=1; pins[PIN_SELECT_BUTTON]=1;
   CoffeeMachine m; t=1000; m.begin(); step(m,100);
   // a calibration step runs: the push stops it and starts nothing; held, then released, nothing
@@ -2906,7 +2911,7 @@ static void journalSentWhileWritten(){
 // A flush started while the water after the stop is still counted: the count is cut short, so the volume of that extraction is not
 // final and teaches nothing (no CAL offered, the loss stays)
 static void flushCutsSettle(){
-  memset(EEPROM.mem,0xFF,64); SettingsStore st; st.load(); SAVE(st,preinfusion,0); SAVE(st,preinfusionWait,0); SAVE(st,flush,3);
+  blankSettings(); SettingsStore st; st.load(); SAVE(st,preinfusion,0); SAVE(st,preinfusionWait,0); SAVE(st,flush,3);
   CoffeeMachine m; t=1000; m.begin();
   pressStart(m); unsigned long t0=t;
   for(int i=0;i<600 && extractionOf(m).isActive();i++){ t+=100; flowOf(m).in=(t-t0)*0.003f; flowOf(m).out=0; m.update(); }
@@ -2926,7 +2931,7 @@ static void flushCutsSettle(){
 // A block of the data flash that cannot be written is not lost: the line of the journal, the learned stop delay and the settings wait
 // and are asked again FLASH_RETRY_MS later; the console does not answer OK for what was not saved
 static void flashFailureRetried(){
-  memset(EEPROM.mem,0xFF,64); SettingsStore st; st.load(); SAVE(st,preinfusion,0); SAVE(st,preinfusionWait,0); SAVE(st,volume,5);
+  blankSettings(); SettingsStore st; st.load(); SAVE(st,preinfusion,0); SAVE(st,preinfusionWait,0); SAVE(st,volume,5);
   CoffeeMachine m; t=1000; m.begin();
   Journal jj; JournalEntry before; const bool had=jj.read(0,before);
   pressStart(m); unsigned long t0=t; bool pumped=false; float tail=0;

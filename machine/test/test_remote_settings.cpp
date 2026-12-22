@@ -142,16 +142,7 @@ int main() {
     store.saveRemote(back);
     CHECK(EEPROM.mem[BOILER_ADDRESS] == BOILER_OFF && store.load().boiler == 0);
   }
-  // a shorter area, as a firmware of before the screen off wrote it (9 bytes, its checksum at the ninth), is not read: the defaults
   {
-    uint8_t old[10] = {0x5E, 7, 0, 12, 60, 45, 7, 4, 0, 0xFF};
-    uint8_t sum = 0;
-    for (int i = 0; i < 8; i++) sum = (uint8_t)(sum + old[i]);
-    old[8] = (uint8_t)~sum;
-    memcpy(EEPROM.mem + SETTINGS_REMOTE_ADDRESS, old, 10);
-    const Settings o = store.load();
-    CHECK(o.tempOffset == TEMPERATURE_OFFSET && o.scaleStopGain == SCALE_STOP_GAIN_TENTHS && o.flowStopGain == STOP_DELAY_GAIN_TENTHS);
-    CHECK(o.screenOffMinutes == STANDBY_SCREEN_OFF_MINUTES);
     // a pump level under the minimum in the record of a profile is the level of the profile (0); 0 and a valid level are kept
     Settings low = store.load(); low.preinfusionPump = 42; store.save(low);
     CHECK(store.load().preinfusionPump == 0);
@@ -160,7 +151,6 @@ int main() {
     low.preinfusionPump = 60; store.save(low);   // as the tests below expect it
     store.saveRemote(back);
   }
-  CHECK(SETTINGS_REMOTE_ADDRESS >= 8085 && SETTINGS_REMOTE_ADDRESS + SETTINGS_REMOTE_SIZE <= 8110);   // the boot log is at 8110
   const unsigned long ops = EEPROM.blockOps;
   store.saveRemote(back);
   CHECK(EEPROM.blockOps == ops);   // unchanged: no write

@@ -1,4 +1,5 @@
-// SettingsStore.cpp: layout of the settings in the data flash, validation of the stored values, writing of the bytes that changed.
+// SettingsStore.cpp: layout of the settings and of the learned values in the data flash (see SettingsStore.h), validation of the
+// stored values, writing of the bytes that changed.
 
 #include "SettingsStore.h"
 #include "../../common/config/Config.h"
@@ -6,39 +7,19 @@
 #include "Flash.h"
 #include <string.h>
 
-// EEPROM layout: [magic: 1 byte][not used: 6 bytes][flush: 1 byte][warm: 1 byte][profile: 1 byte][not used: 4 bytes][stop delay: float]
-// [steaming temperature: int16][not used: 2 bytes]
-// The bytes not used held the temperature, the volume, the pre-infusion, the wait, the loss and the flow limit when the machine had one
-// set of values for all the profiles: each profile has its record now (PROFILE_VALUES_ADDRESS), those bytes are neither read nor
-// written, and the other values keep their addresses.
-// The magic byte only tells a written EEPROM from a blank one. There is no migration of older layouts:
-// change the magic value when the layout changes, the settings then take their defaults once.
-static const uint8_t SETTINGS_MAGIC    = 0xA8;   // 0xA8: the pre-infusion is a volume (ml), it was a time (s)
-static const int ADDR_MAGIC            = 0;
-static const int ADDR_TEMPERATURE      = ADDR_MAGIC + 1;
-static const int ADDR_VOLUME           = ADDR_TEMPERATURE + (int)sizeof(int16_t);
-static const int ADDR_PREINFUSION      = ADDR_VOLUME + (int)sizeof(int16_t);
-static const int ADDR_PREINFUSION_WAIT = ADDR_PREINFUSION + 1;
-static const int ADDR_FLUSH            = ADDR_PREINFUSION_WAIT + 1;
-static const int ADDR_WARM             = ADDR_FLUSH + 1;   // 0 (written by the older firmware) or out of range = the default
-static const int ADDR_PROFILE          = ADDR_WARM + 1;    // 1 byte: unused and written as 0 before 2026-12-06 (= the AUTO profile)
-static const int ADDR_LOSS             = ADDR_PROFILE + 1;         // (not used)
-static const int ADDR_STOP_DELAY       = ADDR_LOSS + (int)sizeof(float);   // same: blank = the default (no new magic needed)
-static const int ADDR_STEAMING_TEMP    = ADDR_STOP_DELAY + (int)sizeof(float);   // int16: blank (-1) or out of range = the default (no new magic needed)
-static const int ADDR_FLOW_LIMIT       = ADDR_STEAMING_TEMP + (int)sizeof(int16_t);   // (not used) at 20; before the journal (24)
-static const int SETTINGS_SIZE         = ADDR_FLOW_LIMIT + (int)sizeof(int16_t);      // 22 bytes, all in the first 1 KB block of the data flash
-static_assert(SETTINGS_SIZE == 22, "the settings area is 0..21: the journal starts at 24 (storage/Journal.h)");
+// The marker only tells a written zone from a blank or an older one. There is no migration of older layouts: change the value when
+// the layout of the zone changes, the settings then take their defaults once (tools/flash_backup.py carries them over).
+static const uint8_t SETTINGS_MAGIC = 0xA9;   // 0xA9: the two zones of FlashMap.h
+static const uint8_t LEARNED_SIGNATURE[LEARNED_SIGNATURE_SIZE] = {'L', 'R', 'N', '1'};
 
-// The settings of the phone: [signature][offset][standby][steaming timeout][not read][not read][scale gain][flow gain][screen off][checksum]
-// (the two bytes not read are the level of the pump and the timeout of the pre-infusion, which each profile has in its record now;
-// saveRemote() still writes them: the area keeps its layout)
-static const uint8_t REMOTE_MAGIC = 0x5E;
+static_assert(TEMPERATURE_MAX <= 255 && TIME_MAX_SECONDS <= 255 && STANDBY_MINUTES_MAX <= 255 && PREINFUSION_TIMEOUT_MAX_SECONDS <= 255,
+              "a setting is one byte in the data flash");
 
-// The checksum of an area of `size` bytes (its last byte): of the bytes before it
-static uint8_t remoteChecksum(const uint8_t *image, int size) {
+// The checksum of a record of `size` bytes (its last byte): of the bytes before it. A blank record (0xFF) and a zeroed one are refused.
+static uint8_t checksum(const uint8_t *record, int size) {
   uint8_t sum = 0;
   for (int i = 0; i < size - 1; i++) {
-    sum = (uint8_t)(sum + image[i]);
+    sum = (uint8_t)(sum + record[i]);
   }
   return (uint8_t)~sum;
 }
@@ -53,15 +34,16 @@ static int16_t pumpLevel(int value) {
   return within(value, PREINFUSION_PUMP_MIN, PUMP_LEVEL_FULL, 0);
 }
 
-// The duration of the "Time" profile: the stored one, or the default
-static int16_t loadTimeSeconds() {
-  int16_t seconds;
-  flashGet(TIME_SECONDS_ADDRESS, seconds);
-  return within(seconds, TIME_MIN_SECONDS, TIME_MAX_SECONDS, profileTimeSeconds());
+static float readFloat(int address) {
+  float value;
+  flashGet(address, value);
+  return value;
 }
 
-// The record of a profile: [temperature][volume][pre-infusion][wait][limit][pump][timeout][loss: float][checksum], one byte each
-// but the loss
+// ------------------------------------------------------------
+// The settings
+
+// The record of a profile: [temperature][volume][pre-infusion][wait][limit][pump][timeout][checksum]
 static void packProfile(uint8_t *record, const ProfileValues &values) {
   record[0] = (uint8_t)values.temperature;
   record[1] = (uint8_t)values.volume;
@@ -70,17 +52,15 @@ static void packProfile(uint8_t *record, const ProfileValues &values) {
   record[4] = (uint8_t)values.flowLimit;
   record[5] = (uint8_t)values.preinfusionPump;
   record[6] = (uint8_t)values.preinfusionTimeout;
-  memcpy(record + 7, &values.loss, sizeof(float));
-  record[PROFILE_RECORD_SIZE - 1] = remoteChecksum(record, PROFILE_RECORD_SIZE);
+  record[PROFILE_RECORD_SIZE - 1] = checksum(record, PROFILE_RECORD_SIZE);
 }
 
-// False: no record there (blank, damaged). A value out of its limits is the default.
-static bool loadProfile(uint8_t slot, ProfileValues &values) {
+// False: no record there (blank, damaged). A value out of its limits is the default. The loss is with the learned values
+// (learned false: that zone is not valid, the default).
+static bool loadProfile(uint8_t slot, ProfileValues &values, bool learned) {
   uint8_t record[PROFILE_RECORD_SIZE];
-  for (int i = 0; i < PROFILE_RECORD_SIZE; i++) {
-    record[i] = flashRead(PROFILE_VALUES_ADDRESS + slot * PROFILE_RECORD_SIZE + i);
-  }
-  if (record[PROFILE_RECORD_SIZE - 1] != remoteChecksum(record, PROFILE_RECORD_SIZE)) {
+  flashGet(PROFILE_VALUES_ADDRESS + slot * PROFILE_RECORD_SIZE, record, sizeof(record));
+  if (record[PROFILE_RECORD_SIZE - 1] != checksum(record, PROFILE_RECORD_SIZE)) {
     return false;
   }
   const ProfileValues standard = profileDefaults(slot);
@@ -91,201 +71,145 @@ static bool loadProfile(uint8_t slot, ProfileValues &values) {
   values.flowLimit = (record[4] == 0 || (record[4] >= FLOW_LIMIT_MIN_TENTHS && record[4] <= FLOW_LIMIT_MAX_TENTHS)) ? record[4] : standard.flowLimit;
   values.preinfusionPump = pumpLevel(record[5]);
   values.preinfusionTimeout = within(record[6], PREINFUSION_TIMEOUT_MIN_SECONDS, PREINFUSION_TIMEOUT_MAX_SECONDS, standard.preinfusionTimeout);
-  memcpy(&values.loss, record + 7, sizeof(float));
-  if (!(values.loss >= 0.0f && values.loss <= LOSS_MAX_ML)) {   // false for NaN too
+  values.loss = learned ? readFloat(learnedAddress(slot, LEARNED_LOSS)) : standard.loss;
+  if (!(values.loss >= 0.0f && values.loss <= LOSS_MAX_ML)) {   // false for NaN (blank) too
     values.loss = standard.loss;
   }
   return true;
 }
 
+// The settings of the phone: without its checksum the record was never written (or is damaged): the defaults
 static void loadRemote(Settings &settings) {
-  uint8_t image[SETTINGS_REMOTE_SIZE];
-  for (int i = 0; i < SETTINGS_REMOTE_SIZE; i++) {
-    image[i] = flashRead(SETTINGS_REMOTE_ADDRESS + i);
-  }
-  // Without its signature and its checksum the area was never written (or is damaged): the defaults
-  const bool valid = image[0] == REMOTE_MAGIC && image[SETTINGS_REMOTE_SIZE - 1] == remoteChecksum(image, SETTINGS_REMOTE_SIZE);
+  uint8_t record[SETTINGS_REMOTE_SIZE];
+  flashGet(SETTINGS_REMOTE_ADDRESS, record, sizeof(record));
+  const bool valid = record[SETTINGS_REMOTE_SIZE - 1] == checksum(record, SETTINGS_REMOTE_SIZE);
 
-  settings.tempOffset = within(valid ? image[1] : -1, 0, TEMPERATURE_OFFSET_MAX, TEMPERATURE_OFFSET);
-  settings.standbyMinutes = within(valid ? image[2] : -1, 0, STANDBY_MINUTES_MAX, STANDBY_MINUTES);
-  settings.steamTimeoutMinutes = within(valid ? image[3] : -1, 0, STEAM_TIMEOUT_MINUTES_MAX, STEAM_TIMEOUT_MINUTES);
-  settings.scaleStopGain = within(valid ? image[6] : -1, 0, STOP_GAIN_MAX_TENTHS, SCALE_STOP_GAIN_TENTHS);
-  settings.flowStopGain = within(valid ? image[7] : -1, 0, STOP_GAIN_MAX_TENTHS, STOP_DELAY_GAIN_TENTHS);
-  settings.screenOffMinutes = within(valid ? image[8] : -1, 0, STANDBY_MINUTES_MAX, STANDBY_SCREEN_OFF_MINUTES);
-  settings.boiler = flashRead(BOILER_ADDRESS) == BOILER_OFF ? 0 : 1;
+  settings.tempOffset = within(valid ? record[0] : -1, 0, TEMPERATURE_OFFSET_MAX, TEMPERATURE_OFFSET);
+  settings.standbyMinutes = within(valid ? record[1] : -1, 0, STANDBY_MINUTES_MAX, STANDBY_MINUTES);
+  settings.steamTimeoutMinutes = within(valid ? record[2] : -1, 0, STEAM_TIMEOUT_MINUTES_MAX, STEAM_TIMEOUT_MINUTES);
+  settings.scaleStopGain = within(valid ? record[3] : -1, 0, STOP_GAIN_MAX_TENTHS, SCALE_STOP_GAIN_TENTHS);
+  settings.flowStopGain = within(valid ? record[4] : -1, 0, STOP_GAIN_MAX_TENTHS, STOP_DELAY_GAIN_TENTHS);
+  settings.screenOffMinutes = within(valid ? record[5] : -1, 0, STANDBY_MINUTES_MAX, STANDBY_SCREEN_OFF_MINUTES);
 }
 
-// Reads the settings. A blank or unknown EEPROM gives the defaults (and writes them); a stored value out of its
-// limits takes its default.
+// Reads the settings. A blank or unknown zone gives the defaults (and writes them); a stored value out of its limits takes its
+// default.
 Settings SettingsStore::load() const {
   Settings settings = {};
 
-  loadRemote(settings);
+  uint8_t signature[LEARNED_SIGNATURE_SIZE];
+  flashGet(LEARNED_ADDRESS, signature, sizeof(signature));
+  const bool learned = memcmp(signature, LEARNED_SIGNATURE, sizeof(signature)) == 0;
 
-  settings.timeSeconds = loadTimeSeconds();
-
-  const bool written = flashRead(ADDR_MAGIC) == SETTINGS_MAGIC;
-  if (written) {
-    // Saved values; one out of its range takes its default
-    settings.flush = flashRead(ADDR_FLUSH);
-    if (settings.flush < FLUSH_MIN_SECONDS || settings.flush > FLUSH_MAX_SECONDS) {
-      settings.flush = DEFAULT_FLUSH_SECONDS;
-    }
-    settings.warm = flashRead(ADDR_WARM);
-    if (settings.warm < WARM_MIN_ML || settings.warm > WARM_MAX_ML) {
-      settings.warm = DEFAULT_WARM_ML;
-    }
-    // The flash holds the slot of the profile, the settings its place in the menu (a slot not in this firmware: the AUTO profile)
-    settings.profile = profileIndexOfSlot(flashRead(ADDR_PROFILE));
-    flashGet(ADDR_STEAMING_TEMP, settings.steamingTemperature);
-    if (settings.steamingTemperature < VALUE_MIN || settings.steamingTemperature > TEMPERATURE_MAX) {
-      settings.steamingTemperature = DEFAULT_STEAMING_TEMPERATURE;
-    }
-  } else {
-    // Blank or unknown EEPROM: defaults, written at once
-    settings.steamingTemperature = DEFAULT_STEAMING_TEMPERATURE;
-    settings.flush = DEFAULT_FLUSH_SECONDS;
-    settings.warm = DEFAULT_WARM_ML;
-    settings.profile = profileIndexOfSlot(0);   // the AUTO profile
+  uint8_t machine[MACHINE_SETTINGS_SIZE];
+  flashGet(MACHINE_SETTINGS_ADDRESS, machine, sizeof(machine));
+  const bool written = machine[MACHINE_MARKER] == SETTINGS_MAGIC;
+  if (!written) {
+    memset(machine, 0xFF, sizeof(machine));   // what is in an unknown zone is not read: every value below takes its default
   }
 
-  // The values of each profile: its record, or its defaults without one (blank EEPROM, damaged record)
+  settings.flush = within(machine[MACHINE_FLUSH], FLUSH_MIN_SECONDS, FLUSH_MAX_SECONDS, DEFAULT_FLUSH_SECONDS);
+  settings.warm = within(machine[MACHINE_WARM], WARM_MIN_ML, WARM_MAX_ML, DEFAULT_WARM_ML);
+  // The flash holds the slot of the profile, the settings its place in the menu (a slot not in this firmware: the AUTO profile)
+  settings.profile = profileIndexOfSlot(machine[MACHINE_PROFILE]);
+  settings.steamingTemperature = within(machine[MACHINE_STEAMING], VALUE_MIN, TEMPERATURE_MAX, DEFAULT_STEAMING_TEMPERATURE);
+  settings.timeSeconds = within(machine[MACHINE_TIME], TIME_MIN_SECONDS, TIME_MAX_SECONDS, profileTimeSeconds());
+  settings.boiler = machine[MACHINE_BOILER] == BOILER_OFF ? 0 : 1;
+
+  if (written) {
+    loadRemote(settings);
+  } else {
+    settings.tempOffset = TEMPERATURE_OFFSET;
+    settings.standbyMinutes = STANDBY_MINUTES;
+    settings.steamTimeoutMinutes = STEAM_TIMEOUT_MINUTES;
+    settings.scaleStopGain = SCALE_STOP_GAIN_TENTHS;
+    settings.flowStopGain = STOP_DELAY_GAIN_TENTHS;
+    settings.screenOffMinutes = STANDBY_SCREEN_OFF_MINUTES;
+  }
+
+  // The values of each profile: its record, or its defaults without one (blank zone, damaged record)
   bool missing = !written;
   for (uint8_t slot = 0; slot < PROFILE_SLOTS; slot++) {
-    if (written && loadProfile(slot, settings.stored[slot])) {
+    if (written && loadProfile(slot, settings.stored[slot], learned)) {
       continue;
     }
     missing = true;
     settings.stored[slot] = profileDefaults(slot);
+    if (learned) {   // the loss the machine corrected stays the one of the profile, whatever happened to the block of the settings
+      const float loss = readFloat(learnedAddress(slot, LEARNED_LOSS));
+      if (loss >= 0.0f && loss <= LOSS_MAX_ML) {
+        settings.stored[slot].loss = loss;
+      }
+    }
   }
   settings.apply(settings.stored[settings.slot()]);
 
-  if (missing) {
-    save(settings);   // with the magic byte
+  if (missing || !learned) {
+    write(settings, !written, !learned);
   }
   return settings;
 }
 
-// The 22 bytes of the settings are built in RAM and written together: ONE block operation of the data flash (an erase and a program
-// of 1 KB, see Flash.h) when something changed, none when nothing did. EEPROM.update() byte by byte would be one operation per byte.
 void SettingsStore::save(const Settings &settings) const {
-  uint8_t image[SETTINGS_SIZE];
-  for (int i = 0; i < SETTINGS_SIZE; i++) {
-    image[i] = flashRead(i);   // the stop delay has its own writes; the bytes not used are left as they are
-  }
-
-  image[ADDR_MAGIC] = SETTINGS_MAGIC;
-  image[ADDR_FLUSH] = (uint8_t)settings.flush;
-  image[ADDR_WARM] = (uint8_t)settings.warm;
-  image[ADDR_PROFILE] = settings.slot();
-  memcpy(image + ADDR_STEAMING_TEMP, &settings.steamingTemperature, sizeof(int16_t));
-
-  // The profiles: the one chosen from the fields, the others as kept
-  uint8_t records[PROFILE_SLOTS * PROFILE_RECORD_SIZE];
-  for (uint8_t slot = 0; slot < PROFILE_SLOTS; slot++) {
-    packProfile(records + slot * PROFILE_RECORD_SIZE, slot == settings.slot() ? settings.current() : settings.stored[slot]);
-  }
-
-  // The duration of "Time" apart, and only when it changed (a blank place already gives the default). ONE call: its block and the one
-  // of the profiles are the same, erased once.
-  const FlashRange ranges[] = {
-    {0, image, SETTINGS_SIZE},
-    {PROFILE_VALUES_ADDRESS, records, sizeof(records)},
-    {TIME_SECONDS_ADDRESS, &settings.timeSeconds, sizeof(int16_t)},
-  };
-  flashWrite(ranges, settings.timeSeconds != loadTimeSeconds() ? 3 : 2);
+  write(settings, false, false);
 }
 
-void SettingsStore::saveRemote(const Settings &settings) const {
-  uint8_t image[SETTINGS_REMOTE_SIZE] = {
-    REMOTE_MAGIC, (uint8_t)settings.tempOffset, (uint8_t)settings.standbyMinutes, (uint8_t)settings.steamTimeoutMinutes,
-    (uint8_t)settings.preinfusionPump, (uint8_t)settings.preinfusionTimeout, (uint8_t)settings.scaleStopGain,
-    (uint8_t)settings.flowStopGain, (uint8_t)settings.screenOffMinutes, 0
-  };
-  image[SETTINGS_REMOTE_SIZE - 1] = remoteChecksum(image, SETTINGS_REMOTE_SIZE);
-  // The boiler apart (the area is full), in the same block: ONE operation. Written only to switch it off or back on: on stays blank.
-  const uint8_t boiler = settings.boiler ? 0xFF : BOILER_OFF;
-  const bool boilerChanged = (flashRead(BOILER_ADDRESS) == BOILER_OFF) != (boiler == BOILER_OFF);
+// The two zones are built in RAM and written together: ONE block operation of the data flash (an erase and a program of 1 KB, see
+// Flash.h) for each zone where something changed, none when nothing did. fresh: the zone is not read first, what this function does not
+// write is blank (the settings of the phone and the calibrations; every learned value but the losses).
+void SettingsStore::write(const Settings &settings, bool freshSettings, bool freshLearned) const {
+  uint8_t zone[SETTINGS_ZONE_SIZE];
+  uint8_t learned[LEARNED_ZONE_SIZE];
+  memset(zone, 0xFF, sizeof(zone));
+  memset(learned, 0xFF, sizeof(learned));
+  if (!freshSettings) {
+    flashGet(SETTINGS_ADDRESS, zone, sizeof(zone));
+  }
+  if (!freshLearned) {
+    flashGet(LEARNED_ADDRESS, learned, sizeof(learned));
+  }
+
+  uint8_t *machine = zone + (MACHINE_SETTINGS_ADDRESS - SETTINGS_ADDRESS);
+  machine[MACHINE_MARKER] = SETTINGS_MAGIC;
+  machine[MACHINE_FLUSH] = (uint8_t)settings.flush;
+  machine[MACHINE_WARM] = (uint8_t)settings.warm;
+  machine[MACHINE_PROFILE] = settings.slot();
+  machine[MACHINE_STEAMING] = (uint8_t)settings.steamingTemperature;
+  machine[MACHINE_TIME] = (uint8_t)settings.timeSeconds;
+
+  // The profiles: the one chosen from the fields, the others as kept. The loss of each goes with what the machine learned.
+  memcpy(learned, LEARNED_SIGNATURE, sizeof(LEARNED_SIGNATURE));
+  for (uint8_t slot = 0; slot < PROFILE_SLOTS; slot++) {
+    const ProfileValues values = slot == settings.slot() ? settings.current() : settings.stored[slot];
+    packProfile(zone + (PROFILE_VALUES_ADDRESS - SETTINGS_ADDRESS) + slot * PROFILE_RECORD_SIZE, values);
+    memcpy(learned + (learnedAddress(slot, LEARNED_LOSS) - LEARNED_ADDRESS), &values.loss, sizeof(float));
+  }
+
   const FlashRange ranges[] = {
-    {SETTINGS_REMOTE_ADDRESS, image, SETTINGS_REMOTE_SIZE},
+    {LEARNED_ADDRESS, learned, sizeof(learned)},
+    {SETTINGS_ADDRESS, zone, sizeof(zone)},
+  };
+  flashWrite(ranges, 2);
+}
+
+// The boiler is in the record of the machine, in the same block: ONE operation. On is left blank.
+void SettingsStore::saveRemote(const Settings &settings) const {
+  uint8_t record[SETTINGS_REMOTE_SIZE] = {
+    (uint8_t)settings.tempOffset, (uint8_t)settings.standbyMinutes, (uint8_t)settings.steamTimeoutMinutes,
+    (uint8_t)settings.scaleStopGain, (uint8_t)settings.flowStopGain, (uint8_t)settings.screenOffMinutes, 0xFF, 0
+  };
+  record[SETTINGS_REMOTE_SIZE - 1] = checksum(record, SETTINGS_REMOTE_SIZE);
+  const uint8_t boiler = settings.boiler ? 0xFF : BOILER_OFF;
+  const FlashRange ranges[] = {
+    {SETTINGS_REMOTE_ADDRESS, record, SETTINGS_REMOTE_SIZE},
     {BOILER_ADDRESS, &boiler, 1},
   };
-  flashWrite(ranges, boilerChanged ? 2 : 1);
-}
-
-float SettingsStore::loadStopDelay() const {
-  float seconds;
-  flashGet(ADDR_STOP_DELAY, seconds);
-  if (!(seconds >= 0.0f && seconds <= STOP_DELAY_MAX_S)) {   // false for NaN too
-    seconds = STOP_DELAY_DEFAULT_S;
-  }
-  return seconds;
-}
-
-void SettingsStore::saveStopDelay(float seconds) const {
-  flashWrite(ADDR_STOP_DELAY, &seconds, sizeof(seconds));   // one block operation if the value changed, none otherwise
-}
-
-// The AUTO profile (slot 0) has its stop delay among the settings, the others have one per slot
-static int profileStopDelayAddress(uint8_t slot) {
-  return PROFILE_STOP_DELAY_ADDRESS + (slot - 1) * (int)sizeof(float);
-}
-
-float SettingsStore::loadProfileStopDelay(uint8_t profile) const {
-  const uint8_t slot = profileAt(profile).slot;
-  if (slot == 0) {
-    return loadStopDelay();
-  }
-  float seconds;
-  flashGet(profileStopDelayAddress(slot), seconds);
-  if (!(seconds >= 0.0f && seconds <= STOP_DELAY_MAX_S)) {   // false for NaN too
-    seconds = STOP_DELAY_DEFAULT_S;
-  }
-  return seconds;
-}
-
-void SettingsStore::saveProfileStopDelay(uint8_t profile, float seconds) const {
-  const uint8_t slot = profileAt(profile).slot;
-  if (slot == 0) {
-    saveStopDelay(seconds);
-  } else {
-    flashWrite(profileStopDelayAddress(slot), &seconds, sizeof(seconds));
-  }
-}
-
-float SettingsStore::loadBarLoss(uint8_t profile) const {
-  const uint8_t tenths = flashRead(BAR_LOSS_ADDRESS + profileAt(profile).slot);
-  return tenths <= (uint8_t)(BAR_LOSS_MAX_ML * 10.0f) ? tenths / 10.0f : DEFAULT_BAR_LOSS_ML;
-}
-
-void SettingsStore::saveBarLoss(uint8_t profile, float ml) const {
-  const uint8_t tenths = (uint8_t)(constrain(ml, 0.0f, BAR_LOSS_MAX_ML) * 10.0f + 0.5f);
-  flashWrite(BAR_LOSS_ADDRESS + profileAt(profile).slot, &tenths, sizeof(tenths));
-}
-
-void SettingsStore::loadFirstDrop(uint8_t profile, float &delaySeconds, float &typicalMl) const {
-  const int address = FIRST_DROP_ADDRESSES[profileAt(profile).slot & 7];
-  const uint8_t tenths = flashRead(address);
-  const uint8_t halves = flashRead(address + 1);
-  // Not learned: blank (255), and 0 too, which is no delay and no volume of a real drop (a byte once zeroed must not move the cup)
-  delaySeconds = tenths > 0 && tenths <= (uint8_t)(FIRST_DROP_DELAY_MAX_S * 10.0f) ? tenths / 10.0f : -1.0f;
-  typicalMl = halves > 0 && halves <= (uint8_t)(FIRST_DROP_VOLUME_MAX_ML * 2.0f) ? halves / 2.0f : -1.0f;
-}
-
-void SettingsStore::saveFirstDrop(uint8_t profile, float delaySeconds, float typicalMl) const {
-  const uint8_t bytes[2] = {
-      delaySeconds < 0.0f ? (uint8_t)0xFF : (uint8_t)(constrain(delaySeconds, 0.0f, FIRST_DROP_DELAY_MAX_S) * 10.0f + 0.5f),
-      typicalMl < 0.0f ? (uint8_t)0xFF : (uint8_t)(constrain(typicalMl, 0.0f, FIRST_DROP_VOLUME_MAX_ML) * 2.0f + 0.5f)};
-  flashWrite(FIRST_DROP_ADDRESSES[profileAt(profile).slot & 7], bytes, sizeof(bytes));
+  flashWrite(ranges, 2);
 }
 
 float SettingsStore::loadPressureZero() const {
-  float ratio;
-  flashGet(PRESSURE_ZERO_ADDRESS, ratio);
-  if (!(ratio >= PRESSURE_ZERO_MIN_RATIO && ratio <= PRESSURE_ZERO_MAX_RATIO)) {   // false for NaN (blank) too
-    ratio = PRESSURE_ZERO_RATIO;
-  }
-  return ratio;
+  const float ratio = readFloat(PRESSURE_ZERO_ADDRESS);
+  return ratio >= PRESSURE_ZERO_MIN_RATIO && ratio <= PRESSURE_ZERO_MAX_RATIO ? ratio : PRESSURE_ZERO_RATIO;   // false for NaN (blank) too
 }
 
 void SettingsStore::savePressureZero(float ratio) const {
@@ -293,29 +217,107 @@ void SettingsStore::savePressureZero(float ratio) const {
 }
 
 float SettingsStore::loadOpvPressure() const {
-  float bar;
-  flashGet(OPV_PRESSURE_ADDRESS, bar);
+  const float bar = readFloat(OPV_PRESSURE_ADDRESS);
   return bar >= PRESSURE_OPV_STORED_MIN_BAR && bar <= PRESSURE_CAL_STOP_BAR ? bar : 0.0f;   // false for NaN (blank) too
 }
 
 bool SettingsStore::saveOpvPressure(float bar) const {
-  float before, after;
-  flashGet(OPV_PRESSURE_ADDRESS, before);
+  const float before = readFloat(OPV_PRESSURE_ADDRESS);
   // No block operation is the right answer only when the value was already there
   const bool written = flashWrite(OPV_PRESSURE_ADDRESS, &bar, sizeof(bar)) > 0 || memcmp(&before, &bar, sizeof(bar)) == 0;
-  flashGet(OPV_PRESSURE_ADDRESS, after);
+  const float after = readFloat(OPV_PRESSURE_ADDRESS);
   return written && memcmp(&after, &bar, sizeof(bar)) == 0;
 }
 
+// ------------------------------------------------------------
+// What the machine learned
+
+static uint8_t slotOf(uint8_t profile) {
+  return profileAt(profile).slot;
+}
+
+float SettingsStore::loadProfileStopDelay(uint8_t profile) const {
+  const float seconds = readFloat(learnedAddress(slotOf(profile), LEARNED_STOP_DELAY));
+  return seconds >= 0.0f && seconds <= STOP_DELAY_MAX_S ? seconds : STOP_DELAY_DEFAULT_S;   // false for NaN (blank) too
+}
+
+float SettingsStore::loadStopDelay() const {
+  return loadProfileStopDelay(profileIndexOfSlot(0));
+}
+
+float SettingsStore::loadBarLoss(uint8_t profile) const {
+  const uint8_t tenths = flashRead(learnedAddress(slotOf(profile), LEARNED_BAR_LOSS));
+  return tenths <= (uint8_t)(BAR_LOSS_MAX_ML * 10.0f) ? tenths / 10.0f : DEFAULT_BAR_LOSS_ML;
+}
+
+void SettingsStore::loadFirstDrop(uint8_t profile, float &delaySeconds, float &typicalMl) const {
+  const uint8_t tenths = flashRead(learnedAddress(slotOf(profile), LEARNED_DROP_DELAY));
+  const uint8_t halves = flashRead(learnedAddress(slotOf(profile), LEARNED_DROP_VOLUME));
+  // Not learned: blank (255), and 0 too, which is no delay and no volume of a real drop (a byte once zeroed must not move the cup)
+  delaySeconds = tenths > 0 && tenths <= (uint8_t)(FIRST_DROP_DELAY_MAX_S * 10.0f) ? tenths / 10.0f : -1.0f;
+  typicalMl = halves > 0 && halves <= (uint8_t)(FIRST_DROP_VOLUME_MAX_ML * 2.0f) ? halves / 2.0f : -1.0f;
+}
+
 float SettingsStore::loadScaleStopDelay() const {
-  float seconds;
-  flashGet(SCALE_STOP_DELAY_ADDRESS, seconds);
-  if (!(seconds >= 0.0f && seconds <= SCALE_STOP_DELAY_MAX_S)) {   // false for NaN too
-    seconds = SCALE_STOP_DELAY_DEFAULT_S;
+  const float seconds = readFloat(SCALE_STOP_DELAY_ADDRESS);
+  return seconds >= 0.0f && seconds <= SCALE_STOP_DELAY_MAX_S ? seconds : SCALE_STOP_DELAY_DEFAULT_S;   // false for NaN (blank) too
+}
+
+// The values marked, in one call of flashWrite(): they are in the same block
+void SettingsStore::saveLearned(uint8_t profile, const LearnedUpdate &update) const {
+  const uint8_t slot = slotOf(profile);
+  const uint8_t barLoss = (uint8_t)(constrain(update.barLossMl, 0.0f, BAR_LOSS_MAX_ML) * 10.0f + 0.5f);
+  const uint8_t drop[2] = {
+    update.dropDelaySeconds < 0.0f ? (uint8_t)0xFF : (uint8_t)(constrain(update.dropDelaySeconds, 0.0f, FIRST_DROP_DELAY_MAX_S) * 10.0f + 0.5f),
+    update.dropTypicalMl < 0.0f ? (uint8_t)0xFF : (uint8_t)(constrain(update.dropTypicalMl, 0.0f, FIRST_DROP_VOLUME_MAX_ML) * 2.0f + 0.5f)};
+  static_assert(LEARNED_DROP_VOLUME == LEARNED_DROP_DELAY + 1, "the two bytes of the first drop are written together");
+
+  FlashRange ranges[4];
+  uint8_t count = 0;
+  if (update.stopDelay) {
+    ranges[count++] = {learnedAddress(slot, LEARNED_STOP_DELAY), &update.stopDelaySeconds, sizeof(float)};
   }
-  return seconds;
+  if (update.barLoss) {
+    ranges[count++] = {learnedAddress(slot, LEARNED_BAR_LOSS), &barLoss, 1};
+  }
+  if (update.firstDrop) {
+    ranges[count++] = {learnedAddress(slot, LEARNED_DROP_DELAY), drop, sizeof(drop)};
+  }
+  if (update.scaleStopDelay) {
+    ranges[count++] = {SCALE_STOP_DELAY_ADDRESS, &update.scaleStopDelaySeconds, sizeof(float)};
+  }
+  flashWrite(ranges, count);
+}
+
+void SettingsStore::saveProfileStopDelay(uint8_t profile, float seconds) const {
+  LearnedUpdate update = {};
+  update.stopDelay = true;
+  update.stopDelaySeconds = seconds;
+  saveLearned(profile, update);
+}
+
+void SettingsStore::saveStopDelay(float seconds) const {
+  saveProfileStopDelay(profileIndexOfSlot(0), seconds);
+}
+
+void SettingsStore::saveBarLoss(uint8_t profile, float ml) const {
+  LearnedUpdate update = {};
+  update.barLoss = true;
+  update.barLossMl = ml;
+  saveLearned(profile, update);
+}
+
+void SettingsStore::saveFirstDrop(uint8_t profile, float delaySeconds, float typicalMl) const {
+  LearnedUpdate update = {};
+  update.firstDrop = true;
+  update.dropDelaySeconds = delaySeconds;
+  update.dropTypicalMl = typicalMl;
+  saveLearned(profile, update);
 }
 
 void SettingsStore::saveScaleStopDelay(float seconds) const {
-  flashWrite(SCALE_STOP_DELAY_ADDRESS, &seconds, sizeof(seconds));
+  LearnedUpdate update = {};
+  update.scaleStopDelay = true;
+  update.scaleStopDelaySeconds = seconds;
+  saveLearned(0, update);
 }

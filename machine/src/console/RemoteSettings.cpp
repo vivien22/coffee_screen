@@ -73,6 +73,9 @@ static const DelayItem DELAY_ITEMS[] = {
   {"barloss",   (int16_t)(BAR_LOSS_MAX_ML * 100.0f + 0.5f),        (int16_t)(DEFAULT_BAR_LOSS_ML * 100.0f + 0.5f)},
   {"dropdelay",  (int16_t)(FIRST_DROP_DELAY_MAX_S * 100.0f + 0.5f),  0},
   {"dropvolume", (int16_t)(FIRST_DROP_VOLUME_MAX_ML * 100.0f + 0.5f), 0},
+  // The pressure of the OPV kept by "c opv [count] save" (bar; shown by b): not in the list, set to carry it over a new layout of the
+  // data flash (tools/flash_backup.py)
+  {"opv", (int16_t)(PRESSURE_CAL_STOP_BAR * 100.0f + 0.5f), 0},
 };
 static const uint8_t DELAY_ITEM_COUNT = sizeof(DELAY_ITEMS) / sizeof(DELAY_ITEMS[0]);
 

@@ -79,39 +79,39 @@ void ShotLearning::keepBarLoss(float before) {
   }
 }
 
-// ONE block operation of the data flash, in the order of the priorities of StorageScheduler::run()
-// A value that could not be written (storage/Flash.h) still waits: the scheduler asks again.
+// Everything that waits, in ONE block operation of the data flash (the learned values are in the same block, storage/FlashMap.h).
+// What could not be written (storage/Flash.h) still waits: the scheduler asks again.
 void ShotLearning::writeNext() {
-  if (stopDelayPending_) {
-    store_.saveProfileStopDelay(profile_, cup_.flowStopDelaySeconds());   // each profile has its own
-    stopDelayPending_ = flashWriteFailed();
-  } else if (barLossPending_) {
-    store_.saveBarLoss(profile_, barLoss_);
-    barLossPending_ = flashWriteFailed();
-  } else if (firstDropPending_) {
-    saveFirstDrop();
-    firstDropPending_ = flashWriteFailed();
-  } else if (scaleStopDelayPending_) {
-    store_.saveScaleStopDelay(cup_.scaleStopDelaySeconds());
-    scaleStopDelayPending_ = flashWriteFailed();
+  writeWaiting(true);
+  if (flashWriteFailed()) {
+    return;
   }
+  stopDelayPending_ = barLossPending_ = firstDropPending_ = scaleStopDelayPending_ = false;
   publish();   // what was written is read back from the data flash, which rounds it
 }
 
-// The flow delay of the last extraction, if it was not written yet: before another one is read or written (nothing runs: the pump is off).
-// One try each: a value that cannot be written here is dropped, since what waits belongs to profile_, which is about to change.
+// The values of the last extraction that were not written yet: before another profile's are read or written (nothing runs: the pump is
+// off). One try: a value that cannot be written here is dropped, since what waits belongs to profile_, which is about to change.
 void ShotLearning::flushProfile() {
-  if (stopDelayPending_) {
-    stopDelayPending_ = false;
-    store_.saveProfileStopDelay(profile_, cup_.flowStopDelaySeconds());
+  if (stopDelayPending_ || barLossPending_ || firstDropPending_) {
+    writeWaiting(false);
+    stopDelayPending_ = barLossPending_ = firstDropPending_ = false;
   }
-  if (barLossPending_) {
-    barLossPending_ = false;
-    store_.saveBarLoss(profile_, barLoss_);
-  }
-  if (firstDropPending_) {
-    saveFirstDrop();
-  }
+}
+
+// What waits for profile_ (and the stop delay of the scale, withScale), given to the store in one call
+void ShotLearning::writeWaiting(bool withScale) {
+  LearnedUpdate update = {};
+  update.stopDelay = stopDelayPending_;
+  update.stopDelaySeconds = cup_.flowStopDelaySeconds();   // each profile has its own
+  update.barLoss = barLossPending_;
+  update.barLossMl = barLoss_;
+  update.firstDrop = firstDropPending_;
+  update.dropDelaySeconds = cup_.firstDrop().delaySeconds();
+  update.dropTypicalMl = cup_.firstDrop().typicalMl();
+  update.scaleStopDelay = withScale && scaleStopDelayPending_;
+  update.scaleStopDelaySeconds = cup_.scaleStopDelaySeconds();
+  store_.saveLearned(profile_, update);
 }
 
 // The first drop learned for the profile of the extraction (volume/FirstDrop.h): given to the extraction, written once learned
@@ -119,12 +119,6 @@ void ShotLearning::loadFirstDrop() {
   float delaySeconds, typicalMl;
   store_.loadFirstDrop(profile_, delaySeconds, typicalMl);
   cup_.firstDrop().setLearned(delaySeconds, typicalMl);
-}
-
-void ShotLearning::saveFirstDrop() {
-  firstDropPending_ = false;
-  const FirstDrop &drop = cup_.firstDrop();
-  store_.saveFirstDrop(profile_, drop.delaySeconds(), drop.typicalMl());
 }
 
 // The extraction counted from 1 bar has its weight (weighed: by the scale; else entered in CAL): what it teaches of the first drop,

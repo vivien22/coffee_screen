@@ -84,14 +84,14 @@ int main(){
     for(t=0;t<1100000;t+=1000){ f.vol=t*0.0005f; e.update(t,999); if(!e.isActive()) break; }
     CHECK(e.state()==EXTRACTION_ERROR && PUMP==0 && VALVE==0); }
   // ---- settings
-  memset(EEPROM.mem,0xFF,64); SettingsStore st; Settings s=st.load();
-  CHECK(s.flush==DEFAULT_FLUSH_SECONDS && s.warm==DEFAULT_WARM_ML && s.preinfusion==10 && s.preinfusionWait==5 && EEPROM.mem[0]==0xA8);
+  blankSettings(); SettingsStore st; Settings s=st.load();
+  CHECK(s.flush==DEFAULT_FLUSH_SECONDS && s.warm==DEFAULT_WARM_ML && s.preinfusion==10 && s.preinfusionWait==5 && EEPROM.mem[MACHINE_SETTINGS_ADDRESS]==0xA9);
   SAVE(st,flush,8); SAVE(st,preinfusion,2); SAVE(st,warm,100); s=st.load(); CHECK(s.flush==8 && s.preinfusion==2 && s.warm==100);
-  EEPROM.mem[7]=0; EEPROM.mem[8]=0; s=st.load(); CHECK(s.flush==DEFAULT_FLUSH_SECONDS && s.warm==DEFAULT_WARM_ML);   // as the older firmware left them
-  EEPROM.mem[7]=200; EEPROM.mem[8]=200; s=st.load(); CHECK(s.flush==DEFAULT_FLUSH_SECONDS && s.warm==DEFAULT_WARM_ML);
+  EEPROM.mem[MACHINE_SETTINGS_ADDRESS+MACHINE_FLUSH]=0; EEPROM.mem[MACHINE_SETTINGS_ADDRESS+MACHINE_WARM]=0; s=st.load(); CHECK(s.flush==DEFAULT_FLUSH_SECONDS && s.warm==DEFAULT_WARM_ML);   // as the older firmware left them
+  EEPROM.mem[MACHINE_SETTINGS_ADDRESS+MACHINE_FLUSH]=200; EEPROM.mem[MACHINE_SETTINGS_ADDRESS+MACHINE_WARM]=200; s=st.load(); CHECK(s.flush==DEFAULT_FLUSH_SECONDS && s.warm==DEFAULT_WARM_ML);
   // unknown magic (there is no migration of another layout): defaults
-  memset(EEPROM.mem,0xFF,64); EEPROM.mem[0]=0xA6; int16_t tv=91,vv=36; memcpy(EEPROM.mem+1,&tv,2); memcpy(EEPROM.mem+3,&vv,2); EEPROM.mem[5]=7; EEPROM.mem[6]=2;
-  s=st.load(); CHECK(s.temperature==DEFAULT_TEMPERATURE&&s.volume==profileVolumeMl()&&s.preinfusion==profilePreinfusionMl()&&s.preinfusionWait==profileWaitSeconds()&&s.flush==5&&EEPROM.mem[0]==0xA8);
+  blankSettings(); EEPROM.mem[MACHINE_SETTINGS_ADDRESS]=0xA8; EEPROM.mem[MACHINE_SETTINGS_ADDRESS+MACHINE_FLUSH]=7; EEPROM.mem[MACHINE_SETTINGS_ADDRESS+MACHINE_WARM]=90; memset(EEPROM.mem+PROFILE_VALUES_ADDRESS,36,PROFILE_RECORD_SIZE-1); EEPROM.mem[PROFILE_VALUES_ADDRESS+PROFILE_RECORD_SIZE-1]=(uint8_t)~(7*36);   // a valid record of another layout
+  s=st.load(); CHECK(s.temperature==DEFAULT_TEMPERATURE&&s.volume==profileVolumeMl()&&s.preinfusion==profilePreinfusionMl()&&s.preinfusionWait==profileWaitSeconds()&&s.flush==5&&EEPROM.mem[MACHINE_SETTINGS_ADDRESS]==0xA9);
   s=st.load(); CHECK(s.temperature==DEFAULT_TEMPERATURE&&s.flush==5);   // stable on the next boot
   SAVE(st,temperature,95); SAVE(st,volume,75); SAVE(st,preinfusion,7); SAVE(st,preinfusionWait,0); SAVE(st,flush,9);
   s=st.load(); CHECK(s.temperature==95&&s.volume==75&&s.preinfusion==7&&s.preinfusionWait==0&&s.flush==9);
@@ -130,9 +130,9 @@ int main(){
   }
   // ---- mode: AUTO by default (blank EEPROM, or EEPROM written before the mode existed), saved at each change
   // the mode is never saved; the byte left unused is written as 0
-  memset(EEPROM.mem,0xFF,64); { SettingsStore m; s=m.load(); CHECK(EEPROM.mem[8]==DEFAULT_WARM_ML && EEPROM.mem[9]==0);
-    SAVE(m,volume,33); s=m.load(); CHECK(EEPROM.mem[9]==0 && s.volume==33);
-    EEPROM.mem[9]=30; s=m.load(); CHECK(s.volume==33); }
+  blankSettings(); { SettingsStore m; s=m.load(); CHECK(EEPROM.mem[MACHINE_SETTINGS_ADDRESS+MACHINE_WARM]==DEFAULT_WARM_ML && EEPROM.mem[MACHINE_SETTINGS_ADDRESS+MACHINE_PROFILE]==0);
+    SAVE(m,volume,33); s=m.load(); CHECK(EEPROM.mem[MACHINE_SETTINGS_ADDRESS+MACHINE_PROFILE]==0 && s.volume==33);
+    EEPROM.mem[MACHINE_SETTINGS_ADDRESS+MACHINE_PROFILE]=30; s=m.load(); CHECK(s.volume==33); }
   printf(fails?"%d FAIL\n":"ALL OK\n",fails);
   return fails!=0;
 }
