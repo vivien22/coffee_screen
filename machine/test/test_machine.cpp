@@ -2693,4 +2693,86 @@ static void consolePassBudget(){
   Serial.in.clear(); Serial.out.clear();
 }
 
-int main(){ selectButton(); SPI.hook=answer; probeAt(93.0); scenario(); water(); selectRefused(); autoSave(); noWater(); temperatureError(); startup(); manualMode(); calibration(); turnOverResult(); startButton(); journal(); coldBoiler(); remoteSettings(); bootLog(); steaming(); steamTimeout(); steamSwitch(); flashOutsideExtraction(); stopDelay(); weighed(); weighedArc(); standby(); boilerOff(); overpressure(); profiles(); ownValuesAndCycle(); manualAndTime(); pressureCalibration(); valveByHand(); settingsNavigation(); holdArc(); tare(); startOnTare(); writesBeforeThePump(); calWithdrawnThenValidated(); calWithdrawnValidatedAtNextStart(); weightWithoutOffer(); scaleBattery(); regulationGrid(); pumpPassesCounted(); journalAndScreenApart(); slowPassJournaled(); screenOffNever(); journalNotified(); settledShownThenWritten(); journalKeepsItsSettings(); modesFollowed(); draftAndInForce(); startsSeen(); requestOrder(); gesturesOnSnapshot(); snapshot(); consoleOnSnapshot(); calibrationAtStart(); calibrationLinesWait(); consolePassBudget(); printf(fails?"%d FAIL\n":"ALL OK\n",fails); return fails!=0; }
+// What the review of 2026-12-22 found without a test on the whole machine: the outputs after a stop by hand in the pre-infusion and in
+// its wait, after a silent dimmer and after a probe fault; the target of an extraction started while the volume was being set; a
+// start over the result of the extraction before.
+#define VALVEOPEN (pins[PIN_VALVE_RELAY]==1)
+static void outputsAndStarts(){
+  memset(EEPROM.mem,0xFF,sizeof(EEPROM.mem)); SettingsStore st; st.load(); SAVE(st,preinfusion,10); SAVE(st,preinfusionWait,3); SAVE(st,volume,20);
+  pins[PIN_START_BUTTON]=1; pins[PIN_STEAM_SWITCH]=1; probeAt(93.0); Serial.in.clear(); Serial.out.clear(); stubDimmer=StubDimmer();
+  Journal j; JournalEntry e;
+
+  // 1. a stop by hand in the pre-infusion, then in its wait: the pump off and the valve closed at once, and they stay so
+  {
+    CoffeeMachine m; t=1000; m.begin(); for(int i=0;i<10;i++) step(m,20);
+    pressStart(m); for(int i=0;i<10;i++){ flowOf(m).in=flowOf(m).in+0.3f; step(m,100); }
+    CHECK(m.snapshot().state==EXTRACTION_PREINFUSION && PUMPON && VALVEOPEN);
+    pressStart(m); CHECK(!PUMPON && !VALVEOPEN);
+    bool quiet=true; for(int i=0;i<60;i++){ step(m,100); quiet=quiet && !PUMPON && !VALVEOPEN; }
+    CHECK(quiet && !m.snapshot().active && extractionOf(m).pumpLevel()==0);
+
+    pressStart(m);
+    for(int i=0;i<100 && m.snapshot().state!=EXTRACTION_PREINFUSION_WAIT;i++){ flowOf(m).in=flowOf(m).in+0.3f; step(m,100); }
+    step(m,500); CHECK(m.snapshot().state==EXTRACTION_PREINFUSION_WAIT && !PUMPON && VALVEOPEN);   // the wait: the puck soaks, valve open
+    pressStart(m); CHECK(!PUMPON && !VALVEOPEN);
+    quiet=true; for(int i=0;i<60;i++){ step(m,100); quiet=quiet && !PUMPON && !VALVEOPEN; }
+    CHECK(quiet && !m.snapshot().active && extractionOf(m).pumpLevel()==0);
+  }
+
+  // 2. the dimmer stops answering while the pump runs: everything stops (END_DIMMER in the journal), and nothing starts again by itself
+  {
+    CoffeeMachine m; t=1000; m.begin(); for(int i=0;i<10;i++) step(m,20);
+    setDraft(m,&Settings::preinfusion,0); saveDraft(m);
+    pressStart(m); for(int i=0;i<10;i++){ flowOf(m).in=flowOf(m).in+0.3f; step(m,100); }
+    CHECK(m.snapshot().state==EXTRACTION_RUNNING && PUMPON && VALVEOPEN);
+    stubDimmer.present=false; const unsigned long hungAt=t;
+    while(PUMPON && t-hungAt<10000){ flowOf(m).in=flowOf(m).in+0.3f; step(m,100); }
+    CHECK(!PUMPON && !VALVEOPEN && extractionOf(m).pumpLevel()==0 && m.snapshot().state==EXTRACTION_ERROR && t-hungAt<=DIMMER_SILENT_MS+1000);
+    bool quiet=true; for(int i=0;i<80;i++){ step(m,100); quiet=quiet && !PUMPON && !VALVEOPEN; }
+    CHECK(quiet && !m.snapshot().active);
+    CHECK(j.read(0,e) && e.reason==END_DIMMER);
+    stubDimmer=StubDimmer();
+  }
+
+  // 3. the probe fails while the heater is on: the relay goes off in the pass that reads the fault and stays off (latched until a restart)
+  {
+    probeAt(60.0); CoffeeMachine m; t=1000; m.begin(); for(int i=0;i<50;i++) step(m,100);
+    CHECK(m.snapshot().temperatureValid && HEATERON && m.snapshot().heaterOn);   // cold: full power
+    rtdRegister=0; for(int i=0;i<50 && probeOf(m).isValid();i++) step(m,100);
+    CHECK(!probeOf(m).isValid() && !HEATERON);
+    step(m,20); CHECK(!m.snapshot().temperatureValid && !m.snapshot().heaterOn);
+    probeAt(60.0); bool heated=false; for(int i=0;i<100;i++){ step(m,100); heated=heated || HEATERON; }
+    CHECK(!heated && !m.snapshot().temperatureValid);   // the probe reads well again: still off
+    probeAt(93.0);
+  }
+
+  // 4. the volume changed in the settings mode, not validated, then the start button: THAT extraction stops on the new volume
+  {
+    memset(EEPROM.mem,0xFF,sizeof(EEPROM.mem)); st.load(); SAVE(st,preinfusion,0); SAVE(st,preinfusionWait,0); SAVE(st,volume,20);
+    CoffeeMachine m; t=1000; m.begin(); for(int i=0;i<10;i++) step(m,20);
+    toggleSettings(m); toggleEdit(m); turnActive(m,10);
+    CHECK(inSettingsMode(m) && activeParameter(m)==PARAMETER_VOLUME && settings(m).volume==30 && inForce(m).volume==20);
+    pressStart(m); CHECK(!inSettingsMode(m) && inForce(m).volume==30 && PUMPON);
+    for(int i=0;i<600 && extractionOf(m).isActive();i++){ flowOf(m).in=flowOf(m).in+0.2f; step(m,100); }
+    waitSettle(m); settle(m);
+    CHECK(!m.snapshot().active && m.snapshot().volumeMl>=28 && m.snapshot().volumeMl<=33);
+    CHECK(j.read(0,e) && e.reason==END_TARGET && e.target==30 && st.load().volume==30);
+
+    // 5. a start over that result: the pump at once, the screen from 0, and the 30 s of the first result no longer end anything
+    CHECK(resultShown(m));
+    for(int i=0;i<100;i++) step(m,100);   // 10 s of the 30
+    const unsigned long firstEnds=t+RESULT_MS-10000;
+    pressStart(m); CHECK(PUMPON);
+    step(m,100); CHECK(m.snapshot().active && m.snapshot().volumeMl==0 && m.snapshot().durationSeconds==0);
+    for(int i=0;i<30;i++){ flowOf(m).in=flowOf(m).in+0.2f; step(m,100); }
+    pressStart(m); waitSettle(m); CHECK(!m.snapshot().active && resultShown(m));
+    while(t<firstEnds+2000) step(m,100);
+    CHECK(resultShown(m));                                  // the end of the first hold has passed: the second result is still there
+    for(int i=0;i<(int)(RESULT_MS/100);i++) step(m,100);
+    CHECK(!resultShown(m));
+  }
+  Serial.in.clear(); Serial.out.clear();
+  printf("outputs after the stops and the faults, starts over a setting and a result: ok\n");
+}
+
+int main(){ selectButton(); SPI.hook=answer; probeAt(93.0); scenario(); water(); selectRefused(); autoSave(); noWater(); temperatureError(); startup(); manualMode(); calibration(); turnOverResult(); startButton(); journal(); coldBoiler(); remoteSettings(); bootLog(); steaming(); steamTimeout(); steamSwitch(); flashOutsideExtraction(); stopDelay(); weighed(); weighedArc(); standby(); boilerOff(); overpressure(); profiles(); ownValuesAndCycle(); manualAndTime(); pressureCalibration(); valveByHand(); settingsNavigation(); holdArc(); tare(); startOnTare(); writesBeforeThePump(); calWithdrawnThenValidated(); calWithdrawnValidatedAtNextStart(); weightWithoutOffer(); scaleBattery(); regulationGrid(); pumpPassesCounted(); journalAndScreenApart(); slowPassJournaled(); screenOffNever(); journalNotified(); settledShownThenWritten(); journalKeepsItsSettings(); modesFollowed(); draftAndInForce(); startsSeen(); requestOrder(); gesturesOnSnapshot(); snapshot(); consoleOnSnapshot(); calibrationAtStart(); calibrationLinesWait(); consolePassBudget(); outputsAndStarts(); printf(fails?"%d FAIL\n":"ALL OK\n",fails); return fails!=0; }
