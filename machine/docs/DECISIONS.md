@@ -396,6 +396,14 @@ entries: add the new one and mark the old one superseded.
   it until a reboot; journalled. The limit is 12 bar (11 until 2026-12-11, asked by the user); since 2026-12-11 (asked) a reading
   over the range while the pump runs counts too.
 - **2026-12-11, asked by the user.** The OPV step of the calibration stops at 11.5 bar (10.5 before).
+- **2026-12-22, asked by the user.** The In sensor is corrected by a straight line of its flow plus a term of the pressure
+  (`FlowInCorrection.h`: real = 0.906 x read + 0.266 ml/s + 0.0159 ml/s per bar over 5 bar, while it gives pulses), from 21 points
+  weighed the same day. Everything that reads In gets it (volume, journal, flow limit, model of the boiler, no-flow safety). Out
+  agreed with the scale and is left alone. On the 7 coffees in memory (#231-237, each predicted from the 6 others) the cup
+  without the scale goes from 3.1 to 2.3 g of mean error; a loss that depends on the duration of the extraction (15 ml - 0.30 ml/s)
+  was looked at and NOT kept: 2.6 g alone, nothing more once In is corrected (most of it was the error of In). The dissolved
+  coffee does not explain what is left (it would need 18 %). `barloss` and the learned loss were set with the old In: the scale
+  corrects the loss by itself, `barloss` is to be looked at again on new coffees.
 - **2026-12-22, asked by the user.** The valve is OPEN during the rest between two measurements of `c opv [count]` (closed at
   first, the pressure going back through the leak of the OPV, down to 2 bar). Reason: in the first series on the machine the first
   measurement read lower than the nine others (10.8 then 11.0 to 11.2 bar, mean 11.07); the user thinks the OPV does not close again

@@ -193,6 +193,13 @@
 // See docs/DOCUMENTATION.md, "Calibration of the flow sensors".
 #define FLOW_K_FACTOR_IN             11.81f
 #define FLOW_K_FACTOR_OUT            30.68f
+// The In sensor does not read the same at every flow nor at every pressure: what it reads with FLOW_K_FACTOR_IN is corrected by a
+// straight line and a term of the pressure, weighed on 2026-12-22 (drivers/FlowInCorrection.h; asked by the user). Out agreed with
+// the scale and is not corrected.
+#define FLOW_IN_GAIN                    0.906f   // real = FLOW_IN_GAIN x read...
+#define FLOW_IN_OFFSET_ML_S             0.266f   // ...+ this (only while the sensor gives pulses)...
+#define FLOW_IN_PRESSURE_ML_S_PER_BAR   0.0159f  // ...+ this per bar...
+#define FLOW_IN_PRESSURE_FROM_BAR       5.0f     // ...over this pressure (no effect seen under it)
 #define FLOW_UPDATE_MS               250UL     // period of the volume / flow rate computation
 // The curve of the flow In and Out of each AUTO extraction, kept in the journal (see storage/Journal.h, control/FlowRecorder.h): one sample
 // every CURVE_SAMPLE_MS (twice the period of the sensors: the pulses of In are 0.08 ml each, so a sample is good to 0.2 ml/s), up to

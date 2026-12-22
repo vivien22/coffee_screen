@@ -2,6 +2,7 @@
 #include "../../common/config/Config.h"
 
 #include "FlowSensor.h"
+#include "FlowInCorrection.h"
 #include "../platform/Platform.h"
 
 FlowSensor* FlowSensor::instance_ = nullptr;
@@ -12,6 +13,7 @@ FlowSensor::FlowSensor() :
     pulsesIn_(0),
     pulsesOut_(0),
     lastUpdateAt_(0),
+    bar_(0.0f),
     volumeIn_(0.0f),
     volumeOut_(0.0f),
     lastInRate_(0.0f),
@@ -62,7 +64,7 @@ void FlowSensor::update()
     interrupts();
 
     const float minutes = durationMs / 60000.0f;
-    const float volumeIn = pulsesIn / FLOW_K_FACTOR_IN;
+    const float volumeIn = flowInCorrectedMl(pulsesIn, durationMs, bar_);
     const float volumeOut = pulsesOut / FLOW_K_FACTOR_OUT;
     volumeIn_ += volumeIn;
     volumeOut_ += volumeOut;
@@ -78,7 +80,7 @@ float FlowSensor::getNetVolumeLive()
     const uint16_t pulsesOut = pulsesOut_;
     interrupts();
 
-    const float in = pulsesIn / FLOW_K_FACTOR_IN;
+    const float in = flowInCorrectedMl(pulsesIn, millis() - lastUpdateAt_, bar_);   // corrected as update() will
     const float out = pulsesOut / FLOW_K_FACTOR_OUT;
     return (volumeIn_ + in) - (volumeOut_ + out);
 }

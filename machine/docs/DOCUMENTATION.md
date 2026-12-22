@@ -873,6 +873,39 @@ Grams are turned into ml with a density of 0.998 g/ml. Raw data: [`calibration/w
 > **weigh a few cups (CAL)**. A flow limit set before now
 > lets about 6 % less water through at the same setting.
 
+### The In sensor against the scale at every flow (2026-12-22): its correction
+
+The factor 11.81 was weighed at 5.1 ml/s only. On 2026-12-22 both sensors were compared with the scale over the flows and the
+pressures of a coffee, with the console steps `c flow [level] scale` (valve closed, the return hose of the OPV in a container on the
+scale: In, Out and the scale see the same water) and `c flow [level] open` (valve open, no portafilter, the container under the
+grouphead). Cold water, 25 s counted per point after 5 s of settling; the scale was checked loaded (same weight for the same object).
+
+Valve closed (ml/s read with the factors, g/s weighed):
+
+| Pump | Pressure | In | Out | Scale |
+|---|---|---|---|---|
+| 85 % | 11.4 bar | 2.16 | 2.31 | 2.32 |
+| 80 % | 10.9 bar | 2.07 | 2.22 | 2.23 |
+| 75 % | 9.9 bar | 1.90 | 2.06 | 2.07 |
+| 70 % | 8.6 bar | 1.69 | 1.86 | 1.86 |
+| 65 % | 6.9 bar | 1.41 | 1.63 | 1.58 |
+| 60 % | 5.5 bar | 1.20 | 1.38 | 1.38 |
+| 57 % | 4.4 bar | 1.00 | 1.19 | 1.20 |
+| 54 % | 3.4 bar | 0.81 | 1.03 | 1.01 |
+| 52 % | 2.5 bar | 0.63 | 0.92 | 0.84 |
+
+Valve open, no pressure (In -> scale): 1.17 -> 1.33, 1.30 -> 1.48, 1.60 -> 1.70, 1.61 -> 1.70, 1.83 -> 1.90, 1.89 -> 1.96,
+2.10 -> 2.15, 2.88 -> 2.82, 3.52 -> 3.46, 4.61 -> 4.54, 4.67 -> 4.45, 5.28 -> 5.05.
+
+- **Out agrees with the scale** (0.02 ml/s, two points at 0.05 and 0.08): it is not corrected.
+- **In reads too little under 2.5 ml/s** (0.16 to 0.21 ml/s missing under 2 ml/s), **2 to 4 % too much from 3 to 5.3 ml/s**, and
+  about 0.1 ml/s less again against 10 bar than against none (no effect up to 5 or 6 bar).
+- The correction (`src/hw/drivers/FlowInCorrection.h`, least squares on the 21 points):
+  `real = 0.906 x read + 0.266 ml/s + 0.0159 ml/s per bar over 5 bar`, applied only while the sensor gives pulses. It leaves
+  0.01 ml/s (valve closed) and 0.04 ml/s (valve open) of error on these points, 0.18 and 0.13 before. Nothing was measured under
+  0.6 ml/s nor over 5.3 ml/s, nor at a high flow against a high pressure (the pump cannot give it with the valve closed).
+- To check or redo it: the same two console steps; with the correction in force the In of their line must agree with the scale.
+
 ### The In sensor against a measured volume (earlier series, replaced)
 
 This series gave the factor used until 2026-12-02 (**12.56 pulses per ml**), against which the Out sensor was calibrated
@@ -1299,6 +1332,8 @@ and regulation in `Tuning.h`, the gestures, screen durations and animations in `
 | `WATCHDOG_MS` | 5592 | The watchdog resets the board if `loop()` is blocked this long, ms. The R4 rounds UP to its steps (2796 or 5592 here; 4000 gave 5592): the build refuses more than 5592 |
 | `PIN_START_BUTTON` | A0 | The start / stop button (between the pin and GND); `PUSH_BUTTON_DEBOUNCE_MS` 30 (also the select button) |
 | `FLOW_K_FACTOR_IN` / `FLOW_K_FACTOR_OUT` | 11.81 / 30.68 | Pulses per ml of the two flow sensors (both weighed on 2026-12-02; Out is the Digmesa) |
+| `FLOW_IN_GAIN` / `FLOW_IN_OFFSET_ML_S` | 0.906 / 0.266 | The correction of In: real flow = gain x flow read + offset (ml/s), only while In gives pulses (weighed 2026-12-22) |
+| `FLOW_IN_PRESSURE_ML_S_PER_BAR` / `FLOW_IN_PRESSURE_FROM_BAR` | 0.0159 / 5 | ...plus this per bar over that pressure (nothing when the pressure cannot be trusted) |
 | `STOP_DELAY_DEFAULT_S` / `STOP_DELAY_MAX_S` / `STOP_DELAY_GAIN_TENTHS` | 0.40 / 1.5 / 3 | Stop before the target: first delay, its limit, and how fast it is learned (default of `flowgain`; seconds of flow, see "Cup volume") |
 | `STOP_SETTLE_MS` / `STOP_ANTICIPATION_MAX_ML` | 2000 / 6 | How long after the stop the water that still comes is measured, and the most the pump stops before the target |
 

@@ -62,6 +62,7 @@ void MachineControl::scaleBatteryArrived(uint8_t percent, uint32_t at) {
 // The pressure and its safety: before the extraction, which regulates the pump with it.
 void MachineControl::updatePressure(uint32_t now) {
   pressure_.update();   // the windows of 20 ms read since the last pass, filtered
+  flow_.setPressureBar(pressure_.bar());   // In reads less against the pressure (0 while it cannot be trusted: no correction for it)
   checkPressure(now);
 }
 

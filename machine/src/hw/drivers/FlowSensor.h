@@ -6,7 +6,7 @@
 // Two pulse flow sensors. The pulses are counted in an interrupt (platform/Platform.h: one external interrupt per input on the
 // Nano R4), which calls flowPulseIn() / flowPulseOut().
 // The inputs (PIN_FLOW_IN, PIN_FLOW_OUT), the calibration (FLOW_K_FACTOR_IN / OUT, pulses per millilitre) and
-// FLOW_UPDATE_MS are in Config.h. Only one instance is supported (the interrupt handlers use a single instance).
+// FLOW_UPDATE_MS are in Config.h. The water of In is corrected for its flow and for the pressure (FlowInCorrection.h). Only one instance is supported (the interrupt handlers use a single instance).
 class FlowSensor {
 public:
     FlowSensor();
@@ -16,6 +16,9 @@ public:
 
     // Call on every loop pass. Calculations are rate-limited internally.
     void update();
+
+    // The pressure now (bar, 0 when it is not known), for the correction of In: give it on every pass, before update().
+    void setPressureBar(float bar) { bar_ = bar; }
 
     // Start a new extraction (reset accumulated values) or stop rate reporting.
     void startExtraction();
@@ -51,6 +54,7 @@ private:
     volatile uint16_t pulsesOut_;
 
     uint32_t lastUpdateAt_;
+    float bar_;   // the pressure given by setPressureBar()
 
     float volumeIn_;
     float volumeOut_;

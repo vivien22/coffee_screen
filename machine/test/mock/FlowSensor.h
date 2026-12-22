@@ -25,6 +25,7 @@ class FlowSensor {
     float &vol = in;                  // old name of In, used by some tests
     void begin() {}
     void update() {}
+    void setPressureBar(float) {}     // (the correction of In is tested on its own: test_flow_in_correction)
     void startExtraction() { in = 0; out = 0; }
     void stopExtraction() { rate = 0; }
     float outRate = 0;                // outflow rate (ml/min), set by the tests
