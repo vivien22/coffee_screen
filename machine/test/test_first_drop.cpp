@@ -88,6 +88,22 @@ int main() {
     d.tick(1000, 5.0f);
     CHECK(near(d.correctionMl(), FIRST_DROP_CORRECTION_MAX_ML));
   }
+  {
+    FirstDrop d;                                      // a puck that takes more than usual: the cup waits, it never goes back
+    d.setLearned(4.0f, 15.0f);
+    d.begin();
+    d.arm(10000, 30.0f);
+    d.tick(11000, 40.0f);
+    CHECK(d.correctionMl() == 0.0f);                  // 10 ml so far, under the typical 15
+    d.tick(12000, 48.0f);
+    CHECK(near(d.correctionMl(), -3.0f));             // 18 ml: the 3 over it are not in the cup (48 - 30 - 3 = 15)
+    d.tick(13000, 51.0f);
+    CHECK(near(d.correctionMl(), -6.0f));             // the cup stays at 15
+    d.tick(14000, 52.0f);
+    CHECK(d.dropped() && near(d.correctionMl(), -7.0f));   // at the drop: the same value as before it, no step
+    d.tick(15000, 60.0f);
+    CHECK(near(d.correctionMl(), -7.0f));             // kept: the cup grows again
+  }
 
   // ---- the scale: the weight must stay over the threshold; the first learning takes the values as they are
   {

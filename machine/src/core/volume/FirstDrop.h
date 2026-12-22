@@ -38,7 +38,7 @@ class FirstDrop {
     void begin() {
       armed_ = dropped_ = weightAbove_ = weighedDrop_ = false;
       armedAtMs_ = 0;
-      armedMl_ = droppedMl_ = weighedMl_ = 0.0f;
+      armedMl_ = liveMl_ = droppedMl_ = weighedMl_ = 0.0f;
       weighedAtMs_ = 0;
     }
 
@@ -49,7 +49,7 @@ class FirstDrop {
       }
       armed_ = true;
       armedAtMs_ = elapsedMs;
-      armedMl_ = waterMl;
+      armedMl_ = liveMl_ = waterMl;
     }
 
     // Every pass once armed while the pump runs: the water (In - Out) now. The drop is reached at the learned delay after 1 bar.
@@ -57,6 +57,7 @@ class FirstDrop {
       if (!armed_ || dropped_ || delayS_ < 0.0f) {
         return;
       }
+      liveMl_ = waterMl;
       if ((uint32_t)(elapsedMs - armedAtMs_) >= (uint32_t)(delayS_ * 1000.0f)) {
         dropped_ = true;
         droppedMl_ = waterMl;
@@ -89,13 +90,20 @@ class FirstDrop {
     float volumeMl() const { return dropped_ ? droppedMl_ - armedMl_ : 0.0f; }
 
     // What the cup gains (ml, negative: loses) against the count from 1 bar less barloss: the typical water of the interval less the
-    // water of this coffee, bounded (a sensor gone wrong does not move the cup more than FIRST_DROP_CORRECTION_MAX_ML). 0 until the drop
-    // or while nothing is learned.
+    // water of this coffee, bounded (a sensor gone wrong does not move the cup more than FIRST_DROP_CORRECTION_MAX_ML). 0 while nothing
+    // is learned.
+    // Before the drop (asked by the user 2026-12-22: the cup shown and its arc went back by the whole correction at the drop, and the
+    // arc drawn again made a pass of 60 ms with the pump on): a puck that has already taken more than the typical water loses the
+    // excess as it comes, so the cup waits where it is instead of going back at the drop; a puck that took less gains only at the drop.
+    // The value at the drop and after it is the same as before.
     float correctionMl() const {
-      if (!dropped_ || !learned()) {
+      if (!armed_ || !learned()) {
         return 0.0f;
       }
-      const float c = typicalMl_ - volumeMl();
+      const float c = typicalMl_ - (dropped_ ? volumeMl() : liveMl_ - armedMl_);
+      if (!dropped_ && c > 0.0f) {
+        return 0.0f;
+      }
       return c > FIRST_DROP_CORRECTION_MAX_ML ? FIRST_DROP_CORRECTION_MAX_ML
                                               : (c < -FIRST_DROP_CORRECTION_MAX_ML ? -FIRST_DROP_CORRECTION_MAX_ML : c);
     }
@@ -141,6 +149,7 @@ class FirstDrop {
     bool armed_ = false;
     uint32_t armedAtMs_ = 0;
     float armedMl_ = 0.0f;
+    float liveMl_ = 0.0f;        // the water at the last tick() before the drop
     bool dropped_ = false;
     float droppedMl_ = 0.0f;
 
