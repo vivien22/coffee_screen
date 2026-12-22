@@ -1,7 +1,8 @@
 /*
   UsbCdcHost: the ESP32-S3 as USB HOST of one CDC-ACM serial device (here the Arduino Nano R4), on the ESP-IDF USB host library.
   It waits for the device, opens it at 115200 baud with DTR set, gives what it receives to a callback, and starts again after an
-  unplug. The USB port of the chip then no longer carries Serial or the upload: build with ARDUINO_USB_CDC_ON_BOOT=0.
+  unplug, or after a reading that failed while the device is still plugged (it is closed and opened again, REOPENS_MAX times in a row
+  at most). The USB port of the chip then no longer carries Serial or the upload: build with ARDUINO_USB_CDC_ON_BOOT=0.
 
   Threads: the callback runs in the USB task, keep it short. write() may be called from any other task, one at a time.
 
@@ -55,6 +56,7 @@ class UsbCdcHost {
 
     void openDevice(uint8_t address);
     void closeDevice();
+    void readFailed();
     bool sendControl(uint8_t request, uint16_t value, const uint8_t *data, uint16_t length);
 
     uint16_t vendor_ = 0;
@@ -69,6 +71,11 @@ class UsbCdcHost {
     char status_[80] = "no device yet";
     void setStatus(const char *what, const usb_device_desc_t *device);
     uint8_t claimed_ = 0;                 // the interface claimed: released at the close
+    uint8_t address_ = 0;                 // of the device that is open: to open it again after a reading that failed
+    uint8_t reopenAddress_ = 0;           // a device to open again once it is closed (0: none)
+    uint32_t reopenAtMs_ = 0;
+    uint8_t reopens_ = 0;                 // in a row, with nothing read in between
+    const char *closeStatus_ = nullptr;   // why the device is closed while it is still plugged (nullptr: it is gone)
 
     usb_transfer_t *control_ = nullptr;   // the transfers are allocated once and kept
     usb_transfer_t *in_ = nullptr;

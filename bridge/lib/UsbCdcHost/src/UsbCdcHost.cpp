@@ -9,6 +9,8 @@ constexpr uint16_t LINE_DTR_RTS = 0x0003;
 constexpr size_t IN_SIZE = 512;
 constexpr size_t OUT_SIZE = 64;
 constexpr size_t REQUEST_DATA_SIZE = 1024;
+constexpr uint8_t REOPENS_MAX = 5;          // in a row, with nothing read in between: then the device is left closed
+constexpr uint32_t REOPEN_DELAY_MS = 1000;
 
 // 115200 8N1. NEVER 1200 baud with DTR low: that reboots an Arduino R4 into its bootloader.
 const uint8_t LINE_CODING[7] = {0x00, 0xC2, 0x01, 0x00, 0, 0, 8};
@@ -68,6 +70,12 @@ void UsbCdcHost::clientTask(void *self) {
     if (host.gone_) {
       host.closeDevice();
     }
+    // A device closed after a reading that failed: opened again (a device plugged meanwhile comes first, by its NEW_DEV)
+    if (host.reopenAddress_ && !host.device_ && !host.newAddress_ && (int32_t)(millis() - host.reopenAtMs_) >= 0) {
+      const uint8_t address = host.reopenAddress_;
+      host.reopenAddress_ = 0;
+      host.openDevice(address);
+    }
     if (host.newAddress_ && !host.device_) {
       const uint8_t address = host.newAddress_;
       host.newAddress_ = 0;
@@ -80,6 +88,8 @@ void UsbCdcHost::onClientEvent(const usb_host_client_event_msg_t *event, void *s
   UsbCdcHost &host = *static_cast<UsbCdcHost *>(self);
   if (event->event == USB_HOST_CLIENT_EVENT_NEW_DEV) {
     host.newAddress_ = event->new_dev.address;
+    host.reopenAddress_ = 0;   // a device just plugged: the one to open again is gone
+    host.reopens_ = 0;
   } else if (event->event == USB_HOST_CLIENT_EVENT_DEV_GONE && event->dev_gone.dev_hdl == host.device_) {
     host.connected_ = false;
     host.dfuReady_ = false;
@@ -101,6 +111,7 @@ void UsbCdcHost::openDevice(uint8_t address) {
     setStatus("a new device could not be opened", nullptr);
     return;
   }
+  address_ = address;
 
   const usb_device_desc_t *device = nullptr;
   const usb_config_desc_t *config = nullptr;
@@ -190,14 +201,39 @@ void UsbCdcHost::onControlDone(usb_transfer_t *transfer) {
 void UsbCdcHost::onInDone(usb_transfer_t *transfer) {
   UsbCdcHost &host = *static_cast<UsbCdcHost *>(transfer->context);
   host.inBusy_ = false;
-  if (transfer->status != USB_TRANSFER_STATUS_COMPLETED || host.gone_) {
+  if (host.gone_ || transfer->status == USB_TRANSFER_STATUS_NO_DEVICE || transfer->status == USB_TRANSFER_STATUS_CANCELED) {
     host.connected_ = false;   // an unplug: DEV_GONE follows
     return;
   }
-  if (transfer->actual_num_bytes > 0 && host.onData_) {
-    host.onData_(transfer->data_buffer, transfer->actual_num_bytes);
+  if (transfer->status != USB_TRANSFER_STATUS_COMPLETED) {
+    host.readFailed();   // an error on the line with the device still there: no DEV_GONE will come
+    return;
+  }
+  if (transfer->actual_num_bytes > 0) {
+    host.reopens_ = 0;
+    if (host.onData_) {
+      host.onData_(transfer->data_buffer, transfer->actual_num_bytes);
+    }
   }
   host.inBusy_ = usb_host_transfer_submit(transfer) == ESP_OK;
+  if (!host.inBusy_) {
+    host.readFailed();   // nothing would be read any more
+  }
+}
+
+// The reading stopped while the device is still plugged: it is closed by the client task (as if it were gone, once its transfers are
+// back) and opened again after REOPEN_DELAY_MS, which gives it new endpoints. Not for ever: a device that keeps failing is left closed.
+void UsbCdcHost::readFailed() {
+  connected_ = false;
+  if (reopens_ < REOPENS_MAX) {
+    reopens_++;
+    reopenAddress_ = address_;
+    reopenAtMs_ = millis() + REOPEN_DELAY_MS;
+    closeStatus_ = "reading failed: device closed, opened again";
+  } else {
+    closeStatus_ = "reading failed again and again: device left closed (restart the machine)";
+  }
+  gone_ = true;
 }
 
 void UsbCdcHost::onOutDone(usb_transfer_t *transfer) {
@@ -318,7 +354,8 @@ void UsbCdcHost::closeDevice() {
   }
   usb_host_interface_release(client_, device_, claimed_);
   dfuReady_ = false;
-  setStatus("device gone", nullptr);
+  setStatus(closeStatus_ ? closeStatus_ : "device gone", nullptr);
+  closeStatus_ = nullptr;
   usb_host_device_close(client_, device_);
   device_ = nullptr;
   gone_ = false;
