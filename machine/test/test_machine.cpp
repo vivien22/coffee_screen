@@ -381,9 +381,14 @@ static void calibration(){
     sc.setLoss(LossCalibration::byCup(sc.settings().loss,300.0f,sc.calibrationWeight())); sc.closeCalibration(true);   // as validateCalibration()
     CHECK(sc.settings().loss==LOSS_MAX_ML && sc.activeParameter()==PARAMETER_VOLUME && !sc.calibrationAvailable()); }
   memset(EEPROM.mem,0xFF,64); { SettingsStore s2; s2.load(); }
-  float bad=1000.0f; memset(EEPROM.mem+PROFILE_VALUES_ADDRESS,0xFF,PROFILE_RECORD_SIZE); memcpy(EEPROM.mem+10,&bad,4); { SettingsStore s2; CHECK(s2.load().loss==DEFAULT_LOSS_ML); }
-  bad=-3.0f; memset(EEPROM.mem+PROFILE_VALUES_ADDRESS,0xFF,PROFILE_RECORD_SIZE); memcpy(EEPROM.mem+10,&bad,4); { SettingsStore s2; CHECK(s2.load().loss==DEFAULT_LOSS_ML); }
-  bad=42.5f; memset(EEPROM.mem+PROFILE_VALUES_ADDRESS,0xFF,PROFILE_RECORD_SIZE); memcpy(EEPROM.mem+10,&bad,4); { SettingsStore s2; CHECK(s2.load().loss==42.5f); }
+  // The loss in the record of the profile: out of its range it is the default; a profile without its record takes its defaults (the
+  // bytes 10..13, which held the loss before the records, are not read)
+  auto lossInRecord=[](float loss){ uint8_t *r=EEPROM.mem+PROFILE_VALUES_ADDRESS; memcpy(r+7,&loss,4); uint8_t sum=0;
+    for(int i=0;i<PROFILE_RECORD_SIZE-1;i++) sum=(uint8_t)(sum+r[i]); r[PROFILE_RECORD_SIZE-1]=(uint8_t)~sum; };
+  lossInRecord(1000.0f); { SettingsStore s2; CHECK(s2.load().loss==DEFAULT_LOSS_ML); }
+  lossInRecord(-3.0f); { SettingsStore s2; CHECK(s2.load().loss==DEFAULT_LOSS_ML); }
+  lossInRecord(42.5f); { SettingsStore s2; CHECK(s2.load().loss==42.5f); }
+  float old=42.5f; memset(EEPROM.mem+PROFILE_VALUES_ADDRESS,0xFF,PROFILE_RECORD_SIZE); memcpy(EEPROM.mem+10,&old,4); { SettingsStore s2; CHECK(s2.load().loss==DEFAULT_LOSS_ML); }
   { memset(EEPROM.mem,0xFF,64); CoffeeMachine m3; t=1000; m3.begin(); CHECK(heaterSetpoint(m3)==DEFAULT_TEMPERATURE+TEMPERATURE_OFFSET); }   // regulated on the probe
   printf("calibration: ok\n");
 }

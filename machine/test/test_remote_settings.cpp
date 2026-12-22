@@ -142,7 +142,7 @@ int main() {
     store.saveRemote(back);
     CHECK(EEPROM.mem[BOILER_ADDRESS] == BOILER_OFF && store.load().boiler == 0);
   }
-  // the area of before the screen off (9 bytes): its values are kept, the screen off is the default
+  // a shorter area, as a firmware of before the screen off wrote it (9 bytes, its checksum at the ninth), is not read: the defaults
   {
     uint8_t old[10] = {0x5E, 7, 0, 12, 60, 45, 7, 4, 0, 0xFF};
     uint8_t sum = 0;
@@ -150,12 +150,13 @@ int main() {
     old[8] = (uint8_t)~sum;
     memcpy(EEPROM.mem + SETTINGS_REMOTE_ADDRESS, old, 10);
     const Settings o = store.load();
-    CHECK(o.tempOffset == 7 && o.scaleStopGain == 7 && o.flowStopGain == 4 && o.screenOffMinutes == STANDBY_SCREEN_OFF_MINUTES);
-    // a pump level of the old minimum (42) in the record of a profile is raised to the new one, not dropped to the profile's level (0)
+    CHECK(o.tempOffset == TEMPERATURE_OFFSET && o.scaleStopGain == SCALE_STOP_GAIN_TENTHS && o.flowStopGain == STOP_DELAY_GAIN_TENTHS);
+    CHECK(o.screenOffMinutes == STANDBY_SCREEN_OFF_MINUTES);
+    // a pump level under the minimum in the record of a profile is the level of the profile (0); 0 and a valid level are kept
     Settings low = store.load(); low.preinfusionPump = 42; store.save(low);
-    CHECK(store.load().preinfusionPump == PREINFUSION_PUMP_MIN);
-    low.preinfusionPump = 0; store.save(low);
     CHECK(store.load().preinfusionPump == 0);
+    low.preinfusionPump = PREINFUSION_PUMP_MIN; store.save(low);
+    CHECK(store.load().preinfusionPump == PREINFUSION_PUMP_MIN);
     low.preinfusionPump = 60; store.save(low);   // as the tests below expect it
     store.saveRemote(back);
   }
@@ -173,32 +174,6 @@ int main() {
   store.saveRemote(back);
   EEPROM.mem[SETTINGS_REMOTE_ADDRESS + 1] ^= 1;
   CHECK(store.load().tempOffset == TEMPERATURE_OFFSET);
-
-  // the area of the firmware of before the gain of the scale (7 bytes: five values and their checksum): the five are kept, the gain is
-  // the default
-  {
-    uint8_t old[7] = {0x5E, 7, 0, 12, 60, 45, 0};
-    uint8_t sum = 0;
-    for (int i = 0; i < 6; i++) sum = (uint8_t)(sum + old[i]);
-    old[6] = (uint8_t)~sum;
-    memcpy(EEPROM.mem + SETTINGS_REMOTE_ADDRESS, old, 7);
-    EEPROM.mem[SETTINGS_REMOTE_ADDRESS + 7] = 0xFF;   // the byte after it, blank
-    const Settings o = store.load();
-    CHECK(o.tempOffset == 7 && o.standbyMinutes == 0 && o.steamTimeoutMinutes == 12 && o.preinfusionPump == 60);
-    CHECK(o.preinfusionTimeout == 45 && o.scaleStopGain == SCALE_STOP_GAIN_TENTHS && o.flowStopGain == STOP_DELAY_GAIN_TENTHS);
-  }
-
-  // the area of before the gain of the flow sensors (8 bytes): the gain of the scale is kept too
-  {
-    uint8_t old[8] = {0x5E, 7, 0, 12, 60, 45, 8, 0};
-    uint8_t sum = 0;
-    for (int i = 0; i < 7; i++) sum = (uint8_t)(sum + old[i]);
-    old[7] = (uint8_t)~sum;
-    memcpy(EEPROM.mem + SETTINGS_REMOTE_ADDRESS, old, 8);
-    EEPROM.mem[SETTINGS_REMOTE_ADDRESS + 8] = 0xFF;
-    const Settings o = store.load();
-    CHECK(o.tempOffset == 7 && o.preinfusionTimeout == 45 && o.scaleStopGain == 8 && o.flowStopGain == STOP_DELAY_GAIN_TENTHS);
-  }
 
   // the level of the pre-infusion reaches the profile; 0 leaves the one of the profile
   const ShotProfile asIs = makeAutoProfile(10, 5, 0.0f), low = makeAutoProfile(10, 5, 0.0f, 60);

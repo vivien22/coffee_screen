@@ -258,6 +258,12 @@ entries: add the new one and mark the old one superseded.
 - **Rule.** Still a prototype: no EEPROM versioning or migration. When the layout of the settings changes, change `SETTINGS_MAGIC`:
   the settings take their defaults once. When the layout of the journal or of the curves changes, run
   `pio run -e journal_clear -t upload` once (settings kept).
+- **2026-12-22, asked by the user.** The older layouts `SettingsStore` could still read are removed, as the rule above says: the
+  shorter areas of the settings of the phone (7, 8 and 9 bytes), the values of before the records of the profiles (temperature,
+  volume, pre-infusion, wait, loss and flow limit at the addresses 1..21, given to a profile without a record), and a pump level
+  of 42 or 43 raised to the minimum. A profile without a valid record takes its defaults. Checked first on the machine (`s` and
+  `s @<slot>` for every profile): its area is the one of 10 bytes, every profile has its record, no pump level is under 44; nothing
+  is lost. The addresses of the other values do not change, `SETTINGS_MAGIC` neither.
 - **2026-12-05.** `storage/BootLog` and `platformTrace()` keep why and where the board restarted (restarts of the board powered by
   a phone). It is written 30 s after the start, not at once: the block is not erased at each start of a brown-out loop.
 - **2026-12-06.** Only a slot of 0xFF bytes is a blank journal entry: the reasons DIMMER and OVERPRESSURE were taken for blank

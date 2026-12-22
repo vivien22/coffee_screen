@@ -6,7 +6,11 @@
 #include "Flash.h"
 #include <string.h>
 
-// EEPROM layout: [magic: 1 byte][temperature: int16][volume: int16][pre-infusion: 1 byte][wait: 1 byte][flush: 1 byte][warm: 1 byte][profile: 1 byte][loss: float]
+// EEPROM layout: [magic: 1 byte][not used: 6 bytes][flush: 1 byte][warm: 1 byte][profile: 1 byte][not used: 4 bytes][stop delay: float]
+// [steaming temperature: int16][not used: 2 bytes]
+// The bytes not used held the temperature, the volume, the pre-infusion, the wait, the loss and the flow limit when the machine had one
+// set of values for all the profiles: each profile has its record now (PROFILE_VALUES_ADDRESS), those bytes are neither read nor
+// written, and the other values keep their addresses.
 // The magic byte only tells a written EEPROM from a blank one. There is no migration of older layouts:
 // change the magic value when the layout changes, the settings then take their defaults once.
 static const uint8_t SETTINGS_MAGIC    = 0xA8;   // 0xA8: the pre-infusion is a volume (ml), it was a time (s)
@@ -18,15 +22,16 @@ static const int ADDR_PREINFUSION_WAIT = ADDR_PREINFUSION + 1;
 static const int ADDR_FLUSH            = ADDR_PREINFUSION_WAIT + 1;
 static const int ADDR_WARM             = ADDR_FLUSH + 1;   // 0 (written by the older firmware) or out of range = the default
 static const int ADDR_PROFILE          = ADDR_WARM + 1;    // 1 byte: unused and written as 0 before 2026-12-06 (= the AUTO profile)
-static const int ADDR_LOSS             = ADDR_PROFILE + 1;         // a blank EEPROM (NaN) or an out of range value = the default
+static const int ADDR_LOSS             = ADDR_PROFILE + 1;         // (not used)
 static const int ADDR_STOP_DELAY       = ADDR_LOSS + (int)sizeof(float);   // same: blank = the default (no new magic needed)
 static const int ADDR_STEAMING_TEMP    = ADDR_STOP_DELAY + (int)sizeof(float);   // int16: blank (-1) or out of range = the default (no new magic needed)
-static const int ADDR_FLOW_LIMIT       = ADDR_STEAMING_TEMP + (int)sizeof(int16_t);   // int16 at 20: blank (-1) = off; before the journal (24)
+static const int ADDR_FLOW_LIMIT       = ADDR_STEAMING_TEMP + (int)sizeof(int16_t);   // (not used) at 20; before the journal (24)
 static const int SETTINGS_SIZE         = ADDR_FLOW_LIMIT + (int)sizeof(int16_t);      // 22 bytes, all in the first 1 KB block of the data flash
 static_assert(SETTINGS_SIZE == 22, "the settings area is 0..21: the journal starts at 24 (storage/Journal.h)");
 
-// The settings of the phone: [signature][offset][standby][steaming timeout][pre-infusion pump][pre-infusion timeout][scale gain][flow gain][screen off][checksum]
-// (the areas of before had no screen off, no flow gain, or no gain at all)
+// The settings of the phone: [signature][offset][standby][steaming timeout][not read][not read][scale gain][flow gain][screen off][checksum]
+// (the two bytes not read are the level of the pump and the timeout of the pre-infusion, which each profile has in its record now;
+// saveRemote() still writes them: the area keeps its layout)
 static const uint8_t REMOTE_MAGIC = 0x5E;
 
 // The checksum of an area of `size` bytes (its last byte): of the bytes before it
@@ -43,10 +48,9 @@ static int16_t within(int value, int minimum, int maximum, int standard) {
   return (int16_t)((value >= minimum && value <= maximum) ? value : standard);
 }
 
-// The level of the pump in the pre-infusion: 0 (the profile's) or PREINFUSION_PUMP_MIN..100. A level stored under the minimum (42 or 43,
-// the minimum of before 2026-12-08) is raised to it, not dropped to the level of the profile (often 100 %).
+// The level of the pump in the pre-infusion: 0 (the profile's) or PREINFUSION_PUMP_MIN..100
 static int16_t pumpLevel(int value) {
-  return value >= 42 && value < PREINFUSION_PUMP_MIN ? PREINFUSION_PUMP_MIN : within(value, PREINFUSION_PUMP_MIN, PUMP_LEVEL_FULL, 0);
+  return within(value, PREINFUSION_PUMP_MIN, PUMP_LEVEL_FULL, 0);
 }
 
 // The duration of the "Time" profile: the stored one, or the default
@@ -99,29 +103,20 @@ static void loadRemote(Settings &settings) {
   for (int i = 0; i < SETTINGS_REMOTE_SIZE; i++) {
     image[i] = flashRead(SETTINGS_REMOTE_ADDRESS + i);
   }
-  // The size of the area as it was written, the longest first (an older firmware wrote a shorter one); 0: never written
-  int size = 0;
-  for (int candidate = SETTINGS_REMOTE_SIZE; candidate >= SETTINGS_REMOTE_OLD_SIZE && size == 0; candidate--) {
-    if (image[0] == REMOTE_MAGIC && image[candidate - 1] == remoteChecksum(image, candidate)) {
-      size = candidate;
-    }
-  }
-  const bool five = size > 0;
+  // Without its signature and its checksum the area was never written (or is damaged): the defaults
+  const bool valid = image[0] == REMOTE_MAGIC && image[SETTINGS_REMOTE_SIZE - 1] == remoteChecksum(image, SETTINGS_REMOTE_SIZE);
 
-  settings.tempOffset = within(five ? image[1] : -1, 0, TEMPERATURE_OFFSET_MAX, TEMPERATURE_OFFSET);
-  settings.standbyMinutes = within(five ? image[2] : -1, 0, STANDBY_MINUTES_MAX, STANDBY_MINUTES);
-  settings.steamTimeoutMinutes = within(five ? image[3] : -1, 0, STEAM_TIMEOUT_MINUTES_MAX, STEAM_TIMEOUT_MINUTES);
-  settings.preinfusionPump = pumpLevel(five ? image[4] : -1);
-  settings.preinfusionTimeout = within(five ? image[5] : -1, PREINFUSION_TIMEOUT_MIN_SECONDS,
-                                       PREINFUSION_TIMEOUT_MAX_SECONDS, profilePreinfusionTimeoutSeconds());
-  settings.scaleStopGain = within(size >= 8 ? image[6] : -1, 0, STOP_GAIN_MAX_TENTHS, SCALE_STOP_GAIN_TENTHS);
-  settings.flowStopGain = within(size >= 9 ? image[7] : -1, 0, STOP_GAIN_MAX_TENTHS, STOP_DELAY_GAIN_TENTHS);
-  settings.screenOffMinutes = within(size >= 10 ? image[8] : -1, 0, STANDBY_MINUTES_MAX, STANDBY_SCREEN_OFF_MINUTES);
+  settings.tempOffset = within(valid ? image[1] : -1, 0, TEMPERATURE_OFFSET_MAX, TEMPERATURE_OFFSET);
+  settings.standbyMinutes = within(valid ? image[2] : -1, 0, STANDBY_MINUTES_MAX, STANDBY_MINUTES);
+  settings.steamTimeoutMinutes = within(valid ? image[3] : -1, 0, STEAM_TIMEOUT_MINUTES_MAX, STEAM_TIMEOUT_MINUTES);
+  settings.scaleStopGain = within(valid ? image[6] : -1, 0, STOP_GAIN_MAX_TENTHS, SCALE_STOP_GAIN_TENTHS);
+  settings.flowStopGain = within(valid ? image[7] : -1, 0, STOP_GAIN_MAX_TENTHS, STOP_DELAY_GAIN_TENTHS);
+  settings.screenOffMinutes = within(valid ? image[8] : -1, 0, STANDBY_MINUTES_MAX, STANDBY_SCREEN_OFF_MINUTES);
   settings.boiler = flashRead(BOILER_ADDRESS) == BOILER_OFF ? 0 : 1;
 }
 
 // Reads the settings. A blank or unknown EEPROM gives the defaults (and writes them); a stored value out of its
-// limits is brought back to the nearest limit.
+// limits takes its default.
 Settings SettingsStore::load() const {
   Settings settings = {};
 
@@ -131,14 +126,7 @@ Settings SettingsStore::load() const {
 
   const bool written = flashRead(ADDR_MAGIC) == SETTINGS_MAGIC;
   if (written) {
-    // Saved values, clamped to their valid range
-    flashGet(ADDR_TEMPERATURE, settings.temperature);
-    flashGet(ADDR_VOLUME, settings.volume);
-    settings.temperature = constrain(settings.temperature, VALUE_MIN, TEMPERATURE_MAX);
-    settings.volume = constrain(settings.volume, VALUE_MIN, VOLUME_MAX);
-    const int preinfusion = flashRead(ADDR_PREINFUSION);
-    settings.preinfusion = (preinfusion == PREINFUSION_AUTO) ? PREINFUSION_AUTO : constrain(preinfusion, VALUE_MIN, PREINFUSION_MAX_ML);
-    settings.preinfusionWait = constrain(flashRead(ADDR_PREINFUSION_WAIT), VALUE_MIN, PREINFUSION_WAIT_MAX_SECONDS);
+    // Saved values; one out of its range takes its default
     settings.flush = flashRead(ADDR_FLUSH);
     if (settings.flush < FLUSH_MIN_SECONDS || settings.flush > FLUSH_MAX_SECONDS) {
       settings.flush = DEFAULT_FLUSH_SECONDS;
@@ -153,46 +141,22 @@ Settings SettingsStore::load() const {
     if (settings.steamingTemperature < VALUE_MIN || settings.steamingTemperature > TEMPERATURE_MAX) {
       settings.steamingTemperature = DEFAULT_STEAMING_TEMPERATURE;
     }
-    flashGet(ADDR_FLOW_LIMIT, settings.flowLimit);
-    if (settings.flowLimit != 0 && (settings.flowLimit < FLOW_LIMIT_MIN_TENTHS || settings.flowLimit > FLOW_LIMIT_MAX_TENTHS)) {
-      settings.flowLimit = DEFAULT_FLOW_LIMIT_TENTHS;   // blank (-1) or out of range: the default (0 = no limit)
-    }
-    flashGet(ADDR_LOSS, settings.loss);
-    if (!(settings.loss >= 0.0f && settings.loss <= LOSS_MAX_ML)) {   // false for NaN too
-      settings.loss = DEFAULT_LOSS_ML;
-    }
   } else {
     // Blank or unknown EEPROM: defaults, written at once
-    settings.temperature = DEFAULT_TEMPERATURE;
     settings.steamingTemperature = DEFAULT_STEAMING_TEMPERATURE;
-    settings.volume = profileVolumeMl();
-    settings.preinfusion = profilePreinfusionMl();
-    settings.preinfusionWait = profileWaitSeconds();
     settings.flush = DEFAULT_FLUSH_SECONDS;
     settings.warm = DEFAULT_WARM_ML;
-    settings.loss = DEFAULT_LOSS_ML;
-    settings.flowLimit = DEFAULT_FLOW_LIMIT_TENTHS;
     settings.profile = profileIndexOfSlot(0);   // the AUTO profile
   }
 
-  // The values of each profile. A profile without a record gets its defaults; on a machine that had ONE set of values for all (before
-  // 2026-12-08), its temperature and loss go to every profile, the rest to "Ascaso" and "Const Flow", which shared them.
-  const ProfileValues shared = settings.current();
+  // The values of each profile: its record, or its defaults without one (blank EEPROM, damaged record)
   bool missing = !written;
   for (uint8_t slot = 0; slot < PROFILE_SLOTS; slot++) {
     if (written && loadProfile(slot, settings.stored[slot])) {
       continue;
     }
     missing = true;
-    ProfileValues values = profileDefaults(slot);
-    if (written) {
-      values.temperature = shared.temperature;
-      values.loss = shared.loss;
-      if (slot == 0 || slot == 4) {   // "Ascaso" and "Const Flow"
-        values = shared;
-      }
-    }
-    settings.stored[slot] = values;
+    settings.stored[slot] = profileDefaults(slot);
   }
   settings.apply(settings.stored[settings.slot()]);
 
@@ -207,15 +171,7 @@ Settings SettingsStore::load() const {
 void SettingsStore::save(const Settings &settings) const {
   uint8_t image[SETTINGS_SIZE];
   for (int i = 0; i < SETTINGS_SIZE; i++) {
-    image[i] = flashRead(i);   // the stop delay has its own writes; the places of the values now kept per profile are left as they are
-  }
-  if (image[ADDR_MAGIC] != SETTINGS_MAGIC) {   // a blank EEPROM: the former places take the values too
-    memcpy(image + ADDR_TEMPERATURE, &settings.temperature, sizeof(int16_t));
-    memcpy(image + ADDR_VOLUME, &settings.volume, sizeof(int16_t));
-    image[ADDR_PREINFUSION] = (uint8_t)settings.preinfusion;
-    image[ADDR_PREINFUSION_WAIT] = (uint8_t)settings.preinfusionWait;
-    memcpy(image + ADDR_LOSS, &settings.loss, sizeof(float));
-    memcpy(image + ADDR_FLOW_LIMIT, &settings.flowLimit, sizeof(int16_t));
+    image[i] = flashRead(i);   // the stop delay has its own writes; the bytes not used are left as they are
   }
 
   image[ADDR_MAGIC] = SETTINGS_MAGIC;

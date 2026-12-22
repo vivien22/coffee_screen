@@ -2,7 +2,7 @@
   SettingsStore: the settings (model/Settings.h) and the values the machine learns, as they are kept in the data flash.
 
   It knows WHERE each value is and how it is checked when read back: a magic byte tells a written flash from a blank one, a blank
-  or unknown flash gives the defaults, and a stored value is always brought back into its valid range. No migration of older
+  or unknown flash gives the defaults, and a stored value out of its valid range takes its default. No migration of older
   layouts. It does not decide WHEN to write: the machine and storage/StorageScheduler.h do.
 
   Every read and write goes through Flash.h, each save in ONE block operation of the data flash (none when nothing changed).
@@ -14,11 +14,9 @@
 
 // Where the settings of the phone are in the EEPROM: after the journal and its curves, in what was free (tools/journal_clear.cpp
 // erases up to here only). A signature, the eight values and a checksum: without both (never written: the content of such an area is
-// not known) the eight values are the defaults. The shorter areas of before (7 bytes: five values; 8 bytes: with the gain of the
-// scale; 9 bytes: with both gains) are still read: their values are kept, the missing ones take their defaults.
+// not known) the values are the defaults.
 static const int SETTINGS_REMOTE_ADDRESS = 8100;
 static const int SETTINGS_REMOTE_SIZE = 10;     // the whole area up to the log of the restarts (8110)
-static const int SETTINGS_REMOTE_OLD_SIZE = 7;   // the shortest area still read
 
 // The stop delay learned on the scale (float, seconds; volume/ScaleVolume.h): after the settings of the phone, out of what
 // journal_clear erases. Blank (NaN) or out of range = SCALE_STOP_DELAY_DEFAULT_S.
