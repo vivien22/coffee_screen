@@ -82,7 +82,7 @@ struct __attribute__((packed)) JournalEntry {
   uint8_t loss;          // the loss (CAL) used, in ml, rounded (up to 255: LOSS_MAX_ML is 200)
   uint8_t cup;           // final volume shown (ml): In - Out - loss
   uint8_t cal;           // the cup weight (g = ml) entered in CAL and validated, 0 = not entered
-  uint8_t delay100;      // the delay of the stop before the target, in hundredths of a second of flow
+  uint8_t delay100;      // the delay of the stop before the target, in hundredths of a second of flow (255: 2.55 s or more)
   uint8_t tempStart;     // temperature shown at the start of the extraction (degrees C)
   uint8_t tempEnd;       // temperature shown when the entry was written (a few seconds after the end)
 };

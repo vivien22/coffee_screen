@@ -344,7 +344,7 @@ temperature at the end is the one of that moment), so a power cut in the middle 
 | in, out, net | the water counted by the In and the Out sensor (ml), and In − Out |
 | loss, cup | the loss used, and the final volume shown: In − Out − loss |
 | cal | the cup weight entered in the CAL parameter and validated (g = ml); written afterwards into the entry of that extraction, only if the weight was changed, otherwise nothing (0 in the EEPROM, not printed) |
-| delay | the delay of the stop before the target used (seconds of flow) |
+| delay | the delay of the stop before the target used (seconds of flow; 2.55 stands for 2.55 s or more, which only the delay of the scale reaches) |
 | temperatures | the temperature shown at the start of the extraction and when the entry was written (a few seconds after the end), °C |
 | pass | the longest pass of the loop while the pump ran (the pump regulation is due every 50 ms), in steps of 2 ms, 6 bits (up to 126 ms); at the very end of the line: `\| pass 16 ms` (since 2026-12-09; the entries before it, and the extractions without it, say nothing). Kept in the free bits of the entry: same layout, no `journal_clear` |
 

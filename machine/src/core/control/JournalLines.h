@@ -55,7 +55,9 @@ inline JournalEntry extractionLine(const StartSettings &started, const Extractio
   entry.outTenths = (uint16_t)(v.outMl * 10.0f + 0.5f);
   entry.loss = (uint8_t)constrain(v.lossMl + 0.5f, 0.0f, 255.0f);
   entry.cup = (uint8_t)v.cupMl;
-  entry.delay100 = (uint8_t)(v.stopDelaySeconds * 100.0f + 0.5f);
+  // One byte: 2.55 s at most. The delay of the flow never gets there (STOP_DELAY_MAX_S), the one of the scale can
+  // (SCALE_STOP_DELAY_MAX_S): bounded, a cast alone would wrap it (3.00 s read as 0.44)
+  entry.delay100 = (uint8_t)constrain(v.stopDelaySeconds * 100.0f + 0.5f, 0.0f, 255.0f);
   entry.tempEnd = v.tempEnd;
   const uint32_t slowSteps = v.slowPassUs / (SLOW_PASS_STEP_MS * 1000UL);
   entry.slowPass = (uint8_t)(slowSteps < SLOW_PASS_MAX_STEPS ? slowSteps : SLOW_PASS_MAX_STEPS);   // (6 bits)
