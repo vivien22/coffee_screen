@@ -59,6 +59,7 @@
 #include "PhaseSetpoint.h"         // the setpoint of a regulated pump, with the transition of its phase
 #include "OnDemandWater.h"         // what the flush and the warm up count
 #include "ExtractionOutcome.h"     // what it gave and how it ended
+#include "PhaseProgress.h"         // how far a phase is, for the screen
 #include "NoFlowWatch.h"           // the no-flow safety: the pump runs, no water enters
 
 class ExtractionController {
@@ -273,9 +274,6 @@ class ExtractionController {
 
   private:
     friend struct ExtractionControllerTestAccess;   // the host tests (test/stubs/MachineTestAccess.h)
-
-    // Seconds left of a phase (rounded up), given its duration
-    uint16_t secondsLeft(uint32_t phaseDurationMs, uint32_t now) const;
 
     void predictWaterEnd(uint32_t now, const ProfileTarget *volumetric);
 

@@ -1,0 +1,57 @@
+/*
+  PhaseProgress: how far a phase is, as the screen shows it (the countdowns of the fields, the progress arc). Small calculations
+  over a phase of the profile, its time and its water, which the sequencer (ExtractionController) gives: it knows which phase runs.
+
+  Pure logic (no Arduino) (test/test_phase_progress.cpp).
+*/
+
+#pragma once
+#include <stdint.h>
+#include "../../common/model/ShotProfile.h"
+
+// The part of a duration that went by, 0 to 1 (limitMs > 0)
+inline float timePart(uint32_t elapsedMs, uint32_t limitMs) {
+  const float done = elapsedMs / (float)limitMs;
+  return done > 1.0f ? 1.0f : done;
+}
+
+// Seconds left of a duration, rounded up (5, 4, 3, 2, 1); 0 once it has elapsed
+inline uint16_t secondsLeftRoundedUp(uint32_t durationMs, uint32_t elapsedMs) {
+  if (elapsedMs >= durationMs) {
+    return 0;
+  }
+  return (uint16_t)((durationMs - elapsedMs + 999UL) / 1000UL);
+}
+
+// The wait of a profile (s): its pre-infusion phase whose pump is off (the last one if it has several); 0 without
+inline float profileWaitSeconds(const ShotProfile &profile) {
+  float total = 0.0f;
+  for (uint8_t i = 0; i < profile.phaseCount; i++) {
+    const ProfilePhase &phase = profile.phases[i];
+    if (phase.kind == PROFILE_KIND_PREINFUSION && !phase.pumpRuns()) {
+      total = (float)phase.durationSeconds;
+    }
+  }
+  return total;
+}
+
+// What the volume field shows in a pre-infusion, given the water sent since the phase started: the millilitres LEFT to send,
+// rounded up (10, 9, ... 1); in an "Auto" pre-infusion (no volume to reach) the millilitres SENT so far, counting up
+inline uint16_t preinfusionCountdownMl(const ProfilePhase &phase, float sentMl) {
+  const ProfileTarget *pumped = phase.find(PROFILE_TARGET_PUMPED);
+  if (pumped) {
+    const float left = pumped->value - sentMl;
+    return (left > 0.0f) ? (uint16_t)(left + 0.999f) : 0;
+  }
+  return (sentMl > 0.0f) ? (uint16_t)sentMl : 0;
+}
+
+// How far a pre-infusion in volume is (its water), 0 to 1; negative in an "Auto" pre-infusion: nothing tells how far it is
+inline float pumpedPart(const ProfilePhase &phase, float sentMl) {
+  const ProfileTarget *pumped = phase.find(PROFILE_TARGET_PUMPED);
+  if (phase.find(PROFILE_TARGET_RESISTANCE) || !pumped || pumped->value <= 0.0f) {
+    return -1.0f;
+  }
+  const float done = sentMl / pumped->value;
+  return done < 0.0f ? 0.0f : (done > 1.0f ? 1.0f : done);
+}

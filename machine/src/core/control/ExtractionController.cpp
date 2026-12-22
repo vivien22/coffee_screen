@@ -153,8 +153,7 @@ float ExtractionController::timedProgress(uint32_t now) const {
   if (state_ != EXTRACTION_MANUAL || phaseLimitMs() == 0) {
     return -1.0f;
   }
-  const float done = (uint32_t)(now - phaseStartedAt_) / (float)phaseLimitMs();
-  return done > 1.0f ? 1.0f : done;
+  return timePart(phaseMs(now), phaseLimitMs());
 }
 
 // The reason why the extraction ended, with the phase it was in: the first reason is kept
@@ -281,14 +280,7 @@ void ExtractionController::stop(ExtractionState finalState) {
 }
 
 float ExtractionController::waitTotalSeconds() const {
-  float total = 0.0f;   // the wait of the profile: the pre-infusion phase whose pump is off
-  for (uint8_t i = 0; i < profile_.phaseCount; i++) {
-    const ProfilePhase &phase = profile_.phases[i];
-    if (phase.kind == PROFILE_KIND_PREINFUSION && !phase.pumpRuns()) {
-      total = (float)phase.durationSeconds;
-    }
-  }
-  return total;
+  return profileWaitSeconds(profile_);
 }
 
 float ExtractionController::waitElapsedSeconds(uint32_t now) const {
@@ -304,20 +296,13 @@ float ExtractionController::waitElapsedSeconds(uint32_t now) const {
 }
 
 float ExtractionController::preinfusionProgress(uint32_t now) {
-  float done;
   if (state_ == EXTRACTION_PREINFUSION) {
-    const ProfilePhase &phase = profile_.phases[phaseIndex_];
-    const ProfileTarget *pumped = phase.find(PROFILE_TARGET_PUMPED);
-    if (phase.find(PROFILE_TARGET_RESISTANCE) || !pumped || pumped->value <= 0.0f) {
-      return -1.0f;   // "Auto"
-    }
-    done = (cup_.source().waterLiveMl() - phaseStartWaterMl_) / pumped->value;
-  } else if (state_ == EXTRACTION_PREINFUSION_WAIT && phaseLimitMs() > 0) {
-    done = (uint32_t)(now - phaseStartedAt_) / (float)phaseLimitMs();
-  } else {
-    return -1.0f;
+    return pumpedPart(phase(), cup_.source().waterLiveMl() - phaseStartWaterMl_);   // negative in "Auto"
   }
-  return constrain(done, 0.0f, 1.0f);
+  if (state_ == EXTRACTION_PREINFUSION_WAIT && phaseLimitMs() > 0) {
+    return timePart(phaseMs(now), phaseLimitMs());
+  }
+  return -1.0f;
 }
 
 float ExtractionController::onDemandProgress(uint32_t now) {
@@ -576,16 +561,9 @@ void ExtractionController::updateCountdowns(uint32_t now, uint8_t flags) {
   phaseSecondsLeft_ = 0;
   preinfusionMlLeft_ = 0;
   if (state_ == EXTRACTION_PREINFUSION) {
-    const ProfileTarget *pumped = profile_.phases[phaseIndex_].find(PROFILE_TARGET_PUMPED);
-    const float sent = cup_.source().waterMl() - phaseStartWaterMl_;
-    if (pumped) {
-      const float left = pumped->value - sent;
-      preinfusionMlLeft_ = (left > 0.0f) ? (uint16_t)(left + 0.999f) : 0;
-    } else {
-      preinfusionMlLeft_ = (sent > 0.0f) ? (uint16_t)sent : 0;   // "Auto": nothing to count down, the water sent counts up
-    }
+    preinfusionMlLeft_ = preinfusionCountdownMl(phase(), cup_.source().waterMl() - phaseStartWaterMl_);   // "Auto": the water sent, counting up
   } else if (flags & PHASE_COUNTDOWN) {
-    phaseSecondsLeft_ = secondsLeft(phaseLimitMs(), now);
+    phaseSecondsLeft_ = secondsLeftRoundedUp(phaseLimitMs(), phaseMs(now));
   }
 }
 
@@ -649,15 +627,6 @@ void ExtractionController::predictWaterEnd(uint32_t now, const ProfileTarget *vo
     secondsLeft = elapsedMs < limitMs ? (limitMs - elapsedMs) / 1000.0f : 0.0f;
   }
   waterEnd_.step(mlLeft, cup_.source().cupRateMlPerSec(), secondsLeft);
-}
-
-// Seconds left in a phase that started at phaseStartedAt_, rounded up; 0 once it has elapsed
-uint16_t ExtractionController::secondsLeft(uint32_t phaseDurationMs, uint32_t now) const {
-  const uint32_t phaseElapsedMs = (uint32_t)(now - phaseStartedAt_);
-  if (phaseElapsedMs >= phaseDurationMs) {
-    return 0;
-  }
-  return (uint16_t)((phaseDurationMs - phaseElapsedMs + 999UL) / 1000UL);
 }
 
 // Flow of the water that has to be heated, used by the model of the boiler (boiler/BoilerControl.h): In - Out, never below 0. In is the flow of the
