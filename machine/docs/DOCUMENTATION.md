@@ -907,6 +907,9 @@ Valve open, no pressure (In -> scale): 1.17 -> 1.33, 1.30 -> 1.48, 1.60 -> 1.70,
   `real = 0.906 x read + 0.266 ml/s + 0.0159 ml/s per bar over 5 bar`, applied only while the sensor gives pulses. It leaves
   0.01 ml/s (valve closed) and 0.04 ml/s (valve open) of error on these points, 0.18 and 0.13 before. Nothing was measured under
   0.6 ml/s nor over 5.3 ml/s, nor at a high flow against a high pressure (the pump cannot give it with the valve closed).
+- The whole report of that day (every point, the effect of the pressure, the OPV, what it changes for the cup without the scale,
+  what is left open) is [`calibration/flow_in_out_2026-12-22.md`](calibration/flow_in_out_2026-12-22.md), with its raw points
+  (`.csv`) and the journal of the coffees; `tools/flow_in_correction.py` fits the correction again from the points and draws its chart.
 - To check or redo it: the same two console steps; with the correction in force the In of their line must agree with the scale
   (checked the same day, boiler still cool: 3.49 ml/s for 3.50 g/s and 1.79 for 1.80, valve open).
 - `c flow [level] open` is to be run with the boiler COLD: hot (90 °C), with no pressure at the grouphead, part of the water leaves
