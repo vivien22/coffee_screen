@@ -382,6 +382,9 @@ entries: add the new one and mark the old one superseded.
   it until a reboot; journalled. The limit is 12 bar (11 until 2026-12-11, asked by the user); since 2026-12-11 (asked) a reading
   over the range while the pump runs counts too.
 - **2026-12-11, asked by the user.** The OPV step of the calibration stops at 11.5 bar (10.5 before).
+- **2026-12-22, agreed by the user (found by a review).** `s <name> <value>` answers `ERR busy` during a calibration (`c opv`,
+  `c filter`, `c flow`), as during an extraction: the change wrote the data flash at once (two block operations, about 100 ms
+  without a look at the pressure) while the pump pushed against the closed valve.
 - **2026-12-22, asked by the user.** Option `open` of `c flow`: valve open, no portafilter, the water of the grouphead weighed.
   Reason: the weighed series with the closed valve (below) showed that Out agrees with the scale and that IN reads 0.16 to 0.21 ml/s
   too little from 0.6 to 2.2 ml/s (flow = 0.97 x In + 0.23 ml/s); a coffee runs from 2.3 to 4.4 ml/s, and the factor of In was

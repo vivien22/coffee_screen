@@ -1461,6 +1461,9 @@ static void pressureCalibration(){
   CHECK(Serial.out.find("CAL OPV: valve closed")==0);
   for(int i=0;i<5;i++){ flowOf(m).in+=0.5f; pressureWindows(m,5.0f,1); }
   CHECK(PUMPON && pins[PIN_VALVE_RELAY]==0 && extractionOf(m).pumpLevel()==PUMP_LEVEL_FULL && !controlOf(m).flashQuiet());
+  { // no setting is changed meanwhile (it would write the data flash, the pump running); the list is still answered
+    const uint8_t before=settings(m).temperature; Serial.out.clear(); Serial.in="s temp 90\n"; pressureWindows(m,5.0f,1);
+    CHECK(Serial.out=="ERR busy\n" && settings(m).temperature==before && PUMPON); Serial.out.clear(); }
   Serial.out.clear(); pressStart(m); step(m,20);
   CHECK(!PUMPON && extractionOf(m).pumpLevel()==0 && !extractionOf(m).isActive() && Serial.out.find("CAL stopped: button")==0);
   // a filter, stopped from the console; a bad level; nothing to stop

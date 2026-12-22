@@ -57,8 +57,12 @@ class ConsoleCommands {
     void answerRequests(uint32_t now);   // p, e, h and d, those that were asked
 
   private:
-    // Something runs, or has just ended (its end is not published yet): nothing may be changed from the console
-    bool busy() const { const MachineSnapshot &s = m_.snapshot; return s.steaming || s.cooldown || s.active || s.settlePending; }
+    // Something runs, or has just ended (its end is not published yet): nothing may be changed from the console. A calibration
+    // counts: a setting changed then would write the data flash at once, the pump running against the closed valve.
+    bool busy() const {
+      const MachineSnapshot &s = m_.snapshot;
+      return s.steaming || s.cooldown || s.active || s.settlePending || s.calibrating;
+    }
     void calibratePressureZero();   // "c zero": the transducer reads 0 bar now
 
     Modules m_;
