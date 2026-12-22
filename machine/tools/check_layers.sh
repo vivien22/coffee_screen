@@ -23,7 +23,7 @@ storage:  config model platform                                       # the data
 control:  config model platform drivers pump boiler volume storage    # the extraction, the modes, the learning, MachineControl that owns them: never the user side
 display:  config model                                                # drawing: shows plain data, decides nothing
 ui:       config model drivers display                                # the user side: its buttons and its screen; asks through model/MachineRequests.h
-console:  config model platform drivers pump storage src              # the serial line: reads the snapshot, asks through model/ConsoleRequests.h (drivers: the encoder counters of e; pump: formatFixed())
+console:  config model platform drivers storage src                   # the serial line: reads the snapshot, asks through model/ConsoleRequests.h (drivers: the encoder counters of e)
 app:      model platform storage control ui console                   # the composition: owns the control, the interface and the console, orders the pass; touches no module of the control
 sketch:   config platform app                                         # coffee_screen.ino: setup() and loop()
 '

@@ -5,7 +5,7 @@
 #include "RemoteSettings.h"
 #include "../core/storage/BootLog.h"
 #include "../hw/drivers/CJMCU111.h"
-#include "../core/pump/PressureCalibration.h"   // formatFixed()
+#include "../hw/platform/FormatFixed.h"
 #include "../hw/platform/ConsoleOut.h"
 #include <stdlib.h>
 #include <string.h>

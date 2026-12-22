@@ -22,6 +22,7 @@
 #include <Arduino.h>
 #include "../../common/config/Config.h"
 #include "../../common/model/PressureCalibrationStep.h"   // PRESSURE_CAL_NONE, _OPV, _FILTER: the console names them too
+#include "../../hw/platform/FormatFixed.h"                // formatFixed(): the numbers of the lines
 
 class PressureCalibration {
   public:
@@ -98,6 +99,3 @@ class PressureCalibration {
     void updateFilter(uint32_t now, float bar, float rawBar, uint32_t windows, float inMl, float outMl);
     void finishFilter(bool atLimit);
 };
-
-// "9.42" (two decimals) or "9.4" (one), no float printing (the board's printf has none): used by the lines of the calibration
-void formatFixed(char *out, size_t size, float value, uint8_t decimals);

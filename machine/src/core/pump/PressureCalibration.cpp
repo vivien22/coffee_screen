@@ -2,22 +2,10 @@
 
 #include "PressureCalibration.h"
 #include "PressureControl.h"   // driveOfPumpLevel(): the units of the gains
+#include "../../hw/platform/FormatFixed.h"
 #include <stdio.h>
 #include <string.h>
 #include <math.h>
-
-void formatFixed(char *out, size_t size, float value, uint8_t decimals) {
-  const long scale = decimals >= 2 ? 100 : (decimals == 1 ? 10 : 1);
-  const long scaled = lroundf(value * scale);
-  const long whole = labs(scaled) / scale;
-  const long part = labs(scaled) % scale;
-  const char *sign = scaled < 0 ? "-" : "";
-  if (decimals == 0) {
-    snprintf(out, size, "%s%ld", sign, whole);
-  } else {
-    snprintf(out, size, decimals >= 2 ? "%s%ld.%02ld" : "%s%ld.%ld", sign, whole, part);
-  }
-}
 
 void PressureCalibration::say(const char *text) {
   strncpy(line_, text, sizeof(line_) - 1);

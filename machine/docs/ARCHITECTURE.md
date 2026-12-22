@@ -28,7 +28,7 @@ line per include the table does not allow, and refuses a table with a cycle). `t
 |---|---|---|
 | `config/` | The constants: `Pins.h` (wiring), `Tuning.h` (limits, defaults, thresholds, calibrations, safeties, regulations), `UiConfig.h` (gestures, screen durations, animations). `Config.h` includes the three. | nothing |
 | `model/` | Plain data every layer shares, and the interfaces between the sides: `Settings`, `ShotProfile` / `Profiles.h`, `ExtractionState.h`, `MachineSnapshot.h`, `MachineRequests.h`, `ConsoleRequests.h`. Knows nobody. | `config` |
-| `platform/` | What is specific to the board: interrupts of the flow pulses, watchdog, trace of where the loop is, ADC timer of the pressure, I2C bus of the dimmer, console output, performance trace. | `config` |
+| `platform/` | What is specific to the board: interrupts of the flow pulses, watchdog, trace of where the loop is, ADC timer of the pressure, I2C bus of the dimmer, console output and the text of its numbers, performance trace. | `config` |
 | `drivers/` | One sensor or actuator each: encoder, buttons, steam switch, probe, flow sensor, pressure sensor and its filter, pump dimmer. | `config platform` |
 | `pump/` | How the pump is driven: SSR, valve, lock, the regulations (flow limit, pressure, constant flow), the calibration of the pressure. Pure logic over the drivers. | `config model platform drivers` |
 | `boiler/` | The heater relay, the model of the boiler that gives its power, the cooldown after the steam. | `config model platform drivers` |
@@ -37,7 +37,7 @@ line per include the table does not allow, and refuses a table with a cycle). `t
 | `control/` | The extraction, the modes, the learning, the journal of an extraction, and `MachineControl`, which owns them. Never the user's side. | all of the above |
 | `display/` | Drawing: shows plain data, decides nothing. Reads the draft of the settings through `DraftView.h`. | `config model` |
 | `ui/` | The user's side: gestures, settings mode, draft of the settings, what the screen is fed with. Asks through `model/MachineRequests.h`. | `config model drivers display` |
-| `console/` | The USB serial line: letters and lines read, answers, names and limits of the settings of the phone. Reads the snapshot, asks through `model/ConsoleRequests.h`. | `config model platform drivers pump storage` and `src/Version.h` |
+| `console/` | The USB serial line: letters and lines read, answers, names and limits of the settings of the phone. Reads the snapshot, asks through `model/ConsoleRequests.h`. | `config model platform drivers storage` and `src/Version.h` |
 | `app/` | The composition: `CoffeeMachine` owns the control, the interface and the console, and orders the pass. Touches no module of the control. | `model platform storage control ui console` |
 | `coffee_screen.ino` | `setup()` and `loop()`. | `config platform app` |
 

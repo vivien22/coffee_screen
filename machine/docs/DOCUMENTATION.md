@@ -1458,6 +1458,7 @@ src/
   platform/
     Platform, DimmerBus    what is specific to the board (watchdog, interrupts, ADC timer of the pressure, I2C of the dimmer)
     ConsoleOut             console text that never blocks the loop
+    FormatFixed            a number as text for the console lines, without the float printing of printf
     Perf                   the performance trace (longest loop pass, drawing, flash operation), printed by the console command p
 test/                      host tests (run.sh, stubs, mocks)
 tools/                     screen pictures (render_screens), fonts (generate_fonts), icons (compress_icons, png_to_icon.ps1), size and RAM budget (check_flash), layers (check_layers)
