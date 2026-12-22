@@ -20,8 +20,8 @@ class Screen : public Adafruit_GC9A01A {
     // sends 32-bit words with two in flight, but it overwrites the buffer with the bytes received, so the buffer is rewritten before
     // every chunk. Called only between startWrite() and endWrite() (CS low, transaction open) and after setAddrWindow() (DC data),
     // like the library's own calls. The host tests keep the library calls (the stub GFX draws into a frame buffer).
-    // TO CONFIRM ON THE BOARD: the byte order of transfer(buffer). The core sets BYSW (byte swap) for MSB first, so the bytes should
-    // leave in memory order, high byte of the color first as the GC9A01 wants; wrong colors would show at once if not.
+    // Byte order of transfer(buffer): the core sets BYSW (byte swap) for MSB first, so the bytes leave in memory order, the high
+    // byte of the color first as the GC9A01 wants; the colors are right on the board.
 #ifdef ARDUINO_STUB
     void pushPixels(const uint16_t *colors, uint32_t count) { writePixels(const_cast<uint16_t *>(colors), count); }
     void pushColor(uint16_t color, uint32_t count) { writeColor(color, count); }

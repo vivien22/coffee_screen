@@ -67,7 +67,8 @@ dated notes, no history here.
 - The model of the boiler never stops while the probe is valid: do not skip `heater_.update()` in a new state, pass `heatAllowed`
   false. A state where water goes through the boiler must give its flow, and say whether it is a cooldown.
 - The R4 mechanisms (`oddPass_`, `PerfScope` / `TaskScope`, `platformTrace`, the journal sent in pieces) stay until the ESP32 port.
-  Do not simulate tasks, queues or mutexes on the R4, and do not rework the inside of `ScreenController` for the port.
+  Do not simulate tasks, queues or mutexes on the R4. Adafruit GFX is kept on the ESP32: the core of `ScreenController` stays as
+  it is; only the profile screen and the progress ring leave it, as classes of their own.
 
 ## The data flash
 

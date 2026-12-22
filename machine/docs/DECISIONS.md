@@ -69,9 +69,9 @@ entries: add the new one and mark the old one superseded.
 - **2026-12-21, asked by the user.** The pump starts AT ONCE on the start button, in the very pass of the push: the delay before
   the pump bothered them ("like haptic feedback"). See "Tare and scale". It replaced a start that waited up to 2 s for the tared
   weight.
-- **To confirm (session note of 2026-12-18, not in the project notes).** The user said that double pushes are "no longer current":
-  a parameter is changed in the settings mode. The code still handles the two double pushes above (flush to warm up, leaving the
-  settings mode); removing them has not been asked.
+- **2026-12-22, confirmed by the user.** Both double pushes of the select button are KEPT (the flush turned into a warm up of the
+  cup, leaving the settings mode). A double push is never the way to change a parameter. It closes a session note of 2026-12-18
+  ("double pushes are no longer current").
 
 ## 2. Profiles and the profile screen
 
@@ -220,6 +220,7 @@ entries: add the new one and mark the old one superseded.
   tared weight arrives is not counted. Flush and warm up: no tare. Rule kept from it: never compare a weight from before the tare
   with one from after it. It replaced the start that waited for the tared weight (and the pending start, its cancel by a second
   push, the console "busy" on it).
+- **2026-12-22.** `TARE_WINDOW_MS` and `TARE_ARRIVED_G` are still without a measurement: no weighed extraction since 2026-12-21.
 - **2026-12-08, measured.** Weights about 1 s late until the scale was switched off: the official app asks MTU 247 (the Dot then
   puts several frames in a packet); the app now does `requestMtu(247)` before the discovery (the bridge needs nothing: NimBLE asks
   255). The link details shown next to the state of the scale were removed. VALIDATED by the user on the phone. Why it works is
@@ -307,6 +308,7 @@ entries: add the new one and mark the old one superseded.
 - **2026-12-21 (review).** The extraction and a calibration never own the pump together: a `c` or `o 1` read in the very pass of a
   start is refused by the control on its real state.
 - **Noted 2026-12-21 (review), not changed.** The valve opened by hand (`o 1`) has no time limit and stays open in standby.
+  Intended (it is a tuning tool), confirmed by the user 2026-12-22.
 
 ## 8. Boiler regulation
 
@@ -409,9 +411,12 @@ entries: add the new one and mark the old one superseded.
   welcome picture on 2026-12-03. `png_to_icon.ps1` still writes only the levels 0, 5, 10, 15: a picture made with it has 4 levels.
 - **Fonts.** Regenerated on 2026-12-05 from a Poppins-Bold.ttf that gives the same glyphs as before. The "/" of "ml/s" is the
   glyph '6' of `FontUnit`; the '/' of a profile name is the code ':' of `FontName`.
-- **To confirm.** Two notes of 2026-11-25 were never closed in writing: the byte order of the fast SPI output "not yet confirmed
-  on the board (wrong colours would show at once)", and the backlight fades of the big changes of the screen "not yet seen on the
-  board". The machine has been used with both since.
+- **2026-12-22, confirmed by the user.** The colours (byte order of the fast SPI output) and the backlight fades of the big changes
+  of the screen are right on the board. It closes two notes of 2026-11-25.
+- **2026-12-22.** The three Adafruit libraries are pinned in `platformio.ini` (GFX 2.0.1, BusIO 1.17.4, GC9A01A 1.2.0, commit
+  `4ef00cc`): the machine ran with GFX 1.13.0 while a new download took the latest, so the CI, a new PC and the machine could
+  differ. The code the firmware runs in the GFX is identical in 1.13.0 and 2.0.1. To be looked at on the screen after the next
+  flash (colours, fades, welcome picture).
 - **2026-12-04.** The letters O, D, N of COOLDOWN were spliced into `FontTag` (a full regeneration changes other glyphs).
 - **Measured on the board.** 311 ms of black screen between the welcome picture and the real screen, 193 ms of which are the first
   values.
@@ -486,8 +491,13 @@ entries: add the new one and mark the old one superseded.
   under a mutex; events: a queue; the weight of the scale: an event, not a direct call. Then drop `oddPass_`, the journal sent in
   pieces and the `TASKS` line, and review the 50 ms grid.
 - **Not to do (2026-12-21).** No tasks, queues or mutexes simulated on the R4. Do not rework the inside of `ScreenController` (the
-  display library may change on the ESP32). Do not touch the modules of pure logic for the port. Do not remove the mechanisms of
-  the R4 before it.
+  display library may change on the ESP32): this clause is superseded on 2026-12-22 (below). Do not touch the modules of pure
+  logic for the port. Do not remove the mechanisms of the R4 before it.
+- **2026-12-22, decided by the user.** Adafruit GFX is KEPT on the ESP32 (no LovyanGFX, no LVGL). Two blocks leave
+  `ScreenController`: `ProfileScreen` (the profile screen) and `ProgressRing` (the progress arc and ring). Its core (pressure row,
+  blinking of the settings mode, fades, temperature) stays as it is, because those are interleaved.
+- **2026-12-22.** The public steps of `MachineControl` stay one by one (the console command `p` times each of them); grouping them
+  waits for the split into tasks of the ESP32 port.
 - **Trials on the machine by the user (2026-12-21).** Good: flush, warm up (long and double push), settings (validation, 5 s
   timeout, change from the phone during an edit), choice of the profile, steaming, tare then start, coffee #235 (target 50, cup
   48 g), journal. Still to do: a coffee stopped by hand; the volume changed then start while the value blinks; start during the
