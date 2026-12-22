@@ -142,7 +142,24 @@ int main() {
     }
     CHECK(!lost.active() && lost.pumpLevel() == 0 && now == 10000 && has(lines, "CAL stopped: no weight from the scale") && !has(lines, "| scale"));
 
-    // without the option, no weight on the line (the plain step is checked above)
+    // "open": the valve open, the water of the grouphead weighed (the rig then holds no pressure: Out counts nothing)
+    PressureCalibration open; Rig group; group.r = 0.0f; now = 0;
+    open.start(PRESSURE_CAL_FLOW_OPEN, now, group.inMl, 90);
+    CHECK(open.pumpLevel() == 90 && open.valveOpen());
+    lines.clear();
+    float inAtSettle = 0.0f;
+    while (open.active() && now < PRESSURE_CAL_FLOW_MS + 1000) {
+      now += 5;
+      group.step(open.pumpLevel(), open.valveOpen(), 0.005f);
+      if (now == PRESSURE_CAL_FLOW_SETTLE_MS) inAtSettle = group.inMl;
+      open.update(now, group.p, true, group.inMl, group.p, now / 20, group.outMl, group.inMl - group.outMl, true);
+      CHECK(open.valveOpen());   // open to the end
+      if (const char *line = open.takeLine()) lines.push_back(line);
+    }
+    print(lines);
+    CHECK(!open.active() && now == PRESSURE_CAL_FLOW_MS && has(lines, "CAL FLOW: valve OPEN, pump at 90 %") && has(lines, "under the grouphead"));
+    formatFixed(weight, sizeof(weight), group.inMl - group.outMl - inAtSettle, 1);
+    snprintf(expected, sizeof(expected), "bar | scale %s g (", weight); CHECK(has(lines, expected) && inAtSettle > 1.0f);
   }
 
   // ---- c filter: valve closed, every window raw and filtered; the noise of both, the lag of the filter, when Out opens

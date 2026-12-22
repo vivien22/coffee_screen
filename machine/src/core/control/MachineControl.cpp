@@ -648,7 +648,7 @@ bool MachineControl::startCalibration(PressureCalibrationStep step, uint32_t now
     return false;
   }
   modes_.noteActivity(now);   // no standby in the middle of it
-  if (step == PRESSURE_CAL_FLOW_SCALE && !cup_.scaleFresh(now)) {
+  if ((step == PRESSURE_CAL_FLOW_SCALE || step == PRESSURE_CAL_FLOW_OPEN) && !cup_.scaleFresh(now)) {
     return false;   // nothing to weigh with: the pump does not start (the console has said why)
   }
   calibration_.start(step, now, flow_.getVolumeIn(), level);

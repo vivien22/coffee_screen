@@ -156,13 +156,14 @@ void ConsoleCommands::handleCalibrationLine(const char *line, uint32_t now) {
   const char *name = strtok(text, " ");
   const char *value = name ? strtok(0, " ") : 0;
   const char *option = value ? strtok(0, " ") : 0;
-  if (value && strcmp(value, "scale") == 0) {   // "c flow scale": the option without a level
+  if (value && (strcmp(value, "scale") == 0 || strcmp(value, "open") == 0)) {   // "c flow scale": the option without a level
     option = value;
     value = 0;
   }
   if (!name) {
-    consolePrintln("CAL steps: c zero | c opv | c filter [level] | c flow [level] [scale] | c stop");
+    consolePrintln("CAL steps: c zero | c opv | c filter [level] | c flow [level] [scale|open] | c stop");
     consolePrintln("CAL c flow: valve closed, In against Out; scale = OPV return into a container on the scale, weighed too");
+    consolePrintln("CAL c flow open: valve OPEN, no portafilter, container on the scale under the grouphead, In against the weight");
     return;
   }
   if (strcmp(name, "stop") == 0) {
@@ -201,8 +202,9 @@ void ConsoleCommands::handleCalibrationLine(const char *line, uint32_t now) {
     consolePrintln("ERR bad level");
     return;
   }
-  if (option) {   // the only one: "scale", and only for the flow
-    if (step != PRESSURE_CAL_FLOW || strcmp(option, "scale") != 0) {
+  if (option) {   // "scale" or "open", and only for the flow: both are weighed
+    const bool open = strcmp(option, "open") == 0;
+    if (step != PRESSURE_CAL_FLOW || (!open && strcmp(option, "scale") != 0)) {
       consolePrintln("ERR unknown option");
       return;
     }
@@ -210,7 +212,7 @@ void ConsoleCommands::handleCalibrationLine(const char *line, uint32_t now) {
       consolePrintln("ERR no weight from the scale");
       return;
     }
-    step = PRESSURE_CAL_FLOW_SCALE;
+    step = open ? PRESSURE_CAL_FLOW_OPEN : PRESSURE_CAL_FLOW_SCALE;
   }
   // The control checks again with its real state (a command of this very pass may have started something): the same answer as above
   if (!m_.control.startCalibration(step, now, (uint8_t)level)) {

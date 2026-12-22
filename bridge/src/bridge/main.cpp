@@ -933,6 +933,7 @@ static void handleStatus() {
             "<tr><td><code>c filter</code><td>pressure filter, valve closed: lag, noise, when Out opens - <b>runs the pump</b>"
             "<tr><td><code>c flow 60</code><td>In against Out, valve closed, 30 s at that pump level - <b>runs the pump</b>"
             "<tr><td><code>c flow 60 scale</code><td>the same, weighed: first put the return hose of the OPV into a container on the scale - <b>runs the pump</b>"
+            "<tr><td><code>c flow 60 open</code><td>In against the weight, valve OPEN: no portafilter, a container on the scale under the grouphead - <b>runs the pump</b>"
             "<tr><td><code>c stop</code><td>stops the calibration"
             "<tr><td><code>d</code><td>pump dimmer: I2C, frequency, level, errors"
             "<tr><td><code>e</code><td>encoder push counters (then reset)"

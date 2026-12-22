@@ -1480,6 +1480,12 @@ static void pressureCalibration(){
   CHECK(pins[PIN_VALVE_RELAY]==0 && extractionOf(m).pumpLevel()==70);
   Serial.out.clear(); for(int i=0;i<40;i++){ flowOf(m).in+=0.2f; step(m,20); }   // the scale says nothing more: stopped
   CHECK(extractionOf(m).pumpLevel()==0 && Serial.out.find("CAL stopped: no weight from the scale")!=std::string::npos);
+  // the option "open": the valve open, weighed too
+  Serial.out.clear(); Serial.in="c flow open\n"; step(m,20); CHECK(Serial.out=="ERR no weight from the scale\n" && extractionOf(m).pumpLevel()==0);
+  Serial.out.clear(); Serial.in="w 12.0\n"; step(m,20); Serial.out.clear(); Serial.in="c flow 90 open\n"; step(m,20); flowOf(m).in+=0.5f; step(m,20);
+  CHECK(Serial.out.find("CAL FLOW: valve OPEN, pump at 90 %")==0 && pins[PIN_VALVE_RELAY]==1 && extractionOf(m).pumpLevel()==90);
+  Serial.out.clear(); Serial.in="c stop\n"; step(m,20);
+  CHECK(extractionOf(m).pumpLevel()==0 && pins[PIN_VALVE_RELAY]==0 && Serial.out=="CAL stopped: asked\n");
   // busy: not during an extraction
   pressStart(m); for(int i=0;i<5;i++){ flowOf(m).in+=0.5f; step(m,100); }
   CHECK(m.snapshot().active);

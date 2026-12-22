@@ -57,13 +57,16 @@ void PressureCalibration::start(PressureCalibrationStep step, uint32_t now, floa
       break;
     }
     case PRESSURE_CAL_FLOW:
-    case PRESSURE_CAL_FLOW_SCALE: {
+    case PRESSURE_CAL_FLOW_SCALE:
+    case PRESSURE_CAL_FLOW_OPEN: {
       level_ = level == 0 ? PRESSURE_CAL_FLOW_LEVEL : (level > PUMP_LEVEL_FULL ? PUMP_LEVEL_FULL : level);
       char text[sizeof(line_)], limit[12];
       formatFixed(limit, sizeof(limit), PRESSURE_CAL_STOP_BAR, 1);
-      snprintf(text, sizeof(text), "CAL FLOW: valve closed, pump at %u %% for %lu s, counted after %lu s (stops at %s bar)%s", (unsigned)level_,
+      snprintf(text, sizeof(text), "CAL FLOW: valve %s, pump at %u %% for %lu s, counted after %lu s (stops at %s bar)%s",
+               step == PRESSURE_CAL_FLOW_OPEN ? "OPEN" : "closed", (unsigned)level_,
                (unsigned long)(PRESSURE_CAL_FLOW_MS / 1000UL), (unsigned long)(PRESSURE_CAL_FLOW_SETTLE_MS / 1000UL), limit,
-               step == PRESSURE_CAL_FLOW_SCALE ? ", weighed: the OPV return goes into the container on the scale" : "");
+               step == PRESSURE_CAL_FLOW_SCALE ? ", weighed: the OPV return goes into the container on the scale"
+               : (step == PRESSURE_CAL_FLOW_OPEN ? ", weighed: the container on the scale is under the grouphead" : ""));
       say(text);
       break;
     }
@@ -100,7 +103,8 @@ void PressureCalibration::update(uint32_t now, float bar, bool valid, float inMl
     case PRESSURE_CAL_OPV:   updateOpv(now, bar, inMl); break;
     case PRESSURE_CAL_FILTER: updateFilter(now, bar, rawBar, windows, inMl, outMl); break;
     case PRESSURE_CAL_FLOW:
-    case PRESSURE_CAL_FLOW_SCALE: updateFlow(now, bar, inMl, outMl, scaleGrams, scaleFresh); break;
+    case PRESSURE_CAL_FLOW_SCALE:
+    case PRESSURE_CAL_FLOW_OPEN: updateFlow(now, bar, inMl, outMl, scaleGrams, scaleFresh); break;
     default: break;
   }
 }
@@ -142,9 +146,9 @@ void PressureCalibration::updateOpv(uint32_t now, float bar, float inMl) {
 // gained over that time too; the lag of the scale is the same at both ends, and the pump does not run without its weights.
 void PressureCalibration::updateFlow(uint32_t now, float bar, float inMl, float outMl, float scaleGrams, bool scaleFresh) {
   char text[sizeof(line_)], value[12];
-  const bool weighed = step_ == PRESSURE_CAL_FLOW_SCALE;
+  const bool weighed = step_ == PRESSURE_CAL_FLOW_SCALE || step_ == PRESSURE_CAL_FLOW_OPEN;
   if (weighed && !scaleFresh) {
-    abort("no weight from the scale (c flow scale)");
+    abort("no weight from the scale");
     return;
   }
   if (bar >= PRESSURE_CAL_STOP_BAR) {

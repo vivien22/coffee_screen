@@ -22,6 +22,10 @@
              user into a container on the scale instead of the tank: the same water is then weighed, and the line also gives the
              weight gained over the same time, which tells WHICH sensor is wrong. No tare is needed (a difference of two weights);
              the step refuses to run, and stops, without a weight from the scale.
+             With the option "open" (PRESSURE_CAL_FLOW_OPEN, asked by the user 2026-12-22) the valve is OPEN, no portafilter, and the
+             container on the scale is under the grouphead: In against the weight at the flows of a coffee and above, which the
+             closed valve cannot give (In read 0.16 to 0.21 ml/s too little from 0.6 to 2.2 ml/s). Out is on the line too: it
+             counts what the OPV lets back, next to nothing without a portafilter.
   Any of them stops on "c stop", a button, no water (no pulse of In for PRESSURE_CAL_NO_WATER_MS at a level where the pump pumps), a
   pressure that cannot be trusted, or its own end. The overpressure safety of the machine (PRESSURE_MAX_BAR) stays in force.
 */
@@ -50,7 +54,7 @@ class PressureCalibration {
     bool active() const { return step_ != PRESSURE_CAL_NONE; }
     uint8_t pumpLevel() const { return active() ? level_ : 0; }
     bool valveOpen() const {
-      return step_ != PRESSURE_CAL_OPV && step_ != PRESSURE_CAL_FILTER && step_ != PRESSURE_CAL_FLOW && step_ != PRESSURE_CAL_FLOW_SCALE;
+      return step_ == PRESSURE_CAL_NONE || step_ == PRESSURE_CAL_FLOW_OPEN;   // every other step pushes against the closed valve
     }
 
     // The next line for the console, nullptr if none (one line is made at a time: the machine prints it on the same pass)
