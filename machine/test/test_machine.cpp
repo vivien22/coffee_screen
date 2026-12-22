@@ -1823,7 +1823,7 @@ static void tare(){
     pass();
     startedInOnePass=!before && PUMPON && pins[PIN_VALVE_RELAY]==1 && extractionOf(m).pumpLevel()>0 && Serial.out=="TARE\n" && m.snapshot().active;
   }
-  CHECK(startedInOnePass && passes<=(int)(START_BUTTON_DEBOUNCE_MS/10)+2);   // (the passes before it: the debounce of the button)
+  CHECK(startedInOnePass && passes<=(int)(PUSH_BUTTON_DEBOUNCE_MS/10)+2);   // (the passes before it: the debounce of the button)
   CHECK(extractionOf(m).state()==EXTRACTION_RUNNING && cupOf(m).startedWeighed() && scale.tareGrams()==120.0f);
   feed(40); CHECK(stubDimmer.regs[0x10]==extractionOf(m).pumpLevel() && stubDimmer.regs[0x10]>0);
   pins[PIN_START_BUTTON]=1;

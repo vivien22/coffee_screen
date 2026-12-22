@@ -143,7 +143,7 @@ void UserInput::pollSelectButton(UserInputHost &host) {
   }
 }
 
-// The start / stop button (see StartButton.h): the action is taken at the push (not at the release). Like any action it wakes the
+// The start / stop button (see PushButton.h): the action is taken at the push (not at the release). Like any action it wakes the
 // machine up, and that first action is not handled.
 void UserInput::pollStartButton(UserInputHost &host) {
   const uint32_t now = millis();

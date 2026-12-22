@@ -19,7 +19,7 @@
 #include <Arduino.h>
 
 #include "../../hw/drivers/CJMCU111.h"
-#include "../../hw/drivers/StartButton.h"
+#include "../../hw/drivers/PushButton.h"
 #include "../../hw/drivers/SteamSwitch.h"
 
 enum UserEventType : uint8_t {
@@ -85,8 +85,8 @@ class UserInput {
     static void send(UserInputHost &host, UserEventType type, uint32_t at, int32_t value = 0);
 
     CJMCU111 encoder_;
-    StartButton selectButton_;
-    StartButton startButton_;
+    PushButton selectButton_;
+    PushButton startButton_;
     SteamSwitch steamSwitch_;
     // What the push of the select button that is going on may still do (at LONG_PUSH_MS or at its release)
     enum SelectHold : uint8_t { SELECT_NOTHING, SELECT_FLUSH, SELECT_SETTINGS };

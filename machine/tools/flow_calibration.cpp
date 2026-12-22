@@ -130,7 +130,7 @@ static void startRun(uint32_t now) {
   Serial.println(" ml");
 }
 
-// The button, once per push (the level has to stay START_BUTTON_DEBOUNCE_MS)
+// The button, once per push (the level has to stay PUSH_BUTTON_DEBOUNCE_MS)
 static bool buttonPushed(uint32_t now) {
   static bool down = false;
   static bool raw = false;
@@ -140,7 +140,7 @@ static bool buttonPushed(uint32_t now) {
     raw = level;
     changedAt = now;
   }
-  if (raw != down && now - changedAt >= START_BUTTON_DEBOUNCE_MS) {
+  if (raw != down && now - changedAt >= PUSH_BUTTON_DEBOUNCE_MS) {
     down = raw;
     return down;
   }

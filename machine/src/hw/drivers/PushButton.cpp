@@ -1,22 +1,22 @@
-// StartButton.cpp: see StartButton.h
+// PushButton.cpp: see PushButton.h
 
-#include "StartButton.h"
+#include "PushButton.h"
 #include "../../common/config/Config.h"
 
-void StartButton::begin() {
+void PushButton::begin() {
   pinMode(pin_, INPUT_PULLUP);
   raw_ = down_ = (digitalRead(pin_) == LOW);   // a button that is held at power-up does nothing
   longGiven_ = true;                           // (nor its long push)
   pushGiven_ = false;                          // (nor its release)
 }
 
-ButtonEvent StartButton::update(uint32_t now) {
+ButtonEvent PushButton::update(uint32_t now) {
   const bool pushed = (digitalRead(pin_) == LOW);
   if (pushed != raw_) {
     raw_ = pushed;
     changedAt_ = now;
   }
-  if (raw_ != down_ && (uint32_t)(now - changedAt_) >= START_BUTTON_DEBOUNCE_MS) {
+  if (raw_ != down_ && (uint32_t)(now - changedAt_) >= PUSH_BUTTON_DEBOUNCE_MS) {
     down_ = raw_;
     if (down_) {
       downAt_ = now;

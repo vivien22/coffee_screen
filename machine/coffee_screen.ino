@@ -20,7 +20,7 @@
  *   ScreenController       what is shown and when (reads the editor)
  *   Display                drawing on the GC9A01 (Layout.h, Fonts.h)
  *   CJMCU111               rotary encoder + push button
- *   StartButton, SteamSwitch  the start / stop button and the steam switch
+ *   PushButton, SteamSwitch  the start / stop and select buttons, and the steam switch
  *   SerialConsole, Journal the USB serial line (phone, ESP32 bridge) and the journal of the last extractions
  *
  * Safeties: the heater is switched off on MAX31865 fault, implausible temperature or standby (the phone setting "standby",

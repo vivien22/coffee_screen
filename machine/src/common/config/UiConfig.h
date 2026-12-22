@@ -31,7 +31,8 @@
 // extraction. Nothing running: whatever was being set is kept (saved), the volume is selected again and an extraction starts.
 // During an extraction: it ends it (it also stops the flush or the warm up). A push held longer does nothing more.
 // After a no-water error a push clears the error (nothing is started); in standby the first push only wakes the machine.
-#define START_BUTTON_DEBOUNCE_MS  30UL   // the level has to stay this long (ms) to count
+// The debounce is the one of the select button too (both are a PushButton)
+#define PUSH_BUTTON_DEBOUNCE_MS   30UL   // the level has to stay this long (ms) to count
 
 // The switch of the steaming mode (see "Steaming mode" in Tuning.h)
 #define STEAM_SWITCH_DEBOUNCE_MS      30UL   // the level has to stay this long (ms) to count

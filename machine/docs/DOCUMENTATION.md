@@ -244,7 +244,7 @@ A second push button, between **A0 and GND** (no resistor: the internal pull-up 
 - **An AUTO / profile extraction paused for lack of water** (the drop blinks): it goes on where it stopped, in the same phase.
 - **After a no-water error** (MANUAL, cup warming, cooldown) it clears the error and starts nothing (the only way to clear it); **in standby** the first push only wakes the
   machine, like any action.
-- The push counts when the level has stayed 30 ms (`START_BUTTON_DEBOUNCE_MS`), once, however long it is held; a button held at
+- The push counts when the level has stayed 30 ms (`PUSH_BUTTON_DEBOUNCE_MS`), once, however long it is held; a button held at
   power-up does nothing.
 
 ### Steaming mode
@@ -1314,7 +1314,7 @@ and regulation in `Tuning.h`, the gestures, screen durations and animations in `
 | `NO_FLOW_TIMEOUT_MS` / `NO_FLOW_MIN_ML` | 5000 / 2 | No-flow safety |
 | `DURATION_MAX` | 120 | An extraction stops with an error after this many seconds |
 | `WATCHDOG_MS` | 5592 | The watchdog resets the board if `loop()` is blocked this long, ms. The R4 rounds UP to its steps (2796 or 5592 here; 4000 gave 5592): the build refuses more than 5592. Remove to disable it |
-| `PIN_START_BUTTON` | A0 | The start / stop button (between the pin and GND); `START_BUTTON_DEBOUNCE_MS` 30 |
+| `PIN_START_BUTTON` | A0 | The start / stop button (between the pin and GND); `PUSH_BUTTON_DEBOUNCE_MS` 30 (also the select button) |
 | `FLOW_K_FACTOR_IN` / `FLOW_K_FACTOR_OUT` | 11.81 / 30.68 | Pulses per ml of the two flow sensors (both weighed on 2026-12-02; Out is the Digmesa) |
 | `STOP_DELAY_DEFAULT_S` / `STOP_DELAY_MAX_S` / `STOP_DELAY_GAIN_TENTHS` | 0.40 / 1.5 / 3 | Stop before the target: first delay, its limit, and how fast it is learned (default of `flowgain`; seconds of flow, see "Cup volume") |
 | `STOP_SETTLE_MS` / `STOP_ANTICIPATION_MAX_ML` | 2000 / 6 | How long after the stop the water that still comes is measured, and the most the pump stops before the target |
@@ -1480,7 +1480,7 @@ src/
     IconsData.h            the icons and the welcome picture, compressed (generated from tools/icons_raw.h)
   drivers/
     CJMCU111               rotary encoder + push button (short, double, long push)
-    StartButton            the start / stop button: debounce, push and long push
+    PushButton             the start / stop and select buttons: debounce, push and long push
     SteamSwitch            the two position steam switch: debounce, closed and opened
     TemperatureSensor      MAX31865 reading, validity, filter, PT100 polynomial
     FlowSensor             flow sensors (pin change interrupt); replaced by a mock or a simulator in the tests
