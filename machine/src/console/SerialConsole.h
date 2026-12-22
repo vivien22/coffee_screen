@@ -29,6 +29,10 @@
         cancelled by a move of Gb, since the last e; then starts the counters again. The console only notes the letter (encoderAsked()),
         the machine prints it
 
+    c   the calibration of the pressure (pump/PressureCalibration.h), a LINE, only at rest: "c zero" takes the zero of the transducer
+        (written to the data flash), "c opv" and "c filter [level]" RUN THE PUMP, the valve closed, "c stop" (or a button) stops them.
+        The console only collects the line, the machine answers with lines "CAL ..."
+
     s   the settings (console/RemoteSettings.h), a LINE: "s" and a newline prints the list, "s <name> <value>" changes one. The
         console only collects the line (takeSettingsLine()), the machine answers it
 
@@ -39,7 +43,8 @@
     a   the battery of the scale, a LINE: "a 80" (percent, 0 to 100). The ESP32 bridge sends it once when the scale is there, before
         its first weight (takeBattery()); the machine shows it for SCALE_BATTERY_SHOW_MS. Never answered, as w
 
-  Only "s <name> <value>" writes anything. Use tools/journal_view.py --port COM<n> for the charts.
+  "s <name> <value>" and "c zero" write to the data flash; "o" moves the valve; "c opv" and "c filter" run the pump. The other
+  letters only read. Use tools/journal_view.py --port COM<n> for the charts.
 */
 
 #pragma once

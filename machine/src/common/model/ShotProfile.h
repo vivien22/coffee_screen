@@ -181,8 +181,8 @@ float transitionProgress(uint8_t transition, float fraction);
 //
 // The profile for an extraction, from the template `source` (makeAutoProfile(): docs/profiles/current_auto.json):
 //   preinfusionMl: water of the pre-infusion; 0 = no pre-infusion and no wait (both phases are removed); PREINFUSION_AUTO = "Auto":
-//     the pre-infusion ends when the puck resists (a PROFILE_TARGET_RESISTANCE replaces its pumped volume); after
-//     its duration without that, the extraction stops
+//     the pre-infusion ends when the puck resists (a PROFILE_TARGET_RESISTANCE replaces its pumped volume); at its
+//     timeout without that, the extraction goes on to the main phase, without the wait (the pump keeps running)
 //   waitSeconds: the wait after it; 0 = no wait (the phase is removed)
 //   flowLimitMlPerS: > 0 puts the main extraction in FLOW mode at that flow (a CONSTANT_FLOW pump keeps its mode: the limit caps the
 //     flow it measures); 0 = the template's pump

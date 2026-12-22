@@ -229,8 +229,8 @@ The profile chosen at rest says how an extraction runs.
 6. **Flush**: duration of the grouphead rinse (s, 1 to 10, 5 by default)
 7. **Temperature**: water setpoint (°C, up to `TEMPERATURE_MAX` = 150: the steaming temperature, 140-145 °C, can be set by hand)
 
-**MANUAL**: the pump runs until you push the start button again. Nothing to set. The volume shown is simply
-In − Out, with no loss subtracted.
+**MANUAL**: the pump runs until you push the start button again, or for `DURATION_MAX` (120 s) at most. Only the warm up, the
+flush and the temperature are set. The volume shown is simply In − Out, with no loss subtracted.
 
 ### The start / stop button
 
@@ -306,7 +306,8 @@ and goes up to 16 °C over the setpoint with this rule, as the PID did in the sa
 ### After an extraction
 
 The final volume and duration stay on the screen for 30 s, then the target values come back (they do not blink). A turn of the
-encoder meanwhile sets CAL (weight of the cup) directly, see [calibration](#-cup-volume-and-calibration).
+encoder meanwhile opens the profile screen; CAL (weight of the cup) is set in the settings mode, see
+[calibration](#-cup-volume-and-calibration).
 
 ### Flush and cup warming
 
@@ -799,8 +800,8 @@ heater and the arc use In - Out as before.
   ![The screen as the display of the scale](images/scale-negative.png)
 - **CAL by itself:** after an extraction stopped on the weight, the loss of the flow sensors is corrected with the weight
   (`measured loss = (In - Out) - weight`, `SCALE_CALIBRATION_GAIN` 0.3, only when it differs by 0.5 ml or more), saved, and the
-  weight goes into the `cal` field of the journal. CAL is not offered for that extraction (a turn over the result sets the
-  volume as usual). The loss still matters for the extractions without the scale.
+  weight goes into the `cal` field of the journal. CAL is not offered for that extraction (a turn over the result opens the
+  profile screen as usual). The loss still matters for the extractions without the scale.
 - The warm up of the cup counts the water, never the weight. A manual extraction keeps the weight.
 - **The tare from the machine** (asked by the user 2026-12-08): the machine prints the console line `TARE`, and whoever holds the
   scale (the ESP32 bridge `bridge/`, or the app) tares it. Two moments:
