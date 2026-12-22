@@ -1,106 +1,128 @@
-# Target architecture: profiles, sequencer and volume source
+# Architecture: profiles, sequencer and volume source
 
 This file is about the PROFILES and the sources of the cup volume only. The structure of the whole firmware (layers, owners, the pass
-of the main loop) is in [`../ARCHITECTURE.md`](../ARCHITECTURE.md).
+of the main loop) is in [`../ARCHITECTURE.md`](../ARCHITECTURE.md). What each profile does for the user is in
+[`../DOCUMENTATION.md`](../DOCUMENTATION.md).
 
-Status: **proposal**, not coded yet. The file `current_auto.json`
-describes the current behaviour in the GaggiMate format, without the flush.
+Status: **coded**. Not built, or built differently from the first proposal: the source of the volume is chosen at the start of an
+extraction only (not at rest), no warning is shown when the scale is lost, and the temperature of a profile is not read.
 
-## Layers
+## From the JSON to the pump
 
 ```
-Profile (data)           phases described as in GaggiMate (JSON -> constexpr table on the R4)
+docs/profiles/*.json     phases described as in GaggiMate
+   │  tools/profile_to_header.py
+src/common/model/Profiles.h        constant tables and PROFILE_LIST (generated)
+src/common/model/ShotProfile       the structures, the copy made with the settings of the user, the menu
    │
-ShotSequencer            state machine: pre-infusion, wait, extraction. Reads the table, knows nothing of the sensors
+src/core/control/ExtractionController    the sequencer: runs the phases in order
    │            │
-   │            └──> PumpOutput    level of the dimmer (or flow setpoint through FlowLimit), SSR, valve
+   │            └──> src/core/pump/PumpController    SSR, dimmer level, valve, regulation (FlowLimit, PressureControl)
    │
-CupCounter               the two sources, the choice, the fall back, the learned values
+src/core/volume/CupCounter         the two sources, the choice, the fall back; gives access to what is learned
    │
-Volume (interface)       "how much in the cup?", "is the target reached?", "stop delay"
-   ├── FlowVolume   In - Out - loss, learned StopDelay   (without a scale)
-   └── ScaleVolume          weight of the Bluetooth scale, learned brewDelay
+src/core/volume/Volume (interface) water, cup, stop before the target
+   ├── FlowVolume    In - Out - loss                  (flow sensors)
+   └── ScaleVolume   weight given by the scale        (drives FlowVolume too)
 ```
 
-The choice of the source is not fixed at start-up. Both sources run in parallel during the whole
-extraction, and the machine only chooses which one is used for the target:
+## The format
 
-- **Outside an extraction**: on every pass, the active source follows the presence of the scale. Scale connected
-  and healthy: `ScaleVolume`. Otherwise: `FlowVolume`. A connection or a disconnection at rest takes effect at once.
-- **During an extraction**: the source does not change, so that the target stays compared with the same measure.
-  - Scale disconnected during a shot: immediate switch to `FlowVolume`. As both sources have counted since
-    the start, the switch makes no jump of the volume. A warning is shown.
-  - Scale connected during a shot: ignored until the next extraction (the tare and the starting
-    weight are not known).
+The R4 has no JSON parser: the converter writes C++ tables, and `test/run.sh` checks that `Profiles.h` is up to date (when
+`python3` is usable). A profile has 1 to 6 phases, a phase 3 targets at most.
 
-The profile does not change: its `volumetric` target applies to the active source.
+- **Phase:** `preinfusion` or `brew`, valve, duration (0 = no limit), transition (`instant`, `linear`, `ease-in`, `ease-out`,
+  `ease-in-out`; `adaptive` = from the measured value), pump, targets.
+- **Pump:** a level (%), or `flow` (with a pressure limit) or `pressure` (with a flow limit). `constant-flow` is not GaggiMate: it
+  measures the flow through the puck, then keeps it from climbing above it.
+- **Targets:** `pumped` (In - Out since the start of the phase), `volumetric` (in the cup), `pressure`, `flow`, each `gte` or `lte`.
+- **Keys that are not GaggiMate:** `slot`, `menu`.
+- **Ignored:** the `temperature` of the profile and of its phases, and the keys that start with `_`.
 
-## Stop delay: the GaggiMate analogy
+Anything else (target type, transition, too many phases) is refused by the converter.
 
-GaggiMate has nothing named "stop delay", but it has the same mechanism:
+## The sequencer
 
-- `brewDelay` (setting, ms): the water expected after the stop is `flow × brewDelay`, kept between 0 and 8 ml
-  (`BrewProcess::progress`, `predictedAddedVolume`).
-- After every extraction, `VolumetricRateCalculator::getOvershootAdjustMillis` compares the real volume with the expected
-  one and corrects `brewDelay` (`Controller.cpp`, `getNewDelayTime`), then saves it.
+`ExtractionController` reads in each phase the pump, the valve, the duration and the targets. A `preinfusion` phase whose pump runs
+is the state `PREINFUSION`, without the pump `PREINFUSION_WAIT`; a `brew` phase is `RUNNING`. The `ExtractionState` enumeration is
+what the screen and the rest of the machine see.
 
-Our `StopDelay` does the same, in seconds and from the inflow In after the stop, with a gain of 0.30.
-The important difference: each source learns its own delay. With a scale, the error is measured on the weight;
-without a scale, on In. A single shared delay would mix the two. The delay therefore stays **in the source**, not in the sequencer.
+- A phase ends on its duration or on one of its targets. A `volumetric` target ends the whole extraction. Its value in the JSON is
+  replaced on every pass by the volume of the settings.
+- The `duration` of the last phase of the AUTO profile is 0: `DURATION_MAX` is a safety that ends in an error, not the end of a
+  phase.
+- "Manual" and "Time" are profiles run as a manual extraction (state `MANUAL`); "Time" takes its duration from the settings.
+- The "Auto" pre-infusion is a target of the machine only (`PROFILE_TARGET_RESISTANCE`, `control/PuckResistance.h`), never written
+  in a JSON. At its timeout the extraction goes on to the main phase, without the wait.
 
-## Flow limit (flowLimit)
+## Settings applied to a profile
 
-In the format, it is `pump: {target: "flow", flow: <limit>, pressure: 0}` on the extraction phase.
-The sequencer does not regulate the pump itself: it gives the level
-computed by `FlowLimit` to `PumpOutput`. When the limit applies, it tells the source (`flowLimited = true`),
-and `FlowVolume` does not learn its delay, as `ExtractionController::finish()` does today.
+- **`"menu": true`** (`current_auto`, `constant_flow`, `bloom`): `makeMenuProfile()` puts in a copy of the profile the
+  pre-infusion, the wait, the flow limit, and the pre-infusion pump level and timeout set on the phone. A pre-infusion of 0 removes
+  the pre-infusion and the wait; a wait of 0 removes the wait. A `constant-flow` pump takes no flow limit.
+- **Other profiles** run as their JSON says, with the volume of the settings.
+- **Per profile** (`Settings`, `ProfileValues`): temperature, volume, pre-infusion, wait, flow limit, pre-infusion pump level and
+  timeout, loss. The defaults come from the JSON for the volume, pre-infusion, wait and timeout (from `current_auto` when a JSON
+  does not say), and from the machine for the others.
+- **Slots:** the data flash keeps the `slot` of a profile (0 = AUTO, 7 at most), never its place in the menu. A slot is never
+  changed nor reused.
 
-## What stays outside the format
+## The menu and the sensors
 
-- The flush: handled another way, outside this profile.
-- The loss (`loss`) and the CAL correction: specific to `FlowVolume`.
-- The stop delay and its learning: specific to each source.
+The profile screen (a turn of the encoder at rest) shows the short name of the profile (11 characters at most) and a row of dots. The
+menu is `PROFILE_LIST`, in alphabetical order of the short names, without the profiles marked `"utility": true`.
 
-## Later, on the ESP32: the temperature in the profile
+A profile needs the sensors its phases use (`ShotProfile::requiredSensors()`, nothing to declare): `PROFILE_SENSOR_PRESSURE` for a
+pressure pump, limit or target, `PROFILE_SENSOR_FLOW_OUT` for a constant flow. The Out sensor is always fitted; the transducer is
+declared by `PRESSURE_SENSOR`. A profile whose sensors are not all fitted is not in the menu. The scale is not a required sensor.
 
-- Changing the temperature with the encoder **will modify the JSON of the profile** (`temperature` field) (decided 2026-12-02).
-- Today (Nano R4) `tools/profile_to_header.py` ignores this field: the temperature comes from the settings in EEPROM
-  (`DEFAULT_TEMPERATURE` on a blank EEPROM). Nothing is coded yet.
+## The source of the cup volume
 
-## Migration order (one commit per step, on the branch `gaggimate-format`)
+`CupCounter` chooses at the start of an extraction: `ScaleVolume` if a weight came a moment ago, else `FlowVolume`. The warm up
+always counts with `FlowVolume`.
 
-1. `Volume` interface (`src/core/volume/Volume.h`). **Done.**
-2. `FlowVolume` (`src/core/volume/FlowVolume.{h,cpp}`): takes over from `ExtractionController` the volume (In - Out - loss)
-   and `StopDelay`. `ExtractionController` now only talks to `Volume`, its public interface is unchanged.
-   **Done**: `./test/run.sh` gives exactly the same outputs as before.
-3. GaggiMate-format profile read by the controller. **Done** (same output of `./test/run.sh` as before):
-   - `docs/profiles/current_auto.json` and `manual.json` are the source; `tools/profile_to_header.py` converts them into
-     `src/common/model/Profiles.h` (generated, `test/run.sh` checks that it is up to date); `src/common/model/ShotProfile.{h,cpp}` defines the
-     structures (`ProfilePhase`, `ProfileTarget`, `ProfilePump`) and builds the profile of an extraction with the settings
-     (`makeAutoProfile`, `makeManualProfile`).
-   - `ExtractionController` reads in the profile the pump, the valve, the duration and the targets of each phase. No new
-     sequencer file: the controller stays the sequencer, and the `ExtractionState` enumeration stays what the screen
-     and the machine see. A `preinfusion` phase whose pump runs is `PREINFUSION`, without the pump `PREINFUSION_WAIT`, a
-     `brew` phase is `RUNNING` (`MANUAL` in MANUAL mode).
-   - The flush (`FLUSH_WAIT`, `FLUSHING`) is not in the profile: it stays as it was, until the other way is there.
-   - Accepted differences from the GaggiMate JSON: `duration: 0` on the extraction phase (the 120 s of `DURATION_MAX` are a
-     safety that ends in an error, not the end of a phase); the `volumetric` target of the profile is replaced on every pass by the
-     volume of the settings. `pumped` counts the water In - Out since the start **of the phase**, as GaggiMate does (`BrewProcess.h`,
-     `phaseStartedPumped`), so that the JSON files have the same meaning; `startProfile()` runs any profile.
-   - The values of the profile (pump levels, maximum duration of the pre-infusion) are written in the JSON only; the default
-     volume, pre-infusion and wait of the settings (blank EEPROM) come from the profile too (`profileVolumeMl()`...).
-4. `ScaleVolume`, the dynamic selection and the calibration of `FlowVolume` by the scale. **Done (2026-12-05)**: the phone
-   app reads the Timemore Dot and sends `w <grams>` on the serial line (`volume/Scale.h`); `ScaleVolume` wraps the
-   `FlowVolume` (both count), `CupCounter` (`src/core/volume/CupCounter.h`, 2026-12-20) chooses the source of an AUTO extraction and
-   falls back to `FlowVolume` when the scale is lost; each learns its own stop delay; the loss is calibrated by the
-   weight after each weighed extraction (`MachineControl::calibrateByWeight()`). Test `test_scale_volume`, `weighed()` of
-   `test_machine`. Differences from the text above: the scale is chosen at the start only (no switch at rest is needed: nothing
-   is counted at rest), no warning on the screen yet.
+- Both count during a weighed extraction, so that the fall back makes no jump of the water.
+- The source does not change for a scale that appears during an extraction: the target stays compared with the same measure.
+- A weight that is disturbed (cup moved, no weight for a moment) is replaced by an estimate from the flow sensors, and followed
+  again once steady. The scale is lost, and `FlowVolume` takes over to the end, only when the cup is off it or no weight comes for
+  `SCALE_DISTURB_MAX_MS` (details in `volume/ScaleVolume.h`).
 
-5. Pressure (2026-12-06): profiles with pressure / flow pumps, transitions and pressure targets (`docs/profiles/adaptive.json`),
-   chosen with the encoder at rest (`PROFILE_LIST`), the pressure regulation (`pump/PressureControl`), one learned stop delay per
-   profile, the profile and the pressure curve in the journal, the calibration from the console. See "Profiles with a pressure" in
-   `docs/DOCUMENTATION.md`. Nothing tried on the machine yet: the transducer had not arrived.
+## Stop before the target
 
-Each step is checked with `./test/run.sh` and `./tools/check_flash.sh`. No extraction is started
-on the machine without the agreement of the user.
+The pump stops before the target by the water still expected: a delay (seconds of flow) times the flow (`volume/StopDelay`). The
+delay is learned after an extraction that ends in the main phase, from the water that really came.
+
+**Each source learns its own delay**, since each measures its error on its own sensors. The delay therefore stays in the source, not
+in the sequencer:
+
+| | Measured on | Kept | Default gain (phone setting) |
+|---|---|---|---|
+| `FlowVolume` | In - Out | one per profile | 0.3 |
+| `ScaleVolume` | weight | one for all profiles | 0.5 |
+
+`control/ShotLearning` gives the learned values to the sources before the start and writes them to the data flash.
+
+## What belongs to the flow sensors
+
+- **Loss**, corrected by the weight of the cup: entered in CAL, or given by the scale after a weighed extraction
+  (`volume/LossCalibration.h`).
+- **Count from 1 bar:** once the pressure says the puck is full, the cup is the water counted since then, less `barloss`, kept per
+  profile (`FlowVolume::watchPressure()`). For an extraction counted that way, the weight corrects `barloss` instead of the loss.
+- **First drop** (`volume/FirstDrop.h`): "1 bar, then a learned delay" corrects the count from 1 bar, for a profile with a volume
+  target whose pump runs in every phase. It is learned from the scale; CAL corrects only its typical water.
+
+## Flow limit
+
+In a profile it is a `flow` pump. The flow limit of the settings turns the `brew` phases of a `"menu": true` profile into one;
+`PumpController` holds it (`FlowLimit`). The AUTO profile does not learn its stop delay when it stops in a regulated phase. The other
+profiles learn theirs with the pump they have.
+
+## Outside the profiles
+
+The flush and the warm up of the cup are not phases of a profile: `ExtractionController` runs them itself.
+
+## Not built
+
+- **Temperature of the profile:** the temperature is the setting of the machine, kept per profile in the data flash. On the ESP32,
+  changing it with the encoder is to modify the `temperature` field of the JSON of the profile (decided by the user).
+- **JSON parser:** on the ESP32, it is to fill the same structures as the generated tables.
