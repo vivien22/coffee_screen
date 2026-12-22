@@ -294,6 +294,14 @@ entries: add the new one and mark the old one superseded.
 - **2026-12-22, asked by the user.** The map of the data flash is a picture kept in the repository (`docs/flash_map.html`), rewritten by
   `tools/mapping/flash_map.sh` only when the map changed. The addresses are not copied: `test/test_flash_map.cpp` saves each value and looks at
   the bytes it touched, and fails when two values share a byte.
+- **2026-12-22, accepted by the user for the R4, not for the ESP32.** The ring of the curves enters the block of the settings
+  (7168..8063) and the block of the learned values (1152..2047): the curve that falls there erases and programs that block, and a
+  power cut at that moment (the R4 is switched off with the machine) loses the settings or what was learned. Found by a review;
+  the sentence above ("an extraction no longer writes the block of the settings") is true of its line and of what it teaches, not
+  of its curve. Kept as it is on the R4 (`CURVES_IN_SETTINGS_BLOCK` in `FlashMap.h`); the storage of the ESP32 must keep the curves
+  out of those blocks. `test_machine` (`flashOfManyExtractions`) now follows every write of whole extractions until the ring has
+  turned: no byte of the settings changes, nothing lands outside the zones, and only the curve touches the block of the settings
+  (2 extractions of 16 in the test).
 
 ## 7. Console, phone, bridge and app
 

@@ -1,4 +1,5 @@
 #include <algorithm>
+#include <functional>
 #include <vector>
 #include <string>
 #include <cstring>
@@ -1101,6 +1102,59 @@ static void flashOutsideExtraction(){
   pressStart(m); for(int i=0;i<100;i++) pass(100);
   CHECK(bad==0);
   printf("flash outside the extraction: ok\n");
+}
+// Every write of whole extractions, whoever makes it (the line of the journal, the curve, what was learned, the settings of a start):
+// each pass is compared with the flash before it, until the ring of the curves has turned once. What an extraction writes never
+// CHANGES a byte of the settings, and lands only in the zones of the map (storage/FlashMap.h). The block of the settings is erased
+// and programmed by one writer only, the curve that falls in it: CURVES_IN_SETTINGS_BLOCK, accepted on the R4 (a power cut at that
+// moment loses the settings), not on the ESP32. A new writer in that block fails here.
+static void flashOfManyExtractions(){
+  memset(EEPROM.mem,0xFF,sizeof(EEPROM.mem)); SettingsStore st; st.load(); SAVE(st,preinfusion,0); SAVE(st,preinfusionWait,0);
+  CoffeeMachine m; t=1000; m.begin(); settle(m);
+  while(t<BOOT_LOG_WRITE_DELAY_MS+2000) step(m,100);   // the log of this restart is written (once per start: not a write of an extraction)
+  const int BLOCK=EEPROMClass::BLOCK, settingsBlock=SETTINGS_ADDRESS/BLOCK;
+  static uint8_t settingsBefore[SETTINGS_ZONE_SIZE]; memcpy(settingsBefore,EEPROM.mem+SETTINGS_ADDRESS,sizeof(settingsBefore));
+  static uint8_t before[sizeof(EEPROM.mem)];
+  bool blockWritten[8]={}; bool curveInBlock[8]={}; bool learnedWritten=false, lineWritten=false;
+  int outsideZones=0, settingsBlockOps=0, settingsBlockByOthers=0, shots=0, shotsInSettingsBlock=0, lowestCurve=0, wraps=0;
+  bool shotHitSettingsBlock=false; int shotLowestCurve=0;
+  auto watched=[&](const std::function<void()> &action){
+    memcpy(before,EEPROM.mem,sizeof(before)); action();
+    bool inBlock[8]={}, curveBytes[8]={}, otherBytes[8]={};
+    for(int a=0;a<(int)sizeof(before);a++){
+      if(EEPROM.mem[a]==before[a]) continue;
+      const int b=a/BLOCK; inBlock[b]=true;
+      const bool journalZone = a>=CURVE_HEAD_ADDRESS && a<JOURNAL_AREA_END;
+      const bool learnedZone = a>=LEARNED_ADDRESS && a<LEARNED_ADDRESS+LEARNED_ZONE_SIZE;
+      const bool curveZone = a>=CURVE_ADDRESS && a<CURVE_AREA_END;
+      if(journalZone) lineWritten=true;
+      if(learnedZone) learnedWritten=true;
+      if(curveZone){ curveBytes[b]=true; if(shotLowestCurve==0 || a<shotLowestCurve) shotLowestCurve=a; } else otherBytes[b]=true;
+      if(!journalZone && !learnedZone && !curveZone) outsideZones++;   // the settings, the log of the restarts, a free byte
+    }
+    for(int b=0;b<8;b++){ blockWritten[b]|=inBlock[b]; curveInBlock[b]|=curveBytes[b]; }
+    if(inBlock[settingsBlock]){ settingsBlockOps++; shotHitSettingsBlock=true; if(otherBytes[settingsBlock]) settingsBlockByOthers++; }
+  };
+  const int ringFirst=CURVE_ADDRESS/BLOCK, ringLast=(CURVE_AREA_END-1)/BLOCK;
+  auto ringCovered=[&]{ for(int b=ringFirst;b<=ringLast;b++) if(!curveInBlock[b]) return false; return true; };
+  while(shots<200 && !(wraps>=1 && ringCovered())){
+    shotHitSettingsBlock=false; shotLowestCurve=0;
+    watched([&]{ pressStart(m); });
+    const unsigned long t0=t; float tail=2.0f;   // 3 ml/s of In; 2 ml still come after the pump stops: the stop delay is learned
+    for(int i=0;i<600 && extractionOf(m).isActive();i++) watched([&]{ flowOf(m).in=(t+100-t0)*0.003f; flowOf(m).rate=180; t+=100; m.update(); });
+    CHECK(m.snapshot().state==EXTRACTION_FINISHED);
+    for(int i=0;i<80;i++) watched([&]{ const float d=tail<0.3f?tail:0.3f; flowOf(m).rate=0; flowOf(m).in+=d; tail-=d; t+=100; m.update(); });   // its line, what it taught, its curve: one block operation per pass
+    shots++; if(shotHitSettingsBlock) shotsInSettingsBlock++;
+    if(shotLowestCurve!=0 && lowestCurve!=0 && shotLowestCurve<lowestCurve) wraps++;   // the ring is back at its start
+    if(shotLowestCurve!=0) lowestCurve=shotLowestCurve;
+  }
+  CHECK(wraps>=1 && ringCovered() && lineWritten && learnedWritten);        // everything an extraction writes was seen, the whole ring too
+  CHECK(outsideZones==0);                                                   // nothing outside the journal, the learned values and the curves
+  CHECK(memcmp(settingsBefore,EEPROM.mem+SETTINGS_ADDRESS,sizeof(settingsBefore))==0);   // no extraction changes a byte of the settings
+  CHECK(settingsBlockByOthers==0);                                          // in the block of the settings: nobody but the curve
+  if(CURVES_IN_SETTINGS_BLOCK) CHECK(settingsBlockOps>0); else CHECK(settingsBlockOps==0);   // and the curve only as long as the map says so
+  for(int b=0;b<8;b++) CHECK(blockWritten[b]==(b==0 || (b>=ringFirst && b<=ringLast)));   // the blocks an extraction may erase: 0 and the ring
+  printf("flash of %d extractions: the block of the settings erased by %d of them (%d block operations, the curve only: accepted on the R4)\n",shots,shotsInSettingsBlock,settingsBlockOps);
 }
 // The flow sensors are read once per pass, in every mode: the sensor corrects In with the time since its last update, and a mode that
 // skipped it (the steaming mode did) gave the cooldown that follows minutes of that correction at once, water that never flowed.
@@ -2981,4 +3035,4 @@ static void journalDelayBounded(){
   printf("journal delay bounded: ok\n");
 }
 
-int main(){ selectButton(); SPI.hook=answer; probeAt(93.0); scenario(); water(); selectRefused(); autoSave(); noWater(); temperatureError(); startup(); manualMode(); calibration(); flushCutsSettle(); journalDelayBounded(); flashFailureRetried(); turnOverResult(); startButton(); journal(); coldBoiler(); remoteSettings(); bootLog(); steaming(); steamTimeout(); steamSwitch(); flashOutsideExtraction(); flowSensorEveryPass(); stopDelay(); weighed(); weighedArc(); standby(); boilerOff(); overpressure(); profiles(); ownValuesAndCycle(); manualAndTime(); pressureCalibration(); opvSeries(); valveByHand(); settingsNavigation(); holdArc(); tare(); startOnTare(); writesBeforeThePump(); calWithdrawnThenValidated(); calWithdrawnValidatedAtNextStart(); weightWithoutOffer(); scaleBattery(); regulationGrid(); pumpPassesCounted(); journalAndScreenApart(); slowPassJournaled(); screenOffNever(); journalNotified(); settledShownThenWritten(); journalKeepsItsSettings(); modesFollowed(); draftAndInForce(); startsSeen(); requestOrder(); gesturesOnSnapshot(); snapshot(); consoleOnSnapshot(); calibrationAtStart(); calibrationLinesWait(); consolePassBudget(); outputsAndStarts(); journalSentWhileWritten(); printf(fails?"%d FAIL\n":"ALL OK\n",fails); return fails!=0; }
+int main(){ selectButton(); SPI.hook=answer; probeAt(93.0); scenario(); water(); selectRefused(); autoSave(); noWater(); temperatureError(); startup(); manualMode(); calibration(); flushCutsSettle(); journalDelayBounded(); flashFailureRetried(); turnOverResult(); startButton(); journal(); coldBoiler(); remoteSettings(); bootLog(); steaming(); steamTimeout(); steamSwitch(); flashOutsideExtraction(); flashOfManyExtractions(); flowSensorEveryPass(); stopDelay(); weighed(); weighedArc(); standby(); boilerOff(); overpressure(); profiles(); ownValuesAndCycle(); manualAndTime(); pressureCalibration(); opvSeries(); valveByHand(); settingsNavigation(); holdArc(); tare(); startOnTare(); writesBeforeThePump(); calWithdrawnThenValidated(); calWithdrawnValidatedAtNextStart(); weightWithoutOffer(); scaleBattery(); regulationGrid(); pumpPassesCounted(); journalAndScreenApart(); slowPassJournaled(); screenOffNever(); journalNotified(); settledShownThenWritten(); journalKeepsItsSettings(); modesFollowed(); draftAndInForce(); startsSeen(); requestOrder(); gesturesOnSnapshot(); snapshot(); consoleOnSnapshot(); calibrationAtStart(); calibrationLinesWait(); consolePassBudget(); outputsAndStarts(); journalSentWhileWritten(); printf(fails?"%d FAIL\n":"ALL OK\n",fails); return fails!=0; }

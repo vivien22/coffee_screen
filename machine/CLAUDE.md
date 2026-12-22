@@ -82,7 +82,10 @@ dated notes, no history here.
 - The writes of a start (settings, pending journal line, rest of the curve) are done BEFORE the pump starts (decided by the user).
 - The map is `src/core/storage/FlashMap.h`: the journal in the block 0, what the machine LEARNED in the block 1, the SETTINGS in the
   block 7. What an extraction writes never goes in the block of the settings (a power cut during a write loses the block):
-  `test_flash_map` checks it. A new value takes a free place of its zone.
+  `test_flash_map` checks it. The ONE exception is the curve, whose ring enters the blocks 1 and 7 (`CURVES_IN_SETTINGS_BLOCK`):
+  accepted by the user on the R4, NOT on the ESP32. `test_machine` (`flashOfManyExtractions`) follows every write of whole
+  extractions and allows that one only: a new writer in the block of the settings fails there. A new value takes a free place of
+  its zone.
 - No EEPROM versioning or migration in the firmware. When the layout of a zone changes, change its marker (`SETTINGS_MAGIC`,
   `LEARNED_SIGNATURE`: the zone takes its defaults once) and carry the values of the machine over: `python tools/mapping/flash_backup.py save
   <folder>` BEFORE flashing, `restore <folder>` after. When the layout of the journal or of the curves changes, `pio run -e
