@@ -1,5 +1,4 @@
 #include "CupCounter.h"
-#include "../../common/config/Debug.h"
 
 CupCounter::CupCounter(FlowSensor &flow) :
   flowVolume_(flow),
@@ -27,7 +26,6 @@ void CupCounter::update(uint32_t now, bool pressurePhase, bool running) {
   if (volume_ == &scaleVolume_ && running && !scaleVolume_.healthy()) {
     volume_ = &flowVolume_;
     scaleLost_ = true;
-    DEBUG_PRINTLN(F("Scale lost: the flow sensors go on"));
   }
 }
 

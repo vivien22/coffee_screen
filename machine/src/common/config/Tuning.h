@@ -52,7 +52,7 @@
 // The probe LAGS (pid-tuning data of 2026-11-17, 100 ml through the boiler: it starts to fall 6-9 s (mean 7.5 s) after the pump starts and
 // falls on for 8-11 s after it stops, about 4.4 C more after 100 ml at 75 C over the inlet). So the end is decided on the probe minus what the
 // water pumped in the last COOLDOWN_LAG_MS has still to take off (COOLDOWN_LAG_DEG_PER_ML per ml, a little above the measured 0.044 because
-// the heater is off here and the boiler is hotter): first guesses that work on the machine; the serial trace of the cooldown helps to tune them.
+// the heater is off here and the boiler is hotter): first guesses that work on the machine.
 #define COOLDOWN_LAG_MS               16000UL   // the water pumped during this time is not fully seen by the probe yet (at most 20 s)
 #define COOLDOWN_LAG_DEG_PER_ML       0.07f
 #define COOLDOWN_RINSE_MS             20000UL   // the last step: the pump with the valve CLOSED, so the water goes out through the OPV return and the

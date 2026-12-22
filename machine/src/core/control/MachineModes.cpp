@@ -2,7 +2,6 @@
 
 #include "MachineModes.h"
 #include "../../common/config/Config.h"
-#include "../../common/config/Debug.h"
 
 // ------------------------------------------------------------
 // Steaming mode
@@ -74,18 +73,8 @@ void MachineModes::updateCooldown(uint32_t now) {
   // The valve stays open for the whole cooldown but its last step (closed, the pump on), the pump follows the pulses; both off at the end
   m_.extraction.setCooldownPump(cooldown_.valveOpen(), cooldown_.pumpOn());
 
-  // One line a second, to tune the COOLDOWN_* values on the machine
-  if ((uint32_t)(now - cooldownTraceAt_) >= 1000UL) {
-    cooldownTraceAt_ = now;
-    DEBUG_PRINT(F("Cooldown probe ")); DEBUG_PRINT(m_.temperature.celsius()); DEBUG_PRINT(F(" anticipated ")); DEBUG_PRINT(cooldown_.anticipatedC());
-    DEBUG_PRINT(F(" recent ml ")); DEBUG_PRINT(cooldown_.recentMl()); DEBUG_PRINT(F(" pump ")); DEBUG_PRINTLN(cooldown_.pumpOn());
-  }
-
-  if (!cooldown_.active()) {
-    DEBUG_PRINT(F("Cooldown end ")); DEBUG_PRINT((int)cooldown_.end()); DEBUG_PRINT(F(" water ml ")); DEBUG_PRINTLN(cooldown_.waterMl());
-    if (cooldown_.end() == COOLDOWN_NO_WATER) {
-      m_.extraction.setNoWaterError();   // the drop blinks until the start button, as after an extraction
-    }
+  if (!cooldown_.active() && cooldown_.end() == COOLDOWN_NO_WATER) {
+    m_.extraction.setNoWaterError();   // the drop blinks until the start button, as after an extraction
   }
 }
 

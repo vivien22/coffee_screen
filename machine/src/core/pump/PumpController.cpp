@@ -2,7 +2,6 @@
 
 #include "PumpController.h"
 #include "../../common/config/Config.h"
-#include "../../common/config/Debug.h"
 
 void PumpController::begin() {
   pinMode(pumpPin_, OUTPUT);
@@ -194,6 +193,5 @@ uint8_t PumpController::stepConstantFlow(const PumpCommand &command, float netMl
   constantFlowMeasuredAtMs_ = command.phaseMs;
   lastFlowSetpoint_ = flow;   // a flow phase after it that is not adaptive starts from it
   flowLimit_.begin(flow, now, netMl, (float)CONSTANT_FLOW_START_LEVEL);
-  DEBUG_PRINT(F("Constant flow, ml/s ")); DEBUG_PRINTLN(flow);
   return flowLimit_.tick(now, netMl);
 }

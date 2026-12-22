@@ -94,7 +94,6 @@ class MachineModes {
     Modules m_;
 
     BoilerCooldown cooldown_;          // the cooldown of the boiler after the steaming mode
-    uint32_t cooldownTraceAt_ = 0;     // the last trace line of the cooldown (one a second)
     bool steamAsked_ = false;          // the switch was closed and the steaming mode has not started yet
     bool steaming_ = false;            // steaming mode (see enterSteaming)
     bool standby_ = false;             // the heater is off after standbyMinutes without activity

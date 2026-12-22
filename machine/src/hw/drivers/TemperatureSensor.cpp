@@ -2,7 +2,6 @@
 
 #include "TemperatureSensor.h"
 #include "../../common/config/Config.h"
-#include "../../common/config/Debug.h"
 #include <SPI.h>
 #include <stdio.h>
 
@@ -129,8 +128,6 @@ void TemperatureSensor::sample(uint32_t now) {
     if (faults_ < 0xFFFF) {
       faults_++;
     }
-    DEBUG_PRINT(F("MAX31865 fault: 0x"));
-    DEBUG_PRINTLN(fault, HEX);
     return;
   }
 

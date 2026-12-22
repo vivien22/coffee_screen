@@ -2,7 +2,6 @@
 
 #include "ExtractionController.h"
 #include "../../common/config/Config.h"
-#include "../../common/config/Debug.h"
 #include <string.h>
 
 // ------------------------------------------------------------
@@ -135,7 +134,6 @@ bool ExtractionController::beginExtraction_(uint32_t pressTime, bool weigh) {
   durationSeconds_ = 0;
   lastVolumeAt_ = now;
 
-  DEBUG_PRINTLN(F("Extraction started"));
   return true;
 }
 
@@ -305,8 +303,6 @@ void ExtractionController::stop(ExtractionState finalState) {
     finalInMl_ = cup_.source().inMl();
     finalOutMl_ = cup_.source().outMl();
   }
-
-  DEBUG_PRINTLN(F("Extraction stopped"));
 }
 
 float ExtractionController::waitTotalSeconds() const {
@@ -579,7 +575,6 @@ bool ExtractionController::puckTimedOut(uint32_t now, uint8_t &flags, bool &phas
     return false;
   }
   if (puck_.tick(now, cup_.source().waterRateMlPerSec())) {
-    DEBUG_PRINT(F("Puck resists, peak ml/s ")); DEBUG_PRINTLN(puck_.peak());
     phaseEnded = true;
   } else if (phaseEnded) {
     degraded_ = true;   // the puck did not resist: its loss is not a normal one, no CAL
@@ -786,8 +781,6 @@ void ExtractionController::enterPhase(ExtractionState phase, uint32_t now) {
   if (flags & PHASE_COUNTDOWN) {
     phaseSecondsLeft_ = phaseDurationSeconds(phase);
   }
-
-  DEBUG_PRINT(F("Phase ")); DEBUG_PRINTLN(phase);
 }
 
 // The pump of a phase starts (the valve opened first): its level from the regulation, the profile, or full for the flush and the warm up
@@ -809,7 +802,6 @@ void ExtractionController::pause(uint32_t now) {
   waterEnd_.reset();   // judged afresh after it
   degraded_ = true;   // its loss is not a normal one: no CAL
   pump_.stopPump();
-  DEBUG_PRINTLN(F("No water: paused"));
 }
 
 // The extraction goes on where it stopped, in the same phase: its time, the duration and the maximum duration do not count the pause,
@@ -829,7 +821,6 @@ uint32_t ExtractionController::resume(uint32_t now) {
     puck_.begin(now);   // "Auto": the pump starts again, its flow is judged afresh
   }
   startPhasePump(state_, now, (flagsOf(state_) & PHASE_VALVE) != 0, true);
-  DEBUG_PRINTLN(F("Resumed"));
   return pausedMs;
 }
 

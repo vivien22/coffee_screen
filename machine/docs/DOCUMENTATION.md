@@ -283,7 +283,7 @@ and goes up to 16 °C over the setpoint with this rule, as the PID did in the sa
   7.5 s) after the pump starts, and falls on for 8-11 s after it stops (about 4.4 °C more after 100 ml, the heater being on). So the end is
   judged on the probe minus what the water of the last 16 s (`COOLDOWN_LAG_MS`) has still to take off (`COOLDOWN_LAG_DEG_PER_ML`, 0.07 °C per ml:
   a guess above the measured 0.044, the heater being off here and the boiler hotter): it stops before the probe has shown the whole fall.
-  The console prints one line a second while it runs (`Cooldown probe ... anticipated ... recent ml ... pump ...`) to tune these values. **The heater is off for the whole cooldown**, its last
+  **The heater is off for the whole cooldown**, its last
   step included (asked 2026-12-05); the model of the boiler goes on meanwhile with the water that
   goes through, so the heat needed afterwards is known when it is over or stopped. It also stops after 300 ml (`COOLDOWN_MAX_ML`: **close the
   steam wand before leaving the mode**, or the water comes out of it), after 140 s, or without a valid probe. **Without water** (less
@@ -1343,8 +1343,7 @@ with the Arduino core.
 
 The PlatformIO project is the folder `machine/` of the repository (`platformio.ini` is in it; run `pio` from there).
 
-Serial debug traces are switched on by uncommenting `#define SERIAL_DEBUG` in `src/common/config/Debug.h` (115200 baud);
-they are removed from the build otherwise. The USB serial of the R4 loses what is printed before a monitor has opened the port.
+The USB serial of the R4 loses what is printed before a monitor has opened the port.
 
 > [!TIP]
 > **Memory.** `./tools/check_flash.sh` builds the firmware, shows its size and fails over the budget of 24 000 bytes of RAM
@@ -1406,7 +1405,6 @@ src/
     Pins.h                 the wiring of the board
     Tuning.h               limits, defaults, thresholds, calibrations, safeties, regulations
     UiConfig.h             gestures, screen durations, animations
-    Debug.h                serial traces
   app/
     CoffeeMachine          the application: owns the control, the user interface and the console; the order of the steps of a pass, when the screen
                              allows a write of the data flash, and a change of the settings from the console (which concerns the control and the draft)

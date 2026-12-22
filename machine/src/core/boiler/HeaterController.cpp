@@ -2,7 +2,6 @@
 
 #include "HeaterController.h"
 #include "../../common/config/Config.h"
-#include "../../common/config/Debug.h"
 
 // The gains were computed for these values: change them in tools/mpc too, then run tools/mpc/export_firmware.py
 static_assert(SENSOR_PERIOD_MS == (uint32_t)(BoilerModel::PERIOD_S * 1000.0f + 0.5f), "BoilerModel.h was made for another period");
@@ -82,12 +81,6 @@ void HeaterController::update(uint32_t now, bool probeValid, bool heatAllowed, f
   const uint32_t onTimeMs = (uint32_t)(duty * HEATER_WINDOW_MS + 0.5f);
   dutyPercent_ = (uint8_t)(duty * 100.0f + 0.5f);
   setRelay((uint32_t)(now - windowStart_) < onTimeMs);
-
-  if ((uint32_t)(now - lastDebugAt_) >= 1000UL) {
-    lastDebugAt_ = now;
-    DEBUG_PRINT(F("Heater ms = ")); DEBUG_PRINT(onTimeMs);
-    DEBUG_PRINT(F(" Temperature = ")); DEBUG_PRINTLN(temperature);
-  }
 }
 
 // Switches the relay only when its state changes.

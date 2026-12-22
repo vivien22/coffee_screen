@@ -59,5 +59,4 @@ class HeaterController {
     uint32_t steppedAt_ = 0;
     uint32_t passAt_ = 0;
     uint32_t onMs_ = 0;
-    uint32_t lastDebugAt_ = 0;
 };

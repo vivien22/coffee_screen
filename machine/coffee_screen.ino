@@ -8,7 +8,6 @@
  * (src/user/ui/UserInterface.h) and the serial console, and calls their steps in the order of a pass. The independent modules:
  *
  *   Config.h               pins, limits, timings, tuning constants
- *   Debug.h                serial traces (off)
  *   Settings, Flash        saved values, in the data flash of the R4 (blocks of 1 KB)
  *   TemperatureSensor      MAX31865: reading, validity, filter
  *   HeaterController       heater relay, power from BoilerControl (model of the boiler)

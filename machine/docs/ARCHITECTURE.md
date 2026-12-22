@@ -26,7 +26,7 @@ line per include the table does not allow, and refuses a table with a cycle). `t
 
 | Folder | What belongs there | May include |
 |---|---|---|
-| `config/` | The constants: `Pins.h` (wiring), `Tuning.h` (limits, defaults, thresholds, calibrations, safeties, regulations), `UiConfig.h` (gestures, screen durations, animations), `Debug.h`. `Config.h` includes the first three. | nothing |
+| `config/` | The constants: `Pins.h` (wiring), `Tuning.h` (limits, defaults, thresholds, calibrations, safeties, regulations), `UiConfig.h` (gestures, screen durations, animations). `Config.h` includes the three. | nothing |
 | `model/` | Plain data every layer shares, and the interfaces between the sides: `Settings`, `ShotProfile` / `Profiles.h`, `ExtractionState.h`, `MachineSnapshot.h`, `MachineRequests.h`, `ConsoleRequests.h`. Knows nobody. | `config` |
 | `platform/` | What is specific to the board: interrupts of the flow pulses, watchdog, trace of where the loop is, ADC timer of the pressure, I2C bus of the dimmer, console output, performance trace. | `config` |
 | `drivers/` | One sensor or actuator each: encoder, buttons, steam switch, probe, flow sensor, pressure sensor and its filter, pump dimmer. | `config platform` |
