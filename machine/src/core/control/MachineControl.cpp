@@ -100,8 +100,8 @@ void MachineControl::checkDimmerFault() {
 // What the snapshot of the last pass says is no longer true, in a way that whoever shows the machine will draw in this very pass:
 //   - the water after the stop has just become final: its volume is shown at the end of this pass, and the line of the journal is
 //     ready, so a block written now (~50 ms) would come before the volume is drawn;
-//   - what ran has just stopped and there is a curve of the pressure: its graph comes, and this pass erases the arc. (The next one reads the
-//     previous coffee, readCoffees(), then the screen says itself that it waits to draw: animating().)
+//   - what ran has just stopped and there is a curve of the pressure: its graph comes, and this pass erases the arc. (From the
+//     next one on the screen says itself that it waits to draw: animating().)
 //   - a past coffee has just been read, or is no longer looked at: the rows and the graph change;
 //   - a mode has changed (steaming, cooldown, standby): the screen follows at the end of this pass only.
 // The application keeps the data flash for the next pass (updateStorage()).
@@ -115,10 +115,9 @@ bool MachineControl::snapshotStale() const {
   return justSettled || graphComes || pastChanged || modeChanged;
 }
 
-bool MachineControl::readCoffees(uint32_t now) {
+bool MachineControl::readPastCoffee(uint32_t now) {
   // (snapshot_: still the one of the last pass: something ran in it when this pass is the one of the stop)
   const bool atRest = !snapshot_.active && !extraction_.isActive() && !pumpOn();
-  previousReadNow_ = atRest && journal_.readPrevious();
 
   // The past coffees leave the place to anything that starts, whoever asked it. What the journal still has to write goes first: the last
   // extraction must be in it, and nothing may move while it is read.
@@ -126,8 +125,8 @@ bool MachineControl::readCoffees(uint32_t now) {
     pastCoffees_.close();
   }
   const bool written = !journal_.writePending() && !journal_.curvePending();
-  pastReadNow_ = atRest && !previousReadNow_ && written && pastCoffees_.step(now, journal_.lastSequence());
-  return previousReadNow_ || pastReadNow_;
+  pastReadNow_ = atRest && written && pastCoffees_.step(now, journal_.lastSequence());
+  return pastReadNow_;
 }
 
 // The heater, with what the modes allow: after the probe and the standby.
@@ -318,8 +317,6 @@ void MachineControl::takeSnapshot(uint32_t now) {
   }
 
   s.pressureCurve = journal_.pressureCurve();   // (taken again in every pass: the samples move when the journal takes them)
-  s.previousCurve = journal_.previousCurve();
-  s.previousAwaited = s.pressureCurve.makesLine() && (!journal_.previousRead() || previousReadNow_);
   pastCoffees_.show(s.pastCoffee);
   s.pastCoffee.ready = s.pastCoffee.ready && !pastReadNow_;   // drawn in the pass after its reading
 

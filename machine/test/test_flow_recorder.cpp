@@ -130,10 +130,38 @@ static void pressuresForTheScreen() {
   CHECK(without.count() == 9 && without.pressures() == nullptr);
 }
 
+// The setpoints as the screen reads them, in the same way: whatever is kept before them moves them elsewhere
+static void setpointsForTheScreen() {
+  const uint8_t expected[] = {0, 0, 45, 90, 0};
+  for (const bool weighed : {false, true}) for (const bool pressure : {false, true}) for (const bool pump : {false, true}) {
+    FlowRecorder r;
+    r.begin(0);
+    float g = 1.0f, bar = 5.0f;
+    for (int i = 0; i < 5; i++) {
+      const float asked = expected[i] / 10.0f;
+      r.update((i + 1) * CURVE_SAMPLE_MS, i + 1.0f, 0.5f, &g, &bar, 77, asked > 0 ? &asked : nullptr);
+      if (i < 2) CHECK(r.setpoints() == nullptr);                       // no phase has regulated the pressure yet
+    }
+    CHECK(r.setpoints() && memcmp(r.setpoints(), expected, 5) == 0);
+    r.appendExtras(weighed, pressure, pump, true, true);
+    CHECK(r.setpoints() && memcmp(r.setpoints(), expected, 5) == 0);
+    CHECK(r.setpoints() == r.samples() + 5 * (2 + weighed + pressure + pump));
+    r.begin(10000);
+    CHECK(r.setpoints() == nullptr);
+  }
+  FlowRecorder dropped;
+  dropped.begin(0);
+  const float nine = 9.0f;
+  dropped.update(CURVE_SAMPLE_MS, 1.0f, 0.0f, nullptr, &nine, 100, &nine);
+  dropped.appendExtras(false, true, true);                              // not kept
+  CHECK(dropped.setpoints() == nullptr && dropped.pressures());
+}
+
 int main() {
   weight();
   pressure();
   pressuresForTheScreen();
+  setpointsForTheScreen();
   pump();
   setpoint();
   heat();

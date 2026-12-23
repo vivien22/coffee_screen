@@ -49,13 +49,13 @@ void drawPreinfusionSetting(uint16_t v,bool r){drawVolume(v,TEXT_SIZE_LARGE,PHAS
 void drawProfileName(const char*n,bool){calls.push_back(std::string("name(")+n+")");}
 void drawProfileTitle(){calls.push_back("profileTitle");}
 void drawProfileDots(uint8_t,uint8_t){} void drawProfileNumber(int16_t,uint8_t,uint8_t,int8_t,uint8_t){} void drawArcRing(uint8_t){}
-// The graph of the result is logged with its samples, those its width stands for and the last pressure (tenths of bar), then the samples
-// and the highest pressure of the previous coffee when there is one
+// The graph of the result is logged with its samples, those its width stands for and the last pressure (tenths of bar), then the highest
+// setpoint of the pressure when there is one
 static unsigned long graphMs=0;  // how long a graph takes (0: no time, as the rest of the screen)
 static int graphsOverArc=0;   // graphs drawn while the ring was lit
-void drawPressureGraph(const PressureCurve&c,const PressureCurve&p,uint16_t total,bool){if(arcOnScreen)graphsOverArc++; stubNow+=graphMs; char s[64];
-  int top=0; for(int i=0;i<p.count;i++) top=max(top,(int)p.tenths[i]);
-  if(p.count) snprintf(s,sizeof s,"graph(%d,%d,%d) over (%d,%d)",c.count,total,c.tenths[c.count-1],p.count,top); else snprintf(s,sizeof s,"graph(%d,%d,%d)",c.count,total,c.tenths[c.count-1]);
+void drawPressureGraph(const PressureCurve&c,uint16_t total,bool){if(arcOnScreen)graphsOverArc++; stubNow+=graphMs; char s[64];
+  int top=0; for(int i=0;c.setpoints && i<c.count;i++) top=max(top,(int)c.setpoints[i]);
+  if(top) snprintf(s,sizeof s,"graph(%d,%d,%d) asked(%d)",c.count,total,c.tenths[c.count-1],top); else snprintf(s,sizeof s,"graph(%d,%d,%d)",c.count,total,c.tenths[c.count-1]);
   calls.push_back(s);}
 void drawCompactIcons(bool c){calls.push_back(c?"compact(1)":"compact(0)");}
 void drawCompactPressure(float b,bool v){char s[32];snprintf(s,sizeof s,"cpres(%.1f,%d)",b,v);calls.push_back(s);}
@@ -2339,13 +2339,12 @@ static void resultGraph(){
   CoffeeMachine m; t=1000; m.begin(); for(int i=0;i<300;i++) passWithPressure(m,0);
   Journal j; JournalEntry e;
 
-  // 1. at the stop: with the room of the tail, in a pass that writes nothing; the temperature is not drawn. In three passes: the stop
-  // (its arc erased), the previous coffee read, the graph drawn
+  // 1. at the stop: with the room of the tail, in a pass that writes nothing; the temperature is not drawn. In two passes: the stop
+  // (its arc erased), then the graph; nothing is read from the data flash for it
   pressStart(m); calls.clear(); runWithPressure(m,60);
-  CHECK(m.snapshot().settlePending && graphsDrawn()==0 && !journalOf(m).previousRead());
+  CHECK(m.snapshot().settlePending && graphsDrawn()==0);
   const int atStop=m.snapshot().pressureCurve.count;
-  passWithPressure(m,9); CHECK(graphsDrawn()==0 && journalOf(m).previousRead());
-  passWithPressure(m,9); CHECK(graphsDrawn()==1);
+  { const long reads=EEPROM.reads; passWithPressure(m,9); CHECK(graphsDrawn()==1 && EEPROM.reads==reads); }
   { char s[48]; snprintf(s,sizeof s,"graph(%d,%d,",atStop,atStop+(int)(STOP_SETTLE_MS/CURVE_SAMPLE_MS)); CHECK(atStop>10 && startsWith(lastGraph(),s)); }
   CHECK(!screenOf(m).compact());
   // ...then the tail, once, when the water is counted; the journal is written in a later pass
@@ -2392,9 +2391,9 @@ static void resultGraph(){
   flowOf(m).rate=0; calls.clear(); ops=EEPROM.blockOps; pressStart(m); passWithPressure(m,1);
   CHECK(!m.snapshot().active && !m.snapshot().settlePending && graphsDrawn()==0);
   const int n=m.snapshot().pressureCurve.count;
-  for(int i=0;i<2;i++) passWithPressure(m,1);
+  passWithPressure(m,1);
   CHECK(graphsDrawn()==1 && EEPROM.blockOps==ops && journalOf(m).writePending());
-  { char s[48]; snprintf(s,sizeof s,"graph(%d,%d,",n,count); CHECK(n<count && startsWith(lastGraph(),s)); }   // (the one of section 1 is under it: longer)
+  { char s[48]; snprintf(s,sizeof s,"graph(%d,%d,",n,n); CHECK(n<count && startsWith(lastGraph(),s)); }
   for(int i=0;i<20;i++) passWithPressure(m,0);
   CHECK(!journalOf(m).writePending() && graphsDrawn()==1);
 
@@ -2444,12 +2443,11 @@ static void graphWithoutArc(bool lostProbe){
     pass(min((t-t0)*0.002f,9.0f));
     if(extractionOf(m).isActive()) arcMost=arcDrawn(screenOf(m));
   }
-  // the pass of the stop: the arc was there, the drops are weighed. It erases the arc; the graph is drawn two passes later
+  // the pass of the stop: the arc was there, the drops are weighed. It erases the arc; the graph is drawn in the next pass
   CHECK(m.snapshot().weighed && m.snapshot().settlePending && arcMost>ARC_SEGMENTS/2);
   if(lostProbe) CHECK(!m.snapshot().temperatureValid && graphsDrawn()==0 && arcOnScreen && arcWanted(screenOf(m))>ARC_SEGMENTS/2);
   else {
     CHECK(graphsDrawn()==0 && !arcOnScreen && arcWanted(screenOf(m))==0);
-    pass(9); CHECK(graphsDrawn()==0);
     pass(9); CHECK(graphsDrawn()==1 && graphsOverArc==0 && !arcOnScreen);
   }
 
@@ -2469,98 +2467,61 @@ static void graphWithoutArc(bool lostProbe){
   printf("graph without the arc%s: ok\n",lostProbe?" (lost probe)":"");
 }
 
-// The coffee before the one of the result, in grey under it: which one, that it stays the same one, and the passes of what is long (the
-// arc erased, the data flash read, the graph drawn, a block written): never two of them in one
-static void previousCoffeeUnderGraph(){
+// The setpoint of the pressure in grey under the graph: the one the profile asked for, the same after the journal has taken the curve, after a
+// flush and in the recall; none for a profile that regulates no pressure. And the passes of what is long (the arc erased, the graph drawn, a
+// block written): never two of them in one, and nothing is read from the data flash for the result
+static void setpointUnderGraph(){
   memset(EEPROM.mem,0xFF,sizeof(EEPROM.mem)); SettingsStore st; st.load(); SAVE(st,preinfusion,0); SAVE(st,preinfusionWait,0); SAVE(st,volume,20);
-  Serial.in.clear(); Serial.out.clear(); probeAt(93);
-  std::unique_ptr<CoffeeMachine> machine(new CoffeeMachine); t+=1000; machine->begin();
+  Serial.in.clear(); Serial.out.clear(); probeAt(93); graphsOverArc=0; EEPROM.watched=JOURNAL_ADDRESS;
+  CoffeeMachine m; t+=1000; m.begin(); for(int i=0;i<200;i++) passWithPressure(m,0);
   Journal j; JournalEntry e;
-  int shared=0, erased=0, read=0, drawn=0, written=0;
-  // a pass, and which of the long works it did
+  int shared=0, drawn=0, readFor=0;
   const auto pass=[&](float bar){
-    CoffeeMachine&m=*machine;
-    const int arcs=arcsErased, graphs=graphsDrawn(), ops=EEPROM.blockOps; const bool wasRead=journalOf(m).previousRead();
-    const bool pumpWas=PUMPON;
+    const int arcs=arcsErased, graphs=graphsDrawn(), ops=EEPROM.blockOps; const long reads=EEPROM.watchedReads;
     passWithPressure(m,bar);
-    const bool e1=arcsErased!=arcs, r1=!wasRead && journalOf(m).previousRead(), d1=graphsDrawn()!=graphs, w1=EEPROM.blockOps!=ops;
-    if(r1) CHECK(!pumpWas && !PUMPON);
-    erased+=e1; read+=r1; drawn+=d1; written+=w1;
-    if((int)e1+r1+d1+w1>1) shared++;
+    const bool d=graphsDrawn()!=graphs;
+    if((int)(arcsErased!=arcs)+d+(EEPROM.blockOps!=ops)>1) shared++;
+    if(d && EEPROM.watchedReads!=reads) readFor++;   // (the journal)
+    drawn+=d;
   };
-  // an extraction up to "top" bar, stopped by hand after that time (0: at its volume), then its result until everything is written
-  const auto brew=[&](float seconds,float top){
-    CoffeeMachine&m=*machine;
+  // with this profile, stopped by hand after some seconds; what the curve of the journal says it was asked for, and measured
+  uint8_t curve[CURVE_BYTES]; uint16_t n=0; const uint8_t*asked=nullptr;
+  const auto brew=[&](uint8_t slot,int seconds){
     for(int i=0;i<(int)(EXTRACTION_RESULT_DISPLAY_MS/20)+50;i++) pass(0);
-    calls.clear(); pressStart(m); CHECK(!journalOf(m).previousRead() && journalOf(m).previousCurve().count==0);
-    shared=erased=read=drawn=written=0;
-    const unsigned long t0=t;
-    for(int i=0;i<3000 && extractionOf(m).isActive();i++){
-      if(seconds>0 && t-t0>=seconds*1000) { pressStart(m); break; }
-      flowOf(m).in+=seconds>0 ? 0.01f : 0.03f; flowOf(m).rate=300; pass(min((t-t0)*0.002f,top));
-      CHECK(read==0);
-    }
-    flowOf(m).rate=0; for(int i=0;i<400;i++) pass(1);
-    CHECK(resultShown(m) && !journalOf(m).writePending() && !journalOf(m).curvePending() && j.read(0,e));
-    CHECK(shared==0 && read==1 && drawn==2 && erased>=1 && written>=2);   // the graph: at the stop, then with its tail
-    CHECK(graphsOverArc==0);
+    editor(m).setProfile(profileIndexOfSlot(slot)); saveDraft(m); for(int i=0;i<200;i++) pass(0);
+    calls.clear(); shared=drawn=readFor=0; pressStart(m); const unsigned long t0=t;
+    while(t-t0<(unsigned long)seconds*1000 && extractionOf(m).isActive()){ flowOf(m).in+=0.02f; flowOf(m).rate=300; pass(min((t-t0)*0.002f,4.0f)); }
+    if(extractionOf(m).isActive()) pressStart(m);
+    flowOf(m).rate=0; pass(3); pass(3);
+    const PressureCurve now=m.snapshot().pressureCurve; std::vector<uint8_t> before; if(now.setpoints) before.assign(now.setpoints,now.setpoints+now.count);
+    for(int i=0;i<400;i++) pass(1);
+    CHECK(resultShown(m) && shared==0 && drawn==2 && readFor==0 && !journalOf(m).writePending() && !journalOf(m).curvePending());
+    bool weighed=false,pressure=false,pump=false,setpoint=false; CHECK(j.read(0,e) && j.readCurve(e.sequence,curve,n,&weighed,&pressure,&pump,&setpoint));
+    CHECK(pressure && pump && setpoint); asked=curve+(2+pressure+weighed+pump)*n;
+    const PressureCurve after=m.snapshot().pressureCurve; CHECK(after.count==n && memcmp(after.tenths,curve+2*n,n)==0);
+    if(after.setpoints){ CHECK(memcmp(after.setpoints,asked,n)==0 && memcmp(after.setpoints,before.data(),before.size())==0); }   // the journal has moved them
+    else for(int i=0;i<n;i++) CHECK(asked[i]==0);
   };
-  const auto countOf=[&](uint8_t age){ uint8_t curve[CURVE_BYTES]; uint16_t n=0; JournalEntry line; return j.read(age,line) && j.readCurve(line.sequence,curve,n) ? (int)n : -1; };
-  const auto graphIs=[&](int count,int previous,int top){
-    char s[64]; const int last=machine->snapshot().pressureCurve.tenths[count-1];
-    if(previous) snprintf(s,sizeof s,"graph(%d,%d,%d) over (%d,%d)",count,max(count,previous),last,previous,top); else snprintf(s,sizeof s,"graph(%d,%d,%d)",count,count,last);
-    const bool same=lastGraph()==s; if(!same) printf("%s instead of %s\n",lastGraph().c_str(),s); return same;
-  };
-  graphsOverArc=0;
+  const auto graphIs=[&](int top){ char s[64]; const int last=curve[2*n+n-1];
+    if(top) snprintf(s,sizeof s,"graph(%d,%d,%d) asked(%d)",n,n,last,top); else snprintf(s,sizeof s,"graph(%d,%d,%d)",n,n,last);
+    if(lastGraph()!=s) printf("%s instead of %s\n",lastGraph().c_str(),s); return lastGraph()==s; };
 
-  // the first of the machine: nothing before it, the graph alone
-  brew(30,6); const int first=countOf(0); CHECK(e.duration>=29 && first>55 && graphIs(first,0,0));
-  // the next one, shorter: the width is the one of the previous
-  brew(15,9); const int second=countOf(0); CHECK(second<first && graphIs(second,first,60));
-  // a longer one over it, then two false starts: they show the coffee before them, but are no previous one themselves
-  brew(24,8); const int third=countOf(0); CHECK(third>second && graphIs(third,second,90));
-  brew(4,3); CHECK(e.duration<PREVIOUS_COFFEE_MIN_SECONDS && graphIs(countOf(0),third,80));
-  brew(7,5); CHECK(e.duration<PREVIOUS_COFFEE_MIN_SECONDS && graphIs(countOf(0),third,80));
-  brew(20,7); const int fourth=countOf(0); CHECK(graphIs(fourth,third,80));
-
-  // its own curve is in the journal now: a flush over the result still brings back the same previous one, without another reading
-  { CoffeeMachine&m=*machine; calls.clear(); shared=read=drawn=0;
-    startFlush(m); for(int i=0;i<3000 && (i<5 || m.snapshot().active);i++) pass(1);
-    for(int i=0;i<5;i++) pass(1);
-    CHECK(resultShown(m) && read==0 && drawn==1 && shared==0 && graphIs(fourth,third,80)); }
-
-  // "Manual" in between is not in the journal: it shows no graph, and it is not the previous one of the next
-  { CoffeeMachine&m=*machine; for(int i=0;i<(int)(EXTRACTION_RESULT_DISPLAY_MS/20)+50;i++) pass(0);
-    const uint8_t auto_=(uint8_t)settings(m).profile;
-    editor(m).setProfile(profileIndexOfSlot(2)); saveDraft(m); calls.clear(); read=0; pressStart(m); CHECK(extractionOf(m).isManual());
-    runWithPressure(m,12); if(extractionOf(m).isActive()) pressStart(m);
-    flowOf(m).rate=0; for(int i=0;i<200;i++) pass(0);
-    CHECK(resultShown(m) && graphsDrawn()==0 && read==0 && m.snapshot().previousCurve.count==0 && !m.snapshot().previousAwaited);
-    editor(m).setProfile(auto_); saveDraft(m); }
-  brew(18,9); const int fifth=countOf(0); CHECK(graphIs(fifth,fourth,70));
-
-  // a flush asked at once after the stop, before the reading: it waits for the end of the flush (never with the pump on: see pass())
-  { CoffeeMachine&m=*machine; for(int i=0;i<(int)(EXTRACTION_RESULT_DISPLAY_MS/20)+50;i++) pass(0);
-    calls.clear(); pressStart(m); const unsigned long t0=t; shared=read=drawn=0;
-    while(t-t0<16000){ flowOf(m).in+=0.01f; flowOf(m).rate=300; pass(min((t-t0)*0.002f,9.0f)); }
-    pressStart(m); pass(9); CHECK(!m.snapshot().active && read==0); startFlush(m); flowOf(m).rate=0;   // (the pass of the stop, then the flush)
-    for(int i=0;i<3000 && (i<5 || m.snapshot().active);i++) pass(1);
-    CHECK(drawn==0); for(int i=0;i<400;i++) pass(1);
-    CHECK(resultShown(m) && read==1 && drawn>=1 && shared==0 && lastGraph().find(std::to_string(fifth))!=std::string::npos); }
-
-  // after a restart: no result, no graph; the next coffee finds its previous one in the data flash
-  machine.reset(new CoffeeMachine); t+=1000; machine->begin(); calls.clear();
-  for(int i=0;i<200;i++) passWithPressure(*machine,0);
-  CHECK(graphsDrawn()==0 && machine->snapshot().previousCurve.count==0 && !journalOf(*machine).previousRead());
-  const int before=countOf(0); brew(20,8); CHECK(graphIs(countOf(0),before,90));
-  // no graph on the screen ("ERR"), and a line ready at the stop itself (a pre-infusion stopped by hand): it is not written in the pass that reads
-  { CoffeeMachine&m=*machine; setDraft(m,&Settings::preinfusion,30); saveDraft(m); for(int i=0;i<(int)(EXTRACTION_RESULT_DISPLAY_MS/20)+50;i++) pass(0);
-    calls.clear(); pressStart(m); runWithPressure(m,4); CHECK(m.snapshot().state==EXTRACTION_PREINFUSION);
-    rtdRegister=0; runWithPressure(m,2); CHECK(!m.snapshot().temperatureValid);
-    shared=read=drawn=written=0; pressStart(m); flowOf(m).rate=0; for(int i=0;i<100;i++) pass(1);
-    CHECK(!m.snapshot().active && read==1 && drawn==0 && written>=1 && shared==0); probeAt(93); }
-  stubPressureCount=0; flowOf(*machine).in=0; flowOf(*machine).rate=0;
-  printf("previous coffee under the graph: ok\n");
+  brew(0,12); CHECK(m.snapshot().pressureCurve.setpoints==nullptr && graphIs(0));   // "Ascaso": the pump at a level, nothing asked
+  brew(6,14); CHECK(graphIs(60) && asked[n/2]==60 && asked[n-1]==0);                // "Flat 6 bar", until the stop
+  brew(1,16); { int from=0; while(from<n && !asked[from]) from++;                   // "Adaptive": a flow, then the ramp to 9 bar
+    CHECK(from>2 && from<n && graphIs(90) && asked[from]<90); for(int i=from;i+1<n && asked[i+1];i++) CHECK(asked[i+1]>=asked[i]); }
+  // a flush over the result, then the graph again; and the same graph when it is recalled
+  const std::string result=lastGraph(); calls.clear(); shared=readFor=0;
+  startFlush(m); for(int i=0;i<3000 && (i<5 || m.snapshot().active);i++) pass(1); for(int i=0;i<5;i++) pass(1);
+  CHECK(resultShown(m) && lastGraph()==result && shared==0 && readFor==0);
+  for(int i=0;i<(int)(EXTRACTION_RESULT_DISPLAY_MS/20)+50;i++) pass(0);
+  const auto older=[&](){ encSet(0,1); pass(0); encSet(0,0); pass(0); encSet(1,0); pass(0); encSet(1,1); for(int i=0;i<50;i++) pass(0); };   // a detent to the left
+  calls.clear(); older(); CHECK(m.snapshot().pastCoffee.ready && lastGraph()==result);
+  older(); CHECK(lastGraph().find(" asked(60)")!=std::string::npos);
+  older(); CHECK(m.snapshot().pastCoffee.ready && lastGraph().find("asked")==std::string::npos);
+  CHECK(graphsOverArc==0); EEPROM.watched=-1;
+  stubPressureCount=0; flowOf(m).in=0; flowOf(m).rate=0;
+  printf("setpoint under the graph: ok\n");
 }
 
 // A coffee written in the journal as the machine would, without making it: its pressures go from bar0 (tenths) up by one, 50 times, and again
@@ -2568,7 +2529,8 @@ static void journalCoffee(uint8_t seconds,uint16_t samplesOf,uint8_t bar0,uint8_
   static uint8_t samples[CURVE_BYTES]; Journal j; JournalEntry e; memset(&e,0,sizeof(e));
   e.reason=END_TARGET; e.phase=EXTRACTION_RUNNING; e.duration=seconds; e.cup=cup; e.weighed=weighed; e.pressure=1;
   memset(samples,3,sizeof(samples)); for(uint16_t i=0;i<samplesOf;i++) samples[2*samplesOf+i]=(uint8_t)(bar0+i%50);
-  const uint8_t sequence=j.add(e); j.beginCurve(sequence,samples,samplesOf,weighed,true); j.flushCurve();
+  for(uint16_t i=0;i<samplesOf;i++) samples[(3+weighed)*samplesOf+i]=cup;   // its setpoint: another one for each coffee
+  const uint8_t sequence=j.add(e); j.beginCurve(sequence,samples,samplesOf,weighed,true,false,true); j.flushCurve();
 }
 
 // The coffees of the journal shown again by a turn to the left at rest: the gestures, what is shown, and the passes of what is long
@@ -2615,10 +2577,10 @@ static void pastCoffees(){
 
   // ---- five coffees, one of them a false start
   journalCoffee(25,50,10,31); journalCoffee(40,80,20,42,true); journalCoffee(5,10,30,3); journalCoffee(30,60,30,33); journalCoffee(35,70,40,35);
-  const char *const newest="graph(70,70,59) over (60,79)", *const second="graph(60,80,39) over (80,69)", *const third="graph(80,80,49) over (50,59)", *const oldest="graph(50,50,59)";
+  const char *const newest="graph(70,70,59) asked(35)", *const second="graph(60,60,39) asked(33)", *const third="graph(80,80,49) asked(42)", *const oldest="graph(50,50,59) asked(31)";
   CoffeeMachine m; t+=1000; m.begin(); run(m,2000); reads=graphs=0; calls.clear();
-  turn(m,-1); run(m,300); CHECK(shows(m,35,35,newest) && reads==3 && graphs==1 && !rowDrawn());   // the list, the coffee, the one before it
-  turn(m,-1); run(m,300); CHECK(shows(m,33,30,second) && reads==5 && graphs==2);
+  turn(m,-1); run(m,300); CHECK(shows(m,35,35,newest) && reads==2 && graphs==1 && !rowDrawn());   // the list, the coffee
+  turn(m,-1); run(m,300); CHECK(shows(m,33,30,second) && reads==3 && graphs==2);
   calls.clear(); turn(m,-1); run(m,300); CHECK(shows(m,42,40,third,true));   // (the false start is skipped)
   { bool g=false; for(auto&c:calls) { int a,b,k,d; if(sscanf(c.c_str(),"vol(%d,%d,%d,%d)",&a,&b,&k,&d)==4 && a==42 && k==PHASE_TAG_GRAMS) g=true; } CHECK(g); }
   turn(m,-1); run(m,300); CHECK(shows(m,31,25,oldest));
@@ -2631,8 +2593,8 @@ static void pastCoffees(){
 
   // ---- quick turns: one reading of the list, then only the coffee they end on
   reads=graphs=0; calls.clear(); for(int i=0;i<3;i++){ turnActive(m,-1); run(m,30); } run(m,300);
-  CHECK(shows(m,42,40,third,true) && reads==3 && graphs==1);
-  turnActive(m,-1); run(m,20); turnActive(m,2); run(m,20); turnActive(m,-1); run(m,300); CHECK(shows(m,42,40,third,true) && reads<=5);
+  CHECK(shows(m,42,40,third,true) && reads==2 && graphs==1);
+  turnActive(m,-1); run(m,20); turnActive(m,2); run(m,20); turnActive(m,-1); run(m,300); CHECK(shows(m,42,40,third,true) && reads<=3);
   turnActive(m,-9); run(m,300); CHECK(shows(m,31,25,oldest));      // the notches that come together all count
   turnActive(m,9); run(m,30); CHECK(atRest(m)); run(m,600);
   turnActive(m,-1); turnActive(m,1); run(m,300); CHECK(atRest(m)); run(m,600);   // back before anything was read
@@ -3473,4 +3435,4 @@ static void arcNeverGoesBack(float barAt,float dropTypicalMl,float scaleLostAtG)
   printf("the arc never goes back: 1 bar at %.0f s, loss %.0f ml, arc %d of %d at the stop: ok\n",barAt,lossMost,last,ARC_SEGMENTS);
 }
 
-int main(){ selectButton(); SPI.hook=answer; probeAt(93.0); scenario(); water(); selectRefused(); autoSave(); noWater(); temperatureError(); startup(); manualMode(); calibration(); flushCutsSettle(); journalDelayBounded(); flashFailureRetried(); turnOverResult(); startButton(); journal(); coldBoiler(); remoteSettings(); bootLog(); steaming(); steamTimeout(); steamSwitch(); flashOutsideExtraction(); flashOfManyExtractions(); flowSensorEveryPass(); stopDelay(); weighed(); weighedArc(); standby(); boilerOff(); overpressure(); profiles(); ownValuesAndCycle(); manualAndTime(); pressureCalibration(); opvSeries(); valveByHand(); settingsNavigation(); holdArc(); tare(); startOnTare(); writesBeforeThePump(); calWithdrawnThenValidated(); calWithdrawnValidatedAtNextStart(); weightWithoutOffer(); scaleBattery(); regulationGrid(); pumpPassesCounted(); journalAndScreenApart(); slowPassJournaled(); screenOffNever(); journalNotified(); settledShownThenWritten(); journalKeepsItsSettings(); modesFollowed(); draftAndInForce(); startsSeen(); requestOrder(); gesturesOnSnapshot(); snapshot(); consoleOnSnapshot(); calibrationAtStart(); calibrationLinesWait(); consolePassBudget(); outputsAndStarts(); journalSentWhileWritten(); resultGraph(); previousCoffeeUnderGraph(); pastCoffees(); graphWithoutArc(false); graphWithoutArc(true); arcNeverGoesBack(23,-1,0); arcNeverGoesBack(23,12,0); arcNeverGoesBack(12,12,0); arcNeverGoesBack(8,-1,32); printf(fails?"%d FAIL\n":"ALL OK\n",fails); return fails!=0; }
+int main(){ selectButton(); SPI.hook=answer; probeAt(93.0); scenario(); water(); selectRefused(); autoSave(); noWater(); temperatureError(); startup(); manualMode(); calibration(); flushCutsSettle(); journalDelayBounded(); flashFailureRetried(); turnOverResult(); startButton(); journal(); coldBoiler(); remoteSettings(); bootLog(); steaming(); steamTimeout(); steamSwitch(); flashOutsideExtraction(); flashOfManyExtractions(); flowSensorEveryPass(); stopDelay(); weighed(); weighedArc(); standby(); boilerOff(); overpressure(); profiles(); ownValuesAndCycle(); manualAndTime(); pressureCalibration(); opvSeries(); valveByHand(); settingsNavigation(); holdArc(); tare(); startOnTare(); writesBeforeThePump(); calWithdrawnThenValidated(); calWithdrawnValidatedAtNextStart(); weightWithoutOffer(); scaleBattery(); regulationGrid(); pumpPassesCounted(); journalAndScreenApart(); slowPassJournaled(); screenOffNever(); journalNotified(); settledShownThenWritten(); journalKeepsItsSettings(); modesFollowed(); draftAndInForce(); startsSeen(); requestOrder(); gesturesOnSnapshot(); snapshot(); consoleOnSnapshot(); calibrationAtStart(); calibrationLinesWait(); consolePassBudget(); outputsAndStarts(); journalSentWhileWritten(); resultGraph(); setpointUnderGraph(); pastCoffees(); graphWithoutArc(false); graphWithoutArc(true); arcNeverGoesBack(23,-1,0); arcNeverGoesBack(23,12,0); arcNeverGoesBack(12,12,0); arcNeverGoesBack(8,-1,32); printf(fails?"%d FAIL\n":"ALL OK\n",fails); return fails!=0; }

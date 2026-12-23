@@ -167,8 +167,8 @@ Extraction
 - The flush and the warm up are not part of an extraction. "Manual" and "Time" are profiles, not journalled.
 - The result stays 30 s, no blinking, then the target and 0 s come back. MANUAL: the volume at rest is 0.
 - With the result, the graph of the pressure of that extraction replaces the temperature row: without a fade, with the room of its tail
-  until the last drops are counted, over a grey area: the previous coffee (the last one of the journal with a pressure and 10 s or more). The
-  previous coffee is read, the arc erased and the graph drawn in three different passes, never with the pump on. The progress arc is erased before it is drawn, never on the screen with it. The row
+  until the last drops are counted, over a grey area: the SETPOINT of its pressure (none where no phase regulates it). The arc erased and the
+  graph drawn are two different passes, never with the pump on. The progress arc is erased before it is drawn, never on the screen with it. The row
   stays after "Manual" and "Time", without a pressure to trust, on a probe fault ("ERR") and while the temperature is selected.
 - CAL is set in the settings mode only, right after the volume; validating a weight goes back to the volume. A CAL withdrawn is
   never validated later.

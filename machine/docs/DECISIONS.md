@@ -553,15 +553,17 @@ entries: add the new one and mark the old one superseded.
   first sample (0.5 s) is at the left edge. A pressure that was 0 from start to end counts as no pressure. A line of the journal that
   is ready at the stop itself waits one pass more when a graph is drawn (`snapshotStale()`: a drawing and a block of the data flash
   never share a pass). (The pass of the stop: see the last entry of this date.)
-- **2026-12-23, asked by the user: the previous coffee under the curve** (the second step). A filled grey area, 13 % of the text over the
+- **2026-12-23, asked by the user: the previous coffee under the curve** (the second step). (Superseded the same day: the setpoint in its
+  place, see below. The look of the area stays.) A filled grey area, 13 % of the text over the
   background (the grey validated on the screen on 2026-12-22, `GRAPH_AREA_LEVEL`), its edge softened, under the dotted line and under the
   orange one. Both coffees have the same scale and start at the left edge; the width is the longer of the two, tails included, so
   the orange line ends earlier when the previous one lasted longer. The mark on the ring is still to come.
-- **2026-12-23, choices of the assistant, to be confirmed by the user.** The previous coffee is the most recent extraction of the journal before
+- **2026-12-23, choices of the assistant, to be confirmed by the user.** (Superseded with it, but for the 10 s: now those of the list of the
+  past coffees, `PAST_COFFEE_MIN_SECONDS`.) The previous coffee is the most recent extraction of the journal before
   this one that has a pressure and lasted 10 s or more (`PREVIOUS_COFFEE_MIN_SECONDS`: false starts are skipped), whatever its
   profile. None: the graph as before, without grey. It is read once per extraction and kept in RAM (180 bytes), because this one takes its place as
   the newest of the journal a few seconds later, while the graph can still be drawn again after a flush. After a restart there is no result, so no graph.
-- **2026-12-23, choice of the assistant.** What is long after a stop is spread over three passes, the pump off: the last values and the
+- **2026-12-23, choice of the assistant.** (Superseded: two passes, see the setpoint below.) What is long after a stop is spread over three passes, the pump off: the last values and the
   arc erased; the data flash read (entry `previous` of the line `TASKS`); the graph drawn (entry `graph`). The graph comes two
   passes after the stop, which is not seen. No block of the data flash is written in the pass of any of them.
 - **2026-12-23, decided by the user: the recall of the past coffees.** At rest a turn to the LEFT shows the last coffee again as its
@@ -576,6 +578,13 @@ entries: add the new one and mark the old one superseded.
   the recall and do what they do at rest. Nothing says which coffee it is. The rows fade as at a return to ready, the graph does not.
   A turn to the right opens the profile screen only `PAST_COFFEE_TURN_END_MS` (500 ms) after the clicks that closed the recall. A result
   left for a recall does not come back. The weight is in whole grams, as the journal keeps it.
+- **2026-12-23, decided by the user after a try on the machine: the grey area is the SETPOINT of the pressure** of the coffee shown,
+  sample by sample, in place of the previous coffee, which is drawn nowhere any more (result and recall). Same look, under the dotted
+  line and under the measured pressure. The time axis is the one of the coffee shown. No grey where no phase regulates the pressure: none
+  with "Ascaso", "Bloom" and "Constant Flow"; with "Adaptive" only during the ramp and the hold at 9 bar (its last phase regulates the
+  flow, 9 bar is only its ceiling). The setpoints come from the recorder for the coffee just made, from its curve (flag setpoint) for a
+  recalled one: nothing is read from the data flash at a stop. After a stop: the last values and the arc erased in one pass, the graph
+  drawn in the next one, no block written in either.
 - **2026-12-04.** The letters O, D, N of COOLDOWN were spliced into `FontTag` (a full regeneration changes other glyphs).
 - **Measured on the board.** 311 ms of black screen between the welcome picture and the real screen, 193 ms of which are the first
   values.

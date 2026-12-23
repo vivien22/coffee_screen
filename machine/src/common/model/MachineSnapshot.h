@@ -54,11 +54,6 @@ struct MachineSnapshot {
   // The pressure of the extraction in progress or of the last one, for the graph of the result. Nothing in it after "Manual" and "Time"
   // (not recorded), nor without a pressure to trust. It still grows while settlePending: the pressure falls after the stop.
   PressureCurve pressureCurve;
-  // The coffee before that one, under it in the graph (asked by the user 2026-12-23): empty without one. It is read from the data flash
-  // after the stop: while previousAwaited the graph waits for it, a pass more once it is read (the reading and the drawing are both
-  // long: never in the same pass).
-  PressureCurve previousCurve;
-  bool previousAwaited = false;
   PastCoffee pastCoffee;            // a coffee of the journal shown again at rest
 
   // ----- Scale -----

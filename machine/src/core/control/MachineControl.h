@@ -123,10 +123,9 @@ class MachineControl : public MachineRequests, public ConsoleRequests, private M
     bool snapshotStale() const;
     void updateStorage(uint32_t now, bool screenQuiet) { storage_.run(now, flashQuiet() && screenQuiet); }
 
-    // What the screen shows of the coffees of the journal, read from the data flash: ONE reading per pass at most, with the pump off, and drawn
-    // in a later pass. The previous coffee, for the graph of the result: in the pass AFTER the one of the stop, which has its own work (the
-    // last values, the arc erased). The past coffees the user looks at. true if this pass has read something.
-    bool readCoffees(uint32_t now);
+    // The past coffees the user looks at, read from the data flash: ONE reading per pass at most, with the pump off, and drawn in a later
+    // pass. true if this pass has read something.
+    bool readPastCoffee(uint32_t now);
 
     void updateProbe(uint32_t now) { temperature_.update(now); }
     void updateStandby(uint32_t now) { modes_.updateStandby(now); }   // before the heater: an extraction wakes the machine
@@ -183,8 +182,7 @@ class MachineControl : public MachineRequests, public ConsoleRequests, private M
     bool manualValve_ = false;          // the valve opened by hand (console line o)
 
     PastCoffees pastCoffees_{journal_.journal()};   // those the user looks at again (after journal_)
-    bool previousReadNow_ = false;    // readCoffees() has read the previous coffee in this pass...
-    bool pastReadNow_ = false;        // ...or something of the past ones
+    bool pastReadNow_ = false;        // readPastCoffee() has read something in this pass
     StartSettings startSettings_;     // the settings the last extraction started with (for the journal, JournalLines.h)
     uint32_t slowPassUs_ = 0;         // the longest pass with the pump running in the extraction going on (for the journal, Journal.h)
     uint8_t scaleBattery_ = 0;        // the battery of the scale (%), from its last line

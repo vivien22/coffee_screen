@@ -4,7 +4,6 @@
 #include "../storage/Flash.h"
 
 void ExtractionJournal::prepare() {
-  previousRead_ = true;          // the result on the screen is over: nothing is read for it by the write() below, the pump waits
   if (writePending_) {
     write();                     // (the previous extraction is normally written long before)
     if (writePending_) {
@@ -24,26 +23,12 @@ void ExtractionJournal::start(uint32_t pressTime, uint8_t tempStart) {
   tempStart_ = tempStart;
   waiting_ = true;
   curveIsOfLast_ = true;
-  previousCount_ = 0;            // another extraction, another previous one: looked for after its stop
-  previousRead_ = false;
 }
 
 void ExtractionJournal::forget() {
   waiting_ = false;
   curveIsOfLast_ = false;
-  previousCount_ = 0;
   recorder_.stop();
-}
-
-bool ExtractionJournal::readPrevious() {
-  if (previousRead_ || !pressureCurve().makesLine()) {
-    return false;
-  }
-  previousRead_ = true;
-  if (!journal_.readLastPressures(PREVIOUS_COFFEE_MIN_SECONDS, previous_, previousCount_)) {
-    previousCount_ = 0;
-  }
-  return true;
 }
 
 void ExtractionJournal::capture(const JournalEntry &entry) {
@@ -60,7 +45,6 @@ void ExtractionJournal::capture(const JournalEntry &entry) {
 }
 
 void ExtractionJournal::write() {
-  readPrevious();                // before this extraction is in the journal itself: it would be its own previous one (normally read long before)
   sequence_ = journal_.add(entry_);
   if (flashWriteFailed()) {
     return;                      // not written: the line still waits (asked again by the StorageScheduler, the same slot and sequence)

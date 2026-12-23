@@ -144,13 +144,12 @@ class ScreenController {
     void startFlushArc();
     void clearArc() { ring_.clear(); }   // the end of an extraction, a flush or a warm up
 
-    // The graph of the pressure of the extraction that has just ended, in place of the temperature row, with the coffee before it in
-    // grey; total, previous and previousAwaited: see PressureGraph::show().
+    // The graph of the pressure of the extraction that has just ended, in place of the temperature row, with the setpoint it
+    // followed in grey; total and awaited: see PressureGraph::show().
     // An empty curve: none, the temperature row comes back (it fades in; the graph itself never fades). While something runs, while the
     // temperature is selected, on a probe fault ("ERR") and in the steaming mode the row is shown all the same, and the graph is drawn
     // again after it. Call it on every pass: it only draws a change.
-    void showPressureGraph(const PressureCurve &curve, uint16_t total, const PressureCurve &previous = PressureCurve(),
-                           bool previousAwaited = false);
+    void showPressureGraph(const PressureCurve &curve, uint16_t total, bool awaited = false);
     // How long the graph took to draw since the last call, 0 if it was not drawn (the display does not know the performance trace: the
     // application records it, console command p)
     uint32_t takeGraphMicros() { return graph_.takeDrawMicros(); }

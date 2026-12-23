@@ -172,8 +172,8 @@ void CoffeeMachine::updateStorage(uint32_t now) {
   platformTrace(TRACE_FLASH);
   bool hasRead;
   {
-    TaskScope task(TASK_PREVIOUS);
-    hasRead = control_.readCoffees(now);   // after a stop, or for the user who looks at them: long, so nothing is written in that pass
+    TaskScope task(TASK_RECALL);
+    hasRead = control_.readPastCoffee(now);   // for the user who looks at them: long, so nothing is written in that pass
   }
   {
     TaskScope task(TASK_FLASH);

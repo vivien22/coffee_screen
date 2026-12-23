@@ -3,20 +3,19 @@
 #include "PressureGraph.h"
 #include "Display.h"
 
-void PressureGraph::show(const PressureCurve &curve, uint16_t total, const PressureCurve &previous, bool previousAwaited) {
-  previousAwaited_ = previousAwaited;
+void PressureGraph::show(const PressureCurve &curve, uint16_t total, bool awaited) {
+  awaited_ = awaited;
   if (!curve.makesLine()) {
-    curve_ = previous_ = PressureCurve();
+    curve_ = PressureCurve();
     drawn_ = false;
     return;
   }
 
   // Another pointer alone is not a change: the recorder has moved the same samples
-  if (!wanted() || curve.count != curve_.count || previous.count != previous_.count || total != total_) {
+  if (!wanted() || curve.count != curve_.count || total != total_) {
     drawn_ = false;
   }
   curve_ = curve;
-  previous_ = previous;
   total_ = total;
 }
 
@@ -28,7 +27,7 @@ void PressureGraph::leavePlace() {
 
 void PressureGraph::draw() {
   const uint32_t start = micros();
-  drawPressureGraph(curve_, previous_, total_, !onScreen_);
+  drawPressureGraph(curve_, total_, !onScreen_);
   drawMicros_ = micros() - start;
   drawn_ = true;
   onScreen_ = true;

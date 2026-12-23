@@ -43,28 +43,14 @@ class ExtractionJournal : public JournalWrites {
     // The extraction paused this long (no water): the curve goes on after it, without it
     void skipCurve(uint32_t ms) { recorder_.skip(ms); }
 
-    // The pressure of the extraction in progress or of the last one, for the screen. Empty after one that is not journalled ("Manual",
+    // The pressure of the extraction in progress or of the last one, and its setpoint, for the screen. Empty after one that is not journalled ("Manual",
     // "Time"): the buffer still holds the curve of an OLDER extraction then, which must not pass for this one.
     PressureCurve pressureCurve() const {
       PressureCurve curve;
       if (curveIsOfLast_) {
         curve.tenths = recorder_.pressures();
+        curve.setpoints = recorder_.setpoints();
         curve.count = recorder_.count();
-      }
-      return curve;
-    }
-
-    // The coffee before the one of pressureCurve() (Journal::readLastPressures()), for the screen too: read from the data flash once per
-    // extraction, then kept here, so that the journal can take the new curve and the graph can be drawn again (after a flush) without
-    // another reading. Reads only when there is a curve to compare with, and not twice: true if this call has read (some tens of
-    // milliseconds: the machine calls it once the pump is off).
-    bool readPrevious();
-    bool previousRead() const { return previousRead_; }
-    PressureCurve previousCurve() const {   // empty: none, or not read yet
-      PressureCurve curve;
-      if (previousCount_ > 0) {
-        curve.tenths = previous_;
-        curve.count = previousCount_;
       }
       return curve;
     }
@@ -121,8 +107,4 @@ class ExtractionJournal : public JournalWrites {
     bool tail_ = false;           // the line is made, the curve is still recorded (JOURNAL_CURVE_TAIL)
     bool curveIsOfLast_ = false;  // the recorder holds the curve of the last extraction started (see pressureCurve())
     uint8_t sequence_ = 0;        // of the line written, for its curve
-    // The previous coffee (previousCurve()). A copy: the buffer of the recorder holds the curve of the last one.
-    uint8_t previous_[CURVE_SAMPLES] = {};
-    uint16_t previousCount_ = 0;
-    bool previousRead_ = false;   // looked for since the last start (found or not)
 };

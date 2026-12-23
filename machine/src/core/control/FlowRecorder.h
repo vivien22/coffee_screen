@@ -47,10 +47,11 @@ class FlowRecorder {
     // recorded, right after the In / Out samples once appendExtras() has moved them. nullptr when no pressure over 0 was read (no
     // transducer, a fault from start to end, nothing recorded yet): there is no curve to show then.
     const uint8_t *pressures() const {
-      if (!pressureRead_) {
-        return nullptr;
-      }
-      return packed_ ? samples_ + 2 * count_ : samples_ + (2 + PRESSURE) * CURVE_SAMPLES;
+      return pressureRead_ ? samples_ + pressuresAt_ : nullptr;
+    }
+    // The setpoint of the pressure of each sample, in the same way. nullptr when no phase has regulated the pressure so far.
+    const uint8_t *setpoints() const {
+      return setpointSeen_ ? samples_ + setpointsAt_ : nullptr;
     }
 
   private:
@@ -63,7 +64,9 @@ class FlowRecorder {
     uint16_t count_ = 0;
     bool recording_ = false;
     bool pressureRead_ = false;   // a sample of this curve has a pressure over 0
-    bool packed_ = false;         // appendExtras() has moved the samples
+    bool setpointSeen_ = false;   // a sample of this curve has a setpoint over 0
+    uint16_t pressuresAt_ = 0;    // where these values are now in samples_: appendExtras() moves them
+    uint16_t setpointsAt_ = 0;
     uint32_t nextAt_ = 0;
     int32_t lastIn_ = 0;       // the volumes (tenths of ml) already in the samples
     int32_t lastOut_ = 0;

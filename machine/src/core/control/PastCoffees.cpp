@@ -45,17 +45,13 @@ bool PastCoffees::step(uint32_t now, int16_t resultSequence) {
   if ((uint32_t)(now - turnedAt_) < PAST_COFFEE_SETTLE_MS) {
     return false;   // the user is still turning
   }
-  if (next_ == READ_COFFEE) {
-    readSelected();
-  } else {
-    readPrevious();
-  }
+  readSelected();
   return true;
 }
 
 void PastCoffees::makeList(int16_t resultSequence) {
   uint8_t newestSequence = 0;
-  count_ = journal_.listCoffees(PREVIOUS_COFFEE_MIN_SECONDS, addresses_, newestSequence);
+  count_ = journal_.listCoffees(PAST_COFFEE_MIN_SECONDS, addresses_, newestSequence);
 
   // From the rest screen, or from the result of an extraction that is not in the list (a false start, "Manual"): the first turn shows
   // the most recent coffee. From a result that IS the most recent one: the coffee before it.
@@ -73,39 +69,26 @@ void PastCoffees::makeList(int16_t resultSequence) {
 
 void PastCoffees::readSelected() {
   JournalEntry line;
-  if (!journal_.readCoffee(addresses_[selected_], line, tenths_, coffee_.curve.count)) {
-    drop(selected_);
+  if (!journal_.readCoffee(addresses_[selected_], line, tenths_, setpoints_, coffee_.curve.count)) {
+    dropSelected();   // the one before it is tried in the next pass
     return;
   }
   coffee_.grams = line.weighed;
   coffee_.volume = line.cup;
   coffee_.durationSeconds = line.duration;
-  next_ = READ_PREVIOUS;
-}
-
-void PastCoffees::readPrevious() {
-  coffee_.previous.count = 0;
-  if (selected_ + 1 < count_) {
-    JournalEntry line;
-    if (!journal_.readCoffee(addresses_[selected_ + 1], line, previousTenths_, coffee_.previous.count)) {
-      drop(selected_ + 1);   // the one before it is tried in the next pass
-      return;
-    }
-  }
   coffee_.changes++;
   next_ = READ_NOTHING;
 }
 
-void PastCoffees::drop(uint8_t position) {
+void PastCoffees::dropSelected() {
   count_--;
-  for (uint8_t i = position; i < count_; i++) {
+  for (uint8_t i = selected_; i < count_; i++) {
     addresses_[i] = addresses_[i + 1];
   }
   if (count_ == 0) {
     close();
   } else if (selected_ >= count_) {
     selected_ = count_ - 1;
-    next_ = READ_COFFEE;
   }
 }
 
@@ -114,5 +97,5 @@ void PastCoffees::show(PastCoffee &shown) const {
   shown.open = open_;
   shown.ready = ready();
   shown.curve.tenths = tenths_;
-  shown.previous.tenths = coffee_.previous.count > 0 ? previousTenths_ : nullptr;
+  shown.curve.setpoints = setpoints_;
 }

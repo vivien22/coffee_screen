@@ -76,9 +76,8 @@ struct State {
   bool heater = true;
   int graph = -1;                 // the curve of the result (CURVES), -1 = none; drawn at rest only
   uint16_t samples = 0, total = 0;
-  int previous = -1;              // the curve of the coffee before it, -1 = none
-  uint16_t previousSamples = 0;
-  bool awaited = false;           // that one is not read yet
+  int setpoint = -1;              // the curve of its setpoints, -1 = none
+  bool awaited = false;           // another past coffee is being read
   bool temperatureSet = false;    // the settings mode has selected the temperature
   bool ready = false;             // showReady() since the last values of an extraction
   bool past = false;              // a past coffee is shown, with these values
@@ -102,16 +101,8 @@ static PressureCurve curveOf(const State &s) {
   PressureCurve curve;
   if (s.graph >= 0) {
     curve.tenths = curves[s.graph];
+    curve.setpoints = s.setpoint >= 0 ? curves[s.setpoint] : nullptr;
     curve.count = s.samples;
-  }
-  return curve;
-}
-
-static PressureCurve previousOf(const State &s) {
-  PressureCurve curve;
-  if (s.previous >= 0 && !s.awaited) {
-    curve.tenths = curves[s.previous];
-    curve.count = s.previousSamples;
   }
   return curve;
 }
@@ -125,8 +116,7 @@ static void feed(ScreenRig &sc, const State &s) {
   sc.showVolumeInGrams(s.past ? s.pastGrams : s.weight != ScreenController::NO_WEIGHT);
   sc.showWeight(s.past ? ScreenController::NO_WEIGHT : s.weight);
   if (!s.ready) sc.showExtractionProgress(26, 19);
-  const PressureCurve previous = previousOf(s);
-  sc.showPressureGraph(curveOf(s), max(s.total, previous.count), previous, s.awaited);
+  sc.showPressureGraph(curveOf(s), s.total, s.awaited);
   if (s.error) sc.showTemperatureError(); else sc.showLiveTemperature(t, s.celsius);
   sc.showHeaterState(s.heater);
   sc.showPressure(t, true, s.extracting, s.bar, s.valid);
@@ -183,67 +173,68 @@ static void graphPixels() {
   fresh(s);
   CHECK(pixel(120, GRAPH_Y) == COLOR_ICON && pixel(120, GRAPH_Y - 1) == COLOR_BG);
 
-  // The previous coffee: a grey area under its curve, down to 0 bar, as wide as it lasted, on the scale of the longer of the two
+  // The setpoint: a grey area under its curve, down to 0 bar, with the samples of the coffee
   const uint16_t GREY = mixColors(COLOR_BG, COLOR_TEXT, GRAPH_AREA_LEVEL), DOT = mixColors(COLOR_BG, COLOR_TEXT, GRAPH_DOTS_LEVEL);
   CHECK(GREY == ((5 << 11) | (9 << 5) | 3));   // the 13 % validated on the screen
-  s.graph = 0; s.samples = s.total = 61;       // 0, 0.2 .. 9.5 bar: under 9 bar until 22 s
-  s.previous = 1; s.previousSamples = 121;     // 9 bar, twice as long
+  s.graph = 0; s.samples = s.total = 41;       // 0, 0.2 .. 8 bar, never the 9 bar asked for
+  s.setpoint = 1;
   fresh(s);
   for (int x = GRAPH_X; x < GRAPH_X + GRAPH_WIDTH; x++)
     for (int y = GRAPH_Y; y < GRAPH_Y + GRAPH_HEIGHT; y++) {
       if (!inGraph(x, y)) continue;
-      const double line = 80 - 0.6 * (x + 0.5 - GRAPH_X) * 120 / GRAPH_WIDTH;   // 0.2 bar a sample, 3 px a bar
-      const bool nearLine = x < GRAPH_X + GRAPH_WIDTH / 2 + 2 && fabs(y + 0.5 - max(line, 80 - 9.5 * 3)) < 3;
-      if (nearLine) continue;
+      const double line = 80 - 0.6 * (x + 0.5 - GRAPH_X) * 40 / GRAPH_WIDTH;   // 0.2 bar a sample, 3 px a bar
+      if (fabs(y + 0.5 - line) < 3) continue;
       if (y == 53) CHECK(pixel(x, y) == ((x - GRAPH_X) % 4 < 2 ? DOT : GREY));   // the dotted line over the area
       else CHECK(pixel(x, y) == (y >= 53 ? GREY : COLOR_BG));
     }
-  CHECK(pixel(60, 80 - 15) == COLOR_ICON || pixel(60, 80 - 16) == COLOR_ICON);   // the line over the area, half as wide: 5 bar at x 60
-  // the previous one shorter: it ends, the line goes on; its slope has a softened edge
-  s.graph = 1; s.samples = s.total = 101; s.previous = 0; s.previousSamples = 41;
+  CHECK(pixel(120, 80 - 12) == COLOR_ICON || pixel(120, 80 - 13) == COLOR_ICON);   // the line over the area: 4 bar in the middle
+  // the pressure over its setpoint: the area under the line alone; its slope has a softened edge
+  s.graph = 1; s.setpoint = 0;
   fresh(s);
-  const int areaEnd = GRAPH_X + GRAPH_WIDTH * 40 / 100;
   int edge = 0;
   for (int x = GRAPH_X; x < GRAPH_X + GRAPH_WIDTH; x++)
-    for (int y = 56; y < GRAPH_Y + GRAPH_HEIGHT; y++) {
+    for (int y = 57; y < GRAPH_Y + GRAPH_HEIGHT; y++) {
       if (!inGraph(x, y)) continue;
-      const double top = 80 - 0.6 * (x + 0.5 - GRAPH_X) * 100 / GRAPH_WIDTH;
+      const double top = 80 - 0.6 * (x + 0.5 - GRAPH_X) * 40 / GRAPH_WIDTH;
       const uint16_t color = pixel(x, y);
-      if (x > areaEnd || y + 1.5 < top) CHECK(color == COLOR_BG);
-      else if (x < areaEnd - 1 && y - 0.5 > top) CHECK(color == GREY);
+      if (y + 1.5 < top) CHECK(color == COLOR_BG);
+      else if (y - 0.5 > top) CHECK(color == GREY);
       else edge += color != COLOR_BG && color != GREY;
     }
   CHECK(edge > 30);
-  // the low pressure of a pre-infusion is filled too, from the left edge: 2.3 bar is 7 px of grey, down to the bottom, with the same bump
-  // in this coffee (the line covers its top) or a high pressure in it (the whole 7 px are seen)
+  // no setpoint before and after a phase: no grey there; it stops with the samples, before the room of the tail
   {
-    static uint8_t bump[60], high[60];
-    for (int i = 0; i < 60; i++) { bump[i] = i < 20 ? 23 : 90; high[i] = 60; }
-    PressureCurve before, same, over;
-    before.tenths = bump; same.tenths = bump; over.tenths = high;
-    before.count = same.count = over.count = 60;
-    drawPressureGraph(over, before, 60, true);
-    for (int x = GRAPH_X; x < GRAPH_X + 60; x++) {
-      for (int y = 74; y < 80; y++) if (inGraph(x, y)) CHECK(pixel(x, y) == GREY);
-      if (inGraph(x, 73)) CHECK(pixel(x, 73) != COLOR_BG && pixel(x, 72) == COLOR_BG);   // the softened edge: 6.9 px
+    static uint8_t part[60], high[60];
+    for (int i = 0; i < 60; i++) { part[i] = i >= 20 && i < 40 ? 60 : 0; high[i] = 90; }
+    PressureCurve curve;
+    curve.tenths = high; curve.setpoints = part; curve.count = 60;
+    drawPressureGraph(curve, 60, true);
+    const auto at = [](double sample, uint16_t total) { return GRAPH_X + (int)(GRAPH_WIDTH * sample / (total - 1)); };
+    for (int y = 64; y < 80; y++) {
+      for (int x = GRAPH_X + 2; x < at(19, 60); x++) if (inGraph(x, y)) CHECK(pixel(x, y) == COLOR_BG);
+      for (int x = at(20, 60) + 1; x < at(39, 60); x++) CHECK(pixel(x, y) == GREY);
+      for (int x = at(40, 60) + 1; x < GRAPH_X + GRAPH_WIDTH - 2; x++) if (inGraph(x, y)) CHECK(pixel(x, y) == COLOR_BG);
     }
-    drawPressureGraph(same, before, 60, false);
-    for (int x = GRAPH_X; x < GRAPH_X + 60; x++)
-      for (int y = 75; y < 80; y++) if (inGraph(x, y)) CHECK(pixel(x, y) == GREY);
+    curve.count = 30;   // stopped while it is regulated: the tail is to come
+    drawPressureGraph(curve, 60, false);
+    for (int y = 64; y < 80; y++) {
+      for (int x = at(20, 60) + 1; x < at(29, 60) - 2; x++) CHECK(pixel(x, y) == GREY);
+      for (int x = at(29, 60) + 3; x < GRAPH_X + GRAPH_WIDTH; x++) if (inGraph(x, y)) CHECK(pixel(x, y) == COLOR_BG);
+    }
   }
-  // without this coffee there is no graph, whatever the previous one
+  // without a pressure there is no graph, whatever the setpoint
   s.graph = -1;
   CHECK(differences(fresh(s), without) == 0);
-  s.previous = -1; s.graph = 2; s.samples = s.total = 180;
+  s.setpoint = -1; s.graph = 2; s.samples = s.total = 180;
 
   // The drawing alone, over a screen of another color: every pixel inside the circle is written, not one elsewhere (the ring, the volume
   // row). First over another graph, then over the rows: the zone of those is erased above and below, inside the ring too.
   const uint16_t OTHER = 0x1234;
   for (const bool eraseAround : {false, true}) {
     for (int i = 0; i < 240 * 240; i++) frameBuffer[i] = OTHER;
-    State before = s;
-    before.previous = 3; before.previousSamples = 150;
-    drawPressureGraph(curveOf(s), previousOf(before), 180, eraseAround);
+    State regulated = s;
+    regulated.setpoint = 3;
+    drawPressureGraph(curveOf(regulated), 180, eraseAround);
     for (int y = 0; y < 240; y++)
       for (int x = 0; x < 240; x++) {
         const bool around = y >= COMPACT_ZONE_Y && y < COMPACT_ZONE_Y + COMPACT_ZONE_HEIGHT && (y < GRAPH_Y || y >= GRAPH_Y + GRAPH_HEIGHT) &&
@@ -259,7 +250,7 @@ static void graphPixels() {
   CHECK(differences(fresh(s), without) == 0);
 }
 
-// While the previous coffee is not read, then while the arc is still on the screen, the graph waits, and nothing may be written
+// While another coffee is being read, then while the arc is still on the screen, the graph waits, and nothing may be written
 static void graphWaits() {
   ScreenRig sc;
   sc.begin(settings());
@@ -273,7 +264,7 @@ static void graphWaits() {
   s.extracting = false; s.graph = 1; s.samples = s.total = 60; s.awaited = true;
   feed(sc, s); run(sc, 1);
   for (int i = 0; i < 5; i++) { CHECK(sc.animating() && pixel(120, 52) != COLOR_ICON); feed(sc, s); run(sc, 1); }
-  sc.clearArc(); s.awaited = false; s.previous = 0; s.previousSamples = 50;
+  sc.clearArc(); s.awaited = false; s.setpoint = 0;
   feed(sc, s); run(sc, 1);
   CHECK(sc.animating() && pixel(120, 52) != COLOR_ICON && pixel(arcX, arcY) != COLOR_ICON);   // the arc goes in this pass...
   feed(sc, s); run(sc, 1);
@@ -404,12 +395,10 @@ int main() {
         case 5: case 6: case 7:   // a result, with or without the room of its tail (something ran before it: the last one had gone)
           s.graph = -1; feed(sc, s);
           s.graph = rand() % 4; s.samples = 1 + rand() % 170; s.total = s.samples + (rand() % 2 ? 10 : 0);
-          s.previous = rand() % 5 - 1; s.previousSamples = 2 + rand() % 178;   // the coffee before it, read a moment later or already
+          s.setpoint = rand() % 5 - 1;
           s.awaited = rand() % 2;
           break;
-        case 8:   // the tail is known, or another previous coffee
-          if (rand() % 2) s.samples = s.total; else s.previousSamples = 2 + rand() % 178;
-          break;
+        case 8: s.samples = s.total; break;   // the tail is known
         case 9: s.graph = -1; break;
         case 10:   // the end of the 30 s
           s.ready = true; s.graph = -1;
@@ -480,7 +469,7 @@ int main() {
           s.ready = s.past = true;
           s.pastVolume = rand() % 3 ? 20 + rand() % 60 : 40; s.pastSeconds = rand() % 3 ? 10 + rand() % 90 : 0; s.pastGrams = rand() % 2;
           s.graph = rand() % 4; s.samples = rand() % 2 ? 60 : 2 + rand() % 178;
-          s.previous = rand() % 5 - 1; s.previousSamples = rand() % 2 ? 60 : 2 + rand() % 178;
+          s.setpoint = rand() % 5 - 1;
           s.total = s.samples;
           sc.showPastCoffee(s.pastVolume, s.pastSeconds, s.pastGrams);
           break;
@@ -494,7 +483,7 @@ int main() {
             close(); s.extracting = true; s.ready = false;
             sc.showExtractionStarted();
           } else {
-            s.extracting = false; s.graph = rand() % 4; s.samples = s.total = 60; s.previous = -1;
+            s.extracting = false; s.graph = rand() % 4; s.samples = s.total = 60; s.setpoint = rand() % 5 - 1;
           }
           break;
         case 8:   // the profile screen, which closes it, and back

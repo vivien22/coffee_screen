@@ -255,7 +255,7 @@ void ScreenFeed::showPressureGraph(const MachineSnapshot &s, bool curveChanged) 
 
   if (pastShown_) {   // (while another one is read, the graph on the screen stays)
     const PastCoffee &past = s.pastCoffee;
-    screen_.showPressureGraph(past.curve, max(past.curve.count, past.previous.count), past.previous, !past.ready);
+    screen_.showPressureGraph(past.curve, past.curve.count, !past.ready);
     return;
   }
 
@@ -264,8 +264,7 @@ void ScreenFeed::showPressureGraph(const MachineSnapshot &s, bool curveChanged) 
     curve = s.pressureCurve;
     curve.count = min(curve.count, graphSamples_);
   }
-  // Both coffees at the same scale, from their start: the width is the one of the longer
-  screen_.showPressureGraph(curve, max(graphTotal_, s.previousCurve.count), s.previousCurve, s.previousAwaited);
+  screen_.showPressureGraph(curve, graphTotal_);
 }
 
 // The rest of section 4: the temperature, the heater dot, the settings mode and the pressure, in every mode.

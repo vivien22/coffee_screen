@@ -206,9 +206,9 @@
 // CURVE_SAMPLES of them (90 s: an extraction lasts 40 to 50 s with its pre-infusion; a longer one is recorded up to 90 s).
 #define CURVE_SAMPLE_MS              500UL
 #define CURVE_SAMPLES                180
-// The previous coffee under the graph of the result (asked by the user 2026-12-23): an extraction shorter than this is no coffee to compare
-// with (a false start, a push by mistake), the one before it is looked for
-#define PREVIOUS_COFFEE_MIN_SECONDS  10
+// The past coffees shown again at rest (asked by the user 2026-12-23): an extraction shorter than this is no coffee to look at (a false
+// start, a push by mistake), it is not in their list
+#define PAST_COFFEE_MIN_SECONDS      10
 // 0 = the curve stops with the extraction, once its values are final (a few seconds after the stop of the pump).
 // 1 = made for the model of the boiler: it goes on up to CURVE_SAMPLES (90 s), to record how the temperature comes back; a flush
 // made meanwhile is in it. That curve is written when it is full, or at the next start; a machine switched off before loses it

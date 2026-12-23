@@ -4,9 +4,8 @@
       turns of the encoder ──> turn() ──> which coffee
       a pass at rest       ──> step() ──> ONE reading of the data flash ──> show() ──> the snapshot (model/PastCoffee.h)
 
-  The list holds the same coffees as the grey area of the result: the curves of the journal with a pressure, whose line says
-  PREVIOUS_COFFEE_MIN_SECONDS or more. It is made when the user starts to look (the addresses only), and the coffees are read one at a
-  time: the one selected, then the one before it, for the grey area.
+  The list holds the curves of the journal with a pressure, whose line says PAST_COFFEE_MIN_SECONDS or more. It is made when the user
+  starts to look (the addresses only), and the coffees are read one at a time, when they are selected.
 
   A reading takes some tens of milliseconds: there is one per pass at most, never with the pump on (the machine calls step() at rest
   only), and none until the turns have paused PAST_COFFEE_SETTLE_MS: quick turns read the coffee they end on, not those they pass.
@@ -41,12 +40,11 @@ class PastCoffees {
 
   private:
     // What is read next
-    enum Reading : uint8_t { READ_LIST, READ_COFFEE, READ_PREVIOUS, READ_NOTHING };
+    enum Reading : uint8_t { READ_LIST, READ_COFFEE, READ_NOTHING };
 
     void makeList(int16_t resultSequence);
     void readSelected();
-    void readPrevious();
-    void drop(uint8_t position);   // a coffee that cannot be read leaves the list
+    void dropSelected();   // a coffee that cannot be read leaves the list
 
     const Journal &journal_;
     bool open_ = false;
@@ -59,7 +57,7 @@ class PastCoffees {
     uint8_t count_ = 0;
     uint8_t selected_ = 0;
 
-    PastCoffee coffee_;            // the one selected (its curves: see show())
+    PastCoffee coffee_;            // the one selected (its curve: see show())
     uint8_t tenths_[CURVE_SAMPLES] = {};
-    uint8_t previousTenths_[CURVE_SAMPLES] = {};
+    uint8_t setpoints_[CURVE_SAMPLES] = {};
 };

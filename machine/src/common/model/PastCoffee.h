@@ -3,7 +3,7 @@
   to the left asks for.
 
   Plain data of the snapshot, filled by the control (control/PastCoffees) from the data flash and shown by the interface (ui/ScreenFeed).
-  Its curves point into the buffers of the control, as model/PressureCurve.h says.
+  Its curve points into the buffers of the control, as model/PressureCurve.h says.
 */
 
 #pragma once
@@ -17,6 +17,5 @@ struct PastCoffee {
   bool grams = false;          // it was weighed by the scale: g, not ml
   uint16_t volume = 0;         // in the cup, as its line of the journal has it (whole ml or g)
   uint16_t durationSeconds = 0;
-  PressureCurve curve;         // its pressure...
-  PressureCurve previous;      // ...and the one of the coffee before it, the grey area; empty: none
+  PressureCurve curve;         // its pressure, and the setpoint it followed
 };

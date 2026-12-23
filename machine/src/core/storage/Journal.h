@@ -140,18 +140,15 @@ class Journal {
     bool readCurve(uint8_t sequence, uint8_t *samples, uint16_t &count, bool *weighed = nullptr, bool *pressure = nullptr,
                    bool *pump = nullptr, bool *setpoint = nullptr, bool *heat = nullptr) const;
 
-    // The pressures (tenths of bar, one per sample) of the most recent extraction of the journal that lasted minSeconds or more and has
-    // some, into tenths (CURVE_SAMPLES bytes): the previous coffee, for the graph of the result. Returns false if there is none.
-    // Reads only, but a lot of bytes one by one: some tens of milliseconds on the board, never with the pump on.
-    bool readLastPressures(uint8_t minSeconds, uint8_t *tenths, uint16_t &count) const;
-
-    // The past coffees that can be shown again: the same ones (minSeconds, a pressure), the newest first. Their addresses in the data flash
-    // for readCoffee(), into addresses (JOURNAL_COUNT places); returns how many, newestSequence: the number of the first one. Reads the
-    // headers and the lines only, but for the newest record: as long as readLastPressures().
+    // The past coffees that can be shown again, those with a pressure whose line says minSeconds or more, the newest first. Their addresses
+    // in the data flash for readCoffee(), into addresses (JOURNAL_COUNT places); returns how many, newestSequence: the number of the
+    // first one. Reads only, but a lot of bytes one by one (the headers, the lines, the newest record whole): some tens of milliseconds
+    // on the board, never with the pump on.
     uint8_t listCoffees(uint8_t minSeconds, uint16_t *addresses, uint8_t &newestSequence) const;
-    // One of them: its line and its pressures (CURVE_SAMPLES bytes). Returns false if it can no longer be shown: damaged, overwritten since the
+    // One of them: its line, its pressures and their setpoints (CURVE_SAMPLES bytes each; the setpoints are all 0 in a coffee without
+    // any, as in a curve of before they were recorded). Returns false if it can no longer be shown: damaged, overwritten since the
     // list was made, or without any pressure (the list does not read them). About 30 ms at most on the board.
-    bool readCoffee(uint16_t address, JournalEntry &line, uint8_t *tenths, uint16_t &count) const;
+    bool readCoffee(uint16_t address, JournalEntry &line, uint8_t *tenths, uint8_t *setpoints, uint16_t &count) const;
 
     // The number of curves the chain holds now (the console, the tests)
     uint8_t curveCount() const;   // read by the tests only

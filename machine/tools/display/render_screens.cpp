@@ -92,12 +92,12 @@ static PressureCurve usualCurve() {
   return curveThrough(POINTS, 34, samples);
 }
 
-// The coffee before it: the same shape a little different, a pre-infusion somewhat stronger and longer, 9 bar not reached, stopped at 28 s
-static PressureCurve previousCurve() {
-  static const Point POINTS[] = {{0, 0}, {2, 2.4f}, {4, 3.2f}, {5.5f, 3.1f}, {8, 2.0f}, {10, 1.6f}, {12, 4.4f}, {13.5f, 6.9f},
-                                 {15, 8.1f}, {20, 7.8f}, {28, 7.2f}, {29, 2.9f}, {30, 0.8f}, {31, 0}};
+// What the profile asked for, as "Adaptive" gives it: nothing while the flow is regulated (the filling, the soak until 3.5 bar), the ramp to
+// 9 bar in 3 s, 9 bar held for 5 s, then a flow again (9 bar is only its ceiling: no setpoint)
+static const uint8_t *adaptiveSetpoints() {
+  static const Point POINTS[] = {{0, 0}, {10.4f, 0}, {10.5f, 3.5f}, {13.5f, 9.0f}, {18.6f, 9.0f}, {18.7f, 0}, {34, 0}};
   static uint8_t samples[CURVE_SAMPLES];
-  return curveThrough(POINTS, 31, samples);
+  return curveThrough(POINTS, 34, samples).tenths;
 }
 
 int main(int argc, char **argv) {
@@ -112,7 +112,7 @@ int main(int argc, char **argv) {
   { ScreenRig sc; ready(sc); sc.showExtractionStarted(); sc.showPreinfusionWait(10, 4); sc.showWaterSent(40, 1.0f); redraw(sc); save("auto-wait"); }
   { ScreenRig sc; ready(sc); sc.showExtractionStarted(); sc.showExtractionProgress(26, 19); sc.showWaterSent(76, 5.0f); redraw(sc); save("auto-running"); }
   { ScreenRig sc; ready(sc); sc.showExtractionStarted(); sc.showExtractionProgress(40, 31);
-    const PressureCurve curve = usualCurve(); sc.showPressureGraph(curve, curve.count, previousCurve()); redraw(sc); save("auto-result"); }
+    PressureCurve curve = usualCurve(); curve.setpoints = adaptiveSetpoints(); sc.showPressureGraph(curve, curve.count); redraw(sc); save("auto-result"); }
   { ScreenRig sc; ready(sc); sc.showExtractionStarted(); sc.showFlush(40, 4, true); sc.showArcProgress(0.2f); redraw(sc); save("auto-flushing"); }
   // Weighed by the scale: the volume is in g
   { ScreenRig sc; ready(sc); sc.showVolumeInGrams(true); sc.showExtractionStarted(); sc.showExtractionProgress(31, 24); sc.showWeight(314); sc.showWaterSent(70, 5.0f);

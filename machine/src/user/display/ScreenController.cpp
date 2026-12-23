@@ -884,9 +884,9 @@ void ScreenController::setCompact(bool compact) {
 // ------------------------------------------------------------
 // The graph of the result, in place of the temperature row
 
-void ScreenController::showPressureGraph(const PressureCurve &curve, uint16_t total, const PressureCurve &previous, bool previousAwaited) {
+void ScreenController::showPressureGraph(const PressureCurve &curve, uint16_t total, bool awaited) {
   const RowLook before = lookOf(ROW_TEMPERATURE, shown_);
-  graph_.show(curve, total, previous, previousAwaited);
+  graph_.show(curve, total, awaited);
   const RowLook after = lookOf(ROW_TEMPERATURE, shown_);
   if ((before.kind == LOOK_GRAPH) == (after.kind == LOOK_GRAPH)) {
     return;   // the row stays what it is (a graph with a new end is drawn by updateGraph())

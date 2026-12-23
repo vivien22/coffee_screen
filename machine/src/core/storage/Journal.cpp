@@ -322,30 +322,13 @@ static bool readPressures(int address, const CurveHeader &header, uint8_t *tenth
   return some;
 }
 
-bool Journal::readLastPressures(uint8_t minSeconds, uint8_t *tenths, uint16_t &count) const {
-  JournalEntry newest;
-  if (!read(0, newest)) {
-    return false;
+// The setpoints of the pressure of the same record: after the pressures, the weights and the levels of the pump, those it has. All 0
+// when it holds none.
+static void readSetpoints(int address, const CurveHeader &header, uint8_t *setpoints) {
+  const int from = address + recordSize(header.count, header.weighed, header.pressure, header.pump, false, false);
+  for (uint8_t i = 0; i < header.count; i++) {
+    setpoints[i] = header.setpoint ? flashRead(from + i) : 0;
   }
-
-  bool found = false;
-  bool checked = true;   // walkCurves() has checked the sum of the newest record already: not twice, it is most of the time taken here
-  walkCurves([&](int address, const CurveHeader &header) {
-    const bool sumKnown = checked;
-    checked = false;
-
-    JournalEntry line;
-    if (!coffeeLine(*this, newest.sequence, header, minSeconds, line)) {
-      return false;
-    }
-    if (!sumKnown && recordChecksum(address, header, nullptr) != header.checksum) {
-      return false;
-    }
-    count = header.count;
-    found = readPressures(address, header, tenths);
-    return found;
-  });
-  return found;
 }
 
 uint8_t Journal::listCoffees(uint8_t minSeconds, uint16_t *addresses, uint8_t &newestSequence) const {
@@ -367,13 +350,14 @@ uint8_t Journal::listCoffees(uint8_t minSeconds, uint16_t *addresses, uint8_t &n
   return coffees;
 }
 
-bool Journal::readCoffee(uint16_t address, JournalEntry &line, uint8_t *tenths, uint16_t &count) const {
+bool Journal::readCoffee(uint16_t address, JournalEntry &line, uint8_t *tenths, uint8_t *setpoints, uint16_t &count) const {
   JournalEntry newest;
   CurveHeader header;
   if (!read(0, newest) || !recordValid(address, header) || !coffeeLine(*this, newest.sequence, header, 0, line)) {
     return false;
   }
   count = header.count;
+  readSetpoints(address, header, setpoints);
   return readPressures(address, header, tenths);
 }
 
