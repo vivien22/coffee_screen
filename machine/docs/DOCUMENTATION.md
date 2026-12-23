@@ -204,8 +204,10 @@ In the settings mode the same ring says where the user is (2026-12-23). It does 
   goes from 85 to 100 °C.
 
 Every change is **swept**: `ProgressRing` keeps what each of the 240 steps shows and draws again those that must change, clockwise from
-12 o'clock, `ARC_SEGMENTS_PER_UPDATE` per pass at most. A click of the navigation touches two parts only. The ring filled by the hold of the
-encoder becomes the parts the same way. Leaving the mode sweeps the ring away too (the numbers change at once);
+12 o'clock, `ARC_SEGMENTS_PER_UPDATE` per pass at most. The change **glides** at a constant speed, set in time: `SETTINGS_RING_TURN_MS`
+(600 ms) for a full turn, whatever the length of a pass. A gauge that goes down draws back from its end, and a value that changes during the
+glide only changes where it goes. The ring filled by the hold of the encoder becomes the parts the same way, and the parts the gauge. A
+click of the navigation touches two parts only and does not glide. Leaving the mode sweeps the ring away too (the numbers change at once);
 an arc that is wanted meanwhile comes after it.
 
 ---
@@ -1375,6 +1377,7 @@ and regulation in `Tuning.h`, the gestures, screen durations and animations in `
 | `DEFAULT_WARM_ML` / `WARM_MIN_ML` / `WARM_MAX_ML` | 60 / 30 / 100 | Water of the cup warming, ml |
 | `DEFAULT_LOSS_ML` / `LOSS_MAX_ML` | 50 / 200 | Water that does not end in the cup: the first value, and the limit of what CAL can set |
 | `CALIBRATION_GAIN` | 0.75 | How far a weighing moves the loss (1 = it replaces it) |
+| `SETTINGS_RING_TURN_MS` | 600 | The speed of the ring of the settings mode when it changes: the time for a full turn (ms) |
 | `ARC_WAIT_ML_PER_S` | 4.0 | How fast the progress arc goes on during the wait of the pre-infusion (ml of water counted per second of wait) |
 | `ARC_SEGMENTS` / `ARC_SEGMENTS_PER_UPDATE` | 240 / 12 | Steps of the progress arc, and how many are drawn by one `update()` (see [Icons and progress arc](#icons-and-progress-arc)) |
 | `ROLL_DURATION_MS` / `FADE_OUT_MS` / `FADE_IN_MS` | 260 / 60 / 550 | Rolling seconds, fade out and fade in of a change of parameter or of mode (0 = instant, see [Fonts and transitions](#fonts-and-transitions)) |

@@ -476,7 +476,7 @@ int main() {
     for (bool editing : {false, true}) {
       sc.setSettingsBlink(editing);
       sc.showSettingsRing(editing);
-      run(sc, 400);
+      run(sc, SETTINGS_RING_TURN_MS + 100);
       const Picture settled = ring();
       bool still = true;
       int hidden = 0;

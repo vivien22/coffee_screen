@@ -73,6 +73,9 @@
 // The same ring in the settings mode (decided by the user 2026-12-23): one part per parameter in the navigation, a gauge of the value between
 // its limits (ParameterEditor) in the edit, given as a part of SETTINGS_GAUGE_FULL
 #define SETTINGS_GAUGE_FULL              1000
+// Its changes glide at a constant speed: the time for a full turn, whatever the length of a pass (and never more than ARC_SEGMENTS_PER_UPDATE
+// in one). Only a click of the navigation does not glide. A proposal, to be tuned by the user on the machine.
+#define SETTINGS_RING_TURN_MS            600UL
 // The arc does not stop during the wait of the pre-infusion (no water flows then): it goes on as if the water kept coming at this rate (ml/s, about
 // the flow of the pump), so the whole circle is made of the target, the loss and the seconds of the wait at that rate
 #define ARC_WAIT_ML_PER_S        4.0f

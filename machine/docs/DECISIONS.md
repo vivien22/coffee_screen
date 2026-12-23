@@ -87,6 +87,10 @@ entries: add the new one and mark the old one superseded.
 - **2026-12-23, measured on the board, seen by the user.** A pass of 62 ms in the settings mode: the exit from another parameter than the
   volume, which erased the whole ring (462 windows) in the pass that draws the three rows again; the same on `master` before. The ring is
   now swept away at the exit, 12 slices per pass. The rows are still drawn in one pass. `ring` in the line TASKS (command `p`).
+- **2026-12-23, asked by the user after a try on the machine: the gauge must not appear at once.** The ring of the settings mode glides at
+  a constant speed set in time, for all its changes: gauge, parts <-> gauge, entry, exit. PROPOSAL, to be validated by the user on the
+  machine: `SETTINGS_RING_TURN_MS` 600 ms for a full turn (one degree of temperature = 40 ms, 1 ml of volume = 6 ms). Choice of the
+  assistant: a click of the navigation does not glide, a fast turn of the encoder would show no lit part until it stops. No easing.
 
 ## 2. Profiles and the profile screen
 

@@ -50,10 +50,10 @@ static void ready(ScreenRig &sc, bool manual = false) {
   sc.update(now_);
 }
 
-// The ring of the settings mode is drawn a few segments at a time: all of it. editing: the gauge of the value, else one part per parameter
+// The ring of the settings mode glides to what it shows: all of it. editing: the gauge of the value, else one part per parameter
 static void lightRing(ScreenRig &sc, bool editing = false) {
   sc.showSettingsRing(editing);
-  for (int i = 0; i < ARC_SEGMENTS / ARC_SEGMENTS_PER_UPDATE + 1; i++) {
+  for (unsigned long i = 0; i < SETTINGS_RING_TURN_MS / 20 + 2; i++) {
     now_ += 20;
     sc.update(now_);
   }

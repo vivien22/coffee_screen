@@ -8,8 +8,8 @@
   It is made of ARC_SEGMENTS slices (see Config.h). The progress arc: arcTarget_ slices are wanted, arcShown_ are on the screen; a smaller
   target (or the end) erases the ring first. The settings mode: every slice has the look it should have (settingsLook()), and those
   that have another one are drawn again clockwise from 12 o'clock, whatever the ring showed before (the hold of the encoder, the
-  parts, the gauge): the change is swept, and so is the ring when the mode is left. Both a few slices at a time
-  (step()), so that the loop goes on between two calls.
+  parts, the gauge): the change is swept, and so is the ring when the mode is left. It glides at a constant speed
+  (SETTINGS_RING_TURN_MS). Both a few slices at a time (step()), so that the loop goes on between two calls.
 
   ScreenController owns it, says what the ring has to show and calls step() on every pass of the usual screen. This class knows nothing
   of the rest of the screen nor of the settings: it is given the settings mode, a count, a place, a fraction. It draws through Display.h.
@@ -49,7 +49,8 @@ class ProgressRing {
     // The edit: the whole circle faint, lit from 12 o'clock up to the value: "part" of SETTINGS_GAUGE_FULL
     void showGauge(uint16_t part);
 
-    // What is missing is drawn, at most "most" slices. settingsMode: the ring is the one of the settings mode, else the progress arc.
+    // What is missing is drawn, at most "most" slices (ARC_SEGMENTS or more: all of it now, no glide). settingsMode: the ring is the one
+    // of the settings mode, else the progress arc.
     void step(uint8_t most, bool settingsMode);
 
   private:
@@ -57,6 +58,7 @@ class ProgressRing {
 
     void sweep(uint8_t most);                      // step() in the settings mode
     ArcLook settingsLook(uint8_t slice) const;     // what the settings mode wants of a slice
+    uint8_t slicesDue();                           // what the glide may draw in this pass
     void forget();                                 // nothing of the ring is on the screen
 
     ArcLook shown_[ARC_SEGMENTS] = {};   // what each slice is on the screen (ARC_OFF at first)
@@ -74,4 +76,7 @@ class ProgressRing {
     uint8_t place_ = 0;
     uint8_t gaugeSlices_ = 0;      // the slices lit by the gauge
     uint8_t sweepAt_ = ARC_SEGMENTS;   // the slices before this one are what they should be
+    bool glides_ = false;          // the change is paced by the time (not a click of the navigation)
+    uint32_t sweptMs_ = 0;         // the last pass of sweep()...
+    uint32_t glideRest_ = 0;       // ...and the time left over by its whole slices, in ms x ARC_SEGMENTS
 };

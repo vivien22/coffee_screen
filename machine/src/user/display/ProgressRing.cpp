@@ -32,12 +32,17 @@ void ProgressRing::step(uint8_t most, bool settingsMode) {
 }
 
 // The settings mode: the slices that are not what they should be, clockwise. A change of what is wanted in the middle of a sweep starts
-// again from 12 o'clock, over the slices that are right already.
+// again from 12 o'clock, over the slices that are right already: the glide goes on from where it is.
 void ProgressRing::sweep(uint8_t most) {
   if (!settingsShown_) {
     settingsShown_ = true;   // from whatever the ring shows: at the long push, the ring filled by the hold
     arcShown_ = 0;
     sweepAt_ = 0;
+    sweptMs_ = millis();
+  }
+  const uint8_t due = slicesDue();   // (counted in every pass: a glide starts with the time of one pass, not of the rest before it)
+  if (glides_ && most < ARC_SEGMENTS) {
+    most = min(most, due);
   }
 
   while (sweepAt_ < ARC_SEGMENTS && most > 0) {
@@ -48,13 +53,27 @@ void ProgressRing::sweep(uint8_t most) {
     }
 
     // The slices that follow and take the same look are drawn with it, in one go
-    const uint8_t first = sweepAt_;
-    while (sweepAt_ < ARC_SEGMENTS && most > 0 && shown_[sweepAt_] != look && settingsLook(sweepAt_) == look) {
-      shown_[sweepAt_++] = look;
-      most--;
+    uint8_t last = sweepAt_ + 1;
+    while (last < ARC_SEGMENTS && shown_[last] != look && settingsLook(last) == look) {
+      last++;
     }
-    drawArcSegments(first, sweepAt_, look);
+    const uint8_t count = min(most, (uint8_t)(last - sweepAt_));
+    // A gauge that goes down draws back from its end
+    const uint8_t first = gauge_ && look == ARC_FAINT ? last - count : sweepAt_;
+    drawArcSegments(first, first + count, look);
+    memset(shown_ + first, look, count);
+    most -= count;
   }
+}
+
+// The time since the last pass, in slices. What a long pass leaves over is dropped: the glide is late, it does not jump.
+uint8_t ProgressRing::slicesDue() {
+  const uint32_t now = millis();
+  glideRest_ += (now - sweptMs_) * ARC_SEGMENTS;
+  sweptMs_ = now;
+  const uint32_t due = glideRest_ / SETTINGS_RING_TURN_MS;
+  glideRest_ %= SETTINGS_RING_TURN_MS;
+  return due < ARC_SEGMENTS_PER_UPDATE ? due : ARC_SEGMENTS_PER_UPDATE;
 }
 
 // In whole numbers only. The part k goes from the slice k x ARC_SEGMENTS / parts_ (rounded down) to the one before the next part: when the
@@ -78,6 +97,8 @@ void ProgressRing::showParts(uint8_t count, uint8_t place) {
   if (!gauge_ && count == parts_ && place == place_) {
     return;
   }
+  // From one part to another at once: in a glide of 1/7 of a turn, a fast turn of the encoder would show no lit part until it stops
+  glides_ = gauge_ || parts_ == 0 || count == 0;
   gauge_ = false;
   parts_ = count;
   place_ = place;
@@ -89,6 +110,7 @@ void ProgressRing::showGauge(uint16_t part) {
   if (gauge_ && slices == gaugeSlices_) {
     return;
   }
+  glides_ = true;
   gauge_ = true;
   gaugeSlices_ = slices;
   sweepAt_ = 0;
