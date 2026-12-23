@@ -27,24 +27,14 @@ void PressureGraph::showPastCoffee(uint8_t number, const char *profile) {
   drawn_ = false;
 }
 
-void PressureGraph::leavePlace() {
-  drawn_ = false;
-  onScreen_ = false;
-  holdsPlace_ = false;
-  pastLinesShown_ = false;
-}
-
-void PressureGraph::draw() {
+void PressureGraph::draw(bool eraseAround) {
   const uint32_t start = micros();
-  drawPressureGraph(curve_, total_, !onScreen_);
+  drawPressureGraph(curve_, total_, eraseAround);
   if (past_) {
     drawPastCoffeeLines(pastNumber_, pastProfile_);
-    pastLinesShown_ = true;
   }
   drawMicros_ = micros() - start;
   drawn_ = true;
-  onScreen_ = true;
-  holdsPlace_ = true;
 }
 
 uint32_t PressureGraph::takeDrawMicros() {

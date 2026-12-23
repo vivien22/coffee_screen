@@ -1,6 +1,7 @@
 // ProgressRing.cpp: see ProgressRing.h
 
 #include "ProgressRing.h"
+#include "FadeCurve.h"
 #include <string.h>
 
 // The ring is erased, or changes what it shows in the settings mode
@@ -53,8 +54,7 @@ void ProgressRing::fadeLeftPart(uint8_t most) {
   uint8_t level = 0;
   if (elapsed < SETTINGS_RING_FADE_MS && most < ARC_SEGMENTS) {
     elapsed -= elapsed % FADE_FRAME_MS;
-    const uint32_t remaining = 255 - elapsed * 255 / SETTINGS_RING_FADE_MS;
-    level = remaining * remaining * remaining / (255 * 255);
+    level = 255 - fadeInLevel(elapsed, SETTINGS_RING_FADE_MS, 0);
   }
   if (level < HARDLY_LIT) {
     level = 0;

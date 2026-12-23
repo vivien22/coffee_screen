@@ -124,7 +124,47 @@ static void unitChangesWithTheNumber(bool weighed) {
   CHECK(resultSeen && restSeen && sameIn(snapshot(), rest, VOLUME_ROW));
 }
 
+// Two turns that settle one right after the other (the push that starts an edit draws the second at once), before the row that the first
+// one left was drawn: the end is the screen drawn afresh, whatever the parameters and the passes between the two
+static void settlesInARow() {
+  ScreenRig sc;
+  ready(sc);
+  sc.setSettingsMode(true);
+  const auto pass = [&](uint32_t ms, bool editing) {   // the ring is told in every pass, as on the machine: its changes make the rows wait
+    for (uint32_t i = 0; i < ms; i++) {
+      sc.showSettingsRing(editing);
+      run(sc, 1);
+    }
+  };
+  const uint32_t SETTLED = FADE_OUT_MS + FADE_IN_MS + SETTINGS_RING_FADE_MS + 100;
+  pass(SETTLED, false);
+
+  const int count = sc.editor.cycleCount();
+  for (int from = 0; from < count; from++) {
+    for (int first = 1; first < count; first++) {
+      for (int second = 1; second < count; second++) {
+        for (uint32_t between = 0; between < 3; between++) {
+          sc.moveSelection(first);
+          pass(NAVIGATION_SETTLE_MS + between, false);
+          sc.moveSelection(second);
+          sc.settleNavigation();   // the push of the select button
+          pass(SETTLED, true);
+          const Picture settled = snapshot();
+          clearScreen();
+          drawNewScreen(sc);
+          CHECK(sameIn(snapshot(), settled, TEMPERATURE_ROW) && sameIn(snapshot(), settled, VOLUME_ROW) && sameIn(snapshot(), settled, DURATION_ROW));
+          sc.moveSelection(-first - second);
+          pass(SETTLED, false);
+        }
+      }
+    }
+    sc.moveSelection(1);
+    pass(SETTLED, false);
+  }
+}
+
 int main() {
+  settlesInARow();
   unitChangesWithTheNumber(true);
   unitChangesWithTheNumber(false);
   const uint32_t TOTAL = FADE_OUT_MS + FADE_IN_MS;

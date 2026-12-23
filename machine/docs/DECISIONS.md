@@ -139,6 +139,10 @@ entries: add the new one and mark the old one superseded.
   the parameters are scrolled in the settings mode, with the timings of the other fades in (`FADE_IN_MS`, from `FADE_IN_START_PERCENT`),
   once the turning has settled (`NAVIGATION_SETTLE_MS`). The fade OUT stays removed: the row that is left goes at once. The ring and the
   edit are unchanged.
+- **2026-12-23, found by a review, confirmed by a test.** The row that is left waits one pass (`laterRows_`), and a second change could settle
+  before that pass: a turn just after the first one was drawn, then the push that starts an edit, which draws its parameter at once. The
+  second row left took the place of the first, which kept its large look until something else drew it again. The rows that wait now add
+  up. `test_fade` (`settlesInARow()`) goes through every such pair of turns.
 
 ## 2. Profiles and the profile screen
 
@@ -911,6 +915,13 @@ entries: add the new one and mark the old one superseded.
   `begin()` of the driver writes no level, so that each owner still sets its outputs low itself, in its order. No interface, no
   virtual, header only: one machine, and the host tests already replace Arduino by stubs. Not needed for the ESP32 port (the
   SSRs stay on plain GPIOs there).
+- **2026-12-23, asked for after a review of the architecture.** The top of the main screen (temperature row, compact rows, graph of a result, graph of
+  a past coffee with its two lines) is ONE state in `ScreenController`: `topWanted()` says what it should hold, `topShown_` what it holds,
+  `showTop()` goes from one to the other. It was spread over four flags of `PressureGraph` and a test repeated in five places. `PressureGraph`
+  keeps one flag, `drawn_` (the curve on the screen is the one wanted, with its end). "ERR" is not a value of that state: it is a content
+  of the temperature row. Checked against the code before on random sequences of orders, the pixels and the traffic of every pass: identical for
+  those the machine gives. One it never gives differs: a past coffee replaced by a result without a fade nor another screen between the two
+  left its two lines there, the name now comes back.
 
 ## 14. Tried and dropped
 

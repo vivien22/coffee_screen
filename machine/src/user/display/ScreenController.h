@@ -294,7 +294,7 @@ class ScreenController {
 
     bool settingsMode_ = false;         // see setSettingsMode()
     // The pressure (see showPressure())
-    bool compact_ = false;              // the top of the screen is compact (wanted, and drawn as such unless the screen is about to change)
+    bool compact_ = false;              // something runs, with a transducer: the top of the screen is to be compact (see topWanted())
     bool pressurePresent_ = false;
     float pressureShown_ = 0.0f;
     bool pressureValidShown_ = false;
@@ -303,14 +303,24 @@ class ScreenController {
     static int16_t pressureKeyOf(float bar, bool valid);
     void setCompact(bool compact);
 
-    // The graph of the result, in place of the big temperature row
     PressureGraph graph_;
-    bool graphShown(ActiveParameter active) const {
-      return graph_.wanted() && !compact_ && !steamScreen() && !temperatureError_ && active != PARAMETER_TEMPERATURE;
-    }
-    void updateGraph();              // the place holds the graph or the row, as graphShown() says
-    void leaveGraph();               // the place erased, its icons and the name of the profile in use drawn again
-    void restoreTemperatureRow();    // the place of the graph becomes the one of the temperature row again
+
+    // The top of the main screen: ONE place, for one of these at a time. topWanted() says which one it should hold, topShown_ which one its
+    // pixels are, showTop() goes from one to the other: a new occupant is a value here and a case in these two.
+    // "ERR" is none of them: it is a content of the temperature row (big or small), with the same icon and the same dot.
+    enum Top : uint8_t {
+      TOP_TEMPERATURE,    // the big temperature row, under the name of the profile in use
+      TOP_COMPACT,        // the pressure and the temperature in small rows, under that name
+      TOP_GRAPH,          // the graph of a result, under that name
+      TOP_PAST_COFFEE     // the graph of a past coffee, under its two lines: they replace the name
+    };
+    static bool isGraph(Top top) { return top == TOP_GRAPH || top == TOP_PAST_COFFEE; }
+    Top topWanted(ActiveParameter active) const;
+    // What is on the screen. It can differ from what is wanted for some passes: a graph waits for the ring, for its curve or for the fade out of
+    // the temperature. (Not followed on the other screens: redrawScreen() starts again from the big temperature row.)
+    Top topShown_ = TOP_TEMPERATURE;
+    void showTop(Top top);
+    void updateTop();                // the top becomes what is wanted, if it can now
 
     uint8_t dirty_ = DIRTY_NONE;
 
@@ -321,7 +331,7 @@ class ScreenController {
     // Navigation: the selection of the editor has moved on, shown_ is still on the screen (see selectionMoved())
     bool navPending_ = false;
     uint32_t navAt_ = 0;
-    uint8_t laterRows_ = DIRTY_NONE;   // the row that is left, drawn in the pass after the one of the row reached
+    uint8_t laterRows_ = DIRTY_NONE;   // the rows that are left, drawn in the pass after the one of the row reached
 
     // Rolling digits (see DigitRoll.h): the number of the volume or of the duration that changes during an extraction rolls from the
     // old one to the new one. The frames are drawn by update().
@@ -333,7 +343,7 @@ class ScreenController {
 
     // Change of parameter (see FADE_OUT_MS in Config.h): the rows whose look changes fade out, then the new ones fade in.
     enum Row : uint8_t { ROW_TEMPERATURE, ROW_VOLUME, ROW_DURATION, ROW_COUNT };
-    // LOOK_GRAPH: the graph of the result in place of the temperature. It is no text: in a fade its half of the time draws nothing.
+    // LOOK_GRAPH: a graph in place of the temperature (see Top). It is no text: in a fade its half of the time draws nothing.
     // LOOK_STEAM_SETPOINT: the steaming mode shows the setpoint being set (the measured temperature is LOOK_VALUE): a change between the two fades
     enum LookKind : uint8_t { LOOK_VALUE, LOOK_ERROR, LOOK_PREINFUSION, LOOK_FLOW_LIMIT, LOOK_CALIBRATION, LOOK_WAIT, LOOK_FLUSH, LOOK_WARM,
                               LOOK_STEAM_SETPOINT, LOOK_GRAPH };
@@ -359,6 +369,7 @@ class ScreenController {
     Fade fade_[ROW_COUNT];
     RowLook lookOf(Row row, ActiveParameter active) const;
     void drawLook(Row row, const RowLook &look, uint8_t brightness, bool erase = true);
+    void makeRoomFor(Row row, const RowLook &look);   // before drawLook(): the top holds the temperature row if it is the one to be drawn
     Row rowOf(ActiveParameter parameter) const;    // the row (volume, duration, temperature) that shows a parameter
     TextSize durationSize(ActiveParameter active) const;
     bool timeBeingSet(ActiveParameter active) const;   // "Time" in the settings mode, on its duration

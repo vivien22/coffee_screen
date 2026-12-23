@@ -1,12 +1,12 @@
 /*
   PressureGraph: the graph of the pressure of the last extraction, on the result screen, in place of the temperature row.
 
-  It knows what is wanted (the curve, how much of its width is still to come) and what the screen holds, so that the graph is drawn once
-  per change and not in every pass: drawn in one go, without a fade (decided by the user 2026-12-23). Its first drawing shows the
+  It knows what is wanted (the curve, how much of its width is still to come) and whether it is drawn as it is wanted, so that it is drawn
+  once per change and not in every pass: drawn in one go, without a fade (decided by the user 2026-12-23). Its first drawing shows the
   extraction up to the stop, with the room of its tail empty on the right (the last drops are still counted, the pressure falls); a
   second one, once the tail is known, fills it. The setpoint the profile asked for is a grey area under the line (asked by the user 2026-12-23).
 
-  ScreenController owns it and decides when it is shown rather than the temperature row: see graphShown() there. It keeps no copy of
+  ScreenController owns it and decides what the top of the screen holds, the graph or something else: see Top there. It keeps no copy of
   the samples (model/PressureCurve.h): show() is called in every pass and refreshes the pointer. The pixels are drawn by
   drawPressureGraph() (DisplayGraph.cpp).
 */
@@ -29,16 +29,11 @@ class PressureGraph {
     bool wanted() const { return curve_.tenths != nullptr; }
     bool pending() const { return wanted() && !drawn_; }   // the screen does not show it as it is wanted
     bool ready() const { return pending() && !awaited_; }  // draw() can be called
+    bool ofPastCoffee() const { return past_; }            // drawn with its two lines, in place of the name of the profile in use
 
-    // The place of the graph no longer holds the temperature row: the graph is there, or what was there before it waits to be drawn over.
-    // Whoever draws the temperature row again first draws the whole place again.
-    bool holdsPlace() const { return holdsPlace_; }
-    void takePlace() { holdsPlace_ = true; }
-    void leavePlace();   // the place was erased, or drawn as something else
-    // The two lines of a past coffee are on the screen, in place of the name of the profile in use
-    bool pastLinesShown() const { return pastLinesShown_; }
-
-    void draw();
+    // eraseAround: the place holds something else than a graph, which is erased first
+    void draw(bool eraseAround);
+    void erased() { drawn_ = false; }   // the place was erased, or drawn as something else
     uint32_t takeDrawMicros();   // the time of the last draw(), once: 0 until the next one
 
   private:
@@ -48,9 +43,6 @@ class PressureGraph {
     uint8_t pastNumber_ = 0;
     const char *pastProfile_ = nullptr;
     uint16_t total_ = 0;
-    bool drawn_ = false;
-    bool onScreen_ = false;     // a graph is on the screen (perhaps not the one wanted now): it can be drawn over
-    bool holdsPlace_ = false;
-    bool pastLinesShown_ = false;
+    bool drawn_ = false;              // the screen shows the curve wanted, with its end (another one may be there, to be drawn over)
     uint32_t drawMicros_ = 0;
 };
