@@ -37,6 +37,7 @@
 #include <EventLog.h>
 
 #include "CommandKind.h"
+#include "JournalReads.h"
 #include "page.h"      // the journal page, generated at the build (tools/embed_page.py)
 #include "version.h"   // BRIDGE_VERSION, generated at the build (tools/version.py)
 
@@ -160,10 +161,7 @@ static volatile uint32_t weightsFailed = 0;
 static volatile bool tareAsked = false;   // the R4 printed TARE (or POST /tare): the scale task tares the scale
 
 // The copy of the journal to read again by the loop (refreshJournal()): asked by NEWSHOT and by the connection of the R4
-static const int JOURNAL_TRIES = 3;
-static const uint32_t JOURNAL_RETRY_MS = 5000;
-static volatile int journalTries = 0;      // reads left, 0: nothing to read
-static volatile uint32_t journalAtMs = 0;
+static JournalReads journalReads;
 // The bridge reads for itself (h every 2 s, the journal for its copy): the answer is not shown in the console of /status. Only the
 // answer: what else the R4 says meanwhile (the lines of a test that runs) is shown once the read is over (endAnswer()).
 static volatile bool quietRead = false;
@@ -234,8 +232,7 @@ static void onR4Data(const uint8_t *data, size_t length) {
       if (lineLength == 4 && memcmp(line, "TARE", 4) == 0) {
         tareAsked = true;
       } else if (lineLength == 7 && memcmp(line, "NEWSHOT", 7) == 0) {
-        journalAtMs = millis() + 500;
-        journalTries = JOURNAL_TRIES;
+        journalReads.newShot();
       } else if (lineLength < sizeof(line)) {
         char version[VERSION_SIZE];
         if (parseVersionLine(line, lineLength, version, sizeof(version))) {
@@ -765,17 +762,16 @@ static void exchange(const char *command, int kind) {
 
 // Called from the loop: the journal read for the copy alone (the web waits meanwhile, a few seconds; the weights have their task)
 static void refreshJournal() {
-  if (journalTries == 0 || updating || !r4.isConnected() || (int32_t)(millis() - journalAtMs) < 0) {
+  if (!journalReads.due(millis()) || updating || !r4.isConnected()) {
     return;
   }
-  journalTries = journalTries - 1;
-  journalAtMs = millis() + JOURNAL_RETRY_MS;
+  journalReads.started(millis());
   bool complete = false;
   askR4("j", 1, true, complete);
   if (complete) {
     keepJournal(answer, answerLength);
-    journalTries = 0;
-  } else if (journalTries == 0) {
+    journalReads.succeeded();
+  } else if (journalReads.noTryLeft()) {
     logEvent("Journal: the R4 did not send it, the copy is the previous one");
   }
 }
@@ -1273,8 +1269,7 @@ static void watchEvents() {
       versionAsked = false;
       askVersionAtMs = millis() + 2000;
       // the journal too, after v; at the start of the bridge, once NTP had the time to set the clock that dates the copy
-      journalAtMs = max(millis() + 5000, 30000UL);
-      journalTries = JOURNAL_TRIES;
+      journalReads.askAt(max(millis() + 5000, 30000UL));
     }
     // The R4 appears (the machine is switched on): the pending image is tried. Not while a try runs: the R4 comes and goes then.
     if ((r4Now || bootloaderNow) && !r4Was && !bootloaderWas && pending && !updating) {
