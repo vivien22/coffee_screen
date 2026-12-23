@@ -15,7 +15,10 @@ import android.bluetooth.le.ScanCallback;
 import android.bluetooth.le.ScanRecord;
 import android.bluetooth.le.ScanResult;
 import android.bluetooth.le.ScanSettings;
+import android.content.BroadcastReceiver;
 import android.content.Context;
+import android.content.Intent;
+import android.content.IntentFilter;
 import android.content.SharedPreferences;
 import android.os.Build;
 import android.os.Handler;
@@ -92,6 +95,17 @@ final class ScaleLink {
     private long askedAt = 0;
     private int asked = 0;
 
+    // The Bluetooth switched off ends a search without telling its callback: begin() then waits for the Bluetooth to come back
+    private final BroadcastReceiver bluetoothReceiver = new BroadcastReceiver() {
+        @Override
+        public void onReceive(Context context, Intent intent) {
+            if (intent.getIntExtra(BluetoothAdapter.EXTRA_STATE, BluetoothAdapter.ERROR) == BluetoothAdapter.STATE_OFF) {
+                stopScan();
+                lost("Bluetooth off");
+            }
+        }
+    };
+
     ScaleLink(Context context, Listener listener, SharedPreferences preferences) {
         this.context = context.getApplicationContext();
         this.listener = listener;
@@ -107,6 +121,7 @@ final class ScaleLink {
             return;
         }
         running = true;
+        context.registerReceiver(bluetoothReceiver, new IntentFilter(BluetoothAdapter.ACTION_STATE_CHANGED));
         begin();
     }
 
@@ -132,6 +147,9 @@ final class ScaleLink {
     }
 
     void stop() {
+        if (running) {
+            context.unregisterReceiver(bluetoothReceiver);
+        }
         running = false;
         main.removeCallbacksAndMessages(null);
         stopScan();
