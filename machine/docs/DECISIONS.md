@@ -813,6 +813,14 @@ entries: add the new one and mark the old one superseded.
   (only a move counts), so that a refill never makes the boiler heat by itself; the steaming mode is left straight to the brewing
   screen, without a "dry" cooldown: the heater is off anyway more than 10 °C over the setpoint (`HEATER_OVERHEAT_C`), and the model of
   the boiler goes on. The console (`c`, `v`) is not concerned.
+- **2026-12-23, found by a code review, choice of the assistant: no level before 5 distances were measured.** The first distance after the
+  power-up, or after a lost sensor came back, filled the 5 places of the median: one bad echo beyond "empty" gave 0 %, so a drop that
+  blinks and every start refused for about 6 s. The level is now not known until the window is full of real distances, which refuses
+  nothing. The cost: the drop stays empty about 8 s after the power-up, and a tank really empty is not refused during that time (the
+  detection of the missing water by the flow is still there). Not 3 distances (about 4 s): it needs a median of a variable size, and
+  two bad echoes out of 3 would still be the level.
+- **2026-12-23, known consequence, kept.** After a refill from 0 % the starts stay refused 4 to 6 s (measured by the review): the median
+  needs 3 good distances, one every 2 s.
 - **Interrupts of the R4.** A1 = channel 6, A2 = channel 7, D2 / D3 = channels 0 / 1; no interrupt on A4 nor A5.
 - **Relay inputs.** A pull-down resistor on each relay input is advised (`DOCUMENTATION.md`, hardware).
 - **A GPIO of the R4 gives 8 mA at most.** No software safety replaces an independent thermal fuse.

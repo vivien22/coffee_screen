@@ -48,13 +48,14 @@ void WaterLevel::measured(int16_t mm) {
   readings_++;
   missedInRow_ = 0;
   lastMm_ = mm;
-  if (distanceMm_ < 0) {   // the first one: it is the level at once
-    for (int16_t &value : window_) {
-      value = mm;
-    }
-  }
+
   window_[next_] = mm;
   next_ = (uint8_t)((next_ + 1) % WATER_LEVEL_MEDIAN);
+
+  // No level before the window is full: with fewer distances a bad echo could be the level, and a false 0 % refuses every start
+  if (held_ < WATER_LEVEL_MEDIAN && ++held_ < WATER_LEVEL_MEDIAN) {
+    return;
+  }
 
   int16_t sorted[WATER_LEVEL_MEDIAN];
   memcpy(sorted, window_, sizeof(sorted));
@@ -72,6 +73,7 @@ void WaterLevel::missed() {
   lost_++;
   if (missedInRow_ < WATER_LEVEL_LOST && ++missedInRow_ == WATER_LEVEL_LOST) {
     distanceMm_ = -1;
+    held_ = 0;   // the distances from before the loss say nothing of the water now
   }
 }
 
