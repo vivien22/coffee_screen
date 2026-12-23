@@ -882,7 +882,8 @@ The next extraction, a warm up and settings changed from the phone withdraw it t
 the weight entered is dropped. The machine itself also ignores a weight when CAL is no longer offered, while water runs or during a step
 of the pressure calibration (console `c`).
 
-CAL is offered only after an AUTO extraction that ended normally and gave at least 10 ml. If you do not
+CAL is offered only after an AUTO extraction that ended normally in its main phase and gave at least 10 ml: not after a stop by hand in
+the pre-infusion or its wait, whose last drops are not counted (the scale does not correct the loss either). If you do not
 change the value, nothing changes. The constants are `DEFAULT_LOSS_ML`, `LOSS_MAX_ML`, `CALIBRATION_GAIN`
 and `CALIBRATION_MIN_ML`.
 

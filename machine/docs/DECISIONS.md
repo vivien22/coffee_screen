@@ -330,6 +330,11 @@ entries: add the new one and mark the old one superseded.
 - **2026-12-24, found by a review, confirmed by a test.** A weight of CAL is also dropped while a step of the pressure calibration
   (`c filter`, `c opv`, `c flow`) runs: leaving the settings mode wrote it to the journal, a block operation of about 50 ms with the
   pump on. It is dropped as it already was while water runs, and CAL does not come back for that extraction.
+- **2026-12-24, found by a review, confirmed by a test; TO CONFIRM by the user.** An extraction stopped by hand in the pre-infusion or
+  in its wait corrects no loss and offers no CAL, as one that was paused or whose "Auto" pre-infusion reached its timeout. The drops
+  after the stop are measured after the main phase only, so its volume was the one at the push: a cup of 11.6 g at the push, 15.6 g in
+  the end, moved the loss from 50.0 to 46.4 and put 12 in the `cal` field. Taken as a defect, under the rule that only an extraction
+  that reached its main phase teaches something (the stop delay follows it already).
 - **Open points (2026-12-06).** Flow pumps measure In (not In - Out); the stop delay of the scale is shared by all profiles;
   `PUMP_START_LEVEL` 45 is a guess (2026-12-08: the pump starts at 42 % without pressure).
 

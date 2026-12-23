@@ -26,7 +26,7 @@ struct ExtractionOutcome {
   uint8_t endReason = END_NONE;   // why it ended (EndReason) and in which phase (ExtractionState): see endedBy()
   uint8_t endPhase = 0;
 
-  bool finishedNormally = false;  // it ended with finish(): the target volume, or the user
+  bool finishedNormally = false;  // it ended in its main phase, on the target volume or by the user (finish())
   bool completed = false;         // what ran last (extraction, flush or warm up) went to its own end, not interrupted
   bool degraded = false;          // it had a pause for lack of water or an "Auto" pre-infusion at its timeout
   bool settleCut = false;         // a flush started before the water after the stop was counted
