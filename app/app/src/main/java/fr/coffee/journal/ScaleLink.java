@@ -62,7 +62,7 @@ final class ScaleLink {
     private static final long MTU_WAIT_MS = 2000;          // no answer: go on without
 
     private static final long RETRY_MS = 3000;             // after a lost link, or with the Bluetooth off
-    private static final long DIRECT_CONNECT_MS = 10000;   // the remembered scale did not answer: search for any Dot
+    private static final long CONNECT_MS = 10000;          // from connect() to "connected", else: search for any Dot
 
     // The high priority (short connection interval) is asked again once the link is ready, then after these delays: see
     // askHighPriority(). The last one comes after the 5 s or so Android keeps its own parameters of the service discovery.
@@ -163,13 +163,6 @@ final class ScaleLink {
         if (address != null && BluetoothAdapter.checkBluetoothAddress(address) && !skipDirect) {
             connect(adapter.getRemoteDevice(address));
             direct = true;
-            // a remembered scale that does not answer (another Dot, a factory reset): a search for any Dot after a while
-            main.postDelayed(() -> {
-                if (running && direct && !"connected".equals(state) && gatt != null) {
-                    closeGatt();
-                    scan();
-                }
-            }, DIRECT_CONNECT_MS);
         } else {
             scan();
         }
@@ -247,6 +240,16 @@ final class ScaleLink {
         asked = 0;
         askedAt = 0;
         gatt = device.connectGatt(context, false, gattCallback, BluetoothDevice.TRANSPORT_LE);
+
+        // A scale that does not answer (the remembered one replaced by another Dot, a factory reset), or a connection that never gets
+        // to its weights: a search for any Dot after a while
+        BluetoothGatt attempt = gatt;
+        main.postDelayed(() -> {
+            if (gatt == attempt && !"connected".equals(state)) {
+                closeGatt();
+                scan();
+            }
+        }, CONNECT_MS);
     }
 
     private void closeGatt() {
