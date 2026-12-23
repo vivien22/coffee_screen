@@ -922,6 +922,10 @@ entries: add the new one and mark the old one superseded.
   of the temperature row. Checked against the code before on random sequences of orders, the pixels and the traffic of every pass: identical for
   those the machine gives. One it never gives differs: a past coffee replaced by a result without a fade nor another screen between the two
   left its two lines there, the name now comes back.
+- **2026-12-23, after the review of the architecture.** The samples of a curve of the pressure have a version (`PressureCurve::version`): the
+  screen knew a new curve by its number of samples, the same for two coffees that last as long. One count for the recorder and the past
+  coffees, so that a result and the coffee that replaces it never share a version. After the stop the snapshot gives the samples twice
+  (the stop, the end of the tail) and not at each sample: a graph takes 30 to 40 ms to draw. Nothing changes on the screen.
 
 ## 14. Tried and dropped
 

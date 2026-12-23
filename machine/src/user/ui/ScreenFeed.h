@@ -80,8 +80,7 @@ class ScreenFeed {
                                       // while the flush runs nothing of the rest is shown, but its screen keeps that volume and unit
     uint32_t resultShownUntil_ = 0;   // end of that display (EXTRACTION_RESULT_DISPLAY_MS after the end)
     bool wasSettling_ = false;        // the water after the stop was still counted in the last pass shown: its end brings the final volume
-    uint16_t graphSamples_ = 0;       // the samples of the pressure the graph of the result shows...
-    uint16_t graphTotal_ = 0;         // ...and those its width stands for (more while the tail of the curve is to come)
+    uint16_t graphTotal_ = 0;         // the samples the width of the graph of the result stands for (more than it has while its tail is to come)
     bool arcOnDrops_ = false;         // the arc of a weighed extraction without a graph stays after its stop, while the drops are measured
     uint8_t pastSeen_ = 0;            // the past coffee on the screen is the one of this count (PastCoffee::changes)...
     bool pastGrams_ = false;          // ...and its unit: the snapshot may hold the next one already, not ready yet

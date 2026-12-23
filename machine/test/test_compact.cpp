@@ -103,12 +103,24 @@ static void makeCurves() {
   }
 }
 
+// The version the control gives to other samples (model/PressureCurve.h): another curve, or another past coffee read
+static uint16_t versionOf(const State &s) {
+  static State last;
+  static uint16_t version = newCurveVersion();
+  if (s.graph != last.graph || s.samples != last.samples || s.setpoint != last.setpoint || s.pastNumber != last.pastNumber || s.pastProfile != last.pastProfile) {
+    version = newCurveVersion();
+    last = s;
+  }
+  return version;
+}
+
 static PressureCurve curveOf(const State &s) {
   PressureCurve curve;
   if (s.graph >= 0) {
     curve.tenths = curves[s.graph];
     curve.setpoints = s.setpoint >= 0 ? curves[s.setpoint] : nullptr;
     curve.count = s.samples;
+    curve.version = versionOf(s);
   }
   return curve;
 }

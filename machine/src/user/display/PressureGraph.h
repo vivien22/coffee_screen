@@ -6,6 +6,8 @@
   extraction up to the stop, with the room of its tail empty on the right (the last drops are still counted, the pressure falls); a
   second one, once the tail is known, fills it. The setpoint the profile asked for is a grey area under the line (asked by the user 2026-12-23).
 
+  Another curve is another version (model/PressureCurve.h), whatever its number of samples and its place in the memory.
+
   ScreenController owns it and decides what the top of the screen holds, the graph or something else: see Top there. It keeps no copy of
   the samples (model/PressureCurve.h): show() is called in every pass and refreshes the pointer. The pixels are drawn by
   drawPressureGraph() (DisplayGraph.cpp).
@@ -21,8 +23,8 @@ class PressureGraph {
     // makes no line (none, or a single sample) is no graph. awaited: another curve is being read, the graph waits for it. Call it on
     // every pass: only a change is drawn.
     void show(const PressureCurve &curve, uint16_t total, bool awaited);
-    // The next curve shown is the one of this past coffee: it is drawn, even with as many samples as the last one, with two lines over it,
-    // the number of the coffee in the journal and the profile it ran (nullptr: not known). They go with the curve.
+    // The next curve shown is the one of this past coffee: it is drawn with two lines over it, the number of the coffee in the journal and
+    // the profile it ran (nullptr: not known). They come with the version of that curve, and go with it.
     void showPastCoffee(uint8_t number, const char *profile);
     void clear() { show(PressureCurve(), 0, false); }
 

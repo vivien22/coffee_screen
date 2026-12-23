@@ -5,6 +5,7 @@
 
 void FlowRecorder::begin(uint32_t now) {
   count_ = 0;
+  version_ = newCurveVersion();
   recording_ = true;
   pressureRead_ = false;
   setpointSeen_ = false;
@@ -80,6 +81,7 @@ void FlowRecorder::update(uint32_t now, float inMl, float outMl, const float *we
     place(TEMPERATURE)[count_] = celsius ? curveTemperatureByte(*celsius) : 0;
     place(HEATER)[count_] = heaterPercent;
     count_++;
+    version_ = newCurveVersion();
     nextAt_ += CURVE_SAMPLE_MS;
   }
 }

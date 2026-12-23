@@ -52,9 +52,10 @@ struct MachineSnapshot {
   // duration of "Time" (timedProgress). The main phase of an extraction has none here: see netVolumeMl and cupGrams.
   float phaseProgress = -1.0f;
   // The pressure of the extraction in progress or of the last one, for the graph of the result. Nothing in it after "Manual" and "Time"
-  // (not recorded), nor without a pressure to trust. It still grows while settlePending: the pressure falls after the stop.
+  // (not recorded), nor without a pressure to trust. After the stop its samples change once: the pressure that falls while
+  // settlePending comes in one go at the end of it (MachineControl::takePressureCurve()).
   PressureCurve pressureCurve;
-  // That curve is shown as the graph of the result, all that the machine has to say about it: a pressure, enough samples to make a line,
+  // That curve is shown as the graph of the result, all that the machine has to say about it: a pressure, enough samples recorded to make a line,
   // and a probe that answers ("ERR" keeps its row). The arc gives way to that graph. (The screen has its own reasons to hide it for a
   // while, such as the temperature selected: ScreenController::graphShown().)
   bool resultHasGraph = false;

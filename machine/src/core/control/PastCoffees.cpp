@@ -69,6 +69,7 @@ void PastCoffees::makeList(int16_t resultSequence) {
 
 void PastCoffees::readSelected() {
   JournalEntry line;
+  coffee_.curve.version = newCurveVersion();   // the buffers are written over, even by a reading that fails
   if (!journal_.readCoffee(addresses_[selected_], line, tenths_, setpoints_, coffee_.curve.count)) {
     dropSelected();   // the one before it is tried in the next pass
     return;

@@ -51,6 +51,7 @@ class ExtractionJournal : public JournalWrites {
         curve.tenths = recorder_.pressures();
         curve.setpoints = recorder_.setpoints();
         curve.count = recorder_.count();
+        curve.version = recorder_.version();
       }
       return curve;
     }

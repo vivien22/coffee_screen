@@ -423,6 +423,7 @@ int main() {
     sc.clearArc();
     tenths[10] = 90;
     curve.count = 59;
+    curve.version = newCurveVersion();
     sc.showPressureGraph(curve, 60);
     const std::vector<uint16_t> before = graphPixels();
     pass(sc);

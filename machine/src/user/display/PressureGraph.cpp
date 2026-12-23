@@ -13,7 +13,7 @@ void PressureGraph::show(const PressureCurve &curve, uint16_t total, bool awaite
   }
 
   // Another pointer alone is not a change: the recorder has moved the same samples
-  if (!wanted() || curve.count != curve_.count || total != total_) {
+  if (!wanted() || curve.version != curve_.version || total != total_) {
     drawn_ = false;
   }
   curve_ = curve;
@@ -24,7 +24,6 @@ void PressureGraph::showPastCoffee(uint8_t number, const char *profile) {
   past_ = true;
   pastNumber_ = number;
   pastProfile_ = profile;
-  drawn_ = false;
 }
 
 void PressureGraph::draw(bool eraseAround) {
