@@ -4,7 +4,7 @@
 
   A measurement: the byte 0x01 written, 200 ms, then 3 bytes read, the distance in micrometres (the high byte first). Two transactions
   in two passes: update() makes ONE at most and never waits. The machine calls it only at rest, in a pass where the dimmer left the bus
-  free (MachineControl::updateWaterLevel()): a sensor that hangs the bus can not delay a pump that runs.
+  free (MachineControl::updateDimmer()): a sensor that hangs the bus can not delay a pump that runs.
 
   The sensor is DETECTED at the start: it is there if it acknowledges one of the first WATER_LEVEL_DETECT_TRIES measurements, for the
   whole run. One that was not detected is never asked again. One that was and gives no good distance WATER_LEVEL_LOST times in a row has

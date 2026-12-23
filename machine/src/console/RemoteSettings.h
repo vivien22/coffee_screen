@@ -44,8 +44,10 @@ bool isDelaySetting(const char *name);
 RemoteResult setDelaySetting(const char *name, const char *value, float &seconds);
 
 // The whole list, as described above, for the profile the settings are on; the learned delays included (none given: they are left
-// out). chosenSlot: the profile chosen on the machine (255: the one listed).
-void printRemoteSettings(const Settings &settings, const LearnedDelay *delays = 0, uint8_t delayCount = 0, uint8_t chosenSlot = 255);
+// out). chosenSlot: the profile chosen on the machine (255: the one listed). waterSensor: the sensor of the tank was
+// detected, its settings are listed: the page shows what is listed, so that is how it knows.
+void printRemoteSettings(const Settings &settings, const LearnedDelay *delays = 0, uint8_t delayCount = 0, uint8_t chosenSlot = 255,
+                         bool waterSensor = false);
 
 // "OK <name> <value>", or "ERR unknown name" when there is no such setting
 void printRemoteSetting(const Settings &settings, const char *name);

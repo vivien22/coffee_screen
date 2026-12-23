@@ -3520,6 +3520,9 @@ static void waterLevel(){
 
   // the command l
   Serial.out.clear(); Serial.in="l"; pass(); CHECK(Serial.out.find("WATER sensor 1 | level 0 % | distance 250 mm, last 250 mm | readings ")!=std::string::npos);
+  // its settings: listed now that it is there, and the level follows a change of the distances at once
+  Serial.out.clear(); Serial.in="s\n"; for(int i=0;i<40;i++) pass(); CHECK(Serial.out.find("SET tankempty 250 ")!=std::string::npos);
+  Serial.in="s tankempty 450\n"; for(int i=0;i<40;i++) pass(); CHECK(Serial.out.find("OK tankempty 450\n")!=std::string::npos && m.snapshot().waterPercent==50);
   stubWaterSensor=StubWaterSensor(); Serial.out.clear();
   printf("water level: ok\n");
 }

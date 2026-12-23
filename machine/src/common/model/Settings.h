@@ -15,6 +15,9 @@ struct ProfileValues {
   int16_t temperature, volume, preinfusion, preinfusionWait, flowLimit, preinfusionPump, preinfusionTimeout;
   float loss;
 };
+// How the drop of the main screen shows the water of the tank (Settings::waterLook)
+enum WaterLook : uint8_t { WATER_LOOK_NUMBER, WATER_LOOK_FILL };
+
 static const uint8_t PROFILE_SLOTS = 9;   // the slots 0..8: one digit in "s @<slot>" (console/ConsoleCommands.cpp, the app)
 
 struct Settings {
@@ -41,6 +44,11 @@ struct Settings {
   int16_t screenOffMinutes;      // the screen goes off this long after the standby began, 0 = never
   int16_t boiler;                // 1 = the heater works, 0 = never heats (asked by the user 2026-12-08: the machine stays on during the
                                  // development without heating), stored at BOILER_ADDRESS
+
+  // The water level sensor of the tank (drivers/WaterLevel.h): of no use without it
+  int16_t tankFullMm;            // mm, from the sensor to the water at 100 %
+  int16_t tankEmptyMm;           // mm, at 0 %
+  int16_t waterLook;             // WaterLook: the percentage in the drop, or the drop that fills
 
   int16_t timeSeconds;           // s, the duration of the "Time" profile (set on the machine, stored apart: TIME_SECONDS_ADDRESS)
 

@@ -327,7 +327,7 @@ void MachineControl::takeSnapshot(uint32_t now) {
   s.pastCoffee.ready = s.pastCoffee.ready && !pastReadNow_;   // drawn in the pass after its reading
 
   s.waterSensor = waterLevel_.present();
-  s.waterPercent = waterLevel_.percent(WATER_LEVEL_FULL_MM, WATER_LEVEL_EMPTY_MM);
+  s.waterPercent = waterLevel_.percent(settings_.tankFullMm, settings_.tankEmptyMm);
 
   s.scaleReady = cup_.scaleReady(now);
   s.scaleShown = cup_.scaleShown(now);

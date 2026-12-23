@@ -8,6 +8,8 @@ console of the machine as the bridge gives it (GET /command?c=...): the firmware
 
 What is carried: every line SET of "s" and of "s @<slot>" for each profile (the settings, the stop delays, the losses, the first drop)
 and the pressure of the OPV shown by "b". What is only kept as text: the journal (j), the log of the restarts (p), the version (v).
+The settings of the water tank (tankfull, tankempty, waterlook) are listed, so carried, only when their sensor is detected: keep it
+plugged for both steps.
 Not carried: the profile chosen on the machine (turn the encoder), the zero of the pressure when it is not the nominal one (c zero),
 and the values a profile does not list (it does not use them). The values are those the console prints (two decimals for the delays).
 The machine must be at rest. Standard library only. The bridge: the environment variable BRIDGE (default coffee-screen.local).

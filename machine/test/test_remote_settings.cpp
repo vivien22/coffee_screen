@@ -85,6 +85,16 @@ int main() {
   printRemoteSettings(s);
   CHECK(Serial.out.find("flowstop") == std::string::npos);
 
+  // the settings of the tank: listed, among those of the machine, only when its sensor was detected
+  CHECK(Serial.out.find("tank") == std::string::npos && Serial.out.find("waterlook") == std::string::npos);
+  Serial.out.clear();
+  printRemoteSettings(s, 0, 0, 255, true);
+  CHECK(has("SET tankfull 50 20 150 50 0") && has("SET tankempty 250 160 450 250 0") && has("SET waterlook 0 0 1 0 0"));
+  CHECK(Serial.out.find("SET tankfull") > Serial.out.find("MACHINE\n"));
+  CHECK(setRemoteSetting(s, "tankfull", "60") == REMOTE_OK && s.tankFullMm == 60);
+  CHECK(setRemoteSetting(s, "tankempty", "159") == REMOTE_OUT_OF_RANGE && s.tankEmptyMm == WATER_LEVEL_EMPTY_MM);
+  CHECK(setRemoteSetting(s, "waterlook", "1") == REMOTE_OK && s.waterLook == WATER_LOOK_FILL);
+
   // changes
   CHECK(setRemoteSetting(s, "temp", "95") == REMOTE_OK && s.temperature == 95);
   CHECK(setRemoteSetting(s, "loss", "45.5") == REMOTE_OK && s.loss > 45.45f && s.loss < 45.55f);

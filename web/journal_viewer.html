@@ -558,6 +558,9 @@ const SETTING_TEXT = {
   standby: ["Standby after", "min", "0 = never"],
   screenoff: ["Screen off after", "min", "Counted from the start of the standby; 0 = never"],
   steamtimeout: ["Steaming mode left after", "min", "0 = never"],
+  tankfull: ["Water tank: distance when full", "mm", "From the sensor to the water, at 100 %. The letter l of the console shows the distance"],
+  tankempty: ["Water tank: distance when empty", "mm", "From the sensor to the water, at 0 %: the drop then blinks"],
+  waterlook: ["Water tank: look of the drop", "", "0 = the percentage in the drop, 1 = the drop fills"],
   flowgain: ["Learning speed of the stop with the flow meters", "", "Share of each error corrected at the next extraction; 0 = no more learning"],
   scalegain: ["Learning speed of the stop with the scale", "", "Share of each error corrected at the next extraction; 0 = no more learning"],
   flowstop: ["Stop delay, flow meters", "s", "Of this profile. Learned by the machine after each extraction. The pump stops this long (at the flow of that moment) before the target"],
@@ -914,6 +917,10 @@ function selfTest() {
   // the boiler is not a row of the settings: the switch of the home page does
   settingsReceived("SETTINGS\nSET temp 93 0 150 93 0\nMACHINE\nSET boiler 0 0 1 1 0\nEND\n");
   if ($("settings-list").querySelector('[data-name="boiler"]') || !$("settings-list").querySelector('[data-name="temp"]')) fails.push("boiler row");
+  // the water tank: only when the machine lists it (its sensor was detected), with its label
+  if ($("settings-list").querySelector('[data-name="tankfull"]')) fails.push("tank without its sensor");
+  settingsReceived("SETTINGS\nSET temp 93 0 150 93 0\nMACHINE\nSET tankfull 50 20 150 50 0\nEND\n");
+  if (!/Water tank/.test(($("settings-list").querySelector('[data-name="tankfull"]') || {}).textContent)) fails.push("tank row");
   settingsBusy(true); journalFailed("x");   // the journal that was going on ends: the settings come back (the tab is not open: no read)
   if (settingsWaiting) fails.push("settings left waiting after the journal");
   document.title = fails.length ? "FAIL " + fails.join(" ; ") : "ALL OK";

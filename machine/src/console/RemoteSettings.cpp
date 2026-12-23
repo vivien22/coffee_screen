@@ -14,11 +14,12 @@ struct RemoteItem {
   uint8_t scale;              // 1 or 10
   int16_t minimum, maximum;
   int16_t lowest;             // not 0: the value is 0 (off) or at least this
-  uint8_t scope;              // which profiles have it (SCOPE_*); SCOPE_MACHINE: one value for the machine
+  uint8_t scope;              // which profiles have it (SCOPE_*); SCOPE_MACHINE: one value for the machine;
+                              // SCOPE_TANK: the same, listed only with the water level sensor
 };
 
 // A profile only lists the settings it uses (asked by the user 2026-12-08), as the screen does
-enum Scope : uint8_t { SCOPE_MACHINE, SCOPE_PROFILE, SCOPE_VOLUME, SCOPE_PREINFUSION, SCOPE_WAIT, SCOPE_LIMIT, SCOPE_TIME };
+enum Scope : uint8_t { SCOPE_MACHINE, SCOPE_TANK, SCOPE_PROFILE, SCOPE_VOLUME, SCOPE_PREINFUSION, SCOPE_WAIT, SCOPE_LIMIT, SCOPE_TIME };
 
 static bool shows(const Settings &settings, uint8_t scope) {
   const ShotProfile &profile = profileAt((uint8_t)settings.profile);
@@ -52,6 +53,9 @@ static const RemoteItem ITEMS[] = {
   {"standby",      &Settings::standbyMinutes,      1,  0,                 STANDBY_MINUTES_MAX,          0, SCOPE_MACHINE},
   {"screenoff",    &Settings::screenOffMinutes,    1,  0,                 STANDBY_MINUTES_MAX,          0, SCOPE_MACHINE},
   {"steamtimeout", &Settings::steamTimeoutMinutes, 1,  0,                 STEAM_TIMEOUT_MINUTES_MAX,    0, SCOPE_MACHINE},
+  {"tankfull",     &Settings::tankFullMm,          1,  WATER_LEVEL_FULL_MIN_MM,  WATER_LEVEL_FULL_MAX_MM,  0, SCOPE_TANK},
+  {"tankempty",    &Settings::tankEmptyMm,         1,  WATER_LEVEL_EMPTY_MIN_MM, WATER_LEVEL_EMPTY_MAX_MM, 0, SCOPE_TANK},
+  {"waterlook",    &Settings::waterLook,           1,  WATER_LOOK_NUMBER, WATER_LOOK_FILL,              0, SCOPE_TANK},
   {"flowgain",     &Settings::flowStopGain,        10, 0,                 STOP_GAIN_MAX_TENTHS,         0, SCOPE_MACHINE},
   {"scalegain",    &Settings::scaleStopGain,       10, 0,                 STOP_GAIN_MAX_TENTHS,         0, SCOPE_MACHINE},
 };
@@ -180,6 +184,9 @@ static int16_t defaultOf(const Settings &settings, const RemoteItem &item) {
   if (item.field == &Settings::screenOffMinutes) return STANDBY_SCREEN_OFF_MINUTES;
   if (item.field == &Settings::flowStopGain) return STOP_DELAY_GAIN_TENTHS;
   if (item.field == &Settings::scaleStopGain) return SCALE_STOP_GAIN_TENTHS;
+  if (item.field == &Settings::tankFullMm) return WATER_LEVEL_FULL_MM;
+  if (item.field == &Settings::tankEmptyMm) return WATER_LEVEL_EMPTY_MM;
+  if (item.field == &Settings::waterLook) return WATER_LOOK_NUMBER;
   if (item.field == &Settings::boiler) return 1;
   return 0;   // prepump: the level of the profile
 }
@@ -263,7 +270,7 @@ static void printDelayLine(const LearnedDelay &delay) {
   consolePrintln((const char *)line);
 }
 
-void printRemoteSettings(const Settings &settings, const LearnedDelay *delays, uint8_t delayCount, uint8_t chosenSlot) {
+void printRemoteSettings(const Settings &settings, const LearnedDelay *delays, uint8_t delayCount, uint8_t chosenSlot, bool waterSensor) {
   consolePrintln("SETTINGS");
   // The profiles of the menu, the one the settings are listed for
   for (uint8_t i = 0; i < profileCount(); i++) {
@@ -278,7 +285,7 @@ void printRemoteSettings(const Settings &settings, const LearnedDelay *delays, u
 
   // What this profile keeps (and uses), then what is common to the machine. The stop delay of the flow meters is per profile.
   for (uint8_t i = 0; i < ITEM_COUNT; i++) {
-    if (ITEMS[i].scope != SCOPE_MACHINE && shows(settings, ITEMS[i].scope)) {
+    if (ITEMS[i].scope != SCOPE_MACHINE && ITEMS[i].scope != SCOPE_TANK && shows(settings, ITEMS[i].scope)) {
       printItem(settings, ITEMS[i]);
     }
   }
@@ -297,7 +304,7 @@ void printRemoteSettings(const Settings &settings, const LearnedDelay *delays, u
   }
   consolePrintln("MACHINE");
   for (uint8_t i = 0; i < ITEM_COUNT; i++) {
-    if (ITEMS[i].scope == SCOPE_MACHINE) {
+    if (ITEMS[i].scope == SCOPE_MACHINE || (ITEMS[i].scope == SCOPE_TANK && waterSensor)) {
       printItem(settings, ITEMS[i]);
     }
   }

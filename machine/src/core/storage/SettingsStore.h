@@ -14,7 +14,9 @@
      +16  the calibrations, 8 bytes:           [zero of the pressure transducer: float][pressure of the OPV: float]
      +24  the values of each profile, 9 records of 8 bytes by SLOT:
                                                [temperature][volume][pre-infusion][wait][flow limit][pump][timeout][checksum]
-     +96  free (32 bytes)
+     +96  the water of the tank, 4 bytes:      [distance full: 1 byte, mm][look of the drop][distance empty: 2 bytes, mm]
+                                               no checksum: a blank or impossible value is its default
+     +100 free (28 bytes)
   The marker tells a written zone from a blank or older one: without it the whole zone takes its defaults. Change SETTINGS_MAGIC
   when the layout of the zone changes.
 
@@ -55,7 +57,9 @@ static const int OPV_PRESSURE_ADDRESS = PRESSURE_ZERO_ADDRESS + (int)sizeof(floa
 
 static const int PROFILE_VALUES_ADDRESS = OPV_PRESSURE_ADDRESS + (int)sizeof(float);
 static const int PROFILE_RECORD_SIZE = 8;
-static_assert(PROFILE_VALUES_ADDRESS + PROFILE_SLOTS * PROFILE_RECORD_SIZE <= SETTINGS_ADDRESS + SETTINGS_ZONE_SIZE, "the settings fit in their zone");
+static const int WATER_SETTINGS_ADDRESS = PROFILE_VALUES_ADDRESS + PROFILE_SLOTS * PROFILE_RECORD_SIZE;
+static const int WATER_SETTINGS_SIZE = 4;
+static_assert(WATER_SETTINGS_ADDRESS + WATER_SETTINGS_SIZE <= SETTINGS_ADDRESS + SETTINGS_ZONE_SIZE, "the settings fit in their zone");
 
 // ----- The zone of the learned values
 static const int LEARNED_SIGNATURE_SIZE = 4;
@@ -91,7 +95,7 @@ class SettingsStore {
     // StorageScheduler).
     void save(const Settings &settings) const;
 
-    // The settings of the phone (the eight after timeSeconds of Settings; load() reads them too). One block operation when they changed.
+    // The settings of the phone (the fields of Settings from tempOffset to waterLook but the pump and the timeout of the pre-infusion, which each profile keeps; load() reads them too). One block operation when they changed.
     void saveRemote(const Settings &settings) const;
 
     // The delay (seconds of flow) by which the pump stops before the target, learned by the machine for each profile, given by its

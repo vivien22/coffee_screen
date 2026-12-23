@@ -678,6 +678,11 @@ entries: add the new one and mark the old one superseded.
   fault of the sensor then never meets a running pump, unless it holds the lines for good. 3 tries at the start, then never again.
   Three measurements without a distance: the level is not known, shown as without a sensor, and it is still asked. The median of 5
   distances and one point of hysteresis against the tremble. Console: the letter `l`.
+- **2026-12-23, asked by the user: the two distances and the look of the drop are settings of the machine**, shown by the page and the
+  app only when the sensor was detected. Choices of the assistant: `s` lists them only then, so the page needs no other sign; their
+  limits (20 to 150 and 160 to 450 mm) do not meet, so "full" is always nearer than "empty". They are in a free place of the zone of
+  the settings, which every firmware with the marker 0xA9 left blank: the marker stays, nothing is lost and nothing is to be done on
+  the board.
 - **Interrupts of the R4.** A1 = channel 6, A2 = channel 7, D2 / D3 = channels 0 / 1; no interrupt on A4 nor A5.
 - **Relay inputs.** A pull-down resistor on each relay input is advised (`DOCUMENTATION.md`, hardware).
 - **A GPIO of the R4 gives 8 mA at most.** No software safety replaces an independent thermal fuse.

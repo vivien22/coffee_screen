@@ -104,7 +104,7 @@ void ConsoleCommands::handleSettingsLine(const char *line) {
       {"dropvolume", dropVolume < 0.0f ? 0.0f : dropVolume},
     };
     const uint8_t count = sizeof(delays) / sizeof(delays[0]) - (usesFirstDrop(view, profile) ? 0 : 2);
-    printRemoteSettings(view, delays, count, profileAt(chosen).slot);
+    printRemoteSettings(view, delays, count, profileAt(chosen).slot, m_.snapshot.waterSensor);
     return;
   }
   const char *value = strtok(0, " ");
