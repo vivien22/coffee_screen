@@ -38,11 +38,12 @@ the scale, `f` forget the pairing keys, `v` list the Bluetooth devices that are 
 While the scale is not connected (switched off, out of range, connected to a phone), a line is printed every 5 seconds:
 `waiting for the scale (scanning, N advertisements seen)`. That is the normal state without the scale.
 
-The board is the **ESP32-S3 NANO N16R8**: an ESP32-S3R8 (8 MB of octal PSRAM) with 16 MB of external flash, a Type-C port, BOOT and
-RST buttons, 3.3 V pins (never connect a 5 V signal to them). Its Type-C port goes **straight to the USB pins of the chip**: there is no
-USB-to-serial chip on the board (the footprint for one, a SOP-8 between the buttons and the flash, is empty). So the serial line is the
+The board is the **Seeed Studio XIAO ESP32-S3 Plus** (it replaced the ESP32-S3 NANO N16R8 the bridge started on, which has the same
+memory): an ESP32-S3R8 (8 MB of octal PSRAM) with 16 MB of external flash, a Type-C port, BOOT and
+RESET buttons, 3.3 V pins (never connect a 5 V signal to them). Its Type-C port goes **straight to the USB pins of the chip**: there is no
+USB-to-serial chip on the board. So the serial line is the
 USB-Serial-JTAG of the chip (a CDC device: no driver, no baud rate to set), which is what the build flags `ARDUINO_USB_MODE=1` and
-`ARDUINO_USB_CDC_ON_BOOT=1` select. If an upload does not start: hold BOOT, press and release RST, release BOOT, upload again.
+`ARDUINO_USB_CDC_ON_BOOT=1` select. If an upload does not start: hold BOOT, press and release RESET, release BOOT, upload again.
 
 The reset that esptool does after an upload leaves this board in its bootloader ("waiting for download"): the program would only start
 after a press on RST. `tools/upload_reset.py` (a PlatformIO post-upload script) resets the chip itself, with DTR and RTS set low
