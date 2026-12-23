@@ -214,8 +214,8 @@ In the settings mode the same ring says where the user is (2026-12-23). It does 
   goes from 85 to 100 °C.
 
 The parts appear **at once**: at the entry, over the ring filled by the hold of the encoder, at each click of the navigation (two parts
-change) and when an edit ends. The part reached is lit at once; the part that is left **fades out**, from lit to faint in `FADE_IN_MS` (fast first,
-slow at the end). Another click during the fade: that part is faint at once, and the one just left starts its own. Leaving the mode erases the ring at once. The gauge does not fade, it moves: when an edit starts it **grows from 12
+change) and when an edit ends. The part reached is lit at once; the part that is left **fades out**, from lit to faint in `SETTINGS_RING_FADE_MS` (300 ms, fast
+first, slow at the end; the last steps, too small to be seen, are left out: it is over at 210 ms). Another click during the fade: that part is faint at once, and the one just left starts its own. Leaving the mode erases the ring at once. The gauge does not fade, it moves: when an edit starts it **grows from 12
 o'clock** to the value, then it **glides** from where it is to each new value, always in `SETTINGS_RING_GLIDE_MS` (250 ms) whatever the
 distance, at most `ARC_SEGMENTS_PER_UPDATE` steps per pass. A new value during a glide starts the time again from where the gauge is.
 
@@ -1503,6 +1503,7 @@ and regulation in `Tuning.h`, the gestures, screen durations and animations in `
 | `DEFAULT_LOSS_ML` / `LOSS_MAX_ML` | 50 / 200 | Water that does not end in the cup: the first value, and the limit of what CAL can set |
 | `CALIBRATION_GAIN` | 0.75 | How far a weighing moves the loss (1 = it replaces it) |
 | `SETTINGS_RING_GLIDE_MS` | 250 | The time the gauge of the settings mode takes to grow from 0 when an edit starts, and to reach each new value (ms) |
+| `SETTINGS_RING_FADE_MS` | 300 | The fade out of the part of the ring that is left in the navigation of the settings mode (ms) |
 | `ARC_WAIT_ML_PER_S` | 4.0 | How fast the progress arc goes on during the wait of the pre-infusion (ml of water counted per second of wait) |
 | `ARC_SEGMENTS` / `ARC_SEGMENTS_PER_UPDATE` | 240 / 12 | Steps of the progress arc, and how many are drawn by one `update()` (see [Icons and progress arc](#icons-and-progress-arc)) |
 | `ROLL_DURATION_MS` / `FADE_OUT_MS` / `FADE_IN_MS` | 260 / 60 / 550 | Rolling seconds, fade out and fade in of a change of parameter or of mode (0 = instant, see [Fonts and transitions](#fonts-and-transitions)) |

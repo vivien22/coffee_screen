@@ -85,6 +85,9 @@
 // The gauge grows from 0 when an edit starts and glides to each new value, in this time whatever the distance (and never more than
 // ARC_SEGMENTS_PER_UPDATE slices in one pass). A proposal, to be tuned by the user on the machine.
 #define SETTINGS_RING_GLIDE_MS           250UL
+// The part of the ring that is left in the navigation of the settings mode fades out in this time, a frame every FADE_FRAME_MS: fast first, slow
+// at the end, whose last steps are too small to be seen (it is faint at 210 ms). A proposal, to be tuned by the user on the machine.
+#define SETTINGS_RING_FADE_MS            (FADE_OUT_MS + FADE_IN_MS > 0 ? 300UL : 0UL)
 // The arc does not stop during the wait of the pre-infusion (no water flows then): it goes on as if the water kept coming at this rate (ml/s, about
 // the flow of the pump), so the whole circle is made of the target, the loss and the seconds of the wait at that rate
 #define ARC_WAIT_ML_PER_S        4.0f
@@ -97,7 +100,7 @@
 // together. The same two durations for all the fades. The rows that do not change are not touched. When the selection goes to another row
 // (temperature, volume or duration, not a sub-parameter of the same row), the row of the parameter that was selected goes back to its normal size
 // at once, without a fade. In the navigation of the settings mode the new look does not fade in: it comes at once after the fade out (decided by the
-// user 2026-12-23); the part of the ring that is left fades out in FADE_IN_MS. A frame is drawn at most every FADE_FRAME_MS. 0 and 0: the rows change at once (the tests of the logic of the screen
+// user 2026-12-23); the part of the ring that is left has its own fade (SETTINGS_RING_FADE_MS). A frame is drawn at most every FADE_FRAME_MS. 0 and 0: the rows change at once (the tests of the logic of the screen
 // are built so: test/run.sh).
 #ifndef FADE_OUT_MS
 #define FADE_OUT_MS              60UL

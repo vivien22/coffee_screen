@@ -42,21 +42,25 @@ void ProgressRing::moveGauge(uint8_t most) {
   gaugeSlices_ += constrain(place - gaugeSlices_, -(int16_t)most, (int16_t)most);
 }
 
-// The part that was left goes from lit to faint in FADE_IN_MS, fast first, slow at the end
+// The part that was left goes from lit to faint in SETTINGS_RING_FADE_MS, fast first, slow at the end
 void ProgressRing::fadeLeftPart(uint8_t most) {
   if (leftLevel_ == 0) {
     return;
   }
 
+  static const uint8_t HARDLY_LIT = 8;   // under it the fade is over: a slower end would be a pause, then a step
   uint32_t elapsed = millis() - leftAt_;
   uint8_t level = 0;
-  if (elapsed < FADE_IN_MS && most < ARC_SEGMENTS) {
+  if (elapsed < SETTINGS_RING_FADE_MS && most < ARC_SEGMENTS) {
     elapsed -= elapsed % FADE_FRAME_MS;
-    const uint32_t remaining = 255 - elapsed * 255 / FADE_IN_MS;
+    const uint32_t remaining = 255 - elapsed * 255 / SETTINGS_RING_FADE_MS;
     level = remaining * remaining * remaining / (255 * 255);
-    if (level + 8 > leftLevel_) {
-      return;   // hardly different from the last frame
-    }
+  }
+  if (level < HARDLY_LIT) {
+    level = 0;
+  }
+  if (level == leftLevel_) {
+    return;   // still the same frame
   }
   leftLevel_ = level;
   for (ArcLook &look : shown_) {
@@ -106,7 +110,7 @@ void ProgressRing::showParts(uint8_t count, uint8_t place) {
   }
 
   // A click: the part that is left fades out (another one still in its fade is faint at once), the new one is lit at once
-  leftLevel_ = sameParts && FADE_OUT_MS + FADE_IN_MS > 0 ? 255 : 0;
+  leftLevel_ = sameParts && SETTINGS_RING_FADE_MS > 0 ? 255 : 0;
   leftAt_ = millis();
   left_ = place_;
   changed_ = true;

@@ -124,6 +124,9 @@ entries: add the new one and mark the old one superseded.
 - **2026-12-23, TRIAL asked by the user ("try without the fade in on the arc").** The part of the parameter reached is lit at once, at the click, at the
   entry and at the end of an edit; the part that is left still fades out, from full brightness. Choice of the assistant: it starts at the
   click, no longer 130 ms after it (that wait was for the row to come up with the new part). To be confirmed, or reverted alone.
+- **2026-12-23, asked by the user after a try: this fade out faster, and without the small jolt at its very end.** Its frames too close to the
+  last one were not drawn, so the end was a pause, then a step to faint: it now ends at the first frame that is hardly lit. Its own
+  duration, `SETTINGS_RING_FADE_MS`, 300 ms instead of the 550 ms of `FADE_IN_MS`: a PROPOSAL, to be judged on the screen.
 
 ## 2. Profiles and the profile screen
 

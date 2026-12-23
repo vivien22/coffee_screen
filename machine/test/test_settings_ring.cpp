@@ -283,8 +283,9 @@ int main() {
       const unsigned long start = t;
       int oldBefore = brightness(old), frames = 0;
       CHECK(brightness(middle) == lit && oldBefore == lit);
-      unsigned long partOver = 0;
-      while (t - start < FADE_IN_MS + 200) {
+      unsigned long partOver = 0, lastFrame = start;
+      int lastStep = lit;
+      while (t - start < SETTINGS_RING_FADE_MS + 200) {
         const std::vector<uint16_t> text = rowsPixels(), circle = ringPixels();
         screenTraffic() = ScreenTraffic();
         pass(sc);
@@ -295,14 +296,19 @@ int main() {
         const int oldNow = brightness(old);
         CHECK(oldNow <= oldBefore);
         CHECK(screenTraffic().bursts <= 1 || ringPixels() == circle);
+        if (oldNow != oldBefore) {   // no pause and no jump, up to the end: a step every frame, none larger than the one before
+          CHECK(t - lastFrame <= FADE_FRAME_MS + 10 && oldBefore - oldNow <= lastStep + 1);
+          lastStep = oldBefore - oldNow;
+          lastFrame = t;
+        }
         oldBefore = oldNow;
         frames += ringPixels() != circle;
         if (oldNow == faint && partOver == 0) partOver = t - start;
         if (oldNow != faint) CHECK(sc.animating());   // (no writing of the data flash meanwhile)
       }
       CHECK(ring().substr(first, last - 1 - first) == repeated('#', last - 1 - first));
-      CHECK(frames >= 5 && frames <= 20 && oldBefore == faint && partOver >= FADE_IN_MS / 2);
-      CHECK(partOver <= FADE_IN_MS + 60);
+      CHECK(frames >= 5 && frames <= 20 && oldBefore == faint && partOver >= SETTINGS_RING_FADE_MS / 2);
+      CHECK(partOver <= SETTINGS_RING_FADE_MS);
     }
 
     // a fast turn: the part reached is lit, the one just left is in its fade, all the others are faint
