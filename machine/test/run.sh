@@ -7,6 +7,9 @@
 #   test_sim_*.cpp  the flow sensor is replaced by test/mock/FlowSimulator.h: the simulated water follows the pump relay
 set -e
 cd "$(dirname "$0")/.."
+for n in "$@"; do
+  [ -f "test/$n.cpp" ] || { echo "FAIL: there is no test test/$n.cpp"; exit 1; }
+done
 B=${TMPDIR:-/tmp}/coffee_screen_test
 rm -rf "$B" && mkdir -p "$B/mock" "$B/real"
 for d in mock real; do
