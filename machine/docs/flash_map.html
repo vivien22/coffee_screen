@@ -39,7 +39,7 @@ td i{display:inline-block;width:12px;height:12px;margin-right:8px}
 </main>
 <script>{
 const BLOCK = 1024, SIZE = 8192;
-const SLOTS = ["Ascaso", "Adaptive", "Manual", "Time", "Const Flow", "Bloom", "Flat 6 bar", "no profile"];
+const SLOTS = ["Ascaso", "Adaptive", "Manual", "Time", "Const Flow", "Bloom", "Flat 6 bar", "no profile", "no profile"];
 // address, size, family, code, content, format, default, slot of the profile record (-1 = none)
 const MAP = [
   [0, 17, "sys", "Restarts", "Log of the last 8 restarts", "signature, causes, traces", "", -1],
@@ -89,7 +89,12 @@ const MAP = [
   [1124, 1, "learn", "L1", "Loss counted from 1 bar", "1 byte, 0.1 ml", "4.4 ml", 7],
   [1125, 2, "learn", "Drop", "First drop: its delay, its typical water", "0.1 s, then 0.5 ml", "not learned", 7],
   [1127, 1, "free", "", "Free", "", "", 7],
-  [1128, 24, "free", "", "Free", "", "", -1],
+  [1128, 4, "learn", "Stop", "Stop delay of the flow sensors", "float, s", "0.40", 8],
+  [1132, 4, "learn", "Loss", "Loss, a setting the machine corrects", "float, ml", "its JSON", 8],
+  [1136, 1, "learn", "L1", "Loss counted from 1 bar", "1 byte, 0.1 ml", "4.4 ml", 8],
+  [1137, 2, "learn", "Drop", "First drop: its delay, its typical water", "0.1 s, then 0.5 ml", "not learned", 8],
+  [1139, 1, "free", "", "Free", "", "", 8],
+  [1140, 12, "free", "", "Free", "", "", -1],
   [1152, 6912, "jour", "Curves", "Curves of the extractions, a chain of records", "", "", -1],
   [8064, 1, "sys", "Mark", "Marker of a written zone", "1 byte", "", -1],
   [8065, 1, "set", "Fl", "Duration of the flush", "1 byte, s", "5", -1],
@@ -173,7 +178,15 @@ const MAP = [
   [8149, 1, "set", "Pu", "Pump in the pre-infusion (0 = the profile's)", "1 byte, %", "its JSON", 7],
   [8150, 1, "set", "Max", "Timeout of the pre-infusion", "1 byte, s", "its JSON", 7],
   [8151, 1, "sys", "Σ", "Checksum", "1 byte", "", 7],
-  [8152, 40, "free", "", "Free", "", "", -1],
+  [8152, 1, "set", "T°", "Temperature", "1 byte, °C", "its JSON", 8],
+  [8153, 1, "set", "Vol", "Volume", "1 byte, ml", "its JSON", 8],
+  [8154, 1, "set", "Pre", "Pre-infusion (ml, or Auto)", "1 byte", "its JSON", 8],
+  [8155, 1, "set", "Wait", "Wait", "1 byte, s", "its JSON", 8],
+  [8156, 1, "set", "Lim", "Flow limit (0 = none)", "1 byte, 0.1 ml/s", "its JSON", 8],
+  [8157, 1, "set", "Pu", "Pump in the pre-infusion (0 = the profile's)", "1 byte, %", "its JSON", 8],
+  [8158, 1, "set", "Max", "Timeout of the pre-infusion", "1 byte, s", "its JSON", 8],
+  [8159, 1, "sys", "Σ", "Checksum", "1 byte", "", 8],
+  [8160, 32, "free", "", "Free", "", "", -1],
 ];
 const ROW = 12, BIG = 100;   // bytes per row; an item larger than BIG, or a free area longer than a row, is shown in the overview only
 const $ = id => document.getElementById(id);

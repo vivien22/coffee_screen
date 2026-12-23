@@ -1453,6 +1453,7 @@ static void ownValuesAndCycle(){
     CHECK(Serial.out.find("PROFILE 5 1 Bloom\n")!=std::string::npos && Serial.out.find("EDIT 4\n")!=std::string::npos);
     CHECK(Serial.out.find("SET preml")!=std::string::npos && Serial.out.find("SET flowlimit")==std::string::npos);   // "Const Flow"
     Serial.out.clear(); commandsOf(m).handleSettingsLine(" @7 volume 44"); CHECK(Serial.out=="ERR unknown profile\n");
+    Serial.out.clear(); commandsOf(m).handleSettingsLine(" @9 volume 44"); CHECK(Serial.out=="ERR unknown profile\n");   // no such slot
   }
   {
     CoffeeMachine m; t+=1000; m.begin();

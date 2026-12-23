@@ -12,19 +12,19 @@
                                                [boiler off][free]
      +8   the settings of the phone, 8 bytes:  [offset][standby][steaming timeout][scale gain][flow gain][screen off][free][checksum]
      +16  the calibrations, 8 bytes:           [zero of the pressure transducer: float][pressure of the OPV: float]
-     +24  the values of each profile, 8 records of 8 bytes by SLOT:
+     +24  the values of each profile, 9 records of 8 bytes by SLOT:
                                                [temperature][volume][pre-infusion][wait][flow limit][pump][timeout][checksum]
-     +88  free (40 bytes)
+     +96  free (32 bytes)
   The marker tells a written zone from a blank or older one: without it the whole zone takes its defaults. Change SETTINGS_MAGIC
   when the layout of the zone changes.
 
   What the machine LEARNED, written after an extraction (LEARNED_ADDRESS, 128 bytes):
      +0   the signature of the zone, 4 bytes (LEARNED_SIGNATURE: change it when the layout of the zone changes)
      +4   the stop delay learned on the scale (float, seconds)
-     +8   what was learned for each profile, 8 records of 12 bytes by SLOT:
+     +8   what was learned for each profile, 9 records of 12 bytes by SLOT:
                                                [stop delay: float, s][loss: float, ml][loss from 1 bar: tenths of ml]
                                                [first drop: its delay in tenths of s][its typical water in halves of ml][free]
-     +104 free (24 bytes)
+     +116 free (12 bytes)
   Without its signature the zone is blanked: every learned value takes its default. A blank value (0xFF) is "not learned".
   The loss of a profile is one of its settings (Settings::loss) but the machine corrects it after a weighed cup: it is kept here, so
   that an extraction does not write the block of the settings.

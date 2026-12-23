@@ -1111,7 +1111,7 @@ reaches it), output on **A7**.
   menu, and comes back by itself with it. The scale never changes the menu (it comes and goes during the day). A chosen profile that
   leaves the menu gives way to "Ascaso"; the lines of the journal keep its name. Test `test_profile_menu`.
 - **Data flash** (2026-12-08): it never holds a place in the menu but the
-  **slot** of the profile (`"slot"` of its JSON: Ascaso 0, Adaptive 1, Manual 2, Time 3, Constant Flow 4, Bloom 5, Flat 6 bar 6; 7 at most): the chosen profile
+  **slot** of the profile (`"slot"` of its JSON: Ascaso 0, Adaptive 1, Manual 2, Time 3, Constant Flow 4, Bloom 5, Flat 6 bar 6; 8 at most, nine profiles): the chosen profile
   (in the settings of the machine), the learned stop delays and the profile of a journal line. A slot is never changed nor given to another profile.
   Test `test_profile_slots`.
 - **Flow of the pump by level** (measured 2026-12-08 with `tools/flow/pump_level.cpp`, env `pump_level`: valve open, no portafilter, so no

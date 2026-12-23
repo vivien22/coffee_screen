@@ -664,7 +664,7 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public void settings(String slot) {
             // "" = the profile chosen on the machine
-            runOnUiThread(() -> send(slot.matches("[0-7]") ? SETTINGS + " @" + slot : SETTINGS));
+            runOnUiThread(() -> send(slot.matches("[0-8]") ? SETTINGS + " @" + slot : SETTINGS));
         }
 
         @JavascriptInterface

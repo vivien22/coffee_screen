@@ -75,7 +75,7 @@ void ConsoleCommands::handleSettingsLine(const char *line) {
   if (name && name[0] == '@') {
     explicitProfile = true;
     profile = profileIndexOfSlot((uint8_t)atoi(name + 1));
-    if (line[0] != ' ' || name[1] < '0' || name[1] > '7' || name[2] || profileAt(profile).slot != (uint8_t)(name[1] - '0')) {
+    if (line[0] != ' ' || name[1] < '0' || name[1] > '0' + PROFILE_SLOTS - 1 || name[2] || profileAt(profile).slot != (uint8_t)(name[1] - '0')) {
       consolePrintln("ERR unknown profile");
       return;
     }

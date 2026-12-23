@@ -113,6 +113,13 @@ entries: add the new one and mark the old one superseded.
   unchanged, to raise for this profile only if the flow still rises more than about 15 %.
 - **2026-12-08.** "Bloom" profile (slot 5, `bloom.json`), and the wait of the menu goes up to 30 s (9 before; asked by the user). The
   progress arc takes the wait of the running profile.
+- **2026-12-23, asked by the user.** Nine profiles instead of eight (`PROFILE_SLOTS` 9, slots 0..8). The records of the profiles
+  are the LAST thing of each zone of the data flash, before its free bytes: the ninth record takes the first free bytes of each
+  (settings +88..+95, learned +104..+115), nothing moves, the markers stay and the machine keeps its values. 32 and 12 bytes stay
+  free. Ten would fit but would fill the zone of the learned values, and a slot must stay one digit in `s @<slot>`.
+  NOT done: the profile screen. Its row of dots and its number are laid out for 8 profiles (`PROFILE_NUMBER_ROW_HALF`, 68 px);
+  a ninth profile in the menu needs 76 px, 101 px from the middle where the content stops at 100: to settle on the real screen
+  with the user when that profile is made (seven profiles are in the menu today).
 - **2026-12-23, asked by the user.** "Flat 6 bar" profile (slot 6, `flat_6_bar.json`): 6 bar held until the volume, with the
   pre-infusion (volume or "Auto") and the wait of the menu, none by default. Why: on the weighed coffees of "Adaptive" the scale gets
   about 0.36 ml/s more than In - Out during the main phase, and the user thinks water stored while the pressure rose comes out as it

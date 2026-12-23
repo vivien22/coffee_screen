@@ -7,7 +7,7 @@ One constant per file, named PROFILE_<ID> (the "id" of the JSON in capitals, or 
 PROFILE_LIST: the profiles the user chooses with the encoder, every one but those marked "utility": true, in alphabetical order of
 their short names (the order of the command line does not matter). The machine leaves out of its menu those that need a sensor it does
 not have (ShotProfile::requiredSensors()).
-"slot" (not GaggiMate; 0..7, required for a profile of the list, unique) is the number of the profile in the data flash: the choice of
+"slot" (not GaggiMate; 0..8, required for a profile of the list, unique) is the number of the profile in the data flash: the choice of
 the user, the learned stop delay and the journal are kept under it. NEVER change the slot of a profile nor give the slot of a removed one
 to another. current_auto has the slot 0.
 "menu": true (not GaggiMate) marks a profile whose pre-infusion, wait and flow limit are those of the menu, as the AUTO one (makeMenuProfile()).
@@ -25,7 +25,7 @@ import unicodedata
 
 MAX_PHASES = 6
 MAX_TARGETS = 3
-MAX_SLOT = 7  # the 8 places of the learned stop delays (storage/SettingsStore.h)
+MAX_SLOT = 8  # PROFILE_SLOTS - 1 of model/Settings.h: the 9 records of each zone of the data flash (storage/SettingsStore.h)
 SHORT_NAME_MAX = 11  # the characters the profile screen shows (see ScreenController::selectProfile; its width is checked by test_text)
 
 EMPTY_TARGET = "{ 0, 0, 0.0f }"

@@ -15,7 +15,7 @@ struct ProfileValues {
   int16_t temperature, volume, preinfusion, preinfusionWait, flowLimit, preinfusionPump, preinfusionTimeout;
   float loss;
 };
-static const uint8_t PROFILE_SLOTS = 8;
+static const uint8_t PROFILE_SLOTS = 9;   // the slots 0..8: one digit in "s @<slot>" (console/ConsoleCommands.cpp, the app)
 
 struct Settings {
   // The fields marked * are the values of the profile chosen (see ProfileValues and switchProfile())
