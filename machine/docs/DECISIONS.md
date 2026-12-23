@@ -143,6 +143,11 @@ entries: add the new one and mark the old one superseded.
   before that pass: a turn just after the first one was drawn, then the push that starts an edit, which draws its parameter at once. The
   second row left took the place of the first, which kept its large look until something else drew it again. The rows that wait now add
   up. `test_fade` (`settlesInARow()`) goes through every such pair of turns.
+- **2026-12-23, bug found by an agent, confirmed by a test.** A row left while it was still fading in jumped to full brightness, still large,
+  before it went small: `activate()` finished its fade first. It happened for one pass at a turn to another row, for the gesture and the
+  pass of the ring when the mode was left (start button, encoder, timeout), the parameter left being then on any row. The fade is now
+  dropped where it is: the row stays dim until its new look is drawn. `test_fade` (`fadeInInterrupted()`) goes through each case. Two
+  parameters on the same row are unchanged: the last one is still finished, in the pass that draws the first frame of the next one.
 
 ## 2. Profiles and the profile screen
 

@@ -410,6 +410,17 @@ void ScreenController::settleNavigation() {
 // volume when the volume is selected, the live temperature again when the temperature is left.
 void ScreenController::activate(ActiveParameter next, bool animate) {
   settleNavigation();   // a selection that is only known, not drawn yet, is drawn first: the rows below start from what is on the screen
+  const bool fades = animate && FADE_OUT_MS + FADE_IN_MS > 0 && !steamScreen();
+
+  // The row of the parameter that is left takes its new look at once, without a fade. If it was still fading in, that fade is dropped where
+  // it is: finished as the others below, its large digits would jump to full brightness for the pass before the new look is drawn.
+  const Row leaving = rowOf(shown_);
+  if (next != shown_ && (!fades || rowOf(next) != leaving) && fade_[leaving].active) {
+    fade_[leaving] = Fade();
+    forgetField(leaving);   // drawn whole, over an erased zone: its pixels are dimmed
+    dirty_ |= dirtyOf(leaving);
+  }
+
   // What the rows show now. A row that was fading shows its final look at once: the next change starts from it.
   RowLook before[ROW_COUNT];
   for (uint8_t row = 0; row < ROW_COUNT; row++) {
@@ -435,7 +446,6 @@ void ScreenController::activate(ActiveParameter next, bool animate) {
   }
 
   // The rows that do not change are not touched. The others are drawn again at once, or fade if their look changes (animate)
-  const bool fades = animate && FADE_OUT_MS + FADE_IN_MS > 0 && !steamScreen();
   for (uint8_t row = 0; row < ROW_COUNT; row++) {
     const RowLook after = lookOf((Row)row, shown_);
     if (after == before[row]) {
