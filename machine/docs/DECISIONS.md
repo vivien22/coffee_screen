@@ -628,6 +628,10 @@ entries: add the new one and mark the old one superseded.
 - **2026-12-06, decided by the user; coded before the transducer arrived.** Pumps `pressure` / `flow` with limits and transitions
   (`pump/PressureControl`: feedforward + PID on a drive mapped to `PUMP_START_LEVEL`..100 %). Without a valid pressure: pressure
   targets are never reached, a pressure pump runs at 100 %. The gains were GUESSES from a simulation when written.
+- **2026-12-24, found by a review.** `c zero` starts the filter of the pressure again: until the next window (20 ms) the pressure is not
+  valid, and a second `c zero` in that time is refused. The filtered pressure still had the old zero, so the second one added the same
+  offset again and wrote it (0.1067 then 0.1133 for one offset of 0.1 bar). Nothing runs when `c zero` is accepted, and the overpressure
+  reads the windows, not the filter.
 - **2026-12-23, asked by the user.** Overpressure: `PRESSURE_MAX_WINDOWS` is 5 (100 ms), 3 before. The machine locked during a
   COOLDOWN: its last step pumps with the valve closed, so the pressure sits at the OPV, close to the 12 bar of the lock. The owner
   chose to tolerate a longer peak rather than raise `PRESSURE_MAX_BAR`, already the top of the range of the transducer.

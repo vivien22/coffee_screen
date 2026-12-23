@@ -1783,6 +1783,14 @@ static void pressureCalibration(){
   float zero; memcpy(&zero,EEPROM.mem+PRESSURE_ZERO_ADDRESS,4);
   CHECK(std::fabs(zero-(PRESSURE_ZERO_RATIO+0.3f*PRESSURE_SPAN_RATIO/PRESSURE_FULL_SCALE_BAR))<0.002f && pressureOf(m).zeroRatio()==zero);
   { CoffeeMachine again; again.begin(); CHECK(pressureOf(again).zeroRatio()==zero); }
+  // asked again before a new window came: refused, the filtered pressure is still the one of the old zero (its offset would count twice).
+  // Once a window came: the same zero
+  Serial.out.clear(); Serial.in="c zero\n"; step(m,1);
+  CHECK(Serial.out.find("ERR the pressure cannot be trusted")==0 && pressureOf(m).zeroRatio()==zero);
+  pressureWindows(m,0.3f,1);
+  Serial.out.clear(); Serial.in="c zero\n"; step(m,20);
+  CHECK(Serial.out.find("CAL ZERO")==0 && std::fabs(pressureOf(m).zeroRatio()-zero)<0.0001f);
+  memcpy(&zero,EEPROM.mem+PRESSURE_ZERO_ADDRESS,4); CHECK(pressureOf(m).zeroRatio()==zero);
   // a pressure left in the circuit: refused
   for(int i=0;i<20;i++) pressureWindows(m,4.0f,16);
   Serial.out.clear(); Serial.in="c zero\n"; step(m,20);
