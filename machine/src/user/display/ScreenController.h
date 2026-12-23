@@ -78,7 +78,7 @@ class ScreenController {
     // the steaming temperature (shown STEAM_SETPOINT_SHOW_MS after each turn, then the measured one again). leaveSteaming()
     // draws the real screen again in full, with the volume selected. Both change the screen through the fade of the backlight (see
     // BACKLIGHT_FADE_OUT_MS): the new screen is drawn by update() once the backlight is off.
-    // leaveSteaming(true) keeps the steaming screen with COOLDOWN in place of STEAM (the boiler is cooled down, see
+    // leaveSteaming(true) keeps the steaming screen as it is (the boiler is cooled down, see
     // boiler/BoilerCooldown.h) until endCooldown(), which draws the real screen.
     // The editor selects the temperature before enterSteaming(), and the volume before the real screen comes back (ParameterPanel).
     void enterSteaming();
@@ -116,7 +116,7 @@ class ScreenController {
     // The pressure transducer (PRESSURE_SENSOR): present = it is fitted and read; extracting = something runs (extraction, flush, warm up).
     // While both are true the top of the screen is compact: a pressure row (gauge) and a smaller temperature row in place of the
     // thermometer and the temperature (the mockup validated by the user, 2026-12-06); at rest the usual screen comes back. In the steaming
-    // mode the pressure has the place of STEAM when the transducer is present (over the volutes in the cooldown). valid false:
+    // mode and its cooldown the pressure is under the temperature when the transducer is present. valid false:
     // "--" (fault, not filtered yet). Call it on every pass; the pressure is drawn again at most every PRESSURE_DISPLAY_MS, only when its text changes.
     void showPressure(uint32_t now, bool present, bool extracting, float bar, bool valid);
 
@@ -274,7 +274,7 @@ class ScreenController {
     double temperatureShown_ = 0.0;
 
     bool steaming_ = false;               // steaming mode: only the temperature is shown
-    bool cooldown_ = false;               // the cooldown after it: the same screen, COOLDOWN in place of STEAM
+    bool cooldown_ = false;               // the cooldown after it: the same screen
     bool steamScreen() const { return steaming_ || cooldown_; }
     void showBrewing();
     // The profile screen is shown (or being opened): what it shows and its animations are the ProfileScreen's

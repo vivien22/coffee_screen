@@ -131,9 +131,6 @@ void ScreenController::standbyScreenOff() {
 void ScreenController::redrawScreen() {
   if (steamScreen()) {
     drawSteamIcon();   // the thermometer stays
-    if (cooldown_ || !pressurePresent_) {   // while steaming the pressure has the place of STEAM (render())
-      drawSteamTag(cooldown_);
-    }
   } else {
     drawFixedParts();
   }
@@ -171,7 +168,7 @@ void ScreenController::enterSteaming() {
   changeScreen();
 }
 
-// Out of the steaming mode. cooldown: the boiler is cooled down first, the steaming screen stays with COOLDOWN in place of STEAM (and the
+// Out of the steaming mode. cooldown: the boiler is cooled down first, the steaming screen stays (with the
 // measured temperature), until endCooldown(). Otherwise back to the brewing at once.
 void ScreenController::leaveSteaming(bool cooldown) {
   steaming_ = false;
@@ -182,10 +179,7 @@ void ScreenController::leaveSteaming(bool cooldown) {
   cooldown_ = true;
   steamSetpointShown_ = false;   // the measured temperature, not the steaming setpoint
   temperatureShown_ = liveTemperature_;
-  dirty_ |= DIRTY_TEMPERATURE | DIRTY_PRESSURE;   // (the pressure leaves its place to COOLDOWN and goes over the volutes)
-  if (canDraw()) {
-    drawSteamTag(true);   // over STEAM or the pressure; else the screen being drawn again will have it
-  }
+  dirty_ |= DIRTY_TEMPERATURE;
 }
 
 void ScreenController::endCooldown() {
@@ -746,7 +740,7 @@ void ScreenController::render(uint32_t now) {
       drawHeaterIndicator(heaterShown_, true);
     }
     if ((dirty & DIRTY_PRESSURE) && pressurePresent_) {
-      drawSteamPressure(pressureShown_, pressureValidShown_, cooldown_);
+      drawSteamPressure(pressureShown_, pressureValidShown_);
     }
     return;
   }
@@ -869,7 +863,7 @@ void ScreenController::showPressure(uint32_t now, bool present, bool extracting,
     pressurePresent_ = present;
     pressureKey_ = -2;
     if (steamScreen() && canDraw()) {
-      drawNewScreen();   // STEAM and the pressure have the same place: one goes, the other comes
+      drawNewScreen();   // the pressure comes, or its place is empty again
     }
   }
 

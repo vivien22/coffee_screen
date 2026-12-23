@@ -125,20 +125,10 @@ void drawTopIcons(bool compact) {
 }
 
 // What dresses the steaming screen (drawn once, never touched by the temperature): the thermometer left of the temperature, the
-// volutes of steam above it. The text under it is drawSteamTag(): "STEAM" (without a pressure to show there), or "COOLDOWN" on
-// the same screen after the steaming.
+// volutes of steam above it. The pressure is under it (drawSteamPressure()).
 void drawSteamIcon() {
   drawIcon(STEAM_ICON_X, STEAM_ICON_Y, ICON_THERMOMETER, ICON_THERMOMETER_WIDTH, ICON_THERMOMETER_HEIGHT);
   drawIcon(STEAM_WISPS_X, STEAM_WISPS_Y, ICON_STEAM, ICON_STEAM_WIDTH, ICON_STEAM_HEIGHT);
-}
-
-void drawSteamTag(bool cooldown) {
-  screen().fillRect(STEAM_TAG_ZONE_X, STEAM_TAG_ZONE_Y, STEAM_TAG_ZONE_WIDTH, STEAM_TAG_ZONE_HEIGHT, COLOR_BG);
-  if (cooldown) {
-    putText(FONT_TAG, COOLDOWN_TAG_X, STEAM_TAG_BASELINE, COLOR_TAG, F("=>>8?>3@"));   // FontTag codes: C O O L D O W N
-  } else {
-    putText(FONT_TAG, STEAM_TAG_X, STEAM_TAG_BASELINE, COLOR_TAG, F(":624<"));         // FontTag codes: S T E A M
-  }
 }
 
 // The water stands on the bottom of the inside of the drop: the rows of ICON_WATER from the bottom up, in proportion (a row per 4 or 5 %),

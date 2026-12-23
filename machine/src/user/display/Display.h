@@ -114,9 +114,8 @@ void prepareArc();
 // Steaming mode: the screen is cleared (everything gone, the fields are drawn again in full afterwards), then only the
 // temperature is drawn, in large digits in the middle of the screen. error: "ERR" instead (probe fault).
 void clearScreen();
-// The decoration of the steaming screen: the thermometer left of the temperature, volutes above it; drawSteamTag() writes the text under it.
+// The decoration of the steaming screen: the thermometer left of the temperature, volutes above it.
 void drawSteamIcon();
-void drawSteamTag(bool cooldown);   // "STEAM", or "COOLDOWN" while the boiler is cooled down after it (the zone of the text is erased first)
 void drawSteamTemperature(double value, bool error);
 
 // Draw one value: its zone is erased, then the value and its unit are drawn
@@ -173,8 +172,8 @@ void drawPressureGraph(const PressureCurve &curve, uint16_t total, bool eraseAro
 // (nullptr: not known, no second line). They replace those of another coffee, or the name of the profile
 // in use; drawTopName() takes their place, after drawCompactIcons() has erased the graph.
 void drawPastCoffeeLines(uint8_t number, const char *profile);
-// The pressure of the steaming screen, centered: in the place of the text STEAM, or over the volutes in the cooldown, whose text stays
-void drawSteamPressure(float bar, bool valid, bool cooldown);
+// The pressure of the steaming screen and of its cooldown, centered under the temperature
+void drawSteamPressure(float bar, bool valid);
 
 // Dot next to the temperature, visible while the heater is on
 void drawHeaterIndicator(bool visible, bool steaming = false);   // steaming: the place of the steaming screen

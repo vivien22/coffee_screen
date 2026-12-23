@@ -639,7 +639,7 @@ int main() {
   }
   CHECK(pastCompared > 100);
 
-  // ---- the steaming screen: the pressure in place of STEAM, drawn again when it changes and as a fresh screen draws it
+  // ---- the steaming screen: the pressure under the temperature, drawn again when it changes and as a fresh screen draws it
   {
     ScreenRig sc;
     sc.begin(settings());

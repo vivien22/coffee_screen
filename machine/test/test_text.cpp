@@ -269,42 +269,21 @@ int main() {
   CHECK(steamErr.x0 >= STEAM_ERROR_X && steamErr.x1 <= 240 - STEAM_ERROR_X + 1 && steamErr.y1 - steamErr.y0 >= 39 && steamErr.y1 - steamErr.y0 <= 42);
   drawSteamTemperature(135.0, false); CHECK(inkIn().count == steam135.count);           // and the number again, ERR is gone
   clearScreen(); CHECK(count(COLOR_BG) == 240 * 240);
-  // the pressure of that screen: its ink is centered on x 120 for every number, on y 168 in the place of STEAM and on y 42, above the
-  // volutes, in the cooldown; far from the ring; a narrower number leaves nothing of the one before, COOLDOWN nothing of the pressure
+  // the pressure of that screen: its ink is centered on x 120 for every number, on y 168, under the temperature; far
+  // from the ring; a narrower number leaves nothing of the one before
   {
     const float bars[] = {12.0f, 1.9f, 10.2f, 0.0f, 9.8f, 1.1f, 0.0f};
-    clearScreen(); drawSteamTag(true); const int tagAlone = inkIn().count;
-    for (int i = 0; i < 14; i++) {
-      const bool valid = i % 7 < 6, cooldown = i >= 7;   // the last number: "--"
-      const float bar = bars[i % 7];
-      clearScreen(); drawSteamPressure(bar, valid, cooldown);
+    for (int i = 0; i < 7; i++) {
+      const bool valid = i < 6;   // the last number: "--"
+      clearScreen(); drawSteamPressure(bars[i], valid);
       const Ink alone = inkIn();
       CHECK(alone.valid && abs(alone.x0 + alone.x1 - 240) <= 2 && farFromTheRing());
-      if (valid) CHECK(abs(alone.y0 + alone.y1 - 2 * (cooldown ? 42 : 168)) <= 1);
-      CHECK(cooldown ? alone.y1 < STEAM_WISPS_Y : alone.y0 > STEAM_ZONE_Y + STEAM_ZONE_HEIGHT);
-      clearScreen(); drawSteamPressure(12.0f, true, cooldown); drawSteamPressure(bar, valid, cooldown);
+      if (valid) CHECK(abs(alone.y0 + alone.y1 - 2 * 168) <= 1);
+      CHECK(alone.y0 > STEAM_ZONE_Y + STEAM_ZONE_HEIGHT);
+      clearScreen(); drawSteamPressure(12.0f, true); drawSteamPressure(bars[i], valid);
       CHECK(inkIn().count == alone.count);
-      if (!cooldown) {
-        drawSteamTag(true);
-        CHECK(inkIn().count == tagAlone);
-      }
     }
   }
-
-  // the text "STEAM" of the decoration: 69 px wide at most, centered under the number
-  clearScreen(); drawSteamIcon(); drawSteamTag(false);
-  Ink steamText = inkIn(0, STEAM_TAG_BASELINE - 16, 240, STEAM_TAG_BASELINE + 2);
-  CHECK(steamText.valid && steamText.x1 - steamText.x0 <= 69 && steamText.x0 >= 240 - steamText.x1 - 2 && steamText.x0 <= 240 - steamText.x1 + 2);
-  // "COOLDOWN" in its place (STEAM erased), centered too, inside the round screen and inside the zone that is erased
-  drawSteamTag(true);
-  Ink coolText = inkIn(0, STEAM_TAG_BASELINE - 16, 240, STEAM_TAG_BASELINE + 2);
-  printf("COOLDOWN: x %d..%d, y %d..%d\n", coolText.x0, coolText.x1, coolText.y0, coolText.y1);
-  CHECK(coolText.valid && coolText.x1 - coolText.x0 > 100 && coolText.x0 >= 240 - coolText.x1 - 2 && coolText.x0 <= 240 - coolText.x1 + 2);
-  CHECK(coolText.x0 >= STEAM_TAG_ZONE_X && coolText.x1 <= STEAM_TAG_ZONE_X + STEAM_TAG_ZONE_WIDTH);
-  CHECK(coolText.y0 >= STEAM_TAG_ZONE_Y && coolText.y1 <= STEAM_TAG_ZONE_Y + STEAM_TAG_ZONE_HEIGHT);
-  clearScreen(); drawSteamTag(true); const int coolAlone = inkIn(0, 0, 240, 240).count;
-  clearScreen(); drawSteamTag(false); drawSteamTag(true); CHECK(inkIn(0, 0, 240, 240).count == coolAlone);   // nothing of STEAM is left
-  drawSteamTag(false); CHECK(inkIn(0, STEAM_TAG_BASELINE - 16, 240, STEAM_TAG_BASELINE + 2).count == steamText.count);   // and back
 
   CHECK(unfinishedWindows() == 0);
   if (fails == 0) printf("test_text: ALL OK\n");

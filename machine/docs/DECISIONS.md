@@ -516,14 +516,18 @@ entries: add the new one and mark the old one superseded.
   thermal mass of the boiler is NOT known (energy balance 0.35-1 kJ/K, a fit 2.7-3.7 kJ/K: both poor): 135 -> 98 °C could need 50
   to 300 ml. Limits: 300 ml, 140 s, no probe, no water (checked in every pulse).
 - **2026-12-04, validated by the user.** The cooldown values are FIRST GUESSES that WORK on the machine: do not retune them unasked.
-- **2026-12-04, asked by the user.** The steaming screen stays during the cooldown with COOLDOWN in place of STEAM. The steaming
-  timeout is 5 min (10 before) and leaves the mode THROUGH the cooldown too.
-- **2026-12-23, asked by the user.** While steaming the pressure takes the PLACE of the text STEAM, its ink centered on x 120, y 168
-  (validated on a preview). Choices of the assistant: without a transducer STEAM stays, so the place is never empty; the cooldown keeps
+- **2026-12-04, asked by the user.** The steaming screen stays during the cooldown with COOLDOWN in place of STEAM (no
+  label since 2026-12-23). The steaming timeout is 5 min (10 before) and leaves the mode THROUGH the cooldown too.
+- **2026-12-23, asked by the user after a trial on a page.** No label any more on the steaming screen: STEAM and COOLDOWN are gone, the
+  pressure is in their place in every state (steaming, setpoint, ERR, cooldown), its ink centered on x 120, y 168. Without a transducer
+  the place is empty. Nothing written tells the cooldown from the steaming, only the falling temperature and the
+  heater dot, which stays off: the user was warned.
+- **2026-12-23, asked by the user.** (Superseded, above.) While steaming the pressure takes the PLACE of the text STEAM, its ink
+  centered on x 120, y 168 (validated on a preview). Choices of the assistant: without a transducer STEAM stays, so the place is never empty; the cooldown keeps
   COOLDOWN, which says something the pressure does not, and its pressure stays at the top (entry below).
-- **2026-12-23, asked by the user.** (In force for the cooldown only, see above.) The pressure of the steaming screen is at the TOP, above the drawing of the steam, its ink
-  centered on x 120, y 42 (validated on a preview); it was under STEAM. The cooldown is the same screen: it follows. The shift of the
-  main screen (5 px) does not apply here: this screen is centered on the panel.
+- **2026-12-23, asked by the user.** (Superseded, above.) The pressure of the steaming screen is at the TOP, above the drawing of the
+  steam, its ink centered on x 120, y 42 (validated on a preview); it was under STEAM. The cooldown is the
+  same screen: it follows. The shift of the main screen (5 px) does not apply here: this screen is centered on the panel.
 - **2026-12-05, asked by the user.** The heater is OFF for the whole cooldown. The start button stops the cooldown.
 - **2026-12-22 (review).** The standby still comes in the steaming mode (the heater goes off), but the steaming timeout that
   follows WAKES the machine for its cooldown: with a standby shorter than the timeout the pump ran behind the welcome picture, and
@@ -740,7 +744,8 @@ entries: add the new one and mark the old one superseded.
   numbers, units, tags, heater dot, drop) are 5 px further left and 5 px lower; the name of the profile, the two lines of a past coffee and
   the graph 5 px lower (y 55 to 90, same x). The ring, the profile screen, the steaming mode, its cooldown and the welcome picture did not
   move. All within the 104 px. The positions given in the older entries are those of before.
-- **2026-12-04.** The letters O, D, N of COOLDOWN were spliced into `FontTag` (a full regeneration changes other glyphs).
+- **2026-12-04.** The letters O, D, N of COOLDOWN were spliced into `FontTag` (a full regeneration changes other glyphs). D and N, the
+  last two, were cut out on 2026-12-23 with the label (O is in PROFILE).
 - **Measured on the board.** 311 ms of black screen between the welcome picture and the real screen, 193 ms of which are the first
   values.
 - **Limits that keep the layout valid.** Volume <= 99, pre-infusion <= 50; from 10 s on a tagged duration is drawn in small digits.

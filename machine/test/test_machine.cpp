@@ -42,7 +42,7 @@ void beginDisplay(){} void showDisplay(){} void setBacklight(uint8_t v){L("backl
 void drawTemperature(double v,TextSize s){L("temp",v,s);} void drawVolume(uint16_t v,TextSize s,PhaseTag g,bool r,uint8_t p){if(p==DISPLAY_ROLL_DONE)L("vol",v,s,g,r);}
 void drawDuration(uint16_t v,TextSize s,PhaseTag g,bool r,uint8_t p){if(p==DISPLAY_ROLL_DONE)L("dur",v,s,g,r);}
 void clearTemperature(){} void clearVolume(){} void clearDuration(){} void setTextBrightness(uint8_t){} void forgetField(uint8_t){} void repaintField(uint8_t){} void drawHeaterIndicator(bool,bool){} void drawPhaseTag(PhaseTag g,bool v){L("tag",0,g,v);} void drawDrop(bool v,DropInside i,uint8_t n){L("drop",0,v,i,n);} uint8_t dropWaterRows(uint8_t p){return p;} void drawTopName(const char*,bool){}   void drawTemperatureError(){L("temperr");}
-void drawFlowLimit(uint16_t,bool){} void drawSteamIcon(){L("steamicon");} void drawSteamTag(bool c){L("steamtag",c);} static bool arcOnScreen=false; static int arcsErased=0; static bool arcSlices[ARC_SEGMENTS];
+void drawFlowLimit(uint16_t,bool){} void drawSteamIcon(){L("steamicon");} static bool arcOnScreen=false; static int arcsErased=0; static bool arcSlices[ARC_SEGMENTS];
 void drawArc(const ArcLook*looks,uint8_t){ for(int i=0;i<ARC_SEGMENTS;i++) if(looks[i]!=ARC_KEEP) arcSlices[i]=looks[i]!=ARC_OFF; arcOnScreen=false; for(bool slice:arcSlices) arcOnScreen|=slice; }
  void eraseArc(){arcOnScreen=false; memset(arcSlices,0,sizeof(arcSlices)); arcsErased++;} void clearScreen(){L("clearscreen");} void drawSteamTemperature(double v,bool e){L("steam",v,e);}
 // "Off" / "Auto" are logged as the volume 0 / 1 with the tag PRE: the volume shows it as before
@@ -65,7 +65,7 @@ void drawCompactIcons(bool c){calls.push_back(c?"compact(1)":"compact(0)");}
 void drawCompactPressure(float b,bool v){char s[32];snprintf(s,sizeof s,"cpres(%.1f,%d)",b,v);calls.push_back(s);}
 void drawCompactTemperature(double c,bool e){char s[32];snprintf(s,sizeof s,"ctemp(%.1f,%d)",c,e);calls.push_back(s);}
 void drawCompactHeaterIndicator(bool v){calls.push_back(v?"cdot(1)":"cdot(0)");}
-void drawSteamPressure(float b,bool v,bool sh){char s[40];snprintf(s,sizeof s,"spres(%.1f,%d,%d)",b,v,sh);calls.push_back(s);}
+void drawSteamPressure(float b,bool v){char s[40];snprintf(s,sizeof s,"spres(%.1f,%d)",b,v);calls.push_back(s);}
 
 #define PUMPON (pins[PIN_PUMP_RELAY]==1)
 #define HEATERON (pins[PIN_HEATER_RELAY]==1)   // the relay of the heater, as PUMPON: the pins are those of the machine that ran last
@@ -847,9 +847,9 @@ static void steaming(){
   CHECK(!lastSteam().empty() && lastSteam()!="steam(140,0,0,0)");
   probeAt(140); step(m,1500);   // the boiler is hot from the steam (the probe answers after a while)
   // the switch opened leaves it: the brewing setpoint (BrewingTemp), and the boiler is cooled down at once (the probe is at 140: far above the
-  // brewing setpoint): the valve open, the pump in pulses, no extraction. The steaming screen stays, COOLDOWN in place of STEAM
+  // brewing setpoint): the valve open, the pump in pulses, no extraction. The steaming screen stays
   calls.clear(); steamOff(m);
-  CHECK(!m.snapshot().steaming && !screenOf(m).steaming() && screenOf(m).coolingDown() && has("steamtag(1,0,0,0)") && !has("clearscreen(0,0,0,0)"));
+  CHECK(!m.snapshot().steaming && !screenOf(m).steaming() && screenOf(m).coolingDown() && !has("clearscreen(0,0,0,0)"));
   CHECK(fullPowerBelow(heaterOf(m))==0.0 && heaterSetpoint(m)==DEFAULT_TEMPERATURE+TEMPERATURE_OFFSET);
   CHECK(cooldownRunning(m) && PUMPON && pins[PIN_VALVE_RELAY]==1 && !extractionOf(m).isActive());
   { const int ops=EEPROM.blockOps;
