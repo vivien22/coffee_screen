@@ -220,12 +220,13 @@ void Journal::beginCurve(uint8_t sequence, const uint8_t *samples, uint16_t coun
   head_[0] = (uint8_t)(address & 0xFF);
   head_[1] = (uint8_t)(address >> 8);
 
-  // The record may span two blocks of the flash: the block that does not hold its header first, then the block of the header, then the
-  // head (in the same operation when it is in that block). The head moves only once the record is whole: a power cut before leaves the
+  // The record may span two or three blocks of the flash: the blocks after the one of its header first, then the block of the header, then
+  // the head (in the same operation when it is in that block). The head moves only once the record is whole: a power cut before leaves the
   // chain as it was (or cuts it where the new record overwrote an old one).
   const int end = address_ + CURVE_HEADER_SIZE + (int)bytes_;
   boundary_ = (address_ / FLASH_BLOCK_BYTES + 1) * FLASH_BLOCK_BYTES;
-  stage_ = (end > boundary_) ? STAGE_SECOND_BLOCK : STAGE_FIRST_BLOCK;
+  nextPart_ = boundary_;
+  stage_ = (end > boundary_) ? STAGE_NEXT_BLOCKS : STAGE_FIRST_BLOCK;
 }
 
 // The bytes of the record (header, then data) that are at the addresses from..to-1, all in one block, and the head when asked (it must
@@ -260,12 +261,15 @@ bool Journal::stepCurve() {
   const bool headInHeaderBlock = address_ / FLASH_BLOCK_BYTES == CURVE_HEAD_ADDRESS / FLASH_BLOCK_BYTES;
   switch (stage_) {
     // (a part that could not be written stays the next one: the stage does not move)
-    case STAGE_SECOND_BLOCK:
-      writePart(boundary_, end, false);
+    case STAGE_NEXT_BLOCKS: {
+      const int partEnd = nextPart_ + FLASH_BLOCK_BYTES;   // never past the block: a part that spans two would be two operations
+      writePart(nextPart_, end < partEnd ? end : partEnd, false);
       if (!flashWriteFailed()) {
-        stage_ = STAGE_FIRST_BLOCK;
+        nextPart_ = partEnd;
+        stage_ = (nextPart_ < end) ? STAGE_NEXT_BLOCKS : STAGE_FIRST_BLOCK;
       }
       return true;
+    }
     case STAGE_FIRST_BLOCK:
       writePart(address_, end < boundary_ ? end : boundary_, headInHeaderBlock);
       if (!flashWriteFailed()) {

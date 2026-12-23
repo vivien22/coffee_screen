@@ -14,6 +14,158 @@ static JournalEntry entry(uint8_t reason, uint16_t in) {
   return e;
 }
 
+// ---- One block operation per call of stepCurve(), whatever the length and the place of the record (up to three blocks, then the head)
+
+static uint8_t curveOut[CURVE_BYTES], curveBack[CURVE_BYTES];
+
+static void makeSamples(uint8_t seed) {
+  for (uint16_t i = 0; i < CURVE_BYTES; i++) curveOut[i] = (uint8_t)(seed + i * 13 + i / 256);
+}
+
+// A blank flash whose newest record ends just before `address`: the next one starts there. The checksum of a record does not cover its
+// place, so a short one written by the journal can be moved.
+static void nextCurveAt(int address) {
+  memset(EEPROM.mem, 0xFF, sizeof(EEPROM.mem));
+  if (address == CURVE_ADDRESS) return;   // blank: the start of the area
+  Journal j;
+  j.beginCurve(1, curveOut, 1); j.flushCurve();
+  const int size = CURVE_HEADER_SIZE + curveDataBytes(1, false, false), at = address - size;
+  uint8_t record[16]; memcpy(record, EEPROM.mem + CURVE_ADDRESS, size); memset(EEPROM.mem + CURVE_ADDRESS, 0xFF, size);
+  memcpy(EEPROM.mem + at, record, size);
+  EEPROM.mem[CURVE_HEAD_ADDRESS] = (uint8_t)at; EEPROM.mem[CURVE_HEAD_ADDRESS + 1] = (uint8_t)(at >> 8);
+}
+
+struct CurveKind { bool weighed, pressure, pump, setpoint, heat; };
+static uint16_t dataBytes(uint16_t count, const CurveKind &k) { return curveDataBytes(count, k.weighed, k.pressure, k.pump, k.setpoint, k.heat); }
+static void begin(Journal &j, uint8_t sequence, uint16_t count, const CurveKind &k) { j.beginCurve(sequence, curveOut, count, k.weighed, k.pressure, k.pump, k.setpoint, k.heat); }
+
+struct CurveSweep { int records = 0, threeBlocks = 0, wrapped = 0, tooManyOps = 0, wrong = 0, mostCalls = 0; };
+
+// One curve that would start at `start` (or at the start of the area when it does not fit there), written step by step, then again at
+// once by flushCurve(): the operations of each call, the bytes of the whole flash, what is read back
+static void sweepOne(CurveSweep &sweep, int start, uint16_t count, const CurveKind &kind) {
+  static uint8_t before[sizeof(EEPROM.mem)], after[sizeof(EEPROM.mem)];
+  const int bytes = dataBytes(count, kind), size = CURVE_HEADER_SIZE + bytes;
+  makeSamples((uint8_t)(start + count));
+  nextCurveAt(start);
+  memcpy(before, EEPROM.mem, sizeof(before));
+  const int address = start + size > CURVE_AREA_END ? CURVE_ADDRESS : start;
+  const int blocks = (address + size - 1) / 1024 - address / 1024 + 1;
+
+  Journal j;
+  begin(j, 2, count, kind);
+  int calls = 0;
+  bool more = true;
+  while (more && calls < 10) {
+    const int ops = EEPROM.blockOps;
+    more = j.stepCurve(); calls++;
+    if (EEPROM.blockOps - ops > 1) sweep.tooManyOps++;
+    if (more && j.readCurve(2, curveBack, count)) sweep.wrong++;   // not in the chain before its head is written
+  }
+  memcpy(after, EEPROM.mem, sizeof(after));
+
+  // the record is in one piece at its place, the head points at it, and no other byte has changed
+  uint16_t n = 0;
+  bool ok = !j.curvePending() && calls == blocks + 1 && j.readCurve(2, curveBack, n) && n == count && memcmp(curveBack, curveOut, bytes) == 0;
+  ok = ok && (after[CURVE_HEAD_ADDRESS] | (after[CURVE_HEAD_ADDRESS + 1] << 8)) == address && memcmp(after + address + CURVE_HEADER_SIZE, curveOut, bytes) == 0;
+  memcpy(before + address, after + address, size); memcpy(before + CURVE_HEAD_ADDRESS, after + CURVE_HEAD_ADDRESS, 2);
+  ok = ok && memcmp(before, after, sizeof(after)) == 0;
+
+  // the start of an extraction writes it at once: whole too, the same bytes
+  nextCurveAt(start);
+  begin(j, 2, count, kind); j.flushCurve();
+  ok = ok && memcmp(EEPROM.mem, after, sizeof(after)) == 0;
+
+  sweep.records++; sweep.threeBlocks += blocks == 3; sweep.wrapped += address != start; sweep.wrong += !ok;
+  if (calls > sweep.mostCalls) sweep.mostCalls = calls;
+}
+
+static void oneBlockPerCall() {
+  const CurveKind everything = {true, true, true, true, true}, notWeighed = {false, true, true, true, true}, flowsOnly = {false, false, false, false, false};
+  CurveSweep sweep;
+  // every length, from starts all over a block and at the ends of the blocks and of the area
+  for (const CurveKind &kind : {everything, notWeighed, flowsOnly}) {
+    for (uint16_t count = 1; count <= CURVE_SAMPLES; count++) {
+      const int size = CURVE_HEADER_SIZE + dataBytes(count, kind);
+      sweepOne(sweep, CURVE_ADDRESS, count, kind);
+      for (int start = 2048 + count % 149; start < 3072; start += 149) sweepOne(sweep, start, count, kind);
+      for (int d = -1; d <= 1; d++) {
+        sweepOne(sweep, 5120 - size + d, count, kind);             // ends at the end of a block, or a byte beside
+        sweepOne(sweep, 4096 - CURVE_HEADER_SIZE + d, count, kind);   // the data starts with a block; its header is cut
+        sweepOne(sweep, CURVE_AREA_END - size + d, count, kind);   // the last place of the ring; one byte further it starts again
+      }
+    }
+  }
+  // the longest one from every place of a block
+  for (int start = 3072; start < 4096; start++) sweepOne(sweep, start, CURVE_SAMPLES, everything);
+  CHECK(sweep.tooManyOps == 0);
+  CHECK(sweep.wrong == 0);
+  CHECK(sweep.threeBlocks > 400 && sweep.wrapped == 3 * CURVE_SAMPLES && sweep.mostCalls == 4 && CURVE_PARTS_MAX == 4);
+  printf("  one block per call: %d records, %d in three blocks, %d back at the start of the ring\n", sweep.records, sweep.threeBlocks, sweep.wrapped);
+}
+
+// The longest coffee, line and curve; its pressures are the sequence, so that a mix of two coffees is seen
+static uint8_t longCoffee(Journal &j, bool write) {
+  const CurveKind everything = {true, true, true, true, true};
+  const uint8_t sequence = j.add(entry(END_TARGET, 1));
+  makeSamples(sequence);
+  memset(curveOut + 2 * CURVE_SAMPLES, sequence + 1, CURVE_SAMPLES);
+  begin(j, sequence, CURVE_SAMPLES, everything);
+  if (write) j.flushCurve();
+  return sequence;
+}
+
+// The coffees listed that can be shown, a bit each; a wrong one is a failure
+static uint32_t coffeesShown(const Journal &j) {
+  uint16_t list[JOURNAL_COUNT], n; uint8_t newest = 0, bar[CURVE_SAMPLES], asked[CURVE_SAMPLES]; JournalEntry line;
+  uint32_t shown = 0;
+  const uint8_t listed = j.listCoffees(10, list, newest);
+  for (uint8_t i = 0; i < listed; i++) {
+    if (!j.readCoffee(list[i], line, bar, asked, n)) continue;
+    CHECK(n == CURVE_SAMPLES && bar[0] == line.sequence + 1 && bar[CURVE_SAMPLES - 1] == line.sequence + 1);
+    shown |= 1UL << line.sequence;
+  }
+  return shown;
+}
+
+// A power cut between any two block operations of a record in three blocks, on a ring that has turned: a coffee is shown whole or not at
+// all, the last ones still are, and the next curve is written as if nothing had happened. Once its three blocks are written the new
+// record is whole: here it ends exactly where the one it replaced did, so the chain already goes through it before the head says so.
+static void powerCutBetweenBlocks() {
+  static uint8_t full[sizeof(EEPROM.mem)];
+  memset(EEPROM.mem, 0xFF, sizeof(EEPROM.mem));
+  { Journal j; for (int i = 0; i < 10; i++) longCoffee(j, true); }   // four to a turn: the next one goes on the third place (three blocks), over #6
+  memcpy(full, EEPROM.mem, sizeof(full));
+  CHECK(coffeesShown(Journal()) == (1UL << 9 | 1UL << 8 | 1UL << 7 | 1UL << 6));
+  for (int written = 0; written <= 4; written++) {
+    memcpy(EEPROM.mem, full, sizeof(full));
+    { Journal j; longCoffee(j, false);
+      const int ops = EEPROM.blockOps;
+      for (int i = 0; i < written; i++) j.stepCurve();
+      CHECK(EEPROM.blockOps == ops + written); }
+    Journal restarted;
+    const uint32_t shown = coffeesShown(restarted);
+    const uint32_t lastOnes = 1UL << 9 | 1UL << 8 | 1UL << 7;
+    CHECK((shown & lastOnes) == lastOnes && (shown & ~lastOnes) == (written >= 3 ? 1UL << 10 : written == 0 ? 1UL << 6 : 0));
+    const uint8_t next = longCoffee(restarted, true);
+    CHECK(coffeesShown(restarted) & (1UL << next));
+  }
+}
+
+// A block that is refused is the next one asked again: none is skipped
+static void refusedBlock() {
+  for (int refused = 0; refused < 4; refused++) {
+    makeSamples(7); nextCurveAt(2048 + 1000);
+    Journal j; uint16_t n = 0;
+    begin(j, 2, CURVE_SAMPLES, {true, true, true, true, true});
+    for (int call = 0; call < 5; call++) {
+      EEPROM.failOps = call == refused ? 1 : 0;
+      CHECK(j.stepCurve() == (call < 4));
+    }
+    CHECK(!j.curvePending() && j.readCurve(2, curveBack, n) && n == CURVE_SAMPLES && memcmp(curveBack, curveOut, CURVE_BYTES) == 0);
+  }
+}
+
 int main() {
   Journal j; JournalEntry e;
   CHECK(sizeof(JournalEntry) == 20 && JOURNAL_COUNT == 49);
@@ -296,6 +448,10 @@ int main() {
   memset(EEPROM.mem, 0xFF, sizeof(EEPROM.mem));
   j.add(entry(END_TARGET, 11)); fill(0, CURVE_BYTES); j.beginCurve(0, samples, CURVE_SAMPLES); j.flushCurve();
   CHECK(j.read(0, e) && e.inTenths == 11 && !j.read(1, e));
+
+  oneBlockPerCall();
+  powerCutBetweenBlocks();
+  refusedBlock();
 
   printf(fails ? "%d FAIL\n" : "ALL OK\n", fails); return fails != 0;
 }
