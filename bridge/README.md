@@ -168,7 +168,7 @@ streams on an encrypted link: bonding, no PIN), subscribes to `FFF1`, then sends
 It never tares by itself.
 
 The overload byte (byte 8 of the weight report, `Reading::flags`) is 1 when the positive or negative limit of the scale is
-exceeded (official protocol); it is passed on as it is.
+exceeded (official protocol); the library drops such a sample, as the phone app does.
 
 If the scale reports that its unit is no longer the gram, the library drops the samples and writes "gram" again (every second until
 the scale confirms). This has not been tried on a real Dot yet. The "standard mode" command (type `08`) is not in the official

@@ -56,7 +56,7 @@ int main() {
     CHECK(parser.next(f) && !parser.next(f));
     CHECK(f.frameClass == CLASS_REPORT && f.type == REPORT_WEIGHT && f.payloadLength == 9 && !f.crcValid);
     CHECK(decodeWeight(f, w) && w.grams > 216.79f && w.grams < 216.81f && w.gramsPerSecond > 1.49f && w.gramsPerSecond < 1.51f);
-    CHECK(w.timerSeconds == 90 && w.flags == 0); }
+    CHECK(w.timerSeconds == 90 && w.flags == 0 && !w.overloaded()); }
   // a negative weight (signed 32 bits): -3.4 g, negative flow -0.2 g/s
   { const uint8_t p[] = {0xFF, 0xFF, 0xFF, 0xDE, 0xFF, 0xFE, 0x00, 0x00};
     const size_t n = notification(CLASS_REPORT, REPORT_WEIGHT, p, sizeof(p), pkt);
@@ -71,7 +71,7 @@ int main() {
   { const uint8_t p[] = {0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x01};
     const size_t n = notification(CLASS_REPORT, REPORT_WEIGHT, p, sizeof(p), pkt);
     parser.feed(pkt, n);
-    CHECK(parser.next(f) && decodeWeight(f, w) && w.flags == 1); }
+    CHECK(parser.next(f) && decodeWeight(f, w) && w.flags == 1 && w.overloaded()); }
   // a weight report that is too short, and a command frame: not weights
   { const uint8_t p[] = {0x00, 0x00, 0x00, 0x64};
     const size_t n = notification(CLASS_REPORT, REPORT_WEIGHT, p, sizeof(p), pkt);

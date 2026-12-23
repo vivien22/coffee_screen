@@ -337,6 +337,9 @@ void TimemoreDot::onNotify(const uint8_t *data, size_t length) {
       if (unitGuard_.wrongUnit()) {
         continue;   // not grams: the sample is dropped, update() asks for grams
       }
+      if (weight.overloaded()) {
+        continue;   // beyond a limit of the scale: not a weight (the phone app drops it too)
+      }
       Reading copy;
       portENTER_CRITICAL(&lock_);
       reading_.grams = weight.grams;
