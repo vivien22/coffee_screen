@@ -44,7 +44,8 @@ class ProgressRing {
 
     // The settings mode (decided by the user 2026-12-23): what the ring shows in it, drawn by step() while the mode is on.
     // The navigation: "count" equal parts, one per parameter, the first from 12 o'clock; the one at "place" (from 0) is lit, the others
-    // are faint, one slice of background between two. The lit one fades in, with the row of its parameter (FADE_IN_MS).
+    // are faint, one slice of background between two. The lit one fades in (FADE_IN_MS), and the one
+    // it replaces fades out at the same time.
     void showParts(uint8_t count, uint8_t place);
     // The edit: the whole circle faint, lit from 12 o'clock up to the value: "part" of SETTINGS_GAUGE_FULL. From 0 when the edit starts.
     void showGauge(uint16_t part);
@@ -55,12 +56,15 @@ class ProgressRing {
     // The next step() changes the whole ring, in one go (erased, another ring in the settings mode): it is long, nothing else is drawn in
     // that pass
     bool changesAtOnce(bool settingsMode) const;
+    // The parts are in a fade (settings mode)
+    bool fading() const { return settingsShown_ && !gauge_ && fadeLevel_ != 255; }
 
   private:
     friend struct ProgressRingTestAccess;   // the host tests (test/stubs/ScreenControllerTestAccess.h)
 
     void moveGauge(uint8_t most);
     void fadeLitPart(uint8_t most);
+    uint8_t leavingLevel() const;
     void drawChanges(bool settingsMode);
     ArcLook settingsLook(uint8_t slice) const;     // what the settings mode wants of a slice
     void forget();                                 // nothing of the ring is on the screen
@@ -85,4 +89,6 @@ class ProgressRing {
     uint32_t glideStart_ = 0;
     uint8_t fadeLevel_ = 255;      // the brightness of the lit part, 255 once it has faded in...
     uint32_t fadeStart_ = 0;       // ...and when it was reached
+    uint8_t left_ = 0;             // the part that was lit before it, on its way down...
+    uint8_t leftWith_ = 0;         // ...and what it had above the first frame of a fade in when it was left (0: it is faint)
 };

@@ -1120,6 +1120,9 @@ bool ScreenController::animating() const {
   if (blinkPhase_ == BLINK_FADE_OUT || blinkPhase_ == BLINK_FADE_IN) {
     return true;   // the blinking row of the settings mode fades
   }
+  if (canDraw() && settingsMode_ && ring_.fading()) {
+    return true;
+  }
   for (uint8_t row = 0; row < ROW_COUNT; row++) {
     if (fade_[row].active) {
       return true;

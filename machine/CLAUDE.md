@@ -156,8 +156,8 @@ Gestures
   tares the scale. During an extraction only the temperature can be changed, and a long or a double push does nothing.
 - Settings mode: navigation (a turn moves to the next / previous parameter, shown large, not blinking; the ring has one part per
   parameter, the one reached lit) and edit (a push of the select button: the row blinks, the ring is a gauge of the value, a turn
-  changes it, a push validates). The ring NEVER blinks. It comes, changes and goes AT ONCE, but the lit part fades in with
-  the row of its parameter, and the gauge moves: from 0 when an edit starts, then a glide to each new value. Left by a push of the encoder (long or
+  changes it, a push validates). The ring NEVER blinks. It comes, changes and goes AT ONCE, but the lit part fades in while
+  the one that is left fades out, and the gauge moves: from 0 when an edit starts, then a glide to each new value. Left by a push of the encoder (long or
   short), a double push of the select button, 5 s without action, the start button, the steam switch. Every exit validates. No
   flush and no warm up in the mode. A setting the profile does not use is shown nowhere.
 - A missed push is better than a false one: no encoder detection that can invent a push.

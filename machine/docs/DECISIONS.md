@@ -105,6 +105,11 @@ entries: add the new one and mark the old one superseded.
   the row of the parameter, so both come up together, at the entry and at the end of an edit too; the old part goes at once; during the
   turn and the fade out of the row (130 ms) the part reached already has the brightness of the first frame (20 % of the way from faint
   to lit), so that a fast turn shows where it is. The gauge does not fade. A frame of the ring and a frame of a row are never in the same pass.
+  (The old part at once: superseded the same day, next entry.)
+- **2026-12-23, decided by the user after a try on the machine: a cross-fade.** At a click of the navigation the part of the parameter that is left
+  fades out while the new one fades in ("at the same time"), with the duration and the curve the fade in already had. Choices of the
+  assistant: on a fast turn a part that had not begun to come up is faint at once, and two parts at most are in a fade; the data flash is not
+  written during it (`animating()`), as it was not while the row faded in.
 
 ## 2. Profiles and the profile screen
 

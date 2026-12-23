@@ -43,8 +43,8 @@ void ProgressRing::moveGauge(uint8_t most) {
   gaugeSlices_ += constrain(place - gaugeSlices_, -(int16_t)most, (int16_t)most);
 }
 
-// The lit part comes up with the row of its parameter, which waits for the end of the turn, then for the fade out of the old row. Until
-// then it has the brightness of the first frame: a fast turn shows where it is.
+// The lit part comes up and the one that was left goes down with it, once the turning has paused and the old row has faded out. Until then
+// it has the brightness of the first frame: a fast turn shows where it is.
 void ProgressRing::fadeLitPart(uint8_t most) {
   static const uint32_t WAIT_MS = NAVIGATION_SETTLE_MS + FADE_OUT_MS;
   if (fadeLevel_ == 255) {
@@ -62,8 +62,13 @@ void ProgressRing::fadeLitPart(uint8_t most) {
   }
   fadeLevel_ = level;
   for (ArcLook &look : shown_) {
-    look = look == ARC_FADING ? ARC_KEEP : look;   // at another brightness: to be drawn again
+    look = look == ARC_FADING || look == ARC_LEAVING ? ARC_KEEP : look;   // at another brightness: to be drawn again
   }
+}
+
+// The part that was left: what the lit one has gained since its first frame, it has lost
+uint8_t ProgressRing::leavingLevel() const {
+  return leftWith_ * (255 - fadeLevel_) / (256 - fadeInLevel(0));
 }
 
 // The slices that are not what they should be, in ONE drawing: each one goes through the pixels of the ring, a long pass comes from several
@@ -77,7 +82,7 @@ void ProgressRing::drawChanges(bool settingsMode) {
     shown_[slice] = look;
   }
   if (changes) {
-    drawArc(looks, fadeLevel_);
+    drawArc(looks, fadeLevel_, leavingLevel());
   }
 }
 
@@ -96,18 +101,26 @@ ArcLook ProgressRing::settingsLook(uint8_t slice) const {
     return ARC_OFF;
   }
   if (part != place_) {
-    return ARC_FAINT;
+    return part == left_ && leavingLevel() > 0 ? ARC_LEAVING : ARC_FAINT;
   }
   return fadeLevel_ == 255 ? ARC_LIT : ARC_FADING;
 }
 
 void ProgressRing::showParts(uint8_t count, uint8_t place) {
-  if (settingsShown_ && !gauge_ && count == parts_ && place == place_) {
+  const bool sameParts = settingsShown_ && !gauge_ && count == parts_;
+  if (sameParts && place == place_) {
     return;
   }
-  changed_ = true;
+
+  // A click: a cross-fade from the part that is left, from the brightness it had (one that had not come up yet is faint at once, and so is
+  // the one that was still going down). Back to a part that was going down: it comes up again from where it is.
+  const uint8_t first = fadeInLevel(0);
+  const uint8_t again = sameParts && place == left_ ? leavingLevel() : 0;
+  leftWith_ = sameParts ? fadeLevel_ - first : 0;
+  left_ = place_;
+  fadeLevel_ = FADE_OUT_MS + FADE_IN_MS > 0 ? max(first, again) : 255;
   fadeStart_ = millis();
-  fadeLevel_ = FADE_OUT_MS + FADE_IN_MS > 0 ? fadeInLevel(0) : 255;
+  changed_ = true;
   gauge_ = false;
   parts_ = count;
   place_ = place;

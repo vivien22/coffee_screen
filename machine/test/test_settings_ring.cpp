@@ -83,6 +83,13 @@ static std::vector<uint16_t> ringPixels() {
   return pixels;
 }
 
+// The rows, inside the ring
+static std::vector<uint16_t> rowsPixels() {
+  std::vector<uint16_t> pixels;
+  for (int y = 40; y < 200; y++) pixels.insert(pixels.end(), frameBuffer + y * 240 + 50, frameBuffer + y * 240 + 190);
+  return pixels;
+}
+
 static int changed(const std::string &a, const std::string &b) {
   int n = 0;
   for (size_t i = 0; i < a.size(); i++) n += a[i] != b[i];
@@ -258,16 +265,11 @@ int main() {
     CHECK(ring() == repeated('#', 9) + repeated('-', ARC_SEGMENTS - 9));
   }
 
-  // ---- the fade in of the lit part: with the row of its parameter, by the same curve, that part alone, and never in the pass of a frame of a row
+  // ---- a click: the lit part fades in while the one that was left fades out, those two alone, and never in the pass of a frame of a row
   {
     const auto brightness = [](int slice) {   // the green of the pixel in the middle of a slice, in the 64 levels of the screen
       const double angle = (slice + 0.5) * 2 * 3.14159265358979 / ARC_SEGMENTS, radius = ARC_OUTER_RADIUS - ARC_WIDTH / 2;
       return (frameBuffer[(int)floor(120 - radius * cos(angle)) * 240 + (int)floor(120 + radius * sin(angle))] >> 5) & 0x3F;
-    };
-    const auto rows = [] {
-      std::vector<uint16_t> pixels;
-      for (int y = 40; y < 200; y++) pixels.insert(pixels.end(), frameBuffer + y * 240 + 50, frameBuffer + y * 240 + 190);
-      return pixels;
     };
     ScreenRig sc;
     ready(sc);
@@ -277,6 +279,7 @@ int main() {
     const int lit = brightness(10), faint = brightness(50);
 
     for (int click = 0; click < 7; click++) {
+      const int old = (2 * sc.editor.cyclePlace() + 1) * ARC_SEGMENTS / sc.editor.cycleCount() / 2;   // the middle of the part that is left
       sc.moveSelection(1);
       sc.showSettingsRing(false);
       const int count = sc.editor.cycleCount(), place = sc.editor.cyclePlace();
@@ -285,25 +288,31 @@ int main() {
       const unsigned long start = t;
       const int least = brightness(middle);
       CHECK(least > faint + 3 && least < lit / 2);   // seen at once, far from lit
-      int before = least, frames = 0;
-      unsigned long rowOver = 0, partOver = 0;
+      int before = least, oldBefore = brightness(old), frames = 0;
+      CHECK(oldBefore > lit / 2 && oldBefore < lit);
+      unsigned long partOver = 0;
       while (t - start < FADED_IN_MS + 200) {
-        const std::string slices = ring();
-        const std::vector<uint16_t> text = rows(), circle = ringPixels();
+        const std::vector<uint16_t> text = rowsPixels(), circle = ringPixels();
         screenTraffic() = ScreenTraffic();
         pass(sc);
         const int now = brightness(middle);
-        CHECK(now >= before && !(ringPixels() != circle && rows() != text));
-        CHECK(ring().substr(0, first) == slices.substr(0, first) && ring().substr(last) == slices.substr(last));
+        CHECK(now >= before && !(ringPixels() != circle && rowsPixels() != text));
+        for (int part = 0; part < count; part++) {
+          if (part != place && part != (place + count - 1) % count) CHECK(ring()[part * ARC_SEGMENTS / count + 5] == '-');
+        }
+        const int oldNow = brightness(old);
+        CHECK(oldNow <= oldBefore && abs(now + oldNow - lit - faint) <= 2);   // one gives what the other takes
+        CHECK(screenTraffic().bursts <= 1 || ringPixels() == circle);
+        oldBefore = oldNow;
         frames += ringPixels() != circle;
         if (now == lit && partOver == 0) partOver = t - start;
-        if (sc.animating()) rowOver = t - start;
+        if (now != lit) CHECK(sc.animating());   // (no writing of the data flash meanwhile)
         if (t - start < NAVIGATION_SETTLE_MS + FADE_OUT_MS) CHECK(now == least);
         before = now;
       }
       CHECK(ring().substr(first, last - 1 - first) == repeated('#', last - 1 - first));
-      CHECK(frames >= 5 && frames <= 20);
-      CHECK(abs((int)partOver - (int)FADED_IN_MS) <= 60 && (rowOver == 0 || abs((int)partOver - (int)rowOver) <= 60));
+      CHECK(frames >= 5 && frames <= 20 && oldBefore == faint);
+      CHECK(abs((int)partOver - (int)FADED_IN_MS) <= 60);
     }
 
     // a fast turn: always one part above the others, the one reached, and its fade starts again
@@ -314,11 +323,32 @@ int main() {
       const std::string slices = ring();
       const int count = sc.editor.cycleCount(), place = sc.editor.cyclePlace();
       for (int part = 0; part < count; part++) {
+        if (click == 0 && part == (place + count - 1) % count) continue;   // (it was lit: on its way down)
         CHECK(slices[part * ARC_SEGMENTS / count + 5] == (part == place ? '?' : '-'));
       }
     }
     settle(sc);
     CHECK(ring().find('?') == std::string::npos);
+
+    // moved on in the middle of a cross-fade: the first part is faint at once, the second goes down from where it was; then back to it: up again
+    const auto middleOf = [&](int part) { const int count = sc.editor.cycleCount(); return (2 * part + 1) * ARC_SEGMENTS / count / 2; };
+    const int from = sc.editor.cyclePlace(), count = sc.editor.cycleCount();
+    sc.moveSelection(1);
+    sc.showSettingsRing(false);
+    pass(sc, 60);
+    const int second = brightness(middleOf((from + 1) % count));
+    CHECK(second > faint + 5 && second < lit && brightness(middleOf(from)) > faint);
+    sc.moveSelection(1);
+    sc.showSettingsRing(false);
+    pass(sc);
+    const int leaving = brightness(middleOf((from + 1) % count));
+    CHECK(brightness(middleOf(from)) == faint && leaving > faint && leaving < second);
+    sc.moveSelection(-1);
+    sc.showSettingsRing(false);
+    pass(sc);
+    CHECK(brightness(middleOf((from + 1) % count)) == leaving && brightness(middleOf((from + 2) % count)) == faint);
+    settle(sc);
+    CHECK(brightness(middleOf((from + 1) % count)) == lit && ring().find('?') == std::string::npos);
   }
 
   // ---- the gauge: the faint circle at once and nothing lit when an edit starts, then up to the value in SETTINGS_RING_GLIDE_MS; the same time
@@ -425,10 +455,11 @@ int main() {
         sc.setSettingsBlink(mode && editing);
         if (mode) sc.showSettingsRing(editing);
         const std::string before = ring();
+        const std::vector<uint16_t> text = rowsPixels();
         screenTraffic() = ScreenTraffic();
         pass(sc);
-        const std::string after = ring();
-        const bool whole = changed(before, after) > ARC_SEGMENTS_PER_UPDATE;
+        // (a frame of a cross-fade is of the ring too: with the 3 parts of "Manual" it is two thirds of it)
+        const bool whole = changed(before, ring()) > ARC_SEGMENTS_PER_UPDATE || (mode && !editing && rowsPixels() == text);
         long &pixels = whole ? ringPixelsMost : rowsPixelsMost, &windows = whole ? ringWindowsMost : rowsWindowsMost;
         pixels = max(pixels, screenTraffic().pixels);
         windows = max(windows, screenTraffic().windows);
