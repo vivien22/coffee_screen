@@ -8,6 +8,7 @@
 #   sh tools/check.sh deploy [parts]   the checks and the app, then every part whose running version differs from the one built here:
 #                                      r4 (flashed by the bridge), bridge (OTA), app (sent to the
 #                                      bridge, the app offers it; also installed by adb if a phone is there). [parts] limits it, e.g. "deploy bridge app".
+#                                      A build with uncommitted changes (+dirty) always counts as different.
 #                                      Machine off: the R4 is written later by the bridge (line WAIT, exit status 2 instead of 0)
 #
 # The paths of the PC come from the environment, or from tools/check.local.sh (not committed) if it exists, e.g.:
@@ -36,6 +37,7 @@ built() { sed -n "s/.*$2 \"\(.*\)\".*/\1/p" "$1" 2>/dev/null; }
 r4_built() { built machine/src/version_generated.h FIRMWARE_VERSION; }
 bridge_built() { built bridge/src/bridge/version.h BRIDGE_VERSION; }
 state() { curl -s -m 5 "http://$BRIDGE/state"; }
+dirty() { case "$1" in *+dirty*) return 0 ;; esac; return 1; }   # two uncommitted changes have the SAME version
 field() { sed -n "s/.*\"$1\":\"\([^\"]*\)\".*/\1/p"; }
 
 # The pathspecs of a part, as its platformio.ini gives them to tools/version.py (custom_version_paths): one list for both
@@ -44,6 +46,7 @@ paths() { awk '/^custom_version_paths/ {on=1; next} on && /^[ \t]+[^ \t]/ {print
 # "up to date", or how many commits of that part the running firmware is behind (its hash taken from the version)
 compare() {   # name, running version, built version, part folder
   if [ -z "$2" ]; then echo "?    $1: the bridge does not say what runs (not answering at $BRIDGE?)"; return; fi
+  if [ "$2" = "$3" ] && dirty "$2"; then echo "?    $1 runs $2: uncommitted changes, maybe not the present ones"; return; fi
   if [ "$2" = "$3" ]; then echo "ok   $1 runs $2: up to date"; return; fi
   hash=${2%% *}; hash=${hash%+dirty}
   if git merge-base --is-ancestor "$hash" HEAD 2>/dev/null; then   # in the history of this tree (not a hash of the old repositories)
@@ -178,9 +181,10 @@ s=$(state)
 #    written when it comes back). PENDING is not a failure but not a full success either: a line WAIT, and the exit status 2.
 version=$(r4_built)
 running=$(echo "$s" | field r4Version)
+why=; dirty "$version" && why=" (uncommitted changes: always written)"
 if ! wants r4; then
   echo "skip R4 (not asked)"
-elif [ "$running" = "$version" ]; then
+elif [ "$running" = "$version" ] && ! dirty "$version"; then
   echo "ok   R4 already runs $version (not flashed)"
 else
   OTA=$(sed -n 's/.*OTA_PASSWORD *"\(.*\)".*/\1/p' bridge/src/bridge/wifi_secrets.h)
@@ -193,12 +197,12 @@ else
         *done*)
           sleep 3   # the bridge asks the version 2 s after the R4 is back
           running=$(state | field r4Version)
-          if [ "$running" = "$version" ]; then echo "ok   R4 flashed, it runs $running"
+          if [ "$running" = "$version" ]; then echo "ok   R4 flashed, it runs $running$why"
           else echo "FAIL R4 flashed but it says it runs '$running', not '$version'"; status=1; fi ;;
         *) echo "FAIL R4 flash: $update"; status=1 ;;
       esac ;;
     PENDING*)
-      echo "WAIT R4 absent (machine off?): $version kept by the bridge, written when the machine is switched on (see http://$BRIDGE/status)"
+      echo "WAIT R4 absent (machine off?): $version kept by the bridge, written when the machine is switched on (see http://$BRIDGE/status)$why"
       pending=1 ;;
     *)
       echo "FAIL R4 flash: the bridge did not take the firmware ($BRIDGE): $(echo "$reply" | head -1)"; status=1 ;;
@@ -208,12 +212,13 @@ fi
 # 7. the bridge itself (OTA), if it does not run this version: its code or the journal page changed
 version=$(bridge_built)
 running=$(echo "$s" | field bridgeVersion)
+why=; dirty "$version" && why=" (uncommitted changes: always written)"
 if ! wants bridge; then
   echo "skip bridge (not asked)"
-elif [ "$running" = "$version" ]; then
+elif [ "$running" = "$version" ] && ! dirty "$version"; then
   echo "ok   bridge already runs $version (not updated)"
 elif (cd bridge && "$PIO" run -e esp32s3_bridge_ota -t upload --upload-port "$BRIDGE" >"$LOG/bridge.log" 2>&1); then
-  echo "ok   bridge updated ($running -> $version)"
+  echo "ok   bridge updated ($running -> $version)$why"
 else
   fail "bridge OTA (often stops at 97 %: run again)" "$LOG/bridge.log" "Error|error" 5
 fi
