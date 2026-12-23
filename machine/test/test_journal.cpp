@@ -167,9 +167,27 @@ static void refusedBlock() {
   }
 }
 
+// The flags are kept in the data flash: another value for one of them and the curves already there are read wrong
+static void flagValuesOfTheFlash() {
+  CHECK(CURVE_FLAG_WEIGHED == 0x01);
+  CHECK(CURVE_FLAG_PRESSURE == 0x02);
+  CHECK(CURVE_FLAG_PUMP == 0x04);
+  CHECK(CURVE_FLAG_SETPOINT == 0x08);
+  CHECK(CURVE_FLAG_HEAT == 0x10);
+
+  // the third byte of a record (Journal.h), here weighed and with the pump
+  memset(EEPROM.mem, 0xFF, sizeof(EEPROM.mem));
+  makeSamples(1);
+  Journal j;
+  j.beginCurve(1, curveOut, 4, curveFlags(true, false, true));
+  j.flushCurve();
+  CHECK(EEPROM.mem[CURVE_ADDRESS + 2] == 0x05);
+}
+
 int main() {
   Journal j; JournalEntry e;
   CHECK(sizeof(JournalEntry) == 20 && JOURNAL_COUNT == 49);
+  flagValuesOfTheFlash();
   // a blank EEPROM: nothing in the journal
   memset(EEPROM.mem, 0xFF, sizeof(EEPROM.mem));
   CHECK(!j.read(0, e) && !j.read(5, e) && !j.read(JOURNAL_COUNT, e));

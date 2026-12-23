@@ -742,7 +742,10 @@ The fallback erases instead: `pio run -e journal_clear -t upload` (then flash th
 by block; the settings and what the machine learned stay). The curves do not need it (the checksum and the sequence number reject the old ones). A saved journal (the text of `j`) can be written back into the
 empty journal, in the new layout: `python tools/journal/journal_restore_gen.py <file>` writes `tools/journal/journal_restore_data.h`, then
 `pio run -e journal_restore -t upload` writes the entries (with their numbers) and the curves, and the machine is flashed again. It
-refuses a journal that is not empty. The journal of 2026-11-28 (`docs/calibration/journal_2026-11-28.txt`) was restored this way, the
+refuses a journal that is not empty. This text route does NOT keep everything: of a curve only In and Out come back (not the pressure,
+weight, pump, setpoint, temperature and heater, so these coffees cannot be recalled on the screen; the script warns), and an entry
+loses its profile, its `weighed` and `pressure` marks and its longest loop pass. To keep everything, save and write the bytes of the data
+flash instead (`tools/mapping/flash_image.py`, as above; only into a firmware with the same layout). The journal of 2026-11-28 (`docs/calibration/journal_2026-11-28.txt`) was restored by the text route, the
 losses that had wrapped given with `--loss 4-11=64`. The EEPROM is written only at the
 end of an extraction (the entry and its next slot in ONE block operation, one more when CAL is validated, two to four for the curve), far
 from the limit of 100 000 erase cycles of the data flash (block 0, which holds the head, is written at every extraction anyway: the
