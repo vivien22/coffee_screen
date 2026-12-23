@@ -30,7 +30,7 @@ struct Machine {
 int main() {
   // ---- the profile: in the list, marked "menu" as the AUTO one, a CONSTANT_FLOW pump in its extraction
   {
-    CHECK(profileCount() == 6);
+    CHECK(profileCount() == 7);
     const ShotProfile &p = profileAt(CONSTANT_FLOW_INDEX);
     CHECK(strcmp(p.id, "constant_flow") == 0 && strcmp(p.shortName, "Const Flow") == 0);
     CHECK(p.menu == 1 && profileAt(1).menu == 1 && profileAt(2).menu == 1 && !p.takesFlowLimit() && profileAt(1).takesFlowLimit());

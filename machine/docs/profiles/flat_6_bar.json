@@ -1,0 +1,49 @@
+{
+  "id": "flat_6_bar",
+  "slot": 6,
+  "label": "Flat 6 bar",
+  "shortName": "Flat 6 bar",
+  "type": "pro",
+  "description": "Extraction à pression constante : la pompe est régulée à 6 bar jusqu'au volume cible, sans pression dégressive. La pré-infusion (volume ou Auto) et l'attente sont celles du menu, comme pour Ascaso ; par défaut il n'y en a pas, la pompe monte directement à 6 bar. Demandé par l'utilisateur le 2026-12-23, pour comparer la balance et les débitmètres quand la pression ne baisse pas.",
+  "temperature": 93,
+  "utility": false,
+  "menu": true,
+  "phases": [
+    {
+      "name": "Pré-infusion",
+      "phase": "preinfusion",
+      "valve": 1,
+      "duration": 30,
+      "temperature": 0,
+      "transition": { "type": "instant", "duration": 0, "adaptive": false },
+      "pump": 100,
+      "targets": [
+        { "type": "pumped", "operator": "gte", "value": 0 }
+      ],
+      "_note": "Remplacée par les réglages du menu comme pour Ascaso (\"menu\": true) : volume ou Auto, niveau et délai du téléphone. La valeur 0 est le défaut du profil : pas de pré-infusion (la phase et l'attente sont alors retirées)."
+    },
+    {
+      "name": "Attente (trempage)",
+      "phase": "preinfusion",
+      "valve": 1,
+      "duration": 5,
+      "temperature": 0,
+      "transition": { "type": "instant", "duration": 0, "adaptive": false },
+      "pump": 0,
+      "_note": "La durée est celle du menu (WAIT) ; sautée si elle vaut 0 ou s'il n'y a pas de pré-infusion."
+    },
+    {
+      "name": "Extraction a 6 bar",
+      "phase": "brew",
+      "valve": 1,
+      "duration": 0,
+      "temperature": 0,
+      "transition": { "type": "linear", "duration": 3, "adaptive": true },
+      "pump": { "target": "pressure", "pressure": 6, "flow": 0 },
+      "targets": [
+        { "type": "volumetric", "operator": "gte", "value": 40 }
+      ],
+      "_note": "La consigne part de la pression mesurée et monte à 6 bar en 3 s, puis y reste jusqu'au volume. Une LIMIT du menu en fait une extraction à débit limité, plafonnée à 6 bar."
+    }
+  ]
+}

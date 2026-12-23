@@ -113,6 +113,10 @@ entries: add the new one and mark the old one superseded.
   unchanged, to raise for this profile only if the flow still rises more than about 15 %.
 - **2026-12-08.** "Bloom" profile (slot 5, `bloom.json`), and the wait of the menu goes up to 30 s (9 before; asked by the user). The
   progress arc takes the wait of the running profile.
+- **2026-12-23, asked by the user.** "Flat 6 bar" profile (slot 6, `flat_6_bar.json`): 6 bar held until the volume, with the
+  pre-infusion (volume or "Auto") and the wait of the menu, none by default. Why: on the weighed coffees of "Adaptive" the scale gets
+  about 0.36 ml/s more than In - Out during the main phase, and the user thinks water stored while the pressure rose comes out as it
+  falls (9 to 2.5 bar in that profile); a coffee at a constant pressure tells that from an error that grows with time.
 - **2026-12-08, asked by the user.** EVERY profile keeps its own temperature, volume, pre-infusion, wait, limit, pump level,
   pre-infusion timeout and loss (EEPROM 8000..8095 by slot); the phone sets any profile (`s @<slot> ...`). A setting a profile does
   not use is shown NOWHERE (screen and phone).

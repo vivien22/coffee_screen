@@ -1381,7 +1381,7 @@ static void profiles(){
     calls.clear(); turnActive(m,1); step(m,20); CHECK(settings(m).profile==2 && has("name(Bloom)"));
     turnActive(m,-1); CHECK(settings(m).profile==1);
     turnActive(m,-1); CHECK(settings(m).profile==0);
-    turnActive(m,-1); CHECK(settings(m).profile==5);   // round (the last one: Time)
+    turnActive(m,-1); CHECK(settings(m).profile==6);   // round (the last one: Time)
     turnActive(m,1);
     CHECK(settings(m).profile==0);                                // "Adaptive", slot 1
     settle(m); CHECK(EEPROM.mem[MACHINE_SETTINGS_ADDRESS+MACHINE_PROFILE]==1);
@@ -1462,7 +1462,7 @@ static void ownValuesAndCycle(){
     CHECK(inCycle(m,PARAMETER_PREINFUSION) && !inCycle(m,PARAMETER_FLOW_LIMIT));
     editor(m).setProfile(0);   // "Adaptive": none of the three
     CHECK(!inCycle(m,PARAMETER_PREINFUSION) && !inCycle(m,PARAMETER_PREINFUSION_WAIT) && !inCycle(m,PARAMETER_FLOW_LIMIT) && inCycle(m,PARAMETER_VOLUME));
-    editor(m).setProfile(4);   // "Manual": no volume either, the settings mode starts elsewhere
+    editor(m).setProfile(5);   // "Manual": no volume either, the settings mode starts elsewhere
     CHECK(!inCycle(m,PARAMETER_VOLUME));
     toggleSettings(m); step(m,50); CHECK(activeParameter(m)!=PARAMETER_VOLUME);
     toggleSettings(m); step(m,50); CHECK(activeParameter(m)==PARAMETER_VOLUME);
@@ -1474,9 +1474,9 @@ static void manualAndTime(){
   memset(EEPROM.mem,0xFF,sizeof(EEPROM.mem)); SettingsStore st; st.load();
   {
     CoffeeMachine m; t=1000; m.begin();
-    for(int i=0;i<4;i++) turnActive(m,1);   // opens, then three profiles further: Manual
+    for(int i=0;i<5;i++) turnActive(m,1);   // opens, then four profiles further: Manual
     screenOf(m).leaveProfileScreen(); step(m,50);
-    CHECK(settings(m).profile==4 && editor(m).manualLike() && !editor(m).timed());
+    CHECK(settings(m).profile==5 && editor(m).manualLike() && !editor(m).timed());
     CHECK(volumeShown(screenOf(m))==0 && durationShown(screenOf(m))==0);
     // runs until the push: volume and time go on, no arc, no line of the journal
     pressStart(m); unsigned long t0=t;
@@ -1489,7 +1489,7 @@ static void manualAndTime(){
     for(int i=0;i<320;i++) step(m,100);
     // "Time": its duration is shown at rest and set in the settings mode, 1 to 120 s
     turnActive(m,1); turnActive(m,1); screenOf(m).leaveProfileScreen(); step(m,50);
-    CHECK(settings(m).profile==5 && editor(m).timed() && durationShown(screenOf(m))==30 && volumeShown(screenOf(m))==0);
+    CHECK(settings(m).profile==6 && editor(m).timed() && durationShown(screenOf(m))==30 && volumeShown(screenOf(m))==0);
     CHECK(durationSizeFor(screenOf(m),PARAMETER_VOLUME)==TEXT_SIZE_SMALL);
     controlOf(m).activity(t); toggleSettings(m); step(m,50); CHECK(durationSizeFor(screenOf(m),PARAMETER_VOLUME)==TEXT_SIZE_LARGE);
     turnActive(m,500); CHECK(settings(m).timeSeconds==120 && durationShown(screenOf(m))==120);
@@ -1502,7 +1502,7 @@ static void manualAndTime(){
   }
   {
     CoffeeMachine m; t+=1000; m.begin();   // kept across a reboot
-    CHECK(settings(m).profile==5 && settings(m).timeSeconds==20 && durationShown(screenOf(m))==20);
+    CHECK(settings(m).profile==6 && settings(m).timeSeconds==20 && durationShown(screenOf(m))==20);
     pressStart(m); unsigned long t0=t; uint8_t half=0;
     for(int i=0;i<400 && extractionOf(m).isActive();i++){ flowOf(m).in=(t-t0)*0.004f; flowOf(m).rate=240.0f; step(m,100);
       if(t-t0==10000) half=arcWanted(screenOf(m)); }
@@ -1510,7 +1510,7 @@ static void manualAndTime(){
     CHECK(half>=ARC_SEGMENTS*45/100 && half<=ARC_SEGMENTS*55/100);
     CHECK(durationShown(screenOf(m))==20 && arcWanted(screenOf(m))==0);   // the result, without the arc
     turnActive(m,5);   // over the result: a turn changes nothing
-    CHECK(settings(m).timeSeconds==20 && durationShown(screenOf(m))==20 && settings(m).profile==5);
+    CHECK(settings(m).timeSeconds==20 && durationShown(screenOf(m))==20 && settings(m).profile==6);
     for(int i=0;i<320;i++) step(m,100);
     CHECK(durationShown(screenOf(m))==20 && volumeShown(screenOf(m))==0);   // ready again
     // a push before the end stops it

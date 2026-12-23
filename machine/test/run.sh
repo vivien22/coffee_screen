@@ -23,7 +23,7 @@ if grep -rnE '#[[:space:]]*define[[:space:]]+(private|protected)' src test tools
 fi
 # src/common/model/Profiles.h is generated from docs/profiles/*.json: it must be up to date (skipped if python3 is not usable)
 if python3 -c "import sys" >/dev/null 2>&1; then
-  if python3 tools/profile_to_header.py docs/profiles/current_auto.json docs/profiles/adaptive.json docs/profiles/manual.json docs/profiles/time.json docs/profiles/constant_flow.json docs/profiles/bloom.json | cmp -s - src/common/model/Profiles.h; then
+  if python3 tools/profile_to_header.py docs/profiles/current_auto.json docs/profiles/adaptive.json docs/profiles/manual.json docs/profiles/time.json docs/profiles/constant_flow.json docs/profiles/bloom.json docs/profiles/flat_6_bar.json | cmp -s - src/common/model/Profiles.h; then
     echo "profiles: Profiles.h is up to date"
   else
     echo "FAIL: src/common/model/Profiles.h is not what tools/profile_to_header.py makes from docs/profiles (run it, see its header)"
