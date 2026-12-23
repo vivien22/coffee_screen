@@ -26,6 +26,7 @@ constexpr uint8_t STATE_MANIFEST_WAIT_RESET = 8;
 constexpr uint8_t STATE_ERROR = 10;
 
 constexpr int WAITS_MAX = 2000;   // GETSTATUS answers "busy" this many times at most: a device that never ends
+constexpr uint32_t POLL_MAX_MS = 1000;   // the device asks for the wait on 24 bits: a wrong value would sleep for hours
 constexpr int GONE_WAITS = 30;   // x 100 ms: how long a device that resets takes to leave the bus
 
 constexpr uint32_t R4_RAM_START = 0x20000000;
@@ -48,6 +49,14 @@ bool getStatus(DfuTransport &transport, Status &status) {
   status.pollMs = answer[1] | (answer[2] << 8) | ((uint32_t)answer[3] << 16);
   status.state = answer[4];
   return true;
+}
+
+// How long to wait before the next GETSTATUS
+uint32_t pollDelay(const Status &status) {
+  if (status.pollMs == 0) {
+    return 1;
+  }
+  return status.pollMs < POLL_MAX_MS ? status.pollMs : POLL_MAX_MS;
 }
 
 uint32_t word(const uint8_t *at) {
@@ -130,7 +139,7 @@ const char *dfuDownload(DfuTransport &transport, const DfuInterface &dfu, const 
       if ((status.state != STATE_DNBUSY && status.state != STATE_DNLOAD_SYNC) || wait >= WAITS_MAX) {
         return "the bootloader did not finish a block";
       }
-      transport.sleepMs(status.pollMs ? status.pollMs : 1);
+      transport.sleepMs(pollDelay(status));
     }
     done += length;
     if (progress) {
@@ -166,7 +175,7 @@ const char *dfuDownload(DfuTransport &transport, const DfuInterface &dfu, const 
     if (status.state != STATE_MANIFEST_SYNC && status.state != STATE_MANIFEST) {
       return "the bootloader did not finish the download";
     }
-    transport.sleepMs(status.pollMs ? status.pollMs : 1);
+    transport.sleepMs(pollDelay(status));
   }
   return "the bootloader did not finish the download";
 }

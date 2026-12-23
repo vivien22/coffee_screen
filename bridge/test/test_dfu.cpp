@@ -35,6 +35,7 @@ class FakeDevice : public DfuTransport {
     uint8_t state = 2;
     int busyLeft = 0;
     int busyPerBlock = 2;
+    uint32_t pollMs = 5;
     int failAtBlock = -1;      // answers an error status on that block
     uint16_t transferSize = 64;
     bool detached = false;
@@ -75,7 +76,9 @@ class FakeDevice : public DfuTransport {
       }
       memset(data, 0, 6);
       data[0] = state == 10 ? 0x0A : 0;
-      data[1] = 5;   // poll 5 ms
+      data[1] = (uint8_t)pollMs;
+      data[2] = (uint8_t)(pollMs >> 8);
+      data[3] = (uint8_t)(pollMs >> 16);
       data[4] = state;
       return true;
     }
@@ -133,6 +136,12 @@ int main() {
   FakeDevice stuck;
   stuck.busyPerBlock = 1000000;
   CHECK(dfuDownload(stuck, dfu, image.data(), 64, nullptr, nullptr) != nullptr);
+
+  // A wrong poll time (24 bits: up to 4.6 hours) is waited 1 s at most
+  FakeDevice wrongPoll;
+  wrongPoll.pollMs = 0xFFFFFF;
+  CHECK(dfuDownload(wrongPoll, dfu, image.data(), 64, nullptr, nullptr) == nullptr);
+  CHECK(wrongPoll.slept > 0 && wrongPoll.slept <= 10000);
 
   // The checks of a Nano R4 sketch: the real start of coffee_screen (stack 0x20007f00, reset 0x1ef99)
   std::vector<uint8_t> sketch(175740, 0);
