@@ -54,8 +54,8 @@ void prepareArc() {
 }
 
 // The color of each of the 16 opacities of a pixel of the ring, for a look
-static void arcShades(ArcLook look, uint16_t *shades) {
-  const int32_t percent = look == ARC_FAINT ? ARC_TRACK_PERCENT : 0;
+static void arcShades(ArcLook look, uint8_t fading, uint16_t *shades) {
+  const int32_t percent = look == ARC_OFF ? 0 : ARC_TRACK_PERCENT + (look == ARC_FADING ? (100 - ARC_TRACK_PERCENT) * fading / 255 : 0);
   for (uint8_t level = 0; level < 16; level++) {
     if (look == ARC_LIT) {
       shades[level] = BLEND_COLOR(level);
@@ -100,10 +100,10 @@ static void drawArcQuarter(const ArcLook *looks, const uint16_t (*shades)[16], b
   }
 }
 
-void drawArc(const ArcLook *looks) {
+void drawArc(const ArcLook *looks, uint8_t fading) {
   uint16_t shades[ARC_KEEP][16];
   for (uint8_t look = 0; look < ARC_KEEP; look++) {
-    arcShades((ArcLook)look, shades[look]);
+    arcShades((ArcLook)look, fading, shades[look]);
   }
 
   screen().startWrite();

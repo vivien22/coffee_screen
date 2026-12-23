@@ -204,7 +204,9 @@ In the settings mode the same ring says where the user is (2026-12-23). It does 
   goes from 85 to 100 °C.
 
 The parts appear **at once**: at the entry, over the ring filled by the hold of the encoder, at each click of the navigation (two parts
-change) and when an edit ends. Leaving the mode erases the ring at once. Only the gauge moves: when an edit starts it **grows from 12
+change) and when an edit ends. The lit part alone **fades in**, with the row of its parameter: the old part is faint at once, the new one is
+seen at once a little brighter than the others, then comes up to the full color with the row, by the same curve (`fadeInLevel()`, `FADE_OUT_MS`
+and `FADE_IN_MS`, after `NAVIGATION_SETTLE_MS`). Another click starts it again on the next part. Leaving the mode erases the ring at once. The gauge does not fade, it moves: when an edit starts it **grows from 12
 o'clock** to the value, then it **glides** from where it is to each new value, always in `SETTINGS_RING_GLIDE_MS` (250 ms) whatever the
 distance, at most `ARC_SEGMENTS_PER_UPDATE` steps per pass. A new value during a glide starts the time again from where the gauge is.
 
@@ -1517,7 +1519,7 @@ mock of the flow sensor in `test/mock`. The Arduino API that all the tests share
 
 The progress arc has `test_arc` (the ring between its two radii, each segment at its angle, the same pixels whatever the cuts, a clean erase),
 and the ring of the settings mode `test_settings_ring` (the parts and the gap for every count, the gauge of every parameter, the time of
-its glide, the whole ring never in the same pass as the rows, and the ring drawn step by step equal to a fresh one).
+its glide, the fade in of the lit part with its row, the whole ring never in the same pass as the rows, and the ring drawn step by step equal to a fresh one).
 The screen animations have their own tests: `test_roll` (the rolling digits), `test_fade` (fade out / fade in of a parameter or of
 the mode, frame by frame), `test_fade_random` (random pushes and phase changes, then the screen must equal the one of quiet ones) and
 `test_fade_machine` (the same during a whole extraction and its flush, with the phases and the return to ready, against a full redraw) and `test_backlight` (the fade of the

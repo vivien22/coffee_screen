@@ -1,6 +1,7 @@
 // ScreenController.cpp: dirty flags and the redraw rules (what is drawn, when).
 
 #include "ScreenController.h"
+#include "FadeLevel.h"
 #include "../../common/config/Config.h"
 #include "Display.h"
 
@@ -255,11 +256,13 @@ void ScreenController::update(uint32_t now) {
     settleNavigation();   // the turning paused: the parameter reached is drawn
   }
   updateGraph();   // before the rows: what they draw finds its place
-  stepFades(now);
+  const bool fadeDrawn = stepFades(now);
   stepSettingsBlink(now);
   render(now);
   stepRolls(now);
-  stepRing(ARC_SEGMENTS_PER_UPDATE);
+  if (!fadeDrawn) {   // (a frame of a row and a frame of the ring: not in the same pass)
+    stepRing(ARC_SEGMENTS_PER_UPDATE);
+  }
 }
 
 void ScreenController::stepRing(uint8_t most) {
@@ -1142,7 +1145,8 @@ void ScreenController::finishFades() {
 }
 
 // Draws the next frame of each fade in progress, when it is due; at the end of a fade the row is drawn as it is.
-void ScreenController::stepFades(uint32_t now) {
+bool ScreenController::stepFades(uint32_t now) {
+  bool drawn = false;
   for (uint8_t row = 0; row < ROW_COUNT; row++) {
     Fade &fade = fade_[row];
     if (!fade.active) {
@@ -1174,6 +1178,7 @@ void ScreenController::stepFades(uint32_t now) {
         forgetField(row);
       }
       dirty_ |= dirtyOf((Row)row);
+      drawn = true;   // (by render(), in this pass)
       if (row == ROW_TEMPERATURE) {
         temperatureErrorShown_ = false;
       }
@@ -1191,11 +1196,7 @@ void ScreenController::stepFades(uint32_t now) {
       // the old row goes dark linearly, and is dark (0) for the last frame of its phase
       level = elapsed >= FADE_OUT_MS ? 0 : (uint8_t)(255 - 255 * elapsed / (FADE_OUT_MS ? FADE_OUT_MS : 1));
     } else {
-      // the new row comes up, ease-out: fast first, slow at the end
-      const uint32_t remaining = 255 - (elapsed - FADE_OUT_MS) * 255 / FADE_IN_MS;
-      const uint32_t eased = 255 - remaining * remaining * remaining / (255 * 255);   // 0 to 255
-      const uint32_t start = 255 * FADE_IN_START_PERCENT / 100;
-      level = (uint8_t)(start + eased * (255 - start) / 255);
+      level = fadeInLevel(elapsed - FADE_OUT_MS);
     }
     // The look that comes in shows the number as it is now (the countdown of a phase goes on while its tag fades in). A new number has
     // another width: that frame is drawn whole, erased first, like the first one of a phase.
@@ -1219,7 +1220,9 @@ void ScreenController::stepFades(uint32_t now) {
     fade.dimming = dimming;
     fade.level = level;
     drawLook((Row)row, dimming ? fade.from : fade.to, level, newPhase);
+    drawn = true;
   }
+  return drawn;
 }
 
 // ------------------------------------------------------------

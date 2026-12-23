@@ -91,8 +91,11 @@ static int changed(const std::string &a, const std::string &b) {
 
 static std::string repeated(char c, int n) { return std::string(n, c); }
 
-// Long enough for the longest glide
-static void settle(ScreenRig &sc) { pass(sc, SETTINGS_RING_GLIDE_MS / 5 + 5); }
+// How long after a click the lit part has faded in, with the row of its parameter
+static const unsigned long FADED_IN_MS = NAVIGATION_SETTLE_MS + FADE_OUT_MS + FADE_IN_MS;
+
+// Long enough for the longest glide and for the fade in
+static void settle(ScreenRig &sc) { pass(sc, FADED_IN_MS / 5 + 5); }
 
 int main() {
   // ---- the parts, for every count: they follow each other from 12 o'clock, one slice of background after each, equal to a slice
@@ -204,16 +207,18 @@ int main() {
     ready(sc);
     sc.setSettingsMode(true);
     sc.showSettingsParts(7, 2);
-    pass(sc);
+    settle(sc);
     const std::string before = ring();
     sc.showSettingsParts(7, 3);
     pass(sc);
+    CHECK(ring().find('#') == std::string::npos);   // the old part is faint at once, the new one comes up
+    settle(sc);
     const std::string after = ring();
     const int first = 2 * ARC_SEGMENTS / 7, last = 4 * ARC_SEGMENTS / 7;
     CHECK(after.substr(0, first) == before.substr(0, first) && after.substr(last) == before.substr(last));
     CHECK(abs(std::count(after.begin(), after.end(), '#') - std::count(before.begin(), before.end(), '#')) <= 1 && after != before);
     sc.showSettingsParts(7, 2);
-    pass(sc);
+    settle(sc);
     CHECK(ring() == before);
   }
 
@@ -230,7 +235,10 @@ int main() {
     sc.setSettingsMode(true);
     sc.showSettingsParts(7, 0);
     pass(sc);
-    const std::string parts = ring();
+    std::string parts = ring();
+    CHECK(std::count(parts.begin(), parts.end(), ' ') == 7 && std::count(parts.begin(), parts.end(), '-') == 200);   // the lit one is on its way
+    settle(sc);
+    parts = ring();
     CHECK(std::count(parts.begin(), parts.end(), ' ') == 7 && std::count(parts.begin(), parts.end(), '#') == 33);
     sc.setSettingsMode(false);
     pass(sc);
@@ -238,7 +246,7 @@ int main() {
 
     sc.setSettingsMode(true);
     sc.showSettingsParts(7, 0);
-    pass(sc);
+    settle(sc);
     CHECK(ring() == parts);
     sc.showSettingsGauge(700);
     pass(sc, 20);   // in the middle of a glide
@@ -248,6 +256,69 @@ int main() {
     CHECK(ringPixels() == none);
     pass(sc);
     CHECK(ring() == repeated('#', 9) + repeated('-', ARC_SEGMENTS - 9));
+  }
+
+  // ---- the fade in of the lit part: with the row of its parameter, by the same curve, that part alone, and never in the pass of a frame of a row
+  {
+    const auto brightness = [](int slice) {   // the green of the pixel in the middle of a slice, in the 64 levels of the screen
+      const double angle = (slice + 0.5) * 2 * 3.14159265358979 / ARC_SEGMENTS, radius = ARC_OUTER_RADIUS - ARC_WIDTH / 2;
+      return (frameBuffer[(int)floor(120 - radius * cos(angle)) * 240 + (int)floor(120 + radius * sin(angle))] >> 5) & 0x3F;
+    };
+    const auto rows = [] {
+      std::vector<uint16_t> pixels;
+      for (int y = 40; y < 200; y++) pixels.insert(pixels.end(), frameBuffer + y * 240 + 50, frameBuffer + y * 240 + 190);
+      return pixels;
+    };
+    ScreenRig sc;
+    ready(sc);
+    sc.setSettingsMode(true);
+    sc.showSettingsRing(false);
+    settle(sc);
+    const int lit = brightness(10), faint = brightness(50);
+
+    for (int click = 0; click < 7; click++) {
+      sc.moveSelection(1);
+      sc.showSettingsRing(false);
+      const int count = sc.editor.cycleCount(), place = sc.editor.cyclePlace();
+      const int first = place * ARC_SEGMENTS / count, last = (place + 1) * ARC_SEGMENTS / count, middle = (first + last) / 2;
+      pass(sc);
+      const unsigned long start = t;
+      const int least = brightness(middle);
+      CHECK(least > faint + 3 && least < lit / 2);   // seen at once, far from lit
+      int before = least, frames = 0;
+      unsigned long rowOver = 0, partOver = 0;
+      while (t - start < FADED_IN_MS + 200) {
+        const std::string slices = ring();
+        const std::vector<uint16_t> text = rows(), circle = ringPixels();
+        screenTraffic() = ScreenTraffic();
+        pass(sc);
+        const int now = brightness(middle);
+        CHECK(now >= before && !(ringPixels() != circle && rows() != text));
+        CHECK(ring().substr(0, first) == slices.substr(0, first) && ring().substr(last) == slices.substr(last));
+        frames += ringPixels() != circle;
+        if (now == lit && partOver == 0) partOver = t - start;
+        if (sc.animating()) rowOver = t - start;
+        if (t - start < NAVIGATION_SETTLE_MS + FADE_OUT_MS) CHECK(now == least);
+        before = now;
+      }
+      CHECK(ring().substr(first, last - 1 - first) == repeated('#', last - 1 - first));
+      CHECK(frames >= 5 && frames <= 20);
+      CHECK(abs((int)partOver - (int)FADED_IN_MS) <= 60 && (rowOver == 0 || abs((int)partOver - (int)rowOver) <= 60));
+    }
+
+    // a fast turn: always one part above the others, the one reached, and its fade starts again
+    for (int click = 0; click < 20; click++) {
+      sc.moveSelection(1);
+      sc.showSettingsRing(false);
+      pass(sc, 8);
+      const std::string slices = ring();
+      const int count = sc.editor.cycleCount(), place = sc.editor.cyclePlace();
+      for (int part = 0; part < count; part++) {
+        CHECK(slices[part * ARC_SEGMENTS / count + 5] == (part == place ? '?' : '-'));
+      }
+    }
+    settle(sc);
+    CHECK(ring().find('?') == std::string::npos);
   }
 
   // ---- the gauge: the faint circle at once and nothing lit when an edit starts, then up to the value in SETTINGS_RING_GLIDE_MS; the same time
@@ -356,7 +427,8 @@ int main() {
         const std::string before = ring();
         screenTraffic() = ScreenTraffic();
         pass(sc);
-        const bool whole = changed(before, ring()) > ARC_SEGMENTS_PER_UPDATE;
+        const std::string after = ring();
+        const bool whole = changed(before, after) > ARC_SEGMENTS_PER_UPDATE;
         long &pixels = whole ? ringPixelsMost : rowsPixelsMost, &windows = whole ? ringWindowsMost : rowsWindowsMost;
         pixels = max(pixels, screenTraffic().pixels);
         windows = max(windows, screenTraffic().windows);
@@ -399,7 +471,7 @@ int main() {
     CHECK(rowsPixelsMost <= ROWS_PIXELS_MAX && rowsWindowsMost <= ROWS_WINDOWS_MAX);
   }
 
-  // ---- the property: whatever comes, at any moment of a glide, the ring ends as a fresh screen draws it
+  // ---- the property: whatever comes, at any moment of a glide or of a fade, the ring ends as a fresh screen draws it
   for (int round = 0; round < 150; round++) {
     ScreenRig sc;
     ready(sc);

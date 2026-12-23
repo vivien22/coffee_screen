@@ -2,6 +2,7 @@
 
 #include "ProgressRing.h"
 #include <string.h>
+#include "FadeLevel.h"
 
 // The ring is erased, or changes what it shows in the settings mode
 bool ProgressRing::changesAtOnce(bool settingsMode) const {
@@ -16,6 +17,7 @@ void ProgressRing::step(uint8_t most, bool settingsMode) {
     changed_ = false;
     arcShown_ = 0;
     moveGauge(most);
+    fadeLitPart(most);
     drawChanges(true);
     return;
   }
@@ -41,15 +43,42 @@ void ProgressRing::moveGauge(uint8_t most) {
   gaugeSlices_ += constrain(place - gaugeSlices_, -(int16_t)most, (int16_t)most);
 }
 
+// The lit part comes up with the row of its parameter, which waits for the end of the turn, then for the fade out of the old row. Until
+// then it has the brightness of the first frame: a fast turn shows where it is.
+void ProgressRing::fadeLitPart(uint8_t most) {
+  static const uint32_t WAIT_MS = NAVIGATION_SETTLE_MS + FADE_OUT_MS;
+  if (fadeLevel_ == 255) {
+    return;
+  }
+
+  const uint32_t elapsed = millis() - fadeStart_;
+  uint8_t level = 255;
+  if (elapsed < WAIT_MS + FADE_IN_MS && most < ARC_SEGMENTS) {
+    const uint32_t in = elapsed < WAIT_MS ? 0 : elapsed - WAIT_MS;
+    level = fadeInLevel(in - in % FADE_FRAME_MS);
+    if (level < fadeLevel_ + 8) {
+      return;   // hardly different from the last frame
+    }
+  }
+  fadeLevel_ = level;
+  for (ArcLook &look : shown_) {
+    look = look == ARC_FADING ? ARC_KEEP : look;   // at another brightness: to be drawn again
+  }
+}
+
 // The slices that are not what they should be, in ONE drawing: each one goes through the pixels of the ring, a long pass comes from several
 void ProgressRing::drawChanges(bool settingsMode) {
   ArcLook looks[ARC_SEGMENTS];
+  bool changes = false;
   for (uint8_t slice = 0; slice < ARC_SEGMENTS; slice++) {
     const ArcLook look = settingsMode ? settingsLook(slice) : slice < arcShown_ ? ARC_LIT : ARC_FAINT;
     looks[slice] = look == shown_[slice] ? ARC_KEEP : look;
+    changes = changes || look != shown_[slice];
     shown_[slice] = look;
   }
-  drawArc(looks);
+  if (changes) {
+    drawArc(looks, fadeLevel_);
+  }
 }
 
 // In whole numbers only. The part k goes from the slice k x ARC_SEGMENTS / parts_ (rounded down) to the one before the next part: when the
@@ -66,11 +95,19 @@ ArcLook ProgressRing::settingsLook(uint8_t slice) const {
   if (slice + 1 == next) {
     return ARC_OFF;
   }
-  return part == place_ ? ARC_LIT : ARC_FAINT;
+  if (part != place_) {
+    return ARC_FAINT;
+  }
+  return fadeLevel_ == 255 ? ARC_LIT : ARC_FADING;
 }
 
 void ProgressRing::showParts(uint8_t count, uint8_t place) {
-  changed_ = changed_ || gauge_ || count != parts_ || place != place_;
+  if (settingsShown_ && !gauge_ && count == parts_ && place == place_) {
+    return;
+  }
+  changed_ = true;
+  fadeStart_ = millis();
+  fadeLevel_ = FADE_OUT_MS + FADE_IN_MS > 0 ? fadeInLevel(0) : 255;
   gauge_ = false;
   parts_ = count;
   place_ = place;

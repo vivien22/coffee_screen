@@ -476,7 +476,7 @@ int main() {
     for (bool editing : {false, true}) {
       sc.setSettingsBlink(editing);
       sc.showSettingsRing(editing);
-      run(sc, SETTINGS_RING_GLIDE_MS + 150);
+      run(sc, NAVIGATION_SETTLE_MS + FADE_OUT_MS + FADE_IN_MS + 100);   // (the glide of the gauge is shorter)
       const Picture settled = ring();
       bool still = true;
       int hidden = 0;

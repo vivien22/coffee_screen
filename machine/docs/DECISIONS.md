@@ -100,6 +100,11 @@ entries: add the new one and mark the old one superseded.
   geometry is computed once at start-up, for a quarter of the ring (the other three are its mirrors), with the segment and the opacity
   of each pixel; `drawArc()` takes the look of every segment and draws them all in one traversal, in whole numbers. The tests count
   the drawings of a pass (`bursts` of the GFX stub).
+- **2026-12-23, asked by the user after the trial (the behaviour as a whole is liked).** The part of the ring that says which parameter is
+  reached fades in, in place of lighting at once. Choices of the assistant, to be confirmed by the user: the same timings and the same curve as
+  the row of the parameter, so both come up together, at the entry and at the end of an edit too; the old part goes at once; during the
+  turn and the fade out of the row (130 ms) the part reached already has the brightness of the first frame (20 % of the way from faint
+  to lit), so that a fast turn shows where it is. The gauge does not fade. A frame of the ring and a frame of a row are never in the same pass.
 
 ## 2. Profiles and the profile screen
 
