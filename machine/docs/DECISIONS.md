@@ -284,6 +284,9 @@ entries: add the new one and mark the old one superseded.
   of a profile change rarely, with or without a limit, and the learning adjusts to those selected: a delay learned even while they are
   being tuned probably does better than none. One delay per profile, no second one for the limited mode. Unchanged: a flow under 2 ml/s at the
   stop (0.5 g/s on the scale) teaches nothing, so a limit under 2 ml/s teaches nothing without the scale.
+- **2026-12-24, decided by the user: an extraction that ends on the DURATION of its last phase teaches nothing.** When the last phase of a
+  profile ("Adaptive") reaches its duration before the target, the drops after the stop are not counted, the stop delay is not learned
+  (nor the loss corrected: the code already did both). This is wanted, not a defect: an extraction that stops on the time probably had a problem.
 - **2026-12-07, asked by the user.** The learning gains are phone settings: `flowgain` (0.3) and `scalegain` (0.5, was a fixed 0.3).
   The learned stop delays themselves too (`flowstop`, `scalestop`: first read only, then editable), and `barloss`.
 - **2026-12-21.** The warm up by a long or double push is armed as soon as nothing ran BEFORE the push, without asking the machine

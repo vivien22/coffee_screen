@@ -822,6 +822,10 @@ stateDiagram-v2
 | FLUSHING | on | open | the flush time is over, or a push |
 | MANUAL | on | open | a push |
 
+The last phase of a profile may have a duration ("Adaptive"). When it is reached before the target the extraction ends there: the drops
+after the stop are not counted and nothing is learned from it (neither the stop delay nor the loss), on purpose: an extraction
+that stops on the time probably had a problem.
+
 A phase whose setting is 0 is skipped. The valve is opened **before** the pump starts and closed **after**
 it stops: the pump never pushes against a closed valve.
 
