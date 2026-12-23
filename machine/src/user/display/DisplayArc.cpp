@@ -81,7 +81,7 @@ static void walkArc(uint8_t first, uint8_t last, bool record) {
               uint16_t segment = (uint16_t)(angle * ARC_SEGMENTS / ARC_TWO_PI);
               if (segment >= ARC_SEGMENTS) segment = 0;
               if (segment >= first && segment < last) {
-                const float level = (coverage >= 1.0f ? 1.0f : coverage) * ARC_BRIGHTNESS_PERCENT / 100.0f;   // edges and body, a little darker than the icons
+                const float level = (coverage >= 1.0f ? 1.0f : coverage) * ARC_BRIGHTNESS_PERCENT / 100.0f;   // edges and body, in the color of the icons
                 opacity = (uint8_t)(level * 15.0f + 0.5f);
               }
             }

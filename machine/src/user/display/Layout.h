@@ -28,8 +28,8 @@
 // The content stays 12 px inside it: its farthest point is the end of the tags FLUSH / WARM, at 100 from the middle (test_arc).
 #define ARC_OUTER_RADIUS              120.0f   // the screen is 240 px wide: its edge is at 120
 #define ARC_WIDTH                     8.0f    // the inner edge is at 112 from the middle
-#define ARC_BRIGHTNESS_PERCENT        80      // the arc is a little darker than the icons (100 = the color of the icons)
-#define ARC_TRACK_PERCENT             18      // the full circle shown faint under the arc while it grows (of the color of the icons; 0 = none)
+#define ARC_BRIGHTNESS_PERCENT        100     // the arc has the color of the icons (below 100 = darker)
+#define ARC_TRACK_PERCENT             14      // the full circle shown faint under the arc while it grows (of the color of the icons; 0 = none)
 #define ICON_CLOCK_X                  63   // between the axis of the thermometer and the one of the number
 #define ICON_CLOCK_Y                  161
 // The welcome picture of the start-up: in the middle of the screen

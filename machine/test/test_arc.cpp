@@ -25,7 +25,7 @@ static double angleOf(int x, int y) {
 
 int main() {
   beginDisplay();
-  // the body of the ring: the icon color at ARC_BRIGHTNESS_PERCENT over the background (the most frequent color of a part of the ring)
+  // the body of the ring: the icon color (ARC_BRIGHTNESS_PERCENT = 100) over the background (the most frequent color of a part of the ring)
   drawArcSegments(0, 8);
   uint16_t arcBody = 0;
   {
@@ -37,7 +37,7 @@ int main() {
       if (n > best) { best = n; arcBody = frameBuffer[i]; }
     }
   }
-  CHECK(arcBody != COLOR_ICON && arcBody != COLOR_BG);   // a little darker than the icons, not the background
+  CHECK(arcBody == COLOR_ICON);   // the color of the icons
   eraseArc();
   const Picture clear = snapshot();
 
