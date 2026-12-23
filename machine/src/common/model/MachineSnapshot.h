@@ -59,6 +59,7 @@ struct MachineSnapshot {
   // ----- Tank -----
   bool waterSensor = false;         // the water level sensor was detected at the start
   int8_t waterPercent = -1;         // the level, measured at rest and kept while water runs; -1 = not known
+  bool tankEmpty = false;           // nothing that needs water starts (MachineControl::tankEmpty()): the drop blinks, to say why
 
   // ----- Scale -----
   bool scaleReady = false;          // weights arrive: the target at rest is a weight

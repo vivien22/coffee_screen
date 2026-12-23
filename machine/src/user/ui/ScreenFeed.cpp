@@ -119,7 +119,7 @@ void ScreenFeed::showExtraction(const MachineSnapshot &s) {
   wasSettling_ = s.settlePending;
 
   screen_.showWaterLevel(s.waterPercent);
-  screen_.showNoWater(s.noWaterError || s.waterPercent == 0);   // the drop blinks until the error is cleared, and while the tank is at 0 %
+  screen_.showNoWater(s.noWaterError || s.tankEmpty);   // the drop blinks until the error is cleared, and while the tank is empty
 
   // The unit of the volume: "g" while the volume shown is a weight. An extraction (and its result, also during the flush after it):
   // weighed by the scale to its end or not. At rest: the scale is there, so the target is a weight. The warm up counts the water (ml).

@@ -328,6 +328,7 @@ void MachineControl::takeSnapshot(uint32_t now) {
 
   s.waterSensor = waterLevel_.present();
   s.waterPercent = waterLevel_.percent(settings_.tankFullMm, settings_.tankEmptyMm);
+  s.tankEmpty = tankEmpty();
 
   s.scaleReady = cup_.scaleReady(now);
   s.scaleShown = cup_.scaleShown(now);
