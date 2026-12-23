@@ -15,7 +15,8 @@
     - Every DIMMER_CHECK_MS the frequency (0x20) and the level (0x10) are read in turn: a module that lost its level (it restarted)
       gets it again.
     - A module that started before the mains gives 0 Hz: it is reset (command register 0x01 = 0x01, at most every
-      DIMMER_RESET_EVERY_MS, nothing sent for DIMMER_RESET_WAIT_MS) and measures the mains again.
+      DIMMER_RESET_EVERY_MS, nothing sent for DIMMER_RESET_WAIT_MS) and measures the mains again. A single 0 between good readings
+      resets nothing: after a good one, two in a row are needed.
     - A failed operation (no acknowledge, or a value that makes no sense) is tried again after DIMMER_RETRY_MS.
     - SILENT: no good operation for DIMMER_SILENT_MS and DIMMER_SILENT_MISSED failed in a row. The machine then stops the pump
       (silent()). The driver keeps asking, every DIMMER_SILENT_RETRY_MS: a good answer ends the silence.

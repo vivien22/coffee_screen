@@ -855,6 +855,9 @@ entries: add the new one and mark the old one superseded.
   on the HARDWARE I2C, D1 = SDA / D0 = SCL, open drain, external 10 k pull-ups NEEDED; the pump runs on it (stated by the user
   2026-12-19). Powered up without the mains it answers 0 Hz until a reset: no relay before its L, the pump SSR is between its OUT
   and the pump.
+- **2026-12-24, found by a review.** Once the dimmer has given a good frequency, it takes TWO readings of 0 Hz in a row (about 2 s) to
+  reset it. One was enough: a single stray 0 during an extraction reset the module, which restarts at 0 %, and the pump gave nothing for 3
+  s. Before any good reading (powered before the mains) and after a silence, the first 0 still resets.
 - **2026-12-08, chosen by the user.** A4 is reserved for a water level sensor of the tank: HC-SR04P in one wire mode (over its I2C
   mode). Nothing coded. (Superseded 2026-12-23, next entry: I2C, A4 is free.)
 - **2026-12-23, decided by the user: the water level sensor of the tank is a Joy-IT SEN-US01 (HC-SR04P) in I2C**, on the bus of the pump

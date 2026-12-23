@@ -1415,7 +1415,8 @@ the vibration pump (Olab Silent Green K09541, 38 W) by phase angle, 0 to 100 %. 
   phase in the profile (`docs/profiles/current_auto.json`: 100 % in the pre-infusion and the extraction), 100 % when it runs otherwise, the level of the flow limit in RUNNING); the driver writes it
   (register 0x10) whenever it differs from the one confirmed, and reads it back 150 ms later. Every second it reads the frequency and
   the level in turn: a module that lost its level (it restarted) gets it again, a module that answers 0 Hz (the mains came after its
-  5 V) is reset (register 0x01 = 1, at most every 10 s, nothing sent for 3 s after). A failed operation is tried again 100 ms later.
+  5 V) is reset (register 0x01 = 1, at most every 10 s, nothing sent for 3 s after). After a good frequency, one 0 Hz alone resets
+  nothing: it takes two in a row. A failed operation is tried again 100 ms later.
   Constants `DIMMER_*` and `PUMP_LEVEL_*` in `Config.h`.
 - **A dimmer that does not answer any more:** after 3 s without a good operation and 3 failed in a row the driver is SILENT. The pump
   stops, the extraction ends in error (reason `DIMMER` in the journal); the module is still asked every second and a good answer ends
