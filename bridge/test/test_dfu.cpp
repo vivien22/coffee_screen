@@ -224,19 +224,30 @@ static void testTries() {
   }
   CHECK(closed.holds(closed.old));
 
-  // Written, but the sketch never comes on the USB, or answers no version: not done
+  // Written, but the sketch never comes on the USB: not done
   FakeR4 mute = machineOn();
-  FakeR4 silent = machineOn();
-  silent.answers = false;
-  tries = 0;
-  CHECK(!update(silent, tries) && tries == 1 && says(silent, "next start"));
-  tries = 0;
-  CHECK(update(silent, tries, "unknown"));   // an image without a version: nothing to compare
   mute.restart(true);
   mute.sleepMs(700);
   mute.mute = true;
   tries = 0;
   CHECK(!update(mute, tries) && tries == 1 && says(mute, "double tap"));
+
+  // Any image is accepted: without a version, or with a firmware that does not answer, the R4 back on the USB is enough
+  FakeR4 noVersion = machineOn();
+  tries = 0;
+  CHECK(update(noVersion, tries, UNKNOWN_VERSION) && tries == 1 && noVersion.holds(noVersion.image));
+  FakeR4 silent = machineOn();
+  silent.answers = false;
+  tries = 0;
+  CHECK(update(silent, tries) && tries == 1 && says(silent, "done"));
+
+  // It answers another version: not done, and not for ever
+  FakeR4 other = machineOn();
+  tries = 0;
+  for (int start = 1; start <= 3; start++) {
+    CHECK(!update(other, tries, "another") && tries == start);
+  }
+  CHECK(says(other, "dropped"));
 }
 
 int main() {

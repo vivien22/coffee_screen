@@ -271,7 +271,8 @@ bridge was a repository of its own (github.com/vivien22/esp32_bridge, archived) 
   The file must come as a multipart form (`-F`); any other body (`--data-binary`) is refused with 415, here and on `/app`.
   The bridge checks it is a Nano R4 sketch, restarts the R4 into its bootloader (1200 baud, DTR low) and writes it by DFU
   (`updateR4()` in `lib/UsbCdcHost/src/DfuProtocol.*`): about 10 s (8 s measured before the last checks were added); `/state` follows it (`update`, `updatePercent`, `usb`). It is
-  `done` once the R4 runs and answers the version of the image. The settings and the journal of the R4 (data flash) are kept.
+  `done` once the R4 is back on the USB and answers the version of the image (an image without a version, or a firmware that does
+  not answer `v`: back on the USB is enough). The settings and the journal of the R4 (data flash) are kept.
   The answer (202) starts with `STARTED:` when the R4 is there, `PENDING:` when it is absent (the machine is off): the image is
   then kept in the PSRAM, with a copy in the flash (LittleFS, the `spiffs` partition: a restart of the bridge keeps it, with its
   tries), and written 3 s after the R4 comes back. It stays pending until the R4 runs it, 3 tries at most, then it is dropped: send

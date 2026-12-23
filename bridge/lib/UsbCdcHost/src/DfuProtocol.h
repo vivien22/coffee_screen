@@ -51,7 +51,7 @@ class R4Link {
     virtual bool running() = 0;              // its sketch is on the USB
     virtual bool rebootToBootloader() = 0;
     virtual void askVersion() = 0;           // the answer comes later in version()
-    virtual const char *version() = 0;
+    virtual const char *version() = 0;       // UNKNOWN_VERSION until then
     virtual void saveTries() = 0;            // the count of tries has just changed
     virtual void say(const char *text) = 0;  // for the page: 160 characters with the zero
 };
@@ -59,13 +59,13 @@ class R4Link {
 struct R4Image {
   const uint8_t *data;
   size_t size;
-  const char *version;   // "unknown": not compared
+  const char *version;   // UNKNOWN_VERSION: not compared
 };
 
 static const int R4_UPDATE_TRIES = 3;
 
 // Writes the image, again at once while the R4 waits in its bootloader, R4_UPDATE_TRIES tries in all (tries: those already used).
-// True once the R4 runs the image and answers its version. dfu is read after the bootloader came: it may change until then.
+// True once the R4 is back on the USB with its new sketch, unless it answers another version than the one of the image. dfu is read after the bootloader came: it may change until then.
 bool updateR4(R4Link &r4, DfuTransport &transport, const DfuInterface &dfu, const R4Image &image, int &tries, DfuProgress progress);
 
 // A sketch for the Nano R4 (RA4M1): placed at 0x4000 after its bootloader, its stack in the 32 KB of RAM. nullptr if it looks right,
@@ -76,6 +76,7 @@ const char *checkR4Image(const uint8_t *image, size_t size);
 // answers the command v with the line "VERSION <version>". A version is 1 to VERSION_SIZE - 1 characters among letters, digits and
 // " .:+_-" (no quote: it goes into the JSON of /state as it is).
 static const size_t VERSION_SIZE = 48;
+static const char *const UNKNOWN_VERSION = "unknown";   // of an image that holds none, of an R4 that answers none
 
 // The version written in an image: false if it has none (a firmware older than the versions) or a wrong one
 bool findImageVersion(const uint8_t *image, size_t size, char *version, size_t versionSize);

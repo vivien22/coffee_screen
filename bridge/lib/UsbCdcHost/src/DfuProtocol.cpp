@@ -29,7 +29,7 @@ constexpr uint32_t BLOCK_MAX_MS = 5000;   // busy for longer than that with one 
 constexpr uint32_t LEAVE_MS = 3000;       // a device that restarts leaves the bus within that time...
 constexpr uint32_t BOOTLOADER_MS = 10000; // ...and its bootloader is there within that one
 constexpr uint32_t SKETCH_MS = 15000;     // the new sketch is on the USB
-constexpr uint32_t VERSION_MS = 10000;    // and says its version
+constexpr uint32_t VERSION_MS = 5000;     // and says its version, if it knows the question
 
 constexpr uint32_t R4_RAM_START = 0x20000000;
 constexpr uint32_t R4_RAM_END = 0x20008000;
@@ -251,8 +251,8 @@ static const char *tryUpdate(R4Link &r4, DfuTransport &transport, const DfuInter
     return "written, but the R4 did not start";
   }
 
-  if (strcmp(image.version, "unknown") == 0) {
-    return nullptr;   // a firmware older than the versions: nothing to compare
+  if (strcmp(image.version, UNKNOWN_VERSION) == 0) {
+    return nullptr;   // any image is accepted: this one has nothing to compare
   }
   for (uint32_t waited = 0; waited < VERSION_MS; waited += 500) {
     r4.askVersion();
@@ -261,7 +261,8 @@ static const char *tryUpdate(R4Link &r4, DfuTransport &transport, const DfuInter
       return nullptr;
     }
   }
-  return "the R4 does not answer the new version";
+  // Silent: a firmware that does not know the question. It is on the USB, which is enough. Only another version is a failure.
+  return strcmp(r4.version(), UNKNOWN_VERSION) == 0 ? nullptr : "the R4 answers another version";
 }
 
 bool updateR4(R4Link &r4, DfuTransport &transport, const DfuInterface &dfu, const R4Image &image, int &tries, DfuProgress progress) {
