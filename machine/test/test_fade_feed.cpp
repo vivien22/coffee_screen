@@ -1,0 +1,148 @@
+// What ui/ScreenFeed shows when something leaves the screen for the target at rest, with the fades of the machine (test_machine is built
+// without them): the old number fades out with ITS unit, the target fades in with the one of the rest. The snapshots are made by hand;
+// the real ScreenFeed, ScreenController and display draw into the frame buffer of the GFX stub.
+#include <cstdio>
+#include <vector>
+#include "src/common/config/Config.h"
+#include "src/user/ui/ScreenFeed.h"
+#include "ScreenRig.h"   // the screen with the editor of the machine
+#include "src/user/display/Layout.h"
+#include "TestSupport.h"
+
+uint16_t frameBuffer[240 * 240];
+
+typedef std::vector<uint16_t> Picture;
+
+static Picture picture() {
+  return Picture(frameBuffer, frameBuffer + 240 * 240);
+}
+
+static Settings settings() {
+  Settings s = {};
+  s.profile = profileIndexOfSlot(0);
+  s.temperature = 93;
+  s.volume = 40;
+  s.loss = DEFAULT_LOSS_ML;
+  return s;
+}
+
+// The screen, what feeds it, and the snapshot given to it on every pass (one per millisecond)
+struct FedScreen {
+  ScreenRig screen;
+  UserInput input;
+  ScreenFeed feed{screen, screen.editor, input};
+  MachineSnapshot s;
+
+  FedScreen() {
+    screen.begin(settings());
+    screen.finishWelcome();
+    s.temperatureValid = true;
+    screen.showLiveTemperature(t, 92.4);
+    t += 2000;
+    screen.update(t);
+  }
+
+  void run(uint32_t ms) {
+    for (uint32_t i = 0; i < ms; i++) {
+      s.at = ++t;
+      feed.showExtraction(s);
+      screen.update(t);
+    }
+  }
+};
+
+static bool inVolumeRow(int i) {
+  const int x = i % 240, y = i / 240;
+  return x >= VOLUME_ZONE_X && x < VOLUME_ZONE_X + VOLUME_ZONE_WIDTH && y >= VOLUME_ZONE_Y && y < VOLUME_ZONE_Y + VOLUME_ZONE_HEIGHT;
+}
+
+// The volume row of the frame draws nothing outside of what the other picture draws there; ink: something is drawn
+static bool rowInside(const Picture &frame, const Picture &other, bool &ink) {
+  for (int i = 0; i < 240 * 240; i++) {
+    if (inVolumeRow(i) && frame[i] != COLOR_BG) {
+      ink = true;
+      if (other[i] == COLOR_BG) return false;
+    }
+  }
+  return true;
+}
+
+static bool sameRow(const Picture &a, const Picture &b) {
+  for (int i = 0; i < 240 * 240; i++) {
+    if (inVolumeRow(i) && a[i] != b[i]) return false;
+  }
+  return true;
+}
+
+// The rest screen with the target in g or in ml. A scale that is there shows its weight, except a moment after the target was turned.
+static void rest(FedScreen &m, bool scale) {
+  m.s.scaleReady = m.s.scaleShown = scale;
+  m.feed.targetTurned(t + 60000);
+}
+
+static Picture restPicture(bool scale) {
+  FedScreen m;
+  rest(m, scale);
+  m.run(1000);
+  return picture();
+}
+
+// From now on the snapshot is the one of the rest: every frame is the old row, then the target, each with its own unit
+static void leavesWithItsUnit(FedScreen &m, bool scale) {
+  const Picture before = picture(), after = restPicture(scale);
+  std::copy(before.begin(), before.end(), frameBuffer);   // (the other screen has drawn over this one)
+
+  bool oldSeen = false, targetSeen = false;
+  for (uint32_t ms = 1; ms <= FADE_OUT_MS + FADE_IN_MS + 100; ms++) {
+    m.run(1);
+    const bool leaving = ms <= FADE_OUT_MS;
+    CHECK(rowInside(picture(), leaving ? before : after, leaving ? oldSeen : targetSeen));
+  }
+  CHECK(oldSeen && targetSeen && sameRow(picture(), after));
+}
+
+// The recall of a past coffee is closed: it was weighed and the scale is off, or the reverse
+static void pastCoffeeCloses(bool weighed) {
+  static const uint8_t tenths[] = {10, 50, 90, 90, 40};
+  FedScreen m;
+  rest(m, !weighed);
+  m.run(1000);
+
+  PastCoffee &past = m.s.pastCoffee;
+  past.open = past.ready = true;
+  past.changes = 1;
+  past.grams = weighed;
+  past.volumeTenths = 424;
+  past.durationSeconds = 31;
+  past.curve.tenths = tenths;
+  past.curve.count = sizeof(tenths);
+  m.run(1000);
+
+  past.open = past.ready = false;
+  leavesWithItsUnit(m, !weighed);
+}
+
+// A warm up counts ml; the scale is there, so the target after it is in g
+static void warmUpEnds() {
+  FedScreen m;
+  rest(m, true);
+  m.run(1000);
+
+  m.s.active = true;
+  m.s.state = EXTRACTION_WARMING;
+  m.s.volumeTenths = 424;
+  m.s.durationSeconds = 12;
+  m.run(1000);
+
+  m.s.active = false;
+  m.s.state = EXTRACTION_FINISHED;
+  leavesWithItsUnit(m, true);
+}
+
+int main() {
+  pastCoffeeCloses(true);
+  pastCoffeeCloses(false);
+  warmUpEnds();
+  if (fails == 0) printf("test_fade_feed: ALL OK\n");
+  return fails ? 1 : 0;
+}

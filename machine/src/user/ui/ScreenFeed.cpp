@@ -135,7 +135,12 @@ void ScreenFeed::showExtraction(const MachineSnapshot &s) {
   } else {
     grams = s.scaleReady;
   }
-  screen_.showVolumeInGrams(grams);
+  // Except in the pass where a past coffee or a warm up leaves the screen: its number fades out with its own unit, and showReady(), below,
+  // brings the one of the rest with the target.
+  const bool targetComesBack = !extracting && (pastOver || warmJustEnded);
+  if (!targetComesBack) {
+    screen_.showVolumeInGrams(grams);
+  }
   // While weights arrive the screen is the display of the scale: its weight, to the tenth, as it is (tare it to read the coffee
   // alone), in place of the volume. Except while the target is being set: in the settings mode, and a moment after a turn.
   const bool targetSet = (input_.settingsMode() && editor_.active() == PARAMETER_VOLUME) || (int32_t)(targetShownUntil_ - now) > 0;
@@ -167,7 +172,7 @@ void ScreenFeed::showExtraction(const MachineSnapshot &s) {
       screen_.showReady();
     }
   } else if (warmJustEnded) {
-    screen_.showReady();   // the water of a warm up is not a result to keep on the screen
+    screen_.showReady(s.scaleReady);   // the water of a warm up is not a result to keep on the screen
   } else if (extracting || wasExtracting_) {
     const ExtractionState state = s.state;
     const bool shotPhase = state == EXTRACTION_PREINFUSION || state == EXTRACTION_PREINFUSION_WAIT || state == EXTRACTION_RUNNING;
@@ -246,7 +251,7 @@ void ScreenFeed::showExtraction(const MachineSnapshot &s) {
   }
 
   if (pastOver && !extracting) {
-    screen_.showReady();
+    screen_.showReady(s.scaleReady);
   }
 
   showPressureGraph(s, justStopped || justSettled);
