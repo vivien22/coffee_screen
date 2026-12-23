@@ -1,4 +1,4 @@
-"""Current regulator / PID set again / light MPC, in simulation, on the flows measured. Tuned on the coffee #198 alone, tested elsewhere."""
+"""Current regulator / PID set again / LQG, in simulation, on the flows measured. Tuned on the coffee #198 alone, tested elsewhere."""
 import itertools
 
 import numpy as np
@@ -38,7 +38,7 @@ def tune():
                         options=dict(maxiter=160)) for s in ((40, .3, 500, 1.0), (30, .1, 1000, .8), (80, .1, 1500, .8))), key=lambda s: s.fun)
     mpc = min((minimize(lambda v: cost(lambda: ModelControl(SP, NOMINAL, r=np.exp(v[0]), q_disturbance=np.exp(v[1]))), np.log(s),
                         method="Nelder-Mead", options=dict(maxiter=50)) for s in ((3e-6, 2.0), (1e-4, 5.0))), key=lambda s: s.fun)
-    print("cost: current %.2f, PID set again %.2f, MPC %.2f" % (cost(lambda: CurrentPid(SP)), pid.fun, mpc.fun))
+    print("cost: current %.2f, PID set again %.2f, LQG %.2f" % (cost(lambda: CurrentPid(SP)), pid.fun, mpc.fun))
     return np.exp(pid.x), np.exp(mpc.x)
 
 
@@ -59,10 +59,10 @@ def table(title, makers, plants, flows, previews=None, wait=0.0):
 
 if __name__ == "__main__":
     pid, mpc = tune()
-    print("PID set again: Kp %.1f Ki %.3f Kd %.0f ff %.2f" % tuple(pid), "| MPC r %.2g q_d %.2g" % tuple(mpc))
+    print("PID set again: Kp %.1f Ki %.3f Kd %.0f ff %.2f" % tuple(pid), "| LQG r %.2g q_d %.2g" % tuple(mpc))
     makers = {"current": lambda: CurrentPid(SP),
               "PID set again": lambda: CurrentPid(SP, pid[0], pid[1], pid[2], ff=pid[3]),
-              "MPC": lambda: ModelControl(SP, NOMINAL, r=mpc[0], q_disturbance=mpc[1])}
+              "LQG": lambda: ModelControl(SP, NOMINAL, r=mpc[0], q_disturbance=mpc[1])}
     coffee, others = [flow_of(198)], [flow_of(n) for n in (189, 190, 191, 192, 193, 194)]
     blank = [flow_of(196), flow_of(197)]
     table("Coffee #198, nominal boiler (the tuning case)", makers, [NOMINAL], coffee)
@@ -73,7 +73,7 @@ if __name__ == "__main__":
     wrong = [{**NOMINAL, k: NOMINAL[k] * s} for k in ("C", "tau_h", "tau_p", "du", "dw", "P") for s in (0.7, 1.3)]
     table("Robustness: one parameter of the boiler off by 30 %, 7 coffees", makers, wrong, coffee + others)
     print("\nAnticipation, 7 coffees, nominal boiler (the flow known from the profile)")
-    two = {k: makers[k] for k in ("current", "MPC")}
+    two = {k: makers[k] for k in ("current", "LQG")}
 
     def early(start, stop):
         """from the push: the flow of `start` s later if it is larger; 0 from `stop` s before the end of the water"""

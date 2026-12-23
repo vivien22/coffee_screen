@@ -41,7 +41,7 @@ Built and used every day on an **Ascaso Steel Uno Pro**: it controls the boiler 
 - **Manual and Time profiles**: the pump runs until the next push, or for the set duration ("Time"); the screen shows the volume and the time.
 
 ### Temperature
-- **Boiler control from a model of the boiler** (a light MPC) that knows the water flow: when cold water enters the boiler the heater anticipates
+- **Boiler control from a model of the boiler** (an LQG regulator: Kalman filter and LQ state feedback) that knows the water flow: when cold water enters the boiler the heater anticipates
   instead of reacting late. PT100 probe on a MAX31865, with an offset to show the temperature of the water, not of the probe.
 - **Steaming mode**: a two position switch selects a dedicated mode: the machine only regulates the boiler at the steaming
   temperature (135 °C by default), no extraction, the temperature alone on the screen. Opening the switch goes back, through a cooldown of the boiler.

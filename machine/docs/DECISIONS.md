@@ -452,6 +452,9 @@ entries: add the new one and mark the old one superseded.
 - **2026-12-14, asked by the user.** The PID was REMOVED, with no setting to go back (the way back is to flash d5ac209). The
   regulation is a model of the boiler (`boiler/BoilerControl` = `FirmwareControl` of `tools/mpc/control.py`), its gains GENERATED
   into `boiler/BoilerModel.h` by `tools/mpc/export_firmware.py`.
+- **2026-12-23, asked by the user.** The regulation is called an LQG (a stationary Kalman filter, an LQ state feedback and a
+  feedforward on the flow, gains computed offline), no longer an "MPC": nothing is optimised on line. The folder `tools/mpc` and
+  its scripts keep their names.
 - **Approved by the user.** No more heat for the water 6 s before its end (`control/WaterEnd.h`). Not for the flush.
 - **2026-12-14, asked by the user.** The warm up is cut 3 s before its end (it replaced "nor the warm up").
 - **2026-12-14, asked by the user (against the overshoot after a blank shot and a warm up).** The error of the observer goes to

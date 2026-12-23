@@ -128,7 +128,7 @@ Ce que montrent les courbes (`machine/tools/mpc/records/`) :
   In = 0,0 ml** sur 12 s, puis #219-222 : des arrêts courts à 18 °C. La pompe a donc tourné sans que l'eau passe : réservoir vide,
   désamorçage ou circuit ouvert. Quelque chose a changé dans l'hydraulique ce jour-là.
 - Aucune modification du firmware entre le 14 et le 19-12 ne touche les impulsions des débitmètres. Il y a eu la restructuration de
-  la pompe (`PumpController`) et la chauffe MPC, mais rien sur A2 ni sur les interruptions.
+  la pompe (`PumpController`) et la chauffe LQG (appelée MPC à l'époque), mais rien sur A2 ni sur les interruptions.
 
 **Hypothèse la plus probable : de l'air dans la branche de l'OPV, depuis le passage à sec du 15-18.** Le Digmesa est dans un cul-de-sac
 fermé par l'OPV. À chaque coup de la pompe vibrante (50 Hz), l'eau y va et vient. Avec de l'air dans la branche, ce va-et-vient

@@ -1,6 +1,7 @@
 #!/bin/sh
 # Host tests of the logic (no Arduino needed): ./test/run.sh
 #   ./test/run.sh test_encoder test_heater   only the tests named (without .cpp)
+#   JOBS=4 ./test/run.sh                     at most 4 tests built at the same time (default: one per processor thread)
 # The sources are copied to a build folder. Two flavours:
 #   test_*.cpp      the flow sensor is replaced by test/mock/FlowSensor.h (values set by the test)
 #   test_sim_*.cpp  the flow sensor is replaced by test/mock/FlowSimulator.h: the simulated water follows the pump relay
@@ -15,6 +16,10 @@ done
 cp test/mock/FlowSensor.h "$B/mock/src/hw/drivers/FlowSensor.h"
 cp test/mock/FlowSimulator.h "$B/real/src/hw/drivers/FlowSensor.h"
 status=0
+# two steps, each in parallel: the sources of the firmware are built into objects, then each test is built, linked and run;
+# one job per processor thread, or JOBS=n ./test/run.sh (JOBS=1: one after the other)
+JOBS=${JOBS:-$(nproc 2>/dev/null || echo 4)}
+names=""; seen=""; running=0
 # No test and no tool opens the classes by redefining the keywords private or protected: a test reaches the firmware through what is
 # seen from outside, a public accessor, or the named test access of a class (test/README.md)
 if grep -rnE '#[[:space:]]*define[[:space:]]+(private|protected)' src test tools; then
@@ -30,10 +35,9 @@ if python3 -c "import sys" >/dev/null 2>&1; then
     exit 1
   fi
 fi
-asked=$*
 for t in test/test_*.cpp; do
   n=$(basename "$t" .cpp)
-  if [ -n "$asked" ]; then case " $asked " in *" $n "*) ;; *) continue;; esac; fi
+  if [ $# -gt 0 ]; then case " $* " in *" $n "*) ;; *) continue;; esac; fi
   case "$n" in test_sim_*) d=real;; *) d=mock;; esac
   # no fade of the backlight at a big change of the screen (steaming, standby): the new screen is drawn at once; test_backlight has its own
   EXTRA="-DBACKLIGHT_FADE_OUT_MS=0UL -DBACKLIGHT_FADE_IN_MS=0UL"
@@ -81,31 +85,74 @@ for t in test/test_*.cpp; do
     test_machine) C="$C $B/$d/src/core/control/PastCoffees.cpp $B/$d/src/core/control/FlowRecorder.cpp $B/$d/src/core/storage/Journal.cpp $B/$d/src/common/model/Settings.cpp $B/$d/src/core/storage/SettingsStore.cpp $B/$d/src/core/storage/Flash.cpp $B/$d/src/user/display/ScreenController.cpp $B/$d/src/user/display/ProfileScreen.cpp $B/$d/src/user/display/ProgressRing.cpp $B/$d/src/user/display/PressureGraph.cpp $B/$d/src/user/ui/ParameterEditor.cpp $B/$d/src/user/ui/ParameterPanel.cpp $B/$d/src/user/display/DigitRoll.cpp $B/$d/src/user/display/BacklightFade.cpp $B/$d/src/app/CoffeeMachine.cpp $B/$d/src/core/control/MachineControl.cpp $B/$d/src/user/ui/UserInterface.cpp $B/$d/src/user/ui/ScreenFeed.cpp $B/$d/src/user/ui/UserInput.cpp $B/$d/src/core/control/ShotLearning.cpp $B/$d/src/core/control/MachineModes.cpp $B/$d/src/core/storage/StorageScheduler.cpp $B/$d/src/hw/drivers/PumpDimmer.cpp $B/$d/src/hw/drivers/WaterLevel.cpp $B/$d/src/hw/drivers/PressureSensor.cpp $B/$d/src/hw/drivers/PressureFilter.cpp $B/$d/src/core/control/ExtractionJournal.cpp $B/$d/src/hw/drivers/PushButton.cpp $B/$d/src/hw/drivers/SteamSwitch.cpp $B/$d/src/core/boiler/HeaterController.cpp $B/$d/src/core/boiler/BoilerControl.cpp $B/$d/src/hw/drivers/TemperatureSensor.cpp $B/$d/src/hw/drivers/CJMCU111.cpp $B/$d/src/console/SerialConsole.cpp $B/$d/src/console/ConsoleCommands.cpp $B/$d/src/hw/platform/Perf.cpp $B/$d/src/core/storage/JournalFormat.cpp $B/$d/src/console/RemoteSettings.cpp $B/$d/src/core/storage/BootLog.cpp $B/$d/src/hw/platform/ConsoleOut.cpp";;
     test_serial_console) C="$B/$d/src/hw/platform/ConsoleOut.cpp $B/$d/src/core/storage/Journal.cpp $B/$d/src/core/storage/Flash.cpp $B/$d/src/core/storage/JournalFormat.cpp $B/$d/src/console/SerialConsole.cpp $B/$d/src/hw/platform/Perf.cpp $B/$d/src/common/model/ShotProfile.cpp";;
   esac
-  g++ -std=c++11 -w $EXTRA -I"$B/$d" -Itest/stubs "$t" test/stubs/ArduinoStubs.cpp \
-      $C -o "$B/$n" 2>"$B/$n.log" || { echo "$n: BUILD FAILED"; head -5 "$B/$n.log"; status=1; continue; }
-  # the images of the old layout it writes are converted by the tool, then it reads what came out
-  set --  # (its arguments: the names of the tests asked are kept in $asked)
-  if [ "$n" = test_journal_migration ] && python3 -c "import sys" >/dev/null 2>&1; then
-    mkdir -p "$B/images" && "$B/$n" --old "$B/images"
-    for old in "$B"/images/*.old "$B/images/full.new"; do
-      name=$(basename "$old" .old); [ "$name" = full.new ] && name=again
-      python3 tools/mapping/journal_migrate.py "$old" "$B/images/$name.new" >"$B/images/$name.txt" 2>&1 || true   # (some are to be refused)
-    done
-    set -- "$B/images"
-  fi
-  # the status of the test itself (not the one of "tail"): a failing test fails the script
-  rc=0; out=$("$B/$n" "$@") || rc=$?   # (set -e: a failing test must not stop the script before the others)
-  printf "%s: %s\n" "$n" "$(printf '%s\n' "$out" | tail -3)"
-  [ $rc -eq 0 ] || status=1
-  # docs/flash_map.html is generated from that test: it must be the map of this firmware
-  if [ "$n" = test_flash_map ] && [ $rc -eq 0 ]; then
-    "$B/$n" --page tools/mapping/flash_map_template.html | tr -d '\r' >"$B/flash_map.html"
-    if tr -d '\r' <docs/flash_map.html | cmp -s - "$B/flash_map.html"; then
-      echo "flash map: docs/flash_map.html is up to date"
-    else
-      echo "FAIL: docs/flash_map.html is not the map of this firmware: run ./tools/mapping/flash_map.sh and commit the page"
-      status=1
-    fi
-  fi
+  # the objects of this test: a source is built ONCE for a flavour and a set of options, and shared by every test that has both
+  # (the object sits beside its source in the build folder, the flavour and the options in its name)
+  key=$d$(printf '%s' "$EXTRA" | cksum); key=${key%% *}
+  O=""
+  for s in test/stubs/ArduinoStubs.cpp $C; do
+    case "$s" in test/stubs/*) o="$B/ArduinoStubs.$key.o";; *) o="${s%.cpp}.$key.o";; esac
+    O="$O $o"
+    case " $seen " in *" $o "*) continue;; esac
+    seen="$seen $o"
+    g++ -std=c++11 -w $EXTRA -I"$B/$d" -Itest/stubs -c "$s" -o "$o" 2>"$o.log" &
+    running=$((running + 1))
+    if [ $running -ge $JOBS ]; then wait; running=0; fi
+  done
+  # kept for the second step, once every object is built
+  eval "objs_$n=\$O; d_$n=\$d; extra_$n=\$EXTRA"
+  names="$names $n"
 done
+wait
+
+# one test = one background job (build of the test itself, link, run), its output kept in a file: the tests are shown in order at the end
+running=0
+for n in $names; do
+  eval "O=\$objs_$n; d=\$d_$n; EXTRA=\$extra_$n"
+  (
+    rc=0
+    missing=""
+    for o in $O; do [ -f "$o" ] || { missing=$o; break; }; done
+    if [ -n "$missing" ]; then
+      # a source of the firmware does not build: its own errors
+      echo "$n: BUILD FAILED"; head -5 "$missing.log"; rc=1
+    elif g++ -std=c++11 -w $EXTRA -I"$B/$d" -Itest/stubs "test/$n.cpp" $O -o "$B/$n" 2>"$B/$n.log"; then
+      # the images of the old layout it writes are converted by the tool, then it reads what came out
+      set --   # (the arguments of the test)
+      if [ "$n" = test_journal_migration ] && python3 -c "import sys" >/dev/null 2>&1; then
+        mkdir -p "$B/images" && "$B/$n" --old "$B/images"
+        for old in "$B"/images/*.old "$B/images/full.new"; do
+          name=$(basename "$old" .old); [ "$name" = full.new ] && name=again
+          python3 tools/mapping/journal_migrate.py "$old" "$B/images/$name.new" >"$B/images/$name.txt" 2>&1 || true   # (some are to be refused)
+        done
+        set -- "$B/images"
+      fi
+      # the status of the test itself (not the one of "tail"): a failing test fails the script
+      out=$("$B/$n" "$@") || rc=$?   # (set -e: a failing test must not stop the job before its status is written)
+      printf "%s: %s\n" "$n" "$(printf '%s\n' "$out" | tail -3)"
+      # docs/flash_map.html is generated from that test: it must be the map of this firmware
+      if [ "$n" = test_flash_map ] && [ $rc -eq 0 ]; then
+        "$B/$n" --page tools/mapping/flash_map_template.html | tr -d '\r' >"$B/flash_map.html"
+        if tr -d '\r' <docs/flash_map.html | cmp -s - "$B/flash_map.html"; then
+          echo "flash map: docs/flash_map.html is up to date"
+        else
+          echo "FAIL: docs/flash_map.html is not the map of this firmware: run ./tools/mapping/flash_map.sh and commit the page"
+          rc=1
+        fi
+      fi
+    else
+      echo "$n: BUILD FAILED"; head -5 "$B/$n.log"; rc=1
+    fi
+    echo $rc >"$B/$n.rc"
+  ) >"$B/$n.out" 2>&1 &
+  running=$((running + 1))
+  if [ $running -ge $JOBS ]; then wait; running=0; fi
+done
+wait
+outs=""
+for n in $names; do
+  outs="$outs $B/$n.out"
+  rc=1; [ -f "$B/$n.rc" ] && read rc <"$B/$n.rc"
+  [ "$rc" = 0 ] || status=1
+done
+[ -z "$outs" ] || cat $outs
 exit $status

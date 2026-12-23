@@ -1,5 +1,5 @@
 /*
-  BoilerControl: how much power the boiler needs, computed every 250 ms from a model of the boiler ("light MPC", tools/mpc/README.md).
+  BoilerControl: how much power the boiler needs, computed every 250 ms from a model of the boiler (an LQG regulator, tools/mpc/README.md).
 
   - An observer runs the model along: element, block, probe, filtered probe. A fixed gain (Kalman) corrects it with the probe, and an
     unknown power d (W) takes what the model does not know (losses, slow mass, steam): it stands for the integral of a PID.

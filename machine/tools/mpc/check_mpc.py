@@ -1,5 +1,5 @@
-"""The records made with the MPC in the firmware (from #205) against the same shots made with the PID, the model alone (measured heat and
-flow) and the simulated loop. Prints the tables of "Measured with the MPC" in README.md and writes measured_*.png."""
+"""The records made with the LQG in the firmware (from #205) against the same shots made with the PID, the model alone (measured heat and
+flow) and the simulated loop. Prints the tables of "Measured with the LQG" in README.md and writes measured_*.png."""
 import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
@@ -79,7 +79,7 @@ def replay(r, n):
 if __name__ == "__main__":
     print("Measured")
     for n in PID_BLANKS + MPC_BLANKS + (PID_COFFEE,) + MPC_COFFEES:
-        print("  #%d %s" % (n, "MPC" if n > 204 else "PID"), {k: v if isinstance(v, str) else round(float(v), 1) for k, v in measured(n).items()})
+        print("  #%d %s" % (n, "LQG" if n > 204 else "PID"), {k: v if isinstance(v, str) else round(float(v), 1) for k, v in measured(n).items()})
     print("Model alone: eff, rms, worst, error at the end")
     effs = {}
     for n in PID_BLANKS + MPC_BLANKS + (PID_COFFEE,) + MPC_COFFEES:
@@ -101,7 +101,7 @@ if __name__ == "__main__":
         ax[1, k].plot(t, again * 100, "C1--", label="regulator replayed on the measures")
         print("  #%d replayed on the measures, heat asked - recorded: rms %.0f %%, worst %.0f %%" % (
             n, 100 * np.sqrt(np.mean((again - r.duty) ** 2)), 100 * np.abs(again - r.duty).max()))
-        for name, make, cut, color in (("MPC, end predicted", mpc_of(n), "predicted", "C0"), ("MPC, no cut", mpc_of(n), None, "C3"), ("PID", Pid, None, "0.6")):
+        for name, make, cut, color in (("LQG, end predicted", mpc_of(n), "predicted", "C0"), ("LQG, no cut", mpc_of(n), None, "C3"), ("PID", Pid, None, "0.6")):
             p = {**NOMINAL, "eff": effs[n, 0.0], "Tin": r.extra["Tin"]}
             T, U, _ = run(p, make(), Water.of_curve(n), T0=r.y[0], seconds=300, cut=cut)
             low = int(T[:480].argmin())
@@ -129,7 +129,7 @@ if __name__ == "__main__":
             print("  #%d heat off %.1f s before the end of the water; replayed without the cut: %.0f %% over these seconds" % (
                 n, end - t[late], 100 * again[int(t[late] / DT):int(end / DT)].mean()))
         p = {**NOMINAL, "eff": effs[n, 0.0], "Tin": r.extra["Tin"]}
-        for name, make, cut, color in (("MPC, end predicted", mpc_of(n), "predicted", "C0"), ("MPC, no cut", mpc_of(n), None, "C3"), ("PID", Pid, None, "0.6")):
+        for name, make, cut, color in (("LQG, end predicted", mpc_of(n), "predicted", "C0"), ("LQG, no cut", mpc_of(n), None, "C3"), ("PID", Pid, None, "0.6")):
             T, U, _ = run(p, make(), Water.of_curve(n), T0=r.y[0], seconds=300, cut=cut)
             low, out = int(T.argmin()), np.flatnonzero(np.abs(T - SP) > 0.5)
             print("  #%d %-18s low %.1f high %.1f, at 120 s %.1f, back %.0f s after the water, heat %.1f kJ (%.1f)" % (
@@ -139,7 +139,7 @@ if __name__ == "__main__":
             ax[1, k].plot(np.arange(480) * DT, U[:480] * 100, color)
         for a in ax[:, k]:
             a.axvline(water_end(c), color="b", ls=":"); a.grid()
-        ax[0, k].set_title("#%d, coffee, %s, eff %.2f" % (n, "MPC" if n > 204 else "PID", effs[n, 0.0]))
+        ax[0, k].set_title("#%d, coffee, %s, eff %.2f" % (n, "LQG" if n > 204 else "PID", effs[n, 0.0]))
     ax[0, -1].legend(); ax[1, -1].legend(); ax[0, 0].set_ylabel("displayed, C"); ax[1, 0].set_ylabel("heat, %")
     fig.tight_layout(); fig.savefig("measured_coffee.png", dpi=70)
 

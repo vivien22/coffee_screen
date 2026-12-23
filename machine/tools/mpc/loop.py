@@ -9,7 +9,7 @@ FLOW_TAU = 0.5        # smoothing of the measured flow
 
 def run(p, controller, flow, T0, cold=False, preview=None, seconds=None, noise=0.0, seed=0, slow=0.0):
     """flow: ml/s on the DT grid. preview: the flow told to the
-    controller at each step in place of the measured one (the model of the MPC still follows the measured one).
+    controller at each step in place of the measured one (the model of the LQG still follows the measured one).
     slow: the slow mass minus the block at the start (not at rest: the minutes after a heat-up)."""
     n = len(flow) if seconds is None else int(seconds / DT)
     flow = np.concatenate([flow, np.zeros(max(0, n - len(flow)))])[:n]
