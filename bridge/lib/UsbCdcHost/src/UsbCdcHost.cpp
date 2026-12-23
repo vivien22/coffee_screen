@@ -181,7 +181,12 @@ bool UsbCdcHost::sendControl(uint8_t request, uint16_t value, const uint8_t *dat
 void UsbCdcHost::onControlDone(usb_transfer_t *transfer) {
   UsbCdcHost &host = *static_cast<UsbCdcHost *>(transfer->context);
   host.controlBusy_ = false;
-  if (host.gone_ || !host.device_) {
+  if (host.gone_ || !host.device_ || transfer->status == USB_TRANSFER_STATUS_NO_DEVICE ||
+      transfer->status == USB_TRANSFER_STATUS_CANCELED) {
+    return;   // an unplug: DEV_GONE follows
+  }
+  if (transfer->status != USB_TRANSFER_STATUS_COMPLETED) {
+    host.readFailed();   // refused (a STALL): without its line coding and DTR the R4 would look connected and stay silent
     return;
   }
 
