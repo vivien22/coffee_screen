@@ -34,7 +34,7 @@
 // once with the screen, and again only after the lines of a past coffee, which take its place. The large digits of the temperature being set start on the next row: it cannot go lower.
 // Its corners go a little further than the rest of the content: 102 px from the middle for "Const Flow", 10 px inside the ring.
 #define TOP_NAME_BASELINE             32
-#define TOP_NAME_LEVEL                7     // its color: 7/16 of the way from the background to the text (45 % asked)
+#define TOP_NAME_LEVEL                9     // its color: 9/16 of the way from the background to the text (7/16 was a little too dark for the user)
 // The place of the name and of the number of a past coffee (PAST_* below), erased around the one that comes. Down to COMPACT_ZONE_Y.
 // Its upper corners are at 111 px from the middle: it cannot be wider without touching the ring.
 #define TOP_ZONE_X                    80

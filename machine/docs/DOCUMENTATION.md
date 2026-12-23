@@ -175,7 +175,7 @@ interrupted (a few hundred ms at most, one pass of the loop).
 
 ### The name of the profile
 
-The short name of the profile in use is at the top of the main screen, small (12 px, `FontTopName`) and dim (7/16 of the way from the
+The short name of the profile in use is at the top of the main screen, small (12 px, `FontTopName`) and dim (9/16 of the way from the
 background to the color of the text), centred above the temperature row (2026-12-23; it replaced the number of the profile in the drop).
 It is there in every state of the main screen: at rest, during an extraction, a flush or a warm up, with the result and its graph,
 in the settings mode and with "ERR". Not over the graph of a [past coffee](#the-past-coffees), whose number and own profile take its
@@ -387,7 +387,7 @@ duration, the graph of its pressure and, in grey, its setpoint (asked by the use
 
 Two small dim lines over the graph say which coffee it is: its **number in the journal** ("#245", the one of the journal page; it goes
 from 0 to 255, then starts again) and, under it, the **name of the profile** it ran, as the profile screen shows it. A profile this firmware does not have
-leaves the number alone. The lines (`FontTopName`, 12 px, 7/16 of the way from the background to the color of the text) are drawn and
+leaves the number alone. The lines (`FontTopName`, 12 px, 9/16 of the way from the background to the color of the text) are drawn and
 erased with the graph, at once, without a fade; the result of a coffee just made does not have them. They replace the name of
 the profile in use at the top of the screen, which comes back when they go. The corners of the number are at
 104 px from the middle, 8 px inside the ring. On a fault of the temperature probe "ERR" takes the place of the graph and of the lines.

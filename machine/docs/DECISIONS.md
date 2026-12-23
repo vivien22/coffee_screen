@@ -160,6 +160,8 @@ entries: add the new one and mark the old one superseded.
 - **2026-12-23, decided by the user: over a past coffee, its number and ITS profile replace the name of the profile in use**, which comes
   back when they go; everywhere else, the result included, the name stays. Choice of the assistant: the name leaves and comes back with
   the two lines themselves, in one pass each; so with "ERR", which hides them, it is the name of the profile in use that is shown.
+- **2026-12-23, asked by the user: these small grey texts a little lighter**, the name of the profile in use and the two lines of a past coffee
+  alike: `TOP_NAME_LEVEL` 9/16 instead of 7/16. The level is a proposal of the assistant, to be confirmed on the screen.
 - **2026-12-08, asked by the user.** A short push of the encoder on the profile screen validates the choice (back to the usual
   screen, no settings mode). The number under the dot rolls sideways from the previous one, following the turn.
 - **2026-12-08, asked by the user as a TRY.** While turning, only the numbers and the dots move; the name STAYS ("do not erase it")
