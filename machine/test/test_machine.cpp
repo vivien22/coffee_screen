@@ -1961,7 +1961,8 @@ static bool snapshotMatches(CoffeeMachine&m,bool modes=true){
   bool ok = s.at==now && s.temperatureValid==probeOf(m).isValid() && near(s.celsius,probeOf(m).celsius()-settings(m).tempOffset)
     && s.heaterOn==HEATERON && s.pressurePresent==pressureOf(m).present() && s.pressureValid==pressureOf(m).valid() && near(s.bar,pressureOf(m).bar())
     && s.state==x.state() && s.active==x.isActive() && s.weighed==x.weighed() && s.settlePending==x.settlePending()
-    && s.noWaterError==x.hasNoWaterError() && s.volumeTenths==x.volumeTenths() && s.durationSeconds==x.durationSeconds()
+    && s.noWaterError==x.hasNoWaterError() && s.tankEmpty==(s.waterPercent==0)
+    && s.resultHasGraph==(s.pressureCurve.tenths!=nullptr && s.pressureCurve.count>=2 && probeOf(m).isValid()) && s.volumeTenths==x.volumeTenths() && s.durationSeconds==x.durationSeconds()
     && s.phaseSecondsLeft==x.phaseSecondsLeft() && s.preinfusionMlLeft==x.preinfusionMlLeft() && near(s.netVolumeMl,x.netVolumeMl())
     && near(s.lossMl,x.loss()) && near(s.waitElapsedSeconds,x.waitElapsedSeconds(now)) && near(s.waitTotalSeconds,x.waitTotalSeconds())
     && near(s.phaseProgress,progress) && s.scaleReady==c.scaleReady(now) && s.scaleShown==c.scaleShown(now) && near(s.scaleGrams,c.scaleGrams())
@@ -2522,6 +2523,7 @@ static void graphWithoutArc(bool lostProbe){
   }
   // the pass of the stop: the arc was there, the drops are weighed. It erases the arc; the graph is drawn in the next pass
   CHECK(m.snapshot().weighed && m.snapshot().settlePending && arcMost>ARC_SEGMENTS/2);
+  CHECK(m.snapshot().resultHasGraph==!lostProbe);
   if(lostProbe) CHECK(!m.snapshot().temperatureValid && graphsDrawn()==0 && arcOnScreen && arcWanted(screenOf(m))>ARC_SEGMENTS/2);
   else {
     CHECK(graphsDrawn()==0 && !arcOnScreen && arcWanted(screenOf(m))==0);
@@ -3543,7 +3545,7 @@ static void waterLevel(){
   for(int i=0;i<2000 && m.snapshot().active;i++){ pass(); if(m.snapshot().active) CHECK(stubWaterSensor.transactions==asked && m.snapshot().waterPercent==50); }
   CHECK(!m.snapshot().active);
   for(int i=0;i<4000;i++) pass();
-  CHECK(m.snapshot().waterPercent==0 && most==1);
+  CHECK(m.snapshot().waterPercent==0 && m.snapshot().tankEmpty && most==1);
 
   // 0 %: the drop blinks as for the no-water error, without that error
   CHECK(dropBlinking(screenOf(m)) && !m.snapshot().noWaterError);
@@ -3565,12 +3567,12 @@ static void waterLevel(){
   controlOf(m).settingsValidated(before);
   pushSelect(m,PUSH_SHORT); refused("flush"); pushSelect(m,PUSH_LONG); refused("warm up");
   // 1 %: all of them start again (one point more than what is shown is ignored: the level comes from above)
-  level(240000); level(248000); CHECK(m.snapshot().waterPercent==1);
+  level(240000); level(248000); CHECK(m.snapshot().waterPercent==1 && !m.snapshot().tankEmpty);
   pressStart(m); accepted("extraction, 1 %"); pushSelect(m,PUSH_SHORT); accepted("flush, 1 %"); pushSelect(m,PUSH_LONG); accepted("warm up, 1 %");
   // a sensor that read 0 % and is lost, or no sensor at all: nothing is refused
   level(250000); CHECK(m.snapshot().waterPercent==0);
   stubWaterSensor.present=false; for(int i=0;i<20000;i++) pass();
-  CHECK(m.snapshot().waterPercent==-1);
+  CHECK(m.snapshot().waterPercent==-1 && !m.snapshot().tankEmpty);
   pressStart(m); accepted("extraction, sensor lost"); pushSelect(m,PUSH_SHORT); accepted("flush, sensor lost"); pushSelect(m,PUSH_LONG); accepted("warm up, sensor lost");
   stubWaterSensor.present=true; for(int i=0;i<20000;i++) pass(); CHECK(m.snapshot().waterPercent==0);
 
