@@ -33,7 +33,6 @@
 // the rows 22 to 34 (31 without a tail), over everything that the temperature row, the pressure row or the graph draw or erase: it is drawn
 // once with the screen, and again only after the lines of a past coffee, which take its place. The rows of an extraction
 // are erased from the next row on (COMPACT_ZONE_Y): it cannot go lower.
-// Its corners go a little further than the rest of the content: 102 px from the middle for "Const Flow", 10 px inside the ring.
 #define TOP_NAME_BASELINE             32
 #define TOP_NAME_LEVEL                9     // its color: 9/16 of the way from the background to the text (7/16 was a little too dark for the user)
 // The place of the name and of the number of a past coffee (PAST_* below), erased around the one that comes. Down to COMPACT_ZONE_Y.
@@ -42,11 +41,10 @@
 #define TOP_ZONE_Y                    16
 #define TOP_ZONE_WIDTH                80
 // Progress arc (AUTO extraction): a ring along the edge of the round screen, drawn clockwise from 12 o'clock in ARC_SEGMENTS steps (Config.h).
-// The content stays 12 px inside it: its farthest point is the end of the tags FLUSH / WARM, at 100 from the middle (test_arc).
-// Two exceptions, asked by the user (2026-12-23): the graph of the result (GRAPH_* below) uses the width of the screen, up to GRAPH_RADIUS;
-// the corners of the name of the profile (TOP_NAME_*) and of the number of a past coffee (PAST_NUMBER_*).
 #define ARC_OUTER_RADIUS              120.0f   // the screen is 240 px wide: its edge is at 120
 #define ARC_WIDTH                     8.0f    // the inner edge is at 112 from the middle
+// Everything else stays 8 px from it, without exception (decided by the user 2026-12-23): within this distance of the middle (test_text).
+#define CONTENT_RADIUS                (ARC_OUTER_RADIUS - ARC_WIDTH - 8.0f)   // 104
 #define ARC_BRIGHTNESS_PERCENT        100     // the arc has the color of the icons (below 100 = darker)
 #define ARC_TRACK_PERCENT             14      // the full circle shown faint under the arc while it grows (of the color of the icons; 0 = none)
 #define ICON_CLOCK_X                  63   // between the axis of the thermometer and the one of the number
@@ -133,13 +131,12 @@
 #define COMPACT_ROW_RIGHT             205
 
 // ---------- The graph of the pressure, on the result screen, in place of the temperature row (asked by the user 2026-12-23) ----------
-// As wide as the round screen allows (asked by the user 2026-12-23): x 18 -> 221, y 50 -> 85, cut by the circle of GRAPH_RADIUS around the
-// middle of the screen: whole at the bottom, where the curve starts and ends near 0 bar; at the top row x 35 -> 204 is left of it. It is
+// As wide as the round screen allows (asked by the user 2026-12-23): x 28 -> 211, y 50 -> 85, cut by the circle of CONTENT_RADIUS around the
+// middle of the screen: whole at the bottom, where the curve starts and ends near 0 bar; at the top row x 43 -> 196 is left of it. It is
 // at the same place for a result and for a past coffee, whose two lines of text need the room above it. The bottom is 0 bar; the width is the whole extraction with its tail.
-#define GRAPH_X                       18    // (240 - GRAPH_WIDTH) / 2
+#define GRAPH_X                       28    // (240 - GRAPH_WIDTH) / 2
 #define GRAPH_Y                       50
-#define GRAPH_WIDTH                   204
-#define GRAPH_RADIUS                  110   // the ring starts at 112: it is never touched
+#define GRAPH_WIDTH                   184
 #define GRAPH_HEIGHT                  (GRAPH_MAX_BAR * GRAPH_PIXELS_PER_BAR)
 #define GRAPH_MAX_BAR                 12    // a higher pressure is drawn at the top
 #define GRAPH_PIXELS_PER_BAR          3
@@ -148,8 +145,8 @@
 #define GRAPH_AREA_LEVEL              2     // the area under the setpoint: 2/16, the 13 % validated on the screen by the user 2026-12-22
 
 // ---------- A past coffee: its number in the journal, then the profile it ran, over the graph (asked by the user 2026-12-23) ----------
-// FontTopName, 12 px, centred, on two lines: the ink is on the rows 16 to 25, then 30 to 42. The number is so high that its corners are at
-// 104 px from the middle: beyond the 100 px of the content, 8 px inside the ring.
+// FontTopName, 12 px, centred, on two lines: the ink is on the rows 16 to 25, then 30 to 42. The number cannot be higher: its corners are
+// at CONTENT_RADIUS.
 #define PAST_NUMBER_BASELINE          26
 #define PAST_PROFILE_BASELINE         40
 // They replace the name of the profile in use: the number erases TOP_ZONE down to the line of the profile, which erases its own zone. Under
@@ -186,7 +183,7 @@
 #define VOLUME_ZONE_WIDTH             159
 #define VOLUME_ZONE_HEIGHT            49
 #define VOLUME_UNIT_DX                4     // offset of "ml" from the end of the number
-// "36.5 ml" (an extraction, its result) is the widest value: 2 px further left and its unit closer, so that "99.9 ml" ends within the 100 px of the content
+// "36.5 ml" (an extraction, its result) is the widest value: 2 px further left and its unit closer, so that "99.9 ml" stays at 100 px from the middle
 #define VOLUME_TENTHS_X               82
 #define VOLUME_TENTHS_UNIT_DX         1
 // The profile screen (asked by the user 2026-12-06, variant B of the previews): a turn of the encoder to the right at rest replaces the whole screen
@@ -221,7 +218,7 @@ inline int16_t profileDotX(uint8_t index, uint8_t count) { return 120 + (int16_t
 #define DURATION_BASELINE             191   // baseline of the number
 #define DURATION_UNIT_BASELINE        191   // baseline of the "s"
 // Being set, in large digits, it grows around the same middle (y 178, asked by the user 2026-12-23): the number and its unit are lower by
-// this much, ink y 157 -> 199. The "s" after two digits ("Time") ends at 101 px from the middle, 11 px inside the ring.
+// this much, ink y 157 -> 199. The "s" after two digits ("Time") ends at 101 px from the middle.
 #define DURATION_LARGE_DROP           8
 #define DURATION_ZONE_X               (DURATION_X - 1)   // zone erased before each update: from there to 240 (the clock is not touched)
 #define DURATION_ZONE_Y               149   // y 149 -> 199 (from the top of the tag)

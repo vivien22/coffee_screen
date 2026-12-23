@@ -429,7 +429,7 @@ int main() {
     CHECK(ring() == repeated(' ', ARC_SEGMENTS));
     bool same = true;   // (the ring crosses these lines: only what is inside it counts)
     const std::vector<uint16_t> after = graphPixels();
-    for (size_t i = 0; i < after.size(); i++) same = same && (after[i] == before[i] || hypot(i % 240 - 119.5, i / 240 + GRAPH_Y - 119.5) > GRAPH_RADIUS);
+    for (size_t i = 0; i < after.size(); i++) same = same && (after[i] == before[i] || hypot(i % 240 - 119.5, i / 240 + GRAPH_Y - 119.5) > CONTENT_RADIUS);
     CHECK(same);
     pass(sc);
     CHECK(graphPixels() != after);

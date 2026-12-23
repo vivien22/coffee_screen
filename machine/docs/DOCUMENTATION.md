@@ -192,7 +192,7 @@ clockwise and is complete when the water that went through the machine (In - Out
 the cup holds the target: it moves from the first millilitre, even while the cup is still at 0, and it **does not stop during the wait of the
 pre-infusion**: the seconds of the wait count as water at `ARC_WAIT_ML_PER_S` = 4 ml/s, so the circle is made of the target, the loss and
 the wait (`ARC_SEGMENTS` = 240 steps of 1.5 degree,
-`ARC_OUTER_RADIUS` and `ARC_WIDTH` in `Layout.h`; the machine gives the water with `ScreenController::showWaterSent()`). It is 8 px thick, in the color of the icons (`ARC_BRIGHTNESS_PERCENT` = 100 %), and the content of the screen stays 12 px inside it, but for the name of the profile, whose corners come 10 px from it, and the graph of the result, which goes up to 2 px from it (all of it but the welcome picture was reduced to 88 % to leave it room). The arc is erased as soon as the extraction, the flush or the warm up ends, whether it reached its end or was interrupted: the result is shown without it. There is none in MANUAL mode (no target), nor in the steaming mode or its cooldown. The flush and the cup warming use the same arc, over their time and their water. The pixels of the edge are
+`ARC_OUTER_RADIUS` and `ARC_WIDTH` in `Layout.h`; the machine gives the water with `ScreenController::showWaterSent()`). It is 8 px thick, in the color of the icons (`ARC_BRIGHTNESS_PERCENT` = 100 %), and the content of the screen stays 8 px from it, without exception (`CONTENT_RADIUS`, 104 px from the middle; all of it but the welcome picture was reduced to 88 % to leave it room). The arc is erased as soon as the extraction, the flush or the warm up ends, whether it reached its end or was interrupted: the result is shown without it. There is none in MANUAL mode (no target), nor in the steaming mode or its cooldown. The flush and the cup warming use the same arc, over their time and their water. The pixels of the edge are
 blended with the background. It **never goes back**: the loss is an estimate that changes on the way (at 1 bar, at the first drop), so each new
 part of the water takes its share of what is left of the circle, and another estimate changes the speed of the arc, not its place. `update()` draws at most `ARC_SEGMENTS_PER_UPDATE` = 12 segments at a time, so a big jump never
 holds the main loop. The zones of the numbers are never erased over the ring (`eraseZone()` in `DisplayArc.cpp`). While the arc grows,
@@ -354,12 +354,12 @@ The final volume is shown **to the tenth**, "36.5 ml" as "36.4 g" for a weighed 
 (`cup`), without another rounding. It has the same look while the water runs (extraction, wait, warm up), so nothing moves at the stop; it is then
 counted, and so drawn, every `VOLUME_PERIOD_MS` (250 ms), and the last value is shown in the pass of the stop. What is set or left to send is in whole ml:
 the target at rest ("40 ml" becomes "0.0 ml" at the push), the countdown of PRE. "36.5 ml" is the widest
-value of the row: its number starts 2 px further left and its unit is 3 px closer than those of a whole volume, so "99.9 ml" ends within the
-100 px of the content (`VOLUME_TENTHS_X`, `VOLUME_TENTHS_UNIT_DX`). From 100 ml on the whole number is in small digits.
+value of the row: its number starts 2 px further left and its unit is 3 px closer than those of a whole volume, so "99.9 ml" ends at
+100 px from the middle (`VOLUME_TENTHS_X`, `VOLUME_TENTHS_UNIT_DX`). From 100 ml on the whole number is in small digits.
 
-During these 30 s the temperature row gives its place to a small **graph of the pressure** of the extraction (204 x 36 px, 3 px per
-bar, 12 bar at the top, a dotted line at 9 bar), as wide as the round screen allows: it is cut by a circle of 110 px of radius
-(`GRAPH_RADIUS`), 2 px inside the ring, so its upper corners are missing (x 18 to 221, y 50 to 85). Its width is the whole recorded extraction, tail included (one sample every
+During these 30 s the temperature row gives its place to a small **graph of the pressure** of the extraction (184 x 36 px, 3 px per
+bar, 12 bar at the top, a dotted line at 9 bar), as wide as the round screen allows: it is cut by the circle of 104 px of radius
+of the content (`CONTENT_RADIUS`), 8 px from the ring, so its upper corners are missing (x 28 to 211, y 50 to 85). Its width is the whole recorded extraction, tail included (one sample every
 `CURVE_SAMPLE_MS`, 90 s at most). It is shown at the stop, with the room of the tail empty on the right while the last drops are counted
 (2 s, 5 s with the scale), and drawn once more when they are. It does not fade: it is drawn, and erased, at once; the temperature row that
 comes back fades in as the other rows do.

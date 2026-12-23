@@ -190,9 +190,8 @@ Screen
   together; while the parameters are scrolled in the settings mode the rows change at once, no fade (the part of the ring that is left keeps its own). Every timing of `UiConfig.h` was validated by the user on the real screen: ask before changing one.
 - The progress arc moves from the start, does not stop during the wait of the pre-infusion and never goes back within an extraction
   (weighed: within a phase), whatever the estimate of the loss becomes; it is erased as soon as what ran
-  ends. The ring must stay clear of everything (`eraseZone()` stops at its inner circle): the content stays within 100 px of the
-  middle, but for the graph of the result, cut at 110 px (`GRAPH_RADIUS`), the name of the profile (102 px)
-  and the number of a past coffee (104 px), all asked by the user, and the "s" of the large duration of "Time" (101 px, comes with its centering).
+  ends. The ring must stay clear of everything (`eraseZone()` stops at its inner circle): everything stays 8 px from it, so within
+  104 px of the middle (`CONTENT_RADIUS`), without exception (decided by the user 2026-12-23); the graph of the result is cut there.
 - The drop holds the level of the tank (the water that fills it, or a number: `waterlook`), nothing without the sensor. At 0 % it blinks as for the
   no-water error and nothing that needs water starts (`MachineControl::tankEmpty()`: extraction, flush, warm up, steaming mode,
   cooldown). The level never stops what runs, and refuses nothing without a valid reading.

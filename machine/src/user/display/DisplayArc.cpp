@@ -138,8 +138,7 @@ void eraseArc() {
 }
 
 // Erases a zone of a field (a rectangle of COLOR_BG) except where the progress arc may be: each row is cut at both ends by the circle inside the ring, so
-// that the ring is never erased with the zone of a number. Everything that a zone holds is inside that circle (the farthest point
-// is the end of the tag FLUSH, at 112.9 from the middle, the ring starts at 114.5).
+// that the ring is never erased with the zone of a number. Everything that a zone holds is inside that circle (CONTENT_RADIUS).
 void eraseZone(int16_t x, int16_t y, int16_t width, int16_t height) {
   const float safe = ARC_OUTER_RADIUS - ARC_WIDTH - 0.5f;   // the pixels of the ring start beyond it
   for (int16_t row = y; row < y + height; row++) {

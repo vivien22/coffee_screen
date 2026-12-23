@@ -21,7 +21,7 @@ static const int16_t PEN_REACH = SUBCOLUMNS;
 static const uint8_t PEN_HALF_HEIGHT[PEN_REACH + 1] = {16, 15, 14, 11, 0};
 
 // The graph is drawn strip by strip, each one a window of the screen: the cover of the whole graph would take 5 KB of the stack
-static const int16_t STRIP_WIDTH = 17;
+static const int16_t STRIP_WIDTH = 23;
 static_assert(GRAPH_WIDTH % STRIP_WIDTH == 0, "the strips make the whole width");
 static_assert(2 * GRAPH_X + GRAPH_WIDTH == 240, "the graph is in the middle: the circle cuts as much on both sides");
 
@@ -116,10 +116,10 @@ static int16_t areaCover(const AreaColumn &area, int16_t row) {
   return cover;
 }
 
-// How many pixels the circle of GRAPH_RADIUS cuts at each end of a row of the screen. In half pixels: the middle of the screen is between
+// How many pixels the circle of CONTENT_RADIUS cuts at each end of a row of the screen. In half pixels: the middle of the screen is between
 // two of them. A clean edge: the pixels have their middle inside, or are not drawn at all.
 static int16_t cutByCircle(int16_t y) {
-  static const int32_t REACH = 4L * GRAPH_RADIUS * GRAPH_RADIUS;
+  static const int32_t REACH = (int32_t)(4.0f * CONTENT_RADIUS * CONTENT_RADIUS);
   const int32_t dy = 2 * y - 239;
   int16_t cut = 0;
   while (cut < GRAPH_WIDTH / 2) {
@@ -135,7 +135,7 @@ static int16_t cutByCircle(int16_t y) {
 void drawPressureGraph(const PressureCurve &curve, uint16_t total, bool eraseAround) {
   if (eraseAround) {
     // What the place held (either layout of the top of the screen) and the graph does not cover: above and below. The graph itself is
-    // opaque: nothing is erased under it. (What the circle cuts was empty: the rest of the content stays within 100 px of the middle.)
+    // opaque: nothing is erased under it. (What the circle cuts was empty: all the content stays within it.)
     const int16_t zoneBottom = COMPACT_ZONE_Y + COMPACT_ZONE_HEIGHT;
     eraseZone(COMPACT_ZONE_X, COMPACT_ZONE_Y, COMPACT_ZONE_WIDTH, GRAPH_Y - COMPACT_ZONE_Y);
     eraseZone(COMPACT_ZONE_X, GRAPH_Y + GRAPH_HEIGHT, COMPACT_ZONE_WIDTH, zoneBottom - GRAPH_Y - GRAPH_HEIGHT);

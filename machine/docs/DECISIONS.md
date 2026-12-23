@@ -203,7 +203,7 @@ entries: add the new one and mark the old one superseded.
   (settings +88..+95, learned +104..+115), nothing moves, the markers stay and the machine keeps its values. 32 and 12 bytes stay
   free. Ten would fit but would fill the zone of the learned values, and a slot must stay one digit in `s @<slot>`.
   NOT done: the profile screen. Its row of dots and its number are laid out for 8 profiles (`PROFILE_NUMBER_ROW_HALF`, 68 px);
-  a ninth profile in the menu needs 76 px, 101 px from the middle where the content stops at 100: to settle on the real screen
+  a ninth profile in the menu needs 76 px, 101 px from the middle (within the 104 of the content since 2026-12-23): to settle on the real screen
   with the user when that profile is made (seven profiles are in the menu today).
 - **2026-12-23, asked by the user.** "Flat 6 bar" profile (slot 6, `flat_6_bar.json`): 6 bar held until the volume, with the
   pre-infusion (volume or "Auto") and the wait of the menu, none by default. Why: on the weighed coffees of "Adaptive" the scale gets
@@ -644,7 +644,7 @@ entries: add the new one and mark the old one superseded.
   the 140 px above: x 18 to 221 (204 px), the widest chord of the circle of 110 px of radius at the bottom of the graph; y 44 to 79 (6 px lower since: see the
   end of this list) and 3 px per bar as before. The graph and its dotted line are cut by that circle (a clean edge), beyond the 100 px of the content. Why 110:
   the ring, from 112, stays its own. A curve starts and ends near 0 bar, so the wide bottom suits it; accepted: a high pressure in the
-  first or the last few percent of the time is cut.
+  first or the last few percent of the time is cut. (Its width and the 110: replaced the same day, see "one rule for the content".)
 - **2026-12-23, asked by the user after a try on the machine.** The progress arc is erased BEFORE the graph is drawn: the graph never
   shares the screen with it. For the graph only, this replaces the arc kept while the drops of a weighed extraction fall (2026-12-05,
   section 5); a weighed result without a graph (no pressure, "ERR") keeps it. A flush over the result has its arc as before, without the
@@ -710,6 +710,11 @@ entries: add the new one and mark the old one superseded.
   of the name of the profile on the main screen, made the same day on the branch `water-level`; the '#' is added at the code ';'. They
   belong to the graph (`PressureGraph`): drawn in the pass that draws it, erased with it, no fade; so none with "ERR". The corners of
   the number are at 104 px from the middle, beyond the 100 px of the content: 8 px remain to the ring.
+- **2026-12-23, decided by the user: one rule for the content, everything stays 8 px from the ring, without exception.** So within 104 px of
+  the middle (`CONTENT_RADIUS`), in place of 100 px and its four exceptions (the graph at 110, the name of the profile at 102, the
+  number of a past coffee at 104, the "s" of the large duration of "Time" at 101). Nothing was moved outward. The graph is "very slightly"
+  smaller: x 28 to 211 (184 px in place of 204), same height and scale, cut at 104. Choice of the assistant: 184 is the widest that hides
+  no more of the start and of the end of the extraction than before, at any pressure.
 - **2026-12-04.** The letters O, D, N of COOLDOWN were spliced into `FontTag` (a full regeneration changes other glyphs).
 - **Measured on the board.** 311 ms of black screen between the welcome picture and the real screen, 193 ms of which are the first
   values.

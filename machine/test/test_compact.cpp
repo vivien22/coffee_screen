@@ -57,13 +57,13 @@ static int differences(const Picture &a, const Picture &b) {
   return n;
 }
 
-// The rows of the compact top stay inside the radius 100 of the content (the ring of the arc starts at 112)
+// The rows of the compact top stay inside the circle of the content (the ring of the arc starts at 112)
 static int litOutside() {
   int n = 0;
   for (int y = COMPACT_ZONE_Y; y < COMPACT_ZONE_Y + COMPACT_ZONE_HEIGHT; y++)   // the rows (above them: the end of the ring at 12 o'clock)
     for (int x = 0; x < 240; x++) {
       const int dx = x - 120, dy = y - 120;
-      if (dx * dx + dy * dy > 100 * 100 && dx * dx + dy * dy < 112 * 112 && frameBuffer[y * 240 + x] != COLOR_BG) {
+      if (dx * dx + dy * dy > CONTENT_RADIUS * CONTENT_RADIUS && dx * dx + dy * dy < 112 * 112 && frameBuffer[y * 240 + x] != COLOR_BG) {
         if (n++ < 3) printf("lit at x %d y %d\n", x, y);
       }
     }
@@ -228,7 +228,7 @@ static const int BOTTOM = GRAPH_Y + GRAPH_HEIGHT;   // the row under 0 bar
 static const int DOTS_Y = BOTTOM - 27;               // the row of the dotted line (9 bar)
 static bool inGraph(int x, int y) {   // its rectangle, cut by the circle
   return x >= GRAPH_X && x < GRAPH_X + GRAPH_WIDTH && y >= GRAPH_Y && y < GRAPH_Y + GRAPH_HEIGHT &&
-         (x - 119.5) * (x - 119.5) + (y - 119.5) * (y - 119.5) <= 110.0 * 110.0;
+         (x - 119.5) * (x - 119.5) + (y - 119.5) * (y - 119.5) <= CONTENT_RADIUS * CONTENT_RADIUS;
 }
 
 // The pixels of the graph: its scale, its room for the tail, its limits, what it leaves of the rest of the screen
@@ -236,8 +236,8 @@ static void graphPixels() {
   State s;
   s.graph = 1; s.samples = s.total = 60;       // 9 bar from side to side
   const Picture flat = fresh(s);
-  CHECK(inGraph(18, 85) && inGraph(221, 85) && !inGraph(17, 85) && !inGraph(120, 86) && inGraph(35, 50) && !inGraph(34, 50) && !inGraph(120, 49));
-  for (int x = 29; x <= 210; x++) {            // the circle at y = 58
+  CHECK(inGraph(28, 85) && inGraph(211, 85) && !inGraph(27, 85) && !inGraph(120, 86) && inGraph(43, 50) && !inGraph(42, 50) && !inGraph(120, 49));
+  for (int x = 37; x <= 202; x++) {            // the circle at y = 58
     CHECK(pixel(x, BOTTOM - 27) == COLOR_ICON && pixel(x, BOTTOM - 28) == COLOR_ICON);   // 3 px per bar from the bottom, 2 px thick
     CHECK(pixel(x, BOTTOM - 26) == COLOR_BG && pixel(x, BOTTOM - 29) == COLOR_BG);
   }
@@ -330,7 +330,7 @@ static void graphPixels() {
                           x >= COMPACT_ZONE_X && x < COMPACT_ZONE_X + COMPACT_ZONE_WIDTH;
         const double r = hypot(x - 119.5, y - 119.5);
         if (inGraph(x, y)) CHECK(pixel(x, y) != OTHER);
-        else if (eraseAround && rows && r < 110) CHECK(pixel(x, y) == COLOR_BG);
+        else if (eraseAround && rows && r < 111) CHECK(pixel(x, y) == COLOR_BG);
         else if (!(eraseAround && rows && r < 112)) CHECK(pixel(x, y) == OTHER);
       }
   }

@@ -67,12 +67,12 @@ static bool onlyColorsOf(uint16_t fg) {
   return true;
 }
 
-// Nothing is drawn outside the round screen (the radius of the display is 120 px; the corners are cut)
-static bool insideTheRoundScreen() {
+// Nothing is drawn less than 8 px from the ring (the one rule of the content, without exception)
+static bool farFromTheRing() {
   for (int y = 0; y < 240; y++) {
     for (int x = 0; x < 240; x++) {
       const int dx = 2 * x + 1 - 240, dy = 2 * y + 1 - 240;   // twice the distance to the center, from the middle of the pixel
-      if (frameBuffer[y * 240 + x] != COLOR_BG && dx * dx + dy * dy > 240 * 240) return false;
+      if (frameBuffer[y * 240 + x] != COLOR_BG && dx * dx + dy * dy > 4 * CONTENT_RADIUS * CONTENT_RADIUS) return false;
     }
   }
   return true;
@@ -87,21 +87,13 @@ int main() {
   CHECK(ml.y1 == VOLUME_UNIT_BASELINE - VOLUME_SMALL_LIFT + 1 || ml.y1 == VOLUME_UNIT_BASELINE - VOLUME_SMALL_LIFT);                              // on its baseline
   CHECK(onlyColorsOf(COLOR_TEXT));
 
-  // the volume of a result, to the tenth: "36.5 ml" as "36.4 g", whatever the digits it stays in the circle of 100 px where the content goes
+  // the volume of a result, to the tenth: "36.5 ml" as "36.4 g", whatever the digits it stays far from the ring
   for (const PhaseTag tag : {PHASE_TAG_TENTHS, PHASE_TAG_WEIGHT}) {
-    float farthest = 0; int right = 0;
-    for (int tenths = 0; tenths < 10000; tenths += tenths < 1000 ? 1 : 37) {
+    for (int tenths = tag == PHASE_TAG_WEIGHT ? -9999 : 0;   // (only a weight can be negative)
+         tenths < 10000; tenths += tenths >= -1000 && tenths < 1000 ? 1 : 37) {
       beginDisplay(); drawVolume((uint16_t)tenths, TEXT_SIZE_LARGE, tag, true);
-      for (int y = VOLUME_ZONE_Y; y < VOLUME_ZONE_Y + VOLUME_ZONE_HEIGHT; y++) for (int x = 239; x > 120; x--) if (frameBuffer[y * 240 + x] != COLOR_BG) {
-        const float r = sqrtf((x + 0.5f - 120) * (x + 0.5f - 120) + (y + 0.5f - 120) * (y + 0.5f - 120));
-        if (tenths < 1000 && r > farthest) farthest = r;
-        if (tenths < 1000 && x > right) right = x;
-        CHECK(r <= 118.0f);   // (100 ml and more: small digits, on the screen)
-        break;
-      }
+      CHECK(farFromTheRing());
     }
-    printf("%s up to 99.9: right edge x %d, %.1f px from the centre\n", tag == PHASE_TAG_TENTHS ? "ml" : "g", right, farthest);
-    CHECK(farthest <= 100.0f);
   }
 
   beginDisplay(); drawDuration(5, TEXT_SIZE_SMALL, PHASE_TAG_NONE, true);
@@ -128,7 +120,7 @@ int main() {
     CHECK((large.y1 - large.y0 > small.y1 - small.y0) == (celsius < 100));
     CHECK(all.y0 >= TEMPERATURE_ZONE_Y && all.y1 <= TEMPERATURE_ZONE_Y + TEMPERATURE_ZONE_HEIGHT);
     CHECK(unit.y0 == unitSmall.y0 && unit.y1 == unitSmall.y1);
-    CHECK(insideTheRoundScreen());
+    CHECK(farFromTheRing());
   }
 
   // The same for the volume, whose reference is its large digits (the rest), and for the duration, whose reference is the small ones: the
@@ -150,7 +142,7 @@ int main() {
         beginDisplay(); drawDuration(value, size, PHASE_TAG_NONE, true);
         CHECK(std::abs(middle(numberIs(DURATION_X, cells, size)) - clock) <= 4);
         CHECK(inkIn().y0 >= DURATION_ZONE_Y && inkIn().y1 <= DURATION_ZONE_Y + DURATION_ZONE_HEIGHT);
-        CHECK(insideTheRoundScreen());
+        CHECK(farFromTheRing());
       }
     }
     // A weight too long for large digits, and a volume with the tag of its phase, stay where they were: the screens of an extraction
@@ -178,11 +170,11 @@ int main() {
     Ink tag = inkIn(tagX - 2, baseline - 16, 240, baseline + 1);
     CHECK(tag.valid && tag.x0 >= tagX && tag.x1 - tag.x0 <= tags[i].maxWidth && tag.y1 - tag.y0 >= 12);
     CHECK(count(COLOR_TAG) > 100);                        // the full color is there (the heart of the strokes)
-    CHECK(insideTheRoundScreen());
+    CHECK(farFromTheRing());
   }
   beginDisplay(); drawFlowLimit(25, true);                // "LIMIT"
   Ink limit = inkIn(VOLUME_TAG_X - 2, VOLUME_TAG_BASELINE - 16, 240, VOLUME_TAG_BASELINE + 1);
-  CHECK(limit.valid && limit.x1 - limit.x0 <= 48 && insideTheRoundScreen());
+  CHECK(limit.valid && limit.x1 - limit.x0 <= 48 && farFromTheRing());
 
   // the profile screen: every short name is drawn (not too wide), centred, inside its zone (which a new name erases) and inside the round
   // screen; it replaces an older, longer one completely; "PROFILE" above it, the dots under it
@@ -195,26 +187,21 @@ int main() {
     CHECK(name.valid && name.x0 >= PROFILE_NAME_ZONE_X && name.x1 < PROFILE_NAME_ZONE_X + PROFILE_NAME_ZONE_WIDTH);
     CHECK(name.y0 >= PROFILE_NAME_ZONE_Y && name.y1 < PROFILE_NAME_ZONE_Y + PROFILE_NAME_ZONE_HEIGHT);
     CHECK(std::abs((name.x0 + name.x1) / 2 - 120) <= 3);
-    CHECK(insideTheRoundScreen() && onlyColorsOf(COLOR_TEXT));   // (nothing of the longer name is left)
+    CHECK(farFromTheRing() && onlyColorsOf(COLOR_TEXT));   // (nothing of the longer name is left)
     {
-      // The same name at the top of the main screen: centred, one colour, 8 px or more from the ring, and clear of what the rows under it
+      // The same name at the top of the main screen: centred, one colour, far from the ring, and clear of what the rows under it
       // draw and erase (COMPACT_ZONE_Y, TEMPERATURE_ZONE_Y)
       beginDisplay(); drawTopName(PROFILE_LIST[i]->shortName);
       const Ink top = inkIn();
       CHECK(top.valid && top.y0 >= 20 && top.y1 <= COMPACT_ZONE_Y && top.y1 <= TEMPERATURE_ZONE_Y && abs(top.x0 + top.x1 - 240) <= 3);
       CHECK(top.x0 >= TOP_ZONE_X && top.x1 <= TOP_ZONE_X + TOP_ZONE_WIDTH);   // (a past coffee takes its place: nothing is left of it)
       CHECK(onlyColorsOf(mixColors(COLOR_BG, COLOR_TEXT, TOP_NAME_LEVEL)));
-      for (int y = 0; y < 240; y++)
-        for (int x = 0; x < 240; x++) {
-          if (frameBuffer[y * 240 + x] == COLOR_BG) continue;
-          CHECK((x - 119.5) * (x - 119.5) + (y - 119.5) * (y - 119.5) <= 104.0 * 104.0);
-        }
+      CHECK(farFromTheRing());
     }
   }
   // The two lines over a past coffee: centred, one colour, inside their zones (so another text leaves nothing of them), over the graph and
   // clear of the ring; the longest name is replaced by a short one, then by none
   {
-    float farthestNumber = 0, farthestProfile = 0;
     const auto linesOf = [&](uint8_t number, const char *profile) {
       drawPastCoffeeLines(number, profile);
       const Ink top = inkIn(0, 0, 240, PAST_PROFILE_ZONE_Y), under = inkIn(0, PAST_PROFILE_ZONE_Y);
@@ -226,18 +213,12 @@ int main() {
         CHECK(under.x0 >= PAST_PROFILE_ZONE_X && under.x1 <= PAST_PROFILE_ZONE_X + PAST_PROFILE_ZONE_WIDTH);
       }
       CHECK(onlyColorsOf(mixColors(COLOR_BG, COLOR_TEXT, TOP_NAME_LEVEL)));
-      for (int y = 0; y < GRAPH_Y; y++) for (int x = 0; x < 240; x++) if (frameBuffer[y * 240 + x] != COLOR_BG) {
-        const float r = sqrtf((x - 119.5f) * (x - 119.5f) + (y - 119.5f) * (y - 119.5f));
-        float &farthest = y < PAST_PROFILE_ZONE_Y ? farthestNumber : farthestProfile;
-        if (r > farthest) farthest = r;
-      }
+      CHECK(farFromTheRing());
     };
     beginDisplay();
     for (int number = 0; number < 256; number++) linesOf((uint8_t)number, "Ascaso 1/3");
     for (int i = 0; i < (int)(sizeof(PROFILE_LIST) / sizeof(PROFILE_LIST[0])); i++) linesOf(245, PROFILE_LIST[i]->shortName);
     linesOf(7, nullptr);
-    printf("past coffee: the number up to %.1f px from the centre, the profile %.1f\n", farthestNumber, farthestProfile);
-    CHECK(farthestNumber <= 107.0f && farthestProfile <= 100.0f);   // (the ring starts at 112)
   }
 
   CHECK(profileNameWidth("Ascaso 1/3") > profileNameWidth("Ascaso 13"));   // the slash has a glyph
@@ -252,14 +233,14 @@ int main() {
   // the number of the profile, under the chosen dot, in its color
   { const Ink number = inkIn(0, PROFILE_NUMBER_ZONE_Y, 240, 240);
     CHECK(number.valid && number.y1 <= PROFILE_NUMBER_BASELINE && std::abs((number.x0 + number.x1) / 2 - (120 + PROFILE_DOT_SPACING / 2)) <= 1);
-    CHECK(insideTheRoundScreen()); }
+    CHECK(farFromTheRing()); }
 
   // "ERR" of a probe fault: 26 px capitals, in the text color
   beginDisplay(); drawTemperatureError();
   Ink err = inkIn(TEMPERATURE_ZONE_X, 0, 240, TEMPERATURE_ZONE_Y + TEMPERATURE_ZONE_HEIGHT);
   CHECK(err.valid && err.x0 >= TEMPERATURE_X && err.x1 - err.x0 > 60 && err.x1 - err.x0 < 74 && err.y1 - err.y0 >= 25 && err.y1 - err.y0 <= 28);
   CHECK(err.y1 == TEMPERATURE_ERROR_BASELINE + 1 || err.y1 == TEMPERATURE_ERROR_BASELINE);
-  CHECK(onlyColorsOf(COLOR_TEXT) && insideTheRoundScreen());
+  CHECK(onlyColorsOf(COLOR_TEXT) && farFromTheRing());
 
   // the heater dot: drawn, then erased completely
   beginDisplay(); drawHeaterIndicator(true);
