@@ -158,10 +158,9 @@
 #define PAST_PROFILE_ZONE_WIDTH       100
 #define PAST_PROFILE_ZONE_HEIGHT      16
 
-// The steaming screen: the pressure under STEAM, centered
-#define STEAM_PRESSURE_BASELINE       198
-#define STEAM_PRESSURE_ZONE_X         60
-#define STEAM_PRESSURE_ZONE_WIDTH     120
+// The steaming screen (and its cooldown): the pressure at the top, over the volutes of steam, where the owner placed it: the ink is
+// centered on x 120, y 42 (rows 34 to 50). Its row is erased from y 33 to 51, the volutes start at STEAM_WISPS_Y.
+#define STEAM_PRESSURE_BASELINE       50
 
 // --------------------- Blinking dot for PID output ---------------------
 #define TEMPERATURE_DOT_X       79

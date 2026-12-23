@@ -296,6 +296,6 @@ void ScreenFeed::showStatus(const MachineSnapshot &s) {
       screen_.showSettingsParts(editor_.cycleCount(), editor_.cyclePlace());
     }
   }
-  // The pressure: the compact top of the screen while something runs, under STEAM in the steaming mode
+  // The pressure: the compact top of the screen while something runs, over the volutes in the steaming mode
   screen_.showPressure(s.at, s.pressurePresent, s.active, s.bar, s.pressureValid);
 }

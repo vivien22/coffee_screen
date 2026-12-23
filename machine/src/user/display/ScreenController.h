@@ -116,7 +116,7 @@ class ScreenController {
     // The pressure transducer (PRESSURE_SENSOR): present = it is fitted and read; extracting = something runs (extraction, flush, warm up).
     // While both are true the top of the screen is compact: a pressure row (gauge) and a smaller temperature row in place of the
     // thermometer and the temperature (the mockup validated by the user, 2026-12-06); at rest the usual screen comes back. In the steaming
-    // mode the pressure is shown under STEAM when the transducer is present. valid false: "--" (fault, not filtered yet). Call it on
+    // mode the pressure is shown over the volutes when the transducer is present. valid false: "--" (fault, not filtered yet). Call it on
     // every pass; the pressure is drawn again at most every PRESSURE_DISPLAY_MS, only when its text changes.
     void showPressure(uint32_t now, bool present, bool extracting, float bar, bool valid);
 
@@ -233,7 +233,7 @@ class ScreenController {
       DIRTY_DURATION_NUMBER = 1 << 4,   // the number only: the tag already on the screen is kept
       DIRTY_TAG         = 1 << 5,   // the tag of the duration only: it blinks
       DIRTY_VOLUME_NUMBER = 1 << 6,   // the number of the volume only: the tag already on the screen is kept
-      DIRTY_PRESSURE    = 1 << 7,   // the pressure row (compact top) or the pressure under STEAM
+      DIRTY_PRESSURE    = 1 << 7,   // the pressure row (compact top) or the pressure of the steaming screen
       DIRTY_ALL_VALUES  = DIRTY_VOLUME | DIRTY_TEMPERATURE | DIRTY_DURATION
     };
 

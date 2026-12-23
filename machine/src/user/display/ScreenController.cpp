@@ -863,10 +863,13 @@ int16_t ScreenController::pressureKeyOf(float bar, bool valid) {
 }
 
 void ScreenController::showPressure(uint32_t now, bool present, bool extracting, float bar, bool valid) {
-  // The steaming screen: the pressure under STEAM (it appears or goes when the transducer starts or fails to)
+  // The steaming screen: the pressure over the volutes (it appears or goes when the transducer starts or fails to)
   if (present != pressurePresent_) {
     pressurePresent_ = present;
     pressureKey_ = -2;
+    if (steamScreen()) {
+      dirty_ |= DIRTY_PRESSURE;   // gone: nothing below draws it, its row is to be erased
+    }
   }
 
   // The layout of the top of the screen (not on the steaming screen, which has its own)

@@ -173,7 +173,7 @@ void drawPressureGraph(const PressureCurve &curve, uint16_t total, bool eraseAro
 // (nullptr: not known, no second line). They replace those of another coffee, or the name of the profile
 // in use; drawTopName() takes their place, after drawCompactIcons() has erased the graph.
 void drawPastCoffeeLines(uint8_t number, const char *profile);
-// The pressure under STEAM in the steaming screen, centered; shown false erases it
+// The pressure at the top of the steaming screen, over the volutes, centered; shown false erases it
 void drawSteamPressure(float bar, bool valid, bool shown);
 
 // Dot next to the temperature, visible while the heater is on

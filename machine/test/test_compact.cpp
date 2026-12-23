@@ -639,7 +639,7 @@ int main() {
   }
   CHECK(pastCompared > 100);
 
-  // ---- the steaming screen: the pressure under STEAM, drawn again when it changes and as a fresh screen draws it
+  // ---- the steaming screen: the pressure over the volutes, drawn again when it changes and as a fresh screen draws it
   {
     ScreenRig sc;
     sc.begin(settings());
@@ -666,6 +666,33 @@ int main() {
     ref.showPressure(t, true, false, 1.9f, true);
     settle(ref);
     CHECK(differences(incremental, snapshot()) == 0);
+
+    // the cooldown shows it at the same place, and the transducer gone leaves the screen that never had it
+    sc.leaveSteaming(true);
+    ref.leaveSteaming(true);
+    settle(sc);
+    settle(ref);
+    const Picture cooldown = snapshot();
+    int moved = 0, under = 0;
+    for (int y = 0; y < 240; y++) {
+      for (int x = 60; x < 180; x++) {
+        if (y >= 33 && y < 52) moved += cooldown[y * 240 + x] != incremental[y * 240 + x];
+        if (y >= 181 && y < 200) under += cooldown[y * 240 + x] != COLOR_BG;
+      }
+    }
+    CHECK(moved == 0 && under == 0);
+    sc.showPressure(t, false, false, 0.0f, false);
+    settle(sc);
+    const Picture gone = snapshot();
+    ScreenRig bare;
+    bare.begin(settings());
+    bare.finishWelcome();
+    bare.showLiveTemperature(t, 131.0);
+    bare.showHeaterState(true);
+    bare.enterSteaming();
+    bare.leaveSteaming(true);
+    settle(bare);
+    CHECK(differences(gone, snapshot()) == 0);
   }
 
   // ---- the "Time" profile: the volume large at rest, the duration while it is set (settings mode): the incremental drawing

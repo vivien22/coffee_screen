@@ -1307,7 +1307,7 @@ reaches it), output on **A7**.
 While something runs (extraction, flush, warm up, MANUAL) and the transducer is fitted, the top of the screen is **compact**: a gauge
 and "9.2 bar", then a small thermometer, the heater dot and "92.4 °C", in the font `FontMini`, icons on the axis of the clock and values
 at the x of the duration; the volume and the duration rows do not change. At rest the usual screen comes back. In the steaming mode
-the pressure is shown under STEAM. "--" when the pressure cannot be trusted. Redrawn at most every `PRESSURE_DISPLAY_MS` (200 ms).
+the pressure is shown at the top, above the drawing of the steam (the cooldown too). "--" when the pressure cannot be trusted. Redrawn at most every `PRESSURE_DISPLAY_MS` (200 ms).
 
 ![extraction with the pressure](images/pressure-running.png) ![pressure fault](images/pressure-fault.png) ![steaming with the pressure](images/steaming-pressure.png)
 
