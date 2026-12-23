@@ -1120,6 +1120,7 @@ static char appMd5[33] = "";   // "" = no app kept
 static File appUpload;
 static MD5Builder appDigest;
 static const char *appWrong = nullptr;
+static bool appStarted = false;    // the request began to replace the APK kept (UPLOAD_FILE_START accepted)
 static bool appComplete = false;
 
 static void forgetApp() {
@@ -1155,6 +1156,7 @@ static void handleAppUpload() {
   lastUploadMs = millis() | 1;
   if (upload.status == UPLOAD_FILE_START) {
     forgetApp();
+    appStarted = true;
     appComplete = false;
     appWrong = nullptr;
     appDigest.begin();
@@ -1162,6 +1164,8 @@ static void handleAppUpload() {
     if (!appUpload) {
       appWrong = "the flash could not be written";
     }
+  } else if (!appStarted) {
+    return;   // the file began while the R4 was being written: its end is no APK
   } else if (upload.status == UPLOAD_FILE_WRITE) {
     if (appWrong == nullptr && upload.totalSize == 0 && (upload.currentSize < 2 || memcmp(upload.buf, "PK", 2) != 0)) {
       appWrong = "not an APK";
@@ -1182,6 +1186,8 @@ static void handleAppUpload() {
       appUpload.close();
     }
     forgetApp();
+    appStarted = false;
+    appComplete = false;
   }
 }
 
@@ -1199,6 +1205,8 @@ static void handleApp() {
     return;
   }
   const char *wrong = !flashReady ? "no file system on this bridge" : !appComplete ? "no complete APK in the request" : appWrong;
+  const bool replaced = appStarted;
+  appStarted = false;
   appComplete = false;
   if (wrong == nullptr) {
     appDigest.calculate();
@@ -1214,7 +1222,9 @@ static void handleApp() {
     }
   }
   if (wrong) {
-    forgetApp();
+    if (replaced) {   // otherwise the APK kept is still whole
+      forgetApp();
+    }
     sendPendingText(400, "Refused: %s.\n", wrong);
     return;
   }
