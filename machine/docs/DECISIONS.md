@@ -191,6 +191,9 @@ entries: add the new one and mark the old one superseded.
 - **2026-12-23, found by a review: the same defect when the recall of a past coffee is closed**, and at the end of a warm up. A coffee weighed
   by the scale, looked at again with the scale off, showed "42.4 ml" while it faded out. In the pass where one of them leaves, the unit is no
   longer changed before the fade: `showReady(grams)` brings it with the target. `test_fade_feed` follows the frames, with the fades on.
+- **2026-12-23, found by a review: the last exit with that defect, settings that come from the phone** over a weighed coffee, recalled or
+  just made, with the scale off: the target came in as "40 g", then jumped to "40 ml". The target is now shown by `ScreenFeed`, as for every
+  other exit (`showTarget()`), and no longer by the screen alone, which does not know the unit of the rest.
 - **2026-12-23, asked by the user: the middle of the temperature does not move up or down when it is enlarged** in the settings mode. Its
   large digits are 8 px lower (`TEMPERATURE_LARGE_BASELINE`), y 43 to 85. The degree sign and the "C", centered on the thermometer, stay
   where they are.

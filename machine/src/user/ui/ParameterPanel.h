@@ -43,7 +43,7 @@ class ParameterPanel {
     // A turn at rest: the profile screen (ScreenController::profileTurn()). Returns true when the profile changed (the caller saves).
     bool selectProfile(int16_t delta);
 
-    // Settings changed from the phone while nothing runs: the volume is selected and the screen shows the ready state with them
+    // Settings changed from the phone while nothing runs: the volume is selected; the caller shows the target of these settings
     void applySettings(const Settings &settings);
 
     // CAL was validated, it leaves the cycle; weightEntered (a weight was entered and the loss corrected): the volume is selected

@@ -367,7 +367,6 @@ void ScreenController::showNoWater(bool none) {
 
 void ScreenController::settingsReplaced() {
   temperatureKey_ = -1;   // the offset may have changed: the temperature is displayed again at once
-  showReady();
 }
 
 // The selection of the editor moved (navigation of the settings mode, see ParameterPanel::moveSelection())

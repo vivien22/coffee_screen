@@ -336,9 +336,9 @@ void UserInterface::withdrawCalibration() {
 void UserInterface::settingsReplaced(const Settings &settings) {
   endSettingsMode();
   withdrawCalibration();   // its estimate was made with the old values
-  feed_.dropResult();
   requests_.pastCoffeesClosed();
   panel_.applySettings(settings);
+  feed_.showTarget(snapshot_);
 }
 
 // ------------------------------------------------------------

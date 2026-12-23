@@ -71,7 +71,7 @@ class ScreenController {
     void dropHoldArc() { ring_.dropHold(); }
 
     // The settings of the editor were replaced (from the phone, while nothing runs; the volume is selected and drawn already): the
-    // screen shows the ready state with them
+    // temperature follows the new offset. The caller shows the ready state with them (showReady())
     void settingsReplaced();
 
     // Steaming mode: the screen shows the temperature alone, in large digits (the rest of the screen is cleared); the encoder sets
