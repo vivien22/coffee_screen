@@ -959,8 +959,21 @@ static void handleStatus() {
 
 static const char *UPDATE_USER = "admin";
 
+// The core calls the upload handlers for any other body too (its "raw" mode, an empty body included), and web.upload() is then a null
+// reference: reading it restarts the bridge. To ask before web.upload(). The same test as the core's (Parsing.cpp).
+static bool isMultipart() {
+  return web.header("Content-Type").startsWith("multipart/");
+}
+
+static void refuseNotMultipart() {
+  web.send(415, "text/plain", "Refused, nothing was written: send the file as a multipart form (curl -F name=@file).\n");
+}
+
 // The body of POST /update, piece by piece (a multipart form: the file field)
 static void handleUpdateUpload() {
+  if (!isMultipart()) {
+    return;   // answered by handleUpdate()
+  }
   HTTPUpload &upload = web.upload();
   if (received == nullptr || !web.authenticate(UPDATE_USER, OTA_PASSWORD)) {
     return;
@@ -998,6 +1011,10 @@ static void sendPendingText(int code, const char *format, ...) {
 static void handleUpdate() {
   if (!web.authenticate(UPDATE_USER, OTA_PASSWORD)) {
     web.requestAuthentication();
+    return;
+  }
+  if (!isMultipart()) {
+    refuseNotMultipart();
     return;
   }
   if (updating) {
@@ -1112,6 +1129,9 @@ static void loadApp() {
 
 // The body of POST /app, piece by piece, straight to the flash
 static void handleAppUpload() {
+  if (!isMultipart()) {
+    return;   // answered by handleApp()
+  }
   HTTPUpload &upload = web.upload();
   if (!flashReady || updating || !web.authenticate(UPDATE_USER, OTA_PASSWORD)) {
     return;
@@ -1152,6 +1172,10 @@ static void handleAppUpload() {
 static void handleApp() {
   if (!web.authenticate(UPDATE_USER, OTA_PASSWORD)) {
     web.requestAuthentication();
+    return;
+  }
+  if (!isMultipart()) {
+    refuseNotMultipart();   // the APK kept stays
     return;
   }
   if (updating) {
@@ -1685,6 +1709,8 @@ void setup() {
   web.on("/update/cancel", HTTP_POST, handleUpdateCancel);
   web.on("/app", HTTP_POST, handleApp, handleAppUpload);
   web.on("/app.apk", HTTP_GET, handleAppDownload);
+  static const char *headers[] = {"Content-Type"};   // the core keeps only the headers asked for (isMultipart())
+  web.collectHeaders(headers, 1);
   web.begin();
 }
 

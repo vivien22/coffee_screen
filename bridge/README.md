@@ -267,6 +267,7 @@ bridge was a repository of its own (github.com/vivien22/esp32_bridge, archived) 
 - **R4 update over the Wi-Fi:** send the `firmware.bin` of the machine (`machine/.pio/build/nano_r4/firmware.bin`), from the page (user
   `admin`, the OTA password) or with
   `curl -u admin:<OTA password> -F firmware=@.pio/build/nano_r4/firmware.bin http://coffee-screen.local/update`.
+  The file must come as a multipart form (`-F`); any other body (`--data-binary`) is refused with 415, here and on `/app`.
   The bridge checks it is a Nano R4 sketch, restarts the R4 into its bootloader (1200 baud, DTR low) and writes it by DFU
   (`lib/UsbCdcHost/src/DfuProtocol.*`, the same as `dfu-util -a 0 -D ... -Q`): about 8 s; `/state` follows it (`update`,
   `updatePercent`, `usb`). The settings and the journal of the R4 (data flash) are kept. If it fails, the R4 waits in its
