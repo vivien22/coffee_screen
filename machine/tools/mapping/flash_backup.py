@@ -21,12 +21,29 @@ import urllib.parse
 import urllib.request
 
 BRIDGE = os.environ.get("BRIDGE", "coffee-screen.local")
+UNFINISHED = "nothing was saved, or the restore is not finished nor verified. Run it again"
+
+
+def whole(name, text):
+    """Whether the file of a backup has its last line: a value missing from it would be lost without a word"""
+    if name == "s" or name.startswith("s_"):
+        return re.search(r"^END$", text, re.M) is not None
+    if name == "b":
+        return re.search(r"OPV stored (none|[0-9.]+ bar)", text) is not None
+    return True
 
 
 def command(text):
+    """The whole answer of the machine. The bridge also gives a cut one, with the status 206: it is refused like no answer."""
     url = "http://%s/command?c=%s" % (BRIDGE, urllib.parse.quote(text))
-    with urllib.request.urlopen(url, timeout=30) as answer:
-        return answer.read().decode("utf-8", "replace").replace("\r", "")
+    try:
+        with urllib.request.urlopen(url, timeout=30) as answer:
+            if answer.status == 200:
+                return answer.read().decode("utf-8", "replace").replace("\r", "")
+            problem = "cut, status %d" % answer.status
+    except OSError as error:   # (the errors of urllib too)
+        problem = error
+    sys.exit("STOPPED, no whole answer to '%s' (%s): %s" % (text, problem, UNFINISHED))
 
 
 def parse(listing):
@@ -47,12 +64,15 @@ def read_all():
     """The files of a backup, by name"""
     files = {"s": command("s")}
     slots, _, _ = parse(files["s"])
-    if not slots or "END" not in files["s"]:
+    if not slots:
         sys.exit("the machine does not answer the command s:\n" + files["s"])
     for slot in slots:
         files["s_%d" % slot] = command("s @%d" % slot)
     for name in ("b", "p", "v", "j"):
         files[name] = command(name)
+    for name, text in files.items():
+        if not whole(name, text):
+            sys.exit("STOPPED, the answer '%s' is cut: %s\n%s" % (name, UNFINISHED, text))
     return files
 
 
@@ -89,6 +109,7 @@ def restore(folder):
             with open(os.path.join(folder, name), encoding="utf-8") as text:
                 files[name[:-4]] = text.read()
     wanted = values_of(files)
+    cut = [name for name, text in files.items() if not whole(name, text)]
     now = values_of(read_all())
     failed = 0
     for (where, name), value in wanted.items():
@@ -105,7 +126,9 @@ def restore(folder):
         print("DIFFERENT %s %s: saved %s, the machine has %s" % (where, name, value, got))
     print("%d values, %d set, %d refused, %d different after the restore" %
           (len(wanted), sum(1 for key in wanted if now.get(key) != wanted[key]), failed, len(different)))
-    sys.exit(1 if different else 0)
+    if cut:   # what it holds is set all the same: it may be the only copy
+        print("INCOMPLETE BACKUP: values are missing from %s" % ", ".join(name + ".txt" for name in cut))
+    sys.exit(1 if different or cut else 0)
 
 
 if __name__ == "__main__":

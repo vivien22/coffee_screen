@@ -716,7 +716,7 @@ what the firmware really writes (`test/test_flash_map.cpp`), and only rewritten 
 **A new layout loses nothing:** there is no migration in the firmware (a zone of another layout takes its defaults), the values are
 carried through the console. `python tools/mapping/flash_backup.py save <folder>` before flashing (the settings and the learned values of
 every profile, the pressure of the OPV, and the journal as text), `python tools/mapping/flash_backup.py restore <folder>` after: it sets every
-value again, reads them back and says what differs. Not carried: the profile chosen (turn the encoder) and a zero of the pressure
+value again, reads them back and says what differs. An answer cut on the way stops both, with an error. Not carried: the profile chosen (turn the encoder) and a zero of the pressure
 other than the nominal one (`c zero` again). `s opv <bar>` sets the pressure of the OPV that `b` shows (it is not in the list of `s`).
 
 **A change of the layout of the ENTRIES** (2026-12-23: 49 entries of 20 bytes, the cup in tenths, in place of 50 of 19 bytes): the firmware
