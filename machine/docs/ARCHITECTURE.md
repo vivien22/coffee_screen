@@ -174,7 +174,7 @@ The loop is cooperative: no RTOS, no `delay()`. A pass lasts well under 1 ms unl
 | 3 | `updateControl(now)` (section 2) | `updatePressure()` (windows filtered, overpressure safety, then the flow sensors read: the ONE call of `FlowSensor::update()`, in every mode) and the answer to `b`; `updateWater()`: the extraction and the cooldown (not in the steaming mode), the calibration, the valve by hand. |
 | 4 | `updateDimmer(now)` | The level of the extraction to the dimmer, its fault. Decides whether the pass counts as a pass with the pump on. |
 | 5 | `commands_.answerRequests(now)`, `checkSteamTimeout(now)` | The answers to `p`, `e`, `h`, `d`; the steaming mode forgotten. |
-| 6 | `updateStorage(now)` | The pass after a stop: the previous coffee read from the data flash, for the graph of the result (`readPreviousCoffee()`). Any other: one waiting write of the data flash, if the control and the screen both allow it. |
+| 6 | `updateStorage(now)` | The pass after a stop: the previous coffee read from the data flash, for the graph of the result; at rest, one reading of a past coffee shown again (`readCoffees()`). Any other: one waiting write of the data flash, if the control and the screen both allow it. |
 | 7 | `updateBoiler(now)` (section 3) | The probe, the standby, the heater. |
 | 8 | `control_.takeSnapshot(now)` | The snapshot of this pass. |
 | 9 | `updateScreen(now)` (section 4) | `ui_.showMachine()`; `enterSteamingWhenFree()` (if it starts: snapshot again, `ui_.followMachine()`); `ui_.showStatus()`; then `ui_.draw(now)`, in the odd passes only while a journal is sent. |
@@ -203,7 +203,8 @@ the sensors started under it (ending with the first snapshot), the first screen.
      cooldown or calibration);
    - NONE while the screen would show it: `!ui_.animating() && !control_.snapshotStale()` (not in the pass where the final volume
      after the stop or a change of mode is about to be drawn, nor from a stop to the drawing of its graph of the pressure), nor in the
-     pass that reads the previous coffee for that graph (some tens of ms too);
+     pass that reads the previous coffee for that graph (some tens of ms too), nor in one that reads or draws a past coffee
+     (`PastCoffees`; a journal line that waits is written before the list is read);
    - the writes that cannot wait are done at once by their owner, with nothing running: at a start, the settings
      (`saveSettingsNow()`) and what the last extraction left (`ExtractionJournal::prepare()`, `ShotLearning::prepare()`) are
      written BEFORE the pump starts; a journal entry that waits is written before a value it was made with changes

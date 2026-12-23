@@ -144,8 +144,11 @@ Gestures
   the push: never put a wait between the button and the pump); something running = end it; no-water error = clear it; standby =
   wake only. Held longer: nothing more. While the water after the stop is counted, a push starts nothing.
 - Select button: the flush starts at the push; long push or double push = warm up of the cup; a push stops either.
-- Encoder: a turn at rest (also over the result) opens the profile screen, the first turn without changing the profile; a short
-  push there validates, a long one does nothing. A long push elsewhere enters / leaves the settings mode (only when nothing runs). A short push at rest
+- Encoder: a turn to the RIGHT at rest (also over the result) opens the profile screen, the first turn without changing the profile
+  (both directions choose there); a short push there validates, a long one does nothing. A turn to the LEFT at rest (also over the
+  result) recalls the last coffee as its result looked, further left the ones before it, right back towards the most recent, then the
+  rest screen (not the profiles in the same gesture). A recall lasts 30 s after the last action; a short push closes it and does not
+  tare; any other gesture closes it and does what it does at rest. A long push elsewhere enters / leaves the settings mode (only when nothing runs). A short push at rest
   tares the scale. During an extraction only the temperature can be changed, and a long or a double push does nothing.
 - Settings mode: navigation (a turn moves to the next / previous parameter, shown large, not blinking, the whole ring lit) and edit
   (a push of the select button: the row blinks, a turn changes the value, a push validates). Left by a push of the encoder (long or

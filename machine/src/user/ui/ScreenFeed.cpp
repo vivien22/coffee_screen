@@ -74,6 +74,25 @@ void ScreenFeed::showStart(const MachineSnapshot &s) {
   }
 }
 
+// A past coffee once it is read, as its result looked. It takes the place of the result it was asked over: that one does not come back.
+// Until it is read, what is on the screen stays.
+bool ScreenFeed::showPastCoffee(const MachineSnapshot &s) {
+  const PastCoffee &past = s.pastCoffee;
+  if (past.open && past.ready && (!pastShown_ || past.changes != pastSeen_)) {
+    pastShown_ = true;
+    pastSeen_ = past.changes;
+    pastGrams_ = past.grams;
+    resultShown_ = false;
+    screen_.showPastCoffee(past.volume, past.durationSeconds, past.grams);
+  }
+
+  const bool over = pastShown_ && !past.open;
+  if (over) {
+    pastShown_ = false;
+  }
+  return over;
+}
+
 // The state of the extraction on the screen; the final values of an extraction are shown once it stopped.
 void ScreenFeed::showExtraction(const MachineSnapshot &s) {
   const uint32_t now = s.at;
@@ -83,6 +102,7 @@ void ScreenFeed::showExtraction(const MachineSnapshot &s) {
   const bool flushJustEnded = justStopped && lastState_ == EXTRACTION_FLUSHING;
   const bool warmJustEnded = justStopped && lastState_ == EXTRACTION_WARMING;
 
+  const bool pastOver = showPastCoffee(s);   // (before showStart(): a flush over it does not bring it back)
   showStart(s);   // first: what follows (the unit, the values, the arc) reads what it sets
 
   // The water that came after the stop is counted: the final volume of an extraction without flush is shown again (a flush ends that
@@ -102,6 +122,8 @@ void ScreenFeed::showExtraction(const MachineSnapshot &s) {
     grams = s.weighed;
   } else if (resultShown_ || (flush && resultBeforeFlush_)) {
     grams = s.weighed;
+  } else if (pastShown_) {
+    grams = pastGrams_;
   } else {
     grams = s.scaleReady;
   }
@@ -120,9 +142,9 @@ void ScreenFeed::showExtraction(const MachineSnapshot &s) {
   if (scaleBatteryShown_ && (int32_t)(scaleBatteryUntil_ - now) <= 0) {
     scaleBatteryShown_ = false;
   }
-  const bool battery = scaleBatteryShown_ && !extracting && !input_.settingsMode() && !targetSet;
+  const bool battery = scaleBatteryShown_ && !extracting && !input_.settingsMode() && !targetSet && !pastShown_;
   screen_.showScaleBattery(battery ? (int8_t)s.scaleBattery : ScreenController::NO_BATTERY);
-  if (s.scaleShown && !targetSet) {
+  if (s.scaleShown && !targetSet && !pastShown_) {   // (a past coffee keeps its own weight)
     const float weight = constrain(s.scaleGrams, -3000.0f, 3000.0f);
     screen_.showWeight((int16_t)(weight * 10.0f + (weight < 0 ? -0.5f : 0.5f)));
   } else {
@@ -214,6 +236,10 @@ void ScreenFeed::showExtraction(const MachineSnapshot &s) {
     }
   }
 
+  if (pastOver && !extracting) {
+    screen_.showReady();
+  }
+
   showPressureGraph(s, justStopped || justSettled);
 }
 
@@ -225,6 +251,12 @@ void ScreenFeed::showPressureGraph(const MachineSnapshot &s, bool curveChanged) 
     const uint32_t tailMs = !s.settlePending ? 0 : s.weighed ? SCALE_SETTLE_MS : STOP_SETTLE_MS;
     graphSamples_ = s.pressureCurve.count;
     graphTotal_ = min((uint16_t)(graphSamples_ + tailMs / CURVE_SAMPLE_MS), (uint16_t)CURVE_SAMPLES);
+  }
+
+  if (pastShown_) {   // (while another one is read, the graph on the screen stays)
+    const PastCoffee &past = s.pastCoffee;
+    screen_.showPressureGraph(past.curve, max(past.curve.count, past.previous.count), past.previous, !past.ready);
+    return;
   }
 
   PressureCurve curve;   // none, unless the result is on the screen
@@ -240,6 +272,7 @@ void ScreenFeed::showPressureGraph(const MachineSnapshot &s, bool curveChanged) 
 void ScreenFeed::showStatus(const MachineSnapshot &s) {
   if (s.steaming) {
     dropResult();   // the steaming screen has replaced it: it does not come back afterwards
+    pastShown_ = false;
   }
   if (s.temperatureValid) {
     screen_.showLiveTemperature(s.at, s.celsius);

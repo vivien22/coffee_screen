@@ -123,6 +123,7 @@ uint32_t CoffeeMachine::updateInputs() {
   const uint32_t now = millis();
 
   ui_.checkSettingsTimeout(now);
+  ui_.checkPastCoffeeTimeout(now);
   return now;
 }
 
@@ -172,7 +173,7 @@ void CoffeeMachine::updateStorage(uint32_t now) {
   bool hasRead;
   {
     TaskScope task(TASK_PREVIOUS);
-    hasRead = control_.readPreviousCoffee();   // the pass after a stop, for the graph of the result: long, so nothing is written in it
+    hasRead = control_.readCoffees(now);   // after a stop, or for the user who looks at them: long, so nothing is written in that pass
   }
   {
     TaskScope task(TASK_FLASH);

@@ -17,6 +17,7 @@
 #pragma once
 #include <stdint.h>
 #include "ExtractionState.h"
+#include "PastCoffee.h"
 #include "PressureCurve.h"
 
 struct MachineSnapshot {
@@ -58,6 +59,7 @@ struct MachineSnapshot {
   // long: never in the same pass).
   PressureCurve previousCurve;
   bool previousAwaited = false;
+  PastCoffee pastCoffee;            // a coffee of the journal shown again at rest
 
   // ----- Scale -----
   bool scaleReady = false;          // weights arrive: the target at rest is a weight

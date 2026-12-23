@@ -10,7 +10,9 @@ struct EEPROMClass { uint8_t mem[8192] = {0}; int writes = 0; int blockOps = 0; 
  int failOps = 0;        // the same for the next failOps block operations only: what is asked again afterwards is written
  static const int BLOCK = 1024;   // FLASH_BLOCK_SIZE of the R4
  uint16_t length(){return sizeof(mem);}
- uint8_t read(int a){return mem[a];}
+ long reads = 0;         // bytes read by read(): the firmware's readings, all of them (storage/Flash.cpp)
+ int watched = -1; long watchedReads = 0;   // those of one address a test watches
+ uint8_t read(int a){reads++; if(a==watched) watchedReads++; return mem[a];}
  void update(int a,uint8_t v){ if(mem[a]!=v){ mem[a]=v; writes++; blockOps++; } }
  // one operation per block that holds a change (what put() and storage/Flash.cpp do on the board)
  void putBytes(int a,const uint8_t* p,unsigned n){

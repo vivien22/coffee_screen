@@ -101,7 +101,8 @@ entries: add the new one and mark the old one superseded.
 - **2026-12-08, asked by the user as a TRY.** While turning, only the numbers and the dots move; the name STAYS ("do not erase it")
   and gives way to the new one `PROFILE_NAME_DELAY_MS` after the last turn: 100 ms (400 at first, "shortened drastically" at the
   user's request the same day). It replaced the fade of the name at each turn and the quick scrolling that snapped the name.
-- **2026-12-08, asked by the user.** A turn over the result of an extraction opens the profile screen ("Toujours le profil"),
+- **2026-12-08, asked by the user.** (To the LEFT, superseded on 2026-12-23: the past coffees, section 11.)
+  A turn over the result of an extraction opens the profile screen ("Toujours le profil"),
   ignored while the water of the stop is counted. CAL is set in the settings mode only. *Choice of the assistant:* a change of
   profile withdraws CAL. It replaced the "direct CAL" (see "Tried and dropped").
 - **2026-12-08, asked by the user.** "Constant Flow" profile (slot 4): as "Ascaso", then the pump at 100 % for
@@ -563,6 +564,18 @@ entries: add the new one and mark the old one superseded.
 - **2026-12-23, choice of the assistant.** What is long after a stop is spread over three passes, the pump off: the last values and the
   arc erased; the data flash read (entry `previous` of the line `TASKS`); the graph drawn (entry `graph`). The graph comes two
   passes after the stop, which is not seen. No block of the data flash is written in the pass of any of them.
+- **2026-12-23, decided by the user: the recall of the past coffees.** At rest a turn to the LEFT shows the last coffee again as its
+  result looked (weight or volume, duration, graph, the coffee before it in grey); each further click the one before, as far as the data
+  flash keeps them; to the right, back towards the most recent, then the rest screen, WITHOUT opening the profile screen in the same
+  gesture. It stays 30 s after the last action; a short push of the encoder closes it and does not tare. The start button starts at
+  once, as everywhere. A turn to the RIGHT at rest opens the profile screen as before. This replaces "a turn at rest, either way,
+  opens the profile screen" (2026-12-06 and 2026-12-08, section 2).
+- **2026-12-23, choices of the assistant for that recall, to be confirmed by the user.** Over the result of a coffee just made, that
+  result is the most recent place of the same list: left goes to the coffee before it, right opens the profile screen. The list is the
+  one of "the previous coffee" (a pressure curve, 10 s or more, any profile); empty, a left turn does nothing. The other gestures close
+  the recall and do what they do at rest. Nothing says which coffee it is. The rows fade as at a return to ready, the graph does not.
+  A turn to the right opens the profile screen only `PAST_COFFEE_TURN_END_MS` (500 ms) after the clicks that closed the recall. A result
+  left for a recall does not come back. The weight is in whole grams, as the journal keeps it.
 - **2026-12-04.** The letters O, D, N of COOLDOWN were spliced into `FontTag` (a full regeneration changes other glyphs).
 - **Measured on the board.** 311 ms of black screen between the welcome picture and the real screen, 193 ms of which are the first
   values.

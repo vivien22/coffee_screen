@@ -21,6 +21,8 @@ class PressureGraph {
     // makes no line (none, or a single sample) is no graph. previous: the coffee before it, empty for none; previousAwaited: it is not
     // known yet, the graph waits for it. Call it on every pass: only a change is drawn.
     void show(const PressureCurve &curve, uint16_t total, const PressureCurve &previous, bool previousAwaited);
+    // The next curve shown is another one, even with as many samples: it is drawn
+    void redraw() { drawn_ = false; }
     void clear() { show(PressureCurve(), 0, PressureCurve(), false); }
 
     bool wanted() const { return curve_.tenths != nullptr; }

@@ -69,6 +69,9 @@ class ExtractionJournal : public JournalWrites {
       return curve;
     }
 
+    // The number of the line of the last extraction, once it is in the journal; -1 otherwise, and after one that is not journalled
+    int16_t lastSequence() const { return curveIsOfLast_ && !waiting_ && !writePending_ ? sequence_ : -1; }
+
     // The extraction started waits for its line
     bool waiting() const { return waiting_; }
 

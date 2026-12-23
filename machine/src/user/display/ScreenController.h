@@ -88,7 +88,7 @@ class ScreenController {
     bool coolingDown() const { return cooldown_; }
 
 
-    // The profile screen (asked by the user 2026-12-06, variant B of the previews): a turn of the encoder at rest fades the whole screen
+    // The profile screen (asked by the user 2026-12-06, variant B of the previews): a turn of the encoder to the right at rest fades the whole screen
     // out with the backlight (PROFILE_FADE_OUT_MS), draws "PROFILE", the short name of the profile and its dots in the dark, and fades the
     // backlight in (PROFILE_FADE_IN_MS). That first turn shows the profile in use; the next ones change it: only the dots and the numbers scroll, the name stays and gives way to the new one PROFILE_NAME_DELAY_MS after the last turn. PROFILE_NAME_SHOW_MS
     // after the last turn the usual screen comes back the same way.
@@ -166,6 +166,11 @@ class ScreenController {
     // In MANUAL mode the volume is 0 (no target).
     void showReady();
 
+    // A past coffee, as its result: its volume and its duration, no tag; grams: it was weighed. The rows that change fade; the graph is given
+    // by showPressureGraph(), as the one of a result. What the scale says now (weight, battery) leaves the volume field: the caller
+    // gives none of them while it is shown.
+    void showPastCoffee(uint16_t volume, uint16_t durationSeconds, bool grams);
+
     // Flush: the "FLUSH" tag is shown after the duration. While waiting for the push the duration is
     // the one of the extraction; while flushing it counts down the seconds left in the flush and
     // the tag blinks (flushing = true). The volume shown is the one of the extraction.
@@ -228,6 +233,7 @@ class ScreenController {
     uint8_t dirtyOfSetting(ActiveParameter parameter) const;   // the part of the screen that shows a parameter being set
     // The tags of the duration field that blink while the water runs
     static bool blinkingTag(uint8_t tag) { return tag == PHASE_TAG_FLUSH || tag == PHASE_TAG_WARM; }
+    void fadeToValues(int16_t volume, int16_t duration, bool grams, int16_t weightTenths, int8_t battery);   // without tag
     void showExtractionValues(uint16_t volumeValue, PhaseTag volumeTag, uint16_t durationValue, PhaseTag durationTag);
 
     const DraftView *draft_ = nullptr;   // the settings being edited and the parameter selected: the interface's, read only

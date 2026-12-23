@@ -51,6 +51,7 @@
 #include "ExtractionJournal.h"
 #include "JournalLines.h"
 #include "ExtractionController.h"
+#include "PastCoffees.h"
 #include "ShotLearning.h"
 #include "MachineModes.h"
 
@@ -78,6 +79,8 @@ class MachineControl : public MachineRequests, public ConsoleRequests, private M
     void startPushed() override;   // extraction running: handleExtractionPush(); nothing running: the start, at once (and the tare if needed)
     void selectPushed(bool warm) override;   // short (flush, or its stop), double or long (warm up)
     void tareAsked() override;     // short push of the encoder: a tare, when nothing runs and the scale is there
+    void pastCoffeesTurned(int16_t older, bool overResult) override { pastCoffees_.turn(older, overResult, millis()); }
+    void pastCoffeesClosed() override { pastCoffees_.close(); }
     void steamSwitched(bool closed) override;
     void settingsValidated(const Settings &settings) override;   // the draft becomes the settings in force (but their losses)
     void cupWeightEntered(uint8_t grams, bool changed) override;   // CAL: the weight goes to the journal (if changed), the loss (or barloss: learning_) is corrected
@@ -120,9 +123,10 @@ class MachineControl : public MachineRequests, public ConsoleRequests, private M
     bool snapshotStale() const;
     void updateStorage(uint32_t now, bool screenQuiet) { storage_.run(now, flashQuiet() && screenQuiet); }
 
-    // The previous coffee, for the graph of the result: read from the data flash in the pass AFTER the one of the stop, which has its own
-    // work (the last values, the arc erased), and drawn in the one after this. true if this pass has read it.
-    bool readPreviousCoffee();
+    // What the screen shows of the coffees of the journal, read from the data flash: ONE reading per pass at most, with the pump off, and drawn
+    // in a later pass. The previous coffee, for the graph of the result: in the pass AFTER the one of the stop, which has its own work (the
+    // last values, the arc erased). The past coffees the user looks at. true if this pass has read something.
+    bool readCoffees(uint32_t now);
 
     void updateProbe(uint32_t now) { temperature_.update(now); }
     void updateStandby(uint32_t now) { modes_.updateStandby(now); }   // before the heater: an extraction wakes the machine
@@ -178,7 +182,9 @@ class MachineControl : public MachineRequests, public ConsoleRequests, private M
     bool calibrating_ = false;          // a step was running on the previous pass: its pump is stopped when it ends
     bool manualValve_ = false;          // the valve opened by hand (console line o)
 
-    bool previousReadNow_ = false;    // readPreviousCoffee() has read in this pass
+    PastCoffees pastCoffees_{journal_.journal()};   // those the user looks at again (after journal_)
+    bool previousReadNow_ = false;    // readCoffees() has read the previous coffee in this pass...
+    bool pastReadNow_ = false;        // ...or something of the past ones
     StartSettings startSettings_;     // the settings the last extraction started with (for the journal, JournalLines.h)
     uint32_t slowPassUs_ = 0;         // the longest pass with the pump running in the extraction going on (for the journal, Journal.h)
     uint8_t scaleBattery_ = 0;        // the battery of the scale (%), from its last line

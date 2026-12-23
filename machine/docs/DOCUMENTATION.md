@@ -197,6 +197,8 @@ first segment and erased with it.
 | Action | Effect |
 |---|---|
 | **Turn** the encoder | Changes the selected value (not while an extraction runs, except the temperature) |
+| **Turn to the right** at rest or over a result | Opens the [profile screen](#profiles-with-a-pressure-2026-12-06) |
+| **Turn to the left** at rest or over a result | Shows the [past coffees](#the-past-coffees), from the last one back |
 | **Push** of the select button | Flush of the grouphead, as soon as the button goes down; stops a flush or a warm up |
 | **Long push** (800 ms) or **double push** (second push within 350 ms of the release) of the select button | Warms the cup: the flush becomes a warm up, see [below](#flush-and-cup-warming) |
 | **Long push** of the encoder (800 ms) | Opens the settings mode (when nothing runs) in **navigation**, on the volume: its parameter is shown in large digits, **not blinking**. While the encoder is held, the progress arc fills from 0 to full over the 800 ms (shown after 150 ms of hold only, gone at the release or when the push fires); it is the arc of the extraction, so only when nothing runs. **In the mode the whole arc is lit and blinks** with the cycle of the row being edited (0.45 s shown, 0.15 s out, 0.45 s hidden, 0.15 s in), in step with it in the edit: that is what says the mode is on (the navigation otherwise looks like the ready screen) |
@@ -308,7 +310,7 @@ and goes up to 16 °C over the setpoint with this rule, as the PID did in the sa
 ### After an extraction
 
 The final volume and duration stay on the screen for 30 s, then the target values come back (they do not blink). A turn of the
-encoder meanwhile opens the profile screen; CAL (weight of the cup) is set in the settings mode, see
+encoder to the right meanwhile opens the profile screen, to the left it shows the [coffee before](#the-past-coffees); CAL (weight of the cup) is set in the settings mode, see
 [calibration](#-cup-volume-and-calibration).
 
 During these 30 s the temperature row gives its place to a small **graph of the pressure** of the extraction (204 x 36 px, 3 px per
@@ -331,6 +333,30 @@ The temperature row is kept instead of the graph:
 - while the settings mode has the temperature selected (the graph comes back after it), and in the steaming mode.
 
 A flush over the result shows its own rows, then the result comes back with its graph.
+
+### The past coffees
+
+At rest, a **turn of the encoder to the left** shows the last coffee again as its result looked: its weight (g) or volume (ml), its
+duration, the graph of its pressure and, in grey, the coffee before it (asked by the user 2026-12-23).
+
+- Each further click to the left shows the coffee before; the oldest one stays. A click to the right goes back towards the most
+  recent, and one more from there goes back to the rest screen. The profile screen does not open in the same gesture: the turns to the
+  right do nothing until they have paused for `PAST_COFFEE_TURN_END_MS` (500 ms).
+- Over the result of a coffee just made, that result is the first place of the list: a click to the left shows the coffee before it.
+  The result itself does not come back as such: to the right, it is shown as a past coffee.
+- It stays 30 s after the last action (`PAST_COFFEE_SHOW_MS`). A **short push of the encoder** closes it at once, without a tare.
+- Any other gesture closes it and does what it does at rest: the start button starts a coffee in the pass of the push, the select button
+  the flush, a long push of the encoder opens the settings mode, the steam switch the steaming mode. Settings changed from the phone
+  close it too.
+- The list is the one of the grey area: the extractions of the [journal](#the-journal-of-the-last-extractions) whose pressure curve is still in the data flash, of 10 s
+  or more, whatever the profile. Without any, a turn to the left does nothing.
+
+Three things differ from the result: the weight is in whole grams (the journal keeps no tenths), the unit is the one the extraction
+started with (a scale lost on the way still gives g), and the weight and the battery of a scale that is connected are hidden meanwhile.
+
+The coffee is read once the turns have paused for `PAST_COFFEE_SETTLE_MS` (70 ms), so a quick turn reads only the one it stops on. The
+list, the coffee and the one before it are each read in a pass of their own (`PastCoffees`, entry `previous` of the line `TASKS`), then
+drawn in another one, with the pump off; no block of the data flash is written in any of these passes.
 
 ### Flush and cup warming
 
@@ -394,7 +420,8 @@ with the pump off). The next line gives the longest time of each task of the loo
 the graph of the result alone, a part of `screen` (without the erasing of the ring, nor the other rows). To read it after a coffee: `p`
 once before the coffee (it starts the maxima again), the coffee, then `p` ONCE when the last drops are counted (2 s after the stop, 5 s
 with the scale): `graph` is the longer of its two drawings, and `previous` the reading of the previous coffee from the data flash, once, the pass
-before the first of them (its second number stays 0.0: never with the pump on). Through the bridge: `/send?c=p` may end at the line `PERF`; the line `TASKS`
+before the first of them (its second number stays 0.0: never with the pump on). The readings of the [past coffees](#the-past-coffees) count in `previous` too, and
+their drawings in `graph`: `p`, one turn to the left, `p` gives those of a recall. Through the bridge: `/send?c=p` may end at the line `PERF`; the line `TASKS`
 is then in `/console?since=0`, the last one. A further line says what the temperature probe gave since the previous `p`:
 `PROBE ok | config 0xC1 test 0x00 | 40 readings, 0 faults (bits 0x00), 0 out of range | 93.1 to 93.4 C | last rtd 0x2E4C` (config: the
 register of the MAX31865 read back, 0xC1 = bias, continuous conversion, 50 Hz filter; test: the result of its fault detection of the
@@ -770,8 +797,8 @@ new loss = loss + 0.75 × (measured loss − loss)       kept between 0 and 200 
 CAL appears 2 s after the end of the extraction (the water of the stop is counted first) and is set in the settings mode only.
 A flush started during those 2 s (5 s on the scale) cuts the count short: CAL is not offered for that extraction and the weight of the
 scale corrects nothing, its volume being the one at the stop of the pump.
-A **turn of the encoder over the result** (30 s) ends its display and opens the profile screen; it does nothing during those first
-2 s. Choosing another profile withdraws CAL: the weight of that cup must not correct the loss of another profile.
+A **turn of the encoder over the result** (30 s) ends its display: to the right it opens the profile screen, to the left it shows the
+[past coffees](#the-past-coffees) (CAL is still offered in the settings mode after them). It does nothing during those first 2 s. Choosing another profile withdraws CAL: the weight of that cup must not correct the loss of another profile.
 The next extraction, a warm up and settings changed from the phone withdraw it too. A CAL withdrawn while it is being set is NOT validated: the edit ends and the volume is selected again,
 the weight entered is dropped. The machine itself also ignores a weight when CAL is no longer offered or while water runs.
 
@@ -849,7 +876,7 @@ heater and the arc use In - Out as before.
   ![The screen as the display of the scale](images/scale-negative.png)
 - **CAL by itself:** after an extraction stopped on the weight, the loss of the flow sensors is corrected with the weight
   (`measured loss = (In - Out) - weight`, `SCALE_CALIBRATION_GAIN` 0.3, only when it differs by 0.5 ml or more), saved, and the
-  weight goes into the `cal` field of the journal. CAL is not offered for that extraction (a turn over the result opens the
+  weight goes into the `cal` field of the journal. CAL is not offered for that extraction (a turn to the right over the result opens the
   profile screen as usual). The loss still matters for the extractions without the scale.
 - The warm up of the cup counts the water, never the weight. A manual extraction keeps the weight.
 - **The tare from the machine** (asked by the user 2026-12-08): the machine prints the console line `TARE`, and whoever holds the
@@ -1170,7 +1197,7 @@ reaches it), output on **A7**.
   "Time" also stops by itself at its duration, the arc around the screen following it. The duration (1 to 120 s, default 30) is shown at
   rest in small digits under the large volume, as with the other profiles, and set in the settings mode in place of the volume (large digits meanwhile, small from 100 s), only there; it is saved (EEPROM 8184). Neither goes to
   the journal; their settings mode has no pre-infusion, flow limit nor wait.
-- **Choosing one:** at rest or over the result of an extraction (volume selected, nothing running), **turning the encoder** shows the profile in use, then goes from one profile to the
+- **Choosing one:** at rest or over the result of an extraction (volume selected, nothing running), **turning the encoder to the right** shows the profile in use, then turning it either way goes from one profile to the
   next, on the **profile screen** (asked by the user 2026-12-06, variant B of the previews): the first turn fades the whole screen out
   with the backlight (`PROFILE_FADE_OUT_MS` 80 ms, faster than the steaming mode), draws "PROFILE" in orange, the short name of the
   profile in the middle and one dot per profile under it (the chosen one orange and larger) in the dark, and fades the backlight in
@@ -1487,6 +1514,7 @@ src/
       PhaseProgress.h        the countdowns and the progress of a phase, for the screen (functions)
       WaterEnd               the water is about to stop: predicted from what is left (pure logic)
       ExtractionJournal      the line and the flow curve of the AUTO extraction, for the journal; the pressures of the previous one
+      PastCoffees            the past coffees shown again at rest: the list, the one chosen, its readings of the data flash, one per pass
       JournalLines           the two places that make a line of the journal (extraction end, overpressure stop), pure functions
       FlowRecorder           the curve of the flow In and Out of an extraction
       PuckResistance.h       the end of an "Auto" pre-infusion: the puck resists (pure logic)
@@ -1573,6 +1601,7 @@ src/
       ExtractionState.h      the phases an extraction goes through
       Settings               the values the user sets and what each profile keeps for itself (plain data and its logic)
       PressureCurve          the pressure of the last extraction for the screen: a pointer to the samples of the recorder, no copy
+      PastCoffee             the past coffee shown again: its values, its pressures and those of the one before it, for the screen
       MachineSnapshot        what the machine is in a pass (temperature, pressure, extraction, scale, modes), taken once after the control
       MachineRequests        what the interface asks of the control (starts, stops, tare, settings validated, weight of CAL): the only way back
       LearnedValues          what the machine learned (stop delays, barloss, first drop of each profile), published by the control for the list of the console

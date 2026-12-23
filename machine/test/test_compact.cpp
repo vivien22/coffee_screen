@@ -81,6 +81,10 @@ struct State {
   bool awaited = false;           // that one is not read yet
   bool temperatureSet = false;    // the settings mode has selected the temperature
   bool ready = false;             // showReady() since the last values of an extraction
+  bool past = false;              // a past coffee is shown, with these values
+  uint16_t pastVolume = 0, pastSeconds = 0;
+  bool pastGrams = false;
+  int16_t weight = ScreenController::NO_WEIGHT;   // the scale, tenths of g: not over a past coffee
 };
 
 // Some extractions, tenths of bar: a slope, 9 bar to the last sample, more than the graph shows, up and down at each sample
@@ -118,6 +122,8 @@ static void selectTemperature(ScreenRig &sc) {
 
 // What the machine tells the screen in every pass
 static void feed(ScreenRig &sc, const State &s) {
+  sc.showVolumeInGrams(s.past ? s.pastGrams : s.weight != ScreenController::NO_WEIGHT);
+  sc.showWeight(s.past ? ScreenController::NO_WEIGHT : s.weight);
   if (!s.ready) sc.showExtractionProgress(26, 19);
   const PressureCurve previous = previousOf(s);
   sc.showPressureGraph(curveOf(s), max(s.total, previous.count), previous, s.awaited);
@@ -133,6 +139,7 @@ static Picture fresh(const State &s) {
   sc.finishWelcome();
   if (!s.ready) sc.showExtractionStarted();
   if (s.temperatureSet) selectTemperature(sc);
+  if (s.past) sc.showPastCoffee(s.pastVolume, s.pastSeconds, s.pastGrams);
   feed(sc, s);
   run(sc, 1);
   settle(sc);
@@ -453,6 +460,66 @@ int main() {
     graphsCompared += !s.extracting && s.graph >= 0 && s.samples >= 2 && !s.error && !s.temperatureSet;
   }
   CHECK(graphsCompared > 60);
+
+  // ---- the past coffees: shown from the rest screen or over a result, one after the other (also two with as many samples), closed, an
+  // extraction or a flush started over one, the profile screen, the scale that comes and goes, a fault. At any moment, in the fades too.
+  int pastCompared = 0;
+  for (int round = 0; round < 600; round++) {
+    ScreenRig sc;
+    sc.begin(settings());
+    sc.finishWelcome();
+    State s;
+    s.ready = true;
+    const auto close = [&]() { s.past = false; s.graph = -1; s.awaited = false; };
+    for (int step = 0; step < 30; step++) {
+      switch (rand() % 12) {
+        case 0: case 1: case 2: case 3: case 4:   // another coffee: the graph of the last one waits for its reading, then the new values come
+          if (s.extracting) break;
+          sc.leaveProfileScreen();
+          if (s.past) { s.awaited = true; for (int i = rand() % 4; i > 0; i--) { feed(sc, s); run(sc, 1); } s.awaited = false; }
+          s.ready = s.past = true;
+          s.pastVolume = rand() % 3 ? 20 + rand() % 60 : 40; s.pastSeconds = rand() % 3 ? 10 + rand() % 90 : 0; s.pastGrams = rand() % 2;
+          s.graph = rand() % 4; s.samples = rand() % 2 ? 60 : 2 + rand() % 178;
+          s.previous = rand() % 5 - 1; s.previousSamples = rand() % 2 ? 60 : 2 + rand() % 178;
+          s.total = s.samples;
+          sc.showPastCoffee(s.pastVolume, s.pastSeconds, s.pastGrams);
+          break;
+        case 5: case 6:   // closed: the rest screen (ScreenFeed: the unit and the weight first)
+          if (!s.past) break;
+          close(); feed(sc, s);
+          sc.showReady();
+          break;
+        case 7:   // an extraction, over it or not; or its end, with its result
+          if (!s.extracting) {
+            close(); s.extracting = true; s.ready = false;
+            sc.showExtractionStarted();
+          } else {
+            s.extracting = false; s.graph = rand() % 4; s.samples = s.total = 60; s.previous = -1;
+          }
+          break;
+        case 8:   // the profile screen, which closes it, and back
+          if (s.extracting) break;
+          if (s.past || !s.ready) { close(); feed(sc, s); sc.showReady(); s.ready = true; }
+          if (sc.profileScreen()) sc.leaveProfileScreen(); else sc.selectProfile(1);
+          break;
+        case 9: s.weight = rand() % 2 ? ScreenController::NO_WEIGHT : rand() % 600; break;
+        case 10: s.celsius = 85.0 + (rand() % 300) / 10.0; s.error = false; break;
+        default: if (rand() % 3 == 0) s.error = true; else s.heater = !s.heater; break;
+      }
+      const int passes = rand() % 3 ? 1 + rand() % 8 : 110;
+      for (int i = 0; i < passes; i++) { feed(sc, s); run(sc, 1); }
+    }
+    sc.leaveProfileScreen();
+    for (int i = 0; i < 70; i++) { feed(sc, s); run(sc, 1); }
+    settle(sc);
+    const Picture incremental = snapshot();
+    const int diff = differences(incremental, fresh(s));
+    if (diff != 0) printf("past coffees, round %d: %d pixels differ (past %d %u %u %d, graph %d %u, extracting %d, ready %d, weight %d, error %d)\n", round, diff, s.past,
+                          s.pastVolume, s.pastSeconds, s.pastGrams, s.graph, s.samples, s.extracting, s.ready, s.weight, s.error);
+    CHECK(diff == 0);
+    pastCompared += s.past && !s.error;
+  }
+  CHECK(pastCompared > 100);
 
   // ---- the steaming screen: the pressure under STEAM, drawn again when it changes and as a fresh screen draws it
   {

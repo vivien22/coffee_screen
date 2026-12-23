@@ -48,7 +48,7 @@ class ScreenFeed {
       return was;
     }
 
-    // The values of an extraction are still on the screen: for the tests only, the machine decides nothing with it
+    // The values of an extraction are still on the screen: where a turn to the past coffees starts from
     bool resultShown() const { return resultShown_; }
 
   private:
@@ -57,6 +57,7 @@ class ScreenFeed {
     static Run runOf(ExtractionState state);
 
     void showStart(const MachineSnapshot &s);        // an extraction, a flush or a warm up has started since the last pass shown
+    bool showPastCoffee(const MachineSnapshot &s);   // a coffee of the journal shown again; true in the pass where it is over
     void showWeighedArc(const MachineSnapshot &s);   // the progress arc of an extraction weighed by the scale
     void showWeightArc(const MachineSnapshot &s);    // its main phase: the weight in the cup against the target
     void showPressureGraph(const MachineSnapshot &s, bool curveChanged);   // the graph of the result, in place of the temperature
@@ -74,6 +75,9 @@ class ScreenFeed {
     uint16_t graphSamples_ = 0;       // the samples of the pressure the graph of the result shows...
     uint16_t graphTotal_ = 0;         // ...and those its width stands for (more while the tail of the curve is to come)
     bool arcOnDrops_ = false;         // the arc of a weighed extraction without a graph stays after its stop, while the drops are measured
+    bool pastShown_ = false;          // a past coffee is on the screen...
+    uint8_t pastSeen_ = 0;            // ...the one of this count (PastCoffee::changes)...
+    bool pastGrams_ = false;          // ...and its unit: the snapshot may hold the next one already, not ready yet
     uint32_t targetShownUntil_ = 0;   // the target stays on the screen, not the weight of the scale, until then
     bool scaleBatteryShown_ = false;  // the battery of the scale is shown, until scaleBatteryUntil_
     uint32_t scaleBatteryUntil_ = 0;

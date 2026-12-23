@@ -574,6 +574,18 @@ void ScreenController::showExtractionStarted(bool keepArc) {
 void ScreenController::showReady() {
   showPressureGraph(PressureCurve(), 0);   // the result is over: the temperature row fades in with the others
   ring_.clear();                  // nothing is going on: no ring
+  // The target volume, not the last extraction. The unit, the weight and the battery stay as they are.
+  fadeToValues(draft_->readyVolume(), draft_->readyDuration(), volumeInGrams_, weightTenths_, battery_);
+}
+
+void ScreenController::showPastCoffee(uint16_t volume, uint16_t durationSeconds, bool grams) {
+  graph_.redraw();
+  finishFades();   // from one coffee to the next: a row that was fading shows its final look, the next fade starts from it
+  fadeToValues((int16_t)volume, (int16_t)durationSeconds, grams, NO_WEIGHT, NO_BATTERY);
+}
+
+// The volume and the duration of something that does not run, no tag
+void ScreenController::fadeToValues(int16_t volume, int16_t duration, bool grams, int16_t weightTenths, int8_t battery) {
   // The rows that change (their tag, or their number: "27 s" -> "0 s") fade, as at a change of parameter. A row that is in a fade already
   // (a change of mode) goes on with it.
   const bool animate = canAnimate();
@@ -582,8 +594,11 @@ void ScreenController::showReady() {
     before[1].tag = PHASE_TAG_NONE;   // the tag is hidden by its blinking: nothing of it to fade out
   }
 
-  volumeShown_ = draft_->readyVolume();   // the target volume, not the last extraction
-  durationShown_ = draft_->readyDuration();
+  volumeShown_ = volume;
+  durationShown_ = duration;
+  volumeInGrams_ = grams;
+  weightTenths_ = weightTenths;
+  battery_ = battery;
   volumeTagShown_ = PHASE_TAG_NONE;
   durationTagShown_ = PHASE_TAG_NONE;
   tagBlink_.stop();

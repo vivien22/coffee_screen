@@ -37,7 +37,7 @@
 // The switch of the steaming mode (see "Steaming mode" in Tuning.h)
 #define STEAM_SWITCH_DEBOUNCE_MS      30UL   // the level has to stay this long (ms) to count
 #define STEAM_SETPOINT_SHOW_MS        2000UL
-// The profile screen (a turn of the encoder at rest) stays this long after the last turn, then the usual screen comes back
+// The profile screen (a turn of the encoder to the right at rest) stays this long after the last turn, then the usual screen comes back
 #define PROFILE_NAME_SHOW_MS          2500UL   // the profile screen stays this long after the last turn
 
 // The screen shows the weight of the scale instead of the volume while weights arrive (a scale display). A gap this long ends it;
@@ -47,6 +47,13 @@
 #define WEIGHT_TARGET_SHOW_MS        2000UL
 #define EXTRACTION_RESULT_DISPLAY_MS 30000UL   // the volume and duration of an extraction (end of the flush if any) stay on the screen
                                                // this long, then the screen shows the target volume and 0 s again
+
+// The past coffees (asked by the user 2026-12-23): a turn of the encoder to the left at rest shows the last coffee again, as its result, then
+// the ones before it. It stays as long as a result after the last action.
+#define PAST_COFFEE_SHOW_MS          EXTRACTION_RESULT_DISPLAY_MS
+#define PAST_COFFEE_SETTLE_MS        70UL      // a coffee is read and drawn once the turns have paused this long, as NAVIGATION_SETTLE_MS
+#define PAST_COFFEE_TURN_END_MS      500UL     // a turn to the right that went past the most recent one is over after this pause: until then
+                                               // its last clicks do not open the profile screen
 
 #define MAX_PRESS_TIME_AGE_MS        5000UL    // older push timestamps are ignored (timer starts "now")
 
@@ -106,7 +113,7 @@
 #ifndef BACKLIGHT_FADE_IN_MS
 #define BACKLIGHT_FADE_IN_MS     250UL
 #endif
-// The profile screen (a turn of the encoder at rest, asked by the user 2026-12-06): the same fade of the backlight, faster. Without the
+// The profile screen (a turn of the encoder to the right at rest, asked by the user 2026-12-06): the same fade of the backlight, faster. Without the
 // backlight fades (the tests of the logic) none either.
 #ifndef PROFILE_FADE_OUT_MS
 #define PROFILE_FADE_OUT_MS      (BACKLIGHT_FADE_OUT_MS > 0 ? 80UL : 0UL)

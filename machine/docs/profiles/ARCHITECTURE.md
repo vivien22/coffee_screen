@@ -69,7 +69,7 @@ what the screen and the rest of the machine see.
 
 ## The menu and the sensors
 
-The profile screen (a turn of the encoder at rest) shows the short name of the profile (11 characters at most) and a row of dots. The
+The profile screen (a turn of the encoder to the right at rest) shows the short name of the profile (11 characters at most) and a row of dots. The
 menu is `PROFILE_LIST`, in alphabetical order of the short names, without the profiles marked `"utility": true`.
 
 A profile needs the sensors its phases use (`ShotProfile::requiredSensors()`, nothing to declare): `PROFILE_SENSOR_PRESSURE` for a

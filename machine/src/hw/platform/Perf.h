@@ -39,7 +39,7 @@ enum PerfTask : uint8_t {
   TASK_PRESSURE,     // the windows of the transducer, filtered; the overpressure safety
   TASK_EXTRACTION,   // the extraction (phases, regulation, volumes, journal recording), the cooldown, the calibration
   TASK_DIMMER,       // the pump dimmer (I2C)
-  TASK_PREVIOUS,     // the previous coffee read from the data flash after a stop, for the graph of the result (asked by the user 2026-12-23)
+  TASK_PREVIOUS,     // a coffee read from the data flash: the previous one after a stop (asked by the user 2026-12-23), or a past one shown again
   TASK_FLASH,        // the writes of the data flash that are due (settings, journal, curves)
   TASK_PROBE,        // the temperature probe (MAX31865, SPI)
   TASK_HEATER,       // the standby and the heater

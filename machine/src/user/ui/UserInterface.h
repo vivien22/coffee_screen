@@ -46,6 +46,7 @@ class UserInterface : private UserInputHost {
     // timeout of the settings mode
     void pollInputs() { input_.poll(*this); }
     void checkSettingsTimeout(uint32_t now);
+    void checkPastCoffeeTimeout(uint32_t now);   // the same for the past coffee on the screen
 
     // Section 4 of the pass, in this order: what the machine is, its extraction; its status; the drawing of what changed. followMachine() is called
     // again when the steaming mode starts between the first two.
@@ -84,6 +85,7 @@ class UserInterface : private UserInputHost {
     void toggleEdit();                // settings mode, push of the select button: navigation -> edit of the parameter shown -> validated, navigation
     bool validateParameter();         // the parameter edited is validated (CAL applied, settings saved); false: CAL went back to the volume
     void adjustActiveParameter(int16_t delta);   // a turn anywhere but in the navigation
+    bool turnPastCoffees(int16_t delta);         // a turn at rest: true if it is one of the past coffees, not of the profiles
     void showHoldArc(uint32_t now, unsigned long held);   // the progress arc of the encoder held (nothing running)
     void validateCalibration();       // CAL validated: the weight goes to the control, CAL leaves the cycle
     bool calibrationSelected() const;   // CAL is the parameter selected AND still offered: only then may its weight be sent
@@ -104,5 +106,7 @@ class UserInterface : private UserInputHost {
 
     uint32_t lastActionAt_ = 0;    // the last action of the user: the snapshot does not have those of this pass yet
     bool calOfferSeen_ = false;    // calOffered of the last snapshot followed: CAL enters and leaves the cycle when it changes
+    bool turnedBack_ = false;      // the last turn over the past coffees went to the right...
+    uint32_t pastTurnedAt_ = 0;    // ...at that time: what follows without a pause is the same gesture (turnPastCoffees())
     uint8_t batteryLinesSeen_ = 0; // scaleBatteryLines of the last snapshot followed: the battery is shown a moment when it changes
 };
