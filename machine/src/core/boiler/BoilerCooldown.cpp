@@ -16,7 +16,7 @@ void BoilerCooldown::begin(uint32_t now, float inMl) {
   sampleCount_ = 0;
   sampleNext_ = 0;
   lastSampleAt_ = now;
-  pumpOn_ = true;   // the first pulse starts at once (update() ends it at once if the boiler is cool already)
+  pumpOn_ = true;   // the first pulse starts at once (if the boiler is cool already, update() goes to the last step at once: the pump stays on, the valve closed)
 }
 
 void BoilerCooldown::stop() {
