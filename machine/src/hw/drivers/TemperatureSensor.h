@@ -54,7 +54,7 @@ class TemperatureSensor {
     bool filterInitialized_;
     double filtered_;
     uint32_t lastFilterAt_;
-    uint32_t lastSampleAt_;
+    uint32_t lastSampleAt_;     // the last reading, or the restart of the conversion by a diagnosis
 
     // Since the last takeDiagnosis()
     uint16_t readings_ = 0, faults_ = 0, outOfRange_ = 0;

@@ -549,11 +549,18 @@ entries: add the new one and mark the old one superseded.
 - **2026-12-05, asked by the user.** A probe fault is ONE faulty reading, latched until the reboot (3 in a row before): a white,
   larger "ERR" in place of the temperature, heater off.
 
+- **2026-12-24, found by a review; never seen on the machine.** After the command `p`, the probe is read again one period (250 ms) after the
+  restart of its conversion. The diagnosis stops the conversion, and the register could be read later in the same pass, before the first
+  new one was over: a single bad reading latches "ERR" and turns the heater off until the reboot.
 - **2026-12-23, decided by the user after a try on the machine: the setting of the coffee temperature is bounded** (`BREWING_TEMPERATURE_MIN`
   / `_MAX`). It reverses "no cap of the setpoint" for the coffee only: the steaming temperature is still set by hand up to 150, and no
   safety changes. The values, 85 and 100 °C, are the range of the gauge the user had chosen; to be confirmed by the user. The limits hold for
   the encoder, the phone (`s temp`, refused out of them) and the data flash, where a value out of them takes the default (93), as any other
   setting: no migration. The gauge has no range of its own any more.
+- **2026-12-24, found by a review.** `c flow [level] open` gives its flow to the model of the boiler, as an extraction does (the water is
+  heated: it is not a cooldown). It ran the pump 30 s with the valve open and the heater allowed while the model was told 0 ml/s: the cold
+  water passed for an unknown loss and the boiler overshot afterwards (simulated: 103.7 °C at the probe, against 98.0 with the flow
+  given). The steps with the valve closed still give none: their water goes back through the OPV.
 
 ## 9. Steaming and cooldown
 
@@ -624,6 +631,10 @@ entries: add the new one and mark the old one superseded.
 - **2026-12-06, decided by the user; coded before the transducer arrived.** Pumps `pressure` / `flow` with limits and transitions
   (`pump/PressureControl`: feedforward + PID on a drive mapped to `PUMP_START_LEVEL`..100 %). Without a valid pressure: pressure
   targets are never reached, a pressure pump runs at 100 %. The gains were GUESSES from a simulation when written.
+- **2026-12-24, found by a review.** `c zero` starts the filter of the pressure again: until the next window (20 ms) the pressure is not
+  valid, and a second `c zero` in that time is refused. The filtered pressure still had the old zero, so the second one added the same
+  offset again and wrote it (0.1067 then 0.1133 for one offset of 0.1 bar). Nothing runs when `c zero` is accepted, and the overpressure
+  reads the windows, not the filter.
 - **2026-12-23, asked by the user.** Overpressure: `PRESSURE_MAX_WINDOWS` is 5 (100 ms), 3 before. The machine locked during a
   COOLDOWN: its last step pumps with the valve closed, so the pressure sits at the OPV, close to the 12 bar of the lock. The owner
   chose to tolerate a longer peak rather than raise `PRESSURE_MAX_BAR`, already the top of the range of the transducer.
@@ -851,6 +862,9 @@ entries: add the new one and mark the old one superseded.
   on the HARDWARE I2C, D1 = SDA / D0 = SCL, open drain, external 10 k pull-ups NEEDED; the pump runs on it (stated by the user
   2026-12-19). Powered up without the mains it answers 0 Hz until a reset: no relay before its L, the pump SSR is between its OUT
   and the pump.
+- **2026-12-24, found by a review.** Once the dimmer has given a good frequency, it takes TWO readings of 0 Hz in a row (about 2 s) to
+  reset it. One was enough: a single stray 0 during an extraction reset the module, which restarts at 0 %, and the pump gave nothing for 3
+  s. Before any good reading (powered before the mains) and after a silence, the first 0 still resets.
 - **2026-12-08, chosen by the user.** A4 is reserved for a water level sensor of the tank: HC-SR04P in one wire mode (over its I2C
   mode). Nothing coded. (Superseded 2026-12-23, next entry: I2C, A4 is free.)
 - **2026-12-23, decided by the user: the water level sensor of the tank is a Joy-IT SEN-US01 (HC-SR04P) in I2C**, on the bus of the pump

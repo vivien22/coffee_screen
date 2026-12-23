@@ -33,8 +33,9 @@ class PressureSensor {
     // for the test.
     void addWindow(float ratio, float dtSeconds);
 
-    // The ratio of the 5 V at 0 bar (PRESSURE_ZERO_RATIO until a calibration gives the real one)
-    void setZeroRatio(float ratio) { zeroRatio_ = ratio; }
+    // The ratio of the 5 V at 0 bar (PRESSURE_ZERO_RATIO until a calibration gives the real one). The pressure is not valid until the
+    // next window: the filtered one was made with the old zero.
+    void setZeroRatio(float ratio);
     float zeroRatio() const { return zeroRatio_; }
 
     float bar() const { return faulty_ ? 0.0f : filter_.pressure(); }   // filtered
@@ -76,7 +77,7 @@ class PressureSensor {
     uint8_t highWindows_ = 0;    // windows over PRESSURE_FAULT_HIGH_RATIO in a row
     float peakBar_ = 0.0f;
     bool faulty_ = false;
-    bool filtered_ = false;      // a good window went through the filter since the start or the last fault
+    bool filtered_ = false;      // a good window went through the filter since the start, the last fault or the last zero
 
     uint32_t windows_ = 0;
     uint16_t faults_ = 0;        // times it became faulty (since the start)

@@ -166,6 +166,7 @@ static bool pumpRegulated(CoffeeMachine&m){ return ExtractionControllerTestAcces
 static ScaleVolume &scaleVolumeOf(CoffeeMachine&m){ return CupCounterTestAccess::scaleVolume(cupOf(m)); }
 static float heaterSetpoint(CoffeeMachine&m){ return heaterOf(m).setpoint(); }
 static float heaterModelFlow(CoffeeMachine&m){ return modelFlow(HeaterControllerTestAccess::model(heaterOf(m))); }   // the flow the model of the boiler was given
+static float heaterModelWater(CoffeeMachine&m){ return waterMl(HeaterControllerTestAccess::model(heaterOf(m))); }   // the ml it counted
 // The settings are written SETTINGS_SAVE_DELAY_MS after the last change, when nothing is going on: let that time pass
 // Validates the parameter and selects the next one, in one call: the tests use it to reach a parameter or to check the validation.
 // The machine has no such gesture (a turn navigates, the select button edits).
@@ -1782,6 +1783,14 @@ static void pressureCalibration(){
   float zero; memcpy(&zero,EEPROM.mem+PRESSURE_ZERO_ADDRESS,4);
   CHECK(std::fabs(zero-(PRESSURE_ZERO_RATIO+0.3f*PRESSURE_SPAN_RATIO/PRESSURE_FULL_SCALE_BAR))<0.002f && pressureOf(m).zeroRatio()==zero);
   { CoffeeMachine again; again.begin(); CHECK(pressureOf(again).zeroRatio()==zero); }
+  // asked again before a new window came: refused, the filtered pressure is still the one of the old zero (its offset would count twice).
+  // Once a window came: the same zero
+  Serial.out.clear(); Serial.in="c zero\n"; step(m,1);
+  CHECK(Serial.out.find("ERR the pressure cannot be trusted")==0 && pressureOf(m).zeroRatio()==zero);
+  pressureWindows(m,0.3f,1);
+  Serial.out.clear(); Serial.in="c zero\n"; step(m,20);
+  CHECK(Serial.out.find("CAL ZERO")==0 && std::fabs(pressureOf(m).zeroRatio()-zero)<0.0001f);
+  memcpy(&zero,EEPROM.mem+PRESSURE_ZERO_ADDRESS,4); CHECK(pressureOf(m).zeroRatio()==zero);
   // a pressure left in the circuit: refused
   for(int i=0;i<20;i++) pressureWindows(m,4.0f,16);
   Serial.out.clear(); Serial.in="c zero\n"; step(m,20);
@@ -1831,6 +1840,29 @@ static void pressureCalibration(){
   CHECK(!calibrationOf(m).active() && !PUMPON && extractionOf(m).pressureLocked() && Serial.out.find("CAL stopped: overpressure")!=std::string::npos);
   stubPressureCount=0;
   printf("pressure calibration: ok\n");
+}
+
+// "c flow [level] open" sends the water of the tank through the boiler and out of the grouphead, the heater allowed: the model of the boiler
+// is given that flow, as during an extraction. Without it the cold water passes for an unknown loss, and the boiler overshoots once it stops.
+// With the valve closed the water goes back through the OPV: none in the boiler.
+static void calibrationWaterInBoiler(){
+  memset(EEPROM.mem,0xFF,sizeof(EEPROM.mem)); Serial.in.clear(); Serial.out.clear();
+  CoffeeMachine m; t+=1000; m.begin(); pressureWindows(m,0.0f,10);
+  auto runs=[&](const char*line){   // the step for 5 s at 5 ml/s, the scale sending
+    Serial.in="w 12.0\n"; step(m,20); Serial.in=line; step(m,20);
+    flowOf(m).rate=300; for(int i=0;i<50;i++){ flowOf(m).in+=0.5f; Serial.in+="w 12.0\n"; step(m,100); }
+    CHECK(calibrationOf(m).active() && PUMPON);
+  };
+  auto stops=[&]{ Serial.in="c stop\n"; step(m,20); flowOf(m).rate=0; for(int i=0;i<50;i++) step(m,100); CHECK(!PUMPON); };
+  runs("c flow 90 open\n");
+  CHECK(pins[PIN_VALVE_RELAY]==1 && std::fabs(heaterModelFlow(m)-5.0f)<0.01f);
+  CHECK(heaterModelWater(m)>20.0f);   // the water of a coffee, not of a cooldown (which counts none): the heater is on
+  stops(); CHECK(heaterModelFlow(m)<0.01f);
+  runs("c flow 90 scale\n");
+  CHECK(pins[PIN_VALVE_RELAY]==0 && heaterModelFlow(m)<0.01f);   // (smoothed: what is left of the step before)
+  stops();
+  Serial.in.clear(); Serial.out.clear(); stubPressureCount=0;
+  printf("the water of a calibration in the boiler: ok\n");
 }
 
 // ---- The valve opened by hand (console line o): who may close it, and who keeps the valve (and the pump) when something starts
@@ -3823,4 +3855,4 @@ static void waterLevel(){
   printf("water level: ok\n");
 }
 
-int main(){ selectButton(); SPI.hook=answer; probeAt(93.0); waterLevel(); scenario(); water(); selectRefused(); autoSave(); noWater(); temperatureError(); startup(); manualMode(); calibration(); flushCutsSettle(); journalDelayBounded(); flashFailureRetried(); flashFailureLongAfterChange(); turnOverResult(); startButton(); journal(); coldBoiler(); remoteSettings(); bootLog(); steaming(); steamTimeout(); steamTimeoutMovingClock(); steamSwitch(); dimmerFaultThenSteam(); flashOutsideExtraction(); flashOfManyExtractions(); flowSensorEveryPass(); stopDelay(); weighed(); handStopBeforeMainPhase(); unitAfterResult(true); unitAfterResult(false); weighedArc(); standby(); standbyActivityAhead(); boilerOff(); overpressure(); pauseEndsCurve(false); pauseEndsCurve(true); profiles(); ownValuesAndCycle(); manualAndTime(); pressureCalibration(); opvSeries(); valveByHand(); settingsNavigation(); settingsTimeoutMovingClock(); holdArc(); settingsRing(); tare(); startOnTare(); writesBeforeThePump(); calWithdrawnThenValidated(); calWithdrawnValidatedAtNextStart(); weightWithoutOffer(); weightDuringPressureCalibration(); scaleBattery(); regulationGrid(); pumpPassesCounted(); journalAndScreenApart(); slowPassJournaled(); screenOffNever(); journalNotified(); settledShownThenWritten(); journalKeepsItsSettings(); modesFollowed(); draftAndInForce(); startsSeen(); requestOrder(); gesturesOnSnapshot(); snapshot(); consoleOnSnapshot(); calibrationAtStart(); calibrationLinesWait(); consolePassBudget(); outputsAndStarts(); journalSentWhileWritten(); resultGraph(); setpointUnderGraph(); pastCoffees(); graphWithoutArc(false); graphWithoutArc(true); arcNeverGoesBack(23,-1,0); arcNeverGoesBack(23,12,0); arcNeverGoesBack(12,12,0); arcNeverGoesBack(8,-1,32); printf(fails?"%d FAIL\n":"ALL OK\n",fails); return fails!=0; }
+int main(){ selectButton(); SPI.hook=answer; probeAt(93.0); waterLevel(); scenario(); water(); selectRefused(); autoSave(); noWater(); temperatureError(); startup(); manualMode(); calibration(); flushCutsSettle(); journalDelayBounded(); flashFailureRetried(); flashFailureLongAfterChange(); turnOverResult(); startButton(); journal(); coldBoiler(); remoteSettings(); bootLog(); steaming(); steamTimeout(); steamTimeoutMovingClock(); steamSwitch(); dimmerFaultThenSteam(); flashOutsideExtraction(); flashOfManyExtractions(); flowSensorEveryPass(); stopDelay(); weighed(); handStopBeforeMainPhase(); unitAfterResult(true); unitAfterResult(false); weighedArc(); standby(); standbyActivityAhead(); boilerOff(); overpressure(); pauseEndsCurve(false); pauseEndsCurve(true); profiles(); ownValuesAndCycle(); manualAndTime(); pressureCalibration(); calibrationWaterInBoiler(); opvSeries(); valveByHand(); settingsNavigation(); settingsTimeoutMovingClock(); holdArc(); settingsRing(); tare(); startOnTare(); writesBeforeThePump(); calWithdrawnThenValidated(); calWithdrawnValidatedAtNextStart(); weightWithoutOffer(); weightDuringPressureCalibration(); scaleBattery(); regulationGrid(); pumpPassesCounted(); journalAndScreenApart(); slowPassJournaled(); screenOffNever(); journalNotified(); settledShownThenWritten(); journalKeepsItsSettings(); modesFollowed(); draftAndInForce(); startsSeen(); requestOrder(); gesturesOnSnapshot(); snapshot(); consoleOnSnapshot(); calibrationAtStart(); calibrationLinesWait(); consolePassBudget(); outputsAndStarts(); journalSentWhileWritten(); resultGraph(); setpointUnderGraph(); pastCoffees(); graphWithoutArc(false); graphWithoutArc(true); arcNeverGoesBack(23,-1,0); arcNeverGoesBack(23,12,0); arcNeverGoesBack(12,12,0); arcNeverGoesBack(8,-1,32); printf(fails?"%d FAIL\n":"ALL OK\n",fails); return fails!=0; }
