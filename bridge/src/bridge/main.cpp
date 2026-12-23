@@ -1180,6 +1180,11 @@ static void handleAppUpload() {
     if (appUpload) {
       appUpload.close();
     }
+    // The last bytes are only written by close(), which tells no error: the size kept does
+    File kept = LittleFS.open(APP_FILE, "r");
+    if (appWrong == nullptr && (!kept || kept.size() != upload.totalSize)) {
+      appWrong = "too big for the flash of the bridge";
+    }
     appComplete = true;
   } else if (upload.status == UPLOAD_FILE_ABORTED) {
     if (appUpload) {
