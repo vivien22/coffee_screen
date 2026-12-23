@@ -73,59 +73,87 @@ versions() {
 
 if [ "$1" = versions ]; then versions; exit 0; fi
 
-# ==== the machine
-cd "$ROOT/machine" || exit 1
+# ==== the checks. Each step is a function that reports in one or two lines; they run as four jobs at the same time (the steps that
+# would disturb each other are in the same job, one after the other) and the lines are shown at the end, in the order of the steps.
+# - the host tests copy machine/src when they start, cppcheck reads it, and the builds of the machine may rewrite its generated version
+#   header: the builds come after cppcheck, in the same job, so that nobody reads that header while it is written;
+# - the three builds of the machine share one PlatformIO project: one after the other.
 
-# 1. host tests: the summary line of each failing test only
-if sh test/run.sh >"$LOG/tests.log" 2>&1; then
-  echo "ok   tests ($(grep -c "ALL OK\|all passed" "$LOG/tests.log") files)"
-else
-  fail "tests" "$LOG/tests.log" "FAIL|BUILD FAILED|error" 30
-  for exe in $(grep -oE "^test_[a-z_]+: .*FAIL" "$LOG/tests.log" | cut -d: -f1); do
-    "${TMPDIR:-/tmp}/coffee_screen_test/$exe" 2>&1 | grep "FAIL line" | head -10
+step_tests() {
+  cd "$ROOT/machine" || exit 1
+  # 1. host tests: the summary line of each failing test only
+  if sh test/run.sh >"$LOG/tests.log" 2>&1; then
+    echo "ok   tests ($(grep -c "ALL OK\|all passed" "$LOG/tests.log") files)"
+  else
+    fail "tests" "$LOG/tests.log" "FAIL|BUILD FAILED|error" 30
+    for exe in $(grep -oE "^test_[a-z_]+: .*FAIL" "$LOG/tests.log" | cut -d: -f1); do
+      "${TMPDIR:-/tmp}/coffee_screen_test/$exe" 2>&1 | grep "FAIL line" | head -10
+    done
+  fi
+
+  # 1b. the layers: who includes whom between the folders of src/ (the table of machine/tools/check_layers.sh)
+  if sh tools/check_layers.sh >"$LOG/layers.log" 2>&1; then
+    echo "ok   $(cat "$LOG/layers.log")"
+  else
+    fail "layers" "$LOG/layers.log" "" 30
+  fi
+}
+
+step_builds() {
+  cd "$ROOT/machine" || exit 1
+  # 2. firmware build: the size, or the errors
+  if "$PIO" run -e nano_r4 >"$LOG/build.log" 2>&1; then
+    echo "ok   build $(grep -E "^(RAM|Flash):" "$LOG/build.log" | sed 's/\[.*\]//' | tr -s ' ' | tr '\n' ' ')"
+  else
+    fail "build" "$LOG/build.log" "error" 20
+  fi
+
+  # 2b. the tools that compile the drivers of the machine (a renamed function breaks them)
+  for env in flow_calibration pump_level; do
+    "$PIO" run -e $env >"$LOG/$env.log" 2>&1 && echo "ok   build $env" || fail "build $env" "$LOG/$env.log" "error" 10
   done
-fi
+}
 
-# 1b. the layers: who includes whom between the folders of src/ (the table of machine/tools/check_layers.sh)
-if sh tools/check_layers.sh >"$LOG/layers.log" 2>&1; then
-  echo "ok   $(cat "$LOG/layers.log")"
-else
-  fail "layers" "$LOG/layers.log" "" 30
-fi
+step_cppcheck() {
+  cd "$ROOT/machine" || exit 1
+  # 3. cppcheck as the CI runs it (the known uninitMemberVarNoCtor warnings left out)
+  cppcheck --enable=warning,performance,portability --inline-suppr --error-exitcode=1 --suppress=missingInclude \
+    --suppress=unusedFunction -DPROGMEM= -I src src -q >"$LOG/cppcheck.log" 2>&1
+  n=$(grep -v uninitMemberVarNoCtor "$LOG/cppcheck.log" | grep -cE "error|warning")
+  if [ "$n" = 0 ]; then echo "ok   cppcheck"; else fail "cppcheck ($n)" "$LOG/cppcheck.log" "error|warning"; fi
+}
 
-# 2. firmware build: the size, or the errors
-if "$PIO" run -e nano_r4 >"$LOG/build.log" 2>&1; then
-  echo "ok   build $(grep -E "^(RAM|Flash):" "$LOG/build.log" | sed 's/\[.*\]//' | tr -s ' ' | tr '\n' ' ')"
-else
-  fail "build" "$LOG/build.log" "error" 20
-fi
+step_page() {
+  cd "$ROOT/machine" || exit 1
+  # 4. the self-test of the journal page in headless Chrome (its title says ALL OK)
+  page="file:///$(cygpath -m "$ROOT/web/journal_viewer.html" 2>/dev/null || echo "$ROOT/web/journal_viewer.html")#test"
+  title=$("$CHROME" --headless=new --disable-gpu --virtual-time-budget=5000 --dump-dom "$page" 2>/dev/null | grep -o "<title>[^<]*</title>" | head -1)
+  case "$title" in
+    "<title>ALL OK</title>") echo "ok   page self-test" ;;
+    *) echo "FAIL page self-test: $title"
+       "$CHROME" --headless=new --disable-gpu --enable-logging=stderr --v=0 --virtual-time-budget=5000 --dump-dom "$page" 2>&1 >/dev/null \
+         | grep "CONSOLE" | head -5
+       status=1 ;;
+  esac
+}
 
-# 2b. the tools that compile the drivers of the machine (a renamed function breaks them)
-for env in flow_calibration pump_level; do
-  "$PIO" run -e $env >"$LOG/$env.log" 2>&1 && echo "ok   build $env" || fail "build $env" "$LOG/$env.log" "error" 10
-done
+step_bridge() {
+  cd "$ROOT/bridge" || exit 1
+  # the bridge: host tests and build (it embeds the journal page of the machine)
+  if sh test/run.sh >"$LOG/bridge_tests.log" 2>&1; then echo "ok   bridge tests"; else fail "bridge tests" "$LOG/bridge_tests.log" "FAIL|error" 10; fi
+  "$PIO" run -e esp32s3_bridge >"$LOG/bridge_build.log" 2>&1 && echo "ok   bridge build" || fail "bridge build" "$LOG/bridge_build.log" "error" 10
+}
 
-# 3. cppcheck as the CI runs it (the known uninitMemberVarNoCtor warnings left out)
-cppcheck --enable=warning,performance,portability --inline-suppr --error-exitcode=1 --suppress=missingInclude \
-  --suppress=unusedFunction -DPROGMEM= -I src src -q >"$LOG/cppcheck.log" 2>&1
-n=$(grep -v uninitMemberVarNoCtor "$LOG/cppcheck.log" | grep -cE "error|warning")
-if [ "$n" = 0 ]; then echo "ok   cppcheck"; else fail "cppcheck ($n)" "$LOG/cppcheck.log" "error|warning"; fi
-
-# 4. the self-test of the journal page in headless Chrome (its title says ALL OK)
-page="file:///$(cygpath -m "$ROOT/web/journal_viewer.html" 2>/dev/null || echo "$ROOT/web/journal_viewer.html")#test"
-title=$("$CHROME" --headless=new --disable-gpu --virtual-time-budget=5000 --dump-dom "$page" 2>/dev/null | grep -o "<title>[^<]*</title>" | head -1)
-case "$title" in
-  "<title>ALL OK</title>") echo "ok   page self-test" ;;
-  *) echo "FAIL page self-test: $title"
-     "$CHROME" --headless=new --disable-gpu --enable-logging=stderr --v=0 --virtual-time-budget=5000 --dump-dom "$page" 2>&1 >/dev/null \
-       | grep "CONSOLE" | head -5
-     status=1 ;;
-esac
-
-# ==== the bridge: host tests and build (it embeds the journal page of the machine)
-cd "$ROOT/bridge" || exit 1
-if sh test/run.sh >"$LOG/bridge_tests.log" 2>&1; then echo "ok   bridge tests"; else fail "bridge tests" "$LOG/bridge_tests.log" "FAIL|error" 10; fi
-"$PIO" run -e esp32s3_bridge >"$LOG/bridge_build.log" 2>&1 && echo "ok   bridge build" || fail "bridge build" "$LOG/bridge_build.log" "error" 10
+( status=0; step_tests; exit $status ) >"$LOG/step1.out" 2>&1 &
+job1=$!
+( status=0; step_cppcheck >"$LOG/step3.out" 2>&1; step_builds >"$LOG/step2.out" 2>&1; exit $status ) &
+job2=$!
+( status=0; step_page; exit $status ) >"$LOG/step4.out" 2>&1 &
+job3=$!
+( status=0; step_bridge; exit $status ) >"$LOG/step5.out" 2>&1 &
+job4=$!
+for job in $job1 $job2 $job3 $job4; do wait $job || status=1; done
+cat "$LOG/step1.out" "$LOG/step2.out" "$LOG/step3.out" "$LOG/step4.out" "$LOG/step5.out"
 
 cd "$ROOT" || exit 1
 [ "$1" = app ] || [ "$1" = deploy ] || exit $status
