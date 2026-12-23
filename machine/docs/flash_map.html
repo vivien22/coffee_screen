@@ -186,7 +186,10 @@ const MAP = [
   [8157, 1, "set", "Pu", "Pump in the pre-infusion (0 = the profile's)", "1 byte, %", "its JSON", 8],
   [8158, 1, "set", "Max", "Timeout of the pre-infusion", "1 byte, s", "its JSON", 8],
   [8159, 1, "sys", "Σ", "Checksum", "1 byte", "", 8],
-  [8160, 32, "free", "", "Free", "", "", -1],
+  [8160, 1, "set", "Full", "Water tank: distance when full", "1 byte, mm", "50", -1],
+  [8161, 1, "set", "Look", "Water tank: look of the drop (0 = filling, 1 = number)", "1 byte", "0", -1],
+  [8162, 2, "set", "Empty", "Water tank: distance when empty", "2 bytes, mm", "250", -1],
+  [8164, 28, "free", "", "Free", "", "", -1],
 ];
 const ROW = 12, BIG = 100;   // bytes per row; an item larger than BIG, or a free area longer than a row, is shown in the overview only
 const $ = id => document.getElementById(id);

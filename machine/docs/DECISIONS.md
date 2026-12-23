@@ -147,7 +147,19 @@ entries: add the new one and mark the old one superseded.
   profiles the machine can run: the sensors a profile needs are deduced from its phases and compared to those fitted. The scale
   never counts (plugged on the fly, said by the user). It replaced "the order of the menu is the order of the files".
 - **2026-12-08, asked by the user.** The number of a profile is its place in the menu from 1 (the user wants 1, 2, 3, 4), shown
-  inside the drop of the main screen and under the chosen dot of the profile screen.
+  inside the drop of the main screen and under the chosen dot of the profile screen. (The one in the drop: superseded on 2026-12-23 by
+  the name at the top of the screen.)
+- **2026-12-23, asked by the user, look validated on a picture.** The number leaves the drop; the main screen shows the NAME of the
+  profile, small and dim, above the temperature row, with or without the water level sensor. Choices of the assistant: shown in every
+  state of the main screen (settings mode, result, past coffee, "ERR" too), not on the profile, steaming and standby screens; over a past
+  coffee it is the profile in use, as the number was; 3 px higher than on the picture, so that no row under it ever touches it.
+  (The height: superseded the same day, next entry. Over a past coffee: superseded the same day, the entry after it.)
+- **2026-12-23, asked by the user on the pictures: the name a little lower, the pressure and temperature rows of the extraction too.** The
+  name 2 px down (baseline 32: 1 px over the picture, the lowest that keeps clear of the large digits of the temperature being set), the
+  same in every state; the two rows and their icons 6 px down, which leaves 8 empty rows under the name. The volume row has not moved.
+- **2026-12-23, decided by the user: over a past coffee, its number and ITS profile replace the name of the profile in use**, which comes
+  back when they go; everywhere else, the result included, the name stays. Choice of the assistant: the name leaves and comes back with
+  the two lines themselves, in one pass each; so with "ERR", which hides them, it is the name of the profile in use that is shown.
 - **2026-12-08, asked by the user.** A short push of the encoder on the profile screen validates the choice (back to the usual
   screen, no settings mode). The number under the dot rolls sideways from the previous one, following the turn.
 - **2026-12-08, asked by the user as a TRY.** While turning, only the numbers and the dots move; the name STAYS ("do not erase it")
@@ -710,7 +722,34 @@ entries: add the new one and mark the old one superseded.
   2026-12-19). Powered up without the mains it answers 0 Hz until a reset: no relay before its L, the pump SSR is between its OUT
   and the pump.
 - **2026-12-08, chosen by the user.** A4 is reserved for a water level sensor of the tank: HC-SR04P in one wire mode (over its I2C
-  mode). Nothing coded.
+  mode). Nothing coded. (Superseded 2026-12-23, next entry: I2C, A4 is free.)
+- **2026-12-23, decided by the user: the water level sensor of the tank is a Joy-IT SEN-US01 (HC-SR04P) in I2C**, on the bus of the pump
+  dimmer. The user was told that a sensor that blocks the bus silences the dimmer, which stops the pump, and chose it all the same. The
+  one wire mode on A4 is dropped. It is detected at the start (asked by the user); 5 cm from the sensor to the water when full, 25 cm when
+  empty (approximate).
+- **2026-12-23, choices of the assistant for it.** Asked at rest only, every 2 s, in the passes where the dimmer does not use the bus: a
+  fault of the sensor then never meets a running pump, unless it holds the lines for good. 3 tries at the start, then never again.
+  Three measurements without a distance: the level is not known, shown as without a sensor, and it is still asked. The median of 5
+  distances and one point of hysteresis against the tremble. Console: the letter `l`.
+- **2026-12-23, asked by the user: the two distances and the look of the drop are settings of the machine**, shown by the page and the
+  app only when the sensor was detected. Choices of the assistant: `s` lists them only then, so the page needs no other sign; their
+  limits (20 to 150 and 160 to 450 mm) do not meet, so "full" is always nearer than "empty". They are in a free place of the zone of
+  the settings, which every firmware with the marker 0xA9 left blank: the marker stays, nothing is lost and nothing is to be done on
+  the board.
+- **2026-12-23, asked by the user, looks validated on a picture: the level is in the drop**, as a number or as water that fills it
+  (`waterlook`), always in the orange of the icons; the outline of the icon does not change and the water keeps from it the gap of the
+  thermometer. No low threshold: 0 % is the error, shown by the drop that blinks "as the software does" (the 600 ms of the no-water
+  error, the whole drop, no fade). (It was a sign only: superseded the same day, below.) Choices of the assistant: the number
+  is the look by default (superseded the same day, below); the drop is drawn again only when the number or the row of water changes.
+- **2026-12-23, decided by the user: the drop that fills is the look by default**, the number is the option. `waterlook` 0 = filling,
+  1 = number: the values were swapped (no board had them yet), so 0 and a blank byte both give the default.
+- **2026-12-23, decided by the user: at 0 % the drop blinks and the pump is refused** ("à 0% on clignote et on bloque l'extraction. Je
+  veux refuser le départ pompe"), **the steaming mode and the cooldown too** ("bloque aussi la vapeur et le refroidissement à 0 %").
+  Only with a valid reading of a sensor that is there. Choices of the assistant: only the starts are refused, nothing that runs is
+  stopped (an extraction, the steaming mode), and a paused extraction can go on; a steam switch closed on an empty tank is forgotten
+  (only a move counts), so that a refill never makes the boiler heat by itself; the steaming mode is left straight to the brewing
+  screen, without a "dry" cooldown: the heater is off anyway more than 10 °C over the setpoint (`HEATER_OVERHEAT_C`), and the model of
+  the boiler goes on. The console (`c`, `v`) is not concerned.
 - **Interrupts of the R4.** A1 = channel 6, A2 = channel 7, D2 / D3 = channels 0 / 1; no interrupt on A4 nor A5.
 - **Relay inputs.** A pull-down resistor on each relay input is advised (`DOCUMENTATION.md`, hardware).
 - **A GPIO of the R4 gives 8 mA at most.** No software safety replaces an independent thermal fuse.

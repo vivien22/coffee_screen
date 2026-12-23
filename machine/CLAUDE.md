@@ -32,7 +32,8 @@ dated notes, no history here.
 - Pump SSR D4 (after the dimmer, which is on the hardware I2C: D1 SDA / D0 SCL, external 10 k pull-ups needed), valve A3, flow In
   A1, flow Out A2, start button A0, select button A5, steam switch A6, pressure transducer A7, backlight D9.
 - The flow inputs need an external interrupt: A1 and A2 have one (D2 / D3 too), A4 and A5 do not.
-- A4 is reserved for a water level sensor (`PIN_WATER_LEVEL`, nothing coded).
+- A4 is free. The water level sensor of the tank (0x57, optional) shares the I2C bus of the dimmer (0x50): one transaction per pass in
+  all, the dimmer first, the sensor asked at rest only (`MachineControl::updateDimmer()`).
 - A GPIO gives 8 mA at most. The backlight is driven by `analogWrite` only, never `digitalWrite`.
 
 ## Code conventions (asked by the user)
@@ -190,7 +191,14 @@ Screen
 - The progress arc moves from the start, does not stop during the wait of the pre-infusion and never goes back within an extraction
   (weighed: within a phase), whatever the estimate of the loss becomes; it is erased as soon as what ran
   ends. The ring must stay clear of everything (`eraseZone()` stops at its inner circle): the content stays within 100 px of the
-  middle, but for the graph of the result, cut at 110 px (`GRAPH_RADIUS`), and the number of a past coffee over it (104 px), both asked by the user.
+  middle, but for the graph of the result, cut at 110 px (`GRAPH_RADIUS`), the name of the profile (102 px)
+  and the number of a past coffee (104 px), all asked by the user.
+- The drop holds the level of the tank (the water that fills it, or a number: `waterlook`), nothing without the sensor. At 0 % it blinks as for the
+  no-water error and nothing that needs water starts (`MachineControl::tankEmpty()`: extraction, flush, warm up, steaming mode,
+  cooldown). The level never stops what runs, and refuses nothing without a valid reading.
+- The profile in use is shown by its NAME at the top of the main screen, never by a number in the drop. Nothing draws nor erases on the
+  rows of the name (22 to 34): `COMPACT_ZONE_Y`. One exception: over the graph of a past coffee, its number and ITS profile replace the
+  name (`drawPastCoffeeLines()`), which comes back when they go (`ScreenController::leaveGraph()`).
 - Every text is drawn by `putText()` (no `tft.print()` / `setFont` / `setCursor`); digits are opaque fixed-width cells.
 - Limits that keep the layout valid: volume <= 99, pre-infusion <= 50, wait <= 30 s, flush <= 10 s.
 

@@ -173,6 +173,15 @@ A fade is drawn at most every `FADE_FRAME_MS` = 30 ms and the main loop goes on 
 safeties are never waiting for the screen). Setting the durations to 0 gives instant changes. Drawing the new screen in the dark is not
 interrupted (a few hundred ms at most, one pass of the loop).
 
+### The name of the profile
+
+The short name of the profile in use is at the top of the main screen, small (12 px, `FontTopName`) and dim (7/16 of the way from the
+background to the color of the text), centred above the temperature row (2026-12-23; it replaced the number of the profile in the drop).
+It is there in every state of the main screen: at rest, during an extraction, a flush or a warm up, with the result and its graph,
+in the settings mode and with "ERR". Not over the graph of a [past coffee](#the-past-coffees), whose number and own profile take its
+place, nor on the profile screen, which has its own, nor in the steaming mode, its cooldown and the standby. It is drawn with the screen
+and after a past coffee: nothing else draws or erases on its rows (22 to 34), so it never blinks.
+
 ### Icons and progress arc
 
 The thermometer, the drop and the clock are **16-level** masks (4 bits per pixel, `tools/display/icons_raw.h`, stored compressed in
@@ -183,7 +192,7 @@ clockwise and is complete when the water that went through the machine (In - Out
 the cup holds the target: it moves from the first millilitre, even while the cup is still at 0, and it **does not stop during the wait of the
 pre-infusion**: the seconds of the wait count as water at `ARC_WAIT_ML_PER_S` = 4 ml/s, so the circle is made of the target, the loss and
 the wait (`ARC_SEGMENTS` = 240 steps of 1.5 degree,
-`ARC_OUTER_RADIUS` and `ARC_WIDTH` in `Layout.h`; the machine gives the water with `ScreenController::showWaterSent()`). It is 8 px thick, in the color of the icons (`ARC_BRIGHTNESS_PERCENT` = 100 %), and the content of the screen stays 12 px inside it, but for the graph of the result, which goes up to 2 px from it (all of it but the welcome picture was reduced to 88 % to leave it room). The arc is erased as soon as the extraction, the flush or the warm up ends, whether it reached its end or was interrupted: the result is shown without it. There is none in MANUAL mode (no target), nor in the steaming mode or its cooldown. The flush and the cup warming use the same arc, over their time and their water. The pixels of the edge are
+`ARC_OUTER_RADIUS` and `ARC_WIDTH` in `Layout.h`; the machine gives the water with `ScreenController::showWaterSent()`). It is 8 px thick, in the color of the icons (`ARC_BRIGHTNESS_PERCENT` = 100 %), and the content of the screen stays 12 px inside it, but for the name of the profile, whose corners come 10 px from it, and the graph of the result, which goes up to 2 px from it (all of it but the welcome picture was reduced to 88 % to leave it room). The arc is erased as soon as the extraction, the flush or the warm up ends, whether it reached its end or was interrupted: the result is shown without it. There is none in MANUAL mode (no target), nor in the steaming mode or its cooldown. The flush and the cup warming use the same arc, over their time and their water. The pixels of the edge are
 blended with the background. It **never goes back**: the loss is an estimate that changes on the way (at 1 bar, at the first drop), so each new
 part of the water takes its share of what is left of the circle, and another estimate changes the speed of the arc, not its place. `update()` draws at most `ARC_SEGMENTS_PER_UPDATE` = 12 segments at a time, so a big jump never
 holds the main loop. The zones of the numbers are never erased over the ring (`eraseZone()` in `DisplayArc.cpp`). While the arc grows,
@@ -288,6 +297,7 @@ The **steam switch** (two positions, between A6 and GND) selects it: closed = st
 - **Only a move counts**: closed at power-up, or still closed after the timeout (below), it does nothing until it is opened and closed
   again. Opening it then only counts as an action.
 - **In standby** a move wakes the machine; closing it also enters the mode.
+- **With an empty tank** (0 % on the water level sensor) closing it does nothing, and leaving the mode runs no cooldown.
 - The level has to stay 30 ms to count (`STEAM_SWITCH_DEBOUNCE_MS`).
 
 In the steaming mode the machine only regulates the boiler at the **steaming temperature**
@@ -378,7 +388,8 @@ duration, the graph of its pressure and, in grey, its setpoint (asked by the use
 Two small dim lines over the graph say which coffee it is: its **number in the journal** ("#245", the one of the journal page; it goes
 from 0 to 255, then starts again) and, under it, the **name of the profile** it ran, as the profile screen shows it. A profile this firmware does not have
 leaves the number alone. The lines (`FontTopName`, 12 px, 7/16 of the way from the background to the color of the text) are drawn and
-erased with the graph, at once, without a fade; the result of a coffee just made does not have them. The corners of the number are at
+erased with the graph, at once, without a fade; the result of a coffee just made does not have them. They replace the name of
+the profile in use at the top of the screen, which comes back when they go. The corners of the number are at
 104 px from the middle, 8 px inside the ring. On a fault of the temperature probe "ERR" takes the place of the graph and of the lines.
 
 - Each further click to the left shows the coffee before; the oldest one stays. A click to the right goes back towards the most
@@ -582,6 +593,8 @@ without a valid record takes the values of its JSON (the layouts of before the r
 | `loss` | water that does not end in the cup, ml | 0 to 200 | 50 |
 | `standby`, `steamtimeout` | standby, and end of the steaming mode, after this many minutes without action (0 = never) | 0 to 240, 0 to 60 | 30, 5 |
 | `screenoff` | the screen goes off this many minutes after the standby began (0 = never) | 0 to 240 | 10 |
+| `tankfull`, `tankempty` | [water level of the tank](#the-water-level-of-the-tank-2026-12-23): the distance from the sensor to the water at 100 % and at 0 %, mm. Listed (so shown by the page) only when the sensor was detected, as the next one | 20 to 150, 160 to 450 | 50, 250 |
+| `waterlook` | the drop of the screen: 0 = it fills with the level, 1 = the percentage in it | 0 or 1 | 0 |
 | `boiler` | 1 = the boiler heats, 0 = it never heats, even after a restart (to leave the machine on during the development); the button "Boiler On/Off" at the top of the home page of the app and of the bridge page switches it (not listed in the Settings tab) | 0 or 1 | 1 |
 
 `prepump`, `pretimeout`, `offset`, `standby`, `screenoff` and `steamtimeout` are only set this way: `TEMPERATURE_OFFSET`,
@@ -1156,7 +1169,7 @@ before the target and learns the delay itself, see [The stop before the target](
 | Flow sensor Out | A2 |
 | Pressure transducer | A7 (analog): G1/4, 5 V supply, 0.5 to 4.5 V output for 0 to 1.2 MPa (12 bar), between the pump and the boiler, see below |
 | Pump dimmer (DimmerLink, I2C) | D1 = SDA, D0 = SCL (hardware I2C, 10 kΩ pull-ups to 5 V, see below) |
-| Water level of the tank (idea, not coded) | A4, reserved: HC-SR04P ultrasonic sensor in one wire mode (Trig and Echo on the same pin: 10 kΩ on both M1 and M2 on the boards that have these pads, else the two pins tied together, about 1 kΩ in series on Echo). Not tried; the board is not waterproof (condensation above the tank) |
+| Water level of the tank (Joy-IT SEN-US01 / HC-SR04P, I2C, optional) | D1 = SDA, D0 = SCL, in parallel with the dimmer (see [The water level of the tank](#the-water-level-of-the-tank-2026-12-23)) |
 
 The TFT and the MAX31865 share the hardware SPI (SCK D13, MOSI D11, MISO D12), each with its own chip select.
 The pins are defined in `src/common/config/Pins.h`.
@@ -1165,8 +1178,8 @@ The pins are defined in `src/common/config/Pins.h`.
 is why the flow sensors are on A1 (In) and A2 (Out): A1 and A2 are interrupt channels 6 and 7 of the R4 (checked in the pin table
 of its core); the valve relay is on A3 (a plain output) and the start / stop button on A0 (a plain input). The encoder (D2, D3) is
 on channels 0 and 1; do not use A4 (it shares channel 1 with D3) nor A5 (channel 2, shared with A3) as interrupt pins. A7 is the
-analog input of the pressure transducer. D0 / D1 are the I2C bus of the pump dimmer (a
-hardware I2C of SCI2); the USB serial of the R4 is separate, so the dimmer does not disturb the upload or the journal.
+analog input of the pressure transducer. D0 / D1 are the I2C bus of the pump dimmer and
+of the water level sensor (a hardware I2C of SCI2); the USB serial of the R4 is separate, so the dimmer does not disturb the upload or the journal.
 A GPIO of the R4 gives 8 mA at most: check the current of the display backlight (D9) and of the relay inputs, and use a
 transistor if they need more. (The Nano R3 version, with the same wiring, is on the `r3` branch.)
 
@@ -1264,7 +1277,7 @@ reaches it), output on **A7**.
   with the backlight (`PROFILE_FADE_OUT_MS` 80 ms, faster than the steaming mode), draws "PROFILE" in orange, the short name of the
   profile in the middle and one dot per profile under it (the chosen one orange and larger) in the dark, and fades the backlight in
   (`PROFILE_FADE_IN_MS` 150 ms). Under the chosen dot is the **number of the profile** (its place in the menu, from 1: asked by the user
-  2026-12-08, it was its slot + 1 before the menu became alphabetical); the same number is **inside the drop** of the main screen. At each change the number **rolls sideways**: the old one leaves,
+  2026-12-08, it was its slot + 1 before the menu became alphabetical); the main screen gives the profile by its name (below). At each change the number **rolls sideways**: the old one leaves,
   the new one comes in from the side of the turn, following the dot (`PROFILE_ROLL_MS`, 180 ms). While the profiles scroll **only the
   numbers and the dots move**: the name stays, and `PROFILE_NAME_DELAY_MS` (100 ms; 400 until 2026-12-08, shortened at the user's request) after the last turn it gives way to the one of the
   chosen profile (as a change of parameter: `FADE_OUT_MS` then `FADE_IN_MS`, no dark screen). `PROFILE_NAME_SHOW_MS` (2.5 s) after the last turn, or at once on any other action (a button, a short
@@ -1366,7 +1379,7 @@ the vibration pump (Olab Silent Green K09541, 38 W) by phase angle, 0 to 100 %. 
   valve closed, pump at 100 % and one frame a second, after 12 s; the same test without any frame held 60 s. In I2C, on the same
   wires, with no snubber and no external pull-up: 60 s with one read a second, then 60 s with 20 reads a second (1200 / 1200 good).
   The cause (the module firmware, or noise on the UART) is not known; the I2C avoids it.
-- **The hardware I2C of SCI2** (`src/hw/platform/DimmerBus.h`, `DimmerBusRenesas.cpp`; since 2026-12-03, a software I2C before: the
+- **The hardware I2C of SCI2** (`src/hw/platform/I2cBus.h`, `I2cBusRenesas.cpp`; since 2026-12-03, a software I2C before: the
   tests above were made with it, and with the wires the other way round). 100 kHz through the `Wire` class of the core
   (`TwoWire(0, 1)`: SCL = D0, SDA = D1), about 0.3 ms a transaction, one per pass of the loop. The core leaves these pins push-pull
   (wrong values read): the firmware sets them open drain after `begin()`. A transaction not over after 5 ms is given up and the bus
@@ -1404,6 +1417,43 @@ the vibration pump (Olab Silent Green K09541, 38 W) by phase angle, 0 to 100 %. 
   20 % it was not heard. The level where the vibration pump starts to pump is to be measured (with the In sensor).
 - If the pump disturbs the dimmer again: an RC snubber across the pump, after the SSR (100 nF X2 + 100 to 220 Ω, or 0.33 µF X2 + about
   165 Ω, 3 W), short wires, the data wires away from the mains.
+
+### The water level of the tank (2026-12-23)
+
+Optional: a Joy-IT **SEN-US01** (an HC-SR04P board) above the tank, in its **I2C mode**, on the same bus as the pump dimmer.
+
+- **Wiring:** VCC to the **5 V**, GND to the common ground, **SDA to D1** and **SCL to D0** in parallel with the dimmer (the two 10 kΩ
+  pull-ups already there serve both). The I2C mode is chosen by a **10 kΩ resistor soldered on the board**: R4 on the board of 2020, R2
+  ("M1") on the one of 2021. The board is not waterproof: keep it away from the condensation above the water.
+- **Protocol** (the example code of the maker): address **0x57**; the byte 0x01 starts a measurement; 200 ms later 3 bytes are read, the
+  distance in micrometres, the high byte first. 2 to 450 cm; anything else is taken as no measurement.
+- **The dimmer comes first.** One transaction per pass of the loop on this bus, and the sensor only gets the passes the dimmer leaves.
+  It is asked **at rest only** (no extraction, flush, warm up, cooldown nor calibration), every 2 s: the order in one pass, the
+  read in a later one, never a wait. While water runs the level stays the last one. A transaction that does not end is given up after
+  5 ms, as for the dimmer. **A sensor that held the bus for good would silence the dimmer too**, and the pump would stop.
+- **Detected at the start:** the sensor is there if it acknowledges one of its first 3 orders. One that was not is never asked again: plug
+  it, then restart the machine. One that was detected and gives no distance 3 times in a row has no level (as without a sensor) until it
+  measures again.
+- **The level** goes from 0 % (the distance "empty", 250 mm by default) to 100 % (the distance "full", 50 mm), in a straight line. It is made of the median of
+  the last 5 distances, and a change of one point is ignored (the sensor is accurate to 2 %); 0 and 100 % are always reached.
+- **On the screen** the level is in the drop, always in the orange of the icons, in every state of the main screen. By default
+  the drop **fills**: the water goes from the bottom of its inside to its tip in proportion to the height (23 rows), with the same gap to
+  the outline as in the thermometer. The setting `waterlook` = 1 shows the **percentage** instead (without the % sign, smaller for 100). Without the sensor,
+  or when the level is not known, the drop is empty.
+
+  ![filling](images/water-filling.png) ![percentage](images/water-number.png)
+- **At 0 % the drop blinks** as for the no-water error (hidden at once, then 600 ms shown, 600 ms hidden, no fade: `DROP_BLINK_MS`), **and nothing that
+  needs water starts** (`MachineControl::tankEmpty()`): no extraction whatever the profile, no flush, no warm up, no steaming mode; the
+  steaming mode is left without the cooldown, no pump runs and the boiler cools by itself, its heater off. The pushes still wake the
+  machine from the standby. What already runs is never stopped by the level: the detection of the missing water by the flow does that,
+  and a paused extraction still goes on with the start button.
+  Without the sensor, or when the level is not known, nothing is refused. After a refill the level needs about 6 s to leave 0 % (the
+  median of 5 distances, one every 2 s), and at least 2 % of water (a change of one point is ignored). The level is read in the
+  steaming mode too. A steam switch closed at 0 % does nothing, even when water is added later: open it and close it again.
+- **To calibrate:** the letter `l` on the console answers `WATER sensor 1 | level 72 % | distance 106 mm, last 107 mm | readings 310 lost 0`
+  (-1: not known). Read the distance with the tank full, then at the lowest level wanted, and put them in the settings `tankfull` and
+  `tankempty` (the tab Settings of the page and of the app, or `s tankfull 55`). They are kept in the data flash.
+- Constants `WATER_LEVEL_*` in `Tuning.h`, driver `src/hw/drivers/WaterLevel.{h,cpp}`.
 
 **Parts:** Arduino Nano R4, GC9A01 round display, CJMCU-111 encoder, MAX31865 board with a PT100, three relays
 (pump, heater, valve; solid state relays in the author's build: a DC-DC one for the pump, an AC one for the heater and one for the
@@ -1649,9 +1699,10 @@ src/
       FlowSensor             flow sensors (external interrupts); replaced by a mock or a simulator in the tests
       PressureSensor         the pressure transducer: conversion, faults; PressureFilter, its Kalman filter (pure logic)
       PumpDimmer             the dimmer of the pump (I2C): level written and read back, silence detected
+      WaterLevel             the ultrasonic sensor of the tank (I2C): detected at the start, distance and level
       DigitalOutput          an on / off output, active high: the heater relay, the pump SSR, the valve relay (owned by HeaterController and PumpController)
     platform/
-      Platform, DimmerBus    what is specific to the board (watchdog, interrupts, ADC timer of the pressure, I2C of the dimmer)
+      Platform, I2cBus       what is specific to the board (watchdog, interrupts, ADC timer of the pressure, I2C of the dimmer and of the water level sensor)
       ConsoleOut             console text that never blocks the loop
       FormatFixed            a number as text for the console lines, without the float printing of printf
       Perf                   the performance trace (longest loop pass, drawing, flash operation), printed by the console command p

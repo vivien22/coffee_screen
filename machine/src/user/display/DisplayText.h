@@ -20,7 +20,8 @@
 #define FONT_ERROR_LARGE (&FontErrorLarge)   // "ERR" of a probe fault in the steaming mode (45 px capitals)
 #define FONT_WORD  (&FontWord)    // "Off" and "Auto" of the pre-infusion setting (size of the small digits, codes '0'..'5')
 #define FONT_NAME  (&FontName)    // the short names of the profiles: 0-9 A-Z a-z at their ASCII codes, '@' = space
-#define FONT_TOP_NAME (&FontTopName)   // the same codes and ';' = #, small: the lines over a past coffee
+#define FONT_TOP_NAME (&FontTopName)   // the same codes and ';' = #, small: the name at the top of the main screen, the lines over a past coffee
+#define FONT_DROP  (&FontDrop)    // the level of the tank inside the drop ("100" = ":;;")
 #define FONT_MINI  (&FontMini)    // the pressure and temperature rows of an extraction (codes in Fonts.h)
 
 // The text of putText(): a string of flash on the board (F("...")), a plain pointer in the tests on the PC
@@ -53,8 +54,8 @@ bool textBox(const GFXfont *font, int16_t x, int16_t baseline, Text text, int16_
 // 'travel'): a frame of the horizontal roll of the number of a profile
 void drawRolledDigits(int16_t left, int16_t top, uint8_t width, uint8_t height, int16_t baseline, uint8_t first, int16_t firstOffset,
                       uint8_t second, int16_t secondOffset, uint8_t travel, uint16_t color);
-// One digit of FontMini, its ink centred on x (the number of a profile, in the drop)
-void drawDigit(uint8_t digit, int16_t x, int16_t baseline, uint16_t color);
+// The level of the tank inside the drop, %, centred. In Display.cpp.
+void drawDropNumber(uint8_t percent);
 void putText(const GFXfont *font, int16_t x, int16_t baseline, uint16_t color, Text text);
 
 // A number in a field (see DisplayText.cpp): returns the x position after it, where the unit goes; moved: the unit must be drawn again

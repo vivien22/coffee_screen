@@ -31,6 +31,7 @@ void PressureGraph::leavePlace() {
   drawn_ = false;
   onScreen_ = false;
   holdsPlace_ = false;
+  pastLinesShown_ = false;
 }
 
 void PressureGraph::draw() {
@@ -38,6 +39,7 @@ void PressureGraph::draw() {
   drawPressureGraph(curve_, total_, !onScreen_);
   if (past_) {
     drawPastCoffeeLines(pastNumber_, pastProfile_);
+    pastLinesShown_ = true;
   }
   drawMicros_ = micros() - start;
   drawn_ = true;

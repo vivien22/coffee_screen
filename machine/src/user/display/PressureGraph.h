@@ -35,6 +35,8 @@ class PressureGraph {
     bool holdsPlace() const { return holdsPlace_; }
     void takePlace() { holdsPlace_ = true; }
     void leavePlace();   // the place was erased, or drawn as something else
+    // The two lines of a past coffee are on the screen, in place of the name of the profile in use
+    bool pastLinesShown() const { return pastLinesShown_; }
 
     void draw();
     uint32_t takeDrawMicros();   // the time of the last draw(), once: 0 until the next one
@@ -49,5 +51,6 @@ class PressureGraph {
     bool drawn_ = false;
     bool onScreen_ = false;     // a graph is on the screen (perhaps not the one wanted now): it can be drawn over
     bool holdsPlace_ = false;
+    bool pastLinesShown_ = false;
     uint32_t drawMicros_ = 0;
 };

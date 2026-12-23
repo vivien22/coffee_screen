@@ -143,6 +143,20 @@ int main() {
     CHECK(name.y0 >= PROFILE_NAME_ZONE_Y && name.y1 < PROFILE_NAME_ZONE_Y + PROFILE_NAME_ZONE_HEIGHT);
     CHECK(std::abs((name.x0 + name.x1) / 2 - 120) <= 3);
     CHECK(insideTheRoundScreen() && onlyColorsOf(COLOR_TEXT));   // (nothing of the longer name is left)
+    {
+      // The same name at the top of the main screen: centred, one colour, 8 px or more from the ring, and clear of what the rows under it
+      // draw and erase (COMPACT_ZONE_Y, TEMPERATURE_ZONE_Y)
+      beginDisplay(); drawTopName(PROFILE_LIST[i]->shortName);
+      const Ink top = inkIn();
+      CHECK(top.valid && top.y0 >= 20 && top.y1 <= COMPACT_ZONE_Y && top.y1 <= TEMPERATURE_ZONE_Y && abs(top.x0 + top.x1 - 240) <= 3);
+      CHECK(top.x0 >= TOP_ZONE_X && top.x1 <= TOP_ZONE_X + TOP_ZONE_WIDTH);   // (a past coffee takes its place: nothing is left of it)
+      CHECK(onlyColorsOf(mixColors(COLOR_BG, COLOR_TEXT, TOP_NAME_LEVEL)));
+      for (int y = 0; y < 240; y++)
+        for (int x = 0; x < 240; x++) {
+          if (frameBuffer[y * 240 + x] == COLOR_BG) continue;
+          CHECK((x - 119.5) * (x - 119.5) + (y - 119.5) * (y - 119.5) <= 104.0 * 104.0);
+        }
+    }
   }
   // The two lines over a past coffee: centred, one colour, inside their zones (so another text leaves nothing of them), over the graph and
   // clear of the ring; the longest name is replaced by a short one, then by none
@@ -151,8 +165,8 @@ int main() {
     const auto linesOf = [&](uint8_t number, const char *profile) {
       drawPastCoffeeLines(number, profile);
       const Ink top = inkIn(0, 0, 240, PAST_PROFILE_ZONE_Y), under = inkIn(0, PAST_PROFILE_ZONE_Y);
-      CHECK(top.valid && std::abs(top.x0 + top.x1 - 240) <= 3 && top.y0 >= PAST_NUMBER_ZONE_Y && top.y1 <= PAST_PROFILE_ZONE_Y);
-      CHECK(top.x0 >= PAST_NUMBER_ZONE_X && top.x1 <= PAST_NUMBER_ZONE_X + PAST_NUMBER_ZONE_WIDTH);
+      CHECK(top.valid && std::abs(top.x0 + top.x1 - 240) <= 3 && top.y0 >= TOP_ZONE_Y && top.y1 <= PAST_PROFILE_ZONE_Y);
+      CHECK(top.x0 >= TOP_ZONE_X && top.x1 <= TOP_ZONE_X + TOP_ZONE_WIDTH);
       CHECK(under.valid == (profile != nullptr));
       if (under.valid) {
         CHECK(std::abs(under.x0 + under.x1 - 240) <= 3 && under.y1 <= PAST_PROFILE_ZONE_Y + PAST_PROFILE_ZONE_HEIGHT && under.y1 < GRAPH_Y);

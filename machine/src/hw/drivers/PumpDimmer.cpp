@@ -4,7 +4,7 @@
 #include <stdio.h>
 #include <Arduino.h>
 #include "../../common/config/Config.h"
-#include "../platform/DimmerBus.h"
+#include "../platform/I2cBus.h"
 
 static const uint8_t REG_COMMAND = 0x01;
 static const uint8_t REG_LEVEL = 0x10;
@@ -19,7 +19,7 @@ static bool reached(uint32_t now, uint32_t at) { return (int32_t)(now - at) >= 0
 static bool goodFrequency(uint8_t hz) { return hz >= 45 && hz <= 65; }
 
 void PumpDimmer::begin() {
-  dimmerBusBegin();
+  i2cBusBegin();
   const uint32_t now = millis();
   nextAt_ = now;
   checkAt_ = now;
@@ -97,7 +97,7 @@ void PumpDimmer::step(uint32_t now) {
     sentLevel_ = target_;
     applied_ = -1;   // not known until it is read back
     const uint8_t data[] = {REG_LEVEL, sentLevel_};
-    if (!dimmerBusWrite(data, sizeof data)) {
+    if (!i2cBusWrite(I2C_ADDRESS_DIMMER, data, sizeof data)) {
       fail(now);
       return;
     }
@@ -110,18 +110,18 @@ void PumpDimmer::step(uint32_t now) {
   const uint8_t readStep = operation_ == OP_SET ? step_ - 1 : step_;
   const uint8_t reg = operation_ == OP_FREQUENCY ? REG_FREQUENCY : REG_LEVEL;
   if (readStep % 2 == 0) {
-    if (!dimmerBusWrite(&reg, 1)) {
+    if (!i2cBusWrite(I2C_ADDRESS_DIMMER, &reg, 1)) {
       fail(now);
       return;
     }
   } else {
-    const int value = dimmerBusRead();
-    if (value < 0) {
+    uint8_t value;
+    if (!i2cBusRead(I2C_ADDRESS_DIMMER, &value, 1)) {
       fail(now);
       return;
     }
     if (readStep == READ_STEPS - 1) {
-      succeed((uint8_t)value, now);   // the second byte is the one of this register
+      succeed(value, now);   // the second byte is the one of this register
       return;
     }
   }
@@ -129,20 +129,20 @@ void PumpDimmer::step(uint32_t now) {
   nextAt_ = now + DIMMER_STEP_MS;
 }
 
-void PumpDimmer::update(uint32_t now) {
+bool PumpDimmer::update(uint32_t now) {
   // A new level does not wait for the read back of the old one
   if (operation_ == OP_SET && step_ > 0 && sentLevel_ != target_) {
     start(OP_SET);
     nextAt_ = now;
   }
   if (!reached(now, nextAt_)) {
-    return;
+    return false;
   }
 
   if (resetPending_) {
     resetPending_ = false;
     const uint8_t data[] = {REG_COMMAND, COMMAND_RESET};
-    if (dimmerBusWrite(data, sizeof data)) {
+    if (i2cBusWrite(I2C_ADDRESS_DIMMER, data, sizeof data)) {
       resets_++;
       applied_ = -1;                            // it restarts at 0 %
       nextAt_ = now + DIMMER_RESET_WAIT_MS;
@@ -150,7 +150,7 @@ void PumpDimmer::update(uint32_t now) {
     } else {
       nextAt_ = now + DIMMER_RETRY_MS;
     }
-    return;
+    return true;
   }
 
   if (operation_ == OP_NONE) {
@@ -164,10 +164,11 @@ void PumpDimmer::update(uint32_t now) {
       start(checkLevel_ && applied_ >= 0 ? OP_LEVEL : OP_FREQUENCY);
       checkLevel_ = !checkLevel_;
     } else {
-      return;
+      return false;
     }
   }
   step(now);
+  return true;
 }
 
 void PumpDimmer::takeStatus(uint32_t now, char *line, uint16_t size) const {
@@ -182,5 +183,5 @@ void PumpDimmer::takeStatus(uint32_t now, char *line, uint16_t size) const {
            " | bus recoveries %d | resets %d | silences %d",
            (int)ready(now), silent_ ? " SILENT" : "", (int)frequency_, frequency, (int)applied_, (int)target_,
            reached(now, answerAt_) ? (unsigned long)(now - answerAt_) : 0UL, (unsigned long)operations_, (unsigned long)lost_,
-           (int)dimmerBusRecoveries(), (int)resets_, (int)silences_);
+           (int)i2cBusRecoveries(), (int)resets_, (int)silences_);
 }

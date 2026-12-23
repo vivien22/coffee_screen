@@ -22,7 +22,7 @@ void ConsoleCommands::answerPressure() {
   consolePrintln((const char *)line);
 }
 
-// The commands p, e, h and d, in this order
+// The commands p, e, h, d and l, in this order
 void ConsoleCommands::answerRequests(uint32_t now) {
   if (m_.console.perfAsked()) {
     consoleStart(m_.control.flashQuiet());
@@ -55,6 +55,13 @@ void ConsoleCommands::answerRequests(uint32_t now) {
     consoleStart(m_.control.flashQuiet());
     char line[240];
     m_.control.dimmerStatus(now, line, sizeof(line));   // the command d of the serial console
+    consolePrintln((const char *)line);
+  }
+  if (m_.console.waterAsked()) {
+    consoleStart(m_.control.flashQuiet());
+    char line[140] = "WATER ";
+    const size_t used = strlen(line);
+    m_.control.waterStatus(line + used, (uint16_t)(sizeof(line) - used));   // the command l: for the two distances of the settings
     consolePrintln((const char *)line);
   }
 }
@@ -97,7 +104,7 @@ void ConsoleCommands::handleSettingsLine(const char *line) {
       {"dropvolume", dropVolume < 0.0f ? 0.0f : dropVolume},
     };
     const uint8_t count = sizeof(delays) / sizeof(delays[0]) - (usesFirstDrop(view, profile) ? 0 : 2);
-    printRemoteSettings(view, delays, count, profileAt(chosen).slot);
+    printRemoteSettings(view, delays, count, profileAt(chosen).slot, m_.snapshot.waterSensor);
     return;
   }
   const char *value = strtok(0, " ");

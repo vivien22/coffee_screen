@@ -86,8 +86,15 @@ void drawIcons();
 void drawTopIcons(bool compact);
 
 // Show or hide the drop icon alone: at start-up, when the screen is drawn again and for the blinking after a no-flow error.
-// number: the number of the profile in use (its place in the menu from 1, one digit), inside the drop.
-void drawDrop(bool visible, uint8_t number);
+// inside: nothing (value not used), the level of the tank as a number (value: %), or as water (value: rows, dropWaterRows()).
+enum DropInside : uint8_t { DROP_EMPTY, DROP_NUMBER, DROP_WATER };
+void drawDrop(bool visible, DropInside inside, uint8_t value);
+// The rows of water of a level (%): the drop is worth drawing again only when they change
+uint8_t dropWaterRows(uint8_t percent);
+
+// The short name of the profile in use, small and dim, centred at the top of the main screen. Nothing else is drawn on its rows
+// but the lines of a past coffee; erase: it takes their place.
+void drawTopName(const char *name, bool erase = false);
 
 // The progress arc: a ring of ARC_SEGMENTS segments along the edge of the screen, clockwise from 12 o'clock, in the icon color
 // with smooth edges. drawArc() gives each segment its look, whatever it had before; the whole ring in one go costs about 30 ms. eraseArc()
@@ -163,7 +170,8 @@ void drawCompactHeaterIndicator(bool visible);
 // width stands for, those of the curve or more (the rest stays empty on the right). Nothing is drawn beyond GRAPH_RADIUS. eraseAround: what the top of the screen held around it is erased first (not over another graph).
 void drawPressureGraph(const PressureCurve &curve, uint16_t total, bool eraseAround);
 // The two lines over the graph of a past coffee, small and dim: its number in the journal ("#245"), the short name of the profile it ran
-// (nullptr: not known, no second line). They replace those of another coffee; drawCompactIcons() erases them with the graph.
+// (nullptr: not known, no second line). They replace those of another coffee, or the name of the profile
+// in use; drawTopName() takes their place, after drawCompactIcons() has erased the graph.
 void drawPastCoffeeLines(uint8_t number, const char *profile);
 // The pressure under STEAM in the steaming screen, centered; shown false erases it
 void drawSteamPressure(float bar, bool valid, bool shown);

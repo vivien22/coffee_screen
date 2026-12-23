@@ -57,7 +57,7 @@ void CoffeeMachine::update() {
 
   // ----- The pump dimmer -----
   const bool pumpPass = updateDimmer(now, pass);
-  commands_.answerRequests(now);     // the commands p, e, h and d of the serial console
+  commands_.answerRequests(now);     // the commands p, e, h, d and l of the serial console
   control_.checkSteamTimeout(now);   // the steaming mode forgotten: back to the brewing, through the cooldown
 
   // ----- Storage -----

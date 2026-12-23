@@ -269,6 +269,17 @@ int16_t profileNameWidth(const char *name) {
   return widthOf(FONT_NAME, codes);
 }
 
+void drawDropNumber(uint8_t percent) {
+  char codes[4];
+  if (percent >= 100) {
+    strcpy(codes, ":;;");   // FontDrop codes: the smaller 1, 0, 0
+  } else {
+    itoa(percent, codes, 10);
+  }
+  putText(FONT_DROP, DROP_NUMBER_X - widthOf(FONT_DROP, codes) / 2, percent >= 100 ? DROP_100_BASELINE : DROP_NUMBER_BASELINE, COLOR_ICON,
+          reinterpret_cast<Text>(codes));
+}
+
 // "PROFILE" in the letters of the tags (FontTag codes: P R O F I L E), centred by its advances
 void drawProfileTitle() {
   static const char codes[] = "01>7582";
@@ -317,8 +328,22 @@ void drawProfileName(const char *name, bool erase) {
   }
 }
 
+// The two lines over a past coffee and the name of the profile in use replace each other
+void drawTopName(const char *name, bool erase) {
+  static const TextZone ZONE = {TOP_ZONE_X, TOP_ZONE_Y, TOP_ZONE_WIDTH, COMPACT_ZONE_Y - TOP_ZONE_Y};
+  const uint16_t color = mixColors(COLOR_BG, COLOR_TEXT, TOP_NAME_LEVEL);
+  char codes[12];
+  nameCodes(name, codes, sizeof(codes));
+
+  if (erase) {
+    replaceText(FONT_TOP_NAME, TOP_NAME_BASELINE, color, codes, ZONE);
+  } else {
+    putText(FONT_TOP_NAME, 120 - widthOf(FONT_TOP_NAME, codes) / 2, TOP_NAME_BASELINE, color, reinterpret_cast<Text>(codes));
+  }
+}
+
 void drawPastCoffeeLines(uint8_t number, const char *profile) {
-  static const TextZone NUMBER_ZONE = {PAST_NUMBER_ZONE_X, PAST_NUMBER_ZONE_Y, PAST_NUMBER_ZONE_WIDTH, PAST_NUMBER_ZONE_HEIGHT};
+  static const TextZone NUMBER_ZONE = {TOP_ZONE_X, TOP_ZONE_Y, TOP_ZONE_WIDTH, PAST_PROFILE_ZONE_Y - TOP_ZONE_Y};
   static const TextZone PROFILE_ZONE = {PAST_PROFILE_ZONE_X, PAST_PROFILE_ZONE_Y, PAST_PROFILE_ZONE_WIDTH, PAST_PROFILE_ZONE_HEIGHT};
   const uint16_t color = mixColors(COLOR_BG, COLOR_TEXT, TOP_NAME_LEVEL);
   char codes[12] = ";";   // the '#' of FontTopName
@@ -576,8 +601,6 @@ void drawCompactIcons(bool compact) {
   // The graph of the result, wider than the rows (the place may hold it)
   eraseZone(GRAPH_X, GRAPH_Y, COMPACT_ZONE_X - GRAPH_X, GRAPH_HEIGHT);
   eraseZone(COMPACT_ZONE_X + COMPACT_ZONE_WIDTH, GRAPH_Y, GRAPH_X + GRAPH_WIDTH - COMPACT_ZONE_X - COMPACT_ZONE_WIDTH, GRAPH_HEIGHT);
-  // The number of a past coffee, over the rows (its profile is among them)
-  eraseZone(PAST_NUMBER_ZONE_X, PAST_NUMBER_ZONE_Y, PAST_NUMBER_ZONE_WIDTH, PAST_NUMBER_ZONE_HEIGHT);
   temperatureField.valid = false;   // the temperature is drawn again in full (big or small)
   pressureRowEnd = temperatureRowEnd = COMPACT_VALUE_X;
   drawTopIcons(compact);

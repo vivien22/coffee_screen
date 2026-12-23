@@ -29,10 +29,12 @@
 // Pressure transducer (G1/4, 5 V, 0.5 to 4.5 V for 0 to 1.2 MPa), see drivers/PressureSensor.h. A7 is an analog input without
 // an external interrupt.
 #define PIN_PRESSURE      A7
-// Reserved, not read yet: an ultrasonic sensor (HC-SR04P) for the water level of the tank, in its one wire mode (Trig and Echo
-// on the same pin). A4 gets no interrupt (see above): the echo will have to be timed by waiting for it, with a short timeout.
-#define PIN_WATER_LEVEL   A4
 // The two position switch of the steaming mode (see DEFAULT_STEAMING_TEMPERATURE in Tuning.h). A6: free, and it leaves A4 / A5 (Wire) alone.
 #define PIN_STEAM_SWITCH  A6
-// D1 (SDA) and D0 (SCL): the hardware I2C of the pump dimmer (DimmerLink, see platform/DimmerBus.h, drivers/PumpDimmer.h and "The pump dimmer" in
-// docs/DOCUMENTATION.md); the pump SSR (PIN_PUMP_RELAY) is after it, between its OUT and the pump
+
+// ---------- The I2C bus: D1 (SDA) and D0 (SCL), the hardware I2C of platform/I2cBus.h. Who is on it: ----------
+// The pump dimmer (DimmerLink, drivers/PumpDimmer.h and "The pump dimmer" in docs/DOCUMENTATION.md); the pump SSR (PIN_PUMP_RELAY) is
+// after it, between its OUT and the pump
+#define I2C_ADDRESS_DIMMER       0x50
+// The water level sensor of the tank (SEN-US01, optional, drivers/WaterLevel.h)
+#define I2C_ADDRESS_WATER_LEVEL  0x57

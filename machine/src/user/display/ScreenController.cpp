@@ -2,6 +2,7 @@
 
 #include "ScreenController.h"
 #include "../../common/config/Config.h"
+#include "../../common/model/ShotProfile.h"   // the short names of the profiles
 #include "Display.h"
 
 // Starts the screen with the settings of the editor (begun by the machine: the volume is selected) and every field is drawn.
@@ -31,8 +32,14 @@ void ScreenController::finishWelcome() {
   }
   endWelcome();
   backlight_.reset(0);   // endWelcome() switched it off
+  drawFixedParts();
+}
+
+// What the values leave alone on the main screen
+void ScreenController::drawFixedParts() {
   drawIcons();
-  drawDrop(true, profile_.number());
+  drawDropNow();
+  drawTopName(profileAt((uint8_t)settings().profile).shortName);
 }
 
 // The backlight comes up after the first drawing: the whole screen appears at once, and fades in (BACKLIGHT_FADE_IN_MS) while the loop runs.
@@ -126,8 +133,7 @@ void ScreenController::redrawScreen() {
     drawSteamIcon();   // the thermometer stays
     drawSteamTag(cooldown_);
   } else {
-    drawIcons();
-    drawDrop(dropBlink_.visible(), profile_.number());
+    drawFixedParts();
   }
   if (compact_ && !steamScreen()) {
     drawCompactIcons(true);   // over the big thermometer just drawn
@@ -248,7 +254,7 @@ void ScreenController::update(uint32_t now) {
 
   // Blinking drop icon (no-water error): hidden at once, then toggled every DROP_BLINK_MS
   if (dropBlink_.update(now)) {
-    drawDrop(dropBlink_.visible(), profile_.number());
+    drawDropNow();
   }
 
   if (navPending_ && (uint32_t)(now - navAt_) >= NAVIGATION_SETTLE_MS) {
@@ -299,7 +305,6 @@ void ScreenController::showArcProgress(float done) {
   ring_.showProgress(done);
 }
 
-// The drop icon blinks while the no-water error lasts, and stays on again once it is cleared.
 void ScreenController::showVolumeInGrams(bool grams) {
   if (grams == volumeInGrams_) {
     return;
@@ -324,11 +329,38 @@ void ScreenController::showScaleBattery(int8_t percent) {
   dirty_ |= DIRTY_VOLUME;   // another look of the field, with its own unit
 }
 
-void ScreenController::showNoWater(bool error) {
-  if (error) {
+// The drop as it is now: hidden half of the time while it blinks, with the level of the tank in it when it is known
+void ScreenController::drawDropNow() {
+  drawDrop(dropBlink_.visible(), dropInside_, dropValue_);
+}
+
+// Only the state changes on a screen without the drop: redrawScreen() draws it when it comes back
+void ScreenController::showWaterLevel(int8_t percent) {
+  DropInside inside = DROP_EMPTY;
+  uint8_t value = 0;
+  if (percent >= 0 && settings().waterLook == WATER_LOOK_FILL) {
+    inside = DROP_WATER;
+    value = dropWaterRows((uint8_t)percent);
+  } else if (percent >= 0) {
+    inside = DROP_NUMBER;
+    value = (uint8_t)percent;
+  }
+  if (inside == dropInside_ && value == dropValue_) {
+    return;
+  }
+  dropInside_ = inside;
+  dropValue_ = value;
+  if (dropBlink_.visible() && canDraw() && !steamScreen()) {
+    drawDropNow();
+  }
+}
+
+// The drop blinks while there is no water (an error, or the tank at 0 %), and stays on again after.
+void ScreenController::showNoWater(bool none) {
+  if (none) {
     dropBlink_.start();
-  } else if (dropBlink_.stop() && canDraw()) {
-    drawDrop(true, profile_.number());   // the error is cleared: the drop stays on
+  } else if (dropBlink_.stop() && canDraw() && !steamScreen()) {   // (the level can come back in the steaming mode)
+    drawDropNow();
   }
 }
 
@@ -894,8 +926,7 @@ void ScreenController::setCompact(bool compact) {
     if (graphShown(shown_)) {
       graph_.takePlace();            // the end of an extraction: the graph is drawn over the small rows (updateGraph())
     } else {
-      graph_.leavePlace();
-      drawCompactIcons(compact_);
+      leaveGraph();
     }
     dirty_ |= DIRTY_TEMPERATURE | DIRTY_HEATER;
   }
@@ -932,9 +963,18 @@ void ScreenController::updateGraph() {
   }
 }
 
-void ScreenController::restoreTemperatureRow() {
+// The place erased and the icons of the rows that come back, with the name of the profile in use when a past coffee had taken its place
+void ScreenController::leaveGraph() {
+  const bool nameHidden = graph_.pastLinesShown();
   graph_.leavePlace();
-  drawCompactIcons(false);           // the place erased, the big thermometer
+  drawCompactIcons(compact_);
+  if (nameHidden) {
+    drawTopName(profileAt((uint8_t)settings().profile).shortName, true);
+  }
+}
+
+void ScreenController::restoreTemperatureRow() {
+  leaveGraph();
   temperatureErrorShown_ = false;
   dirty_ |= DIRTY_TEMPERATURE | DIRTY_HEATER;
 }

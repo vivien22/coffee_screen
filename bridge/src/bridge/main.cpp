@@ -1001,6 +1001,7 @@ static void handleStatus() {
             "<tr><td><code>d</code><td>pump dimmer: I2C, frequency, level, errors"
             "<tr><td><code>e</code><td>encoder push counters (then reset)"
             "<tr><td><code>j</code><td>the journal with its curves (long), until END"
+            "<tr><td><code>l</code><td>water level of the tank: sensor, level, distance"
             "<tr><td><code>o 0</code><td>close the valve"
             "<tr><td><code>o 1</code><td>open the valve by hand (at rest only, pump off)"
             "<tr><td><code>p</code><td>loop time (PERF and TASKS lines, then the maxima restart)"
@@ -1008,7 +1009,8 @@ static void handleStatus() {
             "<tr><td><code>s @3</code><td>list of the settings of profile 3 (0 to 7)"
             "<tr><td><code>s temp 94</code><td>change a setting (<code>s @N name value</code> for a profile), refused during an extraction"
             "<tr><td><td>names: boiler, offset, standby, screenoff, steamtemp, steamtimeout, temp, volume, time, preml, prewait, prepump,"
-            " pretimeout, flowlimit, loss, flush, warm, flowgain, scalegain, flowstop, scalestop, barloss"
+            " pretimeout, flowlimit, loss, flush, warm, flowgain, scalegain, flowstop, scalestop, barloss;"
+            " with the water level sensor: tankfull, tankempty, waterlook"
             "<tr><td><code>v</code><td>version of the R4"
             "<tr><td><code>w 36.5</code><td>a weight of the scale (the bridge sends them itself: not by hand)"
             "</table></details></section>");

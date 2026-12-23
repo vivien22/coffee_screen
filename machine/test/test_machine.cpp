@@ -41,7 +41,7 @@ static void L(const char*f,double a=0,int b=0,int c=0,int d=0){char s[80];snprin
 void beginDisplay(){} void showDisplay(){} void setBacklight(uint8_t v){L("backlight",v);} void beginWelcome(){L("welcome"); welcomeAt=t;} void endWelcome(){L("endwelcome"); welcomeEnd=t;} void showStandbyPicture(){L("standbypic");} void drawIcons(){L("icons");}
 void drawTemperature(double v,TextSize s){L("temp",v,s);} void drawVolume(uint16_t v,TextSize s,PhaseTag g,bool r,uint8_t p){if(p==DISPLAY_ROLL_DONE)L("vol",v,s,g,r);}
 void drawDuration(uint16_t v,TextSize s,PhaseTag g,bool r,uint8_t p){if(p==DISPLAY_ROLL_DONE)L("dur",v,s,g,r);}
-void clearTemperature(){} void clearVolume(){} void clearDuration(){} void setTextBrightness(uint8_t){} void forgetField(uint8_t){} void repaintField(uint8_t){} void drawHeaterIndicator(bool,bool){} void drawPhaseTag(PhaseTag g,bool v){L("tag",0,g,v);} void drawDrop(bool v,uint8_t){L("drop",0,v);}   void drawTemperatureError(){L("temperr");}
+void clearTemperature(){} void clearVolume(){} void clearDuration(){} void setTextBrightness(uint8_t){} void forgetField(uint8_t){} void repaintField(uint8_t){} void drawHeaterIndicator(bool,bool){} void drawPhaseTag(PhaseTag g,bool v){L("tag",0,g,v);} void drawDrop(bool v,DropInside i,uint8_t n){L("drop",0,v,i,n);} uint8_t dropWaterRows(uint8_t p){return p;} void drawTopName(const char*,bool){}   void drawTemperatureError(){L("temperr");}
 void drawFlowLimit(uint16_t,bool){} void drawSteamIcon(){L("steamicon");} void drawSteamTag(bool c){L("steamtag",c);} static bool arcOnScreen=false; static int arcsErased=0; static bool arcSlices[ARC_SEGMENTS];
 void drawArc(const ArcLook*looks,uint8_t){ for(int i=0;i<ARC_SEGMENTS;i++) if(looks[i]!=ARC_KEEP) arcSlices[i]=looks[i]!=ARC_OFF; arcOnScreen=false; for(bool slice:arcSlices) arcOnScreen|=slice; }
  void eraseArc(){arcOnScreen=false; memset(arcSlices,0,sizeof(arcSlices)); arcsErased++;} void clearScreen(){L("clearscreen");} void drawSteamTemperature(double v,bool e){L("steam",v,e);}
@@ -3509,4 +3509,95 @@ static void arcNeverGoesBack(float barAt,float dropTypicalMl,float scaleLostAtG)
   printf("the arc never goes back: 1 bar at %.0f s, loss %.0f ml, arc %d of %d at the stop: ok\n",barAt,lossMost,last,ARC_SEGMENTS);
 }
 
-int main(){ selectButton(); SPI.hook=answer; probeAt(93.0); scenario(); water(); selectRefused(); autoSave(); noWater(); temperatureError(); startup(); manualMode(); calibration(); flushCutsSettle(); journalDelayBounded(); flashFailureRetried(); turnOverResult(); startButton(); journal(); coldBoiler(); remoteSettings(); bootLog(); steaming(); steamTimeout(); steamSwitch(); flashOutsideExtraction(); flashOfManyExtractions(); flowSensorEveryPass(); stopDelay(); weighed(); weighedArc(); standby(); boilerOff(); overpressure(); profiles(); ownValuesAndCycle(); manualAndTime(); pressureCalibration(); opvSeries(); valveByHand(); settingsNavigation(); holdArc(); settingsRing(); tare(); startOnTare(); writesBeforeThePump(); calWithdrawnThenValidated(); calWithdrawnValidatedAtNextStart(); weightWithoutOffer(); scaleBattery(); regulationGrid(); pumpPassesCounted(); journalAndScreenApart(); slowPassJournaled(); screenOffNever(); journalNotified(); settledShownThenWritten(); journalKeepsItsSettings(); modesFollowed(); draftAndInForce(); startsSeen(); requestOrder(); gesturesOnSnapshot(); snapshot(); consoleOnSnapshot(); calibrationAtStart(); calibrationLinesWait(); consolePassBudget(); outputsAndStarts(); journalSentWhileWritten(); resultGraph(); setpointUnderGraph(); pastCoffees(); graphWithoutArc(false); graphWithoutArc(true); arcNeverGoesBack(23,-1,0); arcNeverGoesBack(23,12,0); arcNeverGoesBack(12,12,0); arcNeverGoesBack(8,-1,32); printf(fails?"%d FAIL\n":"ALL OK\n",fails); return fails!=0; }
+// The water level sensor of the tank shares the bus of the dimmer: one transaction per pass in all, and it is asked at rest only
+static void waterLevel(){
+  memset(EEPROM.mem,0xFF,sizeof(EEPROM.mem)); SettingsStore st; st.load(); SAVE(st,preinfusion,0); SAVE(st,preinfusionWait,0);
+  probeAt(93); Serial.in.clear(); Serial.out.clear(); stubDimmer=StubDimmer(); stubWaterSensor=StubWaterSensor(); stubWaterSensor.present=true;
+  CoffeeMachine m; t+=1000; m.begin();
+  unsigned most=0;
+  auto pass=[&]{ const unsigned before=stubDimmer.transactions+stubWaterSensor.transactions; t+=5; m.update(); most=max(most,stubDimmer.transactions+stubWaterSensor.transactions-before); };
+  CHECK(!m.snapshot().waterSensor && m.snapshot().waterPercent==-1);
+  for(int i=0;i<4000;i++) pass();
+  CHECK(m.snapshot().waterSensor && m.snapshot().waterPercent==50 && stubDimmer.transactions>50 && stubWaterSensor.measurements>=9);
+
+  // water runs: the sensor is left alone, its level stays; then it is asked again
+  startFlush(m); pass(); const unsigned asked=stubWaterSensor.transactions; stubWaterSensor.micrometres=250000;
+  for(int i=0;i<2000 && m.snapshot().active;i++){ pass(); if(m.snapshot().active) CHECK(stubWaterSensor.transactions==asked && m.snapshot().waterPercent==50); }
+  CHECK(!m.snapshot().active);
+  for(int i=0;i<4000;i++) pass();
+  CHECK(m.snapshot().waterPercent==0 && most==1);
+
+  // 0 %: the drop blinks as for the no-water error, without that error
+  CHECK(dropBlinking(screenOf(m)) && !m.snapshot().noWaterError);
+  unsigned long hidden=0, shown=0;
+  for(int i=0;i<400 && !shown;i++){ calls.clear(); pass(); if(has("drop(0,0,2,0)")) hidden=t; else if(hidden && has("drop(0,1,2,0)")) shown=t; }   // (2: the drop that fills, by default)
+  CHECK(hidden && shown-hidden==DROP_BLINK_MS);
+  // and the pump is refused, whatever the user asks: an extraction of any profile, a flush, a warm up. The drop goes on blinking.
+  auto level=[&](long um){ stubWaterSensor.micrometres=um; for(int i=0;i<4000;i++) pass(); };
+  auto refused=[&](const char*what){ bool ran=false; for(int i=0;i<100;i++){ pass(); ran=ran || m.snapshot().active || PUMPON; }
+    if(ran) printf("started on an empty tank: %s\n",what); CHECK(!ran && !m.snapshot().noWaterError && dropBlinking(screenOf(m))); };
+  // accepted: the pump runs in the very pass of the push. Then it is stopped, and the water of the stop is counted.
+  auto accepted=[&](const char*what){ if(!(extractionOf(m).isActive() && PUMPON)) printf("refused: %s\n",what); CHECK(extractionOf(m).isActive() && PUMPON);
+    pass(); pressStart(m); for(int i=0;i<4000;i++) pass(); CHECK(!m.snapshot().active && !PUMPON); };
+  const Settings before=controlOf(m).settings();
+  for(int p=0;p<profileCount();p++){
+    Settings s=before; s.switchProfile(p); controlOf(m).settingsValidated(s);
+    pressStart(m); refused("extraction");
+  }
+  controlOf(m).settingsValidated(before);
+  pushSelect(m,PUSH_SHORT); refused("flush"); pushSelect(m,PUSH_LONG); refused("warm up");
+  // 1 %: all of them start again (one point more than what is shown is ignored: the level comes from above)
+  level(240000); level(248000); CHECK(m.snapshot().waterPercent==1);
+  pressStart(m); accepted("extraction, 1 %"); pushSelect(m,PUSH_SHORT); accepted("flush, 1 %"); pushSelect(m,PUSH_LONG); accepted("warm up, 1 %");
+  // a sensor that read 0 % and is lost, or no sensor at all: nothing is refused
+  level(250000); CHECK(m.snapshot().waterPercent==0);
+  stubWaterSensor.present=false; for(int i=0;i<20000;i++) pass();
+  CHECK(m.snapshot().waterPercent==-1);
+  pressStart(m); accepted("extraction, sensor lost"); pushSelect(m,PUSH_SHORT); accepted("flush, sensor lost"); pushSelect(m,PUSH_LONG); accepted("warm up, sensor lost");
+  stubWaterSensor.present=true; for(int i=0;i<20000;i++) pass(); CHECK(m.snapshot().waterPercent==0);
+
+  // the steaming mode is refused at 0 %; the switch left closed starts nothing when water is added, it has to be moved again
+  auto turnSwitch=[&](bool closed){ pins[PIN_STEAM_SWITCH]=closed?0:1; for(int i=0;i<40;i++) pass(); };
+  const float brewing=heaterSetpoint(m);
+  turnSwitch(true); refused("steaming"); CHECK(!m.snapshot().steaming && heaterSetpoint(m)==brewing);
+  level(150000); CHECK(m.snapshot().waterPercent==50 && !m.snapshot().steaming && heaterSetpoint(m)==brewing);
+  turnSwitch(false); CHECK(!m.snapshot().cooldown && !PUMPON);
+  turnSwitch(true); CHECK(m.snapshot().steaming && heaterSetpoint(m)>brewing);
+  // the level is read in the steaming mode: the tank gets empty meanwhile, the mode goes on, and it is left without a cooldown. The boiler
+  // cools by itself: no pump, no valve, no heat, the model goes on; the brewing screen shows the drop
+  probeAt(140); level(250000); CHECK(m.snapshot().waterPercent==0 && m.snapshot().steaming);
+  turnSwitch(false); refused("cooldown");
+  CHECK(!m.snapshot().steaming && !m.snapshot().cooldown && !screenOf(m).coolingDown() && heaterSetpoint(m)==brewing);
+  bool heat=false, water=false; for(int i=0;i<20000;i++){ pass(); heat=heat||HEATERON; water=water||PUMPON||pins[PIN_VALVE_RELAY]; }
+  CHECK(!heat && !water);
+  probeAt(brewing-20); for(int i=0;i<4000 && !HEATERON;i++) pass(); CHECK(HEATERON);   // cool again: it heats as usual
+  // the timeout of the mode: the same, and the machine does not fall asleep right behind it
+  level(150000); turnSwitch(true); CHECK(m.snapshot().steaming); probeAt(140); level(250000);
+  mutableInForce(m).standbyMinutes=3; water=false;
+  for(unsigned long i=0;i<STEAM_TIMEOUT_MINUTES*60000UL/5 && m.snapshot().steaming;i++){ pass(); water=water||PUMPON; }
+  for(int i=0;i<400;i++){ pass(); water=water||PUMPON; }
+  CHECK(!m.snapshot().steaming && !m.snapshot().cooldown && !m.snapshot().standby && !water && dropBlinking(screenOf(m)));
+  mutableInForce(m).standbyMinutes=before.standbyMinutes; probeAt(93);
+  // with water, or without the sensor, the cooldown comes as before
+  turnSwitch(false); level(150000); turnSwitch(true); probeAt(140); for(int i=0;i<1000;i++) pass(); turnSwitch(false); CHECK(m.snapshot().cooldown && PUMPON);
+  pressStart(m); for(int i=0;i<10;i++) pass(); CHECK(!m.snapshot().cooldown);
+  stubWaterSensor.present=false; for(int i=0;i<20000;i++) pass(); CHECK(m.snapshot().waterPercent==-1);
+  turnSwitch(true); CHECK(m.snapshot().steaming); turnSwitch(false); CHECK(m.snapshot().cooldown && PUMPON);
+  pressStart(m); probeAt(93); stubWaterSensor.present=true; stubWaterSensor.micrometres=250000; for(int i=0;i<20000;i++) pass();
+  CHECK(m.snapshot().waterPercent==0);
+  // the tank is filled: the drop stays on, with its level
+  stubWaterSensor.micrometres=90000; calls.clear(); for(int i=0;i<4000;i++) pass();
+  CHECK(!dropBlinking(screenOf(m)) && has(("drop(0,1,2,"+std::to_string(dropWaterRows(80))+")").c_str()));
+  calls.clear(); Serial.in="s waterlook 1\n"; for(int i=0;i<40;i++) pass(); CHECK(has("drop(0,1,1,80)"));   // the number is the option
+  stubWaterSensor.micrometres=250000; for(int i=0;i<4000;i++) pass();
+
+  // the command l
+  Serial.out.clear(); Serial.in="l"; pass(); CHECK(Serial.out.find("WATER sensor 1 | level 0 % | distance 250 mm, last 250 mm | readings ")!=std::string::npos);
+  // its settings: listed now that it is there, and the level follows a change of the distances at once
+  Serial.out.clear(); Serial.in="s\n"; for(int i=0;i<40;i++) pass(); CHECK(Serial.out.find("SET tankempty 250 ")!=std::string::npos);
+  Serial.in="s tankempty 450\n"; for(int i=0;i<40;i++) pass(); CHECK(Serial.out.find("OK tankempty 450\n")!=std::string::npos && m.snapshot().waterPercent==50);
+  stubWaterSensor=StubWaterSensor(); Serial.out.clear();
+  printf("water level: ok\n");
+}
+
+int main(){ selectButton(); SPI.hook=answer; probeAt(93.0); waterLevel(); scenario(); water(); selectRefused(); autoSave(); noWater(); temperatureError(); startup(); manualMode(); calibration(); flushCutsSettle(); journalDelayBounded(); flashFailureRetried(); turnOverResult(); startButton(); journal(); coldBoiler(); remoteSettings(); bootLog(); steaming(); steamTimeout(); steamSwitch(); flashOutsideExtraction(); flashOfManyExtractions(); flowSensorEveryPass(); stopDelay(); weighed(); weighedArc(); standby(); boilerOff(); overpressure(); profiles(); ownValuesAndCycle(); manualAndTime(); pressureCalibration(); opvSeries(); valveByHand(); settingsNavigation(); holdArc(); settingsRing(); tare(); startOnTare(); writesBeforeThePump(); calWithdrawnThenValidated(); calWithdrawnValidatedAtNextStart(); weightWithoutOffer(); scaleBattery(); regulationGrid(); pumpPassesCounted(); journalAndScreenApart(); slowPassJournaled(); screenOffNever(); journalNotified(); settledShownThenWritten(); journalKeepsItsSettings(); modesFollowed(); draftAndInForce(); startsSeen(); requestOrder(); gesturesOnSnapshot(); snapshot(); consoleOnSnapshot(); calibrationAtStart(); calibrationLinesWait(); consolePassBudget(); outputsAndStarts(); journalSentWhileWritten(); resultGraph(); setpointUnderGraph(); pastCoffees(); graphWithoutArc(false); graphWithoutArc(true); arcNeverGoesBack(23,-1,0); arcNeverGoesBack(23,12,0); arcNeverGoesBack(12,12,0); arcNeverGoesBack(8,-1,32); printf(fails?"%d FAIL\n":"ALL OK\n",fails); return fails!=0; }

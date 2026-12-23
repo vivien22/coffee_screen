@@ -50,7 +50,7 @@ static void ready(ScreenRig &sc, bool manual = false) {
   sc.update(now_);
 }
 
-// The ring of the settings mode is drawn, its lit part faded in, the gauge up to its value. editing: the gauge of the value, else one part per parameter
+// The ring of the settings mode is drawn, the gauge up to its value. editing: the gauge of the value, else one part per parameter
 static void lightRing(ScreenRig &sc, bool editing = false) {
   sc.showSettingsRing(editing);
   for (unsigned long i = 0; i < 40; i++) {
@@ -118,6 +118,17 @@ int main(int argc, char **argv) {
   { ScreenRig sc; ready(sc); sc.showVolumeInGrams(true); sc.showPastCoffee(364, 31, true, 245, "Const Flow");
     PressureCurve curve = usualCurve(); sc.showPressureGraph(curve, curve.count); redraw(sc); save("past-coffee"); }
   { ScreenRig sc; ready(sc); sc.showExtractionStarted(); sc.showFlush(401, 4, true, true); sc.showArcProgress(0.2f); redraw(sc); save("auto-flushing"); }
+  // The level of the tank in the drop, with its sensor: the percentage, or the drop that fills
+  for (int16_t look : {WATER_LOOK_NUMBER, WATER_LOOK_FILL}) {
+    ScreenRig sc;
+    ready(sc);
+    Settings withLook = settings();
+    withLook.waterLook = look;
+    sc.applySettings(withLook);
+    sc.showWaterLevel(72);
+    redraw(sc);
+    save(look == WATER_LOOK_FILL ? "water-filling" : "water-number");
+  }
   // Weighed by the scale: the volume is in g
   { ScreenRig sc; ready(sc); sc.showVolumeInGrams(true); sc.showExtractionStarted(); sc.showExtractionProgress(314, 24); sc.showWeight(314); sc.showWaterSent(70, 5.0f);
     redraw(sc); save("auto-running-weighed"); }
