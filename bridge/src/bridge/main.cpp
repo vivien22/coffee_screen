@@ -1546,9 +1546,11 @@ static void keepWifi() {
 
   // The known access point heard best, and the one in use (when roaming)
   uint8_t currentBssid[6] = {0};
-  const bool connected = WiFi.status() == WL_CONNECTED;
+  // No BSSID: the link just dropped, and WiFi.status() is late to say so
+  const uint8_t *bssid = WiFi.BSSID();
+  const bool connected = WiFi.status() == WL_CONNECTED && bssid != nullptr;
   if (connected) {
-    memcpy(currentBssid, WiFi.BSSID(), 6);
+    memcpy(currentBssid, bssid, 6);
   }
   int currentRssi = connected ? WiFi.RSSI() : -1000;
   int best = -1;
