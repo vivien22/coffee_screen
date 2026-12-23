@@ -9,6 +9,7 @@
 
 #pragma once
 #include <Arduino.h>
+#include "../../common/model/PressureCurve.h"
 #include "../storage/Journal.h"
 #include "../storage/StorageScheduler.h"
 #include "FlowRecorder.h"
@@ -41,6 +42,17 @@ class ExtractionJournal : public JournalWrites {
 
     // The extraction paused this long (no water): the curve goes on after it, without it
     void skipCurve(uint32_t ms) { recorder_.skip(ms); }
+
+    // The pressure of the extraction in progress or of the last one, for the screen. Empty after one that is not journalled ("Manual",
+    // "Time"): the buffer still holds the curve of an OLDER extraction then, which must not pass for this one.
+    PressureCurve pressureCurve() const {
+      PressureCurve curve;
+      if (curveIsOfLast_) {
+        curve.tenths = recorder_.pressures();
+        curve.count = recorder_.count();
+      }
+      return curve;
+    }
 
     // The extraction started waits for its line
     bool waiting() const { return waiting_; }
@@ -89,5 +101,6 @@ class ExtractionJournal : public JournalWrites {
     bool writePending_ = false;   // its line is made (entry_) and waits for write()
     bool changed_ = false;        // the journal changed since takeChanged()
     bool tail_ = false;           // the line is made, the curve is still recorded (JOURNAL_CURVE_TAIL)
+    bool curveIsOfLast_ = false;  // the recorder holds the curve of the last extraction started (see pressureCurve())
     uint8_t sequence_ = 0;        // of the line written, for its curve
 };

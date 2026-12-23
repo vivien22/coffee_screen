@@ -43,6 +43,16 @@ class FlowRecorder {
     uint16_t count() const { return count_; }
     const uint8_t *samples() const { return samples_; }
 
+    // The pressure of each sample (count() of them, tenths of bar), wherever they are now: in their own place while the curve is
+    // recorded, right after the In / Out samples once appendExtras() has moved them. nullptr when no pressure over 0 was read (no
+    // transducer, a fault from start to end, nothing recorded yet): there is no curve to show then.
+    const uint8_t *pressures() const {
+      if (!pressureRead_) {
+        return nullptr;
+      }
+      return packed_ ? samples_ + 2 * count_ : samples_ + (2 + PRESSURE) * CURVE_SAMPLES;
+    }
+
   private:
     // In / Out of each sample, then one place of CURVE_SAMPLES bytes for each of the other values, which appendExtras() packs. No
     // array of their own: the RAM of the Nano R4 has no room for the samples twice.
@@ -52,6 +62,8 @@ class FlowRecorder {
     uint8_t samples_[CURVE_BYTES] = {};
     uint16_t count_ = 0;
     bool recording_ = false;
+    bool pressureRead_ = false;   // a sample of this curve has a pressure over 0
+    bool packed_ = false;         // appendExtras() has moved the samples
     uint32_t nextAt_ = 0;
     int32_t lastIn_ = 0;       // the volumes (tenths of ml) already in the samples
     int32_t lastOut_ = 0;

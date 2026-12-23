@@ -17,6 +17,7 @@
 #pragma once
 #include <stdint.h>
 #include "ExtractionState.h"
+#include "PressureCurve.h"
 
 struct MachineSnapshot {
   uint32_t at = 0;                  // millis() of the pass it was taken in (the "now" of update())
@@ -49,6 +50,9 @@ struct MachineSnapshot {
   // and its wait (ExtractionController::preinfusionProgress, used when weighed), the flush and the warm up (onDemandProgress), the
   // duration of "Time" (timedProgress). The main phase of an extraction has none here: see netVolumeMl and cupGrams.
   float phaseProgress = -1.0f;
+  // The pressure of the extraction in progress or of the last one, for the graph of the result. Nothing in it after "Manual" and "Time"
+  // (not recorded), nor without a pressure to trust. It still grows while settlePending: the pressure falls after the stop.
+  PressureCurve pressureCurve;
 
   // ----- Scale -----
   bool scaleReady = false;          // weights arrive: the target at rest is a weight

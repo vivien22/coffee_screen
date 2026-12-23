@@ -6,6 +6,8 @@
 void FlowRecorder::begin(uint32_t now) {
   count_ = 0;
   recording_ = true;
+  pressureRead_ = false;
+  packed_ = false;
   nextAt_ = now + CURVE_SAMPLE_MS;
   lastIn_ = 0;
   lastOut_ = 0;
@@ -37,6 +39,11 @@ void FlowRecorder::appendExtras(bool weighed, bool pressure, bool pump, bool set
       end = (uint16_t)(end + count_);
     }
   }
+
+  packed_ = true;
+  if (!pressure) {
+    pressureRead_ = false;   // not kept: other values may now be where the pressures were
+  }
 }
 
 void FlowRecorder::update(uint32_t now, float inMl, float outMl, const float *weightG, const float *bar,
@@ -60,6 +67,7 @@ void FlowRecorder::update(uint32_t now, float inMl, float outMl, const float *we
     place(WEIGHT)[count_] = (uint8_t)(int8_t)delta;
     // The pressure at the end of the sample, tenths of bar (0 .. 25.5: the safety stops at 11)
     place(PRESSURE)[count_] = bar ? (uint8_t)constrain(*bar * 10.0f + 0.5f, 0.0f, 255.0f) : 0;
+    pressureRead_ = pressureRead_ || place(PRESSURE)[count_] > 0;
     place(PUMP)[count_] = pumpLevel;
     place(SETPOINT)[count_] = setpointBar ? (uint8_t)constrain(*setpointBar * 10.0f + 0.5f, 0.0f, 255.0f) : 0;
     place(TEMPERATURE)[count_] = celsius ? curveTemperatureByte(*celsius) : 0;

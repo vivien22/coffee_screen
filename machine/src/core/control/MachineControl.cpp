@@ -296,6 +296,8 @@ void MachineControl::takeSnapshot(uint32_t now) {
     s.phaseProgress = extraction_.timedProgress(now);   // -1 but in "Time"
   }
 
+  s.pressureCurve = journal_.pressureCurve();   // (taken again in every pass: the samples move when the journal takes them)
+
   s.scaleReady = cup_.scaleReady(now);
   s.scaleShown = cup_.scaleShown(now);
   s.scaleGrams = cup_.scaleGrams();

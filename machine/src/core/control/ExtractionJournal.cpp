@@ -22,10 +22,12 @@ void ExtractionJournal::start(uint32_t pressTime, uint8_t tempStart) {
   recorder_.begin(pressTime);    // the flow In and Out is recorded until the journal gets the extraction
   tempStart_ = tempStart;
   waiting_ = true;
+  curveIsOfLast_ = true;
 }
 
 void ExtractionJournal::forget() {
   waiting_ = false;
+  curveIsOfLast_ = false;
   recorder_.stop();
 }
 

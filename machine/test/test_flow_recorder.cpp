@@ -1,6 +1,7 @@
 // The curve of the flow In and Out (FlowRecorder.cpp): one sample every CURVE_SAMPLE_MS with the water that went through each sensor since
 // the previous sample, in tenths of ml.
 #include <cstdio>
+#include <cstring>
 #include "src/core/control/FlowRecorder.h"
 #include "TestSupport.h"
 
@@ -94,9 +95,45 @@ static void heat() {
   CHECK(r.samples()[8] == 147 && r.samples()[9] == 0 && r.samples()[10] == 55 && r.samples()[11] == 0);
 }
 
+// The pressures as the screen reads them (pressures()): the same before and after appendExtras(), which moves them
+static void pressuresForTheScreen() {
+  FlowRecorder r;
+  CHECK(r.pressures() == nullptr);                                      // nothing recorded yet
+  r.begin(0);
+  float g = 1.0f, bar = 0.0f;
+  r.update(CURVE_SAMPLE_MS, 1.0f, 0.5f, &g, &bar, 100);
+  CHECK(r.count() == 1 && r.pressures() == nullptr);                    // 0 bar so far
+  const uint8_t expected[] = {0, 12, 90, 0, 34};
+  for (int i = 1; i < 5; i++) {
+    bar = expected[i] / 10.0f; g += 2.0f;
+    r.update((i + 1) * CURVE_SAMPLE_MS, i + 1.0f, 0.5f, &g, &bar, 100);
+  }
+  CHECK(r.count() == 5 && r.pressures() && memcmp(r.pressures(), expected, 5) == 0);
+  const uint8_t *before = r.pressures();
+  r.stop();
+  r.appendExtras(true, true, true, true, true);
+  CHECK(r.pressures() != before && memcmp(r.pressures(), expected, 5) == 0);
+
+  // the next curve starts without any
+  r.begin(10000);
+  CHECK(r.pressures() == nullptr && r.count() == 0);
+  r.update(10000 + CURVE_SAMPLE_MS, 1.0f, 0.0f, &g, &bar);
+  CHECK(r.pressures() == before && r.pressures()[0] == 34);             // in their own place again
+  // a line without the pressure: the other values take its place, there is nothing to show
+  r.appendExtras(true, false, true);
+  CHECK(r.pressures() == nullptr);
+
+  // no transducer
+  FlowRecorder without;
+  without.begin(0);
+  for (int i = 1; i < 10; i++) without.update(i * CURVE_SAMPLE_MS, (float)i, 0.0f, &g, nullptr, 100);
+  CHECK(without.count() == 9 && without.pressures() == nullptr);
+}
+
 int main() {
   weight();
   pressure();
+  pressuresForTheScreen();
   pump();
   setpoint();
   heat();
