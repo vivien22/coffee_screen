@@ -1,9 +1,9 @@
 /*
-  PressureCurve: the pressure of the extraction in progress or of the last one, sample by sample, as the screen draws it (the graph of
-  the result, display/PressureGraph).
+  PressureCurve: the pressure of an extraction, sample by sample, as the screen draws it (the graph of the result,
+  display/PressureGraph): the one in progress or the last one, and the coffee before it.
 
-  Plain data that points into the buffer of the recorder (control/FlowRecorder), without a copy: the RAM of the Nano R4 has no room for
-  the samples twice. The recorder moves its samples when the journal takes them, so the pointer is taken again in EVERY pass
+  Plain data that points into the buffer of the recorder (control/FlowRecorder) or of the previous coffee (control/ExtractionJournal),
+  without a copy: the RAM of the Nano R4 has no room for the samples twice. The recorder moves its samples when the journal takes them, so the pointer is taken again in EVERY pass
   (MachineControl::takeSnapshot()) and nobody keeps it from one pass to the next without refreshing it. On the ESP32, where the interface
   will be another task, the samples will have to be copied with the snapshot.
 */

@@ -303,6 +303,40 @@ bool Journal::readCurve(uint8_t sequence, uint8_t *samples, uint16_t &count, boo
   return found;
 }
 
+bool Journal::readLastPressures(uint8_t minSeconds, uint8_t *tenths, uint16_t &count) const {
+  JournalEntry newest;
+  if (!read(0, newest)) {
+    return false;
+  }
+
+  bool found = false;
+  bool checked = true;   // walkCurves() has checked the sum of the newest record already: not twice, it is most of the time taken here
+  walkCurves([&](int address, const CurveHeader &header) {
+    const bool sumKnown = checked;
+    checked = false;
+
+    // The line of that curve says how long the extraction lasted. A curve can outlive its line (the ring of the lines is short), and
+    // a line can have no curve: the two are matched by the sequence.
+    JournalEntry line;
+    const uint8_t age = (uint8_t)(newest.sequence - header.sequence);
+    if (!header.pressure || header.count < 2 || !read(age, line) || line.sequence != header.sequence || line.duration < minSeconds) {
+      return false;
+    }
+    if (!sumKnown && recordChecksum(address, header, nullptr) != header.checksum) {
+      return false;
+    }
+
+    // The pressures come after the In and Out of every sample. All at 0: the transducer gave nothing (FlowRecorder::pressures())
+    for (uint8_t i = 0; i < header.count; i++) {
+      tenths[i] = flashRead(address + CURVE_HEADER_SIZE + 2 * header.count + i);
+      found = found || tenths[i] > 0;
+    }
+    count = header.count;
+    return found;
+  });
+  return found;
+}
+
 uint8_t Journal::curveCount() const {
   uint8_t curves = 0;
   walkCurves([&](int address, const CurveHeader &header) {

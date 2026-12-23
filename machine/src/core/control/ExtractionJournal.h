@@ -54,6 +54,21 @@ class ExtractionJournal : public JournalWrites {
       return curve;
     }
 
+    // The coffee before the one of pressureCurve() (Journal::readLastPressures()), for the screen too: read from the data flash once per
+    // extraction, then kept here, so that the journal can take the new curve and the graph can be drawn again (after a flush) without
+    // another reading. Reads only when there is a curve to compare with, and not twice: true if this call has read (some tens of
+    // milliseconds: the machine calls it once the pump is off).
+    bool readPrevious();
+    bool previousRead() const { return previousRead_; }
+    PressureCurve previousCurve() const {   // empty: none, or not read yet
+      PressureCurve curve;
+      if (previousCount_ > 0) {
+        curve.tenths = previous_;
+        curve.count = previousCount_;
+      }
+      return curve;
+    }
+
     // The extraction started waits for its line
     bool waiting() const { return waiting_; }
 
@@ -103,4 +118,8 @@ class ExtractionJournal : public JournalWrites {
     bool tail_ = false;           // the line is made, the curve is still recorded (JOURNAL_CURVE_TAIL)
     bool curveIsOfLast_ = false;  // the recorder holds the curve of the last extraction started (see pressureCurve())
     uint8_t sequence_ = 0;        // of the line written, for its curve
+    // The previous coffee (previousCurve()). A copy: the buffer of the recorder holds the curve of the last one.
+    uint8_t previous_[CURVE_SAMPLES] = {};
+    uint16_t previousCount_ = 0;
+    bool previousRead_ = false;   // looked for since the last start (found or not)
 };

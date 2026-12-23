@@ -169,9 +169,14 @@ bool CoffeeMachine::updateDimmer(uint32_t now, PerfScope &pass) {
 //     fade is not in animating() yet). The next pass may write.
 void CoffeeMachine::updateStorage(uint32_t now) {
   platformTrace(TRACE_FLASH);
+  bool hasRead;
+  {
+    TaskScope task(TASK_PREVIOUS);
+    hasRead = control_.readPreviousCoffee();   // the pass after a stop, for the graph of the result: long, so nothing is written in it
+  }
   {
     TaskScope task(TASK_FLASH);
-    control_.updateStorage(now, !ui_.animating() && !control_.snapshotStale());
+    control_.updateStorage(now, !hasRead && !ui_.animating() && !control_.snapshotStale());
   }
 }
 

@@ -140,6 +140,11 @@ class Journal {
     bool readCurve(uint8_t sequence, uint8_t *samples, uint16_t &count, bool *weighed = nullptr, bool *pressure = nullptr,
                    bool *pump = nullptr, bool *setpoint = nullptr, bool *heat = nullptr) const;
 
+    // The pressures (tenths of bar, one per sample) of the most recent extraction of the journal that lasted minSeconds or more and has
+    // some, into tenths (CURVE_SAMPLES bytes): the previous coffee, for the graph of the result. Returns false if there is none.
+    // Reads only, but a lot of bytes one by one: some tens of milliseconds on the board, never with the pump on.
+    bool readLastPressures(uint8_t minSeconds, uint8_t *tenths, uint16_t &count) const;
+
     // The number of curves the chain holds now (the console, the tests)
     uint8_t curveCount() const;   // read by the tests only
 

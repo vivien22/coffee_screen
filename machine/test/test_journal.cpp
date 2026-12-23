@@ -243,6 +243,45 @@ int main() {
     CHECK(j.readCurve(33, back, n, nullptr, nullptr, nullptr, nullptr, &heat) && n == 20 && heat);
     CHECK(memcmp(back, samples, curveDataBytes(20, true, true, true, true, true)) == 0);
   }
+  // the previous coffee: the pressures of the newest line that lasted long enough and has some; nothing is written
+  {
+    memset(EEPROM.mem, 0xFF, sizeof(EEPROM.mem));
+    uint8_t bar[CURVE_SAMPLES + 1]; memset(bar, 0xEE, sizeof(bar));
+    // a line of that duration and its curve, whose pressures are bar0, bar0 + 1...
+    const auto brew = [&](uint8_t seconds, uint16_t samplesOf, bool pressure, uint8_t bar0) {
+      JournalEntry line = entry(END_TARGET, 1); line.duration = seconds;
+      const uint8_t sequence = j.add(line);
+      fill(3, CURVE_BYTES);
+      if (pressure) for (uint16_t i = 0; i < samplesOf; i++) samples[2 * samplesOf + i] = bar0 ? (uint8_t)(bar0 + i % 50) : 0;
+      if (samplesOf > 0) { j.beginCurve(sequence, samples, samplesOf, true, pressure, true, true, true); j.flushCurve(); }
+      return sequence;
+    };
+    const auto last = [&](uint16_t samplesOf, uint8_t bar0) {   // what it must find
+      n = 0;
+      if (!j.readLastPressures(10, bar, n) || n != samplesOf) return false;
+      for (uint16_t i = 0; i < n; i++) if (bar[i] != (uint8_t)(bar0 + i % 50)) return false;
+      return true;
+    };
+    CHECK(!j.readLastPressures(10, bar, n));                       // blank
+    brew(9, 20, true, 100);  CHECK(!j.readLastPressures(10, bar, n));   // too short
+    const uint8_t first = brew(10, 66, true, 1); CHECK(last(66, 1));    // long enough from 10 s
+    brew(40, CURVE_SAMPLES, true, 60); CHECK(last(CURVE_SAMPLES, 60) && bar[CURVE_SAMPLES] == 0xEE);   // the newest; never past the buffer
+    brew(3, 8, true, 100); brew(9, 20, true, 100); CHECK(last(CURVE_SAMPLES, 60));   // the short ones are skipped
+    brew(30, 60, false, 0); CHECK(last(CURVE_SAMPLES, 60));        // without a pressure
+    brew(30, 60, true, 0); CHECK(last(CURVE_SAMPLES, 60));         // a transducer that gave nothing
+    brew(30, 0, true, 0); CHECK(last(CURVE_SAMPLES, 60));          // a line without its curve
+    const int ops = EEPROM.blockOps; CHECK(last(CURVE_SAMPLES, 60) && EEPROM.blockOps == ops);
+    // a damaged record is not shown: the one before it
+    for (int a = CURVE_ADDRESS; a < CURVE_AREA_END; a++) if (EEPROM.mem[a] == (uint8_t)(first + 1) && EEPROM.mem[a + 1] == CURVE_SAMPLES) { EEPROM.mem[a + 500] ^= 1; break; }
+    CHECK(last(66, 1));
+    // the lines are gone from the ring, the curves are still there: nothing says how long those lasted
+    for (int i = 0; i < JOURNAL_COUNT; i++) brew(30, 0, true, 0);
+    CHECK(j.curveCount() > 0 && !j.readLastPressures(10, bar, n));
+    // the sequence wraps at 256
+    for (int i = 0; i < 199; i++) brew(30, 0, true, 0);
+    brew(25, 40, true, 7); for (int i = 0; i < 6; i++) brew(2, 0, true, 0);
+    CHECK(last(40, 7));
+  }
   // the entries of the journal are not touched by the curves
   memset(EEPROM.mem, 0xFF, sizeof(EEPROM.mem));
   j.add(entry(END_TARGET, 11)); fill(0, CURVE_BYTES); j.beginCurve(0, samples, CURVE_SAMPLES); j.flushCurve();

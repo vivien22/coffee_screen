@@ -111,6 +111,13 @@ bool MachineControl::snapshotStale() const {
   return justSettled || graphComes || modeChanged;
 }
 
+bool MachineControl::readPreviousCoffee() {
+  // (snapshot_: still the one of the last pass: something ran in it when this pass is the one of the stop)
+  const bool atRest = !snapshot_.active && !extraction_.isActive() && !pumpOn();
+  previousReadNow_ = atRest && journal_.readPrevious();
+  return previousReadNow_;
+}
+
 // The heater, with what the modes allow: after the probe and the standby.
 void MachineControl::updateHeater(uint32_t now) {
   heater_.update(now, temperature_.isValid(), modes_.heating(), temperature_.celsius(), modes_.inflowMlPerSec(), extraction_.waterEnding(),
@@ -299,6 +306,8 @@ void MachineControl::takeSnapshot(uint32_t now) {
   }
 
   s.pressureCurve = journal_.pressureCurve();   // (taken again in every pass: the samples move when the journal takes them)
+  s.previousCurve = journal_.previousCurve();
+  s.previousAwaited = s.pressureCurve.makesLine() && (!journal_.previousRead() || previousReadNow_);
 
   s.scaleReady = cup_.scaleReady(now);
   s.scaleShown = cup_.scaleShown(now);
