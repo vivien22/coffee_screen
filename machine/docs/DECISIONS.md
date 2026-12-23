@@ -459,6 +459,10 @@ entries: add the new one and mark the old one superseded.
   the oldest ones where the new record fell not shown (their checksum). `flushCurve()` goes up to `CURVE_PARTS_MAX` (4) parts, worked
   out from the longest record: with 3 the head would be dropped, and the curve with it. A start waits for the same 4 block operations
   at most for a curve not written yet.
+- **2026-12-24, found by a review, confirmed by a test.** The steaming mode asked during an extraction starts once the line of that
+  extraction is made for the journal, one pass later at most. When the dimmer went silent with the steam switch already closed, the mode
+  started in the pass of the fault: the extraction is not updated in the mode, so its line (`DIMMER`) waited for the end of the steam, was lost
+  on a power cut, and its curve was filled with samples that never were.
 
 ## 7. Console, phone, bridge and app
 

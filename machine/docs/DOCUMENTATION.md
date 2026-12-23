@@ -294,7 +294,7 @@ A second push button, between **A0 and GND** (no resistor: the internal pull-up 
 The **steam switch** (two positions, between A6 and GND) selects it: closed = steam, open = brewing.
 
 - **Closing it** enters the steaming mode. During an extraction (its flush included) nothing happens at once: the mode starts when it is
-  over and the water that comes after the stop is counted, if the switch is still closed.
+  over, the water that comes after the stop counted and its line made for the journal, if the switch is still closed.
 - **Opening it** leaves the mode, through the cooldown (below). Closing it again during the cooldown stops it and enters the mode.
 - **Only a move counts**: closed at power-up, or still closed after the timeout (below), it does nothing until it is opened and closed
   again. Opening it then only counts as an action.
