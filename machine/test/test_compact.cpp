@@ -2,6 +2,7 @@
 // temperature row replace the thermometer and the temperature, at rest the usual screen comes back. Property: whatever the history (the
 // pressure, the temperature, a probe fault, the heater, the layout going in and out), the picture is the one a fresh screen draws for the
 // final state. The graph of the pressure on the result screen takes the same place and follows the same property. The real ScreenController and Display.cpp draw into the frame buffer of the GFX stub.
+#include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <vector>
@@ -9,6 +10,7 @@
 #include "src/user/display/ScreenController.h"
 #include "ScreenRig.h"   // the screen with the editor of the machine
 #include "ScreenControllerTestAccess.h"   // drawNewScreen() (a fresh profile screen), durationSizeFor()
+#include "src/user/display/Display.h"
 #include "src/user/display/Layout.h"
 #include "TestSupport.h"
 
@@ -124,14 +126,18 @@ static Picture fresh(const State &s) {
 }
 
 static uint16_t pixel(int x, int y) { return frameBuffer[y * 240 + x]; }
-static bool inGraph(int x, int y) { return x >= GRAPH_X && x < GRAPH_X + GRAPH_WIDTH && y >= GRAPH_Y && y < GRAPH_Y + GRAPH_HEIGHT; }
+static bool inGraph(int x, int y) {   // its rectangle, cut by the circle
+  return x >= GRAPH_X && x < GRAPH_X + GRAPH_WIDTH && y >= GRAPH_Y && y < GRAPH_Y + GRAPH_HEIGHT &&
+         (x - 119.5) * (x - 119.5) + (y - 119.5) * (y - 119.5) <= 110.0 * 110.0;
+}
 
 // The pixels of the graph: its scale, its room for the tail, its limits, what it leaves of the rest of the screen
 static void graphPixels() {
   State s;
   s.graph = 1; s.samples = s.total = 60;       // 9 bar from side to side
   const Picture flat = fresh(s);
-  for (int x = GRAPH_X; x < GRAPH_X + GRAPH_WIDTH; x++) {
+  CHECK(inGraph(18, 79) && inGraph(221, 79) && !inGraph(17, 79) && inGraph(40, 44) && !inGraph(39, 44));
+  for (int x = 33; x <= 206; x++) {            // the circle at y = 52
     CHECK(pixel(x, 80 - 27) == COLOR_ICON && pixel(x, 80 - 28) == COLOR_ICON);   // 3 px per bar from y = 80, 2 px thick
     CHECK(pixel(x, 80 - 26) == COLOR_BG && pixel(x, 80 - 29) == COLOR_BG);
   }
@@ -148,13 +154,30 @@ static void graphPixels() {
   const int end = GRAPH_X + GRAPH_WIDTH * 49 / 59 + 2;
   for (int x = end; x < GRAPH_X + GRAPH_WIDTH; x++)
     for (int y = GRAPH_Y; y < GRAPH_Y + GRAPH_HEIGHT; y++) {
-      const bool dot = y == 53 && (x - GRAPH_X) % 4 < 2;
+      const bool dot = inGraph(x, y) && y == 53 && (x - GRAPH_X) % 4 < 2;
       CHECK((pixel(x, y) != COLOR_BG) == dot);
     }
 
   s.graph = 2; s.samples = s.total = 180;      // over 12 bar: along the top, never above it
   fresh(s);
-  CHECK(pixel(GRAPH_X + 70, GRAPH_Y) == COLOR_ICON && pixel(GRAPH_X + 70, GRAPH_Y - 1) == COLOR_BG);
+  CHECK(pixel(120, GRAPH_Y) == COLOR_ICON && pixel(120, GRAPH_Y - 1) == COLOR_BG);
+
+  // The drawing alone, over a screen of another color: every pixel inside the circle is written, not one elsewhere (the ring, the volume
+  // row). First over another graph, then over the rows: the zone of those is erased above and below, inside the ring too.
+  const uint16_t OTHER = 0x1234;
+  for (const bool eraseAround : {false, true}) {
+    for (int i = 0; i < 240 * 240; i++) frameBuffer[i] = OTHER;
+    drawPressureGraph(curves[2], 180, 180, eraseAround);
+    for (int y = 0; y < 240; y++)
+      for (int x = 0; x < 240; x++) {
+        const bool around = y >= COMPACT_ZONE_Y && y < COMPACT_ZONE_Y + COMPACT_ZONE_HEIGHT && (y < GRAPH_Y || y >= GRAPH_Y + GRAPH_HEIGHT) &&
+                           x >= COMPACT_ZONE_X && x < COMPACT_ZONE_X + COMPACT_ZONE_WIDTH;
+        const double r = hypot(x - 119.5, y - 119.5);
+        if (inGraph(x, y)) CHECK(pixel(x, y) != OTHER);
+        else if (eraseAround && around && r < 110) CHECK(pixel(x, y) == COLOR_BG);
+        else if (!(eraseAround && around && r < 112)) CHECK(pixel(x, y) == OTHER);
+      }
+  }
 
   s.samples = s.total = 1;                     // a single sample makes no line: the temperature
   CHECK(differences(fresh(s), without) == 0);
@@ -169,21 +192,21 @@ static void graphAndFades() {
   s.extracting = true;
   sc.showExtractionStarted();
   for (int i = 0; i < 100; i++) { feed(sc, s); run(sc, 1); }
-  s.extracting = false; s.graph = 1; s.samples = 50; s.total = 54;
+  s.extracting = false; s.graph = 1; s.samples = 44; s.total = 54;
   feed(sc, s);
   CHECK(sc.animating());                       // about to be drawn: no write of the data flash in this pass
   run(sc, 1);
-  CHECK(pixel(60, 53) == COLOR_ICON && pixel(185, 52) == COLOR_BG);
+  CHECK(pixel(60, 53) == COLOR_ICON && pixel(190, 52) == COLOR_BG);
   s.samples = s.total = 54;
   feed(sc, s); run(sc, 1);
-  CHECK(pixel(185, 52) == COLOR_ICON);         // the tail
+  CHECK(pixel(190, 52) == COLOR_ICON);         // the tail
   for (int i = 0; i < 100; i++) { feed(sc, s); run(sc, 1); }
   CHECK(!sc.animating());
 
   sc.showReady(); s.ready = true; s.graph = -1;
   feed(sc, s); run(sc, 1);
   int line = 0, bright = 0;
-  for (int x = 90; x < 190; x++) for (int y = 44; y < 80; y++) line += pixel(x, y) != COLOR_BG;
+  for (int x = 90; x < 222; x++) for (int y = 44; y < 80; y++) line += pixel(x, y) != COLOR_BG;
   CHECK(line == 0 && sc.animating());          // erased in one pass, nothing of the row yet
   CHECK(pixel(ICON_THERMOMETER_X + 10, ICON_THERMOMETER_Y + 30) != COLOR_BG);   // its icon, which has no fade, is back
   for (int i = 0; i < 12; i++) { feed(sc, s); run(sc, 1); }

@@ -1,7 +1,7 @@
 // DisplayGraph.cpp: the graph of the pressure on the result screen (see drawPressureGraph() in Display.h).
 //
 // Integers only: a drawing with the floating point of a distance per pixel took 32 ms on the board (measured 2026-12-23). The line is
-// what a round pen of GRAPH_PEN_RADIUS leaves. Each column of pixels is cut into SUBCOLUMNS; in each of these the pen covers ONE
+// what a round pen of 1 px of radius leaves. Each column of pixels is cut into SUBCOLUMNS; in each of these the pen covers ONE
 // interval of heights, from the lowest to the highest point it reaches, and a pixel takes the color of the line in proportion to the part
 // of it that these intervals cover.
 
@@ -20,9 +20,9 @@ static const int16_t PEN_REACH = SUBCOLUMNS;
 static const uint8_t PEN_HALF_HEIGHT[PEN_REACH + 1] = {16, 15, 14, 11, 0};
 
 // The graph is drawn strip by strip, each one a window of the screen: the cover of the whole graph would take 5 KB of the stack
-static const int16_t STRIP_WIDTH = 20;
+static const int16_t STRIP_WIDTH = 17;
 static_assert(GRAPH_WIDTH % STRIP_WIDTH == 0, "the strips make the whole width");
-static_assert(GRAPH_X == COMPACT_ZONE_X, "nothing to erase on the left of the graph, and nothing of it left when its zone is erased");
+static_assert(2 * GRAPH_X + GRAPH_WIDTH == 240, "the graph is in the middle: the circle cuts as much on both sides");
 
 // The height of the curve in the middle of a subcolumn (counted from the left edge of the graph), between the two samples around it.
 // The first sample is at the left edge, the one of index total - 1 at the right edge.
@@ -77,13 +77,28 @@ static void coverStrip(const uint8_t *tenths, uint16_t count, uint16_t total, in
   }
 }
 
+// How many pixels the circle of GRAPH_RADIUS cuts at each end of a row of the screen. In half pixels: the middle of the screen is between
+// two of them. A clean edge: the pixels have their middle inside, or are not drawn at all.
+static int16_t cutByCircle(int16_t y) {
+  static const int32_t REACH = 4L * GRAPH_RADIUS * GRAPH_RADIUS;
+  const int32_t dy = 2 * y - 239;
+  int16_t cut = 0;
+  while (cut < GRAPH_WIDTH / 2) {
+    const int32_t dx = 2 * (GRAPH_X + cut) - 239;
+    if (dx * dx + dy * dy <= REACH) {
+      break;
+    }
+    cut++;
+  }
+  return cut;
+}
+
 void drawPressureGraph(const uint8_t *tenths, uint16_t count, uint16_t total, bool eraseAround) {
   if (eraseAround) {
-    // What the place held (either layout of the top of the screen) and the graph does not cover: above, on the right, below. The graph
-    // itself is opaque: nothing is erased under it.
-    const int16_t zoneRight = COMPACT_ZONE_X + COMPACT_ZONE_WIDTH, zoneBottom = COMPACT_ZONE_Y + COMPACT_ZONE_HEIGHT;
+    // What the place held (either layout of the top of the screen) and the graph does not cover: above and below. The graph itself is
+    // opaque: nothing is erased under it. (What the circle cuts was empty: the rest of the content stays within 100 px of the middle.)
+    const int16_t zoneBottom = COMPACT_ZONE_Y + COMPACT_ZONE_HEIGHT;
     eraseZone(COMPACT_ZONE_X, COMPACT_ZONE_Y, COMPACT_ZONE_WIDTH, GRAPH_Y - COMPACT_ZONE_Y);
-    eraseZone(GRAPH_X + GRAPH_WIDTH, GRAPH_Y, zoneRight - GRAPH_X - GRAPH_WIDTH, GRAPH_HEIGHT);
     eraseZone(COMPACT_ZONE_X, GRAPH_Y + GRAPH_HEIGHT, COMPACT_ZONE_WIDTH, zoneBottom - GRAPH_Y - GRAPH_HEIGHT);
   }
 
@@ -95,20 +110,38 @@ void drawPressureGraph(const uint8_t *tenths, uint16_t count, uint16_t total, bo
   const uint16_t dotColor = mixColors(COLOR_BG, COLOR_TEXT, GRAPH_DOTS_LEVEL);
   const int16_t dottedRow = GRAPH_DOTTED_BAR * GRAPH_PIXELS_PER_BAR - 1;   // the row whose top is at that pressure
 
+  int16_t cuts[GRAPH_HEIGHT];   // from the top
+  for (int16_t i = 0; i < GRAPH_HEIGHT; i++) {
+    cuts[i] = cutByCircle(GRAPH_Y + i);
+  }
+
   screen().startWrite();
   for (int16_t left = 0; left < GRAPH_WIDTH; left += STRIP_WIDTH) {
     uint8_t cover[GRAPH_HEIGHT][STRIP_WIDTH] = {};
     coverStrip(tenths, count, total, left, cover);
 
-    screen().setAddrWindow(GRAPH_X + left, GRAPH_Y, STRIP_WIDTH, GRAPH_HEIGHT);
-    for (int16_t row = GRAPH_HEIGHT - 1; row >= 0; row--) {   // from the top of the window
+    // One window for the strip, down to the bottom; where the circle cuts it, a new one from each row that has another width
+    int16_t windowFirst = 0, windowLast = -1;   // none yet
+    for (int16_t i = 0; i < GRAPH_HEIGHT; i++) {   // from the top
+      const int16_t row = GRAPH_HEIGHT - 1 - i;
+      const int16_t first = max((int16_t)(cuts[i] - left), (int16_t)0);
+      const int16_t last = min((int16_t)(GRAPH_WIDTH - 1 - cuts[i] - left), (int16_t)(STRIP_WIDTH - 1));
+      if (first > last) {
+        continue;   // the whole row is beyond the circle
+      }
+      if (first != windowFirst || last != windowLast) {
+        screen().setAddrWindow(GRAPH_X + left + first, GRAPH_Y + i, last - first + 1, GRAPH_HEIGHT - i);
+        windowFirst = first;
+        windowLast = last;
+      }
+
       uint16_t line[STRIP_WIDTH];
-      for (int16_t x = 0; x < STRIP_WIDTH; x++) {
+      for (int16_t x = first; x <= last; x++) {
         const uint8_t level = (uint8_t)((cover[row][x] * LEVELS + FULL_COVER / 2) / FULL_COVER);
         const bool dot = row == dottedRow && ((left + x) & 2) == 0;   // 2 px on, 2 px off
         line[x] = dot ? mixColors(dotColor, COLOR_ICON, level) : lineColors[level];
       }
-      screen().pushPixels(line, STRIP_WIDTH);
+      screen().pushPixels(line + first, last - first + 1);
     }
   }
   screen().endWrite();

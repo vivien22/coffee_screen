@@ -535,7 +535,12 @@ entries: add the new one and mark the old one superseded.
   at the stop, the room of the tail kept on the right. NO FADE on the graph for now (drawn and erased in one go, the pump is off); the
   temperature row keeps its own. No graph after "Manual" and "Time" (the RAM still holds the curve of an older extraction) nor without a
   pressure to trust; "ERR" goes before it. No gesture changes. First step of several: the previous coffee behind the curve and a mark on
-  the ring come later.
+  the ring come later. (The place, the width and the corners: superseded by the next entry.)
+- **2026-12-23, asked by the user after a try on the machine.** The graph uses the width of the screen as much as possible, in place of
+  the 140 px above: x 18 to 221 (204 px), the widest chord of the circle of 110 px of radius at the bottom of the graph; y 44 to 79 and
+  3 px per bar as before. The graph and its dotted line are cut by that circle (a clean edge), beyond the 100 px of the content. Why 110:
+  the ring, from 112, stays its own. A curve starts and ends near 0 bar, so the wide bottom suits it; accepted: a high pressure in the
+  first or the last few percent of the time is cut.
 - **2026-12-23, asked by the user after a try on the machine.** The progress arc is erased BEFORE the graph is drawn: the graph never
   shares the screen with it. For the graph only, this replaces the arc kept while the drops of a weighed extraction fall (2026-12-05,
   section 5); a weighed result without a graph (no pressure, "ERR") keeps it. A flush over the result has its arc as before, without the

@@ -155,7 +155,7 @@ void drawCompactTemperature(double celsius, bool error);
 void drawCompactHeaterIndicator(bool visible);
 // The graph of the pressure of an extraction (GRAPH_* in Layout.h), in one go: a line through the samples (count of them, tenths of
 // bar), softened on its edges, over the dotted line of 9 bar. total: the samples the whole width stands for, count or more (the rest
-// stays empty on the right). eraseAround: what the top of the screen held around it is erased first (not over another graph).
+// stays empty on the right). Nothing is drawn beyond GRAPH_RADIUS. eraseAround: what the top of the screen held around it is erased first (not over another graph).
 void drawPressureGraph(const uint8_t *tenths, uint16_t count, uint16_t total, bool eraseAround);
 // The pressure under STEAM in the steaming screen, centered; shown false erases it
 void drawSteamPressure(float bar, bool valid, bool shown);

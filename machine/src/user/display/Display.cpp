@@ -543,6 +543,9 @@ static void drawMiniRow(int16_t baseline, const char *number, const char *unit, 
 
 void drawCompactIcons(bool compact) {
   eraseZone(COMPACT_ZONE_X, COMPACT_ZONE_Y, COMPACT_ZONE_WIDTH, COMPACT_ZONE_HEIGHT);
+  // The graph of the result, wider than the rows (the place may hold it)
+  eraseZone(GRAPH_X, GRAPH_Y, COMPACT_ZONE_X - GRAPH_X, GRAPH_HEIGHT);
+  eraseZone(COMPACT_ZONE_X + COMPACT_ZONE_WIDTH, GRAPH_Y, GRAPH_X + GRAPH_WIDTH - COMPACT_ZONE_X - COMPACT_ZONE_WIDTH, GRAPH_HEIGHT);
   temperatureField.valid = false;   // the temperature is drawn again in full (big or small)
   pressureRowEnd = temperatureRowEnd = COMPACT_VALUE_X;
   drawTopIcons(compact);
