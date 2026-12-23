@@ -117,8 +117,9 @@ step_builds() {
 step_cppcheck() {
   cd "$ROOT/machine" || exit 1
   # 3. cppcheck as the CI runs it (the known uninitMemberVarNoCtor warnings left out)
+  #    but on every processor thread (the CI uses one): the same findings, 4 s -> 1 s
   cppcheck --enable=warning,performance,portability --inline-suppr --error-exitcode=1 --suppress=missingInclude \
-    --suppress=unusedFunction -DPROGMEM= -I src src -q >"$LOG/cppcheck.log" 2>&1
+    --suppress=unusedFunction -DPROGMEM= -I src src -q -j "$(nproc 2>/dev/null || echo 4)" >"$LOG/cppcheck.log" 2>&1
   n=$(grep -v uninitMemberVarNoCtor "$LOG/cppcheck.log" | grep -cE "error|warning")
   if [ "$n" = 0 ]; then echo "ok   cppcheck"; else fail "cppcheck ($n)" "$LOG/cppcheck.log" "error|warning"; fi
 }
