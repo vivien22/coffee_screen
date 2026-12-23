@@ -25,6 +25,7 @@ PIO=${PIO:-pio}
 CHROME=${CHROME:-chrome}
 ADB=${ADB:-adb}
 BRIDGE=${BRIDGE:-coffee-screen.local}
+R4_UPDATE_S=${R4_UPDATE_S:-180}   # how long deploy waits for the end of the update of the R4
 [ -n "$EXTRA_PATH" ] && export PATH="$PATH:$EXTRA_PATH"
 LOG=${TMPDIR:-/tmp}/coffee_check
 mkdir -p "$LOG"
@@ -195,15 +196,27 @@ else
   reply=$(curl -s -m 120 -u "admin:$OTA" -F firmware=@machine/.pio/build/nano_r4/firmware.bin "http://$BRIDGE/update")
   case "$reply" in
     STARTED*)
-      sleep 12
-      update=$(state | grep -o '"update":"[^"]*"')
+      # The bridge makes up to 3 tries of less than a minute each. "updating" is false once it has ended, but also before the first
+      # try, when the text still ends with "starting"
+      late=" (not ended after $R4_UPDATE_S s)"
+      end=$(($(date +%s) + R4_UPDATE_S))
+      while [ "$(date +%s)" -lt $end ]; do
+        sleep 2
+        now=$(state)
+        update=$(echo "$now" | field update)
+        running=$(echo "$now" | field r4Version)
+        case "$now" in *'"updating":false'*) ;; *) continue ;; esac
+        case "$update" in
+          *starting) continue ;;
+          done*) [ "$running" = unknown ] && continue ;;   # it is asked its version a moment later
+        esac
+        late=; break
+      done
       case "$update" in
-        *done*)
-          sleep 3   # the bridge asks the version 2 s after the R4 is back
-          running=$(state | field r4Version)
+        done*)
           if [ "$running" = "$version" ]; then echo "ok   R4 flashed, it runs $running$why"
           else echo "FAIL R4 flashed but it says it runs '$running', not '$version'"; status=1; fi ;;
-        *) echo "FAIL R4 flash: $update"; status=1 ;;
+        *) echo "FAIL R4 flash: ${update:-the bridge does not answer}$late"; status=1 ;;
       esac ;;
     PENDING*)
       echo "WAIT R4 absent (machine off?): $version kept by the bridge, written when the machine is switched on (see http://$BRIDGE/status)$why"
