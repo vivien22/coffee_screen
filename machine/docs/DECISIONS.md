@@ -467,6 +467,10 @@ entries: add the new one and mark the old one superseded.
   after `NO_WATER_PAUSE_MAX_MS`, or an overpressure). The recorder took at once every sample due since the pause began: 29 samples became
   180 for 14 s of extraction, on the graph and in the flash. The layout does not change, nor any curve without such an end: "record only
   while something runs or settles" was tried, and lost the last sample of 9 ordinary curves out of 400.
+- **2026-12-24, found by a review, confirmed by a test.** An overpressure while the drops of an extraction are counted makes two lines:
+  the one of the extraction, with its own reason and the volume at the stop (the count is cut, as by a flush), then `OVERPRESSURE` ended
+  in `IDLE`. Before, the journal said `TARGET` only while the machine was locked. The first line and its curve are written in the pass of
+  the overpressure, the pump being locked off already (up to 5 block operations), as when an overpressure comes at rest.
 
 ## 7. Console, phone, bridge and app
 

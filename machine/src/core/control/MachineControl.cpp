@@ -192,7 +192,7 @@ void MachineControl::updateExtraction(uint32_t now) {
 // The overpressure safety (PRESSURE_MAX_BAR, asked by the user 2026-12-06): checked on every pass, in every mode (also the steaming
 // mode and the cooldown). The pump stops at once and for good (only a reboot clears it), the drop blinks as for the no-water error.
 // It goes to the journal: an AUTO extraction through its own line (its end reason), anything else (MANUAL, flush, warm up, cooldown,
-// nothing running) through a line made here, with the phase it stopped.
+// the drops after a stop, nothing running) through a line made here, with the phase it stopped.
 // A reading over the top of the range while the pump runs counts too (asked by the user 2026-12-11): a pressure that jumped over
 // what the transducer reads within PRESSURE_MAX_WINDOWS windows would otherwise be only a "fault" and the pump would go on.
 void MachineControl::checkPressure(uint32_t now) {
@@ -201,13 +201,16 @@ void MachineControl::checkPressure(uint32_t now) {
     return;
   }
   const ExtractionState stopped = extraction_.isActive() ? extraction_.state() : EXTRACTION_IDLE;
-  const bool autoExtraction = journal_.waiting();   // an AUTO extraction is being recorded: its line comes the usual way
+  const bool dropsCounted = journal_.waiting() && extraction_.endReason() != END_NONE;   // an AUTO extraction has ended, its line is not made yet
 
   modes_.stopCooldown();
   stopCalibration("overpressure (safety: reboot the machine)");
   extraction_.pressureFault();
 
-  if (!autoExtraction) {
+  if (dropsCounted) {
+    captureJournal();   // it keeps its own reason, and the volume at the stop: the overpressure gets a line of its own
+  }
+  if (!journal_.waiting()) {   // (else an AUTO extraction was running: its line comes the usual way, with this reason)
     const uint8_t temperature = (uint8_t)(int)(temperature_.celsius() - settings_.tempOffset);
     journal_.prepare();   // a line or a curve of the last extraction still waiting: written first (the pump is already off)
     journal_.start(now, temperature);

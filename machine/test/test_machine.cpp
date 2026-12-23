@@ -1476,6 +1476,19 @@ static void overpressure(){
     CHECK(j.read(0,e) && e.reason==END_OVERPRESSURE && e.phase==EXTRACTION_IDLE && j.read(2,e) && !j.read(3,e));
     pressStart(m); t+=100; m.update(); pressStart(m); t+=100; m.update(); CHECK(!m.snapshot().active && !PUMPON);
   }
+  // 3b. while the drops of an extraction that has ended are counted: its line, with the volume at the stop, then one for the overpressure
+  {
+    CoffeeMachine m; t+=1000; m.begin(); for(int i=0;i<10;i++) step(m,20);
+    pressStart(m); for(int i=0;i<600 && extractionOf(m).isActive();i++){ flowOf(m).in+=0.3f; flowOf(m).rate=180; step(m,100); }
+    CHECK(extractionOf(m).settlePending() && !PUMPON);
+    const int samples=journalOf(m).pressureCurve().count;
+    pressureWindows(m,12.5f,PRESSURE_MAX_WINDOWS); CHECK(extractionOf(m).pressureLocked() && !PUMPON);
+    for(int i=0;i<60;i++){ step(m,100); CHECK(!PUMPON); }
+    CHECK(j.read(0,e) && e.reason==END_OVERPRESSURE && e.phase==EXTRACTION_IDLE);
+    CHECK(j.read(1,e) && e.reason==END_TARGET && e.phase==EXTRACTION_RUNNING && j.read(4,e) && !j.read(5,e));
+    { uint8_t curve[CURVE_BYTES]; uint16_t kept=0; j.read(1,e); CHECK(j.readCurve(e.sequence,curve,kept) && kept==samples); }   // the curve stays with its line
+    CHECK(!calOffered(m));
+  }
   // 4. over the range of the transducer (over 4.8 V, "13.5 bar"): pump off = a fault only (a short to the 5 V), pump on = an
   //    overpressure (a pressure that jumped over what the transducer reads, never seen at 12 bar first)
   {
