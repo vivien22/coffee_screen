@@ -236,8 +236,8 @@ static void graphPixels() {
   State s;
   s.graph = 1; s.samples = s.total = 60;       // 9 bar from side to side
   const Picture flat = fresh(s);
-  CHECK(inGraph(28, 85) && inGraph(211, 85) && !inGraph(27, 85) && !inGraph(120, 86) && inGraph(43, 50) && !inGraph(42, 50) && !inGraph(120, 49));
-  for (int x = 37; x <= 202; x++) {            // the circle at y = 58
+  CHECK(inGraph(28, 90) && inGraph(211, 90) && !inGraph(27, 90) && !inGraph(120, 91) && inGraph(38, 55) && !inGraph(37, 55) && !inGraph(120, 54));
+  for (int x = 37; x <= 202; x++) {            // the circle at y = 63, and more
     CHECK(pixel(x, BOTTOM - 27) == COLOR_ICON && pixel(x, BOTTOM - 28) == COLOR_ICON);   // 3 px per bar from the bottom, 2 px thick
     CHECK(pixel(x, BOTTOM - 26) == COLOR_BG && pixel(x, BOTTOM - 29) == COLOR_BG);
   }

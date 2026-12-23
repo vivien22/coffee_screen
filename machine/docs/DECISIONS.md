@@ -727,6 +727,10 @@ entries: add the new one and mark the old one superseded.
   unfinished. The narrower graph (above) brought these rows over the "C". Every window is now filled, and the place is erased whole
   before the graph. The cause is deduced: the frame buffer of the
   tests draws such rows right, and one that loses the window after an unfinished one gives the same remnant. To be confirmed on the screen.
+- **2026-12-23, validated by the user on a page that moves the pixels: the content of the main screen shifted.** The rows of values (icons,
+  numbers, units, tags, heater dot, drop) are 5 px further left and 5 px lower; the name of the profile, the two lines of a past coffee and
+  the graph 5 px lower (y 55 to 90, same x). The ring, the profile screen, the steaming mode, its cooldown and the welcome picture did not
+  move. All within the 104 px. The positions given in the older entries are those of before.
 - **2026-12-04.** The letters O, D, N of COOLDOWN were spliced into `FontTag` (a full regeneration changes other glyphs).
 - **Measured on the board.** 311 ms of black screen between the welcome picture and the real screen, 193 ms of which are the first
   values.

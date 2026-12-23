@@ -181,7 +181,7 @@ background to the color of the text), centred above the temperature row (2026-12
 It is there in every state of the main screen: at rest, during an extraction, a flush or a warm up, with the result and its graph,
 in the settings mode and with "ERR". Not over the graph of a [past coffee](#the-past-coffees), whose number and own profile take its
 place, nor on the profile screen, which has its own, nor in the steaming mode, its cooldown and the standby. It is drawn with the screen
-and after a past coffee: nothing else draws or erases on its rows (22 to 34), so it never blinks.
+and after a past coffee: nothing else draws or erases on its rows (27 to 39), so it never blinks.
 
 ### Icons and progress arc
 
@@ -356,11 +356,11 @@ The final volume is shown **to the tenth**, "36.5 ml" as "36.4 g" for a weighed 
 counted, and so drawn, every `VOLUME_PERIOD_MS` (250 ms), and the last value is shown in the pass of the stop. What is set or left to send is in whole ml:
 the target at rest ("40 ml" becomes "0.0 ml" at the push), the countdown of PRE. "36.5 ml" is the widest
 value of the row: its number starts 2 px further left and its unit is 3 px closer than those of a whole volume, so "99.9 ml" ends at
-100 px from the middle (`VOLUME_TENTHS_X`, `VOLUME_TENTHS_UNIT_DX`). From 100 ml on the whole number is in small digits.
+96 px from the middle (`VOLUME_TENTHS_X`, `VOLUME_TENTHS_UNIT_DX`). From 100 ml on the whole number is in small digits.
 
 During these 30 s the temperature row gives its place to a small **graph of the pressure** of the extraction (184 x 36 px, 3 px per
 bar, 12 bar at the top, a dotted line at 9 bar), as wide as the round screen allows: it is cut by the circle of 104 px of radius
-of the content (`CONTENT_RADIUS`), 8 px from the ring, so its upper corners are missing (x 28 to 211, y 50 to 85). Its width is the whole recorded extraction, tail included (one sample every
+of the content (`CONTENT_RADIUS`), 8 px from the ring, so its upper corners are missing (x 28 to 211, y 55 to 90). Its width is the whole recorded extraction, tail included (one sample every
 `CURVE_SAMPLE_MS`, 90 s at most). It is shown at the stop, with the room of the tail empty on the right while the last drops are counted
 (2 s, 5 s with the scale), and drawn once more when they are. It does not fade: it is drawn, and erased, at once; the temperature row that
 comes back fades in as the other rows do.
@@ -391,7 +391,7 @@ from 0 to 255, then starts again) and, under it, the **name of the profile** it 
 leaves the number alone. The lines (`FontTopName`, 12 px, 9/16 of the way from the background to the color of the text) are drawn and
 erased with the graph, at once, without a fade; the result of a coffee just made does not have them. They replace the name of
 the profile in use at the top of the screen, which comes back when they go. The corners of the number are at
-104 px from the middle, 8 px inside the ring. On a fault of the temperature probe "ERR" takes the place of the graph and of the lines.
+99 px from the middle, 13 px inside the ring. On a fault of the temperature probe "ERR" takes the place of the graph and of the lines.
 
 - Each further click to the left shows the coffee before; the oldest one stays. A click to the right goes back towards the most
   recent, and one more from there goes back to the rest screen. The profile screen does not open in the same gesture: the turns to the
