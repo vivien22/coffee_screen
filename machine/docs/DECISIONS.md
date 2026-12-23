@@ -587,8 +587,8 @@ entries: add the new one and mark the old one superseded.
   pressure to trust; "ERR" goes before it. No gesture changes. First step of several: the previous coffee behind the curve and a mark on
   the ring come later. (The place, the width and the corners: superseded by the next entry.)
 - **2026-12-23, asked by the user after a try on the machine.** The graph uses the width of the screen as much as possible, in place of
-  the 140 px above: x 18 to 221 (204 px), the widest chord of the circle of 110 px of radius at the bottom of the graph; y 44 to 79 and
-  3 px per bar as before. The graph and its dotted line are cut by that circle (a clean edge), beyond the 100 px of the content. Why 110:
+  the 140 px above: x 18 to 221 (204 px), the widest chord of the circle of 110 px of radius at the bottom of the graph; y 44 to 79 (6 px lower since: see the
+  end of this list) and 3 px per bar as before. The graph and its dotted line are cut by that circle (a clean edge), beyond the 100 px of the content. Why 110:
   the ring, from 112, stays its own. A curve starts and ends near 0 bar, so the wide bottom suits it; accepted: a high pressure in the
   first or the last few percent of the time is cut.
 - **2026-12-23, asked by the user after a try on the machine.** The progress arc is erased BEFORE the graph is drawn: the graph never
@@ -645,6 +645,9 @@ entries: add the new one and mark the old one superseded.
   flow, 9 bar is only its ceiling). The setpoints come from the recorder for the coffee just made, from its curve (flag setpoint) for a
   recalled one: nothing is read from the data flash at a stop. After a stop: the last values and the arc erased in one pass, the graph
   drawn in the next one, no block written in either.
+- **2026-12-23, decided by the user on a picture: the graph is 6 px lower**, y 50 to 85, for a result as for a past coffee: it does not jump
+  from one to the other, and leaves the room of two lines of text above a past coffee. Same width and same circle: its top row is
+  170 px wide in place of 160, 13 rows stay empty above the zone of the volume. Nothing more is drawn above the graph of a result.
 - **2026-12-04.** The letters O, D, N of COOLDOWN were spliced into `FontTag` (a full regeneration changes other glyphs).
 - **Measured on the board.** 311 ms of black screen between the welcome picture and the real screen, 193 ms of which are the first
   values.

@@ -110,11 +110,11 @@
 #define COMPACT_ROW_RIGHT             205
 
 // ---------- The graph of the pressure, on the result screen, in place of the temperature row (asked by the user 2026-12-23) ----------
-// As wide as the round screen allows (asked by the user 2026-12-23): x 18 -> 221, y 44 -> 79, cut by the circle of GRAPH_RADIUS around the
-// middle of the screen. The width is the one that circle has at the bottom row: the curve starts and ends near 0 bar, down there; at the
-// top row x 40 -> 199 is left of it. The bottom is 0 bar; the width is the whole extraction with its tail.
+// As wide as the round screen allows (asked by the user 2026-12-23): x 18 -> 221, y 50 -> 85, cut by the circle of GRAPH_RADIUS around the
+// middle of the screen: whole at the bottom, where the curve starts and ends near 0 bar; at the top row x 35 -> 204 is left of it. It is
+// at the same place for a result and for a past coffee, whose two lines of text need the room above it. The bottom is 0 bar; the width is the whole extraction with its tail.
 #define GRAPH_X                       18    // (240 - GRAPH_WIDTH) / 2
-#define GRAPH_Y                       44
+#define GRAPH_Y                       50
 #define GRAPH_WIDTH                   204
 #define GRAPH_RADIUS                  110   // the ring starts at 112: it is never touched
 #define GRAPH_HEIGHT                  (GRAPH_MAX_BAR * GRAPH_PIXELS_PER_BAR)

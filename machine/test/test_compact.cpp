@@ -137,6 +137,8 @@ static Picture fresh(const State &s) {
 }
 
 static uint16_t pixel(int x, int y) { return frameBuffer[y * 240 + x]; }
+static const int BOTTOM = GRAPH_Y + GRAPH_HEIGHT;   // the row under 0 bar
+static const int DOTS_Y = BOTTOM - 27;               // the row of the dotted line (9 bar)
 static bool inGraph(int x, int y) {   // its rectangle, cut by the circle
   return x >= GRAPH_X && x < GRAPH_X + GRAPH_WIDTH && y >= GRAPH_Y && y < GRAPH_Y + GRAPH_HEIGHT &&
          (x - 119.5) * (x - 119.5) + (y - 119.5) * (y - 119.5) <= 110.0 * 110.0;
@@ -147,10 +149,10 @@ static void graphPixels() {
   State s;
   s.graph = 1; s.samples = s.total = 60;       // 9 bar from side to side
   const Picture flat = fresh(s);
-  CHECK(inGraph(18, 79) && inGraph(221, 79) && !inGraph(17, 79) && inGraph(40, 44) && !inGraph(39, 44));
-  for (int x = 33; x <= 206; x++) {            // the circle at y = 52
-    CHECK(pixel(x, 80 - 27) == COLOR_ICON && pixel(x, 80 - 28) == COLOR_ICON);   // 3 px per bar from y = 80, 2 px thick
-    CHECK(pixel(x, 80 - 26) == COLOR_BG && pixel(x, 80 - 29) == COLOR_BG);
+  CHECK(inGraph(18, 85) && inGraph(221, 85) && !inGraph(17, 85) && !inGraph(120, 86) && inGraph(35, 50) && !inGraph(34, 50) && !inGraph(120, 49));
+  for (int x = 29; x <= 210; x++) {            // the circle at y = 58
+    CHECK(pixel(x, BOTTOM - 27) == COLOR_ICON && pixel(x, BOTTOM - 28) == COLOR_ICON);   // 3 px per bar from the bottom, 2 px thick
+    CHECK(pixel(x, BOTTOM - 26) == COLOR_BG && pixel(x, BOTTOM - 29) == COLOR_BG);
   }
   s.graph = -1;
   const Picture without = fresh(s);
@@ -165,7 +167,7 @@ static void graphPixels() {
   const int end = GRAPH_X + GRAPH_WIDTH * 49 / 59 + 2;
   for (int x = end; x < GRAPH_X + GRAPH_WIDTH; x++)
     for (int y = GRAPH_Y; y < GRAPH_Y + GRAPH_HEIGHT; y++) {
-      const bool dot = inGraph(x, y) && y == 53 && (x - GRAPH_X) % 4 < 2;
+      const bool dot = inGraph(x, y) && y == DOTS_Y && (x - GRAPH_X) % 4 < 2;
       CHECK((pixel(x, y) != COLOR_BG) == dot);
     }
 
@@ -182,20 +184,20 @@ static void graphPixels() {
   for (int x = GRAPH_X; x < GRAPH_X + GRAPH_WIDTH; x++)
     for (int y = GRAPH_Y; y < GRAPH_Y + GRAPH_HEIGHT; y++) {
       if (!inGraph(x, y)) continue;
-      const double line = 80 - 0.6 * (x + 0.5 - GRAPH_X) * 40 / GRAPH_WIDTH;   // 0.2 bar a sample, 3 px a bar
+      const double line = BOTTOM - 0.6 * (x + 0.5 - GRAPH_X) * 40 / GRAPH_WIDTH;   // 0.2 bar a sample, 3 px a bar
       if (fabs(y + 0.5 - line) < 3) continue;
-      if (y == 53) CHECK(pixel(x, y) == ((x - GRAPH_X) % 4 < 2 ? DOT : GREY));   // the dotted line over the area
-      else CHECK(pixel(x, y) == (y >= 53 ? GREY : COLOR_BG));
+      if (y == DOTS_Y) CHECK(pixel(x, y) == ((x - GRAPH_X) % 4 < 2 ? DOT : GREY));   // the dotted line over the area
+      else CHECK(pixel(x, y) == (y >= DOTS_Y ? GREY : COLOR_BG));
     }
-  CHECK(pixel(120, 80 - 12) == COLOR_ICON || pixel(120, 80 - 13) == COLOR_ICON);   // the line over the area: 4 bar in the middle
+  CHECK(pixel(120, BOTTOM - 12) == COLOR_ICON || pixel(120, BOTTOM - 13) == COLOR_ICON);   // the line over the area: 4 bar in the middle
   // the pressure over its setpoint: the area under the line alone; its slope has a softened edge
   s.graph = 1; s.setpoint = 0;
   fresh(s);
   int edge = 0;
   for (int x = GRAPH_X; x < GRAPH_X + GRAPH_WIDTH; x++)
-    for (int y = 57; y < GRAPH_Y + GRAPH_HEIGHT; y++) {
+    for (int y = DOTS_Y + 4; y < GRAPH_Y + GRAPH_HEIGHT; y++) {
       if (!inGraph(x, y)) continue;
-      const double top = 80 - 0.6 * (x + 0.5 - GRAPH_X) * 40 / GRAPH_WIDTH;
+      const double top = BOTTOM - 0.6 * (x + 0.5 - GRAPH_X) * 40 / GRAPH_WIDTH;
       const uint16_t color = pixel(x, y);
       if (y + 1.5 < top) CHECK(color == COLOR_BG);
       else if (y - 0.5 > top) CHECK(color == GREY);
@@ -210,14 +212,14 @@ static void graphPixels() {
     curve.tenths = high; curve.setpoints = part; curve.count = 60;
     drawPressureGraph(curve, 60, true);
     const auto at = [](double sample, uint16_t total) { return GRAPH_X + (int)(GRAPH_WIDTH * sample / (total - 1)); };
-    for (int y = 64; y < 80; y++) {
+    for (int y = BOTTOM - 16; y < BOTTOM; y++) {
       for (int x = GRAPH_X + 2; x < at(19, 60); x++) if (inGraph(x, y)) CHECK(pixel(x, y) == COLOR_BG);
       for (int x = at(20, 60) + 1; x < at(39, 60); x++) CHECK(pixel(x, y) == GREY);
       for (int x = at(40, 60) + 1; x < GRAPH_X + GRAPH_WIDTH - 2; x++) if (inGraph(x, y)) CHECK(pixel(x, y) == COLOR_BG);
     }
     curve.count = 30;   // stopped while it is regulated: the tail is to come
     drawPressureGraph(curve, 60, false);
-    for (int y = 64; y < 80; y++) {
+    for (int y = BOTTOM - 16; y < BOTTOM; y++) {
       for (int x = at(20, 60) + 1; x < at(29, 60) - 2; x++) CHECK(pixel(x, y) == GREY);
       for (int x = at(29, 60) + 3; x < GRAPH_X + GRAPH_WIDTH; x++) if (inGraph(x, y)) CHECK(pixel(x, y) == COLOR_BG);
     }
@@ -263,12 +265,12 @@ static void graphWaits() {
   CHECK(pixel(arcX, arcY) == COLOR_ICON);
   s.extracting = false; s.graph = 1; s.samples = s.total = 60; s.awaited = true;
   feed(sc, s); run(sc, 1);
-  for (int i = 0; i < 5; i++) { CHECK(sc.animating() && pixel(120, 52) != COLOR_ICON); feed(sc, s); run(sc, 1); }
+  for (int i = 0; i < 5; i++) { CHECK(sc.animating() && pixel(120, DOTS_Y - 1) != COLOR_ICON); feed(sc, s); run(sc, 1); }
   sc.clearArc(); s.awaited = false; s.setpoint = 0;
   feed(sc, s); run(sc, 1);
-  CHECK(sc.animating() && pixel(120, 52) != COLOR_ICON && pixel(arcX, arcY) != COLOR_ICON);   // the arc goes in this pass...
+  CHECK(sc.animating() && pixel(120, DOTS_Y - 1) != COLOR_ICON && pixel(arcX, arcY) != COLOR_ICON);   // the arc goes in this pass...
   feed(sc, s); run(sc, 1);
-  CHECK(pixel(120, 52) == COLOR_ICON && !sc.animating());                                       // ...the graph comes in the next
+  CHECK(pixel(120, DOTS_Y - 1) == COLOR_ICON && !sc.animating());                                       // ...the graph comes in the next
 }
 
 // The graph is drawn at once and does not fade; the temperature row that comes back does
@@ -284,21 +286,21 @@ static void graphAndFades() {
   feed(sc, s);
   CHECK(sc.animating());                       // about to be drawn: no write of the data flash in this pass
   run(sc, 1);
-  CHECK(pixel(60, 53) == COLOR_ICON && pixel(190, 52) == COLOR_BG);
+  CHECK(pixel(60, DOTS_Y) == COLOR_ICON && pixel(190, DOTS_Y - 1) == COLOR_BG);
   s.samples = s.total = 54;
   feed(sc, s); run(sc, 1);
-  CHECK(pixel(190, 52) == COLOR_ICON);         // the tail
+  CHECK(pixel(190, DOTS_Y - 1) == COLOR_ICON);         // the tail
   for (int i = 0; i < 100; i++) { feed(sc, s); run(sc, 1); }
   CHECK(!sc.animating());
 
   sc.showReady(); s.ready = true; s.graph = -1;
   feed(sc, s); run(sc, 1);
   int line = 0, bright = 0;
-  for (int x = 90; x < 222; x++) for (int y = 44; y < 80; y++) line += pixel(x, y) != COLOR_BG;
+  for (int x = 90; x < 222; x++) for (int y = GRAPH_Y; y < BOTTOM; y++) line += pixel(x, y) != COLOR_BG;
   CHECK(line == 0 && sc.animating());          // erased in one pass, nothing of the row yet
   CHECK(pixel(ICON_THERMOMETER_X + 10, ICON_THERMOMETER_Y + 30) != COLOR_BG);   // its icon, which has no fade, is back
   for (int i = 0; i < 12; i++) { feed(sc, s); run(sc, 1); }
-  for (int x = 90; x < 206; x++) for (int y = 44; y < 80; y++) { line += pixel(x, y) != COLOR_BG; bright += pixel(x, y) == COLOR_TEXT; }
+  for (int x = 90; x < 206; x++) for (int y = GRAPH_Y; y < BOTTOM; y++) { line += pixel(x, y) != COLOR_BG; bright += pixel(x, y) == COLOR_TEXT; }
   CHECK(line > 0 && bright == 0);              // coming in
   settle(sc);
   CHECK(differences(snapshot(), fresh(s)) == 0);

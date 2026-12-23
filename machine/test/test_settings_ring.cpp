@@ -399,7 +399,7 @@ int main() {
     // an arc that ends with a new graph (a flush, an extraction): erased first, in one pass, the graph in a later one
     sc.showArcProgress(0.8f);
     pass(sc, 60);
-    const auto graphPixels = [] { return std::vector<uint16_t>(frameBuffer + 44 * 240, frameBuffer + 80 * 240); };
+    const auto graphPixels = [] { return std::vector<uint16_t>(frameBuffer + GRAPH_Y * 240, frameBuffer + (GRAPH_Y + GRAPH_HEIGHT) * 240); };
     sc.clearArc();
     tenths[10] = 90;
     curve.count = 59;
@@ -409,7 +409,7 @@ int main() {
     CHECK(ring() == repeated(' ', ARC_SEGMENTS));
     bool same = true;   // (the ring crosses these lines: only what is inside it counts)
     const std::vector<uint16_t> after = graphPixels();
-    for (size_t i = 0; i < after.size(); i++) same = same && (after[i] == before[i] || hypot(i % 240 - 119.5, i / 240 + 44 - 119.5) > GRAPH_RADIUS);
+    for (size_t i = 0; i < after.size(); i++) same = same && (after[i] == before[i] || hypot(i % 240 - 119.5, i / 240 + GRAPH_Y - 119.5) > GRAPH_RADIUS);
     CHECK(same);
     pass(sc);
     CHECK(graphPixels() != after);

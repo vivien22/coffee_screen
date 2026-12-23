@@ -346,7 +346,7 @@ value of the row: its number starts 2 px further left and its unit is 3 px close
 
 During these 30 s the temperature row gives its place to a small **graph of the pressure** of the extraction (204 x 36 px, 3 px per
 bar, 12 bar at the top, a dotted line at 9 bar), as wide as the round screen allows: it is cut by a circle of 110 px of radius
-(`GRAPH_RADIUS`), 2 px inside the ring, so its upper corners are missing. Its width is the whole recorded extraction, tail included (one sample every
+(`GRAPH_RADIUS`), 2 px inside the ring, so its upper corners are missing (x 18 to 221, y 50 to 85). Its width is the whole recorded extraction, tail included (one sample every
 `CURVE_SAMPLE_MS`, 90 s at most). It is shown at the stop, with the room of the tail empty on the right while the last drops are counted
 (2 s, 5 s with the scale), and drawn once more when they are. It does not fade: it is drawn, and erased, at once; the temperature row that
 comes back fades in as the other rows do.
