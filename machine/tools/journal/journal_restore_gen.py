@@ -7,6 +7,9 @@ into tools/journal/journal_restore_data.h, that tools/journal/journal_restore.cp
 The loss of the journal is now in whole ml. In the text it is a decimal: it is rounded. The text of a journal written before 2026-11-28
 shows 0.0 for a loss above 63.75 ml (the old field wrapped): give the real value with --loss (e.g. --loss 4-11=64), otherwise
 it is taken as In - Out - cup when the extraction reached its target (cup > 0) and left as it is when not.
+
+Only In and Out of a CURVE line are restored (the script warns when a line has more): without the other lists a coffee cannot be
+recalled on the screen. To keep everything, save and write the bytes of the data flash (tools/mapping/flash_image.py).
 """
 import re
 import sys
@@ -32,6 +35,7 @@ def main():
                 forced[s] = int(round(float(ml)))
 
     entries, curves = [], {}
+    cut = 0   # CURVE lines with lists after In and Out
     for line in open(path, encoding="utf-8"):
         line = line.strip()
         m = ENTRY.match(line)
@@ -44,6 +48,7 @@ def main():
             outs = [int(x) for x in m.group("out").split(",") if x]
             assert len(ins) == len(outs) == int(m.group("count")), line[:40]
             curves[int(m.group("seq"))] = (ins, outs)
+            cut += "|" in line[m.end():]
     entries.sort(key=lambda e: int(e["seq"]))
     seqs = [int(e["seq"]) for e in entries]
     assert seqs == list(range(len(seqs))), "the entries must be #0, #1, ... in a row: " + str(seqs)
@@ -75,6 +80,10 @@ def main():
     out.append("};")
     open("tools/journal/journal_restore_data.h", "w", encoding="utf-8", newline="\n").write("\n".join(out) + "\n")
     print("%d entries, %d curves" % (len(entries), len(curves)))
+    if cut:   # said last, so that it stays in sight
+        print("WARNING: %d CURVE lines have more than In and Out (pressure, weight, pump, setpoint, temperature, heater): "
+              "NOT restored, these coffees cannot be recalled on the screen. tools/mapping/flash_image.py keeps everything." % cut,
+              file=sys.stderr)
 
 
 main()
