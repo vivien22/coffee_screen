@@ -81,7 +81,8 @@ public class MainActivity extends Activity {
 
     // The coffee bridge over the Wi-Fi: its commands go by the thread "serial", its state is polled on the thread "poller"
     private static final long POLL_MS = 500;
-    private static final int POLL_FAILURES_MAX = 4;   // then the bridge is taken as gone
+    // Then the bridge is taken as gone: 14 s at least of 2 s timeouts, since it answers no poll while it waits 10 s for a silent R4
+    private static final int POLL_FAILURES_MAX = 6;
     private BridgeLink bridge;                  // null = not through the bridge; used by the thread "serial" only
     private BridgeLink polled;                  // the same, for the UI thread
     private int pollFailures = 0;               // UI thread
