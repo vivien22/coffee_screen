@@ -121,6 +121,10 @@ entries: add the new one and mark the old one superseded.
 - **2026-12-23, decided by the user after the same try: the row of the parameter no longer fades in while the parameters are scrolled** ("fade out
   alone"). The old row fades out (`FADE_OUT_MS`), is dark for one frame, then the new one is there at once. The navigation of the settings
   mode only: the tags, the return to ready, the entry, the exit and the steaming setpoint keep both fades.
+  (The fade out: superseded the same day, next entry.)
+- **2026-12-23, asked by the user: no fade out either while the parameters are scrolled.** The rows change at once in the navigation of the
+  settings mode; the part of the ring that is left keeps its fade. Choice of the assistant: the row that is left is drawn one pass after the
+  one reached, so that no pass draws two whole rows. The 70 ms without a turn before the change (`NAVIGATION_SETTLE_MS`) stay.
 - **2026-12-23, TRIAL asked by the user ("try without the fade in on the arc").** The part of the parameter reached is lit at once, at the click, at the
   entry and at the end of an edit; the part that is left still fades out, from full brightness. Choice of the assistant: it starts at the
   click, no longer 130 ms after it (that wait was for the row to come up with the new part). To be confirmed, or reverted alone.

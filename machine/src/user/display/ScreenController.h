@@ -59,8 +59,8 @@ class ScreenController {
     void showSelection(bool animate = false) { activate(draft_->active(), animate); }
 
     // Navigation of the settings mode: the selection of the editor moved by a turn (ParameterEditor::moved()). When the turns come
-    // fast only the parameter finally reached is drawn, with its fade, NAVIGATION_SETTLE_MS after the last turn (no fade of the ones
-    // passed). settleNavigation() draws it now (the machine calls it before an edit starts, and before any other change of the selection).
+    // fast only the parameter finally reached is drawn, at once (no fade), NAVIGATION_SETTLE_MS after the last turn.
+    // settleNavigation() draws it now (the machine calls it before an edit starts, and before any other change of the selection).
     void selectionMoved();
     void settleNavigation();
 
@@ -248,7 +248,7 @@ class ScreenController {
     void changeScreen(bool fast = false);       // a big change of the screen: the backlight fades out, the new screen is drawn in the dark, the backlight fades in (fast: the profile screen)
     void drawNewScreen();                       // the new screen as the state says (steaming, standby picture, brewing), over a cleared screen
     bool canDraw() const;                       // the screen shows what the state describes: no drawing on a screen about to be replaced
-    void activate(ActiveParameter next, bool animate = false, bool modeChange = false);   // select a parameter and show it (animate: the rows fade, see FADE_OUT_MS)
+    void activate(ActiveParameter next, bool animate = false);   // select a parameter and show it (animate: the rows fade, see FADE_OUT_MS)
     uint8_t dirtyOfSetting(ActiveParameter parameter) const;   // the part of the screen that shows a parameter being set
     // The tags of the duration field that blink while the water runs
     static bool blinkingTag(uint8_t tag) { return tag == PHASE_TAG_FLUSH || tag == PHASE_TAG_WARM; }
@@ -337,6 +337,7 @@ class ScreenController {
     // Navigation: the selection of the editor has moved on, shown_ is still on the screen (see selectionMoved())
     bool navPending_ = false;
     uint32_t navAt_ = 0;
+    uint8_t laterRows_ = DIRTY_NONE;   // the row that is left, drawn in the pass after the one of the row reached
 
     // Rolling digits (see DigitRoll.h): the number of the volume or of the duration that changes during an extraction rolls from the
     // old one to the new one. The frames are drawn by update().
@@ -346,8 +347,7 @@ class ScreenController {
     void drawDurationValue(int16_t value, bool redrawTag, uint8_t progress);
     void stepRolls(uint32_t now);
 
-    // Change of parameter (see FADE_OUT_MS in Config.h): the rows whose look changes fade out, then the new ones fade in (at once in
-    // the navigation of the settings mode).
+    // Change of parameter (see FADE_OUT_MS in Config.h): the rows whose look changes fade out, then the new ones fade in.
     enum Row : uint8_t { ROW_TEMPERATURE, ROW_VOLUME, ROW_DURATION, ROW_COUNT };
     // LOOK_GRAPH: the graph of the result in place of the temperature. It is no text: in a fade its half of the time draws nothing.
     // LOOK_STEAM_SETPOINT: the steaming mode shows the setpoint being set (the measured temperature is LOOK_VALUE): a change between the two fades
@@ -364,7 +364,6 @@ class ScreenController {
     };
     struct Fade {
       bool active = false;
-      bool comesAtOnce = false; // no in phase: the navigation of the settings mode
       bool started = false;     // the start time is taken by the first update() after the change
       bool dimming = true;      // out phase (the old look) or in phase (the new one)
       bool drawn = false;       // a frame of the fade has been drawn: the next one can be drawn over it without erasing

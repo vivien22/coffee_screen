@@ -257,15 +257,19 @@ void ScreenController::update(uint32_t now) {
     drawDropNow();
   }
 
+  bool rowDrawn = laterRows_ != DIRTY_NONE;
+  dirty_ |= laterRows_;
+  laterRows_ = DIRTY_NONE;
   if (navPending_ && (uint32_t)(now - navAt_) >= NAVIGATION_SETTLE_MS) {
+    rowDrawn = true;
     settleNavigation();   // the turning paused: the parameter reached is drawn
   }
   updateGraph();   // before the rows: what they draw finds its place
-  const bool fadeDrawn = stepFades(now);
+  rowDrawn = stepFades(now) || rowDrawn;
   stepSettingsBlink(now);
   render(now);
   stepRolls(now);
-  if (!fadeDrawn) {   // (a frame of a row and a frame of the ring: not in the same pass)
+  if (!rowDrawn) {   // (a row and a frame of the ring: not in the same pass)
     stepRing(ARC_SEGMENTS_PER_UPDATE);
   }
 }
@@ -375,7 +379,7 @@ void ScreenController::settingsReplaced() {
 // The selection of the editor moved (navigation of the settings mode, see ParameterPanel::moveSelection())
 void ScreenController::selectionMoved() {
   if (FADE_OUT_MS + FADE_IN_MS == 0 || NAVIGATION_SETTLE_MS == 0 || steamScreen()) {
-    activate(draft_->active(), true);
+    activate(draft_->active());
     return;
   }
   navPending_ = true;   // the screen keeps showing shown_ until the turning pauses
@@ -389,16 +393,18 @@ void ScreenController::settleNavigation() {
   }
   navPending_ = false;
   if (draft_->active() != shown_) {   // (else turned all the way round: nothing changed)
-    activate(draft_->active(), true);
-    for (Fade &fade : fade_) {
-      fade.comesAtOnce = true;   // (those of this change: activate() ended the others)
+    const Row left = rowOf(shown_);
+    activate(draft_->active());
+    if (left != rowOf(shown_)) {   // the row reached first, the one that is left in the next pass: the two in one would be a long pass
+      laterRows_ = dirty_ & dirtyOf(left);
+      dirty_ &= ~laterRows_;
     }
   }
 }
 
 // Selects a parameter and sets what its field shows: the setpoint while the temperature is edited, the target
 // volume when the volume is selected, the live temperature again when the temperature is left.
-void ScreenController::activate(ActiveParameter next, bool animate, bool modeChange) {
+void ScreenController::activate(ActiveParameter next, bool animate) {
   settleNavigation();   // a selection that is only known, not drawn yet, is drawn first: the rows below start from what is on the screen
   // What the rows show now. A row that was fading shows its final look at once: the next change starts from it.
   RowLook before[ROW_COUNT];
@@ -425,19 +431,8 @@ void ScreenController::activate(ActiveParameter next, bool animate, bool modeCha
     }
   }
 
-  if (!animate || FADE_OUT_MS + FADE_IN_MS == 0 || steamScreen()) {
-    dirty_ |= DIRTY_ALL_VALUES;         // the size of the digits changes
-    return;
-  }
-
-  if (modeChange) {
-    // The rows as they are when the machine is ready in the new mode (showReady() does the same, just after): the fades go to them
-    durationShown_ = 0;
-    volumeTagShown_ = PHASE_TAG_NONE;
-    durationTagShown_ = PHASE_TAG_NONE;
-  }
-
-  // The rows that do not change are not touched, the ones that only change their number are drawn again, the others fade
+  // The rows that do not change are not touched. The others are drawn again at once, or fade if their look changes (animate)
+  const bool fades = animate && FADE_OUT_MS + FADE_IN_MS > 0 && !steamScreen();
   for (uint8_t row = 0; row < ROW_COUNT; row++) {
     const RowLook after = lookOf((Row)row, shown_);
     if (after == before[row]) {
@@ -449,25 +444,19 @@ void ScreenController::activate(ActiveParameter next, bool animate, bool modeCha
     } else if (row == ROW_DURATION) {
       durationRoll_ = DigitRoll();
     }
-    if (after.sameShape(before[row]) && !modeChange) {   // at a change of mode a new number fades too
-      dirty_ |= dirtyOf((Row)row);
-      continue;
+    if (row == ROW_TEMPERATURE) {
+      temperatureErrorShown_ = false;   // "ERR" is drawn again if it is what the row shows
     }
-    if (!modeChange && row == rowOf(previous) && row != rowOf(next)) {
-      // The row of the parameter that was selected goes back to its normal size at once, without a fade: the eye follows the new parameter
+    // The row of the parameter that was selected goes back to its normal size at once: the eye follows the new parameter
+    const bool left = row == rowOf(previous) && row != rowOf(next);
+    if (!fades || left || after.sameShape(before[row])) {
       dirty_ |= dirtyOf((Row)row);
-      if (row == ROW_TEMPERATURE) {
-        temperatureErrorShown_ = false;
-      }
       continue;
     }
     fade_[row] = Fade();
     fade_[row].active = true;
     fade_[row].from = before[row];
     fade_[row].to = after;
-    if (row == ROW_TEMPERATURE) {
-      temperatureErrorShown_ = false;   // "ERR" is drawn again when the fades are over
-    }
   }
 }
 
@@ -1213,12 +1202,11 @@ bool ScreenController::stepFades(uint32_t now) {
       dirty_ |= DIRTY_TEMPERATURE;
       continue;
     }
-    // A row that comes at once does it after the dark frame of the old one
-    if (elapsed >= FADE_OUT_MS + (fade.comesAtOnce ? FADE_FRAME_MS : FADE_IN_MS)) {
+    if (elapsed >= FADE_OUT_MS + FADE_IN_MS) {
       fade.active = false;
       // The row as it is, whole, at full brightness. Drawn over the last frame, without erasing, when it is the look of that frame (an erase
       // followed by the drawing would blink at the very end of the fade); erased first when something changed meanwhile.
-      if (!fade.comesAtOnce && lookOf((Row)row, shown_) == fade.to) {
+      if (lookOf((Row)row, shown_) == fade.to) {
         repaintField(row);
       } else {
         forgetField(row);

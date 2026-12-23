@@ -428,34 +428,32 @@ int main() {
     CHECK(!drawn);   // nothing yet: the parameters on the way are not shown
     run(sc, TOTAL + 200);
     CHECK(sc.activeParameter() == PARAMETER_FLOW_LIMIT && snapshot() == reference);
-    // one notch: the row fades out, is dark, then the new look is there at once at its full brightness (decided by the user 2026-12-23)
+    // one notch, from every parameter: the rows change at once, no dimmed nor dark frame (asked by the user 2026-12-23), the row that is left
+    // one pass after the one reached
     {
       ScreenRig one;
       ready(one);
-      one.moveSelection(1);
-      bool dimmed = false, dark = false;
-      const int full = brightestIn(start, VOLUME_ROW);
-      uint32_t cameAt = 0;
-      Picture came;
-      for (uint32_t i = 1; i <= TOTAL + 200; i++) {
-        run(one, 1);
-        const Picture now = snapshot();
-        const int b = brightestIn(now, VOLUME_ROW);
-        if (inkIn(now, VOLUME_ROW) == 0) {
-          dark = true;
-        } else if (!dark) {
-          dimmed = dimmed || b < full;
-        } else {
-          if (cameAt == 0) { cameAt = i; came = now; }
-          CHECK(sameIn(now, came, VOLUME_ROW));   // drawn once, as it stays
+      const int notches = one.editor.cycleCount();
+      for (int notch = 0; notch < notches; notch++) {
+        const Picture from = snapshot();
+        one.moveSelection(1);
+        std::vector<Picture> seen;
+        for (uint32_t i = 1; i <= TOTAL + 200; i++) {
+          run(one, 1);
+          const Picture now = snapshot();
+          if (now == (seen.empty() ? from : seen.back())) continue;
+          seen.push_back(now);
+          CHECK(i >= NAVIGATION_SETTLE_MS && i <= NAVIGATION_SETTLE_MS + 5);
         }
+        CHECK(seen.size() == 1 || seen.size() == 2);
+        for (const auto &row : {TEMPERATURE_ROW, VOLUME_ROW, DURATION_ROW}) {   // each row: what it was, then what it stays
+          for (const Picture &now : seen) CHECK(sameIn(now, from, row) || sameIn(now, seen.back(), row));
+        }
+        clearScreen();
+        drawNewScreen(one);
+        CHECK(snapshot() == seen.back());
       }
-      CHECK(dimmed && dark && cameAt >= NAVIGATION_SETTLE_MS + FADE_OUT_MS && cameAt <= NAVIGATION_SETTLE_MS + FADE_OUT_MS + 2 * FADE_FRAME_MS);
-      ScreenRig plain;
-      ready(plain);
-      plain.selectNextParameter();
-      run(plain, TOTAL + 200);
-      CHECK(sameIn(snapshot(), came, VOLUME_ROW));
+      CHECK(one.activeParameter() == PARAMETER_VOLUME);
       run(sc, 1);
     }
     clearScreen();

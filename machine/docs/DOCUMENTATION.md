@@ -154,10 +154,9 @@ The screen moves a little when something changes, and never blinks:
 
 - **Seconds**: during an extraction the digits of the duration roll (the old digit leaves upward, the new one comes up from below,
   `ROLL_DURATION_MS` = 260 ms). The volume does not roll: its digits are replaced at once.
-- **Change of parameter** (a turn in the navigation of the settings mode): the rows whose look changes (size of the digits, tag, unit) fade out in `FADE_OUT_MS` = 60 ms,
-  then the new look comes **at once** (decided by the user 2026-12-23: no fade in while the parameters are scrolled). Each
-  look is drawn at its own size and place: no zoom, the old and the new are never drawn together. When the selection goes to another
-  row (temperature, volume, duration), the row that was selected goes back to its normal size at once.
+- **Change of parameter** (a turn in the navigation of the settings mode): the rows whose look changes (size of the digits, tag, unit) change
+  **at once**, without a fade (decided by the user 2026-12-23), `NAVIGATION_SETTLE_MS` = 70 ms after the last turn. The row reached is drawn first, the
+  one that is left in the next pass of the loop: the two together would be a long pass.
 - **Phase tags and return to ready** (extraction): a tag that appears or disappears (PRE, WAIT, FLUSH) fades the row it belongs to: out in
   `FADE_OUT_MS`, then in in `FADE_IN_MS` = 550 ms, from `FADE_IN_START_PERCENT` = 20 % of the brightness to 100 % (ease-out;
   no zoom, old and new never drawn together; started only when the look of the row changes). So does the return to ready after the result (`showReady()`: "27 s" -> "0 s", the volume of the extraction ->
