@@ -80,7 +80,7 @@ class ScaleVolume : public Volume {
     float outMl() override { return flow_.outMl(); }
 
     // The weight in the cup since begin(), MANUAL or not (the scale weighs what is in the cup in both)
-    uint16_t cupTenths(bool manual) override;
+    float cupMl(bool manual) override;
     float cupLiveMl(bool manual) override { (void)manual; return cupLiveG_; }
 
     float anticipationMl() override { return stopDelay_.anticipationMl(rateG_); }

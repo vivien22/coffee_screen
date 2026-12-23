@@ -318,7 +318,8 @@ entries: add the new one and mark the old one superseded.
 - **2026-12-23, decided by the user: the cup to the tenth, in ONE field.** `cupTenths`, 16 bits in tenths of ml or of g, rounded to the
   nearest, never cut (it was a byte of whole ml), like the volumes In and Out: no tenths kept apart from their number. The entry is 20
   bytes, so 49 entries fit the block in place of 50 (25..1004). `j` prints it with one decimal for ml and g alike. The volume shown,
-  the journal and the recall come from that one number: the whole ml on the screen are the tenths rounded. `cal` stays one byte of whole
+  the journal and the recall come from that one number: the whole ml on the screen are the tenths rounded (superseded the same day: the
+  control keeps the volume unrounded, the whole ml of the running extraction and the tenths of the end are each ONE rounding of it). `cal` stays one byte of whole
   grams: it is typed in whole grams, and for a weighed extraction it is only a copy of the cup.
 - **2026-12-23, decided by the user: when the mapping changes, the data is migrated**, not erased: read the data flash, save it, convert
   it, write it back, reflash. Still nothing in the firmware: the conversion is on the PC (`tools/mapping/journal_migrate.py`). The console has no raw
@@ -588,6 +589,11 @@ entries: add the new one and mark the old one superseded.
   A turn to the right opens the profile screen only `PAST_COFFEE_TURN_END_MS` (500 ms) after the clicks that closed the recall. A result
   left for a recall does not come back. The weight is in whole grams, as the journal keeps it (superseded the same day: to the tenth, the
   journal keeps it now, section 6).
+- **2026-12-23, decided by the user: the result and the recall show the tenth of a volume in ml too**, "36.5 ml" as "36.4 g", in place of a
+  whole number that hid it: the tenths the journal keeps, not rounded again. Whole ml while it runs (default of the assistant, not decided by
+  the user) and for the target. The tenths come in the pass of the stop, the graph in the next one: the field is drawn once. No fade, as when
+  the weight changes. With the usual places "99.9 ml" ended 104.5 px from the middle: its number is 2 px further left and its unit 3 px
+  closer (choice of the assistant), 99.6 px; closing the unit alone made it touch a 4.
 - **2026-12-23, decided by the user after a try on the machine: the grey area is the SETPOINT of the pressure** of the coffee shown,
   sample by sample, in place of the previous coffee, which is drawn nowhere any more (result and recall). Same look, under the dotted
   line and under the measured pressure. The time axis is the one of the coffee shown. No grey where no phase regulates the pressure: none

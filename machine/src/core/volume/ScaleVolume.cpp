@@ -190,9 +190,9 @@ void ScaleVolume::updateDisturbed(uint32_t now) {
   }
 }
 
-uint16_t ScaleVolume::cupTenths(bool manual) {
+float ScaleVolume::cupMl(bool manual) {
   (void)manual;
-  return cupG_ > 0.0f ? (uint16_t)(cupG_ * 10.0f + 0.5f) : 0;
+  return max(cupG_, 0.0f);
 }
 
 // The measure starts from the weight that decided the stop; only a real flow into the cup can teach the delay

@@ -54,6 +54,7 @@ enum PhaseTag : uint8_t {
   , PHASE_TAG_WARM               // "WARM": the warm up volume is set (volume field), or the warm up runs (duration field)
   , PHASE_TAG_GRAMS              // no tag, but the unit is "g" instead of "ml": the extraction is weighed by the scale (volume field)
   , PHASE_TAG_WEIGHT             // the same for a measured weight: the value is in TENTHS of g (an int16_t, can be negative), "36.4 g" 
+  , PHASE_TAG_TENTHS             // the same for a volume counted in ml: the value is in TENTHS of ml, "36.5 ml" (the result of an extraction)
   , PHASE_TAG_BATTERY            // no tag, the unit is "%": the battery of the scale (volume field)
 };
 

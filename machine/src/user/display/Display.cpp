@@ -143,7 +143,9 @@ void drawVolume(uint16_t value, TextSize size, PhaseTag tag, bool redrawTag, uin
   const bool weight = (tag == PHASE_TAG_WEIGHT);
   const bool grams = (tag == PHASE_TAG_GRAMS) || weight;
   const bool percent = (tag == PHASE_TAG_BATTERY);
-  const bool hasTag = (tag != PHASE_TAG_NONE) && !grams && !percent;
+  const bool mlTenths = (tag == PHASE_TAG_TENTHS);
+  const bool inTenths = weight || mlTenths;
+  const bool hasTag = (tag != PHASE_TAG_NONE) && !grams && !percent && !inTenths;
 
   // The tag already drawn is kept when only the number changes: the zone of the number stops where the
   // tag starts.
@@ -153,12 +155,12 @@ void drawVolume(uint16_t value, TextSize size, PhaseTag tag, bool redrawTag, uin
     zoneWidth = VOLUME_TAG_X - VOLUME_ZONE_X;
   }
 
-  // A weight is given in tenths, signed (an int16_t): the minus is the glyph ';', the point the glyph ':' (what follows it is drawn
-  // in small digits, see drawNumber). From 100 g the whole number is in small digits (large ones do not fit), from 1000 g the
+  // A weight (and the ml of a result) is given in tenths, signed (an int16_t): the minus is the glyph ';', the point the glyph ':' (what follows it is drawn
+  // in small digits, see drawNumber). From 100 the whole number is in small digits (large ones do not fit), from 1000 the
   // decimal goes.
   char text[8];
   bool decimal = false;
-  if (weight) {
+  if (inTenths) {
     const int16_t tenths = (int16_t)value;
     const uint16_t magnitude = (uint16_t)(tenths < 0 ? -tenths : tenths);
     char *out = text;
@@ -183,7 +185,7 @@ void drawVolume(uint16_t value, TextSize size, PhaseTag tag, bool redrawTag, uin
   bool moved;
   const int16_t xNumberEnd = drawNumber(volumeField, text, size, tag, hasTag && redrawTag,
                                         VOLUME_ZONE_X, VOLUME_ZONE_Y, zoneWidth, VOLUME_ZONE_HEIGHT,
-                                        VOLUME_X, VOLUME_BASELINE, moved, decimal, progress);   // (the large digits are kept)
+                                        mlTenths ? VOLUME_TENTHS_X : VOLUME_X, VOLUME_BASELINE, moved, decimal, progress);   // (the large digits are kept)
 
   if (moved && percent) {
     putText(FONT_UNIT, xNumberEnd + VOLUME_UNIT_DX, VOLUME_UNIT_BASELINE, COLOR_TEXT, F("8"));   // FontUnit code: %
@@ -198,7 +200,7 @@ void drawVolume(uint16_t value, TextSize size, PhaseTag tag, bool redrawTag, uin
                    VOLUME_ZONE_Y + VOLUME_ZONE_HEIGHT - (VOLUME_TAG_BASELINE + 1));
     }
 
-    putText(FONT_UNIT, xNumberEnd + VOLUME_UNIT_DX, VOLUME_UNIT_BASELINE, COLOR_TEXT, F("21"));
+    putText(FONT_UNIT, xNumberEnd + (mlTenths ? VOLUME_TENTHS_UNIT_DX : VOLUME_UNIT_DX), VOLUME_UNIT_BASELINE, COLOR_TEXT, F("21"));
   }
 
   if (hasTag && redrawTag) {

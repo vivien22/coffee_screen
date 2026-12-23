@@ -82,7 +82,6 @@ bool ScreenFeed::showPastCoffee(const MachineSnapshot &s) {
     pastShown_ = true;
     pastSeen_ = past.changes;
     pastGrams_ = past.grams;
-    pastTenths_ = past.volumeTenths;
     resultShown_ = false;
     screen_.showPastCoffee(past.volumeTenths, past.durationSeconds, past.grams);
   }
@@ -110,7 +109,7 @@ void ScreenFeed::showExtraction(const MachineSnapshot &s) {
   // measure, in another state). First, with resultShown_ as the last pass left it: the end of the result, below, wins.
   const bool justSettled = wasSettling_ && !s.settlePending;
   if (justSettled && s.state == EXTRACTION_FINISHED && resultShown_) {
-    screen_.showExtractionProgress(s.volumeMl, s.durationSeconds);
+    screen_.showResult(s.volumeTenths, s.durationSeconds);
   }
   wasSettling_ = s.settlePending;
 
@@ -118,7 +117,8 @@ void ScreenFeed::showExtraction(const MachineSnapshot &s) {
 
   // The unit of the volume: "g" while the volume shown is a weight. An extraction (and its result, also during the flush after it):
   // weighed by the scale to its end or not. At rest: the scale is there, so the target is a weight. The warm up counts the water (ml).
-  const bool result = !extracting ? resultShown_ : flush && resultBeforeFlush_;
+  const bool resultStarts = justStopped && !warmJustEnded && (!flushJustEnded || resultBeforeFlush_);
+  const bool result = extracting ? flush && resultBeforeFlush_ : resultShown_ || resultStarts;
   bool grams;
   if (extracting && !flush) {
     grams = s.weighed;
@@ -146,13 +146,9 @@ void ScreenFeed::showExtraction(const MachineSnapshot &s) {
   }
   const bool battery = scaleBatteryShown_ && !extracting && !input_.settingsMode() && !targetSet && !pastShown_;
   screen_.showScaleBattery(battery ? (int8_t)s.scaleBattery : ScreenController::NO_BATTERY);
-  if (pastShown_) {
-    screen_.showWeight(pastGrams_ ? (int16_t)pastTenths_ : ScreenController::NO_WEIGHT);   // its own weight, not the one of the scale
-  } else if (s.scaleShown && !targetSet) {
+  if (s.scaleShown && !targetSet && !pastShown_) {   // (a past coffee keeps its own weight)
     const float weight = constrain(s.scaleGrams, -3000.0f, 3000.0f);
     screen_.showWeight((int16_t)(weight * 10.0f + (weight < 0 ? -0.5f : 0.5f)));
-  } else if (result && s.weighed && !targetSet) {
-    screen_.showWeight((int16_t)s.volumeTenths);   // the scale has gone: the weight of the coffee, to the tenth too
   } else {
     screen_.showWeight(ScreenController::NO_WEIGHT);
   }
@@ -160,7 +156,7 @@ void ScreenFeed::showExtraction(const MachineSnapshot &s) {
   if (flushJustEnded) {
     // End of the flush: what was on the screen comes back (the values of the last extraction for EXTRACTION_RESULT_DISPLAY_MS)
     if (resultBeforeFlush_) {
-      screen_.showExtractionProgress(s.volumeMl, s.durationSeconds);
+      screen_.showResult(s.volumeTenths, s.durationSeconds);
     } else {
       screen_.showReady();
     }
@@ -181,7 +177,7 @@ void ScreenFeed::showExtraction(const MachineSnapshot &s) {
     switch (state) {
       case EXTRACTION_FLUSHING:
         // The seconds left, the tag FLUSH blinking; the volume field keeps what it showed
-        screen_.showFlush(resultBeforeFlush_ ? s.volumeMl : editor_.settings().volume, s.phaseSecondsLeft, true);
+        screen_.showFlush(resultBeforeFlush_ ? s.volumeTenths : editor_.settings().volume, s.phaseSecondsLeft, true, resultBeforeFlush_);
         break;
       case EXTRACTION_WARMING:
         // The water and the time as in AUTO, the tag WARM blinking
@@ -196,8 +192,12 @@ void ScreenFeed::showExtraction(const MachineSnapshot &s) {
         screen_.showPreinfusionWait(s.volumeMl, s.phaseSecondsLeft);
         break;
       default:
-        // Main extraction (AUTO or MANUAL), or final values of an extraction that just stopped
-        screen_.showExtractionProgress(s.volumeMl, s.durationSeconds);
+        // Main extraction (AUTO or MANUAL): the volume in whole ml. Once it stopped, its final values, to the tenth
+        if (extracting) {
+          screen_.showExtractionProgress(s.volumeMl, s.durationSeconds);
+        } else {
+          screen_.showResult(s.volumeTenths, s.durationSeconds);
+        }
         break;
     }
   }
@@ -229,7 +229,7 @@ void ScreenFeed::showExtraction(const MachineSnapshot &s) {
 
   // An extraction that ended: its values stay EXTRACTION_RESULT_DISPLAY_MS, then the target volume and 0 s
   // are shown. A new extraction cancels it.
-  if (justStopped && !warmJustEnded && (!flushJustEnded || resultBeforeFlush_)) {
+  if (resultStarts) {
     resultShownUntil_ = now + EXTRACTION_RESULT_DISPLAY_MS;
     resultShown_ = true;
   }

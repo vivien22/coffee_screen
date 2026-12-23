@@ -62,10 +62,11 @@ static void settleTemperature(ScreenRig &sc) {
 }
 
 // The phases of an extraction as the machine shows them: PRE, WAIT, the main extraction, FLUSH waiting for the push or counting down, the
-// result over (ready). Their tags appear and disappear with a fade.
-enum Op { PUSH, UP, PRE, WAIT, MAIN, FLUSH_WAIT, FLUSHING, READY };
+// result (its volume in tenths, also during a flush over it), a past coffee, the result over (ready). Their tags appear and disappear with a fade.
+enum Op { PUSH, UP, PRE, WAIT, MAIN, FLUSH_WAIT, FLUSHING, READY, RESULT, PAST };
 static int opNumber = 0;
 static uint16_t flushMl = 0, flushLeft = 0;
+static bool flushTenths = false;
 
 static void apply(ScreenRig &sc, Op op) {
   if (op == PUSH) {
@@ -79,7 +80,12 @@ static void apply(ScreenRig &sc, Op op) {
     else if (op == WAIT) sc.showPreinfusionWait(10 + n % 9, 1 + n % 5);
     else if (op == MAIN) sc.showExtractionProgress(20 + n % 40, 10 + n % 20);
     else if (op == FLUSH_WAIT) sc.showFlush(30 + n % 30, 20 + n % 9, false);
-    else if (op == FLUSHING) { flushMl = 30 + n % 30; flushLeft = 1 + n % 9; blinking = true; sc.showFlush(flushMl, flushLeft, true); }
+    else if (op == FLUSHING) {
+      flushTenths = n % 2; flushMl = flushTenths ? 300 + n * 7 % 300 : 30 + n % 30; flushLeft = 1 + n % 9; blinking = true;
+      sc.showFlush(flushMl, flushLeft, true, flushTenths);
+    }
+    else if (op == RESULT) sc.showResult(200 + n * 13 % 799, 10 + n % 20);
+    else if (op == PAST) sc.showPastCoffee(200 + n * 17 % 799, 10 + n % 20, false);
     else sc.showReady();
   }
 }
@@ -88,7 +94,7 @@ static void apply(ScreenRig &sc, Op op) {
 // tag, no blinking; other operations of the sequence do not stop it), as the machine does when the flush waits for the push, so that both runs of a sequence can be compared
 static void stopBlinking(ScreenRig &sc) {
   if (blinking) {
-    sc.showFlush(flushMl, flushLeft, false);
+    sc.showFlush(flushMl, flushLeft, false, flushTenths);
   }
 }
 
@@ -107,7 +113,7 @@ int main() {
     std::vector<uint32_t> gaps;
     for (int i = 0; i < count; i++) {
       const uint32_t r = random(100);
-      ops.push_back(r < 50 ? PUSH : (r < 55 ? UP : (r < 65 ? PRE : (r < 72 ? WAIT : (r < 79 ? MAIN : (r < 86 ? FLUSH_WAIT : (r < 93 ? FLUSHING : READY)))))));
+      ops.push_back(r < 50 ? PUSH : (r < 55 ? UP : (r < 65 ? PRE : (r < 72 ? WAIT : (r < 79 ? MAIN : (r < 86 ? FLUSH_WAIT : (r < 91 ? FLUSHING : (r < 94 ? READY : (r < 97 ? RESULT : PAST)))))))));
       const uint32_t g = random(100);
       gaps.push_back(g < 30 ? 0 : (g < 60 ? random(120) : random(1500)));
     }

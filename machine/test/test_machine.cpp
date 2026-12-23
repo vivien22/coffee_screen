@@ -605,7 +605,7 @@ static void water(){
   // a flush over that result: its own arc, none afterwards
   pushSelect(m,PUSH_SHORT); for(int i=0;i<15;i++){ t+=100; m.update(); } CHECK(arcWanted(screenOf(m))>0);
   for(int i=0;i<40 && extractionOf(m).isActive();i++){ t+=100; m.update(); } t+=100; m.update();
-  CHECK(resultShown(m) && volumeShown(screenOf(m))==extractionOf(m).volumeMl() && durationShown(screenOf(m))==extractionOf(m).durationSeconds());
+  CHECK(resultShown(m) && volumeInTenths(screenOf(m)) && volumeShown(screenOf(m))==extractionOf(m).volumeTenths() && durationShown(screenOf(m))==extractionOf(m).durationSeconds());
   CHECK(arcWanted(screenOf(m))==0);
   // an interrupted flush: no arc either
   pushSelect(m,PUSH_SHORT); for(int i=0;i<15;i++){ t+=100; m.update(); } CHECK(arcWanted(screenOf(m))>0);
@@ -1282,7 +1282,7 @@ static void weighed(){
     CHECK(std::fabs(sum-cup)<1.0f); }
   // the scale is switched off while the result is shown: the weight of the coffee stays, still to the tenth
   for(int i=0;i<300;i++){ t+=10; m.update(); }
-  CHECK(resultShown(m) && !m.snapshot().scaleShown && volumeInGrams(screenOf(m)) && weightTenthsShown(screenOf(m))==extractionOf(m).volumeTenths() && weightShown(screenOf(m)));
+  CHECK(resultShown(m) && !m.snapshot().scaleShown && volumeInGrams(screenOf(m)) && volumeTagShown(screenOf(m))==PHASE_TAG_WEIGHT && volumeFieldShown(screenOf(m),volumeShown(screenOf(m)))==extractionOf(m).volumeTenths());
   // at rest too; a turn at rest shows the name of the profile for a moment, then the weight comes back
   for(int i=0;i<3500;i++){ t+=10; weigh(); m.update(); }
   CHECK(weightTenthsShown(screenOf(m))!=ScreenController::NO_WEIGHT);
@@ -2533,7 +2533,7 @@ static void journalCoffee(uint8_t seconds,uint16_t samplesOf,uint8_t bar0,uint16
   static uint8_t samples[CURVE_BYTES]; Journal j; JournalEntry e; memset(&e,0,sizeof(e));
   e.reason=END_TARGET; e.phase=EXTRACTION_RUNNING; e.duration=seconds; e.cupTenths=cupTenths; e.weighed=weighed; e.pressure=1;
   memset(samples,3,sizeof(samples)); for(uint16_t i=0;i<samplesOf;i++) samples[2*samplesOf+i]=(uint8_t)(bar0+i%50);
-  for(uint16_t i=0;i<samplesOf;i++) samples[(3+weighed)*samplesOf+i]=(uint8_t)wholeOfTenths(cupTenths);   // its setpoint: another one for each coffee
+  for(uint16_t i=0;i<samplesOf;i++) samples[(3+weighed)*samplesOf+i]=(uint8_t)((cupTenths+5)/10);   // its setpoint: another one for each coffee
   const uint8_t sequence=j.add(e); j.beginCurve(sequence,samples,samplesOf,weighed,true,false,true); j.flushCurve();
 }
 
@@ -2563,9 +2563,9 @@ static void pastCoffees(){
     run(m,20);
   };
   const auto shows=[&](CoffeeMachine&m,int volume,int seconds,const char*graph,bool grams=false){
-    const bool ok=m.snapshot().pastCoffee.open && m.snapshot().pastCoffee.ready && volumeShown(screenOf(m))==volume && durationShown(screenOf(m))==seconds &&
+    const bool ok=m.snapshot().pastCoffee.open && m.snapshot().pastCoffee.ready && volumeInTenths(screenOf(m)) && volumeShown(screenOf(m))==volume && durationShown(screenOf(m))==seconds &&
                   !resultShown(m) && !screenOf(m).profileScreen() && lastGraph()==graph && m.snapshot().pastCoffee.grams==grams &&
-                  (grams ? weightTenthsShown(screenOf(m))==424 : !weightShown(screenOf(m)));   // a weighed one to the tenth, one counted in whole ml
+                  !weightShown(screenOf(m)) && volumeTagShown(screenOf(m))==(grams ? PHASE_TAG_WEIGHT : PHASE_TAG_TENTHS);   // to the tenth, "36.4 g" or "36.5 ml"
     if(!ok) printf("shows %d %d %s (open %d)\n",volumeShown(screenOf(m)),durationShown(screenOf(m)),lastGraph().c_str(),m.snapshot().pastCoffee.open);
     return ok;
   };
@@ -2584,47 +2584,47 @@ static void pastCoffees(){
   journalCoffee(25,50,10,312); journalCoffee(40,80,20,424,true); journalCoffee(5,10,30,30); journalCoffee(30,60,30,328); journalCoffee(35,70,40,350);
   const char *const newest="graph(70,70,59) asked(35)", *const second="graph(60,60,39) asked(33)", *const third="graph(80,80,49) asked(42)", *const oldest="graph(50,50,59) asked(31)";
   CoffeeMachine m; t+=1000; m.begin(); run(m,2000); reads=graphs=0; calls.clear();
-  turn(m,-1); run(m,300); CHECK(shows(m,35,35,newest) && reads==2 && graphs==1 && !rowDrawn());   // the list, the coffee
-  turn(m,-1); run(m,300); CHECK(shows(m,33,30,second) && reads==3 && graphs==2);
-  calls.clear(); turn(m,-1); run(m,300); CHECK(shows(m,42,40,third,true));   // (the false start is skipped)
+  turn(m,-1); run(m,300); CHECK(shows(m,350,35,newest) && reads==2 && graphs==1 && !rowDrawn());   // the list, the coffee
+  turn(m,-1); run(m,300); CHECK(shows(m,328,30,second) && reads==3 && graphs==2);
+  calls.clear(); turn(m,-1); run(m,300); CHECK(shows(m,424,40,third,true));   // (the false start is skipped)
   { bool g=false; for(auto&c:calls) { int a,b,k,d; if(sscanf(c.c_str(),"vol(%d,%d,%d,%d)",&a,&b,&k,&d)==4 && a==424 && k==PHASE_TAG_WEIGHT) g=true; } CHECK(g); }
-  turn(m,-1); run(m,300); CHECK(shows(m,31,25,oldest));
-  { const int r=reads,g=graphs; turn(m,-1); run(m,300); CHECK(shows(m,31,25,oldest) && reads==r && graphs==g); }   // no other: it stays
+  turn(m,-1); run(m,300); CHECK(shows(m,312,25,oldest));
+  { const int r=reads,g=graphs; turn(m,-1); run(m,300); CHECK(shows(m,312,25,oldest) && reads==r && graphs==g); }   // no other: it stays
   // back towards the most recent one, then the rest screen: the end of that gesture does not open the profiles, the next one does
-  turn(m,1); run(m,300); CHECK(shows(m,42,40,third,true)); turn(m,1); run(m,300); turn(m,1); run(m,300); CHECK(shows(m,35,35,newest));
+  turn(m,1); run(m,300); CHECK(shows(m,424,40,third,true)); turn(m,1); run(m,300); turn(m,1); run(m,300); CHECK(shows(m,350,35,newest));
   calls.clear(); turn(m,1); CHECK(!m.snapshot().pastCoffee.open); turn(m,1); turn(m,1); run(m,300); CHECK(atRest(m) && rowDrawn() && graphsDrawn()==0);
   run(m,PAST_COFFEE_TURN_END_MS); turn(m,1); run(m,200); CHECK(screenOf(m).profileScreen() && settings(m).profile==1);
   run(m,4000); CHECK(atRest(m));
 
   // ---- quick turns: one reading of the list, then only the coffee they end on
   reads=graphs=0; calls.clear(); for(int i=0;i<3;i++){ turnActive(m,-1); run(m,30); } run(m,300);
-  CHECK(shows(m,42,40,third,true) && reads==2 && graphs==1);
-  turnActive(m,-1); run(m,20); turnActive(m,2); run(m,20); turnActive(m,-1); run(m,300); CHECK(shows(m,42,40,third,true) && reads<=3);
-  turnActive(m,-9); run(m,300); CHECK(shows(m,31,25,oldest));      // the notches that come together all count
+  CHECK(shows(m,424,40,third,true) && reads==2 && graphs==1);
+  turnActive(m,-1); run(m,20); turnActive(m,2); run(m,20); turnActive(m,-1); run(m,300); CHECK(shows(m,424,40,third,true) && reads<=3);
+  turnActive(m,-9); run(m,300); CHECK(shows(m,312,25,oldest));      // the notches that come together all count
   turnActive(m,9); run(m,30); CHECK(atRest(m)); run(m,600);
   turnActive(m,-1); turnActive(m,1); run(m,300); CHECK(atRest(m)); run(m,600);   // back before anything was read
 
   // ---- it stays PAST_COFFEE_SHOW_MS after the LAST action
-  turn(m,-1); run(m,PAST_COFFEE_SHOW_MS-2000); CHECK(shows(m,35,35,newest)); turn(m,-1); run(m,PAST_COFFEE_SHOW_MS-500); CHECK(shows(m,33,30,second));
+  turn(m,-1); run(m,PAST_COFFEE_SHOW_MS-2000); CHECK(shows(m,350,35,newest)); turn(m,-1); run(m,PAST_COFFEE_SHOW_MS-500); CHECK(shows(m,328,30,second));
   calls.clear(); run(m,1000); CHECK(atRest(m) && rowDrawn());
 
   // ---- a push of the encoder closes it, without a tare though the scale is there; its weight has left the screen meanwhile
   { const auto weigh=[&](int ms){ for(int i=0;i<ms/100;i++){ Serial.in+="w 12.3\n"; run(m,100); } };
     const auto push=[&](){ encSet(0,1); weigh(100); encSet(1,1); weigh(400); };
     weigh(3000); CHECK(m.snapshot().scaleShown && weightShown(screenOf(m)));
-    turn(m,-1); weigh(500); CHECK(shows(m,35,35,newest) && !weightShown(screenOf(m)));
+    turn(m,-1); weigh(500); CHECK(shows(m,350,35,newest) && !weightShown(screenOf(m)));
     Serial.out.clear(); push(); CHECK(!m.snapshot().pastCoffee.open && Serial.out.find("TARE")==std::string::npos && weightShown(screenOf(m)) && !inSettingsMode(m));
     push(); CHECK(Serial.out.find("TARE\n")!=std::string::npos);     // at rest it tares, as before
     run(m,3000); Serial.in.clear(); Serial.out.clear(); }
 
   // ---- the long push: the settings mode; the select button: the flush, and no coffee comes back after it; the steam switch
-  turn(m,-1); run(m,400); CHECK(shows(m,35,35,newest)); encSet(0,1); run(m,LONG_PUSH_MS+100); encSet(1,1); run(m,300);
+  turn(m,-1); run(m,400); CHECK(shows(m,350,35,newest)); encSet(0,1); run(m,LONG_PUSH_MS+100); encSet(1,1); run(m,300);
   CHECK(inSettingsMode(m) && !m.snapshot().pastCoffee.open && volumeShown(screenOf(m))==20 && activeParameter(m)==PARAMETER_VOLUME);
   encSet(0,1); run(m,LONG_PUSH_MS+100); encSet(1,1); run(m,600); CHECK(!inSettingsMode(m) && atRest(m));
-  turn(m,-1); run(m,400); CHECK(shows(m,35,35,newest)); calls.clear(); pins[PIN_SELECT_BUTTON]=0; run(m,100);
+  turn(m,-1); run(m,400); CHECK(shows(m,350,35,newest)); calls.clear(); pins[PIN_SELECT_BUTTON]=0; run(m,100);
   CHECK(m.snapshot().state==EXTRACTION_FLUSHING && PUMPON && !m.snapshot().pastCoffee.open); pins[PIN_SELECT_BUTTON]=1;
   for(int i=0;i<100 && m.snapshot().active;i++) run(m,100); run(m,300); CHECK(atRest(m) && graphsDrawn()==0);
-  turn(m,-1); run(m,400); CHECK(shows(m,35,35,newest)); pins[PIN_STEAM_SWITCH]=0; run(m,300);
+  turn(m,-1); run(m,400); CHECK(shows(m,350,35,newest)); pins[PIN_STEAM_SWITCH]=0; run(m,300);
   CHECK(m.snapshot().steaming && !m.snapshot().pastCoffee.open); pins[PIN_STEAM_SWITCH]=1; run(m,300); if(cooldownRunning(m)) { pushButton(m); releaseButton(m); } run(m,3000); CHECK(atRest(m));
 
   // ---- a setting that waits to be written, its moment falling on each pass of a recall: opened, read, drawn, closed
@@ -2636,7 +2636,7 @@ static void pastCoffees(){
   CHECK(shared==0);
 
   // ---- the settings replaced from the phone close it too (they are written at once, in the pass that closes it, as over a result: counted once)
-  turn(m,-1); run(m,400); CHECK(shows(m,35,35,newest)); Serial.in="s volume 20\n"; run(m,400); CHECK(atRest(m)); Serial.in.clear(); Serial.out.clear();
+  turn(m,-1); run(m,400); CHECK(shows(m,350,35,newest)); Serial.in="s volume 20\n"; run(m,400); CHECK(atRest(m)); Serial.in.clear(); Serial.out.clear();
   CHECK(shared==1 && !startedLate); shared=0;
 
   // ---- the start button: the pump in the very pass of the push, whatever the recall was doing: shown, waiting for the turns, reading
@@ -2659,7 +2659,7 @@ static void pastCoffees(){
   };
   journalCoffee(35,70,40,350);   // (the starts above are in the journal, too short for the list)
   brew(15); passWithPressure(m,1); turn(m,-1); passWithPressure(m,1); CHECK(m.snapshot().settlePending && !m.snapshot().pastCoffee.open && resultShown(m));   // not while the drops are counted
-  for(int i=0;i<300;i++) passWithPressure(m,1); CHECK(resultShown(m)); const int own=m.snapshot().pressureCurve.count, cup=extractionOf(m).volumeMl(), seconds=(int)extractionOf(m).durationSeconds();
+  for(int i=0;i<300;i++) passWithPressure(m,1); CHECK(resultShown(m)); const int own=m.snapshot().pressureCurve.count, cup=extractionOf(m).volumeTenths(), seconds=(int)extractionOf(m).durationSeconds();
   const std::string result=lastGraph();
   turn(m,-1); run(m,400); { const PastCoffee&p=m.snapshot().pastCoffee; CHECK(p.open && p.ready && p.volumeTenths==350 && p.durationSeconds==35 && p.curve.count==70 && !resultShown(m)); }
   turn(m,1); run(m,400); CHECK(shows(m,cup,seconds,result.c_str()) && m.snapshot().pastCoffee.curve.count==own);   // exactly the graph of its result
@@ -2747,8 +2747,11 @@ static void settledShownThenWritten(){
   CoffeeMachine m; t=1000; m.begin();
   for(int i=0;i<100;i++){ t+=10; m.update(); }
   pressStart(m); const unsigned long t0=t;
-  for(int i=0;i<3000 && extractionOf(m).isActive();i++){ t+=10; flowOf(m).in=(t-t0)*0.005f; flowOf(m).rate=300; m.update(); }
+  for(int i=0;i<3000 && extractionOf(m).isActive();i++){ t+=10; flowOf(m).in=(t-t0)*0.005f; flowOf(m).rate=300; m.update();
+    if(m.snapshot().active) CHECK(!volumeInTenths(screenOf(m)) && volumeShown(screenOf(m))==m.snapshot().volumeMl); }
   flowOf(m).rate=0;
+  // whole ml while it runs, the tenth from the very pass of the stop (the graph comes in the next one: the field is drawn once)
+  CHECK(!m.snapshot().active && volumeInTenths(screenOf(m)) && volumeTagShown(screenOf(m))==PHASE_TAG_TENTHS && volumeShown(screenOf(m))==extractionOf(m).volumeTenths());
   CHECK(extractionOf(m).settlePending() && busy(m));   // (its end counted, not shown yet or the water still coming: nothing from the console)
   const uint16_t atStop=extractionOf(m).volumeMl(); flowOf(m).in=flowOf(m).in+6.0f;   // the water of the stop
   bool seen=false;
@@ -2756,13 +2759,17 @@ static void settledShownThenWritten(){
     t+=10; const int ops=EEPROM.blockOps; m.update();
     if(!m.snapshot().settlePending){
       seen=true;
-      CHECK(m.snapshot().volumeMl>atStop && volumeShown(screenOf(m))==(int)extractionOf(m).volumeMl() && resultShown(m));
+      CHECK(m.snapshot().volumeMl>atStop && volumeInTenths(screenOf(m)) && volumeShown(screenOf(m))==(int)extractionOf(m).volumeTenths() && resultShown(m));
       CHECK(journalOf(m).writePending() && EEPROM.blockOps==ops);
     }
   }
   CHECK(seen);
   for(int i=0;i<100;i++){ t+=10; m.update(); }
   CHECK(!journalOf(m).writePending() && !busy(m));
+  // a flush over the result keeps the tenth; the target that comes back at the end is whole
+  startFlush(m); for(int i=0;i<20;i++){ t+=10; m.update(); } CHECK(m.snapshot().state==EXTRACTION_FLUSHING && volumeInTenths(screenOf(m)) && volumeShown(screenOf(m))==extractionOf(m).volumeTenths());
+  for(int i=0;i<3000 && m.snapshot().active;i++){ t+=10; m.update(); } CHECK(resultShown(m) && volumeInTenths(screenOf(m)));
+  for(int i=0;i<(int)(EXTRACTION_RESULT_DISPLAY_MS/10)+100;i++){ t+=10; m.update(); } CHECK(!resultShown(m) && !volumeInTenths(screenOf(m)) && volumeShown(screenOf(m))==20);
   printf("settled shown then written: ok\n");
 }
 

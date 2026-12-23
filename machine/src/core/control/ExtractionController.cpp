@@ -240,7 +240,7 @@ void ExtractionController::startWarm(uint32_t pressTime, uint16_t ml) {
     return;
   }
   onDemand_.beginWarm(ml, flushedMl, flushedPart);
-  outcome_.volumeTenths = (uint16_t)(flushedMl * 10.0f + 0.5f);
+  outcome_.volumeMl = flushedMl;
   if (fromFlush) {
     startedAt_ = flushStartedAt;   // the time of the flush is part of the duration too
     outcome_.durationSeconds = (uint16_t)((uint32_t)(millis() - startedAt_) / 1000UL);
@@ -273,7 +273,7 @@ void ExtractionController::stop(ExtractionState finalState) {
 
     // Final values
     outcome_.durationSeconds = (uint16_t)((uint32_t)(millis() - startedAt_) / 1000UL);
-    outcome_.volumeTenths = cupVolumeTenths();
+    outcome_.volumeMl = cupVolumeMl();
     outcome_.finalInMl = cup_.source().inMl();
     outcome_.finalOutMl = cup_.source().outMl();
   }
@@ -438,7 +438,7 @@ void ExtractionController::update(uint32_t now, uint16_t targetVolumeMl) {
 
   if ((uint32_t)(now - lastVolumeAt_) >= VOLUME_PERIOD_MS) {
     lastVolumeAt_ = now;
-    outcome_.volumeTenths = cupVolumeTenths();
+    outcome_.volumeMl = cupVolumeMl();
     predictWaterEnd(now, volumetric);
   }
 
@@ -645,13 +645,13 @@ float ExtractionController::netFlowMlPerSec() {
   return net > 0.0f ? net : 0.0f;
 }
 
-// The volume in the cup, in tenths of ml (see FlowVolume::cupTenths); outcome_.netMl keeps In - Out for the calibration
-uint16_t ExtractionController::cupVolumeTenths() {
+// The volume in the cup, not rounded (see FlowVolume::cupMl); outcome_.netMl keeps In - Out for the calibration
+float ExtractionController::cupVolumeMl() {
   outcome_.netMl = cup_.source().waterMl() + onDemand_.carriedMl();
   if (onDemand_.carriedMl() > 0.0f) {
-    return (uint16_t)(max(outcome_.netMl, 0.0f) * 10.0f + 0.5f);   // a warm up after a flush: all the water, no loss
+    return max(outcome_.netMl, 0.0f);   // a warm up after a flush: all the water, no loss
   }
-  return cup_.source().cupTenths(manual_);
+  return cup_.source().cupMl(manual_);
 }
 
 // Called on every pass. After the pump stopped at the end of the main phase, STOP_SETTLE_MS later the water that came after
@@ -671,7 +671,7 @@ void ExtractionController::settle(uint32_t now) {
     return;
   }
 
-  outcome_.volumeTenths = cupVolumeTenths();   // with the water that came after the stop (also brings outcome_.netMl up to date)
+  outcome_.volumeMl = cupVolumeMl();   // with the water that came after the stop (also brings outcome_.netMl up to date)
   outcome_.finalInMl = cup_.source().inMl();
   outcome_.finalOutMl = cup_.source().outMl();
   outcome_.settled = true;

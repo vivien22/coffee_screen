@@ -51,7 +51,7 @@ static void run(ScreenRig &sc, uint32_t ms) {
       sc.showLiveTemperature(t, 88.0 + (t / 1000 % 5) * 0.4);
       if (flushing && flushLeft > 0) {
         flushLeft--;
-        sc.showFlush(resultMl, flushLeft, true);
+        sc.showFlush(10 * resultMl + 5, flushLeft, true, true);
       }
     }
     sc.update(t);
@@ -61,12 +61,12 @@ static void run(ScreenRig &sc, uint32_t ms) {
 // PRE and WAIT: a phase of the pre-infusion starts (its tag appears, the previous one goes), READY: the result is over, the target volume and 0 s come back
 enum Op { PUSH, UP, EXTRACT, PRE, WAIT, READY };
 
-// An extraction ends: the result stays, and the flush starts (what the machine does through showExtractionProgress / showFlush)
+// An extraction ends: the result stays, and the flush starts (what the machine does through showResult / showFlush)
 static void apply(ScreenRig &sc, Op op) {
   if (op == EXTRACT) {
     sc.showExtractionStarted();
-    sc.showExtractionProgress(resultMl, 27);
-    sc.showFlush(resultMl, 5, true);
+    sc.showResult(10 * resultMl + 5, 27);
+    sc.showFlush(10 * resultMl + 5, 5, true, true);
     flushing = true;
     flushLeft = 5;
   } else if (op == PRE) {
@@ -81,7 +81,7 @@ static void apply(ScreenRig &sc, Op op) {
   } else if (op == PUSH) {
     if (flushing) {           // a double push skips the flush, then the next parameter is selected
       flushing = false;
-      sc.showExtractionProgress(resultMl, 27);
+      sc.showResult(10 * resultMl + 5, 27);
     }
     sc.selectNextParameter();
   } else {
@@ -119,7 +119,7 @@ int main() {
       run(sc, gaps[i]);
     }
     if (flushing) {
-      sc.showExtractionProgress(resultMl, 27);   // the flush is over (a blinking tag would show another phase at each look)
+      sc.showResult(10 * resultMl + 5, 27);   // the flush is over (a blinking tag would show another phase at each look)
     }
     flushing = false;
     // the same live temperature at the end, then everything settles
@@ -174,11 +174,11 @@ int main() {
     ScreenRig sc;
     ready(sc);
     sc.showExtractionStarted();
-    sc.showExtractionProgress(resultMl, 27);
+    sc.showResult(10 * resultMl + 5, 27);
     run(sc, 1000);
-    sc.showFlush(resultMl, 27, false);
+    sc.showFlush(10 * resultMl + 5, 27, false, true);
     run(sc, 1000);
-    sc.showFlush(resultMl, 5, false);
+    sc.showFlush(10 * resultMl + 5, 5, false, true);
     run(sc, SETTLE);
     const Picture got = snapshot();
     sc.enterStandby();

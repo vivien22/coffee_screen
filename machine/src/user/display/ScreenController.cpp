@@ -9,7 +9,7 @@ void ScreenController::begin(const DraftView &draft) {
   draft_ = &draft;
   profile_.begin(draft);
   shown_ = draft.active();
-  volumeShown_ = draft_->readyVolume();
+  setVolume(draft_->readyVolume());
   durationShown_ = draft_->readyDuration();
   temperatureShown_ = 0.0;
   temperatureErrorShown_ = false;   // the screen is filled again by beginDisplay()
@@ -367,7 +367,7 @@ void ScreenController::activate(ActiveParameter next, bool animate, bool modeCha
     temperatureShown_ = settings().temperature;   // the setpoint is shown while it is edited
   }
   if (shown_ == PARAMETER_VOLUME) {
-    volumeShown_ = draft_->readyVolume();                // the target volume, not the last extraction
+    setVolume(draft_->readyVolume());                    // the target volume, not the last extraction
     if (draft_->timed()) {
       durationShown_ = draft_->readyDuration();          // "Time": its target is the duration
     }
@@ -433,7 +433,7 @@ void ScreenController::parameterAdjusted(ActiveParameter active) {
   if (active == PARAMETER_VOLUME && draft_->timed()) {
     durationShown_ = settings().timeSeconds;
   } else if (active == PARAMETER_VOLUME) {
-    volumeShown_ = settings().volume;
+    setVolume(settings().volume);
   } else if (active == PARAMETER_TEMPERATURE) {
     temperatureShown_ = draft_->temperatureSetting(steaming_);
     if (steaming_) {
@@ -466,7 +466,7 @@ int16_t ScreenController::profileTurn(int16_t delta) {
 
 // The profile of the editor was changed by a turn (profileTurn())
 void ScreenController::profileChosen() {
-  volumeShown_ = draft_->readyVolume();       // the targets of this profile, for the usual screen that comes back
+  setVolume(draft_->readyVolume());           // the targets of this profile, for the usual screen that comes back
   durationShown_ = draft_->readyDuration();
 
   // While the screen goes dark, the one drawn in the dark will have the dots of the profile of the settings
@@ -559,7 +559,7 @@ void ScreenController::showHeaterState(bool on) {
 // An extraction starts: volume and duration start again at 0, without tag.
 void ScreenController::showExtractionStarted(bool keepArc) {
   leaveProfileScreen();   // (the usual screen comes back with the fast fade, the values of the extraction on it)
-  volumeShown_ = 0;
+  setVolume(0);
   durationShown_ = 0;
   volumeTagShown_ = PHASE_TAG_NONE;
   durationTagShown_ = PHASE_TAG_NONE;
@@ -575,17 +575,17 @@ void ScreenController::showReady() {
   showPressureGraph(PressureCurve(), 0);   // the result is over: the temperature row fades in with the others
   ring_.clear();                  // nothing is going on: no ring
   // The target volume, not the last extraction. The unit, the weight and the battery stay as they are.
-  fadeToValues(draft_->readyVolume(), draft_->readyDuration(), volumeInGrams_, weightTenths_, battery_);
+  fadeToValues(draft_->readyVolume(), false, draft_->readyDuration(), volumeInGrams_, weightTenths_, battery_);
 }
 
 void ScreenController::showPastCoffee(uint16_t volumeTenths, uint16_t durationSeconds, bool grams) {
   graph_.redraw();
   finishFades();   // from one coffee to the next: a row that was fading shows its final look, the next fade starts from it
-  fadeToValues((int16_t)((volumeTenths + 5) / 10), (int16_t)durationSeconds, grams, grams ? (int16_t)volumeTenths : NO_WEIGHT, NO_BATTERY);
+  fadeToValues((int16_t)volumeTenths, true, (int16_t)durationSeconds, grams, NO_WEIGHT, NO_BATTERY);
 }
 
 // The volume and the duration of something that does not run, no tag
-void ScreenController::fadeToValues(int16_t volume, int16_t duration, bool grams, int16_t weightTenths, int8_t battery) {
+void ScreenController::fadeToValues(int16_t volume, bool inTenths, int16_t duration, bool grams, int16_t weightTenths, int8_t battery) {
   // The rows that change (their tag, or their number: "27 s" -> "0 s") fade, as at a change of parameter. A row that is in a fade already
   // (a change of mode) goes on with it.
   const bool animate = canAnimate();
@@ -594,7 +594,7 @@ void ScreenController::fadeToValues(int16_t volume, int16_t duration, bool grams
     before[1].tag = PHASE_TAG_NONE;   // the tag is hidden by its blinking: nothing of it to fade out
   }
 
-  volumeShown_ = volume;
+  setVolume(volume, inTenths);
   durationShown_ = duration;
   volumeInGrams_ = grams;
   weightTenths_ = weightTenths;
@@ -611,9 +611,13 @@ void ScreenController::fadeToValues(int16_t volume, int16_t duration, bool grams
 }
 
 // The next four functions give the screen the values of the phase in progress, each with its tag.
-// Main extraction (or the final values of a finished one): volume and elapsed time, no tag.
+// Main extraction: volume and elapsed time, no tag.
 void ScreenController::showExtractionProgress(uint16_t volumeMl, uint16_t durationSeconds) {
   showExtractionValues(volumeMl, PHASE_TAG_NONE, durationSeconds, PHASE_TAG_NONE);
+}
+
+void ScreenController::showResult(uint16_t volumeTenths, uint16_t durationSeconds) {
+  showExtractionValues(volumeTenths, PHASE_TAG_NONE, durationSeconds, PHASE_TAG_NONE, true);
 }
 
 // Pre-infusion: the millilitres left to send, tag "PRE".
@@ -627,8 +631,8 @@ void ScreenController::showPreinfusionWait(uint16_t volumeMl, uint16_t secondsLe
 }
 
 // Flush: the tag "FLUSH" is fixed while waiting for the push, and blinks while flushing.
-void ScreenController::showFlush(uint16_t volumeMl, uint16_t secondsLeft, bool flushing) {
-  showExtractionValues(volumeMl, PHASE_TAG_NONE, secondsLeft, PHASE_TAG_FLUSH);
+void ScreenController::showFlush(uint16_t volume, uint16_t secondsLeft, bool flushing, bool inTenths) {
+  showExtractionValues(volume, PHASE_TAG_NONE, secondsLeft, PHASE_TAG_FLUSH, inTenths);
 
   // The tag blinks while flushing; it is shown again (and stops blinking) otherwise
   if (flushing) {
@@ -647,7 +651,7 @@ void ScreenController::showWarm(uint16_t volumeMl, uint16_t seconds) {
 // A whole field is redrawn when its tag changes; when only the number changes (countdown,
 // elapsed time, volume), the tag is left alone.
 // A tag that appears or disappears (PRE, WAIT, FLUSH) fades like a change of parameter (the look of the row changes).
-void ScreenController::showExtractionValues(uint16_t volumeValue, PhaseTag volumeTag, uint16_t durationValue, PhaseTag durationTag) {
+void ScreenController::showExtractionValues(uint16_t volumeValue, PhaseTag volumeTag, uint16_t durationValue, PhaseTag durationTag, bool inTenths) {
   const bool animate = (volumeTag != volumeTagShown_ || durationTag != durationTagShown_) && canAnimate();
   RowLook before[2];
   if (animate) {
@@ -660,14 +664,18 @@ void ScreenController::showExtractionValues(uint16_t volumeValue, PhaseTag volum
   }
 
   if (volumeTag != volumeTagShown_) {
-    volumeShown_ = (int16_t)volumeValue;
+    setVolume((int16_t)volumeValue, inTenths);
     volumeTagShown_ = volumeTag;
     if (!(animate && fadeRow(ROW_VOLUME, before[0], false))) {
       dirty_ |= DIRTY_VOLUME;
     }
+  } else if (inTenths != volumeInTenths_) {
+    volumeRoll_ = DigitRoll();                        // (its frames would be drawn over the other look)
+    setVolume((int16_t)volumeValue, inTenths);
+    dirty_ |= DIRTY_VOLUME_NUMBER;                    // the unit follows the look of the field, as for the weight of the scale
   } else if ((int16_t)volumeValue != volumeShown_) {
     volumeRoll_.request(volumeShown_);                // (a roll in progress ends at once, then the new one starts)
-    volumeShown_ = (int16_t)volumeValue;
+    setVolume((int16_t)volumeValue, inTenths);
     dirty_ |= DIRTY_VOLUME_NUMBER;
   }
   if (durationTag != durationTagShown_) {

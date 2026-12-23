@@ -212,8 +212,8 @@ class ExtractionController {
 
     // Values of the current (or last) extraction, final from the end of RUNNING. The duration is
     // counted from the push that started the extraction, so it includes the pre-infusion.
-    uint16_t volumeTenths() const { return outcome_.volumeTenths; }   // the volume in the cup, or its weight (weighed())
-    uint16_t volumeMl() const { return wholeOfTenths(outcome_.volumeTenths); }   // the same, whole
+    uint16_t volumeTenths() const { return outcome_.tenths(); }   // the volume in the cup, or its weight (weighed())
+    uint16_t volumeMl() const { return outcome_.wholeMl(); }   // the same, whole
     uint16_t durationSeconds() const { return outcome_.durationSeconds; }
 
     // Seconds left in the timed phase in progress, rounded up (5, 4, 3, 2, 1), updated by
@@ -327,7 +327,7 @@ class ExtractionController {
     void enterPhase(ExtractionState phase, uint32_t now);
 
     // Volume in the cup from the Volume, >= 0 (also keeps In - Out in the outcome)
-    uint16_t cupVolumeTenths();
+    float cupVolumeMl();
 
     // The water of the warm up counted so far (OnDemandWater.h): what ends it (update()), what its ring shows and what WaterEnd
     // predicts from

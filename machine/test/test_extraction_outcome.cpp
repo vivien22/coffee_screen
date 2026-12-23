@@ -5,7 +5,7 @@
 #include "TestSupport.h"
 
 static ExtractionOutcome good() {
-  ExtractionOutcome o; o.finishedNormally = true; o.volumeTenths = CALIBRATION_MIN_ML * 10; return o;
+  ExtractionOutcome o; o.finishedNormally = true; o.volumeMl = CALIBRATION_MIN_ML; return o;
 }
 
 int main() {
@@ -19,9 +19,13 @@ int main() {
     o.completed = o.degraded = o.settleCut = o.settled = true; o.endedBy(END_TARGET, 3);
     o.begin();
     CHECK(o.settled);                                                              // not taken yet: it stays
-    CHECK(o.volumeTenths == 0 && o.durationSeconds == 0 && o.netMl == 0 && o.finalInMl == 0 && o.finalOutMl == 0);
+    CHECK(o.volumeMl == 0 && o.durationSeconds == 0 && o.netMl == 0 && o.finalInMl == 0 && o.finalOutMl == 0);
     CHECK(o.endReason == END_NONE && o.endPhase == 3 && !o.finishedNormally && !o.completed && !o.degraded && !o.settleCut);
     o.endedBy(END_USER, 1); CHECK(o.endReason == END_USER && o.endPhase == 1); }   // and the next reason is taken
+
+  // the whole and the tenths are each rounded once, from the volume: the whole of 36.46 is not the one of its 36.5
+  { ExtractionOutcome o; o.volumeMl = 36.46f; CHECK(o.wholeMl() == 36 && o.tenths() == 365);
+    o.volumeMl = 36.52f; CHECK(o.wholeMl() == 37 && o.tenths() == 365); o.volumeMl = 99.96f; CHECK(o.wholeMl() == 100 && o.tenths() == 1000); }
 
   // calibratable: ended normally, AUTO, enough in the cup, nothing that makes its loss unusual
   { CHECK(good().calibratable(false, false));
@@ -30,7 +34,7 @@ int main() {
     ExtractionOutcome o = good(); o.finishedNormally = false; CHECK(!o.calibratable(false, false));   // an abort, an error
     o = good(); o.degraded = true; CHECK(!o.calibratable(false, false));                              // a pause, an "Auto" timeout
     o = good(); o.settleCut = true; CHECK(!o.calibratable(false, false));                             // the count after the stop cut short
-    o = good(); o.volumeTenths = CALIBRATION_MIN_ML * 10 - 10; CHECK(!o.calibratable(false, false)); }          // too little to learn from
+    o = good(); o.volumeMl = CALIBRATION_MIN_ML - 1; CHECK(!o.calibratable(false, false)); }          // too little to learn from
 
   printf(fails ? "%d FAIL\n" : "ALL OK\n", fails); return fails != 0;
 }

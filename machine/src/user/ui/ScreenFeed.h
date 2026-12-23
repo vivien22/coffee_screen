@@ -77,8 +77,7 @@ class ScreenFeed {
     bool arcOnDrops_ = false;         // the arc of a weighed extraction without a graph stays after its stop, while the drops are measured
     bool pastShown_ = false;          // a past coffee is on the screen...
     uint8_t pastSeen_ = 0;            // ...the one of this count (PastCoffee::changes)...
-    bool pastGrams_ = false;          // ...its unit, and its volume in tenths: the snapshot may hold the next one already, not ready yet
-    uint16_t pastTenths_ = 0;
+    bool pastGrams_ = false;          // ...and its unit: the snapshot may hold the next one already, not ready yet
     uint32_t targetShownUntil_ = 0;   // the target stays on the screen, not the weight of the scale, until then
     bool scaleBatteryShown_ = false;  // the battery of the scale is shown, until scaleBatteryUntil_
     uint32_t scaleBatteryUntil_ = 0;

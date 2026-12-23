@@ -313,6 +313,11 @@ The final volume and duration stay on the screen for 30 s, then the target value
 encoder to the right meanwhile opens the profile screen, to the left it shows the [coffee before](#the-past-coffees); CAL (weight of the cup) is set in the settings mode, see
 [calibration](#-cup-volume-and-calibration).
 
+The final volume is shown **to the tenth**, "36.5 ml" as "36.4 g" for a weighed extraction, from the stop on: the number the journal keeps
+(`cup`), without another rounding. While the extraction runs the volume is in whole ml, and so is the target at rest. "36.5 ml" is the widest
+value of the row: its number starts 2 px further left and its unit is 3 px closer than those of a whole volume, so "99.9 ml" ends within the
+100 px of the content (`VOLUME_TENTHS_X`, `VOLUME_TENTHS_UNIT_DX`). From 100 ml on the whole number is in small digits.
+
 During these 30 s the temperature row gives its place to a small **graph of the pressure** of the extraction (204 x 36 px, 3 px per
 bar, 12 bar at the top, a dotted line at 9 bar), as wide as the round screen allows: it is cut by a circle of 110 px of radius
 (`GRAPH_RADIUS`), 2 px inside the ring, so its upper corners are missing. Its width is the whole recorded extraction, tail included (one sample every
@@ -351,7 +356,7 @@ duration, the graph of its pressure and, in grey, its setpoint (asked by the use
 - The list: the extractions of the [journal](#the-journal-of-the-last-extractions) whose pressure curve is still in the data flash, of 10 s
   or more (`PAST_COFFEE_MIN_SECONDS`), whatever the profile. Without any, a turn to the left does nothing.
 
-A weighed coffee shows its weight to the tenth ("36.4 g"), a coffee counted by the flow sensors its volume in whole ml, as their results do.
+Its volume is to the tenth, as its result: "36.4 g" for a weighed coffee, "36.5 ml" for one counted by the flow sensors.
 Two things differ from the result: the unit is the one the extraction started with (a scale lost on the way still gives g), and the weight
 and the battery of a scale that is connected are hidden meanwhile.
 

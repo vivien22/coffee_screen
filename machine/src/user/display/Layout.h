@@ -143,11 +143,14 @@
 #define VOLUME_UNIT_BASELINE          141   // baseline of "ml"
 // baseline of "g" (the volume weighed by the scale): its tail goes 8 px under it, so it is 2 px higher than "ml" to stay in the zone
 #define VOLUME_GRAM_BASELINE          139
-#define VOLUME_ZONE_X                 83    // zone erased before each update: x 83 -> 240 (3 digits max, the drop is not touched)
+#define VOLUME_ZONE_X                 81    // zone erased before each update: x 81 -> 240 (3 digits max, the drop is not touched)
 #define VOLUME_ZONE_Y                 99    // y 99 -> 147 (the tail of the "g"; the duration zone starts at 148)
-#define VOLUME_ZONE_WIDTH             157
+#define VOLUME_ZONE_WIDTH             159
 #define VOLUME_ZONE_HEIGHT            49
 #define VOLUME_UNIT_DX                4     // offset of "ml" from the end of the number
+// "36.5 ml" (the result) is the widest value: 2 px further left and its unit closer, so that "99.9 ml" ends within the 100 px of the content
+#define VOLUME_TENTHS_X               82
+#define VOLUME_TENTHS_UNIT_DX         1
 // The profile screen (asked by the user 2026-12-06, variant B of the previews): a turn of the encoder to the right at rest replaces the whole screen
 // (backlight fade) by "PROFILE" in orange, the short name of the profile in the middle and one dot per profile under it (the chosen one
 // orange and larger). Everything centred on x = 120 and inside the radius 100 of the content.

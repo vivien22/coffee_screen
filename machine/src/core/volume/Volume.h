@@ -13,9 +13,6 @@
 #pragma once
 #include <stdint.h>
 
-// The whole ml (or g) shown for a volume in tenths: the nearest
-inline uint16_t wholeOfTenths(uint16_t tenths) { return (uint16_t)((tenths + 5) / 10); }
-
 class Volume {
   public:
     virtual ~Volume() {}
@@ -44,9 +41,9 @@ class Volume {
     virtual float inMl() = 0;
     virtual float outMl() = 0;
 
-    // Water in the cup: the water, minus what does not reach the cup (not in MANUAL: manual is true). In tenths of ml (or of g, weighed),
-    // rounded, never below 0. The second one is not rounded and can be negative.
-    virtual uint16_t cupTenths(bool manual) = 0;
+    // Water in the cup: the water, minus what does not reach the cup (not in MANUAL: manual is true). In ml (or in g, weighed), not
+    // rounded: whoever shows or keeps it rounds it, once. The first one is never below 0, the second one can be.
+    virtual float cupMl(bool manual) = 0;
     virtual float cupLiveMl(bool manual) = 0;
 
     // ----- The stop before the target -----

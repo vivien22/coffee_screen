@@ -38,6 +38,7 @@ struct ScreenControllerTestAccess {
   static uint8_t arcShown(const ScreenController &screen) { return ProgressRingTestAccess::arcShown(screen.ring_); }     // segments drawn
   static bool holdArc(const ScreenController &screen) { return ProgressRingTestAccess::holdArc(screen.ring_); }          // the ring shows the hold of the encoder
   static int16_t volumeShown(const ScreenController &screen) { return screen.volumeShown_; }
+  static bool volumeInTenths(const ScreenController &screen) { return screen.volumeInTenths_; }   // volumeShown is in tenths: a result
   static int16_t durationShown(const ScreenController &screen) { return screen.durationShown_; }
   static PhaseTag durationTagShown(const ScreenController &screen) { return screen.durationTagShown_; }
   static PhaseTag volumeTag(const ScreenController &screen) { return screen.volumeTag(); }   // the tag of the volume field as it is drawn
@@ -69,6 +70,7 @@ static inline int16_t durationShown(const ScreenController &screen) { return Scr
 static inline PhaseTag durationTagShown(const ScreenController &screen) { return ScreenControllerTestAccess::durationTagShown(screen); }
 static inline PhaseTag volumeTagShown(const ScreenController &screen) { return ScreenControllerTestAccess::volumeTag(screen); }
 static inline int16_t volumeFieldShown(const ScreenController &screen, int16_t volume) { return ScreenControllerTestAccess::volumeField(screen, volume); }
+static inline bool volumeInTenths(const ScreenController &screen) { return ScreenControllerTestAccess::volumeInTenths(screen); }
 static inline bool weightShown(const ScreenController &screen) { return ScreenControllerTestAccess::weightShown(screen); }
 static inline int16_t weightTenthsShown(const ScreenController &screen) { return ScreenControllerTestAccess::weightTenths(screen); }
 static inline int8_t scaleBatteryShown(const ScreenController &screen) { return ScreenControllerTestAccess::battery(screen); }

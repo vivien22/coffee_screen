@@ -84,6 +84,23 @@ int main() {
   CHECK(ml.y1 == VOLUME_UNIT_BASELINE + 1 || ml.y1 == VOLUME_UNIT_BASELINE);                              // on its baseline
   CHECK(onlyColorsOf(COLOR_TEXT));
 
+  // the volume of a result, to the tenth: "36.5 ml" as "36.4 g", whatever the digits it stays in the circle of 100 px where the content goes
+  for (const PhaseTag tag : {PHASE_TAG_TENTHS, PHASE_TAG_WEIGHT}) {
+    float farthest = 0; int right = 0;
+    for (int tenths = 0; tenths < 10000; tenths += tenths < 1000 ? 1 : 37) {
+      beginDisplay(); drawVolume((uint16_t)tenths, TEXT_SIZE_LARGE, tag, true);
+      for (int y = VOLUME_ZONE_Y; y < VOLUME_ZONE_Y + VOLUME_ZONE_HEIGHT; y++) for (int x = 239; x > 120; x--) if (frameBuffer[y * 240 + x] != COLOR_BG) {
+        const float r = sqrtf((x + 0.5f - 120) * (x + 0.5f - 120) + (y + 0.5f - 120) * (y + 0.5f - 120));
+        if (tenths < 1000 && r > farthest) farthest = r;
+        if (tenths < 1000 && x > right) right = x;
+        CHECK(r <= 118.0f);   // (100 ml and more: small digits, on the screen)
+        break;
+      }
+    }
+    printf("%s up to 99.9: right edge x %d, %.1f px from the centre\n", tag == PHASE_TAG_TENTHS ? "ml" : "g", right, farthest);
+    CHECK(farthest <= 100.0f);
+  }
+
   beginDisplay(); drawDuration(5, TEXT_SIZE_SMALL, PHASE_TAG_NONE, true);
   Ink s = inkIn(DURATION_X + DIGIT_CELL_SMALL, DURATION_ZONE_Y, 240, DURATION_ZONE_Y + DURATION_ZONE_HEIGHT);
   CHECK(s.valid && s.x0 >= DURATION_X + DIGIT_CELL_SMALL + DURATION_UNIT_DX && s.x1 - s.x0 > 10 && s.x1 - s.x0 < 24);   // "s"

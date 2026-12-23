@@ -111,9 +111,9 @@ int main(int argc, char **argv) {
   { ScreenRig sc; ready(sc); sc.showExtractionStarted(); sc.showPreinfusion(7, 3); sc.showWaterSent(33); redraw(sc); save("auto-preinfusion"); }
   { ScreenRig sc; ready(sc); sc.showExtractionStarted(); sc.showPreinfusionWait(10, 4); sc.showWaterSent(40, 1.0f); redraw(sc); save("auto-wait"); }
   { ScreenRig sc; ready(sc); sc.showExtractionStarted(); sc.showExtractionProgress(26, 19); sc.showWaterSent(76, 5.0f); redraw(sc); save("auto-running"); }
-  { ScreenRig sc; ready(sc); sc.showExtractionStarted(); sc.showExtractionProgress(40, 31);
+  { ScreenRig sc; ready(sc); sc.showExtractionStarted(); sc.showResult(401, 31);
     PressureCurve curve = usualCurve(); curve.setpoints = adaptiveSetpoints(); sc.showPressureGraph(curve, curve.count); redraw(sc); save("auto-result"); }
-  { ScreenRig sc; ready(sc); sc.showExtractionStarted(); sc.showFlush(40, 4, true); sc.showArcProgress(0.2f); redraw(sc); save("auto-flushing"); }
+  { ScreenRig sc; ready(sc); sc.showExtractionStarted(); sc.showFlush(401, 4, true, true); sc.showArcProgress(0.2f); redraw(sc); save("auto-flushing"); }
   // Weighed by the scale: the volume is in g
   { ScreenRig sc; ready(sc); sc.showVolumeInGrams(true); sc.showExtractionStarted(); sc.showExtractionProgress(31, 24); sc.showWeight(314); sc.showWaterSent(70, 5.0f);
     redraw(sc); save("auto-running-weighed"); }

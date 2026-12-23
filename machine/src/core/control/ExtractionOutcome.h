@@ -13,12 +13,13 @@
 #include <stdint.h>
 #include "../../common/config/Config.h"
 #include "../storage/Journal.h"   // EndReason
-#include "../volume/Volume.h"     // wholeOfTenths()
 
 struct ExtractionOutcome {
-  uint16_t volumeTenths = 0;      // estimated volume in the cup, in tenths of ml (of g when it was weighed)
+  float volumeMl = 0.0f;          // estimated volume in the cup, never below 0 (in g when it was weighed). Not rounded: see the two below
+  uint16_t wholeMl() const { return (uint16_t)(volumeMl + 0.5f); }           // each is rounded once, from the volume itself: the whole
+  uint16_t tenths() const { return (uint16_t)(volumeMl * 10.0f + 0.5f); }    // of 36.46 is 36, not the 37 its 36.5 would give
   uint16_t durationSeconds = 0;   // from the push that started it, the pre-infusion included, the pauses left out
-  float netMl = 0.0f;             // In - Out when volumeTenths was last computed
+  float netMl = 0.0f;             // In - Out when volumeMl was last computed
   float finalInMl = 0.0f;         // In and Out when the volume was last made final (the stop, then the water after it)
   float finalOutMl = 0.0f;
 
@@ -34,7 +35,7 @@ struct ExtractionOutcome {
   // A new extraction starts. The phase of the last end and `settled` are LEFT as they are: the first is written with the next
   // reason; the second is given once to whoever asks, and one that nobody took stays true across the start.
   void begin() {
-    volumeTenths = 0;
+    volumeMl = 0.0f;
     durationSeconds = 0;
     netMl = 0.0f;
     finalInMl = finalOutMl = 0.0f;
@@ -58,6 +59,6 @@ struct ExtractionOutcome {
   // Not a MANUAL one, not one that went on in a degraded way (its loss says nothing of a normal one), not one whose count after the
   // stop was cut short (a few grams short of the cup), not one whose cup was estimated (the scale disturbed).
   bool calibratable(bool manual, bool estimated) const {
-    return finishedNormally && !manual && !degraded && !settleCut && !estimated && wholeOfTenths(volumeTenths) >= CALIBRATION_MIN_ML;
+    return finishedNormally && !manual && !degraded && !settleCut && !estimated && wholeMl() >= CALIBRATION_MIN_ML;
   }
 };

@@ -131,6 +131,8 @@ class ScreenController {
     bool compact() const { return compact_; }   // read by the tests only
     void showExtractionStarted(bool keepArc = false);   // keepArc: a warm up that goes on from a flush
     void showExtractionProgress(uint16_t volumeMl, uint16_t durationSeconds);
+    // The final values of an extraction: the volume to the tenth, "36.5 ml" (or "36.4 g", see showVolumeInGrams())
+    void showResult(uint16_t volumeTenths, uint16_t durationSeconds);
 
     // The progress arc around the screen (AUTO only): netMl is the water that went through the machine (In - Out); the arc is complete when it
     // reaches the target volume plus the loss. Call it on every pass of an extraction; the arc stays as it is after the last call and goes
@@ -165,15 +167,15 @@ class ScreenController {
     // In MANUAL mode the volume is 0 (no target).
     void showReady();
 
-    // A past coffee, as its result: its volume and its duration, no tag; grams: it was weighed, shown to the tenth ("36.4 g"). The rows that change fade; the graph is given
+    // A past coffee, as its result: its volume and its duration, no tag; grams: it was weighed. The rows that change fade; the graph is given
     // by showPressureGraph(), as the one of a result. What the scale says now (weight, battery) leaves the volume field: the caller
     // gives none of them while it is shown.
     void showPastCoffee(uint16_t volumeTenths, uint16_t durationSeconds, bool grams);
 
     // Flush: the "FLUSH" tag is shown after the duration. While waiting for the push the duration is
     // the one of the extraction; while flushing it counts down the seconds left in the flush and
-    // the tag blinks (flushing = true). The volume shown is the one of the extraction.
-    void showFlush(uint16_t volumeMl, uint16_t secondsLeft, bool flushing);
+    // the tag blinks (flushing = true). The volume shown is the one of the extraction; inTenths: it is given in tenths, as its result.
+    void showFlush(uint16_t volume, uint16_t secondsLeft, bool flushing, bool inTenths = false);
 
     // Warm up of the cup: the volume and the duration, the "WARM" tag blinking after the duration.
     void showWarm(uint16_t volumeMl, uint16_t seconds);
@@ -207,7 +209,13 @@ class ScreenController {
     PhaseTag volumeTag() const {
       return batteryShown() ? PHASE_TAG_BATTERY
              : weightShown() ? PHASE_TAG_WEIGHT
-             : (volumeTagShown_ == PHASE_TAG_NONE && volumeInGrams_) ? PHASE_TAG_GRAMS : volumeTagShown_;
+             : volumeTagShown_ != PHASE_TAG_NONE ? volumeTagShown_
+             : volumeInTenths_ ? (volumeInGrams_ ? PHASE_TAG_WEIGHT : PHASE_TAG_TENTHS)
+             : volumeInGrams_ ? PHASE_TAG_GRAMS : PHASE_TAG_NONE;
+    }
+    void setVolume(int16_t value, bool inTenths = false) {
+      volumeShown_ = value;
+      volumeInTenths_ = inTenths;
     }
 
     enum DirtyFlags : uint8_t {
@@ -232,8 +240,8 @@ class ScreenController {
     uint8_t dirtyOfSetting(ActiveParameter parameter) const;   // the part of the screen that shows a parameter being set
     // The tags of the duration field that blink while the water runs
     static bool blinkingTag(uint8_t tag) { return tag == PHASE_TAG_FLUSH || tag == PHASE_TAG_WARM; }
-    void fadeToValues(int16_t volume, int16_t duration, bool grams, int16_t weightTenths, int8_t battery);   // without tag
-    void showExtractionValues(uint16_t volumeValue, PhaseTag volumeTag, uint16_t durationValue, PhaseTag durationTag);
+    void fadeToValues(int16_t volume, bool inTenths, int16_t duration, bool grams, int16_t weightTenths, int8_t battery);   // without tag
+    void showExtractionValues(uint16_t volumeValue, PhaseTag volumeTag, uint16_t durationValue, PhaseTag durationTag, bool inTenths = false);
 
     const DraftView *draft_ = nullptr;   // the settings being edited and the parameter selected: the interface's, read only
     const Settings &settings() const { return draft_->settings(); }   // working values (may not be saved)
@@ -242,7 +250,8 @@ class ScreenController {
     ActiveParameter shown_ = PARAMETER_VOLUME;
 
     // What each field shows
-    int16_t volumeShown_ = 0;
+    int16_t volumeShown_ = 0;                       // written by setVolume(), with its unit:
+    bool volumeInTenths_ = false;                   // the volume of a result, in tenths; every other one (running, target, setting) is whole
     int16_t durationShown_ = 0;
     PhaseTag volumeTagShown_ = PHASE_TAG_NONE;     // tag drawn in the volume field
     bool volumeInGrams_ = false;                    // see showVolumeInGrams()

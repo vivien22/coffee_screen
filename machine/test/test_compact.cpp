@@ -115,7 +115,8 @@ static void selectTemperature(ScreenRig &sc) {
 static void feed(ScreenRig &sc, const State &s) {
   sc.showVolumeInGrams(s.past ? s.pastGrams : s.weight != ScreenController::NO_WEIGHT);
   sc.showWeight(s.past ? ScreenController::NO_WEIGHT : s.weight);
-  if (!s.ready) sc.showExtractionProgress(26, 19);
+  if (!s.ready && s.extracting) sc.showExtractionProgress(26, 19);
+  if (!s.ready && !s.extracting) sc.showResult(264, 19);
   sc.showPressureGraph(curveOf(s), s.total, s.awaited);
   if (s.error) sc.showTemperatureError(); else sc.showLiveTemperature(t, s.celsius);
   sc.showHeaterState(s.heater);
@@ -354,6 +355,7 @@ int main() {
         case 4: s.error = !s.error; break;
         default: s.heater = !s.heater; break;
       }
+      if (s.extracting) sc.showExtractionProgress(26, 19); else sc.showResult(264, 19);
       if (s.error) sc.showTemperatureError(); else sc.showLiveTemperature(t, s.celsius);
       sc.showHeaterState(s.heater);
       sc.showPressure(t, true, s.extracting, s.bar, s.valid);
@@ -467,7 +469,7 @@ int main() {
           sc.leaveProfileScreen();
           if (s.past) { s.awaited = true; for (int i = rand() % 4; i > 0; i--) { feed(sc, s); run(sc, 1); } s.awaited = false; }
           s.ready = s.past = true;
-          s.pastVolume = rand() % 3 ? 20 + rand() % 60 : 40; s.pastSeconds = rand() % 3 ? 10 + rand() % 90 : 0; s.pastGrams = rand() % 2;
+          s.pastVolume = rand() % 3 ? 200 + rand() % 600 : 400; s.pastSeconds = rand() % 3 ? 10 + rand() % 90 : 0; s.pastGrams = rand() % 2;
           s.graph = rand() % 4; s.samples = rand() % 2 ? 60 : 2 + rand() % 178;
           s.setpoint = rand() % 5 - 1;
           s.total = s.samples;
