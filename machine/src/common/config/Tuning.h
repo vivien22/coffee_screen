@@ -349,11 +349,11 @@
 #define PRESSURE_FAULT_WINDOWS        5         // that many windows in a row (100 ms) make a fault of the sensor
 // Overpressure (asked by the user 2026-12-06): the transducer is rated 12 bar and the pump can give much more. Over the range
 // (PRESSURE_FAULT_HIGH_RATIO) while the pump runs counts too (PressureSensor::saturated()). That many windows in a
-// row at or over PRESSURE_MAX_BAR (60 ms: not a single spike) stop the pump EVERYWHERE (extraction, MANUAL, flush, warm up, cooldown)
-// with the error of the no-water safety (the drop blinks), but only a reboot clears it; it is written in the journal (OVERPRESSURE).
+// row at or over PRESSURE_MAX_BAR (100 ms: a short peak is tolerated) stop the pump EVERYWHERE (extraction, MANUAL, flush, warm up,
+// cooldown) with the error of the no-water safety (the drop blinks), but only a reboot clears it; it is written in the journal (OVERPRESSURE).
 // The 20 ms windows are compared, not the filtered pressure (the filter overshoots the end of a ramp a little).
 #define PRESSURE_MAX_BAR              12.0f     // the top of the range of the transducer (asked by the user 2026-12-11)
-#define PRESSURE_MAX_WINDOWS          3
+#define PRESSURE_MAX_WINDOWS          5         // (asked by the user 2026-12-23, 3 before: the machine locked during a cooldown)
 // The Kalman filter (drivers/PressureFilter.h). RETUNED on the machine 2026-12-11 (asked by the user) from "c filter": against the closed
 // valve the raw windows have only 8 mbar of noise (second differences), and the values of GaggiMate (R 0.01 / Q 0.5, kept at first as
 // settings proven elsewhere) assume 100 mbar: 138 ms behind on the rise (0.3 bar of mean error), for nothing. Replaying the recorded

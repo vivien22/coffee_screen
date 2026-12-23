@@ -548,8 +548,11 @@ entries: add the new one and mark the old one superseded.
 - **2026-12-06, decided by the user; coded before the transducer arrived.** Pumps `pressure` / `flow` with limits and transitions
   (`pump/PressureControl`: feedforward + PID on a drive mapped to `PUMP_START_LEVEL`..100 %). Without a valid pressure: pressure
   targets are never reached, a pressure pump runs at 100 %. The gains were GUESSES from a simulation when written.
-- **2026-12-06, asked by the user.** Overpressure: 3 windows (60 ms) at or over `PRESSURE_MAX_BAR` stop the pump EVERYWHERE and lock
-  it until a reboot; journalled. The limit is 12 bar (11 until 2026-12-11, asked by the user); since 2026-12-11 (asked) a reading
+- **2026-12-23, asked by the user.** Overpressure: `PRESSURE_MAX_WINDOWS` is 5 (100 ms), 3 before. The machine locked during a
+  COOLDOWN: its last step pumps with the valve closed, so the pressure sits at the OPV, close to the 12 bar of the lock. The owner
+  chose to tolerate a longer peak rather than raise `PRESSURE_MAX_BAR`, already the top of the range of the transducer.
+- **2026-12-06, asked by the user.** Overpressure: 3 windows (60 ms; 5 since 2026-12-23, above) at or over `PRESSURE_MAX_BAR`
+  stop the pump EVERYWHERE and lock it until a reboot; journalled. The limit is 12 bar (11 until 2026-12-11, asked by the user); since 2026-12-11 (asked) a reading
   over the range while the pump runs counts too.
 - **2026-12-11, asked by the user.** The OPV step of the calibration stops at 11.5 bar (10.5 before).
 - **2026-12-22, asked by the user.** The In sensor is corrected by a straight line of its flow plus a term of the pressure
