@@ -480,7 +480,7 @@ with the scale): `graph` is the longer of its two drawings. `recall` is the long
 is then in `/console?since=0`, the last one. A further line says what the temperature probe gave since the previous `p`:
 `PROBE ok | config 0xC1 test 0x00 | 40 readings, 0 faults (bits 0x00), 0 out of range | 93.1 to 93.4 C | last rtd 0x2E4C` (config: the
 register of the MAX31865 read back, 0xC1 = bias, continuous conversion, 50 Hz filter; test: the result of its fault detection of the
-inputs, run at that moment; the raw temperatures, without the offset; the fault bits of the MAX31865: 0x80 RTD high, 0x40 RTD low, 0x20 / 0x10 REFIN-, 0x08 RTDIN-, 0x04 over / under voltage; a
+inputs, run at that moment, the next reading of the probe coming 250 ms after it; the raw temperatures, without the offset; the fault bits of the MAX31865: 0x80 RTD high, 0x40 RTD low, 0x20 / 0x10 REFIN-, 0x08 RTDIN-, 0x04 over / under voltage; a
 last rtd of 0x0000 or 0xFFFF means the chip does not answer). When readings were out of range (`VALID_TEMPERATURE_MIN` / `MAX`,
 `src/common/config/Config.h`), one line follows for each of the 8 first ones since the start (the first of them made the probe invalid; they are kept
 until the reboot, `p` does not erase them): `PROBE out 1/7 | 12 s | rtd 0x0000 | 0.0 ohm | -245.0 C` (first of 7 seen since the start,

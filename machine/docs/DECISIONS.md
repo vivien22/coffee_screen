@@ -549,6 +549,9 @@ entries: add the new one and mark the old one superseded.
 - **2026-12-05, asked by the user.** A probe fault is ONE faulty reading, latched until the reboot (3 in a row before): a white,
   larger "ERR" in place of the temperature, heater off.
 
+- **2026-12-24, found by a review; never seen on the machine.** After the command `p`, the probe is read again one period (250 ms) after the
+  restart of its conversion. The diagnosis stops the conversion, and the register could be read later in the same pass, before the first
+  new one was over: a single bad reading latches "ERR" and turns the heater off until the reboot.
 - **2026-12-23, decided by the user after a try on the machine: the setting of the coffee temperature is bounded** (`BREWING_TEMPERATURE_MIN`
   / `_MAX`). It reverses "no cap of the setpoint" for the coffee only: the steaming temperature is still set by hand up to 150, and no
   safety changes. The values, 85 and 100 °C, are the range of the gauge the user had chosen; to be confirmed by the user. The limits hold for

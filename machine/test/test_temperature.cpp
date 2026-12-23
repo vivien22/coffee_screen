@@ -54,6 +54,21 @@ int main(){
     s.takeDiagnosis(text,sizeof(text));
     CHECK(std::string(text)=="PROBE ERR | config 0x00 test 0x00 | 0 readings, 0 faults (bits 0x00), 0 out of range | last rtd 0x0000");
   }
+  // The diagnosis restarts the conversion: the register is not read before a whole period has passed since, not even later in the same
+  // pass, whose `now` is older than the diagnosis. What it holds meanwhile is not a measurement: one bad reading would latch "ERR".
+  // (also across the wrap of millis())
+  for(uint32_t start : {1000u, 0xFFFFFFFFu-3u}){
+    const double A=3.9083e-3,B=-5.775e-7; const double r=RNOMINAL*(1+A*93+B*93*93);
+    const uint16_t good=(uint16_t)(((uint16_t)(r/RREF*32768.0+0.5))<<1);
+    rtdRegister=good; TemperatureSensor s(6); t=(uint32_t)(start-SENSOR_PERIOD_MS); s.begin(); CHECK(s.isValid());
+    const uint32_t now=start;                                      // a reading is due in this pass
+    t=(uint32_t)(now+5); char text[160]; s.takeDiagnosis(text,sizeof(text));
+    const uint32_t restartedAt=(uint32_t)t;
+    rtdRegister=0;                                                 // the conversion is not over
+    s.update(now); CHECK(s.isValid());
+    s.update((uint32_t)(restartedAt+SENSOR_PERIOD_MS-1)); CHECK(s.isValid());
+    rtdRegister=(uint16_t)(32767u<<1); s.update((uint32_t)(restartedAt+SENSOR_PERIOD_MS)); CHECK(!s.isValid());   // then it is read again
+  }
   // The readings out of range are kept: the first ones since the start, whatever the diagnoses taken meanwhile
   {
     char line[160]; char text[160];

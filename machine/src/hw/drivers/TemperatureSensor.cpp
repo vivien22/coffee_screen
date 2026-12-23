@@ -102,9 +102,10 @@ void TemperatureSensor::begin() {
   sample(millis());
 }
 
-// Reads every SENSOR_PERIOD_MS.
+// Reads every SENSOR_PERIOD_MS. The difference is signed: the stamp of a diagnosis (testInputs()) may be later than the `now` of the pass,
+// where an unsigned one would wrap to 49 days and read at once.
 void TemperatureSensor::update(uint32_t now) {
-  if ((uint32_t)(now - lastSampleAt_) < SENSOR_PERIOD_MS) {
+  if ((int32_t)(now - lastSampleAt_) < (int32_t)SENSOR_PERIOD_MS) {
     return;
   }
   sample(now);
@@ -161,7 +162,8 @@ void TemperatureSensor::sample(uint32_t now) {
 }
 
 // The automatic fault detection of the MAX31865: it checks the voltages of the inputs (open or shorted probe, wrong wiring). The
-// conversion stops for it (a few ms); the next reading comes one conversion later.
+// conversion stops for it (a few ms) and starts again: the next reading comes SENSOR_PERIOD_MS after that, never in the middle of the first
+// conversion (a single bad reading turns the heater off until the reboot).
 uint8_t TemperatureSensor::testInputs() {
   const uint8_t config = baseConfig();
   writeRegister(csPin_, REG_CONFIG, (uint8_t)((config & ~CONFIG_AUTO_CONVERT) | CONFIG_FAULT_TEST));
@@ -170,6 +172,7 @@ uint8_t TemperatureSensor::testInputs() {
   }
   const uint8_t fault = readRegister8(csPin_, REG_FAULT_STATUS);
   writeRegister(csPin_, REG_CONFIG, config | CONFIG_FAULT_CLEAR);
+  lastSampleAt_ = millis();   // (not the `now` of the pass: the answers already printed in it may have taken long)
   return fault;
 }
 
