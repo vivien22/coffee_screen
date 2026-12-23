@@ -154,7 +154,9 @@ void UsbCdcHost::openDevice(uint8_t address) {
   setStatus("serial line open", device);
 
   // The line coding first; the control lines and the reading follow in onControlDone()
-  sendControl(REQUEST_SET_LINE_CODING, 0, LINE_CODING, sizeof(LINE_CODING));
+  if (!sendControl(REQUEST_SET_LINE_CODING, 0, LINE_CODING, sizeof(LINE_CODING))) {
+    readFailed();   // no callback would come to go on: closed and opened again
+  }
 }
 
 bool UsbCdcHost::sendControl(uint8_t request, uint16_t value, const uint8_t *data, uint16_t length) {
@@ -185,7 +187,9 @@ void UsbCdcHost::onControlDone(usb_transfer_t *transfer) {
 
   const usb_setup_packet_t *setup = reinterpret_cast<const usb_setup_packet_t *>(transfer->data_buffer);
   if (setup->bRequest == REQUEST_SET_LINE_CODING) {
-    host.sendControl(REQUEST_SET_CONTROL_LINE_STATE, LINE_DTR_RTS, nullptr, 0);   // the R4 only talks with DTR
+    if (!host.sendControl(REQUEST_SET_CONTROL_LINE_STATE, LINE_DTR_RTS, nullptr, 0)) {   // the R4 only talks with DTR
+      host.readFailed();
+    }
     return;
   }
 
@@ -196,6 +200,9 @@ void UsbCdcHost::onControlDone(usb_transfer_t *transfer) {
   host.in_->context = &host;
   host.inBusy_ = usb_host_transfer_submit(host.in_) == ESP_OK;
   host.connected_ = host.inBusy_;
+  if (!host.inBusy_) {
+    host.readFailed();   // nothing would ever be read
+  }
 }
 
 void UsbCdcHost::onInDone(usb_transfer_t *transfer) {
@@ -221,8 +228,9 @@ void UsbCdcHost::onInDone(usb_transfer_t *transfer) {
   }
 }
 
-// The reading stopped while the device is still plugged: it is closed by the client task (as if it were gone, once its transfers are
-// back) and opened again after REOPEN_DELAY_MS, which gives it new endpoints. Not for ever: a device that keeps failing is left closed.
+// The reading stopped, or could not start, while the device is still plugged: it is closed by the client task (as if it were gone, once
+// its transfers are back) and opened again after REOPEN_DELAY_MS, which gives it new endpoints. Not for ever: a device that keeps failing
+// is left closed.
 void UsbCdcHost::readFailed() {
   connected_ = false;
   if (reopens_ < REOPENS_MAX) {
