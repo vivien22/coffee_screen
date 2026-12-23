@@ -668,50 +668,6 @@ int main() {
     CHECK(differences(incremental, snapshot()) == 0);
   }
 
-  // ---- the blinking of the settings mode (not the compact top, but the same property): hidden = the row is gone (the background),
-  // shown again = what a fresh screen draws, for each parameter and after turns made while hidden
-  // turnAt: the turn made in the fade out, while hidden and in the fade in; the comparison is made at the natural end of a fade in
-  for (int parameter = 0; parameter < 4; parameter++)
-  for (int turnAt : {3, 12, 30, 60, 70}) {
-    ScreenRig sc;
-    sc.begin(settings());
-    sc.finishWelcome();
-    sc.showLiveTemperature(t, 92.4);
-    sc.showHeaterState(true);
-    run(sc, 1);
-    settle(sc);
-    const Picture rest = snapshot();
-    for (int i = 0; i < parameter; i++) sc.selectNextParameter();
-    settle(sc);
-    sc.setSettingsBlink(true);
-    int hiddenSeen = 0;
-    for (int i = 0; i < 300; i++) {
-      run(sc, 1);
-      if (sc.settingsRowHidden()) {
-        hiddenSeen++;
-        if (hiddenSeen == turnAt) sc.adjustActiveParameter(1);   // a turn while it blinks: shown at once with the new value
-      }
-    }
-    CHECK(hiddenSeen > 0);
-    while (sc.settingsRowHidden()) run(sc, 1);
-    settle(sc);
-    const Picture shown = snapshot();
-    // the reference: the same parameter selected and set, no blinking
-    ScreenRig ref;
-    ref.begin(settings());
-    ref.finishWelcome();
-    ref.showLiveTemperature(t, 92.4);
-    ref.showHeaterState(true);
-    run(ref, 1);
-    for (int i = 0; i < parameter; i++) ref.selectNextParameter();
-    if (hiddenSeen >= turnAt) ref.adjustActiveParameter(1);
-    settle(ref);
-    const int diff = differences(shown, snapshot());
-    if (diff) printf("settings blink, parameter %d: %d pixels differ\n", parameter, diff);
-    CHECK(diff == 0);
-    (void)rest;
-  }
-
   // ---- the "Time" profile: the volume large at rest, the duration while it is set (settings mode): the incremental drawing
   // equals a fresh one
   {
@@ -747,7 +703,7 @@ int main() {
     // into the settings mode and out of it: the two rows change size, and come back to what they were
     const Picture atRest = snapshot();
     for (int when : {1, 100, 700, 1300}) {
-      sc.setSettingsMode(true); sc.setSettingsBlink(true);
+      sc.setSettingsMode(true);
       CHECK(durationSizeFor(sc, PARAMETER_VOLUME) == TEXT_SIZE_LARGE);
       run(sc, when);
       sc.setSettingsMode(false);

@@ -155,9 +155,9 @@ Gestures
   rest screen (not the profiles in the same gesture). Its number in the journal and the profile it ran are over its graph. A recall lasts 30 s after the last action; a short push closes it and does not
   tare; any other gesture closes it and does what it does at rest. A long push elsewhere enters / leaves the settings mode (only when nothing runs). A short push at rest
   tares the scale. During an extraction only the temperature can be changed, and a long or a double push does nothing.
-- Settings mode: navigation (a turn moves to the next / previous parameter, shown large, not blinking; the ring has one part per
-  parameter, the one reached lit) and edit (a push of the select button: the row blinks, the ring is a gauge of the value, a turn
-  changes it, a push validates). The ring NEVER blinks. It comes, changes and goes AT ONCE, but the part that is left
+- Settings mode: navigation (a turn moves to the next / previous parameter, shown large; the ring has one part per
+  parameter, the one reached lit) and edit (a push of the select button: the ring is a gauge of the value, a turn
+  changes it, a push validates). NOTHING blinks in the mode, neither the row nor the ring, which alone tells the two states apart (decided by the user 2026-12-23). The ring comes, changes and goes AT ONCE, but the part that is left
   fades out, and the gauge moves: from 0 when an edit starts, then a glide to each new value. Left by a push of the encoder (long or
   short), a double push of the select button, 5 s without action, the start button, the steam switch. Every exit validates. No
   flush and no warm up in the mode. A setting the profile does not use is shown nowhere.

@@ -519,37 +519,42 @@ int main() {
     CHECK(sameIn(snapshot(), settled, number));
   }
 
-  // The ring of the settings mode does not blink, in the navigation nor in the edit while the row does (decided by the user 2026-12-23),
-  // and goes with the mode
+  // Nothing blinks in the settings mode, in the navigation nor in the edit (decided by the user 2026-12-23): of every parameter the edit has
+  // the very rows of the navigation, only the ring is another; a turn shows the new value at once, and the mode leaves nothing
   {
     ScreenRig sc;
     ready(sc);
     const Picture rest = snapshot();
-    const auto ring = [] {
-      Picture pixels;
-      for (int y = 0; y < 240; y++) {
-        for (int x = 0; x < 240; x++) {
-          if (hypot(x + 0.5 - 120.0, y + 0.5 - 120.0) > ARC_OUTER_RADIUS - ARC_WIDTH - 0.5f) pixels.push_back(frameBuffer[y * 240 + x]);
-        }
+    const auto sameContent = [](const Picture &a, const Picture &b) {   // all but the ring
+      for (int i = 0; i < 240 * 240; i++) {
+        if (a[i] != b[i] && hypot(i % 240 - 119.5, i / 240 - 119.5) <= CONTENT_RADIUS) return false;
       }
-      return pixels;
+      return true;
     };
-    const Picture none = ring();
-    sc.setSettingsMode(true);
-    for (bool editing : {false, true}) {
-      sc.setSettingsBlink(editing);
-      sc.showSettingsRing(editing);
-      run(sc, NAVIGATION_SETTLE_MS + FADE_OUT_MS + FADE_IN_MS + 100);   // (the glide of the gauge is shorter)
-      const Picture settled = ring();
-      bool still = true;
-      int hidden = 0;
-      for (int i = 0; i < 480; i++) {   // 4 cycles of the row
+    const auto steady = [&] {   // what the screen shows once the ring is still, and for 5 s
+      run(sc, NAVIGATION_SETTLE_MS + FADE_OUT_MS + FADE_IN_MS + 100);
+      const Picture settled = snapshot();
+      for (int i = 0; i < 500; i++) {
         run(sc, 10);
-        still = still && ring() == settled;
-        hidden += sc.settingsRowHidden();
+        CHECK(snapshot() == settled && !sc.animating());
       }
-      CHECK(settled != none && still && (hidden > 150) == editing);
+      return settled;
+    };
+    sc.setSettingsMode(true);
+    for (int parameter = 0; parameter < sc.editor.cycleCount(); parameter++) {
+      sc.showSettingsRing(false);
+      const Picture navigation = steady();
+      sc.showSettingsRing(true);
+      const Picture edit = steady();
+      CHECK(edit != navigation && sameContent(edit, navigation));
+      sc.adjustActiveParameter(1);
+      run(sc, 1);
+      CHECK(!sameContent(snapshot(), edit));
+      sc.adjustActiveParameter(-1);
+      sc.moveSelection(1);
     }
+    CHECK(sc.activeParameter() == PARAMETER_VOLUME);
+    run(sc, TOTAL + 200);
     sc.setSettingsMode(false); run(sc, TOTAL + 200);
     CHECK(snapshot() == rest);
   }

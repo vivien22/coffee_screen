@@ -435,14 +435,13 @@ int main() {
     CHECK(graphPixels() != after);
   }
 
-  // ---- no long pass: from each parameter, the entry, the navigation, an edit with its blinking, and the exit from both. A pass draws the whole
+  // ---- no long pass: from each parameter, the entry, the navigation, an edit, and the exit from both. A pass draws the whole
   // ring, or the rows with a few slices, never both
   {
     long ringPixelsMost = 0, ringWindowsMost = 0, rowsPixelsMost = 0, rowsWindowsMost = 0;
     const auto passes = [&](ScreenRig &sc, int count, bool mode, bool editing) {
       for (int i = 0; i < count; i++) {
         sc.setSettingsMode(mode);
-        sc.setSettingsBlink(mode && editing);
         if (mode) sc.showSettingsRing(editing);
         const std::string before = ring();
         const std::vector<uint16_t> text = rowsPixels();

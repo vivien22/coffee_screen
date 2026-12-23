@@ -29,8 +29,8 @@ entries: add the new one and mark the old one superseded.
 - **2026-12-05, asked by the user.** The settings mode is entered and left by a LONG push of the encoder (800 ms). No flush and no
   warm up in the mode. It is also left after `SETTINGS_MODE_TIMEOUT_MS` without action, by the start button and by the steam switch.
 - **2026-12-06, asked by the user.** Entering the settings mode keeps the VOLUME selected (before, the parameter after the volume was
-  selected to show the mode). The row being set blinks.
-- **2026-12-07, asked by the user.** The blinking of the row being set: 50 % shown with fades, 0.45 s shown, 0.15 s out, 0.45 s
+  selected to show the mode). The row being set blinks (no longer since 2026-12-23).
+- **2026-12-07, asked by the user.** (Removed on 2026-12-23, below.) The blinking of the row being set: 50 % shown with fades, 0.45 s shown, 0.15 s out, 0.45 s
   hidden, 0.15 s in; a turn shows it at once.
 - **2026-12-07.** The timeout of the settings mode is 5 s (30 s before). A hold of the encoder counts as an action.
 - **2026-12-08, asked by the user.** Settings mode in two states. NAVIGATION: the parameter is shown large, NOT blinking, a turn goes
@@ -85,7 +85,7 @@ entries: add the new one and mark the old one superseded.
   3 px between two. Edit: the whole ring is a gauge of the value between its limits. The gauge of the TEMPERATURE goes from 85 to 100 °C
   (between its real limits, 0 to 150, a coffee would hardly move it); the setting gets no new limit (superseded the same day: it has these
   limits, section 8). The changes are swept, as the
-  progress arc grows (superseded after the trial on the board, below). The blinking of the row in the edit stays. Dropped: the full ring that blinks with the row, and its drawing at
+  progress arc grows (superseded after the trial on the board, below). The blinking of the row in the edit stays (removed the same day, below). Dropped: the full ring that blinks with the row, and its drawing at
   any brightness.
 - **2026-12-23, choices of the assistant, to be confirmed by the user.** The ring filled by the hold of the encoder becomes the parts,
   no blank between the two. The gauge of the pre-infusion counts in notches (Off, Auto, 1 ml...), so Auto is nearly empty. The flow limit
@@ -125,6 +125,9 @@ entries: add the new one and mark the old one superseded.
 - **2026-12-23, asked by the user: no fade out either while the parameters are scrolled.** The rows change at once in the navigation of the
   settings mode; the part of the ring that is left keeps its fade. Choice of the assistant: the row that is left is drawn one pass after the
   one reached, so that no pass draws two whole rows. The 70 ms without a turn before the change (`NAVIGATION_SETTLE_MS`) stay.
+- **2026-12-23, asked by the user: the row no longer blinks while its value is set.** In the edit it is large and steady, exactly as in the
+  navigation; the ring alone tells the two apart (parts, or a gauge). Still blinking elsewhere: the drop (no water, tank at 0 %) and the
+  tags FLUSH and WARM while the water runs.
 - **2026-12-23, TRIAL asked by the user ("try without the fade in on the arc").** The part of the parameter reached is lit at once, at the click, at the
   entry and at the end of an edit; the part that is left still fades out, from full brightness. Choice of the assistant: it starts at the
   click, no longer 130 ms after it (that wait was for the row to come up with the new part). To be confirmed, or reverted alone.

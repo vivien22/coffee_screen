@@ -289,7 +289,6 @@ void ScreenFeed::showStatus(const MachineSnapshot &s) {
   }
   screen_.showHeaterState(s.heaterOn);
   screen_.setSettingsMode(input_.settingsMode());
-  screen_.setSettingsBlink(input_.settingsMode() && input_.editing());   // the row being set blinks in the settings mode (edit), not in the navigation
   if (input_.settingsMode()) {   // the ring: where the parameter is among those of the mode, or its value while it is set
     if (input_.editing()) {
       screen_.showSettingsGauge(editor_.gaugePart());

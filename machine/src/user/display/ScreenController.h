@@ -120,18 +120,13 @@ class ScreenController {
     // every pass; the pressure is drawn again at most every PRESSURE_DISPLAY_MS, only when its text changes.
     void showPressure(uint32_t now, bool present, bool extracting, float bar, bool valid);
 
-    // The settings mode (asked by the user 2026-12-06): the row of the parameter being set blinks, shown SETTINGS_BLINK_ON_MS, fading out,
-    // hidden SETTINGS_BLINK_OFF_MS, fading in (SETTINGS_BLINK_FADE_MS each); a turn or a change of parameter shows it at once and starts
-    // again. Call it on every pass.
-    void setSettingsBlink(bool on);
-    // The settings mode itself (a navigation, where nothing blinks, and an edit, where the row does): the ring is the one of the mode
-    // and "Time" shows its duration large in both. Call it on every pass; leaving the mode stops the blinking too.
+    // The settings mode (a navigation and an edit, which look the same but for the ring): the ring is the one of the mode and "Time" shows
+    // its duration large. Call it on every pass.
     void setSettingsMode(bool on);
     // What the ring shows in the mode, one or the other on every pass (see ProgressRing). The navigation: "count" parameters, the one
     // reached at "place" (from 0). The edit: where the value is between its limits, a part of SETTINGS_GAUGE_FULL. The gauge glides.
     void showSettingsParts(uint8_t count, uint8_t place) { ring_.showParts(count, place); }
     void showSettingsGauge(uint16_t part) { ring_.showGauge(part); }
-    bool settingsRowHidden() const { return blinkPhase_ != BLINK_SHOWN; }   // not at full brightness (fading or hidden) (read by the tests only)
     bool compact() const { return compact_; }   // read by the tests only
     void showExtractionStarted(bool keepArc = false);   // keepArc: a warm up that goes on from a flush
     // What an extraction, a wait or a warm up has counted is in tenths, "36.5 ml" (or "36.4 g", see showVolumeInGrams()); its final value too
@@ -297,18 +292,7 @@ class ScreenController {
     bool heaterShown_ = false;
     bool heaterKnown_ = false;
 
-    // The settings mode: the row being edited blinks
-    bool settingsBlink_ = false;        // see setSettingsBlink()
     bool settingsMode_ = false;         // see setSettingsMode()
-    enum BlinkPhase : uint8_t { BLINK_SHOWN, BLINK_FADE_OUT, BLINK_HIDDEN, BLINK_FADE_IN };
-    uint8_t blinkPhase_ = BLINK_SHOWN;  // (a BlinkPhase) out of BLINK_SHOWN the drawings of the row wait
-    uint8_t blinkLevel_ = 255;          // brightness of the last frame of a fade
-    uint32_t blinkFrameAt_ = 0;         // the time of the next frame
-    uint8_t settingsRow_ = 0;           // the row that blinks (a Row)
-    uint32_t settingsBlinkAt_ = 0;      // the start of the phase
-    void stepSettingsBlink(uint32_t now);
-    void stepBlinkFrame(uint32_t now, uint8_t level);
-    void showSettingsRow();             // shown again at once, the time shown starts again
     // The pressure (see showPressure())
     bool compact_ = false;              // the top of the screen is compact (wanted, and drawn as such unless the screen is about to change)
     bool pressurePresent_ = false;

@@ -549,26 +549,19 @@ static void selectButton(){
   selectFor(m,1,600); CHECK(extractionOf(m).isWarming());
   toggleSettings(m); CHECK(!inSettingsMode(m) && extractionOf(m).isWarming());    // no settings mode while the water runs
   selectFor(m,0,100); selectFor(m,1,600); CHECK(!m.snapshot().active && !PUMPON);
-  // the settings mode (long push of the encoder): navigation on the volume, not blinking; a push of the select button = edit, at its
+  // the settings mode (long push of the encoder): navigation on the volume; a push of the select button = edit, at its
   // release, however long; a second one validates; no water meanwhile
   toggleSettings(m); CHECK(inSettingsMode(m) && !editingParameter(m) && !PUMPON);
   const ActiveParameter first=activeParameter(m); CHECK(first==PARAMETER_VOLUME);   // the volume first (asked 2026-12-06)
-  for(int i=0;i<150;i++){ t+=10; m.update(); CHECK(!screenOf(m).settingsRowHidden() && !settingsBlinkOn(screenOf(m))); }   // navigation: no blinking
+  for(int i=0;i<150;i++){ t+=10; m.update(); }
   selectFor(m,0,100); CHECK(!editingParameter(m) && !PUMPON);
   selectFor(m,1,100); CHECK(editingParameter(m) && activeParameter(m)==first && !extractionOf(m).isActive() && !PUMPON);
-  // the row being set blinks: shown SETTINGS_BLINK_ON_MS, hidden SETTINGS_BLINK_OFF_MS; a turn shows it at once
-  { bool hidden=false; uint32_t hiddenAt=0, shownAt=0;
-    for(int i=0;i<150;i++){ t+=10; m.update();
-      if(!hidden && screenOf(m).settingsRowHidden()){ hidden=true; hiddenAt=t; }
-      if(hidden && !shownAt && !screenOf(m).settingsRowHidden()) shownAt=t; }
-    CHECK(hidden && hiddenAt-shownAt!=0 && shownAt-hiddenAt>=SETTINGS_BLINK_OFF_MS && shownAt-hiddenAt<SETTINGS_BLINK_OFF_MS+30);
-    while(!screenOf(m).settingsRowHidden()){ t+=10; m.update(); }
-    turnActive(m,1); CHECK(!screenOf(m).settingsRowHidden());
-    turnActive(m,-1); controlOf(m).activity(t); }
+  for(int i=0;i<150;i++){ t+=10; m.update(); }
+  turnActive(m,1); turnActive(m,-1); controlOf(m).activity(t);
   selectFor(m,0,LONG_PUSH_MS+200); CHECK(editingParameter(m));
   selectFor(m,1,100); CHECK(!editingParameter(m) && inSettingsMode(m) && activeParameter(m)==first && !extractionOf(m).isActive() && !PUMPON);   // validated: navigation, same parameter
   toggleSettings(m); CHECK(!inSettingsMode(m) && activeParameter(m)==PARAMETER_VOLUME);
-  for(int i=0;i<200;i++){ t+=10; m.update(); CHECK(!screenOf(m).settingsRowHidden()); }   // no blinking out of the mode
+  for(int i=0;i<200;i++){ t+=10; m.update(); }
   // left after SETTINGS_MODE_TIMEOUT_MS without any action
   controlOf(m).activity(t); toggleSettings(m); CHECK(inSettingsMode(m));
   t+=SETTINGS_MODE_TIMEOUT_MS-1000; m.update(); CHECK(inSettingsMode(m));
@@ -1753,24 +1746,24 @@ static void settingsNavigation(){
   SettingsStore st; st.load(); SAVE(st,preinfusion,5); SAVE(st,preinfusionWait,2);
   CoffeeMachine m; t=1000; m.begin(); encRun(m,3000);
   int16_t temperature=settings(m).temperature;
-  // enter: navigation on the volume, not blinking
+  // enter: navigation on the volume
   encHoldLong(m);
   CHECK(inSettingsMode(m) && !editingParameter(m) && activeParameter(m)==PARAMETER_VOLUME);
-  for(int i=0;i<150;i++){ encRun(m,10); CHECK(!screenOf(m).settingsRowHidden() && !settingsBlinkOn(screenOf(m))); }
+  encRun(m,1500);
   // a turn does not change the volume: it moves, and the left turn from the first parameter wraps around to the temperature
   const int16_t volume=settings(m).volume;
   encTurn(m,-1); CHECK(activeParameter(m)==PARAMETER_TEMPERATURE && inSettingsMode(m) && !editingParameter(m) && settings(m).volume==volume);
-  for(int i=0;i<150;i++){ encRun(m,10); CHECK(!screenOf(m).settingsRowHidden()); }   // still not blinking
+  encRun(m,1500);
   CHECK(settings(m).temperature==temperature);
-  // push of the select button (at the release): edit, the row blinks; no flush
+  // push of the select button (at the release): edit; no flush
   pins[PIN_SELECT_BUTTON]=0; encRun(m,100); CHECK(!editingParameter(m)); pins[PIN_SELECT_BUTTON]=1; encRun(m,100);
-  CHECK(editingParameter(m) && settingsBlinkOn(screenOf(m)) && !extractionOf(m).isActive() && !PUMPON);
-  bool hidden=false; for(int i=0;i<150;i++){ encRun(m,10); if(screenOf(m).settingsRowHidden()) hidden=true; } CHECK(hidden);
+  CHECK(editingParameter(m) && !extractionOf(m).isActive() && !PUMPON);
+  encRun(m,1500);
   // a turn changes the temperature now
   encTurn(m,1); encTurn(m,1); encTurn(m,1); CHECK(settings(m).temperature==temperature+3 && activeParameter(m)==PARAMETER_TEMPERATURE);
   // a second push validates (saved a moment later) and goes back to the navigation on the same parameter
   pins[PIN_SELECT_BUTTON]=0; encRun(m,100); pins[PIN_SELECT_BUTTON]=1; encRun(m,100);
-  CHECK(inSettingsMode(m) && !editingParameter(m) && !settingsBlinkOn(screenOf(m)) && activeParameter(m)==PARAMETER_TEMPERATURE && settings(m).temperature==temperature+3);
+  CHECK(inSettingsMode(m) && !editingParameter(m) && activeParameter(m)==PARAMETER_TEMPERATURE && settings(m).temperature==temperature+3);
   encRun(m,SETTINGS_SAVE_DELAY_MS+100); { const int16_t x=SettingsStore().load().temperature; CHECK(x==temperature+3); }
   // navigation wraps forward too, and follows the cycle: temperature -> volume -> pre-infusion -> warm -> limit -> wait -> flush -> temperature
   { const ActiveParameter order[]={PARAMETER_VOLUME,PARAMETER_PREINFUSION,PARAMETER_WARM,PARAMETER_FLOW_LIMIT,PARAMETER_PREINFUSION_WAIT,PARAMETER_FLUSH,PARAMETER_TEMPERATURE};
@@ -1787,7 +1780,7 @@ static void settingsNavigation(){
   const int16_t flush=settings(m).flush;
   encHoldLong(m); CHECK(inSettingsMode(m) && editingParameter(m));   // 100 ms after a turn: not a push, however long it is held
   encHoldLong(m);   // let go and held again: the long push leaves the mode, validating what was edited
-  CHECK(!inSettingsMode(m) && !editingParameter(m) && activeParameter(m)==PARAMETER_VOLUME && !settingsBlinkOn(screenOf(m)));
+  CHECK(!inSettingsMode(m) && !editingParameter(m) && activeParameter(m)==PARAMETER_VOLUME);
   encRun(m,SETTINGS_SAVE_DELAY_MS+100); { const int16_t x=SettingsStore().load().temperature; CHECK(x==temperature+3); }
   { Settings now=SettingsStore().load(); CHECK(now.flush==flush); }
   // the timeout leaves it and saves what was edited (the temperature, in an edit nobody validated)
@@ -1817,7 +1810,7 @@ static void settingsNavigation(){
   auto click=[&](int after){ pins[PIN_SELECT_BUTTON]=0; encRun(m,100); pins[PIN_SELECT_BUTTON]=1; encRun(m,after); };
   encHoldLong(m); CHECK(inSettingsMode(m));
   click(100); CHECK(editingParameter(m));
-  click(100); CHECK(!inSettingsMode(m) && !editingParameter(m) && !settingsBlinkOn(screenOf(m)) && !extractionOf(m).isActive() && !PUMPON);
+  click(100); CHECK(!inSettingsMode(m) && !editingParameter(m) && !extractionOf(m).isActive() && !PUMPON);
   encRun(m,1000); CHECK(!m.snapshot().active);
   encHoldLong(m); encTurn(m,-1); click(DOUBLE_PUSH_MS+100); encTurn(m,1); temperature=settings(m).temperature;
   CHECK(editingParameter(m));
@@ -1974,7 +1967,7 @@ static bool snapshotMatches(CoffeeMachine&m,bool modes=true){
     && near(s.phaseProgress,progress) && s.scaleReady==c.scaleReady(now) && s.scaleShown==c.scaleShown(now) && near(s.scaleGrams,c.scaleGrams())
     && s.cupWeighed==cupKnown && near(s.cupGrams,cupKnown?cup:0.0f) && s.scaleBattery==scaleBatteryHeld(m) && s.scaleBatteryKnown==scaleBatteryKnown(m);
   if(modes) ok = ok && s.steaming==isSteaming(m) && s.cooldown==cooldownRunning(m) && s.standby==isStandby(m)
-    && settingsModeOn(screenOf(m))==inSettingsMode(m) && settingsBlinkOn(screenOf(m))==editingParameter(m)
+    && settingsModeOn(screenOf(m))==inSettingsMode(m)
     && s.calibrating==calibrationOf(m).active() && s.calOffered==editor(m).calibrationAvailable()
     && s.settingsLossMl==inForce(m).loss && settings(m).loss==inForce(m).loss && s.lastActivityAt==modesOf(m).lastActivityAt();
   return ok;
@@ -2033,8 +2026,8 @@ static void snapshot(){
   flowOf(m).rate=0; for(int i=0;i<10;i++) pass(10);
   CHECK(seen[EXTRACTION_FLUSHING] && seen[EXTRACTION_WARMING] && onDemandArc && snapshotMatches(m));
   // the settings mode, navigation then edit
-  toggleSettings(m); pass(10); CHECK(snapshotMatches(m) && settingsModeOn(screenOf(m)) && !settingsBlinkOn(screenOf(m)));
-  toggleEdit(m); pass(10); CHECK(snapshotMatches(m) && settingsBlinkOn(screenOf(m)));
+  toggleSettings(m); pass(10); CHECK(snapshotMatches(m) && settingsModeOn(screenOf(m)));
+  toggleEdit(m); pass(10); CHECK(snapshotMatches(m));
   toggleEdit(m); leaveSettings(uiOf(m)); pass(10); CHECK(snapshotMatches(m) && !settingsModeOn(screenOf(m)));
   // a weighed extraction: the scale, its battery, the weight in the cup
   { float cup=0, base=120.0f;

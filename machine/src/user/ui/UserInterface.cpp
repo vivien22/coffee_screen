@@ -167,7 +167,7 @@ void UserInterface::keepWhatIsSet() {
 
 // Long push of the encoder: into the settings mode, in NAVIGATION on the volume, and out of it (asked by the user 2026-12-08). Only
 // when nothing runs: not during an extraction, a flush or a warm up. The volume stays selected at the entry (asked by the user
-// 2026-12-06); the row blinks only while it is being edited (ScreenController::setSettingsBlink).
+// 2026-12-06).
 void UserInterface::toggleSettingsMode() {
   if (steamingOrCooldown()) {
     return;
@@ -175,7 +175,7 @@ void UserInterface::toggleSettingsMode() {
   if (input_.settingsMode()) {
     leaveSettingsMode();
   } else if (atRest()) {
-    input_.enterSettingsMode();   // the navigation: the volume is shown, not blinking
+    input_.enterSettingsMode();   // the navigation: the volume is shown
     panel_.selectVolume();
     if (!editor_.volumeAvailable()) {
       panel_.selectNextParameter();   // "Manual" has no volume to set: the first parameter it has
@@ -185,7 +185,7 @@ void UserInterface::toggleSettingsMode() {
 
 void UserInterface::endSettingsMode() {
   input_.endSettingsMode();
-  screen_.setSettingsMode(false);   // (the blinking stops with it)
+  screen_.setSettingsMode(false);
 }
 
 // Long push of the encoder or SETTINGS_MODE_TIMEOUT_MS without any action: what was being set is kept, the volume is selected again.
@@ -281,7 +281,7 @@ void UserInterface::navigateSettings(int16_t steps) {
   }
 }
 
-// Settings mode, push of the select button (at its release): in navigation it starts the edit of the parameter shown (its row blinks, a
+// Settings mode, push of the select button (at its release): in navigation it starts the edit of the parameter shown (the ring becomes its gauge, a
 // turn changes the value); in edit it validates it and goes back to the navigation on the same parameter. Ignored while something runs.
 void UserInterface::toggleEdit() {
   if (!atRest()) {

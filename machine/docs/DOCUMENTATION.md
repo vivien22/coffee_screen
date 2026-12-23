@@ -88,7 +88,7 @@ is lit while the heater is on. The parameter being edited is shown with **large 
 
 ### Settings: the settings mode cycle
 
-Since 2026-12-08 the settings mode has two levels: **navigation** (a turn picks the parameter, shown large, not blinking) and **edit** (push of the select button: the row blinks, a turn changes the value, a push validates and goes back to the navigation). See [Using the machine](#-using-the-machine).
+Since 2026-12-08 the settings mode has two levels: **navigation** (a turn picks the parameter, shown large) and **edit** (push of the select button: the ring becomes the gauge of the value, a turn changes the value, a push validates and goes back to the navigation). See [Using the machine](#-using-the-machine).
 
 <table>
 <tr>
@@ -202,7 +202,7 @@ first segment and erased with it.
 
 #### The ring of the settings mode
 
-In the settings mode the same ring says where the user is (2026-12-23). It does not blink.
+In the settings mode the same ring says where the user is (2026-12-23), and it alone tells the navigation from the edit: the rows look the same in both. Nothing blinks.
 
 - **Navigation**: one part per parameter that the mode offers at that moment (7 with "Ascaso", 8 when CAL is offered, 6 without a
   pre-infusion, 3 with "Manual"), clockwise from 12 o'clock in the order of the encoder. The part of the parameter reached is in the color
@@ -234,9 +234,9 @@ draws only those that change.
 | **Turn to the left** at rest or over a result | Shows the [past coffees](#the-past-coffees), from the last one back |
 | **Push** of the select button | Flush of the grouphead, as soon as the button goes down; stops a flush or a warm up |
 | **Long push** (800 ms) or **double push** (second push within 350 ms of the release) of the select button | Warms the cup: the flush becomes a warm up, see [below](#flush-and-cup-warming) |
-| **Long push** of the encoder (800 ms) | Opens the settings mode (when nothing runs) in **navigation**, on the volume: its parameter is shown in large digits, **not blinking**. While the encoder is held, the progress arc fills from 0 to full over the 800 ms (shown after 150 ms of hold only, gone at the release or when the push fires); it is the arc of the extraction, so only when nothing runs. The filled ring then turns into the [ring of the settings mode](#the-ring-of-the-settings-mode), which says that the mode is on (the navigation otherwise looks like the ready screen) |
-| **Turn** in the settings mode (navigation) | Goes to the next / previous parameter, wrapping around (one notch back from the volume is the temperature); same list and availability as below (CAL only after an extraction, "Time" and "Manual" have their own lists). A quick turn selects at once but only the parameter finally reached is drawn and faded in (`NAVIGATION_SETTLE_MS`, 70 ms after the last notch) |
-| **Push** of the select button in the settings mode (navigation) | Starts the **edit** of the parameter shown, at the release: the ring becomes the gauge of its value, its row blinks (shown `SETTINGS_BLINK_ON_MS` (0.45 s), fading out, hidden `SETTINGS_BLINK_OFF_MS` (0.45 s), fading in (`SETTINGS_BLINK_FADE_MS`, 0.15 s each); a turn shows it at once) and a turn changes the value; no flush, no warm up |
+| **Long push** of the encoder (800 ms) | Opens the settings mode (when nothing runs) in **navigation**, on the volume: its parameter is shown in large digits. While the encoder is held, the progress arc fills from 0 to full over the 800 ms (shown after 150 ms of hold only, gone at the release or when the push fires); it is the arc of the extraction, so only when nothing runs. The filled ring then turns into the [ring of the settings mode](#the-ring-of-the-settings-mode), which says that the mode is on (the navigation otherwise looks like the ready screen) |
+| **Turn** in the settings mode (navigation) | Goes to the next / previous parameter, wrapping around (one notch back from the volume is the temperature); same list and availability as below (CAL only after an extraction, "Time" and "Manual" have their own lists). A quick turn selects at once but only the parameter finally reached is drawn, at once (`NAVIGATION_SETTLE_MS`, 70 ms after the last notch) |
+| **Push** of the select button in the settings mode (navigation) | Starts the **edit** of the parameter shown, at the release: the ring becomes the gauge of its value, its row stays as it is, large and steady (it does not blink), and a turn changes the value; no flush, no warm up |
 | **Push** of the select button in the edit | Validates the parameter (saved and applied as always; CAL is applied and goes back to the volume) and goes back to the navigation, on the same parameter |
 | **Push** of the encoder in the settings mode (short or long), **double push** of the select button (second push within 350 ms of the release; the first one starts or validates an edit as usual), 5 s without any action (a hold counts as an action), the start button or the steam switch | Back to the normal mode, volume selected; what was being edited is kept (CAL validated) |
 

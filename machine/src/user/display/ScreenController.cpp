@@ -266,7 +266,6 @@ void ScreenController::update(uint32_t now) {
   }
   updateGraph();   // before the rows: what they draw finds its place
   rowDrawn = stepFades(now) || rowDrawn;
-  stepSettingsBlink(now);
   render(now);
   stepRolls(now);
   if (!rowDrawn) {   // (a row and a frame of the ring: not in the same pass)
@@ -412,7 +411,6 @@ void ScreenController::activate(ActiveParameter next, bool animate) {
     before[row] = lookOf((Row)row, shown_);
   }
   finishFades();
-  showSettingsRow();   // the blinking starts again on the new parameter, shown first
 
   const ActiveParameter previous = shown_;
   shown_ = next;
@@ -463,7 +461,6 @@ void ScreenController::activate(ActiveParameter next, bool animate) {
 // Before a turn sets the selected parameter (whether its value changes or not)
 void ScreenController::prepareAdjust() {
   finishFades();   // a value is set on a row that shows its final look
-  showSettingsRow();   // the value being set is seen while it is set
 }
 
 // The value of the parameter adjusted changed in the editor (kept between its limits, ParameterEditor::adjust()): its field shows
@@ -738,13 +735,6 @@ void ScreenController::render(uint32_t now) {
   // The rows in a fade are drawn by stepFades(), and again as they are when it is over
   uint8_t dirty = dirty_ & ~fadingRows();
   dirty_ = DIRTY_NONE;
-  if (blinkPhase_ != BLINK_SHOWN) {   // the blinking row of the settings mode is fading or hidden: what it has to draw waits
-    const uint8_t numberToo = settingsRow_ == ROW_VOLUME ? DIRTY_VOLUME_NUMBER : (settingsRow_ == ROW_DURATION ? DIRTY_DURATION_NUMBER : DIRTY_HEATER);
-    const uint8_t held = dirty & (dirtyOf((Row)settingsRow_) | numberToo);
-    dirty &= ~held;
-    dirty_ |= held;
-  }
-
   if (steamScreen()) {   // the temperature alone, and the heater dot
     if (dirty & DIRTY_TEMPERATURE) {
       const bool error = temperatureError_ && !steamSetpointShown_;
@@ -1148,9 +1138,6 @@ bool ScreenController::animating() const {
   if (profile_.fading() || (profileScreen_ && profile_.moving())) {
     return true;   // the name of the profile screen is awaited or fades in, its number rolls
   }
-  if (blinkPhase_ == BLINK_FADE_OUT || blinkPhase_ == BLINK_FADE_IN) {
-    return true;   // the blinking row of the settings mode fades
-  }
   if (canDraw() && settingsMode_ && ring_.fading()) {
     return true;
   }
@@ -1264,26 +1251,11 @@ bool ScreenController::stepFades(uint32_t now) {
 }
 
 // ------------------------------------------------------------
-// The blinking of the row being set in the settings mode
-
-void ScreenController::setSettingsBlink(bool on) {
-  if (on == settingsBlink_) {
-    return;
-  }
-  showSettingsRow();
-  settingsBlink_ = on;
-  settingsBlinkAt_ = lastNow_;
-}
-
-// The settings mode as a whole (navigation or edit): "Time" shows its duration large in it (see timeBeingSet()). Leaving it stops the blinking.
+// The settings mode as a whole (navigation or edit): "Time" shows its duration large in it (see timeBeingSet()).
 void ScreenController::setSettingsMode(bool on) {
   if (on == settingsMode_) {
     return;
   }
-  if (!on) {
-    setSettingsBlink(false);
-  }
-  showSettingsRow();
   const RowLook volumeBefore = lookOf(ROW_VOLUME, shown_);
   const RowLook durationBefore = lookOf(ROW_DURATION, shown_);
   settingsMode_ = on;
@@ -1299,96 +1271,4 @@ void ScreenController::resizeRow(Row row, const RowLook &before) {
   if (!canAnimate() || !fadeRow(row, before, false)) {
     dirty_ |= dirtyOf(row);
   }
-}
-
-// At once, whatever the phase (a turn, another parameter, the end of the mode): the row is drawn whole again
-void ScreenController::showSettingsRow() {
-  settingsBlinkAt_ = lastNow_;
-  if (blinkPhase_ == BLINK_SHOWN) {
-    return;
-  }
-  blinkPhase_ = BLINK_SHOWN;
-  forgetField(settingsRow_);
-  dirty_ |= dirtyOf((Row)settingsRow_);
-  if (settingsRow_ == ROW_TEMPERATURE) {
-    dirty_ |= DIRTY_HEATER;
-    temperatureErrorShown_ = false;
-  }
-}
-
-// Shown, fade out, hidden, fade in. The frames of a fade are drawn over the last one, without erasing (no blank moment).
-void ScreenController::stepSettingsBlink(uint32_t now) {
-  if (!settingsBlink_ || steamScreen() || !canDraw()) {
-    return;
-  }
-  const Row row = rowOf(shown_);
-  if (fade_[row].active) {
-    settingsBlinkAt_ = now;   // the row fades in after a change of parameter: the time shown starts after it
-    return;
-  }
-  const uint32_t elapsed = now - settingsBlinkAt_;
-
-  switch (blinkPhase_) {
-    case BLINK_SHOWN:
-      if (elapsed >= SETTINGS_BLINK_ON_MS) {
-        render(now);   // what the row still had to draw is drawn first (nothing is left waiting for the hidden row)
-        blinkPhase_ = BLINK_FADE_OUT;
-        settingsRow_ = (uint8_t)row;
-        settingsBlinkAt_ = now;
-        blinkLevel_ = 255;
-        blinkFrameAt_ = now + FADE_FRAME_MS;
-      }
-      break;
-
-    case BLINK_FADE_OUT:
-      if (elapsed >= SETTINGS_BLINK_FADE_MS) {
-        drawLook(row, lookOf(row, shown_), 0, SETTINGS_BLINK_FADE_MS == 0);   // at brightness 0: the row is gone
-        blinkPhase_ = BLINK_HIDDEN;
-        blinkLevel_ = 0;
-        settingsBlinkAt_ = now;
-      } else {
-        stepBlinkFrame(now, (uint8_t)(255 - 255 * elapsed / (SETTINGS_BLINK_FADE_MS ? SETTINGS_BLINK_FADE_MS : 1)));
-      }
-      break;
-
-    case BLINK_HIDDEN:
-      if (elapsed >= SETTINGS_BLINK_OFF_MS) {
-        blinkPhase_ = BLINK_FADE_IN;
-        settingsBlinkAt_ = now;
-        blinkFrameAt_ = now + FADE_FRAME_MS;
-      }
-      break;
-
-    case BLINK_FADE_IN:
-      if (elapsed >= SETTINGS_BLINK_FADE_MS) {
-        if (SETTINGS_BLINK_FADE_MS == 0) {
-          showSettingsRow();
-        } else {
-          blinkPhase_ = BLINK_SHOWN;
-          drawLook(row, lookOf(row, shown_), 255, false);   // over the last frame
-          if (row == ROW_TEMPERATURE) {
-            dirty_ |= DIRTY_HEATER;   // its zone was drawn over
-            temperatureErrorShown_ = false;
-          }
-        }
-        settingsBlinkAt_ = now;
-      } else {
-        stepBlinkFrame(now, (uint8_t)(255 * elapsed / (SETTINGS_BLINK_FADE_MS ? SETTINGS_BLINK_FADE_MS : 1)));
-      }
-      break;
-  }
-}
-
-// A frame of a fade of the blinking, at most every FADE_FRAME_MS
-void ScreenController::stepBlinkFrame(uint32_t now, uint8_t level) {
-  if ((int32_t)(now - blinkFrameAt_) < 0) {
-    return;
-  }
-  blinkFrameAt_ = now + FADE_FRAME_MS;
-  const int16_t step = (int16_t)level - (int16_t)blinkLevel_;
-  if (step < 8 && step > -8) {
-    return;
-  }
-  blinkLevel_ = level;
-  drawLook((Row)settingsRow_, lookOf((Row)settingsRow_, shown_), level, false);
 }

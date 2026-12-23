@@ -49,7 +49,6 @@ struct ScreenControllerTestAccess {
   static int16_t weightTenths(const ScreenController &screen) { return screen.weightTenths_; }
   static int8_t battery(const ScreenController &screen) { return screen.battery_; }
   static bool volumeInGrams(const ScreenController &screen) { return screen.volumeInGrams_; }
-  static bool settingsBlink(const ScreenController &screen) { return screen.settingsBlink_; }
   static bool settingsMode(const ScreenController &screen) { return screen.settingsMode_; }
   static bool screenOff(const ScreenController &screen) { return screen.screenOff_; }       // the backlight is held off (long standby)
   static bool tagBlinking(const ScreenController &screen) { return screen.tagBlink_.blinking(); }     // FLUSH / WARM
@@ -78,7 +77,6 @@ static inline bool weightShown(const ScreenController &screen) { return ScreenCo
 static inline int16_t weightTenthsShown(const ScreenController &screen) { return ScreenControllerTestAccess::weightTenths(screen); }
 static inline int8_t scaleBatteryShown(const ScreenController &screen) { return ScreenControllerTestAccess::battery(screen); }
 static inline bool volumeInGrams(const ScreenController &screen) { return ScreenControllerTestAccess::volumeInGrams(screen); }
-static inline bool settingsBlinkOn(const ScreenController &screen) { return ScreenControllerTestAccess::settingsBlink(screen); }
 static inline bool settingsModeOn(const ScreenController &screen) { return ScreenControllerTestAccess::settingsMode(screen); }
 static inline bool backlightHeldOff(const ScreenController &screen) { return ScreenControllerTestAccess::screenOff(screen); }
 static inline bool tagBlinking(const ScreenController &screen) { return ScreenControllerTestAccess::tagBlinking(screen); }
