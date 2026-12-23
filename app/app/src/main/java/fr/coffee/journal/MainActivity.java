@@ -55,6 +55,7 @@ public class MainActivity extends Activity {
 
     private static final String ACTION_PERMISSION = "fr.coffee.journal.USB_PERMISSION";
     private static final String ACTION_INSTALL = "fr.coffee.journal.INSTALL";
+    private static final String PERMISSION_INSTALL = "fr.coffee.journal.INSTALL_ANSWER";   // held by this app only (manifest)
     private static final String PREFERENCES = "journal";
     private static final String KEY_TEXT = "text";
     private static final String KEY_TIME = "time";
@@ -155,7 +156,9 @@ public class MainActivity extends Activity {
             registerReceiver(installReceiver, new IntentFilter(ACTION_INSTALL), Context.RECEIVER_NOT_EXPORTED);
         } else {
             registerReceiver(usbReceiver, filter);
-            registerReceiver(installReceiver, new IntentFilter(ACTION_INSTALL));
+            // No "not exported" yet: only a sender with our own permission is heard, else any app could have an intent started here.
+            // The installer answers through our PendingIntent, so in the name of this app.
+            registerReceiver(installReceiver, new IntentFilter(ACTION_INSTALL), PERMISSION_INSTALL, null);
         }
         new Thread(() -> installedMd5 = AppUpdate.installedMd5(this)).start();
 
