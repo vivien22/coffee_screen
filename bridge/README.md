@@ -273,15 +273,22 @@ bridge was a repository of its own (github.com/vivien22/esp32_bridge, archived) 
   `curl -u admin:<OTA password> -F firmware=@.pio/build/nano_r4/firmware.bin http://coffee-screen.local/update`.
   The file must come as a multipart form (`-F`); any other body (`--data-binary`) is refused with 415, here and on `/app`.
   The bridge checks it is a Nano R4 sketch, restarts the R4 into its bootloader (1200 baud, DTR low) and writes it by DFU
-  (`lib/UsbCdcHost/src/DfuProtocol.*`, the same as `dfu-util -a 0 -D ... -Q`): about 8 s; `/state` follows it (`update`,
-  `updatePercent`, `usb`). The settings and the journal of the R4 (data flash) are kept. If it fails, the R4 waits in its
-  bootloader: send it again.
+  (`updateR4()` in `lib/UsbCdcHost/src/DfuProtocol.*`): about 10 s (8 s measured before the last checks were added); `/state` follows it (`update`, `updatePercent`, `usb`). It is
+  `done` once the R4 is back on the USB and answers the version of the image (an image without a version, or a firmware that does
+  not answer `v`: back on the USB is enough). The settings and the journal of the R4 (data flash) are kept.
   The answer (202) starts with `STARTED:` when the R4 is there, `PENDING:` when it is absent (the machine is off): the image is
   then kept in the PSRAM, with a copy in the flash (LittleFS, the `spiffs` partition: a restart of the bridge keeps it, with its
-  tries), and written 3 s after the R4 comes back. It stays pending until it is written: a write cut (machine
-  switched off during it) is tried again at the next start, 3 writes at most, then it is dropped. A new upload replaces the pending
-  image; `POST /update/cancel` (same user) drops it (also a button on `/status`). After a restart of the bridge, `pendingMinutes`
-  counts from that restart.
+  tries), and written 3 s after the R4 comes back. It stays pending until the R4 runs it, 3 tries at most, then it is dropped: send
+  it again. A new upload replaces the pending image; `POST /update/cancel` (same user) drops it (also a button on `/status`). After a
+  restart of the bridge, `pendingMinutes` counts from that restart.
+- **A write that is cut** (see `test/FakeBootloader.h` for the rules of the bootloader, read in its binary):
+  - The bootloader starts any sketch whose first word looks like a stack. The first page is therefore erased first and written last:
+    a cut write leaves no sketch that starts, the R4 stays in its bootloader (machine switched on again too) and is written again.
+  - One moment is left, which the bootloader does not allow to avoid: the programming of that last page (2 KB, some tens of ms by
+    estimate). A power cut exactly then may leave a sketch that crashes: see "Trial of the R4 update on the machine" at the end.
+  - The bootloader keeps the blocks of a cut write in a buffer that only a restart empties. An R4 found in its bootloader has its
+    first page erased and is restarted before the write.
+  - The empty block that ends a DFU download is not sent: the bootloader would program its last page twice.
 - **The phone app over the Wi-Fi:** `POST /app` (user `admin`, the OTA password) keeps one APK in the flash (LittleFS,
   `/app.apk`, 3 MB at most with the other files), `GET /app.apk` gives it back and `/state` tells its MD5 (`appMd5`, empty without
   one). `tools/check.sh deploy app` sends it; the app offers to install it when it is not the one it runs. The web server answers
@@ -307,3 +314,30 @@ bridge was a repository of its own (github.com/vivien22/esp32_bridge, archived) 
    the supply from the ESP32 board before plugging it into a PC.
 4. Later updates go over the Wi-Fi: `pio run -e esp32s3_bridge_ota -t upload` (if the name is not found, add
    `--upload-port <IP>`; with a weak signal, retry).
+
+### Trial of the R4 update on the machine
+
+To do before this sequence is relied on: it is tested only against a simulation. The reset button of the R4 must be in reach, and a
+PC with a USB cable near. Keep `http://coffee-screen.local/status` open (reload it), and `/log` for the steps.
+
+How to recover, at any step:
+- The R4 does not come back: double tap its reset button (its LED fades in and out: it is in its bootloader). A pending image is then
+  written by itself; otherwise send the update again.
+- Still nothing: plug the R4 into the PC, double tap its reset, and run `pio run -t upload` in `machine/`.
+
+1. **Normal update.** Machine on, send a firmware of another version. The page says "restarting the R4 into its bootloader", "writing"
+   with a percentage that goes up to 100 %, "written, the R4 restarts", then "done: the R4 runs its new firmware". The version of
+   the R4 is the new one, nothing is pending any more, the settings and the journal of the machine are unchanged.
+2. **R4 already in its bootloader.** Double tap its reset, wait for "State: in its bootloader", send the update. The page says
+   "restarting the bootloader of the R4" first, then the same as in step 1. If it says "the bootloader did not restart", stop the
+   trial: the new preparation does not work on the real bootloader.
+3. **Machine switched off in the middle of a write.** Send an update, switch the machine off near 50 %. The page says "try 1 of 3
+   failed: ...; tried again when the R4 is back", the image is pending. Wait 10 s, switch on: the R4 must come "in its bootloader",
+   without any double tap, and 3 s later the write starts again up to "done". The screen of the machine stays black until then.
+4. **Bridge power cut in the middle of a write**, the machine left on. Send an update, cut the power of the bridge near 50 %, give it
+   back. The page says the image is pending with 1 try used, then "restarting the bootloader of the R4", "writing", "done". The version
+   of the R4 is the new one: this is the case that used to write a shifted image.
+5. **Sent again while in the bootloader.** As in step 3, but before switching on, press "Cancel the pending update". Switch on: the
+   R4 waits in its bootloader and nothing is written. Send the update: the same as in step 2.
+
+After the steps, make a flush and check the settings: the machine works as before.

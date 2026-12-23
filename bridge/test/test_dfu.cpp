@@ -4,6 +4,7 @@
 #include <string.h>
 #include <vector>
 #include "../lib/UsbCdcHost/src/DfuProtocol.h"
+#include "FakeBootloader.h"
 
 static int failures = 0;
 #define CHECK(c) do { if (!(c)) { printf("FAILED line %d: %s\n", __LINE__, #c); failures++; } } while (0)
@@ -28,66 +29,228 @@ static const uint8_t SKETCH_RUNTIME[] = {
   9, 0x21, 0x0D, 0xE8, 3, 0, 16, 1, 1,
 };
 
-// A DFU device: keeps the blocks where it should, answers busy a few times per block
-class FakeDevice : public DfuTransport {
-  public:
-    std::vector<uint8_t> flash;
-    uint8_t state = 2;
-    int busyLeft = 0;
-    int busyPerBlock = 2;
-    int failAtBlock = -1;      // answers an error status on that block
-    uint16_t transferSize = 64;
-    bool detached = false;
-    bool ended = false;
-    uint32_t slept = 0;
-    int manifestSteps = 2;
-    bool resetsAtEnd = false;   // no status after the last block, and it leaves the bus: the image was kept
-    bool silentAtEnd = false;   // no status after the last block, and it stays: nothing says the image was kept
-    bool onBus = true;
-    bool loseStatusOnce = false;   // the first status after the last block is lost, then the image is kept
-    bool present() override { return onBus; }
+typedef std::vector<uint8_t> Image;
 
-    bool out(uint8_t request, uint16_t value, const uint8_t *data, uint16_t length) override {
-      if (request == 1) {   // DNLOAD
-        if (state != 2 && state != 5) { state = 10; return false; }
-        if (length == 0) { ended = true; state = 6; return true; }
-        if ((int)value == failAtBlock) { state = 10; return true; }
-        const size_t at = (size_t)value * transferSize;
-        if (flash.size() < at + length) flash.resize(at + length, 0xFF);
-        memcpy(&flash[at], data, length);
-        state = 3;
-        busyLeft = busyPerBlock;
-        return true;
-      }
-      if (request == 0) { detached = true; return true; }
-      if (request == 4 || request == 6) { state = 2; return true; }
-      return false;
-    }
+// A sketch as the bootloader judges it: its first word is a stack. No byte is 0xFF, so that a missing one is seen.
+static Image makeImage(size_t size, uint8_t seed) {
+  Image image(size);
+  for (size_t i = 0; i < size; i++) image[i] = (uint8_t)((i * 7 + (i >> 8) + seed) % 255);
+  const uint8_t start[4] = {0x00, 0x7F, 0x00, 0x20};
+  memcpy(image.data(), start, 4);
+  return image;
+}
 
-    bool in(uint8_t request, uint16_t, uint8_t *data, uint16_t length) override {
-      if (request != 3 || length != 6) return false;
-      if (ended && (resetsAtEnd || silentAtEnd)) { if (resetsAtEnd) onBus = false; return false; }
-      if (ended && loseStatusOnce) { loseStatusOnce = false; state = 8; return false; }   // then MANIFEST_WAIT_RESET
-      if (state == 3 || state == 4) {
-        if (busyLeft > 0) { busyLeft--; state = 4; } else { state = 5; }
-      } else if (state == 6 || state == 7) {
-        if (manifestSteps-- > 0) state = 7; else state = 2;
-      }
-      memset(data, 0, 6);
-      data[0] = state == 10 ? 0x0A : 0;
-      data[1] = 5;   // poll 5 ms
-      data[4] = state;
-      return true;
-    }
-
-    void sleepMs(uint32_t ms) override { slept += ms; }
-};
-
+static DfuInterface dfu;
 static size_t lastDone = 0;
 static void progress(size_t done, size_t, void *) { lastDone = done; }
 
+static const char *download(FakeBootloader &r4, const Image &image) {
+  return dfuDownload(r4, dfu, image.data(), image.size(), progress, nullptr);
+}
+
+// The old sketch, in its bootloader (what 1200 baud does)
+static FakeBootloader r4With(const Image &sketch) {
+  FakeBootloader r4;
+  r4.load(sketch);
+  r4.restart(true);
+  r4.sleepMs(700);
+  return r4;
+}
+
+static void testDownload() {
+  const Image old = makeImage(9000, 1);
+
+  // Every size, a whole number of pages or not: written whole, each page once
+  const size_t sizes[] = {1024, 2048, 2049, 4096, 7001, 175740, 0x3C000};
+  for (size_t size : sizes) {
+    const Image image = makeImage(size, 2);
+    FakeBootloader r4 = r4With(old);
+    CHECK(download(r4, image) == nullptr);
+    CHECK(r4.holds(image) && !r4.programmedTwice && !r4.overflowed);
+    CHECK(lastDone == (size + 2047) / 2048);
+    CHECK(dfuDetach(r4, dfu) && !r4.inBootloader);   // the sketch starts
+  }
+  FakeBootloader r4 = r4With(old);
+  CHECK(dfuDownload(r4, dfu, old.data(), 0x3C001, nullptr, nullptr) != nullptr && r4.holds(old));
+
+  // A device left in error, or in the middle of a download, is cleared first
+  for (uint8_t state : {10, 5}) {
+    FakeBootloader dirty = r4With(old);
+    dirty.state = state;
+    CHECK(download(dirty, old) == nullptr && dirty.holds(old));
+  }
+
+  // An error, or a device that stays busy: reported, and no sketch starts
+  FakeBootloader failing = r4With(old);
+  failing.failAtBlock = 40;
+  CHECK(download(failing, old) != nullptr && !failing.startsSketch());
+  FakeBootloader stuck = r4With(old);
+  stuck.neverEnds = true;
+  CHECK(download(stuck, old) != nullptr);
+
+  // A wrong poll time (24 bits: up to 4.6 hours) is waited 1 s at most, and the whole wait for a block ends
+  FakeBootloader wrongPoll = r4With(old);
+  wrongPoll.neverEnds = true;
+  wrongPoll.pollMs = 0xFFFFFF;
+  CHECK(download(wrongPoll, old) != nullptr && wrongPoll.now <= 10000);
+}
+
+// The machine switched off at every request of a write: the old sketch whole, or no sketch, or the new one whole. Never a mix.
+static void testCutAtEveryRequest() {
+  const Image old = makeImage(9000, 1);
+  const Image image = makeImage(7001, 2);
+  FakeBootloader whole = r4With(old);
+  download(whole, image);
+
+  for (long at = 0; at <= whole.requests; at++) {
+    FakeBootloader r4 = r4With(old);
+    r4.requestsLeft = at;
+    const char *error = download(r4, image);
+    CHECK((error == nullptr) == (at == whole.requests));
+    CHECK(r4.holds(old) || !r4.startsSketch() || r4.holds(image));
+  }
+}
+
+// The same at every step of the flash itself. What the bootloader does not allow to avoid: it programs the first page from its first
+// word, so a cut DURING that very last page leaves a sketch that starts without its end.
+static void testCutAtEveryFlashStep() {
+  const Image old = makeImage(9000, 1);
+  const Image image = makeImage(7001, 2);
+  FakeBootloader whole = r4With(old);
+  download(whole, image);
+
+  const long lastPage = whole.flashSteps - 2048 / 8;
+  for (long at = 0; at < whole.flashSteps; at++) {
+    FakeBootloader r4 = r4With(old);
+    r4.flashStepsLeft = at;
+    CHECK(download(r4, image) != nullptr);
+    const bool mixed = r4.startsSketch() && !r4.holds(old) && !r4.holds(image);
+    CHECK(mixed == (at > lastPage));
+  }
+}
+
+// ---------------------------------------------------------------- The whole update
+
+static FakeR4 machineOn() {
+  FakeR4 r4;
+  r4.old = makeImage(9000, 1);
+  r4.image = makeImage(7001, 2);
+  r4.load(r4.old);
+  r4.switchOn();
+  return r4;
+}
+
+static bool update(FakeR4 &r4, int &tries, const char *version = "new") {
+  r4.tries = &tries;
+  const bool done = updateR4(r4, r4, dfu, {r4.image.data(), r4.image.size(), version}, tries, nullptr);
+  CHECK(!r4.textTooLong && !r4.overflowed && !r4.programmedTwice);
+  return done;
+}
+
+static bool says(const FakeR4 &r4, const char *text) { return strstr(r4.last, text) != nullptr; }
+
+static void testUpdate() {
+  FakeR4 r4 = machineOn();
+  int tries = 0;
+  CHECK(update(r4, tries) && r4.running() && r4.holds(r4.image));
+  CHECK(tries == 1 && says(r4, "done"));
+
+  // From the bootloader (a double tap), whatever an earlier write left in its buffer
+  for (size_t blocks = 0; blocks < 32; blocks++) {
+    FakeR4 tapped = machineOn();
+    tapped.restart(true);
+    tapped.sleepMs(700);
+    for (size_t i = 0; i < blocks; i++) {
+      uint8_t status[6];
+      tapped.out(1, (uint16_t)(32 + i), tapped.old.data() + i * 64, 64);   // the start of a sketch: the worst content
+      tapped.in(3, 0, status, 6);
+      tapped.in(3, 0, status, 6);
+    }
+    CHECK(tapped.fill == blocks * 64);
+
+    FakeR4 direct = tapped;
+    if (blocks > 0) {   // the fault itself: without the restart, a write reported as good is shifted
+      CHECK(download(direct, direct.image) == nullptr && !direct.holds(direct.image));
+    }
+    int used = 0;
+    CHECK(update(tapped, used) && tapped.holds(tapped.image) && used == 1);
+  }
+}
+
+// The update cut at every request, twice in a row, by the machine or by the bridge: what is left is safe, and the next try writes
+// the exact image
+static void testUpdateAfterCuts() {
+  FakeR4 whole = machineOn();
+  int tries = 0;
+  update(whole, tries);
+
+  for (bool cutsPower : {true, false}) {
+    for (long first = 0; first < whole.requests; first++) {
+      for (long second : {0L, 1L, 2L, 3L, 5L, 90L, first}) {
+        FakeR4 r4 = machineOn();
+        int used = 0;
+        for (long at : {first, second}) {
+          r4.cutsPower = cutsPower;
+          r4.requestsLeft = at;
+          CHECK(!update(r4, used));
+          if (cutsPower) r4.switchOn();
+          else r4.bridgeStarts();
+          CHECK(r4.present() || r4.running());   // never a sketch that crashes: no double tap to do
+        }
+        CHECK(update(r4, used) && r4.running() && r4.holds(r4.image) && used == 3);
+      }
+    }
+  }
+}
+
+static void testTries() {
+  // An error in the bootloader: tried again at once, then dropped, the R4 in its bootloader
+  FakeR4 failing = machineOn();
+  failing.failAtBlock = 40;
+  int tries = 0;
+  CHECK(!update(failing, tries) && failing.present() && says(failing, "send the update again"));
+  CHECK(failing.saved == std::vector<int>({1, 2, 3}));
+  failing.failAtBlock = -1;   // sent again
+  tries = 0;
+  CHECK(update(failing, tries) && failing.holds(failing.image));
+
+  // A bootloader that never opens: one try at each start of the machine, not for ever
+  FakeR4 closed = machineOn();
+  closed.bootloaderOpens = false;
+  tries = 0;
+  for (int start = 1; start <= 5; start++) {
+    closed.switchOn();
+    CHECK(!update(closed, tries) && tries == (start < 3 ? start : 3));
+  }
+  CHECK(closed.holds(closed.old));
+
+  // Written, but the sketch never comes on the USB: not done
+  FakeR4 mute = machineOn();
+  mute.restart(true);
+  mute.sleepMs(700);
+  mute.mute = true;
+  tries = 0;
+  CHECK(!update(mute, tries) && tries == 1 && says(mute, "double tap"));
+
+  // Any image is accepted: without a version, or with a firmware that does not answer, the R4 back on the USB is enough
+  FakeR4 noVersion = machineOn();
+  tries = 0;
+  CHECK(update(noVersion, tries, UNKNOWN_VERSION) && tries == 1 && noVersion.holds(noVersion.image));
+  FakeR4 silent = machineOn();
+  silent.answers = false;
+  tries = 0;
+  CHECK(update(silent, tries) && tries == 1 && says(silent, "done"));
+
+  // It answers another version: not done, and not for ever
+  FakeR4 other = machineOn();
+  tries = 0;
+  for (int start = 1; start <= 3; start++) {
+    CHECK(!update(other, tries, "another") && tries == start);
+  }
+  CHECK(says(other, "dropped"));
+}
+
 int main() {
-  DfuInterface dfu;
   CHECK(findDfuInterface(BOOTLOADER, sizeof(BOOTLOADER), dfu));
   CHECK(dfu.interface == 0 && dfu.transferSize == 64 && dfu.detachTimeoutMs == 1000 && dfu.attributes == 7);
   DfuInterface two;
@@ -96,43 +259,12 @@ int main() {
   CHECK(!findDfuInterface(BOOTLOADER, 20, dfu));
   findDfuInterface(BOOTLOADER, sizeof(BOOTLOADER), dfu);
 
-  // An image of 175740 bytes (the size of the coffee machine firmware), not a multiple of 64: written whole, in place
-  std::vector<uint8_t> image(175740);
-  for (size_t i = 0; i < image.size(); i++) image[i] = (uint8_t)(i * 7 + (i >> 8));
-  FakeDevice device;
-  CHECK(dfuDownload(device, dfu, image.data(), image.size(), progress, nullptr) == nullptr);
-  CHECK(device.flash.size() == image.size() && memcmp(device.flash.data(), image.data(), image.size()) == 0);
-  CHECK(device.ended && device.state == 2 && lastDone == image.size());
-  CHECK(device.slept > 0);   // the poll timeouts were waited
-  CHECK(dfuDetach(device, dfu) && device.detached);
-
-  // No status after the end: done only if the device left the bus (it resets with its image); still there and silent: an error
-  FakeDevice resetting;
-  resetting.resetsAtEnd = true;
-  CHECK(dfuDownload(resetting, dfu, image.data(), 1000, nullptr, nullptr) == nullptr);
-  FakeDevice silent;
-  silent.silentAtEnd = true;
-  CHECK(dfuDownload(silent, dfu, image.data(), 1000, nullptr, nullptr) != nullptr && silent.onBus);
-  // one status lost, the next one says the image is kept: done
-  FakeDevice lostOnce;
-  lostOnce.loseStatusOnce = true;
-  CHECK(dfuDownload(lostOnce, dfu, image.data(), 1000, nullptr, nullptr) == nullptr);
-
-  // A device left in error by an earlier attempt is cleared first
-  FakeDevice dirty;
-  dirty.state = 10;
-  CHECK(dfuDownload(dirty, dfu, image.data(), 1000, nullptr, nullptr) == nullptr);
-
-  // An error while writing is reported, and nothing goes on
-  FakeDevice failing;
-  failing.failAtBlock = 10;
-  CHECK(dfuDownload(failing, dfu, image.data(), image.size(), nullptr, nullptr) != nullptr);
-  CHECK(!failing.ended);
-
-  // A device that stays busy: the download gives up
-  FakeDevice stuck;
-  stuck.busyPerBlock = 1000000;
-  CHECK(dfuDownload(stuck, dfu, image.data(), 64, nullptr, nullptr) != nullptr);
+  testDownload();
+  testCutAtEveryRequest();
+  testCutAtEveryFlashStep();
+  testUpdate();
+  testUpdateAfterCuts();
+  testTries();
 
   // The checks of a Nano R4 sketch: the real start of coffee_screen (stack 0x20007f00, reset 0x1ef99)
   std::vector<uint8_t> sketch(175740, 0);
