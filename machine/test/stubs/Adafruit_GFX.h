@@ -10,11 +10,17 @@ struct GFXfont { uint8_t *bitmap; GFXglyph *glyph; uint16_t first, last; uint8_t
 
 extern uint16_t frameBuffer[240 * 240];
 
+// What was sent to the screen: the pixels, and the windows (each costs the bytes of its commands: as much as tens of pixels on the board).
+// A test sets them to 0 and reads them after a pass.
+struct ScreenTraffic { long pixels, windows; };
+inline ScreenTraffic &screenTraffic() { static ScreenTraffic traffic = {0, 0}; return traffic; }
+
 class Adafruit_GFX {
   public:
     virtual size_t write(uint8_t) { return 0; }   // as Print::write: Display.cpp replaces it (see class Screen)
     void fillScreen(uint16_t color) { fillRect(0, 0, 240, 240, color); }
     void fillRect(int16_t x, int16_t y, int16_t w, int16_t h, uint16_t color) {
+      screenTraffic().pixels += (long)w * h; screenTraffic().windows++;
       for (int16_t j = y; j < y + h; j++) for (int16_t i = x; i < x + w; i++) writePixel(i, j, color);
     }
     void startWrite() {}
@@ -23,7 +29,9 @@ class Adafruit_GFX {
       if (x >= 0 && x < 240 && y >= 0 && y < 240) frameBuffer[y * 240 + x] = color;
     }
     // Window and bursts of the driver (Adafruit_SPITFT): the pixels fill the window row by row
-    void setAddrWindow(uint16_t x, uint16_t y, uint16_t w, uint16_t h) { wx_ = x; wy_ = y; ww_ = w; wh_ = h; wi_ = 0; }
+    void setAddrWindow(uint16_t x, uint16_t y, uint16_t w, uint16_t h) {
+      screenTraffic().pixels += (long)w * h; screenTraffic().windows++;
+      wx_ = x; wy_ = y; ww_ = w; wh_ = h; wi_ = 0; }
     void writeColor(uint16_t color, uint32_t len) {
       for (; len; len--, wi_++) writePixel(wx_ + wi_ % ww_, wy_ + wi_ / ww_, color);
     }

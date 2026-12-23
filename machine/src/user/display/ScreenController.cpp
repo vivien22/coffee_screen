@@ -146,7 +146,7 @@ void ScreenController::redrawScreen() {
   updateGraph();
   render(lastNow_);
   if (!steamScreen()) {
-    ring_.step(255, settingsMode_);
+    stepRing(255);
   }
 }
 
@@ -253,10 +253,19 @@ void ScreenController::update(uint32_t now) {
   stepSettingsBlink(now);
   render(now);
   stepRolls(now);
-  ring_.step(ARC_SEGMENTS_PER_UPDATE, settingsMode_);
-  // The ring blinks with the row being set: it takes the brightness that row has on the screen
-  const uint8_t rowLevel = blinkPhase_ == BLINK_SHOWN ? 255 : blinkPhase_ == BLINK_HIDDEN ? 0 : blinkLevel_;
-  ring_.breathe(now, settingsMode_, settingsBlink_, rowLevel);
+  stepRing(ARC_SEGMENTS_PER_UPDATE);
+}
+
+void ScreenController::stepRing(uint8_t most) {
+  const uint32_t start = micros();
+  ring_.step(most, settingsMode_);
+  ringMicros_ += micros() - start;
+}
+
+uint32_t ScreenController::takeRingMicros() {
+  const uint32_t taken = ringMicros_;
+  ringMicros_ = 0;
+  return taken;
 }
 
 // The arc of an AUTO extraction (see ProgressRing::showWaterSent())
@@ -909,7 +918,8 @@ void ScreenController::updateGraph() {
 
   if (graph_.ready() && !fade_[ROW_TEMPERATURE].active) {   // (the row that fades out first is still on the screen)
     // An arc that has ended is erased first: the graph never shares the screen with it (asked by the user 2026-12-23). Both are long, so
-    // the end of this pass erases the arc and the next pass draws the graph. The full ring of the settings mode is no arc: it stays.
+    // the end of this pass erases the arc and the next pass draws the graph. The ring of the settings mode is no arc: it stays, and is
+    // swept away after the exit with the graph there.
     if (ring_.erasesFirst(settingsMode_)) {
       return;
     }

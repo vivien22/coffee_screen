@@ -36,7 +36,7 @@ static bool shows(const Settings &settings, uint8_t scope) {
 // The limits are those of the menu of the machine (ParameterEditor.cpp) and of SettingsStore::load()
 static const RemoteItem ITEMS[] = {
   {"boiler",       &Settings::boiler,              1,  0,                 1,                            0, SCOPE_MACHINE},
-  {"temp",         &Settings::temperature,         1,  VALUE_MIN,         TEMPERATURE_MAX,              0, SCOPE_PROFILE},
+  {"temp",         &Settings::temperature,         1,  BREWING_TEMPERATURE_MIN, BREWING_TEMPERATURE_MAX, 0, SCOPE_PROFILE},
   {"volume",       &Settings::volume,              1,  VALUE_MIN,         VOLUME_MAX,                   0, SCOPE_VOLUME},
   {"time",         &Settings::timeSeconds,         1,  TIME_MIN_SECONDS,  TIME_MAX_SECONDS,             0, SCOPE_TIME},
   {"preml",        &Settings::preinfusion,         1,  VALUE_MIN,         PREINFUSION_AUTO,             0, SCOPE_PREINFUSION},

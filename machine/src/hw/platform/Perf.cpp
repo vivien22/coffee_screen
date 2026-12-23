@@ -77,7 +77,7 @@ static uint32_t taskMaxima[TASK_COUNT];
 static uint32_t taskMaximaPump[TASK_COUNT];
 static uint32_t passTimes[TASK_COUNT];   // the longest run of each task in the pass going on (classed at its end)
 static const char *const TASK_NAMES[TASK_COUNT] = {
-  "console", "inputs", "pressure", "extraction", "dimmer", "recall", "flash", "probe", "heater", "show", "screen", "graph"
+  "console", "inputs", "pressure", "extraction", "dimmer", "recall", "flash", "probe", "heater", "show", "screen", "graph", "ring"
 };
 
 void perfTask(PerfTask task, uint32_t micros) {

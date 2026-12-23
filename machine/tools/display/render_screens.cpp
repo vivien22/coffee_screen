@@ -50,9 +50,10 @@ static void ready(ScreenRig &sc, bool manual = false) {
   sc.update(now_);
 }
 
-// The ring of the settings mode is drawn a few segments at a time: all of it
-static void lightRing(ScreenRig &sc) {
-  for (int i = 0; i < ARC_SEGMENTS / ARC_SEGMENTS_PER_UPDATE + 1; i++) {
+// The ring of the settings mode glides to what it shows: all of it. editing: the gauge of the value, else one part per parameter
+static void lightRing(ScreenRig &sc, bool editing = false) {
+  sc.showSettingsRing(editing);
+  for (unsigned long i = 0; i < SETTINGS_RING_TURN_MS / 20 + 2; i++) {
     now_ += 20;
     sc.update(now_);
   }
@@ -122,19 +123,19 @@ int main(int argc, char **argv) {
   // The scale connects: its battery first
   { ScreenRig sc; ready(sc); sc.showScaleBattery(80); redraw(sc); save("scale-battery"); }
 
-  // Settings mode: the whole ring is lit
+  // Settings mode: the navigation (the part of the parameter in the ring), or the edit (the gauge of its value) where a value was turned
   { ScreenRig sc; ready(sc); sc.setSettingsMode(true); sc.selectNextParameter(); redraw(sc); lightRing(sc); save("set-preinfusion"); }
   // The two first notches of the pre-infusion: "Off" (0) and "Auto" (PREINFUSION_AUTO), from the 10 ml of settings()
-  { ScreenRig sc; ready(sc); sc.setSettingsMode(true); sc.selectNextParameter(); redraw(sc); sc.adjustActiveParameter(-11); redraw(sc); lightRing(sc); save("set-preinfusion-off"); }
-  { ScreenRig sc; ready(sc); sc.setSettingsMode(true); sc.selectNextParameter(); redraw(sc); sc.adjustActiveParameter(-10); redraw(sc); lightRing(sc); save("set-preinfusion-auto"); }
+  { ScreenRig sc; ready(sc); sc.setSettingsMode(true); sc.selectNextParameter(); redraw(sc); sc.adjustActiveParameter(-11); redraw(sc); lightRing(sc, true); save("set-preinfusion-off"); }
+  { ScreenRig sc; ready(sc); sc.setSettingsMode(true); sc.selectNextParameter(); redraw(sc); sc.adjustActiveParameter(-10); redraw(sc); lightRing(sc, true); save("set-preinfusion-auto"); }
   { ScreenRig sc; ready(sc); sc.setSettingsMode(true); sc.selectNextParameter(); sc.selectNextParameter(); redraw(sc); lightRing(sc); save("set-warm"); }
-  { ScreenRig sc; ready(sc); sc.setSettingsMode(true); for (int i = 0; i < 3; i++) sc.selectNextParameter(); sc.adjustActiveParameter(25); redraw(sc); lightRing(sc); save("set-flow-limit"); }
+  { ScreenRig sc; ready(sc); sc.setSettingsMode(true); for (int i = 0; i < 3; i++) sc.selectNextParameter(); sc.adjustActiveParameter(25); redraw(sc); lightRing(sc, true); save("set-flow-limit"); }
   { ScreenRig sc; ready(sc); sc.setSettingsMode(true); for (int i = 0; i < 4; i++) sc.selectNextParameter(); redraw(sc); lightRing(sc); save("set-wait"); }
   { ScreenRig sc; ready(sc); sc.setSettingsMode(true); for (int i = 0; i < 5; i++) sc.selectNextParameter(); redraw(sc); lightRing(sc); save("set-flush"); }
   { ScreenRig sc; ready(sc); sc.setSettingsMode(true); for (int i = 0; i < 6; i++) sc.selectNextParameter(); redraw(sc); lightRing(sc); save("set-temperature"); }
   { ScreenRig sc; ready(sc); sc.showExtractionStarted(); sc.showExtractionProgress(382, 27); sc.showWaterSent(88, 5.0f); redraw(sc);
     sc.offerCalibration(38); sc.setSettingsMode(true); sc.selectNextParameter(); redraw(sc); lightRing(sc); save("set-calibration"); }
-  { ScreenRig sc; ready(sc); sc.setSettingsMode(true); sc.adjustActiveParameter(5); redraw(sc); lightRing(sc); save("set-volume"); }
+  { ScreenRig sc; ready(sc); sc.setSettingsMode(true); sc.adjustActiveParameter(5); redraw(sc); lightRing(sc, true); save("set-volume"); }
 
   // MANUAL mode
   { ScreenRig sc; ready(sc, true); sc.showExtractionStarted(); sc.showExtractionProgress(184, 14); redraw(sc); save("manual-running"); }

@@ -78,7 +78,7 @@ No-water detection (the pump stops and the screen says so), maximum duration of 
 | Turn the knob to the left there | shows the past coffees again, one after the other: weight or volume, duration, pressure graph |
 | Push the select button | flushes the grouphead at once (a push stops it) |
 | Hold or double push the select button | warms the cup with water (a push stops it) |
-| Hold the knob | opens the settings mode (an arc fills while you hold): turn to pick a setting, push the select button to edit it (it blinks) and again to validate; the ring around the screen stays lit in the mode; push the knob or double push the select button (or wait 5 s) to leave |
+| Hold the knob | opens the settings mode (an arc fills while you hold): turn to pick a setting, push the select button to edit it (it blinks) and again to validate; the ring around the screen shows where you are in the list, then the value between its limits while you edit it; push the knob or double push the select button (or wait 5 s) to leave |
 | Press the start button | starts the extraction; during it, ends it; clears the "no water" error |
 | Close / open the steam switch | enters / leaves the steaming mode |
 

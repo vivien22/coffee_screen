@@ -77,6 +77,12 @@
 // ARC_SEGMENTS_PER_UPDATE of them drawn by one update() (the loop goes on between two)
 #define ARC_SEGMENTS             240
 #define ARC_SEGMENTS_PER_UPDATE  12
+// The same ring in the settings mode (decided by the user 2026-12-23): one part per parameter in the navigation, a gauge of the value between
+// its limits (ParameterEditor) in the edit, given as a part of SETTINGS_GAUGE_FULL
+#define SETTINGS_GAUGE_FULL              1000
+// Its changes glide at a constant speed: the time for a full turn, whatever the length of a pass (and never more than ARC_SEGMENTS_PER_UPDATE
+// in one). Only a click of the navigation does not glide. A proposal, to be tuned by the user on the machine.
+#define SETTINGS_RING_TURN_MS            600UL
 // The arc does not stop during the wait of the pre-infusion (no water flows then): it goes on as if the water kept coming at this rate (ml/s, about
 // the flow of the pump), so the whole circle is made of the target, the loss and the seconds of the wait at that rate
 #define ARC_WAIT_ML_PER_S        4.0f
@@ -125,7 +131,7 @@
 // ---------- Screen refresh ----------
 #define TEMPERATURE_DISPLAY_MS   500UL     // max refresh rate of the live temperature
 // The blinking of the row being set in the settings mode (asked by the user 2026-12-07: half of the time shown, half hidden, with fades):
-// shown, fade out, hidden, fade in, 1.2 s in all. The ring of the settings mode follows the same cycle (asked 2026-12-08). No fade where the fades of the rows are switched off (tests of the logic).
+// shown, fade out, hidden, fade in, 1.2 s in all. The ring does not blink (2026-12-23). No fade where the fades of the rows are switched off (tests of the logic).
 #define SETTINGS_BLINK_ON_MS     450UL     // the row is shown at full brightness this long...
 #define SETTINGS_BLINK_OFF_MS    450UL     // ...and hidden this long
 #ifndef SETTINGS_BLINK_FADE_MS

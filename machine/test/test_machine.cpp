@@ -42,13 +42,15 @@ void beginDisplay(){} void showDisplay(){} void setBacklight(uint8_t v){L("backl
 void drawTemperature(double v,TextSize s){L("temp",v,s);} void drawVolume(uint16_t v,TextSize s,PhaseTag g,bool r,uint8_t p){if(p==DISPLAY_ROLL_DONE)L("vol",v,s,g,r);}
 void drawDuration(uint16_t v,TextSize s,PhaseTag g,bool r,uint8_t p){if(p==DISPLAY_ROLL_DONE)L("dur",v,s,g,r);}
 void clearTemperature(){} void clearVolume(){} void clearDuration(){} void setTextBrightness(uint8_t){} void forgetField(uint8_t){} void repaintField(uint8_t){} void drawHeaterIndicator(bool,bool){} void drawPhaseTag(PhaseTag g,bool v){L("tag",0,g,v);} void drawDrop(bool v,uint8_t){L("drop",0,v);}   void drawTemperatureError(){L("temperr");}
-void drawFlowLimit(uint16_t,bool){} void drawSteamIcon(){L("steamicon");} void drawSteamTag(bool c){L("steamtag",c);} static bool arcOnScreen=false; static int arcsErased=0; void drawArcSegments(uint8_t,uint8_t){arcOnScreen=true;} void eraseArc(){arcOnScreen=false; arcsErased++;} void drawArcTrack(){} void clearScreen(){L("clearscreen");} void drawSteamTemperature(double v,bool e){L("steam",v,e);}
+void drawFlowLimit(uint16_t,bool){} void drawSteamIcon(){L("steamicon");} void drawSteamTag(bool c){L("steamtag",c);} static bool arcOnScreen=false; static int arcsErased=0; static bool arcSlices[ARC_SEGMENTS];
+void drawArcSegments(uint8_t first,uint8_t last,ArcLook look){ for(int i=first;i<last;i++) arcSlices[i]=look!=ARC_OFF; arcOnScreen=false; for(bool slice:arcSlices) arcOnScreen|=slice; }
+ void eraseArc(){arcOnScreen=false; memset(arcSlices,0,sizeof(arcSlices)); arcsErased++;} void drawArcTrack(){} void clearScreen(){L("clearscreen");} void drawSteamTemperature(double v,bool e){L("steam",v,e);}
 // "Off" / "Auto" are logged as the volume 0 / 1 with the tag PRE: the volume shows it as before
 void drawPreinfusionSetting(uint16_t v,bool r){drawVolume(v,TEXT_SIZE_LARGE,PHASE_TAG_PREINFUSION,r,DISPLAY_ROLL_DONE);}
 // The short name of a profile is logged as "name"
 void drawProfileName(const char*n,bool){calls.push_back(std::string("name(")+n+")");}
 void drawProfileTitle(){calls.push_back("profileTitle");}
-void drawProfileDots(uint8_t,uint8_t){} void drawProfileNumber(int16_t,uint8_t,uint8_t,int8_t,uint8_t){} void drawArcRing(uint8_t){}
+void drawProfileDots(uint8_t,uint8_t){} void drawProfileNumber(int16_t,uint8_t,uint8_t,int8_t,uint8_t){}
 // The graph of the result is logged with its samples, those its width stands for and the last pressure (tenths of bar), then the highest
 // setpoint of the pressure when there is one
 static unsigned long graphMs=0;  // how long a graph takes (0: no time, as the rest of the screen)
@@ -1796,7 +1798,50 @@ static void settingsNavigation(){
   encRun(m,SETTINGS_SAVE_DELAY_MS+100); { const int16_t x=SettingsStore().load().temperature; CHECK(x==temperature); }
   printf("settings navigation: ok\n");
 }
+// The ring of the settings mode as it is on the screen: "count" parts, the one at "place" lit, one slice of background after each
+static bool ringParts(CoffeeMachine&m,int count,int place){
+  int part=0, gaps=0; bool ok=true;
+  for(int i=0;i<ARC_SEGMENTS;i++){
+    const ArcLook look=ringLook(screenOf(m),i);
+    if(look==ARC_OFF){ gaps++; part++; } else ok = ok && look==(part==place?ARC_LIT:ARC_FAINT); }
+  return ok && gaps==count && ringLook(screenOf(m),0)!=ARC_OFF; }
+// The gauge of the edit: lit from 12 o'clock over value / range of the circle, faint after, without a gap
+static bool ringGauge(CoffeeMachine&m,int value,int range){
+  const int lit=(int)(ARC_SEGMENTS*(float)value/range+0.5f); int first=0; bool ok=true;
+  while(first<ARC_SEGMENTS && ringLook(screenOf(m),first)==ARC_LIT) first++;
+  for(int i=first;i<ARC_SEGMENTS;i++) ok = ok && ringLook(screenOf(m),i)==ARC_FAINT;
+  return ok && abs(first-lit)<=1; }
+static int ringSlices(CoffeeMachine&m){ int n=0; for(int i=0;i<ARC_SEGMENTS;i++) n+=ringLook(screenOf(m),i)!=ARC_OFF; return n; }
 // The progress arc of the held encoder
+static void settingsRing(){
+  memset(EEPROM.mem,0xFF,sizeof(EEPROM.mem)); SettingsStore st; st.load(); SAVE(st,preinfusion,10); SAVE(st,preinfusionWait,5); SAVE(st,volume,20); SAVE(st,temperature,93);
+  pins[PIN_START_BUTTON]=1; pins[PIN_SELECT_BUTTON]=1; encSet(1,1); Serial.in.clear(); Serial.out.clear();
+  CoffeeMachine m; t=1000; m.begin(); encRun(m,3000);
+  auto push=[&]{ pins[PIN_SELECT_BUTTON]=0; encRun(m,100); pins[PIN_SELECT_BUTTON]=1; encRun(m,500); };
+  encHoldLong(m); encRun(m,300); CHECK(ringParts(m,7,0));
+  encTurn(m,1); encRun(m,200); CHECK(activeParameter(m)==PARAMETER_PREINFUSION && ringParts(m,7,1));
+  // the pre-infusion: the notches are Off, Auto, 1 ml... 50 ml
+  push(); CHECK(editingParameter(m) && ringGauge(m,11,51));
+  encTurn(m,1); encRun(m,100); CHECK(ringGauge(m,12,51));
+  for(int i=0;i<12;i++) encTurn(m,-1);
+  encRun(m,200); CHECK(settings(m).preinfusion==0 && ringGauge(m,0,51));
+  push(); CHECK(!editingParameter(m) && ringParts(m,6,1));   // no pre-infusion: the wait has left the cycle, and the ring
+  encTurn(m,-1); encTurn(m,-1); encRun(m,200); CHECK(activeParameter(m)==PARAMETER_TEMPERATURE && ringParts(m,6,5));
+  push(); CHECK(ringGauge(m,93-85,15));
+  encTurn(m,1); encRun(m,100); CHECK(settings(m).temperature==94 && ringGauge(m,94-85,15));
+  // the start button leaves the mode, the pump starts at once: the ring is swept away, never erased in one pass
+  arcsErased=0; pins[PIN_START_BUTTON]=0; encRun(m,60); pins[PIN_START_BUTTON]=1; CHECK(!inSettingsMode(m) && PUMPON);
+  encRun(m,SETTINGS_RING_TURN_MS+50); CHECK(ringSlices(m)==0 && arcsErased==0);
+  while(extractionOf(m).isActive()){ t+=100; flowOf(m).in=flowOf(m).in+0.3f; m.update(); }
+  encRun(m,(int)STOP_SETTLE_MS+500); CHECK(editor(m).calibrationAvailable());
+  // after it CAL is one more parameter, the second one; its gauge is the one of the volume
+  encHoldLong(m); encRun(m,300); CHECK(ringParts(m,7,0));
+  encTurn(m,1); encRun(m,200); CHECK(activeParameter(m)==PARAMETER_CALIBRATION && ringParts(m,7,1));
+  push(); CHECK(ringGauge(m,editor(m).calibrationValue(),VOLUME_MAX));
+  encTurn(m,1); encRun(m,100); push();   // a weight was entered: CAL is done, back to the volume
+  CHECK(activeParameter(m)==PARAMETER_VOLUME && ringParts(m,6,0));
+  printf("settings ring: ok\n");
+}
 static void holdArc(){
   blankSettings(); pins[PIN_START_BUTTON]=1; pins[PIN_SELECT_BUTTON]=1; encSet(1,1);
   SettingsStore st; st.load(); SAVE(st,preinfusion,0); SAVE(st,preinfusionWait,0); SAVE(st,flush,5);
@@ -1809,15 +1854,16 @@ static void holdArc(){
   encRun(m,100); const uint8_t first=arcWanted(screenOf(m)); CHECK(holdArcShown(screenOf(m)) && first>0 && first<ARC_SEGMENTS/3);   // 200 ms of 800
   encRun(m,300); const uint8_t second=arcWanted(screenOf(m)); CHECK(second>first && second<ARC_SEGMENTS*3/4);                   // 500 ms
   encRun(m,200); const uint8_t late=arcWanted(screenOf(m)); CHECK(late>second && late<=ARC_SEGMENTS && !inSettingsMode(m));       // 700 ms
-  // the long push fires: the mode opens, the ring is gone
-  encRun(m,200); CHECK(inSettingsMode(m) && !holdArcShown(screenOf(m)) && arcWanted(screenOf(m))==0);
-  encSet(1,1); encRun(m,300); CHECK(arcWanted(screenOf(m))==0);
-  // the whole ring stays lit in the mode, even while the encoder is held
-  CHECK(arcDrawn(screenOf(m))==ARC_SEGMENTS);
-  encSet(0,1); encRun(m,500); CHECK(inSettingsMode(m) && arcDrawn(screenOf(m))==ARC_SEGMENTS);
+  // the long push fires: the mode opens, the hold is over; the ring it filled is swept into the parts, never erased between the two
+  arcsErased=0; while(!inSettingsMode(m)) encRun(m,10);
+  CHECK(!holdArcShown(screenOf(m)) && arcWanted(screenOf(m))==0 && ringSlices(m)>ARC_SEGMENTS*3/4 && !ringParts(m,6,0));
+  encSet(1,1); encRun(m,SETTINGS_RING_TURN_MS); CHECK(arcWanted(screenOf(m))==0 && arcsErased==0);
+  // one part per parameter (no pre-infusion: no wait, 6 of them), the volume lit; the ring stays, even while the encoder is held
+  CHECK(ringParts(m,6,0));
+  encSet(0,1); encRun(m,500); CHECK(inSettingsMode(m) && ringParts(m,6,0));
   // a short push leaves the mode, at its release (no wait for a second push), and the ring goes
-  encSet(1,1); encRun(m,ENCODER_PUSH_GB_QUIET_MS+50); CHECK(!inSettingsMode(m)); encRun(m,300);
-  CHECK(arcDrawn(screenOf(m))==0 && arcWanted(screenOf(m))==0 && !holdArcShown(screenOf(m)));
+  encSet(1,1); encRun(m,ENCODER_PUSH_GB_QUIET_MS+50); CHECK(!inSettingsMode(m)); encRun(m,SETTINGS_RING_TURN_MS);
+  CHECK(arcDrawn(screenOf(m))==0 && arcWanted(screenOf(m))==0 && !holdArcShown(screenOf(m)) && ringSlices(m)==0 && !arcOnScreen);
   // from an edit too: what was set is kept, no flush
   encHoldLong(m); encTurn(m,-1); pins[PIN_SELECT_BUTTON]=0; encRun(m,100); pins[PIN_SELECT_BUTTON]=1; encRun(m,100); CHECK(editingParameter(m));
   const int16_t before=settings(m).temperature; encTurn(m,1); encRun(m,400);
@@ -2621,6 +2667,9 @@ static void pastCoffees(){
   turn(m,-1); run(m,400); CHECK(shows(m,350,35,newest)); encSet(0,1); run(m,LONG_PUSH_MS+100); encSet(1,1); run(m,300);
   CHECK(inSettingsMode(m) && !m.snapshot().pastCoffee.open && volumeShown(screenOf(m))==20 && activeParameter(m)==PARAMETER_VOLUME);
   encSet(0,1); run(m,LONG_PUSH_MS+100); encSet(1,1); run(m,600); CHECK(!inSettingsMode(m) && atRest(m));
+  // a recall right after the exit, the ring of the mode still being swept away: the coffee comes, the ring goes
+  encSet(0,1); run(m,LONG_PUSH_MS+100); encSet(1,1); run(m,900); CHECK(inSettingsMode(m)); encSet(0,1); run(m,LONG_PUSH_MS+20); encSet(1,1); run(m,100); CHECK(!inSettingsMode(m) && ringSlices(m)>0);
+  calls.clear(); turn(m,-1); run(m,300); CHECK(shows(m,350,35,newest) && graphsDrawn()==1); run(m,500); CHECK(ringSlices(m)==0 && graphsDrawn()==1); turn(m,1); run(m,600); CHECK(atRest(m));
   turn(m,-1); run(m,400); CHECK(shows(m,350,35,newest)); calls.clear(); pins[PIN_SELECT_BUTTON]=0; run(m,100);
   CHECK(m.snapshot().state==EXTRACTION_FLUSHING && PUMPON && !m.snapshot().pastCoffee.open); pins[PIN_SELECT_BUTTON]=1;
   for(int i=0;i<100 && m.snapshot().active;i++) run(m,100); run(m,300); CHECK(atRest(m) && graphsDrawn()==0);
@@ -3451,4 +3500,4 @@ static void arcNeverGoesBack(float barAt,float dropTypicalMl,float scaleLostAtG)
   printf("the arc never goes back: 1 bar at %.0f s, loss %.0f ml, arc %d of %d at the stop: ok\n",barAt,lossMost,last,ARC_SEGMENTS);
 }
 
-int main(){ selectButton(); SPI.hook=answer; probeAt(93.0); scenario(); water(); selectRefused(); autoSave(); noWater(); temperatureError(); startup(); manualMode(); calibration(); flushCutsSettle(); journalDelayBounded(); flashFailureRetried(); turnOverResult(); startButton(); journal(); coldBoiler(); remoteSettings(); bootLog(); steaming(); steamTimeout(); steamSwitch(); flashOutsideExtraction(); flashOfManyExtractions(); flowSensorEveryPass(); stopDelay(); weighed(); weighedArc(); standby(); boilerOff(); overpressure(); profiles(); ownValuesAndCycle(); manualAndTime(); pressureCalibration(); opvSeries(); valveByHand(); settingsNavigation(); holdArc(); tare(); startOnTare(); writesBeforeThePump(); calWithdrawnThenValidated(); calWithdrawnValidatedAtNextStart(); weightWithoutOffer(); scaleBattery(); regulationGrid(); pumpPassesCounted(); journalAndScreenApart(); slowPassJournaled(); screenOffNever(); journalNotified(); settledShownThenWritten(); journalKeepsItsSettings(); modesFollowed(); draftAndInForce(); startsSeen(); requestOrder(); gesturesOnSnapshot(); snapshot(); consoleOnSnapshot(); calibrationAtStart(); calibrationLinesWait(); consolePassBudget(); outputsAndStarts(); journalSentWhileWritten(); resultGraph(); setpointUnderGraph(); pastCoffees(); graphWithoutArc(false); graphWithoutArc(true); arcNeverGoesBack(23,-1,0); arcNeverGoesBack(23,12,0); arcNeverGoesBack(12,12,0); arcNeverGoesBack(8,-1,32); printf(fails?"%d FAIL\n":"ALL OK\n",fails); return fails!=0; }
+int main(){ selectButton(); SPI.hook=answer; probeAt(93.0); scenario(); water(); selectRefused(); autoSave(); noWater(); temperatureError(); startup(); manualMode(); calibration(); flushCutsSettle(); journalDelayBounded(); flashFailureRetried(); turnOverResult(); startButton(); journal(); coldBoiler(); remoteSettings(); bootLog(); steaming(); steamTimeout(); steamSwitch(); flashOutsideExtraction(); flashOfManyExtractions(); flowSensorEveryPass(); stopDelay(); weighed(); weighedArc(); standby(); boilerOff(); overpressure(); profiles(); ownValuesAndCycle(); manualAndTime(); pressureCalibration(); opvSeries(); valveByHand(); settingsNavigation(); holdArc(); settingsRing(); tare(); startOnTare(); writesBeforeThePump(); calWithdrawnThenValidated(); calWithdrawnValidatedAtNextStart(); weightWithoutOffer(); scaleBattery(); regulationGrid(); pumpPassesCounted(); journalAndScreenApart(); slowPassJournaled(); screenOffNever(); journalNotified(); settledShownThenWritten(); journalKeepsItsSettings(); modesFollowed(); draftAndInForce(); startsSeen(); requestOrder(); gesturesOnSnapshot(); snapshot(); consoleOnSnapshot(); calibrationAtStart(); calibrationLinesWait(); consolePassBudget(); outputsAndStarts(); journalSentWhileWritten(); resultGraph(); setpointUnderGraph(); pastCoffees(); graphWithoutArc(false); graphWithoutArc(true); arcNeverGoesBack(23,-1,0); arcNeverGoesBack(23,12,0); arcNeverGoesBack(12,12,0); arcNeverGoesBack(8,-1,32); printf(fails?"%d FAIL\n":"ALL OK\n",fails); return fails!=0; }

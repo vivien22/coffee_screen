@@ -321,6 +321,20 @@ static void testReadBack() {
   for (int i = 0; i < JOURNAL_COUNT; i++) CHECK(journal.read((uint8_t)i, entry) && entry.cupTenths == 364);
 }
 
+// ----- The temperature of the coffee saved out of its limits (before they were narrowed): the default. The steaming one has its own.
+static void testTemperatureLimits() {
+  memset(EEPROM.mem, 0xFF, sizeof(EEPROM.mem));
+  for (int saved : {BREWING_TEMPERATURE_MIN - 1, BREWING_TEMPERATURE_MIN, BREWING_TEMPERATURE_MAX, BREWING_TEMPERATURE_MAX + 1}) {
+    Settings s = store.load();
+    s.temperature = saved;
+    s.steamingTemperature = 142;
+    store.save(s);
+    const Settings r = store.load();
+    const bool inside = saved >= BREWING_TEMPERATURE_MIN && saved <= BREWING_TEMPERATURE_MAX;
+    CHECK(r.temperature == (inside ? saved : profileDefaults(r.slot()).temperature) && r.steamingTemperature == 142);
+  }
+}
+
 // ----- A block lost (a power cut while it is erased): the other zones keep their values
 static void saveEverything() {
   memset(EEPROM.mem, 0xFF, sizeof(EEPROM.mem));
@@ -405,6 +419,7 @@ int main(int argc, char **argv) {
   CHECK(flashLength() == FLASH_BYTES);
   buildMap();
   testReadBack();
+  testTemperatureLimits();
   testBlockLost();
   testWritesOfAnExtraction();
   if (fails == 0 && argc == 3 && std::string(argv[1]) == "--page") {

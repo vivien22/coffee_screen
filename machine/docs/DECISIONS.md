@@ -41,12 +41,12 @@ entries: add the new one and mark the old one superseded.
   the row.
 - **2026-12-08, asked by the user.** While the encoder is held, the progress ring fills over `LONG_PUSH_MS`, shown after 150 ms of
   hold (`ENCODER_HOLD_ARC_AFTER_MS`), only when nothing runs.
-- **2026-12-08, asked by the user** (after the encoder filter proved good). The whole ring stays lit while in the settings mode
+- **2026-12-08, asked by the user** (after the encoder filter proved good). (The full ring: superseded on 2026-12-23, below.) The whole ring stays lit while in the settings mode
   (the visual confirmation of the entry that was missing), and a SHORT push of the encoder leaves the mode, like the long one.
   Outside the mode a short push does not enter it.
 - **2026-12-08, asked by the user.** A DOUBLE push of the select button leaves the settings mode, like a push of the encoder: the
   first push starts / validates an edit at its release as usual, a second one within `DOUBLE_PUSH_MS` leaves.
-- **2026-12-08, asked by the user.** The ring of the settings mode blinks with the very cycle of the edited row. It first "breathed"
+- **2026-12-08, asked by the user.** (Superseded on 2026-12-23, below.) The ring of the settings mode blinks with the very cycle of the edited row. It first "breathed"
   on its own at 1.6 s; replaced the same day. It is drawn from a copy of its pixels (about 5 KB of RAM).
 - **2026-12-08, asked by the user.** Filter of the short push of the encoder (no change of what a push does): a push whose press
   starts less than `ENCODER_PUSH_AFTER_TURN_MS` (300 ms) after the last counted detent is rejected, and one is cancelled when Gb moves
@@ -72,6 +72,28 @@ entries: add the new one and mark the old one superseded.
 - **2026-12-22, confirmed by the user.** Both double pushes of the select button are KEPT (the flush turned into a warm up of the
   cup, leaving the settings mode). A double push is never the way to change a parameter. It closes a session note of 2026-12-18
   ("double pushes are no longer current").
+- **2026-12-23, chosen by the user on an HTML demo of several rings ("B + C").** The ring of the settings mode no longer blinks (the user
+  does not like it) and says something instead. Navigation: one part per parameter, the one reached lit, the others faint, about
+  3 px between two. Edit: the whole ring is a gauge of the value between its limits. The gauge of the TEMPERATURE goes from 85 to 100 °C
+  (between its real limits, 0 to 150, a coffee would hardly move it); the setting gets no new limit (superseded the same day: it has these
+  limits, section 8). The changes are swept, as the
+  progress arc grows. The blinking of the row in the edit stays. Dropped: the full ring that blinks with the row, and its drawing at
+  any brightness.
+- **2026-12-23, choices of the assistant, to be confirmed by the user.** The ring filled by the hold of the encoder is swept into the parts
+  (no blank between the two). The gauge of the pre-infusion counts in notches (Off, Auto, 1 ml...), so Auto is nearly empty. The flow limit
+  is empty at 0.0 = none; CAL has the scale of the volume, 0 to 99. A count that does not divide the 240 slices gives parts that
+  differ by one slice (1.5 degree). The ring follows each click at once, the row waits for the end of the turn (`NAVIGATION_SETTLE_MS`).
+  A sweep, like the growth of the arc, does not hold back the writes of the data flash (`animating()`).
+- **2026-12-23, measured on the board, seen by the user.** A pass of 62 ms in the settings mode: the exit from another parameter than the
+  volume, which erased the whole ring (462 windows) in the pass that draws the three rows again; the same on `master` before. The ring is
+  now swept away at the exit, 12 slices per pass. The rows are still drawn in one pass. `ring` in the line TASKS (command `p`).
+- **2026-12-23, asked by the user after a try on the machine: the gauge must not appear at once.** The ring of the settings mode glides at
+  a constant speed set in time, for all its changes: gauge, parts <-> gauge, entry, exit. PROPOSAL, to be validated by the user on the
+  machine: `SETTINGS_RING_TURN_MS` 600 ms for a full turn (one degree of temperature = 40 ms, 1 ml of volume = 6 ms). Choice of the
+  assistant: a click of the navigation does not glide, a fast turn of the encoder would show no lit part until it stops. No easing.
+- **2026-12-23, choice of the assistant.** The graph of a pressure does not wait for the ring of the settings mode to be swept away after the
+  exit (0.6 s without the row would look like a fault): both are on the screen for that time, as they are in the mode. The progress arc is still
+  erased before the graph, in one pass.
 
 ## 2. Profiles and the profile screen
 
@@ -396,6 +418,12 @@ entries: add the new one and mark the old one superseded.
   `tools/mpc`: heat-up, blank shots, first coffee); other setpoints and the steaming mode are not recorded.
 - **2026-12-05, asked by the user.** A probe fault is ONE faulty reading, latched until the reboot (3 in a row before): a white,
   larger "ERR" in place of the temperature, heater off.
+
+- **2026-12-23, decided by the user after a try on the machine: the setting of the coffee temperature is bounded** (`BREWING_TEMPERATURE_MIN`
+  / `_MAX`). It reverses "no cap of the setpoint" for the coffee only: the steaming temperature is still set by hand up to 150, and no
+  safety changes. The values, 85 and 100 °C, are the range of the gauge the user had chosen; to be confirmed by the user. The limits hold for
+  the encoder, the phone (`s temp`, refused out of them) and the data flash, where a value out of them takes the default (93), as any other
+  setting: no migration. The gauge has no range of its own any more.
 
 ## 9. Steaming and cooldown
 
@@ -737,8 +765,8 @@ entries: add the new one and mark the old one superseded.
   profile screen.
 - **A safety "no pump under 70 degrees"** (2026-11-21): the user did not ask for it. The pump never depends on the temperature.
 - **Releasing the heater relay 500 ms at the pump start** (2026-11-21): made it worse.
-- **Other safety limits.** The user does NOT want a cap of the setpoint nor an over-temperature cut-off beyond those listed in
-  `CLAUDE.md`: `TEMPERATURE_MAX` is 150 because the steaming temperature (140-145 °C) is set by hand.
+- **Other safety limits.** (The setpoint of the coffee has limits since 2026-12-23, section 8; the rest holds.) The user does NOT want
+  a cap of the setpoint nor an over-temperature cut-off beyond those listed in `CLAUDE.md`: `TEMPERATURE_MAX` is 150 because the steaming temperature (140-145 °C) is set by hand.
 - **Merging `drawVolume` and `drawDuration`**: tried on a branch, deleted (did not fit the R3: 30792 B).
 - **Measuring the inlet water temperature at power-up**: abandoned by the user.
 - **`-fno-jump-tables`, `-ffunction-sections`, `-Wl,--gc-sections`**: no gain on the R3.

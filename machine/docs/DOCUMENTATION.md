@@ -190,6 +190,26 @@ holds the main loop. The zones of the numbers are never erased over the ring (`e
 the **whole circle is shown faint under it** (`ARC_TRACK_PERCENT` = 14 % of the color of the icons, `drawArcTrack()`), drawn with its
 first segment and erased with it.
 
+#### The ring of the settings mode
+
+In the settings mode the same ring says where the user is (2026-12-23). It does not blink.
+
+- **Navigation**: one part per parameter that the mode offers at that moment (7 with "Ascaso", 8 when CAL is offered, 6 without a
+  pre-infusion, 3 with "Manual"), clockwise from 12 o'clock in the order of the encoder. The part of the parameter reached is in the color
+  of the icons, the others are as faint as the circle under the arc, with 3 px (one of the 240 steps) of background between two. When the
+  count does not divide the 240 steps, the parts differ by one step at most.
+- **Edit**: the whole circle faint, and the arc from 12 o'clock up to the value between its limits (those of the encoder,
+  `ParameterEditor::limits()`); it follows each click. The pre-infusion counts in notches: Off is empty, Auto is the first one, then the
+  millilitres. The flow limit is empty at 0.0 (none) and full at 8.0 ml/s, CAL has the scale of the volume (0 to 99). The temperature
+  goes from 85 to 100 °C.
+
+Every change is **swept**: `ProgressRing` keeps what each of the 240 steps shows and draws again those that must change, clockwise from
+12 o'clock, `ARC_SEGMENTS_PER_UPDATE` per pass at most. The change **glides** at a constant speed, set in time: `SETTINGS_RING_TURN_MS`
+(600 ms) for a full turn, whatever the length of a pass. A gauge that goes down draws back from its end, and a value that changes during the
+glide only changes where it goes. The ring filled by the hold of the encoder becomes the parts the same way, and the parts the gauge. A
+click of the navigation touches two parts only and does not glide. Leaving the mode sweeps the ring away too (the numbers change at once);
+an arc that is wanted meanwhile comes after it.
+
 ---
 
 ## 🎛 Using the machine
@@ -201,9 +221,9 @@ first segment and erased with it.
 | **Turn to the left** at rest or over a result | Shows the [past coffees](#the-past-coffees), from the last one back |
 | **Push** of the select button | Flush of the grouphead, as soon as the button goes down; stops a flush or a warm up |
 | **Long push** (800 ms) or **double push** (second push within 350 ms of the release) of the select button | Warms the cup: the flush becomes a warm up, see [below](#flush-and-cup-warming) |
-| **Long push** of the encoder (800 ms) | Opens the settings mode (when nothing runs) in **navigation**, on the volume: its parameter is shown in large digits, **not blinking**. While the encoder is held, the progress arc fills from 0 to full over the 800 ms (shown after 150 ms of hold only, gone at the release or when the push fires); it is the arc of the extraction, so only when nothing runs. **In the mode the whole arc is lit and blinks** with the cycle of the row being edited (0.45 s shown, 0.15 s out, 0.45 s hidden, 0.15 s in), in step with it in the edit: that is what says the mode is on (the navigation otherwise looks like the ready screen) |
+| **Long push** of the encoder (800 ms) | Opens the settings mode (when nothing runs) in **navigation**, on the volume: its parameter is shown in large digits, **not blinking**. While the encoder is held, the progress arc fills from 0 to full over the 800 ms (shown after 150 ms of hold only, gone at the release or when the push fires); it is the arc of the extraction, so only when nothing runs. The filled ring then turns into the [ring of the settings mode](#the-ring-of-the-settings-mode), which says that the mode is on (the navigation otherwise looks like the ready screen) |
 | **Turn** in the settings mode (navigation) | Goes to the next / previous parameter, wrapping around (one notch back from the volume is the temperature); same list and availability as below (CAL only after an extraction, "Time" and "Manual" have their own lists). A quick turn selects at once but only the parameter finally reached is drawn and faded in (`NAVIGATION_SETTLE_MS`, 70 ms after the last notch) |
-| **Push** of the select button in the settings mode (navigation) | Starts the **edit** of the parameter shown, at the release: its row blinks (shown `SETTINGS_BLINK_ON_MS` (0.45 s), fading out, hidden `SETTINGS_BLINK_OFF_MS` (0.45 s), fading in (`SETTINGS_BLINK_FADE_MS`, 0.15 s each); a turn shows it at once) and a turn changes the value; no flush, no warm up |
+| **Push** of the select button in the settings mode (navigation) | Starts the **edit** of the parameter shown, at the release: the ring becomes the gauge of its value, its row blinks (shown `SETTINGS_BLINK_ON_MS` (0.45 s), fading out, hidden `SETTINGS_BLINK_OFF_MS` (0.45 s), fading in (`SETTINGS_BLINK_FADE_MS`, 0.15 s each); a turn shows it at once) and a turn changes the value; no flush, no warm up |
 | **Push** of the select button in the edit | Validates the parameter (saved and applied as always; CAL is applied and goes back to the volume) and goes back to the navigation, on the same parameter |
 | **Push** of the encoder in the settings mode (short or long), **double push** of the select button (second push within 350 ms of the release; the first one starts or validates an edit as usual), 5 s without any action (a hold counts as an action), the start button or the steam switch | Back to the normal mode, volume selected; what was being edited is kept (CAL validated) |
 
@@ -231,7 +251,7 @@ The profile chosen at rest says how an extraction runs.
 5. **Limit**: flow limit of the main extraction (ml/s, 0.0 = none), only for a profile that takes it, see LIMIT above
 6. **Wait**: soak time after the pre-infusion (s, 0 = no wait)
 7. **Flush**: duration of the grouphead rinse (s, 1 to 10, 5 by default)
-8. **Temperature**: water setpoint (°C, up to `TEMPERATURE_MAX` = 150: the steaming temperature, 140-145 °C, can be set by hand)
+8. **Temperature**: water setpoint (°C, `BREWING_TEMPERATURE_MIN` = 85 to `BREWING_TEMPERATURE_MAX` = 100; the steaming temperature is another setting)
 
 **MANUAL**: the pump runs until you push the start button again, or for `DURATION_MAX` (120 s) at most. Only the warm up, the
 flush and the temperature are set. The volume shown is simply In − Out, with no loss subtracted.
@@ -423,9 +443,9 @@ time of the data flash block operations, all since the previous `p`, for example
 `PERF loop avg 0.42 sd 0.31 max 12.3 ms | screen avg 0.10 sd 0.50 max 9.8 ms | flash 3 ops max 45.1 ms | pump 120 passes loop avg 0.40 sd 0.30 max 8.2 ms | pump hist ms <1:100 1-2:15 2-5:4 5-10:1 10-20:0 >=20:0` (the histogram counts the passes with the pump on by duration, to see how often a long one happens, which the mean and the standard deviation do not tell; avg: the mean, sd: the standard deviation, both in ms with two decimals; a measure only adds to a count, a sum and a sum of squares, so it costs nothing to speak of. The last part: the passes that ran while the pump was on, the ones the pressure control depends on; the data flash is never written then, so a flash operation or a long drawing outside an extraction does not show in it). It shows what blocks the loop (the animations and the heater
 need a pass every few milliseconds). It writes nothing. The pass that switches the pump on is not counted as a pump pass (it starts
 with the pump off). The next line gives the longest time of each task of the loop, all passes and, in brackets, with the pump on:
-`TASKS max ms (pump on) | console 3.4 (0.0) | inputs 0.1 (0.0) | pressure 0.0 (0.0) | extraction 0.1 (0.0) | dimmer 0.3 (0.3) | recall 0.0 (0.0) | flash 51.0 (0.0) | probe 0.1 (0.1) | heater 0.1 (0.1) | show 0.2 (0.2) | screen 143.0 (18.0) | graph 0.0 (0.0)`
+`TASKS max ms (pump on) | console 3.4 (0.0) | inputs 0.1 (0.0) | pressure 0.0 (0.0) | extraction 0.1 (0.0) | dimmer 0.3 (0.3) | recall 0.0 (0.0) | flash 51.0 (0.0) | probe 0.1 (0.1) | heater 0.1 (0.1) | show 0.2 (0.2) | screen 143.0 (18.0) | graph 0.0 (0.0) | ring 2.1 (2.1)`
 (`TaskScope` in `Perf.h` around each step of `CoffeeMachine::update()`; it shows which task makes a long pass). `graph` is the drawing of
-the graph of the result alone, a part of `screen` (without the erasing of the ring, nor the other rows). To read it after a coffee: `p`
+the graph of the result alone, a part of `screen` (without the erasing of the ring, nor the other rows); `ring` is the ring around the screen alone, in the same way (progress arc, settings mode). To read it after a coffee: `p`
 once before the coffee (it starts the maxima again), the coffee, then `p` ONCE when the last drops are counted (2 s after the stop, 5 s
 with the scale): `graph` is the longer of its two drawings. `recall` is the longest reading of the data flash for the [past coffees](#the-past-coffees)
 (its second number stays 0.0: never with the pump on), and their drawings count in `graph`: `p`, one turn to the left, `p` gives those of a recall. Through the bridge: `/send?c=p` may end at the line `PERF`; the line `TASKS`
@@ -535,7 +555,8 @@ without a valid record takes the values of its JSON (the layouts of before the r
 
 | Name | Setting | Limits | Default |
 |---|---|---|---|
-| `temp`, `steamtemp` | brewing and steaming temperature, °C | 0 to 150 | 93, 135 |
+| `temp` | brewing temperature, °C | 85 to 100 | 93 |
+| `steamtemp` | steaming temperature, °C | 0 to 150 | 135 |
 | `volume` | volume in the cup, ml | 0 to 99 | the profile (40) |
 | `preml`, `prewait` | pre-infusion volume (ml; 0 = Off, 51 = Auto), wait after it (s) | 0 to 51, 0 to 30 | the profile (10, 5) |
 | `prepump` | level of the pump dimmer in the pre-infusion, % | 0 (the profile) or 44 to 100 | 0 |
@@ -1406,7 +1427,8 @@ and regulation in `Tuning.h`, the gestures, screen durations and animations in `
 | Constant | Default | Meaning |
 |---|---|---|
 | `LONG_PUSH_MS` / `DOUBLE_PUSH_MS` | 800 / 350 | Push detection times |
-| `DEFAULT_TEMPERATURE` / `TEMPERATURE_MAX` | 93 / 150 | Water temperature, °C (BrewingTemp), and the maximum of both temperatures |
+| `DEFAULT_TEMPERATURE` / `BREWING_TEMPERATURE_MIN` / `_MAX` | 93 / 85 / 100 | Water temperature, °C (BrewingTemp), and its limits, wherever it is set |
+| `TEMPERATURE_MAX` | 150 | The highest steaming temperature, °C |
 | `DEFAULT_STEAMING_TEMPERATURE` / `STEAM_SETPOINT_SHOW_MS` | 135 / 2000 | Steaming mode: SteamingTemp, °C, and how long the setpoint is shown after a turn (ms) |
 | `TEMPERATURE_OFFSET` | 5 | The probe is hotter than the water at the grouphead of this machine, °C |
 | `volumetric` target of `current_auto.json` | 40 | Default target volume, ml (`VOLUME_MAX` 99) |
@@ -1414,6 +1436,7 @@ and regulation in `Tuning.h`, the gestures, screen durations and animations in `
 | `DEFAULT_WARM_ML` / `WARM_MIN_ML` / `WARM_MAX_ML` | 60 / 30 / 100 | Water of the cup warming, ml |
 | `DEFAULT_LOSS_ML` / `LOSS_MAX_ML` | 50 / 200 | Water that does not end in the cup: the first value, and the limit of what CAL can set |
 | `CALIBRATION_GAIN` | 0.75 | How far a weighing moves the loss (1 = it replaces it) |
+| `SETTINGS_RING_TURN_MS` | 600 | The speed of the ring of the settings mode when it changes: the time for a full turn (ms) |
 | `ARC_WAIT_ML_PER_S` | 4.0 | How fast the progress arc goes on during the wait of the pre-infusion (ml of water counted per second of wait) |
 | `ARC_SEGMENTS` / `ARC_SEGMENTS_PER_UPDATE` | 240 / 12 | Steps of the progress arc, and how many are drawn by one `update()` (see [Icons and progress arc](#icons-and-progress-arc)) |
 | `ROLL_DURATION_MS` / `FADE_OUT_MS` / `FADE_IN_MS` | 260 / 60 / 550 | Rolling seconds, fade out and fade in of a change of parameter or of mode (0 = instant, see [Fonts and transitions](#fonts-and-transitions)) |
@@ -1490,7 +1513,9 @@ mock of the flow sensor in `test/mock`. The Arduino API that all the tests share
 `EEPROM`) is in `test/stubs/ArduinoStubs.cpp`, and `test/stubs/TestSupport.h` gives them `CHECK`. The
 `test_sim_*` tests use a flow simulator (`test/mock/FlowSimulator.h`, the simulated water follows the pump relay).
 
-The progress arc has `test_arc` (the ring between its two radii, each segment at its angle, the same pixels whatever the cuts, a clean erase).
+The progress arc has `test_arc` (the ring between its two radii, each segment at its angle, the same pixels whatever the cuts, a clean erase),
+and the ring of the settings mode `test_settings_ring` (the parts and the gap for every count, the gauge of every parameter, no more than its
+share drawn by a pass, and the ring drawn step by step equal to a fresh one).
 The screen animations have their own tests: `test_roll` (the rolling digits), `test_fade` (fade out / fade in of a parameter or of
 the mode, frame by frame), `test_fade_random` (random pushes and phase changes, then the screen must equal the one of quiet ones) and
 `test_fade_machine` (the same during a whole extraction and its flush, with the phases and the return to ready, against a full redraw) and `test_backlight` (the fade of the
@@ -1585,7 +1610,7 @@ src/
       Blinker, DigitRoll,    the timing of the animations: blinking (FLUSH tag, drop), rolling digits,
       BacklightFade            fade of the backlight at a big change of the screen
       ProfileScreen          the profile screen: its dots, the roll of its number, the fade of its name
-      ProgressRing           the ring around the screen: the progress arc, the full ring of the settings mode and its blinking
+      ProgressRing           the ring around the screen: the progress arc, the parts and the gauge of the settings mode
       PressureGraph          the graph of the pressure on the result screen: which curve is wanted, what the screen holds
       Display                drawing of the fields of the screen
       DisplayText            the text engine: anti-aliased glyphs, numbers that roll

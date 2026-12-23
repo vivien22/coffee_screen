@@ -27,7 +27,7 @@ void beginDisplay() {
   screen().begin();
   screen().fillScreen(COLOR_BG);
   temperatureField.valid = volumeField.valid = durationField.valid = false;
-  prepareArc();   // here, in the dark: not at the first entry of the settings mode
+  prepareArc();   // here, in the dark: not at the first progress arc
 }
 
 // Switches the backlight on: the screen appears as it has been drawn.

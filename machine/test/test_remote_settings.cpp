@@ -23,7 +23,7 @@ int main() {
   Serial.out.clear();
   printRemoteSettings(s);
   CHECK(Serial.out.find("SETTINGS\n") == 0 && has("END"));
-  CHECK(has("SET temp 93 0 150 93 0"));
+  CHECK(has("SET temp 93 85 100 93 0"));
   CHECK(has("SET offset 5 0 15 5 0"));
   CHECK(has("SET prepump 0 0 100 0 44"));
   CHECK(has("MACHINE\nSET boiler 1 0 1 1 0") && s.boiler == 1);   // on by default, first of the machine
@@ -102,6 +102,7 @@ int main() {
 
   // refused: nothing changes
   CHECK(setRemoteSetting(s, "temp", "400") == REMOTE_OUT_OF_RANGE && s.temperature == 95);
+  CHECK(setRemoteSetting(s, "temp", "84") == REMOTE_OUT_OF_RANGE && setRemoteSetting(s, "temp", "101") == REMOTE_OUT_OF_RANGE && s.temperature == 95);
   CHECK(setRemoteSetting(s, "temp", "93.5") == REMOTE_BAD_VALUE && s.temperature == 95);
   CHECK(setRemoteSetting(s, "temp", "-1") == REMOTE_BAD_VALUE);
   CHECK(setRemoteSetting(s, "temp", "") == REMOTE_BAD_VALUE);

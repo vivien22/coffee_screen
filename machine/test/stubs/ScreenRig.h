@@ -30,6 +30,15 @@ struct ScreenRig : ScreenController {
   void leaveSteaming(bool cooldown = false) { panel.leaveSteaming(cooldown); }
   void endCooldown() { panel.endCooldown(); }
 
+  // The ring of the settings mode, as ScreenFeed::showStatus() gives it on every pass
+  void showSettingsRing(bool editing) {
+    if (editing) {
+      showSettingsGauge(editor.gaugePart());
+    } else {
+      showSettingsParts(editor.cycleCount(), editor.cyclePlace());
+    }
+  }
+
   // CAL, as UserInterface::validateCalibration() and the machine do it
   void offerCalibration(uint16_t estimateMl) { editor.offerCalibration(estimateMl); }
   bool calibrationAvailable() const { return editor.calibrationAvailable(); }

@@ -553,7 +553,7 @@ void SerialConsole::update(const Journal &journal, bool idle, bool journalTurn) 
       perfTakeLine(line, sizeof(line));   // the maxima start again from here
       perfAsked_ = true;
       consolePrintln((const char *)line);
-      char tasks[380];
+      char tasks[400];
       perfTakeTaskLine(tasks, sizeof(tasks));   // the longest time of each task of a pass
       consolePrintln((const char *)tasks);
     } else if (command == 'v' || command == 'V') {
