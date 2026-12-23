@@ -8,6 +8,7 @@
 #include "src/core/storage/Journal.h"
 #include "src/core/storage/Flash.h"
 #include <EEPROM.h>
+#include "CurveFlags.h"
 #include "TestSupport.h"
 
 // ---- The old layout, frozen here: storage/Journal.h and Journal::add() as they were
@@ -50,7 +51,7 @@ static void oldImage(int first, int count) {
       static uint8_t samples[CURVE_BYTES];
       const uint16_t n = 40 + k % 30;
       for (int i = 0; i < CURVE_BYTES; i++) samples[i] = (uint8_t)(k * 11 + i);
-      j.beginCurve((uint8_t)k, samples, n, k % 2, true, true, true); j.flushCurve();   // the curves have not changed
+      j.beginCurve((uint8_t)k, samples, n, curveFlags(k % 2, true, true, true)); j.flushCurve();   // the curves have not changed
     }
   }
   for (int a = 0; a < 22; a++) EEPROM.mem[a] = (uint8_t)(a * 7 + 3);              // the log of the restarts

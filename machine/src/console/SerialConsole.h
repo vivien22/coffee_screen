@@ -64,8 +64,7 @@
 // passes, and printCurve() uses it too, so both give the same text
 class CurveText {
   public:
-    void begin(uint8_t sequence, uint16_t count, const uint8_t *samples, bool weighed, bool pressure, bool pump, bool setpoint = false,
-               bool heat = false);
+    void begin(uint8_t sequence, uint16_t count, const uint8_t *samples, uint8_t flags);
     // The next piece of the line, its newline the last one; false once the line is over
     bool next(char *piece, size_t size);
 
@@ -73,12 +72,8 @@ class CurveText {
     uint8_t sequence_ = 0;
     uint16_t count_ = 0;
     const uint8_t *samples_ = nullptr;
-    bool weighed_ = false;
-    bool pressure_ = false;
-    bool pump_ = false;
-    bool setpoint_ = false;
-    bool heat_ = false;
-    uint8_t section_ = 0;
+    uint8_t flags_ = 0;       // CURVE_FLAG_...
+    uint8_t column_ = 0;      // the list being written (CurveColumn), and its next sample
     uint16_t index_ = 0;
 };
 
@@ -157,8 +152,7 @@ class SerialConsole {
 
     // Prints one curve line ("CURVE #12 500 ms 84 | in 0,5,14,20 | out 0,0,0,2", see JournalFormat.h), piece by piece: no line buffer.
     // Used by the test only (the journal itself is sent by pieces, with the same CurveText): it gives the whole text of a curve at once.
-    static void printCurve(uint8_t sequence, uint16_t count, const uint8_t *samples, bool weighed = false, bool pressure = false,
-                           bool pump = false, bool setpoint = false, bool heat = false);
+    static void printCurve(uint8_t sequence, uint16_t count, const uint8_t *samples, uint8_t flags = 0);
 
   private:
     bool dimmerAsked_ = false;

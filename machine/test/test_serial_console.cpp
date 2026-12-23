@@ -11,6 +11,7 @@
 #include "src/core/control/ExtractionController.h"   // the phases of an entry
 #include "src/console/SerialConsole.h"
 #include "src/hw/platform/Perf.h"
+#include "CurveFlags.h"
 #include "TestSupport.h"
 #include "src/hw/platform/ConsoleOut.h"
 #include "src/Version.h"
@@ -217,29 +218,29 @@ int main() {
     // the pressure (tenths of bar) after Out, the weight after it
     uint8_t extras[2 * 2 + 2 + 2] = {10, 0, 20, 1, 15, 92, 3, (uint8_t)-2};
     Serial.out.clear();
-    SerialConsole::printCurve(7, 2, extras, true, true);
+    SerialConsole::printCurve(7, 2, extras, curveFlags(true, true));
     CHECK(Serial.out == "CURVE #7 500 ms 2 | in 10,20 | out 0,1 | pressure 15,92 | weight 3,-2\n");
     Serial.out.clear();
-    SerialConsole::printCurve(7, 2, extras, false, true);
+    SerialConsole::printCurve(7, 2, extras, curveFlags(false, true));
     CHECK(Serial.out == "CURVE #7 500 ms 2 | in 10,20 | out 0,1 | pressure 15,92\n");
     // the level of the pump last
     uint8_t pumped[2 * 2 + 2 + 2 + 2] = {10, 0, 20, 1, 15, 92, 3, (uint8_t)-2, 100, 42};
     Serial.out.clear();
-    SerialConsole::printCurve(7, 2, pumped, true, true, true);
+    SerialConsole::printCurve(7, 2, pumped, curveFlags(true, true, true));
     CHECK(Serial.out == "CURVE #7 500 ms 2 | in 10,20 | out 0,1 | pressure 15,92 | weight 3,-2 | pump 100,42\n");
     // the setpoint of the pressure after the pump (tenths of bar), and alone after the pressure when there is no weight and no pump
     uint8_t setpointed[2 * 2 + 2 + 2 + 2 + 2] = {10, 0, 20, 1, 15, 92, 3, (uint8_t)-2, 100, 42, 90, 0};
     Serial.out.clear();
-    SerialConsole::printCurve(7, 2, setpointed, true, true, true, true);
+    SerialConsole::printCurve(7, 2, setpointed, curveFlags(true, true, true, true));
     CHECK(Serial.out == "CURVE #7 500 ms 2 | in 10,20 | out 0,1 | pressure 15,92 | weight 3,-2 | pump 100,42 | setpoint 90,0\n");
     uint8_t onlySetpoint[2 * 2 + 2 + 2] = {10, 0, 20, 1, 15, 92, 90, 45};
     Serial.out.clear();
-    SerialConsole::printCurve(7, 2, onlySetpoint, false, true, false, true);
+    SerialConsole::printCurve(7, 2, onlySetpoint, curveFlags(false, true, false, true));
     CHECK(Serial.out == "CURVE #7 500 ms 2 | in 10,20 | out 0,1 | pressure 15,92 | setpoint 90,45\n");
     // the temperature (tenths of C, 0 = no reading) then the heater (%) last
     uint8_t heated[2 * 2 + 2 + 2] = {10, 0, 20, 1, curveTemperatureByte(93.0f), 0, 0, 100};
     Serial.out.clear();
-    SerialConsole::printCurve(7, 2, heated, false, false, false, false, true);
+    SerialConsole::printCurve(7, 2, heated, curveFlags(false, false, false, false, true));
     CHECK(Serial.out == "CURVE #7 500 ms 2 | in 10,20 | out 0,1 | temp 930,0 | heat 0,100\n");
   }
 
@@ -269,7 +270,7 @@ int main() {
     // still printed; each curve with its own flags (#21 has the pressure, which its entry does not say)
     for (int i = 0; i < 30; i++) j.add(entry(END_USER, 1, 5, 0, 14, 0, 30, 0, 0, 39, 18, 18));
     uint8_t withPressure[2 * 2 + 2] = {7, 8, 9, 10, 15, 92};
-    j.beginCurve(21, withPressure, 2, false, true); j.flushCurve();
+    j.beginCurve(21, withPressure, 2, curveFlags(false, true)); j.flushCurve();
     Serial.out.clear(); Serial.in = "j";
     console.update(j);
     CHECK(Serial.out.find("CURVE #0 500 ms 3 | in 1,3,5 | out 2,4,6\n") != std::string::npos);
