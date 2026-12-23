@@ -20,19 +20,18 @@ constexpr uint8_t STATE_IDLE = 2;
 constexpr uint8_t STATE_DNLOAD_SYNC = 3;
 constexpr uint8_t STATE_DNBUSY = 4;
 constexpr uint8_t STATE_DNLOAD_IDLE = 5;
-constexpr uint8_t STATE_MANIFEST_SYNC = 6;
-constexpr uint8_t STATE_MANIFEST = 7;
-constexpr uint8_t STATE_MANIFEST_WAIT_RESET = 8;
 constexpr uint8_t STATE_ERROR = 10;
 
-constexpr int WAITS_MAX = 2000;   // GETSTATUS answers "busy" this many times at most: a device that never ends
-constexpr uint32_t POLL_MAX_MS = 1000;   // the device asks for the wait on 24 bits: a wrong value would sleep for hours
-constexpr int GONE_WAITS = 30;   // x 100 ms: how long a device that resets takes to leave the bus
+constexpr uint32_t POLL_MAX_MS = 1000;    // the device asks for the wait on 24 bits: a wrong value would sleep for hours
+constexpr uint32_t BLOCK_MAX_MS = 5000;   // busy for longer than that with one block: a device that never ends
 
 constexpr uint32_t R4_RAM_START = 0x20000000;
 constexpr uint32_t R4_RAM_END = 0x20008000;
 constexpr uint32_t R4_SKETCH_START = 0x4000;
 constexpr uint32_t R4_FLASH_END = 0x40000;
+
+constexpr size_t PAGE_SIZE = 2048;   // what the bootloader erases and writes at once
+constexpr size_t BLOCK_SIZE = 64;    // what it takes in one request
 
 struct Status {
   uint8_t status = 0;     // 0: OK
@@ -96,88 +95,89 @@ bool findDfuInterface(const uint8_t *descriptor, size_t length, DfuInterface &fo
   return false;
 }
 
-const char *dfuDownload(DfuTransport &transport, const DfuInterface &dfu, const uint8_t *image, size_t size, DfuProgress progress,
-                        void *context) {
-  if (size == 0 || dfu.transferSize == 0) {
-    return "nothing to write";
-  }
-  if ((size + dfu.transferSize - 1) / dfu.transferSize > 0xFFFF) {
-    return "the image is too big for DFU";
-  }
-
-  // From the idle state: an earlier error is cleared, an earlier download aborted
+// From any state to the idle one: an earlier error is cleared, an earlier download aborted
+static const char *toIdle(DfuTransport &transport) {
   Status status;
   if (!getStatus(transport, status)) {
     return "the bootloader does not answer";
   }
-  if (status.state == STATE_ERROR) {
-    transport.out(REQUEST_CLRSTATUS, 0, nullptr, 0);
-  } else if (status.state != STATE_IDLE) {
-    transport.out(REQUEST_ABORT, 0, nullptr, 0);
+  if (status.state == STATE_IDLE) {
+    return nullptr;
   }
-  if (status.state != STATE_IDLE && (!getStatus(transport, status) || status.state != STATE_IDLE)) {
+  transport.out(status.state == STATE_ERROR ? REQUEST_CLRSTATUS : REQUEST_ABORT, 0, nullptr, 0);
+  if (!getStatus(transport, status) || status.state != STATE_IDLE) {
     return "the bootloader is not ready";
   }
+  return nullptr;
+}
 
-  uint16_t block = 0;
-  for (size_t done = 0; done < size; block++) {
-    const uint16_t length = size - done < dfu.transferSize ? (uint16_t)(size - done) : dfu.transferSize;
-    if (!transport.out(REQUEST_DNLOAD, block, image + done, length)) {
-      return "a block was refused";
-    }
-    // The device writes it: busy until then
-    for (int wait = 0;; wait++) {
-      if (!getStatus(transport, status)) {
-        return "no status after a block";
-      }
-      if (status.status != 0 || status.state == STATE_ERROR) {
-        return "the bootloader reported an error while writing";
-      }
-      if (status.state == STATE_DNLOAD_IDLE) {
-        break;
-      }
-      if ((status.state != STATE_DNBUSY && status.state != STATE_DNLOAD_SYNC) || wait >= WAITS_MAX) {
-        return "the bootloader did not finish a block";
-      }
-      transport.sleepMs(pollDelay(status));
-    }
-    done += length;
-    if (progress) {
-      progress(done, size, context);
-    }
+static const char *writeBlock(DfuTransport &transport, uint16_t block, const uint8_t *data, uint16_t length) {
+  if (!transport.out(REQUEST_DNLOAD, block, data, length)) {
+    return "a block was refused";
   }
-
-  // An empty block ends the download: the device checks and keeps the image (manifestation)
-  if (!transport.out(REQUEST_DNLOAD, block, nullptr, 0)) {
-    return "the end of the download was refused";
-  }
-  for (int wait = 0; wait < WAITS_MAX; wait++) {
+  // The device writes it: busy until then
+  uint32_t waitedMs = 0;
+  for (;;) {
+    Status status;
     if (!getStatus(transport, status)) {
-      // No status: done only if the device went away (it resets once its image is kept). Still there and silent: the image may
-      // not have been accepted, so it is not reported as written (the DETACH would start a sketch that is not there).
-      for (int gone = 0; gone < GONE_WAITS && transport.present(); gone++) {
-        transport.sleepMs(100);
-      }
-      if (!transport.present()) {
-        return nullptr;
-      }
-      if (!getStatus(transport, status)) {
-        return "no status from the bootloader after the download (the R4 waits in its bootloader: send the update again)";
-      }
-      // a status lost once: this one is judged below like any other
+      return "no status after a block";
     }
     if (status.status != 0 || status.state == STATE_ERROR) {
-      return "the bootloader refused the image";
+      return "the bootloader reported an error while writing";
     }
-    if (status.state == STATE_IDLE || status.state == STATE_MANIFEST_WAIT_RESET) {
+    if (status.state == STATE_DNLOAD_IDLE) {
       return nullptr;
     }
-    if (status.state != STATE_MANIFEST_SYNC && status.state != STATE_MANIFEST) {
-      return "the bootloader did not finish the download";
+    if ((status.state != STATE_DNBUSY && status.state != STATE_DNLOAD_SYNC) || waitedMs >= BLOCK_MAX_MS) {
+      return "the bootloader did not finish a block";
     }
-    transport.sleepMs(pollDelay(status));
+    const uint32_t delayMs = pollDelay(status);
+    transport.sleepMs(delayMs);
+    waitedMs += delayMs;
   }
-  return "the bootloader did not finish the download";
+}
+
+// One whole page, 0xFF (erased flash) after the end of the image
+static const char *writePage(DfuTransport &transport, size_t page, const uint8_t *image, size_t size) {
+  for (size_t at = page * PAGE_SIZE; at < (page + 1) * PAGE_SIZE; at += BLOCK_SIZE) {
+    uint8_t data[BLOCK_SIZE];
+    memset(data, 0xFF, sizeof(data));
+    if (at < size) {
+      memcpy(data, image + at, size - at < BLOCK_SIZE ? size - at : BLOCK_SIZE);
+    }
+    const char *error = writeBlock(transport, (uint16_t)(at / BLOCK_SIZE), data, BLOCK_SIZE);
+    if (error) {
+      return error;
+    }
+  }
+  return nullptr;
+}
+
+const char *dfuDownload(DfuTransport &transport, const DfuInterface &dfu, const uint8_t *image, size_t size, DfuProgress progress,
+                        void *context) {
+  if (size == 0 || size > R4_FLASH_END - R4_SKETCH_START) {
+    return "nothing to write, or too big";
+  }
+  if (dfu.transferSize != BLOCK_SIZE) {
+    return "not the bootloader of the Nano R4 (its blocks are not 64 bytes)";
+  }
+  const char *error = toIdle(transport);
+
+  // The first page is erased first and written last: until then the bootloader finds no sketch and stays, whatever cuts the write
+  if (!error) {
+    error = writePage(transport, 0, nullptr, 0);
+  }
+  const size_t pages = (size + PAGE_SIZE - 1) / PAGE_SIZE;
+  for (size_t written = 1; written <= pages && !error; written++) {
+    error = writePage(transport, written % pages, image, size);   // 1, 2, ... the last one, then 0
+    if (!error && progress) {
+      progress(written, pages, context);
+    }
+  }
+
+  // No empty block to end the download: the bootloader would program its last page, the first of the sketch, a second time without
+  // an erase. Every page is already in the flash here.
+  return error;
 }
 
 bool dfuDetach(DfuTransport &transport, const DfuInterface &dfu) {

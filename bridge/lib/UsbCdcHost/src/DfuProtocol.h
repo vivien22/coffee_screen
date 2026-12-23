@@ -1,6 +1,6 @@
-// The firmware download of USB DFU 1.1, as dfu-util does it (dfu-util -a 0 -D firmware.bin, then a DETACH: the "-Q" of the Arduino
-// tools). Used by the bridge to update the Nano R4 from its bootloader. Pure C++ (no Arduino, no ESP-IDF): tested on the PC by
-// test/test_dfu.cpp against a fake device.
+// The firmware download of USB DFU 1.1, in the order that suits the bootloader of the Nano R4. Used by the bridge to update the R4.
+// Pure C++ (no Arduino, no ESP-IDF): tested on the PC by test/test_dfu.cpp against a simulation of that bootloader, whose rules are
+// at the top of test/FakeBootloader.h.
 
 #pragma once
 #include <stddef.h>
@@ -8,9 +8,9 @@
 
 struct DfuInterface {
   uint8_t interface = 0;
-  uint8_t attributes = 0;        // bit 2: manifestation tolerant (back to idle after the download)
+  uint8_t attributes = 0;
   uint16_t detachTimeoutMs = 0;
-  uint16_t transferSize = 0;     // the size of each block: the device places block n at n * transferSize
+  uint16_t transferSize = 0;     // the size of each block: block n belongs at n * transferSize
 };
 
 // The DFU interface of the bootloader (protocol 2, "DFU mode"; the sketch only has a runtime one, protocol 1) and its functional
@@ -24,15 +24,16 @@ class DfuTransport {
     virtual bool out(uint8_t request, uint16_t value, const uint8_t *data, uint16_t length) = 0;
     virtual bool in(uint8_t request, uint16_t value, uint8_t *data, uint16_t length) = 0;
     virtual void sleepMs(uint32_t ms) = 0;
-    // The device is still there (on the bus). A device that resets once its image is kept goes away after the last block.
-    virtual bool present() { return true; }
+    // The bootloader is there (on the bus, open)
+    virtual bool present() = 0;
 };
 
-// done = bytes written so far
+// done and total in pages
 typedef void (*DfuProgress)(size_t done, size_t total, void *context);
 
-// Writes the image block after block, then ends the download (manifestation). nullptr when done, otherwise what failed.
-// The DETACH that starts the new firmware is up to the caller (the device may reset at once).
+// Writes the image. nullptr when done, otherwise what failed. A write that fails or is cut leaves no sketch that starts: the R4 stays
+// in its bootloader. The bootloader must be freshly started. The DETACH that starts the new firmware is up
+// to the caller.
 const char *dfuDownload(DfuTransport &transport, const DfuInterface &dfu, const uint8_t *image, size_t size, DfuProgress progress,
                         void *context);
 
