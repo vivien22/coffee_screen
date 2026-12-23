@@ -26,6 +26,9 @@ class UsbCdcHost {
 
     bool isConnected() const { return connected_; }
 
+    // How many times the serial device was opened. In the callback, a new count tells that what came before was cut.
+    uint32_t connections() const { return connections_; }
+
     // False if there is no device or if it did not take the bytes within a second. 64 bytes at most.
     bool write(const uint8_t *data, size_t length);
 
@@ -89,6 +92,7 @@ class UsbCdcHost {
     volatile uint8_t newAddress_ = 0;     // a device to look at (0: none)
     volatile bool gone_ = false;
     volatile bool connected_ = false;     // configured: reading and writing are possible
+    volatile uint32_t connections_ = 0;
     volatile bool controlBusy_ = false;
     volatile bool inBusy_ = false;
     volatile bool outBusy_ = false;

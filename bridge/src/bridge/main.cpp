@@ -226,6 +226,14 @@ static void onR4Data(const uint8_t *data, size_t length) {
 
   static char line[8 + VERSION_SIZE];
   static size_t lineLength = 0;
+
+  // The machine may be switched off in the middle of a line: its start must not be glued to the first line of the next connection
+  static uint32_t lineConnection = 0;
+  if (lineConnection != r4.connections()) {
+    lineConnection = r4.connections();
+    lineLength = 0;
+  }
+
   for (size_t i = 0; i < length; i++) {
     const char c = (char)data[i];
     if (c == '\n' || c == '\r') {
