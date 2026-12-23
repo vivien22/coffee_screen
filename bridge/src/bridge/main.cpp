@@ -12,8 +12,8 @@
 // - R4 update over the Wi-Fi: POST /update with the firmware.bin of coffee_screen (user admin, the OTA password). The bridge restarts
 //   the R4 into its bootloader and writes it by DFU, as the Arduino tools do; /state tells how far it is. An image sent while the
 //   R4 is absent (the machine is off) is kept PENDING (in the PSRAM, and a copy in the flash: a restart of the bridge keeps it) and
-//   written when the R4 comes back; it stays pending until it is written (a write cut by the machine switched off is tried again at
-//   its next start, 3 tries at most). POST /update/cancel drops it.
+//   written when the R4 comes back; it stays pending until the R4 runs it: a write cut by the machine switched off leaves the R4 in
+//   its bootloader, and is tried again at its next start (3 tries at most). POST /update/cancel drops it.
 // - Versions: the bridge's own (git, tools/version.py), the R4's (its answer to v, asked at each connection) and the pending image's
 //   (the text COFFEE_VERSION= in it), on /status and /state.
 // - The phone app over the Wi-Fi: POST /app with its APK (user admin, the OTA password) keeps it in the flash, GET /app.apk gives it
@@ -183,7 +183,7 @@ static char updateText[160] = "none since the start";
 static volatile int updatePercent = -1;   // the writing, -1 outside it
 
 // The pending image: kept until it is written, with a copy in the flash (LittleFS) so that a restart of the bridge keeps it
-static const int MAX_TRIES = 3;           // writes started for one image; then it is dropped (the R4 needs a look)
+static const int MAX_TRIES = R4_UPDATE_TRIES;   // for one image; then it is dropped (the R4 needs a look)
 static const uint32_t SETTLE_MS = 3000;   // after the R4 appears, before it is restarted into its bootloader
 static bool pending = false;
 static bool startAsked = false;           // try now: set at the upload and when the R4 appears (never in a loop on a failure)
@@ -351,23 +351,12 @@ class R4Dfu : public DfuTransport {
       vTaskDelay(pdMS_TO_TICKS(ms ? ms : 1));
     }
     bool present() override {
-      return r4.isInBootloader();   // false once the bootloader left the bus (it resets after the image is kept)
+      return r4.isInBootloader();
     }
 };
 
 static void onUpdateProgress(size_t done, size_t total, void *) {
   updatePercent = (int)(done * 100 / total);
-}
-
-static bool waitFor(bool (*condition)(), uint32_t ms) {
-  const uint32_t start = millis();
-  while (!condition()) {
-    if (millis() - start > ms) {
-      return false;
-    }
-    delay(50);
-  }
-  return true;
 }
 
 // ---------------------------------------------------------------- Pending image in the flash
@@ -435,7 +424,7 @@ static void loadPendingImage() {
   }
   if (!read || checkR4Image(image, length) != nullptr || triesSaved < 0 || triesSaved >= MAX_TRIES || version.length() == 0 ||
       version.length() >= VERSION_SIZE) {
-    logEvent("Flash: the saved pending update is not usable, dropped");
+    logEvent("Flash: the saved pending update is dropped (not usable, or its tries are used)");
     forgetPendingImage();
     return;
   }
@@ -449,49 +438,44 @@ static void loadPendingImage() {
   setUpdate(text);
 }
 
-// One try at the pending image. It stays pending unless written; after MAX_TRIES writes started it is dropped.
-static void updateTask(void *) {
-  bool written = false;
-  bool writeStarted = false;
-  if (!r4.isInBootloader()) {
-    setUpdate("restarting the R4 into its bootloader");
-    if (!r4.rebootToBootloader()) {
-      setUpdate("not started: the R4 is gone (still pending, tried when it comes back)");
-    } else if (!waitFor([] { return r4.isInBootloader(); }, 10000)) {
-      setUpdate("not started: the bootloader of the R4 did not come, its old firmware runs on (still pending, tried when it comes "
-                "back, or send the update again)");
+// The R4 and the page, for updateR4() (DfuProtocol.h), which holds the sequence
+class R4Machine : public R4Link {
+  public:
+    bool running() override {
+      return r4.isConnected();
     }
-  }
-  if (r4.isInBootloader()) {
-    tries++;
-    savePendingInfo();   // a restart of the bridge during the write keeps the count
-    writeStarted = true;
-    char text[160];
-    snprintf(text, sizeof(text), "writing %s (try %d of %d)", pendingVersion, tries, MAX_TRIES);
-    setUpdate(text);
-    updatePercent = 0;
-    R4Dfu dfu;
-    const char *error = dfuDownload(dfu, r4.dfuInterface(), image, imageLength, onUpdateProgress, nullptr);
-    updatePercent = -1;
-    if (error) {
-      snprintf(text, sizeof(text), "failed: %s (the R4 waits in its bootloader; %s)", error,
-               tries < MAX_TRIES ? "tried again when it comes back, or send the update again" : "send the update again");
+    bool rebootToBootloader() override {
+      return r4.rebootToBootloader();
+    }
+    void askVersion() override {
+      strcpy(r4Version, "unknown");   // the answer of the old firmware does not count
+      writeToR4("v\n");
+    }
+    const char *version() override {
+      return r4Version;
+    }
+    void saveTries() override {
+      savePendingInfo();
+    }
+    void say(const char *text) override {
+      updatePercent = -1;
       setUpdate(text);
-    } else {
-      written = true;
-      setUpdate("written, the R4 restarts");
-      dfuDetach(dfu, r4.dfuInterface());
-      setUpdate(waitFor([] { return r4.isConnected(); }, 15000) ? "done: the R4 runs its new firmware"
-                                                                 : "written, but the R4 did not come back: press its reset button");
     }
-  }
-  if (written) {
+};
+
+// Tries the pending image. It stays pending until the R4 runs it; after MAX_TRIES tries it is dropped.
+static void updateTask(void *) {
+  R4Machine machine;
+  R4Dfu dfu;
+  const bool done = updateR4(machine, dfu, r4.dfuInterface(), {image, imageLength, pendingVersion}, tries, onUpdateProgress);
+  updatePercent = -1;
+
+  if (done || tries >= MAX_TRIES) {
+    if (!done) {
+      logEvent("R4 update: %s dropped after %d tries", pendingVersion, tries);
+    }
     pending = false;
     forgetPendingImage();
-  } else if (writeStarted && tries >= MAX_TRIES) {
-    pending = false;
-    forgetPendingImage();
-    logEvent("R4 update: %s dropped after %d tries", pendingVersion, tries);
   }
   updating = false;
   vTaskDelete(nullptr);

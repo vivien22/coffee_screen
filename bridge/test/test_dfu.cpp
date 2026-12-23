@@ -129,6 +129,116 @@ static void testCutAtEveryFlashStep() {
   }
 }
 
+// ---------------------------------------------------------------- The whole update
+
+static FakeR4 machineOn() {
+  FakeR4 r4;
+  r4.old = makeImage(9000, 1);
+  r4.image = makeImage(7001, 2);
+  r4.load(r4.old);
+  r4.switchOn();
+  return r4;
+}
+
+static bool update(FakeR4 &r4, int &tries, const char *version = "new") {
+  r4.tries = &tries;
+  const bool done = updateR4(r4, r4, dfu, {r4.image.data(), r4.image.size(), version}, tries, nullptr);
+  CHECK(!r4.textTooLong && !r4.overflowed && !r4.programmedTwice);
+  return done;
+}
+
+static bool says(const FakeR4 &r4, const char *text) { return strstr(r4.last, text) != nullptr; }
+
+static void testUpdate() {
+  FakeR4 r4 = machineOn();
+  int tries = 0;
+  CHECK(update(r4, tries) && r4.running() && r4.holds(r4.image));
+  CHECK(tries == 1 && says(r4, "done"));
+
+  // From the bootloader (a double tap), whatever an earlier write left in its buffer
+  for (size_t blocks = 0; blocks < 32; blocks++) {
+    FakeR4 tapped = machineOn();
+    tapped.restart(true);
+    tapped.sleepMs(700);
+    for (size_t i = 0; i < blocks; i++) {
+      uint8_t status[6];
+      tapped.out(1, (uint16_t)(32 + i), tapped.old.data() + i * 64, 64);   // the start of a sketch: the worst content
+      tapped.in(3, 0, status, 6);
+      tapped.in(3, 0, status, 6);
+    }
+    CHECK(tapped.fill == blocks * 64);
+
+    FakeR4 direct = tapped;
+    if (blocks > 0) {   // the fault itself: without the restart, a write reported as good is shifted
+      CHECK(download(direct, direct.image) == nullptr && !direct.holds(direct.image));
+    }
+    int used = 0;
+    CHECK(update(tapped, used) && tapped.holds(tapped.image) && used == 1);
+  }
+}
+
+// The update cut at every request, twice in a row, by the machine or by the bridge: what is left is safe, and the next try writes
+// the exact image
+static void testUpdateAfterCuts() {
+  FakeR4 whole = machineOn();
+  int tries = 0;
+  update(whole, tries);
+
+  for (bool cutsPower : {true, false}) {
+    for (long first = 0; first < whole.requests; first++) {
+      for (long second : {0L, 1L, 2L, 3L, 5L, 90L, first}) {
+        FakeR4 r4 = machineOn();
+        int used = 0;
+        for (long at : {first, second}) {
+          r4.cutsPower = cutsPower;
+          r4.requestsLeft = at;
+          CHECK(!update(r4, used));
+          if (cutsPower) r4.switchOn();
+          else r4.bridgeStarts();
+          CHECK(r4.present() || r4.running());   // never a sketch that crashes: no double tap to do
+        }
+        CHECK(update(r4, used) && r4.running() && r4.holds(r4.image) && used == 3);
+      }
+    }
+  }
+}
+
+static void testTries() {
+  // An error in the bootloader: tried again at once, then dropped, the R4 in its bootloader
+  FakeR4 failing = machineOn();
+  failing.failAtBlock = 40;
+  int tries = 0;
+  CHECK(!update(failing, tries) && failing.present() && says(failing, "send the update again"));
+  CHECK(failing.saved == std::vector<int>({1, 2, 3}));
+  failing.failAtBlock = -1;   // sent again
+  tries = 0;
+  CHECK(update(failing, tries) && failing.holds(failing.image));
+
+  // A bootloader that never opens: one try at each start of the machine, not for ever
+  FakeR4 closed = machineOn();
+  closed.bootloaderOpens = false;
+  tries = 0;
+  for (int start = 1; start <= 5; start++) {
+    closed.switchOn();
+    CHECK(!update(closed, tries) && tries == (start < 3 ? start : 3));
+  }
+  CHECK(closed.holds(closed.old));
+
+  // Written, but the sketch never comes on the USB, or answers no version: not done
+  FakeR4 mute = machineOn();
+  FakeR4 silent = machineOn();
+  silent.answers = false;
+  tries = 0;
+  CHECK(!update(silent, tries) && tries == 1 && says(silent, "next start"));
+  tries = 0;
+  CHECK(update(silent, tries, "unknown"));   // an image without a version: nothing to compare
+  mute.restart(true);
+  mute.sleepMs(700);
+  mute.mute = true;
+  tries = 0;
+  CHECK(!update(mute, tries) && tries == 1 && says(mute, "double tap"));
+}
+
 int main() {
   CHECK(findDfuInterface(BOOTLOADER, sizeof(BOOTLOADER), dfu));
   CHECK(dfu.interface == 0 && dfu.transferSize == 64 && dfu.detachTimeoutMs == 1000 && dfu.attributes == 7);
@@ -141,6 +251,9 @@ int main() {
   testDownload();
   testCutAtEveryRequest();
   testCutAtEveryFlashStep();
+  testUpdate();
+  testUpdateAfterCuts();
+  testTries();
 
   // The checks of a Nano R4 sketch: the real start of coffee_screen (stack 0x20007f00, reset 0x1ef99)
   std::vector<uint8_t> sketch(175740, 0);

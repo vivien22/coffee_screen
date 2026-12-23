@@ -1,6 +1,7 @@
 // DfuProtocol.cpp: see DfuProtocol.h
 
 #include "DfuProtocol.h"
+#include <stdio.h>
 #include <string.h>
 
 namespace {
@@ -24,6 +25,11 @@ constexpr uint8_t STATE_ERROR = 10;
 
 constexpr uint32_t POLL_MAX_MS = 1000;    // the device asks for the wait on 24 bits: a wrong value would sleep for hours
 constexpr uint32_t BLOCK_MAX_MS = 5000;   // busy for longer than that with one block: a device that never ends
+
+constexpr uint32_t LEAVE_MS = 3000;       // a device that restarts leaves the bus within that time...
+constexpr uint32_t BOOTLOADER_MS = 10000; // ...and its bootloader is there within that one
+constexpr uint32_t SKETCH_MS = 15000;     // the new sketch is on the USB
+constexpr uint32_t VERSION_MS = 10000;    // and says its version
 
 constexpr uint32_t R4_RAM_START = 0x20000000;
 constexpr uint32_t R4_RAM_END = 0x20008000;
@@ -182,6 +188,108 @@ const char *dfuDownload(DfuTransport &transport, const DfuInterface &dfu, const 
 
 bool dfuDetach(DfuTransport &transport, const DfuInterface &dfu) {
   return transport.out(REQUEST_DETACH, dfu.detachTimeoutMs, nullptr, 0);
+}
+
+template <typename Condition>
+static bool waitFor(DfuTransport &transport, uint32_t ms, Condition condition) {
+  for (uint32_t waited = 0; !condition(); waited += 50) {
+    if (waited >= ms) {
+      return false;
+    }
+    transport.sleepMs(50);
+  }
+  return true;
+}
+
+const char *dfuRestartBootloader(DfuTransport &transport, const DfuInterface &dfu) {
+  const char *error = toIdle(transport);
+  if (error) {
+    return error;
+  }
+  // Block 0 erases the first page: with no sketch to start, the bootloader comes back. One byte, because a whole block could fill the
+  // buffer and have its old content written in that page.
+  const uint8_t erased = 0xFF;
+  error = writeBlock(transport, 0, &erased, 1);
+  if (error) {
+    return error;
+  }
+  dfuDetach(transport, dfu);
+  if (!waitFor(transport, LEAVE_MS, [&] { return !transport.present(); }) ||
+      !waitFor(transport, BOOTLOADER_MS, [&] { return transport.present(); })) {
+    return "the bootloader did not restart";
+  }
+  return nullptr;
+}
+
+// One try, from the restart of the R4 to its new sketch: nullptr when it runs
+static const char *tryUpdate(R4Link &r4, DfuTransport &transport, const DfuInterface &dfu, const R4Image &image, DfuProgress progress) {
+  if (transport.present()) {
+    // Already there: what an earlier write left in its buffer would shift the new one
+    r4.say("restarting the bootloader of the R4");
+    const char *error = dfuRestartBootloader(transport, dfu);
+    if (error) {
+      return error;
+    }
+  } else {
+    r4.say("restarting the R4 into its bootloader");
+    if (!r4.rebootToBootloader()) {
+      return "the R4 is gone";
+    }
+    if (!waitFor(transport, BOOTLOADER_MS, [&] { return transport.present(); })) {
+      return "the bootloader of the R4 did not come";
+    }
+  }
+
+  r4.say("writing");
+  const char *error = dfuDownload(transport, dfu, image.data, image.size, progress, nullptr);
+  if (error) {
+    return error;
+  }
+  r4.say("written, the R4 restarts");
+  dfuDetach(transport, dfu);
+  if (!waitFor(transport, SKETCH_MS, [&] { return r4.running(); })) {
+    return "written, but the R4 did not start";
+  }
+
+  if (strcmp(image.version, "unknown") == 0) {
+    return nullptr;   // a firmware older than the versions: nothing to compare
+  }
+  for (uint32_t waited = 0; waited < VERSION_MS; waited += 500) {
+    r4.askVersion();
+    transport.sleepMs(500);
+    if (strcmp(r4.version(), image.version) == 0) {
+      return nullptr;
+    }
+  }
+  return "the R4 does not answer the new version";
+}
+
+bool updateR4(R4Link &r4, DfuTransport &transport, const DfuInterface &dfu, const R4Image &image, int &tries, DfuProgress progress) {
+  while (tries < R4_UPDATE_TRIES) {
+    // Counted before anything is asked: a bootloader that never opens, or a restart of the bridge, uses a try too
+    tries++;
+    r4.saveTries();
+    const char *error = tryUpdate(r4, transport, dfu, image, progress);
+    if (!error) {
+      r4.say("done: the R4 runs its new firmware");
+      return true;
+    }
+
+    // An error on the USB may take the bootloader away for a moment
+    waitFor(transport, LEAVE_MS, [&] { return transport.present() || r4.running(); });
+    const bool last = tries >= R4_UPDATE_TRIES;
+    const char *next = transport.present() ? (last ? "dropped, the R4 waits in its bootloader: send the update again" : "tried again now")
+                       : r4.running()      ? (last ? "dropped, the R4 runs: send the update again" : "tried again at the next start of the machine")
+                       : last              ? "dropped. Machine on: double tap the reset of the R4, send again"
+                                           : "tried again when the R4 is back. Machine on: double tap its reset";
+    char text[160];
+    snprintf(text, sizeof(text), "try %d of %d failed: %s; %s", tries, R4_UPDATE_TRIES, error, next);
+    r4.say(text);
+    if (!transport.present()) {
+      return false;
+    }
+  }
+  return false;
 }
 
 const char *checkR4Image(const uint8_t *image, size_t size) {

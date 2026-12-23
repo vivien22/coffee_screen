@@ -167,3 +167,36 @@ class FakeBootloader : public DfuTransport {
       }
     }
 };
+
+// The whole R4, for updateR4(): a sketch that is one of two whole images runs and answers its version; anything else that starts is a
+// crash, without USB.
+class FakeR4 : public FakeBootloader, public R4Link {
+  public:
+    std::vector<uint8_t> old, image;   // "old" and "new" are their versions
+
+    bool bootloaderOpens = true;
+    bool answers = true;
+    bool mute = false;                 // the sketch never comes on the USB
+    std::vector<int> saved;            // the tries, at each saveTries()
+    const int *tries = nullptr;
+    char last[160] = "";
+    bool textTooLong = false;
+
+    bool present() override { return FakeBootloader::present() && bootloaderOpens; }
+    bool running() override { return reachable() && !inBootloader && !mute && (holds(old) || holds(image)); }
+    bool rebootToBootloader() override {
+      if (!running()) return false;
+      restart(true);
+      return true;
+    }
+    void askVersion() override { version_ = !running() || !answers ? "unknown" : holds(image) ? "new" : "old"; }
+    const char *version() override { return version_; }
+    void saveTries() override { saved.push_back(*tries); }
+    void say(const char *text) override {
+      if (strlen(text) >= sizeof(last) - 1) textTooLong = true;   // full: probably cut
+      strncpy(last, text, sizeof(last) - 1);
+    }
+
+  private:
+    const char *version_ = "unknown";
+};
