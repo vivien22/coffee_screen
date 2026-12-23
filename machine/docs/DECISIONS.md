@@ -551,6 +551,12 @@ entries: add the new one and mark the old one superseded.
   skips the extraction step, which was the only caller: the clock of the sensor stopped, and the first update after the mode
   applied the correction of In (0.266 ml/s) to the whole time of the steaming as soon as one pulse was there, about 80 ml of
   water that never flowed after 5 minutes, counted by the cooldown. Not seen on the machine: found by reading the code.
+- **2026-12-23, found by a code review: a stamp compared with the `now` of the pass is taken from that `now`.** The steaming timeout,
+  in the middle of a pass, took the time of the last action from a fresh `millis()`; the standby, later in the same pass, subtracted it from
+  the older `now`. One millisecond between the two and the difference wrapped to 49 days: the standby came at once, with the pump of
+  the cooldown running behind the welcome picture (the first push of the start button only woke the machine), or right behind
+  the return to the brewing screen on an empty tank. `leaveSteaming()` now gets the `now` of its caller. A gesture may read `millis()`
+  itself: it comes before the pass reads its `now`. Not seen on the machine; `test_machine` times out with a clock that moves.
 
 ## 10. Pump, pressure and flow limit
 

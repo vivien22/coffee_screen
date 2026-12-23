@@ -13,7 +13,7 @@ void MachineModes::steamSwitched(bool closed) {
   wakeUp();
   steamAsked_ = closed;
   if (!steamAsked_ && steaming_) {
-    leaveSteaming();
+    leaveSteaming(millis());   // (the gestures come before the pass reads its `now`: this time is never later than it)
   }
 }
 
@@ -37,7 +37,7 @@ bool MachineModes::enterSteamingWhenFree(uint32_t now) {
 void MachineModes::checkSteamTimeout(uint32_t now) {
   const uint32_t steamTimeout = (uint32_t)m_.settings.steamTimeoutMinutes * 60000UL;
   if (steaming_ && steamTimeout > 0 && (uint32_t)(now - lastActivityAt_) >= steamTimeout) {
-    leaveSteaming();
+    leaveSteaming(now);
   }
 }
 
@@ -56,7 +56,9 @@ void MachineModes::enterSteaming() {
 // took. The steaming screen stays meanwhile.
 // The machine wakes up for it: the timeout may come during the standby (a standby shorter than the timeout), and the pump must not
 // run behind the welcome picture or a dark screen, where the start button would only wake the machine instead of stopping it.
-void MachineModes::leaveSteaming() {
+// now: the one of the pass when it is the timeout. The time of the last action comes from it: updateStandby() compares the two later in the
+// same pass, and an action even 1 ms after `now` would look 49 days old (the subtraction wraps): the standby at once.
+void MachineModes::leaveSteaming(uint32_t now) {
   wakeUp();
   m_.host.saveSettings();
   steaming_ = false;
@@ -64,11 +66,11 @@ void MachineModes::leaveSteaming() {
   if (m_.host.tankEmpty()) {
     // No water for a cooldown: the boiler cools by itself, the heater being off as long as the probe is too far above the setpoint
     // (HEATER_OVERHEAT_C). The brewing screen comes back at once, its blinking drop says why. No standby right behind it.
-    lastActivityAt_ = millis();
+    lastActivityAt_ = now;
     return;
   }
-  cooldown_.begin(millis(), m_.flow.getVolumeIn());
-  updateCooldown(millis());   // already cool (a short steaming): over at once, the pump never starts
+  cooldown_.begin(now, m_.flow.getVolumeIn());
+  updateCooldown(now);   // already cool (a short steaming): its last step at once (the pump on, the valve closed)
 }
 
 // ------------------------------------------------------------
