@@ -1,5 +1,6 @@
 /*
   HeaterController: the relay of the boiler, time-proportional over a HEATER_WINDOW_MS window.
+  It decides when the relay is on; the pin itself is written by its driver (drivers/DigitalOutput).
   The power comes from BoilerControl (a model of the boiler); this class gives it its steps of SENSOR_PERIOD_MS, measures how long the
   relay was really on, and has the last word on the relay: off without a valid probe, when the machine wants no heat, or with the
   probe far over the setpoint.
@@ -9,6 +10,7 @@
 #pragma once
 #include <Arduino.h>
 #include "BoilerControl.h"
+#include "../../hw/drivers/DigitalOutput.h"
 
 class HeaterController {
   public:
@@ -44,7 +46,7 @@ class HeaterController {
     void runModel(uint32_t now, float temperature, float inflowMlPerSec, bool waterEnding, bool cooldown);
     void setRelay(bool on);
 
-    uint8_t relayPin_;
+    DigitalOutput relay_;         // the relay of the heater, active high
     BoilerControl control_;
     float setpoint_ = 0.0f;
     float fullPowerBelow_ = 0.0f;

@@ -7,12 +7,12 @@
 static_assert(SENSOR_PERIOD_MS == (uint32_t)(BoilerModel::PERIOD_S * 1000.0f + 0.5f), "BoilerModel.h was made for another period");
 static_assert((float)TEMP_FILTER_TIME_CONSTANT == BoilerModel::FILTER_TAU_S, "BoilerModel.h was made for another filter of the probe");
 
-HeaterController::HeaterController(uint8_t relayPin) : relayPin_(relayPin) {
+HeaterController::HeaterController(uint8_t relayPin) : relay_(relayPin) {
 }
 
 void HeaterController::begin() {
-  pinMode(relayPin_, OUTPUT);
-  digitalWrite(relayPin_, LOW);
+  relay_.begin();
+  relay_.set(false);
   on_ = false;
   running_ = false;
   windowStart_ = millis();
@@ -89,5 +89,5 @@ void HeaterController::setRelay(bool on) {
     return;
   }
   on_ = on;
-  digitalWrite(relayPin_, on ? HIGH : LOW);
+  relay_.set(on);
 }

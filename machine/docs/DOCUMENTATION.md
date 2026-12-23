@@ -1520,6 +1520,7 @@ src/
       FlowSensor             flow sensors (external interrupts); replaced by a mock or a simulator in the tests
       PressureSensor         the pressure transducer: conversion, faults; PressureFilter, its Kalman filter (pure logic)
       PumpDimmer             the dimmer of the pump (I2C): level written and read back, silence detected
+      DigitalOutput          an on / off output, active high: the heater relay, the pump SSR, the valve relay (owned by HeaterController and PumpController)
     platform/
       Platform, DimmerBus    what is specific to the board (watchdog, interrupts, ADC timer of the pressure, I2C of the dimmer)
       ConsoleOut             console text that never blocks the loop

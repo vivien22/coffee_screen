@@ -4,8 +4,8 @@
 #include "../../common/config/Config.h"
 
 void PumpController::begin() {
-  pinMode(pumpPin_, OUTPUT);
-  pinMode(valvePin_, OUTPUT);
+  pump_.begin();
+  valve_.begin();
   off();
 }
 
@@ -16,11 +16,11 @@ void PumpController::begin() {
 // sent to the dimmer by the machine (level()).
 void PumpController::setPump(uint8_t level) {
   level_ = locked_ ? 0 : level;
-  digitalWrite(pumpPin_, level_ > 0 ? HIGH : LOW);
+  pump_.set(level_ > 0);
 }
 
 void PumpController::setValve(bool open) {
-  digitalWrite(valvePin_, open ? HIGH : LOW);
+  valve_.set(open);
 }
 
 void PumpController::run(bool valveOpen, uint8_t level) {

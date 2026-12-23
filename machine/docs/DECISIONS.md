@@ -623,6 +623,14 @@ entries: add the new one and mark the old one superseded.
   no clock): `preinfusionProgress()` read the water in an "Auto" pre-infusion before answering "nothing to show", one more reading
   of `millis()` and one more short time without interrupts in the real sensor on every pass. The question is now asked first
   (`pumpedPartKnown()`), as before the cut.
+- **2026-12-23, asked by the user after a comparison with GaggiMate.** `core/` no longer writes a pin: the `pinMode` and
+  `digitalWrite` of `HeaterController` (heater relay) and of `PumpController` (pump SSR, valve relay) moved to one small driver,
+  `hw/drivers/DigitalOutput` (the pin as an output, `set(on)`, active high), which the two classes own instead of pin numbers.
+  Layer hygiene only: the board belongs to `hw/`, `core/` decides. Nothing else moved: the same writes in the same order (valve
+  before pump at a start, pump before valve at a stop, the heater relay written only when it changes), the same constructors.
+  `begin()` of the driver writes no level, so that each owner still sets its outputs low itself, in its order. No interface, no
+  virtual, header only: one machine, and the host tests already replace Arduino by stubs. Not needed for the ESP32 port (the
+  SSRs stay on plain GPIOs there).
 
 ## 14. Tried and dropped
 

@@ -1,6 +1,6 @@
 /*
   PumpController: HOW the pump is driven, when ExtractionController decides WHAT it must do. It owns the outputs (the SSR of the pump, the
-  relay of the 3-way valve, the level for the dimmer), the lock after an overpressure, and the regulation of the pump (a flow, a pressure
+  relay of the 3-way valve: two drivers/DigitalOutput, which write the pins; the level for the dimmer), the lock after an overpressure, and the regulation of the pump (a flow, a pressure
   or a constant flow). It knows nothing of the profiles nor of the state of the extraction.
 
   The order of the relays: the valve opens BEFORE the pump starts and closes AFTER it stops, the pump never pushes against a valve that
@@ -16,6 +16,7 @@
 #include <Arduino.h>
 #include "FlowLimit.h"
 #include "PressureControl.h"
+#include "../../hw/drivers/DigitalOutput.h"
 
 enum PumpMode : uint8_t {
   PUMP_HOLD_FLOW,            // the setpoint is a flow In (ml/s)
@@ -42,7 +43,7 @@ struct PumpMeasures {
 
 class PumpController {
   public:
-    PumpController(uint8_t pumpPin, uint8_t valvePin) : pumpPin_(pumpPin), valvePin_(valvePin) {}
+    PumpController(uint8_t pumpPin, uint8_t valvePin) : pump_(pumpPin), valve_(valvePin) {}
 
     // The pins are set up, the pump and the valve are off
     void begin();
@@ -88,8 +89,8 @@ class PumpController {
     // A step of PUMP_HOLD_CONSTANT_FLOW: full pump, the measure, then the ceiling. Returns the level of the pump.
     uint8_t stepConstantFlow(const PumpCommand &command, float netMl, uint32_t now);
 
-    uint8_t pumpPin_;
-    uint8_t valvePin_;
+    DigitalOutput pump_;                // the SSR of the pump, active high
+    DigitalOutput valve_;               // the relay of the 3-way valve, active high
     uint8_t level_ = 0;                 // %
     bool locked_ = false;
 
