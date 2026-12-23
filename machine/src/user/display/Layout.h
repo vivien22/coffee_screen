@@ -21,6 +21,14 @@
 #define ICON_THERMOMETER_Y            45
 #define ICON_DROP_X                   47
 #define ICON_DROP_Y                   102
+// Inside the drop, the level of the tank (asked by the user 2026-12-23, look validated on a picture): the percentage (FontDrop, 13 px,
+// 10 px for 100), or ICON_WATER, the inside of the drop less a gap of 2.7 px, the one inside the thermometer.
+// The number is an opaque block: on the rows 20 to 29 of the icon, where the inside is 19 px wide or more, it never cuts the outline.
+#define DROP_NUMBER_X                 (ICON_DROP_X + 15)
+#define DROP_NUMBER_BASELINE          (ICON_DROP_Y + 30)
+#define DROP_100_BASELINE             (ICON_DROP_Y + 29)
+#define DROP_WATER_X                  (ICON_DROP_X + 7)
+#define DROP_WATER_Y                  (ICON_DROP_Y + 10)
 // The name of the profile in use, at the top of the main screen (asked by the user 2026-12-23): FontTopName, 12 px, centred. Its ink is on
 // the rows 20 to 32, over everything that the temperature row, the pressure row or the graph draw or erase, but for the top of the
 // gauge, on its left: it is drawn once with the screen and never again. Its corners go a little further than the rest of the content:

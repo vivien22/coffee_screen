@@ -14,6 +14,7 @@
 #define ICON_WELCOME RAW_WELCOME
 #define ICON_GAUGE RAW_GAUGE
 #define ICON_THERMOMETER_SMALL RAW_THERMOMETER_SMALL
+#define ICON_WATER RAW_WATER
 #include "../tools/display/icons_raw.h"
 #include "TestSupport.h"
 

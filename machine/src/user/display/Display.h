@@ -86,7 +86,11 @@ void drawIcons();
 void drawTopIcons(bool compact);
 
 // Show or hide the drop icon alone: at start-up, when the screen is drawn again and for the blinking after a no-flow error.
-void drawDrop(bool visible);
+// inside: nothing (value not used), the level of the tank as a number (value: %), or as water (value: rows, dropWaterRows()).
+enum DropInside : uint8_t { DROP_EMPTY, DROP_NUMBER, DROP_WATER };
+void drawDrop(bool visible, DropInside inside, uint8_t value);
+// The rows of water of a level (%): the drop is worth drawing again only when they change
+uint8_t dropWaterRows(uint8_t percent);
 
 // The short name of the profile in use, small and dim, centred at the top of the main screen. Nothing else is drawn on its rows.
 void drawTopName(const char *name);

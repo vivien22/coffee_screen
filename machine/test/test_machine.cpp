@@ -41,7 +41,7 @@ static void L(const char*f,double a=0,int b=0,int c=0,int d=0){char s[80];snprin
 void beginDisplay(){} void showDisplay(){} void setBacklight(uint8_t v){L("backlight",v);} void beginWelcome(){L("welcome"); welcomeAt=t;} void endWelcome(){L("endwelcome"); welcomeEnd=t;} void showStandbyPicture(){L("standbypic");} void drawIcons(){L("icons");}
 void drawTemperature(double v,TextSize s){L("temp",v,s);} void drawVolume(uint16_t v,TextSize s,PhaseTag g,bool r,uint8_t p){if(p==DISPLAY_ROLL_DONE)L("vol",v,s,g,r);}
 void drawDuration(uint16_t v,TextSize s,PhaseTag g,bool r,uint8_t p){if(p==DISPLAY_ROLL_DONE)L("dur",v,s,g,r);}
-void clearTemperature(){} void clearVolume(){} void clearDuration(){} void setTextBrightness(uint8_t){} void forgetField(uint8_t){} void repaintField(uint8_t){} void drawHeaterIndicator(bool,bool){} void drawPhaseTag(PhaseTag g,bool v){L("tag",0,g,v);} void drawDrop(bool v){L("drop",0,v);} void drawTopName(const char*){}   void drawTemperatureError(){L("temperr");}
+void clearTemperature(){} void clearVolume(){} void clearDuration(){} void setTextBrightness(uint8_t){} void forgetField(uint8_t){} void repaintField(uint8_t){} void drawHeaterIndicator(bool,bool){} void drawPhaseTag(PhaseTag g,bool v){L("tag",0,g,v);} void drawDrop(bool v,DropInside i,uint8_t n){L("drop",0,v,i,n);} uint8_t dropWaterRows(uint8_t p){return p;} void drawTopName(const char*){}   void drawTemperatureError(){L("temperr");}
 void drawFlowLimit(uint16_t,bool){} void drawSteamIcon(){L("steamicon");} void drawSteamTag(bool c){L("steamtag",c);} static bool arcOnScreen=false; static int arcsErased=0; static bool arcSlices[ARC_SEGMENTS];
 void drawArcSegments(uint8_t first,uint8_t last,ArcLook look){ for(int i=first;i<last;i++) arcSlices[i]=look!=ARC_OFF; arcOnScreen=false; for(bool slice:arcSlices) arcOnScreen|=slice; }
  void eraseArc(){arcOnScreen=false; memset(arcSlices,0,sizeof(arcSlices)); arcsErased++;} void drawArcTrack(){} void clearScreen(){L("clearscreen");} void drawSteamTemperature(double v,bool e){L("steam",v,e);}
@@ -3517,6 +3517,19 @@ static void waterLevel(){
   CHECK(!m.snapshot().active);
   for(int i=0;i<4000;i++) pass();
   CHECK(m.snapshot().waterPercent==0 && most==1);
+
+  // 0 %: the drop blinks as for the no-water error, but it is only a sign: no error, and an extraction starts and runs as usual
+  CHECK(dropBlinking(screenOf(m)) && !m.snapshot().noWaterError);
+  unsigned long hidden=0, shown=0;
+  for(int i=0;i<400 && !shown;i++){ calls.clear(); pass(); if(has("drop(0,0,1,0)")) hidden=t; else if(hidden && has("drop(0,1,1,0)")) shown=t; }
+  CHECK(hidden && shown-hidden==DROP_BLINK_MS);
+  pressStart(m); for(int i=0;i<200;i++){ flowOf(m).in+=0.03f; pass(); }
+  CHECK(m.snapshot().active && PUMPON && !m.snapshot().noWaterError && dropBlinking(screenOf(m)));
+  pressStart(m); for(int i=0;i<2000;i++) pass(); CHECK(!m.snapshot().active);
+  // the tank is filled: the drop stays on, with its level
+  stubWaterSensor.micrometres=90000; calls.clear(); for(int i=0;i<4000;i++) pass();
+  CHECK(!dropBlinking(screenOf(m)) && has("drop(0,1,1,80)"));
+  stubWaterSensor.micrometres=250000; for(int i=0;i<4000;i++) pass();
 
   // the command l
   Serial.out.clear(); Serial.in="l"; pass(); CHECK(Serial.out.find("WATER sensor 1 | level 0 % | distance 250 mm, last 250 mm | readings ")!=std::string::npos);

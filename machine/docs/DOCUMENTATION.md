@@ -1419,6 +1419,14 @@ Optional: a Joy-IT **SEN-US01** (an HC-SR04P board) above the tank, in its **I2C
   measures again.
 - **The level** goes from 0 % (the distance "empty", 250 mm by default) to 100 % (the distance "full", 50 mm), in a straight line. It is made of the median of
   the last 5 distances, and a change of one point is ignored (the sensor is accurate to 2 %); 0 and 100 % are always reached.
+- **On the screen** the level is in the drop, always in the orange of the icons, in every state of the main screen. The setting `waterlook`
+  chooses between the **percentage** (without the % sign, smaller for 100) and the drop that **fills**: the water goes from the bottom of
+  its inside to its tip in proportion to the height (23 rows), with the same gap to the outline as in the thermometer. Without the sensor,
+  or when the level is not known, the drop is empty.
+
+  ![percentage](images/water-number.png) ![filling](images/water-filling.png)
+- **At 0 % the drop blinks** as for the no-water error (hidden at once, then 600 ms shown, 600 ms hidden, no fade: `DROP_BLINK_MS`). It is only a sign: nothing
+  is stopped nor refused, the detection of the missing water by the flow stays what protects the pump.
 - **To calibrate:** the letter `l` on the console answers `WATER sensor 1 | level 72 % | distance 106 mm, last 107 mm | readings 310 lost 0`
   (-1: not known). Read the distance with the tank full, then at the lowest level wanted, and put them in the settings `tankfull` and
   `tankempty` (the tab Settings of the page and of the app, or `s tankfull 55`). They are kept in the data flash.

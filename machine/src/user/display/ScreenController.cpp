@@ -38,7 +38,7 @@ void ScreenController::finishWelcome() {
 // What the values leave alone on the main screen
 void ScreenController::drawFixedParts() {
   drawIcons();
-  drawDrop(dropBlink_.visible());   // as it is: the no-water error may be blinking
+  drawDropNow();
   drawTopName(profileAt((uint8_t)settings().profile).shortName);
 }
 
@@ -248,7 +248,7 @@ void ScreenController::update(uint32_t now) {
 
   // Blinking drop icon (no-water error): hidden at once, then toggled every DROP_BLINK_MS
   if (dropBlink_.update(now)) {
-    drawDrop(dropBlink_.visible());
+    drawDropNow();
   }
 
   if (navPending_ && (uint32_t)(now - navAt_) >= NAVIGATION_SETTLE_MS) {
@@ -297,7 +297,6 @@ void ScreenController::showArcProgress(float done) {
   ring_.showProgress(done);
 }
 
-// The drop icon blinks while the no-water error lasts, and stays on again once it is cleared.
 void ScreenController::showVolumeInGrams(bool grams) {
   if (grams == volumeInGrams_) {
     return;
@@ -322,11 +321,38 @@ void ScreenController::showScaleBattery(int8_t percent) {
   dirty_ |= DIRTY_VOLUME;   // another look of the field, with its own unit
 }
 
-void ScreenController::showNoWater(bool error) {
-  if (error) {
+// The drop as it is now: hidden half of the time while it blinks, with the level of the tank in it when it is known
+void ScreenController::drawDropNow() {
+  drawDrop(dropBlink_.visible(), dropInside_, dropValue_);
+}
+
+// Only the state changes on a screen without the drop: redrawScreen() draws it when it comes back
+void ScreenController::showWaterLevel(int8_t percent) {
+  DropInside inside = DROP_EMPTY;
+  uint8_t value = 0;
+  if (percent >= 0 && settings().waterLook == WATER_LOOK_FILL) {
+    inside = DROP_WATER;
+    value = dropWaterRows((uint8_t)percent);
+  } else if (percent >= 0) {
+    inside = DROP_NUMBER;
+    value = (uint8_t)percent;
+  }
+  if (inside == dropInside_ && value == dropValue_) {
+    return;
+  }
+  dropInside_ = inside;
+  dropValue_ = value;
+  if (dropBlink_.visible() && canDraw() && !steamScreen()) {
+    drawDropNow();
+  }
+}
+
+// The drop blinks while there is no water (an error, or the tank at 0 %), and stays on again after.
+void ScreenController::showNoWater(bool none) {
+  if (none) {
     dropBlink_.start();
-  } else if (dropBlink_.stop() && canDraw()) {
-    drawDrop(true);   // the error is cleared: the drop stays on
+  } else if (dropBlink_.stop() && canDraw() && !steamScreen()) {   // (the level can come back in the steaming mode)
+    drawDropNow();
   }
 }
 

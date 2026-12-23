@@ -186,6 +186,8 @@ def main():
     err_large = Face(path, "E", 40)
     name = Face(path, "0", 22)   # the short names of the profiles: a little smaller than the small digits, so that 6 or 7 letters fit
     top_name = Face(path, em=12)
+    drop = Face(path, em=13)          # the level of the tank inside the drop...
+    drop_100 = Face(path, em=10)      # ...and "100", three digits in the same place
     mini = Face(path, "0", 16)        # the pressure and temperature rows of an extraction (mockup validated by the user 2026-12-06)
     mini_unit = Face(path, "b", 12)   # their units, "bar" and "C"
 
@@ -227,6 +229,9 @@ def main():
     # 3 rows at most: the next one belongs to the row under it (COMPACT_ZONE_Y in Layout.h). Without a tail nothing is under the baseline,
     # where the top of the gauge may be beside a long name (COMPACT_GAUGE_Y).
     top_names, _ = name_glyphs(top_name)
+    levels = [glyph_from_font(drop, c) for c in "0123456789"] + [glyph_from_font(drop_100, c) for c in "10"]
+    for g in levels:
+        cut_tail(g, 0)   # (the foot of a round digit: the outline of the drop is close under it)
     for g in top_names:
         cut_tail(g, 3)
 
@@ -278,6 +283,9 @@ def main():
                                          "'@' = degree sign, centered on the cursor", "'A' = strut (empty, the height of the row)"],
                    mini.size // SS, "The pressure and temperature rows of an extraction: 16 px digits, the point, the minus, b a r C and the degree sign")
 
+        write_font(out, "FontDrop", 0x30, levels,
+                   list("0123456789") + ["':' = the 1 of 100", "';' = the 0 of 100"], drop.size // SS,
+                   "The level of the tank inside the drop: digits of 13 px; 100 is \":;;\", in 10 px")
         write_font(out, "FontTopName", 0x30, top_names, name_names, top_name.size // SS,
                    "The name of the profile at the top of the main screen: the codes of FontName, 12 px")
 

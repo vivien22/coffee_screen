@@ -269,6 +269,17 @@ int16_t profileNameWidth(const char *name) {
   return widthOf(FONT_NAME, codes);
 }
 
+void drawDropNumber(uint8_t percent) {
+  char codes[4];
+  if (percent >= 100) {
+    strcpy(codes, ":;;");   // FontDrop codes: the smaller 1, 0, 0
+  } else {
+    itoa(percent, codes, 10);
+  }
+  putText(FONT_DROP, DROP_NUMBER_X - widthOf(FONT_DROP, codes) / 2, percent >= 100 ? DROP_100_BASELINE : DROP_NUMBER_BASELINE, COLOR_ICON,
+          reinterpret_cast<Text>(codes));
+}
+
 void drawTopName(const char *name) {
   char codes[12];
   nameCodes(name, codes, sizeof(codes));

@@ -48,6 +48,8 @@ static Picture snapshot() {
   return p;
 }
 
+static uint16_t pixel(int x, int y) { return frameBuffer[y * 240 + x]; }
+
 static int differences(const Picture &a, const Picture &b) {
   int n = 0;
   for (size_t i = 0; i < a.size(); i++) n += a[i] != b[i];
@@ -107,6 +109,87 @@ static PressureCurve curveOf(const State &s) {
   return curve;
 }
 
+// ---- The level of the tank in the drop: what is inside, and that nothing is left of the level before
+
+static bool inDrop(int x, int y) {
+  return x >= ICON_DROP_X && x < ICON_DROP_X + ICON_DROP_WIDTH && y >= ICON_DROP_Y && y < ICON_DROP_Y + ICON_DROP_HEIGHT;
+}
+
+static Settings withLook(int16_t look) {
+  Settings s = settings();
+  s.waterLook = look;
+  return s;
+}
+
+static Picture dropAt(int8_t percent, int16_t look) {
+  ScreenRig sc;
+  sc.begin(withLook(look));
+  sc.finishWelcome();
+  sc.showWaterLevel(percent);
+  run(sc, 2);
+  return snapshot();
+}
+
+static void waterInTheDrop() {
+  const Picture empty = dropAt(-1, WATER_LOOK_NUMBER);
+  CHECK(differences(empty, dropAt(-1, WATER_LOOK_FILL)) == 0 && differences(empty, dropAt(0, WATER_LOOK_FILL)) == 0);   // the outline alone
+  int before = 0;
+  for (int percent = 0; percent <= 100; percent++) {
+    for (int16_t look : {WATER_LOOK_NUMBER, WATER_LOOK_FILL}) {
+      const Picture p = dropAt((int8_t)percent, look);
+      int lit = 0, top = 240, bottom = 0;
+      for (int y = 0; y < 240; y++)
+        for (int x = 0; x < 240; x++) {
+          const int i = y * 240 + x;
+          if (p[i] == empty[i]) continue;
+          // The outline is the one of the icon: only pixels of the background inside it change. The water never touches it.
+          CHECK(inDrop(x, y) && empty[i] == COLOR_BG);
+          for (int dy = -1; dy <= 1 && look == WATER_LOOK_FILL; dy++)
+            for (int dx = -1; dx <= 1; dx++) CHECK(empty[(y + dy) * 240 + x + dx] == COLOR_BG);
+          lit++; top = min(top, y); bottom = max(bottom, y);
+        }
+      if (look == WATER_LOOK_NUMBER) {
+        CHECK(lit > 20);
+        continue;
+      }
+      CHECK(lit >= before && (percent == 0) == (lit == 0));   // it only rises, and there is water from 1 %
+      before = lit;
+      if (percent) CHECK(bottom == DROP_WATER_Y + ICON_WATER_HEIGHT - 1 && top == bottom + 1 - dropWaterRows((uint8_t)percent));
+      if (percent == 100) CHECK(top == DROP_WATER_Y);
+    }
+  }
+
+  // Random levels, looks and blinking, with the steaming mode, the profile screen and the standby passing over: as a fresh screen
+  for (int round = 0; round < 300; round++) {
+    ScreenRig sc;
+    int16_t look = rand() % 2;
+    int8_t percent = -1;
+    bool none = false;
+    sc.begin(withLook(look));
+    sc.finishWelcome();
+    for (int step = 0; step < 25; step++) {
+      switch (rand() % 7) {
+        case 0: look = !look; sc.applySettings(withLook(look)); break;
+        case 1: none = !none; break;
+        case 2: sc.enterSteaming(); break;
+        case 3: if (sc.steaming()) sc.leaveSteaming(); break;
+        case 4: if (!sc.steaming()) sc.selectProfile(1); break;
+        case 5: if (!sc.steaming()) { sc.leaveProfileScreen(); sc.enterStandby(); run(sc, rand() % 40); sc.showWaterLevel(percent); sc.leaveStandby(); } break;
+        default: percent = (int8_t)(rand() % 102 - 1); break;
+      }
+      for (int i = rand() % 90; i >= 0; i--) { sc.showWaterLevel(percent); sc.showNoWater(none); run(sc, 1); }
+    }
+    if (sc.steaming()) sc.leaveSteaming();
+    sc.leaveProfileScreen();
+    sc.selectVolume();
+    for (int i = 0; i < 100; i++) { sc.showWaterLevel(percent); sc.showNoWater(false); run(sc, 1); }
+    settle(sc);
+    const Picture ref = dropAt(percent, look);
+    for (int y = ICON_DROP_Y; y < ICON_DROP_Y + ICON_DROP_HEIGHT; y++)
+      for (int x = ICON_DROP_X; x < ICON_DROP_X + ICON_DROP_WIDTH; x++) CHECK(pixel(x, y) == ref[y * 240 + x]);
+  }
+}
+
 static void selectTemperature(ScreenRig &sc) {
   while (sc.activeParameter() != PARAMETER_TEMPERATURE) sc.selectNextParameter();
 }
@@ -136,7 +219,6 @@ static Picture fresh(const State &s) {
   return snapshot();
 }
 
-static uint16_t pixel(int x, int y) { return frameBuffer[y * 240 + x]; }
 static bool inGraph(int x, int y) {   // its rectangle, cut by the circle
   return x >= GRAPH_X && x < GRAPH_X + GRAPH_WIDTH && y >= GRAPH_Y && y < GRAPH_Y + GRAPH_HEIGHT &&
          (x - 119.5) * (x - 119.5) + (y - 119.5) * (y - 119.5) <= 110.0 * 110.0;
@@ -337,6 +419,8 @@ int main() {
     sc.showPressure(t, false, true, 0.0f, true);   // no transducer: never compact
     CHECK(!sc.compact());
   }
+
+  waterInTheDrop();
 
   // ---- random histories against a fresh drawing
   for (int round = 0; round < 150; round++) {

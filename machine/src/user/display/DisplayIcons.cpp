@@ -43,7 +43,8 @@ struct IconBits {
 // A run is drawn as one burst of one color (a window of one row, then the pixels), not pixel by pixel: setting
 // a window costs more than a pixel, so the runs of the icons and of the welcome picture are drawn several times
 // faster. A run that reaches the end of a row goes on in the next one (a burst per row).
-static void drawIcon(int16_t x, int16_t y, const uint8_t *data, uint8_t width, uint8_t height) {
+// firstRow: the rows above it are not drawn (the water of the drop).
+static void drawIcon(int16_t x, int16_t y, const uint8_t *data, uint8_t width, uint8_t height, uint8_t firstRow = 0) {
   IconBits bits = {data, 0, 0};
   uint8_t row = 0, column = 0;   // the next pixel of the icon
 
@@ -60,7 +61,7 @@ static void drawIcon(int16_t x, int16_t y, const uint8_t *data, uint8_t width, u
 
     while (run) {
       const uint8_t part = (run < width - column) ? run : (uint8_t)(width - column);   // up to the end of the row
-      if (level) {
+      if (level && row >= firstRow) {
         screen().setAddrWindow(x + column, y + row, part, 1);
         const uint16_t color = BLEND_COLOR(level);
         screen().pushColor(dimColor(color), part);
@@ -139,10 +140,21 @@ void drawSteamTag(bool cooldown) {
   }
 }
 
-// The drop icon alone. Not visible = it is erased (blinking).
-void drawDrop(bool visible) {
+// The water stands on the bottom of the inside of the drop: the rows of ICON_WATER from the bottom up, in proportion (a row per 4 or 5 %),
+// one at least as soon as there is water, the tip at 100 %.
+uint8_t dropWaterRows(uint8_t percent) {
+  return (uint8_t)((percent * ICON_WATER_HEIGHT + 99) / 100);
+}
+
+// The drop icon and what is inside it. Not visible = both are erased (blinking).
+void drawDrop(bool visible, DropInside inside, uint8_t value) {
   screen().fillRect(ICON_DROP_X, ICON_DROP_Y, ICON_DROP_WIDTH, ICON_DROP_HEIGHT, COLOR_BG);
   if (visible) {
     drawIcon(ICON_DROP_X, ICON_DROP_Y, ICON_DROP, ICON_DROP_WIDTH, ICON_DROP_HEIGHT);
+    if (inside == DROP_WATER) {
+      drawIcon(DROP_WATER_X, DROP_WATER_Y, ICON_WATER, ICON_WATER_WIDTH, ICON_WATER_HEIGHT, ICON_WATER_HEIGHT - value);
+    } else if (inside == DROP_NUMBER) {
+      drawDropNumber(value);
+    }
   }
 }

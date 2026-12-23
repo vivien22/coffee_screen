@@ -115,6 +115,17 @@ int main(int argc, char **argv) {
   { ScreenRig sc; ready(sc); sc.showExtractionStarted(); sc.showExtractionProgress(401, 31);
     PressureCurve curve = usualCurve(); curve.setpoints = adaptiveSetpoints(); sc.showPressureGraph(curve, curve.count); redraw(sc); save("auto-result"); }
   { ScreenRig sc; ready(sc); sc.showExtractionStarted(); sc.showFlush(401, 4, true, true); sc.showArcProgress(0.2f); redraw(sc); save("auto-flushing"); }
+  // The level of the tank in the drop, with its sensor: the percentage, or the drop that fills
+  for (int16_t look : {WATER_LOOK_NUMBER, WATER_LOOK_FILL}) {
+    ScreenRig sc;
+    ready(sc);
+    Settings withLook = settings();
+    withLook.waterLook = look;
+    sc.applySettings(withLook);
+    sc.showWaterLevel(72);
+    redraw(sc);
+    save(look == WATER_LOOK_FILL ? "water-filling" : "water-number");
+  }
   // Weighed by the scale: the volume is in g
   { ScreenRig sc; ready(sc); sc.showVolumeInGrams(true); sc.showExtractionStarted(); sc.showExtractionProgress(314, 24); sc.showWeight(314); sc.showWaterSent(70, 5.0f);
     redraw(sc); save("auto-running-weighed"); }

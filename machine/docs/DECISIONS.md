@@ -688,6 +688,11 @@ entries: add the new one and mark the old one superseded.
   limits (20 to 150 and 160 to 450 mm) do not meet, so "full" is always nearer than "empty". They are in a free place of the zone of
   the settings, which every firmware with the marker 0xA9 left blank: the marker stays, nothing is lost and nothing is to be done on
   the board.
+- **2026-12-23, asked by the user, looks validated on a picture: the level is in the drop**, as a number or as water that fills it
+  (`waterlook`), always in the orange of the icons; the outline of the icon does not change and the water keeps from it the gap of the
+  thermometer. No low threshold: 0 % is the error, shown by the drop that blinks "as the software does" (the 600 ms of the no-water
+  error, the whole drop, no fade). To confirm: it is a sign only, nothing is stopped nor refused. Choices of the assistant: the number
+  is the look by default; the drop is drawn again only when the number or the row of water changes.
 - **Interrupts of the R4.** A1 = channel 6, A2 = channel 7, D2 / D3 = channels 0 / 1; no interrupt on A4 nor A5.
 - **Relay inputs.** A pull-down resistor on each relay input is advised (`DOCUMENTATION.md`, hardware).
 - **A GPIO of the R4 gives 8 mA at most.** No software safety replaces an independent thermal fuse.

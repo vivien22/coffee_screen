@@ -184,9 +184,13 @@ class ScreenController {
     // Warm up of the cup: the volume and the duration, the "WARM" tag blinking after the duration.
     void showWarm(uint16_t volumeTenths, uint16_t seconds);
 
-    // No-water error: the drop icon blinks (DROP_BLINK_MS) while true, and is shown again when false.
+    // No water (an error, or the tank at 0 %): the drop blinks (DROP_BLINK_MS) while true, and is shown again when false.
     // Call it on every pass: it only acts when the value changes.
-    void showNoWater(bool error);
+    void showNoWater(bool none);
+
+    // The level of the tank in %, -1 = not known or no sensor. Inside the drop: nothing, the percentage, or the water that fills it
+    // (Settings::waterLook). Call it on every pass: the drop is drawn again only when what it shows changes.
+    void showWaterLevel(int8_t percent);
 
     // The volume of the extraction is a weight (the scale): its unit is "g" instead of "ml" wherever the volume field shows the
     // volume (the target, the cup, the result; not the pre-infusion, the warm up, CAL). Call it on every pass: it only acts when the
@@ -265,6 +269,9 @@ class ScreenController {
     PhaseTag durationTagShown_ = PHASE_TAG_NONE;   // tag drawn in the duration field
 
     Blinker tagBlink_{FLUSH_BLINK_MS, false};   // the "FLUSH" / "WARM" tag blinks during the flush and the warm up
+    DropInside dropInside_ = DROP_EMPTY;        // the level of the tank in the drop, see showWaterLevel()
+    uint8_t dropValue_ = 0;
+    void drawDropNow();
     Blinker dropBlink_{DROP_BLINK_MS, true};    // the drop icon blinks while there is no water (it disappears at once)
     double temperatureShown_ = 0.0;
 
