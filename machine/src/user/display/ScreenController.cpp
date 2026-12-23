@@ -54,14 +54,10 @@ void ScreenController::show() {
 
 // The screen is going to be replaced (steaming, standby): the old one must not be drawn on any more, and nothing of the new one may be
 // drawn while the old one is lit. The standby picture is not to be drawn over either.
+// The profile screen replaces the usual one: what changes meanwhile is drawn when it comes back (in full).
 bool ScreenController::canDraw() const {
-  if (standbyShown_) {
-    return false;
-  }
-  if (profileScreen_) {
-    return false;   // the profile screen replaces the usual one: what changes meanwhile is drawn when it comes back (in full)
-  }
-  return backlight_.phase() != BacklightFade::OUT;
+  const Page current = page();
+  return (current == PAGE_STEAMING || current == PAGE_MAIN) && backlight_.phase() != BacklightFade::OUT;
 }
 
 // A big change of the screen. The state (steaming_, standbyShown_...) is already the new one. The backlight fades out, update() draws the new
@@ -87,16 +83,17 @@ void ScreenController::changeScreen(bool fast) {
 
 // The screen as the state describes it, over a cleared screen
 void ScreenController::drawNewScreen() {
-  if (standbyShown_) {
+  const Page wanted = page();
+  if (wanted == PAGE_STANDBY) {
     showStandbyPicture();
     return;
   }
   clearScreen();
-  if (profileScreen_) {
+  if (wanted == PAGE_PROFILE) {
     profile_.draw();
-    return;
+  } else {
+    redrawScreen();
   }
-  redrawScreen();
 }
 
 // The standby: the picture replaces the screen. What changes meanwhile (the temperature...) only marks the fields
@@ -130,14 +127,15 @@ void ScreenController::standbyScreenOff() {
 // The screen in full: the icons, the drop (as it is: the no-water error may be blinking) and every field, or the steaming
 // temperature alone.
 void ScreenController::redrawScreen() {
-  if (steamScreen()) {
+  const bool steam = page() == PAGE_STEAMING;
+  if (steam) {
     drawSteamIcon();   // the thermometer stays
   } else {
     drawFixedParts();
   }
   topShown_ = TOP_TEMPERATURE;      // its icons have just been drawn; what else is wanted comes over them, below
   graph_.erased();
-  dirty_ = steamScreen() ? (DIRTY_TEMPERATURE | DIRTY_HEATER) : (DIRTY_ALL_VALUES | DIRTY_HEATER);
+  dirty_ = steam ? (DIRTY_TEMPERATURE | DIRTY_HEATER) : (DIRTY_ALL_VALUES | DIRTY_HEATER);
   dirty_ |= DIRTY_PRESSURE;
   ring_.redrawn();                  // the ring is drawn again as it is wanted (the screen was cleared, or the ring is not on it)
   temperatureErrorShown_ = false;   // ERR is gone with the rest of the screen
@@ -149,7 +147,7 @@ void ScreenController::redrawScreen() {
   }
   updateTop();
   render(lastNow_);
-  if (!steamScreen()) {
+  if (!steam) {
     stepRing(255);
   }
 }
@@ -206,11 +204,12 @@ void ScreenController::update(uint32_t now) {
   if (backlight_.phase() == BacklightFade::OUT) {
     return;             // the old screen is going dark: nothing is drawn on it
   }
-  if (standbyShown_) {
+  const Page current = page();
+  if (current == PAGE_STANDBY) {
     return;   // the picture of the standby is on the screen: nothing is drawn over it
   }
 
-  if (profileScreen_) {   // the profile screen: its numbers scroll, then the name comes; long enough after the last one the usual screen comes back
+  if (current == PAGE_PROFILE) {   // the profile screen: its numbers scroll, then the name comes; long enough after the last one the usual screen comes back
     if (profile_.over(now)) {
       leaveProfileScreen();
     } else {
@@ -219,7 +218,7 @@ void ScreenController::update(uint32_t now) {
     return;
   }
 
-  if (steamScreen()) {   // the temperature alone: no tag, no drop
+  if (current == PAGE_STEAMING) {   // the temperature alone: no tag, no drop
     if (steamSetpointShown_ && (int32_t)(now - steamSetpointUntil_) >= 0) {
       const RowLook before = lookOf(ROW_TEMPERATURE, shown_);
       steamSetpointShown_ = false;      // the setpoint was shown long enough: the measured temperature (or ERR) comes back

@@ -229,6 +229,8 @@ the sensors started under it (ending with the first snapshot), the first screen.
   `MachineControl` called from `CoffeeMachine::update()` at its place in the order.
 - **A new value the screen (or the console) needs**: one field of `MachineSnapshot`, filled in `takeSnapshot()`, once. Add it to
   the comparison of `snapshot()` in `test_machine`. Do not give the interface a module to read.
+- **A new page of the screen** (as the profile screen): a value of `ScreenController::page()` at its rank, its drawing in `drawNewScreen()`,
+  its step in `update()`, and `canDraw()` if the rows are drawn on it.
 - **A new content of the volume field** (as the weight or the battery of the scale): one line of `ScreenController::volumeContent()`, at its
   rank, with its tag (which says the unit).
 - **A new once-only event** towards the interface: a count in the snapshot (and its time if it is shown from then), compared by

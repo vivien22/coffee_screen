@@ -961,6 +961,9 @@ entries: add the new one and mark the old one superseded.
   functions that ask whether something runs are not merged, their differences are deliberate: `ARCHITECTURE.md` (section 5) lists them.
 - **2026-12-23, same request.** What a row shows is said once, by `ScreenController::lookOf()`: `render()` draws that look as the fades do
   (`drawContent()`). It had its own list of the settings: a difference between the two would have changed the row at the end of its fade.
+- **2026-12-23, same request.** Which page is on the screen (standby, profile, steaming, main) is worked out in one place,
+  `ScreenController::page()`, from the same flags: the order of the tests was repeated in each function. Tests of `steamScreen()` stay where
+  the question is the mode, not the page: the steaming mode goes on under a standby.
 
 ## 14. Tried and dropped
 

@@ -277,6 +277,12 @@ class ScreenController {
     bool steaming_ = false;               // steaming mode: only the temperature is shown
     bool cooldown_ = false;               // the cooldown after it: the same screen
     bool steamScreen() const { return steaming_ || cooldown_; }
+    // The page the screen is for, worked out from the modes: the first that applies. The mode under it goes on: steamScreen() stays true
+    // under the picture of a standby, and says how the values are to be shown when the page comes back.
+    enum Page : uint8_t { PAGE_STANDBY, PAGE_PROFILE, PAGE_STEAMING, PAGE_MAIN };
+    Page page() const {
+      return standbyShown_ ? PAGE_STANDBY : profileScreen_ ? PAGE_PROFILE : steamScreen() ? PAGE_STEAMING : PAGE_MAIN;
+    }
     void showBrewing();
     // The profile screen is shown (or being opened): what it shows and its animations are the ProfileScreen's
     bool profileScreen_ = false;
