@@ -169,6 +169,34 @@ int main() {
     CHECK(!d.silent() && d.ready(t) && d.level() == 0);
   }
 
+  // 11b. one 0 Hz between good readings, the pump running: nothing is reset, the level stays. 0 Hz that lasts (the module restarted
+  //      without the mains): reset, then everything is normal again
+  {
+    stubDimmer = StubDimmer();
+    t = 600000;
+    PumpDimmer d;
+    d.begin();
+    d.setLevel(100);
+    passes(d, 3000);
+    CHECK(d.level() == 100 && d.frequency() == 50);
+
+    for (int i = 0; i < 3; i++) {   // (each one is forgotten after a good reading: they do not add up)
+      stubDimmer.calibrated = false;
+      while (d.frequency() != 0 && t < 700000) passes(d, 1);
+      stubDimmer.calibrated = true;
+      passes(d, 5000);
+      CHECK(stubDimmer.resets == 0 && stubDimmer.regs[0x10] == 100 && d.level() == 100 && d.frequency() == 50 && d.ready(t));
+    }
+
+    stubDimmer.calibrated = false;
+    const uint32_t zeroFrom = t;
+    while (stubDimmer.resets == 0 && t - zeroFrom < 10000) passes(d, 1);
+    printf("reset after %lu ms of 0 Hz\n", (unsigned long)(t - zeroFrom));
+    CHECK(stubDimmer.resets == 1 && t - zeroFrom < 5000);
+    passes(d, DIMMER_RESET_WAIT_MS + 2500);
+    CHECK(stubDimmer.resets == 1 && d.level() == 100 && d.ready(t));
+  }
+
   // 12. across the wrap of millis()
   {
     stubDimmer = StubDimmer();

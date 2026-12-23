@@ -37,6 +37,14 @@ uint8_t PressureSensor::update() {
   return taken;
 }
 
+// The filter starts again with the next window: what it holds has the offset of the old zero, which a second "c zero" would add twice.
+// The overpressure is counted on the windows, not on the filter: it does not wait.
+void PressureSensor::setZeroRatio(float ratio) {
+  zeroRatio_ = ratio;
+  filter_.reset();
+  filtered_ = false;
+}
+
 float PressureSensor::toBar(float ratio) const {
   return (ratio - zeroRatio_) * (PRESSURE_FULL_SCALE_BAR / PRESSURE_SPAN_RATIO);
 }

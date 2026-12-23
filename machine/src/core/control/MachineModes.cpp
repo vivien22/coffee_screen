@@ -99,10 +99,14 @@ void MachineModes::stopCooldown() {
   }
 }
 
-// The water that goes through the boiler: that of the cooldown while its valve is open (out of the grouphead), else the flow In - Out of
-// the extraction (ExtractionController::inflowMlPerSec())
+// The water that goes through the boiler: that of the cooldown and that of a calibration (c flow open) while the valve is open (out of the
+// grouphead), else the flow In - Out of the extraction (ExtractionController::inflowMlPerSec()). The heater is allowed during a
+// calibration: its water is heated as the one of an extraction, it is not a cooldown.
 float MachineModes::inflowMlPerSec() const {
-  return cooldown_.active() && cooldown_.valveOpen() ? m_.extraction.netFlowMlPerSec() : m_.extraction.inflowMlPerSec();
+  const bool cooldownWater = cooldown_.active() && cooldown_.valveOpen();
+  const bool calibrationWater = m_.calibration.pumpLevel() > 0 && m_.calibration.valveOpen();   // (level 0 when none is active)
+
+  return cooldownWater || calibrationWater ? m_.extraction.netFlowMlPerSec() : m_.extraction.inflowMlPerSec();
 }
 
 // ------------------------------------------------------------

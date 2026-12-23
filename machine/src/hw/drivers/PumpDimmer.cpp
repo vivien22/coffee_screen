@@ -68,7 +68,13 @@ void PumpDimmer::succeed(uint8_t value, uint32_t now) {
   silent_ = false;
 
   if (operation == OP_FREQUENCY) {
+    // One 0 right after a good reading proves nothing, and a reset stops the pump for DIMMER_RESET_WAIT_MS: the next reading decides.
+    // Before any good one (a module that started before the mains) or after a silence, the first 0 is enough.
+    const bool firstZero = value == 0 && frequencyGood_ && frequency_ != 0;
     frequency_ = value;
+    if (firstZero) {
+      return;
+    }
     if (value != 0) {
       frequencyGood_ = true;
       frequencyAt_ = now;

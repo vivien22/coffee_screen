@@ -480,7 +480,7 @@ with the scale): `graph` is the longer of its two drawings. `recall` is the long
 is then in `/console?since=0`, the last one. A further line says what the temperature probe gave since the previous `p`:
 `PROBE ok | config 0xC1 test 0x00 | 40 readings, 0 faults (bits 0x00), 0 out of range | 93.1 to 93.4 C | last rtd 0x2E4C` (config: the
 register of the MAX31865 read back, 0xC1 = bias, continuous conversion, 50 Hz filter; test: the result of its fault detection of the
-inputs, run at that moment; the raw temperatures, without the offset; the fault bits of the MAX31865: 0x80 RTD high, 0x40 RTD low, 0x20 / 0x10 REFIN-, 0x08 RTDIN-, 0x04 over / under voltage; a
+inputs, run at that moment, the next reading of the probe coming 250 ms after it; the raw temperatures, without the offset; the fault bits of the MAX31865: 0x80 RTD high, 0x40 RTD low, 0x20 / 0x10 REFIN-, 0x08 RTDIN-, 0x04 over / under voltage; a
 last rtd of 0x0000 or 0xFFFF means the chip does not answer). When readings were out of range (`VALID_TEMPERATURE_MIN` / `MAX`,
 `src/common/config/Config.h`), one line follows for each of the 8 first ones since the start (the first of them made the probe invalid; they are kept
 until the reboot, `p` does not erase them): `PROBE out 1/7 | 12 s | rtd 0x0000 | 0.0 ohm | -245.0 C` (first of 7 seen since the start,
@@ -1064,7 +1064,8 @@ Valve open, no pressure (In -> scale): 1.17 -> 1.33, 1.30 -> 1.48, 1.60 -> 1.70,
 - To check or redo it: the same two console steps; with the correction in force the In of their line must agree with the scale
   (checked the same day, boiler still cool: 3.49 ml/s for 3.50 g/s and 1.79 for 1.80, valve open).
 - `c flow [level] open` is to be run with the boiler COLD: hot (90 °C), with no pressure at the grouphead, part of the water leaves
-  as steam and is not weighed (seen by the user: 0.2 to 0.9 g/s missing on the scale, without any rule). `c flow [level] scale`
+  as steam and is not weighed (seen by the user: 0.2 to 0.9 g/s missing on the scale, without any rule). The heater goes on during the step
+  and heats this water as the one of an extraction: switch the boiler off to keep it cold. `c flow [level] scale`
   does not mind: the water of the OPV return never goes through the boiler.
 
 ### The In sensor against a measured volume (earlier series, replaced)
@@ -1338,7 +1339,7 @@ started by the start button in the very pass the line was read is not "at rest" 
 | Line | What it does |
 |---|---|
 | `c` | the list of the steps |
-| `c zero` | the transducer reads 0 bar now (machine at rest, pressure let out by a flush): its ratio becomes the zero, refused out of 0.4..0.6 V |
+| `c zero` | the transducer reads 0 bar now (machine at rest, pressure let out by a flush): its ratio becomes the zero, refused out of 0.4..0.6 V. The pressure is not valid until the next window (20 ms): a second `c zero` before it is refused |
 | `c opv` | valve closed (water only through the OPV), pump 100 %: `CAL OPV 9.4 bar (plateau after 1080 ms), 4.2 ml/s back through it`. Stops at 11.5 bar (`PRESSURE_CAL_STOP_BAR`, 10.5 until 2026-12-11) so that the overpressure safety does not lock the machine. The plateau counts only if In still counts water and the pressure holds (less than 0.3 bar lost over its last 0.5 s, at most 1.5 bar under the peak of the start): a tank that runs dry on it gives `CAL stopped: ...`, no value |
 | `c opv [count]` | `count` measurements in a row (1 by default, 10 at most: `PRESSURE_CAL_OPV_COUNT_MAX`), one line each (`CAL OPV 2/5: 9.4 bar (plateau after 1080 ms), ...`), then `CAL OPV mean 9.42 bar (min 9.38, max 9.47), 5 measurements`. Between two the pump is off and the valve OPEN (the pressure is let out through the grouphead, so that the OPV closes again: a little water falls from it), until the pressure is under 0.5 bar (`PRESSURE_CAL_OPV_REST_BAR`) and 2 s at least: each one is a new climb from no pressure. Not with a blind basket (the pressure would not fall). Whatever stops one measurement (11.5 bar, no water, no plateau, a fault, a button, `c stop`, or 30 s without the pressure falling) stops the series; the mean of the complete ones is given all the same (`2 of 5 measurements`). NOTHING is written to the EEPROM, and the last line says so: `\| not stored (option save)`, or `CAL OPV not stored (option save)` after the line of a single measurement. Closing the steam switch does not stop a series: the steaming waits for the end of the whole series, as for any step (decided by the user 2026-12-22) |
 | `c opv [count] save` | the same (with or without a count), and the mean is kept in the EEPROM when EVERY measurement asked is complete: the last line ends with `\| to be stored`, then `CAL OPV stored: 9.42 bar` once it is written and read back (at the first quiet moment, the pump off), or `ERR CAL OPV not stored: ...` if the EEPROM did not take it. A series that was stopped stores nothing (`\| not stored`) and the value kept before stays. The stored value is shown by `b`; nothing else uses it, neither the regulation nor a safety (2026-12-22) |
@@ -1414,7 +1415,8 @@ the vibration pump (Olab Silent Green K09541, 38 W) by phase angle, 0 to 100 %. 
   phase in the profile (`docs/profiles/current_auto.json`: 100 % in the pre-infusion and the extraction), 100 % when it runs otherwise, the level of the flow limit in RUNNING); the driver writes it
   (register 0x10) whenever it differs from the one confirmed, and reads it back 150 ms later. Every second it reads the frequency and
   the level in turn: a module that lost its level (it restarted) gets it again, a module that answers 0 Hz (the mains came after its
-  5 V) is reset (register 0x01 = 1, at most every 10 s, nothing sent for 3 s after). A failed operation is tried again 100 ms later.
+  5 V) is reset (register 0x01 = 1, at most every 10 s, nothing sent for 3 s after). After a good frequency, one 0 Hz alone resets
+  nothing: it takes two in a row. A failed operation is tried again 100 ms later.
   Constants `DIMMER_*` and `PUMP_LEVEL_*` in `Config.h`.
 - **A dimmer that does not answer any more:** after 3 s without a good operation and 3 failed in a row the driver is SILENT. The pump
   stops, the extraction ends in error (reason `DIMMER` in the journal); the module is still asked every second and a good answer ends
