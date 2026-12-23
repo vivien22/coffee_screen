@@ -957,6 +957,8 @@ entries: add the new one and mark the old one superseded.
   `ScreenController` alone: `ParameterPanel::followModes()` compares the snapshot with it and no longer keeps a copy of the two.
 - **2026-12-23, same request.** The number of the volume field and its tag come from ONE list, `ScreenController::volumeContent()`. Two
   lists in the same order gave them before: a content at another rank in one of them would have had the unit of another.
+- **2026-12-23, same request.** What takes the valve from the hand (console line `o`) has one name, `MachineControl::valveTaken()`. The other
+  functions that ask whether something runs are not merged, their differences are deliberate: `ARCHITECTURE.md` (section 5) lists them.
 
 ## 14. Tried and dropped
 
