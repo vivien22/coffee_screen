@@ -392,17 +392,17 @@ int main() {
     perfTakeTaskLine(nullptr, 0);
     Serial.out.clear(); Serial.in = "p";
     console.update(j);
-    CHECK(Serial.out == "PERF loop avg 0.00 sd 0.00 max 0.0 ms | screen avg 0.00 sd 0.00 max 0.0 ms | flash 0 ops max 0.0 ms | pump 0 passes loop avg 0.00 sd 0.00 max 0.0 ms | pump hist ms <1:0 1-2:0 2-5:0 5-10:0 10-20:0 >=20:0\nTASKS max ms (pump on) | console 0.0 (0.0) | inputs 0.0 (0.0) | pressure 0.0 (0.0) | extraction 0.0 (0.0) | dimmer 0.0 (0.0) | flash 0.0 (0.0) | probe 0.0 (0.0) | heater 0.0 (0.0) | show 0.0 (0.0) | screen 0.0 (0.0) | graph 0.0 (0.0)\n");
+    CHECK(Serial.out == "PERF loop avg 0.00 sd 0.00 max 0.0 ms | screen avg 0.00 sd 0.00 max 0.0 ms | flash 0 ops max 0.0 ms | pump 0 passes loop avg 0.00 sd 0.00 max 0.0 ms | pump hist ms <1:0 1-2:0 2-5:0 5-10:0 10-20:0 >=20:0\nTASKS max ms (pump on) | console 0.0 (0.0) | inputs 0.0 (0.0) | pressure 0.0 (0.0) | extraction 0.0 (0.0) | dimmer 0.0 (0.0) | flash 0.0 (0.0) | probe 0.0 (0.0) | heater 0.0 (0.0) | show 0.0 (0.0) | screen 0.0 (0.0) | graph 0.0 (0.0) | ring 0.0 (0.0)\n");
     perfTask(TASK_DIMMER, 12345); perfEndTasks(true); perfTask(TASK_SCREEN, 57100); perfTask(TASK_GRAPH, 4200); perfTask(TASK_GRAPH, 0); perfEndTasks(false);   // the longest of each task, all and pump on
     perfRecord(PERF_LOOP_PUMP, 8200); perfRecord(PERF_LOOP_PUMP, 3000);
     perfRecord(PERF_LOOP, 12345); perfRecord(PERF_LOOP, 800); perfRecord(PERF_SCREEN, 9849);
     perfRecord(PERF_FLASH, 45050); perfRecord(PERF_FLASH, 3000); perfRecord(PERF_FLASH, 100);
     Serial.out.clear(); Serial.in = "P";
     console.update(j);
-    CHECK(Serial.out == "PERF loop avg 6.57 sd 5.77 max 12.3 ms | screen avg 9.85 sd 0.00 max 9.8 ms | flash 3 ops max 45.1 ms | pump 2 passes loop avg 5.60 sd 2.60 max 8.2 ms | pump hist ms <1:0 1-2:0 2-5:1 5-10:1 10-20:0 >=20:0\nTASKS max ms (pump on) | console 0.0 (0.0) | inputs 0.0 (0.0) | pressure 0.0 (0.0) | extraction 0.0 (0.0) | dimmer 12.3 (12.3) | flash 0.0 (0.0) | probe 0.0 (0.0) | heater 0.0 (0.0) | show 0.0 (0.0) | screen 57.1 (0.0) | graph 4.2 (0.0)\n");
+    CHECK(Serial.out == "PERF loop avg 6.57 sd 5.77 max 12.3 ms | screen avg 9.85 sd 0.00 max 9.8 ms | flash 3 ops max 45.1 ms | pump 2 passes loop avg 5.60 sd 2.60 max 8.2 ms | pump hist ms <1:0 1-2:0 2-5:1 5-10:1 10-20:0 >=20:0\nTASKS max ms (pump on) | console 0.0 (0.0) | inputs 0.0 (0.0) | pressure 0.0 (0.0) | extraction 0.0 (0.0) | dimmer 12.3 (12.3) | flash 0.0 (0.0) | probe 0.0 (0.0) | heater 0.0 (0.0) | show 0.0 (0.0) | screen 57.1 (0.0) | graph 4.2 (0.0) | ring 0.0 (0.0)\n");
     Serial.out.clear(); Serial.in = "p";
     console.update(j);
-    CHECK(Serial.out == "PERF loop avg 0.00 sd 0.00 max 0.0 ms | screen avg 0.00 sd 0.00 max 0.0 ms | flash 0 ops max 0.0 ms | pump 0 passes loop avg 0.00 sd 0.00 max 0.0 ms | pump hist ms <1:0 1-2:0 2-5:0 5-10:0 10-20:0 >=20:0\nTASKS max ms (pump on) | console 0.0 (0.0) | inputs 0.0 (0.0) | pressure 0.0 (0.0) | extraction 0.0 (0.0) | dimmer 0.0 (0.0) | flash 0.0 (0.0) | probe 0.0 (0.0) | heater 0.0 (0.0) | show 0.0 (0.0) | screen 0.0 (0.0) | graph 0.0 (0.0)\n");   // reset by the first one
+    CHECK(Serial.out == "PERF loop avg 0.00 sd 0.00 max 0.0 ms | screen avg 0.00 sd 0.00 max 0.0 ms | flash 0 ops max 0.0 ms | pump 0 passes loop avg 0.00 sd 0.00 max 0.0 ms | pump hist ms <1:0 1-2:0 2-5:0 5-10:0 10-20:0 >=20:0\nTASKS max ms (pump on) | console 0.0 (0.0) | inputs 0.0 (0.0) | pressure 0.0 (0.0) | extraction 0.0 (0.0) | dimmer 0.0 (0.0) | flash 0.0 (0.0) | probe 0.0 (0.0) | heater 0.0 (0.0) | show 0.0 (0.0) | screen 0.0 (0.0) | graph 0.0 (0.0) | ring 0.0 (0.0)\n");   // reset by the first one
     char small[10];
     CHECK(perfTakeLine(small, sizeof(small)) == strlen(small) && strlen(small) == sizeof(small) - 1);   // a small buffer cuts the line
   }

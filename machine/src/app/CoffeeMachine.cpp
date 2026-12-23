@@ -206,6 +206,7 @@ void CoffeeMachine::updateScreen(uint32_t now) {
     TaskScope task(TASK_SCREEN);
     ui_.draw(now);
     perfTask(TASK_GRAPH, ui_.takeGraphMicros());   // 0 in the passes that draw no graph: only the longest time is kept
+    perfTask(TASK_RING, ui_.takeRingMicros());
   }
 }
 

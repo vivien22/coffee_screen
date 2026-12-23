@@ -44,6 +44,12 @@ static void pass(ScreenRig &sc, int count = 1) {
   }
 }
 
+// The most one pass may draw in the settings mode, its entry and its exits (a pass of 62 ms was measured on the board on 2026-12-23: the
+// exit erased the whole ring, 462 windows, in the pass that draws the three rows again). On the board a window costs about as much as 50
+// pixels. What is left is the three rows drawn at the exit; the ring alone has its share, measured in the passes where the rows are still.
+static const long PASS_PIXELS_MAX = 19500, PASS_WINDOWS_MAX = 260;
+static const long RING_PIXELS_MAX = 400, RING_WINDOWS_MAX = 60;
+
 // The slices of the ring as the eye sees them, from the pixel in the middle of each: '#' lit, '-' faint, ' ' the background, '?' anything else
 static std::string ring() {
   static uint16_t faint = 0;
@@ -251,8 +257,64 @@ int main() {
       CHECK(changed(before, now) <= ARC_SEGMENTS_PER_UPDATE && blank <= 7);
     }
     sc.setSettingsMode(false);
-    pass(sc);
+    CHECK(sweepToEnd(sc) == ARC_SEGMENTS / ARC_SEGMENTS_PER_UPDATE);
     CHECK(ringPixels() == none);
+    // an extraction started from the mode: its arc comes once the ring of the mode is gone
+    sc.setSettingsMode(true);
+    sc.showSettingsParts(7, 6);
+    sweepToEnd(sc);
+    sc.setSettingsMode(false);
+    sc.showArcProgress(0.5f);
+    pass(sc, 45);
+    CHECK(ring() == repeated('#', 120) + repeated('-', 120));
+  }
+
+  // ---- no long pass: from each parameter, the navigation, an edit with its blinking, and the exit from both
+  {
+    long pixels = 0, windows = 0;   // the most of a pass
+    const auto passes = [&](ScreenRig &sc, int count, bool mode, bool editing) {
+      for (int i = 0; i < count; i++) {
+        screenTraffic() = ScreenTraffic();
+        sc.setSettingsMode(mode);
+        sc.setSettingsBlink(mode && editing);
+        if (mode) sc.showSettingsRing(editing);
+        pass(sc);
+        pixels = max(pixels, screenTraffic().pixels);
+        windows = max(windows, screenTraffic().windows);
+      }
+    };
+    for (int steps = 0; steps < 8; steps++) {
+      for (bool editing : {false, true}) {
+        ScreenRig sc;
+        ready(sc);
+        sc.offerCalibration(38);
+        sc.showHoldArc(0.95f);
+        pass(sc, 40);
+        sc.clearHoldArc();
+
+        passes(sc, 30, true, false);    // the entry: the ring alone
+        CHECK(pixels <= RING_PIXELS_MAX && windows <= RING_WINDOWS_MAX);
+        for (int i = 0; i < steps; i++) {
+          sc.moveSelection(1);
+          passes(sc, 150, true, false);
+        }
+        if (editing) {
+          passes(sc, 300, true, true);
+          sc.adjustActiveParameter(1);
+          passes(sc, 300, true, true);
+        }
+        sc.setSettingsMode(false);
+        screenTraffic() = ScreenTraffic();
+        sc.selectVolume();              // the exit, as UserInterface::leaveSettingsMode()
+        passes(sc, 1, false, false);
+        CHECK(pixels <= PASS_PIXELS_MAX && windows <= PASS_WINDOWS_MAX);
+        pixels = windows = 0;
+        passes(sc, 60, false, false);   // the rest of the sweep: the ring alone
+        CHECK(pixels <= RING_PIXELS_MAX && windows <= RING_WINDOWS_MAX);
+        CHECK(ring() == repeated(' ', ARC_SEGMENTS));
+        pixels = windows = 0;
+      }
+    }
   }
 
   // ---- the property: whatever comes, at any moment of a sweep, the ring ends as a fresh screen draws it

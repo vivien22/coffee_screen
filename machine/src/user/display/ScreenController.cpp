@@ -146,7 +146,7 @@ void ScreenController::redrawScreen() {
   updateGraph();
   render(lastNow_);
   if (!steamScreen()) {
-    ring_.step(255, settingsMode_);
+    stepRing(255);
   }
 }
 
@@ -253,7 +253,19 @@ void ScreenController::update(uint32_t now) {
   stepSettingsBlink(now);
   render(now);
   stepRolls(now);
-  ring_.step(ARC_SEGMENTS_PER_UPDATE, settingsMode_);
+  stepRing(ARC_SEGMENTS_PER_UPDATE);
+}
+
+void ScreenController::stepRing(uint8_t most) {
+  const uint32_t start = micros();
+  ring_.step(most, settingsMode_);
+  ringMicros_ += micros() - start;
+}
+
+uint32_t ScreenController::takeRingMicros() {
+  const uint32_t taken = ringMicros_;
+  ringMicros_ = 0;
+  return taken;
 }
 
 // The arc of an AUTO extraction (see ProgressRing::showWaterSent())
@@ -893,7 +905,7 @@ void ScreenController::updateGraph() {
     // An arc that has ended is erased first: the graph never shares the screen with it (asked by the user 2026-12-23). The ring of the
     // settings mode is no arc: it stays, and goes on at the end of the pass only (one step per pass).
     if (!settingsMode_) {
-      ring_.step(ARC_SEGMENTS_PER_UPDATE, false);
+      stepRing(ARC_SEGMENTS_PER_UPDATE);
     }
     graph_.draw();
   }

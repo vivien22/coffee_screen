@@ -41,7 +41,9 @@ void beginDisplay(){} void showDisplay(){} void setBacklight(uint8_t v){L("backl
 void drawTemperature(double v,TextSize s){L("temp",v,s);} void drawVolume(uint16_t v,TextSize s,PhaseTag g,bool r,uint8_t p){if(p==DISPLAY_ROLL_DONE)L("vol",v,s,g,r);}
 void drawDuration(uint16_t v,TextSize s,PhaseTag g,bool r,uint8_t p){if(p==DISPLAY_ROLL_DONE)L("dur",v,s,g,r);}
 void clearTemperature(){} void clearVolume(){} void clearDuration(){} void setTextBrightness(uint8_t){} void forgetField(uint8_t){} void repaintField(uint8_t){} void drawHeaterIndicator(bool,bool){} void drawPhaseTag(PhaseTag g,bool v){L("tag",0,g,v);} void drawDrop(bool v,uint8_t){L("drop",0,v);}   void drawTemperatureError(){L("temperr");}
-void drawFlowLimit(uint16_t,bool){} void drawSteamIcon(){L("steamicon");} void drawSteamTag(bool c){L("steamtag",c);} static bool arcOnScreen=false; static int arcsErased=0; void drawArcSegments(uint8_t,uint8_t,ArcLook){arcOnScreen=true;} void eraseArc(){arcOnScreen=false; arcsErased++;} void drawArcTrack(){} void clearScreen(){L("clearscreen");} void drawSteamTemperature(double v,bool e){L("steam",v,e);}
+void drawFlowLimit(uint16_t,bool){} void drawSteamIcon(){L("steamicon");} void drawSteamTag(bool c){L("steamtag",c);} static bool arcOnScreen=false; static int arcsErased=0; static bool arcSlices[ARC_SEGMENTS];
+void drawArcSegments(uint8_t first,uint8_t last,ArcLook look){ for(int i=first;i<last;i++) arcSlices[i]=look!=ARC_OFF; arcOnScreen=false; for(bool slice:arcSlices) arcOnScreen|=slice; }
+ void eraseArc(){arcOnScreen=false; memset(arcSlices,0,sizeof(arcSlices)); arcsErased++;} void drawArcTrack(){} void clearScreen(){L("clearscreen");} void drawSteamTemperature(double v,bool e){L("steam",v,e);}
 // "Off" / "Auto" are logged as the volume 0 / 1 with the tag PRE: the volume shows it as before
 void drawPreinfusionSetting(uint16_t v,bool r){drawVolume(v,TEXT_SIZE_LARGE,PHASE_TAG_PREINFUSION,r,DISPLAY_ROLL_DONE);}
 // The short name of a profile is logged as "name"
@@ -1817,8 +1819,9 @@ static void settingsRing(){
   encTurn(m,-1); encTurn(m,-1); encRun(m,200); CHECK(activeParameter(m)==PARAMETER_TEMPERATURE && ringParts(m,6,5));
   push(); CHECK(ringGauge(m,93-85,15));
   encTurn(m,1); encRun(m,100); CHECK(settings(m).temperature==94 && ringGauge(m,94-85,15));
-  // the start button leaves the mode: its ring goes at once, the extraction draws its own arc
-  pins[PIN_START_BUTTON]=0; encRun(m,60); pins[PIN_START_BUTTON]=1; CHECK(!inSettingsMode(m) && PUMPON && ringSlices(m)==0);
+  // the start button leaves the mode, the pump starts at once: the ring is swept away, never erased in one pass
+  arcsErased=0; pins[PIN_START_BUTTON]=0; encRun(m,60); pins[PIN_START_BUTTON]=1; CHECK(!inSettingsMode(m) && PUMPON);
+  encRun(m,250); CHECK(ringSlices(m)==0 && arcsErased==0);
   while(extractionOf(m).isActive()){ t+=100; flowOf(m).in=flowOf(m).in+0.3f; m.update(); }
   encRun(m,(int)STOP_SETTLE_MS+500); CHECK(editor(m).calibrationAvailable());
   // after it CAL is one more parameter, the second one; its gauge is the one of the volume

@@ -8,7 +8,8 @@
   It is made of ARC_SEGMENTS slices (see Config.h). The progress arc: arcTarget_ slices are wanted, arcShown_ are on the screen; a smaller
   target (or the end) erases the ring first. The settings mode: every slice has the look it should have (settingsLook()), and those
   that have another one are drawn again clockwise from 12 o'clock, whatever the ring showed before (the hold of the encoder, the
-  parts, the gauge): the change is swept. Both a few slices at a time (step()), so that the loop goes on between two calls.
+  parts, the gauge): the change is swept, and so is the ring when the mode is left. Both a few slices at a time
+  (step()), so that the loop goes on between two calls.
 
   ScreenController owns it, says what the ring has to show and calls step() on every pass of the usual screen. This class knows nothing
   of the rest of the screen nor of the settings: it is given the settings mode, a count, a place, a fraction. It draws through Display.h.
@@ -69,7 +70,7 @@ class ProgressRing {
     // The settings mode (see showParts() and showGauge())
     bool settingsShown_ = false;   // the ring on the screen is the one of the settings mode, not the progress arc
     bool gauge_ = false;
-    uint8_t parts_ = 0;            // (0: not told yet, an empty ring)
+    uint8_t parts_ = 0;            // (0: an empty ring, not told yet or the mode is left)
     uint8_t place_ = 0;
     uint8_t gaugeSlices_ = 0;      // the slices lit by the gauge
     uint8_t sweepAt_ = ARC_SEGMENTS;   // the slices before this one are what they should be

@@ -83,6 +83,9 @@ entries: add the new one and mark the old one superseded.
   is empty at 0.0 = none; CAL has the scale of the volume, 0 to 99. A count that does not divide the 240 slices gives parts that
   differ by one slice (1.5 degree). The ring follows each click at once, the row waits for the end of the turn (`NAVIGATION_SETTLE_MS`).
   A sweep, like the growth of the arc, does not hold back the writes of the data flash (`animating()`).
+- **2026-12-23, measured on the board, seen by the user.** A pass of 62 ms in the settings mode: the exit from another parameter than the
+  volume, which erased the whole ring (462 windows) in the pass that draws the three rows again; the same on `master` before. The ring is
+  now swept away at the exit, 12 slices per pass. The rows are still drawn in one pass. `ring` in the line TASKS (command `p`).
 
 ## 2. Profiles and the profile screen
 

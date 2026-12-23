@@ -206,7 +206,8 @@ In the settings mode the same ring says where the user is (2026-12-23). It does 
 
 Every change is **swept**: `ProgressRing` keeps what each of the 240 steps shows and draws again those that must change, clockwise from
 12 o'clock, `ARC_SEGMENTS_PER_UPDATE` per pass at most. A click of the navigation touches two parts only. The ring filled by the hold of the
-encoder becomes the parts the same way. Leaving the mode erases it at once.
+encoder becomes the parts the same way. Leaving the mode sweeps the ring away too (the numbers change at once);
+an arc that is wanted meanwhile comes after it.
 
 ---
 
@@ -402,9 +403,9 @@ time of the data flash block operations, all since the previous `p`, for example
 `PERF loop avg 0.42 sd 0.31 max 12.3 ms | screen avg 0.10 sd 0.50 max 9.8 ms | flash 3 ops max 45.1 ms | pump 120 passes loop avg 0.40 sd 0.30 max 8.2 ms | pump hist ms <1:100 1-2:15 2-5:4 5-10:1 10-20:0 >=20:0` (the histogram counts the passes with the pump on by duration, to see how often a long one happens, which the mean and the standard deviation do not tell; avg: the mean, sd: the standard deviation, both in ms with two decimals; a measure only adds to a count, a sum and a sum of squares, so it costs nothing to speak of. The last part: the passes that ran while the pump was on, the ones the pressure control depends on; the data flash is never written then, so a flash operation or a long drawing outside an extraction does not show in it). It shows what blocks the loop (the animations and the heater
 need a pass every few milliseconds). It writes nothing. The pass that switches the pump on is not counted as a pump pass (it starts
 with the pump off). The next line gives the longest time of each task of the loop, all passes and, in brackets, with the pump on:
-`TASKS max ms (pump on) | console 3.4 (0.0) | inputs 0.1 (0.0) | pressure 0.0 (0.0) | extraction 0.1 (0.0) | dimmer 0.3 (0.3) | flash 51.0 (0.0) | probe 0.1 (0.1) | heater 0.1 (0.1) | show 0.2 (0.2) | screen 143.0 (18.0) | graph 0.0 (0.0)`
+`TASKS max ms (pump on) | console 3.4 (0.0) | inputs 0.1 (0.0) | pressure 0.0 (0.0) | extraction 0.1 (0.0) | dimmer 0.3 (0.3) | flash 51.0 (0.0) | probe 0.1 (0.1) | heater 0.1 (0.1) | show 0.2 (0.2) | screen 143.0 (18.0) | graph 0.0 (0.0) | ring 2.1 (2.1)`
 (`TaskScope` in `Perf.h` around each step of `CoffeeMachine::update()`; it shows which task makes a long pass). `graph` is the drawing of
-the graph of the result alone, a part of `screen` (without the erasing of the ring, nor the other rows). To read it after a coffee: `p`
+the graph of the result alone, a part of `screen` (without the erasing of the ring, nor the other rows); `ring` is the ring around the screen alone, in the same way (progress arc, settings mode). To read it after a coffee: `p`
 once before the coffee (it starts the maxima again), the coffee, then `p` ONCE when the last drops are counted (2 s after the stop, 5 s
 with the scale): `graph` is the longer of its two drawings. Through the bridge: `/send?c=p` may end at the line `PERF`; the line `TASKS`
 is then in `/console?since=0`, the last one. A further line says what the temperature probe gave since the previous `p`:

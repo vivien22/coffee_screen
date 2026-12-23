@@ -156,6 +156,7 @@ class ScreenController {
     // How long the graph took to draw since the last call, 0 if it was not drawn (the display does not know the performance trace: the
     // application records it, console command p)
     uint32_t takeGraphMicros() { return graph_.takeDrawMicros(); }
+    uint32_t takeRingMicros();   // the same for the ring: all it took since the last call
 
     // Pre-infusion: the volume field counts down the millilitres left to send, with the "PRE" tag;
     // the duration of the extraction runs as usual.
@@ -304,6 +305,8 @@ class ScreenController {
 
     // The ring around the screen: the progress arc of what runs, the ring of the settings mode (see ProgressRing.h)
     ProgressRing ring_;
+    void stepRing(uint8_t most);   // ProgressRing::step(), timed
+    uint32_t ringMicros_ = 0;      // see takeRingMicros()
     // Navigation: the selection of the editor has moved on, shown_ is still on the screen (see selectionMoved())
     bool navPending_ = false;
     uint32_t navAt_ = 0;

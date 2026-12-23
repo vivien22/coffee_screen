@@ -54,6 +54,7 @@ class UserInterface : private UserInputHost {
     void showStatus() { feed_.showStatus(snapshot_); }
     void draw(uint32_t now) { screen_.update(now); }
     uint32_t takeGraphMicros() { return screen_.takeGraphMicros(); }   // see ScreenController
+    uint32_t takeRingMicros() { return screen_.takeRingMicros(); }
 
     // What the snapshot cannot say, told by the application: the settings in force were replaced from the phone. The draft is replaced
     // too, what was going on here is over

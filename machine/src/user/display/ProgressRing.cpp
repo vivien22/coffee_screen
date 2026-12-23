@@ -6,12 +6,16 @@
 // The segments of the arc that are missing are drawn, at most "most" of them (the loop goes on between two calls). A target smaller
 // than what is shown, or none, erases the ring first.
 void ProgressRing::step(uint8_t most, bool settingsMode) {
-  if (settingsMode) {
+  if (!settingsMode && settingsShown_) {
+    showParts(0, 0);   // out of the mode its ring is swept away like any other change; an arc that is wanted waits for the end of it
+  }
+  if (settingsMode || settingsShown_) {
     sweep(most);
+    settingsShown_ = settingsMode || sweepAt_ < ARC_SEGMENTS;
     return;
   }
 
-  if (arcTarget_ < arcShown_ || settingsShown_) {   // (out of the settings mode its ring goes at once)
+  if (arcTarget_ < arcShown_) {
     eraseArc();
     forget();
   }
