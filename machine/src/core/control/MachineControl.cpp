@@ -238,12 +238,12 @@ bool MachineControl::flashQuiet() const {
 // CAL is over (validated in the settings mode, by the start button or when the mode is left). A weight that was entered is written in the
 // journal (last entry = the extraction CAL was offered for), then the loss is corrected with it (volume/LossCalibration). A weight left
 // as the estimate corrects nothing. The settings are not saved here: the interface validates them right after (settingsValidated()).
-// Decided on the REAL state, whatever the interface believed: a weight is taken only while CAL is offered and no water runs. Otherwise
+// Decided on the REAL state, whatever the interface believed: a weight is taken only while CAL is offered and no pump runs. Otherwise
 // the extraction it was entered for is no longer the last one (another started, another profile, settings replaced), and its weight would
 // correct the loss against the net volume of another extraction, go into another line of the journal, and teach barloss a wrong value.
 // (Before a start the interface sends the weight first, while the offer still stands: MachineRequests.h.)
 void MachineControl::cupWeightEntered(uint8_t grams, bool changed) {
-  if (!calOffered_ || extraction_.isActive()) {
+  if (!calOffered_ || !flashQuiet()) {   // (flashQuiet(): the weight is written here, and a pressure calibration runs the pump too)
     return;   // the offer stays as it is: a flush that runs leaves it for after
   }
   calOffered_ = false;

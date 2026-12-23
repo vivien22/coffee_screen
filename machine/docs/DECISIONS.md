@@ -327,6 +327,9 @@ entries: add the new one and mark the old one superseded.
 - **2026-12-22 (review).** A flush started while the water after the stop is still counted is NOT refused (the push must be felt),
   but it cuts the count short: that extraction is no longer calibratable (no CAL offered, no correction by the weight of the scale,
   nothing learned of barloss or the first drop). Its line of the journal keeps the volume at the stop of the pump.
+- **2026-12-24, found by a review, confirmed by a test.** A weight of CAL is also dropped while a step of the pressure calibration
+  (`c filter`, `c opv`, `c flow`) runs: leaving the settings mode wrote it to the journal, a block operation of about 50 ms with the
+  pump on. It is dropped as it already was while water runs, and CAL does not come back for that extraction.
 - **Open points (2026-12-06).** Flow pumps measure In (not In - Out); the stop delay of the scale is shared by all profiles;
   `PUMP_START_LEVEL` 45 is a guess (2026-12-08: the pump starts at 42 % without pressure).
 

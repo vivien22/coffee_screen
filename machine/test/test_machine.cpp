@@ -2380,6 +2380,34 @@ static void weightWithoutOffer(){
   printf("weightWithoutOffer: ok\n");
 }
 
+// A weight entered in CAL, then a step of the pressure calibration asked from the console, then the settings mode left: the pump of the
+// step runs, so nothing is written, and the weight is dropped as it is while water runs. The step goes on.
+static void weightDuringPressureCalibration(){
+  memset(EEPROM.mem,0xFF,sizeof(EEPROM.mem)); SettingsStore st; st.load(); SAVE(st,preinfusion,0); SAVE(st,preinfusionWait,0);
+  pins[PIN_START_BUTTON]=1; pins[PIN_SELECT_BUTTON]=1; encSet(1,1); Serial.in.clear(); Serial.out.clear();
+  CoffeeMachine m; t=1000; m.begin();
+  runAuto(m); for(int i=0;i<200;i++) step(m,20);   // CAL is offered, and everything the extraction had to write is written
+  pressureWindows(m,0.0f,3);
+  controlOf(m).activity(t);   // (the gestures of the tests do not go through the pins: the settings mode must not time out)
+  toggleSettings(m); gotoParam(m,PARAMETER_CALIBRATION); toggleEdit(m); turnActive(m,-10);
+  CHECK(activeParameter(m)==PARAMETER_CALIBRATION && editor(m).calibrationChanged());
+  const int16_t entered=editor(m).calibrationValue();
+  const float lossBefore=inForce(m).loss;
+
+  Serial.in="c filter\n"; step(m,20); flowOf(m).in+=0.5f; step(m,20);
+  CHECK(PUMPON && calibrationOf(m).active() && inSettingsMode(m));
+  const int ops=EEPROM.blockOps; toggleSettings(m);   // the user leaves the mode (push of the encoder)
+  CHECK(EEPROM.blockOps==ops && PUMPON && calibrationOf(m).active());
+  CHECK(!inSettingsMode(m) && activeParameter(m)==PARAMETER_VOLUME && !editor(m).calibrationAvailable());
+  CHECK(inForce(m).loss==lossBefore);
+
+  // The step over: the weight does not come back, neither in the menu nor at the next start, and it is in no line
+  Serial.in="c stop\n"; for(int i=0;i<200;i++) step(m,20);
+  CHECK(!PUMPON && !editor(m).calibrationAvailable());
+  pressStart(m); CHECK(extractionOf(m).isActive() && !calOffered(m) && inForce(m).loss==lossBefore && !journalHasCal(entered));
+  extractionOf(m).stop(EXTRACTION_FINISHED); stubPressureCount=0; Serial.in.clear(); Serial.out.clear();
+  printf("weight during a pressure calibration: ok\n");
+}
 // The steps of the regulation of the pump are on a fixed grid of PRESSURE_CONTROL_PERIOD_MS (asked by the user 2026-12-09): passes of
 // the loop of every length (a long one of 31 ms among them) delay a step, never the ones after it; a pass longer than a period starts
 // the grid again from its end, without a burst of steps to catch up
@@ -3679,4 +3707,4 @@ static void waterLevel(){
   printf("water level: ok\n");
 }
 
-int main(){ selectButton(); SPI.hook=answer; probeAt(93.0); waterLevel(); scenario(); water(); selectRefused(); autoSave(); noWater(); temperatureError(); startup(); manualMode(); calibration(); flushCutsSettle(); journalDelayBounded(); flashFailureRetried(); flashFailureLongAfterChange(); turnOverResult(); startButton(); journal(); coldBoiler(); remoteSettings(); bootLog(); steaming(); steamTimeout(); steamTimeoutMovingClock(); steamSwitch(); flashOutsideExtraction(); flashOfManyExtractions(); flowSensorEveryPass(); stopDelay(); weighed(); unitAfterResult(true); unitAfterResult(false); weighedArc(); standby(); boilerOff(); overpressure(); profiles(); ownValuesAndCycle(); manualAndTime(); pressureCalibration(); opvSeries(); valveByHand(); settingsNavigation(); settingsTimeoutMovingClock(); holdArc(); settingsRing(); tare(); startOnTare(); writesBeforeThePump(); calWithdrawnThenValidated(); calWithdrawnValidatedAtNextStart(); weightWithoutOffer(); scaleBattery(); regulationGrid(); pumpPassesCounted(); journalAndScreenApart(); slowPassJournaled(); screenOffNever(); journalNotified(); settledShownThenWritten(); journalKeepsItsSettings(); modesFollowed(); draftAndInForce(); startsSeen(); requestOrder(); gesturesOnSnapshot(); snapshot(); consoleOnSnapshot(); calibrationAtStart(); calibrationLinesWait(); consolePassBudget(); outputsAndStarts(); journalSentWhileWritten(); resultGraph(); setpointUnderGraph(); pastCoffees(); graphWithoutArc(false); graphWithoutArc(true); arcNeverGoesBack(23,-1,0); arcNeverGoesBack(23,12,0); arcNeverGoesBack(12,12,0); arcNeverGoesBack(8,-1,32); printf(fails?"%d FAIL\n":"ALL OK\n",fails); return fails!=0; }
+int main(){ selectButton(); SPI.hook=answer; probeAt(93.0); waterLevel(); scenario(); water(); selectRefused(); autoSave(); noWater(); temperatureError(); startup(); manualMode(); calibration(); flushCutsSettle(); journalDelayBounded(); flashFailureRetried(); flashFailureLongAfterChange(); turnOverResult(); startButton(); journal(); coldBoiler(); remoteSettings(); bootLog(); steaming(); steamTimeout(); steamTimeoutMovingClock(); steamSwitch(); flashOutsideExtraction(); flashOfManyExtractions(); flowSensorEveryPass(); stopDelay(); weighed(); unitAfterResult(true); unitAfterResult(false); weighedArc(); standby(); boilerOff(); overpressure(); profiles(); ownValuesAndCycle(); manualAndTime(); pressureCalibration(); opvSeries(); valveByHand(); settingsNavigation(); settingsTimeoutMovingClock(); holdArc(); settingsRing(); tare(); startOnTare(); writesBeforeThePump(); calWithdrawnThenValidated(); calWithdrawnValidatedAtNextStart(); weightWithoutOffer(); weightDuringPressureCalibration(); scaleBattery(); regulationGrid(); pumpPassesCounted(); journalAndScreenApart(); slowPassJournaled(); screenOffNever(); journalNotified(); settledShownThenWritten(); journalKeepsItsSettings(); modesFollowed(); draftAndInForce(); startsSeen(); requestOrder(); gesturesOnSnapshot(); snapshot(); consoleOnSnapshot(); calibrationAtStart(); calibrationLinesWait(); consolePassBudget(); outputsAndStarts(); journalSentWhileWritten(); resultGraph(); setpointUnderGraph(); pastCoffees(); graphWithoutArc(false); graphWithoutArc(true); arcNeverGoesBack(23,-1,0); arcNeverGoesBack(23,12,0); arcNeverGoesBack(12,12,0); arcNeverGoesBack(8,-1,32); printf(fails?"%d FAIL\n":"ALL OK\n",fails); return fails!=0; }

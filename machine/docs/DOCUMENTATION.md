@@ -879,7 +879,8 @@ scale corrects nothing, its volume being the one at the stop of the pump.
 A **turn of the encoder over the result** (30 s) ends its display: to the right it opens the profile screen, to the left it shows the
 [past coffees](#the-past-coffees) (CAL is still offered in the settings mode after them). It does nothing during those first 2 s. Choosing another profile withdraws CAL: the weight of that cup must not correct the loss of another profile.
 The next extraction, a warm up and settings changed from the phone withdraw it too. A CAL withdrawn while it is being set is NOT validated: the edit ends and the volume is selected again,
-the weight entered is dropped. The machine itself also ignores a weight when CAL is no longer offered or while water runs.
+the weight entered is dropped. The machine itself also ignores a weight when CAL is no longer offered, while water runs or during a step
+of the pressure calibration (console `c`).
 
 CAL is offered only after an AUTO extraction that ended normally and gave at least 10 ml. If you do not
 change the value, nothing changes. The constants are `DEFAULT_LOSS_ML`, `LOSS_MAX_ML`, `CALIBRATION_GAIN`
