@@ -731,7 +731,8 @@ the bridge, the machine switched on and at rest, from the folder `machine/`:
    runs `flash_image`, the screen shows nothing useful and the buttons do nothing: that is expected.
 3. `python tools/mapping/flash_image.py save old.bin`: the 8192 bytes, each block checked by its CRC. **Keep that file.**
 4. `python tools/mapping/journal_migrate.py old.bin new.bin`: says which entries it kept; refuses what is not the old layout.
-5. `python tools/mapping/flash_image.py write new.bin`: writes the blocks that differ (one), reads everything back and compares. If it does not
+5. `python tools/mapping/flash_image.py write new.bin`: keeps what is there in `new.before-<date>.bin`, writes the blocks that differ (one),
+   reads everything back and compares. If it does not
    end with "the data flash is the image", run it again; do not go on.
 6. Flash the new firmware (`sh tools/check.sh deploy r4` from the root, or `curl` as above with `.pio/build/nano_r4/firmware.bin`), then read `j`.
 
