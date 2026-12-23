@@ -32,10 +32,12 @@ status=0
 pending=0
 fail() { echo "FAIL $1"; [ -n "$2" ] && grep -E "$3" "$2" | head -${4:-15}; status=1; }
 
-# ---- versions: the one a part builds here (its generated header) and the one it runs (the /state of the bridge)
+# ---- versions: the one a part has just built here (its generated header), the one this tree would build (from git: a header may be
+#      older than the tree) and the one it runs (the /state of the bridge)
 built() { sed -n "s/.*$2 \"\(.*\)\".*/\1/p" "$1" 2>/dev/null; }
 r4_built() { built machine/src/version_generated.h FIRMWARE_VERSION; }
 bridge_built() { built bridge/src/bridge/version.h BRIDGE_VERSION; }
+tree_version() { python3 tools/version.py "$1" | tr -d '\r'; }
 state() { curl -s -m 5 "http://$BRIDGE/state"; }
 dirty() { case "$1" in *+dirty*) return 0 ;; esac; return 1; }   # two uncommitted changes have the SAME version
 field() { sed -n "s/.*\"$1\":\"\([^\"]*\)\".*/\1/p"; }
@@ -61,17 +63,14 @@ compare() {   # name, running version, built version, part folder
 }
 
 versions() {
-  # the headers are written by the builds: build first if they are missing
-  [ -f machine/src/version_generated.h ] || (cd machine && "$PIO" run -e nano_r4 >"$LOG/build.log" 2>&1)
-  [ -f bridge/src/bridge/version.h ] || (cd bridge && "$PIO" run -e esp32s3_bridge >"$LOG/bridge_build.log" 2>&1)
   s=$(state)
   # the R4 off (the machine switched off): the bridge only knows the version it saw last, "unknown" after its own restart
   if echo "$s" | grep -q '"r4":false'; then
-    echo "?    R4 not connected to the bridge (machine off?): last version seen $(echo "$s" | field r4Version), this tree builds $(r4_built)"
+    echo "?    R4 not connected to the bridge (machine off?): last version seen $(echo "$s" | field r4Version), this tree builds $(tree_version machine)"
   else
-    compare R4 "$(echo "$s" | field r4Version)" "$(r4_built)" machine
+    compare R4 "$(echo "$s" | field r4Version)" "$(tree_version machine)" machine
   fi
-  compare bridge "$(echo "$s" | field bridgeVersion)" "$(bridge_built)" bridge
+  compare bridge "$(echo "$s" | field bridgeVersion)" "$(tree_version bridge)" bridge
 }
 
 if [ "$1" = versions ]; then versions; exit 0; fi
