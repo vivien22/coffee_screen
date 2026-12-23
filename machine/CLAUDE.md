@@ -72,7 +72,7 @@ dated notes, no history here.
   false. A state where water goes through the boiler must give its flow, and say whether it is a cooldown.
 - The R4 mechanisms (`oddPass_`, `PerfScope` / `TaskScope`, `platformTrace`, the journal sent in pieces) stay until the ESP32 port.
   Do not simulate tasks, queues or mutexes on the R4. Adafruit GFX is kept on the ESP32: the core of `ScreenController` stays as
-  it is; only the profile screen and the progress ring leave it, as classes of their own.
+  it is; only the profile screen, the progress ring and the graph of the pressure leave it, as classes of their own.
 
 ## The data flash
 
@@ -163,6 +163,9 @@ Extraction
   do not correct the loss.
 - The flush and the warm up are not part of an extraction. "Manual" and "Time" are profiles, not journalled.
 - The result stays 30 s, no blinking, then the target and 0 s come back. MANUAL: the volume at rest is 0.
+- With the result, the graph of the pressure of that extraction replaces the temperature row: without a fade, with the room of its tail
+  until the last drops are counted. The row stays after "Manual" and "Time", without a pressure to trust, on a probe fault ("ERR")
+  and while the temperature is selected.
 - CAL is set in the settings mode only, right after the volume; validating a weight goes back to the volume. A CAL withdrawn is
   never validated later.
 - With the scale: the extraction stops on the weight; the tare asked at the start runs in parallel with the pump; what falls
@@ -175,7 +178,8 @@ Screen
   together. Every timing of `UiConfig.h` was validated by the user on the real screen: ask before changing one.
 - The progress arc moves from the start, does not stop during the wait of the pre-infusion and never goes back within an extraction
   (weighed: within a phase), whatever the estimate of the loss becomes; it is erased as soon as what ran
-  ends. The ring must stay clear of everything (`eraseZone()` stops at its inner circle).
+  ends. The ring must stay clear of everything (`eraseZone()` stops at its inner circle): the content stays within 100 px of the
+  middle, but for the corners of the graph of the result (103 px, accepted by the user).
 - Every text is drawn by `putText()` (no `tft.print()` / `setFont` / `setCursor`); digits are opaque fixed-width cells.
 - Limits that keep the layout valid: volume <= 99, pre-infusion <= 50, wait <= 30 s, flush <= 10 s.
 

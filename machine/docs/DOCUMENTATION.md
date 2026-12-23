@@ -75,7 +75,7 @@ is lit while the heater is on. The parameter being edited is shown with **large 
 </tr>
 <tr>
 <td align="center"><img src="images/auto-running.png" width="200"><br><b>Extraction</b><br>volume in the cup, time</td>
-<td align="center"><img src="images/auto-result.png" width="200"><br><b>Result</b><br>stays 30 s after the extraction, then the target comes back</td>
+<td align="center"><img src="images/auto-result.png" width="200"><br><b>Result</b><br>stays 30 s after the extraction, with the graph of its pressure, then the target and the temperature come back</td>
 <td></td>
 </tr>
 <tr>
@@ -183,7 +183,7 @@ clockwise and is complete when the water that went through the machine (In - Out
 the cup holds the target: it moves from the first millilitre, even while the cup is still at 0, and it **does not stop during the wait of the
 pre-infusion**: the seconds of the wait count as water at `ARC_WAIT_ML_PER_S` = 4 ml/s, so the circle is made of the target, the loss and
 the wait (`ARC_SEGMENTS` = 240 steps of 1.5 degree,
-`ARC_OUTER_RADIUS` and `ARC_WIDTH` in `Layout.h`; the machine gives the water with `ScreenController::showWaterSent()`). It is 8 px thick, in the color of the icons (`ARC_BRIGHTNESS_PERCENT` = 100 %), and the content of the screen stays 12 px inside it (all of it but the welcome picture was reduced to 88 % to leave it room). The arc is erased as soon as the extraction, the flush or the warm up ends, whether it reached its end or was interrupted: the result is shown without it. There is none in MANUAL mode (no target), nor in the steaming mode or its cooldown. The flush and the cup warming use the same arc, over their time and their water. The pixels of the edge are
+`ARC_OUTER_RADIUS` and `ARC_WIDTH` in `Layout.h`; the machine gives the water with `ScreenController::showWaterSent()`). It is 8 px thick, in the color of the icons (`ARC_BRIGHTNESS_PERCENT` = 100 %), and the content of the screen stays 12 px inside it, but for the corners of the graph of the result, 9 px (all of it but the welcome picture was reduced to 88 % to leave it room). The arc is erased as soon as the extraction, the flush or the warm up ends, whether it reached its end or was interrupted: the result is shown without it. There is none in MANUAL mode (no target), nor in the steaming mode or its cooldown. The flush and the cup warming use the same arc, over their time and their water. The pixels of the edge are
 blended with the background. It **never goes back**: the loss is an estimate that changes on the way (at 1 bar, at the first drop), so each new
 part of the water takes its share of what is left of the circle, and another estimate changes the speed of the arc, not its place. `update()` draws at most `ARC_SEGMENTS_PER_UPDATE` = 12 segments at a time, so a big jump never
 holds the main loop. The zones of the numbers are never erased over the ring (`eraseZone()` in `DisplayArc.cpp`). While the arc grows,
@@ -311,6 +311,21 @@ The final volume and duration stay on the screen for 30 s, then the target value
 encoder meanwhile opens the profile screen; CAL (weight of the cup) is set in the settings mode, see
 [calibration](#-cup-volume-and-calibration).
 
+During these 30 s the temperature row gives its place to a small **graph of the pressure** of the extraction (140 x 36 px, 3 px per
+bar, 12 bar at the top, a dotted line at 9 bar). Its width is the whole recorded extraction, tail included (one sample every
+`CURVE_SAMPLE_MS`, 90 s at most). It is shown at the stop, with the room of the tail empty on the right while the last drops are counted
+(2 s, 5 s with the scale), and drawn once more when they are. It does not fade: it is drawn, and erased, at once; the temperature row that
+comes back fades in as the other rows do.
+
+The temperature row is kept instead of the graph:
+
+- after "Manual" and "Time", which are not recorded;
+- without a pressure to show (no transducer, a fault of it during the whole extraction, a curve of less than two samples);
+- on a fault of the temperature probe: "ERR" is more important;
+- while the settings mode has the temperature selected (the graph comes back after it), and in the steaming mode.
+
+A flush over the result shows its own rows, then the result comes back with its graph.
+
 ### Flush and cup warming
 
 Neither is part of an extraction; both are asked with the select button when nothing runs (not in the steaming mode, nor
@@ -369,7 +384,11 @@ time of the data flash block operations, all since the previous `p`, for example
 need a pass every few milliseconds). It writes nothing. The pass that switches the pump on is not counted as a pump pass (it starts
 with the pump off). The next line gives the longest time of each task of the loop, all passes and, in brackets, with the pump on:
 `TASKS max ms (pump on) | console 3.4 (0.0) | inputs 0.1 (0.0) | pressure 0.0 (0.0) | extraction 0.1 (0.0) | dimmer 0.3 (0.3) | flash 51.0 (0.0) | probe 0.1 (0.1) | heater 0.1 (0.1) | show 0.2 (0.2) | screen 143.0 (18.0)`
-(`TaskScope` in `Perf.h` around each step of `CoffeeMachine::update()`; it shows which task makes a long pass). A further line says what the temperature probe gave since the previous `p`:
+(`TaskScope` in `Perf.h` around each step of `CoffeeMachine::update()`; it shows which task makes a long pass). To read the time of
+the graph of the result: `p` just after the stop, while the last drops are counted, then `p` again once they are: the maximum of `screen`
+is the pass that drew the graph for the second time (with the final volume if it changed and, with the scale, the erasing of the ring: do it
+without the scale). A `p` before the stop and one just after it give the pass of the first drawing, which also erases the ring and the rows of
+the extraction. Both are the time of a whole drawing pass: the graph alone takes less. A further line says what the temperature probe gave since the previous `p`:
 `PROBE ok | config 0xC1 test 0x00 | 40 readings, 0 faults (bits 0x00), 0 out of range | 93.1 to 93.4 C | last rtd 0x2E4C` (config: the
 register of the MAX31865 read back, 0xC1 = bias, continuous conversion, 50 Hz filter; test: the result of its fault detection of the
 inputs, run at that moment; the raw temperatures, without the offset; the fault bits of the MAX31865: 0x80 RTD high, 0x40 RTD low, 0x20 / 0x10 REFIN-, 0x08 RTDIN-, 0x04 over / under voltage; a
@@ -1505,10 +1524,12 @@ src/
       BacklightFade            fade of the backlight at a big change of the screen
       ProfileScreen          the profile screen: its dots, the roll of its number, the fade of its name
       ProgressRing           the ring around the screen: the progress arc, the full ring of the settings mode and its blinking
+      PressureGraph          the graph of the pressure on the result screen: which curve is wanted, what the screen holds
       Display                drawing of the fields of the screen
       DisplayText            the text engine: anti-aliased glyphs, numbers that roll
       DisplayIcons           the icons and the pictures
       DisplayArc             the progress arc around the screen, and the erasing of the zones that never touches it
+      DisplayGraph           the pixels of the graph of the pressure (integers only)
       Screen.h               the GC9A01 driver with a fast SPI output
       Layout.h               colours, sizes and positions
       Fonts.h                the anti-aliased fonts (generated by tools/display/generate_fonts.py from Poppins Bold)
@@ -1543,6 +1564,7 @@ src/
       Profiles.h             the profiles of docs/profiles/*.json (generated by tools/profile_to_header.py)
       ExtractionState.h      the phases an extraction goes through
       Settings               the values the user sets and what each profile keeps for itself (plain data and its logic)
+      PressureCurve          the pressure of the last extraction for the screen: a pointer to the samples of the recorder, no copy
       MachineSnapshot        what the machine is in a pass (temperature, pressure, extraction, scale, modes), taken once after the control
       MachineRequests        what the interface asks of the control (starts, stops, tare, settings validated, weight of CAL): the only way back
       LearnedValues          what the machine learned (stop delays, barloss, first drop of each profile), published by the control for the list of the console

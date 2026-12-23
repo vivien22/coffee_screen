@@ -527,6 +527,21 @@ entries: add the new one and mark the old one superseded.
   `4ef00cc`): the machine ran with GFX 1.13.0 while a new download took the latest, so the CI, a new PC and the machine could
   differ. The code the firmware runs in the GFX is identical in 1.13.0 and 2.0.1. To be looked at on the screen after the next
   flash (colours, fades, welcome picture).
+- **2026-12-23, decided by the user** (after a demo seen on the real screen). During the 30 s of the result the temperature row gives its
+  place to a graph of the pressure of the extraction that has just ended: x 50 to 189, y 44 to 79, 3 px per bar, 12 bar at the top, a
+  dotted line at 9 bar, a line of 2 px in the color of the icons with softened edges. Its corners are at 103 px from the middle, beyond
+  the 100 px of the content: accepted, 9 px remain to the ring. The width is the whole extraction with its tail; the graph is shown AT ONCE
+  at the stop, the room of the tail kept on the right. NO FADE on the graph for now (drawn and erased in one go, the pump is off); the
+  temperature row keeps its own. No graph after "Manual" and "Time" (the RAM still holds the curve of an older extraction) nor without a
+  pressure to trust; "ERR" goes before it. No gesture changes. First step of several: the previous coffee behind the curve and a mark on
+  the ring come later.
+- **2026-12-23, measured on the board with the demo** (floating point for each pixel, a previous coffee in grey under the line): 32 ms for
+  the graph, 2 ms for the future mark on the ring. Hence the integers of `DisplayGraph.cpp`, whose time on the board is still to be
+  measured (`p`).
+- **2026-12-23, choices of the assistant.** The tail is drawn once, when the last drops are counted, not sample by sample. The
+  first sample (0.5 s) is at the left edge. A pressure that was 0 from start to end counts as no pressure. A line of the journal that
+  is ready at the stop itself waits one pass more when a graph is drawn (`snapshotStale()`: a drawing and a block of the data flash
+  never share a pass).
 - **2026-12-04.** The letters O, D, N of COOLDOWN were spliced into `FontTag` (a full regeneration changes other glyphs).
 - **Measured on the board.** 311 ms of black screen between the welcome picture and the real screen, 193 ms of which are the first
   values.

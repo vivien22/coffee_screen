@@ -202,7 +202,7 @@ the sensors started under it (ending with the first snapshot), the first screen.
    - NONE while the pump may have to stop: `MachineControl::flashQuiet()` (no extraction, flush, warm up, paused extraction,
      cooldown or calibration);
    - NONE while the screen would show it: `!ui_.animating() && !control_.snapshotStale()` (not in the pass where the final volume
-     after the stop or a change of mode is about to be drawn);
+     after the stop, the graph of the pressure or a change of mode is about to be drawn);
    - the writes that cannot wait are done at once by their owner, with nothing running: at a start, the settings
      (`saveSettingsNow()`) and what the last extraction left (`ExtractionJournal::prepare()`, `ShotLearning::prepare()`) are
      written BEFORE the pump starts; a journal entry that waits is written before a value it was made with changes
