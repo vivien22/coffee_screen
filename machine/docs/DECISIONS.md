@@ -41,12 +41,12 @@ entries: add the new one and mark the old one superseded.
   the row.
 - **2026-12-08, asked by the user.** While the encoder is held, the progress ring fills over `LONG_PUSH_MS`, shown after 150 ms of
   hold (`ENCODER_HOLD_ARC_AFTER_MS`), only when nothing runs.
-- **2026-12-08, asked by the user** (after the encoder filter proved good). The whole ring stays lit while in the settings mode
+- **2026-12-08, asked by the user** (after the encoder filter proved good). (The full ring: superseded on 2026-12-23, below.) The whole ring stays lit while in the settings mode
   (the visual confirmation of the entry that was missing), and a SHORT push of the encoder leaves the mode, like the long one.
   Outside the mode a short push does not enter it.
 - **2026-12-08, asked by the user.** A DOUBLE push of the select button leaves the settings mode, like a push of the encoder: the
   first push starts / validates an edit at its release as usual, a second one within `DOUBLE_PUSH_MS` leaves.
-- **2026-12-08, asked by the user.** The ring of the settings mode blinks with the very cycle of the edited row. It first "breathed"
+- **2026-12-08, asked by the user.** (Superseded on 2026-12-23, below.) The ring of the settings mode blinks with the very cycle of the edited row. It first "breathed"
   on its own at 1.6 s; replaced the same day. It is drawn from a copy of its pixels (about 5 KB of RAM).
 - **2026-12-08, asked by the user.** Filter of the short push of the encoder (no change of what a push does): a push whose press
   starts less than `ENCODER_PUSH_AFTER_TURN_MS` (300 ms) after the last counted detent is rejected, and one is cancelled when Gb moves
@@ -72,6 +72,17 @@ entries: add the new one and mark the old one superseded.
 - **2026-12-22, confirmed by the user.** Both double pushes of the select button are KEPT (the flush turned into a warm up of the
   cup, leaving the settings mode). A double push is never the way to change a parameter. It closes a session note of 2026-12-18
   ("double pushes are no longer current").
+- **2026-12-23, chosen by the user on an HTML demo of several rings ("B + C").** The ring of the settings mode no longer blinks (the user
+  does not like it) and says something instead. Navigation: one part per parameter, the one reached lit, the others faint, about
+  3 px between two. Edit: the whole ring is a gauge of the value between its limits. The gauge of the TEMPERATURE goes from 85 to 100 °C
+  (between its real limits, 0 to 150, a coffee would hardly move it); the setting gets no new limit. The changes are swept, as the
+  progress arc grows. The blinking of the row in the edit stays. Dropped: the full ring that blinks with the row, and its drawing at
+  any brightness.
+- **2026-12-23, choices of the assistant, to be confirmed by the user.** The ring filled by the hold of the encoder is swept into the parts
+  (no blank between the two). The gauge of the pre-infusion counts in notches (Off, Auto, 1 ml...), so Auto is nearly empty. The flow limit
+  is empty at 0.0 = none; CAL has the scale of the volume, 0 to 99. A count that does not divide the 240 slices gives parts that
+  differ by one slice (1.5 degree). The ring follows each click at once, the row waits for the end of the turn (`NAVIGATION_SETTLE_MS`).
+  A sweep, like the growth of the arc, does not hold back the writes of the data flash (`animating()`).
 
 ## 2. Profiles and the profile screen
 

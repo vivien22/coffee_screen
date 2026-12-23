@@ -11,8 +11,8 @@ static const float ARC_CENTER = 120.0f;
 static const float ARC_TWO_PI = 6.2831853f;
 static const uint8_t ARC_RUN_MAX = 16;   // pixels of a run sent at once (a buffer full is sent, the run goes on in a new window)
 
-// The whole ring as it was last computed: its runs of pixels and their opacities (4 bits each, two per byte), so that it can be drawn
-// again at another brightness without the geometry (the floating point of every pixel is far too slow for the frames of a fade). The
+// The whole ring as it was last computed: its runs of pixels and their opacities (4 bits each, two per byte), so that the faint circle
+// can be drawn at once without the geometry (the floating point of every pixel is far too slow for the whole ring in one pass). The
 // ring of 8 px has about 6000 pixels in 450 runs.
 struct ArcRun {
   uint8_t x, y, count;
@@ -25,12 +25,35 @@ struct ArcCache {
   uint8_t opacities[ARC_CACHE_PIXELS / 2];
   uint16_t runCount = 0;
   uint16_t pixelCount = 0;
-  bool full = false;   // (it did not fit: the ring keeps its brightness)
+  bool full = false;   // (it did not fit: no faint circle)
 };
 static ArcCache arcCache;
 
-// Goes through the pixels of the segments first..last - 1; they are drawn, or only kept in the cache (record)
-static void walkArc(uint8_t first, uint8_t last, bool record) {
+// The color of each of the 16 opacities of a pixel of the ring, for a look
+static void arcShades(ArcLook look, uint16_t *shades) {
+  for (uint8_t level = 0; level < 16; level++) {
+    if (look == ARC_LIT) {
+      shades[level] = BLEND_COLOR(level);
+      continue;
+    }
+    // Each channel is mixed here: the 16 levels of BLEND_COLOR are too coarse for a faint color with smooth edges
+    const float percent = look == ARC_FAINT ? ARC_TRACK_PERCENT : 0;
+    uint16_t color = 0;
+    const uint8_t shifts[3] = {11, 5, 0};
+    const uint8_t masks[3] = {0x1F, 0x3F, 0x1F};
+    for (uint8_t c = 0; c < 3; c++) {
+      const int back = (COLOR_BG >> shifts[c]) & masks[c], icon = (COLOR_ICON >> shifts[c]) & masks[c];
+      const float part = level / 15.0f * percent / 100.0f;
+      color |= (uint16_t)((int)(back + (icon - back) * part + 0.5f) << shifts[c]);
+    }
+    shades[level] = color;
+  }
+}
+
+// Goes through the pixels of the segments first..last - 1; they are drawn with the shades of their opacities, or only kept in the
+// cache (shades null)
+static void walkArc(uint8_t first, uint8_t last, const uint16_t *shades) {
+  const bool record = shades == nullptr;
   const float outer
  = ARC_OUTER_RADIUS, inner = ARC_OUTER_RADIUS - ARC_WIDTH;
   if (first >= last) return;
@@ -90,7 +113,7 @@ static void walkArc(uint8_t first, uint8_t last, bool record) {
         if (opacity) {
           if (!count) runX = x;
           opacities[count] = opacity;
-          colors[count++] = BLEND_COLOR(opacity);
+          colors[count++] = record ? 0 : shades[opacity];
         }
         if (count && (!opacity || count == ARC_RUN_MAX)) {   // the run ends here: send it
           if (!record) {
@@ -114,13 +137,15 @@ static void walkArc(uint8_t first, uint8_t last, bool record) {
   }
 }
 
-void drawArcSegments(uint8_t first, uint8_t last) {
-  walkArc(first, last, false);
+void drawArcSegments(uint8_t first, uint8_t last, ArcLook look) {
+  uint16_t shades[16];
+  arcShades(look, shades);
+  walkArc(first, last, shades);
 }
 
 void prepareArc() {
   if (arcCache.runCount == 0) {
-    walkArc(0, ARC_SEGMENTS, true);
+    walkArc(0, ARC_SEGMENTS, nullptr);
   }
 }
 
@@ -134,33 +159,8 @@ void drawArcTrack() {
   if (arcCache.full) {
     return;
   }
-  // Each channel is mixed here: the 16 levels of BLEND_COLOR are too coarse for a faint color with smooth edges
   uint16_t shades[16];
-  for (uint8_t level = 0; level < 16; level++) {
-    uint16_t color = 0;
-    const uint8_t shifts[3] = {11, 5, 0};
-    const uint8_t masks[3] = {0x1F, 0x3F, 0x1F};
-    for (uint8_t c = 0; c < 3; c++) {
-      const int back = (COLOR_BG >> shifts[c]) & masks[c], icon = (COLOR_ICON >> shifts[c]) & masks[c];
-      const float part = level / 15.0f * ARC_TRACK_PERCENT / 100.0f;
-      color |= (uint16_t)((int)(back + (icon - back) * part + 0.5f) << shifts[c]);
-    }
-    shades[level] = color;
-  }
-  pushArcCache(shades);
-}
-
-void drawArcRing(uint8_t brightness) {
-  prepareArc();
-  if (arcCache.full) {
-    return;
-  }
-  setTextBrightness(brightness);
-  uint16_t shades[16];
-  for (uint8_t level = 0; level < 16; level++) {
-    shades[level] = brightness == 255 ? BLEND_COLOR(level) : dimColor(BLEND_COLOR(level));
-  }
-  setTextBrightness(255);
+  arcShades(ARC_FAINT, shades);
   pushArcCache(shades);
 }
 

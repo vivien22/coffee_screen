@@ -2,6 +2,7 @@
 // fades in; the rows that do not change are not touched; the old and the new rows are never drawn together; a change during a fade shows the
 // final look at once and starts the next one; a value set on a row that fades ends the fade. The real ScreenController and the real
 // Display.cpp draw into the frame buffer of the GFX stub; the clock is the one of the stubs.
+#include <cmath>
 #include <cstdio>
 #include <vector>
 #include "src/common/config/Config.h"
@@ -455,34 +456,37 @@ int main() {
     CHECK(sameIn(snapshot(), settled, number));
   }
 
-  // The ring of the settings mode blinks once it is complete, as the row being set, and goes with the mode
+  // The ring of the settings mode does not blink, in the navigation nor in the edit while the row does (decided by the user 2026-12-23),
+  // and goes with the mode
   {
     ScreenRig sc;
     ready(sc);
     const Picture rest = snapshot();
-    sc.setSettingsMode(true); run(sc, 400);
-    // a pixel of the top of the ring, right of 12 o'clock
-    const int pixel = 4 * 240 + 122;
-    const uint16_t full = snapshot()[pixel];
-    int shown = 0, hidden = 0;
-    for (int i = 0; i < 480; i++) {   // 4 cycles of 1.2 s in the navigation: as long shown as hidden
-      run(sc, 10);
-      shown += snapshot()[pixel] == full;
-      hidden += snapshot()[pixel] == COLOR_BG;
+    const auto ring = [] {
+      Picture pixels;
+      for (int y = 0; y < 240; y++) {
+        for (int x = 0; x < 240; x++) {
+          if (hypot(x + 0.5 - 120.0, y + 0.5 - 120.0) > ARC_OUTER_RADIUS - ARC_WIDTH - 0.5f) pixels.push_back(frameBuffer[y * 240 + x]);
+        }
+      }
+      return pixels;
+    };
+    const Picture none = ring();
+    sc.setSettingsMode(true);
+    for (bool editing : {false, true}) {
+      sc.setSettingsBlink(editing);
+      sc.showSettingsRing(editing);
+      run(sc, 400);
+      const Picture settled = ring();
+      bool still = true;
+      int hidden = 0;
+      for (int i = 0; i < 480; i++) {   // 4 cycles of the row
+        run(sc, 10);
+        still = still && ring() == settled;
+        hidden += sc.settingsRowHidden();
+      }
+      CHECK(settled != none && still && (hidden > 150) == editing);
     }
-    CHECK(full != COLOR_BG && shown > 150 && hidden > 150 && std::abs(shown - hidden) < 40);
-    // in the edit: full whenever the row is shown, gone only while the row is not (the first frame of a fade is still at full)
-    sc.setSettingsBlink(true);
-    bool together = true;
-    int ringHidden = 0;
-    for (int i = 0; i < 480; i++) {
-      run(sc, 10);
-      const bool ringFull = snapshot()[pixel] == full;
-      const bool ringGone = snapshot()[pixel] == COLOR_BG;
-      if ((!sc.settingsRowHidden() && !ringFull) || (ringGone && !sc.settingsRowHidden())) together = false;
-      ringHidden += ringGone;
-    }
-    CHECK(together && ringHidden > 150);
     sc.setSettingsMode(false); run(sc, TOTAL + 200);
     CHECK(snapshot() == rest);
   }

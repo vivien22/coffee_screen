@@ -190,6 +190,24 @@ holds the main loop. The zones of the numbers are never erased over the ring (`e
 the **whole circle is shown faint under it** (`ARC_TRACK_PERCENT` = 14 % of the color of the icons, `drawArcTrack()`), drawn with its
 first segment and erased with it.
 
+#### The ring of the settings mode
+
+In the settings mode the same ring says where the user is (2026-12-23). It does not blink.
+
+- **Navigation**: one part per parameter that the mode offers at that moment (7 with "Ascaso", 8 when CAL is offered, 6 without a
+  pre-infusion, 3 with "Manual"), clockwise from 12 o'clock in the order of the encoder. The part of the parameter reached is in the color
+  of the icons, the others are as faint as the circle under the arc, with 3 px (one of the 240 steps) of background between two. When the
+  count does not divide the 240 steps, the parts differ by one step at most.
+- **Edit**: the whole circle faint, and the arc from 12 o'clock up to the value between its limits (those of the encoder,
+  `ParameterEditor::limits()`); it follows each click. The pre-infusion counts in notches: Off is empty, Auto is the first one, then the
+  millilitres. The flow limit is empty at 0.0 (none) and full at 8.0 ml/s, CAL has the scale of the volume (0 to 99). **The temperature** has a gauge
+  of its own, from `SETTINGS_GAUGE_TEMPERATURE_MIN` (85 °C) to `SETTINGS_GAUGE_TEMPERATURE_MAX` (100 °C): empty below, full above; the
+  setting itself still goes to 150 °C.
+
+Every change is **swept**: `ProgressRing` keeps what each of the 240 steps shows and draws again those that must change, clockwise from
+12 o'clock, `ARC_SEGMENTS_PER_UPDATE` per pass at most. A click of the navigation touches two parts only. The ring filled by the hold of the
+encoder becomes the parts the same way. Leaving the mode erases it at once.
+
 ---
 
 ## 🎛 Using the machine
@@ -199,9 +217,9 @@ first segment and erased with it.
 | **Turn** the encoder | Changes the selected value (not while an extraction runs, except the temperature) |
 | **Push** of the select button | Flush of the grouphead, as soon as the button goes down; stops a flush or a warm up |
 | **Long push** (800 ms) or **double push** (second push within 350 ms of the release) of the select button | Warms the cup: the flush becomes a warm up, see [below](#flush-and-cup-warming) |
-| **Long push** of the encoder (800 ms) | Opens the settings mode (when nothing runs) in **navigation**, on the volume: its parameter is shown in large digits, **not blinking**. While the encoder is held, the progress arc fills from 0 to full over the 800 ms (shown after 150 ms of hold only, gone at the release or when the push fires); it is the arc of the extraction, so only when nothing runs. **In the mode the whole arc is lit and blinks** with the cycle of the row being edited (0.45 s shown, 0.15 s out, 0.45 s hidden, 0.15 s in), in step with it in the edit: that is what says the mode is on (the navigation otherwise looks like the ready screen) |
+| **Long push** of the encoder (800 ms) | Opens the settings mode (when nothing runs) in **navigation**, on the volume: its parameter is shown in large digits, **not blinking**. While the encoder is held, the progress arc fills from 0 to full over the 800 ms (shown after 150 ms of hold only, gone at the release or when the push fires); it is the arc of the extraction, so only when nothing runs. The filled ring then turns into the [ring of the settings mode](#the-ring-of-the-settings-mode), which says that the mode is on (the navigation otherwise looks like the ready screen) |
 | **Turn** in the settings mode (navigation) | Goes to the next / previous parameter, wrapping around (one notch back from the volume is the temperature); same list and availability as below (CAL only after an extraction, "Time" and "Manual" have their own lists). A quick turn selects at once but only the parameter finally reached is drawn and faded in (`NAVIGATION_SETTLE_MS`, 70 ms after the last notch) |
-| **Push** of the select button in the settings mode (navigation) | Starts the **edit** of the parameter shown, at the release: its row blinks (shown `SETTINGS_BLINK_ON_MS` (0.45 s), fading out, hidden `SETTINGS_BLINK_OFF_MS` (0.45 s), fading in (`SETTINGS_BLINK_FADE_MS`, 0.15 s each); a turn shows it at once) and a turn changes the value; no flush, no warm up |
+| **Push** of the select button in the settings mode (navigation) | Starts the **edit** of the parameter shown, at the release: the ring becomes the gauge of its value, its row blinks (shown `SETTINGS_BLINK_ON_MS` (0.45 s), fading out, hidden `SETTINGS_BLINK_OFF_MS` (0.45 s), fading in (`SETTINGS_BLINK_FADE_MS`, 0.15 s each); a turn shows it at once) and a turn changes the value; no flush, no warm up |
 | **Push** of the select button in the edit | Validates the parameter (saved and applied as always; CAL is applied and goes back to the volume) and goes back to the navigation, on the same parameter |
 | **Push** of the encoder in the settings mode (short or long), **double push** of the select button (second push within 350 ms of the release; the first one starts or validates an edit as usual), 5 s without any action (a hold counts as an action), the start button or the steam switch | Back to the normal mode, volume selected; what was being edited is kept (CAL validated) |
 
@@ -1355,6 +1373,7 @@ and regulation in `Tuning.h`, the gestures, screen durations and animations in `
 | `DEFAULT_WARM_ML` / `WARM_MIN_ML` / `WARM_MAX_ML` | 60 / 30 / 100 | Water of the cup warming, ml |
 | `DEFAULT_LOSS_ML` / `LOSS_MAX_ML` | 50 / 200 | Water that does not end in the cup: the first value, and the limit of what CAL can set |
 | `CALIBRATION_GAIN` | 0.75 | How far a weighing moves the loss (1 = it replaces it) |
+| `SETTINGS_GAUGE_TEMPERATURE_MIN` / `_MAX` | 85 / 100 | The temperatures (°C) at which the gauge of the settings mode is empty / full; the setting is not limited by them |
 | `ARC_WAIT_ML_PER_S` | 4.0 | How fast the progress arc goes on during the wait of the pre-infusion (ml of water counted per second of wait) |
 | `ARC_SEGMENTS` / `ARC_SEGMENTS_PER_UPDATE` | 240 / 12 | Steps of the progress arc, and how many are drawn by one `update()` (see [Icons and progress arc](#icons-and-progress-arc)) |
 | `ROLL_DURATION_MS` / `FADE_OUT_MS` / `FADE_IN_MS` | 260 / 60 / 550 | Rolling seconds, fade out and fade in of a change of parameter or of mode (0 = instant, see [Fonts and transitions](#fonts-and-transitions)) |
@@ -1431,7 +1450,9 @@ mock of the flow sensor in `test/mock`. The Arduino API that all the tests share
 `EEPROM`) is in `test/stubs/ArduinoStubs.cpp`, and `test/stubs/TestSupport.h` gives them `CHECK`. The
 `test_sim_*` tests use a flow simulator (`test/mock/FlowSimulator.h`, the simulated water follows the pump relay).
 
-The progress arc has `test_arc` (the ring between its two radii, each segment at its angle, the same pixels whatever the cuts, a clean erase).
+The progress arc has `test_arc` (the ring between its two radii, each segment at its angle, the same pixels whatever the cuts, a clean erase),
+and the ring of the settings mode `test_settings_ring` (the parts and the gap for every count, the gauge of every parameter, no more than its
+share drawn by a pass, and the ring drawn step by step equal to a fresh one).
 The screen animations have their own tests: `test_roll` (the rolling digits), `test_fade` (fade out / fade in of a parameter or of
 the mode, frame by frame), `test_fade_random` (random pushes and phase changes, then the screen must equal the one of quiet ones) and
 `test_fade_machine` (the same during a whole extraction and its flush, with the phases and the return to ready, against a full redraw) and `test_backlight` (the fade of the
@@ -1525,7 +1546,7 @@ src/
       Blinker, DigitRoll,    the timing of the animations: blinking (FLUSH tag, drop), rolling digits,
       BacklightFade            fade of the backlight at a big change of the screen
       ProfileScreen          the profile screen: its dots, the roll of its number, the fade of its name
-      ProgressRing           the ring around the screen: the progress arc, the full ring of the settings mode and its blinking
+      ProgressRing           the ring around the screen: the progress arc, the parts and the gauge of the settings mode
       PressureGraph          the graph of the pressure on the result screen: which curve is wanted, what the screen holds
       Display                drawing of the fields of the screen
       DisplayText            the text engine: anti-aliased glyphs, numbers that roll

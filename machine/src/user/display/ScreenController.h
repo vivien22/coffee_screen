@@ -124,9 +124,13 @@ class ScreenController {
     // hidden SETTINGS_BLINK_OFF_MS, fading in (SETTINGS_BLINK_FADE_MS each); a turn or a change of parameter shows it at once and starts
     // again. Call it on every pass.
     void setSettingsBlink(bool on);
-    // The settings mode itself (a navigation, where nothing blinks, and an edit, where the row does): the whole ring
-    // stays lit and "Time" shows its duration large in both. Call it on every pass; leaving the mode stops the blinking too.
+    // The settings mode itself (a navigation, where nothing blinks, and an edit, where the row does): the ring is the one of the mode
+    // and "Time" shows its duration large in both. Call it on every pass; leaving the mode stops the blinking too.
     void setSettingsMode(bool on);
+    // What the ring shows in the mode, one or the other on every pass (see ProgressRing). The navigation: "count" parameters, the one
+    // reached at "place" (from 0). The edit: where the value is between its limits, a part of SETTINGS_GAUGE_FULL. A change is swept.
+    void showSettingsParts(uint8_t count, uint8_t place) { ring_.showParts(count, place); }
+    void showSettingsGauge(uint16_t part) { ring_.showGauge(part); }
     bool settingsRowHidden() const { return blinkPhase_ != BLINK_SHOWN; }   // not at full brightness (fading or hidden) (read by the tests only)
     bool compact() const { return compact_; }   // read by the tests only
     void showExtractionStarted(bool keepArc = false);   // keepArc: a warm up that goes on from a flush
@@ -298,7 +302,7 @@ class ScreenController {
 
     uint8_t dirty_ = DIRTY_NONE;
 
-    // The ring around the screen: the progress arc of what runs, the full ring of the settings mode (see ProgressRing.h)
+    // The ring around the screen: the progress arc of what runs, the ring of the settings mode (see ProgressRing.h)
     ProgressRing ring_;
     // Navigation: the selection of the editor has moved on, shown_ is still on the screen (see selectionMoved())
     bool navPending_ = false;

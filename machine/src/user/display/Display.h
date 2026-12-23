@@ -89,15 +89,19 @@ void drawDrop(bool visible, uint8_t number);
 
 // The progress arc: a ring of ARC_SEGMENTS segments along the edge of the screen, clockwise from 12 o'clock, in the icon color
 // with smooth edges. drawArcSegments() draws the segments from first to last - 1 (each pixel belongs to one segment, so the order and
-// the cuts do not matter), eraseArc() clears the whole ring (it is quick: a few rows of pixels).
-void drawArcSegments(uint8_t first, uint8_t last);
+// the cuts do not matter, and a segment drawn again takes its new look whatever it had), eraseArc() clears the whole ring (it is
+// quick: a few rows of pixels).
+enum ArcLook : uint8_t {
+  ARC_OFF,     // the background: nothing is seen
+  ARC_FAINT,   // the look of the whole circle under the arc (ARC_TRACK_PERCENT)
+  ARC_LIT      // the color of the icons
+};
+void drawArcSegments(uint8_t first, uint8_t last, ArcLook look = ARC_LIT);
 void eraseArc();
-// The whole ring, faint (ARC_TRACK_PERCENT): under the arc while it grows, the segments are drawn over it
+// The whole ring, faint (ARC_TRACK_PERCENT): under the arc while it grows, the segments are drawn over it. At once and quick: from a
+// copy of its pixels computed by prepareArc() (or by the first call)
 void drawArcTrack();
-// The whole ring at once at a brightness (255 = as drawArcSegments()), quick: from a copy of its pixels computed by prepareArc() (or by
-// the first call). For the breathing of the ring in the settings mode.
 void prepareArc();
-void drawArcRing(uint8_t brightness);
 
 // Steaming mode: the screen is cleared (everything gone, the fields are drawn again in full afterwards), then only the
 // temperature is drawn, in large digits in the middle of the screen. error: "ERR" instead (probe fault).

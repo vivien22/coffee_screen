@@ -13,6 +13,7 @@ struct ProgressRingTestAccess {
   static uint8_t arcTarget(const ProgressRing &ring) { return ring.arcTarget_; }
   static uint8_t arcShown(const ProgressRing &ring) { return ring.arcShown_; }
   static bool holdArc(const ProgressRing &ring) { return ring.holdArc_; }
+  static ArcLook look(const ProgressRing &ring, uint8_t slice) { return ring.shown_[slice]; }   // what a slice is on the screen
 };
 
 struct ScreenControllerTestAccess {
@@ -37,6 +38,7 @@ struct ScreenControllerTestAccess {
   static uint8_t arcTarget(const ScreenController &screen) { return ProgressRingTestAccess::arcTarget(screen.ring_); }   // segments of the ring wanted
   static uint8_t arcShown(const ScreenController &screen) { return ProgressRingTestAccess::arcShown(screen.ring_); }     // segments drawn
   static bool holdArc(const ScreenController &screen) { return ProgressRingTestAccess::holdArc(screen.ring_); }          // the ring shows the hold of the encoder
+  static ArcLook ringLook(const ScreenController &screen, uint8_t slice) { return ProgressRingTestAccess::look(screen.ring_, slice); }
   static int16_t volumeShown(const ScreenController &screen) { return screen.volumeShown_; }
   static int16_t durationShown(const ScreenController &screen) { return screen.durationShown_; }
   static PhaseTag durationTagShown(const ScreenController &screen) { return screen.durationTagShown_; }
@@ -64,6 +66,7 @@ static inline TextSize durationSizeFor(const ScreenController &screen, ActivePar
 static inline uint8_t arcWanted(const ScreenController &screen) { return ScreenControllerTestAccess::arcTarget(screen); }
 static inline uint8_t arcDrawn(const ScreenController &screen) { return ScreenControllerTestAccess::arcShown(screen); }
 static inline bool holdArcShown(const ScreenController &screen) { return ScreenControllerTestAccess::holdArc(screen); }
+static inline ArcLook ringLook(const ScreenController &screen, uint8_t slice) { return ScreenControllerTestAccess::ringLook(screen, slice); }
 static inline int16_t volumeShown(const ScreenController &screen) { return ScreenControllerTestAccess::volumeShown(screen); }
 static inline int16_t durationShown(const ScreenController &screen) { return ScreenControllerTestAccess::durationShown(screen); }
 static inline PhaseTag durationTagShown(const ScreenController &screen) { return ScreenControllerTestAccess::durationTagShown(screen); }
