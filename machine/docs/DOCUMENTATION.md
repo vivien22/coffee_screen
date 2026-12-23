@@ -1437,6 +1437,8 @@ Optional: a Joy-IT **SEN-US01** (an HC-SR04P board) above the tank, in its **I2C
   measures again.
 - **The level** goes from 0 % (the distance "empty", 250 mm by default) to 100 % (the distance "full", 50 mm), in a straight line. It is made of the median of
   the last 5 distances, and a change of one point is ignored (the sensor is accurate to 2 %); 0 and 100 % are always reached.
+  The level is not known before 5 distances were measured, so that a bad first echo is never the level: about **8 s** at rest after the power-up, or after
+  a lost sensor measures again. More if water runs meanwhile (nothing is measured then) or if a measurement gives no distance.
 - **On the screen** the level is in the drop, always in the orange of the icons, in every state of the main screen. By default
   the drop **fills**: the water goes from the bottom of its inside to its tip in proportion to the height (23 rows), with the same gap to
   the outline as in the thermometer. The setting `waterlook` = 1 shows the **percentage** instead (without the % sign, smaller for 100). Without the sensor,
@@ -1448,7 +1450,7 @@ Optional: a Joy-IT **SEN-US01** (an HC-SR04P board) above the tank, in its **I2C
   steaming mode is left without the cooldown, no pump runs and the boiler cools by itself, its heater off. The pushes still wake the
   machine from the standby. What already runs is never stopped by the level: the detection of the missing water by the flow does that,
   and a paused extraction still goes on with the start button.
-  Without the sensor, or when the level is not known, nothing is refused. After a refill the level needs about 6 s to leave 0 % (the
+  Without the sensor, or when the level is not known, nothing is refused. After a refill the level needs 4 to 6 s to leave 0 %, and the starts stay refused meanwhile (the
   median of 5 distances, one every 2 s), and at least 2 % of water (a change of one point is ignored). The level is read in the
   steaming mode too. A steam switch closed at 0 % does nothing, even when water is added later: open it and close it again.
 - **To calibrate:** the letter `l` on the console answers `WATER sensor 1 | level 72 % | distance 106 mm, last 107 mm | readings 310 lost 0`

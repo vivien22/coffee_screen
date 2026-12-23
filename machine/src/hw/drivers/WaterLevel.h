@@ -9,6 +9,9 @@
   The sensor is DETECTED at the start: it is there if it acknowledges one of the first WATER_LEVEL_DETECT_TRIES measurements, for the
   whole run. One that was not detected is never asked again. One that was and gives no good distance WATER_LEVEL_LOST times in a row has
   no level any more (unknown), and is still asked: a loose wire that holds again brings it back.
+
+  The level is the median of the last WATER_LEVEL_MEDIAN distances, and is not known before that many were measured, at the start as
+  after a loss: a bad echo is never the level, even the first one.
 */
 
 #pragma once
@@ -36,6 +39,7 @@ class WaterLevel {
 
     int16_t window_[WATER_LEVEL_MEDIAN] = {};      // the last distances, the oldest at next_
     uint8_t next_ = 0;
+    uint8_t held_ = 0;                 // the distances measured since the start or the last loss, WATER_LEVEL_MEDIAN at most
     int16_t distanceMm_ = -1;          // their median
     int16_t lastMm_ = -1;              // the last good one, as measured
     int8_t percent_ = -1;              // the last level given
