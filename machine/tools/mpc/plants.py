@@ -1,7 +1,7 @@
 """The fitted parameters (identify_boiler.py prints them again). eff is the value of a typical run: it moves between 0.69 and 1.14."""
 from model import DEFAULT
 
-# fitted on the training runs of identify_boiler.py (one eff per run). The MPC is given this one, but its model has no slow mass: its
+# fitted on the training runs of identify_boiler.py (one eff per run). The LQG is given this one, but its model has no slow mass: its
 # integral action takes the difference
 NOMINAL = {**DEFAULT, "C": 1001.0, "fh": 0.49, "tau_h": 12.7, "tau_p": 18.0, "du": 0.0, "dw": 4.1, "ks": 2.40, "Cs": 609.0, "eff": 0.85}
 # other plausible boilers, which fit nearly as well: used as the REAL boiler in the robustness tests

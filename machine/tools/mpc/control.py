@@ -37,7 +37,7 @@ class CurrentPid:
 
 
 class ModelControl:
-    """Light MPC: the model runs along (observer), a Kalman gain corrects it with the probe, an unknown power d (W) gives the integral
+    """LQG regulator: the model runs along (observer), a Kalman gain corrects it with the probe, an unknown power d (W) gives the integral
     action. Law: the power that holds the setpoint (losses, water, d) + an LQ gain on the state predicted at the end of the dead time.
     The gains are computed here once (offline); a step is a few dozen products.
     """

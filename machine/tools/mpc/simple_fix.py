@@ -1,4 +1,4 @@
-"""What the smallest changes of the current regulator give, against the MPC: the integral held while the water runs, the heat of the
+"""What the smallest changes of the current regulator give, against the LQG: the integral held while the water runs, the heat of the
 feedforward cut a few seconds before the end of the water (the machine knows its target). Same boilers for all."""
 import numpy as np
 
@@ -24,9 +24,9 @@ CASES = {
     "integral held, cut 3 s": (lambda: CurrentPid(SP, integral_band=2.0), 3),
     "integral held, cut 6 s": (lambda: CurrentPid(SP, integral_band=2.0), 6),
     "integral held, cut 9 s": (lambda: CurrentPid(SP, integral_band=2.0), 9),
-    "MPC": (lambda: ModelControl(SP, NOMINAL, **MPC), None),
-    "MPC, cut 3 s": (lambda: ModelControl(SP, NOMINAL, **MPC), 3),
-    "MPC, cut 6 s": (lambda: ModelControl(SP, NOMINAL, **MPC), 6),
+    "LQG": (lambda: ModelControl(SP, NOMINAL, **MPC), None),
+    "LQG, cut 3 s": (lambda: ModelControl(SP, NOMINAL, **MPC), 3),
+    "LQG, cut 6 s": (lambda: ModelControl(SP, NOMINAL, **MPC), 6),
 }
 
 if __name__ == "__main__":
@@ -49,7 +49,7 @@ if __name__ == "__main__":
             print("  %-23s drop %.1f (%.1f) | overshoot %.1f (%.1f) | back %3.0f s, never %d/%d" % (
                 name, a[:, 0].mean(), a[:, 0].max(), a[:, 1].mean(), a[:, 1].max(), np.median(a[:, 2]), np.isinf(a[:, 2]).sum(), len(a)))
     print("\nCold start from 21 C: time to stay within 1 C, overshoot")
-    for name in ("current", "integral held", "MPC"):
+    for name in ("current", "integral held", "LQG"):
         out = []
         for p in (NOMINAL, *OTHERS.values()):
             T, _, _ = run({**p, "Troom": 21.0}, CASES[name][0](), np.zeros(1), 21.0, cold=True, seconds=900)

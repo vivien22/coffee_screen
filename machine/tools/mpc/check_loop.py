@@ -52,8 +52,8 @@ fig.savefig(os.path.join(out, "closed_loop_check.png"), dpi=60)
 f = flow_of(198)
 fig, ax = plt.subplots(2, 1, figsize=(10, 8), sharex=True)
 for name, make, early in (("current", lambda: CurrentPid(95.0), None), ("current, heat cut 6 s before the end", lambda: CurrentPid(95.0), 6),
-                          ("MPC", lambda: ModelControl(95.0, NOMINAL, **MPC), None),
-                          ("MPC, cut 6 s", lambda: ModelControl(95.0, NOMINAL, **MPC), 6)):
+                          ("LQG", lambda: ModelControl(95.0, NOMINAL, **MPC), None),
+                          ("LQG, cut 6 s", lambda: ModelControl(95.0, NOMINAL, **MPC), 6)):
     T, _, U = run(NOMINAL, make(), f, 95.0, seconds=SECONDS, preview=None if early is None else cut(f, early))
     t = np.arange(len(T)) * DT
     ax[0].plot(t, T - 5, label=name); ax[1].plot(t, U * 100)

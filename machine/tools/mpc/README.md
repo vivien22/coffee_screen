@@ -2,8 +2,8 @@
 
 The regulator is an LQG: a stationary Kalman filter (element, block, probe, its filter, and an unknown power that gives the integral
 action) with an LQ state feedback and a feedforward on the measured flow. Its gains are computed offline: no optimisation on line, no
-horizon, no constraints, so it is not an MPC, the name it had until 2026-12-23. The folder, the scripts (`check_mpc.py`, the dictionary
-`MPC`), what they print and the legends of the figures keep that name.
+horizon, no constraints, so it is not an MPC, the name it had until 2026-12-23. The folder, the names of the scripts (`check_mpc.py`) and
+of what is in them (the dictionary `MPC`) keep that name, and so do the legends of the figures until they are drawn again.
 
 The LQG is in the firmware (`src/core/boiler/BoilerControl`), with the gains computed here. The tools run on the PC. Simulation results, not
 measures, unless said otherwise: the "current" regulator is the PID it replaced. What the machine did with it: "Measured with the LQG".

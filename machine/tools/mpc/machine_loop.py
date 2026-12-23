@@ -26,7 +26,7 @@ def mpc(share=True):
 
 
 class Pid:
-    """The regulator before the MPC, called the same way"""
+    """The regulator before the LQG, called the same way"""
 
     def __init__(self):
         self.c = CurrentPid(SP)
@@ -174,15 +174,15 @@ if __name__ == "__main__":
             print("  %-26s drop %.1f (%.1f) | overshoot %.1f (%.1f) | back %3.0f s, never %d/%d | relay %.0f changes" % (
                 name, a[:, 0].mean(), a[:, 0].max(), a[:, 1].mean(), a[:, 1].max(), np.median(a[:, 2]), np.isinf(a[:, 2]).sum(), len(a),
                 a[:, 3].mean()), flush=True)
-    table("7 coffees x 24 boilers", COFFEES, [("PID", Pid, {}), ("MPC", mpc, {}), ("MPC, end predicted", mpc, dict(cut="predicted"))] + [
-        ("MPC, cut %g s, %+d s" % (c, e), mpc, dict(cut=c, error=e)) for c in (3, 6, 8) for e in (-3, 0, 3)])
-    table("3 blank shots x 24 boilers", BLANKS, [("PID", Pid, {}), ("MPC", mpc, {}), ("MPC, end predicted", mpc, dict(cut="predicted"))])
+    table("7 coffees x 24 boilers", COFFEES, [("PID", Pid, {}), ("LQG", mpc, {}), ("LQG, end predicted", mpc, dict(cut="predicted"))] + [
+        ("LQG, cut %g s, %+d s" % (c, e), mpc, dict(cut=c, error=e)) for c in (3, 6, 8) for e in (-3, 0, 3)])
+    table("3 blank shots x 24 boilers", BLANKS, [("PID", Pid, {}), ("LQG", mpc, {}), ("LQG, end predicted", mpc, dict(cut="predicted"))])
     print("\nCold start from 21 C: within 1 C for good, highest")
-    for name, make in (("PID", Pid), ("MPC", mpc)):
+    for name, make in (("PID", Pid), ("LQG", mpc)):
         r = [run({**p, "Troom": 21.0}, make(), T0=21.0, cold=True, seconds=900)[0] for p in every]
         print("  %-4s" % name, " | ".join("%3.0f s %+.1f" % (stays(T, SP, 1.0), T.max() - SP) for T in r))
     print("\nSteam at 140 C (probe), nominal boiler; 1500 W drawn for 20 s at 400 s")
-    for name, make, full in (("PID + full power", Pid, 1.0), ("MPC + full power", mpc, 1.0), ("MPC alone", mpc, 0.0)):
+    for name, make, full in (("PID + full power", Pid, 1.0), ("LQG + full power", mpc, 1.0), ("LQG alone", mpc, 0.0)):
         T, _, _ = run(NOMINAL, make(), seconds=900, setpoints=[(20.0, 140.0, full)], draw=lambda t: 1500.0 * (400 <= t < 420))
         print("  %-17s 139 C after %3.0f s, %+.1f | after the steam: lowest %.1f, %+.1f" % (
             name, np.argmax(T > 139) * DT - 20, T[:1600].max() - 140, T[1600:].min() - 140, T[1600 + np.argmin(T[1600:]):].max() - 140))
