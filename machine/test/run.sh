@@ -36,18 +36,31 @@ if grep -rnE '#[[:space:]]*define[[:space:]]+(private|protected)' src test tools
   echo "FAIL: the keywords private / protected are redefined (lines above): use a helper and a <Class>TestAccess, see test/README.md"
   exit 1
 fi
-# src/common/model/Profiles.h is generated from docs/profiles/*.json: it must be up to date (skipped if python3 is not usable)
-if python3 -c "import sys" >/dev/null 2>&1; then
-  if python3 tools/profile_to_header.py docs/profiles/current_auto.json docs/profiles/adaptive.json docs/profiles/manual.json docs/profiles/time.json docs/profiles/constant_flow.json docs/profiles/bloom.json docs/profiles/flat_6_bar.json | cmp -s - src/common/model/Profiles.h; then
+# without python3, what needs it says "skip" (tools/check.sh shows these lines)
+PYTHON=yes; python3 -c "import sys" >/dev/null 2>&1 || PYTHON=no
+# src/common/model/Profiles.h is generated from docs/profiles/*.json: it must be up to date. The files are given in the order it has
+# them (its comments), then those it does not have yet
+if [ $PYTHON = yes ]; then
+  profiles=$(tr -d '\r' <src/common/model/Profiles.h | sed -n 's|^// \(docs/profiles/.*\.json\)$|\1|p' | tr '\n' ' ')
+  for f in docs/profiles/*.json; do
+    case " $profiles " in *" $f "*) ;; *) profiles="$profiles $f";; esac
+  done
+  if python3 tools/profile_to_header.py $profiles | cmp -s - src/common/model/Profiles.h; then
     echo "profiles: Profiles.h is up to date"
   else
     echo "FAIL: src/common/model/Profiles.h is not what tools/profile_to_header.py makes from docs/profiles (run it, see its header)"
     exit 1
   fi
+else
+  echo "skip profiles: no python3, Profiles.h is not compared with docs/profiles"
 fi
 for t in test/test_*.cpp; do
   n=$(basename "$t" .cpp)
   if [ $# -gt 0 ]; then case " $* " in *" $n "*) ;; *) continue;; esac; fi
+  if [ "$n" = test_journal_migration ] && [ $PYTHON = no ]; then
+    echo "skip $n: no python3, no image is converted"
+    continue
+  fi
   case "$n" in test_sim_*) d=real;; *) d=mock;; esac
   # no fade of the backlight at a big change of the screen (steaming, standby): the new screen is drawn at once; test_backlight has its own
   EXTRA="-DBACKLIGHT_FADE_OUT_MS=0UL -DBACKLIGHT_FADE_IN_MS=0UL"
@@ -138,7 +151,7 @@ for n in $names; do
          g++ "$B/$n.o" $O -o "$B/$n" 2>>"$B/$n.log"; then
       # the images of the old layout it writes are converted by the tool, then it reads what came out
       set --   # (the arguments of the test)
-      if [ "$n" = test_journal_migration ] && python3 -c "import sys" >/dev/null 2>&1; then
+      if [ "$n" = test_journal_migration ]; then
         mkdir -p "$B/images" && "$B/$n" --old "$B/images"
         for old in "$B"/images/*.old "$B/images/full.new"; do
           name=$(basename "$old" .old); [ "$name" = full.new ] && name=again

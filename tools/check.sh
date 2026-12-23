@@ -86,6 +86,7 @@ step_tests() {
   # 1. host tests: the summary line of each failing test only
   if sh test/run.sh >"$LOG/tests.log" 2>&1; then
     echo "ok   tests ($(grep -c "ALL OK\|all passed" "$LOG/tests.log") files)"
+    grep "^skip " "$LOG/tests.log"   # what could not be checked on this PC
   else
     fail "tests" "$LOG/tests.log" "FAIL|BUILD FAILED|error" 30
     for exe in $(grep -oE "^test_[a-z_]+: .*FAIL" "$LOG/tests.log" | cut -d: -f1); do
