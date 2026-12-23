@@ -16,7 +16,7 @@ struct ProfileValues {
   float loss;
 };
 // How the drop of the main screen shows the water of the tank (Settings::waterLook)
-enum WaterLook : uint8_t { WATER_LOOK_NUMBER, WATER_LOOK_FILL };
+enum WaterLook : uint8_t { WATER_LOOK_FILL, WATER_LOOK_NUMBER };   // the first one is the default
 
 static const uint8_t PROFILE_SLOTS = 9;   // the slots 0..8: one digit in "s @<slot>" (console/ConsoleCommands.cpp, the app)
 
@@ -48,7 +48,7 @@ struct Settings {
   // The water level sensor of the tank (drivers/WaterLevel.h): of no use without it
   int16_t tankFullMm;            // mm, from the sensor to the water at 100 %
   int16_t tankEmptyMm;           // mm, at 0 %
-  int16_t waterLook;             // WaterLook: the percentage in the drop, or the drop that fills
+  int16_t waterLook;             // WaterLook: the drop that fills, or the percentage in it
 
   int16_t timeSeconds;           // s, the duration of the "Time" profile (set on the machine, stored apart: TIME_SECONDS_ADDRESS)
 

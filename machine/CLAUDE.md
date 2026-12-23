@@ -190,7 +190,7 @@ Screen
   (weighed: within a phase), whatever the estimate of the loss becomes; it is erased as soon as what ran
   ends. The ring must stay clear of everything (`eraseZone()` stops at its inner circle): the content stays within 100 px of the
   middle, but for the graph of the result, cut at 110 px (`GRAPH_RADIUS`, asked by the user), and the name of the profile (105 px).
-- The drop holds the level of the tank (a number or the water, `waterlook`), nothing without the sensor. At 0 % it blinks as for the
+- The drop holds the level of the tank (the water that fills it, or a number: `waterlook`), nothing without the sensor. At 0 % it blinks as for the
   no-water error and nothing that needs water starts (`MachineControl::tankEmpty()`: extraction, flush, warm up, steaming mode,
   cooldown). The level never stops what runs, and refuses nothing without a valid reading.
 - The profile in use is shown by its NAME at the top of the main screen, never by a number in the drop. Nothing draws nor erases on the

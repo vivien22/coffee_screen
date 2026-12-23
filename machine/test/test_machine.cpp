@@ -3521,7 +3521,7 @@ static void waterLevel(){
   // 0 %: the drop blinks as for the no-water error, without that error
   CHECK(dropBlinking(screenOf(m)) && !m.snapshot().noWaterError);
   unsigned long hidden=0, shown=0;
-  for(int i=0;i<400 && !shown;i++){ calls.clear(); pass(); if(has("drop(0,0,1,0)")) hidden=t; else if(hidden && has("drop(0,1,1,0)")) shown=t; }
+  for(int i=0;i<400 && !shown;i++){ calls.clear(); pass(); if(has("drop(0,0,2,0)")) hidden=t; else if(hidden && has("drop(0,1,2,0)")) shown=t; }   // (2: the drop that fills, by default)
   CHECK(hidden && shown-hidden==DROP_BLINK_MS);
   // and the pump is refused, whatever the user asks: an extraction of any profile, a flush, a warm up. The drop goes on blinking.
   auto level=[&](long um){ stubWaterSensor.micrometres=um; for(int i=0;i<4000;i++) pass(); };
@@ -3578,7 +3578,8 @@ static void waterLevel(){
   CHECK(m.snapshot().waterPercent==0);
   // the tank is filled: the drop stays on, with its level
   stubWaterSensor.micrometres=90000; calls.clear(); for(int i=0;i<4000;i++) pass();
-  CHECK(!dropBlinking(screenOf(m)) && has("drop(0,1,1,80)"));
+  CHECK(!dropBlinking(screenOf(m)) && has(("drop(0,1,2,"+std::to_string(dropWaterRows(80))+")").c_str()));
+  calls.clear(); Serial.in="s waterlook 1\n"; for(int i=0;i<40;i++) pass(); CHECK(has("drop(0,1,1,80)"));   // the number is the option
   stubWaterSensor.micrometres=250000; for(int i=0;i<4000;i++) pass();
 
   // the command l

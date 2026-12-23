@@ -692,7 +692,9 @@ entries: add the new one and mark the old one superseded.
   (`waterlook`), always in the orange of the icons; the outline of the icon does not change and the water keeps from it the gap of the
   thermometer. No low threshold: 0 % is the error, shown by the drop that blinks "as the software does" (the 600 ms of the no-water
   error, the whole drop, no fade). (It was a sign only: superseded the same day, below.) Choices of the assistant: the number
-  is the look by default; the drop is drawn again only when the number or the row of water changes.
+  is the look by default (superseded the same day, below); the drop is drawn again only when the number or the row of water changes.
+- **2026-12-23, decided by the user: the drop that fills is the look by default**, the number is the option. `waterlook` 0 = filling,
+  1 = number: the values were swapped (no board had them yet), so 0 and a blank byte both give the default.
 - **2026-12-23, decided by the user: at 0 % the drop blinks and the pump is refused** ("à 0% on clignote et on bloque l'extraction. Je
   veux refuser le départ pompe"), **the steaming mode and the cooldown too** ("bloque aussi la vapeur et le refroidissement à 0 %").
   Only with a valid reading of a sensor that is there. Choices of the assistant: only the starts are refused, nothing that runs is

@@ -99,7 +99,7 @@ static void loadWater(Settings &settings, bool written) {
   uint8_t record[WATER_SETTINGS_SIZE];
   flashGet(WATER_SETTINGS_ADDRESS, record, sizeof(record));
   settings.tankFullMm = within(written ? record[0] : -1, WATER_LEVEL_FULL_MIN_MM, WATER_LEVEL_FULL_MAX_MM, WATER_LEVEL_FULL_MM);
-  settings.waterLook = within(written ? record[1] : -1, WATER_LOOK_NUMBER, WATER_LOOK_FILL, WATER_LOOK_NUMBER);
+  settings.waterLook = within(written ? record[1] : -1, WATER_LOOK_FILL, WATER_LOOK_NUMBER, WATER_LOOK_FILL);
   settings.tankEmptyMm = within(written ? record[2] | record[3] << 8 : -1, WATER_LEVEL_EMPTY_MIN_MM, WATER_LEVEL_EMPTY_MAX_MM, WATER_LEVEL_EMPTY_MM);
 }
 

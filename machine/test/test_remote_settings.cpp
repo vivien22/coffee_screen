@@ -93,7 +93,7 @@ int main() {
   CHECK(Serial.out.find("SET tankfull") > Serial.out.find("MACHINE\n"));
   CHECK(setRemoteSetting(s, "tankfull", "60") == REMOTE_OK && s.tankFullMm == 60);
   CHECK(setRemoteSetting(s, "tankempty", "159") == REMOTE_OUT_OF_RANGE && s.tankEmptyMm == WATER_LEVEL_EMPTY_MM);
-  CHECK(setRemoteSetting(s, "waterlook", "1") == REMOTE_OK && s.waterLook == WATER_LOOK_FILL);
+  CHECK(setRemoteSetting(s, "waterlook", "1") == REMOTE_OK && s.waterLook == WATER_LOOK_NUMBER);
 
   // changes
   CHECK(setRemoteSetting(s, "temp", "95") == REMOTE_OK && s.temperature == 95);

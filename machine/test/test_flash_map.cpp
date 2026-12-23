@@ -194,7 +194,7 @@ static void buildRemote(const Settings &standard) {
   add(ofField([](Settings &x, int16_t v) { x.boiler = v == ONE; }, true), "set", "Bo", "Boiler on or off", "1 byte, 0xB0 = off",
       standard.boiler ? "on" : "off");
   add(ofField([](Settings &x, int16_t v) { x.tankFullMm = v; }, true), "set", "Full", "Water tank: distance when full", "1 byte, mm", number(standard.tankFullMm));
-  add(ofField([](Settings &x, int16_t v) { x.waterLook = v; }, true), "set", "Look", "Water tank: look of the drop (0 = number, 1 = filling)", "1 byte", number(standard.waterLook));
+  add(ofField([](Settings &x, int16_t v) { x.waterLook = v; }, true), "set", "Look", "Water tank: look of the drop (0 = filling, 1 = number)", "1 byte", number(standard.waterLook));
   add(ofField([](Settings &x, int16_t v) { x.tankEmptyMm = v; }, true), "set", "Empty", "Water tank: distance when empty", "2 bytes, mm", number(standard.tankEmptyMm));
 }
 
@@ -284,7 +284,7 @@ static void testReadBack() {
   Settings s = store.load();
   s.flush = 7; s.warm = 77; s.steamingTemperature = 131; s.timeSeconds = 44;
   s.tempOffset = 3; s.standbyMinutes = 41; s.steamTimeoutMinutes = 9; s.scaleStopGain = 6; s.flowStopGain = 4; s.screenOffMinutes = 12; s.boiler = 0;
-  s.tankFullMm = 63; s.tankEmptyMm = 311; s.waterLook = WATER_LOOK_FILL;
+  s.tankFullMm = 63; s.tankEmptyMm = 311; s.waterLook = WATER_LOOK_NUMBER;
   for (int i = 0; i < PROFILE_SLOTS; i++) {
     s.stored[i].temperature = 85 + i;
     s.stored[i].volume = 30 + i;
@@ -313,7 +313,7 @@ static void testReadBack() {
   CHECK(r.flush == 7 && r.warm == 77 && r.steamingTemperature == 131 && r.timeSeconds == 44 && r.profile == s.profile);
   CHECK(r.tempOffset == 3 && r.standbyMinutes == 41 && r.steamTimeoutMinutes == 9 && r.scaleStopGain == 6 && r.flowStopGain == 4);
   CHECK(r.screenOffMinutes == 12 && r.boiler == 0);
-  CHECK(r.tankFullMm == 63 && r.tankEmptyMm == 311 && r.waterLook == WATER_LOOK_FILL);
+  CHECK(r.tankFullMm == 63 && r.tankEmptyMm == 311 && r.waterLook == WATER_LOOK_NUMBER);
   for (int i = 0; i < PROFILE_SLOTS; i++) {
     CHECK(r.stored[i].temperature == 85 + i && r.stored[i].volume == 30 + i && r.stored[i].loss == 20.5f + i);
   }
@@ -352,7 +352,7 @@ static void testBeforeTheTank() {
   const int ops = EEPROM.blockOps;
   Settings r = store.load();
   CHECK(r.flush == 7 && r.tempOffset == 3 && r.temperature == 88 && EEPROM.blockOps == ops);
-  CHECK(r.tankFullMm == WATER_LEVEL_FULL_MM && r.tankEmptyMm == WATER_LEVEL_EMPTY_MM && r.waterLook == WATER_LOOK_NUMBER);
+  CHECK(r.tankFullMm == WATER_LEVEL_FULL_MM && r.tankEmptyMm == WATER_LEVEL_EMPTY_MM && r.waterLook == WATER_LOOK_FILL);
 
   // One is set: one operation, and the save of the other settings keeps it
   r.tankEmptyMm = 300;

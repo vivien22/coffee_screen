@@ -55,7 +55,7 @@ static const RemoteItem ITEMS[] = {
   {"steamtimeout", &Settings::steamTimeoutMinutes, 1,  0,                 STEAM_TIMEOUT_MINUTES_MAX,    0, SCOPE_MACHINE},
   {"tankfull",     &Settings::tankFullMm,          1,  WATER_LEVEL_FULL_MIN_MM,  WATER_LEVEL_FULL_MAX_MM,  0, SCOPE_TANK},
   {"tankempty",    &Settings::tankEmptyMm,         1,  WATER_LEVEL_EMPTY_MIN_MM, WATER_LEVEL_EMPTY_MAX_MM, 0, SCOPE_TANK},
-  {"waterlook",    &Settings::waterLook,           1,  WATER_LOOK_NUMBER, WATER_LOOK_FILL,              0, SCOPE_TANK},
+  {"waterlook",    &Settings::waterLook,           1,  WATER_LOOK_FILL, WATER_LOOK_NUMBER,              0, SCOPE_TANK},
   {"flowgain",     &Settings::flowStopGain,        10, 0,                 STOP_GAIN_MAX_TENTHS,         0, SCOPE_MACHINE},
   {"scalegain",    &Settings::scaleStopGain,       10, 0,                 STOP_GAIN_MAX_TENTHS,         0, SCOPE_MACHINE},
 };
@@ -186,7 +186,7 @@ static int16_t defaultOf(const Settings &settings, const RemoteItem &item) {
   if (item.field == &Settings::scaleStopGain) return SCALE_STOP_GAIN_TENTHS;
   if (item.field == &Settings::tankFullMm) return WATER_LEVEL_FULL_MM;
   if (item.field == &Settings::tankEmptyMm) return WATER_LEVEL_EMPTY_MM;
-  if (item.field == &Settings::waterLook) return WATER_LOOK_NUMBER;
+  if (item.field == &Settings::waterLook) return WATER_LOOK_FILL;
   if (item.field == &Settings::boiler) return 1;
   return 0;   // prepump: the level of the profile
 }

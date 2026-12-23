@@ -578,7 +578,7 @@ without a valid record takes the values of its JSON (the layouts of before the r
 | `standby`, `steamtimeout` | standby, and end of the steaming mode, after this many minutes without action (0 = never) | 0 to 240, 0 to 60 | 30, 5 |
 | `screenoff` | the screen goes off this many minutes after the standby began (0 = never) | 0 to 240 | 10 |
 | `tankfull`, `tankempty` | [water level of the tank](#the-water-level-of-the-tank-2026-12-23): the distance from the sensor to the water at 100 % and at 0 %, mm. Listed (so shown by the page) only when the sensor was detected, as the next one | 20 to 150, 160 to 450 | 50, 250 |
-| `waterlook` | the drop of the screen: 0 = the percentage in it, 1 = it fills with the level | 0 or 1 | 0 |
+| `waterlook` | the drop of the screen: 0 = it fills with the level, 1 = the percentage in it | 0 or 1 | 0 |
 | `boiler` | 1 = the boiler heats, 0 = it never heats, even after a restart (to leave the machine on during the development); the button "Boiler On/Off" at the top of the home page of the app and of the bridge page switches it (not listed in the Settings tab) | 0 or 1 | 1 |
 
 `prepump`, `pretimeout`, `offset`, `standby`, `screenoff` and `steamtimeout` are only set this way: `TEMPERATURE_OFFSET`,
@@ -1420,12 +1420,12 @@ Optional: a Joy-IT **SEN-US01** (an HC-SR04P board) above the tank, in its **I2C
   measures again.
 - **The level** goes from 0 % (the distance "empty", 250 mm by default) to 100 % (the distance "full", 50 mm), in a straight line. It is made of the median of
   the last 5 distances, and a change of one point is ignored (the sensor is accurate to 2 %); 0 and 100 % are always reached.
-- **On the screen** the level is in the drop, always in the orange of the icons, in every state of the main screen. The setting `waterlook`
-  chooses between the **percentage** (without the % sign, smaller for 100) and the drop that **fills**: the water goes from the bottom of
-  its inside to its tip in proportion to the height (23 rows), with the same gap to the outline as in the thermometer. Without the sensor,
+- **On the screen** the level is in the drop, always in the orange of the icons, in every state of the main screen. By default
+  the drop **fills**: the water goes from the bottom of its inside to its tip in proportion to the height (23 rows), with the same gap to
+  the outline as in the thermometer. The setting `waterlook` = 1 shows the **percentage** instead (without the % sign, smaller for 100). Without the sensor,
   or when the level is not known, the drop is empty.
 
-  ![percentage](images/water-number.png) ![filling](images/water-filling.png)
+  ![filling](images/water-filling.png) ![percentage](images/water-number.png)
 - **At 0 % the drop blinks** as for the no-water error (hidden at once, then 600 ms shown, 600 ms hidden, no fade: `DROP_BLINK_MS`), **and nothing that
   needs water starts** (`MachineControl::tankEmpty()`): no extraction whatever the profile, no flush, no warm up, no steaming mode; the
   steaming mode is left without the cooldown, no pump runs and the boiler cools by itself, its heater off. The pushes still wake the
