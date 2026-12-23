@@ -7,6 +7,7 @@
 #include <cstdlib>
 #include "src/common/config/Config.h"
 #include "src/user/display/Display.h"
+#include "src/user/display/DisplayText.h"   // mixColors()
 #include "src/user/display/Layout.h"
 #include "src/common/model/Profiles.h"   // the short names of the profiles (PROFILE_LIST)
 #include "TestSupport.h"
@@ -143,6 +144,35 @@ int main() {
     CHECK(std::abs((name.x0 + name.x1) / 2 - 120) <= 3);
     CHECK(insideTheRoundScreen() && onlyColorsOf(COLOR_TEXT));   // (nothing of the longer name is left)
   }
+  // The two lines over a past coffee: centred, one colour, inside their zones (so another text leaves nothing of them), over the graph and
+  // clear of the ring; the longest name is replaced by a short one, then by none
+  {
+    float farthestNumber = 0, farthestProfile = 0;
+    const auto linesOf = [&](uint8_t number, const char *profile) {
+      drawPastCoffeeLines(number, profile);
+      const Ink top = inkIn(0, 0, 240, PAST_PROFILE_ZONE_Y), under = inkIn(0, PAST_PROFILE_ZONE_Y);
+      CHECK(top.valid && std::abs(top.x0 + top.x1 - 240) <= 3 && top.y0 >= PAST_NUMBER_ZONE_Y && top.y1 <= PAST_PROFILE_ZONE_Y);
+      CHECK(top.x0 >= PAST_NUMBER_ZONE_X && top.x1 <= PAST_NUMBER_ZONE_X + PAST_NUMBER_ZONE_WIDTH);
+      CHECK(under.valid == (profile != nullptr));
+      if (under.valid) {
+        CHECK(std::abs(under.x0 + under.x1 - 240) <= 3 && under.y1 <= PAST_PROFILE_ZONE_Y + PAST_PROFILE_ZONE_HEIGHT && under.y1 < GRAPH_Y);
+        CHECK(under.x0 >= PAST_PROFILE_ZONE_X && under.x1 <= PAST_PROFILE_ZONE_X + PAST_PROFILE_ZONE_WIDTH);
+      }
+      CHECK(onlyColorsOf(mixColors(COLOR_BG, COLOR_TEXT, TOP_NAME_LEVEL)));
+      for (int y = 0; y < GRAPH_Y; y++) for (int x = 0; x < 240; x++) if (frameBuffer[y * 240 + x] != COLOR_BG) {
+        const float r = sqrtf((x - 119.5f) * (x - 119.5f) + (y - 119.5f) * (y - 119.5f));
+        float &farthest = y < PAST_PROFILE_ZONE_Y ? farthestNumber : farthestProfile;
+        if (r > farthest) farthest = r;
+      }
+    };
+    beginDisplay();
+    for (int number = 0; number < 256; number++) linesOf((uint8_t)number, "Ascaso 1/3");
+    for (int i = 0; i < (int)(sizeof(PROFILE_LIST) / sizeof(PROFILE_LIST[0])); i++) linesOf(245, PROFILE_LIST[i]->shortName);
+    linesOf(7, nullptr);
+    printf("past coffee: the number up to %.1f px from the centre, the profile %.1f\n", farthestNumber, farthestProfile);
+    CHECK(farthestNumber <= 107.0f && farthestProfile <= 100.0f);   // (the ring starts at 112)
+  }
+
   CHECK(profileNameWidth("Ascaso 1/3") > profileNameWidth("Ascaso 13"));   // the slash has a glyph
   beginDisplay(); drawProfileName("WWWWWWWWWWW", false); CHECK(count(COLOR_BG) == 240 * 240);   // too wide: not drawn
   beginDisplay(); drawProfileTitle();

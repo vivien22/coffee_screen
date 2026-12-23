@@ -161,6 +161,9 @@ void drawCompactHeaterIndicator(bool visible);
 // the dotted line of 9 bar, over the grey area of its setpoint (filled down to 0 bar; none where it is 0). total: the samples the whole
 // width stands for, those of the curve or more (the rest stays empty on the right). Nothing is drawn beyond GRAPH_RADIUS. eraseAround: what the top of the screen held around it is erased first (not over another graph).
 void drawPressureGraph(const PressureCurve &curve, uint16_t total, bool eraseAround);
+// The two lines over the graph of a past coffee, small and dim: its number in the journal ("#245"), the short name of the profile it ran
+// (nullptr: not known, no second line). They replace those of another coffee; drawCompactIcons() erases them with the graph.
+void drawPastCoffeeLines(uint8_t number, const char *profile);
 // The pressure under STEAM in the steaming screen, centered; shown false erases it
 void drawSteamPressure(float bar, bool valid, bool shown);
 

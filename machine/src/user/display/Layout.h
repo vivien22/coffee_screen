@@ -26,7 +26,8 @@
 #define DROP_NUMBER_BASELINE          (ICON_DROP_Y + 33)
 // Progress arc (AUTO extraction): a ring along the edge of the round screen, drawn clockwise from 12 o'clock in ARC_SEGMENTS steps (Config.h).
 // The content stays 12 px inside it: its farthest point is the end of the tags FLUSH / WARM, at 100 from the middle (test_arc).
-// ONE exception, asked by the user (2026-12-23): the graph of the result (GRAPH_* below) uses the width of the screen, up to GRAPH_RADIUS.
+// Two exceptions, asked by the user (2026-12-23): the graph of the result (GRAPH_* below) uses the width of the screen, up to GRAPH_RADIUS;
+// the corners of the number of a past coffee (PAST_NUMBER_*).
 #define ARC_OUTER_RADIUS              120.0f   // the screen is 240 px wide: its edge is at 120
 #define ARC_WIDTH                     8.0f    // the inner edge is at 112 from the middle
 #define ARC_BRIGHTNESS_PERCENT        100     // the arc has the color of the icons (below 100 = darker)
@@ -123,6 +124,22 @@
 #define GRAPH_DOTTED_BAR              9     // the dotted line across the graph
 #define GRAPH_DOTS_LEVEL              5     // its color: 5/16 of the way from the background to the text (30 % once in RGB565)
 #define GRAPH_AREA_LEVEL              2     // the area under the setpoint: 2/16, the 13 % validated on the screen by the user 2026-12-22
+
+// ---------- A past coffee: its number in the journal, then the profile it ran, over the graph (asked by the user 2026-12-23) ----------
+// FontTopName, 12 px, centred, on two lines: the ink is on the rows 16 to 25, then 30 to 42. The number is so high that its corners are at
+// 104 px from the middle: beyond the 100 px of the content, 8 px inside the ring.
+#define PAST_NUMBER_BASELINE          26
+#define PAST_PROFILE_BASELINE         40
+#define TOP_NAME_LEVEL                7     // their color: 7/16 of the way from the background to the text (45 % asked)
+// The zone of each line, erased around another text. The one of the profile is inside COMPACT_ZONE, the one of the number just over it.
+#define PAST_NUMBER_ZONE_X            98
+#define PAST_NUMBER_ZONE_Y            16
+#define PAST_NUMBER_ZONE_WIDTH        44
+#define PAST_NUMBER_ZONE_HEIGHT       12
+#define PAST_PROFILE_ZONE_X           70
+#define PAST_PROFILE_ZONE_Y           28
+#define PAST_PROFILE_ZONE_WIDTH       100
+#define PAST_PROFILE_ZONE_HEIGHT      16
 
 // The steaming screen: the pressure under STEAM, centered
 #define STEAM_PRESSURE_BASELINE       198

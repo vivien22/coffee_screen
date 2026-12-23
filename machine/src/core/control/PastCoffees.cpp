@@ -73,6 +73,8 @@ void PastCoffees::readSelected() {
     dropSelected();   // the one before it is tried in the next pass
     return;
   }
+  coffee_.number = line.sequence;
+  coffee_.profile = line.profile;
   coffee_.grams = line.weighed;
   coffee_.volumeTenths = line.cupTenths;
   coffee_.durationSeconds = line.duration;

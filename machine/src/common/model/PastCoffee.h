@@ -14,6 +14,8 @@ struct PastCoffee {
   bool open = false;           // past coffees are being looked at: the turns go from one to another, a push of the encoder ends it
   bool ready = false;          // the one selected has been read: the values below are its own. Until then the screen keeps what it shows.
   uint8_t changes = 0;         // how many were read (wraps around): another count, another coffee to show
+  uint8_t number = 0;          // its number in the journal (it wraps at 256)
+  uint8_t profile = 0;         // the slot of the profile it ran, perhaps one this firmware does not know
   bool grams = false;          // it was weighed by the scale: g, not ml
   uint16_t volumeTenths = 0;   // in the cup, tenths of ml or of g, as its line of the journal has it
   uint16_t durationSeconds = 0;

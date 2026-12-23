@@ -624,7 +624,8 @@ entries: add the new one and mark the old one superseded.
 - **2026-12-23, choices of the assistant for that recall, to be confirmed by the user.** Over the result of a coffee just made, that
   result is the most recent place of the same list: left goes to the coffee before it, right opens the profile screen. The list is the
   one of "the previous coffee" (a pressure curve, 10 s or more, any profile); empty, a left turn does nothing. The other gestures close
-  the recall and do what they do at rest. Nothing says which coffee it is. The rows fade as at a return to ready, the graph does not.
+  the recall and do what they do at rest. Nothing says which coffee it is (superseded the same day: its number
+  and its profile, end of this list). The rows fade as at a return to ready, the graph does not.
   A turn to the right opens the profile screen only `PAST_COFFEE_TURN_END_MS` (500 ms) after the clicks that closed the recall. A result
   left for a recall does not come back. The weight is in whole grams, as the journal keeps it (superseded the same day: to the tenth, the
   journal keeps it now, section 6).
@@ -648,6 +649,13 @@ entries: add the new one and mark the old one superseded.
 - **2026-12-23, decided by the user on a picture: the graph is 6 px lower**, y 50 to 85, for a result as for a past coffee: it does not jump
   from one to the other, and leaves the room of two lines of text above a past coffee. Same width and same circle: its top row is
   170 px wide in place of 160, 13 rows stay empty above the zone of the volume. Nothing more is drawn above the graph of a result.
+- **2026-12-23, decided by the user on a picture: a past coffee says which one it is**, on two centred lines over its graph, small and dim: its
+  number in the journal ("#245"), then the name of the profile IT ran, not the one in use. 12 px, 45 % of the text, baselines at 26 and 40.
+  A slot this firmware does not know: the number alone. Nothing over the graph of a result.
+- **2026-12-23, choices of the assistant for these lines.** The font (`FontTopName`), its size and its color (`TOP_NAME_LEVEL`) are those
+  of the name of the profile on the main screen, made the same day on the branch `water-level`; the '#' is added at the code ';'. They
+  belong to the graph (`PressureGraph`): drawn in the pass that draws it, erased with it, no fade; so none with "ERR". The corners of
+  the number are at 104 px from the middle, beyond the 100 px of the content: 8 px remain to the ring.
 - **2026-12-04.** The letters O, D, N of COOLDOWN were spliced into `FontTag` (a full regeneration changes other glyphs).
 - **Measured on the board.** 311 ms of black screen between the welcome picture and the real screen, 193 ms of which are the first
   values.

@@ -370,6 +370,14 @@ A flush over the result shows its own rows, then the result comes back with its 
 At rest, a **turn of the encoder to the left** shows the last coffee again as its result looked: its weight (g) or volume (ml), its
 duration, the graph of its pressure and, in grey, its setpoint (asked by the user 2026-12-23).
 
+<img src="images/past-coffee.png" width="200">
+
+Two small dim lines over the graph say which coffee it is: its **number in the journal** ("#245", the one of the journal page; it goes
+from 0 to 255, then starts again) and, under it, the **name of the profile** it ran, as the profile screen shows it. A profile this firmware does not have
+leaves the number alone. The lines (`FontTopName`, 12 px, 7/16 of the way from the background to the color of the text) are drawn and
+erased with the graph, at once, without a fade; the result of a coffee just made does not have them. The corners of the number are at
+104 px from the middle, 8 px inside the ring. On a fault of the temperature probe "ERR" takes the place of the graph and of the lines.
+
 - Each further click to the left shows the coffee before; the oldest one stays. A click to the right goes back towards the most
   recent, and one more from there goes back to the rest screen. The profile screen does not open in the same gesture: the turns to the
   right do nothing until they have paused for `PAST_COFFEE_TURN_END_MS` (500 ms).

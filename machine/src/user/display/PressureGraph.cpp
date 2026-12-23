@@ -8,6 +8,7 @@ void PressureGraph::show(const PressureCurve &curve, uint16_t total, bool awaite
   if (!curve.makesLine()) {
     curve_ = PressureCurve();
     drawn_ = false;
+    past_ = false;
     return;
   }
 
@@ -19,6 +20,13 @@ void PressureGraph::show(const PressureCurve &curve, uint16_t total, bool awaite
   total_ = total;
 }
 
+void PressureGraph::showPastCoffee(uint8_t number, const char *profile) {
+  past_ = true;
+  pastNumber_ = number;
+  pastProfile_ = profile;
+  drawn_ = false;
+}
+
 void PressureGraph::leavePlace() {
   drawn_ = false;
   onScreen_ = false;
@@ -28,6 +36,9 @@ void PressureGraph::leavePlace() {
 void PressureGraph::draw() {
   const uint32_t start = micros();
   drawPressureGraph(curve_, total_, !onScreen_);
+  if (past_) {
+    drawPastCoffeeLines(pastNumber_, pastProfile_);
+  }
   drawMicros_ = micros() - start;
   drawn_ = true;
   onScreen_ = true;

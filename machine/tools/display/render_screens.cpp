@@ -114,6 +114,9 @@ int main(int argc, char **argv) {
   { ScreenRig sc; ready(sc); sc.showExtractionStarted(); sc.showExtractionProgress(263, 19); sc.showWaterSent(76, 5.0f); redraw(sc); save("auto-running"); }
   { ScreenRig sc; ready(sc); sc.showExtractionStarted(); sc.showExtractionProgress(401, 31);
     PressureCurve curve = usualCurve(); curve.setpoints = adaptiveSetpoints(); sc.showPressureGraph(curve, curve.count); redraw(sc); save("auto-result"); }
+  // The same coffee shown again later: its number in the journal and its profile over the graph
+  { ScreenRig sc; ready(sc); sc.showVolumeInGrams(true); sc.showPastCoffee(364, 31, true, 245, "Const Flow");
+    PressureCurve curve = usualCurve(); sc.showPressureGraph(curve, curve.count); redraw(sc); save("past-coffee"); }
   { ScreenRig sc; ready(sc); sc.showExtractionStarted(); sc.showFlush(401, 4, true, true); sc.showArcProgress(0.2f); redraw(sc); save("auto-flushing"); }
   // Weighed by the scale: the volume is in g
   { ScreenRig sc; ready(sc); sc.showVolumeInGrams(true); sc.showExtractionStarted(); sc.showExtractionProgress(314, 24); sc.showWeight(314); sc.showWaterSent(70, 5.0f);

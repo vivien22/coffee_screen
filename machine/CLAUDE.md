@@ -151,7 +151,7 @@ Gestures
 - Encoder: a turn to the RIGHT at rest (also over the result) opens the profile screen, the first turn without changing the profile
   (both directions choose there); a short push there validates, a long one does nothing. A turn to the LEFT at rest (also over the
   result) recalls the last coffee as its result looked, further left the ones before it, right back towards the most recent, then the
-  rest screen (not the profiles in the same gesture). A recall lasts 30 s after the last action; a short push closes it and does not
+  rest screen (not the profiles in the same gesture). Its number in the journal and the profile it ran are over its graph. A recall lasts 30 s after the last action; a short push closes it and does not
   tare; any other gesture closes it and does what it does at rest. A long push elsewhere enters / leaves the settings mode (only when nothing runs). A short push at rest
   tares the scale. During an extraction only the temperature can be changed, and a long or a double push does nothing.
 - Settings mode: navigation (a turn moves to the next / previous parameter, shown large, not blinking; the ring has one part per
@@ -189,7 +189,7 @@ Screen
 - The progress arc moves from the start, does not stop during the wait of the pre-infusion and never goes back within an extraction
   (weighed: within a phase), whatever the estimate of the loss becomes; it is erased as soon as what ran
   ends. The ring must stay clear of everything (`eraseZone()` stops at its inner circle): the content stays within 100 px of the
-  middle, but for the graph of the result, cut at 110 px (`GRAPH_RADIUS`, asked by the user).
+  middle, but for the graph of the result, cut at 110 px (`GRAPH_RADIUS`), and the number of a past coffee over it (104 px), both asked by the user.
 - Every text is drawn by `putText()` (no `tft.print()` / `setFont` / `setCursor`); digits are opaque fixed-width cells.
 - Limits that keep the layout valid: volume <= 99, pre-infusion <= 50, wait <= 30 s, flush <= 10 s.
 

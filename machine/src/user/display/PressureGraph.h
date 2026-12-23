@@ -21,8 +21,9 @@ class PressureGraph {
     // makes no line (none, or a single sample) is no graph. awaited: another curve is being read, the graph waits for it. Call it on
     // every pass: only a change is drawn.
     void show(const PressureCurve &curve, uint16_t total, bool awaited);
-    // The next curve shown is another one, even with as many samples: it is drawn
-    void redraw() { drawn_ = false; }
+    // The next curve shown is the one of this past coffee: it is drawn, even with as many samples as the last one, with two lines over it,
+    // the number of the coffee in the journal and the profile it ran (nullptr: not known). They go with the curve.
+    void showPastCoffee(uint8_t number, const char *profile);
     void clear() { show(PressureCurve(), 0, false); }
 
     bool wanted() const { return curve_.tenths != nullptr; }
@@ -41,6 +42,9 @@ class PressureGraph {
   private:
     PressureCurve curve_;
     bool awaited_ = false;
+    bool past_ = false;               // the curve is the one of a past coffee, with its two lines
+    uint8_t pastNumber_ = 0;
+    const char *pastProfile_ = nullptr;
     uint16_t total_ = 0;
     bool drawn_ = false;
     bool onScreen_ = false;     // a graph is on the screen (perhaps not the one wanted now): it can be drawn over

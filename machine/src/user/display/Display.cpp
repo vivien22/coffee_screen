@@ -254,52 +254,80 @@ static void nameCodes(const char *name, char *codes, uint8_t size) {
   codes[n] = '\0';
 }
 
+// The width of a text by its advances
+static int16_t widthOf(const GFXfont *font, const char *codes) {
+  int16_t width = 0;
+  for (const char *c = codes; *c; c++) {
+    width += pgm_read_byte(&glyphOf(font, *c)->xAdvance);
+  }
+  return width;
+}
+
 int16_t profileNameWidth(const char *name) {
   char codes[12];
   nameCodes(name, codes, sizeof(codes));
-  int16_t width = 0;
-  for (const char *c = codes; *c; c++) {
-    width += pgm_read_byte(&glyphOf(FONT_NAME, *c)->xAdvance);
-  }
-  return width;
+  return widthOf(FONT_NAME, codes);
 }
 
 // "PROFILE" in the letters of the tags (FontTag codes: P R O F I L E), centred by its advances
 void drawProfileTitle() {
   static const char codes[] = "01>7582";
-  int16_t width = 0;
-  for (const char *c = codes; *c; c++) {
-    width += pgm_read_byte(&glyphOf(FONT_TAG, *c)->xAdvance);
-  }
-  putText(FONT_TAG, 120 - width / 2, PROFILE_TITLE_BASELINE, COLOR_TAG, reinterpret_cast<Text>(codes));
+  putText(FONT_TAG, 120 - widthOf(FONT_TAG, codes) / 2, PROFILE_TITLE_BASELINE, COLOR_TAG, reinterpret_cast<Text>(codes));
 }
 
-// erase: another name replaces the one on the screen. Only what is AROUND the rectangle of the new name is erased, the name itself
-// is an opaque block: no blank moment, even when the profiles scroll fast.
+// A text centred on the screen in place of the one its zone holds. Only what is AROUND the rectangle of the new one is erased, the text
+// itself is an opaque block: no blank moment. A text without ink leaves the zone empty.
+struct TextZone {
+  int16_t x, y, width, height;
+};
+static void replaceText(const GFXfont *font, int16_t baseline, uint16_t color, const char *codes, const TextZone &zone) {
+  const int16_t x = 120 - widthOf(font, codes) / 2;
+  // (on the board putText() reads its text with pgm_read_byte(), which reads the RAM as well on the R4)
+  const Text text = reinterpret_cast<Text>(codes);
+
+  int16_t left, top, right, bottom;
+  if (!textBox(font, x, baseline, text, left, top, right, bottom)) {
+    screen().fillRect(zone.x, zone.y, zone.width, zone.height, COLOR_BG);
+    return;
+  }
+
+  const int16_t zoneRight = zone.x + zone.width;
+  const int16_t zoneBottom = zone.y + zone.height;
+  screen().fillRect(zone.x, zone.y, zone.width, top - zone.y, COLOR_BG);
+  screen().fillRect(zone.x, bottom, zone.width, zoneBottom - bottom, COLOR_BG);
+  screen().fillRect(zone.x, top, left - zone.x, bottom - top, COLOR_BG);
+  screen().fillRect(right, top, zoneRight - right, bottom - top, COLOR_BG);
+  putText(font, x, baseline, color, text);
+}
+
+// erase: another name replaces the one on the screen, even when the profiles scroll fast.
 void drawProfileName(const char *name, bool erase) {
   char codes[12];
   nameCodes(name, codes, sizeof(codes));
-  const int16_t width = profileNameWidth(name);
-  const int16_t x = 120 - width / 2;
-  // (on the board putText() reads its text with pgm_read_byte(), which reads the RAM as well on the R4)
-  const Text text = reinterpret_cast<Text>(codes);
-  int16_t left, top, right, bottom;
-  const bool drawn = width <= PROFILE_NAME_MAX_WIDTH && textBox(FONT_NAME, x, PROFILE_NAME_BASELINE, text, left, top, right, bottom);
+  const int16_t width = widthOf(FONT_NAME, codes);
+  if (width > PROFILE_NAME_MAX_WIDTH) {
+    codes[0] = '\0';   // too wide: no name
+  }
+
   if (erase) {
-    const int16_t zoneRight = PROFILE_NAME_ZONE_X + PROFILE_NAME_ZONE_WIDTH;
-    const int16_t zoneBottom = PROFILE_NAME_ZONE_Y + PROFILE_NAME_ZONE_HEIGHT;
-    if (!drawn) {
-      screen().fillRect(PROFILE_NAME_ZONE_X, PROFILE_NAME_ZONE_Y, PROFILE_NAME_ZONE_WIDTH, PROFILE_NAME_ZONE_HEIGHT, COLOR_BG);
-    } else {
-      screen().fillRect(PROFILE_NAME_ZONE_X, PROFILE_NAME_ZONE_Y, PROFILE_NAME_ZONE_WIDTH, top - PROFILE_NAME_ZONE_Y, COLOR_BG);
-      screen().fillRect(PROFILE_NAME_ZONE_X, bottom, PROFILE_NAME_ZONE_WIDTH, zoneBottom - bottom, COLOR_BG);
-      screen().fillRect(PROFILE_NAME_ZONE_X, top, left - PROFILE_NAME_ZONE_X, bottom - top, COLOR_BG);
-      screen().fillRect(right, top, zoneRight - right, bottom - top, COLOR_BG);
-    }
+    static const TextZone ZONE = {PROFILE_NAME_ZONE_X, PROFILE_NAME_ZONE_Y, PROFILE_NAME_ZONE_WIDTH, PROFILE_NAME_ZONE_HEIGHT};
+    replaceText(FONT_NAME, PROFILE_NAME_BASELINE, COLOR_TEXT, codes, ZONE);
+  } else {
+    putText(FONT_NAME, 120 - width / 2, PROFILE_NAME_BASELINE, COLOR_TEXT, reinterpret_cast<Text>(codes));
   }
-  if (drawn) {
-    putText(FONT_NAME, x, PROFILE_NAME_BASELINE, COLOR_TEXT, text);
-  }
+}
+
+void drawPastCoffeeLines(uint8_t number, const char *profile) {
+  static const TextZone NUMBER_ZONE = {PAST_NUMBER_ZONE_X, PAST_NUMBER_ZONE_Y, PAST_NUMBER_ZONE_WIDTH, PAST_NUMBER_ZONE_HEIGHT};
+  static const TextZone PROFILE_ZONE = {PAST_PROFILE_ZONE_X, PAST_PROFILE_ZONE_Y, PAST_PROFILE_ZONE_WIDTH, PAST_PROFILE_ZONE_HEIGHT};
+  const uint16_t color = mixColors(COLOR_BG, COLOR_TEXT, TOP_NAME_LEVEL);
+  char codes[12] = ";";   // the '#' of FontTopName
+
+  itoa(number, codes + 1, 10);
+  replaceText(FONT_TOP_NAME, PAST_NUMBER_BASELINE, color, codes, NUMBER_ZONE);
+
+  nameCodes(profile ? profile : "", codes, sizeof(codes));
+  replaceText(FONT_TOP_NAME, PAST_PROFILE_BASELINE, color, codes, PROFILE_ZONE);
 }
 
 uint16_t mixColors(uint16_t from, uint16_t to, uint8_t amount) {
@@ -548,6 +576,8 @@ void drawCompactIcons(bool compact) {
   // The graph of the result, wider than the rows (the place may hold it)
   eraseZone(GRAPH_X, GRAPH_Y, COMPACT_ZONE_X - GRAPH_X, GRAPH_HEIGHT);
   eraseZone(COMPACT_ZONE_X + COMPACT_ZONE_WIDTH, GRAPH_Y, GRAPH_X + GRAPH_WIDTH - COMPACT_ZONE_X - COMPACT_ZONE_WIDTH, GRAPH_HEIGHT);
+  // The number of a past coffee, over the rows (its profile is among them)
+  eraseZone(PAST_NUMBER_ZONE_X, PAST_NUMBER_ZONE_Y, PAST_NUMBER_ZONE_WIDTH, PAST_NUMBER_ZONE_HEIGHT);
   temperatureField.valid = false;   // the temperature is drawn again in full (big or small)
   pressureRowEnd = temperatureRowEnd = COMPACT_VALUE_X;
   drawTopIcons(compact);

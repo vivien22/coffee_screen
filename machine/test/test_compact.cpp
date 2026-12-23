@@ -83,6 +83,8 @@ struct State {
   bool past = false;              // a past coffee is shown, with these values
   uint16_t pastVolume = 0, pastSeconds = 0;
   bool pastGrams = false;
+  uint8_t pastNumber = 0;         // its number in the journal and its profile, the two lines over its graph
+  const char *pastProfile = nullptr;
   int16_t weight = ScreenController::NO_WEIGHT;   // the scale, tenths of g: not over a past coffee
 };
 
@@ -129,7 +131,7 @@ static Picture fresh(const State &s) {
   sc.finishWelcome();
   if (!s.ready) sc.showExtractionStarted();
   if (s.temperatureSet) selectTemperature(sc);
-  if (s.past) sc.showPastCoffee(s.pastVolume, s.pastSeconds, s.pastGrams);
+  if (s.past) sc.showPastCoffee(s.pastVolume, s.pastSeconds, s.pastGrams, s.pastNumber, s.pastProfile);
   feed(sc, s);
   run(sc, 1);
   settle(sc);
@@ -306,10 +308,42 @@ static void graphAndFades() {
   CHECK(differences(snapshot(), fresh(s)) == 0);
 }
 
+// The two lines over the graph are there for a past coffee only: gone from the pass in which it is left, whatever comes then
+static int linesInk() {
+  int n = 0;
+  for (int y = PAST_NUMBER_ZONE_Y; y < GRAPH_Y; y++) for (int x = 90; x < 150; x++) n += pixel(x, y) != COLOR_BG;
+  return n;
+}
+static void pastCoffeeLines() {
+  ScreenRig sc;
+  sc.begin(settings());
+  sc.finishWelcome();
+  State s;
+  s.graph = 0; s.samples = s.total = 60;
+  sc.showExtractionStarted();
+  feed(sc, s); run(sc, 1); settle(sc);
+  CHECK(linesInk() == 0);                      // a result: nothing over its graph
+
+  s.past = true; s.pastVolume = 364; s.pastSeconds = 28; s.pastNumber = 245; s.pastProfile = "Const Flow";
+  for (const bool extraction : {false, true}) {
+    sc.showPastCoffee(s.pastVolume, s.pastSeconds, s.pastGrams, s.pastNumber, s.pastProfile);
+    s.graph = 0; s.extracting = false;
+    feed(sc, s); run(sc, 1); settle(sc);
+    CHECK(linesInk() > 200);
+    s.graph = -1; s.extracting = extraction;   // left for the rest screen, or for an extraction
+    if (extraction) sc.showExtractionStarted(); else sc.showReady();
+    feed(sc, s); run(sc, 1);
+    int number = 0;
+    for (int y = PAST_NUMBER_ZONE_Y; y < COMPACT_ZONE_Y; y++) for (int x = 90; x < 150; x++) number += pixel(x, y) != COLOR_BG;
+    CHECK(number == 0);
+  }
+}
+
 int main() {
   srand(7);
   makeCurves();
   graphPixels();
+  pastCoffeeLines();
   graphWaits();
   graphAndFades();
 
@@ -455,6 +489,7 @@ int main() {
   // ---- the past coffees: shown from the rest screen or over a result, one after the other (also two with as many samples), closed, an
   // extraction or a flush started over one, the profile screen, the scale that comes and goes, a fault. At any moment, in the fades too.
   int pastCompared = 0;
+  static const char *const PROFILES[] = {"Ascaso", "Const Flow", "Flat 6 bar", "Time", nullptr};   // (nullptr: a slot without a profile)
   for (int round = 0; round < 600; round++) {
     ScreenRig sc;
     sc.begin(settings());
@@ -470,10 +505,11 @@ int main() {
           if (s.past) { s.awaited = true; for (int i = rand() % 4; i > 0; i--) { feed(sc, s); run(sc, 1); } s.awaited = false; }
           s.ready = s.past = true;
           s.pastVolume = rand() % 3 ? 200 + rand() % 600 : 400; s.pastSeconds = rand() % 3 ? 10 + rand() % 90 : 0; s.pastGrams = rand() % 2;
+          s.pastNumber = rand() % 256; s.pastProfile = PROFILES[rand() % 5];
           s.graph = rand() % 4; s.samples = rand() % 2 ? 60 : 2 + rand() % 178;
           s.setpoint = rand() % 5 - 1;
           s.total = s.samples;
-          sc.showPastCoffee(s.pastVolume, s.pastSeconds, s.pastGrams);
+          sc.showPastCoffee(s.pastVolume, s.pastSeconds, s.pastGrams, s.pastNumber, s.pastProfile);
           break;
         case 5: case 6:   // closed: the rest screen (ScreenFeed: the unit and the weight first)
           if (!s.past) break;

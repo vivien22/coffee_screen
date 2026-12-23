@@ -59,6 +59,8 @@ void drawPressureGraph(const PressureCurve&c,uint16_t total,bool){if(arcOnScreen
   int top=0; for(int i=0;c.setpoints && i<c.count;i++) top=max(top,(int)c.setpoints[i]);
   if(top) snprintf(s,sizeof s,"graph(%d,%d,%d) asked(%d)",c.count,total,c.tenths[c.count-1],top); else snprintf(s,sizeof s,"graph(%d,%d,%d)",c.count,total,c.tenths[c.count-1]);
   calls.push_back(s);}
+// The two lines over the graph of a past coffee
+void drawPastCoffeeLines(uint8_t n,const char*p){char s[48];snprintf(s,sizeof s,"past(#%u %s)",n,p?p:"-");calls.push_back(s);}
 void drawCompactIcons(bool c){calls.push_back(c?"compact(1)":"compact(0)");}
 void drawCompactPressure(float b,bool v){char s[32];snprintf(s,sizeof s,"cpres(%.1f,%d)",b,v);calls.push_back(s);}
 void drawCompactTemperature(double c,bool e){char s[32];snprintf(s,sizeof s,"ctemp(%.1f,%d)",c,e);calls.push_back(s);}
@@ -2376,6 +2378,8 @@ static void slowPassJournaled(){
 
 // The graph of the pressure on the result screen
 static std::string lastGraph(){ for(size_t i=calls.size();i-->0;) if(startsWith(calls[i],"graph(")) return calls[i]; return ""; }
+// The two lines over the graph of a past coffee, those drawn last
+static std::string pastLines(){ for(size_t i=calls.size();i-->0;) if(startsWith(calls[i],"past(")) return calls[i]; return ""; }
 static int graphsDrawn(){ int n=0; for(auto&c:calls) if(startsWith(c,"graph(")) n++; return n; }
 static bool rowDrawn(){ for(auto&c:calls) if(startsWith(c,"temp(")) return true; return false; }   // the temperature
 static void passWithPressure(CoffeeMachine&m,float bar){ pressureWindows(m,bar,1); }   // a pass of 20 ms, the time of one window of the transducer
@@ -2563,7 +2567,7 @@ static void setpointUnderGraph(){
   // a flush over the result, then the graph again; and the same graph when it is recalled
   const std::string result=lastGraph(); calls.clear(); shared=readFor=0;
   startFlush(m); for(int i=0;i<3000 && (i<5 || m.snapshot().active);i++) pass(1); for(int i=0;i<5;i++) pass(1);
-  CHECK(resultShown(m) && lastGraph()==result && shared==0 && readFor==0);
+  CHECK(resultShown(m) && lastGraph()==result && shared==0 && readFor==0 && pastLines()=="");
   for(int i=0;i<(int)(EXTRACTION_RESULT_DISPLAY_MS/20)+50;i++) pass(0);
   const auto older=[&](){ encSet(0,1); pass(0); encSet(0,0); pass(0); encSet(1,0); pass(0); encSet(1,1); for(int i=0;i<50;i++) pass(0); };   // a detent to the left
   calls.clear(); older(); CHECK(m.snapshot().pastCoffee.ready && lastGraph()==result);
@@ -2575,9 +2579,9 @@ static void setpointUnderGraph(){
 }
 
 // A coffee written in the journal as the machine would, without making it: its pressures go from bar0 (tenths) up by one, 50 times, and again
-static void journalCoffee(uint8_t seconds,uint16_t samplesOf,uint8_t bar0,uint16_t cupTenths,bool weighed=false){
+static void journalCoffee(uint8_t seconds,uint16_t samplesOf,uint8_t bar0,uint16_t cupTenths,bool weighed=false,uint8_t slot=0){
   static uint8_t samples[CURVE_BYTES]; Journal j; JournalEntry e; memset(&e,0,sizeof(e));
-  e.reason=END_TARGET; e.phase=EXTRACTION_RUNNING; e.duration=seconds; e.cupTenths=cupTenths; e.weighed=weighed; e.pressure=1;
+  e.reason=END_TARGET; e.phase=EXTRACTION_RUNNING; e.duration=seconds; e.cupTenths=cupTenths; e.weighed=weighed; e.pressure=1; e.profile=slot;
   memset(samples,3,sizeof(samples)); for(uint16_t i=0;i<samplesOf;i++) samples[2*samplesOf+i]=(uint8_t)(bar0+i%50);
   for(uint16_t i=0;i<samplesOf;i++) samples[(3+weighed)*samplesOf+i]=(uint8_t)((cupTenths+5)/10);   // its setpoint: another one for each coffee
   const uint8_t sequence=j.add(e); j.beginCurve(sequence,samples,samplesOf,weighed,true,false,true); j.flushCurve();
@@ -2626,15 +2630,15 @@ static void pastCoffees(){
     turn(m,-1); run(m,200); CHECK(screenOf(m).profileScreen() && settings(m).profile==0);   // there, both ways choose
     turn(m,1); run(m,200); CHECK(settings(m).profile==1); run(m,SETTINGS_SAVE_DELAY_MS+4000); CHECK(atRest(m)); }
 
-  // ---- five coffees, one of them a false start
-  journalCoffee(25,50,10,312); journalCoffee(40,80,20,424,true); journalCoffee(5,10,30,30); journalCoffee(30,60,30,328); journalCoffee(35,70,40,350);
+  // ---- five coffees (#0 to #4), one of them a false start; one with a profile this firmware does not know
+  journalCoffee(25,50,10,312,false,8); journalCoffee(40,80,20,424,true,4); journalCoffee(5,10,30,30); journalCoffee(30,60,30,328,false,1); journalCoffee(35,70,40,350);
   const char *const newest="graph(70,70,59) asked(35)", *const second="graph(60,60,39) asked(33)", *const third="graph(80,80,49) asked(42)", *const oldest="graph(50,50,59) asked(31)";
   CoffeeMachine m; t+=1000; m.begin(); run(m,2000); reads=graphs=0; calls.clear();
-  turn(m,-1); run(m,300); CHECK(shows(m,350,35,newest) && reads==2 && graphs==1 && !rowDrawn());   // the list, the coffee
-  turn(m,-1); run(m,300); CHECK(shows(m,328,30,second) && reads==3 && graphs==2);
-  calls.clear(); turn(m,-1); run(m,300); CHECK(shows(m,424,40,third,true));   // (the false start is skipped)
+  turn(m,-1); run(m,300); CHECK(shows(m,350,35,newest) && reads==2 && graphs==1 && !rowDrawn() && pastLines()=="past(#4 Ascaso)");   // the list, the coffee
+  turn(m,-1); run(m,300); CHECK(shows(m,328,30,second) && reads==3 && graphs==2 && pastLines()=="past(#3 Adaptive)");
+  calls.clear(); turn(m,-1); run(m,300); CHECK(shows(m,424,40,third,true) && pastLines()=="past(#1 Const Flow)");   // (the false start is skipped)
   { bool g=false; for(auto&c:calls) { int a,b,k,d; if(sscanf(c.c_str(),"vol(%d,%d,%d,%d)",&a,&b,&k,&d)==4 && a==424 && k==PHASE_TAG_WEIGHT) g=true; } CHECK(g); }
-  turn(m,-1); run(m,300); CHECK(shows(m,312,25,oldest));
+  turn(m,-1); run(m,300); CHECK(shows(m,312,25,oldest) && pastLines()=="past(#0 -)");
   { const int r=reads,g=graphs; turn(m,-1); run(m,300); CHECK(shows(m,312,25,oldest) && reads==r && graphs==g); }   // no other: it stays
   // back towards the most recent one, then the rest screen: the end of that gesture does not open the profiles, the next one does
   turn(m,1); run(m,300); CHECK(shows(m,424,40,third,true)); turn(m,1); run(m,300); turn(m,1); run(m,300); CHECK(shows(m,350,35,newest));

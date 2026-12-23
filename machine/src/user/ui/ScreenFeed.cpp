@@ -2,6 +2,7 @@
 
 #include "ScreenFeed.h"
 #include "../../common/config/Config.h"
+#include "../../common/model/ShotProfile.h"   // the name of the profile of a past coffee
 
 void ScreenFeed::scaleBatteryArrived(uint32_t now) {
   scaleBatteryShown_ = true;   // the scale has just connected: see showExtraction()
@@ -83,7 +84,11 @@ bool ScreenFeed::showPastCoffee(const MachineSnapshot &s) {
     pastSeen_ = past.changes;
     pastGrams_ = past.grams;
     resultShown_ = false;
-    screen_.showPastCoffee(past.volumeTenths, past.durationSeconds, past.grams);
+
+    // (a slot nobody has gives the AUTO profile: that name would be wrong)
+    const ShotProfile &profile = profileOfSlot(past.profile);
+    const char *name = profile.slot == past.profile ? profile.shortName : nullptr;
+    screen_.showPastCoffee(past.volumeTenths, past.durationSeconds, past.grams, past.number, name);
   }
 
   const bool over = pastShown_ && !past.open;

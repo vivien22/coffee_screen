@@ -84,7 +84,7 @@ static void apply(ScreenRig &sc, Op op) {
       flushTenths = n % 2; flushMl = flushTenths ? 300 + n * 7 % 300 : 30 + n % 30; flushLeft = 1 + n % 9; blinking = true;
       sc.showFlush(flushMl, flushLeft, true, flushTenths);
     }
-    else if (op == PAST) sc.showPastCoffee(200 + n * 17 % 799, 10 + n % 20, false);
+    else if (op == PAST) sc.showPastCoffee(200 + n * 17 % 799, 10 + n % 20, false, (uint8_t)n, "Ascaso");
     else sc.showReady();
   }
 }
