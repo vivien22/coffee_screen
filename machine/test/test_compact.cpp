@@ -207,6 +207,23 @@ static void graphPixels() {
       else edge += color != COLOR_BG && color != GREY;
     }
   CHECK(edge > 30);
+  // the low pressure of a pre-infusion is filled too, from the left edge: 2.3 bar is 7 px of grey, down to the bottom, with the same bump
+  // in this coffee (the line covers its top) or a high pressure in it (the whole 7 px are seen)
+  {
+    static uint8_t bump[60], high[60];
+    for (int i = 0; i < 60; i++) { bump[i] = i < 20 ? 23 : 90; high[i] = 60; }
+    PressureCurve before, same, over;
+    before.tenths = bump; same.tenths = bump; over.tenths = high;
+    before.count = same.count = over.count = 60;
+    drawPressureGraph(over, before, 60, true);
+    for (int x = GRAPH_X; x < GRAPH_X + 60; x++) {
+      for (int y = 74; y < 80; y++) if (inGraph(x, y)) CHECK(pixel(x, y) == GREY);
+      if (inGraph(x, 73)) CHECK(pixel(x, 73) != COLOR_BG && pixel(x, 72) == COLOR_BG);   // the softened edge: 6.9 px
+    }
+    drawPressureGraph(same, before, 60, false);
+    for (int x = GRAPH_X; x < GRAPH_X + 60; x++)
+      for (int y = 75; y < 80; y++) if (inGraph(x, y)) CHECK(pixel(x, y) == GREY);
+  }
   // without this coffee there is no graph, whatever the previous one
   s.graph = -1;
   CHECK(differences(fresh(s), without) == 0);

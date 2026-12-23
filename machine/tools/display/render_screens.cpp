@@ -92,12 +92,12 @@ static PressureCurve usualCurve() {
   return curveThrough(POINTS, 34, samples);
 }
 
-// The coffee before it: ground a little coarser, 9 bar reached later and not held, stopped at 27 s
+// The coffee before it: the same shape a little different, a pre-infusion somewhat stronger and longer, 9 bar not reached, stopped at 28 s
 static PressureCurve previousCurve() {
-  static const Point POINTS[] = {{0, 0}, {2, 1.5f}, {4, 2.0f}, {5, 1.9f}, {7, 1.0f}, {9, 0.7f}, {11, 3.2f}, {13, 6.0f}, {15.5f, 7.8f},
-                                 {19, 7.4f}, {27, 6.2f}, {28, 2.5f}, {29, 0.7f}, {30, 0}};
+  static const Point POINTS[] = {{0, 0}, {2, 2.4f}, {4, 3.2f}, {5.5f, 3.1f}, {8, 2.0f}, {10, 1.6f}, {12, 4.4f}, {13.5f, 6.9f},
+                                 {15, 8.1f}, {20, 7.8f}, {28, 7.2f}, {29, 2.9f}, {30, 0.8f}, {31, 0}};
   static uint8_t samples[CURVE_SAMPLES];
-  return curveThrough(POINTS, 30, samples);
+  return curveThrough(POINTS, 31, samples);
 }
 
 int main(int argc, char **argv) {
