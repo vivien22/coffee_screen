@@ -38,6 +38,7 @@
 
 #include "CommandKind.h"
 #include "JournalReads.h"
+#include "ListAnswer.h"
 #include "page.h"      // the journal page, generated at the build (tools/embed_page.py)
 #include "version.h"   // BRIDGE_VERSION, generated at the build (tools/version.py)
 
@@ -525,12 +526,6 @@ static void askVersion() {
 
 // ---------------------------------------------------------------- Web
 
-// The journal and the lists of settings are complete when their last line is END
-static bool endsWithEnd() {
-  const size_t length = answerLength;
-  return (length >= 5 && memcmp(answer + length - 5, "END\r\n", 5) == 0) || (length >= 4 && memcmp(answer + length - 4, "END\n", 4) == 0);
-}
-
 // The change of one setting is complete on its line "OK ..." or "ERR ...", ended
 static bool hasReply() {
   const size_t length = answerLength;
@@ -711,6 +706,11 @@ static void endAnswer(int kind) {
     consoleAdd(answer + to, answerLength - to);
     quietRead = false;
   }
+  // What came after the END of a list (TARE, NEWSHOT) is not part of it: already in /console, and never in the copy of the journal
+  const size_t list = kind == 1 ? listLength(answer, answerLength) : 0;
+  if (list > 0) {
+    answerLength = list;
+  }
   answer[answerLength] = '\0';
   xSemaphoreGive(consoleLock);
 }
@@ -733,7 +733,7 @@ static bool askR4(const char *command, int kind, bool quiet, bool &complete) {
     if (kind == 4) {
       complete = answerLength > 0 && millis() - lastDataMs >= FREE_ANSWER_QUIET_MS;
     } else {
-      complete = kind == 5 ? hasLineStarting("HEAT ") : kind == 3 ? hasLineStarting("PERF ") : kind == 2 ? hasReply() : endsWithEnd();
+      complete = kind == 5 ? hasLineStarting("HEAT ") : kind == 3 ? hasLineStarting("PERF ") : kind == 2 ? hasReply() : listLength(answer, answerLength) > 0;
     }
     if (complete) {
       break;
