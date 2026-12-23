@@ -17,6 +17,7 @@
 #include <Adafruit_GFX.h>
 #include <Adafruit_GC9A01A.h>
 #include "../../common/config/Config.h"
+#include "../../common/model/PressureCurve.h"
 
 // The progress of the rolling digits of drawVolume() and drawDuration(): 0 to 254 draws a frame of the roll from the number drawn last
 // to the new one, DISPLAY_ROLL_DONE draws the new number as it is (see drawNumber in Display.cpp).
@@ -153,10 +154,10 @@ void drawCompactPressure(float bar, bool valid);
 // The temperature row: "92.4 C" (one decimal under 100 degrees), "-- C" for a probe fault
 void drawCompactTemperature(double celsius, bool error);
 void drawCompactHeaterIndicator(bool visible);
-// The graph of the pressure of an extraction (GRAPH_* in Layout.h), in one go: a line through the samples (count of them, tenths of
-// bar), softened on its edges, over the dotted line of 9 bar. total: the samples the whole width stands for, count or more (the rest
-// stays empty on the right). Nothing is drawn beyond GRAPH_RADIUS. eraseAround: what the top of the screen held around it is erased first (not over another graph).
-void drawPressureGraph(const uint8_t *tenths, uint16_t count, uint16_t total, bool eraseAround);
+// The graph of the pressure of an extraction (GRAPH_* in Layout.h), in one go: a line through its samples, softened on its edges, over
+// the dotted line of 9 bar, over the grey area of the previous one (filled down to 0 bar; empty: none). total: the samples the whole
+// width stands for, those of the longer curve or more (the rest stays empty on the right). Nothing is drawn beyond GRAPH_RADIUS. eraseAround: what the top of the screen held around it is erased first (not over another graph).
+void drawPressureGraph(const PressureCurve &curve, const PressureCurve &previous, uint16_t total, bool eraseAround);
 // The pressure under STEAM in the steaming screen, centered; shown false erases it
 void drawSteamPressure(float bar, bool valid, bool shown);
 

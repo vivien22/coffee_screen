@@ -122,6 +122,7 @@
 #define GRAPH_PIXELS_PER_BAR          3
 #define GRAPH_DOTTED_BAR              9     // the dotted line across the graph
 #define GRAPH_DOTS_LEVEL              5     // its color: 5/16 of the way from the background to the text (30 % once in RGB565)
+#define GRAPH_AREA_LEVEL              2     // the area of the previous coffee: 2/16, the 13 % validated on the screen by the user 2026-12-22
 
 // The steaming screen: the pressure under STEAM, centered
 #define STEAM_PRESSURE_BASELINE       198

@@ -551,7 +551,18 @@ entries: add the new one and mark the old one superseded.
 - **2026-12-23, choices of the assistant.** The tail is drawn once, when the last drops are counted, not sample by sample. The
   first sample (0.5 s) is at the left edge. A pressure that was 0 from start to end counts as no pressure. A line of the journal that
   is ready at the stop itself waits one pass more when a graph is drawn (`snapshotStale()`: a drawing and a block of the data flash
-  never share a pass).
+  never share a pass). (The pass of the stop: see the last entry of this date.)
+- **2026-12-23, asked by the user: the previous coffee under the curve** (the second step). A filled grey area, 13 % of the text over the
+  background (the grey validated on the screen on 2026-12-22, `GRAPH_AREA_LEVEL`), its edge softened, under the dotted line and under the
+  orange one. Both coffees have the same scale and start at the left edge; the width is the longer of the two, tails included, so
+  the orange line ends earlier when the previous one lasted longer. The mark on the ring is still to come.
+- **2026-12-23, choices of the assistant, to be confirmed by the user.** The previous coffee is the most recent extraction of the journal before
+  this one that has a pressure and lasted 10 s or more (`PREVIOUS_COFFEE_MIN_SECONDS`: false starts are skipped), whatever its
+  profile. None: the graph as before, without grey. It is read once per extraction and kept in RAM (180 bytes), because this one takes its place as
+  the newest of the journal a few seconds later, while the graph can still be drawn again after a flush. After a restart there is no result, so no graph.
+- **2026-12-23, choice of the assistant.** What is long after a stop is spread over three passes, the pump off: the last values and the
+  arc erased; the data flash read (entry `previous` of the line `TASKS`); the graph drawn (entry `graph`). The graph comes two
+  passes after the stop, which is not seen. No block of the data flash is written in the pass of any of them.
 - **2026-12-04.** The letters O, D, N of COOLDOWN were spliced into `FontTag` (a full regeneration changes other glyphs).
 - **Measured on the board.** 311 ms of black screen between the welcome picture and the real screen, 193 ms of which are the first
   values.

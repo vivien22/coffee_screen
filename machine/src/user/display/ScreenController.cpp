@@ -869,9 +869,9 @@ void ScreenController::setCompact(bool compact) {
 // ------------------------------------------------------------
 // The graph of the result, in place of the temperature row
 
-void ScreenController::showPressureGraph(const PressureCurve &curve, uint16_t total) {
+void ScreenController::showPressureGraph(const PressureCurve &curve, uint16_t total, const PressureCurve &previous, bool previousAwaited) {
   const RowLook before = lookOf(ROW_TEMPERATURE, shown_);
-  graph_.show(curve, total);
+  graph_.show(curve, total, previous, previousAwaited);
   const RowLook after = lookOf(ROW_TEMPERATURE, shown_);
   if ((before.kind == LOOK_GRAPH) == (after.kind == LOOK_GRAPH)) {
     return;   // the row stays what it is (a graph with a new end is drawn by updateGraph())
@@ -892,10 +892,12 @@ void ScreenController::updateGraph() {
     return;
   }
 
-  if (graph_.pending() && !fade_[ROW_TEMPERATURE].active) {   // (the row that fades out first is still on the screen)
-    // An arc that has ended is erased first: the graph never shares the screen with it (asked by the user 2026-12-23). The full ring of
-    // the settings mode is no arc: it stays.
-    ring_.step(ARC_SEGMENTS_PER_UPDATE, settingsMode_);
+  if (graph_.ready() && !fade_[ROW_TEMPERATURE].active) {   // (the row that fades out first is still on the screen)
+    // An arc that has ended is erased first: the graph never shares the screen with it (asked by the user 2026-12-23). Both are long, so
+    // the end of this pass erases the arc and the next pass draws the graph. The full ring of the settings mode is no arc: it stays.
+    if (ring_.erasesFirst(settingsMode_)) {
+      return;
+    }
     graph_.draw();
   }
 }

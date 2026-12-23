@@ -4,13 +4,17 @@
 #include "../../common/config/Config.h"
 #include "Display.h"
 
+// In the settings mode the whole ring stays lit: it is what says that the mode is on (the navigation looks like the ready screen).
+// Out of the mode a ring left dimmed by its breathing is drawn again as it should be.
+bool ProgressRing::erasesFirst(bool settingsMode) const {
+  return !settingsMode && (arcTarget_ < arcShown_ || ringLevel_ != 255);
+}
+
 // The segments of the arc that are missing are drawn, at most "most" of them (the loop goes on between two calls). A target smaller
 // than what is shown, or none, erases the ring first.
 void ProgressRing::step(uint8_t most, bool settingsMode) {
-  // In the settings mode the whole ring stays lit: it is what says that the mode is on (the navigation looks like the ready screen)
   const uint8_t wanted = settingsMode ? (uint8_t)ARC_SEGMENTS : arcTarget_;
-  // (out of the mode a ring left dimmed by its breathing is drawn again as it should be)
-  if (wanted < arcShown_ || (!settingsMode && ringLevel_ != 255)) {
+  if (erasesFirst(settingsMode)) {
     eraseArc();
     arcShown_ = 0;
     ringLevel_ = 255;

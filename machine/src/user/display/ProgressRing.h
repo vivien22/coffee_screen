@@ -40,6 +40,8 @@ class ProgressRing {
     // The missing segments are drawn, at most "most" of them. settingsMode: the whole ring stays lit (it is what says that the
     // mode is on).
     void step(uint8_t most, bool settingsMode);
+    // The next step() erases the ring first: what is on the screen is more than what is wanted (or dimmed)
+    bool erasesFirst(bool settingsMode) const;
     // The full ring of the settings mode blinks as the row being set does: SETTINGS_BLINK_ON_MS shown, fading out,
     // SETTINGS_BLINK_OFF_MS hidden, fading in. rowBlinks (an edit): it takes rowLevel, the brightness of that row itself (together,
     // and a turn shows both at once); in the navigation, where no row blinks, it runs the same cycle alone. Only once the ring is

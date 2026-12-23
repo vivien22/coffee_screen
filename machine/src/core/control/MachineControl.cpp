@@ -100,7 +100,8 @@ void MachineControl::checkDimmerFault() {
 // What the snapshot of the last pass says is no longer true, in a way that whoever shows the machine will draw in this very pass:
 //   - the water after the stop has just become final: its volume is shown at the end of this pass, and the line of the journal is
 //     ready, so a block written now (~50 ms) would come before the volume is drawn;
-//   - what ran has just stopped and there is a curve of the pressure: its graph is drawn at the end of this pass, in one long go;
+//   - what ran has just stopped and there is a curve of the pressure: its graph comes, and this pass erases the arc. (The next one reads the
+//     previous coffee, readPreviousCoffee(), then the screen says itself that it waits to draw: animating().)
 //   - a mode has changed (steaming, cooldown, standby): the screen follows at the end of this pass only.
 // The application keeps the data flash for the next pass (updateStorage()).
 bool MachineControl::snapshotStale() const {

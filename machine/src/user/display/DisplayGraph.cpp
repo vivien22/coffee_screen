@@ -3,7 +3,8 @@
 // Integers only: a drawing with the floating point of a distance per pixel took 32 ms on the board (measured 2026-12-23). The line is
 // what a round pen of 1 px of radius leaves. Each column of pixels is cut into SUBCOLUMNS; in each of these the pen covers ONE
 // interval of heights, from the lowest to the highest point it reaches, and a pixel takes the color of the line in proportion to the part
-// of it that these intervals cover.
+// of it that these intervals cover. The area of the previous coffee is measured with the same subcolumns: each one is filled up to the
+// height of its curve there.
 
 #include "Display.h"
 #include "DisplayText.h"
@@ -26,31 +27,31 @@ static_assert(2 * GRAPH_X + GRAPH_WIDTH == 240, "the graph is in the middle: the
 
 // The height of the curve in the middle of a subcolumn (counted from the left edge of the graph), between the two samples around it.
 // The first sample is at the left edge, the one of index total - 1 at the right edge.
-static int16_t curveHeight(const uint8_t *tenths, uint16_t count, uint16_t total, int16_t subcolumn) {
+static int16_t curveHeight(const PressureCurve &curve, uint16_t total, int16_t subcolumn) {
   if (subcolumn < 0) {
     return NO_HEIGHT;
   }
   const int32_t scale = 2L * SUBCOLUMNS * GRAPH_WIDTH;
   const int32_t position = (2L * subcolumn + 1) * (total - 1);   // in samples, times scale
   const uint16_t index = (uint16_t)(position / scale);
-  if (index + 1 >= count) {
+  if (index + 1 >= curve.count) {
     return NO_HEIGHT;
   }
 
   const int32_t part = position % scale;
   const uint8_t top = GRAPH_MAX_BAR * 10;
-  const int32_t from = tenths[index] < top ? tenths[index] : top;
-  const int32_t to = tenths[index + 1] < top ? tenths[index + 1] : top;
+  const int32_t from = curve.tenths[index] < top ? curve.tenths[index] : top;
+  const int32_t to = curve.tenths[index + 1] < top ? curve.tenths[index + 1] : top;
   return (int16_t)((from * (scale - part) + to * part) * (GRAPH_PIXELS_PER_BAR * HEIGHT_UNIT) / (10 * scale));
 }
 
 // The cover of the pixels of a strip by the line, row 0 at the bottom
-static void coverStrip(const uint8_t *tenths, uint16_t count, uint16_t total, int16_t left, uint8_t cover[GRAPH_HEIGHT][STRIP_WIDTH]) {
+static void coverStrip(const PressureCurve &curve, uint16_t total, int16_t left, uint8_t cover[GRAPH_HEIGHT][STRIP_WIDTH]) {
   // The curve under the strip, and as far as the pen reaches on each side of it
   static const int16_t STRIP_SUBCOLUMNS = STRIP_WIDTH * SUBCOLUMNS;
   int16_t heights[STRIP_SUBCOLUMNS + 2 * PEN_REACH];
   for (int16_t i = 0; i < STRIP_SUBCOLUMNS + 2 * PEN_REACH; i++) {
-    heights[i] = curveHeight(tenths, count, total, left * SUBCOLUMNS + i - PEN_REACH);
+    heights[i] = curveHeight(curve, total, left * SUBCOLUMNS + i - PEN_REACH);
   }
 
   for (int16_t sub = 0; sub < STRIP_SUBCOLUMNS; sub++) {
@@ -77,6 +78,40 @@ static void coverStrip(const uint8_t *tenths, uint16_t count, uint16_t total, in
   }
 }
 
+// The area under a curve in one column of pixels: its height in each subcolumn, and the lowest and the highest of them, which settle
+// most pixels at once (wholly in the area, or out of it)
+struct AreaColumn {
+  int16_t heights[SUBCOLUMNS];
+  int16_t lowest, highest;
+};
+
+static void measureArea(const PressureCurve &curve, uint16_t total, int16_t column, AreaColumn &area) {
+  area.lowest = GRAPH_HEIGHT * HEIGHT_UNIT;
+  area.highest = 0;
+  for (int16_t sub = 0; sub < SUBCOLUMNS; sub++) {
+    const int16_t height = max(curveHeight(curve, total, column * SUBCOLUMNS + sub), (int16_t)0);   // (NO_HEIGHT: nothing to fill)
+    area.heights[sub] = height;
+    area.lowest = min(area.lowest, height);
+    area.highest = max(area.highest, height);
+  }
+}
+
+// The part of a pixel of that column the area fills, 0 .. FULL_COVER
+static int16_t areaCover(const AreaColumn &area, int16_t row) {
+  const int16_t bottom = row * HEIGHT_UNIT;
+  if (area.highest <= bottom) {
+    return 0;
+  }
+  if (area.lowest >= bottom + HEIGHT_UNIT) {
+    return FULL_COVER;
+  }
+  int16_t cover = 0;
+  for (int16_t sub = 0; sub < SUBCOLUMNS; sub++) {
+    cover += constrain(area.heights[sub] - bottom, 0, HEIGHT_UNIT);
+  }
+  return cover;
+}
+
 // How many pixels the circle of GRAPH_RADIUS cuts at each end of a row of the screen. In half pixels: the middle of the screen is between
 // two of them. A clean edge: the pixels have their middle inside, or are not drawn at all.
 static int16_t cutByCircle(int16_t y) {
@@ -93,7 +128,7 @@ static int16_t cutByCircle(int16_t y) {
   return cut;
 }
 
-void drawPressureGraph(const uint8_t *tenths, uint16_t count, uint16_t total, bool eraseAround) {
+void drawPressureGraph(const PressureCurve &curve, const PressureCurve &previous, uint16_t total, bool eraseAround) {
   if (eraseAround) {
     // What the place held (either layout of the top of the screen) and the graph does not cover: above and below. The graph itself is
     // opaque: nothing is erased under it. (What the circle cuts was empty: the rest of the content stays within 100 px of the middle.)
@@ -103,9 +138,12 @@ void drawPressureGraph(const uint8_t *tenths, uint16_t count, uint16_t total, bo
   }
 
   static const uint8_t LEVELS = 16;   // of mixColors()
-  uint16_t lineColors[LEVELS + 1];    // the line over the background
+  const uint16_t areaColor = mixColors(COLOR_BG, COLOR_TEXT, GRAPH_AREA_LEVEL);
+  uint16_t lineColors[LEVELS + 1];    // the line over the background...
+  uint16_t areaColors[LEVELS + 1];    // ...and the edge of the area over it
   for (uint8_t level = 0; level <= LEVELS; level++) {
     lineColors[level] = mixColors(COLOR_BG, COLOR_ICON, level);
+    areaColors[level] = mixColors(COLOR_BG, areaColor, level);
   }
   const uint16_t dotColor = mixColors(COLOR_BG, COLOR_TEXT, GRAPH_DOTS_LEVEL);
   const int16_t dottedRow = GRAPH_DOTTED_BAR * GRAPH_PIXELS_PER_BAR - 1;   // the row whose top is at that pressure
@@ -118,7 +156,11 @@ void drawPressureGraph(const uint8_t *tenths, uint16_t count, uint16_t total, bo
   screen().startWrite();
   for (int16_t left = 0; left < GRAPH_WIDTH; left += STRIP_WIDTH) {
     uint8_t cover[GRAPH_HEIGHT][STRIP_WIDTH] = {};
-    coverStrip(tenths, count, total, left, cover);
+    coverStrip(curve, total, left, cover);
+    AreaColumn area[STRIP_WIDTH];
+    for (int16_t x = 0; x < STRIP_WIDTH; x++) {
+      measureArea(previous, total, left + x, area[x]);
+    }
 
     // One window for the strip, down to the bottom; where the circle cuts it, a new one from each row that has another width
     int16_t windowFirst = 0, windowLast = -1;   // none yet
@@ -137,9 +179,16 @@ void drawPressureGraph(const uint8_t *tenths, uint16_t count, uint16_t total, bo
 
       uint16_t line[STRIP_WIDTH];
       for (int16_t x = first; x <= last; x++) {
+        // From the bottom to the top: the area, the dotted line (2 px on, 2 px off), the line
+        const uint8_t filled = (uint8_t)((areaCover(area[x], row) * LEVELS + FULL_COVER / 2) / FULL_COVER);
+        const bool dot = row == dottedRow && ((left + x) & 2) == 0;
         const uint8_t level = (uint8_t)((cover[row][x] * LEVELS + FULL_COVER / 2) / FULL_COVER);
-        const bool dot = row == dottedRow && ((left + x) & 2) == 0;   // 2 px on, 2 px off
-        line[x] = dot ? mixColors(dotColor, COLOR_ICON, level) : lineColors[level];
+        if (!dot && filled == 0) {
+          line[x] = lineColors[level];
+        } else {
+          const uint16_t under = dot ? dotColor : areaColors[filled];
+          line[x] = level == 0 ? under : mixColors(under, COLOR_ICON, level);
+        }
       }
       screen().pushPixels(line + first, last - first + 1);
     }

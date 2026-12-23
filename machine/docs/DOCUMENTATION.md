@@ -318,6 +318,11 @@ bar, 12 bar at the top, a dotted line at 9 bar), as wide as the round screen all
 (2 s, 5 s with the scale), and drawn once more when they are. It does not fade: it is drawn, and erased, at once; the temperature row that
 comes back fades in as the other rows do.
 
+Under the line, a **grey area** is the pressure of the previous coffee: the most recent extraction of the [journal](#the-journal-of-the-last-extractions) before this one that has a
+pressure and lasted 10 s or more (`PREVIOUS_COFFEE_MIN_SECONDS`), whatever its profile. Both start at the left edge with the same scale, and the width is the longer of
+the two: a faster coffee ends before the grey area, a slower one goes on after it. Without a previous coffee there is no grey. It
+is read from the data flash right after the stop, once, and stays the same when the graph is drawn again.
+
 The temperature row is kept instead of the graph:
 
 - after "Manual" and "Time", which are not recorded;
@@ -384,11 +389,12 @@ time of the data flash block operations, all since the previous `p`, for example
 `PERF loop avg 0.42 sd 0.31 max 12.3 ms | screen avg 0.10 sd 0.50 max 9.8 ms | flash 3 ops max 45.1 ms | pump 120 passes loop avg 0.40 sd 0.30 max 8.2 ms | pump hist ms <1:100 1-2:15 2-5:4 5-10:1 10-20:0 >=20:0` (the histogram counts the passes with the pump on by duration, to see how often a long one happens, which the mean and the standard deviation do not tell; avg: the mean, sd: the standard deviation, both in ms with two decimals; a measure only adds to a count, a sum and a sum of squares, so it costs nothing to speak of. The last part: the passes that ran while the pump was on, the ones the pressure control depends on; the data flash is never written then, so a flash operation or a long drawing outside an extraction does not show in it). It shows what blocks the loop (the animations and the heater
 need a pass every few milliseconds). It writes nothing. The pass that switches the pump on is not counted as a pump pass (it starts
 with the pump off). The next line gives the longest time of each task of the loop, all passes and, in brackets, with the pump on:
-`TASKS max ms (pump on) | console 3.4 (0.0) | inputs 0.1 (0.0) | pressure 0.0 (0.0) | extraction 0.1 (0.0) | dimmer 0.3 (0.3) | flash 51.0 (0.0) | probe 0.1 (0.1) | heater 0.1 (0.1) | show 0.2 (0.2) | screen 143.0 (18.0) | graph 0.0 (0.0)`
+`TASKS max ms (pump on) | console 3.4 (0.0) | inputs 0.1 (0.0) | pressure 0.0 (0.0) | extraction 0.1 (0.0) | dimmer 0.3 (0.3) | previous 0.0 (0.0) | flash 51.0 (0.0) | probe 0.1 (0.1) | heater 0.1 (0.1) | show 0.2 (0.2) | screen 143.0 (18.0) | graph 0.0 (0.0)`
 (`TaskScope` in `Perf.h` around each step of `CoffeeMachine::update()`; it shows which task makes a long pass). `graph` is the drawing of
 the graph of the result alone, a part of `screen` (without the erasing of the ring, nor the other rows). To read it after a coffee: `p`
 once before the coffee (it starts the maxima again), the coffee, then `p` ONCE when the last drops are counted (2 s after the stop, 5 s
-with the scale): `graph` is the longer of its two drawings. Through the bridge: `/send?c=p` may end at the line `PERF`; the line `TASKS`
+with the scale): `graph` is the longer of its two drawings, and `previous` the reading of the previous coffee from the data flash, once, the pass
+before the first of them (its second number stays 0.0: never with the pump on). Through the bridge: `/send?c=p` may end at the line `PERF`; the line `TASKS`
 is then in `/console?since=0`, the last one. A further line says what the temperature probe gave since the previous `p`:
 `PROBE ok | config 0xC1 test 0x00 | 40 readings, 0 faults (bits 0x00), 0 out of range | 93.1 to 93.4 C | last rtd 0x2E4C` (config: the
 register of the MAX31865 read back, 0xC1 = bias, continuous conversion, 50 Hz filter; test: the result of its fault detection of the
@@ -1480,7 +1486,7 @@ src/
       ExtractionOutcome.h    what an extraction gave and how it ended; what makes it calibratable (data)
       PhaseProgress.h        the countdowns and the progress of a phase, for the screen (functions)
       WaterEnd               the water is about to stop: predicted from what is left (pure logic)
-      ExtractionJournal      the line and the flow curve of the AUTO extraction, for the journal
+      ExtractionJournal      the line and the flow curve of the AUTO extraction, for the journal; the pressures of the previous one
       JournalLines           the two places that make a line of the journal (extraction end, overpressure stop), pure functions
       FlowRecorder           the curve of the flow In and Out of an extraction
       PuckResistance.h       the end of an "Auto" pre-infusion: the puck resists (pure logic)
