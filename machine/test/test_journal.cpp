@@ -264,6 +264,7 @@ int main() {
     };
     CHECK(!j.readLastPressures(10, bar, n));                       // blank
     brew(9, 20, true, 100);  CHECK(!j.readLastPressures(10, bar, n));   // too short
+    uint16_t list[JOURNAL_COUNT]; uint8_t newest = 0; CHECK(j.listCoffees(10, list, newest) == 0);
     const uint8_t first = brew(10, 66, true, 1); CHECK(last(66, 1));    // long enough from 10 s
     brew(40, CURVE_SAMPLES, true, 60); CHECK(last(CURVE_SAMPLES, 60) && bar[CURVE_SAMPLES] == 0xEE);   // the newest; never past the buffer
     brew(3, 8, true, 100); brew(9, 20, true, 100); CHECK(last(CURVE_SAMPLES, 60));   // the short ones are skipped
@@ -271,16 +272,22 @@ int main() {
     brew(30, 60, true, 0); CHECK(last(CURVE_SAMPLES, 60));         // a transducer that gave nothing
     brew(30, 0, true, 0); CHECK(last(CURVE_SAMPLES, 60));          // a line without its curve
     const int ops = EEPROM.blockOps; CHECK(last(CURVE_SAMPLES, 60) && EEPROM.blockOps == ops);
+    // the list of the past coffees: the same ones, the newest first (the one without any pressure is found out when it is read)
+    CHECK(j.listCoffees(10, list, newest) == 3 && newest == (uint8_t)(first + 5));
+    CHECK(!j.readCoffee(list[0], e, bar, n));
+    CHECK(j.readCoffee(list[1], e, bar, n) && e.sequence == (uint8_t)(first + 1) && e.duration == 40 && n == CURVE_SAMPLES && bar[0] == 60 && bar[7] == 67);
+    CHECK(j.readCoffee(list[2], e, bar, n) && e.sequence == first && e.duration == 10 && n == 66 && bar[0] == 1);
+    CHECK(!j.readCoffee(list[2] + 1, e, bar, n) && !j.readCoffee(CURVE_NONE, e, bar, n) && EEPROM.blockOps == ops);   // not the start of a record
     // a damaged record is not shown: the one before it
     for (int a = CURVE_ADDRESS; a < CURVE_AREA_END; a++) if (EEPROM.mem[a] == (uint8_t)(first + 1) && EEPROM.mem[a + 1] == CURVE_SAMPLES) { EEPROM.mem[a + 500] ^= 1; break; }
-    CHECK(last(66, 1));
+    CHECK(last(66, 1) && j.listCoffees(10, list, newest) == 3 && !j.readCoffee(list[1], e, bar, n));
     // the lines are gone from the ring, the curves are still there: nothing says how long those lasted
     for (int i = 0; i < JOURNAL_COUNT; i++) brew(30, 0, true, 0);
-    CHECK(j.curveCount() > 0 && !j.readLastPressures(10, bar, n));
+    CHECK(j.curveCount() > 0 && !j.readLastPressures(10, bar, n) && j.listCoffees(10, list, newest) == 0);
     // the sequence wraps at 256
     for (int i = 0; i < 199; i++) brew(30, 0, true, 0);
     brew(25, 40, true, 7); for (int i = 0; i < 6; i++) brew(2, 0, true, 0);
-    CHECK(last(40, 7));
+    CHECK(last(40, 7) && j.listCoffees(10, list, newest) == 1 && j.readCoffee(list[0], e, bar, n) && e.duration == 25 && n == 40);
   }
   // the entries of the journal are not touched by the curves
   memset(EEPROM.mem, 0xFF, sizeof(EEPROM.mem));

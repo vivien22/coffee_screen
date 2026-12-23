@@ -303,6 +303,25 @@ bool Journal::readCurve(uint8_t sequence, uint8_t *samples, uint16_t &count, boo
   return found;
 }
 
+// Is the record with this header a coffee that can be shown: one with a pressure, whose line is still there and says it lasted minSeconds
+// or more? A curve can outlive its line (the ring of the lines is short), and a line can have no curve: the two are matched by the
+// sequence. newest: the sequence of the newest line.
+static bool coffeeLine(const Journal &journal, uint8_t newest, const CurveHeader &header, uint8_t minSeconds, JournalEntry &line) {
+  const uint8_t age = (uint8_t)(newest - header.sequence);
+  return header.pressure && header.count >= 2 && journal.read(age, line) && line.sequence == header.sequence && line.duration >= minSeconds;
+}
+
+// The pressures of the record at this address: they come after the In and Out of every sample. False when all are at 0: the transducer
+// gave nothing (FlowRecorder::pressures()).
+static bool readPressures(int address, const CurveHeader &header, uint8_t *tenths) {
+  bool some = false;
+  for (uint8_t i = 0; i < header.count; i++) {
+    tenths[i] = flashRead(address + CURVE_HEADER_SIZE + 2 * header.count + i);
+    some = some || tenths[i] > 0;
+  }
+  return some;
+}
+
 bool Journal::readLastPressures(uint8_t minSeconds, uint8_t *tenths, uint16_t &count) const {
   JournalEntry newest;
   if (!read(0, newest)) {
@@ -315,26 +334,47 @@ bool Journal::readLastPressures(uint8_t minSeconds, uint8_t *tenths, uint16_t &c
     const bool sumKnown = checked;
     checked = false;
 
-    // The line of that curve says how long the extraction lasted. A curve can outlive its line (the ring of the lines is short), and
-    // a line can have no curve: the two are matched by the sequence.
     JournalEntry line;
-    const uint8_t age = (uint8_t)(newest.sequence - header.sequence);
-    if (!header.pressure || header.count < 2 || !read(age, line) || line.sequence != header.sequence || line.duration < minSeconds) {
+    if (!coffeeLine(*this, newest.sequence, header, minSeconds, line)) {
       return false;
     }
     if (!sumKnown && recordChecksum(address, header, nullptr) != header.checksum) {
       return false;
     }
-
-    // The pressures come after the In and Out of every sample. All at 0: the transducer gave nothing (FlowRecorder::pressures())
-    for (uint8_t i = 0; i < header.count; i++) {
-      tenths[i] = flashRead(address + CURVE_HEADER_SIZE + 2 * header.count + i);
-      found = found || tenths[i] > 0;
-    }
     count = header.count;
+    found = readPressures(address, header, tenths);
     return found;
   });
   return found;
+}
+
+uint8_t Journal::listCoffees(uint8_t minSeconds, uint16_t *addresses, uint8_t &newestSequence) const {
+  JournalEntry newest;
+  uint8_t coffees = 0;
+  if (!read(0, newest)) {
+    return 0;
+  }
+  walkCurves([&](int address, const CurveHeader &header) {
+    JournalEntry line;
+    if (coffeeLine(*this, newest.sequence, header, minSeconds, line)) {
+      if (coffees == 0) {
+        newestSequence = header.sequence;
+      }
+      addresses[coffees++] = (uint16_t)address;
+    }
+    return coffees >= JOURNAL_COUNT;   // (never more: each has its line)
+  });
+  return coffees;
+}
+
+bool Journal::readCoffee(uint16_t address, JournalEntry &line, uint8_t *tenths, uint16_t &count) const {
+  JournalEntry newest;
+  CurveHeader header;
+  if (!read(0, newest) || !recordValid(address, header) || !coffeeLine(*this, newest.sequence, header, 0, line)) {
+    return false;
+  }
+  count = header.count;
+  return readPressures(address, header, tenths);
 }
 
 uint8_t Journal::curveCount() const {
