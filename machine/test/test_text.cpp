@@ -241,6 +241,21 @@ int main() {
   CHECK(err.valid && err.x0 >= TEMPERATURE_X && err.x1 - err.x0 > 60 && err.x1 - err.x0 < 74 && err.y1 - err.y0 >= 25 && err.y1 - err.y0 <= 28);
   CHECK(err.y1 == TEMPERATURE_ERROR_BASELINE + 1 || err.y1 == TEMPERATURE_ERROR_BASELINE);
   CHECK(onlyColorsOf(COLOR_TEXT) && farFromTheRing());
+  // Asked again while it is there, it sends nothing: erased and drawn again in every dirty pass, it would blink on the board (the final
+  // picture is the same, only what is sent tells)
+  screenTraffic() = ScreenTraffic{0, 0, 0};
+  drawTemperatureError();
+  CHECK(screenTraffic().pixels == 0 && screenTraffic().windows == 0);
+  // a number over it leaves nothing of it, and "ERR" after a number is drawn again
+  drawTemperature(92.4, TEXT_SIZE_SMALL);
+  {
+    const std::vector<uint16_t> over(frameBuffer, frameBuffer + 240 * 240);
+    beginDisplay(); drawTemperature(92.4, TEXT_SIZE_SMALL);
+    CHECK(std::equal(over.begin(), over.end(), frameBuffer));
+  }
+  screenTraffic() = ScreenTraffic{0, 0, 0};
+  drawTemperatureError();
+  CHECK(screenTraffic().pixels > 0);
 
   // the heater dot: drawn, then erased completely
   beginDisplay(); drawHeaterIndicator(true);
