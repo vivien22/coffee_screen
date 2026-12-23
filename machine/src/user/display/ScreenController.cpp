@@ -461,14 +461,9 @@ void ScreenController::activate(ActiveParameter next, bool animate) {
     }
     // The row of the parameter that was selected goes back to its normal size at once: the eye follows the new parameter
     const bool left = row == rowOf(previous) && row != rowOf(next);
-    if (!fades || left || after.sameShape(before[row])) {
+    if (!fades || left || !fadeRow((Row)row, before[row], false)) {
       dirty_ |= dirtyOf((Row)row);
-      continue;
     }
-    fade_[row] = Fade();
-    fade_[row].active = true;
-    fade_[row].from = before[row];
-    fade_[row].to = after;
   }
 }
 
