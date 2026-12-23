@@ -16,6 +16,7 @@ void StorageScheduler::saveSettings() {
 void StorageScheduler::saveSettingsNow() {
   store_.save(settings_);
   settingsPending_ = flashWriteFailed();   // not written: they wait again, for run() (the extraction that starts does not wait)
+  settingsChangedAt_ = millis();           // whoever sets them pending stamps them: run() reads a stamp older than 24.8 days as ahead
 }
 
 void StorageScheduler::saveOpvPressure(float bar) {
