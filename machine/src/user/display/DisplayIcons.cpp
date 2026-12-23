@@ -125,7 +125,8 @@ void drawTopIcons(bool compact) {
 }
 
 // What dresses the steaming screen (drawn once, never touched by the temperature): the thermometer left of the temperature, the
-// volutes of steam above it. The text under it is drawSteamTag(): "STEAM", or "COOLDOWN" on the same screen after the steaming.
+// volutes of steam above it. The text under it is drawSteamTag(): "STEAM" (without a pressure to show there), or "COOLDOWN" on
+// the same screen after the steaming.
 void drawSteamIcon() {
   drawIcon(STEAM_ICON_X, STEAM_ICON_Y, ICON_THERMOMETER, ICON_THERMOMETER_WIDTH, ICON_THERMOMETER_HEIGHT);
   drawIcon(STEAM_WISPS_X, STEAM_WISPS_Y, ICON_STEAM, ICON_STEAM_WIDTH, ICON_STEAM_HEIGHT);

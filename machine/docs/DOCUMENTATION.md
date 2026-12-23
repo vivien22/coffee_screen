@@ -310,7 +310,7 @@ and goes up to 16 °C over the setpoint with this rule, as the PID did in the sa
 
 - **No extraction**: the extraction is not updated (no volume is read), the pump and the valve stay off, the start / stop button does
   nothing, and the select button neither.
-- **The screen** shows the temperature alone, in large digits in the middle, with the thermometer icon on its left as in the other modes, three volutes of steam above and the text `STEAM` under, both centered on the screen (no other icon, no volume, no duration); the **heater dot** appears next to the thermometer and blinks with the heater as in the other modes; `ERR` if the probe fails.
+- **The screen** shows the temperature alone, in large digits in the middle, with the thermometer icon on its left as in the other modes, three volutes of steam above and the text `STEAM` under (the pressure in its place when the transducer is fitted), both centered on the screen (no other icon, no volume, no duration); the **heater dot** appears next to the thermometer and blinks with the heater as in the other modes; `ERR` if the probe fails.
 - **The encoder** sets SteamingTemp: the first turn fades the measured temperature out and the setpoint in, as a parameter change does in the other modes; the setpoint stays visible for 2 s after the last turn (`STEAM_SETPOINT_SHOW_MS`), then the measured temperature fades back in with the same transition. It is saved at each change and applied to the heater at once.
 - **The offset** (`TEMPERATURE_OFFSET`) applies as in the other modes: the probe is regulated at SteamingTemp + offset and the screen shows probe − offset.
 - **Leaving it**: the brewing setpoint is applied again, the real screen is drawn again in full with the volume selected. The mode is
@@ -1307,9 +1307,9 @@ reaches it), output on **A7**.
 While something runs (extraction, flush, warm up, MANUAL) and the transducer is fitted, the top of the screen is **compact**: a gauge
 and "9.2 bar", then a small thermometer, the heater dot and "92.4 °C", in the font `FontMini`, icons on the axis of the clock and values
 at the x of the duration; the volume and the duration rows do not change. At rest the usual screen comes back. In the steaming mode
-the pressure is shown at the top, above the drawing of the steam (the cooldown too). "--" when the pressure cannot be trusted. Redrawn at most every `PRESSURE_DISPLAY_MS` (200 ms).
+the pressure takes the place of the text `STEAM`; in the cooldown, whose text `COOLDOWN` stays, it is above the drawing of the steam. "--" when the pressure cannot be trusted. Redrawn at most every `PRESSURE_DISPLAY_MS` (200 ms).
 
-![extraction with the pressure](images/pressure-running.png) ![pressure fault](images/pressure-fault.png) ![steaming with the pressure](images/steaming-pressure.png)
+![extraction with the pressure](images/pressure-running.png) ![pressure fault](images/pressure-fault.png) ![steaming with the pressure](images/steaming-pressure.png) ![cooldown with the pressure](images/cooldown-pressure.png)
 
 #### The journal with the pressure
 

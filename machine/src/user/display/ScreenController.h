@@ -116,8 +116,8 @@ class ScreenController {
     // The pressure transducer (PRESSURE_SENSOR): present = it is fitted and read; extracting = something runs (extraction, flush, warm up).
     // While both are true the top of the screen is compact: a pressure row (gauge) and a smaller temperature row in place of the
     // thermometer and the temperature (the mockup validated by the user, 2026-12-06); at rest the usual screen comes back. In the steaming
-    // mode the pressure is shown over the volutes when the transducer is present. valid false: "--" (fault, not filtered yet). Call it on
-    // every pass; the pressure is drawn again at most every PRESSURE_DISPLAY_MS, only when its text changes.
+    // mode the pressure has the place of STEAM when the transducer is present (over the volutes in the cooldown). valid false:
+    // "--" (fault, not filtered yet). Call it on every pass; the pressure is drawn again at most every PRESSURE_DISPLAY_MS, only when its text changes.
     void showPressure(uint32_t now, bool present, bool extracting, float bar, bool valid);
 
     // The settings mode (a navigation and an edit, which look the same but for the ring): the ring is the one of the mode and "Time" shows

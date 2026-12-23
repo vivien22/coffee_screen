@@ -131,7 +131,9 @@ void ScreenController::standbyScreenOff() {
 void ScreenController::redrawScreen() {
   if (steamScreen()) {
     drawSteamIcon();   // the thermometer stays
-    drawSteamTag(cooldown_);
+    if (cooldown_ || !pressurePresent_) {   // while steaming the pressure has the place of STEAM (render())
+      drawSteamTag(cooldown_);
+    }
   } else {
     drawFixedParts();
   }
@@ -180,9 +182,9 @@ void ScreenController::leaveSteaming(bool cooldown) {
   cooldown_ = true;
   steamSetpointShown_ = false;   // the measured temperature, not the steaming setpoint
   temperatureShown_ = liveTemperature_;
-  dirty_ |= DIRTY_TEMPERATURE;
+  dirty_ |= DIRTY_TEMPERATURE | DIRTY_PRESSURE;   // (the pressure leaves its place to COOLDOWN and goes over the volutes)
   if (canDraw()) {
-    drawSteamTag(true);   // else the screen being drawn again will have it
+    drawSteamTag(true);   // over STEAM or the pressure; else the screen being drawn again will have it
   }
 }
 
@@ -743,8 +745,8 @@ void ScreenController::render(uint32_t now) {
     if (dirty & (DIRTY_HEATER | DIRTY_TEMPERATURE)) {   // after the temperature: its zone can erase the edge of the dot
       drawHeaterIndicator(heaterShown_, true);
     }
-    if (dirty & DIRTY_PRESSURE) {
-      drawSteamPressure(pressureShown_, pressureValidShown_, pressurePresent_);
+    if ((dirty & DIRTY_PRESSURE) && pressurePresent_) {
+      drawSteamPressure(pressureShown_, pressureValidShown_, cooldown_);
     }
     return;
   }
@@ -863,12 +865,11 @@ int16_t ScreenController::pressureKeyOf(float bar, bool valid) {
 }
 
 void ScreenController::showPressure(uint32_t now, bool present, bool extracting, float bar, bool valid) {
-  // The steaming screen: the pressure over the volutes (it appears or goes when the transducer starts or fails to)
   if (present != pressurePresent_) {
     pressurePresent_ = present;
     pressureKey_ = -2;
-    if (steamScreen()) {
-      dirty_ |= DIRTY_PRESSURE;   // gone: nothing below draws it, its row is to be erased
+    if (steamScreen() && canDraw()) {
+      drawNewScreen();   // STEAM and the pressure have the same place: one goes, the other comes
     }
   }
 

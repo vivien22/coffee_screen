@@ -269,21 +269,25 @@ int main() {
   CHECK(steamErr.x0 >= STEAM_ERROR_X && steamErr.x1 <= 240 - STEAM_ERROR_X + 1 && steamErr.y1 - steamErr.y0 >= 39 && steamErr.y1 - steamErr.y0 <= 42);
   drawSteamTemperature(135.0, false); CHECK(inkIn().count == steam135.count);           // and the number again, ERR is gone
   clearScreen(); CHECK(count(COLOR_BG) == 240 * 240);
-  // the pressure of that screen: its ink is centered on x 120, y 42 for every number, above the volutes and far from the ring; a
-  // narrower number or none leaves nothing of the one before
+  // the pressure of that screen: its ink is centered on x 120 for every number, on y 168 in the place of STEAM and on y 42, above the
+  // volutes, in the cooldown; far from the ring; a narrower number leaves nothing of the one before, COOLDOWN nothing of the pressure
   {
     const float bars[] = {12.0f, 1.9f, 10.2f, 0.0f, 9.8f, 1.1f, 0.0f};
-    clearScreen(); drawSteamIcon(); const int iconAlone = inkIn().count;
-    for (int i = 0; i < 7; i++) {
-      const bool valid = i < 6;   // the last one: "--"
-      clearScreen(); drawSteamPressure(bars[i], valid, true);
+    clearScreen(); drawSteamTag(true); const int tagAlone = inkIn().count;
+    for (int i = 0; i < 14; i++) {
+      const bool valid = i % 7 < 6, cooldown = i >= 7;   // the last number: "--"
+      const float bar = bars[i % 7];
+      clearScreen(); drawSteamPressure(bar, valid, cooldown);
       const Ink alone = inkIn();
       CHECK(alone.valid && abs(alone.x0 + alone.x1 - 240) <= 2 && farFromTheRing());
-      if (valid) CHECK(abs(alone.y0 + alone.y1 - 84) <= 1 && alone.y1 < STEAM_WISPS_Y);
-      clearScreen(); drawSteamPressure(12.0f, true, true); drawSteamPressure(bars[i], valid, true);
+      if (valid) CHECK(abs(alone.y0 + alone.y1 - 2 * (cooldown ? 42 : 168)) <= 1);
+      CHECK(cooldown ? alone.y1 < STEAM_WISPS_Y : alone.y0 > STEAM_ZONE_Y + STEAM_ZONE_HEIGHT);
+      clearScreen(); drawSteamPressure(12.0f, true, cooldown); drawSteamPressure(bar, valid, cooldown);
       CHECK(inkIn().count == alone.count);
-      drawSteamIcon(); drawSteamPressure(0.0f, true, false);
-      CHECK(inkIn().count == iconAlone);
+      if (!cooldown) {
+        drawSteamTag(true);
+        CHECK(inkIn().count == tagAlone);
+      }
     }
   }
 

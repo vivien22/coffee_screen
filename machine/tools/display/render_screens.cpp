@@ -178,13 +178,14 @@ int main(int argc, char **argv) {
     save("profile-ascaso");
   }
 
-  // The pressure transducer (PRESSURE_SENSOR): the compact top during an extraction, the pressure at the top of the steaming screen
+  // The pressure transducer (PRESSURE_SENSOR): the compact top during an extraction, the pressure in place of STEAM
   { ScreenRig sc; ready(sc); sc.showExtractionStarted(); sc.showExtractionProgress(263, 19); sc.showWaterSent(76, 5.0f);
     sc.showPressure(now_, true, true, 9.2f, true); redraw(sc); save("pressure-running"); }
   { ScreenRig sc; ready(sc); sc.showExtractionStarted(); sc.showExtractionProgress(31, 2);
     sc.showPressure(now_, true, true, 0.0f, false); redraw(sc); save("pressure-fault"); }
   { ScreenRig sc; ready(sc); sc.enterSteaming(); sc.showLiveTemperature(now_, 131.0); redraw(sc);
-    sc.showPressure(now_, true, false, 1.9f, true); redraw(sc); save("steaming-pressure"); }
+    sc.showPressure(now_, true, false, 1.9f, true); redraw(sc); save("steaming-pressure");
+    sc.leaveSteaming(true); sc.showLiveTemperature(now_, 118.0); redraw(sc); save("cooldown-pressure"); }
 
   return 0;
 }

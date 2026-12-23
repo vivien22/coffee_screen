@@ -1,5 +1,6 @@
 // The heater dot in the steaming mode: next to the thermometer, as in the other modes, it follows the heater (it blinks with it) and it
 // stays whole when the steaming temperature is drawn again (the zone of that temperature reaches the edge of the dot). The real
+// Then the pressure of that screen, in the place of STEAM or, in the cooldown, over the volutes. The real
 // ScreenController and Display.cpp draw into the frame buffer of the GFX stub.
 #include <cstdio>
 #include <vector>
@@ -64,6 +65,77 @@ static int dotInk(int cx, int cy) {
     for (int x = cx - 4; x <= cx + 4; x++)
       if (frameBuffer[y * 240 + x] != COLOR_BG) n++;
   return n;
+}
+
+// The rows of the texts of the steaming screen: the place of STEAM, and over the volutes
+static Picture rows(int from, int to) { return Picture(frameBuffer + from * 240, frameBuffer + to * 240); }
+static Picture tagRows() { return rows(STEAM_PRESSURE_BASELINE - COMPACT_ROW_TOP, STEAM_TAG_ZONE_Y + STEAM_TAG_ZONE_HEIGHT + 1); }
+static Picture topRows() { return rows(24, STEAM_WISPS_Y); }
+
+// Whatever the states passed over (setpoint, ERR, cooldown, "--", the transducer coming and going), the screen is the one a complete
+// drawing gives: STEAM without a pressure, the pressure in its place, COOLDOWN with the pressure over the volutes.
+static void pressure() {
+  ScreenRig sc;
+  sc.begin(settings());
+  sc.finishWelcome();
+  sc.showLiveTemperature(t, 96.4);
+  sc.showPressure(t, false, false, 0.0f, false);
+  settle(sc);
+  sc.enterSteaming();
+  settle(sc);
+  const Picture steam = tagRows(), empty = topRows();
+  sc.leaveSteaming(true);
+  settle(sc);
+  const Picture cooldown = tagRows();
+  CHECK(topRows() == empty && steam != cooldown);
+  CHECK(empty == Picture(empty.size(), COLOR_BG));
+
+  int seen[3] = {0, 0, 0};   // steaming with a pressure, without, cooldown with a pressure
+  bool present = false, error = false;
+  double celsius = 96.4;
+  for (int i = 0; i < 1500; i++) {
+    t += rand() % 700;
+    const float bar = (rand() % 130) / 10.0f;
+    switch (rand() % 8) {
+      case 0: if (sc.steaming()) sc.leaveSteaming(true); break;
+      case 1: if (!sc.steaming()) sc.enterSteaming(); break;
+      case 2: if (sc.steaming()) sc.adjustActiveParameter(rand() % 2 ? 1 : -1); break;
+      case 3: error = true; sc.showTemperatureError(); break;
+      case 4: error = false; celsius = 80 + rand() % 60; sc.showLiveTemperature(t, celsius); break;
+      case 5: if (rand() % 6 == 0) present = !present; break;
+      case 6:
+        if (rand() % 4 == 0) {   // back to the brewing: nothing of the steaming screen is left
+          if (sc.steaming()) sc.leaveSteaming(); else sc.endCooldown();
+          settle(sc);
+          const Picture brewing = snapshot();
+          CHECK(completeRedraw(sc) == brewing);
+          sc.enterSteaming();
+        }
+        break;
+    }
+    sc.showPressure(t, present, false, bar, rand() % 5 > 0);
+    run(sc, rand() % 4);   // the next change may come during a fade
+    if (rand() % 3) continue;
+
+    // The setpoint has had its time and the last temperature is given again, as on every pass of the machine (its display is throttled)
+    settle(sc);
+    t += STEAM_SETPOINT_SHOW_MS;
+    run(sc, 1);
+    settle(sc);
+    if (!error) sc.showLiveTemperature(t, celsius);
+    settle(sc);
+    const Picture shown = snapshot();
+    if (sc.steaming()) {
+      CHECK(topRows() == empty);
+      CHECK((tagRows() == steam) == !present);
+    } else {
+      CHECK(tagRows() == cooldown);
+      CHECK((topRows() == empty) == !present);
+    }
+    seen[sc.steaming() ? !present : 2] += sc.steaming() || present;
+    CHECK(completeRedraw(sc) == shown);
+  }
+  CHECK(seen[0] > 20 && seen[1] > 20 && seen[2] > 20);
 }
 
 int main() {
@@ -148,6 +220,8 @@ int main() {
   settle(sc);
   CHECK(!sc.steaming());
   CHECK(dotInk(TEMPERATURE_DOT_X, TEMPERATURE_DOT_Y) > 20);
+
+  pressure();
 
   printf(fails ? "%d FAIL\n" : "test_steam_dot: ALL OK\n", fails);
   CHECK(unfinishedWindows() == 0);

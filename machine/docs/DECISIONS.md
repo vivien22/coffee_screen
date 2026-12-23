@@ -518,7 +518,10 @@ entries: add the new one and mark the old one superseded.
 - **2026-12-04, validated by the user.** The cooldown values are FIRST GUESSES that WORK on the machine: do not retune them unasked.
 - **2026-12-04, asked by the user.** The steaming screen stays during the cooldown with COOLDOWN in place of STEAM. The steaming
   timeout is 5 min (10 before) and leaves the mode THROUGH the cooldown too.
-- **2026-12-23, asked by the user.** The pressure of the steaming screen is at the TOP, above the drawing of the steam, its ink
+- **2026-12-23, asked by the user.** While steaming the pressure takes the PLACE of the text STEAM, its ink centered on x 120, y 168
+  (validated on a preview). Choices of the assistant: without a transducer STEAM stays, so the place is never empty; the cooldown keeps
+  COOLDOWN, which says something the pressure does not, and its pressure stays at the top (entry below).
+- **2026-12-23, asked by the user.** (In force for the cooldown only, see above.) The pressure of the steaming screen is at the TOP, above the drawing of the steam, its ink
   centered on x 120, y 42 (validated on a preview); it was under STEAM. The cooldown is the same screen: it follows. The shift of the
   main screen (5 px) does not apply here: this screen is centered on the panel.
 - **2026-12-05, asked by the user.** The heater is OFF for the whole cooldown. The start button stops the cooldown.

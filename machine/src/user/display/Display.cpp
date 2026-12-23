@@ -647,15 +647,9 @@ void drawCompactHeaterIndicator(bool visible) {
   putText(FONT_UNIT, COMPACT_DOT_X, COMPACT_DOT_Y, visible ? COLOR_TEXT : COLOR_BG, F("5"));   // the dot of FontUnit (see drawHeaterIndicator)
 }
 
-void drawSteamPressure(float bar, bool valid, bool shown) {
-  const int16_t top = STEAM_PRESSURE_BASELINE - COMPACT_ROW_TOP;
-  if (!shown) {
-    if (steamPressureRight > steamPressureLeft) {
-      eraseZone(steamPressureLeft, top, steamPressureRight - steamPressureLeft, COMPACT_ROW_HEIGHT);
-    }
-    steamPressureLeft = steamPressureRight = 0;
-    return;
-  }
+void drawSteamPressure(float bar, bool valid, bool cooldown) {
+  const int16_t baseline = cooldown ? COOLDOWN_PRESSURE_BASELINE : STEAM_PRESSURE_BASELINE;
+  const int16_t top = baseline - COMPACT_ROW_TOP;
   char number[8], unit[6] = {'A', '<', '=', '>', 0};
   pressureNumber(bar, valid, number);
   const int16_t numberWidth = miniWidth(number);
@@ -668,12 +662,12 @@ void drawSteamPressure(float bar, bool valid, bool shown) {
     if (steamPressureLeft < left) eraseZone(steamPressureLeft, top, left - steamPressureLeft, COMPACT_ROW_HEIGHT);
     if (steamPressureRight > right) eraseZone(right, top, steamPressureRight - right, COMPACT_ROW_HEIGHT);
   }
-  putText(FONT_MINI, left, STEAM_PRESSURE_BASELINE, COLOR_TEXT, reinterpret_cast<Text>(number));
+  putText(FONT_MINI, left, baseline, COLOR_TEXT, reinterpret_cast<Text>(number));
   const int16_t numberInk = miniInkRight(left, number);
   if (unitX > numberInk) {
     eraseZone(numberInk, top, unitX - numberInk, COMPACT_ROW_HEIGHT);
   }
-  putText(FONT_MINI, unitX, STEAM_PRESSURE_BASELINE, COLOR_TEXT, reinterpret_cast<Text>(unit));
+  putText(FONT_MINI, unitX, baseline, COLOR_TEXT, reinterpret_cast<Text>(unit));
   steamPressureLeft = left;
   steamPressureRight = right;
 }
