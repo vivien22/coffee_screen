@@ -497,12 +497,12 @@ function journalDate(when) { return when.getTime() ? `journal of ${when.toLocale
 const APP = window.AndroidSerial || null;
 let connected = false;
 function journalBusy() { showError(""); setStatus("reading..."); $("read").disabled = true; }
-function journalReceived(text, time, copy) { $("read").disabled = !connected; showError(""); useAnswer(text, new Date(time), copy); afterJournal(); }
-function journalFailed(message) { $("read").disabled = !connected; setStatus("cannot read"); showError(message); afterJournal(); }
-// A settings command refused while the journal was read waits for its end: the settings are read again (the tab open), or the
+function journalReceived(text, time, copy) { $("read").disabled = !connected; showError(""); useAnswer(text, new Date(time), copy); afterCommand(); }
+function journalFailed(message) { $("read").disabled = !connected; setStatus("cannot read"); showError(message); afterCommand(); }
+// A settings command refused because another one was going on waits for its end: the settings are read again (the tab open), or the
 // buttons come back
 let settingsWaiting = false;
-function afterJournal() {
+function afterCommand() {
   if (!settingsWaiting) return;
   settingsWaiting = false;
   if (document.body.classList.contains("settings")) readSettings(); else settingsBusy(false);
@@ -583,12 +583,14 @@ function parseSettings(text) {
 }
 
 // "PROFILE <slot> <chosen> <name>" and "EDIT <slot>": the profiles of the machine and the one listed
-let editSlot = null;   // the profile the page shows (null: the one chosen on the machine)
+// The profile the rows were read from (null: the one chosen on the machine). Only a list read changes it, never the select: a row is
+// saved into this one.
+let editSlot = null;
 function showProfiles(text) {
   const profiles = [...text.matchAll(/^PROFILE (\d) ([01]) (.*?)\s*$/gm)], edit = /^EDIT (\d)/m.exec(text);
+  if (edit) editSlot = edit[1];
   $("settings-profile-row").hidden = !profiles.length;
   if (!profiles.length || !edit) return;
-  editSlot = edit[1];
   $("settings-profile").innerHTML = profiles.map((p) =>
     `<option value="${p[1]}"${p[1] === editSlot ? " selected" : ""}>${p[3]}${p[2] === "1" ? " (on the machine)" : ""}</option>`).join("");
 }
@@ -596,6 +598,11 @@ function showProfiles(text) {
 function settingsStatus(text, warn) { const p = $("settings-status"); p.textContent = text; p.className = warn ? "msg" : "note"; }
 function settingsBusy(busy) {
   for (const b of $("settings-card").querySelectorAll("button")) b.disabled = !connected || busy || b.dataset.same === "1";
+
+  // the select asks for a profile; without an answer it goes back to the one of the rows
+  const pick = $("settings-profile");
+  pick.disabled = !connected || busy;
+  if (!busy && editSlot !== null) pick.value = editSlot;
 }
 
 // The switch of the home page: "HEAT <degrees C or -> <boiler 0/1>" (the command h); anything else hides it
@@ -644,20 +651,26 @@ function settingsReceived(text) {
     settingsStatus(err[1] === "busy" ? "Not changed: the machine is busy (extraction, flush, steam or cooldown)." : `Not changed: ${err[1]}.`, true);
   } else {
     const list = parseSettings(text);
-    if (!list.length) { settingsStatus("No answer. The machine needs a firmware with the settings command.", true); return; }
-    showProfiles(text);
-    showSettings(list.filter((s) => s.name !== "boiler"));
-    settingsBusy(false);
-    settingsStatus("read from the machine");
+    if (!list.length) {
+      settingsStatus("No answer. The machine needs a firmware with the settings command.", true);
+    } else if (editSlot !== null && !/^EDIT \d/m.test(text)) {
+      settingsStatus("Incomplete answer: read again.", true);   // rows of an unknown profile are not shown
+    } else {
+      showProfiles(text);
+      showSettings(list.filter((s) => s.name !== "boiler"));
+      settingsBusy(false);
+      settingsStatus("read from the machine");
+    }
   }
+  afterCommand();
 }
-function settingsFailed(message) { settingsBusy(false); settingsStatus(message, true); }
+function settingsFailed(message) { settingsBusy(false); settingsStatus(message, true); afterCommand(); }
 // The app refused a command because another one is going on: that one will answer and end the busy state
 function settingsRefused(message) { settingsStatus(message, true); settingsWaiting = true; }
 
 function readSettings() {
   if (!connected) { settingsBusy(false); settingsStatus("not connected: push Connect"); return; }
-  settingsBusy(true); settingsStatus("reading..."); (APP || browserLink).settings(editSlot === null ? "" : editSlot);
+  settingsBusy(true); settingsStatus("reading..."); (APP || browserLink).settings($("settings-profile").value);
 }
 
 function showTab(name) {
@@ -676,7 +689,7 @@ function startSettings() {
   for (const b of $("tabs").children) b.addEventListener("click", () => showTab(b.dataset.tab));
   settingsBusy(false);
   $("settings-read").addEventListener("click", readSettings);
-  $("settings-profile").addEventListener("change", (ev) => { editSlot = ev.target.value; readSettings(); });
+  $("settings-profile").addEventListener("change", readSettings);
   $("settings-list").addEventListener("input", (ev) => rowChanged(ev.target.closest(".setting")));
   $("settings-list").addEventListener("click", (ev) => {
     const target = ev.target.closest("button");
@@ -923,6 +936,32 @@ function selfTest() {
   if (!/Water tank/.test(($("settings-list").querySelector('[data-name="tankfull"]') || {}).textContent)) fails.push("tank row");
   settingsBusy(true); journalFailed("x");   // the journal that was going on ends: the settings come back (the tab is not open: no read)
   if (settingsWaiting) fails.push("settings left waiting after the journal");
+  // a row is saved into the profile it was read from, also when the profile asked next was never read
+  const link = APP || browserLink, sent = [], pick = $("settings-profile");
+  link.settings = (slot) => sent.push(`read ${slot}`);
+  link.set = (name, value) => sent.push(`${name} ${value}`);
+  startSettings();
+  document.body.classList.add("settings");
+  const profile = (slot) => `SETTINGS\nPROFILE 0 1 Manual\nPROFILE 1 0 Bloom\nEDIT ${slot}\nSET temp 93 0 150 93 0\nEND\n`;
+  const save = (value) => {
+    const row = $("settings-list").querySelector('[data-name="temp"]');
+    row.querySelector("input").value = value; rowChanged(row); row.querySelector(".send").click();
+  };
+  const choose1 = () => { pick.value = "1"; pick.dispatchEvent(new Event("change")); };
+  settingsReceived(profile(0));
+  save("94");
+  if (!pick.disabled) fails.push("profile select enabled during a save");
+  settingsReceived("OK temp 94\n");
+  choose1(); settingsFailed("x"); save("95");
+  if (pick.value !== "0") fails.push("select on a profile that was not read");
+  settingsReceived("OK temp 95\n");
+  choose1(); settingsRefused("busy"); settingsReceived("OK boiler 1\n");   // the command that was going on ends: read again
+  settingsReceived(profile(1)); save("96");
+  settingsReceived(profile(1).replace("EDIT 1\n", "")); save("97");   // a list that lost its EDIT line is not shown
+  settingsReceived(profile(0).replace(/PROFILE.*\n/g, "")); save("98");   // its EDIT line is enough
+  const wanted = "@0 temp 94,read 1,@0 temp 95,read 1,read 0,@1 temp 96,@1 temp 97,@0 temp 98";
+  if (sent.join() !== wanted) fails.push("settings sent " + sent);
+  document.body.classList.remove("settings");
   document.title = fails.length ? "FAIL " + fails.join(" ; ") : "ALL OK";
 }
 
