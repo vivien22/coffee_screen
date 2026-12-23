@@ -199,7 +199,7 @@ Screen
   cooldown). The level never stops what runs, and refuses nothing without a valid reading.
 - The profile in use is shown by its NAME at the top of the main screen, never by a number in the drop. Nothing draws nor erases on the
   rows of the name (27 to 39): `COMPACT_ZONE_Y`. One exception: over the graph of a past coffee, its number and ITS profile replace the
-  name (`drawPastCoffeeLines()`), which comes back when they go (`ScreenController::leaveGraph()`).
+  name (`drawPastCoffeeLines()`), which comes back when they go (`ScreenController::showTop()`).
 - Every text is drawn by `putText()` (no `tft.print()` / `setFont` / `setCursor`); digits are opaque fixed-width cells.
 - Limits that keep the layout valid: volume <= 99, pre-infusion <= 50, wait <= 30 s, flush <= 10 s.
 
