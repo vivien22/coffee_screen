@@ -137,7 +137,7 @@ void drawPressureGraph(const PressureCurve &curve, uint16_t total, bool eraseAro
     // What the place held (either layout of the top of the screen) and the graph does not cover: above and below. The graph itself is
     // opaque: nothing is erased under it. (What the circle cuts was empty: the rest of the content stays within 100 px of the middle.)
     const int16_t zoneBottom = COMPACT_ZONE_Y + COMPACT_ZONE_HEIGHT;
-    eraseZone(COMPACT_ZONE_X, COMPACT_ZONE_Y, COMPACT_ZONE_WIDTH, GRAPH_Y - COMPACT_ZONE_Y);
+    eraseTopZone(GRAPH_Y);
     eraseZone(COMPACT_ZONE_X, GRAPH_Y + GRAPH_HEIGHT, COMPACT_ZONE_WIDTH, zoneBottom - GRAPH_Y - GRAPH_HEIGHT);
   }
 

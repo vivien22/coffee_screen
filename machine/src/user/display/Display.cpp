@@ -254,24 +254,32 @@ static void nameCodes(const char *name, char *codes, uint8_t size) {
   codes[n] = '\0';
 }
 
+// The width of a text by its advances
+static int16_t widthOf(const GFXfont *font, const char *codes) {
+  int16_t width = 0;
+  for (const char *c = codes; *c; c++) {
+    width += pgm_read_byte(&glyphOf(font, *c)->xAdvance);
+  }
+  return width;
+}
+
 int16_t profileNameWidth(const char *name) {
   char codes[12];
   nameCodes(name, codes, sizeof(codes));
-  int16_t width = 0;
-  for (const char *c = codes; *c; c++) {
-    width += pgm_read_byte(&glyphOf(FONT_NAME, *c)->xAdvance);
-  }
-  return width;
+  return widthOf(FONT_NAME, codes);
+}
+
+void drawTopName(const char *name) {
+  char codes[12];
+  nameCodes(name, codes, sizeof(codes));
+  putText(FONT_TOP_NAME, 120 - widthOf(FONT_TOP_NAME, codes) / 2, TOP_NAME_BASELINE, mixColors(COLOR_BG, COLOR_TEXT, TOP_NAME_LEVEL),
+          reinterpret_cast<Text>(codes));
 }
 
 // "PROFILE" in the letters of the tags (FontTag codes: P R O F I L E), centred by its advances
 void drawProfileTitle() {
   static const char codes[] = "01>7582";
-  int16_t width = 0;
-  for (const char *c = codes; *c; c++) {
-    width += pgm_read_byte(&glyphOf(FONT_TAG, *c)->xAdvance);
-  }
-  putText(FONT_TAG, 120 - width / 2, PROFILE_TITLE_BASELINE, COLOR_TAG, reinterpret_cast<Text>(codes));
+  putText(FONT_TAG, 120 - widthOf(FONT_TAG, codes) / 2, PROFILE_TITLE_BASELINE, COLOR_TAG, reinterpret_cast<Text>(codes));
 }
 
 // erase: another name replaces the one on the screen. Only what is AROUND the rectangle of the new name is erased, the name itself
@@ -543,8 +551,13 @@ static void drawMiniRow(int16_t baseline, const char *number, const char *unit, 
   rowEnd = end;
 }
 
+void eraseTopZone(int16_t bottom) {
+  eraseZone(COMPACT_ICON_AXIS - ICON_GAUGE_WIDTH / 2, COMPACT_GAUGE_Y, ICON_GAUGE_WIDTH, COMPACT_ZONE_Y - COMPACT_GAUGE_Y);
+  eraseZone(COMPACT_ZONE_X, COMPACT_ZONE_Y, COMPACT_ZONE_WIDTH, bottom - COMPACT_ZONE_Y);
+}
+
 void drawCompactIcons(bool compact) {
-  eraseZone(COMPACT_ZONE_X, COMPACT_ZONE_Y, COMPACT_ZONE_WIDTH, COMPACT_ZONE_HEIGHT);
+  eraseTopZone(COMPACT_ZONE_Y + COMPACT_ZONE_HEIGHT);
   // The graph of the result, wider than the rows (the place may hold it)
   eraseZone(GRAPH_X, GRAPH_Y, COMPACT_ZONE_X - GRAPH_X, GRAPH_HEIGHT);
   eraseZone(COMPACT_ZONE_X + COMPACT_ZONE_WIDTH, GRAPH_Y, GRAPH_X + GRAPH_WIDTH - COMPACT_ZONE_X - COMPACT_ZONE_WIDTH, GRAPH_HEIGHT);

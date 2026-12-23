@@ -236,6 +236,7 @@ class ScreenController {
     };
 
     void render(uint32_t now);
+    void drawFixedParts();                      // the icons, the drop, the name of the profile
     void redrawScreen();                        // the real screen (or the steaming one) in full
     void changeScreen(bool fast = false);       // a big change of the screen: the backlight fades out, the new screen is drawn in the dark, the backlight fades in (fast: the profile screen)
     void drawNewScreen();                       // the new screen as the state says (steaming, standby picture, brewing), over a cleared screen

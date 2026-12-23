@@ -7,6 +7,7 @@
 #include <cstdlib>
 #include "src/common/config/Config.h"
 #include "src/user/display/Display.h"
+#include "src/user/display/DisplayText.h"   // mixColors()
 #include "src/user/display/Layout.h"
 #include "src/common/model/Profiles.h"   // the short names of the profiles (PROFILE_LIST)
 #include "TestSupport.h"
@@ -142,6 +143,20 @@ int main() {
     CHECK(name.y0 >= PROFILE_NAME_ZONE_Y && name.y1 < PROFILE_NAME_ZONE_Y + PROFILE_NAME_ZONE_HEIGHT);
     CHECK(std::abs((name.x0 + name.x1) / 2 - 120) <= 3);
     CHECK(insideTheRoundScreen() && onlyColorsOf(COLOR_TEXT));   // (nothing of the longer name is left)
+    {
+      // The same name at the top of the main screen: centred, one colour, 5 px or more from the ring, and clear of what the rows under it
+      // draw and erase (the gauge on its left, COMPACT_ZONE_Y)
+      beginDisplay(); drawTopName(PROFILE_LIST[i]->shortName);
+      const Ink top = inkIn();
+      CHECK(top.valid && top.y0 >= 20 && top.y1 <= COMPACT_ZONE_Y && abs(top.x0 + top.x1 - 240) <= 3);
+      CHECK(onlyColorsOf(mixColors(COLOR_BG, COLOR_TEXT, TOP_NAME_LEVEL)));
+      for (int y = 0; y < 240; y++)
+        for (int x = 0; x < 240; x++) {
+          if (frameBuffer[y * 240 + x] == COLOR_BG) continue;
+          CHECK((x - 119.5) * (x - 119.5) + (y - 119.5) * (y - 119.5) <= 107.0 * 107.0);
+          CHECK(y < COMPACT_GAUGE_Y || x >= COMPACT_ICON_AXIS + ICON_GAUGE_WIDTH / 2);
+        }
+    }
   }
   CHECK(profileNameWidth("Ascaso 1/3") > profileNameWidth("Ascaso 13"));   // the slash has a glyph
   beginDisplay(); drawProfileName("WWWWWWWWWWW", false); CHECK(count(COLOR_BG) == 240 * 240);   // too wide: not drawn

@@ -237,8 +237,11 @@ static void graphPixels() {
     drawPressureGraph(curveOf(regulated), 180, eraseAround);
     for (int y = 0; y < 240; y++)
       for (int x = 0; x < 240; x++) {
-        const bool around = y >= COMPACT_ZONE_Y && y < COMPACT_ZONE_Y + COMPACT_ZONE_HEIGHT && (y < GRAPH_Y || y >= GRAPH_Y + GRAPH_HEIGHT) &&
-                           x >= COMPACT_ZONE_X && x < COMPACT_ZONE_X + COMPACT_ZONE_WIDTH;
+        const bool rows = y >= COMPACT_ZONE_Y && y < COMPACT_ZONE_Y + COMPACT_ZONE_HEIGHT && (y < GRAPH_Y || y >= GRAPH_Y + GRAPH_HEIGHT) &&
+                          x >= COMPACT_ZONE_X && x < COMPACT_ZONE_X + COMPACT_ZONE_WIDTH;
+        // The top of the gauge is over the zone, beside the name of the profile, which stays
+        const bool gauge = y >= COMPACT_GAUGE_Y && y < COMPACT_ZONE_Y && abs(x * 2 + 1 - COMPACT_ICON_AXIS * 2) < ICON_GAUGE_WIDTH;
+        const bool around = rows || gauge;
         const double r = hypot(x - 119.5, y - 119.5);
         if (inGraph(x, y)) CHECK(pixel(x, y) != OTHER);
         else if (eraseAround && around && r < 110) CHECK(pixel(x, y) == COLOR_BG);

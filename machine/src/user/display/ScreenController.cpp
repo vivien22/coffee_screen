@@ -2,6 +2,7 @@
 
 #include "ScreenController.h"
 #include "../../common/config/Config.h"
+#include "../../common/model/ShotProfile.h"   // the short names of the profiles
 #include "Display.h"
 
 // Starts the screen with the settings of the editor (begun by the machine: the volume is selected) and every field is drawn.
@@ -31,8 +32,14 @@ void ScreenController::finishWelcome() {
   }
   endWelcome();
   backlight_.reset(0);   // endWelcome() switched it off
+  drawFixedParts();
+}
+
+// What the values leave alone on the main screen
+void ScreenController::drawFixedParts() {
   drawIcons();
-  drawDrop(true, profile_.number());
+  drawDrop(dropBlink_.visible());   // as it is: the no-water error may be blinking
+  drawTopName(profileAt((uint8_t)settings().profile).shortName);
 }
 
 // The backlight comes up after the first drawing: the whole screen appears at once, and fades in (BACKLIGHT_FADE_IN_MS) while the loop runs.
@@ -126,8 +133,7 @@ void ScreenController::redrawScreen() {
     drawSteamIcon();   // the thermometer stays
     drawSteamTag(cooldown_);
   } else {
-    drawIcons();
-    drawDrop(dropBlink_.visible(), profile_.number());
+    drawFixedParts();
   }
   if (compact_ && !steamScreen()) {
     drawCompactIcons(true);   // over the big thermometer just drawn
@@ -242,7 +248,7 @@ void ScreenController::update(uint32_t now) {
 
   // Blinking drop icon (no-water error): hidden at once, then toggled every DROP_BLINK_MS
   if (dropBlink_.update(now)) {
-    drawDrop(dropBlink_.visible(), profile_.number());
+    drawDrop(dropBlink_.visible());
   }
 
   if (navPending_ && (uint32_t)(now - navAt_) >= NAVIGATION_SETTLE_MS) {
@@ -320,7 +326,7 @@ void ScreenController::showNoWater(bool error) {
   if (error) {
     dropBlink_.start();
   } else if (dropBlink_.stop() && canDraw()) {
-    drawDrop(true, profile_.number());   // the error is cleared: the drop stays on
+    drawDrop(true);   // the error is cleared: the drop stays on
   }
 }
 

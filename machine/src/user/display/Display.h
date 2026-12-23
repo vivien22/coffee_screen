@@ -86,8 +86,10 @@ void drawIcons();
 void drawTopIcons(bool compact);
 
 // Show or hide the drop icon alone: at start-up, when the screen is drawn again and for the blinking after a no-flow error.
-// number: the number of the profile in use (its place in the menu from 1, one digit), inside the drop.
-void drawDrop(bool visible, uint8_t number);
+void drawDrop(bool visible);
+
+// The short name of the profile in use, small and dim, centred at the top of the main screen. Nothing else is drawn on its rows.
+void drawTopName(const char *name);
 
 // The progress arc: a ring of ARC_SEGMENTS segments along the edge of the screen, clockwise from 12 o'clock, in the icon color
 // with smooth edges. drawArcSegments() draws the segments from first to last - 1 (each pixel belongs to one segment, so the order and

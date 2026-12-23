@@ -173,6 +173,15 @@ A fade is drawn at most every `FADE_FRAME_MS` = 30 ms and the main loop goes on 
 safeties are never waiting for the screen). Setting the durations to 0 gives instant changes. Drawing the new screen in the dark is not
 interrupted (a few hundred ms at most, one pass of the loop).
 
+### The name of the profile
+
+The short name of the profile in use is at the top of the main screen, small (12 px, `FontTopName`) and dim (7/16 of the way from the
+background to the color of the text), centred above the temperature row (2026-12-23; it replaced the number of the profile in the drop).
+It is there in every state of the main screen: at rest, during an extraction, a flush or a warm up, with the result and its graph, over a
+past coffee (it is then still the profile **in use**, not the one of that coffee), in the settings mode and with "ERR". Not on the profile
+screen, which has its own, nor in the steaming mode, its cooldown and the standby. It is drawn once with the screen: nothing else draws or
+erases on its rows (20 to 32), so it never blinks.
+
 ### Icons and progress arc
 
 The thermometer, the drop and the clock are **16-level** masks (4 bits per pixel, `tools/display/icons_raw.h`, stored compressed in
@@ -183,7 +192,7 @@ clockwise and is complete when the water that went through the machine (In - Out
 the cup holds the target: it moves from the first millilitre, even while the cup is still at 0, and it **does not stop during the wait of the
 pre-infusion**: the seconds of the wait count as water at `ARC_WAIT_ML_PER_S` = 4 ml/s, so the circle is made of the target, the loss and
 the wait (`ARC_SEGMENTS` = 240 steps of 1.5 degree,
-`ARC_OUTER_RADIUS` and `ARC_WIDTH` in `Layout.h`; the machine gives the water with `ScreenController::showWaterSent()`). It is 8 px thick, in the color of the icons (`ARC_BRIGHTNESS_PERCENT` = 100 %), and the content of the screen stays 12 px inside it, but for the graph of the result, which goes up to 2 px from it (all of it but the welcome picture was reduced to 88 % to leave it room). The arc is erased as soon as the extraction, the flush or the warm up ends, whether it reached its end or was interrupted: the result is shown without it. There is none in MANUAL mode (no target), nor in the steaming mode or its cooldown. The flush and the cup warming use the same arc, over their time and their water. The pixels of the edge are
+`ARC_OUTER_RADIUS` and `ARC_WIDTH` in `Layout.h`; the machine gives the water with `ScreenController::showWaterSent()`). It is 8 px thick, in the color of the icons (`ARC_BRIGHTNESS_PERCENT` = 100 %), and the content of the screen stays 12 px inside it, but for the name of the profile, whose corners come 7 px from it, and the graph of the result, which goes up to 2 px from it (all of it but the welcome picture was reduced to 88 % to leave it room). The arc is erased as soon as the extraction, the flush or the warm up ends, whether it reached its end or was interrupted: the result is shown without it. There is none in MANUAL mode (no target), nor in the steaming mode or its cooldown. The flush and the cup warming use the same arc, over their time and their water. The pixels of the edge are
 blended with the background. It **never goes back**: the loss is an estimate that changes on the way (at 1 bar, at the first drop), so each new
 part of the water takes its share of what is left of the circle, and another estimate changes the speed of the arc, not its place. `update()` draws at most `ARC_SEGMENTS_PER_UPDATE` = 12 segments at a time, so a big jump never
 holds the main loop. The zones of the numbers are never erased over the ring (`eraseZone()` in `DisplayArc.cpp`). While the arc grows,
@@ -1251,7 +1260,7 @@ reaches it), output on **A7**.
   with the backlight (`PROFILE_FADE_OUT_MS` 80 ms, faster than the steaming mode), draws "PROFILE" in orange, the short name of the
   profile in the middle and one dot per profile under it (the chosen one orange and larger) in the dark, and fades the backlight in
   (`PROFILE_FADE_IN_MS` 150 ms). Under the chosen dot is the **number of the profile** (its place in the menu, from 1: asked by the user
-  2026-12-08, it was its slot + 1 before the menu became alphabetical); the same number is **inside the drop** of the main screen. At each change the number **rolls sideways**: the old one leaves,
+  2026-12-08, it was its slot + 1 before the menu became alphabetical); the main screen gives the profile by its name (below). At each change the number **rolls sideways**: the old one leaves,
   the new one comes in from the side of the turn, following the dot (`PROFILE_ROLL_MS`, 180 ms). While the profiles scroll **only the
   numbers and the dots move**: the name stays, and `PROFILE_NAME_DELAY_MS` (100 ms; 400 until 2026-12-08, shortened at the user's request) after the last turn it gives way to the one of the
   chosen profile (as a change of parameter: `FADE_OUT_MS` then `FADE_IN_MS`, no dark screen). `PROFILE_NAME_SHOW_MS` (2.5 s) after the last turn, or at once on any other action (a button, a short

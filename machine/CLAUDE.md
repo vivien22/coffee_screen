@@ -189,7 +189,9 @@ Screen
 - The progress arc moves from the start, does not stop during the wait of the pre-infusion and never goes back within an extraction
   (weighed: within a phase), whatever the estimate of the loss becomes; it is erased as soon as what ran
   ends. The ring must stay clear of everything (`eraseZone()` stops at its inner circle): the content stays within 100 px of the
-  middle, but for the graph of the result, cut at 110 px (`GRAPH_RADIUS`, asked by the user).
+  middle, but for the graph of the result, cut at 110 px (`GRAPH_RADIUS`, asked by the user), and the name of the profile (105 px).
+- The profile in use is shown by its NAME at the top of the main screen, never by a number in the drop. Nothing draws nor erases on the
+  rows of the name (20 to 32): `COMPACT_ZONE_Y`.
 - Every text is drawn by `putText()` (no `tft.print()` / `setFont` / `setCursor`); digits are opaque fixed-width cells.
 - Limits that keep the layout valid: volume <= 99, pre-infusion <= 50, wait <= 30 s, flush <= 10 s.
 

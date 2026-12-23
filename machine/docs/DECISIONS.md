@@ -117,7 +117,12 @@ entries: add the new one and mark the old one superseded.
   profiles the machine can run: the sensors a profile needs are deduced from its phases and compared to those fitted. The scale
   never counts (plugged on the fly, said by the user). It replaced "the order of the menu is the order of the files".
 - **2026-12-08, asked by the user.** The number of a profile is its place in the menu from 1 (the user wants 1, 2, 3, 4), shown
-  inside the drop of the main screen and under the chosen dot of the profile screen.
+  inside the drop of the main screen and under the chosen dot of the profile screen. (The one in the drop: superseded on 2026-12-23 by
+  the name at the top of the screen.)
+- **2026-12-23, asked by the user, look validated on a picture.** The number leaves the drop; the main screen shows the NAME of the
+  profile, small and dim, above the temperature row, with or without the water level sensor. Choices of the assistant: shown in every
+  state of the main screen (settings mode, result, past coffee, "ERR" too), not on the profile, steaming and standby screens; over a past
+  coffee it is the profile in use, as the number was; 3 px higher than on the picture, so that no row under it ever touches it.
 - **2026-12-08, asked by the user.** A short push of the encoder on the profile screen validates the choice (back to the usual
   screen, no settings mode). The number under the dot rolls sideways from the previous one, following the turn.
 - **2026-12-08, asked by the user as a TRY.** While turning, only the numbers and the dots move; the name STAYS ("do not erase it")

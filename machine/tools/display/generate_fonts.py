@@ -28,11 +28,13 @@ DIGIT_CELL_LARGE = 34
 
 
 class Face:
-    """Poppins Bold at the pixel size that gives an ink height to a reference character."""
+    """Poppins Bold at the pixel size that gives an ink height to a reference character, or at the size em (px)."""
 
-    def __init__(self, path, reference, target_height):
+    def __init__(self, path, reference="", target_height=0, em=0):
         self.path = path
         lo, hi = 8, 1200
+        if em:
+            lo = hi = em * SS
         while lo < hi:   # the smallest size (in 1/SS px) whose ink is target_height px high
             mid = (lo + hi) // 2
             box = ImageFont.truetype(path, mid).getbbox(reference, anchor="ls")
@@ -112,6 +114,36 @@ def crop_to_cell(g, cell):
         sys.stderr.write("digit cell %d: cut %d + %d columns\n" % (cell, cut_left, cut_right))
 
 
+def cut_tail(g, rows):
+    """Keeps at most this many rows under the baseline (what is cut is the faint end of the tail of a "p"), and none for a letter without
+    a tail (what is cut is the 1/8 px by which the foot of a round letter goes under the baseline)."""
+    if g.y_offset + g.height <= 1:
+        rows = 0
+    g.height = min(g.height, rows - g.y_offset)
+    g.levels = g.levels[:g.width * g.height]
+
+
+def name_glyphs(face):
+    """The characters of the short names of the profiles, at their ASCII codes from '0' to 'z' (the fonts start at '0': see glyphOf()
+    of DisplayText.h); '@' is the space, ':' is the slash ('/' comes before '0'), the other codes between them have no glyph."""
+    glyphs, names = [], []
+    for code in range(0x30, 0x7B):
+        ch = chr(code)
+        if ch.isalnum():
+            glyphs.append(glyph_from_font(face, ch))
+            names.append("'%s'" % ch)
+        elif ch == ":":
+            glyphs.append(glyph_from_font(face, "/"))
+            names.append("':' = slash")
+        elif ch == "@":
+            glyphs.append(Glyph([], 0, 0, int(round(face.advance(" "))), 0, 0))
+            names.append("'@' = space")
+        else:
+            glyphs.append(Glyph([], 0, 0, 0, 0, 0))
+            names.append("(none)")
+    return glyphs, names
+
+
 def pack(glyphs):
     """The masks of the glyphs: bytes of 2 pixels, every glyph starting on a byte."""
     data, offsets = [], []
@@ -153,6 +185,7 @@ def main():
     err_small = Face(path, "E", 26)
     err_large = Face(path, "E", 40)
     name = Face(path, "0", 22)   # the short names of the profiles: a little smaller than the small digits, so that 6 or 7 letters fit
+    top_name = Face(path, em=12)
     mini = Face(path, "0", 16)        # the pressure and temperature rows of an extraction (mockup validated by the user 2026-12-06)
     mini_unit = Face(path, "b", 12)   # their units, "bar" and "C"
 
@@ -188,24 +221,14 @@ def main():
     word_letters = "OfAuto"
     words = [glyph_from_font(small, c) for c in word_letters]
 
-    # The short names of the profiles (asked by the user 2026-12-06: chosen with the encoder at rest), 22 px digits: the
-    # characters keep their ASCII codes from '0' to 'z' (the fonts start at '0': see glyphOf() of DisplayText.h); '@' is the space,
-    # ':' is the slash ("Adaptive": '/' comes before '0'), the other codes between them have no glyph
-    name_glyphs, name_names = [], []
-    for code in range(0x30, 0x7B):
-        ch = chr(code)
-        if ch.isalnum():
-            name_glyphs.append(glyph_from_font(name, ch))
-            name_names.append("'%s'" % ch)
-        elif ch == ":":
-            name_glyphs.append(glyph_from_font(name, "/"))
-            name_names.append("':' = slash")
-        elif ch == "@":
-            name_glyphs.append(Glyph([], 0, 0, int(round(name.advance(" "))), 0, 0))
-            name_names.append("'@' = space")
-        else:
-            name_glyphs.append(Glyph([], 0, 0, 0, 0, 0))
-            name_names.append("(none)")
+    # The short names of the profiles (asked by the user 2026-12-06: chosen with the encoder at rest), 22 px digits
+    large_names, name_names = name_glyphs(name)
+    # The name of the profile in use, at the top of the main screen (12 px, validated by the user on a picture 2026-12-23). Its tails are
+    # 3 rows at most: the next one belongs to the row under it (COMPACT_ZONE_Y in Layout.h). Without a tail nothing is under the baseline,
+    # where the top of the gauge may be beside a long name (COMPACT_GAUGE_Y).
+    top_names, _ = name_glyphs(top_name)
+    for g in top_names:
+        cut_tail(g, 3)
 
     # The two small rows of an extraction with the pressure transducer: "9.2 bar" and "92.4 C" in 16 px digits.
     # '0'..'9', ':' = decimal point, ';' = minus, '<' = b, '=' = a, '>' = r, '?' = C, '@' = degree sign (centered on the cursor)
@@ -248,12 +271,15 @@ def main():
         out.write('// "Off" = "011"   "Auto" = "2345"\n')
         write_font(out, "FontWord", 0x30, words, ["'%s'" % c for c in word_letters], small.size // SS,
                    "Letters of \"Off\" and \"Auto\"")
-        write_font(out, "FontName", 0x30, name_glyphs, name_names, name.size // SS,
+        write_font(out, "FontName", 0x30, large_names, name_names, name.size // SS,
                    "The short names of the profiles: 0-9 A-Z a-z at their ASCII codes, '@' = space, 22 px digits")
         write_font(out, "FontMini", 0x30, minis,
                    list("0123456789") + ["':' = decimal point", "';' = minus", "'<' = b", "'=' = a", "'>' = r", "'?' = C",
                                          "'@' = degree sign, centered on the cursor", "'A' = strut (empty, the height of the row)"],
                    mini.size // SS, "The pressure and temperature rows of an extraction: 16 px digits, the point, the minus, b a r C and the degree sign")
+
+        write_font(out, "FontTopName", 0x30, top_names, name_names, top_name.size // SS,
+                   "The name of the profile at the top of the main screen: the codes of FontName, 12 px")
 
     # What the layout needs to know
     def width(glyphs, text, first=0x30):
@@ -264,7 +290,7 @@ def main():
     sys.stderr.write("ERR advance: small %d, large %d\n" % (width(errs, "011"), width(errl, "011")))
     sys.stderr.write("word widths (advance): Off %d Auto %d\n" % (width(words, "011"), width(words, "2345")))
     sys.stderr.write("name widths (advance): Ascaso %d Adaptive %d WWWWWWWW %d\n" % (
-        width(name_glyphs, "Ascaso"), width(name_glyphs, "Adaptive"), width(name_glyphs, "WWWWWWWW")))
+        width(large_names, "Ascaso"), width(large_names, "Adaptive"), width(large_names, "WWWWWWWW")))
 
 
 main()
