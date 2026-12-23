@@ -234,6 +234,12 @@ void ScreenController::update(uint32_t now) {
     return;
   }
 
+  // The whole ring erased or drawn again is long (30 ms), and so are the rows and the graph: they wait for the next pass. The graph never
+  // shares the screen with an arc that has ended (asked by the user 2026-12-23).
+  if (ring_.changesAtOnce(settingsMode_)) {
+    stepRing(ARC_SEGMENTS_PER_UPDATE);
+    return;
+  }
 
   // Blinking tag: shown and hidden alternately, FLUSH_BLINK_MS each (not while the tag fades in: the blinking waits)
   if (tagBlink_.update(now, fade_[ROW_DURATION].active)) {
@@ -917,12 +923,6 @@ void ScreenController::updateGraph() {
   }
 
   if (graph_.ready() && !fade_[ROW_TEMPERATURE].active) {   // (the row that fades out first is still on the screen)
-    // An arc that has ended is erased first: the graph never shares the screen with it (asked by the user 2026-12-23). Both are long, so
-    // the end of this pass erases the arc and the next pass draws the graph. The ring of the settings mode is no arc: it stays, and is
-    // swept away after the exit with the graph there.
-    if (ring_.erasesFirst(settingsMode_)) {
-      return;
-    }
     graph_.draw();
   }
 }

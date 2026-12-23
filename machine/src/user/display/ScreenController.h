@@ -128,7 +128,7 @@ class ScreenController {
     // and "Time" shows its duration large in both. Call it on every pass; leaving the mode stops the blinking too.
     void setSettingsMode(bool on);
     // What the ring shows in the mode, one or the other on every pass (see ProgressRing). The navigation: "count" parameters, the one
-    // reached at "place" (from 0). The edit: where the value is between its limits, a part of SETTINGS_GAUGE_FULL. A change is swept.
+    // reached at "place" (from 0). The edit: where the value is between its limits, a part of SETTINGS_GAUGE_FULL. The gauge glides.
     void showSettingsParts(uint8_t count, uint8_t place) { ring_.showParts(count, place); }
     void showSettingsGauge(uint16_t part) { ring_.showGauge(part); }
     bool settingsRowHidden() const { return blinkPhase_ != BLINK_SHOWN; }   // not at full brightness (fading or hidden) (read by the tests only)

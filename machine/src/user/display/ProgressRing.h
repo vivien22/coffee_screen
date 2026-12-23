@@ -6,10 +6,10 @@
   reached lit, and in the edit a gauge of the value.
 
   It is made of ARC_SEGMENTS slices (see Config.h). The progress arc: arcTarget_ slices are wanted, arcShown_ are on the screen; a smaller
-  target (or the end) erases the ring first. The settings mode: every slice has the look it should have (settingsLook()), and those
-  that have another one are drawn again clockwise from 12 o'clock, whatever the ring showed before (the hold of the encoder, the
-  parts, the gauge): the change is swept, and so is the ring when the mode is left. It glides at a constant speed
-  (SETTINGS_RING_TURN_MS). Both a few slices at a time (step()), so that the loop goes on between two calls.
+  target (or the end) erases the ring first. The arc grows a few slices at a time (step()), so that the loop goes on between two calls.
+  The settings mode: every slice has the look it should have (settingsLook()), and those that have another one are drawn again. The
+  parts appear at once (over the ring filled by the hold too) and the ring goes at once with the mode; the gauge grows from 12 o'clock when
+  an edit starts, then glides to each new value (SETTINGS_RING_GLIDE_MS).
 
   ScreenController owns it, says what the ring has to show and calls step() on every pass of the usual screen. This class knows nothing
   of the rest of the screen nor of the settings: it is given the settings mode, a count, a place, a fraction. It draws through Display.h.
@@ -46,21 +46,22 @@ class ProgressRing {
     // The navigation: "count" equal parts, one per parameter, the first from 12 o'clock; the one at "place" (from 0) is lit, the others
     // are faint, one slice of background between two.
     void showParts(uint8_t count, uint8_t place);
-    // The edit: the whole circle faint, lit from 12 o'clock up to the value: "part" of SETTINGS_GAUGE_FULL
+    // The edit: the whole circle faint, lit from 12 o'clock up to the value: "part" of SETTINGS_GAUGE_FULL. From 0 when the edit starts.
     void showGauge(uint16_t part);
 
     // What is missing is drawn, at most "most" slices (ARC_SEGMENTS or more: all of it now, no glide). settingsMode: the ring is the one
     // of the settings mode, else the progress arc.
     void step(uint8_t most, bool settingsMode);
-    // The next step() erases the progress arc first, in one go: what is on the screen is more than what is wanted
-    bool erasesFirst(bool settingsMode) const;
+    // The next step() changes the whole ring, in one go (erased, another ring in the settings mode): it is long, nothing else is drawn in
+    // that pass
+    bool changesAtOnce(bool settingsMode) const;
 
   private:
     friend struct ProgressRingTestAccess;   // the host tests (test/stubs/ScreenControllerTestAccess.h)
 
-    void sweep(uint8_t most);                      // step() in the settings mode
+    void moveGauge(uint8_t most);
+    void drawChanges();
     ArcLook settingsLook(uint8_t slice) const;     // what the settings mode wants of a slice
-    uint8_t slicesDue();                           // what the glide may draw in this pass
     void forget();                                 // nothing of the ring is on the screen
 
     ArcLook shown_[ARC_SEGMENTS] = {};   // what each slice is on the screen (ARC_OFF at first)
@@ -74,11 +75,11 @@ class ProgressRing {
     // The settings mode (see showParts() and showGauge())
     bool settingsShown_ = false;   // the ring on the screen is the one of the settings mode, not the progress arc
     bool gauge_ = false;
-    uint8_t parts_ = 0;            // (0: an empty ring, not told yet or the mode is left)
+    bool changed_ = false;         // other parts, or the gauge in place of the parts: not on the screen yet
+    uint8_t parts_ = 0;            // (0: not told yet)
     uint8_t place_ = 0;
-    uint8_t gaugeSlices_ = 0;      // the slices lit by the gauge
-    uint8_t sweepAt_ = ARC_SEGMENTS;   // the slices before this one are what they should be
-    bool glides_ = false;          // the change is paced by the time (not a click of the navigation)
-    uint32_t sweptMs_ = 0;         // the last pass of sweep()...
-    uint32_t glideRest_ = 0;       // ...and the time left over by its whole slices, in ms x ARC_SEGMENTS
+    uint8_t gaugeSlices_ = 0;      // the slices lit by the gauge now...
+    uint8_t gaugeTarget_ = 0;      // ...and those of the value
+    uint8_t glideFrom_ = 0;        // the glide between the two: where it started, when
+    uint32_t glideStart_ = 0;
 };

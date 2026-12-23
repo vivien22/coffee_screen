@@ -203,12 +203,14 @@ In the settings mode the same ring says where the user is (2026-12-23). It does 
   millilitres. The flow limit is empty at 0.0 (none) and full at 8.0 ml/s, CAL has the scale of the volume (0 to 99). The temperature
   goes from 85 to 100 °C.
 
-Every change is **swept**: `ProgressRing` keeps what each of the 240 steps shows and draws again those that must change, clockwise from
-12 o'clock, `ARC_SEGMENTS_PER_UPDATE` per pass at most. The change **glides** at a constant speed, set in time: `SETTINGS_RING_TURN_MS`
-(600 ms) for a full turn, whatever the length of a pass. A gauge that goes down draws back from its end, and a value that changes during the
-glide only changes where it goes. The ring filled by the hold of the encoder becomes the parts the same way, and the parts the gauge. A
-click of the navigation touches two parts only and does not glide. Leaving the mode sweeps the ring away too (the numbers change at once);
-an arc that is wanted meanwhile comes after it.
+The parts appear **at once**: at the entry, over the ring filled by the hold of the encoder, at each click of the navigation (two parts
+change) and when an edit ends. Leaving the mode erases the ring at once. Only the gauge moves: when an edit starts it **grows from 12
+o'clock** to the value, then it **glides** from where it is to each new value, always in `SETTINGS_RING_GLIDE_MS` (250 ms) whatever the
+distance, at most `ARC_SEGMENTS_PER_UPDATE` steps per pass. A new value during a glide starts the time again from where the gauge is.
+
+A ring that is erased or changes as a whole is long to draw (about 30 ms): that pass draws nothing else, and the rows or the graph come
+in the next one (`ProgressRing::changesAtOnce()`, the progress arc included). `ProgressRing` keeps what each of the 240 steps shows and
+draws only those that change.
 
 ---
 
@@ -1436,7 +1438,7 @@ and regulation in `Tuning.h`, the gestures, screen durations and animations in `
 | `DEFAULT_WARM_ML` / `WARM_MIN_ML` / `WARM_MAX_ML` | 60 / 30 / 100 | Water of the cup warming, ml |
 | `DEFAULT_LOSS_ML` / `LOSS_MAX_ML` | 50 / 200 | Water that does not end in the cup: the first value, and the limit of what CAL can set |
 | `CALIBRATION_GAIN` | 0.75 | How far a weighing moves the loss (1 = it replaces it) |
-| `SETTINGS_RING_TURN_MS` | 600 | The speed of the ring of the settings mode when it changes: the time for a full turn (ms) |
+| `SETTINGS_RING_GLIDE_MS` | 250 | The time the gauge of the settings mode takes to grow from 0 when an edit starts, and to reach each new value (ms) |
 | `ARC_WAIT_ML_PER_S` | 4.0 | How fast the progress arc goes on during the wait of the pre-infusion (ml of water counted per second of wait) |
 | `ARC_SEGMENTS` / `ARC_SEGMENTS_PER_UPDATE` | 240 / 12 | Steps of the progress arc, and how many are drawn by one `update()` (see [Icons and progress arc](#icons-and-progress-arc)) |
 | `ROLL_DURATION_MS` / `FADE_OUT_MS` / `FADE_IN_MS` | 260 / 60 / 550 | Rolling seconds, fade out and fade in of a change of parameter or of mode (0 = instant, see [Fonts and transitions](#fonts-and-transitions)) |
@@ -1514,8 +1516,8 @@ mock of the flow sensor in `test/mock`. The Arduino API that all the tests share
 `test_sim_*` tests use a flow simulator (`test/mock/FlowSimulator.h`, the simulated water follows the pump relay).
 
 The progress arc has `test_arc` (the ring between its two radii, each segment at its angle, the same pixels whatever the cuts, a clean erase),
-and the ring of the settings mode `test_settings_ring` (the parts and the gap for every count, the gauge of every parameter, no more than its
-share drawn by a pass, and the ring drawn step by step equal to a fresh one).
+and the ring of the settings mode `test_settings_ring` (the parts and the gap for every count, the gauge of every parameter, the time of
+its glide, the whole ring never in the same pass as the rows, and the ring drawn step by step equal to a fresh one).
 The screen animations have their own tests: `test_roll` (the rolling digits), `test_fade` (fade out / fade in of a parameter or of
 the mode, frame by frame), `test_fade_random` (random pushes and phase changes, then the screen must equal the one of quiet ones) and
 `test_fade_machine` (the same during a whole extraction and its flush, with the phases and the return to ready, against a full redraw) and `test_backlight` (the fade of the

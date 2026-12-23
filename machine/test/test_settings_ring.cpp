@@ -1,5 +1,5 @@
 // The ring of the settings mode (decided by the user 2026-12-23): one part per parameter in the navigation, the one of the parameter reached
-// lit, a gauge of the value in the edit, and every change swept a few slices at a time. Read from the pixels: the real ScreenController and
+// lit, at once, and in the edit a gauge of the value that grows from 0 and glides to each change. Read from the pixels: the real ScreenController and
 // the real display draw into the frame buffer of the GFX stub. Checked too: the counts and the parts the editor gives (its cycle, its
 // limits), and that the ring drawn step by step is the one a fresh screen draws.
 #include <algorithm>
@@ -46,10 +46,10 @@ static void pass(ScreenRig &sc, int count = 1) {
 }
 
 // The most one pass may draw in the settings mode, its entry and its exits (a pass of 62 ms was measured on the board on 2026-12-23: the
-// exit erased the whole ring, 462 windows, in the pass that draws the three rows again). On the board a window costs about as much as 50
-// pixels. What is left is the three rows drawn at the exit; the ring alone has its share, measured in the passes where the rows are still.
-static const long PASS_PIXELS_MAX = 19500, PASS_WINDOWS_MAX = 260;
-static const long RING_PIXELS_MAX = 400, RING_WINDOWS_MAX = 60;
+// exit erased the whole ring in the pass that draws the three rows again). On the board a window costs about as much as 50 pixels. The ring
+// that changes as a whole is alone in its pass; the rows are drawn in the others, with the few slices of the gauge.
+static const long RING_PIXELS_MAX = 8000, RING_WINDOWS_MAX = 700;
+static const long ROWS_PIXELS_MAX = 18000, ROWS_WINDOWS_MAX = 260;
 
 // The slices of the ring as the eye sees them, from the pixel in the middle of each: '#' lit, '-' faint, ' ' the background, '?' anything else
 static std::string ring() {
@@ -88,19 +88,8 @@ static int changed(const std::string &a, const std::string &b) {
 
 static std::string repeated(char c, int n) { return std::string(n, c); }
 
-// Passes until the ring no longer changes: each draws its share at most. Returns how many it took.
-static int sweepToEnd(ScreenRig &sc) {
-  int passes = 0;
-  for (int quiet = 0; quiet < 3 && passes < 200;) {
-    const std::string before = ring();
-    pass(sc);
-    const int n = changed(before, ring());
-    CHECK(n <= ARC_SEGMENTS_PER_UPDATE);
-    quiet = n == 0 ? quiet + 1 : 0;
-    passes += n > 0;
-  }
-  return passes;
-}
+// Long enough for the longest glide
+static void settle(ScreenRig &sc) { pass(sc, SETTINGS_RING_GLIDE_MS / 5 + 5); }
 
 int main() {
   // ---- the parts, for every count: they follow each other from 12 o'clock, one slice of background after each, equal to a slice
@@ -110,7 +99,7 @@ int main() {
       ready(sc);
       sc.setSettingsMode(true);
       sc.showSettingsParts(count, place);
-      sweepToEnd(sc);
+      settle(sc);
 
       const std::string slices = ring();
       int at = 0, shortest = ARC_SEGMENTS, longest = 0;
@@ -133,7 +122,7 @@ int main() {
     ready(sc);
     sc.setSettingsMode(true);
     sc.showSettingsGauge(part);
-    sweepToEnd(sc);
+    settle(sc);
     const int lit = (int)floor((double)part * ARC_SEGMENTS / SETTINGS_GAUGE_FULL + 0.5);
     CHECK(ring() == repeated('#', lit) + repeated('-', ARC_SEGMENTS - lit));
   }
@@ -206,78 +195,67 @@ int main() {
     CHECK(editor.adjust(-90, true) && editor.settings().steamingTemperature == 60 && editor.settings().temperature == 93);
   }
 
-  // ---- a click of the navigation touches the two parts concerned only, in several passes; the edit and back are swept over the whole ring
+  // ---- a click of the navigation: in one pass, the two parts concerned only
   {
     ScreenRig sc;
     ready(sc);
     sc.setSettingsMode(true);
     sc.showSettingsParts(7, 2);
-    sweepToEnd(sc);
+    pass(sc);
     const std::string before = ring();
     sc.showSettingsParts(7, 3);
-    const int first = 2 * ARC_SEGMENTS / 7, last = 4 * ARC_SEGMENTS / 7;
-    for (int i = 0; i < 30; i++) {
-      pass(sc);
-      const std::string now = ring();
-      CHECK(now.substr(0, first) == before.substr(0, first) && now.substr(last) == before.substr(last));
-    }
-    sc.showSettingsParts(7, 2);
-    CHECK(sweepToEnd(sc) == 6 && ring() == before);     // 2 x 34 slices, 12 per pass: no glide
-
-    sc.showSettingsGauge(500);
     pass(sc);
-    CHECK(ring().substr(130) == before.substr(130));   // it starts from 12 o'clock
-    CHECK(sweepToEnd(sc) >= 5);
-    sc.showSettingsGauge(510);                          // a click of the value: only what it adds
-    CHECK(sweepToEnd(sc) <= 2);
+    const std::string after = ring();
+    const int first = 2 * ARC_SEGMENTS / 7, last = 4 * ARC_SEGMENTS / 7;
+    CHECK(after.substr(0, first) == before.substr(0, first) && after.substr(last) == before.substr(last));
+    CHECK(abs(std::count(after.begin(), after.end(), '#') - std::count(before.begin(), before.end(), '#')) <= 1 && after != before);
     sc.showSettingsParts(7, 2);
-    sweepToEnd(sc);
+    pass(sc);
     CHECK(ring() == before);
   }
 
-  // ---- the entry: the ring filled by the hold is swept into the parts, nothing blank on the way; the exit erases the ring
+  // ---- the entry: the ring filled by the hold becomes the parts in one pass; the exit erases it in one pass, from the parts and from a gauge;
+  // an extraction started from the mode has its arc right after
   {
     ScreenRig sc;
     ready(sc);
     const std::vector<uint16_t> none = ringPixels();
     sc.showHoldArc(0.95f);
     pass(sc, 40);
-    const std::string held = ring();
-    CHECK(held == repeated('#', 228) + repeated('-', 12));
+    CHECK(ring() == repeated('#', 228) + repeated('-', 12));
     sc.clearHoldArc();
     sc.setSettingsMode(true);
     sc.showSettingsParts(7, 0);
-    for (int i = 0; i < 125; i++) {
-      const std::string before = ring();
-      pass(sc);
-      const std::string now = ring();
-      int blank = 0;
-      for (char c : now) blank += c == ' ';
-      CHECK(changed(before, now) <= ARC_SEGMENTS_PER_UPDATE && blank <= 7);
-    }
+    pass(sc);
+    const std::string parts = ring();
+    CHECK(std::count(parts.begin(), parts.end(), ' ') == 7 && std::count(parts.begin(), parts.end(), '#') == 33);
     sc.setSettingsMode(false);
-    CHECK(abs(sweepToEnd(sc) * 5 - (int)SETTINGS_RING_TURN_MS) <= 15);   // (the gaps between the parts are blank already)
+    pass(sc);
     CHECK(ringPixels() == none);
-    // an extraction started from the mode: its arc comes once the ring of the mode is gone
+
     sc.setSettingsMode(true);
-    sc.showSettingsParts(7, 6);
-    sweepToEnd(sc);
+    sc.showSettingsParts(7, 0);
+    pass(sc);
+    CHECK(ring() == parts);
+    sc.showSettingsGauge(700);
+    pass(sc, 20);   // in the middle of a glide
     sc.setSettingsMode(false);
-    sc.showArcProgress(0.5f);
-    pass(sc, SETTINGS_RING_TURN_MS / 5 + 25);
-    CHECK(ring() == repeated('#', 120) + repeated('-', 120));
+    sc.showArcProgress(0.04f);
+    pass(sc);
+    CHECK(ringPixels() == none);
+    pass(sc);
+    CHECK(ring() == repeated('#', 9) + repeated('-', ARC_SEGMENTS - 9));
   }
 
-  // ---- the glide of the gauge: a constant speed, whatever the length of a pass; it turns back where it is; a pass has its share at most
+  // ---- the gauge: the faint circle at once and nothing lit when an edit starts, then up to the value in SETTINGS_RING_GLIDE_MS; the same time
+  // for each change, from where it is, both ways, whatever the length of a pass
   {
     const auto lit = [] { const std::string now = ring(); return (int)std::count(now.begin(), now.end(), '#'); };
     const auto gauge = [](int slices) { return repeated('#', slices) + repeated('-', ARC_SEGMENTS - slices); };
-    for (int passMs : {1, 5, 13, 25}) {
+    for (int passMs : {1, 5, 10}) {
       ScreenRig sc;
       ready(sc);
       sc.setSettingsMode(true);
-      sc.showSettingsGauge(0);
-      sweepToEnd(sc);
       const auto go = [&](int target, unsigned long ms) {   // towards "target" slices, for that time at most; returns the time it took
         sc.showSettingsGauge(target * SETTINGS_GAUGE_FULL / ARC_SEGMENTS);
         const unsigned long start = t;
@@ -285,31 +263,40 @@ int main() {
           const int before = lit();
           t += passMs;
           sc.update(t);
-          CHECK(ring() == gauge(lit()));   // one arc from 12 o'clock at any moment, on the way up and on the way down
+          CHECK(ring() == gauge(lit()));   // one arc from 12 o'clock at any moment
           CHECK(abs(lit() - before) <= ARC_SEGMENTS_PER_UPDATE && (lit() - before) * (target - before) >= 0);
         }
         return (int)(t - start);
       };
-      const auto expected = [](int slices) { return slices * (int)SETTINGS_RING_TURN_MS / ARC_SEGMENTS; };
-      CHECK(abs(go(ARC_SEGMENTS, 2000) - expected(ARC_SEGMENTS)) <= passMs + 3);   // (3 ms: a slice begun)
-      CHECK(abs(go(96, 2000) - expected(ARC_SEGMENTS - 96)) <= passMs + 3);
-      go(216, 200);                                                                // turned back in the middle
+      const auto onTime = [&](int took) { return took <= (int)SETTINGS_RING_GLIDE_MS + passMs && took >= (int)SETTINGS_RING_GLIDE_MS - passMs; };
+
+      for (int target : {120, 216}) {   // each edit starts from 0
+        sc.showSettingsParts(7, 2);
+        pass(sc);
+        sc.showSettingsGauge(target * SETTINGS_GAUGE_FULL / ARC_SEGMENTS);
+        sc.update(t);
+        CHECK(ring() == gauge(0));
+        CHECK(onTime(go(target, 2000)));
+      }
+      CHECK(onTime(go(24, 2000)));
+      CHECK(onTime(go(30, 2000)));
+      CHECK(onTime(go(29, 2000)));
+      go(210, 100);
       const int middle = lit();
-      CHECK(abs(middle - 96 - 80) <= 11);
-      CHECK(abs(go(24, 2000) - expected(middle - 24)) <= passMs + 3);
-      CHECK(go(30, 2000) <= expected(6) + passMs + 3);                             // after a rest of any length, no jump
+      CHECK(abs(middle - 29 - 181 * 100 / (int)SETTINGS_RING_GLIDE_MS) <= 10);
+      CHECK(onTime(go(24, 2000)));                    // turned back in the middle: from there
       t += 60000;
       sc.update(t);
-      CHECK(abs(go(120, 2000) - expected(90)) <= passMs + 3);
-      t += 400;                                                                    // a very long pass in a glide: its share only
+      CHECK(onTime(go(120, 2000)));                   // after a rest of any length, no jump
       sc.showSettingsGauge(SETTINGS_GAUGE_FULL);
+      t += 400;                                       // a very long pass in a glide: its share only
       sc.update(t);
       CHECK(lit() == 120 + ARC_SEGMENTS_PER_UPDATE);
     }
   }
 
   // ---- over a result with its graph: the mode is entered, the temperature reached (its row takes the place of the graph), the mode left. The
-  // graph does not wait for the ring to be swept away, neither touches the other, and the screen ends as it was
+  // ring goes first, the graph never meets it, and the screen ends as it was
   for (int steps : {0, -1, 2}) {
     ScreenRig sc;
     ready(sc);
@@ -330,6 +317,8 @@ int main() {
     CHECK(rest != std::vector<uint16_t>(frameBuffer, frameBuffer + 240 * 240));
     sc.setSettingsMode(false);
     sc.selectVolume();
+    pass(sc);
+    CHECK(ring() == repeated(' ', ARC_SEGMENTS));
     pass(sc, 400);
     CHECK(rest == std::vector<uint16_t>(frameBuffer, frameBuffer + 240 * 240));
 
@@ -352,55 +341,61 @@ int main() {
     CHECK(graphPixels() != after);
   }
 
-  // ---- no long pass: from each parameter, the navigation, an edit with its blinking, and the exit from both
+  // ---- no long pass: from each parameter, the entry, the navigation, an edit with its blinking, and the exit from both. A pass draws the whole
+  // ring, or the rows with a few slices, never both
   {
-    long pixels = 0, windows = 0;   // the most of a pass
+    long ringPixelsMost = 0, ringWindowsMost = 0, rowsPixelsMost = 0, rowsWindowsMost = 0;
     const auto passes = [&](ScreenRig &sc, int count, bool mode, bool editing) {
       for (int i = 0; i < count; i++) {
-        screenTraffic() = ScreenTraffic();
         sc.setSettingsMode(mode);
         sc.setSettingsBlink(mode && editing);
         if (mode) sc.showSettingsRing(editing);
+        const std::string before = ring();
+        screenTraffic() = ScreenTraffic();
         pass(sc);
+        const bool whole = changed(before, ring()) > ARC_SEGMENTS_PER_UPDATE;
+        long &pixels = whole ? ringPixelsMost : rowsPixelsMost, &windows = whole ? ringWindowsMost : rowsWindowsMost;
         pixels = max(pixels, screenTraffic().pixels);
         windows = max(windows, screenTraffic().windows);
       }
     };
-    for (int steps = 0; steps < 8; steps++) {
-      for (bool editing : {false, true}) {
-        ScreenRig sc;
-        ready(sc);
-        sc.offerCalibration(38);
-        sc.showHoldArc(0.95f);
-        pass(sc, 40);
-        sc.clearHoldArc();
+    for (uint8_t slot : {0, 2}) {
+      for (int steps = 0; steps < 8; steps++) {
+        for (bool editing : {false, true}) {
+          ScreenRig sc;
+          sc.begin(settings(slot));
+          sc.finishWelcome();
+          pass(sc, 400);
+          if (slot == 0) sc.offerCalibration(38);
+          sc.showHoldArc(0.95f);
+          pass(sc, 40);
+          sc.clearHoldArc();
 
-        passes(sc, 130, true, false);   // the entry: the ring alone
-        CHECK(pixels <= RING_PIXELS_MAX && windows <= RING_WINDOWS_MAX);
-        for (int i = 0; i < steps; i++) {
-          sc.moveSelection(1);
-          passes(sc, 150, true, false);
+          sc.selectVolume();             // the entry, as UserInterface::toggleSettingsMode()
+          if (!sc.editor.volumeAvailable()) sc.selectNextParameter();
+          passes(sc, 60, true, false);
+          for (int i = 0; i < steps; i++) {
+            sc.moveSelection(1);
+            passes(sc, 150, true, false);
+          }
+          if (editing) {
+            passes(sc, 300, true, true);
+            sc.adjustActiveParameter(1);
+            passes(sc, 300, true, true);
+          }
+          sc.setSettingsMode(false);
+          sc.selectVolume();             // the exit, as UserInterface::leaveSettingsMode()
+          passes(sc, 1, false, false);
+          CHECK(ring() == repeated(' ', ARC_SEGMENTS));
+          passes(sc, 60, false, false);
         }
-        if (editing) {
-          passes(sc, 300, true, true);
-          sc.adjustActiveParameter(1);
-          passes(sc, 300, true, true);
-        }
-        sc.setSettingsMode(false);
-        screenTraffic() = ScreenTraffic();
-        sc.selectVolume();              // the exit, as UserInterface::leaveSettingsMode()
-        passes(sc, 1, false, false);
-        CHECK(pixels <= PASS_PIXELS_MAX && windows <= PASS_WINDOWS_MAX);
-        pixels = windows = 0;
-        passes(sc, 150, false, false);  // the rest of the sweep: the ring alone
-        CHECK(pixels <= RING_PIXELS_MAX && windows <= RING_WINDOWS_MAX);
-        CHECK(ring() == repeated(' ', ARC_SEGMENTS));
-        pixels = windows = 0;
       }
     }
+    CHECK(ringPixelsMost <= RING_PIXELS_MAX && ringWindowsMost <= RING_WINDOWS_MAX);
+    CHECK(rowsPixelsMost <= ROWS_PIXELS_MAX && rowsWindowsMost <= ROWS_WINDOWS_MAX);
   }
 
-  // ---- the property: whatever comes, at any moment of a sweep, the ring ends as a fresh screen draws it
+  // ---- the property: whatever comes, at any moment of a glide, the ring ends as a fresh screen draws it
   for (int round = 0; round < 150; round++) {
     ScreenRig sc;
     ready(sc);
@@ -409,9 +404,7 @@ int main() {
     sc.showSettingsParts(count, place);
     for (int k = rand() % 8; k >= 0; k--) {
       for (int i = rand() % 25; i > 0; i--) {
-        const std::string before = ring();
         pass(sc);
-        CHECK(changed(before, ring()) <= ARC_SEGMENTS_PER_UPDATE);
       }
       switch (rand() % 4) {
         case 0: part = rand() % (SETTINGS_GAUGE_FULL + 1); break;
@@ -425,14 +418,14 @@ int main() {
       }
       if (part >= 0) sc.showSettingsGauge(part); else sc.showSettingsParts(count, place);
     }
-    sweepToEnd(sc);
+    settle(sc);
     const std::vector<uint16_t> incremental = ringPixels();
 
     ScreenRig fresh;
     ready(fresh);
     fresh.setSettingsMode(true);
     if (part >= 0) fresh.showSettingsGauge(part); else fresh.showSettingsParts(count, place);
-    sweepToEnd(fresh);
+    settle(fresh);
     CHECK(incremental == ringPixels());
     drawNewScreen(fresh);   // the whole screen drawn again in the mode: the ring comes complete with it
     CHECK(incremental == ringPixels());

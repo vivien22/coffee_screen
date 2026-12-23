@@ -1828,10 +1828,10 @@ static void settingsRing(){
   push(); CHECK(!editingParameter(m) && ringParts(m,6,1));   // no pre-infusion: the wait has left the cycle, and the ring
   encTurn(m,-1); encTurn(m,-1); encRun(m,200); CHECK(activeParameter(m)==PARAMETER_TEMPERATURE && ringParts(m,6,5));
   push(); CHECK(ringGauge(m,93-85,15));
-  encTurn(m,1); encRun(m,100); CHECK(settings(m).temperature==94 && ringGauge(m,94-85,15));
-  // the start button leaves the mode, the pump starts at once: the ring is swept away, never erased in one pass
+  encTurn(m,1); encRun(m,300); CHECK(settings(m).temperature==94 && ringGauge(m,94-85,15));
+  // the start button leaves the mode, the pump starts at once: the ring is erased at once
   arcsErased=0; pins[PIN_START_BUTTON]=0; encRun(m,60); pins[PIN_START_BUTTON]=1; CHECK(!inSettingsMode(m) && PUMPON);
-  encRun(m,SETTINGS_RING_TURN_MS+50); CHECK(ringSlices(m)==0 && arcsErased==0);
+  CHECK(ringSlices(m)==0 && arcsErased==1);
   while(extractionOf(m).isActive()){ t+=100; flowOf(m).in=flowOf(m).in+0.3f; m.update(); }
   encRun(m,(int)STOP_SETTLE_MS+500); CHECK(editor(m).calibrationAvailable());
   // after it CAL is one more parameter, the second one; its gauge is the one of the volume
@@ -1854,15 +1854,15 @@ static void holdArc(){
   encRun(m,100); const uint8_t first=arcWanted(screenOf(m)); CHECK(holdArcShown(screenOf(m)) && first>0 && first<ARC_SEGMENTS/3);   // 200 ms of 800
   encRun(m,300); const uint8_t second=arcWanted(screenOf(m)); CHECK(second>first && second<ARC_SEGMENTS*3/4);                   // 500 ms
   encRun(m,200); const uint8_t late=arcWanted(screenOf(m)); CHECK(late>second && late<=ARC_SEGMENTS && !inSettingsMode(m));       // 700 ms
-  // the long push fires: the mode opens, the hold is over; the ring it filled is swept into the parts, never erased between the two
+  // the long push fires: the mode opens, the hold is over; the ring it filled becomes the parts at once, never erased between the two
   arcsErased=0; while(!inSettingsMode(m)) encRun(m,10);
-  CHECK(!holdArcShown(screenOf(m)) && arcWanted(screenOf(m))==0 && ringSlices(m)>ARC_SEGMENTS*3/4 && !ringParts(m,6,0));
-  encSet(1,1); encRun(m,SETTINGS_RING_TURN_MS); CHECK(arcWanted(screenOf(m))==0 && arcsErased==0);
+  CHECK(!holdArcShown(screenOf(m)) && arcWanted(screenOf(m))==0 && ringParts(m,6,0));
+  encSet(1,1); encRun(m,300); CHECK(arcWanted(screenOf(m))==0 && arcsErased==0);
   // one part per parameter (no pre-infusion: no wait, 6 of them), the volume lit; the ring stays, even while the encoder is held
   CHECK(ringParts(m,6,0));
   encSet(0,1); encRun(m,500); CHECK(inSettingsMode(m) && ringParts(m,6,0));
   // a short push leaves the mode, at its release (no wait for a second push), and the ring goes
-  encSet(1,1); encRun(m,ENCODER_PUSH_GB_QUIET_MS+50); CHECK(!inSettingsMode(m)); encRun(m,SETTINGS_RING_TURN_MS);
+  encSet(1,1); encRun(m,ENCODER_PUSH_GB_QUIET_MS+50); CHECK(!inSettingsMode(m)); encRun(m,300);
   CHECK(arcDrawn(screenOf(m))==0 && arcWanted(screenOf(m))==0 && !holdArcShown(screenOf(m)) && ringSlices(m)==0 && !arcOnScreen);
   // from an edit too: what was set is kept, no flush
   encHoldLong(m); encTurn(m,-1); pins[PIN_SELECT_BUTTON]=0; encRun(m,100); pins[PIN_SELECT_BUTTON]=1; encRun(m,100); CHECK(editingParameter(m));
@@ -2428,8 +2428,8 @@ static void resultGraph(){
 
   // 3. the settings mode: the temperature selected takes its row back, another parameter leaves it to the graph
   calls.clear(); toggleSettings(m); passWithPressure(m,0); CHECK(graphsDrawn()==0 && !rowDrawn());
-  gotoParam(m,PARAMETER_TEMPERATURE); passWithPressure(m,0); CHECK(rowDrawn() && graphsDrawn()==0);
-  toggleSettings(m); for(int i=0;i<2;i++) passWithPressure(m,0); CHECK(graphsDrawn()==1);   // (the ring of the mode goes first)
+  gotoParam(m,PARAMETER_TEMPERATURE); for(int i=0;i<2;i++) passWithPressure(m,0); CHECK(rowDrawn() && graphsDrawn()==0);
+  toggleSettings(m); for(int i=0;i<3;i++) passWithPressure(m,0); CHECK(graphsDrawn()==1);   // (the ring of the mode goes first)
 
   // 4. the end of the 30 s: the temperature comes back, the graph does not
   calls.clear(); for(int i=0;i<(int)(EXTRACTION_RESULT_DISPLAY_MS/20)+10;i++) passWithPressure(m,0);
@@ -2667,8 +2667,8 @@ static void pastCoffees(){
   turn(m,-1); run(m,400); CHECK(shows(m,350,35,newest)); encSet(0,1); run(m,LONG_PUSH_MS+100); encSet(1,1); run(m,300);
   CHECK(inSettingsMode(m) && !m.snapshot().pastCoffee.open && volumeShown(screenOf(m))==20 && activeParameter(m)==PARAMETER_VOLUME);
   encSet(0,1); run(m,LONG_PUSH_MS+100); encSet(1,1); run(m,600); CHECK(!inSettingsMode(m) && atRest(m));
-  // a recall right after the exit, the ring of the mode still being swept away: the coffee comes, the ring goes
-  encSet(0,1); run(m,LONG_PUSH_MS+100); encSet(1,1); run(m,900); CHECK(inSettingsMode(m)); encSet(0,1); run(m,LONG_PUSH_MS+20); encSet(1,1); run(m,100); CHECK(!inSettingsMode(m) && ringSlices(m)>0);
+  // a recall right after the exit: the ring of the mode has gone at once, the graph never meets it
+  encSet(0,1); run(m,LONG_PUSH_MS+100); encSet(1,1); run(m,900); CHECK(inSettingsMode(m)); encSet(0,1); run(m,LONG_PUSH_MS+20); encSet(1,1); run(m,100); CHECK(!inSettingsMode(m) && ringSlices(m)==0);
   calls.clear(); turn(m,-1); run(m,300); CHECK(shows(m,350,35,newest) && graphsDrawn()==1); run(m,500); CHECK(ringSlices(m)==0 && graphsDrawn()==1); turn(m,1); run(m,600); CHECK(atRest(m));
   turn(m,-1); run(m,400); CHECK(shows(m,350,35,newest)); calls.clear(); pins[PIN_SELECT_BUTTON]=0; run(m,100);
   CHECK(m.snapshot().state==EXTRACTION_FLUSHING && PUMPON && !m.snapshot().pastCoffee.open); pins[PIN_SELECT_BUTTON]=1;

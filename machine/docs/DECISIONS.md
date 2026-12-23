@@ -77,23 +77,24 @@ entries: add the new one and mark the old one superseded.
   3 px between two. Edit: the whole ring is a gauge of the value between its limits. The gauge of the TEMPERATURE goes from 85 to 100 °C
   (between its real limits, 0 to 150, a coffee would hardly move it); the setting gets no new limit (superseded the same day: it has these
   limits, section 8). The changes are swept, as the
-  progress arc grows. The blinking of the row in the edit stays. Dropped: the full ring that blinks with the row, and its drawing at
+  progress arc grows (superseded after the trial on the board, below). The blinking of the row in the edit stays. Dropped: the full ring that blinks with the row, and its drawing at
   any brightness.
-- **2026-12-23, choices of the assistant, to be confirmed by the user.** The ring filled by the hold of the encoder is swept into the parts
-  (no blank between the two). The gauge of the pre-infusion counts in notches (Off, Auto, 1 ml...), so Auto is nearly empty. The flow limit
+- **2026-12-23, choices of the assistant, to be confirmed by the user.** The ring filled by the hold of the encoder becomes the parts,
+  no blank between the two. The gauge of the pre-infusion counts in notches (Off, Auto, 1 ml...), so Auto is nearly empty. The flow limit
   is empty at 0.0 = none; CAL has the scale of the volume, 0 to 99. A count that does not divide the 240 slices gives parts that
   differ by one slice (1.5 degree). The ring follows each click at once, the row waits for the end of the turn (`NAVIGATION_SETTLE_MS`).
-  A sweep, like the growth of the arc, does not hold back the writes of the data flash (`animating()`).
+  The glide of the gauge, like the growth of the arc, does not hold back the writes of the data flash (`animating()`).
 - **2026-12-23, measured on the board, seen by the user.** A pass of 62 ms in the settings mode: the exit from another parameter than the
-  volume, which erased the whole ring (462 windows) in the pass that draws the three rows again; the same on `master` before. The ring is
-  now swept away at the exit, 12 slices per pass. The rows are still drawn in one pass. `ring` in the line TASKS (command `p`).
-- **2026-12-23, asked by the user after a try on the machine: the gauge must not appear at once.** The ring of the settings mode glides at
-  a constant speed set in time, for all its changes: gauge, parts <-> gauge, entry, exit. PROPOSAL, to be validated by the user on the
-  machine: `SETTINGS_RING_TURN_MS` 600 ms for a full turn (one degree of temperature = 40 ms, 1 ml of volume = 6 ms). Choice of the
-  assistant: a click of the navigation does not glide, a fast turn of the encoder would show no lit part until it stops. No easing.
-- **2026-12-23, choice of the assistant.** The graph of a pressure does not wait for the ring of the settings mode to be swept away after the
-  exit (0.6 s without the row would look like a fault): both are on the screen for that time, as they are in the mode. The progress arc is still
-  erased before the graph, in one pass.
+  volume, which erased the whole ring (462 windows) in the pass that draws the three rows again; the same on `master` before. The ring
+  was first swept away at the exit; it now goes in a pass of its own (below). `ring` in the line TASKS (command `p`).
+- **2026-12-23, decided by the user after two trials on the machine: what moves in the ring of the settings mode.** At the entry the ring of
+  the hold becomes the parts AT ONCE, and at the exit the ring is erased AT ONCE. When an edit starts the gauge grows from 0 each time ("more
+  elegant and easier to understand"), and it moves progressively to each new value. Dropped, tried on the board: the sweep of the entry and
+  of the exit, and the glide at a constant speed (600 ms for a full turn: one click was too short to be seen).
+  PROPOSAL, to be validated by the user on the machine: every move of the gauge takes the same time, `SETTINGS_RING_GLIDE_MS` 250 ms.
+  Choice of the assistant: the end of an edit (gauge -> parts) is at once, like the entry; no easing.
+- **2026-12-23, choice of the assistant.** The ring that is erased or changes as a whole (30 ms) has its pass, the rows and the graph the next
+  one: no pass of 62 ms again, and the graph never meets an arc that has ended, nor the ring of a mode that was left.
 
 ## 2. Profiles and the profile screen
 
