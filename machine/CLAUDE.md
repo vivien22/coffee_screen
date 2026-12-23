@@ -90,8 +90,12 @@ dated notes, no history here.
   its zone.
 - No EEPROM versioning or migration in the firmware. When the layout of a zone changes, change its marker (`SETTINGS_MAGIC`,
   `LEARNED_SIGNATURE`: the zone takes its defaults once) and carry the values of the machine over: `python tools/mapping/flash_backup.py save
-  <folder>` BEFORE flashing, `restore <folder>` after. When the layout of the journal or of the curves changes, `pio run -e
-  journal_clear -t upload` once before flashing the machine (it erases the journal and the curves, the rest is kept).
+  <folder>` BEFORE flashing, `restore <folder>` after. When the layout of the journal or of the curves changes, the data is MIGRATED (the
+  user's rule, 2026-12-23): read the data flash, save it, convert it on the PC, write it back, flash the firmware, in that order and
+  without the new firmware running on the old layout. The tools: `tools/mapping/flash_image.py` (save, write, with the sketch of the env
+  `flash_image` on the R4) and a converter for that change, like `tools/mapping/journal_migrate.py`, with a host test that reads its
+  result with the code of the firmware (`test_journal_migration`). `pio run -e journal_clear -t upload` stays the fallback (it erases the
+  journal and the curves, the rest is kept).
 - Profile slots: the flash holds the `"slot"` of the JSON, never the index of the menu. NEVER change or reuse a slot; a new profile
   takes the next one (8 at most: `PROFILE_SLOTS` is 9) and is added to `test_profile_slots`.
 - The journal keeps all its fields "even if there are fewer entries" (the user): do not trade fields for entries without asking.

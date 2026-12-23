@@ -100,8 +100,8 @@ else
   fail "build" "$LOG/build.log" "error" 20
 fi
 
-# 2b. the tools that compile the drivers of the machine (a renamed function breaks them)
-for env in flow_calibration pump_level; do
+# 2b. the tools that compile the drivers or the storage of the machine (a renamed function breaks them)
+for env in flow_calibration pump_level flash_image; do
   "$PIO" run -e $env >"$LOG/$env.log" 2>&1 && echo "ok   build $env" || fail "build $env" "$LOG/$env.log" "error" 10
 done
 

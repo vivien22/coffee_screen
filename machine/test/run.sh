@@ -30,9 +30,10 @@ if python3 -c "import sys" >/dev/null 2>&1; then
     exit 1
   fi
 fi
+asked=$*
 for t in test/test_*.cpp; do
   n=$(basename "$t" .cpp)
-  if [ $# -gt 0 ]; then case " $* " in *" $n "*) ;; *) continue;; esac; fi
+  if [ -n "$asked" ]; then case " $asked " in *" $n "*) ;; *) continue;; esac; fi
   case "$n" in test_sim_*) d=real;; *) d=mock;; esac
   # no fade of the backlight at a big change of the screen (steaming, standby): the new screen is drawn at once; test_backlight has its own
   EXTRA="-DBACKLIGHT_FADE_OUT_MS=0UL -DBACKLIGHT_FADE_IN_MS=0UL"
@@ -66,9 +67,9 @@ for t in test/test_*.cpp; do
     test_profile_slots) C="$B/$d/src/common/model/Settings.cpp $B/$d/src/core/storage/SettingsStore.cpp $B/$d/src/core/storage/Flash.cpp $B/$d/src/hw/platform/Perf.cpp $B/$d/src/common/model/ShotProfile.cpp";;
     test_anticipation) C="$C $B/$d/src/common/model/Settings.cpp $B/$d/src/core/storage/SettingsStore.cpp $B/$d/src/core/storage/Flash.cpp $B/$d/src/hw/platform/Perf.cpp";;
     test_flash_map) C="$B/$d/src/common/model/Settings.cpp $B/$d/src/core/storage/SettingsStore.cpp $B/$d/src/core/storage/Flash.cpp $B/$d/src/core/storage/Journal.cpp $B/$d/src/core/storage/BootLog.cpp $B/$d/src/hw/platform/ConsoleOut.cpp $B/$d/src/hw/platform/Perf.cpp $B/$d/src/common/model/ShotProfile.cpp";;
-    test_flash) C="$B/$d/src/core/storage/Flash.cpp $B/$d/src/hw/platform/Perf.cpp";;
+    test_flash|test_flash_image) C="$B/$d/src/core/storage/Flash.cpp $B/$d/src/hw/platform/Perf.cpp";;
     test_journal_tail) C="$B/$d/src/core/control/ExtractionJournal.cpp $B/$d/src/core/control/FlowRecorder.cpp $B/$d/src/core/storage/Journal.cpp $B/$d/src/core/storage/Flash.cpp $B/$d/src/hw/platform/Perf.cpp";;
-    test_journal) C="$B/$d/src/core/storage/Journal.cpp $B/$d/src/core/storage/Flash.cpp $B/$d/src/hw/platform/Perf.cpp";;
+    test_journal|test_journal_migration) C="$B/$d/src/core/storage/Journal.cpp $B/$d/src/core/storage/Flash.cpp $B/$d/src/hw/platform/Perf.cpp";;
     test_temperature) C="$B/$d/src/hw/drivers/TemperatureSensor.cpp";;
     test_encoder) C="$B/$d/src/hw/drivers/CJMCU111.cpp";;
     test_pump_dimmer) C="$B/$d/src/hw/drivers/PumpDimmer.cpp";;
@@ -81,8 +82,18 @@ for t in test/test_*.cpp; do
   esac
   g++ -std=c++11 -w $EXTRA -I"$B/$d" -Itest/stubs "$t" test/stubs/ArduinoStubs.cpp \
       $C -o "$B/$n" 2>"$B/$n.log" || { echo "$n: BUILD FAILED"; head -5 "$B/$n.log"; status=1; continue; }
+  # the images of the old layout it writes are converted by the tool, then it reads what came out
+  set --  # (its arguments: the names of the tests asked are kept in $asked)
+  if [ "$n" = test_journal_migration ] && python3 -c "import sys" >/dev/null 2>&1; then
+    mkdir -p "$B/images" && "$B/$n" --old "$B/images"
+    for old in "$B"/images/*.old "$B/images/full.new"; do
+      name=$(basename "$old" .old); [ "$name" = full.new ] && name=again
+      python3 tools/mapping/journal_migrate.py "$old" "$B/images/$name.new" >"$B/images/$name.txt" 2>&1 || true   # (some are to be refused)
+    done
+    set -- "$B/images"
+  fi
   # the status of the test itself (not the one of "tail"): a failing test fails the script
-  rc=0; out=$("$B/$n") || rc=$?   # (set -e: a failing test must not stop the script before the others)
+  rc=0; out=$("$B/$n" "$@") || rc=$?   # (set -e: a failing test must not stop the script before the others)
   printf "%s: %s\n" "$n" "$(printf '%s\n' "$out" | tail -3)"
   [ $rc -eq 0 ] || status=1
   # docs/flash_map.html is generated from that test: it must be the map of this firmware

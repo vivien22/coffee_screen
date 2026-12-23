@@ -273,7 +273,7 @@ entries: add the new one and mark the old one superseded.
 - **Rule.** `storage/Flash` is the only file that includes `<EEPROM.h>`, reads included, so that the ESP32 port only changes it.
 - **Rule.** Still a prototype: no EEPROM versioning or migration. When the layout of the settings changes, change `SETTINGS_MAGIC`:
   the settings take their defaults once. When the layout of the journal or of the curves changes, run
-  `pio run -e journal_clear -t upload` once (settings kept).
+  `pio run -e journal_clear -t upload` once (settings kept). (For the journal and the curves: superseded on 2026-12-23, migrate them.)
 - **2026-12-22, asked by the user.** The older layouts `SettingsStore` could still read are removed, as the rule above says: the
   shorter areas of the settings of the phone (7, 8 and 9 bytes), the values of before the records of the profiles (temperature,
   volume, pre-infusion, wait, loss and flow limit at the addresses 1..21, given to a profile without a record), and a pump level
@@ -320,6 +320,10 @@ entries: add the new one and mark the old one superseded.
   bytes, so 49 entries fit the block in place of 50 (25..1004). `j` prints it with one decimal for ml and g alike. The volume shown,
   the journal and the recall come from that one number: the whole ml on the screen are the tenths rounded. `cal` stays one byte of whole
   grams: it is typed in whole grams, and for a weighed extraction it is only a copy of the cup.
+- **2026-12-23, decided by the user: when the mapping changes, the data is migrated**, not erased: read the data flash, save it, convert
+  it, write it back, reflash. Still nothing in the firmware: the conversion is on the PC (`tools/mapping/journal_migrate.py`). The console has no raw
+  access to the data flash and none was added to the firmware: a sketch gives it (`tools/mapping/flash_image.cpp`), which also keeps both
+  firmwares away from the journal between the reading and the writing. `journal_clear` stays the fallback.
 
 ## 7. Console, phone, bridge and app
 

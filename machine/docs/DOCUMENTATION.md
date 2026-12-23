@@ -661,9 +661,27 @@ every profile, the pressure of the OPV, and the journal as text), `python tools/
 value again, reads them back and says what differs. Not carried: the profile chosen (turn the encoder) and a zero of the pressure
 other than the nominal one (`c zero` again). `s opv <bar>` sets the pressure of the OPV that `b` shows (it is not in the list of `s`).
 
-After a change of the layout of the ENTRIES, erase the old journal once with `pio run -e journal_clear -t upload` (then flash the machine
-again; it erases the journal and the curves block by block; the settings and what the machine learned stay): the old entries would be misread. The curves do not need
-it (the checksum and the sequence number reject the old ones). A saved journal (the text of `j`) can be written back into the
+**A change of the layout of the ENTRIES** (2026-12-23: 49 entries of 20 bytes, the cup in tenths, in place of 50 of 19 bytes): the firmware
+would misread the old ones, and its next extraction would write in the middle of them. The data flash is read, saved, converted on the PC
+and written back BEFORE the new firmware runs. The console of the machine gives no raw access, so a small sketch takes the place of the
+firmware meanwhile (`tools/mapping/flash_image.cpp`: heater, pump and valve off, it writes only the block it is told to). All of it goes through
+the bridge, the machine switched on and at rest, from the folder `machine/`:
+
+1. `python tools/mapping/flash_backup.py save <folder>`: the settings, the learned values and the journal as text, in case of need.
+2. `pio run -e flash_image`, then
+   `curl -u admin:<OTA password> -F firmware=@.pio/build/flash_image/firmware.bin http://coffee-screen.local/update`. When `/state` says that the R4
+   runs `flash_image`, the screen shows nothing useful and the buttons do nothing: that is expected.
+3. `python tools/mapping/flash_image.py save old.bin`: the 8192 bytes, each block checked by its CRC. **Keep that file.**
+4. `python tools/mapping/journal_migrate.py old.bin new.bin`: says which entries it kept; refuses what is not the old layout.
+5. `python tools/mapping/flash_image.py write new.bin`: writes the blocks that differ (one), reads everything back and compares. If it does not
+   end with "the data flash is the image", run it again; do not go on.
+6. Flash the new firmware (`sh tools/check.sh deploy r4` from the root, or `curl` as above with `.pio/build/nano_r4/firmware.bin`), then read `j`.
+
+The way back: steps 2 and 5 with `old.bin`, then the firmware of before. Never `check.sh deploy` before the step 5: it would flash the new
+firmware on the old journal. If that happens, make no coffee: the start writes nothing in the journal, go on from the step 2.
+
+The fallback erases instead: `pio run -e journal_clear -t upload` (then flash the machine again; it erases the journal and the curves block
+by block; the settings and what the machine learned stay). The curves do not need it (the checksum and the sequence number reject the old ones). A saved journal (the text of `j`) can be written back into the
 empty journal, in the new layout: `python tools/journal/journal_restore_gen.py <file>` writes `tools/journal/journal_restore_data.h`, then
 `pio run -e journal_restore -t upload` writes the entries (with their numbers) and the curves, and the machine is flashed again. It
 refuses a journal that is not empty. The journal of 2026-11-28 (`docs/calibration/journal_2026-11-28.txt`) was restored this way, the
@@ -1615,7 +1633,8 @@ tools/                     size and RAM budget (check_flash.sh), layers (check_l
   flow/                    the flow sensors and the pump: sketches flashed on the board (flow_calibration, pump_level), the correction of In
                            (flow_in_correction), the cup counted without the scale (no_scale_estimate)
   journal/                 the journal as a page (journal_view), erased (journal_clear), written back (journal_restore, its data, their generator)
-  mapping/                 the map of the data flash (flash_map), its values carried over a new layout (flash_backup)
+  mapping/                 the map of the data flash (flash_map), its values carried over a new layout (flash_backup), its bytes read and
+                           written (flash_image, a sketch and its PC side), the journal converted (journal_migrate)
   mpc/  first_drop/        the studies of the boiler model and of the first drop, with their records
 docs/                      this documentation, ARCHITECTURE.md, DECISIONS.md, the profiles (JSON), the calibration data, images/ (the screen pictures)
 .github/workflows/         continuous integration: tests, cppcheck, firmware build
