@@ -321,7 +321,7 @@ class ScreenController {
     // Navigation: the selection of the editor has moved on, shown_ is still on the screen (see selectionMoved())
     bool navPending_ = false;
     uint32_t navAt_ = 0;
-    uint8_t laterRows_ = DIRTY_NONE;   // the row that is left, drawn in the pass after the one of the row reached
+    uint8_t laterRows_ = DIRTY_NONE;   // the rows that are left, drawn in the pass after the one of the row reached
 
     // Rolling digits (see DigitRoll.h): the number of the volume or of the duration that changes during an extraction rolls from the
     // old one to the new one. The frames are drawn by update().

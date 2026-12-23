@@ -399,8 +399,10 @@ void ScreenController::settleNavigation() {
       fade.dimming = false;
     }
     if (left != rowOf(shown_)) {   // the row reached first, the one that is left in the next pass: the two in one would be a long pass
-      laterRows_ = dirty_ & dirtyOf(left);
-      dirty_ &= ~laterRows_;
+      // Added: the row left by a turn that has just settled may still wait (this can be called again before the next update())
+      const uint8_t later = dirty_ & dirtyOf(left);
+      laterRows_ |= later;
+      dirty_ &= ~later;
     }
   }
 }

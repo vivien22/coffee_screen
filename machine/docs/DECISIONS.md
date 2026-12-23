@@ -139,6 +139,10 @@ entries: add the new one and mark the old one superseded.
   the parameters are scrolled in the settings mode, with the timings of the other fades in (`FADE_IN_MS`, from `FADE_IN_START_PERCENT`),
   once the turning has settled (`NAVIGATION_SETTLE_MS`). The fade OUT stays removed: the row that is left goes at once. The ring and the
   edit are unchanged.
+- **2026-12-23, found by a review, confirmed by a test.** The row that is left waits one pass (`laterRows_`), and a second change could settle
+  before that pass: a turn just after the first one was drawn, then the push that starts an edit, which draws its parameter at once. The
+  second row left took the place of the first, which kept its large look until something else drew it again. The rows that wait now add
+  up. `test_fade` (`settlesInARow()`) goes through every such pair of turns.
 
 ## 2. Profiles and the profile screen
 
