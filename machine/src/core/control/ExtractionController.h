@@ -262,6 +262,7 @@ class ExtractionController {
 
     // True while the water that comes after a stop is being measured (STOP_SETTLE_MS): the final volume is not known yet
     bool settlePending() const { return cup_.source().settlePending(); }
+    uint32_t settleMs() const { return cup_.source().settleMs(); }   // how long it is measured, by the source of this extraction
     // True once when that measure is over and volumeMl() / netVolumeMl() have been brought to the final values (for the tests: the
     // screen sees it in the snapshot, by the end of settlePending(), see ScreenFeed)
     bool takeSettled() { const bool was = outcome_.settled; outcome_.settled = false; return was; }   // read by the tests only

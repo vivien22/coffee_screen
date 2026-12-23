@@ -264,26 +264,19 @@ void ScreenFeed::showExtraction(const MachineSnapshot &s) {
     enter(SHOWN_TARGET, s);
   }
 
-  showPressureGraph(s, justStopped || justSettled);
+  showPressureGraph(s);
 }
 
 // The graph of the pressure goes with the result: the same 30 s, back after a flush, gone with whatever ends it. The snapshot has the
-// curve of the stop, then the whole one when the last drops are counted (curveChanged: either has just happened): the graph is drawn
-// at the stop with the room of that tail, then once more.
-void ScreenFeed::showPressureGraph(const MachineSnapshot &s, bool curveChanged) {
-  if (curveChanged) {
-    const uint32_t tailMs = !s.settlePending ? 0 : s.weighed ? SCALE_SETTLE_MS : STOP_SETTLE_MS;
-    graphTotal_ = min((uint16_t)(s.pressureCurve.count + tailMs / CURVE_SAMPLE_MS), (uint16_t)CURVE_SAMPLES);
-  }
-
+// curve of the stop, with the room of its tail, then the whole one when the last drops are counted: the graph is drawn twice.
+void ScreenFeed::showPressureGraph(const MachineSnapshot &s) {
   if (shown_ == SHOWN_PAST_COFFEE) {   // (while another one is read, the graph on the screen stays)
-    const PastCoffee &past = s.pastCoffee;
-    screen_.showPressureGraph(past.curve, past.curve.count, !past.ready);
+    screen_.showPressureGraph(s.pastCoffee.curve, !s.pastCoffee.ready);
     return;
   }
 
   // none, unless the result is on the screen
-  screen_.showPressureGraph(shown_ == SHOWN_RESULT ? s.pressureCurve : PressureCurve(), graphTotal_);
+  screen_.showPressureGraph(shown_ == SHOWN_RESULT ? s.pressureCurve : PressureCurve());
 }
 
 // The rest of section 4: the temperature, the heater dot, the settings mode and the pressure, in every mode.

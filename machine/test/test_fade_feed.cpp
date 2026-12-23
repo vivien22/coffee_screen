@@ -115,7 +115,7 @@ static void pastCoffeeCloses(bool weighed) {
   past.volumeTenths = 424;
   past.durationSeconds = 31;
   past.curve.tenths = tenths;
-  past.curve.count = sizeof(tenths);
+  past.curve.count = past.curve.total = sizeof(tenths);
   m.run(1000);
 
   past.open = past.ready = false;

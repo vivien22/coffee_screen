@@ -20,6 +20,8 @@ struct PressureCurve {
   const uint8_t *setpoints = nullptr;  // the setpoint of the pressure of the same samples, tenths of bar, 0 while no phase regulates the
                                      // pressure; nullptr: none in the whole extraction
   uint16_t count = 0;                // the samples to show: those taken so far
+  uint16_t total = 0;                // the samples the whole width of the graph stands for: count, or more while the end is still to come
+                                     // (the pressure that falls while the last drops are counted)
   uint16_t version = 0;              // of these samples (see above); 0: no curve yet
 
   bool makesLine() const { return tenths != nullptr && count >= 2; }   // a single sample is no graph

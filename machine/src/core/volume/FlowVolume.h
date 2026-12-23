@@ -67,6 +67,7 @@ class FlowVolume : public Volume {
     }
     void cancelSettle() override { stopDelay_.cancel(); }
     bool settlePending() const override { return stopDelay_.pending(); }
+    uint32_t settleMs() const override { return stopDelay_.settleMs(); }
     bool settle(uint32_t now) override { return stopDelay_.settle(now, waterLiveMl()); }
     void setStopDelaySeconds(float seconds) override { stopDelay_.setSeconds(seconds); }
     float stopDelaySeconds() const override { return stopDelay_.seconds(); }

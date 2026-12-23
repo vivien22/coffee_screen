@@ -615,7 +615,7 @@ void ScreenController::showExtractionStarted(bool keepArc) {
 
 // Nothing is going on: the fields show the target volume (0 in MANUAL) and 0 s.
 void ScreenController::showReady(bool grams) {
-  showPressureGraph(PressureCurve(), 0);   // the result is over: the temperature row fades in with the others
+  showPressureGraph(PressureCurve());   // the result is over: the temperature row fades in with the others
   ring_.clear();                  // nothing is going on: no ring
   // The target volume, not the last extraction. The weight and the battery stay as they are.
   fadeToValues(draft_->readyVolume(), false, draft_->readyDuration(), grams, weightTenths_, battery_);
@@ -918,9 +918,9 @@ void ScreenController::setCompact(bool compact) {
 // ------------------------------------------------------------
 // The top of the main screen: the temperature row, the compact rows or a graph
 
-void ScreenController::showPressureGraph(const PressureCurve &curve, uint16_t total, bool awaited) {
+void ScreenController::showPressureGraph(const PressureCurve &curve, bool awaited) {
   const RowLook before = lookOf(ROW_TEMPERATURE, shown_);
-  graph_.show(curve, total, awaited);
+  graph_.show(curve, awaited);
   const RowLook after = lookOf(ROW_TEMPERATURE, shown_);
   if ((before.kind == LOOK_GRAPH) == (after.kind == LOOK_GRAPH)) {
     return;   // the row stays what it is (a graph with a new end is drawn by updateTop())

@@ -926,6 +926,9 @@ entries: add the new one and mark the old one superseded.
   screen knew a new curve by its number of samples, the same for two coffees that last as long. One count for the recorder and the past
   coffees, so that a result and the coffee that replaces it never share a version. After the stop the snapshot gives the samples twice
   (the stop, the end of the tail) and not at each sample: a graph takes 30 to 40 ms to draw. Nothing changes on the screen.
+- **2026-12-23, after the same review.** The width of the graph (the room of the tail of a result) comes with the curve (`PressureCurve::total`),
+  from the source that counts the drops (`Volume::settleMs()`). `ScreenFeed` chose between `SCALE_SETTLE_MS` and `STOP_SETTLE_MS` itself: a
+  measure of another length would have left a wrong width without a word. A result and a past coffee reach the screen in the same form.
 
 ## 14. Tried and dropped
 

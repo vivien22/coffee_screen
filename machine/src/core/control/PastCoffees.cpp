@@ -74,6 +74,7 @@ void PastCoffees::readSelected() {
     dropSelected();   // the one before it is tried in the next pass
     return;
   }
+  coffee_.curve.total = coffee_.curve.count;   // whole: nothing is still to come
   coffee_.number = line.sequence;
   coffee_.profile = line.profile;
   coffee_.grams = line.weighed;

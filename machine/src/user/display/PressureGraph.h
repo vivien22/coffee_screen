@@ -1,7 +1,7 @@
 /*
   PressureGraph: the graph of the pressure of the last extraction, on the result screen, in place of the temperature row.
 
-  It knows what is wanted (the curve, how much of its width is still to come) and whether it is drawn as it is wanted, so that it is drawn
+  It knows what is wanted (the curve) and whether it is drawn as it is wanted, so that it is drawn
   once per change and not in every pass: drawn in one go, without a fade (decided by the user 2026-12-23). Its first drawing shows the
   extraction up to the stop, with the room of its tail empty on the right (the last drops are still counted, the pressure falls); a
   second one, once the tail is known, fills it. The setpoint the profile asked for is a grey area under the line (asked by the user 2026-12-23).
@@ -19,14 +19,13 @@
 
 class PressureGraph {
   public:
-    // The curve wanted; total: the samples its whole width stands for (more than the curve has while its tail is to come). A curve that
-    // makes no line (none, or a single sample) is no graph. awaited: another curve is being read, the graph waits for it. Call it on
-    // every pass: only a change is drawn.
-    void show(const PressureCurve &curve, uint16_t total, bool awaited);
+    // The curve wanted. One that makes no line (none, or a single sample) is no graph. awaited: another curve is being read, the graph
+    // waits for it. Call it on every pass: only a change is drawn.
+    void show(const PressureCurve &curve, bool awaited);
     // The next curve shown is the one of this past coffee: it is drawn with two lines over it, the number of the coffee in the journal and
     // the profile it ran (nullptr: not known). They come with the version of that curve, and go with it.
     void showPastCoffee(uint8_t number, const char *profile);
-    void clear() { show(PressureCurve(), 0, false); }
+    void clear() { show(PressureCurve(), false); }
 
     bool wanted() const { return curve_.tenths != nullptr; }
     bool pending() const { return wanted() && !drawn_; }   // the screen does not show it as it is wanted
@@ -44,7 +43,6 @@ class PressureGraph {
     bool past_ = false;               // the curve is the one of a past coffee, with its two lines
     uint8_t pastNumber_ = 0;
     const char *pastProfile_ = nullptr;
-    uint16_t total_ = 0;
     bool drawn_ = false;              // the screen shows the curve wanted, with its end (another one may be there, to be drawn over)
     uint32_t drawMicros_ = 0;
 };
