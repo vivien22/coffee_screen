@@ -3,6 +3,7 @@
 #include "ProfileScreen.h"
 #include "../../common/config/Config.h"
 #include "Display.h"
+#include "FadeCurve.h"
 #include "Layout.h"                           // profileDotX()
 #include "../../common/model/ShotProfile.h"   // the short names of the profiles
 
@@ -152,10 +153,7 @@ void ProfileScreen::stepName(uint32_t now) {
     if (inElapsed >= FADE_IN_MS) {
       profileFading_ = false;
     } else {
-      const uint32_t start = 255 * FADE_IN_START_PERCENT / 100;
-      const uint32_t remaining = 255 - inElapsed * 255 / FADE_IN_MS;
-      const uint32_t eased = 255 - remaining * remaining * remaining / (255 * 255);   // 0 to 255, fast first
-      level = (uint8_t)(start + eased * (255 - start) / 255);
+      level = fadeInLevel(inElapsed, FADE_IN_MS, FADE_IN_START_LEVEL);
     }
   }
   setTextBrightness(level);

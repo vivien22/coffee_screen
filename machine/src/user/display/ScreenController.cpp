@@ -4,6 +4,7 @@
 #include "../../common/config/Config.h"
 #include "../../common/model/ShotProfile.h"   // the short names of the profiles
 #include "Display.h"
+#include "FadeCurve.h"
 
 // Starts the screen with the settings of the editor (begun by the machine: the volume is selected) and every field is drawn.
 void ScreenController::begin(const DraftView &draft) {
@@ -1248,10 +1249,7 @@ bool ScreenController::stepFades(uint32_t now) {
       level = elapsed >= FADE_OUT_MS ? 0 : (uint8_t)(255 - 255 * elapsed / (FADE_OUT_MS ? FADE_OUT_MS : 1));
     } else {
       // the new row comes up, ease-out: fast first, slow at the end
-      const uint32_t remaining = 255 - (elapsed - FADE_OUT_MS) * 255 / FADE_IN_MS;
-      const uint32_t eased = 255 - remaining * remaining * remaining / (255 * 255);   // 0 to 255
-      const uint32_t start = 255 * FADE_IN_START_PERCENT / 100;
-      level = (uint8_t)(start + eased * (255 - start) / 255);
+      level = fadeInLevel(elapsed - FADE_OUT_MS, FADE_IN_MS, FADE_IN_START_LEVEL);
     }
     // The look that comes in shows the number as it is now (the countdown of a phase goes on while its tag fades in). A new number has
     // another width: that frame is drawn whole, erased first, like the first one of a phase.
