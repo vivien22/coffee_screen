@@ -148,6 +148,9 @@ entries: add the new one and mark the old one superseded.
   pass of the ring when the mode was left (start button, encoder, timeout), the parameter left being then on any row. The fade is now
   dropped where it is: the row stays dim until its new look is drawn. `test_fade` (`fadeInInterrupted()`) goes through each case. Two
   parameters on the same row are unchanged: the last one is still finished, in the pass that draws the first frame of the next one.
+- **2026-12-23, noted by an agent, confirmed by a test: the same flash between two parameters of the SAME row.** The screen has no frame
+  buffer: the parameter left, finished at full brightness, was really sent to it, for the few milliseconds before the first frame of the next
+  one came over it. A turn now drops its fade too, whatever the row. `test_fade` reads the pixels sent within each pass, not only its end.
 
 ## 2. Profiles and the profile screen
 

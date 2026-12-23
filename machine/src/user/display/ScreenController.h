@@ -382,6 +382,7 @@ class ScreenController {
     // look changed (its size, kind or tag; numberToo: its number too). false: nothing started, the caller marks the row dirty.
     bool fadeRow(Row row, const RowLook &before, bool numberToo);
     void finishFades();      // the rows in a fade show their look as it is, at once
+    void dropFade(Row row);  // the fade of this row stops where it is, nothing is drawn
     bool stepFades(uint32_t now);   // true: a frame was drawn
 
     BacklightFade backlight_;   // the fade of the backlight at a big change of the screen (see BacklightFade.h)
