@@ -1064,7 +1064,8 @@ Valve open, no pressure (In -> scale): 1.17 -> 1.33, 1.30 -> 1.48, 1.60 -> 1.70,
 - To check or redo it: the same two console steps; with the correction in force the In of their line must agree with the scale
   (checked the same day, boiler still cool: 3.49 ml/s for 3.50 g/s and 1.79 for 1.80, valve open).
 - `c flow [level] open` is to be run with the boiler COLD: hot (90 °C), with no pressure at the grouphead, part of the water leaves
-  as steam and is not weighed (seen by the user: 0.2 to 0.9 g/s missing on the scale, without any rule). `c flow [level] scale`
+  as steam and is not weighed (seen by the user: 0.2 to 0.9 g/s missing on the scale, without any rule). The heater goes on during the step
+  and heats this water as the one of an extraction: switch the boiler off to keep it cold. `c flow [level] scale`
   does not mind: the water of the OPV return never goes through the boiler.
 
 ### The In sensor against a measured volume (earlier series, replaced)

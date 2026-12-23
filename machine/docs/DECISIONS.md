@@ -554,6 +554,10 @@ entries: add the new one and mark the old one superseded.
   safety changes. The values, 85 and 100 °C, are the range of the gauge the user had chosen; to be confirmed by the user. The limits hold for
   the encoder, the phone (`s temp`, refused out of them) and the data flash, where a value out of them takes the default (93), as any other
   setting: no migration. The gauge has no range of its own any more.
+- **2026-12-24, found by a review.** `c flow [level] open` gives its flow to the model of the boiler, as an extraction does (the water is
+  heated: it is not a cooldown). It ran the pump 30 s with the valve open and the heater allowed while the model was told 0 ml/s: the cold
+  water passed for an unknown loss and the boiler overshot afterwards (simulated: 103.7 °C at the probe, against 98.0 with the flow
+  given). The steps with the valve closed still give none: their water goes back through the OPV.
 
 ## 9. Steaming and cooldown
 
