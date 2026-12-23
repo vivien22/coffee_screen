@@ -588,7 +588,7 @@ static int knownCommandKind(const char *command) {
     return 0;
   }
   const char *rest = command + 2;
-  if (rest[0] == '@' && rest[1] >= '0' && rest[1] <= '7') {
+  if (rest[0] == '@' && rest[1] >= '0' && rest[1] <= '8') {
     if (rest[2] == '\0') {
       return 1;   // the list of a profile
     }
@@ -1006,7 +1006,7 @@ static void handleStatus() {
             "<tr><td><code>o 1</code><td>open the valve by hand (at rest only, pump off)"
             "<tr><td><code>p</code><td>loop time (PERF and TASKS lines, then the maxima restart)"
             "<tr><td><code>s</code><td>list of the settings, until END"
-            "<tr><td><code>s @3</code><td>list of the settings of profile 3 (0 to 7)"
+            "<tr><td><code>s @3</code><td>list of the settings of profile 3 (0 to 8)"
             "<tr><td><code>s temp 94</code><td>change a setting (<code>s @N name value</code> for a profile), refused during an extraction"
             "<tr><td><td>names: boiler, offset, standby, screenoff, steamtemp, steamtimeout, temp, volume, time, preml, prewait, prepump,"
             " pretimeout, flowlimit, loss, flush, warm, flowgain, scalegain, flowstop, scalestop, barloss;"

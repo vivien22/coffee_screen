@@ -69,7 +69,7 @@
         journalReceived(body, when, copy);
       }, (e) => journalFailed("Cannot talk to the machine: " + e.message));
     },
-    settings(slot) { settingsCommand(/^[0-7]$/.test(slot) ? "s @" + slot : "s"); },
+    settings(slot) { settingsCommand(/^[0-8]$/.test(slot) ? "s @" + slot : "s"); },
     set(name, value) { settingsCommand("s " + name + " " + value); },
     heat() { command("h").then((body) => heatReceived(body), () => heatReceived("")); },
     tare() { fetch("/tare", { method: "POST", redirect: "manual" }).catch(() => {}); },
