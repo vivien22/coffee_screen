@@ -20,6 +20,13 @@ status=0
 # one job per processor thread, or JOBS=n ./test/run.sh (JOBS=1: one after the other)
 JOBS=${JOBS:-$(nproc 2>/dev/null || echo 4)}
 names=""; seen=""; running=0
+# with ccache (if it is installed), what did not change since the last run is not built again: it compares the contents of the
+# source, of every header it includes and the options. The sources were copied a moment ago: their dates say nothing
+CXX=g++
+if command -v ccache >/dev/null 2>&1; then
+  CXX="ccache g++"
+  export CCACHE_SLOPPINESS=${CCACHE_SLOPPINESS:-include_file_mtime,include_file_ctime}
+fi
 # No test and no tool opens the classes by redefining the keywords private or protected: a test reaches the firmware through what is
 # seen from outside, a public accessor, or the named test access of a class (test/README.md)
 if grep -rnE '#[[:space:]]*define[[:space:]]+(private|protected)' src test tools; then
@@ -54,6 +61,9 @@ for t in test/test_*.cpp; do
   case "$n" in test_volume|test_pre|test_manual|test_sim_flow) EXTRA="$EXTRA -DDEFAULT_LOSS_ML=30.0f";; esac
   # the curve stops with the extraction in the tests, which read it at once; test_journal_tail has the curve that goes on
   case "$n" in test_journal_tail) EXTRA="$EXTRA -DJOURNAL_CURVE_TAIL=1";; *) EXTRA="$EXTRA -DJOURNAL_CURVE_TAIL=0";; esac
+  # the three tests that draw thousands of screens are built with the optimiser: they run 4 to 5 s without it, and every other test
+  # under 1 s, so that they alone decide how long the whole run lasts
+  case "$n" in test_fade_random|test_fade_machine|test_compact) EXTRA="$EXTRA -O2";; esac
   # sources linked with the test (the test provides the stubs of what it does not link)
   C="$B/$d/src/core/control/ExtractionController.cpp $B/$d/src/core/pump/FlowLimit.cpp $B/$d/src/core/boiler/BoilerCooldown.cpp $B/$d/src/core/volume/StopDelay.cpp $B/$d/src/core/volume/FlowVolume.cpp $B/$d/src/core/volume/Scale.cpp $B/$d/src/core/volume/ScaleVolume.cpp $B/$d/src/core/volume/CupCounter.cpp $B/$d/src/common/model/ShotProfile.cpp $B/$d/src/core/pump/PressureControl.cpp $B/$d/src/core/pump/PressureCalibration.cpp $B/$d/src/core/pump/PumpController.cpp $B/$d/src/hw/platform/FormatFixed.cpp"
   case "$n" in
@@ -94,9 +104,9 @@ for t in test/test_*.cpp; do
     O="$O $o"
     case " $seen " in *" $o "*) continue;; esac
     seen="$seen $o"
-    g++ -std=c++11 -w $EXTRA -I"$B/$d" -Itest/stubs -c "$s" -o "$o" 2>"$o.log" &
+    $CXX -std=c++11 -w $EXTRA -I"$B/$d" -Itest/stubs -c "$s" -o "$o" 2>"$o.log" &
     running=$((running + 1))
-    if [ $running -ge $JOBS ]; then wait; running=0; fi
+    if [ $running -ge "$JOBS" ]; then wait; running=0; fi
   done
   # kept for the second step, once every object is built
   eval "objs_$n=\$O; d_$n=\$d; extra_$n=\$EXTRA"
@@ -115,7 +125,8 @@ for n in $names; do
     if [ -n "$missing" ]; then
       # a source of the firmware does not build: its own errors
       echo "$n: BUILD FAILED"; head -5 "$missing.log"; rc=1
-    elif g++ -std=c++11 -w $EXTRA -I"$B/$d" -Itest/stubs "test/$n.cpp" $O -o "$B/$n" 2>"$B/$n.log"; then
+    elif $CXX -std=c++11 -w $EXTRA -I"$B/$d" -Itest/stubs -c "test/$n.cpp" -o "$B/$n.o" 2>"$B/$n.log" &&
+         g++ "$B/$n.o" $O -o "$B/$n" 2>>"$B/$n.log"; then
       # the images of the old layout it writes are converted by the tool, then it reads what came out
       set --   # (the arguments of the test)
       if [ "$n" = test_journal_migration ] && python3 -c "import sys" >/dev/null 2>&1; then
@@ -145,7 +156,7 @@ for n in $names; do
     echo $rc >"$B/$n.rc"
   ) >"$B/$n.out" 2>&1 &
   running=$((running + 1))
-  if [ $running -ge $JOBS ]; then wait; running=0; fi
+  if [ $running -ge "$JOBS" ]; then wait; running=0; fi
 done
 wait
 outs=""
