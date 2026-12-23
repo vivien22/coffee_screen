@@ -489,6 +489,14 @@ entries: add the new one and mark the old one superseded.
 - **2026-12-05, asked by the user.** The ring is 8 px thick at 80 % of the brightness of the icons, and EVERYTHING else but the
   welcome picture is reduced to 88 % (12 px of room instead of 2). The flush and the warm up use the arc too. The arc is erased as
   soon as an extraction, flush or warm up ends.
+- **2026-12-23, decided by the user: the progress arc never goes back within an extraction.** Seen on #245 (Adaptive, no scale, a puck
+  used twice): in the middle of the extraction the arc went back to 0, then to about two thirds. Cause: the arc showed water / (target +
+  loss + wait), and since `f1d57ca` (2026-12-13, the cup counted from 1 bar) the loss changes at 1 bar, from the setting to the water there
+  is at that moment plus `barloss`: far more when the puck lets the water through. A shorter arc is erased and drawn again: the longest
+  pass with the pump on (60 ms on #245; not measured alone). `c46c88d` (2026-12-22) had removed the step of the first drop, not this one.
+  Now each new part of the water takes its share of what is left of the circle (`ProgressRing::showWaterSent()`): another estimate changes
+  the speed of the arc, not its place. The same when the flow sensors take over from a lost scale. The volume and the stop are not
+  touched. With the scale each phase keeps its own circle (2026-12-05).
 - **2026-12-06, asked by the user.** The welcome picture (96 x 96, 2 s) is drawn from the Twemoji vector; the icon of the app is
   the same cup.
 - **2026-12-06, mockup validated by the user.** With the transducer, the top of the screen is compact during anything that runs: a

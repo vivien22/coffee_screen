@@ -20,12 +20,13 @@ class ProgressRing {
   public:
     // The arc of an AUTO extraction: netMl is the water that went through the machine (In - Out); the arc is complete when it reaches
     // the target volume plus the loss, plus the wait of the pre-infusion at ARC_WAIT_ML_PER_S (see ScreenController::showWaterSent()).
+    // It never goes back before clear(), whatever the loss becomes.
     // draft: the settings being edited (the volume, the loss, the wait), read only.
     void showWaterSent(const DraftView &draft, float netMl, float waitSeconds, float waitTotalSeconds, float lossMl);
     // done goes from 0 to 1. The arc only goes back for a real drop (a new extraction), not for the noise of the sensors.
     void showProgress(float done);
     // No arc wanted: the end of what ran, or the ring emptied for what starts. Erased by the next step().
-    void clear() { arcTarget_ = 0; }
+    void clear();
 
     // The hold of the encoder (nothing running): the ring fills with the time held. clearHold() empties it if it still shows the
     // hold; dropHold() leaves the ring to what has taken it over (an extraction started).
@@ -50,6 +51,8 @@ class ProgressRing {
 
     uint8_t arcTarget_ = 0;
     uint8_t arcShown_ = 0;
+    float waterPart_ = 0.0f;    // the part of the circle the water has filled (showWaterSent())...
+    float waterShown_ = 0.0f;   // ...and that water, ml
     bool holdArc_ = false;      // the ring shows the hold of the encoder (see showHold())
     // The blinking of the ring in the settings mode (see breathe())
     bool ringStarted_ = false;

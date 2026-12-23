@@ -98,12 +98,23 @@ int main() {
   now_ += 2000;
   settle(plain);
   plain.showExtractionStarted();
-  plain.showWaterSent(90.0f, 5.0f);
-  settle(plain);
-  CHECK(ringPixels() == full);
   plain.showWaterSent(45.0f, 5.0f);                  // half the water: not full (the wait seconds are not added)
   settle(plain);
-  CHECK(ringPixels() < full && ringPixels() > 0);
+  const int half = ringPixels();
+  CHECK(half < full && half > 0);
+  // the arc never goes back within an extraction: not when the loss is found larger, nor smaller, nor when the water goes back
+  plain.showWaterSent(45.0f, 5.0f, 0.0f, 110.0f);
+  settle(plain);
+  CHECK(ringPixels() == half);
+  plain.showWaterSent(80.0f, 5.0f, 0.0f, 110.0f);    // 35 of the 105 ml left: a third of what was left of the circle
+  settle(plain);
+  CHECK(fabs(ringPixels() - full * 2.0 / 3.0) < full * 0.02);
+  plain.showWaterSent(90.0f, 5.0f);                  // and full when the water is there
+  settle(plain);
+  CHECK(ringPixels() == full);
+  plain.showWaterSent(45.0f, 5.0f);
+  settle(plain);
+  CHECK(ringPixels() == full);
 
   // a change of the screen (standby): the ring is not drawn on the old screen while it fades out, and it is drawn again, in full, with the
   // new screen in the dark

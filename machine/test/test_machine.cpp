@@ -41,7 +41,7 @@ void beginDisplay(){} void showDisplay(){} void setBacklight(uint8_t v){L("backl
 void drawTemperature(double v,TextSize s){L("temp",v,s);} void drawVolume(uint16_t v,TextSize s,PhaseTag g,bool r,uint8_t p){if(p==DISPLAY_ROLL_DONE)L("vol",v,s,g,r);}
 void drawDuration(uint16_t v,TextSize s,PhaseTag g,bool r,uint8_t p){if(p==DISPLAY_ROLL_DONE)L("dur",v,s,g,r);}
 void clearTemperature(){} void clearVolume(){} void clearDuration(){} void setTextBrightness(uint8_t){} void forgetField(uint8_t){} void repaintField(uint8_t){} void drawHeaterIndicator(bool,bool){} void drawPhaseTag(PhaseTag g,bool v){L("tag",0,g,v);} void drawDrop(bool v,uint8_t){L("drop",0,v);}   void drawTemperatureError(){L("temperr");}
-void drawFlowLimit(uint16_t,bool){} void drawSteamIcon(){L("steamicon");} void drawSteamTag(bool c){L("steamtag",c);} void drawArcSegments(uint8_t,uint8_t){} void eraseArc(){} void drawArcTrack(){} void clearScreen(){L("clearscreen");} void drawSteamTemperature(double v,bool e){L("steam",v,e);}
+void drawFlowLimit(uint16_t,bool){} void drawSteamIcon(){L("steamicon");} void drawSteamTag(bool c){L("steamtag",c);} void drawArcSegments(uint8_t,uint8_t){} static int arcsErased=0; void eraseArc(){arcsErased++;} void drawArcTrack(){} void clearScreen(){L("clearscreen");} void drawSteamTemperature(double v,bool e){L("steam",v,e);}
 // "Off" / "Auto" are logged as the volume 0 / 1 with the tag PRE: the volume shows it as before
 void drawPreinfusionSetting(uint16_t v,bool r){drawVolume(v,TEXT_SIZE_LARGE,PHASE_TAG_PREINFUSION,r,DISPLAY_ROLL_DONE);}
 // The short name of a profile is logged as "name"
@@ -3035,4 +3035,37 @@ static void journalDelayBounded(){
   printf("journal delay bounded: ok\n");
 }
 
-int main(){ selectButton(); SPI.hook=answer; probeAt(93.0); scenario(); water(); selectRefused(); autoSave(); noWater(); temperatureError(); startup(); manualMode(); calibration(); flushCutsSettle(); journalDelayBounded(); flashFailureRetried(); turnOverResult(); startButton(); journal(); coldBoiler(); remoteSettings(); bootLog(); steaming(); steamTimeout(); steamSwitch(); flashOutsideExtraction(); flashOfManyExtractions(); flowSensorEveryPass(); stopDelay(); weighed(); weighedArc(); standby(); boilerOff(); overpressure(); profiles(); ownValuesAndCycle(); manualAndTime(); pressureCalibration(); opvSeries(); valveByHand(); settingsNavigation(); holdArc(); tare(); startOnTare(); writesBeforeThePump(); calWithdrawnThenValidated(); calWithdrawnValidatedAtNextStart(); weightWithoutOffer(); scaleBattery(); regulationGrid(); pumpPassesCounted(); journalAndScreenApart(); slowPassJournaled(); screenOffNever(); journalNotified(); settledShownThenWritten(); journalKeepsItsSettings(); modesFollowed(); draftAndInForce(); startsSeen(); requestOrder(); gesturesOnSnapshot(); snapshot(); consoleOnSnapshot(); calibrationAtStart(); calibrationLinesWait(); consolePassBudget(); outputsAndStarts(); journalSentWhileWritten(); printf(fails?"%d FAIL\n":"ALL OK\n",fails); return fails!=0; }
+// The arc never goes back within an extraction (seen by the user on #245, 2026-12-23): without the scale, a puck that lets the water
+// through reaches 1 bar late, and the loss found then is far over the setting. The arc went from 78 to 57 %, erased and drawn again in a
+// pass of 60 ms with the pump on. dropTypicalMl: the first drop of the profile learned (it moves the loss too), -1 = not learned.
+// scaleLostAtG: weighed until then, the arc follows the weight, then the water.
+static void arcNeverGoesBack(float barAt,float dropTypicalMl,float scaleLostAtG){
+  memset(EEPROM.mem,0xFF,sizeof(EEPROM.mem)); SettingsStore st; st.load(); SAVE(st,volume,50); SAVE(st,loss,42); SAVE(st,profile,profileIndexOfSlot(1));   // "Adaptive"
+  if(dropTypicalMl>=0) st.saveFirstDrop(profileIndexOfSlot(1),6.0f,dropTypicalMl);
+  probeAt(93); Serial.in.clear(); Serial.out.clear();
+  CoffeeMachine m; t+=1000; t-=t%100; m.begin();
+  float net=0, cup=0, lossMost=0;
+  auto pass=[&](float bar){ if(scaleLostAtG>0 && cup<scaleLostAtG && t%100==0){ char s[24]; snprintf(s,24,"w %.1f\n",cup); Serial.in+=s; } pressureWindows(m,bar,1); };
+  for(int i=0;i<100;i++) pass(0);
+  pressStart(m); const unsigned long t0=t; int last=0, back=0, erased=0; bool flowsAgain=false;
+  for(int i=0;i<4000 && (i<5 || m.snapshot().active);i++){
+    const float s=(t-t0)/1000.0f, rate=s<8 ? 5.0f : s<23 ? 2.0f : 3.2f;   // Fill, Soak, then the pump against a poor puck
+    net+=rate*0.02f; flowOf(m).in=net; flowOf(m).rate=rate*60;
+    if(scaleLostAtG>0 && s>5) cup+=0.15f;
+    const int before=arcsErased; const bool weighed=m.snapshot().weighed;
+    pass(s<barAt ? 0.3f : min(0.3f+(s-barAt)*3,8.0f));
+    if(!m.snapshot().active) break;
+    lossMost=max(lossMost,m.snapshot().lossMl);
+    if(m.snapshot().weighed){ last=arcWanted(screenOf(m)); continue; }   // (each phase of a weighed extraction has its own circle)
+    flowsAgain=flowsAgain||weighed;
+    if((int)arcWanted(screenOf(m))<last) back++;
+    erased+=arcsErased-before; last=arcWanted(screenOf(m));
+  }
+  CHECK(!m.snapshot().active && back==0 && erased==0);
+  if(scaleLostAtG>0) CHECK(flowsAgain && last>ARC_SEGMENTS*8/10);
+  else               CHECK(lossMost>50 && last>ARC_SEGMENTS*95/100);   // the loss did grow, and the arc is full at the target
+  Serial.in.clear(); Serial.out.clear(); stubPressureCount=0; flowOf(m).in=0; flowOf(m).rate=0;
+  printf("the arc never goes back: 1 bar at %.0f s, loss %.0f ml, arc %d of %d at the stop: ok\n",barAt,lossMost,last,ARC_SEGMENTS);
+}
+
+int main(){ selectButton(); SPI.hook=answer; probeAt(93.0); scenario(); water(); selectRefused(); autoSave(); noWater(); temperatureError(); startup(); manualMode(); calibration(); flushCutsSettle(); journalDelayBounded(); flashFailureRetried(); turnOverResult(); startButton(); journal(); coldBoiler(); remoteSettings(); bootLog(); steaming(); steamTimeout(); steamSwitch(); flashOutsideExtraction(); flashOfManyExtractions(); flowSensorEveryPass(); stopDelay(); weighed(); weighedArc(); standby(); boilerOff(); overpressure(); profiles(); ownValuesAndCycle(); manualAndTime(); pressureCalibration(); opvSeries(); valveByHand(); settingsNavigation(); holdArc(); tare(); startOnTare(); writesBeforeThePump(); calWithdrawnThenValidated(); calWithdrawnValidatedAtNextStart(); weightWithoutOffer(); scaleBattery(); regulationGrid(); pumpPassesCounted(); journalAndScreenApart(); slowPassJournaled(); screenOffNever(); journalNotified(); settledShownThenWritten(); journalKeepsItsSettings(); modesFollowed(); draftAndInForce(); startsSeen(); requestOrder(); gesturesOnSnapshot(); snapshot(); consoleOnSnapshot(); calibrationAtStart(); calibrationLinesWait(); consolePassBudget(); outputsAndStarts(); journalSentWhileWritten(); arcNeverGoesBack(23,-1,0); arcNeverGoesBack(23,12,0); arcNeverGoesBack(12,12,0); arcNeverGoesBack(8,-1,32); printf(fails?"%d FAIL\n":"ALL OK\n",fails); return fails!=0; }

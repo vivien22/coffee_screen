@@ -62,6 +62,12 @@ void ProgressRing::breathe(uint32_t now, bool settingsMode, bool rowBlinks, uint
 // The arc follows the water that went through the machine (In - Out) against what the target needs: the target volume plus the loss
 // (the cup holds In - Out - loss), plus the wait of the pre-infusion at ARC_WAIT_ML_PER_S. It moves from the first millilitre, even while the
 // cup is still at 0, and it does not stop during the wait. AUTO only: in MANUAL there is no target.
+//
+// It never goes back within an extraction (decided by the user 2026-12-23). What the target needs is an estimate that changes on the way:
+// the loss is a setting until the puck is full (1 bar), then the water there was at that moment and a small loss of its own, which
+// can be 30 ml more after a puck that let the water through. So the arc does not show water / needed: each new part of the water takes its
+// share of the circle that is LEFT, by the estimate of the moment. Another estimate changes the speed of the arc, not its place; with one
+// that does not change it is water / needed all along.
 void ProgressRing::showWaterSent(const DraftView &draft, float netMl, float waitSeconds, float waitTotalSeconds, float lossMl) {
   const Settings &settings = draft.settings();
   // The wait of the pre-infusion counts as water at ARC_WAIT_ML_PER_S: the arc does not stop while the pump is off
@@ -74,7 +80,22 @@ void ProgressRing::showWaterSent(const DraftView &draft, float netMl, float wait
     return;
   }
   const float water = netMl + (waitMl > 0.0f ? waitSeconds * ARC_WAIT_ML_PER_S : 0.0f);
-  showProgress(water / needed);
+
+  // The arc followed something else until now (the weight of a scale that has stopped): it goes on from there
+  if (waterPart_ * ARC_SEGMENTS + 1.0f < arcTarget_) {
+    waterPart_ = (float)arcTarget_ / ARC_SEGMENTS;
+    waterShown_ = water;
+  }
+  if (water > waterShown_) {   // (not the noise of the sensors)
+    waterPart_ = water >= needed ? 1.0f : waterPart_ + (1.0f - waterPart_) * (water - waterShown_) / (needed - waterShown_);
+    waterShown_ = water;
+  }
+  showProgress(waterPart_);
+}
+
+void ProgressRing::clear() {
+  arcTarget_ = 0;
+  waterPart_ = waterShown_ = 0.0f;
 }
 
 void ProgressRing::showHold(float done) {

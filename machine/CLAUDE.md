@@ -173,7 +173,8 @@ Screen
   when only the number changes; the units move as little as possible while a value is set.
 - The seconds roll, the volume does NOT. A change of parameter or mode fades out then in, uniform, no zoom, old and new never drawn
   together. Every timing of `UiConfig.h` was validated by the user on the real screen: ask before changing one.
-- The progress arc moves from the start and does not stop during the wait of the pre-infusion; it is erased as soon as what ran
+- The progress arc moves from the start, does not stop during the wait of the pre-infusion and never goes back within an extraction
+  (weighed: within a phase), whatever the estimate of the loss becomes; it is erased as soon as what ran
   ends. The ring must stay clear of everything (`eraseZone()` stops at its inner circle).
 - Every text is drawn by `putText()` (no `tft.print()` / `setFont` / `setCursor`); digits are opaque fixed-width cells.
 - Limits that keep the layout valid: volume <= 99, pre-infusion <= 50, wait <= 30 s, flush <= 10 s.
