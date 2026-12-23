@@ -75,7 +75,8 @@ entries: add the new one and mark the old one superseded.
 - **2026-12-23, chosen by the user on an HTML demo of several rings ("B + C").** The ring of the settings mode no longer blinks (the user
   does not like it) and says something instead. Navigation: one part per parameter, the one reached lit, the others faint, about
   3 px between two. Edit: the whole ring is a gauge of the value between its limits. The gauge of the TEMPERATURE goes from 85 to 100 °C
-  (between its real limits, 0 to 150, a coffee would hardly move it); the setting gets no new limit. The changes are swept, as the
+  (between its real limits, 0 to 150, a coffee would hardly move it); the setting gets no new limit (superseded the same day: it has these
+  limits, section 8). The changes are swept, as the
   progress arc grows. The blinking of the row in the edit stays. Dropped: the full ring that blinks with the row, and its drawing at
   any brightness.
 - **2026-12-23, choices of the assistant, to be confirmed by the user.** The ring filled by the hold of the encoder is swept into the parts
@@ -400,6 +401,12 @@ entries: add the new one and mark the old one superseded.
 - **2026-12-05, asked by the user.** A probe fault is ONE faulty reading, latched until the reboot (3 in a row before): a white,
   larger "ERR" in place of the temperature, heater off.
 
+- **2026-12-23, decided by the user after a try on the machine: the setting of the coffee temperature is bounded** (`BREWING_TEMPERATURE_MIN`
+  / `_MAX`). It reverses "no cap of the setpoint" for the coffee only: the steaming temperature is still set by hand up to 150, and no
+  safety changes. The values, 85 and 100 °C, are the range of the gauge the user had chosen; to be confirmed by the user. The limits hold for
+  the encoder, the phone (`s temp`, refused out of them) and the data flash, where a value out of them takes the default (93), as any other
+  setting: no migration. The gauge has no range of its own any more.
+
 ## 9. Steaming and cooldown
 
 - **2026-11-19, asked by the user.** A steaming mode with its own setpoint (default 135 °C). `TEMPERATURE_OFFSET` applies as in the
@@ -697,8 +704,8 @@ entries: add the new one and mark the old one superseded.
   profile screen.
 - **A safety "no pump under 70 degrees"** (2026-11-21): the user did not ask for it. The pump never depends on the temperature.
 - **Releasing the heater relay 500 ms at the pump start** (2026-11-21): made it worse.
-- **Other safety limits.** The user does NOT want a cap of the setpoint nor an over-temperature cut-off beyond those listed in
-  `CLAUDE.md`: `TEMPERATURE_MAX` is 150 because the steaming temperature (140-145 °C) is set by hand.
+- **Other safety limits.** (The setpoint of the coffee has limits since 2026-12-23, section 8; the rest holds.) The user does NOT want
+  a cap of the setpoint nor an over-temperature cut-off beyond those listed in `CLAUDE.md`: `TEMPERATURE_MAX` is 150 because the steaming temperature (140-145 °C) is set by hand.
 - **Merging `drawVolume` and `drawDuration`**: tried on a branch, deleted (did not fit the R3: 30792 B).
 - **Measuring the inlet water temperature at power-up**: abandoned by the user.
 - **`-fno-jump-tables`, `-ffunction-sections`, `-Wl,--gc-sections`**: no gain on the R3.

@@ -64,7 +64,7 @@ static bool loadProfile(uint8_t slot, ProfileValues &values, bool learned) {
     return false;
   }
   const ProfileValues standard = profileDefaults(slot);
-  values.temperature = within(record[0], VALUE_MIN, TEMPERATURE_MAX, standard.temperature);
+  values.temperature = within(record[0], BREWING_TEMPERATURE_MIN, BREWING_TEMPERATURE_MAX, standard.temperature);
   values.volume = within(record[1], VALUE_MIN, VOLUME_MAX, standard.volume);
   values.preinfusion = within(record[2], VALUE_MIN, PREINFUSION_AUTO, standard.preinfusion);
   values.preinfusionWait = within(record[3], VALUE_MIN, PREINFUSION_WAIT_MAX_SECONDS, standard.preinfusionWait);

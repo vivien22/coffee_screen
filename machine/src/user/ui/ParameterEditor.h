@@ -49,11 +49,11 @@ class ParameterEditor final : public DraftView {
     uint8_t cyclePlace() const { return availableBefore(active_); }
 
     // Where the value of the selected parameter is between its limits, those of adjust(): 0 to SETTINGS_GAUGE_FULL. In the notches of
-    // the encoder for the pre-infusion. The temperature: between SETTINGS_GAUGE_TEMPERATURE_MIN and _MAX (UiConfig.h), not its limits.
+    // the encoder for the pre-infusion.
     uint16_t gaugePart() const;
 
     // Adds delta to the selected parameter, kept between VALUE_MIN and its maximum (VOLUME_MAX, PREINFUSION_MAX_ML,
-    // PREINFUSION_WAIT_MAX_SECONDS, FLUSH_MAX_SECONDS, TEMPERATURE_MAX...). steaming: the temperature is the
+    // PREINFUSION_WAIT_MAX_SECONDS, FLUSH_MAX_SECONDS, BREWING_TEMPERATURE_MAX...). steaming: the temperature is the
     // steaming one. Returns true if the value changed. With the "Manual" profile the volume is not a target: it does not change.
     bool adjust(int16_t delta, bool steaming);
 
@@ -80,7 +80,7 @@ class ParameterEditor final : public DraftView {
       int16_t min, max;
     };
     const int16_t &value(bool steaming) const;
-    Limits limits() const;
+    Limits limits(bool steaming) const;
     int16_t notchOf(int16_t value) const;
     int16_t valueOf(int16_t notch) const;
 

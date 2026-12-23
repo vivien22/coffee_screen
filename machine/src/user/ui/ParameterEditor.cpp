@@ -64,7 +64,7 @@ const int16_t &ParameterEditor::value(bool steaming) const {
   }
 }
 
-ParameterEditor::Limits ParameterEditor::limits() const {
+ParameterEditor::Limits ParameterEditor::limits(bool steaming) const {
   switch (active_) {
     case PARAMETER_VOLUME:
       if (timed()) {
@@ -77,7 +77,11 @@ ParameterEditor::Limits ParameterEditor::limits() const {
     case PARAMETER_WARM:             return {WARM_MIN_ML, WARM_MAX_ML};
     case PARAMETER_FLUSH:            return {FLUSH_MIN_SECONDS, FLUSH_MAX_SECONDS};
     case PARAMETER_CALIBRATION:      return {VALUE_MIN, VOLUME_MAX};
-    default:                         return {VALUE_MIN, TEMPERATURE_MAX};
+    default:
+      if (steaming) {
+        return {VALUE_MIN, TEMPERATURE_MAX};
+      }
+      return {BREWING_TEMPERATURE_MIN, BREWING_TEMPERATURE_MAX};
   }
 }
 
@@ -97,8 +101,8 @@ int16_t ParameterEditor::valueOf(int16_t notch) const {
 }
 
 uint16_t ParameterEditor::gaugePart() const {
-  const Limits range = active_ == PARAMETER_TEMPERATURE ? Limits{SETTINGS_GAUGE_TEMPERATURE_MIN, SETTINGS_GAUGE_TEMPERATURE_MAX} : limits();
-  const int16_t notch = notchOf(value(false));   // (no settings mode while steaming)
+  const Limits range = limits(false);   // (no settings mode while steaming)
+  const int16_t notch = notchOf(value(false));
   const int16_t place = constrain(notch, range.min, range.max) - range.min;
   return (int32_t)place * SETTINGS_GAUGE_FULL / (range.max - range.min);
 }
@@ -109,7 +113,7 @@ bool ParameterEditor::adjust(int16_t delta, bool steaming) {
   }
 
   int16_t &current = const_cast<int16_t &>(value(steaming));   // (a member of this object, which is not const here)
-  const Limits range = limits();
+  const Limits range = limits(steaming);
   int16_t newValue = valueOf(constrain(notchOf(current) + delta, range.min, range.max));
   // The flow limit is 0 (off) or from FLOW_LIMIT_MIN_TENTHS to the maximum: no value in between
   if (active_ == PARAMETER_FLOW_LIMIT && newValue > 0 && newValue < FLOW_LIMIT_MIN_TENTHS) {

@@ -200,9 +200,8 @@ In the settings mode the same ring says where the user is (2026-12-23). It does 
   count does not divide the 240 steps, the parts differ by one step at most.
 - **Edit**: the whole circle faint, and the arc from 12 o'clock up to the value between its limits (those of the encoder,
   `ParameterEditor::limits()`); it follows each click. The pre-infusion counts in notches: Off is empty, Auto is the first one, then the
-  millilitres. The flow limit is empty at 0.0 (none) and full at 8.0 ml/s, CAL has the scale of the volume (0 to 99). **The temperature** has a gauge
-  of its own, from `SETTINGS_GAUGE_TEMPERATURE_MIN` (85 °C) to `SETTINGS_GAUGE_TEMPERATURE_MAX` (100 °C): empty below, full above; the
-  setting itself still goes to 150 °C.
+  millilitres. The flow limit is empty at 0.0 (none) and full at 8.0 ml/s, CAL has the scale of the volume (0 to 99). The temperature
+  goes from 85 to 100 °C.
 
 Every change is **swept**: `ProgressRing` keeps what each of the 240 steps shows and draws again those that must change, clockwise from
 12 o'clock, `ARC_SEGMENTS_PER_UPDATE` per pass at most. A click of the navigation touches two parts only. The ring filled by the hold of the
@@ -248,7 +247,7 @@ The profile chosen at rest says how an extraction runs.
 5. **Limit**: flow limit of the main extraction (ml/s, 0.0 = none), only for a profile that takes it, see LIMIT above
 6. **Wait**: soak time after the pre-infusion (s, 0 = no wait)
 7. **Flush**: duration of the grouphead rinse (s, 1 to 10, 5 by default)
-8. **Temperature**: water setpoint (°C, up to `TEMPERATURE_MAX` = 150: the steaming temperature, 140-145 °C, can be set by hand)
+8. **Temperature**: water setpoint (°C, `BREWING_TEMPERATURE_MIN` = 85 to `BREWING_TEMPERATURE_MAX` = 100; the steaming temperature is another setting)
 
 **MANUAL**: the pump runs until you push the start button again, or for `DURATION_MAX` (120 s) at most. Only the warm up, the
 flush and the temperature are set. The volume shown is simply In − Out, with no loss subtracted.
@@ -514,7 +513,8 @@ without a valid record takes the values of its JSON (the layouts of before the r
 
 | Name | Setting | Limits | Default |
 |---|---|---|---|
-| `temp`, `steamtemp` | brewing and steaming temperature, °C | 0 to 150 | 93, 135 |
+| `temp` | brewing temperature, °C | 85 to 100 | 93 |
+| `steamtemp` | steaming temperature, °C | 0 to 150 | 135 |
 | `volume` | volume in the cup, ml | 0 to 99 | the profile (40) |
 | `preml`, `prewait` | pre-infusion volume (ml; 0 = Off, 51 = Auto), wait after it (s) | 0 to 51, 0 to 30 | the profile (10, 5) |
 | `prepump` | level of the pump dimmer in the pre-infusion, % | 0 (the profile) or 44 to 100 | 0 |
@@ -1366,7 +1366,8 @@ and regulation in `Tuning.h`, the gestures, screen durations and animations in `
 | Constant | Default | Meaning |
 |---|---|---|
 | `LONG_PUSH_MS` / `DOUBLE_PUSH_MS` | 800 / 350 | Push detection times |
-| `DEFAULT_TEMPERATURE` / `TEMPERATURE_MAX` | 93 / 150 | Water temperature, °C (BrewingTemp), and the maximum of both temperatures |
+| `DEFAULT_TEMPERATURE` / `BREWING_TEMPERATURE_MIN` / `_MAX` | 93 / 85 / 100 | Water temperature, °C (BrewingTemp), and its limits, wherever it is set |
+| `TEMPERATURE_MAX` | 150 | The highest steaming temperature, °C |
 | `DEFAULT_STEAMING_TEMPERATURE` / `STEAM_SETPOINT_SHOW_MS` | 135 / 2000 | Steaming mode: SteamingTemp, °C, and how long the setpoint is shown after a turn (ms) |
 | `TEMPERATURE_OFFSET` | 5 | The probe is hotter than the water at the grouphead of this machine, °C |
 | `volumetric` target of `current_auto.json` | 40 | Default target volume, ml (`VOLUME_MAX` 99) |
@@ -1374,7 +1375,6 @@ and regulation in `Tuning.h`, the gestures, screen durations and animations in `
 | `DEFAULT_WARM_ML` / `WARM_MIN_ML` / `WARM_MAX_ML` | 60 / 30 / 100 | Water of the cup warming, ml |
 | `DEFAULT_LOSS_ML` / `LOSS_MAX_ML` | 50 / 200 | Water that does not end in the cup: the first value, and the limit of what CAL can set |
 | `CALIBRATION_GAIN` | 0.75 | How far a weighing moves the loss (1 = it replaces it) |
-| `SETTINGS_GAUGE_TEMPERATURE_MIN` / `_MAX` | 85 / 100 | The temperatures (°C) at which the gauge of the settings mode is empty / full; the setting is not limited by them |
 | `ARC_WAIT_ML_PER_S` | 4.0 | How fast the progress arc goes on during the wait of the pre-infusion (ml of water counted per second of wait) |
 | `ARC_SEGMENTS` / `ARC_SEGMENTS_PER_UPDATE` | 240 / 12 | Steps of the progress arc, and how many are drawn by one `update()` (see [Icons and progress arc](#icons-and-progress-arc)) |
 | `ROLL_DURATION_MS` / `FADE_OUT_MS` / `FADE_IN_MS` | 260 / 60 / 550 | Rolling seconds, fade out and fade in of a change of parameter or of mode (0 = instant, see [Fonts and transitions](#fonts-and-transitions)) |

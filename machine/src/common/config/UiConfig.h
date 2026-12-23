@@ -71,11 +71,8 @@
 #define ARC_SEGMENTS             240
 #define ARC_SEGMENTS_PER_UPDATE  12
 // The same ring in the settings mode (decided by the user 2026-12-23): one part per parameter in the navigation, a gauge of the value between
-// its limits (ParameterEditor) in the edit, given as a part of SETTINGS_GAUGE_FULL. The temperature has a gauge of its own, over the
-// temperatures of a coffee: empty below, full above; the setting itself is not limited by it.
+// its limits (ParameterEditor) in the edit, given as a part of SETTINGS_GAUGE_FULL
 #define SETTINGS_GAUGE_FULL              1000
-#define SETTINGS_GAUGE_TEMPERATURE_MIN   85    // degrees C
-#define SETTINGS_GAUGE_TEMPERATURE_MAX   100   // degrees C
 // The arc does not stop during the wait of the pre-infusion (no water flows then): it goes on as if the water kept coming at this rate (ml/s, about
 // the flow of the pump), so the whole circle is made of the target, the loss and the seconds of the wait at that rate
 #define ARC_WAIT_ML_PER_S        4.0f

@@ -167,7 +167,6 @@ int main() {
   // ---- the gauge of each parameter: empty at the lowest value adjust() gives, full at the highest, and never back on the way up
   for (uint8_t slot : {0, 3}) {
     for (int p = 0; p < PARAMETER_COUNT; p++) {
-      if (p == PARAMETER_TEMPERATURE) continue;
       ParameterEditor editor;
       editor.begin(settings(slot));
       editor.offerCalibration(38);
@@ -197,14 +196,13 @@ int main() {
     CHECK(partAt(PARAMETER_WARM, &Settings::warm, 65) == 500);                                    // 30 to 100 ml
     CHECK(partAt(PARAMETER_FLOW_LIMIT, &Settings::flowLimit, 20) == 250);                         // 2.0 of 8.0 ml/s
     CHECK(partAt(PARAMETER_PREINFUSION, &Settings::preinfusion, PREINFUSION_AUTO) == 1000 / 51);  // the first notch after Off
-    // the temperature: 85 to 100 degrees, empty below and full above, and the setting goes on beyond both
-    CHECK(partAt(PARAMETER_TEMPERATURE, &Settings::temperature, 60) == 0);
-    CHECK(partAt(PARAMETER_TEMPERATURE, &Settings::temperature, 85) == 0);
+    // the temperature of the coffee stays between its limits, however fast the turn; the steaming one does not have them
     CHECK(partAt(PARAMETER_TEMPERATURE, &Settings::temperature, 93) == 533);
-    CHECK(partAt(PARAMETER_TEMPERATURE, &Settings::temperature, 100) == 1000);
-    CHECK(partAt(PARAMETER_TEMPERATURE, &Settings::temperature, 130) == 1000);
-    CHECK(editor.adjust(1, false) && editor.settings().temperature == 131);
-    CHECK(partAt(PARAMETER_TEMPERATURE, &Settings::temperature, 85) == 0 && editor.adjust(-1, false) && editor.settings().temperature == 84);
+    CHECK(editor.adjust(20, false) && editor.settings().temperature == BREWING_TEMPERATURE_MAX && !editor.adjust(1, false));
+    CHECK(editor.adjust(-40, false) && editor.settings().temperature == BREWING_TEMPERATURE_MIN && !editor.adjust(-1, false));
+    CHECK(partAt(PARAMETER_TEMPERATURE, &Settings::steamingTemperature, 135) == 533);
+    CHECK(editor.adjust(50, true) && editor.settings().steamingTemperature == TEMPERATURE_MAX && editor.settings().temperature == 93);
+    CHECK(editor.adjust(-90, true) && editor.settings().steamingTemperature == 60 && editor.settings().temperature == 93);
   }
 
   // ---- a click of the navigation touches the two parts concerned only, in several passes; the edit and back are swept over the whole ring

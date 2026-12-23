@@ -149,8 +149,7 @@ Gestures
   tares the scale. During an extraction only the temperature can be changed, and a long or a double push does nothing.
 - Settings mode: navigation (a turn moves to the next / previous parameter, shown large, not blinking; the ring has one part per
   parameter, the one reached lit) and edit (a push of the select button: the row blinks, the ring is a gauge of the value, a turn
-  changes it, a push validates). The ring NEVER blinks and its changes are swept, never drawn at once; the gauge of the temperature
-  goes from 85 to 100 °C without limiting the setting. Left by a push of the encoder (long or
+  changes it, a push validates). The ring NEVER blinks and its changes are swept, never drawn at once. Left by a push of the encoder (long or
   short), a double push of the select button, 5 s without action, the start button, the steam switch. Every exit validates. No
   flush and no warm up in the mode. A setting the profile does not use is shown nowhere.
 - A missed push is better than a false one: no encoder detection that can invent a push.
@@ -194,9 +193,10 @@ Steaming, cooldown, standby
 
 ## Safety and limits
 
-- The limits in force: `TEMPERATURE_MAX` 150 (the steaming temperature is set by hand), `DURATION_MAX` 120 s, the no-flow safety,
+- The limits in force: the coffee temperature is set between `BREWING_TEMPERATURE_MIN` and `_MAX` (85 to 100 °C), the steaming one by hand
+  up to `TEMPERATURE_MAX` 150, `DURATION_MAX` 120 s, the no-flow safety,
   the overpressure lock (`PRESSURE_MAX_BAR`, only a reboot clears it), `HEATER_OVERHEAT_C`, the silent dimmer, the watchdog.
-- The user does NOT want other safety limits: no cap of the setpoint, no over-temperature cut-off. Do not add them.
+- The user does NOT want other safety limits: no cap of the steaming setpoint, no over-temperature cut-off. Do not add them.
 - The pump never depends on the temperature (no "no pump under 70 degrees").
 - A relay that does not switch is a POWER SUPPLY matter (solved with a dedicated 5 V), not a firmware one: do not look for a
   firmware cause.

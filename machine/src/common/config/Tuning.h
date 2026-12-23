@@ -12,7 +12,11 @@
 
 // ---------- Parameters (limits and defaults of the settings) ----------
 #define VALUE_MIN            0
-#define TEMPERATURE_MAX      150     // up to the steaming temperature (140-145 degrees C): set by hand when needed
+#define TEMPERATURE_MAX      150     // the steaming temperature (140-145 degrees C, set by hand)
+// The temperature of the coffee is set between these two (decided by the user 2026-12-23). In the data flash a value out of them, as any
+// setting out of its limits, takes its default; the console refuses it.
+#define BREWING_TEMPERATURE_MIN  85
+#define BREWING_TEMPERATURE_MAX  100
 // The digits of a value have a fixed width (see Display.cpp): the volume has 2 digits at most, and the values
 // shown next to a tag in the duration field (WAIT, FLUSH) 1 digit, so that nothing leaves the round screen or
 // overlaps the tag.
