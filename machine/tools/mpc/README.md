@@ -1,7 +1,12 @@
-# Boiler model and MPC (2026-12-14)
+# Boiler model and LQG regulator (2026-12-14)
 
-The MPC is in the firmware (`src/core/boiler/BoilerControl`), with the gains computed here. The tools run on the PC. Simulation results, not
-measures, unless said otherwise: the "current" regulator is the PID it replaced. What the machine did with it: "Measured with the MPC".
+The regulator is an LQG: a stationary Kalman filter (element, block, probe, its filter, and an unknown power that gives the integral
+action) with an LQ state feedback and a feedforward on the measured flow. Its gains are computed offline: no optimisation on line, no
+horizon, no constraints, so it is not an MPC, the name it had until 2026-12-23. The folder, the scripts (`check_mpc.py`, the dictionary
+`MPC`), what they print and the legends of the figures keep that name.
+
+The LQG is in the firmware (`src/core/boiler/BoilerControl`), with the gains computed here. The tools run on the PC. Simulation results, not
+measures, unless said otherwise: the "current" regulator is the PID it replaced. What the machine did with it: "Measured with the LQG".
 
 ## Run
 Needs Python with numpy, scipy and matplotlib. Every record used is in `records/`: nothing else is read.
@@ -10,10 +15,10 @@ Needs Python with numpy, scipy and matplotlib. Every record used is in `records/
 |---|---|
 | `identify_boiler.py [n]` | fits the model in open loop, then validates it on runs it has not seen (n: that fit alone) |
 | `check_loop.py [folder]` | simulated current regulator against the cold starts, the blank shots and the coffee #198, and the two figures |
-| `compare.py` | current regulator, PID tuned again, light MPC, anticipation, robustness, cold start |
-| `simple_fix.py` | small changes of the current regulator against the MPC, and the tuning used (`MPC`) |
+| `compare.py` | current regulator, PID tuned again, LQG, anticipation, robustness, cold start |
+| `simple_fix.py` | small changes of the current regulator against the LQG, and the tuning used (the dictionary `MPC`) |
 | `machine_loop.py` | the loop closer to the machine: results of "On the machine" |
-| `check_mpc.py` | the records made with the MPC, each with the regulator the machine had: tables and figures of "Measured with the MPC" |
+| `check_mpc.py` | the records made with the LQG, each with the regulator the machine had: tables and figures of "Measured with the LQG" |
 | `water_share.py` | before and now, after a lot of water: results of "Less overshoot after a lot of water" |
 | `share_memory.py` | `m` kept from one coffee to the next: the records replayed and the simulated loop, "Keeping `m` from one coffee to the next" |
 | `export_firmware.py` | writes `src/core/boiler/BoilerModel.h` and the traces of `test/reference` |
@@ -23,8 +28,8 @@ Needs Python with numpy, scipy and matplotlib. Every record used is in `records/
 `model.py` is the boiler, `control.py` the controllers, `loop.py` the closed loop, `plants.py` the fitted parameters.
 
 ## Records
-**Every record of 2026-12-14 (#195 to #214) was made with the hood of the machine OPEN.** Up to #204 with the PID, #205 to #209 with the MPC
-`4fe860d`, from #210 with the MPC `7f26d2d`: the journal does not say it, the note of each file does. The results below hold for that state: the
+**Every record of 2026-12-14 (#195 to #214) was made with the hood of the machine OPEN.** Up to #204 with the PID, #205 to #209 with the LQG
+`4fe860d`, from #210 with the LQG `7f26d2d`: the journal does not say it, the note of each file does. The results below hold for that state: the
 behaviour with the hood closed is still to be checked (the losses and the slow mass are the values most likely to change).
 
 One CSV per journal curve, `records/curve_N.csv`: lines `# key: value` first (line of the journal, date, hood, water of the tank, note), then
@@ -43,11 +48,11 @@ shown (probe - 5 C, steps of 0.5 C, clipped at the bottom); `heat_pct` the duty 
 | `curve_199` | hot and at rest | open |
 | `curve_200` to `curve_202` | full cold start, three curves end to end | open |
 | `curve_203`, `curve_204` | blank shots, right after the heat-up and after a rest | open |
-| `curve_205` | MPC: heat-up from 35 C shown, first 120 s | open |
-| `curve_206` to `curve_208` | MPC: blank shots | open |
-| `curve_209` | MPC: coffee, on the scale | open |
-| `curve_213`, `curve_214` | MPC `7f26d2d`: heat-up from 31.5 C shown, two curves end to end (224 s) | open |
-| `curve_210`, `curve_211` | MPC `7f26d2d`: two blank shots 2 to 3 min apart, tank at 25 C | open |
+| `curve_205` | LQG: heat-up from 35 C shown, first 120 s | open |
+| `curve_206` to `curve_208` | LQG: blank shots | open |
+| `curve_209` | LQG: coffee, on the scale | open |
+| `curve_213`, `curve_214` | LQG `7f26d2d`: heat-up from 31.5 C shown, two curves end to end (224 s) | open |
+| `curve_210`, `curve_211` | LQG `7f26d2d`: two blank shots 2 to 3 min apart, tank at 25 C | open |
 | `curve_223` to `curve_226` | coffees on the scale, Adaptive, between 2026-12-14 and 2026-12-19 (imported for `../first_drop`) | unknown |
 | `2026-11-17_ff_series`, `2026-11-17_pid_series` | 7 pump runs each at 1 Hz and 0.01 C, setpoint 97 C at the probe; `_results.txt` has the settings of each run | unknown |
 
@@ -101,9 +106,9 @@ Machine at rest:
 |---|---|---|---|---|
 | current | 3.7 (5.6) | 3.1 (5.0) | over 250 s | 87/168 |
 | current, heat cut 6 s before the end | 3.6 (5.5) | 1.4 (2.7) | 121 s | 0/168 |
-| MPC | 3.2 (5.0) | 1.6 (2.9) | 85 s | 0/168 |
-| MPC, cut 3 s before | 3.2 (5.0) | 0.6 (1.6) | 50 s | 0/168 |
-| MPC, cut 6 s before | 3.2 (5.0) | 0.2 (1.3) | 25 s | 0/168 |
+| LQG | 3.2 (5.0) | 1.6 (2.9) | 85 s | 0/168 |
+| LQG, cut 3 s before | 3.2 (5.0) | 0.6 (1.6) | 50 s | 0/168 |
+| LQG, cut 6 s before | 3.2 (5.0) | 0.2 (1.3) | 25 s | 0/168 |
 
 Right after the heat-up (slow mass 20 C colder than the block):
 
@@ -111,16 +116,16 @@ Right after the heat-up (slow mass 20 C colder than the block):
 |---|---|---|---|---|
 | current | 3.9 (5.8) | 2.1 (3.8) | 220 s | 16/168 |
 | current, heat cut 6 s before the end | 3.8 (5.7) | 0.6 (1.6) | 131 s | 0/168 |
-| MPC | 3.4 (5.2) | 1.2 (2.2) | 66 s | 0/168 |
-| MPC, cut 6 s before | 3.3 (5.2) | 0.2 (0.9) | 39 s | 0/168 |
+| LQG | 3.4 (5.2) | 1.2 (2.2) | 66 s | 0/168 |
+| LQG, cut 6 s before | 3.3 (5.2) | 0.2 (0.9) | 39 s | 0/168 |
 
 The cut removes the feedforward only (the PID or the state feedback goes on), and assumes the end of the water is known exactly.
 
 Cold start from 21 C (probe), time to stay within 1 C of the setpoint, on the 4 boilers: current 201 to 214 s (241 s measured on
-#200-#202, which started from 32 C), MPC 133 to 137 s (0.3 C over at most).
+#200-#202, which started from 32 C), LQG 133 to 137 s (0.3 C over at most).
 
 - The overshoot after a coffee is mostly the heat stored in the element when the water stops: no regulator takes it back. Cutting early
-  does about as much for it as the MPC, and the two add up.
+  does about as much for it as the LQG, and the two add up.
 - The drop hardly depends on the regulator: the heater is already at 100 % when the water starts. Only heating before the water changes
   it: pump delayed by 3 s, drop 1.8 C; by 5 s, 1.0 C (current regulator with the cut, nominal boiler).
 - On the blank shots the cut makes the drop of the current regulator worse (5.0 to 6.1 C): it suits a low flow at the end.
@@ -139,31 +144,31 @@ stays just inside 1 C here (-0.96 against -1.35 C).
 ```
 7 coffees x 24 boilers
   PID                        drop 3.6 (5.6) | overshoot 3.4 (5.6) | back 119 s, never 0/168 | relay 328 changes
-  MPC                        drop 3.3 (5.0) | overshoot 1.6 (3.0) | back  94 s, never 0/168 | relay 384 changes
-  MPC, end predicted         drop 3.3 (5.0) | overshoot 0.4 (1.5) | back  35 s, never 0/168 | relay 452 changes
-  MPC, cut 3 s, -3 s         drop 3.3 (5.0) | overshoot 0.4 (1.5) | back  33 s, never 0/168 | relay 452 changes
-  MPC, cut 3 s, +0 s         drop 3.3 (5.0) | overshoot 0.6 (1.6) | back  42 s, never 0/168 | relay 428 changes
-  MPC, cut 3 s, +3 s         drop 3.3 (5.0) | overshoot 1.5 (3.0) | back  91 s, never 0/168 | relay 388 changes
-  MPC, cut 6 s, -3 s         drop 3.3 (5.0) | overshoot 0.4 (1.5) | back  44 s, never 0/168 | relay 459 changes
-  MPC, cut 6 s, +0 s         drop 3.3 (5.0) | overshoot 0.4 (1.5) | back  33 s, never 0/168 | relay 452 changes
-  MPC, cut 6 s, +3 s         drop 3.3 (5.0) | overshoot 0.6 (1.6) | back  42 s, never 0/168 | relay 428 changes
-  MPC, cut 8 s, -3 s         drop 3.3 (5.0) | overshoot 0.4 (1.4) | back  48 s, never 0/168 | relay 461 changes
-  MPC, cut 8 s, +0 s         drop 3.3 (5.0) | overshoot 0.4 (1.5) | back  43 s, never 0/168 | relay 457 changes
-  MPC, cut 8 s, +3 s         drop 3.3 (5.0) | overshoot 0.4 (1.6) | back  26 s, never 0/168 | relay 447 changes
+  LQG                        drop 3.3 (5.0) | overshoot 1.6 (3.0) | back  94 s, never 0/168 | relay 384 changes
+  LQG, end predicted         drop 3.3 (5.0) | overshoot 0.4 (1.5) | back  35 s, never 0/168 | relay 452 changes
+  LQG, cut 3 s, -3 s         drop 3.3 (5.0) | overshoot 0.4 (1.5) | back  33 s, never 0/168 | relay 452 changes
+  LQG, cut 3 s, +0 s         drop 3.3 (5.0) | overshoot 0.6 (1.6) | back  42 s, never 0/168 | relay 428 changes
+  LQG, cut 3 s, +3 s         drop 3.3 (5.0) | overshoot 1.5 (3.0) | back  91 s, never 0/168 | relay 388 changes
+  LQG, cut 6 s, -3 s         drop 3.3 (5.0) | overshoot 0.4 (1.5) | back  44 s, never 0/168 | relay 459 changes
+  LQG, cut 6 s, +0 s         drop 3.3 (5.0) | overshoot 0.4 (1.5) | back  33 s, never 0/168 | relay 452 changes
+  LQG, cut 6 s, +3 s         drop 3.3 (5.0) | overshoot 0.6 (1.6) | back  42 s, never 0/168 | relay 428 changes
+  LQG, cut 8 s, -3 s         drop 3.3 (5.0) | overshoot 0.4 (1.4) | back  48 s, never 0/168 | relay 461 changes
+  LQG, cut 8 s, +0 s         drop 3.3 (5.0) | overshoot 0.4 (1.5) | back  43 s, never 0/168 | relay 457 changes
+  LQG, cut 8 s, +3 s         drop 3.3 (5.0) | overshoot 0.4 (1.6) | back  26 s, never 0/168 | relay 447 changes
 
 3 blank shots x 24 boilers
   PID                        drop 5.3 (8.8) | overshoot 2.1 (3.1) | back 114 s, never 0/72 | relay 363 changes
-  MPC                        drop 4.5 (7.7) | overshoot 1.2 (3.1) | back  92 s, never 0/72 | relay 364 changes
-  MPC, end predicted         drop 5.4 (8.5) | overshoot 0.7 (2.4) | back  64 s, never 0/72 | relay 420 changes
+  LQG                        drop 4.5 (7.7) | overshoot 1.2 (3.1) | back  92 s, never 0/72 | relay 364 changes
+  LQG, end predicted         drop 5.4 (8.5) | overshoot 0.7 (2.4) | back  64 s, never 0/72 | relay 420 changes
 
 Cold start from 21 C: within 1 C for good, highest
   PID  111 s +0.8 | 112 s +0.8 | 111 s +0.7 | 112 s +0.8
-  MPC  133 s +0.4 | 136 s +0.5 | 133 s +0.5 | 132 s +0.4
+  LQG  133 s +0.4 | 136 s +0.5 | 133 s +0.5 | 132 s +0.4
 
 Steam at 140 C (probe), nominal boiler; 1500 W drawn for 20 s at 400 s
   PID + full power  139 C after  71 s, +15.7 | after the steam: lowest -11.9, +15.8
-  MPC + full power  139 C after  72 s, +15.9 | after the steam: lowest -16.0, +16.4
-  MPC alone         139 C after 104 s, +0.3 | after the steam: lowest -16.6, +1.7
+  LQG + full power  139 C after  72 s, +15.9 | after the steam: lowest -16.0, +16.4
+  LQG alone         139 C after 104 s, +0.3 | after the steam: lowest -16.6, +1.7
 
 After the cooldown (100 s without heat, 6 pulses of the pump, from 145 C): highest, within 1 C for good
   observer kept      96.7 258 s | 96.6 226 s | 96.6 288 s | 97.0 400 s
@@ -181,12 +186,12 @@ After the cooldown (100 s without heat, 6 pulses of the pump, from 145 C): highe
 
 - The lines "end predicted" of the blank shots do not hold with the profile "Adaptive": see below, its end cannot be predicted there.
 
-## Measured with the MPC
+## Measured with the LQG
 Firmware `4fe860d` (#205 to #209); for `7f26d2d` see the next section. Measures of 2026-12-14, hood open, tank at 22.4 C (noted for #205 to #207, taken as the same after). One coffee, three blank shots, one heat-up.
 
 Coffee, the only one of each regulator with a temperature curve:
 
-| | #198, PID | #209, MPC | #209 simulated, MPC | #209 simulated, PID |
+| | #198, PID | #209, LQG | #209 simulated, LQG | #209 simulated, PID |
 |---|---|---|---|---|
 | Water, duration of the pump | 107.4 ml, 47 s | 104.6 ml, 46 s | | |
 | Start, lowest | 90.0, 86.5 C | 90.0, 87.0 C | 86.9 C | 86.4 C |
@@ -209,9 +214,9 @@ Coffee, the only one of each regulator with a temperature curve:
 | #197 | PID | 89.5 C | 82.5 C | 91.0 C | 90.5 C | 41.4 kJ | 0.97 |
 | #203 | PID | 88.5 C | 80.0 C | 91.5 C | 91.5 C | 47.4 kJ | 1.14 (1.06 with a cold slow mass) |
 | #204 | PID | 90.0 C | 82.5 C | 90.5 C | 90.5 C | 40.2 kJ | 0.95 |
-| #206 | MPC | 90.0 C | 81.5 C | 91.5 C | 91.5 C | 45.9 kJ | 1.12 |
-| #207 | MPC | 90.0 C | 83.0 C | 92.0 C | 92.0 C | 44.1 kJ | 1.03 |
-| #208 | MPC | 90.0 C | 83.5 C | 92.0 C | 92.0 C | 44.4 kJ | 1.02 |
+| #206 | LQG | 90.0 C | 81.5 C | 91.5 C | 91.5 C | 45.9 kJ | 1.12 |
+| #207 | LQG | 90.0 C | 83.0 C | 92.0 C | 92.0 C | 44.1 kJ | 1.03 |
+| #208 | LQG | 90.0 C | 83.5 C | 92.0 C | 92.0 C | 44.4 kJ | 1.02 |
 
 - **No early cut on #206 to #208, and there could not be one.** Without coffee the pressure never rises, so "Ramp" (6 s) and "Hold" (5 s) of
   "Adaptive" run to the end of their time. The last phase, the only one with a target volume, starts at 34 s with the target already passed
@@ -235,13 +240,13 @@ and makes the drop 0.2 to 1.0 C larger: no cut in `4fe860d`. Changed since, see 
 
 Heat-up #205, from 35 C shown (40 C at the probe; the PID record #200 started from 27 C shown):
 
-| | #200-#202, PID | #205, MPC |
+| | #200-#202, PID | #205, LQG |
 |---|---|---|
 | from 40 to 80 C shown | 45 s | 51 s |
 | from 40 to 88.5 C shown | 62 s | 89 s |
 | then | 90.5 C, sags to 88.5 C, within 1 C for good at 241 s | 88.5 C at 120 s, still rising, end of the curve |
 
-- The MPC cuts the power earlier (below 50 % from 61 s), gives some back (31 % at 98 s) and did not overshoot within the curve. The
+- The LQG cuts the power earlier (below 50 % from 61 s), gives some back (31 % at 98 s) and did not overshoot within the curve. The
   simulation announced 1 C at 114 to 118 s from this start; at 120 s it was still 1.5 C under. When it got there is not recorded.
 - The model is too hot in a heat-up: up to 5.4 C on #205, 4.3 C on #200 and 5.9 C on #195 (every mass at the same temperature at the start). Not new, and the
   observer takes it as an unknown power.
@@ -326,14 +331,14 @@ Simulated loop, mean and worst:
 From 31.5 C shown, followed to the end; `curve_212` (9 s) is not imported. Not a true cold start: the boiler was cooled with more than
 600 ml of cold water and a fan, as for #200-#202 (PID, from 27 C) and every cold start of that day except #195 (from about 16 C).
 
-| | #200-#202, PID | #213 + #214, MPC |
+| | #200-#202, PID | #213 + #214, LQG |
 |---|---|---|
 | from 40 to 80 C shown | 44 s | 50 s |
 | from 40 to 88.5 C shown | 62 s | 84 s |
 | from 40 C to within 1 C for good | 203 s | 87 s |
 | highest, lowest after reaching 89 C | 90.5, 88.5 C | 90.5, 89.0 C |
 
-- The MPC is slower to get near the setpoint and much sooner settled: no sag after the top.
+- The LQG is slower to get near the setpoint and much sooner settled: no sag after the top.
 - The model alone is too hot by up to 8 C (rms 6.3 C, a little more than on the earlier cold starts) and the simulated loop uses 83 kJ in 220 s
   against 95 measured: the known defect of the model in a heat-up, taken by the observer. Nothing asks for a new identification.
 
@@ -381,7 +386,7 @@ The blank shot #207 x 12 boilers given the memory of the coffees: unchanged at 1
 ## Limits
 - Hood open for every temperature curve of 2026-12-14 (see Records): not checked with the hood closed.
 - The relay window and the steps of the probe are simulated in `machine_loop.py` only.
-- The MPC is tuned on the nominal boiler, but its own model has no slow mass. The other boilers are fitted on the same machine, so they are
+- The LQG is tuned on the nominal boiler, but its own model has no slow mass. The other boilers are fitted on the same machine, so they are
   not independent.
 - The overshoot after the blank shots is overestimated by about 1 C; the only coffee with a temperature curve (#198) is right within 0.5 C.
 
@@ -389,4 +394,4 @@ The blank shot #207 x 12 boilers given the memory of the coffees: unchanged at 1
 1. Two or three coffees with `7f26d2d`, one of them without a warm up just before: none was made yet. And with the PID if the comparison has to be proved: there is one of each (#209 with `4fe860d`, #198), and the cut can
    only be seen on a coffee.
 2. The blank shot again at rest, two or three times: how far `eff` moves by itself. Without that, #203 cannot be judged.
-3. A rest with the MPC (as #199), then the same records with the hood closed.
+3. A rest with the LQG (as #199), then the same records with the hood closed.
