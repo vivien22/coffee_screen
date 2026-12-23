@@ -31,7 +31,8 @@ repository esp32_bridge, archived), beside the machine in `machine/`. It is a Pl
   sends with `/send?c=` (answers at once) and follows `/console?since=N` (the last 16 KB the R4 said, in a ring with a count of the bytes; the
   answer carries `X-Next`, the position to ask next, and `X-Lost`), every 400 ms. R4 update by DFU over the Wi-Fi (POST /update),
   VALIDATED on the machine 2026-12-08 (twice, ~8 s, settings kept). The bootloader 2341:0374 has two alternate settings (CodeFlash,
-  DataFlash): its DFU functional descriptor follows the second. An image sent while the R4 is absent is kept PENDING and written when it
+  DataFlash): its DFU functional descriptor follows the second. The write order (first page last, bootloader restarted before a retry, `updateR4()`)
+  is newer and NOT yet tried on the machine: trial plan at the end of README.md; the rules of the bootloader are at the top of `test/FakeBootloader.h`. An image sent while the R4 is absent is kept PENDING and written when it
   comes back (2026-12-09, validated on the machine), with a copy in LittleFS (`/pending.bin` + `/pending.txt`: tries, version) so a restart of the bridge keeps it (2026-12-09, VALIDATED: power cut of the bridge, then written at the R4 start). Versions: the R4 answers `v` with `VERSION <v>` and holds `COFFEE_VERSION=<v>`
   in its image (written by `machine/src/console/SerialConsole.cpp`: the two sides change together, in the same commit). The version
   of the bridge is the last commit that touches `bridge/` or the page (`tools/version.py` at the root). Planned next: a stored journal.
