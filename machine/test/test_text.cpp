@@ -5,6 +5,8 @@
 // the units and on the dot of the heater).
 #include <cstdio>
 #include <cstdlib>
+#include <algorithm>
+#include <vector>
 #include "src/common/config/Config.h"
 #include "src/user/display/Display.h"
 #include "src/user/display/DisplayText.h"   // mixColors()
@@ -82,7 +84,7 @@ int main() {
   const int afterVolume = VOLUME_X + 2 * DIGIT_CELL_SMALL;
   Ink ml = inkIn(afterVolume, VOLUME_ZONE_Y, 240, VOLUME_ZONE_Y + VOLUME_ZONE_HEIGHT);
   CHECK(ml.valid && ml.x0 >= afterVolume + VOLUME_UNIT_DX && ml.x1 - ml.x0 > 36 && ml.x1 - ml.x0 < 52);   // "ml"
-  CHECK(ml.y1 == VOLUME_UNIT_BASELINE + 1 || ml.y1 == VOLUME_UNIT_BASELINE);                              // on its baseline
+  CHECK(ml.y1 == VOLUME_UNIT_BASELINE - VOLUME_SMALL_LIFT + 1 || ml.y1 == VOLUME_UNIT_BASELINE - VOLUME_SMALL_LIFT);                              // on its baseline
   CHECK(onlyColorsOf(COLOR_TEXT));
 
   // the volume of a result, to the tenth: "36.5 ml" as "36.4 g", whatever the digits it stays in the circle of 100 px where the content goes
@@ -127,6 +129,40 @@ int main() {
     CHECK(all.y0 >= TEMPERATURE_ZONE_Y && all.y1 <= TEMPERATURE_ZONE_Y + TEMPERATURE_ZONE_HEIGHT);
     CHECK(unit.y0 == unitSmall.y0 && unit.y1 == unitSmall.y1);
     CHECK(insideTheRoundScreen());
+  }
+
+  // The same for the volume, whose reference is its large digits (the rest), and for the duration, whose reference is the small ones: the
+  // number keeps its middle, that of its icon, and its unit follows it. Nothing out of the zones, so the rows never touch.
+  {
+    const auto middle = [](const Ink &ink) { return ink.y0 + ink.y1; };   // (twice the middle)
+    const auto numberIs = [&](int x, int cells, TextSize size) { return inkIn(0, 0, x + cells * (size == TEXT_SIZE_LARGE ? DIGIT_CELL_LARGE : DIGIT_CELL_SMALL), 240); };
+    beginDisplay(); drawIcons();
+    const int drop = middle(inkIn(ICON_DROP_X, ICON_DROP_Y, ICON_DROP_X + ICON_DROP_WIDTH, ICON_DROP_Y + ICON_DROP_HEIGHT));
+    const int clock = middle(inkIn(ICON_CLOCK_X, ICON_CLOCK_Y, ICON_CLOCK_X + ICON_CLOCK_WIDTH, ICON_CLOCK_Y + ICON_CLOCK_HEIGHT));
+    for (const TextSize size : {TEXT_SIZE_SMALL, TEXT_SIZE_LARGE}) {
+      for (int value = 1; value < 100; value++) {
+        const int cells = value > 9 ? 2 : 1;
+        for (const PhaseTag tag : {PHASE_TAG_NONE, PHASE_TAG_GRAMS}) {
+          beginDisplay(); drawVolume(value, size, tag, true);
+          CHECK(std::abs(middle(numberIs(VOLUME_X, cells, size)) - drop) <= 4);   // (a "7" or a "4" has its own middle, 1 px off)
+          CHECK(inkIn().y0 >= VOLUME_ZONE_Y && inkIn().y1 <= VOLUME_ZONE_Y + VOLUME_ZONE_HEIGHT && inkIn().y1 <= DURATION_ZONE_Y);
+        }
+        beginDisplay(); drawDuration(value, size, PHASE_TAG_NONE, true);
+        CHECK(std::abs(middle(numberIs(DURATION_X, cells, size)) - clock) <= 4);
+        CHECK(inkIn().y0 >= DURATION_ZONE_Y && inkIn().y1 <= DURATION_ZONE_Y + DURATION_ZONE_HEIGHT);
+        CHECK(insideTheRoundScreen());
+      }
+    }
+    // A weight too long for large digits, and a volume with the tag of its phase, stay where they were: the screens of an extraction
+    beginDisplay(); drawVolume(1523, TEXT_SIZE_LARGE, PHASE_TAG_WEIGHT, true);
+    CHECK(std::abs(numberIs(VOLUME_X, 3, TEXT_SIZE_SMALL).y1 - (VOLUME_BASELINE + 1)) <= 1);
+    beginDisplay(); drawVolume(7, TEXT_SIZE_SMALL, PHASE_TAG_PREINFUSION, true);
+    CHECK(std::abs(numberIs(VOLUME_X, 1, TEXT_SIZE_SMALL).y1 - (VOLUME_BASELINE + 1)) <= 1);
+    // Drawn small after such a weight, the same digits move: nothing is left of the lower ones nor of their unit
+    beginDisplay(); drawVolume(1523, TEXT_SIZE_SMALL, PHASE_TAG_WEIGHT, true);
+    const std::vector<uint16_t> alone(frameBuffer, frameBuffer + 240 * 240);
+    beginDisplay(); drawVolume(1523, TEXT_SIZE_LARGE, PHASE_TAG_WEIGHT, true); drawVolume(1523, TEXT_SIZE_SMALL, PHASE_TAG_WEIGHT, true);
+    CHECK(std::equal(alone.begin(), alone.end(), frameBuffer));
   }
 
   // the phase tags: orange, nothing else on a screen without icons; each one fits in the round screen, with some margin, and is not

@@ -34,6 +34,7 @@ typedef const __FlashStringHelper *Text;
 // What a number field shows, to erase only what is needed (see drawNumber)
 struct NumberField {
   int16_t xEnd;     // where the number ended: the unit follows
+  int16_t baseline; // the same digits higher or lower are another look
   uint8_t size;     // TextSize of the digits
   uint8_t tag;      // PhaseTag shown next to it
   bool valid;       // false: the field is not known to show anything (start, or something else was drawn over it)

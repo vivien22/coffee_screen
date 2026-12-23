@@ -64,7 +64,7 @@ A steaming cup of coffee on a dark background. It is shown in two cases:
 The screen shows three values: the **temperature** (°C), the **volume** (ml) and the **duration** (s).
 The small dot next to the thermometer
 is lit while the heater is on. The parameter being edited is shown with **large digits**
-(the temperature grows around its middle, the volume and the duration from their baseline).
+(each number grows and shrinks around its middle, which does not move).
 
 ### AUTO: an extraction
 

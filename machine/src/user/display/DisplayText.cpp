@@ -260,7 +260,7 @@ int16_t drawNumber(NumberField &field, const char *text, TextSize size, PhaseTag
   }
 
   const GFXfont *font = (size == TEXT_SIZE_SMALL) ? FONT_SMALL : FONT_LARGE;
-  const bool sameLook = field.valid && !force && field.size == size && field.tag == tag;
+  const bool sameLook = field.valid && !force && field.size == size && field.tag == tag && field.baseline == baseline;
   // A repainted field (the frames of a fade): the digits, the unit and the tag are opaque blocks that cover what they replace, so nothing
   // is erased first. An erase followed by a drawing would show the unit and the tag blinking at every frame.
   const bool repaint = field.repaint;
@@ -304,6 +304,7 @@ int16_t drawNumber(NumberField &field, const char *text, TextSize size, PhaseTag
   }
 
   field.xEnd = xEnd;
+  field.baseline = baseline;
   field.size = size;
   field.tag = tag;
   field.valid = true;

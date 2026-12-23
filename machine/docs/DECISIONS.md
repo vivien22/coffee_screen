@@ -169,7 +169,13 @@ entries: add the new one and mark the old one superseded.
   of the rest is given with the target (`showReady(grams)`): the result fades out with its own unit, the target fades in with the other.
 - **2026-12-23, asked by the user: the middle of the temperature does not move up or down when it is enlarged** in the settings mode. Its
   large digits are 8 px lower (`TEMPERATURE_LARGE_BASELINE`), y 43 to 85. The degree sign and the "C", centered on the thermometer, stay
-  where they are. The volume and the duration still grow upward from their baseline: not asked.
+  where they are.
+- **2026-12-23, asked by the user: the same for the volume and the duration.** The reference of the volume is its large digits (the rest): it is
+  the small ones, shown while another row is being set, that are 8 px higher (`VOLUME_SMALL_LIFT`). The reference of the duration is its small
+  digits: the large ones are 8 px lower (`DURATION_LARGE_DROP`). The units follow their number, the tags do not move. The "s" after the two
+  large digits of "Time" ends at 101 px from the middle. Not moved: a number of three digits, small because it is too long for the
+  large ones (a weight, a battery at 100 %), which would have moved the screens of an extraction and of its result; the flow limit; "Off" and
+  "Auto" of the pre-infusion, whose end would run into the tag.
 - **2026-12-08, asked by the user.** A short push of the encoder on the profile screen validates the choice (back to the usual
   screen, no settings mode). The number under the dot rolls sideways from the previous one, following the turn.
 - **2026-12-08, asked by the user as a TRY.** While turning, only the numbers and the dots move; the name STAYS ("do not erase it")

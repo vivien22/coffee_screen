@@ -185,14 +185,14 @@ Extraction
 
 Screen
 - The numbers never change colour; the tags (PRE, WAIT, FLUSH, CAL...) use the icon orange. A tag keeps its place and is not redrawn
-  when only the number changes; the units move as little as possible while a value is set.
+  when only the number changes; the units move as little as possible while a value is set. A number of the settings mode changes size around its middle.
 - The seconds roll, the volume does NOT. A change of parameter or mode fades out then in, uniform, no zoom, old and new never drawn
   together; while the parameters are scrolled in the settings mode the row fades out only, the new one comes at once. Every timing of `UiConfig.h` was validated by the user on the real screen: ask before changing one.
 - The progress arc moves from the start, does not stop during the wait of the pre-infusion and never goes back within an extraction
   (weighed: within a phase), whatever the estimate of the loss becomes; it is erased as soon as what ran
   ends. The ring must stay clear of everything (`eraseZone()` stops at its inner circle): the content stays within 100 px of the
   middle, but for the graph of the result, cut at 110 px (`GRAPH_RADIUS`), the name of the profile (102 px)
-  and the number of a past coffee (104 px), all asked by the user.
+  and the number of a past coffee (104 px), all asked by the user, and the "s" of the large duration of "Time" (101 px, comes with its centering).
 - The drop holds the level of the tank (the water that fills it, or a number: `waterlook`), nothing without the sensor. At 0 % it blinks as for the
   no-water error and nothing that needs water starts (`MachineControl::tankEmpty()`: extraction, flush, warm up, steaming mode,
   cooldown). The level never stops what runs, and refuses nothing without a valid reading.

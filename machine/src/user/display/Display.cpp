@@ -160,6 +160,10 @@ void drawVolume(uint16_t value, TextSize size, PhaseTag tag, bool redrawTag, uin
     zoneWidth = VOLUME_TAG_X - VOLUME_ZONE_X;
   }
 
+  // Small because another row is being set: around the middle of the large digits. Not with the tag of a phase, which would be in the way
+  // of the unit, nor for a value too long for large digits (below), which keeps its baseline.
+  const int16_t lift = (size == TEXT_SIZE_SMALL && !hasTag) ? VOLUME_SMALL_LIFT : 0;
+
   // A weight (and the ml of an extraction) is given in tenths, signed (an int16_t): the minus is the glyph ';', the point the glyph ':' (what follows it is drawn
   // in small digits, see drawNumber). From 100 the whole number is in small digits (large ones do not fit), from 1000 the
   // decimal goes.
@@ -190,12 +194,12 @@ void drawVolume(uint16_t value, TextSize size, PhaseTag tag, bool redrawTag, uin
   bool moved;
   const int16_t xNumberEnd = drawNumber(volumeField, text, size, tag, hasTag && redrawTag,
                                         VOLUME_ZONE_X, VOLUME_ZONE_Y, zoneWidth, VOLUME_ZONE_HEIGHT,
-                                        mlTenths ? VOLUME_TENTHS_X : VOLUME_X, VOLUME_BASELINE, moved, decimal, progress);   // (the large digits are kept)
+                                        mlTenths ? VOLUME_TENTHS_X : VOLUME_X, VOLUME_BASELINE - lift, moved, decimal, progress);   // (the large digits are kept)
 
   if (moved && percent) {
-    putText(FONT_UNIT, xNumberEnd + VOLUME_UNIT_DX, VOLUME_UNIT_BASELINE, COLOR_TEXT, F("8"));   // FontUnit code: %
+    putText(FONT_UNIT, xNumberEnd + VOLUME_UNIT_DX, VOLUME_UNIT_BASELINE - lift, COLOR_TEXT, F("8"));   // FontUnit code: %
   } else if (moved && grams) {
-    putText(FONT_UNIT, xNumberEnd + VOLUME_UNIT_DX, VOLUME_GRAM_BASELINE, COLOR_TEXT, F("7"));   // FontUnit code: g
+    putText(FONT_UNIT, xNumberEnd + VOLUME_UNIT_DX, VOLUME_GRAM_BASELINE - lift, COLOR_TEXT, F("7"));   // FontUnit code: g
   } else if (moved) {
     // The "ml" (small or large digits) can reach under the tag, in a part of the field that the zone
     // above does not cover: erased too, below the tag.
@@ -205,7 +209,7 @@ void drawVolume(uint16_t value, TextSize size, PhaseTag tag, bool redrawTag, uin
                    VOLUME_ZONE_Y + VOLUME_ZONE_HEIGHT - (VOLUME_TAG_BASELINE + 1));
     }
 
-    putText(FONT_UNIT, xNumberEnd + (mlTenths ? VOLUME_TENTHS_UNIT_DX : VOLUME_UNIT_DX), VOLUME_UNIT_BASELINE, COLOR_TEXT, F("21"));
+    putText(FONT_UNIT, xNumberEnd + (mlTenths ? VOLUME_TENTHS_UNIT_DX : VOLUME_UNIT_DX), VOLUME_UNIT_BASELINE - lift, COLOR_TEXT, F("21"));
   }
 
   if (hasTag && redrawTag) {
@@ -465,9 +469,10 @@ static int16_t durationTagX(PhaseTag tag) {
 void drawDuration(uint16_t value, TextSize size, PhaseTag tag, bool redrawTag, uint8_t progress) {
   const int16_t tagX = durationTagX(tag);
   // Two large digits would run into the tag (the flush goes up to 10 s): small ones, as for the three digits of a long value
-  if (tag != PHASE_TAG_NONE && value > 9) {
+  if (value > (tag != PHASE_TAG_NONE ? 9 : 99)) {
     size = TEXT_SIZE_SMALL;
   }
+  const int16_t drop = (size == TEXT_SIZE_LARGE) ? DURATION_LARGE_DROP : 0;
 
   // The tag already drawn is kept when only the number changes: the zone of the number stops where the
   // tag starts.
@@ -483,7 +488,7 @@ void drawDuration(uint16_t value, TextSize size, PhaseTag tag, bool redrawTag, u
   bool moved;
   const int16_t xNumberEnd = drawNumber(durationField, text, size, tag, tag != PHASE_TAG_NONE && redrawTag,
                                         DURATION_ZONE_X, DURATION_ZONE_Y, zoneWidth, DURATION_ZONE_HEIGHT,
-                                        DURATION_X, DURATION_BASELINE, moved, false, progress);
+                                        DURATION_X, DURATION_BASELINE + drop, moved, false, progress);
 
   if (moved) {
     // The "s" (or the old one) can be under the tag, in a part of the field that the zone above does not cover: with large digits, and with
@@ -494,7 +499,7 @@ void drawDuration(uint16_t value, TextSize size, PhaseTag tag, bool redrawTag, u
                    DURATION_ZONE_Y + DURATION_ZONE_HEIGHT - (DURATION_TAG_BASELINE + 1));
     }
 
-    putText(FONT_UNIT, xNumberEnd + DURATION_UNIT_DX, DURATION_UNIT_BASELINE, COLOR_TEXT, F("3"));
+    putText(FONT_UNIT, xNumberEnd + DURATION_UNIT_DX, DURATION_UNIT_BASELINE + drop, COLOR_TEXT, F("3"));
   }
 
   if (tag != PHASE_TAG_NONE && redrawTag) {

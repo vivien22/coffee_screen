@@ -176,10 +176,13 @@
 #define VOLUME_X                      84    // left edge of the number
 #define VOLUME_BASELINE               142   // baseline of the number
 #define VOLUME_UNIT_BASELINE          141   // baseline of "ml"
+// While another row is being set the volume is in small digits, around the middle of the large ones (y 121, the middle of the drop; asked by the
+// user 2026-12-23): the number and its unit are higher by this much, ink y 108 -> 134
+#define VOLUME_SMALL_LIFT             8
 // baseline of "g" (the volume weighed by the scale): its tail goes 8 px under it, so it is 2 px higher than "ml" to stay in the zone
 #define VOLUME_GRAM_BASELINE          139
 #define VOLUME_ZONE_X                 81    // zone erased before each update: x 81 -> 240 (3 digits max, the drop is not touched)
-#define VOLUME_ZONE_Y                 99    // y 99 -> 147 (the tail of the "g"; the duration zone starts at 148)
+#define VOLUME_ZONE_Y                 99    // y 99 -> 147 (the tail of the "g"; the duration zone starts at 149)
 #define VOLUME_ZONE_WIDTH             159
 #define VOLUME_ZONE_HEIGHT            49
 #define VOLUME_UNIT_DX                4     // offset of "ml" from the end of the number
@@ -217,10 +220,13 @@ inline int16_t profileDotX(uint8_t index, uint8_t count) { return 120 + (int16_t
 #define DURATION_X                    (ICON_CLOCK_X + 38)   // left edge of the number
 #define DURATION_BASELINE             191   // baseline of the number
 #define DURATION_UNIT_BASELINE        191   // baseline of the "s"
+// Being set, in large digits, it grows around the same middle (y 178, asked by the user 2026-12-23): the number and its unit are lower by
+// this much, ink y 157 -> 199. The "s" after two digits ("Time") ends at 101 px from the middle, 11 px inside the ring.
+#define DURATION_LARGE_DROP           8
 #define DURATION_ZONE_X               (DURATION_X - 1)   // zone erased before each update: from there to 240 (the clock is not touched)
-#define DURATION_ZONE_Y               148   // y 148 -> 194
+#define DURATION_ZONE_Y               149   // y 149 -> 199 (from the top of the tag)
 #define DURATION_ZONE_WIDTH           (240 - DURATION_ZONE_X)
-#define DURATION_ZONE_HEIGHT          46
+#define DURATION_ZONE_HEIGHT          51
 #define DURATION_UNIT_DX              1     // offset of the "s" from the end of the number
 // Phase tag ("PRE", "WAIT", "FLUSH"): top right of the field, above the "s". Its position is fixed,
 // small or large digits (countdown, or setting being edited): it does not move when the number
