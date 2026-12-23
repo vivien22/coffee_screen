@@ -47,12 +47,12 @@ static int16_t curveHeight(const uint8_t *tenths, uint16_t count, uint16_t total
 }
 
 // The cover of the pixels of a strip by the line, row 0 at the bottom
-static void coverStrip(const PressureCurve &curve, uint16_t total, int16_t left, uint8_t cover[GRAPH_HEIGHT][STRIP_WIDTH]) {
+static void coverStrip(const PressureCurve &curve, int16_t left, uint8_t cover[GRAPH_HEIGHT][STRIP_WIDTH]) {
   // The curve under the strip, and as far as the pen reaches on each side of it
   static const int16_t STRIP_SUBCOLUMNS = STRIP_WIDTH * SUBCOLUMNS;
   int16_t heights[STRIP_SUBCOLUMNS + 2 * PEN_REACH];
   for (int16_t i = 0; i < STRIP_SUBCOLUMNS + 2 * PEN_REACH; i++) {
-    heights[i] = curveHeight(curve.tenths, curve.count, total, left * SUBCOLUMNS + i - PEN_REACH);
+    heights[i] = curveHeight(curve.tenths, curve.count, curve.total, left * SUBCOLUMNS + i - PEN_REACH);
   }
 
   for (int16_t sub = 0; sub < STRIP_SUBCOLUMNS; sub++) {
@@ -86,13 +86,13 @@ struct AreaColumn {
   int16_t lowest, highest;
 };
 
-static void measureArea(const PressureCurve &curve, uint16_t total, int16_t column, AreaColumn &area) {
+static void measureArea(const PressureCurve &curve, int16_t column, AreaColumn &area) {
   area.lowest = GRAPH_HEIGHT * HEIGHT_UNIT;
   area.highest = 0;
   for (int16_t sub = 0; sub < SUBCOLUMNS; sub++) {
     int16_t height = 0;   // nothing to fill: no setpoint in this extraction, or out of the curve
     if (curve.setpoints != nullptr) {
-      height = max(curveHeight(curve.setpoints, curve.count, total, column * SUBCOLUMNS + sub), (int16_t)0);
+      height = max(curveHeight(curve.setpoints, curve.count, curve.total, column * SUBCOLUMNS + sub), (int16_t)0);
     }
     area.heights[sub] = height;
     area.lowest = min(area.lowest, height);
@@ -132,7 +132,7 @@ static int16_t cutByCircle(int16_t y) {
   return cut;
 }
 
-void drawPressureGraph(const PressureCurve &curve, uint16_t total, bool eraseAround) {
+void drawPressureGraph(const PressureCurve &curve, bool eraseAround) {
   if (eraseAround) {
     // What the place held (either layout of the top of the screen), whole: nothing of it depends on what the graph covers
     eraseZone(COMPACT_ZONE_X, COMPACT_ZONE_Y, COMPACT_ZONE_WIDTH, COMPACT_ZONE_HEIGHT);
@@ -157,10 +157,10 @@ void drawPressureGraph(const PressureCurve &curve, uint16_t total, bool eraseAro
   screen().startWrite();
   for (int16_t left = 0; left < GRAPH_WIDTH; left += STRIP_WIDTH) {
     uint8_t cover[GRAPH_HEIGHT][STRIP_WIDTH] = {};
-    coverStrip(curve, total, left, cover);
+    coverStrip(curve, left, cover);
     AreaColumn area[STRIP_WIDTH];
     for (int16_t x = 0; x < STRIP_WIDTH; x++) {
-      measureArea(curve, total, left + x, area[x]);
+      measureArea(curve, left + x, area[x]);
     }
 
     // One window for the rows of the same width: the whole strip, or a few rows where the circle cuts it. Every window is filled to its

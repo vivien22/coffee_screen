@@ -49,6 +49,7 @@ class StopDelay {
     bool settle(uint32_t now, float netMl);
 
     bool pending() const { return pending_; }   // the water after a stop is being measured
+    uint32_t settleMs() const { return settleMs_; }   // how long that measure lasts, from the stop
 
     // True once after the delay changed (worth a write of the EEPROM)
     bool takeChanged() {

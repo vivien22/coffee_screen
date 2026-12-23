@@ -53,6 +53,7 @@ class Volume {
     virtual void beginSettle(uint32_t now, float waterAtStop, float rateAtStop) = 0;
     virtual void cancelSettle() = 0;
     virtual bool settlePending() const = 0;
+    virtual uint32_t settleMs() const = 0;   // how long that measure lasts, from the stop
     // Called on every pass while settlePending(): true once, when the water after the stop is known
     virtual bool settle(uint32_t now) = 0;
     // The delay (seconds of flow), saved by the machine when stopDelayLearned() says it changed

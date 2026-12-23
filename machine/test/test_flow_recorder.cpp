@@ -1,7 +1,9 @@
 // The curve of the flow In and Out (FlowRecorder.cpp): one sample every CURVE_SAMPLE_MS with the water that went through each sensor since
 // the previous sample, in tenths of ml.
+#include <algorithm>
 #include <cstdio>
 #include <cstring>
+#include <vector>
 #include "src/core/control/FlowRecorder.h"
 #include "TestSupport.h"
 
@@ -95,6 +97,29 @@ static void heat() {
   CHECK(r.samples()[8] == 147 && r.samples()[9] == 0 && r.samples()[10] == 55 && r.samples()[11] == 0);
 }
 
+// The version of the samples, by which the screen knows a new curve: another one with each content, whatever the number of samples and the
+// recorder; the same one while the samples only stay or move
+static void versionOfTheSamples() {
+  FlowRecorder a, b;
+  float bar = 9.0f;
+  std::vector<uint16_t> seen;
+  for (FlowRecorder *r : {&a, &b, &a}) {
+    r->begin(0);
+    seen.push_back(r->version());
+    for (int i = 1; i <= 3; i++) {
+      r->update(i * CURVE_SAMPLE_MS, (float)i, 0.0f, nullptr, &bar);
+      seen.push_back(r->version());
+      r->update(i * CURVE_SAMPLE_MS + 1, (float)i, 0.0f, nullptr, &bar);   // no sample is due
+      CHECK(r->version() == seen.back());
+    }
+    r->stop();
+    r->appendExtras(true, true, true);
+    CHECK(r->version() == seen.back());
+  }
+  std::sort(seen.begin(), seen.end());
+  CHECK(seen.size() == 12 && std::adjacent_find(seen.begin(), seen.end()) == seen.end());
+}
+
 // The pressures as the screen reads them (pressures()): the same before and after appendExtras(), which moves them
 static void pressuresForTheScreen() {
   FlowRecorder r;
@@ -160,6 +185,7 @@ static void setpointsForTheScreen() {
 int main() {
   weight();
   pressure();
+  versionOfTheSamples();
   pressuresForTheScreen();
   setpointsForTheScreen();
   pump();

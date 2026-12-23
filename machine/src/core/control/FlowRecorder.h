@@ -13,6 +13,7 @@
 #pragma once
 #include <Arduino.h>
 #include "../../common/config/Config.h"
+#include "../../common/model/PressureCurve.h"   // newCurveVersion()
 #include "../storage/Journal.h"
 
 class FlowRecorder {
@@ -43,6 +44,10 @@ class FlowRecorder {
     uint16_t count() const { return count_; }
     const uint8_t *samples() const { return samples_; }
 
+    // Another version = other samples (model/PressureCurve.h): a new one at begin() and at each sample. Not in appendExtras(): the same
+    // samples, at another place.
+    uint16_t version() const { return version_; }
+
     // The pressure of each sample (count() of them, tenths of bar), wherever they are now: in their own place while the curve is
     // recorded, right after the In / Out samples once appendExtras() has moved them. nullptr when no pressure over 0 was read (no
     // transducer, a fault from start to end, nothing recorded yet): there is no curve to show then.
@@ -62,6 +67,7 @@ class FlowRecorder {
     uint8_t *place(Extra extra) { return samples_ + (2 + extra) * CURVE_SAMPLES; }
     uint8_t samples_[CURVE_BYTES] = {};
     uint16_t count_ = 0;
+    uint16_t version_ = 0;
     bool recording_ = false;
     bool pressureRead_ = false;   // a sample of this curve has a pressure over 0
     bool setpointSeen_ = false;   // a sample of this curve has a setpoint over 0

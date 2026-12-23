@@ -67,7 +67,7 @@ class ScreenFeed {
     void showScale(const MachineSnapshot &s);        // its weight or its battery, in place of the volume
     void showWeighedArc(const MachineSnapshot &s);   // the progress arc of an extraction weighed by the scale
     void showWeightArc(const MachineSnapshot &s);    // its main phase: the weight in the cup against the target
-    void showPressureGraph(const MachineSnapshot &s, bool curveChanged);   // the graph of the result, in place of the temperature
+    void showPressureGraph(const MachineSnapshot &s);   // the graph of the result or of a past coffee, in place of the temperature
 
     ScreenController &screen_;
     const ParameterEditor &editor_;
@@ -80,8 +80,6 @@ class ScreenFeed {
                                       // while the flush runs nothing of the rest is shown, but its screen keeps that volume and unit
     uint32_t resultShownUntil_ = 0;   // end of that display (EXTRACTION_RESULT_DISPLAY_MS after the end)
     bool wasSettling_ = false;        // the water after the stop was still counted in the last pass shown: its end brings the final volume
-    uint16_t graphSamples_ = 0;       // the samples of the pressure the graph of the result shows...
-    uint16_t graphTotal_ = 0;         // ...and those its width stands for (more while the tail of the curve is to come)
     bool arcOnDrops_ = false;         // the arc of a weighed extraction without a graph stays after its stop, while the drops are measured
     uint8_t pastSeen_ = 0;            // the past coffee on the screen is the one of this count (PastCoffee::changes)...
     bool pastGrams_ = false;          // ...and its unit: the snapshot may hold the next one already, not ready yet

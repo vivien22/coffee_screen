@@ -286,6 +286,26 @@ void MachineControl::calibrateByWeight() {
   }
 }
 
+// The curve of the extraction in progress or of the last one. Its places are taken again in every pass: the samples move when the journal
+// takes them. After the stop the recorder goes on while the last drops are counted, but the snapshot gives new samples twice only
+// (complete: at the stop, then once the drops are counted): a graph is long to draw, and it is drawn again at each new version. The
+// curve of the stop has the room of the samples still to come, as many as the measure of the drops will last.
+void MachineControl::takePressureCurve(bool complete) {
+  MachineSnapshot &s = snapshot_;
+  PressureCurve curve = journal_.pressureCurve();
+  s.resultHasGraph = curve.makesLine() && s.temperatureValid;
+
+  if (s.active || complete) {
+    const uint16_t tail = s.settlePending ? (uint16_t)(extraction_.settleMs() / CURVE_SAMPLE_MS) : 0;
+    curve.total = min((uint16_t)(curve.count + tail), (uint16_t)CURVE_SAMPLES);
+  } else {
+    curve.count = s.pressureCurve.count;
+    curve.total = s.pressureCurve.total;
+    curve.version = s.pressureCurve.version;
+  }
+  s.pressureCurve = curve;
+}
+
 // What the machine is in this pass, read once from its modules (MachineSnapshot.h), after the control and the boiler are done. It
 // only reads: nothing of the machine changes here.
 void MachineControl::takeSnapshot(uint32_t now) {
@@ -300,6 +320,8 @@ void MachineControl::takeSnapshot(uint32_t now) {
   s.pressureValid = pressure_.valid();
   s.bar = pressure_.bar();
 
+  const bool justStopped = s.active && !extraction_.isActive();   // (s: still the one of the last pass)
+  const bool justSettled = s.settlePending && !extraction_.settlePending();
   const ExtractionState state = extraction_.state();
   s.state = state;
   s.active = extraction_.isActive();
@@ -323,8 +345,7 @@ void MachineControl::takeSnapshot(uint32_t now) {
     s.phaseProgress = extraction_.timedProgress(now);   // -1 but in "Time"
   }
 
-  s.pressureCurve = journal_.pressureCurve();   // (taken again in every pass: the samples move when the journal takes them)
-  s.resultHasGraph = s.pressureCurve.makesLine() && s.temperatureValid;
+  takePressureCurve(justStopped || justSettled);
   pastCoffees_.show(s.pastCoffee);
   s.pastCoffee.ready = s.pastCoffee.ready && !pastReadNow_;   // drawn in the pass after its reading
 

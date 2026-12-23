@@ -3,7 +3,7 @@
 #include "PressureGraph.h"
 #include "Display.h"
 
-void PressureGraph::show(const PressureCurve &curve, uint16_t total, bool awaited) {
+void PressureGraph::show(const PressureCurve &curve, bool awaited) {
   awaited_ = awaited;
   if (!curve.makesLine()) {
     curve_ = PressureCurve();
@@ -12,24 +12,23 @@ void PressureGraph::show(const PressureCurve &curve, uint16_t total, bool awaite
     return;
   }
 
-  // Another pointer alone is not a change: the recorder has moved the same samples
-  if (!wanted() || curve.count != curve_.count || total != total_) {
+  // Another pointer alone is not a change: the recorder has moved the same samples. Another width is one, even without a new sample (the
+  // measure of the last drops that ends at once).
+  if (!wanted() || curve.version != curve_.version || curve.total != curve_.total) {
     drawn_ = false;
   }
   curve_ = curve;
-  total_ = total;
 }
 
 void PressureGraph::showPastCoffee(uint8_t number, const char *profile) {
   past_ = true;
   pastNumber_ = number;
   pastProfile_ = profile;
-  drawn_ = false;
 }
 
 void PressureGraph::draw(bool eraseAround) {
   const uint32_t start = micros();
-  drawPressureGraph(curve_, total_, eraseAround);
+  drawPressureGraph(curve_, eraseAround);
   if (past_) {
     drawPastCoffeeLines(pastNumber_, pastProfile_);
   }

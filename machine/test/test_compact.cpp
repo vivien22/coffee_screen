@@ -103,12 +103,25 @@ static void makeCurves() {
   }
 }
 
+// The version the control gives to other samples (model/PressureCurve.h): another curve, or another past coffee read
+static uint16_t versionOf(const State &s) {
+  static State last;
+  static uint16_t version = newCurveVersion();
+  if (s.graph != last.graph || s.samples != last.samples || s.setpoint != last.setpoint || s.pastNumber != last.pastNumber || s.pastProfile != last.pastProfile) {
+    version = newCurveVersion();
+    last = s;
+  }
+  return version;
+}
+
 static PressureCurve curveOf(const State &s) {
   PressureCurve curve;
   if (s.graph >= 0) {
     curve.tenths = curves[s.graph];
     curve.setpoints = s.setpoint >= 0 ? curves[s.setpoint] : nullptr;
     curve.count = s.samples;
+    curve.total = s.total;
+    curve.version = versionOf(s);
   }
   return curve;
 }
@@ -203,7 +216,7 @@ static void feed(ScreenRig &sc, const State &s) {
   sc.showVolumeInGrams(s.past ? s.pastGrams : s.weight != ScreenController::NO_WEIGHT);
   sc.showWeight(s.past ? ScreenController::NO_WEIGHT : s.weight);
   if (!s.ready) sc.showExtractionProgress(264, 19);
-  sc.showPressureGraph(curveOf(s), s.total, s.awaited);
+  sc.showPressureGraph(curveOf(s), s.awaited);
   if (s.error) sc.showTemperatureError(); else sc.showLiveTemperature(t, s.celsius);
   sc.showHeaterState(s.heater);
   sc.showPressure(t, true, s.extracting, s.bar, s.valid);
@@ -296,8 +309,8 @@ static void graphPixels() {
     static uint8_t part[60], high[60];
     for (int i = 0; i < 60; i++) { part[i] = i >= 20 && i < 40 ? 60 : 0; high[i] = 90; }
     PressureCurve curve;
-    curve.tenths = high; curve.setpoints = part; curve.count = 60;
-    drawPressureGraph(curve, 60, true);
+    curve.tenths = high; curve.setpoints = part; curve.count = curve.total = 60;
+    drawPressureGraph(curve, true);
     const auto at = [](double sample, uint16_t total) { return GRAPH_X + (int)(GRAPH_WIDTH * sample / (total - 1)); };
     for (int y = BOTTOM - 16; y < BOTTOM; y++) {
       for (int x = GRAPH_X + 2; x < at(19, 60); x++) if (inGraph(x, y)) CHECK(pixel(x, y) == COLOR_BG);
@@ -305,7 +318,7 @@ static void graphPixels() {
       for (int x = at(40, 60) + 1; x < GRAPH_X + GRAPH_WIDTH - 2; x++) if (inGraph(x, y)) CHECK(pixel(x, y) == COLOR_BG);
     }
     curve.count = 30;   // stopped while it is regulated: the tail is to come
-    drawPressureGraph(curve, 60, false);
+    drawPressureGraph(curve, false);
     for (int y = BOTTOM - 16; y < BOTTOM; y++) {
       for (int x = at(20, 60) + 1; x < at(29, 60) - 2; x++) CHECK(pixel(x, y) == GREY);
       for (int x = at(29, 60) + 3; x < GRAPH_X + GRAPH_WIDTH; x++) if (inGraph(x, y)) CHECK(pixel(x, y) == COLOR_BG);
@@ -323,7 +336,7 @@ static void graphPixels() {
     for (int i = 0; i < 240 * 240; i++) frameBuffer[i] = OTHER;
     State regulated = s;
     regulated.setpoint = 3;
-    drawPressureGraph(curveOf(regulated), 180, eraseAround);
+    drawPressureGraph(curveOf(regulated), eraseAround);
     for (int y = 0; y < 240; y++)
       for (int x = 0; x < 240; x++) {
         const bool rows = y >= COMPACT_ZONE_Y && y < COMPACT_ZONE_Y + COMPACT_ZONE_HEIGHT &&

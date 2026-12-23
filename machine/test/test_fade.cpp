@@ -163,8 +163,75 @@ static void settlesInARow() {
   }
 }
 
+static const Zone &rowOf(ActiveParameter parameter) {
+  return parameter == PARAMETER_TEMPERATURE ? TEMPERATURE_ROW
+         : parameter == PARAMETER_PREINFUSION_WAIT || parameter == PARAMETER_FLUSH ? DURATION_ROW : VOLUME_ROW;
+}
+
+// The fade in of the parameter reached is interrupted, by a turn to a parameter of another row or by the end of the mode: the row left
+// stays as dim as it is until its new look comes, it never shows the old one at full brightness (seen as a flash)
+enum Interruption { BY_A_TURN, BY_THE_ENCODER, BY_THE_START_BUTTON };
+static void fadeInInterrupted(Interruption by) {
+  const uint32_t SETTLED = FADE_OUT_MS + FADE_IN_MS + SETTINGS_RING_FADE_MS + 200;
+  int interrupted = 0;
+  for (const uint32_t after : {10u, 60u, 150u, 300u, 450u}) {   // ms since the first frame of the fade in
+    ScreenRig sc;
+    ready(sc);
+    sc.setSettingsMode(true);
+    const auto pass = [&] {   // the ring is told in every pass, as on the machine: its changes make the rows wait
+      if (by == BY_A_TURN) sc.showSettingsRing(false);
+      run(sc, 1);
+    };
+    for (uint32_t i = 0; i < SETTLED; i++) { sc.showSettingsRing(false); run(sc, 1); }
+
+    const int count = sc.editor.cycleCount();
+    for (int place = 1; place <= count; place++) {
+      if (by != BY_A_TURN) {   // each time from the volume
+        sc.setSettingsMode(true);
+        for (uint32_t i = 0; i < SETTLED; i++) { sc.showSettingsRing(false); run(sc, 1); }
+      }
+      sc.moveSelection(by == BY_A_TURN ? 1 : place);
+      for (uint32_t i = 0; i < NAVIGATION_SETTLE_MS + after; i++) { sc.showSettingsRing(false); run(sc, 1); }
+      const ActiveParameter leftParameter = sc.activeParameter();
+      const Zone &left = rowOf(leftParameter);
+
+      std::vector<Picture> frames;
+      if (by == BY_A_TURN) {
+        sc.moveSelection(1);
+        for (uint32_t i = 1; i < NAVIGATION_SETTLE_MS; i++) pass();   // (the fade goes on until the turning has settled)
+      } else if (leftParameter == PARAMETER_VOLUME) {
+        continue;   // the volume stays selected: its fade in goes on
+      }
+      const int level = brightestIn(snapshot(), left);
+      if (by != BY_A_TURN) {   // the gesture may draw at once: seen too
+        sc.setSettingsMode(false);
+        sc.selectVolume();
+        if (by == BY_THE_START_BUTTON) sc.showExtractionStarted();
+        frames.push_back(snapshot());
+      }
+      for (int i = 0; i < 20; i++) { pass(); frames.push_back(snapshot()); }
+      for (uint32_t i = 0; i < SETTLED; i++) pass();
+      const Picture last = snapshot();
+
+      if (by != BY_A_TURN || rowOf(sc.activeParameter()).y != left.y) {
+        interrupted++;
+        for (const Picture &frame : frames) CHECK(sameIn(frame, last, left) || brightestIn(frame, left) <= level);
+        CHECK(sameIn(frames[4], last, left));   // and it does not wait
+      }
+      clearScreen();
+      drawNewScreen(sc);
+      for (const Zone &row : {TEMPERATURE_ROW, VOLUME_ROW, DURATION_ROW}) CHECK(sameIn(snapshot(), last, row));
+      if (by == BY_THE_START_BUTTON) { sc.showReady(); run(sc, SETTLED); }
+    }
+  }
+  CHECK(interrupted >= 15);
+}
+
 int main() {
   settlesInARow();
+  fadeInInterrupted(BY_A_TURN);
+  fadeInInterrupted(BY_THE_ENCODER);
+  fadeInInterrupted(BY_THE_START_BUTTON);
   unitChangesWithTheNumber(true);
   unitChangesWithTheNumber(false);
   const uint32_t TOTAL = FADE_OUT_MS + FADE_IN_MS;
@@ -493,8 +560,7 @@ int main() {
         CHECK(snapshot() == last);
         CHECK(seen.front().at >= NAVIGATION_SETTLE_MS && seen.front().at <= NAVIGATION_SETTLE_MS + 5);
 
-        const Zone reachedRow = reached == PARAMETER_TEMPERATURE ? TEMPERATURE_ROW
-                              : reached == PARAMETER_PREINFUSION_WAIT || reached == PARAMETER_FLUSH ? DURATION_ROW : VOLUME_ROW;
+        const Zone reachedRow = rowOf(reached);
         for (const auto &row : {TEMPERATURE_ROW, VOLUME_ROW, DURATION_ROW}) {
           if (row.y == reachedRow.y) continue;
           for (const Frame &frame : seen) {   // the other rows: what they were, then what they stay, never dimmed

@@ -295,7 +295,8 @@ Facts about the code as it stands; the port itself is not designed here.
 
 - the snapshot: read only, taken at one point of the pass, events as counts: it can become a copy taken under a mutex;
   but its two curves (`pressureCurve`, `pastCoffee.curve`) are POINTERS into buffers the control moves or overwrites
-  (`model/PressureCurve.h`): their samples must be copied with it;
+  (`model/PressureCurve.h`): their samples must be copied with it. Their version (`PressureCurve::version`) already says when the samples
+  are others, and stays valid for a copy;
 - `MachineRequests` and `ConsoleRequests`: calls that return nothing, or only accepted / refused, in an order that a queue keeps;
 - the weight and the battery of the scale, handed by the console step to the control (`scaleWeight()`,
   `scaleBatteryArrived()`).

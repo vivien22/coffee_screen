@@ -143,6 +143,11 @@ entries: add the new one and mark the old one superseded.
   before that pass: a turn just after the first one was drawn, then the push that starts an edit, which draws its parameter at once. The
   second row left took the place of the first, which kept its large look until something else drew it again. The rows that wait now add
   up. `test_fade` (`settlesInARow()`) goes through every such pair of turns.
+- **2026-12-23, bug found by an agent, confirmed by a test.** A row left while it was still fading in jumped to full brightness, still large,
+  before it went small: `activate()` finished its fade first. It happened for one pass at a turn to another row, for the gesture and the
+  pass of the ring when the mode was left (start button, encoder, timeout), the parameter left being then on any row. The fade is now
+  dropped where it is: the row stays dim until its new look is drawn. `test_fade` (`fadeInInterrupted()`) goes through each case. Two
+  parameters on the same row are unchanged: the last one is still finished, in the pass that draws the first frame of the next one.
 
 ## 2. Profiles and the profile screen
 
@@ -928,6 +933,13 @@ entries: add the new one and mark the old one superseded.
   of the temperature row. Checked against the code before on random sequences of orders, the pixels and the traffic of every pass: identical for
   those the machine gives. One it never gives differs: a past coffee replaced by a result without a fade nor another screen between the two
   left its two lines there, the name now comes back.
+- **2026-12-23, after the review of the architecture.** The samples of a curve of the pressure have a version (`PressureCurve::version`): the
+  screen knew a new curve by its number of samples, the same for two coffees that last as long. One count for the recorder and the past
+  coffees, so that a result and the coffee that replaces it never share a version. After the stop the snapshot gives the samples twice
+  (the stop, the end of the tail) and not at each sample: a graph takes 30 to 40 ms to draw. Nothing changes on the screen.
+- **2026-12-23, after the same review.** The width of the graph (the room of the tail of a result) comes with the curve (`PressureCurve::total`),
+  from the source that counts the drops (`Volume::settleMs()`). `ScreenFeed` chose between `SCALE_SETTLE_MS` and `STOP_SETTLE_MS` itself: a
+  measure of another length would have left a wrong width without a word. A result and a past coffee reach the screen in the same form.
 
 ## 14. Tried and dropped
 

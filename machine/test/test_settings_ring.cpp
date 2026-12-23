@@ -398,7 +398,8 @@ int main() {
     PressureCurve curve;
     curve.tenths = tenths;
     for (curve.count = 0; curve.count < 60; curve.count++) tenths[curve.count] = curve.count < 50 ? curve.count * 2 : 20;
-    sc.showPressureGraph(curve, curve.count);
+    curve.total = curve.count;
+    sc.showPressureGraph(curve);
     pass(sc, 400);
     const std::vector<uint16_t> rest(frameBuffer, frameBuffer + 240 * 240);
     CHECK(ring() == repeated(' ', ARC_SEGMENTS));
@@ -423,7 +424,8 @@ int main() {
     sc.clearArc();
     tenths[10] = 90;
     curve.count = 59;
-    sc.showPressureGraph(curve, 60);
+    curve.version = newCurveVersion();
+    sc.showPressureGraph(curve);
     const std::vector<uint16_t> before = graphPixels();
     pass(sc);
     CHECK(ring() == repeated(' ', ARC_SEGMENTS));

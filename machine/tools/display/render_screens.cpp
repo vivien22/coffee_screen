@@ -82,6 +82,7 @@ static PressureCurve curveThrough(const Point *points, float seconds, uint8_t sa
     const float part = (at - points[i - 1].seconds) / (points[i].seconds - points[i - 1].seconds);
     samples[curve.count++] = (uint8_t)((points[i - 1].bar + (points[i].bar - points[i - 1].bar) * part) * 10.0f + 0.5f);
   }
+  curve.total = curve.count;
   return curve;
 }
 
@@ -113,10 +114,10 @@ int main(int argc, char **argv) {
   { ScreenRig sc; ready(sc); sc.showExtractionStarted(); sc.showPreinfusionWait(3, 4); sc.showWaterSent(40, 1.0f); redraw(sc); save("auto-wait"); }
   { ScreenRig sc; ready(sc); sc.showExtractionStarted(); sc.showExtractionProgress(263, 19); sc.showWaterSent(76, 5.0f); redraw(sc); save("auto-running"); }
   { ScreenRig sc; ready(sc); sc.showExtractionStarted(); sc.showExtractionProgress(401, 31);
-    PressureCurve curve = usualCurve(); curve.setpoints = adaptiveSetpoints(); sc.showPressureGraph(curve, curve.count); redraw(sc); save("auto-result"); }
+    PressureCurve curve = usualCurve(); curve.setpoints = adaptiveSetpoints(); sc.showPressureGraph(curve); redraw(sc); save("auto-result"); }
   // The same coffee shown again later: its number in the journal and its profile over the graph
   { ScreenRig sc; ready(sc); sc.showVolumeInGrams(true); sc.showPastCoffee(364, 31, true, 245, "Const Flow");
-    PressureCurve curve = usualCurve(); sc.showPressureGraph(curve, curve.count); redraw(sc); save("past-coffee"); }
+    PressureCurve curve = usualCurve(); sc.showPressureGraph(curve); redraw(sc); save("past-coffee"); }
   { ScreenRig sc; ready(sc); sc.showExtractionStarted(); sc.showFlush(401, 4, true, true); sc.showArcProgress(0.2f); redraw(sc); save("auto-flushing"); }
   // The level of the tank in the drop, with its sensor: the percentage, or the drop that fills
   for (int16_t look : {WATER_LOOK_NUMBER, WATER_LOOK_FILL}) {
