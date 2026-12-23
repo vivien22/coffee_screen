@@ -15,7 +15,7 @@ struct PastCoffee {
   bool ready = false;          // the one selected has been read: the values below are its own. Until then the screen keeps what it shows.
   uint8_t changes = 0;         // how many were read (wraps around): another count, another coffee to show
   bool grams = false;          // it was weighed by the scale: g, not ml
-  uint16_t volume = 0;         // in the cup, as its line of the journal has it (whole ml or g)
+  uint16_t volumeTenths = 0;   // in the cup, tenths of ml or of g, as its line of the journal has it
   uint16_t durationSeconds = 0;
   PressureCurve curve;         // its pressure, and the setpoint it followed
 };

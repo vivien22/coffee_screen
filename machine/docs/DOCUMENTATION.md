@@ -351,8 +351,9 @@ duration, the graph of its pressure and, in grey, its setpoint (asked by the use
 - The list: the extractions of the [journal](#the-journal-of-the-last-extractions) whose pressure curve is still in the data flash, of 10 s
   or more (`PAST_COFFEE_MIN_SECONDS`), whatever the profile. Without any, a turn to the left does nothing.
 
-Three things differ from the result: the weight is in whole grams (the journal keeps no tenths), the unit is the one the extraction
-started with (a scale lost on the way still gives g), and the weight and the battery of a scale that is connected are hidden meanwhile.
+A weighed coffee shows its weight to the tenth ("36.4 g"), a coffee counted by the flow sensors its volume in whole ml, as their results do.
+Two things differ from the result: the unit is the one the extraction started with (a scale lost on the way still gives g), and the weight
+and the battery of a scale that is connected are hidden meanwhile.
 
 The coffee is read once the turns have paused for `PAST_COFFEE_SETTLE_MS` (70 ms), so a quick turn reads only the one it stops on. The
 list, then the coffee (its pressures and its setpoints), are each read in a pass of their own (`PastCoffees`, entry `recall` of the line `TASKS`), then
@@ -375,7 +376,7 @@ after a no-water error), and a push of either button stops them.
 
 ### The journal of the last extractions
 
-The machine keeps in its EEPROM a **journal of the last 50 AUTO extractions** (a ring: the oldest one is overwritten). The MANUAL
+The machine keeps in its EEPROM a **journal of the last 49 AUTO extractions** (a ring: the oldest one is overwritten). The MANUAL
 extractions are not kept; an AUTO extraction is, whichever phase it ended in (pre-infusion included). It is there to understand an
 extraction that went wrong (a cup of 12 ml instead of 40): how it ended, and what the sensors counted. Nothing in the machine shows
 or uses it. One entry is made per extraction when its values are final (a few seconds after the stop, the water that still
@@ -390,7 +391,7 @@ temperature at the end is the one of that moment), so a power cut in the middle 
 | tgt, pre, wait | the settings it used: the target volume, the pre-infusion volume and the wait time |
 | duration | seconds from the start |
 | in, out, net | the water counted by the In and the Out sensor (ml), and In − Out |
-| loss, cup | the loss used, and the final volume shown: In − Out − loss |
+| loss, cup | the loss used, and the final volume in the cup, to the nearest tenth: In − Out − loss in ml, or the weight in g of an extraction weighed by the scale. A line read before 2026-12-23 has no decimal |
 | cal | the cup weight entered in the CAL parameter and validated (g = ml); written afterwards into the entry of that extraction, only if the weight was changed, otherwise nothing (0 in the EEPROM, not printed) |
 | delay | the delay of the stop before the target used (seconds of flow; 2.55 stands for 2.55 s or more, which only the delay of the scale reaches) |
 | temperatures | the temperature shown at the start of the extraction and when the entry was written (a few seconds after the end), °C |
@@ -549,7 +550,7 @@ without a valid record takes the values of its JSON (the layouts of before the r
 The answer of the machine is `JOURNAL`, one line per extraction, the last one first, then `END`:
 
 ```
-#12 TARGET  ended in RUN  tgt 60 pre 40 wait 5 | 27 s | in 102.3 out 54.1 net 48.2 loss 36.3 cup 12 cal 10 | delay 0.37 | 88 -> 91 C
+#12 TARGET  ended in RUN  tgt 60 pre 40 wait 5 | 27 s | in 102.3 out 54.1 net 48.2 loss 36.3 cup 11.9 cal 10 | delay 0.37 | 88 -> 91 C
 ```
 
 (`cal` only appears when a weight was entered.)
@@ -631,7 +632,7 @@ It writes `journal.html` (`-o` to change the name); open it in a browser.
 
 *The picture is the example (made up extractions), not a real machine.*
 
-An entry is 19 bytes, one byte per value (the In and Out volumes in tenths of ml on two bytes, the loss in whole ml, up to 255). The map of the EEPROM (8192 bytes; the layout is in
+An entry is 20 bytes, one byte per value (the In and Out volumes and the cup in tenths of ml, or of g, on two bytes, the loss in whole ml, up to 255). The map of the EEPROM (8192 bytes; the layout is in
 `src/core/storage/FlashMap.h`):
 
 | Addresses | Content |
@@ -639,7 +640,7 @@ An entry is 19 bytes, one byte per value (the In and Out volumes in tenths of ml
 | 0 .. 16 | the log of the restarts |
 | 22 .. 23 | the address of the newest curve (the head of the chain) |
 | 24 | the next slot of the journal |
-| 25 .. 974 | the 50 entries of the journal (19 bytes each) |
+| 25 .. 1004 | the 49 entries of the journal (20 bytes each) |
 | 1024 .. 1151 | what the machine LEARNED: the stop delay of the scale, then for each profile its stop delay, its loss, its loss from 1 bar and its first drop (12 bytes per slot) |
 | 1152 .. 8063 | the curves: records of variable length one after the other (6 bytes of header, then 6 to 8 bytes per sample) |
 | 8064 .. 8191 | the SETTINGS: those of the machine, those of the phone, the zero of the pressure and the pressure of the OPV, the values of each profile (8 bytes per slot) |
@@ -868,7 +869,8 @@ heater and the arc use In - Out as before.
 - **The screen is the display of the scale:** while weights arrive (a gap of `WEIGHT_DISPLAY_TIMEOUT_MS` = 2 s ends it) the
   volume field shows the weight of the scale as it is, to the tenth, negative too ("36.4 g", "-152.3 g"; small digits from
   100 g, no decimal from 1000 g): at rest, during the extraction and after it. Tare the scale (button of the app) to read the
-  coffee alone. The target is shown while it is set: in the settings mode, and `WEIGHT_TARGET_SHOW_MS` = 2 s after a turn of
+  coffee alone. If the scale goes while the result of a weighed coffee is shown, the weight of that coffee takes its place, to the tenth
+  too. The target is shown while it is set: in the settings mode, and `WEIGHT_TARGET_SHOW_MS` = 2 s after a turn of
   the encoder. The countdown of the pre-infusion in ml (tag PRE), the settings and the steaming screen keep their place. The
   extraction is still stopped on the weight counted from its start; the journal and the loss use that.
 - **The anticipation** is at most `SCALE_ANTICIPATION_MAX_G` = 20 g (8 g at first: water tests ran 6 g over every time).

@@ -1007,8 +1007,9 @@ static void journal(){
   for(int i=0;i<40;i++){ t+=100; m.update(); }
   CHECK(j.read(0,e) && e.reason==END_TARGET && e.phase==EXTRACTION_RUNNING && e.sequence==0);
   CHECK(e.target==profileVolumeMl() && e.preinfusion==0 && e.wait==0 && e.duration>=(profileVolumeMl()+DEFAULT_LOSS_ML)/3-2 && e.duration<=(profileVolumeMl()+DEFAULT_LOSS_ML)/3+2 && e.outTenths==0 && e.loss==(uint8_t)(DEFAULT_LOSS_ML+0.5f));
-  CHECK(e.cup>=profileVolumeMl()-1 && e.cup<=profileVolumeMl()+2 && e.delay100>0 && e.tempStart>=85 && e.tempStart<=90 && e.tempEnd>=85 && e.tempEnd<=90);
-  { const float cup=(e.inTenths-e.outTenths)/10.0f-e.loss; CHECK(cup>e.cup-1.0f && cup<e.cup+1.0f); }   // the volumes add up: cup = In - Out - loss
+  CHECK(e.cupTenths>=(profileVolumeMl()-1)*10 && e.cupTenths<=(profileVolumeMl()+2)*10 && e.cupTenths==extractionOf(m).volumeTenths() && e.delay100>0 && e.tempStart>=85 && e.tempStart<=90 && e.tempEnd>=85 && e.tempEnd<=90);
+  { const float cup=(e.inTenths-e.outTenths)/10.0f-e.loss, kept=e.cupTenths/10.0f; CHECK(cup>kept-1.0f && cup<kept+1.0f); }   // the volumes add up: cup = In - Out - loss
+  CHECK(fabsf(extractionOf(m).netVolumeMl()-extractionOf(m).loss()-e.cupTenths/10.0f)<=0.051f);   // to the NEAREST tenth: nothing cut
   CHECK(!j.read(1,e));
   for(int i=0;i<50;i++){ t+=100; m.update(); } CHECK(!j.read(1,e));    // written once
   // the curve of the flow In and Out of that extraction: in the curve ring, with the sequence of its entry; it adds up to the volumes
@@ -1026,7 +1027,7 @@ static void journal(){
   pressStart(m); t0=t;
   for(int i=0;i<15;i++){ t+=100; flowOf(m).in=(t-t0)*0.003f; m.update(); }
   pressStart(m); for(int i=0;i<40;i++){ t+=100; m.update(); }
-  CHECK(j.read(0,e) && e.reason==END_USER && e.phase==EXTRACTION_RUNNING && e.sequence==1 && e.cup<profileVolumeMl()-20);
+  CHECK(j.read(0,e) && e.reason==END_USER && e.phase==EXTRACTION_RUNNING && e.sequence==1 && e.cupTenths<(profileVolumeMl()-20)*10);
   // 3. no water: the pump runs, nothing counted: paused, no line yet; the start button makes it go on, then the button ends it
   pressStart(m);
   for(int i=0;i<80;i++){ t+=100; m.update(); }
@@ -1065,7 +1066,7 @@ static void journal(){
   for(int i=0;i<10;i++){ t+=100; flowOf(m).in=flowOf(m).in+0.3f; m.update(); }
   pressStart(m); for(int i=0;i<40;i++){ t+=100; m.update(); }   // stopped in the main phase
   CHECK(j.read(0,e) && e.reason==END_USER && e.phase==EXTRACTION_RUNNING && e.preinfusion==10 && e.sequence==6 && j.read(6,e) && !j.read(7,e));
-  // 7. the ring keeps the last JOURNAL_COUNT (50): more extractions (quick ones) than it holds, the oldest ones go
+  // 7. the ring keeps the last JOURNAL_COUNT (49): more extractions (quick ones) than it holds, the oldest ones go
   for(int n=0;n<110;n++){
     pressStart(m); for(int i=0;i<15;i++){ t+=100; m.update(); }
     pressStart(m); for(int i=0;i<30;i++){ t+=100; m.update(); }   // stopped in the pre-infusion
@@ -1267,7 +1268,7 @@ static void weighed(){
   const float expected=loss+SCALE_CALIBRATION_GAIN*(measured-loss);
   CHECK(std::fabs(extractionOf(m).loss()-expected)<0.01f);
   { const float saved=SettingsStore().load().loss; CHECK(std::fabs(saved-expected)<0.01f); }   // ADDR_LOSS: written a moment later
-  JournalEntry e; CHECK(journalOf(m).journal().read(0,e) && e.cal==extractionOf(m).volumeMl() && e.cup==extractionOf(m).volumeMl());
+  JournalEntry e; CHECK(journalOf(m).journal().read(0,e) && e.cal==extractionOf(m).volumeMl() && e.cupTenths==extractionOf(m).volumeTenths() && fabsf(e.cupTenths/10.0f-cup)<=0.5f);
   const float learned=cupOf(m).scaleStopDelaySeconds();
   CHECK(learned>SCALE_STOP_DELAY_DEFAULT_S);                              // 3 g at 2 g/s = 1.5 s: it moved toward it
   { CoffeeMachine m2; t+=1000; m2.begin(); CHECK(cupOf(m2).scaleStopDelaySeconds()==learned); }
@@ -1279,6 +1280,9 @@ static void weighed(){
     const int pc=curvePressureCount(cn,cp);   // the weight comes after the pressure
     float sum=0; for(int i=0;i<curveWeightCount(cn);i++) sum+=(int8_t)cb[2*cn+pc+i]/10.0f;
     CHECK(std::fabs(sum-cup)<1.0f); }
+  // the scale is switched off while the result is shown: the weight of the coffee stays, still to the tenth
+  for(int i=0;i<300;i++){ t+=10; m.update(); }
+  CHECK(resultShown(m) && !m.snapshot().scaleShown && volumeInGrams(screenOf(m)) && weightTenthsShown(screenOf(m))==extractionOf(m).volumeTenths() && weightShown(screenOf(m)));
   // at rest too; a turn at rest shows the name of the profile for a moment, then the weight comes back
   for(int i=0;i<3500;i++){ t+=10; weigh(); m.update(); }
   CHECK(weightTenthsShown(screenOf(m))!=ScreenController::NO_WEIGHT);
@@ -2525,11 +2529,11 @@ static void setpointUnderGraph(){
 }
 
 // A coffee written in the journal as the machine would, without making it: its pressures go from bar0 (tenths) up by one, 50 times, and again
-static void journalCoffee(uint8_t seconds,uint16_t samplesOf,uint8_t bar0,uint8_t cup,bool weighed=false){
+static void journalCoffee(uint8_t seconds,uint16_t samplesOf,uint8_t bar0,uint16_t cupTenths,bool weighed=false){
   static uint8_t samples[CURVE_BYTES]; Journal j; JournalEntry e; memset(&e,0,sizeof(e));
-  e.reason=END_TARGET; e.phase=EXTRACTION_RUNNING; e.duration=seconds; e.cup=cup; e.weighed=weighed; e.pressure=1;
+  e.reason=END_TARGET; e.phase=EXTRACTION_RUNNING; e.duration=seconds; e.cupTenths=cupTenths; e.weighed=weighed; e.pressure=1;
   memset(samples,3,sizeof(samples)); for(uint16_t i=0;i<samplesOf;i++) samples[2*samplesOf+i]=(uint8_t)(bar0+i%50);
-  for(uint16_t i=0;i<samplesOf;i++) samples[(3+weighed)*samplesOf+i]=cup;   // its setpoint: another one for each coffee
+  for(uint16_t i=0;i<samplesOf;i++) samples[(3+weighed)*samplesOf+i]=(uint8_t)wholeOfTenths(cupTenths);   // its setpoint: another one for each coffee
   const uint8_t sequence=j.add(e); j.beginCurve(sequence,samples,samplesOf,weighed,true,false,true); j.flushCurve();
 }
 
@@ -2560,7 +2564,8 @@ static void pastCoffees(){
   };
   const auto shows=[&](CoffeeMachine&m,int volume,int seconds,const char*graph,bool grams=false){
     const bool ok=m.snapshot().pastCoffee.open && m.snapshot().pastCoffee.ready && volumeShown(screenOf(m))==volume && durationShown(screenOf(m))==seconds &&
-                  !resultShown(m) && !screenOf(m).profileScreen() && lastGraph()==graph && m.snapshot().pastCoffee.grams==grams;
+                  !resultShown(m) && !screenOf(m).profileScreen() && lastGraph()==graph && m.snapshot().pastCoffee.grams==grams &&
+                  (grams ? weightTenthsShown(screenOf(m))==424 : !weightShown(screenOf(m)));   // a weighed one to the tenth, one counted in whole ml
     if(!ok) printf("shows %d %d %s (open %d)\n",volumeShown(screenOf(m)),durationShown(screenOf(m)),lastGraph().c_str(),m.snapshot().pastCoffee.open);
     return ok;
   };
@@ -2576,13 +2581,13 @@ static void pastCoffees(){
     turn(m,1); run(m,200); CHECK(settings(m).profile==1); run(m,SETTINGS_SAVE_DELAY_MS+4000); CHECK(atRest(m)); }
 
   // ---- five coffees, one of them a false start
-  journalCoffee(25,50,10,31); journalCoffee(40,80,20,42,true); journalCoffee(5,10,30,3); journalCoffee(30,60,30,33); journalCoffee(35,70,40,35);
+  journalCoffee(25,50,10,312); journalCoffee(40,80,20,424,true); journalCoffee(5,10,30,30); journalCoffee(30,60,30,328); journalCoffee(35,70,40,350);
   const char *const newest="graph(70,70,59) asked(35)", *const second="graph(60,60,39) asked(33)", *const third="graph(80,80,49) asked(42)", *const oldest="graph(50,50,59) asked(31)";
   CoffeeMachine m; t+=1000; m.begin(); run(m,2000); reads=graphs=0; calls.clear();
   turn(m,-1); run(m,300); CHECK(shows(m,35,35,newest) && reads==2 && graphs==1 && !rowDrawn());   // the list, the coffee
   turn(m,-1); run(m,300); CHECK(shows(m,33,30,second) && reads==3 && graphs==2);
   calls.clear(); turn(m,-1); run(m,300); CHECK(shows(m,42,40,third,true));   // (the false start is skipped)
-  { bool g=false; for(auto&c:calls) { int a,b,k,d; if(sscanf(c.c_str(),"vol(%d,%d,%d,%d)",&a,&b,&k,&d)==4 && a==42 && k==PHASE_TAG_GRAMS) g=true; } CHECK(g); }
+  { bool g=false; for(auto&c:calls) { int a,b,k,d; if(sscanf(c.c_str(),"vol(%d,%d,%d,%d)",&a,&b,&k,&d)==4 && a==424 && k==PHASE_TAG_WEIGHT) g=true; } CHECK(g); }
   turn(m,-1); run(m,300); CHECK(shows(m,31,25,oldest));
   { const int r=reads,g=graphs; turn(m,-1); run(m,300); CHECK(shows(m,31,25,oldest) && reads==r && graphs==g); }   // no other: it stays
   // back towards the most recent one, then the rest screen: the end of that gesture does not open the profiles, the next one does
@@ -2652,11 +2657,11 @@ static void pastCoffees(){
     while(t-t0<seconds*1000){ flowOf(m).in+=0.01f; flowOf(m).rate=300; passWithPressure(m,min((t-t0)*0.002f,6.0f)); }
     pressStart(m); flowOf(m).rate=0;
   };
-  journalCoffee(35,70,40,35);   // (the starts above are in the journal, too short for the list)
+  journalCoffee(35,70,40,350);   // (the starts above are in the journal, too short for the list)
   brew(15); passWithPressure(m,1); turn(m,-1); passWithPressure(m,1); CHECK(m.snapshot().settlePending && !m.snapshot().pastCoffee.open && resultShown(m));   // not while the drops are counted
   for(int i=0;i<300;i++) passWithPressure(m,1); CHECK(resultShown(m)); const int own=m.snapshot().pressureCurve.count, cup=extractionOf(m).volumeMl(), seconds=(int)extractionOf(m).durationSeconds();
   const std::string result=lastGraph();
-  turn(m,-1); run(m,400); { const PastCoffee&p=m.snapshot().pastCoffee; CHECK(p.open && p.ready && p.volume==35 && p.durationSeconds==35 && p.curve.count==70 && !resultShown(m)); }
+  turn(m,-1); run(m,400); { const PastCoffee&p=m.snapshot().pastCoffee; CHECK(p.open && p.ready && p.volumeTenths==350 && p.durationSeconds==35 && p.curve.count==70 && !resultShown(m)); }
   turn(m,1); run(m,400); CHECK(shows(m,cup,seconds,result.c_str()) && m.snapshot().pastCoffee.curve.count==own);   // exactly the graph of its result
   turn(m,1); run(m,400); CHECK(atRest(m)); run(m,600);
   // to the right over the result: the profiles, as before

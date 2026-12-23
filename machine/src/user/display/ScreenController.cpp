@@ -578,10 +578,10 @@ void ScreenController::showReady() {
   fadeToValues(draft_->readyVolume(), draft_->readyDuration(), volumeInGrams_, weightTenths_, battery_);
 }
 
-void ScreenController::showPastCoffee(uint16_t volume, uint16_t durationSeconds, bool grams) {
+void ScreenController::showPastCoffee(uint16_t volumeTenths, uint16_t durationSeconds, bool grams) {
   graph_.redraw();
   finishFades();   // from one coffee to the next: a row that was fading shows its final look, the next fade starts from it
-  fadeToValues((int16_t)volume, (int16_t)durationSeconds, grams, NO_WEIGHT, NO_BATTERY);
+  fadeToValues((int16_t)((volumeTenths + 5) / 10), (int16_t)durationSeconds, grams, grams ? (int16_t)volumeTenths : NO_WEIGHT, NO_BATTERY);
 }
 
 // The volume and the duration of something that does not run, no tag

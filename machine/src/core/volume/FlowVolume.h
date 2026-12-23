@@ -54,7 +54,7 @@ class FlowVolume : public Volume {
     float inMl() override { return flow_.getVolumeIn(); }
     float outMl() override { return flow_.getVolumeOut(); }
 
-    uint16_t cupMl(bool manual) override;
+    uint16_t cupTenths(bool manual) override;
     float cupLiveMl(bool manual) override;
 
     // Water that does not end in the cup (ml), the setting of the user corrected by CAL: only this source has a loss

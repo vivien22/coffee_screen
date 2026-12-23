@@ -315,6 +315,11 @@ entries: add the new one and mark the old one superseded.
   out of those blocks. `test_machine` (`flashOfManyExtractions`) now follows every write of whole extractions until the ring has
   turned: no byte of the settings changes, nothing lands outside the zones, and only the curve touches the block of the settings
   (2 extractions of 16 in the test).
+- **2026-12-23, decided by the user: the cup to the tenth, in ONE field.** `cupTenths`, 16 bits in tenths of ml or of g, rounded to the
+  nearest, never cut (it was a byte of whole ml), like the volumes In and Out: no tenths kept apart from their number. The entry is 20
+  bytes, so 49 entries fit the block in place of 50 (25..1004). `j` prints it with one decimal for ml and g alike. The volume shown,
+  the journal and the recall come from that one number: the whole ml on the screen are the tenths rounded. `cal` stays one byte of whole
+  grams: it is typed in whole grams, and for a weighed extraction it is only a copy of the cup.
 
 ## 7. Console, phone, bridge and app
 
@@ -577,7 +582,8 @@ entries: add the new one and mark the old one superseded.
   one of "the previous coffee" (a pressure curve, 10 s or more, any profile); empty, a left turn does nothing. The other gestures close
   the recall and do what they do at rest. Nothing says which coffee it is. The rows fade as at a return to ready, the graph does not.
   A turn to the right opens the profile screen only `PAST_COFFEE_TURN_END_MS` (500 ms) after the clicks that closed the recall. A result
-  left for a recall does not come back. The weight is in whole grams, as the journal keeps it.
+  left for a recall does not come back. The weight is in whole grams, as the journal keeps it (superseded the same day: to the tenth, the
+  journal keeps it now, section 6).
 - **2026-12-23, decided by the user after a try on the machine: the grey area is the SETPOINT of the pressure** of the coffee shown,
   sample by sample, in place of the previous coffee, which is drawn nowhere any more (result and recall). Same look, under the dotted
   line and under the measured pressure. The time axis is the one of the coffee shown. No grey where no phase regulates the pressure: none

@@ -74,7 +74,7 @@ void PastCoffees::readSelected() {
     return;
   }
   coffee_.grams = line.weighed;
-  coffee_.volume = line.cup;
+  coffee_.volumeTenths = line.cupTenths;
   coffee_.durationSeconds = line.duration;
   coffee_.changes++;
   next_ = READ_NOTHING;

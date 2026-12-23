@@ -165,10 +165,10 @@ class ScreenController {
     // In MANUAL mode the volume is 0 (no target).
     void showReady();
 
-    // A past coffee, as its result: its volume and its duration, no tag; grams: it was weighed. The rows that change fade; the graph is given
+    // A past coffee, as its result: its volume and its duration, no tag; grams: it was weighed, shown to the tenth ("36.4 g"). The rows that change fade; the graph is given
     // by showPressureGraph(), as the one of a result. What the scale says now (weight, battery) leaves the volume field: the caller
     // gives none of them while it is shown.
-    void showPastCoffee(uint16_t volume, uint16_t durationSeconds, bool grams);
+    void showPastCoffee(uint16_t volumeTenths, uint16_t durationSeconds, bool grams);
 
     // Flush: the "FLUSH" tag is shown after the duration. While waiting for the push the duration is
     // the one of the extraction; while flushing it counts down the seconds left in the flush and

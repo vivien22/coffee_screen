@@ -13,11 +13,12 @@
 #include <stdint.h>
 #include "../../common/config/Config.h"
 #include "../storage/Journal.h"   // EndReason
+#include "../volume/Volume.h"     // wholeOfTenths()
 
 struct ExtractionOutcome {
-  uint16_t volumeMl = 0;          // estimated volume in the cup
+  uint16_t volumeTenths = 0;      // estimated volume in the cup, in tenths of ml (of g when it was weighed)
   uint16_t durationSeconds = 0;   // from the push that started it, the pre-infusion included, the pauses left out
-  float netMl = 0.0f;             // In - Out when volumeMl was last computed
+  float netMl = 0.0f;             // In - Out when volumeTenths was last computed
   float finalInMl = 0.0f;         // In and Out when the volume was last made final (the stop, then the water after it)
   float finalOutMl = 0.0f;
 
@@ -33,7 +34,7 @@ struct ExtractionOutcome {
   // A new extraction starts. The phase of the last end and `settled` are LEFT as they are: the first is written with the next
   // reason; the second is given once to whoever asks, and one that nobody took stays true across the start.
   void begin() {
-    volumeMl = 0;
+    volumeTenths = 0;
     durationSeconds = 0;
     netMl = 0.0f;
     finalInMl = finalOutMl = 0.0f;
@@ -57,6 +58,6 @@ struct ExtractionOutcome {
   // Not a MANUAL one, not one that went on in a degraded way (its loss says nothing of a normal one), not one whose count after the
   // stop was cut short (a few grams short of the cup), not one whose cup was estimated (the scale disturbed).
   bool calibratable(bool manual, bool estimated) const {
-    return finishedNormally && !manual && !degraded && !settleCut && !estimated && volumeMl >= CALIBRATION_MIN_ML;
+    return finishedNormally && !manual && !degraded && !settleCut && !estimated && wholeOfTenths(volumeTenths) >= CALIBRATION_MIN_ML;
   }
 };

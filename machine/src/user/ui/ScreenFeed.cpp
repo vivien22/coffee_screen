@@ -82,8 +82,9 @@ bool ScreenFeed::showPastCoffee(const MachineSnapshot &s) {
     pastShown_ = true;
     pastSeen_ = past.changes;
     pastGrams_ = past.grams;
+    pastTenths_ = past.volumeTenths;
     resultShown_ = false;
-    screen_.showPastCoffee(past.volume, past.durationSeconds, past.grams);
+    screen_.showPastCoffee(past.volumeTenths, past.durationSeconds, past.grams);
   }
 
   const bool over = pastShown_ && !past.open;
@@ -117,10 +118,11 @@ void ScreenFeed::showExtraction(const MachineSnapshot &s) {
 
   // The unit of the volume: "g" while the volume shown is a weight. An extraction (and its result, also during the flush after it):
   // weighed by the scale to its end or not. At rest: the scale is there, so the target is a weight. The warm up counts the water (ml).
+  const bool result = !extracting ? resultShown_ : flush && resultBeforeFlush_;
   bool grams;
   if (extracting && !flush) {
     grams = s.weighed;
-  } else if (resultShown_ || (flush && resultBeforeFlush_)) {
+  } else if (result) {
     grams = s.weighed;
   } else if (pastShown_) {
     grams = pastGrams_;
@@ -144,9 +146,13 @@ void ScreenFeed::showExtraction(const MachineSnapshot &s) {
   }
   const bool battery = scaleBatteryShown_ && !extracting && !input_.settingsMode() && !targetSet && !pastShown_;
   screen_.showScaleBattery(battery ? (int8_t)s.scaleBattery : ScreenController::NO_BATTERY);
-  if (s.scaleShown && !targetSet && !pastShown_) {   // (a past coffee keeps its own weight)
+  if (pastShown_) {
+    screen_.showWeight(pastGrams_ ? (int16_t)pastTenths_ : ScreenController::NO_WEIGHT);   // its own weight, not the one of the scale
+  } else if (s.scaleShown && !targetSet) {
     const float weight = constrain(s.scaleGrams, -3000.0f, 3000.0f);
     screen_.showWeight((int16_t)(weight * 10.0f + (weight < 0 ? -0.5f : 0.5f)));
+  } else if (result && s.weighed && !targetSet) {
+    screen_.showWeight((int16_t)s.volumeTenths);   // the scale has gone: the weight of the coffee, to the tenth too
   } else {
     screen_.showWeight(ScreenController::NO_WEIGHT);
   }

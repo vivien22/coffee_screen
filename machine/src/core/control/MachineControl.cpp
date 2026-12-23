@@ -215,7 +215,7 @@ void MachineControl::captureJournal() {
   v.inMl = extraction_.volumeInMl();
   v.outMl = extraction_.volumeOutMl();
   v.lossMl = extraction_.loss();
-  v.cupMl = extraction_.volumeMl();
+  v.cupTenths = extraction_.volumeTenths();
   v.stopDelaySeconds = cup_.stopDelaySeconds();
   v.tempEnd = (uint8_t)(int)(temperature_.celsius() - settings_.tempOffset);
   v.slowPassUs = slowPassUs_;
@@ -300,6 +300,7 @@ void MachineControl::takeSnapshot(uint32_t now) {
   s.settlePending = extraction_.settlePending();
   s.noWaterError = extraction_.hasNoWaterError();
   s.volumeMl = extraction_.volumeMl();
+  s.volumeTenths = extraction_.volumeTenths();
   s.durationSeconds = extraction_.durationSeconds();
   s.phaseSecondsLeft = extraction_.phaseSecondsLeft();
   s.preinfusionMlLeft = extraction_.preinfusionMlLeft();

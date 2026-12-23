@@ -5,7 +5,7 @@
 #include "TestSupport.h"
 
 static ExtractionOutcome good() {
-  ExtractionOutcome o; o.finishedNormally = true; o.volumeMl = CALIBRATION_MIN_ML; return o;
+  ExtractionOutcome o; o.finishedNormally = true; o.volumeTenths = CALIBRATION_MIN_ML * 10; return o;
 }
 
 int main() {
@@ -19,7 +19,7 @@ int main() {
     o.completed = o.degraded = o.settleCut = o.settled = true; o.endedBy(END_TARGET, 3);
     o.begin();
     CHECK(o.settled);                                                              // not taken yet: it stays
-    CHECK(o.volumeMl == 0 && o.durationSeconds == 0 && o.netMl == 0 && o.finalInMl == 0 && o.finalOutMl == 0);
+    CHECK(o.volumeTenths == 0 && o.durationSeconds == 0 && o.netMl == 0 && o.finalInMl == 0 && o.finalOutMl == 0);
     CHECK(o.endReason == END_NONE && o.endPhase == 3 && !o.finishedNormally && !o.completed && !o.degraded && !o.settleCut);
     o.endedBy(END_USER, 1); CHECK(o.endReason == END_USER && o.endPhase == 1); }   // and the next reason is taken
 
@@ -30,7 +30,7 @@ int main() {
     ExtractionOutcome o = good(); o.finishedNormally = false; CHECK(!o.calibratable(false, false));   // an abort, an error
     o = good(); o.degraded = true; CHECK(!o.calibratable(false, false));                              // a pause, an "Auto" timeout
     o = good(); o.settleCut = true; CHECK(!o.calibratable(false, false));                             // the count after the stop cut short
-    o = good(); o.volumeMl = CALIBRATION_MIN_ML - 1; CHECK(!o.calibratable(false, false)); }          // too little to learn from
+    o = good(); o.volumeTenths = CALIBRATION_MIN_ML * 10 - 10; CHECK(!o.calibratable(false, false)); }          // too little to learn from
 
   printf(fails ? "%d FAIL\n" : "ALL OK\n", fails); return fails != 0;
 }

@@ -324,7 +324,7 @@ int main() {
       r.weigh(120.0f); r.weigh(120.1f);
       CHECK(r.v.tareGrams() == 120.0f && std::fabs(r.v.cupLiveMl(false) - 0.1f) < LIVE_TOL);
       r.weigh(0.0f);
-      CHECK(!r.v.disturbed() && r.v.healthy() && r.v.tareGrams() == 0.0f && r.v.cupLiveMl(false) == 0.0f && r.v.cupMl(false) == 0);
+      CHECK(!r.v.disturbed() && r.v.healthy() && r.v.tareGrams() == 0.0f && r.v.cupLiveMl(false) == 0.0f && wholeOfTenths(r.v.cupTenths(false)) == 0);
       CHECK(r.v.cupRateMlPerSec() == 0.0f);
       // the cup fills (0.2 g more every 150 ms): the flow of the weight is made of the weights since the tare alone (with those before it, the window
       // of 1 s would give about -120 g/s), and the cup carried on between two samples never goes back
@@ -338,7 +338,7 @@ int main() {
         CHECK(r.v.cupLiveMl(false) >= last - LIVE_TOL && r.v.cupLiveMl(false) <= 0.2f * i + 0.3f);
         last = r.v.cupLiveMl(false);
       }
-      CHECK(worst == 0.0f && std::fabs(r.v.cupRateMlPerSec() - 0.2f / 0.150f) < 0.05f && r.v.cupMl(false) == 6);
+      CHECK(worst == 0.0f && std::fabs(r.v.cupRateMlPerSec() - 0.2f / 0.150f) < 0.05f && wholeOfTenths(r.v.cupTenths(false)) == 6);
       // only once: the scale tared again later in the window is a weight that falls
       Rig again(120.0f);
       again.v.expectTare(t);
@@ -409,7 +409,7 @@ int main() {
       Rig r(120.0f);
       r.v.expectTare(t);
       for (int i = 1; i <= 40; i++) { r.weigh(120.0f + 0.2f * i); CHECK(!r.v.disturbed()); }
-      CHECK(r.v.tareGrams() == 120.0f && r.v.cupMl(false) == 8 && std::fabs(r.v.cupRateMlPerSec() - 2.0f) < 0.1f);
+      CHECK(r.v.tareGrams() == 120.0f && wholeOfTenths(r.v.cupTenths(false)) == 8 && std::fabs(r.v.cupRateMlPerSec() - 2.0f) < 0.1f);
     }
     // the tare comes after the window: the cup taken away (disturbed, the cup estimated; lost after SCALE_DISTURB_MAX_MS)
     {
@@ -440,7 +440,7 @@ int main() {
       r.weigh(0.0f);
       CHECK(r.v.tareGrams() == 120.0f && r.v.settle(t) && !r.v.settlePending());
       r.weigh(0.0f);
-      CHECK(r.v.cupMl(false) == 0 && std::fabs(r.v.cupLiveMl(false) - 0.3f) < LIVE_TOL);
+      CHECK(wholeOfTenths(r.v.cupTenths(false)) == 0 && std::fabs(r.v.cupLiveMl(false) - 0.3f) < LIVE_TOL);
     }
   }
 

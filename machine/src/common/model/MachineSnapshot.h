@@ -39,7 +39,8 @@ struct MachineSnapshot {
   bool weighed = false;             // the volume is the weight of the scale (the current or the last extraction)
   bool settlePending = false;       // the water that comes after the stop is still counted
   bool noWaterError = false;        // the drop blinks (no water, a pause, the overpressure)
-  uint16_t volumeMl = 0;            // in the cup (ml or g), as the screen shows it
+  uint16_t volumeMl = 0;            // in the cup (ml or g), whole
+  uint16_t volumeTenths = 0;        // the same in tenths: the result of a weighed extraction shows it
   uint16_t durationSeconds = 0;
   uint16_t phaseSecondsLeft = 0;    // the wait of the pre-infusion, the flush
   uint16_t preinfusionMlLeft = 0;

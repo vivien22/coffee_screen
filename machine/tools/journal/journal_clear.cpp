@@ -1,4 +1,4 @@
-// journal_clear: erases the journal of the last extractions and their flow curves (EEPROM addresses 24 to 974 and 1152 to 8063, storage/FlashMap.h) and nothing else: the
+// journal_clear: erases the journal of the last extractions and their flow curves (EEPROM addresses 24 to 1004 and 1152 to 8063, storage/FlashMap.h) and nothing else: the
 // settings, what the machine learned and the log of the restarts are not touched. Flash it with: pio run -e journal_clear -t upload, then flash the machine again:
 // pio run -t upload. Needed once when the layout of the journal or of the curves changes (the old ones would be misread).
 #include <Arduino.h>

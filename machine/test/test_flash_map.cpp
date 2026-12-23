@@ -302,7 +302,7 @@ static void testReadBack() {
   const Journal journal;
   JournalEntry entry = {};
   entry.reason = END_TARGET;   // END_NONE is an empty slot
-  entry.cup = 36;
+  entry.cupTenths = 364;
   for (int i = 0; i < JOURNAL_COUNT; i++) journal.add(entry);
 
   const Settings r = store.load();
@@ -318,7 +318,7 @@ static void testReadBack() {
     CHECK(store.loadProfileStopDelay(i) == 0.5f + 0.1f * i && store.loadBarLoss(i) == 2.0f + i && delay == 6.0f + i && volume == 10.0f + i);
   }
   CHECK(store.loadScaleStopDelay() == 1.25f && store.loadPressureZero() == 0.11f && store.loadOpvPressure() == 9.5f);
-  for (int i = 0; i < JOURNAL_COUNT; i++) CHECK(journal.read((uint8_t)i, entry) && entry.cup == 36);
+  for (int i = 0; i < JOURNAL_COUNT; i++) CHECK(journal.read((uint8_t)i, entry) && entry.cupTenths == 364);
 }
 
 // ----- A block lost (a power cut while it is erased): the other zones keep their values

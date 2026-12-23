@@ -1,5 +1,5 @@
 /*
-  Journal: the last JOURNAL_COUNT (50) AUTO extractions, kept in the EEPROM (a ring: the oldest one is overwritten). One entry per
+  Journal: the last JOURNAL_COUNT (49) AUTO extractions, kept in the EEPROM (a ring: the oldest one is overwritten). One entry per
   extraction, written when its values are final: how it ended and why, the volumes counted by the flow sensors, the final volume,
   the loss, the delay of the stop, the temperatures and the settings it used. The weight of the cup entered in the CAL parameter
   is added to the entry afterwards (setLastCal), only if it was changed: otherwise the field stays 0. The MANUAL extractions are not kept. It is read
@@ -8,7 +8,7 @@
   In the data flash (storage/FlashMap.h has the whole map, docs/flash_map.html its picture):
     22 .. 23              the address of the newest curve (uint16, the head of the chain)  CURVE_HEAD_ADDRESS
     24                    next slot of the journal (1 byte)                    JOURNAL_ADDRESS
-    25 .. 974             JOURNAL_COUNT (50) entries of 19 bytes (the first block: one operation per entry)
+    25 .. 1004            JOURNAL_COUNT (49) entries of 20 bytes (the first block: one operation per entry)
     1152 .. 8063          the curves (CURVE_ADDRESS .. CURVE_AREA_END): records of variable length one after the other, see below
   The curves (asked by the user 2026-12-06: everything of every curve kept, as many curves as fit): each curve is a RECORD, written just after the previous one; when it does not fit before the end of the
   area the next one starts again at its beginning, over the oldest ones. A record = a header of CURVE_HEADER_SIZE bytes (sequence of the
@@ -46,8 +46,8 @@ enum EndReason : uint8_t {
   END_OVERPRESSURE // the pressure reached PRESSURE_MAX_BAR (drivers/PressureSensor.h): the last value of the 3 bits of the field
 };
 
-// 19 bytes, written as they are (packed: the same size on every board), one byte per value (asked by the user 2026-12-08: as plain as
-// possible, rather than values packed in bits)
+// 20 bytes, written as they are (packed: the same size on every board), one field per value (asked by the user 2026-12-08: as plain as
+// possible, rather than values packed in bits). What is measured to the tenth is ONE number of tenths on 16 bits.
 struct __attribute__((packed)) JournalEntry {
   // ----- Which extraction, how it ended -----
   uint8_t sequence;      // number of the extraction, from 0, wraps at 256: gives the order
@@ -66,20 +66,20 @@ struct __attribute__((packed)) JournalEntry {
   uint16_t inTenths;     // water counted by the In sensor, in tenths of ml
   uint16_t outTenths;    // water counted by the Out sensor, in tenths of ml
   uint8_t loss;          // the loss (CAL) used, in ml, rounded (up to 255: LOSS_MAX_ML is 200)
-  uint8_t cup;           // final volume shown (ml): In - Out - loss
+  uint16_t cupTenths;    // final volume in the cup, in tenths of ml (In - Out - loss) or of g (weighed by the scale)
   uint8_t cal;           // the cup weight (g = ml) entered in CAL and validated, 0 = not entered
   uint8_t delay100;      // the delay of the stop before the target, in hundredths of a second of flow (255: 2.55 s or more)
   uint8_t tempStart;     // temperature shown at the start of the extraction (degrees C)
   uint8_t tempEnd;       // temperature shown when the entry was written (a few seconds after the end)
 };
-static_assert(sizeof(JournalEntry) == 19, "the layout of the journal in the data flash");
+static_assert(sizeof(JournalEntry) == 20, "the layout of the journal in the data flash");
 
 // The longest pass of the loop (CoffeeMachine::update(), the console included) while the pump ran, kept in the entry in steps of 2 ms (6 bits:
 // 0..126 ms, more is kept as 126). The line of the journal says it whenever it is not 0 (0 = no pump pass, or an entry before 2026-12-09).
 static const uint8_t SLOW_PASS_STEP_MS = 2;
 static const uint8_t SLOW_PASS_MAX_STEPS = 63;
 
-static const uint8_t JOURNAL_COUNT = 50;
+static const uint8_t JOURNAL_COUNT = 49;
 static const uint16_t CURVE_BYTES = 8 * CURVE_SAMPLES;         // the most data of one curve: In, Out, pressure, weight, pump, setpoint, temperature and heater
 static const uint8_t CURVE_HEADER_SIZE = 6;                    // sequence, number of samples, flags, previous record (2), checksum
 static const uint16_t CURVE_NONE = 0xFFFF;                     // no previous record (or a blank head)

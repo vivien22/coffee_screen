@@ -1,4 +1,4 @@
-// The journal of the last extractions (Journal.cpp): a ring of JOURNAL_COUNT (50) entries of 19 bytes in the EEPROM, the last one first.
+// The journal of the last extractions (Journal.cpp): a ring of JOURNAL_COUNT (49) entries of 20 bytes in the EEPROM, the last one first.
 #include <cstdio>
 #include <cstring>
 #include <cstdlib>
@@ -10,20 +10,20 @@
 static JournalEntry entry(uint8_t reason, uint16_t in) {
   JournalEntry e; memset(&e, 0, sizeof(e));
   e.reason = reason; e.phase = 3; e.target = 60; e.preinfusion = 40; e.wait = 5; e.duration = 27; e.inTenths = in; e.outTenths = 541;
-  e.loss = 145; e.cup = 12; e.delay100 = 37; e.tempStart = 88; e.tempEnd = 91;
+  e.loss = 145; e.cupTenths = 1234; e.delay100 = 37; e.tempStart = 88; e.tempEnd = 91;
   return e;
 }
 
 int main() {
   Journal j; JournalEntry e;
-  CHECK(sizeof(JournalEntry) == 19 && JOURNAL_COUNT == 50);
+  CHECK(sizeof(JournalEntry) == 20 && JOURNAL_COUNT == 49);
   // a blank EEPROM: nothing in the journal
   memset(EEPROM.mem, 0xFF, sizeof(EEPROM.mem));
   CHECK(!j.read(0, e) && !j.read(5, e) && !j.read(JOURNAL_COUNT, e));
   // one entry: all the fields come back, the sequence starts at 0
   j.add(entry(END_TARGET, 1023));
   CHECK(j.read(0, e) && e.reason == END_TARGET && e.phase == 3 && e.target == 60 && e.preinfusion == 40 && e.wait== 5 && e.duration == 27);
-  CHECK(e.inTenths == 1023 && e.outTenths == 541 && e.loss == 145 && e.cup == 12 && e.delay100 == 37 && e.tempStart == 88 && e.tempEnd == 91 && e.sequence == 0);
+  CHECK(e.inTenths == 1023 && e.outTenths == 541 && e.loss == 145 && e.cupTenths == 1234 && e.delay100 == 37 && e.tempStart == 88 && e.tempEnd == 91 && e.sequence == 0);
   CHECK(e.cal == 0);                                                     // CAL not entered
   CHECK(!j.read(1, e));                                                  // only one
   // three more: the last one first, the order is the one of the writes

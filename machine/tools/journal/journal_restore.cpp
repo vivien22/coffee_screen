@@ -9,7 +9,9 @@
 struct RestoredEntry {
   uint8_t reason, phase, target, preinfusion, wait, duration;
   uint16_t inTenths, outTenths;
-  uint8_t loss, cup, delay100, tempStart, tempEnd, cal;
+  uint8_t loss;
+  uint16_t cupTenths;
+  uint8_t delay100, tempStart, tempEnd, cal;
 };
 struct RestoredCurve {
   uint8_t sequence;
@@ -45,7 +47,7 @@ void setup() {
     e.inTenths = r.inTenths;
     e.outTenths = r.outTenths;
     e.loss = r.loss;
-    e.cup = r.cup;
+    e.cupTenths = r.cupTenths;
     e.delay100 = r.delay100;
     e.tempStart = r.tempStart;
     e.tempEnd = r.tempEnd;
