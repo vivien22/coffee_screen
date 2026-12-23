@@ -317,7 +317,7 @@ int main() {
     ScreenRig sc;
     ready(sc);
     sc.showExtractionStarted();
-    sc.showExtractionProgress(35, 27);
+    sc.showExtractionProgress(352, 27);
     run(sc, ROLL_DURATION_MS + 200);
     const Picture result = snapshot();
     CHECK(!sameIn(result, readyScreen, DURATION_ROW));
@@ -348,9 +348,9 @@ int main() {
     ScreenRig sc;
     ready(sc);
     sc.showExtractionStarted();
-    sc.showExtractionProgress(40, 27);
+    sc.showExtractionProgress(401, 27);
     run(sc, 400);
-    sc.showFlush(40, 5, true);
+    sc.showFlush(401, 5, true, true);
     CHECK(sc.animating());
     bool visibleThroughout = true;
     t++;

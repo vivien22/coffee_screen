@@ -130,9 +130,8 @@ class ScreenController {
     bool settingsRowHidden() const { return blinkPhase_ != BLINK_SHOWN; }   // not at full brightness (fading or hidden) (read by the tests only)
     bool compact() const { return compact_; }   // read by the tests only
     void showExtractionStarted(bool keepArc = false);   // keepArc: a warm up that goes on from a flush
-    void showExtractionProgress(uint16_t volumeMl, uint16_t durationSeconds);
-    // The final values of an extraction: the volume to the tenth, "36.5 ml" (or "36.4 g", see showVolumeInGrams())
-    void showResult(uint16_t volumeTenths, uint16_t durationSeconds);
+    // What an extraction, a wait or a warm up has counted is in tenths, "36.5 ml" (or "36.4 g", see showVolumeInGrams()); its final value too
+    void showExtractionProgress(uint16_t volumeTenths, uint16_t durationSeconds);
 
     // The progress arc around the screen (AUTO only): netMl is the water that went through the machine (In - Out); the arc is complete when it
     // reaches the target volume plus the loss. Call it on every pass of an extraction; the arc stays as it is after the last call and goes
@@ -161,7 +160,7 @@ class ScreenController {
     void showPreinfusion(uint16_t mlLeft, uint16_t durationSeconds);
 
     // Pre-infusion wait: the duration field counts down the seconds left, with the "WAIT" tag.
-    void showPreinfusionWait(uint16_t volumeMl, uint16_t secondsLeft);
+    void showPreinfusionWait(uint16_t volumeTenths, uint16_t secondsLeft);
 
     // Ready for the next extraction: the target volume and a duration of 0 s are shown, no tag.
     // In MANUAL mode the volume is 0 (no target).
@@ -178,7 +177,7 @@ class ScreenController {
     void showFlush(uint16_t volume, uint16_t secondsLeft, bool flushing, bool inTenths = false);
 
     // Warm up of the cup: the volume and the duration, the "WARM" tag blinking after the duration.
-    void showWarm(uint16_t volumeMl, uint16_t seconds);
+    void showWarm(uint16_t volumeTenths, uint16_t seconds);
 
     // No-water error: the drop icon blinks (DROP_BLINK_MS) while true, and is shown again when false.
     // Call it on every pass: it only acts when the value changes.
@@ -241,7 +240,7 @@ class ScreenController {
     // The tags of the duration field that blink while the water runs
     static bool blinkingTag(uint8_t tag) { return tag == PHASE_TAG_FLUSH || tag == PHASE_TAG_WARM; }
     void fadeToValues(int16_t volume, bool inTenths, int16_t duration, bool grams, int16_t weightTenths, int8_t battery);   // without tag
-    void showExtractionValues(uint16_t volumeValue, PhaseTag volumeTag, uint16_t durationValue, PhaseTag durationTag, bool inTenths = false);
+    void showExtractionValues(uint16_t volumeValue, PhaseTag volumeTag, uint16_t durationValue, PhaseTag durationTag, bool inTenths = true);
 
     const DraftView *draft_ = nullptr;   // the settings being edited and the parameter selected: the interface's, read only
     const Settings &settings() const { return draft_->settings(); }   // working values (may not be saved)
@@ -251,7 +250,7 @@ class ScreenController {
 
     // What each field shows
     int16_t volumeShown_ = 0;                       // written by setVolume(), with its unit:
-    bool volumeInTenths_ = false;                   // the volume of a result, in tenths; every other one (running, target, setting) is whole
+    bool volumeInTenths_ = false;                   // a volume counted is in tenths; one that is set (target, setting) or left to send (PRE) is whole
     int16_t durationShown_ = 0;
     PhaseTag volumeTagShown_ = PHASE_TAG_NONE;     // tag drawn in the volume field
     bool volumeInGrams_ = false;                    // see showVolumeInGrams()

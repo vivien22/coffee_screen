@@ -148,7 +148,7 @@
 #define VOLUME_ZONE_WIDTH             159
 #define VOLUME_ZONE_HEIGHT            49
 #define VOLUME_UNIT_DX                4     // offset of "ml" from the end of the number
-// "36.5 ml" (the result) is the widest value: 2 px further left and its unit closer, so that "99.9 ml" ends within the 100 px of the content
+// "36.5 ml" (an extraction, its result) is the widest value: 2 px further left and its unit closer, so that "99.9 ml" ends within the 100 px of the content
 #define VOLUME_TENTHS_X               82
 #define VOLUME_TENTHS_UNIT_DX         1
 // The profile screen (asked by the user 2026-12-06, variant B of the previews): a turn of the encoder to the right at rest replaces the whole screen

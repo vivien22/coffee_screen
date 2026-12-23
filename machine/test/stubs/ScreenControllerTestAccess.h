@@ -38,7 +38,7 @@ struct ScreenControllerTestAccess {
   static uint8_t arcShown(const ScreenController &screen) { return ProgressRingTestAccess::arcShown(screen.ring_); }     // segments drawn
   static bool holdArc(const ScreenController &screen) { return ProgressRingTestAccess::holdArc(screen.ring_); }          // the ring shows the hold of the encoder
   static int16_t volumeShown(const ScreenController &screen) { return screen.volumeShown_; }
-  static bool volumeInTenths(const ScreenController &screen) { return screen.volumeInTenths_; }   // volumeShown is in tenths: a result
+  static bool volumeInTenths(const ScreenController &screen) { return screen.volumeInTenths_; }   // volumeShown is in tenths: what was counted
   static int16_t durationShown(const ScreenController &screen) { return screen.durationShown_; }
   static PhaseTag durationTagShown(const ScreenController &screen) { return screen.durationTagShown_; }
   static PhaseTag volumeTag(const ScreenController &screen) { return screen.volumeTag(); }   // the tag of the volume field as it is drawn

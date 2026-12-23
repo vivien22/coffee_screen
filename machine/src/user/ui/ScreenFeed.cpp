@@ -109,7 +109,7 @@ void ScreenFeed::showExtraction(const MachineSnapshot &s) {
   // measure, in another state). First, with resultShown_ as the last pass left it: the end of the result, below, wins.
   const bool justSettled = wasSettling_ && !s.settlePending;
   if (justSettled && s.state == EXTRACTION_FINISHED && resultShown_) {
-    screen_.showResult(s.volumeTenths, s.durationSeconds);
+    screen_.showExtractionProgress(s.volumeTenths, s.durationSeconds);
   }
   wasSettling_ = s.settlePending;
 
@@ -156,7 +156,7 @@ void ScreenFeed::showExtraction(const MachineSnapshot &s) {
   if (flushJustEnded) {
     // End of the flush: what was on the screen comes back (the values of the last extraction for EXTRACTION_RESULT_DISPLAY_MS)
     if (resultBeforeFlush_) {
-      screen_.showResult(s.volumeTenths, s.durationSeconds);
+      screen_.showExtractionProgress(s.volumeTenths, s.durationSeconds);
     } else {
       screen_.showReady();
     }
@@ -181,7 +181,7 @@ void ScreenFeed::showExtraction(const MachineSnapshot &s) {
         break;
       case EXTRACTION_WARMING:
         // The water and the time as in AUTO, the tag WARM blinking
-        screen_.showWarm(s.volumeMl, s.durationSeconds);
+        screen_.showWarm(s.volumeTenths, s.durationSeconds);
         break;
       case EXTRACTION_PREINFUSION:
         // Millilitres left to send, with the "PRE" tag; the duration runs as usual
@@ -189,15 +189,12 @@ void ScreenFeed::showExtraction(const MachineSnapshot &s) {
         break;
       case EXTRACTION_PREINFUSION_WAIT:
         // Seconds left of the wait, with the "WAIT" tag
-        screen_.showPreinfusionWait(s.volumeMl, s.phaseSecondsLeft);
+        screen_.showPreinfusionWait(s.volumeTenths, s.phaseSecondsLeft);
         break;
       default:
-        // Main extraction (AUTO or MANUAL): the volume in whole ml. Once it stopped, its final values, to the tenth
-        if (extracting) {
-          screen_.showExtractionProgress(s.volumeMl, s.durationSeconds);
-        } else {
-          screen_.showResult(s.volumeTenths, s.durationSeconds);
-        }
+        // Main extraction (AUTO or MANUAL), or final values of an extraction that just stopped
+        // (the volume is counted again every VOLUME_PERIOD_MS: its tenths need no other limit to be drawn)
+        screen_.showExtractionProgress(s.volumeTenths, s.durationSeconds);
         break;
     }
   }

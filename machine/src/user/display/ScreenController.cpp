@@ -559,7 +559,7 @@ void ScreenController::showHeaterState(bool on) {
 // An extraction starts: volume and duration start again at 0, without tag.
 void ScreenController::showExtractionStarted(bool keepArc) {
   leaveProfileScreen();   // (the usual screen comes back with the fast fade, the values of the extraction on it)
-  setVolume(0);
+  setVolume(0, true);
   durationShown_ = 0;
   volumeTagShown_ = PHASE_TAG_NONE;
   durationTagShown_ = PHASE_TAG_NONE;
@@ -611,23 +611,19 @@ void ScreenController::fadeToValues(int16_t volume, bool inTenths, int16_t durat
 }
 
 // The next four functions give the screen the values of the phase in progress, each with its tag.
-// Main extraction: volume and elapsed time, no tag.
-void ScreenController::showExtractionProgress(uint16_t volumeMl, uint16_t durationSeconds) {
-  showExtractionValues(volumeMl, PHASE_TAG_NONE, durationSeconds, PHASE_TAG_NONE);
-}
-
-void ScreenController::showResult(uint16_t volumeTenths, uint16_t durationSeconds) {
-  showExtractionValues(volumeTenths, PHASE_TAG_NONE, durationSeconds, PHASE_TAG_NONE, true);
+// Main extraction (or the final values of a finished one): volume and elapsed time, no tag.
+void ScreenController::showExtractionProgress(uint16_t volumeTenths, uint16_t durationSeconds) {
+  showExtractionValues(volumeTenths, PHASE_TAG_NONE, durationSeconds, PHASE_TAG_NONE);
 }
 
 // Pre-infusion: the millilitres left to send, tag "PRE".
 void ScreenController::showPreinfusion(uint16_t mlLeft, uint16_t durationSeconds) {
-  showExtractionValues(mlLeft, PHASE_TAG_PREINFUSION, durationSeconds, PHASE_TAG_NONE);
+  showExtractionValues(mlLeft, PHASE_TAG_PREINFUSION, durationSeconds, PHASE_TAG_NONE, false);
 }
 
 // Pre-infusion wait: the seconds left, tag "WAIT".
-void ScreenController::showPreinfusionWait(uint16_t volumeMl, uint16_t secondsLeft) {
-  showExtractionValues(volumeMl, PHASE_TAG_NONE, secondsLeft, PHASE_TAG_PREINFUSION_WAIT);
+void ScreenController::showPreinfusionWait(uint16_t volumeTenths, uint16_t secondsLeft) {
+  showExtractionValues(volumeTenths, PHASE_TAG_NONE, secondsLeft, PHASE_TAG_PREINFUSION_WAIT);
 }
 
 // Flush: the tag "FLUSH" is fixed while waiting for the push, and blinks while flushing.
@@ -643,8 +639,8 @@ void ScreenController::showFlush(uint16_t volume, uint16_t secondsLeft, bool flu
 }
 
 // Warm up of the cup: the water and the time, the tag "WARM" blinking.
-void ScreenController::showWarm(uint16_t volumeMl, uint16_t seconds) {
-  showExtractionValues(volumeMl, PHASE_TAG_NONE, seconds, PHASE_TAG_WARM);
+void ScreenController::showWarm(uint16_t volumeTenths, uint16_t seconds) {
+  showExtractionValues(volumeTenths, PHASE_TAG_NONE, seconds, PHASE_TAG_WARM);
   tagBlink_.start();
 }
 
@@ -669,11 +665,7 @@ void ScreenController::showExtractionValues(uint16_t volumeValue, PhaseTag volum
     if (!(animate && fadeRow(ROW_VOLUME, before[0], false))) {
       dirty_ |= DIRTY_VOLUME;
     }
-  } else if (inTenths != volumeInTenths_) {
-    volumeRoll_ = DigitRoll();                        // (its frames would be drawn over the other look)
-    setVolume((int16_t)volumeValue, inTenths);
-    dirty_ |= DIRTY_VOLUME_NUMBER;                    // the unit follows the look of the field, as for the weight of the scale
-  } else if ((int16_t)volumeValue != volumeShown_) {
+  } else if ((int16_t)volumeValue != volumeShown_ || inTenths != volumeInTenths_) {
     volumeRoll_.request(volumeShown_);                // (a roll in progress ends at once, then the new one starts)
     setVolume((int16_t)volumeValue, inTenths);
     dirty_ |= DIRTY_VOLUME_NUMBER;

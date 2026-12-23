@@ -299,7 +299,6 @@ void MachineControl::takeSnapshot(uint32_t now) {
   s.weighed = extraction_.weighed();
   s.settlePending = extraction_.settlePending();
   s.noWaterError = extraction_.hasNoWaterError();
-  s.volumeMl = extraction_.volumeMl();
   s.volumeTenths = extraction_.volumeTenths();
   s.durationSeconds = extraction_.durationSeconds();
   s.phaseSecondsLeft = extraction_.phaseSecondsLeft();

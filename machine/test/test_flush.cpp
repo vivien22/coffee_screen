@@ -114,19 +114,19 @@ int main(){
   CHECK(sc.adjustActiveParameter(-50)); CHECK(sc.settings().flush==FLUSH_MIN_SECONDS);
   // flush during an extraction: tag appears once, then number-only redraws
   { ScreenRig s2; Settings i2={93,40,5,5,5}; i2.profile=profileIndexOfSlot(0); s2.begin(i2); s2.update(0);
-    s2.showExtractionProgress(40,28); s2.update(1);
-    s2.showFlush(40,5,false); calls.clear(); s2.update(2); bool full=false; for(auto&c:calls) if(c=="dur(5,0,3,1)") full=true; CHECK(full && calls.size()==1);
-    s2.showFlush(40,5,false); calls.clear(); s2.update(3); CHECK(calls.empty());
-    s2.showFlush(40,4,true); calls.clear(); s2.update(4); CHECK(calls.size()==1 && calls[0]=="dur(4,0,3,0)");
+    s2.showExtractionProgress(401,28); s2.update(1);
+    s2.showFlush(401,5,false,true); calls.clear(); s2.update(2); bool full=false; for(auto&c:calls) if(c=="dur(5,0,3,1)") full=true; CHECK(full && calls.size()==1);
+    s2.showFlush(401,5,false,true); calls.clear(); s2.update(3); CHECK(calls.empty());
+    s2.showFlush(401,4,true,true); calls.clear(); s2.update(4); CHECK(calls.size()==1 && calls[0]=="dur(4,0,3,0)");
     // blinking during FLUSHING: hidden at +500 ms, shown at +1000 ms, only the tag is redrawn
     calls.clear(); s2.update(300); CHECK(calls.empty());
-    s2.showFlush(40,4,true); calls.clear(); s2.update(4+599); CHECK(calls.empty());
+    s2.showFlush(401,4,true,true); calls.clear(); s2.update(4+599); CHECK(calls.empty());
     s2.update(4+600); CHECK(calls.size()==1 && calls[0]=="tag(0,3,0,0)");     // hidden
-    s2.showFlush(40,3,true); calls.clear(); s2.update(4+700); CHECK(calls.size()==1 && calls[0]=="dur(3,0,3,0)");   // countdown: number only, tag left hidden
+    s2.showFlush(401,3,true,true); calls.clear(); s2.update(4+700); CHECK(calls.size()==1 && calls[0]=="dur(3,0,3,0)");   // countdown: number only, tag left hidden
     calls.clear(); s2.update(4+1200); CHECK(calls.size()==1 && calls[0]=="tag(0,3,1,0)");   // shown
     calls.clear(); s2.update(4+1800); CHECK(calls.size()==1 && calls[0]=="tag(0,3,0,0)");   // hidden again
     // end of the flush while the tag is hidden: whole field redrawn without tag, blinking stops
-    s2.showExtractionProgress(40,28); calls.clear(); s2.update(4+1900); CHECK(calls.size()==1 && calls[0]=="dur(28,0,0,1)");
+    s2.showExtractionProgress(401,28); calls.clear(); s2.update(4+1900); CHECK(calls.size()==1 && calls[0]=="dur(28,0,0,1)");
     calls.clear(); s2.update(4+6000); CHECK(calls.empty());
   }
   // ---- mode: AUTO by default (blank EEPROM, or EEPROM written before the mode existed), saved at each change

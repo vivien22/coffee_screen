@@ -591,9 +591,14 @@ entries: add the new one and mark the old one superseded.
   journal keeps it now, section 6).
 - **2026-12-23, decided by the user: the result and the recall show the tenth of a volume in ml too**, "36.5 ml" as "36.4 g", in place of a
   whole number that hid it: the tenths the journal keeps, not rounded again. Whole ml while it runs (default of the assistant, not decided by
-  the user) and for the target. The tenths come in the pass of the stop, the graph in the next one: the field is drawn once. No fade, as when
+  the user; superseded the same day, next entry) and for the target. The tenths come in the pass of the stop, the graph in the next one: the field is drawn once. No fade, as when
   the weight changes. With the usual places "99.9 ml" ended 104.5 px from the middle: its number is 2 px further left and its unit 3 px
   closer (choice of the assistant), 99.6 px; closing the unit alone made it touch a 4.
+- **2026-12-23, decided by the user: the tenth of ml also while the water runs**, with a simple limit of how often it is redrawn ("on limite
+  de manière simple la fréquence d'affichage. Je veux du code simple."). One look from the push to the result: nothing moves at the stop. The
+  limit was already there: the volume is counted again every `VOLUME_PERIOD_MS` (250 ms), so it is drawn 4 times per second at most, and in
+  the pass of the stop. A constant for the screen (200 ms was proposed) would never have held a drawing back: not added. The weight of the scale has no limit of its own: it follows the scale, 10 values per second. The wait of the
+  pre-infusion and the warm up follow the same rule (choice of the assistant). Whole: the target, the countdown of PRE.
 - **2026-12-23, decided by the user after a try on the machine: the grey area is the SETPOINT of the pressure** of the coffee shown,
   sample by sample, in place of the previous coffee, which is drawn nowhere any more (result and recall). Same look, under the dotted
   line and under the measured pressure. The time axis is the one of the coffee shown. No grey where no phase regulates the pressure: none

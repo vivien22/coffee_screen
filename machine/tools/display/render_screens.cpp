@@ -109,13 +109,13 @@ int main(int argc, char **argv) {
   { ScreenRig sc; ready(sc); save("auto-ready"); }
 
   { ScreenRig sc; ready(sc); sc.showExtractionStarted(); sc.showPreinfusion(7, 3); sc.showWaterSent(33); redraw(sc); save("auto-preinfusion"); }
-  { ScreenRig sc; ready(sc); sc.showExtractionStarted(); sc.showPreinfusionWait(10, 4); sc.showWaterSent(40, 1.0f); redraw(sc); save("auto-wait"); }
-  { ScreenRig sc; ready(sc); sc.showExtractionStarted(); sc.showExtractionProgress(26, 19); sc.showWaterSent(76, 5.0f); redraw(sc); save("auto-running"); }
-  { ScreenRig sc; ready(sc); sc.showExtractionStarted(); sc.showResult(401, 31);
+  { ScreenRig sc; ready(sc); sc.showExtractionStarted(); sc.showPreinfusionWait(3, 4); sc.showWaterSent(40, 1.0f); redraw(sc); save("auto-wait"); }
+  { ScreenRig sc; ready(sc); sc.showExtractionStarted(); sc.showExtractionProgress(263, 19); sc.showWaterSent(76, 5.0f); redraw(sc); save("auto-running"); }
+  { ScreenRig sc; ready(sc); sc.showExtractionStarted(); sc.showExtractionProgress(401, 31);
     PressureCurve curve = usualCurve(); curve.setpoints = adaptiveSetpoints(); sc.showPressureGraph(curve, curve.count); redraw(sc); save("auto-result"); }
   { ScreenRig sc; ready(sc); sc.showExtractionStarted(); sc.showFlush(401, 4, true, true); sc.showArcProgress(0.2f); redraw(sc); save("auto-flushing"); }
   // Weighed by the scale: the volume is in g
-  { ScreenRig sc; ready(sc); sc.showVolumeInGrams(true); sc.showExtractionStarted(); sc.showExtractionProgress(31, 24); sc.showWeight(314); sc.showWaterSent(70, 5.0f);
+  { ScreenRig sc; ready(sc); sc.showVolumeInGrams(true); sc.showExtractionStarted(); sc.showExtractionProgress(314, 24); sc.showWeight(314); sc.showWaterSent(70, 5.0f);
     redraw(sc); save("auto-running-weighed"); }
   { ScreenRig sc; ready(sc); sc.showVolumeInGrams(true); sc.showWeight(-1523); redraw(sc); save("scale-negative"); }
 
@@ -132,16 +132,16 @@ int main(int argc, char **argv) {
   { ScreenRig sc; ready(sc); sc.setSettingsMode(true); for (int i = 0; i < 4; i++) sc.selectNextParameter(); redraw(sc); lightRing(sc); save("set-wait"); }
   { ScreenRig sc; ready(sc); sc.setSettingsMode(true); for (int i = 0; i < 5; i++) sc.selectNextParameter(); redraw(sc); lightRing(sc); save("set-flush"); }
   { ScreenRig sc; ready(sc); sc.setSettingsMode(true); for (int i = 0; i < 6; i++) sc.selectNextParameter(); redraw(sc); lightRing(sc); save("set-temperature"); }
-  { ScreenRig sc; ready(sc); sc.showExtractionStarted(); sc.showExtractionProgress(38, 27); sc.showWaterSent(88, 5.0f); redraw(sc);
+  { ScreenRig sc; ready(sc); sc.showExtractionStarted(); sc.showExtractionProgress(382, 27); sc.showWaterSent(88, 5.0f); redraw(sc);
     sc.offerCalibration(38); sc.setSettingsMode(true); sc.selectNextParameter(); redraw(sc); lightRing(sc); save("set-calibration"); }
   { ScreenRig sc; ready(sc); sc.setSettingsMode(true); sc.adjustActiveParameter(5); redraw(sc); lightRing(sc); save("set-volume"); }
 
   // MANUAL mode
-  { ScreenRig sc; ready(sc, true); sc.showExtractionStarted(); sc.showExtractionProgress(18, 14); redraw(sc); save("manual-running"); }
+  { ScreenRig sc; ready(sc, true); sc.showExtractionStarted(); sc.showExtractionProgress(184, 14); redraw(sc); save("manual-running"); }
 
   // Errors
   { ScreenRig sc; ready(sc); sc.showTemperatureError(); redraw(sc); save("error-temperature"); }
-  { ScreenRig sc; ready(sc); sc.showExtractionStarted(); sc.showExtractionProgress(3, 6); redraw(sc);
+  { ScreenRig sc; ready(sc); sc.showExtractionStarted(); sc.showExtractionProgress(31, 6); redraw(sc);
     sc.showNoWater(true); redraw(sc); save("error-no-water"); }   // the drop is hidden (first half of the blinking)
 
   // Steaming mode: the temperature alone, large digits (live temperature, then the setpoint just set)
@@ -164,9 +164,9 @@ int main(int argc, char **argv) {
   }
 
   // The pressure transducer (PRESSURE_SENSOR): the compact top during an extraction, the pressure under STEAM
-  { ScreenRig sc; ready(sc); sc.showExtractionStarted(); sc.showExtractionProgress(26, 19); sc.showWaterSent(76, 5.0f);
+  { ScreenRig sc; ready(sc); sc.showExtractionStarted(); sc.showExtractionProgress(263, 19); sc.showWaterSent(76, 5.0f);
     sc.showPressure(now_, true, true, 9.2f, true); redraw(sc); save("pressure-running"); }
-  { ScreenRig sc; ready(sc); sc.showExtractionStarted(); sc.showExtractionProgress(3, 2);
+  { ScreenRig sc; ready(sc); sc.showExtractionStarted(); sc.showExtractionProgress(31, 2);
     sc.showPressure(now_, true, true, 0.0f, false); redraw(sc); save("pressure-fault"); }
   { ScreenRig sc; ready(sc); sc.enterSteaming(); sc.showLiveTemperature(now_, 131.0); redraw(sc);
     sc.showPressure(now_, true, false, 1.9f, true); redraw(sc); save("steaming-pressure"); }

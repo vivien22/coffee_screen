@@ -58,13 +58,13 @@ static int run(ScreenRig &sc, uint32_t ms) {
 // The picture of an extraction showing (volume, seconds) drawn as it is: the two fields are drawn again with progress =
 // DISPLAY_ROLL_DONE and redrawTag (the whole field is erased and drawn, whatever was there), over a screen that has been through the
 // extraction. The reference is made after the picture it is compared with: both use the frame buffer.
-static Picture asItIs(uint16_t volume, uint16_t seconds) {
+static Picture asItIs(uint16_t volumeTenths, uint16_t seconds) {
   ScreenRig sc;
   ready(sc);
   sc.showExtractionStarted();
-  sc.showExtractionProgress(volume, seconds);
+  sc.showExtractionProgress(volumeTenths, seconds);
   run(sc, 1000);
-  drawVolume(volume, TEXT_SIZE_LARGE, PHASE_TAG_NONE, true);
+  drawVolume(volumeTenths, TEXT_SIZE_LARGE, PHASE_TAG_TENTHS, true);
   drawDuration(seconds, TEXT_SIZE_SMALL, PHASE_TAG_NONE, true);
   return snapshot();
 }
@@ -88,10 +88,10 @@ static void whereDiffer(const Picture &a, const Picture &b) {
   printf("  differ in x %d..%d, y %d..%d\n", x0, x1, y0, y1);
 }
 
-static void startedAt(ScreenRig &sc, uint16_t volume, uint16_t seconds) {
+static void startedAt(ScreenRig &sc, uint16_t volumeTenths, uint16_t seconds) {
   ready(sc);
   sc.showExtractionStarted();
-  sc.showExtractionProgress(volume, seconds);
+  sc.showExtractionProgress(volumeTenths, seconds);
   run(sc, 1000);   // the first picture is complete
 }
 
@@ -99,18 +99,18 @@ int main() {
   // 1. The end of a roll is the number drawn as it is, for the volume and the duration
   {
     ScreenRig sc;
-    startedAt(sc, 25, 18);
-    sc.showExtractionProgress(26, 19);
+    startedAt(sc, 250, 18);
+    sc.showExtractionProgress(260, 19);
     run(sc, 1000);
-    { const Picture got = snapshot(); const Picture ref = asItIs(26, 19); CHECK(got == ref); if (got != ref) whereDiffer(got, ref); }   // the reference is drawn after: it uses the same frame buffer
+    { const Picture got = snapshot(); const Picture ref = asItIs(260, 19); CHECK(got == ref); if (got != ref) whereDiffer(got, ref); }   // the reference is drawn after: it uses the same frame buffer
   }
 
   // 2. A roll has frames, about one every ROLL_FRAME_MS, and they are neither the old picture nor the new one
   {
     ScreenRig sc;
-    startedAt(sc, 25, 18);
+    startedAt(sc, 250, 18);
     const Picture before = snapshot();
-    sc.showExtractionProgress(26, 18);
+    sc.showExtractionProgress(260, 18);
     t++;
     sc.update(t);
     CHECK(sameIn(snapshot(), before, VOLUME_ZONE_X, VOLUME_ZONE_Y, 240, VOLUME_ZONE_Y + VOLUME_ZONE_HEIGHT));   // the old number until the first frame
@@ -121,56 +121,56 @@ int main() {
     printf("roll of the volume: %d pictures in %lu ms\n", changes, (unsigned long)ROLL_VOLUME_MS);
     CHECK(changes >= 3 && changes <= (int)(ROLL_VOLUME_MS / ROLL_FRAME_MS) + 3);
     const Picture last = snapshot();
-    const Picture after = asItIs(26, 18);
+    const Picture after = asItIs(260, 18);
     CHECK(last == after);
     CHECK(!sameIn(frame, after, VOLUME_ZONE_X, VOLUME_ZONE_Y, 240, VOLUME_ZONE_Y + VOLUME_ZONE_HEIGHT));
   }
 
-  // 3. The digits that do not change do not move (25 -> 26: the tens)
+  // 3. The digits that do not change do not move (25.0 -> 26.0: the tens)
   {
     ScreenRig sc;
-    startedAt(sc, 25, 18);
+    startedAt(sc, 250, 18);
     const Picture before = snapshot();
-    sc.showExtractionProgress(26, 18);
+    sc.showExtractionProgress(260, 18);
     t++;
     sc.update(t);
     bool tensStill = true;
     for (uint32_t i = 0; i < ROLL_VOLUME_MS + 40; i++) {
       t++;
       sc.update(t);
-      tensStill = tensStill && sameIn(snapshot(), before, VOLUME_X, VOLUME_ZONE_Y, VOLUME_X + DIGIT_CELL_LARGE, VOLUME_ZONE_Y + VOLUME_ZONE_HEIGHT);
+      tensStill = tensStill && sameIn(snapshot(), before, VOLUME_TENTHS_X, VOLUME_ZONE_Y, VOLUME_TENTHS_X + DIGIT_CELL_LARGE, VOLUME_ZONE_Y + VOLUME_ZONE_HEIGHT);
     }
     CHECK(tensStill);
   }
 
-  // 4. A number that gains a digit (9 -> 10) rolls too, and ends as drawn as it is
+  // 4. A number that gains a digit (9.0 -> 10.0) rolls too, and ends as drawn as it is
   {
     ScreenRig sc;
-    startedAt(sc, 9, 18);
-    sc.showExtractionProgress(10, 18);
+    startedAt(sc, 90, 18);
+    sc.showExtractionProgress(100, 18);
     run(sc, 1000);
-    { const Picture got = snapshot(); const Picture ref = asItIs(10, 18); CHECK(got == ref); if (got != ref) whereDiffer(got, ref); }   // the reference is drawn after: it uses the same frame buffer
+    { const Picture got = snapshot(); const Picture ref = asItIs(100, 18); CHECK(got == ref); if (got != ref) whereDiffer(got, ref); }   // the reference is drawn after: it uses the same frame buffer
   }
 
   // 5. A new number during a roll ends the roll in progress, then the new one rolls
   {
     ScreenRig sc;
-    startedAt(sc, 25, 18);
-    sc.showExtractionProgress(26, 18);
+    startedAt(sc, 250, 18);
+    sc.showExtractionProgress(260, 18);
     run(sc, 60);
-    sc.showExtractionProgress(27, 18);
+    sc.showExtractionProgress(270, 18);
     run(sc, 20);
-    sc.showExtractionProgress(28, 18);
+    sc.showExtractionProgress(280, 18);
     run(sc, 1000);
-    { const Picture got = snapshot(); const Picture ref = asItIs(28, 18); CHECK(got == ref); if (got != ref) whereDiffer(got, ref); }   // the reference is drawn after: it uses the same frame buffer
+    { const Picture got = snapshot(); const Picture ref = asItIs(280, 18); CHECK(got == ref); if (got != ref) whereDiffer(got, ref); }   // the reference is drawn after: it uses the same frame buffer
   }
 
   // 6. The duration rolls in ROLL_DURATION_MS, the volume is not touched
   {
     ScreenRig sc;
-    startedAt(sc, 25, 18);
+    startedAt(sc, 250, 18);
     const Picture before = snapshot();
-    sc.showExtractionProgress(25, 19);
+    sc.showExtractionProgress(250, 19);
     int changes = run(sc, 1);
     bool volumeStill = true;
     for (uint32_t i = 0; i < ROLL_DURATION_MS + 40; i++) {
@@ -179,7 +179,7 @@ int main() {
       volumeStill = volumeStill && sameIn(snapshot(), before, VOLUME_ZONE_X, VOLUME_ZONE_Y, 240, VOLUME_ZONE_Y + VOLUME_ZONE_HEIGHT);
     }
     CHECK(volumeStill);
-    { const Picture got = snapshot(); const Picture ref = asItIs(25, 19); CHECK(got == ref); if (got != ref) whereDiffer(got, ref); }   // the reference is drawn after: it uses the same frame buffer
+    { const Picture got = snapshot(); const Picture ref = asItIs(250, 19); CHECK(got == ref); if (got != ref) whereDiffer(got, ref); }   // the reference is drawn after: it uses the same frame buffer
     CHECK(changes <= 1);
   }
 

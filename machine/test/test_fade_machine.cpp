@@ -61,11 +61,11 @@ static void run(ScreenRig &sc, uint32_t ms) {
 // PRE and WAIT: a phase of the pre-infusion starts (its tag appears, the previous one goes), READY: the result is over, the target volume and 0 s come back
 enum Op { PUSH, UP, EXTRACT, PRE, WAIT, READY };
 
-// An extraction ends: the result stays, and the flush starts (what the machine does through showResult / showFlush)
+// An extraction ends: the result stays, and the flush starts (what the machine does through showExtractionProgress / showFlush)
 static void apply(ScreenRig &sc, Op op) {
   if (op == EXTRACT) {
     sc.showExtractionStarted();
-    sc.showResult(10 * resultMl + 5, 27);
+    sc.showExtractionProgress(10 * resultMl + 5, 27);
     sc.showFlush(10 * resultMl + 5, 5, true, true);
     flushing = true;
     flushLeft = 5;
@@ -74,14 +74,14 @@ static void apply(ScreenRig &sc, Op op) {
     sc.showPreinfusion(7, 3);
   } else if (op == WAIT) {
     flushing = false;
-    sc.showPreinfusionWait(10, 4);
+    sc.showPreinfusionWait(104, 4);
   } else if (op == READY) {
     flushing = false;
     sc.showReady();
   } else if (op == PUSH) {
     if (flushing) {           // a double push skips the flush, then the next parameter is selected
       flushing = false;
-      sc.showResult(10 * resultMl + 5, 27);
+      sc.showExtractionProgress(10 * resultMl + 5, 27);
     }
     sc.selectNextParameter();
   } else {
@@ -119,7 +119,7 @@ int main() {
       run(sc, gaps[i]);
     }
     if (flushing) {
-      sc.showResult(10 * resultMl + 5, 27);   // the flush is over (a blinking tag would show another phase at each look)
+      sc.showExtractionProgress(10 * resultMl + 5, 27);   // the flush is over (a blinking tag would show another phase at each look)
     }
     flushing = false;
     // the same live temperature at the end, then everything settles
@@ -174,7 +174,7 @@ int main() {
     ScreenRig sc;
     ready(sc);
     sc.showExtractionStarted();
-    sc.showResult(10 * resultMl + 5, 27);
+    sc.showExtractionProgress(10 * resultMl + 5, 27);
     run(sc, 1000);
     sc.showFlush(10 * resultMl + 5, 27, false, true);
     run(sc, 1000);

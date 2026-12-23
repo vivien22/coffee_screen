@@ -115,8 +115,7 @@ static void selectTemperature(ScreenRig &sc) {
 static void feed(ScreenRig &sc, const State &s) {
   sc.showVolumeInGrams(s.past ? s.pastGrams : s.weight != ScreenController::NO_WEIGHT);
   sc.showWeight(s.past ? ScreenController::NO_WEIGHT : s.weight);
-  if (!s.ready && s.extracting) sc.showExtractionProgress(26, 19);
-  if (!s.ready && !s.extracting) sc.showResult(264, 19);
+  if (!s.ready) sc.showExtractionProgress(264, 19);
   sc.showPressureGraph(curveOf(s), s.total, s.awaited);
   if (s.error) sc.showTemperatureError(); else sc.showLiveTemperature(t, s.celsius);
   sc.showHeaterState(s.heater);
@@ -320,7 +319,7 @@ int main() {
     sc.showLiveTemperature(t, 92.4);
     sc.showHeaterState(true);
     sc.showExtractionStarted();
-    sc.showExtractionProgress(26, 19);
+    sc.showExtractionProgress(264, 19);
     // the widest pressure texts: from 10.0 to 12.9 bar (the most the transducer reads), with their tenths
     for (int tenths = 100; tenths <= 129; tenths++) {
       t += 600;
@@ -342,7 +341,7 @@ int main() {
     sc.begin(settings());
     sc.finishWelcome();
     sc.showExtractionStarted();
-    sc.showExtractionProgress(26, 19);
+    sc.showExtractionProgress(264, 19);
     State s;
     for (int step = 0; step < 30; step++) {
       // a change of one thing at a time, PRESSURE_DISPLAY_MS and TEMPERATURE_DISPLAY_MS apart (each is drawn)
@@ -355,7 +354,6 @@ int main() {
         case 4: s.error = !s.error; break;
         default: s.heater = !s.heater; break;
       }
-      if (s.extracting) sc.showExtractionProgress(26, 19); else sc.showResult(264, 19);
       if (s.error) sc.showTemperatureError(); else sc.showLiveTemperature(t, s.celsius);
       sc.showHeaterState(s.heater);
       sc.showPressure(t, true, s.extracting, s.bar, s.valid);

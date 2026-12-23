@@ -313,8 +313,10 @@ The final volume and duration stay on the screen for 30 s, then the target value
 encoder to the right meanwhile opens the profile screen, to the left it shows the [coffee before](#the-past-coffees); CAL (weight of the cup) is set in the settings mode, see
 [calibration](#-cup-volume-and-calibration).
 
-The final volume is shown **to the tenth**, "36.5 ml" as "36.4 g" for a weighed extraction, from the stop on: the number the journal keeps
-(`cup`), without another rounding. While the extraction runs the volume is in whole ml, and so is the target at rest. "36.5 ml" is the widest
+The final volume is shown **to the tenth**, "36.5 ml" as "36.4 g" for a weighed extraction: the number the journal keeps
+(`cup`), without another rounding. It has the same look while the water runs (extraction, wait, warm up), so nothing moves at the stop; it is then
+counted, and so drawn, every `VOLUME_PERIOD_MS` (250 ms), and the last value is shown in the pass of the stop. What is set or left to send is in whole ml:
+the target at rest ("40 ml" becomes "0.0 ml" at the push), the countdown of PRE. "36.5 ml" is the widest
 value of the row: its number starts 2 px further left and its unit is 3 px closer than those of a whole volume, so "99.9 ml" ends within the
 100 px of the content (`VOLUME_TENTHS_X`, `VOLUME_TENTHS_UNIT_DX`). From 100 ml on the whole number is in small digits.
 

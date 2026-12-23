@@ -102,9 +102,9 @@ int main(){
     sc.showPreinfusion(9,0); calls.clear(); sc.update(3); CHECK(calls.size()==1 && calls[0]=="vol(9,1,1,0)");   // number only
     sc.showPreinfusion(9,1); calls.clear(); sc.update(4); CHECK(calls.size()==1 && calls[0]=="dur(1,0,0,0)");   // elapsed time runs, no tag
     sc.showPreinfusionWait(0,5); calls.clear(); sc.update(5);
-    CHECK(has("vol(0,1,0,1)") && has("dur(5,0,2,1)"));                    // PRE tag gone (whole volume field), WAIT tag appears
+    CHECK(has("vol(0,1,9,1)") && has("dur(5,0,2,1)"));                    // PRE tag gone (whole volume field, in tenths: 9), WAIT tag appears
     sc.showPreinfusionWait(0,4); calls.clear(); sc.update(6); CHECK(calls.size()==1 && calls[0]=="dur(4,0,2,0)");
-    sc.showExtractionProgress(12,9); calls.clear(); sc.update(7); CHECK(has("vol(12,1,0,0)") && has("dur(9,0,0,1)"));
+    sc.showExtractionProgress(124,9); calls.clear(); sc.update(7); CHECK(has("vol(124,1,9,0)") && has("dur(9,0,0,1)"));
   }
   printf(fails?"%d FAIL\n":"ALL OK\n",fails); return fails!=0;
 }

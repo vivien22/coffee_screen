@@ -155,7 +155,7 @@ void drawVolume(uint16_t value, TextSize size, PhaseTag tag, bool redrawTag, uin
     zoneWidth = VOLUME_TAG_X - VOLUME_ZONE_X;
   }
 
-  // A weight (and the ml of a result) is given in tenths, signed (an int16_t): the minus is the glyph ';', the point the glyph ':' (what follows it is drawn
+  // A weight (and the ml of an extraction) is given in tenths, signed (an int16_t): the minus is the glyph ';', the point the glyph ':' (what follows it is drawn
   // in small digits, see drawNumber). From 100 the whole number is in small digits (large ones do not fit), from 1000 the
   // decimal goes.
   char text[8];

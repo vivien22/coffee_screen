@@ -285,7 +285,7 @@ static void manualMode(){
   const unsigned long tStart=t;
   for(int i=0;i<80;i++){ t+=100; flowOf(m).in=(t-tStart)*0.003f; flowOf(m).out=flowOf(m).in*0.1f; m.update(); }   // 8 s at 3 ml/s, 10 % back
   CHECK(m.snapshot().state==EXTRACTION_MANUAL);                                   // far above the target (40): no stop
-  uint16_t vol=m.snapshot().volumeMl; CHECK(vol>=20 && vol<=22 && m.snapshot().durationSeconds>=7);
+  uint16_t vol=m.snapshot().volumeTenths; CHECK(vol>=200 && vol<=220 && m.snapshot().durationSeconds>=7);
   pressStart(m);                                   // stop
   CHECK(extractionOf(m).state()==EXTRACTION_FINISHED && !PUMPON && pins[PIN_VALVE_RELAY]==0);
   t+=100; m.update();
@@ -1497,7 +1497,7 @@ static void manualAndTime(){
     pressStart(m); unsigned long t0=t;
     CHECK(extractionOf(m).isActive() && extractionOf(m).state()==EXTRACTION_MANUAL && PUMPON);
     for(int i=0;i<600;i++){ flowOf(m).in=(t-t0)*0.004f; flowOf(m).rate=240.0f; step(m,100); }
-    CHECK(m.snapshot().active && m.snapshot().durationSeconds>=59 && m.snapshot().volumeMl>100);
+    CHECK(m.snapshot().active && m.snapshot().durationSeconds>=59 && m.snapshot().volumeTenths>1000);
     CHECK(arcWanted(screenOf(m))==0);
     pressStart(m); CHECK(!extractionOf(m).isActive() && !PUMPON);
     flowOf(m).rate=0.0f; settle(m); Journal jj; JournalEntry je; CHECK(!jj.read(0,je));
@@ -1890,7 +1890,7 @@ static bool snapshotMatches(CoffeeMachine&m,bool modes=true){
   bool ok = s.at==now && s.temperatureValid==probeOf(m).isValid() && near(s.celsius,probeOf(m).celsius()-settings(m).tempOffset)
     && s.heaterOn==HEATERON && s.pressurePresent==pressureOf(m).present() && s.pressureValid==pressureOf(m).valid() && near(s.bar,pressureOf(m).bar())
     && s.state==x.state() && s.active==x.isActive() && s.weighed==x.weighed() && s.settlePending==x.settlePending()
-    && s.noWaterError==x.hasNoWaterError() && s.volumeMl==x.volumeMl() && s.durationSeconds==x.durationSeconds()
+    && s.noWaterError==x.hasNoWaterError() && s.volumeTenths==x.volumeTenths() && s.durationSeconds==x.durationSeconds()
     && s.phaseSecondsLeft==x.phaseSecondsLeft() && s.preinfusionMlLeft==x.preinfusionMlLeft() && near(s.netVolumeMl,x.netVolumeMl())
     && near(s.lossMl,x.loss()) && near(s.waitElapsedSeconds,x.waitElapsedSeconds(now)) && near(s.waitTotalSeconds,x.waitTotalSeconds())
     && near(s.phaseProgress,progress) && s.scaleReady==c.scaleReady(now) && s.scaleShown==c.scaleShown(now) && near(s.scaleGrams,c.scaleGrams())
@@ -1948,7 +1948,7 @@ static void snapshot(){
       pass(10); } }
   flowOf(m).rate=0; for(int i=0;i<300;i++) pass(10);
   CHECK(seen[EXTRACTION_PREINFUSION] && seen[EXTRACTION_PREINFUSION_WAIT] && seen[EXTRACTION_RUNNING] && seen[EXTRACTION_FINISHED]);
-  CHECK(preArc && waitArc && m.snapshot().volumeMl>0 && m.snapshot().netVolumeMl>0 && !m.snapshot().settlePending);
+  CHECK(preArc && waitArc && m.snapshot().volumeTenths>0 && m.snapshot().netVolumeMl>0 && !m.snapshot().settlePending);
   // the flush, then the warm up
   startFlush(m); for(int i=0;i<200 && extractionOf(m).isActive();i++){ flowOf(m).in=flowOf(m).in+0.03f; pass(10); }
   startWarm(m); for(int i=0;i<3000 && extractionOf(m).isActive();i++){ flowOf(m).in=flowOf(m).in+0.03f; flowOf(m).rate=300; pass(10); }
@@ -2024,7 +2024,7 @@ static void tare(){
   // the tared weight, 300 ms after the push: the zero again. The fall of 120 g is not a cup taken away
   weight=0.0f; feed(100);
   CHECK(scale.tareGrams()==0.0f && !scale.disturbed() && extractionOf(m).weighed() && PUMPON);
-  CHECK(m.snapshot().cupWeighed && m.snapshot().cupGrams==0.0f && m.snapshot().scaleGrams==0.0f && m.snapshot().volumeMl==0);
+  CHECK(m.snapshot().cupWeighed && m.snapshot().cupGrams==0.0f && m.snapshot().scaleGrams==0.0f && m.snapshot().volumeTenths==0);
   feed(1000); CHECK(!scale.disturbed() && !cupOf(m).scaleLost() && PUMPON);
   // during the extraction a short push of the encoder asks nothing (the weight must not jump)
   Serial.out.clear(); encSet(0,1); feed(150); encSet(1,1); feed(300); CHECK(Serial.out.find("TARE")==std::string::npos);
@@ -2746,20 +2746,24 @@ static void settledShownThenWritten(){
   memset(EEPROM.mem,0xFF,sizeof(EEPROM.mem)); SettingsStore st; st.load(); SAVE(st,preinfusion,0); SAVE(st,preinfusionWait,0); SAVE(st,volume,20);
   CoffeeMachine m; t=1000; m.begin();
   for(int i=0;i<100;i++){ t+=10; m.update(); }
-  pressStart(m); const unsigned long t0=t;
+  pressStart(m); const unsigned long t0=t; int lastShown=-1, changes=0; unsigned long lastChange=0;
+  m.update(); CHECK(m.snapshot().active && volumeInTenths(screenOf(m)) && volumeShown(screenOf(m))==0);   // "0.0 ml" in place of the target, in the pass that sees the start
   for(int i=0;i<3000 && extractionOf(m).isActive();i++){ t+=10; flowOf(m).in=(t-t0)*0.005f; flowOf(m).rate=300; m.update();
-    if(m.snapshot().active) CHECK(!volumeInTenths(screenOf(m)) && volumeShown(screenOf(m))==m.snapshot().volumeMl); }
+    if(m.snapshot().active){ const int shown=volumeShown(screenOf(m)), counted=m.snapshot().volumeTenths;
+      CHECK(volumeInTenths(screenOf(m)) && volumeTagShown(screenOf(m))==PHASE_TAG_TENTHS && shown==counted);   // the look of the result: nothing moves at the stop
+      if(shown!=lastShown){ CHECK(changes==0 || t-lastChange>=VOLUME_PERIOD_MS); lastChange=t; lastShown=shown; changes++; } } }   // drawn 4 times per second at most
+  CHECK(changes>10);
   flowOf(m).rate=0;
-  // whole ml while it runs, the tenth from the very pass of the stop (the graph comes in the next one: the field is drawn once)
+  // the final volume in the very pass of the stop (the graph comes in the next pass)
   CHECK(!m.snapshot().active && volumeInTenths(screenOf(m)) && volumeTagShown(screenOf(m))==PHASE_TAG_TENTHS && volumeShown(screenOf(m))==extractionOf(m).volumeTenths());
   CHECK(extractionOf(m).settlePending() && busy(m));   // (its end counted, not shown yet or the water still coming: nothing from the console)
-  const uint16_t atStop=extractionOf(m).volumeMl(); flowOf(m).in=flowOf(m).in+6.0f;   // the water of the stop
+  const uint16_t atStop=extractionOf(m).volumeTenths(); flowOf(m).in=flowOf(m).in+6.0f;   // the water of the stop
   bool seen=false;
   for(int i=0;i<1000 && !seen;i++){
     t+=10; const int ops=EEPROM.blockOps; m.update();
     if(!m.snapshot().settlePending){
       seen=true;
-      CHECK(m.snapshot().volumeMl>atStop && volumeInTenths(screenOf(m)) && volumeShown(screenOf(m))==(int)extractionOf(m).volumeTenths() && resultShown(m));
+      CHECK(m.snapshot().volumeTenths>atStop && volumeInTenths(screenOf(m)) && volumeShown(screenOf(m))==(int)extractionOf(m).volumeTenths() && resultShown(m));
       CHECK(journalOf(m).writePending() && EEPROM.blockOps==ops);
     }
   }
@@ -3304,7 +3308,7 @@ static void outputsAndStarts(){
     pressStart(m); CHECK(!inSettingsMode(m) && inForce(m).volume==30 && PUMPON);
     for(int i=0;i<600 && extractionOf(m).isActive();i++){ flowOf(m).in=flowOf(m).in+0.2f; step(m,100); }
     waitSettle(m); settle(m);
-    CHECK(!m.snapshot().active && m.snapshot().volumeMl>=28 && m.snapshot().volumeMl<=33);
+    CHECK(!m.snapshot().active && m.snapshot().volumeTenths>=280 && m.snapshot().volumeTenths<=330);
     CHECK(j.read(0,e) && e.reason==END_TARGET && e.target==30 && st.load().volume==30);
 
     // 5. a start over that result: the pump at once, the screen from 0, and the 30 s of the first result no longer end anything
@@ -3312,7 +3316,7 @@ static void outputsAndStarts(){
     for(int i=0;i<100;i++) step(m,100);   // 10 s of the 30
     const unsigned long firstEnds=t+RESULT_MS-10000;
     pressStart(m); CHECK(PUMPON);
-    step(m,100); CHECK(m.snapshot().active && m.snapshot().volumeMl==0 && m.snapshot().durationSeconds==0);
+    step(m,100); CHECK(m.snapshot().active && m.snapshot().volumeTenths==0 && m.snapshot().durationSeconds==0);
     for(int i=0;i<30;i++){ flowOf(m).in=flowOf(m).in+0.2f; step(m,100); }
     pressStart(m); waitSettle(m); CHECK(!m.snapshot().active && resultShown(m));
     while(t<firstEnds+2000) step(m,100);
