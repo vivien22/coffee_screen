@@ -276,6 +276,11 @@ Facts about the code as it stands; the port itself is not designed here.
 - `platformTrace()` and `storage/BootLog`: where the loop was when the watchdog reset the board;
 - the blocking block operations of the data flash, and everything built around them: one per pass, `flashQuiet()`,
   `snapshotStale()`, `animating()`, the writes before the pump;
+- the past coffees read a step per pass (`PastCoffees::step()`: the list, then one coffee) and drawn in a later one (`pastReadNow_`), and
+  the two cases of `snapshotStale()` that go with long drawings: what ran has just stopped with a curve, a past coffee read or closed;
+- the drawings kept in separate passes: the whole ring alone in its pass (`ProgressRing::changesAtOnce()`), the row that is left after the
+  row reached (`ScreenController::laterRows_`);
+- the times of the ring and of the graph, handed up to `CoffeeMachine` for the line `TASKS` (`takeRingMicros()`, `takeGraphMicros()`);
 - the console budget per pass (`platform/ConsoleOut`), because the USB write of the R4 waits for the host;
 - `platform/` itself: `PlatformRenesas.cpp`, `PressureAdcRenesas.cpp`, `I2cBusRenesas.cpp`, `nano_r4/wiring_private.h`.
 
@@ -289,6 +294,8 @@ Facts about the code as it stands; the port itself is not designed here.
 **The seams that become queues or copies between tasks:**
 
 - the snapshot: read only, taken at one point of the pass, events as counts: it can become a copy taken under a mutex;
+  but its two curves (`pressureCurve`, `pastCoffee.curve`) are POINTERS into buffers the control moves or overwrites
+  (`model/PressureCurve.h`): their samples must be copied with it;
 - `MachineRequests` and `ConsoleRequests`: calls that return nothing, or only accepted / refused, in an order that a queue keeps;
 - the weight and the battery of the scale, handed by the console step to the control (`scaleWeight()`,
   `scaleBatteryArrived()`).
