@@ -367,7 +367,6 @@ void ScreenController::showNoWater(bool none) {
 
 void ScreenController::settingsReplaced() {
   temperatureKey_ = -1;   // the offset may have changed: the temperature is displayed again at once
-  showReady();
 }
 
 // The selection of the editor moved (navigation of the settings mode, see ParameterPanel::moveSelection())
@@ -388,6 +387,7 @@ void ScreenController::settleNavigation() {
   navPending_ = false;
   if (draft_->active() != shown_) {   // (else turned all the way round: nothing changed)
     const Row left = rowOf(shown_);
+    dropFade(left);   // the parameter left goes at once, on the same row too: nothing of it to finish
     activate(draft_->active(), true);
     // Each fade starts at the end of its out phase: the eye follows the parameter reached, so its row comes up while the look it replaces
     // goes at once (a fade out would only delay it)
@@ -412,13 +412,10 @@ void ScreenController::activate(ActiveParameter next, bool animate) {
   settleNavigation();   // a selection that is only known, not drawn yet, is drawn first: the rows below start from what is on the screen
   const bool fades = animate && FADE_OUT_MS + FADE_IN_MS > 0 && !steamScreen();
 
-  // The row of the parameter that is left takes its new look at once, without a fade. If it was still fading in, that fade is dropped where
-  // it is: finished as the others below, its large digits would jump to full brightness for the pass before the new look is drawn.
+  // The row of the parameter that is left takes its new look at once, without a fade
   const Row leaving = rowOf(shown_);
-  if (next != shown_ && (!fades || rowOf(next) != leaving) && fade_[leaving].active) {
-    fade_[leaving] = Fade();
-    forgetField(leaving);   // drawn whole, over an erased zone: its pixels are dimmed
-    dirty_ |= dirtyOf(leaving);
+  if (next != shown_ && (!fades || rowOf(next) != leaving)) {
+    dropFade(leaving);
   }
 
   // What the rows show now. A row that was fading shows its final look at once: the next change starts from it.
@@ -462,14 +459,9 @@ void ScreenController::activate(ActiveParameter next, bool animate) {
     }
     // The row of the parameter that was selected goes back to its normal size at once: the eye follows the new parameter
     const bool left = row == rowOf(previous) && row != rowOf(next);
-    if (!fades || left || after.sameShape(before[row])) {
+    if (!fades || left || !fadeRow((Row)row, before[row], false)) {
       dirty_ |= dirtyOf((Row)row);
-      continue;
     }
-    fade_[row] = Fade();
-    fade_[row].active = true;
-    fade_[row].from = before[row];
-    fade_[row].to = after;
   }
 }
 
@@ -624,11 +616,11 @@ void ScreenController::showExtractionStarted(bool keepArc) {
 }
 
 // Nothing is going on: the fields show the target volume (0 in MANUAL) and 0 s.
-void ScreenController::showReady(bool grams) {
+void ScreenController::showReady(bool grams, int16_t weightTenths, int8_t battery) {
   showPressureGraph(PressureCurve());   // the result is over: the temperature row fades in with the others
   ring_.clear();                  // nothing is going on: no ring
-  // The target volume, not the last extraction. The weight and the battery stay as they are.
-  fadeToValues(draft_->readyVolume(), false, draft_->readyDuration(), grams, weightTenths_, battery_);
+  // The target volume, not the last extraction
+  fadeToValues(draft_->readyVolume(), false, draft_->readyDuration(), grams, weightTenths, battery);
 }
 
 void ScreenController::showPastCoffee(uint16_t volumeTenths, uint16_t durationSeconds, bool grams, uint8_t number, const char *profile) {
@@ -1189,6 +1181,16 @@ bool ScreenController::animating() const {
     return true;   // the graph of the result is about to be drawn, in one long go: not in a pass that writes too
   }
   return volumeRoll_.busy() || durationRoll_.busy();
+}
+
+// A row whose look is about to be replaced at once: its fade, if it is in one, stops where it is. Finished as by finishFades(), its large
+// digits would jump to full brightness until the new look is drawn.
+void ScreenController::dropFade(Row row) {
+  if (fade_[row].active) {
+    fade_[row] = Fade();
+    forgetField(row);   // drawn whole, over an erased zone: its pixels are dimmed
+    dirty_ |= dirtyOf(row);
+  }
 }
 
 // The rows in a fade show what they show now (the final look), as it is

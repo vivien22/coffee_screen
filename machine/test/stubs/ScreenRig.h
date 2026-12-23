@@ -25,7 +25,7 @@ struct ScreenRig : ScreenController {
   void moveSelection(int16_t steps) { panel.moveSelection(steps); }
   bool adjustActiveParameter(int16_t delta) { return panel.adjustActiveParameter(delta); }
   bool selectProfile(int16_t delta) { return panel.selectProfile(delta); }
-  void applySettings(const Settings &settings) { panel.applySettings(settings); }
+  void applySettings(const Settings &settings) { panel.applySettings(settings); showReady(); }   // (the target: ScreenFeed::showTarget())
   void enterSteaming() { panel.enterSteaming(); }
   void leaveSteaming(bool cooldown = false) { panel.leaveSteaming(cooldown); }
   void endCooldown() { panel.endCooldown(); }

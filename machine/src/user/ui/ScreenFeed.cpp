@@ -76,12 +76,13 @@ void ScreenFeed::showStart(const MachineSnapshot &s) {
 }
 
 // The one way into each of the three states of the rest screen, with what the screen is told then. The values of a result are on the
-// screen already, from the pass of its end. The target comes with the unit of the rest: what it replaces has faded out with its own.
+// screen already, from the pass of its end. The target comes with the unit of the rest and what the scale says: what it replaces has faded
+// out as it was.
 void ScreenFeed::enter(Shown next, const MachineSnapshot &s) {
   shown_ = next;
 
   if (next == SHOWN_TARGET) {
-    screen_.showReady(s.scaleReady);
+    screen_.showReady(s.scaleReady, weightToShow(s), batteryToShow(s));
 
   } else if (next == SHOWN_RESULT) {
     resultShownUntil_ = s.at + EXTRACTION_RESULT_DISPLAY_MS;
@@ -122,12 +123,27 @@ void ScreenFeed::showUnit(const MachineSnapshot &s) {
 // While weights arrive the screen is the display of the scale: its weight, to the tenth, as it is (tare it to read the coffee
 // alone), in place of the volume. Except while the target is being set: in the settings mode, and a moment after a turn; and except over
 // a past coffee, which keeps its own weight until it is closed.
-void ScreenFeed::showScale(const MachineSnapshot &s) {
+bool ScreenFeed::volumeTaken(const MachineSnapshot &s) const {
   const bool targetSet = (input_.settingsMode() && editor_.active() == PARAMETER_VOLUME) || (int32_t)(targetShownUntil_ - s.at) > 0;
-  const bool volumeTaken = targetSet || (shown_ == SHOWN_PAST_COFFEE && s.pastCoffee.open);
+  return targetSet || (shown_ == SHOWN_PAST_COFFEE && s.pastCoffee.open);
+}
 
-  // When the scale connects, its battery first, for SCALE_BATTERY_SHOW_MS; and again when it disconnects (no weight any more), the
-  // last one received. Not over an extraction nor the settings.
+int16_t ScreenFeed::weightToShow(const MachineSnapshot &s) const {
+  if (!s.scaleShown || volumeTaken(s)) {
+    return ScreenController::NO_WEIGHT;
+  }
+  const float weight = constrain(s.scaleGrams, -3000.0f, 3000.0f);
+  return (int16_t)(weight * 10.0f + (weight < 0 ? -0.5f : 0.5f));
+}
+
+int8_t ScreenFeed::batteryToShow(const MachineSnapshot &s) const {
+  const bool battery = scaleBatteryShown_ && !s.active && !input_.settingsMode() && !volumeTaken(s);
+  return battery ? (int8_t)s.scaleBattery : ScreenController::NO_BATTERY;
+}
+
+// When the scale connects, its battery first, for SCALE_BATTERY_SHOW_MS; and again when it disconnects (no weight any more), the
+// last one received. Not over an extraction nor the settings (batteryToShow()).
+void ScreenFeed::followScaleBattery(const MachineSnapshot &s) {
   if (scaleWasThere_ && !s.scaleShown && s.scaleBatteryKnown) {
     scaleBatteryShown_ = true;
     scaleBatteryUntil_ = s.at + SCALE_BATTERY_SHOW_MS;
@@ -135,15 +151,6 @@ void ScreenFeed::showScale(const MachineSnapshot &s) {
   scaleWasThere_ = s.scaleShown;
   if (scaleBatteryShown_ && (int32_t)(scaleBatteryUntil_ - s.at) <= 0) {
     scaleBatteryShown_ = false;
-  }
-  const bool battery = scaleBatteryShown_ && !s.active && !input_.settingsMode() && !volumeTaken;
-  screen_.showScaleBattery(battery ? (int8_t)s.scaleBattery : ScreenController::NO_BATTERY);
-
-  if (s.scaleShown && !volumeTaken) {
-    const float weight = constrain(s.scaleGrams, -3000.0f, 3000.0f);
-    screen_.showWeight((int16_t)(weight * 10.0f + (weight < 0 ? -0.5f : 0.5f)));
-  } else {
-    screen_.showWeight(ScreenController::NO_WEIGHT);
   }
 }
 
@@ -195,7 +202,11 @@ void ScreenFeed::showExtraction(const MachineSnapshot &s) {
   if (!warmJustEnded) {
     showUnit(s);
   }
-  showScale(s);
+  followScaleBattery(s);
+  if (!pastOver) {   // (the number of a past coffee fades out as it is: what the scale says comes with the target, in enter())
+    screen_.showScaleBattery(batteryToShow(s));
+    screen_.showWeight(weightToShow(s));
+  }
 
   if (flushJustEnded && resultBeforeFlush_) {
     screen_.showExtractionProgress(s.volumeTenths, s.durationSeconds);   // what was on the screen comes back

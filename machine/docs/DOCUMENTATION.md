@@ -332,7 +332,7 @@ and goes up to 16 °C over the setpoint with this rule, as the PID did in the sa
   steam wand before leaving the mode**, or the water comes out of it), after 140 s, or without a valid probe. **Without water** (less
   than 1 ml in the first 3.5 s of any pulse: the tank may run dry on the way) it stops and the drop blinks, as after an extraction, until a
   push of the start / stop button. A push of the start / stop button stops it (and starts nothing), and so does entering the steaming mode
-  again. The data flash is not written while it runs. If the boiler is cool already (a short steaming) the pump does not start. The values
+  again. The data flash is not written while it runs. If the boiler is cool already (a short steaming) there is no pulse, only the last step. The values
   started as first guesses and work on the machine (2026-12-04); in case of undershoot: a larger margin or a longer rest.
   **The last step**: when the probe is where it must be, the pump runs for 20 s more (`COOLDOWN_RINSE_MS`) with the valve CLOSED, so the
   water can only go out through the OPV valve and the Out flow sensor on its return, which it cools (steam came back there once and melted the

@@ -71,7 +71,7 @@ class ScreenController {
     void dropHoldArc() { ring_.dropHold(); }
 
     // The settings of the editor were replaced (from the phone, while nothing runs; the volume is selected and drawn already): the
-    // screen shows the ready state with them
+    // temperature follows the new offset. The caller shows the ready state with them (showReady())
     void settingsReplaced();
 
     // Steaming mode: the screen shows the temperature alone, in large digits (the rest of the screen is cleared); the encoder sets
@@ -164,9 +164,10 @@ class ScreenController {
 
     // Ready for the next extraction: the target volume and a duration of 0 s are shown, no tag.
     // In MANUAL mode the volume is 0 (no target).
-    void showReady() { showReady(volumeInGrams_); }
-    // The same, and the unit of the target when it is not the one on the screen: it changes with the number, in the same fade
-    void showReady(bool grams);
+    void showReady() { showReady(volumeInGrams_, weightTenths_, battery_); }
+    // The same, and what else the volume field shows from now on when it is not what is on the screen: the unit of the target, the weight or
+    // the battery of the scale in its place (see showWeight(), showScaleBattery()). It changes with the number, in the same fade
+    void showReady(bool grams, int16_t weightTenths, int8_t battery);
 
     // A past coffee, as its result: its volume and its duration, no tag; grams: it was weighed. The rows that change fade; the graph is given
     // by showPressureGraph(), as the one of a result, and has two lines over it: the number of the coffee in the journal and the profile it
@@ -381,6 +382,7 @@ class ScreenController {
     // look changed (its size, kind or tag; numberToo: its number too). false: nothing started, the caller marks the row dirty.
     bool fadeRow(Row row, const RowLook &before, bool numberToo);
     void finishFades();      // the rows in a fade show their look as it is, at once
+    void dropFade(Row row);  // the fade of this row stops where it is, nothing is drawn
     bool stepFades(uint32_t now);   // true: a frame was drawn
 
     BacklightFade backlight_;   // the fade of the backlight at a big change of the screen (see BacklightFade.h)

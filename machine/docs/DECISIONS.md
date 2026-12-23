@@ -148,6 +148,9 @@ entries: add the new one and mark the old one superseded.
   pass of the ring when the mode was left (start button, encoder, timeout), the parameter left being then on any row. The fade is now
   dropped where it is: the row stays dim until its new look is drawn. `test_fade` (`fadeInInterrupted()`) goes through each case. Two
   parameters on the same row are unchanged: the last one is still finished, in the pass that draws the first frame of the next one.
+- **2026-12-23, noted by an agent, confirmed by a test: the same flash between two parameters of the SAME row.** The screen has no frame
+  buffer: the parameter left, finished at full brightness, was really sent to it, for the few milliseconds before the first frame of the next
+  one came over it. A turn now drops its fade too, whatever the row. `test_fade` reads the pixels sent within each pass, not only its end.
 
 ## 2. Profiles and the profile screen
 
@@ -191,6 +194,12 @@ entries: add the new one and mark the old one superseded.
 - **2026-12-23, found by a review: the same defect when the recall of a past coffee is closed**, and at the end of a warm up. A coffee weighed
   by the scale, looked at again with the scale off, showed "42.4 ml" while it faded out. In the pass where one of them leaves, the unit is no
   longer changed before the fade: `showReady(grams)` brings it with the target. `test_fade_feed` follows the frames, with the fades on.
+- **2026-12-23, found by a review: the last exit with that defect, settings that come from the phone** over a weighed coffee, recalled or
+  just made, with the scale off: the target came in as "40 g", then jumped to "40 ml". The target is now shown by `ScreenFeed`, as for every
+  other exit (`showTarget()`), and no longer by the screen alone, which does not know the unit of the rest.
+- **2026-12-23, found by a review: a past coffee closed while the scale shows its weight did not fade.** The weight took the volume field
+  before the look to fade out was noted: the number was replaced in one frame. The weight (or the battery of the scale) now comes with the
+  target, like the unit: the past coffee fades out, the weight fades in. Over a result the weight is there already: nothing changes.
 - **2026-12-23, asked by the user: the middle of the temperature does not move up or down when it is enlarged** in the settings mode. Its
   large digits are 8 px lower (`TEMPERATURE_LARGE_BASELINE`), y 43 to 85. The degree sign and the "C", centered on the thermometer, stay
   where they are.
@@ -562,6 +571,10 @@ entries: add the new one and mark the old one superseded.
   the cooldown running behind the welcome picture (the first push of the start button only woke the machine), or right behind
   the return to the brewing screen on an empty tank. `leaveSteaming()` now gets the `now` of its caller. A gesture may read `millis()`
   itself: it comes before the pass reads its `now`. Not seen on the machine; `test_machine` times out with a clock that moves.
+- **2026-12-23, found by a review: the same mistake in the delay before the settings are saved.** The timeout of the settings mode asks for
+  the save after the pass has read its `now`, the stamp is a fresh `millis()`: one millisecond between the two and the block was written at
+  once (about 50 ms of loop), just before the screen changes. Here the comparison is made safe (signed: a stamp ahead of `now` has
+  waited nothing) instead of the stamp: the request comes through interfaces that carry no time, and nothing else reads that stamp.
 
 ## 10. Pump, pressure and flow limit
 

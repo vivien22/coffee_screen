@@ -42,12 +42,8 @@ class ScreenFeed {
     void targetTurned(uint32_t now);          // the target was turned at rest: it stays on the screen, not the weight of the scale
     // The result of the last extraction is no longer kept: a turn over it, the target comes back at once (nothing if it is not shown)
     void endResult(const MachineSnapshot &s);
-    // The same when the caller draws the values itself (settings from the phone)
-    void dropResult() {
-      if (shown_ == SHOWN_RESULT) {
-        shown_ = SHOWN_TARGET;
-      }
-    }
+    // The settings were replaced (from the phone): their target, whatever was shown, a result or a past coffee
+    void showTarget(const MachineSnapshot &s) { enter(SHOWN_TARGET, s); }
 
     // The values of an extraction are still on the screen: where a turn to the past coffees starts from
     bool resultShown() const { return shown_ == SHOWN_RESULT; }
@@ -64,7 +60,11 @@ class ScreenFeed {
 
     void showStart(const MachineSnapshot &s);        // an extraction, a flush or a warm up has started since the last pass shown
     void showUnit(const MachineSnapshot &s);         // g or ml
-    void showScale(const MachineSnapshot &s);        // its weight or its battery, in place of the volume
+    void followScaleBattery(const MachineSnapshot &s);   // when the battery of the scale is shown
+    // What the scale says in place of the volume, NO_WEIGHT / NO_BATTERY = nothing: not while something else has the field (volumeTaken())
+    int16_t weightToShow(const MachineSnapshot &s) const;
+    int8_t batteryToShow(const MachineSnapshot &s) const;
+    bool volumeTaken(const MachineSnapshot &s) const;
     void showWeighedArc(const MachineSnapshot &s);   // the progress arc of an extraction weighed by the scale
     void showWeightArc(const MachineSnapshot &s);    // its main phase: the weight in the cup against the target
     void showPressureGraph(const MachineSnapshot &s);   // the graph of the result or of a past coffee, in place of the temperature

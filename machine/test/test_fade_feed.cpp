@@ -1,10 +1,11 @@
 // What ui/ScreenFeed shows when something leaves the screen for the target at rest, with the fades of the machine (test_machine is built
 // without them): the old number fades out with ITS unit, the target fades in with the one of the rest. The snapshots are made by hand;
-// the real ScreenFeed, ScreenController and display draw into the frame buffer of the GFX stub.
+// the real ScreenFeed, ScreenController and display draw into the frame buffer of the GFX stub, for some cases under the whole UserInterface.
 #include <cstdio>
 #include <vector>
 #include "src/common/config/Config.h"
 #include "src/user/ui/ScreenFeed.h"
+#include "src/user/ui/UserInterface.h"
 #include "ScreenRig.h"   // the screen with the editor of the machine
 #include "src/user/display/Layout.h"
 #include "TestSupport.h"
@@ -51,6 +52,40 @@ struct FedScreen {
   }
 };
 
+// The whole interface, for what starts from it. The control is the snapshot made by hand: it only closes the past coffee when asked.
+struct FedInterface : MachineRequests {
+  MachineSnapshot s;
+  UserInterface ui{*this, s};
+
+  FedInterface() {
+    pins[PIN_START_BUTTON] = pins[PIN_SELECT_BUTTON] = pins[PIN_STEAM_SWITCH] = HIGH;
+    s.temperatureValid = true;
+    s.celsius = 92.4;
+    ui.begin(settings());
+    ui.showFirstScreen();
+  }
+
+  void run(uint32_t ms) {
+    for (uint32_t i = 0; i < ms; i++) {
+      s.at = ++t;
+      ui.showMachine();
+      ui.showStatus();
+      ui.draw(t);
+    }
+  }
+
+  void pastCoffeesClosed() override { s.pastCoffee.open = s.pastCoffee.ready = false; }
+  void activity(uint32_t) override {}
+  void wake() override {}
+  void startPushed() override {}
+  void selectPushed(bool) override {}
+  void tareAsked() override {}
+  void pastCoffeesTurned(int16_t, bool) override {}
+  void steamSwitched(bool) override {}
+  void settingsValidated(const Settings &) override {}
+  void cupWeightEntered(uint8_t, bool) override {}
+};
+
 static bool inVolumeRow(int i) {
   const int x = i % 240, y = i / 240;
   return x >= VOLUME_ZONE_X && x < VOLUME_ZONE_X + VOLUME_ZONE_WIDTH && y >= VOLUME_ZONE_Y && y < VOLUME_ZONE_Y + VOLUME_ZONE_HEIGHT;
@@ -74,22 +109,30 @@ static bool sameRow(const Picture &a, const Picture &b) {
   return true;
 }
 
-// The rest screen with the target in g or in ml. A scale that is there shows its weight, except a moment after the target was turned.
-static void rest(FedScreen &m, bool scale) {
-  m.s.scaleReady = m.s.scaleShown = scale;
-  m.feed.targetTurned(t + 60000);
+// The rest screen: the target in ml, or in g with a scale that is there. The scale shows its weight in place of the target, except a moment
+// after the target was turned.
+enum Rest { TARGET_ML, TARGET_G, WEIGHT };
+
+static void rest(MachineSnapshot &s, Rest look) {
+  s.scaleReady = s.scaleShown = look != TARGET_ML;
+  s.scaleGrams = 17.3f;
 }
 
-static Picture restPicture(bool scale) {
+static void rest(FedScreen &m, Rest look) {
+  rest(m.s, look);
+  if (look != WEIGHT) m.feed.targetTurned(t + 60000);
+}
+
+static Picture restPicture(Rest look) {
   FedScreen m;
-  rest(m, scale);
+  rest(m, look);
   m.run(1000);
   return picture();
 }
 
 // From now on the snapshot is the one of the rest: every frame is the old row, then the target, each with its own unit
-static void leavesWithItsUnit(FedScreen &m, bool scale) {
-  const Picture before = picture(), after = restPicture(scale);
+template <class Fed> static void leavesWithItsUnit(Fed &m, Rest look) {
+  const Picture before = picture(), after = restPicture(look);
   std::copy(before.begin(), before.end(), frameBuffer);   // (the other screen has drawn over this one)
 
   bool oldSeen = false, targetSeen = false;
@@ -101,14 +144,10 @@ static void leavesWithItsUnit(FedScreen &m, bool scale) {
   CHECK(oldSeen && targetSeen && sameRow(picture(), after));
 }
 
-// The recall of a past coffee is closed: it was weighed and the scale is off, or the reverse
-static void pastCoffeeCloses(bool weighed) {
+// A past coffee is recalled: 42.4 g or ml in 31 s
+static void recall(MachineSnapshot &s, bool weighed) {
   static const uint8_t tenths[] = {10, 50, 90, 90, 40};
-  FedScreen m;
-  rest(m, !weighed);
-  m.run(1000);
-
-  PastCoffee &past = m.s.pastCoffee;
+  PastCoffee &past = s.pastCoffee;
   past.open = past.ready = true;
   past.changes = 1;
   past.grams = weighed;
@@ -116,16 +155,46 @@ static void pastCoffeeCloses(bool weighed) {
   past.durationSeconds = 31;
   past.curve.tenths = tenths;
   past.curve.count = past.curve.total = sizeof(tenths);
+}
+
+// The recall of a past coffee is closed
+static void pastCoffeeCloses(bool weighed, Rest look) {
+  FedScreen m;
+  rest(m, look);
+  m.run(1000);
+
+  PastCoffee &past = m.s.pastCoffee;
+  recall(m.s, weighed);
   m.run(1000);
 
   past.open = past.ready = false;
-  leavesWithItsUnit(m, !weighed);
+  leavesWithItsUnit(m, look);
+}
+
+// The weight of the scale is over a result already: when its time ends the row stays as it is, without a fade
+static void resultUnderTheWeight() {
+  FedScreen m;
+  rest(m, WEIGHT);
+  m.s.active = m.s.weighed = true;
+  m.s.state = EXTRACTION_RUNNING;
+  m.run(100);
+
+  m.s.active = false;
+  m.s.state = EXTRACTION_FINISHED;
+  m.run(1000);
+  const Picture row = picture();
+
+  for (uint32_t ms = 0; ms < EXTRACTION_RESULT_DISPLAY_MS; ms++) {
+    m.run(1);
+    CHECK(sameRow(picture(), row));
+  }
+  CHECK(!m.feed.resultShown());
 }
 
 // A warm up counts ml; the scale is there, so the target after it is in g
 static void warmUpEnds() {
   FedScreen m;
-  rest(m, true);
+  rest(m, TARGET_G);
   m.run(1000);
 
   m.s.active = true;
@@ -136,12 +205,41 @@ static void warmUpEnds() {
 
   m.s.active = false;
   m.s.state = EXTRACTION_FINISHED;
-  leavesWithItsUnit(m, true);
+  leavesWithItsUnit(m, TARGET_G);
+}
+
+// Settings come from the phone over a weighed coffee: one recalled, or the result of the last extraction
+static void settingsOverWeighed(bool result, Rest look) {
+  FedInterface m;
+  rest(m.s, look);
+  m.run(1000);
+
+  if (result) {
+    m.s.active = m.s.weighed = true;
+    m.s.state = EXTRACTION_RUNNING;
+    m.s.volumeTenths = 424;
+    m.s.durationSeconds = 31;
+    m.run(100);
+    m.s.active = false;
+    m.s.state = EXTRACTION_FINISHED;
+  } else {
+    recall(m.s, true);
+  }
+  m.run(1000);
+
+  m.ui.settingsReplaced(settings());
+  leavesWithItsUnit(m, look);
 }
 
 int main() {
-  pastCoffeeCloses(true);
-  pastCoffeeCloses(false);
+  settingsOverWeighed(false, TARGET_ML);
+  settingsOverWeighed(false, WEIGHT);
+  settingsOverWeighed(true, TARGET_ML);
+  pastCoffeeCloses(true, TARGET_ML);
+  pastCoffeeCloses(false, TARGET_G);
+  pastCoffeeCloses(true, WEIGHT);
+  pastCoffeeCloses(false, WEIGHT);
+  resultUnderTheWeight();
   warmUpEnds();
   if (fails == 0) printf("test_fade_feed: ALL OK\n");
   return fails ? 1 : 0;

@@ -57,7 +57,7 @@ struct MachineSnapshot {
   PressureCurve pressureCurve;
   // That curve is shown as the graph of the result, all that the machine has to say about it: a pressure, enough samples recorded to make a line,
   // and a probe that answers ("ERR" keeps its row). The arc gives way to that graph. (The screen has its own reasons to hide it for a
-  // while, such as the temperature selected: ScreenController::graphShown().)
+  // while, such as the temperature selected: ScreenController::topWanted().)
   bool resultHasGraph = false;
   PastCoffee pastCoffee;            // a coffee of the journal shown again at rest
 

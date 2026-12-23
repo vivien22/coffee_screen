@@ -65,17 +65,29 @@ static int inkIn(const Picture &p, const Zone &z) {
   return n;
 }
 
-// The brightest pixel of the zone (the largest sum of the 5 + 6 + 5 bits of its channels, a measure of its brightness)
+// The sum of the 5 + 6 + 5 bits of its channels, a measure of the brightness of a pixel
+static int brightnessOf(uint16_t c) {
+  return ((c >> 11) & 31) * 2 + ((c >> 5) & 63) + (c & 31) * 2;
+}
+
+// The brightest pixel of the zone
 static int brightestIn(const Picture &p, const Zone &z) {
   int best = 0;
   for (int y = z.y; y < z.y + z.h; y++) {
     for (int x = z.x; x < z.x + z.w; x++) {
-      const uint16_t c = p[y * 240 + x];
-      const int sum = ((c >> 11) & 31) * 2 + ((c >> 5) & 63) + (c & 31) * 2;
-      if (sum > best) best = sum;
+      const int brightness = brightnessOf(p[y * 240 + x]);
+      if (brightness > best) best = brightness;
     }
   }
   return best;
+}
+
+// The brightest pixel sent to a zone, whatever was drawn over it since
+static Zone watched;
+static int brightestSent = 0;
+static void watchPixel(int16_t x, int16_t y, uint16_t color) {
+  if (x < watched.x || x >= watched.x + watched.w || y < watched.y || y >= watched.y + watched.h) return;
+  if (brightnessOf(color) > brightestSent) brightestSent = brightnessOf(color);
 }
 
 // Is every pixel of the zone that is not the background also not the background in the mask picture? (the ink is inside the mask's ink)
@@ -113,7 +125,7 @@ static void unitChangesWithTheNumber(bool weighed) {
   run(sc, 1000);
   result = snapshot();
 
-  sc.showReady(!weighed);
+  sc.showReady(!weighed, ScreenController::NO_WEIGHT, ScreenController::NO_BATTERY);
   bool resultSeen = false, restSeen = false;
   for (uint32_t ms = 1; ms <= FADE_OUT_MS + FADE_IN_MS + 100; ms++) {
     run(sc, 1);
@@ -168,8 +180,8 @@ static const Zone &rowOf(ActiveParameter parameter) {
          : parameter == PARAMETER_PREINFUSION_WAIT || parameter == PARAMETER_FLUSH ? DURATION_ROW : VOLUME_ROW;
 }
 
-// The fade in of the parameter reached is interrupted, by a turn to a parameter of another row or by the end of the mode: the row left
-// stays as dim as it is until its new look comes, it never shows the old one at full brightness (seen as a flash)
+// The fade in of the parameter reached is interrupted, by a turn to another parameter or by the end of the mode: the row left stays as dim
+// as it is until its new look comes, it never shows the old one at full brightness (seen as a flash), not even within a pass
 enum Interruption { BY_A_TURN, BY_THE_ENCODER, BY_THE_START_BUTTON };
 static void fadeInInterrupted(Interruption by) {
   const uint32_t SETTLED = FADE_OUT_MS + FADE_IN_MS + SETTINGS_RING_FADE_MS + 200;
@@ -209,7 +221,18 @@ static void fadeInInterrupted(Interruption by) {
         if (by == BY_THE_START_BUTTON) sc.showExtractionStarted();
         frames.push_back(snapshot());
       }
-      for (int i = 0; i < 20; i++) { pass(); frames.push_back(snapshot()); }
+      watched = left;
+      pixelSent() = watchPixel;
+      int bright = brightestIn(snapshot(), left);
+      for (int i = 0; i < 20; i++) {
+        brightestSent = 0;
+        pass();
+        frames.push_back(snapshot());
+        const int brightAfter = brightestIn(snapshot(), left);
+        CHECK(brightestSent <= max(bright, brightAfter));   // what was there, or what comes
+        bright = brightAfter;
+      }
+      pixelSent() = nullptr;
       for (uint32_t i = 0; i < SETTLED; i++) pass();
       const Picture last = snapshot();
 

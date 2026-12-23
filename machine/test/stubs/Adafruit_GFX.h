@@ -20,6 +20,11 @@ inline ScreenTraffic &screenTraffic() { static ScreenTraffic traffic = {0, 0, 0}
 // lose the next window (deduced from what the user saw on 2026-12-23, docs/DECISIONS.md): the tests check that there is none.
 inline long &unfinishedWindows() { static long count = 0; return count; }
 
+// Every pixel as it is sent, for a test that looks inside a pass: the screen of the board shows what is drawn even if something else comes
+// over it a moment later.
+typedef void (*PixelSent)(int16_t x, int16_t y, uint16_t color);
+inline PixelSent &pixelSent() { static PixelSent sent = nullptr; return sent; }
+
 class Adafruit_GFX {
   public:
     virtual size_t write(uint8_t) { return 0; }   // as Print::write: Display.cpp replaces it (see class Screen)
@@ -31,6 +36,7 @@ class Adafruit_GFX {
     void startWrite() { screenTraffic().bursts++; }
     void endWrite() { leaveWindow(); }
     void writePixel(int16_t x, int16_t y, uint16_t color) {
+      if (pixelSent()) pixelSent()(x, y, color);
       if (x >= 0 && x < 240 && y >= 0 && y < 240) frameBuffer[y * 240 + x] = color;
     }
     // Window and bursts of the driver (Adafruit_SPITFT): the pixels fill the window row by row
