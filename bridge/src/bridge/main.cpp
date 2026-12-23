@@ -393,8 +393,14 @@ static void savePendingImage() {
   }
   forgetPendingImage();
   File file = LittleFS.open(PENDING_IMAGE_FILE, "w");
-  const bool saved = file && file.write(image, imageLength) == imageLength;
+  bool saved = file && file.write(image, imageLength) == imageLength;
   if (file) {
+    file.close();
+  }
+  // The last bytes go to the flash at the close, which tells no error: the size of the file does
+  if (saved) {
+    file = LittleFS.open(PENDING_IMAGE_FILE, "r");
+    saved = file && file.size() == imageLength;
     file.close();
   }
   if (!saved) {
