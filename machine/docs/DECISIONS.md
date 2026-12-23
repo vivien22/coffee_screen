@@ -600,6 +600,10 @@ entries: add the new one and mark the old one superseded.
   the cooldown running behind the welcome picture (the first push of the start button only woke the machine), or right behind
   the return to the brewing screen on an empty tank. `leaveSteaming()` now gets the `now` of its caller. A gesture may read `millis()`
   itself: it comes before the pass reads its `now`. Not seen on the machine; `test_machine` times out with a clock that moves.
+- **2026-12-24, asked by the user: a second barrier against a standby that comes at once.** `updateStandby()` compares the time since
+  the last action as a signed number, as `StorageScheduler::run()` does: a stamp a little later than the `now` of the pass means "no time
+  has passed". Accepted cost: beyond 24.8 days without any action while the standby is disabled, then enabled again, the standby can
+  come late. The screen that goes off after the standby keeps its unsigned comparison: it counts from the `now` of an earlier pass.
 - **2026-12-23, found by a review: the same mistake in the delay before the settings are saved.** The timeout of the settings mode asks for
   the save after the pass has read its `now`, the stamp is a fresh `millis()`: one millisecond between the two and the block was written at
   once (about 50 ms of loop), just before the screen changes. Here the comparison is made safe (signed: a stamp ahead of `now` has
