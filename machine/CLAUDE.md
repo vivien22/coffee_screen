@@ -229,7 +229,7 @@ Steaming, cooldown, standby
 - The PID of the boiler was removed for good: no setting to go back.
 - Do not add a pump "steam assist", a refill after the steam, a start that waits for the tare, the direct CAL over the result, or
   an automatic opening of the valve at rest: all tried and dropped (`docs/DECISIONS.md`).
-- Never merge `master` into `r3` (it keeps the layout before the monorepo); never merge or push `steam-flow-test`.
+- Never merge `master` into `r3` (it keeps the layout before the monorepo).
 
 ## The machine (what the code cannot tell)
 
