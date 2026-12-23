@@ -904,6 +904,13 @@ entries: add the new one and mark the old one superseded.
   `begin()` of the driver writes no level, so that each owner still sets its outputs low itself, in its order. No interface, no
   virtual, header only: one machine, and the host tests already replace Arduino by stubs. Not needed for the ESP32 port (the
   SSRs stay on plain GPIOs there).
+- **2026-12-23, asked for after a review of the architecture.** The top of the main screen (temperature row, compact rows, graph of a result, graph of
+  a past coffee with its two lines) is ONE state in `ScreenController`: `topWanted()` says what it should hold, `topShown_` what it holds,
+  `showTop()` goes from one to the other. It was spread over four flags of `PressureGraph` and a test repeated in five places. `PressureGraph`
+  keeps one flag, `drawn_` (the curve on the screen is the one wanted, with its end). "ERR" is not a value of that state: it is a content
+  of the temperature row. Checked against the code before on random sequences of orders, the pixels and the traffic of every pass: identical for
+  those the machine gives. One it never gives differs: a past coffee replaced by a result without a fade nor another screen between the two
+  left its two lines there, the name now comes back.
 
 ## 14. Tried and dropped
 
