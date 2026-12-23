@@ -3500,4 +3500,28 @@ static void arcNeverGoesBack(float barAt,float dropTypicalMl,float scaleLostAtG)
   printf("the arc never goes back: 1 bar at %.0f s, loss %.0f ml, arc %d of %d at the stop: ok\n",barAt,lossMost,last,ARC_SEGMENTS);
 }
 
-int main(){ selectButton(); SPI.hook=answer; probeAt(93.0); scenario(); water(); selectRefused(); autoSave(); noWater(); temperatureError(); startup(); manualMode(); calibration(); flushCutsSettle(); journalDelayBounded(); flashFailureRetried(); turnOverResult(); startButton(); journal(); coldBoiler(); remoteSettings(); bootLog(); steaming(); steamTimeout(); steamSwitch(); flashOutsideExtraction(); flashOfManyExtractions(); flowSensorEveryPass(); stopDelay(); weighed(); weighedArc(); standby(); boilerOff(); overpressure(); profiles(); ownValuesAndCycle(); manualAndTime(); pressureCalibration(); opvSeries(); valveByHand(); settingsNavigation(); holdArc(); settingsRing(); tare(); startOnTare(); writesBeforeThePump(); calWithdrawnThenValidated(); calWithdrawnValidatedAtNextStart(); weightWithoutOffer(); scaleBattery(); regulationGrid(); pumpPassesCounted(); journalAndScreenApart(); slowPassJournaled(); screenOffNever(); journalNotified(); settledShownThenWritten(); journalKeepsItsSettings(); modesFollowed(); draftAndInForce(); startsSeen(); requestOrder(); gesturesOnSnapshot(); snapshot(); consoleOnSnapshot(); calibrationAtStart(); calibrationLinesWait(); consolePassBudget(); outputsAndStarts(); journalSentWhileWritten(); resultGraph(); setpointUnderGraph(); pastCoffees(); graphWithoutArc(false); graphWithoutArc(true); arcNeverGoesBack(23,-1,0); arcNeverGoesBack(23,12,0); arcNeverGoesBack(12,12,0); arcNeverGoesBack(8,-1,32); printf(fails?"%d FAIL\n":"ALL OK\n",fails); return fails!=0; }
+// The water level sensor of the tank shares the bus of the dimmer: one transaction per pass in all, and it is asked at rest only
+static void waterLevel(){
+  memset(EEPROM.mem,0xFF,sizeof(EEPROM.mem)); SettingsStore st; st.load(); SAVE(st,preinfusion,0); SAVE(st,preinfusionWait,0);
+  probeAt(93); Serial.in.clear(); Serial.out.clear(); stubDimmer=StubDimmer(); stubWaterSensor=StubWaterSensor(); stubWaterSensor.present=true;
+  CoffeeMachine m; t+=1000; m.begin();
+  unsigned most=0;
+  auto pass=[&]{ const unsigned before=stubDimmer.transactions+stubWaterSensor.transactions; t+=5; m.update(); most=max(most,stubDimmer.transactions+stubWaterSensor.transactions-before); };
+  CHECK(!m.snapshot().waterSensor && m.snapshot().waterPercent==-1);
+  for(int i=0;i<4000;i++) pass();
+  CHECK(m.snapshot().waterSensor && m.snapshot().waterPercent==50 && stubDimmer.transactions>50 && stubWaterSensor.measurements>=9);
+
+  // water runs: the sensor is left alone, its level stays; then it is asked again
+  startFlush(m); pass(); const unsigned asked=stubWaterSensor.transactions; stubWaterSensor.micrometres=250000;
+  for(int i=0;i<2000 && m.snapshot().active;i++){ pass(); if(m.snapshot().active) CHECK(stubWaterSensor.transactions==asked && m.snapshot().waterPercent==50); }
+  CHECK(!m.snapshot().active);
+  for(int i=0;i<4000;i++) pass();
+  CHECK(m.snapshot().waterPercent==0 && most==1);
+
+  // the command l
+  Serial.out.clear(); Serial.in="l"; pass(); CHECK(Serial.out.find("WATER sensor 1 | level 0 % | distance 250 mm, last 250 mm | readings ")!=std::string::npos);
+  stubWaterSensor=StubWaterSensor(); Serial.out.clear();
+  printf("water level: ok\n");
+}
+
+int main(){ waterLevel(); selectButton(); SPI.hook=answer; probeAt(93.0); scenario(); water(); selectRefused(); autoSave(); noWater(); temperatureError(); startup(); manualMode(); calibration(); flushCutsSettle(); journalDelayBounded(); flashFailureRetried(); turnOverResult(); startButton(); journal(); coldBoiler(); remoteSettings(); bootLog(); steaming(); steamTimeout(); steamSwitch(); flashOutsideExtraction(); flashOfManyExtractions(); flowSensorEveryPass(); stopDelay(); weighed(); weighedArc(); standby(); boilerOff(); overpressure(); profiles(); ownValuesAndCycle(); manualAndTime(); pressureCalibration(); opvSeries(); valveByHand(); settingsNavigation(); holdArc(); settingsRing(); tare(); startOnTare(); writesBeforeThePump(); calWithdrawnThenValidated(); calWithdrawnValidatedAtNextStart(); weightWithoutOffer(); scaleBattery(); regulationGrid(); pumpPassesCounted(); journalAndScreenApart(); slowPassJournaled(); screenOffNever(); journalNotified(); settledShownThenWritten(); journalKeepsItsSettings(); modesFollowed(); draftAndInForce(); startsSeen(); requestOrder(); gesturesOnSnapshot(); snapshot(); consoleOnSnapshot(); calibrationAtStart(); calibrationLinesWait(); consolePassBudget(); outputsAndStarts(); journalSentWhileWritten(); resultGraph(); setpointUnderGraph(); pastCoffees(); graphWithoutArc(false); graphWithoutArc(true); arcNeverGoesBack(23,-1,0); arcNeverGoesBack(23,12,0); arcNeverGoesBack(12,12,0); arcNeverGoesBack(8,-1,32); printf(fails?"%d FAIL\n":"ALL OK\n",fails); return fails!=0; }

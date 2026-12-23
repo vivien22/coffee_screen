@@ -49,6 +49,7 @@ class ConsoleRequests {
     virtual void probeDiagnosis(char *text, size_t size) = 0;
     virtual bool probeOutOfRangeLine(uint8_t index, char *text, size_t size) = 0;   // false: no more line
     virtual void dimmerStatus(uint32_t now, char *text, uint16_t size) = 0;
+    virtual void waterStatus(char *text, uint16_t size) = 0;   // l: starts nothing again
 
   protected:
     ~ConsoleRequests() {}

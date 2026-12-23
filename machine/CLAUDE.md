@@ -32,7 +32,8 @@ dated notes, no history here.
 - Pump SSR D4 (after the dimmer, which is on the hardware I2C: D1 SDA / D0 SCL, external 10 k pull-ups needed), valve A3, flow In
   A1, flow Out A2, start button A0, select button A5, steam switch A6, pressure transducer A7, backlight D9.
 - The flow inputs need an external interrupt: A1 and A2 have one (D2 / D3 too), A4 and A5 do not.
-- A4 is reserved for a water level sensor (`PIN_WATER_LEVEL`, nothing coded).
+- A4 is free. The water level sensor of the tank (0x57, optional) shares the I2C bus of the dimmer (0x50): one transaction per pass in
+  all, the dimmer first, the sensor asked at rest only (`MachineControl::updateDimmer()`).
 - A GPIO gives 8 mA at most. The backlight is driven by `analogWrite` only, never `digitalWrite`.
 
 ## Code conventions (asked by the user)

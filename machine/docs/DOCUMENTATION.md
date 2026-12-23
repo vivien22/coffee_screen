@@ -1141,7 +1141,7 @@ before the target and learns the delay itself, see [The stop before the target](
 | Flow sensor Out | A2 |
 | Pressure transducer | A7 (analog): G1/4, 5 V supply, 0.5 to 4.5 V output for 0 to 1.2 MPa (12 bar), between the pump and the boiler, see below |
 | Pump dimmer (DimmerLink, I2C) | D1 = SDA, D0 = SCL (hardware I2C, 10 kΩ pull-ups to 5 V, see below) |
-| Water level of the tank (idea, not coded) | A4, reserved: HC-SR04P ultrasonic sensor in one wire mode (Trig and Echo on the same pin: 10 kΩ on both M1 and M2 on the boards that have these pads, else the two pins tied together, about 1 kΩ in series on Echo). Not tried; the board is not waterproof (condensation above the tank) |
+| Water level of the tank (Joy-IT SEN-US01 / HC-SR04P, I2C, optional) | D1 = SDA, D0 = SCL, in parallel with the dimmer (see [The water level of the tank](#the-water-level-of-the-tank-2026-12-23)) |
 
 The TFT and the MAX31865 share the hardware SPI (SCK D13, MOSI D11, MISO D12), each with its own chip select.
 The pins are defined in `src/common/config/Pins.h`.
@@ -1150,8 +1150,8 @@ The pins are defined in `src/common/config/Pins.h`.
 is why the flow sensors are on A1 (In) and A2 (Out): A1 and A2 are interrupt channels 6 and 7 of the R4 (checked in the pin table
 of its core); the valve relay is on A3 (a plain output) and the start / stop button on A0 (a plain input). The encoder (D2, D3) is
 on channels 0 and 1; do not use A4 (it shares channel 1 with D3) nor A5 (channel 2, shared with A3) as interrupt pins. A7 is the
-analog input of the pressure transducer. D0 / D1 are the I2C bus of the pump dimmer (a
-hardware I2C of SCI2); the USB serial of the R4 is separate, so the dimmer does not disturb the upload or the journal.
+analog input of the pressure transducer. D0 / D1 are the I2C bus of the pump dimmer and
+of the water level sensor (a hardware I2C of SCI2); the USB serial of the R4 is separate, so the dimmer does not disturb the upload or the journal.
 A GPIO of the R4 gives 8 mA at most: check the current of the display backlight (D9) and of the relay inputs, and use a
 transistor if they need more. (The Nano R3 version, with the same wiring, is on the `r3` branch.)
 
@@ -1351,7 +1351,7 @@ the vibration pump (Olab Silent Green K09541, 38 W) by phase angle, 0 to 100 %. 
   valve closed, pump at 100 % and one frame a second, after 12 s; the same test without any frame held 60 s. In I2C, on the same
   wires, with no snubber and no external pull-up: 60 s with one read a second, then 60 s with 20 reads a second (1200 / 1200 good).
   The cause (the module firmware, or noise on the UART) is not known; the I2C avoids it.
-- **The hardware I2C of SCI2** (`src/hw/platform/DimmerBus.h`, `DimmerBusRenesas.cpp`; since 2026-12-03, a software I2C before: the
+- **The hardware I2C of SCI2** (`src/hw/platform/I2cBus.h`, `I2cBusRenesas.cpp`; since 2026-12-03, a software I2C before: the
   tests above were made with it, and with the wires the other way round). 100 kHz through the `Wire` class of the core
   (`TwoWire(0, 1)`: SCL = D0, SDA = D1), about 0.3 ms a transaction, one per pass of the loop. The core leaves these pins push-pull
   (wrong values read): the firmware sets them open drain after `begin()`. A transaction not over after 5 ms is given up and the bus
@@ -1389,6 +1389,28 @@ the vibration pump (Olab Silent Green K09541, 38 W) by phase angle, 0 to 100 %. 
   20 % it was not heard. The level where the vibration pump starts to pump is to be measured (with the In sensor).
 - If the pump disturbs the dimmer again: an RC snubber across the pump, after the SSR (100 nF X2 + 100 to 220 Ω, or 0.33 µF X2 + about
   165 Ω, 3 W), short wires, the data wires away from the mains.
+
+### The water level of the tank (2026-12-23)
+
+Optional: a Joy-IT **SEN-US01** (an HC-SR04P board) above the tank, in its **I2C mode**, on the same bus as the pump dimmer.
+
+- **Wiring:** VCC to the **5 V**, GND to the common ground, **SDA to D1** and **SCL to D0** in parallel with the dimmer (the two 10 kΩ
+  pull-ups already there serve both). The I2C mode is chosen by a **10 kΩ resistor soldered on the board**: R4 on the board of 2020, R2
+  ("M1") on the one of 2021. The board is not waterproof: keep it away from the condensation above the water.
+- **Protocol** (the example code of the maker): address **0x57**; the byte 0x01 starts a measurement; 200 ms later 3 bytes are read, the
+  distance in micrometres, the high byte first. 2 to 450 cm; anything else is taken as no measurement.
+- **The dimmer comes first.** One transaction per pass of the loop on this bus, and the sensor only gets the passes the dimmer leaves.
+  It is asked **at rest only** (no extraction, flush, warm up, cooldown nor calibration), every 2 s: the order in one pass, the
+  read in a later one, never a wait. While water runs the level stays the last one. A transaction that does not end is given up after
+  5 ms, as for the dimmer. **A sensor that held the bus for good would silence the dimmer too**, and the pump would stop.
+- **Detected at the start:** the sensor is there if it acknowledges one of its first 3 orders. One that was not is never asked again: plug
+  it, then restart the machine. One that was detected and gives no distance 3 times in a row has no level (as without a sensor) until it
+  measures again.
+- **The level** goes from 0 % (the distance "empty", 250 mm) to 100 % (the distance "full", 50 mm), in a straight line. It is made of the median of
+  the last 5 distances, and a change of one point is ignored (the sensor is accurate to 2 %); 0 and 100 % are always reached.
+- **To calibrate:** the letter `l` on the console answers `WATER sensor 1 | level 72 % | distance 106 mm, last 107 mm | readings 310 lost 0`
+  (-1: not known). Read the distance with the tank full, then at the lowest level wanted.
+- Constants `WATER_LEVEL_*` in `Tuning.h`, driver `src/hw/drivers/WaterLevel.{h,cpp}`.
 
 **Parts:** Arduino Nano R4, GC9A01 round display, CJMCU-111 encoder, MAX31865 board with a PT100, three relays
 (pump, heater, valve; solid state relays in the author's build: a DC-DC one for the pump, an AC one for the heater and one for the
@@ -1634,9 +1656,10 @@ src/
       FlowSensor             flow sensors (external interrupts); replaced by a mock or a simulator in the tests
       PressureSensor         the pressure transducer: conversion, faults; PressureFilter, its Kalman filter (pure logic)
       PumpDimmer             the dimmer of the pump (I2C): level written and read back, silence detected
+      WaterLevel             the ultrasonic sensor of the tank (I2C): detected at the start, distance and level
       DigitalOutput          an on / off output, active high: the heater relay, the pump SSR, the valve relay (owned by HeaterController and PumpController)
     platform/
-      Platform, DimmerBus    what is specific to the board (watchdog, interrupts, ADC timer of the pressure, I2C of the dimmer)
+      Platform, I2cBus       what is specific to the board (watchdog, interrupts, ADC timer of the pressure, I2C of the dimmer and of the water level sensor)
       ConsoleOut             console text that never blocks the loop
       FormatFixed            a number as text for the console lines, without the float printing of printf
       Perf                   the performance trace (longest loop pass, drawing, flash operation), printed by the console command p

@@ -40,6 +40,7 @@
 #include "../../hw/drivers/PumpDimmer.h"
 #include "../../hw/drivers/PressureSensor.h"
 #include "../../hw/drivers/TemperatureSensor.h"
+#include "../../hw/drivers/WaterLevel.h"
 #include "../../common/model/Settings.h"
 #include "../../common/model/MachineSnapshot.h"
 #include "../../common/model/MachineRequests.h"
@@ -98,6 +99,7 @@ class MachineControl : public MachineRequests, public ConsoleRequests, private M
     void probeDiagnosis(char *text, size_t size) override { temperature_.takeDiagnosis(text, size); }
     bool probeOutOfRangeLine(uint8_t index, char *text, size_t size) override { return temperature_.outOfRangeLine(index, text, size); }
     void dimmerStatus(uint32_t now, char *text, uint16_t size) override { dimmer_.takeStatus(now, text, size); }
+    void waterStatus(char *text, uint16_t size) override { waterLevel_.takeStatus(text, size); }
 
     // The settings changed from the phone replace those in force: applied and WRITTEN at once (the entry of the journal that waits
     // first). Asked by the application, which replaces the draft of the interface too: not a request of the console alone.
@@ -112,7 +114,7 @@ class MachineControl : public MachineRequests, public ConsoleRequests, private M
     void updateWater(uint32_t now);      // what drives the pump and the valve: the extraction, the cooldown, the calibration, the valve by hand
 
     bool pumpOn() const { return extraction_.pumpLevel() > 0; }
-    void updateDimmer(uint32_t now);     // the level of the extraction to the dimmer (drivers/PumpDimmer.h)
+    void updateDimmer(uint32_t now);     // the level of the extraction to the dimmer (drivers/PumpDimmer.h); at rest, the water of the tank
     void checkDimmerFault();             // the dimmer hung while the pump runs: everything stops
 
     void checkSteamTimeout(uint32_t now) { modes_.checkSteamTimeout(now); }   // the steaming mode forgotten: back to the brewing, through the cooldown
@@ -173,6 +175,7 @@ class MachineControl : public MachineRequests, public ConsoleRequests, private M
     ExtractionController extraction_;
     PressureSensor pressure_;   // the pressure transducer (read by a timer interrupt, filtered here)
     PumpDimmer dimmer_;       // the power of the pump (the SSR, after it, is switched by the extraction)
+    WaterLevel waterLevel_;   // the water of the tank, on the bus of the dimmer
     ShotLearning learning_{extraction_, cup_, store_};   // the stop delays, barloss and first drop learned, and their writes (after both)
     Settings settings_ = {};   // the settings in force, from settingsValidated(): what everything but the interface reads (before storage_ and modes_)
     StorageScheduler storage_{store_, settings_, journal_, learning_};   // the writes to the data flash that can wait, and their order

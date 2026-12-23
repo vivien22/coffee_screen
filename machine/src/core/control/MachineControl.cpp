@@ -86,7 +86,13 @@ void MachineControl::updateWater(uint32_t now) {
 
 void MachineControl::updateDimmer(uint32_t now) {
   dimmer_.setLevel(extraction_.pumpLevel());   // the extraction switches the SSR, the dimmer gets the level (drivers/PumpDimmer.h)
-  dimmer_.update(now);
+  const bool busUsed = dimmer_.update(now);
+
+  // The sensor of the tank shares the bus: one transaction per pass, the dimmer first. Only at rest: whatever the sensor does to the
+  // bus, no pump runs that the dimmer could lose.
+  if (!busUsed && flashQuiet()) {
+    waterLevel_.update(now);
+  }
 }
 
 void MachineControl::checkDimmerFault() {
@@ -319,6 +325,9 @@ void MachineControl::takeSnapshot(uint32_t now) {
   s.pressureCurve = journal_.pressureCurve();   // (taken again in every pass: the samples move when the journal takes them)
   pastCoffees_.show(s.pastCoffee);
   s.pastCoffee.ready = s.pastCoffee.ready && !pastReadNow_;   // drawn in the pass after its reading
+
+  s.waterSensor = waterLevel_.present();
+  s.waterPercent = waterLevel_.percent(WATER_LEVEL_FULL_MM, WATER_LEVEL_EMPTY_MM);
 
   s.scaleReady = cup_.scaleReady(now);
   s.scaleShown = cup_.scaleShown(now);

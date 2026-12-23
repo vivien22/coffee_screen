@@ -669,7 +669,15 @@ entries: add the new one and mark the old one superseded.
   2026-12-19). Powered up without the mains it answers 0 Hz until a reset: no relay before its L, the pump SSR is between its OUT
   and the pump.
 - **2026-12-08, chosen by the user.** A4 is reserved for a water level sensor of the tank: HC-SR04P in one wire mode (over its I2C
-  mode). Nothing coded.
+  mode). Nothing coded. (Superseded 2026-12-23, next entry: I2C, A4 is free.)
+- **2026-12-23, decided by the user: the water level sensor of the tank is a Joy-IT SEN-US01 (HC-SR04P) in I2C**, on the bus of the pump
+  dimmer. The user was told that a sensor that blocks the bus silences the dimmer, which stops the pump, and chose it all the same. The
+  one wire mode on A4 is dropped. It is detected at the start (asked by the user); 5 cm from the sensor to the water when full, 25 cm when
+  empty (approximate).
+- **2026-12-23, choices of the assistant for it.** Asked at rest only, every 2 s, in the passes where the dimmer does not use the bus: a
+  fault of the sensor then never meets a running pump, unless it holds the lines for good. 3 tries at the start, then never again.
+  Three measurements without a distance: the level is not known, shown as without a sensor, and it is still asked. The median of 5
+  distances and one point of hysteresis against the tremble. Console: the letter `l`.
 - **Interrupts of the R4.** A1 = channel 6, A2 = channel 7, D2 / D3 = channels 0 / 1; no interrupt on A4 nor A5.
 - **Relay inputs.** A pull-down resistor on each relay input is advised (`DOCUMENTATION.md`, hardware).
 - **A GPIO of the R4 gives 8 mA at most.** No software safety replaces an independent thermal fuse.

@@ -28,8 +28,8 @@ line per include the table does not allow, and refuses a table with a cycle). `t
 |---|---|---|
 | `config/` | The constants: `Pins.h` (wiring), `Tuning.h` (limits, defaults, thresholds, calibrations, safeties, regulations), `UiConfig.h` (gestures, screen durations, animations). `Config.h` includes the three. | nothing |
 | `model/` | Plain data every layer shares, and the interfaces between the sides: `Settings`, `ShotProfile` / `Profiles.h`, `ExtractionState.h`, `MachineSnapshot.h`, `LearnedValues.h`, `MachineRequests.h`, `ConsoleRequests.h`. Knows nobody. | `config` |
-| `platform/` | What is specific to the board: interrupts of the flow pulses, watchdog, trace of where the loop is, ADC timer of the pressure, I2C bus of the dimmer, console output and the text of its numbers, performance trace. | `config` |
-| `drivers/` | One sensor or actuator each: encoder, buttons, steam switch, probe, flow sensor, pressure sensor and its filter, pump dimmer, and `DigitalOutput` (an on / off output: the heater relay, the pump SSR, the valve relay). The pins are written here and in `platform/`, never in the layers above. | `config platform` |
+| `platform/` | What is specific to the board: interrupts of the flow pulses, watchdog, trace of where the loop is, ADC timer of the pressure, I2C bus (dimmer, water level sensor), console output and the text of its numbers, performance trace. | `config` |
+| `drivers/` | One sensor or actuator each: encoder, buttons, steam switch, probe, flow sensor, pressure sensor and its filter, pump dimmer, water level sensor, and `DigitalOutput` (an on / off output: the heater relay, the pump SSR, the valve relay). The pins are written here and in `platform/`, never in the layers above. | `config platform` |
 | `pump/` | How the pump is driven: SSR, valve, lock, the regulations (flow limit, pressure, constant flow), the calibration of the pressure. Pure logic over the drivers: `PumpController` decides the levels and their order (valve before pump at a start, pump before valve at a stop), its two `drivers/DigitalOutput` write the pins. | `config model platform drivers` |
 | `boiler/` | The heater relay, the model of the boiler that gives its power, the cooldown after the steam. `HeaterController` decides when the relay is on (and writes it only when it changes), its `drivers/DigitalOutput` writes the pin. | `config model platform drivers` |
 | `volume/` | Where the water of an extraction is counted: flow sensors, scale, the choice between them, stop delay, first drop, loss calibration. | `config model platform drivers` |
@@ -65,6 +65,7 @@ Three regulations (`pump/`, `boiler/`, `volume/`) do not know each other, and ne
 | `temperature_` | `drivers/TemperatureSensor` | the probe (MAX31865) |
 | `pressure_` | `drivers/PressureSensor` | the transducer, filtered |
 | `dimmer_` | `drivers/PumpDimmer` | the power of the pump |
+| `waterLevel_` | `drivers/WaterLevel` | the water of the tank: asked at rest, in the passes where the dimmer leaves the bus free |
 | `heater_` | `boiler/HeaterController` | the relay of the heater, with `BoilerControl` (the model) |
 | `cup_` | `volume/CupCounter` | the sources of the volume and what is learned on them; given by reference to the extraction and the learning |
 | `extraction_` | `control/ExtractionController` | the sequencer of an extraction, flush, warm up: the states, the starts and the stops, the order of the steps of a pass; decides WHAT the pump does; holds `pump/PumpController`, which knows HOW. What it sequences is beside it in `control/`, small files of pure logic: the classes `NoFlowWatch` (the no-flow safety), `PhaseSetpoint` (the setpoint of a regulated pump and its transition), `OnDemandWater` (what the flush and the warm up count), `PuckResistance`, `WaterEnd`; the data of `ExtractionOutcome` (what it gave and how it ended); the functions of `PhaseProgress` (the countdowns and the progress for the screen) |
@@ -98,7 +99,7 @@ It decides what each gesture does (`userEvent()`), reads ONLY the snapshot and i
 machine. It holds six references and no module: the console, the settings in force (read only), the snapshot, the learned values
 (`model/LearnedValues.h`, read only), `ConsoleRequests`
 (the control) and `ConsoleHost` (the application). `RemoteSettings` is the table of the names and limits of the line `s`. The
-commands `b`, `p`, `d` print status lines the control hands over; `e` reads the static counters of the encoder driver.
+commands `b`, `p`, `d`, `l` print status lines the control hands over; `e` reads the static counters of the encoder driver.
 
 **`app/CoffeeMachine`** owns `control_`, `console_`, `ui_`, `commands_` and nothing else but `oddPass_` and `pumpWasOn_`.
 `begin()` and `update()` are the ORDER of the steps of the three (section 4). It answers `ConsoleHost`, the one thing that needs
@@ -172,8 +173,8 @@ The loop is cooperative: no RTOS, no `delay()`. A pass lasts well under 1 ms unl
 | 1 | `updateConsole()` | Letters answered (`SerialConsole::update()`, the journal a piece at a time in the even passes), then the lines `s`, `c`, `o`, then the weight and the battery of the scale handed to the control. Judged on the snapshot of the pass before. Reads `millis()` itself. |
 | 2 | `updateInputs()` (section 1) | `ui_.pollInputs()`: each gesture handled at once, requests included (a start writes the settings and starts the pump here). THEN `now = millis()`, then the timeout of the settings mode. |
 | 3 | `updateControl(now)` (section 2) | `updatePressure()` (windows filtered, overpressure safety, then the flow sensors read: the ONE call of `FlowSensor::update()`, in every mode) and the answer to `b`; `updateWater()`: the extraction and the cooldown (not in the steaming mode), the calibration, the valve by hand. |
-| 4 | `updateDimmer(now)` | The level of the extraction to the dimmer, its fault. Decides whether the pass counts as a pass with the pump on. |
-| 5 | `commands_.answerRequests(now)`, `checkSteamTimeout(now)` | The answers to `p`, `e`, `h`, `d`; the steaming mode forgotten. |
+| 4 | `updateDimmer(now)` | The level of the extraction to the dimmer, its fault; at rest, if the dimmer left the bus free, the water level sensor. Decides whether the pass counts as a pass with the pump on. |
+| 5 | `commands_.answerRequests(now)`, `checkSteamTimeout(now)` | The answers to `p`, `e`, `h`, `d`, `l`; the steaming mode forgotten. |
 | 6 | `updateStorage(now)` | At rest, one reading of a past coffee shown again (`readPastCoffee()`). Any other pass: one waiting write of the data flash, if the control and the screen both allow it. |
 | 7 | `updateBoiler(now)` (section 3) | The probe, the standby, the heater. |
 | 8 | `control_.takeSnapshot(now)` | The snapshot of this pass. |
@@ -276,7 +277,7 @@ Facts about the code as it stands; the port itself is not designed here.
 - the blocking block operations of the data flash, and everything built around them: one per pass, `flashQuiet()`,
   `snapshotStale()`, `animating()`, the writes before the pump;
 - the console budget per pass (`platform/ConsoleOut`), because the USB write of the R4 waits for the host;
-- `platform/` itself: `PlatformRenesas.cpp`, `PressureAdcRenesas.cpp`, `DimmerBusRenesas.cpp`, `nano_r4/wiring_private.h`.
+- `platform/` itself: `PlatformRenesas.cpp`, `PressureAdcRenesas.cpp`, `I2cBusRenesas.cpp`, `nano_r4/wiring_private.h`.
 
 **What is already isolated:**
 

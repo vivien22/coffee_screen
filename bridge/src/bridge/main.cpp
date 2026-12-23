@@ -1001,6 +1001,7 @@ static void handleStatus() {
             "<tr><td><code>d</code><td>pump dimmer: I2C, frequency, level, errors"
             "<tr><td><code>e</code><td>encoder push counters (then reset)"
             "<tr><td><code>j</code><td>the journal with its curves (long), until END"
+            "<tr><td><code>l</code><td>water level of the tank: sensor, level, distance"
             "<tr><td><code>o 0</code><td>close the valve"
             "<tr><td><code>o 1</code><td>open the valve by hand (at rest only, pump off)"
             "<tr><td><code>p</code><td>loop time (PERF and TASKS lines, then the maxima restart)"

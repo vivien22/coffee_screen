@@ -55,15 +55,23 @@ char *itoa(int value, char *text, int) { sprintf(text, "%d", value); return text
 
 SerialT Serial;
 
-// The bus of the pump dimmer (src/hw/platform/DimmerBus.h) with the module of Arduino.h on it
+// The I2C bus (src/hw/platform/I2cBus.h) with the pump dimmer and the water level sensor of Arduino.h on it
 StubDimmer stubDimmer;
+StubWaterSensor stubWaterSensor;
 static bool stubDimmerAcknowledges() {
   stubDimmer.transactions++;
   return stubDimmer.present && !(stubDimmer.failEvery && stubDimmer.transactions % stubDimmer.failEvery == 0);
 }
-void dimmerBusBegin() {}
-uint16_t dimmerBusRecoveries() { return 0; }
-bool dimmerBusWrite(const uint8_t *data, uint8_t length) {
+void i2cBusBegin() {}
+uint16_t i2cBusRecoveries() { return 0; }
+bool i2cBusWrite(uint8_t address, const uint8_t *data, uint8_t length) {
+  if (address == 0x57) {
+    stubWaterSensor.transactions++;
+    if (!stubWaterSensor.present || length != 1 || data[0] != 0x01) return false;
+    stubWaterSensor.asked = true;
+    stubWaterSensor.measurements++;
+    return true;
+  }
   if (!stubDimmerAcknowledges()) return false;
   if (length == 1) {
     stubDimmer.asked = data[0];
@@ -78,14 +86,27 @@ bool dimmerBusWrite(const uint8_t *data, uint8_t length) {
   }
   return true;
 }
-int dimmerBusRead() {
-  if (!stubDimmerAcknowledges()) return -1;
+static uint8_t stubDimmerByte() {
   const uint8_t reg = stubDimmer.askedBefore;
   stubDimmer.askedBefore = stubDimmer.asked;
   if (stubDimmer.garbage) return 255;
   if (reg == 0x20) return stubDimmer.calibrated ? 50 : 0;
   if (reg == 0x10) return stubDimmer.calibrated ? stubDimmer.regs[0x10] - (stubDimmer.regs[0x10] ? stubDimmer.readLess : 0) : 100;
   return stubDimmer.regs[reg];
+}
+bool i2cBusRead(uint8_t address, uint8_t *data, uint8_t length) {
+  if (address == 0x57) {
+    stubWaterSensor.transactions++;
+    if (!stubWaterSensor.present || !stubWaterSensor.asked || length != 3) return false;
+    stubWaterSensor.asked = false;
+    data[0] = stubWaterSensor.micrometres >> 16;
+    data[1] = stubWaterSensor.micrometres >> 8;
+    data[2] = stubWaterSensor.micrometres;
+    return true;
+  }
+  if (length != 1 || !stubDimmerAcknowledges()) return false;
+  data[0] = stubDimmerByte();
+  return true;
 }
 SPIClass SPI;
 EEPROMClass EEPROM;

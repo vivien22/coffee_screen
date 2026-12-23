@@ -1,10 +1,9 @@
-// DimmerBusRenesas.cpp: see DimmerBus.h
+// I2cBusRenesas.cpp: see I2cBus.h
 
-#include "DimmerBus.h"
+#include "I2cBus.h"
 #include <Arduino.h>
 #include <Wire.h>
 
-static const uint8_t ADDRESS = 0x50;
 static const uint16_t SCL_MASK = 1u << 1;   // D0 = P301
 static const uint16_t SDA_MASK = 1u << 2;   // D1 = P302
 static const uint32_t TIMEOUT_US = 5000;    // a transaction takes about 0.3 ms: not over after this, it is given up
@@ -66,15 +65,15 @@ static bool busIsFree() {
   return isHigh(SDA_MASK) && isHigh(SCL_MASK);
 }
 
-void dimmerBusBegin() { openBus(); }
+void i2cBusBegin() { openBus(); }
 
-uint16_t dimmerBusRecoveries() { return recoveries; }
+uint16_t i2cBusRecoveries() { return recoveries; }
 
-bool dimmerBusWrite(const uint8_t *data, uint8_t length) {
+bool i2cBusWrite(uint8_t address, const uint8_t *data, uint8_t length) {
   if (!busIsFree()) {
     return false;
   }
-  bus.beginTransmission(ADDRESS);
+  bus.beginTransmission(address);
   bus.write(data, length);
   const bool ok = bus.endTransmission() == 0;
   if (!ok) {
@@ -83,13 +82,16 @@ bool dimmerBusWrite(const uint8_t *data, uint8_t length) {
   return ok;
 }
 
-int dimmerBusRead() {
+bool i2cBusRead(uint8_t address, uint8_t *data, uint8_t length) {
   if (!busIsFree()) {
-    return -1;
+    return false;
   }
-  if (bus.requestFrom(ADDRESS, (size_t)1) != 1) {
+  if (bus.requestFrom(address, (size_t)length) != length) {
     openBus();
-    return -1;
+    return false;
   }
-  return bus.read();
+  for (uint8_t i = 0; i < length; i++) {
+    data[i] = (uint8_t)bus.read();
+  }
+  return true;
 }

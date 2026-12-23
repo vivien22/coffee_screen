@@ -568,6 +568,8 @@ void SerialConsole::update(const Journal &journal, bool idle, bool journalTurn) 
       consolePrintln((const char *)uptime);
     } else if (command == 'd' || command == 'D') {
       dimmerAsked_ = true;
+    } else if (command == 'l' || command == 'L') {
+      waterAsked_ = true;
     } else if (command == 'b' || command == 'B') {
       pressureAsked_ = true;
     } else if (command == 'e' || command == 'E') {

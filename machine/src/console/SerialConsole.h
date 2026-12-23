@@ -17,6 +17,10 @@
         100 % asked 100 % | last answer 120 ms ago | operations 5310 lost 0 | bus recoveries 0 | resets 0 | silences 0"; the console
         only notes the letter (dimmerAsked()), the machine prints it
 
+    l   prints one line of the water level of the tank (drivers/WaterLevel.h), e.g. "WATER sensor 1 | level 72 % | distance 106 mm, last
+        107 mm | readings 310 lost 0" (-1: not known; sensor 0: none was detected at the start); the console only notes the letter
+        (waterAsked()), the machine prints it
+
     h   prints "HEAT <degrees C at the grouphead> <boiler 0/1>" ("-" without a valid temperature), for the button of the home page
         of the app; the console only notes the letter (heatAsked()), the machine prints it
 
@@ -96,6 +100,9 @@ class SerialConsole {
     // True once after the letter d was received
     bool dimmerAsked() { const bool asked = dimmerAsked_; dimmerAsked_ = false; return asked; }
 
+    // True once after the letter l was received
+    bool waterAsked() { const bool asked = waterAsked_; waterAsked_ = false; return asked; }
+
     // True once after the letter b was received
     bool pressureAsked() { const bool asked = pressureAsked_; pressureAsked_ = false; return asked; }
 
@@ -154,6 +161,7 @@ class SerialConsole {
 
   private:
     bool dimmerAsked_ = false;
+    bool waterAsked_ = false;
     bool pressureAsked_ = false;
     bool encoderAsked_ = false;
     bool heatAsked_ = false;
