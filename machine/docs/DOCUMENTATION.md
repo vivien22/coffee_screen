@@ -744,8 +744,8 @@ by block; the settings and what the machine learned stay). The curves do not nee
 empty journal, in the new layout: `python tools/journal/journal_restore_gen.py <file>` writes `tools/journal/journal_restore_data.h`, then
 `pio run -e journal_restore -t upload` writes the entries (with their numbers) and the curves, and the machine is flashed again. It
 refuses a journal that is not empty. This text route does NOT keep everything: of a curve only In and Out come back (not the pressure,
-weight, pump, setpoint, temperature and heater, so these coffees cannot be recalled on the screen; the script warns), and an entry
-loses its profile, its `weighed` and `pressure` marks and its longest loop pass. To keep everything, save and write the bytes of the data
+weight, pump, setpoint, temperature and heater, so these coffees cannot be recalled on the screen), and an entry
+loses its profile (the script warns of both), its `weighed` and `pressure` marks and its longest loop pass. To keep everything, save and write the bytes of the data
 flash instead (`tools/mapping/flash_image.py`, as above; only into a firmware with the same layout). The journal of 2026-11-28 (`docs/calibration/journal_2026-11-28.txt`) was restored by the text route, the
 losses that had wrapped given with `--loss 4-11=64`. The EEPROM is written only at the
 end of an extraction (the entry and its next slot in ONE block operation, one more when CAL is validated, two to four for the curve), far
