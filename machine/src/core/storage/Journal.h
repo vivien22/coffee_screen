@@ -24,14 +24,15 @@
   chain: a curve is either whole or absent, never misread. A damaged newest record loses the history of the curves (not the entries).
 
   The data flash is erased and programmed one block of 1 KB at a time (storage/Flash.h): an entry and the next slot are ONE block
-  operation, a curve is two or three (the part of the record in the block that does not hold its header first, the block of the header
-  next, then the head, which is in the first block).
+  operation, a curve is two to four (the parts of the record in the blocks after the one of its header first, one block at a time, the
+  block of the header next, then the head, which is in the first block).
   The curve is written by stepCurve(), one block operation per call, so that the loop of the machine never waits for more than one.
 */
 
 #pragma once
 #include <Arduino.h>
 #include "../../common/config/Config.h"
+#include "Flash.h"
 #include "FlashMap.h"
 
 // Why the extraction ended (the first reason wins: the end of a flush does not replace it)
@@ -82,6 +83,8 @@ static const uint8_t SLOW_PASS_MAX_STEPS = 63;
 static const uint8_t JOURNAL_COUNT = 49;
 static const uint16_t CURVE_BYTES = 8 * CURVE_SAMPLES;         // the most data of one curve: In, Out, pressure, weight, pump, setpoint, temperature and heater
 static const uint8_t CURVE_HEADER_SIZE = 6;                    // sequence, number of samples, flags, previous record (2), checksum
+// The most block operations one curve takes: the blocks its record can touch (3: it starts anywhere in the first one), then the head
+static const uint8_t CURVE_PARTS_MAX = (CURVE_HEADER_SIZE + CURVE_BYTES - 2) / FLASH_BLOCK_BYTES + 2 + 1;
 static const uint16_t CURVE_NONE = 0xFFFF;                     // no previous record (or a blank head)
 static const uint8_t CURVE_FLAG_WEIGHED = 0x01;
 static const uint8_t CURVE_FLAG_PRESSURE = 0x02;
@@ -126,13 +129,13 @@ class Journal {
     // stepCurve() has returned false (or flushCurve() was called). Nothing is written here: stepCurve() does it.
     void beginCurve(uint8_t sequence, const uint8_t *samples, uint16_t count, bool weighed = false, bool pressure = false, bool pump = false,
                     bool setpoint = false, bool heat = false);
-    // Writes the next part: ONE block operation of the data flash (the part of the record in its second block, then the block of its
-    // header, then the head when it is in another block). Returns true while there is more to write. A part that could not be written
-    // (storage/Flash.h, flashWriteFailed()) is still the next one.
+    // Writes the next part: ONE block operation of the data flash (the parts of the record in the blocks after the one of its header,
+    // one per call, then the block of its header, then the head when it is in another block). Returns true while there is
+    // more to write. A part that could not be written (storage/Flash.h, flashWriteFailed()) is still the next one.
     bool stepCurve();
     // Writes what remains, at once (before the samples are needed for another curve): one try per part, and what could not be
     // written by then is dropped (the extraction that starts does not wait, and its curve takes the buffer)
-    void flushCurve() { for (uint8_t part = 0; part < 3 && stepCurve(); part++) {} stage_ = STAGE_NONE; }
+    void flushCurve() { for (uint8_t part = 0; part < CURVE_PARTS_MAX && stepCurve(); part++) {} stage_ = STAGE_NONE; }
     bool curvePending() const { return stage_ != STAGE_NONE; }
 
     // The curve of the extraction with this sequence number, into samples (CURVE_BYTES bytes), with its flags. Returns false if the chain
@@ -154,13 +157,14 @@ class Journal {
     uint8_t curveCount() const;   // read by the tests only
 
   private:
-    enum Stage : uint8_t { STAGE_NONE, STAGE_SECOND_BLOCK, STAGE_FIRST_BLOCK, STAGE_HEAD };
+    enum Stage : uint8_t { STAGE_NONE, STAGE_NEXT_BLOCKS, STAGE_FIRST_BLOCK, STAGE_HEAD };
     Stage stage_ = STAGE_NONE;
     int address_ = 0;                       // of the record
     uint8_t header_[CURVE_HEADER_SIZE] = {};
     const uint8_t *samples_ = nullptr;
     uint16_t bytes_ = 0;                    // of the data
     int boundary_ = 0;                      // the first address of the next block after the header
+    int nextPart_ = 0;                      // STAGE_NEXT_BLOCKS: the block to write now, from boundary_ up
     uint8_t head_[2] = {};                  // the new head (address_, little endian), written last
     void writePart(int from, int to, bool withHead) const;   // the bytes of the record between these addresses (and the head)
 };

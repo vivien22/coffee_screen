@@ -442,6 +442,15 @@ entries: add the new one and mark the old one superseded.
   it, write it back, reflash. Still nothing in the firmware: the conversion is on the PC (`tools/mapping/journal_migrate.py`). The console has no raw
   access to the data flash and none was added to the firmware: a sketch gives it (`tools/mapping/flash_image.cpp`), which also keeps both
   firmwares away from the journal between the reading and the writing. `journal_clear` stays the fallback.
+- **2026-12-23, found by a code review, confirmed by a test: a curve in three blocks wrote two of them in one pass.** A record has up to
+  1446 bytes, so it can touch three blocks of 1 KB (128 samples weighed with the pressure, 64 s, are enough); the two after the one of
+  its header were ONE step: about 100 ms in one pass at rest, the pump off, no data at risk. `Journal::stepCurve()` now stops at the
+  end of each block, from the one after the header up: the ORDER of the block operations and the bytes are those of before, only
+  spread over one more pass (writing from the last block down was as simple but changed the order). The block of the header still
+  comes after them and the head last, so a power cut between two parts leaves what it left before: the old head, the last curves, and
+  the oldest ones where the new record fell not shown (their checksum). `flushCurve()` goes up to `CURVE_PARTS_MAX` (4) parts, worked
+  out from the longest record: with 3 the head would be dropped, and the curve with it. A start waits for the same 4 block operations
+  at most for a curve not written yet.
 
 ## 7. Console, phone, bridge and app
 
