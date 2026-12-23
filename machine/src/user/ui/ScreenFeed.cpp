@@ -241,7 +241,7 @@ void ScreenFeed::showExtraction(const MachineSnapshot &s) {
       resultShown_ = false;
     } else if ((int32_t)(now - resultShownUntil_) >= 0) {
       resultShown_ = false;
-      screen_.showReady();
+      screen_.showReady(s.scaleReady);   // (the scale may have come or gone meanwhile: the result kept its own unit)
     }
   }
 

@@ -95,7 +95,38 @@ static void run(ScreenRig &sc, uint32_t ms) {
   }
 }
 
+// The end of a result whose unit is not the one of the rest screen: the result fades out with its own, the target fades in with the other one
+static void unitChangesWithTheNumber(bool weighed) {
+  Picture result, rest;
+  {
+    ScreenRig sc;
+    ready(sc);
+    sc.showVolumeInGrams(!weighed);
+    run(sc, 1000);
+    rest = snapshot();
+  }
+  ScreenRig sc;
+  ready(sc);
+  sc.showVolumeInGrams(weighed);
+  sc.showExtractionStarted();
+  sc.showExtractionProgress(364, 31);
+  run(sc, 1000);
+  result = snapshot();
+
+  sc.showReady(!weighed);
+  bool resultSeen = false, restSeen = false;
+  for (uint32_t ms = 1; ms <= FADE_OUT_MS + FADE_IN_MS + 100; ms++) {
+    run(sc, 1);
+    const Picture frame = snapshot();
+    CHECK(inkInside(frame, ms <= FADE_OUT_MS ? result : rest, VOLUME_ROW));
+    if (inkIn(frame, VOLUME_ROW) > 0) (ms <= FADE_OUT_MS ? resultSeen : restSeen) = true;
+  }
+  CHECK(resultSeen && restSeen && sameIn(snapshot(), rest, VOLUME_ROW));
+}
+
 int main() {
+  unitChangesWithTheNumber(true);
+  unitChangesWithTheNumber(false);
   const uint32_t TOTAL = FADE_OUT_MS + FADE_IN_MS;
 
   // The pictures of the volume row before and after the change volume -> pre-infusion. Each one is made by its own screen, and the one
