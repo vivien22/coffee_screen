@@ -54,6 +54,10 @@ struct MachineSnapshot {
   // The pressure of the extraction in progress or of the last one, for the graph of the result. Nothing in it after "Manual" and "Time"
   // (not recorded), nor without a pressure to trust. It still grows while settlePending: the pressure falls after the stop.
   PressureCurve pressureCurve;
+  // That curve is shown as the graph of the result, all that the machine has to say about it: a pressure, enough samples to make a line,
+  // and a probe that answers ("ERR" keeps its row). The arc gives way to that graph. (The screen has its own reasons to hide it for a
+  // while, such as the temperature selected: ScreenController::graphShown().)
+  bool resultHasGraph = false;
   PastCoffee pastCoffee;            // a coffee of the journal shown again at rest
 
   // ----- Tank -----

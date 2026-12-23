@@ -107,18 +107,19 @@ void MachineControl::checkDimmerFault() {
 //   - the water after the stop has just become final: its volume is shown at the end of this pass, and the line of the journal is
 //     ready, so a block written now (~50 ms) would come before the volume is drawn;
 //   - what ran has just stopped and there is a curve of the pressure: its graph comes, and this pass erases the arc. (From the
-//     next one on the screen says itself that it waits to draw: animating().)
+//     next one on the screen says itself that it waits to draw: animating().) Wider than resultHasGraph on purpose, whatever the number
+//     of samples and the probe: at worst a write waits one pass more;
 //   - a past coffee has just been read, or is no longer looked at: the rows and the graph change;
 //   - a mode has changed (steaming, cooldown, standby): the screen follows at the end of this pass only.
 // The application keeps the data flash for the next pass (updateStorage()).
 bool MachineControl::snapshotStale() const {
   const bool justSettled = snapshot_.settlePending && !extraction_.settlePending();   // (snapshot_: still the one of the last pass)
-  const bool graphComes = snapshot_.active && !extraction_.isActive() && journal_.pressureCurve().tenths != nullptr;
+  const bool stoppedWithCurve = snapshot_.active && !extraction_.isActive() && journal_.pressureCurve().tenths != nullptr;
   const bool modeChanged = modes_.steaming() != snapshot_.steaming || modes_.cooldown() != snapshot_.cooldown ||
                            modes_.standby() != snapshot_.standby;
   const PastCoffee &past = snapshot_.pastCoffee;
   const bool pastChanged = pastCoffees_.isOpen() != past.open || (pastCoffees_.ready() && !past.ready);
-  return justSettled || graphComes || pastChanged || modeChanged;
+  return justSettled || stoppedWithCurve || pastChanged || modeChanged;
 }
 
 bool MachineControl::readPastCoffee(uint32_t now) {
@@ -323,6 +324,7 @@ void MachineControl::takeSnapshot(uint32_t now) {
   }
 
   s.pressureCurve = journal_.pressureCurve();   // (taken again in every pass: the samples move when the journal takes them)
+  s.resultHasGraph = s.pressureCurve.makesLine() && s.temperatureValid;
   pastCoffees_.show(s.pastCoffee);
   s.pastCoffee.ready = s.pastCoffee.ready && !pastReadNow_;   // drawn in the pass after its reading
 

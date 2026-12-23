@@ -1961,7 +1961,8 @@ static bool snapshotMatches(CoffeeMachine&m,bool modes=true){
   bool ok = s.at==now && s.temperatureValid==probeOf(m).isValid() && near(s.celsius,probeOf(m).celsius()-settings(m).tempOffset)
     && s.heaterOn==HEATERON && s.pressurePresent==pressureOf(m).present() && s.pressureValid==pressureOf(m).valid() && near(s.bar,pressureOf(m).bar())
     && s.state==x.state() && s.active==x.isActive() && s.weighed==x.weighed() && s.settlePending==x.settlePending()
-    && s.noWaterError==x.hasNoWaterError() && s.tankEmpty==(s.waterPercent==0) && s.volumeTenths==x.volumeTenths() && s.durationSeconds==x.durationSeconds()
+    && s.noWaterError==x.hasNoWaterError() && s.tankEmpty==(s.waterPercent==0)
+    && s.resultHasGraph==(s.pressureCurve.tenths!=nullptr && s.pressureCurve.count>=2 && probeOf(m).isValid()) && s.volumeTenths==x.volumeTenths() && s.durationSeconds==x.durationSeconds()
     && s.phaseSecondsLeft==x.phaseSecondsLeft() && s.preinfusionMlLeft==x.preinfusionMlLeft() && near(s.netVolumeMl,x.netVolumeMl())
     && near(s.lossMl,x.loss()) && near(s.waitElapsedSeconds,x.waitElapsedSeconds(now)) && near(s.waitTotalSeconds,x.waitTotalSeconds())
     && near(s.phaseProgress,progress) && s.scaleReady==c.scaleReady(now) && s.scaleShown==c.scaleShown(now) && near(s.scaleGrams,c.scaleGrams())
@@ -2522,6 +2523,7 @@ static void graphWithoutArc(bool lostProbe){
   }
   // the pass of the stop: the arc was there, the drops are weighed. It erases the arc; the graph is drawn in the next pass
   CHECK(m.snapshot().weighed && m.snapshot().settlePending && arcMost>ARC_SEGMENTS/2);
+  CHECK(m.snapshot().resultHasGraph==!lostProbe);
   if(lostProbe) CHECK(!m.snapshot().temperatureValid && graphsDrawn()==0 && arcOnScreen && arcWanted(screenOf(m))>ARC_SEGMENTS/2);
   else {
     CHECK(graphsDrawn()==0 && !arcOnScreen && arcWanted(screenOf(m))==0);
