@@ -89,7 +89,7 @@ never calls the interface. Its public members are the only way in: the requests 
 | `input_` | `ui/UserInput` | encoder, select and start buttons, steam switch; what a gesture MEANS (a `UserEvent`), the settings mode (navigation or edit) and its state |
 | `editor_` | `ui/ParameterEditor` | the DRAFT of the settings, the parameter selected, the cycle, the limits, the entry of CAL |
 | `screen_` | `display/ScreenController` | what is shown and when it is redrawn; reads the draft through `display/DraftView.h`, never changes it |
-| `panel_` | `ui/ParameterPanel` | a change of the draft that the screen animates: the editor first, then the screen told; follows the modes of the snapshot |
+| `panel_` | `ui/ParameterPanel` | a change of the draft that the screen animates: the editor first, then the screen told; makes the screen follow the modes of the snapshot (the steaming mode and the cooldown shown are asked of the screen, not kept) |
 | `feed_` | `ui/ScreenFeed` | the screen fed by the snapshot; keeps what only the screen needs between passes (the result kept a moment, the arc of the drops...) |
 
 It decides what each gesture does (`userEvent()`), reads ONLY the snapshot and its draft, and asks the control through

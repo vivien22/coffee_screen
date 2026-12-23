@@ -6,7 +6,7 @@
   value turned, a profile chosen) is made in two steps, always in this order: the change in the editor, then the screen told what changed (it fades or rolls its rows from what it shows to what the editor now
   holds). This class does those pairs, so that the interface and the tests of the screen do them the same way.
 
-  It owns nothing but the modes the screen follows (followModes()): references to the editor and the screen of the interface.
+  It owns nothing but the standby the screen follows (followModes()): references to the editor and the screen of the interface.
   What does not concern the screen (offering CAL, the loss corrected,
   the reading of the settings) is done on the editor directly.
 
@@ -73,9 +73,7 @@ class ParameterPanel {
     ParameterEditor &editor_;
     ScreenController &screen_;
 
-    // The modes the screen shows: those of the last followModes()
-    bool steaming_ = false;
-    bool cooldown_ = false;
+    // The standby of the last followModes() (the steaming mode and the cooldown are asked of the screen)
     bool standby_ = false;
     bool screenOff_ = false;
 };

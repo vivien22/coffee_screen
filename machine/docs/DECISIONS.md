@@ -953,6 +953,8 @@ entries: add the new one and mark the old one superseded.
 - **2026-12-23, after the same review.** The width of the graph (the room of the tail of a result) comes with the curve (`PressureCurve::total`),
   from the source that counts the drops (`Volume::settleMs()`). `ScreenFeed` chose between `SCALE_SETTLE_MS` and `STOP_SETTLE_MS` itself: a
   measure of another length would have left a wrong width without a word. A result and a past coffee reach the screen in the same form.
+- **2026-12-23, asked by the user after another review of the architecture.** The steaming mode and the cooldown that are shown are known by
+  `ScreenController` alone: `ParameterPanel::followModes()` compares the snapshot with it and no longer keeps a copy of the two.
 
 ## 14. Tried and dropped
 
