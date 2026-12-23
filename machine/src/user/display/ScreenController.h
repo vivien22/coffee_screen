@@ -338,8 +338,8 @@ class ScreenController {
     // old one to the new one. The frames are drawn by update().
     DigitRoll volumeRoll_, durationRoll_;
     uint32_t lastNow_ = 0;      // the time of the last update(): the rolls started by a redraw outside of update() use it
-    void drawVolumeValue(int16_t value, bool redrawTag, uint8_t progress);
-    void drawDurationValue(int16_t value, bool redrawTag, uint8_t progress);
+    void drawVolumeValue(int16_t value, uint8_t progress);
+    void drawDurationValue(int16_t value, uint8_t progress);
     void stepRolls(uint32_t now);
 
     // Change of parameter (see FADE_OUT_MS in Config.h): the rows whose look changes fade out, then the new ones fade in.
@@ -370,6 +370,7 @@ class ScreenController {
     Fade fade_[ROW_COUNT];
     RowLook lookOf(Row row, ActiveParameter active) const;
     void drawLook(Row row, const RowLook &look, uint8_t brightness, bool erase = true);
+    void drawContent(Row row, const RowLook &look, bool redrawTag);   // what render() and drawLook() draw of a row
     void makeRoomFor(Row row, const RowLook &look);   // before drawLook(): the top holds the temperature row if it is the one to be drawn
     Row rowOf(ActiveParameter parameter) const;    // the row (volume, duration, temperature) that shows a parameter
     TextSize durationSize(ActiveParameter active) const;

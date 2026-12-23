@@ -959,6 +959,8 @@ entries: add the new one and mark the old one superseded.
   lists in the same order gave them before: a content at another rank in one of them would have had the unit of another.
 - **2026-12-23, same request.** What takes the valve from the hand (console line `o`) has one name, `MachineControl::valveTaken()`. The other
   functions that ask whether something runs are not merged, their differences are deliberate: `ARCHITECTURE.md` (section 5) lists them.
+- **2026-12-23, same request.** What a row shows is said once, by `ScreenController::lookOf()`: `render()` draws that look as the fades do
+  (`drawContent()`). It had its own list of the settings: a difference between the two would have changed the row at the end of its fade.
 
 ## 14. Tried and dropped
 

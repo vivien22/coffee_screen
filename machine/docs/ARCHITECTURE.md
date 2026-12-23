@@ -241,7 +241,8 @@ the sensors started under it (ending with the first snapshot), the first screen.
   `consoleStart()` first. The format of the lines is read by the bridge, the journal page and the app: change all sides together.
 - **A new setting**: the field and its logic in `model/Settings` (per profile: `ProfileValues`); its place and its validation in
   `storage/SettingsStore` (a new layout: change `SETTINGS_MAGIC`, there is no migration); on the screen, the cycle and the limits in
-  `ui/ParameterEditor` and its drawing; for the phone, its name and limits in `console/RemoteSettings`. The control reads it in
+  `ui/ParameterEditor`, what its row shows in `ScreenController::lookOf()` (`render()` and the fades both draw that look, with
+  `drawContent()`), its row in `rowOf()` and `dirtyOfSetting()`; for the phone, its name and limits in `console/RemoteSettings`. The control reads it in
   `settings_`. A value the machine LEARNS is not a setting: it goes to `ShotLearning` and has its own place in the flash.
 - **A new sensor**: its pins in `config/Pins.h`, what is board specific in `platform/`, its driver in `drivers/`, owned by
   `MachineControl`. If profiles need it, one more `ProfileSensor` bit, so that the menu only lists what the machine can run.
