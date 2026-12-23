@@ -16,7 +16,7 @@ void ProgressRing::step(uint8_t most, bool settingsMode) {
     changed_ = false;
     arcShown_ = 0;
     moveGauge(most);
-    drawChanges();
+    drawChanges(true);
     return;
   }
 
@@ -25,15 +25,9 @@ void ProgressRing::step(uint8_t most, bool settingsMode) {
     forget();
     return;   // (an arc that is wanted comes in the next pass)
   }
-  if (arcTarget_ > arcShown_) {
-    if (arcShown_ == 0 && arcTarget_ < ARC_SEGMENTS) {
-      drawArcTrack();   // the arc grows over the faint full circle
-      memset(shown_, ARC_FAINT, sizeof(shown_));
-    }
-    const uint8_t last = (arcTarget_ - arcShown_ > most) ? arcShown_ + most : arcTarget_;
-    drawArcSegments(arcShown_, last);
-    memset(shown_ + arcShown_, ARC_LIT, last - arcShown_);
-    arcShown_ = last;
+  if (arcTarget_ > arcShown_) {   // the arc grows over the faint full circle, which comes with its first segments
+    arcShown_ = (arcTarget_ - arcShown_ > most) ? arcShown_ + most : arcTarget_;
+    drawChanges(false);
   }
 }
 
@@ -47,18 +41,15 @@ void ProgressRing::moveGauge(uint8_t most) {
   gaugeSlices_ += constrain(place - gaugeSlices_, -(int16_t)most, (int16_t)most);
 }
 
-// The settings mode: the slices that are not what they should be; those that follow and take the same look are drawn in one go
-void ProgressRing::drawChanges() {
+// The slices that are not what they should be, in ONE drawing: each one goes through the pixels of the ring, a long pass comes from several
+void ProgressRing::drawChanges(bool settingsMode) {
+  ArcLook looks[ARC_SEGMENTS];
   for (uint8_t slice = 0; slice < ARC_SEGMENTS; slice++) {
-    const uint8_t first = slice;
-    const ArcLook look = settingsLook(first);
-    while (slice < ARC_SEGMENTS && shown_[slice] != look && settingsLook(slice) == look) {
-      shown_[slice++] = look;
-    }
-    if (slice > first) {
-      drawArcSegments(first, slice--, look);
-    }
+    const ArcLook look = settingsMode ? settingsLook(slice) : slice < arcShown_ ? ARC_LIT : ARC_FAINT;
+    looks[slice] = look == shown_[slice] ? ARC_KEEP : look;
+    shown_[slice] = look;
   }
+  drawArc(looks);
 }
 
 // In whole numbers only. The part k goes from the slice k x ARC_SEGMENTS / parts_ (rounded down) to the one before the next part: when the

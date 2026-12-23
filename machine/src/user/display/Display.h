@@ -90,19 +90,16 @@ void drawTopIcons(bool compact);
 void drawDrop(bool visible, uint8_t number);
 
 // The progress arc: a ring of ARC_SEGMENTS segments along the edge of the screen, clockwise from 12 o'clock, in the icon color
-// with smooth edges. drawArcSegments() draws the segments from first to last - 1 (each pixel belongs to one segment, so the order and
-// the cuts do not matter, and a segment drawn again takes its new look whatever it had), eraseArc() clears the whole ring (it is
-// quick: a few rows of pixels).
+// with smooth edges. drawArc() gives each segment its look, whatever it had before; the whole ring in one go costs about 30 ms. eraseArc()
+// clears the ring (it is quick to compute: a few rows of pixels). prepareArc(): once at start-up, the geometry (slow).
 enum ArcLook : uint8_t {
   ARC_OFF,     // the background: nothing is seen
   ARC_FAINT,   // the look of the whole circle under the arc (ARC_TRACK_PERCENT)
-  ARC_LIT      // the color of the icons
+  ARC_LIT,     // the color of the icons
+  ARC_KEEP     // (for drawArc(): the segment is not drawn, it stays as it is)
 };
-void drawArcSegments(uint8_t first, uint8_t last, ArcLook look = ARC_LIT);
+void drawArc(const ArcLook *looks);   // ARC_SEGMENTS of them
 void eraseArc();
-// The whole ring, faint (ARC_TRACK_PERCENT): under the arc while it grows, the segments are drawn over it. At once and quick: from a
-// copy of its pixels computed by prepareArc() (or by the first call)
-void drawArcTrack();
 void prepareArc();
 
 // Steaming mode: the screen is cleared (everything gone, the fields are drawn again in full afterwards), then only the

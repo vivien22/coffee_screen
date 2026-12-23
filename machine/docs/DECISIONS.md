@@ -95,6 +95,11 @@ entries: add the new one and mark the old one superseded.
   Choice of the assistant: the end of an edit (gauge -> parts) is at once, like the entry; no easing.
 - **2026-12-23, choice of the assistant.** The ring that is erased or changes as a whole (30 ms) has its pass, the rows and the graph the next
   one: no pass of 62 ms again, and the graph never meets an arc that has ended, nor the ring of a mode that was left.
+- **2026-12-23, measured on the board: 86.6 ms in the ring alone at the entry.** Each run of segments of one look was drawn by its own walk
+  over the box of the ring, 13 of them for 7 parts: 6063 `atan2f` and 8338 `sqrtf` in one pass, on top of the 30 ms of the pixels. Now the
+  geometry is computed once at start-up, for a quarter of the ring (the other three are its mirrors), with the segment and the opacity
+  of each pixel; `drawArc()` takes the look of every segment and draws them all in one traversal, in whole numbers. The tests count
+  the drawings of a pass (`bursts` of the GFX stub).
 
 ## 2. Profiles and the profile screen
 

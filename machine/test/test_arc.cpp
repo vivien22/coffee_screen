@@ -1,4 +1,4 @@
-// The progress arc (drawArcSegments / eraseArc of Display.cpp, see ARC_SEGMENTS in Config.h): a ring along the edge of the screen, clockwise
+// The progress arc (drawArc / eraseArc of Display.cpp, see ARC_SEGMENTS in Config.h): a ring along the edge of the screen, clockwise
 // from 12 o'clock. Checked: the ring stays between its two radii, each segment is where its angle says, the cuts do not matter (the whole
 // ring at once = the ring in pieces), the whole ring is full, and eraseArc() gives back the clear screen.
 #include <cstdio>
@@ -8,10 +8,19 @@
 #include "src/user/display/Display.h"
 #include "src/user/display/Layout.h"
 #include "TestSupport.h"
+#include "Adafruit_GFX.h"   // screenTraffic()
 
 uint16_t frameBuffer[240 * 240];
 
 typedef std::vector<uint16_t> Picture;
+
+// A part of the ring, and the whole faint circle, through drawArc()
+static void drawArcSegments(int first, int last, ArcLook look = ARC_LIT) {
+  ArcLook looks[ARC_SEGMENTS];
+  for (int i = 0; i < ARC_SEGMENTS; i++) looks[i] = i >= first && i < last ? look : ARC_KEEP;
+  drawArc(looks);
+}
+static void drawArcTrack() { drawArcSegments(0, ARC_SEGMENTS, ARC_FAINT); }
 
 static Picture snapshot() { return Picture(frameBuffer, frameBuffer + 240 * 240); }
 
@@ -41,7 +50,7 @@ int main() {
   eraseArc();
   const Picture clear = snapshot();
 
-  // The looks of a part: faint in pieces is the faint circle (drawn from the copy of the ring), a part drawn again takes its new look
+  // The looks of a part: faint in pieces is the faint circle, a part drawn again takes its new look
   // whatever it had, and the whole ring in the look of the background leaves nothing
   drawArcTrack();
   const Picture faint = snapshot();
@@ -51,6 +60,21 @@ int main() {
   CHECK(snapshot() == faint && faint != lit && faint != clear);
   drawArcSegments(0, ARC_SEGMENTS); CHECK(snapshot() == lit);
   drawArcSegments(0, ARC_SEGMENTS, ARC_OFF); CHECK(snapshot() == clear);
+
+  // Mixed looks in one drawing = each part alone; the segments to keep are not touched; one burst whatever the parts
+  {
+    ArcLook looks[ARC_SEGMENTS];
+    drawArcTrack();
+    for (int i = 0; i < ARC_SEGMENTS; i++) looks[i] = (ArcLook)(i * 7 / 5 % 4);
+    screenTraffic() = ScreenTraffic();
+    drawArc(looks);
+    CHECK(screenTraffic().bursts == 1);
+    const Picture mixed = snapshot();
+    drawArcTrack();
+    for (int i = 0; i < ARC_SEGMENTS; i++) if (looks[i] != ARC_KEEP) drawArcSegments(i, i + 1, looks[i]);
+    CHECK(snapshot() == mixed && mixed != faint);
+    eraseArc();
+  }
 
   // 1. A part of the ring: only ring pixels, only in the angles of the segments
   drawArcSegments(0, ARC_SEGMENTS / 4);   // from 12 o'clock to 3 o'clock

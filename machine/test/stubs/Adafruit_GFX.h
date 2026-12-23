@@ -12,8 +12,9 @@ extern uint16_t frameBuffer[240 * 240];
 
 // What was sent to the screen: the pixels, and the windows (each costs the bytes of its commands: as much as tens of pixels on the board).
 // A test sets them to 0 and reads them after a pass.
-struct ScreenTraffic { long pixels, windows; };
-inline ScreenTraffic &screenTraffic() { static ScreenTraffic traffic = {0, 0}; return traffic; }
+// The bursts: each drawing of the ring goes through all its pixels, it is one of them.
+struct ScreenTraffic { long pixels, windows, bursts; };
+inline ScreenTraffic &screenTraffic() { static ScreenTraffic traffic = {0, 0, 0}; return traffic; }
 
 class Adafruit_GFX {
   public:
@@ -23,7 +24,7 @@ class Adafruit_GFX {
       screenTraffic().pixels += (long)w * h; screenTraffic().windows++;
       for (int16_t j = y; j < y + h; j++) for (int16_t i = x; i < x + w; i++) writePixel(i, j, color);
     }
-    void startWrite() {}
+    void startWrite() { screenTraffic().bursts++; }
     void endWrite() {}
     void writePixel(int16_t x, int16_t y, uint16_t color) {
       if (x >= 0 && x < 240 && y >= 0 && y < 240) frameBuffer[y * 240 + x] = color;

@@ -47,8 +47,9 @@ static void pass(ScreenRig &sc, int count = 1) {
 
 // The most one pass may draw in the settings mode, its entry and its exits (a pass of 62 ms was measured on the board on 2026-12-23: the
 // exit erased the whole ring in the pass that draws the three rows again). On the board a window costs about as much as 50 pixels. The ring
-// that changes as a whole is alone in its pass; the rows are drawn in the others, with the few slices of the gauge.
-static const long RING_PIXELS_MAX = 8000, RING_WINDOWS_MAX = 700;
+// that changes as a whole is alone in its pass, and in one drawing: each goes through all the pixels of the ring (13 of them, one per part, made
+// a pass of 86.6 ms on the board); the rows are drawn in the others, with the few slices of the gauge.
+static const long RING_PIXELS_MAX = 8000, RING_WINDOWS_MAX = 620;
 static const long ROWS_PIXELS_MAX = 18000, ROWS_WINDOWS_MAX = 260;
 
 // The slices of the ring as the eye sees them, from the pixel in the middle of each: '#' lit, '-' faint, ' ' the background, '?' anything else
@@ -56,7 +57,9 @@ static std::string ring() {
   static uint16_t faint = 0;
   if (faint == 0) {   // the look of the faint circle, taken from the circle itself
     const std::vector<uint16_t> screen(frameBuffer, frameBuffer + 240 * 240);
-    drawArcTrack();
+    ArcLook looks[ARC_SEGMENTS];
+    std::fill(looks, looks + ARC_SEGMENTS, ARC_FAINT);
+    drawArc(looks);
     faint = frameBuffer[(int)(120 - (ARC_OUTER_RADIUS - ARC_WIDTH / 2)) * 240 + 120];
     std::copy(screen.begin(), screen.end(), frameBuffer);
   }
@@ -357,6 +360,7 @@ int main() {
         long &pixels = whole ? ringPixelsMost : rowsPixelsMost, &windows = whole ? ringWindowsMost : rowsWindowsMost;
         pixels = max(pixels, screenTraffic().pixels);
         windows = max(windows, screenTraffic().windows);
+        if (whole) CHECK(screenTraffic().bursts <= 1);
       }
     };
     for (uint8_t slot : {0, 2}) {

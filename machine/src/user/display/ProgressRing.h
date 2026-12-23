@@ -60,7 +60,7 @@ class ProgressRing {
     friend struct ProgressRingTestAccess;   // the host tests (test/stubs/ScreenControllerTestAccess.h)
 
     void moveGauge(uint8_t most);
-    void drawChanges();
+    void drawChanges(bool settingsMode);
     ArcLook settingsLook(uint8_t slice) const;     // what the settings mode wants of a slice
     void forget();                                 // nothing of the ring is on the screen
 

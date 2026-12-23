@@ -187,7 +187,7 @@ the wait (`ARC_SEGMENTS` = 240 steps of 1.5 degree,
 blended with the background. It **never goes back**: the loss is an estimate that changes on the way (at 1 bar, at the first drop), so each new
 part of the water takes its share of what is left of the circle, and another estimate changes the speed of the arc, not its place. `update()` draws at most `ARC_SEGMENTS_PER_UPDATE` = 12 segments at a time, so a big jump never
 holds the main loop. The zones of the numbers are never erased over the ring (`eraseZone()` in `DisplayArc.cpp`). While the arc grows,
-the **whole circle is shown faint under it** (`ARC_TRACK_PERCENT` = 14 % of the color of the icons, `drawArcTrack()`), drawn with its
+the **whole circle is shown faint under it** (`ARC_TRACK_PERCENT` = 14 % of the color of the icons, `ARC_FAINT`), drawn with its
 first segment and erased with it.
 
 #### The ring of the settings mode

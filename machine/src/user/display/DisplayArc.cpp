@@ -9,173 +9,112 @@
 // The progress arc (see Display.h). The center of the screen is at (120, 120) in pixel edges; a pixel is seen from its center.
 static const float ARC_CENTER = 120.0f;
 static const float ARC_TWO_PI = 6.2831853f;
-static const uint8_t ARC_RUN_MAX = 16;   // pixels of a run sent at once (a buffer full is sent, the run goes on in a new window)
 
-// The whole ring as it was last computed: its runs of pixels and their opacities (4 bits each, two per byte), so that the faint circle
-// can be drawn at once without the geometry (the floating point of every pixel is far too slow for the whole ring in one pass). The
-// ring of 8 px has about 6000 pixels in 450 runs.
-struct ArcRun {
-  uint8_t x, y, count;
+// The pixels of the ring in the top right quarter of the screen, computed once by prepareArc(), in the dark: the floating point of every
+// pixel is far too slow for a ring drawn while the machine runs. The three other quarters are its mirrors. In each row they follow each other.
+static const uint8_t ARC_QUARTER_ROWS = 120;
+static const uint16_t ARC_QUARTER_PIXELS = 1700;
+static const uint8_t ARC_QUARTER_SEGMENTS = ARC_SEGMENTS / 4;
+static const uint8_t ARC_ROW_MAX = 48;   // the longest row, near the top: 45 pixels
+struct ArcRow {
+  uint8_t first, count;   // first: from the middle of the screen
 };
-static const uint16_t ARC_CACHE_RUNS = 640;
-static const uint16_t ARC_CACHE_PIXELS = 7000;
+struct ArcPixel {
+  uint8_t segment, opacity;   // the opacity from 1 to 15
+};
 // One object, private to this file: the functions below are the only ones that read or fill it.
-struct ArcCache {
-  ArcRun runs[ARC_CACHE_RUNS];
-  uint8_t opacities[ARC_CACHE_PIXELS / 2];
-  uint16_t runCount = 0;
+struct ArcQuarter {
+  ArcRow rows[ARC_QUARTER_ROWS];   // from the top of the screen
+  ArcPixel pixels[ARC_QUARTER_PIXELS];
   uint16_t pixelCount = 0;
-  bool full = false;   // (it did not fit: no faint circle)
 };
-static ArcCache arcCache;
+static ArcQuarter arcQuarter;
+
+void prepareArc() {
+  arcQuarter.pixelCount = 0;
+  for (uint8_t row = 0; row < ARC_QUARTER_ROWS; row++) {
+    ArcRow &r = arcQuarter.rows[row];
+    r = {0, 0};
+    const float dy = ARC_CENTER - (row + 0.5f);
+    for (uint8_t x = 0; x < 120; x++) {
+      const float dx = x + 0.5f;
+      const float radius = sqrtf(dx * dx + dy * dy);
+      const float coverage = min(radius - (ARC_OUTER_RADIUS - ARC_WIDTH), ARC_OUTER_RADIUS - radius) + 0.5f;   // smooth edges: 1 px wide ramp
+      const uint8_t opacity = coverage <= 0.0f ? 0 : (uint8_t)(min(coverage, 1.0f) * ARC_BRIGHTNESS_PERCENT / 100.0f * 15.0f + 0.5f);
+      if (opacity == 0 || arcQuarter.pixelCount == ARC_QUARTER_PIXELS) {
+        continue;
+      }
+      if (r.count++ == 0) {
+        r.first = x;
+      }
+      const uint8_t segment = (uint8_t)(atan2f(dx, dy) * ARC_SEGMENTS / ARC_TWO_PI);   // from 12 o'clock, clockwise
+      arcQuarter.pixels[arcQuarter.pixelCount++] = {segment, opacity};
+    }
+  }
+}
 
 // The color of each of the 16 opacities of a pixel of the ring, for a look
 static void arcShades(ArcLook look, uint16_t *shades) {
+  const int32_t percent = look == ARC_FAINT ? ARC_TRACK_PERCENT : 0;
   for (uint8_t level = 0; level < 16; level++) {
     if (look == ARC_LIT) {
       shades[level] = BLEND_COLOR(level);
       continue;
     }
     // Each channel is mixed here: the 16 levels of BLEND_COLOR are too coarse for a faint color with smooth edges
-    const float percent = look == ARC_FAINT ? ARC_TRACK_PERCENT : 0;
     uint16_t color = 0;
     const uint8_t shifts[3] = {11, 5, 0};
     const uint8_t masks[3] = {0x1F, 0x3F, 0x1F};
     for (uint8_t c = 0; c < 3; c++) {
-      const int back = (COLOR_BG >> shifts[c]) & masks[c], icon = (COLOR_ICON >> shifts[c]) & masks[c];
-      const float part = level / 15.0f * percent / 100.0f;
-      color |= (uint16_t)((int)(back + (icon - back) * part + 0.5f) << shifts[c]);
+      const int32_t back = (COLOR_BG >> shifts[c]) & masks[c], icon = (COLOR_ICON >> shifts[c]) & masks[c];
+      color |= (uint16_t)((back * 1500 + (icon - back) * level * percent + 750) / 1500) << shifts[c];
     }
     shades[level] = color;
   }
 }
 
-// Goes through the pixels of the segments first..last - 1; they are drawn with the shades of their opacities, or only kept in the
-// cache (shades null)
-static void walkArc(uint8_t first, uint8_t last, const uint16_t *shades) {
-  const bool record = shades == nullptr;
-  const float outer
- = ARC_OUTER_RADIUS, inner = ARC_OUTER_RADIUS - ARC_WIDTH;
-  if (first >= last) return;
-  {
-    // The box of the range: the four corners of each of its segments (so the top, bottom, left and right of the ring are
-    // found when the range crosses them), and a pixel more all around
-    float left = 1000, right = -1000, top = 1000, bottom = -1000;
-    for (uint8_t k = first; k < last; k++) {
-      for (uint8_t corner = 0; corner < 4; corner++) {
-        const float angle = (k + (corner & 1)) * ARC_TWO_PI / ARC_SEGMENTS;
-        const float radius = (corner & 2) ? inner : outer;
-        const float x = ARC_CENTER + radius * sinf(angle), y = ARC_CENTER - radius * cosf(angle);
-        left = x < left ? x : left;  right = x > right ? x : right;
-        top = y < top ? y : top;     bottom = y > bottom ? y : bottom;
+// One quarter: its segments go from its first one clockwise, or from its last one backwards (bottom right, top left: a mirror)
+static void drawArcQuarter(const ArcLook *looks, const uint16_t (*shades)[16], bool left, bool bottom) {
+  const uint8_t base = left ? (bottom ? 2 * ARC_QUARTER_SEGMENTS : ARC_SEGMENTS - 1) : (bottom ? 2 * ARC_QUARTER_SEGMENTS - 1 : 0);
+  const int8_t way = left == bottom ? 1 : -1;
+  const ArcPixel *pixel = arcQuarter.pixels;
+  for (uint8_t row = 0; row < ARC_QUARTER_ROWS; row++) {
+    const ArcRow &r = arcQuarter.rows[row];
+    // The consecutive pixels to draw are one window (it costs as much as tens of pixels). On the left the row goes towards the edge of the
+    // screen, backwards: it is filled from its end.
+    uint16_t colors[ARC_ROW_MAX];
+    uint8_t count = 0;
+    for (uint8_t i = 0; i <= r.count; i++) {
+      const ArcLook look = i < r.count ? looks[base + way * pixel[i].segment] : ARC_KEEP;
+      if (look != ARC_KEEP) {
+        colors[left ? ARC_ROW_MAX - 1 - count : count] = shades[look][pixel[i].opacity];
+        count++;
+      } else if (count > 0) {
+        const uint8_t end = r.first + i;   // (from the middle, not included)
+        screen().setAddrWindow(left ? 120 - end : 120 + end - count, bottom ? 239 - row : row, count, 1);
+        screen().pushPixels(left ? colors + ARC_ROW_MAX - count : colors, count);
+        count = 0;
       }
     }
-    // Each row of the box is drawn by runs: the consecutive pixels of the range are one window of one row, then their colors
-    // (a window costs several command bytes, a pixel two). A row holds several runs where it leaves the range.
-    uint16_t colors[ARC_RUN_MAX];
-    uint8_t opacities[ARC_RUN_MAX];
-    if (!record) screen().startWrite();
-    for (int16_t y = (int16_t)top - 1; y <= (int16_t)bottom + 1; y++) {
-      // Only the pixels near the ring are tested: the row stops at the outer circle and jumps over the inside of the inner one
-      // (a pixel of the ring has its center between inner - 0.5 and outer + 0.5; a pixel more all around)
-      const float dy = y + 0.5f - ARC_CENTER;
-      const float outerReach = outer + 0.5f, innerReach = inner - 0.5f;
-      if (dy >= outerReach || dy <= -outerReach) continue;
-      const float outerHalf = sqrtf(outerReach * outerReach - dy * dy);
-      const float innerHalf = (dy > -innerReach && dy < innerReach) ? sqrtf(innerReach * innerReach - dy * dy) - 1.0f : 0.0f;   // pixels with |dx| < this have no coverage
-      int16_t xFirst = (int16_t)floorf(ARC_CENTER - outerHalf) - 1, xLast = (int16_t)ceilf(ARC_CENTER + outerHalf) + 1;
-      if (xFirst < (int16_t)left - 1) xFirst = (int16_t)left - 1;
-      if (xLast > (int16_t)right + 1) xLast = (int16_t)right + 1;
-      uint8_t count = 0;
-      int16_t runX = 0;
-      for (int16_t x = xFirst; x <= xLast + 1; x++) {   // the last x is outside: it ends the run
-        uint8_t opacity = 0;
-        bool jump = false;
-        if (x <= xLast) {
-          const float dx = x + 0.5f - ARC_CENTER;
-          if (dx > -innerHalf && dx < innerHalf) {   // inside the inner circle: nothing here, go to its other side
-            jump = true;
-          } else {
-            const float radius = sqrtf(dx * dx + dy * dy);
-            const float coverage = (radius - inner < outer - radius ? radius - inner : outer - radius) + 0.5f;   // smooth edges: 1 px wide ramp
-            if (coverage > 0.0f) {
-              float angle = atan2f(dx, -dy);   // from 12 o'clock, clockwise
-              if (angle < 0.0f) angle += ARC_TWO_PI;
-              uint16_t segment = (uint16_t)(angle * ARC_SEGMENTS / ARC_TWO_PI);
-              if (segment >= ARC_SEGMENTS) segment = 0;
-              if (segment >= first && segment < last) {
-                const float level = (coverage >= 1.0f ? 1.0f : coverage) * ARC_BRIGHTNESS_PERCENT / 100.0f;   // edges and body, in the color of the icons
-                opacity = (uint8_t)(level * 15.0f + 0.5f);
-              }
-            }
-          }
-        }
-        if (opacity) {
-          if (!count) runX = x;
-          opacities[count] = opacity;
-          colors[count++] = record ? 0 : shades[opacity];
-        }
-        if (count && (!opacity || count == ARC_RUN_MAX)) {   // the run ends here: send it
-          if (!record) {
-            screen().setAddrWindow(runX, y, count, 1);
-            screen().pushPixels(colors, count);
-          } else if (arcCache.runCount < ARC_CACHE_RUNS && arcCache.pixelCount + count <= ARC_CACHE_PIXELS) {
-            arcCache.runs[arcCache.runCount++] = {(uint8_t)runX, (uint8_t)y, count};
-            for (uint8_t i = 0; i < count; i++, arcCache.pixelCount++) {
-              uint8_t &byte = arcCache.opacities[arcCache.pixelCount / 2];
-              byte = (arcCache.pixelCount & 1) ? (uint8_t)((byte & 0xF0) | opacities[i]) : (uint8_t)(opacities[i] << 4);
-            }
-          } else {
-            arcCache.full = true;
-          }
-          count = 0;
-        }
-        if (jump) x = (int16_t)floorf(ARC_CENTER + innerHalf - 0.5f);   // the next pixel is the first one outside
-      }
-    }
-    if (!record) screen().endWrite();
+    pixel += r.count;
   }
 }
 
-void drawArcSegments(uint8_t first, uint8_t last, ArcLook look) {
-  uint16_t shades[16];
-  arcShades(look, shades);
-  walkArc(first, last, shades);
-}
-
-void prepareArc() {
-  if (arcCache.runCount == 0) {
-    walkArc(0, ARC_SEGMENTS, nullptr);
+void drawArc(const ArcLook *looks) {
+  uint16_t shades[ARC_KEEP][16];
+  for (uint8_t look = 0; look < ARC_KEEP; look++) {
+    arcShades((ArcLook)look, shades[look]);
   }
-}
 
-static void pushArcCache(const uint16_t *shades);
-
-void drawArcTrack() {
-  if (ARC_TRACK_PERCENT == 0) {
-    return;
-  }
-  prepareArc();
-  if (arcCache.full) {
-    return;
-  }
-  uint16_t shades[16];
-  arcShades(ARC_FAINT, shades);
-  pushArcCache(shades);
-}
-
-// The runs of the cache, their pixels colored by their opacity
-static void pushArcCache(const uint16_t *shades) {
-  uint16_t colors[ARC_RUN_MAX];
-  uint16_t pixel = 0;
   screen().startWrite();
-  for (uint16_t run = 0; run < arcCache.runCount; run++) {
-    const ArcRun &r = arcCache.runs[run];
-    for (uint8_t i = 0; i < r.count; i++, pixel++) {
-      colors[i] = shades[(pixel & 1) ? (arcCache.opacities[pixel / 2] & 15) : (arcCache.opacities[pixel / 2] >> 4)];
+  for (uint8_t quarter = 0; quarter < 4; quarter++) {   // clockwise
+    bool changes = false;
+    for (uint8_t i = 0; i < ARC_QUARTER_SEGMENTS; i++) {
+      changes = changes || looks[quarter * ARC_QUARTER_SEGMENTS + i] != ARC_KEEP;
     }
-    screen().setAddrWindow(r.x, r.y, r.count, 1);
-    screen().pushPixels(colors, r.count);
+    if (changes) {
+      drawArcQuarter(looks, shades, quarter >= 2, quarter == 1 || quarter == 2);
+    }
   }
   screen().endWrite();
 }
