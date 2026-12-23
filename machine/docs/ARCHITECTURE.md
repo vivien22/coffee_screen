@@ -300,8 +300,11 @@ Facts about the code as it stands; the port itself is not designed here.
 - the blocking block operations of the data flash, and everything built around them: one per pass, `flashQuiet()`,
   `snapshotStale()`, `animating()`, the writes before the pump. ONE condition is KEPT at the port: no write while the pump may have to
   stop (`flashQuiet()`, and so the writes of a start before the pump). On an ESP32 a write or an erase of the INTERNAL flash suspends the
-  flash cache: code that runs from the flash stalls on both cores, whichever task writes (**to confirm in the Espressif
-  documentation**, not verified). The others (one block per pass, `animating()`, `snapshotStale()`) can be reconsidered;
+  flash cache by default: the other tasks are suspended, the other core polls in a busy loop, and only the interrupts registered
+  as IRAM-safe (`ESP_INTR_FLAG_IRAM`, code and data in RAM) run: the flow sensors and the encoder must be so, or pulses are lost
+  (read 2026-12-24 in the ESP-IDF documentation of the ESP32-S3, "SPI Flash API", "Concurrency Constraints for Flash on SPI1";
+  it gives no duration). Two options are said to avoid it and are NOT evaluated: the code run from the PSRAM
+  (`CONFIG_SPIRAM_XIP_FROM_PSRAM`) and the auto-suspend of some flash chips. The others (one block per pass, `animating()`, `snapshotStale()`) can be reconsidered;
 - the past coffees read a step per pass (`PastCoffees::step()`: the list, then one coffee) and drawn in a later one (`pastReadNow_`), and
   the two cases of `snapshotStale()` that go with long drawings: what ran has just stopped with a curve, a past coffee read or closed;
 - the drawings kept in separate passes: the whole ring alone in its pass (`ProgressRing::changesAtOnce()`), the row that is left after the
