@@ -722,6 +722,11 @@ entries: add the new one and mark the old one superseded.
   number of a past coffee at 104, the "s" of the large duration of "Time" at 101). Nothing was moved outward. The graph is "very slightly"
   smaller: x 28 to 211 (184 px in place of 204), same height and scale, cut at 104. Choice of the assistant: 184 is the widest that hides
   no more of the start and of the end of the extraction than before, at any pressure.
+- **2026-12-23, seen by the user on the screen: the "C" of the temperature stayed over the graph of a past coffee, one row in two.** Where the
+  circle cuts the graph, each row had its own window, opened down to the bottom and left after one row; no other drawing leaves a window
+  unfinished. The narrower graph (above) brought these rows over the "C". Every window is now filled, and the place is erased whole
+  before the graph. The cause is deduced: the frame buffer of the
+  tests draws such rows right, and one that loses the window after an unfinished one gives the same remnant. To be confirmed on the screen.
 - **2026-12-04.** The letters O, D, N of COOLDOWN were spliced into `FontTag` (a full regeneration changes other glyphs).
 - **Measured on the board.** 311 ms of black screen between the welcome picture and the real screen, 193 ms of which are the first
   values.

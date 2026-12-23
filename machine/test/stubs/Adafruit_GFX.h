@@ -16,6 +16,10 @@ extern uint16_t frameBuffer[240 * 240];
 struct ScreenTraffic { long pixels, windows, bursts; };
 inline ScreenTraffic &screenTraffic() { static ScreenTraffic traffic = {0, 0, 0}; return traffic; }
 
+// The windows left before all their pixels were sent. This frame buffer draws them right, the screen of the board seems to
+// lose the next window (deduced from what the user saw on 2026-12-23, docs/DECISIONS.md): the tests check that there is none.
+inline long &unfinishedWindows() { static long count = 0; return count; }
+
 class Adafruit_GFX {
   public:
     virtual size_t write(uint8_t) { return 0; }   // as Print::write: Display.cpp replaces it (see class Screen)
@@ -25,12 +29,13 @@ class Adafruit_GFX {
       for (int16_t j = y; j < y + h; j++) for (int16_t i = x; i < x + w; i++) writePixel(i, j, color);
     }
     void startWrite() { screenTraffic().bursts++; }
-    void endWrite() {}
+    void endWrite() { leaveWindow(); }
     void writePixel(int16_t x, int16_t y, uint16_t color) {
       if (x >= 0 && x < 240 && y >= 0 && y < 240) frameBuffer[y * 240 + x] = color;
     }
     // Window and bursts of the driver (Adafruit_SPITFT): the pixels fill the window row by row
     void setAddrWindow(uint16_t x, uint16_t y, uint16_t w, uint16_t h) {
+      leaveWindow();
       screenTraffic().pixels += (long)w * h; screenTraffic().windows++;
       wx_ = x; wy_ = y; ww_ = w; wh_ = h; wi_ = 0; }
     void writeColor(uint16_t color, uint32_t len) {
@@ -40,6 +45,10 @@ class Adafruit_GFX {
       for (uint32_t i = 0; i < len; i++, wi_++) writePixel(wx_ + wi_ % ww_, wy_ + wi_ / ww_, colors[i]);
     }
   private:
-    uint16_t wx_ = 0, wy_ = 0, ww_ = 1, wh_ = 1;
-    uint32_t wi_ = 0;
+    uint16_t wx_ = 0, wy_ = 0, ww_ = 0, wh_ = 0;
+    uint32_t wi_ = 0;   // the pixels sent in the window
+    void leaveWindow() {
+      if (wi_ != (uint32_t)ww_ * wh_) unfinishedWindows()++;
+      ww_ = wh_ = 0; wi_ = 0;
+    }
 };

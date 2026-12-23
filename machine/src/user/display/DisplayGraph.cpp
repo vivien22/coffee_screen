@@ -134,11 +134,8 @@ static int16_t cutByCircle(int16_t y) {
 
 void drawPressureGraph(const PressureCurve &curve, uint16_t total, bool eraseAround) {
   if (eraseAround) {
-    // What the place held (either layout of the top of the screen) and the graph does not cover: above and below. The graph itself is
-    // opaque: nothing is erased under it. (What the circle cuts was empty: all the content stays within it.)
-    const int16_t zoneBottom = COMPACT_ZONE_Y + COMPACT_ZONE_HEIGHT;
-    eraseZone(COMPACT_ZONE_X, COMPACT_ZONE_Y, COMPACT_ZONE_WIDTH, GRAPH_Y - COMPACT_ZONE_Y);
-    eraseZone(COMPACT_ZONE_X, GRAPH_Y + GRAPH_HEIGHT, COMPACT_ZONE_WIDTH, zoneBottom - GRAPH_Y - GRAPH_HEIGHT);
+    // What the place held (either layout of the top of the screen), whole: nothing of it depends on what the graph covers
+    eraseZone(COMPACT_ZONE_X, COMPACT_ZONE_Y, COMPACT_ZONE_WIDTH, COMPACT_ZONE_HEIGHT);
   }
 
   static const uint8_t LEVELS = 16;   // of mixColors()
@@ -166,19 +163,24 @@ void drawPressureGraph(const PressureCurve &curve, uint16_t total, bool eraseAro
       measureArea(curve, total, left + x, area[x]);
     }
 
-    // One window for the strip, down to the bottom; where the circle cuts it, a new one from each row that has another width
-    int16_t windowFirst = 0, windowLast = -1;   // none yet
+    // One window for the rows of the same width: the whole strip, or a few rows where the circle cuts it. Every window is filled to its
+    // end: the screen seems to lose the one that follows a window left unfinished (seen on the board, not in the tests).
+    const auto firstOf = [&](int16_t i) { return max((int16_t)(cuts[i] - left), (int16_t)0); };
+    const auto lastOf = [&](int16_t i) { return min((int16_t)(GRAPH_WIDTH - 1 - cuts[i] - left), (int16_t)(STRIP_WIDTH - 1)); };
+    int16_t windowEnd = 0;   // the row after the window
     for (int16_t i = 0; i < GRAPH_HEIGHT; i++) {   // from the top
       const int16_t row = GRAPH_HEIGHT - 1 - i;
-      const int16_t first = max((int16_t)(cuts[i] - left), (int16_t)0);
-      const int16_t last = min((int16_t)(GRAPH_WIDTH - 1 - cuts[i] - left), (int16_t)(STRIP_WIDTH - 1));
+      const int16_t first = firstOf(i), last = lastOf(i);
+      if (i == windowEnd) {
+        do {
+          windowEnd++;
+        } while (windowEnd < GRAPH_HEIGHT && firstOf(windowEnd) == first && lastOf(windowEnd) == last);
+        if (first <= last) {
+          screen().setAddrWindow(GRAPH_X + left + first, GRAPH_Y + i, last - first + 1, windowEnd - i);
+        }
+      }
       if (first > last) {
         continue;   // the whole row is beyond the circle
-      }
-      if (first != windowFirst || last != windowLast) {
-        screen().setAddrWindow(GRAPH_X + left + first, GRAPH_Y + i, last - first + 1, GRAPH_HEIGHT - i);
-        windowFirst = first;
-        windowLast = last;
       }
 
       uint16_t line[STRIP_WIDTH];

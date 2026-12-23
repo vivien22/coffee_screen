@@ -317,7 +317,7 @@ static void graphPixels() {
   s.setpoint = -1; s.graph = 2; s.samples = s.total = 180;
 
   // The drawing alone, over a screen of another color: every pixel inside the circle is written, not one elsewhere (the ring, the volume
-  // row). First over another graph, then over the rows: the zone of those is erased above and below, inside the ring too.
+  // row). First over another graph, then over the rows: the zone of those is erased whole, inside the ring too.
   const uint16_t OTHER = 0x1234;
   for (const bool eraseAround : {false, true}) {
     for (int i = 0; i < 240 * 240; i++) frameBuffer[i] = OTHER;
@@ -326,7 +326,7 @@ static void graphPixels() {
     drawPressureGraph(curveOf(regulated), 180, eraseAround);
     for (int y = 0; y < 240; y++)
       for (int x = 0; x < 240; x++) {
-        const bool rows = y >= COMPACT_ZONE_Y && y < COMPACT_ZONE_Y + COMPACT_ZONE_HEIGHT && (y < GRAPH_Y || y >= GRAPH_Y + GRAPH_HEIGHT) &&
+        const bool rows = y >= COMPACT_ZONE_Y && y < COMPACT_ZONE_Y + COMPACT_ZONE_HEIGHT &&
                           x >= COMPACT_ZONE_X && x < COMPACT_ZONE_X + COMPACT_ZONE_WIDTH;
         const double r = hypot(x - 119.5, y - 119.5);
         if (inGraph(x, y)) CHECK(pixel(x, y) != OTHER);
@@ -738,6 +738,7 @@ int main() {
     CHECK(diff == 0);
   }
 
+  CHECK(unfinishedWindows() == 0);
   if (fails == 0) {
     printf("test_compact: ALL OK\n");
   }

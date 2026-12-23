@@ -104,5 +104,6 @@ int main() {
     }
   }
   printf("%d sequences: %s\n", sequences, fails ? "FAILED" : "ok");
+  CHECK(unfinishedWindows() == 0);
   return fails != 0;
 }

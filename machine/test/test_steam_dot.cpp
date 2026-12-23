@@ -150,5 +150,6 @@ int main() {
   CHECK(dotInk(TEMPERATURE_DOT_X, TEMPERATURE_DOT_Y) > 20);
 
   printf(fails ? "%d FAIL\n" : "test_steam_dot: ALL OK\n", fails);
+  CHECK(unfinishedWindows() == 0);
   return fails != 0;
 }

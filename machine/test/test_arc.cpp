@@ -159,6 +159,7 @@ int main() {
     }
   }
 
+  CHECK(unfinishedWindows() == 0);
   if (fails == 0) printf("test_arc: ALL OK\n");
   return fails ? 1 : 0;
 }

@@ -284,6 +284,7 @@ int main() {
   clearScreen(); drawSteamTag(false); drawSteamTag(true); CHECK(inkIn(0, 0, 240, 240).count == coolAlone);   // nothing of STEAM is left
   drawSteamTag(false); CHECK(inkIn(0, STEAM_TAG_BASELINE - 16, 240, STEAM_TAG_BASELINE + 2).count == steamText.count);   // and back
 
+  CHECK(unfinishedWindows() == 0);
   if (fails == 0) printf("test_text: ALL OK\n");
   return fails ? 1 : 0;
 }
