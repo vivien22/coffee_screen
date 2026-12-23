@@ -73,7 +73,8 @@ dated notes, no history here.
   false. A state where water goes through the boiler must give its flow, and say whether it is a cooldown.
 - The R4 mechanisms (`oddPass_`, `PerfScope` / `TaskScope`, `platformTrace`, the journal sent in pieces) stay until the ESP32 port.
   Do not simulate tasks, queues or mutexes on the R4. Adafruit GFX is kept on the ESP32: the core of `ScreenController` stays as
-  it is; only the profile screen, the progress ring and the graph of the pressure leave it, as classes of their own.
+  it is, nothing more leaves it. `ProfileScreen`, `ProgressRing` and `PressureGraph` are classes of their own, which it owns: it decides
+  WHEN they are drawn (the fade of the backlight, `canDraw()`, who holds the top: `showTop()`).
 
 ## The data flash
 
