@@ -591,8 +591,8 @@ function showProfiles(text) {
   if (edit) editSlot = edit[1];
   $("settings-profile-row").hidden = !profiles.length;
   if (!profiles.length || !edit) return;
-  $("settings-profile").innerHTML = profiles.map((p) =>
-    `<option value="${p[1]}"${p[1] === editSlot ? " selected" : ""}>${p[3]}${p[2] === "1" ? " (on the machine)" : ""}</option>`).join("");
+  // new Option: the name is free text of the machine, it must not be read as HTML
+  $("settings-profile").replaceChildren(...profiles.map((p) => new Option(p[3] + (p[2] === "1" ? " (on the machine)" : ""), p[1])));
 }
 
 function settingsStatus(text, warn) { const p = $("settings-status"); p.textContent = text; p.className = warn ? "msg" : "note"; }
@@ -962,6 +962,9 @@ function selfTest() {
   const wanted = "@0 temp 94,read 1,@0 temp 95,read 1,read 0,@1 temp 96,@1 temp 97,@0 temp 98";
   if (sent.join() !== wanted) fails.push("settings sent " + sent);
   document.body.classList.remove("settings");
+  // the name of a profile is text, never HTML
+  settingsReceived(profile(0).replace("Bloom", "X<img src=x>"));
+  if (pick.querySelector("img") || pick.options[1].text !== "X<img src=x>") fails.push("profile name as HTML");
   document.title = fails.length ? "FAIL " + fails.join(" ; ") : "ALL OK";
 }
 
