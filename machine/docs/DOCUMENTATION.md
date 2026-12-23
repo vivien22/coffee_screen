@@ -294,7 +294,7 @@ A second push button, between **A0 and GND** (no resistor: the internal pull-up 
 The **steam switch** (two positions, between A6 and GND) selects it: closed = steam, open = brewing.
 
 - **Closing it** enters the steaming mode. During an extraction (its flush included) nothing happens at once: the mode starts when it is
-  over and the water that comes after the stop is counted, if the switch is still closed.
+  over, the water that comes after the stop counted and its line made for the journal, if the switch is still closed.
 - **Opening it** leaves the mode, through the cooldown (below). Closing it again during the cooldown stops it and enters the mode.
 - **Only a move counts**: closed at power-up, or still closed after the timeout (below), it does nothing until it is opened and closed
   again. Opening it then only counts as an action.
@@ -822,6 +822,10 @@ stateDiagram-v2
 | FLUSHING | on | open | the flush time is over, or a push |
 | MANUAL | on | open | a push |
 
+The last phase of a profile may have a duration ("Adaptive"). When it is reached before the target the extraction ends there: the drops
+after the stop are not counted and nothing is learned from it (neither the stop delay nor the loss), on purpose: an extraction
+that stops on the time probably had a problem.
+
 A phase whose setting is 0 is skipped. The valve is opened **before** the pump starts and closed **after**
 it stops: the pump never pushes against a closed valve.
 
@@ -879,9 +883,11 @@ scale corrects nothing, its volume being the one at the stop of the pump.
 A **turn of the encoder over the result** (30 s) ends its display: to the right it opens the profile screen, to the left it shows the
 [past coffees](#the-past-coffees) (CAL is still offered in the settings mode after them). It does nothing during those first 2 s. Choosing another profile withdraws CAL: the weight of that cup must not correct the loss of another profile.
 The next extraction, a warm up and settings changed from the phone withdraw it too. A CAL withdrawn while it is being set is NOT validated: the edit ends and the volume is selected again,
-the weight entered is dropped. The machine itself also ignores a weight when CAL is no longer offered or while water runs.
+the weight entered is dropped. The machine itself also ignores a weight when CAL is no longer offered, while water runs or during a step
+of the pressure calibration (console `c`).
 
-CAL is offered only after an AUTO extraction that ended normally and gave at least 10 ml. If you do not
+CAL is offered only after an AUTO extraction that ended normally in its main phase and gave at least 10 ml: not after a stop by hand in
+the pre-infusion or its wait, whose last drops are not counted (the scale does not correct the loss either). If you do not
 change the value, nothing changes. The constants are `DEFAULT_LOSS_ML`, `LOSS_MAX_ML`, `CALIBRATION_GAIN`
 and `CALIBRATION_MIN_ML`.
 
@@ -1139,7 +1145,7 @@ before the target and learns the delay itself, see [The stop before the target](
 | Safety | What it does |
 |---|---|
 | **No-flow** | If the water entering the boiler (In sensor) does not increase by 2 ml in 5 s while the pump runs, the pump stops and the drop blinks. A pump that the regulation of a profile phase has stopped itself (the pressure over the setpoint or the limit of the phase: a choked puck) does not run: that time is not counted, the 5 s start again when the pump runs again (review 2026-12-21; `DURATION_MAX` still ends a shot that stays choked). **AUTO / profile extraction** (pre-infusion or main phase, asked 2026-12-06): it is only **paused**, the valve stays as it was and the phase is kept; after refilling the tank, a push of the start button makes it **go on where it stopped** (the pause counts neither in the duration nor in the curve, nor for `DURATION_MAX`), up to the target; a second push ends it as usual. Nobody comes back: after **5 min** (`NO_WATER_PAUSE_MAX_MS`) the extraction ends in the no-water error (the valve closes) and the standby can come. No CAL is offered after it and the scale does not correct the loss. **MANUAL and the cup warming** stop: a push of the start button clears the error (the only way) |
-| **Overpressure** (with `PRESSURE_SENSOR`) | 5 windows of 20 ms in a row (100 ms; 3 until 2026-12-23) at **12 bar** or more (`PRESSURE_MAX_BAR`, the top of the range of the transducer; 11 bar until 2026-12-11), or over the range (over 4.8 V, about 12.9 bar) **while the pump runs** (a pressure the transducer cannot read; pump off it is only a fault: a short to the 5 V), stop the pump **whatever runs**: extraction, MANUAL, flush, warm up, cooldown, or even nothing (the boiler under pressure). The drop blinks as for the no-flow error, but the start button does NOT clear it: **only a reboot** does. Written in the journal with the reason `OVERPRESSURE` and the phase it stopped (`RUN`, `FLUSH`, `WARM`, `MANUAL`, `IDLE` = nothing ran) |
+| **Overpressure** (with `PRESSURE_SENSOR`) | 5 windows of 20 ms in a row (100 ms; 3 until 2026-12-23) at **12 bar** or more (`PRESSURE_MAX_BAR`, the top of the range of the transducer; 11 bar until 2026-12-11), or over the range (over 4.8 V, about 12.9 bar) **while the pump runs** (a pressure the transducer cannot read; pump off it is only a fault: a short to the 5 V), stop the pump **whatever runs**: extraction, MANUAL, flush, warm up, cooldown, or even nothing (the boiler under pressure). The drop blinks as for the no-flow error, but the start button does NOT clear it: **only a reboot** does. Written in the journal with the reason `OVERPRESSURE` and the phase it stopped (`RUN`, `FLUSH`, `WARM`, `MANUAL`, `IDLE` = nothing ran, or only the drops after a stop were counted: that extraction keeps its own line) |
 | **Maximum duration** | An extraction stops with an error after `DURATION_MAX` seconds (120 by default) |
 | **Pre-infusion timeout** | The pre-infusion ends after `pretimeout` (30 s by default, 5 to 120, set from the phone) even if its volume is not reached |
 | **Temperature sensor** | MAX31865 fault or implausible value, even a single reading: the heater is off and the screen shows **ERR** **until the next reboot** (power off and on), even if the next readings are good |

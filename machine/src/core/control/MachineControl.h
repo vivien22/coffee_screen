@@ -136,8 +136,9 @@ class MachineControl : public MachineRequests, public ConsoleRequests, private M
     void takeSnapshot(uint32_t now);     // what the machine is now: snapshot_ from the modules, once per pass (again if the steaming mode starts)
 
     // After the screen was fed: the steaming mode asked starts once nothing is going on (true: it has started; the snapshot is to be
-    // taken again, so that the interface sees it in this very pass)
-    bool enterSteamingWhenFree(uint32_t now) { return modes_.enterSteamingWhenFree(now); }
+    // taken again, so that the interface sees it in this very pass). Not before the line of the extraction is made for the journal: the
+    // extraction is not updated in the mode, so a dimmer fault, found after its step of the pass, would have no line until the mode ends.
+    bool enterSteamingWhenFree(uint32_t now) { return !journal_.waiting() && modes_.enterSteamingWhenFree(now); }
 
     // The pass that began at startedAtUs (micros()) ran with the pump on from its start to its end: the longest one of the extraction
     // going on is kept for its line of the journal

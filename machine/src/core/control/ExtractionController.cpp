@@ -195,7 +195,7 @@ void ExtractionController::finish(uint32_t now) {
   const float rateAtStop = cup_.source().waterRateMlPerSec();
 
   stop(EXTRACTION_FINISHED);
-  outcome_.finishedNormally = true;
+  outcome_.finishedNormally = measureTail;   // stopped before its main phase, the cup still fills uncounted: it corrects no loss
 
   if (measureTail) {
     outcome_.settled = false;

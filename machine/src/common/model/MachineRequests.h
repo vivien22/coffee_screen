@@ -33,7 +33,7 @@ class MachineRequests {
     // corrects it with the weighings (the draft may still hold the one of before).
     virtual void settingsValidated(const Settings &settings) = 0;
     // CAL is over: the weight of the cup of the last extraction; changed: the user entered it (else the estimate was left as it was).
-    // Ignored when the control no longer offers CAL or water runs: the interface may have sent it on a snapshot that is out of date.
+    // Ignored when the control no longer offers CAL or a pump runs: the interface may have sent it on a snapshot that is out of date.
     virtual void cupWeightEntered(uint8_t grams, bool changed) = 0;
 
   protected:

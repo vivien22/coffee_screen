@@ -109,13 +109,18 @@ float MachineModes::inflowMlPerSec() const {
 // Standby
 
 // An extraction counts as activity (the user actions are counted where they are polled).
+// The time since the last action is signed: an action stamped after the `now` of the pass (a fresh millis()) means "no time has passed", where
+// an unsigned difference would wrap to 49 days and bring the standby at once. Every stamp is meant to come from that `now`: this is a
+// second barrier. Its cost, accepted by the user (2026-12-24): after 24.8 days without any action, the standby disabled, then enabled
+// again, it can come late.
+// The time since the standby began needs none: standbySince_ is always the `now` of an earlier pass.
 void MachineModes::updateStandby(uint32_t now) {
   const Settings &settings = m_.settings;
-  const uint32_t standbyAfter = (uint32_t)settings.standbyMinutes * 60000UL;
+  const int32_t standbyAfter = (int32_t)settings.standbyMinutes * 60000L;
   if (m_.extraction.isActive()) {
     lastActivityAt_ = now;
     wakeUp();
-  } else if (!standby_ && standbyAfter > 0 && (uint32_t)(now - lastActivityAt_) >= standbyAfter) {
+  } else if (!standby_ && standbyAfter > 0 && (int32_t)(now - lastActivityAt_) >= standbyAfter) {
     standby_ = true;
     standbySince_ = now;   // (the welcome picture replaces the screen: ParameterPanel::followModes())
   } else if (standby_ && settings.screenOffMinutes > 0 &&

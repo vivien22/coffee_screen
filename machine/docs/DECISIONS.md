@@ -284,6 +284,9 @@ entries: add the new one and mark the old one superseded.
   of a profile change rarely, with or without a limit, and the learning adjusts to those selected: a delay learned even while they are
   being tuned probably does better than none. One delay per profile, no second one for the limited mode. Unchanged: a flow under 2 ml/s at the
   stop (0.5 g/s on the scale) teaches nothing, so a limit under 2 ml/s teaches nothing without the scale.
+- **2026-12-24, decided by the user: an extraction that ends on the DURATION of its last phase teaches nothing.** When the last phase of a
+  profile ("Adaptive") reaches its duration before the target, the drops after the stop are not counted, the stop delay is not learned
+  (nor the loss corrected: the code already did both). This is wanted, not a defect: an extraction that stops on the time probably had a problem.
 - **2026-12-07, asked by the user.** The learning gains are phone settings: `flowgain` (0.3) and `scalegain` (0.5, was a fixed 0.3).
   The learned stop delays themselves too (`flowstop`, `scalestop`: first read only, then editable), and `barloss`.
 - **2026-12-21.** The warm up by a long or double push is armed as soon as nothing ran BEFORE the push, without asking the machine
@@ -327,6 +330,14 @@ entries: add the new one and mark the old one superseded.
 - **2026-12-22 (review).** A flush started while the water after the stop is still counted is NOT refused (the push must be felt),
   but it cuts the count short: that extraction is no longer calibratable (no CAL offered, no correction by the weight of the scale,
   nothing learned of barloss or the first drop). Its line of the journal keeps the volume at the stop of the pump.
+- **2026-12-24, found by a review, confirmed by a test.** A weight of CAL is also dropped while a step of the pressure calibration
+  (`c filter`, `c opv`, `c flow`) runs: leaving the settings mode wrote it to the journal, a block operation of about 50 ms with the
+  pump on. It is dropped as it already was while water runs, and CAL does not come back for that extraction.
+- **2026-12-24, found by a review, confirmed by a test; TO CONFIRM by the user.** An extraction stopped by hand in the pre-infusion or
+  in its wait corrects no loss and offers no CAL, as one that was paused or whose "Auto" pre-infusion reached its timeout. The drops
+  after the stop are measured after the main phase only, so its volume was the one at the push: a cup of 11.6 g at the push, 15.6 g in
+  the end, moved the loss from 50.0 to 46.4 and put 12 in the `cal` field. Taken as a defect, under the rule that only an extraction
+  that reached its main phase teaches something (the stop delay follows it already).
 - **Open points (2026-12-06).** Flow pumps measure In (not In - Out); the stop delay of the scale is shared by all profiles;
   `PUMP_START_LEVEL` 45 is a guess (2026-12-08: the pump starts at 42 % without pressure).
 
@@ -451,6 +462,18 @@ entries: add the new one and mark the old one superseded.
   the oldest ones where the new record fell not shown (their checksum). `flushCurve()` goes up to `CURVE_PARTS_MAX` (4) parts, worked
   out from the longest record: with 3 the head would be dropped, and the curve with it. A start waits for the same 4 block operations
   at most for a curve not written yet.
+- **2026-12-24, found by a review, confirmed by a test.** The steaming mode asked during an extraction starts once the line of that
+  extraction is made for the journal, one pass later at most. When the dimmer went silent with the steam switch already closed, the mode
+  started in the pass of the fault: the extraction is not updated in the mode, so its line (`DIMMER`) waited for the end of the steam, was lost
+  on a power cut, and its curve was filled with samples that never were.
+- **2026-12-24, found by a review, confirmed by a test.** The curve stops at the pause when the extraction ends in it (nobody came back
+  after `NO_WATER_PAUSE_MAX_MS`, or an overpressure). The recorder took at once every sample due since the pause began: 29 samples became
+  180 for 14 s of extraction, on the graph and in the flash. The layout does not change, nor any curve without such an end: "record only
+  while something runs or settles" was tried, and lost the last sample of 9 ordinary curves out of 400.
+- **2026-12-24, found by a review, confirmed by a test.** An overpressure while the drops of an extraction are counted makes two lines:
+  the one of the extraction, with its own reason and the volume at the stop (the count is cut, as by a flush), then `OVERPRESSURE` ended
+  in `IDLE`. Before, the journal said `TARGET` only while the machine was locked. The first line and its curve are written in the pass of
+  the overpressure, the pump being locked off already (up to 5 block operations), as when an overpressure comes at rest.
 
 ## 7. Console, phone, bridge and app
 
@@ -580,6 +603,10 @@ entries: add the new one and mark the old one superseded.
   the cooldown running behind the welcome picture (the first push of the start button only woke the machine), or right behind
   the return to the brewing screen on an empty tank. `leaveSteaming()` now gets the `now` of its caller. A gesture may read `millis()`
   itself: it comes before the pass reads its `now`. Not seen on the machine; `test_machine` times out with a clock that moves.
+- **2026-12-24, asked by the user: a second barrier against a standby that comes at once.** `updateStandby()` compares the time since
+  the last action as a signed number, as `StorageScheduler::run()` does: a stamp a little later than the `now` of the pass means "no time
+  has passed". Accepted cost: beyond 24.8 days without any action while the standby is disabled, then enabled again, the standby can
+  come late. The screen that goes off after the standby keeps its unsigned comparison: it counts from the `now` of an earlier pass.
 - **2026-12-23, found by a review: the same mistake in the delay before the settings are saved.** The timeout of the settings mode asks for
   the save after the pass has read its `now`, the stamp is a fresh `millis()`: one millisecond between the two and the block was written at
   once (about 50 ms of loop), just before the screen changes. Here the comparison is made safe (signed: a stamp ahead of `now` has

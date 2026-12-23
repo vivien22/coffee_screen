@@ -498,6 +498,22 @@ static void standby(){
     calls.clear(); controlOf(s).activity(t); controlOf(s).wake(); t+=100; s.update(); CHECK(!s.snapshot().standby && count("icons(0,0,0,0)")==1 && count("backlight(255,0,0,0)")==1); }
   printf("standby: ok\n");
 }
+// An action stamped a little later than the `now` of the pass that judges the standby (a fresh millis(), any future caller): no time has passed
+// since it, the machine must not go to standby. The standby still comes in the first pass standbyMinutes after the action.
+static void standbyActivityAhead(){
+  blankSettings(); pins[PIN_START_BUTTON]=1; pins[PIN_STEAM_SWITCH]=1; probeAt(93.0);
+  CoffeeMachine m; t=1000; m.begin(); for(int i=0;i<50;i++) step(m,20);
+
+  controlOf(m).activity(t+25); step(m,20);   // 5 ms ahead of that pass
+  CHECK(!m.snapshot().standby);
+  for(int i=0;i<20;i++){ step(m,20); CHECK(!m.snapshot().standby); }
+
+  controlOf(m).activity(t); const unsigned long actionAt=t;
+  while(t+1000<actionAt+STANDBY_MINUTES*60000UL) step(m,1000);
+  t=actionAt+STANDBY_MINUTES*60000UL-1; m.update(); CHECK(!m.snapshot().standby);
+  step(m,1); CHECK(m.snapshot().standby);
+  printf("standby, an action ahead of the pass: ok\n");
+}
 // Start-up: the backlight is switched on once everything is drawn (the icons, the letter of the mode and the three
 // values), so that the screen appears complete, not the icons first and the values a moment later
 static bool startsWith(const std::string &s, const char *prefix){ return s.rfind(prefix,0)==0; }
@@ -1016,6 +1032,38 @@ static void steamSwitch(){
   steamOff(m); CHECK(!m.snapshot().standby && !m.snapshot().steaming && !m.snapshot().cooldown && !PUMPON);
   printf("steam switch: ok\n");
 }
+// The steam switch closed during an extraction whose dimmer goes silent: the end is found after the step of the extraction, in the pass
+// that could start the steaming mode at once. The line of the journal comes first (it waited for the end of the mode, a power cut lost
+// it), written while the boiler heats, and the curve stops with the extraction.
+static void dimmerFaultThenSteam(){
+  memset(EEPROM.mem,0xFF,sizeof(EEPROM.mem));
+  SettingsStore st; st.load(); SAVE(st,preinfusion,0); SAVE(st,preinfusionWait,0);
+  pins[PIN_START_BUTTON]=1; pins[PIN_STEAM_SWITCH]=1; stubDimmer=StubDimmer();
+  CoffeeMachine m; t=1000; m.begin(); for(int i=0;i<10;i++) step(m,20);
+  pressStart(m); for(int i=0;i<20;i++){ flowOf(m).in+=0.3f; step(m,100); }
+  steamOn(m); CHECK(m.snapshot().active && PUMPON && !isSteaming(m));
+
+  stubDimmer.present=false; int writesWithPump=0;
+  for(int i=0;i<60 && !isSteaming(m);i++){
+    const int ops=EEPROM.blockOps; const bool pump=PUMPON;
+    flowOf(m).in+=0.3f; step(m,100);
+    if(pump && EEPROM.blockOps!=ops) writesWithPump++;
+  }
+  CHECK(isSteaming(m) && !PUMPON && writesWithPump==0);   // the mode still starts by itself
+  CHECK(!journalOf(m).waiting() && extractionOf(m).endReason()==END_DIMMER);
+  const int samples=journalOf(m).pressureCurve().count;
+
+  for(int i=0;i<50;i++) step(m,100);
+  Journal j; JournalEntry e;
+  CHECK(isSteaming(m) && j.read(0,e) && e.reason==END_DIMMER && e.phase==EXTRACTION_RUNNING);   // in the flash, in the steaming mode
+  for(int i=0;i<600;i++) step(m,100);
+  stubDimmer=StubDimmer(); steamOff(m); for(int i=0;i<10;i++) step(m,100);
+  uint8_t curve[CURVE_BYTES]; uint16_t kept=0;
+  CHECK(j.read(0,e) && !j.read(1,e) && journalOf(m).pressureCurve().count==samples);
+  CHECK(j.read(0,e) && j.readCurve(e.sequence,curve,kept) && kept==samples && samples<=(int)(e.duration*1000/CURVE_SAMPLE_MS)+2);
+  pressStart(m); step(m,20);   // (the cooldown stops)
+  printf("dimmer fault, then the steaming mode: ok\n");
+}
 // The journal of the last extractions: how each AUTO one ended and the volumes it counted (see Journal.h)
 static void journal(){
   memset(EEPROM.mem,0xFF,sizeof(EEPROM.mem)); SettingsStore st; st.load(); SAVE(st,preinfusion,0); SAVE(st,preinfusionWait,0);
@@ -1368,6 +1416,35 @@ static void weighed(){
   Serial.in.clear();
   printf("weighed: ok\n");
 }
+// Stopped by hand in the wait of the pre-infusion, on the scale, the puck still dripping: the drops after the stop are measured after the
+// main phase only, so the weight at the push is not the one of the cup. It corrects no loss and is no CAL of the journal.
+static void handStopBeforeMainPhase(){
+  memset(EEPROM.mem,0xFF,sizeof(EEPROM.mem)); SettingsStore st; st.load(); SAVE(st,preinfusion,50); SAVE(st,preinfusionWait,30); SAVE(st,loss,50.0f);
+  pins[PIN_START_BUTTON]=1; pins[PIN_STEAM_SWITCH]=1; Serial.in.clear(); Serial.out.clear();
+  CoffeeMachine m; t=1000; m.begin();
+  float cup=0;
+  auto pass=[&](float inMl,float grams){ flowOf(m).in+=inMl; cup+=grams; char s[24]; snprintf(s,24,"w %.1f\n",cup); Serial.in+=s; step(m,100); };
+  for(int i=0;i<10;i++) pass(0,0);
+  pressStart(m); pass(0,0);
+  for(int i=0;i<500 && m.snapshot().state==EXTRACTION_PREINFUSION;i++) pass(0.4f,0.08f);
+  for(int i=0;i<20;i++) pass(0,0.08f);
+  CHECK(m.snapshot().state==EXTRACTION_PREINFUSION_WAIT && m.snapshot().weighed && cup>=CALIBRATION_MIN_ML);
+
+  pressStart(m); CHECK(!extractionOf(m).settlePending());
+  for(int i=0;i<80;i++) pass(0,0.05f);   // 4 g more
+  CHECK(!extractionOf(m).calibratable() && inForce(m).loss==50.0f && !calOffered(m));
+  { Journal j; JournalEntry e; CHECK(j.read(0,e) && e.reason==END_USER && e.phase==EXTRACTION_PREINFUSION_WAIT && e.weighed && e.cal==0); }
+
+  // The next one, stopped by hand in its main phase, corrects the loss as before
+  pressStart(m); float drip=3.0f;
+  for(int i=0;i<900 && m.snapshot().state!=EXTRACTION_RUNNING;i++) pass(m.snapshot().state==EXTRACTION_PREINFUSION?0.4f:0.0f,0.02f);
+  for(int i=0;i<50;i++) pass(0.4f,0.2f);
+  pressStart(m); for(int i=0;i<80;i++){ const float d=min(drip,0.2f); pass(0,d); drip-=d; }
+  CHECK(extractionOf(m).calibratable() && inForce(m).loss!=50.0f);
+  { Journal j; JournalEntry e; CHECK(j.read(0,e) && e.reason==END_USER && e.phase==EXTRACTION_RUNNING && e.cal>0); }
+  Serial.in.clear(); Serial.out.clear();
+  printf("stop by hand before the main phase: ok\n");
+}
 // Overpressure (PRESSURE_MAX_BAR): whatever runs stops for good, the drop blinks as for the no-water error but the start button does not
 // clear it, and it goes to the journal (an AUTO extraction with its own line, anything else with a line of its own)
 extern PressureWindow stubPressureWindows[16]; extern int stubPressureCount;
@@ -1415,6 +1492,19 @@ static void overpressure(){
     CHECK(j.read(0,e) && e.reason==END_OVERPRESSURE && e.phase==EXTRACTION_IDLE && j.read(2,e) && !j.read(3,e));
     pressStart(m); t+=100; m.update(); pressStart(m); t+=100; m.update(); CHECK(!m.snapshot().active && !PUMPON);
   }
+  // 3b. while the drops of an extraction that has ended are counted: its line, with the volume at the stop, then one for the overpressure
+  {
+    CoffeeMachine m; t+=1000; m.begin(); for(int i=0;i<10;i++) step(m,20);
+    pressStart(m); for(int i=0;i<600 && extractionOf(m).isActive();i++){ flowOf(m).in+=0.3f; flowOf(m).rate=180; step(m,100); }
+    CHECK(extractionOf(m).settlePending() && !PUMPON);
+    const int samples=journalOf(m).pressureCurve().count;
+    pressureWindows(m,12.5f,PRESSURE_MAX_WINDOWS); CHECK(extractionOf(m).pressureLocked() && !PUMPON);
+    for(int i=0;i<60;i++){ step(m,100); CHECK(!PUMPON); }
+    CHECK(j.read(0,e) && e.reason==END_OVERPRESSURE && e.phase==EXTRACTION_IDLE);
+    CHECK(j.read(1,e) && e.reason==END_TARGET && e.phase==EXTRACTION_RUNNING && j.read(4,e) && !j.read(5,e));
+    { uint8_t curve[CURVE_BYTES]; uint16_t kept=0; j.read(1,e); CHECK(j.readCurve(e.sequence,curve,kept) && kept==samples); }   // the curve stays with its line
+    CHECK(!calOffered(m));
+  }
   // 4. over the range of the transducer (over 4.8 V, "13.5 bar"): pump off = a fault only (a short to the 5 V), pump on = an
   //    overpressure (a pressure that jumped over what the transducer reads, never seen at 12 bar first)
   {
@@ -1429,6 +1519,32 @@ static void overpressure(){
   }
   stubPressureCount=0;
   printf("overpressure: ok\n");
+}
+// The curve holds the extraction, not the pause that ends it: nobody comes back to a pause for lack of water (NO_WATER_PAUSE_MAX_MS), or
+// an overpressure comes during it. The samples "due" meanwhile must not be taken at once in the pass of the end.
+static void pauseEndsCurve(bool byPressure){
+  memset(EEPROM.mem,0xFF,sizeof(EEPROM.mem)); SettingsStore st; st.load(); SAVE(st,preinfusion,0); SAVE(st,preinfusionWait,0);
+  pins[PIN_START_BUTTON]=1; pins[PIN_STEAM_SWITCH]=1; stubPressureCount=0;
+  CoffeeMachine m; t=1000; m.begin(); for(int i=0;i<10;i++) step(m,20);
+  pressStart(m); for(int i=0;i<100;i++){ flowOf(m).in+=0.3f; flowOf(m).rate=180; step(m,100); }
+  flowOf(m).rate=0; for(int i=0;i<200 && !extractionOf(m).paused();i++) step(m,100);
+  CHECK(extractionOf(m).paused());
+  const int samples=journalOf(m).pressureCurve().count, seconds=extractionOf(m).durationSeconds();
+  CHECK(samples>=seconds*1000/CURVE_SAMPLE_MS);
+
+  if(byPressure){
+    for(int i=0;i<600;i++) step(m,100);   // a minute, then the overpressure
+    pressureWindows(m,12.5f,PRESSURE_MAX_WINDOWS); CHECK(extractionOf(m).pressureLocked());
+  } else {
+    for(unsigned long ms=0;ms<=NO_WATER_PAUSE_MAX_MS && extractionOf(m).paused();ms+=100) step(m,100);
+  }
+  CHECK(!extractionOf(m).isActive() && journalOf(m).pressureCurve().count==samples);
+  for(int i=0;i<100;i++) step(m,100);
+  Journal j; JournalEntry e; uint8_t curve[CURVE_BYTES]; uint16_t kept=0;
+  CHECK(j.read(0,e) && e.reason==(byPressure?END_OVERPRESSURE:END_NO_WATER) && e.duration<=seconds+1);
+  CHECK(j.readCurve(e.sequence,curve,kept) && kept==samples);
+  stubPressureCount=0;
+  printf("curve of an extraction ended by %s: %d samples for %d s: ok\n",byPressure?"an overpressure in its pause":"a pause nobody ends",kept,e.duration);
 }
 // The profile chosen by turning the encoder at rest: saved, and the extraction runs it; its stop delay is its own
 static void profiles(){
@@ -2380,6 +2496,34 @@ static void weightWithoutOffer(){
   printf("weightWithoutOffer: ok\n");
 }
 
+// A weight entered in CAL, then a step of the pressure calibration asked from the console, then the settings mode left: the pump of the
+// step runs, so nothing is written, and the weight is dropped as it is while water runs. The step goes on.
+static void weightDuringPressureCalibration(){
+  memset(EEPROM.mem,0xFF,sizeof(EEPROM.mem)); SettingsStore st; st.load(); SAVE(st,preinfusion,0); SAVE(st,preinfusionWait,0);
+  pins[PIN_START_BUTTON]=1; pins[PIN_SELECT_BUTTON]=1; encSet(1,1); Serial.in.clear(); Serial.out.clear();
+  CoffeeMachine m; t=1000; m.begin();
+  runAuto(m); for(int i=0;i<200;i++) step(m,20);   // CAL is offered, and everything the extraction had to write is written
+  pressureWindows(m,0.0f,3);
+  controlOf(m).activity(t);   // (the gestures of the tests do not go through the pins: the settings mode must not time out)
+  toggleSettings(m); gotoParam(m,PARAMETER_CALIBRATION); toggleEdit(m); turnActive(m,-10);
+  CHECK(activeParameter(m)==PARAMETER_CALIBRATION && editor(m).calibrationChanged());
+  const int16_t entered=editor(m).calibrationValue();
+  const float lossBefore=inForce(m).loss;
+
+  Serial.in="c filter\n"; step(m,20); flowOf(m).in+=0.5f; step(m,20);
+  CHECK(PUMPON && calibrationOf(m).active() && inSettingsMode(m));
+  const int ops=EEPROM.blockOps; toggleSettings(m);   // the user leaves the mode (push of the encoder)
+  CHECK(EEPROM.blockOps==ops && PUMPON && calibrationOf(m).active());
+  CHECK(!inSettingsMode(m) && activeParameter(m)==PARAMETER_VOLUME && !editor(m).calibrationAvailable());
+  CHECK(inForce(m).loss==lossBefore);
+
+  // The step over: the weight does not come back, neither in the menu nor at the next start, and it is in no line
+  Serial.in="c stop\n"; for(int i=0;i<200;i++) step(m,20);
+  CHECK(!PUMPON && !editor(m).calibrationAvailable());
+  pressStart(m); CHECK(extractionOf(m).isActive() && !calOffered(m) && inForce(m).loss==lossBefore && !journalHasCal(entered));
+  extractionOf(m).stop(EXTRACTION_FINISHED); stubPressureCount=0; Serial.in.clear(); Serial.out.clear();
+  printf("weight during a pressure calibration: ok\n");
+}
 // The steps of the regulation of the pump are on a fixed grid of PRESSURE_CONTROL_PERIOD_MS (asked by the user 2026-12-09): passes of
 // the loop of every length (a long one of 31 ms among them) delay a step, never the ones after it; a pass longer than a period starts
 // the grid again from its end, without a burst of steps to catch up
@@ -3679,4 +3823,4 @@ static void waterLevel(){
   printf("water level: ok\n");
 }
 
-int main(){ selectButton(); SPI.hook=answer; probeAt(93.0); waterLevel(); scenario(); water(); selectRefused(); autoSave(); noWater(); temperatureError(); startup(); manualMode(); calibration(); flushCutsSettle(); journalDelayBounded(); flashFailureRetried(); flashFailureLongAfterChange(); turnOverResult(); startButton(); journal(); coldBoiler(); remoteSettings(); bootLog(); steaming(); steamTimeout(); steamTimeoutMovingClock(); steamSwitch(); flashOutsideExtraction(); flashOfManyExtractions(); flowSensorEveryPass(); stopDelay(); weighed(); unitAfterResult(true); unitAfterResult(false); weighedArc(); standby(); boilerOff(); overpressure(); profiles(); ownValuesAndCycle(); manualAndTime(); pressureCalibration(); opvSeries(); valveByHand(); settingsNavigation(); settingsTimeoutMovingClock(); holdArc(); settingsRing(); tare(); startOnTare(); writesBeforeThePump(); calWithdrawnThenValidated(); calWithdrawnValidatedAtNextStart(); weightWithoutOffer(); scaleBattery(); regulationGrid(); pumpPassesCounted(); journalAndScreenApart(); slowPassJournaled(); screenOffNever(); journalNotified(); settledShownThenWritten(); journalKeepsItsSettings(); modesFollowed(); draftAndInForce(); startsSeen(); requestOrder(); gesturesOnSnapshot(); snapshot(); consoleOnSnapshot(); calibrationAtStart(); calibrationLinesWait(); consolePassBudget(); outputsAndStarts(); journalSentWhileWritten(); resultGraph(); setpointUnderGraph(); pastCoffees(); graphWithoutArc(false); graphWithoutArc(true); arcNeverGoesBack(23,-1,0); arcNeverGoesBack(23,12,0); arcNeverGoesBack(12,12,0); arcNeverGoesBack(8,-1,32); printf(fails?"%d FAIL\n":"ALL OK\n",fails); return fails!=0; }
+int main(){ selectButton(); SPI.hook=answer; probeAt(93.0); waterLevel(); scenario(); water(); selectRefused(); autoSave(); noWater(); temperatureError(); startup(); manualMode(); calibration(); flushCutsSettle(); journalDelayBounded(); flashFailureRetried(); flashFailureLongAfterChange(); turnOverResult(); startButton(); journal(); coldBoiler(); remoteSettings(); bootLog(); steaming(); steamTimeout(); steamTimeoutMovingClock(); steamSwitch(); dimmerFaultThenSteam(); flashOutsideExtraction(); flashOfManyExtractions(); flowSensorEveryPass(); stopDelay(); weighed(); handStopBeforeMainPhase(); unitAfterResult(true); unitAfterResult(false); weighedArc(); standby(); standbyActivityAhead(); boilerOff(); overpressure(); pauseEndsCurve(false); pauseEndsCurve(true); profiles(); ownValuesAndCycle(); manualAndTime(); pressureCalibration(); opvSeries(); valveByHand(); settingsNavigation(); settingsTimeoutMovingClock(); holdArc(); settingsRing(); tare(); startOnTare(); writesBeforeThePump(); calWithdrawnThenValidated(); calWithdrawnValidatedAtNextStart(); weightWithoutOffer(); weightDuringPressureCalibration(); scaleBattery(); regulationGrid(); pumpPassesCounted(); journalAndScreenApart(); slowPassJournaled(); screenOffNever(); journalNotified(); settledShownThenWritten(); journalKeepsItsSettings(); modesFollowed(); draftAndInForce(); startsSeen(); requestOrder(); gesturesOnSnapshot(); snapshot(); consoleOnSnapshot(); calibrationAtStart(); calibrationLinesWait(); consolePassBudget(); outputsAndStarts(); journalSentWhileWritten(); resultGraph(); setpointUnderGraph(); pastCoffees(); graphWithoutArc(false); graphWithoutArc(true); arcNeverGoesBack(23,-1,0); arcNeverGoesBack(23,12,0); arcNeverGoesBack(12,12,0); arcNeverGoesBack(8,-1,32); printf(fails?"%d FAIL\n":"ALL OK\n",fails); return fails!=0; }
