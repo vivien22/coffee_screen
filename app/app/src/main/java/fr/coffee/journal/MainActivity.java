@@ -250,7 +250,9 @@ public class MainActivity extends Activity {
     @Override
     public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] results) {
         super.onRequestPermissionsResult(requestCode, permissions, results);
-        if (requestCode != ASK_BLUETOOTH) {
+        // No results: a second ask while the question is still open (leaveBridge()), it is the first one that gets the answer.
+        // Through the bridge: it holds the scale, leaveBridge() starts the one of the phone.
+        if (requestCode != ASK_BLUETOOTH || results.length == 0 || polled != null) {
             return;
         }
         for (int result : results) {
