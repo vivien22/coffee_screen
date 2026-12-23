@@ -226,8 +226,7 @@ def main():
     # The short names of the profiles (asked by the user 2026-12-06: chosen with the encoder at rest), 22 px digits
     large_names, name_names = name_glyphs(name)
     # The name of the profile in use, at the top of the main screen (12 px, validated by the user on a picture 2026-12-23). Its tails are
-    # 3 rows at most: the next one belongs to the row under it (COMPACT_ZONE_Y in Layout.h). Without a tail nothing is under the baseline,
-    # where the top of the gauge may be beside a long name (COMPACT_GAUGE_Y).
+    # 3 rows at most: the next one belongs to the row under it (COMPACT_ZONE_Y in Layout.h). Without a tail nothing is under the baseline.
     top_names, _ = name_glyphs(top_name)
     levels = [glyph_from_font(drop, c) for c in "0123456789"] + [glyph_from_font(drop_100, c) for c in "10"]
     for g in levels:

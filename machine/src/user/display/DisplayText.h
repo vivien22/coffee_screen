@@ -75,10 +75,6 @@ int16_t drawNumber(NumberField &field, const char *text, TextSize size, PhaseTag
 // Erases a zone of a field (a rectangle of COLOR_BG) except where the progress arc may be (DisplayArc.cpp)
 void eraseZone(int16_t x, int16_t y, int16_t width, int16_t height);
 
-// Erases the place of the rows of the top of the screen (COMPACT_ZONE_* and the top of the gauge) down to the row `bottom` (excluded),
-// without touching the name of the profile above them. In Display.cpp.
-void eraseTopZone(int16_t bottom);
-
 // A color between two: amount 0 (from) to 16 (to). In Display.cpp.
 uint16_t mixColors(uint16_t from, uint16_t to, uint8_t amount);
 

@@ -144,17 +144,16 @@ int main() {
     CHECK(std::abs((name.x0 + name.x1) / 2 - 120) <= 3);
     CHECK(insideTheRoundScreen() && onlyColorsOf(COLOR_TEXT));   // (nothing of the longer name is left)
     {
-      // The same name at the top of the main screen: centred, one colour, 5 px or more from the ring, and clear of what the rows under it
-      // draw and erase (the gauge on its left, COMPACT_ZONE_Y)
+      // The same name at the top of the main screen: centred, one colour, 8 px or more from the ring, and clear of what the rows under it
+      // draw and erase (COMPACT_ZONE_Y, TEMPERATURE_ZONE_Y)
       beginDisplay(); drawTopName(PROFILE_LIST[i]->shortName);
       const Ink top = inkIn();
-      CHECK(top.valid && top.y0 >= 20 && top.y1 <= COMPACT_ZONE_Y && abs(top.x0 + top.x1 - 240) <= 3);
+      CHECK(top.valid && top.y0 >= 20 && top.y1 <= COMPACT_ZONE_Y && top.y1 <= TEMPERATURE_ZONE_Y && abs(top.x0 + top.x1 - 240) <= 3);
       CHECK(onlyColorsOf(mixColors(COLOR_BG, COLOR_TEXT, TOP_NAME_LEVEL)));
       for (int y = 0; y < 240; y++)
         for (int x = 0; x < 240; x++) {
           if (frameBuffer[y * 240 + x] == COLOR_BG) continue;
-          CHECK((x - 119.5) * (x - 119.5) + (y - 119.5) * (y - 119.5) <= 107.0 * 107.0);
-          CHECK(y < COMPACT_GAUGE_Y || x >= COMPACT_ICON_AXIS + ICON_GAUGE_WIDTH / 2);
+          CHECK((x - 119.5) * (x - 119.5) + (y - 119.5) * (y - 119.5) <= 104.0 * 104.0);
         }
     }
   }

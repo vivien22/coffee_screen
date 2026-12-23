@@ -123,6 +123,10 @@ entries: add the new one and mark the old one superseded.
   profile, small and dim, above the temperature row, with or without the water level sensor. Choices of the assistant: shown in every
   state of the main screen (settings mode, result, past coffee, "ERR" too), not on the profile, steaming and standby screens; over a past
   coffee it is the profile in use, as the number was; 3 px higher than on the picture, so that no row under it ever touches it.
+  (The height: superseded the same day, next entry.)
+- **2026-12-23, asked by the user on the pictures: the name a little lower, the pressure and temperature rows of the extraction too.** The
+  name 2 px down (baseline 32: 1 px over the picture, the lowest that keeps clear of the large digits of the temperature being set), the
+  same in every state; the two rows and their icons 6 px down, which leaves 8 empty rows under the name. The volume row has not moved.
 - **2026-12-08, asked by the user.** A short push of the encoder on the profile screen validates the choice (back to the usual
   screen, no settings mode). The number under the dot rolls sideways from the previous one, following the turn.
 - **2026-12-08, asked by the user as a TRY.** While turning, only the numbers and the dots move; the name STAYS ("do not erase it")

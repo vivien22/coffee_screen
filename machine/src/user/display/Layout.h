@@ -30,10 +30,10 @@
 #define DROP_WATER_X                  (ICON_DROP_X + 7)
 #define DROP_WATER_Y                  (ICON_DROP_Y + 10)
 // The name of the profile in use, at the top of the main screen (asked by the user 2026-12-23): FontTopName, 12 px, centred. Its ink is on
-// the rows 20 to 32, over everything that the temperature row, the pressure row or the graph draw or erase, but for the top of the
-// gauge, on its left: it is drawn once with the screen and never again. Its corners go a little further than the rest of the content:
-// 105 px from the middle for "Const Flow", 7 px inside the ring.
-#define TOP_NAME_BASELINE             30
+// the rows 22 to 34 (31 without a tail), over everything that the temperature row, the pressure row or the graph draw or erase: it is drawn
+// once with the screen and never again. The large digits of the temperature being set start on the next row: it cannot go lower.
+// Its corners go a little further than the rest of the content: 102 px from the middle for "Const Flow", 10 px inside the ring.
+#define TOP_NAME_BASELINE             32
 #define TOP_NAME_LEVEL                7     // its color: 7/16 of the way from the background to the text (45 % asked)
 // Progress arc (AUTO extraction): a ring along the edge of the round screen, drawn clockwise from 12 o'clock in ARC_SEGMENTS steps (Config.h).
 // The content stays 12 px inside it: its farthest point is the end of the tags FLUSH / WARM, at 100 from the middle (test_arc).
@@ -66,9 +66,9 @@
 #define TEMPERATURE_ERROR_BASELINE    71    // baseline of "ERR" (sensor fault): 26 px capitals, centered on the thermometer
 #define TEMPERATURE_DEGREE_Y          61    // center of the degree sign
 #define TEMPERATURE_ZONE_X            89    // zone erased before each update: x 89 -> 207
-#define TEMPERATURE_ZONE_Y            34    // y 34 -> 80
+#define TEMPERATURE_ZONE_Y            35    // y 35 -> 80
 #define TEMPERATURE_ZONE_WIDTH        118
-#define TEMPERATURE_ZONE_HEIGHT       46
+#define TEMPERATURE_ZONE_HEIGHT       45
 #define TEMPERATURE_DEGREE_DX         5     // offset of the degree center from the end of the number
 #define TEMPERATURE_UNIT_DX           10    // offset of the "C" from the end of the number
 
@@ -99,24 +99,25 @@
 // ---------- The pressure transducer: the top of the screen during an extraction, and a row of the steaming screen ----------
 // During an extraction (the mockup validated by the user): two small rows in the font FontMini, "9.2 bar" with a gauge, then "92.4 C"
 // with a small thermometer and its heater dot, in place of the thermometer and the temperature. The icons are on the vertical axis of
-// the clock, the values start at the x of the duration. At rest the usual temperature row comes back.
+// the clock, the values start at the x of the duration. 8 empty rows under the name of
+// the profile (asked by the user 2026-12-23). At rest the usual temperature row comes back.
 #define COMPACT_ICON_AXIS             80    // the middle of the icons
 #define COMPACT_VALUE_X               DURATION_X   // left edge of both values (the x of the duration)
-#define COMPACT_GAUGE_Y               30    // top of the gauge (24 x 24)
-#define COMPACT_PRESSURE_BASELINE     50
-#define COMPACT_THERMOMETER_Y         61    // top of the small thermometer (15 x 25)
-#define COMPACT_TEMPERATURE_BASELINE  81
+#define COMPACT_GAUGE_Y               36    // top of the gauge (24 x 24)
+#define COMPACT_PRESSURE_BASELINE     56
+#define COMPACT_THERMOMETER_Y         67    // top of the small thermometer (15 x 25)
+#define COMPACT_TEMPERATURE_BASELINE  87
 #define COMPACT_DOT_X                 90    // the heater dot, right of the top of the small thermometer
-#define COMPACT_DOT_Y                 64
+#define COMPACT_DOT_Y                 70
 #define COMPACT_UNIT_GAP              4     // between a number and its unit
 #define COMPACT_DEGREE_DX             5     // the degree sign (centered on the cursor) after the number
 #define COMPACT_CELSIUS_DX            10    // the C after the number
-// The zone of both rows and their icons, erased when the layout changes (the big thermometer and the temperature zone are in it too)
-// but for the first rows of the gauge, next to the name of the profile: they are erased alone (eraseTopZone())
+// The zone of both rows and their icons, erased when the layout changes (the big thermometer and the temperature zone are in it too).
+// It starts under the name of the profile, which is never erased.
 #define COMPACT_ZONE_X                55
-#define COMPACT_ZONE_Y                33
+#define COMPACT_ZONE_Y                35
 #define COMPACT_ZONE_WIDTH            155
-#define COMPACT_ZONE_HEIGHT           55
+#define COMPACT_ZONE_HEIGHT           57
 // The zone of each row (from the value to the right end): the left part of what changed is drawn over, the rest erased
 #define COMPACT_ROW_TOP               17    // from the baseline to the top of the row (the strut glyph of FontMini)
 #define COMPACT_ROW_HEIGHT            19

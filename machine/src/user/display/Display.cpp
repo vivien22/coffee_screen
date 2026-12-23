@@ -562,13 +562,8 @@ static void drawMiniRow(int16_t baseline, const char *number, const char *unit, 
   rowEnd = end;
 }
 
-void eraseTopZone(int16_t bottom) {
-  eraseZone(COMPACT_ICON_AXIS - ICON_GAUGE_WIDTH / 2, COMPACT_GAUGE_Y, ICON_GAUGE_WIDTH, COMPACT_ZONE_Y - COMPACT_GAUGE_Y);
-  eraseZone(COMPACT_ZONE_X, COMPACT_ZONE_Y, COMPACT_ZONE_WIDTH, bottom - COMPACT_ZONE_Y);
-}
-
 void drawCompactIcons(bool compact) {
-  eraseTopZone(COMPACT_ZONE_Y + COMPACT_ZONE_HEIGHT);
+  eraseZone(COMPACT_ZONE_X, COMPACT_ZONE_Y, COMPACT_ZONE_WIDTH, COMPACT_ZONE_HEIGHT);
   // The graph of the result, wider than the rows (the place may hold it)
   eraseZone(GRAPH_X, GRAPH_Y, COMPACT_ZONE_X - GRAPH_X, GRAPH_HEIGHT);
   eraseZone(COMPACT_ZONE_X + COMPACT_ZONE_WIDTH, GRAPH_Y, GRAPH_X + GRAPH_WIDTH - COMPACT_ZONE_X - COMPACT_ZONE_WIDTH, GRAPH_HEIGHT);
