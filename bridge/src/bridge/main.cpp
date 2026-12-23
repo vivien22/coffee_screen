@@ -499,7 +499,11 @@ static void startPendingUpdate() {
   startAsked = false;
   updating = true;
   setUpdate("starting");
-  xTaskCreate(updateTask, "r4update", 6144, nullptr, 2, nullptr);
+  if (xTaskCreate(updateTask, "r4update", 6144, nullptr, 2, nullptr) != pdPASS) {
+    // Nothing was written, no try is counted. Left true, updating would also refuse the update of the bridge itself, its repair.
+    setUpdate("not started: no memory (still pending, tried when the R4 comes back, or send the update again)");
+    updating = false;
+  }
 }
 
 // Called from the loop: the R4 is asked its version once it has settled after it connected (a firmware without v answers nothing)
