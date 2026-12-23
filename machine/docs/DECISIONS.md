@@ -110,6 +110,9 @@ entries: add the new one and mark the old one superseded.
   fades out while the new one fades in ("at the same time"), with the duration and the curve the fade in already had. Choices of the
   assistant: on a fast turn a part that had not begun to come up is faint at once, and two parts at most are in a fade; the data flash is not
   written during it (`animating()`), as it was not while the row faded in.
+- **2026-12-23, decided by the user after the same try: the row of the parameter no longer fades in while the parameters are scrolled** ("fade out
+  alone"). The old row fades out (`FADE_OUT_MS`), is dark for one frame, then the new one is there at once. The navigation of the settings
+  mode only: the tags, the return to ready, the entry, the exit and the steaming setpoint keep both fades.
 
 ## 2. Profiles and the profile screen
 

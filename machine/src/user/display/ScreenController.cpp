@@ -359,6 +359,9 @@ void ScreenController::settleNavigation() {
   navPending_ = false;
   if (draft_->active() != shown_) {   // (else turned all the way round: nothing changed)
     activate(draft_->active(), true);
+    for (Fade &fade : fade_) {
+      fade.comesAtOnce = true;   // (those of this change: activate() ended the others)
+    }
   }
 }
 
@@ -1171,11 +1174,12 @@ bool ScreenController::stepFades(uint32_t now) {
       dirty_ |= DIRTY_TEMPERATURE;
       continue;
     }
-    if (elapsed >= FADE_OUT_MS + FADE_IN_MS) {
+    // A row that comes at once does it after the dark frame of the old one
+    if (elapsed >= FADE_OUT_MS + (fade.comesAtOnce ? FADE_FRAME_MS : FADE_IN_MS)) {
       fade.active = false;
       // The row as it is, whole, at full brightness. Drawn over the last frame, without erasing, when it is the look of that frame (an erase
       // followed by the drawing would blink at the very end of the fade); erased first when something changed meanwhile.
-      if (lookOf((Row)row, shown_) == fade.to) {
+      if (!fade.comesAtOnce && lookOf((Row)row, shown_) == fade.to) {
         repaintField(row);
       } else {
         forgetField(row);

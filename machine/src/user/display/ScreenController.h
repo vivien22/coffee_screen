@@ -335,7 +335,8 @@ class ScreenController {
     void drawDurationValue(int16_t value, bool redrawTag, uint8_t progress);
     void stepRolls(uint32_t now);
 
-    // Change of parameter (see FADE_OUT_MS in Config.h): the rows whose look changes fade out, then the new ones fade in.
+    // Change of parameter (see FADE_OUT_MS in Config.h): the rows whose look changes fade out, then the new ones fade in (at once in
+    // the navigation of the settings mode).
     enum Row : uint8_t { ROW_TEMPERATURE, ROW_VOLUME, ROW_DURATION, ROW_COUNT };
     // LOOK_GRAPH: the graph of the result in place of the temperature. It is no text: in a fade its half of the time draws nothing.
     // LOOK_STEAM_SETPOINT: the steaming mode shows the setpoint being set (the measured temperature is LOOK_VALUE): a change between the two fades
@@ -352,6 +353,7 @@ class ScreenController {
     };
     struct Fade {
       bool active = false;
+      bool comesAtOnce = false; // no in phase: the navigation of the settings mode
       bool started = false;     // the start time is taken by the first update() after the change
       bool dimming = true;      // out phase (the old look) or in phase (the new one)
       bool drawn = false;       // a frame of the fade has been drawn: the next one can be drawn over it without erasing

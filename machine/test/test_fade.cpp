@@ -8,6 +8,7 @@
 #include "src/common/config/Config.h"
 #include "src/user/display/ScreenController.h"
 #include "ScreenRig.h"   // the screen with the editor of the machine
+#include "ScreenControllerTestAccess.h"   // drawNewScreen()
 #include "src/user/display/Layout.h"
 #include "TestSupport.h"
 
@@ -396,6 +397,39 @@ int main() {
     CHECK(!drawn);   // nothing yet: the parameters on the way are not shown
     run(sc, TOTAL + 200);
     CHECK(sc.activeParameter() == PARAMETER_FLOW_LIMIT && snapshot() == reference);
+    // one notch: the row fades out, is dark, then the new look is there at once at its full brightness (decided by the user 2026-12-23)
+    {
+      ScreenRig one;
+      ready(one);
+      one.moveSelection(1);
+      bool dimmed = false, dark = false;
+      const int full = brightestIn(start, VOLUME_ROW);
+      uint32_t cameAt = 0;
+      Picture came;
+      for (uint32_t i = 1; i <= TOTAL + 200; i++) {
+        run(one, 1);
+        const Picture now = snapshot();
+        const int b = brightestIn(now, VOLUME_ROW);
+        if (inkIn(now, VOLUME_ROW) == 0) {
+          dark = true;
+        } else if (!dark) {
+          dimmed = dimmed || b < full;
+        } else {
+          if (cameAt == 0) { cameAt = i; came = now; }
+          CHECK(sameIn(now, came, VOLUME_ROW));   // drawn once, as it stays
+        }
+      }
+      CHECK(dimmed && dark && cameAt >= NAVIGATION_SETTLE_MS + FADE_OUT_MS && cameAt <= NAVIGATION_SETTLE_MS + FADE_OUT_MS + 2 * FADE_FRAME_MS);
+      ScreenRig plain;
+      ready(plain);
+      plain.selectNextParameter();
+      run(plain, TOTAL + 200);
+      CHECK(sameIn(snapshot(), came, VOLUME_ROW));
+      run(sc, 1);
+    }
+    clearScreen();
+    drawNewScreen(sc);   // (the two others drew over it)
+    CHECK(snapshot() == reference);
     // all the way round: nothing changes on the screen
     sc.moveSelection(-3); sc.moveSelection(3);
     run(sc, TOTAL + 200);
