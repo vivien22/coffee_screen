@@ -55,6 +55,7 @@ public class MainActivity extends Activity {
 
     private static final String ACTION_PERMISSION = "fr.coffee.journal.USB_PERMISSION";
     private static final String ACTION_INSTALL = "fr.coffee.journal.INSTALL";
+    private static final String PERMISSION_INSTALL = "fr.coffee.journal.INSTALL_ANSWER";   // held by this app only (manifest)
     private static final String PREFERENCES = "journal";
     private static final String KEY_TEXT = "text";
     private static final String KEY_TIME = "time";
@@ -81,7 +82,8 @@ public class MainActivity extends Activity {
 
     // The coffee bridge over the Wi-Fi: its commands go by the thread "serial", its state is polled on the thread "poller"
     private static final long POLL_MS = 500;
-    private static final int POLL_FAILURES_MAX = 4;   // then the bridge is taken as gone
+    // Then the bridge is taken as gone: 14 s at least of 2 s timeouts, since it answers no poll while it waits 10 s for a silent R4
+    private static final int POLL_FAILURES_MAX = 6;
     private BridgeLink bridge;                  // null = not through the bridge; used by the thread "serial" only
     private BridgeLink polled;                  // the same, for the UI thread
     private int pollFailures = 0;               // UI thread
@@ -154,7 +156,9 @@ public class MainActivity extends Activity {
             registerReceiver(installReceiver, new IntentFilter(ACTION_INSTALL), Context.RECEIVER_NOT_EXPORTED);
         } else {
             registerReceiver(usbReceiver, filter);
-            registerReceiver(installReceiver, new IntentFilter(ACTION_INSTALL));
+            // No "not exported" yet: only a sender with our own permission is heard, else any app could have an intent started here.
+            // The installer answers through our PendingIntent, so in the name of this app.
+            registerReceiver(installReceiver, new IntentFilter(ACTION_INSTALL), PERMISSION_INSTALL, null);
         }
         new Thread(() -> installedMd5 = AppUpdate.installedMd5(this)).start();
 
@@ -249,7 +253,9 @@ public class MainActivity extends Activity {
     @Override
     public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] results) {
         super.onRequestPermissionsResult(requestCode, permissions, results);
-        if (requestCode != ASK_BLUETOOTH) {
+        // No results: a second ask while the question is still open (leaveBridge()), it is the first one that gets the answer.
+        // Through the bridge: it holds the scale, leaveBridge() starts the one of the phone.
+        if (requestCode != ASK_BLUETOOTH || results.length == 0 || polled != null) {
             return;
         }
         for (int result : results) {
@@ -547,11 +553,18 @@ public class MainActivity extends Activity {
                 String text = link != null ? link.exchange(command) : bridge.exchange(command, copyTime);
                 runOnUiThread(() -> finish(command, text, copyTime[0]));
             } catch (Exception e) {
-                closeLink();   // the line is not to be trusted any more: Connect again
+                // An error of the bridge (the machine is off) is only an answer: the bridge stays, poll() sees when it is gone.
+                // An error of the USB: the line is not to be trusted any more, Connect again.
+                boolean lost = bridge == null;
+                if (lost) {
+                    closeLink();
+                }
                 runOnUiThread(() -> {
                     busy = false;
                     fail(command, "Cannot talk to the machine: " + e.getMessage());
-                    linkChanged(false, "");
+                    if (lost) {
+                        linkChanged(false, "");
+                    }
                 });
             }
         });

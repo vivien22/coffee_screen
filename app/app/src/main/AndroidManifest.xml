@@ -6,6 +6,9 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- The update of the app from the bridge (AppUpdate): the user confirms each one -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <!-- Before Android 13, only this app may send the answer of the installer to its receiver (MainActivity) -->
+    <permission android:name="fr.coffee.journal.INSTALL_ANSWER" android:protectionLevel="signature" />
+    <uses-permission android:name="fr.coffee.journal.INSTALL_ANSWER" />
 
     <!-- The Bluetooth scale (Timemore Dot, ScaleLink). Android 12 and later: search and connect, never used for the location.
          Before: the old permissions, and the location that a Bluetooth search needs there. -->
