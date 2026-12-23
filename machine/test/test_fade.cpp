@@ -428,8 +428,8 @@ int main() {
     CHECK(!drawn);   // nothing yet: the parameters on the way are not shown
     run(sc, TOTAL + 200);
     CHECK(sc.activeParameter() == PARAMETER_FLOW_LIMIT && snapshot() == reference);
-    // one notch, from every parameter: the rows change at once, no dimmed nor dark frame (asked by the user 2026-12-23), the row that is left
-    // one pass after the one reached
+    // one notch, from every parameter: the row reached fades in, what is left goes at once, no fade out nor dark frame (decided by the user
+    // 2026-12-23), the row that is left one pass after the first frame of the one reached
     {
       ScreenRig one;
       ready(one);
@@ -437,21 +437,47 @@ int main() {
       for (int notch = 0; notch < notches; notch++) {
         const Picture from = snapshot();
         one.moveSelection(1);
-        std::vector<Picture> seen;
+        const ActiveParameter reached = one.activeParameter();
+        struct Frame { uint32_t at; Picture picture; };   // each picture that differs from the one before, and when it came (ms)
+        std::vector<Frame> seen;
         for (uint32_t i = 1; i <= TOTAL + 200; i++) {
           run(one, 1);
           const Picture now = snapshot();
-          if (now == (seen.empty() ? from : seen.back())) continue;
-          seen.push_back(now);
-          CHECK(i >= NAVIGATION_SETTLE_MS && i <= NAVIGATION_SETTLE_MS + 5);
+          if (now != (seen.empty() ? from : seen.back().picture)) seen.push_back({i, now});
         }
-        CHECK(seen.size() == 1 || seen.size() == 2);
-        for (const auto &row : {TEMPERATURE_ROW, VOLUME_ROW, DURATION_ROW}) {   // each row: what it was, then what it stays
-          for (const Picture &now : seen) CHECK(sameIn(now, from, row) || sameIn(now, seen.back(), row));
-        }
+        CHECK(!seen.empty());
+        if (seen.empty()) continue;
+        const Picture last = seen.back().picture;
         clearScreen();
         drawNewScreen(one);
-        CHECK(snapshot() == seen.back());
+        CHECK(snapshot() == last);
+        CHECK(seen.front().at >= NAVIGATION_SETTLE_MS && seen.front().at <= NAVIGATION_SETTLE_MS + 5);
+
+        const Zone reachedRow = reached == PARAMETER_TEMPERATURE ? TEMPERATURE_ROW
+                              : reached == PARAMETER_PREINFUSION_WAIT || reached == PARAMETER_FLUSH ? DURATION_ROW : VOLUME_ROW;
+        for (const auto &row : {TEMPERATURE_ROW, VOLUME_ROW, DURATION_ROW}) {
+          if (row.y == reachedRow.y) continue;
+          for (const Frame &frame : seen) {   // the other rows: what they were, then what they stay, never dimmed
+            const bool settled = sameIn(frame.picture, last, row);
+            CHECK(settled || (sameIn(frame.picture, from, row) && frame.at <= NAVIGATION_SETTLE_MS + 5));
+          }
+        }
+
+        // the row reached: from its first frame on, the new look alone, dimmed, then brighter and brighter up to its full look
+        const int full = brightestIn(last, reachedRow);
+        int bright = 0, dimmedFrames = 0;
+        uint32_t fullAt = 0;
+        for (const Frame &frame : seen) {
+          CHECK(inkIn(frame.picture, reachedRow) > 0 && inkInside(frame.picture, last, reachedRow));
+          const int b = brightestIn(frame.picture, reachedRow);
+          CHECK(b >= bright);
+          bright = b;
+          if (b < full) dimmedFrames++;
+          if (fullAt == 0 && sameIn(frame.picture, last, reachedRow)) fullAt = frame.at;
+        }
+        CHECK(brightestIn(seen.front().picture, reachedRow) < full / 2);
+        CHECK(dimmedFrames > 5);
+        CHECK(fullAt > NAVIGATION_SETTLE_MS + FADE_IN_MS / 2 && fullAt <= NAVIGATION_SETTLE_MS + FADE_IN_MS + 5);
       }
       CHECK(one.activeParameter() == PARAMETER_VOLUME);
       run(sc, 1);

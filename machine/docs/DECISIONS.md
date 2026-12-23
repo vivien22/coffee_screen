@@ -125,6 +125,7 @@ entries: add the new one and mark the old one superseded.
 - **2026-12-23, asked by the user: no fade out either while the parameters are scrolled.** The rows change at once in the navigation of the
   settings mode; the part of the ring that is left keeps its fade. Choice of the assistant: the row that is left is drawn one pass after the
   one reached, so that no pass draws two whole rows. The 70 ms without a turn before the change (`NAVIGATION_SETTLE_MS`) stay.
+  (The fade in is back since the same day, end of this list; the fade out stays removed.)
 - **2026-12-23, asked by the user: the row no longer blinks while its value is set.** In the edit it is large and steady, exactly as in the
   navigation; the ring alone tells the two apart (parts, or a gauge). Still blinking elsewhere: the drop (no water, tank at 0 %) and the
   tags FLUSH and WARM while the water runs.
@@ -134,6 +135,10 @@ entries: add the new one and mark the old one superseded.
 - **2026-12-23, asked by the user after a try: this fade out faster, and without the small jolt at its very end.** Its frames too close to the
   last one were not drawn, so the end was a pause, then a step to faint: it now ends at the first frame that is hardly lit. Its own
   duration, `SETTINGS_RING_FADE_MS`, 300 ms instead of the 550 ms of `FADE_IN_MS`: a PROPOSAL, to be judged on the screen.
+- **2026-12-23, decided by the user after a trial on the screen ("on garde le fondu"): the row of the parameter reached fades in again** while
+  the parameters are scrolled in the settings mode, with the timings of the other fades in (`FADE_IN_MS`, from `FADE_IN_START_PERCENT`),
+  once the turning has settled (`NAVIGATION_SETTLE_MS`). The fade OUT stays removed: the row that is left goes at once. The ring and the
+  edit are unchanged.
 
 ## 2. Profiles and the profile screen
 

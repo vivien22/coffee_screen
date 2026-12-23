@@ -389,7 +389,15 @@ void ScreenController::settleNavigation() {
   navPending_ = false;
   if (draft_->active() != shown_) {   // (else turned all the way round: nothing changed)
     const Row left = rowOf(shown_);
-    activate(draft_->active());
+    activate(draft_->active(), true);
+    // Each fade starts at the end of its out phase: the eye follows the parameter reached, so its row comes up while the look it replaces
+    // goes at once (a fade out would only delay it)
+    for (Fade &fade : fade_) {
+      fade.started = true;
+      fade.start = lastNow_ - FADE_OUT_MS;
+      fade.nextFrame = lastNow_;
+      fade.dimming = false;
+    }
     if (left != rowOf(shown_)) {   // the row reached first, the one that is left in the next pass: the two in one would be a long pass
       laterRows_ = dirty_ & dirtyOf(left);
       dirty_ &= ~laterRows_;

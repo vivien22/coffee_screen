@@ -156,7 +156,7 @@ Gestures
   tare; any other gesture closes it and does what it does at rest. A long push elsewhere enters / leaves the settings mode (only when nothing runs). A short push at rest
   tares the scale. During an extraction only the temperature can be changed, and a long or a double push does nothing.
 - Settings mode: navigation (a turn moves to the next / previous parameter, shown large; the ring has one part per
-  parameter, the one reached lit) and edit (a push of the select button: the ring is a gauge of the value, a turn
+  parameter, the one reached lit; the row of the parameter reached fades in, the one left goes at once) and edit (a push of the select button: the ring is a gauge of the value, a turn
   changes it, a push validates). NOTHING blinks in the mode, neither the row nor the ring, which alone tells the two states apart (decided by the user 2026-12-23). The ring comes, changes and goes AT ONCE, but the part that is left
   fades out, and the gauge moves: from 0 when an edit starts, then a glide to each new value. Left by a push of the encoder (long or
   short), a double push of the select button, 5 s without action, the start button, the steam switch. Every exit validates. No
@@ -188,7 +188,7 @@ Screen
 - The numbers never change colour; the tags (PRE, WAIT, FLUSH, CAL...) use the icon orange. A tag keeps its place and is not redrawn
   when only the number changes; the units move as little as possible while a value is set. A number of the settings mode changes size around its middle.
 - The seconds roll, the volume does NOT. A change of parameter or mode fades out then in, uniform, no zoom, old and new never drawn
-  together; while the parameters are scrolled in the settings mode the rows change at once, no fade (the part of the ring that is left keeps its own). Every timing of `UiConfig.h` was validated by the user on the real screen: ask before changing one.
+  together; while the parameters are scrolled in the settings mode there is NO fade out: the row left goes at once, the row reached fades in (the part of the ring that is left keeps its fade out). Every timing of `UiConfig.h` was validated by the user on the real screen: ask before changing one.
 - The progress arc moves from the start, does not stop during the wait of the pre-infusion and never goes back within an extraction
   (weighed: within a phase), whatever the estimate of the loss becomes; it is erased as soon as what ran
   ends. The ring must stay clear of everything (`eraseZone()` stops at its inner circle): everything stays 8 px from it, so within

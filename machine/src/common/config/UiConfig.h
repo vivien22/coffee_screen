@@ -24,7 +24,7 @@
 // enter or to leave the mode), shown only after ENCODER_HOLD_ARC_AFTER_MS of hold so that a brush does not flash it; nothing running only.
 #define ENCODER_HOLD_ARC_AFTER_MS  150
 // In the navigation of the settings mode, the parameters of a quick turn are selected at once but only the one finally reached is
-// drawn, without a fade: it is drawn once the turning has paused this long (ms). 0 or no fades: every parameter is drawn at once.
+// drawn: its row starts to fade in once the turning has paused this long (ms). 0 or no fades: every parameter is drawn at once.
 #define NAVIGATION_SETTLE_MS       70
 #define SETTINGS_MODE_TIMEOUT_MS 5000UL    // the settings mode is left after this long without any action
 
@@ -99,8 +99,9 @@
 // new look fades in in FADE_IN_MS (FADE_IN_START_PERCENT to 100 %, ease-out), each at its own size and place: no zoom, the old and the new looks are never drawn
 // together. The same two durations for all the fades. The rows that do not change are not touched. When the selection goes to another row
 // (temperature, volume or duration, not a sub-parameter of the same row), the row of the parameter that was selected goes back to its normal size
-// at once, without a fade. In the navigation of the settings mode no row fades: they change at once (decided by the user 2026-12-23);
-// the part of the ring that is left has its own fade (SETTINGS_RING_FADE_MS). A frame is drawn at most every FADE_FRAME_MS. 0 and 0: the
+// at once, without a fade. In the navigation of the settings mode there is no fade out: the look that is left goes at once and the row of the
+// parameter reached fades in, in FADE_IN_MS (decided by the user 2026-12-23); the part of the ring that is left has its own fade
+// (SETTINGS_RING_FADE_MS). A frame is drawn at most every FADE_FRAME_MS. 0 and 0: the
 // rows change at once (the tests of the logic of the screen
 // are built so: test/run.sh).
 #ifndef FADE_OUT_MS

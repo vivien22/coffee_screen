@@ -59,8 +59,8 @@ class ScreenController {
     void showSelection(bool animate = false) { activate(draft_->active(), animate); }
 
     // Navigation of the settings mode: the selection of the editor moved by a turn (ParameterEditor::moved()). When the turns come
-    // fast only the parameter finally reached is drawn, at once (no fade), NAVIGATION_SETTLE_MS after the last turn.
-    // settleNavigation() draws it now (the machine calls it before an edit starts, and before any other change of the selection).
+    // fast only the parameter finally reached is drawn, NAVIGATION_SETTLE_MS after the last turn: its row fades in, what is left goes at
+    // once (no fade out). settleNavigation() starts that now (the machine calls it before an edit starts, and before any other change of the selection).
     void selectionMoved();
     void settleNavigation();
 
