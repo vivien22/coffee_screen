@@ -5,6 +5,7 @@
 #include <vector>
 #include "EEPROM.h"
 #include "src/core/storage/Journal.h"
+#include "CurveFlags.h"
 #include "TestSupport.h"
 
 static JournalEntry entry(uint8_t reason, uint16_t in) {
@@ -29,15 +30,15 @@ static void nextCurveAt(int address) {
   if (address == CURVE_ADDRESS) return;   // blank: the start of the area
   Journal j;
   j.beginCurve(1, curveOut, 1); j.flushCurve();
-  const int size = CURVE_HEADER_SIZE + curveDataBytes(1, false, false), at = address - size;
+  const int size = CURVE_HEADER_SIZE + curveDataBytes(1, curveFlags(false, false)), at = address - size;
   uint8_t record[16]; memcpy(record, EEPROM.mem + CURVE_ADDRESS, size); memset(EEPROM.mem + CURVE_ADDRESS, 0xFF, size);
   memcpy(EEPROM.mem + at, record, size);
   EEPROM.mem[CURVE_HEAD_ADDRESS] = (uint8_t)at; EEPROM.mem[CURVE_HEAD_ADDRESS + 1] = (uint8_t)(at >> 8);
 }
 
 struct CurveKind { bool weighed, pressure, pump, setpoint, heat; };
-static uint16_t dataBytes(uint16_t count, const CurveKind &k) { return curveDataBytes(count, k.weighed, k.pressure, k.pump, k.setpoint, k.heat); }
-static void begin(Journal &j, uint8_t sequence, uint16_t count, const CurveKind &k) { j.beginCurve(sequence, curveOut, count, k.weighed, k.pressure, k.pump, k.setpoint, k.heat); }
+static uint16_t dataBytes(uint16_t count, const CurveKind &k) { return curveDataBytes(count, curveFlags(k.weighed, k.pressure, k.pump, k.setpoint, k.heat)); }
+static void begin(Journal &j, uint8_t sequence, uint16_t count, const CurveKind &k) { j.beginCurve(sequence, curveOut, count, curveFlags(k.weighed, k.pressure, k.pump, k.setpoint, k.heat)); }
 
 struct CurveSweep { int records = 0, threeBlocks = 0, wrapped = 0, tooManyOps = 0, wrong = 0, mostCalls = 0; };
 
@@ -222,28 +223,28 @@ int main() {
   CHECK(JOURNAL_ADDRESS + 1 + JOURNAL_COUNT * (int)sizeof(JournalEntry) <= 1024);              // the entries are in the first block
   CHECK(CURVE_ADDRESS == 1152 && CURVE_AREA_END == 8064 && CURVE_HEAD_ADDRESS == 22);          // the map of FlashMap.h
   CHECK(CURVE_HEADER_SIZE == 6 && CURVE_BYTES == 8 * CURVE_SAMPLES);
-  CHECK(curveDataBytes(60, false, true) == 180 && curveDataBytes(60, true, true) == 240 && curveDataBytes(60, false, false) == 120);
+  CHECK(curveDataBytes(60, curveFlags(false, true)) == 180 && curveDataBytes(60, curveFlags(true, true)) == 240 && curveDataBytes(60, curveFlags(false, false)) == 120);
   auto fill = [&](uint8_t seed, uint16_t bytes) { for (uint16_t i = 0; i < bytes; i++) samples[i] = (uint8_t)(seed + i * 13); };
   auto head = [&]() { return EEPROM.mem[CURVE_HEAD_ADDRESS] | (EEPROM.mem[CURVE_HEAD_ADDRESS + 1] << 8); };
 
   // one curve: nothing is written by beginCurve(); it goes at the start of the area; the head moves at the last step only
-  fill(10, curveDataBytes(8, false, true)); EEPROM.blockOps = 0;
-  j.beginCurve(7, samples, 8, false, true);
+  fill(10, curveDataBytes(8, curveFlags(false, true))); EEPROM.blockOps = 0;
+  j.beginCurve(7, samples, 8, curveFlags(false, true));
   CHECK(j.curvePending() && !j.readCurve(7, back, n) && EEPROM.blockOps == 0);
   int steps = 0;
   while (j.stepCurve()) { steps++; CHECK(head() == 0xFFFF); }
   CHECK(!j.curvePending() && steps == 1 && EEPROM.blockOps == 2);   // the record in the block 1, then the head in the block 0
   CHECK(head() == CURVE_ADDRESS);
   w = true; p = false;
-  CHECK(j.readCurve(7, back, n, &w, &p) && n == 8 && !w && p && memcmp(back, samples, curveDataBytes(8, false, true)) == 0);
+  CHECK(readCurve(j, 7, back, n, &w, &p) && n == 8 && !w && p && memcmp(back, samples, curveDataBytes(8, curveFlags(false, true))) == 0);
   CHECK(!j.readCurve(8, back, n) && !j.readCurve(6, back, n) && j.curveCount() == 1);
   CHECK(!j.stepCurve());                                                                            // nothing pending: nothing done
   // the next one right after it, whatever its length
-  fill(20, curveDataBytes(3, true, false)); j.beginCurve(8, samples, 3, true, false); j.flushCurve();
-  CHECK(head() == CURVE_ADDRESS + CURVE_HEADER_SIZE + curveDataBytes(8, false, true));
-  CHECK(j.readCurve(8, back, n, &w, &p) && n == 3 && w && !p && j.readCurve(7, back, n) && n == 8 && j.curveCount() == 2);
+  fill(20, curveDataBytes(3, curveFlags(true, false))); j.beginCurve(8, samples, 3, curveFlags(true, false)); j.flushCurve();
+  CHECK(head() == CURVE_ADDRESS + CURVE_HEADER_SIZE + curveDataBytes(8, curveFlags(false, true)));
+  CHECK(readCurve(j, 8, back, n, &w, &p) && n == 3 && w && !p && j.readCurve(7, back, n) && n == 8 && j.curveCount() == 2);
   // the record first, then the head: a curve cannot be read before its head is written
-  fill(30, curveDataBytes(60, false, true)); EEPROM.blockOps = 0; j.beginCurve(9, samples, 60, false, true);
+  fill(30, curveDataBytes(60, curveFlags(false, true))); EEPROM.blockOps = 0; j.beginCurve(9, samples, 60, curveFlags(false, true));
   CHECK(j.stepCurve() && EEPROM.blockOps == 1 && !j.readCurve(9, back, n));
   CHECK(!j.stepCurve() && EEPROM.blockOps == 2 && j.readCurve(9, back, n) && j.curveCount() == 3);
 
@@ -258,13 +259,13 @@ int main() {
   for (int round = 0; round < 600; round++) {
     const uint16_t count = (rand() % 4 == 0) ? (uint16_t)(1 + rand() % CURVE_SAMPLES) : (uint16_t)(40 + rand() % 60);
     const bool weighed = rand() % 3 == 0, pressure = rand() % 4 != 0;
-    const int size = CURVE_HEADER_SIZE + curveDataBytes(count, weighed, pressure);
+    const int size = CURVE_HEADER_SIZE + curveDataBytes(count, curveFlags(weighed, pressure));
     const uint8_t seed = (uint8_t)rand();
-    fill(seed, curveDataBytes(count, weighed, pressure));
+    fill(seed, curveDataBytes(count, curveFlags(weighed, pressure)));
     int address = written.empty() ? CURVE_ADDRESS : nextAddress;
     if (address + size > CURVE_AREA_END) address = CURVE_ADDRESS;
     EEPROM.blockOps = 0;
-    j.beginCurve(sequence, samples, count, weighed, pressure);
+    j.beginCurve(sequence, samples, count, curveFlags(weighed, pressure));
     // the blocks it touches: those of the record and the one of the head, each once
     const int first = address / 1024, last = (address + size - 1) / 1024;
     const int blocks = (last - first + 1) + (first == 0 ? 0 : 1);
@@ -310,14 +311,14 @@ int main() {
     int found = 0;
     bool headersIntact = true;
     for (const Rec *r : expected) {
-      const bool ok = j.readCurve(r->sequence, back, n, &w, &p);
-      fill(r->seed, curveDataBytes(r->count, r->weighed, r->pressure));
+      const bool ok = readCurve(j, r->sequence, back, n, &w, &p);
+      fill(r->seed, curveDataBytes(r->count, curveFlags(r->weighed, r->pressure)));
       const bool intact = memcmp(EEPROM.mem + r->address, r->bytes.data(), r->size) == 0;
       headersIntact = headersIntact && memcmp(EEPROM.mem + r->address, r->bytes.data(), CURVE_HEADER_SIZE) == 0;
       if (headersIntact) CHECK(ok == intact); else CHECK(!ok || intact);
       if (ok) {
         found++;
-        CHECK(n == r->count && w == r->weighed && p == r->pressure && memcmp(back, samples, curveDataBytes(n, w, p)) == 0);
+        CHECK(n == r->count && w == r->weighed && p == r->pressure && memcmp(back, samples, curveDataBytes(n, curveFlags(w, p))) == 0);
       }
     }
     if (headersIntact) CHECK(j.curveCount() == found);
@@ -337,7 +338,7 @@ int main() {
   // capacity, 30 s (60 samples): In / Out + pressure 186 bytes -> 37 curves; weighed too 246 bytes -> 28
   for (int kind = 0; kind < 2; kind++) {
     memset(EEPROM.mem, 0xFF, sizeof(EEPROM.mem));
-    for (int i = 0; i < 100; i++) { fill((uint8_t)i, curveDataBytes(60, kind, true)); j.beginCurve((uint8_t)i, samples, 60, kind, true); j.flushCurve(); }
+    for (int i = 0; i < 100; i++) { fill((uint8_t)i, curveDataBytes(60, curveFlags(kind, true))); j.beginCurve((uint8_t)i, samples, 60, curveFlags(kind, true)); j.flushCurve(); }
     const int held = j.curveCount();
     printf("  30 s curves held (%s): %d\n", kind ? "weighed, pressure" : "pressure", held);
     CHECK(held >= (kind ? 27 : 36) && held <= (kind ? 28 : 37));
@@ -371,29 +372,29 @@ int main() {
   j.beginCurve(1, samples, CURVE_SAMPLES + 1); CHECK(!j.curvePending());
   // the longest curve (90 s with everything: 1446 bytes) fits and is read whole
   memset(EEPROM.mem, 0xFF, sizeof(EEPROM.mem));
-  for (int i = 0; i < 12; i++) { fill((uint8_t)(i * 5), CURVE_BYTES); j.beginCurve((uint8_t)i, samples, CURVE_SAMPLES, true, true, true, true, true); j.flushCurve(); }
-  CHECK(j.readCurve(11, back, n, &w, &p) && n == CURVE_SAMPLES && w && p && memcmp(back, samples, CURVE_BYTES) == 0);
+  for (int i = 0; i < 12; i++) { fill((uint8_t)(i * 5), CURVE_BYTES); j.beginCurve((uint8_t)i, samples, CURVE_SAMPLES, curveFlags(true, true, true, true, true)); j.flushCurve(); }
+  CHECK(readCurve(j, 11, back, n, &w, &p) && n == CURVE_SAMPLES && w && p && memcmp(back, samples, CURVE_BYTES) == 0);
   CHECK(j.curveCount() >= 3);   // 5 would need 7230 bytes, the area has 7025
   // the setpoint flag: stored, given back, counted in the size
   {
     memset(EEPROM.mem, 0xFF, sizeof(EEPROM.mem));
     bool sp = false, pu = false;
-    CHECK(curveDataBytes(60, true, true, true, true) == 6 * 60 && curveDataBytes(60, false, true, false, true) == 4 * 60);
-    fill(40, curveDataBytes(20, true, true, true, true)); j.beginCurve(31, samples, 20, true, true, true, true); j.flushCurve();
-    fill(50, curveDataBytes(20, true, true, true, false)); j.beginCurve(32, samples, 20, true, true, true, false); j.flushCurve();
-    CHECK(j.readCurve(32, back, n, &w, &p, &pu, &sp) && n == 20 && w && p && pu && !sp);
-    CHECK(j.readCurve(31, back, n, &w, &p, &pu, &sp) && n == 20 && w && p && pu && sp);
-    fill(40, curveDataBytes(20, true, true, true, true));
-    CHECK(memcmp(back, samples, curveDataBytes(20, true, true, true, true)) == 0);
+    CHECK(curveDataBytes(60, curveFlags(true, true, true, true)) == 6 * 60 && curveDataBytes(60, curveFlags(false, true, false, true)) == 4 * 60);
+    fill(40, curveDataBytes(20, curveFlags(true, true, true, true))); j.beginCurve(31, samples, 20, curveFlags(true, true, true, true)); j.flushCurve();
+    fill(50, curveDataBytes(20, curveFlags(true, true, true, false))); j.beginCurve(32, samples, 20, curveFlags(true, true, true, false)); j.flushCurve();
+    CHECK(readCurve(j, 32, back, n, &w, &p, &pu, &sp) && n == 20 && w && p && pu && !sp);
+    CHECK(readCurve(j, 31, back, n, &w, &p, &pu, &sp) && n == 20 && w && p && pu && sp);
+    fill(40, curveDataBytes(20, curveFlags(true, true, true, true)));
+    CHECK(memcmp(back, samples, curveDataBytes(20, curveFlags(true, true, true, true))) == 0);
   }
   // the heat flag (temperature and heater, two bytes a sample): stored, given back, counted in the size
   {
     memset(EEPROM.mem, 0xFF, sizeof(EEPROM.mem));
     bool heat = false;
-    CHECK(curveDataBytes(60, true, true, true, true, true) == 8 * 60);
-    fill(60, curveDataBytes(20, true, true, true, true, true)); j.beginCurve(33, samples, 20, true, true, true, true, true); j.flushCurve();
-    CHECK(j.readCurve(33, back, n, nullptr, nullptr, nullptr, nullptr, &heat) && n == 20 && heat);
-    CHECK(memcmp(back, samples, curveDataBytes(20, true, true, true, true, true)) == 0);
+    CHECK(curveDataBytes(60, curveFlags(true, true, true, true, true)) == 8 * 60);
+    fill(60, curveDataBytes(20, curveFlags(true, true, true, true, true))); j.beginCurve(33, samples, 20, curveFlags(true, true, true, true, true)); j.flushCurve();
+    CHECK(readCurve(j, 33, back, n, nullptr, nullptr, nullptr, nullptr, &heat) && n == 20 && heat);
+    CHECK(memcmp(back, samples, curveDataBytes(20, curveFlags(true, true, true, true, true))) == 0);
   }
   // the past coffees: the lines that lasted long enough and have a pressure, the newest first; nothing is written
   {
@@ -406,7 +407,7 @@ int main() {
       fill(3, CURVE_BYTES);
       if (pressure) for (uint16_t i = 0; i < samplesOf; i++) samples[2 * samplesOf + i] = bar0 ? (uint8_t)(bar0 + i % 50) : 0;
       for (uint16_t i = 0; i < samplesOf; i++) samples[(3 + pressure + weighed) * samplesOf + i] = (uint8_t)(100 + bar0 + i % 50);
-      if (samplesOf > 0) { j.beginCurve(sequence, samples, samplesOf, weighed, pressure, true, askedToo, askedToo); j.flushCurve(); }
+      if (samplesOf > 0) { j.beginCurve(sequence, samples, samplesOf, curveFlags(weighed, pressure, true, askedToo, askedToo)); j.flushCurve(); }
       return sequence;
     };
     uint16_t list[JOURNAL_COUNT]; uint8_t newest = 0;

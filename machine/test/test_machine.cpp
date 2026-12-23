@@ -18,6 +18,7 @@
 #include "src/core/storage/JournalFormat.h"
 #include "src/core/control/JournalLines.h"
 #include "src/hw/platform/Platform.h"   // PressureWindow (the stub queue of the pressure transducer)
+#include "CurveFlags.h"
 #include "TestSupport.h"
 #include "ScreenRig.h"   // the screen alone, with the editor of the machine
 // What the helpers below reach inside the classes (their test accesses): the bodies of the tests call the helpers, never these
@@ -1037,7 +1038,7 @@ static void journal(){
   {
     uint8_t cb[CURVE_BYTES]; uint16_t cn=0; unsigned sumIn=0, sumOut=0; CHECK(j.read(0,e));
     CHECK(e.pressure);   // the transducer of the test is read: its curve has the pressure after the In / Out samples
-    { bool cw=true, cp=false; CHECK(j.readCurve(e.sequence,cb,cn,&cw,&cp) && cw==e.weighed && cp==e.pressure); }
+    { bool cw=true, cp=false; CHECK(readCurve(j, e.sequence, cb, cn, &cw, &cp) && cw==e.weighed && cp==e.pressure); }
     CHECK(e.sequence==0 && cn>=(unsigned)(e.duration*1000/CURVE_SAMPLE_MS) && cn<=(unsigned)(e.duration*1000/CURVE_SAMPLE_MS)+10);
     for(unsigned i=0;i<cn;i++){ sumIn+=cb[2*i]; sumOut+=cb[2*i+1]; }
     CHECK(sumIn>=e.inTenths-10 && sumIn<=e.inTenths+10 && sumOut==0);
@@ -1322,9 +1323,9 @@ static void weighed(){
   { Journal jj; JournalEntry je; uint8_t cb[CURVE_BYTES]; uint16_t cn=0;
     for(int i=0;i<800;i++){ t+=10; weigh(); m.update(); }
     bool cw=false, cp=false;
-    CHECK(jj.read(0,je) && je.weighed && jj.readCurve(je.sequence,cb,cn,&cw,&cp) && cn>0 && cw && cp==je.pressure);
-    const int pc=curvePressureCount(cn,cp);   // the weight comes after the pressure
-    float sum=0; for(int i=0;i<curveWeightCount(cn);i++) sum+=(int8_t)cb[2*cn+pc+i]/10.0f;
+    CHECK(jj.read(0,je) && je.weighed && readCurve(jj, je.sequence, cb, cn, &cw, &cp) && cn>0 && cw && cp==je.pressure);
+    const int pc=cp?cn:0;   // the weight comes after the pressure
+    float sum=0; for(int i=0;i<cn;i++) sum+=(int8_t)cb[2*cn+pc+i]/10.0f;
     CHECK(std::fabs(sum-cup)<1.0f); }
   // the scale is switched off while the result is shown: the weight of the coffee stays, still to the tenth
   for(int i=0;i<300;i++){ t+=10; m.update(); }
@@ -1470,8 +1471,8 @@ static void profiles(){
     // its line of the journal names the profile, its curve has the pressure (tenths of bar), up to the 9 bar of the test
     Journal jj; JournalEntry je; uint8_t cb[CURVE_BYTES]; uint16_t cn=0;
     CHECK(jj.read(0,je) && je.profile==1 && je.pressure && je.wait==0 && je.preinfusion==0);
-    { bool cp=false; CHECK(jj.readCurve(je.sequence,cb,cn,nullptr,&cp) && cp && cn>0); }
-    uint8_t peak=0; for(int i=0;i<curvePressureCount(cn);i++) peak=cb[2*cn+i]>peak?cb[2*cn+i]:peak;
+    { bool cp=false; CHECK(readCurve(jj, je.sequence, cb, cn, nullptr, &cp) && cp && cn>0); }
+    uint8_t peak=0; for(int i=0;i<cn;i++) peak=cb[2*cn+i]>peak?cb[2*cn+i]:peak;
     CHECK(peak>=85 && peak<=92);
   }
   stubPressureCount=0;
@@ -2622,7 +2623,7 @@ static void setpointUnderGraph(){
     const PressureCurve now=m.snapshot().pressureCurve; std::vector<uint8_t> before; if(now.setpoints) before.assign(now.setpoints,now.setpoints+now.count);
     for(int i=0;i<400;i++) pass(1);
     CHECK(resultShown(m) && shared==0 && drawn==2 && readFor==0 && !journalOf(m).writePending() && !journalOf(m).curvePending());
-    bool weighed=false,pressure=false,pump=false,setpoint=false; CHECK(j.read(0,e) && j.readCurve(e.sequence,curve,n,&weighed,&pressure,&pump,&setpoint));
+    bool weighed=false,pressure=false,pump=false,setpoint=false; CHECK(j.read(0,e) && readCurve(j, e.sequence, curve, n, &weighed, &pressure, &pump, &setpoint));
     CHECK(pressure && pump && setpoint); asked=curve+(2+pressure+weighed+pump)*n;
     const PressureCurve after=m.snapshot().pressureCurve; CHECK(after.count==n && memcmp(after.tenths,curve+2*n,n)==0);
     if(after.setpoints){ CHECK(memcmp(after.setpoints,asked,n)==0 && memcmp(after.setpoints,before.data(),before.size())==0); }   // the journal has moved them
@@ -2656,7 +2657,7 @@ static void journalCoffee(uint8_t seconds,uint16_t samplesOf,uint8_t bar0,uint16
   e.reason=END_TARGET; e.phase=EXTRACTION_RUNNING; e.duration=seconds; e.cupTenths=cupTenths; e.weighed=weighed; e.pressure=1; e.profile=slot;
   memset(samples,3,sizeof(samples)); for(uint16_t i=0;i<samplesOf;i++) samples[2*samplesOf+i]=(uint8_t)(bar0+i%50);
   for(uint16_t i=0;i<samplesOf;i++) samples[(3+weighed)*samplesOf+i]=(uint8_t)((cupTenths+5)/10);   // its setpoint: another one for each coffee
-  const uint8_t sequence=j.add(e); j.beginCurve(sequence,samples,samplesOf,weighed,true,false,true); j.flushCurve();
+  const uint8_t sequence=j.add(e); j.beginCurve(sequence, samples, samplesOf, curveFlags(weighed, true, false, true)); j.flushCurve();
 }
 
 // The coffees of the journal shown again by a turn to the left at rest: the gestures, what is shown, and the passes of what is long

@@ -66,17 +66,13 @@ static uint8_t crc8(uint8_t crc, uint8_t byte) {
 struct CurveHeader {
   uint8_t sequence;
   uint8_t count;
-  bool weighed;
-  bool pressure;
-  bool pump;
-  bool setpoint;
-  bool heat;
+  uint8_t flags;       // CURVE_FLAG_...
   uint16_t previous;   // the address of the record written before it, CURVE_NONE for none
   uint8_t checksum;
 };
 
-static uint16_t recordSize(uint8_t count, bool weighed, bool pressure, bool pump, bool setpoint, bool heat) {
-  return (uint16_t)(CURVE_HEADER_SIZE + curveDataBytes(count, weighed, pressure, pump, setpoint, heat));
+static uint16_t recordSize(uint8_t count, uint8_t flags) {
+  return (uint16_t)(CURVE_HEADER_SIZE + curveDataBytes(count, flags));
 }
 
 // Reads the header at this address; false if it cannot be one (outside the area, blank, unknown flags, too long)
@@ -86,18 +82,13 @@ static bool readHeader(int address, CurveHeader &header) {
   }
   header.sequence = flashRead(address);
   header.count = flashRead(address + 1);
-  const uint8_t flags = flashRead(address + 2);
+  header.flags = flashRead(address + 2);
   header.previous = (uint16_t)(flashRead(address + 3) | (flashRead(address + 4) << 8));
   header.checksum = flashRead(address + 5);
-  header.weighed = flags & CURVE_FLAG_WEIGHED;
-  header.pressure = flags & CURVE_FLAG_PRESSURE;
-  header.pump = flags & CURVE_FLAG_PUMP;
-  header.setpoint = flags & CURVE_FLAG_SETPOINT;
-  header.heat = flags & CURVE_FLAG_HEAT;
-  if (header.count == 0 || header.count > CURVE_SAMPLES || (flags & ~(CURVE_FLAG_WEIGHED | CURVE_FLAG_PRESSURE | CURVE_FLAG_PUMP | CURVE_FLAG_SETPOINT | CURVE_FLAG_HEAT)) != 0) {
+  if (header.count == 0 || header.count > CURVE_SAMPLES || (header.flags & ~CURVE_FLAGS_KNOWN) != 0) {
     return false;
   }
-  return address + recordSize(header.count, header.weighed, header.pressure, header.pump, header.setpoint, header.heat) <= CURVE_AREA_END;
+  return address + recordSize(header.count, header.flags) <= CURVE_AREA_END;
 }
 
 // The checksum of the record at this address (its header is read), from the flash; its data copied to samples when given
@@ -106,7 +97,7 @@ static uint8_t recordChecksum(int address, const CurveHeader &header, uint8_t *s
   for (uint8_t i = 0; i < CURVE_HEADER_SIZE - 1; i++) {
     crc = crc8(crc, flashRead(address + i));
   }
-  const uint16_t bytes = curveDataBytes(header.count, header.weighed, header.pressure, header.pump, header.setpoint, header.heat);
+  const uint16_t bytes = curveDataBytes(header.count, header.flags);
   for (uint16_t i = 0; i < bytes; i++) {
     const uint8_t byte = flashRead(address + CURVE_HEADER_SIZE + i);
     if (samples != nullptr) {
@@ -146,7 +137,7 @@ static void walkCurves(Visit visit) {
     return;   // no curve yet, erased, or the newest was damaged: the whole chain is lost (accepted by the user)
   }
   const uint8_t newestSequence = header.sequence;
-  const int newestEnd = address + recordSize(header.count, header.weighed, header.pressure, header.pump, header.setpoint, header.heat);
+  const int newestEnd = address + recordSize(header.count, header.flags);
   bool wrapped = false;
   uint8_t lastDistance = 0;
 
@@ -160,7 +151,7 @@ static void walkCurves(Visit visit) {
     if (previous == CURVE_NONE || !readHeader(previous, older)) {
       return;
     }
-    const int olderEnd = previous + recordSize(older.count, older.weighed, older.pressure, older.pump, older.setpoint, older.heat);
+    const int olderEnd = previous + recordSize(older.count, older.flags);
     if (olderEnd != address) {
       if (address != CURVE_ADDRESS || previous <= address || wrapped) {
         return;
@@ -180,12 +171,12 @@ static void walkCurves(Visit visit) {
   }
 }
 
-void Journal::beginCurve(uint8_t sequence, const uint8_t *samples, uint16_t count, bool weighed, bool pressure, bool pump, bool setpoint, bool heat) {
+void Journal::beginCurve(uint8_t sequence, const uint8_t *samples, uint16_t count, uint8_t flags) {
   stage_ = STAGE_NONE;
   if (!curvesFit() || count == 0 || count > CURVE_SAMPLES) {
     return;
   }
-  const uint16_t size = recordSize((uint8_t)count, weighed, pressure, pump, setpoint, heat);
+  const uint16_t size = recordSize((uint8_t)count, flags);
 
   // Right after the newest record, which becomes the previous one; at the start of the area if there is none or no room left
   int previous = CURVE_NONE;
@@ -194,7 +185,7 @@ void Journal::beginCurve(uint8_t sequence, const uint8_t *samples, uint16_t coun
   CurveHeader newest;
   if (recordValid(head, newest)) {
     previous = head;
-    address = head + recordSize(newest.count, newest.weighed, newest.pressure, newest.pump, newest.setpoint, newest.heat);
+    address = head + recordSize(newest.count, newest.flags);
     if (address + size > CURVE_AREA_END) {
       address = CURVE_ADDRESS;
     }
@@ -202,11 +193,10 @@ void Journal::beginCurve(uint8_t sequence, const uint8_t *samples, uint16_t coun
 
   address_ = address;
   samples_ = samples;
-  bytes_ = curveDataBytes(count, weighed, pressure, pump, setpoint, heat);
+  bytes_ = curveDataBytes(count, flags);
   header_[0] = sequence;
   header_[1] = (uint8_t)count;
-  header_[2] = (uint8_t)((weighed ? CURVE_FLAG_WEIGHED : 0) | (pressure ? CURVE_FLAG_PRESSURE : 0) | (pump ? CURVE_FLAG_PUMP : 0) | (setpoint ? CURVE_FLAG_SETPOINT : 0) |
-                         (heat ? CURVE_FLAG_HEAT : 0));
+  header_[2] = flags;
   header_[3] = (uint8_t)(previous & 0xFF);
   header_[4] = (uint8_t)((previous >> 8) & 0xFF);
   uint8_t crc = 0;
@@ -287,7 +277,7 @@ bool Journal::stepCurve() {
   }
 }
 
-bool Journal::readCurve(uint8_t sequence, uint8_t *samples, uint16_t &count, bool *weighed, bool *pressure, bool *pump, bool *setpoint, bool *heat) const {
+bool Journal::readCurve(uint8_t sequence, uint8_t *samples, uint16_t &count, uint8_t *flags) const {
   bool found = false;
   walkCurves([&](int address, const CurveHeader &header) {
     if (header.sequence != sequence) {
@@ -295,11 +285,7 @@ bool Journal::readCurve(uint8_t sequence, uint8_t *samples, uint16_t &count, boo
     }
     if (recordChecksum(address, header, samples) == header.checksum) {
       count = header.count;
-      if (weighed != nullptr) *weighed = header.weighed;
-      if (pressure != nullptr) *pressure = header.pressure;
-      if (pump != nullptr) *pump = header.pump;
-      if (setpoint != nullptr) *setpoint = header.setpoint;
-      if (heat != nullptr) *heat = header.heat;
+      if (flags != nullptr) *flags = header.flags;
       found = true;
     }
     return true;   // the sequence is unique in the chain: a damaged one is not found further back
@@ -312,27 +298,20 @@ bool Journal::readCurve(uint8_t sequence, uint8_t *samples, uint16_t &count, boo
 // sequence. newest: the sequence of the newest line.
 static bool coffeeLine(const Journal &journal, uint8_t newest, const CurveHeader &header, uint8_t minSeconds, JournalEntry &line) {
   const uint8_t age = (uint8_t)(newest - header.sequence);
-  return header.pressure && header.count >= 2 && journal.read(age, line) && line.sequence == header.sequence && line.duration >= minSeconds;
+  return (header.flags & CURVE_FLAG_PRESSURE) && header.count >= 2 && journal.read(age, line) && line.sequence == header.sequence && line.duration >= minSeconds;
 }
 
-// The pressures of the record at this address: they come after the In and Out of every sample. False when all are at 0: the transducer
-// gave nothing (FlowRecorder::pressures()).
-static bool readPressures(int address, const CurveHeader &header, uint8_t *tenths) {
+// A series of the record at this address, all 0 when it holds none. False when nothing is over 0: for the pressures, the transducer gave
+// nothing (FlowRecorder::pressures()).
+static bool readSeries(int address, const CurveHeader &header, CurveSeries series, uint8_t *values) {
+  const bool held = header.flags & CURVE_SERIES_FLAG[series];
+  const int from = address + CURVE_HEADER_SIZE + curveSeriesStart(header.count, header.flags, series);
   bool some = false;
   for (uint8_t i = 0; i < header.count; i++) {
-    tenths[i] = flashRead(address + CURVE_HEADER_SIZE + 2 * header.count + i);
-    some = some || tenths[i] > 0;
+    values[i] = held ? flashRead(from + i) : 0;
+    some = some || values[i] > 0;
   }
   return some;
-}
-
-// The setpoints of the pressure of the same record: after the pressures, the weights and the levels of the pump, those it has. All 0
-// when it holds none.
-static void readSetpoints(int address, const CurveHeader &header, uint8_t *setpoints) {
-  const int from = address + recordSize(header.count, header.weighed, header.pressure, header.pump, false, false);
-  for (uint8_t i = 0; i < header.count; i++) {
-    setpoints[i] = header.setpoint ? flashRead(from + i) : 0;
-  }
 }
 
 uint8_t Journal::listCoffees(uint8_t minSeconds, uint16_t *addresses, uint8_t &newestSequence) const {
@@ -361,8 +340,8 @@ bool Journal::readCoffee(uint16_t address, JournalEntry &line, uint8_t *tenths, 
     return false;
   }
   count = header.count;
-  readSetpoints(address, header, setpoints);
-  return readPressures(address, header, tenths);
+  readSeries(address, header, SERIES_SETPOINT, setpoints);
+  return readSeries(address, header, SERIES_PRESSURE, tenths);
 }
 
 uint8_t Journal::curveCount() const {

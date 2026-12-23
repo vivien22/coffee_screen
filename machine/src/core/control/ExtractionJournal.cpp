@@ -60,8 +60,10 @@ void ExtractionJournal::closeCurve() {
   tail_ = false;
   changed_ = true;               // told again once the curve is in the flash
   recorder_.stop();
-  recorder_.appendExtras(entry_.weighed, entry_.pressure, true, true, true);
-  journal_.beginCurve(sequence_, recorder_.samples(), recorder_.count(), entry_.weighed, entry_.pressure, true, true, true);
+  const uint8_t flags = (uint8_t)((entry_.weighed ? CURVE_FLAG_WEIGHED : 0) | (entry_.pressure ? CURVE_FLAG_PRESSURE : 0) |
+                                  CURVE_FLAG_PUMP | CURVE_FLAG_SETPOINT | CURVE_FLAG_HEAT);
+  recorder_.appendExtras(flags);
+  journal_.beginCurve(sequence_, recorder_.samples(), recorder_.count(), flags);
 }
 
 void ExtractionJournal::setLastCal(uint8_t weight) {

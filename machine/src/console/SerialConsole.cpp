@@ -40,23 +40,17 @@ static const char NEWLINE[] = "\n";     // as consolePrintln()
 static const char NEWLINE[] = "\r\n";
 #endif
 
-// The sections of a CURVE line, in their order
-enum CurveSection : uint8_t {
-  CURVE_HEADER, CURVE_IN, CURVE_OUT_LABEL, CURVE_OUT, CURVE_PRESSURE_LABEL, CURVE_PRESSURE, CURVE_WEIGHT_LABEL, CURVE_WEIGHT,
-  CURVE_PUMP_LABEL, CURVE_PUMP, CURVE_SETPOINT_LABEL, CURVE_SETPOINT,
-  CURVE_TEMP_LABEL, CURVE_TEMP, CURVE_HEAT_LABEL, CURVE_HEAT, CURVE_NEWLINE, CURVE_OVER
-};
+// The lists of a CURVE line, in their order: In, Out, then the series the record has, in its order (storage/Journal.h)
+enum CurveColumn : uint8_t { COLUMN_HEADER, COLUMN_IN, COLUMN_OUT, COLUMN_SERIES, COLUMNS_END = COLUMN_SERIES + CURVE_SERIES };
+static const char *const SERIES_LABELS[] = {" | pressure ", " | weight ", " | pump ", " | setpoint ", " | temp ", " | heat "};
+static_assert(sizeof(SERIES_LABELS) / sizeof(SERIES_LABELS[0]) == CURVE_SERIES, "a label for every series");
 
-void CurveText::begin(uint8_t sequence, uint16_t count, const uint8_t *samples, bool weighed, bool pressure, bool pump, bool setpoint, bool heat) {
+void CurveText::begin(uint8_t sequence, uint16_t count, const uint8_t *samples, uint8_t flags) {
   sequence_ = sequence;
   count_ = count;
   samples_ = samples;
-  weighed_ = weighed;
-  pressure_ = pressure;
-  pump_ = pump;
-  setpoint_ = setpoint;
-  heat_ = heat;
-  section_ = CURVE_HEADER;
+  flags_ = flags;
+  column_ = COLUMN_HEADER;
   index_ = 0;
 }
 
@@ -65,135 +59,51 @@ void CurveText::begin(uint8_t sequence, uint16_t count, const uint8_t *samples, 
 // of g, the level of the pump at the end of each sample in %, the setpoint of the pressure at the end of each sample in tenths of bar, the
 // temperature at the end of each sample in TENTHS of C (0 = no reading), the power asked of the heater in %.
 bool CurveText::next(char *piece, size_t size) {
-  const uint16_t pressures = curvePressureCount(count_, pressure_);
-  const uint16_t weights = weighed_ ? curveWeightCount(count_) : 0;
-  for (;;) {
-    switch (section_) {
-      case CURVE_HEADER:
-        snprintf(piece, size, "CURVE #%u %lu ms %u | in ", (unsigned)sequence_, (unsigned long)CURVE_SAMPLE_MS, (unsigned)count_);
-        section_ = CURVE_IN;
-        index_ = 0;
-        return true;
-      case CURVE_IN:
-      case CURVE_OUT:
-        if (index_ < count_) {
-          const uint8_t side = section_ == CURVE_IN ? 0 : 1;
-          snprintf(piece, size, "%s%u", index_ > 0 ? "," : "", (unsigned)samples_[2 * index_ + side]);
-          index_++;
-          return true;
-        }
-        section_ = section_ == CURVE_IN ? CURVE_OUT_LABEL : CURVE_PRESSURE_LABEL;
-        break;
-      case CURVE_OUT_LABEL:
-        snprintf(piece, size, " | out ");
-        section_ = CURVE_OUT;
-        index_ = 0;
-        return true;
-      case CURVE_PRESSURE_LABEL:
-        section_ = pressure_ ? CURVE_PRESSURE : CURVE_WEIGHT_LABEL;
-        index_ = 0;
-        if (pressure_) {
-          snprintf(piece, size, " | pressure ");
-          return true;
-        }
-        break;
-      case CURVE_PRESSURE:
-        if (index_ < pressures) {
-          snprintf(piece, size, "%s%u", index_ > 0 ? "," : "", (unsigned)samples_[2 * count_ + index_]);
-          index_++;
-          return true;
-        }
-        section_ = CURVE_WEIGHT_LABEL;
-        break;
-      case CURVE_WEIGHT_LABEL:
-        section_ = weighed_ ? CURVE_WEIGHT : CURVE_PUMP_LABEL;
-        index_ = 0;
-        if (weighed_) {
-          snprintf(piece, size, " | weight ");
-          return true;
-        }
-        break;
-      case CURVE_WEIGHT:
-        if (index_ < weights) {
-          snprintf(piece, size, "%s%d", index_ > 0 ? "," : "", (int)(int8_t)samples_[2 * count_ + pressures + index_]);
-          index_++;
-          return true;
-        }
-        section_ = CURVE_PUMP_LABEL;
-        break;
-      case CURVE_PUMP_LABEL:
-        section_ = pump_ ? CURVE_PUMP : CURVE_SETPOINT_LABEL;
-        index_ = 0;
-        if (pump_) {
-          snprintf(piece, size, " | pump ");
-          return true;
-        }
-        break;
-      case CURVE_PUMP:
-        if (index_ < count_) {
-          snprintf(piece, size, "%s%u", index_ > 0 ? "," : "", (unsigned)samples_[2 * count_ + pressures + weights + index_]);
-          index_++;
-          return true;
-        }
-        section_ = CURVE_SETPOINT_LABEL;
-        break;
-      case CURVE_SETPOINT_LABEL:
-        section_ = setpoint_ ? CURVE_SETPOINT : CURVE_TEMP_LABEL;
-        index_ = 0;
-        if (setpoint_) {
-          snprintf(piece, size, " | setpoint ");
-          return true;
-        }
-        break;
-      case CURVE_SETPOINT:
-        if (index_ < count_) {
-          snprintf(piece, size, "%s%u", index_ > 0 ? "," : "", (unsigned)samples_[2 * count_ + pressures + weights + (pump_ ? count_ : 0) + index_]);
-          index_++;
-          return true;
-        }
-        section_ = CURVE_TEMP_LABEL;
-        break;
-      case CURVE_TEMP_LABEL:
-        section_ = heat_ ? CURVE_TEMP : CURVE_NEWLINE;
-        index_ = 0;
-        if (heat_) {
-          snprintf(piece, size, " | temp ");
-          return true;
-        }
-        break;
-      case CURVE_TEMP:
-      case CURVE_HEAT:
-        if (index_ < count_) {
-          const uint16_t start = curveDataBytes(count_, weighed_, pressure_, pump_, setpoint_);
-          unsigned value = samples_[start + (section_ == CURVE_HEAT ? count_ : 0) + index_];
-          if (section_ == CURVE_TEMP && value != 0) {
-            value = CURVE_TEMPERATURE_ZERO_C * 10 + value * 5;   // half degrees from 20 C, printed in tenths
-          }
-          snprintf(piece, size, "%s%u", index_ > 0 ? "," : "", value);
-          index_++;
-          return true;
-        }
-        section_ = section_ == CURVE_TEMP ? CURVE_HEAT_LABEL : CURVE_NEWLINE;
-        break;
-      case CURVE_HEAT_LABEL:
-        snprintf(piece, size, " | heat ");
-        section_ = CURVE_HEAT;
-        index_ = 0;
-        return true;
-      case CURVE_NEWLINE:
-        snprintf(piece, size, "%s", NEWLINE);
-        section_ = CURVE_OVER;
-        return true;
-      default:
-        return false;
-    }
+  if (column_ == COLUMNS_END) {
+    return false;
   }
+  if (column_ == COLUMN_HEADER) {
+    snprintf(piece, size, "CURVE #%u %lu ms %u | in ", (unsigned)sequence_, (unsigned long)CURVE_SAMPLE_MS, (unsigned)count_);
+    column_ = COLUMN_IN;
+    return true;
+  }
+
+  // The next number of the list
+  if (index_ < count_) {
+    int value;
+    if (column_ < COLUMN_SERIES) {
+      value = samples_[2 * index_ + (column_ - COLUMN_IN)];
+    } else {
+      const uint8_t series = (uint8_t)(column_ - COLUMN_SERIES);
+      value = samples_[curveSeriesStart(count_, flags_, series) + index_];
+      if (series == SERIES_WEIGHT) {
+        value = (int8_t)value;   // it goes down too
+      } else if (series == SERIES_TEMPERATURE && value != 0) {
+        value = CURVE_TEMPERATURE_ZERO_C * 10 + value * 5;   // half degrees from 20 C, printed in tenths
+      }
+    }
+    snprintf(piece, size, "%s%d", index_ > 0 ? "," : "", value);
+    index_++;
+    return true;
+  }
+
+  // The list is over: the label of the next one the record has, or the newline
+  index_ = 0;
+  column_++;
+  if (column_ == COLUMN_OUT) {
+    snprintf(piece, size, " | out ");
+    return true;
+  }
+  while (column_ < COLUMNS_END && !(flags_ & CURVE_SERIES_FLAG[column_ - COLUMN_SERIES])) {
+    column_++;
+  }
+  snprintf(piece, size, "%s", column_ < COLUMNS_END ? SERIES_LABELS[column_ - COLUMN_SERIES] : NEWLINE);
+  return true;
 }
 
-void SerialConsole::printCurve(uint8_t sequence, uint16_t count, const uint8_t *samples, bool weighed, bool pressure, bool pump, bool setpoint,
-                               bool heat) {
+void SerialConsole::printCurve(uint8_t sequence, uint16_t count, const uint8_t *samples, uint8_t flags) {
   CurveText curve;
-  curve.begin(sequence, count, samples, weighed, pressure, pump, setpoint, heat);
+  curve.begin(sequence, count, samples, flags);
   Pieces out;
   char piece[40];   // the longest piece, the header "CURVE #255 500 ms 180 | in ", is 27 characters
   while (curve.next(piece, sizeof(piece))) {
@@ -274,10 +184,10 @@ bool SerialConsole::nextJournalPiece(char *piece, size_t size) {
           // one pass kept the loop 225 ms. Such an entry gives an empty piece, the next pass goes on (fillJournalOut() counts the time).
           JournalEntry entry;
           uint16_t count = 0;
-          bool weighed = false, pressure = false, pump = false, setpoint = false, heat = false;
+          uint8_t flags = 0;
           platformTrace(TRACE_JOURNAL_READ);
-          if (readAsAsked(journalAge_, entry) && journal_->readCurve(entry.sequence, curveSamples, count, &weighed, &pressure, &pump, &setpoint, &heat)) {
-            curve_.begin(entry.sequence, count, curveSamples, weighed, pressure, pump, setpoint, heat);
+          if (readAsAsked(journalAge_, entry) && journal_->readCurve(entry.sequence, curveSamples, count, &flags)) {
+            curve_.begin(entry.sequence, count, curveSamples, flags);
             curveActive_ = true;
           }
           journalAge_++;

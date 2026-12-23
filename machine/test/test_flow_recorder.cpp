@@ -5,6 +5,7 @@
 #include <cstring>
 #include <vector>
 #include "src/core/control/FlowRecorder.h"
+#include "CurveFlags.h"
 #include "TestSupport.h"
 
 // The weight of a weighed extraction: changes in tenths of g, appended after the In / Out samples
@@ -19,10 +20,10 @@ static void weight() {
   g = -30.0f; r.update(5 * CURVE_SAMPLE_MS, 3.0f, 0.0f, &g);     // a jump: spread over the next samples
   r.update(6 * CURVE_SAMPLE_MS, 3.0f, 0.0f, &g);
   r.stop();
-  r.appendExtras(true, false);
+  r.appendExtras(curveFlags(true, false));
   const int8_t *w = (const int8_t *)(r.samples() + 2 * r.count());
   CHECK(r.count() == 6 && w[0] == 0 && w[1] == 27 && w[2] == 0 && w[3] == -12 && w[4] == -127 && w[5] == -127);
-  CHECK(curveWeightCount(120) == 120 && curveWeightCount(CURVE_SAMPLES) == CURVE_SAMPLES);   // every sample
+  CHECK(curveDataBytes(120, CURVE_FLAG_WEIGHED) == 3 * 120 && curveDataBytes(CURVE_SAMPLES, CURVE_FLAG_WEIGHED) == 3 * CURVE_SAMPLES);   // every sample
 }
 
 // The pressure: one byte per sample, tenths of bar at its end, appended after the In / Out samples, before the weight
@@ -36,18 +37,18 @@ static void pressure() {
   bar = 40.0f; r.update(4 * CURVE_SAMPLE_MS, 3.0f, 0.0f, &g, &bar);    // over a byte: 25.5
   r.update(5 * CURVE_SAMPLE_MS, 3.0f, 0.0f, &g, nullptr);              // no transducer: 0
   r.stop();
-  r.appendExtras(true, true);
+  r.appendExtras(curveFlags(true, true));
   const uint8_t *p = r.samples() + 2 * r.count();
   CHECK(r.count() == 5 && p[0] == 0 && p[1] == 93 && p[2] == 0 && p[3] == 255 && p[4] == 0);
-  const int8_t *w = (const int8_t *)(p + curvePressureCount(5));
+  const int8_t *w = (const int8_t *)(p + 5);
   CHECK(w[0] == 10 && w[1] == 20 && w[2] == 0);
   // the records of variable length keep the pressure and the weight of every sample, up to the last one
-  CHECK(curvePressureCount(CURVE_SAMPLES) == CURVE_SAMPLES && curvePressureCount(50, false) == 0);
+  CHECK(curveDataBytes(CURVE_SAMPLES, CURVE_FLAG_PRESSURE) == 3 * CURVE_SAMPLES && curveDataBytes(50, 0) == 2 * 50);
   FlowRecorder full;
   full.begin(0);
   for (int i = 1; i <= CURVE_SAMPLES + 5; i++) { g = (float)i; bar = 9.0f; full.update(i * CURVE_SAMPLE_MS, i * 0.5f, 0.0f, &g, &bar); }
   full.stop();
-  full.appendExtras(true, true);
+  full.appendExtras(curveFlags(true, true));
   const uint8_t *fp = full.samples() + 2 * CURVE_SAMPLES;
   CHECK(full.count() == CURVE_SAMPLES && fp[0] == 90 && fp[CURVE_SAMPLES - 1] == 90);
   CHECK(fp[CURVE_SAMPLES] == 10 && fp[2 * CURVE_SAMPLES - 1] == 10);   // the weight: +1 g each sample, to the last
@@ -62,10 +63,10 @@ static void pump() {
   r.update(2 * CURVE_SAMPLE_MS, 2.0f, 0.0f, &g, &bar, 42);
   r.update(3 * CURVE_SAMPLE_MS, 2.0f, 0.0f, &g, &bar, 0);
   r.stop();
-  r.appendExtras(true, true, true);
+  r.appendExtras(curveFlags(true, true, true));
   const uint8_t *p = r.samples() + 2 * r.count() + 2 * r.count();   // after the pressure and the weight
   CHECK(p[0] == 100 && p[1] == 42 && p[2] == 0);
-  r.appendExtras(false, false, true);                                 // alone: right after In / Out
+  r.appendExtras(curveFlags(false, false, true));                                 // alone: right after In / Out
   CHECK(r.samples()[6] == 100 && r.samples()[7] == 42 && r.samples()[8] == 0);
 }
 
@@ -78,10 +79,10 @@ static void setpoint() {
   r.update(2 * CURVE_SAMPLE_MS, 2.0f, 0.0f, &g, &bar, 42, &sp2);
   r.update(3 * CURVE_SAMPLE_MS, 2.0f, 0.0f, &g, &bar, 0, nullptr);
   r.stop();
-  r.appendExtras(true, true, true, true);
+  r.appendExtras(curveFlags(true, true, true, true));
   const uint8_t *s = r.samples() + 2 * r.count() + 3 * r.count();   // after the pressure, the weight and the pump
   CHECK(s[0] == 90 && s[1] == 45 && s[2] == 0);
-  r.appendExtras(false, false, false, true);                          // alone: right after In / Out
+  r.appendExtras(curveFlags(false, false, false, true));                          // alone: right after In / Out
   CHECK(r.samples()[6] == 90 && r.samples()[7] == 45 && r.samples()[8] == 0);
 }
 
@@ -93,7 +94,7 @@ static void heat() {
   r.update(CURVE_SAMPLE_MS, 1.0f, 0.0f, nullptr, nullptr, 0, nullptr, &c, 55);
   r.update(2 * CURVE_SAMPLE_MS, 2.0f, 0.0f, nullptr, nullptr, 0, nullptr, nullptr, 0);
   r.stop();
-  r.appendExtras(false, false, true, true, true);
+  r.appendExtras(curveFlags(false, false, true, true, true));
   CHECK(r.samples()[8] == 147 && r.samples()[9] == 0 && r.samples()[10] == 55 && r.samples()[11] == 0);
 }
 
@@ -113,7 +114,7 @@ static void versionOfTheSamples() {
       CHECK(r->version() == seen.back());
     }
     r->stop();
-    r->appendExtras(true, true, true);
+    r->appendExtras(curveFlags(true, true, true));
     CHECK(r->version() == seen.back());
   }
   std::sort(seen.begin(), seen.end());
@@ -136,7 +137,7 @@ static void pressuresForTheScreen() {
   CHECK(r.count() == 5 && r.pressures() && memcmp(r.pressures(), expected, 5) == 0);
   const uint8_t *before = r.pressures();
   r.stop();
-  r.appendExtras(true, true, true, true, true);
+  r.appendExtras(curveFlags(true, true, true, true, true));
   CHECK(r.pressures() != before && memcmp(r.pressures(), expected, 5) == 0);
 
   // the next curve starts without any
@@ -145,7 +146,7 @@ static void pressuresForTheScreen() {
   r.update(10000 + CURVE_SAMPLE_MS, 1.0f, 0.0f, &g, &bar);
   CHECK(r.pressures() == before && r.pressures()[0] == 34);             // in their own place again
   // a line without the pressure: the other values take its place, there is nothing to show
-  r.appendExtras(true, false, true);
+  r.appendExtras(curveFlags(true, false, true));
   CHECK(r.pressures() == nullptr);
 
   // no transducer
@@ -168,7 +169,7 @@ static void setpointsForTheScreen() {
       if (i < 2) CHECK(r.setpoints() == nullptr);                       // no phase has regulated the pressure yet
     }
     CHECK(r.setpoints() && memcmp(r.setpoints(), expected, 5) == 0);
-    r.appendExtras(weighed, pressure, pump, true, true);
+    r.appendExtras(curveFlags(weighed, pressure, pump, true, true));
     CHECK(r.setpoints() && memcmp(r.setpoints(), expected, 5) == 0);
     CHECK(r.setpoints() == r.samples() + 5 * (2 + weighed + pressure + pump));
     r.begin(10000);
@@ -178,7 +179,7 @@ static void setpointsForTheScreen() {
   dropped.begin(0);
   const float nine = 9.0f;
   dropped.update(CURVE_SAMPLE_MS, 1.0f, 0.0f, nullptr, &nine, 100, &nine);
-  dropped.appendExtras(false, true, true);                              // not kept
+  dropped.appendExtras(curveFlags(false, true, true));                              // not kept
   CHECK(dropped.setpoints() == nullptr && dropped.pressures());
 }
 

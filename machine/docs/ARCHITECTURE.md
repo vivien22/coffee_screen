@@ -298,7 +298,10 @@ Facts about the code as it stands; the port itself is not designed here.
   journal line;
 - `platformTrace()` and `storage/BootLog`: where the loop was when the watchdog reset the board;
 - the blocking block operations of the data flash, and everything built around them: one per pass, `flashQuiet()`,
-  `snapshotStale()`, `animating()`, the writes before the pump;
+  `snapshotStale()`, `animating()`, the writes before the pump. ONE condition is KEPT at the port: no write while the pump may have to
+  stop (`flashQuiet()`, and so the writes of a start before the pump). On an ESP32 a write or an erase of the INTERNAL flash suspends the
+  flash cache: code that runs from the flash stalls on both cores, whichever task writes (**to confirm in the Espressif
+  documentation**, not verified). The others (one block per pass, `animating()`, `snapshotStale()`) can be reconsidered;
 - the past coffees read a step per pass (`PastCoffees::step()`: the list, then one coffee) and drawn in a later one (`pastReadNow_`), and
   the two cases of `snapshotStale()` that go with long drawings: what ran has just stopped with a curve, a past coffee read or closed;
 - the drawings kept in separate passes: the whole ring alone in its pass (`ProgressRing::changesAtOnce()`), the row that is left after the
@@ -327,3 +330,18 @@ Facts about the code as it stands; the port itself is not designed here.
 **What is still a direct call across the sides**, all in `CoffeeMachine`: the steps of the pass themselves; `ui_.animating()` (the
 flash waits for the screen); `ui_.validateDraft()` and `ui_.settingsReplaced()` (`ConsoleHost`); and the values `ConsoleRequests`
 returns at once (accepted / refused, the zero of the transducer, status lines; the learned values are published, see section 3).
+
+**To do at the port, found by the review of 2026-12-23:**
+
+- **The result of a write is read from globals.** `flashWriteFailed()` is read after the write in `ExtractionJournal.cpp` and
+  `ShotLearning.cpp` (and inside `storage/`: `Journal.cpp`, `BootLog.cpp`, `StorageScheduler.cpp`); `flashFailures()` is compared before and
+  after in `ConsoleCommands.cpp` (and `StorageScheduler.cpp`). Correct only with synchronous writes in one loop: to become return values.
+- **`PastCoffees` keeps addresses of the data flash**, given by `Journal::listCoffees()` and handed back to `Journal::readCoffee()` as opaque
+  handles: the sequence number of the coffee can replace them.
+- **The text of the journal can only leave through the USB.** `SerialConsole::nextJournalPiece()` is private, and `continueJournal()` writes
+  to `Serial` itself, beside `ConsoleOut`: lift the text maker out, and give `ConsoleOut` a destination.
+- **Interrupts outside `hw/platform/`.** `CJMCU111.cpp` calls `attachInterrupt()` and decodes in the interrupt; `CJMCU111` and `FlowSensor`
+  protect the data they share with it by `noInterrupts()`, which masks one core only on a dual-core ESP32: a "take the counts" function of
+  the platform, like `platformPressureTake()`.
+- **The probe (MAX31865) and the screen share one SPI bus**, and `drawArc()` holds its transaction for the whole ring (about 30 ms): with two
+  tasks the control would wait for the drawing. A second SPI bus or shorter transactions, to decide with the board.
