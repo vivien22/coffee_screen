@@ -56,6 +56,7 @@ enum PhaseTag : uint8_t {
   , PHASE_TAG_WEIGHT             // the same for a measured weight: the value is in TENTHS of g (an int16_t, can be negative), "36.4 g" 
   , PHASE_TAG_TENTHS             // the same for a volume counted in ml: the value is in TENTHS of ml, "36.5 ml" (what an extraction has counted)
   , PHASE_TAG_BATTERY            // no tag, the unit is "%": the battery of the scale (volume field)
+  , PHASE_TAG_ERROR              // never given: what the temperature field remembers while it holds "ERR" (drawTemperatureError())
 };
 
 // Initialize the screen and fill it with the background color.
@@ -120,7 +121,7 @@ void drawSteamTemperature(double value, bool error);
 
 // Draw one value: its zone is erased, then the value and its unit are drawn
 void drawTemperature(double value, TextSize size);
-// Temperature sensor fault: "ERR" replaces the value and its unit
+// Temperature sensor fault: "ERR" replaces the value and its unit. Nothing is drawn when the field holds it already.
 void drawTemperatureError();
 // tag: top right of the field, above the unit (PHASE_TAG_PREINFUSION in the volume field).
 // redrawTag false: only the number and its unit are erased and redrawn, the tag already on the

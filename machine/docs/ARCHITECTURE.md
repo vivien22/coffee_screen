@@ -89,7 +89,7 @@ never calls the interface. Its public members are the only way in: the requests 
 | `input_` | `ui/UserInput` | encoder, select and start buttons, steam switch; what a gesture MEANS (a `UserEvent`), the settings mode (navigation or edit) and its state |
 | `editor_` | `ui/ParameterEditor` | the DRAFT of the settings, the parameter selected, the cycle, the limits, the entry of CAL |
 | `screen_` | `display/ScreenController` | what is shown and when it is redrawn; reads the draft through `display/DraftView.h`, never changes it |
-| `panel_` | `ui/ParameterPanel` | a change of the draft that the screen animates: the editor first, then the screen told; follows the modes of the snapshot |
+| `panel_` | `ui/ParameterPanel` | a change of the draft that the screen animates: the editor first, then the screen told; makes the screen follow the modes of the snapshot (the steaming mode and the cooldown shown are asked of the screen, not kept) |
 | `feed_` | `ui/ScreenFeed` | the screen fed by the snapshot; keeps what only the screen needs between passes (the result kept a moment, the arc of the drops...) |
 
 It decides what each gesture does (`userEvent()`), reads ONLY the snapshot and its draft, and asks the control through
@@ -229,6 +229,10 @@ the sensors started under it (ending with the first snapshot), the first screen.
   `MachineControl` called from `CoffeeMachine::update()` at its place in the order.
 - **A new value the screen (or the console) needs**: one field of `MachineSnapshot`, filled in `takeSnapshot()`, once. Add it to
   the comparison of `snapshot()` in `test_machine`. Do not give the interface a module to read.
+- **A new page of the screen** (as the profile screen): a value of `ScreenController::page()` at its rank, its drawing in `drawNewScreen()`,
+  its step in `update()`, and `canDraw()` if the rows are drawn on it.
+- **A new content of the volume field** (as the weight or the battery of the scale): one line of `ScreenController::volumeContent()`, at its
+  rank, with its tag (which says the unit).
 - **A new once-only event** towards the interface: a count in the snapshot (and its time if it is shown from then), compared by
   the reader with the count it handled last. Not a call from the control.
 - **A new gesture**: its meaning in `UserInput` (a `UserEventType`), what it does in `UserInterface::userEvent()`; if the machine
@@ -239,7 +243,8 @@ the sensors started under it (ending with the first snapshot), the first screen.
   `consoleStart()` first. The format of the lines is read by the bridge, the journal page and the app: change all sides together.
 - **A new setting**: the field and its logic in `model/Settings` (per profile: `ProfileValues`); its place and its validation in
   `storage/SettingsStore` (a new layout: change `SETTINGS_MAGIC`, there is no migration); on the screen, the cycle and the limits in
-  `ui/ParameterEditor` and its drawing; for the phone, its name and limits in `console/RemoteSettings`. The control reads it in
+  `ui/ParameterEditor`, what its row shows in `ScreenController::lookOf()` (`render()` and the fades both draw that look, with
+  `drawContent()`), its row in `rowOf()` and `dirtyOfSetting()`; for the phone, its name and limits in `console/RemoteSettings`. The control reads it in
   `settings_`. A value the machine LEARNS is not a setting: it goes to `ShotLearning` and has its own place in the flash.
 - **A new sensor**: its pins in `config/Pins.h`, what is board specific in `platform/`, its driver in `drivers/`, owned by
   `MachineControl`. If profiles need it, one more `ProfileSensor` bit, so that the menu only lists what the machine can run.
@@ -249,6 +254,24 @@ the sensors started under it (ending with the first snapshot), the first screen.
   seen through a small interface declared in `storage/` (as `JournalWrites`, `LearnedWrites`) if its owner is in `control/`. Bytes
   go through `flashWrite()` of `storage/Flash` (build the ranges, one call), never `EEPROM.put/update`.
 - **A new dependency between two folders**: change the table of `tools/check_layers.sh` and say why on its line.
+- **A new mode, or anything new that runs**: every function of the table below asks "does something run?" for its own purpose. Go through
+  them one by one.
+
+### Who asks whether something runs
+
+The answers differ on purpose: do not merge these functions. X: the function says "not now" in that case. "Runs" is `isActive()`:
+an extraction (its wait and its pause included), a flush, a warm up.
+
+| Function | Runs | Drops counted (`settlePending`) | Steaming | Cooldown | Calibration | No-water error | Standby | What it protects, and why it differs |
+|---|---|---|---|---|---|---|---|---|
+| `MachineControl::flashQuiet()` | X | | | X | X | | | The stop of the pump: only what may have the pump on. The drops and the steaming mode have it off: a block may be written. |
+| `MachineControl::busy()` | X, or ran in the last snapshot | X | X | X | | | | What the console starts (valve by hand, calibration): the end of what ran must be shown first. Not the calibration, which its callers ask for themselves. |
+| `MachineControl::valveTaken()` | X | X | X | X | X | overpressure lock only | | The valve held by hand: `busy()`, the calibration (it owns the valve) and the lock after an overpressure. |
+| `MachineControl::startCalibration()` | X | X | X | X | X | X, not a pause (it runs) | X | The pump against a closed valve: nothing else may be going on, not even an error to be cleared. |
+| `MachineControl::tareAsked()` | X | X | X | X | | X | | A weight that is being counted must not jump. A calibration is not looked at. It also wants a scale. |
+| `MachineControl::readPastCoffee()` | X, or ran in the last snapshot | X | X | X | X | | X | A long reading, and a screen that something else takes: the past coffees are closed. It also waits for the journal to be written. |
+| `ConsoleCommands::busy()` | X | X | X | X | X | | | A setting changed by the phone. On the snapshot: the console has nothing else, and the control checks again what it starts. |
+| `UserInterface::atRest()` (false) | X | | | | | X | | What a gesture may set or start. On the snapshot. The steaming mode, the cooldown and the drops are asked apart by the gestures they concern (`steamingOrCooldown()`, `settlePending`). |
 
 ## 6. How the tests reach the firmware
 

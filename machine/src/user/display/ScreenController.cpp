@@ -14,7 +14,6 @@ void ScreenController::begin(const DraftView &draft) {
   setVolume(draft_->readyVolume());
   durationShown_ = draft_->readyDuration();
   temperatureShown_ = 0.0;
-  temperatureErrorShown_ = false;   // the screen is filled again by beginDisplay()
   dirty_ = DIRTY_ALL_VALUES;
 
   beginDisplay();
@@ -54,14 +53,10 @@ void ScreenController::show() {
 
 // The screen is going to be replaced (steaming, standby): the old one must not be drawn on any more, and nothing of the new one may be
 // drawn while the old one is lit. The standby picture is not to be drawn over either.
+// The profile screen replaces the usual one: what changes meanwhile is drawn when it comes back (in full).
 bool ScreenController::canDraw() const {
-  if (standbyShown_) {
-    return false;
-  }
-  if (profileScreen_) {
-    return false;   // the profile screen replaces the usual one: what changes meanwhile is drawn when it comes back (in full)
-  }
-  return backlight_.phase() != BacklightFade::OUT;
+  const Page current = page();
+  return (current == PAGE_STEAMING || current == PAGE_MAIN) && backlight_.phase() != BacklightFade::OUT;
 }
 
 // A big change of the screen. The state (steaming_, standbyShown_...) is already the new one. The backlight fades out, update() draws the new
@@ -87,16 +82,17 @@ void ScreenController::changeScreen(bool fast) {
 
 // The screen as the state describes it, over a cleared screen
 void ScreenController::drawNewScreen() {
-  if (standbyShown_) {
+  const Page wanted = page();
+  if (wanted == PAGE_STANDBY) {
     showStandbyPicture();
     return;
   }
   clearScreen();
-  if (profileScreen_) {
+  if (wanted == PAGE_PROFILE) {
     profile_.draw();
-    return;
+  } else {
+    redrawScreen();
   }
-  redrawScreen();
 }
 
 // The standby: the picture replaces the screen. What changes meanwhile (the temperature...) only marks the fields
@@ -130,17 +126,17 @@ void ScreenController::standbyScreenOff() {
 // The screen in full: the icons, the drop (as it is: the no-water error may be blinking) and every field, or the steaming
 // temperature alone.
 void ScreenController::redrawScreen() {
-  if (steamScreen()) {
+  const bool steam = page() == PAGE_STEAMING;
+  if (steam) {
     drawSteamIcon();   // the thermometer stays
   } else {
     drawFixedParts();
   }
   topShown_ = TOP_TEMPERATURE;      // its icons have just been drawn; what else is wanted comes over them, below
   graph_.erased();
-  dirty_ = steamScreen() ? (DIRTY_TEMPERATURE | DIRTY_HEATER) : (DIRTY_ALL_VALUES | DIRTY_HEATER);
+  dirty_ = steam ? (DIRTY_TEMPERATURE | DIRTY_HEATER) : (DIRTY_ALL_VALUES | DIRTY_HEATER);
   dirty_ |= DIRTY_PRESSURE;
   ring_.redrawn();                  // the ring is drawn again as it is wanted (the screen was cleared, or the ring is not on it)
-  temperatureErrorShown_ = false;   // ERR is gone with the rest of the screen
   temperatureKey_ = -1;             // the live temperature is drawn again at once
   volumeRoll_ = DigitRoll();             // the fields are drawn as they are: no roll goes on
   durationRoll_ = DigitRoll();
@@ -149,7 +145,7 @@ void ScreenController::redrawScreen() {
   }
   updateTop();
   render(lastNow_);
-  if (!steamScreen()) {
+  if (!steam) {
     stepRing(255);
   }
 }
@@ -206,11 +202,12 @@ void ScreenController::update(uint32_t now) {
   if (backlight_.phase() == BacklightFade::OUT) {
     return;             // the old screen is going dark: nothing is drawn on it
   }
-  if (standbyShown_) {
+  const Page current = page();
+  if (current == PAGE_STANDBY) {
     return;   // the picture of the standby is on the screen: nothing is drawn over it
   }
 
-  if (profileScreen_) {   // the profile screen: its numbers scroll, then the name comes; long enough after the last one the usual screen comes back
+  if (current == PAGE_PROFILE) {   // the profile screen: its numbers scroll, then the name comes; long enough after the last one the usual screen comes back
     if (profile_.over(now)) {
       leaveProfileScreen();
     } else {
@@ -219,7 +216,7 @@ void ScreenController::update(uint32_t now) {
     return;
   }
 
-  if (steamScreen()) {   // the temperature alone: no tag, no drop
+  if (current == PAGE_STEAMING) {   // the temperature alone: no tag, no drop
     if (steamSetpointShown_ && (int32_t)(now - steamSetpointUntil_) >= 0) {
       const RowLook before = lookOf(ROW_TEMPERATURE, shown_);
       steamSetpointShown_ = false;      // the setpoint was shown long enough: the measured temperature (or ERR) comes back
@@ -453,9 +450,6 @@ void ScreenController::activate(ActiveParameter next, bool animate) {
       volumeRoll_ = DigitRoll();
     } else if (row == ROW_DURATION) {
       durationRoll_ = DigitRoll();
-    }
-    if (row == ROW_TEMPERATURE) {
-      temperatureErrorShown_ = false;   // "ERR" is drawn again if it is what the row shows
     }
     // The row of the parameter that was selected goes back to its normal size at once: the eye follows the new parameter
     const bool left = row == rowOf(previous) && row != rowOf(next);
@@ -744,8 +738,7 @@ void ScreenController::render(uint32_t now) {
   dirty_ = DIRTY_NONE;
   if (steamScreen()) {   // the temperature alone, and the heater dot
     if (dirty & DIRTY_TEMPERATURE) {
-      const bool error = temperatureError_ && !steamSetpointShown_;
-      drawSteamTemperature(temperatureShown_, error);
+      drawContent(ROW_TEMPERATURE, lookOf(ROW_TEMPERATURE, shown_), true);
     }
     if (dirty & (DIRTY_HEATER | DIRTY_TEMPERATURE)) {   // after the temperature: its zone can erase the edge of the dot
       drawHeaterIndicator(heaterShown_, true);
@@ -779,73 +772,41 @@ void ScreenController::render(uint32_t now) {
     dirty &= ~DIRTY_HEATER;
   }
 
-  if ((dirty & DIRTY_TEMPERATURE) && temperatureError_ && shown_ != PARAMETER_TEMPERATURE) {
-    // "ERR" erases its zone before it is drawn: it is drawn again only if something else was drawn there since,
-    // not each time the field is marked dirty without a change (a change to the next parameter)
-    if (!temperatureErrorShown_) {
-      drawTemperatureError();
-      temperatureErrorShown_ = true;
-    }
-  } else if (dirty & DIRTY_TEMPERATURE) {
-    drawTemperature(temperatureShown_, shown_ == PARAMETER_TEMPERATURE ? TEXT_SIZE_LARGE : TEXT_SIZE_SMALL);
-    temperatureErrorShown_ = false;
+  if (dirty & DIRTY_TEMPERATURE) {
+    drawContent(ROW_TEMPERATURE, lookOf(ROW_TEMPERATURE, shown_), true);
   }
   if (dirty & (DIRTY_VOLUME | DIRTY_VOLUME_NUMBER)) {
     // The tag is redrawn only if the whole field is dirty (not when only the number changed).
     const bool redrawTag = (dirty & DIRTY_VOLUME) != 0;
-
-    // While the pre-infusion volume (or the cup weight of the calibration) is selected, the field shows that
-    // setting (large digits, with its tag).
-    // Otherwise it shows the volume (or the countdown of the pre-infusion volume).
-    if (shown_ == PARAMETER_PREINFUSION) {
-      volumeRoll_ = DigitRoll();   // a setting is drawn as it is: its number does not roll
-      drawPreinfusionSetting(settings().usedPreinfusion(), redrawTag);   // "Off", "Auto" or the volume
-    } else if (shown_ == PARAMETER_WARM) {
-      volumeRoll_ = DigitRoll();
-      drawVolume(settings().warm, TEXT_SIZE_LARGE, PHASE_TAG_WARM, redrawTag);
-    } else if (shown_ == PARAMETER_FLOW_LIMIT) {
-      volumeRoll_ = DigitRoll();
-      drawFlowLimit(settings().usedFlowLimit(), redrawTag);
-    } else if (shown_ == PARAMETER_CALIBRATION) {
-      volumeRoll_ = DigitRoll();
-      drawVolume(draft_->calibrationValue(), TEXT_SIZE_LARGE, PHASE_TAG_CALIBRATION, redrawTag);   // the weight of the cup
-    } else if (!redrawTag && volumeRoll_.requested()) {
+    const RowLook look = lookOf(ROW_VOLUME, shown_);
+    if (look.kind == LOOK_VALUE && !redrawTag && volumeRoll_.requested()) {   // (the number of a setting does not roll)
       // A new number during an extraction: it rolls. The screen shows the old one until the first frame.
       int16_t finished;
       if (volumeRoll_.start(now, ROLL_VOLUME_MS, finished)) {
-        drawVolumeValue(finished, false, DISPLAY_ROLL_DONE);
+        drawVolumeValue(finished, DISPLAY_ROLL_DONE);
       }
       if (!volumeRoll_.active()) {
-        drawVolumeValue(volumeShown_, false, DISPLAY_ROLL_DONE);
+        drawVolumeValue(volumeShown_, DISPLAY_ROLL_DONE);
       }
     } else {
       volumeRoll_ = DigitRoll();
-      drawVolumeValue(volumeShown_, redrawTag, DISPLAY_ROLL_DONE);
+      drawContent(ROW_VOLUME, look, redrawTag);
     }
   }
   if (dirty & (DIRTY_DURATION | DIRTY_DURATION_NUMBER)) {
-    // The tag is redrawn only if the whole field is dirty (not when only the number changed).
-    const bool redrawTag = (dirty & DIRTY_DURATION) != 0;
-
-    // While the wait or flush time is selected, the field shows that setting (large digits, with its tag).
-    // Otherwise it shows the duration of the extraction (or the countdown of the wait or of the flush).
-    if (shown_ == PARAMETER_PREINFUSION_WAIT) {
-      durationRoll_ = DigitRoll();
-      drawDuration(settings().usedWait(), TEXT_SIZE_LARGE, PHASE_TAG_PREINFUSION_WAIT, redrawTag);
-    } else if (shown_ == PARAMETER_FLUSH) {
-      durationRoll_ = DigitRoll();
-      drawDuration(settings().flush, TEXT_SIZE_LARGE, PHASE_TAG_FLUSH, redrawTag);
-    } else if (!redrawTag && durationRoll_.requested()) {
+    const bool redrawTag = (dirty & DIRTY_DURATION) != 0;   // (as for the volume)
+    const RowLook look = lookOf(ROW_DURATION, shown_);
+    if (look.kind == LOOK_VALUE && !redrawTag && durationRoll_.requested()) {
       int16_t finished;
       if (durationRoll_.start(now, ROLL_DURATION_MS, finished)) {
-        drawDurationValue(finished, false, DISPLAY_ROLL_DONE);
+        drawDurationValue(finished, DISPLAY_ROLL_DONE);
       }
       if (!durationRoll_.active()) {
-        drawDurationValue(durationShown_, false, DISPLAY_ROLL_DONE);
+        drawDurationValue(durationShown_, DISPLAY_ROLL_DONE);
       }
     } else {
       durationRoll_ = DigitRoll();
-      drawDurationValue(durationShown_, redrawTag, DISPLAY_ROLL_DONE);
+      drawContent(ROW_DURATION, look, redrawTag);
     }
   }
   // The blinking tag, after the duration: it also gives the right state to a tag just redrawn. Not while the duration row shows a setting
@@ -908,7 +869,6 @@ void ScreenController::setCompact(bool compact) {
   }
   compact_ = compact;
   fade_[ROW_TEMPERATURE] = Fade();   // a fade of the big temperature does not go on in the small row (nor the other way)
-  temperatureErrorShown_ = false;
   temperatureKey_ = -1;
   pressureKey_ = -2;                 // drawn again at once
   const Top wanted = topWanted(shown_);
@@ -970,7 +930,6 @@ void ScreenController::showTop(Top top) {
   } else {
     graph_.erased();
     drawCompactIcons(top == TOP_COMPACT);
-    temperatureErrorShown_ = false;
     dirty_ |= DIRTY_TEMPERATURE | DIRTY_HEATER;
   }
   topShown_ = top;
@@ -995,13 +954,14 @@ void ScreenController::makeRoomFor(Row row, const RowLook &look) {
 // ------------------------------------------------------------
 // Rolling digits
 
-// The volume field as it shows the extraction (see render()), with the progress of a roll
-void ScreenController::drawVolumeValue(int16_t value, bool redrawTag, uint8_t progress) {
-  drawVolume(volumeField(value), shown_ == PARAMETER_VOLUME && !timeBeingSet(shown_) ? TEXT_SIZE_LARGE : TEXT_SIZE_SMALL, volumeTag(), redrawTag, progress);
+// The number of the extraction in the volume field, with the progress of a roll (the tag on the screen is kept)
+void ScreenController::drawVolumeValue(int16_t value, uint8_t progress) {
+  const VolumeContent content = volumeContent(value);
+  drawVolume(content.number, shown_ == PARAMETER_VOLUME && !timeBeingSet(shown_) ? TEXT_SIZE_LARGE : TEXT_SIZE_SMALL, content.tag, false, progress);
 }
 
-void ScreenController::drawDurationValue(int16_t value, bool redrawTag, uint8_t progress) {
-  drawDuration(value, durationSize(shown_), durationTagShown_, redrawTag, progress);
+void ScreenController::drawDurationValue(int16_t value, uint8_t progress) {
+  drawDuration(value, durationSize(shown_), durationTagShown_, false, progress);
 }
 
 // "Time": the volume stays in large digits as with the other profiles; the duration takes them only while it is being set
@@ -1017,17 +977,18 @@ TextSize ScreenController::durationSize(ActiveParameter active) const {
 void ScreenController::stepRolls(uint32_t now) {
   uint8_t progress;
   if (volumeRoll_.frame(now, ROLL_VOLUME_MS, progress)) {
-    drawVolumeValue(volumeShown_, false, progress);
+    drawVolumeValue(volumeShown_, progress);
   }
   if (durationRoll_.frame(now, ROLL_DURATION_MS, progress)) {
-    drawDurationValue(durationShown_, false, progress);
+    drawDurationValue(durationShown_, progress);
   }
 }
 
 // ------------------------------------------------------------
 // Change of parameter: the rows fade out, then in
 
-// What a row shows when the parameter 'active' is selected (see render())
+// What a row shows when the parameter 'active' is selected: the one place that says it, for render() and for the fades. The parameter
+// itself while it is being set (large digits, with its tag), else the values of the machine.
 ScreenController::RowLook ScreenController::lookOf(Row row, ActiveParameter active) const {
   RowLook look;
   if (row == ROW_TEMPERATURE && steamScreen()) {
@@ -1054,7 +1015,8 @@ ScreenController::RowLook ScreenController::lookOf(Row row, ActiveParameter acti
     } else if (active == PARAMETER_CALIBRATION) {
       look.kind = LOOK_CALIBRATION; look.size = TEXT_SIZE_LARGE; look.tag = PHASE_TAG_CALIBRATION; look.value = draft_->calibrationValue();
     } else {
-      look.size = active == PARAMETER_VOLUME && !timeBeingSet(active) ? TEXT_SIZE_LARGE : TEXT_SIZE_SMALL; look.tag = volumeTag(); look.value = volumeField(volumeShown_);
+      const VolumeContent content = volumeContent(volumeShown_);
+      look.size = active == PARAMETER_VOLUME && !timeBeingSet(active) ? TEXT_SIZE_LARGE : TEXT_SIZE_SMALL; look.tag = content.tag; look.value = content.number;
     }
   } else {
     if (active == PARAMETER_PREINFUSION_WAIT) {
@@ -1081,30 +1043,30 @@ void ScreenController::drawLook(Row row, const RowLook &look, uint8_t brightness
     repaintField(row);
   }
   setTextBrightness(brightness);
+  drawContent(row, look, true);
+  setTextBrightness(255);
+  if (row == ROW_TEMPERATURE && steamScreen()) {
+    drawHeaterIndicator(heaterShown_, true);   // the zone of the temperature reaches the edge of the dot
+  }
+}
+
+// The number of a row, its unit and its tag (redrawTag false: the tag on the screen is kept, only the number changed)
+void ScreenController::drawContent(Row row, const RowLook &look, bool redrawTag) {
   if (row == ROW_TEMPERATURE && steamScreen()) {
     drawSteamTemperature(look.value, look.kind == LOOK_ERROR);
-    setTextBrightness(255);
-    drawHeaterIndicator(heaterShown_, true);   // the zone of the temperature reaches the edge of the dot
-    return;
-  }
-  if (row == ROW_TEMPERATURE) {
-    if (look.kind == LOOK_ERROR) {
-      drawTemperatureError();
-    } else {
-      drawTemperature(look.value, (TextSize)look.size);
-    }
+  } else if (look.kind == LOOK_ERROR) {
+    drawTemperatureError();
+  } else if (row == ROW_TEMPERATURE) {
+    drawTemperature(look.value, (TextSize)look.size);
+  } else if (look.kind == LOOK_FLOW_LIMIT) {
+    drawFlowLimit((uint16_t)look.value, redrawTag);
+  } else if (look.kind == LOOK_PREINFUSION) {
+    drawPreinfusionSetting((uint16_t)look.value, redrawTag);   // "Off", "Auto" or the volume
   } else if (row == ROW_VOLUME) {
-    if (look.kind == LOOK_FLOW_LIMIT) {
-      drawFlowLimit((uint16_t)look.value, true);
-    } else if (look.kind == LOOK_PREINFUSION) {
-      drawPreinfusionSetting((uint16_t)look.value, true);
-    } else {
-      drawVolume((uint16_t)(int32_t)look.value, (TextSize)look.size, (PhaseTag)look.tag, true);   // (a weight can be negative)
-    }
+    drawVolume((uint16_t)(int32_t)look.value, (TextSize)look.size, (PhaseTag)look.tag, redrawTag);   // (a weight can be negative)
   } else {
-    drawDuration((uint16_t)look.value, (TextSize)look.size, (PhaseTag)look.tag, true);
+    drawDuration((uint16_t)look.value, (TextSize)look.size, (PhaseTag)look.tag, redrawTag);
   }
-  setTextBrightness(255);
 }
 
 ScreenController::Row ScreenController::rowOf(ActiveParameter parameter) const {
@@ -1201,9 +1163,6 @@ void ScreenController::finishFades() {
       const RowLook look = lookOf((Row)row, shown_);
       makeRoomFor((Row)row, look);
       drawLook((Row)row, look, 255);
-      if (row == ROW_TEMPERATURE) {
-        temperatureErrorShown_ = false;
-      }
     }
   }
 }
@@ -1228,7 +1187,6 @@ bool ScreenController::stepFades(uint32_t now) {
       // if the graph is no longer to be shown (a probe fault during the fade)
       fade.active = false;
       forgetField(row);
-      temperatureErrorShown_ = false;
       dirty_ |= DIRTY_TEMPERATURE;
       continue;
     }
@@ -1243,9 +1201,6 @@ bool ScreenController::stepFades(uint32_t now) {
       }
       dirty_ |= dirtyOf((Row)row);
       drawn = true;   // (by render(), in this pass)
-      if (row == ROW_TEMPERATURE) {
-        temperatureErrorShown_ = false;
-      }
       continue;
     }
     if ((int32_t)(now - fade.nextFrame) < 0) {

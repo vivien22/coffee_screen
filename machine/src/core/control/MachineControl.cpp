@@ -722,7 +722,7 @@ bool MachineControl::openValve(bool open) {
     }
     return true;
   }
-  if (busy() || calibration_.active() || modes_.cooldown() || extraction_.pressureLocked()) {
+  if (valveTaken()) {
     return false;
   }
   manualValve_ = true;
@@ -783,7 +783,7 @@ void MachineControl::setLearnedValue(const char *name, uint8_t profile, float se
 // The valve held open by hand is taken back when something starts (it sets the valve for itself) or after an overpressure. The steaming
 // mode does not touch the valve: it is closed here, once (the extraction, the calibration and the cooldown own the valve and the pump).
 void MachineControl::updateManualValve() {
-  if (manualValve_ && (busy() || calibration_.active() || modes_.cooldown() || extraction_.pressureLocked())) {
+  if (manualValve_ && valveTaken()) {
     manualValve_ = false;
     if (modes_.steaming() && !calibration_.active() && !modes_.cooldown() && !extraction_.pressureLocked()) {
       extraction_.setValveByHand(false);

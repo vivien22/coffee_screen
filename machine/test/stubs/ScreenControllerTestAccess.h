@@ -43,9 +43,9 @@ struct ScreenControllerTestAccess {
   static bool volumeInTenths(const ScreenController &screen) { return screen.volumeInTenths_; }   // volumeShown is in tenths: what was counted
   static int16_t durationShown(const ScreenController &screen) { return screen.durationShown_; }
   static PhaseTag durationTagShown(const ScreenController &screen) { return screen.durationTagShown_; }
-  static PhaseTag volumeTag(const ScreenController &screen) { return screen.volumeTag(); }   // the tag of the volume field as it is drawn
-  static int16_t volumeField(const ScreenController &screen, int16_t volume) { return screen.volumeField(volume); }   // its number
-  static bool weightShown(const ScreenController &screen) { return screen.weightShown(); }
+  static PhaseTag volumeTag(const ScreenController &screen) { return screen.volumeContent(0).tag; }   // the tag of the volume field as it is drawn
+  static int16_t volumeField(const ScreenController &screen, int16_t volume) { return screen.volumeContent(volume).number; }   // its number
+  static bool weightShown(const ScreenController &screen) { return screen.weightTenths_ != ScreenController::NO_WEIGHT && screen.volumeTagShown_ == PHASE_TAG_NONE; }
   static int16_t weightTenths(const ScreenController &screen) { return screen.weightTenths_; }
   static int8_t battery(const ScreenController &screen) { return screen.battery_; }
   static bool volumeInGrams(const ScreenController &screen) { return screen.volumeInGrams_; }

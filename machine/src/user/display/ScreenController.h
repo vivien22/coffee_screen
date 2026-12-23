@@ -208,17 +208,17 @@ class ScreenController {
   private:
     friend struct ScreenControllerTestAccess;   // the host tests (test/stubs/ScreenControllerTestAccess.h)
 
-    bool batteryShown() const { return battery_ != NO_BATTERY && volumeTagShown_ == PHASE_TAG_NONE; }
-    // The number of the volume field: the volume given, the weight or the battery of the scale
-    int16_t volumeField(int16_t volume) const { return batteryShown() ? battery_ : weightShown() ? weightTenths_ : volume; }
-    bool weightShown() const { return weightTenths_ != NO_WEIGHT && volumeTagShown_ == PHASE_TAG_NONE; }
-    // The tag of the volume field as it is drawn: the one of the phase, or PHASE_TAG_GRAMS for the volume in grams
-    PhaseTag volumeTag() const {
-      return batteryShown() ? PHASE_TAG_BATTERY
-             : weightShown() ? PHASE_TAG_WEIGHT
-             : volumeTagShown_ != PHASE_TAG_NONE ? volumeTagShown_
-             : volumeInTenths_ ? (volumeInGrams_ ? PHASE_TAG_WEIGHT : PHASE_TAG_TENTHS)
-             : volumeInGrams_ ? PHASE_TAG_GRAMS : PHASE_TAG_NONE;
+    // What the volume field shows, the first that applies: a number and its tag (which says its unit too) always come together
+    struct VolumeContent {
+      int16_t number;
+      PhaseTag tag;
+    };
+    VolumeContent volumeContent(int16_t volume) const {
+      if (volumeTagShown_ != PHASE_TAG_NONE) return {volume, volumeTagShown_};   // a phase keeps the field
+      if (battery_ != NO_BATTERY) return {battery_, PHASE_TAG_BATTERY};
+      if (weightTenths_ != NO_WEIGHT) return {weightTenths_, PHASE_TAG_WEIGHT};
+      if (volumeInTenths_) return {volume, volumeInGrams_ ? PHASE_TAG_WEIGHT : PHASE_TAG_TENTHS};
+      return {volume, volumeInGrams_ ? PHASE_TAG_GRAMS : PHASE_TAG_NONE};
     }
     void setVolume(int16_t value, bool inTenths = false) {
       volumeShown_ = value;
@@ -277,6 +277,12 @@ class ScreenController {
     bool steaming_ = false;               // steaming mode: only the temperature is shown
     bool cooldown_ = false;               // the cooldown after it: the same screen
     bool steamScreen() const { return steaming_ || cooldown_; }
+    // The page the screen is for, worked out from the modes: the first that applies. The mode under it goes on: steamScreen() stays true
+    // under the picture of a standby, and says how the values are to be shown when the page comes back.
+    enum Page : uint8_t { PAGE_STANDBY, PAGE_PROFILE, PAGE_STEAMING, PAGE_MAIN };
+    Page page() const {
+      return standbyShown_ ? PAGE_STANDBY : profileScreen_ ? PAGE_PROFILE : steamScreen() ? PAGE_STEAMING : PAGE_MAIN;
+    }
     void showBrewing();
     // The profile screen is shown (or being opened): what it shows and its animations are the ProfileScreen's
     bool profileScreen_ = false;
@@ -287,7 +293,6 @@ class ScreenController {
     double liveTemperature_ = 0.0;
     int16_t temperatureKey_ = -1;       // last displayed live temperature (tenths), -1 = none
     bool temperatureError_ = false;     // sensor fault: "ERR" is shown instead of the live temperature
-    bool temperatureErrorShown_ = false; // "ERR" is on the screen now (it is not drawn again while it is)
     uint32_t lastTemperatureAt_ = 0;
 
     bool heaterShown_ = false;
@@ -338,8 +343,8 @@ class ScreenController {
     // old one to the new one. The frames are drawn by update().
     DigitRoll volumeRoll_, durationRoll_;
     uint32_t lastNow_ = 0;      // the time of the last update(): the rolls started by a redraw outside of update() use it
-    void drawVolumeValue(int16_t value, bool redrawTag, uint8_t progress);
-    void drawDurationValue(int16_t value, bool redrawTag, uint8_t progress);
+    void drawVolumeValue(int16_t value, uint8_t progress);
+    void drawDurationValue(int16_t value, uint8_t progress);
     void stepRolls(uint32_t now);
 
     // Change of parameter (see FADE_OUT_MS in Config.h): the rows whose look changes fade out, then the new ones fade in.
@@ -370,6 +375,7 @@ class ScreenController {
     Fade fade_[ROW_COUNT];
     RowLook lookOf(Row row, ActiveParameter active) const;
     void drawLook(Row row, const RowLook &look, uint8_t brightness, bool erase = true);
+    void drawContent(Row row, const RowLook &look, bool redrawTag);   // what render() and drawLook() draw of a row
     void makeRoomFor(Row row, const RowLook &look);   // before drawLook(): the top holds the temperature row if it is the one to be drawn
     Row rowOf(ActiveParameter parameter) const;    // the row (volume, duration, temperature) that shows a parameter
     TextSize durationSize(ActiveParameter active) const;

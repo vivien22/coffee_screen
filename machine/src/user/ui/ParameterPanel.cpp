@@ -83,14 +83,13 @@ void ParameterPanel::followModes(const MachineSnapshot &s) {
     screen_.leaveStandby();
   }
 
-  if (s.steaming && !steaming_) {
-    if (cooldown_) {
-      endCooldown();   // the mode starts again during the cooldown
-    }
+  // (the steaming mode and the cooldown: the screen itself says what it shows)
+  if (s.steaming && !screen_.steaming()) {
+    endCooldown();   // the mode starts again during the cooldown (else nothing)
     enterSteaming();
-  } else if (steaming_ && !s.steaming) {
+  } else if (screen_.steaming() && !s.steaming) {
     leaveSteaming(s.cooldown);   // (no cooldown: over already in the same pass)
-  } else if (cooldown_ && !s.cooldown) {
+  } else if (screen_.coolingDown() && !s.cooldown) {
     endCooldown();
   }
 
@@ -101,8 +100,6 @@ void ParameterPanel::followModes(const MachineSnapshot &s) {
     screen_.standbyScreenOff();
   }
 
-  steaming_ = s.steaming;
-  cooldown_ = s.cooldown;
   standby_ = s.standby;
   screenOff_ = s.screenOff;
 }

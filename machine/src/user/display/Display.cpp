@@ -119,10 +119,15 @@ void drawSteamTemperature(double value, bool error) {
   }
 }
 
-// "ERR" in white, in 30 px capitals: FontErrorSmall ('0' = E, '1' = R)
+// "ERR" in white, in 30 px capitals: FontErrorSmall ('0' = E, '1' = R). The field remembers it as a look of its own: it is erased and
+// drawn again only if something else was drawn there since (it would blink), and a number that comes after is drawn in full.
 void drawTemperatureError() {
+  if (temperatureField.valid && temperatureField.tag == PHASE_TAG_ERROR) {
+    return;
+  }
   eraseZone(TEMPERATURE_ZONE_X, TEMPERATURE_ZONE_Y, TEMPERATURE_ZONE_WIDTH, TEMPERATURE_ZONE_HEIGHT);
-  temperatureField.valid = false;   // the temperature has to be drawn again in full
+  temperatureField.valid = true;
+  temperatureField.tag = PHASE_TAG_ERROR;
   temperatureField.repaint = false;
   putText(FONT_ERROR_SMALL, TEMPERATURE_X, TEMPERATURE_ERROR_BASELINE, COLOR_TEXT, F("011"));
 }

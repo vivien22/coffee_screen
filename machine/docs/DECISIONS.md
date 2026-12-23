@@ -953,6 +953,22 @@ entries: add the new one and mark the old one superseded.
 - **2026-12-23, after the same review.** The width of the graph (the room of the tail of a result) comes with the curve (`PressureCurve::total`),
   from the source that counts the drops (`Volume::settleMs()`). `ScreenFeed` chose between `SCALE_SETTLE_MS` and `STOP_SETTLE_MS` itself: a
   measure of another length would have left a wrong width without a word. A result and a past coffee reach the screen in the same form.
+- **2026-12-23, asked by the user after another review of the architecture.** The steaming mode and the cooldown that are shown are known by
+  `ScreenController` alone: `ParameterPanel::followModes()` compares the snapshot with it and no longer keeps a copy of the two.
+- **2026-12-23, same request.** The number of the volume field and its tag come from ONE list, `ScreenController::volumeContent()`. Two
+  lists in the same order gave them before: a content at another rank in one of them would have had the unit of another.
+- **2026-12-23, same request.** What takes the valve from the hand (console line `o`) has one name, `MachineControl::valveTaken()`. The other
+  functions that ask whether something runs are not merged, their differences are deliberate: `ARCHITECTURE.md` (section 5) lists them.
+- **2026-12-23, same request.** What a row shows is said once, by `ScreenController::lookOf()`: `render()` draws that look as the fades do
+  (`drawContent()`). It had its own list of the settings: a difference between the two would have changed the row at the end of its fade.
+- **2026-12-23, same request.** Which page is on the screen (standby, profile, steaming, main) is worked out in one place,
+  `ScreenController::page()`, from the same flags: the order of the tests was repeated in each function. Tests of `steamScreen()` stay where
+  the question is the mode, not the page: the steaming mode goes on under a standby.
+- **2026-12-23, same request.** "ERR" is a look of the temperature field, which remembers it as it remembers its number
+  (`Display.cpp`): `ScreenController::temperatureErrorShown_` and its nine resets by hand are gone, so code that draws over the row can no
+  longer forget one. Pixels identical in the firmware as built (160000 random sequences). In a build WITHOUT fades (the logic tests only)
+  one redundant redraw is gone: "ERR" shown, the temperature selected and left again before its row is drawn used to erase and redraw an
+  "ERR" that never left the screen. Accepted: making it identical would need a function that serves the tests only.
 
 ## 14. Tried and dropped
 
