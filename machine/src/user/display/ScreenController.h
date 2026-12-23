@@ -164,9 +164,10 @@ class ScreenController {
 
     // Ready for the next extraction: the target volume and a duration of 0 s are shown, no tag.
     // In MANUAL mode the volume is 0 (no target).
-    void showReady() { showReady(volumeInGrams_); }
-    // The same, and the unit of the target when it is not the one on the screen: it changes with the number, in the same fade
-    void showReady(bool grams);
+    void showReady() { showReady(volumeInGrams_, weightTenths_, battery_); }
+    // The same, and what else the volume field shows from now on when it is not what is on the screen: the unit of the target, the weight or
+    // the battery of the scale in its place (see showWeight(), showScaleBattery()). It changes with the number, in the same fade
+    void showReady(bool grams, int16_t weightTenths, int8_t battery);
 
     // A past coffee, as its result: its volume and its duration, no tag; grams: it was weighed. The rows that change fade; the graph is given
     // by showPressureGraph(), as the one of a result, and has two lines over it: the number of the coffee in the journal and the profile it

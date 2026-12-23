@@ -623,11 +623,11 @@ void ScreenController::showExtractionStarted(bool keepArc) {
 }
 
 // Nothing is going on: the fields show the target volume (0 in MANUAL) and 0 s.
-void ScreenController::showReady(bool grams) {
+void ScreenController::showReady(bool grams, int16_t weightTenths, int8_t battery) {
   showPressureGraph(PressureCurve());   // the result is over: the temperature row fades in with the others
   ring_.clear();                  // nothing is going on: no ring
-  // The target volume, not the last extraction. The weight and the battery stay as they are.
-  fadeToValues(draft_->readyVolume(), false, draft_->readyDuration(), grams, weightTenths_, battery_);
+  // The target volume, not the last extraction
+  fadeToValues(draft_->readyVolume(), false, draft_->readyDuration(), grams, weightTenths, battery);
 }
 
 void ScreenController::showPastCoffee(uint16_t volumeTenths, uint16_t durationSeconds, bool grams, uint8_t number, const char *profile) {

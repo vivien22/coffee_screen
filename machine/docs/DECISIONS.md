@@ -194,6 +194,9 @@ entries: add the new one and mark the old one superseded.
 - **2026-12-23, found by a review: the last exit with that defect, settings that come from the phone** over a weighed coffee, recalled or
   just made, with the scale off: the target came in as "40 g", then jumped to "40 ml". The target is now shown by `ScreenFeed`, as for every
   other exit (`showTarget()`), and no longer by the screen alone, which does not know the unit of the rest.
+- **2026-12-23, found by a review: a past coffee closed while the scale shows its weight did not fade.** The weight took the volume field
+  before the look to fade out was noted: the number was replaced in one frame. The weight (or the battery of the scale) now comes with the
+  target, like the unit: the past coffee fades out, the weight fades in. Over a result the weight is there already: nothing changes.
 - **2026-12-23, asked by the user: the middle of the temperature does not move up or down when it is enlarged** in the settings mode. Its
   large digits are 8 px lower (`TEMPERATURE_LARGE_BASELINE`), y 43 to 85. The degree sign and the "C", centered on the thermometer, stay
   where they are.

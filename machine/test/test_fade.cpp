@@ -113,7 +113,7 @@ static void unitChangesWithTheNumber(bool weighed) {
   run(sc, 1000);
   result = snapshot();
 
-  sc.showReady(!weighed);
+  sc.showReady(!weighed, ScreenController::NO_WEIGHT, ScreenController::NO_BATTERY);
   bool resultSeen = false, restSeen = false;
   for (uint32_t ms = 1; ms <= FADE_OUT_MS + FADE_IN_MS + 100; ms++) {
     run(sc, 1);

@@ -109,22 +109,30 @@ static bool sameRow(const Picture &a, const Picture &b) {
   return true;
 }
 
-// The rest screen with the target in g or in ml. A scale that is there shows its weight, except a moment after the target was turned.
-static void rest(FedScreen &m, bool scale) {
-  m.s.scaleReady = m.s.scaleShown = scale;
-  m.feed.targetTurned(t + 60000);
+// The rest screen: the target in ml, or in g with a scale that is there. The scale shows its weight in place of the target, except a moment
+// after the target was turned.
+enum Rest { TARGET_ML, TARGET_G, WEIGHT };
+
+static void rest(MachineSnapshot &s, Rest look) {
+  s.scaleReady = s.scaleShown = look != TARGET_ML;
+  s.scaleGrams = 17.3f;
 }
 
-static Picture restPicture(bool scale) {
+static void rest(FedScreen &m, Rest look) {
+  rest(m.s, look);
+  if (look != WEIGHT) m.feed.targetTurned(t + 60000);
+}
+
+static Picture restPicture(Rest look) {
   FedScreen m;
-  rest(m, scale);
+  rest(m, look);
   m.run(1000);
   return picture();
 }
 
 // From now on the snapshot is the one of the rest: every frame is the old row, then the target, each with its own unit
-template <class Fed> static void leavesWithItsUnit(Fed &m, bool scale) {
-  const Picture before = picture(), after = restPicture(scale);
+template <class Fed> static void leavesWithItsUnit(Fed &m, Rest look) {
+  const Picture before = picture(), after = restPicture(look);
   std::copy(before.begin(), before.end(), frameBuffer);   // (the other screen has drawn over this one)
 
   bool oldSeen = false, targetSeen = false;
@@ -149,10 +157,10 @@ static void recall(MachineSnapshot &s, bool weighed) {
   past.curve.count = past.curve.total = sizeof(tenths);
 }
 
-// The recall of a past coffee is closed: it was weighed and the scale is off, or the reverse
-static void pastCoffeeCloses(bool weighed) {
+// The recall of a past coffee is closed
+static void pastCoffeeCloses(bool weighed, Rest look) {
   FedScreen m;
-  rest(m, !weighed);
+  rest(m, look);
   m.run(1000);
 
   PastCoffee &past = m.s.pastCoffee;
@@ -160,13 +168,33 @@ static void pastCoffeeCloses(bool weighed) {
   m.run(1000);
 
   past.open = past.ready = false;
-  leavesWithItsUnit(m, !weighed);
+  leavesWithItsUnit(m, look);
+}
+
+// The weight of the scale is over a result already: when its time ends the row stays as it is, without a fade
+static void resultUnderTheWeight() {
+  FedScreen m;
+  rest(m, WEIGHT);
+  m.s.active = m.s.weighed = true;
+  m.s.state = EXTRACTION_RUNNING;
+  m.run(100);
+
+  m.s.active = false;
+  m.s.state = EXTRACTION_FINISHED;
+  m.run(1000);
+  const Picture row = picture();
+
+  for (uint32_t ms = 0; ms < EXTRACTION_RESULT_DISPLAY_MS; ms++) {
+    m.run(1);
+    CHECK(sameRow(picture(), row));
+  }
+  CHECK(!m.feed.resultShown());
 }
 
 // A warm up counts ml; the scale is there, so the target after it is in g
 static void warmUpEnds() {
   FedScreen m;
-  rest(m, true);
+  rest(m, TARGET_G);
   m.run(1000);
 
   m.s.active = true;
@@ -177,12 +205,13 @@ static void warmUpEnds() {
 
   m.s.active = false;
   m.s.state = EXTRACTION_FINISHED;
-  leavesWithItsUnit(m, true);
+  leavesWithItsUnit(m, TARGET_G);
 }
 
-// Settings come from the phone, the scale off, over a weighed coffee: one recalled, or the result of the last extraction
-static void settingsOverWeighed(bool result) {
+// Settings come from the phone over a weighed coffee: one recalled, or the result of the last extraction
+static void settingsOverWeighed(bool result, Rest look) {
   FedInterface m;
+  rest(m.s, look);
   m.run(1000);
 
   if (result) {
@@ -199,14 +228,18 @@ static void settingsOverWeighed(bool result) {
   m.run(1000);
 
   m.ui.settingsReplaced(settings());
-  leavesWithItsUnit(m, false);
+  leavesWithItsUnit(m, look);
 }
 
 int main() {
-  settingsOverWeighed(false);
-  settingsOverWeighed(true);
-  pastCoffeeCloses(true);
-  pastCoffeeCloses(false);
+  settingsOverWeighed(false, TARGET_ML);
+  settingsOverWeighed(false, WEIGHT);
+  settingsOverWeighed(true, TARGET_ML);
+  pastCoffeeCloses(true, TARGET_ML);
+  pastCoffeeCloses(false, TARGET_G);
+  pastCoffeeCloses(true, WEIGHT);
+  pastCoffeeCloses(false, WEIGHT);
+  resultUnderTheWeight();
   warmUpEnds();
   if (fails == 0) printf("test_fade_feed: ALL OK\n");
   return fails ? 1 : 0;

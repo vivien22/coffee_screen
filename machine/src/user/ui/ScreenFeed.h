@@ -60,7 +60,11 @@ class ScreenFeed {
 
     void showStart(const MachineSnapshot &s);        // an extraction, a flush or a warm up has started since the last pass shown
     void showUnit(const MachineSnapshot &s);         // g or ml
-    void showScale(const MachineSnapshot &s);        // its weight or its battery, in place of the volume
+    void followScaleBattery(const MachineSnapshot &s);   // when the battery of the scale is shown
+    // What the scale says in place of the volume, NO_WEIGHT / NO_BATTERY = nothing: not while something else has the field (volumeTaken())
+    int16_t weightToShow(const MachineSnapshot &s) const;
+    int8_t batteryToShow(const MachineSnapshot &s) const;
+    bool volumeTaken(const MachineSnapshot &s) const;
     void showWeighedArc(const MachineSnapshot &s);   // the progress arc of an extraction weighed by the scale
     void showWeightArc(const MachineSnapshot &s);    // its main phase: the weight in the cup against the target
     void showPressureGraph(const MachineSnapshot &s);   // the graph of the result or of a past coffee, in place of the temperature
