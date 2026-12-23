@@ -997,7 +997,8 @@ void ScreenController::makeRoomFor(Row row, const RowLook &look) {
 
 // The volume field as it shows the extraction (see render()), with the progress of a roll
 void ScreenController::drawVolumeValue(int16_t value, bool redrawTag, uint8_t progress) {
-  drawVolume(volumeField(value), shown_ == PARAMETER_VOLUME && !timeBeingSet(shown_) ? TEXT_SIZE_LARGE : TEXT_SIZE_SMALL, volumeTag(), redrawTag, progress);
+  const VolumeContent content = volumeContent(value);
+  drawVolume(content.number, shown_ == PARAMETER_VOLUME && !timeBeingSet(shown_) ? TEXT_SIZE_LARGE : TEXT_SIZE_SMALL, content.tag, redrawTag, progress);
 }
 
 void ScreenController::drawDurationValue(int16_t value, bool redrawTag, uint8_t progress) {
@@ -1054,7 +1055,8 @@ ScreenController::RowLook ScreenController::lookOf(Row row, ActiveParameter acti
     } else if (active == PARAMETER_CALIBRATION) {
       look.kind = LOOK_CALIBRATION; look.size = TEXT_SIZE_LARGE; look.tag = PHASE_TAG_CALIBRATION; look.value = draft_->calibrationValue();
     } else {
-      look.size = active == PARAMETER_VOLUME && !timeBeingSet(active) ? TEXT_SIZE_LARGE : TEXT_SIZE_SMALL; look.tag = volumeTag(); look.value = volumeField(volumeShown_);
+      const VolumeContent content = volumeContent(volumeShown_);
+      look.size = active == PARAMETER_VOLUME && !timeBeingSet(active) ? TEXT_SIZE_LARGE : TEXT_SIZE_SMALL; look.tag = content.tag; look.value = content.number;
     }
   } else {
     if (active == PARAMETER_PREINFUSION_WAIT) {

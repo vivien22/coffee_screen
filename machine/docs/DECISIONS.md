@@ -955,6 +955,8 @@ entries: add the new one and mark the old one superseded.
   measure of another length would have left a wrong width without a word. A result and a past coffee reach the screen in the same form.
 - **2026-12-23, asked by the user after another review of the architecture.** The steaming mode and the cooldown that are shown are known by
   `ScreenController` alone: `ParameterPanel::followModes()` compares the snapshot with it and no longer keeps a copy of the two.
+- **2026-12-23, same request.** The number of the volume field and its tag come from ONE list, `ScreenController::volumeContent()`. Two
+  lists in the same order gave them before: a content at another rank in one of them would have had the unit of another.
 
 ## 14. Tried and dropped
 

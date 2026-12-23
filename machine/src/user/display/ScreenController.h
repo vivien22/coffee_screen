@@ -208,17 +208,17 @@ class ScreenController {
   private:
     friend struct ScreenControllerTestAccess;   // the host tests (test/stubs/ScreenControllerTestAccess.h)
 
-    bool batteryShown() const { return battery_ != NO_BATTERY && volumeTagShown_ == PHASE_TAG_NONE; }
-    // The number of the volume field: the volume given, the weight or the battery of the scale
-    int16_t volumeField(int16_t volume) const { return batteryShown() ? battery_ : weightShown() ? weightTenths_ : volume; }
-    bool weightShown() const { return weightTenths_ != NO_WEIGHT && volumeTagShown_ == PHASE_TAG_NONE; }
-    // The tag of the volume field as it is drawn: the one of the phase, or PHASE_TAG_GRAMS for the volume in grams
-    PhaseTag volumeTag() const {
-      return batteryShown() ? PHASE_TAG_BATTERY
-             : weightShown() ? PHASE_TAG_WEIGHT
-             : volumeTagShown_ != PHASE_TAG_NONE ? volumeTagShown_
-             : volumeInTenths_ ? (volumeInGrams_ ? PHASE_TAG_WEIGHT : PHASE_TAG_TENTHS)
-             : volumeInGrams_ ? PHASE_TAG_GRAMS : PHASE_TAG_NONE;
+    // What the volume field shows, the first that applies: a number and its tag (which says its unit too) always come together
+    struct VolumeContent {
+      int16_t number;
+      PhaseTag tag;
+    };
+    VolumeContent volumeContent(int16_t volume) const {
+      if (volumeTagShown_ != PHASE_TAG_NONE) return {volume, volumeTagShown_};   // a phase keeps the field
+      if (battery_ != NO_BATTERY) return {battery_, PHASE_TAG_BATTERY};
+      if (weightTenths_ != NO_WEIGHT) return {weightTenths_, PHASE_TAG_WEIGHT};
+      if (volumeInTenths_) return {volume, volumeInGrams_ ? PHASE_TAG_WEIGHT : PHASE_TAG_TENTHS};
+      return {volume, volumeInGrams_ ? PHASE_TAG_GRAMS : PHASE_TAG_NONE};
     }
     void setVolume(int16_t value, bool inTenths = false) {
       volumeShown_ = value;

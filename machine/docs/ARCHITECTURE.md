@@ -229,6 +229,8 @@ the sensors started under it (ending with the first snapshot), the first screen.
   `MachineControl` called from `CoffeeMachine::update()` at its place in the order.
 - **A new value the screen (or the console) needs**: one field of `MachineSnapshot`, filled in `takeSnapshot()`, once. Add it to
   the comparison of `snapshot()` in `test_machine`. Do not give the interface a module to read.
+- **A new content of the volume field** (as the weight or the battery of the scale): one line of `ScreenController::volumeContent()`, at its
+  rank, with its tag (which says the unit).
 - **A new once-only event** towards the interface: a count in the snapshot (and its time if it is shown from then), compared by
   the reader with the count it handled last. Not a call from the control.
 - **A new gesture**: its meaning in `UserInput` (a `UserEventType`), what it does in `UserInterface::userEvent()`; if the machine
