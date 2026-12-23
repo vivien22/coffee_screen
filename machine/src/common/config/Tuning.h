@@ -316,7 +316,8 @@
 #define WATER_LEVEL_LOST                  3      // that many measurements in a row without a distance: the level is not known
 #define WATER_LEVEL_MIN_MM                20     // the range of the sensor (2 to 450 cm): out of it, no echo
 #define WATER_LEVEL_MAX_MM                4500
-#define WATER_LEVEL_STEP_PERCENT          1      // a change of the level this small is the tremble of the sensor
+#define WATER_LEVEL_MEDIAN                5      // the distance is the median of that many: one bad echo, or two, change nothing (WaterLevel::measured())
+#define WATER_LEVEL_STEP_PERCENT          1      // a change of the level this small is the tremble of the sensor, +-2 % (WaterLevel::percent())
 // Two settings of the phone (Settings::tankFullMm, tankEmptyMm): their defaults, given by the user 2026-12-23 as approximate, and their
 // limits, apart from each other so that "full" is always nearer than "empty".
 #define WATER_LEVEL_FULL_MM               50     // from the sensor to the water, the tank full...

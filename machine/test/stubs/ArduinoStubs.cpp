@@ -5,6 +5,7 @@
 #include "Arduino.h"
 #include "EEPROM.h"
 #include "SPI.h"
+#include "src/common/config/Pins.h"   // the addresses of the I2C bus
 
 unsigned long stubNow = 0;   // what millis() returns
 int stubPins[32];            // the last level written to each pin; digitalRead() gives it back
@@ -65,7 +66,7 @@ static bool stubDimmerAcknowledges() {
 void i2cBusBegin() {}
 uint16_t i2cBusRecoveries() { return 0; }
 bool i2cBusWrite(uint8_t address, const uint8_t *data, uint8_t length) {
-  if (address == 0x57) {
+  if (address == I2C_ADDRESS_WATER_LEVEL) {
     stubWaterSensor.transactions++;
     if (!stubWaterSensor.present || length != 1 || data[0] != 0x01) return false;
     stubWaterSensor.asked = true;
@@ -95,7 +96,7 @@ static uint8_t stubDimmerByte() {
   return stubDimmer.regs[reg];
 }
 bool i2cBusRead(uint8_t address, uint8_t *data, uint8_t length) {
-  if (address == 0x57) {
+  if (address == I2C_ADDRESS_WATER_LEVEL) {
     stubWaterSensor.transactions++;
     if (!stubWaterSensor.present || !stubWaterSensor.asked || length != 3) return false;
     stubWaterSensor.asked = false;

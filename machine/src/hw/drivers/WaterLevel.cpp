@@ -7,7 +7,6 @@
 #include "../../common/config/Config.h"
 #include "../platform/I2cBus.h"
 
-static const uint8_t ADDRESS = 0x57;
 static const uint8_t COMMAND_MEASURE = 0x01;
 
 void WaterLevel::update(uint32_t now) {
@@ -20,7 +19,7 @@ void WaterLevel::update(uint32_t now) {
   if (waiting_ && since < WATER_LEVEL_PERIOD_MS) {
     waiting_ = false;
     uint8_t bytes[3];
-    const bool answered = i2cBusRead(ADDRESS, bytes, sizeof(bytes));
+    const bool answered = i2cBusRead(I2C_ADDRESS_WATER_LEVEL, bytes, sizeof(bytes));
     const uint32_t mm = (((uint32_t)bytes[0] << 16) | ((uint32_t)bytes[1] << 8) | bytes[2]) / 1000;
     if (answered && mm >= WATER_LEVEL_MIN_MM && mm <= WATER_LEVEL_MAX_MM) {
       measured((int16_t)mm);
@@ -35,7 +34,7 @@ void WaterLevel::update(uint32_t now) {
   }
   asked_ = true;
   askedAt_ = now;
-  waiting_ = i2cBusWrite(ADDRESS, &COMMAND_MEASURE, 1);
+  waiting_ = i2cBusWrite(I2C_ADDRESS_WATER_LEVEL, &COMMAND_MEASURE, 1);
   if (waiting_) {
     present_ = true;
   } else if (present_) {
@@ -55,18 +54,18 @@ void WaterLevel::measured(int16_t mm) {
     }
   }
   window_[next_] = mm;
-  next_ = (uint8_t)((next_ + 1) % WINDOW);
+  next_ = (uint8_t)((next_ + 1) % WATER_LEVEL_MEDIAN);
 
-  int16_t sorted[WINDOW];
+  int16_t sorted[WATER_LEVEL_MEDIAN];
   memcpy(sorted, window_, sizeof(sorted));
-  for (uint8_t i = 1; i < WINDOW; i++) {
+  for (uint8_t i = 1; i < WATER_LEVEL_MEDIAN; i++) {
     for (uint8_t j = i; j > 0 && sorted[j] < sorted[j - 1]; j--) {
       const int16_t swapped = sorted[j];
       sorted[j] = sorted[j - 1];
       sorted[j - 1] = swapped;
     }
   }
-  distanceMm_ = sorted[WINDOW / 2];
+  distanceMm_ = sorted[WATER_LEVEL_MEDIAN / 2];
 }
 
 void WaterLevel::missed() {

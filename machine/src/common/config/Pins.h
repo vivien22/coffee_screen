@@ -31,5 +31,10 @@
 #define PIN_PRESSURE      A7
 // The two position switch of the steaming mode (see DEFAULT_STEAMING_TEMPERATURE in Tuning.h). A6: free, and it leaves A4 / A5 (Wire) alone.
 #define PIN_STEAM_SWITCH  A6
-// D1 (SDA) and D0 (SCL): the hardware I2C (platform/I2cBus.h) of the water level sensor (drivers/WaterLevel.h) and of the pump dimmer (DimmerLink, drivers/PumpDimmer.h and "The pump dimmer" in
-// docs/DOCUMENTATION.md); the pump SSR (PIN_PUMP_RELAY) is after it, between its OUT and the pump
+
+// ---------- The I2C bus: D1 (SDA) and D0 (SCL), the hardware I2C of platform/I2cBus.h. Who is on it: ----------
+// The pump dimmer (DimmerLink, drivers/PumpDimmer.h and "The pump dimmer" in docs/DOCUMENTATION.md); the pump SSR (PIN_PUMP_RELAY) is
+// after it, between its OUT and the pump
+#define I2C_ADDRESS_DIMMER       0x50
+// The water level sensor of the tank (SEN-US01, optional, drivers/WaterLevel.h)
+#define I2C_ADDRESS_WATER_LEVEL  0x57

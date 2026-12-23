@@ -14,6 +14,7 @@
 #pragma once
 
 #include <stdint.h>
+#include "../../common/config/Config.h"
 
 class WaterLevel {
   public:
@@ -30,12 +31,10 @@ class WaterLevel {
     void takeStatus(char *line, uint16_t size) const;
 
   private:
-    static const uint8_t WINDOW = 5;   // the median of that many distances: one bad echo, or two, change nothing
-
     void measured(int16_t mm);
     void missed();
 
-    int16_t window_[WINDOW] = {};      // the last distances, the oldest at next_
+    int16_t window_[WATER_LEVEL_MEDIAN] = {};      // the last distances, the oldest at next_
     uint8_t next_ = 0;
     int16_t distanceMm_ = -1;          // their median
     int16_t lastMm_ = -1;              // the last good one, as measured

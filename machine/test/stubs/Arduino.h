@@ -71,7 +71,7 @@ struct StubDimmer {
   uint8_t asked = 0, askedBefore = 0;
 };
 extern StubDimmer stubDimmer;
-// The water level sensor of the tank on the same bus (address 0x57): a measurement asked is what the next read gives. None by default.
+// The water level sensor of the tank on the same bus (I2C_ADDRESS_WATER_LEVEL): a measurement asked is what the next read gives. None by default.
 struct StubWaterSensor {
   bool present = false;
   uint32_t micrometres = 150000;

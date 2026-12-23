@@ -6,7 +6,6 @@
 #include "../../common/config/Config.h"
 #include "../platform/I2cBus.h"
 
-static const uint8_t ADDRESS = 0x50;
 static const uint8_t REG_COMMAND = 0x01;
 static const uint8_t REG_LEVEL = 0x10;
 static const uint8_t REG_FREQUENCY = 0x20;
@@ -98,7 +97,7 @@ void PumpDimmer::step(uint32_t now) {
     sentLevel_ = target_;
     applied_ = -1;   // not known until it is read back
     const uint8_t data[] = {REG_LEVEL, sentLevel_};
-    if (!i2cBusWrite(ADDRESS, data, sizeof data)) {
+    if (!i2cBusWrite(I2C_ADDRESS_DIMMER, data, sizeof data)) {
       fail(now);
       return;
     }
@@ -111,13 +110,13 @@ void PumpDimmer::step(uint32_t now) {
   const uint8_t readStep = operation_ == OP_SET ? step_ - 1 : step_;
   const uint8_t reg = operation_ == OP_FREQUENCY ? REG_FREQUENCY : REG_LEVEL;
   if (readStep % 2 == 0) {
-    if (!i2cBusWrite(ADDRESS, &reg, 1)) {
+    if (!i2cBusWrite(I2C_ADDRESS_DIMMER, &reg, 1)) {
       fail(now);
       return;
     }
   } else {
     uint8_t value;
-    if (!i2cBusRead(ADDRESS, &value, 1)) {
+    if (!i2cBusRead(I2C_ADDRESS_DIMMER, &value, 1)) {
       fail(now);
       return;
     }
@@ -143,7 +142,7 @@ bool PumpDimmer::update(uint32_t now) {
   if (resetPending_) {
     resetPending_ = false;
     const uint8_t data[] = {REG_COMMAND, COMMAND_RESET};
-    if (i2cBusWrite(ADDRESS, data, sizeof data)) {
+    if (i2cBusWrite(I2C_ADDRESS_DIMMER, data, sizeof data)) {
       resets_++;
       applied_ = -1;                            // it restarts at 0 %
       nextAt_ = now + DIMMER_RESET_WAIT_MS;
