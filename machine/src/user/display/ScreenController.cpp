@@ -893,6 +893,9 @@ void ScreenController::updateGraph() {
   }
 
   if (graph_.pending() && !fade_[ROW_TEMPERATURE].active) {   // (the row that fades out first is still on the screen)
+    // An arc that has ended is erased first: the graph never shares the screen with it (asked by the user 2026-12-23). The full ring of
+    // the settings mode is no arc: it stays.
+    ring_.step(ARC_SEGMENTS_PER_UPDATE, settingsMode_);
     graph_.draw();
   }
 }

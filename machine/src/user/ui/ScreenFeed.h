@@ -73,7 +73,7 @@ class ScreenFeed {
     bool wasSettling_ = false;        // the water after the stop was still counted in the last pass shown: its end brings the final volume
     uint16_t graphSamples_ = 0;       // the samples of the pressure the graph of the result shows...
     uint16_t graphTotal_ = 0;         // ...and those its width stands for (more while the tail of the curve is to come)
-    bool arcOnDrops_ = false;         // the arc of a weighed extraction stays after its stop, while the drops are measured
+    bool arcOnDrops_ = false;         // the arc of a weighed extraction without a graph stays after its stop, while the drops are measured
     uint32_t targetShownUntil_ = 0;   // the target stays on the screen, not the weight of the scale, until then
     bool scaleBatteryShown_ = false;  // the battery of the scale is shown, until scaleBatteryUntil_
     uint32_t scaleBatteryUntil_ = 0;

@@ -4,7 +4,7 @@
 #include "Display.h"
 
 void PressureGraph::show(const PressureCurve &curve, uint16_t total) {
-  if (!curve.tenths || curve.count < 2) {
+  if (!curve.makesLine()) {
     curve_ = PressureCurve();
     drawn_ = false;
     return;

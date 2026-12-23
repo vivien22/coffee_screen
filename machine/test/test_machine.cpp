@@ -41,7 +41,7 @@ void beginDisplay(){} void showDisplay(){} void setBacklight(uint8_t v){L("backl
 void drawTemperature(double v,TextSize s){L("temp",v,s);} void drawVolume(uint16_t v,TextSize s,PhaseTag g,bool r,uint8_t p){if(p==DISPLAY_ROLL_DONE)L("vol",v,s,g,r);}
 void drawDuration(uint16_t v,TextSize s,PhaseTag g,bool r,uint8_t p){if(p==DISPLAY_ROLL_DONE)L("dur",v,s,g,r);}
 void clearTemperature(){} void clearVolume(){} void clearDuration(){} void setTextBrightness(uint8_t){} void forgetField(uint8_t){} void repaintField(uint8_t){} void drawHeaterIndicator(bool,bool){} void drawPhaseTag(PhaseTag g,bool v){L("tag",0,g,v);} void drawDrop(bool v,uint8_t){L("drop",0,v);}   void drawTemperatureError(){L("temperr");}
-void drawFlowLimit(uint16_t,bool){} void drawSteamIcon(){L("steamicon");} void drawSteamTag(bool c){L("steamtag",c);} void drawArcSegments(uint8_t,uint8_t){} static int arcsErased=0; void eraseArc(){arcsErased++;} void drawArcTrack(){} void clearScreen(){L("clearscreen");} void drawSteamTemperature(double v,bool e){L("steam",v,e);}
+void drawFlowLimit(uint16_t,bool){} void drawSteamIcon(){L("steamicon");} void drawSteamTag(bool c){L("steamtag",c);} static bool arcOnScreen=false; static int arcsErased=0; void drawArcSegments(uint8_t,uint8_t){arcOnScreen=true;} void eraseArc(){arcOnScreen=false; arcsErased++;} void drawArcTrack(){} void clearScreen(){L("clearscreen");} void drawSteamTemperature(double v,bool e){L("steam",v,e);}
 // "Off" / "Auto" are logged as the volume 0 / 1 with the tag PRE: the volume shows it as before
 void drawPreinfusionSetting(uint16_t v,bool r){drawVolume(v,TEXT_SIZE_LARGE,PHASE_TAG_PREINFUSION,r,DISPLAY_ROLL_DONE);}
 // The short name of a profile is logged as "name"
@@ -49,7 +49,8 @@ void drawProfileName(const char*n,bool){calls.push_back(std::string("name(")+n+"
 void drawProfileTitle(){calls.push_back("profileTitle");}
 void drawProfileDots(uint8_t,uint8_t){} void drawProfileNumber(int16_t,uint8_t,uint8_t,int8_t,uint8_t){} void drawArcRing(uint8_t){}
 // The graph of the result is logged with its samples, those its width stands for and the last pressure (tenths of bar)
-void drawPressureGraph(const uint8_t*tenths,uint16_t count,uint16_t total,bool){char s[48];snprintf(s,sizeof s,"graph(%d,%d,%d)",count,total,tenths[count-1]);calls.push_back(s);}
+static int graphsOverArc=0;   // graphs drawn while the ring was lit
+void drawPressureGraph(const uint8_t*tenths,uint16_t count,uint16_t total,bool){if(arcOnScreen)graphsOverArc++; char s[48];snprintf(s,sizeof s,"graph(%d,%d,%d)",count,total,tenths[count-1]);calls.push_back(s);}
 void drawCompactIcons(bool c){calls.push_back(c?"compact(1)":"compact(0)");}
 void drawCompactPressure(float b,bool v){char s[32];snprintf(s,sizeof s,"cpres(%.1f,%d)",b,v);calls.push_back(s);}
 void drawCompactTemperature(double c,bool e){char s[32];snprintf(s,sizeof s,"ctemp(%.1f,%d)",c,e);calls.push_back(s);}
@@ -2405,6 +2406,43 @@ static void resultGraph(){
   printf("graph of the result: ok\n");
 }
 
+// A weighed extraction with a pressure: its arc is erased before the graph is drawn, it does not wait for the drops (without a graph it
+// does: weighedArc()). A flush over the result has its arc as usual. lostProbe: "ERR" and no graph, so the arc stays with the drops.
+static void graphWithoutArc(bool lostProbe){
+  memset(EEPROM.mem,0xFF,sizeof(EEPROM.mem)); SettingsStore st; st.load(); SAVE(st,preinfusion,0); SAVE(st,preinfusionWait,0); SAVE(st,volume,20);
+  probeAt(93); Serial.in.clear(); Serial.out.clear();
+  CoffeeMachine m; t+=1000; t-=t%100; m.begin();
+  float cup=0;
+  auto pass=[&](float bar){ if(t%100==0){ char s[24]; snprintf(s,24,"w %.1f\n",cup); Serial.in+=s; } passWithPressure(m,bar); };
+  for(int i=0;i<100;i++) pass(0);
+  pressStart(m); const unsigned long t0=t; int arcMost=0;
+  for(int i=0;i<3000 && (i<5 || extractionOf(m).isActive());i++){
+    flowOf(m).in+=0.06f; flowOf(m).rate=300; cup+=0.04f;
+    if(lostProbe && cup>10) rtdRegister=0;
+    calls.clear(); graphsOverArc=0;
+    pass(min((t-t0)*0.002f,9.0f));
+    if(extractionOf(m).isActive()) arcMost=arcDrawn(screenOf(m));
+  }
+  // the pass of the stop: the arc was there, the drops are weighed
+  CHECK(m.snapshot().weighed && m.snapshot().settlePending && arcMost>ARC_SEGMENTS/2);
+  if(lostProbe) CHECK(!m.snapshot().temperatureValid && graphsDrawn()==0 && arcOnScreen && arcWanted(screenOf(m))>ARC_SEGMENTS/2);
+  else          CHECK(graphsDrawn()==1 && graphsOverArc==0 && !arcOnScreen && arcWanted(screenOf(m))==0);
+
+  flowOf(m).rate=0; int arcPasses=0;
+  for(int i=0;i<400;i++){ if(cup<20.5f) cup+=0.02f; pass(1); if(m.snapshot().settlePending && arcOnScreen) arcPasses++; }
+  CHECK(!m.snapshot().settlePending && !arcOnScreen);
+  if(lostProbe) CHECK(arcPasses>100 && graphsDrawn()==0);
+  else          CHECK(arcPasses==0 && graphsDrawn()==2 && graphsOverArc==0);   // (the second one: with its tail)
+
+  if(!lostProbe){   // the flush over the result: its arc, then the graph again without it
+    calls.clear(); startFlush(m); int flushArc=0;
+    for(int i=0;i<3000 && (i<5 || m.snapshot().active);i++){ pass(1); if(m.snapshot().active){ flushArc=max(flushArc,(int)arcDrawn(screenOf(m))); CHECK(graphsDrawn()==0); } }
+    CHECK(flushArc>ARC_SEGMENTS/2 && graphsDrawn()==1 && graphsOverArc==0 && !arcOnScreen);
+  }
+  Serial.in.clear(); Serial.out.clear(); stubPressureCount=0; flowOf(m).in=0; flowOf(m).rate=0; probeAt(93);
+  printf("graph without the arc%s: ok\n",lostProbe?" (lost probe)":"");
+}
+
 // While a journal is sent, the journal and the drawing of the screen never share a pass (each takes up to ~30 ms on the board:
 // together they could pass the 50 ms period of the pump regulation)
 static void journalAndScreenApart(){
@@ -3160,4 +3198,4 @@ static void arcNeverGoesBack(float barAt,float dropTypicalMl,float scaleLostAtG)
   printf("the arc never goes back: 1 bar at %.0f s, loss %.0f ml, arc %d of %d at the stop: ok\n",barAt,lossMost,last,ARC_SEGMENTS);
 }
 
-int main(){ selectButton(); SPI.hook=answer; probeAt(93.0); scenario(); water(); selectRefused(); autoSave(); noWater(); temperatureError(); startup(); manualMode(); calibration(); flushCutsSettle(); journalDelayBounded(); flashFailureRetried(); turnOverResult(); startButton(); journal(); coldBoiler(); remoteSettings(); bootLog(); steaming(); steamTimeout(); steamSwitch(); flashOutsideExtraction(); flashOfManyExtractions(); flowSensorEveryPass(); stopDelay(); weighed(); weighedArc(); standby(); boilerOff(); overpressure(); profiles(); ownValuesAndCycle(); manualAndTime(); pressureCalibration(); opvSeries(); valveByHand(); settingsNavigation(); holdArc(); tare(); startOnTare(); writesBeforeThePump(); calWithdrawnThenValidated(); calWithdrawnValidatedAtNextStart(); weightWithoutOffer(); scaleBattery(); regulationGrid(); pumpPassesCounted(); journalAndScreenApart(); slowPassJournaled(); screenOffNever(); journalNotified(); settledShownThenWritten(); journalKeepsItsSettings(); modesFollowed(); draftAndInForce(); startsSeen(); requestOrder(); gesturesOnSnapshot(); snapshot(); consoleOnSnapshot(); calibrationAtStart(); calibrationLinesWait(); consolePassBudget(); outputsAndStarts(); journalSentWhileWritten(); resultGraph(); arcNeverGoesBack(23,-1,0); arcNeverGoesBack(23,12,0); arcNeverGoesBack(12,12,0); arcNeverGoesBack(8,-1,32); printf(fails?"%d FAIL\n":"ALL OK\n",fails); return fails!=0; }
+int main(){ selectButton(); SPI.hook=answer; probeAt(93.0); scenario(); water(); selectRefused(); autoSave(); noWater(); temperatureError(); startup(); manualMode(); calibration(); flushCutsSettle(); journalDelayBounded(); flashFailureRetried(); turnOverResult(); startButton(); journal(); coldBoiler(); remoteSettings(); bootLog(); steaming(); steamTimeout(); steamSwitch(); flashOutsideExtraction(); flashOfManyExtractions(); flowSensorEveryPass(); stopDelay(); weighed(); weighedArc(); standby(); boilerOff(); overpressure(); profiles(); ownValuesAndCycle(); manualAndTime(); pressureCalibration(); opvSeries(); valveByHand(); settingsNavigation(); holdArc(); tare(); startOnTare(); writesBeforeThePump(); calWithdrawnThenValidated(); calWithdrawnValidatedAtNextStart(); weightWithoutOffer(); scaleBattery(); regulationGrid(); pumpPassesCounted(); journalAndScreenApart(); slowPassJournaled(); screenOffNever(); journalNotified(); settledShownThenWritten(); journalKeepsItsSettings(); modesFollowed(); draftAndInForce(); startsSeen(); requestOrder(); gesturesOnSnapshot(); snapshot(); consoleOnSnapshot(); calibrationAtStart(); calibrationLinesWait(); consolePassBudget(); outputsAndStarts(); journalSentWhileWritten(); resultGraph(); graphWithoutArc(false); graphWithoutArc(true); arcNeverGoesBack(23,-1,0); arcNeverGoesBack(23,12,0); arcNeverGoesBack(12,12,0); arcNeverGoesBack(8,-1,32); printf(fails?"%d FAIL\n":"ALL OK\n",fails); return fails!=0; }

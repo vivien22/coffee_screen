@@ -175,9 +175,11 @@ void ScreenFeed::showExtraction(const MachineSnapshot &s) {
   }
   // The end, reached or interrupted (extraction, flush, warm up): no arc left on the screen, even while the result stays. Except a
   // weighed extraction stopped in its main phase: its arc goes on filling with the drops, as long as they are measured
-  // (asked by the user 2026-12-05).
+  // (asked by the user 2026-12-05). And not even then when the result has its graph: the arc goes first, the graph never shares the
+  // screen with it (asked by the user 2026-12-23). A probe fault shows "ERR" and no graph: the arc stays.
+  const bool graphComes = s.pressureCurve.makesLine() && s.temperatureValid;
   if (justStopped) {
-    arcOnDrops_ = s.weighed && s.settlePending;
+    arcOnDrops_ = s.weighed && s.settlePending && !graphComes;
     if (!arcOnDrops_) {
       screen_.clearArc();
     }
@@ -185,7 +187,7 @@ void ScreenFeed::showExtraction(const MachineSnapshot &s) {
   if (extracting) {
     arcOnDrops_ = false;   // the ring belongs to what has just started
   } else if (arcOnDrops_) {
-    if (s.settlePending) {
+    if (s.settlePending && !graphComes) {   // (the probe may answer again meanwhile)
       showWeightArc(s);
     } else {
       arcOnDrops_ = false;

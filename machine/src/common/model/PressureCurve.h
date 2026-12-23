@@ -14,4 +14,6 @@
 struct PressureCurve {
   const uint8_t *tenths = nullptr;   // tenths of bar, one byte every CURVE_SAMPLE_MS; nullptr: nothing that can be shown
   uint16_t count = 0;                // the samples taken so far
+
+  bool makesLine() const { return tenths != nullptr && count >= 2; }   // a single sample is no graph
 };

@@ -224,6 +224,7 @@ entries: add the new one and mark the old one superseded.
   negative included, except while the target is set.
 - **2026-12-05, asked by the user.** Arc of a weighed extraction: its own circle for the pre-infusion in ml and for the wait, none
   in "Auto", then weight / target, kept after the stop while the drops are measured. The flow sensor mode keeps its single arc.
+  (Kept after the stop: superseded on 2026-12-23 when the result shows the graph of its pressure, see section 11.)
 - **2026-12-08, asked by the user.** Tare: the machine prints the console line `TARE`; the bridge or the app tares the scale. A
   short push of the encoder at rest asks one (nothing running, no drops measured).
 - **2026-12-21, asked by the user.** At the start button with the scale there and not within `TARE_ZERO_G` (0.5 g) of 0, `TARE` is
@@ -535,6 +536,10 @@ entries: add the new one and mark the old one superseded.
   temperature row keeps its own. No graph after "Manual" and "Time" (the RAM still holds the curve of an older extraction) nor without a
   pressure to trust; "ERR" goes before it. No gesture changes. First step of several: the previous coffee behind the curve and a mark on
   the ring come later.
+- **2026-12-23, asked by the user after a try on the machine.** The progress arc is erased BEFORE the graph is drawn: the graph never
+  shares the screen with it. For the graph only, this replaces the arc kept while the drops of a weighed extraction fall (2026-12-05,
+  section 5); a weighed result without a graph (no pressure, "ERR") keeps it. A flush over the result has its arc as before, without the
+  graph.
 - **2026-12-23, measured on the board with the demo** (floating point for each pixel, a previous coffee in grey under the line): 32 ms for
   the graph, 2 ms for the future mark on the ring. Hence the integers of `DisplayGraph.cpp`, whose time on the board is still to be
   measured (`p`).

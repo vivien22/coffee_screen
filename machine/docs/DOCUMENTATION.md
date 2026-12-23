@@ -814,7 +814,8 @@ heater and the arc use In - Out as before.
   (`SCALE_STOP_DELAY_*`, first 1.0 s, saved in the EEPROM), measured `SCALE_SETTLE_MS` (5 s) after the stop.
 - **The progress arc** of a weighed extraction: the pre-infusion in ml and its wait each have their own circle (from its start to
   its end), an "Auto" pre-infusion has none, and the extraction follows the weight of the cup, the full circle at the target. The
-  pump stops a little before it: the arc stays and the drops go on filling it, as long as they are measured (`SCALE_SETTLE_MS`).
+  pump stops a little before it: the arc stays and the drops go on filling it, as long as they are measured (`SCALE_SETTLE_MS`). Not when the result
+  shows the [graph of its pressure](#after-an-extraction): the arc is then erased at the stop, before the graph is drawn.
 - **The learning speed** of the stop delays is a setting of the app: `scalegain` for the scale (0.5), `flowgain` for the flow meters (0.3); 0 = no more learning.
 - **The learned delays can be read and changed** in the Settings tab of the app: `flowstop` (flow meters, 0 to 1.5 s) and `scalestop` (scale, 0 to 4 s), in seconds with two decimals (console: `s flowstop 0.45`). The loss counted from 1 bar (`barloss`, 0 to 25 ml, per profile, the one of "Water from 1 bar") is in the same list; it is shown in the page of the journal as "Loss with puck pressure detection". A value typed there is applied and written at once, then learning goes on from it; refused while anything runs, like the other settings.
 - **The cup moved on the scale during the extraction** (asked by the user 2026-12-19): the weight is disturbed when no weight
