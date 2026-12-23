@@ -740,7 +740,7 @@ static void remoteSettings(){
   Serial.out.clear(); Serial.in="s\n"; step(m,20); CHECK(Serial.out.find("SET temp 95 ")!=std::string::npos);
   // the command e: one line of the filters of the encoder push, the counters start again
   Serial.out.clear(); Serial.in="e"; step(m,20); CHECK(Serial.out.find("ENCODER pushes ")==0 && Serial.out.find(" | rejected after turn ")!=std::string::npos && Serial.out.find(" | rejected gb ")!=std::string::npos);
-  Serial.out.clear(); Serial.in="e"; step(m,20); CHECK(Serial.out=="ENCODER pushes 0 | rejected after turn 0 | rejected gb 0\n");
+  Serial.out.clear(); Serial.in="e"; step(m,20); CHECK(Serial.out=="ENCODER pushes 0 | rejected after turn 0 | rejected gb 0 | holds refused 0\n");
   memset(EEPROM.mem,0xFF,sizeof(EEPROM.mem));
   // the stop delays: in the list (the default ones, nothing was learned), changed, applied and written at once, refused out of range
   { CoffeeMachine d; t=1000; d.begin(); for(int i=0;i<10;i++){ t+=20; d.update(); }
@@ -1760,7 +1760,8 @@ static void settingsNavigation(){
   pins[PIN_SELECT_BUTTON]=0; encRun(m,100); pins[PIN_SELECT_BUTTON]=1; encRun(m,100); CHECK(editingParameter(m));
   encTurn(m,1); CHECK(settings(m).flush==SettingsStore().load().flush+1 || settings(m).flush>0);
   const int16_t flush=settings(m).flush;
-  encHoldLong(m);   // the long push leaves the mode, validating what was edited
+  encHoldLong(m); CHECK(inSettingsMode(m) && editingParameter(m));   // 100 ms after a turn: not a push, however long it is held
+  encHoldLong(m);   // let go and held again: the long push leaves the mode, validating what was edited
   CHECK(!inSettingsMode(m) && !editingParameter(m) && activeParameter(m)==PARAMETER_VOLUME && !settingsBlinkOn(screenOf(m)));
   encRun(m,SETTINGS_SAVE_DELAY_MS+100); { const int16_t x=SettingsStore().load().temperature; CHECK(x==temperature+3); }
   { Settings now=SettingsStore().load(); CHECK(now.flush==flush); }
@@ -1884,6 +1885,10 @@ static void holdArc(){
   // outside the mode, without a scale, a short push does nothing (with one it tares it: tare())
   Serial.out.clear(); encSet(0,1); encRun(m,150); encSet(1,1); encRun(m,300);
   CHECK(!inSettingsMode(m) && !extractionOf(m).isActive() && Serial.out.find("TARE")==std::string::npos);
+  // a turn that stops half way through the next detent, longer than a long push: no arc, no settings mode
+  encTurn(m,-1); encSet(0,1);
+  for(int i=0;i<150;i++){ encRun(m,10); CHECK(!holdArcShown(screenOf(m)) && !inSettingsMode(m)); }
+  encSet(0,0); encRun(m,10); encSet(1,0); encRun(m,10); encSet(1,1); encRun(m,400); CHECK(!holdArcShown(screenOf(m)) && !inSettingsMode(m));
   // the long push still leaves it too
   encHoldLong(m); CHECK(inSettingsMode(m)); encHoldLong(m); CHECK(!inSettingsMode(m));
   // not while something runs: the arc of the extraction is not touched, the long push does nothing

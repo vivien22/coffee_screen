@@ -237,9 +237,13 @@ leaves the settings mode, or the profile screen with the profile shown (since 20
 **rejected** when its press starts less than `ENCODER_PUSH_AFTER_TURN_MS` (300 ms) after the last counted detent (a turn stopped half way
 through a detent looks like a push), and **cancelled** when Gb moves (any edge) between the press and the release or within
 `ENCODER_PUSH_GB_QUIET_MS` (100 ms) after the release; so a push is reported 100 ms after its release (Ga up 20 ms, `kReleaseStableMs`, then Gb
-still). The long push is not concerned by the first rule, and **does nothing on the profile screen** (2026-12-08: a turn stopped half way
-through a detent for 800 ms looks exactly like it, and opened the settings mode while a profile was being chosen). The console letter `e` prints the counters since the last `e` and resets them, e.g.
-`ENCODER pushes 3 | rejected after turn 12 | rejected gb 5` (pushes accepted, rejected after a turn, cancelled by Gb; a press shorter than the
+still). The **hold** (its arc and the long push) follows the same two filters, looked at before the press: a press that starts less than
+300 ms after a detent, or less than 100 ms after a move of Gb, gives no arc and no long push until it is released, however long it is
+held. Right after a turn, wait a moment before holding the encoder; if no arc appears, let go and hold again. The long push also
+**does nothing on the profile screen** (2026-12-08: a turn stopped half way through a detent for 800 ms looks exactly like it, and opened
+the settings mode while a profile was being chosen). The console letter `e` prints the counters since the last `e` and resets them, e.g.
+`ENCODER pushes 3 | rejected after turn 12 | rejected gb 5 | holds refused 2` (pushes accepted, rejected after a turn, cancelled by Gb,
+presses of 30 ms or more that could not become a hold because the knob was turning just before; a press shorter than the
 glitch filter, 30 ms, is not counted as cancelled: the start of every left turn moves Gb at once). The start button also leaves the settings mode (what was being set is kept).
 
 ### Two modes

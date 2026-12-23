@@ -21,6 +21,21 @@ static void setNoIsr(int ga,int gb){ pins[2]=ga; pins[3]=gb; }
 // A push: Ga down for 40 ms (a push must last 30 ms), then up for 110 ms (its release counts after 20 ms, and it
 // is registered once Gb has stayed still ENCODER_PUSH_GB_QUIET_MS after the release); 1 s after the last turn, which the filters ask
 static void push(){ t+=1000; set(0,1); t+=30; set(1,1); t+=110; }
+// One detent to the left, at the pace of a hand
+static void leftDetent(){ set(0,1); set(0,0); set(1,0); set(1,1); }
+// What update() says while the loop polls every 10 ms for this long (progressMs: the longest progress of the hold)
+struct Seen { int lefts=0; int shorts=0; int longs=0; unsigned long progressMs=0; };
+static Seen watch(CJMCU111 &encoder, int ms){
+  Seen seen;
+  for (int past=0; past<ms; past+=10) {
+    byte left, right; PushEvent event;
+    t+=10; encoder.update(left, right, event);
+    seen.lefts += left;
+    if (event==PUSH_LONG) seen.longs++; else if (event!=PUSH_NONE) seen.shorts++;
+    if (encoder.holdProgressMs()>seen.progressMs) seen.progressMs = encoder.holdProgressMs();
+  }
+  return seen;
+}
 int main(){
   CJMCU111 enc(2,3,800,350); pins[2]=1; pins[3]=1; enc.begin();
   byte l,r,p;
@@ -105,16 +120,40 @@ int main(){
     // the line of the console, then zero again
     t+=1000; push(); l=r=p=0; enc.read(l,r,p); CHECK(p==1);
     char line[100]; CJMCU111::takeStatusLine(line, sizeof(line));
-    CHECK(strcmp(line, "ENCODER pushes 1 | rejected after turn 0 | rejected gb 0")==0);
+    CHECK(strcmp(line, "ENCODER pushes 1 | rejected after turn 0 | rejected gb 0 | holds refused 0")==0);
     CJMCU111::takeStatusLine(line, sizeof(line));
-    CHECK(strcmp(line, "ENCODER pushes 0 | rejected after turn 0 | rejected gb 0")==0); }
-  // the long push is not rejected after a turn, and its release gives no short push
-  { CJMCU111 e4(2,3,800,350); byte l,r; PushEvent ev; int longs=0, others=0;
-    t+=1000; set(0,1); set(0,0); set(1,0); set(1,1);
-    t+=100; set(0,1);
-    for (int i=0;i<90;i++){ t+=10; e4.update(l,r,ev); if (ev==PUSH_LONG) longs++; else if (ev!=PUSH_NONE) others++; }
-    set(1,1);
-    for (int i=0;i<60;i++){ t+=10; e4.update(l,r,ev); if (ev==PUSH_LONG) longs++; else if (ev!=PUSH_NONE) others++; }
-    CHECK(longs==1 && others==0); }
+    CHECK(strcmp(line, "ENCODER pushes 0 | rejected after turn 0 | rejected gb 0 | holds refused 0")==0); }
+  // ---- filters of the hold (its progress and the long push)
+  { CJMCU111 e(2,3,800,0); char line[120]; CJMCU111::takeStatusLine(line, sizeof(line));   // counters from zero
+    // a left turn that stops half way through the next detent, for longer than a long push: no progress, no push, even at its end
+    t+=1000; leftDetent(); t+=100; set(0,1);
+    Seen seen = watch(e, 1500); CHECK(seen.progressMs==0 && seen.longs==0 && seen.shorts==0);
+    set(1,1); seen = watch(e, 600); CHECK(seen.progressMs==0 && seen.longs==0 && seen.shorts==0);
+    // the same, and the knob goes on: the detent counts
+    t+=1000; leftDetent(); t+=100; set(0,1); seen = watch(e, 400); CHECK(seen.progressMs==0 && seen.lefts==1);
+    set(0,0); set(1,0); set(1,1); seen = watch(e, 600); CHECK(seen.progressMs==0 && seen.lefts==1 && seen.longs==0 && seen.shorts==0);
+    // 290 ms after the detent: still refused
+    t+=1000; leftDetent(); t+=280; set(0,1); seen = watch(e, 1000); CHECK(seen.progressMs==0 && seen.longs==0);
+    set(1,1); watch(e, 600);
+    CJMCU111::takeStatusLine(line, sizeof(line));
+    CHECK(strcmp(line, "ENCODER pushes 0 | rejected after turn 0 | rejected gb 1 | holds refused 3")==0);
+
+    // 310 ms after it: a real long push, and nothing at its release
+    t+=1000; leftDetent(); t+=300; set(0,1); seen = watch(e, 700); CHECK(seen.progressMs==700 && seen.longs==0);
+    seen = watch(e, 200); CHECK(seen.longs==1);
+    set(1,1); seen = watch(e, 600); CHECK(seen.longs==0 && seen.shorts==0);
+    // a refused press blocks nothing: let go, then held again
+    t+=1000; leftDetent(); t+=100; set(0,1); watch(e, 200); set(1,1); watch(e, 200);
+    set(0,1); seen = watch(e, 900); CHECK(seen.longs==1);
+    set(1,1); watch(e, 600);
+
+    // a turn given up half way gives no detent, but Gb has moved: no hold within 100 ms of that, a hold after
+    t+=1000; set(0,1); set(0,0); set(0,1); set(1,1); t+=70; set(0,1); seen = watch(e, 1000); CHECK(seen.progressMs==0 && seen.longs==0);
+    set(1,1); watch(e, 600);
+    t+=1000; set(0,1); set(0,0); set(0,1); set(1,1); t+=90; set(0,1); seen = watch(e, 1000); CHECK(seen.longs==1);
+    set(1,1); watch(e, 600);
+    // a short push is judged as before: Gb is looked at from the press on
+    t+=1000; set(0,1); set(0,0); set(0,1); set(1,1); t+=40; set(0,1); watch(e, 60); set(1,1);
+    seen = watch(e, 600); CHECK(seen.shorts==1); }
   printf(fails?"%d FAIL\n":"ALL OK\n",fails); return fails!=0;
 }
