@@ -38,6 +38,7 @@
 
 #include "CommandKind.h"
 #include "JournalReads.h"
+#include "ListAnswer.h"
 #include "page.h"      // the journal page, generated at the build (tools/embed_page.py)
 #include "version.h"   // BRIDGE_VERSION, generated at the build (tools/version.py)
 
@@ -226,6 +227,14 @@ static void onR4Data(const uint8_t *data, size_t length) {
 
   static char line[8 + VERSION_SIZE];
   static size_t lineLength = 0;
+
+  // The machine may be switched off in the middle of a line: its start must not be glued to the first line of the next connection
+  static uint32_t lineConnection = 0;
+  if (lineConnection != r4.connections()) {
+    lineConnection = r4.connections();
+    lineLength = 0;
+  }
+
   for (size_t i = 0; i < length; i++) {
     const char c = (char)data[i];
     if (c == '\n' || c == '\r') {
@@ -517,12 +526,6 @@ static void askVersion() {
 
 // ---------------------------------------------------------------- Web
 
-// The journal and the lists of settings are complete when their last line is END
-static bool endsWithEnd() {
-  const size_t length = answerLength;
-  return (length >= 5 && memcmp(answer + length - 5, "END\r\n", 5) == 0) || (length >= 4 && memcmp(answer + length - 4, "END\n", 4) == 0);
-}
-
 // The change of one setting is complete on its line "OK ..." or "ERR ...", ended
 static bool hasReply() {
   const size_t length = answerLength;
@@ -703,6 +706,11 @@ static void endAnswer(int kind) {
     consoleAdd(answer + to, answerLength - to);
     quietRead = false;
   }
+  // What came after the END of a list (TARE, NEWSHOT) is not part of it: already in /console, and never in the copy of the journal
+  const size_t list = kind == 1 ? listLength(answer, answerLength) : 0;
+  if (list > 0) {
+    answerLength = list;
+  }
   answer[answerLength] = '\0';
   xSemaphoreGive(consoleLock);
 }
@@ -725,7 +733,7 @@ static bool askR4(const char *command, int kind, bool quiet, bool &complete) {
     if (kind == 4) {
       complete = answerLength > 0 && millis() - lastDataMs >= FREE_ANSWER_QUIET_MS;
     } else {
-      complete = kind == 5 ? hasLineStarting("HEAT ") : kind == 3 ? hasLineStarting("PERF ") : kind == 2 ? hasReply() : endsWithEnd();
+      complete = kind == 5 ? hasLineStarting("HEAT ") : kind == 3 ? hasLineStarting("PERF ") : kind == 2 ? hasReply() : listLength(answer, answerLength) > 0;
     }
     if (complete) {
       break;
@@ -1546,9 +1554,11 @@ static void keepWifi() {
 
   // The known access point heard best, and the one in use (when roaming)
   uint8_t currentBssid[6] = {0};
-  const bool connected = WiFi.status() == WL_CONNECTED;
+  // No BSSID: the link just dropped, and WiFi.status() is late to say so
+  const uint8_t *bssid = WiFi.BSSID();
+  const bool connected = WiFi.status() == WL_CONNECTED && bssid != nullptr;
   if (connected) {
-    memcpy(currentBssid, WiFi.BSSID(), 6);
+    memcpy(currentBssid, bssid, 6);
   }
   int currentRssi = connected ? WiFi.RSSI() : -1000;
   int best = -1;

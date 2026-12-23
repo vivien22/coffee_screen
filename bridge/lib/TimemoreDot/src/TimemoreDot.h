@@ -42,7 +42,7 @@ class TimemoreDot {
       float grams = 0.0f;
       float gramsPerSecond = 0.0f;   // flow rate (the library puts the scale in grams)
       uint16_t timerSeconds = 0;     // the timer of the scale
-      uint8_t flags = 0;             // byte 8 of the report; overload: 1 when a limit of the scale is exceeded
+      uint8_t flags = 0;             // byte 8 of the report, never with its overload bit (such a sample is dropped)
       uint32_t timestampMs = 0;      // millis() when it was received
       uint32_t sequence = 0;         // 1 for the first sample of the session, +1 for each one: tells a new sample
     };

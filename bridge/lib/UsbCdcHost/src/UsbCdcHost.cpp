@@ -193,6 +193,7 @@ void UsbCdcHost::onControlDone(usb_transfer_t *transfer) {
     return;
   }
 
+  host.connections_ = host.connections_ + 1;   // before the first data
   host.in_->num_bytes = IN_SIZE;   // a multiple of the packet size
   host.in_->device_handle = host.device_;
   host.in_->bEndpointAddress = host.cdc_.endpointIn;

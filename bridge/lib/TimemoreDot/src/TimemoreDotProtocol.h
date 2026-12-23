@@ -114,6 +114,8 @@ struct WeightReport {
   float gramsPerSecond = 0.0f;   // in grams per second when the unit is gram (the library forces it)
   uint16_t timerSeconds = 0;     // the timer of the scale, in seconds
   uint8_t flags = 0;             // byte 8 of the payload, 0 if absent; overload (1 when the positive or negative limit is exceeded)
+
+  bool overloaded() const { return (flags & 1) != 0; }
 };
 
 // False if the frame is not a weight report

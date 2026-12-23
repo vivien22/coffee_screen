@@ -18,3 +18,5 @@ g++ -std=c++11 -Wall -Wextra -Isrc/bridge test/test_command_kind.cpp -o "$B/test
 "$B/test_command_kind"
 g++ -std=c++11 -Wall -Wextra -Isrc/bridge test/test_journal_reads.cpp -o "$B/test_journal_reads"
 "$B/test_journal_reads"
+g++ -std=c++11 -Wall -Wextra -Isrc/bridge test/test_list_answer.cpp -o "$B/test_list_answer"
+"$B/test_list_answer"
