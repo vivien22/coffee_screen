@@ -51,9 +51,17 @@ entries: add the new one and mark the old one superseded.
 - **2026-12-08, asked by the user.** Filter of the short push of the encoder (no change of what a push does): a push whose press
   starts less than `ENCODER_PUSH_AFTER_TURN_MS` (300 ms) after the last counted detent is rejected, and one is cancelled when Gb moves
   between the press and the release or within `ENCODER_PUSH_GB_QUIET_MS` (100 ms) after it. Why: a turn stopped half way through a
-  detent was read as a push. The long push is not concerned by the first rule. Counters on the console letter `e`.
+  detent was read as a push. The long push is not concerned by the first rule (superseded on 2026-12-23, below). Counters on the
+  console letter `e`.
 - **2026-12-08.** On the profile screen the LONG push of the encoder does nothing: a turn stopped half way through a detent looks
   like a held button and opened the settings mode while a profile was being chosen.
+- **2026-12-23, decided by the user.** The hold of the encoder (its arc and the long push) follows the two filters of the short push: a
+  press that starts less than 300 ms after a detent, or less than 100 ms after a move of Gb, is no hold. Why: the arc appeared briefly,
+  rarely, while the knob was turned at rest (cause read in the code, not measured: a knob that lingers half way through a detent). The long
+  push was exempt because "holding 0.8 s is deliberate", but a knob can stay between two detents that long. Accepted: a long push
+  made right after a turn is missed, a missed push is better than a false one. Such a press stays ignored until its release: a time that
+  started to count after the 300 ms would turn a knob left between two detents into a long push. Not covered: a first detent to the left,
+  from rest, that lingers half way (no turn before it: the same signals as a push).
 - **2026-11-29.** Phantom pushes of the encoder since the pump dimmer switches next to its wires: a push must last 30 ms, its release
   counts once Ga has stayed up 20 ms, and a press is confirmed by a poll.
 - **Decided by the user (rule).** A missed push is better than a false one: no encoder detection that can invent a push.

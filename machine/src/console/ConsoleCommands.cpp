@@ -36,7 +36,7 @@ void ConsoleCommands::answerRequests(uint32_t now) {
   }
   if (m_.console.encoderAsked()) {
     consoleStart(m_.control.flashQuiet());
-    char line[100];
+    char line[120];
     CJMCU111::takeStatusLine(line, sizeof(line));   // the command e of the serial console: the counters start again
     consolePrintln((const char *)line);
   }

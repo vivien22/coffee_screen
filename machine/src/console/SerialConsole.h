@@ -25,8 +25,9 @@
         the console only notes the letter (pressureAsked()), the machine prints it
 
     e   prints one line of the filters of the encoder push (drivers/CJMCU111.h), e.g. "ENCODER pushes 3 | rejected after turn 12 |
-        rejected gb 5": short pushes accepted, pushes rejected for starting less than ENCODER_PUSH_AFTER_TURN_MS after a turn, pushes
-        cancelled by a move of Gb, since the last e; then starts the counters again. The console only notes the letter (encoderAsked()),
+        rejected gb 5 | holds refused 2": short pushes accepted, pushes rejected for starting less than ENCODER_PUSH_AFTER_TURN_MS after a
+        turn, pushes cancelled by a move of Gb, presses of 30 ms or more that could not become a hold (no arc, no long push) because the
+        knob was turning just before, since the last e; then starts the counters again. The console only notes the letter (encoderAsked()),
         the machine prints it
 
     c   the calibration of the pressure (pump/PressureCalibration.h), a LINE, only at rest: "c zero" takes the zero of the transducer

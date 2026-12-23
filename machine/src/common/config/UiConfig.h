@@ -15,7 +15,9 @@
 // - a push whose press starts less than ENCODER_PUSH_AFTER_TURN_MS after the last counted detent (a turn step) is rejected;
 // - a push is cancelled when Gb moves (any edge) between the press and the release, or within ENCODER_PUSH_GB_QUIET_MS after the
 //   release: the push is only reported once Gb has stayed still that long after the release (a push is reported that much later).
-// The long push (LONG_PUSH_MS) is not concerned by the first rule: holding 0.8 s is deliberate.
+// The hold (its arc, and the long push) follows both, looked at before the press (asked by the user 2026-12-23): a press that starts
+// less than ENCODER_PUSH_AFTER_TURN_MS after a detent, or less than ENCODER_PUSH_GB_QUIET_MS after a move of Gb, is no hold until its
+// release.
 #define ENCODER_PUSH_AFTER_TURN_MS 300
 #define ENCODER_PUSH_GB_QUIET_MS   100
 // Settings mode (asked by the user 2026-12-08): the progress arc fills from 0 to full over LONG_PUSH_MS while the encoder is held (to

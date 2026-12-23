@@ -160,7 +160,8 @@ Gestures
   the row of its parameter, and the gauge moves: from 0 when an edit starts, then a glide to each new value. Left by a push of the encoder (long or
   short), a double push of the select button, 5 s without action, the start button, the steam switch. Every exit validates. No
   flush and no warm up in the mode. A setting the profile does not use is shown nowhere.
-- A missed push is better than a false one: no encoder detection that can invent a push.
+- A missed push is better than a false one: no encoder detection that can invent a push. A press of the encoder that starts while the
+  knob is turning (300 ms after a detent, 100 ms after a move of Gb) gives no arc and no long push until its release.
 - Steam switch: only a move counts; closed during an extraction, the mode starts once it is over.
 
 Extraction
