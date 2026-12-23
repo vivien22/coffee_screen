@@ -39,6 +39,7 @@
 #include "CommandKind.h"
 #include "JournalReads.h"
 #include "ListAnswer.h"
+#include "LoopWatch.h"
 #include "page.h"      // the journal page, generated at the build (tools/embed_page.py)
 #include "version.h"   // BRIDGE_VERSION, generated at the build (tools/version.py)
 
@@ -179,6 +180,7 @@ static size_t imageLength = 0;
 static volatile bool updating = false;
 static volatile uint32_t lastUploadMs = 0;      // the last piece of a POST /update or /app received (0: none): the Wi-Fi does not move then
 static volatile bool bridgeOtaRunning = false;  // the bridge itself is being updated (ArduinoOTA)
+static LoopWatch loopWatch;                     // restarts the bridge when loop() is frozen (loopWatchTask())
 static char updateText[160] = "none since the start";
 static volatile int updatePercent = -1;   // the writing, -1 outside it
 
@@ -986,6 +988,7 @@ static void handleUpdateUpload() {
   if (!isMultipart()) {
     return;   // answered by handleUpdate()
   }
+  loopWatch.alive(millis());
   HTTPUpload &upload = web.upload();
   if (received == nullptr || !web.authenticate(UPDATE_USER, OTA_PASSWORD)) {
     return;
@@ -1144,6 +1147,7 @@ static void handleAppUpload() {
   if (!isMultipart()) {
     return;   // answered by handleApp()
   }
+  loopWatch.alive(millis());
   HTTPUpload &upload = web.upload();
   if (!flashReady || updating || !web.authenticate(UPDATE_USER, OTA_PASSWORD)) {
     return;
@@ -1224,7 +1228,15 @@ static void handleAppDownload() {
     web.send(404, "text/plain", "No app kept by the bridge.\n");
     return;
   }
-  web.streamFile(file, "application/vnd.android.package-archive");
+  // Not web.streamFile(): on a weak Wi-Fi the 3 MB take longer than the loop watch allows without a sign of life
+  web.setContentLength(file.size());
+  web.send(200, "application/vnd.android.package-archive", "");
+  WiFiClient client = web.client();
+  uint8_t piece[1024];
+  size_t length;
+  while ((length = file.read(piece, sizeof(piece))) > 0 && client.write(piece, length) == length) {
+    loopWatch.alive(millis());
+  }
   file.close();
 }
 
@@ -1633,6 +1645,23 @@ static void keepWifi() {
   WiFi.begin(knownNetworks[best].ssid, knownNetworks[best].password, bestChannel, bestBssid);
 }
 
+// ---------------------------------------------------------------- Frozen loop
+
+// An upload whose sender goes silent holds loop() inside the web server of the core, for hours or for ever (Parsing.cpp: it waits for
+// the next byte, or reads empty lines without end). Nothing else then works: no page, no update of the bridge, no keepWifi(). Only a
+// restart gets out of it. The time spent writing the R4 or updating the bridge does not count: no restart in the middle of a write.
+static void loopWatchTask(void *) {
+  for (;;) {
+    vTaskDelay(pdMS_TO_TICKS(1000));
+    if (updating || bridgeOtaRunning) {
+      loopWatch.alive(millis());
+    } else if (loopWatch.frozen(millis())) {
+      logEvent("Loop frozen for 60 s (an upload cut?): the bridge restarts");
+      ESP.restart();
+    }
+  }
+}
+
 // ----------------------------------------------------------------
 
 void setup() {
@@ -1726,9 +1755,13 @@ void setup() {
   static const char *headers[] = {"Content-Type"};   // the core keeps only the headers asked for (isMultipart())
   web.collectHeaders(headers, 1);
   web.begin();
+
+  // Above the priority of loop() (1): the core reads the empty lines without ever sleeping
+  xTaskCreate(loopWatchTask, "loopwatch", 4096, nullptr, 2, nullptr);
 }
 
 void loop() {
+  loopWatch.alive(millis());
   keepWifi();
 #if ARDUINO_USB_CDC_ON_BOOT
   printState();
