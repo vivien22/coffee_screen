@@ -20,7 +20,19 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      # test/run.sh uses ccache when it is installed: what did not change since the last run is not built again. The cache is saved
+      # under the commit (a key is written once) and taken back from the most recent one; it stays small (CCACHE_MAXSIZE)
+      - run: sudo apt-get install -y ccache
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/ccache
+          key: ccache-machine-tests-${{ github.sha }}
+          restore-keys: ccache-machine-tests-
       - run: ./test/run.sh
+        env:
+          CCACHE_MAXSIZE: 100M
+      # how many objects came from the cache
+      - run: ccache --show-stats
   layers:
     # Who includes whom between the folders of src/: the table of tools/check_layers.sh
     runs-on: ubuntu-latest
