@@ -321,7 +321,7 @@ and goes up to 16 °C over the setpoint with this rule, as the PID did in the sa
   2 °C above the brewing setpoint (`COOLDOWN_DONE_MARGIN`). The water that leaves is replaced by the pump, so this also refills what the
   steam took. The probe is outside the boiler and answers late, so the pump works in pulses: a first long one of 10 s
   (`COOLDOWN_FIRST_PULSE_MS`), then 5 s on, 8 s off (`COOLDOWN_PULSE_MS`, `COOLDOWN_REST_MS`), and the cooldown can end in the middle of a pulse or a rest.
-  The lag of the probe was measured on the `pid-tuning` data (`tuning/data` of that branch, 14 runs of 100 ml): it starts to fall 6-9 s (mean
+  The lag of the probe was measured on the `pid-tuning` data (14 runs of 100 ml; the branch is deleted, its two series are kept in `tools/mpc/records/`): it starts to fall 6-9 s (mean
   7.5 s) after the pump starts, and falls on for 8-11 s after it stops (about 4.4 °C more after 100 ml, the heater being on). So the end is
   judged on the probe minus what the water of the last 16 s (`COOLDOWN_LAG_MS`) has still to take off (`COOLDOWN_LAG_DEG_PER_ML`, 0.07 °C per ml:
   a guess above the measured 0.044, the heater being off here and the boiler hotter): it stops before the probe has shown the whole fall.

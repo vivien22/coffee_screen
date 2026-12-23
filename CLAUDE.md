@@ -26,7 +26,7 @@ The rules below apply to both; the rules of a part apply inside its folder.
   the console format of the R4 and what the bridge reads of it): that is the reason of this repository.
 - Other sessions may work in the same tree: stage and commit only your own paths or hunks.
 - End commit messages with: `Co-Authored-By: Claude <noreply@anthropic.com>` (the rule of the machine repository, kept).
-- Branches `r3` and `pid-tuning` keep the layout before the monorepo (the machine at the root): never merge `master` into them.
+- Branch `r3` keeps the layout before the monorepo (the machine at the root): never merge `master` into it.
 
 ## Versions (`tools/version.py`)
 - Each firmware gets `<short hash>[+dirty] <date and time>` of the LAST COMMIT THAT TOUCHES ITS OWN FILES, listed by
