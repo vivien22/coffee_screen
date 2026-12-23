@@ -103,11 +103,11 @@ step_tests() {
 
 step_builds() {
   cd "$ROOT/machine" || exit 1
-  # 2. firmware build: the size, or the errors
-  if "$PIO" run -e nano_r4 >"$LOG/build.log" 2>&1; then
-    echo "ok   build $(grep -E "^(RAM|Flash):" "$LOG/build.log" | sed 's/\[.*\]//' | tr -s ' ' | tr '\n' ' ')"
+  # 2. firmware build, as the CI does it, with its RAM budget: the size, or the errors
+  if PIO=$PIO sh tools/check_flash.sh >"$LOG/build.log" 2>&1; then
+    echo "ok   build $(tr -s ' \r\n' ' ' <"$LOG/build.log")"
   else
-    fail "build" "$LOG/build.log" "error" 20
+    fail "build" "$LOG/build.log" "error|OVER BUDGET|not found" 20
   fi
 
   # 2b. the tools that compile the drivers or the storage of the machine (a renamed function breaks them)

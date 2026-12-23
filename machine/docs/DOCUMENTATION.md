@@ -1572,7 +1572,7 @@ The USB serial of the R4 loses what is printed before a monitor has opened the p
 
 > [!TIP]
 > **Memory.** `./tools/check_flash.sh` builds the firmware, shows its size and fails over the budget of 24 000 bytes of RAM
-> (the CI runs it on every push). The flash has no budget: the linker already refuses a program over the 256 KB of the board
+> (the CI runs it on every push, `tools/check.sh` before every deploy). The flash has no budget: the linker already refuses a program over the 256 KB of the board
 > (`FLASH_BUDGET=<bytes>` gives an earlier alarm if you want one). Some code written to fit in the 30 KB of the Nano R3 is kept
 > because it works: the screen texts drawn by `putText()`, the compressed icons, `F()` and `pgm_read_*` (no-ops on the R4).
 
