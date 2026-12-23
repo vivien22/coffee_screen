@@ -25,8 +25,16 @@ void PressureGraph::leavePlace() {
 }
 
 void PressureGraph::draw() {
+  const uint32_t start = micros();
   drawPressureGraph(curve_.tenths, curve_.count, total_, !onScreen_);
+  drawMicros_ = micros() - start;
   drawn_ = true;
   onScreen_ = true;
   holdsPlace_ = true;
+}
+
+uint32_t PressureGraph::takeDrawMicros() {
+  const uint32_t taken = drawMicros_;
+  drawMicros_ = 0;
+  return taken;
 }

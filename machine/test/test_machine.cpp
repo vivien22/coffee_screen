@@ -49,8 +49,9 @@ void drawProfileName(const char*n,bool){calls.push_back(std::string("name(")+n+"
 void drawProfileTitle(){calls.push_back("profileTitle");}
 void drawProfileDots(uint8_t,uint8_t){} void drawProfileNumber(int16_t,uint8_t,uint8_t,int8_t,uint8_t){} void drawArcRing(uint8_t){}
 // The graph of the result is logged with its samples, those its width stands for and the last pressure (tenths of bar)
+static unsigned long graphMs=0;  // how long a graph takes (0: no time, as the rest of the screen)
 static int graphsOverArc=0;   // graphs drawn while the ring was lit
-void drawPressureGraph(const uint8_t*tenths,uint16_t count,uint16_t total,bool){if(arcOnScreen)graphsOverArc++; char s[48];snprintf(s,sizeof s,"graph(%d,%d,%d)",count,total,tenths[count-1]);calls.push_back(s);}
+void drawPressureGraph(const uint8_t*tenths,uint16_t count,uint16_t total,bool){if(arcOnScreen)graphsOverArc++; stubNow+=graphMs; char s[48];snprintf(s,sizeof s,"graph(%d,%d,%d)",count,total,tenths[count-1]);calls.push_back(s);}
 void drawCompactIcons(bool c){calls.push_back(c?"compact(1)":"compact(0)");}
 void drawCompactPressure(float b,bool v){char s[32];snprintf(s,sizeof s,"cpres(%.1f,%d)",b,v);calls.push_back(s);}
 void drawCompactTemperature(double c,bool e){char s[32];snprintf(s,sizeof s,"ctemp(%.1f,%d)",c,e);calls.push_back(s);}
@@ -2353,12 +2354,18 @@ static void resultGraph(){
   { char s[48]; snprintf(s,sizeof s,"graph(%d,%d,15)",count,count); CHECK(lastGraph()==s); }
   probeAt(90); for(int i=0;i<100;i++) passWithPressure(m,0); CHECK(!rowDrawn()); probeAt(93);   // another temperature: not over the graph
 
-  // 2. a flush over the result: the rows of what runs, then the graph again, from where the samples are now
+  // 2. a flush over the result: the rows of what runs, then the graph again, from where the samples are now. Its time is an entry of its
+  // own in the line TASKS (command p), a part of the one of the screen
+  char tasks[350]; perfTakeTaskLine(tasks,sizeof(tasks)); graphMs=4;
   calls.clear(); startFlush(m); for(int i=0;i<10;i++) passWithPressure(m,1);
   CHECK(m.snapshot().active && screenOf(m).compact() && graphsDrawn()==0);
   for(int i=0;i<3000 && m.snapshot().active;i++) passWithPressure(m,1);
   CHECK(resultShown(m) && graphsDrawn()==1 && !rowDrawn());
   { char s[48]; snprintf(s,sizeof s,"graph(%d,%d,15)",count,count); CHECK(lastGraph()==s); }
+
+  graphMs=0; t+=16;   // (back on the grid of 20 ms)
+  perfTakeTaskLine(tasks,sizeof(tasks)); CHECK(strstr(tasks,"| screen 4.0 (0.0) | graph 4.0 (0.0)")!=nullptr);
+  passWithPressure(m,0); perfTakeTaskLine(tasks,sizeof(tasks)); CHECK(strstr(tasks,"| graph 0.0 (0.0)")!=nullptr);   // once
 
   // 3. the settings mode: the temperature selected takes its row back, another parameter leaves it to the graph
   calls.clear(); toggleSettings(m); passWithPressure(m,0); CHECK(graphsDrawn()==0 && !rowDrawn());

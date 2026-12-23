@@ -32,6 +32,7 @@ class PressureGraph {
     void leavePlace();   // the place was erased, or drawn as something else
 
     void draw();
+    uint32_t takeDrawMicros();   // the time of the last draw(), once: 0 until the next one
 
   private:
     PressureCurve curve_;
@@ -39,4 +40,5 @@ class PressureGraph {
     bool drawn_ = false;
     bool onScreen_ = false;     // a graph is on the screen (perhaps not the one wanted now): it can be drawn over
     bool holdsPlace_ = false;
+    uint32_t drawMicros_ = 0;
 };

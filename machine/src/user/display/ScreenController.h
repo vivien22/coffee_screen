@@ -149,6 +149,9 @@ class ScreenController {
     // temperature is selected, on a probe fault ("ERR") and in the steaming mode the row is shown all the same, and the graph is drawn
     // again after it. Call it on every pass: it only draws a change.
     void showPressureGraph(const PressureCurve &curve, uint16_t total);
+    // How long the graph took to draw since the last call, 0 if it was not drawn (the display does not know the performance trace: the
+    // application records it, console command p)
+    uint32_t takeGraphMicros() { return graph_.takeDrawMicros(); }
 
     // Pre-infusion: the volume field counts down the millilitres left to send, with the "PRE" tag;
     // the duration of the extraction runs as usual.

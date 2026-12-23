@@ -384,12 +384,12 @@ time of the data flash block operations, all since the previous `p`, for example
 `PERF loop avg 0.42 sd 0.31 max 12.3 ms | screen avg 0.10 sd 0.50 max 9.8 ms | flash 3 ops max 45.1 ms | pump 120 passes loop avg 0.40 sd 0.30 max 8.2 ms | pump hist ms <1:100 1-2:15 2-5:4 5-10:1 10-20:0 >=20:0` (the histogram counts the passes with the pump on by duration, to see how often a long one happens, which the mean and the standard deviation do not tell; avg: the mean, sd: the standard deviation, both in ms with two decimals; a measure only adds to a count, a sum and a sum of squares, so it costs nothing to speak of. The last part: the passes that ran while the pump was on, the ones the pressure control depends on; the data flash is never written then, so a flash operation or a long drawing outside an extraction does not show in it). It shows what blocks the loop (the animations and the heater
 need a pass every few milliseconds). It writes nothing. The pass that switches the pump on is not counted as a pump pass (it starts
 with the pump off). The next line gives the longest time of each task of the loop, all passes and, in brackets, with the pump on:
-`TASKS max ms (pump on) | console 3.4 (0.0) | inputs 0.1 (0.0) | pressure 0.0 (0.0) | extraction 0.1 (0.0) | dimmer 0.3 (0.3) | flash 51.0 (0.0) | probe 0.1 (0.1) | heater 0.1 (0.1) | show 0.2 (0.2) | screen 143.0 (18.0)`
-(`TaskScope` in `Perf.h` around each step of `CoffeeMachine::update()`; it shows which task makes a long pass). To read the time of
-the graph of the result: `p` just after the stop, while the last drops are counted, then `p` again once they are: the maximum of `screen`
-is the pass that drew the graph for the second time (with the final volume if it changed and, with the scale, the erasing of the ring: do it
-without the scale). A `p` before the stop and one just after it give the pass of the first drawing, which also erases the ring and the rows of
-the extraction. Both are the time of a whole drawing pass: the graph alone takes less. A further line says what the temperature probe gave since the previous `p`:
+`TASKS max ms (pump on) | console 3.4 (0.0) | inputs 0.1 (0.0) | pressure 0.0 (0.0) | extraction 0.1 (0.0) | dimmer 0.3 (0.3) | flash 51.0 (0.0) | probe 0.1 (0.1) | heater 0.1 (0.1) | show 0.2 (0.2) | screen 143.0 (18.0) | graph 0.0 (0.0)`
+(`TaskScope` in `Perf.h` around each step of `CoffeeMachine::update()`; it shows which task makes a long pass). `graph` is the drawing of
+the graph of the result alone, a part of `screen` (without the erasing of the ring, nor the other rows). To read it after a coffee: `p`
+once before the coffee (it starts the maxima again), the coffee, then `p` ONCE when the last drops are counted (2 s after the stop, 5 s
+with the scale): `graph` is the longer of its two drawings. Through the bridge: `/send?c=p` may end at the line `PERF`; the line `TASKS`
+is then in `/console?since=0`, the last one. A further line says what the temperature probe gave since the previous `p`:
 `PROBE ok | config 0xC1 test 0x00 | 40 readings, 0 faults (bits 0x00), 0 out of range | 93.1 to 93.4 C | last rtd 0x2E4C` (config: the
 register of the MAX31865 read back, 0xC1 = bias, continuous conversion, 50 Hz filter; test: the result of its fault detection of the
 inputs, run at that moment; the raw temperatures, without the offset; the fault bits of the MAX31865: 0x80 RTD high, 0x40 RTD low, 0x20 / 0x10 REFIN-, 0x08 RTDIN-, 0x04 over / under voltage; a

@@ -547,7 +547,7 @@ entries: add the new one and mark the old one superseded.
   graph.
 - **2026-12-23, measured on the board with the demo** (floating point for each pixel, a previous coffee in grey under the line): 32 ms for
   the graph, 2 ms for the future mark on the ring. Hence the integers of `DisplayGraph.cpp`, whose time on the board is still to be
-  measured (`p`).
+  measured: the entry `graph` of the line `TASKS` (`p`), asked by the user the same day.
 - **2026-12-23, choices of the assistant.** The tail is drawn once, when the last drops are counted, not sample by sample. The
   first sample (0.5 s) is at the left edge. A pressure that was 0 from start to end counts as no pressure. A line of the journal that
   is ready at the stop itself waits one pass more when a graph is drawn (`snapshotStale()`: a drawing and a block of the data flash

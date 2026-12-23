@@ -44,6 +44,7 @@ enum PerfTask : uint8_t {
   TASK_HEATER,       // the standby and the heater
   TASK_SHOW,         // what the screen shows (the values given to it)
   TASK_SCREEN,       // the drawing
+  TASK_GRAPH,        // the graph of the pressure on the result screen alone: a part of TASK_SCREEN (asked by the user 2026-12-23)
   TASK_COUNT
 };
 
@@ -56,8 +57,8 @@ void perfEndTasks(bool pumpPass);
 
 // The line for the console, without a newline: the longest time of each task, over all the passes and (in brackets) over those with
 // the pump on, then the maxima are reset:
-//   TASKS max ms (pump on) | console 0.3 (0.2) | inputs 0.1 (0.1) | ... | screen 57.1 (12.0)
-// Returns the length; never more than size bytes (size 320 is enough).
+//   TASKS max ms (pump on) | console 0.3 (0.2) | inputs 0.1 (0.1) | ... | screen 57.1 (12.0) | graph 9.8 (0.0)
+// Returns the length; never more than size bytes (size 350 is enough).
 size_t perfTakeTaskLine(char *out, size_t size);
 
 // Measures the time of the block that contains it, as one run of that task
