@@ -103,6 +103,7 @@ void drawSteamTemperature(double value, bool error) {
   if (error) {
     screen().fillRect(STEAM_ZONE_X, STEAM_ZONE_Y, STEAM_ZONE_WIDTH, STEAM_ZONE_HEIGHT, COLOR_BG);
     temperatureField.valid = false;
+    temperatureField.repaint = false;   // the number that comes after erases ERR, even when a fade ended on ERR
     putText(FONT_ERROR_LARGE, STEAM_ERROR_X, STEAM_ERROR_BASELINE, COLOR_TEXT, F("011"));   // FontError codes: E R R
     return;
   }
@@ -122,6 +123,7 @@ void drawSteamTemperature(double value, bool error) {
 void drawTemperatureError() {
   eraseZone(TEMPERATURE_ZONE_X, TEMPERATURE_ZONE_Y, TEMPERATURE_ZONE_WIDTH, TEMPERATURE_ZONE_HEIGHT);
   temperatureField.valid = false;   // the temperature has to be drawn again in full
+  temperatureField.repaint = false;
   putText(FONT_ERROR_SMALL, TEMPERATURE_X, TEMPERATURE_ERROR_BASELINE, COLOR_TEXT, F("011"));
 }
 
