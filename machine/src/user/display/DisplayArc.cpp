@@ -100,10 +100,10 @@ static void drawArcQuarter(const ArcLook *looks, const uint16_t (*shades)[16], b
   }
 }
 
-void drawArc(const ArcLook *looks, uint8_t fading, uint8_t leaving) {
+void drawArc(const ArcLook *looks, uint8_t fading) {
   uint16_t shades[ARC_KEEP][16];
   for (uint8_t look = 0; look < ARC_KEEP; look++) {
-    arcShades((ArcLook)look, look == ARC_FADING ? fading : look == ARC_LEAVING ? leaving : 0, shades[look]);
+    arcShades((ArcLook)look, look == ARC_FADING ? fading : 0, shades[look]);
   }
 
   screen().startWrite();

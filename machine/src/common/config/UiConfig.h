@@ -97,7 +97,7 @@
 // together. The same two durations for all the fades. The rows that do not change are not touched. When the selection goes to another row
 // (temperature, volume or duration, not a sub-parameter of the same row), the row of the parameter that was selected goes back to its normal size
 // at once, without a fade. In the navigation of the settings mode the new look does not fade in: it comes at once after the fade out (decided by the
-// user 2026-12-23); the parts of the ring keep FADE_IN_MS. A frame is drawn at most every FADE_FRAME_MS. 0 and 0: the rows change at once (the tests of the logic of the screen
+// user 2026-12-23); the part of the ring that is left fades out in FADE_IN_MS. A frame is drawn at most every FADE_FRAME_MS. 0 and 0: the rows change at once (the tests of the logic of the screen
 // are built so: test/run.sh).
 #ifndef FADE_OUT_MS
 #define FADE_OUT_MS              60UL

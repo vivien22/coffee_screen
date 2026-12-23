@@ -96,12 +96,11 @@ enum ArcLook : uint8_t {
   ARC_OFF,     // the background: nothing is seen
   ARC_FAINT,   // the look of the whole circle under the arc (ARC_TRACK_PERCENT)
   ARC_LIT,     // the color of the icons
-  ARC_FADING,  // between the two, coming up: the brightness given to drawArc()
-  ARC_LEAVING, // the same, going down
+  ARC_FADING,  // between the two: the brightness given to drawArc()
   ARC_KEEP     // (for drawArc(): the segment is not drawn, it stays as it is)
 };
-// looks: ARC_SEGMENTS of them; fading, leaving: 0 (as ARC_FAINT) to 255 (as ARC_LIT)
-void drawArc(const ArcLook *looks, uint8_t fading = 0, uint8_t leaving = 0);
+// looks: ARC_SEGMENTS of them; fading: 0 (as ARC_FAINT) to 255 (as ARC_LIT)
+void drawArc(const ArcLook *looks, uint8_t fading = 0);
 void eraseArc();
 void prepareArc();
 

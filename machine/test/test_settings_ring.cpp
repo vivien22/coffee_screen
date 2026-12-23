@@ -98,11 +98,9 @@ static int changed(const std::string &a, const std::string &b) {
 
 static std::string repeated(char c, int n) { return std::string(n, c); }
 
-// How long after a click the lit part has faded in, with the row of its parameter
-static const unsigned long FADED_IN_MS = NAVIGATION_SETTLE_MS + FADE_OUT_MS + FADE_IN_MS;
 
-// Long enough for the longest glide and for the fade in
-static void settle(ScreenRig &sc) { pass(sc, FADED_IN_MS / 5 + 5); }
+// Long enough for the longest glide and for the fade of a part and of a row
+static void settle(ScreenRig &sc) { pass(sc, (NAVIGATION_SETTLE_MS + FADE_OUT_MS + FADE_IN_MS) / 5 + 5); }
 
 int main() {
   // ---- the parts, for every count: they follow each other from 12 o'clock, one slice of background after each, equal to a slice
@@ -218,7 +216,7 @@ int main() {
     const std::string before = ring();
     sc.showSettingsParts(7, 3);
     pass(sc);
-    CHECK(ring().find('#') == std::string::npos);   // the old part is faint at once, the new one comes up
+    CHECK(ring().substr(3 * ARC_SEGMENTS / 7, 33) == repeated('#', 33));   // the new part is lit at once
     settle(sc);
     const std::string after = ring();
     const int first = 2 * ARC_SEGMENTS / 7, last = 4 * ARC_SEGMENTS / 7;
@@ -242,10 +240,7 @@ int main() {
     sc.setSettingsMode(true);
     sc.showSettingsParts(7, 0);
     pass(sc);
-    std::string parts = ring();
-    CHECK(std::count(parts.begin(), parts.end(), ' ') == 7 && std::count(parts.begin(), parts.end(), '-') == 200);   // the lit one is on its way
-    settle(sc);
-    parts = ring();
+    const std::string parts = ring();
     CHECK(std::count(parts.begin(), parts.end(), ' ') == 7 && std::count(parts.begin(), parts.end(), '#') == 33);
     sc.setSettingsMode(false);
     pass(sc);
@@ -265,7 +260,7 @@ int main() {
     CHECK(ring() == repeated('#', 9) + repeated('-', ARC_SEGMENTS - 9));
   }
 
-  // ---- a click: the lit part fades in while the one that was left fades out, those two alone, and never in the pass of a frame of a row
+  // ---- a click: the new part is lit at once, the one that was left fades out from full brightness, alone, and never in the pass of a frame of a row
   {
     const auto brightness = [](int slice) {   // the green of the pixel in the middle of a slice, in the 64 levels of the screen
       const double angle = (slice + 0.5) * 2 * 3.14159265358979 / ARC_SEGMENTS, radius = ARC_OUTER_RADIUS - ARC_WIDTH / 2;
@@ -286,36 +281,31 @@ int main() {
       const int first = place * ARC_SEGMENTS / count, last = (place + 1) * ARC_SEGMENTS / count, middle = (first + last) / 2;
       pass(sc);
       const unsigned long start = t;
-      const int least = brightness(middle);
-      CHECK(least > faint + 3 && least < lit / 2);   // seen at once, far from lit
-      int before = least, oldBefore = brightness(old), frames = 0;
-      CHECK(oldBefore > lit / 2 && oldBefore < lit);
+      int oldBefore = brightness(old), frames = 0;
+      CHECK(brightness(middle) == lit && oldBefore == lit);
       unsigned long partOver = 0;
-      while (t - start < FADED_IN_MS + 200) {
+      while (t - start < FADE_IN_MS + 200) {
         const std::vector<uint16_t> text = rowsPixels(), circle = ringPixels();
         screenTraffic() = ScreenTraffic();
         pass(sc);
-        const int now = brightness(middle);
-        CHECK(now >= before && !(ringPixels() != circle && rowsPixels() != text));
+        CHECK(brightness(middle) == lit && !(ringPixels() != circle && rowsPixels() != text));
         for (int part = 0; part < count; part++) {
           if (part != place && part != (place + count - 1) % count) CHECK(ring()[part * ARC_SEGMENTS / count + 5] == '-');
         }
         const int oldNow = brightness(old);
-        CHECK(oldNow <= oldBefore && abs(now + oldNow - lit - faint) <= 2);   // one gives what the other takes
+        CHECK(oldNow <= oldBefore);
         CHECK(screenTraffic().bursts <= 1 || ringPixels() == circle);
         oldBefore = oldNow;
         frames += ringPixels() != circle;
-        if (now == lit && partOver == 0) partOver = t - start;
-        if (now != lit) CHECK(sc.animating());   // (no writing of the data flash meanwhile)
-        if (t - start < NAVIGATION_SETTLE_MS + FADE_OUT_MS) CHECK(now == least);
-        before = now;
+        if (oldNow == faint && partOver == 0) partOver = t - start;
+        if (oldNow != faint) CHECK(sc.animating());   // (no writing of the data flash meanwhile)
       }
       CHECK(ring().substr(first, last - 1 - first) == repeated('#', last - 1 - first));
-      CHECK(frames >= 5 && frames <= 20 && oldBefore == faint);
-      CHECK(abs((int)partOver - (int)FADED_IN_MS) <= 60);
+      CHECK(frames >= 5 && frames <= 20 && oldBefore == faint && partOver >= FADE_IN_MS / 2);
+      CHECK(partOver <= FADE_IN_MS + 60);
     }
 
-    // a fast turn: always one part above the others, the one reached, and its fade starts again
+    // a fast turn: the part reached is lit, the one just left is in its fade, all the others are faint
     for (int click = 0; click < 20; click++) {
       sc.moveSelection(1);
       sc.showSettingsRing(false);
@@ -323,32 +313,26 @@ int main() {
       const std::string slices = ring();
       const int count = sc.editor.cycleCount(), place = sc.editor.cyclePlace();
       for (int part = 0; part < count; part++) {
-        if (click == 0 && part == (place + count - 1) % count) continue;   // (it was lit: on its way down)
-        CHECK(slices[part * ARC_SEGMENTS / count + 5] == (part == place ? '?' : '-'));
+        const bool left = part == (place + count - 1) % count;
+        CHECK(slices[part * ARC_SEGMENTS / count + 5] == (part == place ? '#' : left ? '?' : '-'));
       }
     }
     settle(sc);
     CHECK(ring().find('?') == std::string::npos);
 
-    // moved on in the middle of a cross-fade: the first part is faint at once, the second goes down from where it was; then back to it: up again
-    const auto middleOf = [&](int part) { const int count = sc.editor.cycleCount(); return (2 * part + 1) * ARC_SEGMENTS / count / 2; };
-    const int from = sc.editor.cyclePlace(), count = sc.editor.cycleCount();
+    // back in the middle of a fade: that part is lit at once, and the other one fades from full brightness
+    const auto middleOf = [&](int part) { const int count = sc.editor.cycleCount(); return (2 * (part % count) + 1) * ARC_SEGMENTS / count / 2; };
+    const int from = sc.editor.cyclePlace();
     sc.moveSelection(1);
     sc.showSettingsRing(false);
-    pass(sc, 60);
-    const int second = brightness(middleOf((from + 1) % count));
-    CHECK(second > faint + 5 && second < lit && brightness(middleOf(from)) > faint);
-    sc.moveSelection(1);
-    sc.showSettingsRing(false);
-    pass(sc);
-    const int leaving = brightness(middleOf((from + 1) % count));
-    CHECK(brightness(middleOf(from)) == faint && leaving > faint && leaving < second);
+    pass(sc, 30);
+    CHECK(brightness(middleOf(from)) > faint && brightness(middleOf(from)) < lit);
     sc.moveSelection(-1);
     sc.showSettingsRing(false);
     pass(sc);
-    CHECK(brightness(middleOf((from + 1) % count)) == leaving && brightness(middleOf((from + 2) % count)) == faint);
+    CHECK(brightness(middleOf(from)) == lit && brightness(middleOf(from + 1)) == lit);
     settle(sc);
-    CHECK(brightness(middleOf((from + 1) % count)) == lit && ring().find('?') == std::string::npos);
+    CHECK(brightness(middleOf(from)) == lit && brightness(middleOf(from + 1)) == faint);
   }
 
   // ---- the gauge: the faint circle at once and nothing lit when an edit starts, then up to the value in SETTINGS_RING_GLIDE_MS; the same time

@@ -2,7 +2,6 @@
 
 #include "ProgressRing.h"
 #include <string.h>
-#include "FadeLevel.h"
 
 // The ring is erased, or changes what it shows in the settings mode
 bool ProgressRing::changesAtOnce(bool settingsMode) const {
@@ -17,7 +16,7 @@ void ProgressRing::step(uint8_t most, bool settingsMode) {
     changed_ = false;
     arcShown_ = 0;
     moveGauge(most);
-    fadeLitPart(most);
+    fadeLeftPart(most);
     drawChanges(true);
     return;
   }
@@ -43,32 +42,26 @@ void ProgressRing::moveGauge(uint8_t most) {
   gaugeSlices_ += constrain(place - gaugeSlices_, -(int16_t)most, (int16_t)most);
 }
 
-// The lit part comes up and the one that was left goes down with it, once the turning has paused and the old row has faded out. Until then
-// it has the brightness of the first frame: a fast turn shows where it is.
-void ProgressRing::fadeLitPart(uint8_t most) {
-  static const uint32_t WAIT_MS = NAVIGATION_SETTLE_MS + FADE_OUT_MS;
-  if (fadeLevel_ == 255) {
+// The part that was left goes from lit to faint in FADE_IN_MS, fast first, slow at the end
+void ProgressRing::fadeLeftPart(uint8_t most) {
+  if (leftLevel_ == 0) {
     return;
   }
 
-  const uint32_t elapsed = millis() - fadeStart_;
-  uint8_t level = 255;
-  if (elapsed < WAIT_MS + FADE_IN_MS && most < ARC_SEGMENTS) {
-    const uint32_t in = elapsed < WAIT_MS ? 0 : elapsed - WAIT_MS;
-    level = fadeInLevel(in - in % FADE_FRAME_MS);
-    if (level < fadeLevel_ + 8) {
+  uint32_t elapsed = millis() - leftAt_;
+  uint8_t level = 0;
+  if (elapsed < FADE_IN_MS && most < ARC_SEGMENTS) {
+    elapsed -= elapsed % FADE_FRAME_MS;
+    const uint32_t remaining = 255 - elapsed * 255 / FADE_IN_MS;
+    level = remaining * remaining * remaining / (255 * 255);
+    if (level + 8 > leftLevel_) {
       return;   // hardly different from the last frame
     }
   }
-  fadeLevel_ = level;
+  leftLevel_ = level;
   for (ArcLook &look : shown_) {
-    look = look == ARC_FADING || look == ARC_LEAVING ? ARC_KEEP : look;   // at another brightness: to be drawn again
+    look = look == ARC_FADING ? ARC_KEEP : look;   // at another brightness: to be drawn again
   }
-}
-
-// The part that was left: what the lit one has gained since its first frame, it has lost
-uint8_t ProgressRing::leavingLevel() const {
-  return leftWith_ * (255 - fadeLevel_) / (256 - fadeInLevel(0));
 }
 
 // The slices that are not what they should be, in ONE drawing: each one goes through the pixels of the ring, a long pass comes from several
@@ -82,7 +75,7 @@ void ProgressRing::drawChanges(bool settingsMode) {
     shown_[slice] = look;
   }
   if (changes) {
-    drawArc(looks, fadeLevel_, leavingLevel());
+    drawArc(looks, leftLevel_);
   }
 }
 
@@ -100,10 +93,10 @@ ArcLook ProgressRing::settingsLook(uint8_t slice) const {
   if (slice + 1 == next) {
     return ARC_OFF;
   }
-  if (part != place_) {
-    return part == left_ && leavingLevel() > 0 ? ARC_LEAVING : ARC_FAINT;
+  if (part == place_) {
+    return ARC_LIT;
   }
-  return fadeLevel_ == 255 ? ARC_LIT : ARC_FADING;
+  return part == left_ && leftLevel_ > 0 ? ARC_FADING : ARC_FAINT;
 }
 
 void ProgressRing::showParts(uint8_t count, uint8_t place) {
@@ -112,14 +105,10 @@ void ProgressRing::showParts(uint8_t count, uint8_t place) {
     return;
   }
 
-  // A click: a cross-fade from the part that is left, from the brightness it had (one that had not come up yet is faint at once, and so is
-  // the one that was still going down). Back to a part that was going down: it comes up again from where it is.
-  const uint8_t first = fadeInLevel(0);
-  const uint8_t again = sameParts && place == left_ ? leavingLevel() : 0;
-  leftWith_ = sameParts ? fadeLevel_ - first : 0;
+  // A click: the part that is left fades out (another one still in its fade is faint at once), the new one is lit at once
+  leftLevel_ = sameParts && FADE_OUT_MS + FADE_IN_MS > 0 ? 255 : 0;
+  leftAt_ = millis();
   left_ = place_;
-  fadeLevel_ = FADE_OUT_MS + FADE_IN_MS > 0 ? max(first, again) : 255;
-  fadeStart_ = millis();
   changed_ = true;
   gauge_ = false;
   parts_ = count;
