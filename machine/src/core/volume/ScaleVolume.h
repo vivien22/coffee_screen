@@ -85,7 +85,7 @@ class ScaleVolume : public Volume {
 
     float anticipationMl() override { return stopDelay_.anticipationMl(rateG_); }
     // The water and the flow at the stop given by the controller are those of the flow sensors: the weight and its flow are taken here
-    void beginSettle(uint32_t now, float waterAtStop, float rateAtStop, bool learn) override;
+    void beginSettle(uint32_t now, float waterAtStop, float rateAtStop) override;
     void cancelSettle() override { stopDelay_.cancel(); }
     bool settlePending() const override { return stopDelay_.pending(); }
     bool settle(uint32_t now) override;

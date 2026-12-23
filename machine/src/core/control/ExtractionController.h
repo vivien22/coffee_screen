@@ -312,8 +312,6 @@ class ExtractionController {
     // The phase of the profile in progress, and the time in it (the pauses not counted)
     const ProfilePhase &phase() const { return profile_.phases[phaseIndex_]; }
     uint32_t phaseMs(uint32_t now) const { return (uint32_t)(now - phaseStartedAt_); }
-    // The extraction runs the AUTO profile of the menu (its stop delay is not learned under a flow limit, see finish())
-    bool autoProfile() const;
 
     // The state that shows the phase `index` of the profile, and the entry into it (the pump and the valve are set)
     ExtractionState stateOfPhase(uint8_t index) const;

@@ -248,9 +248,13 @@ entries: add the new one and mark the old one superseded.
 - **Asked by the user (precision on the volume).** The pump stops BEFORE the target: `volume + stopDelay x flow >= target`, checked
   on every pass. The stop delay is learned after every extraction that ends in the main phase (water that came / flow at the stop).
   Do not remove the learning. Measured 2026-11-19: 100 ml of In are followed by 2 to 3 ml more.
-- **2026-11-24, decision of the user, may change (reminder).** While a flow limit applies the stop delay is NOT learned (as coded: on the "Ascaso" profile only; "Bloom", added later with its own delay, learns it with its limit; kept so 2026-12-22): the flow
+- **2026-11-24, decision of the user, may change (reminder). REPLACED 2026-12-23, next entry.** While a flow limit applies the stop delay is NOT learned (as coded: on the "Ascaso" profile only; "Bloom", added later with its own delay, learns it with its limit; kept so 2026-12-22): the flow
   read at the stop is noisy with a lowered pump, and the water after a stop is probably partly a fixed volume, so a delay in
   seconds does not carry over. Options for later: a second learned delay for the limited mode, or a stop by a fixed volume.
+- **2026-12-23, decided by the user, replaces the entry above: the stop delay is always learned, no exception for a flow limit.** The settings
+  of a profile change rarely, with or without a limit, and the learning adjusts to those selected: a delay learned even while they are
+  being tuned probably does better than none. One delay per profile, no second one for the limited mode. Unchanged: a flow under 2 ml/s at the
+  stop (0.5 g/s on the scale) teaches nothing, so a limit under 2 ml/s teaches nothing without the scale.
 - **2026-12-07, asked by the user.** The learning gains are phone settings: `flowgain` (0.3) and `scalegain` (0.5, was a fixed 0.3).
   The learned stop delays themselves too (`flowstop`, `scalestop`: first read only, then editable), and `barloss`.
 - **2026-12-21.** The warm up by a long or double push is armed as soon as nothing ran BEFORE the push, without asking the machine

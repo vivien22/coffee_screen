@@ -125,8 +125,9 @@ the extraction. The journal shows the setting as Off / Auto in the viewer (store
 limit (the default), then 0.5 to 8.0. It does not apply to the pre-infusion nor to MANUAL. The pressure is not used: the flow of the
 pump is measured by the In sensor every second, and the power of the pump (the level of its dimmer, see "The pump dimmer") is
 corrected to bring it to the limit: it starts at 60 %, goes down when the flow is above the limit, up when it is below, never under 42 %
-nor above 100 % (`FLOW_LIMIT_START_LEVEL`, `FLOW_LIMIT_MIN_LEVEL`, `FLOW_LIMIT_GAIN`: first values, to tune on the machine). On "Ascaso", while a limit
-applies the stop delay is not learned (see `CLAUDE.md`); "Bloom" learns its own delay with its limit.
+nor above 100 % (`FLOW_LIMIT_START_LEVEL`, `FLOW_LIMIT_MIN_LEVEL`, `FLOW_LIMIT_GAIN`: first values, to tune on the machine). The stop
+delay is learned under a limit as without: one delay per profile, that follows the settings in use. The flow meters learn nothing from a stop
+under 2 ml/s (`STOP_LEARN_MIN_ML_PER_S`), so nothing from a limit below that; the scale has its own threshold, 0.5 g/s.
 
 ### MANUAL mode and errors
 
@@ -1299,8 +1300,7 @@ reaches it), output on **A7**.
 - **Targets:** `pressure` and `flow` (judged after `PROFILE_TARGET_SETTLE_MS` = 1 s in the phase), `volumetric` (the menu volume),
   `pumped`, and the phase durations. Without a pressure that can be trusted (no transducer, fault) the pressure targets are never
   reached (the phases end on their duration) and a pressure pump runs at 100 %.
-- **Stop delay:** each profile learns its own (EEPROM, 8 slots); the AUTO profile keeps the rule "not
-  learned under a flow limit".
+- **Stop delay:** each profile learns its own (EEPROM, 8 slots), with or without a flow limit.
 
 #### The screen with the pressure
 

@@ -196,12 +196,12 @@ float ScaleVolume::cupMl(bool manual) {
 }
 
 // The measure starts from the weight that decided the stop; only a real flow into the cup can teach the delay
-void ScaleVolume::beginSettle(uint32_t now, float waterAtStop, float rateAtStop, bool learn) {
+void ScaleVolume::beginSettle(uint32_t now, float waterAtStop, float rateAtStop) {
   (void)waterAtStop;
   (void)rateAtStop;
   tareExpected_ = false;   // the pump has stopped: a weight that falls from here on is the cup taken away, the result must not move
   estimated_ = disturbed_;
-  stopDelay_.beginSettle(now, cupLiveG_, rateG_, learn && rateG_ >= SCALE_LEARN_MIN_G_PER_S && !disturbed_);
+  stopDelay_.beginSettle(now, cupLiveG_, rateG_, rateG_ >= SCALE_LEARN_MIN_G_PER_S && !disturbed_);
 }
 
 // The weight that came after the stop. A disturbance meanwhile (cup taken or moved, no weight) ends the measure at once, nothing

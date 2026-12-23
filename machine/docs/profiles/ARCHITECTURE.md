@@ -114,8 +114,8 @@ in the sequencer:
 ## Flow limit
 
 In a profile it is a `flow` pump. The flow limit of the settings turns the `brew` phases of a `"menu": true` profile into one;
-`PumpController` holds it (`FlowLimit`). The AUTO profile does not learn its stop delay when it stops in a regulated phase. The other
-profiles learn theirs with the pump they have.
+`PumpController` holds it (`FlowLimit`). Each profile learns its stop delay with the pump it
+has, regulated or not.
 
 ## Outside the profiles
 
