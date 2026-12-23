@@ -20,6 +20,13 @@ status=0
 # one job per processor thread, or JOBS=n ./test/run.sh (JOBS=1: one after the other)
 JOBS=${JOBS:-$(nproc 2>/dev/null || echo 4)}
 names=""; seen=""; running=0
+# with ccache (if it is installed), what did not change since the last run is not built again: it compares the contents of the
+# source, of every header it includes and the options. The sources were copied a moment ago: their dates say nothing
+CXX=g++
+if command -v ccache >/dev/null 2>&1; then
+  CXX="ccache g++"
+  export CCACHE_SLOPPINESS=${CCACHE_SLOPPINESS:-include_file_mtime,include_file_ctime}
+fi
 # No test and no tool opens the classes by redefining the keywords private or protected: a test reaches the firmware through what is
 # seen from outside, a public accessor, or the named test access of a class (test/README.md)
 if grep -rnE '#[[:space:]]*define[[:space:]]+(private|protected)' src test tools; then
@@ -93,9 +100,9 @@ for t in test/test_*.cpp; do
     O="$O $o"
     case " $seen " in *" $o "*) continue;; esac
     seen="$seen $o"
-    g++ -std=c++11 -w $EXTRA -I"$B/$d" -Itest/stubs -c "$s" -o "$o" 2>"$o.log" &
+    $CXX -std=c++11 -w $EXTRA -I"$B/$d" -Itest/stubs -c "$s" -o "$o" 2>"$o.log" &
     running=$((running + 1))
-    if [ $running -ge $JOBS ]; then wait; running=0; fi
+    if [ $running -ge "$JOBS" ]; then wait; running=0; fi
   done
   # kept for the second step, once every object is built
   eval "objs_$n=\$O; d_$n=\$d; extra_$n=\$EXTRA"
@@ -114,7 +121,8 @@ for n in $names; do
     if [ -n "$missing" ]; then
       # a source of the firmware does not build: its own errors
       echo "$n: BUILD FAILED"; head -5 "$missing.log"; rc=1
-    elif g++ -std=c++11 -w $EXTRA -I"$B/$d" -Itest/stubs "test/$n.cpp" $O -o "$B/$n" 2>"$B/$n.log"; then
+    elif $CXX -std=c++11 -w $EXTRA -I"$B/$d" -Itest/stubs -c "test/$n.cpp" -o "$B/$n.o" 2>"$B/$n.log" &&
+         g++ "$B/$n.o" $O -o "$B/$n" 2>>"$B/$n.log"; then
       # the status of the test itself (not the one of "tail"): a failing test fails the script
       out=$("$B/$n") || rc=$?   # (set -e: a failing test must not stop the job before its status is written)
       printf "%s: %s\n" "$n" "$(printf '%s\n' "$out" | tail -3)"
@@ -134,7 +142,7 @@ for n in $names; do
     echo $rc >"$B/$n.rc"
   ) >"$B/$n.out" 2>&1 &
   running=$((running + 1))
-  if [ $running -ge $JOBS ]; then wait; running=0; fi
+  if [ $running -ge "$JOBS" ]; then wait; running=0; fi
 done
 wait
 outs=""
