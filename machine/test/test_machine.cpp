@@ -1491,6 +1491,32 @@ static void overpressure(){
   stubPressureCount=0;
   printf("overpressure: ok\n");
 }
+// The curve holds the extraction, not the pause that ends it: nobody comes back to a pause for lack of water (NO_WATER_PAUSE_MAX_MS), or
+// an overpressure comes during it. The samples "due" meanwhile must not be taken at once in the pass of the end.
+static void pauseEndsCurve(bool byPressure){
+  memset(EEPROM.mem,0xFF,sizeof(EEPROM.mem)); SettingsStore st; st.load(); SAVE(st,preinfusion,0); SAVE(st,preinfusionWait,0);
+  pins[PIN_START_BUTTON]=1; pins[PIN_STEAM_SWITCH]=1; stubPressureCount=0;
+  CoffeeMachine m; t=1000; m.begin(); for(int i=0;i<10;i++) step(m,20);
+  pressStart(m); for(int i=0;i<100;i++){ flowOf(m).in+=0.3f; flowOf(m).rate=180; step(m,100); }
+  flowOf(m).rate=0; for(int i=0;i<200 && !extractionOf(m).paused();i++) step(m,100);
+  CHECK(extractionOf(m).paused());
+  const int samples=journalOf(m).pressureCurve().count, seconds=extractionOf(m).durationSeconds();
+  CHECK(samples>=seconds*1000/CURVE_SAMPLE_MS);
+
+  if(byPressure){
+    for(int i=0;i<600;i++) step(m,100);   // a minute, then the overpressure
+    pressureWindows(m,12.5f,PRESSURE_MAX_WINDOWS); CHECK(extractionOf(m).pressureLocked());
+  } else {
+    for(unsigned long ms=0;ms<=NO_WATER_PAUSE_MAX_MS && extractionOf(m).paused();ms+=100) step(m,100);
+  }
+  CHECK(!extractionOf(m).isActive() && journalOf(m).pressureCurve().count==samples);
+  for(int i=0;i<100;i++) step(m,100);
+  Journal j; JournalEntry e; uint8_t curve[CURVE_BYTES]; uint16_t kept=0;
+  CHECK(j.read(0,e) && e.reason==(byPressure?END_OVERPRESSURE:END_NO_WATER) && e.duration<=seconds+1);
+  CHECK(j.readCurve(e.sequence,curve,kept) && kept==samples);
+  stubPressureCount=0;
+  printf("curve of an extraction ended by %s: %d samples for %d s: ok\n",byPressure?"an overpressure in its pause":"a pause nobody ends",kept,e.duration);
+}
 // The profile chosen by turning the encoder at rest: saved, and the extraction runs it; its stop delay is its own
 static void profiles(){
   memset(EEPROM.mem,0xFF,sizeof(EEPROM.mem)); SettingsStore st; st.load();
@@ -3768,4 +3794,4 @@ static void waterLevel(){
   printf("water level: ok\n");
 }
 
-int main(){ selectButton(); SPI.hook=answer; probeAt(93.0); waterLevel(); scenario(); water(); selectRefused(); autoSave(); noWater(); temperatureError(); startup(); manualMode(); calibration(); flushCutsSettle(); journalDelayBounded(); flashFailureRetried(); flashFailureLongAfterChange(); turnOverResult(); startButton(); journal(); coldBoiler(); remoteSettings(); bootLog(); steaming(); steamTimeout(); steamTimeoutMovingClock(); steamSwitch(); dimmerFaultThenSteam(); flashOutsideExtraction(); flashOfManyExtractions(); flowSensorEveryPass(); stopDelay(); weighed(); handStopBeforeMainPhase(); unitAfterResult(true); unitAfterResult(false); weighedArc(); standby(); boilerOff(); overpressure(); profiles(); ownValuesAndCycle(); manualAndTime(); pressureCalibration(); opvSeries(); valveByHand(); settingsNavigation(); settingsTimeoutMovingClock(); holdArc(); settingsRing(); tare(); startOnTare(); writesBeforeThePump(); calWithdrawnThenValidated(); calWithdrawnValidatedAtNextStart(); weightWithoutOffer(); weightDuringPressureCalibration(); scaleBattery(); regulationGrid(); pumpPassesCounted(); journalAndScreenApart(); slowPassJournaled(); screenOffNever(); journalNotified(); settledShownThenWritten(); journalKeepsItsSettings(); modesFollowed(); draftAndInForce(); startsSeen(); requestOrder(); gesturesOnSnapshot(); snapshot(); consoleOnSnapshot(); calibrationAtStart(); calibrationLinesWait(); consolePassBudget(); outputsAndStarts(); journalSentWhileWritten(); resultGraph(); setpointUnderGraph(); pastCoffees(); graphWithoutArc(false); graphWithoutArc(true); arcNeverGoesBack(23,-1,0); arcNeverGoesBack(23,12,0); arcNeverGoesBack(12,12,0); arcNeverGoesBack(8,-1,32); printf(fails?"%d FAIL\n":"ALL OK\n",fails); return fails!=0; }
+int main(){ selectButton(); SPI.hook=answer; probeAt(93.0); waterLevel(); scenario(); water(); selectRefused(); autoSave(); noWater(); temperatureError(); startup(); manualMode(); calibration(); flushCutsSettle(); journalDelayBounded(); flashFailureRetried(); flashFailureLongAfterChange(); turnOverResult(); startButton(); journal(); coldBoiler(); remoteSettings(); bootLog(); steaming(); steamTimeout(); steamTimeoutMovingClock(); steamSwitch(); dimmerFaultThenSteam(); flashOutsideExtraction(); flashOfManyExtractions(); flowSensorEveryPass(); stopDelay(); weighed(); handStopBeforeMainPhase(); unitAfterResult(true); unitAfterResult(false); weighedArc(); standby(); boilerOff(); overpressure(); pauseEndsCurve(false); pauseEndsCurve(true); profiles(); ownValuesAndCycle(); manualAndTime(); pressureCalibration(); opvSeries(); valveByHand(); settingsNavigation(); settingsTimeoutMovingClock(); holdArc(); settingsRing(); tare(); startOnTare(); writesBeforeThePump(); calWithdrawnThenValidated(); calWithdrawnValidatedAtNextStart(); weightWithoutOffer(); weightDuringPressureCalibration(); scaleBattery(); regulationGrid(); pumpPassesCounted(); journalAndScreenApart(); slowPassJournaled(); screenOffNever(); journalNotified(); settledShownThenWritten(); journalKeepsItsSettings(); modesFollowed(); draftAndInForce(); startsSeen(); requestOrder(); gesturesOnSnapshot(); snapshot(); consoleOnSnapshot(); calibrationAtStart(); calibrationLinesWait(); consolePassBudget(); outputsAndStarts(); journalSentWhileWritten(); resultGraph(); setpointUnderGraph(); pastCoffees(); graphWithoutArc(false); graphWithoutArc(true); arcNeverGoesBack(23,-1,0); arcNeverGoesBack(23,12,0); arcNeverGoesBack(12,12,0); arcNeverGoesBack(8,-1,32); printf(fails?"%d FAIL\n":"ALL OK\n",fails); return fails!=0; }

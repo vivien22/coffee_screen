@@ -155,7 +155,13 @@ void MachineControl::updateExtraction(uint32_t now) {
   const bool haveWeight = cup_.scaleCupGrams(now, cupGrams);
   // does nothing unless an AUTO extraction is being recorded
   const float bar = pressure_.bar();   // 0 while it cannot be trusted
-  if (!extraction_.paused()) {   // no water: the curve does not record the pause
+
+  // No water: the curve does not record the pause. Nor the pass where the extraction ends in it (nobody came back, or an overpressure): the
+  // recorder would take at once every sample due since the pause began. Its line is made below in that same pass, which stops the recorder
+  // (with JOURNAL_CURVE_TAIL 1 it would go on: skipCurve() would then have to be given the length of that pause).
+  const bool wasPaused = snapshot_.active && snapshot_.noWaterError;   // (snapshot_: still the one of the last pass)
+  const bool endedInPause = wasPaused && !extraction_.isActive();
+  if (!extraction_.paused() && !endedInPause) {
     const float setpointBar = extraction_.pressureSetpoint(now);   // 0 outside a phase that regulates the pressure
     const float celsius = temperature_.celsius() - settings_.tempOffset;
     journal_.record(now, extraction_.liveInMl(), extraction_.liveOutMl(), haveWeight ? &cupGrams : nullptr,
