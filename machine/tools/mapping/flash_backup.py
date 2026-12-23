@@ -2,7 +2,8 @@
 """Carries the settings and what the machine learned over a change of the layout of the data flash (storage/FlashMap.h), through the
 console of the machine as the bridge gives it (GET /command?c=...): the firmware has no migration.
 
-    python tools/mapping/flash_backup.py save <folder>      BEFORE flashing: the answers of the machine, as text files
+    python tools/mapping/flash_backup.py save <folder>      BEFORE flashing: the answers of the machine, as text files (a folder
+                                                            that already holds a backup is refused)
     (flash the new firmware: its zones take their defaults)
     python tools/mapping/flash_backup.py restore <folder>   AFTER: every value is set again, then read back and compared
 
@@ -94,8 +95,10 @@ def values_of(files):
 
 
 def save(folder):
-    os.makedirs(folder, exist_ok=True)
+    if os.path.exists(os.path.join(folder, "s.txt")):
+        sys.exit(folder + " already holds a backup: it is not overwritten (after flashing, the command is restore)")
     files = read_all()
+    os.makedirs(folder, exist_ok=True)
     for name, text in files.items():
         with open(os.path.join(folder, name + ".txt"), "w", encoding="utf-8", newline="\n") as out:
             out.write(text)
