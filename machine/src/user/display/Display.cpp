@@ -74,10 +74,15 @@ void drawTemperature(double value, TextSize size) {
     text[length + 2] = 0;
   }
 
+  if (strlen(text) > 2) {
+    size = TEXT_SIZE_SMALL;   // three digits do not fit in large ones (drawNumber()): the baseline is the one of the small ones too
+  }
+  const int16_t baseline = (size == TEXT_SIZE_LARGE) ? TEMPERATURE_LARGE_BASELINE : TEMPERATURE_BASELINE;
+
   bool moved;
   const int16_t xNumberEnd = drawNumber(temperatureField, text, size, PHASE_TAG_NONE, false,
                                         TEMPERATURE_ZONE_X, TEMPERATURE_ZONE_Y, TEMPERATURE_ZONE_WIDTH, TEMPERATURE_ZONE_HEIGHT,
-                                        TEMPERATURE_X, TEMPERATURE_BASELINE, moved);
+                                        TEMPERATURE_X, baseline, moved);
 
   if (moved) {
     // Degree sign (glyph '4' of FontUnit, centered on the cursor), then the unit

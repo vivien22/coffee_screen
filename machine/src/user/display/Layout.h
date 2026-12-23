@@ -31,7 +31,8 @@
 #define DROP_WATER_Y                  (ICON_DROP_Y + 10)
 // The name of the profile in use, at the top of the main screen (asked by the user 2026-12-23): FontTopName, 12 px, centred. Its ink is on
 // the rows 22 to 34 (31 without a tail), over everything that the temperature row, the pressure row or the graph draw or erase: it is drawn
-// once with the screen, and again only after the lines of a past coffee, which take its place. The large digits of the temperature being set start on the next row: it cannot go lower.
+// once with the screen, and again only after the lines of a past coffee, which take its place. The rows of an extraction
+// are erased from the next row on (COMPACT_ZONE_Y): it cannot go lower.
 // Its corners go a little further than the rest of the content: 102 px from the middle for "Const Flow", 10 px inside the ring.
 #define TOP_NAME_BASELINE             32
 #define TOP_NAME_LEVEL                9     // its color: 9/16 of the way from the background to the text (7/16 was a little too dark for the user)
@@ -66,14 +67,17 @@
 // ---------- Temperature: "92 °C" (left-aligned, up to 3 digits) ----------
 // The row is shifted to the left so that 199 stays inside the round screen.
 #define TEMPERATURE_X                 90    // left edge of the number
-#define TEMPERATURE_BASELINE          77    // baseline of the number
+#define TEMPERATURE_BASELINE          77    // baseline of the number: ink y 51 -> 77
+// The number being set, in large digits, grows around the same middle (y 64, asked by the user 2026-12-23): ink y 43 -> 85. The degree
+// sign and the "C" are centered on the thermometer: the same place for both.
+#define TEMPERATURE_LARGE_BASELINE    85
 #define TEMPERATURE_UNIT_BASELINE     74    // baseline of the "C"
 #define TEMPERATURE_ERROR_BASELINE    71    // baseline of "ERR" (sensor fault): 26 px capitals, centered on the thermometer
 #define TEMPERATURE_DEGREE_Y          61    // center of the degree sign
 #define TEMPERATURE_ZONE_X            89    // zone erased before each update: x 89 -> 207
-#define TEMPERATURE_ZONE_Y            35    // y 35 -> 80
+#define TEMPERATURE_ZONE_Y            43    // y 43 -> 85
 #define TEMPERATURE_ZONE_WIDTH        118
-#define TEMPERATURE_ZONE_HEIGHT       45
+#define TEMPERATURE_ZONE_HEIGHT       43
 #define TEMPERATURE_DEGREE_DX         5     // offset of the degree center from the end of the number
 #define TEMPERATURE_UNIT_DX           10    // offset of the "C" from the end of the number
 

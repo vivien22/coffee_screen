@@ -164,6 +164,9 @@ entries: add the new one and mark the old one superseded.
   alike: `TOP_NAME_LEVEL` 9/16 instead of 7/16. The level is a proposal of the assistant, to be confirmed on the screen.
 - **2026-12-23, seen by the user: after a weighed result whose scale had gone, the target came in with "g", then jumped to "ml".** The unit
   of the rest is given with the target (`showReady(grams)`): the result fades out with its own unit, the target fades in with the other.
+- **2026-12-23, asked by the user: the middle of the temperature does not move up or down when it is enlarged** in the settings mode. Its
+  large digits are 8 px lower (`TEMPERATURE_LARGE_BASELINE`), y 43 to 85. The degree sign and the "C", centered on the thermometer, stay
+  where they are. The volume and the duration still grow upward from their baseline: not asked.
 - **2026-12-08, asked by the user.** A short push of the encoder on the profile screen validates the choice (back to the usual
   screen, no settings mode). The number under the dot rolls sideways from the previous one, following the turn.
 - **2026-12-08, asked by the user as a TRY.** While turning, only the numbers and the dots move; the name STAYS ("do not erase it")

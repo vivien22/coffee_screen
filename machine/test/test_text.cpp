@@ -112,6 +112,23 @@ int main() {
   Ink degreeAndC = inkIn(afterTemperature, TEMPERATURE_ZONE_Y, 240, TEMPERATURE_ZONE_Y + TEMPERATURE_ZONE_HEIGHT);
   CHECK(degreeAndC.valid && degreeAndC.x1 - degreeAndC.x0 > 18 && degreeAndC.x1 - degreeAndC.x0 < 40);
 
+  // The temperature being set grows around the middle it has in small digits, inside its zone (which erases it), and its unit does not move
+  // up or down; 100 stays in small digits, where it is at rest
+  for (int celsius = BREWING_TEMPERATURE_MIN; celsius <= BREWING_TEMPERATURE_MAX; celsius++) {
+    const int digits = celsius < 100 ? 2 : 3;
+    beginDisplay(); drawTemperature(celsius, TEXT_SIZE_SMALL);
+    const Ink small = inkIn(0, 0, TEMPERATURE_X + digits * DIGIT_CELL_SMALL, 240);
+    const Ink unitSmall = inkIn(TEMPERATURE_X + digits * DIGIT_CELL_SMALL + (celsius < 100 ? DIGIT_CELL_SMALL + 6 : 0), 0, 240, 240);
+    beginDisplay(); drawTemperature(celsius, TEXT_SIZE_LARGE);
+    const int numberEnd = TEMPERATURE_X + digits * (celsius < 100 ? DIGIT_CELL_LARGE : DIGIT_CELL_SMALL);
+    const Ink large = inkIn(0, 0, numberEnd, 240), unit = inkIn(numberEnd, 0, 240, 240), all = inkIn();
+    CHECK(std::abs((small.y0 + small.y1) - (large.y0 + large.y1)) <= 1);   // (half a pixel)
+    CHECK((large.y1 - large.y0 > small.y1 - small.y0) == (celsius < 100));
+    CHECK(all.y0 >= TEMPERATURE_ZONE_Y && all.y1 <= TEMPERATURE_ZONE_Y + TEMPERATURE_ZONE_HEIGHT);
+    CHECK(unit.y0 == unitSmall.y0 && unit.y1 == unitSmall.y1);
+    CHECK(insideTheRoundScreen());
+  }
+
   // the phase tags: orange, nothing else on a screen without icons; each one fits in the round screen, with some margin, and is not
   // wider than 88 % of what it was before the reduction of 2026-12-05
   struct { PhaseTag tag; bool inVolume; int maxWidth; } tags[4] = {
