@@ -691,8 +691,15 @@ entries: add the new one and mark the old one superseded.
 - **2026-12-23, asked by the user, looks validated on a picture: the level is in the drop**, as a number or as water that fills it
   (`waterlook`), always in the orange of the icons; the outline of the icon does not change and the water keeps from it the gap of the
   thermometer. No low threshold: 0 % is the error, shown by the drop that blinks "as the software does" (the 600 ms of the no-water
-  error, the whole drop, no fade). To confirm: it is a sign only, nothing is stopped nor refused. Choices of the assistant: the number
+  error, the whole drop, no fade). (It was a sign only: superseded the same day, below.) Choices of the assistant: the number
   is the look by default; the drop is drawn again only when the number or the row of water changes.
+- **2026-12-23, decided by the user: at 0 % the drop blinks and the pump is refused** ("à 0% on clignote et on bloque l'extraction. Je
+  veux refuser le départ pompe"), **the steaming mode and the cooldown too** ("bloque aussi la vapeur et le refroidissement à 0 %").
+  Only with a valid reading of a sensor that is there. Choices of the assistant: only the starts are refused, nothing that runs is
+  stopped (an extraction, the steaming mode), and a paused extraction can go on; a steam switch closed on an empty tank is forgotten
+  (only a move counts), so that a refill never makes the boiler heat by itself; the steaming mode is left straight to the brewing
+  screen, without a "dry" cooldown: the heater is off anyway more than 10 °C over the setpoint (`HEATER_OVERHEAT_C`), and the model of
+  the boiler goes on. The console (`c`, `v`) is not concerned.
 - **Interrupts of the R4.** A1 = channel 6, A2 = channel 7, D2 / D3 = channels 0 / 1; no interrupt on A4 nor A5.
 - **Relay inputs.** A pull-down resistor on each relay input is advised (`DOCUMENTATION.md`, hardware).
 - **A GPIO of the R4 gives 8 mA at most.** No software safety replaces an independent thermal fuse.

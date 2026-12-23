@@ -290,6 +290,7 @@ The **steam switch** (two positions, between A6 and GND) selects it: closed = st
 - **Only a move counts**: closed at power-up, or still closed after the timeout (below), it does nothing until it is opened and closed
   again. Opening it then only counts as an action.
 - **In standby** a move wakes the machine; closing it also enters the mode.
+- **With an empty tank** (0 % on the water level sensor) closing it does nothing, and leaving the mode runs no cooldown.
 - The level has to stay 30 ms to count (`STEAM_SWITCH_DEBOUNCE_MS`).
 
 In the steaming mode the machine only regulates the boiler at the **steaming temperature**
@@ -1425,8 +1426,14 @@ Optional: a Joy-IT **SEN-US01** (an HC-SR04P board) above the tank, in its **I2C
   or when the level is not known, the drop is empty.
 
   ![percentage](images/water-number.png) ![filling](images/water-filling.png)
-- **At 0 % the drop blinks** as for the no-water error (hidden at once, then 600 ms shown, 600 ms hidden, no fade: `DROP_BLINK_MS`). It is only a sign: nothing
-  is stopped nor refused, the detection of the missing water by the flow stays what protects the pump.
+- **At 0 % the drop blinks** as for the no-water error (hidden at once, then 600 ms shown, 600 ms hidden, no fade: `DROP_BLINK_MS`), **and nothing that
+  needs water starts** (`MachineControl::tankEmpty()`): no extraction whatever the profile, no flush, no warm up, no steaming mode; the
+  steaming mode is left without the cooldown, no pump runs and the boiler cools by itself, its heater off. The pushes still wake the
+  machine from the standby. What already runs is never stopped by the level: the detection of the missing water by the flow does that,
+  and a paused extraction still goes on with the start button.
+  Without the sensor, or when the level is not known, nothing is refused. After a refill the level needs about 6 s to leave 0 % (the
+  median of 5 distances, one every 2 s), and at least 2 % of water (a change of one point is ignored). The level is read in the
+  steaming mode too. A steam switch closed at 0 % does nothing, even when water is added later: open it and close it again.
 - **To calibrate:** the letter `l` on the console answers `WATER sensor 1 | level 72 % | distance 106 mm, last 107 mm | readings 310 lost 0`
   (-1: not known). Read the distance with the tank full, then at the lowest level wanted, and put them in the settings `tankfull` and
   `tankempty` (the tab Settings of the page and of the app, or `s tankfull 55`). They are kept in the data flash.

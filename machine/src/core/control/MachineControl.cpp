@@ -412,9 +412,16 @@ void MachineControl::selectPushed(bool warm) {
   }
 }
 
+// The sensor of the tank reads 0 %: nothing that needs water starts (extraction, flush, warm up, steaming mode, cooldown; the owner,
+// 2026-12-23), the blinking drop says why. Without a sensor, or once it is lost, the level is -1: nothing is refused. Asked where things
+// start only: what already runs is never stopped by it.
+bool MachineControl::tankEmpty() {
+  return waterLevel_.percent(settings_.tankFullMm, settings_.tankEmptyMm) == 0;
+}
+
 // A flush or a warm up can start (what was being set was validated by the interface, before the push)
 bool MachineControl::readyForWater() {
-  if (extraction_.isActive() || extraction_.hasNoWaterError()) {
+  if (extraction_.isActive() || extraction_.hasNoWaterError() || tankEmpty()) {
     return false;
   }
   saveSettingsNow();   // before the pump starts: it will not be written while it runs
@@ -511,6 +518,7 @@ void MachineControl::startExtraction(uint32_t pressTime) {
 //   an extraction waits for water (paused): it goes on;
 //   something is running: it is ended (extraction, MANUAL, flush, warm up);
 //   after a no-water error: the error is cleared, nothing is started;
+//   nothing is running and the tank is empty: nothing (tankEmpty());
 //   nothing is running: an extraction starts, in this very pass (what was being set was validated by the interface, before the push).
 void MachineControl::startPushed() {
   if (modes_.steaming()) {
@@ -546,6 +554,9 @@ void MachineControl::startPushed() {
   // is made for the journal (with its curve, its CAL and its learned stop delay); the user pushes again a moment later.
   if (extraction_.settlePending()) {
     return;
+  }
+  if (tankEmpty()) {
+    return;   // before the tare: nothing is asked for a start that does not come
   }
 
   // The pump starts AT ONCE (asked by the user 2026-12-21: the push must be felt, like a haptic feedback), whatever the scale reads.
