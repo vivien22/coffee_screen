@@ -67,7 +67,7 @@ void ScreenFeed::showStart(const MachineSnapshot &s) {
   }
 
   if (run == RUN_FLUSH) {
-    resultBeforeFlush_ = resultShown_;   // the result on the screen comes back at the end of the flush
+    resultBeforeFlush_ = shown_ == SHOWN_RESULT;   // the result on the screen comes back at the end of the flush
     screen_.startFlushArc();             // the arc follows the time of the flush
   } else {
     // The values start again at 0. A warm up that goes on from a flush keeps its arc
@@ -75,45 +75,102 @@ void ScreenFeed::showStart(const MachineSnapshot &s) {
   }
 }
 
-// A past coffee once it is read, as its result looked. It takes the place of the result it was asked over: that one does not come back.
-// Until it is read, what is on the screen stays.
-bool ScreenFeed::showPastCoffee(const MachineSnapshot &s) {
-  const PastCoffee &past = s.pastCoffee;
-  if (past.open && past.ready && (!pastShown_ || past.changes != pastSeen_)) {
-    pastShown_ = true;
+// The one way into each of the three states of the rest screen, with what the screen is told then. The values of a result are on the
+// screen already, from the pass of its end. The target comes with the unit of the rest: what it replaces has faded out with its own.
+void ScreenFeed::enter(Shown next, const MachineSnapshot &s) {
+  shown_ = next;
+
+  if (next == SHOWN_TARGET) {
+    screen_.showReady(s.scaleReady);
+
+  } else if (next == SHOWN_RESULT) {
+    resultShownUntil_ = s.at + EXTRACTION_RESULT_DISPLAY_MS;
+
+  } else {
+    const PastCoffee &past = s.pastCoffee;
     pastSeen_ = past.changes;
     pastGrams_ = past.grams;
-    resultShown_ = false;
 
     // (a slot nobody has gives the AUTO profile: that name would be wrong)
     const ShotProfile &profile = profileOfSlot(past.profile);
     const char *name = profile.slot == past.profile ? profile.shortName : nullptr;
     screen_.showPastCoffee(past.volumeTenths, past.durationSeconds, past.grams, past.number, name);
   }
+}
 
-  const bool over = pastShown_ && !past.open;
-  if (over) {
-    pastShown_ = false;
+void ScreenFeed::endResult(const MachineSnapshot &s) {
+  if (shown_ == SHOWN_RESULT) {
+    enter(SHOWN_TARGET, s);
   }
-  return over;
+}
+
+// The unit of the volume: "g" while the volume shown is a weight. An extraction (and its result, also during the flush after it):
+// weighed by the scale to its end or not. At rest: the scale is there, so the target is a weight. The warm up counts the water (ml).
+void ScreenFeed::showUnit(const MachineSnapshot &s) {
+  const bool flush = s.state == EXTRACTION_FLUSHING;
+  const bool ofExtraction = s.active ? !flush || resultBeforeFlush_ : shown_ == SHOWN_RESULT;
+
+  if (ofExtraction) {
+    screen_.showVolumeInGrams(s.weighed);
+  } else if (shown_ == SHOWN_PAST_COFFEE) {
+    screen_.showVolumeInGrams(pastGrams_);
+  } else {
+    screen_.showVolumeInGrams(s.scaleReady);
+  }
+}
+
+// While weights arrive the screen is the display of the scale: its weight, to the tenth, as it is (tare it to read the coffee
+// alone), in place of the volume. Except while the target is being set: in the settings mode, and a moment after a turn; and except over
+// a past coffee, which keeps its own weight until it is closed.
+void ScreenFeed::showScale(const MachineSnapshot &s) {
+  const bool targetSet = (input_.settingsMode() && editor_.active() == PARAMETER_VOLUME) || (int32_t)(targetShownUntil_ - s.at) > 0;
+  const bool volumeTaken = targetSet || (shown_ == SHOWN_PAST_COFFEE && s.pastCoffee.open);
+
+  // When the scale connects, its battery first, for SCALE_BATTERY_SHOW_MS; and again when it disconnects (no weight any more), the
+  // last one received. Not over an extraction nor the settings.
+  if (scaleWasThere_ && !s.scaleShown && s.scaleBatteryKnown) {
+    scaleBatteryShown_ = true;
+    scaleBatteryUntil_ = s.at + SCALE_BATTERY_SHOW_MS;
+  }
+  scaleWasThere_ = s.scaleShown;
+  if (scaleBatteryShown_ && (int32_t)(scaleBatteryUntil_ - s.at) <= 0) {
+    scaleBatteryShown_ = false;
+  }
+  const bool battery = scaleBatteryShown_ && !s.active && !input_.settingsMode() && !volumeTaken;
+  screen_.showScaleBattery(battery ? (int8_t)s.scaleBattery : ScreenController::NO_BATTERY);
+
+  if (s.scaleShown && !volumeTaken) {
+    const float weight = constrain(s.scaleGrams, -3000.0f, 3000.0f);
+    screen_.showWeight((int16_t)(weight * 10.0f + (weight < 0 ? -0.5f : 0.5f)));
+  } else {
+    screen_.showWeight(ScreenController::NO_WEIGHT);
+  }
 }
 
 // The state of the extraction on the screen; the final values of an extraction are shown once it stopped.
 void ScreenFeed::showExtraction(const MachineSnapshot &s) {
-  const uint32_t now = s.at;
   const bool extracting = s.active;
   const bool flush = s.state == EXTRACTION_FLUSHING;
   const bool justStopped = wasExtracting_ && !extracting;
   const bool flushJustEnded = justStopped && lastState_ == EXTRACTION_FLUSHING;
   const bool warmJustEnded = justStopped && lastState_ == EXTRACTION_WARMING;
 
-  const bool pastOver = showPastCoffee(s);   // (before showStart(): a flush over it does not bring it back)
+  // A past coffee once it is read (until then, what is on the screen stays). It takes the place of the result it was asked over: that one
+  // does not come back.
+  const PastCoffee &past = s.pastCoffee;
+  if (past.open && past.ready && (shown_ != SHOWN_PAST_COFFEE || past.changes != pastSeen_)) {
+    enter(SHOWN_PAST_COFFEE, s);
+  }
+
   showStart(s);   // first: what follows (the unit, the values, the arc) reads what it sets
+  if (extracting) {
+    shown_ = SHOWN_TARGET;   // what runs has the screen, and nothing of before comes back after it but the result of before a flush
+  }
 
   // The water that came after the stop is counted: the final volume of an extraction without flush is shown again (a flush ends that
-  // measure, in another state). First, with resultShown_ as the last pass left it: the end of the result, below, wins.
+  // measure, in another state). First, with shown_ as the last pass left it: the result that starts, below, wins.
   const bool justSettled = wasSettling_ && !s.settlePending;
-  if (justSettled && s.state == EXTRACTION_FINISHED && resultShown_) {
+  if (justSettled && s.state == EXTRACTION_FINISHED && shown_ == SHOWN_RESULT) {
     screen_.showExtractionProgress(s.volumeTenths, s.durationSeconds);
   }
   wasSettling_ = s.settlePending;
@@ -121,59 +178,28 @@ void ScreenFeed::showExtraction(const MachineSnapshot &s) {
   screen_.showWaterLevel(s.waterPercent);
   screen_.showNoWater(s.noWaterError || s.tankEmpty);   // the drop blinks until the error is cleared, and while the tank is empty
 
-  // The unit of the volume: "g" while the volume shown is a weight. An extraction (and its result, also during the flush after it):
-  // weighed by the scale to its end or not. At rest: the scale is there, so the target is a weight. The warm up counts the water (ml).
+  // An extraction that ended: its values stay EXTRACTION_RESULT_DISPLAY_MS, those of before a flush too. The water of a warm up is not a
+  // result to keep on the screen.
   const bool resultStarts = justStopped && !warmJustEnded && (!flushJustEnded || resultBeforeFlush_);
-  const bool result = extracting ? flush && resultBeforeFlush_ : resultShown_ || resultStarts;
-  bool grams;
-  if (extracting && !flush) {
-    grams = s.weighed;
-  } else if (result) {
-    grams = s.weighed;
-  } else if (pastShown_) {
-    grams = pastGrams_;
-  } else {
-    grams = s.scaleReady;
-  }
-  // Except in the pass where a past coffee or a warm up leaves the screen: its number fades out with its own unit, and showReady(), below,
-  // brings the one of the rest with the target.
-  const bool targetComesBack = !extracting && (pastOver || warmJustEnded);
-  if (!targetComesBack) {
-    screen_.showVolumeInGrams(grams);
-  }
-  // While weights arrive the screen is the display of the scale: its weight, to the tenth, as it is (tare it to read the coffee
-  // alone), in place of the volume. Except while the target is being set: in the settings mode, and a moment after a turn.
-  const bool targetSet = (input_.settingsMode() && editor_.active() == PARAMETER_VOLUME) || (int32_t)(targetShownUntil_ - now) > 0;
-  // When the scale connects, its battery first, for SCALE_BATTERY_SHOW_MS; and again when it disconnects (no weight any more), the
-  // last one received. Not over an extraction nor the settings.
-  const bool scaleThere = s.scaleShown;
-  if (scaleWasThere_ && !scaleThere && s.scaleBatteryKnown) {
-    scaleBatteryShown_ = true;
-    scaleBatteryUntil_ = now + SCALE_BATTERY_SHOW_MS;
-  }
-  scaleWasThere_ = scaleThere;
-  if (scaleBatteryShown_ && (int32_t)(scaleBatteryUntil_ - now) <= 0) {
-    scaleBatteryShown_ = false;
-  }
-  const bool battery = scaleBatteryShown_ && !extracting && !input_.settingsMode() && !targetSet && !pastShown_;
-  screen_.showScaleBattery(battery ? (int8_t)s.scaleBattery : ScreenController::NO_BATTERY);
-  if (s.scaleShown && !targetSet && !pastShown_) {   // (a past coffee keeps its own weight)
-    const float weight = constrain(s.scaleGrams, -3000.0f, 3000.0f);
-    screen_.showWeight((int16_t)(weight * 10.0f + (weight < 0 ? -0.5f : 0.5f)));
-  } else {
-    screen_.showWeight(ScreenController::NO_WEIGHT);
+  if (resultStarts) {
+    enter(SHOWN_RESULT, s);
   }
 
-  if (flushJustEnded) {
-    // End of the flush: what was on the screen comes back (the values of the last extraction for EXTRACTION_RESULT_DISPLAY_MS)
-    if (resultBeforeFlush_) {
-      screen_.showExtractionProgress(s.volumeTenths, s.durationSeconds);
-    } else {
-      screen_.showReady();
-    }
-  } else if (warmJustEnded) {
-    screen_.showReady(s.scaleReady);   // the water of a warm up is not a result to keep on the screen
-  } else if (extracting || wasExtracting_) {
+  // Then the target volume and 0 s come back: at the end of the time of the result, when the past coffee is closed, after a warm up and
+  // after a flush without a result before it.
+  const bool resultOver = shown_ == SHOWN_RESULT && (int32_t)(s.at - resultShownUntil_) >= 0;
+  const bool pastOver = shown_ == SHOWN_PAST_COFFEE && !past.open;
+  const bool targetComesBack = resultOver || pastOver || (justStopped && !resultStarts);
+
+  // (the number of a warm up fades out with its own unit: the one of the rest comes with the target)
+  if (!warmJustEnded) {
+    showUnit(s);
+  }
+  showScale(s);
+
+  if (flushJustEnded && resultBeforeFlush_) {
+    screen_.showExtractionProgress(s.volumeTenths, s.durationSeconds);   // what was on the screen comes back
+  } else if (extracting || resultStarts) {
     const ExtractionState state = s.state;
     const bool shotPhase = state == EXTRACTION_PREINFUSION || state == EXTRACTION_PREINFUSION_WAIT || state == EXTRACTION_RUNNING;
     if (shotPhase && s.weighed) {
@@ -234,23 +260,8 @@ void ScreenFeed::showExtraction(const MachineSnapshot &s) {
     lastState_ = s.state;
   }
 
-  // An extraction that ended: its values stay EXTRACTION_RESULT_DISPLAY_MS, then the target volume and 0 s
-  // are shown. A new extraction cancels it.
-  if (resultStarts) {
-    resultShownUntil_ = now + EXTRACTION_RESULT_DISPLAY_MS;
-    resultShown_ = true;
-  }
-  if (resultShown_) {
-    if (extracting) {
-      resultShown_ = false;
-    } else if ((int32_t)(now - resultShownUntil_) >= 0) {
-      resultShown_ = false;
-      screen_.showReady(s.scaleReady);   // (the scale may have come or gone meanwhile: the result kept its own unit)
-    }
-  }
-
-  if (pastOver && !extracting) {
-    screen_.showReady(s.scaleReady);
+  if (targetComesBack) {
+    enter(SHOWN_TARGET, s);
   }
 
   showPressureGraph(s, justStopped || justSettled);
@@ -266,14 +277,14 @@ void ScreenFeed::showPressureGraph(const MachineSnapshot &s, bool curveChanged) 
     graphTotal_ = min((uint16_t)(graphSamples_ + tailMs / CURVE_SAMPLE_MS), (uint16_t)CURVE_SAMPLES);
   }
 
-  if (pastShown_) {   // (while another one is read, the graph on the screen stays)
+  if (shown_ == SHOWN_PAST_COFFEE) {   // (while another one is read, the graph on the screen stays)
     const PastCoffee &past = s.pastCoffee;
     screen_.showPressureGraph(past.curve, past.curve.count, !past.ready);
     return;
   }
 
   PressureCurve curve;   // none, unless the result is on the screen
-  if (resultShown_) {
+  if (shown_ == SHOWN_RESULT) {
     curve = s.pressureCurve;
     curve.count = min(curve.count, graphSamples_);
   }
@@ -283,8 +294,7 @@ void ScreenFeed::showPressureGraph(const MachineSnapshot &s, bool curveChanged) 
 // The rest of section 4: the temperature, the heater dot, the settings mode and the pressure, in every mode.
 void ScreenFeed::showStatus(const MachineSnapshot &s) {
   if (s.steaming) {
-    dropResult();   // the steaming screen has replaced it: it does not come back afterwards
-    pastShown_ = false;
+    shown_ = SHOWN_TARGET;   // the steaming screen has replaced a result or a past coffee: it does not come back afterwards
   }
   if (s.temperatureValid) {
     screen_.showLiveTemperature(s.at, s.celsius);

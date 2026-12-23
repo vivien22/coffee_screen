@@ -40,24 +40,31 @@ class ScreenFeed {
     // ----- What it is told -----
     void scaleBatteryArrived(uint32_t now);   // a battery line of the scale (it has just connected): shown SCALE_BATTERY_SHOW_MS
     void targetTurned(uint32_t now);          // the target was turned at rest: it stays on the screen, not the weight of the scale
-    // The result of the last extraction is no longer kept (a turn over it, settings from the phone, the steaming mode).
-    // Returns whether it was on the screen.
-    bool dropResult() {
-      const bool was = resultShown_;
-      resultShown_ = false;
-      return was;
+    // The result of the last extraction is no longer kept: a turn over it, the target comes back at once (nothing if it is not shown)
+    void endResult(const MachineSnapshot &s);
+    // The same when the caller draws the values itself (settings from the phone)
+    void dropResult() {
+      if (shown_ == SHOWN_RESULT) {
+        shown_ = SHOWN_TARGET;
+      }
     }
 
     // The values of an extraction are still on the screen: where a turn to the past coffees starts from
-    bool resultShown() const { return resultShown_; }
+    bool resultShown() const { return shown_ == SHOWN_RESULT; }
 
   private:
     // What runs, whatever its phase
     enum Run : uint8_t { RUN_NONE, RUN_SHOT, RUN_FLUSH, RUN_WARM, RUN_MANUAL };
     static Run runOf(ExtractionState state);
 
+    // What the screen shows at rest, one of the three. SHOWN_TARGET also while something runs, and in the steaming mode: nothing is kept
+    // that comes back by itself after it (but for resultBeforeFlush_).
+    enum Shown : uint8_t { SHOWN_TARGET, SHOWN_RESULT, SHOWN_PAST_COFFEE };
+    void enter(Shown next, const MachineSnapshot &s);
+
     void showStart(const MachineSnapshot &s);        // an extraction, a flush or a warm up has started since the last pass shown
-    bool showPastCoffee(const MachineSnapshot &s);   // a coffee of the journal shown again; true in the pass where it is over
+    void showUnit(const MachineSnapshot &s);         // g or ml
+    void showScale(const MachineSnapshot &s);        // its weight or its battery, in place of the volume
     void showWeighedArc(const MachineSnapshot &s);   // the progress arc of an extraction weighed by the scale
     void showWeightArc(const MachineSnapshot &s);    // its main phase: the weight in the cup against the target
     void showPressureGraph(const MachineSnapshot &s, bool curveChanged);   // the graph of the result, in place of the temperature
@@ -68,15 +75,15 @@ class ScreenFeed {
 
     bool wasExtracting_ = false;                    // to show the final values of an extraction
     ExtractionState lastState_ = EXTRACTION_IDLE;   // state seen while the extraction was active (to know what started or ended)
-    bool resultShown_ = false;        // the values of an extraction are still on the screen
-    bool resultBeforeFlush_ = false;  // they were when the flush started: they come back at its end
+    Shown shown_ = SHOWN_TARGET;      // the target, the values of an extraction still on the screen, or a past coffee
+    bool resultBeforeFlush_ = false;  // a result was shown when the flush started: it comes back at its end. Beside shown_, not in it:
+                                      // while the flush runs nothing of the rest is shown, but its screen keeps that volume and unit
     uint32_t resultShownUntil_ = 0;   // end of that display (EXTRACTION_RESULT_DISPLAY_MS after the end)
     bool wasSettling_ = false;        // the water after the stop was still counted in the last pass shown: its end brings the final volume
     uint16_t graphSamples_ = 0;       // the samples of the pressure the graph of the result shows...
     uint16_t graphTotal_ = 0;         // ...and those its width stands for (more while the tail of the curve is to come)
     bool arcOnDrops_ = false;         // the arc of a weighed extraction without a graph stays after its stop, while the drops are measured
-    bool pastShown_ = false;          // a past coffee is on the screen...
-    uint8_t pastSeen_ = 0;            // ...the one of this count (PastCoffee::changes)...
+    uint8_t pastSeen_ = 0;            // the past coffee on the screen is the one of this count (PastCoffee::changes)...
     bool pastGrams_ = false;          // ...and its unit: the snapshot may hold the next one already, not ready yet
     uint32_t targetShownUntil_ = 0;   // the target stays on the screen, not the weight of the scale, until then
     bool scaleBatteryShown_ = false;  // the battery of the scale is shown, until scaleBatteryUntil_

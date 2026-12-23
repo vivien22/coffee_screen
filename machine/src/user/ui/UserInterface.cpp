@@ -239,9 +239,7 @@ void UserInterface::adjustActiveParameter(int16_t delta) {
     if (!screen_.profileScreen() && turnPastCoffees(delta)) {
       return;
     }
-    if (feed_.dropResult()) {
-      screen_.showReady();   // what comes back after the profile screen
-    }
+    feed_.endResult(snapshot_);   // the target is what comes back after the profile screen
     if (panel_.selectProfile(delta)) {
       withdrawCalibration();   // the weight of that cup must not correct the loss of another profile
       validateDraft();   // written a moment after the last turn; the setpoint and the loss of this profile are applied
