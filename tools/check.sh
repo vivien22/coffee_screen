@@ -118,12 +118,16 @@ step_builds() {
 
 step_cppcheck() {
   cd "$ROOT/machine" || exit 1
-  # 3. cppcheck as the CI runs it (the known uninitMemberVarNoCtor warnings left out)
-  #    but on every processor thread (the CI uses one): the same findings, 4 s -> 1 s
-  cppcheck --enable=warning,performance,portability --inline-suppr --error-exitcode=1 --suppress=missingInclude \
-    --suppress=unusedFunction -DPROGMEM= -I src src -q -j "$(nproc 2>/dev/null || echo 4)" >"$LOG/cppcheck.log" 2>&1
-  n=$(grep -v uninitMemberVarNoCtor "$LOG/cppcheck.log" | grep -cE "error|warning")
-  if [ "$n" = 0 ]; then echo "ok   cppcheck"; else fail "cppcheck ($n)" "$LOG/cppcheck.log" "error|warning"; fi
+  # 3. cppcheck as the CI runs it, its exit status included (not installed = a failure too), but
+  #    - without uninitMemberVarNoCtor, a check of recent versions that the one of the CI does not have;
+  #    - on every processor thread (the CI uses one): the same findings, 4 s -> 1 s
+  if cppcheck --enable=warning,performance,portability --inline-suppr --error-exitcode=1 --suppress=missingInclude \
+    --suppress=unusedFunction --suppress=uninitMemberVarNoCtor -DPROGMEM= -I src src -q -j "$(nproc 2>/dev/null || echo 4)" \
+    >"$LOG/cppcheck.log" 2>&1; then
+    echo "ok   cppcheck"
+  else
+    fail "cppcheck" "$LOG/cppcheck.log" "error|warning|performance|portability|not found"
+  fi
 }
 
 step_page() {
