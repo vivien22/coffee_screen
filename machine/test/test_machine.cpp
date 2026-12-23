@@ -48,6 +48,8 @@ void drawPreinfusionSetting(uint16_t v,bool r){drawVolume(v,TEXT_SIZE_LARGE,PHAS
 void drawProfileName(const char*n,bool){calls.push_back(std::string("name(")+n+")");}
 void drawProfileTitle(){calls.push_back("profileTitle");}
 void drawProfileDots(uint8_t,uint8_t){} void drawProfileNumber(int16_t,uint8_t,uint8_t,int8_t,uint8_t){} void drawArcRing(uint8_t){}
+// The graph of the result is logged with its samples, those its width stands for and the last pressure (tenths of bar)
+void drawPressureGraph(const uint8_t*tenths,uint16_t count,uint16_t total,bool){char s[48];snprintf(s,sizeof s,"graph(%d,%d,%d)",count,total,tenths[count-1]);calls.push_back(s);}
 void drawCompactIcons(bool c){calls.push_back(c?"compact(1)":"compact(0)");}
 void drawCompactPressure(float b,bool v){char s[32];snprintf(s,sizeof s,"cpres(%.1f,%d)",b,v);calls.push_back(s);}
 void drawCompactTemperature(double c,bool e){char s[32];snprintf(s,sizeof s,"ctemp(%.1f,%d)",c,e);calls.push_back(s);}
@@ -2314,6 +2316,95 @@ static void slowPassJournaled(){
   }
 }
 
+// The graph of the pressure on the result screen
+static std::string lastGraph(){ for(size_t i=calls.size();i-->0;) if(startsWith(calls[i],"graph(")) return calls[i]; return ""; }
+static int graphsDrawn(){ int n=0; for(auto&c:calls) if(startsWith(c,"graph(")) n++; return n; }
+static bool rowDrawn(){ for(auto&c:calls) if(startsWith(c,"temp(")) return true; return false; }   // the temperature
+static void passWithPressure(CoffeeMachine&m,float bar){ pressureWindows(m,bar,1); }   // a pass of 20 ms, the time of one window of the transducer
+static uint32_t runWithPressure(CoffeeMachine&m,int seconds){   // the extraction in progress goes on, at 9 bar once it has climbed
+  const unsigned long t0=t;
+  for(int i=0;i<seconds*50 && extractionOf(m).isActive();i++){ flowOf(m).in+=0.06f; flowOf(m).rate=300; passWithPressure(m,min((t-t0)*0.002f,9.0f)); }
+  return t-t0;
+}
+static void resultGraph(){
+  memset(EEPROM.mem,0xFF,sizeof(EEPROM.mem)); SettingsStore st; st.load(); SAVE(st,preinfusion,0); SAVE(st,preinfusionWait,0); SAVE(st,volume,20);
+  CoffeeMachine m; t=1000; m.begin(); for(int i=0;i<300;i++) passWithPressure(m,0);
+  Journal j; JournalEntry e;
+
+  // 1. at the stop: at once, with the room of the tail, in a pass that writes nothing; the temperature is not drawn
+  pressStart(m); calls.clear(); runWithPressure(m,60);
+  CHECK(m.snapshot().settlePending && graphsDrawn()==1);
+  const int atStop=m.snapshot().pressureCurve.count;
+  { char s[48]; snprintf(s,sizeof s,"graph(%d,%d,",atStop,atStop+(int)(STOP_SETTLE_MS/CURVE_SAMPLE_MS)); CHECK(atStop>10 && startsWith(lastGraph(),s)); }
+  CHECK(!screenOf(m).compact());
+  // ...then the tail, once, when the water is counted; the journal is written in a later pass
+  calls.clear(); int ops=EEPROM.blockOps, drawnInWritingPass=0; uint8_t kept[CURVE_SAMPLES]; int count=0; bool moved=false; const uint8_t*place=nullptr;
+  for(int i=0;i<300;i++){
+    flowOf(m).rate=0; const int before=graphsDrawn(); ops=EEPROM.blockOps; passWithPressure(m,1.5f);
+    if(graphsDrawn()!=before && EEPROM.blockOps!=ops) drawnInWritingPass++;
+    const PressureCurve&c=m.snapshot().pressureCurve;
+    if(!m.snapshot().settlePending && !place){ place=c.tenths; count=c.count; memcpy(kept,c.tenths,count); }
+    if(place && c.tenths!=place) moved=true;                               // the journal has taken the curve (appendExtras())...
+    if(place) CHECK(c.count==count && memcmp(c.tenths,kept,count)==0);    // ...the screen reads the same pressures
+  }
+  CHECK(moved && graphsDrawn()==1 && drawnInWritingPass==0 && j.read(0,e) && !journalOf(m).writePending());
+  CHECK(count>atStop && count<=atStop+(int)(STOP_SETTLE_MS/CURVE_SAMPLE_MS)+1);
+  { char s[48]; snprintf(s,sizeof s,"graph(%d,%d,15)",count,count); CHECK(lastGraph()==s); }
+  probeAt(90); for(int i=0;i<100;i++) passWithPressure(m,0); CHECK(!rowDrawn()); probeAt(93);   // another temperature: not over the graph
+
+  // 2. a flush over the result: the rows of what runs, then the graph again, from where the samples are now
+  calls.clear(); startFlush(m); for(int i=0;i<10;i++) passWithPressure(m,1);
+  CHECK(m.snapshot().active && screenOf(m).compact() && graphsDrawn()==0);
+  for(int i=0;i<3000 && m.snapshot().active;i++) passWithPressure(m,1);
+  CHECK(resultShown(m) && graphsDrawn()==1 && !rowDrawn());
+  { char s[48]; snprintf(s,sizeof s,"graph(%d,%d,15)",count,count); CHECK(lastGraph()==s); }
+
+  // 3. the settings mode: the temperature selected takes its row back, another parameter leaves it to the graph
+  calls.clear(); toggleSettings(m); passWithPressure(m,0); CHECK(graphsDrawn()==0 && !rowDrawn());
+  gotoParam(m,PARAMETER_TEMPERATURE); passWithPressure(m,0); CHECK(rowDrawn() && graphsDrawn()==0);
+  toggleSettings(m); passWithPressure(m,0); CHECK(graphsDrawn()==1);
+
+  // 4. the end of the 30 s: the temperature comes back, the graph does not
+  calls.clear(); for(int i=0;i<(int)(EXTRACTION_RESULT_DISPLAY_MS/20)+10;i++) passWithPressure(m,0);
+  CHECK(!resultShown(m) && rowDrawn() && graphsDrawn()==0);
+
+  // 5. stopped by hand in the pre-infusion: no tail, the whole width at once, not in a pass that writes (its line is ready at once)
+  setDraft(m,&Settings::preinfusion,30); saveDraft(m); for(int i=0;i<300;i++) passWithPressure(m,0);
+  pressStart(m); runWithPressure(m,4); CHECK(m.snapshot().state==EXTRACTION_PREINFUSION);
+  flowOf(m).rate=0; calls.clear(); ops=EEPROM.blockOps; pressStart(m); passWithPressure(m,1);
+  CHECK(!m.snapshot().active && !m.snapshot().settlePending && graphsDrawn()==1 && EEPROM.blockOps==ops && journalOf(m).writePending());
+  { const int n=m.snapshot().pressureCurve.count; char s[48]; snprintf(s,sizeof s,"graph(%d,%d,",n,n); CHECK(startsWith(lastGraph(),s)); }
+  for(int i=0;i<20;i++) passWithPressure(m,0);
+  CHECK(!journalOf(m).writePending() && graphsDrawn()==1);
+
+  // 6. "Manual", then "Time", right after: not journalled, the curve of the older extraction is not theirs
+  for(const uint8_t slot:{(uint8_t)2,(uint8_t)3}){
+    editor(m).setProfile(profileIndexOfSlot(slot)); saveDraft(m); if(slot==3){ setDraft(m,&Settings::timeSeconds,5); saveDraft(m); }
+    calls.clear(); pressStart(m); CHECK(extractionOf(m).isManual()); runWithPressure(m,8);
+    if(extractionOf(m).isActive()) pressStart(m);
+    flowOf(m).rate=0; for(int i=0;i<200;i++) passWithPressure(m,0);
+    CHECK(resultShown(m) && graphsDrawn()==0 && rowDrawn() && m.snapshot().pressureCurve.tenths==nullptr);
+    startFlush(m); for(int i=0;i<3000 && (i<5 || m.snapshot().active);i++) passWithPressure(m,1);   // nor after a flush over it
+    CHECK(resultShown(m) && graphsDrawn()==0);
+  }
+  stubPressureCount=0; flowOf(m).in=0; flowOf(m).rate=0;
+
+  // 7. a probe fault over the graph: ERR takes the row (latched until the reboot: on a machine of its own)
+  { memset(EEPROM.mem,0xFF,sizeof(EEPROM.mem)); SettingsStore s2; s2.load(); SAVE(s2,preinfusion,0); SAVE(s2,preinfusionWait,0); SAVE(s2,volume,20);
+    CoffeeMachine m2; t+=1000; m2.begin(); for(int i=0;i<100;i++) passWithPressure(m2,0);
+    calls.clear(); pressStart(m2); runWithPressure(m2,60); CHECK(graphsDrawn()==1);
+    calls.clear(); rtdRegister=0;   // the probe is lost
+     for(int i=0;i<200;i++) passWithPressure(m2,0);
+    CHECK(!m2.snapshot().temperatureValid && has("temperr(0,0,0,0)") && has("compact(0)"));
+    CHECK(resultShown(m2) && graphsDrawn()==0);   // (also when the tail is known)
+    stubPressureCount=0; flowOf(m2).in=0; flowOf(m2).rate=0; probeAt(93); }
+
+  // 8. no transducer: the temperature, as before
+  { memset(EEPROM.mem,0xFF,sizeof(EEPROM.mem)); SettingsStore s3; s3.load(); SAVE(s3,preinfusion,0); SAVE(s3,preinfusionWait,0);
+    CoffeeMachine m3; t+=1000; m3.begin(); calls.clear(); runAuto(m3); CHECK(resultShown(m3) && graphsDrawn()==0 && m3.snapshot().pressureCurve.tenths==nullptr); }
+  printf("graph of the result: ok\n");
+}
+
 // While a journal is sent, the journal and the drawing of the screen never share a pass (each takes up to ~30 ms on the board:
 // together they could pass the 50 ms period of the pump regulation)
 static void journalAndScreenApart(){
@@ -3069,4 +3160,4 @@ static void arcNeverGoesBack(float barAt,float dropTypicalMl,float scaleLostAtG)
   printf("the arc never goes back: 1 bar at %.0f s, loss %.0f ml, arc %d of %d at the stop: ok\n",barAt,lossMost,last,ARC_SEGMENTS);
 }
 
-int main(){ selectButton(); SPI.hook=answer; probeAt(93.0); scenario(); water(); selectRefused(); autoSave(); noWater(); temperatureError(); startup(); manualMode(); calibration(); flushCutsSettle(); journalDelayBounded(); flashFailureRetried(); turnOverResult(); startButton(); journal(); coldBoiler(); remoteSettings(); bootLog(); steaming(); steamTimeout(); steamSwitch(); flashOutsideExtraction(); flashOfManyExtractions(); flowSensorEveryPass(); stopDelay(); weighed(); weighedArc(); standby(); boilerOff(); overpressure(); profiles(); ownValuesAndCycle(); manualAndTime(); pressureCalibration(); opvSeries(); valveByHand(); settingsNavigation(); holdArc(); tare(); startOnTare(); writesBeforeThePump(); calWithdrawnThenValidated(); calWithdrawnValidatedAtNextStart(); weightWithoutOffer(); scaleBattery(); regulationGrid(); pumpPassesCounted(); journalAndScreenApart(); slowPassJournaled(); screenOffNever(); journalNotified(); settledShownThenWritten(); journalKeepsItsSettings(); modesFollowed(); draftAndInForce(); startsSeen(); requestOrder(); gesturesOnSnapshot(); snapshot(); consoleOnSnapshot(); calibrationAtStart(); calibrationLinesWait(); consolePassBudget(); outputsAndStarts(); journalSentWhileWritten(); arcNeverGoesBack(23,-1,0); arcNeverGoesBack(23,12,0); arcNeverGoesBack(12,12,0); arcNeverGoesBack(8,-1,32); printf(fails?"%d FAIL\n":"ALL OK\n",fails); return fails!=0; }
+int main(){ selectButton(); SPI.hook=answer; probeAt(93.0); scenario(); water(); selectRefused(); autoSave(); noWater(); temperatureError(); startup(); manualMode(); calibration(); flushCutsSettle(); journalDelayBounded(); flashFailureRetried(); turnOverResult(); startButton(); journal(); coldBoiler(); remoteSettings(); bootLog(); steaming(); steamTimeout(); steamSwitch(); flashOutsideExtraction(); flashOfManyExtractions(); flowSensorEveryPass(); stopDelay(); weighed(); weighedArc(); standby(); boilerOff(); overpressure(); profiles(); ownValuesAndCycle(); manualAndTime(); pressureCalibration(); opvSeries(); valveByHand(); settingsNavigation(); holdArc(); tare(); startOnTare(); writesBeforeThePump(); calWithdrawnThenValidated(); calWithdrawnValidatedAtNextStart(); weightWithoutOffer(); scaleBattery(); regulationGrid(); pumpPassesCounted(); journalAndScreenApart(); slowPassJournaled(); screenOffNever(); journalNotified(); settledShownThenWritten(); journalKeepsItsSettings(); modesFollowed(); draftAndInForce(); startsSeen(); requestOrder(); gesturesOnSnapshot(); snapshot(); consoleOnSnapshot(); calibrationAtStart(); calibrationLinesWait(); consolePassBudget(); outputsAndStarts(); journalSentWhileWritten(); resultGraph(); arcNeverGoesBack(23,-1,0); arcNeverGoesBack(23,12,0); arcNeverGoesBack(12,12,0); arcNeverGoesBack(8,-1,32); printf(fails?"%d FAIL\n":"ALL OK\n",fails); return fails!=0; }

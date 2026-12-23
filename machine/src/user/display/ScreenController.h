@@ -5,7 +5,7 @@
   The settings being edited and the parameter selected are NOT its own: they are in the ParameterEditor of the machine, which it
   only reads, through a DraftView (begin()). Whoever changes the editor (ui/UserInterface, ui/ParameterPanel) tells the screen afterwards what changed
   (showSelection(), parameterAdjusted(), profileChosen(), settingsReplaced()...), so that it can fade or roll the rows.
-  With ProfileScreen and ProgressRing, the only modules that call Display.h; it knows nothing about the sensors or the heater,
+  With ProfileScreen, ProgressRing and PressureGraph, the only modules that call Display.h; it knows nothing about the sensors or the heater,
   which are pushed to it through the show...() methods.
 */
 
@@ -19,6 +19,7 @@
 #include "BacklightFade.h"
 #include "ProfileScreen.h"
 #include "ProgressRing.h"
+#include "PressureGraph.h"
 #include "../../common/config/Config.h"
 
 
@@ -142,6 +143,12 @@ class ScreenController {
     void showArcProgress(float done);
     void startFlushArc();
     void clearArc() { ring_.clear(); }   // the end of an extraction, a flush or a warm up
+
+    // The graph of the pressure of the extraction that has just ended, in place of the temperature row; total: see PressureGraph::show().
+    // An empty curve: none, the temperature row comes back (it fades in; the graph itself never fades). While something runs, while the
+    // temperature is selected, on a probe fault ("ERR") and in the steaming mode the row is shown all the same, and the graph is drawn
+    // again after it. Call it on every pass: it only draws a change.
+    void showPressureGraph(const PressureCurve &curve, uint16_t total);
 
     // Pre-infusion: the volume field counts down the millilitres left to send, with the "PRE" tag;
     // the duration of the extraction runs as usual.
@@ -278,6 +285,14 @@ class ScreenController {
     static int16_t pressureKeyOf(float bar, bool valid);
     void setCompact(bool compact);
 
+    // The graph of the result, in place of the big temperature row
+    PressureGraph graph_;
+    bool graphShown(ActiveParameter active) const {
+      return graph_.wanted() && !compact_ && !steamScreen() && !temperatureError_ && active != PARAMETER_TEMPERATURE;
+    }
+    void updateGraph();              // the place holds the graph or the row, as graphShown() says
+    void restoreTemperatureRow();    // the place of the graph becomes the one of the temperature row again
+
     uint8_t dirty_ = DIRTY_NONE;
 
     // The ring around the screen: the progress arc of what runs, the full ring of the settings mode (see ProgressRing.h)
@@ -296,9 +311,10 @@ class ScreenController {
 
     // Change of parameter (see FADE_OUT_MS in Config.h): the rows whose look changes fade out, then the new ones fade in.
     enum Row : uint8_t { ROW_TEMPERATURE, ROW_VOLUME, ROW_DURATION, ROW_COUNT };
+    // LOOK_GRAPH: the graph of the result in place of the temperature. It is no text: in a fade its half of the time draws nothing.
     // LOOK_STEAM_SETPOINT: the steaming mode shows the setpoint being set (the measured temperature is LOOK_VALUE): a change between the two fades
     enum LookKind : uint8_t { LOOK_VALUE, LOOK_ERROR, LOOK_PREINFUSION, LOOK_FLOW_LIMIT, LOOK_CALIBRATION, LOOK_WAIT, LOOK_FLUSH, LOOK_WARM,
-                              LOOK_STEAM_SETPOINT };
+                              LOOK_STEAM_SETPOINT, LOOK_GRAPH };
     // What a row shows: kind of the content, size of the digits, tag and number. Two rows with the same kind, size and tag differ only by the number.
     struct RowLook {
       uint8_t kind = LOOK_VALUE;

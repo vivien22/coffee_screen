@@ -68,6 +68,23 @@ static void redraw(ScreenRig &sc) {
   }
 }
 
+// A usual extraction as the recorder keeps it (tenths of bar, one sample every CURVE_SAMPLE_MS): the pre-infusion, the wait, 9 bar, the
+// stop at 31 s, then the pressure that falls
+static uint8_t pressures[CURVE_SAMPLES];
+static PressureCurve usualCurve() {
+  static const float POINTS[][2] = {{0, 0}, {2, 1.7f}, {4, 2.3f}, {5, 2.2f}, {7, 1.3f}, {9, 1.0f}, {11, 4.6f}, {12.5f, 7.6f}, {14, 9.0f},
+                                    {20, 8.8f}, {31, 8.3f}, {32, 3.5f}, {33, 1.0f}, {34, 0}};   // seconds, bar
+  PressureCurve curve;
+  curve.tenths = pressures;
+  int i = 1;
+  for (float at = CURVE_SAMPLE_MS / 1000.0f; at <= 34.0f; at += CURVE_SAMPLE_MS / 1000.0f) {
+    while (at > POINTS[i][0]) i++;
+    const float part = (at - POINTS[i - 1][0]) / (POINTS[i][0] - POINTS[i - 1][0]);
+    pressures[curve.count++] = (uint8_t)((POINTS[i - 1][1] + (POINTS[i][1] - POINTS[i - 1][1]) * part) * 10.0f + 0.5f);
+  }
+  return curve;
+}
+
 int main(int argc, char **argv) {
   outDir = argc > 1 ? argv[1] : ".";
 
@@ -79,7 +96,8 @@ int main(int argc, char **argv) {
   { ScreenRig sc; ready(sc); sc.showExtractionStarted(); sc.showPreinfusion(7, 3); sc.showWaterSent(33); redraw(sc); save("auto-preinfusion"); }
   { ScreenRig sc; ready(sc); sc.showExtractionStarted(); sc.showPreinfusionWait(10, 4); sc.showWaterSent(40, 1.0f); redraw(sc); save("auto-wait"); }
   { ScreenRig sc; ready(sc); sc.showExtractionStarted(); sc.showExtractionProgress(26, 19); sc.showWaterSent(76, 5.0f); redraw(sc); save("auto-running"); }
-  { ScreenRig sc; ready(sc); sc.showExtractionStarted(); sc.showExtractionProgress(40, 27); sc.showWaterSent(90, 5.0f); redraw(sc); save("auto-result"); }
+  { ScreenRig sc; ready(sc); sc.showExtractionStarted(); sc.showExtractionProgress(40, 31);
+    const PressureCurve curve = usualCurve(); sc.showPressureGraph(curve, curve.count); redraw(sc); save("auto-result"); }
   { ScreenRig sc; ready(sc); sc.showExtractionStarted(); sc.showFlush(40, 4, true); sc.showArcProgress(0.2f); redraw(sc); save("auto-flushing"); }
   // Weighed by the scale: the volume is in g
   { ScreenRig sc; ready(sc); sc.showVolumeInGrams(true); sc.showExtractionStarted(); sc.showExtractionProgress(31, 24); sc.showWeight(314); sc.showWaterSent(70, 5.0f);

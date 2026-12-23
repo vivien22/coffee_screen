@@ -1,6 +1,6 @@
 /*
   Screen: the GC9A01 driver of the display, with a fast pixel output (see below). Used by the files of the display only
-  (Display.cpp, DisplayText.cpp, DisplayIcons.cpp, DisplayArc.cpp), through screen(): the rest of the firmware draws through Display.h.
+  (Display.cpp, DisplayText.cpp, DisplayIcons.cpp, DisplayArc.cpp, DisplayGraph.cpp), through screen(): the rest of the firmware draws through Display.h.
 */
 
 #pragma once

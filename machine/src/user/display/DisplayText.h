@@ -3,7 +3,7 @@
   glyphs of Fonts.h (masks of 4 bits per pixel, anti-aliased) blended with the background, sent as blocks that replace what was there.
   The brightness of the texts (setTextBrightness() in Display.h) dims them toward the background (the frames of a fade).
 
-  Used by the files of the display only (Display.cpp, DisplayIcons.cpp): the rest of the firmware draws through Display.h.
+  Used by the files of the display only (Display.cpp, DisplayIcons.cpp, DisplayGraph.cpp): the rest of the firmware draws through Display.h.
 */
 
 #pragma once
@@ -72,6 +72,9 @@ int16_t drawNumber(NumberField &field, const char *text, TextSize size, PhaseTag
 
 // Erases a zone of a field (a rectangle of COLOR_BG) except where the progress arc may be (DisplayArc.cpp)
 void eraseZone(int16_t x, int16_t y, int16_t width, int16_t height);
+
+// A color between two: amount 0 (from) to 16 (to). In Display.cpp.
+uint16_t mixColors(uint16_t from, uint16_t to, uint8_t amount);
 
 // A color moved toward COLOR_BG by the brightness of the texts (setTextBrightness; an icon at the brightness of a fade). At the full
 // brightness the color comes back as it is. The brightness itself is private to DisplayText.cpp.

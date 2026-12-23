@@ -9,8 +9,8 @@ rm -rf "$B" && mkdir -p "$B/raw"
 cp -r src "$B/src"
 # The Arduino stubs of the tests (their Adafruit_GFX draws into a frame buffer)
 g++ -std=c++11 -w -DSETTINGS_BLINK_FADE_MS=0UL -I"$B" -Itest/stubs tools/display/render_screens.cpp test/stubs/ArduinoStubs.cpp \
-    "$B/src/user/display/Display.cpp" "$B/src/user/display/DisplayText.cpp" "$B/src/user/display/DisplayIcons.cpp" "$B/src/user/display/DisplayArc.cpp" \
-    "$B/src/user/display/ScreenController.cpp" "$B/src/user/display/ProfileScreen.cpp" "$B/src/user/display/ProgressRing.cpp" "$B/src/user/ui/ParameterEditor.cpp" "$B/src/user/ui/ParameterPanel.cpp" "$B/src/user/display/DigitRoll.cpp" \
+    "$B/src/user/display/Display.cpp" "$B/src/user/display/DisplayText.cpp" "$B/src/user/display/DisplayIcons.cpp" "$B/src/user/display/DisplayArc.cpp" "$B/src/user/display/DisplayGraph.cpp" \
+    "$B/src/user/display/ScreenController.cpp" "$B/src/user/display/ProfileScreen.cpp" "$B/src/user/display/ProgressRing.cpp" "$B/src/user/display/PressureGraph.cpp" "$B/src/user/ui/ParameterEditor.cpp" "$B/src/user/ui/ParameterPanel.cpp" "$B/src/user/display/DigitRoll.cpp" \
     "$B/src/user/display/BacklightFade.cpp" "$B/src/common/model/ShotProfile.cpp" -o "$B/render"
 "$B/render" "$B/raw"
 mkdir -p docs/images

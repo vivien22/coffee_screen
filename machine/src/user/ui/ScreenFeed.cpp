@@ -87,7 +87,8 @@ void ScreenFeed::showExtraction(const MachineSnapshot &s) {
 
   // The water that came after the stop is counted: the final volume of an extraction without flush is shown again (a flush ends that
   // measure, in another state). First, with resultShown_ as the last pass left it: the end of the result, below, wins.
-  if (wasSettling_ && !s.settlePending && s.state == EXTRACTION_FINISHED && resultShown_) {
+  const bool justSettled = wasSettling_ && !s.settlePending;
+  if (justSettled && s.state == EXTRACTION_FINISHED && resultShown_) {
     screen_.showExtractionProgress(s.volumeMl, s.durationSeconds);
   }
   wasSettling_ = s.settlePending;
@@ -210,6 +211,26 @@ void ScreenFeed::showExtraction(const MachineSnapshot &s) {
       screen_.showReady();
     }
   }
+
+  showPressureGraph(s, justStopped || justSettled);
+}
+
+// The graph of the pressure goes with the result: the same 30 s, back after a flush, gone with whatever ends it. The curve still grows
+// while the last drops are counted: the graph is drawn at the stop with the room of that tail, then once more when it is over
+// (curveChanged: either has just happened), not at each sample.
+void ScreenFeed::showPressureGraph(const MachineSnapshot &s, bool curveChanged) {
+  if (curveChanged) {
+    const uint32_t tailMs = !s.settlePending ? 0 : s.weighed ? SCALE_SETTLE_MS : STOP_SETTLE_MS;
+    graphSamples_ = s.pressureCurve.count;
+    graphTotal_ = min((uint16_t)(graphSamples_ + tailMs / CURVE_SAMPLE_MS), (uint16_t)CURVE_SAMPLES);
+  }
+
+  PressureCurve curve;   // none, unless the result is on the screen
+  if (resultShown_) {
+    curve = s.pressureCurve;
+    curve.count = min(curve.count, graphSamples_);
+  }
+  screen_.showPressureGraph(curve, graphTotal_);
 }
 
 // The rest of section 4: the temperature, the heater dot, the settings mode and the pressure, in every mode.

@@ -135,6 +135,7 @@ void ScreenController::redrawScreen() {
   dirty_ = steamScreen() ? (DIRTY_TEMPERATURE | DIRTY_HEATER) : (DIRTY_ALL_VALUES | DIRTY_HEATER);
   dirty_ |= DIRTY_PRESSURE;
   ring_.redrawn();                  // the ring is drawn again as it is wanted (the screen was cleared, or the ring is not on it)
+  graph_.leavePlace();              // gone with the rest of the screen, drawn again below if it is still wanted
   temperatureErrorShown_ = false;   // ERR is gone with the rest of the screen
   temperatureKey_ = -1;             // the live temperature is drawn again at once
   volumeRoll_ = DigitRoll();             // the fields are drawn as they are: no roll goes on
@@ -142,6 +143,7 @@ void ScreenController::redrawScreen() {
   for (uint8_t row = 0; row < ROW_COUNT; row++) {
     fade_[row] = Fade();            // nor fade
   }
+  updateGraph();
   render(lastNow_);
   if (!steamScreen()) {
     ring_.step(255, settingsMode_);
@@ -151,6 +153,7 @@ void ScreenController::redrawScreen() {
 // Steaming mode: the screen is cleared, the temperature alone is drawn. The encoder sets the steaming temperature.
 void ScreenController::enterSteaming() {
   dropProfileScreen();   // (the steaming screen replaces it)
+  graph_.clear();        // the result is over
   navPending_ = false;   // a navigation of the settings mode that was settling: the steaming setpoint is what the encoder sets now
   steaming_ = true;
   cooldown_ = false;   // entered again during the cooldown
@@ -245,6 +248,7 @@ void ScreenController::update(uint32_t now) {
   if (navPending_ && (uint32_t)(now - navAt_) >= NAVIGATION_SETTLE_MS) {
     settleNavigation();   // the turning paused: the parameter reached is drawn
   }
+  updateGraph();   // before the rows: what they draw finds its place
   stepFades(now);
   stepSettingsBlink(now);
   render(now);
@@ -568,6 +572,7 @@ void ScreenController::showExtractionStarted(bool keepArc) {
 
 // Nothing is going on: the fields show the target volume (0 in MANUAL) and 0 s.
 void ScreenController::showReady() {
+  showPressureGraph(PressureCurve(), 0);   // the result is over: the temperature row fades in with the others
   ring_.clear();                  // nothing is going on: no ring
   // The rows that change (their tag, or their number: "27 s" -> "0 s") fade, as at a change of parameter. A row that is in a fade already
   // (a change of mode) goes on with it.
@@ -711,6 +716,15 @@ void ScreenController::render(uint32_t now) {
     dirty &= ~(DIRTY_TEMPERATURE | DIRTY_HEATER);
   }
 
+  // The graph has the place of the temperature row, of its icon and of the dot (see updateGraph()). While the row fades out before it, the
+  // dot is still the one of the heater.
+  if (graphShown(shown_)) {
+    dirty &= ~DIRTY_TEMPERATURE;
+  }
+  if (graph_.holdsPlace()) {
+    dirty &= ~DIRTY_HEATER;
+  }
+
   if ((dirty & DIRTY_TEMPERATURE) && temperatureError_ && shown_ != PARAMETER_TEMPERATURE) {
     // "ERR" erases its zone before it is drawn: it is drawn again only if something else was drawn there since,
     // not each time the field is marked dirty without a change (a change to the next parameter)
@@ -842,9 +856,52 @@ void ScreenController::setCompact(bool compact) {
   temperatureKey_ = -1;
   pressureKey_ = -2;                 // drawn again at once
   if (canDraw() && !steamScreen()) {
-    drawCompactIcons(compact_);
+    if (graphShown(shown_)) {
+      graph_.takePlace();            // the end of an extraction: the graph is drawn over the small rows (updateGraph())
+    } else {
+      graph_.leavePlace();
+      drawCompactIcons(compact_);
+    }
     dirty_ |= DIRTY_TEMPERATURE | DIRTY_HEATER;
   }
+}
+
+// ------------------------------------------------------------
+// The graph of the result, in place of the temperature row
+
+void ScreenController::showPressureGraph(const PressureCurve &curve, uint16_t total) {
+  const RowLook before = lookOf(ROW_TEMPERATURE, shown_);
+  graph_.show(curve, total);
+  const RowLook after = lookOf(ROW_TEMPERATURE, shown_);
+  if ((before.kind == LOOK_GRAPH) == (after.kind == LOOK_GRAPH)) {
+    return;   // the row stays what it is (a graph with a new end is drawn by updateGraph())
+  }
+
+  // The row leaves with its fade and the graph follows it, or the graph goes at once and the row comes in with its fade
+  if (!(canAnimate() && fadeRow(ROW_TEMPERATURE, before, false))) {
+    dirty_ |= DIRTY_TEMPERATURE | DIRTY_HEATER;
+  }
+}
+
+// Called before the rows are drawn. The graph is drawn in one go (the pump is off), once per change.
+void ScreenController::updateGraph() {
+  if (!graphShown(shown_)) {
+    if (graph_.holdsPlace() && !steamScreen() && !compact_) {
+      restoreTemperatureRow();
+    }
+    return;
+  }
+
+  if (graph_.pending() && !fade_[ROW_TEMPERATURE].active) {   // (the row that fades out first is still on the screen)
+    graph_.draw();
+  }
+}
+
+void ScreenController::restoreTemperatureRow() {
+  graph_.leavePlace();
+  drawCompactIcons(false);           // the place erased, the big thermometer
+  temperatureErrorShown_ = false;
+  dirty_ |= DIRTY_TEMPERATURE | DIRTY_HEATER;
 }
 
 // ------------------------------------------------------------
@@ -893,6 +950,8 @@ ScreenController::RowLook ScreenController::lookOf(Row row, ActiveParameter acti
   } else if (row == ROW_TEMPERATURE) {
     if (temperatureError_ && active != PARAMETER_TEMPERATURE) {
       look.kind = LOOK_ERROR;
+    } else if (graphShown(active)) {
+      look.kind = LOOK_GRAPH;
     } else {
       look.size = active == PARAMETER_TEMPERATURE ? TEXT_SIZE_LARGE : TEXT_SIZE_SMALL;
       look.value = temperatureShown_;
@@ -924,6 +983,13 @@ ScreenController::RowLook ScreenController::lookOf(Row row, ActiveParameter acti
 // Draws a row as the look says, whole, with its text at the brightness given. Its zone is erased first, unless erase is false (the next
 // frame of a fade with the same look: the text is drawn over the last frame).
 void ScreenController::drawLook(Row row, const RowLook &look, uint8_t brightness, bool erase) {
+  if (look.kind == LOOK_GRAPH) {
+    return;   // drawn and erased by updateGraph(), in one go
+  }
+  if (row == ROW_TEMPERATURE && graph_.holdsPlace() && !steamScreen()) {
+    restoreTemperatureRow();   // (a row finished at once by a gesture, before the next update())
+  }
+
   if (erase) {
     forgetField(row);   // the whole row is drawn: the pixels on the screen are at another brightness
   } else {
@@ -1026,6 +1092,9 @@ bool ScreenController::animating() const {
       return true;
     }
   }
+  if (canDraw() && graphShown(shown_) && graph_.pending()) {
+    return true;   // the graph of the result is about to be drawn, in one long go: not in a pass that writes too
+  }
   return volumeRoll_.busy() || durationRoll_.busy();
 }
 
@@ -1056,6 +1125,15 @@ void ScreenController::stepFades(uint32_t now) {
       continue;
     }
     const uint32_t elapsed = now - fade.start;
+    if (fade.to.kind == LOOK_GRAPH && elapsed >= FADE_OUT_MS) {
+      // The row has gone: the graph does not fade in, the next updateGraph() draws it. The row is marked all the same: it is what comes
+      // if the graph is no longer to be shown (a probe fault during the fade)
+      fade.active = false;
+      forgetField(row);
+      temperatureErrorShown_ = false;
+      dirty_ |= DIRTY_TEMPERATURE;
+      continue;
+    }
     if (elapsed >= FADE_OUT_MS + FADE_IN_MS) {
       fade.active = false;
       // The row as it is, whole, at full brightness. Drawn over the last frame, without erasing, when it is the look of that frame (an erase

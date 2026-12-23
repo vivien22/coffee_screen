@@ -1,7 +1,7 @@
 // The compact top of the screen (pressure transducer, branch pressure): during an extraction the pressure row (gauge) and the small
 // temperature row replace the thermometer and the temperature, at rest the usual screen comes back. Property: whatever the history (the
 // pressure, the temperature, a probe fault, the heater, the layout going in and out), the picture is the one a fresh screen draws for the
-// final state. The real ScreenController and Display.cpp draw into the frame buffer of the GFX stub.
+// final state. The graph of the pressure on the result screen takes the same place and follows the same property. The real ScreenController and Display.cpp draw into the frame buffer of the GFX stub.
 #include <cstdio>
 #include <cstdlib>
 #include <vector>
@@ -71,25 +71,133 @@ struct State {
   double celsius = 92.4;
   bool error = false;
   bool heater = true;
+  int graph = -1;                 // the curve of the result (CURVES), -1 = none; drawn at rest only
+  uint16_t samples = 0, total = 0;
+  bool temperatureSet = false;    // the settings mode has selected the temperature
+  bool ready = false;             // showReady() since the last values of an extraction
 };
+
+// Some extractions, tenths of bar: a slope, 9 bar to the last sample, more than the graph shows, up and down at each sample
+static uint8_t curves[4][CURVE_SAMPLES];
+static void makeCurves() {
+  for (int i = 0; i < CURVE_SAMPLES; i++) {
+    curves[0][i] = (uint8_t)min(i * 2, 95);
+    curves[1][i] = 90;
+    curves[2][i] = (uint8_t)(100 + i % 60);
+    curves[3][i] = i % 2 ? 120 : 0;
+  }
+}
+
+static PressureCurve curveOf(const State &s) {
+  PressureCurve curve;
+  if (s.graph >= 0) {
+    curve.tenths = curves[s.graph];
+    curve.count = s.samples;
+  }
+  return curve;
+}
+
+static void selectTemperature(ScreenRig &sc) {
+  while (sc.activeParameter() != PARAMETER_TEMPERATURE) sc.selectNextParameter();
+}
+
+// What the machine tells the screen in every pass
+static void feed(ScreenRig &sc, const State &s) {
+  if (!s.ready) sc.showExtractionProgress(26, 19);
+  sc.showPressureGraph(curveOf(s), s.total);
+  if (s.error) sc.showTemperatureError(); else sc.showLiveTemperature(t, s.celsius);
+  sc.showHeaterState(s.heater);
+  sc.showPressure(t, true, s.extracting, s.bar, s.valid);
+}
 
 // A fresh screen in the state: what the incremental drawing must give
 static Picture fresh(const State &s) {
   ScreenRig sc;
   sc.begin(settings());
   sc.finishWelcome();
-  sc.showExtractionStarted();
-  sc.showExtractionProgress(26, 19);
-  if (s.error) sc.showTemperatureError(); else sc.showLiveTemperature(t, s.celsius);
-  sc.showHeaterState(s.heater);
-  sc.showPressure(t, true, s.extracting, s.bar, s.valid);
+  if (!s.ready) sc.showExtractionStarted();
+  if (s.temperatureSet) selectTemperature(sc);
+  feed(sc, s);
   run(sc, 1);
   settle(sc);
   return snapshot();
 }
 
+static uint16_t pixel(int x, int y) { return frameBuffer[y * 240 + x]; }
+static bool inGraph(int x, int y) { return x >= GRAPH_X && x < GRAPH_X + GRAPH_WIDTH && y >= GRAPH_Y && y < GRAPH_Y + GRAPH_HEIGHT; }
+
+// The pixels of the graph: its scale, its room for the tail, its limits, what it leaves of the rest of the screen
+static void graphPixels() {
+  State s;
+  s.graph = 1; s.samples = s.total = 60;       // 9 bar from side to side
+  const Picture flat = fresh(s);
+  for (int x = GRAPH_X; x < GRAPH_X + GRAPH_WIDTH; x++) {
+    CHECK(pixel(x, 80 - 27) == COLOR_ICON && pixel(x, 80 - 28) == COLOR_ICON);   // 3 px per bar from y = 80, 2 px thick
+    CHECK(pixel(x, 80 - 26) == COLOR_BG && pixel(x, 80 - 29) == COLOR_BG);
+  }
+  s.graph = -1;
+  const Picture without = fresh(s);
+  for (int y = 0; y < 240; y++)
+    for (int x = 0; x < 240; x++) {
+      if (y >= COMPACT_ZONE_Y + COMPACT_ZONE_HEIGHT) CHECK(flat[y * 240 + x] == without[y * 240 + x]);   // the other rows: unchanged
+      else if (!inGraph(x, y) && y >= COMPACT_ZONE_Y && flat[y * 240 + x] != 0) CHECK(flat[y * 240 + x] == COLOR_BG);   // nothing left of the row
+    }
+
+  s.graph = 0; s.samples = 50; s.total = 60;   // the room of the tail: the dotted line alone (2 px on, 2 px off)
+  fresh(s);
+  const int end = GRAPH_X + GRAPH_WIDTH * 49 / 59 + 2;
+  for (int x = end; x < GRAPH_X + GRAPH_WIDTH; x++)
+    for (int y = GRAPH_Y; y < GRAPH_Y + GRAPH_HEIGHT; y++) {
+      const bool dot = y == 53 && (x - GRAPH_X) % 4 < 2;
+      CHECK((pixel(x, y) != COLOR_BG) == dot);
+    }
+
+  s.graph = 2; s.samples = s.total = 180;      // over 12 bar: along the top, never above it
+  fresh(s);
+  CHECK(pixel(GRAPH_X + 70, GRAPH_Y) == COLOR_ICON && pixel(GRAPH_X + 70, GRAPH_Y - 1) == COLOR_BG);
+
+  s.samples = s.total = 1;                     // a single sample makes no line: the temperature
+  CHECK(differences(fresh(s), without) == 0);
+}
+
+// The graph is drawn at once and does not fade; the temperature row that comes back does
+static void graphAndFades() {
+  ScreenRig sc;
+  sc.begin(settings());
+  sc.finishWelcome();
+  State s;
+  s.extracting = true;
+  sc.showExtractionStarted();
+  for (int i = 0; i < 100; i++) { feed(sc, s); run(sc, 1); }
+  s.extracting = false; s.graph = 1; s.samples = 50; s.total = 54;
+  feed(sc, s);
+  CHECK(sc.animating());                       // about to be drawn: no write of the data flash in this pass
+  run(sc, 1);
+  CHECK(pixel(60, 53) == COLOR_ICON && pixel(185, 52) == COLOR_BG);
+  s.samples = s.total = 54;
+  feed(sc, s); run(sc, 1);
+  CHECK(pixel(185, 52) == COLOR_ICON);         // the tail
+  for (int i = 0; i < 100; i++) { feed(sc, s); run(sc, 1); }
+  CHECK(!sc.animating());
+
+  sc.showReady(); s.ready = true; s.graph = -1;
+  feed(sc, s); run(sc, 1);
+  int line = 0, bright = 0;
+  for (int x = 90; x < 190; x++) for (int y = 44; y < 80; y++) line += pixel(x, y) != COLOR_BG;
+  CHECK(line == 0 && sc.animating());          // erased in one pass, nothing of the row yet
+  CHECK(pixel(ICON_THERMOMETER_X + 10, ICON_THERMOMETER_Y + 30) != COLOR_BG);   // its icon, which has no fade, is back
+  for (int i = 0; i < 12; i++) { feed(sc, s); run(sc, 1); }
+  for (int x = 90; x < 206; x++) for (int y = 44; y < 80; y++) { line += pixel(x, y) != COLOR_BG; bright += pixel(x, y) == COLOR_TEXT; }
+  CHECK(line > 0 && bright == 0);              // coming in
+  settle(sc);
+  CHECK(differences(snapshot(), fresh(s)) == 0);
+}
+
 int main() {
   srand(7);
+  makeCurves();
+  graphPixels();
+  graphAndFades();
 
   // ---- the layouts: compact while something runs, the usual one at rest; the rows inside the round screen
   {
@@ -150,6 +258,82 @@ int main() {
     }
     CHECK(diff == 0);
   }
+
+  // ---- the same with the graph of the result: it comes and goes, its tail arrives, the samples move in the memory; an extraction or a
+  // flush starts, the temperature is selected and left, the profile screen, the standby and the steaming mode pass over it, a fault comes.
+  // The changes come at any moment: in the middle of the fades too.
+  int graphsCompared = 0;
+  for (int round = 0; round < 600; round++) {
+    ScreenRig sc;
+    sc.begin(settings());
+    sc.finishWelcome();
+    sc.showExtractionStarted();
+    State s;
+    for (int step = 0; step < 30; step++) {
+      switch (rand() % 14) {
+        case 0:   // what starts leaves the settings mode: the volume is selected first (UserInterface::keepWhatIsSet())
+          if (s.temperatureSet) sc.selectVolume();
+          s.temperatureSet = false;
+          s.extracting = !s.extracting;
+          break;
+        case 1: s.bar = (rand() % 130) / 10.0f; break;
+        case 2: s.celsius = 85.0 + (rand() % 300) / 10.0; s.error = false; break;
+        case 3: if (rand() % 3 == 0) s.error = true; break;
+        case 4: s.heater = !s.heater; break;
+        case 5: case 6: case 7:   // a result, with or without the room of its tail (something ran before it: the last one had gone)
+          s.graph = -1; feed(sc, s);
+          s.graph = rand() % 4; s.samples = 1 + rand() % 170; s.total = s.samples + (rand() % 2 ? 10 : 0);
+          break;
+        case 8: s.samples = s.total; break;   // the tail is known
+        case 9: s.graph = -1; break;
+        case 10:   // the end of the 30 s
+          s.ready = true; s.graph = -1;
+          sc.showReady();
+          break;
+        case 11:   // the settings mode, on the temperature or back (at rest only)
+          if (s.extracting) break;
+          sc.leaveProfileScreen();
+          s.temperatureSet = !s.temperatureSet;
+          if (s.temperatureSet) selectTemperature(sc); else sc.selectVolume();
+          break;
+        case 12:   // the profile screen and back, or the standby and back
+          if (sc.profileScreen()) sc.leaveProfileScreen();
+          else if (rand() % 2 && !s.temperatureSet) sc.selectProfile(1);
+          else { sc.enterStandby(); run(sc, 3); feed(sc, s); sc.leaveStandby(); }
+          break;
+        default:
+          if (rand() % 3 == 0) {   // the steaming mode: the result is over
+            sc.leaveProfileScreen();
+            sc.enterSteaming(); run(sc, 2); sc.leaveSteaming();
+            s.ready = true; s.graph = -1; s.temperatureSet = false;
+          } else if (s.ready) {    // something starts again
+            s.ready = false; s.graph = -1;
+            sc.showExtractionStarted();
+          }
+          break;
+      }
+      const int passes = rand() % 3 ? 1 + rand() % 8 : 70;
+      for (int i = 0; i < passes; i++) { feed(sc, s); run(sc, 1); }
+    }
+    sc.leaveProfileScreen();
+    for (int i = 0; i < 70; i++) { feed(sc, s); run(sc, 1); }   // the last values are taken (TEMPERATURE_DISPLAY_MS, PRESSURE_DISPLAY_MS)
+    settle(sc);
+    const Picture incremental = snapshot();
+    const int diff = differences(incremental, fresh(s));
+    if (diff != 0) {
+      printf("graph, round %d: %d pixels differ (extracting %d, graph %d %u/%u, error %d, temperature set %d, ready %d)\n", round, diff,
+             s.extracting, s.graph, s.samples, s.total, s.error, s.temperatureSet, s.ready);
+      const Picture ref = fresh(s);
+      int left = 240, right = 0, top = 240, bottom = 0;
+      for (int i = 0; i < 240 * 240; i++) if (ref[i] != incremental[i]) {
+        left = min(left, i % 240); right = max(right, i % 240); top = min(top, i / 240); bottom = max(bottom, i / 240);
+      }
+      printf("  in x %d..%d y %d..%d\n", left, right, top, bottom);
+    }
+    CHECK(diff == 0);
+    graphsCompared += !s.extracting && s.graph >= 0 && s.samples >= 2 && !s.error && !s.temperatureSet;
+  }
+  CHECK(graphsCompared > 60);
 
   // ---- the steaming screen: the pressure under STEAM, drawn again when it changes and as a fresh screen draws it
   {

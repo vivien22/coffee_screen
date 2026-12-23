@@ -300,16 +300,20 @@ void drawProfileName(const char *name, bool erase) {
   }
 }
 
-// A color between COLOR_BG and color: amount 0..16
-static uint16_t towardColor(uint16_t color, uint8_t amount) {
+uint16_t mixColors(uint16_t from, uint16_t to, uint8_t amount) {
   uint16_t out = 0;
   const uint8_t shifts[3] = {11, 5, 0};
   const uint8_t masks[3] = {0x1F, 0x3F, 0x1F};
   for (uint8_t i = 0; i < 3; i++) {
-    const int16_t bg = (COLOR_BG >> shifts[i]) & masks[i], fg = (color >> shifts[i]) & masks[i];
-    out |= (uint16_t)(bg + (fg - bg) * amount / 16) << shifts[i];
+    const int16_t start = (from >> shifts[i]) & masks[i], end = (to >> shifts[i]) & masks[i];
+    out |= (uint16_t)(start + (end - start) * amount / 16) << shifts[i];
   }
   return out;
+}
+
+// A color between COLOR_BG and color: amount 0..16
+static uint16_t towardColor(uint16_t color, uint8_t amount) {
+  return mixColors(COLOR_BG, color, amount);
 }
 
 // A dot, anti-aliased: each pixel of its square gets the part of it inside the circle (4 x 4 points per pixel). The square (that of

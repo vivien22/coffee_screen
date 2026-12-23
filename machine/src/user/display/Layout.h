@@ -26,6 +26,7 @@
 #define DROP_NUMBER_BASELINE          (ICON_DROP_Y + 33)
 // Progress arc (AUTO extraction): a ring along the edge of the round screen, drawn clockwise from 12 o'clock in ARC_SEGMENTS steps (Config.h).
 // The content stays 12 px inside it: its farthest point is the end of the tags FLUSH / WARM, at 100 from the middle (test_arc).
+// ONE exception, accepted by the user (2026-12-23): the upper corners of the graph of the result (GRAPH_* below) are at 103, 9 px from the arc.
 #define ARC_OUTER_RADIUS              120.0f   // the screen is 240 px wide: its edge is at 120
 #define ARC_WIDTH                     8.0f    // the inner edge is at 112 from the middle
 #define ARC_BRIGHTNESS_PERCENT        100     // the arc has the color of the icons (below 100 = darker)
@@ -99,14 +100,27 @@
 #define COMPACT_DEGREE_DX             5     // the degree sign (centered on the cursor) after the number
 #define COMPACT_CELSIUS_DX            10    // the C after the number
 // The zone of both rows and their icons, erased when the layout changes (the big thermometer and the temperature zone are in it too)
-#define COMPACT_ZONE_X                55
+// and the graph of the result, which takes the same place: its left edge is the one of the zone.
+#define COMPACT_ZONE_X                50
 #define COMPACT_ZONE_Y                28
-#define COMPACT_ZONE_WIDTH            155
+#define COMPACT_ZONE_WIDTH            160
 #define COMPACT_ZONE_HEIGHT           60
 // The zone of each row (from the value to the right end): the left part of what changed is drawn over, the rest erased
 #define COMPACT_ROW_TOP               17    // from the baseline to the top of the row (the strut glyph of FontMini)
 #define COMPACT_ROW_HEIGHT            19
 #define COMPACT_ROW_RIGHT             205
+
+// ---------- The graph of the pressure, on the result screen, in place of the temperature row (asked by the user 2026-12-23) ----------
+// x 50 -> 189, y 44 -> 79. The bottom is 0 bar; the width is the whole extraction with its tail.
+#define GRAPH_X                       50
+#define GRAPH_Y                       44
+#define GRAPH_WIDTH                   140
+#define GRAPH_HEIGHT                  (GRAPH_MAX_BAR * GRAPH_PIXELS_PER_BAR)
+#define GRAPH_MAX_BAR                 12    // a higher pressure is drawn at the top
+#define GRAPH_PIXELS_PER_BAR          3
+#define GRAPH_DOTTED_BAR              9     // the dotted line across the graph
+#define GRAPH_DOTS_LEVEL              5     // its color: 5/16 of the way from the background to the text (30 % once in RGB565)
+
 // The steaming screen: the pressure under STEAM, centered
 #define STEAM_PRESSURE_BASELINE       198
 #define STEAM_PRESSURE_ZONE_X         60
