@@ -547,11 +547,18 @@ public class MainActivity extends Activity {
                 String text = link != null ? link.exchange(command) : bridge.exchange(command, copyTime);
                 runOnUiThread(() -> finish(command, text, copyTime[0]));
             } catch (Exception e) {
-                closeLink();   // the line is not to be trusted any more: Connect again
+                // An error of the bridge (the machine is off) is only an answer: the bridge stays, poll() sees when it is gone.
+                // An error of the USB: the line is not to be trusted any more, Connect again.
+                boolean lost = bridge == null;
+                if (lost) {
+                    closeLink();
+                }
                 runOnUiThread(() -> {
                     busy = false;
                     fail(command, "Cannot talk to the machine: " + e.getMessage());
-                    linkChanged(false, "");
+                    if (lost) {
+                        linkChanged(false, "");
+                    }
                 });
             }
         });
