@@ -903,7 +903,9 @@ static void handleStatus() {
   uint32_t flashId = 0;
   esp_flash_read_id(nullptr, &flashId);   // JEDEC ID: its low byte is log2 of the size in bytes
   page += (1UL << (flashId & 0x1F)) / (1024UL * 1024UL);
-  page += F(" MB), PSRAM ");
+  page += F(" MB, JEDEC ID 0x");
+  page += String(flashId, HEX);   // manufacturer, type, size: it names the chip, which decides what its driver can do
+  page += F("), PSRAM ");
   page += (ESP.getPsramSize() + 512UL * 1024UL) / (1024UL * 1024UL);   // the heap keeps a little of it: round
   page += F(" MB (free ");
   page += ESP.getFreePsram() / 1024UL;
