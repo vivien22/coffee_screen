@@ -964,6 +964,11 @@ entries: add the new one and mark the old one superseded.
 - **2026-12-23, same request.** Which page is on the screen (standby, profile, steaming, main) is worked out in one place,
   `ScreenController::page()`, from the same flags: the order of the tests was repeated in each function. Tests of `steamScreen()` stay where
   the question is the mode, not the page: the steaming mode goes on under a standby.
+- **2026-12-23, same request.** "ERR" is a look of the temperature field, which remembers it as it remembers its number
+  (`Display.cpp`): `ScreenController::temperatureErrorShown_` and its nine resets by hand are gone, so code that draws over the row can no
+  longer forget one. Pixels identical in the firmware as built (160000 random sequences). In a build WITHOUT fades (the logic tests only)
+  one redundant redraw is gone: "ERR" shown, the temperature selected and left again before its row is drawn used to erase and redraw an
+  "ERR" that never left the screen. Accepted: making it identical would need a function that serves the tests only.
 
 ## 14. Tried and dropped
 

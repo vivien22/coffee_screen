@@ -14,7 +14,6 @@ void ScreenController::begin(const DraftView &draft) {
   setVolume(draft_->readyVolume());
   durationShown_ = draft_->readyDuration();
   temperatureShown_ = 0.0;
-  temperatureErrorShown_ = false;   // the screen is filled again by beginDisplay()
   dirty_ = DIRTY_ALL_VALUES;
 
   beginDisplay();
@@ -138,7 +137,6 @@ void ScreenController::redrawScreen() {
   dirty_ = steam ? (DIRTY_TEMPERATURE | DIRTY_HEATER) : (DIRTY_ALL_VALUES | DIRTY_HEATER);
   dirty_ |= DIRTY_PRESSURE;
   ring_.redrawn();                  // the ring is drawn again as it is wanted (the screen was cleared, or the ring is not on it)
-  temperatureErrorShown_ = false;   // ERR is gone with the rest of the screen
   temperatureKey_ = -1;             // the live temperature is drawn again at once
   volumeRoll_ = DigitRoll();             // the fields are drawn as they are: no roll goes on
   durationRoll_ = DigitRoll();
@@ -452,9 +450,6 @@ void ScreenController::activate(ActiveParameter next, bool animate) {
       volumeRoll_ = DigitRoll();
     } else if (row == ROW_DURATION) {
       durationRoll_ = DigitRoll();
-    }
-    if (row == ROW_TEMPERATURE) {
-      temperatureErrorShown_ = false;   // "ERR" is drawn again if it is what the row shows
     }
     // The row of the parameter that was selected goes back to its normal size at once: the eye follows the new parameter
     const bool left = row == rowOf(previous) && row != rowOf(next);
@@ -778,14 +773,7 @@ void ScreenController::render(uint32_t now) {
   }
 
   if (dirty & DIRTY_TEMPERATURE) {
-    const RowLook look = lookOf(ROW_TEMPERATURE, shown_);
-    const bool error = look.kind == LOOK_ERROR;
-    // "ERR" erases its zone before it is drawn: it is drawn again only if something else was drawn there since,
-    // not each time the field is marked dirty without a change (a change to the next parameter)
-    if (!error || !temperatureErrorShown_) {
-      drawContent(ROW_TEMPERATURE, look, true);
-    }
-    temperatureErrorShown_ = error;
+    drawContent(ROW_TEMPERATURE, lookOf(ROW_TEMPERATURE, shown_), true);
   }
   if (dirty & (DIRTY_VOLUME | DIRTY_VOLUME_NUMBER)) {
     // The tag is redrawn only if the whole field is dirty (not when only the number changed).
@@ -881,7 +869,6 @@ void ScreenController::setCompact(bool compact) {
   }
   compact_ = compact;
   fade_[ROW_TEMPERATURE] = Fade();   // a fade of the big temperature does not go on in the small row (nor the other way)
-  temperatureErrorShown_ = false;
   temperatureKey_ = -1;
   pressureKey_ = -2;                 // drawn again at once
   const Top wanted = topWanted(shown_);
@@ -943,7 +930,6 @@ void ScreenController::showTop(Top top) {
   } else {
     graph_.erased();
     drawCompactIcons(top == TOP_COMPACT);
-    temperatureErrorShown_ = false;
     dirty_ |= DIRTY_TEMPERATURE | DIRTY_HEATER;
   }
   topShown_ = top;
@@ -1177,9 +1163,6 @@ void ScreenController::finishFades() {
       const RowLook look = lookOf((Row)row, shown_);
       makeRoomFor((Row)row, look);
       drawLook((Row)row, look, 255);
-      if (row == ROW_TEMPERATURE) {
-        temperatureErrorShown_ = false;
-      }
     }
   }
 }
@@ -1204,7 +1187,6 @@ bool ScreenController::stepFades(uint32_t now) {
       // if the graph is no longer to be shown (a probe fault during the fade)
       fade.active = false;
       forgetField(row);
-      temperatureErrorShown_ = false;
       dirty_ |= DIRTY_TEMPERATURE;
       continue;
     }
@@ -1219,9 +1201,6 @@ bool ScreenController::stepFades(uint32_t now) {
       }
       dirty_ |= dirtyOf((Row)row);
       drawn = true;   // (by render(), in this pass)
-      if (row == ROW_TEMPERATURE) {
-        temperatureErrorShown_ = false;
-      }
       continue;
     }
     if ((int32_t)(now - fade.nextFrame) < 0) {
