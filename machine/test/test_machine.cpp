@@ -952,6 +952,30 @@ static void steamTimeout(){
   pushButton(m); releaseButton(m); CHECK(!m.snapshot().cooldown && !PUMPON);
   printf("steam timeout: ok\n");
 }
+// The steaming mode times out in the middle of a pass whose clock moves, as the real one does: the standby, judged later in that pass with the
+// `now` of its start, must not see an activity of the future (it would come at once, the pump running behind the welcome picture)
+static void steamTimeoutMovingClock(){
+  for(bool emptyTank : {false, true}){
+    blankSettings();
+    pins[PIN_START_BUTTON]=1; pins[PIN_STEAM_SWITCH]=1; probeAt(93);
+    stubWaterSensor=StubWaterSensor(); stubWaterSensor.present=emptyTank;
+    CoffeeMachine m; t=1000; m.begin(); for(int i=0;i<4000;i++){ t+=5; m.update(); }
+    steamOn(m); CHECK(m.snapshot().steaming);
+    probeAt(140);
+    if(emptyTank){ stubWaterSensor.micrometres=250000; for(int i=0;i<4000;i++){ t+=5; m.update(); }  CHECK(m.snapshot().tankEmpty && m.snapshot().steaming); }
+
+    stubMillisStep=1;   // every reading of the clock is 1 ms later than the one before
+    for(unsigned long i=0;i<STEAM_TIMEOUT_MINUTES*600UL+100 && m.snapshot().steaming;i++){ t+=100; m.update(); }
+    CHECK(!m.snapshot().steaming && !m.snapshot().standby);                // the very pass of the timeout
+    CHECK(m.snapshot().cooldown==!emptyTank && PUMPON==!emptyTank);
+    for(int i=0;i<20;i++){ t+=100; m.update(); CHECK(!m.snapshot().standby); }
+    stubMillisStep=0; t=(t+9)/10*10;
+
+    if(!emptyTank){ CHECK(m.snapshot().cooldown && PUMPON); pushButton(m); CHECK(!m.snapshot().cooldown && !PUMPON); releaseButton(m); }   // the FIRST push stops the pump
+  }
+  stubWaterSensor=StubWaterSensor(); probeAt(93); pins[PIN_STEAM_SWITCH]=1;
+  printf("steam timeout, moving clock: ok\n");
+}
 // The moves of the steam switch (the rest of the mode is in steaming() and steamTimeout())
 static void steamSwitch(){
   blankSettings(); SettingsStore st; st.load(); SAVE(st,preinfusion,0); SAVE(st,preinfusionWait,0);
@@ -3620,4 +3644,4 @@ static void waterLevel(){
   printf("water level: ok\n");
 }
 
-int main(){ selectButton(); SPI.hook=answer; probeAt(93.0); waterLevel(); scenario(); water(); selectRefused(); autoSave(); noWater(); temperatureError(); startup(); manualMode(); calibration(); flushCutsSettle(); journalDelayBounded(); flashFailureRetried(); turnOverResult(); startButton(); journal(); coldBoiler(); remoteSettings(); bootLog(); steaming(); steamTimeout(); steamSwitch(); flashOutsideExtraction(); flashOfManyExtractions(); flowSensorEveryPass(); stopDelay(); weighed(); unitAfterResult(true); unitAfterResult(false); weighedArc(); standby(); boilerOff(); overpressure(); profiles(); ownValuesAndCycle(); manualAndTime(); pressureCalibration(); opvSeries(); valveByHand(); settingsNavigation(); holdArc(); settingsRing(); tare(); startOnTare(); writesBeforeThePump(); calWithdrawnThenValidated(); calWithdrawnValidatedAtNextStart(); weightWithoutOffer(); scaleBattery(); regulationGrid(); pumpPassesCounted(); journalAndScreenApart(); slowPassJournaled(); screenOffNever(); journalNotified(); settledShownThenWritten(); journalKeepsItsSettings(); modesFollowed(); draftAndInForce(); startsSeen(); requestOrder(); gesturesOnSnapshot(); snapshot(); consoleOnSnapshot(); calibrationAtStart(); calibrationLinesWait(); consolePassBudget(); outputsAndStarts(); journalSentWhileWritten(); resultGraph(); setpointUnderGraph(); pastCoffees(); graphWithoutArc(false); graphWithoutArc(true); arcNeverGoesBack(23,-1,0); arcNeverGoesBack(23,12,0); arcNeverGoesBack(12,12,0); arcNeverGoesBack(8,-1,32); printf(fails?"%d FAIL\n":"ALL OK\n",fails); return fails!=0; }
+int main(){ selectButton(); SPI.hook=answer; probeAt(93.0); waterLevel(); scenario(); water(); selectRefused(); autoSave(); noWater(); temperatureError(); startup(); manualMode(); calibration(); flushCutsSettle(); journalDelayBounded(); flashFailureRetried(); turnOverResult(); startButton(); journal(); coldBoiler(); remoteSettings(); bootLog(); steaming(); steamTimeout(); steamTimeoutMovingClock(); steamSwitch(); flashOutsideExtraction(); flashOfManyExtractions(); flowSensorEveryPass(); stopDelay(); weighed(); unitAfterResult(true); unitAfterResult(false); weighedArc(); standby(); boilerOff(); overpressure(); profiles(); ownValuesAndCycle(); manualAndTime(); pressureCalibration(); opvSeries(); valveByHand(); settingsNavigation(); holdArc(); settingsRing(); tare(); startOnTare(); writesBeforeThePump(); calWithdrawnThenValidated(); calWithdrawnValidatedAtNextStart(); weightWithoutOffer(); scaleBattery(); regulationGrid(); pumpPassesCounted(); journalAndScreenApart(); slowPassJournaled(); screenOffNever(); journalNotified(); settledShownThenWritten(); journalKeepsItsSettings(); modesFollowed(); draftAndInForce(); startsSeen(); requestOrder(); gesturesOnSnapshot(); snapshot(); consoleOnSnapshot(); calibrationAtStart(); calibrationLinesWait(); consolePassBudget(); outputsAndStarts(); journalSentWhileWritten(); resultGraph(); setpointUnderGraph(); pastCoffees(); graphWithoutArc(false); graphWithoutArc(true); arcNeverGoesBack(23,-1,0); arcNeverGoesBack(23,12,0); arcNeverGoesBack(12,12,0); arcNeverGoesBack(8,-1,32); printf(fails?"%d FAIL\n":"ALL OK\n",fails); return fails!=0; }
