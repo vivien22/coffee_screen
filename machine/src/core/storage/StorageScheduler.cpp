@@ -45,7 +45,8 @@ void StorageScheduler::run(uint32_t now, bool quiet) {
     snprintf(line, sizeof(line), stored ? "CAL OPV stored: %s bar" : "ERR CAL OPV not stored: the EEPROM did not take %s bar", bar);
     consoleStart(true);
     consolePrintln((const char *)line);
-  } else if (settingsPending_ && (uint32_t)(now - settingsChangedAt_) >= SETTINGS_SAVE_DELAY_MS) {
+  } else if (settingsPending_ && (int32_t)(now - settingsChangedAt_) >= (int32_t)SETTINGS_SAVE_DELAY_MS) {
+    // (signed: a change made in this very pass can be a millisecond later than its `now`)
     store_.save(settings_);
     settingsPending_ = flashWriteFailed();
   } else if (journal_.curvePending()) {
