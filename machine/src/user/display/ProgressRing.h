@@ -2,18 +2,23 @@
   ProgressRing: the ring around the screen.
 
   It is the progress arc of what runs (an AUTO extraction: the water sent against what the target needs; a flush, a warm up, the
-  hold of the encoder: a fraction from 0 to 1), and the full ring of the settings mode, which blinks with the row being set.
+  hold of the encoder: a fraction from 0 to 1), and the ring of the settings mode: one part per parameter, the one of the parameter
+  reached lit, and in the edit a gauge of the value.
 
-  arcTarget_ segments are wanted, arcShown_ are on the screen (see ARC_SEGMENTS in Config.h). step() draws the missing ones a few
-  at a time, so that the loop goes on between two calls; a smaller target (or the end) erases the ring first.
+  It is made of ARC_SEGMENTS slices (see Config.h). The progress arc: arcTarget_ slices are wanted, arcShown_ are on the screen; a smaller
+  target (or the end) erases the ring first. The arc grows a few slices at a time (step()), so that the loop goes on between two calls.
+  The settings mode: every slice has the look it should have (settingsLook()), and those that have another one are drawn again. The
+  parts appear at once (over the ring filled by the hold too) and the ring goes at once with the mode; the gauge grows from 12 o'clock when
+  an edit starts, then glides to each new value (SETTINGS_RING_GLIDE_MS).
 
-  ScreenController owns it, says what the ring has to show and calls step() and breathe() on every pass of the usual screen. This
-  class knows nothing of the rest of the screen: the settings mode and the brightness of the row that blinks are given to it.
-  It draws through Display.h.
+  ScreenController owns it, says what the ring has to show and calls step() on every pass of the usual screen. This class knows nothing
+  of the rest of the screen nor of the settings: it is given the settings mode, a count, a place, a fraction. It draws through Display.h.
 */
 
 #pragma once
 #include <Arduino.h>
+#include "../../common/config/Config.h"
+#include "Display.h"   // ArcLook
 #include "DraftView.h"
 
 class ProgressRing {
@@ -37,26 +42,51 @@ class ProgressRing {
     // The screen was cleared (or the ring is not on it): the ring is drawn again as it is wanted by the next step()
     void redrawn();
 
-    // The missing segments are drawn, at most "most" of them. settingsMode: the whole ring stays lit (it is what says that the
-    // mode is on).
+    // The settings mode (decided by the user 2026-12-23): what the ring shows in it, drawn by step() while the mode is on.
+    // The navigation: "count" equal parts, one per parameter, the first from 12 o'clock; the one at "place" (from 0) is lit, the others
+    // are faint, one slice of background between two. It is lit at once, the one it replaces
+    // fades out.
+    void showParts(uint8_t count, uint8_t place);
+    // The edit: the whole circle faint, lit from 12 o'clock up to the value: "part" of SETTINGS_GAUGE_FULL. From 0 when the edit starts.
+    void showGauge(uint16_t part);
+
+    // What is missing is drawn, at most "most" slices (ARC_SEGMENTS or more: all of it now, no glide). settingsMode: the ring is the one
+    // of the settings mode, else the progress arc.
     void step(uint8_t most, bool settingsMode);
-    // The full ring of the settings mode blinks as the row being set does: SETTINGS_BLINK_ON_MS shown, fading out,
-    // SETTINGS_BLINK_OFF_MS hidden, fading in. rowBlinks (an edit): it takes rowLevel, the brightness of that row itself (together,
-    // and a turn shows both at once); in the navigation, where no row blinks, it runs the same cycle alone. Only once the ring is
-    // complete: it starts at full brightness.
-    void breathe(uint32_t now, bool settingsMode, bool rowBlinks, uint8_t rowLevel);
+    // The next step() changes the whole ring, in one go (erased, another ring in the settings mode): it is long, nothing else is drawn in
+    // that pass
+    bool changesAtOnce(bool settingsMode) const;
+    // A part fades out (settings mode)
+    bool fading() const { return settingsShown_ && !gauge_ && leftLevel_ > 0; }
 
   private:
     friend struct ProgressRingTestAccess;   // the host tests (test/stubs/ScreenControllerTestAccess.h)
+
+    void moveGauge(uint8_t most);
+    void fadeLeftPart(uint8_t most);
+    void drawChanges(bool settingsMode);
+    ArcLook settingsLook(uint8_t slice) const;     // what the settings mode wants of a slice
+    void forget();                                 // nothing of the ring is on the screen
+
+    ArcLook shown_[ARC_SEGMENTS] = {};   // what each slice is on the screen (ARC_OFF at first)
 
     uint8_t arcTarget_ = 0;
     uint8_t arcShown_ = 0;
     float waterPart_ = 0.0f;    // the part of the circle the water has filled (showWaterSent())...
     float waterShown_ = 0.0f;   // ...and that water, ml
     bool holdArc_ = false;      // the ring shows the hold of the encoder (see showHold())
-    // The blinking of the ring in the settings mode (see breathe())
-    bool ringStarted_ = false;
-    uint8_t ringLevel_ = 255;   // the brightness the ring has on the screen
-    uint32_t ringStart_ = 0;
-    uint32_t ringFrameAt_ = 0;
+
+    // The settings mode (see showParts() and showGauge())
+    bool settingsShown_ = false;   // the ring on the screen is the one of the settings mode, not the progress arc
+    bool gauge_ = false;
+    bool changed_ = false;         // other parts, or the gauge in place of the parts: not on the screen yet
+    uint8_t parts_ = 0;            // (0: not told yet)
+    uint8_t place_ = 0;
+    uint8_t gaugeSlices_ = 0;      // the slices lit by the gauge now...
+    uint8_t gaugeTarget_ = 0;      // ...and those of the value
+    uint8_t glideFrom_ = 0;        // the glide between the two: where it started, when
+    uint32_t glideStart_ = 0;
+    uint8_t left_ = 0;             // the part that was lit before...
+    uint8_t leftLevel_ = 0;        // ...its brightness, 0 once it is faint...
+    uint32_t leftAt_ = 0;          // ...and when it was left
 };

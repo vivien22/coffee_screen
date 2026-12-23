@@ -23,6 +23,10 @@ class MachineRequests {
     virtual void startPushed() = 0;           // the start / stop button: start, stop, resume, clear an error... as the state says
     virtual void selectPushed(bool warm) = 0;   // the select button outside the settings mode: flush (or its stop); warm: the warm up
     virtual void tareAsked() = 0;             // a tare of the scale, at rest
+    // The past coffees (model/PastCoffee.h): older = how many further back (negative: towards the most recent, past it: closed); overResult:
+    // the first turn was made over the result of the last extraction. Closed too by whatever starts.
+    virtual void pastCoffeesTurned(int16_t older, bool overResult) = 0;
+    virtual void pastCoffeesClosed() = 0;
     virtual void steamSwitched(bool closed) = 0;   // the steam switch moved
 
     // What the user set is validated: these settings are in force from now on. Their loss is not taken: it is the control's, which

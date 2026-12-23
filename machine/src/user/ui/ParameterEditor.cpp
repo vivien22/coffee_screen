@@ -43,51 +43,86 @@ ActiveParameter ParameterEditor::moved(ActiveParameter from, int16_t steps) cons
   return result;
 }
 
+uint8_t ParameterEditor::availableBefore(uint8_t end) const {
+  uint8_t count = 0;
+  for (uint8_t parameter = 0; parameter < end; parameter++) {
+    count += available((ActiveParameter)parameter);
+  }
+  return count;
+}
+
+const int16_t &ParameterEditor::value(bool steaming) const {
+  switch (active_) {
+    case PARAMETER_VOLUME:           return timed() ? settings_.timeSeconds : settings_.volume;   // "Time": its main parameter is its duration
+    case PARAMETER_PREINFUSION:      return settings_.preinfusion;
+    case PARAMETER_FLOW_LIMIT:       return settings_.flowLimit;
+    case PARAMETER_PREINFUSION_WAIT: return settings_.preinfusionWait;
+    case PARAMETER_WARM:             return settings_.warm;
+    case PARAMETER_FLUSH:            return settings_.flush;
+    case PARAMETER_CALIBRATION:      return calibrationValue_;
+    default:                         return steaming ? settings_.steamingTemperature : settings_.temperature;
+  }
+}
+
+ParameterEditor::Limits ParameterEditor::limits(bool steaming) const {
+  switch (active_) {
+    case PARAMETER_VOLUME:
+      if (timed()) {
+        return {TIME_MIN_SECONDS, TIME_MAX_SECONDS};
+      }
+      return {VALUE_MIN, VOLUME_MAX};
+    case PARAMETER_PREINFUSION:      return {0, PREINFUSION_MAX_ML + 1};   // (notches: "Off", "Auto", then the volumes)
+    case PARAMETER_FLOW_LIMIT:       return {VALUE_MIN, FLOW_LIMIT_MAX_TENTHS};
+    case PARAMETER_PREINFUSION_WAIT: return {VALUE_MIN, PREINFUSION_WAIT_MAX_SECONDS};
+    case PARAMETER_WARM:             return {WARM_MIN_ML, WARM_MAX_ML};
+    case PARAMETER_FLUSH:            return {FLUSH_MIN_SECONDS, FLUSH_MAX_SECONDS};
+    case PARAMETER_CALIBRATION:      return {VALUE_MIN, VOLUME_MAX};
+    default:
+      if (steaming) {
+        return {VALUE_MIN, TEMPERATURE_MAX};
+      }
+      return {BREWING_TEMPERATURE_MIN, BREWING_TEMPERATURE_MAX};
+  }
+}
+
+// The pre-infusion: the notches of the encoder are not in the order of the values (Off, Auto, 1 ml, 2 ml...)
+int16_t ParameterEditor::notchOf(int16_t value) const {
+  if (active_ != PARAMETER_PREINFUSION || value == 0) {
+    return value;
+  }
+  return value == PREINFUSION_AUTO ? 1 : value + 1;
+}
+
+int16_t ParameterEditor::valueOf(int16_t notch) const {
+  if (active_ != PARAMETER_PREINFUSION || notch == 0) {
+    return notch;
+  }
+  return notch == 1 ? PREINFUSION_AUTO : notch - 1;
+}
+
+uint16_t ParameterEditor::gaugePart() const {
+  const Limits range = limits(false);   // (no settings mode while steaming)
+  const int16_t notch = notchOf(value(false));
+  const int16_t place = constrain(notch, range.min, range.max) - range.min;
+  return (int32_t)place * SETTINGS_GAUGE_FULL / (range.max - range.min);
+}
+
 bool ParameterEditor::adjust(int16_t delta, bool steaming) {
   if (manualLike() && !timed() && active_ == PARAMETER_VOLUME) {
     return false;   // MANUAL: the volume is not a target, the field shows 0
   }
 
-  int16_t *value;
-  int16_t maxValue;
-  int16_t minValue = VALUE_MIN;
-  switch (active_) {
-    case PARAMETER_VOLUME:
-      value = &settings_.volume;
-      maxValue = VOLUME_MAX;
-      if (timed()) {   // the main parameter of the "Time" profile is its duration
-        value = &settings_.timeSeconds;
-        minValue = TIME_MIN_SECONDS;
-        maxValue = TIME_MAX_SECONDS;
-      }
-      break;
-    case PARAMETER_PREINFUSION:      value = &settings_.preinfusion;     maxValue = PREINFUSION_MAX_ML;            break;
-    case PARAMETER_FLOW_LIMIT:       value = &settings_.flowLimit;       maxValue = FLOW_LIMIT_MAX_TENTHS;         break;
-    case PARAMETER_PREINFUSION_WAIT: value = &settings_.preinfusionWait; maxValue = PREINFUSION_WAIT_MAX_SECONDS;  break;
-    case PARAMETER_WARM:             value = &settings_.warm;            maxValue = WARM_MAX_ML;    minValue = WARM_MIN_ML;       break;
-    case PARAMETER_FLUSH:            value = &settings_.flush;           maxValue = FLUSH_MAX_SECONDS; minValue = FLUSH_MIN_SECONDS; break;
-    case PARAMETER_CALIBRATION:      value = &calibrationValue_;         maxValue = VOLUME_MAX;                    break;
-    default:
-      value = steaming ? &settings_.steamingTemperature : &settings_.temperature;
-      maxValue = TEMPERATURE_MAX;
-      break;
-  }
-
-  int16_t newValue = constrain(*value + delta, minValue, maxValue);
-  // The pre-infusion: the notches of the encoder are not in the order of the values (Off, Auto, 1 ml, 2 ml...)
-  if (active_ == PARAMETER_PREINFUSION) {
-    const int16_t notch = (*value == PREINFUSION_AUTO) ? 1 : (*value == 0 ? 0 : *value + 1);
-    const int16_t turned = constrain(notch + delta, 0, PREINFUSION_MAX_ML + 1);
-    newValue = (turned == 0) ? 0 : (turned == 1 ? PREINFUSION_AUTO : turned - 1);
-  }
+  int16_t &current = const_cast<int16_t &>(value(steaming));   // (a member of this object, which is not const here)
+  const Limits range = limits(steaming);
+  int16_t newValue = valueOf(constrain(notchOf(current) + delta, range.min, range.max));
   // The flow limit is 0 (off) or from FLOW_LIMIT_MIN_TENTHS to the maximum: no value in between
   if (active_ == PARAMETER_FLOW_LIMIT && newValue > 0 && newValue < FLOW_LIMIT_MIN_TENTHS) {
     newValue = (delta > 0) ? FLOW_LIMIT_MIN_TENTHS : 0;
   }
-  if (newValue == *value) {
+  if (newValue == current) {
     return false;
   }
-  *value = newValue;
+  current = newValue;
   return true;
 }
 

@@ -1,61 +1,134 @@
 // ProgressRing.cpp: see ProgressRing.h
 
 #include "ProgressRing.h"
-#include "../../common/config/Config.h"
-#include "Display.h"
+#include <string.h>
+
+// The ring is erased, or changes what it shows in the settings mode
+bool ProgressRing::changesAtOnce(bool settingsMode) const {
+  return settingsMode ? changed_ || !settingsShown_ : settingsShown_ || arcTarget_ < arcShown_;
+}
 
 // The segments of the arc that are missing are drawn, at most "most" of them (the loop goes on between two calls). A target smaller
 // than what is shown, or none, erases the ring first.
 void ProgressRing::step(uint8_t most, bool settingsMode) {
-  // In the settings mode the whole ring stays lit: it is what says that the mode is on (the navigation looks like the ready screen)
-  const uint8_t wanted = settingsMode ? (uint8_t)ARC_SEGMENTS : arcTarget_;
-  // (out of the mode a ring left dimmed by its breathing is drawn again as it should be)
-  if (wanted < arcShown_ || (!settingsMode && ringLevel_ != 255)) {
-    eraseArc();
+  if (settingsMode) {
+    settingsShown_ = true;   // over whatever the ring shows: at the long push, the ring filled by the hold
+    changed_ = false;
     arcShown_ = 0;
-    ringLevel_ = 255;
+    moveGauge(most);
+    fadeLeftPart(most);
+    drawChanges(true);
+    return;
   }
-  if (wanted > arcShown_) {
-    if (arcShown_ == 0 && wanted < ARC_SEGMENTS && !settingsMode) {
-      drawArcTrack();   // the arc grows over the faint full circle
-    }
-    const uint8_t last = (wanted - arcShown_ > most) ? arcShown_ + most : wanted;
-    drawArcSegments(arcShown_, last);
-    arcShown_ = last;
+
+  if (changesAtOnce(false)) {
+    eraseArc();
+    forget();
+    return;   // (an arc that is wanted comes in the next pass)
+  }
+  if (arcTarget_ > arcShown_) {   // the arc grows over the faint full circle, which comes with its first segments
+    arcShown_ = (arcTarget_ - arcShown_ > most) ? arcShown_ + most : arcTarget_;
+    drawChanges(false);
   }
 }
 
-void ProgressRing::breathe(uint32_t now, bool settingsMode, bool rowBlinks, uint8_t rowLevel) {
-  const uint32_t fade = SETTINGS_BLINK_FADE_MS;
-  if (!settingsMode || arcShown_ < ARC_SEGMENTS || fade == 0) {
-    ringStarted_ = false;
+// The gauge goes to its value in SETTINGS_RING_GLIDE_MS, from where it was when the value changed
+void ProgressRing::moveGauge(uint8_t most) {
+  const uint32_t elapsed = millis() - glideStart_;
+  int16_t place = gaugeTarget_;
+  if (elapsed < SETTINGS_RING_GLIDE_MS && most < ARC_SEGMENTS) {
+    place = glideFrom_ + (gaugeTarget_ - glideFrom_) * (int32_t)elapsed / (int32_t)SETTINGS_RING_GLIDE_MS;
+  }
+  gaugeSlices_ += constrain(place - gaugeSlices_, -(int16_t)most, (int16_t)most);
+}
+
+// The part that was left goes from lit to faint in SETTINGS_RING_FADE_MS, fast first, slow at the end
+void ProgressRing::fadeLeftPart(uint8_t most) {
+  if (leftLevel_ == 0) {
     return;
   }
-  uint8_t level = ringLevel_;
-  if (rowBlinks) {
-    ringStarted_ = false;   // (the navigation starts its cycle again, shown first)
-    level = rowLevel;
-  } else {
-    if (!ringStarted_) {
-      ringStarted_ = true;
-      ringStart_ = now;
-      ringFrameAt_ = now;
-    }
-    const uint32_t phase = (now - ringStart_) % (SETTINGS_BLINK_ON_MS + fade + SETTINGS_BLINK_OFF_MS + fade);
-    if (phase < SETTINGS_BLINK_ON_MS) {
-      level = 255;
-    } else if (phase >= SETTINGS_BLINK_ON_MS + fade && phase < SETTINGS_BLINK_ON_MS + fade + SETTINGS_BLINK_OFF_MS) {
-      level = 0;
-    } else if ((int32_t)(now - ringFrameAt_) >= 0) {   // a frame of a fade, at most every FADE_FRAME_MS
-      ringFrameAt_ = now + FADE_FRAME_MS;
-      level = phase < SETTINGS_BLINK_ON_MS + fade
-                ? (uint8_t)(255 - 255 * (phase - SETTINGS_BLINK_ON_MS) / fade)
-                : (uint8_t)(255 * (phase - SETTINGS_BLINK_ON_MS - fade - SETTINGS_BLINK_OFF_MS) / fade);
-    }
+
+  static const uint8_t HARDLY_LIT = 8;   // under it the fade is over: a slower end would be a pause, then a step
+  uint32_t elapsed = millis() - leftAt_;
+  uint8_t level = 0;
+  if (elapsed < SETTINGS_RING_FADE_MS && most < ARC_SEGMENTS) {
+    elapsed -= elapsed % FADE_FRAME_MS;
+    const uint32_t remaining = 255 - elapsed * 255 / SETTINGS_RING_FADE_MS;
+    level = remaining * remaining * remaining / (255 * 255);
   }
-  if (level != ringLevel_) {
-    ringLevel_ = level;
-    drawArcRing(level);
+  if (level < HARDLY_LIT) {
+    level = 0;
+  }
+  if (level == leftLevel_) {
+    return;   // still the same frame
+  }
+  leftLevel_ = level;
+  for (ArcLook &look : shown_) {
+    look = look == ARC_FADING ? ARC_KEEP : look;   // at another brightness: to be drawn again
+  }
+}
+
+// The slices that are not what they should be, in ONE drawing: each one goes through the pixels of the ring, a long pass comes from several
+void ProgressRing::drawChanges(bool settingsMode) {
+  ArcLook looks[ARC_SEGMENTS];
+  bool changes = false;
+  for (uint8_t slice = 0; slice < ARC_SEGMENTS; slice++) {
+    const ArcLook look = settingsMode ? settingsLook(slice) : slice < arcShown_ ? ARC_LIT : ARC_FAINT;
+    looks[slice] = look == shown_[slice] ? ARC_KEEP : look;
+    changes = changes || look != shown_[slice];
+    shown_[slice] = look;
+  }
+  if (changes) {
+    drawArc(looks, leftLevel_);
+  }
+}
+
+// In whole numbers only. The part k goes from the slice k x ARC_SEGMENTS / parts_ (rounded down) to the one before the next part: when the
+// count does not divide the circle, the parts differ by one slice at most, spread around it. Its last slice is the gap.
+ArcLook ProgressRing::settingsLook(uint8_t slice) const {
+  if (gauge_) {
+    return slice < gaugeSlices_ ? ARC_LIT : ARC_FAINT;
+  }
+  if (parts_ == 0) {
+    return ARC_OFF;
+  }
+  const uint8_t part = ((slice + 1) * parts_ - 1) / ARC_SEGMENTS;
+  const uint8_t next = (part + 1) * ARC_SEGMENTS / parts_;
+  if (slice + 1 == next) {
+    return ARC_OFF;
+  }
+  if (part == place_) {
+    return ARC_LIT;
+  }
+  return part == left_ && leftLevel_ > 0 ? ARC_FADING : ARC_FAINT;
+}
+
+void ProgressRing::showParts(uint8_t count, uint8_t place) {
+  const bool sameParts = settingsShown_ && !gauge_ && count == parts_;
+  if (sameParts && place == place_) {
+    return;
+  }
+
+  // A click: the part that is left fades out (another one still in its fade is faint at once), the new one is lit at once
+  leftLevel_ = sameParts && SETTINGS_RING_FADE_MS > 0 ? 255 : 0;
+  leftAt_ = millis();
+  left_ = place_;
+  changed_ = true;
+  gauge_ = false;
+  parts_ = count;
+  place_ = place;
+}
+
+void ProgressRing::showGauge(uint16_t part) {
+  const uint8_t slices = ((uint32_t)part * ARC_SEGMENTS + SETTINGS_GAUGE_FULL / 2) / SETTINGS_GAUGE_FULL;
+  if (!gauge_) {
+    changed_ = gauge_ = true;   // an edit starts: the faint circle at once, the gauge grows from 12 o'clock
+    gaugeSlices_ = gaugeTarget_ = 0;
+  }
+  if (slices != gaugeTarget_) {
+    gaugeTarget_ = slices;
+    glideFrom_ = gaugeSlices_;
+    glideStart_ = millis();
   }
 }
 
@@ -119,6 +192,11 @@ void ProgressRing::showProgress(float done) {
 }
 
 void ProgressRing::redrawn() {
-  ringLevel_ = 255;
+  forget();
+}
+
+void ProgressRing::forget() {
+  memset(shown_, ARC_OFF, sizeof(shown_));
   arcShown_ = 0;
+  settingsShown_ = false;
 }

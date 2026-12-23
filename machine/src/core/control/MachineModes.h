@@ -14,7 +14,8 @@
   It does not know the screen: it only changes its state. The snapshot of the pass carries that state (steaming, cooldown,
   standby, screenOff), and ParameterPanel::followModes() makes the screen follow it.
 
-  What stays in MachineControl, through MachineModesHost: the settings saved with the setpoint of the mode (saveSettings() reads steaming()).
+  What stays in MachineControl, through MachineModesHost: the settings saved with the setpoint of the mode (saveSettings() reads steaming()),
+  and whether the tank is empty (tankEmpty()): the steaming mode does not start then, and is left without a cooldown.
   The settings mode is ended, and what was being set validated, by the interface when it sees the steaming mode start
   (UserInterface::followMachine()).
 
@@ -36,6 +37,8 @@
 class MachineModesHost {
   public:
     virtual void saveSettings() = 0;      // the settings in force are to be saved, and the setpoint of the mode (steaming() or not) applied
+
+    virtual bool tankEmpty() = 0;         // nothing that needs water may start
 
   protected:
     ~MachineModesHost() {}

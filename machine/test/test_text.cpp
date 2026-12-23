@@ -5,8 +5,11 @@
 // the units and on the dot of the heater).
 #include <cstdio>
 #include <cstdlib>
+#include <algorithm>
+#include <vector>
 #include "src/common/config/Config.h"
 #include "src/user/display/Display.h"
+#include "src/user/display/DisplayText.h"   // mixColors()
 #include "src/user/display/Layout.h"
 #include "src/common/model/Profiles.h"   // the short names of the profiles (PROFILE_LIST)
 #include "TestSupport.h"
@@ -64,12 +67,12 @@ static bool onlyColorsOf(uint16_t fg) {
   return true;
 }
 
-// Nothing is drawn outside the round screen (the radius of the display is 120 px; the corners are cut)
-static bool insideTheRoundScreen() {
+// Nothing is drawn less than 8 px from the ring (the one rule of the content, without exception)
+static bool farFromTheRing() {
   for (int y = 0; y < 240; y++) {
     for (int x = 0; x < 240; x++) {
       const int dx = 2 * x + 1 - 240, dy = 2 * y + 1 - 240;   // twice the distance to the center, from the middle of the pixel
-      if (frameBuffer[y * 240 + x] != COLOR_BG && dx * dx + dy * dy > 240 * 240) return false;
+      if (frameBuffer[y * 240 + x] != COLOR_BG && dx * dx + dy * dy > 4 * CONTENT_RADIUS * CONTENT_RADIUS) return false;
     }
   }
   return true;
@@ -81,8 +84,17 @@ int main() {
   const int afterVolume = VOLUME_X + 2 * DIGIT_CELL_SMALL;
   Ink ml = inkIn(afterVolume, VOLUME_ZONE_Y, 240, VOLUME_ZONE_Y + VOLUME_ZONE_HEIGHT);
   CHECK(ml.valid && ml.x0 >= afterVolume + VOLUME_UNIT_DX && ml.x1 - ml.x0 > 36 && ml.x1 - ml.x0 < 52);   // "ml"
-  CHECK(ml.y1 == VOLUME_UNIT_BASELINE + 1 || ml.y1 == VOLUME_UNIT_BASELINE);                              // on its baseline
+  CHECK(ml.y1 == VOLUME_UNIT_BASELINE - VOLUME_SMALL_LIFT + 1 || ml.y1 == VOLUME_UNIT_BASELINE - VOLUME_SMALL_LIFT);                              // on its baseline
   CHECK(onlyColorsOf(COLOR_TEXT));
+
+  // the volume of a result, to the tenth: "36.5 ml" as "36.4 g", whatever the digits it stays far from the ring
+  for (const PhaseTag tag : {PHASE_TAG_TENTHS, PHASE_TAG_WEIGHT}) {
+    for (int tenths = tag == PHASE_TAG_WEIGHT ? -9999 : 0;   // (only a weight can be negative)
+         tenths < 10000; tenths += tenths >= -1000 && tenths < 1000 ? 1 : 37) {
+      beginDisplay(); drawVolume((uint16_t)tenths, TEXT_SIZE_LARGE, tag, true);
+      CHECK(farFromTheRing());
+    }
+  }
 
   beginDisplay(); drawDuration(5, TEXT_SIZE_SMALL, PHASE_TAG_NONE, true);
   Ink s = inkIn(DURATION_X + DIGIT_CELL_SMALL, DURATION_ZONE_Y, 240, DURATION_ZONE_Y + DURATION_ZONE_HEIGHT);
@@ -93,6 +105,57 @@ int main() {
   const int afterTemperature = TEMPERATURE_X + 3 * DIGIT_CELL_SMALL + 6;
   Ink degreeAndC = inkIn(afterTemperature, TEMPERATURE_ZONE_Y, 240, TEMPERATURE_ZONE_Y + TEMPERATURE_ZONE_HEIGHT);
   CHECK(degreeAndC.valid && degreeAndC.x1 - degreeAndC.x0 > 18 && degreeAndC.x1 - degreeAndC.x0 < 40);
+
+  // The temperature being set grows around the middle it has in small digits, inside its zone (which erases it), and its unit does not move
+  // up or down; 100 stays in small digits, where it is at rest
+  for (int celsius = BREWING_TEMPERATURE_MIN; celsius <= BREWING_TEMPERATURE_MAX; celsius++) {
+    const int digits = celsius < 100 ? 2 : 3;
+    beginDisplay(); drawTemperature(celsius, TEXT_SIZE_SMALL);
+    const Ink small = inkIn(0, 0, TEMPERATURE_X + digits * DIGIT_CELL_SMALL, 240);
+    const Ink unitSmall = inkIn(TEMPERATURE_X + digits * DIGIT_CELL_SMALL + (celsius < 100 ? DIGIT_CELL_SMALL + 6 : 0), 0, 240, 240);
+    beginDisplay(); drawTemperature(celsius, TEXT_SIZE_LARGE);
+    const int numberEnd = TEMPERATURE_X + digits * (celsius < 100 ? DIGIT_CELL_LARGE : DIGIT_CELL_SMALL);
+    const Ink large = inkIn(0, 0, numberEnd, 240), unit = inkIn(numberEnd, 0, 240, 240), all = inkIn();
+    CHECK(std::abs((small.y0 + small.y1) - (large.y0 + large.y1)) <= 1);   // (half a pixel)
+    CHECK((large.y1 - large.y0 > small.y1 - small.y0) == (celsius < 100));
+    CHECK(all.y0 >= TEMPERATURE_ZONE_Y && all.y1 <= TEMPERATURE_ZONE_Y + TEMPERATURE_ZONE_HEIGHT);
+    CHECK(unit.y0 == unitSmall.y0 && unit.y1 == unitSmall.y1);
+    CHECK(farFromTheRing());
+  }
+
+  // The same for the volume, whose reference is its large digits (the rest), and for the duration, whose reference is the small ones: the
+  // number keeps its middle, that of its icon, and its unit follows it. Nothing out of the zones, so the rows never touch.
+  {
+    const auto middle = [](const Ink &ink) { return ink.y0 + ink.y1; };   // (twice the middle)
+    const auto numberIs = [&](int x, int cells, TextSize size) { return inkIn(0, 0, x + cells * (size == TEXT_SIZE_LARGE ? DIGIT_CELL_LARGE : DIGIT_CELL_SMALL), 240); };
+    beginDisplay(); drawIcons();
+    const int drop = middle(inkIn(ICON_DROP_X, ICON_DROP_Y, ICON_DROP_X + ICON_DROP_WIDTH, ICON_DROP_Y + ICON_DROP_HEIGHT));
+    const int clock = middle(inkIn(ICON_CLOCK_X, ICON_CLOCK_Y, ICON_CLOCK_X + ICON_CLOCK_WIDTH, ICON_CLOCK_Y + ICON_CLOCK_HEIGHT));
+    for (const TextSize size : {TEXT_SIZE_SMALL, TEXT_SIZE_LARGE}) {
+      for (int value = 1; value < 100; value++) {
+        const int cells = value > 9 ? 2 : 1;
+        for (const PhaseTag tag : {PHASE_TAG_NONE, PHASE_TAG_GRAMS}) {
+          beginDisplay(); drawVolume(value, size, tag, true);
+          CHECK(std::abs(middle(numberIs(VOLUME_X, cells, size)) - drop) <= 4);   // (a "7" or a "4" has its own middle, 1 px off)
+          CHECK(inkIn().y0 >= VOLUME_ZONE_Y && inkIn().y1 <= VOLUME_ZONE_Y + VOLUME_ZONE_HEIGHT && inkIn().y1 <= DURATION_ZONE_Y);
+        }
+        beginDisplay(); drawDuration(value, size, PHASE_TAG_NONE, true);
+        CHECK(std::abs(middle(numberIs(DURATION_X, cells, size)) - clock) <= 4);
+        CHECK(inkIn().y0 >= DURATION_ZONE_Y && inkIn().y1 <= DURATION_ZONE_Y + DURATION_ZONE_HEIGHT);
+        CHECK(farFromTheRing());
+      }
+    }
+    // A weight too long for large digits, and a volume with the tag of its phase, stay where they were: the screens of an extraction
+    beginDisplay(); drawVolume(1523, TEXT_SIZE_LARGE, PHASE_TAG_WEIGHT, true);
+    CHECK(std::abs(numberIs(VOLUME_X, 3, TEXT_SIZE_SMALL).y1 - (VOLUME_BASELINE + 1)) <= 1);
+    beginDisplay(); drawVolume(7, TEXT_SIZE_SMALL, PHASE_TAG_PREINFUSION, true);
+    CHECK(std::abs(numberIs(VOLUME_X, 1, TEXT_SIZE_SMALL).y1 - (VOLUME_BASELINE + 1)) <= 1);
+    // Drawn small after such a weight, the same digits move: nothing is left of the lower ones nor of their unit
+    beginDisplay(); drawVolume(1523, TEXT_SIZE_SMALL, PHASE_TAG_WEIGHT, true);
+    const std::vector<uint16_t> alone(frameBuffer, frameBuffer + 240 * 240);
+    beginDisplay(); drawVolume(1523, TEXT_SIZE_LARGE, PHASE_TAG_WEIGHT, true); drawVolume(1523, TEXT_SIZE_SMALL, PHASE_TAG_WEIGHT, true);
+    CHECK(std::equal(alone.begin(), alone.end(), frameBuffer));
+  }
 
   // the phase tags: orange, nothing else on a screen without icons; each one fits in the round screen, with some margin, and is not
   // wider than 88 % of what it was before the reduction of 2026-12-05
@@ -107,11 +170,11 @@ int main() {
     Ink tag = inkIn(tagX - 2, baseline - 16, 240, baseline + 1);
     CHECK(tag.valid && tag.x0 >= tagX && tag.x1 - tag.x0 <= tags[i].maxWidth && tag.y1 - tag.y0 >= 12);
     CHECK(count(COLOR_TAG) > 100);                        // the full color is there (the heart of the strokes)
-    CHECK(insideTheRoundScreen());
+    CHECK(farFromTheRing());
   }
   beginDisplay(); drawFlowLimit(25, true);                // "LIMIT"
   Ink limit = inkIn(VOLUME_TAG_X - 2, VOLUME_TAG_BASELINE - 16, 240, VOLUME_TAG_BASELINE + 1);
-  CHECK(limit.valid && limit.x1 - limit.x0 <= 48 && insideTheRoundScreen());
+  CHECK(limit.valid && limit.x1 - limit.x0 <= 48 && farFromTheRing());
 
   // the profile screen: every short name is drawn (not too wide), centred, inside its zone (which a new name erases) and inside the round
   // screen; it replaces an older, longer one completely; "PROFILE" above it, the dots under it
@@ -124,8 +187,40 @@ int main() {
     CHECK(name.valid && name.x0 >= PROFILE_NAME_ZONE_X && name.x1 < PROFILE_NAME_ZONE_X + PROFILE_NAME_ZONE_WIDTH);
     CHECK(name.y0 >= PROFILE_NAME_ZONE_Y && name.y1 < PROFILE_NAME_ZONE_Y + PROFILE_NAME_ZONE_HEIGHT);
     CHECK(std::abs((name.x0 + name.x1) / 2 - 120) <= 3);
-    CHECK(insideTheRoundScreen() && onlyColorsOf(COLOR_TEXT));   // (nothing of the longer name is left)
+    CHECK(farFromTheRing() && onlyColorsOf(COLOR_TEXT));   // (nothing of the longer name is left)
+    {
+      // The same name at the top of the main screen: centred, one colour, far from the ring, and clear of what the rows under it
+      // draw and erase (COMPACT_ZONE_Y, TEMPERATURE_ZONE_Y)
+      beginDisplay(); drawTopName(PROFILE_LIST[i]->shortName);
+      const Ink top = inkIn();
+      CHECK(top.valid && top.y0 >= 20 && top.y1 <= COMPACT_ZONE_Y && top.y1 <= TEMPERATURE_ZONE_Y && abs(top.x0 + top.x1 - 240) <= 3);
+      CHECK(top.x0 >= TOP_ZONE_X && top.x1 <= TOP_ZONE_X + TOP_ZONE_WIDTH);   // (a past coffee takes its place: nothing is left of it)
+      CHECK(onlyColorsOf(mixColors(COLOR_BG, COLOR_TEXT, TOP_NAME_LEVEL)));
+      CHECK(farFromTheRing());
+    }
   }
+  // The two lines over a past coffee: centred, one colour, inside their zones (so another text leaves nothing of them), over the graph and
+  // clear of the ring; the longest name is replaced by a short one, then by none
+  {
+    const auto linesOf = [&](uint8_t number, const char *profile) {
+      drawPastCoffeeLines(number, profile);
+      const Ink top = inkIn(0, 0, 240, PAST_PROFILE_ZONE_Y), under = inkIn(0, PAST_PROFILE_ZONE_Y);
+      CHECK(top.valid && std::abs(top.x0 + top.x1 - 240) <= 3 && top.y0 >= TOP_ZONE_Y && top.y1 <= PAST_PROFILE_ZONE_Y);
+      CHECK(top.x0 >= TOP_ZONE_X && top.x1 <= TOP_ZONE_X + TOP_ZONE_WIDTH);
+      CHECK(under.valid == (profile != nullptr));
+      if (under.valid) {
+        CHECK(std::abs(under.x0 + under.x1 - 240) <= 3 && under.y1 <= PAST_PROFILE_ZONE_Y + PAST_PROFILE_ZONE_HEIGHT && under.y1 < GRAPH_Y);
+        CHECK(under.x0 >= PAST_PROFILE_ZONE_X && under.x1 <= PAST_PROFILE_ZONE_X + PAST_PROFILE_ZONE_WIDTH);
+      }
+      CHECK(onlyColorsOf(mixColors(COLOR_BG, COLOR_TEXT, TOP_NAME_LEVEL)));
+      CHECK(farFromTheRing());
+    };
+    beginDisplay();
+    for (int number = 0; number < 256; number++) linesOf((uint8_t)number, "Ascaso 1/3");
+    for (int i = 0; i < (int)(sizeof(PROFILE_LIST) / sizeof(PROFILE_LIST[0])); i++) linesOf(245, PROFILE_LIST[i]->shortName);
+    linesOf(7, nullptr);
+  }
+
   CHECK(profileNameWidth("Ascaso 1/3") > profileNameWidth("Ascaso 13"));   // the slash has a glyph
   beginDisplay(); drawProfileName("WWWWWWWWWWW", false); CHECK(count(COLOR_BG) == 240 * 240);   // too wide: not drawn
   beginDisplay(); drawProfileTitle();
@@ -138,14 +233,14 @@ int main() {
   // the number of the profile, under the chosen dot, in its color
   { const Ink number = inkIn(0, PROFILE_NUMBER_ZONE_Y, 240, 240);
     CHECK(number.valid && number.y1 <= PROFILE_NUMBER_BASELINE && std::abs((number.x0 + number.x1) / 2 - (120 + PROFILE_DOT_SPACING / 2)) <= 1);
-    CHECK(insideTheRoundScreen()); }
+    CHECK(farFromTheRing()); }
 
   // "ERR" of a probe fault: 26 px capitals, in the text color
   beginDisplay(); drawTemperatureError();
   Ink err = inkIn(TEMPERATURE_ZONE_X, 0, 240, TEMPERATURE_ZONE_Y + TEMPERATURE_ZONE_HEIGHT);
   CHECK(err.valid && err.x0 >= TEMPERATURE_X && err.x1 - err.x0 > 60 && err.x1 - err.x0 < 74 && err.y1 - err.y0 >= 25 && err.y1 - err.y0 <= 28);
   CHECK(err.y1 == TEMPERATURE_ERROR_BASELINE + 1 || err.y1 == TEMPERATURE_ERROR_BASELINE);
-  CHECK(onlyColorsOf(COLOR_TEXT) && insideTheRoundScreen());
+  CHECK(onlyColorsOf(COLOR_TEXT) && farFromTheRing());
 
   // the heater dot: drawn, then erased completely
   beginDisplay(); drawHeaterIndicator(true);
@@ -174,21 +269,23 @@ int main() {
   CHECK(steamErr.x0 >= STEAM_ERROR_X && steamErr.x1 <= 240 - STEAM_ERROR_X + 1 && steamErr.y1 - steamErr.y0 >= 39 && steamErr.y1 - steamErr.y0 <= 42);
   drawSteamTemperature(135.0, false); CHECK(inkIn().count == steam135.count);           // and the number again, ERR is gone
   clearScreen(); CHECK(count(COLOR_BG) == 240 * 240);
-  // the text "STEAM" of the decoration: 69 px wide at most, centered under the number
-  clearScreen(); drawSteamIcon(); drawSteamTag(false);
-  Ink steamText = inkIn(0, STEAM_TAG_BASELINE - 16, 240, STEAM_TAG_BASELINE + 2);
-  CHECK(steamText.valid && steamText.x1 - steamText.x0 <= 69 && steamText.x0 >= 240 - steamText.x1 - 2 && steamText.x0 <= 240 - steamText.x1 + 2);
-  // "COOLDOWN" in its place (STEAM erased), centered too, inside the round screen and inside the zone that is erased
-  drawSteamTag(true);
-  Ink coolText = inkIn(0, STEAM_TAG_BASELINE - 16, 240, STEAM_TAG_BASELINE + 2);
-  printf("COOLDOWN: x %d..%d, y %d..%d\n", coolText.x0, coolText.x1, coolText.y0, coolText.y1);
-  CHECK(coolText.valid && coolText.x1 - coolText.x0 > 100 && coolText.x0 >= 240 - coolText.x1 - 2 && coolText.x0 <= 240 - coolText.x1 + 2);
-  CHECK(coolText.x0 >= STEAM_TAG_ZONE_X && coolText.x1 <= STEAM_TAG_ZONE_X + STEAM_TAG_ZONE_WIDTH);
-  CHECK(coolText.y0 >= STEAM_TAG_ZONE_Y && coolText.y1 <= STEAM_TAG_ZONE_Y + STEAM_TAG_ZONE_HEIGHT);
-  clearScreen(); drawSteamTag(true); const int coolAlone = inkIn(0, 0, 240, 240).count;
-  clearScreen(); drawSteamTag(false); drawSteamTag(true); CHECK(inkIn(0, 0, 240, 240).count == coolAlone);   // nothing of STEAM is left
-  drawSteamTag(false); CHECK(inkIn(0, STEAM_TAG_BASELINE - 16, 240, STEAM_TAG_BASELINE + 2).count == steamText.count);   // and back
+  // the pressure of that screen: its ink is centered on x 120 for every number, on y 168, under the temperature; far
+  // from the ring; a narrower number leaves nothing of the one before
+  {
+    const float bars[] = {12.0f, 1.9f, 10.2f, 0.0f, 9.8f, 1.1f, 0.0f};
+    for (int i = 0; i < 7; i++) {
+      const bool valid = i < 6;   // the last number: "--"
+      clearScreen(); drawSteamPressure(bars[i], valid);
+      const Ink alone = inkIn();
+      CHECK(alone.valid && abs(alone.x0 + alone.x1 - 240) <= 2 && farFromTheRing());
+      if (valid) CHECK(abs(alone.y0 + alone.y1 - 2 * 168) <= 1);
+      CHECK(alone.y0 > STEAM_ZONE_Y + STEAM_ZONE_HEIGHT);
+      clearScreen(); drawSteamPressure(12.0f, true); drawSteamPressure(bars[i], valid);
+      CHECK(inkIn().count == alone.count);
+    }
+  }
 
+  CHECK(unfinishedWindows() == 0);
   if (fails == 0) printf("test_text: ALL OK\n");
   return fails ? 1 : 0;
 }

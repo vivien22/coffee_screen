@@ -57,7 +57,7 @@ void CoffeeMachine::update() {
 
   // ----- The pump dimmer -----
   const bool pumpPass = updateDimmer(now, pass);
-  commands_.answerRequests(now);     // the commands p, e, h and d of the serial console
+  commands_.answerRequests(now);     // the commands p, e, h, d and l of the serial console
   control_.checkSteamTimeout(now);   // the steaming mode forgotten: back to the brewing, through the cooldown
 
   // ----- Storage -----
@@ -123,6 +123,7 @@ uint32_t CoffeeMachine::updateInputs() {
   const uint32_t now = millis();
 
   ui_.checkSettingsTimeout(now);
+  ui_.checkPastCoffeeTimeout(now);
   return now;
 }
 
@@ -169,9 +170,14 @@ bool CoffeeMachine::updateDimmer(uint32_t now, PerfScope &pass) {
 //     fade is not in animating() yet). The next pass may write.
 void CoffeeMachine::updateStorage(uint32_t now) {
   platformTrace(TRACE_FLASH);
+  bool hasRead;
+  {
+    TaskScope task(TASK_RECALL);
+    hasRead = control_.readPastCoffee(now);   // for the user who looks at them: long, so nothing is written in that pass
+  }
   {
     TaskScope task(TASK_FLASH);
-    control_.updateStorage(now, !ui_.animating() && !control_.snapshotStale());
+    control_.updateStorage(now, !hasRead && !ui_.animating() && !control_.snapshotStale());
   }
 }
 
@@ -206,6 +212,7 @@ void CoffeeMachine::updateScreen(uint32_t now) {
     TaskScope task(TASK_SCREEN);
     ui_.draw(now);
     perfTask(TASK_GRAPH, ui_.takeGraphMicros());   // 0 in the passes that draw no graph: only the longest time is kept
+    perfTask(TASK_RING, ui_.takeRingMicros());
   }
 }
 

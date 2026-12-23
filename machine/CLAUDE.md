@@ -32,7 +32,8 @@ dated notes, no history here.
 - Pump SSR D4 (after the dimmer, which is on the hardware I2C: D1 SDA / D0 SCL, external 10 k pull-ups needed), valve A3, flow In
   A1, flow Out A2, start button A0, select button A5, steam switch A6, pressure transducer A7, backlight D9.
 - The flow inputs need an external interrupt: A1 and A2 have one (D2 / D3 too), A4 and A5 do not.
-- A4 is reserved for a water level sensor (`PIN_WATER_LEVEL`, nothing coded).
+- A4 is free. The water level sensor of the tank (0x57, optional) shares the I2C bus of the dimmer (0x50): one transaction per pass in
+  all, the dimmer first, the sensor asked at rest only (`MachineControl::updateDimmer()`).
 - A GPIO gives 8 mA at most. The backlight is driven by `analogWrite` only, never `digitalWrite`.
 
 ## Code conventions (asked by the user)
@@ -90,8 +91,12 @@ dated notes, no history here.
   its zone.
 - No EEPROM versioning or migration in the firmware. When the layout of a zone changes, change its marker (`SETTINGS_MAGIC`,
   `LEARNED_SIGNATURE`: the zone takes its defaults once) and carry the values of the machine over: `python tools/mapping/flash_backup.py save
-  <folder>` BEFORE flashing, `restore <folder>` after. When the layout of the journal or of the curves changes, `pio run -e
-  journal_clear -t upload` once before flashing the machine (it erases the journal and the curves, the rest is kept).
+  <folder>` BEFORE flashing, `restore <folder>` after. When the layout of the journal or of the curves changes, the data is MIGRATED (the
+  user's rule, 2026-12-23): read the data flash, save it, convert it on the PC, write it back, flash the firmware, in that order and
+  without the new firmware running on the old layout. The tools: `tools/mapping/flash_image.py` (save, write, with the sketch of the env
+  `flash_image` on the R4) and a converter for that change, like `tools/mapping/journal_migrate.py`, with a host test that reads its
+  result with the code of the firmware (`test_journal_migration`). `pio run -e journal_clear -t upload` stays the fallback (it erases the
+  journal and the curves, the rest is kept).
 - Profile slots: the flash holds the `"slot"` of the JSON, never the index of the menu. NEVER change or reuse a slot; a new profile
   takes the next one (8 at most: `PROFILE_SLOTS` is 9) and is added to `test_profile_slots`.
 - The journal keeps all its fields "even if there are fewer entries" (the user): do not trade fields for entries without asking.
@@ -144,19 +149,26 @@ Gestures
   the push: never put a wait between the button and the pump); something running = end it; no-water error = clear it; standby =
   wake only. Held longer: nothing more. While the water after the stop is counted, a push starts nothing.
 - Select button: the flush starts at the push; long push or double push = warm up of the cup; a push stops either.
-- Encoder: a turn at rest (also over the result) opens the profile screen, the first turn without changing the profile; a short
-  push there validates, a long one does nothing. A long push elsewhere enters / leaves the settings mode (only when nothing runs). A short push at rest
+- Encoder: a turn to the RIGHT at rest (also over the result) opens the profile screen, the first turn without changing the profile
+  (both directions choose there); a short push there validates, a long one does nothing. A turn to the LEFT at rest (also over the
+  result) recalls the last coffee as its result looked, further left the ones before it, right back towards the most recent, then the
+  rest screen (not the profiles in the same gesture). Its number in the journal and the profile it ran are over its graph. A recall lasts 30 s after the last action; a short push closes it and does not
+  tare; any other gesture closes it and does what it does at rest. A long push elsewhere enters / leaves the settings mode (only when nothing runs). A short push at rest
   tares the scale. During an extraction only the temperature can be changed, and a long or a double push does nothing.
-- Settings mode: navigation (a turn moves to the next / previous parameter, shown large, not blinking, the whole ring lit) and edit
-  (a push of the select button: the row blinks, a turn changes the value, a push validates). Left by a push of the encoder (long or
+- Settings mode: navigation (a turn moves to the next / previous parameter, shown large; the ring has one part per
+  parameter, the one reached lit) and edit (a push of the select button: the ring is a gauge of the value, a turn
+  changes it, a push validates). NOTHING blinks in the mode, neither the row nor the ring, which alone tells the two states apart (decided by the user 2026-12-23). The ring comes, changes and goes AT ONCE, but the part that is left
+  fades out, and the gauge moves: from 0 when an edit starts, then a glide to each new value. Left by a push of the encoder (long or
   short), a double push of the select button, 5 s without action, the start button, the steam switch. Every exit validates. No
   flush and no warm up in the mode. A setting the profile does not use is shown nowhere.
-- A missed push is better than a false one: no encoder detection that can invent a push.
+- A missed push is better than a false one: no encoder detection that can invent a push. A press of the encoder that starts while the
+  knob is turning (300 ms after a detent, 100 ms after a move of Gb) gives no arc and no long push until its release.
 - Steam switch: only a move counts; closed during an extraction, the mode starts once it is over.
 
 Extraction
 - The pump stops BEFORE the target and the stop delay is learned after every extraction that ends in the main phase: do not remove
-  the learning. It is NOT learned on "Ascaso" while a flow limit applies (a reminder: the user may change this); "Bloom" learns its own with its limit.
+  the learning. No exception for a flow limit: one delay per
+  profile, that follows the settings in use (decided by the user 2026-12-23).
 - No water in an AUTO / profile extraction PAUSES it (valve as it was; the start button resumes); MANUAL and the warm up stop in
   error. A pump held at 0 by its own regulation is not "no water".
 - An "Auto" pre-infusion that reaches its timeout goes on to the main phase; such an extraction and a paused one offer no CAL and
@@ -164,7 +176,8 @@ Extraction
 - The flush and the warm up are not part of an extraction. "Manual" and "Time" are profiles, not journalled.
 - The result stays 30 s, no blinking, then the target and 0 s come back. MANUAL: the volume at rest is 0.
 - With the result, the graph of the pressure of that extraction replaces the temperature row: without a fade, with the room of its tail
-  until the last drops are counted. The progress arc is erased before it is drawn, never on the screen with it. The row
+  until the last drops are counted, over a grey area: the SETPOINT of its pressure (none where no phase regulates it). The arc erased and the
+  graph drawn are two different passes, never with the pump on. The progress arc is erased before it is drawn, never on the screen with it. The row
   stays after "Manual" and "Time", without a pressure to trust, on a probe fault ("ERR") and while the temperature is selected.
 - CAL is set in the settings mode only, right after the volume; validating a weight goes back to the volume. A CAL withdrawn is
   never validated later.
@@ -173,13 +186,20 @@ Extraction
 
 Screen
 - The numbers never change colour; the tags (PRE, WAIT, FLUSH, CAL...) use the icon orange. A tag keeps its place and is not redrawn
-  when only the number changes; the units move as little as possible while a value is set.
+  when only the number changes; the units move as little as possible while a value is set. A number of the settings mode changes size around its middle.
 - The seconds roll, the volume does NOT. A change of parameter or mode fades out then in, uniform, no zoom, old and new never drawn
-  together. Every timing of `UiConfig.h` was validated by the user on the real screen: ask before changing one.
+  together; while the parameters are scrolled in the settings mode the rows change at once, no fade (the part of the ring that is left keeps its own). Every timing of `UiConfig.h` was validated by the user on the real screen: ask before changing one.
 - The progress arc moves from the start, does not stop during the wait of the pre-infusion and never goes back within an extraction
   (weighed: within a phase), whatever the estimate of the loss becomes; it is erased as soon as what ran
-  ends. The ring must stay clear of everything (`eraseZone()` stops at its inner circle): the content stays within 100 px of the
-  middle, but for the graph of the result, cut at 110 px (`GRAPH_RADIUS`, asked by the user).
+  ends. The ring must stay clear of everything (`eraseZone()` stops at its inner circle): everything stays 8 px from it, so within
+  104 px of the middle (`CONTENT_RADIUS`), without exception (decided by the user 2026-12-23); the graph of the result is cut there.
+- A window of the screen (`setAddrWindow()`) is always filled to its last pixel: after an unfinished one the board seems to lose the next (`unfinishedWindows()` in the tests).
+- The drop holds the level of the tank (the water that fills it, or a number: `waterlook`), nothing without the sensor. At 0 % it blinks as for the
+  no-water error and nothing that needs water starts (`MachineControl::tankEmpty()`: extraction, flush, warm up, steaming mode,
+  cooldown). The level never stops what runs, and refuses nothing without a valid reading.
+- The profile in use is shown by its NAME at the top of the main screen, never by a number in the drop. Nothing draws nor erases on the
+  rows of the name (27 to 39): `COMPACT_ZONE_Y`. One exception: over the graph of a past coffee, its number and ITS profile replace the
+  name (`drawPastCoffeeLines()`), which comes back when they go (`ScreenController::leaveGraph()`).
 - Every text is drawn by `putText()` (no `tft.print()` / `setFont` / `setCursor`); digits are opaque fixed-width cells.
 - Limits that keep the layout valid: volume <= 99, pre-infusion <= 50, wait <= 30 s, flush <= 10 s.
 
@@ -192,9 +212,10 @@ Steaming, cooldown, standby
 
 ## Safety and limits
 
-- The limits in force: `TEMPERATURE_MAX` 150 (the steaming temperature is set by hand), `DURATION_MAX` 120 s, the no-flow safety,
+- The limits in force: the coffee temperature is set between `BREWING_TEMPERATURE_MIN` and `_MAX` (85 to 100 °C), the steaming one by hand
+  up to `TEMPERATURE_MAX` 150, `DURATION_MAX` 120 s, the no-flow safety,
   the overpressure lock (`PRESSURE_MAX_BAR`, only a reboot clears it), `HEATER_OVERHEAT_C`, the silent dimmer, the watchdog.
-- The user does NOT want other safety limits: no cap of the setpoint, no over-temperature cut-off. Do not add them.
+- The user does NOT want other safety limits: no cap of the steaming setpoint, no over-temperature cut-off. Do not add them.
 - The pump never depends on the temperature (no "no pump under 70 degrees").
 - A relay that does not switch is a POWER SUPPLY matter (solved with a dedicated 5 V), not a firmware one: do not look for a
   firmware cause.

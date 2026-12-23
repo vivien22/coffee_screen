@@ -39,12 +39,13 @@ static Call randomCall(int field, int lastTag) {
     // Values with 1, 2 and 3 digits; the tags of the field (volume: PRE, CAL, and "g" instead of "ml"; duration: WAIT, FLUSH)
     c.value = (rand() % 3 == 0) ? rand() % 10 : (rand() % 3 == 0 ? rand() % 1000 : rand() % 100);
     const int r = rand() % 4;
-    if (field == 1) c.tag = (r == 0) ? PHASE_TAG_PREINFUSION : (r == 1 ? PHASE_TAG_CALIBRATION : (r == 2 ? (rand() % 2 ? PHASE_TAG_GRAMS : PHASE_TAG_WEIGHT) : PHASE_TAG_NONE));
+    if (field == 1) c.tag = (r == 0) ? PHASE_TAG_PREINFUSION : (r == 1 ? PHASE_TAG_CALIBRATION : (r == 2 ? (rand() % 3 == 0 ? PHASE_TAG_GRAMS : rand() % 2 ? PHASE_TAG_WEIGHT : PHASE_TAG_TENTHS) : PHASE_TAG_NONE));
     else            c.tag = (r == 0) ? PHASE_TAG_PREINFUSION_WAIT : (r == 1 ? PHASE_TAG_FLUSH : PHASE_TAG_NONE);
     // Next to a tag, large digits have 2 digits at most (the pre-infusion volume is at most 50 ml): a third one
     // would overlap the tag
     if (c.tag == PHASE_TAG_WEIGHT && rand() % 3 == 0) c.value = (uint16_t)(int16_t)(rand() % 24000 - 12000);   // negative, 100 g and more
-    if (c.tag != PHASE_TAG_NONE && c.tag != PHASE_TAG_GRAMS && c.tag != PHASE_TAG_WEIGHT) c.value %= (field == 1 ? 51 : 11);   // next to a tag: PRE up to 50 ml, WAIT up to 9 s, FLUSH up to 10 s
+    if (c.tag == PHASE_TAG_TENTHS && rand() % 3 == 0) c.value = rand() % 12000;   // the ml of a result: 100 ml and more
+    if (c.tag != PHASE_TAG_NONE && c.tag != PHASE_TAG_GRAMS && c.tag != PHASE_TAG_WEIGHT && c.tag != PHASE_TAG_TENTHS) c.value %= (field == 1 ? 51 : 11);   // next to a tag: PRE up to 50 ml, WAIT up to 9 s, FLUSH up to 10 s
     // The tag is redrawn when it changes (the controller does it), and sometimes for no reason
     c.redraw = (c.tag != lastTag) || (rand() % 4 == 0);
   }
@@ -103,5 +104,6 @@ int main() {
     }
   }
   printf("%d sequences: %s\n", sequences, fails ? "FAILED" : "ok");
+  CHECK(unfinishedWindows() == 0);
   return fails != 0;
 }

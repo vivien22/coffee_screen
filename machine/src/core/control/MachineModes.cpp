@@ -25,6 +25,9 @@ bool MachineModes::enterSteamingWhenFree(uint32_t now) {
     return false;   // a pressure calibration runs the pump, which the steaming mode would leave without its extraction step: it ends first
   }
   steamAsked_ = false;   // once: after the timeout, the switch has to be moved again
+  if (m_.host.tankEmpty()) {
+    return false;   // refused for good: water added later must not make the boiler heat to the steaming temperature by itself
+  }
   lastActivityAt_ = now;
   enterSteaming();
   return true;
@@ -50,7 +53,7 @@ void MachineModes::enterSteaming() {
 
 // Back to the brewing through the cooldown: the boiler is at the steaming temperature, far above the brewing one. Cold water goes through it
 // and out of the grouphead in pulses until the probe is near the brewing setpoint (see BoilerCooldown.h); it also refills what the steam
-// took. The steaming screen stays meanwhile, COOLDOWN in place of STEAM.
+// took. The steaming screen stays meanwhile.
 // The machine wakes up for it: the timeout may come during the standby (a standby shorter than the timeout), and the pump must not
 // run behind the welcome picture or a dark screen, where the start button would only wake the machine instead of stopping it.
 void MachineModes::leaveSteaming() {
@@ -58,6 +61,12 @@ void MachineModes::leaveSteaming() {
   m_.host.saveSettings();
   steaming_ = false;
   m_.host.saveSettings();   // the brewing setpoint
+  if (m_.host.tankEmpty()) {
+    // No water for a cooldown: the boiler cools by itself, the heater being off as long as the probe is too far above the setpoint
+    // (HEATER_OVERHEAT_C). The brewing screen comes back at once, its blinking drop says why. No standby right behind it.
+    lastActivityAt_ = millis();
+    return;
+  }
   cooldown_.begin(millis(), m_.flow.getVolumeIn());
   updateCooldown(millis());   // already cool (a short steaming): over at once, the pump never starts
 }

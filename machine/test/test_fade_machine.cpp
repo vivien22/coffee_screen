@@ -51,7 +51,7 @@ static void run(ScreenRig &sc, uint32_t ms) {
       sc.showLiveTemperature(t, 88.0 + (t / 1000 % 5) * 0.4);
       if (flushing && flushLeft > 0) {
         flushLeft--;
-        sc.showFlush(resultMl, flushLeft, true);
+        sc.showFlush(10 * resultMl + 5, flushLeft, true, true);
       }
     }
     sc.update(t);
@@ -65,8 +65,8 @@ enum Op { PUSH, UP, EXTRACT, PRE, WAIT, READY };
 static void apply(ScreenRig &sc, Op op) {
   if (op == EXTRACT) {
     sc.showExtractionStarted();
-    sc.showExtractionProgress(resultMl, 27);
-    sc.showFlush(resultMl, 5, true);
+    sc.showExtractionProgress(10 * resultMl + 5, 27);
+    sc.showFlush(10 * resultMl + 5, 5, true, true);
     flushing = true;
     flushLeft = 5;
   } else if (op == PRE) {
@@ -74,14 +74,14 @@ static void apply(ScreenRig &sc, Op op) {
     sc.showPreinfusion(7, 3);
   } else if (op == WAIT) {
     flushing = false;
-    sc.showPreinfusionWait(10, 4);
+    sc.showPreinfusionWait(104, 4);
   } else if (op == READY) {
     flushing = false;
     sc.showReady();
   } else if (op == PUSH) {
     if (flushing) {           // a double push skips the flush, then the next parameter is selected
       flushing = false;
-      sc.showExtractionProgress(resultMl, 27);
+      sc.showExtractionProgress(10 * resultMl + 5, 27);
     }
     sc.selectNextParameter();
   } else {
@@ -119,7 +119,7 @@ int main() {
       run(sc, gaps[i]);
     }
     if (flushing) {
-      sc.showExtractionProgress(resultMl, 27);   // the flush is over (a blinking tag would show another phase at each look)
+      sc.showExtractionProgress(10 * resultMl + 5, 27);   // the flush is over (a blinking tag would show another phase at each look)
     }
     flushing = false;
     // the same live temperature at the end, then everything settles
@@ -174,11 +174,11 @@ int main() {
     ScreenRig sc;
     ready(sc);
     sc.showExtractionStarted();
-    sc.showExtractionProgress(resultMl, 27);
+    sc.showExtractionProgress(10 * resultMl + 5, 27);
     run(sc, 1000);
-    sc.showFlush(resultMl, 27, false);
+    sc.showFlush(10 * resultMl + 5, 27, false, true);
     run(sc, 1000);
-    sc.showFlush(resultMl, 5, false);
+    sc.showFlush(10 * resultMl + 5, 5, false, true);
     run(sc, SETTLE);
     const Picture got = snapshot();
     sc.enterStandby();

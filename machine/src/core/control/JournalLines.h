@@ -34,7 +34,7 @@ struct ExtractionLineValues {
   uint8_t durationSeconds;
   float inMl, outMl;       // the water counted by the sensors
   float lossMl;
-  float cupMl;             // the final volume shown
+  uint16_t cupTenths;      // the final volume, or the weight of a weighed one
   float stopDelaySeconds;  // the learned delay of the stop
   uint8_t tempEnd;         // the temperature shown now
   uint32_t slowPassUs;     // the longest pass with the pump running
@@ -54,7 +54,7 @@ inline JournalEntry extractionLine(const StartSettings &started, const Extractio
   entry.inTenths = (uint16_t)(v.inMl * 10.0f + 0.5f);
   entry.outTenths = (uint16_t)(v.outMl * 10.0f + 0.5f);
   entry.loss = (uint8_t)constrain(v.lossMl + 0.5f, 0.0f, 255.0f);
-  entry.cup = (uint8_t)v.cupMl;
+  entry.cupTenths = v.cupTenths;
   // One byte: 2.55 s at most. The delay of the flow never gets there (STOP_DELAY_MAX_S), the one of the scale can
   // (SCALE_STOP_DELAY_MAX_S): bounded, a cast alone would wrap it (3.00 s read as 0.44)
   entry.delay100 = (uint8_t)constrain(v.stopDelaySeconds * 100.0f + 0.5f, 0.0f, 255.0f);
@@ -81,7 +81,7 @@ inline JournalEntry overpressureLine(const Settings &settings, uint8_t stoppedPh
   entry.inTenths = 0;
   entry.outTenths = 0;
   entry.loss = (uint8_t)constrain(lossMl + 0.5f, 0.0f, 255.0f);
-  entry.cup = 0;
+  entry.cupTenths = 0;
   entry.delay100 = 0;
   entry.tempEnd = temperature;
   entry.slowPass = 0;

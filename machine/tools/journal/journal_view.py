@@ -25,7 +25,7 @@ import sys
 
 LINE = re.compile(
     r"#(?P<seq>\d+)\s+(?P<reason>\w+)\s+ended in (?P<phase>\w+)\s+tgt (?P<tgt>\d+) pre (?P<pre>\d+) wait (?P<wait>\d+)"
-    r"\s*\|\s*(?P<dur>\d+) s\s*\|\s*in (?P<inn>[\d.]+) out (?P<out>[\d.]+) net (?P<net>-?[\d.]+) loss (?P<loss>[\d.]+) cup (?P<cup>\d+)(?: cal (?P<cal>\d+))?"
+    r"\s*\|\s*(?P<dur>\d+) s\s*\|\s*in (?P<inn>[\d.]+) out (?P<out>[\d.]+) net (?P<net>-?[\d.]+) loss (?P<loss>[\d.]+) cup (?P<cup>[\d.]+)(?: cal (?P<cal>\d+))?"
     r"\s*\|\s*delay (?P<delay>[\d.]+)\s*\|\s*(?P<t0>\d+) -> (?P<t1>\d+) C")
 
 # how an extraction ended: label, glyph (never the color alone), color token (status colors of the palette)
@@ -52,7 +52,7 @@ def parse(text):
             entries.append({
                 "seq": int(d["seq"]), "reason": d["reason"], "phase": d["phase"], "target": int(d["tgt"]), "pre": int(d["pre"]),
                 "wait": int(d["wait"]), "duration": int(d["dur"]), "inn": float(d["inn"]), "out": float(d["out"]),
-                "net": float(d["net"]), "loss": float(d["loss"]), "cup": int(d["cup"]), "cal": int(d["cal"] or 0), "delay": float(d["delay"]),
+                "net": float(d["net"]), "loss": float(d["loss"]), "cup": float(d["cup"]), "cal": int(d["cal"] or 0), "delay": float(d["delay"]),
                 "t0": int(d["t0"]), "t1": int(d["t1"]),
             })
     entries.reverse()
@@ -93,7 +93,7 @@ def demo():
     ]
     out = []
     for i, r in enumerate(reversed(rows)):
-        out.append("#%d %s  ended in %s  tgt %d pre %d wait %d | %d s | in %.1f out %.1f net %.1f loss %.1f cup %d | delay %.2f | %d -> %d C" % (
+        out.append("#%d %s  ended in %s  tgt %d pre %d wait %d | %d s | in %.1f out %.1f net %.1f loss %.1f cup %.1f | delay %.2f | %d -> %d C" % (
             len(rows) - 1 - i, r[0], r[1], r[2], r[3], r[4], r[5], r[6], r[7], r[6] - r[7], r[8], r[9], r[10], r[11], r[12]))
     return "\n".join(out)
 
@@ -128,7 +128,7 @@ def chart_body(entries):
         reason = REASONS.get(e["reason"], (e["reason"], "?", "info"))
         cup_calc = e["inn"] - e["out"] - e["loss"]
         return ("#%d: %s, in the %s&#10;target %d ml, pre-infusion %d ml, wait %d s&#10;in %.1f, out %.1f, net %.1f ml&#10;"
-                "loss %.1f ml, final volume %d ml (In - Out - loss = %.1f)%s&#10;duration %d s, stop delay %.2f s&#10;temperature %d -> %d C") % (
+                "loss %.1f ml, final volume %.1f ml (In - Out - loss = %.1f)%s&#10;duration %d s, stop delay %.2f s&#10;temperature %d -> %d C") % (
             e["seq"], esc(reason[0]), PHASES.get(e["phase"], e["phase"]), e["target"], e["pre"], e["wait"], e["inn"], e["out"],
             e["net"], e["loss"], e["cup"], cup_calc, ("&#10;CAL: cup weighed %d g" % e["cal"]) if e["cal"] else "", e["duration"], e["delay"], e["t0"], e["t1"])
 
@@ -320,7 +320,7 @@ def table_rows(entries):
     for e in reversed(entries):
         label, glyph, tone = REASONS.get(e["reason"], (e["reason"], "?", "info"))
         out.append("<tr><td>#%d</td><td><span class=\"chip %s\">%s</span> %s</td><td>%s</td><td>%d</td><td>%d / %d</td><td>%d</td>"
-                   "<td>%.1f</td><td>%.1f</td><td>%.1f</td><td>%.1f</td><td>%d</td><td>%s</td><td>%.2f</td><td>%d &rarr; %d</td></tr>" % (
+                   "<td>%.1f</td><td>%.1f</td><td>%.1f</td><td>%.1f</td><td>%.1f</td><td>%s</td><td>%.2f</td><td>%d &rarr; %d</td></tr>" % (
                        e["seq"], tone, html.escape(glyph), html.escape(label), PHASES.get(e["phase"], e["phase"]), e["target"], e["pre"], e["wait"],
                        e["duration"], e["inn"], e["out"], e["net"], e["loss"], e["cup"], e["cal"] or "", e["delay"], e["t0"], e["t1"]))
     return "".join(out)

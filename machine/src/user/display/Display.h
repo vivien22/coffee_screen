@@ -17,6 +17,7 @@
 #include <Adafruit_GFX.h>
 #include <Adafruit_GC9A01A.h>
 #include "../../common/config/Config.h"
+#include "../../common/model/PressureCurve.h"
 
 // The progress of the rolling digits of drawVolume() and drawDuration(): 0 to 254 draws a frame of the roll from the number drawn last
 // to the new one, DISPLAY_ROLL_DONE draws the new number as it is (see drawNumber in Display.cpp).
@@ -53,6 +54,7 @@ enum PhaseTag : uint8_t {
   , PHASE_TAG_WARM               // "WARM": the warm up volume is set (volume field), or the warm up runs (duration field)
   , PHASE_TAG_GRAMS              // no tag, but the unit is "g" instead of "ml": the extraction is weighed by the scale (volume field)
   , PHASE_TAG_WEIGHT             // the same for a measured weight: the value is in TENTHS of g (an int16_t, can be negative), "36.4 g" 
+  , PHASE_TAG_TENTHS             // the same for a volume counted in ml: the value is in TENTHS of ml, "36.5 ml" (what an extraction has counted)
   , PHASE_TAG_BATTERY            // no tag, the unit is "%": the battery of the scale (volume field)
 };
 
@@ -84,27 +86,36 @@ void drawIcons();
 void drawTopIcons(bool compact);
 
 // Show or hide the drop icon alone: at start-up, when the screen is drawn again and for the blinking after a no-flow error.
-// number: the number of the profile in use (its place in the menu from 1, one digit), inside the drop.
-void drawDrop(bool visible, uint8_t number);
+// inside: nothing (value not used), the level of the tank as a number (value: %), or as water (value: rows, dropWaterRows()).
+enum DropInside : uint8_t { DROP_EMPTY, DROP_NUMBER, DROP_WATER };
+void drawDrop(bool visible, DropInside inside, uint8_t value);
+// The rows of water of a level (%): the drop is worth drawing again only when they change
+uint8_t dropWaterRows(uint8_t percent);
+
+// The short name of the profile in use, small and dim, centred at the top of the main screen. Nothing else is drawn on its rows
+// but the lines of a past coffee; erase: it takes their place.
+void drawTopName(const char *name, bool erase = false);
 
 // The progress arc: a ring of ARC_SEGMENTS segments along the edge of the screen, clockwise from 12 o'clock, in the icon color
-// with smooth edges. drawArcSegments() draws the segments from first to last - 1 (each pixel belongs to one segment, so the order and
-// the cuts do not matter), eraseArc() clears the whole ring (it is quick: a few rows of pixels).
-void drawArcSegments(uint8_t first, uint8_t last);
+// with smooth edges. drawArc() gives each segment its look, whatever it had before; the whole ring in one go costs about 30 ms. eraseArc()
+// clears the ring (it is quick to compute: a few rows of pixels). prepareArc(): once at start-up, the geometry (slow).
+enum ArcLook : uint8_t {
+  ARC_OFF,     // the background: nothing is seen
+  ARC_FAINT,   // the look of the whole circle under the arc (ARC_TRACK_PERCENT)
+  ARC_LIT,     // the color of the icons
+  ARC_FADING,  // between the two: the brightness given to drawArc()
+  ARC_KEEP     // (for drawArc(): the segment is not drawn, it stays as it is)
+};
+// looks: ARC_SEGMENTS of them; fading: 0 (as ARC_FAINT) to 255 (as ARC_LIT)
+void drawArc(const ArcLook *looks, uint8_t fading = 0);
 void eraseArc();
-// The whole ring, faint (ARC_TRACK_PERCENT): under the arc while it grows, the segments are drawn over it
-void drawArcTrack();
-// The whole ring at once at a brightness (255 = as drawArcSegments()), quick: from a copy of its pixels computed by prepareArc() (or by
-// the first call). For the breathing of the ring in the settings mode.
 void prepareArc();
-void drawArcRing(uint8_t brightness);
 
 // Steaming mode: the screen is cleared (everything gone, the fields are drawn again in full afterwards), then only the
 // temperature is drawn, in large digits in the middle of the screen. error: "ERR" instead (probe fault).
 void clearScreen();
-// The decoration of the steaming screen: the thermometer left of the temperature, volutes above it; drawSteamTag() writes the text under it.
+// The decoration of the steaming screen: the thermometer left of the temperature, volutes above it.
 void drawSteamIcon();
-void drawSteamTag(bool cooldown);   // "STEAM", or "COOLDOWN" while the boiler is cooled down after it (the zone of the text is erased first)
 void drawSteamTemperature(double value, bool error);
 
 // Draw one value: its zone is erased, then the value and its unit are drawn
@@ -153,12 +164,16 @@ void drawCompactPressure(float bar, bool valid);
 // The temperature row: "92.4 C" (one decimal under 100 degrees), "-- C" for a probe fault
 void drawCompactTemperature(double celsius, bool error);
 void drawCompactHeaterIndicator(bool visible);
-// The graph of the pressure of an extraction (GRAPH_* in Layout.h), in one go: a line through the samples (count of them, tenths of
-// bar), softened on its edges, over the dotted line of 9 bar. total: the samples the whole width stands for, count or more (the rest
-// stays empty on the right). Nothing is drawn beyond GRAPH_RADIUS. eraseAround: what the top of the screen held around it is erased first (not over another graph).
-void drawPressureGraph(const uint8_t *tenths, uint16_t count, uint16_t total, bool eraseAround);
-// The pressure under STEAM in the steaming screen, centered; shown false erases it
-void drawSteamPressure(float bar, bool valid, bool shown);
+// The graph of the pressure of an extraction (GRAPH_* in Layout.h), in one go: a line through its samples, softened on its edges, over
+// the dotted line of 9 bar, over the grey area of its setpoint (filled down to 0 bar; none where it is 0). total: the samples the whole
+// width stands for, those of the curve or more (the rest stays empty on the right). Nothing is drawn beyond CONTENT_RADIUS. eraseAround: what the top of the screen held around it is erased first (not over another graph).
+void drawPressureGraph(const PressureCurve &curve, uint16_t total, bool eraseAround);
+// The two lines over the graph of a past coffee, small and dim: its number in the journal ("#245"), the short name of the profile it ran
+// (nullptr: not known, no second line). They replace those of another coffee, or the name of the profile
+// in use; drawTopName() takes their place, after drawCompactIcons() has erased the graph.
+void drawPastCoffeeLines(uint8_t number, const char *profile);
+// The pressure of the steaming screen and of its cooldown, centered under the temperature
+void drawSteamPressure(float bar, bool valid);
 
 // Dot next to the temperature, visible while the heater is on
 void drawHeaterIndicator(bool visible, bool steaming = false);   // steaming: the place of the steaming screen

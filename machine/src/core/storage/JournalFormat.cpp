@@ -40,16 +40,17 @@ size_t formatJournalEntry(const JournalEntry &entry, char *out, size_t size) {
   const unsigned sequence = entry.sequence;
   const unsigned inTenths = entry.inTenths;
   const unsigned outTenths = entry.outTenths;
+  const unsigned cupTenths = entry.cupTenths;
   const int net = (int)inTenths - (int)outTenths;
   const unsigned netAbs = (unsigned)(net < 0 ? -net : net);
   const unsigned lossTenths = (unsigned)entry.loss * 10;   // the loss is kept in whole ml
 
-  size_t length = (size_t)snprintf(out, size, "#%u %s  ended in %s  tgt %u pre %u wait %u | %u s | in %u.%u out %u.%u net %s%u.%u loss %u.%u cup %u",
+  size_t length = (size_t)snprintf(out, size, "#%u %s  ended in %s  tgt %u pre %u wait %u | %u s | in %u.%u out %u.%u net %s%u.%u loss %u.%u cup %u.%u",
                                    sequence, reasonName(entry.reason), phaseName(entry.phase),
                                    (unsigned)entry.target, (unsigned)entry.preinfusion, (unsigned)entry.wait, (unsigned)entry.duration,
                                    inTenths / 10, inTenths % 10, outTenths / 10, outTenths % 10,
                                    net < 0 ? "-" : "", netAbs / 10, netAbs % 10,
-                                   lossTenths / 10, lossTenths % 10, (unsigned)entry.cup);
+                                   lossTenths / 10, lossTenths % 10, cupTenths / 10, cupTenths % 10);
   if (length >= size) {
     return size - 1;   // cut by snprintf
   }

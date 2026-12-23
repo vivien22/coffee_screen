@@ -34,6 +34,13 @@ void UserInterface::userEvent(const UserEvent &event) {
   }
   noteActivity(event.at);
 
+  // Every gesture but a turn ends the past coffees, then does what it does at rest. The push of the encoder does nothing more than that:
+  // no tare of a scale whose weight is not on the screen.
+  const bool pastCoffee = snapshot_.pastCoffee.open;
+  if (pastCoffee && event.type != USER_PARAMETER_STEP) {
+    requests_.pastCoffeesClosed();
+  }
+
   switch (event.type) {
     case USER_WAKE:
       requests_.wake();   // the first action only wakes the machine
@@ -51,7 +58,9 @@ void UserInterface::userEvent(const UserEvent &event) {
       leaveSettingsMode();
       break;
     case USER_TARE:
-      requests_.tareAsked();
+      if (!pastCoffee) {
+        requests_.tareAsked();
+      }
       break;
     case USER_NAVIGATE:
       navigateSettings((int16_t)event.value);
@@ -158,7 +167,7 @@ void UserInterface::keepWhatIsSet() {
 
 // Long push of the encoder: into the settings mode, in NAVIGATION on the volume, and out of it (asked by the user 2026-12-08). Only
 // when nothing runs: not during an extraction, a flush or a warm up. The volume stays selected at the entry (asked by the user
-// 2026-12-06); the row blinks only while it is being edited (ScreenController::setSettingsBlink).
+// 2026-12-06).
 void UserInterface::toggleSettingsMode() {
   if (steamingOrCooldown()) {
     return;
@@ -166,7 +175,7 @@ void UserInterface::toggleSettingsMode() {
   if (input_.settingsMode()) {
     leaveSettingsMode();
   } else if (atRest()) {
-    input_.enterSettingsMode();   // the navigation: the volume is shown, not blinking
+    input_.enterSettingsMode();   // the navigation: the volume is shown
     panel_.selectVolume();
     if (!editor_.volumeAvailable()) {
       panel_.selectNextParameter();   // "Manual" has no volume to set: the first parameter it has
@@ -176,7 +185,7 @@ void UserInterface::toggleSettingsMode() {
 
 void UserInterface::endSettingsMode() {
   input_.endSettingsMode();
-  screen_.setSettingsMode(false);   // (the blinking stops with it)
+  screen_.setSettingsMode(false);
 }
 
 // Long push of the encoder or SETTINGS_MODE_TIMEOUT_MS without any action: what was being set is kept, the volume is selected again.
@@ -192,14 +201,43 @@ void UserInterface::checkSettingsTimeout(uint32_t now) {
   }
 }
 
+// PAST_COFFEE_SHOW_MS after the last action the rest screen comes back
+void UserInterface::checkPastCoffeeTimeout(uint32_t now) {
+  if (snapshot_.pastCoffee.open && (uint32_t)(now - lastActionAt_) >= PAST_COFFEE_SHOW_MS) {
+    requests_.pastCoffeesClosed();
+  }
+}
+
+// A turn at rest (asked by the user 2026-12-23): to the left, the past coffees, from the last one (or from the result on the screen) back;
+// to the right, towards the most recent one again, and past it the rest screen. From the rest screen a turn to the right is the one of the
+// profiles, but not the end of the gesture that has just closed the past coffees.
+bool UserInterface::turnPastCoffees(int16_t delta) {
+  const uint32_t now = millis();
+  if (snapshot_.pastCoffee.open || delta < 0) {
+    turnedBack_ = delta > 0;
+    pastTurnedAt_ = now;
+    requests_.pastCoffeesTurned((int16_t)-delta, feed_.resultShown());
+    return true;
+  }
+  if (turnedBack_ && (uint32_t)(now - pastTurnedAt_) < PAST_COFFEE_TURN_END_MS) {
+    pastTurnedAt_ = now;
+    return true;
+  }
+  turnedBack_ = false;
+  return false;
+}
+
 // A turn of the encoder changes the selected parameter. During an extraction only the temperature can be changed.
-// At rest and over the result of an extraction (outside the settings mode, nothing running, no error) a turn chooses the profile
-// (asked by the user 2026-12-06, and over the result 2026-12-08: it ends the display of the result, and CAL is set in the settings
-// mode only). The target volume is set in the settings mode only.
+// At rest and over the result of an extraction (outside the settings mode, nothing running, no error) a turn to the left shows the past
+// coffees (turnPastCoffees()), a turn to the right chooses the profile (asked by the user 2026-12-06, and over the result 2026-12-08: it
+// ends the display of the result, and CAL is set in the settings mode only). On the profile screen both directions choose. The target volume is set in the settings mode only.
 void UserInterface::adjustActiveParameter(int16_t delta) {
   if (!input_.settingsMode() && atRest() && !steamingOrCooldown() && editor_.active() == PARAMETER_VOLUME) {
     if (snapshot_.settlePending) {
       return;   // the water after the stop is still being counted, for this profile: its result stays
+    }
+    if (!screen_.profileScreen() && turnPastCoffees(delta)) {
+      return;
     }
     if (feed_.dropResult()) {
       screen_.showReady();   // what comes back after the profile screen
@@ -243,7 +281,7 @@ void UserInterface::navigateSettings(int16_t steps) {
   }
 }
 
-// Settings mode, push of the select button (at its release): in navigation it starts the edit of the parameter shown (its row blinks, a
+// Settings mode, push of the select button (at its release): in navigation it starts the edit of the parameter shown (the ring becomes its gauge, a
 // turn changes the value); in edit it validates it and goes back to the navigation on the same parameter. Ignored while something runs.
 void UserInterface::toggleEdit() {
   if (!atRest()) {
@@ -301,6 +339,7 @@ void UserInterface::settingsReplaced(const Settings &settings) {
   endSettingsMode();
   withdrawCalibration();   // its estimate was made with the old values
   feed_.dropResult();
+  requests_.pastCoffeesClosed();
   panel_.applySettings(settings);
 }
 

@@ -2,7 +2,6 @@
 
 #include "ExtractionController.h"
 #include "../../common/config/Config.h"
-#include <string.h>
 
 // ------------------------------------------------------------
 // The phases come from the profile (ShotProfile.h, Profiles.h, docs/profiles/current_auto.json):
@@ -192,9 +191,6 @@ void ExtractionController::finish(uint32_t now) {
 
   // What the sensors count after the pump stops is measured (see settle()), for the main phase only
   const bool measureTail = (state_ == EXTRACTION_RUNNING);
-  // Before stop(): the state changes. Only the AUTO profile keeps the rule below: every other profile has a stop delay of its own,
-  // learned with the pump it has (decided by the user 2026-12-06)
-  const bool flowLimited = pumpRegulated() && autoProfile();
   const float netAtStop = cup_.source().waterLiveMl();
   const float rateAtStop = cup_.source().waterRateMlPerSec();
 
@@ -203,17 +199,10 @@ void ExtractionController::finish(uint32_t now) {
 
   if (measureTail) {
     outcome_.settled = false;
-    // Nothing is learned from a weak flow.
-    // REMINDER (flow_control, decision of the user 2026-11-24, may change): the stop delay is NOT learned while a flow limit
-    // applies. The level of the pump is then lowered, the flow read at the stop is noisy, and the water that comes after a stop is probably
-    // partly a fixed volume (pipes), so a delay in seconds learned at a limited flow does not suit the full flow (and the other
-    // way round). The delay of the normal extractions is kept as it is. To change later: learn a second delay for the limited mode
-    // (another EEPROM value), or stop by a fixed volume. Locked by test/test_flow_limit_learning.cpp.
-    // Each source also wants a flow strong enough to learn from (FlowVolume: STOP_LEARN_MIN_ML_PER_S; ScaleVolume: its own, on the weight).
-    const bool learn = !flowLimited;
-    cup_.source().beginSettle(now, netAtStop, rateAtStop, learn);
+    // The stop delay is learned from it, on every profile and under a flow limit too: it follows the settings in use (decided by the user
+    // 2026-12-23). Each source wants a flow strong enough to learn from (STOP_LEARN_MIN_ML_PER_S; the scale has its own, on the weight).
+    cup_.source().beginSettle(now, netAtStop, rateAtStop);
   }
-
 }
 
 void ExtractionController::startFlush(uint32_t now, uint16_t seconds) {
@@ -240,7 +229,7 @@ void ExtractionController::startWarm(uint32_t pressTime, uint16_t ml) {
     return;
   }
   onDemand_.beginWarm(ml, flushedMl, flushedPart);
-  outcome_.volumeMl = (uint16_t)(flushedMl + 0.5f);
+  outcome_.volumeMl = flushedMl;
   if (fromFlush) {
     startedAt_ = flushStartedAt;   // the time of the flush is part of the duration too
     outcome_.durationSeconds = (uint16_t)((uint32_t)(millis() - startedAt_) / 1000UL);
@@ -645,11 +634,11 @@ float ExtractionController::netFlowMlPerSec() {
   return net > 0.0f ? net : 0.0f;
 }
 
-// The volume in the cup (see FlowVolume::cupMl); outcome_.netMl keeps In - Out for the calibration
-uint16_t ExtractionController::cupVolumeMl() {
+// The volume in the cup, not rounded (see FlowVolume::cupMl); outcome_.netMl keeps In - Out for the calibration
+float ExtractionController::cupVolumeMl() {
   outcome_.netMl = cup_.source().waterMl() + onDemand_.carriedMl();
   if (onDemand_.carriedMl() > 0.0f) {
-    return (uint16_t)(max(outcome_.netMl, 0.0f) + 0.5f);   // a warm up after a flush: all the water, no loss
+    return max(outcome_.netMl, 0.0f);   // a warm up after a flush: all the water, no loss
   }
   return cup_.source().cupMl(manual_);
 }
@@ -752,10 +741,6 @@ uint32_t ExtractionController::resume(uint32_t now) {
 
 // ------------------------------------------------------------
 // The regulated pumps of the profiles (FLOW, PRESSURE, CONSTANT_FLOW): what the phase asks for, pump/PumpController.h does it
-
-bool ExtractionController::autoProfile() const {
-  return profile_.id != 0 && strcmp(profile_.id, "current_auto") == 0;
-}
 
 bool ExtractionController::pumpRegulated() const {
   if (!isActive() || isFlush() || isWarming() || manual_) {

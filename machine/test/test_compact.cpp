@@ -2,6 +2,7 @@
 // temperature row replace the thermometer and the temperature, at rest the usual screen comes back. Property: whatever the history (the
 // pressure, the temperature, a probe fault, the heater, the layout going in and out), the picture is the one a fresh screen draws for the
 // final state. The graph of the pressure on the result screen takes the same place and follows the same property. The real ScreenController and Display.cpp draw into the frame buffer of the GFX stub.
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -11,6 +12,7 @@
 #include "ScreenRig.h"   // the screen with the editor of the machine
 #include "ScreenControllerTestAccess.h"   // drawNewScreen() (a fresh profile screen), durationSizeFor()
 #include "src/user/display/Display.h"
+#include "src/user/display/DisplayText.h"   // mixColors()
 #include "src/user/display/Layout.h"
 #include "TestSupport.h"
 
@@ -47,19 +49,21 @@ static Picture snapshot() {
   return p;
 }
 
+static uint16_t pixel(int x, int y) { return frameBuffer[y * 240 + x]; }
+
 static int differences(const Picture &a, const Picture &b) {
   int n = 0;
   for (size_t i = 0; i < a.size(); i++) n += a[i] != b[i];
   return n;
 }
 
-// The rows of the compact top stay inside the radius 100 of the content (the ring of the arc starts at 112)
+// The rows of the compact top stay inside the circle of the content (the ring of the arc starts at 112)
 static int litOutside() {
   int n = 0;
   for (int y = COMPACT_ZONE_Y; y < COMPACT_ZONE_Y + COMPACT_ZONE_HEIGHT; y++)   // the rows (above them: the end of the ring at 12 o'clock)
     for (int x = 0; x < 240; x++) {
       const int dx = x - 120, dy = y - 120;
-      if (dx * dx + dy * dy > 100 * 100 && dx * dx + dy * dy < 112 * 112 && frameBuffer[y * 240 + x] != COLOR_BG) {
+      if (dx * dx + dy * dy > CONTENT_RADIUS * CONTENT_RADIUS && dx * dx + dy * dy < 112 * 112 && frameBuffer[y * 240 + x] != COLOR_BG) {
         if (n++ < 3) printf("lit at x %d y %d\n", x, y);
       }
     }
@@ -75,8 +79,17 @@ struct State {
   bool heater = true;
   int graph = -1;                 // the curve of the result (CURVES), -1 = none; drawn at rest only
   uint16_t samples = 0, total = 0;
+  int setpoint = -1;              // the curve of its setpoints, -1 = none
+  bool awaited = false;           // another past coffee is being read
   bool temperatureSet = false;    // the settings mode has selected the temperature
   bool ready = false;             // showReady() since the last values of an extraction
+  bool past = false;              // a past coffee is shown, with these values
+  uint16_t pastVolume = 0, pastSeconds = 0;
+  bool pastGrams = false;
+  uint8_t pastNumber = 0;         // its number in the journal and its profile, the two lines over its graph
+  const char *pastProfile = nullptr;
+  int8_t water = -1;              // the level of the tank, % (-1 = no sensor)
+  int16_t weight = ScreenController::NO_WEIGHT;   // the scale, tenths of g: not over a past coffee
 };
 
 // Some extractions, tenths of bar: a slope, 9 bar to the last sample, more than the graph shows, up and down at each sample
@@ -94,9 +107,91 @@ static PressureCurve curveOf(const State &s) {
   PressureCurve curve;
   if (s.graph >= 0) {
     curve.tenths = curves[s.graph];
+    curve.setpoints = s.setpoint >= 0 ? curves[s.setpoint] : nullptr;
     curve.count = s.samples;
   }
   return curve;
+}
+
+// ---- The level of the tank in the drop: what is inside, and that nothing is left of the level before
+
+static bool inDrop(int x, int y) {
+  return x >= ICON_DROP_X && x < ICON_DROP_X + ICON_DROP_WIDTH && y >= ICON_DROP_Y && y < ICON_DROP_Y + ICON_DROP_HEIGHT;
+}
+
+static Settings withLook(int16_t look) {
+  Settings s = settings();
+  s.waterLook = look;
+  return s;
+}
+
+static Picture dropAt(int8_t percent, int16_t look) {
+  ScreenRig sc;
+  sc.begin(withLook(look));
+  sc.finishWelcome();
+  sc.showWaterLevel(percent);
+  run(sc, 2);
+  return snapshot();
+}
+
+static void waterInTheDrop() {
+  const Picture empty = dropAt(-1, WATER_LOOK_NUMBER);
+  CHECK(differences(empty, dropAt(-1, WATER_LOOK_FILL)) == 0 && differences(empty, dropAt(0, WATER_LOOK_FILL)) == 0);   // the outline alone
+  int before = 0;
+  for (int percent = 0; percent <= 100; percent++) {
+    for (int16_t look : {WATER_LOOK_NUMBER, WATER_LOOK_FILL}) {
+      const Picture p = dropAt((int8_t)percent, look);
+      int lit = 0, top = 240, bottom = 0;
+      for (int y = 0; y < 240; y++)
+        for (int x = 0; x < 240; x++) {
+          const int i = y * 240 + x;
+          if (p[i] == empty[i]) continue;
+          // The outline is the one of the icon: only pixels of the background inside it change. The water never touches it.
+          CHECK(inDrop(x, y) && empty[i] == COLOR_BG);
+          for (int dy = -1; dy <= 1 && look == WATER_LOOK_FILL; dy++)
+            for (int dx = -1; dx <= 1; dx++) CHECK(empty[(y + dy) * 240 + x + dx] == COLOR_BG);
+          lit++; top = min(top, y); bottom = max(bottom, y);
+        }
+      if (look == WATER_LOOK_NUMBER) {
+        CHECK(lit > 20);
+        continue;
+      }
+      CHECK(lit >= before && (percent == 0) == (lit == 0));   // it only rises, and there is water from 1 %
+      before = lit;
+      if (percent) CHECK(bottom == DROP_WATER_Y + ICON_WATER_HEIGHT - 1 && top == bottom + 1 - dropWaterRows((uint8_t)percent));
+      if (percent == 100) CHECK(top == DROP_WATER_Y);
+    }
+  }
+
+  // Random levels, looks and blinking, with the steaming mode, the profile screen and the standby passing over: as a fresh screen
+  for (int round = 0; round < 300; round++) {
+    ScreenRig sc;
+    int16_t look = rand() % 2;
+    int8_t percent = -1;
+    bool none = false;
+    sc.begin(withLook(look));
+    sc.finishWelcome();
+    for (int step = 0; step < 25; step++) {
+      switch (rand() % 7) {
+        case 0: look = !look; sc.applySettings(withLook(look)); break;
+        case 1: none = !none; break;
+        case 2: sc.enterSteaming(); break;
+        case 3: if (sc.steaming()) sc.leaveSteaming(); break;
+        case 4: if (!sc.steaming()) sc.selectProfile(1); break;
+        case 5: if (!sc.steaming()) { sc.leaveProfileScreen(); sc.enterStandby(); run(sc, rand() % 40); sc.showWaterLevel(percent); sc.leaveStandby(); } break;
+        default: percent = (int8_t)(rand() % 102 - 1); break;
+      }
+      for (int i = rand() % 90; i >= 0; i--) { sc.showWaterLevel(percent); sc.showNoWater(none); run(sc, 1); }
+    }
+    if (sc.steaming()) sc.leaveSteaming();
+    sc.leaveProfileScreen();
+    sc.selectVolume();
+    for (int i = 0; i < 100; i++) { sc.showWaterLevel(percent); sc.showNoWater(false); run(sc, 1); }
+    settle(sc);
+    const Picture ref = dropAt(percent, look);
+    for (int y = ICON_DROP_Y; y < ICON_DROP_Y + ICON_DROP_HEIGHT; y++)
+      for (int x = ICON_DROP_X; x < ICON_DROP_X + ICON_DROP_WIDTH; x++) CHECK(pixel(x, y) == ref[y * 240 + x]);
+  }
 }
 
 static void selectTemperature(ScreenRig &sc) {
@@ -105,11 +200,14 @@ static void selectTemperature(ScreenRig &sc) {
 
 // What the machine tells the screen in every pass
 static void feed(ScreenRig &sc, const State &s) {
-  if (!s.ready) sc.showExtractionProgress(26, 19);
-  sc.showPressureGraph(curveOf(s), s.total);
+  sc.showVolumeInGrams(s.past ? s.pastGrams : s.weight != ScreenController::NO_WEIGHT);
+  sc.showWeight(s.past ? ScreenController::NO_WEIGHT : s.weight);
+  if (!s.ready) sc.showExtractionProgress(264, 19);
+  sc.showPressureGraph(curveOf(s), s.total, s.awaited);
   if (s.error) sc.showTemperatureError(); else sc.showLiveTemperature(t, s.celsius);
   sc.showHeaterState(s.heater);
   sc.showPressure(t, true, s.extracting, s.bar, s.valid);
+  sc.showWaterLevel(s.water);
 }
 
 // A fresh screen in the state: what the incremental drawing must give
@@ -119,16 +217,18 @@ static Picture fresh(const State &s) {
   sc.finishWelcome();
   if (!s.ready) sc.showExtractionStarted();
   if (s.temperatureSet) selectTemperature(sc);
+  if (s.past) sc.showPastCoffee(s.pastVolume, s.pastSeconds, s.pastGrams, s.pastNumber, s.pastProfile);
   feed(sc, s);
   run(sc, 1);
   settle(sc);
   return snapshot();
 }
 
-static uint16_t pixel(int x, int y) { return frameBuffer[y * 240 + x]; }
+static const int BOTTOM = GRAPH_Y + GRAPH_HEIGHT;   // the row under 0 bar
+static const int DOTS_Y = BOTTOM - 27;               // the row of the dotted line (9 bar)
 static bool inGraph(int x, int y) {   // its rectangle, cut by the circle
   return x >= GRAPH_X && x < GRAPH_X + GRAPH_WIDTH && y >= GRAPH_Y && y < GRAPH_Y + GRAPH_HEIGHT &&
-         (x - 119.5) * (x - 119.5) + (y - 119.5) * (y - 119.5) <= 110.0 * 110.0;
+         (x - 119.5) * (x - 119.5) + (y - 119.5) * (y - 119.5) <= CONTENT_RADIUS * CONTENT_RADIUS;
 }
 
 // The pixels of the graph: its scale, its room for the tail, its limits, what it leaves of the rest of the screen
@@ -136,10 +236,10 @@ static void graphPixels() {
   State s;
   s.graph = 1; s.samples = s.total = 60;       // 9 bar from side to side
   const Picture flat = fresh(s);
-  CHECK(inGraph(18, 79) && inGraph(221, 79) && !inGraph(17, 79) && inGraph(40, 44) && !inGraph(39, 44));
-  for (int x = 33; x <= 206; x++) {            // the circle at y = 52
-    CHECK(pixel(x, 80 - 27) == COLOR_ICON && pixel(x, 80 - 28) == COLOR_ICON);   // 3 px per bar from y = 80, 2 px thick
-    CHECK(pixel(x, 80 - 26) == COLOR_BG && pixel(x, 80 - 29) == COLOR_BG);
+  CHECK(inGraph(28, 90) && inGraph(211, 90) && !inGraph(27, 90) && !inGraph(120, 91) && inGraph(38, 55) && !inGraph(37, 55) && !inGraph(120, 54));
+  for (int x = 37; x <= 202; x++) {            // the circle at y = 63, and more
+    CHECK(pixel(x, BOTTOM - 27) == COLOR_ICON && pixel(x, BOTTOM - 28) == COLOR_ICON);   // 3 px per bar from the bottom, 2 px thick
+    CHECK(pixel(x, BOTTOM - 26) == COLOR_BG && pixel(x, BOTTOM - 29) == COLOR_BG);
   }
   s.graph = -1;
   const Picture without = fresh(s);
@@ -154,7 +254,7 @@ static void graphPixels() {
   const int end = GRAPH_X + GRAPH_WIDTH * 49 / 59 + 2;
   for (int x = end; x < GRAPH_X + GRAPH_WIDTH; x++)
     for (int y = GRAPH_Y; y < GRAPH_Y + GRAPH_HEIGHT; y++) {
-      const bool dot = inGraph(x, y) && y == 53 && (x - GRAPH_X) % 4 < 2;
+      const bool dot = inGraph(x, y) && y == DOTS_Y && (x - GRAPH_X) % 4 < 2;
       CHECK((pixel(x, y) != COLOR_BG) == dot);
     }
 
@@ -162,25 +262,102 @@ static void graphPixels() {
   fresh(s);
   CHECK(pixel(120, GRAPH_Y) == COLOR_ICON && pixel(120, GRAPH_Y - 1) == COLOR_BG);
 
+  // The setpoint: a grey area under its curve, down to 0 bar, with the samples of the coffee
+  const uint16_t GREY = mixColors(COLOR_BG, COLOR_TEXT, GRAPH_AREA_LEVEL), DOT = mixColors(COLOR_BG, COLOR_TEXT, GRAPH_DOTS_LEVEL);
+  CHECK(GREY == ((5 << 11) | (9 << 5) | 3));   // the 13 % validated on the screen
+  s.graph = 0; s.samples = s.total = 41;       // 0, 0.2 .. 8 bar, never the 9 bar asked for
+  s.setpoint = 1;
+  fresh(s);
+  for (int x = GRAPH_X; x < GRAPH_X + GRAPH_WIDTH; x++)
+    for (int y = GRAPH_Y; y < GRAPH_Y + GRAPH_HEIGHT; y++) {
+      if (!inGraph(x, y)) continue;
+      const double line = BOTTOM - 0.6 * (x + 0.5 - GRAPH_X) * 40 / GRAPH_WIDTH;   // 0.2 bar a sample, 3 px a bar
+      if (fabs(y + 0.5 - line) < 3) continue;
+      if (y == DOTS_Y) CHECK(pixel(x, y) == ((x - GRAPH_X) % 4 < 2 ? DOT : GREY));   // the dotted line over the area
+      else CHECK(pixel(x, y) == (y >= DOTS_Y ? GREY : COLOR_BG));
+    }
+  CHECK(pixel(120, BOTTOM - 12) == COLOR_ICON || pixel(120, BOTTOM - 13) == COLOR_ICON);   // the line over the area: 4 bar in the middle
+  // the pressure over its setpoint: the area under the line alone; its slope has a softened edge
+  s.graph = 1; s.setpoint = 0;
+  fresh(s);
+  int edge = 0;
+  for (int x = GRAPH_X; x < GRAPH_X + GRAPH_WIDTH; x++)
+    for (int y = DOTS_Y + 4; y < GRAPH_Y + GRAPH_HEIGHT; y++) {
+      if (!inGraph(x, y)) continue;
+      const double top = BOTTOM - 0.6 * (x + 0.5 - GRAPH_X) * 40 / GRAPH_WIDTH;
+      const uint16_t color = pixel(x, y);
+      if (y + 1.5 < top) CHECK(color == COLOR_BG);
+      else if (y - 0.5 > top) CHECK(color == GREY);
+      else edge += color != COLOR_BG && color != GREY;
+    }
+  CHECK(edge > 30);
+  // no setpoint before and after a phase: no grey there; it stops with the samples, before the room of the tail
+  {
+    static uint8_t part[60], high[60];
+    for (int i = 0; i < 60; i++) { part[i] = i >= 20 && i < 40 ? 60 : 0; high[i] = 90; }
+    PressureCurve curve;
+    curve.tenths = high; curve.setpoints = part; curve.count = 60;
+    drawPressureGraph(curve, 60, true);
+    const auto at = [](double sample, uint16_t total) { return GRAPH_X + (int)(GRAPH_WIDTH * sample / (total - 1)); };
+    for (int y = BOTTOM - 16; y < BOTTOM; y++) {
+      for (int x = GRAPH_X + 2; x < at(19, 60); x++) if (inGraph(x, y)) CHECK(pixel(x, y) == COLOR_BG);
+      for (int x = at(20, 60) + 1; x < at(39, 60); x++) CHECK(pixel(x, y) == GREY);
+      for (int x = at(40, 60) + 1; x < GRAPH_X + GRAPH_WIDTH - 2; x++) if (inGraph(x, y)) CHECK(pixel(x, y) == COLOR_BG);
+    }
+    curve.count = 30;   // stopped while it is regulated: the tail is to come
+    drawPressureGraph(curve, 60, false);
+    for (int y = BOTTOM - 16; y < BOTTOM; y++) {
+      for (int x = at(20, 60) + 1; x < at(29, 60) - 2; x++) CHECK(pixel(x, y) == GREY);
+      for (int x = at(29, 60) + 3; x < GRAPH_X + GRAPH_WIDTH; x++) if (inGraph(x, y)) CHECK(pixel(x, y) == COLOR_BG);
+    }
+  }
+  // without a pressure there is no graph, whatever the setpoint
+  s.graph = -1;
+  CHECK(differences(fresh(s), without) == 0);
+  s.setpoint = -1; s.graph = 2; s.samples = s.total = 180;
+
   // The drawing alone, over a screen of another color: every pixel inside the circle is written, not one elsewhere (the ring, the volume
-  // row). First over another graph, then over the rows: the zone of those is erased above and below, inside the ring too.
+  // row). First over another graph, then over the rows: the zone of those is erased whole, inside the ring too.
   const uint16_t OTHER = 0x1234;
   for (const bool eraseAround : {false, true}) {
     for (int i = 0; i < 240 * 240; i++) frameBuffer[i] = OTHER;
-    drawPressureGraph(curves[2], 180, 180, eraseAround);
+    State regulated = s;
+    regulated.setpoint = 3;
+    drawPressureGraph(curveOf(regulated), 180, eraseAround);
     for (int y = 0; y < 240; y++)
       for (int x = 0; x < 240; x++) {
-        const bool around = y >= COMPACT_ZONE_Y && y < COMPACT_ZONE_Y + COMPACT_ZONE_HEIGHT && (y < GRAPH_Y || y >= GRAPH_Y + GRAPH_HEIGHT) &&
-                           x >= COMPACT_ZONE_X && x < COMPACT_ZONE_X + COMPACT_ZONE_WIDTH;
+        const bool rows = y >= COMPACT_ZONE_Y && y < COMPACT_ZONE_Y + COMPACT_ZONE_HEIGHT &&
+                          x >= COMPACT_ZONE_X && x < COMPACT_ZONE_X + COMPACT_ZONE_WIDTH;
         const double r = hypot(x - 119.5, y - 119.5);
         if (inGraph(x, y)) CHECK(pixel(x, y) != OTHER);
-        else if (eraseAround && around && r < 110) CHECK(pixel(x, y) == COLOR_BG);
-        else if (!(eraseAround && around && r < 112)) CHECK(pixel(x, y) == OTHER);
+        else if (eraseAround && rows && r < 111) CHECK(pixel(x, y) == COLOR_BG);
+        else if (!(eraseAround && rows && r < 112)) CHECK(pixel(x, y) == OTHER);
       }
   }
 
   s.samples = s.total = 1;                     // a single sample makes no line: the temperature
   CHECK(differences(fresh(s), without) == 0);
+}
+
+// While another coffee is being read, then while the arc is still on the screen, the graph waits, and nothing may be written
+static void graphWaits() {
+  ScreenRig sc;
+  sc.begin(settings());
+  sc.finishWelcome();
+  State s;
+  s.extracting = true;
+  sc.showExtractionStarted();
+  for (int i = 0; i < 100; i++) { sc.showWaterSent(30, 0); feed(sc, s); run(sc, 1); }
+  const int arcX = 236, arcY = 119;            // on the ring, a quarter of a turn
+  CHECK(pixel(arcX, arcY) == COLOR_ICON);
+  s.extracting = false; s.graph = 1; s.samples = s.total = 60; s.awaited = true;
+  feed(sc, s); run(sc, 1);
+  for (int i = 0; i < 5; i++) { CHECK(sc.animating() && pixel(120, DOTS_Y - 1) != COLOR_ICON); feed(sc, s); run(sc, 1); }
+  sc.clearArc(); s.awaited = false; s.setpoint = 0;
+  feed(sc, s); run(sc, 1);
+  CHECK(sc.animating() && pixel(120, DOTS_Y - 1) != COLOR_ICON && pixel(arcX, arcY) != COLOR_ICON);   // the arc goes in this pass...
+  feed(sc, s); run(sc, 1);
+  CHECK(pixel(120, DOTS_Y - 1) == COLOR_ICON && !sc.animating());                                       // ...the graph comes in the next
 }
 
 // The graph is drawn at once and does not fade; the temperature row that comes back does
@@ -196,30 +373,67 @@ static void graphAndFades() {
   feed(sc, s);
   CHECK(sc.animating());                       // about to be drawn: no write of the data flash in this pass
   run(sc, 1);
-  CHECK(pixel(60, 53) == COLOR_ICON && pixel(190, 52) == COLOR_BG);
+  CHECK(pixel(60, DOTS_Y) == COLOR_ICON && pixel(190, DOTS_Y - 1) == COLOR_BG);
   s.samples = s.total = 54;
   feed(sc, s); run(sc, 1);
-  CHECK(pixel(190, 52) == COLOR_ICON);         // the tail
+  CHECK(pixel(190, DOTS_Y - 1) == COLOR_ICON);         // the tail
   for (int i = 0; i < 100; i++) { feed(sc, s); run(sc, 1); }
   CHECK(!sc.animating());
 
   sc.showReady(); s.ready = true; s.graph = -1;
   feed(sc, s); run(sc, 1);
   int line = 0, bright = 0;
-  for (int x = 90; x < 222; x++) for (int y = 44; y < 80; y++) line += pixel(x, y) != COLOR_BG;
+  for (int x = 90; x < 222; x++) for (int y = GRAPH_Y; y < BOTTOM; y++) line += pixel(x, y) != COLOR_BG;
   CHECK(line == 0 && sc.animating());          // erased in one pass, nothing of the row yet
   CHECK(pixel(ICON_THERMOMETER_X + 10, ICON_THERMOMETER_Y + 30) != COLOR_BG);   // its icon, which has no fade, is back
   for (int i = 0; i < 12; i++) { feed(sc, s); run(sc, 1); }
-  for (int x = 90; x < 206; x++) for (int y = 44; y < 80; y++) { line += pixel(x, y) != COLOR_BG; bright += pixel(x, y) == COLOR_TEXT; }
+  for (int x = 90; x < 206; x++) for (int y = GRAPH_Y; y < BOTTOM; y++) { line += pixel(x, y) != COLOR_BG; bright += pixel(x, y) == COLOR_TEXT; }
   CHECK(line > 0 && bright == 0);              // coming in
   settle(sc);
   CHECK(differences(snapshot(), fresh(s)) == 0);
+}
+
+// The name of the profile in use is at the top of the main screen, but over the graph of a past coffee, which has its two lines there
+// instead: from the pass in which one comes, nothing is left of the other.
+static bool topIs(const Picture &reference, int bottom) {   // the rows from the top of the zone to 'bottom', inside the ring
+  const Picture shown = snapshot();
+  return std::equal(shown.begin() + TOP_ZONE_Y * 240, shown.begin() + bottom * 240, reference.begin() + TOP_ZONE_Y * 240);
+}
+static void topOfTheScreen() {
+  beginDisplay(); drawTopName(profileAt(settings().profile).shortName);
+  const Picture name = snapshot();
+  beginDisplay(); drawPastCoffeeLines(245, "Const Flow");
+  const Picture lines = snapshot();
+
+  ScreenRig sc;
+  sc.begin(settings());
+  sc.finishWelcome();
+  CHECK(topIs(name, COMPACT_ZONE_Y) && !topIs(lines, COMPACT_ZONE_Y));
+  State s;
+  s.graph = 2; s.samples = s.total = 180;      // over 12 bar: up to the top of the graph
+  sc.showExtractionStarted();
+  feed(sc, s); run(sc, 1); settle(sc);
+  CHECK(topIs(name, GRAPH_Y));                 // a result: the name, and nothing between it and the graph
+
+  s.past = true; s.pastVolume = 364; s.pastSeconds = 28; s.pastNumber = 245; s.pastProfile = "Const Flow";
+  for (const bool extraction : {false, true}) {
+    sc.showPastCoffee(s.pastVolume, s.pastSeconds, s.pastGrams, s.pastNumber, s.pastProfile);
+    s.graph = 2; s.extracting = false;
+    feed(sc, s); run(sc, 1); settle(sc);
+    CHECK(topIs(lines, GRAPH_Y));
+    s.graph = -1; s.extracting = extraction;   // left for the rest screen, or for an extraction
+    if (extraction) sc.showExtractionStarted(); else sc.showReady();
+    feed(sc, s); run(sc, 1);
+    CHECK(topIs(name, COMPACT_ZONE_Y));
+  }
 }
 
 int main() {
   srand(7);
   makeCurves();
   graphPixels();
+  topOfTheScreen();
+  graphWaits();
   graphAndFades();
 
   // ---- the layouts: compact while something runs, the usual one at rest; the rows inside the round screen
@@ -230,7 +444,7 @@ int main() {
     sc.showLiveTemperature(t, 92.4);
     sc.showHeaterState(true);
     sc.showExtractionStarted();
-    sc.showExtractionProgress(26, 19);
+    sc.showExtractionProgress(264, 19);
     // the widest pressure texts: from 10.0 to 12.9 bar (the most the transducer reads), with their tenths
     for (int tenths = 100; tenths <= 129; tenths++) {
       t += 600;
@@ -246,13 +460,15 @@ int main() {
     CHECK(!sc.compact());
   }
 
+  waterInTheDrop();
+
   // ---- random histories against a fresh drawing
   for (int round = 0; round < 150; round++) {
     ScreenRig sc;
     sc.begin(settings());
     sc.finishWelcome();
     sc.showExtractionStarted();
-    sc.showExtractionProgress(26, 19);
+    sc.showExtractionProgress(264, 19);
     State s;
     for (int step = 0; step < 30; step++) {
       // a change of one thing at a time, PRESSURE_DISPLAY_MS and TEMPERATURE_DISPLAY_MS apart (each is drawn)
@@ -299,13 +515,15 @@ int main() {
           s.temperatureSet = false;
           s.extracting = !s.extracting;
           break;
-        case 1: s.bar = (rand() % 130) / 10.0f; break;
+        case 1: s.bar = (rand() % 130) / 10.0f; s.awaited = false; s.water = (int8_t)(rand() % 102 - 1); break;
         case 2: s.celsius = 85.0 + (rand() % 300) / 10.0; s.error = false; break;
         case 3: if (rand() % 3 == 0) s.error = true; break;
         case 4: s.heater = !s.heater; break;
         case 5: case 6: case 7:   // a result, with or without the room of its tail (something ran before it: the last one had gone)
           s.graph = -1; feed(sc, s);
           s.graph = rand() % 4; s.samples = 1 + rand() % 170; s.total = s.samples + (rand() % 2 ? 10 : 0);
+          s.setpoint = rand() % 5 - 1;
+          s.awaited = rand() % 2;
           break;
         case 8: s.samples = s.total; break;   // the tail is known
         case 9: s.graph = -1; break;
@@ -339,6 +557,7 @@ int main() {
       for (int i = 0; i < passes; i++) { feed(sc, s); run(sc, 1); }
     }
     sc.leaveProfileScreen();
+    s.awaited = false;
     for (int i = 0; i < 70; i++) { feed(sc, s); run(sc, 1); }   // the last values are taken (TEMPERATURE_DISPLAY_MS, PRESSURE_DISPLAY_MS)
     settle(sc);
     const Picture incremental = snapshot();
@@ -358,7 +577,69 @@ int main() {
   }
   CHECK(graphsCompared > 60);
 
-  // ---- the steaming screen: the pressure under STEAM, drawn again when it changes and as a fresh screen draws it
+  // ---- the past coffees: shown from the rest screen or over a result, one after the other (also two with as many samples), closed, an
+  // extraction or a flush started over one, the profile screen, the scale that comes and goes, a fault. At any moment, in the fades too.
+  int pastCompared = 0;
+  static const char *const PROFILES[] = {"Ascaso", "Const Flow", "Flat 6 bar", "Time", nullptr};   // (nullptr: a slot without a profile)
+  for (int round = 0; round < 600; round++) {
+    ScreenRig sc;
+    sc.begin(settings());
+    sc.finishWelcome();
+    State s;
+    s.ready = true;
+    const auto close = [&]() { s.past = false; s.graph = -1; s.awaited = false; };
+    for (int step = 0; step < 30; step++) {
+      switch (rand() % 12) {
+        case 0: case 1: case 2: case 3: case 4:   // another coffee: the graph of the last one waits for its reading, then the new values come
+          if (s.extracting) break;
+          sc.leaveProfileScreen();
+          if (s.past) { s.awaited = true; for (int i = rand() % 4; i > 0; i--) { feed(sc, s); run(sc, 1); } s.awaited = false; }
+          s.ready = s.past = true;
+          s.pastVolume = rand() % 3 ? 200 + rand() % 600 : 400; s.pastSeconds = rand() % 3 ? 10 + rand() % 90 : 0; s.pastGrams = rand() % 2;
+          s.pastNumber = rand() % 256; s.pastProfile = PROFILES[rand() % 5];
+          s.graph = rand() % 4; s.samples = rand() % 2 ? 60 : 2 + rand() % 178;
+          s.setpoint = rand() % 5 - 1;
+          s.total = s.samples;
+          sc.showPastCoffee(s.pastVolume, s.pastSeconds, s.pastGrams, s.pastNumber, s.pastProfile);
+          break;
+        case 5: case 6:   // closed: the rest screen (ScreenFeed: the unit and the weight first)
+          if (!s.past) break;
+          close(); feed(sc, s);
+          sc.showReady();
+          break;
+        case 7:   // an extraction, over it or not; or its end, with its result
+          if (!s.extracting) {
+            close(); s.extracting = true; s.ready = false;
+            sc.showExtractionStarted();
+          } else {
+            s.extracting = false; s.graph = rand() % 4; s.samples = s.total = 60; s.setpoint = rand() % 5 - 1;
+          }
+          break;
+        case 8:   // the profile screen, which closes it, and back
+          if (s.extracting) break;
+          if (s.past || !s.ready) { close(); feed(sc, s); sc.showReady(); s.ready = true; }
+          if (sc.profileScreen()) sc.leaveProfileScreen(); else sc.selectProfile(1);
+          break;
+        case 9: s.weight = rand() % 2 ? ScreenController::NO_WEIGHT : rand() % 600; break;
+        case 10: s.celsius = 85.0 + (rand() % 300) / 10.0; s.error = false; s.water = (int8_t)(rand() % 102 - 1); break;
+        default: if (rand() % 3 == 0) s.error = true; else s.heater = !s.heater; break;
+      }
+      const int passes = rand() % 3 ? 1 + rand() % 8 : 110;
+      for (int i = 0; i < passes; i++) { feed(sc, s); run(sc, 1); }
+    }
+    sc.leaveProfileScreen();
+    for (int i = 0; i < 70; i++) { feed(sc, s); run(sc, 1); }
+    settle(sc);
+    const Picture incremental = snapshot();
+    const int diff = differences(incremental, fresh(s));
+    if (diff != 0) printf("past coffees, round %d: %d pixels differ (past %d %u %u %d, graph %d %u, extracting %d, ready %d, weight %d, error %d)\n", round, diff, s.past,
+                          s.pastVolume, s.pastSeconds, s.pastGrams, s.graph, s.samples, s.extracting, s.ready, s.weight, s.error);
+    CHECK(diff == 0);
+    pastCompared += s.past && !s.error;
+  }
+  CHECK(pastCompared > 100);
+
+  // ---- the steaming screen: the pressure under the temperature, drawn again when it changes and as a fresh screen draws it
   {
     ScreenRig sc;
     sc.begin(settings());
@@ -385,50 +666,6 @@ int main() {
     ref.showPressure(t, true, false, 1.9f, true);
     settle(ref);
     CHECK(differences(incremental, snapshot()) == 0);
-  }
-
-  // ---- the blinking of the settings mode (not the compact top, but the same property): hidden = the row is gone (the background),
-  // shown again = what a fresh screen draws, for each parameter and after turns made while hidden
-  // turnAt: the turn made in the fade out, while hidden and in the fade in; the comparison is made at the natural end of a fade in
-  for (int parameter = 0; parameter < 4; parameter++)
-  for (int turnAt : {3, 12, 30, 60, 70}) {
-    ScreenRig sc;
-    sc.begin(settings());
-    sc.finishWelcome();
-    sc.showLiveTemperature(t, 92.4);
-    sc.showHeaterState(true);
-    run(sc, 1);
-    settle(sc);
-    const Picture rest = snapshot();
-    for (int i = 0; i < parameter; i++) sc.selectNextParameter();
-    settle(sc);
-    sc.setSettingsBlink(true);
-    int hiddenSeen = 0;
-    for (int i = 0; i < 300; i++) {
-      run(sc, 1);
-      if (sc.settingsRowHidden()) {
-        hiddenSeen++;
-        if (hiddenSeen == turnAt) sc.adjustActiveParameter(1);   // a turn while it blinks: shown at once with the new value
-      }
-    }
-    CHECK(hiddenSeen > 0);
-    while (sc.settingsRowHidden()) run(sc, 1);
-    settle(sc);
-    const Picture shown = snapshot();
-    // the reference: the same parameter selected and set, no blinking
-    ScreenRig ref;
-    ref.begin(settings());
-    ref.finishWelcome();
-    ref.showLiveTemperature(t, 92.4);
-    ref.showHeaterState(true);
-    run(ref, 1);
-    for (int i = 0; i < parameter; i++) ref.selectNextParameter();
-    if (hiddenSeen >= turnAt) ref.adjustActiveParameter(1);
-    settle(ref);
-    const int diff = differences(shown, snapshot());
-    if (diff) printf("settings blink, parameter %d: %d pixels differ\n", parameter, diff);
-    CHECK(diff == 0);
-    (void)rest;
   }
 
   // ---- the "Time" profile: the volume large at rest, the duration while it is set (settings mode): the incremental drawing
@@ -466,7 +703,7 @@ int main() {
     // into the settings mode and out of it: the two rows change size, and come back to what they were
     const Picture atRest = snapshot();
     for (int when : {1, 100, 700, 1300}) {
-      sc.setSettingsMode(true); sc.setSettingsBlink(true);
+      sc.setSettingsMode(true);
       CHECK(durationSizeFor(sc, PARAMETER_VOLUME) == TEXT_SIZE_LARGE);
       run(sc, when);
       sc.setSettingsMode(false);
@@ -501,6 +738,7 @@ int main() {
     CHECK(diff == 0);
   }
 
+  CHECK(unfinishedWindows() == 0);
   if (fails == 0) {
     printf("test_compact: ALL OK\n");
   }

@@ -16,20 +16,20 @@ static void L(const char*f,double a=0,int b=0,int c=0,int d=0){char s[80];snprin
 void beginDisplay(){} void showDisplay(){} void setBacklight(uint8_t){} void beginWelcome(){} void endWelcome(){} void showStandbyPicture(){} void drawIcons(){}
 void drawTemperature(double v,TextSize s){} void drawVolume(uint16_t v,TextSize s,PhaseTag g,bool r,uint8_t p){if(p==DISPLAY_ROLL_DONE)L("vol",v,s,g,r);}
 void drawDuration(uint16_t v,TextSize s,PhaseTag g,bool r,uint8_t p){if(p==DISPLAY_ROLL_DONE)L("dur",v,s,g,r);}
-void clearTemperature(){} void clearVolume(){L("clearVol");} void clearDuration(){L("clearDur");} void setTextBrightness(uint8_t){} void forgetField(uint8_t){} void repaintField(uint8_t){} void drawHeaterIndicator(bool,bool){} void drawPhaseTag(PhaseTag g,bool v){L("tag",0,g,v);} void drawDrop(bool v,uint8_t){L("drop",0,v);}   void drawTemperatureError(){L("temperr");}
-void drawFlowLimit(uint16_t v,bool r){L("limit",v,r);} void drawSteamIcon(){L("steamicon");} void drawSteamTag(bool c){L("steamtag",c);} void drawArcSegments(uint8_t,uint8_t){} void eraseArc(){} void drawArcTrack(){} void clearScreen(){L("clearscreen");} void drawSteamTemperature(double v,bool e){L("steam",v,e);}
+void clearTemperature(){} void clearVolume(){L("clearVol");} void clearDuration(){L("clearDur");} void setTextBrightness(uint8_t){} void forgetField(uint8_t){} void repaintField(uint8_t){} void drawHeaterIndicator(bool,bool){} void drawPhaseTag(PhaseTag g,bool v){L("tag",0,g,v);} void drawDrop(bool v,DropInside i,uint8_t n){L("drop",0,v,i,n);} uint8_t dropWaterRows(uint8_t p){return p;} void drawTopName(const char*,bool){}   void drawTemperatureError(){L("temperr");}
+void drawFlowLimit(uint16_t v,bool r){L("limit",v,r);} void drawSteamIcon(){L("steamicon");} void drawArc(const ArcLook*,uint8_t){} void eraseArc(){} void clearScreen(){L("clearscreen");} void drawSteamTemperature(double v,bool e){L("steam",v,e);}
 // "Off" / "Auto" are logged as the volume 0 / 1 with the tag PRE: the volume shows it as before
 void drawPreinfusionSetting(uint16_t v,bool r){drawVolume(v,TEXT_SIZE_LARGE,PHASE_TAG_PREINFUSION,r,DISPLAY_ROLL_DONE);}
 // The short name of a profile is logged as "name"
 void drawProfileName(const char*n,bool){calls.push_back(std::string("name(")+n+")");}
 void drawProfileTitle(){calls.push_back("profileTitle");}
-void drawProfileDots(uint8_t,uint8_t){} void drawProfileNumber(int16_t,uint8_t,uint8_t,int8_t,uint8_t){} void drawArcRing(uint8_t){}
-void drawPressureGraph(const uint8_t*,uint16_t,uint16_t,bool){}
+void drawProfileDots(uint8_t,uint8_t){} void drawProfileNumber(int16_t,uint8_t,uint8_t,int8_t,uint8_t){}
+void drawPressureGraph(const PressureCurve&,uint16_t,bool){} void drawPastCoffeeLines(uint8_t,const char*){}
 void drawCompactIcons(bool c){calls.push_back(c?"compact(1)":"compact(0)");}
 void drawCompactPressure(float b,bool v){char s[32];snprintf(s,sizeof s,"cpres(%.1f,%d)",b,v);calls.push_back(s);}
 void drawCompactTemperature(double c,bool e){char s[32];snprintf(s,sizeof s,"ctemp(%.1f,%d)",c,e);calls.push_back(s);}
 void drawCompactHeaterIndicator(bool v){calls.push_back(v?"cdot(1)":"cdot(0)");}
-void drawSteamPressure(float b,bool v,bool sh){char s[40];snprintf(s,sizeof s,"spres(%.1f,%d,%d)",b,v,sh);calls.push_back(s);}
+void drawSteamPressure(float b,bool v){char s[40];snprintf(s,sizeof s,"spres(%.1f,%d)",b,v);calls.push_back(s);}
 #define PUMP pins[4]
 #define VALVE pins[16]
 static bool has(const char*s){ for(auto&c:calls) if(c==s) return true; return false; }
@@ -102,9 +102,9 @@ int main(){
     sc.showPreinfusion(9,0); calls.clear(); sc.update(3); CHECK(calls.size()==1 && calls[0]=="vol(9,1,1,0)");   // number only
     sc.showPreinfusion(9,1); calls.clear(); sc.update(4); CHECK(calls.size()==1 && calls[0]=="dur(1,0,0,0)");   // elapsed time runs, no tag
     sc.showPreinfusionWait(0,5); calls.clear(); sc.update(5);
-    CHECK(has("vol(0,1,0,1)") && has("dur(5,0,2,1)"));                    // PRE tag gone (whole volume field), WAIT tag appears
+    CHECK(has("vol(0,1,9,1)") && has("dur(5,0,2,1)"));                    // PRE tag gone (whole volume field, in tenths: 9), WAIT tag appears
     sc.showPreinfusionWait(0,4); calls.clear(); sc.update(6); CHECK(calls.size()==1 && calls[0]=="dur(4,0,2,0)");
-    sc.showExtractionProgress(12,9); calls.clear(); sc.update(7); CHECK(has("vol(12,1,0,0)") && has("dur(9,0,0,1)"));
+    sc.showExtractionProgress(124,9); calls.clear(); sc.update(7); CHECK(has("vol(124,1,9,0)") && has("dur(9,0,0,1)"));
   }
   printf(fails?"%d FAIL\n":"ALL OK\n",fails); return fails!=0;
 }

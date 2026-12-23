@@ -23,6 +23,10 @@ int main() {
     CHECK(o.endReason == END_NONE && o.endPhase == 3 && !o.finishedNormally && !o.completed && !o.degraded && !o.settleCut);
     o.endedBy(END_USER, 1); CHECK(o.endReason == END_USER && o.endPhase == 1); }   // and the next reason is taken
 
+  // the whole and the tenths are each rounded once, from the volume: the whole of 36.46 is not the one of its 36.5
+  { ExtractionOutcome o; o.volumeMl = 36.46f; CHECK(o.wholeMl() == 36 && o.tenths() == 365);
+    o.volumeMl = 36.52f; CHECK(o.wholeMl() == 37 && o.tenths() == 365); o.volumeMl = 99.96f; CHECK(o.wholeMl() == 100 && o.tenths() == 1000); }
+
   // calibratable: ended normally, AUTO, enough in the cup, nothing that makes its loss unusual
   { CHECK(good().calibratable(false, false));
     CHECK(!good().calibratable(true, false));    // MANUAL

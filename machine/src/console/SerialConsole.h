@@ -17,6 +17,10 @@
         100 % asked 100 % | last answer 120 ms ago | operations 5310 lost 0 | bus recoveries 0 | resets 0 | silences 0"; the console
         only notes the letter (dimmerAsked()), the machine prints it
 
+    l   prints one line of the water level of the tank (drivers/WaterLevel.h), e.g. "WATER sensor 1 | level 72 % | distance 106 mm, last
+        107 mm | readings 310 lost 0" (-1: not known; sensor 0: none was detected at the start); the console only notes the letter
+        (waterAsked()), the machine prints it
+
     h   prints "HEAT <degrees C at the grouphead> <boiler 0/1>" ("-" without a valid temperature), for the button of the home page
         of the app; the console only notes the letter (heatAsked()), the machine prints it
 
@@ -25,8 +29,9 @@
         the console only notes the letter (pressureAsked()), the machine prints it
 
     e   prints one line of the filters of the encoder push (drivers/CJMCU111.h), e.g. "ENCODER pushes 3 | rejected after turn 12 |
-        rejected gb 5": short pushes accepted, pushes rejected for starting less than ENCODER_PUSH_AFTER_TURN_MS after a turn, pushes
-        cancelled by a move of Gb, since the last e; then starts the counters again. The console only notes the letter (encoderAsked()),
+        rejected gb 5 | holds refused 2": short pushes accepted, pushes rejected for starting less than ENCODER_PUSH_AFTER_TURN_MS after a
+        turn, pushes cancelled by a move of Gb, presses of 30 ms or more that could not become a hold (no arc, no long push) because the
+        knob was turning just before, since the last e; then starts the counters again. The console only notes the letter (encoderAsked()),
         the machine prints it
 
     c   the calibration of the pressure (pump/PressureCalibration.h), a LINE, only at rest: "c zero" takes the zero of the transducer
@@ -96,6 +101,9 @@ class SerialConsole {
     // True once after the letter d was received
     bool dimmerAsked() { const bool asked = dimmerAsked_; dimmerAsked_ = false; return asked; }
 
+    // True once after the letter l was received
+    bool waterAsked() { const bool asked = waterAsked_; waterAsked_ = false; return asked; }
+
     // True once after the letter b was received
     bool pressureAsked() { const bool asked = pressureAsked_; pressureAsked_ = false; return asked; }
 
@@ -154,6 +162,7 @@ class SerialConsole {
 
   private:
     bool dimmerAsked_ = false;
+    bool waterAsked_ = false;
     bool pressureAsked_ = false;
     bool encoderAsked_ = false;
     bool heatAsked_ = false;

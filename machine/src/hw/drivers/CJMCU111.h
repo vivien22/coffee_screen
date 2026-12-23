@@ -21,8 +21,14 @@
     held does not cut one push in two;
   - Gb does not move between the press and ENCODER_PUSH_GB_QUIET_MS after the release: a move of Gb means that the knob is turning;
   - it does not start less than ENCODER_PUSH_AFTER_TURN_MS after a detent: a turn stopped half way through the next detent looks like
-    a push. A long push is not concerned: holding the button that long is deliberate.
+    a push.
   The pushes that the last two reject are counted, to tune them on the machine (takeStats(), console letter e).
+
+  THE HOLD (its progress, and the long push at its end) is given while the button is down: what Gb does after the release is not known
+  yet. So the two filters are applied to what comes before the press: no detent for ENCODER_PUSH_AFTER_TURN_MS, and no move of Gb for
+  ENCODER_PUSH_GB_QUIET_MS. Else the press is no hold until its release, however long it lasts: a knob left between two detents stays
+  there, and would become a long push if the time started to count later. What no filter can tell from a push is a FIRST detent to the
+  left, from rest, that stops half way: only the move of Gb that follows says so, and ends the hold.
 
   INTERRUPTS AND POLL. The interrupt routine follows the edges with their exact time, so that a turn is not missed while the loop is
   busy. update() and read() also look at the lines at each call, because an interrupt can be lost. What only the poll has seen is
@@ -63,7 +69,8 @@ class CJMCU111 {
     bool update(byte &left, byte &right, PushEvent &event);
 
     // How long (ms) the button has been held toward a long push, as of the last update(), longPushMs at most: 0 when it is not held or
-    // not sure yet, and 0 from the long push to the release. For the arc that fills during the hold.
+    // not sure yet, 0 when the knob was turning just before, and 0 from the long push to the release. For the arc that fills during the
+    // hold.
     unsigned long holdProgressMs() const { return holdMs_; }
 
     // When (millis()) the button was pressed for the last event given by update(), the first press for a double push. An event comes
@@ -74,7 +81,9 @@ class CJMCU111 {
     // soon after a detent, and those cancelled by a move of Gb (the press had lasted 30 ms: the start of a left turn is not one)
     static void takeStats(unsigned long &accepted, unsigned long &rejectedAfterTurn, unsigned long &rejectedGb);
 
-    // The same as a line for the console, "ENCODER pushes 3 | rejected after turn 12 | rejected gb 5". Returns its length.
+    // The same as a line for the console, "ENCODER pushes 3 | rejected after turn 12 | rejected gb 5 |
+    // holds refused 2". Returns its length. The last one: the presses of 30 ms or more that could not become a hold (a short push
+    // rejected after a turn is one of them too).
     static size_t takeStatusLine(char *line, size_t size);
 
     // --- The raw reading, not to be mixed with update() ---
@@ -108,7 +117,7 @@ class CJMCU111 {
     struct Hold {
       bool possible;            // a press is in progress, or a push waits for the quiet time of Gb: a push may still come
       unsigned long pressMs;    // when that one was pressed
-      unsigned long heldMs;     // how long the button has been held toward a long push; 0: not held, not sure, or already given
+      unsigned long heldMs;     // how long the button has been held toward a long push; 0: not held, not sure, refused, or already given
       bool longDue;             // the long push is to be given
     };
 
@@ -136,7 +145,7 @@ class CJMCU111 {
     static void observe(Observer observer, unsigned long now);     // look at the lines, follow what changed
     static void followRotation(uint8_t before, uint8_t lines, unsigned long now);
     static void followGa(uint8_t lines, Observer observer, unsigned long now);
-    static void startPress(unsigned long now);
+    static void startPress(unsigned long now);                     // (here it is decided whether it may become a hold)
     static void cancelByGb(unsigned long now);
     static void settle(unsigned long now);                         // the delays after a release
     static void queuePush(unsigned long pressMs, unsigned long releaseMs, bool afterTurn);
@@ -158,12 +167,14 @@ class CJMCU111 {
     static volatile byte left_;                   // the detents that the loop has not read
     static volatile byte right_;
     static volatile unsigned long detentMs_;      // the last detent
+    static volatile unsigned long gbMovedMs_;     // the last move of Gb: a turn, even one that gives no detent
 
     static volatile PressState press_;
     static volatile bool confirmed_;              // the press has been seen to last kPressStableMs
     static volatile bool seenDown_;               // a poll has seen the press still down after kSeenDownMs
     static volatile bool longGiven_;              // its long push was given: the release gives nothing
     static volatile bool afterTurn_;
+    static volatile bool holdRefused_;            // the knob was turning just before: no progress and no long push until the release
     static volatile unsigned long pressMs_;
     static volatile unsigned long releaseMs_;
 
@@ -183,6 +194,7 @@ class CJMCU111 {
     static volatile unsigned long accepted_;
     static volatile unsigned long rejectedAfterTurn_;
     static volatile unsigned long rejectedGb_;
+    static volatile unsigned long holdsRefused_;
 
     // ---------- The loop only ----------
     const uint8_t pinGa_;

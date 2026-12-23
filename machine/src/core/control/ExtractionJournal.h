@@ -43,16 +43,20 @@ class ExtractionJournal : public JournalWrites {
     // The extraction paused this long (no water): the curve goes on after it, without it
     void skipCurve(uint32_t ms) { recorder_.skip(ms); }
 
-    // The pressure of the extraction in progress or of the last one, for the screen. Empty after one that is not journalled ("Manual",
+    // The pressure of the extraction in progress or of the last one, and its setpoint, for the screen. Empty after one that is not journalled ("Manual",
     // "Time"): the buffer still holds the curve of an OLDER extraction then, which must not pass for this one.
     PressureCurve pressureCurve() const {
       PressureCurve curve;
       if (curveIsOfLast_) {
         curve.tenths = recorder_.pressures();
+        curve.setpoints = recorder_.setpoints();
         curve.count = recorder_.count();
       }
       return curve;
     }
+
+    // The number of the line of the last extraction, once it is in the journal; -1 otherwise, and after one that is not journalled
+    int16_t lastSequence() const { return curveIsOfLast_ && !waiting_ && !writePending_ ? sequence_ : -1; }
 
     // The extraction started waits for its line
     bool waiting() const { return waiting_; }

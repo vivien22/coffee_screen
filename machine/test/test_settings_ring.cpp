@@ -1,0 +1,533 @@
+// The ring of the settings mode (decided by the user 2026-12-23): one part per parameter in the navigation, the one of the parameter reached
+// lit, at once, and in the edit a gauge of the value that grows from 0 and glides to each change. Read from the pixels: the real ScreenController and
+// the real display draw into the frame buffer of the GFX stub. Checked too: the counts and the parts the editor gives (its cycle, its
+// limits), and that the ring drawn step by step is the one a fresh screen draws.
+#include <algorithm>
+#include <cmath>
+#include <cstdio>
+#include <string>
+#include <vector>
+#include "src/common/config/Config.h"
+#include "src/user/display/ScreenController.h"
+#include "ScreenRig.h"   // the screen with the editor of the machine
+#include "ScreenControllerTestAccess.h"   // drawNewScreen()
+#include "src/user/display/Layout.h"
+#include "src/user/display/DisplayText.h"
+#include "TestSupport.h"
+
+uint16_t frameBuffer[240 * 240];
+
+static Settings settings(uint8_t slot = 0) {
+  Settings s = {}; s.profile = profileIndexOfSlot(slot);
+  s.temperature = 93;
+  s.volume = 40;
+  s.preinfusion = 10;
+  s.preinfusionWait = 5;
+  s.flush = 5;
+  s.warm = 60;
+  s.timeSeconds = 30;
+  s.loss = DEFAULT_LOSS_ML;
+  return s;
+}
+
+static void ready(ScreenRig &sc) {
+  sc.begin(settings());
+  sc.finishWelcome();
+  sc.showLiveTemperature(0, 92.4);
+  t += 2000;
+  sc.update(t);
+}
+
+static void pass(ScreenRig &sc, int count = 1) {
+  for (int i = 0; i < count; i++) {
+    t += 5;
+    sc.update(t);
+  }
+}
+
+// The most one pass may draw in the settings mode, its entry and its exits (a pass of 62 ms was measured on the board on 2026-12-23: the
+// exit erased the whole ring in the pass that draws the three rows again). On the board a window costs about as much as 50 pixels. The ring
+// that changes as a whole is alone in its pass, and in one drawing: each goes through all the pixels of the ring (13 of them, one per part, made
+// a pass of 86.6 ms on the board); the rows are drawn in the others, with the few slices of the gauge.
+static const long RING_PIXELS_MAX = 8000, RING_WINDOWS_MAX = 620;
+static const long ROWS_PIXELS_MAX = 18000, ROWS_WINDOWS_MAX = 260;
+
+// The slices of the ring as the eye sees them, from the pixel in the middle of each: '#' lit, '-' faint, ' ' the background, '?' anything else
+static std::string ring() {
+  static uint16_t faint = 0;
+  if (faint == 0) {   // the look of the faint circle, taken from the circle itself
+    const std::vector<uint16_t> screen(frameBuffer, frameBuffer + 240 * 240);
+    ArcLook looks[ARC_SEGMENTS];
+    std::fill(looks, looks + ARC_SEGMENTS, ARC_FAINT);
+    drawArc(looks);
+    faint = frameBuffer[(int)(120 - (ARC_OUTER_RADIUS - ARC_WIDTH / 2)) * 240 + 120];
+    std::copy(screen.begin(), screen.end(), frameBuffer);
+  }
+  std::string slices;
+  for (int k = 0; k < ARC_SEGMENTS; k++) {
+    const double angle = (k + 0.5) * 2 * 3.14159265358979 / ARC_SEGMENTS, radius = ARC_OUTER_RADIUS - ARC_WIDTH / 2;
+    const uint16_t pixel = frameBuffer[(int)floor(120 - radius * cos(angle)) * 240 + (int)floor(120 + radius * sin(angle))];
+    slices += pixel == COLOR_ICON ? '#' : pixel == faint ? '-' : pixel == COLOR_BG ? ' ' : '?';
+  }
+  return slices;
+}
+
+// Every pixel of the ring, edges included
+static std::vector<uint16_t> ringPixels() {
+  std::vector<uint16_t> pixels;
+  for (int y = 0; y < 240; y++) {
+    for (int x = 0; x < 240; x++) {
+      if (hypot(x + 0.5 - 120.0, y + 0.5 - 120.0) > ARC_OUTER_RADIUS - ARC_WIDTH - 0.5) pixels.push_back(frameBuffer[y * 240 + x]);
+    }
+  }
+  return pixels;
+}
+
+// The rows, inside the ring
+static std::vector<uint16_t> rowsPixels() {
+  std::vector<uint16_t> pixels;
+  for (int y = 40; y < 200; y++) pixels.insert(pixels.end(), frameBuffer + y * 240 + 50, frameBuffer + y * 240 + 190);
+  return pixels;
+}
+
+static int changed(const std::string &a, const std::string &b) {
+  int n = 0;
+  for (size_t i = 0; i < a.size(); i++) n += a[i] != b[i];
+  return n;
+}
+
+static std::string repeated(char c, int n) { return std::string(n, c); }
+
+
+// Long enough for the longest glide and for the fade of a part and of a row
+static void settle(ScreenRig &sc) { pass(sc, (NAVIGATION_SETTLE_MS + FADE_OUT_MS + FADE_IN_MS) / 5 + 5); }
+
+int main() {
+  // ---- the parts, for every count: they follow each other from 12 o'clock, one slice of background after each, equal to a slice
+  for (int count = 1; count <= PARAMETER_COUNT; count++) {
+    for (int place = 0; place < count; place++) {
+      ScreenRig sc;
+      ready(sc);
+      sc.setSettingsMode(true);
+      sc.showSettingsParts(count, place);
+      settle(sc);
+
+      const std::string slices = ring();
+      int at = 0, shortest = ARC_SEGMENTS, longest = 0;
+      for (int part = 0; part < count; part++) {
+        const char look = part == place ? '#' : '-';
+        int length = 0;
+        while (at < ARC_SEGMENTS && slices[at] == look) { at++; length++; }
+        CHECK(at < ARC_SEGMENTS && slices[at] == ' ');   // the gap
+        at++;
+        shortest = length < shortest ? length : shortest;
+        longest = length > longest ? length : longest;
+      }
+      CHECK(at == ARC_SEGMENTS && longest - shortest <= 1);
+    }
+  }
+
+  // ---- the gauge: the whole circle, without a gap
+  for (int part : {0, 1, 250, 500, 533, 999, SETTINGS_GAUGE_FULL}) {
+    ScreenRig sc;
+    ready(sc);
+    sc.setSettingsMode(true);
+    sc.showSettingsGauge(part);
+    settle(sc);
+    const int lit = (int)floor((double)part * ARC_SEGMENTS / SETTINGS_GAUGE_FULL + 0.5);
+    CHECK(ring() == repeated('#', lit) + repeated('-', ARC_SEGMENTS - lit));
+  }
+
+  // ---- the editor: how many parameters, the place of the selected one, by profile; CAL is one more, right after the volume
+  {
+    struct { uint8_t slot; int count; } cases[] = {{0, 7}, {2, 3}, {3, 4}};   // "Ascaso", "Manual" (warm, flush, temperature), "Time"
+    for (auto &c : cases) {
+      ParameterEditor editor;
+      editor.begin(settings(c.slot));
+      CHECK(editor.cycleCount() == c.count);
+      if (!editor.volumeAvailable()) editor.select(editor.next());
+      for (int place = 0; place < 2 * c.count; place++) {   // twice round
+        CHECK(editor.cyclePlace() == place % c.count);
+        editor.select(editor.next());
+      }
+      editor.offerCalibration(38);
+      CHECK(editor.cycleCount() == c.count + 1);
+    }
+    ParameterEditor editor;
+    editor.begin(settings());
+    editor.offerCalibration(38);
+    editor.select(editor.next());
+    CHECK(editor.active() == PARAMETER_CALIBRATION && editor.cyclePlace() == 1);
+    editor.withdrawCalibration();
+    editor.select(PARAMETER_PREINFUSION);
+    CHECK(editor.cycleCount() == 7 && editor.cyclePlace() == 1);
+    while (editor.adjust(-1, false)) {}   // the pre-infusion off: no wait
+    CHECK(editor.cycleCount() == 6);
+  }
+
+  // ---- the gauge of each parameter: empty at the lowest value adjust() gives, full at the highest, and never back on the way up
+  for (uint8_t slot : {0, 3}) {
+    for (int p = 0; p < PARAMETER_COUNT; p++) {
+      ParameterEditor editor;
+      editor.begin(settings(slot));
+      editor.offerCalibration(38);
+      editor.select((ActiveParameter)p);
+      while (editor.adjust(-1, false)) {}
+      CHECK(editor.gaugePart() == 0);
+      int last = 0, clicks = 0;
+      while (editor.adjust(1, false)) {
+        CHECK(editor.gaugePart() > last);   // each click is seen
+        last = editor.gaugePart();
+        clicks++;
+      }
+      CHECK(clicks > 0 && last == SETTINGS_GAUGE_FULL);
+    }
+  }
+  {
+    ParameterEditor editor;
+    editor.begin(settings());
+    const auto partAt = [&](ActiveParameter parameter, int16_t Settings::*field, int16_t value) {
+      Settings s = settings();
+      s.*field = value;
+      editor.replace(s);
+      editor.select(parameter);
+      return editor.gaugePart();
+    };
+    CHECK(partAt(PARAMETER_VOLUME, &Settings::volume, 33) == 333);
+    CHECK(partAt(PARAMETER_WARM, &Settings::warm, 65) == 500);                                    // 30 to 100 ml
+    CHECK(partAt(PARAMETER_FLOW_LIMIT, &Settings::flowLimit, 20) == 250);                         // 2.0 of 8.0 ml/s
+    CHECK(partAt(PARAMETER_PREINFUSION, &Settings::preinfusion, PREINFUSION_AUTO) == 1000 / 51);  // the first notch after Off
+    // the temperature of the coffee stays between its limits, however fast the turn; the steaming one does not have them
+    CHECK(partAt(PARAMETER_TEMPERATURE, &Settings::temperature, 93) == 533);
+    CHECK(editor.adjust(20, false) && editor.settings().temperature == BREWING_TEMPERATURE_MAX && !editor.adjust(1, false));
+    CHECK(editor.adjust(-40, false) && editor.settings().temperature == BREWING_TEMPERATURE_MIN && !editor.adjust(-1, false));
+    CHECK(partAt(PARAMETER_TEMPERATURE, &Settings::steamingTemperature, 135) == 533);
+    CHECK(editor.adjust(50, true) && editor.settings().steamingTemperature == TEMPERATURE_MAX && editor.settings().temperature == 93);
+    CHECK(editor.adjust(-90, true) && editor.settings().steamingTemperature == 60 && editor.settings().temperature == 93);
+  }
+
+  // ---- a click of the navigation: in one pass, the two parts concerned only
+  {
+    ScreenRig sc;
+    ready(sc);
+    sc.setSettingsMode(true);
+    sc.showSettingsParts(7, 2);
+    settle(sc);
+    const std::string before = ring();
+    sc.showSettingsParts(7, 3);
+    pass(sc);
+    CHECK(ring().substr(3 * ARC_SEGMENTS / 7, 33) == repeated('#', 33));   // the new part is lit at once
+    settle(sc);
+    const std::string after = ring();
+    const int first = 2 * ARC_SEGMENTS / 7, last = 4 * ARC_SEGMENTS / 7;
+    CHECK(after.substr(0, first) == before.substr(0, first) && after.substr(last) == before.substr(last));
+    CHECK(abs(std::count(after.begin(), after.end(), '#') - std::count(before.begin(), before.end(), '#')) <= 1 && after != before);
+    sc.showSettingsParts(7, 2);
+    settle(sc);
+    CHECK(ring() == before);
+  }
+
+  // ---- the entry: the ring filled by the hold becomes the parts in one pass; the exit erases it in one pass, from the parts and from a gauge;
+  // an extraction started from the mode has its arc right after
+  {
+    ScreenRig sc;
+    ready(sc);
+    const std::vector<uint16_t> none = ringPixels();
+    sc.showHoldArc(0.95f);
+    pass(sc, 40);
+    CHECK(ring() == repeated('#', 228) + repeated('-', 12));
+    sc.clearHoldArc();
+    sc.setSettingsMode(true);
+    sc.showSettingsParts(7, 0);
+    pass(sc);
+    const std::string parts = ring();
+    CHECK(std::count(parts.begin(), parts.end(), ' ') == 7 && std::count(parts.begin(), parts.end(), '#') == 33);
+    sc.setSettingsMode(false);
+    pass(sc);
+    CHECK(ringPixels() == none);
+
+    sc.setSettingsMode(true);
+    sc.showSettingsParts(7, 0);
+    settle(sc);
+    CHECK(ring() == parts);
+    sc.showSettingsGauge(700);
+    pass(sc, 20);   // in the middle of a glide
+    sc.setSettingsMode(false);
+    sc.showArcProgress(0.04f);
+    pass(sc);
+    CHECK(ringPixels() == none);
+    pass(sc);
+    CHECK(ring() == repeated('#', 9) + repeated('-', ARC_SEGMENTS - 9));
+  }
+
+  // ---- a click: the new part is lit at once, the one that was left fades out from full brightness, alone, and never in the pass of a frame of a row
+  {
+    const auto brightness = [](int slice) {   // the green of the pixel in the middle of a slice, in the 64 levels of the screen
+      const double angle = (slice + 0.5) * 2 * 3.14159265358979 / ARC_SEGMENTS, radius = ARC_OUTER_RADIUS - ARC_WIDTH / 2;
+      return (frameBuffer[(int)floor(120 - radius * cos(angle)) * 240 + (int)floor(120 + radius * sin(angle))] >> 5) & 0x3F;
+    };
+    ScreenRig sc;
+    ready(sc);
+    sc.setSettingsMode(true);
+    sc.showSettingsRing(false);
+    settle(sc);
+    const int lit = brightness(10), faint = brightness(50);
+
+    for (int click = 0; click < 7; click++) {
+      const int old = (2 * sc.editor.cyclePlace() + 1) * ARC_SEGMENTS / sc.editor.cycleCount() / 2;   // the middle of the part that is left
+      sc.moveSelection(1);
+      sc.showSettingsRing(false);
+      const int count = sc.editor.cycleCount(), place = sc.editor.cyclePlace();
+      const int first = place * ARC_SEGMENTS / count, last = (place + 1) * ARC_SEGMENTS / count, middle = (first + last) / 2;
+      pass(sc);
+      const unsigned long start = t;
+      int oldBefore = brightness(old), frames = 0;
+      CHECK(brightness(middle) == lit && oldBefore == lit);
+      unsigned long partOver = 0, lastFrame = start;
+      int lastStep = lit;
+      while (t - start < SETTINGS_RING_FADE_MS + 200) {
+        const std::vector<uint16_t> text = rowsPixels(), circle = ringPixels();
+        screenTraffic() = ScreenTraffic();
+        pass(sc);
+        CHECK(brightness(middle) == lit && !(ringPixels() != circle && rowsPixels() != text));
+        for (int part = 0; part < count; part++) {
+          if (part != place && part != (place + count - 1) % count) CHECK(ring()[part * ARC_SEGMENTS / count + 5] == '-');
+        }
+        const int oldNow = brightness(old);
+        CHECK(oldNow <= oldBefore);
+        CHECK(screenTraffic().bursts <= 1 || ringPixels() == circle);
+        if (oldNow != oldBefore) {   // no pause and no jump, up to the end: a step every frame, none larger than the one before
+          CHECK(t - lastFrame <= FADE_FRAME_MS + 10 && oldBefore - oldNow <= lastStep + 1);
+          lastStep = oldBefore - oldNow;
+          lastFrame = t;
+        }
+        oldBefore = oldNow;
+        frames += ringPixels() != circle;
+        if (oldNow == faint && partOver == 0) partOver = t - start;
+        if (oldNow != faint) CHECK(sc.animating());   // (no writing of the data flash meanwhile)
+      }
+      CHECK(ring().substr(first, last - 1 - first) == repeated('#', last - 1 - first));
+      CHECK(frames >= 5 && frames <= 20 && oldBefore == faint && partOver >= SETTINGS_RING_FADE_MS / 2);
+      CHECK(partOver <= SETTINGS_RING_FADE_MS);
+    }
+
+    // a fast turn: the part reached is lit, the one just left is in its fade, all the others are faint
+    for (int click = 0; click < 20; click++) {
+      sc.moveSelection(1);
+      sc.showSettingsRing(false);
+      pass(sc, 8);
+      const std::string slices = ring();
+      const int count = sc.editor.cycleCount(), place = sc.editor.cyclePlace();
+      for (int part = 0; part < count; part++) {
+        const bool left = part == (place + count - 1) % count;
+        CHECK(slices[part * ARC_SEGMENTS / count + 5] == (part == place ? '#' : left ? '?' : '-'));
+      }
+    }
+    settle(sc);
+    CHECK(ring().find('?') == std::string::npos);
+
+    // back in the middle of a fade: that part is lit at once, and the other one fades from full brightness
+    const auto middleOf = [&](int part) { const int count = sc.editor.cycleCount(); return (2 * (part % count) + 1) * ARC_SEGMENTS / count / 2; };
+    const int from = sc.editor.cyclePlace();
+    sc.moveSelection(1);
+    sc.showSettingsRing(false);
+    pass(sc, 30);
+    CHECK(brightness(middleOf(from)) > faint && brightness(middleOf(from)) < lit);
+    sc.moveSelection(-1);
+    sc.showSettingsRing(false);
+    pass(sc);
+    CHECK(brightness(middleOf(from)) == lit && brightness(middleOf(from + 1)) == lit);
+    settle(sc);
+    CHECK(brightness(middleOf(from)) == lit && brightness(middleOf(from + 1)) == faint);
+  }
+
+  // ---- the gauge: the faint circle at once and nothing lit when an edit starts, then up to the value in SETTINGS_RING_GLIDE_MS; the same time
+  // for each change, from where it is, both ways, whatever the length of a pass
+  {
+    const auto lit = [] { const std::string now = ring(); return (int)std::count(now.begin(), now.end(), '#'); };
+    const auto gauge = [](int slices) { return repeated('#', slices) + repeated('-', ARC_SEGMENTS - slices); };
+    for (int passMs : {1, 5, 10}) {
+      ScreenRig sc;
+      ready(sc);
+      sc.setSettingsMode(true);
+      const auto go = [&](int target, unsigned long ms) {   // towards "target" slices, for that time at most; returns the time it took
+        sc.showSettingsGauge(target * SETTINGS_GAUGE_FULL / ARC_SEGMENTS);
+        const unsigned long start = t;
+        while (lit() != target && t - start < ms) {
+          const int before = lit();
+          t += passMs;
+          sc.update(t);
+          CHECK(ring() == gauge(lit()));   // one arc from 12 o'clock at any moment
+          CHECK(abs(lit() - before) <= ARC_SEGMENTS_PER_UPDATE && (lit() - before) * (target - before) >= 0);
+        }
+        return (int)(t - start);
+      };
+      const auto onTime = [&](int took) { return took <= (int)SETTINGS_RING_GLIDE_MS + passMs && took >= (int)SETTINGS_RING_GLIDE_MS - passMs; };
+
+      for (int target : {120, 216}) {   // each edit starts from 0
+        sc.showSettingsParts(7, 2);
+        pass(sc);
+        sc.showSettingsGauge(target * SETTINGS_GAUGE_FULL / ARC_SEGMENTS);
+        sc.update(t);
+        CHECK(ring() == gauge(0));
+        CHECK(onTime(go(target, 2000)));
+      }
+      CHECK(onTime(go(24, 2000)));
+      CHECK(onTime(go(30, 2000)));
+      CHECK(onTime(go(29, 2000)));
+      go(210, 100);
+      const int middle = lit();
+      CHECK(abs(middle - 29 - 181 * 100 / (int)SETTINGS_RING_GLIDE_MS) <= 10);
+      CHECK(onTime(go(24, 2000)));                    // turned back in the middle: from there
+      t += 60000;
+      sc.update(t);
+      CHECK(onTime(go(120, 2000)));                   // after a rest of any length, no jump
+      sc.showSettingsGauge(SETTINGS_GAUGE_FULL);
+      t += 400;                                       // a very long pass in a glide: its share only
+      sc.update(t);
+      CHECK(lit() == 120 + ARC_SEGMENTS_PER_UPDATE);
+    }
+  }
+
+  // ---- over a result with its graph: the mode is entered, the temperature reached (its row takes the place of the graph), the mode left. The
+  // ring goes first, the graph never meets it, and the screen ends as it was
+  for (int steps : {0, -1, 2}) {
+    ScreenRig sc;
+    ready(sc);
+    static uint8_t tenths[60];
+    PressureCurve curve;
+    curve.tenths = tenths;
+    for (curve.count = 0; curve.count < 60; curve.count++) tenths[curve.count] = curve.count < 50 ? curve.count * 2 : 20;
+    sc.showPressureGraph(curve, curve.count);
+    pass(sc, 400);
+    const std::vector<uint16_t> rest(frameBuffer, frameBuffer + 240 * 240);
+    CHECK(ring() == repeated(' ', ARC_SEGMENTS));
+    sc.setSettingsMode(true);
+    if (steps != 0) sc.moveSelection(steps);
+    for (int i = 0; i < 400; i++) {
+      sc.showSettingsRing(false);
+      pass(sc);
+    }
+    CHECK(rest != std::vector<uint16_t>(frameBuffer, frameBuffer + 240 * 240));
+    sc.setSettingsMode(false);
+    sc.selectVolume();
+    pass(sc);
+    CHECK(ring() == repeated(' ', ARC_SEGMENTS));
+    pass(sc, 400);
+    CHECK(rest == std::vector<uint16_t>(frameBuffer, frameBuffer + 240 * 240));
+
+    // an arc that ends with a new graph (a flush, an extraction): erased first, in one pass, the graph in a later one
+    sc.showArcProgress(0.8f);
+    pass(sc, 60);
+    const auto graphPixels = [] { return std::vector<uint16_t>(frameBuffer + GRAPH_Y * 240, frameBuffer + (GRAPH_Y + GRAPH_HEIGHT) * 240); };
+    sc.clearArc();
+    tenths[10] = 90;
+    curve.count = 59;
+    sc.showPressureGraph(curve, 60);
+    const std::vector<uint16_t> before = graphPixels();
+    pass(sc);
+    CHECK(ring() == repeated(' ', ARC_SEGMENTS));
+    bool same = true;   // (the ring crosses these lines: only what is inside it counts)
+    const std::vector<uint16_t> after = graphPixels();
+    for (size_t i = 0; i < after.size(); i++) same = same && (after[i] == before[i] || hypot(i % 240 - 119.5, i / 240 + GRAPH_Y - 119.5) > CONTENT_RADIUS);
+    CHECK(same);
+    pass(sc);
+    CHECK(graphPixels() != after);
+  }
+
+  // ---- no long pass: from each parameter, the entry, the navigation, an edit, and the exit from both. A pass draws the whole
+  // ring, or the rows with a few slices, never both
+  {
+    long ringPixelsMost = 0, ringWindowsMost = 0, rowsPixelsMost = 0, rowsWindowsMost = 0;
+    const auto passes = [&](ScreenRig &sc, int count, bool mode, bool editing) {
+      for (int i = 0; i < count; i++) {
+        sc.setSettingsMode(mode);
+        if (mode) sc.showSettingsRing(editing);
+        const std::string before = ring();
+        const std::vector<uint16_t> text = rowsPixels();
+        screenTraffic() = ScreenTraffic();
+        pass(sc);
+        // (a frame of a cross-fade is of the ring too: with the 3 parts of "Manual" it is two thirds of it)
+        const bool whole = changed(before, ring()) > ARC_SEGMENTS_PER_UPDATE || (mode && !editing && rowsPixels() == text);
+        long &pixels = whole ? ringPixelsMost : rowsPixelsMost, &windows = whole ? ringWindowsMost : rowsWindowsMost;
+        pixels = max(pixels, screenTraffic().pixels);
+        windows = max(windows, screenTraffic().windows);
+        if (whole) CHECK(screenTraffic().bursts <= 1);
+      }
+    };
+    for (uint8_t slot : {0, 2}) {
+      for (int steps = 0; steps < 8; steps++) {
+        for (bool editing : {false, true}) {
+          ScreenRig sc;
+          sc.begin(settings(slot));
+          sc.finishWelcome();
+          pass(sc, 400);
+          if (slot == 0) sc.offerCalibration(38);
+          sc.showHoldArc(0.95f);
+          pass(sc, 40);
+          sc.clearHoldArc();
+
+          sc.selectVolume();             // the entry, as UserInterface::toggleSettingsMode()
+          if (!sc.editor.volumeAvailable()) sc.selectNextParameter();
+          passes(sc, 60, true, false);
+          for (int i = 0; i < steps; i++) {
+            sc.moveSelection(1);
+            passes(sc, 150, true, false);
+          }
+          if (editing) {
+            passes(sc, 300, true, true);
+            sc.adjustActiveParameter(1);
+            passes(sc, 300, true, true);
+          }
+          sc.setSettingsMode(false);
+          sc.selectVolume();             // the exit, as UserInterface::leaveSettingsMode()
+          passes(sc, 1, false, false);
+          CHECK(ring() == repeated(' ', ARC_SEGMENTS));
+          passes(sc, 60, false, false);
+        }
+      }
+    }
+    CHECK(ringPixelsMost <= RING_PIXELS_MAX && ringWindowsMost <= RING_WINDOWS_MAX);
+    CHECK(rowsPixelsMost <= ROWS_PIXELS_MAX && rowsWindowsMost <= ROWS_WINDOWS_MAX);
+  }
+
+  // ---- the property: whatever comes, at any moment of a glide or of a fade, the ring ends as a fresh screen draws it
+  for (int round = 0; round < 150; round++) {
+    ScreenRig sc;
+    ready(sc);
+    int count = 7, place = 0, part = -1;
+    sc.setSettingsMode(true);
+    sc.showSettingsParts(count, place);
+    for (int k = rand() % 8; k >= 0; k--) {
+      for (int i = rand() % 25; i > 0; i--) {
+        pass(sc);
+      }
+      switch (rand() % 4) {
+        case 0: part = rand() % (SETTINGS_GAUGE_FULL + 1); break;
+        case 1: part = -1; count = 3 + rand() % 6; place = rand() % count; break;
+        case 2: part = -1; place = (place + 1) % count; break;
+        default:   // out of the mode and in again
+          sc.setSettingsMode(false);
+          pass(sc, rand() % 3);
+          sc.setSettingsMode(true);
+          break;
+      }
+      if (part >= 0) sc.showSettingsGauge(part); else sc.showSettingsParts(count, place);
+    }
+    settle(sc);
+    const std::vector<uint16_t> incremental = ringPixels();
+
+    ScreenRig fresh;
+    ready(fresh);
+    fresh.setSettingsMode(true);
+    if (part >= 0) fresh.showSettingsGauge(part); else fresh.showSettingsParts(count, place);
+    settle(fresh);
+    CHECK(incremental == ringPixels());
+    drawNewScreen(fresh);   // the whole screen drawn again in the mode: the ring comes complete with it
+    CHECK(incremental == ringPixels());
+  }
+
+  CHECK(unfinishedWindows() == 0);
+  if (fails == 0) printf("test_settings_ring: ALL OK\n");
+  return fails ? 1 : 0;
+}

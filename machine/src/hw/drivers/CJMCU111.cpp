@@ -22,12 +22,14 @@ volatile bool CJMCU111::edgeMissed_ = false;
 volatile byte CJMCU111::left_ = 0;
 volatile byte CJMCU111::right_ = 0;
 volatile unsigned long CJMCU111::detentMs_ = 0;
+volatile unsigned long CJMCU111::gbMovedMs_ = 0;
 
 volatile CJMCU111::PressState CJMCU111::press_ = CJMCU111::NOT_PRESSED;
 volatile bool CJMCU111::confirmed_ = false;
 volatile bool CJMCU111::seenDown_ = false;
 volatile bool CJMCU111::longGiven_ = false;
 volatile bool CJMCU111::afterTurn_ = false;
+volatile bool CJMCU111::holdRefused_ = false;
 volatile unsigned long CJMCU111::pressMs_ = 0;
 volatile unsigned long CJMCU111::releaseMs_ = 0;
 
@@ -45,6 +47,7 @@ volatile bool CJMCU111::queueAfterTurn_[CJMCU111::kQueueSize] = {};
 volatile unsigned long CJMCU111::accepted_ = 0;
 volatile unsigned long CJMCU111::rejectedAfterTurn_ = 0;
 volatile unsigned long CJMCU111::rejectedGb_ = 0;
+volatile unsigned long CJMCU111::holdsRefused_ = 0;
 
 CJMCU111::CJMCU111(byte pinGa, byte pinGb, unsigned int longPushMs, unsigned int doublePushMs) :
   pinGa_(pinGa),
@@ -70,6 +73,7 @@ void CJMCU111::begin() {
   left_ = 0;
   right_ = 0;
   detentMs_ = millis() - ENCODER_PUSH_AFTER_TURN_MS;   // no turn before the first push
+  gbMovedMs_ = millis() - ENCODER_PUSH_GB_QUIET_MS;
 
   press_ = NOT_PRESSED;
   quietWait_ = false;
@@ -100,6 +104,7 @@ void CJMCU111::observe(Observer observer, unsigned long now) {
     lines_ = lines;
 
     if ((lines ^ before) & kGbBit) {
+      gbMovedMs_ = now;
       cancelByGb(now);
     } else {
       followGa(lines, observer, now);
@@ -117,7 +122,11 @@ void CJMCU111::observe(Observer observer, unsigned long now) {
       const unsigned long downMs = now - pressMs_;
 
       if (downMs >= kSeenDownMs) seenDown_ = true;
-      if (downMs >= kPressStableMs) confirmed_ = true;
+
+      if (downMs >= kPressStableMs && !confirmed_) {
+        confirmed_ = true;
+        if (holdRefused_) holdsRefused_ = holdsRefused_ + 1;
+      }
     }
 
     settle(now);
@@ -180,6 +189,9 @@ void CJMCU111::startPress(unsigned long now) {
   longGiven_ = false;
   pressMs_ = now;
   afterTurn_ = now - detentMs_ < ENCODER_PUSH_AFTER_TURN_MS;
+
+  // Decided once, for the whole press: a knob that stays between two detents must not become a hold later
+  holdRefused_ = afterTurn_ || now - gbMovedMs_ < ENCODER_PUSH_GB_QUIET_MS;
 }
 
 // Gb moved: the knob is turning, what looked like a push was not one
@@ -277,7 +289,7 @@ CJMCU111::Hold CJMCU111::lookAtHold(unsigned long now) const {
   hold.pressMs = quietWait_ ? quietPressMs_ : pressMs_;
 
   // While the release is not sure yet, the hold stays where it was
-  const bool held = press_ != NOT_PRESSED && confirmed_ && !longGiven_;
+  const bool held = press_ != NOT_PRESSED && confirmed_ && !holdRefused_ && !longGiven_;
   hold.heldMs = held ? (press_ == PRESSED ? now : releaseMs_) - pressMs_ : 0;
 
   // The button must be down now: a long push is given while it is held
@@ -287,7 +299,7 @@ CJMCU111::Hold CJMCU111::lookAtHold(unsigned long now) const {
 
 bool CJMCU111::accept(const Push &push, bool isLong) {
   if (isLong) {
-    return true;   // deliberate, even right after a turn; the counters are those of the short pushes
+    return !push.afterTurn;   // (the counters are those of the short pushes)
   }
 
   noInterrupts();
@@ -428,6 +440,11 @@ size_t CJMCU111::takeStatusLine(char *line, size_t size) {
   unsigned long rejectedGb;
   takeStats(accepted, rejectedAfterTurn, rejectedGb);
 
-  return (size_t)snprintf(line, size, "ENCODER pushes %lu | rejected after turn %lu | rejected gb %lu", accepted, rejectedAfterTurn,
-                          rejectedGb);
+  noInterrupts();
+  const unsigned long holdsRefused = holdsRefused_;
+  holdsRefused_ = 0;
+  interrupts();
+
+  return (size_t)snprintf(line, size, "ENCODER pushes %lu | rejected after turn %lu | rejected gb %lu | holds refused %lu", accepted,
+                          rejectedAfterTurn, rejectedGb, holdsRefused);
 }

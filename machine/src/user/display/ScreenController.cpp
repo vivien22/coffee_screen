@@ -2,6 +2,7 @@
 
 #include "ScreenController.h"
 #include "../../common/config/Config.h"
+#include "../../common/model/ShotProfile.h"   // the short names of the profiles
 #include "Display.h"
 
 // Starts the screen with the settings of the editor (begun by the machine: the volume is selected) and every field is drawn.
@@ -9,7 +10,7 @@ void ScreenController::begin(const DraftView &draft) {
   draft_ = &draft;
   profile_.begin(draft);
   shown_ = draft.active();
-  volumeShown_ = draft_->readyVolume();
+  setVolume(draft_->readyVolume());
   durationShown_ = draft_->readyDuration();
   temperatureShown_ = 0.0;
   temperatureErrorShown_ = false;   // the screen is filled again by beginDisplay()
@@ -31,8 +32,14 @@ void ScreenController::finishWelcome() {
   }
   endWelcome();
   backlight_.reset(0);   // endWelcome() switched it off
+  drawFixedParts();
+}
+
+// What the values leave alone on the main screen
+void ScreenController::drawFixedParts() {
   drawIcons();
-  drawDrop(true, profile_.number());
+  drawDropNow();
+  drawTopName(profileAt((uint8_t)settings().profile).shortName);
 }
 
 // The backlight comes up after the first drawing: the whole screen appears at once, and fades in (BACKLIGHT_FADE_IN_MS) while the loop runs.
@@ -124,10 +131,8 @@ void ScreenController::standbyScreenOff() {
 void ScreenController::redrawScreen() {
   if (steamScreen()) {
     drawSteamIcon();   // the thermometer stays
-    drawSteamTag(cooldown_);
   } else {
-    drawIcons();
-    drawDrop(dropBlink_.visible(), profile_.number());
+    drawFixedParts();
   }
   if (compact_ && !steamScreen()) {
     drawCompactIcons(true);   // over the big thermometer just drawn
@@ -146,7 +151,7 @@ void ScreenController::redrawScreen() {
   updateGraph();
   render(lastNow_);
   if (!steamScreen()) {
-    ring_.step(255, settingsMode_);
+    stepRing(255);
   }
 }
 
@@ -163,7 +168,7 @@ void ScreenController::enterSteaming() {
   changeScreen();
 }
 
-// Out of the steaming mode. cooldown: the boiler is cooled down first, the steaming screen stays with COOLDOWN in place of STEAM (and the
+// Out of the steaming mode. cooldown: the boiler is cooled down first, the steaming screen stays (with the
 // measured temperature), until endCooldown(). Otherwise back to the brewing at once.
 void ScreenController::leaveSteaming(bool cooldown) {
   steaming_ = false;
@@ -175,9 +180,6 @@ void ScreenController::leaveSteaming(bool cooldown) {
   steamSetpointShown_ = false;   // the measured temperature, not the steaming setpoint
   temperatureShown_ = liveTemperature_;
   dirty_ |= DIRTY_TEMPERATURE;
-  if (canDraw()) {
-    drawSteamTag(true);   // else the screen being drawn again will have it
-  }
 }
 
 void ScreenController::endCooldown() {
@@ -234,6 +236,12 @@ void ScreenController::update(uint32_t now) {
     return;
   }
 
+  // The whole ring erased or drawn again is long (30 ms), and so are the rows and the graph: they wait for the next pass. The graph never
+  // shares the screen with an arc that has ended (asked by the user 2026-12-23).
+  if (ring_.changesAtOnce(settingsMode_)) {
+    stepRing(ARC_SEGMENTS_PER_UPDATE);
+    return;
+  }
 
   // Blinking tag: shown and hidden alternately, FLUSH_BLINK_MS each (not while the tag fades in: the blinking waits)
   if (tagBlink_.update(now, fade_[ROW_DURATION].active)) {
@@ -242,21 +250,35 @@ void ScreenController::update(uint32_t now) {
 
   // Blinking drop icon (no-water error): hidden at once, then toggled every DROP_BLINK_MS
   if (dropBlink_.update(now)) {
-    drawDrop(dropBlink_.visible(), profile_.number());
+    drawDropNow();
   }
 
+  bool rowDrawn = laterRows_ != DIRTY_NONE;
+  dirty_ |= laterRows_;
+  laterRows_ = DIRTY_NONE;
   if (navPending_ && (uint32_t)(now - navAt_) >= NAVIGATION_SETTLE_MS) {
+    rowDrawn = true;
     settleNavigation();   // the turning paused: the parameter reached is drawn
   }
   updateGraph();   // before the rows: what they draw finds its place
-  stepFades(now);
-  stepSettingsBlink(now);
+  rowDrawn = stepFades(now) || rowDrawn;
   render(now);
   stepRolls(now);
-  ring_.step(ARC_SEGMENTS_PER_UPDATE, settingsMode_);
-  // The ring blinks with the row being set: it takes the brightness that row has on the screen
-  const uint8_t rowLevel = blinkPhase_ == BLINK_SHOWN ? 255 : blinkPhase_ == BLINK_HIDDEN ? 0 : blinkLevel_;
-  ring_.breathe(now, settingsMode_, settingsBlink_, rowLevel);
+  if (!rowDrawn) {   // (a row and a frame of the ring: not in the same pass)
+    stepRing(ARC_SEGMENTS_PER_UPDATE);
+  }
+}
+
+void ScreenController::stepRing(uint8_t most) {
+  const uint32_t start = micros();
+  ring_.step(most, settingsMode_);
+  ringMicros_ += micros() - start;
+}
+
+uint32_t ScreenController::takeRingMicros() {
+  const uint32_t taken = ringMicros_;
+  ringMicros_ = 0;
+  return taken;
 }
 
 // The arc of an AUTO extraction (see ProgressRing::showWaterSent())
@@ -282,7 +304,6 @@ void ScreenController::showArcProgress(float done) {
   ring_.showProgress(done);
 }
 
-// The drop icon blinks while the no-water error lasts, and stays on again once it is cleared.
 void ScreenController::showVolumeInGrams(bool grams) {
   if (grams == volumeInGrams_) {
     return;
@@ -307,11 +328,38 @@ void ScreenController::showScaleBattery(int8_t percent) {
   dirty_ |= DIRTY_VOLUME;   // another look of the field, with its own unit
 }
 
-void ScreenController::showNoWater(bool error) {
-  if (error) {
+// The drop as it is now: hidden half of the time while it blinks, with the level of the tank in it when it is known
+void ScreenController::drawDropNow() {
+  drawDrop(dropBlink_.visible(), dropInside_, dropValue_);
+}
+
+// Only the state changes on a screen without the drop: redrawScreen() draws it when it comes back
+void ScreenController::showWaterLevel(int8_t percent) {
+  DropInside inside = DROP_EMPTY;
+  uint8_t value = 0;
+  if (percent >= 0 && settings().waterLook == WATER_LOOK_FILL) {
+    inside = DROP_WATER;
+    value = dropWaterRows((uint8_t)percent);
+  } else if (percent >= 0) {
+    inside = DROP_NUMBER;
+    value = (uint8_t)percent;
+  }
+  if (inside == dropInside_ && value == dropValue_) {
+    return;
+  }
+  dropInside_ = inside;
+  dropValue_ = value;
+  if (dropBlink_.visible() && canDraw() && !steamScreen()) {
+    drawDropNow();
+  }
+}
+
+// The drop blinks while there is no water (an error, or the tank at 0 %), and stays on again after.
+void ScreenController::showNoWater(bool none) {
+  if (none) {
     dropBlink_.start();
-  } else if (dropBlink_.stop() && canDraw()) {
-    drawDrop(true, profile_.number());   // the error is cleared: the drop stays on
+  } else if (dropBlink_.stop() && canDraw() && !steamScreen()) {   // (the level can come back in the steaming mode)
+    drawDropNow();
   }
 }
 
@@ -326,7 +374,7 @@ void ScreenController::settingsReplaced() {
 // The selection of the editor moved (navigation of the settings mode, see ParameterPanel::moveSelection())
 void ScreenController::selectionMoved() {
   if (FADE_OUT_MS + FADE_IN_MS == 0 || NAVIGATION_SETTLE_MS == 0 || steamScreen()) {
-    activate(draft_->active(), true);
+    activate(draft_->active());
     return;
   }
   navPending_ = true;   // the screen keeps showing shown_ until the turning pauses
@@ -340,13 +388,18 @@ void ScreenController::settleNavigation() {
   }
   navPending_ = false;
   if (draft_->active() != shown_) {   // (else turned all the way round: nothing changed)
-    activate(draft_->active(), true);
+    const Row left = rowOf(shown_);
+    activate(draft_->active());
+    if (left != rowOf(shown_)) {   // the row reached first, the one that is left in the next pass: the two in one would be a long pass
+      laterRows_ = dirty_ & dirtyOf(left);
+      dirty_ &= ~laterRows_;
+    }
   }
 }
 
 // Selects a parameter and sets what its field shows: the setpoint while the temperature is edited, the target
 // volume when the volume is selected, the live temperature again when the temperature is left.
-void ScreenController::activate(ActiveParameter next, bool animate, bool modeChange) {
+void ScreenController::activate(ActiveParameter next, bool animate) {
   settleNavigation();   // a selection that is only known, not drawn yet, is drawn first: the rows below start from what is on the screen
   // What the rows show now. A row that was fading shows its final look at once: the next change starts from it.
   RowLook before[ROW_COUNT];
@@ -354,7 +407,6 @@ void ScreenController::activate(ActiveParameter next, bool animate, bool modeCha
     before[row] = lookOf((Row)row, shown_);
   }
   finishFades();
-  showSettingsRow();   // the blinking starts again on the new parameter, shown first
 
   const ActiveParameter previous = shown_;
   shown_ = next;
@@ -367,25 +419,14 @@ void ScreenController::activate(ActiveParameter next, bool animate, bool modeCha
     temperatureShown_ = settings().temperature;   // the setpoint is shown while it is edited
   }
   if (shown_ == PARAMETER_VOLUME) {
-    volumeShown_ = draft_->readyVolume();                // the target volume, not the last extraction
+    setVolume(draft_->readyVolume());                    // the target volume, not the last extraction
     if (draft_->timed()) {
       durationShown_ = draft_->readyDuration();          // "Time": its target is the duration
     }
   }
 
-  if (!animate || FADE_OUT_MS + FADE_IN_MS == 0 || steamScreen()) {
-    dirty_ |= DIRTY_ALL_VALUES;         // the size of the digits changes
-    return;
-  }
-
-  if (modeChange) {
-    // The rows as they are when the machine is ready in the new mode (showReady() does the same, just after): the fades go to them
-    durationShown_ = 0;
-    volumeTagShown_ = PHASE_TAG_NONE;
-    durationTagShown_ = PHASE_TAG_NONE;
-  }
-
-  // The rows that do not change are not touched, the ones that only change their number are drawn again, the others fade
+  // The rows that do not change are not touched. The others are drawn again at once, or fade if their look changes (animate)
+  const bool fades = animate && FADE_OUT_MS + FADE_IN_MS > 0 && !steamScreen();
   for (uint8_t row = 0; row < ROW_COUNT; row++) {
     const RowLook after = lookOf((Row)row, shown_);
     if (after == before[row]) {
@@ -397,32 +438,25 @@ void ScreenController::activate(ActiveParameter next, bool animate, bool modeCha
     } else if (row == ROW_DURATION) {
       durationRoll_ = DigitRoll();
     }
-    if (after.sameShape(before[row]) && !modeChange) {   // at a change of mode a new number fades too
-      dirty_ |= dirtyOf((Row)row);
-      continue;
+    if (row == ROW_TEMPERATURE) {
+      temperatureErrorShown_ = false;   // "ERR" is drawn again if it is what the row shows
     }
-    if (!modeChange && row == rowOf(previous) && row != rowOf(next)) {
-      // The row of the parameter that was selected goes back to its normal size at once, without a fade: the eye follows the new parameter
+    // The row of the parameter that was selected goes back to its normal size at once: the eye follows the new parameter
+    const bool left = row == rowOf(previous) && row != rowOf(next);
+    if (!fades || left || after.sameShape(before[row])) {
       dirty_ |= dirtyOf((Row)row);
-      if (row == ROW_TEMPERATURE) {
-        temperatureErrorShown_ = false;
-      }
       continue;
     }
     fade_[row] = Fade();
     fade_[row].active = true;
     fade_[row].from = before[row];
     fade_[row].to = after;
-    if (row == ROW_TEMPERATURE) {
-      temperatureErrorShown_ = false;   // "ERR" is drawn again when the fades are over
-    }
   }
 }
 
 // Before a turn sets the selected parameter (whether its value changes or not)
 void ScreenController::prepareAdjust() {
   finishFades();   // a value is set on a row that shows its final look
-  showSettingsRow();   // the value being set is seen while it is set
 }
 
 // The value of the parameter adjusted changed in the editor (kept between its limits, ParameterEditor::adjust()): its field shows
@@ -433,7 +467,7 @@ void ScreenController::parameterAdjusted(ActiveParameter active) {
   if (active == PARAMETER_VOLUME && draft_->timed()) {
     durationShown_ = settings().timeSeconds;
   } else if (active == PARAMETER_VOLUME) {
-    volumeShown_ = settings().volume;
+    setVolume(settings().volume);
   } else if (active == PARAMETER_TEMPERATURE) {
     temperatureShown_ = draft_->temperatureSetting(steaming_);
     if (steaming_) {
@@ -466,7 +500,7 @@ int16_t ScreenController::profileTurn(int16_t delta) {
 
 // The profile of the editor was changed by a turn (profileTurn())
 void ScreenController::profileChosen() {
-  volumeShown_ = draft_->readyVolume();       // the targets of this profile, for the usual screen that comes back
+  setVolume(draft_->readyVolume());           // the targets of this profile, for the usual screen that comes back
   durationShown_ = draft_->readyDuration();
 
   // While the screen goes dark, the one drawn in the dark will have the dots of the profile of the settings
@@ -559,7 +593,7 @@ void ScreenController::showHeaterState(bool on) {
 // An extraction starts: volume and duration start again at 0, without tag.
 void ScreenController::showExtractionStarted(bool keepArc) {
   leaveProfileScreen();   // (the usual screen comes back with the fast fade, the values of the extraction on it)
-  volumeShown_ = 0;
+  setVolume(0, true);
   durationShown_ = 0;
   volumeTagShown_ = PHASE_TAG_NONE;
   durationTagShown_ = PHASE_TAG_NONE;
@@ -571,9 +605,21 @@ void ScreenController::showExtractionStarted(bool keepArc) {
 }
 
 // Nothing is going on: the fields show the target volume (0 in MANUAL) and 0 s.
-void ScreenController::showReady() {
+void ScreenController::showReady(bool grams) {
   showPressureGraph(PressureCurve(), 0);   // the result is over: the temperature row fades in with the others
   ring_.clear();                  // nothing is going on: no ring
+  // The target volume, not the last extraction. The weight and the battery stay as they are.
+  fadeToValues(draft_->readyVolume(), false, draft_->readyDuration(), grams, weightTenths_, battery_);
+}
+
+void ScreenController::showPastCoffee(uint16_t volumeTenths, uint16_t durationSeconds, bool grams, uint8_t number, const char *profile) {
+  graph_.showPastCoffee(number, profile);
+  finishFades();   // from one coffee to the next: a row that was fading shows its final look, the next fade starts from it
+  fadeToValues((int16_t)volumeTenths, true, (int16_t)durationSeconds, grams, NO_WEIGHT, NO_BATTERY);
+}
+
+// The volume and the duration of something that does not run, no tag
+void ScreenController::fadeToValues(int16_t volume, bool inTenths, int16_t duration, bool grams, int16_t weightTenths, int8_t battery) {
   // The rows that change (their tag, or their number: "27 s" -> "0 s") fade, as at a change of parameter. A row that is in a fade already
   // (a change of mode) goes on with it.
   const bool animate = canAnimate();
@@ -582,8 +628,11 @@ void ScreenController::showReady() {
     before[1].tag = PHASE_TAG_NONE;   // the tag is hidden by its blinking: nothing of it to fade out
   }
 
-  volumeShown_ = draft_->readyVolume();   // the target volume, not the last extraction
-  durationShown_ = draft_->readyDuration();
+  setVolume(volume, inTenths);
+  durationShown_ = duration;
+  volumeInGrams_ = grams;
+  weightTenths_ = weightTenths;
+  battery_ = battery;
   volumeTagShown_ = PHASE_TAG_NONE;
   durationTagShown_ = PHASE_TAG_NONE;
   tagBlink_.stop();
@@ -597,23 +646,23 @@ void ScreenController::showReady() {
 
 // The next four functions give the screen the values of the phase in progress, each with its tag.
 // Main extraction (or the final values of a finished one): volume and elapsed time, no tag.
-void ScreenController::showExtractionProgress(uint16_t volumeMl, uint16_t durationSeconds) {
-  showExtractionValues(volumeMl, PHASE_TAG_NONE, durationSeconds, PHASE_TAG_NONE);
+void ScreenController::showExtractionProgress(uint16_t volumeTenths, uint16_t durationSeconds) {
+  showExtractionValues(volumeTenths, PHASE_TAG_NONE, durationSeconds, PHASE_TAG_NONE);
 }
 
 // Pre-infusion: the millilitres left to send, tag "PRE".
 void ScreenController::showPreinfusion(uint16_t mlLeft, uint16_t durationSeconds) {
-  showExtractionValues(mlLeft, PHASE_TAG_PREINFUSION, durationSeconds, PHASE_TAG_NONE);
+  showExtractionValues(mlLeft, PHASE_TAG_PREINFUSION, durationSeconds, PHASE_TAG_NONE, false);
 }
 
 // Pre-infusion wait: the seconds left, tag "WAIT".
-void ScreenController::showPreinfusionWait(uint16_t volumeMl, uint16_t secondsLeft) {
-  showExtractionValues(volumeMl, PHASE_TAG_NONE, secondsLeft, PHASE_TAG_PREINFUSION_WAIT);
+void ScreenController::showPreinfusionWait(uint16_t volumeTenths, uint16_t secondsLeft) {
+  showExtractionValues(volumeTenths, PHASE_TAG_NONE, secondsLeft, PHASE_TAG_PREINFUSION_WAIT);
 }
 
 // Flush: the tag "FLUSH" is fixed while waiting for the push, and blinks while flushing.
-void ScreenController::showFlush(uint16_t volumeMl, uint16_t secondsLeft, bool flushing) {
-  showExtractionValues(volumeMl, PHASE_TAG_NONE, secondsLeft, PHASE_TAG_FLUSH);
+void ScreenController::showFlush(uint16_t volume, uint16_t secondsLeft, bool flushing, bool inTenths) {
+  showExtractionValues(volume, PHASE_TAG_NONE, secondsLeft, PHASE_TAG_FLUSH, inTenths);
 
   // The tag blinks while flushing; it is shown again (and stops blinking) otherwise
   if (flushing) {
@@ -624,15 +673,15 @@ void ScreenController::showFlush(uint16_t volumeMl, uint16_t secondsLeft, bool f
 }
 
 // Warm up of the cup: the water and the time, the tag "WARM" blinking.
-void ScreenController::showWarm(uint16_t volumeMl, uint16_t seconds) {
-  showExtractionValues(volumeMl, PHASE_TAG_NONE, seconds, PHASE_TAG_WARM);
+void ScreenController::showWarm(uint16_t volumeTenths, uint16_t seconds) {
+  showExtractionValues(volumeTenths, PHASE_TAG_NONE, seconds, PHASE_TAG_WARM);
   tagBlink_.start();
 }
 
 // A whole field is redrawn when its tag changes; when only the number changes (countdown,
 // elapsed time, volume), the tag is left alone.
 // A tag that appears or disappears (PRE, WAIT, FLUSH) fades like a change of parameter (the look of the row changes).
-void ScreenController::showExtractionValues(uint16_t volumeValue, PhaseTag volumeTag, uint16_t durationValue, PhaseTag durationTag) {
+void ScreenController::showExtractionValues(uint16_t volumeValue, PhaseTag volumeTag, uint16_t durationValue, PhaseTag durationTag, bool inTenths) {
   const bool animate = (volumeTag != volumeTagShown_ || durationTag != durationTagShown_) && canAnimate();
   RowLook before[2];
   if (animate) {
@@ -645,14 +694,14 @@ void ScreenController::showExtractionValues(uint16_t volumeValue, PhaseTag volum
   }
 
   if (volumeTag != volumeTagShown_) {
-    volumeShown_ = (int16_t)volumeValue;
+    setVolume((int16_t)volumeValue, inTenths);
     volumeTagShown_ = volumeTag;
     if (!(animate && fadeRow(ROW_VOLUME, before[0], false))) {
       dirty_ |= DIRTY_VOLUME;
     }
-  } else if ((int16_t)volumeValue != volumeShown_) {
+  } else if ((int16_t)volumeValue != volumeShown_ || inTenths != volumeInTenths_) {
     volumeRoll_.request(volumeShown_);                // (a roll in progress ends at once, then the new one starts)
-    volumeShown_ = (int16_t)volumeValue;
+    setVolume((int16_t)volumeValue, inTenths);
     dirty_ |= DIRTY_VOLUME_NUMBER;
   }
   if (durationTag != durationTagShown_) {
@@ -682,13 +731,6 @@ void ScreenController::render(uint32_t now) {
   // The rows in a fade are drawn by stepFades(), and again as they are when it is over
   uint8_t dirty = dirty_ & ~fadingRows();
   dirty_ = DIRTY_NONE;
-  if (blinkPhase_ != BLINK_SHOWN) {   // the blinking row of the settings mode is fading or hidden: what it has to draw waits
-    const uint8_t numberToo = settingsRow_ == ROW_VOLUME ? DIRTY_VOLUME_NUMBER : (settingsRow_ == ROW_DURATION ? DIRTY_DURATION_NUMBER : DIRTY_HEATER);
-    const uint8_t held = dirty & (dirtyOf((Row)settingsRow_) | numberToo);
-    dirty &= ~held;
-    dirty_ |= held;
-  }
-
   if (steamScreen()) {   // the temperature alone, and the heater dot
     if (dirty & DIRTY_TEMPERATURE) {
       const bool error = temperatureError_ && !steamSetpointShown_;
@@ -697,8 +739,8 @@ void ScreenController::render(uint32_t now) {
     if (dirty & (DIRTY_HEATER | DIRTY_TEMPERATURE)) {   // after the temperature: its zone can erase the edge of the dot
       drawHeaterIndicator(heaterShown_, true);
     }
-    if (dirty & DIRTY_PRESSURE) {
-      drawSteamPressure(pressureShown_, pressureValidShown_, pressurePresent_);
+    if ((dirty & DIRTY_PRESSURE) && pressurePresent_) {
+      drawSteamPressure(pressureShown_, pressureValidShown_);
     }
     return;
   }
@@ -817,10 +859,12 @@ int16_t ScreenController::pressureKeyOf(float bar, bool valid) {
 }
 
 void ScreenController::showPressure(uint32_t now, bool present, bool extracting, float bar, bool valid) {
-  // The steaming screen: the pressure under STEAM (it appears or goes when the transducer starts or fails to)
   if (present != pressurePresent_) {
     pressurePresent_ = present;
     pressureKey_ = -2;
+    if (steamScreen() && canDraw()) {
+      drawNewScreen();   // the pressure comes, or its place is empty again
+    }
   }
 
   // The layout of the top of the screen (not on the steaming screen, which has its own)
@@ -859,8 +903,7 @@ void ScreenController::setCompact(bool compact) {
     if (graphShown(shown_)) {
       graph_.takePlace();            // the end of an extraction: the graph is drawn over the small rows (updateGraph())
     } else {
-      graph_.leavePlace();
-      drawCompactIcons(compact_);
+      leaveGraph();
     }
     dirty_ |= DIRTY_TEMPERATURE | DIRTY_HEATER;
   }
@@ -869,9 +912,9 @@ void ScreenController::setCompact(bool compact) {
 // ------------------------------------------------------------
 // The graph of the result, in place of the temperature row
 
-void ScreenController::showPressureGraph(const PressureCurve &curve, uint16_t total) {
+void ScreenController::showPressureGraph(const PressureCurve &curve, uint16_t total, bool awaited) {
   const RowLook before = lookOf(ROW_TEMPERATURE, shown_);
-  graph_.show(curve, total);
+  graph_.show(curve, total, awaited);
   const RowLook after = lookOf(ROW_TEMPERATURE, shown_);
   if ((before.kind == LOOK_GRAPH) == (after.kind == LOOK_GRAPH)) {
     return;   // the row stays what it is (a graph with a new end is drawn by updateGraph())
@@ -892,17 +935,23 @@ void ScreenController::updateGraph() {
     return;
   }
 
-  if (graph_.pending() && !fade_[ROW_TEMPERATURE].active) {   // (the row that fades out first is still on the screen)
-    // An arc that has ended is erased first: the graph never shares the screen with it (asked by the user 2026-12-23). The full ring of
-    // the settings mode is no arc: it stays.
-    ring_.step(ARC_SEGMENTS_PER_UPDATE, settingsMode_);
+  if (graph_.ready() && !fade_[ROW_TEMPERATURE].active) {   // (the row that fades out first is still on the screen)
     graph_.draw();
   }
 }
 
-void ScreenController::restoreTemperatureRow() {
+// The place erased and the icons of the rows that come back, with the name of the profile in use when a past coffee had taken its place
+void ScreenController::leaveGraph() {
+  const bool nameHidden = graph_.pastLinesShown();
   graph_.leavePlace();
-  drawCompactIcons(false);           // the place erased, the big thermometer
+  drawCompactIcons(compact_);
+  if (nameHidden) {
+    drawTopName(profileAt((uint8_t)settings().profile).shortName, true);
+  }
+}
+
+void ScreenController::restoreTemperatureRow() {
+  leaveGraph();
   temperatureErrorShown_ = false;
   dirty_ |= DIRTY_TEMPERATURE | DIRTY_HEATER;
 }
@@ -1087,8 +1136,8 @@ bool ScreenController::animating() const {
   if (profile_.fading() || (profileScreen_ && profile_.moving())) {
     return true;   // the name of the profile screen is awaited or fades in, its number rolls
   }
-  if (blinkPhase_ == BLINK_FADE_OUT || blinkPhase_ == BLINK_FADE_IN) {
-    return true;   // the blinking row of the settings mode fades
+  if (canDraw() && settingsMode_ && ring_.fading()) {
+    return true;
   }
   for (uint8_t row = 0; row < ROW_COUNT; row++) {
     if (fade_[row].active) {
@@ -1115,7 +1164,8 @@ void ScreenController::finishFades() {
 }
 
 // Draws the next frame of each fade in progress, when it is due; at the end of a fade the row is drawn as it is.
-void ScreenController::stepFades(uint32_t now) {
+bool ScreenController::stepFades(uint32_t now) {
+  bool drawn = false;
   for (uint8_t row = 0; row < ROW_COUNT; row++) {
     Fade &fade = fade_[row];
     if (!fade.active) {
@@ -1147,6 +1197,7 @@ void ScreenController::stepFades(uint32_t now) {
         forgetField(row);
       }
       dirty_ |= dirtyOf((Row)row);
+      drawn = true;   // (by render(), in this pass)
       if (row == ROW_TEMPERATURE) {
         temperatureErrorShown_ = false;
       }
@@ -1192,30 +1243,17 @@ void ScreenController::stepFades(uint32_t now) {
     fade.dimming = dimming;
     fade.level = level;
     drawLook((Row)row, dimming ? fade.from : fade.to, level, newPhase);
+    drawn = true;
   }
+  return drawn;
 }
 
 // ------------------------------------------------------------
-// The blinking of the row being set in the settings mode
-
-void ScreenController::setSettingsBlink(bool on) {
-  if (on == settingsBlink_) {
-    return;
-  }
-  showSettingsRow();
-  settingsBlink_ = on;
-  settingsBlinkAt_ = lastNow_;
-}
-
-// The settings mode as a whole (navigation or edit): "Time" shows its duration large in it (see timeBeingSet()). Leaving it stops the blinking.
+// The settings mode as a whole (navigation or edit): "Time" shows its duration large in it (see timeBeingSet()).
 void ScreenController::setSettingsMode(bool on) {
   if (on == settingsMode_) {
     return;
   }
-  if (!on) {
-    setSettingsBlink(false);
-  }
-  showSettingsRow();
   const RowLook volumeBefore = lookOf(ROW_VOLUME, shown_);
   const RowLook durationBefore = lookOf(ROW_DURATION, shown_);
   settingsMode_ = on;
@@ -1231,96 +1269,4 @@ void ScreenController::resizeRow(Row row, const RowLook &before) {
   if (!canAnimate() || !fadeRow(row, before, false)) {
     dirty_ |= dirtyOf(row);
   }
-}
-
-// At once, whatever the phase (a turn, another parameter, the end of the mode): the row is drawn whole again
-void ScreenController::showSettingsRow() {
-  settingsBlinkAt_ = lastNow_;
-  if (blinkPhase_ == BLINK_SHOWN) {
-    return;
-  }
-  blinkPhase_ = BLINK_SHOWN;
-  forgetField(settingsRow_);
-  dirty_ |= dirtyOf((Row)settingsRow_);
-  if (settingsRow_ == ROW_TEMPERATURE) {
-    dirty_ |= DIRTY_HEATER;
-    temperatureErrorShown_ = false;
-  }
-}
-
-// Shown, fade out, hidden, fade in. The frames of a fade are drawn over the last one, without erasing (no blank moment).
-void ScreenController::stepSettingsBlink(uint32_t now) {
-  if (!settingsBlink_ || steamScreen() || !canDraw()) {
-    return;
-  }
-  const Row row = rowOf(shown_);
-  if (fade_[row].active) {
-    settingsBlinkAt_ = now;   // the row fades in after a change of parameter: the time shown starts after it
-    return;
-  }
-  const uint32_t elapsed = now - settingsBlinkAt_;
-
-  switch (blinkPhase_) {
-    case BLINK_SHOWN:
-      if (elapsed >= SETTINGS_BLINK_ON_MS) {
-        render(now);   // what the row still had to draw is drawn first (nothing is left waiting for the hidden row)
-        blinkPhase_ = BLINK_FADE_OUT;
-        settingsRow_ = (uint8_t)row;
-        settingsBlinkAt_ = now;
-        blinkLevel_ = 255;
-        blinkFrameAt_ = now + FADE_FRAME_MS;
-      }
-      break;
-
-    case BLINK_FADE_OUT:
-      if (elapsed >= SETTINGS_BLINK_FADE_MS) {
-        drawLook(row, lookOf(row, shown_), 0, SETTINGS_BLINK_FADE_MS == 0);   // at brightness 0: the row is gone
-        blinkPhase_ = BLINK_HIDDEN;
-        blinkLevel_ = 0;
-        settingsBlinkAt_ = now;
-      } else {
-        stepBlinkFrame(now, (uint8_t)(255 - 255 * elapsed / (SETTINGS_BLINK_FADE_MS ? SETTINGS_BLINK_FADE_MS : 1)));
-      }
-      break;
-
-    case BLINK_HIDDEN:
-      if (elapsed >= SETTINGS_BLINK_OFF_MS) {
-        blinkPhase_ = BLINK_FADE_IN;
-        settingsBlinkAt_ = now;
-        blinkFrameAt_ = now + FADE_FRAME_MS;
-      }
-      break;
-
-    case BLINK_FADE_IN:
-      if (elapsed >= SETTINGS_BLINK_FADE_MS) {
-        if (SETTINGS_BLINK_FADE_MS == 0) {
-          showSettingsRow();
-        } else {
-          blinkPhase_ = BLINK_SHOWN;
-          drawLook(row, lookOf(row, shown_), 255, false);   // over the last frame
-          if (row == ROW_TEMPERATURE) {
-            dirty_ |= DIRTY_HEATER;   // its zone was drawn over
-            temperatureErrorShown_ = false;
-          }
-        }
-        settingsBlinkAt_ = now;
-      } else {
-        stepBlinkFrame(now, (uint8_t)(255 * elapsed / (SETTINGS_BLINK_FADE_MS ? SETTINGS_BLINK_FADE_MS : 1)));
-      }
-      break;
-  }
-}
-
-// A frame of a fade of the blinking, at most every FADE_FRAME_MS
-void ScreenController::stepBlinkFrame(uint32_t now, uint8_t level) {
-  if ((int32_t)(now - blinkFrameAt_) < 0) {
-    return;
-  }
-  blinkFrameAt_ = now + FADE_FRAME_MS;
-  const int16_t step = (int16_t)level - (int16_t)blinkLevel_;
-  if (step < 8 && step > -8) {
-    return;
-  }
-  blinkLevel_ = level;
-  drawLook((Row)settingsRow_, lookOf((Row)settingsRow_, shown_), level, false);
 }

@@ -2,11 +2,13 @@
 // fades in; the rows that do not change are not touched; the old and the new rows are never drawn together; a change during a fade shows the
 // final look at once and starts the next one; a value set on a row that fades ends the fade. The real ScreenController and the real
 // Display.cpp draw into the frame buffer of the GFX stub; the clock is the one of the stubs.
+#include <cmath>
 #include <cstdio>
 #include <vector>
 #include "src/common/config/Config.h"
 #include "src/user/display/ScreenController.h"
 #include "ScreenRig.h"   // the screen with the editor of the machine
+#include "ScreenControllerTestAccess.h"   // drawNewScreen()
 #include "src/user/display/Layout.h"
 #include "TestSupport.h"
 
@@ -93,7 +95,38 @@ static void run(ScreenRig &sc, uint32_t ms) {
   }
 }
 
+// The end of a result whose unit is not the one of the rest screen: the result fades out with its own, the target fades in with the other one
+static void unitChangesWithTheNumber(bool weighed) {
+  Picture result, rest;
+  {
+    ScreenRig sc;
+    ready(sc);
+    sc.showVolumeInGrams(!weighed);
+    run(sc, 1000);
+    rest = snapshot();
+  }
+  ScreenRig sc;
+  ready(sc);
+  sc.showVolumeInGrams(weighed);
+  sc.showExtractionStarted();
+  sc.showExtractionProgress(364, 31);
+  run(sc, 1000);
+  result = snapshot();
+
+  sc.showReady(!weighed);
+  bool resultSeen = false, restSeen = false;
+  for (uint32_t ms = 1; ms <= FADE_OUT_MS + FADE_IN_MS + 100; ms++) {
+    run(sc, 1);
+    const Picture frame = snapshot();
+    CHECK(inkInside(frame, ms <= FADE_OUT_MS ? result : rest, VOLUME_ROW));
+    if (inkIn(frame, VOLUME_ROW) > 0) (ms <= FADE_OUT_MS ? resultSeen : restSeen) = true;
+  }
+  CHECK(resultSeen && restSeen && sameIn(snapshot(), rest, VOLUME_ROW));
+}
+
 int main() {
+  unitChangesWithTheNumber(true);
+  unitChangesWithTheNumber(false);
   const uint32_t TOTAL = FADE_OUT_MS + FADE_IN_MS;
 
   // The pictures of the volume row before and after the change volume -> pre-infusion. Each one is made by its own screen, and the one
@@ -317,7 +350,7 @@ int main() {
     ScreenRig sc;
     ready(sc);
     sc.showExtractionStarted();
-    sc.showExtractionProgress(35, 27);
+    sc.showExtractionProgress(352, 27);
     run(sc, ROLL_DURATION_MS + 200);
     const Picture result = snapshot();
     CHECK(!sameIn(result, readyScreen, DURATION_ROW));
@@ -348,9 +381,9 @@ int main() {
     ScreenRig sc;
     ready(sc);
     sc.showExtractionStarted();
-    sc.showExtractionProgress(40, 27);
+    sc.showExtractionProgress(401, 27);
     run(sc, 400);
-    sc.showFlush(40, 5, true);
+    sc.showFlush(401, 5, true, true);
     CHECK(sc.animating());
     bool visibleThroughout = true;
     t++;
@@ -395,6 +428,37 @@ int main() {
     CHECK(!drawn);   // nothing yet: the parameters on the way are not shown
     run(sc, TOTAL + 200);
     CHECK(sc.activeParameter() == PARAMETER_FLOW_LIMIT && snapshot() == reference);
+    // one notch, from every parameter: the rows change at once, no dimmed nor dark frame (asked by the user 2026-12-23), the row that is left
+    // one pass after the one reached
+    {
+      ScreenRig one;
+      ready(one);
+      const int notches = one.editor.cycleCount();
+      for (int notch = 0; notch < notches; notch++) {
+        const Picture from = snapshot();
+        one.moveSelection(1);
+        std::vector<Picture> seen;
+        for (uint32_t i = 1; i <= TOTAL + 200; i++) {
+          run(one, 1);
+          const Picture now = snapshot();
+          if (now == (seen.empty() ? from : seen.back())) continue;
+          seen.push_back(now);
+          CHECK(i >= NAVIGATION_SETTLE_MS && i <= NAVIGATION_SETTLE_MS + 5);
+        }
+        CHECK(seen.size() == 1 || seen.size() == 2);
+        for (const auto &row : {TEMPERATURE_ROW, VOLUME_ROW, DURATION_ROW}) {   // each row: what it was, then what it stays
+          for (const Picture &now : seen) CHECK(sameIn(now, from, row) || sameIn(now, seen.back(), row));
+        }
+        clearScreen();
+        drawNewScreen(one);
+        CHECK(snapshot() == seen.back());
+      }
+      CHECK(one.activeParameter() == PARAMETER_VOLUME);
+      run(sc, 1);
+    }
+    clearScreen();
+    drawNewScreen(sc);   // (the two others drew over it)
+    CHECK(snapshot() == reference);
     // all the way round: nothing changes on the screen
     sc.moveSelection(-3); sc.moveSelection(3);
     run(sc, TOTAL + 200);
@@ -455,38 +519,47 @@ int main() {
     CHECK(sameIn(snapshot(), settled, number));
   }
 
-  // The ring of the settings mode blinks once it is complete, as the row being set, and goes with the mode
+  // Nothing blinks in the settings mode, in the navigation nor in the edit (decided by the user 2026-12-23): of every parameter the edit has
+  // the very rows of the navigation, only the ring is another; a turn shows the new value at once, and the mode leaves nothing
   {
     ScreenRig sc;
     ready(sc);
     const Picture rest = snapshot();
-    sc.setSettingsMode(true); run(sc, 400);
-    // a pixel of the top of the ring, right of 12 o'clock
-    const int pixel = 4 * 240 + 122;
-    const uint16_t full = snapshot()[pixel];
-    int shown = 0, hidden = 0;
-    for (int i = 0; i < 480; i++) {   // 4 cycles of 1.2 s in the navigation: as long shown as hidden
-      run(sc, 10);
-      shown += snapshot()[pixel] == full;
-      hidden += snapshot()[pixel] == COLOR_BG;
+    const auto sameContent = [](const Picture &a, const Picture &b) {   // all but the ring
+      for (int i = 0; i < 240 * 240; i++) {
+        if (a[i] != b[i] && hypot(i % 240 - 119.5, i / 240 - 119.5) <= CONTENT_RADIUS) return false;
+      }
+      return true;
+    };
+    const auto steady = [&] {   // what the screen shows once the ring is still, and for 5 s
+      run(sc, NAVIGATION_SETTLE_MS + FADE_OUT_MS + FADE_IN_MS + 100);
+      const Picture settled = snapshot();
+      for (int i = 0; i < 500; i++) {
+        run(sc, 10);
+        CHECK(snapshot() == settled && !sc.animating());
+      }
+      return settled;
+    };
+    sc.setSettingsMode(true);
+    for (int parameter = 0; parameter < sc.editor.cycleCount(); parameter++) {
+      sc.showSettingsRing(false);
+      const Picture navigation = steady();
+      sc.showSettingsRing(true);
+      const Picture edit = steady();
+      CHECK(edit != navigation && sameContent(edit, navigation));
+      sc.adjustActiveParameter(1);
+      run(sc, 1);
+      CHECK(!sameContent(snapshot(), edit));
+      sc.adjustActiveParameter(-1);
+      sc.moveSelection(1);
     }
-    CHECK(full != COLOR_BG && shown > 150 && hidden > 150 && std::abs(shown - hidden) < 40);
-    // in the edit: full whenever the row is shown, gone only while the row is not (the first frame of a fade is still at full)
-    sc.setSettingsBlink(true);
-    bool together = true;
-    int ringHidden = 0;
-    for (int i = 0; i < 480; i++) {
-      run(sc, 10);
-      const bool ringFull = snapshot()[pixel] == full;
-      const bool ringGone = snapshot()[pixel] == COLOR_BG;
-      if ((!sc.settingsRowHidden() && !ringFull) || (ringGone && !sc.settingsRowHidden())) together = false;
-      ringHidden += ringGone;
-    }
-    CHECK(together && ringHidden > 150);
+    CHECK(sc.activeParameter() == PARAMETER_VOLUME);
+    run(sc, TOTAL + 200);
     sc.setSettingsMode(false); run(sc, TOTAL + 200);
     CHECK(snapshot() == rest);
   }
 
+  CHECK(unfinishedWindows() == 0);
   if (fails == 0) printf("test_fade: ALL OK\n");
   return fails ? 1 : 0;
 }

@@ -77,7 +77,7 @@ if [ "$1" = versions ]; then versions; exit 0; fi
 # would disturb each other are in the same job, one after the other) and the lines are shown at the end, in the order of the steps.
 # - the host tests copy machine/src when they start, cppcheck reads it, and the builds of the machine may rewrite its generated version
 #   header: the builds come after cppcheck, in the same job, so that nobody reads that header while it is written;
-# - the three builds of the machine share one PlatformIO project: one after the other.
+# - the builds of the machine share one PlatformIO project: one after the other.
 
 step_tests() {
   cd "$ROOT/machine" || exit 1
@@ -108,8 +108,8 @@ step_builds() {
     fail "build" "$LOG/build.log" "error" 20
   fi
 
-  # 2b. the tools that compile the drivers of the machine (a renamed function breaks them)
-  for env in flow_calibration pump_level; do
+  # 2b. the tools that compile the drivers or the storage of the machine (a renamed function breaks them)
+  for env in flow_calibration pump_level flash_image; do
     "$PIO" run -e $env >"$LOG/$env.log" 2>&1 && echo "ok   build $env" || fail "build $env" "$LOG/$env.log" "error" 10
   done
 }

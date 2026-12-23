@@ -63,7 +63,8 @@ A steaming cup of coffee on a dark background. It is shown in two cases:
 
 The screen shows three values: the **temperature** (°C), the **volume** (ml) and the **duration** (s).
 The small dot next to the thermometer
-is lit while the heater is on. The parameter being edited is shown with **large digits**.
+is lit while the heater is on. The parameter being edited is shown with **large digits**
+(each number grows and shrinks around its middle, which does not move).
 
 ### AUTO: an extraction
 
@@ -87,7 +88,7 @@ is lit while the heater is on. The parameter being edited is shown with **large 
 
 ### Settings: the settings mode cycle
 
-Since 2026-12-08 the settings mode has two levels: **navigation** (a turn picks the parameter, shown large, not blinking) and **edit** (push of the select button: the row blinks, a turn changes the value, a push validates and goes back to the navigation). See [Using the machine](#-using-the-machine).
+Since 2026-12-08 the settings mode has two levels: **navigation** (a turn picks the parameter, shown large) and **edit** (push of the select button: the ring becomes the gauge of the value, a turn changes the value, a push validates and goes back to the navigation). See [Using the machine](#-using-the-machine).
 
 <table>
 <tr>
@@ -124,8 +125,9 @@ the extraction. The journal shows the setting as Off / Auto in the viewer (store
 limit (the default), then 0.5 to 8.0. It does not apply to the pre-infusion nor to MANUAL. The pressure is not used: the flow of the
 pump is measured by the In sensor every second, and the power of the pump (the level of its dimmer, see "The pump dimmer") is
 corrected to bring it to the limit: it starts at 60 %, goes down when the flow is above the limit, up when it is below, never under 42 %
-nor above 100 % (`FLOW_LIMIT_START_LEVEL`, `FLOW_LIMIT_MIN_LEVEL`, `FLOW_LIMIT_GAIN`: first values, to tune on the machine). On "Ascaso", while a limit
-applies the stop delay is not learned (see `CLAUDE.md`); "Bloom" learns its own delay with its limit.
+nor above 100 % (`FLOW_LIMIT_START_LEVEL`, `FLOW_LIMIT_MIN_LEVEL`, `FLOW_LIMIT_GAIN`: first values, to tune on the machine). The stop
+delay is learned under a limit as without: one delay per profile, that follows the settings in use. The flow meters learn nothing from a stop
+under 2 ml/s (`STOP_LEARN_MIN_ML_PER_S`), so nothing from a limit below that; the scale has its own threshold, 0.5 g/s.
 
 ### MANUAL mode and errors
 
@@ -153,13 +155,12 @@ The screen moves a little when something changes, and never blinks:
 
 - **Seconds**: during an extraction the digits of the duration roll (the old digit leaves upward, the new one comes up from below,
   `ROLL_DURATION_MS` = 260 ms). The volume does not roll: its digits are replaced at once.
-- **Change of parameter** (a turn in the navigation of the settings mode): the rows whose look changes (size of the digits, tag, unit) fade out in `FADE_OUT_MS` = 60 ms,
-  then the new look fades in in `FADE_IN_MS` = 550 ms, from `FADE_IN_START_PERCENT` = 20 % of the brightness to 100 % (ease-out). Each
-  look is drawn at its own size and place: no zoom, the old and the new are never drawn together. When the selection goes to another
-  row (temperature, volume, duration), the row that was selected goes back to its normal size at once.
-- **Phase tags and return to ready** (extraction): a tag that appears or disappears (PRE, WAIT, FLUSH) fades the row it belongs to with the
-  same timings and mechanism as a change of parameter (out, then in, no zoom, old and new never drawn together; started only when the
-  look of the row changes). So does the return to ready after the result (`showReady()`: "27 s" -> "0 s", the volume of the extraction ->
+- **Change of parameter** (a turn in the navigation of the settings mode): the rows whose look changes (size of the digits, tag, unit) change
+  **at once**, without a fade (decided by the user 2026-12-23), `NAVIGATION_SETTLE_MS` = 70 ms after the last turn. The row reached is drawn first, the
+  one that is left in the next pass of the loop: the two together would be a long pass.
+- **Phase tags and return to ready** (extraction): a tag that appears or disappears (PRE, WAIT, FLUSH) fades the row it belongs to: out in
+  `FADE_OUT_MS`, then in in `FADE_IN_MS` = 550 ms, from `FADE_IN_START_PERCENT` = 20 % of the brightness to 100 % (ease-out;
+  no zoom, old and new never drawn together; started only when the look of the row changes). So does the return to ready after the result (`showReady()`: "27 s" -> "0 s", the volume of the extraction ->
   the target), whose rows fade when their tag or their number changes. The blinking of the FLUSH tag during the flush is unchanged (it
   waits while the tag fades in). A countdown goes on during the fade in: the look that comes in shows the number as it is.
 - **Big changes of the screen** (entering and leaving the steaming mode, entering and leaving the standby): the **backlight** fades out
@@ -173,6 +174,15 @@ A fade is drawn at most every `FADE_FRAME_MS` = 30 ms and the main loop goes on 
 safeties are never waiting for the screen). Setting the durations to 0 gives instant changes. Drawing the new screen in the dark is not
 interrupted (a few hundred ms at most, one pass of the loop).
 
+### The name of the profile
+
+The short name of the profile in use is at the top of the main screen, small (12 px, `FontTopName`) and dim (9/16 of the way from the
+background to the color of the text), centred above the temperature row (2026-12-23; it replaced the number of the profile in the drop).
+It is there in every state of the main screen: at rest, during an extraction, a flush or a warm up, with the result and its graph,
+in the settings mode and with "ERR". Not over the graph of a [past coffee](#the-past-coffees), whose number and own profile take its
+place, nor on the profile screen, which has its own, nor in the steaming mode, its cooldown and the standby. It is drawn with the screen
+and after a past coffee: nothing else draws or erases on its rows (27 to 39), so it never blinks.
+
 ### Icons and progress arc
 
 The thermometer, the drop and the clock are **16-level** masks (4 bits per pixel, `tools/display/icons_raw.h`, stored compressed in
@@ -183,12 +193,35 @@ clockwise and is complete when the water that went through the machine (In - Out
 the cup holds the target: it moves from the first millilitre, even while the cup is still at 0, and it **does not stop during the wait of the
 pre-infusion**: the seconds of the wait count as water at `ARC_WAIT_ML_PER_S` = 4 ml/s, so the circle is made of the target, the loss and
 the wait (`ARC_SEGMENTS` = 240 steps of 1.5 degree,
-`ARC_OUTER_RADIUS` and `ARC_WIDTH` in `Layout.h`; the machine gives the water with `ScreenController::showWaterSent()`). It is 8 px thick, in the color of the icons (`ARC_BRIGHTNESS_PERCENT` = 100 %), and the content of the screen stays 12 px inside it, but for the graph of the result, which goes up to 2 px from it (all of it but the welcome picture was reduced to 88 % to leave it room). The arc is erased as soon as the extraction, the flush or the warm up ends, whether it reached its end or was interrupted: the result is shown without it. There is none in MANUAL mode (no target), nor in the steaming mode or its cooldown. The flush and the cup warming use the same arc, over their time and their water. The pixels of the edge are
+`ARC_OUTER_RADIUS` and `ARC_WIDTH` in `Layout.h`; the machine gives the water with `ScreenController::showWaterSent()`). It is 8 px thick, in the color of the icons (`ARC_BRIGHTNESS_PERCENT` = 100 %), and the content of the screen stays 8 px from it, without exception (`CONTENT_RADIUS`, 104 px from the middle; all of it but the welcome picture was reduced to 88 % to leave it room). The arc is erased as soon as the extraction, the flush or the warm up ends, whether it reached its end or was interrupted: the result is shown without it. There is none in MANUAL mode (no target), nor in the steaming mode or its cooldown. The flush and the cup warming use the same arc, over their time and their water. The pixels of the edge are
 blended with the background. It **never goes back**: the loss is an estimate that changes on the way (at 1 bar, at the first drop), so each new
 part of the water takes its share of what is left of the circle, and another estimate changes the speed of the arc, not its place. `update()` draws at most `ARC_SEGMENTS_PER_UPDATE` = 12 segments at a time, so a big jump never
 holds the main loop. The zones of the numbers are never erased over the ring (`eraseZone()` in `DisplayArc.cpp`). While the arc grows,
-the **whole circle is shown faint under it** (`ARC_TRACK_PERCENT` = 14 % of the color of the icons, `drawArcTrack()`), drawn with its
+the **whole circle is shown faint under it** (`ARC_TRACK_PERCENT` = 14 % of the color of the icons, `ARC_FAINT`), drawn with its
 first segment and erased with it.
+
+#### The ring of the settings mode
+
+In the settings mode the same ring says where the user is (2026-12-23), and it alone tells the navigation from the edit: the rows look the same in both. Nothing blinks.
+
+- **Navigation**: one part per parameter that the mode offers at that moment (7 with "Ascaso", 8 when CAL is offered, 6 without a
+  pre-infusion, 3 with "Manual"), clockwise from 12 o'clock in the order of the encoder. The part of the parameter reached is in the color
+  of the icons, the others are as faint as the circle under the arc, with 3 px (one of the 240 steps) of background between two. When the
+  count does not divide the 240 steps, the parts differ by one step at most.
+- **Edit**: the whole circle faint, and the arc from 12 o'clock up to the value between its limits (those of the encoder,
+  `ParameterEditor::limits()`); it follows each click. The pre-infusion counts in notches: Off is empty, Auto is the first one, then the
+  millilitres. The flow limit is empty at 0.0 (none) and full at 8.0 ml/s, CAL has the scale of the volume (0 to 99). The temperature
+  goes from 85 to 100 °C.
+
+The parts appear **at once**: at the entry, over the ring filled by the hold of the encoder, at each click of the navigation (two parts
+change) and when an edit ends. The part reached is lit at once; the part that is left **fades out**, from lit to faint in `SETTINGS_RING_FADE_MS` (300 ms, fast
+first, slow at the end; the last steps, too small to be seen, are left out: it is over at 210 ms). Another click during the fade: that part is faint at once, and the one just left starts its own. Leaving the mode erases the ring at once. The gauge does not fade, it moves: when an edit starts it **grows from 12
+o'clock** to the value, then it **glides** from where it is to each new value, always in `SETTINGS_RING_GLIDE_MS` (250 ms) whatever the
+distance, at most `ARC_SEGMENTS_PER_UPDATE` steps per pass. A new value during a glide starts the time again from where the gauge is.
+
+A ring that is erased or changes as a whole is long to draw (about 30 ms): that pass draws nothing else, and the rows or the graph come
+in the next one (`ProgressRing::changesAtOnce()`, the progress arc included). `ProgressRing` keeps what each of the 240 steps shows and
+draws only those that change.
 
 ---
 
@@ -197,11 +230,13 @@ first segment and erased with it.
 | Action | Effect |
 |---|---|
 | **Turn** the encoder | Changes the selected value (not while an extraction runs, except the temperature) |
+| **Turn to the right** at rest or over a result | Opens the [profile screen](#profiles-with-a-pressure-2026-12-06) |
+| **Turn to the left** at rest or over a result | Shows the [past coffees](#the-past-coffees), from the last one back |
 | **Push** of the select button | Flush of the grouphead, as soon as the button goes down; stops a flush or a warm up |
 | **Long push** (800 ms) or **double push** (second push within 350 ms of the release) of the select button | Warms the cup: the flush becomes a warm up, see [below](#flush-and-cup-warming) |
-| **Long push** of the encoder (800 ms) | Opens the settings mode (when nothing runs) in **navigation**, on the volume: its parameter is shown in large digits, **not blinking**. While the encoder is held, the progress arc fills from 0 to full over the 800 ms (shown after 150 ms of hold only, gone at the release or when the push fires); it is the arc of the extraction, so only when nothing runs. **In the mode the whole arc is lit and blinks** with the cycle of the row being edited (0.45 s shown, 0.15 s out, 0.45 s hidden, 0.15 s in), in step with it in the edit: that is what says the mode is on (the navigation otherwise looks like the ready screen) |
-| **Turn** in the settings mode (navigation) | Goes to the next / previous parameter, wrapping around (one notch back from the volume is the temperature); same list and availability as below (CAL only after an extraction, "Time" and "Manual" have their own lists). A quick turn selects at once but only the parameter finally reached is drawn and faded in (`NAVIGATION_SETTLE_MS`, 70 ms after the last notch) |
-| **Push** of the select button in the settings mode (navigation) | Starts the **edit** of the parameter shown, at the release: its row blinks (shown `SETTINGS_BLINK_ON_MS` (0.45 s), fading out, hidden `SETTINGS_BLINK_OFF_MS` (0.45 s), fading in (`SETTINGS_BLINK_FADE_MS`, 0.15 s each); a turn shows it at once) and a turn changes the value; no flush, no warm up |
+| **Long push** of the encoder (800 ms) | Opens the settings mode (when nothing runs) in **navigation**, on the volume: its parameter is shown in large digits. While the encoder is held, the progress arc fills from 0 to full over the 800 ms (shown after 150 ms of hold only, gone at the release or when the push fires); it is the arc of the extraction, so only when nothing runs. The filled ring then turns into the [ring of the settings mode](#the-ring-of-the-settings-mode), which says that the mode is on (the navigation otherwise looks like the ready screen) |
+| **Turn** in the settings mode (navigation) | Goes to the next / previous parameter, wrapping around (one notch back from the volume is the temperature); same list and availability as below (CAL only after an extraction, "Time" and "Manual" have their own lists). A quick turn selects at once but only the parameter finally reached is drawn, at once (`NAVIGATION_SETTLE_MS`, 70 ms after the last notch) |
+| **Push** of the select button in the settings mode (navigation) | Starts the **edit** of the parameter shown, at the release: the ring becomes the gauge of its value, its row stays as it is, large and steady (it does not blink), and a turn changes the value; no flush, no warm up |
 | **Push** of the select button in the edit | Validates the parameter (saved and applied as always; CAL is applied and goes back to the volume) and goes back to the navigation, on the same parameter |
 | **Push** of the encoder in the settings mode (short or long), **double push** of the select button (second push within 350 ms of the release; the first one starts or validates an edit as usual), 5 s without any action (a hold counts as an action), the start button or the steam switch | Back to the normal mode, volume selected; what was being edited is kept (CAL validated) |
 
@@ -210,9 +245,13 @@ leaves the settings mode, or the profile screen with the profile shown (since 20
 **rejected** when its press starts less than `ENCODER_PUSH_AFTER_TURN_MS` (300 ms) after the last counted detent (a turn stopped half way
 through a detent looks like a push), and **cancelled** when Gb moves (any edge) between the press and the release or within
 `ENCODER_PUSH_GB_QUIET_MS` (100 ms) after the release; so a push is reported 100 ms after its release (Ga up 20 ms, `kReleaseStableMs`, then Gb
-still). The long push is not concerned by the first rule, and **does nothing on the profile screen** (2026-12-08: a turn stopped half way
-through a detent for 800 ms looks exactly like it, and opened the settings mode while a profile was being chosen). The console letter `e` prints the counters since the last `e` and resets them, e.g.
-`ENCODER pushes 3 | rejected after turn 12 | rejected gb 5` (pushes accepted, rejected after a turn, cancelled by Gb; a press shorter than the
+still). The **hold** (its arc and the long push) follows the same two filters, looked at before the press: a press that starts less than
+300 ms after a detent, or less than 100 ms after a move of Gb, gives no arc and no long push until it is released, however long it is
+held. Right after a turn, wait a moment before holding the encoder; if no arc appears, let go and hold again. The long push also
+**does nothing on the profile screen** (2026-12-08: a turn stopped half way through a detent for 800 ms looks exactly like it, and opened
+the settings mode while a profile was being chosen). The console letter `e` prints the counters since the last `e` and resets them, e.g.
+`ENCODER pushes 3 | rejected after turn 12 | rejected gb 5 | holds refused 2` (pushes accepted, rejected after a turn, cancelled by Gb,
+presses of 30 ms or more that could not become a hold because the knob was turning just before; a press shorter than the
 glitch filter, 30 ms, is not counted as cancelled: the start of every left turn moves Gb at once). The start button also leaves the settings mode (what was being set is kept).
 
 ### Two modes
@@ -229,7 +268,7 @@ The profile chosen at rest says how an extraction runs.
 5. **Limit**: flow limit of the main extraction (ml/s, 0.0 = none), only for a profile that takes it, see LIMIT above
 6. **Wait**: soak time after the pre-infusion (s, 0 = no wait)
 7. **Flush**: duration of the grouphead rinse (s, 1 to 10, 5 by default)
-8. **Temperature**: water setpoint (°C, up to `TEMPERATURE_MAX` = 150: the steaming temperature, 140-145 °C, can be set by hand)
+8. **Temperature**: water setpoint (°C, `BREWING_TEMPERATURE_MIN` = 85 to `BREWING_TEMPERATURE_MAX` = 100; the steaming temperature is another setting)
 
 **MANUAL**: the pump runs until you push the start button again, or for `DURATION_MAX` (120 s) at most. Only the warm up, the
 flush and the temperature are set. The volume shown is simply In − Out, with no loss subtracted.
@@ -259,6 +298,7 @@ The **steam switch** (two positions, between A6 and GND) selects it: closed = st
 - **Only a move counts**: closed at power-up, or still closed after the timeout (below), it does nothing until it is opened and closed
   again. Opening it then only counts as an action.
 - **In standby** a move wakes the machine; closing it also enters the mode.
+- **With an empty tank** (0 % on the water level sensor) closing it does nothing, and leaving the mode runs no cooldown.
 - The level has to stay 30 ms to count (`STEAM_SWITCH_DEBOUNCE_MS`).
 
 In the steaming mode the machine only regulates the boiler at the **steaming temperature**
@@ -270,7 +310,7 @@ and goes up to 16 °C over the setpoint with this rule, as the PID did in the sa
 
 - **No extraction**: the extraction is not updated (no volume is read), the pump and the valve stay off, the start / stop button does
   nothing, and the select button neither.
-- **The screen** shows the temperature alone, in large digits in the middle, with the thermometer icon on its left as in the other modes, three volutes of steam above and the text `STEAM` under, both centered on the screen (no other icon, no volume, no duration); the **heater dot** appears next to the thermometer and blinks with the heater as in the other modes; `ERR` if the probe fails.
+- **The screen** shows the temperature alone, in large digits in the middle, with the thermometer icon on its left as in the other modes, three volutes of steam above and, when the transducer is fitted, the pressure under, both centered on the screen (no other icon, no volume, no duration); the **heater dot** appears next to the thermometer and blinks with the heater as in the other modes; `ERR` if the probe fails.
 - **The encoder** sets SteamingTemp: the first turn fades the measured temperature out and the setpoint in, as a parameter change does in the other modes; the setpoint stays visible for 2 s after the last turn (`STEAM_SETPOINT_SHOW_MS`), then the measured temperature fades back in with the same transition. It is saved at each change and applied to the heater at once.
 - **The offset** (`TEMPERATURE_OFFSET`) applies as in the other modes: the probe is regulated at SteamingTemp + offset and the screen shows probe − offset.
 - **Leaving it**: the brewing setpoint is applied again, the real screen is drawn again in full with the volume selected. The mode is
@@ -297,7 +337,7 @@ and goes up to 16 °C over the setpoint with this rule, as the PID did in the sa
   water can only go out through the OPV valve and the Out flow sensor on its return, which it cools (steam came back there once and melted the
   previous sensor, the Digmesa is rated 100 °C). It needs no probe, stops the same way without water (the drop blinks) and by a push of the
   start / stop button; the cooldown screen stays until it is over. It also comes after a short steaming (the boiler already cool).
-  **The screen** stays the one of the steaming mode, with COOLDOWN in place of STEAM and the measured temperature; the turns of the encoder
+  **The screen** stays the one of the steaming mode, with the measured temperature and no label: only the falling temperature and the heater dot, off, tell it; the turns of the encoder
   and the select button do nothing meanwhile. The real screen comes back when it is over (or stopped). At the start, the water that meets
   the hot boiler spits steam at the grouphead for a few seconds: take the portafilter off, or at least without fresh coffee in it.
 - **Forgotten**: after 5 minutes without any action (`STEAM_TIMEOUT_MINUTES`; the start / stop button counts as an action) the
@@ -308,15 +348,27 @@ and goes up to 16 °C over the setpoint with this rule, as the PID did in the sa
 ### After an extraction
 
 The final volume and duration stay on the screen for 30 s, then the target values come back (they do not blink). A turn of the
-encoder meanwhile opens the profile screen; CAL (weight of the cup) is set in the settings mode, see
+encoder to the right meanwhile opens the profile screen, to the left it shows the [coffee before](#the-past-coffees); CAL (weight of the cup) is set in the settings mode, see
 [calibration](#-cup-volume-and-calibration).
 
-During these 30 s the temperature row gives its place to a small **graph of the pressure** of the extraction (204 x 36 px, 3 px per
-bar, 12 bar at the top, a dotted line at 9 bar), as wide as the round screen allows: it is cut by a circle of 110 px of radius
-(`GRAPH_RADIUS`), 2 px inside the ring, so its upper corners are missing. Its width is the whole recorded extraction, tail included (one sample every
+The final volume is shown **to the tenth**, "36.5 ml" as "36.4 g" for a weighed extraction: the number the journal keeps
+(`cup`), without another rounding. It has the same look while the water runs (extraction, wait, warm up), so nothing moves at the stop; it is then
+counted, and so drawn, every `VOLUME_PERIOD_MS` (250 ms), and the last value is shown in the pass of the stop. What is set or left to send is in whole ml:
+the target at rest ("40 ml" becomes "0.0 ml" at the push), the countdown of PRE. "36.5 ml" is the widest
+value of the row: its number starts 2 px further left and its unit is 3 px closer than those of a whole volume, so "99.9 ml" ends at
+96 px from the middle (`VOLUME_TENTHS_X`, `VOLUME_TENTHS_UNIT_DX`). From 100 ml on the whole number is in small digits.
+
+During these 30 s the temperature row gives its place to a small **graph of the pressure** of the extraction (184 x 36 px, 3 px per
+bar, 12 bar at the top, a dotted line at 9 bar), as wide as the round screen allows: it is cut by the circle of 104 px of radius
+of the content (`CONTENT_RADIUS`), 8 px from the ring, so its upper corners are missing (x 28 to 211, y 55 to 90). Its width is the whole recorded extraction, tail included (one sample every
 `CURVE_SAMPLE_MS`, 90 s at most). It is shown at the stop, with the room of the tail empty on the right while the last drops are counted
 (2 s, 5 s with the scale), and drawn once more when they are. It does not fade: it is drawn, and erased, at once; the temperature row that
 comes back fades in as the other rows do.
+
+Under the line, a **grey area** is the **setpoint of the pressure**: what the profile asked for, sample by sample, to see how the machine
+followed it (asked by the user 2026-12-23). It is there only while a phase regulates the pressure: during the ramp and the hold at 9 bar
+of "Adaptive" (its last phase regulates the flow), from the end of the filling to the stop with "Flat 6 bar", never with "Ascaso", "Bloom"
+and "Constant Flow". It is recorded with the curve, nothing is read for it.
 
 The temperature row is kept instead of the graph:
 
@@ -326,6 +378,40 @@ The temperature row is kept instead of the graph:
 - while the settings mode has the temperature selected (the graph comes back after it), and in the steaming mode.
 
 A flush over the result shows its own rows, then the result comes back with its graph.
+
+### The past coffees
+
+At rest, a **turn of the encoder to the left** shows the last coffee again as its result looked: its weight (g) or volume (ml), its
+duration, the graph of its pressure and, in grey, its setpoint (asked by the user 2026-12-23).
+
+<img src="images/past-coffee.png" width="200">
+
+Two small dim lines over the graph say which coffee it is: its **number in the journal** ("#245", the one of the journal page; it goes
+from 0 to 255, then starts again) and, under it, the **name of the profile** it ran, as the profile screen shows it. A profile this firmware does not have
+leaves the number alone. The lines (`FontTopName`, 12 px, 9/16 of the way from the background to the color of the text) are drawn and
+erased with the graph, at once, without a fade; the result of a coffee just made does not have them. They replace the name of
+the profile in use at the top of the screen, which comes back when they go. The corners of the number are at
+99 px from the middle, 13 px inside the ring. On a fault of the temperature probe "ERR" takes the place of the graph and of the lines.
+
+- Each further click to the left shows the coffee before; the oldest one stays. A click to the right goes back towards the most
+  recent, and one more from there goes back to the rest screen. The profile screen does not open in the same gesture: the turns to the
+  right do nothing until they have paused for `PAST_COFFEE_TURN_END_MS` (500 ms).
+- Over the result of a coffee just made, that result is the first place of the list: a click to the left shows the coffee before it.
+  The result itself does not come back as such: to the right, it is shown as a past coffee.
+- It stays 30 s after the last action (`PAST_COFFEE_SHOW_MS`). A **short push of the encoder** closes it at once, without a tare.
+- Any other gesture closes it and does what it does at rest: the start button starts a coffee in the pass of the push, the select button
+  the flush, a long push of the encoder opens the settings mode, the steam switch the steaming mode. Settings changed from the phone
+  close it too.
+- The list: the extractions of the [journal](#the-journal-of-the-last-extractions) whose pressure curve is still in the data flash, of 10 s
+  or more (`PAST_COFFEE_MIN_SECONDS`), whatever the profile. Without any, a turn to the left does nothing.
+
+Its volume is to the tenth, as its result: "36.4 g" for a weighed coffee, "36.5 ml" for one counted by the flow sensors.
+Two things differ from the result: the unit is the one the extraction started with (a scale lost on the way still gives g), and the weight
+and the battery of a scale that is connected are hidden meanwhile.
+
+The coffee is read once the turns have paused for `PAST_COFFEE_SETTLE_MS` (70 ms), so a quick turn reads only the one it stops on. The
+list, then the coffee (its pressures and its setpoints), are each read in a pass of their own (`PastCoffees`, entry `recall` of the line `TASKS`), then
+drawn in another one, with the pump off; no block of the data flash is written in any of these passes.
 
 ### Flush and cup warming
 
@@ -344,7 +430,7 @@ after a no-water error), and a push of either button stops them.
 
 ### The journal of the last extractions
 
-The machine keeps in its EEPROM a **journal of the last 50 AUTO extractions** (a ring: the oldest one is overwritten). The MANUAL
+The machine keeps in its EEPROM a **journal of the last 49 AUTO extractions** (a ring: the oldest one is overwritten). The MANUAL
 extractions are not kept; an AUTO extraction is, whichever phase it ended in (pre-infusion included). It is there to understand an
 extraction that went wrong (a cup of 12 ml instead of 40): how it ended, and what the sensors counted. Nothing in the machine shows
 or uses it. One entry is made per extraction when its values are final (a few seconds after the stop, the water that still
@@ -359,7 +445,7 @@ temperature at the end is the one of that moment), so a power cut in the middle 
 | tgt, pre, wait | the settings it used: the target volume, the pre-infusion volume and the wait time |
 | duration | seconds from the start |
 | in, out, net | the water counted by the In and the Out sensor (ml), and In − Out |
-| loss, cup | the loss used, and the final volume shown: In − Out − loss |
+| loss, cup | the loss used, and the final volume in the cup, to the nearest tenth: In − Out − loss in ml, or the weight in g of an extraction weighed by the scale. A line read before 2026-12-23 has no decimal |
 | cal | the cup weight entered in the CAL parameter and validated (g = ml); written afterwards into the entry of that extraction, only if the weight was changed, otherwise nothing (0 in the EEPROM, not printed) |
 | delay | the delay of the stop before the target used (seconds of flow; 2.55 stands for 2.55 s or more, which only the delay of the scale reaches) |
 | temperatures | the temperature shown at the start of the extraction and when the entry was written (a few seconds after the end), °C |
@@ -384,11 +470,12 @@ time of the data flash block operations, all since the previous `p`, for example
 `PERF loop avg 0.42 sd 0.31 max 12.3 ms | screen avg 0.10 sd 0.50 max 9.8 ms | flash 3 ops max 45.1 ms | pump 120 passes loop avg 0.40 sd 0.30 max 8.2 ms | pump hist ms <1:100 1-2:15 2-5:4 5-10:1 10-20:0 >=20:0` (the histogram counts the passes with the pump on by duration, to see how often a long one happens, which the mean and the standard deviation do not tell; avg: the mean, sd: the standard deviation, both in ms with two decimals; a measure only adds to a count, a sum and a sum of squares, so it costs nothing to speak of. The last part: the passes that ran while the pump was on, the ones the pressure control depends on; the data flash is never written then, so a flash operation or a long drawing outside an extraction does not show in it). It shows what blocks the loop (the animations and the heater
 need a pass every few milliseconds). It writes nothing. The pass that switches the pump on is not counted as a pump pass (it starts
 with the pump off). The next line gives the longest time of each task of the loop, all passes and, in brackets, with the pump on:
-`TASKS max ms (pump on) | console 3.4 (0.0) | inputs 0.1 (0.0) | pressure 0.0 (0.0) | extraction 0.1 (0.0) | dimmer 0.3 (0.3) | flash 51.0 (0.0) | probe 0.1 (0.1) | heater 0.1 (0.1) | show 0.2 (0.2) | screen 143.0 (18.0) | graph 0.0 (0.0)`
+`TASKS max ms (pump on) | console 3.4 (0.0) | inputs 0.1 (0.0) | pressure 0.0 (0.0) | extraction 0.1 (0.0) | dimmer 0.3 (0.3) | recall 0.0 (0.0) | flash 51.0 (0.0) | probe 0.1 (0.1) | heater 0.1 (0.1) | show 0.2 (0.2) | screen 143.0 (18.0) | graph 0.0 (0.0) | ring 2.1 (2.1)`
 (`TaskScope` in `Perf.h` around each step of `CoffeeMachine::update()`; it shows which task makes a long pass). `graph` is the drawing of
-the graph of the result alone, a part of `screen` (without the erasing of the ring, nor the other rows). To read it after a coffee: `p`
+the graph of the result alone, a part of `screen` (without the erasing of the ring, nor the other rows); `ring` is the ring around the screen alone, in the same way (progress arc, settings mode). To read it after a coffee: `p`
 once before the coffee (it starts the maxima again), the coffee, then `p` ONCE when the last drops are counted (2 s after the stop, 5 s
-with the scale): `graph` is the longer of its two drawings. Through the bridge: `/send?c=p` may end at the line `PERF`; the line `TASKS`
+with the scale): `graph` is the longer of its two drawings. `recall` is the longest reading of the data flash for the [past coffees](#the-past-coffees)
+(its second number stays 0.0: never with the pump on), and their drawings count in `graph`: `p`, one turn to the left, `p` gives those of a recall. Through the bridge: `/send?c=p` may end at the line `PERF`; the line `TASKS`
 is then in `/console?since=0`, the last one. A further line says what the temperature probe gave since the previous `p`:
 `PROBE ok | config 0xC1 test 0x00 | 40 readings, 0 faults (bits 0x00), 0 out of range | 93.1 to 93.4 C | last rtd 0x2E4C` (config: the
 register of the MAX31865 read back, 0xC1 = bias, continuous conversion, 50 Hz filter; test: the result of its fault detection of the
@@ -495,7 +582,8 @@ without a valid record takes the values of its JSON (the layouts of before the r
 
 | Name | Setting | Limits | Default |
 |---|---|---|---|
-| `temp`, `steamtemp` | brewing and steaming temperature, °C | 0 to 150 | 93, 135 |
+| `temp` | brewing temperature, °C | 85 to 100 | 93 |
+| `steamtemp` | steaming temperature, °C | 0 to 150 | 135 |
 | `volume` | volume in the cup, ml | 0 to 99 | the profile (40) |
 | `preml`, `prewait` | pre-infusion volume (ml; 0 = Off, 51 = Auto), wait after it (s) | 0 to 51, 0 to 30 | the profile (10, 5) |
 | `prepump` | level of the pump dimmer in the pre-infusion, % | 0 (the profile) or 44 to 100 | 0 |
@@ -506,6 +594,8 @@ without a valid record takes the values of its JSON (the layouts of before the r
 | `loss` | water that does not end in the cup, ml | 0 to 200 | 50 |
 | `standby`, `steamtimeout` | standby, and end of the steaming mode, after this many minutes without action (0 = never) | 0 to 240, 0 to 60 | 30, 5 |
 | `screenoff` | the screen goes off this many minutes after the standby began (0 = never) | 0 to 240 | 10 |
+| `tankfull`, `tankempty` | [water level of the tank](#the-water-level-of-the-tank-2026-12-23): the distance from the sensor to the water at 100 % and at 0 %, mm. Listed (so shown by the page) only when the sensor was detected, as the next one | 20 to 150, 160 to 450 | 50, 250 |
+| `waterlook` | the drop of the screen: 0 = it fills with the level, 1 = the percentage in it | 0 or 1 | 0 |
 | `boiler` | 1 = the boiler heats, 0 = it never heats, even after a restart (to leave the machine on during the development); the button "Boiler On/Off" at the top of the home page of the app and of the bridge page switches it (not listed in the Settings tab) | 0 or 1 | 1 |
 
 `prepump`, `pretimeout`, `offset`, `standby`, `screenoff` and `steamtimeout` are only set this way: `TEMPERATURE_OFFSET`,
@@ -517,7 +607,7 @@ without a valid record takes the values of its JSON (the layouts of before the r
 The answer of the machine is `JOURNAL`, one line per extraction, the last one first, then `END`:
 
 ```
-#12 TARGET  ended in RUN  tgt 60 pre 40 wait 5 | 27 s | in 102.3 out 54.1 net 48.2 loss 36.3 cup 12 cal 10 | delay 0.37 | 88 -> 91 C
+#12 TARGET  ended in RUN  tgt 60 pre 40 wait 5 | 27 s | in 102.3 out 54.1 net 48.2 loss 36.3 cup 11.9 cal 10 | delay 0.37 | 88 -> 91 C
 ```
 
 (`cal` only appears when a weight was entered.)
@@ -599,7 +689,7 @@ It writes `journal.html` (`-o` to change the name); open it in a browser.
 
 *The picture is the example (made up extractions), not a real machine.*
 
-An entry is 19 bytes, one byte per value (the In and Out volumes in tenths of ml on two bytes, the loss in whole ml, up to 255). The map of the EEPROM (8192 bytes; the layout is in
+An entry is 20 bytes, one byte per value (the In and Out volumes and the cup in tenths of ml, or of g, on two bytes, the loss in whole ml, up to 255). The map of the EEPROM (8192 bytes; the layout is in
 `src/core/storage/FlashMap.h`):
 
 | Addresses | Content |
@@ -607,7 +697,7 @@ An entry is 19 bytes, one byte per value (the In and Out volumes in tenths of ml
 | 0 .. 16 | the log of the restarts |
 | 22 .. 23 | the address of the newest curve (the head of the chain) |
 | 24 | the next slot of the journal |
-| 25 .. 974 | the 50 entries of the journal (19 bytes each) |
+| 25 .. 1004 | the 49 entries of the journal (20 bytes each) |
 | 1024 .. 1151 | what the machine LEARNED: the stop delay of the scale, then for each profile its stop delay, its loss, its loss from 1 bar and its first drop (12 bytes per slot) |
 | 1152 .. 8063 | the curves: records of variable length one after the other (6 bytes of header, then 6 to 8 bytes per sample) |
 | 8064 .. 8191 | the SETTINGS: those of the machine, those of the phone, the zero of the pressure and the pressure of the OPV, the values of each profile (8 bytes per slot) |
@@ -628,9 +718,27 @@ every profile, the pressure of the OPV, and the journal as text), `python tools/
 value again, reads them back and says what differs. Not carried: the profile chosen (turn the encoder) and a zero of the pressure
 other than the nominal one (`c zero` again). `s opv <bar>` sets the pressure of the OPV that `b` shows (it is not in the list of `s`).
 
-After a change of the layout of the ENTRIES, erase the old journal once with `pio run -e journal_clear -t upload` (then flash the machine
-again; it erases the journal and the curves block by block; the settings and what the machine learned stay): the old entries would be misread. The curves do not need
-it (the checksum and the sequence number reject the old ones). A saved journal (the text of `j`) can be written back into the
+**A change of the layout of the ENTRIES** (2026-12-23: 49 entries of 20 bytes, the cup in tenths, in place of 50 of 19 bytes): the firmware
+would misread the old ones, and its next extraction would write in the middle of them. The data flash is read, saved, converted on the PC
+and written back BEFORE the new firmware runs. The console of the machine gives no raw access, so a small sketch takes the place of the
+firmware meanwhile (`tools/mapping/flash_image.cpp`: heater, pump and valve off, it writes only the block it is told to). All of it goes through
+the bridge, the machine switched on and at rest, from the folder `machine/`:
+
+1. `python tools/mapping/flash_backup.py save <folder>`: the settings, the learned values and the journal as text, in case of need.
+2. `pio run -e flash_image`, then
+   `curl -u admin:<OTA password> -F firmware=@.pio/build/flash_image/firmware.bin http://coffee-screen.local/update`. When `/state` says that the R4
+   runs `flash_image`, the screen shows nothing useful and the buttons do nothing: that is expected.
+3. `python tools/mapping/flash_image.py save old.bin`: the 8192 bytes, each block checked by its CRC. **Keep that file.**
+4. `python tools/mapping/journal_migrate.py old.bin new.bin`: says which entries it kept; refuses what is not the old layout.
+5. `python tools/mapping/flash_image.py write new.bin`: writes the blocks that differ (one), reads everything back and compares. If it does not
+   end with "the data flash is the image", run it again; do not go on.
+6. Flash the new firmware (`sh tools/check.sh deploy r4` from the root, or `curl` as above with `.pio/build/nano_r4/firmware.bin`), then read `j`.
+
+The way back: steps 2 and 5 with `old.bin`, then the firmware of before. Never `check.sh deploy` before the step 5: it would flash the new
+firmware on the old journal. If that happens, make no coffee: the start writes nothing in the journal, go on from the step 2.
+
+The fallback erases instead: `pio run -e journal_clear -t upload` (then flash the machine again; it erases the journal and the curves block
+by block; the settings and what the machine learned stay). The curves do not need it (the checksum and the sequence number reject the old ones). A saved journal (the text of `j`) can be written back into the
 empty journal, in the new layout: `python tools/journal/journal_restore_gen.py <file>` writes `tools/journal/journal_restore_data.h`, then
 `pio run -e journal_restore -t upload` writes the entries (with their numbers) and the curves, and the machine is flashed again. It
 refuses a journal that is not empty. The journal of 2026-11-28 (`docs/calibration/journal_2026-11-28.txt`) was restored this way, the
@@ -764,8 +872,8 @@ new loss = loss + 0.75 × (measured loss − loss)       kept between 0 and 200 
 CAL appears 2 s after the end of the extraction (the water of the stop is counted first) and is set in the settings mode only.
 A flush started during those 2 s (5 s on the scale) cuts the count short: CAL is not offered for that extraction and the weight of the
 scale corrects nothing, its volume being the one at the stop of the pump.
-A **turn of the encoder over the result** (30 s) ends its display and opens the profile screen; it does nothing during those first
-2 s. Choosing another profile withdraws CAL: the weight of that cup must not correct the loss of another profile.
+A **turn of the encoder over the result** (30 s) ends its display: to the right it opens the profile screen, to the left it shows the
+[past coffees](#the-past-coffees) (CAL is still offered in the settings mode after them). It does nothing during those first 2 s. Choosing another profile withdraws CAL: the weight of that cup must not correct the loss of another profile.
 The next extraction, a warm up and settings changed from the phone withdraw it too. A CAL withdrawn while it is being set is NOT validated: the edit ends and the volume is selected again,
 the weight entered is dropped. The machine itself also ignores a weight when CAL is no longer offered or while water runs.
 
@@ -836,14 +944,15 @@ heater and the arc use In - Out as before.
 - **The screen is the display of the scale:** while weights arrive (a gap of `WEIGHT_DISPLAY_TIMEOUT_MS` = 2 s ends it) the
   volume field shows the weight of the scale as it is, to the tenth, negative too ("36.4 g", "-152.3 g"; small digits from
   100 g, no decimal from 1000 g): at rest, during the extraction and after it. Tare the scale (button of the app) to read the
-  coffee alone. The target is shown while it is set: in the settings mode, and `WEIGHT_TARGET_SHOW_MS` = 2 s after a turn of
+  coffee alone. If the scale goes while the result of a weighed coffee is shown, the weight of that coffee takes its place, to the tenth
+  too. The target is shown while it is set: in the settings mode, and `WEIGHT_TARGET_SHOW_MS` = 2 s after a turn of
   the encoder. The countdown of the pre-infusion in ml (tag PRE), the settings and the steaming screen keep their place. The
   extraction is still stopped on the weight counted from its start; the journal and the loss use that.
 - **The anticipation** is at most `SCALE_ANTICIPATION_MAX_G` = 20 g (8 g at first: water tests ran 6 g over every time).
   ![The screen as the display of the scale](images/scale-negative.png)
 - **CAL by itself:** after an extraction stopped on the weight, the loss of the flow sensors is corrected with the weight
   (`measured loss = (In - Out) - weight`, `SCALE_CALIBRATION_GAIN` 0.3, only when it differs by 0.5 ml or more), saved, and the
-  weight goes into the `cal` field of the journal. CAL is not offered for that extraction (a turn over the result opens the
+  weight goes into the `cal` field of the journal. CAL is not offered for that extraction (a turn to the right over the result opens the
   profile screen as usual). The loss still matters for the extractions without the scale.
 - The warm up of the cup counts the water, never the weight. A manual extraction keeps the weight.
 - **The tare from the machine** (asked by the user 2026-12-08): the machine prints the console line `TARE`, and whoever holds the
@@ -1026,7 +1135,7 @@ before the target and learns the delay itself, see [The stop before the target](
 | Safety | What it does |
 |---|---|
 | **No-flow** | If the water entering the boiler (In sensor) does not increase by 2 ml in 5 s while the pump runs, the pump stops and the drop blinks. A pump that the regulation of a profile phase has stopped itself (the pressure over the setpoint or the limit of the phase: a choked puck) does not run: that time is not counted, the 5 s start again when the pump runs again (review 2026-12-21; `DURATION_MAX` still ends a shot that stays choked). **AUTO / profile extraction** (pre-infusion or main phase, asked 2026-12-06): it is only **paused**, the valve stays as it was and the phase is kept; after refilling the tank, a push of the start button makes it **go on where it stopped** (the pause counts neither in the duration nor in the curve, nor for `DURATION_MAX`), up to the target; a second push ends it as usual. Nobody comes back: after **5 min** (`NO_WATER_PAUSE_MAX_MS`) the extraction ends in the no-water error (the valve closes) and the standby can come. No CAL is offered after it and the scale does not correct the loss. **MANUAL and the cup warming** stop: a push of the start button clears the error (the only way) |
-| **Overpressure** (with `PRESSURE_SENSOR`) | 3 windows of 20 ms in a row at **12 bar** or more (`PRESSURE_MAX_BAR`, the top of the range of the transducer; 11 bar until 2026-12-11), or over the range (over 4.8 V, about 12.9 bar) **while the pump runs** (a pressure the transducer cannot read; pump off it is only a fault: a short to the 5 V), stop the pump **whatever runs**: extraction, MANUAL, flush, warm up, cooldown, or even nothing (the boiler under pressure). The drop blinks as for the no-flow error, but the start button does NOT clear it: **only a reboot** does. Written in the journal with the reason `OVERPRESSURE` and the phase it stopped (`RUN`, `FLUSH`, `WARM`, `MANUAL`, `IDLE` = nothing ran) |
+| **Overpressure** (with `PRESSURE_SENSOR`) | 5 windows of 20 ms in a row (100 ms; 3 until 2026-12-23) at **12 bar** or more (`PRESSURE_MAX_BAR`, the top of the range of the transducer; 11 bar until 2026-12-11), or over the range (over 4.8 V, about 12.9 bar) **while the pump runs** (a pressure the transducer cannot read; pump off it is only a fault: a short to the 5 V), stop the pump **whatever runs**: extraction, MANUAL, flush, warm up, cooldown, or even nothing (the boiler under pressure). The drop blinks as for the no-flow error, but the start button does NOT clear it: **only a reboot** does. Written in the journal with the reason `OVERPRESSURE` and the phase it stopped (`RUN`, `FLUSH`, `WARM`, `MANUAL`, `IDLE` = nothing ran) |
 | **Maximum duration** | An extraction stops with an error after `DURATION_MAX` seconds (120 by default) |
 | **Pre-infusion timeout** | The pre-infusion ends after `pretimeout` (30 s by default, 5 to 120, set from the phone) even if its volume is not reached |
 | **Temperature sensor** | MAX31865 fault or implausible value, even a single reading: the heater is off and the screen shows **ERR** **until the next reboot** (power off and on), even if the next readings are good |
@@ -1061,7 +1170,7 @@ before the target and learns the delay itself, see [The stop before the target](
 | Flow sensor Out | A2 |
 | Pressure transducer | A7 (analog): G1/4, 5 V supply, 0.5 to 4.5 V output for 0 to 1.2 MPa (12 bar), between the pump and the boiler, see below |
 | Pump dimmer (DimmerLink, I2C) | D1 = SDA, D0 = SCL (hardware I2C, 10 kΩ pull-ups to 5 V, see below) |
-| Water level of the tank (idea, not coded) | A4, reserved: HC-SR04P ultrasonic sensor in one wire mode (Trig and Echo on the same pin: 10 kΩ on both M1 and M2 on the boards that have these pads, else the two pins tied together, about 1 kΩ in series on Echo). Not tried; the board is not waterproof (condensation above the tank) |
+| Water level of the tank (Joy-IT SEN-US01 / HC-SR04P, I2C, optional) | D1 = SDA, D0 = SCL, in parallel with the dimmer (see [The water level of the tank](#the-water-level-of-the-tank-2026-12-23)) |
 
 The TFT and the MAX31865 share the hardware SPI (SCK D13, MOSI D11, MISO D12), each with its own chip select.
 The pins are defined in `src/common/config/Pins.h`.
@@ -1070,8 +1179,8 @@ The pins are defined in `src/common/config/Pins.h`.
 is why the flow sensors are on A1 (In) and A2 (Out): A1 and A2 are interrupt channels 6 and 7 of the R4 (checked in the pin table
 of its core); the valve relay is on A3 (a plain output) and the start / stop button on A0 (a plain input). The encoder (D2, D3) is
 on channels 0 and 1; do not use A4 (it shares channel 1 with D3) nor A5 (channel 2, shared with A3) as interrupt pins. A7 is the
-analog input of the pressure transducer. D0 / D1 are the I2C bus of the pump dimmer (a
-hardware I2C of SCI2); the USB serial of the R4 is separate, so the dimmer does not disturb the upload or the journal.
+analog input of the pressure transducer. D0 / D1 are the I2C bus of the pump dimmer and
+of the water level sensor (a hardware I2C of SCI2); the USB serial of the R4 is separate, so the dimmer does not disturb the upload or the journal.
 A GPIO of the R4 gives 8 mA at most: check the current of the display backlight (D9) and of the relay inputs, and use a
 transistor if they need more. (The Nano R3 version, with the same wiring, is on the `r3` branch.)
 
@@ -1164,12 +1273,12 @@ reaches it), output on **A7**.
   "Time" also stops by itself at its duration, the arc around the screen following it. The duration (1 to 120 s, default 30) is shown at
   rest in small digits under the large volume, as with the other profiles, and set in the settings mode in place of the volume (large digits meanwhile, small from 100 s), only there; it is saved (EEPROM 8184). Neither goes to
   the journal; their settings mode has no pre-infusion, flow limit nor wait.
-- **Choosing one:** at rest or over the result of an extraction (volume selected, nothing running), **turning the encoder** shows the profile in use, then goes from one profile to the
+- **Choosing one:** at rest or over the result of an extraction (volume selected, nothing running), **turning the encoder to the right** shows the profile in use, then turning it either way goes from one profile to the
   next, on the **profile screen** (asked by the user 2026-12-06, variant B of the previews): the first turn fades the whole screen out
   with the backlight (`PROFILE_FADE_OUT_MS` 80 ms, faster than the steaming mode), draws "PROFILE" in orange, the short name of the
   profile in the middle and one dot per profile under it (the chosen one orange and larger) in the dark, and fades the backlight in
   (`PROFILE_FADE_IN_MS` 150 ms). Under the chosen dot is the **number of the profile** (its place in the menu, from 1: asked by the user
-  2026-12-08, it was its slot + 1 before the menu became alphabetical); the same number is **inside the drop** of the main screen. At each change the number **rolls sideways**: the old one leaves,
+  2026-12-08, it was its slot + 1 before the menu became alphabetical); the main screen gives the profile by its name (below). At each change the number **rolls sideways**: the old one leaves,
   the new one comes in from the side of the turn, following the dot (`PROFILE_ROLL_MS`, 180 ms). While the profiles scroll **only the
   numbers and the dots move**: the name stays, and `PROFILE_NAME_DELAY_MS` (100 ms; 400 until 2026-12-08, shortened at the user's request) after the last turn it gives way to the one of the
   chosen profile (as a change of parameter: `FADE_OUT_MS` then `FADE_IN_MS`, no dark screen). `PROFILE_NAME_SHOW_MS` (2.5 s) after the last turn, or at once on any other action (a button, a short
@@ -1191,17 +1300,16 @@ reaches it), output on **A7**.
 - **Targets:** `pressure` and `flow` (judged after `PROFILE_TARGET_SETTLE_MS` = 1 s in the phase), `volumetric` (the menu volume),
   `pumped`, and the phase durations. Without a pressure that can be trusted (no transducer, fault) the pressure targets are never
   reached (the phases end on their duration) and a pressure pump runs at 100 %.
-- **Stop delay:** each profile learns its own (EEPROM, 8 slots); the AUTO profile keeps the rule "not
-  learned under a flow limit".
+- **Stop delay:** each profile learns its own (EEPROM, 8 slots), with or without a flow limit.
 
 #### The screen with the pressure
 
 While something runs (extraction, flush, warm up, MANUAL) and the transducer is fitted, the top of the screen is **compact**: a gauge
 and "9.2 bar", then a small thermometer, the heater dot and "92.4 °C", in the font `FontMini`, icons on the axis of the clock and values
 at the x of the duration; the volume and the duration rows do not change. At rest the usual screen comes back. In the steaming mode
-the pressure is shown under STEAM. "--" when the pressure cannot be trusted. Redrawn at most every `PRESSURE_DISPLAY_MS` (200 ms).
+and its cooldown the pressure is under the temperature (nothing there without a transducer). "--" when the pressure cannot be trusted. Redrawn at most every `PRESSURE_DISPLAY_MS` (200 ms).
 
-![extraction with the pressure](images/pressure-running.png) ![pressure fault](images/pressure-fault.png) ![steaming with the pressure](images/steaming-pressure.png)
+![extraction with the pressure](images/pressure-running.png) ![pressure fault](images/pressure-fault.png) ![steaming with the pressure](images/steaming-pressure.png) ![cooldown with the pressure](images/cooldown-pressure.png)
 
 #### The journal with the pressure
 
@@ -1271,7 +1379,7 @@ the vibration pump (Olab Silent Green K09541, 38 W) by phase angle, 0 to 100 %. 
   valve closed, pump at 100 % and one frame a second, after 12 s; the same test without any frame held 60 s. In I2C, on the same
   wires, with no snubber and no external pull-up: 60 s with one read a second, then 60 s with 20 reads a second (1200 / 1200 good).
   The cause (the module firmware, or noise on the UART) is not known; the I2C avoids it.
-- **The hardware I2C of SCI2** (`src/hw/platform/DimmerBus.h`, `DimmerBusRenesas.cpp`; since 2026-12-03, a software I2C before: the
+- **The hardware I2C of SCI2** (`src/hw/platform/I2cBus.h`, `I2cBusRenesas.cpp`; since 2026-12-03, a software I2C before: the
   tests above were made with it, and with the wires the other way round). 100 kHz through the `Wire` class of the core
   (`TwoWire(0, 1)`: SCL = D0, SDA = D1), about 0.3 ms a transaction, one per pass of the loop. The core leaves these pins push-pull
   (wrong values read): the firmware sets them open drain after `begin()`. A transaction not over after 5 ms is given up and the bus
@@ -1310,6 +1418,43 @@ the vibration pump (Olab Silent Green K09541, 38 W) by phase angle, 0 to 100 %. 
 - If the pump disturbs the dimmer again: an RC snubber across the pump, after the SSR (100 nF X2 + 100 to 220 Ω, or 0.33 µF X2 + about
   165 Ω, 3 W), short wires, the data wires away from the mains.
 
+### The water level of the tank (2026-12-23)
+
+Optional: a Joy-IT **SEN-US01** (an HC-SR04P board) above the tank, in its **I2C mode**, on the same bus as the pump dimmer.
+
+- **Wiring:** VCC to the **5 V**, GND to the common ground, **SDA to D1** and **SCL to D0** in parallel with the dimmer (the two 10 kΩ
+  pull-ups already there serve both). The I2C mode is chosen by a **10 kΩ resistor soldered on the board**: R4 on the board of 2020, R2
+  ("M1") on the one of 2021. The board is not waterproof: keep it away from the condensation above the water.
+- **Protocol** (the example code of the maker): address **0x57**; the byte 0x01 starts a measurement; 200 ms later 3 bytes are read, the
+  distance in micrometres, the high byte first. 2 to 450 cm; anything else is taken as no measurement.
+- **The dimmer comes first.** One transaction per pass of the loop on this bus, and the sensor only gets the passes the dimmer leaves.
+  It is asked **at rest only** (no extraction, flush, warm up, cooldown nor calibration), every 2 s: the order in one pass, the
+  read in a later one, never a wait. While water runs the level stays the last one. A transaction that does not end is given up after
+  5 ms, as for the dimmer. **A sensor that held the bus for good would silence the dimmer too**, and the pump would stop.
+- **Detected at the start:** the sensor is there if it acknowledges one of its first 3 orders. One that was not is never asked again: plug
+  it, then restart the machine. One that was detected and gives no distance 3 times in a row has no level (as without a sensor) until it
+  measures again.
+- **The level** goes from 0 % (the distance "empty", 250 mm by default) to 100 % (the distance "full", 50 mm), in a straight line. It is made of the median of
+  the last 5 distances, and a change of one point is ignored (the sensor is accurate to 2 %); 0 and 100 % are always reached.
+- **On the screen** the level is in the drop, always in the orange of the icons, in every state of the main screen. By default
+  the drop **fills**: the water goes from the bottom of its inside to its tip in proportion to the height (23 rows), with the same gap to
+  the outline as in the thermometer. The setting `waterlook` = 1 shows the **percentage** instead (without the % sign, smaller for 100). Without the sensor,
+  or when the level is not known, the drop is empty.
+
+  ![filling](images/water-filling.png) ![percentage](images/water-number.png)
+- **At 0 % the drop blinks** as for the no-water error (hidden at once, then 600 ms shown, 600 ms hidden, no fade: `DROP_BLINK_MS`), **and nothing that
+  needs water starts** (`MachineControl::tankEmpty()`): no extraction whatever the profile, no flush, no warm up, no steaming mode; the
+  steaming mode is left without the cooldown, no pump runs and the boiler cools by itself, its heater off. The pushes still wake the
+  machine from the standby. What already runs is never stopped by the level: the detection of the missing water by the flow does that,
+  and a paused extraction still goes on with the start button.
+  Without the sensor, or when the level is not known, nothing is refused. After a refill the level needs about 6 s to leave 0 % (the
+  median of 5 distances, one every 2 s), and at least 2 % of water (a change of one point is ignored). The level is read in the
+  steaming mode too. A steam switch closed at 0 % does nothing, even when water is added later: open it and close it again.
+- **To calibrate:** the letter `l` on the console answers `WATER sensor 1 | level 72 % | distance 106 mm, last 107 mm | readings 310 lost 0`
+  (-1: not known). Read the distance with the tank full, then at the lowest level wanted, and put them in the settings `tankfull` and
+  `tankempty` (the tab Settings of the page and of the app, or `s tankfull 55`). They are kept in the data flash.
+- Constants `WATER_LEVEL_*` in `Tuning.h`, driver `src/hw/drivers/WaterLevel.{h,cpp}`.
+
 **Parts:** Arduino Nano R4, GC9A01 round display, CJMCU-111 encoder, MAX31865 board with a PT100, three relays
 (pump, heater, valve; solid state relays in the author's build: a DC-DC one for the pump, an AC one for the heater and one for the
 valve), two flow sensors (In and Out / OPV return), a 5 V power supply (2 A), the pump dimmer (RobotDyn DimmerLink).
@@ -1347,7 +1492,8 @@ and regulation in `Tuning.h`, the gestures, screen durations and animations in `
 | Constant | Default | Meaning |
 |---|---|---|
 | `LONG_PUSH_MS` / `DOUBLE_PUSH_MS` | 800 / 350 | Push detection times |
-| `DEFAULT_TEMPERATURE` / `TEMPERATURE_MAX` | 93 / 150 | Water temperature, °C (BrewingTemp), and the maximum of both temperatures |
+| `DEFAULT_TEMPERATURE` / `BREWING_TEMPERATURE_MIN` / `_MAX` | 93 / 85 / 100 | Water temperature, °C (BrewingTemp), and its limits, wherever it is set |
+| `TEMPERATURE_MAX` | 150 | The highest steaming temperature, °C |
 | `DEFAULT_STEAMING_TEMPERATURE` / `STEAM_SETPOINT_SHOW_MS` | 135 / 2000 | Steaming mode: SteamingTemp, °C, and how long the setpoint is shown after a turn (ms) |
 | `TEMPERATURE_OFFSET` | 5 | The probe is hotter than the water at the grouphead of this machine, °C |
 | `volumetric` target of `current_auto.json` | 40 | Default target volume, ml (`VOLUME_MAX` 99) |
@@ -1355,6 +1501,8 @@ and regulation in `Tuning.h`, the gestures, screen durations and animations in `
 | `DEFAULT_WARM_ML` / `WARM_MIN_ML` / `WARM_MAX_ML` | 60 / 30 / 100 | Water of the cup warming, ml |
 | `DEFAULT_LOSS_ML` / `LOSS_MAX_ML` | 50 / 200 | Water that does not end in the cup: the first value, and the limit of what CAL can set |
 | `CALIBRATION_GAIN` | 0.75 | How far a weighing moves the loss (1 = it replaces it) |
+| `SETTINGS_RING_GLIDE_MS` | 250 | The time the gauge of the settings mode takes to grow from 0 when an edit starts, and to reach each new value (ms) |
+| `SETTINGS_RING_FADE_MS` | 300 | The fade out of the part of the ring that is left in the navigation of the settings mode (ms) |
 | `ARC_WAIT_ML_PER_S` | 4.0 | How fast the progress arc goes on during the wait of the pre-infusion (ml of water counted per second of wait) |
 | `ARC_SEGMENTS` / `ARC_SEGMENTS_PER_UPDATE` | 240 / 12 | Steps of the progress arc, and how many are drawn by one `update()` (see [Icons and progress arc](#icons-and-progress-arc)) |
 | `ROLL_DURATION_MS` / `FADE_OUT_MS` / `FADE_IN_MS` | 260 / 60 / 550 | Rolling seconds, fade out and fade in of a change of parameter or of mode (0 = instant, see [Fonts and transitions](#fonts-and-transitions)) |
@@ -1431,7 +1579,9 @@ mock of the flow sensor in `test/mock`. The Arduino API that all the tests share
 `EEPROM`) is in `test/stubs/ArduinoStubs.cpp`, and `test/stubs/TestSupport.h` gives them `CHECK`. The
 `test_sim_*` tests use a flow simulator (`test/mock/FlowSimulator.h`, the simulated water follows the pump relay).
 
-The progress arc has `test_arc` (the ring between its two radii, each segment at its angle, the same pixels whatever the cuts, a clean erase).
+The progress arc has `test_arc` (the ring between its two radii, each segment at its angle, the same pixels whatever the cuts, a clean erase),
+and the ring of the settings mode `test_settings_ring` (the parts and the gap for every count, the gauge of every parameter, the time of
+its glide, the fade out of the part that is left, the whole ring never in the same pass as the rows, and the ring drawn step by step equal to a fresh one).
 The screen animations have their own tests: `test_roll` (the rolling digits), `test_fade` (fade out / fade in of a parameter or of
 the mode, frame by frame), `test_fade_random` (random pushes and phase changes, then the screen must equal the one of quiet ones) and
 `test_fade_machine` (the same during a whole extraction and its flush, with the phases and the return to ready, against a full redraw) and `test_backlight` (the fade of the
@@ -1481,6 +1631,7 @@ src/
       PhaseProgress.h        the countdowns and the progress of a phase, for the screen (functions)
       WaterEnd               the water is about to stop: predicted from what is left (pure logic)
       ExtractionJournal      the line and the flow curve of the AUTO extraction, for the journal
+      PastCoffees            the past coffees shown again at rest: the list, the one chosen, its readings of the data flash, one per pass
       JournalLines           the two places that make a line of the journal (extraction end, overpressure stop), pure functions
       FlowRecorder           the curve of the flow In and Out of an extraction
       PuckResistance.h       the end of an "Auto" pre-infusion: the puck resists (pure logic)
@@ -1525,7 +1676,7 @@ src/
       Blinker, DigitRoll,    the timing of the animations: blinking (FLUSH tag, drop), rolling digits,
       BacklightFade            fade of the backlight at a big change of the screen
       ProfileScreen          the profile screen: its dots, the roll of its number, the fade of its name
-      ProgressRing           the ring around the screen: the progress arc, the full ring of the settings mode and its blinking
+      ProgressRing           the ring around the screen: the progress arc, the parts and the gauge of the settings mode
       PressureGraph          the graph of the pressure on the result screen: which curve is wanted, what the screen holds
       Display                drawing of the fields of the screen
       DisplayText            the text engine: anti-aliased glyphs, numbers that roll
@@ -1549,9 +1700,10 @@ src/
       FlowSensor             flow sensors (external interrupts); replaced by a mock or a simulator in the tests
       PressureSensor         the pressure transducer: conversion, faults; PressureFilter, its Kalman filter (pure logic)
       PumpDimmer             the dimmer of the pump (I2C): level written and read back, silence detected
+      WaterLevel             the ultrasonic sensor of the tank (I2C): detected at the start, distance and level
       DigitalOutput          an on / off output, active high: the heater relay, the pump SSR, the valve relay (owned by HeaterController and PumpController)
     platform/
-      Platform, DimmerBus    what is specific to the board (watchdog, interrupts, ADC timer of the pressure, I2C of the dimmer)
+      Platform, I2cBus       what is specific to the board (watchdog, interrupts, ADC timer of the pressure, I2C of the dimmer and of the water level sensor)
       ConsoleOut             console text that never blocks the loop
       FormatFixed            a number as text for the console lines, without the float printing of printf
       Perf                   the performance trace (longest loop pass, drawing, flash operation), printed by the console command p
@@ -1566,7 +1718,8 @@ src/
       Profiles.h             the profiles of docs/profiles/*.json (generated by tools/profile_to_header.py)
       ExtractionState.h      the phases an extraction goes through
       Settings               the values the user sets and what each profile keeps for itself (plain data and its logic)
-      PressureCurve          the pressure of the last extraction for the screen: a pointer to the samples of the recorder, no copy
+      PressureCurve          the pressure of the last extraction and its setpoint, for the screen: a pointer to the samples of the recorder, no copy
+      PastCoffee             the past coffee shown again: its values, its pressures and their setpoints, for the screen
       MachineSnapshot        what the machine is in a pass (temperature, pressure, extraction, scale, modes), taken once after the control
       MachineRequests        what the interface asks of the control (starts, stops, tare, settings validated, weight of CAL): the only way back
       LearnedValues          what the machine learned (stop delays, barloss, first drop of each profile), published by the control for the list of the console
@@ -1579,7 +1732,8 @@ tools/                     size and RAM budget (check_flash.sh), layers (check_l
   flow/                    the flow sensors and the pump: sketches flashed on the board (flow_calibration, pump_level), the correction of In
                            (flow_in_correction), the cup counted without the scale (no_scale_estimate)
   journal/                 the journal as a page (journal_view), erased (journal_clear), written back (journal_restore, its data, their generator)
-  mapping/                 the map of the data flash (flash_map), its values carried over a new layout (flash_backup)
+  mapping/                 the map of the data flash (flash_map), its values carried over a new layout (flash_backup), its bytes read and
+                           written (flash_image, a sketch and its PC side), the journal converted (journal_migrate)
   mpc/  first_drop/        the studies of the boiler model and of the first drop, with their records
 docs/                      this documentation, ARCHITECTURE.md, DECISIONS.md, the profiles (JSON), the calibration data, images/ (the screen pictures)
 .github/workflows/         continuous integration: tests, cppcheck, firmware build

@@ -41,13 +41,13 @@ void FlowVolume::end() {
 
 // In - Out is the water that stays in the system; the part that does not end in the cup is removed.
 // MANUAL mode: the water that stays in the system, nothing is removed.
-uint16_t FlowVolume::cupMl(bool manual) {
+float FlowVolume::cupMl(bool manual) {
   // Before the puck is full the old count can be a few ml above 0, which the new one would take back: not shown
   if (!manual && !puckFull_ && pressureSeen_ && lossMl_ >= PUCK_FULL_MIN_ML && waterMl() < PUCK_SHOW_MIN_ML) {
     return 0;
   }
   const float cup = waterMl() - (manual ? 0.0f : effectiveLossMl());
-  return (cup > 0.0f) ? (uint16_t)(cup + 0.5f) : 0;
+  return max(cup, 0.0f);
 }
 
 // The same at this very moment, as a number of millilitres (not rounded, not kept at 0 when negative)

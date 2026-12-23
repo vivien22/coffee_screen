@@ -59,8 +59,8 @@ class ScreenController {
     void showSelection(bool animate = false) { activate(draft_->active(), animate); }
 
     // Navigation of the settings mode: the selection of the editor moved by a turn (ParameterEditor::moved()). When the turns come
-    // fast only the parameter finally reached is drawn, with its fade, NAVIGATION_SETTLE_MS after the last turn (no fade of the ones
-    // passed). settleNavigation() draws it now (the machine calls it before an edit starts, and before any other change of the selection).
+    // fast only the parameter finally reached is drawn, at once (no fade), NAVIGATION_SETTLE_MS after the last turn.
+    // settleNavigation() draws it now (the machine calls it before an edit starts, and before any other change of the selection).
     void selectionMoved();
     void settleNavigation();
 
@@ -78,7 +78,7 @@ class ScreenController {
     // the steaming temperature (shown STEAM_SETPOINT_SHOW_MS after each turn, then the measured one again). leaveSteaming()
     // draws the real screen again in full, with the volume selected. Both change the screen through the fade of the backlight (see
     // BACKLIGHT_FADE_OUT_MS): the new screen is drawn by update() once the backlight is off.
-    // leaveSteaming(true) keeps the steaming screen with COOLDOWN in place of STEAM (the boiler is cooled down, see
+    // leaveSteaming(true) keeps the steaming screen as it is (the boiler is cooled down, see
     // boiler/BoilerCooldown.h) until endCooldown(), which draws the real screen.
     // The editor selects the temperature before enterSteaming(), and the volume before the real screen comes back (ParameterPanel).
     void enterSteaming();
@@ -88,7 +88,7 @@ class ScreenController {
     bool coolingDown() const { return cooldown_; }
 
 
-    // The profile screen (asked by the user 2026-12-06, variant B of the previews): a turn of the encoder at rest fades the whole screen
+    // The profile screen (asked by the user 2026-12-06, variant B of the previews): a turn of the encoder to the right at rest fades the whole screen
     // out with the backlight (PROFILE_FADE_OUT_MS), draws "PROFILE", the short name of the profile and its dots in the dark, and fades the
     // backlight in (PROFILE_FADE_IN_MS). That first turn shows the profile in use; the next ones change it: only the dots and the numbers scroll, the name stays and gives way to the new one PROFILE_NAME_DELAY_MS after the last turn. PROFILE_NAME_SHOW_MS
     // after the last turn the usual screen comes back the same way.
@@ -116,21 +116,21 @@ class ScreenController {
     // The pressure transducer (PRESSURE_SENSOR): present = it is fitted and read; extracting = something runs (extraction, flush, warm up).
     // While both are true the top of the screen is compact: a pressure row (gauge) and a smaller temperature row in place of the
     // thermometer and the temperature (the mockup validated by the user, 2026-12-06); at rest the usual screen comes back. In the steaming
-    // mode the pressure is shown under STEAM when the transducer is present. valid false: "--" (fault, not filtered yet). Call it on
-    // every pass; the pressure is drawn again at most every PRESSURE_DISPLAY_MS, only when its text changes.
+    // mode and its cooldown the pressure is under the temperature when the transducer is present. valid false:
+    // "--" (fault, not filtered yet). Call it on every pass; the pressure is drawn again at most every PRESSURE_DISPLAY_MS, only when its text changes.
     void showPressure(uint32_t now, bool present, bool extracting, float bar, bool valid);
 
-    // The settings mode (asked by the user 2026-12-06): the row of the parameter being set blinks, shown SETTINGS_BLINK_ON_MS, fading out,
-    // hidden SETTINGS_BLINK_OFF_MS, fading in (SETTINGS_BLINK_FADE_MS each); a turn or a change of parameter shows it at once and starts
-    // again. Call it on every pass.
-    void setSettingsBlink(bool on);
-    // The settings mode itself (a navigation, where nothing blinks, and an edit, where the row does): the whole ring
-    // stays lit and "Time" shows its duration large in both. Call it on every pass; leaving the mode stops the blinking too.
+    // The settings mode (a navigation and an edit, which look the same but for the ring): the ring is the one of the mode and "Time" shows
+    // its duration large. Call it on every pass.
     void setSettingsMode(bool on);
-    bool settingsRowHidden() const { return blinkPhase_ != BLINK_SHOWN; }   // not at full brightness (fading or hidden) (read by the tests only)
+    // What the ring shows in the mode, one or the other on every pass (see ProgressRing). The navigation: "count" parameters, the one
+    // reached at "place" (from 0). The edit: where the value is between its limits, a part of SETTINGS_GAUGE_FULL. The gauge glides.
+    void showSettingsParts(uint8_t count, uint8_t place) { ring_.showParts(count, place); }
+    void showSettingsGauge(uint16_t part) { ring_.showGauge(part); }
     bool compact() const { return compact_; }   // read by the tests only
     void showExtractionStarted(bool keepArc = false);   // keepArc: a warm up that goes on from a flush
-    void showExtractionProgress(uint16_t volumeMl, uint16_t durationSeconds);
+    // What an extraction, a wait or a warm up has counted is in tenths, "36.5 ml" (or "36.4 g", see showVolumeInGrams()); its final value too
+    void showExtractionProgress(uint16_t volumeTenths, uint16_t durationSeconds);
 
     // The progress arc around the screen (AUTO only): netMl is the water that went through the machine (In - Out); the arc is complete when it
     // reaches the target volume plus the loss. Call it on every pass of an extraction; the arc stays as it is after the last call and goes
@@ -144,37 +144,51 @@ class ScreenController {
     void startFlushArc();
     void clearArc() { ring_.clear(); }   // the end of an extraction, a flush or a warm up
 
-    // The graph of the pressure of the extraction that has just ended, in place of the temperature row; total: see PressureGraph::show().
+    // The graph of the pressure of the extraction that has just ended, in place of the temperature row, with the setpoint it
+    // followed in grey; total and awaited: see PressureGraph::show().
     // An empty curve: none, the temperature row comes back (it fades in; the graph itself never fades). While something runs, while the
     // temperature is selected, on a probe fault ("ERR") and in the steaming mode the row is shown all the same, and the graph is drawn
     // again after it. Call it on every pass: it only draws a change.
-    void showPressureGraph(const PressureCurve &curve, uint16_t total);
+    void showPressureGraph(const PressureCurve &curve, uint16_t total, bool awaited = false);
     // How long the graph took to draw since the last call, 0 if it was not drawn (the display does not know the performance trace: the
     // application records it, console command p)
     uint32_t takeGraphMicros() { return graph_.takeDrawMicros(); }
+    uint32_t takeRingMicros();   // the same for the ring: all it took since the last call
 
     // Pre-infusion: the volume field counts down the millilitres left to send, with the "PRE" tag;
     // the duration of the extraction runs as usual.
     void showPreinfusion(uint16_t mlLeft, uint16_t durationSeconds);
 
     // Pre-infusion wait: the duration field counts down the seconds left, with the "WAIT" tag.
-    void showPreinfusionWait(uint16_t volumeMl, uint16_t secondsLeft);
+    void showPreinfusionWait(uint16_t volumeTenths, uint16_t secondsLeft);
 
     // Ready for the next extraction: the target volume and a duration of 0 s are shown, no tag.
     // In MANUAL mode the volume is 0 (no target).
-    void showReady();
+    void showReady() { showReady(volumeInGrams_); }
+    // The same, and the unit of the target when it is not the one on the screen: it changes with the number, in the same fade
+    void showReady(bool grams);
+
+    // A past coffee, as its result: its volume and its duration, no tag; grams: it was weighed. The rows that change fade; the graph is given
+    // by showPressureGraph(), as the one of a result, and has two lines over it: the number of the coffee in the journal and the profile it
+    // ran (nullptr: not known). What the scale says now (weight, battery) leaves the volume field: the caller
+    // gives none of them while it is shown.
+    void showPastCoffee(uint16_t volumeTenths, uint16_t durationSeconds, bool grams, uint8_t number, const char *profile);
 
     // Flush: the "FLUSH" tag is shown after the duration. While waiting for the push the duration is
     // the one of the extraction; while flushing it counts down the seconds left in the flush and
-    // the tag blinks (flushing = true). The volume shown is the one of the extraction.
-    void showFlush(uint16_t volumeMl, uint16_t secondsLeft, bool flushing);
+    // the tag blinks (flushing = true). The volume shown is the one of the extraction; inTenths: it is given in tenths, as its result.
+    void showFlush(uint16_t volume, uint16_t secondsLeft, bool flushing, bool inTenths = false);
 
     // Warm up of the cup: the volume and the duration, the "WARM" tag blinking after the duration.
-    void showWarm(uint16_t volumeMl, uint16_t seconds);
+    void showWarm(uint16_t volumeTenths, uint16_t seconds);
 
-    // No-water error: the drop icon blinks (DROP_BLINK_MS) while true, and is shown again when false.
+    // No water (an error, or the tank at 0 %): the drop blinks (DROP_BLINK_MS) while true, and is shown again when false.
     // Call it on every pass: it only acts when the value changes.
-    void showNoWater(bool error);
+    void showNoWater(bool none);
+
+    // The level of the tank in %, -1 = not known or no sensor. Inside the drop: nothing, the percentage, or the water that fills it
+    // (Settings::waterLook). Call it on every pass: the drop is drawn again only when what it shows changes.
+    void showWaterLevel(int8_t percent);
 
     // The volume of the extraction is a weight (the scale): its unit is "g" instead of "ml" wherever the volume field shows the
     // volume (the target, the cup, the result; not the pre-infusion, the warm up, CAL). Call it on every pass: it only acts when the
@@ -201,7 +215,13 @@ class ScreenController {
     PhaseTag volumeTag() const {
       return batteryShown() ? PHASE_TAG_BATTERY
              : weightShown() ? PHASE_TAG_WEIGHT
-             : (volumeTagShown_ == PHASE_TAG_NONE && volumeInGrams_) ? PHASE_TAG_GRAMS : volumeTagShown_;
+             : volumeTagShown_ != PHASE_TAG_NONE ? volumeTagShown_
+             : volumeInTenths_ ? (volumeInGrams_ ? PHASE_TAG_WEIGHT : PHASE_TAG_TENTHS)
+             : volumeInGrams_ ? PHASE_TAG_GRAMS : PHASE_TAG_NONE;
+    }
+    void setVolume(int16_t value, bool inTenths = false) {
+      volumeShown_ = value;
+      volumeInTenths_ = inTenths;
     }
 
     enum DirtyFlags : uint8_t {
@@ -213,20 +233,22 @@ class ScreenController {
       DIRTY_DURATION_NUMBER = 1 << 4,   // the number only: the tag already on the screen is kept
       DIRTY_TAG         = 1 << 5,   // the tag of the duration only: it blinks
       DIRTY_VOLUME_NUMBER = 1 << 6,   // the number of the volume only: the tag already on the screen is kept
-      DIRTY_PRESSURE    = 1 << 7,   // the pressure row (compact top) or the pressure under STEAM
+      DIRTY_PRESSURE    = 1 << 7,   // the pressure row (compact top) or the pressure of the steaming screen
       DIRTY_ALL_VALUES  = DIRTY_VOLUME | DIRTY_TEMPERATURE | DIRTY_DURATION
     };
 
     void render(uint32_t now);
+    void drawFixedParts();                      // the icons, the drop, the name of the profile
     void redrawScreen();                        // the real screen (or the steaming one) in full
     void changeScreen(bool fast = false);       // a big change of the screen: the backlight fades out, the new screen is drawn in the dark, the backlight fades in (fast: the profile screen)
     void drawNewScreen();                       // the new screen as the state says (steaming, standby picture, brewing), over a cleared screen
     bool canDraw() const;                       // the screen shows what the state describes: no drawing on a screen about to be replaced
-    void activate(ActiveParameter next, bool animate = false, bool modeChange = false);   // select a parameter and show it (animate: the rows fade, see FADE_OUT_MS)
+    void activate(ActiveParameter next, bool animate = false);   // select a parameter and show it (animate: the rows fade, see FADE_OUT_MS)
     uint8_t dirtyOfSetting(ActiveParameter parameter) const;   // the part of the screen that shows a parameter being set
     // The tags of the duration field that blink while the water runs
     static bool blinkingTag(uint8_t tag) { return tag == PHASE_TAG_FLUSH || tag == PHASE_TAG_WARM; }
-    void showExtractionValues(uint16_t volumeValue, PhaseTag volumeTag, uint16_t durationValue, PhaseTag durationTag);
+    void fadeToValues(int16_t volume, bool inTenths, int16_t duration, bool grams, int16_t weightTenths, int8_t battery);   // without tag
+    void showExtractionValues(uint16_t volumeValue, PhaseTag volumeTag, uint16_t durationValue, PhaseTag durationTag, bool inTenths = true);
 
     const DraftView *draft_ = nullptr;   // the settings being edited and the parameter selected: the interface's, read only
     const Settings &settings() const { return draft_->settings(); }   // working values (may not be saved)
@@ -235,7 +257,8 @@ class ScreenController {
     ActiveParameter shown_ = PARAMETER_VOLUME;
 
     // What each field shows
-    int16_t volumeShown_ = 0;
+    int16_t volumeShown_ = 0;                       // written by setVolume(), with its unit:
+    bool volumeInTenths_ = false;                   // a volume counted is in tenths; one that is set (target, setting) or left to send (PRE) is whole
     int16_t durationShown_ = 0;
     PhaseTag volumeTagShown_ = PHASE_TAG_NONE;     // tag drawn in the volume field
     bool volumeInGrams_ = false;                    // see showVolumeInGrams()
@@ -244,11 +267,14 @@ class ScreenController {
     PhaseTag durationTagShown_ = PHASE_TAG_NONE;   // tag drawn in the duration field
 
     Blinker tagBlink_{FLUSH_BLINK_MS, false};   // the "FLUSH" / "WARM" tag blinks during the flush and the warm up
+    DropInside dropInside_ = DROP_EMPTY;        // the level of the tank in the drop, see showWaterLevel()
+    uint8_t dropValue_ = 0;
+    void drawDropNow();
     Blinker dropBlink_{DROP_BLINK_MS, true};    // the drop icon blinks while there is no water (it disappears at once)
     double temperatureShown_ = 0.0;
 
     bool steaming_ = false;               // steaming mode: only the temperature is shown
-    bool cooldown_ = false;               // the cooldown after it: the same screen, COOLDOWN in place of STEAM
+    bool cooldown_ = false;               // the cooldown after it: the same screen
     bool steamScreen() const { return steaming_ || cooldown_; }
     void showBrewing();
     // The profile screen is shown (or being opened): what it shows and its animations are the ProfileScreen's
@@ -266,18 +292,7 @@ class ScreenController {
     bool heaterShown_ = false;
     bool heaterKnown_ = false;
 
-    // The settings mode: the row being edited blinks
-    bool settingsBlink_ = false;        // see setSettingsBlink()
     bool settingsMode_ = false;         // see setSettingsMode()
-    enum BlinkPhase : uint8_t { BLINK_SHOWN, BLINK_FADE_OUT, BLINK_HIDDEN, BLINK_FADE_IN };
-    uint8_t blinkPhase_ = BLINK_SHOWN;  // (a BlinkPhase) out of BLINK_SHOWN the drawings of the row wait
-    uint8_t blinkLevel_ = 255;          // brightness of the last frame of a fade
-    uint32_t blinkFrameAt_ = 0;         // the time of the next frame
-    uint8_t settingsRow_ = 0;           // the row that blinks (a Row)
-    uint32_t settingsBlinkAt_ = 0;      // the start of the phase
-    void stepSettingsBlink(uint32_t now);
-    void stepBlinkFrame(uint32_t now, uint8_t level);
-    void showSettingsRow();             // shown again at once, the time shown starts again
     // The pressure (see showPressure())
     bool compact_ = false;              // the top of the screen is compact (wanted, and drawn as such unless the screen is about to change)
     bool pressurePresent_ = false;
@@ -294,15 +309,19 @@ class ScreenController {
       return graph_.wanted() && !compact_ && !steamScreen() && !temperatureError_ && active != PARAMETER_TEMPERATURE;
     }
     void updateGraph();              // the place holds the graph or the row, as graphShown() says
+    void leaveGraph();               // the place erased, its icons and the name of the profile in use drawn again
     void restoreTemperatureRow();    // the place of the graph becomes the one of the temperature row again
 
     uint8_t dirty_ = DIRTY_NONE;
 
-    // The ring around the screen: the progress arc of what runs, the full ring of the settings mode (see ProgressRing.h)
+    // The ring around the screen: the progress arc of what runs, the ring of the settings mode (see ProgressRing.h)
     ProgressRing ring_;
+    void stepRing(uint8_t most);   // ProgressRing::step(), timed
+    uint32_t ringMicros_ = 0;      // see takeRingMicros()
     // Navigation: the selection of the editor has moved on, shown_ is still on the screen (see selectionMoved())
     bool navPending_ = false;
     uint32_t navAt_ = 0;
+    uint8_t laterRows_ = DIRTY_NONE;   // the row that is left, drawn in the pass after the one of the row reached
 
     // Rolling digits (see DigitRoll.h): the number of the volume or of the duration that changes during an extraction rolls from the
     // old one to the new one. The frames are drawn by update().
@@ -351,7 +370,7 @@ class ScreenController {
     // look changed (its size, kind or tag; numberToo: its number too). false: nothing started, the caller marks the row dirty.
     bool fadeRow(Row row, const RowLook &before, bool numberToo);
     void finishFades();      // the rows in a fade show their look as it is, at once
-    void stepFades(uint32_t now);
+    bool stepFades(uint32_t now);   // true: a frame was drawn
 
     BacklightFade backlight_;   // the fade of the backlight at a big change of the screen (see BacklightFade.h)
     bool screenOff_ = false;    // standbyScreenOff(): the backlight stays off

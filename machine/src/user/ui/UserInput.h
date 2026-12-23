@@ -70,7 +70,7 @@ class UserInput {
 
     // The settings mode (no flush, no warm up in it): a turn navigates, the select button edits (editing())
     bool settingsMode() const { return settingsMode_; }
-    bool editing() const { return settingsEditing_; }   // the parameter shown is being edited (its row blinks, a turn changes it)
+    bool editing() const { return settingsEditing_; }   // the parameter shown is being edited (the ring is its gauge, a turn changes it)
     void enterSettingsMode() { settingsMode_ = true; settingsEditing_ = false; }   // in navigation
     void endSettingsMode() { settingsMode_ = false; settingsEditing_ = false; }
     void setEditing(bool editing) { settingsEditing_ = editing; }

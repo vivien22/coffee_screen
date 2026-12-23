@@ -41,16 +41,16 @@ class Volume {
     virtual float inMl() = 0;
     virtual float outMl() = 0;
 
-    // Water in the cup: the water, minus what does not reach the cup (not in MANUAL: manual is true). The second one is not rounded
-    // and can be negative.
-    virtual uint16_t cupMl(bool manual) = 0;
+    // Water in the cup: the water, minus what does not reach the cup (not in MANUAL: manual is true). In ml (or in g, weighed), not
+    // rounded: whoever shows or keeps it rounds it, once. The first one is never below 0, the second one can be.
+    virtual float cupMl(bool manual) = 0;
     virtual float cupLiveMl(bool manual) = 0;
 
     // ----- The stop before the target -----
     // Water still to come if the pump stopped now (ml): the pump stops when the cup plus this reaches the target
     virtual float anticipationMl() = 0;
-    // The pump just stopped at the end of the main phase: the water that comes next is measured; learn: it can teach the delay
-    virtual void beginSettle(uint32_t now, float waterAtStop, float rateAtStop, bool learn) = 0;
+    // The pump just stopped at the end of the main phase: the water that comes next is measured, to learn the delay
+    virtual void beginSettle(uint32_t now, float waterAtStop, float rateAtStop) = 0;
     virtual void cancelSettle() = 0;
     virtual bool settlePending() const = 0;
     // Called on every pass while settlePending(): true once, when the water after the stop is known

@@ -3,10 +3,12 @@
 #include "PressureGraph.h"
 #include "Display.h"
 
-void PressureGraph::show(const PressureCurve &curve, uint16_t total) {
+void PressureGraph::show(const PressureCurve &curve, uint16_t total, bool awaited) {
+  awaited_ = awaited;
   if (!curve.makesLine()) {
     curve_ = PressureCurve();
     drawn_ = false;
+    past_ = false;
     return;
   }
 
@@ -18,15 +20,27 @@ void PressureGraph::show(const PressureCurve &curve, uint16_t total) {
   total_ = total;
 }
 
+void PressureGraph::showPastCoffee(uint8_t number, const char *profile) {
+  past_ = true;
+  pastNumber_ = number;
+  pastProfile_ = profile;
+  drawn_ = false;
+}
+
 void PressureGraph::leavePlace() {
   drawn_ = false;
   onScreen_ = false;
   holdsPlace_ = false;
+  pastLinesShown_ = false;
 }
 
 void PressureGraph::draw() {
   const uint32_t start = micros();
-  drawPressureGraph(curve_.tenths, curve_.count, total_, !onScreen_);
+  drawPressureGraph(curve_, total_, !onScreen_);
+  if (past_) {
+    drawPastCoffeeLines(pastNumber_, pastProfile_);
+    pastLinesShown_ = true;
+  }
   drawMicros_ = micros() - start;
   drawn_ = true;
   onScreen_ = true;

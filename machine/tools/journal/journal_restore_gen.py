@@ -13,7 +13,7 @@ import sys
 
 ENTRY = re.compile(
     r"#(?P<seq>\d+)\s+(?P<reason>\w+)\s+ended in (?P<phase>\w+)\s+tgt (?P<tgt>\d+) pre (?P<pre>\d+) wait (?P<wait>\d+)"
-    r"\s*\|\s*(?P<dur>\d+) s\s*\|\s*in (?P<inn>[\d.]+) out (?P<out>[\d.]+) net (?P<net>-?[\d.]+) loss (?P<loss>[\d.]+) cup (?P<cup>\d+)"
+    r"\s*\|\s*(?P<dur>\d+) s\s*\|\s*in (?P<inn>[\d.]+) out (?P<out>[\d.]+) net (?P<net>-?[\d.]+) loss (?P<loss>[\d.]+) cup (?P<cup>[\d.]+)"
     r"(?: cal (?P<cal>\d+))?\s*\|\s*delay (?P<delay>[\d.]+)\s*\|\s*(?P<t0>\d+) -> (?P<t1>\d+) C")
 CURVE = re.compile(r"CURVE #(?P<seq>\d+) (?P<step>\d+) ms (?P<count>\d+) \| in (?P<inn>[\d,]*) \| out (?P<out>[\d,]*)")
 REASONS = {"TARGET": "END_TARGET", "USER": "END_USER", "NO_WATER": "END_NO_WATER", "MAX_TIME": "END_MAX_TIME", "TIMER": "END_TIMER", "DIMMER": "END_DIMMER"}
@@ -49,19 +49,19 @@ def main():
     assert seqs == list(range(len(seqs))), "the entries must be #0, #1, ... in a row: " + str(seqs)
 
     out = ["// Written by tools/journal/journal_restore_gen.py from " + path.replace("\\", "/") + ": do not edit.",
-           "// reason, phase, target, preinfusion, wait, duration, inTenths, outTenths, loss (ml), cup, delay100, tempStart, tempEnd, cal",
+           "// reason, phase, target, preinfusion, wait, duration, inTenths, outTenths, loss (ml), cupTenths, delay100, tempStart, tempEnd, cal",
            "static const RestoredEntry RESTORED_ENTRIES[] = {"]
     for e in entries:
         seq = int(e["seq"])
         loss = float(e["loss"])
         if seq in forced:
             loss = forced[seq]
-        elif loss == 0.0 and int(e["cup"]) > 0:
-            loss = float(e["net"]) - int(e["cup"])   # wrapped: the cup is In - Out - loss
+        elif loss == 0.0 and float(e["cup"]) > 0:
+            loss = float(e["net"]) - float(e["cup"])   # wrapped: the cup is In - Out - loss
         loss = max(0, min(255, int(round(loss))))
         out.append("  {%s, %s, %s, %s, %s, %s, %d, %d, %d, %s, %d, %s, %s, %s},   // #%d" % (
             REASONS[e["reason"]], PHASES[e["phase"]], e["tgt"], e["pre"], e["wait"], e["dur"],
-            round(float(e["inn"]) * 10), round(float(e["out"]) * 10), loss, e["cup"], round(float(e["delay"]) * 100),
+            round(float(e["inn"]) * 10), round(float(e["out"]) * 10), loss, round(float(e["cup"]) * 10), round(float(e["delay"]) * 100),
             e["t0"], e["t1"], e["cal"] or "0", seq))
     out.append("};")
     out.append("")

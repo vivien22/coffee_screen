@@ -192,13 +192,6 @@ void putText(const GFXfont *font, int16_t x, int16_t baseline, uint16_t color, T
   screen().endWrite();
 }
 
-void drawDigit(uint8_t digit, int16_t x, int16_t baseline, uint16_t color) {
-  const char codes[2] = {(char)('0' + digit % 10), '\0'};
-  const GFXglyph *glyph = glyphOf(FONT_MINI, codes[0]);
-  const int16_t left = x - pgm_read_byte(&glyph->width) / 2 - (int8_t)pgm_read_byte(&glyph->xOffset);
-  putText(FONT_MINI, left, baseline, color, reinterpret_cast<Text>(codes));
-}
-
 void drawRolledDigits(int16_t left, int16_t top, uint8_t width, uint8_t height, int16_t baseline, uint8_t first, int16_t firstOffset,
                       uint8_t second, int16_t secondOffset, uint8_t travel, uint16_t color) {
   const uint8_t digits[2] = {first, second};
@@ -267,7 +260,7 @@ int16_t drawNumber(NumberField &field, const char *text, TextSize size, PhaseTag
   }
 
   const GFXfont *font = (size == TEXT_SIZE_SMALL) ? FONT_SMALL : FONT_LARGE;
-  const bool sameLook = field.valid && !force && field.size == size && field.tag == tag;
+  const bool sameLook = field.valid && !force && field.size == size && field.tag == tag && field.baseline == baseline;
   // A repainted field (the frames of a fade): the digits, the unit and the tag are opaque blocks that cover what they replace, so nothing
   // is erased first. An erase followed by a drawing would show the unit and the tag blinking at every frame.
   const bool repaint = field.repaint;
@@ -311,6 +304,7 @@ int16_t drawNumber(NumberField &field, const char *text, TextSize size, PhaseTag
   }
 
   field.xEnd = xEnd;
+  field.baseline = baseline;
   field.size = size;
   field.tag = tag;
   field.valid = true;

@@ -15,14 +15,16 @@
 // - a push whose press starts less than ENCODER_PUSH_AFTER_TURN_MS after the last counted detent (a turn step) is rejected;
 // - a push is cancelled when Gb moves (any edge) between the press and the release, or within ENCODER_PUSH_GB_QUIET_MS after the
 //   release: the push is only reported once Gb has stayed still that long after the release (a push is reported that much later).
-// The long push (LONG_PUSH_MS) is not concerned by the first rule: holding 0.8 s is deliberate.
+// The hold (its arc, and the long push) follows both, looked at before the press (asked by the user 2026-12-23): a press that starts
+// less than ENCODER_PUSH_AFTER_TURN_MS after a detent, or less than ENCODER_PUSH_GB_QUIET_MS after a move of Gb, is no hold until its
+// release.
 #define ENCODER_PUSH_AFTER_TURN_MS 300
 #define ENCODER_PUSH_GB_QUIET_MS   100
 // Settings mode (asked by the user 2026-12-08): the progress arc fills from 0 to full over LONG_PUSH_MS while the encoder is held (to
 // enter or to leave the mode), shown only after ENCODER_HOLD_ARC_AFTER_MS of hold so that a brush does not flash it; nothing running only.
 #define ENCODER_HOLD_ARC_AFTER_MS  150
 // In the navigation of the settings mode, the parameters of a quick turn are selected at once but only the one finally reached is
-// drawn (and faded in): it is drawn once the turning has paused this long (ms). 0 or no fades: every parameter is drawn at once.
+// drawn, without a fade: it is drawn once the turning has paused this long (ms). 0 or no fades: every parameter is drawn at once.
 #define NAVIGATION_SETTLE_MS       70
 #define SETTINGS_MODE_TIMEOUT_MS 5000UL    // the settings mode is left after this long without any action
 
@@ -37,7 +39,7 @@
 // The switch of the steaming mode (see "Steaming mode" in Tuning.h)
 #define STEAM_SWITCH_DEBOUNCE_MS      30UL   // the level has to stay this long (ms) to count
 #define STEAM_SETPOINT_SHOW_MS        2000UL
-// The profile screen (a turn of the encoder at rest) stays this long after the last turn, then the usual screen comes back
+// The profile screen (a turn of the encoder to the right at rest) stays this long after the last turn, then the usual screen comes back
 #define PROFILE_NAME_SHOW_MS          2500UL   // the profile screen stays this long after the last turn
 
 // The screen shows the weight of the scale instead of the volume while weights arrive (a scale display). A gap this long ends it;
@@ -47,6 +49,13 @@
 #define WEIGHT_TARGET_SHOW_MS        2000UL
 #define EXTRACTION_RESULT_DISPLAY_MS 30000UL   // the volume and duration of an extraction (end of the flush if any) stay on the screen
                                                // this long, then the screen shows the target volume and 0 s again
+
+// The past coffees (asked by the user 2026-12-23): a turn of the encoder to the left at rest shows the last coffee again, as its result, then
+// the ones before it. It stays as long as a result after the last action.
+#define PAST_COFFEE_SHOW_MS          EXTRACTION_RESULT_DISPLAY_MS
+#define PAST_COFFEE_SETTLE_MS        70UL      // a coffee is read and drawn once the turns have paused this long, as NAVIGATION_SETTLE_MS
+#define PAST_COFFEE_TURN_END_MS      500UL     // a turn to the right that went past the most recent one is over after this pause: until then
+                                               // its last clicks do not open the profile screen
 
 #define MAX_PRESS_TIME_AGE_MS        5000UL    // older push timestamps are ignored (timer starts "now")
 
@@ -70,18 +79,29 @@
 // ARC_SEGMENTS_PER_UPDATE of them drawn by one update() (the loop goes on between two)
 #define ARC_SEGMENTS             240
 #define ARC_SEGMENTS_PER_UPDATE  12
+// The same ring in the settings mode (decided by the user 2026-12-23): one part per parameter in the navigation, a gauge of the value between
+// its limits (ParameterEditor) in the edit, given as a part of SETTINGS_GAUGE_FULL
+#define SETTINGS_GAUGE_FULL              1000
+// The gauge grows from 0 when an edit starts and glides to each new value, in this time whatever the distance (and never more than
+// ARC_SEGMENTS_PER_UPDATE slices in one pass). A proposal, to be tuned by the user on the machine.
+#define SETTINGS_RING_GLIDE_MS           250UL
+// The part of the ring that is left in the navigation of the settings mode fades out in this time, a frame every FADE_FRAME_MS: fast first, slow
+// at the end, whose last steps are too small to be seen (it is faint at 210 ms). A proposal, to be tuned by the user on the machine.
+#define SETTINGS_RING_FADE_MS            (FADE_OUT_MS + FADE_IN_MS > 0 ? 300UL : 0UL)
 // The arc does not stop during the wait of the pre-infusion (no water flows then): it goes on as if the water kept coming at this rate (ml/s, about
 // the flow of the pump), so the whole circle is made of the target, the loss and the seconds of the wait at that rate
 #define ARC_WAIT_ML_PER_S        4.0f
 #define ROLL_FRAME_MS            30UL
 
 // ---------- Change of parameter and of mode ----------
-// Another parameter is selected (settings mode): the row (temperature, volume or duration) whose look changes (size of
+// Another parameter is selected (not in the navigation of the settings mode, see below): the row (temperature, volume or duration) whose look changes (size of
 // the digits, tag, unit) fades out in FADE_OUT_MS (the text goes from 100 % to 0 % of its brightness), then the
 // new look fades in in FADE_IN_MS (FADE_IN_START_PERCENT to 100 %, ease-out), each at its own size and place: no zoom, the old and the new looks are never drawn
 // together. The same two durations for all the fades. The rows that do not change are not touched. When the selection goes to another row
 // (temperature, volume or duration, not a sub-parameter of the same row), the row of the parameter that was selected goes back to its normal size
-// at once, without a fade. A frame is drawn at most every FADE_FRAME_MS. 0 and 0: the rows change at once (the tests of the logic of the screen
+// at once, without a fade. In the navigation of the settings mode no row fades: they change at once (decided by the user 2026-12-23);
+// the part of the ring that is left has its own fade (SETTINGS_RING_FADE_MS). A frame is drawn at most every FADE_FRAME_MS. 0 and 0: the
+// rows change at once (the tests of the logic of the screen
 // are built so: test/run.sh).
 #ifndef FADE_OUT_MS
 #define FADE_OUT_MS              60UL
@@ -106,7 +126,7 @@
 #ifndef BACKLIGHT_FADE_IN_MS
 #define BACKLIGHT_FADE_IN_MS     250UL
 #endif
-// The profile screen (a turn of the encoder at rest, asked by the user 2026-12-06): the same fade of the backlight, faster. Without the
+// The profile screen (a turn of the encoder to the right at rest, asked by the user 2026-12-06): the same fade of the backlight, faster. Without the
 // backlight fades (the tests of the logic) none either.
 #ifndef PROFILE_FADE_OUT_MS
 #define PROFILE_FADE_OUT_MS      (BACKLIGHT_FADE_OUT_MS > 0 ? 80UL : 0UL)
@@ -117,13 +137,6 @@
 
 // ---------- Screen refresh ----------
 #define TEMPERATURE_DISPLAY_MS   500UL     // max refresh rate of the live temperature
-// The blinking of the row being set in the settings mode (asked by the user 2026-12-07: half of the time shown, half hidden, with fades):
-// shown, fade out, hidden, fade in, 1.2 s in all. The ring of the settings mode follows the same cycle (asked 2026-12-08). No fade where the fades of the rows are switched off (tests of the logic).
-#define SETTINGS_BLINK_ON_MS     450UL     // the row is shown at full brightness this long...
-#define SETTINGS_BLINK_OFF_MS    450UL     // ...and hidden this long
-#ifndef SETTINGS_BLINK_FADE_MS
-#define SETTINGS_BLINK_FADE_MS   (FADE_OUT_MS + FADE_IN_MS > 0 ? 150UL : 0UL)   // each of the fade out and the fade in
-#endif
 // The horizontal roll of the number on the profile screen (asked the same day)
 #ifndef PROFILE_ROLL_MS
 #define PROFILE_ROLL_MS          (FADE_OUT_MS + FADE_IN_MS > 0 ? 180UL : 0UL)

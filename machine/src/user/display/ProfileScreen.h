@@ -48,10 +48,8 @@ class ProfileScreen {
     bool fading() const { return profileFading_; }
     bool moving() const { return profileRolling_ || profileNamePending_; }
 
-    // The number of the profile of the draft: its place in the menu, from 1 (the usual screen shows it in the drop)
-    uint8_t number() const;
-
   private:
+    uint8_t number() const;           // the number of the profile of the draft: its place in the menu, from 1
     void showPosition();              // the number under the chosen dot and its horizontal roll (see PROFILE_ROLL_MS)
     void stepRoll(uint32_t now);
     void stepName(uint32_t now);

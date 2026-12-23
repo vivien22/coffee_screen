@@ -55,7 +55,7 @@ Built and used every day on an **Ascaso Steel Uno Pro**: it controls the boiler 
 - **A welcome picture** at start-up and in standby.
 
 ### Journal
-The last 50 AUTO extractions are kept in the EEPROM: how each one ended (target reached, stopped by the button, no water...), the water
+The last 49 AUTO extractions are kept in the EEPROM: how each one ended (target reached, stopped by the button, no water...), the water
 counted by the two sensors, the loss, the settings used and, if you weighed the cup in CAL, its weight. For the last 20 of them the flow of the water
 through the In and the Out sensor is recorded every half second too. The machine prints all of it on its USB line, to understand a cup that went wrong
 ([The journal](docs/DOCUMENTATION.md#the-journal-of-the-last-extractions)), and [`web/journal_viewer.html`](../web/journal_viewer.html) draws the charts, with the curves of the flow In,
@@ -74,10 +74,11 @@ No-water detection (the pump stops and the screen says so), maximum duration of 
 | You do | The machine does |
 |---|---|
 | Turn the knob | changes the setting shown in large digits (volume, pre-infusion, warm, flow limit, wait, flush, temperature) |
-| Turn the knob while the result of an extraction is shown | ends its display and opens the profile screen |
+| Turn the knob to the right at rest, or while the result of an extraction is shown | opens the profile screen |
+| Turn the knob to the left there | shows the past coffees again, one after the other: weight or volume, duration, pressure graph |
 | Push the select button | flushes the grouphead at once (a push stops it) |
 | Hold or double push the select button | warms the cup with water (a push stops it) |
-| Hold the knob | opens the settings mode (an arc fills while you hold): turn to pick a setting, push the select button to edit it (it blinks) and again to validate; the ring around the screen stays lit in the mode; push the knob or double push the select button (or wait 5 s) to leave |
+| Hold the knob | opens the settings mode (an arc fills while you hold): turn to pick a setting, push the select button to edit it (it blinks) and again to validate; the ring around the screen shows where you are in the list, then the value between its limits while you edit it; push the knob or double push the select button (or wait 5 s) to leave |
 | Press the start button | starts the extraction; during it, ends it; clears the "no water" error |
 | Close / open the steam switch | enters / leaves the steaming mode |
 

@@ -50,9 +50,10 @@ static void ready(ScreenRig &sc, bool manual = false) {
   sc.update(now_);
 }
 
-// The ring of the settings mode is drawn a few segments at a time: all of it
-static void lightRing(ScreenRig &sc) {
-  for (int i = 0; i < ARC_SEGMENTS / ARC_SEGMENTS_PER_UPDATE + 1; i++) {
+// The ring of the settings mode is drawn, the gauge up to its value. editing: the gauge of the value, else one part per parameter
+static void lightRing(ScreenRig &sc, bool editing = false) {
+  sc.showSettingsRing(editing);
+  for (unsigned long i = 0; i < 40; i++) {
     now_ += 20;
     sc.update(now_);
   }
@@ -68,21 +69,36 @@ static void redraw(ScreenRig &sc) {
   }
 }
 
-// A usual extraction as the recorder keeps it (tenths of bar, one sample every CURVE_SAMPLE_MS): the pre-infusion, the wait, 9 bar, the
-// stop at 31 s, then the pressure that falls
-static uint8_t pressures[CURVE_SAMPLES];
-static PressureCurve usualCurve() {
-  static const float POINTS[][2] = {{0, 0}, {2, 1.7f}, {4, 2.3f}, {5, 2.2f}, {7, 1.3f}, {9, 1.0f}, {11, 4.6f}, {12.5f, 7.6f}, {14, 9.0f},
-                                    {20, 8.8f}, {31, 8.3f}, {32, 3.5f}, {33, 1.0f}, {34, 0}};   // seconds, bar
+// The pressure of an extraction as the recorder keeps it (tenths of bar, one sample every CURVE_SAMPLE_MS), from some of its points
+struct Point {
+  float seconds, bar;
+};
+static PressureCurve curveThrough(const Point *points, float seconds, uint8_t samples[CURVE_SAMPLES]) {
   PressureCurve curve;
-  curve.tenths = pressures;
+  curve.tenths = samples;
   int i = 1;
-  for (float at = CURVE_SAMPLE_MS / 1000.0f; at <= 34.0f; at += CURVE_SAMPLE_MS / 1000.0f) {
-    while (at > POINTS[i][0]) i++;
-    const float part = (at - POINTS[i - 1][0]) / (POINTS[i][0] - POINTS[i - 1][0]);
-    pressures[curve.count++] = (uint8_t)((POINTS[i - 1][1] + (POINTS[i][1] - POINTS[i - 1][1]) * part) * 10.0f + 0.5f);
+  for (float at = CURVE_SAMPLE_MS / 1000.0f; at <= seconds; at += CURVE_SAMPLE_MS / 1000.0f) {
+    while (at > points[i].seconds) i++;
+    const float part = (at - points[i - 1].seconds) / (points[i].seconds - points[i - 1].seconds);
+    samples[curve.count++] = (uint8_t)((points[i - 1].bar + (points[i].bar - points[i - 1].bar) * part) * 10.0f + 0.5f);
   }
   return curve;
+}
+
+// A usual one: the pre-infusion, the wait, 9 bar, the stop at 31 s, then the pressure that falls
+static PressureCurve usualCurve() {
+  static const Point POINTS[] = {{0, 0}, {2, 1.7f}, {4, 2.3f}, {5, 2.2f}, {7, 1.3f}, {9, 1.0f}, {11, 4.6f}, {12.5f, 7.6f}, {14, 9.0f},
+                                 {20, 8.8f}, {31, 8.3f}, {32, 3.5f}, {33, 1.0f}, {34, 0}};
+  static uint8_t samples[CURVE_SAMPLES];
+  return curveThrough(POINTS, 34, samples);
+}
+
+// What the profile asked for, as "Adaptive" gives it: nothing while the flow is regulated (the filling, the soak until 3.5 bar), the ramp to
+// 9 bar in 3 s, 9 bar held for 5 s, then a flow again (9 bar is only its ceiling: no setpoint)
+static const uint8_t *adaptiveSetpoints() {
+  static const Point POINTS[] = {{0, 0}, {10.4f, 0}, {10.5f, 3.5f}, {13.5f, 9.0f}, {18.6f, 9.0f}, {18.7f, 0}, {34, 0}};
+  static uint8_t samples[CURVE_SAMPLES];
+  return curveThrough(POINTS, 34, samples).tenths;
 }
 
 int main(int argc, char **argv) {
@@ -94,39 +110,53 @@ int main(int argc, char **argv) {
   { ScreenRig sc; ready(sc); save("auto-ready"); }
 
   { ScreenRig sc; ready(sc); sc.showExtractionStarted(); sc.showPreinfusion(7, 3); sc.showWaterSent(33); redraw(sc); save("auto-preinfusion"); }
-  { ScreenRig sc; ready(sc); sc.showExtractionStarted(); sc.showPreinfusionWait(10, 4); sc.showWaterSent(40, 1.0f); redraw(sc); save("auto-wait"); }
-  { ScreenRig sc; ready(sc); sc.showExtractionStarted(); sc.showExtractionProgress(26, 19); sc.showWaterSent(76, 5.0f); redraw(sc); save("auto-running"); }
-  { ScreenRig sc; ready(sc); sc.showExtractionStarted(); sc.showExtractionProgress(40, 31);
-    const PressureCurve curve = usualCurve(); sc.showPressureGraph(curve, curve.count); redraw(sc); save("auto-result"); }
-  { ScreenRig sc; ready(sc); sc.showExtractionStarted(); sc.showFlush(40, 4, true); sc.showArcProgress(0.2f); redraw(sc); save("auto-flushing"); }
+  { ScreenRig sc; ready(sc); sc.showExtractionStarted(); sc.showPreinfusionWait(3, 4); sc.showWaterSent(40, 1.0f); redraw(sc); save("auto-wait"); }
+  { ScreenRig sc; ready(sc); sc.showExtractionStarted(); sc.showExtractionProgress(263, 19); sc.showWaterSent(76, 5.0f); redraw(sc); save("auto-running"); }
+  { ScreenRig sc; ready(sc); sc.showExtractionStarted(); sc.showExtractionProgress(401, 31);
+    PressureCurve curve = usualCurve(); curve.setpoints = adaptiveSetpoints(); sc.showPressureGraph(curve, curve.count); redraw(sc); save("auto-result"); }
+  // The same coffee shown again later: its number in the journal and its profile over the graph
+  { ScreenRig sc; ready(sc); sc.showVolumeInGrams(true); sc.showPastCoffee(364, 31, true, 245, "Const Flow");
+    PressureCurve curve = usualCurve(); sc.showPressureGraph(curve, curve.count); redraw(sc); save("past-coffee"); }
+  { ScreenRig sc; ready(sc); sc.showExtractionStarted(); sc.showFlush(401, 4, true, true); sc.showArcProgress(0.2f); redraw(sc); save("auto-flushing"); }
+  // The level of the tank in the drop, with its sensor: the percentage, or the drop that fills
+  for (int16_t look : {WATER_LOOK_NUMBER, WATER_LOOK_FILL}) {
+    ScreenRig sc;
+    ready(sc);
+    Settings withLook = settings();
+    withLook.waterLook = look;
+    sc.applySettings(withLook);
+    sc.showWaterLevel(72);
+    redraw(sc);
+    save(look == WATER_LOOK_FILL ? "water-filling" : "water-number");
+  }
   // Weighed by the scale: the volume is in g
-  { ScreenRig sc; ready(sc); sc.showVolumeInGrams(true); sc.showExtractionStarted(); sc.showExtractionProgress(31, 24); sc.showWeight(314); sc.showWaterSent(70, 5.0f);
+  { ScreenRig sc; ready(sc); sc.showVolumeInGrams(true); sc.showExtractionStarted(); sc.showExtractionProgress(314, 24); sc.showWeight(314); sc.showWaterSent(70, 5.0f);
     redraw(sc); save("auto-running-weighed"); }
   { ScreenRig sc; ready(sc); sc.showVolumeInGrams(true); sc.showWeight(-1523); redraw(sc); save("scale-negative"); }
 
   // The scale connects: its battery first
   { ScreenRig sc; ready(sc); sc.showScaleBattery(80); redraw(sc); save("scale-battery"); }
 
-  // Settings mode: the whole ring is lit
+  // Settings mode: the navigation (the part of the parameter in the ring), or the edit (the gauge of its value) where a value was turned
   { ScreenRig sc; ready(sc); sc.setSettingsMode(true); sc.selectNextParameter(); redraw(sc); lightRing(sc); save("set-preinfusion"); }
   // The two first notches of the pre-infusion: "Off" (0) and "Auto" (PREINFUSION_AUTO), from the 10 ml of settings()
-  { ScreenRig sc; ready(sc); sc.setSettingsMode(true); sc.selectNextParameter(); redraw(sc); sc.adjustActiveParameter(-11); redraw(sc); lightRing(sc); save("set-preinfusion-off"); }
-  { ScreenRig sc; ready(sc); sc.setSettingsMode(true); sc.selectNextParameter(); redraw(sc); sc.adjustActiveParameter(-10); redraw(sc); lightRing(sc); save("set-preinfusion-auto"); }
+  { ScreenRig sc; ready(sc); sc.setSettingsMode(true); sc.selectNextParameter(); redraw(sc); sc.adjustActiveParameter(-11); redraw(sc); lightRing(sc, true); save("set-preinfusion-off"); }
+  { ScreenRig sc; ready(sc); sc.setSettingsMode(true); sc.selectNextParameter(); redraw(sc); sc.adjustActiveParameter(-10); redraw(sc); lightRing(sc, true); save("set-preinfusion-auto"); }
   { ScreenRig sc; ready(sc); sc.setSettingsMode(true); sc.selectNextParameter(); sc.selectNextParameter(); redraw(sc); lightRing(sc); save("set-warm"); }
-  { ScreenRig sc; ready(sc); sc.setSettingsMode(true); for (int i = 0; i < 3; i++) sc.selectNextParameter(); sc.adjustActiveParameter(25); redraw(sc); lightRing(sc); save("set-flow-limit"); }
+  { ScreenRig sc; ready(sc); sc.setSettingsMode(true); for (int i = 0; i < 3; i++) sc.selectNextParameter(); sc.adjustActiveParameter(25); redraw(sc); lightRing(sc, true); save("set-flow-limit"); }
   { ScreenRig sc; ready(sc); sc.setSettingsMode(true); for (int i = 0; i < 4; i++) sc.selectNextParameter(); redraw(sc); lightRing(sc); save("set-wait"); }
   { ScreenRig sc; ready(sc); sc.setSettingsMode(true); for (int i = 0; i < 5; i++) sc.selectNextParameter(); redraw(sc); lightRing(sc); save("set-flush"); }
   { ScreenRig sc; ready(sc); sc.setSettingsMode(true); for (int i = 0; i < 6; i++) sc.selectNextParameter(); redraw(sc); lightRing(sc); save("set-temperature"); }
-  { ScreenRig sc; ready(sc); sc.showExtractionStarted(); sc.showExtractionProgress(38, 27); sc.showWaterSent(88, 5.0f); redraw(sc);
+  { ScreenRig sc; ready(sc); sc.showExtractionStarted(); sc.showExtractionProgress(382, 27); sc.showWaterSent(88, 5.0f); redraw(sc);
     sc.offerCalibration(38); sc.setSettingsMode(true); sc.selectNextParameter(); redraw(sc); lightRing(sc); save("set-calibration"); }
-  { ScreenRig sc; ready(sc); sc.setSettingsMode(true); sc.adjustActiveParameter(5); redraw(sc); lightRing(sc); save("set-volume"); }
+  { ScreenRig sc; ready(sc); sc.setSettingsMode(true); sc.adjustActiveParameter(5); redraw(sc); lightRing(sc, true); save("set-volume"); }
 
   // MANUAL mode
-  { ScreenRig sc; ready(sc, true); sc.showExtractionStarted(); sc.showExtractionProgress(18, 14); redraw(sc); save("manual-running"); }
+  { ScreenRig sc; ready(sc, true); sc.showExtractionStarted(); sc.showExtractionProgress(184, 14); redraw(sc); save("manual-running"); }
 
   // Errors
   { ScreenRig sc; ready(sc); sc.showTemperatureError(); redraw(sc); save("error-temperature"); }
-  { ScreenRig sc; ready(sc); sc.showExtractionStarted(); sc.showExtractionProgress(3, 6); redraw(sc);
+  { ScreenRig sc; ready(sc); sc.showExtractionStarted(); sc.showExtractionProgress(31, 6); redraw(sc);
     sc.showNoWater(true); redraw(sc); save("error-no-water"); }   // the drop is hidden (first half of the blinking)
 
   // Steaming mode: the temperature alone, large digits (live temperature, then the setpoint just set)
@@ -148,13 +178,14 @@ int main(int argc, char **argv) {
     save("profile-ascaso");
   }
 
-  // The pressure transducer (PRESSURE_SENSOR): the compact top during an extraction, the pressure under STEAM
-  { ScreenRig sc; ready(sc); sc.showExtractionStarted(); sc.showExtractionProgress(26, 19); sc.showWaterSent(76, 5.0f);
+  // The pressure transducer (PRESSURE_SENSOR): the compact top during an extraction, the pressure of the steaming screen
+  { ScreenRig sc; ready(sc); sc.showExtractionStarted(); sc.showExtractionProgress(263, 19); sc.showWaterSent(76, 5.0f);
     sc.showPressure(now_, true, true, 9.2f, true); redraw(sc); save("pressure-running"); }
-  { ScreenRig sc; ready(sc); sc.showExtractionStarted(); sc.showExtractionProgress(3, 2);
+  { ScreenRig sc; ready(sc); sc.showExtractionStarted(); sc.showExtractionProgress(31, 2);
     sc.showPressure(now_, true, true, 0.0f, false); redraw(sc); save("pressure-fault"); }
   { ScreenRig sc; ready(sc); sc.enterSteaming(); sc.showLiveTemperature(now_, 131.0); redraw(sc);
-    sc.showPressure(now_, true, false, 1.9f, true); redraw(sc); save("steaming-pressure"); }
+    sc.showPressure(now_, true, false, 1.9f, true); redraw(sc); save("steaming-pressure");
+    sc.leaveSteaming(true); sc.showLiveTemperature(now_, 118.0); redraw(sc); save("cooldown-pressure"); }
 
   return 0;
 }

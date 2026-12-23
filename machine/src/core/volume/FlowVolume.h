@@ -54,7 +54,7 @@ class FlowVolume : public Volume {
     float inMl() override { return flow_.getVolumeIn(); }
     float outMl() override { return flow_.getVolumeOut(); }
 
-    uint16_t cupMl(bool manual) override;
+    float cupMl(bool manual) override;
     float cupLiveMl(bool manual) override;
 
     // Water that does not end in the cup (ml), the setting of the user corrected by CAL: only this source has a loss
@@ -62,8 +62,8 @@ class FlowVolume : public Volume {
 
     float anticipationMl() override { return stopDelay_.anticipationMl(waterRateMlPerSec()); }
     // Nothing is learned from a weak flow (STOP_LEARN_MIN_ML_PER_S): it is too noisy
-    void beginSettle(uint32_t now, float waterAtStop, float rateAtStop, bool learn) override {
-      stopDelay_.beginSettle(now, waterAtStop, rateAtStop, learn && rateAtStop >= STOP_LEARN_MIN_ML_PER_S);
+    void beginSettle(uint32_t now, float waterAtStop, float rateAtStop) override {
+      stopDelay_.beginSettle(now, waterAtStop, rateAtStop, rateAtStop >= STOP_LEARN_MIN_ML_PER_S);
     }
     void cancelSettle() override { stopDelay_.cancel(); }
     bool settlePending() const override { return stopDelay_.pending(); }

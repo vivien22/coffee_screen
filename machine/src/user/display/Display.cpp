@@ -27,7 +27,7 @@ void beginDisplay() {
   screen().begin();
   screen().fillScreen(COLOR_BG);
   temperatureField.valid = volumeField.valid = durationField.valid = false;
-  prepareArc();   // here, in the dark: not at the first entry of the settings mode
+  prepareArc();   // here, in the dark: not at the first progress arc
 }
 
 // Switches the backlight on: the screen appears as it has been drawn.
@@ -74,10 +74,15 @@ void drawTemperature(double value, TextSize size) {
     text[length + 2] = 0;
   }
 
+  if (strlen(text) > 2) {
+    size = TEXT_SIZE_SMALL;   // three digits do not fit in large ones (drawNumber()): the baseline is the one of the small ones too
+  }
+  const int16_t baseline = (size == TEXT_SIZE_LARGE) ? TEMPERATURE_LARGE_BASELINE : TEMPERATURE_BASELINE;
+
   bool moved;
   const int16_t xNumberEnd = drawNumber(temperatureField, text, size, PHASE_TAG_NONE, false,
                                         TEMPERATURE_ZONE_X, TEMPERATURE_ZONE_Y, TEMPERATURE_ZONE_WIDTH, TEMPERATURE_ZONE_HEIGHT,
-                                        TEMPERATURE_X, TEMPERATURE_BASELINE, moved);
+                                        TEMPERATURE_X, baseline, moved);
 
   if (moved) {
     // Degree sign (glyph '4' of FontUnit, centered on the cursor), then the unit
@@ -98,6 +103,7 @@ void drawSteamTemperature(double value, bool error) {
   if (error) {
     screen().fillRect(STEAM_ZONE_X, STEAM_ZONE_Y, STEAM_ZONE_WIDTH, STEAM_ZONE_HEIGHT, COLOR_BG);
     temperatureField.valid = false;
+    temperatureField.repaint = false;   // the number that comes after erases ERR, even when a fade ended on ERR
     putText(FONT_ERROR_LARGE, STEAM_ERROR_X, STEAM_ERROR_BASELINE, COLOR_TEXT, F("011"));   // FontError codes: E R R
     return;
   }
@@ -117,6 +123,7 @@ void drawSteamTemperature(double value, bool error) {
 void drawTemperatureError() {
   eraseZone(TEMPERATURE_ZONE_X, TEMPERATURE_ZONE_Y, TEMPERATURE_ZONE_WIDTH, TEMPERATURE_ZONE_HEIGHT);
   temperatureField.valid = false;   // the temperature has to be drawn again in full
+  temperatureField.repaint = false;
   putText(FONT_ERROR_SMALL, TEMPERATURE_X, TEMPERATURE_ERROR_BASELINE, COLOR_TEXT, F("011"));
 }
 
@@ -143,7 +150,9 @@ void drawVolume(uint16_t value, TextSize size, PhaseTag tag, bool redrawTag, uin
   const bool weight = (tag == PHASE_TAG_WEIGHT);
   const bool grams = (tag == PHASE_TAG_GRAMS) || weight;
   const bool percent = (tag == PHASE_TAG_BATTERY);
-  const bool hasTag = (tag != PHASE_TAG_NONE) && !grams && !percent;
+  const bool mlTenths = (tag == PHASE_TAG_TENTHS);
+  const bool inTenths = weight || mlTenths;
+  const bool hasTag = (tag != PHASE_TAG_NONE) && !grams && !percent && !inTenths;
 
   // The tag already drawn is kept when only the number changes: the zone of the number stops where the
   // tag starts.
@@ -153,12 +162,16 @@ void drawVolume(uint16_t value, TextSize size, PhaseTag tag, bool redrawTag, uin
     zoneWidth = VOLUME_TAG_X - VOLUME_ZONE_X;
   }
 
-  // A weight is given in tenths, signed (an int16_t): the minus is the glyph ';', the point the glyph ':' (what follows it is drawn
-  // in small digits, see drawNumber). From 100 g the whole number is in small digits (large ones do not fit), from 1000 g the
+  // Small because another row is being set: around the middle of the large digits. Not with the tag of a phase, which would be in the way
+  // of the unit, nor for a value too long for large digits (below), which keeps its baseline.
+  const int16_t lift = (size == TEXT_SIZE_SMALL && !hasTag) ? VOLUME_SMALL_LIFT : 0;
+
+  // A weight (and the ml of an extraction) is given in tenths, signed (an int16_t): the minus is the glyph ';', the point the glyph ':' (what follows it is drawn
+  // in small digits, see drawNumber). From 100 the whole number is in small digits (large ones do not fit), from 1000 the
   // decimal goes.
   char text[8];
   bool decimal = false;
-  if (weight) {
+  if (inTenths) {
     const int16_t tenths = (int16_t)value;
     const uint16_t magnitude = (uint16_t)(tenths < 0 ? -tenths : tenths);
     char *out = text;
@@ -183,12 +196,12 @@ void drawVolume(uint16_t value, TextSize size, PhaseTag tag, bool redrawTag, uin
   bool moved;
   const int16_t xNumberEnd = drawNumber(volumeField, text, size, tag, hasTag && redrawTag,
                                         VOLUME_ZONE_X, VOLUME_ZONE_Y, zoneWidth, VOLUME_ZONE_HEIGHT,
-                                        VOLUME_X, VOLUME_BASELINE, moved, decimal, progress);   // (the large digits are kept)
+                                        mlTenths ? VOLUME_TENTHS_X : VOLUME_X, VOLUME_BASELINE - lift, moved, decimal, progress);   // (the large digits are kept)
 
   if (moved && percent) {
-    putText(FONT_UNIT, xNumberEnd + VOLUME_UNIT_DX, VOLUME_UNIT_BASELINE, COLOR_TEXT, F("8"));   // FontUnit code: %
+    putText(FONT_UNIT, xNumberEnd + VOLUME_UNIT_DX, VOLUME_UNIT_BASELINE - lift, COLOR_TEXT, F("8"));   // FontUnit code: %
   } else if (moved && grams) {
-    putText(FONT_UNIT, xNumberEnd + VOLUME_UNIT_DX, VOLUME_GRAM_BASELINE, COLOR_TEXT, F("7"));   // FontUnit code: g
+    putText(FONT_UNIT, xNumberEnd + VOLUME_UNIT_DX, VOLUME_GRAM_BASELINE - lift, COLOR_TEXT, F("7"));   // FontUnit code: g
   } else if (moved) {
     // The "ml" (small or large digits) can reach under the tag, in a part of the field that the zone
     // above does not cover: erased too, below the tag.
@@ -198,7 +211,7 @@ void drawVolume(uint16_t value, TextSize size, PhaseTag tag, bool redrawTag, uin
                    VOLUME_ZONE_Y + VOLUME_ZONE_HEIGHT - (VOLUME_TAG_BASELINE + 1));
     }
 
-    putText(FONT_UNIT, xNumberEnd + VOLUME_UNIT_DX, VOLUME_UNIT_BASELINE, COLOR_TEXT, F("21"));
+    putText(FONT_UNIT, xNumberEnd + (mlTenths ? VOLUME_TENTHS_UNIT_DX : VOLUME_UNIT_DX), VOLUME_UNIT_BASELINE - lift, COLOR_TEXT, F("21"));
   }
 
   if (hasTag && redrawTag) {
@@ -252,52 +265,105 @@ static void nameCodes(const char *name, char *codes, uint8_t size) {
   codes[n] = '\0';
 }
 
+// The width of a text by its advances
+static int16_t widthOf(const GFXfont *font, const char *codes) {
+  int16_t width = 0;
+  for (const char *c = codes; *c; c++) {
+    width += pgm_read_byte(&glyphOf(font, *c)->xAdvance);
+  }
+  return width;
+}
+
 int16_t profileNameWidth(const char *name) {
   char codes[12];
   nameCodes(name, codes, sizeof(codes));
-  int16_t width = 0;
-  for (const char *c = codes; *c; c++) {
-    width += pgm_read_byte(&glyphOf(FONT_NAME, *c)->xAdvance);
+  return widthOf(FONT_NAME, codes);
+}
+
+void drawDropNumber(uint8_t percent) {
+  char codes[4];
+  if (percent >= 100) {
+    strcpy(codes, ":;;");   // FontDrop codes: the smaller 1, 0, 0
+  } else {
+    itoa(percent, codes, 10);
   }
-  return width;
+  putText(FONT_DROP, DROP_NUMBER_X - widthOf(FONT_DROP, codes) / 2, percent >= 100 ? DROP_100_BASELINE : DROP_NUMBER_BASELINE, COLOR_ICON,
+          reinterpret_cast<Text>(codes));
 }
 
 // "PROFILE" in the letters of the tags (FontTag codes: P R O F I L E), centred by its advances
 void drawProfileTitle() {
   static const char codes[] = "01>7582";
-  int16_t width = 0;
-  for (const char *c = codes; *c; c++) {
-    width += pgm_read_byte(&glyphOf(FONT_TAG, *c)->xAdvance);
-  }
-  putText(FONT_TAG, 120 - width / 2, PROFILE_TITLE_BASELINE, COLOR_TAG, reinterpret_cast<Text>(codes));
+  putText(FONT_TAG, 120 - widthOf(FONT_TAG, codes) / 2, PROFILE_TITLE_BASELINE, COLOR_TAG, reinterpret_cast<Text>(codes));
 }
 
-// erase: another name replaces the one on the screen. Only what is AROUND the rectangle of the new name is erased, the name itself
-// is an opaque block: no blank moment, even when the profiles scroll fast.
+// A text centred on the screen in place of the one its zone holds. Only what is AROUND the rectangle of the new one is erased, the text
+// itself is an opaque block: no blank moment. A text without ink leaves the zone empty.
+struct TextZone {
+  int16_t x, y, width, height;
+};
+static void replaceText(const GFXfont *font, int16_t baseline, uint16_t color, const char *codes, const TextZone &zone) {
+  const int16_t x = 120 - widthOf(font, codes) / 2;
+  // (on the board putText() reads its text with pgm_read_byte(), which reads the RAM as well on the R4)
+  const Text text = reinterpret_cast<Text>(codes);
+
+  int16_t left, top, right, bottom;
+  if (!textBox(font, x, baseline, text, left, top, right, bottom)) {
+    screen().fillRect(zone.x, zone.y, zone.width, zone.height, COLOR_BG);
+    return;
+  }
+
+  const int16_t zoneRight = zone.x + zone.width;
+  const int16_t zoneBottom = zone.y + zone.height;
+  screen().fillRect(zone.x, zone.y, zone.width, top - zone.y, COLOR_BG);
+  screen().fillRect(zone.x, bottom, zone.width, zoneBottom - bottom, COLOR_BG);
+  screen().fillRect(zone.x, top, left - zone.x, bottom - top, COLOR_BG);
+  screen().fillRect(right, top, zoneRight - right, bottom - top, COLOR_BG);
+  putText(font, x, baseline, color, text);
+}
+
+// erase: another name replaces the one on the screen, even when the profiles scroll fast.
 void drawProfileName(const char *name, bool erase) {
   char codes[12];
   nameCodes(name, codes, sizeof(codes));
-  const int16_t width = profileNameWidth(name);
-  const int16_t x = 120 - width / 2;
-  // (on the board putText() reads its text with pgm_read_byte(), which reads the RAM as well on the R4)
-  const Text text = reinterpret_cast<Text>(codes);
-  int16_t left, top, right, bottom;
-  const bool drawn = width <= PROFILE_NAME_MAX_WIDTH && textBox(FONT_NAME, x, PROFILE_NAME_BASELINE, text, left, top, right, bottom);
+  const int16_t width = widthOf(FONT_NAME, codes);
+  if (width > PROFILE_NAME_MAX_WIDTH) {
+    codes[0] = '\0';   // too wide: no name
+  }
+
   if (erase) {
-    const int16_t zoneRight = PROFILE_NAME_ZONE_X + PROFILE_NAME_ZONE_WIDTH;
-    const int16_t zoneBottom = PROFILE_NAME_ZONE_Y + PROFILE_NAME_ZONE_HEIGHT;
-    if (!drawn) {
-      screen().fillRect(PROFILE_NAME_ZONE_X, PROFILE_NAME_ZONE_Y, PROFILE_NAME_ZONE_WIDTH, PROFILE_NAME_ZONE_HEIGHT, COLOR_BG);
-    } else {
-      screen().fillRect(PROFILE_NAME_ZONE_X, PROFILE_NAME_ZONE_Y, PROFILE_NAME_ZONE_WIDTH, top - PROFILE_NAME_ZONE_Y, COLOR_BG);
-      screen().fillRect(PROFILE_NAME_ZONE_X, bottom, PROFILE_NAME_ZONE_WIDTH, zoneBottom - bottom, COLOR_BG);
-      screen().fillRect(PROFILE_NAME_ZONE_X, top, left - PROFILE_NAME_ZONE_X, bottom - top, COLOR_BG);
-      screen().fillRect(right, top, zoneRight - right, bottom - top, COLOR_BG);
-    }
+    static const TextZone ZONE = {PROFILE_NAME_ZONE_X, PROFILE_NAME_ZONE_Y, PROFILE_NAME_ZONE_WIDTH, PROFILE_NAME_ZONE_HEIGHT};
+    replaceText(FONT_NAME, PROFILE_NAME_BASELINE, COLOR_TEXT, codes, ZONE);
+  } else {
+    putText(FONT_NAME, 120 - width / 2, PROFILE_NAME_BASELINE, COLOR_TEXT, reinterpret_cast<Text>(codes));
   }
-  if (drawn) {
-    putText(FONT_NAME, x, PROFILE_NAME_BASELINE, COLOR_TEXT, text);
+}
+
+// The two lines over a past coffee and the name of the profile in use replace each other
+void drawTopName(const char *name, bool erase) {
+  static const TextZone ZONE = {TOP_ZONE_X, TOP_ZONE_Y, TOP_ZONE_WIDTH, COMPACT_ZONE_Y - TOP_ZONE_Y};
+  const uint16_t color = mixColors(COLOR_BG, COLOR_TEXT, TOP_NAME_LEVEL);
+  char codes[12];
+  nameCodes(name, codes, sizeof(codes));
+
+  if (erase) {
+    replaceText(FONT_TOP_NAME, TOP_NAME_BASELINE, color, codes, ZONE);
+  } else {
+    putText(FONT_TOP_NAME, 120 - widthOf(FONT_TOP_NAME, codes) / 2, TOP_NAME_BASELINE, color, reinterpret_cast<Text>(codes));
   }
+}
+
+void drawPastCoffeeLines(uint8_t number, const char *profile) {
+  static const TextZone NUMBER_ZONE = {TOP_ZONE_X, TOP_ZONE_Y, TOP_ZONE_WIDTH, PAST_PROFILE_ZONE_Y - TOP_ZONE_Y};
+  static const TextZone PROFILE_ZONE = {PAST_PROFILE_ZONE_X, PAST_PROFILE_ZONE_Y, PAST_PROFILE_ZONE_WIDTH, PAST_PROFILE_ZONE_HEIGHT};
+  const uint16_t color = mixColors(COLOR_BG, COLOR_TEXT, TOP_NAME_LEVEL);
+  char codes[12] = ";";   // the '#' of FontTopName
+
+  itoa(number, codes + 1, 10);
+  replaceText(FONT_TOP_NAME, PAST_NUMBER_BASELINE, color, codes, NUMBER_ZONE);
+
+  nameCodes(profile ? profile : "", codes, sizeof(codes));
+  replaceText(FONT_TOP_NAME, PAST_PROFILE_BASELINE, color, codes, PROFILE_ZONE);
 }
 
 uint16_t mixColors(uint16_t from, uint16_t to, uint8_t amount) {
@@ -405,9 +471,10 @@ static int16_t durationTagX(PhaseTag tag) {
 void drawDuration(uint16_t value, TextSize size, PhaseTag tag, bool redrawTag, uint8_t progress) {
   const int16_t tagX = durationTagX(tag);
   // Two large digits would run into the tag (the flush goes up to 10 s): small ones, as for the three digits of a long value
-  if (tag != PHASE_TAG_NONE && value > 9) {
+  if (value > (tag != PHASE_TAG_NONE ? 9 : 99)) {
     size = TEXT_SIZE_SMALL;
   }
+  const int16_t drop = (size == TEXT_SIZE_LARGE) ? DURATION_LARGE_DROP : 0;
 
   // The tag already drawn is kept when only the number changes: the zone of the number stops where the
   // tag starts.
@@ -423,7 +490,7 @@ void drawDuration(uint16_t value, TextSize size, PhaseTag tag, bool redrawTag, u
   bool moved;
   const int16_t xNumberEnd = drawNumber(durationField, text, size, tag, tag != PHASE_TAG_NONE && redrawTag,
                                         DURATION_ZONE_X, DURATION_ZONE_Y, zoneWidth, DURATION_ZONE_HEIGHT,
-                                        DURATION_X, DURATION_BASELINE, moved, false, progress);
+                                        DURATION_X, DURATION_BASELINE + drop, moved, false, progress);
 
   if (moved) {
     // The "s" (or the old one) can be under the tag, in a part of the field that the zone above does not cover: with large digits, and with
@@ -434,7 +501,7 @@ void drawDuration(uint16_t value, TextSize size, PhaseTag tag, bool redrawTag, u
                    DURATION_ZONE_Y + DURATION_ZONE_HEIGHT - (DURATION_TAG_BASELINE + 1));
     }
 
-    putText(FONT_UNIT, xNumberEnd + DURATION_UNIT_DX, DURATION_UNIT_BASELINE, COLOR_TEXT, F("3"));
+    putText(FONT_UNIT, xNumberEnd + DURATION_UNIT_DX, DURATION_UNIT_BASELINE + drop, COLOR_TEXT, F("3"));
   }
 
   if (tag != PHASE_TAG_NONE && redrawTag) {
@@ -580,15 +647,8 @@ void drawCompactHeaterIndicator(bool visible) {
   putText(FONT_UNIT, COMPACT_DOT_X, COMPACT_DOT_Y, visible ? COLOR_TEXT : COLOR_BG, F("5"));   // the dot of FontUnit (see drawHeaterIndicator)
 }
 
-void drawSteamPressure(float bar, bool valid, bool shown) {
+void drawSteamPressure(float bar, bool valid) {
   const int16_t top = STEAM_PRESSURE_BASELINE - COMPACT_ROW_TOP;
-  if (!shown) {
-    if (steamPressureRight > steamPressureLeft) {
-      eraseZone(steamPressureLeft, top, steamPressureRight - steamPressureLeft, COMPACT_ROW_HEIGHT);
-    }
-    steamPressureLeft = steamPressureRight = 0;
-    return;
-  }
   char number[8], unit[6] = {'A', '<', '=', '>', 0};
   pressureNumber(bar, valid, number);
   const int16_t numberWidth = miniWidth(number);

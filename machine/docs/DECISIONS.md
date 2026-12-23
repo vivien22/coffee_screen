@@ -29,8 +29,8 @@ entries: add the new one and mark the old one superseded.
 - **2026-12-05, asked by the user.** The settings mode is entered and left by a LONG push of the encoder (800 ms). No flush and no
   warm up in the mode. It is also left after `SETTINGS_MODE_TIMEOUT_MS` without action, by the start button and by the steam switch.
 - **2026-12-06, asked by the user.** Entering the settings mode keeps the VOLUME selected (before, the parameter after the volume was
-  selected to show the mode). The row being set blinks.
-- **2026-12-07, asked by the user.** The blinking of the row being set: 50 % shown with fades, 0.45 s shown, 0.15 s out, 0.45 s
+  selected to show the mode). The row being set blinks (no longer since 2026-12-23).
+- **2026-12-07, asked by the user.** (Removed on 2026-12-23, below.) The blinking of the row being set: 50 % shown with fades, 0.45 s shown, 0.15 s out, 0.45 s
   hidden, 0.15 s in; a turn shows it at once.
 - **2026-12-07.** The timeout of the settings mode is 5 s (30 s before). A hold of the encoder counts as an action.
 - **2026-12-08, asked by the user.** Settings mode in two states. NAVIGATION: the parameter is shown large, NOT blinking, a turn goes
@@ -41,19 +41,27 @@ entries: add the new one and mark the old one superseded.
   the row.
 - **2026-12-08, asked by the user.** While the encoder is held, the progress ring fills over `LONG_PUSH_MS`, shown after 150 ms of
   hold (`ENCODER_HOLD_ARC_AFTER_MS`), only when nothing runs.
-- **2026-12-08, asked by the user** (after the encoder filter proved good). The whole ring stays lit while in the settings mode
+- **2026-12-08, asked by the user** (after the encoder filter proved good). (The full ring: superseded on 2026-12-23, below.) The whole ring stays lit while in the settings mode
   (the visual confirmation of the entry that was missing), and a SHORT push of the encoder leaves the mode, like the long one.
   Outside the mode a short push does not enter it.
 - **2026-12-08, asked by the user.** A DOUBLE push of the select button leaves the settings mode, like a push of the encoder: the
   first push starts / validates an edit at its release as usual, a second one within `DOUBLE_PUSH_MS` leaves.
-- **2026-12-08, asked by the user.** The ring of the settings mode blinks with the very cycle of the edited row. It first "breathed"
+- **2026-12-08, asked by the user.** (Superseded on 2026-12-23, below.) The ring of the settings mode blinks with the very cycle of the edited row. It first "breathed"
   on its own at 1.6 s; replaced the same day. It is drawn from a copy of its pixels (about 5 KB of RAM).
 - **2026-12-08, asked by the user.** Filter of the short push of the encoder (no change of what a push does): a push whose press
   starts less than `ENCODER_PUSH_AFTER_TURN_MS` (300 ms) after the last counted detent is rejected, and one is cancelled when Gb moves
   between the press and the release or within `ENCODER_PUSH_GB_QUIET_MS` (100 ms) after it. Why: a turn stopped half way through a
-  detent was read as a push. The long push is not concerned by the first rule. Counters on the console letter `e`.
+  detent was read as a push. The long push is not concerned by the first rule (superseded on 2026-12-23, below). Counters on the
+  console letter `e`.
 - **2026-12-08.** On the profile screen the LONG push of the encoder does nothing: a turn stopped half way through a detent looks
   like a held button and opened the settings mode while a profile was being chosen.
+- **2026-12-23, decided by the user.** The hold of the encoder (its arc and the long push) follows the two filters of the short push: a
+  press that starts less than 300 ms after a detent, or less than 100 ms after a move of Gb, is no hold. Why: the arc appeared briefly,
+  rarely, while the knob was turned at rest (cause read in the code, not measured: a knob that lingers half way through a detent). The long
+  push was exempt because "holding 0.8 s is deliberate", but a knob can stay between two detents that long. Accepted: a long push
+  made right after a turn is missed, a missed push is better than a false one. Such a press stays ignored until its release: a time that
+  started to count after the 300 ms would turn a knob left between two detents into a long push. Not covered: a first detent to the left,
+  from rest, that lingers half way (no turn before it: the same signals as a push).
 - **2026-11-29.** Phantom pushes of the encoder since the pump dimmer switches next to its wires: a push must last 30 ms, its release
   counts once Ga has stayed up 20 ms, and a press is confirmed by a poll.
 - **Decided by the user (rule).** A missed push is better than a false one: no encoder detection that can invent a push.
@@ -72,6 +80,60 @@ entries: add the new one and mark the old one superseded.
 - **2026-12-22, confirmed by the user.** Both double pushes of the select button are KEPT (the flush turned into a warm up of the
   cup, leaving the settings mode). A double push is never the way to change a parameter. It closes a session note of 2026-12-18
   ("double pushes are no longer current").
+- **2026-12-23, chosen by the user on an HTML demo of several rings ("B + C").** The ring of the settings mode no longer blinks (the user
+  does not like it) and says something instead. Navigation: one part per parameter, the one reached lit, the others faint, about
+  3 px between two. Edit: the whole ring is a gauge of the value between its limits. The gauge of the TEMPERATURE goes from 85 to 100 °C
+  (between its real limits, 0 to 150, a coffee would hardly move it); the setting gets no new limit (superseded the same day: it has these
+  limits, section 8). The changes are swept, as the
+  progress arc grows (superseded after the trial on the board, below). The blinking of the row in the edit stays (removed the same day, below). Dropped: the full ring that blinks with the row, and its drawing at
+  any brightness.
+- **2026-12-23, choices of the assistant, to be confirmed by the user.** The ring filled by the hold of the encoder becomes the parts,
+  no blank between the two. The gauge of the pre-infusion counts in notches (Off, Auto, 1 ml...), so Auto is nearly empty. The flow limit
+  is empty at 0.0 = none; CAL has the scale of the volume, 0 to 99. A count that does not divide the 240 slices gives parts that
+  differ by one slice (1.5 degree). The ring follows each click at once, the row waits for the end of the turn (`NAVIGATION_SETTLE_MS`).
+  The glide of the gauge, like the growth of the arc, does not hold back the writes of the data flash (`animating()`).
+- **2026-12-23, measured on the board, seen by the user.** A pass of 62 ms in the settings mode: the exit from another parameter than the
+  volume, which erased the whole ring (462 windows) in the pass that draws the three rows again; the same on `master` before. The ring
+  was first swept away at the exit; it now goes in a pass of its own (below). `ring` in the line TASKS (command `p`).
+- **2026-12-23, decided by the user after two trials on the machine: what moves in the ring of the settings mode.** At the entry the ring of
+  the hold becomes the parts AT ONCE, and at the exit the ring is erased AT ONCE. When an edit starts the gauge grows from 0 each time ("more
+  elegant and easier to understand"), and it moves progressively to each new value. Dropped, tried on the board: the sweep of the entry and
+  of the exit, and the glide at a constant speed (600 ms for a full turn: one click was too short to be seen).
+  PROPOSAL, to be validated by the user on the machine: every move of the gauge takes the same time, `SETTINGS_RING_GLIDE_MS` 250 ms.
+  Choice of the assistant: the end of an edit (gauge -> parts) is at once, like the entry; no easing.
+- **2026-12-23, choice of the assistant.** The ring that is erased or changes as a whole (30 ms) has its pass, the rows and the graph the next
+  one: no pass of 62 ms again, and the graph never meets an arc that has ended, nor the ring of a mode that was left.
+- **2026-12-23, measured on the board: 86.6 ms in the ring alone at the entry.** Each run of segments of one look was drawn by its own walk
+  over the box of the ring, 13 of them for 7 parts: 6063 `atan2f` and 8338 `sqrtf` in one pass, on top of the 30 ms of the pixels. Now the
+  geometry is computed once at start-up, for a quarter of the ring (the other three are its mirrors), with the segment and the opacity
+  of each pixel; `drawArc()` takes the look of every segment and draws them all in one traversal, in whole numbers. The tests count
+  the drawings of a pass (`bursts` of the GFX stub).
+- **2026-12-23, asked by the user after the trial (the behaviour as a whole is liked).** The part of the ring that says which parameter is
+  reached fades in, in place of lighting at once. Choices of the assistant, to be confirmed by the user: the same timings and the same curve as
+  the row of the parameter, so both come up together, at the entry and at the end of an edit too; the old part goes at once; during the
+  turn and the fade out of the row (130 ms) the part reached already has the brightness of the first frame (20 % of the way from faint
+  to lit), so that a fast turn shows where it is. The gauge does not fade. A frame of the ring and a frame of a row are never in the same pass.
+  (The old part at once: superseded the same day, next entry.)
+- **2026-12-23, decided by the user after a try on the machine: a cross-fade.** At a click of the navigation the part of the parameter that is left
+  fades out while the new one fades in ("at the same time"), with the duration and the curve the fade in already had. Choices of the
+  assistant: on a fast turn a part that had not begun to come up is faint at once, and two parts at most are in a fade; the data flash is not
+  written during it (`animating()`), as it was not while the row faded in.
+- **2026-12-23, decided by the user after the same try: the row of the parameter no longer fades in while the parameters are scrolled** ("fade out
+  alone"). The old row fades out (`FADE_OUT_MS`), is dark for one frame, then the new one is there at once. The navigation of the settings
+  mode only: the tags, the return to ready, the entry, the exit and the steaming setpoint keep both fades.
+  (The fade out: superseded the same day, next entry.)
+- **2026-12-23, asked by the user: no fade out either while the parameters are scrolled.** The rows change at once in the navigation of the
+  settings mode; the part of the ring that is left keeps its fade. Choice of the assistant: the row that is left is drawn one pass after the
+  one reached, so that no pass draws two whole rows. The 70 ms without a turn before the change (`NAVIGATION_SETTLE_MS`) stay.
+- **2026-12-23, asked by the user: the row no longer blinks while its value is set.** In the edit it is large and steady, exactly as in the
+  navigation; the ring alone tells the two apart (parts, or a gauge). Still blinking elsewhere: the drop (no water, tank at 0 %) and the
+  tags FLUSH and WARM while the water runs.
+- **2026-12-23, TRIAL asked by the user ("try without the fade in on the arc").** The part of the parameter reached is lit at once, at the click, at the
+  entry and at the end of an edit; the part that is left still fades out, from full brightness. Choice of the assistant: it starts at the
+  click, no longer 130 ms after it (that wait was for the row to come up with the new part). To be confirmed, or reverted alone.
+- **2026-12-23, asked by the user after a try: this fade out faster, and without the small jolt at its very end.** Its frames too close to the
+  last one were not drawn, so the end was a pause, then a step to faint: it now ends at the first frame that is hardly lit. Its own
+  duration, `SETTINGS_RING_FADE_MS`, 300 ms instead of the 550 ms of `FADE_IN_MS`: a PROPOSAL, to be judged on the screen.
 
 ## 2. Profiles and the profile screen
 
@@ -95,13 +157,39 @@ entries: add the new one and mark the old one superseded.
   profiles the machine can run: the sensors a profile needs are deduced from its phases and compared to those fitted. The scale
   never counts (plugged on the fly, said by the user). It replaced "the order of the menu is the order of the files".
 - **2026-12-08, asked by the user.** The number of a profile is its place in the menu from 1 (the user wants 1, 2, 3, 4), shown
-  inside the drop of the main screen and under the chosen dot of the profile screen.
+  inside the drop of the main screen and under the chosen dot of the profile screen. (The one in the drop: superseded on 2026-12-23 by
+  the name at the top of the screen.)
+- **2026-12-23, asked by the user, look validated on a picture.** The number leaves the drop; the main screen shows the NAME of the
+  profile, small and dim, above the temperature row, with or without the water level sensor. Choices of the assistant: shown in every
+  state of the main screen (settings mode, result, past coffee, "ERR" too), not on the profile, steaming and standby screens; over a past
+  coffee it is the profile in use, as the number was; 3 px higher than on the picture, so that no row under it ever touches it.
+  (The height: superseded the same day, next entry. Over a past coffee: superseded the same day, the entry after it.)
+- **2026-12-23, asked by the user on the pictures: the name a little lower, the pressure and temperature rows of the extraction too.** The
+  name 2 px down (baseline 32: 1 px over the picture, the lowest that keeps clear of the large digits of the temperature being set), the
+  same in every state; the two rows and their icons 6 px down, which leaves 8 empty rows under the name. The volume row has not moved.
+- **2026-12-23, decided by the user: over a past coffee, its number and ITS profile replace the name of the profile in use**, which comes
+  back when they go; everywhere else, the result included, the name stays. Choice of the assistant: the name leaves and comes back with
+  the two lines themselves, in one pass each; so with "ERR", which hides them, it is the name of the profile in use that is shown.
+- **2026-12-23, asked by the user: these small grey texts a little lighter**, the name of the profile in use and the two lines of a past coffee
+  alike: `TOP_NAME_LEVEL` 9/16 instead of 7/16. The level is a proposal of the assistant, to be confirmed on the screen.
+- **2026-12-23, seen by the user: after a weighed result whose scale had gone, the target came in with "g", then jumped to "ml".** The unit
+  of the rest is given with the target (`showReady(grams)`): the result fades out with its own unit, the target fades in with the other.
+- **2026-12-23, asked by the user: the middle of the temperature does not move up or down when it is enlarged** in the settings mode. Its
+  large digits are 8 px lower (`TEMPERATURE_LARGE_BASELINE`), y 43 to 85. The degree sign and the "C", centered on the thermometer, stay
+  where they are.
+- **2026-12-23, asked by the user: the same for the volume and the duration.** The reference of the volume is its large digits (the rest): it is
+  the small ones, shown while another row is being set, that are 8 px higher (`VOLUME_SMALL_LIFT`). The reference of the duration is its small
+  digits: the large ones are 8 px lower (`DURATION_LARGE_DROP`). The units follow their number, the tags do not move. The "s" after the two
+  large digits of "Time" ends at 101 px from the middle. Not moved: a number of three digits, small because it is too long for the
+  large ones (a weight, a battery at 100 %), which would have moved the screens of an extraction and of its result; the flow limit; "Off" and
+  "Auto" of the pre-infusion, whose end would run into the tag.
 - **2026-12-08, asked by the user.** A short push of the encoder on the profile screen validates the choice (back to the usual
   screen, no settings mode). The number under the dot rolls sideways from the previous one, following the turn.
 - **2026-12-08, asked by the user as a TRY.** While turning, only the numbers and the dots move; the name STAYS ("do not erase it")
   and gives way to the new one `PROFILE_NAME_DELAY_MS` after the last turn: 100 ms (400 at first, "shortened drastically" at the
   user's request the same day). It replaced the fade of the name at each turn and the quick scrolling that snapped the name.
-- **2026-12-08, asked by the user.** A turn over the result of an extraction opens the profile screen ("Toujours le profil"),
+- **2026-12-08, asked by the user.** (To the LEFT, superseded on 2026-12-23: the past coffees, section 11.)
+  A turn over the result of an extraction opens the profile screen ("Toujours le profil"),
   ignored while the water of the stop is counted. CAL is set in the settings mode only. *Choice of the assistant:* a change of
   profile withdraws CAL. It replaced the "direct CAL" (see "Tried and dropped").
 - **2026-12-08, asked by the user.** "Constant Flow" profile (slot 4): as "Ascaso", then the pump at 100 % for
@@ -118,7 +206,7 @@ entries: add the new one and mark the old one superseded.
   (settings +88..+95, learned +104..+115), nothing moves, the markers stay and the machine keeps its values. 32 and 12 bytes stay
   free. Ten would fit but would fill the zone of the learned values, and a slot must stay one digit in `s @<slot>`.
   NOT done: the profile screen. Its row of dots and its number are laid out for 8 profiles (`PROFILE_NUMBER_ROW_HALF`, 68 px);
-  a ninth profile in the menu needs 76 px, 101 px from the middle where the content stops at 100: to settle on the real screen
+  a ninth profile in the menu needs 76 px, 101 px from the middle (within the 104 of the content since 2026-12-23): to settle on the real screen
   with the user when that profile is made (seven profiles are in the menu today).
 - **2026-12-23, asked by the user.** "Flat 6 bar" profile (slot 6, `flat_6_bar.json`): 6 bar held until the volume, with the
   pre-infusion (volume or "Auto") and the wait of the menu, none by default. Why: on the weighed coffees of "Adaptive" the scale gets
@@ -163,9 +251,13 @@ entries: add the new one and mark the old one superseded.
 - **Asked by the user (precision on the volume).** The pump stops BEFORE the target: `volume + stopDelay x flow >= target`, checked
   on every pass. The stop delay is learned after every extraction that ends in the main phase (water that came / flow at the stop).
   Do not remove the learning. Measured 2026-11-19: 100 ml of In are followed by 2 to 3 ml more.
-- **2026-11-24, decision of the user, may change (reminder).** While a flow limit applies the stop delay is NOT learned (as coded: on the "Ascaso" profile only; "Bloom", added later with its own delay, learns it with its limit; kept so 2026-12-22): the flow
+- **2026-11-24, decision of the user, may change (reminder). REPLACED 2026-12-23, next entry.** While a flow limit applies the stop delay is NOT learned (as coded: on the "Ascaso" profile only; "Bloom", added later with its own delay, learns it with its limit; kept so 2026-12-22): the flow
   read at the stop is noisy with a lowered pump, and the water after a stop is probably partly a fixed volume, so a delay in
   seconds does not carry over. Options for later: a second learned delay for the limited mode, or a stop by a fixed volume.
+- **2026-12-23, decided by the user, replaces the entry above: the stop delay is always learned, no exception for a flow limit.** The settings
+  of a profile change rarely, with or without a limit, and the learning adjusts to those selected: a delay learned even while they are
+  being tuned probably does better than none. One delay per profile, no second one for the limited mode. Unchanged: a flow under 2 ml/s at the
+  stop (0.5 g/s on the scale) teaches nothing, so a limit under 2 ml/s teaches nothing without the scale.
 - **2026-12-07, asked by the user.** The learning gains are phone settings: `flowgain` (0.3) and `scalegain` (0.5, was a fixed 0.3).
   The learned stop delays themselves too (`flowstop`, `scalestop`: first read only, then editable), and `barloss`.
 - **2026-12-21.** The warm up by a long or double push is armed as soon as nothing ran BEFORE the push, without asking the machine
@@ -272,7 +364,7 @@ entries: add the new one and mark the old one superseded.
 - **Rule.** `storage/Flash` is the only file that includes `<EEPROM.h>`, reads included, so that the ESP32 port only changes it.
 - **Rule.** Still a prototype: no EEPROM versioning or migration. When the layout of the settings changes, change `SETTINGS_MAGIC`:
   the settings take their defaults once. When the layout of the journal or of the curves changes, run
-  `pio run -e journal_clear -t upload` once (settings kept).
+  `pio run -e journal_clear -t upload` once (settings kept). (For the journal and the curves: superseded on 2026-12-23, migrate them.)
 - **2026-12-22, asked by the user.** The older layouts `SettingsStore` could still read are removed, as the rule above says: the
   shorter areas of the settings of the phone (7, 8 and 9 bytes), the values of before the records of the profiles (temperature,
   volume, pre-infusion, wait, loss and flow limit at the addresses 1..21, given to a profile without a record), and a pump level
@@ -314,6 +406,16 @@ entries: add the new one and mark the old one superseded.
   out of those blocks. `test_machine` (`flashOfManyExtractions`) now follows every write of whole extractions until the ring has
   turned: no byte of the settings changes, nothing lands outside the zones, and only the curve touches the block of the settings
   (2 extractions of 16 in the test).
+- **2026-12-23, decided by the user: the cup to the tenth, in ONE field.** `cupTenths`, 16 bits in tenths of ml or of g, rounded to the
+  nearest, never cut (it was a byte of whole ml), like the volumes In and Out: no tenths kept apart from their number. The entry is 20
+  bytes, so 49 entries fit the block in place of 50 (25..1004). `j` prints it with one decimal for ml and g alike. The volume shown,
+  the journal and the recall come from that one number: the whole ml on the screen are the tenths rounded (superseded the same day: the
+  control keeps the volume unrounded, the whole ml of the running extraction and the tenths of the end are each ONE rounding of it). `cal` stays one byte of whole
+  grams: it is typed in whole grams, and for a weighed extraction it is only a copy of the cup.
+- **2026-12-23, decided by the user: when the mapping changes, the data is migrated**, not erased: read the data flash, save it, convert
+  it, write it back, reflash. Still nothing in the firmware: the conversion is on the PC (`tools/mapping/journal_migrate.py`). The console has no raw
+  access to the data flash and none was added to the firmware: a sketch gives it (`tools/mapping/flash_image.cpp`), which also keeps both
+  firmwares away from the journal between the reading and the writing. `journal_clear` stays the fallback.
 
 ## 7. Console, phone, bridge and app
 
@@ -389,6 +491,12 @@ entries: add the new one and mark the old one superseded.
 - **2026-12-05, asked by the user.** A probe fault is ONE faulty reading, latched until the reboot (3 in a row before): a white,
   larger "ERR" in place of the temperature, heater off.
 
+- **2026-12-23, decided by the user after a try on the machine: the setting of the coffee temperature is bounded** (`BREWING_TEMPERATURE_MIN`
+  / `_MAX`). It reverses "no cap of the setpoint" for the coffee only: the steaming temperature is still set by hand up to 150, and no
+  safety changes. The values, 85 and 100 °C, are the range of the gauge the user had chosen; to be confirmed by the user. The limits hold for
+  the encoder, the phone (`s temp`, refused out of them) and the data flash, where a value out of them takes the default (93), as any other
+  setting: no migration. The gauge has no range of its own any more.
+
 ## 9. Steaming and cooldown
 
 - **2026-11-19, asked by the user.** A steaming mode with its own setpoint (default 135 °C). `TEMPERATURE_OFFSET` applies as in the
@@ -408,8 +516,18 @@ entries: add the new one and mark the old one superseded.
   thermal mass of the boiler is NOT known (energy balance 0.35-1 kJ/K, a fit 2.7-3.7 kJ/K: both poor): 135 -> 98 °C could need 50
   to 300 ml. Limits: 300 ml, 140 s, no probe, no water (checked in every pulse).
 - **2026-12-04, validated by the user.** The cooldown values are FIRST GUESSES that WORK on the machine: do not retune them unasked.
-- **2026-12-04, asked by the user.** The steaming screen stays during the cooldown with COOLDOWN in place of STEAM. The steaming
-  timeout is 5 min (10 before) and leaves the mode THROUGH the cooldown too.
+- **2026-12-04, asked by the user.** The steaming screen stays during the cooldown with COOLDOWN in place of STEAM (no
+  label since 2026-12-23). The steaming timeout is 5 min (10 before) and leaves the mode THROUGH the cooldown too.
+- **2026-12-23, asked by the user after a trial on a page.** No label any more on the steaming screen: STEAM and COOLDOWN are gone, the
+  pressure is in their place in every state (steaming, setpoint, ERR, cooldown), its ink centered on x 120, y 168. Without a transducer
+  the place is empty. Nothing written tells the cooldown from the steaming, only the falling temperature and the
+  heater dot, which stays off: the user was warned.
+- **2026-12-23, asked by the user.** (Superseded, above.) While steaming the pressure takes the PLACE of the text STEAM, its ink
+  centered on x 120, y 168 (validated on a preview). Choices of the assistant: without a transducer STEAM stays, so the place is never empty; the cooldown keeps
+  COOLDOWN, which says something the pressure does not, and its pressure stays at the top (entry below).
+- **2026-12-23, asked by the user.** (Superseded, above.) The pressure of the steaming screen is at the TOP, above the drawing of the
+  steam, its ink centered on x 120, y 42 (validated on a preview); it was under STEAM. The cooldown is the
+  same screen: it follows. The shift of the main screen (5 px) does not apply here: this screen is centered on the panel.
 - **2026-12-05, asked by the user.** The heater is OFF for the whole cooldown. The start button stops the cooldown.
 - **2026-12-22 (review).** The standby still comes in the steaming mode (the heater goes off), but the steaming timeout that
   follows WAKES the machine for its cooldown: with a standby shorter than the timeout the pump ran behind the welcome picture, and
@@ -434,8 +552,11 @@ entries: add the new one and mark the old one superseded.
 - **2026-12-06, decided by the user; coded before the transducer arrived.** Pumps `pressure` / `flow` with limits and transitions
   (`pump/PressureControl`: feedforward + PID on a drive mapped to `PUMP_START_LEVEL`..100 %). Without a valid pressure: pressure
   targets are never reached, a pressure pump runs at 100 %. The gains were GUESSES from a simulation when written.
-- **2026-12-06, asked by the user.** Overpressure: 3 windows (60 ms) at or over `PRESSURE_MAX_BAR` stop the pump EVERYWHERE and lock
-  it until a reboot; journalled. The limit is 12 bar (11 until 2026-12-11, asked by the user); since 2026-12-11 (asked) a reading
+- **2026-12-23, asked by the user.** Overpressure: `PRESSURE_MAX_WINDOWS` is 5 (100 ms), 3 before. The machine locked during a
+  COOLDOWN: its last step pumps with the valve closed, so the pressure sits at the OPV, close to the 12 bar of the lock. The owner
+  chose to tolerate a longer peak rather than raise `PRESSURE_MAX_BAR`, already the top of the range of the transducer.
+- **2026-12-06, asked by the user.** Overpressure: 3 windows (60 ms; 5 since 2026-12-23, above) at or over `PRESSURE_MAX_BAR`
+  stop the pump EVERYWHERE and lock it until a reboot; journalled. The limit is 12 bar (11 until 2026-12-11, asked by the user); since 2026-12-11 (asked) a reading
   over the range while the pump runs counts too.
 - **2026-12-11, asked by the user.** The OPV step of the calibration stops at 11.5 bar (10.5 before).
 - **2026-12-22, asked by the user.** The In sensor is corrected by a straight line of its flow plus a term of the pressure
@@ -540,10 +661,10 @@ entries: add the new one and mark the old one superseded.
   pressure to trust; "ERR" goes before it. No gesture changes. First step of several: the previous coffee behind the curve and a mark on
   the ring come later. (The place, the width and the corners: superseded by the next entry.)
 - **2026-12-23, asked by the user after a try on the machine.** The graph uses the width of the screen as much as possible, in place of
-  the 140 px above: x 18 to 221 (204 px), the widest chord of the circle of 110 px of radius at the bottom of the graph; y 44 to 79 and
-  3 px per bar as before. The graph and its dotted line are cut by that circle (a clean edge), beyond the 100 px of the content. Why 110:
+  the 140 px above: x 18 to 221 (204 px), the widest chord of the circle of 110 px of radius at the bottom of the graph; y 44 to 79 (6 px lower since: see the
+  end of this list) and 3 px per bar as before. The graph and its dotted line are cut by that circle (a clean edge), beyond the 100 px of the content. Why 110:
   the ring, from 112, stays its own. A curve starts and ends near 0 bar, so the wide bottom suits it; accepted: a high pressure in the
-  first or the last few percent of the time is cut.
+  first or the last few percent of the time is cut. (Its width and the 110: replaced the same day, see "one rule for the content".)
 - **2026-12-23, asked by the user after a try on the machine.** The progress arc is erased BEFORE the graph is drawn: the graph never
   shares the screen with it. For the graph only, this replaces the arc kept while the drops of a weighed extraction fall (2026-12-05,
   section 5); a weighed result without a graph (no pressure, "ERR") keeps it. A flush over the result has its arc as before, without the
@@ -554,8 +675,77 @@ entries: add the new one and mark the old one superseded.
 - **2026-12-23, choices of the assistant.** The tail is drawn once, when the last drops are counted, not sample by sample. The
   first sample (0.5 s) is at the left edge. A pressure that was 0 from start to end counts as no pressure. A line of the journal that
   is ready at the stop itself waits one pass more when a graph is drawn (`snapshotStale()`: a drawing and a block of the data flash
-  never share a pass).
-- **2026-12-04.** The letters O, D, N of COOLDOWN were spliced into `FontTag` (a full regeneration changes other glyphs).
+  never share a pass). (The pass of the stop: see the last entry of this date.)
+- **2026-12-23, asked by the user: the previous coffee under the curve** (the second step). (Superseded the same day: the setpoint in its
+  place, see below. The look of the area stays.) A filled grey area, 13 % of the text over the
+  background (the grey validated on the screen on 2026-12-22, `GRAPH_AREA_LEVEL`), its edge softened, under the dotted line and under the
+  orange one. Both coffees have the same scale and start at the left edge; the width is the longer of the two, tails included, so
+  the orange line ends earlier when the previous one lasted longer. The mark on the ring is still to come.
+- **2026-12-23, choices of the assistant, to be confirmed by the user.** (Superseded with it, but for the 10 s: now those of the list of the
+  past coffees, `PAST_COFFEE_MIN_SECONDS`.) The previous coffee is the most recent extraction of the journal before
+  this one that has a pressure and lasted 10 s or more (`PREVIOUS_COFFEE_MIN_SECONDS`: false starts are skipped), whatever its
+  profile. None: the graph as before, without grey. It is read once per extraction and kept in RAM (180 bytes), because this one takes its place as
+  the newest of the journal a few seconds later, while the graph can still be drawn again after a flush. After a restart there is no result, so no graph.
+- **2026-12-23, choice of the assistant.** (Superseded: two passes, see the setpoint below.) What is long after a stop is spread over three passes, the pump off: the last values and the
+  arc erased; the data flash read (entry `previous` of the line `TASKS`); the graph drawn (entry `graph`). The graph comes two
+  passes after the stop, which is not seen. No block of the data flash is written in the pass of any of them.
+- **2026-12-23, decided by the user: the recall of the past coffees.** At rest a turn to the LEFT shows the last coffee again as its
+  result looked (weight or volume, duration, graph, the coffee before it in grey); each further click the one before, as far as the data
+  flash keeps them; to the right, back towards the most recent, then the rest screen, WITHOUT opening the profile screen in the same
+  gesture. It stays 30 s after the last action; a short push of the encoder closes it and does not tare. The start button starts at
+  once, as everywhere. A turn to the RIGHT at rest opens the profile screen as before. This replaces "a turn at rest, either way,
+  opens the profile screen" (2026-12-06 and 2026-12-08, section 2).
+- **2026-12-23, choices of the assistant for that recall, to be confirmed by the user.** Over the result of a coffee just made, that
+  result is the most recent place of the same list: left goes to the coffee before it, right opens the profile screen. The list is the
+  one of "the previous coffee" (a pressure curve, 10 s or more, any profile); empty, a left turn does nothing. The other gestures close
+  the recall and do what they do at rest. Nothing says which coffee it is (superseded the same day: its number
+  and its profile, end of this list). The rows fade as at a return to ready, the graph does not.
+  A turn to the right opens the profile screen only `PAST_COFFEE_TURN_END_MS` (500 ms) after the clicks that closed the recall. A result
+  left for a recall does not come back. The weight is in whole grams, as the journal keeps it (superseded the same day: to the tenth, the
+  journal keeps it now, section 6).
+- **2026-12-23, decided by the user: the result and the recall show the tenth of a volume in ml too**, "36.5 ml" as "36.4 g", in place of a
+  whole number that hid it: the tenths the journal keeps, not rounded again. Whole ml while it runs (default of the assistant, not decided by
+  the user; superseded the same day, next entry) and for the target. The tenths come in the pass of the stop, the graph in the next one: the field is drawn once. No fade, as when
+  the weight changes. With the usual places "99.9 ml" ended 104.5 px from the middle: its number is 2 px further left and its unit 3 px
+  closer (choice of the assistant), 99.6 px; closing the unit alone made it touch a 4.
+- **2026-12-23, decided by the user: the tenth of ml also while the water runs**, with a simple limit of how often it is redrawn ("on limite
+  de manière simple la fréquence d'affichage. Je veux du code simple."). One look from the push to the result: nothing moves at the stop. The
+  limit was already there: the volume is counted again every `VOLUME_PERIOD_MS` (250 ms), so it is drawn 4 times per second at most, and in
+  the pass of the stop. A constant for the screen (200 ms was proposed) would never have held a drawing back: not added. The weight of the scale has no limit of its own: it follows the scale, 10 values per second. The wait of the
+  pre-infusion and the warm up follow the same rule (choice of the assistant). Whole: the target, the countdown of PRE.
+- **2026-12-23, decided by the user after a try on the machine: the grey area is the SETPOINT of the pressure** of the coffee shown,
+  sample by sample, in place of the previous coffee, which is drawn nowhere any more (result and recall). Same look, under the dotted
+  line and under the measured pressure. The time axis is the one of the coffee shown. No grey where no phase regulates the pressure: none
+  with "Ascaso", "Bloom" and "Constant Flow"; with "Adaptive" only during the ramp and the hold at 9 bar (its last phase regulates the
+  flow, 9 bar is only its ceiling). The setpoints come from the recorder for the coffee just made, from its curve (flag setpoint) for a
+  recalled one: nothing is read from the data flash at a stop. After a stop: the last values and the arc erased in one pass, the graph
+  drawn in the next one, no block written in either.
+- **2026-12-23, decided by the user on a picture: the graph is 6 px lower**, y 50 to 85, for a result as for a past coffee: it does not jump
+  from one to the other, and leaves the room of two lines of text above a past coffee. Same width and same circle: its top row is
+  170 px wide in place of 160, 13 rows stay empty above the zone of the volume. Nothing more is drawn above the graph of a result.
+- **2026-12-23, decided by the user on a picture: a past coffee says which one it is**, on two centred lines over its graph, small and dim: its
+  number in the journal ("#245"), then the name of the profile IT ran, not the one in use. 12 px, 45 % of the text, baselines at 26 and 40.
+  A slot this firmware does not know: the number alone. Nothing over the graph of a result.
+- **2026-12-23, choices of the assistant for these lines.** The font (`FontTopName`), its size and its color (`TOP_NAME_LEVEL`) are those
+  of the name of the profile on the main screen, made the same day on the branch `water-level`; the '#' is added at the code ';'. They
+  belong to the graph (`PressureGraph`): drawn in the pass that draws it, erased with it, no fade; so none with "ERR". The corners of
+  the number are at 104 px from the middle, beyond the 100 px of the content: 8 px remain to the ring.
+- **2026-12-23, decided by the user: one rule for the content, everything stays 8 px from the ring, without exception.** So within 104 px of
+  the middle (`CONTENT_RADIUS`), in place of 100 px and its four exceptions (the graph at 110, the name of the profile at 102, the
+  number of a past coffee at 104, the "s" of the large duration of "Time" at 101). Nothing was moved outward. The graph is "very slightly"
+  smaller: x 28 to 211 (184 px in place of 204), same height and scale, cut at 104. Choice of the assistant: 184 is the widest that hides
+  no more of the start and of the end of the extraction than before, at any pressure.
+- **2026-12-23, seen by the user on the screen: the "C" of the temperature stayed over the graph of a past coffee, one row in two.** Where the
+  circle cuts the graph, each row had its own window, opened down to the bottom and left after one row; no other drawing leaves a window
+  unfinished. The narrower graph (above) brought these rows over the "C". Every window is now filled, and the place is erased whole
+  before the graph. The cause is deduced: the frame buffer of the
+  tests draws such rows right, and one that loses the window after an unfinished one gives the same remnant. To be confirmed on the screen.
+- **2026-12-23, validated by the user on a page that moves the pixels: the content of the main screen shifted.** The rows of values (icons,
+  numbers, units, tags, heater dot, drop) are 5 px further left and 5 px lower; the name of the profile, the two lines of a past coffee and
+  the graph 5 px lower (y 55 to 90, same x). The ring, the profile screen, the steaming mode, its cooldown and the welcome picture did not
+  move. All within the 104 px. The positions given in the older entries are those of before.
+- **2026-12-04.** The letters O, D, N of COOLDOWN were spliced into `FontTag` (a full regeneration changes other glyphs). D and N, the
+  last two, were cut out on 2026-12-23 with the label (O is in PROFILE).
 - **Measured on the board.** 311 ms of black screen between the welcome picture and the real screen, 193 ms of which are the first
   values.
 - **Limits that keep the layout valid.** Volume <= 99, pre-infusion <= 50; from 10 s on a tagged duration is drawn in small digits.
@@ -590,7 +780,34 @@ entries: add the new one and mark the old one superseded.
   2026-12-19). Powered up without the mains it answers 0 Hz until a reset: no relay before its L, the pump SSR is between its OUT
   and the pump.
 - **2026-12-08, chosen by the user.** A4 is reserved for a water level sensor of the tank: HC-SR04P in one wire mode (over its I2C
-  mode). Nothing coded.
+  mode). Nothing coded. (Superseded 2026-12-23, next entry: I2C, A4 is free.)
+- **2026-12-23, decided by the user: the water level sensor of the tank is a Joy-IT SEN-US01 (HC-SR04P) in I2C**, on the bus of the pump
+  dimmer. The user was told that a sensor that blocks the bus silences the dimmer, which stops the pump, and chose it all the same. The
+  one wire mode on A4 is dropped. It is detected at the start (asked by the user); 5 cm from the sensor to the water when full, 25 cm when
+  empty (approximate).
+- **2026-12-23, choices of the assistant for it.** Asked at rest only, every 2 s, in the passes where the dimmer does not use the bus: a
+  fault of the sensor then never meets a running pump, unless it holds the lines for good. 3 tries at the start, then never again.
+  Three measurements without a distance: the level is not known, shown as without a sensor, and it is still asked. The median of 5
+  distances and one point of hysteresis against the tremble. Console: the letter `l`.
+- **2026-12-23, asked by the user: the two distances and the look of the drop are settings of the machine**, shown by the page and the
+  app only when the sensor was detected. Choices of the assistant: `s` lists them only then, so the page needs no other sign; their
+  limits (20 to 150 and 160 to 450 mm) do not meet, so "full" is always nearer than "empty". They are in a free place of the zone of
+  the settings, which every firmware with the marker 0xA9 left blank: the marker stays, nothing is lost and nothing is to be done on
+  the board.
+- **2026-12-23, asked by the user, looks validated on a picture: the level is in the drop**, as a number or as water that fills it
+  (`waterlook`), always in the orange of the icons; the outline of the icon does not change and the water keeps from it the gap of the
+  thermometer. No low threshold: 0 % is the error, shown by the drop that blinks "as the software does" (the 600 ms of the no-water
+  error, the whole drop, no fade). (It was a sign only: superseded the same day, below.) Choices of the assistant: the number
+  is the look by default (superseded the same day, below); the drop is drawn again only when the number or the row of water changes.
+- **2026-12-23, decided by the user: the drop that fills is the look by default**, the number is the option. `waterlook` 0 = filling,
+  1 = number: the values were swapped (no board had them yet), so 0 and a blank byte both give the default.
+- **2026-12-23, decided by the user: at 0 % the drop blinks and the pump is refused** ("à 0% on clignote et on bloque l'extraction. Je
+  veux refuser le départ pompe"), **the steaming mode and the cooldown too** ("bloque aussi la vapeur et le refroidissement à 0 %").
+  Only with a valid reading of a sensor that is there. Choices of the assistant: only the starts are refused, nothing that runs is
+  stopped (an extraction, the steaming mode), and a paused extraction can go on; a steam switch closed on an empty tank is forgotten
+  (only a move counts), so that a refill never makes the boiler heat by itself; the steaming mode is left straight to the brewing
+  screen, without a "dry" cooldown: the heater is off anyway more than 10 °C over the setpoint (`HEATER_OVERHEAT_C`), and the model of
+  the boiler goes on. The console (`c`, `v`) is not concerned.
 - **Interrupts of the R4.** A1 = channel 6, A2 = channel 7, D2 / D3 = channels 0 / 1; no interrupt on A4 nor A5.
 - **Relay inputs.** A pull-down resistor on each relay input is advised (`DOCUMENTATION.md`, hardware).
 - **A GPIO of the R4 gives 8 mA at most.** No software safety replaces an independent thermal fuse.
@@ -686,8 +903,8 @@ entries: add the new one and mark the old one superseded.
   profile screen.
 - **A safety "no pump under 70 degrees"** (2026-11-21): the user did not ask for it. The pump never depends on the temperature.
 - **Releasing the heater relay 500 ms at the pump start** (2026-11-21): made it worse.
-- **Other safety limits.** The user does NOT want a cap of the setpoint nor an over-temperature cut-off beyond those listed in
-  `CLAUDE.md`: `TEMPERATURE_MAX` is 150 because the steaming temperature (140-145 °C) is set by hand.
+- **Other safety limits.** (The setpoint of the coffee has limits since 2026-12-23, section 8; the rest holds.) The user does NOT want
+  a cap of the setpoint nor an over-temperature cut-off beyond those listed in `CLAUDE.md`: `TEMPERATURE_MAX` is 150 because the steaming temperature (140-145 °C) is set by hand.
 - **Merging `drawVolume` and `drawDuration`**: tried on a branch, deleted (did not fit the R3: 30792 B).
 - **Measuring the inlet water temperature at power-up**: abandoned by the user.
 - **`-fno-jump-tables`, `-ffunction-sections`, `-Wl,--gc-sections`**: no gain on the R3.

@@ -40,6 +40,7 @@
 #include "../../hw/drivers/PumpDimmer.h"
 #include "../../hw/drivers/PressureSensor.h"
 #include "../../hw/drivers/TemperatureSensor.h"
+#include "../../hw/drivers/WaterLevel.h"
 #include "../../common/model/Settings.h"
 #include "../../common/model/MachineSnapshot.h"
 #include "../../common/model/MachineRequests.h"
@@ -51,6 +52,7 @@
 #include "ExtractionJournal.h"
 #include "JournalLines.h"
 #include "ExtractionController.h"
+#include "PastCoffees.h"
 #include "ShotLearning.h"
 #include "MachineModes.h"
 
@@ -78,6 +80,8 @@ class MachineControl : public MachineRequests, public ConsoleRequests, private M
     void startPushed() override;   // extraction running: handleExtractionPush(); nothing running: the start, at once (and the tare if needed)
     void selectPushed(bool warm) override;   // short (flush, or its stop), double or long (warm up)
     void tareAsked() override;     // short push of the encoder: a tare, when nothing runs and the scale is there
+    void pastCoffeesTurned(int16_t older, bool overResult) override { pastCoffees_.turn(older, overResult, millis()); }
+    void pastCoffeesClosed() override { pastCoffees_.close(); }
     void steamSwitched(bool closed) override;
     void settingsValidated(const Settings &settings) override;   // the draft becomes the settings in force (but their losses)
     void cupWeightEntered(uint8_t grams, bool changed) override;   // CAL: the weight goes to the journal (if changed), the loss (or barloss: learning_) is corrected
@@ -95,6 +99,7 @@ class MachineControl : public MachineRequests, public ConsoleRequests, private M
     void probeDiagnosis(char *text, size_t size) override { temperature_.takeDiagnosis(text, size); }
     bool probeOutOfRangeLine(uint8_t index, char *text, size_t size) override { return temperature_.outOfRangeLine(index, text, size); }
     void dimmerStatus(uint32_t now, char *text, uint16_t size) override { dimmer_.takeStatus(now, text, size); }
+    void waterStatus(char *text, uint16_t size) override { waterLevel_.takeStatus(text, size); }
 
     // The settings changed from the phone replace those in force: applied and WRITTEN at once (the entry of the journal that waits
     // first). Asked by the application, which replaces the draft of the interface too: not a request of the console alone.
@@ -109,7 +114,7 @@ class MachineControl : public MachineRequests, public ConsoleRequests, private M
     void updateWater(uint32_t now);      // what drives the pump and the valve: the extraction, the cooldown, the calibration, the valve by hand
 
     bool pumpOn() const { return extraction_.pumpLevel() > 0; }
-    void updateDimmer(uint32_t now);     // the level of the extraction to the dimmer (drivers/PumpDimmer.h)
+    void updateDimmer(uint32_t now);     // the level of the extraction to the dimmer (drivers/PumpDimmer.h); at rest, the water of the tank
     void checkDimmerFault();             // the dimmer hung while the pump runs: everything stops
 
     void checkSteamTimeout(uint32_t now) { modes_.checkSteamTimeout(now); }   // the steaming mode forgotten: back to the brewing, through the cooldown
@@ -119,6 +124,10 @@ class MachineControl : public MachineRequests, public ConsoleRequests, private M
     // what the machine is, in a way the screen will draw in this very pass.
     bool snapshotStale() const;
     void updateStorage(uint32_t now, bool screenQuiet) { storage_.run(now, flashQuiet() && screenQuiet); }
+
+    // The past coffees the user looks at, read from the data flash: ONE reading per pass at most, with the pump off, and drawn in a later
+    // pass. true if this pass has read something.
+    bool readPastCoffee(uint32_t now);
 
     void updateProbe(uint32_t now) { temperature_.update(now); }
     void updateStandby(uint32_t now) { modes_.updateStandby(now); }   // before the heater: an extraction wakes the machine
@@ -148,6 +157,7 @@ class MachineControl : public MachineRequests, public ConsoleRequests, private M
     void calibrateByWeight();     // the scale weighed the cup: the loss (or barloss: learning_) is corrected with the weight, no CAL offered
     void updateExtraction(uint32_t now);   // (in updateWater(), not in the steaming mode)
     void saveSettings() override;   // (MachineModesHost) the settings in force are to be saved (written SETTINGS_SAVE_DELAY_MS after the last change) and the setpoint is applied
+    bool tankEmpty() override;   // (MachineModesHost) the sensor of the tank reads 0 %: nothing that needs water starts
     void saveSettingsNow();    // the same, written at once (before an extraction starts)
     void applySetpoint();      // the temperature setpoint of the mode to the heater
     void applyCupSettings();   // the loss and the two learning gains of the settings to the cup counter (begin, start, phone)
@@ -166,6 +176,7 @@ class MachineControl : public MachineRequests, public ConsoleRequests, private M
     ExtractionController extraction_;
     PressureSensor pressure_;   // the pressure transducer (read by a timer interrupt, filtered here)
     PumpDimmer dimmer_;       // the power of the pump (the SSR, after it, is switched by the extraction)
+    WaterLevel waterLevel_;   // the water of the tank, on the bus of the dimmer
     ShotLearning learning_{extraction_, cup_, store_};   // the stop delays, barloss and first drop learned, and their writes (after both)
     Settings settings_ = {};   // the settings in force, from settingsValidated(): what everything but the interface reads (before storage_ and modes_)
     StorageScheduler storage_{store_, settings_, journal_, learning_};   // the writes to the data flash that can wait, and their order
@@ -174,6 +185,8 @@ class MachineControl : public MachineRequests, public ConsoleRequests, private M
     bool calibrating_ = false;          // a step was running on the previous pass: its pump is stopped when it ends
     bool manualValve_ = false;          // the valve opened by hand (console line o)
 
+    PastCoffees pastCoffees_{journal_.journal()};   // those the user looks at again (after journal_)
+    bool pastReadNow_ = false;        // readPastCoffee() has read something in this pass
     StartSettings startSettings_;     // the settings the last extraction started with (for the journal, JournalLines.h)
     uint32_t slowPassUs_ = 0;         // the longest pass with the pump running in the extraction going on (for the journal, Journal.h)
     uint8_t scaleBattery_ = 0;        // the battery of the scale (%), from its last line

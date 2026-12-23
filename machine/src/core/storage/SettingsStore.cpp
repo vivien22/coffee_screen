@@ -12,7 +12,8 @@
 static const uint8_t SETTINGS_MAGIC = 0xA9;   // 0xA9: the two zones of FlashMap.h
 static const uint8_t LEARNED_SIGNATURE[LEARNED_SIGNATURE_SIZE] = {'L', 'R', 'N', '1'};
 
-static_assert(TEMPERATURE_MAX <= 255 && TIME_MAX_SECONDS <= 255 && STANDBY_MINUTES_MAX <= 255 && PREINFUSION_TIMEOUT_MAX_SECONDS <= 255,
+static_assert(TEMPERATURE_MAX <= 255 && TIME_MAX_SECONDS <= 255 && STANDBY_MINUTES_MAX <= 255 && PREINFUSION_TIMEOUT_MAX_SECONDS <= 255 &&
+                WATER_LEVEL_FULL_MAX_MM < 255,
               "a setting is one byte in the data flash");
 
 // The checksum of a record of `size` bytes (its last byte): of the bytes before it. A blank record (0xFF) and a zeroed one are refused.
@@ -64,7 +65,7 @@ static bool loadProfile(uint8_t slot, ProfileValues &values, bool learned) {
     return false;
   }
   const ProfileValues standard = profileDefaults(slot);
-  values.temperature = within(record[0], VALUE_MIN, TEMPERATURE_MAX, standard.temperature);
+  values.temperature = within(record[0], BREWING_TEMPERATURE_MIN, BREWING_TEMPERATURE_MAX, standard.temperature);
   values.volume = within(record[1], VALUE_MIN, VOLUME_MAX, standard.volume);
   values.preinfusion = within(record[2], VALUE_MIN, PREINFUSION_AUTO, standard.preinfusion);
   values.preinfusionWait = within(record[3], VALUE_MIN, PREINFUSION_WAIT_MAX_SECONDS, standard.preinfusionWait);
@@ -90,6 +91,16 @@ static void loadRemote(Settings &settings) {
   settings.scaleStopGain = within(valid ? record[3] : -1, 0, STOP_GAIN_MAX_TENTHS, SCALE_STOP_GAIN_TENTHS);
   settings.flowStopGain = within(valid ? record[4] : -1, 0, STOP_GAIN_MAX_TENTHS, STOP_DELAY_GAIN_TENTHS);
   settings.screenOffMinutes = within(valid ? record[5] : -1, 0, STANDBY_MINUTES_MAX, STANDBY_SCREEN_OFF_MINUTES);
+}
+
+// The water of the tank. Its place was free in the zone, so blank, before these settings existed: the marker of the zone stays the
+// same, a blank value is its default. written false: the zone is not valid.
+static void loadWater(Settings &settings, bool written) {
+  uint8_t record[WATER_SETTINGS_SIZE];
+  flashGet(WATER_SETTINGS_ADDRESS, record, sizeof(record));
+  settings.tankFullMm = within(written ? record[0] : -1, WATER_LEVEL_FULL_MIN_MM, WATER_LEVEL_FULL_MAX_MM, WATER_LEVEL_FULL_MM);
+  settings.waterLook = within(written ? record[1] : -1, WATER_LOOK_FILL, WATER_LOOK_NUMBER, WATER_LOOK_FILL);
+  settings.tankEmptyMm = within(written ? record[2] | record[3] << 8 : -1, WATER_LEVEL_EMPTY_MIN_MM, WATER_LEVEL_EMPTY_MAX_MM, WATER_LEVEL_EMPTY_MM);
 }
 
 // Reads the settings. A blank or unknown zone gives the defaults (and writes them); a stored value out of its limits takes its
@@ -126,6 +137,7 @@ Settings SettingsStore::load() const {
     settings.flowStopGain = STOP_DELAY_GAIN_TENTHS;
     settings.screenOffMinutes = STANDBY_SCREEN_OFF_MINUTES;
   }
+  loadWater(settings, written);
 
   // The values of each profile: its record, or its defaults without one (blank zone, damaged record)
   bool missing = !written;
@@ -192,7 +204,7 @@ void SettingsStore::write(const Settings &settings, bool freshSettings, bool fre
   flashWrite(ranges, 2);
 }
 
-// The boiler is in the record of the machine, in the same block: ONE operation. On is left blank.
+// The boiler and the water of the tank are in the same block: ONE operation. On is left blank.
 void SettingsStore::saveRemote(const Settings &settings) const {
   uint8_t record[SETTINGS_REMOTE_SIZE] = {
     (uint8_t)settings.tempOffset, (uint8_t)settings.standbyMinutes, (uint8_t)settings.steamTimeoutMinutes,
@@ -200,11 +212,15 @@ void SettingsStore::saveRemote(const Settings &settings) const {
   };
   record[SETTINGS_REMOTE_SIZE - 1] = checksum(record, SETTINGS_REMOTE_SIZE);
   const uint8_t boiler = settings.boiler ? 0xFF : BOILER_OFF;
+  const uint8_t water[WATER_SETTINGS_SIZE] = {
+    (uint8_t)settings.tankFullMm, (uint8_t)settings.waterLook, (uint8_t)settings.tankEmptyMm, (uint8_t)(settings.tankEmptyMm >> 8)
+  };
   const FlashRange ranges[] = {
     {SETTINGS_REMOTE_ADDRESS, record, SETTINGS_REMOTE_SIZE},
     {BOILER_ADDRESS, &boiler, 1},
+    {WATER_SETTINGS_ADDRESS, water, WATER_SETTINGS_SIZE},
   };
-  flashWrite(ranges, 2);
+  flashWrite(ranges, 3);
 }
 
 float SettingsStore::loadPressureZero() const {

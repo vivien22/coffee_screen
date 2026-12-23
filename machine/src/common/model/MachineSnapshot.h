@@ -17,6 +17,7 @@
 #pragma once
 #include <stdint.h>
 #include "ExtractionState.h"
+#include "PastCoffee.h"
 #include "PressureCurve.h"
 
 struct MachineSnapshot {
@@ -38,7 +39,7 @@ struct MachineSnapshot {
   bool weighed = false;             // the volume is the weight of the scale (the current or the last extraction)
   bool settlePending = false;       // the water that comes after the stop is still counted
   bool noWaterError = false;        // the drop blinks (no water, a pause, the overpressure)
-  uint16_t volumeMl = 0;            // in the cup (ml or g), as the screen shows it
+  uint16_t volumeTenths = 0;        // in the cup, tenths of ml or of g
   uint16_t durationSeconds = 0;
   uint16_t phaseSecondsLeft = 0;    // the wait of the pre-infusion, the flush
   uint16_t preinfusionMlLeft = 0;
@@ -53,6 +54,11 @@ struct MachineSnapshot {
   // The pressure of the extraction in progress or of the last one, for the graph of the result. Nothing in it after "Manual" and "Time"
   // (not recorded), nor without a pressure to trust. It still grows while settlePending: the pressure falls after the stop.
   PressureCurve pressureCurve;
+  PastCoffee pastCoffee;            // a coffee of the journal shown again at rest
+
+  // ----- Tank -----
+  bool waterSensor = false;         // the water level sensor was detected at the start
+  int8_t waterPercent = -1;         // the level, measured at rest and kept while water runs; -1 = not known
 
   // ----- Scale -----
   bool scaleReady = false;          // weights arrive: the target at rest is a weight

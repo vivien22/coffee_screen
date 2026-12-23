@@ -43,8 +43,17 @@ class ParameterEditor final : public DraftView {
     // only after an extraction, only what the profile chosen uses).
     ActiveParameter moved(ActiveParameter from, int16_t steps) const;
 
+    // The cycle as the ring of the settings mode shows it: how many parameters it has now, and the place of the selected one (from 0,
+    // the volume first)
+    uint8_t cycleCount() const { return availableBefore(PARAMETER_COUNT); }
+    uint8_t cyclePlace() const { return availableBefore(active_); }
+
+    // Where the value of the selected parameter is between its limits, those of adjust(): 0 to SETTINGS_GAUGE_FULL. In the notches of
+    // the encoder for the pre-infusion.
+    uint16_t gaugePart() const;
+
     // Adds delta to the selected parameter, kept between VALUE_MIN and its maximum (VOLUME_MAX, PREINFUSION_MAX_ML,
-    // PREINFUSION_WAIT_MAX_SECONDS, FLUSH_MAX_SECONDS, TEMPERATURE_MAX...). steaming: the temperature is the
+    // PREINFUSION_WAIT_MAX_SECONDS, FLUSH_MAX_SECONDS, BREWING_TEMPERATURE_MAX...). steaming: the temperature is the
     // steaming one. Returns true if the value changed. With the "Manual" profile the volume is not a target: it does not change.
     bool adjust(int16_t delta, bool steaming);
 
@@ -63,6 +72,17 @@ class ParameterEditor final : public DraftView {
 
   private:
     bool available(ActiveParameter parameter) const;   // the parameter is in the cycle
+    uint8_t availableBefore(uint8_t end) const;        // how many of the parameters before "end" are in the cycle
+
+    // The selected parameter: its value, and its limits in notches of the encoder (the value itself, but for the pre-infusion). The one
+    // place of the limits: adjust() and gaugePart() read them here. steaming: the temperature is the steaming one.
+    struct Limits {
+      int16_t min, max;
+    };
+    const int16_t &value(bool steaming) const;
+    Limits limits(bool steaming) const;
+    int16_t notchOf(int16_t value) const;
+    int16_t valueOf(int16_t notch) const;
 
     Settings settings_ = {};
     ActiveParameter active_ = PARAMETER_VOLUME;

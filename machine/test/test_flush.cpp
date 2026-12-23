@@ -17,20 +17,20 @@ void beginDisplay(){} void showDisplay(){} void setBacklight(uint8_t){} void beg
 void drawTemperature(double v,TextSize s){L("temp",v,s);} void drawVolume(uint16_t v,TextSize s,PhaseTag g,bool r,uint8_t p){if(p==DISPLAY_ROLL_DONE)L("vol",v,s,g,r);}
 void drawDuration(uint16_t v,TextSize s,PhaseTag g,bool r,uint8_t p){if(p==DISPLAY_ROLL_DONE)L("dur",v,s,g,r);}
 void clearTemperature(){L("clearTemp");} void clearVolume(){L("clearVol");} void clearDuration(){L("clearDur");}
-void setTextBrightness(uint8_t){} void forgetField(uint8_t){} void repaintField(uint8_t){} void drawHeaterIndicator(bool,bool){} void drawPhaseTag(PhaseTag g,bool v){L("tag",0,g,v);} void drawDrop(bool v,uint8_t){L("drop",0,v);}   void drawTemperatureError(){L("temperr");}
-void drawFlowLimit(uint16_t,bool){} void drawSteamIcon(){L("steamicon");} void drawSteamTag(bool c){L("steamtag",c);} void drawArcSegments(uint8_t,uint8_t){} void eraseArc(){} void drawArcTrack(){} void clearScreen(){L("clearscreen");} void drawSteamTemperature(double v,bool e){L("steam",v,e);}
+void setTextBrightness(uint8_t){} void forgetField(uint8_t){} void repaintField(uint8_t){} void drawHeaterIndicator(bool,bool){} void drawPhaseTag(PhaseTag g,bool v){L("tag",0,g,v);} void drawDrop(bool v,DropInside i,uint8_t n){L("drop",0,v,i,n);} uint8_t dropWaterRows(uint8_t p){return p;} void drawTopName(const char*,bool){}   void drawTemperatureError(){L("temperr");}
+void drawFlowLimit(uint16_t,bool){} void drawSteamIcon(){L("steamicon");} void drawArc(const ArcLook*,uint8_t){} void eraseArc(){} void clearScreen(){L("clearscreen");} void drawSteamTemperature(double v,bool e){L("steam",v,e);}
 // "Off" / "Auto" are logged as the volume 0 / 1 with the tag PRE: the volume shows it as before
 void drawPreinfusionSetting(uint16_t v,bool r){drawVolume(v,TEXT_SIZE_LARGE,PHASE_TAG_PREINFUSION,r,DISPLAY_ROLL_DONE);}
 // The short name of a profile is logged as "name"
 void drawProfileName(const char*n,bool){calls.push_back(std::string("name(")+n+")");}
 void drawProfileTitle(){calls.push_back("profileTitle");}
-void drawProfileDots(uint8_t,uint8_t){} void drawProfileNumber(int16_t,uint8_t,uint8_t,int8_t,uint8_t){} void drawArcRing(uint8_t){}
-void drawPressureGraph(const uint8_t*,uint16_t,uint16_t,bool){}
+void drawProfileDots(uint8_t,uint8_t){} void drawProfileNumber(int16_t,uint8_t,uint8_t,int8_t,uint8_t){}
+void drawPressureGraph(const PressureCurve&,uint16_t,bool){} void drawPastCoffeeLines(uint8_t,const char*){}
 void drawCompactIcons(bool c){calls.push_back(c?"compact(1)":"compact(0)");}
 void drawCompactPressure(float b,bool v){char s[32];snprintf(s,sizeof s,"cpres(%.1f,%d)",b,v);calls.push_back(s);}
 void drawCompactTemperature(double c,bool e){char s[32];snprintf(s,sizeof s,"ctemp(%.1f,%d)",c,e);calls.push_back(s);}
 void drawCompactHeaterIndicator(bool v){calls.push_back(v?"cdot(1)":"cdot(0)");}
-void drawSteamPressure(float b,bool v,bool sh){char s[40];snprintf(s,sizeof s,"spres(%.1f,%d,%d)",b,v,sh);calls.push_back(s);}
+void drawSteamPressure(float b,bool v){char s[40];snprintf(s,sizeof s,"spres(%.1f,%d)",b,v);calls.push_back(s);}
 const char* nm[]={"IDLE","PRE","WAIT","RUN","WARM","FLUSHING","FIN","ERR"};
 #define PUMP pins[4]
 #define VALVE pins[16]
@@ -114,19 +114,19 @@ int main(){
   CHECK(sc.adjustActiveParameter(-50)); CHECK(sc.settings().flush==FLUSH_MIN_SECONDS);
   // flush during an extraction: tag appears once, then number-only redraws
   { ScreenRig s2; Settings i2={93,40,5,5,5}; i2.profile=profileIndexOfSlot(0); s2.begin(i2); s2.update(0);
-    s2.showExtractionProgress(40,28); s2.update(1);
-    s2.showFlush(40,5,false); calls.clear(); s2.update(2); bool full=false; for(auto&c:calls) if(c=="dur(5,0,3,1)") full=true; CHECK(full && calls.size()==1);
-    s2.showFlush(40,5,false); calls.clear(); s2.update(3); CHECK(calls.empty());
-    s2.showFlush(40,4,true); calls.clear(); s2.update(4); CHECK(calls.size()==1 && calls[0]=="dur(4,0,3,0)");
+    s2.showExtractionProgress(401,28); s2.update(1);
+    s2.showFlush(401,5,false,true); calls.clear(); s2.update(2); bool full=false; for(auto&c:calls) if(c=="dur(5,0,3,1)") full=true; CHECK(full && calls.size()==1);
+    s2.showFlush(401,5,false,true); calls.clear(); s2.update(3); CHECK(calls.empty());
+    s2.showFlush(401,4,true,true); calls.clear(); s2.update(4); CHECK(calls.size()==1 && calls[0]=="dur(4,0,3,0)");
     // blinking during FLUSHING: hidden at +500 ms, shown at +1000 ms, only the tag is redrawn
     calls.clear(); s2.update(300); CHECK(calls.empty());
-    s2.showFlush(40,4,true); calls.clear(); s2.update(4+599); CHECK(calls.empty());
+    s2.showFlush(401,4,true,true); calls.clear(); s2.update(4+599); CHECK(calls.empty());
     s2.update(4+600); CHECK(calls.size()==1 && calls[0]=="tag(0,3,0,0)");     // hidden
-    s2.showFlush(40,3,true); calls.clear(); s2.update(4+700); CHECK(calls.size()==1 && calls[0]=="dur(3,0,3,0)");   // countdown: number only, tag left hidden
+    s2.showFlush(401,3,true,true); calls.clear(); s2.update(4+700); CHECK(calls.size()==1 && calls[0]=="dur(3,0,3,0)");   // countdown: number only, tag left hidden
     calls.clear(); s2.update(4+1200); CHECK(calls.size()==1 && calls[0]=="tag(0,3,1,0)");   // shown
     calls.clear(); s2.update(4+1800); CHECK(calls.size()==1 && calls[0]=="tag(0,3,0,0)");   // hidden again
     // end of the flush while the tag is hidden: whole field redrawn without tag, blinking stops
-    s2.showExtractionProgress(40,28); calls.clear(); s2.update(4+1900); CHECK(calls.size()==1 && calls[0]=="dur(28,0,0,1)");
+    s2.showExtractionProgress(401,28); calls.clear(); s2.update(4+1900); CHECK(calls.size()==1 && calls[0]=="dur(28,0,0,1)");
     calls.clear(); s2.update(4+6000); CHECK(calls.empty());
   }
   // ---- mode: AUTO by default (blank EEPROM, or EEPROM written before the mode existed), saved at each change

@@ -86,7 +86,13 @@ void MachineControl::updateWater(uint32_t now) {
 
 void MachineControl::updateDimmer(uint32_t now) {
   dimmer_.setLevel(extraction_.pumpLevel());   // the extraction switches the SSR, the dimmer gets the level (drivers/PumpDimmer.h)
-  dimmer_.update(now);
+  const bool busUsed = dimmer_.update(now);
+
+  // The sensor of the tank shares the bus: one transaction per pass, the dimmer first. Only at rest: whatever the sensor does to the
+  // bus, no pump runs that the dimmer could lose.
+  if (!busUsed && flashQuiet()) {
+    waterLevel_.update(now);
+  }
 }
 
 void MachineControl::checkDimmerFault() {
@@ -100,7 +106,9 @@ void MachineControl::checkDimmerFault() {
 // What the snapshot of the last pass says is no longer true, in a way that whoever shows the machine will draw in this very pass:
 //   - the water after the stop has just become final: its volume is shown at the end of this pass, and the line of the journal is
 //     ready, so a block written now (~50 ms) would come before the volume is drawn;
-//   - what ran has just stopped and there is a curve of the pressure: its graph is drawn at the end of this pass, in one long go;
+//   - what ran has just stopped and there is a curve of the pressure: its graph comes, and this pass erases the arc. (From the
+//     next one on the screen says itself that it waits to draw: animating().)
+//   - a past coffee has just been read, or is no longer looked at: the rows and the graph change;
 //   - a mode has changed (steaming, cooldown, standby): the screen follows at the end of this pass only.
 // The application keeps the data flash for the next pass (updateStorage()).
 bool MachineControl::snapshotStale() const {
@@ -108,7 +116,23 @@ bool MachineControl::snapshotStale() const {
   const bool graphComes = snapshot_.active && !extraction_.isActive() && journal_.pressureCurve().tenths != nullptr;
   const bool modeChanged = modes_.steaming() != snapshot_.steaming || modes_.cooldown() != snapshot_.cooldown ||
                            modes_.standby() != snapshot_.standby;
-  return justSettled || graphComes || modeChanged;
+  const PastCoffee &past = snapshot_.pastCoffee;
+  const bool pastChanged = pastCoffees_.isOpen() != past.open || (pastCoffees_.ready() && !past.ready);
+  return justSettled || graphComes || pastChanged || modeChanged;
+}
+
+bool MachineControl::readPastCoffee(uint32_t now) {
+  // (snapshot_: still the one of the last pass: something ran in it when this pass is the one of the stop)
+  const bool atRest = !snapshot_.active && !extraction_.isActive() && !pumpOn();
+
+  // The past coffees leave the place to anything that starts, whoever asked it. What the journal still has to write goes first: the last
+  // extraction must be in it, and nothing may move while it is read.
+  if (!flashQuiet() || extraction_.settlePending() || modes_.steaming() || modes_.standby()) {
+    pastCoffees_.close();
+  }
+  const bool written = !journal_.writePending() && !journal_.curvePending();
+  pastReadNow_ = atRest && written && pastCoffees_.step(now, journal_.lastSequence());
+  return pastReadNow_;
 }
 
 // The heater, with what the modes allow: after the probe and the standby.
@@ -197,7 +221,7 @@ void MachineControl::captureJournal() {
   v.inMl = extraction_.volumeInMl();
   v.outMl = extraction_.volumeOutMl();
   v.lossMl = extraction_.loss();
-  v.cupMl = extraction_.volumeMl();
+  v.cupTenths = extraction_.volumeTenths();
   v.stopDelaySeconds = cup_.stopDelaySeconds();
   v.tempEnd = (uint8_t)(int)(temperature_.celsius() - settings_.tempOffset);
   v.slowPassUs = slowPassUs_;
@@ -281,7 +305,7 @@ void MachineControl::takeSnapshot(uint32_t now) {
   s.weighed = extraction_.weighed();
   s.settlePending = extraction_.settlePending();
   s.noWaterError = extraction_.hasNoWaterError();
-  s.volumeMl = extraction_.volumeMl();
+  s.volumeTenths = extraction_.volumeTenths();
   s.durationSeconds = extraction_.durationSeconds();
   s.phaseSecondsLeft = extraction_.phaseSecondsLeft();
   s.preinfusionMlLeft = extraction_.preinfusionMlLeft();
@@ -299,6 +323,11 @@ void MachineControl::takeSnapshot(uint32_t now) {
   }
 
   s.pressureCurve = journal_.pressureCurve();   // (taken again in every pass: the samples move when the journal takes them)
+  pastCoffees_.show(s.pastCoffee);
+  s.pastCoffee.ready = s.pastCoffee.ready && !pastReadNow_;   // drawn in the pass after its reading
+
+  s.waterSensor = waterLevel_.present();
+  s.waterPercent = waterLevel_.percent(settings_.tankFullMm, settings_.tankEmptyMm);
 
   s.scaleReady = cup_.scaleReady(now);
   s.scaleShown = cup_.scaleShown(now);
@@ -383,9 +412,16 @@ void MachineControl::selectPushed(bool warm) {
   }
 }
 
+// The sensor of the tank reads 0 %: nothing that needs water starts (extraction, flush, warm up, steaming mode, cooldown; the owner,
+// 2026-12-23), the blinking drop says why. Without a sensor, or once it is lost, the level is -1: nothing is refused. Asked where things
+// start only: what already runs is never stopped by it.
+bool MachineControl::tankEmpty() {
+  return waterLevel_.percent(settings_.tankFullMm, settings_.tankEmptyMm) == 0;
+}
+
 // A flush or a warm up can start (what was being set was validated by the interface, before the push)
 bool MachineControl::readyForWater() {
-  if (extraction_.isActive() || extraction_.hasNoWaterError()) {
+  if (extraction_.isActive() || extraction_.hasNoWaterError() || tankEmpty()) {
     return false;
   }
   saveSettingsNow();   // before the pump starts: it will not be written while it runs
@@ -482,6 +518,7 @@ void MachineControl::startExtraction(uint32_t pressTime) {
 //   an extraction waits for water (paused): it goes on;
 //   something is running: it is ended (extraction, MANUAL, flush, warm up);
 //   after a no-water error: the error is cleared, nothing is started;
+//   nothing is running and the tank is empty: nothing (tankEmpty());
 //   nothing is running: an extraction starts, in this very pass (what was being set was validated by the interface, before the push).
 void MachineControl::startPushed() {
   if (modes_.steaming()) {
@@ -517,6 +554,9 @@ void MachineControl::startPushed() {
   // is made for the journal (with its curve, its CAL and its learned stop delay); the user pushes again a moment later.
   if (extraction_.settlePending()) {
     return;
+  }
+  if (tankEmpty()) {
+    return;   // before the tare: nothing is asked for a start that does not come
   }
 
   // The pump starts AT ONCE (asked by the user 2026-12-21: the push must be felt, like a haptic feedback), whatever the scale reads.

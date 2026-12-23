@@ -80,12 +80,12 @@ class ScaleVolume : public Volume {
     float outMl() override { return flow_.outMl(); }
 
     // The weight in the cup since begin(), MANUAL or not (the scale weighs what is in the cup in both)
-    uint16_t cupMl(bool manual) override;
+    float cupMl(bool manual) override;
     float cupLiveMl(bool manual) override { (void)manual; return cupLiveG_; }
 
     float anticipationMl() override { return stopDelay_.anticipationMl(rateG_); }
     // The water and the flow at the stop given by the controller are those of the flow sensors: the weight and its flow are taken here
-    void beginSettle(uint32_t now, float waterAtStop, float rateAtStop, bool learn) override;
+    void beginSettle(uint32_t now, float waterAtStop, float rateAtStop) override;
     void cancelSettle() override { stopDelay_.cancel(); }
     bool settlePending() const override { return stopDelay_.pending(); }
     bool settle(uint32_t now) override;

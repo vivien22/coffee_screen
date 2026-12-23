@@ -1,5 +1,5 @@
 /*
-  PumpDimmer: the dimmer of the pump, a RobotDyn DimmerLink in I2C mode (address 0x50) on the bus of platform/DimmerBus.h (D1 = SDA,
+  PumpDimmer: the dimmer of the pump, a RobotDyn DimmerLink in I2C mode (address 0x50) on the bus of platform/I2cBus.h (D1 = SDA,
   D0 = SCL). See "The pump dimmer" in docs/DOCUMENTATION.md. I2C and not UART: in UART the module hung when it was asked something
   while the pump ran (2026-11-29, after 12 s at one frame a second); in I2C it held 60 s at 20 register reads a second.
 
@@ -30,7 +30,7 @@ class PumpDimmer {
   public:
     void begin();
     void setLevel(uint8_t percent) { target_ = percent > 100 ? 100 : percent; }
-    void update(uint32_t now);
+    bool update(uint32_t now);   // true: the bus was used in this pass, nobody else may use it
 
     bool ready(uint32_t now) const;
     bool silent() const { return silent_; }            // the module does not answer any more (see above)

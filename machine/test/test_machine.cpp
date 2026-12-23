@@ -1,5 +1,6 @@
 #include <algorithm>
 #include <functional>
+#include <memory>
 #include <vector>
 #include <string>
 #include <cstring>
@@ -40,23 +41,31 @@ static void L(const char*f,double a=0,int b=0,int c=0,int d=0){char s[80];snprin
 void beginDisplay(){} void showDisplay(){} void setBacklight(uint8_t v){L("backlight",v);} void beginWelcome(){L("welcome"); welcomeAt=t;} void endWelcome(){L("endwelcome"); welcomeEnd=t;} void showStandbyPicture(){L("standbypic");} void drawIcons(){L("icons");}
 void drawTemperature(double v,TextSize s){L("temp",v,s);} void drawVolume(uint16_t v,TextSize s,PhaseTag g,bool r,uint8_t p){if(p==DISPLAY_ROLL_DONE)L("vol",v,s,g,r);}
 void drawDuration(uint16_t v,TextSize s,PhaseTag g,bool r,uint8_t p){if(p==DISPLAY_ROLL_DONE)L("dur",v,s,g,r);}
-void clearTemperature(){} void clearVolume(){} void clearDuration(){} void setTextBrightness(uint8_t){} void forgetField(uint8_t){} void repaintField(uint8_t){} void drawHeaterIndicator(bool,bool){} void drawPhaseTag(PhaseTag g,bool v){L("tag",0,g,v);} void drawDrop(bool v,uint8_t){L("drop",0,v);}   void drawTemperatureError(){L("temperr");}
-void drawFlowLimit(uint16_t,bool){} void drawSteamIcon(){L("steamicon");} void drawSteamTag(bool c){L("steamtag",c);} static bool arcOnScreen=false; static int arcsErased=0; void drawArcSegments(uint8_t,uint8_t){arcOnScreen=true;} void eraseArc(){arcOnScreen=false; arcsErased++;} void drawArcTrack(){} void clearScreen(){L("clearscreen");} void drawSteamTemperature(double v,bool e){L("steam",v,e);}
+void clearTemperature(){} void clearVolume(){} void clearDuration(){} void setTextBrightness(uint8_t){} void forgetField(uint8_t){} void repaintField(uint8_t){} void drawHeaterIndicator(bool,bool){} void drawPhaseTag(PhaseTag g,bool v){L("tag",0,g,v);} void drawDrop(bool v,DropInside i,uint8_t n){L("drop",0,v,i,n);} uint8_t dropWaterRows(uint8_t p){return p;} void drawTopName(const char*,bool){}   void drawTemperatureError(){L("temperr");}
+void drawFlowLimit(uint16_t,bool){} void drawSteamIcon(){L("steamicon");} static bool arcOnScreen=false; static int arcsErased=0; static bool arcSlices[ARC_SEGMENTS];
+void drawArc(const ArcLook*looks,uint8_t){ for(int i=0;i<ARC_SEGMENTS;i++) if(looks[i]!=ARC_KEEP) arcSlices[i]=looks[i]!=ARC_OFF; arcOnScreen=false; for(bool slice:arcSlices) arcOnScreen|=slice; }
+ void eraseArc(){arcOnScreen=false; memset(arcSlices,0,sizeof(arcSlices)); arcsErased++;} void clearScreen(){L("clearscreen");} void drawSteamTemperature(double v,bool e){L("steam",v,e);}
 // "Off" / "Auto" are logged as the volume 0 / 1 with the tag PRE: the volume shows it as before
 void drawPreinfusionSetting(uint16_t v,bool r){drawVolume(v,TEXT_SIZE_LARGE,PHASE_TAG_PREINFUSION,r,DISPLAY_ROLL_DONE);}
 // The short name of a profile is logged as "name"
 void drawProfileName(const char*n,bool){calls.push_back(std::string("name(")+n+")");}
 void drawProfileTitle(){calls.push_back("profileTitle");}
-void drawProfileDots(uint8_t,uint8_t){} void drawProfileNumber(int16_t,uint8_t,uint8_t,int8_t,uint8_t){} void drawArcRing(uint8_t){}
-// The graph of the result is logged with its samples, those its width stands for and the last pressure (tenths of bar)
+void drawProfileDots(uint8_t,uint8_t){} void drawProfileNumber(int16_t,uint8_t,uint8_t,int8_t,uint8_t){}
+// The graph of the result is logged with its samples, those its width stands for and the last pressure (tenths of bar), then the highest
+// setpoint of the pressure when there is one
 static unsigned long graphMs=0;  // how long a graph takes (0: no time, as the rest of the screen)
 static int graphsOverArc=0;   // graphs drawn while the ring was lit
-void drawPressureGraph(const uint8_t*tenths,uint16_t count,uint16_t total,bool){if(arcOnScreen)graphsOverArc++; stubNow+=graphMs; char s[48];snprintf(s,sizeof s,"graph(%d,%d,%d)",count,total,tenths[count-1]);calls.push_back(s);}
+void drawPressureGraph(const PressureCurve&c,uint16_t total,bool){if(arcOnScreen)graphsOverArc++; stubNow+=graphMs; char s[64];
+  int top=0; for(int i=0;c.setpoints && i<c.count;i++) top=max(top,(int)c.setpoints[i]);
+  if(top) snprintf(s,sizeof s,"graph(%d,%d,%d) asked(%d)",c.count,total,c.tenths[c.count-1],top); else snprintf(s,sizeof s,"graph(%d,%d,%d)",c.count,total,c.tenths[c.count-1]);
+  calls.push_back(s);}
+// The two lines over the graph of a past coffee
+void drawPastCoffeeLines(uint8_t n,const char*p){char s[48];snprintf(s,sizeof s,"past(#%u %s)",n,p?p:"-");calls.push_back(s);}
 void drawCompactIcons(bool c){calls.push_back(c?"compact(1)":"compact(0)");}
 void drawCompactPressure(float b,bool v){char s[32];snprintf(s,sizeof s,"cpres(%.1f,%d)",b,v);calls.push_back(s);}
 void drawCompactTemperature(double c,bool e){char s[32];snprintf(s,sizeof s,"ctemp(%.1f,%d)",c,e);calls.push_back(s);}
 void drawCompactHeaterIndicator(bool v){calls.push_back(v?"cdot(1)":"cdot(0)");}
-void drawSteamPressure(float b,bool v,bool sh){char s[40];snprintf(s,sizeof s,"spres(%.1f,%d,%d)",b,v,sh);calls.push_back(s);}
+void drawSteamPressure(float b,bool v){char s[40];snprintf(s,sizeof s,"spres(%.1f,%d)",b,v);calls.push_back(s);}
 
 #define PUMPON (pins[PIN_PUMP_RELAY]==1)
 #define HEATERON (pins[PIN_HEATER_RELAY]==1)   // the relay of the heater, as PUMPON: the pins are those of the machine that ran last
@@ -280,7 +289,7 @@ static void manualMode(){
   const unsigned long tStart=t;
   for(int i=0;i<80;i++){ t+=100; flowOf(m).in=(t-tStart)*0.003f; flowOf(m).out=flowOf(m).in*0.1f; m.update(); }   // 8 s at 3 ml/s, 10 % back
   CHECK(m.snapshot().state==EXTRACTION_MANUAL);                                   // far above the target (40): no stop
-  uint16_t vol=m.snapshot().volumeMl; CHECK(vol>=20 && vol<=22 && m.snapshot().durationSeconds>=7);
+  uint16_t vol=m.snapshot().volumeTenths; CHECK(vol>=200 && vol<=220 && m.snapshot().durationSeconds>=7);
   pressStart(m);                                   // stop
   CHECK(extractionOf(m).state()==EXTRACTION_FINISHED && !PUMPON && pins[PIN_VALVE_RELAY]==0);
   t+=100; m.update();
@@ -400,7 +409,8 @@ static void calibration(){
   { blankSettings(); CoffeeMachine m3; t=1000; m3.begin(); CHECK(heaterSetpoint(m3)==DEFAULT_TEMPERATURE+TEMPERATURE_OFFSET); }   // regulated on the probe
   printf("calibration: ok\n");
 }
-// A turn over the result ends it and opens the profile screen; CAL is set in the settings mode only
+// A turn to the right over the result ends it and opens the profile screen (to the left: the past coffees, see pastCoffees()); CAL is set in
+// the settings mode only
 static void turnOverResult(){
   blankSettings(); SettingsStore st; st.load(); SAVE(st,preinfusion,0); SAVE(st,preinfusionWait,0);
   CoffeeMachine m; t=1000; m.begin();
@@ -408,7 +418,7 @@ static void turnOverResult(){
   runAuto(m);
   const float before=settings(m).loss;
   calls.clear();
-  turnActive(m,-1);                          // the first turn: the profile in use, the result is over
+  turnActive(m,1);                           // the first turn: the profile in use, the result is over
   CHECK(!resultShown(m) && screenOf(m).profileScreen() && settings(m).profile==1 && activeParameter(m)==PARAMETER_VOLUME);
   CHECK(settings(m).volume==target && editor(m).calibrationAvailable());   // same profile: CAL stays in the settings cycle
   for(int i=0;i<100;i++) step(m,100);                   // the usual screen comes back, at the target and 0 s
@@ -539,26 +549,19 @@ static void selectButton(){
   selectFor(m,1,600); CHECK(extractionOf(m).isWarming());
   toggleSettings(m); CHECK(!inSettingsMode(m) && extractionOf(m).isWarming());    // no settings mode while the water runs
   selectFor(m,0,100); selectFor(m,1,600); CHECK(!m.snapshot().active && !PUMPON);
-  // the settings mode (long push of the encoder): navigation on the volume, not blinking; a push of the select button = edit, at its
+  // the settings mode (long push of the encoder): navigation on the volume; a push of the select button = edit, at its
   // release, however long; a second one validates; no water meanwhile
   toggleSettings(m); CHECK(inSettingsMode(m) && !editingParameter(m) && !PUMPON);
   const ActiveParameter first=activeParameter(m); CHECK(first==PARAMETER_VOLUME);   // the volume first (asked 2026-12-06)
-  for(int i=0;i<150;i++){ t+=10; m.update(); CHECK(!screenOf(m).settingsRowHidden() && !settingsBlinkOn(screenOf(m))); }   // navigation: no blinking
+  for(int i=0;i<150;i++){ t+=10; m.update(); }
   selectFor(m,0,100); CHECK(!editingParameter(m) && !PUMPON);
   selectFor(m,1,100); CHECK(editingParameter(m) && activeParameter(m)==first && !extractionOf(m).isActive() && !PUMPON);
-  // the row being set blinks: shown SETTINGS_BLINK_ON_MS, hidden SETTINGS_BLINK_OFF_MS; a turn shows it at once
-  { bool hidden=false; uint32_t hiddenAt=0, shownAt=0;
-    for(int i=0;i<150;i++){ t+=10; m.update();
-      if(!hidden && screenOf(m).settingsRowHidden()){ hidden=true; hiddenAt=t; }
-      if(hidden && !shownAt && !screenOf(m).settingsRowHidden()) shownAt=t; }
-    CHECK(hidden && hiddenAt-shownAt!=0 && shownAt-hiddenAt>=SETTINGS_BLINK_OFF_MS && shownAt-hiddenAt<SETTINGS_BLINK_OFF_MS+30);
-    while(!screenOf(m).settingsRowHidden()){ t+=10; m.update(); }
-    turnActive(m,1); CHECK(!screenOf(m).settingsRowHidden());
-    turnActive(m,-1); controlOf(m).activity(t); }
+  for(int i=0;i<150;i++){ t+=10; m.update(); }
+  turnActive(m,1); turnActive(m,-1); controlOf(m).activity(t);
   selectFor(m,0,LONG_PUSH_MS+200); CHECK(editingParameter(m));
   selectFor(m,1,100); CHECK(!editingParameter(m) && inSettingsMode(m) && activeParameter(m)==first && !extractionOf(m).isActive() && !PUMPON);   // validated: navigation, same parameter
   toggleSettings(m); CHECK(!inSettingsMode(m) && activeParameter(m)==PARAMETER_VOLUME);
-  for(int i=0;i<200;i++){ t+=10; m.update(); CHECK(!screenOf(m).settingsRowHidden()); }   // no blinking out of the mode
+  for(int i=0;i<200;i++){ t+=10; m.update(); }
   // left after SETTINGS_MODE_TIMEOUT_MS without any action
   controlOf(m).activity(t); toggleSettings(m); CHECK(inSettingsMode(m));
   t+=SETTINGS_MODE_TIMEOUT_MS-1000; m.update(); CHECK(inSettingsMode(m));
@@ -599,7 +602,7 @@ static void water(){
   // a flush over that result: its own arc, none afterwards
   pushSelect(m,PUSH_SHORT); for(int i=0;i<15;i++){ t+=100; m.update(); } CHECK(arcWanted(screenOf(m))>0);
   for(int i=0;i<40 && extractionOf(m).isActive();i++){ t+=100; m.update(); } t+=100; m.update();
-  CHECK(resultShown(m) && volumeShown(screenOf(m))==extractionOf(m).volumeMl() && durationShown(screenOf(m))==extractionOf(m).durationSeconds());
+  CHECK(resultShown(m) && volumeInTenths(screenOf(m)) && volumeShown(screenOf(m))==extractionOf(m).volumeTenths() && durationShown(screenOf(m))==extractionOf(m).durationSeconds());
   CHECK(arcWanted(screenOf(m))==0);
   // an interrupted flush: no arc either
   pushSelect(m,PUSH_SHORT); for(int i=0;i<15;i++){ t+=100; m.update(); } CHECK(arcWanted(screenOf(m))>0);
@@ -730,7 +733,7 @@ static void remoteSettings(){
   Serial.out.clear(); Serial.in="s\n"; step(m,20); CHECK(Serial.out.find("SET temp 95 ")!=std::string::npos);
   // the command e: one line of the filters of the encoder push, the counters start again
   Serial.out.clear(); Serial.in="e"; step(m,20); CHECK(Serial.out.find("ENCODER pushes ")==0 && Serial.out.find(" | rejected after turn ")!=std::string::npos && Serial.out.find(" | rejected gb ")!=std::string::npos);
-  Serial.out.clear(); Serial.in="e"; step(m,20); CHECK(Serial.out=="ENCODER pushes 0 | rejected after turn 0 | rejected gb 0\n");
+  Serial.out.clear(); Serial.in="e"; step(m,20); CHECK(Serial.out=="ENCODER pushes 0 | rejected after turn 0 | rejected gb 0 | holds refused 0\n");
   memset(EEPROM.mem,0xFF,sizeof(EEPROM.mem));
   // the stop delays: in the list (the default ones, nothing was learned), changed, applied and written at once, refused out of range
   { CoffeeMachine d; t=1000; d.begin(); for(int i=0;i<10;i++){ t+=20; d.update(); }
@@ -844,9 +847,9 @@ static void steaming(){
   CHECK(!lastSteam().empty() && lastSteam()!="steam(140,0,0,0)");
   probeAt(140); step(m,1500);   // the boiler is hot from the steam (the probe answers after a while)
   // the switch opened leaves it: the brewing setpoint (BrewingTemp), and the boiler is cooled down at once (the probe is at 140: far above the
-  // brewing setpoint): the valve open, the pump in pulses, no extraction. The steaming screen stays, COOLDOWN in place of STEAM
+  // brewing setpoint): the valve open, the pump in pulses, no extraction. The steaming screen stays
   calls.clear(); steamOff(m);
-  CHECK(!m.snapshot().steaming && !screenOf(m).steaming() && screenOf(m).coolingDown() && has("steamtag(1,0,0,0)") && !has("clearscreen(0,0,0,0)"));
+  CHECK(!m.snapshot().steaming && !screenOf(m).steaming() && screenOf(m).coolingDown() && !has("clearscreen(0,0,0,0)"));
   CHECK(fullPowerBelow(heaterOf(m))==0.0 && heaterSetpoint(m)==DEFAULT_TEMPERATURE+TEMPERATURE_OFFSET);
   CHECK(cooldownRunning(m) && PUMPON && pins[PIN_VALVE_RELAY]==1 && !extractionOf(m).isActive());
   { const int ops=EEPROM.blockOps;
@@ -1001,8 +1004,9 @@ static void journal(){
   for(int i=0;i<40;i++){ t+=100; m.update(); }
   CHECK(j.read(0,e) && e.reason==END_TARGET && e.phase==EXTRACTION_RUNNING && e.sequence==0);
   CHECK(e.target==profileVolumeMl() && e.preinfusion==0 && e.wait==0 && e.duration>=(profileVolumeMl()+DEFAULT_LOSS_ML)/3-2 && e.duration<=(profileVolumeMl()+DEFAULT_LOSS_ML)/3+2 && e.outTenths==0 && e.loss==(uint8_t)(DEFAULT_LOSS_ML+0.5f));
-  CHECK(e.cup>=profileVolumeMl()-1 && e.cup<=profileVolumeMl()+2 && e.delay100>0 && e.tempStart>=85 && e.tempStart<=90 && e.tempEnd>=85 && e.tempEnd<=90);
-  { const float cup=(e.inTenths-e.outTenths)/10.0f-e.loss; CHECK(cup>e.cup-1.0f && cup<e.cup+1.0f); }   // the volumes add up: cup = In - Out - loss
+  CHECK(e.cupTenths>=(profileVolumeMl()-1)*10 && e.cupTenths<=(profileVolumeMl()+2)*10 && e.cupTenths==extractionOf(m).volumeTenths() && e.delay100>0 && e.tempStart>=85 && e.tempStart<=90 && e.tempEnd>=85 && e.tempEnd<=90);
+  { const float cup=(e.inTenths-e.outTenths)/10.0f-e.loss, kept=e.cupTenths/10.0f; CHECK(cup>kept-1.0f && cup<kept+1.0f); }   // the volumes add up: cup = In - Out - loss
+  CHECK(fabsf(extractionOf(m).netVolumeMl()-extractionOf(m).loss()-e.cupTenths/10.0f)<=0.051f);   // to the NEAREST tenth: nothing cut
   CHECK(!j.read(1,e));
   for(int i=0;i<50;i++){ t+=100; m.update(); } CHECK(!j.read(1,e));    // written once
   // the curve of the flow In and Out of that extraction: in the curve ring, with the sequence of its entry; it adds up to the volumes
@@ -1020,7 +1024,7 @@ static void journal(){
   pressStart(m); t0=t;
   for(int i=0;i<15;i++){ t+=100; flowOf(m).in=(t-t0)*0.003f; m.update(); }
   pressStart(m); for(int i=0;i<40;i++){ t+=100; m.update(); }
-  CHECK(j.read(0,e) && e.reason==END_USER && e.phase==EXTRACTION_RUNNING && e.sequence==1 && e.cup<profileVolumeMl()-20);
+  CHECK(j.read(0,e) && e.reason==END_USER && e.phase==EXTRACTION_RUNNING && e.sequence==1 && e.cupTenths<(profileVolumeMl()-20)*10);
   // 3. no water: the pump runs, nothing counted: paused, no line yet; the start button makes it go on, then the button ends it
   pressStart(m);
   for(int i=0;i<80;i++){ t+=100; m.update(); }
@@ -1059,7 +1063,7 @@ static void journal(){
   for(int i=0;i<10;i++){ t+=100; flowOf(m).in=flowOf(m).in+0.3f; m.update(); }
   pressStart(m); for(int i=0;i<40;i++){ t+=100; m.update(); }   // stopped in the main phase
   CHECK(j.read(0,e) && e.reason==END_USER && e.phase==EXTRACTION_RUNNING && e.preinfusion==10 && e.sequence==6 && j.read(6,e) && !j.read(7,e));
-  // 7. the ring keeps the last JOURNAL_COUNT (50): more extractions (quick ones) than it holds, the oldest ones go
+  // 7. the ring keeps the last JOURNAL_COUNT (49): more extractions (quick ones) than it holds, the oldest ones go
   for(int n=0;n<110;n++){
     pressStart(m); for(int i=0;i<15;i++){ t+=100; m.update(); }
     pressStart(m); for(int i=0;i<30;i++){ t+=100; m.update(); }   // stopped in the pre-infusion
@@ -1233,6 +1237,31 @@ static void weighedArc(){
   printf("weighed arc: ok\n");
 }
 
+// The scale goes, or comes, while the result is shown: the target that comes back after it has the unit of the rest at once
+// (it was drawn with the one of the result first, seen by the user 2026-12-23)
+static void unitAfterResult(bool weighedResult){
+  memset(EEPROM.mem,0xFF,sizeof(EEPROM.mem)); SettingsStore st; st.load(); SAVE(st,preinfusion,0); SAVE(st,preinfusionWait,0); SAVE(st,volume,20);
+  CoffeeMachine m; t=1000; m.begin();
+  float cup=0, in=0;
+  auto pass=[&](bool scale){ t+=10; if(scale && t%100==0){ char s[24]; snprintf(s,24,"w %.1f\n",cup); Serial.in+=s; } m.update(); };
+  for(int i=0;i<50;i++) pass(weighedResult);
+  pressStart(m);
+  for(int i=0;i<6000 && !resultShown(m);i++){
+    if(extractionOf(m).isActive()){ in+=0.05f; flowOf(m).in=in; flowOf(m).out=in*0.5f; flowOf(m).rate=300; cup+=0.02f; }
+    pass(weighedResult);
+  }
+  flowOf(m).rate=0;
+  CHECK(resultShown(m) && m.snapshot().weighed==weighedResult);
+  for(int i=0;i<1500;i++) pass(!weighedResult);
+  CHECK(resultShown(m) && m.snapshot().scaleReady!=weighedResult && volumeInGrams(screenOf(m))==weighedResult);
+  calls.clear();
+  while(resultShown(m)) pass(!weighedResult);
+  for(int i=0;i<100;i++) pass(!weighedResult);
+  CHECK(volumeInGrams(screenOf(m))!=weighedResult);
+  const std::string wrong=weighedResult?",7,":",0,";   // PHASE_TAG_GRAMS, PHASE_TAG_NONE (ml)
+  for(auto&c:calls) if(c.find("vol(20,")==0) CHECK(c.find(wrong)==std::string::npos);
+}
+
 static void weighed(){
   memset(EEPROM.mem,0xFF,sizeof(EEPROM.mem)); SettingsStore st; st.load(); SAVE(st,preinfusion,0); SAVE(st,preinfusionWait,0); SAVE(st,volume,20);
   CoffeeMachine m; t=1000; m.begin();
@@ -1261,7 +1290,7 @@ static void weighed(){
   const float expected=loss+SCALE_CALIBRATION_GAIN*(measured-loss);
   CHECK(std::fabs(extractionOf(m).loss()-expected)<0.01f);
   { const float saved=SettingsStore().load().loss; CHECK(std::fabs(saved-expected)<0.01f); }   // ADDR_LOSS: written a moment later
-  JournalEntry e; CHECK(journalOf(m).journal().read(0,e) && e.cal==extractionOf(m).volumeMl() && e.cup==extractionOf(m).volumeMl());
+  JournalEntry e; CHECK(journalOf(m).journal().read(0,e) && e.cal==extractionOf(m).volumeMl() && e.cupTenths==extractionOf(m).volumeTenths() && fabsf(e.cupTenths/10.0f-cup)<=0.5f);
   const float learned=cupOf(m).scaleStopDelaySeconds();
   CHECK(learned>SCALE_STOP_DELAY_DEFAULT_S);                              // 3 g at 2 g/s = 1.5 s: it moved toward it
   { CoffeeMachine m2; t+=1000; m2.begin(); CHECK(cupOf(m2).scaleStopDelaySeconds()==learned); }
@@ -1273,6 +1302,9 @@ static void weighed(){
     const int pc=curvePressureCount(cn,cp);   // the weight comes after the pressure
     float sum=0; for(int i=0;i<curveWeightCount(cn);i++) sum+=(int8_t)cb[2*cn+pc+i]/10.0f;
     CHECK(std::fabs(sum-cup)<1.0f); }
+  // the scale is switched off while the result is shown: the weight of the coffee stays, still to the tenth
+  for(int i=0;i<300;i++){ t+=10; m.update(); }
+  CHECK(resultShown(m) && !m.snapshot().scaleShown && volumeInGrams(screenOf(m)) && volumeTagShown(screenOf(m))==PHASE_TAG_WEIGHT && volumeFieldShown(screenOf(m),volumeShown(screenOf(m)))==extractionOf(m).volumeTenths());
   // at rest too; a turn at rest shows the name of the profile for a moment, then the weight comes back
   for(int i=0;i<3500;i++){ t+=10; weigh(); m.update(); }
   CHECK(weightTenthsShown(screenOf(m))!=ScreenController::NO_WEIGHT);
@@ -1487,7 +1519,7 @@ static void manualAndTime(){
     pressStart(m); unsigned long t0=t;
     CHECK(extractionOf(m).isActive() && extractionOf(m).state()==EXTRACTION_MANUAL && PUMPON);
     for(int i=0;i<600;i++){ flowOf(m).in=(t-t0)*0.004f; flowOf(m).rate=240.0f; step(m,100); }
-    CHECK(m.snapshot().active && m.snapshot().durationSeconds>=59 && m.snapshot().volumeMl>100);
+    CHECK(m.snapshot().active && m.snapshot().durationSeconds>=59 && m.snapshot().volumeTenths>1000);
     CHECK(arcWanted(screenOf(m))==0);
     pressStart(m); CHECK(!extractionOf(m).isActive() && !PUMPON);
     flowOf(m).rate=0.0f; settle(m); Journal jj; JournalEntry je; CHECK(!jj.read(0,je));
@@ -1714,24 +1746,24 @@ static void settingsNavigation(){
   SettingsStore st; st.load(); SAVE(st,preinfusion,5); SAVE(st,preinfusionWait,2);
   CoffeeMachine m; t=1000; m.begin(); encRun(m,3000);
   int16_t temperature=settings(m).temperature;
-  // enter: navigation on the volume, not blinking
+  // enter: navigation on the volume
   encHoldLong(m);
   CHECK(inSettingsMode(m) && !editingParameter(m) && activeParameter(m)==PARAMETER_VOLUME);
-  for(int i=0;i<150;i++){ encRun(m,10); CHECK(!screenOf(m).settingsRowHidden() && !settingsBlinkOn(screenOf(m))); }
+  encRun(m,1500);
   // a turn does not change the volume: it moves, and the left turn from the first parameter wraps around to the temperature
   const int16_t volume=settings(m).volume;
   encTurn(m,-1); CHECK(activeParameter(m)==PARAMETER_TEMPERATURE && inSettingsMode(m) && !editingParameter(m) && settings(m).volume==volume);
-  for(int i=0;i<150;i++){ encRun(m,10); CHECK(!screenOf(m).settingsRowHidden()); }   // still not blinking
+  encRun(m,1500);
   CHECK(settings(m).temperature==temperature);
-  // push of the select button (at the release): edit, the row blinks; no flush
+  // push of the select button (at the release): edit; no flush
   pins[PIN_SELECT_BUTTON]=0; encRun(m,100); CHECK(!editingParameter(m)); pins[PIN_SELECT_BUTTON]=1; encRun(m,100);
-  CHECK(editingParameter(m) && settingsBlinkOn(screenOf(m)) && !extractionOf(m).isActive() && !PUMPON);
-  bool hidden=false; for(int i=0;i<150;i++){ encRun(m,10); if(screenOf(m).settingsRowHidden()) hidden=true; } CHECK(hidden);
+  CHECK(editingParameter(m) && !extractionOf(m).isActive() && !PUMPON);
+  encRun(m,1500);
   // a turn changes the temperature now
   encTurn(m,1); encTurn(m,1); encTurn(m,1); CHECK(settings(m).temperature==temperature+3 && activeParameter(m)==PARAMETER_TEMPERATURE);
   // a second push validates (saved a moment later) and goes back to the navigation on the same parameter
   pins[PIN_SELECT_BUTTON]=0; encRun(m,100); pins[PIN_SELECT_BUTTON]=1; encRun(m,100);
-  CHECK(inSettingsMode(m) && !editingParameter(m) && !settingsBlinkOn(screenOf(m)) && activeParameter(m)==PARAMETER_TEMPERATURE && settings(m).temperature==temperature+3);
+  CHECK(inSettingsMode(m) && !editingParameter(m) && activeParameter(m)==PARAMETER_TEMPERATURE && settings(m).temperature==temperature+3);
   encRun(m,SETTINGS_SAVE_DELAY_MS+100); { const int16_t x=SettingsStore().load().temperature; CHECK(x==temperature+3); }
   // navigation wraps forward too, and follows the cycle: temperature -> volume -> pre-infusion -> warm -> limit -> wait -> flush -> temperature
   { const ActiveParameter order[]={PARAMETER_VOLUME,PARAMETER_PREINFUSION,PARAMETER_WARM,PARAMETER_FLOW_LIMIT,PARAMETER_PREINFUSION_WAIT,PARAMETER_FLUSH,PARAMETER_TEMPERATURE};
@@ -1746,8 +1778,9 @@ static void settingsNavigation(){
   pins[PIN_SELECT_BUTTON]=0; encRun(m,100); pins[PIN_SELECT_BUTTON]=1; encRun(m,100); CHECK(editingParameter(m));
   encTurn(m,1); CHECK(settings(m).flush==SettingsStore().load().flush+1 || settings(m).flush>0);
   const int16_t flush=settings(m).flush;
-  encHoldLong(m);   // the long push leaves the mode, validating what was edited
-  CHECK(!inSettingsMode(m) && !editingParameter(m) && activeParameter(m)==PARAMETER_VOLUME && !settingsBlinkOn(screenOf(m)));
+  encHoldLong(m); CHECK(inSettingsMode(m) && editingParameter(m));   // 100 ms after a turn: not a push, however long it is held
+  encHoldLong(m);   // let go and held again: the long push leaves the mode, validating what was edited
+  CHECK(!inSettingsMode(m) && !editingParameter(m) && activeParameter(m)==PARAMETER_VOLUME);
   encRun(m,SETTINGS_SAVE_DELAY_MS+100); { const int16_t x=SettingsStore().load().temperature; CHECK(x==temperature+3); }
   { Settings now=SettingsStore().load(); CHECK(now.flush==flush); }
   // the timeout leaves it and saves what was edited (the temperature, in an edit nobody validated)
@@ -1777,7 +1810,7 @@ static void settingsNavigation(){
   auto click=[&](int after){ pins[PIN_SELECT_BUTTON]=0; encRun(m,100); pins[PIN_SELECT_BUTTON]=1; encRun(m,after); };
   encHoldLong(m); CHECK(inSettingsMode(m));
   click(100); CHECK(editingParameter(m));
-  click(100); CHECK(!inSettingsMode(m) && !editingParameter(m) && !settingsBlinkOn(screenOf(m)) && !extractionOf(m).isActive() && !PUMPON);
+  click(100); CHECK(!inSettingsMode(m) && !editingParameter(m) && !extractionOf(m).isActive() && !PUMPON);
   encRun(m,1000); CHECK(!m.snapshot().active);
   encHoldLong(m); encTurn(m,-1); click(DOUBLE_PUSH_MS+100); encTurn(m,1); temperature=settings(m).temperature;
   CHECK(editingParameter(m));
@@ -1786,7 +1819,50 @@ static void settingsNavigation(){
   encRun(m,SETTINGS_SAVE_DELAY_MS+100); { const int16_t x=SettingsStore().load().temperature; CHECK(x==temperature); }
   printf("settings navigation: ok\n");
 }
+// The ring of the settings mode as it is on the screen: "count" parts, the one at "place" lit, one slice of background after each
+static bool ringParts(CoffeeMachine&m,int count,int place){
+  int part=0, gaps=0; bool ok=true;
+  for(int i=0;i<ARC_SEGMENTS;i++){
+    const ArcLook look=ringLook(screenOf(m),i);
+    if(look==ARC_OFF){ gaps++; part++; } else ok = ok && look==(part==place?ARC_LIT:ARC_FAINT); }
+  return ok && gaps==count && ringLook(screenOf(m),0)!=ARC_OFF; }
+// The gauge of the edit: lit from 12 o'clock over value / range of the circle, faint after, without a gap
+static bool ringGauge(CoffeeMachine&m,int value,int range){
+  const int lit=(int)(ARC_SEGMENTS*(float)value/range+0.5f); int first=0; bool ok=true;
+  while(first<ARC_SEGMENTS && ringLook(screenOf(m),first)==ARC_LIT) first++;
+  for(int i=first;i<ARC_SEGMENTS;i++) ok = ok && ringLook(screenOf(m),i)==ARC_FAINT;
+  return ok && abs(first-lit)<=1; }
+static int ringSlices(CoffeeMachine&m){ int n=0; for(int i=0;i<ARC_SEGMENTS;i++) n+=ringLook(screenOf(m),i)!=ARC_OFF; return n; }
 // The progress arc of the held encoder
+static void settingsRing(){
+  memset(EEPROM.mem,0xFF,sizeof(EEPROM.mem)); SettingsStore st; st.load(); SAVE(st,preinfusion,10); SAVE(st,preinfusionWait,5); SAVE(st,volume,20); SAVE(st,temperature,93);
+  pins[PIN_START_BUTTON]=1; pins[PIN_SELECT_BUTTON]=1; encSet(1,1); Serial.in.clear(); Serial.out.clear();
+  CoffeeMachine m; t=1000; m.begin(); encRun(m,3000);
+  auto push=[&]{ pins[PIN_SELECT_BUTTON]=0; encRun(m,100); pins[PIN_SELECT_BUTTON]=1; encRun(m,500); };
+  encHoldLong(m); encRun(m,300); CHECK(ringParts(m,7,0));
+  encTurn(m,1); encRun(m,200); CHECK(activeParameter(m)==PARAMETER_PREINFUSION && ringParts(m,7,1));
+  // the pre-infusion: the notches are Off, Auto, 1 ml... 50 ml
+  push(); CHECK(editingParameter(m) && ringGauge(m,11,51));
+  encTurn(m,1); encRun(m,100); CHECK(ringGauge(m,12,51));
+  for(int i=0;i<12;i++) encTurn(m,-1);
+  encRun(m,200); CHECK(settings(m).preinfusion==0 && ringGauge(m,0,51));
+  push(); CHECK(!editingParameter(m) && ringParts(m,6,1));   // no pre-infusion: the wait has left the cycle, and the ring
+  encTurn(m,-1); encTurn(m,-1); encRun(m,200); CHECK(activeParameter(m)==PARAMETER_TEMPERATURE && ringParts(m,6,5));
+  push(); CHECK(ringGauge(m,93-85,15));
+  encTurn(m,1); encRun(m,300); CHECK(settings(m).temperature==94 && ringGauge(m,94-85,15));
+  // the start button leaves the mode, the pump starts at once: the ring is erased at once
+  arcsErased=0; pins[PIN_START_BUTTON]=0; encRun(m,60); pins[PIN_START_BUTTON]=1; CHECK(!inSettingsMode(m) && PUMPON);
+  CHECK(ringSlices(m)==0 && arcsErased==1);
+  while(extractionOf(m).isActive()){ t+=100; flowOf(m).in=flowOf(m).in+0.3f; m.update(); }
+  encRun(m,(int)STOP_SETTLE_MS+500); CHECK(editor(m).calibrationAvailable());
+  // after it CAL is one more parameter, the second one; its gauge is the one of the volume
+  encHoldLong(m); encRun(m,300); CHECK(ringParts(m,7,0));
+  encTurn(m,1); encRun(m,200); CHECK(activeParameter(m)==PARAMETER_CALIBRATION && ringParts(m,7,1));
+  push(); CHECK(ringGauge(m,editor(m).calibrationValue(),VOLUME_MAX));
+  encTurn(m,1); encRun(m,100); push();   // a weight was entered: CAL is done, back to the volume
+  CHECK(activeParameter(m)==PARAMETER_VOLUME && ringParts(m,6,0));
+  printf("settings ring: ok\n");
+}
 static void holdArc(){
   blankSettings(); pins[PIN_START_BUTTON]=1; pins[PIN_SELECT_BUTTON]=1; encSet(1,1);
   SettingsStore st; st.load(); SAVE(st,preinfusion,0); SAVE(st,preinfusionWait,0); SAVE(st,flush,5);
@@ -1799,15 +1875,16 @@ static void holdArc(){
   encRun(m,100); const uint8_t first=arcWanted(screenOf(m)); CHECK(holdArcShown(screenOf(m)) && first>0 && first<ARC_SEGMENTS/3);   // 200 ms of 800
   encRun(m,300); const uint8_t second=arcWanted(screenOf(m)); CHECK(second>first && second<ARC_SEGMENTS*3/4);                   // 500 ms
   encRun(m,200); const uint8_t late=arcWanted(screenOf(m)); CHECK(late>second && late<=ARC_SEGMENTS && !inSettingsMode(m));       // 700 ms
-  // the long push fires: the mode opens, the ring is gone
-  encRun(m,200); CHECK(inSettingsMode(m) && !holdArcShown(screenOf(m)) && arcWanted(screenOf(m))==0);
-  encSet(1,1); encRun(m,300); CHECK(arcWanted(screenOf(m))==0);
-  // the whole ring stays lit in the mode, even while the encoder is held
-  CHECK(arcDrawn(screenOf(m))==ARC_SEGMENTS);
-  encSet(0,1); encRun(m,500); CHECK(inSettingsMode(m) && arcDrawn(screenOf(m))==ARC_SEGMENTS);
+  // the long push fires: the mode opens, the hold is over; the ring it filled becomes the parts at once, never erased between the two
+  arcsErased=0; while(!inSettingsMode(m)) encRun(m,10);
+  CHECK(!holdArcShown(screenOf(m)) && arcWanted(screenOf(m))==0 && ringParts(m,6,0));
+  encSet(1,1); encRun(m,300); CHECK(arcWanted(screenOf(m))==0 && arcsErased==0);
+  // one part per parameter (no pre-infusion: no wait, 6 of them), the volume lit; the ring stays, even while the encoder is held
+  CHECK(ringParts(m,6,0));
+  encSet(0,1); encRun(m,500); CHECK(inSettingsMode(m) && ringParts(m,6,0));
   // a short push leaves the mode, at its release (no wait for a second push), and the ring goes
   encSet(1,1); encRun(m,ENCODER_PUSH_GB_QUIET_MS+50); CHECK(!inSettingsMode(m)); encRun(m,300);
-  CHECK(arcDrawn(screenOf(m))==0 && arcWanted(screenOf(m))==0 && !holdArcShown(screenOf(m)));
+  CHECK(arcDrawn(screenOf(m))==0 && arcWanted(screenOf(m))==0 && !holdArcShown(screenOf(m)) && ringSlices(m)==0 && !arcOnScreen);
   // from an edit too: what was set is kept, no flush
   encHoldLong(m); encTurn(m,-1); pins[PIN_SELECT_BUTTON]=0; encRun(m,100); pins[PIN_SELECT_BUTTON]=1; encRun(m,100); CHECK(editingParameter(m));
   const int16_t before=settings(m).temperature; encTurn(m,1); encRun(m,400);
@@ -1826,6 +1903,10 @@ static void holdArc(){
   // outside the mode, without a scale, a short push does nothing (with one it tares it: tare())
   Serial.out.clear(); encSet(0,1); encRun(m,150); encSet(1,1); encRun(m,300);
   CHECK(!inSettingsMode(m) && !extractionOf(m).isActive() && Serial.out.find("TARE")==std::string::npos);
+  // a turn that stops half way through the next detent, longer than a long push: no arc, no settings mode
+  encTurn(m,-1); encSet(0,1);
+  for(int i=0;i<150;i++){ encRun(m,10); CHECK(!holdArcShown(screenOf(m)) && !inSettingsMode(m)); }
+  encSet(0,0); encRun(m,10); encSet(1,0); encRun(m,10); encSet(1,1); encRun(m,400); CHECK(!holdArcShown(screenOf(m)) && !inSettingsMode(m));
   // the long push still leaves it too
   encHoldLong(m); CHECK(inSettingsMode(m)); encHoldLong(m); CHECK(!inSettingsMode(m));
   // not while something runs: the arc of the extraction is not touched, the long push does nothing
@@ -1880,13 +1961,13 @@ static bool snapshotMatches(CoffeeMachine&m,bool modes=true){
   bool ok = s.at==now && s.temperatureValid==probeOf(m).isValid() && near(s.celsius,probeOf(m).celsius()-settings(m).tempOffset)
     && s.heaterOn==HEATERON && s.pressurePresent==pressureOf(m).present() && s.pressureValid==pressureOf(m).valid() && near(s.bar,pressureOf(m).bar())
     && s.state==x.state() && s.active==x.isActive() && s.weighed==x.weighed() && s.settlePending==x.settlePending()
-    && s.noWaterError==x.hasNoWaterError() && s.volumeMl==x.volumeMl() && s.durationSeconds==x.durationSeconds()
+    && s.noWaterError==x.hasNoWaterError() && s.volumeTenths==x.volumeTenths() && s.durationSeconds==x.durationSeconds()
     && s.phaseSecondsLeft==x.phaseSecondsLeft() && s.preinfusionMlLeft==x.preinfusionMlLeft() && near(s.netVolumeMl,x.netVolumeMl())
     && near(s.lossMl,x.loss()) && near(s.waitElapsedSeconds,x.waitElapsedSeconds(now)) && near(s.waitTotalSeconds,x.waitTotalSeconds())
     && near(s.phaseProgress,progress) && s.scaleReady==c.scaleReady(now) && s.scaleShown==c.scaleShown(now) && near(s.scaleGrams,c.scaleGrams())
     && s.cupWeighed==cupKnown && near(s.cupGrams,cupKnown?cup:0.0f) && s.scaleBattery==scaleBatteryHeld(m) && s.scaleBatteryKnown==scaleBatteryKnown(m);
   if(modes) ok = ok && s.steaming==isSteaming(m) && s.cooldown==cooldownRunning(m) && s.standby==isStandby(m)
-    && settingsModeOn(screenOf(m))==inSettingsMode(m) && settingsBlinkOn(screenOf(m))==editingParameter(m)
+    && settingsModeOn(screenOf(m))==inSettingsMode(m)
     && s.calibrating==calibrationOf(m).active() && s.calOffered==editor(m).calibrationAvailable()
     && s.settingsLossMl==inForce(m).loss && settings(m).loss==inForce(m).loss && s.lastActivityAt==modesOf(m).lastActivityAt();
   return ok;
@@ -1938,15 +2019,15 @@ static void snapshot(){
       pass(10); } }
   flowOf(m).rate=0; for(int i=0;i<300;i++) pass(10);
   CHECK(seen[EXTRACTION_PREINFUSION] && seen[EXTRACTION_PREINFUSION_WAIT] && seen[EXTRACTION_RUNNING] && seen[EXTRACTION_FINISHED]);
-  CHECK(preArc && waitArc && m.snapshot().volumeMl>0 && m.snapshot().netVolumeMl>0 && !m.snapshot().settlePending);
+  CHECK(preArc && waitArc && m.snapshot().volumeTenths>0 && m.snapshot().netVolumeMl>0 && !m.snapshot().settlePending);
   // the flush, then the warm up
   startFlush(m); for(int i=0;i<200 && extractionOf(m).isActive();i++){ flowOf(m).in=flowOf(m).in+0.03f; pass(10); }
   startWarm(m); for(int i=0;i<3000 && extractionOf(m).isActive();i++){ flowOf(m).in=flowOf(m).in+0.03f; flowOf(m).rate=300; pass(10); }
   flowOf(m).rate=0; for(int i=0;i<10;i++) pass(10);
   CHECK(seen[EXTRACTION_FLUSHING] && seen[EXTRACTION_WARMING] && onDemandArc && snapshotMatches(m));
   // the settings mode, navigation then edit
-  toggleSettings(m); pass(10); CHECK(snapshotMatches(m) && settingsModeOn(screenOf(m)) && !settingsBlinkOn(screenOf(m)));
-  toggleEdit(m); pass(10); CHECK(snapshotMatches(m) && settingsBlinkOn(screenOf(m)));
+  toggleSettings(m); pass(10); CHECK(snapshotMatches(m) && settingsModeOn(screenOf(m)));
+  toggleEdit(m); pass(10); CHECK(snapshotMatches(m));
   toggleEdit(m); leaveSettings(uiOf(m)); pass(10); CHECK(snapshotMatches(m) && !settingsModeOn(screenOf(m)));
   // a weighed extraction: the scale, its battery, the weight in the cup
   { float cup=0, base=120.0f;
@@ -2014,7 +2095,7 @@ static void tare(){
   // the tared weight, 300 ms after the push: the zero again. The fall of 120 g is not a cup taken away
   weight=0.0f; feed(100);
   CHECK(scale.tareGrams()==0.0f && !scale.disturbed() && extractionOf(m).weighed() && PUMPON);
-  CHECK(m.snapshot().cupWeighed && m.snapshot().cupGrams==0.0f && m.snapshot().scaleGrams==0.0f && m.snapshot().volumeMl==0);
+  CHECK(m.snapshot().cupWeighed && m.snapshot().cupGrams==0.0f && m.snapshot().scaleGrams==0.0f && m.snapshot().volumeTenths==0);
   feed(1000); CHECK(!scale.disturbed() && !cupOf(m).scaleLost() && PUMPON);
   // during the extraction a short push of the encoder asks nothing (the weight must not jump)
   Serial.out.clear(); encSet(0,1); feed(150); encSet(1,1); feed(300); CHECK(Serial.out.find("TARE")==std::string::npos);
@@ -2320,6 +2401,8 @@ static void slowPassJournaled(){
 
 // The graph of the pressure on the result screen
 static std::string lastGraph(){ for(size_t i=calls.size();i-->0;) if(startsWith(calls[i],"graph(")) return calls[i]; return ""; }
+// The two lines over the graph of a past coffee, those drawn last
+static std::string pastLines(){ for(size_t i=calls.size();i-->0;) if(startsWith(calls[i],"past(")) return calls[i]; return ""; }
 static int graphsDrawn(){ int n=0; for(auto&c:calls) if(startsWith(c,"graph(")) n++; return n; }
 static bool rowDrawn(){ for(auto&c:calls) if(startsWith(c,"temp(")) return true; return false; }   // the temperature
 static void passWithPressure(CoffeeMachine&m,float bar){ pressureWindows(m,bar,1); }   // a pass of 20 ms, the time of one window of the transducer
@@ -2333,10 +2416,12 @@ static void resultGraph(){
   CoffeeMachine m; t=1000; m.begin(); for(int i=0;i<300;i++) passWithPressure(m,0);
   Journal j; JournalEntry e;
 
-  // 1. at the stop: at once, with the room of the tail, in a pass that writes nothing; the temperature is not drawn
+  // 1. at the stop: with the room of the tail, in a pass that writes nothing; the temperature is not drawn. In two passes: the stop
+  // (its arc erased), then the graph; nothing is read from the data flash for it
   pressStart(m); calls.clear(); runWithPressure(m,60);
-  CHECK(m.snapshot().settlePending && graphsDrawn()==1);
+  CHECK(m.snapshot().settlePending && graphsDrawn()==0);
   const int atStop=m.snapshot().pressureCurve.count;
+  { const long reads=EEPROM.reads; passWithPressure(m,9); CHECK(graphsDrawn()==1 && EEPROM.reads==reads); }
   { char s[48]; snprintf(s,sizeof s,"graph(%d,%d,",atStop,atStop+(int)(STOP_SETTLE_MS/CURVE_SAMPLE_MS)); CHECK(atStop>10 && startsWith(lastGraph(),s)); }
   CHECK(!screenOf(m).compact());
   // ...then the tail, once, when the water is counted; the journal is written in a later pass
@@ -2360,7 +2445,8 @@ static void resultGraph(){
   calls.clear(); startFlush(m); for(int i=0;i<10;i++) passWithPressure(m,1);
   CHECK(m.snapshot().active && screenOf(m).compact() && graphsDrawn()==0);
   for(int i=0;i<3000 && m.snapshot().active;i++) passWithPressure(m,1);
-  CHECK(resultShown(m) && graphsDrawn()==1 && !rowDrawn());
+  CHECK(resultShown(m) && graphsDrawn()==0);   // (the arc of the flush goes in this pass)
+  passWithPressure(m,1); CHECK(graphsDrawn()==1 && !rowDrawn());
   { char s[48]; snprintf(s,sizeof s,"graph(%d,%d,15)",count,count); CHECK(lastGraph()==s); }
 
   graphMs=0; t+=16;   // (back on the grid of 20 ms)
@@ -2369,8 +2455,8 @@ static void resultGraph(){
 
   // 3. the settings mode: the temperature selected takes its row back, another parameter leaves it to the graph
   calls.clear(); toggleSettings(m); passWithPressure(m,0); CHECK(graphsDrawn()==0 && !rowDrawn());
-  gotoParam(m,PARAMETER_TEMPERATURE); passWithPressure(m,0); CHECK(rowDrawn() && graphsDrawn()==0);
-  toggleSettings(m); passWithPressure(m,0); CHECK(graphsDrawn()==1);
+  gotoParam(m,PARAMETER_TEMPERATURE); for(int i=0;i<2;i++) passWithPressure(m,0); CHECK(rowDrawn() && graphsDrawn()==0);
+  toggleSettings(m); for(int i=0;i<3;i++) passWithPressure(m,0); CHECK(graphsDrawn()==1);   // (the ring of the mode goes first)
 
   // 4. the end of the 30 s: the temperature comes back, the graph does not
   calls.clear(); for(int i=0;i<(int)(EXTRACTION_RESULT_DISPLAY_MS/20)+10;i++) passWithPressure(m,0);
@@ -2380,8 +2466,11 @@ static void resultGraph(){
   setDraft(m,&Settings::preinfusion,30); saveDraft(m); for(int i=0;i<300;i++) passWithPressure(m,0);
   pressStart(m); runWithPressure(m,4); CHECK(m.snapshot().state==EXTRACTION_PREINFUSION);
   flowOf(m).rate=0; calls.clear(); ops=EEPROM.blockOps; pressStart(m); passWithPressure(m,1);
-  CHECK(!m.snapshot().active && !m.snapshot().settlePending && graphsDrawn()==1 && EEPROM.blockOps==ops && journalOf(m).writePending());
-  { const int n=m.snapshot().pressureCurve.count; char s[48]; snprintf(s,sizeof s,"graph(%d,%d,",n,n); CHECK(startsWith(lastGraph(),s)); }
+  CHECK(!m.snapshot().active && !m.snapshot().settlePending && graphsDrawn()==0);
+  const int n=m.snapshot().pressureCurve.count;
+  passWithPressure(m,1);
+  CHECK(graphsDrawn()==1 && EEPROM.blockOps==ops && journalOf(m).writePending());
+  { char s[48]; snprintf(s,sizeof s,"graph(%d,%d,",n,n); CHECK(n<count && startsWith(lastGraph(),s)); }
   for(int i=0;i<20;i++) passWithPressure(m,0);
   CHECK(!journalOf(m).writePending() && graphsDrawn()==1);
 
@@ -2400,7 +2489,8 @@ static void resultGraph(){
   // 7. a probe fault over the graph: ERR takes the row (latched until the reboot: on a machine of its own)
   { memset(EEPROM.mem,0xFF,sizeof(EEPROM.mem)); SettingsStore s2; s2.load(); SAVE(s2,preinfusion,0); SAVE(s2,preinfusionWait,0); SAVE(s2,volume,20);
     CoffeeMachine m2; t+=1000; m2.begin(); for(int i=0;i<100;i++) passWithPressure(m2,0);
-    calls.clear(); pressStart(m2); runWithPressure(m2,60); CHECK(graphsDrawn()==1);
+    calls.clear(); pressStart(m2); runWithPressure(m2,60); for(int i=0;i<2;i++) passWithPressure(m2,9);
+    CHECK(graphsDrawn()==1);
     calls.clear(); rtdRegister=0;   // the probe is lost
      for(int i=0;i<200;i++) passWithPressure(m2,0);
     CHECK(!m2.snapshot().temperatureValid && has("temperr(0,0,0,0)") && has("compact(0)"));
@@ -2430,10 +2520,13 @@ static void graphWithoutArc(bool lostProbe){
     pass(min((t-t0)*0.002f,9.0f));
     if(extractionOf(m).isActive()) arcMost=arcDrawn(screenOf(m));
   }
-  // the pass of the stop: the arc was there, the drops are weighed
+  // the pass of the stop: the arc was there, the drops are weighed. It erases the arc; the graph is drawn in the next pass
   CHECK(m.snapshot().weighed && m.snapshot().settlePending && arcMost>ARC_SEGMENTS/2);
   if(lostProbe) CHECK(!m.snapshot().temperatureValid && graphsDrawn()==0 && arcOnScreen && arcWanted(screenOf(m))>ARC_SEGMENTS/2);
-  else          CHECK(graphsDrawn()==1 && graphsOverArc==0 && !arcOnScreen && arcWanted(screenOf(m))==0);
+  else {
+    CHECK(graphsDrawn()==0 && !arcOnScreen && arcWanted(screenOf(m))==0);
+    pass(9); CHECK(graphsDrawn()==1 && graphsOverArc==0 && !arcOnScreen);
+  }
 
   flowOf(m).rate=0; int arcPasses=0;
   for(int i=0;i<400;i++){ if(cup<20.5f) cup+=0.02f; pass(1); if(m.snapshot().settlePending && arcOnScreen) arcPasses++; }
@@ -2444,10 +2537,226 @@ static void graphWithoutArc(bool lostProbe){
   if(!lostProbe){   // the flush over the result: its arc, then the graph again without it
     calls.clear(); startFlush(m); int flushArc=0;
     for(int i=0;i<3000 && (i<5 || m.snapshot().active);i++){ pass(1); if(m.snapshot().active){ flushArc=max(flushArc,(int)arcDrawn(screenOf(m))); CHECK(graphsDrawn()==0); } }
-    CHECK(flushArc>ARC_SEGMENTS/2 && graphsDrawn()==1 && graphsOverArc==0 && !arcOnScreen);
+    CHECK(flushArc>ARC_SEGMENTS/2 && graphsDrawn()==0 && !arcOnScreen);
+    pass(1); CHECK(graphsDrawn()==1 && graphsOverArc==0 && !arcOnScreen);
   }
   Serial.in.clear(); Serial.out.clear(); stubPressureCount=0; flowOf(m).in=0; flowOf(m).rate=0; probeAt(93);
   printf("graph without the arc%s: ok\n",lostProbe?" (lost probe)":"");
+}
+
+// The setpoint of the pressure in grey under the graph: the one the profile asked for, the same after the journal has taken the curve, after a
+// flush and in the recall; none for a profile that regulates no pressure. And the passes of what is long (the arc erased, the graph drawn, a
+// block written): never two of them in one, and nothing is read from the data flash for the result
+static void setpointUnderGraph(){
+  memset(EEPROM.mem,0xFF,sizeof(EEPROM.mem)); SettingsStore st; st.load(); SAVE(st,preinfusion,0); SAVE(st,preinfusionWait,0); SAVE(st,volume,20);
+  Serial.in.clear(); Serial.out.clear(); probeAt(93); graphsOverArc=0; EEPROM.watched=JOURNAL_ADDRESS;
+  CoffeeMachine m; t+=1000; m.begin(); for(int i=0;i<200;i++) passWithPressure(m,0);
+  Journal j; JournalEntry e;
+  int shared=0, drawn=0, readFor=0;
+  const auto pass=[&](float bar){
+    const int arcs=arcsErased, graphs=graphsDrawn(), ops=EEPROM.blockOps; const long reads=EEPROM.watchedReads;
+    passWithPressure(m,bar);
+    const bool d=graphsDrawn()!=graphs;
+    if((int)(arcsErased!=arcs)+d+(EEPROM.blockOps!=ops)>1) shared++;
+    if(d && EEPROM.watchedReads!=reads) readFor++;   // (the journal)
+    drawn+=d;
+  };
+  // with this profile, stopped by hand after some seconds; what the curve of the journal says it was asked for, and measured
+  uint8_t curve[CURVE_BYTES]; uint16_t n=0; const uint8_t*asked=nullptr;
+  const auto brew=[&](uint8_t slot,int seconds){
+    for(int i=0;i<(int)(EXTRACTION_RESULT_DISPLAY_MS/20)+50;i++) pass(0);
+    editor(m).setProfile(profileIndexOfSlot(slot)); saveDraft(m); for(int i=0;i<200;i++) pass(0);
+    calls.clear(); shared=drawn=readFor=0; pressStart(m); const unsigned long t0=t;
+    while(t-t0<(unsigned long)seconds*1000 && extractionOf(m).isActive()){ flowOf(m).in+=0.02f; flowOf(m).rate=300; pass(min((t-t0)*0.002f,4.0f)); }
+    if(extractionOf(m).isActive()) pressStart(m);
+    flowOf(m).rate=0; pass(3); pass(3);
+    const PressureCurve now=m.snapshot().pressureCurve; std::vector<uint8_t> before; if(now.setpoints) before.assign(now.setpoints,now.setpoints+now.count);
+    for(int i=0;i<400;i++) pass(1);
+    CHECK(resultShown(m) && shared==0 && drawn==2 && readFor==0 && !journalOf(m).writePending() && !journalOf(m).curvePending());
+    bool weighed=false,pressure=false,pump=false,setpoint=false; CHECK(j.read(0,e) && j.readCurve(e.sequence,curve,n,&weighed,&pressure,&pump,&setpoint));
+    CHECK(pressure && pump && setpoint); asked=curve+(2+pressure+weighed+pump)*n;
+    const PressureCurve after=m.snapshot().pressureCurve; CHECK(after.count==n && memcmp(after.tenths,curve+2*n,n)==0);
+    if(after.setpoints){ CHECK(memcmp(after.setpoints,asked,n)==0 && memcmp(after.setpoints,before.data(),before.size())==0); }   // the journal has moved them
+    else for(int i=0;i<n;i++) CHECK(asked[i]==0);
+  };
+  const auto graphIs=[&](int top){ char s[64]; const int last=curve[2*n+n-1];
+    if(top) snprintf(s,sizeof s,"graph(%d,%d,%d) asked(%d)",n,n,last,top); else snprintf(s,sizeof s,"graph(%d,%d,%d)",n,n,last);
+    if(lastGraph()!=s) printf("%s instead of %s\n",lastGraph().c_str(),s); return lastGraph()==s; };
+
+  brew(0,12); CHECK(m.snapshot().pressureCurve.setpoints==nullptr && graphIs(0));   // "Ascaso": the pump at a level, nothing asked
+  brew(6,14); CHECK(graphIs(60) && asked[n/2]==60 && asked[n-1]==0);                // "Flat 6 bar", until the stop
+  brew(1,16); { int from=0; while(from<n && !asked[from]) from++;                   // "Adaptive": a flow, then the ramp to 9 bar
+    CHECK(from>2 && from<n && graphIs(90) && asked[from]<90); for(int i=from;i+1<n && asked[i+1];i++) CHECK(asked[i+1]>=asked[i]); }
+  // a flush over the result, then the graph again; and the same graph when it is recalled
+  const std::string result=lastGraph(); calls.clear(); shared=readFor=0;
+  startFlush(m); for(int i=0;i<3000 && (i<5 || m.snapshot().active);i++) pass(1); for(int i=0;i<5;i++) pass(1);
+  CHECK(resultShown(m) && lastGraph()==result && shared==0 && readFor==0 && pastLines()=="");
+  for(int i=0;i<(int)(EXTRACTION_RESULT_DISPLAY_MS/20)+50;i++) pass(0);
+  const auto older=[&](){ encSet(0,1); pass(0); encSet(0,0); pass(0); encSet(1,0); pass(0); encSet(1,1); for(int i=0;i<50;i++) pass(0); };   // a detent to the left
+  calls.clear(); older(); CHECK(m.snapshot().pastCoffee.ready && lastGraph()==result);
+  older(); CHECK(lastGraph().find(" asked(60)")!=std::string::npos);
+  older(); CHECK(m.snapshot().pastCoffee.ready && lastGraph().find("asked")==std::string::npos);
+  CHECK(graphsOverArc==0); EEPROM.watched=-1;
+  stubPressureCount=0; flowOf(m).in=0; flowOf(m).rate=0;
+  printf("setpoint under the graph: ok\n");
+}
+
+// A coffee written in the journal as the machine would, without making it: its pressures go from bar0 (tenths) up by one, 50 times, and again
+static void journalCoffee(uint8_t seconds,uint16_t samplesOf,uint8_t bar0,uint16_t cupTenths,bool weighed=false,uint8_t slot=0){
+  static uint8_t samples[CURVE_BYTES]; Journal j; JournalEntry e; memset(&e,0,sizeof(e));
+  e.reason=END_TARGET; e.phase=EXTRACTION_RUNNING; e.duration=seconds; e.cupTenths=cupTenths; e.weighed=weighed; e.pressure=1; e.profile=slot;
+  memset(samples,3,sizeof(samples)); for(uint16_t i=0;i<samplesOf;i++) samples[2*samplesOf+i]=(uint8_t)(bar0+i%50);
+  for(uint16_t i=0;i<samplesOf;i++) samples[(3+weighed)*samplesOf+i]=(uint8_t)((cupTenths+5)/10);   // its setpoint: another one for each coffee
+  const uint8_t sequence=j.add(e); j.beginCurve(sequence,samples,samplesOf,weighed,true,false,true); j.flushCurve();
+}
+
+// The coffees of the journal shown again by a turn to the left at rest: the gestures, what is shown, and the passes of what is long
+static void pastCoffees(){
+  memset(EEPROM.mem,0xFF,sizeof(EEPROM.mem)); SettingsStore st; st.load(); SAVE(st,preinfusion,0); SAVE(st,preinfusionWait,0); SAVE(st,volume,20); SAVE(st,flush,5);
+  pins[PIN_START_BUTTON]=1; pins[PIN_SELECT_BUTTON]=1; pins[PIN_STEAM_SWITCH]=1; encSet(1,1); probeAt(93); Serial.in.clear(); Serial.out.clear();
+  int shared=0, reads=0, graphs=0, longest=0; bool startedLate=false;
+  // passes of 10 ms, each with at most one long work: a reading of the data flash, the graph drawn, a block written. None with the pump on.
+  // (a reading of a coffee looks for the newest line first: the head of the ring of the lines is read; so it is when a line is written)
+  EEPROM.watched=JOURNAL_ADDRESS;
+  const auto run=[&](CoffeeMachine&m,int ms){
+    for(int i=0;i<ms/10;i++){
+      const bool openWas=m.snapshot().pastCoffee.open;
+      const long before=EEPROM.reads, heads=EEPROM.watchedReads; const int ops=EEPROM.blockOps, drawn=graphsDrawn(); const bool pumpWas=PUMPON;
+      t+=10; m.update();
+      const int bytes=(int)(EEPROM.reads-before); const bool w=EEPROM.blockOps!=ops, d=graphsDrawn()!=drawn, r=!w && EEPROM.watchedReads!=heads;
+      if(r) { reads++; longest=max(longest,bytes); if(pumpWas || PUMPON) startedLate=true; }
+      graphs+=d; if((int)r+d+w>1) shared++;
+      if(w && openWas!=m.snapshot().pastCoffee.open) shared++;   // (the rows and the graph change at the end of that pass)
+    }
+  };
+  // one detent, by the pins of the encoder
+  const auto turn=[&](CoffeeMachine&m,int dir){
+    if(dir<0){ encSet(0,1); run(m,10); encSet(0,0); run(m,10); encSet(1,0); run(m,10); encSet(1,1); }
+    else     { encSet(1,0); run(m,10); encSet(0,0); run(m,10); encSet(0,1); run(m,10); encSet(1,1); }
+    run(m,20);
+  };
+  const auto shows=[&](CoffeeMachine&m,int volume,int seconds,const char*graph,bool grams=false){
+    const bool ok=m.snapshot().pastCoffee.open && m.snapshot().pastCoffee.ready && volumeInTenths(screenOf(m)) && volumeShown(screenOf(m))==volume && durationShown(screenOf(m))==seconds &&
+                  !resultShown(m) && !screenOf(m).profileScreen() && lastGraph()==graph && m.snapshot().pastCoffee.grams==grams &&
+                  !weightShown(screenOf(m)) && volumeTagShown(screenOf(m))==(grams ? PHASE_TAG_WEIGHT : PHASE_TAG_TENTHS);   // to the tenth, "36.4 g" or "36.5 ml"
+    if(!ok) printf("shows %d %d %s (open %d)\n",volumeShown(screenOf(m)),durationShown(screenOf(m)),lastGraph().c_str(),m.snapshot().pastCoffee.open);
+    return ok;
+  };
+  const auto atRest=[&](CoffeeMachine&m){
+    return !m.snapshot().pastCoffee.open && !resultShown(m) && !screenOf(m).profileScreen() && volumeShown(screenOf(m))==20 && durationShown(screenOf(m))==0;
+  };
+
+  // ---- an empty list: a turn to the left does nothing, a turn to the right opens the profiles
+  { CoffeeMachine m; t+=1000; m.begin(); run(m,2000); calls.clear();
+    turn(m,-1); run(m,300); CHECK(atRest(m) && graphs==0 && !has("name(Ascaso)"));
+    turn(m,1); run(m,300); CHECK(screenOf(m).profileScreen() && settings(m).profile==1);
+    turn(m,-1); run(m,200); CHECK(screenOf(m).profileScreen() && settings(m).profile==0);   // there, both ways choose
+    turn(m,1); run(m,200); CHECK(settings(m).profile==1); run(m,SETTINGS_SAVE_DELAY_MS+4000); CHECK(atRest(m)); }
+
+  // ---- five coffees (#0 to #4), one of them a false start; one with a profile this firmware does not know
+  journalCoffee(25,50,10,312,false,8); journalCoffee(40,80,20,424,true,4); journalCoffee(5,10,30,30); journalCoffee(30,60,30,328,false,1); journalCoffee(35,70,40,350);
+  const char *const newest="graph(70,70,59) asked(35)", *const second="graph(60,60,39) asked(33)", *const third="graph(80,80,49) asked(42)", *const oldest="graph(50,50,59) asked(31)";
+  CoffeeMachine m; t+=1000; m.begin(); run(m,2000); reads=graphs=0; calls.clear();
+  turn(m,-1); run(m,300); CHECK(shows(m,350,35,newest) && reads==2 && graphs==1 && !rowDrawn() && pastLines()=="past(#4 Ascaso)");   // the list, the coffee
+  turn(m,-1); run(m,300); CHECK(shows(m,328,30,second) && reads==3 && graphs==2 && pastLines()=="past(#3 Adaptive)");
+  calls.clear(); turn(m,-1); run(m,300); CHECK(shows(m,424,40,third,true) && pastLines()=="past(#1 Const Flow)");   // (the false start is skipped)
+  { bool g=false; for(auto&c:calls) { int a,b,k,d; if(sscanf(c.c_str(),"vol(%d,%d,%d,%d)",&a,&b,&k,&d)==4 && a==424 && k==PHASE_TAG_WEIGHT) g=true; } CHECK(g); }
+  turn(m,-1); run(m,300); CHECK(shows(m,312,25,oldest) && pastLines()=="past(#0 -)");
+  { const int r=reads,g=graphs; turn(m,-1); run(m,300); CHECK(shows(m,312,25,oldest) && reads==r && graphs==g); }   // no other: it stays
+  // back towards the most recent one, then the rest screen: the end of that gesture does not open the profiles, the next one does
+  turn(m,1); run(m,300); CHECK(shows(m,424,40,third,true)); turn(m,1); run(m,300); turn(m,1); run(m,300); CHECK(shows(m,350,35,newest));
+  calls.clear(); turn(m,1); CHECK(!m.snapshot().pastCoffee.open); turn(m,1); turn(m,1); run(m,300); CHECK(atRest(m) && rowDrawn() && graphsDrawn()==0);
+  run(m,PAST_COFFEE_TURN_END_MS); turn(m,1); run(m,200); CHECK(screenOf(m).profileScreen() && settings(m).profile==1);
+  run(m,4000); CHECK(atRest(m));
+
+  // ---- quick turns: one reading of the list, then only the coffee they end on
+  reads=graphs=0; calls.clear(); for(int i=0;i<3;i++){ turnActive(m,-1); run(m,30); } run(m,300);
+  CHECK(shows(m,424,40,third,true) && reads==2 && graphs==1);
+  turnActive(m,-1); run(m,20); turnActive(m,2); run(m,20); turnActive(m,-1); run(m,300); CHECK(shows(m,424,40,third,true) && reads<=3);
+  turnActive(m,-9); run(m,300); CHECK(shows(m,312,25,oldest));      // the notches that come together all count
+  turnActive(m,9); run(m,30); CHECK(atRest(m)); run(m,600);
+  turnActive(m,-1); turnActive(m,1); run(m,300); CHECK(atRest(m)); run(m,600);   // back before anything was read
+
+  // ---- it stays PAST_COFFEE_SHOW_MS after the LAST action
+  turn(m,-1); run(m,PAST_COFFEE_SHOW_MS-2000); CHECK(shows(m,350,35,newest)); turn(m,-1); run(m,PAST_COFFEE_SHOW_MS-500); CHECK(shows(m,328,30,second));
+  calls.clear(); run(m,1000); CHECK(atRest(m) && rowDrawn());
+
+  // ---- a push of the encoder closes it, without a tare though the scale is there; its weight has left the screen meanwhile
+  { const auto weigh=[&](int ms){ for(int i=0;i<ms/100;i++){ Serial.in+="w 12.3\n"; run(m,100); } };
+    const auto push=[&](){ encSet(0,1); weigh(100); encSet(1,1); weigh(400); };
+    weigh(3000); CHECK(m.snapshot().scaleShown && weightShown(screenOf(m)));
+    turn(m,-1); weigh(500); CHECK(shows(m,350,35,newest) && !weightShown(screenOf(m)));
+    Serial.out.clear(); push(); CHECK(!m.snapshot().pastCoffee.open && Serial.out.find("TARE")==std::string::npos && weightShown(screenOf(m)) && !inSettingsMode(m));
+    push(); CHECK(Serial.out.find("TARE\n")!=std::string::npos);     // at rest it tares, as before
+    run(m,3000); Serial.in.clear(); Serial.out.clear(); }
+
+  // ---- the long push: the settings mode; the select button: the flush, and no coffee comes back after it; the steam switch
+  turn(m,-1); run(m,400); CHECK(shows(m,350,35,newest)); encSet(0,1); run(m,LONG_PUSH_MS+100); encSet(1,1); run(m,300);
+  CHECK(inSettingsMode(m) && !m.snapshot().pastCoffee.open && volumeShown(screenOf(m))==20 && activeParameter(m)==PARAMETER_VOLUME);
+  encSet(0,1); run(m,LONG_PUSH_MS+100); encSet(1,1); run(m,600); CHECK(!inSettingsMode(m) && atRest(m));
+  // a recall right after the exit: the ring of the mode has gone at once, the graph never meets it
+  encSet(0,1); run(m,LONG_PUSH_MS+100); encSet(1,1); run(m,900); CHECK(inSettingsMode(m)); encSet(0,1); run(m,LONG_PUSH_MS+20); encSet(1,1); run(m,100); CHECK(!inSettingsMode(m) && ringSlices(m)==0);
+  calls.clear(); turn(m,-1); run(m,300); CHECK(shows(m,350,35,newest) && graphsDrawn()==1); run(m,500); CHECK(ringSlices(m)==0 && graphsDrawn()==1); turn(m,1); run(m,600); CHECK(atRest(m));
+  turn(m,-1); run(m,400); CHECK(shows(m,350,35,newest)); calls.clear(); pins[PIN_SELECT_BUTTON]=0; run(m,100);
+  CHECK(m.snapshot().state==EXTRACTION_FLUSHING && PUMPON && !m.snapshot().pastCoffee.open); pins[PIN_SELECT_BUTTON]=1;
+  for(int i=0;i<100 && m.snapshot().active;i++) run(m,100); run(m,300); CHECK(atRest(m) && graphsDrawn()==0);
+  turn(m,-1); run(m,400); CHECK(shows(m,350,35,newest)); pins[PIN_STEAM_SWITCH]=0; run(m,300);
+  CHECK(m.snapshot().steaming && !m.snapshot().pastCoffee.open); pins[PIN_STEAM_SWITCH]=1; run(m,300); if(cooldownRunning(m)) { pushButton(m); releaseButton(m); } run(m,3000); CHECK(atRest(m));
+
+  // ---- a setting that waits to be written, its moment falling on each pass of a recall: opened, read, drawn, closed
+  shared=0;
+  for(int wait=0;wait<=700;wait+=10){
+    setDraft(m,&Settings::flush,wait/10%2 ? 5 : 6); saveDraft(m); const int ops=EEPROM.blockOps; run(m,SETTINGS_SAVE_DELAY_MS-600+wait);
+    turnActive(m,-1); run(m,200); turnActive(m,1); run(m,2500); CHECK(atRest(m) && EEPROM.blockOps>ops);
+  }
+  CHECK(shared==0);
+
+  // ---- the settings replaced from the phone close it too (they are written at once, in the pass that closes it, as over a result: counted once)
+  turn(m,-1); run(m,400); CHECK(shows(m,350,35,newest)); Serial.in="s volume 20\n"; run(m,400); CHECK(atRest(m)); Serial.in.clear(); Serial.out.clear();
+  CHECK(shared==1 && !startedLate); shared=0;
+
+  // ---- the start button: the pump in the very pass of the push, whatever the recall was doing: shown, waiting for the turns, reading
+  for(int wait=0;wait<=200;wait+=10){
+    run(m,1000); turnActive(m,-1); run(m,wait);
+    long heads=0; bool inOnePass=false;
+    pins[PIN_START_BUTTON]=0;
+    for(int i=0;i<10 && !inOnePass;i++){ const bool active=m.snapshot().active; heads=EEPROM.watchedReads; t+=10; m.update(); inOnePass=!active && m.snapshot().active && PUMPON && pins[PIN_VALVE_RELAY]==1; }
+    CHECK(inOnePass && !m.snapshot().pastCoffee.open && volumeShown(screenOf(m))==0);
+    CHECK(EEPROM.watchedReads==heads);   // no coffee read in that pass
+    pins[PIN_START_BUTTON]=1; run(m,100); CHECK(extractionOf(m).isActive() && !startedLate); pushButton(m); releaseButton(m); run(m,3000);
+  }
+  CHECK(!startedLate); run(m,(int)EXTRACTION_RESULT_DISPLAY_MS+1000); CHECK(atRest(m));
+
+  // ---- over a result: to the left, the coffee BEFORE it; back, itself; then the rest screen
+  const auto brew=[&](float seconds){
+    pressStart(m); const unsigned long t0=t;
+    while(t-t0<seconds*1000){ flowOf(m).in+=0.01f; flowOf(m).rate=300; passWithPressure(m,min((t-t0)*0.002f,6.0f)); }
+    pressStart(m); flowOf(m).rate=0;
+  };
+  journalCoffee(35,70,40,350);   // (the starts above are in the journal, too short for the list)
+  brew(15); passWithPressure(m,1); turn(m,-1); passWithPressure(m,1); CHECK(m.snapshot().settlePending && !m.snapshot().pastCoffee.open && resultShown(m));   // not while the drops are counted
+  for(int i=0;i<300;i++) passWithPressure(m,1); CHECK(resultShown(m)); const int own=m.snapshot().pressureCurve.count, cup=extractionOf(m).volumeTenths(), seconds=(int)extractionOf(m).durationSeconds();
+  const std::string result=lastGraph();
+  turn(m,-1); run(m,400); { const PastCoffee&p=m.snapshot().pastCoffee; CHECK(p.open && p.ready && p.volumeTenths==350 && p.durationSeconds==35 && p.curve.count==70 && !resultShown(m)); }
+  turn(m,1); run(m,400); CHECK(shows(m,cup,seconds,result.c_str()) && m.snapshot().pastCoffee.curve.count==own);   // exactly the graph of its result
+  turn(m,1); run(m,400); CHECK(atRest(m)); run(m,600);
+  // to the right over the result: the profiles, as before
+  brew(15); for(int i=0;i<300;i++) passWithPressure(m,1); CHECK(resultShown(m)); turn(m,1); run(m,200); CHECK(screenOf(m).profileScreen() && !resultShown(m)); run(m,4000);
+  // over a false start, which is not in the list: the most recent of the list
+  brew(4); for(int i=0;i<300;i++) passWithPressure(m,1); CHECK(resultShown(m)); turn(m,-1); run(m,400);
+  CHECK(m.snapshot().pastCoffee.ready && m.snapshot().pastCoffee.durationSeconds==15); turn(m,1); run(m,1000);
+  // a turn made while the line and the curve wait to be written: they are written first, then the list is read
+  brew(18); passWithPressure(m,1); while(m.snapshot().settlePending) passWithPressure(m,1); CHECK(journalOf(m).writePending()); shared=0; turnActive(m,-1); run(m,1000);
+  CHECK(!journalOf(m).writePending() && !journalOf(m).curvePending() && m.snapshot().pastCoffee.ready && m.snapshot().pastCoffee.durationSeconds==15 && shared==0);
+  turn(m,1); run(m,300); CHECK(m.snapshot().pastCoffee.ready && m.snapshot().pastCoffee.durationSeconds==18 && m.snapshot().pastCoffee.curve.count==m.snapshot().pressureCurve.count); turn(m,1); run(m,1000); CHECK(atRest(m));
+
+  // ---- the only coffee of the journal is the one of the result: a turn to the left leaves it there
+  { memset(EEPROM.mem,0xFF,sizeof(EEPROM.mem)); SettingsStore s2; s2.load(); SAVE(s2,preinfusion,0); SAVE(s2,preinfusionWait,0); SAVE(s2,volume,20); }
+  brew(15); for(int i=0;i<300;i++) passWithPressure(m,1); CHECK(resultShown(m)); turn(m,-1); run(m,400); CHECK(resultShown(m) && !m.snapshot().pastCoffee.open);
+  run(m,(int)EXTRACTION_RESULT_DISPLAY_MS); CHECK(atRest(m));
+  stubPressureCount=0; flowOf(m).in=0; flowOf(m).rate=0; Serial.in.clear(); Serial.out.clear();
+  EEPROM.watched=-1;
+  printf("past coffees: ok (longest reading %d bytes)\n",longest);
 }
 
 // While a journal is sent, the journal and the drawing of the screen never share a pass (each takes up to ~30 ms on the board:
@@ -2513,23 +2822,34 @@ static void settledShownThenWritten(){
   memset(EEPROM.mem,0xFF,sizeof(EEPROM.mem)); SettingsStore st; st.load(); SAVE(st,preinfusion,0); SAVE(st,preinfusionWait,0); SAVE(st,volume,20);
   CoffeeMachine m; t=1000; m.begin();
   for(int i=0;i<100;i++){ t+=10; m.update(); }
-  pressStart(m); const unsigned long t0=t;
-  for(int i=0;i<3000 && extractionOf(m).isActive();i++){ t+=10; flowOf(m).in=(t-t0)*0.005f; flowOf(m).rate=300; m.update(); }
+  pressStart(m); const unsigned long t0=t; int lastShown=-1, changes=0; unsigned long lastChange=0;
+  m.update(); CHECK(m.snapshot().active && volumeInTenths(screenOf(m)) && volumeShown(screenOf(m))==0);   // "0.0 ml" in place of the target, in the pass that sees the start
+  for(int i=0;i<3000 && extractionOf(m).isActive();i++){ t+=10; flowOf(m).in=(t-t0)*0.005f; flowOf(m).rate=300; m.update();
+    if(m.snapshot().active){ const int shown=volumeShown(screenOf(m)), counted=m.snapshot().volumeTenths;
+      CHECK(volumeInTenths(screenOf(m)) && volumeTagShown(screenOf(m))==PHASE_TAG_TENTHS && shown==counted);   // the look of the result: nothing moves at the stop
+      if(shown!=lastShown){ CHECK(changes==0 || t-lastChange>=VOLUME_PERIOD_MS); lastChange=t; lastShown=shown; changes++; } } }   // drawn 4 times per second at most
+  CHECK(changes>10);
   flowOf(m).rate=0;
+  // the final volume in the very pass of the stop (the graph comes in the next pass)
+  CHECK(!m.snapshot().active && volumeInTenths(screenOf(m)) && volumeTagShown(screenOf(m))==PHASE_TAG_TENTHS && volumeShown(screenOf(m))==extractionOf(m).volumeTenths());
   CHECK(extractionOf(m).settlePending() && busy(m));   // (its end counted, not shown yet or the water still coming: nothing from the console)
-  const uint16_t atStop=extractionOf(m).volumeMl(); flowOf(m).in=flowOf(m).in+6.0f;   // the water of the stop
+  const uint16_t atStop=extractionOf(m).volumeTenths(); flowOf(m).in=flowOf(m).in+6.0f;   // the water of the stop
   bool seen=false;
   for(int i=0;i<1000 && !seen;i++){
     t+=10; const int ops=EEPROM.blockOps; m.update();
     if(!m.snapshot().settlePending){
       seen=true;
-      CHECK(m.snapshot().volumeMl>atStop && volumeShown(screenOf(m))==(int)extractionOf(m).volumeMl() && resultShown(m));
+      CHECK(m.snapshot().volumeTenths>atStop && volumeInTenths(screenOf(m)) && volumeShown(screenOf(m))==(int)extractionOf(m).volumeTenths() && resultShown(m));
       CHECK(journalOf(m).writePending() && EEPROM.blockOps==ops);
     }
   }
   CHECK(seen);
   for(int i=0;i<100;i++){ t+=10; m.update(); }
   CHECK(!journalOf(m).writePending() && !busy(m));
+  // a flush over the result keeps the tenth; the target that comes back at the end is whole
+  startFlush(m); for(int i=0;i<20;i++){ t+=10; m.update(); } CHECK(m.snapshot().state==EXTRACTION_FLUSHING && volumeInTenths(screenOf(m)) && volumeShown(screenOf(m))==extractionOf(m).volumeTenths());
+  for(int i=0;i<3000 && m.snapshot().active;i++){ t+=10; m.update(); } CHECK(resultShown(m) && volumeInTenths(screenOf(m)));
+  for(int i=0;i<(int)(EXTRACTION_RESULT_DISPLAY_MS/10)+100;i++){ t+=10; m.update(); } CHECK(!resultShown(m) && !volumeInTenths(screenOf(m)) && volumeShown(screenOf(m))==20);
   printf("settled shown then written: ok\n");
 }
 
@@ -2700,6 +3020,8 @@ struct RequestLog : MachineRequests {
   void startPushed() override { log+="start "; }
   void selectPushed(bool warm) override { log+=warm?"warm ":"flush "; }
   void tareAsked() override { log+="tare "; }
+  void pastCoffeesTurned(int16_t older, bool overResult) override { char s[24]; snprintf(s,24,"past%d%s ",older,overResult?"r":""); log+=s; }
+  void pastCoffeesClosed() override { log+="pastclosed "; }
   void steamSwitched(bool closed) override { log+=closed?"steam ":"steamoff "; }
   void settingsValidated(const Settings &settings) override { log+="settings "; last=settings; }
   void cupWeightEntered(uint8_t grams, bool changed) override { char s[24]; snprintf(s,24,"cup%d%s ",grams,changed?"!":""); log+=s; }
@@ -3062,7 +3384,7 @@ static void outputsAndStarts(){
     pressStart(m); CHECK(!inSettingsMode(m) && inForce(m).volume==30 && PUMPON);
     for(int i=0;i<600 && extractionOf(m).isActive();i++){ flowOf(m).in=flowOf(m).in+0.2f; step(m,100); }
     waitSettle(m); settle(m);
-    CHECK(!m.snapshot().active && m.snapshot().volumeMl>=28 && m.snapshot().volumeMl<=33);
+    CHECK(!m.snapshot().active && m.snapshot().volumeTenths>=280 && m.snapshot().volumeTenths<=330);
     CHECK(j.read(0,e) && e.reason==END_TARGET && e.target==30 && st.load().volume==30);
 
     // 5. a start over that result: the pump at once, the screen from 0, and the 30 s of the first result no longer end anything
@@ -3070,7 +3392,7 @@ static void outputsAndStarts(){
     for(int i=0;i<100;i++) step(m,100);   // 10 s of the 30
     const unsigned long firstEnds=t+RESULT_MS-10000;
     pressStart(m); CHECK(PUMPON);
-    step(m,100); CHECK(m.snapshot().active && m.snapshot().volumeMl==0 && m.snapshot().durationSeconds==0);
+    step(m,100); CHECK(m.snapshot().active && m.snapshot().volumeTenths==0 && m.snapshot().durationSeconds==0);
     for(int i=0;i<30;i++){ flowOf(m).in=flowOf(m).in+0.2f; step(m,100); }
     pressStart(m); waitSettle(m); CHECK(!m.snapshot().active && resultShown(m));
     while(t<firstEnds+2000) step(m,100);
@@ -3205,4 +3527,95 @@ static void arcNeverGoesBack(float barAt,float dropTypicalMl,float scaleLostAtG)
   printf("the arc never goes back: 1 bar at %.0f s, loss %.0f ml, arc %d of %d at the stop: ok\n",barAt,lossMost,last,ARC_SEGMENTS);
 }
 
-int main(){ selectButton(); SPI.hook=answer; probeAt(93.0); scenario(); water(); selectRefused(); autoSave(); noWater(); temperatureError(); startup(); manualMode(); calibration(); flushCutsSettle(); journalDelayBounded(); flashFailureRetried(); turnOverResult(); startButton(); journal(); coldBoiler(); remoteSettings(); bootLog(); steaming(); steamTimeout(); steamSwitch(); flashOutsideExtraction(); flashOfManyExtractions(); flowSensorEveryPass(); stopDelay(); weighed(); weighedArc(); standby(); boilerOff(); overpressure(); profiles(); ownValuesAndCycle(); manualAndTime(); pressureCalibration(); opvSeries(); valveByHand(); settingsNavigation(); holdArc(); tare(); startOnTare(); writesBeforeThePump(); calWithdrawnThenValidated(); calWithdrawnValidatedAtNextStart(); weightWithoutOffer(); scaleBattery(); regulationGrid(); pumpPassesCounted(); journalAndScreenApart(); slowPassJournaled(); screenOffNever(); journalNotified(); settledShownThenWritten(); journalKeepsItsSettings(); modesFollowed(); draftAndInForce(); startsSeen(); requestOrder(); gesturesOnSnapshot(); snapshot(); consoleOnSnapshot(); calibrationAtStart(); calibrationLinesWait(); consolePassBudget(); outputsAndStarts(); journalSentWhileWritten(); resultGraph(); graphWithoutArc(false); graphWithoutArc(true); arcNeverGoesBack(23,-1,0); arcNeverGoesBack(23,12,0); arcNeverGoesBack(12,12,0); arcNeverGoesBack(8,-1,32); printf(fails?"%d FAIL\n":"ALL OK\n",fails); return fails!=0; }
+// The water level sensor of the tank shares the bus of the dimmer: one transaction per pass in all, and it is asked at rest only
+static void waterLevel(){
+  memset(EEPROM.mem,0xFF,sizeof(EEPROM.mem)); SettingsStore st; st.load(); SAVE(st,preinfusion,0); SAVE(st,preinfusionWait,0);
+  probeAt(93); Serial.in.clear(); Serial.out.clear(); stubDimmer=StubDimmer(); stubWaterSensor=StubWaterSensor(); stubWaterSensor.present=true;
+  CoffeeMachine m; t+=1000; m.begin();
+  unsigned most=0;
+  auto pass=[&]{ const unsigned before=stubDimmer.transactions+stubWaterSensor.transactions; t+=5; m.update(); most=max(most,stubDimmer.transactions+stubWaterSensor.transactions-before); };
+  CHECK(!m.snapshot().waterSensor && m.snapshot().waterPercent==-1);
+  for(int i=0;i<4000;i++) pass();
+  CHECK(m.snapshot().waterSensor && m.snapshot().waterPercent==50 && stubDimmer.transactions>50 && stubWaterSensor.measurements>=9);
+
+  // water runs: the sensor is left alone, its level stays; then it is asked again
+  startFlush(m); pass(); const unsigned asked=stubWaterSensor.transactions; stubWaterSensor.micrometres=250000;
+  for(int i=0;i<2000 && m.snapshot().active;i++){ pass(); if(m.snapshot().active) CHECK(stubWaterSensor.transactions==asked && m.snapshot().waterPercent==50); }
+  CHECK(!m.snapshot().active);
+  for(int i=0;i<4000;i++) pass();
+  CHECK(m.snapshot().waterPercent==0 && most==1);
+
+  // 0 %: the drop blinks as for the no-water error, without that error
+  CHECK(dropBlinking(screenOf(m)) && !m.snapshot().noWaterError);
+  unsigned long hidden=0, shown=0;
+  for(int i=0;i<400 && !shown;i++){ calls.clear(); pass(); if(has("drop(0,0,2,0)")) hidden=t; else if(hidden && has("drop(0,1,2,0)")) shown=t; }   // (2: the drop that fills, by default)
+  CHECK(hidden && shown-hidden==DROP_BLINK_MS);
+  // and the pump is refused, whatever the user asks: an extraction of any profile, a flush, a warm up. The drop goes on blinking.
+  auto level=[&](long um){ stubWaterSensor.micrometres=um; for(int i=0;i<4000;i++) pass(); };
+  auto refused=[&](const char*what){ bool ran=false; for(int i=0;i<100;i++){ pass(); ran=ran || m.snapshot().active || PUMPON; }
+    if(ran) printf("started on an empty tank: %s\n",what); CHECK(!ran && !m.snapshot().noWaterError && dropBlinking(screenOf(m))); };
+  // accepted: the pump runs in the very pass of the push. Then it is stopped, and the water of the stop is counted.
+  auto accepted=[&](const char*what){ if(!(extractionOf(m).isActive() && PUMPON)) printf("refused: %s\n",what); CHECK(extractionOf(m).isActive() && PUMPON);
+    pass(); pressStart(m); for(int i=0;i<4000;i++) pass(); CHECK(!m.snapshot().active && !PUMPON); };
+  const Settings before=controlOf(m).settings();
+  for(int p=0;p<profileCount();p++){
+    Settings s=before; s.switchProfile(p); controlOf(m).settingsValidated(s);
+    pressStart(m); refused("extraction");
+  }
+  controlOf(m).settingsValidated(before);
+  pushSelect(m,PUSH_SHORT); refused("flush"); pushSelect(m,PUSH_LONG); refused("warm up");
+  // 1 %: all of them start again (one point more than what is shown is ignored: the level comes from above)
+  level(240000); level(248000); CHECK(m.snapshot().waterPercent==1);
+  pressStart(m); accepted("extraction, 1 %"); pushSelect(m,PUSH_SHORT); accepted("flush, 1 %"); pushSelect(m,PUSH_LONG); accepted("warm up, 1 %");
+  // a sensor that read 0 % and is lost, or no sensor at all: nothing is refused
+  level(250000); CHECK(m.snapshot().waterPercent==0);
+  stubWaterSensor.present=false; for(int i=0;i<20000;i++) pass();
+  CHECK(m.snapshot().waterPercent==-1);
+  pressStart(m); accepted("extraction, sensor lost"); pushSelect(m,PUSH_SHORT); accepted("flush, sensor lost"); pushSelect(m,PUSH_LONG); accepted("warm up, sensor lost");
+  stubWaterSensor.present=true; for(int i=0;i<20000;i++) pass(); CHECK(m.snapshot().waterPercent==0);
+
+  // the steaming mode is refused at 0 %; the switch left closed starts nothing when water is added, it has to be moved again
+  auto turnSwitch=[&](bool closed){ pins[PIN_STEAM_SWITCH]=closed?0:1; for(int i=0;i<40;i++) pass(); };
+  const float brewing=heaterSetpoint(m);
+  turnSwitch(true); refused("steaming"); CHECK(!m.snapshot().steaming && heaterSetpoint(m)==brewing);
+  level(150000); CHECK(m.snapshot().waterPercent==50 && !m.snapshot().steaming && heaterSetpoint(m)==brewing);
+  turnSwitch(false); CHECK(!m.snapshot().cooldown && !PUMPON);
+  turnSwitch(true); CHECK(m.snapshot().steaming && heaterSetpoint(m)>brewing);
+  // the level is read in the steaming mode: the tank gets empty meanwhile, the mode goes on, and it is left without a cooldown. The boiler
+  // cools by itself: no pump, no valve, no heat, the model goes on; the brewing screen shows the drop
+  probeAt(140); level(250000); CHECK(m.snapshot().waterPercent==0 && m.snapshot().steaming);
+  turnSwitch(false); refused("cooldown");
+  CHECK(!m.snapshot().steaming && !m.snapshot().cooldown && !screenOf(m).coolingDown() && heaterSetpoint(m)==brewing);
+  bool heat=false, water=false; for(int i=0;i<20000;i++){ pass(); heat=heat||HEATERON; water=water||PUMPON||pins[PIN_VALVE_RELAY]; }
+  CHECK(!heat && !water);
+  probeAt(brewing-20); for(int i=0;i<4000 && !HEATERON;i++) pass(); CHECK(HEATERON);   // cool again: it heats as usual
+  // the timeout of the mode: the same, and the machine does not fall asleep right behind it
+  level(150000); turnSwitch(true); CHECK(m.snapshot().steaming); probeAt(140); level(250000);
+  mutableInForce(m).standbyMinutes=3; water=false;
+  for(unsigned long i=0;i<STEAM_TIMEOUT_MINUTES*60000UL/5 && m.snapshot().steaming;i++){ pass(); water=water||PUMPON; }
+  for(int i=0;i<400;i++){ pass(); water=water||PUMPON; }
+  CHECK(!m.snapshot().steaming && !m.snapshot().cooldown && !m.snapshot().standby && !water && dropBlinking(screenOf(m)));
+  mutableInForce(m).standbyMinutes=before.standbyMinutes; probeAt(93);
+  // with water, or without the sensor, the cooldown comes as before
+  turnSwitch(false); level(150000); turnSwitch(true); probeAt(140); for(int i=0;i<1000;i++) pass(); turnSwitch(false); CHECK(m.snapshot().cooldown && PUMPON);
+  pressStart(m); for(int i=0;i<10;i++) pass(); CHECK(!m.snapshot().cooldown);
+  stubWaterSensor.present=false; for(int i=0;i<20000;i++) pass(); CHECK(m.snapshot().waterPercent==-1);
+  turnSwitch(true); CHECK(m.snapshot().steaming); turnSwitch(false); CHECK(m.snapshot().cooldown && PUMPON);
+  pressStart(m); probeAt(93); stubWaterSensor.present=true; stubWaterSensor.micrometres=250000; for(int i=0;i<20000;i++) pass();
+  CHECK(m.snapshot().waterPercent==0);
+  // the tank is filled: the drop stays on, with its level
+  stubWaterSensor.micrometres=90000; calls.clear(); for(int i=0;i<4000;i++) pass();
+  CHECK(!dropBlinking(screenOf(m)) && has(("drop(0,1,2,"+std::to_string(dropWaterRows(80))+")").c_str()));
+  calls.clear(); Serial.in="s waterlook 1\n"; for(int i=0;i<40;i++) pass(); CHECK(has("drop(0,1,1,80)"));   // the number is the option
+  stubWaterSensor.micrometres=250000; for(int i=0;i<4000;i++) pass();
+
+  // the command l
+  Serial.out.clear(); Serial.in="l"; pass(); CHECK(Serial.out.find("WATER sensor 1 | level 0 % | distance 250 mm, last 250 mm | readings ")!=std::string::npos);
+  // its settings: listed now that it is there, and the level follows a change of the distances at once
+  Serial.out.clear(); Serial.in="s\n"; for(int i=0;i<40;i++) pass(); CHECK(Serial.out.find("SET tankempty 250 ")!=std::string::npos);
+  Serial.in="s tankempty 450\n"; for(int i=0;i<40;i++) pass(); CHECK(Serial.out.find("OK tankempty 450\n")!=std::string::npos && m.snapshot().waterPercent==50);
+  stubWaterSensor=StubWaterSensor(); Serial.out.clear();
+  printf("water level: ok\n");
+}
+
+int main(){ selectButton(); SPI.hook=answer; probeAt(93.0); waterLevel(); scenario(); water(); selectRefused(); autoSave(); noWater(); temperatureError(); startup(); manualMode(); calibration(); flushCutsSettle(); journalDelayBounded(); flashFailureRetried(); turnOverResult(); startButton(); journal(); coldBoiler(); remoteSettings(); bootLog(); steaming(); steamTimeout(); steamSwitch(); flashOutsideExtraction(); flashOfManyExtractions(); flowSensorEveryPass(); stopDelay(); weighed(); unitAfterResult(true); unitAfterResult(false); weighedArc(); standby(); boilerOff(); overpressure(); profiles(); ownValuesAndCycle(); manualAndTime(); pressureCalibration(); opvSeries(); valveByHand(); settingsNavigation(); holdArc(); settingsRing(); tare(); startOnTare(); writesBeforeThePump(); calWithdrawnThenValidated(); calWithdrawnValidatedAtNextStart(); weightWithoutOffer(); scaleBattery(); regulationGrid(); pumpPassesCounted(); journalAndScreenApart(); slowPassJournaled(); screenOffNever(); journalNotified(); settledShownThenWritten(); journalKeepsItsSettings(); modesFollowed(); draftAndInForce(); startsSeen(); requestOrder(); gesturesOnSnapshot(); snapshot(); consoleOnSnapshot(); calibrationAtStart(); calibrationLinesWait(); consolePassBudget(); outputsAndStarts(); journalSentWhileWritten(); resultGraph(); setpointUnderGraph(); pastCoffees(); graphWithoutArc(false); graphWithoutArc(true); arcNeverGoesBack(23,-1,0); arcNeverGoesBack(23,12,0); arcNeverGoesBack(12,12,0); arcNeverGoesBack(8,-1,32); printf(fails?"%d FAIL\n":"ALL OK\n",fails); return fails!=0; }

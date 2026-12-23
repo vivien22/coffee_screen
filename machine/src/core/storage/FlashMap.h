@@ -9,8 +9,8 @@
     block 0     0 .. 16       the log of the restarts (storage/BootLog.h), written once per start
                 17 .. 21      free
                 22 .. 23      the address of the newest curve (the head of the chain, storage/Journal.h)
-                24 .. 974     the journal: its next slot, then its entries, one written per extraction
-                975 .. 1023   free
+                24 .. 1004    the journal: its next slot, then its entries, one written per extraction
+                1005 .. 1023  free
     block 1     1024 .. 1151  what the machine LEARNED (storage/SettingsStore.h), written after an extraction
     blocks 1-7  1152 .. 8063  the curves of the journal, a ring: a block is written once in several extractions
     block 7     8064 .. 8191  the SETTINGS (storage/SettingsStore.h), written when one is changed

@@ -212,7 +212,8 @@ class ExtractionController {
 
     // Values of the current (or last) extraction, final from the end of RUNNING. The duration is
     // counted from the push that started the extraction, so it includes the pre-infusion.
-    uint16_t volumeMl() const { return outcome_.volumeMl; }
+    uint16_t volumeTenths() const { return outcome_.tenths(); }   // the volume in the cup, or its weight (weighed())
+    uint16_t volumeMl() const { return outcome_.wholeMl(); }   // the same, whole
     uint16_t durationSeconds() const { return outcome_.durationSeconds; }
 
     // Seconds left in the timed phase in progress, rounded up (5, 4, 3, 2, 1), updated by
@@ -311,8 +312,6 @@ class ExtractionController {
     // The phase of the profile in progress, and the time in it (the pauses not counted)
     const ProfilePhase &phase() const { return profile_.phases[phaseIndex_]; }
     uint32_t phaseMs(uint32_t now) const { return (uint32_t)(now - phaseStartedAt_); }
-    // The extraction runs the AUTO profile of the menu (its stop delay is not learned under a flow limit, see finish())
-    bool autoProfile() const;
 
     // The state that shows the phase `index` of the profile, and the entry into it (the pump and the valve are set)
     ExtractionState stateOfPhase(uint8_t index) const;
@@ -326,7 +325,7 @@ class ExtractionController {
     void enterPhase(ExtractionState phase, uint32_t now);
 
     // Volume in the cup from the Volume, >= 0 (also keeps In - Out in the outcome)
-    uint16_t cupVolumeMl();
+    float cupVolumeMl();
 
     // The water of the warm up counted so far (OnDemandWater.h): what ends it (update()), what its ring shows and what WaterEnd
     // predicts from

@@ -12,7 +12,11 @@
 
 // ---------- Parameters (limits and defaults of the settings) ----------
 #define VALUE_MIN            0
-#define TEMPERATURE_MAX      150     // up to the steaming temperature (140-145 degrees C): set by hand when needed
+#define TEMPERATURE_MAX      150     // the steaming temperature (140-145 degrees C, set by hand)
+// The temperature of the coffee is set between these two (decided by the user 2026-12-23). In the data flash a value out of them, as any
+// setting out of its limits, takes its default; the console refuses it.
+#define BREWING_TEMPERATURE_MIN  85
+#define BREWING_TEMPERATURE_MAX  100
 // The digits of a value have a fixed width (see Display.cpp): the volume has 2 digits at most, and the values
 // shown next to a tag in the duration field (WAIT, FLUSH) 1 digit, so that nothing leaves the round screen or
 // overlaps the tag.
@@ -206,6 +210,9 @@
 // CURVE_SAMPLES of them (90 s: an extraction lasts 40 to 50 s with its pre-infusion; a longer one is recorded up to 90 s).
 #define CURVE_SAMPLE_MS              500UL
 #define CURVE_SAMPLES                180
+// The past coffees shown again at rest (asked by the user 2026-12-23): an extraction shorter than this is no coffee to look at (a false
+// start, a push by mistake), it is not in their list
+#define PAST_COFFEE_MIN_SECONDS      10
 // 0 = the curve stops with the extraction, once its values are final (a few seconds after the stop of the pump).
 // 1 = made for the model of the boiler: it goes on up to CURVE_SAMPLES (90 s), to record how the temperature comes back; a flush
 // made meanwhile is in it. That curve is written when it is full, or at the next start; a machine switched off before loses it
@@ -302,6 +309,24 @@
 #define DIMMER_RESET_EVERY_MS             10000UL// a module that answers 0 Hz (it started before the mains) is reset at most this often
 #define DIMMER_RESET_WAIT_MS              3000UL // nothing is sent this long after a reset (the module restarts and measures the mains)
 
+// ---------- Water level of the tank (I2C, see drivers/WaterLevel.h) ----------
+#define WATER_LEVEL_PERIOD_MS             2000UL // between two measurements, at rest only
+#define WATER_LEVEL_MEASURE_MS            200UL  // between the order of a measurement and the read of its distance (the time of the maker's example)
+#define WATER_LEVEL_DETECT_TRIES          3      // measurements asked at the start before the sensor is taken as absent, for good
+#define WATER_LEVEL_LOST                  3      // that many measurements in a row without a distance: the level is not known
+#define WATER_LEVEL_MIN_MM                20     // the range of the sensor (2 to 450 cm): out of it, no echo
+#define WATER_LEVEL_MAX_MM                4500
+#define WATER_LEVEL_MEDIAN                5      // the distance is the median of that many: one bad echo, or two, change nothing (WaterLevel::measured())
+#define WATER_LEVEL_STEP_PERCENT          1      // a change of the level this small is the tremble of the sensor, +-2 % (WaterLevel::percent())
+// Two settings of the phone (Settings::tankFullMm, tankEmptyMm): their defaults, given by the user 2026-12-23 as approximate, and their
+// limits, apart from each other so that "full" is always nearer than "empty".
+#define WATER_LEVEL_FULL_MM               50     // from the sensor to the water, the tank full...
+#define WATER_LEVEL_FULL_MIN_MM           20
+#define WATER_LEVEL_FULL_MAX_MM           150
+#define WATER_LEVEL_EMPTY_MM              250    // ...and at 0 %, with a margin: the tank is not quite empty
+#define WATER_LEVEL_EMPTY_MIN_MM          160
+#define WATER_LEVEL_EMPTY_MAX_MM          450
+
 // ---------- Pressure transducer (PIN_PRESSURE, see drivers/PressureSensor.h) ----------
 // G1/4, 5 V, 0.5 to 4.5 V for 0 to 12 bar, mounted between the pump and the boiler. It is fed by the same 5 V as the Nano (its 5V
 // pin), which is also the reference of the ADC: the reading is a RATIO of the supply, so a change of the 5 V cancels out.
@@ -324,11 +349,11 @@
 #define PRESSURE_FAULT_WINDOWS        5         // that many windows in a row (100 ms) make a fault of the sensor
 // Overpressure (asked by the user 2026-12-06): the transducer is rated 12 bar and the pump can give much more. Over the range
 // (PRESSURE_FAULT_HIGH_RATIO) while the pump runs counts too (PressureSensor::saturated()). That many windows in a
-// row at or over PRESSURE_MAX_BAR (60 ms: not a single spike) stop the pump EVERYWHERE (extraction, MANUAL, flush, warm up, cooldown)
-// with the error of the no-water safety (the drop blinks), but only a reboot clears it; it is written in the journal (OVERPRESSURE).
+// row at or over PRESSURE_MAX_BAR (100 ms: a short peak is tolerated) stop the pump EVERYWHERE (extraction, MANUAL, flush, warm up,
+// cooldown) with the error of the no-water safety (the drop blinks), but only a reboot clears it; it is written in the journal (OVERPRESSURE).
 // The 20 ms windows are compared, not the filtered pressure (the filter overshoots the end of a ramp a little).
 #define PRESSURE_MAX_BAR              12.0f     // the top of the range of the transducer (asked by the user 2026-12-11)
-#define PRESSURE_MAX_WINDOWS          3
+#define PRESSURE_MAX_WINDOWS          5         // (asked by the user 2026-12-23, 3 before: the machine locked during a cooldown)
 // The Kalman filter (drivers/PressureFilter.h). RETUNED on the machine 2026-12-11 (asked by the user) from "c filter": against the closed
 // valve the raw windows have only 8 mbar of noise (second differences), and the values of GaggiMate (R 0.01 / Q 0.5, kept at first as
 // settings proven elsewhere) assume 100 mbar: 138 ms behind on the rise (0.3 bar of mean error), for nothing. Replaying the recorded

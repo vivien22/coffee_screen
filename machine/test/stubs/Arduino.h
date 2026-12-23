@@ -57,7 +57,7 @@ struct SerialT {
 };
 extern SerialT Serial;
 
-// The pump dimmer behind src/hw/platform/DimmerBus.h (its functions are in ArduinoStubs.cpp): the registers of a DimmerLink at 50 Hz. A
+// The pump dimmer behind src/hw/platform/I2cBus.h (its functions are in ArduinoStubs.cpp): the registers of a DimmerLink at 50 Hz. A
 // read answers the register that was asked at the read before, as the real module does. Tests change the fields.
 struct StubDimmer {
   bool present = true;        // false: nothing is acknowledged (hung, no power)
@@ -71,6 +71,14 @@ struct StubDimmer {
   uint8_t asked = 0, askedBefore = 0;
 };
 extern StubDimmer stubDimmer;
+// The water level sensor of the tank on the same bus (I2C_ADDRESS_WATER_LEVEL): a measurement asked is what the next read gives. None by default.
+struct StubWaterSensor {
+  bool present = false;
+  uint32_t micrometres = 150000;
+  bool asked = false;         // a measurement was asked and not read yet
+  unsigned transactions = 0, measurements = 0;
+};
+extern StubWaterSensor stubWaterSensor;
 // The state of this stand-in (ArduinoStubs.cpp), driven by the tests
 extern unsigned long stubNow;   // what millis() returns
 extern unsigned long stubMillisStep;   // added to stubNow after each call of millis() (0: the clock only moves when the test moves it)
