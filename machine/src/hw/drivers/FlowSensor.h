@@ -36,6 +36,9 @@ public:
     float getVolumeIn() { return volumeIn_; }
     float getVolumeOut() { return volumeOut_; }
     float getNetVolume() { return volumeIn_ - volumeOut_; }   // inflow minus outflow
+    // How old these volumes are (ms): the time since update() last converted the pulses. A flow is a volume over the time
+    // between two such moments, not over the time between two readings.
+    uint32_t volumeAgeMs() { return millis() - lastUpdateAt_; }
 
     // The same at this very moment: the pulses counted since the last update() are added (that one is only up to date every
     // FLOW_UPDATE_MS). Used to stop the pump at the right volume.

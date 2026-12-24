@@ -295,6 +295,28 @@ int main() {
     CHECK(fabsf(p.previousHold().flowMlPerS() - 1.5f) < 0.02f && !p.previousHold().held());
   }
 
+  // The flow sensor counts its volumes every 250 ms or a little more, on its own clock: it drifts against the steps of the pump. A
+  // steady flow just as asked must read as that flow in every window of the limit, so the level never moves (with the time of the
+  // step, a window held 3 or 5 counts now and then, and the level moved by 2 to 3 %).
+  {
+    PumpController p{4, 16};
+    p.begin(); p.newExtraction(); p.newPhase();
+    const PumpCommand flow = command(PUMP_HOLD_FLOW, 2.0f);
+    uint32_t countedAt = 0;
+    p.beginRegulation(true, flow, measures(5.0f), 0);
+    const uint8_t start = p.level();
+    int moved = 0;
+    for (uint32_t now = 50; now <= 120000; now += 50) {
+      while (now - countedAt >= 251) countedAt += 251;                           // a sensor clock of 251 ms, not on the 50 ms grid
+      PumpMeasures m = measures(5.0f, true, countedAt * 0.002f, 0.0f);            // 2 ml/s, as counted then
+      m.volumeAgeMs = now - countedAt;
+      p.step(flow, m, now);
+      if (p.level() != start) moved++;
+    }
+    printf("steady flow, counts every 251 ms: level %u %%, moved in %d steps\n", p.level(), moved);
+    CHECK(start > 0 && moved == 0);
+  }
+
   printf(fails ? "%d FAILURES\n" : "ALL OK (pump controller)\n", fails);
   return fails != 0;
 }

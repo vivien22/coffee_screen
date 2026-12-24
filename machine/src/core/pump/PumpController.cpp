@@ -79,7 +79,8 @@ void PumpController::beginRegulation(bool valveOpen, const PumpCommand &command,
   const uint8_t levelNow = level_;   // the pump of the previous phase (0 at the start of the extraction)
   const float startLevel = levelNow > 0 ? (float)levelNow : -1.0f;
   const float flowStart = command.mode == PUMP_HOLD_FLOW ? command.setpoint : command.flowLimit;
-  flowLimit_.begin(flowStart > 0.0f ? flowStart : 1.0f, now, measures.inMl, startLevel);
+  const uint32_t volumeAt = now - measures.volumeAgeMs;   // the time of the volumes: see step()
+  flowLimit_.begin(flowStart > 0.0f ? flowStart : 1.0f, volumeAt, measures.inMl, startLevel);
 
   if (command.mode == PUMP_HOLD_MEASURED_FLOW) {
     if (constantFlowMlPerS_ == 0.0f) {
@@ -87,7 +88,7 @@ void PumpController::beginRegulation(bool valveOpen, const PumpCommand &command,
     }
     // From the level the pump has, but not over the one from which it changes the flow: from 100 % the flow would climb first
     const bool tooHigh = previousHold_.held() && startLevel > HELD_FLOW_START_LEVEL;
-    flowLimit_.begin(constantFlowMlPerS_, now, measuredFlowWaterMl(measures), tooHigh ? (float)HELD_FLOW_START_LEVEL : startLevel);
+    flowLimit_.begin(constantFlowMlPerS_, volumeAt, measuredFlowWaterMl(measures), tooHigh ? (float)HELD_FLOW_START_LEVEL : startLevel);
   }
 
   // The pressure: a pump that holds a pressure goes on from the level it has (or, when it was off, from the feedforward of its setpoint).
@@ -114,7 +115,7 @@ void PumpController::beginRegulation(bool valveOpen, const PumpCommand &command,
     }
     if (constantFlowMlPerS_ > 0.0f) {
       // After a pause: the flow measured well before it is held again, from the level of the limit (the pump was off)
-      flowLimit_.begin(constantFlowMlPerS_, now, measures.netMl, startLevel);
+      flowLimit_.begin(constantFlowMlPerS_, volumeAt, measures.netMl, startLevel);
       setPump(flowLimit_.level());
     } else {
       setPump(PUMP_LEVEL_FULL);   // the flow the pump gives at full power is measured first (stepConstantFlow())
@@ -142,12 +143,16 @@ void PumpController::step(const PumpCommand &command, const PumpMeasures &measur
   const float dt = (uint32_t)(now - lastControlAt_) / 1000.0f;
   lastControlAt_ = now;
 
+  // A flow is measured between two counts of the flow sensor (every FLOW_UPDATE_MS), so its clock is the time of the volumes, not the
+  // time of this step: a window of the flow limit then always holds a whole number of counts. With the time of the step it held 3, 4
+  // or 5 of them, and the flow read was up to 25 % off for a window.
+  const uint32_t volumeAt = now - measures.volumeAgeMs;
   uint8_t level;
   if (command.mode != PUMP_HOLD_PRESSURE) {
     // The lower of the level that holds the pressure limit and the one that holds the flow. While the first is the lower, the second does not
     // climb behind it: when the puck opens, the flow would stay over the one asked for a long time.
     const uint8_t pressureLevel = levelOfPressureLimit(command, measures, dt);
-    const uint8_t flowLevel = stepFlow(command, measures, now, pressureLevel >= flowLimit_.level());
+    const uint8_t flowLevel = stepFlow(command, measures, volumeAt, pressureLevel >= flowLimit_.level());
     level = flowLevel < pressureLevel ? flowLevel : pressureLevel;
   } else {
     lastPressureSetpoint_ = command.setpoint;
@@ -159,7 +164,7 @@ void PumpController::step(const PumpCommand &command, const PumpMeasures &measur
     }
     // The flow limit: the lower of the two levels
     if (command.flowLimit > 0.0f) {
-      const uint8_t flowLevel = flowLimit_.tick(now, measures.inMl);
+      const uint8_t flowLevel = flowLimit_.tick(volumeAt, measures.inMl);
       level = flowLevel < level ? flowLevel : level;
     }
   }
@@ -179,17 +184,17 @@ uint8_t PumpController::levelOfPressureLimit(const PumpCommand &command, const P
   return pumpLevelOfDrive(pressureControl_.step(command.pressureLimit, measures.pressureBar, measures.pressureRate, dtSeconds));
 }
 
-uint8_t PumpController::stepFlow(const PumpCommand &command, const PumpMeasures &measures, uint32_t now, bool mayClimb) {
+uint8_t PumpController::stepFlow(const PumpCommand &command, const PumpMeasures &measures, uint32_t volumeAt, bool mayClimb) {
   if (command.mode == PUMP_HOLD_CONSTANT_FLOW) {
-    return stepConstantFlow(command, measures.netMl, now, mayClimb);
+    return stepConstantFlow(command, measures.netMl, volumeAt, mayClimb);
   }
   if (command.mode == PUMP_HOLD_MEASURED_FLOW) {
     lastFlowSetpoint_ = constantFlowMlPerS_;
-    return flowLimit_.tick(now, measuredFlowWaterMl(measures), mayClimb);
+    return flowLimit_.tick(volumeAt, measuredFlowWaterMl(measures), mayClimb);
   }
   lastFlowSetpoint_ = command.setpoint;
   flowLimit_.setLimit(command.setpoint);
-  return flowLimit_.tick(now, measures.inMl, mayClimb);
+  return flowLimit_.tick(volumeAt, measures.inMl, mayClimb);
 }
 
 // A constant flow (the "Constant Flow" profile, asked by the user 2026-12-08). The flow through the puck is In - Out: the water that
@@ -198,9 +203,9 @@ uint8_t PumpController::stepFlow(const PumpCommand &command, const PumpMeasures 
 // straight to CONSTANT_FLOW_START_LEVEL (above it the level hardly changes the flow) and the measured flow is a
 // ceiling held by FlowLimit on In - Out: when the puck erodes and resists less, the flow would rise and the level of the pump is lowered
 // (the pressure drops, the OPV closes first); under it the level climbs back up to 100 %.
-uint8_t PumpController::stepConstantFlow(const PumpCommand &command, float netMl, uint32_t now, bool mayClimb) {
+uint8_t PumpController::stepConstantFlow(const PumpCommand &command, float netMl, uint32_t volumeAt, bool mayClimb) {
   if (constantFlowMlPerS_ > 0.0f) {
-    return flowLimit_.tick(now, netMl, mayClimb);
+    return flowLimit_.tick(volumeAt, netMl, mayClimb);
   }
 
   if ((uint32_t)(command.phaseMs - constantFlowSettleFromMs_) < CONSTANT_FLOW_SETTLE_MS) {
@@ -208,10 +213,10 @@ uint8_t PumpController::stepConstantFlow(const PumpCommand &command, float netMl
   }
   if (constantFlowStartMl_ < 0.0f) {
     constantFlowStartMl_ = netMl;
-    constantFlowStartAt_ = now;
+    constantFlowStartAt_ = volumeAt;
     return PUMP_LEVEL_FULL;
   }
-  const uint32_t measured = (uint32_t)(now - constantFlowStartAt_);
+  const uint32_t measured = (uint32_t)(volumeAt - constantFlowStartAt_);
   if (measured < CONSTANT_FLOW_MEASURE_MS) {
     return PUMP_LEVEL_FULL;
   }
@@ -227,6 +232,6 @@ uint8_t PumpController::stepConstantFlow(const PumpCommand &command, float netMl
   constantFlowMlPerS_ = flow;
   constantFlowMeasuredAtMs_ = command.phaseMs;
   lastFlowSetpoint_ = flow;   // a flow phase after it that is not adaptive starts from it
-  flowLimit_.begin(flow, now, netMl, (float)CONSTANT_FLOW_START_LEVEL);
-  return flowLimit_.tick(now, netMl);
+  flowLimit_.begin(flow, volumeAt, netMl, (float)CONSTANT_FLOW_START_LEVEL);
+  return flowLimit_.tick(volumeAt, netMl);
 }

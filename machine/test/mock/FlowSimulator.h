@@ -53,6 +53,7 @@ class FlowSimulator {
     float getVolumeIn() { return volumeIn_; }
     float getVolumeOut() { return volumeOut_; }
     float getNetVolume() { return volumeIn_ - volumeOut_; }
+    uint32_t volumeAgeMs() { return millis() - lastUpdateAt_; }   // as the real sensor
     float getNetVolumeLive() { return getNetVolume(); }   // no pulses here: the same
 
   private:

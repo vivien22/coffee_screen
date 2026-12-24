@@ -42,6 +42,7 @@ struct PumpMeasures {
   float inMl;            // water that entered the boiler
   float netMl;           // In - Out
   float netMlPerS;       // the flow In - Out now
+  uint32_t volumeAgeMs;  // how old inMl and netMl are: the flow sensor counts them every FLOW_UPDATE_MS only
 };
 
 class PumpController {
@@ -96,13 +97,14 @@ class PumpController {
     void setValve(bool open);
     // The level that holds the pressure limit of the command; full without a limit, or without a pressure that can be trusted
     uint8_t levelOfPressureLimit(const PumpCommand &command, const PumpMeasures &measures, float dtSeconds);
-    // A step of a pump that holds a flow (every mode but PUMP_HOLD_PRESSURE): its level, the pressure limit apart. mayClimb: see FlowLimit
-    uint8_t stepFlow(const PumpCommand &command, const PumpMeasures &measures, uint32_t now, bool mayClimb);
+    // A step of a pump that holds a flow (every mode but PUMP_HOLD_PRESSURE): its level, the pressure limit apart. mayClimb: see FlowLimit.
+    // volumeAt: the time of the volumes of the measures (see step())
+    uint8_t stepFlow(const PumpCommand &command, const PumpMeasures &measures, uint32_t volumeAt, bool mayClimb);
     // PUMP_HOLD_MEASURED_FLOW: the flow it holds, from what the phase before held, and the water that is compared with it
     void takeMeasuredFlow();
     float measuredFlowWaterMl(const PumpMeasures &measures) const { return previousHold_.held() ? measures.netMl : measures.inMl; }
     // A step of PUMP_HOLD_CONSTANT_FLOW: full pump, the measure, then the ceiling. Returns the level of the pump.
-    uint8_t stepConstantFlow(const PumpCommand &command, float netMl, uint32_t now, bool mayClimb);
+    uint8_t stepConstantFlow(const PumpCommand &command, float netMl, uint32_t volumeAt, bool mayClimb);
 
     DigitalOutput pump_;                // the SSR of the pump, active high
     DigitalOutput valve_;               // the relay of the 3-way valve, active high
