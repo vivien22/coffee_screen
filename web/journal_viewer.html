@@ -205,6 +205,7 @@ button.icon { border: 0; background: none; padding: 4px 9px; color: var(--muted)
         <li>At the root, run <code>sh tools/check.sh</code>, then flash the machine.</li>
       </ol>
       <p><b>Chart.</b> Every phase at its longest. Dashed end with ◂: it may end earlier, on a condition. "no limit": no duration, drawn with 30 s. Dashed line: a limit. A ramp from the measured value starts from a guess of it.</p>
+      <p><b>Flow of the phase before</b> (<code>"flow": -1</code>, "maintain flow" of GaggiMate), after a phase that holds a pressure only. The flow <b>through the puck</b> at the end of that phase is held (on a GaggiMate it is the flow of the pump), 0.5 ml/s at least. If its pressure was not held (more than 0.5 bar under), 2.2 ml/s of the pump are held instead.</p>
       <p><b>End of a phase.</b> Its longest duration, or the first condition reached. The volume in the cup ends the whole extraction; its value is only the default of the setting "volume", which replaces it.</p>
       <p><b>Settings of the menu</b> (in More). The pre-infusion (volume, Off, Auto), its pump level and timeout, the wait, the flow limit and the pressure held that are set on the machine replace those of the phases, which are only their defaults.</p>
       <p><b>Out of the list.</b> Converted, but nothing on the machine starts it today.</p>
@@ -921,7 +922,7 @@ $("choose").addEventListener("click", async () => {
 const PROFILE_LIMITS = { phases: 9, targets: 3, slot: 8, shortName: 11, bar: 11, seconds: 600 };
 const EXTRACTION_MAX_S = 120;   // DURATION_MAX of the firmware: an error after that
 const OPEN_PHASE_S = 30;        // how long a phase without a duration is drawn
-const PUMP_MODES = { level: "Power (%)", pressure: "Pressure (bar)", flow: "Flow (ml/s)", "constant-flow": "Constant flow (measured)" };
+const PUMP_MODES = { level: "Power (%)", pressure: "Pressure (bar)", flow: "Flow (ml/s)", "held-flow": "Flow of the phase before", "constant-flow": "Constant flow (measured)" };
 const PHASE_KINDS = { preinfusion: "Pre-infusion", brew: "Extraction" };
 const RAMPS = { instant: "None (at once)", linear: "Linear", "ease-in": "Ease in", "ease-out": "Ease out", "ease-in-out": "Ease in and out" };
 const TARGET_TYPES = { pumped: ["Water pumped in the phase", "ml"], volumetric: ["Volume in the cup", "ml"], pressure: ["Pressure", "bar"], flow: ["Flow In - Out", "ml/s"] };
@@ -934,7 +935,9 @@ const PROFILE_KEYS = {
 };
 
 const isObject = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
-const pumpMode = (phase) => (isObject(phase.pump) ? phase.pump.target : "level");
+// "held-flow" is not a target of the JSON: it is a flow of -1 (GaggiMate: "maintain flow")
+const isHeldFlow = (pump) => pump.target === "flow" && pump.flow === -1;
+const pumpMode = (phase) => (!isObject(phase.pump) ? "level" : isHeldFlow(phase.pump) ? "held-flow" : phase.pump.target);
 const pumpRuns = (phase) => isObject(phase.pump) || phase.pump > 0;
 const rampSeconds = (phase) => { const r = phase.transition || {}; return (r.type || "instant") === "instant" ? 0 : +r.duration || 0; };
 // The text the converter keeps: the accents removed (the font of the screen has none)
@@ -1021,13 +1024,13 @@ function checkProfile(p, known = []) {
 
   // ---- its phases
   if (p.phases.length < 1 || p.phases.length > L.phases) error("phases", `${p.phases.length} phases: 1 to ${L.phases} are possible`);
-  p.phases.forEach((phase, i) => checkPhase(phase, `phases.${i}`, i === p.phases.length - 1));
+  p.phases.forEach((phase, i) => checkPhase(phase, `phases.${i}`, i === p.phases.length - 1, p.phases[i - 1]));
   const longest = p.phases.reduce((sum, phase) => sum + (+phase.duration || 0), 0);
   if (longest > EXTRACTION_MAX_S) warn("phases", `the phases last up to ${longest} s: the machine stops with an error after ${EXTRACTION_MAX_S} s`);
   if (p.menu) checkMenu();
   return found;
 
-  function checkPhase(phase, at, last) {
+  function checkPhase(phase, at, last, before) {
     const targets = phase.targets || [], ramp = phase.transition || {}, mode = pumpMode(phase);
     keys(at, phase, "phase");
     if (typeof phase.name !== "string") error(`${at}.name`, "a name is needed");
@@ -1043,6 +1046,7 @@ function checkProfile(p, known = []) {
     }
 
     checkPump(phase.pump, `${at}.pump`, mode);
+    if (mode === "held-flow" && !(before && pumpMode(before) === "pressure")) error(`${at}.pump.target`, "holds the flow of the phase before, which must be a phase that holds a pressure");
 
     keys(`${at}.transition.type`, ramp, "transition");
     if (!Object.hasOwn(RAMPS, ramp.type === undefined ? "instant" : ramp.type)) error(`${at}.transition.type`, `"${ramp.type}" is not supported`);
@@ -1062,9 +1066,9 @@ function checkProfile(p, known = []) {
       return;
     }
     keys(at + ".target", pump, "pump");
-    if (mode === "level" || !Object.hasOwn(PUMP_MODES, mode)) { error(at + ".target", `the pump "${mode}" is not supported`); return; }
+    if (pump.target === "level" || pump.target === "held-flow" || !Object.hasOwn(PUMP_MODES, mode)) { error(at + ".target", `the pump "${mode}" is not supported`); return; }
     const pressure = pump.pressure === undefined ? 0 : number(`${at}.pressure`, pump.pressure, 0, L.bar);
-    const flow = pump.flow === undefined ? 0 : number(`${at}.flow`, pump.flow, 0, Infinity);
+    const flow = pump.flow === undefined || mode === "held-flow" ? 0 : number(`${at}.flow`, pump.flow, 0, Infinity);
     if (mode === "pressure" && pressure === 0) warn(`${at}.pressure`, "a setpoint of 0 bar");
     if (mode === "flow" && flow !== null && flow < 0.5) warn(`${at}.flow`, "under 0.5 ml/s the machine may take it for a lack of water, and pause");
   }
@@ -1183,7 +1187,7 @@ function phaseEditor(phase, i) {
   if (mode === "pressure") does += numberField(`${at}.pump.pressure`, "bar", pump.pressure) + optionalField(`${at}.pump.flow`, "At most (ml/s)", pump.flow, 3, "flow limit");
   if (mode === "flow") does += numberField(`${at}.pump.flow`, "ml/s", pump.flow);
   if (mode === "constant-flow") does += optionalField(`${at}.pump.flow`, "At most (ml/s)", pump.flow, 3, "highest flow");
-  if (mode === "flow" || mode === "constant-flow") does += optionalField(`${at}.pump.pressure`, "At most (bar)", pump.pressure, 9, "pressure limit");
+  if (["flow", "held-flow", "constant-flow"].includes(mode)) does += optionalField(`${at}.pump.pressure`, "At most (bar)", pump.pressure, 9, "pressure limit");
   if (mode === "pressure" || mode === "flow") {
     if ((ramp.type || "instant") === "instant") does += fieldBox(`${at}.transition`, "&nbsp;", `<button class="link" data-do="ramp" data-i="${i}">+ ramp</button>`);
     else {
@@ -1219,7 +1223,7 @@ function profileChart(p, W) {
   const steps = profileTimeline(p), end = Math.max(1, ...steps.map((s) => s.to)), left = 34, right = 8, top = 34, gap = 26;
   const uses = (mode) => steps.some((s) => s.mode === mode || (s.limit > 0 && s.limitOf === mode));
   const bands = [["pressure", "bar", "var(--pressure)", 12], ["flow", "ml/s", "var(--flowin)", 0], ["level", "% of the pump", "var(--pump)", 100]]
-    .filter(([mode]) => uses(mode) || (mode === "flow" && uses("constant-flow")));
+    .filter(([mode]) => uses(mode) || (mode === "flow" && (uses("constant-flow") || uses("held-flow"))));
   const hBand = [0, 170, 115, 80][bands.length];   // about the same height, whatever the number of bands
   const bottom = top + bands.length * (hBand + gap) - gap, x = (t) => left + (t / end) * (W - left - right);
   const tick = [1, 2, 5, 10, 15, 20, 30, 60, 120, 300, 600].find((s) => end / s <= W / 60) || 1200;
@@ -1240,6 +1244,10 @@ function profileChart(p, W) {
       }
       if (q.limitOf === mode && q.limit > 0) s += `<line x1="${x(q.from)}" x2="${x(q.to)}" y1="${y(q.limit)}" y2="${y(q.limit)}" stroke="var(--muted)" stroke-width="1.5" stroke-dasharray="6 4"/>`;
       if (mode === "flow" && q.mode === "constant-flow") s += `<text x="${x((q.from + q.to) / 2)}" y="${base - hBand / 2 - 5}" text-anchor="middle">measured, then held</text>`;
+      if (mode === "flow" && q.mode === "held-flow") {
+        const words = "held: measured at the end of the previous phase", room = (x(q.to) - x(q.from)) / 6.4;
+        s += `<text x="${x((q.from + q.to) / 2)}" y="${base - hBand / 2 - 5}" text-anchor="middle">${words.length < room ? words : "held"}</text>`;
+      }
     }
   });
   // the phases: their number and name as far as there is room, their end; all of it in the tooltip
@@ -1257,7 +1265,7 @@ function profileChart(p, W) {
 function phaseSetpoint(phase) {
   const mode = pumpMode(phase), pump = phase.pump, closed = phase.valve ? "" : ", valve closed";
   if (mode === "level") return (pump > 0 ? `pump at ${pump} %` : "pump off") + closed;
-  const main = mode === "pressure" ? `${pump.pressure ?? 0} bar` : mode === "flow" ? `${pump.flow ?? 0} ml/s` : "constant flow";
+  const main = mode === "pressure" ? `${pump.pressure ?? 0} bar` : mode === "flow" ? `${pump.flow ?? 0} ml/s` : mode === "held-flow" ? "flow held: measured at the end of the previous phase" : "constant flow";
   const limits = (mode !== "pressure" && pump.pressure > 0 ? `, ${pump.pressure} bar at most` : "") + (mode !== "flow" && pump.flow > 0 ? `, ${pump.flow} ml/s at most` : "");
   return main + limits + closed;
 }
@@ -1355,7 +1363,7 @@ function profileTyped(ev) {
   const input = ev.target, { at, kind } = input.dataset;
   if (!at) return;
   if (kind === "pump") {   // another kind of pump: its values have another meaning, so they start again
-    const pumps = { level: 100, pressure: { target: "pressure", pressure: 9, flow: 0 }, flow: { target: "flow", pressure: 9, flow: 2 }, "constant-flow": { target: "constant-flow", flow: 0, pressure: 0 } };
+    const pumps = { level: 100, pressure: { target: "pressure", pressure: 9, flow: 0 }, flow: { target: "flow", pressure: 9, flow: 2 }, "held-flow": { target: "flow", pressure: 9, flow: -1 }, "constant-flow": { target: "constant-flow", flow: 0, pressure: 0 } };
     const phase = edited.profile.phases[at.split(".")[1]];
     phase.pump = pumps[input.value];
     if (rampSeconds(phase) > 0) phase.transition.type = "instant";   // the ramp of the pump before

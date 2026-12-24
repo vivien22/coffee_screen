@@ -31,10 +31,16 @@ for (const f of files) {
 const highest = Math.max(...known.filter((k) => !k.utility).map((k) => k.slot));
 check(nextSlot(known) === (highest < 8 ? highest + 1 : null) && nextSlot([]) === null, "the next slot");
 
+// ---- a held flow has no line in the chart: nothing at -1, only its pressure limit
+const adaptive = profileTimeline(JSON.parse(lines(path.join(folder, "adaptive.json"))));
+check(adaptive[4].mode === "held-flow" && adaptive[4].points.length === 0 && adaptive[4].limitOf === "pressure" && adaptive[4].limit === 9, "the chart of a held flow");
+
 // ---- one profile changed in many ways: does the converter take it?
 const base = () => ({ id: "trial", slot: 8, label: "Trial", type: "pro", utility: false, phases: [
   { name: "Fill", phase: "preinfusion", valve: 1, duration: 8, transition: { type: "linear", duration: 2, adaptive: true }, pump: { target: "flow", pressure: 3, flow: 2 }, targets: [{ type: "pressure", operator: "gte", value: 2 }] },
   { name: "Main", phase: "brew", valve: 1, duration: 40, pump: 100, targets: [{ type: "volumetric", operator: "gte", value: 40 }] }] });
+// A pressure, then the flow it ended with ("flow": -1)
+const holdThenFlow = (p) => { p.phases[0].pump = { target: "pressure", pressure: 9, flow: 0 }; p.phases[1].pump = { target: "flow", pressure: 9, flow: -1 }; };
 const TAKEN = {
   "as it is": () => {},
   "at the limits": (p) => { p.phases[0].duration = 600; p.phases[0].pump.pressure = 11; p.phases[1].duration = 0; p.label = "Abc 45678/1"; },
@@ -42,6 +48,8 @@ const TAKEN = {
   "nine phases": (p) => { while (p.phases.length < 9) p.phases.push(base().phases[1]); },
   "three conditions": (p) => { p.phases[1].targets.push({ type: "flow", operator: "lte", value: 0.5 }, { type: "pumped", operator: "gte", value: 90 }); },
   "constant flow": (p) => { p.phases[1].pump = { target: "constant-flow", flow: 0, pressure: 0 }; },
+  "flow held after a pressure (GaggiMate: -1)": holdThenFlow,
+  "flow held without a limit": (p) => { holdThenFlow(p); delete p.phases[1].pump.pressure; },
   "no limit given": (p) => { p.phases[0].pump = { target: "flow", flow: 2 }; delete p.phases[0].duration; delete p.phases[0].transition; },
   "a pump at 0": (p) => { p.phases[0].pump = 0; },
   "utility without a slot": (p) => { p.utility = true; delete p.slot; },
@@ -71,7 +79,16 @@ const REFUSED = {
   "pump at 50.5 %": (p) => { p.phases[1].pump = 50.5; },
   "pump on a power": (p) => { p.phases[0].pump.target = "power"; },
   "11.1 bar": (p) => { p.phases[0].pump.pressure = 11.1; },
-  "flow -1 (GaggiMate: held)": (p) => { p.phases[0].pump.flow = -1; },
+  "flow held in the first phase": (p) => { p.phases[0].pump.flow = -1; },
+  "flow held after a flow": (p) => { p.phases[1].pump = { target: "flow", pressure: 9, flow: -1 }; },
+  "flow held after a level": (p) => { p.phases[0].pump = 50; p.phases[1].pump = { target: "flow", pressure: 9, flow: -1 }; },
+  "flow held after a constant flow": (p) => { p.phases[0].pump = { target: "constant-flow" }; p.phases[1].pump = { target: "flow", flow: -1 }; },
+  "flow held after a held flow": (p) => { holdThenFlow(p); p.phases.push(structuredClone(p.phases[1])); },
+  "flow -2": (p) => { holdThenFlow(p); p.phases[1].pump.flow = -2; },
+  "flow -1 as a limit": (p) => { holdThenFlow(p); p.phases[1].pump.target = "pressure"; },
+  "constant flow -1": (p) => { holdThenFlow(p); p.phases[1].pump.target = "constant-flow"; },
+  "pressure -1 (GaggiMate: held)": (p) => { holdThenFlow(p); p.phases[1].pump = { target: "pressure", pressure: -1, flow: 0 }; },
+  "held-flow as a target": (p) => { holdThenFlow(p); p.phases[1].pump = { target: "held-flow", pressure: 9 }; },
   "unknown ramp": (p) => { p.phases[0].transition.type = "cubic"; },
   "negative ramp": (p) => { p.phases[0].transition.duration = -2; },
   "condition on the ratio": (p) => { p.phases[1].targets[0].type = "ratio"; },
