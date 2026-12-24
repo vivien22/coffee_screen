@@ -31,6 +31,14 @@ for (const f of files) {
 }
 const highest = Math.max(...known.filter((k) => !k.utility).map((k) => k.slot));
 check(nextSlot(known) === (highest < 8 ? highest + 1 : null) && nextSlot([]) === null, "the next slot");
+check(nextSlot([{ slot: 0 }, { slot: 3 }]) === 4 && nextSlot([{ slot: 0 }, { slot: 8 }]) === null, "the next slot: never a hole, nor one after the last");
+
+// ---- the slot of another file read is an error, another slot than the one of its own file a warning (the converter sees one file only)
+{
+  const flat = JSON.parse(lines(path.join(folder, "flat.json"))), slot = (p, others = known) => checkProfile(p, others).filter((q) => q.at === "slot").map((q) => q.warn).join();
+  check(slot({ ...flat, id: "other" }) === "false", "the slot of another file is taken");
+  check(slot({ ...flat, slot: 8 }, known.filter((k) => k.id === "flat")) === "true", "no warning for a slot that changed");
+}
 
 // ---- a held flow has no line in the chart: nothing at -1, only its pressure limit
 const adaptive = profileTimeline(JSON.parse(lines(path.join(folder, "adaptive.json"))));
