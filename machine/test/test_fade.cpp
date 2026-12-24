@@ -558,8 +558,8 @@ int main() {
     CHECK(!drawn);   // nothing yet: the parameters on the way are not shown
     run(sc, TOTAL + 200);
     CHECK(sc.activeParameter() == PARAMETER_FLOW_LIMIT && snapshot() == reference);
-    // one notch, from every parameter: the row reached fades in, what is left goes at once, no fade out nor dark frame (decided by the user
-    // 2026-12-23), the row that is left one pass after the first frame of the one reached
+    // one notch, from every parameter: the row that is left goes back to its look at once, no fade out nor dark frame (decided by the user
+    // 2026-12-23), and only then the row reached fades in (asked by the user 2026-12-24): its first frame has a later pass
     {
       ScreenRig one;
       ready(one);
@@ -596,7 +596,14 @@ int main() {
         const int full = brightestIn(last, reachedRow);
         int bright = 0, dimmedFrames = 0;
         uint32_t fullAt = 0;
-        for (const Frame &frame : seen) {
+        size_t first = 0;
+        while (first < seen.size() && sameIn(seen[first].picture, from, reachedRow)) first++;
+        CHECK(first < seen.size() && seen[first].at <= NAVIGATION_SETTLE_MS + 5);
+        if (first == seen.size()) continue;
+        const Picture &before = first ? seen[first - 1].picture : from;   // the pass before its first frame: the other rows are final
+        for (const auto &row : {TEMPERATURE_ROW, VOLUME_ROW, DURATION_ROW}) CHECK(row.y == reachedRow.y || sameIn(before, last, row));
+        for (size_t i = first; i < seen.size(); i++) {
+          const Frame &frame = seen[i];
           CHECK(inkIn(frame.picture, reachedRow) > 0 && inkInside(frame.picture, last, reachedRow));
           const int b = brightestIn(frame.picture, reachedRow);
           CHECK(b >= bright);
@@ -604,7 +611,7 @@ int main() {
           if (b < full) dimmedFrames++;
           if (fullAt == 0 && sameIn(frame.picture, last, reachedRow)) fullAt = frame.at;
         }
-        CHECK(brightestIn(seen.front().picture, reachedRow) < full / 2);
+        CHECK(brightestIn(seen[first].picture, reachedRow) < full / 2);
         CHECK(dimmedFrames > 5);
         CHECK(fullAt > NAVIGATION_SETTLE_MS + FADE_IN_MS / 2 && fullAt <= NAVIGATION_SETTLE_MS + FADE_IN_MS + 5);
       }

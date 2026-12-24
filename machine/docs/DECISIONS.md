@@ -125,7 +125,7 @@ entries: add the new one and mark the old one superseded.
 - **2026-12-23, asked by the user: no fade out either while the parameters are scrolled.** The rows change at once in the navigation of the
   settings mode; the part of the ring that is left keeps its fade. Choice of the assistant: the row that is left is drawn one pass after the
   one reached, so that no pass draws two whole rows. The 70 ms without a turn before the change (`NAVIGATION_SETTLE_MS`) stay.
-  (The fade in is back since the same day, end of this list; the fade out stays removed.)
+  (The fade in is back since the same day, end of this list; the fade out stays removed. The order of the two rows: superseded 2026-12-24, end of this list.)
 - **2026-12-23, asked by the user: the row no longer blinks while its value is set.** In the edit it is large and steady, exactly as in the
   navigation; the ring alone tells the two apart (parts, or a gauge). Still blinking elsewhere: the drop (no water, tank at 0 %) and the
   tags FLUSH and WARM while the water runs.
@@ -144,12 +144,17 @@ entries: add the new one and mark the old one superseded.
 - **2026-12-23, found by a review, confirmed by a test.** The row that is left waits one pass (`laterRows_`), and a second change could settle
   before that pass: a turn just after the first one was drawn, then the push that starts an edit, which draws its parameter at once. The
   second row left took the place of the first, which kept its large look until something else drew it again. The rows that wait now add
-  up. `test_fade` (`settlesInARow()`) goes through every such pair of turns.
+  up. `test_fade` (`settlesInARow()`) goes through every such pair of turns. (No row that is left waits any more since 2026-12-24, end of this list.)
 - **2026-12-23, bug found by an agent, confirmed by a test.** A row left while it was still fading in jumped to full brightness, still large,
   before it went small: `activate()` finished its fade first. It happened for one pass at a turn to another row, for the gesture and the
   pass of the ring when the mode was left (start button, encoder, timeout), the parameter left being then on any row. The fade is now
   dropped where it is: the row stays dim until its new look is drawn. `test_fade` (`fadeInInterrupted()`) goes through each case. Two
   parameters on the same row are unchanged: the last one is still finished, in the pass that draws the first frame of the next one.
+- **2026-12-24, asked by the user after the simulator: the row that is left goes small, and ONLY THEN the row reached fades in** (scrolling in the
+  settings mode). Until then the first frame of the row reached came first, and the other row was still large for a pass (about 18 ms
+  on the simulator). The de-zoom stays one drawing, without steps, and no duration changes: the fade in begins one row later, 11 to 18 ms. A turn
+  during the fade in queues nothing: the row that was coming goes small, and the sequence starts again for the newest one.
+  `leftRowFirst_` takes the place of `laterRows_` (the row left in the pass AFTER the one reached).
 - **2026-12-24, asked by the user after the simulator: never two parts of the ring at full brightness.** The fade of the part that is left began at a
   click with a frame of 30 ms at full brightness, beside the new part. Its first step is now drawn in a pass of its own, BEFORE the new part is
   lit in the next one (in one drawing, the one that comes first clockwise could be the new one). Same curve and same steps, begun one

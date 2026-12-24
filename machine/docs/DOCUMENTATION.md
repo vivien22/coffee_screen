@@ -155,10 +155,11 @@ The screen moves a little when something changes, and never blinks:
 
 - **Seconds**: during an extraction the digits of the duration roll (the old digit leaves upward, the new one comes up from below,
   `ROLL_DURATION_MS` = 260 ms). The volume does not roll: its digits are replaced at once.
-- **Change of parameter** (a turn in the navigation of the settings mode): `NAVIGATION_SETTLE_MS` = 70 ms after the last turn, the row of the
-  parameter reached **fades in** (`FADE_IN_MS` = 550 ms from `FADE_IN_START_PERCENT` = 20 % of the brightness, ease-out) and what is left goes
-  **at once**, without a fade out (decided by the user 2026-12-23); old and new are never drawn together. The first frame of the row reached is
-  drawn first, the row that is left in the next pass of the loop: the two together would be a long pass.
+- **Change of parameter** (a turn in the navigation of the settings mode): `NAVIGATION_SETTLE_MS` = 70 ms after the last turn, the row that is
+  left goes back to its small size **at once**, in one drawing and without a fade out (decided by the user 2026-12-23); **only then**, from the next
+  pass of the loop, the row of the parameter reached **fades in** (`FADE_IN_MS` = 550 ms from `FADE_IN_START_PERCENT` = 20 % of the brightness,
+  ease-out; this order asked by the user 2026-12-24). Two parameters of the same row: the new look replaces the old one, and fades in. A turn
+  during the fade in: once it has settled, the row that was coming goes to its small size, and the sequence starts again for the one reached.
 - **Phase tags and return to ready** (extraction): a tag that appears or disappears (PRE, WAIT, FLUSH) fades the row it belongs to: out in
   `FADE_OUT_MS`, then in in `FADE_IN_MS` = 550 ms, from `FADE_IN_START_PERCENT` = 20 % of the brightness to 100 % (ease-out;
   no zoom, old and new never drawn together; started only when the look of the row changes). So does the return to ready after the result (`showReady()`: "27 s" -> "0 s", the volume of the extraction ->
@@ -237,7 +238,7 @@ draws only those that change.
 | **Push** of the select button | Flush of the grouphead, as soon as the button goes down; stops a flush or a warm up |
 | **Long push** (800 ms) or **double push** (second push within 350 ms of the release) of the select button | Warms the cup: the flush becomes a warm up, see [below](#flush-and-cup-warming) |
 | **Long push** of the encoder (800 ms) | Opens the settings mode (when nothing runs) in **navigation**, on the volume: its parameter is shown in large digits. While the encoder is held, the progress arc appears after 150 ms, empty, and is full at the 800 ms (gone at the release or when the push fires); it is the arc of the extraction, so only when nothing runs. The filled ring then turns into the [ring of the settings mode](#the-ring-of-the-settings-mode), which says that the mode is on (the navigation otherwise looks like the ready screen) |
-| **Turn** in the settings mode (navigation) | Goes to the next / previous parameter, wrapping around (one notch back from the volume is the temperature); same list and availability as below (CAL only after an extraction, "Time" and "Manual" have their own lists). A quick turn selects at once but only the parameter finally reached is drawn: its row fades in, from `NAVIGATION_SETTLE_MS` (70 ms) after the last notch |
+| **Turn** in the settings mode (navigation) | Goes to the next / previous parameter, wrapping around (one notch back from the volume is the temperature); same list and availability as below (CAL only after an extraction, "Time" and "Manual" have their own lists). A quick turn selects at once but only the parameter finally reached is drawn: `NAVIGATION_SETTLE_MS` (70 ms) after the last notch the row that is left goes small, then the row reached fades in |
 | **Push** of the select button in the settings mode (navigation) | Starts the **edit** of the parameter shown, at the release: the ring becomes the gauge of its value, its row stays as it is, large and steady (it does not blink), and a turn changes the value; no flush, no warm up |
 | **Push** of the select button in the edit | Validates the parameter (saved and applied as always; CAL is applied and goes back to the volume) and goes back to the navigation, on the same parameter |
 | **Push** of the encoder in the settings mode (short or long), **double push** of the select button (second push within 350 ms of the release; the first one starts or validates an edit as usual), 5 s without any action (a hold counts as an action), the start button or the steam switch | Back to the normal mode, volume selected; what was being edited is kept (CAL validated) |
