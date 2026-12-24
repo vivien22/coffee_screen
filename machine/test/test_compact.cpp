@@ -513,7 +513,9 @@ static void preinfusionCountdown() {
         counted.push_back({tenths, snapshot()});
       }
       before = tenths;
-      tenths += direction * (rand() % 8 == 0 ? -1 : rand() % max(span / 50, 3));
+      if (settled) {                             // (the count waits for the tag: a size crossed before it is settled would not be counted)
+        tenths += direction * (rand() % 8 == 0 ? -1 : rand() % max(span / 50, 3));
+      }
       if (tenths < 0) tenths = 0;
     }
     CHECK(counted.size() > 10);
