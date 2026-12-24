@@ -908,7 +908,8 @@ ScreenController::Top ScreenController::topWanted(ActiveParameter active) const 
   return graph_.ofPastCoffee() ? TOP_PAST_COFFEE : TOP_GRAPH;
 }
 
-// Called before the rows are drawn. A graph is drawn in one go (the pump is off), once per change.
+// Called before the rows are drawn. A graph is drawn without a fade (the pump is off), once per change: whole, or the end that its
+// tail has just gained.
 void ScreenController::updateTop() {
   const Top wanted = topWanted(shown_);
   if (isGraph(wanted)) {

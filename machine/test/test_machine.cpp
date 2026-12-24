@@ -2404,7 +2404,7 @@ static void resultGraph(){
   { const long reads=EEPROM.reads; passWithPressure(m,9); CHECK(graphsDrawn()==1 && EEPROM.reads==reads); }
   { char s[48]; snprintf(s,sizeof s,"graph(%d,%d,",atStop,atStop+(int)(STOP_SETTLE_MS/CURVE_SAMPLE_MS)); CHECK(atStop>10 && startsWith(lastGraph(),s)); }
   CHECK(!screenOf(m).compact());
-  // ...then the tail, once, when the water is counted; the journal is written in a later pass
+  // ...then the tail, sample by sample while the water is counted; the journal is written in a later pass
   calls.clear(); int ops=EEPROM.blockOps, drawnInWritingPass=0; uint8_t kept[CURVE_SAMPLES]; int count=0; bool moved=false; const uint8_t*place=nullptr;
   for(int i=0;i<300;i++){
     flowOf(m).rate=0; const int before=graphsDrawn(); ops=EEPROM.blockOps; passWithPressure(m,1.5f);
@@ -2414,7 +2414,7 @@ static void resultGraph(){
     if(place && c.tenths!=place) moved=true;                               // the journal has taken the curve (appendExtras())...
     if(place) CHECK(c.count==count && memcmp(c.tenths,kept,count)==0);    // ...the screen reads the same pressures
   }
-  CHECK(moved && graphsDrawn()==1 && drawnInWritingPass==0 && j.read(0,e) && !journalOf(m).writePending());
+  CHECK(moved && graphsDrawn()==count-atStop && drawnInWritingPass==0 && j.read(0,e) && !journalOf(m).writePending());
   CHECK(count>atStop && count<=atStop+(int)(STOP_SETTLE_MS/CURVE_SAMPLE_MS)+1);
   { char s[48]; snprintf(s,sizeof s,"graph(%d,%d,15)",count,count); CHECK(lastGraph()==s); }
   probeAt(90); for(int i=0;i<100;i++) passWithPressure(m,0); CHECK(!rowDrawn()); probeAt(93);   // another temperature: not over the graph
@@ -2513,7 +2513,7 @@ static void graphWithoutArc(bool lostProbe){
   for(int i=0;i<400;i++){ if(cup<20.5f) cup+=0.02f; pass(1); if(m.snapshot().settlePending && arcOnScreen) arcPasses++; }
   CHECK(!m.snapshot().settlePending && !arcOnScreen);
   if(lostProbe) CHECK(arcPasses>100 && graphsDrawn()==0);
-  else          CHECK(arcPasses==0 && graphsDrawn()==2 && graphsOverArc==0);   // (the second one: with its tail)
+  else          CHECK(arcPasses==0 && graphsDrawn()==1+(int)(SCALE_SETTLE_MS/CURVE_SAMPLE_MS) && graphsOverArc==0);   // (at the stop, then at each sample of its tail)
 
   if(!lostProbe){   // the flush over the result: its arc, then the graph again without it
     calls.clear(); startFlush(m); int flushArc=0;
@@ -2553,7 +2553,8 @@ static void setpointUnderGraph(){
     flowOf(m).rate=0; pass(3); pass(3);
     const PressureCurve now=m.snapshot().pressureCurve; std::vector<uint8_t> before; if(now.setpoints) before.assign(now.setpoints,now.setpoints+now.count);
     for(int i=0;i<400;i++) pass(1);
-    CHECK(resultShown(m) && shared==0 && drawn==2 && readFor==0 && !journalOf(m).writePending() && !journalOf(m).curvePending());
+    const int atStop=now.total-(int)(STOP_SETTLE_MS/CURVE_SAMPLE_MS);   // (the width is settled at the stop, with the room of the tail)
+    CHECK(resultShown(m) && shared==0 && drawn==1+m.snapshot().pressureCurve.count-atStop && readFor==0 && !journalOf(m).writePending() && !journalOf(m).curvePending());
     bool weighed=false,pressure=false,pump=false,setpoint=false; CHECK(j.read(0,e) && readCurve(j, e.sequence, curve, n, &weighed, &pressure, &pump, &setpoint));
     CHECK(pressure && pump && setpoint); asked=curve+(2+pressure+weighed+pump)*n;
     const PressureCurve after=m.snapshot().pressureCurve; CHECK(after.count==n && memcmp(after.tenths,curve+2*n,n)==0);
@@ -2580,6 +2581,47 @@ static void setpointUnderGraph(){
   CHECK(graphsOverArc==0); EEPROM.watched=-1;
   stubPressureCount=0; flowOf(m).in=0; flowOf(m).rate=0;
   printf("setpoint under the graph: ok\n");
+}
+
+// The tail of the graph grows with the samples (asked by the user 2026-12-24): each one is drawn in the pass that takes it, after what the
+// screen already shows, in a width that does not change. saveAt: settings are to be written that long after the stop (ms), at any moment
+// of a sample: never in a pass that draws. cupTaken: the measure ends early, the graph is then drawn whole in its own width.
+static void tailGrows(bool weighed,int saveAt,bool cupTaken){
+  memset(EEPROM.mem,0xFF,sizeof(EEPROM.mem)); SettingsStore st; st.load(); SAVE(st,preinfusion,0); SAVE(st,preinfusionWait,0); SAVE(st,volume,20);
+  probeAt(93); Serial.in.clear(); Serial.out.clear();
+  CoffeeMachine m; t+=1000; t-=t%100; m.begin();
+  float cup=0; bool scale=weighed;
+  const auto pass=[&](float bar){ if(scale && t%100==0){ char s[24]; snprintf(s,24,"w %.1f\n",cup); Serial.in+=s; } passWithPressure(m,bar); };
+  for(int i=0;i<300;i++) pass(0);
+  pressStart(m); const unsigned long t0=t;
+  for(int i=0;i<3000 && (i<5 || extractionOf(m).isActive());i++){ flowOf(m).in+=0.06f; flowOf(m).rate=300; cup+=0.04f; pass(min((t-t0)*0.002f,9.0f)); }
+  CHECK(m.snapshot().settlePending && m.snapshot().weighed==weighed);
+  const unsigned long stop=t; const int atStop=m.snapshot().pressureCurve.count, room=(int)((weighed?SCALE_SETTLE_MS:STOP_SETTLE_MS)/CURVE_SAMPLE_MS);
+  calls.clear(); pass(9); CHECK(graphsDrawn()==1 && graphKept==0);
+
+  flowOf(m).rate=0; int steps=0, writes=0; bool asked=false;
+  while(m.snapshot().settlePending){
+    if(!asked && t-stop+SETTINGS_SAVE_DELAY_MS>=(unsigned long)saveAt){ asked=true; setDraft(m,&Settings::flush,inForce(m).flush==5?6:5); saveDraft(m); }
+    if(cupTaken && t-stop>1200) cup=-150;
+    const int before=m.snapshot().pressureCurve.count, graphs=graphsDrawn(), ops=EEPROM.blockOps;
+    pass(9-(t-stop)*0.002f);
+    const PressureCurve&c=m.snapshot().pressureCurve; const bool drew=graphsDrawn()!=graphs;
+    writes+=EEPROM.blockOps!=ops; CHECK(!(drew && EEPROM.blockOps!=ops));
+    if(cupTaken && !m.snapshot().settlePending){ CHECK(drew && graphKept==0 && c.total==c.count && c.count<atStop+room); break; }
+    CHECK(c.total==atStop+room && c.count-before<=1 && drew==(c.count!=before));
+    if(drew){ steps++; char s[48]; snprintf(s,sizeof s,"graph(%d,%d,%d)",before+1,atStop+room,c.tenths[before]); CHECK(lastGraph()==s && graphKept==before); }
+  }
+  if(!cupTaken) CHECK(steps==room && m.snapshot().pressureCurve.count==atStop+room);
+  if(saveAt<(weighed?SCALE_SETTLE_MS:STOP_SETTLE_MS)-100 && !cupTaken) CHECK(writes==1);   // written while it grows: not only after it
+  const int drawings=graphsDrawn(); for(int i=0;i<300;i++) pass(0); CHECK(graphsDrawn()==drawings);   // nothing more
+  Serial.in.clear(); Serial.out.clear(); stubPressureCount=0; flowOf(m).in=0; flowOf(m).rate=0;
+}
+static void tailGrowsWithItsSamples(){
+  for(const bool weighed:{false,true}){
+    for(int saveAt=1500;saveAt<=2020;saveAt+=20) tailGrows(weighed,saveAt,false);   // (more than a sample, in steps of a pass)
+  }
+  tailGrows(true,100000,true);
+  printf("tail of the graph, sample by sample: ok\n");
 }
 
 // A coffee written in the journal as the machine would, without making it: its pressures go from bar0 (tenths) up by one, 50 times, and again
@@ -3496,4 +3538,4 @@ static void waterLevel(){
   printf("water level: ok\n");
 }
 
-int main(){ selectButton(); SPI.hook=answer; probeAt(93.0); waterLevel(); scenario(); water(); selectRefused(); autoSave(); noWater(); temperatureError(); startup(); manualMode(); calibration(); flushCutsSettle(); journalDelayBounded(); flashFailureRetried(); flashFailureLongAfterChange(); turnOverResult(); startButton(); journal(); coldBoiler(); remoteSettings(); steaming(); steamTimeout(); steamTimeoutMovingClock(); steamSwitch(); dimmerFaultThenSteam(); flashOutsideExtraction(); flowSensorEveryPass(); stopDelay(); weighed(); handStopBeforeMainPhase(); unitAfterResult(true); unitAfterResult(false); weighedArc(); standby(); standbyActivityAhead(); boilerOff(); overpressure(); pauseEndsCurve(false); pauseEndsCurve(true); profiles(); ownValuesAndCycle(); manualAndTime(); pressureCalibration(); calibrationWaterInBoiler(); opvSeries(); valveByHand(); settingsNavigation(); settingsTimeoutMovingClock(); holdArc(); settingsRing(); tare(); startOnTare(); writesBeforeThePump(); calWithdrawnThenValidated(); calWithdrawnValidatedAtNextStart(); weightWithoutOffer(); weightDuringPressureCalibration(); scaleBattery(); regulationGrid(); screenOffNever(); journalNotified(); settledShownThenWritten(); journalKeepsItsSettings(); modesFollowed(); draftAndInForce(); startsSeen(); requestOrder(); gesturesOnSnapshot(); snapshot(); consoleOnSnapshot(); calibrationAtStart(); outputsAndStarts(); journalSentWhileWritten(); resultGraph(); setpointUnderGraph(); pastCoffees(); graphWithoutArc(false); graphWithoutArc(true); arcNeverGoesBack(23,-1,0); arcNeverGoesBack(23,12,0); arcNeverGoesBack(12,12,0); arcNeverGoesBack(8,-1,32); zeroNotStored(); dimmerFaultThenWater(PUSH_SHORT); dimmerFaultThenWater(PUSH_DOUBLE); curveEndsWithItsLine(); printf(fails?"%d FAIL\n":"ALL OK\n",fails); return fails!=0; }
+int main(){ selectButton(); SPI.hook=answer; probeAt(93.0); waterLevel(); scenario(); water(); selectRefused(); autoSave(); noWater(); temperatureError(); startup(); manualMode(); calibration(); flushCutsSettle(); journalDelayBounded(); flashFailureRetried(); flashFailureLongAfterChange(); turnOverResult(); startButton(); journal(); coldBoiler(); remoteSettings(); steaming(); steamTimeout(); steamTimeoutMovingClock(); steamSwitch(); dimmerFaultThenSteam(); flashOutsideExtraction(); flowSensorEveryPass(); stopDelay(); weighed(); handStopBeforeMainPhase(); unitAfterResult(true); unitAfterResult(false); weighedArc(); standby(); standbyActivityAhead(); boilerOff(); overpressure(); pauseEndsCurve(false); pauseEndsCurve(true); profiles(); ownValuesAndCycle(); manualAndTime(); pressureCalibration(); calibrationWaterInBoiler(); opvSeries(); valveByHand(); settingsNavigation(); settingsTimeoutMovingClock(); holdArc(); settingsRing(); tare(); startOnTare(); writesBeforeThePump(); calWithdrawnThenValidated(); calWithdrawnValidatedAtNextStart(); weightWithoutOffer(); weightDuringPressureCalibration(); scaleBattery(); regulationGrid(); screenOffNever(); journalNotified(); settledShownThenWritten(); journalKeepsItsSettings(); modesFollowed(); draftAndInForce(); startsSeen(); requestOrder(); gesturesOnSnapshot(); snapshot(); consoleOnSnapshot(); calibrationAtStart(); outputsAndStarts(); journalSentWhileWritten(); resultGraph(); setpointUnderGraph(); tailGrowsWithItsSamples(); pastCoffees(); graphWithoutArc(false); graphWithoutArc(true); arcNeverGoesBack(23,-1,0); arcNeverGoesBack(23,12,0); arcNeverGoesBack(12,12,0); arcNeverGoesBack(8,-1,32); zeroNotStored(); dimmerFaultThenWater(PUSH_SHORT); dimmerFaultThenWater(PUSH_DOUBLE); curveEndsWithItsLine(); printf(fails?"%d FAIL\n":"ALL OK\n",fails); return fails!=0; }

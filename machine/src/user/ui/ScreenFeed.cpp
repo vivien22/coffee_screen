@@ -279,7 +279,7 @@ void ScreenFeed::showExtraction(const MachineSnapshot &s) {
 }
 
 // The graph of the pressure goes with the result: the same 30 s, back after a flush, gone with whatever ends it. The snapshot has the
-// curve of the stop, with the room of its tail, then the whole one when the last drops are counted: the graph is drawn twice.
+// curve of the stop, with the room of its tail, then each new sample while the last drops are counted: the graph grows by it.
 void ScreenFeed::showPressureGraph(const MachineSnapshot &s) {
   if (shown_ == SHOWN_PAST_COFFEE) {   // (while another one is read, the graph on the screen stays)
     screen_.showPressureGraph(s.pastCoffee.curve, !s.pastCoffee.ready);

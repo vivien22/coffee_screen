@@ -46,16 +46,16 @@ static int16_t curveHeight(const uint8_t *tenths, uint16_t count, uint16_t total
   return (int16_t)((from * (scale - part) + to * part) * (GRAPH_PIXELS_PER_BAR * HEIGHT_UNIT) / (10 * scale));
 }
 
-// The cover of the pixels of a strip by the line, row 0 at the bottom
-static void coverStrip(const PressureCurve &curve, int16_t left, uint8_t cover[GRAPH_HEIGHT][STRIP_WIDTH]) {
+// The cover of the pixels of a strip by the line, row 0 at the bottom. width: of the strip, STRIP_WIDTH at most
+static void coverStrip(const PressureCurve &curve, int16_t left, int16_t width, uint8_t cover[GRAPH_HEIGHT][STRIP_WIDTH]) {
   // The curve under the strip, and as far as the pen reaches on each side of it
-  static const int16_t STRIP_SUBCOLUMNS = STRIP_WIDTH * SUBCOLUMNS;
-  int16_t heights[STRIP_SUBCOLUMNS + 2 * PEN_REACH];
-  for (int16_t i = 0; i < STRIP_SUBCOLUMNS + 2 * PEN_REACH; i++) {
+  const int16_t subcolumns = width * SUBCOLUMNS;
+  int16_t heights[STRIP_WIDTH * SUBCOLUMNS + 2 * PEN_REACH];
+  for (int16_t i = 0; i < subcolumns + 2 * PEN_REACH; i++) {
     heights[i] = curveHeight(curve.tenths, curve.count, curve.total, left * SUBCOLUMNS + i - PEN_REACH);
   }
 
-  for (int16_t sub = 0; sub < STRIP_SUBCOLUMNS; sub++) {
+  for (int16_t sub = 0; sub < subcolumns; sub++) {
     // The interval the pen covers in this subcolumn
     int16_t low = GRAPH_HEIGHT * HEIGHT_UNIT, high = 0;
     for (int16_t offset = -PEN_REACH; offset <= PEN_REACH; offset++) {
@@ -132,7 +132,12 @@ static int16_t cutByCircle(int16_t y) {
   return cut;
 }
 
-void drawPressureGraph(const PressureCurve &curve, bool eraseAround) {
+// The column of pixels that holds a sample
+static int16_t columnOf(uint16_t sample, uint16_t total) {
+  return (int16_t)((int32_t)sample * GRAPH_WIDTH / (total - 1));
+}
+
+void drawPressureGraph(const PressureCurve &curve, bool eraseAround, uint16_t drawn) {
   if (eraseAround) {
     // What the place held (either layout of the top of the screen), whole: nothing of it depends on what the graph covers
     eraseZone(COMPACT_ZONE_X, COMPACT_ZONE_Y, COMPACT_ZONE_WIDTH, COMPACT_ZONE_HEIGHT);
@@ -154,19 +159,28 @@ void drawPressureGraph(const PressureCurve &curve, bool eraseAround) {
     cuts[i] = cutByCircle(GRAPH_Y + i);
   }
 
+  // The columns to draw: all of them, or from the last sample drawn to the last one there is. The round end of the line reaches 1 px
+  // further on each side.
+  int16_t start = 0, end = GRAPH_WIDTH;
+  if (drawn > 0) {
+    start = max((int16_t)(columnOf(drawn - 1, curve.total) - 1), (int16_t)0);
+    end = min((int16_t)(columnOf(curve.count - 1, curve.total) + 2), (int16_t)GRAPH_WIDTH);
+  }
+
   screen().startWrite();
-  for (int16_t left = 0; left < GRAPH_WIDTH; left += STRIP_WIDTH) {
+  for (int16_t left = start; left < end; left += STRIP_WIDTH) {
+    const int16_t width = min((int16_t)(end - left), STRIP_WIDTH);
     uint8_t cover[GRAPH_HEIGHT][STRIP_WIDTH] = {};
-    coverStrip(curve, left, cover);
+    coverStrip(curve, left, width, cover);
     AreaColumn area[STRIP_WIDTH];
-    for (int16_t x = 0; x < STRIP_WIDTH; x++) {
+    for (int16_t x = 0; x < width; x++) {
       measureArea(curve, left + x, area[x]);
     }
 
     // One window for the rows of the same width: the whole strip, or a few rows where the circle cuts it. Every window is filled to its
     // end: the screen seems to lose the one that follows a window left unfinished (seen on the board, not in the tests).
     const auto firstOf = [&](int16_t i) { return max((int16_t)(cuts[i] - left), (int16_t)0); };
-    const auto lastOf = [&](int16_t i) { return min((int16_t)(GRAPH_WIDTH - 1 - cuts[i] - left), (int16_t)(STRIP_WIDTH - 1)); };
+    const auto lastOf = [&](int16_t i) { return min((int16_t)(GRAPH_WIDTH - 1 - cuts[i] - left), (int16_t)(width - 1)); };
     int16_t windowEnd = 0;   // the row after the window
     for (int16_t i = 0; i < GRAPH_HEIGHT; i++) {   // from the top
       const int16_t row = GRAPH_HEIGHT - 1 - i;

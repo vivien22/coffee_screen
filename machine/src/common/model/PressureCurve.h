@@ -23,6 +23,9 @@ struct PressureCurve {
   uint16_t total = 0;                // the samples the whole width of the graph stands for: count, or more while the end is still to come
                                      // (the pressure that falls while the last drops are counted)
   uint16_t version = 0;              // of these samples (see above); 0: no curve yet
+  uint16_t recording = 0;            // the version its first sample came after: two curves with the same one are the same curve, the longer
+                                     // of the two with more samples at its end (the screen then draws only those). 0: not known, the
+                                     // screen draws it whole
 
   bool makesLine() const { return tenths != nullptr && count >= 2; }   // a single sample is no graph
 };

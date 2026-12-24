@@ -6,6 +6,7 @@
 void FlowRecorder::begin(uint32_t now) {
   count_ = 0;
   version_ = newCurveVersion();
+  recordingId_ = version_;
   recording_ = true;
   pressureRead_ = false;
   setpointSeen_ = false;

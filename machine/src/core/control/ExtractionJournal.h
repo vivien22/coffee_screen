@@ -52,6 +52,7 @@ class ExtractionJournal : public JournalWrites {
         curve.setpoints = recorder_.setpoints();
         curve.count = recorder_.count();
         curve.version = recorder_.version();
+        curve.recording = recorder_.recordingId();
       }
       return curve;
     }

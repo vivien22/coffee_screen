@@ -168,7 +168,9 @@ void drawCompactHeaterIndicator(bool visible);
 // The graph of the pressure of an extraction (GRAPH_* in Layout.h), in one go: a line through its samples, softened on its edges, over
 // the dotted line of 9 bar, over the grey area of its setpoint (filled down to 0 bar; none where it is 0). While the curve has
 // fewer samples than its total, the rest stays empty on the right. Nothing is drawn beyond CONTENT_RADIUS. eraseAround: what the top of the screen held around it is erased first (not over another graph).
-void drawPressureGraph(const PressureCurve &curve, bool eraseAround);
+// drawn: the screen already shows that many samples of this very curve, in the same width: only the columns that the next ones change are
+// drawn, and the result is the graph drawn in one go. 0: the whole graph.
+void drawPressureGraph(const PressureCurve &curve, bool eraseAround, uint16_t drawn = 0);
 // The two lines over the graph of a past coffee, small and dim: its number in the journal ("#245"), the short name of the profile it ran
 // (nullptr: not known, no second line). They replace those of another coffee, or the name of the profile
 // in use; drawTopName() takes their place, after drawCompactIcons() has erased the graph.

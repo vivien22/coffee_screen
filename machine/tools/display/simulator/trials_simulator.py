@@ -8,7 +8,7 @@
 #
 # The machine is paused between two orders and its clock is its own (simulator_client.py): the result does not depend on the speed of the PC,
 # and 30 minutes of standby take some seconds. Each trial starts on a board with a blank data flash. One line each, with what it covers of the
-# checklist of 2026-12-24 ("2.3": the third of its section 2, "old": the older ones, at its end); README.md says what a trial here does not prove.
+# checklist of 2026-12-24 ("2.3": the third of its section 2, "old": the older ones, at its end; "new": what came after it); README.md says what a trial here does not prove.
 import os
 import re
 import sys
@@ -474,6 +474,52 @@ def resting_looks(sim):
     return [{volume[0].light, temperature[0].light}, {temperature[1].light, volume[1].light}, {temperature[2].light}]
 
 
+# The graph of the result (GRAPH_* in user/display/Layout.h): its pixels, and the column its line has reached (the only thing in it that is not grey)
+GRAPH_LEFT, GRAPH_RIGHT, GRAPH_TOP, GRAPH_BOTTOM = 28, 212, 55, 91
+
+
+def graph(sim):
+    colors, _ = sim.frame()
+    columns = [[colors[y * SIZE + x] for y in range(GRAPH_TOP, GRAPH_BOTTOM)] for x in range(GRAPH_LEFT, GRAPH_RIGHT)]
+    lit = [x for x, column in enumerate(columns) if any(red > blue + 60 for red, _, blue in column)]
+    return columns, GRAPH_LEFT + lit[-1] if lit else None
+
+
+# After the stop the line goes on with each sample, up to the edge; what it leaves behind does not change, nor when the coffee is recalled
+def tail_of_the_graph(sim, images):
+    said = []
+    for scale, last_drops_ms in (("off", 2000), ("on", 5000)):
+        fresh(sim)
+        sim.do("scale " + scale)
+        sim.go(3000)
+        sim.do("start short")
+        reach(sim, RUN, 30)
+        stop = sim.go_until(lambda now: not now["active"], 130, 10)
+        check(stop, "the coffee does not end")
+        sim.go(50)
+        shown, reached = graph(sim)
+        check(reached, "no graph at the stop")
+        steps = [(50, reached)]
+        settling = True
+        while settling:
+            now = sim.go(10)
+            settling = now["settling"]
+            columns, x = graph(sim)
+            if columns != shown:
+                kept = reached - GRAPH_LEFT - 2   # (the round end of the line, which goes on)
+                check(x > reached, "%d ms after the stop the line goes from x %d to %d" % (now["ms"] - stop["ms"], reached, x))
+                check(columns[:kept] == shown[:kept], "%d ms after the stop what was drawn changes" % (now["ms"] - stop["ms"]))
+                steps.append((now["ms"] - stop["ms"], x))
+                shown, reached = columns, x
+        check(len(steps) == 1 + last_drops_ms / 500 and reached == GRAPH_RIGHT - 1, "steps (ms, x): %s" % steps)
+        sim.go(35000)
+        sim.do("turn -1")
+        sim.go(1500)
+        check(sim.go(100)["past"] and graph(sim)[0] == shown, "not the graph of the same coffee recalled")
+        said.append("scale %s: %s" % (scale, ", ".join("%d ms x %d" % step for step in steps)))
+    return "; ".join(said)
+
+
 def quick_turn(sim, images):
     pictures = 0
     for between in (20, 60, 100, 160):   # ms from a detent to the next: from a flick to a hand that reads
@@ -756,7 +802,7 @@ def level_sensor(sim, images):
 TRIALS = [
     ("1.1", standby_after_steam), ("1.2", standby), ("1.3", cal_during_calibration), ("1.4", cal), ("1.5", cold_water), ("1.7", dimmer),
     ("1.8", pressure_zero), ("2.1", stopped_in_the_wait), ("2.2", empty_tank), ("2.3", steam_in_a_coffee), ("2.4", adaptive_to_its_end),
-    ("2.5", curves_kept), ("3.1", quick_turn), ("3.2", quick_exit), ("3.3", recall_with_the_scale), ("3.4", recall_without_the_scale),
+    ("2.5", curves_kept), ("new", tail_of_the_graph), ("3.1", quick_turn), ("3.2", quick_exit), ("3.3", recall_with_the_scale), ("3.4", recall_without_the_scale),
     ("3.5", err), ("3.6", power_up), ("4.1", right_profile), ("old", auto_preinfusion), ("old", bloom), ("old", first_drop),
     ("old", cup_moved), ("old", cup_lifted_after_the_stop), ("old", level_sensor),
 ]

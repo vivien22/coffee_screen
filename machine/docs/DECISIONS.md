@@ -766,7 +766,8 @@ entries: add the new one and mark the old one superseded.
 - **2026-12-23, measured on the board with the demo** (floating point for each pixel, a previous coffee in grey under the line): 32 ms for
   the graph, 2 ms for the future mark on the ring. Hence the integers of `DisplayGraph.cpp`, whose time on the board is still to be
   measured: the entry `graph` of the line `TASKS` (`p`), asked by the user the same day.
-- **2026-12-23, choices of the assistant.** The tail is drawn once, when the last drops are counted, not sample by sample. The
+- **2026-12-23, choices of the assistant.** The tail is drawn once, when the last drops are counted, not sample by sample
+  (replaced on 2026-12-24 by the user: it grows with each sample, see the end of this section). The
   first sample (0.5 s) is at the left edge. A pressure that was 0 from start to end counts as no pressure. A line of the journal that
   is ready at the stop itself waits one pass more when a graph is drawn (`snapshotStale()`: a drawing and a block of the data flash
   never share a pass). (The pass of the stop: see the last entry of this date.)
@@ -839,6 +840,15 @@ entries: add the new one and mark the old one superseded.
   the graph 5 px lower (y 55 to 90, same x). The ring, the profile screen, the steaming mode, its cooldown and the welcome picture did not
   move. All within the 104 px. The positions given in the older entries are those of before.
 - **2026-12-24, decided by the user: the other screens do NOT follow that shift** (profile, steaming, cooldown, standby).
+- **2026-12-24, asked by the user after seeing it on the simulator: the tail of the graph grows with each sample** (every 0.5 s), from the
+  stop to the end of the count of the last drops, in place of a tail completed all at once at the very end. The graph of the stop and the
+  room on its right are as before. The width is settled at the stop, so what is drawn does not move, and the finished graph is the same to the
+  pixel. Choice of the assistant: a sample draws only the columns it changes, from the last sample drawn to the new one with 1 px on each
+  side for the round end of the line (`drawPressureGraph()`, `drawn`), so nothing flashes; about 200 pixels, 1 ms with the costs of the
+  simulator, against 11 ms for the whole graph (to be measured on the board). For that a curve says which recording it is
+  (`PressureCurve::recording`), beside its version. A block of the data flash that is due in the pass of a sample waits for the next one
+  (`snapshotStale()`). What the journal records did not change. Kept as it was: a count that ends before its time (the cup taken off the
+  scale), or in a late pass that takes one sample more, gives another width, and the graph is then drawn whole.
 - **2026-12-04.** The letters O, D, N of COOLDOWN were spliced into `FontTag` (a full regeneration changes other glyphs). D and N, the
   last two, were cut out on 2026-12-23 with the label (O is in PROFILE).
 - **Measured on the board.** 311 ms of black screen between the welcome picture and the real screen, 193 ms of which are the first
@@ -1012,7 +1022,8 @@ entries: add the new one and mark the old one superseded.
 - **2026-12-23, after the review of the architecture.** The samples of a curve of the pressure have a version (`PressureCurve::version`): the
   screen knew a new curve by its number of samples, the same for two coffees that last as long. One count for the recorder and the past
   coffees, so that a result and the coffee that replaces it never share a version. After the stop the snapshot gives the samples twice
-  (the stop, the end of the tail) and not at each sample: a graph takes 30 to 40 ms to draw. Nothing changes on the screen.
+  (the stop, the end of the tail) and not at each sample: a graph takes 30 to 40 ms to draw. Nothing changes on the screen. (Since
+  2026-12-24 it gives each sample of the tail, and only the columns that a sample changes are drawn: section 11.)
 - **2026-12-23, after the same review.** The width of the graph (the room of the tail of a result) comes with the curve (`PressureCurve::total`),
   from the source that counts the drops (`Volume::settleMs()`). `ScreenFeed` chose between `SCALE_SETTLE_MS` and `STOP_SETTLE_MS` itself: a
   measure of another length would have left a wrong width without a word. A result and a past coffee reach the screen in the same form.

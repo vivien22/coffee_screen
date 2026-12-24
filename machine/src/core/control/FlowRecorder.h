@@ -47,6 +47,8 @@ class FlowRecorder {
     // Another version = other samples (model/PressureCurve.h): a new one at begin() and at each sample. Not in appendExtras(): the same
     // samples, at another place.
     uint16_t version() const { return version_; }
+    // Which curve this is, whatever the number of its samples so far: the version of its begin()
+    uint16_t recordingId() const { return recordingId_; }
 
     // The pressure of each sample (count() of them, tenths of bar), wherever they are now: in their own place while the curve is
     // recorded, right after the In / Out samples once appendExtras() has moved them. nullptr when no pressure over 0 was read (no
@@ -66,6 +68,7 @@ class FlowRecorder {
     uint8_t samples_[CURVE_BYTES] = {};
     uint16_t count_ = 0;
     uint16_t version_ = 0;
+    uint16_t recordingId_ = 0;
     bool recording_ = false;
     bool pressureRead_ = false;   // a sample of this curve has a pressure over 0
     bool setpointSeen_ = false;   // a sample of this curve has a setpoint over 0
