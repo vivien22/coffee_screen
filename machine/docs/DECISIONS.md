@@ -189,6 +189,7 @@ entries: add the new one and mark the old one superseded.
   the two lines themselves, in one pass each; so with "ERR", which hides them, it is the name of the profile in use that is shown.
 - **2026-12-23, asked by the user: these small grey texts a little lighter**, the name of the profile in use and the two lines of a past coffee
   alike: `TOP_NAME_LEVEL` 9/16 instead of 7/16. The level is a proposal of the assistant, to be confirmed on the screen.
+- **2026-12-24, confirmed by the user:** the grey of the texts at the top of the main screen (`TOP_NAME_LEVEL`, 9/16) is right as it is.
 - **2026-12-23, seen by the user: after a weighed result whose scale had gone, the target came in with "g", then jumped to "ml".** The unit
   of the rest is given with the target (`showReady(grams)`): the result fades out with its own unit, the target fades in with the other.
 - **2026-12-23, found by a review: the same defect when the recall of a past coffee is closed**, and at the end of a warm up. A coffee weighed
@@ -333,7 +334,8 @@ entries: add the new one and mark the old one superseded.
 - **2026-12-24, found by a review, confirmed by a test.** A weight of CAL is also dropped while a step of the pressure calibration
   (`c filter`, `c opv`, `c flow`) runs: leaving the settings mode wrote it to the journal, a block operation of about 50 ms with the
   pump on. It is dropped as it already was while water runs, and CAL does not come back for that extraction.
-- **2026-12-24, found by a review, confirmed by a test; TO CONFIRM by the user.** An extraction stopped by hand in the pre-infusion or
+- **2026-12-24, found by a review, confirmed by a test; confirmed by the user the same day**
+  ("oui je garde ainsi"). An extraction stopped by hand in the pre-infusion or
   in its wait corrects no loss and offers no CAL, as one that was paused or whose "Auto" pre-infusion reached its timeout. The drops
   after the stop are measured after the main phase only, so its volume was the one at the push: a cup of 11.6 g at the push, 15.6 g in
   the end, moved the loss from 50.0 to 46.4 and put 12 in the `cal` field. Taken as a defect, under the rule that only an extraction
@@ -832,6 +834,7 @@ entries: add the new one and mark the old one superseded.
   numbers, units, tags, heater dot, drop) are 5 px further left and 5 px lower; the name of the profile, the two lines of a past coffee and
   the graph 5 px lower (y 55 to 90, same x). The ring, the profile screen, the steaming mode, its cooldown and the welcome picture did not
   move. All within the 104 px. The positions given in the older entries are those of before.
+- **2026-12-24, decided by the user: the other screens do NOT follow that shift** (profile, steaming, cooldown, standby).
 - **2026-12-04.** The letters O, D, N of COOLDOWN were spliced into `FontTag` (a full regeneration changes other glyphs). D and N, the
   last two, were cut out on 2026-12-23 with the label (O is in PROFILE).
 - **Measured on the board.** 311 ms of black screen between the welcome picture and the real screen, 193 ms of which are the first
@@ -899,6 +902,7 @@ entries: add the new one and mark the old one superseded.
   (only a move counts), so that a refill never makes the boiler heat by itself; the steaming mode is left straight to the brewing
   screen, without a "dry" cooldown: the heater is off anyway more than 10 °C over the setpoint (`HEATER_OVERHEAT_C`), and the model of
   the boiler goes on. The console (`c`, `v`) is not concerned.
+- **2026-12-24, confirmed by the user:** what the firmware does at 0 % of water: the drop blinks, nothing that needs water starts.
 - **2026-12-23, found by a code review, choice of the assistant: no level before 5 distances were measured.** The first distance after the
   power-up, or after a lost sensor came back, filled the 5 places of the median: one bad echo beyond "empty" gave 0 %, so a drop that
   blinks and every start refused for about 6 s. The level is now not known until the window is full of real distances, which refuses
