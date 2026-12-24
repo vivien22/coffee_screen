@@ -4,6 +4,9 @@
     <!-- The phone is the USB host. The network: only the coffee bridge (BridgeLink), on the local Wi-Fi, in plain HTTP. -->
     <uses-feature android:name="android.hardware.usb.host" />
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- The bridge is reached on the Wi-Fi even when the mobile data is the default network (HomeWifi, requestNetwork()) -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.CHANGE_NETWORK_STATE" />
     <!-- The update of the app from the bridge (AppUpdate): the user confirms each one -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <!-- Before Android 13, only this app may send the answer of the installer to its receiver (MainActivity) -->
