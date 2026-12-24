@@ -3,6 +3,7 @@ import http.client
 import json
 import os
 import re
+import socket
 import struct
 import subprocess
 import time
@@ -28,6 +29,12 @@ def raw_pixels(data):
 
 class Simulator:
     def __init__(self, program, page, journal=None):
+        # Taken: the program would end, but this script would by then be driving the simulator that has the port
+        with socket.socket() as probe:
+            try:
+                probe.bind(("127.0.0.1", PORT))
+            except OSError:
+                raise SystemExit("FAIL the port %d is taken: another run? (TRIALS_PORT, or SCREENS_PORT for tools/check.sh)" % PORT)
         self.process = subprocess.Popen([program, str(PORT), page, ""] + ([journal] if journal else []))   # (no data flash kept)
         for _ in range(100):
             try:
