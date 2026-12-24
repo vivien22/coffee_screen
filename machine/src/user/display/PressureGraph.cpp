@@ -30,6 +30,13 @@ void PressureGraph::draw(bool eraseAround) {
   const uint32_t start = micros();
   const bool sameCurve = curve_.recording != 0 && curve_.recording == drawnRecording_ && curve_.total == drawnTotal_;
   const bool grows = sameCurve && !eraseAround;
+
+  // The tail that was growing had a dot at its tip: what is drawn whole takes the place of the graph, not of the rows under it
+  const bool dotShown = drawnCount_ < drawnTotal_;
+  if (dotShown && !grows && !eraseAround) {
+    eraseUnderGraph();
+  }
+
   drawPressureGraph(curve_, eraseAround, grows ? drawnCount_ : 0);
   if (past_) {
     drawPastCoffeeLines(pastNumber_, pastProfile_);

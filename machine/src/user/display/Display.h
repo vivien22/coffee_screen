@@ -177,7 +177,10 @@ void drawCompactHeaterIndicator(bool visible);
 // fewer samples than its total, the rest stays empty on the right. Nothing is drawn beyond CONTENT_RADIUS. eraseAround: what the top of the screen held around it is erased first (not over another graph).
 // drawn: the screen already shows that many samples of this very curve, in the same width: only the columns that the next ones change are
 // drawn, and the result is the graph drawn in one go. 0: the whole graph.
+// Such a curve, whose end is still to come, has a dot on its last sample (GRAPH_DOT_SIZE): it moves with it, and the last sample takes it away.
 void drawPressureGraph(const PressureCurve &curve, bool eraseAround, uint16_t drawn = 0);
+// The part of that dot that may be under the graph: to erase before ANOTHER graph (or the same in another width) is drawn over it.
+void eraseUnderGraph();
 // The two lines over the graph of a past coffee, small and dim: its number in the journal ("#245"), the short name of the profile it ran
 // (nullptr: not known, no second line). They replace those of another coffee, or the name of the profile
 // in use; drawTopName() takes their place, after drawCompactIcons() has erased the graph.

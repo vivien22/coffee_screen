@@ -265,7 +265,7 @@ static void graphPixels() {
 
   s.graph = 0; s.samples = 50; s.total = 60;   // the room of the tail: the dotted line alone (2 px on, 2 px off)
   fresh(s);
-  const int end = GRAPH_X + GRAPH_WIDTH * 49 / 59 + 2;
+  const int end = GRAPH_X + GRAPH_WIDTH * 49 / 59 + max(GRAPH_DOT_REACH + 1, 2);   // (after the dot at the tip: tipDot())
   for (int x = end; x < GRAPH_X + GRAPH_WIDTH; x++)
     for (int y = GRAPH_Y; y < GRAPH_Y + GRAPH_HEIGHT; y++) {
       const bool dot = inGraph(x, y) && y == DOTS_Y && (x - GRAPH_X) % 4 < 2;
@@ -376,11 +376,105 @@ static void tailGrows() {
       pixelSent() = watchLeft;
       const Picture grown = draw(curve, drawn);
       pixelSent() = nullptr;
-      CHECK(leftmost >= GRAPH_X + GRAPH_WIDTH * (drawn - 1) / (curve.total - 1) - 1);
+      CHECK(leftmost >= GRAPH_X + GRAPH_WIDTH * (drawn - 1) / (curve.total - 1) - max(GRAPH_DOT_REACH, 1));   // (what the dot covered)
 
       CHECK(differences(grown, draw(curve, 0)) == 0);
       for (int i = 0; i < 240 * 240; i++) frameBuffer[i] = grown[i];   // it goes on from its own pixels
     }
+  }
+}
+
+// ---- The dot at the tip of the tail that grows (GRAPH_DOT_SIZE)
+
+static long pixelsSent;
+static void countPixel(int16_t, int16_t, uint16_t) { pixelsSent++; }
+
+// The cream pixels of the graph are all in a disc on the last sample, and there are enough of them; or there is none
+static bool creamOnlyAtTip(const PressureCurve &curve) {
+  const double x0 = GRAPH_X + GRAPH_WIDTH * (curve.count - 1.0) / (curve.total - 1), y0 = BOTTOM - 0.3 * min((int)curve.tenths[curve.count - 1], 120);
+  int cream = 0, away = 0;   // (away: also anything beyond the circle of the content, where the ring is not)
+  for (int y = COMPACT_ZONE_Y; y < COMPACT_ZONE_Y + COMPACT_ZONE_HEIGHT; y++)
+    for (int x = 0; x < 240; x++) {
+      const double r = hypot(x - 119.5, y - 119.5);
+      if (r > CONTENT_RADIUS && r < 111) away += pixel(x, y) != COLOR_BG;
+      if (pixel(x, y) != COLOR_TEXT) continue;
+      cream++;
+      away += hypot(x + 0.5 - x0, y + 0.5 - y0) > GRAPH_DOT_SIZE / 2.0;
+    }
+  if (curve.count >= curve.total || GRAPH_DOT_SIZE == 0) return cream == 0 && away == 0;
+  const bool whole = hypot(x0 - 120, y0 - 120) < CONTENT_RADIUS - 4 && x0 < GRAPH_X + GRAPH_WIDTH - 3 && y0 > GRAPH_Y + 3;   // (not cut)
+  return away == 0 && (cream >= 9 || !whole);
+}
+
+// Any pressure, sample by sample on the real screen: at each one the dot is on it and the picture is the one of a fresh screen, nothing is
+// beyond the circle and nothing is sent between two samples. Then every way the tail ends or is left: no dot stays.
+static void tipDot() {
+  enum End { FINISHED, CUT_SHORT, RECALL, REST, EXTRACTION, TEMPERATURE, END_WAYS };
+  static uint8_t tenths[CURVE_SAMPLES], setpoints[CURVE_SAMPLES];
+  for (int round = 0; round < 240; round++) {
+    const End end = (End)(round % END_WAYS);
+    const bool falls = rand() % 2;             // to 0 bar, or anywhere
+    PressureCurve curve;
+    curve.tenths = tenths; curve.setpoints = rand() % 2 ? setpoints : nullptr;
+    curve.count = 2 + rand() % (rand() % 3 ? 90 : 6);
+    curve.total = curve.count + (rand() % 2 ? 4 : 10);
+    for (int i = 0; i < CURVE_SAMPLES; i++) {
+      tenths[i] = falls && i >= curve.count ? max(50 - 50 * (i - curve.count), 0) : rand() % 125;
+      setpoints[i] = rand() % 3 ? 90 : 0;
+    }
+    curve.version = curve.recording = newCurveVersion();
+
+    // The state is the one of feed(), without its curve
+    State s;
+    const auto show = [&](ScreenRig &sc) { feed(sc, s); sc.showPressureGraph(curve); run(sc, 1); };
+    const auto freshGraph = [&]() {
+      const Picture shown(frameBuffer, frameBuffer + 240 * 240);
+      ScreenRig sc;
+      sc.begin(settings()); sc.finishWelcome(); sc.showExtractionStarted();
+      show(sc); settle(sc);
+      const Picture drawn = snapshot();
+      std::copy(shown.begin(), shown.end(), frameBuffer);
+      return drawn;
+    };
+
+    ScreenRig sc;
+    sc.begin(settings()); sc.finishWelcome(); sc.showExtractionStarted();
+    show(sc); settle(sc);
+    const int last = end == FINISHED ? curve.total : curve.count + rand() % (curve.total - curve.count);
+    for (;;) {
+      CHECK(creamOnlyAtTip(curve) && differences(snapshot(), freshGraph()) == 0);
+      pixelsSent = 0;
+      pixelSent() = countPixel;
+      sc.showPressureGraph(curve); run(sc, 5);
+      pixelSent() = nullptr;
+      CHECK(pixelsSent == 0);                  // no new sample
+      if (curve.count >= last) break;
+      curve.count++;
+      curve.version = newCurveVersion();
+      sc.showPressureGraph(curve); run(sc, 1);
+    }
+
+    if (end == FINISHED) continue;
+    if (end == CUT_SHORT) {                    // the cup taken away: the same samples, in another width
+      curve.total = curve.count;
+      sc.showPressureGraph(curve); run(sc, 1);
+      CHECK(creamOnlyAtTip(curve) && differences(snapshot(), freshGraph()) == 0);
+      continue;
+    }
+    if (end == RECALL) {
+      s.past = true; s.pastVolume = 364; s.pastSeconds = 28; s.pastNumber = 245; s.pastProfile = "Ascaso";
+      s.graph = 0; s.samples = s.total = 60;
+      sc.showPastCoffee(s.pastVolume, s.pastSeconds, s.pastGrams, s.pastNumber, s.pastProfile);
+    } else if (end == REST) {
+      s.ready = true; sc.showReady();
+    } else if (end == EXTRACTION) {
+      s.extracting = true; s.bar = 3.0f; sc.showExtractionStarted();
+    } else {
+      s.temperatureSet = true; selectTemperature(sc);
+    }
+    feed(sc, s); run(sc, 1); feed(sc, s); settle(sc);
+    const Picture left = snapshot();           // (before fresh() draws over it)
+    CHECK(differences(left, fresh(s)) == 0);
   }
 }
 
@@ -539,6 +633,7 @@ int main() {
   makeCurves();
   graphPixels();
   tailGrows();
+  tipDot();
   topOfTheScreen();
   graphWaits();
   graphAndFades();

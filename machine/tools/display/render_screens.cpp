@@ -115,6 +115,9 @@ int main(int argc, char **argv) {
   { ScreenRig sc; ready(sc); sc.showExtractionStarted(); sc.showExtractionProgress(263, 19); sc.showWaterSent(76, 5.0f); redraw(sc); save("auto-running"); }
   { ScreenRig sc; ready(sc); sc.showExtractionStarted(); sc.showExtractionProgress(401, 31);
     PressureCurve curve = usualCurve(); curve.setpoints = adaptiveSetpoints(); sc.showPressureGraph(curve); redraw(sc); save("auto-result"); }
+  // The same one 1 s after its stop: the last drops are counted, the tail grows with the dot at its tip
+  { ScreenRig sc; ready(sc); sc.showExtractionStarted(); sc.showExtractionProgress(401, 31);
+    PressureCurve curve = usualCurve(); curve.setpoints = adaptiveSetpoints(); curve.count -= 4; sc.showPressureGraph(curve); redraw(sc); save("auto-result-tail"); }
   // The same coffee shown again later: its number in the journal and its profile over the graph
   { ScreenRig sc; ready(sc); sc.showVolumeInGrams(true); sc.showPastCoffee(364, 31, true, 245, "Const Flow");
     PressureCurve curve = usualCurve(); sc.showPressureGraph(curve); redraw(sc); save("past-coffee"); }

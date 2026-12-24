@@ -137,6 +137,38 @@ static int16_t columnOf(uint16_t sample, uint16_t total) {
   return (int16_t)((int32_t)sample * GRAPH_WIDTH / (total - 1));
 }
 
+// The dot at the tip of a curve whose tail is still to come: a disc in the color of the digits, on the last sample. Lengths in 1/8 px, as
+// for the dot of the arc (discCoverage()).
+static const int16_t TIP_UNIT = 8;
+static const int16_t TIP_RADIUS = GRAPH_DOT_SIZE * TIP_UNIT / 2;
+
+struct TipDot {
+  bool shown;
+  int16_t x, y;   // its middle, from the left edge and from the bottom of the graph
+};
+
+static TipDot tipDot(const PressureCurve &curve) {
+  if (GRAPH_DOT_SIZE == 0 || curve.count >= curve.total) {
+    return {false, 0, 0};
+  }
+  const int32_t tenths = min(curve.tenths[curve.count - 1], (uint8_t)(GRAPH_MAX_BAR * 10));
+  return {true, (int16_t)((int32_t)(curve.count - 1) * GRAPH_WIDTH * TIP_UNIT / (curve.total - 1)),
+          (int16_t)(tenths * GRAPH_PIXELS_PER_BAR * TIP_UNIT / 10)};
+}
+
+// How much of a pixel the dot covers, 0 to 16
+static uint8_t tipCover(const TipDot &tip, int16_t column, int16_t row) {
+  if (!tip.shown) {
+    return 0;
+  }
+  const int32_t dx = column * TIP_UNIT + TIP_UNIT / 2 - tip.x, dy = row * TIP_UNIT + TIP_UNIT / 2 - tip.y;
+  return discCoverage(dx * dx + dy * dy, TIP_RADIUS);
+}
+
+void eraseUnderGraph() {
+  eraseZone(GRAPH_X, GRAPH_Y + GRAPH_HEIGHT, GRAPH_WIDTH, GRAPH_DOT_REACH);
+}
+
 void drawPressureGraph(const PressureCurve &curve, bool eraseAround, uint16_t drawn) {
   if (eraseAround) {
     // What the place held (either layout of the top of the screen), whole: nothing of it depends on what the graph covers
@@ -154,17 +186,22 @@ void drawPressureGraph(const PressureCurve &curve, bool eraseAround, uint16_t dr
   const uint16_t dotColor = mixColors(COLOR_BG, COLOR_TEXT, GRAPH_DOTS_LEVEL);
   const int16_t dottedRow = GRAPH_DOTTED_BAR * GRAPH_PIXELS_PER_BAR - 1;   // the row whose top is at that pressure
 
-  int16_t cuts[GRAPH_HEIGHT];   // from the top
-  for (int16_t i = 0; i < GRAPH_HEIGHT; i++) {
+  // The rows under 0 bar are drawn only where there is a dot, or where there was one
+  const TipDot tip = tipDot(curve);
+  const int16_t rows = GRAPH_HEIGHT + (tip.shown || drawn > 0 ? GRAPH_DOT_REACH : 0);
+
+  int16_t cuts[GRAPH_HEIGHT + GRAPH_DOT_REACH];   // from the top
+  for (int16_t i = 0; i < rows; i++) {
     cuts[i] = cutByCircle(GRAPH_Y + i);
   }
 
   // The columns to draw: all of them, or from the last sample drawn to the last one there is. The round end of the line reaches 1 px
-  // further on each side.
+  // further on each side, the dot more: the one of before is drawn over with what was under it, in the same windows as the new one.
   int16_t start = 0, end = GRAPH_WIDTH;
   if (drawn > 0) {
-    start = max((int16_t)(columnOf(drawn - 1, curve.total) - 1), (int16_t)0);
-    end = min((int16_t)(columnOf(curve.count - 1, curve.total) + 2), (int16_t)GRAPH_WIDTH);
+    const int16_t reach = max(GRAPH_DOT_REACH, 1);
+    start = max((int16_t)(columnOf(drawn - 1, curve.total) - reach), (int16_t)0);
+    end = min((int16_t)(columnOf(curve.count - 1, curve.total) + reach + 1), (int16_t)GRAPH_WIDTH);
   }
 
   screen().startWrite();
@@ -182,13 +219,13 @@ void drawPressureGraph(const PressureCurve &curve, bool eraseAround, uint16_t dr
     const auto firstOf = [&](int16_t i) { return max((int16_t)(cuts[i] - left), (int16_t)0); };
     const auto lastOf = [&](int16_t i) { return min((int16_t)(GRAPH_WIDTH - 1 - cuts[i] - left), (int16_t)(width - 1)); };
     int16_t windowEnd = 0;   // the row after the window
-    for (int16_t i = 0; i < GRAPH_HEIGHT; i++) {   // from the top
-      const int16_t row = GRAPH_HEIGHT - 1 - i;
+    for (int16_t i = 0; i < rows; i++) {   // from the top
+      const int16_t row = GRAPH_HEIGHT - 1 - i;   // (under 0: only the dot goes there)
       const int16_t first = firstOf(i), last = lastOf(i);
       if (i == windowEnd) {
         do {
           windowEnd++;
-        } while (windowEnd < GRAPH_HEIGHT && firstOf(windowEnd) == first && lastOf(windowEnd) == last);
+        } while (windowEnd < rows && firstOf(windowEnd) == first && lastOf(windowEnd) == last);
         if (first <= last) {
           screen().setAddrWindow(GRAPH_X + left + first, GRAPH_Y + i, last - first + 1, windowEnd - i);
         }
@@ -199,15 +236,20 @@ void drawPressureGraph(const PressureCurve &curve, bool eraseAround, uint16_t dr
 
       uint16_t line[STRIP_WIDTH];
       for (int16_t x = first; x <= last; x++) {
-        // From the bottom to the top: the area, the dotted line (2 px on, 2 px off), the line
-        const uint8_t filled = (uint8_t)((areaCover(area[x], row) * LEVELS + FULL_COVER / 2) / FULL_COVER);
+        // From the bottom to the top: the area, the dotted line (2 px on, 2 px off), the line, the dot at its tip
+        const uint8_t filled = row < 0 ? 0 : (uint8_t)((areaCover(area[x], row) * LEVELS + FULL_COVER / 2) / FULL_COVER);
         const bool dot = row == dottedRow && ((left + x) & 2) == 0;
-        const uint8_t level = (uint8_t)((cover[row][x] * LEVELS + FULL_COVER / 2) / FULL_COVER);
+        const uint8_t level = row < 0 ? 0 : (uint8_t)((cover[row][x] * LEVELS + FULL_COVER / 2) / FULL_COVER);
         if (!dot && filled == 0) {
           line[x] = lineColors[level];
         } else {
           const uint16_t under = dot ? dotColor : areaColors[filled];
           line[x] = level == 0 ? under : mixColors(under, COLOR_ICON, level);
+        }
+
+        const uint8_t onTip = tipCover(tip, left + x, row);   // over all of them
+        if (onTip > 0) {
+          line[x] = mixColors(line[x], COLOR_TEXT, onTip);
         }
       }
       screen().pushPixels(line + first, last - first + 1);

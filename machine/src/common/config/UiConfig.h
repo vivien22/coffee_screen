@@ -84,6 +84,11 @@
 #ifndef ARC_DOT_SIZE
 #define ARC_DOT_SIZE             7
 #endif
+// The dot at the tip of the graph of a result while its tail grows (asked by the user 2026-12-24), in the same cream: its diameter in px;
+// 0 = no dot. It goes when the curve is finished.
+#ifndef GRAPH_DOT_SIZE
+#define GRAPH_DOT_SIZE           5
+#endif
 // The same ring in the settings mode (decided by the user 2026-12-23): one part per parameter in the navigation, a gauge of the value between
 // its limits (ParameterEditor) in the edit, given as a part of SETTINGS_GAUGE_FULL
 #define SETTINGS_GAUGE_FULL              1000

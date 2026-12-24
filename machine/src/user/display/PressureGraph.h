@@ -5,7 +5,8 @@
   once per change and not in every pass, without a fade (decided by the user 2026-12-23). Its first drawing shows the
   extraction up to the stop, with the room of its tail empty on the right (the last drops are still counted, the pressure falls). The
   tail then grows with each sample (asked by the user 2026-12-24): only the columns it adds are drawn, the rest of the graph stays as it
-  is. The setpoint the profile asked for is a grey area under the line (asked by the user 2026-12-23).
+  is. While it grows a cream dot sits on its last sample (GRAPH_DOT_SIZE, asked by the user 2026-12-24); the finished graph has none. The
+  setpoint the profile asked for is a grey area under the line (asked by the user 2026-12-23).
 
   Another curve is another version (model/PressureCurve.h), whatever its number of samples and its place in the memory.
 
@@ -35,7 +36,7 @@ class PressureGraph {
 
     // eraseAround: the place holds something else than a graph, which is erased first
     void draw(bool eraseAround);
-    void erased() { drawn_ = false; drawnCount_ = 0; }   // the place was erased, or drawn as something else
+    void erased() { drawn_ = false; drawnCount_ = drawnTotal_ = 0; }   // the place was erased, or drawn as something else
     uint32_t takeDrawMicros();   // the time of the last draw(), once: 0 until the next one
 
   private:

@@ -139,6 +139,9 @@
 #define GRAPH_DOTTED_BAR              9     // the dotted line across the graph
 #define GRAPH_DOTS_LEVEL              5     // its color: 5/16 of the way from the background to the text (30 % once in RGB565)
 #define GRAPH_AREA_LEVEL              2     // the area under the setpoint: 2/16, the 13 % validated on the screen by the user 2026-12-22
+// How far the dot at the tip (GRAPH_DOT_SIZE) reaches from the pixel that holds its middle, its smooth edge included. Near 0 bar it goes as
+// many rows under the graph, which nothing else uses: whoever erases the graph erases them too.
+#define GRAPH_DOT_REACH               (GRAPH_DOT_SIZE > 0 ? GRAPH_DOT_SIZE / 2 + 1 : 0)
 
 // ---------- A past coffee: its number in the journal, then the profile it ran, over the graph (asked by the user 2026-12-23) ----------
 // FontTopName, 12 px, centred, on two lines: the ink is on the rows 21 to 30, then 35 to 47.
