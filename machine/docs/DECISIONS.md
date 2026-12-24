@@ -254,6 +254,12 @@ entries: add the new one and mark the old one superseded.
   NOT done: the profile screen. Its row of dots and its number are laid out for 8 profiles (`PROFILE_NUMBER_ROW_HALF`, 68 px);
   a ninth profile in the menu needs 76 px, 101 px from the middle (within the 104 of the content since 2026-12-23): to settle on the real screen
   with the user when that profile is made (seven profiles are in the menu today).
+- **2026-12-24, asked by the user.** The pressure "Flat 6 bar" holds is a setting, `pressure`: whole bar, 3 to 9, effective for
+  that profile only. Why: the coffee at 6 bar (#255) showed that the scale no longer gets more than In - Out when the pressure does
+  not fall, and a coffee at a low constant pressure is wanted next. Choices made while coding, not asked: it is set from the phone
+  (no row on the screen of the machine, whose layout the user validates); it is ONE value of the machine in the byte that was free
+  after the boiler (as the duration of "Time"), not a ninth byte in the record of each profile, so `SETTINGS_MAGIC` stays; the
+  profile is recognised by its phases (`takesPressure()`), not by a key of its JSON; its name stays "Flat 6 bar" whatever the value.
 - **2026-12-23, asked by the user.** "Flat 6 bar" profile (slot 6, `flat_6_bar.json`): 6 bar held until the volume, with the
   pre-infusion (volume or "Auto") and the wait of the menu, none by default. Why: on the weighed coffees of "Adaptive" the scale gets
   about 0.36 ml/s more than In - Out during the main phase, and the user thinks water stored while the pressure rose comes out as it

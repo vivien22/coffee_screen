@@ -81,7 +81,7 @@ static const ShotProfile PROFILE_FLAT_6_BAR = {
   "flat_6_bar", "Flat 6 bar", "Flat 6 bar", 1, 6, 3, {
     { "Pre-infusion", PROFILE_KIND_PREINFUSION, 1, 30, PROFILE_TRANSITION_INSTANT, 0, 0.0f, { PROFILE_PUMP_LEVEL, 100, 0.0f, 0.0f }, 1, { { PROFILE_TARGET_PUMPED, PROFILE_OP_GTE, 0.0f }, { 0, 0, 0.0f }, { 0, 0, 0.0f } } },
     { "Attente (trempage)", PROFILE_KIND_PREINFUSION, 1, 5, PROFILE_TRANSITION_INSTANT, 0, 0.0f, { PROFILE_PUMP_LEVEL, 0, 0.0f, 0.0f }, 0, { { 0, 0, 0.0f }, { 0, 0, 0.0f }, { 0, 0, 0.0f } } },
-    { "Extraction a 6 bar", PROFILE_KIND_BREW, 1, 0, PROFILE_TRANSITION_LINEAR, 1, 3.0f, { PROFILE_PUMP_PRESSURE, 0, 0.0f, 6.0f }, 1, { { PROFILE_TARGET_VOLUMETRIC, PROFILE_OP_GTE, 40.0f }, { 0, 0, 0.0f }, { 0, 0, 0.0f } } },
+    { "Extraction a pression constante", PROFILE_KIND_BREW, 1, 0, PROFILE_TRANSITION_LINEAR, 1, 3.0f, { PROFILE_PUMP_PRESSURE, 0, 0.0f, 6.0f }, 1, { { PROFILE_TARGET_VOLUMETRIC, PROFILE_OP_GTE, 40.0f }, { 0, 0, 0.0f }, { 0, 0, 0.0f } } },
     { 0, PROFILE_KIND_BREW, 0, 0, PROFILE_TRANSITION_INSTANT, 0, 0.0f, { PROFILE_PUMP_LEVEL, 0, 0.0f, 0.0f }, 0, { { 0, 0, 0.0f }, { 0, 0, 0.0f }, { 0, 0, 0.0f } } },
     { 0, PROFILE_KIND_BREW, 0, 0, PROFILE_TRANSITION_INSTANT, 0, 0.0f, { PROFILE_PUMP_LEVEL, 0, 0.0f, 0.0f }, 0, { { 0, 0, 0.0f }, { 0, 0, 0.0f }, { 0, 0, 0.0f } } },
     { 0, PROFILE_KIND_BREW, 0, 0, PROFILE_TRANSITION_INSTANT, 0, 0.0f, { PROFILE_PUMP_LEVEL, 0, 0.0f, 0.0f }, 0, { { 0, 0, 0.0f }, { 0, 0, 0.0f }, { 0, 0, 0.0f } } }

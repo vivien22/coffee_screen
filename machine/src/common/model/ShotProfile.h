@@ -138,6 +138,19 @@ struct ShotProfile {
     return menu != 0;
   }
 
+  // The pressure its main extraction holds, when the user may choose it (the setting "pressure", asked by the user 2026-12-24): a
+  // profile that takes the settings of the menu and whose main extraction regulates a pressure ("Flat 6 bar"). 0: not such a profile.
+  // Read from the phases: nothing to declare in the JSON.
+  float heldPressureBar() const {
+    for (uint8_t i = 0; menu && i < phaseCount; i++) {
+      if (phases[i].kind == PROFILE_KIND_BREW && phases[i].pump.mode == PROFILE_PUMP_PRESSURE) {
+        return phases[i].pump.pressureBar;
+      }
+    }
+    return 0.0f;
+  }
+  bool takesPressure() const { return heldPressureBar() > 0.0f; }
+
   // The first drop can be found as "1 bar, then a learned delay" (volume/FirstDrop.h), read from the phases as they will run (the
   // copy made with the settings of the menu: a wait of 0 s is not there): nothing to declare in the JSON.
   //   - a VOLUMETRIC target: the cup is counted (MANUAL, Time and a profile that only ends on time or pressure have nothing to correct)
@@ -205,8 +218,10 @@ float transitionProgress(uint8_t transition, float fraction);
 // The volume target of the main phase is the one of the settings, given on every pass (see ExtractionController::update()).
 //   preinfusionPump: > 0 replaces the level (%) of the pump in the pre-infusion; 0 = the template's
 //   timeoutSeconds: > 0 replaces the duration of the pre-infusion (in volume as in "Auto"); 0 = the template's
+//   pressureBar: > 0 replaces the pressure a main extraction in PRESSURE mode holds (and so the limit of pressure it keeps under a
+//     flow limit); 0 = the template's
 ShotProfile makeMenuProfile(const ShotProfile &source, uint16_t preinfusionMl, uint16_t waitSeconds, float flowLimitMlPerS,
-                            uint8_t preinfusionPump = 0, uint16_t timeoutSeconds = 0);
+                            uint8_t preinfusionPump = 0, uint16_t timeoutSeconds = 0, float pressureBar = 0.0f);
 ShotProfile makeAutoProfile(uint16_t preinfusionMl, uint16_t waitSeconds, float flowLimitMlPerS, uint8_t preinfusionPump = 0,
                             uint16_t timeoutSeconds = 0);   // makeMenuProfile() of the AUTO profile
 
@@ -242,4 +257,6 @@ enum ProfileStyle : uint8_t { PROFILE_STYLE_VOLUME, PROFILE_STYLE_MANUAL, PROFIL
 ProfileStyle profileStyle(uint8_t index);
 
 ShotProfile makeTimeProfile(uint16_t seconds);   // the "Time" profile with its duration
+uint16_t profilePressureBar();                   // the pressure of the JSON of the profile that takes one (takesPressure()): the
+                                                 // default of the setting; 0 without such a profile
 uint16_t profileTimeSeconds();                   // the duration of the JSON: the default of the setting

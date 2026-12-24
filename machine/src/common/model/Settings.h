@@ -52,6 +52,9 @@ struct Settings {
 
   int16_t timeSeconds;           // s, the duration of the "Time" profile (set on the machine, stored apart: TIME_SECONDS_ADDRESS)
 
+  int16_t pressureBar;           // bar, the pressure the main extraction holds, for the profile that lets it be chosen
+                                 // (ShotProfile::takesPressure(): "Flat 6 bar"). One value for the machine, stored with timeSeconds.
+
   ProfileValues stored[PROFILE_SLOTS];   // those of the other profiles, by slot (the one of the chosen profile is stale)
 
   uint8_t slot() const { return profileAt((uint8_t)profile).slot; }
@@ -81,6 +84,7 @@ struct Settings {
   // What the extraction uses: 0 (none) when the profile does not take them
   int16_t usedPreinfusion() const { return profileAt((uint8_t)profile).menu ? preinfusion : 0; }
   int16_t usedWait() const { return profileAt((uint8_t)profile).menu ? preinfusionWait : 0; }
+  int16_t usedPressure() const { return profileAt((uint8_t)profile).takesPressure() ? pressureBar : 0; }   // 0: the profile's own
   int16_t usedFlowLimit() const { return profileAt((uint8_t)profile).takesFlowLimit() ? flowLimit : 0; }
 };
 

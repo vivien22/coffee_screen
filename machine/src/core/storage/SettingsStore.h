@@ -9,7 +9,7 @@
 
   The SETTINGS, what the user set, written only when one is changed (SETTINGS_ADDRESS, 128 bytes):
      +0   the settings of the machine, 8 bytes: [marker][flush][warm][profile: its slot][steaming temperature][duration of "Time"]
-                                               [boiler off][free]
+                                               [boiler off][pressure held by "Flat 6 bar"]
      +8   the settings of the phone, 8 bytes:  [offset][standby][steaming timeout][scale gain][flow gain][screen off][free][checksum]
      +16  the calibrations, 8 bytes:           [zero of the pressure transducer: float][pressure of the OPV: float]
      +24  the values of each profile, 9 records of 8 bytes by SLOT:
@@ -43,7 +43,7 @@
 // ----- The zone of the settings
 static const int MACHINE_SETTINGS_ADDRESS = SETTINGS_ADDRESS;
 static const int MACHINE_SETTINGS_SIZE = 8;
-enum MachineSettingsByte : uint8_t { MACHINE_MARKER, MACHINE_FLUSH, MACHINE_WARM, MACHINE_PROFILE, MACHINE_STEAMING, MACHINE_TIME, MACHINE_BOILER };
+enum MachineSettingsByte : uint8_t { MACHINE_MARKER, MACHINE_FLUSH, MACHINE_WARM, MACHINE_PROFILE, MACHINE_STEAMING, MACHINE_TIME, MACHINE_BOILER, MACHINE_PRESSURE };
 static const int BOILER_ADDRESS = MACHINE_SETTINGS_ADDRESS + MACHINE_BOILER;   // BOILER_OFF there, anything else (blank) = on
 static const uint8_t BOILER_OFF = 0xB0;
 

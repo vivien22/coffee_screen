@@ -621,6 +621,7 @@ without a valid record takes the values of its JSON (the layouts of before the r
 | `prepump` | level of the pump dimmer in the pre-infusion, % | 0 (the profile) or 44 to 100 | 0 |
 | `pretimeout` | timeout of the pre-infusion (volume and Auto), s | 5 to 120 | the profile (30) |
 | `flowlimit` | flow limit of the extraction, ml/s | 0 (none) or 0.5 to 8.0 | 0 |
+| `pressure` | pressure held by the main extraction, bar ("Flat 6 bar" only) | 3 to 9 | the profile (6) |
 | `flush`, `warm` | flush (s), cup warming water (ml) | 1 to 10, 30 to 100 | 5, 60 |
 | `offset` | the probe reads this much above the water at the grouphead, °C | 0 to 15 | 5 |
 | `loss` | water that does not end in the cup, ml | 0 to 200 | 50 |
@@ -630,7 +631,7 @@ without a valid record takes the values of its JSON (the layouts of before the r
 | `waterlook` | the drop of the screen: 0 = it fills with the level, 1 = the percentage in it | 0 or 1 | 0 |
 | `boiler` | 1 = the boiler heats, 0 = it never heats, even after a restart (to leave the machine on during the development); the button "Boiler On/Off" at the top of the home page of the app and of the bridge page switches it (not listed in the Settings tab) | 0 or 1 | 1 |
 
-`prepump`, `pretimeout`, `offset`, `standby`, `screenoff` and `steamtimeout` are only set this way: `TEMPERATURE_OFFSET`,
+`prepump`, `pretimeout`, `pressure`, `offset`, `standby`, `screenoff` and `steamtimeout` are only set this way: `TEMPERATURE_OFFSET`,
 `STANDBY_MINUTES`, `STANDBY_SCREEN_OFF_MINUTES`, `STEAM_TIMEOUT_MINUTES` of `Config.h` are their defaults (that of `pretimeout` is the duration of the pre-infusion in the profile). They are stored in the zone of the settings of the EEPROM, which
 `journal_clear` leaves alone. A low `prepump` may not move any water: the no-water safety then pauses the extraction (the drop blinks, the start button resumes it).
 
@@ -1309,7 +1310,10 @@ reaches it), output on **A7**.
 - **"Flat 6 bar"** (2026-12-23, slot 6): the pump is regulated at **6 bar** up to the volume of the menu, the setpoint going from the
   pressure measured to 6 bar in 3 s; the pressure never decreases as it does in "Adaptive". The pre-infusion (a volume or "Auto") and
   the wait are those of the menu as for "Ascaso"; its default is NO pre-infusion (the pump goes straight to 6 bar), which is also
-  the only case where the first drop is counted. A flow limit turns the extraction into a limited flow capped at 6 bar. Asked by the
+  the only case where the first drop is counted. A flow limit turns the extraction into a limited flow capped at 6 bar. The
+  pressure is a setting of the phone, `pressure` (2026-12-24): whole bar, 3 to 9, 6 by default; it is listed for this profile only
+  (a profile of the menu whose main extraction regulates a pressure, `ShotProfile::takesPressure()`) and is one value of the
+  machine, kept beside the duration of "Time". The name of the profile does not follow it. Asked by the
   user to compare the scale with the flow sensors while the pressure does not fall. Not tried with coffee yet. Test `test_profile_run`.
 - **Only what the profile uses is in the settings mode** (2026-12-08): pre-infusion and wait only for "Ascaso", "Const Flow", "Bloom" and
   "Flat 6 bar", the flow limit only for "Ascaso", "Bloom" and "Flat 6 bar"; the wait only with a pre-infusion; no volume for "Manual".

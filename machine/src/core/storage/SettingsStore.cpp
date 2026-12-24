@@ -126,6 +126,8 @@ Settings SettingsStore::load() const {
   settings.steamingTemperature = within(machine[MACHINE_STEAMING], VALUE_MIN, TEMPERATURE_MAX, DEFAULT_STEAMING_TEMPERATURE);
   settings.timeSeconds = within(machine[MACHINE_TIME], TIME_MIN_SECONDS, TIME_MAX_SECONDS, profileTimeSeconds());
   settings.boiler = machine[MACHINE_BOILER] == BOILER_OFF ? 0 : 1;
+  // Its byte was free, so blank or 0, before the setting existed: the marker of the zone stays the same, such a value is the default
+  settings.pressureBar = within(machine[MACHINE_PRESSURE], PRESSURE_TARGET_MIN_BAR, PRESSURE_TARGET_MAX_BAR, profilePressureBar());
 
   if (written) {
     loadRemote(settings);
@@ -188,6 +190,7 @@ void SettingsStore::write(const Settings &settings, bool freshSettings, bool fre
   machine[MACHINE_PROFILE] = settings.slot();
   machine[MACHINE_STEAMING] = (uint8_t)settings.steamingTemperature;
   machine[MACHINE_TIME] = (uint8_t)settings.timeSeconds;
+  machine[MACHINE_PRESSURE] = (uint8_t)settings.pressureBar;
 
   // The profiles: the one chosen from the fields, the others as kept. The loss of each goes with what the machine learned.
   memcpy(learned, LEARNED_SIGNATURE, sizeof(LEARNED_SIGNATURE));

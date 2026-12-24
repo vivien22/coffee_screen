@@ -121,7 +121,8 @@ bool ExtractionController::beginExtraction_(uint32_t pressTime, bool weigh) {
 // AUTO extraction: pre-infusion (if its volume is not 0), then the main extraction up to the target volume.
 void ExtractionController::start(uint32_t pressTime, uint16_t preinfusionMl, uint16_t waitSeconds, const ShotProfile *source) {
   // The profile with the settings of the user: a pre-infusion volume of 0 removes the pre-infusion and the wait, a wait of 0 removes the wait
-  startProfile(pressTime, source ? makeMenuProfile(*source, preinfusionMl, waitSeconds, flowLimitMlPerS_, preinfusionPump_, preinfusionTimeout_)
+  startProfile(pressTime, source ? makeMenuProfile(*source, preinfusionMl, waitSeconds, flowLimitMlPerS_, preinfusionPump_, preinfusionTimeout_,
+                                                          pressureTargetBar_)
                                  : makeAutoProfile(preinfusionMl, waitSeconds, flowLimitMlPerS_, preinfusionPump_, preinfusionTimeout_));
 }
 

@@ -18,7 +18,7 @@ ShotProfile makeAutoProfile(uint16_t preinfusionMl, uint16_t waitSeconds, float 
 }
 
 ShotProfile makeMenuProfile(const ShotProfile &source, uint16_t preinfusionMl, uint16_t waitSeconds, float flowLimitMlPerS,
-                            uint8_t preinfusionPump, uint16_t timeoutSeconds) {
+                            uint8_t preinfusionPump, uint16_t timeoutSeconds, float pressureBar) {
   ShotProfile profile = source;
   profile.phaseCount = 0;
 
@@ -54,6 +54,11 @@ ShotProfile makeMenuProfile(const ShotProfile &source, uint16_t preinfusionMl, u
     }
     if (isWait(phase)) {
       phase.durationSeconds = waitSeconds;
+    }
+    // The pressure chosen by the user replaces the one the main extraction holds. Before the flow limit, which keeps it as its limit
+    // of pressure.
+    if (phase.kind == PROFILE_KIND_BREW && pressureBar > 0.0f && phase.pump.mode == PROFILE_PUMP_PRESSURE) {
+      phase.pump.pressureBar = pressureBar;
     }
     // The flow limit applies to the main extraction only. A constant flow keeps its own regulation: the limit caps what it measures.
     if (phase.kind == PROFILE_KIND_BREW && flowLimitMlPerS > 0.0f && phase.pump.mode == PROFILE_PUMP_CONSTANT_FLOW) {
@@ -145,6 +150,15 @@ ProfileJsonValues profileJsonValues(const ShotProfile &profile) {
     }
   }
   return values;
+}
+
+uint16_t profilePressureBar() {
+  for (const ShotProfile *profile : PROFILE_LIST) {
+    if (profile->takesPressure()) {
+      return (uint16_t)(profile->heldPressureBar() + 0.5f);
+    }
+  }
+  return 0;
 }
 
 uint16_t profileTimeSeconds() {

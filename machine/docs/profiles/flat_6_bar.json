@@ -33,7 +33,7 @@
       "_note": "La durée est celle du menu (WAIT) ; sautée si elle vaut 0 ou s'il n'y a pas de pré-infusion."
     },
     {
-      "name": "Extraction a 6 bar",
+      "name": "Extraction a pression constante",
       "phase": "brew",
       "valve": 1,
       "duration": 0,

@@ -110,6 +110,23 @@ int main() {
   CHECK(setRemoteSetting(s, "pretimeout", "4") == REMOTE_OUT_OF_RANGE && s.preinfusionTimeout == 45);
   CHECK(setRemoteSetting(s, "pretimeout", "121") == REMOTE_OUT_OF_RANGE);
 
+  // the pressure "Flat 6 bar" holds: whole bar, 3 to 9, listed for that profile only
+  CHECK(s.pressureBar == 6);   // its JSON
+  CHECK(setRemoteSetting(s, "pressure", "3") == REMOTE_OK && s.pressureBar == 3);
+  CHECK(setRemoteSetting(s, "pressure", "9") == REMOTE_OK && s.pressureBar == 9);
+  CHECK(setRemoteSetting(s, "pressure", "2") == REMOTE_OUT_OF_RANGE && setRemoteSetting(s, "pressure", "10") == REMOTE_OUT_OF_RANGE);
+  CHECK(setRemoteSetting(s, "pressure", "4.5") == REMOTE_BAD_VALUE && s.pressureBar == 9);
+  {
+    Serial.out.clear();
+    printRemoteSettings(s);
+    CHECK(Serial.out.find("SET pressure") == std::string::npos);   // the profile chosen does not hold a pressure
+    Settings flat = s;
+    flat.switchProfile(profileIndexOfSlot(6));
+    Serial.out.clear();
+    printRemoteSettings(flat);
+    CHECK(has("SET pressure 9 3 9 6 0"));
+  }
+
   // refused: nothing changes
   CHECK(setRemoteSetting(s, "temp", "400") == REMOTE_OUT_OF_RANGE && s.temperature == 95);
   CHECK(setRemoteSetting(s, "temp", "84") == REMOTE_OUT_OF_RANGE && setRemoteSetting(s, "temp", "101") == REMOTE_OUT_OF_RANGE && s.temperature == 95);

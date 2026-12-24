@@ -19,7 +19,7 @@ struct RemoteItem {
 };
 
 // A profile only lists the settings it uses (asked by the user 2026-12-08), as the screen does
-enum Scope : uint8_t { SCOPE_MACHINE, SCOPE_TANK, SCOPE_PROFILE, SCOPE_VOLUME, SCOPE_PREINFUSION, SCOPE_WAIT, SCOPE_LIMIT, SCOPE_TIME };
+enum Scope : uint8_t { SCOPE_MACHINE, SCOPE_TANK, SCOPE_PROFILE, SCOPE_VOLUME, SCOPE_PREINFUSION, SCOPE_WAIT, SCOPE_LIMIT, SCOPE_TIME, SCOPE_PRESSURE };
 
 static bool shows(const Settings &settings, uint8_t scope) {
   const ShotProfile &profile = profileAt((uint8_t)settings.profile);
@@ -30,6 +30,7 @@ static bool shows(const Settings &settings, uint8_t scope) {
     case SCOPE_WAIT:        return settings.usedPreinfusion() > 0;
     case SCOPE_LIMIT:       return profile.takesFlowLimit();
     case SCOPE_TIME:        return style == PROFILE_STYLE_TIME;
+    case SCOPE_PRESSURE:    return profile.takesPressure();
     default:                return true;
   }
 }
@@ -40,6 +41,7 @@ static const RemoteItem ITEMS[] = {
   {"temp",         &Settings::temperature,         1,  BREWING_TEMPERATURE_MIN, BREWING_TEMPERATURE_MAX, 0, SCOPE_PROFILE},
   {"volume",       &Settings::volume,              1,  VALUE_MIN,         VOLUME_MAX,                   0, SCOPE_VOLUME},
   {"time",         &Settings::timeSeconds,         1,  TIME_MIN_SECONDS,  TIME_MAX_SECONDS,             0, SCOPE_TIME},
+  {"pressure",     &Settings::pressureBar,         1,  PRESSURE_TARGET_MIN_BAR, PRESSURE_TARGET_MAX_BAR, 0, SCOPE_PRESSURE},
   {"preml",        &Settings::preinfusion,         1,  VALUE_MIN,         PREINFUSION_AUTO,             0, SCOPE_PREINFUSION},
   {"prewait",      &Settings::preinfusionWait,     1,  VALUE_MIN,         PREINFUSION_WAIT_MAX_SECONDS, 0, SCOPE_WAIT},
   {"prepump",      &Settings::preinfusionPump,     1,  0,                 PUMP_LEVEL_FULL,              PREINFUSION_PUMP_MIN, SCOPE_PREINFUSION},
@@ -175,6 +177,7 @@ static int16_t defaultOf(const Settings &settings, const RemoteItem &item) {
   if (item.field == &Settings::flowLimit) return profile.flowLimit;
   if (item.field == &Settings::preinfusionTimeout) return profile.preinfusionTimeout;
   if (item.field == &Settings::timeSeconds) return (int16_t)profileTimeSeconds();
+  if (item.field == &Settings::pressureBar) return (int16_t)profilePressureBar();
   if (item.field == &Settings::flush) return DEFAULT_FLUSH_SECONDS;
   if (item.field == &Settings::warm) return DEFAULT_WARM_ML;
   if (item.field == &Settings::steamingTemperature) return DEFAULT_STEAMING_TEMPERATURE;

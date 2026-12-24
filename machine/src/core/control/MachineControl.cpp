@@ -523,6 +523,7 @@ void MachineControl::startExtraction(uint32_t pressTime) {
   extraction_.setFlowLimit(settings.usedFlowLimit() / 10.0f);
   extraction_.setPreinfusionPump((uint8_t)settings.preinfusionPump);
   extraction_.setPreinfusionTimeout((uint16_t)settings.preinfusionTimeout);
+  extraction_.setPressureTarget((float)settings.usedPressure());
   // The profile chosen at rest: the AUTO one (and "Constant Flow") with the pre-infusion, wait and flow limit of the menu, any other as its
   // JSON says (with the target volume of the menu). Each has its own learned stop delay, barloss and first drop: those of the last
   // extraction not written yet are written first (the pump does not run yet), then this profile's are given to the extraction.

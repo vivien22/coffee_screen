@@ -6,6 +6,7 @@
 #include <math.h>
 #include "src/common/config/Config.h"
 #include "src/common/model/ShotProfile.h"
+#include "src/common/model/Settings.h"
 #include "src/core/control/ExtractionController.h"
 #include "TestSupport.h"
 
@@ -53,6 +54,28 @@ int main() {
 
     const ShotProfile automatic = makeMenuProfile(flat, PREINFUSION_AUTO, 0, 0.0f, 0, 0);   // "Auto", no wait
     CHECK(automatic.phaseCount == 2 && automatic.phases[0].find(PROFILE_TARGET_RESISTANCE) != 0);
+
+    // The pressure it holds is a setting (3 to 9 bar), for this profile only: its JSON gives the default
+    CHECK(flat.takesPressure() && flat.heldPressureBar() == 6.0f && profilePressureBar() == 6);
+    CHECK(!adaptive.takesPressure() && !bloom.takesPressure() && !profileAt(1).takesPressure() && !profileAt(3).takesPressure());
+    CHECK(!profileAt(5).takesPressure() && !profileAt(6).takesPressure());
+
+    const ShotProfile low = makeMenuProfile(flat, 12, 5, 0.0f, 0, 0, 3.0f);
+    CHECK(low.phaseCount == 3 && low.phases[2].pump.mode == PROFILE_PUMP_PRESSURE && low.phases[2].pump.pressureBar == 3.0f);
+    CHECK(low.phases[0].pump.pressureBar == 0.0f);   // the pre-infusion is left alone
+
+    const ShotProfile limited = makeMenuProfile(flat, 0, 0, 2.0f, 0, 0, 9.0f);   // under a flow limit, it is the limit of pressure
+    CHECK(limited.phases[0].pump.mode == PROFILE_PUMP_FLOW && limited.phases[0].pump.flowMlPerS == 2.0f && limited.phases[0].pump.pressureBar == 9.0f);
+
+    const ShotProfile ascaso = makeMenuProfile(profileAt(1), 0, 0, 0.0f, 0, 0, 3.0f);   // a profile that holds no pressure: nothing changes
+    CHECK(ascaso.phaseCount == 1 && ascaso.phases[0].pump.mode == PROFILE_PUMP_LEVEL && ascaso.phases[0].pump.pressureBar == 0.0f);
+
+    Settings chosen = {};
+    chosen.pressureBar = 4;
+    chosen.profile = 4;
+    CHECK(chosen.usedPressure() == 4);
+    chosen.profile = 1;
+    CHECK(chosen.usedPressure() == 0);
   }
 
   // ---- the transitions

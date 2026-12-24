@@ -119,6 +119,8 @@ class ExtractionController {
     // The timeout (s) of the pre-infusion of the next AUTO extractions, in volume as in "Auto" (a setting of the phone), 0 = the
     // duration of the profile
     void setPreinfusionTimeout(uint16_t seconds) { preinfusionTimeout_ = seconds; }
+    // The pressure the main extraction holds, for a profile that lets the user choose it (bar; 0 = the profile's own)
+    void setPressureTarget(float bar) { pressureTargetBar_ = bar; }
 
     // A manual extraction from the start (the "Manual" and "Time" profiles): the pump runs until a push, or until the duration of the
     // phase of the profile when it has one
@@ -359,6 +361,7 @@ class ExtractionController {
     float flowLimitMlPerS_ = 0.0f;   // the setting; put in the profile at start()
     uint8_t preinfusionPump_ = 0;   // see setPreinfusionPump()
     uint16_t preinfusionTimeout_ = 0;   // see setPreinfusionTimeout()
+    float pressureTargetBar_ = 0.0f;    // see setPressureTarget(); put in the profile at start()
     bool paused_ = false;           // no water in an AUTO / profile extraction: waits for resume()
     uint32_t pausedAt_ = 0;
     void pause(uint32_t now);
