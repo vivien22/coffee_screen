@@ -10,12 +10,13 @@ const lines = (file) => fs.readFileSync(file, "utf8").replace(/\r\n/g, "\n");   
 
 // The part of the page that has no page in it
 const code = /\/\/ ==== PROFILE LOGIC[^]*\/\/ ==== END OF PROFILE LOGIC/.exec(lines(path.join(__dirname, "journal_viewer.html")))[0];
-const { readProfile, profileText, checkProfile, nextSlot, profileTimeline, phaseEnd } =
-  new Function(code + "\nreturn { readProfile, profileText, checkProfile, nextSlot, profileTimeline, phaseEnd };")();
+const { readProfile, profileText, checkProfile, nextSlot, profileTimeline, phaseEnd, rampWords } =
+  new Function(code + "\nreturn { readProfile, profileText, checkProfile, nextSlot, profileTimeline, phaseEnd, rampWords };")();
 
 let fails = 0;
 const check = (good, what) => { if (!good) { fails++; console.log("FAIL " + what); } };
 const resists = (p, more) => { p.phases[0].targets = [{ type: "resistance", ...more }]; };   // "Puck resists (Auto)"
+const waterRamp = (p, target, more) => { Object.assign(p.phases[1], { pump: { target: "pressure", pressure: 9 }, transition: { type: "linear", target, duration: 10, adaptive: true, ...more } }); };
 const words = (problems) => problems.map((q) => `${q.at}: ${q.text}`).join("; ");
 
 // ---- the files of the repository
@@ -54,6 +55,26 @@ check(adaptive[4].mode === "held-flow" && adaptive[4].points.length === 0 && ada
   check(phaseEnd(p.phases[1]) === "ends at 15 s, or when the puck resists" && profileTimeline(p)[1].early, "the puck resists: " + phaseEnd(p.phases[1]));
 }
 
+// ---- a ramp over the water: no warning, its words, drawn over the whole phase; "target" written back only if the file had it
+{
+  const p = JSON.parse(lines(path.join(folder, "adaptive.json"))), ramp = p.phases[2], style = { inline: true, inlineTargets: true };
+  const trial = (target, duration) => {
+    ramp.transition = { type: "linear", ...(target && { target }), duration, adaptive: true };
+    const text = profileText(p, style), read = readProfile(text, "adaptive.json").profile, step = profileTimeline(read)[2];
+    check(profileText(read, style) === text && text.includes('"target": "volumetric", "duration"') === (target === "volumetric"), `a ramp over ${target}: not written back as it was`);
+    return { words: rampWords(ramp), problems: words(checkProfile(read, known)), water: step.water, end: step.points.find(([, v]) => v === 9)[0] - step.from };
+  };
+  const same = (got, want) => check(JSON.stringify(got) === JSON.stringify(want), `a ramp over the water: ${JSON.stringify(got)}, not ${JSON.stringify(want)}`);
+  same(trial("volumetric", 10), { words: "ramp over 10 g", problems: "", water: true, end: 6 });
+  same(trial("pumped", 12), { words: "ramp over 12 ml", problems: "", water: true, end: 6 });
+  same(trial("volumetric", 0), { words: "ramp up to the end of the phase", problems: "", water: true, end: 6 });
+  same(trial("time", 3), { words: "ramp over 3 s", problems: "", water: false, end: 3 });
+  same(trial("", 3), { words: "ramp over 3 s", problems: "", water: false, end: 3 });
+  same(trial("time", 0), { words: "ramp over 6 s", problems: "", water: false, end: 6 });
+  const none = trial("pumped", 0);   // no water pumped to reach: the time of the phase, told
+  check(none.words === "ramp over 6 s" && !none.water && none.problems.includes("follows the time"), "a ramp over nothing: " + JSON.stringify(none));
+}
+
 // ---- a duration out of the limits is drawn at the limit: the chart has a time mark every so many seconds, without end for 1e999
 for (const duration of [601, 1e12, Infinity]) {
   const [step] = profileTimeline({ phases: [{ duration, pump: 100 }] });
@@ -90,6 +111,18 @@ const TAKEN = {
   "no limit given": (p) => { p.phases[0].pump = { target: "flow", flow: 2 }; delete p.phases[0].duration; delete p.phases[0].transition; },
   "a pump at 0": (p) => { p.phases[0].pump = 0; },
   "utility without a slot": (p) => { p.utility = true; delete p.slot; },
+  "ramp over the weight": (p) => waterRamp(p, "volumetric"),
+  "ramp over the water pumped": (p) => waterRamp(p, "pumped"),
+  "ramp over the weight, up to the volume": (p) => waterRamp(p, "volumetric", { duration: 0 }),
+  "ramp over the water pumped, nothing to reach": (p) => waterRamp(p, "pumped", { duration: 0 }),
+  "ramp over the weight, no duration given": (p) => waterRamp(p, "volumetric", { duration: undefined }),
+  "ramp over the weight from the last pressure": (p) => { p.phases[0].pump = { target: "pressure", pressure: 3 }; waterRamp(p, "volumetric", { adaptive: false }); },
+  "ramp of a flow over the weight from the last flow": (p) => { waterRamp(p, "volumetric", { adaptive: false }); p.phases[1].pump = { target: "flow", flow: 3 }; },
+  "ramp over the weight after a wait": (p) => { p.phases.splice(1, 0, { name: "Wait", phase: "preinfusion", valve: 1, duration: 5, pump: 0 }); Object.assign(p.phases[2], { pump: { target: "pressure", pressure: 9 }, transition: { type: "linear", target: "volumetric", duration: 10, adaptive: true } }); },
+  "ramp over the water of a pump that has none": (p) => { p.phases[0].transition.target = "volumetric"; p.phases[0].pump = 50; },
+  "ramp over the weight, but at once": (p) => { Object.assign(p.phases[0].transition, { type: "instant", target: "volumetric" }); },
+  "ramp over the time, settings of the menu": (p) => { waterRamp(p, "time"); p.menu = true; },
+  "first ramp over the weight, nothing to reach": (p) => { Object.assign(p.phases[0].transition, { target: "volumetric", duration: 0 }); },
   "keys of others": (p) => { p.phases[0].transition.target = "time"; p.dose = 18; p._note = "mine"; }
 };
 const REFUSED = {
@@ -146,6 +179,19 @@ const REFUSED = {
   "the puck resists at most": (p) => resists(p, { operator: "lte" }),
   "the puck resists or a volume, settings of the menu": (p) => { resists(p); p.phases[0].targets.push({ type: "pumped", operator: "gte", value: 30 }); p.menu = true; },
   "unknown ramp": (p) => { p.phases[0].transition.type = "cubic"; },
+  "ramp over the weight, settings of the menu": (p) => { waterRamp(p, "volumetric"); p.menu = true; },
+  "ramp over the weight of a power, settings of the menu": (p) => { p.phases[1].transition = { type: "linear", target: "volumetric", duration: 10 }; p.menu = true; },
+  "ramp over the pressure": (p) => { p.phases[0].transition.target = "pressure"; },
+  "ramp over null": (p) => { p.phases[0].transition.target = null; },
+  "ramp over a list": (p) => { p.phases[0].transition.target = ["time"]; },
+  "ramp over something else, at once": (p) => { Object.assign(p.phases[0].transition, { type: "instant", target: "weight" }); },
+  "ramp over the weight, negative": (p) => waterRamp(p, "volumetric", { duration: -1 }),
+  "ramp over the weight, emptied": (p) => waterRamp(p, "volumetric", { duration: null }),
+  "ramp over the weight in the first phase": (p) => { p.phases[0].transition.target = "volumetric"; },
+  "ramp over the water pumped in the first phase, up to its condition": (p) => { Object.assign(p.phases[0].transition, { target: "pumped", duration: 0 }); p.phases[0].targets.push({ type: "pumped", operator: "gte", value: 30 }); },
+  "ramp of a pressure over the weight, never a pressure before": (p) => waterRamp(p, "volumetric", { adaptive: false }),
+  "ramp of a flow over the weight, never a flow before": (p) => { p.phases[0].pump = 50; waterRamp(p, "volumetric", { adaptive: false }); p.phases[1].pump = { target: "flow", flow: 3 }; },
+  "ramp of a flow over the weight, measured after a pump off": (p) => { p.phases[0].pump = 0; waterRamp(p, "volumetric"); p.phases[1].pump = { target: "flow", flow: 3 }; },
   "negative ramp": (p) => { p.phases[0].transition.duration = -2; },
   "condition on the ratio": (p) => { p.phases[1].targets[0].type = "ratio"; },
   "unknown operator": (p) => { p.phases[1].targets[0].operator = "eq"; },
