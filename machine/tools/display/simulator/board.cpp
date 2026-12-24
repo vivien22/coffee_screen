@@ -16,6 +16,7 @@ static void (*everyMs)() = nullptr;
 
 // The two clocks were together at this moment; the speed counts from there
 static double speed = 1;
+static bool paused = false;
 static double anchorMicros = 0;
 static PcClock::time_point anchorPc = PcClock::now();
 
@@ -36,8 +37,16 @@ static void letThePageIn() {
   boardLock.lock();
 }
 
+void boardWaitWhilePaused() {
+  while (paused) {
+    letThePageIn();
+    anchor();
+  }
+}
+
 // Waits until the clock of the PC has reached the one of the board
 static void waitForPc() {
+  boardWaitWhilePaused();
   for (;;) {
     const PcClock::time_point pc = PcClock::now();
     if (speed == 0) {
@@ -86,3 +95,6 @@ void boardSetSpeed(double newSpeed) {
 }
 
 double boardSpeed() { return speed; }
+
+void boardPause(bool wanted) { paused = wanted; }
+bool boardPaused() { return paused; }

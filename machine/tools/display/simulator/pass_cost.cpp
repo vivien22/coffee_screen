@@ -87,6 +87,7 @@ void passCostSet(bool on) { charged = on; }
 bool passCostOn() { return charged; }
 
 unsigned long passCount() { return passes; }
+const Pass &lastPass() { return current; }
 const Pass &lastDrawing() { return drawing; }
 double longestOfTheSecond() { return longest; }
 const std::deque<Pass> &longPasses() { return longOnes; }

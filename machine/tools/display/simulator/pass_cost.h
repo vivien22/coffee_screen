@@ -40,6 +40,7 @@ void passCostSet(bool on);
 bool passCostOn();
 
 unsigned long passCount();
+const Pass &lastPass();
 const Pass &lastDrawing();               // the last pass that drew something
 double longestOfTheSecond();             // micros, over the last whole second of the board
 const std::deque<Pass> &longPasses();    // the last ones, the most recent first

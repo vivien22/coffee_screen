@@ -26,3 +26,8 @@ void boardEveryMs(void (*world)());
 // One second of the board lasts 1 / speed second of the PC; 0 = as fast as the PC can
 void boardSetSpeed(double speed);
 double boardSpeed();
+
+// Paused, the clock of the board stands still: spend() does not come back, in the middle of a drawing too
+void boardPause(bool paused);
+bool boardPaused();
+void boardWaitWhilePaused();   // for the end of a pass: spend() only looks at each millisecond

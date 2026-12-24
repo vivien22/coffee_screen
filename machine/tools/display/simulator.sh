@@ -35,4 +35,4 @@ g++ $OBJECTS -o "$B/simulator" -lws2_32 -lwinmm
 
 echo "http://127.0.0.1:$PORT (Ctrl+C to stop)"
 ( sleep 1; start "http://127.0.0.1:$PORT" ) &   # (start: the browser of Windows)
-exec "$B/simulator" "$PORT" $S/page.html
+exec "$B/simulator" "$PORT" $S/page.html "$B/flash.bin"   # (its settings and its past coffees stay for the next time)
