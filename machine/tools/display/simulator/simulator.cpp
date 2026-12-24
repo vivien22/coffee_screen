@@ -310,7 +310,7 @@ static HttpReply answerJournals(const std::string &path, const std::string &body
 //   boiler <celsius>   the boiler is at that temperature now
 //   probe <celsius>    the probe stays at that one, whatever the heater does (0: it follows the boiler again)
 //   hand <grams>       a hand on the cup: the scale reads that much more (less than 0: the cup is lifted), until "hand 0"
-//   puck <x>           the resistance of the next pucks, 1: the usual one
+//   puck <x> [<e>]     the resistance of the next pucks, 1: the usual one; e: the water opens them, 0.03 = half is lost after 33 ml (0 without)
 //   dimmer early       the dimmer had its 5 V before the mains: it answers 0 Hz until it is reset
 //   tank <percent>     the level its sensor sees, -1: no sensor. The firmware looks for the sensor at its start: it restarts
 //   cost on|off        whether a drawing takes its time (pass_cost.h)
@@ -353,7 +353,9 @@ static bool obey(const std::string &words) {
     return true;
   }
   if (what == "puck") {
-    plantSetPuck(atof(value.c_str()));
+    double factor = 1, erosion = 0;
+    sscanf(value.c_str(), "%lf %lf", &factor, &erosion);
+    plantSetPuck(factor, erosion);
     return true;
   }
   if (words == "dimmer early") {

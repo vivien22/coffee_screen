@@ -292,6 +292,31 @@ entries: add the new one and mark the old one superseded.
   along that path (frames read in the disassembly, interrupts not counted). The linker reserves 1 KB (already passed before this
   change); the core disables the stack monitor, so the stack goes on into the top of the 8 KB of heap. Nothing measures the
   headroom.
+- **2026-12-24, decided by the user: the last phase of "Adaptive" holds the flow measured at the end of the hold at 9 bar** (`"flow": -1`, the
+  "maintain flow" of GaggiMate), in place of a fixed 2.2 ml/s of the pump. What is held is the flow **through the puck**, In - Out (on a
+  GaggiMate it is the flow of the pump, given by a model): at 9 bar 1.2 to 2.5 ml/s of In go back through the OPV. The guard rails, all in
+  `Tuning.h` (`HELD_FLOW_*`):
+  - 0.5 ml/s at least (a choked puck);
+  - "if the 9 bar are not held, a constant flow by default": the phase before ended more than 0.5 bar under its setpoint, or was paused, or
+    its pressure cannot be trusted: 2.2 ml/s of the PUMP, as before this change. It also covers the pucks that let everything through, so there is
+    no upper limit;
+  - 80 s for that phase (45 before): a fine grind held at its flow runs longer.
+  Compatibility with the JSON files of GaggiMate is kept: -1 is accepted for a flow, right after a phase that regulates a pressure only; a
+  pressure of -1 is refused.
+  Why, from the curves of 16 "Adaptive" coffees (#231 to #254): with In fixed, In - Out rose from 0.45-0.9 ml/s (fine grinds) at the end of the hold to
+  1.0-1.6 as the pressure fell and the OPV sent less back. The 9 bar were held on 6 of the 16 (#233, #239, #241, #244, #248, #254); on the others the pump was at its limit. One sample of 0.5 s was up to 0.35 ml/s away from the mean, a
+  mean over 2 s and a low-pass of 1 s agreed within 0.1 ml/s.
+  Choices of the assistant: the low-pass (`pump/HoldMeasure.h`), a start at 85 % of the pump at most (as "Constant Flow"), and the
+  line `HELD FLOW` on the console, the journal and its curves being unchanged.
+  NOT validated with coffee: the taste, the length (the fine grinds above are estimated at 39 to 74 s in that phase), the loop of the flow
+  limit on 0.5 to 0.9 ml/s, and the 0.5 bar since the OPV was set again (2026-12-23).
+- **2026-12-24, decided by the user: the JSON may do more than GaggiMate, but a GaggiMate profile must still be imported.** First use:
+  the end condition of the "Auto" pre-infusion can be written in a JSON (`{ "type": "resistance" }`) and chosen in the profile editor.
+  It must NOT bring an "Auto" choice into the settings of Adaptive: only `"menu": true` gives a pre-infusion setting, never the targets
+  (pinned by `test_puck_resistance` and `test_remote_settings`). Choices of the assistant: no threshold in the JSON; a pre-infusion phase
+  whose pump runs only (the firmware watches the puck nowhere else); in a `menu` profile it is the default "Auto", refused beside `pumped`; when another
+  target of the phase is reached first, that is a normal end, not the timeout of "Auto" (before, any other end counted as the
+  timeout; the profiles of the menu have no other target in "Auto"). No profile was changed. Not tried with coffee.
 
 ## 3. Extraction, pre-infusion, flush and warm up
 

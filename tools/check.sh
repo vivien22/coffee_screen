@@ -1,7 +1,8 @@
 #!/bin/sh
 # Every check of the repository (the machine and the bridge) in one run, with a SHORT report: one line per step, the details only of
 # what fails. Made to be run by Claude on the PC of the machine: a few lines to read instead of whole logs.
-#   sh tools/check.sh                  machine: host tests, layers, firmware build, stack frames, tool builds, cppcheck, self-test of the journal page;
+#   sh tools/check.sh                  machine: host tests, layers, firmware build, stack frames, tool builds, cppcheck, self-test of the journal page,
+#                                      its profile editor against profile_to_header.py (needs node);
 #                                      bridge: host tests and build
 #   sh tools/check.sh app              the same, then the Android app is built
 #   sh tools/check.sh versions         only what runs (asked to the bridge) against what this tree builds, for the R4 and the bridge
@@ -152,6 +153,16 @@ step_page() {
          | grep "CONSOLE" | head -5
        status=1 ;;
   esac
+
+  # 4b. its profile editor against the JSON files of the machine and their converter
+  if ! command -v node >/dev/null 2>&1; then
+    echo "skip profile editor: no node"
+  elif node "$ROOT/web/test_profile_editor.js" >"$LOG/profile_editor.log" 2>&1; then
+    echo "ok   profile editor"
+    grep "^skip " "$LOG/profile_editor.log"
+  else
+    fail "profile editor" "$LOG/profile_editor.log" "" 15
+  fi
 }
 
 step_bridge() {

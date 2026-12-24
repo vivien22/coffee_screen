@@ -509,7 +509,7 @@ bool ExtractionController::puckTimedOut(uint32_t now, uint8_t &flags, bool &phas
   }
   if (puck_.tick(now, cup_.source().waterRateMlPerSec(), pressureBar_, pressureValid_)) {
     phaseEnded = true;
-  } else if (phaseEnded) {
+  } else if (phaseEnded && phaseLimitMs() > 0 && phaseMs(now) >= phaseLimitMs()) {   // (not another target of a JSON, a normal end)
     outcome_.degraded = true;   // the puck did not resist: its loss is not a normal one, no CAL
     uint8_t next = (uint8_t)(phaseIndex_ + 1);
     while (next < profile_.phaseCount && profile_.phases[next].kind == PROFILE_KIND_PREINFUSION && !profile_.phases[next].pumpRuns()) {
@@ -775,5 +775,6 @@ PumpMeasures ExtractionController::pumpMeasures() {
   measures.pressureValid = pressureValid_;
   measures.inMl = flow_.getVolumeIn();
   measures.netMl = cup_.sensorWaterMl();   // the flow sensors, also in a weighed extraction
+  measures.netMlPerS = cup_.source().waterRateMlPerSec();   // (the flow sensors too, whatever the source)
   return measures;
 }

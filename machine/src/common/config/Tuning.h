@@ -282,6 +282,14 @@
 // Once measured, the pump goes straight to this level, then the limit takes over (journal #148 / #149 of 2026-12-08: from 100 % the limit
 // needed 5 to 7 s to get down to about 85 %, above which the level hardly changes the flow: In - Out rose 35 % over the measured flow)
 #define CONSTANT_FLOW_START_LEVEL         85     // % (to tune)
+// A flow of -1 in a profile (last phase of "Adaptive", decided by the user 2026-12-24): the flow through the puck (In - Out) at the end of
+// the phase before, which held a pressure, is held (pump/HoldMeasure.h, PumpController::takeMeasuredFlow()). Apart from the values of
+// "Constant Flow", which measures at full power: each is tuned on its own.
+#define HELD_FLOW_TAU_S                   1.0f   // the filter of what the phase before held: as a mean over 2 s
+#define HELD_FLOW_PRESSURE_MARGIN_BAR     0.5f   // that phase held its pressure if it ended at most this much under its setpoint...
+#define HELD_FLOW_DEFAULT_ML_PER_S        2.2f   // ...else this flow of the pump (In) is held, whatever the puck lets through
+#define HELD_FLOW_MIN_ML_PER_S            0.5f   // a choked puck: the lowest flow held (the no-flow safety needs 0.4 ml/s)
+#define HELD_FLOW_START_LEVEL             85     // %, the most the phase starts with (the reason of CONSTANT_FLOW_START_LEVEL)
 
 // ---------- The pump: SSR (pin PIN_PUMP_RELAY) after the dimmer (DimmerLink, I2C on D1 / D0), see drivers/PumpDimmer.h ----------
 #define PUMP_LEVEL_FULL                   100    // the level of the pump when it runs without a limit (%)

@@ -454,6 +454,7 @@ def steam_in_a_coffee(sim, images):
 def adaptive_to_its_end(sim, images):
     fresh(sim, "s @%d volume 99" % ADAPTIVE)
     choose(sim, "Adaptive")
+    sim.do("puck 3")   # a fine grind: the flow it holds does not reach 99 ml in the 80 s of its last phase
     before = sim.settings(ADAPTIVE)
     now = coffee(sim)
     trace = sim.trace()
@@ -464,6 +465,34 @@ def adaptive_to_its_end(sim, images):
     check(not now["calOffered"], "CAL is offered")
     check(before == after, "learned: %s" % {name: after[name] for name in after if after[name] != before[name]})
     return "ended by its time (TIMER) at %.1f of 99 ml: no drops counted, nothing learned" % now["volume"]
+
+
+# The last phase of "Adaptive": the flow through the puck at the end of the hold at 9 bar, held while the water opens the puck; a grind too
+# coarse for 9 bar gets the default flow of the pump
+def adaptive_holds_the_flow(sim, images):
+    said = []
+    for puck, by_puck in (("puck 2 0.05", True), ("puck 0.5", False)):
+        fresh(sim, "s @%d volume 60" % ADAPTIVE)
+        choose(sim, "Adaptive")
+        sim.do(puck)
+        sim.request("GET", "/console")
+        coffee(sim)
+        told = re.findall(r"^HELD FLOW ([\d.]+) ml/s (In - Out|In \(default\)) \| .*$", sim.request("GET", "/console").decode(), re.M)
+        check(len(told) == 1 and (told[0][1] == "In - Out") == by_puck, "the console: %s" % told)
+        held = float(told[0][0])
+
+        # The curve (a sample = 0.5 s, tenths of ml and of bar) from 5 s after the end of the hold to the stop of the pump
+        curve = {name: [float(v) for v in values] for name, values in journal(sim)[1][0].items() if name in ("in", "out", "pressure", "setpoint", "pump")}
+        begin = max(i for i, bar in enumerate(curve["setpoint"]) if bar) + 11
+        end = max(i for i, level in enumerate(curve["pump"]) if level) - 1
+        check(end - begin >= 6, "the last phase is too short to be judged: %d samples" % (end - begin))
+        flows = [(i - (o if by_puck else 0)) / 5 for i, o in zip(curve["in"], curve["out"])][begin:end]
+        mean, first, last = sum(flows) / len(flows), curve["pressure"][begin] / 10, curve["pressure"][end] / 10
+        check(abs(mean - held) < 0.25, "%s: %.2f ml/s held, %.2f in the curve" % (puck, held, mean))
+        if by_puck:
+            check(last < first - 1, "the pressure does not fall: %.1f to %.1f bar" % (first, last))
+        said.append("%s %.2f ml/s asked, %.2f in the curve, %.1f to %.1f bar" % (told[0][1], held, mean, first, last))
+    return "; ".join(said) + " (pucks of the model)"
 
 
 # With the encoder, as the user does, until the console says that this profile is the one in use
@@ -745,6 +774,7 @@ def recall_of_the_complete_coffees(sim, images):
     check(turned(1) == (True, last), "back from #1: not #3")
     check(not turned(1)[0], "back from #3: not the rest screen")
     choose(sim, "Adaptive")
+    sim.do("puck 3")                                 # (a fine grind: it does not reach its volume in time)
     coffee(sim)                                      # 4
     sim.go(35000)
     past, timer = turned(-1)
@@ -943,6 +973,7 @@ def level_sensor(sim, images):
 TRIALS = [
     ("1.1", standby_after_steam), ("1.2", standby), ("1.3", cal_during_calibration), ("1.4", cal), ("1.5", cold_water), ("1.7", dimmer),
     ("1.8", pressure_zero), ("2.1", stopped_in_the_wait), ("2.2", empty_tank), ("2.3", steam_in_a_coffee), ("2.4", adaptive_to_its_end),
+    ("new", adaptive_holds_the_flow),
     ("2.5", curves_kept), ("new", tail_of_the_graph), ("new", settings_end_the_result), ("3.1", quick_turn), ("3.2", quick_exit), ("3.3", recall_with_the_scale), ("3.4", recall_without_the_scale),
     ("new", recall_of_the_complete_coffees),
     ("3.5", err), ("3.6", power_up), ("4.1", right_profile), ("old", auto_preinfusion), ("old", bloom), ("old", first_drop),

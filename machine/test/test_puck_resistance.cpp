@@ -2,6 +2,7 @@
 // resists (the pressure rises, or without it the flow In - Out drops, control/PuckResistance.h); at its timeout the extraction goes on without the wait. The detector alone, the profile, and whole
 // extractions with the mock flow sensor (rates in ml/min).
 #include <cstdio>
+#include <cstring>
 #include "src/common/config/Config.h"
 #include "src/core/control/PuckResistance.h"
 #include "src/common/model/ShotProfile.h"
@@ -22,6 +23,15 @@ static void run(ExtractionController &e, FlowSensor &f, uint32_t until, float in
       return;
     }
   }
+}
+
+static const ShotProfile *profileWithId(const char *id) {
+  for (uint8_t i = 0; i < profileCount(); i++) {
+    if (strcmp(profileAt(i).id, id) == 0) {
+      return &profileAt(i);
+    }
+  }
+  return 0;
 }
 
 int main() {
@@ -237,6 +247,107 @@ int main() {
     run(e, f, 15000, 1.0f, 0.0f);
     CHECK(e.state() == EXTRACTION_PREINFUSION_WAIT && t >= 10000 && t <= 10100);
   }
+
+  // ---- the same target written in the JSON of a profile that does NOT take the settings of the menu ("resistance"): Adaptive with its
+  //      first phase ended by the puck and a soak (pump off) after it
+  const ProfileTarget resistance = {PROFILE_TARGET_RESISTANCE, PROFILE_OP_GTE, 0.0f};
+  ShotProfile json = *profileWithId("adaptive");
+  CHECK(!json.menu);
+  json.phases[0].pump = {PROFILE_PUMP_LEVEL, 100, 0.0f, 0.0f};
+  json.phases[0].durationSeconds = 20;
+  json.phases[0].targetCount = 1;
+  json.phases[0].targets[0] = resistance;
+  json.phases[1].pump = {PROFILE_PUMP_LEVEL, 0, 0.0f, 0.0f};
+  json.phases[1].targetCount = 0;
+  CHECK(json.phases[0].requiredSensors() == 0);   // without a pressure the flow tells it
+
+  // the pressure held 300 ms ends it, then the soak; a pressure in the first 2 s does not
+  {
+    FlowSensor f;
+    CupCounter c(f); ExtractionController e(4, 16, f, c);
+    e.begin();
+    t = 0;
+    e.startProfile(0, json);
+    e.setPressure(2.5f, 0.0f, true);
+    run(e, f, 1500, 5.0f, 0.0f);
+    e.setPressure(0.2f, 0.0f, true);
+    run(e, f, 6000, 5.0f, 0.0f);
+    CHECK(e.state() == EXTRACTION_PREINFUSION && e.preinfusionProgress(t) < 0.0f);
+    e.setPressure(2.0f, 0.0f, true);
+    run(e, f, 8000, 5.0f, 0.0f);
+    CHECK(e.state() == EXTRACTION_PREINFUSION_WAIT && t == 6400 && !e.degraded());
+  }
+
+  // its timeout: on to the extraction without the soak, up to the target; no CAL
+  {
+    FlowSensor f;
+    CupCounter c(f); ExtractionController e(4, 16, f, c);
+    e.begin();
+    t = 0;
+    ShotProfile p = json;
+    p.phases[2] = p.phases[4];                                       // a main phase simple to feed: a level, up to the volume
+    p.phases[2].pump = {PROFILE_PUMP_LEVEL, 100, 0.0f, 0.0f};
+    p.phaseCount = 3;
+    e.startProfile(0, p);
+    e.setPressure(0.5f, 0.0f, true);
+    run(e, f, 25000, 2.0f, 0.0f);
+    CHECK(e.state() == EXTRACTION_RUNNING && t >= 20000 && t <= 20100 && e.degraded());
+    while (e.state() == EXTRACTION_RUNNING && t < 100000) {
+      t += 100; f.in += 0.3f; f.rate = 180.0f; e.update(t, 40);
+    }
+    CHECK(e.endReason() == END_TARGET && e.endPhase() == EXTRACTION_RUNNING && !e.calibratable());
+  }
+
+  // another target of the same phase comes first: a normal end, the soak is done
+  {
+    FlowSensor f;
+    CupCounter c(f); ExtractionController e(4, 16, f, c);
+    e.begin();
+    t = 0;
+    ShotProfile p = json;
+    p.phases[0].targetCount = 2;
+    p.phases[0].targets[1] = {PROFILE_TARGET_PUMPED, PROFILE_OP_GTE, 20.0f};
+    e.startProfile(0, p);
+    e.setPressure(0.5f, 0.0f, true);
+    run(e, f, 15000, 5.0f, 0.0f);
+    CHECK(e.state() == EXTRACTION_PREINFUSION_WAIT && t < 5000 && !e.degraded());
+  }
+
+  // ---- in a profile that takes the settings of the menu, it is "Auto" as the default; a volume of the menu takes its place
+  {
+    ShotProfile p = *profileWithId("flat");
+    const ProfileJsonValues before = profileJsonValues(p);
+    ProfileTarget *end = p.phases[0].find(PROFILE_TARGET_PUMPED);
+    CHECK(p.menu && end && before.preinfusion == (uint16_t)end->value);
+    *end = resistance;
+    const ProfileJsonValues values = profileJsonValues(p);
+    CHECK(values.preinfusion == PREINFUSION_AUTO && values.timeout == before.timeout && values.wait == before.wait && values.volume == before.volume);
+    const ShotProfile automatic = makeMenuProfile(p, PREINFUSION_AUTO, 5, 0.0f), byVolume = makeMenuProfile(p, 12, 5, 0.0f);
+    CHECK(automatic.phases[0].find(PROFILE_TARGET_RESISTANCE) && !automatic.phases[0].find(PROFILE_TARGET_PUMPED));
+    CHECK(!byVolume.phases[0].find(PROFILE_TARGET_RESISTANCE) && byVolume.phases[0].find(PROFILE_TARGET_PUMPED)->value == 12.0f);
+    CHECK(makeMenuProfile(p, 0, 5, 0.0f).phaseCount == p.phaseCount - 2);
+  }
+
+  // ---- the menu of a profile that does not take the settings (Adaptive...) has no pre-infusion and no wait, whatever is stored under it
+  //      (decided by the user 2026-12-24: no "Auto" there). Only "menu" decides it, never the targets
+  int adaptiveParameters = 0;
+  for (uint8_t i = 0; i < profileCount(); i++) {
+    if (profileAt(i).menu) {
+      continue;
+    }
+    Settings s = {}; s.profile = i; s.preinfusion = PREINFUSION_AUTO; s.preinfusionWait = 5;
+    CHECK(s.usedPreinfusion() == 0 && s.usedWait() == 0);
+    ParameterEditor editor;
+    editor.begin(s);
+    for (uint8_t n = 0; n < PARAMETER_COUNT; n++) {
+      const ActiveParameter parameter = editor.moved(PARAMETER_TEMPERATURE, n);
+      CHECK(parameter != PARAMETER_PREINFUSION && parameter != PARAMETER_PREINFUSION_WAIT);
+    }
+    if (&profileAt(i) == profileWithId("adaptive")) {
+      adaptiveParameters = editor.cycleCount();
+    }
+  }
+  CHECK(adaptiveParameters == 4);   // volume, warm up, flush, temperature
 
   if (fails == 0) {
     printf("test_puck_resistance: ALL OK\n");

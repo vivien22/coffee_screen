@@ -6,7 +6,8 @@ drift apart):
   `machine/CLAUDE.md`; its structure: `machine/docs/ARCHITECTURE.md`; why it is so: `machine/docs/DECISIONS.md`.
 - `app/`: the Android app (Gradle), which shows the journal page on a phone, by USB to the R4 or by the Wi-Fi to the bridge. Its rules
   are in `machine/CLAUDE.md` (section "The console").
-- `web/`: the journal page (`journal_viewer.html`, and `read_journal.bat` to open it), one copy for the browser, the app and the bridge
+- `web/`: the journal page (`journal_viewer.html`, and `read_journal.bat` to open it), one copy for the browser, the app and the bridge.
+  Its tab Profiles is the editor of the JSON files of `machine/docs/profiles` (it sends nothing; not in the Android app, decided by the user); `test_profile_editor.js` checks it.
   Its rules are in `machine/CLAUDE.md` (section "The console").
 - `hardware/`: the mechanical parts (`display_mount`, the 3D printed support of the screen).
 - `bridge/`: the ESP32-S3 bridge, on a Seeed XIAO ESP32-S3 Plus (USB host of the Nano R4, scale, Wi-Fi, PlatformIO). Its own rules: `bridge/CLAUDE.md`. It was the repository
@@ -38,7 +39,7 @@ The rules below apply to both; the rules of a part apply inside its folder.
 
 ## Checks (`tools/check.sh`, committed)
 - `sh tools/check.sh`: machine = host tests, layers, build with its RAM budget, stack frame of each function (`machine/tools/check_stack.sh`), builds of the tools, cppcheck (a finding fails, so does
-  cppcheck not installed), self-test of the journal page, the screens of the simulator against `docs/images` (`simulator.sh --check`, on the port `SCREENS_PORT`, 8239); bridge = host tests, build. A line `skip` is not a failure but something NOT
+  cppcheck not installed), self-test of the journal page, its profile editor against `profile_to_header.py` (`web/test_profile_editor.js`, node), the screens of the simulator against `docs/images` (`simulator.sh --check`, on the port `SCREENS_PORT`, 8239); bridge = host tests, build. A line `skip` is not a failure but something NOT
   checked on this PC (without python3: `Profiles.h` against its JSON, the journal migration).
 - Its arguments: `app` (+ the APK), `versions` (what runs against what this tree builds), `deploy [r4] [bridge] [app]` (updates only what differs, and always a build with uncommitted changes, whose version
   does not tell them apart; the word `force` after `deploy` writes what is named even if the version is the same, needed after a change of

@@ -35,8 +35,15 @@ The R4 has no JSON parser: the converter writes C++ tables, and `test/run.sh` ch
   `ease-in-out`; `adaptive` = from the measured value), pump, targets.
 - **Pump:** a level (%), or `flow` (with a pressure limit) or `pressure` (with a flow limit). `constant-flow` is not GaggiMate: it
   measures the flow through the puck, then keeps it from climbing above it.
+- **A flow of -1** ("maintain flow" of GaggiMate): holds the flow the phase before ended with. Accepted only right after a phase whose pump
+  regulates a `pressure`. Here it is the flow through the puck (In - Out), on a GaggiMate the one of the pump; if the pressure was
+  not held, 2.2 ml/s of the pump instead (`PumpController::takeMeasuredFlow()`). A pressure of -1 is refused.
 - **Targets:** `pumped` (In - Out since the start of the phase), `volumetric` (in the cup), `pressure`, `flow`, each `gte` or `lte`.
-- **Keys that are not GaggiMate:** `slot`, `menu`.
+- **`{ "type": "resistance" }`** (not GaggiMate): the phase ends when the puck resists, as the "Auto" pre-infusion of the menu. No threshold
+  in the JSON (it is `PREINFUSION_AUTO_*` of `Tuning.h`); `"operator": "gte"` and `"value": 0` are tolerated. Only in a `preinfusion` phase whose
+  pump runs. With `"menu": true` it makes "Auto" the default of the pre-infusion setting, in place of `pumped` (not both).
+- **Our extensions of the format:** `slot`, `menu`, the pump `constant-flow`, the target `resistance`. A GaggiMate file needs none but the
+  `slot`; a file that uses the last two does not load on a GaggiMate.
 - **Ignored:** the `temperature` of the profile and of its phases, and the keys that start with `_`.
 
 Anything else (target type, transition, too many phases) is refused by the converter.
@@ -52,8 +59,8 @@ what the screen and the rest of the machine see.
 - The `duration` of the last phase of the AUTO profile is 0: `DURATION_MAX` is a safety that ends in an error, not the end of a
   phase.
 - "Manual" and "Time" are profiles run as a manual extraction (state `MANUAL`); "Time" takes its duration from the settings.
-- The "Auto" pre-infusion is a target of the machine only (`PROFILE_TARGET_RESISTANCE`, `control/PuckResistance.h`), never written
-  in a JSON. At its timeout the extraction goes on to the main phase, without the wait.
+- The puck resists (`PROFILE_TARGET_RESISTANCE`, `control/PuckResistance.h`): the "Auto" pre-infusion of the menu, or a `resistance`
+  target of the JSON. At the timeout of the phase the extraction goes on, without the wait that follows, and offers no CAL.
 
 ## Settings applied to a profile
 
@@ -73,7 +80,7 @@ The profile screen (a turn of the encoder to the right at rest) shows the short 
 menu is `PROFILE_LIST`, in alphabetical order of the short names, without the profiles marked `"utility": true`.
 
 A profile needs the sensors its phases use (`ShotProfile::requiredSensors()`, nothing to declare): `PROFILE_SENSOR_PRESSURE` for a
-pressure pump, limit or target, `PROFILE_SENSOR_FLOW_OUT` for a constant flow. The Out sensor is always fitted; the transducer is
+pressure pump, limit or target, `PROFILE_SENSOR_FLOW_OUT` for a constant or a held flow. The Out sensor is always fitted; the transducer is
 declared by `PRESSURE_SENSOR`. A profile whose sensors are not all fitted is not in the menu. The scale is not a required sensor.
 
 ## The source of the cup volume

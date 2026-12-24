@@ -1,0 +1,158 @@
+// "Adaptive" to its end against a made up puck and OPV: the flow through the puck (In - Out) at the end of the hold at 9 bar is held in
+// the last phase ("flow": -1, decided by the user 2026-12-24). The cases of the measure itself are in test_pump_controller.
+
+#include <cstdio>
+#include <math.h>
+#include "src/common/config/Config.h"
+#include "src/common/model/ShotProfile.h"
+#include "src/core/control/ExtractionController.h"
+#include "TestSupport.h"
+
+static const uint8_t ADAPTIVE = 0;      // its place in the menu
+static const uint8_t HOLD = 3, LAST = 4;
+static const uint16_t FAR_ML = 500;     // a target out of reach
+static const uint32_t PASS_MS = 10;
+
+struct Coffee {
+  FlowSensor f;
+  CupCounter cup;
+  ExtractionController e;
+  ShotProfile profile;
+
+  float barPerMlS;        // the resistance of the puck
+  float erosionPerS = 0;  // the part of it lost each second in the last phase
+  bool water = true;
+  float bar = 0, in = 0, out = 0;   // now: bar, ml/s
+  float windowIn = 0, windowOut = 0;
+  uint32_t windowMs = 0;
+
+  explicit Coffee(float resistance) : cup(f), e(4, 16, f, cup), profile(profileAt(ADAPTIVE)), barPerMlS(resistance) { e.begin(); }
+
+  void start() { t = 0; e.setPressure(0.0f, 0.0f, true); e.startProfile(0, profile); }
+
+  // The pump of docs/calibration (5.2 ml/s against nothing, less against the pressure), an OPV that lets water back from the first bar
+  void flow() {
+    const float seconds = PASS_MS / 1000.0f;
+    const float drive = water && e.pumpLevel() > 42 ? (e.pumpLevel() - 42) / 58.0f : 0.0f;
+    in = drive > 0.0f ? fmaxf(0.0f, 5.2f * powf(drive, 0.7f) * (1.0f - bar / (3.0f + 29.0f * drive))) : 0.0f;
+    out = fminf(1.5f * bar, 0.53f + 0.156f * bar);
+    bar = fmaxf(0.0f, bar + (in - out - bar / barPerMlS) * seconds / 0.35f);
+    if (e.phaseIndex() == LAST) barPerMlS *= 1.0f - erosionPerS * seconds;
+
+    // The sensors: volumes and rates every FLOW_UPDATE_MS
+    windowIn += in * seconds;
+    windowOut += out * seconds;
+    windowMs += PASS_MS;
+    if (windowMs >= FLOW_UPDATE_MS) {
+      f.in += windowIn;
+      f.out += windowOut;
+      f.rate = windowIn * 60000.0f / windowMs;
+      f.outRate = windowOut * 60000.0f / windowMs;
+      windowIn = windowOut = 0.0f;
+      windowMs = 0;
+    }
+  }
+
+  void pass() {
+    t += PASS_MS;
+    flow();
+    e.setPressure(bar, 0.0f, true);
+    e.update(t, FAR_ML);
+  }
+  void run(uint32_t ms) { for (uint32_t end = t + ms; t < end;) pass(); }
+  void runToPhase(uint8_t phase) { while (e.isActive() && !e.paused() && e.phaseIndex() < phase) pass(); }
+  void runToPause() { for (int i = 0; i < 3000 && !e.paused(); i++) pass(); }
+};
+
+int main() {
+  // ---- a fine grind whose puck gives way: In - Out stays what it was at the end of the hold, the pressure and In fall
+  {
+    Coffee c(12.0f);
+    c.erosionPerS = 0.03f;
+    c.start();
+    c.runToPhase(LAST);
+    const float flowOfHold = c.in - c.out, barOfHold = c.bar, inOfHold = c.in, held = c.e.pumpSetpoint(t);
+    CHECK(c.e.previousHold().held() && c.e.heldFlowCount() == 1);
+    CHECK(fabsf(held - flowOfHold) < 0.08f && held > HELD_FLOW_MIN_ML_PER_S);
+
+    float lowest = 99, highest = 0;
+    c.run(5000);
+    for (int s = 0; s < 40; s++) {
+      c.run(1000);
+      lowest = fminf(lowest, c.in - c.out);
+      highest = fmaxf(highest, c.in - c.out);
+    }
+    printf("fine grind: held %.2f ml/s, then In - Out %.2f to %.2f; %.1f -> %.1f bar, In %.2f -> %.2f\n", held, lowest, highest, barOfHold, c.bar,
+           inOfHold, c.in);
+    CHECK(c.e.isActive() && c.e.pumpSetpoint(t) == held);
+    CHECK(lowest > held - 0.15f && highest < held + 0.2f);
+    CHECK(c.bar < barOfHold - 3.0f && c.in < inOfHold - 0.4f);
+
+    // ---- a pause here (the tank empty): the same flow is held after it, and taken only once
+    c.water = false;
+    c.runToPause();
+    CHECK(c.e.paused());
+    c.water = true;
+    t += 20000;
+    c.e.resume(t);
+    CHECK(c.e.pumpSetpoint(t) == held && c.e.heldFlowCount() == 1);
+    c.run(10000);
+    CHECK(c.e.pumpSetpoint(t) == held && fabsf(c.in - c.out - held) < 0.2f);
+  }
+
+  // ---- a choked puck: the lowest flow, and the pressure limit of the phase holds
+  {
+    Coffee c(100.0f);
+    c.start();
+    c.runToPhase(LAST);
+    CHECK(c.e.previousHold().held() && c.e.pumpSetpoint(t) == HELD_FLOW_MIN_ML_PER_S);
+    for (int i = 0; i < 3000; i++) {
+      c.pass();
+      CHECK(c.bar < 9.8f && !c.e.paused());
+    }
+  }
+
+  // ---- a coarse grind: the pump cannot hold 9 bar, 2.2 ml/s of the PUMP are held, as before
+  {
+    Coffee c(1.5f);
+    c.start();
+    c.runToPhase(LAST);
+    CHECK(!c.e.previousHold().held() && c.e.pumpSetpoint(t) == HELD_FLOW_DEFAULT_ML_PER_S);
+    c.run(30000);
+    printf("coarse grind: In %.2f, In - Out %.2f\n", c.in, c.in - c.out);
+    CHECK(fabsf(c.in - HELD_FLOW_DEFAULT_ML_PER_S) < 0.1f && c.out > 0.4f);
+  }
+
+  // ---- a pause during the hold: what it measured is not the puck, the default flow
+  {
+    Coffee c(12.0f);
+    c.profile.phases[HOLD].durationSeconds = 20;   // (in 5 s the lack of water is not even seen before its end)
+    c.start();
+    c.runToPhase(HOLD);
+    c.water = false;
+    c.runToPause();
+    CHECK(c.e.paused() && c.e.phaseIndex() == HOLD);
+    c.water = true;
+    c.e.resume(t);
+    c.runToPhase(LAST);
+    CHECK(c.bar > 8.5f && c.e.previousHold().interrupted() && c.e.pumpSetpoint(t) == HELD_FLOW_DEFAULT_ML_PER_S);
+  }
+
+  // ---- the next extraction measures its own
+  {
+    Coffee c(12.0f);
+    c.start();
+    c.runToPhase(LAST);
+    const float first = c.e.pumpSetpoint(t);
+    c.e.stop(EXTRACTION_IDLE);
+    c.barPerMlS = 7.0f;
+    c.bar = 0;
+    c.e.startProfile(t, c.profile);
+    CHECK(!c.e.previousHold().held());
+    c.runToPhase(LAST);
+    CHECK(c.e.pumpSetpoint(t) > first + 0.2f && c.e.heldFlowCount() == 2);
+  }
+
+  printf(fails ? "%d FAIL\n" : "ALL OK\n", fails);
+  return fails != 0;
+}

@@ -139,6 +139,7 @@ dated notes, no history here.
 | a font | `python tools/display/generate_fonts.py Poppins-Bold.ttf` (the URL of the TTF is in the script), then `render_screens.sh` |
 | what is kept in the data flash (an address, a value, a default) | `./tools/mapping/flash_map.sh` (writes `docs/flash_map.html`; `run.sh` checks that it is up to date). A NEW value is added to `buildMap()` and `testReadBack()` of `test/test_flash_map.cpp` first |
 | `docs/profiles/*.json` | `tools/profile_to_header.py` (writes `src/common/model/Profiles.h`; `run.sh` checks that it is up to date) |
+| what `tools/profile_to_header.py` accepts, a limit of the profiles | the profile editor has the same rules (`checkProfile()` in `../web/journal_viewer.html`): change both, then `node web/test_profile_editor.js` at the root |
 | a new identification of the boiler | `tools/mpc/plants.py`, then `tools/mpc/export_firmware.py` (writes `src/core/boiler/BoilerModel.h`), then the host tests |
 | the welcome picture | `tools/display/welcome_from_svg.py`, then `compress_icons.sh` and `render_screens.sh` |
 | the journal page, the `j` or `s` answers | the bridge and the app are concerned too (root `CLAUDE.md`) |
@@ -173,6 +174,8 @@ Extraction
 - The pump stops BEFORE the target and the stop delay is learned after every extraction that ends in the main phase: do not remove
   the learning. No exception for a flow limit: one delay per
   profile, that follows the settings in use (decided by the user 2026-12-23).
+- The last phase of "Adaptive" (`"flow": -1`) holds the flow through the puck (In - Out) at the end of the hold at 9 bar, 0.5 ml/s at least and
+  without an upper limit; if the 9 bar were not held (more than 0.5 bar under), 2.2 ml/s of the pump. 80 s at most.
 - No water in an AUTO / profile extraction PAUSES it (valve as it was; the start button resumes); MANUAL and the warm up stop in
   error. A pump held at 0 by its own regulation is not "no water".
 - An "Auto" pre-infusion that reaches its timeout goes on to the main phase; such an extraction and a paused one offer no CAL and

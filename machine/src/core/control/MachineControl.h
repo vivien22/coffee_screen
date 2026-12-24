@@ -146,6 +146,7 @@ class MachineControl : public MachineRequests, public ConsoleRequests, private M
     friend struct MachineControlTestAccess;   // the host tests (test/stubs/MachineTestAccess.h)
 
     void startExtraction(uint32_t pressTime);   // write the settings and start the extraction of the profile in force
+    void tellHeldFlow();   // the line "HELD FLOW ..." on the console, once, when a phase takes the flow of the one before
     void askTare(bool idle);   // the line "TARE" on the console: the bridge or the phone app tares the scale (idle: nothing is starting)
     void handleExtractionPush();   // what the start / stop button does while something runs: end the extraction, the flush or the warm up
     void startFlush();         // push of the select button, nothing running
@@ -191,6 +192,7 @@ class MachineControl : public MachineRequests, public ConsoleRequests, private M
     PastCoffees pastCoffees_{journal_.journal()};   // those the user looks at again (after journal_)
     bool pastReadNow_ = false;        // readPastCoffee() has read something in this pass
     StartSettings startSettings_;     // the settings the last extraction started with (for the journal, JournalLines.h)
+    uint8_t heldFlowsTold_ = 0;       // the flows held (extraction_.heldFlowCount()) already told on the console
     uint32_t slowPassUs_ = 0;         // the longest pass with the pump running in the extraction going on (for the journal, Journal.h)
     uint8_t scaleBattery_ = 0;        // the battery of the scale (%), from its last line
     bool scaleBatteryKnown_ = false;  // a battery line was received: it is shown again when the scale goes

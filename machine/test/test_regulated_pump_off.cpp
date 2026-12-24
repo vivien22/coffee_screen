@@ -26,7 +26,7 @@ struct ChokedPuck {
   }
 };
 
-// The Adaptive profile with its last phase (flow 2.2 ml/s, 9 bar limit) without a duration: only the target volume or DURATION_MAX end it
+// The Adaptive profile with its last phase (the flow held, 9 bar limit) without a duration: only the target volume or DURATION_MAX end it
 static ShotProfile endlessAdaptive(){
   ShotProfile p = PROFILE_ADAPTIVE;
   p.phases[p.phaseCount - 1].durationSeconds = 0;

@@ -12,6 +12,11 @@ the user, the learned stop delay and the journal are kept under it. NEVER change
 to another. current_auto has the slot 0.
 "menu": true (not GaggiMate) marks a profile whose pre-infusion, wait and flow limit are those of the menu, as the AUTO one (makeMenuProfile()).
 Every profile has its own stored values (model/Settings.h); those of its JSON are their defaults.
+A flow of -1 (GaggiMate: "maintain flow") holds the flow through the puck (In - Out) that the phase before had at its end: only right after a
+phase that regulates a pressure, which gives that measure its meaning (ShotProfile.h, HELD_FLOW). A pressure of -1 is refused.
+The target type "resistance" (not GaggiMate either; no threshold in the JSON) ends a phase when the puck resists, as the "Auto" pre-infusion of
+the menu (control/PuckResistance.h): only in a "preinfusion" phase whose pump runs. In a profile with "menu": true it makes "Auto" the
+default of the setting, so it takes the place of "pumped": not both.
 The pump target "constant-flow" (not GaggiMate either) holds the flow In - Out measured at the start of the phase (ShotProfile.h).
 Standard library only. Keys that start with "_" are notes and are ignored, and so is the "temperature" of a phase (decided by the user
 2026-12-06: the temperature is the setting of the machine). What the machine cannot do is refused with a message, not skipped: another
@@ -42,15 +47,25 @@ def number(value):
     return repr(float(value)) + "f"
 
 
-def convert_pump(pump, where):
+def holds_pressure(phase):
+    return phase is not None and isinstance(phase["pump"], dict) and phase["pump"].get("target") == "pressure"
+
+
+def convert_pump(pump, where, before):
+    """before: the phase before this one, None for the first"""
     if isinstance(pump, int):
         if not 0 <= pump <= 100:
             raise ValueError(f"{where}: pump level {pump} is not in 0..100")
         return f"{{ PROFILE_PUMP_LEVEL, {pump}, 0.0f, 0.0f }}"
     target = pump.get("target")
     flow, pressure = float(pump.get("flow", 0) or 0), float(pump.get("pressure", 0) or 0)
-    if flow < 0 or pressure < 0 or pressure > 11:
+    held = target == "flow" and flow == -1
+    if held and not holds_pressure(before):
+        raise ValueError(f"{where}: a flow of -1 holds the flow of the phase before, which must be a phase that regulates a pressure")
+    if (flow < 0 and not held) or pressure < 0 or pressure > 11:
         raise ValueError(f"{where}: flow {flow} / pressure {pressure} out of range (pressure 0..11 bar, the safety is at 11)")
+    if held:
+        return f"{{ PROFILE_PUMP_HELD_FLOW, 0, 0.0f, {number(pressure)} }}"
     if target == "flow":
         return f"{{ PROFILE_PUMP_FLOW, 0, {number(flow)}, {number(pressure)} }}"
     if target == "constant-flow":
@@ -60,7 +75,23 @@ def convert_pump(pump, where):
     raise ValueError(f"{where}: the pump target '{target}' is not supported")
 
 
+def pump_runs(phase):
+    return isinstance(phase["pump"], dict) or phase["pump"] > 0
+
+
+def check_resistance(phase, where, menu):
+    """The firmware watches the puck in a pre-infusion whose pump runs, nowhere else"""
+    if phase["phase"] != "preinfusion" or not pump_runs(phase):
+        raise ValueError(f"{where}: the target 'resistance' is for a pre-infusion phase whose pump runs")
+    if menu and any(t["type"] == "pumped" for t in phase["targets"]):
+        raise ValueError(f"{where}: 'pumped' and 'resistance' are the two choices of one setting of the menu: keep one of them")
+
+
 def convert_target(target, where):
+    if target["type"] == "resistance":
+        if target.get("operator", "gte") != "gte" or target.get("value", 0) != 0:
+            raise ValueError(f"{where}: the target 'resistance' takes no operator and no value")
+        return "{ PROFILE_TARGET_RESISTANCE, PROFILE_OP_GTE, 0.0f }"
     types = {"pumped": "PROFILE_TARGET_PUMPED", "volumetric": "PROFILE_TARGET_VOLUMETRIC",
              "pressure": "PROFILE_TARGET_PRESSURE", "flow": "PROFILE_TARGET_FLOW"}
     operators = {"gte": "PROFILE_OP_GTE", "lte": "PROFILE_OP_LTE"}
@@ -86,7 +117,7 @@ def convert_transition(transition, where):
     return f"{types[kind]}, {adaptive}, {number(duration)}"
 
 
-def convert_phase(phase, index):
+def convert_phase(phase, index, before, menu=False):
     where = f"phase {index} ({phase.get('name')})"
     kinds = {"preinfusion": "PROFILE_KIND_PREINFUSION", "brew": "PROFILE_KIND_BREW"}
     targets = phase.get("targets", [])
@@ -95,11 +126,13 @@ def convert_phase(phase, index):
     duration = phase.get("duration", 0)
     if duration != int(duration) or duration < 0 or duration > 600:
         raise ValueError(f"{where}: the duration must be a whole number of seconds (0..600)")
+    if any(t["type"] == "resistance" for t in targets):
+        check_resistance(phase, where, menu)
     converted = [convert_target(t, where) for t in targets]
     converted += [EMPTY_TARGET] * (MAX_TARGETS - len(converted))
     return (f'    {{ "{ascii_text(phase["name"])}", {kinds[phase["phase"]]}, {1 if phase["valve"] else 0}, {int(duration)}, '
             f'{convert_transition(phase.get("transition", {}), where)}, '
-            f'{convert_pump(phase["pump"], where)}, {len(targets)}, {{ {", ".join(converted)} }} }}')
+            f'{convert_pump(phase["pump"], where, before)}, {len(targets)}, {{ {", ".join(converted)} }} }}')
 
 
 def profile_id(profile, path):
@@ -124,11 +157,11 @@ def convert_profile(path):
     phases = profile["phases"]
     if not 1 <= len(phases) <= MAX_PHASES:
         raise ValueError(f"{path}: {len(phases)} phases, PROFILE_MAX_PHASES is {MAX_PHASES}")
-    rows = [convert_phase(phase, i) for i, phase in enumerate(phases)]
+    menu = 1 if profile.get("menu", False) else 0
+    rows = [convert_phase(phase, i, phases[i - 1] if i > 0 else None, menu) for i, phase in enumerate(phases)]
     rows += [EMPTY_PHASE] * (MAX_PHASES - len(phases))
     ident = profile_id(profile, path)
     name = "PROFILE_" + ident.upper()
-    menu = 1 if profile.get("menu", False) else 0
     utility = bool(profile.get("utility", False))
     slot = profile.get("slot")
     if slot is None and utility:

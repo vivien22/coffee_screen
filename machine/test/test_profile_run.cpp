@@ -58,12 +58,13 @@ int main() {
     CHECK(profileStyle(6) == PROFILE_STYLE_TIME && strcmp(profileAt(6).shortName, "Time") == 0 && profileTimeSeconds() == 30);
     CHECK(strcmp(profileAt(1).id, "current_auto") == 0 && profileAt(1).requiredSensors() == 0);
     const ShotProfile &adaptive = profileAt(0);
-    CHECK(strcmp(adaptive.id, "adaptive") == 0 && strcmp(adaptive.shortName, "Adaptive") == 0 && adaptive.requiredSensors() == PROFILE_SENSOR_PRESSURE);
+    CHECK(strcmp(adaptive.id, "adaptive") == 0 && strcmp(adaptive.shortName, "Adaptive") == 0 && adaptive.requiredSensors() == (PROFILE_SENSOR_PRESSURE | PROFILE_SENSOR_FLOW_OUT));
     CHECK(adaptive.phaseCount == 5);
     CHECK(adaptive.phases[0].pump.mode == PROFILE_PUMP_FLOW && adaptive.phases[0].pump.flowMlPerS == 5.0f);
     CHECK(adaptive.phases[2].pump.mode == PROFILE_PUMP_PRESSURE && adaptive.phases[2].pump.pressureBar == 9.0f);
     CHECK(adaptive.phases[2].transition == PROFILE_TRANSITION_LINEAR && adaptive.phases[2].transitionSeconds == 3.0f && adaptive.phases[2].adaptive);
-    CHECK(adaptive.phases[4].pump.mode == PROFILE_PUMP_FLOW && adaptive.phases[4].pump.pressureBar == 9.0f);   // the pressure limit
+    CHECK(adaptive.phases[4].pump.mode == PROFILE_PUMP_HELD_FLOW && adaptive.phases[4].durationSeconds == 80);
+    CHECK(adaptive.phases[4].pump.pressureBar == 9.0f);   // the pressure limit
     CHECK(strcmp(profileAt(7).id, "current_auto") == 0);
 
     // "Flat" (slot 6, flat.json): the pump holds 6 bar until the volume; the pre-infusion and the wait are those of the menu, none by default
@@ -155,12 +156,13 @@ int main() {
     CHECK(e.phaseIndex() == 2);
     pass(e, 3400, 8.7f);                                    // >= 8.6 bar: Hold
     CHECK(e.phaseIndex() == 3 && e.pumpSetpoint(3400) == 9.0f);
+    f.rate = 120.0f;                                        // 2 ml/s, nothing back through the OPV
     for (uint32_t now = 3450; now < 8400; now += 50) {      // 5 s at 9 bar
       f.in += 0.1f;
       pass(e, now, 9.0f);
     }
     pass(e, 8450, 9.0f);
-    CHECK(e.phaseIndex() == 4 && e.pumpSetpoint(8450) == 2.2f);
+    CHECK(e.phaseIndex() == 4 && fabsf(e.pumpSetpoint(8450) - 2.0f) < 0.01f);   // the flow of the hold, held (test_held_flow)
 
     // The pressure limit of the last phase (9 bar): over it the level goes down, below what the flow asks
     const uint8_t before = e.pumpLevel();

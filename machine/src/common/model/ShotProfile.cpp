@@ -12,6 +12,17 @@ static bool isWait(const ProfilePhase &phase) {
   return phase.kind == PROFILE_KIND_PREINFUSION && !phase.pumpRuns();
 }
 
+// What ends the pre-infusion of a profile that takes the settings of the menu: its volume, or the puck ("Auto")
+static const ProfileTarget *preinfusionEnd(const ProfilePhase &phase) {
+  const ProfileTarget *pumped = phase.find(PROFILE_TARGET_PUMPED);
+  return pumped ? pumped : phase.find(PROFILE_TARGET_RESISTANCE);
+}
+
+// The setting of the pre-infusion that says the same (ml, or PREINFUSION_AUTO)
+static uint16_t preinfusionSetting(const ProfileTarget &end) {
+  return end.type == PROFILE_TARGET_RESISTANCE ? PREINFUSION_AUTO : (uint16_t)end.value;
+}
+
 ShotProfile makeAutoProfile(uint16_t preinfusionMl, uint16_t waitSeconds, float flowLimitMlPerS, uint8_t preinfusionPump,
                             uint16_t timeoutSeconds) {
   return makeMenuProfile(PROFILE_CURRENT_AUTO, preinfusionMl, waitSeconds, flowLimitMlPerS, preinfusionPump, timeoutSeconds);
@@ -34,15 +45,16 @@ ShotProfile makeMenuProfile(const ShotProfile &source, uint16_t preinfusionMl, u
     }
 
     if (isPreinfusion(phase)) {
-      ProfileTarget *pumped = phase.find(PROFILE_TARGET_PUMPED);
+      ProfileTarget *end = const_cast<ProfileTarget *>(preinfusionEnd(phase));   // (the phase is a copy)
       if (preinfusionMl == PREINFUSION_AUTO) {
         // "Auto": no volume, the puck tells when it is full
         phase.targetCount = 1;
         phase.targets[0].type = PROFILE_TARGET_RESISTANCE;
         phase.targets[0].op = PROFILE_OP_GTE;
         phase.targets[0].value = 0.0f;
-      } else if (pumped) {
-        pumped->value = (float)preinfusionMl;
+      } else if (end) {
+        end->type = PROFILE_TARGET_PUMPED;
+        end->value = (float)preinfusionMl;
       }
       if (timeoutSeconds > 0) {    // the timeout chosen on the phone
         phase.durationSeconds = timeoutSeconds;
@@ -87,9 +99,9 @@ uint16_t profileVolumeMl() {
 uint16_t profilePreinfusionMl() {
   for (uint8_t i = 0; i < PROFILE_CURRENT_AUTO.phaseCount; i++) {
     const ProfilePhase &phase = PROFILE_CURRENT_AUTO.phases[i];
-    const ProfileTarget *target = phase.find(PROFILE_TARGET_PUMPED);
-    if (isPreinfusion(phase) && target) {
-      return (uint16_t)target->value;
+    const ProfileTarget *end = preinfusionEnd(phase);
+    if (isPreinfusion(phase) && end) {
+      return preinfusionSetting(*end);
     }
   }
   return 0;
@@ -137,12 +149,12 @@ ProfileJsonValues profileJsonValues(const ShotProfile &profile) {
   for (uint8_t i = 0; i < profile.phaseCount; i++) {
     const ProfilePhase &phase = profile.phases[i];
     const ProfileTarget *volume = phase.find(PROFILE_TARGET_VOLUMETRIC);
-    const ProfileTarget *pumped = phase.find(PROFILE_TARGET_PUMPED);
+    const ProfileTarget *end = preinfusionEnd(phase);
     if (volume) {
       values.volume = (uint16_t)volume->value;
     }
-    if (isPreinfusion(phase) && pumped) {
-      values.preinfusion = (uint16_t)pumped->value;
+    if (isPreinfusion(phase) && end) {
+      values.preinfusion = preinfusionSetting(*end);
       values.timeout = phase.durationSeconds;
     }
     if (isWait(phase)) {
