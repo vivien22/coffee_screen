@@ -9,6 +9,7 @@
   under the limit makes the level climb up to 100 % (the limit is a ceiling, the pump is never held back below it).
 
   Pure logic (no Arduino): the time and the volume In are given by the caller, so the test runs on the PC (test/test_flow_limit.cpp).
+  The time given must be the time of the volume (when the flow sensor counted it), not the time of the call: see PumpController::step().
 */
 
 #pragma once
