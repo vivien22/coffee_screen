@@ -139,6 +139,7 @@ dated notes, no history here.
 | a font | `python tools/display/generate_fonts.py Poppins-Bold.ttf` (the URL of the TTF is in the script), then `render_screens.sh` |
 | what is kept in the data flash (an address, a value, a default) | `./tools/mapping/flash_map.sh` (writes `docs/flash_map.html`; `run.sh` checks that it is up to date). A NEW value is added to `buildMap()` and `testReadBack()` of `test/test_flash_map.cpp` first |
 | `docs/profiles/*.json` | `tools/profile_to_header.py` (writes `src/common/model/Profiles.h`; `run.sh` checks that it is up to date) |
+| what `tools/profile_to_header.py` accepts, a limit of the profiles | the profile editor has the same rules (`checkProfile()` in `../web/journal_viewer.html`): change both, then `node web/test_profile_editor.js` at the root |
 | a new identification of the boiler | `tools/mpc/plants.py`, then `tools/mpc/export_firmware.py` (writes `src/core/boiler/BoilerModel.h`), then the host tests |
 | the welcome picture | `tools/display/welcome_from_svg.py`, then `compress_icons.sh` and `render_screens.sh` |
 | the journal page, the `j` or `s` answers | the bridge and the app are concerned too (root `CLAUDE.md`) |
