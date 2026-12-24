@@ -231,7 +231,155 @@ static void settingsOverWeighed(bool result, Rest look) {
   leavesWithItsUnit(m, look);
 }
 
+// ----- The settings mode over a graph (asked by the user 2026-12-24) -----
+
+enum Over { OVER_REST, OVER_RESULT, OVER_RESULT_WITHOUT_GRAPH, OVER_PAST_COFFEE };
+
+// The two halves of section 4 of a pass, one pass per millisecond
+static void passes(FedScreen &m, uint32_t ms) {
+  for (uint32_t i = 0; i < ms; i++) {
+    m.s.at = ++t;
+    m.feed.showExtraction(m.s);
+    m.feed.showStatus(m.s);
+    m.screen.update(t);
+  }
+}
+
+static const uint8_t RESULT_TENTHS[] = {10, 50, 90, 90, 90, 90, 90, 40};
+
+// The curve recorded so far: another count is another version
+static void curve(FedScreen &m, uint16_t count) {
+  m.s.pressureCurve.tenths = RESULT_TENTHS;
+  m.s.pressureCurve.count = count;
+  m.s.pressureCurve.total = sizeof(RESULT_TENTHS);
+  m.s.pressureCurve.version = newCurveVersion();
+  m.s.pressureCurve.recording = 1000;
+}
+
+static void extraction(FedScreen &m, bool graph) {
+  m.s.active = true;
+  m.s.state = EXTRACTION_RUNNING;
+  m.s.volumeTenths = 424;
+  m.s.durationSeconds = 31;
+  m.s.pressureCurve = PressureCurve();
+  passes(m, 100);
+
+  m.s.active = false;
+  m.s.state = EXTRACTION_FINISHED;
+  if (graph) curve(m, 5);
+  passes(m, 1000);
+}
+
+static void show(FedScreen &m, Over over) {
+  m.s.celsius = 92.4;
+  passes(m, 1000);
+  if (over == OVER_PAST_COFFEE) {
+    recall(m.s, false);
+    passes(m, 1000);
+  } else if (over != OVER_REST) {
+    extraction(m, over == OVER_RESULT);
+  }
+}
+
+static void enterMode(FedScreen &m) {
+  m.input.enterSettingsMode();
+  m.s.pastCoffee.open = m.s.pastCoffee.ready = false;   // (the gesture closes it: UserInterface::userEvent())
+}
+
+static Picture modePicture(Over over) {
+  FedScreen m;
+  show(m, over);
+  enterMode(m);
+  passes(m, 1000);
+  return picture();
+}
+
+static Picture leftPicture(Over over) {
+  FedScreen m;
+  show(m, over);
+  enterMode(m);
+  passes(m, 1000);
+  m.input.endSettingsMode();
+  passes(m, 1000);
+  return picture();
+}
+
+// The same everywhere but in the rows of the volume and of the duration: the ring, the name, the temperature and its icon
+static bool sameAroundTheNumbers(const Picture &a, const Picture &b) {
+  for (int i = 0; i < 240 * 240; i++) {
+    const int y = i / 240;
+    const bool inside = (i % 240 - 120) * (i % 240 - 120) + (y - 120) * (y - 120) < CONTENT_RADIUS * CONTENT_RADIUS;
+    if (!(inside && y >= VOLUME_ZONE_Y) && a[i] != b[i]) return false;
+  }
+  return true;
+}
+
+// The dotted line of the graph, left of the thermometer: nothing else is ever drawn there
+static bool graphOnScreen() {
+  for (int x = GRAPH_X + 4; x < ICON_THERMOMETER_X; x++) {
+    for (int y = GRAPH_Y; y < GRAPH_Y + GRAPH_HEIGHT; y++) {
+      if (frameBuffer[y * 240 + x] != COLOR_BG) return true;
+    }
+  }
+  return false;
+}
+
+// The graph goes at the entry, the temperature row comes, and the exit does not bring the graph back: at no pass
+static void settingsOverResult() {
+  const Picture restMode = modePicture(OVER_REST);
+  const Picture resultMode = modePicture(OVER_RESULT_WITHOUT_GRAPH), resultLeft = leftPicture(OVER_RESULT_WITHOUT_GRAPH);
+
+  FedScreen m;
+  show(m, OVER_RESULT);
+  CHECK(graphOnScreen());
+
+  enterMode(m);
+  passes(m, 100);   // (the ring first, then the top)
+  for (uint16_t count = 6; count <= sizeof(RESULT_TENTHS); count++) {
+    curve(m, count);   // a sample of the tail: not drawn any more
+    for (int i = 0; i < 300; i++) { passes(m, 1); CHECK(!graphOnScreen()); }
+  }
+  CHECK(!m.screen.animating());
+  CHECK(sameAroundTheNumbers(picture(), restMode));
+  CHECK(picture() == resultMode);   // the numbers of the result stay
+
+  m.input.endSettingsMode();
+  for (int i = 0; i < 1000; i++) { passes(m, 1); CHECK(!graphOnScreen()); }
+  CHECK(m.feed.resultShown() && picture() == resultLeft);
+
+  // A flush: the result comes back after it, still without its graph
+  m.s.active = true;
+  m.s.state = EXTRACTION_FLUSHING;
+  passes(m, 500);
+  m.s.active = false;
+  m.s.state = EXTRACTION_FINISHED;
+  for (int i = 0; i < 1000; i++) { passes(m, 1); CHECK(!graphOnScreen()); }
+  CHECK(m.feed.resultShown() && picture() == resultLeft);
+
+  // The next extraction has its graph
+  extraction(m, true);
+  CHECK(m.feed.resultShown() && graphOnScreen());
+}
+
+static void settingsOverPastCoffee() {
+  const Picture restMode = modePicture(OVER_REST), restLeft = leftPicture(OVER_REST);
+
+  FedScreen m;
+  show(m, OVER_PAST_COFFEE);
+  CHECK(graphOnScreen());
+
+  enterMode(m);
+  passes(m, 1000);
+  CHECK(picture() == restMode);
+
+  m.input.endSettingsMode();
+  for (int i = 0; i < 1000; i++) { passes(m, 1); CHECK(!graphOnScreen()); }
+  CHECK(picture() == restLeft);
+}
+
 int main() {
+  settingsOverResult();
+  settingsOverPastCoffee();
   settingsOverWeighed(false, TARGET_ML);
   settingsOverWeighed(false, WEIGHT);
   settingsOverWeighed(true, TARGET_ML);

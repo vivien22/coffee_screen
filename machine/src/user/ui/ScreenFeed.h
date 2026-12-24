@@ -78,6 +78,7 @@ class ScreenFeed {
     Shown shown_ = SHOWN_TARGET;      // the target, the values of an extraction still on the screen, or a past coffee
     bool resultBeforeFlush_ = false;  // a result was shown when the flush started: it comes back at its end. Beside shown_, not in it:
                                       // while the flush runs nothing of the rest is shown, but its screen keeps that volume and unit
+    bool graphDropped_ = false;       // the settings mode was entered since the last extraction: its result has no graph any more
     uint32_t resultShownUntil_ = 0;   // end of that display (EXTRACTION_RESULT_DISPLAY_MS after the end)
     bool wasSettling_ = false;        // the water after the stop was still counted in the last pass shown: its end brings the final volume
     bool arcOnDrops_ = false;         // the arc of a weighed extraction without a graph stays after its stop, while the drops are measured

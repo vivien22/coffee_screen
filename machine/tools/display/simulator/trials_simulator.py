@@ -563,6 +563,30 @@ def tail_of_the_graph(sim, images):
     return "; ".join(said)
 
 
+# The settings mode takes the place of the graph: the temperature row comes at the entry and stays after the exit, within the 30 s of the result
+def settings_over_the_result(sim, images):
+    def dotted(colors):   # the line at 9 bar, left of the thermometer: nothing else is drawn there
+        return any(colors[y * SIZE + x] != colors[100 * SIZE + SIZE // 2] for y in range(GRAPH_TOP, GRAPH_BOTTOM) for x in range(GRAPH_LEFT + 4, 50))
+
+    fresh(sim)
+    coffee(sim)
+    before = rows(sim)
+    check(dotted(sim.frame()[0]), "no graph with the result")
+    sim.do("encoder long")
+    sim.go(2000)
+    for where in ("in the mode", "after the exit"):
+        now = rows(sim)
+        check(not dotted(sim.frame()[0]), "the graph is there " + where)
+        check(now[0].top >= INK - 2, "no temperature " + where)
+        check([row.light for row in now[1:]] == [row.light for row in before[1:]], "the numbers of the result change " + where)
+        if where == "in the mode":
+            sim.do("encoder short")
+            for _ in range(20):
+                sim.go(100)
+                check(not dotted(sim.frame()[0]), "the graph comes back at the exit")
+    return "the graph goes at the entry and stays away; the numbers of the result stay"
+
+
 def quick_turn(sim, images):
     pictures = 0
     for between in (20, 60, 100, 160):   # ms from a detent to the next: from a flick to a hand that reads
@@ -909,7 +933,7 @@ def level_sensor(sim, images):
 TRIALS = [
     ("1.1", standby_after_steam), ("1.2", standby), ("1.3", cal_during_calibration), ("1.4", cal), ("1.5", cold_water), ("1.7", dimmer),
     ("1.8", pressure_zero), ("2.1", stopped_in_the_wait), ("2.2", empty_tank), ("2.3", steam_in_a_coffee), ("2.4", adaptive_to_its_end),
-    ("2.5", curves_kept), ("new", tail_of_the_graph), ("3.1", quick_turn), ("3.2", quick_exit), ("3.3", recall_with_the_scale), ("3.4", recall_without_the_scale),
+    ("2.5", curves_kept), ("new", tail_of_the_graph), ("new", settings_over_the_result), ("3.1", quick_turn), ("3.2", quick_exit), ("3.3", recall_with_the_scale), ("3.4", recall_without_the_scale),
     ("new", recall_of_the_complete_coffees),
     ("3.5", err), ("3.6", power_up), ("4.1", right_profile), ("old", auto_preinfusion), ("old", bloom), ("old", first_drop),
     ("old", cup_moved), ("old", cup_lifted_after_the_stop), ("old", level_sensor),

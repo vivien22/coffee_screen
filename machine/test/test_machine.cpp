@@ -2468,14 +2468,20 @@ static void resultGraph(){
   perfTakeTaskLine(tasks,sizeof(tasks)); CHECK(strstr(tasks,"| screen 4.0 (0.0) | graph 4.0 (0.0)")!=nullptr);
   passWithPressure(m,0); perfTakeTaskLine(tasks,sizeof(tasks)); CHECK(strstr(tasks,"| graph 0.0 (0.0)")!=nullptr);   // once
 
-  // 3. the settings mode: the temperature selected takes its row back, another parameter leaves it to the graph
-  calls.clear(); toggleSettings(m); passWithPressure(m,0); CHECK(graphsDrawn()==0 && !rowDrawn());
-  gotoParam(m,PARAMETER_TEMPERATURE); for(int i=0;i<2;i++) passWithPressure(m,0); CHECK(rowDrawn() && graphsDrawn()==0);
-  toggleSettings(m); for(int i=0;i<3;i++) passWithPressure(m,0); CHECK(graphsDrawn()==1);   // (the ring of the mode goes first)
-
-  // 4. the end of the 30 s: the temperature comes back, the graph does not
+  // 3. the end of the 30 s: the temperature comes back, the graph does not
   calls.clear(); for(int i=0;i<(int)(EXTRACTION_RESULT_DISPLAY_MS/20)+10;i++) passWithPressure(m,0);
   CHECK(!resultShown(m) && rowDrawn() && graphsDrawn()==0);
+
+  // 4. the settings mode over another result: the temperature takes its row back at the entry (the ring of the mode comes first), and the
+  // graph does not come back, neither at the exit nor after a flush (asked by the user 2026-12-24)
+  pressStart(m); runWithPressure(m,60); flowOf(m).rate=0; for(int i=0;i<150;i++) passWithPressure(m,0);   // (3 s: the mode times out 5 s after the last activity)
+  CHECK(resultShown(m) && graphsDrawn()>0);
+  calls.clear(); toggleSettings(m); for(int i=0;i<3;i++) passWithPressure(m,0); CHECK(rowDrawn() && graphsDrawn()==0);
+  gotoParam(m,PARAMETER_TEMPERATURE); for(int i=0;i<2;i++) passWithPressure(m,0);
+  toggleSettings(m); for(int i=0;i<10;i++) passWithPressure(m,0); CHECK(resultShown(m) && graphsDrawn()==0);
+  startFlush(m); for(int i=0;i<3000 && (i<5 || m.snapshot().active);i++) passWithPressure(m,1);
+  for(int i=0;i<10;i++) passWithPressure(m,0); CHECK(resultShown(m) && graphsDrawn()==0);
+  for(int i=0;i<(int)(EXTRACTION_RESULT_DISPLAY_MS/20)+10;i++) passWithPressure(m,0);
 
   // 5. stopped by hand in the pre-infusion: no tail, the whole width at once, not in a pass that writes (its line is ready at once)
   setDraft(m,&Settings::preinfusion,30); saveDraft(m); for(int i=0;i<300;i++) passWithPressure(m,0);

@@ -70,6 +70,7 @@ void ScreenFeed::showStart(const MachineSnapshot &s) {
     resultBeforeFlush_ = shown_ == SHOWN_RESULT;   // the result on the screen comes back at the end of the flush
     screen_.startFlushArc();             // the arc follows the time of the flush
   } else {
+    graphDropped_ = false;   // (not at a flush: the result it was dropped from comes back after it)
     // The values start again at 0. A warm up that goes on from a flush keeps its arc
     screen_.showExtractionStarted(before == RUN_FLUSH && run == RUN_WARM);
   }
@@ -280,14 +281,21 @@ void ScreenFeed::showExtraction(const MachineSnapshot &s) {
 
 // The graph of the pressure goes with the result: the same 30 s, back after a flush, gone with whatever ends it. The snapshot has the
 // curve of the stop, with the room of its tail, then each new sample while the last drops are counted: the graph grows by it.
+// The settings mode takes its place for good (asked by the user 2026-12-24): the temperature row comes back at the entry and stays after
+// the exit, even if the 30 s of the result are not over.
 void ScreenFeed::showPressureGraph(const MachineSnapshot &s) {
   if (shown_ == SHOWN_PAST_COFFEE) {   // (while another one is read, the graph on the screen stays)
     screen_.showPressureGraph(s.pastCoffee.curve, !s.pastCoffee.ready);
     return;
   }
 
+  if (input_.settingsMode()) {
+    graphDropped_ = true;
+  }
+
   // none, unless the result is on the screen
-  screen_.showPressureGraph(shown_ == SHOWN_RESULT ? s.pressureCurve : PressureCurve());
+  const bool graph = shown_ == SHOWN_RESULT && !graphDropped_;
+  screen_.showPressureGraph(graph ? s.pressureCurve : PressureCurve());
 }
 
 // The rest of section 4: the temperature, the heater dot, the settings mode and the pressure, in every mode.

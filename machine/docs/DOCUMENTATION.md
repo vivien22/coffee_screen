@@ -230,7 +230,7 @@ change) and when an edit ends. The part that is left **fades out**, from lit to 
 first, slow at the end; the last steps, too small to be seen, are left out: it is over at 180 ms). Its first step is drawn first, and the part reached is lit in
 the next pass, a few ms later: two parts are never at full brightness, not even in the middle of a drawing (asked by the user 2026-12-24). Another click during the fade: that part is faint at once, and the one just left starts its own. Leaving the mode, the
 faint circle and the dot go at once, and what is lit (the part, or the gauge) **fades out** to the background with the same curve and duration, over at 180 ms too; the rows
-change meanwhile, never in the pass of a step of that fade, and the graph of a result comes back after it. The start button erases the ring at once: the progress arc needs it. With the
+change meanwhile, never in the pass of a step of that fade; the graph of a past coffee recalled meanwhile waits for its end. The start button erases the ring at once: the progress arc needs it. With the
 steam switch the ring goes dark with the whole screen. While the mode is on the gauge does not fade, it moves: when an edit starts it **grows from 12
 o'clock** to the value, then it **glides** from where it is to each new value, always in `SETTINGS_RING_GLIDE_MS` (250 ms) whatever the
 distance, at most `ARC_SEGMENTS_PER_UPDATE` steps per pass. A new value during a glide starts the time again from where the gauge is.
@@ -396,9 +396,14 @@ The temperature row is kept instead of the graph:
 - after "Manual" and "Time", which are not recorded;
 - without a pressure to show (no transducer, a fault of it during the whole extraction, a curve of less than two samples);
 - on a fault of the temperature probe: "ERR" is more important;
-- while the settings mode has the temperature selected (the graph comes back after it), and in the steaming mode.
+- once the settings mode has been entered, and in the steaming mode.
 
-A flush over the result shows its own rows, then the result comes back with its graph.
+**The settings mode takes the place of the graph for good** (asked by the user 2026-12-24): at its entry the graph goes at once and the
+temperature row fades in, as at the end of the 30 s. When the mode is left the graph does not come back, even if the 30 s are not
+over. The numbers of the result (volume or weight, duration) stay in the mode and after it until the end of the 30 s; but as soon as the
+volume is selected again after another parameter (by a turn, or by the exit), it shows the target, beside the duration of the result. The coffee can still be [recalled](#the-past-coffees) with its graph.
+
+A flush over the result shows its own rows, then the result comes back with its graph (without it if the settings mode was entered).
 
 ### The past coffees
 
