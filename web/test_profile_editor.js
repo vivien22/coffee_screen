@@ -46,6 +46,12 @@ check(adaptive[4].mode === "held-flow" && adaptive[4].points.length === 0 && ada
   check(phaseEnd(p.phases[1]) === "ends at 15 s, or when the puck resists" && profileTimeline(p)[1].early, "the puck resists: " + phaseEnd(p.phases[1]));
 }
 
+// ---- a duration out of the limits is drawn at the limit: the chart has a time mark every so many seconds, without end for 1e999
+for (const duration of [601, 1e12, Infinity]) {
+  const [step] = profileTimeline({ phases: [{ duration, pump: 100 }] });
+  check(step.to === 600, `a duration of ${duration} drawn until ${step.to} s`);
+}
+
 // ---- a condition without a known type is an error, and still has words: a throw would leave the text of the file before in the form
 for (const type of [undefined, null, 5, "constructor"]) {
   let words = "";

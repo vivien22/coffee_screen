@@ -1111,7 +1111,8 @@ function profileTimeline(p) {
   const last = { pressure: 0, flow: 0 };   // the last setpoint of each kind: where a ramp starts
   let from = 0;
   return p.phases.map((phase, i) => {
-    const mode = pumpMode(phase), pump = phase.pump, long = phase.duration > 0 ? phase.duration : OPEN_PHASE_S, points = [];
+    const mode = pumpMode(phase), pump = phase.pump, points = [];
+    const long = phase.duration > 0 ? Math.min(phase.duration, PROFILE_LIMITS.seconds) : OPEN_PHASE_S;   // a longer one is an error
     if (mode === "level") points.push([from, +pump || 0], [from + long, +pump || 0]);
     if (mode === "pressure" || mode === "flow") {
       const end = +pump[mode] || 0, ramp = rampSeconds(phase);
