@@ -150,6 +150,11 @@ entries: add the new one and mark the old one superseded.
   pass of the ring when the mode was left (start button, encoder, timeout), the parameter left being then on any row. The fade is now
   dropped where it is: the row stays dim until its new look is drawn. `test_fade` (`fadeInInterrupted()`) goes through each case. Two
   parameters on the same row are unchanged: the last one is still finished, in the pass that draws the first frame of the next one.
+- **2026-12-24, asked by the user after the simulator: never two parts of the ring at full brightness.** The fade of the part that is left began at a
+  click with a frame of 30 ms at full brightness, beside the new part. Its first step is now drawn in a pass of its own, BEFORE the new part is
+  lit in the next one (in one drawing, the one that comes first clockwise could be the new one). Same curve and same steps, begun one
+  frame earlier: faint 180 ms after the click, 210 before. Choice of the assistant: a click that comes between these two passes keeps the
+  fade that goes on, for the part it skips was never lit. The gauge of the edit is unchanged.
 - **2026-12-23, noted by an agent, confirmed by a test: the same flash between two parameters of the SAME row.** The screen has no frame
   buffer: the parameter left, finished at full brightness, was really sent to it, for the few milliseconds before the first frame of the next
   one came over it. A turn now drops its fade too, whatever the row. `test_fade` reads the pixels sent within each pass, not only its end.

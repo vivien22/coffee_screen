@@ -159,7 +159,7 @@ Gestures
 - Settings mode: navigation (a turn moves to the next / previous parameter, shown large; the ring has one part per
   parameter, the one reached lit; the row of the parameter reached fades in, the one left goes at once) and edit (a push of the select button: the ring is a gauge of the value, a turn
   changes it, a push validates). NOTHING blinks in the mode, neither the row nor the ring, which alone tells the two states apart (decided by the user 2026-12-23). The ring comes, changes and goes AT ONCE, but the part that is left
-  fades out, and the gauge moves: from 0 when an edit starts, then a glide to each new value. Left by a push of the encoder (long or
+  fades out, its first step drawn BEFORE the new part is lit (never two parts at full brightness, not even in the middle of a drawing), and the gauge moves: from 0 when an edit starts, then a glide to each new value. Left by a push of the encoder (long or
   short), a double push of the select button, 5 s without action, the start button, the steam switch. Every exit validates. No
   flush and no warm up in the mode. A setting the profile does not use is shown nowhere.
 - A missed push is better than a false one: no encoder detection that can invent a push. A press of the encoder that starts while the
