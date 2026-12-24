@@ -46,6 +46,13 @@ check(adaptive[4].mode === "held-flow" && adaptive[4].points.length === 0 && ada
   check(phaseEnd(p.phases[1]) === "ends at 15 s, or when the puck resists" && profileTimeline(p)[1].early, "the puck resists: " + phaseEnd(p.phases[1]));
 }
 
+// ---- a condition without a known type is an error, and still has words: a throw would leave the text of the file before in the form
+for (const type of [undefined, null, 5, "constructor"]) {
+  let words = "";
+  try { words = phaseEnd({ duration: 0, targets: [{ type, operator: "gte", value: 3 }] }); } catch (e) { words = e.message; }
+  check(words === `ends at ${type} ≥ 3 `, `a condition of the type ${type}: ${words}`);
+}
+
 // ---- one profile changed in many ways: does the converter take it?
 const base = () => ({ id: "trial", slot: 8, label: "Trial", type: "pro", utility: false, phases: [
   { name: "Fill", phase: "preinfusion", valve: 1, duration: 8, transition: { type: "linear", duration: 2, adaptive: true }, pump: { target: "flow", pressure: 3, flow: 2 }, targets: [{ type: "pressure", operator: "gte", value: 2 }] },

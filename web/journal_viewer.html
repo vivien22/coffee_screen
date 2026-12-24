@@ -1143,7 +1143,11 @@ function rampProgress(type, f) {
 
 // When a phase ends, in words
 function phaseEnd(phase) {
-  const ends = (phase.targets || []).map((t) => t.type === "resistance" ? "when the puck resists" : `${(TARGET_TYPES[t.type] || [t.type])[0].toLowerCase()} ${t.operator === "lte" ? "≤" : "≥"} ${t.value} ${(TARGET_TYPES[t.type] || ["", ""])[1]}`);
+  const ends = (phase.targets || []).map((t) => {
+    if (t.type === "resistance") return "when the puck resists";
+    const [label, unit] = Object.hasOwn(TARGET_TYPES, t.type) ? TARGET_TYPES[t.type] : [String(t.type), ""];
+    return `${label.toLowerCase()} ${t.operator === "lte" ? "≤" : "≥"} ${t.value} ${unit}`;
+  });
   if (phase.duration > 0) ends.unshift(`${phase.duration} s`);
   return ends.length ? (ends[0].startsWith("when") ? "ends " : "ends at ") + ends.join(", or ") : "no end";
 }
