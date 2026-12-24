@@ -522,6 +522,24 @@ int main() {
     CHECK(!s.e.calibratable() && !s.c.scaleStopDelayLearned() && s.c.scaleStopDelaySeconds() == SCALE_STOP_DELAY_DEFAULT_S);
   }
 
+  // ---- the cup taken for one second while the puck fills (free flow, nothing in the cup yet), a small target and a long delay learned:
+  //      the water that fills the puck is not a flow into the cup, its anticipation must not end the extraction with an empty cup
+  for (int kind = 0; kind < 3; kind++) {
+    Shot s;
+    s.c.setLossMl(45.0f);
+    s.c.setScaleStopDelaySeconds(3.5f);   // 17.5 g at the 5 ml/s of the free flow: over the target
+    s.firstDropMs = 9000;
+    s.settleScale();
+    s.e.start(t, kind == 0 ? PREINFUSION_AUTO : kind == 1 ? PREINFUSION_MAX_ML : 0, 0);
+    for (int i = 0; i < 6000 && s.e.isActive(); i++) {
+      if (i == 200) s.offset -= 150.0f;
+      if (i == 300) s.offset += 150.0f;
+      s.step(15);
+    }
+    CHECK(s.e.weighed() && s.e.endReason() == END_TARGET);
+    CHECK(s.pumpedMs > s.firstDropMs && s.cup > 5.0f);
+  }
+
   if (fails == 0) printf("test_scale_volume: ALL OK\n");
   return fails ? 1 : 0;
 }

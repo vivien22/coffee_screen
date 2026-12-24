@@ -158,7 +158,8 @@ void ScaleVolume::updateDisturbed(uint32_t now) {
   const bool pumping = !stopDelay_.pending() || estimated_;
   const float since = pumping ? flowCupMl() - anchorCupMl_ : 0.0f;
   cupG_ = cupLiveG_ = anchorG_ + (since > 0.0f ? since : 0.0f);
-  rateG_ = flow_.waterRateMlPerSec();
+  // While the puck fills, the water is not a flow into the cup: its anticipation would end a small target with an empty cup
+  rateG_ = flowCupMl() > 0.0f ? flow_.waterRateMlPerSec() : 0.0f;
 
   if (gone_ && (uint32_t)(now - goneSince_) >= SCALE_DISTURB_MAX_MS) {
     lost_ = true;
