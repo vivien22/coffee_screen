@@ -75,9 +75,9 @@ for t in test/test_*.cpp; do
   case "$n" in test_roll) EXTRA="$EXTRA -DROLL_VOLUME_MS=160UL";; esac
   # the tests that follow the cup volume number by number were written for a loss of 30 ml: the default of the machine is free to change
   case "$n" in test_volume|test_pre|test_manual|test_sim_flow) EXTRA="$EXTRA -DDEFAULT_LOSS_ML=30.0f";; esac
-  # the three tests that draw thousands of screens are built with the optimiser: they run 4 to 5 s without it, and every other test
+  # the tests that draw thousands of screens are built with the optimiser: they run 4 to 20 s without it, and every other test
   # under 1 s, so that they alone decide how long the whole run lasts
-  case "$n" in test_fade_random|test_fade_machine|test_compact) EXTRA="$EXTRA -O2";; esac
+  case "$n" in test_fade_random|test_fade_machine|test_compact|test_settings_ring|test_text|test_fade_feed|test_fade) EXTRA="$EXTRA -O2";; esac
   # the sources of the screen, linked by several tests: the drawing, then what decides what it shows
   U="$B/$d/src/user"
   DISPLAY_SRC="$U/display/Display.cpp $U/display/DisplayText.cpp $U/display/DisplayIcons.cpp $U/display/DisplayArc.cpp $U/display/DisplayGraph.cpp"
