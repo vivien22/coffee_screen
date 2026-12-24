@@ -2,8 +2,9 @@
 # The screen simulator (tools/display/simulator/README.md): builds the real firmware for the PC, starts it and opens its page.
 #   sh tools/display/simulator.sh             then Ctrl+C here to stop it
 #   PORT=8300 sh tools/display/simulator.sh   on another port
+#   sh tools/display/simulator.sh a_journal.txt   with that saved journal open (its path from machine/, or a whole one)
 #   sh tools/display/simulator.sh --build     only builds it
-#   sh tools/display/simulator.sh --check     builds it, then compares its screen with docs/images (Python with Pillow; about 30 s)
+#   sh tools/display/simulator.sh --check     builds it, then compares its screen with docs/images and replays two coffees (Python with Pillow; about 40 s)
 set -e
 cd "$(dirname "$0")/../.."
 S=tools/display/simulator
@@ -31,8 +32,8 @@ wait
 if [ -f "$B/failed" ]; then echo "these did not build:"; cat "$B/failed"; exit 1; fi
 g++ $OBJECTS -o "$B/simulator" -lws2_32 -lwinmm
 [ "$1" = --build ] && exit 0
-[ "$1" = --check ] && exec "${PYTHON:-python}" $S/check_simulator.py "$B/simulator.exe" $S/page.html docs/images
+[ "$1" = --check ] && exec "${PYTHON:-python}" $S/check_simulator.py "$B/simulator.exe" $S/page.html docs/images docs/calibration/journal_2026-12-22.txt
 
 echo "http://127.0.0.1:$PORT (Ctrl+C to stop)"
 ( sleep 1; start "http://127.0.0.1:$PORT" ) &   # (start: the browser of Windows)
-exec "$B/simulator" "$PORT" $S/page.html "$B/flash.bin"   # (its settings and its past coffees stay for the next time)
+exec "$B/simulator" "$PORT" $S/page.html "$B/flash.bin" ${1:+"$1"}   # (its settings and its past coffees stay for the next time)

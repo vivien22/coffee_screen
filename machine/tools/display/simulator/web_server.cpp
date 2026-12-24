@@ -9,8 +9,8 @@
 
 static HttpHandler answer;
 
-// More than the page ever sends: what goes over is not the page, and is not kept in memory
-static const size_t REQUEST_MAX = 1 << 16;
+// More than the page ever sends (a journal is 50 KB, a file of many of them 1 MB): what goes over is not the page, and is not kept in memory
+static const size_t REQUEST_MAX = 1 << 21;
 
 // Adds what the browser sends to `received`; false once it has closed the connection
 static bool receiveMore(SOCKET browser, std::string &received) {

@@ -29,4 +29,7 @@ void plantSetBoiler(double celsius);  // the boiler is at that temperature now, 
 void plantSetTank(int percent);       // the level its sensor sees; -1: no sensor. The firmware looks for it at its start only
 int plantTank();
 
+// Ready for a recorded coffee (replay.h): with the scale or not, the probe where it was at its start (0: not recorded)
+void plantReplay(bool weighed, double celsius);
+
 std::string plantText();              // for the page: pressure, flow, cup

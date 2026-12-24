@@ -6,20 +6,24 @@
 <style>
   body { margin: 0; background: #17171a; color: #d8d8dc; font: 14px/1.5 system-ui, sans-serif; display: flex; flex-wrap: wrap; gap: 32px; padding: 24px; }
   #screen { width: 480px; height: 480px; border-radius: 50%; border: 6px solid #222226; background: #000; image-rendering: pixelated; flex: none; }
-  #panel { width: 460px; }
+  #panel { width: 540px; }
   .row { display: flex; align-items: center; gap: 6px; margin-bottom: 8px; }
-  .row > span { width: 92px; color: #9a9aa2; }
-  button { background: #2c2c32; color: inherit; border: 1px solid #44444c; border-radius: 6px; padding: 5px 10px; font: inherit; cursor: pointer; }
+  .row > span { width: 92px; flex: none; color: #9a9aa2; }
+  button { background: #2c2c32; color: inherit; border: 1px solid #44444c; border-radius: 6px; padding: 5px 10px; font: inherit; cursor: pointer; white-space: nowrap; }
   button:hover { background: #38383f; }
   button:active, button.on { background: #b86a1c; color: #fff; }
   kbd { background: #2c2c32; border-radius: 4px; padding: 0 5px; }
   p { color: #9a9aa2; }
-  table { border-collapse: collapse; font-variant-numeric: tabular-nums; }
+  table { margin-top: 16px; border-collapse: collapse; font-variant-numeric: tabular-nums; }
   th { font-weight: normal; color: #9a9aa2; }
   th, td { text-align: right; padding: 1px 14px 1px 0; }
   .late { color: #ff8a5c; }
   form { margin-top: 16px; }
-  input { width: 100%; box-sizing: border-box; background: #222226; color: inherit; border: 1px solid #44444c; border-radius: 6px; padding: 5px 8px; font: inherit; }
+  #journal { margin-top: 16px; }
+  select, #line { width: 100%; box-sizing: border-box; background: #222226; color: inherit; border: 1px solid #44444c; border-radius: 6px; padding: 5px 8px; font: inherit; }
+  select { min-width: 0; }
+  #journal p { margin: 0 0 6px; }
+  #replay { height: auto; }
   pre { height: 130px; overflow: auto; margin: 6px 0 0; font-size: 12px; color: #9a9aa2; white-space: pre-wrap; }
 </style>
 </head>
@@ -49,13 +53,21 @@
   <div class="row"><span>Drawing time</span> <button id="cost">as on the board (guess)</button></div>
   <div id="plant"></div>
   <div id="clock"></div>
+  <div id="journal">
+    <div class="row"><span>Journal</span>
+      <button id="choose">a file...</button><input id="file" type="file" accept=".txt" hidden></div>
+    <div class="row"><span>Kept here</span> <select id="files"></select></div>
+    <div class="row"><span>Coffee</span> <select id="coffees"></select> <button id="again">replay</button></div>
+    <p id="message"></p>
+    <pre id="replay"></pre>
+  </div>
+  <form id="ask"><input id="line" placeholder="console of the machine: s volume 40, p, j..." autocomplete="off"></form>
+  <pre id="console"></pre>
   <table>
     <thead><tr><th>at (s)</th><th>pass (ms)</th><th>pixels</th><th>windows</th><th>flash blocks</th></tr></thead>
     <tbody><tr id="drawing"></tr></tbody>
     <tbody id="long"></tbody>
   </table>
-  <form id="ask"><input id="line" placeholder="console of the machine: s volume 40, p, j..." autocomplete="off"></form>
-  <pre id="console"></pre>
 </div>
 <script>
 const SIZE = 240;
@@ -120,7 +132,7 @@ const ONCE_KEYS = {"t": toggleSteam, "p": togglePause};
 const keyOf = event => event.key.length === 1 ? event.key.toLowerCase() : event.key;
 addEventListener("keydown", event => {
   const key = keyOf(event);
-  if (event.target.tagName === "INPUT" || event.ctrlKey || event.altKey || event.metaKey) return;
+  if (["INPUT", "SELECT"].includes(event.target.tagName) || event.ctrlKey || event.altKey || event.metaKey) return;
   if (HOLD_KEYS[key]) press(HOLD_KEYS[key]);
   else if (KEYS[key]) KEYS[key]();   // held, it repeats: a turn that goes on
   else if (ONCE_KEYS[key]) { if (!event.repeat) ONCE_KEYS[key](); }
@@ -131,6 +143,37 @@ addEventListener("keyup", event => {
   const what = HOLD_KEYS[keyOf(event)];
   if (what) { release(what); event.preventDefault(); }
 });
+
+// ---------- The journals ----------
+
+// "journal_2026-12-24_10-15-30.txt": its date
+const dateOf = name => name.replace(/^journal_(.*?)(_(\d+)-(\d+)-\d+)?\.txt$/, (all, day, time, hour, minute) => time ? `${day} ${hour}:${minute}` : day);
+
+function options(list, texts) {
+  list.replaceChildren(...texts.map(([value, label]) => new Option(label, value)));
+}
+
+async function journals(path, body) {
+  try {
+    const answer = await (await fetch("/journals" + path, {method: "POST", body})).json();
+    options(element("files"), [["", answer.files.length ? "(none open)" : "(none yet)"], ...answer.files.map(name => [name, dateOf(name)])]);
+    element("files").value = answer.files.includes(answer.open) ? answer.open : "";
+    options(element("coffees"), answer.coffees.map((line, place) => [place, line]));
+    element("message").textContent = answer.message;
+  } catch (error) {
+    element("message").textContent = "The simulator does not answer.";
+  }
+}
+
+element("files").onchange = () => { if (element("files").value) journals("/open", element("files").value); };
+element("choose").onclick = () => element("file").click();
+element("file").onchange = async () => {
+  const [file] = element("file").files;
+  if (file) { journals("/text", await file.text()); }
+  element("file").value = "";   // (the same one can be chosen again)
+};
+element("again").onclick = () => { if (element("coffees").value) ask("replay " + element("coffees").value); };
+journals("", "");
 
 // ---------- What it shows ----------
 
@@ -178,6 +221,7 @@ function show() {
     element("console").textContent = state.console;
     element("console").scrollTop = element("console").scrollHeight;
   }
+  element("replay").textContent = state.replay;
   followRate();
   element("clock").textContent = `${(state.ms / 1000).toFixed(1)} s, ${rate.toFixed(0)} passes per second, the longest ${state.longest.toFixed(1)} ms`;
   element("drawing").innerHTML = passCells(state.drawing) + "<td>last drawing</td>";

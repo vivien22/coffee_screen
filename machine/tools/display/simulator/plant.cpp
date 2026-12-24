@@ -3,6 +3,7 @@
 #include <cmath>
 #include <cstdio>
 #include "plant.h"
+#include "replay.h"
 #include "Arduino.h"
 #include "SPI.h"
 #include "src/common/config/Config.h"
@@ -87,7 +88,30 @@ static void countPulses(double &waiting, double readMlS, double pulsesPerMl, voi
   }
 }
 
-static void stepWater() {
+static double heldProbe = 0;   // see "The boiler"
+
+// A recorded coffee: its water, its pressure and its temperature are given
+static bool stepReplay() {
+  const bool ran = replayRuns();
+  ReplayedWater water = {};
+  const bool runs = replayStep(water);
+  if (!ran) {
+    return false;
+  }
+  inMlS = water.inMlS;
+  outMlS = water.outMlS;
+  bar = water.bar;
+  cupMl += water.cupMlS * STEP_S;
+  if (water.celsius) {
+    heldProbe = water.celsius + TEMPERATURE_OFFSET;
+    if (!runs) {
+      plantSetBoiler(heldProbe);   // it is over: the boiler goes on from there
+    }
+  }
+  return runs;
+}
+
+static void stepOwnWater() {
   inMlS = pumpMlS();
   outMlS = opvMlS();
   const double grouphead = groupheadMlS();
@@ -101,6 +125,12 @@ static void stepWater() {
   const double drops = dripMl * STEP_S / DRIP_S;
   dripMl -= drops;
   cupMl += drops;
+}
+
+static void stepWater() {
+  if (!stepReplay()) {
+    stepOwnWater();
+  }
 
   // In reads the flow wrong, and the firmware corrects it (drivers/FlowInCorrection.h): here the same line the other way round
   static double inWaiting = 0, outWaiting = 0;
@@ -125,7 +155,6 @@ static void stepTransducer() {
 // ---------- The boiler: the model identified on the machine, the one its regulator holds (core/boiler/BoilerModel.h) ----------
 
 static double element, block, probe;   // degrees C
-static double heldProbe = 0;
 static uint16_t rtdRegister = 0;
 
 // The register of the MAX31865 (PT100, Callendar-Van Dusen), as the tests make it (test/stubs/MachineRig.h)
@@ -155,6 +184,12 @@ static void stepBoiler() {
   heated += isOn(PIN_HEATER_RELAY);
   water += inMlS - outMlS;
   if (++steps < STEPS) {
+    return;
+  }
+  if (replayRuns() && heldProbe) {   // the temperature is recorded: the model waits
+    steps = 0;
+    heated = water = 0;
+    showProbe(heldProbe);
     return;
   }
   const double e = element, b = block, p = probe;
@@ -258,6 +293,15 @@ void plantHoldProbe(double celsius) {
 void plantSetBoiler(double celsius) {
   element = block = probe = celsius;
   plantHoldProbe(0);
+}
+
+void plantReplay(bool weighed, double celsius) {
+  plantSetScale(weighed);
+  zeroMl = cupMl;   // the cup is tared: the recorded weights start from 0
+  bar = 0;
+  if (celsius) {
+    plantHoldProbe(celsius + TEMPERATURE_OFFSET);
+  }
 }
 
 std::string plantText() {

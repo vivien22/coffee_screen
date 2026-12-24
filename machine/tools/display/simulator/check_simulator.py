@@ -1,12 +1,14 @@
 # Checks that the simulator shows the real thing, by its own page interface: the same states as pictures of docs/images (made by
-# render_screens from the same drawing code) reached with the gestures, and one second of the machine that lasts one second.
+# render_screens from the same drawing code) reached with the gestures, one second of the machine that lasts one second, and two coffees of a
+# real journal replayed.
 #
 #   sh tools/display/simulator.sh --check
 #
-# usage: check_simulator.py <simulator.exe> <page.html> <docs/images>
+# usage: check_simulator.py <simulator.exe> <page.html> <docs/images> <journal>
 import http.client
 import json
 import os
+import re
 import struct
 import subprocess
 import sys
@@ -21,8 +23,8 @@ PICTURE_SCALE, PICTURE_BORDER = 2, 6   # as to_png.py draws them
 
 
 class Simulator:
-    def __init__(self, program, page):
-        self.process = subprocess.Popen([program, str(PORT), page])
+    def __init__(self, program, page, journal):
+        self.process = subprocess.Popen([program, str(PORT), page, "", journal])   # (no data flash kept)
         for _ in range(100):
             try:
                 self.connection = http.client.HTTPConnection("127.0.0.1", PORT, timeout=10)
@@ -102,9 +104,26 @@ def check_cost(simulator):
     report(bool(rings) and 28 < rings[0] < 34, "the ring erased in %s ms (guess, about 30 measured)" % (rings[:1] or "?"))
 
 
+# A recorded coffee: the firmware, given the same water, ends it as it did that day. The lines are those of the journal.
+def check_replay(simulator, place):
+    simulator.do("speed 10", "replay %d" % place)
+    end = time.time() + 20
+    while time.time() < end and "replayed:" not in simulator.state()["replay"]:
+        time.sleep(0.1)
+    text = simulator.state()["replay"]
+    lines = re.findall(r"#(\d+) (\w+) .*?\| (\d+) s \|.*? cup ([\d.]+)", text)
+    apart = re.search(r"pressure: ([\d.]+) bar", text)
+    if len(lines) != 2 or not apart:
+        report(False, "replay %d: no result in 20 s" % place)
+        return
+    (number, reason, seconds, cup), (_, reason_now, seconds_now, cup_now) = lines
+    good = reason == reason_now and abs(int(seconds) - int(seconds_now)) <= 2 and abs(float(cup) - float(cup_now)) <= 3 and float(apart[1]) < 0.1
+    report(good, "replay of #%s: %s s and %s g, that day %s s and %s g; pressure %s bar apart" % (number, seconds_now, cup_now, seconds, cup, apart[1]))
+
+
 def main():
-    program, page, folder = sys.argv[1:4]
-    simulator = Simulator(program, page)
+    program, page, folder, journal = sys.argv[1:5]
+    simulator = Simulator(program, page, journal)
     try:
         expect_picture(simulator, folder, "welcome")
 
@@ -133,6 +152,8 @@ def main():
         time.sleep(1)
         check_cost(simulator)
         check_time(simulator)
+        check_replay(simulator, 0)
+        check_replay(simulator, 3)
     finally:
         simulator.process.kill()   # this process alone
     sys.exit(failures != 0)

@@ -1,6 +1,7 @@
 // simulator: the real firmware on the PC, its screen live in the browser (README.md says why it is made this way).
 //
-//   usage: simulator <port> <page.html> [<data flash>]     the data flash is kept in that file from one run to the next
+//   usage: simulator <port> <page.html> [<data flash> [<journal>]]
+//     the data flash is kept in that file from one run to the next; the journal: a saved answer to the letter j, whose coffees can be replayed
 //   tools/display/simulator.sh builds it, starts it and opens the page.
 
 #include <cstdio>
@@ -10,10 +11,14 @@
 #include <string>
 #include "board.h"
 #include "gestures.h"
+#include "journal_files.h"
 #include "pass_cost.h"
 #include "plant.h"
 #include "web_server.h"
 
+// Those of the firmware after the ones above: min and max are macros in Arduino.h
+#include "journal_text.h"
+#include "replay.h"
 #include "src/app/CoffeeMachine.h"
 #include "src/common/config/Config.h"
 #include "src/hw/platform/Platform.h"
@@ -111,6 +116,47 @@ static void makeCoffees() {
   }
 }
 
+// ---------- A coffee of the journal again (replay.h) ----------
+
+static const unsigned long BEFORE_REPLAY_MS = 2500;   // the first weights and the battery of the scale, the filter of the probe
+
+static std::vector<RecordedCoffee> coffees;   // of the journal that is open
+static std::string journalName, journalMessage;
+static int replayAsked = -1;                  // its place in the list: prepared at the restart of the board
+static unsigned long replayPushAt = 0;
+
+static void openJournal(const std::string &name, const std::string &text) {
+  int refused;
+  coffees = readJournalText(text, refused);
+  journalName = name;
+  journalMessage = std::to_string(coffees.size()) + " coffees with their curve" + (refused ? ", " + std::to_string(refused) + " curves not read" : "");
+}
+
+static void prepareReplay() {
+  replayCancel();
+  replayPushAt = 0;
+  if (replayAsked >= 0) {
+    const RecordedCoffee &coffee = coffees[replayAsked];
+    replayPrepare(coffee);
+    plantReplay(coffee.entry.weighed, replayFirstCelsius());
+    replayAsked = -1;
+    coffeesLeft = 0;
+  }
+}
+
+static void followReplay() {
+  if (replayWaits() && !replayPushAt) {
+    replayPushAt = stubNow + BEFORE_REPLAY_MS;
+  }
+  if (replayPushAt && replayWaits() && stubNow >= replayPushAt) {
+    replayPushAt = stubNow + BEFORE_REPLAY_MS;   // (again, should the first one be refused)
+    gesture("start short");
+  }
+  if (replayFollow(machine->snapshot().active)) {
+    gesture("start short");   // the user stopped that coffee
+  }
+}
+
 // ---------- The console of the machine ----------
 
 static const size_t CONSOLE_KEPT = 3000;   // the end of what it printed
@@ -118,6 +164,9 @@ static std::string consoleText;
 
 static void readConsole() {
   plantHears(Serial.out);
+  if (Serial.out.find("NEWSHOT") != std::string::npos) {
+    replayWritten();
+  }
   consoleText += Serial.out;
   Serial.out.clear();
   if (consoleText.size() > CONSOLE_KEPT) {
@@ -164,6 +213,7 @@ static std::string stateText() {
   json << "{\"ms\":" << stubNow << ",\"backlight\":" << stubPins[PIN_TFT_BL] << ",\"steam\":" << steamSwitchClosed()
        << ",\"scale\":" << plantScale() << ",\"water\":" << plantWater() << ",\"plant\":" << quoted(plantText())
        << ",\"tank\":" << plantTank() << ",\"speed\":" << boardSpeed() << ",\"paused\":" << boardPaused() << ",\"console\":" << quoted(consoleText)
+       << ",\"replay\":" << quoted(replayResult())
        << ",\"passes\":" << passCount() << ",\"longest\":" << longestOfTheSecond() / 1000 << ",\"cost\":" << passCostOn()
        << ",\"drawing\":" << passText(lastDrawing()) << ",\"long\":[";
   const char *comma = "";
@@ -173,6 +223,49 @@ static std::string stateText() {
   }
   json << "]}";
   return json.str();
+}
+
+// The journals that can be opened, and the coffees of the one that is
+static std::string journalsText(const std::string &message) {
+  std::ostringstream json;
+  json << "{\"message\":" << quoted(message) << ",\"open\":" << quoted(journalName) << ",\"files\":[";
+  const char *comma = "";
+  for (const std::string &name : savedJournals()) {
+    json << comma << quoted(name);
+    comma = ",";
+  }
+  json << "],\"coffees\":[";
+  comma = "";
+  for (const RecordedCoffee &coffee : coffees) {
+    json << comma << quoted(coffee.line);
+    comma = ",";
+  }
+  json << "]}";
+  return json.str();
+}
+
+// What is asked of the journals, by its path; the answer is always the list
+//   /journals              nothing more
+//   /journals/open <name>  a copy
+//   /journals/text <text>  a file chosen in the page
+static HttpReply answerJournals(const std::string &path, const std::string &body) {
+  std::string name = body, text, message;
+  bool found = false;
+  if (path == "/journals/open") {
+    found = openSavedJournal(name, text);
+  } else if (path == "/journals/text") {
+    found = true;
+    name = "the file chosen";
+    text = body;
+  }
+  std::lock_guard<std::mutex> lock(boardLock);
+  if (found) {
+    openJournal(name, text);
+  }
+  if (found || message.empty()) {
+    message += (message.empty() ? "" : " ") + journalMessage;
+  }
+  return {"application/json", journalsText(message)};
 }
 
 // What the page asks for, one thing in words: a gesture (gestures.h), or
@@ -187,6 +280,7 @@ static std::string stateText() {
 //   pause | run | pass | drawing      stopped, going on, one pass more, up to the end of the next pass that draws
 //   coffee flow|scale  a coffee of 36 ml, or of 36 g on the scale
 //   past <count>       that many coffees at once, for the past coffees
+//   replay <n>         the coffee at that place of the journal that is open, from 0: the board restarts with its settings, then it runs
 //   restart | blank    the board restarts, blank: with a data flash never written
 static bool obey(const std::string &words) {
   const size_t space = words.find(' ');
@@ -240,6 +334,17 @@ static bool obey(const std::string &words) {
     askCoffees(atoi(value.c_str()), true);
     return true;
   }
+  if (what == "replay") {
+    replayAsked = atoi(value.c_str());
+    if (replayAsked < 0 || replayAsked >= (int)coffees.size()) {
+      replayAsked = -1;
+      return false;
+    }
+    replayCancel();   // the result shown is not the one asked for any more
+    restartAsked = true;
+    boardPause(false);
+    return true;
+  }
   if (words == "restart" || words == "blank") {
     if (words == "blank") {
       memset(EEPROM.mem, 0xFF, sizeof(EEPROM.mem));
@@ -262,6 +367,9 @@ static HttpReply answerPage(const std::string &path, const std::string &body) {
     std::lock_guard<std::mutex> lock(boardLock);
     return {"application/octet-stream", std::string((const char *)frameBuffer, sizeof(frameBuffer)) + stateText()};
   }
+  if (path.compare(0, 9, "/journals") == 0) {
+    return answerJournals(path, body);
+  }
   if (path == "/do") {
     std::lock_guard<std::mutex> lock(boardLock);
     return {"text/plain", obey(body) ? "ok" : "not understood"};
@@ -272,12 +380,16 @@ static HttpReply answerPage(const std::string &path, const std::string &body) {
 // ---------- The program ----------
 
 int main(int argc, char **argv) {
-  if (argc != 3 && argc != 4) {
-    fprintf(stderr, "usage: simulator <port> <page.html> [<data flash>]\n");
+  if (argc < 3 || argc > 5) {
+    fprintf(stderr, "usage: simulator <port> <page.html> [<data flash> [<journal>]]\n");
     return 2;
   }
   pagePath = argv[2];
-  flashPath = argc == 4 ? argv[3] : "";
+  flashPath = argc > 3 ? argv[3] : "";
+  journalFilesBegin(pagePath.substr(0, pagePath.find_last_of("/\\") + 1) + "journals");
+  if (argc > 4) {
+    openJournal(argv[4], fileText(argv[4]));
+  }
 
   // The board before its firmware starts: nothing pushed (pull-ups), a hot boiler
   for (int pin : {PIN_ENCODER_GA, PIN_ENCODER_GB, PIN_START_BUTTON, PIN_SELECT_BUTTON, PIN_STEAM_SWITCH}) {
@@ -303,6 +415,7 @@ int main(int argc, char **argv) {
   std::lock_guard<std::mutex> lock(boardLock);
   for (;;) {
     restartAsked = false;
+    prepareReplay();
     machine.reset(new CoffeeMachine);
     machine->begin();
     while (!restartAsked) {
@@ -314,6 +427,7 @@ int main(int argc, char **argv) {
       readConsole();
       saveFlash();
       makeCoffees();
+      followReplay();
       endStep();
       boardWaitWhilePaused();
     }
