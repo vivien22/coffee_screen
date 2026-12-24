@@ -130,6 +130,11 @@ int main() {
     CHECK(profileDefaults(6).pressureBar == 6 && profileDefaults(0).pressureBar == 0 && profileDefaults(1).pressureBar == 0);
     flat.switchProfile(profileIndexOfSlot(1));
     CHECK(flat.pressureBar == 0 && flat.usedPressure() == 0);
+    // "Adaptive" does not take the settings of the menu: no pre-infusion on the phone either, whatever is stored under it
+    flat.preinfusion = PREINFUSION_AUTO;
+    Serial.out.clear();
+    printRemoteSettings(flat);
+    CHECK(!profileOfSlot(1).menu && Serial.out.find("SET volume") != std::string::npos && Serial.out.find("SET pre") == std::string::npos && Serial.out.find("SET wait") == std::string::npos);
     flat.switchProfile(profileIndexOfSlot(6));
     CHECK(flat.pressureBar == 9 && flat.usedPressure() == 9);
   }

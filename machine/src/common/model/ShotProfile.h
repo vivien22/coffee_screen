@@ -20,7 +20,7 @@
       LINEAR / EASE_IN / EASE_OUT / EASE_IN_OUT over its duration (s). "adaptive": it starts from the MEASURED value (pressure or
       flow), else from the setpoint of the previous phase.
     - targets: PUMPED (the water that went into the boiler, In - Out, since the start of the phase), VOLUMETRIC (the volume in the
-      cup), PRESSURE (bar, the filtered pressure) and FLOW (ml/s, In - Out), with an operator GTE or LTE
+      cup), PRESSURE (bar, the filtered pressure) and FLOW (ml/s, In - Out), with an operator GTE or LTE. Not GaggiMate: RESISTANCE
     - duration: seconds, 0 = no limit of the phase
     - temperature: ignored (the temperature is the setting of the machine, decided by the user 2026-12-06)
   The plain structures (no constructor, no default value) keep them aggregates in C++11, so the table can be written as constants.
@@ -39,8 +39,9 @@
 enum ProfileKind : uint8_t { PROFILE_KIND_PREINFUSION, PROFILE_KIND_BREW };
 enum ProfilePumpMode : uint8_t { PROFILE_PUMP_LEVEL, PROFILE_PUMP_FLOW, PROFILE_PUMP_PRESSURE, PROFILE_PUMP_CONSTANT_FLOW,
                                  PROFILE_PUMP_HELD_FLOW };
-// PROFILE_TARGET_RESISTANCE is NOT a GaggiMate target: the "Auto" pre-infusion of the menu, made by makeAutoProfile() only (the
-// converter of the JSON never writes it). The phase ends when the puck resists (see PuckResistance.h); its value is not used.
+// PROFILE_TARGET_RESISTANCE is NOT a GaggiMate target: the phase ends when the puck resists (see PuckResistance.h); its value is not
+// used. Written by makeMenuProfile() for the "Auto" pre-infusion of the menu, or by the JSON ("resistance", decided by the user 2026-12-24).
+// Only in a PREINFUSION phase whose pump runs (the converter refuses it elsewhere). It needs no sensor: without the pressure the flow tells it.
 enum ProfileTargetType : uint8_t {
   PROFILE_TARGET_PUMPED, PROFILE_TARGET_VOLUMETRIC, PROFILE_TARGET_RESISTANCE, PROFILE_TARGET_PRESSURE, PROFILE_TARGET_FLOW
 };
@@ -217,6 +218,7 @@ float transitionProgress(uint8_t transition, float fraction);
 //   preinfusionMl: water of the pre-infusion; 0 = no pre-infusion and no wait (both phases are removed); PREINFUSION_AUTO = "Auto":
 //     the pre-infusion ends when the puck resists (a PROFILE_TARGET_RESISTANCE replaces its pumped volume); at its
 //     timeout without that, the extraction goes on to the main phase, without the wait (the pump keeps running)
+//     A template that ends on the resistance itself has "Auto" as its default: a volume takes the place of that target
 //   waitSeconds: the wait after it; 0 = no wait (the phase is removed)
 //   flowLimitMlPerS: > 0 puts the main extraction in FLOW mode at that flow (a CONSTANT_FLOW pump keeps its mode: the limit caps the
 //     flow it measures); 0 = the template's pump
