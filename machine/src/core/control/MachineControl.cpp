@@ -339,7 +339,7 @@ void MachineControl::takeSnapshot(uint32_t now) {
   s.volumeTenths = extraction_.volumeTenths();
   s.durationSeconds = extraction_.durationSeconds();
   s.phaseSecondsLeft = extraction_.phaseSecondsLeft();
-  s.preinfusionMlLeft = extraction_.preinfusionMlLeft();
+  s.preinfusionTenths = extraction_.preinfusionTenths();
   s.netVolumeMl = extraction_.netVolumeMl();
   s.lossMl = extraction_.loss();
   s.waitElapsedSeconds = extraction_.waitElapsedSeconds(now);

@@ -10,7 +10,7 @@ static void manual(ExtractionController &e, unsigned long at){ e.startManual(at,
 int main(){
   { FlowSensor f; CupCounter c(f); ExtractionController e(4, 16, f, c); e.begin(); t=1000; manual(e,1000);
     CHECK(e.state()==EXTRACTION_MANUAL && e.isActive() && PUMP==1 && VALVE==1);
-    CHECK(e.preinfusionMlLeft()==0 && e.phaseSecondsLeft()==0);
+    CHECK(e.preinfusionTenths()==0 && e.phaseSecondsLeft()==0);
     // volume = In - Out, nothing removed (a normal extraction would show 0 until 30 ml)
     f.in=10; f.out=1; for(t=1250;t<=2000;t+=250) e.update(t,5); CHECK(e.volumeMl()==9 && e.durationSeconds()==1);
     // the target volume (5) does not stop it, and the main extraction does not start a flush

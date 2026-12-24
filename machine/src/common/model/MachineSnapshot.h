@@ -42,7 +42,7 @@ struct MachineSnapshot {
   uint16_t volumeTenths = 0;        // in the cup, tenths of ml or of g
   uint16_t durationSeconds = 0;
   uint16_t phaseSecondsLeft = 0;    // the wait of the pre-infusion, the flush
-  uint16_t preinfusionMlLeft = 0;
+  uint16_t preinfusionTenths = 0;   // tenths of ml left to send in the pre-infusion; "Auto": sent so far
   float netVolumeMl = 0.0f;         // In - Out: what the arc of an extraction without the scale follows...
   float lossMl = 0.0f;              // ...against the target plus this loss...
   float waitElapsedSeconds = 0.0f;  // ...plus the wait of the pre-infusion

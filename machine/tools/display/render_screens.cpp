@@ -110,7 +110,7 @@ int main(int argc, char **argv) {
 
   { ScreenRig sc; ready(sc); save("auto-ready"); }
 
-  { ScreenRig sc; ready(sc); sc.showExtractionStarted(); sc.showPreinfusion(7, 3); sc.showWaterSent(33); redraw(sc); save("auto-preinfusion"); }
+  { ScreenRig sc; ready(sc); sc.showExtractionStarted(); sc.showPreinfusion(73, 3); sc.showWaterSent(33); redraw(sc); save("auto-preinfusion"); }
   { ScreenRig sc; ready(sc); sc.showExtractionStarted(); sc.showPreinfusionWait(3, 4); sc.showWaterSent(40, 1.0f); redraw(sc); save("auto-wait"); }
   { ScreenRig sc; ready(sc); sc.showExtractionStarted(); sc.showExtractionProgress(263, 19); sc.showWaterSent(76, 5.0f); redraw(sc); save("auto-running"); }
   { ScreenRig sc; ready(sc); sc.showExtractionStarted(); sc.showExtractionProgress(401, 31);

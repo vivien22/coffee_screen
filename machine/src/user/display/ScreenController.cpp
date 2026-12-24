@@ -655,9 +655,9 @@ void ScreenController::showExtractionProgress(uint16_t volumeTenths, uint16_t du
   showExtractionValues(volumeTenths, PHASE_TAG_NONE, durationSeconds, PHASE_TAG_NONE);
 }
 
-// Pre-infusion: the millilitres left to send, tag "PRE".
-void ScreenController::showPreinfusion(uint16_t mlLeft, uint16_t durationSeconds) {
-  showExtractionValues(mlLeft, PHASE_TAG_PREINFUSION, durationSeconds, PHASE_TAG_NONE, false);
+// Pre-infusion: the water left to send ("Auto": sent), tag "PRE".
+void ScreenController::showPreinfusion(uint16_t volumeTenths, uint16_t durationSeconds) {
+  showExtractionValues(volumeTenths, PHASE_TAG_PREINFUSION_TENTHS, durationSeconds, PHASE_TAG_NONE);
 }
 
 // Pre-infusion wait: the seconds left, tag "WAIT".

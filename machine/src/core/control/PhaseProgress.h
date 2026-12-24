@@ -36,15 +36,20 @@ inline float waitSecondsOf(const ShotProfile &profile) {
   return total;
 }
 
-// What the volume field shows in a pre-infusion, given the water sent since the phase started: the millilitres LEFT to send,
-// rounded up (10, 9, ... 1); in an "Auto" pre-infusion (no volume to reach) the millilitres SENT so far, counting up
-inline uint16_t preinfusionCountdownMl(const ProfilePhase &phase, float sentMl) {
+// What the volume field shows in a pre-infusion, in tenths of ml, given the water sent since the phase started: the water LEFT to
+// send, rounded up, so that 0.0 is never shown while some is still owed (the phase ends when nothing is left: phaseOver()); in an
+// "Auto" pre-infusion (no volume to reach) the water SENT so far, counting up, to the nearest tenth as every volume that is counted
+inline uint16_t preinfusionTenthsShown(const ProfilePhase &phase, float sentMl) {
   const ProfileTarget *pumped = phase.find(PROFILE_TARGET_PUMPED);
   if (pumped) {
     const float left = pumped->value - sentMl;
-    return (left > 0.0f) ? (uint16_t)(left + 0.999f) : 0;
+    if (left <= 0.0f) {
+      return 0;
+    }
+    const uint16_t tenths = (uint16_t)(left * 10.0f + 0.999f);   // (not a ceilf(): 7.7 ml is a hair more than 77 tenths in a float)
+    return tenths > 0 ? tenths : 1;                              // the last drop, under a thousandth of the tenth
   }
-  return (sentMl > 0.0f) ? (uint16_t)sentMl : 0;
+  return (sentMl > 0.0f) ? (uint16_t)(sentMl * 10.0f + 0.5f) : 0;
 }
 
 // The phase is a pre-infusion in volume whose water tells how far it is. Not an "Auto" one (it ends when the puck resists), nor one

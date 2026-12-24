@@ -57,6 +57,8 @@ enum PhaseTag : uint8_t {
   , PHASE_TAG_TENTHS             // the same for a volume counted in ml: the value is in TENTHS of ml, "36.5 ml" (what an extraction has counted)
   , PHASE_TAG_BATTERY            // no tag, the unit is "%": the battery of the scale (volume field)
   , PHASE_TAG_ERROR              // never given: what the temperature field remembers while it holds "ERR" (drawTemperatureError())
+  , PHASE_TAG_PREINFUSION_TENTHS // "PRE" while the water runs: the value is in TENTHS of ml, drawn as PHASE_TAG_TENTHS ("7.3 ml"). The setting is
+                                 // a whole number (PHASE_TAG_PREINFUSION)
 };
 
 // Initialize the screen and fill it with the background color.

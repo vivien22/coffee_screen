@@ -441,6 +441,50 @@ static void topOfTheScreen() {
   }
 }
 
+// The pre-infusion, under the compact top: the water left goes down (now and then a little up: Out is subtracted) while the tag PRE fades in
+// and after. Once the tag is there none of its pixels is sent again, and the picture is the one of a fresh screen with that number.
+static long sentInTag;
+static void preinfusionCountdown() {
+  for (int from : {500, 100, 32}) {
+    ScreenRig sc;
+    State s;
+    sc.begin(settings());
+    sc.finishWelcome();
+    std::vector<std::pair<int, Picture>> counted;
+    s.extracting = s.ready = true;               // (ready: feed() does not show the main phase)
+    sc.showExtractionStarted();
+    int tenths = from;
+    for (int i = 0; tenths > 0; i++) {
+      const bool settled = !sc.animating() && i > 8;   // the fade of the tag is over
+      sc.showPreinfusion((uint16_t)tenths, 3);
+      feed(sc, s);
+      sentInTag = 0;
+      pixelSent() = [](int16_t x, int16_t y, uint16_t) {
+        sentInTag += x >= VOLUME_TAG_X && x < VOLUME_ZONE_X + VOLUME_ZONE_WIDTH && y >= VOLUME_ZONE_Y && y <= VOLUME_TAG_BASELINE;
+      };
+      run(sc, 25);                               // the sensors are read every 250 ms
+      pixelSent() = nullptr;
+      if (settled) {
+        CHECK(sentInTag == 0);
+        counted.push_back({tenths, snapshot()});
+      }
+      tenths += rand() % 8 == 0 ? 1 : -(rand() % max(from / 50, 3));
+    }
+    CHECK(counted.size() > 10);
+    for (const auto &one : counted) {            // (after the count: the two screens would share the frame buffer)
+      ScreenRig ref;
+      ref.begin(settings());
+      ref.finishWelcome();
+      ref.showExtractionStarted();
+      ref.showPreinfusion((uint16_t)one.first, 3);
+      feed(ref, s);
+      run(ref, 1);
+      settle(ref);
+      CHECK(differences(one.second, snapshot()) == 0);
+    }
+  }
+}
+
 int main() {
   srand(7);
   makeCurves();
@@ -474,6 +518,7 @@ int main() {
   }
 
   waterInTheDrop();
+  preinfusionCountdown();
 
   // ---- random histories against a fresh drawing
   for (int round = 0; round < 150; round++) {

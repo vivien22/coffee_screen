@@ -437,14 +437,14 @@ int main() {
     {
       ScreenRig sc;
       ready(sc);
-      sc.showPreinfusion(10, 0);
+      sc.showPreinfusion(100, 0);
       run(sc, TOTAL + 200);
       preScreen = snapshot();
     }
     ScreenRig sc;
     ready(sc);
     const Picture start = snapshot();
-    sc.showPreinfusion(10, 0);
+    sc.showPreinfusion(100, 0);
     CHECK(sc.animating());
     t++;
     sc.update(t);   // the clock of the fade starts here

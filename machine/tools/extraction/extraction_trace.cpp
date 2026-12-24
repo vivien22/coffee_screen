@@ -72,7 +72,7 @@ int main(int argc, char **argv) {
         e.update(t, target);
 
         put((uint8_t)e.state()); put(e.pumpLevel()); put(pins[PIN_PUMP_RELAY]); put(pins[PIN_VALVE_RELAY]);
-        put(e.volumeMl()); put(e.durationSeconds()); put(e.phaseSecondsLeft()); put(e.preinfusionMlLeft()); put(e.phaseIndex());
+        put(e.volumeMl()); put(e.durationSeconds()); put(e.phaseSecondsLeft()); put(e.preinfusionTenths()); put(e.phaseIndex());
         put((uint8_t)e.endReason()); put(e.endPhase()); put(e.isManual()); put(e.paused()); put(e.hasNoWaterError());
         put(e.calibratable()); put(e.degraded()); put(e.weighed()); put(e.settlePending()); put(e.pressureLocked());
         put(e.netVolumeMl()); put(e.volumeInMl()); put(e.volumeOutMl()); put(e.liveInMl()); put(e.liveOutMl()); put(e.loss());

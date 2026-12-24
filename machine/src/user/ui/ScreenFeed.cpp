@@ -232,8 +232,8 @@ void ScreenFeed::showExtraction(const MachineSnapshot &s) {
         screen_.showWarm(s.volumeTenths, s.durationSeconds);
         break;
       case EXTRACTION_PREINFUSION:
-        // Millilitres left to send, with the "PRE" tag; the duration runs as usual
-        screen_.showPreinfusion(s.preinfusionMlLeft, s.durationSeconds);
+        // Water left to send, with the "PRE" tag; the duration runs as usual
+        screen_.showPreinfusion(s.preinfusionTenths, s.durationSeconds);
         break;
       case EXTRACTION_PREINFUSION_WAIT:
         // Seconds left of the wait, with the "WAIT" tag

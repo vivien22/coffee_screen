@@ -71,7 +71,7 @@ static void apply(ScreenRig &sc, Op op) {
     flushLeft = 5;
   } else if (op == PRE) {
     flushing = false;
-    sc.showPreinfusion(7, 3);
+    sc.showPreinfusion(73, 3);
   } else if (op == WAIT) {
     flushing = false;
     sc.showPreinfusionWait(104, 4);

@@ -145,7 +145,7 @@ static void drawTag(PhaseTag tag, int16_t x, int16_t baseline) {
   }
   // FontTag codes: P R E = "012", C A L = "=48", F L U S H = "789:;", W A I T = "3456"
   putText(FONT_TAG, x, baseline, COLOR_TAG,
-          tag == PHASE_TAG_PREINFUSION ? F("012") :
+          tag == PHASE_TAG_PREINFUSION || tag == PHASE_TAG_PREINFUSION_TENTHS ? F("012") :
           (tag == PHASE_TAG_CALIBRATION ? F("=48") : (tag == PHASE_TAG_FLUSH ? F("789:;") : F("3456"))));
 }
 
@@ -155,12 +155,12 @@ void drawVolume(uint16_t value, TextSize size, PhaseTag tag, bool redrawTag, uin
   const bool weight = (tag == PHASE_TAG_WEIGHT);
   const bool grams = (tag == PHASE_TAG_GRAMS) || weight;
   const bool percent = (tag == PHASE_TAG_BATTERY);
-  const bool mlTenths = (tag == PHASE_TAG_TENTHS);
+  const bool mlTenths = (tag == PHASE_TAG_TENTHS) || (tag == PHASE_TAG_PREINFUSION_TENTHS);
   const bool inTenths = weight || mlTenths;
-  const bool hasTag = (tag != PHASE_TAG_NONE) && !grams && !percent && !inTenths;
+  const bool hasTag = (tag != PHASE_TAG_NONE) && !grams && !percent && (tag != PHASE_TAG_TENTHS);
 
   // The tag already drawn is kept when only the number changes: the zone of the number stops where the
-  // tag starts.
+  // tag starts. From 10.0 the tenth of the pre-infusion goes under the tag: drawNumber() draws it there on the rows below it only.
   const bool keepTag = hasTag && !redrawTag;
   int16_t zoneWidth = VOLUME_ZONE_WIDTH;
   if (keepTag) {
@@ -201,7 +201,8 @@ void drawVolume(uint16_t value, TextSize size, PhaseTag tag, bool redrawTag, uin
   bool moved;
   const int16_t xNumberEnd = drawNumber(volumeField, text, size, tag, hasTag && redrawTag,
                                         VOLUME_ZONE_X, VOLUME_ZONE_Y, zoneWidth, VOLUME_ZONE_HEIGHT,
-                                        mlTenths ? VOLUME_TENTHS_X : VOLUME_X, VOLUME_BASELINE - lift, moved, decimal, progress);   // (the large digits are kept)
+                                        mlTenths ? VOLUME_TENTHS_X : VOLUME_X, VOLUME_BASELINE - lift, moved, decimal, progress,   // (the large digits are kept)
+                                        hasTag ? VOLUME_TAG_X : 240, VOLUME_TAG_BASELINE + 1);
 
   if (moved && percent) {
     putText(FONT_UNIT, xNumberEnd + VOLUME_UNIT_DX, VOLUME_UNIT_BASELINE - lift, COLOR_TEXT, F("8"));   // FontUnit code: %
@@ -209,10 +210,11 @@ void drawVolume(uint16_t value, TextSize size, PhaseTag tag, bool redrawTag, uin
     putText(FONT_UNIT, xNumberEnd + VOLUME_UNIT_DX, VOLUME_GRAM_BASELINE - lift, COLOR_TEXT, F("7"));   // FontUnit code: g
   } else if (moved) {
     // The "ml" (small or large digits) can reach under the tag, in a part of the field that the zone
-    // above does not cover: erased too, below the tag.
+    // above does not cover: erased too, below the tag, from the end of a number that goes there itself.
     if (keepTag) {
-      eraseZone(VOLUME_TAG_X, VOLUME_TAG_BASELINE + 1,
-                   VOLUME_ZONE_X + VOLUME_ZONE_WIDTH - VOLUME_TAG_X,
+      const int16_t from = max(xNumberEnd, (int16_t)VOLUME_TAG_X);
+      eraseZone(from, VOLUME_TAG_BASELINE + 1,
+                   VOLUME_ZONE_X + VOLUME_ZONE_WIDTH - from,
                    VOLUME_ZONE_Y + VOLUME_ZONE_HEIGHT - (VOLUME_TAG_BASELINE + 1));
     }
 
