@@ -112,6 +112,30 @@ int main() {
     }
   }
 
+  // ---- a puck that tightens for 15 s, or is choked, then opens: the pressure limit held the pump meanwhile, and the level of the flow did
+  //      not climb behind it. Else the flow goes 0.37 and 0.49 ml/s over the one held
+  {
+    struct { float resistance, tightensPerS, opensPerS, most; } PUCKS[] = {{12.0f, 0.02f, 0.03f, 0.28f}, {40.0f, 0.0f, 0.05f, 0.38f}};
+    for (const auto &puck : PUCKS) {
+      Coffee c(puck.resistance);
+      c.start();
+      c.runToPhase(LAST);
+      const float held = c.e.pumpSetpoint(t);
+      CHECK(c.e.previousHold().held());
+      c.erosionPerS = -puck.tightensPerS;
+      c.run(15000);
+      CHECK(c.bar > 8.7f && c.in - c.out < held - 0.05f);   // at the limit of the pressure, under the flow held
+      c.erosionPerS = puck.opensPerS;
+      float over = 0;
+      for (int i = 0; i < 4500; i++) {
+        c.pass();
+        over = fmaxf(over, c.in - c.out - held);
+      }
+      printf("the puck opens after the limit: held %.2f ml/s, at most %.2f over it, %.1f bar\n", held, over, c.bar);
+      CHECK(over < puck.most && c.bar < 6.0f && !c.e.paused());
+    }
+  }
+
   // ---- a coarse grind: the pump cannot hold 9 bar, 2.2 ml/s of the PUMP are held, as before
   {
     Coffee c(1.5f);

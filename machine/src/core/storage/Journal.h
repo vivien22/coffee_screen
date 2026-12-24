@@ -75,7 +75,7 @@ struct __attribute__((packed)) JournalEntry {
 };
 static_assert(sizeof(JournalEntry) == 20, "the layout of the journal in the data flash");
 
-// Did the coffee go to its end: its target reached (the weight or the volume), or the last phase of its profile over (the 45 s of "Adaptive")?
+// Did the coffee go to its end: its target reached (the weight or the volume), or the last phase of its profile over (the 80 s of "Adaptive")?
 // The recall of the past coffees keeps these only (asked by the user 2026-12-24), as the box "only complete coffees" of the journal page does
 // (wentToItsEnd() in web/journal_viewer.html): one rule, to be changed on both sides.
 inline bool wentToItsEnd(const JournalEntry &line) { return line.reason == END_TARGET || line.reason == END_TIMER; }
