@@ -310,6 +310,13 @@ entries: add the new one and mark the old one superseded.
   line `HELD FLOW` on the console, the journal and its curves being unchanged.
   NOT validated with coffee: the taste, the length (the fine grinds above are estimated at 39 to 74 s in that phase), the loop of the flow
   limit on 0.5 to 0.9 ml/s, and the 0.5 bar since the OPV was set again (2026-12-23).
+- **2026-12-24, decided by the user: the JSON may do more than GaggiMate, but a GaggiMate profile must still be imported.** First use:
+  the end condition of the "Auto" pre-infusion can be written in a JSON (`{ "type": "resistance" }`) and chosen in the profile editor.
+  It must NOT bring an "Auto" choice into the settings of Adaptive: only `"menu": true` gives a pre-infusion setting, never the targets
+  (pinned by `test_puck_resistance` and `test_remote_settings`). Choices of the assistant: no threshold in the JSON; a pre-infusion phase
+  whose pump runs only (the firmware watches the puck nowhere else); in a `menu` profile it is the default "Auto", refused beside `pumped`; when another
+  target of the phase is reached first, that is a normal end, not the timeout of "Auto" (before, any other end counted as the
+  timeout; the profiles of the menu have no other target in "Auto"). No profile was changed. Not tried with coffee.
 
 ## 3. Extraction, pre-infusion, flush and warm up
 

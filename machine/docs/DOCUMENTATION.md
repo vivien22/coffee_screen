@@ -1349,6 +1349,11 @@ reaches it), output on **A7**.
   does not keep it): `HELD FLOW 0.75 ml/s In - Out | measured 0.75 ml/s at 8.8 bar, 8.5 needed`, or
   `HELD FLOW 2.20 ml/s In (default) | measured 2.40 ml/s at 7.1 bar, 8.5 needed` (`| paused` at its end after a pause). Tests
   `test_held_flow`, `test_pump_controller`. Not tried with coffee yet.
+- **The puck resists** (`{ "type": "resistance" }` in the `targets`, 2026-12-24, asked by the user): the end of the "Auto" pre-infusion, written
+  in the JSON of a profile; not a GaggiMate target. Same rules as "Auto" (see PRE above): the pressure held, else the flow; at the
+  duration of the phase the extraction goes on without the wait, and offers no CAL. Another target of the phase reached first is a normal end.
+  Only in a pre-infusion phase whose pump runs (the converter and the editor refuse it elsewhere). It adds **no setting** to the menu:
+  only `"menu": true` does; in such a profile it makes "Auto" the default of PRE. No profile uses it today.
 - **"Bloom"** (2026-12-08, for light roasts): a gentle pre-infusion (pump at 50 % until 10 ml, 30 s at most), a soak of **30 s** with the
   valve open, then the pump at 100 % up to the volume of the menu. Like every profile it keeps its own values, set on the
   machine and on the phone; those of `bloom.json` are their defaults. Not tried with coffee yet.
