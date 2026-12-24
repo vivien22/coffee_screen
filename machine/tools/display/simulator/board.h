@@ -20,6 +20,10 @@ double boardMicros();
 // The firmware is busy for that long: the clock moves, the world goes on (boardEveryMs), and the clock of the PC is waited for
 void boardSpend(double micros);
 
+// Forward to the next whole millisecond. A board that starts there makes the same passes, at the same microsecond, each time it is given the
+// same orders at the same moments after its start: what a script sees can be seen again.
+void boardWholeMs();
+
 // Called at each millisecond of the board, also in the middle of a drawing, as an interrupt is
 void boardEveryMs(void (*world)());
 

@@ -98,6 +98,13 @@ void boardSpend(double micros) {
   }
 }
 
+void boardWholeMs() {
+  if (nowMicros > stubNow * 1000.0) {
+    nowMicros = (stubNow + 1) * 1000.0;
+    boardSpend(0);   // (the world of that millisecond)
+  }
+}
+
 void boardEveryMs(void (*world)()) { everyMs = world; }
 
 void boardSetSpeed(double newSpeed) {

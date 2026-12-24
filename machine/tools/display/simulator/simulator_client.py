@@ -72,7 +72,7 @@ class Simulator:
     def go(self, ms):
         return json.loads(self.request("POST", "/go", str(ms)))
 
-    # The same, but it may stop in the middle of a drawing
+    # The same, but it may stop in the middle of a drawing ("halfDrawn"), and it stops sooner at the end of each pass that drew ("clock": where it is)
     def step(self, ms):
         return json.loads(self.request("POST", "/step", str(ms)))
 

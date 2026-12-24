@@ -14,6 +14,9 @@ void plantBegin();
 // One millisecond more
 void plantStep();
 
+// The board restarts: the readings and the steps of the model begin with it, else their place in its passes would be the one of the PC
+void plantRestart();
+
 // Whether a portafilter is on depends on what runs, as with a careful user: only an extraction has one
 void plantFollow(const MachineSnapshot &snapshot);
 

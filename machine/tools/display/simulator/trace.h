@@ -11,5 +11,9 @@ void traceFollow(const MachineSnapshot &snapshot);
 // The machine as it is now, as a JSON object
 std::string traceNow(const MachineSnapshot &snapshot);
 
+// The same, for a script that has stopped the machine: `halfDrawn` is true in the middle of a pass that has begun to draw (/step). The glass
+// then holds a part of the old picture and a part of the new one, for some ms: not a look of the interface. `clock`: now, "ms" is the start of the pass.
+std::string traceStop(const MachineSnapshot &snapshot);
+
 // The lines since the last call, as a JSON list of the same objects
 std::string traceTake();

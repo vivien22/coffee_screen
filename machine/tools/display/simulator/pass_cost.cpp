@@ -14,6 +14,7 @@ static long windowsPaid = 0;
 static int blocksPaid = 0;
 
 static unsigned long passes = 0;
+static bool inPass = false;
 static double startMicros = 0;
 static Pass current = {};
 static Pass drawing = {};
@@ -51,13 +52,20 @@ void passCostBegin() {
   pixelSent() = payPixel;
 }
 
+void passCostSkip() {
+  windowsPaid = screenTraffic().windows;
+  blocksPaid = EEPROM.blockOps;
+}
+
 void passStart() {
+  inPass = true;
   startMicros = boardMicros();
   current = {(unsigned long)(startMicros / 1000), 0, 0, 0, 0};
 }
 
 void passEnd() {
   payWindowsAndBlocks();
+  inPass = false;   // (the drawing is whole: a script that stops from here on sees what stays on the glass)
   boardSpend(PASS_MICROS);
   passes++;
   current.micros = boardMicros() - startMicros;
@@ -85,6 +93,8 @@ void passEnd() {
 
 void passCostSet(bool on) { charged = on; }
 bool passCostOn() { return charged; }
+
+bool passHalfDrawn() { return inPass && current.pixels; }
 
 unsigned long passCount() { return passes; }
 const Pass &lastPass() { return current; }

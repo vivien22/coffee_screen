@@ -31,6 +31,9 @@ struct Pass {
 // Call once: from then on what is drawn takes its time
 void passCostBegin();
 
+// What was done up to now takes no time (between two boards)
+void passCostSkip();
+
 // The two ends of a pass of the loop
 void passStart();
 void passEnd();
@@ -39,6 +42,7 @@ void passEnd();
 void passCostSet(bool on);
 bool passCostOn();
 
+bool passHalfDrawn();   // in a pass that has begun to draw: what it sent up to now is not what stays on the glass
 unsigned long passCount();
 const Pass &lastPass();
 const Pass &lastDrawing();               // the last pass that drew something

@@ -22,6 +22,7 @@
 #include "replay.h"
 #include "src/app/CoffeeMachine.h"
 #include "src/common/config/Config.h"
+#include "src/core/storage/BootLog.h"
 #include "src/hw/platform/Platform.h"
 #include "EEPROM.h"
 #include "Adafruit_GFX.h"
@@ -55,6 +56,7 @@ static void saveFlash() {
 // ---------- Restart, step by step ----------
 
 static bool restartAsked = false;   // done between two passes
+static bool blankAsked = false;     // with a data flash never written
 
 enum Step { STEP_NONE, STEP_PASS, STEP_DRAWING };
 static Step step = STEP_NONE;   // paused again after the next pass, or after the next one that draws
@@ -66,7 +68,9 @@ static void askStep(Step wanted) {
 
 // So many milliseconds of the machine, as fast as the speed allows, then paused: a script gets the same thing whatever the speed of the PC
 static unsigned long goUntil = 0;   // 0: not asked
-static bool goInside = false;       // it may stop in the middle of a pass: what a drawing shows on its way is on the glass too
+static bool goInside = false;       // it may stop in the middle of a pass: what a drawing shows on its way is on the glass too. It then also stops
+                                    // sooner, at the end of each pass that drew: two of them can follow each other at once, and the picture
+                                    // between the two is one that the machine meant
 
 static void askGo(unsigned long ms, bool inside) {
   goUntil = stubNow + ms;
@@ -82,6 +86,9 @@ static void endGo() {
 }
 
 static void endStep() {
+  if (goInside && lastPass().pixels && goUntil) {
+    goUntil = stubNow;
+  }
   endGo();
   if (step == STEP_PASS || (step == STEP_DRAWING && lastPass().pixels)) {
     step = STEP_NONE;
@@ -393,9 +400,7 @@ static bool obey(const std::string &words) {
     return true;
   }
   if (words == "restart" || words == "blank") {
-    if (words == "blank") {
-      memset(EEPROM.mem, 0xFF, sizeof(EEPROM.mem));
-    }
+    blankAsked = words == "blank";
     restartAsked = true;
     return true;
   }
@@ -415,12 +420,12 @@ static HttpReply answerPage(const std::string &path, const std::string &body) {
     return {"application/octet-stream", std::string((const char *)frameBuffer, sizeof(frameBuffer)) + stateText()};
   }
   // For a script (trials_simulator.py): so many milliseconds of the machine (askGo), answered once they are over with the machine as it is then: at the end
-  // of a pass, or (/step) also in the middle of a drawing...
+  // of a pass, or (/step) also in the middle of a drawing, and sooner than asked at the end of one...
   if (path == "/go" || path == "/step") {
     std::lock_guard<std::mutex> lock(boardLock);
     askGo(atoi(body.c_str()), path == "/step");
     boardWaitForPause();
-    return {"application/json", traceNow(machine->snapshot())};
+    return {"application/json", traceStop(machine->snapshot())};
   }
   // ...what changed, and what was printed, since it last asked
   if (path == "/trace" || path == "/console") {
@@ -484,6 +489,16 @@ int main(int argc, char **argv) {
   std::lock_guard<std::mutex> lock(boardLock);
   for (;;) {
     restartAsked = false;
+    // The same start each time, for a script: at a whole ms, the model of the machine at the start of its steps, and no start of before left to
+    // note in the data flash (the firmware of a board loses it with its RAM; here it would write it now, or not, for 50 ms)
+    bootLogWrite();
+    if (blankAsked) {
+      blankAsked = false;
+      memset(EEPROM.mem, 0xFF, sizeof(EEPROM.mem));
+    }
+    passCostSkip();
+    boardWholeMs();
+    plantRestart();
     prepareReplay();
     // The one before is there until the new one has started: the pulses of the water that still flows go to it until then
     const std::unique_ptr<CoffeeMachine> before = std::move(machine);
