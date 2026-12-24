@@ -20,8 +20,8 @@
 // release.
 #define ENCODER_PUSH_AFTER_TURN_MS 300
 #define ENCODER_PUSH_GB_QUIET_MS   100
-// Settings mode (asked by the user 2026-12-08): the progress arc fills from 0 to full over LONG_PUSH_MS while the encoder is held (to
-// enter or to leave the mode), shown only after ENCODER_HOLD_ARC_AFTER_MS of hold so that a brush does not flash it; nothing running only.
+// Settings mode (asked by the user 2026-12-08): the progress arc fills while the encoder is held (to enter or to leave the mode). It
+// appears empty after ENCODER_HOLD_ARC_AFTER_MS of hold, so that a brush does not flash it, and is full at LONG_PUSH_MS; nothing running only.
 #define ENCODER_HOLD_ARC_AFTER_MS  150
 // In the navigation of the settings mode, the parameters of a quick turn are selected at once but only the one finally reached is
 // drawn: its row starts to fade in once the turning has paused this long (ms). 0 or no fades: every parameter is drawn at once.

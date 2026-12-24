@@ -1850,7 +1850,14 @@ static void holdArc(){
   // a brush (shorter than ENCODER_HOLD_ARC_AFTER_MS): no ring at all
   encSet(0,1); encRun(m,100); CHECK(arcWanted(screenOf(m))==0 && !holdArcShown(screenOf(m))); encSet(1,1); encRun(m,300);
   CHECK(arcWanted(screenOf(m))==0 && !inSettingsMode(m));
-  // held: it appears after ENCODER_HOLD_ARC_AFTER_MS and fills over LONG_PUSH_MS
+  // held: it appears after ENCODER_HOLD_ARC_AFTER_MS, empty, and is full when the long push fires: the same share of the circle at each step
+  { encSet(0,1); uint8_t last=0; int shown=0;
+    while(!inSettingsMode(m)){
+      encRun(m,10);
+      if(!holdArcShown(screenOf(m))) continue;
+      const uint8_t now=arcWanted(screenOf(m)); CHECK(now>=last && now-last<=5); last=now; shown++;   // (10 ms of 650: 3.7 segments)
+    }
+    CHECK(shown>=60 && last>=ARC_SEGMENTS-5); encSet(1,1); encRun(m,300); encHoldLong(m); CHECK(!inSettingsMode(m)); }
   encSet(0,1); encRun(m,ENCODER_HOLD_ARC_AFTER_MS-50); CHECK(arcWanted(screenOf(m))==0);
   encRun(m,100); const uint8_t first=arcWanted(screenOf(m)); CHECK(holdArcShown(screenOf(m)) && first>0 && first<ARC_SEGMENTS/3);   // 200 ms of 800
   encRun(m,300); const uint8_t second=arcWanted(screenOf(m)); CHECK(second>first && second<ARC_SEGMENTS*3/4);                   // 500 ms

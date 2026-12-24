@@ -91,9 +91,9 @@ void UserInterface::noteActivity(uint32_t at) {
   requests_.activity(at);
 }
 
-// The progress arc while the encoder is held (asked by the user 2026-12-08): from ENCODER_HOLD_ARC_AFTER_MS of hold it fills from 0 to full
-// over LONG_PUSH_MS, to enter or to leave the settings mode; it goes at the release or when the long push fires (the driver gives 0
-// then). Only when nothing runs: the ring is the one of the extraction, flush and warm up (and of the drops measured after the stop:
+// The progress arc while the encoder is held (asked by the user 2026-12-08), to enter or to leave the settings mode: it appears empty after
+// ENCODER_HOLD_ARC_AFTER_MS of hold and is full when the long push fires (LONG_PUSH_MS). Its progress counts from its appearance, not from
+// the press: it would start with a part already filled. It goes at the release or when the long push fires (the driver gives 0 then). Only when nothing runs: the ring is the one of the extraction, flush and warm up (and of the drops measured after the stop:
 // settlePending).
 // A hold is an action: the settings mode does not time out under it.
 void UserInterface::showHoldArc(uint32_t now, unsigned long held) {
@@ -104,7 +104,7 @@ void UserInterface::showHoldArc(uint32_t now, unsigned long held) {
   }
   if (held >= ENCODER_HOLD_ARC_AFTER_MS && !screen_.profileScreen()) {   // no long push there (UserInput::pollEncoder)
     noteActivity(now);
-    screen_.showHoldArc((float)held / (float)LONG_PUSH_MS);
+    screen_.showHoldArc((float)(held - ENCODER_HOLD_ARC_AFTER_MS) / (float)(LONG_PUSH_MS - ENCODER_HOLD_ARC_AFTER_MS));
   } else {
     screen_.clearHoldArc();
   }
