@@ -198,8 +198,9 @@ the sensors started under it (ending with the first snapshot), the first screen.
    own clock. Every later step gets the same `now`.
 3. **The data flash.** A block operation erases and programs 1 KB and the loop waits (~50 ms):
    - ONE block operation per pass at most for the writes that can wait (`StorageScheduler::run()`), in this order: journal line,
-     learned values (one per pass), settings (`SETTINGS_SAVE_DELAY_MS` after the last change), pieces of the curve, then the line
-     `NEWSHOT`, then the boot log (`BOOT_LOG_WRITE_DELAY_MS` after the start);
+     learned values (all that wait, in one operation), pressure of the OPV (`c opv [count] save`), settings (`SETTINGS_SAVE_DELAY_MS`
+     after the last change), pieces of the curve, then the line `NEWSHOT` (no write), then the boot log (`BOOT_LOG_WRITE_DELAY_MS`
+     after the start);
    - NONE while the pump may have to stop: `MachineControl::flashQuiet()` (no extraction, flush, warm up, paused extraction,
      cooldown or calibration);
    - NONE while the screen would show it: `!ui_.animating() && !control_.snapshotStale()` (not in the pass where the final volume
@@ -248,7 +249,7 @@ the sensors started under it (ending with the first snapshot), the first screen.
   `settings_`. A value the machine LEARNS is not a setting: it goes to `ShotLearning` and has its own place in the flash.
 - **A new sensor**: its pins in `config/Pins.h`, what is board specific in `platform/`, its driver in `drivers/`, owned by
   `MachineControl`. If profiles need it, one more `ProfileSensor` bit, so that the menu only lists what the machine can run.
-- **A new profile**: a JSON in `docs/profiles/` with the next free `"slot"` (never a slot already used, 7 at most), then
+- **A new profile**: a JSON in `docs/profiles/` with the next free `"slot"` (never a slot already used, 8 at most: `PROFILE_SLOTS`), then
   `tools/profile_to_header.py`, and the slot added to `test_profile_slots`.
 - **A new delayed write to the data flash**: an entry of `StorageScheduler::run()` at its priority, ONE block operation per call,
   seen through a small interface declared in `storage/` (as `JournalWrites`, `LearnedWrites`) if its owner is in `control/`. Bytes
