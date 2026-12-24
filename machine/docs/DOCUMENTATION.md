@@ -1407,7 +1407,7 @@ reaches it), output on **A7**.
   A transition moves with the time, with what arrives in the cup or with the water pumped since the start of the phase (its `target`: `time`, `volumetric`,
   `pumped`), and never goes back within a phase; the rules are in [`profiles/ARCHITECTURE.md`](profiles/ARCHITECTURE.md). No profile of the menu uses
   the last two, not tried with coffee.
-  **All the gains are first guesses on a simulation**: the calibration below gives measured ones.
+  The proportional gain and the two limits of the integral were tuned on the machine (2026-12-12); **the other gains are first guesses on a simulation**: the calibration below gives measured ones.
 - **Targets:** `pressure` and `flow` (judged after `PROFILE_TARGET_SETTLE_MS` = 1 s in the phase), `volumetric` (the menu volume),
   `pumped`, and the phase durations. Without a pressure that can be trusted (no transducer, fault) the pressure targets are never
   reached (the phases end on their duration) and a pressure pump runs at 100 %.
