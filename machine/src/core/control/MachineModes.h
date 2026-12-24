@@ -20,8 +20,8 @@
   The settings mode is ended, and what was being set validated, by the interface when it sees the steaming mode start
   (UserInterface::followMachine()).
 
-  On the ESP32 the steaming mode and the standby belong with the interface (they follow the actions), the cooldown with the control (it
-  drives the pump): to be split then, if the tasks need it.
+  On the ESP32 the modes stay in the task of the control: the steaming mode and the standby drive the heater, the cooldown the pump. The
+  interface only sends the actions they follow.
 */
 
 #pragma once

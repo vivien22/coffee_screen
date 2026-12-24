@@ -18,7 +18,8 @@
   A block that could not be written (storage/Flash.h, flashWriteFailed()) is not lost: its owner keeps it pending, and run() asks
   again FLASH_RETRY_MS later, as long as it takes.
 
-  On the ESP32 this is the storage task.
+  On the ESP32 it stays a step of the control, not a task of its own: a write of the flash stalls both cores there, so the same quiet
+  moments are needed whoever writes.
 */
 
 #pragma once

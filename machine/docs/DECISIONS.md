@@ -1031,6 +1031,9 @@ entries: add the new one and mark the old one superseded.
   around the change dated from the time when what was being set was in the settings in force: the first kept it, the second applied the
   setpoint. The interface validates its draft itself now. Same writes, same bytes; what waits behind them no longer waits for the pass
   of a save without a change.
+- **2026-12-24, same review: the split of the tasks on the ESP32.** No storage task: a write of the flash stalls both cores, so it needs
+  the quiet moments the control knows, whoever makes it. The steaming mode and the standby stay with the control, as the cooldown: they
+  drive the heater.
 
 ## 14. Tried and dropped
 
