@@ -71,6 +71,7 @@ struct Shot {
   }
 
   // One extraction up to its end and the measure after it; returns the real weight in the cup when the pump stopped
+  uint16_t preinfusion = 0;      // run(): the pre-infusion of the menu (ml, or PREINFUSION_AUTO)
   int tareAfterMs = -1;          // run(): the machine asks for a tare at the start, and the scale is tared this long after it
   float run(uint16_t target) {
     f.in = f.out = 0; cup = 0; drip = 0;
@@ -78,7 +79,7 @@ struct Shot {
     steps = 0;
     pumpedMs = 0;
     settleScale();
-    e.start(t, 0, 0);
+    e.start(t, preinfusion, 0);
     if (tareAfterMs >= 0) {   // as the machine does at the start button: the tare is asked, the pump is already on
       c.expectTare(t);
       tareAt = t + (unsigned long)tareAfterMs;
@@ -507,6 +508,18 @@ int main() {
       CHECK(std::fabs((s.cup - plain.cup) - s.tareLostG) <= 0.3f);
       CHECK(std::fabs(s.e.volumeMl() - (s.cup - s.tareLostG)) <= 0.6f);
     }
+  }
+
+  // ---- the target WEIGHT reached during an "Auto" pre-infusion (nothing resists): the extraction ends there, by the anticipation of the
+  //      scale, and nothing is learned from it
+  {
+    Shot s;
+    s.preinfusion = PREINFUSION_AUTO;
+    const float atStop = s.run(36);
+    CHECK(s.e.weighed() && s.e.endReason() == END_TARGET && s.e.endPhase() == EXTRACTION_PREINFUSION && PUMP == 0);
+    CHECK(atStop < 36.0f && atStop > 36.0f - SCALE_STOP_DELAY_DEFAULT_S * COFFEE_G_PER_S - 1.0f);
+    for (int i = 0; i < 800; i++) s.step(36);   // the last drops
+    CHECK(!s.e.calibratable() && !s.c.scaleStopDelayLearned() && s.c.scaleStopDelaySeconds() == SCALE_STOP_DELAY_DEFAULT_S);
   }
 
   if (fails == 0) printf("test_scale_volume: ALL OK\n");

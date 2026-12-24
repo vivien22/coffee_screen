@@ -45,8 +45,9 @@
   sensors, see Config.h), or after the duration of the phase in the profile. An "Auto" pre-infusion (volume PREINFUSION_AUTO) ends
   when the puck resists (PuckResistance.h); at its timeout the extraction goes on with RUNNING, the wait skipped (the target volume ends it). The timeout is the same in both cases
   (the duration of the phase, set on the phone). The target volume (in the cup) is
-  checked in the phases that have a volumetric target (RUNNING only, in the profiles of today); the water of the pre-infusion is counted in the volume, as it stays in
-  the puck. RUNNING also ends after DURATION_MAX seconds, or when stop() is called. The volume and
+  checked in the phases that have a volumetric target, and in the pre-infusion and its wait with the target of the main phase that
+  follows: reached there (a puck that does not resist), it ends the extraction, which then teaches nothing. The water of the
+  pre-infusion is counted in the volume, as it stays in the puck. RUNNING also ends after DURATION_MAX seconds, or when stop() is called. The volume and
   the duration of the extraction are final at the end of RUNNING: a flush does not change them.
 */
 

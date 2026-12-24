@@ -117,7 +117,10 @@ pre-infusion ends when it stays under 60 % of the highest flow of the phase for 
 counting up, with PRE. It only works if the pressure of the OPV is reached (a low `prepump` may never open it); otherwise the
 timeout of the pre-infusion `pretimeout` (set from the phone, 30 s by default, the same as in volume) does **not** lose the extraction: it goes on at once
 with the extraction itself, **without the wait**, up to the target volume (the estimate or the weight), as if the puck had resisted. Such an extraction teaches nothing about the loss: CAL is
-not offered and the scale does not correct the loss (the same after a pause for lack of water). Later a pressure transducer
+not offered and the scale does not correct the loss (the same after a pause for lack of water). If the **target volume is reached during
+the pre-infusion** (Auto or a volume) or its wait, by the same rule as in the main phase, the extraction ends there: the journal says
+`TARGET`, ended in `PRE` or `WAIT`. It teaches nothing either (stop delay, loss, no CAL), and the water that comes after the stop is not
+counted: the volume shown is the one at the stop, a little under the target. Later a pressure transducer
 (`PIN_PRESSURE`) will judge it instead. Mind `DURATION_MAX` (120 s from the push): a long Auto pre-infusion leaves less time for
 the extraction. The journal shows the setting as Off / Auto in the viewer (stored 0 / 51).
 
@@ -824,6 +827,8 @@ stateDiagram-v2
     PREINFUSION --> PREINFUSION_WAIT: volume sent (Auto: the puck resists)
     PREINFUSION_WAIT --> RUNNING: wait over
     PREINFUSION --> RUNNING: wait = 0
+    PREINFUSION --> FINISHED: target volume or push
+    PREINFUSION_WAIT --> FINISHED: target volume or push
     RUNNING --> FINISHED: target volume or push
     FINISHED --> FLUSHING: push of the select button
     FLUSHING --> FINISHED: flush over
@@ -838,8 +843,8 @@ stateDiagram-v2
 
 | Phase | Pump | Valve | Ends when |
 |---|---|---|---|
-| PREINFUSION | on | open | the pre-infusion volume entered the boiler, or `pretimeout` (30 s); Auto: the puck resists (at `pretimeout` the extraction goes on to RUNNING, without the wait) |
-| PREINFUSION_WAIT | off | open | the wait time is over |
+| PREINFUSION | on | open | the pre-infusion volume entered the boiler, or `pretimeout` (30 s); Auto: the puck resists (at `pretimeout` the extraction goes on to RUNNING, without the wait). The cup volume reaches the target, or a push: the extraction ends |
+| PREINFUSION_WAIT | off | open | the wait time is over; the target or a push ends the extraction, as above |
 | RUNNING | on | open | the cup volume reaches the target, or a push |
 | WARMING | on | open | the warm up volume entered the boiler, or a push |
 | FLUSHING | on | open | the flush time is over, or a push |

@@ -50,10 +50,12 @@ int main(){
     t=3100; e.update(t,40); CHECK(e.state()==EXTRACTION_RUNNING && PUMP==1);
     CHECK(e.volumeMl()==0);                                                    // 10 ml entered: still nothing in the cup
   }
-  // ---- the target volume does not end the pre-infusion, it is checked in RUNNING only
+  // ---- the target volume ends the extraction during the pre-infusion too (decided by the user 2026-12-24; in RUNNING only before)
   { FlowSensor f; CupCounter c(f); ExtractionController e(4, 16, f, c); e.begin(); t=0; e.start(0,50,0);
-    f.in=45; t=300; e.update(t,5); CHECK(e.state()==EXTRACTION_PREINFUSION && e.isActive());     // cup estimate 15 >= target 5: still pre-infusing
-    f.in=50; t=600; e.update(t,5);                                                              // pre-infusion done, RUNNING, then the target (5) is already reached
+    f.in=45; t=300; e.update(t,5); CHECK(e.state()==EXTRACTION_FINISHED && e.volumeMl()==15);     // cup estimate 15 >= target 5
+    CHECK(e.endReason()==END_TARGET && e.endPhase()==EXTRACTION_PREINFUSION && PUMP==0 && VALVE==0); }
+  { FlowSensor f; CupCounter c(f); ExtractionController e(4, 16, f, c); e.begin(); t=0; e.start(0,50,0);
+    f.in=50; t=600; e.update(t,5);                                                              // in one pass: pre-infusion done, RUNNING, then the target (5) is already reached
     CHECK(e.state()==EXTRACTION_FINISHED && e.volumeMl()==20); }
   { FlowSensor f; CupCounter c(f); ExtractionController e(4, 16, f, c); e.begin(); t=0; e.start(0,50,0);
     f.in=50; t=300; e.update(t,100); CHECK(e.state()==EXTRACTION_RUNNING);                      // 50 - 30 = 20 < 100

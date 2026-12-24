@@ -110,6 +110,55 @@ int main() {
     CHECK(e.degraded() && !e.calibratable());   // the puck did not resist: no CAL
   }
 
+  // ---- a puck that lets everything through: the target reached during the pre-infusion ends the extraction there, "Auto" or in volume
+  for (int kind = 0; kind < 2; kind++) {
+    FlowSensor f;
+    CupCounter c(f); ExtractionController e(4, 16, f, c);
+    e.begin();
+    t = 0;
+    e.setPreinfusionTimeout(60);
+    e.start(0, kind == 0 ? PREINFUSION_AUTO : PREINFUSION_MAX_ML, 3);
+    c.setLossMl(5.0f);
+    run(e, f, 60000, 5.0f, 0.0f);
+    CHECK(e.state() == EXTRACTION_FINISHED && e.endReason() == END_TARGET && e.endPhase() == EXTRACTION_PREINFUSION);
+    CHECK(pins[4] == LOW && pins[16] == LOW);                                  // pump off, valve closed
+    const float stopsAt = 40.0f - STOP_DELAY_DEFAULT_S * 5.0f;                 // before the target, by the stop delay, as the main phase does
+    CHECK(e.volumeMl() >= (uint16_t)stopsAt && e.volumeMl() <= (uint16_t)stopsAt + 1);
+
+    // the water that comes after the stop teaches nothing, and no CAL
+    CHECK(!e.settlePending() && !e.calibratable());
+    f.rate = 0.0f;
+    for (int i = 0; i < 80; i++) { t += 100; f.in += 0.05f; e.update(t, 40); }
+    CHECK(!c.stopDelayLearned() && c.stopDelaySeconds() == STOP_DELAY_DEFAULT_S && !e.calibratable());
+  }
+
+  // ---- the target reached in the wait, by water that still comes: the same end
+  {
+    FlowSensor f;
+    CupCounter c(f); ExtractionController e(4, 16, f, c);
+    e.begin();
+    t = 0;
+    e.start(0, 30, 20);
+    c.setLossMl(0.0f);
+    run(e, f, 60000, 5.0f, 0.0f);
+    CHECK(e.state() == EXTRACTION_PREINFUSION_WAIT);
+    f.rate = 60.0f;
+    while (e.state() == EXTRACTION_PREINFUSION_WAIT && t < 60000) { t += 100; f.in += 0.1f; e.update(t, 40); }
+    CHECK(e.state() == EXTRACTION_FINISHED && e.endReason() == END_TARGET && e.endPhase() == EXTRACTION_PREINFUSION_WAIT);
+    CHECK(!e.settlePending() && !e.calibratable() && pins[16] == LOW);
+  }
+
+  // ---- which phase ends on the volume: a pre-infusion on the one of the main phase that follows, a main phase on its own only
+  {
+    ShotProfile p = makeAutoProfile(PREINFUSION_AUTO, 5, 0.0f);
+    ProfileTarget *main = p.phases[2].find(PROFILE_TARGET_VOLUMETRIC);
+    CHECK(main && p.volumeTarget(0) == main && p.volumeTarget(1) == main && p.volumeTarget(2) == main);
+    p.phases[1].kind = PROFILE_KIND_BREW;
+    CHECK(p.volumeTarget(1) == 0);
+    ShotProfile manual = makeManualProfile();
+    CHECK(manual.volumeTarget(0) == 0);
+  }
+
   // ---- one timeout for both: without a setting the 30 s of the profile; the setting replaces it, in volume as in "Auto"
   {
     CHECK(profilePreinfusionTimeoutSeconds() == 30);

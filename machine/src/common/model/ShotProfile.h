@@ -155,6 +155,22 @@ struct ShotProfile {
     return volumetric;
   }
 
+  // The volume target that ends the extraction during this phase, or 0 (writable, as ProfilePhase::find()): the one of the phase, and
+  // for a phase of the pre-infusion without one, the target of the main phase that follows. A puck that lets everything through fills
+  // the cup during the pre-infusion too: the extraction must not go on past its target (asked by the user 2026-12-24). A main
+  // phase without a volume target has none, on purpose: the profile ends it on something else.
+  ProfileTarget *volumeTarget(uint8_t phaseIndex) {
+    ProfileTarget *target = phases[phaseIndex].find(PROFILE_TARGET_VOLUMETRIC);
+    if (phases[phaseIndex].kind != PROFILE_KIND_PREINFUSION) {
+      return target;
+    }
+
+    for (uint8_t i = phaseIndex + 1; !target && i < phaseCount; i++) {
+      target = phases[i].find(PROFILE_TARGET_VOLUMETRIC);
+    }
+    return target;
+  }
+
   // The sensors the profile needs (ProfileSensor bits), read from what its phases do: nothing to declare in the JSON
   uint8_t requiredSensors() const {
     uint8_t sensors = 0;

@@ -175,6 +175,8 @@ Extraction
   error. A pump held at 0 by its own regulation is not "no water".
 - An "Auto" pre-infusion that reaches its timeout goes on to the main phase; such an extraction and a paused one offer no CAL and
   do not correct the loss. The same for one stopped by hand before the main phase (in the pre-infusion or its wait).
+- The target reached during the pre-infusion or its wait ends the extraction there (`TARGET`, by the rule of the main phase); it learns no
+  stop delay, offers no CAL and does not correct the loss.
 - The flush and the warm up are not part of an extraction. "Manual" and "Time" are profiles, not journalled.
 - The result stays 30 s, no blinking, then the target and 0 s come back. MANUAL: the volume at rest is 0.
 - With the result, the graph of the pressure of that extraction replaces the temperature row: without a fade, with the room of its tail,
