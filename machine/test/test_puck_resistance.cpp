@@ -1,5 +1,5 @@
 // The "Auto" pre-infusion (asked by the user 2026-12-05): the setting PREINFUSION_AUTO makes a pre-infusion that ends when the puck
-// resists (the flow In - Out drops, control/PuckResistance.h); at its timeout the extraction goes on without the wait. The detector alone, the profile, and whole
+// resists (the pressure rises, or without it the flow In - Out drops, control/PuckResistance.h); at its timeout the extraction goes on without the wait. The detector alone, the profile, and whole
 // extractions with the mock flow sensor (rates in ml/min).
 #include <cstdio>
 #include "src/common/config/Config.h"
@@ -42,6 +42,31 @@ int main() {
     PuckResistance p;                           // the pump hardly runs: no resistance seen in a weak flow
     p.begin(0);
     CHECK(!p.tick(2000, 0.8f) && !p.tick(3000, 0.1f) && !p.tick(5000, 0.0f));
+  }
+
+  // ---- the detector with a pressure: 2 bar held, whatever the flow does
+  {
+    PuckResistance p;
+    p.begin(0);
+    CHECK(!p.tick(1000, 5.0f, 5.0f, true) && !p.tick(1900, 5.0f, 5.0f, true));   // the first 2 s are not judged
+    CHECK(!p.tick(2500, 5.0f, 1.99f, true));
+    CHECK(!p.tick(2600, 5.0f, 3.0f, true) && !p.tick(2800, 5.0f, 3.0f, true));   // a spike of 200 ms...
+    CHECK(!p.tick(2900, 5.0f, 1.0f, true));                                      // ...is forgotten
+    CHECK(!p.tick(3000, 5.0f, 2.0f, true) && !p.tick(3290, 5.0f, 2.1f, true));
+    CHECK(p.tick(3300, 5.0f, 2.1f, true));                                       // 300 ms at 2 bar or more, the flow never dropped
+  }
+  {
+    PuckResistance p;                           // the flow drops (the pump was lowered) without a pressure: not the puck
+    p.begin(0);
+    CHECK(!p.tick(2000, 5.0f, 0.5f, true) && !p.tick(3000, 1.0f, 0.5f, true) && !p.tick(5000, 1.0f, 0.5f, true));
+    // the transducer fails: the flow judges, against the highest one seen before, and its confirmation starts now
+    CHECK(!p.tick(5100, 1.0f, 0.0f, false) && !p.tick(5300, 1.0f, 0.0f, false) && p.tick(5400, 1.0f, 0.0f, false));
+  }
+  {
+    PuckResistance p;                           // the signal changes while the pressure is being confirmed: counted again
+    p.begin(0);
+    CHECK(!p.tick(2000, 5.0f, 0.5f, true) && !p.tick(3000, 1.0f, 3.0f, true) && !p.tick(3200, 1.0f, 0.0f, false));
+    CHECK(!p.tick(3400, 1.0f, 0.0f, false) && p.tick(3500, 1.0f, 0.0f, false));
   }
 
   // ---- the profile: "Auto" replaces the pumped volume, its duration is the timeout
@@ -108,6 +133,40 @@ int main() {
     }
     CHECK(e.state() == EXTRACTION_FINISHED && e.endReason() == END_TARGET && e.endPhase() == EXTRACTION_RUNNING);
     CHECK(e.degraded() && !e.calibratable());   // the puck did not resist: no CAL
+  }
+
+  // ---- an extraction with a pressure: it ends the pre-infusion while the flow is still free, then the wait
+  {
+    FlowSensor f;
+    CupCounter c(f); ExtractionController e(4, 16, f, c);
+    e.begin();
+    t = 0;
+    e.start(0, PREINFUSION_AUTO, 3);
+    e.setPressure(0.2f, 0.0f, true);
+    run(e, f, 5000, 5.0f, 0.0f);
+    e.setPressure(2.5f, 0.0f, true);            // a spike of 200 ms
+    run(e, f, 5200, 5.0f, 0.0f);
+    e.setPressure(0.2f, 0.0f, true);
+    run(e, f, 6000, 5.0f, 0.0f);
+    CHECK(e.state() == EXTRACTION_PREINFUSION);
+    e.setPressure(2.5f, 0.0f, true);
+    run(e, f, 8000, 5.0f, 0.0f);
+    CHECK(e.state() == EXTRACTION_PREINFUSION_WAIT && t == 6400);   // seen at 6100, held 300 ms
+    CHECK(e.endReason() == END_NONE && !e.degraded() && pins[4] == LOW && pins[16] == HIGH);
+  }
+
+  // ---- a pressure that stays low: the drop of the flow does not end it, the timeout does, as without a pressure
+  {
+    FlowSensor f;
+    CupCounter c(f); ExtractionController e(4, 16, f, c);
+    e.begin();
+    t = 0;
+    e.setPreinfusionTimeout(20);
+    e.start(0, PREINFUSION_AUTO, 3);
+    e.setPressure(1.5f, 0.0f, true);
+    run(e, f, 5000, 5.0f, 0.0f);
+    run(e, f, 25000, 1.0f, 0.0f);
+    CHECK(e.state() == EXTRACTION_RUNNING && t >= 20000 && t <= 20100 && e.degraded());
   }
 
   // ---- a puck that lets everything through: the target reached during the pre-infusion ends the extraction there, "Auto" or in volume

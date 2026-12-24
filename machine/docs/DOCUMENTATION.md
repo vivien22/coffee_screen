@@ -110,18 +110,18 @@ Since 2026-12-08 the settings mode has two levels: **navigation** (a turn picks 
 
 **PRE**: the encoder at its lowest gives **Off** (no pre-infusion, and no wait), the next notch **Auto**, then a volume from 1 to
 50 ml (In - Out). **Auto** (asked 2026-12-05) runs the pump until the puck resists: while the puck fills, the water goes freely
-into it; once it is full the pressure rises up to the OPV, which opens, so the flow In drops and the flow Out appears (In + Out
-stays about the same). The firmware watches the flow of the water that stays (In - Out, which drops twice as fast as In alone): the
-pre-infusion ends when it stays under 60 % of the highest flow of the phase for 0.5 s (the first 2 s are not judged:
-`PREINFUSION_AUTO_*` in `Config.h`, first guesses, `control/PuckResistance.h`). During it the screen shows the millilitres sent,
-counting up, with PRE. It only works if the pressure of the OPV is reached (a low `prepump` may never open it); otherwise the
-timeout of the pre-infusion `pretimeout` (set from the phone, 30 s by default, the same as in volume) does **not** lose the extraction: it goes on at once
+into it; once it is full the pressure rises. The pre-infusion ends when the **pressure** stays at **2 bar** or more for 0.3 s (decided
+2026-12-24; the 2 bar are a first guess, to tune on the machine). Without a pressure that can be trusted (no transducer, or a fault), and
+only then, the **flow** tells it: the pressure opens the OPV, so the flow In drops and the flow Out appears (In + Out stays about the
+same), and the pre-infusion ends when the water that stays (In - Out) is under 80 % of the highest flow of the phase for 0.3 s; that only
+works if the pressure of the OPV is reached (a low `prepump` may never open it). The first 2 s are not judged in either case
+(`PREINFUSION_AUTO_*` in `Tuning.h`, `control/PuckResistance.h`). During it the screen shows the millilitres sent, counting up, with
+PRE. If the puck does not resist, the timeout of the pre-infusion `pretimeout` (set from the phone, 30 s by default, the same as in volume) does **not** lose the extraction: it goes on at once
 with the extraction itself, **without the wait**, up to the target volume (the estimate or the weight), as if the puck had resisted. Such an extraction teaches nothing about the loss: CAL is
 not offered and the scale does not correct the loss (the same after a pause for lack of water). If the **target volume is reached during
 the pre-infusion** (Auto or a volume) or its wait, by the same rule as in the main phase, the extraction ends there: the journal says
 `TARGET`, ended in `PRE` or `WAIT`. It teaches nothing either (stop delay, loss, no CAL), and the water that comes after the stop is not
-counted: the volume shown is the one at the stop, a little under the target. Later a pressure transducer
-(`PIN_PRESSURE`) will judge it instead. Mind `DURATION_MAX` (120 s from the push): a long Auto pre-infusion leaves less time for
+counted: the volume shown is the one at the stop, a little under the target. Mind `DURATION_MAX` (120 s from the push): a long Auto pre-infusion leaves less time for
 the extraction. The journal shows the setting as Off / Auto in the viewer (stored 0 / 51).
 
 **LIMIT** (the profiles that take it: "Ascaso", "Bloom" and "Flat 6 bar"; in the cycle after PRE and WARM) limits the flow of the pump during the main extraction, in ml/s with one decimal: `0.0` means no
