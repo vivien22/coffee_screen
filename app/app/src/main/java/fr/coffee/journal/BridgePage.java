@@ -8,6 +8,7 @@ import android.os.Build;
 import android.view.Gravity;
 import android.view.View;
 import android.view.WindowInsets;
+import android.webkit.HttpAuthHandler;
 import android.webkit.WebResourceError;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
@@ -90,7 +91,7 @@ final class BridgePage extends LinearLayout {
         web.loadUrl("http://" + address + PATH);
     }
 
-    /** The bridge is gone: said above the page, which stays with the last lines of its console. */
+    /** Said above the page, which stays with the last lines of its console: the bridge is gone, or refused. */
     void lost(String message) {
         failed = true;
         noticeText.setText(message);
@@ -139,6 +140,14 @@ final class BridgePage extends LinearLayout {
             if (!failed) {
                 notice.setVisibility(View.GONE);
             }
+        }
+
+        // Sending a firmware or cancelling a pending one: without the password the bridge answers an empty page
+        @Override
+        public void onReceivedHttpAuthRequest(WebView view, HttpAuthHandler handler, String host, String realm) {
+            handler.cancel();
+            web.setVisibility(GONE);
+            lost("This needs the update password, which the app does not have: do it from a PC, on http://coffee-screen.local/status.");
         }
 
         // Only for the page itself: a question of its console without an answer is asked again 400 ms later, and MainActivity, which

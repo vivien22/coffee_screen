@@ -234,7 +234,7 @@ bridge was a repository of its own (github.com/vivien22/esp32_bridge, archived) 
   firmware at every build. A change of the page changes the version of the bridge: `tools/check.sh deploy` (at the root) updates it.
 - **Bridge page:** http://coffee-screen.local/status shows the R4, the scale, the Wi-Fi, the R4 update and the journal as text.
   The phone app opens it inside itself (its link "Coffee bridge: state and R4 update"), on the Wi-Fi as below, with its console; what asks
-  for the update password (sending a firmware, cancelling a pending one) does not work there: from a PC.
+  for the update password (sending a firmware, cancelling a pending one) does not work there, and says so: from a PC.
 - **What makes the machine or the scale act** (`/command`, `/send`, `/tare`) wants a `POST` with the header `X-Coffee: 1`, for example
   `curl -X POST -H "X-Coffee: 1" "http://coffee-screen.local/command?c=v"`; else 405 (not a POST) or 403 (no header), with one line
   that says so. No password: any program on the Wi-Fi can send it, but a page of another site opened in a browser cannot (the browser
