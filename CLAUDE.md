@@ -37,8 +37,10 @@ The rules below apply to both; the rules of a part apply inside its folder.
   sides in the same commit.
 
 ## Checks (`tools/check.sh`, committed)
-- `sh tools/check.sh` (tests, builds, cppcheck, page self-test, for both parts), `app` (+ the APK), `versions` (what runs against what
-  this tree builds), `deploy [r4] [bridge] [app]` (updates only what differs, and always a build with uncommitted changes, whose version
+- `sh tools/check.sh`: machine = host tests, layers, build with its RAM budget, builds of the tools, cppcheck (a finding fails, so does
+  cppcheck not installed), self-test of the journal page; bridge = host tests, build. A line `skip` is not a failure but something NOT
+  checked on this PC (without python3: `Profiles.h` against its JSON, the journal migration).
+- Its arguments: `app` (+ the APK), `versions` (what runs against what this tree builds), `deploy [r4] [bridge] [app]` (updates only what differs, and always a build with uncommitted changes, whose version
   does not tell them apart; exit 2 = the R4 is pending, machine off).
 - The paths of the PC are in `tools/check.local.sh` (ignored by git). The bridge is at `BRIDGE` (default `coffee-screen.local`).
 - Short outputs: one line per step, the details only of a failure. Prefer it to separate builds and test runs.

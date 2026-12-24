@@ -131,7 +131,7 @@ dated notes, no history here.
 
 | After a change of | Run |
 |---|---|
-| anything | `sh tools/check.sh` from the root: every line `ok`; note the RAM and the flash |
+| anything | `sh tools/check.sh` from the root: every line `ok` (`skip` = not checked on this PC); note the RAM and the flash |
 | `src/user/display/`, a font, an icon | `./tools/display/render_screens.sh`: the PNGs of `docs/images` must stay identical unless the look was meant to change. It needs Pillow: on this PC `PYTHON=/c/Espressif/tools/python/python sh tools/display/render_screens.sh` (`python3` is a Store stub; no `-I`, which hides the user site) |
 | `tools/display/icons_raw.h` | `./tools/display/compress_icons.sh` (writes `src/user/display/IconsData.h` and checks it), then `render_screens.sh` |
 | a font | `python tools/display/generate_fonts.py Poppins-Bold.ttf` (the URL of the TTF is in the script), then `render_screens.sh` |
