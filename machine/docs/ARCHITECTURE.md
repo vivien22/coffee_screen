@@ -394,8 +394,8 @@ PLAN PROPOSED BY THE REVIEW of 2026-12-24, **not yet validated by the owner** (*
 
 | Task | What runs in it | What changes |
 |---|---|---|
-| control | `control/`, `pump/`, `boiler/`, `volume/`, `storage/`: the regulations and every write of what the machine keeps | the code is unchanged; the requests come in by a queue, a copy of the snapshot goes out with the samples of its curves |
-| interface | `ui/`, `display/`: the gestures and the screen | the code is unchanged; reads the copy |
+| control | `control/`, `pump/`, `boiler/`, `volume/`, `storage/`: the regulations and every write of what the machine keeps | the code is unchanged but for the steps below; the requests come in by a queue, copies go out: the snapshot with the samples of its curves, the settings in force and the learned values (the console reads both by reference) |
+| interface | `ui/`, `display/`: the gestures and the screen | the code is unchanged but for the buttons and the steam switch, which `ui/UserInput` reads itself: on the expander they come from whoever owns the I2C bus; reads the copy |
 | link | `link/`, a new layer owned by `app/`: the scale, the Wi-Fi, the web server, the updates of the app and of the firmware | replaces the bridge |
 
 - **`link/`** may include `config model platform storage console`, never `control` or `ui` (a new line of `tools/check_layers.sh`). The scale
