@@ -388,15 +388,41 @@ returns at once (accepted / refused, the zero of the transducer, status lines; t
 - **The control keeps its own snapshot and publishes a copy.** It reads the one of the pass before in `updateExtraction()`,
   `snapshotStale()`, `busy()`, `readPastCoffee()` and `takePressureCurve()`.
 
-**To do at the port, found by the review of 2026-12-23:**
+### Target module map and order of the steps
 
-- **The result of a write is read from globals.** `flashWriteFailed()` is read after the write in `ExtractionJournal.cpp` and
-  `ShotLearning.cpp` (and inside `storage/`: `Journal.cpp`, `BootLog.cpp`, `StorageScheduler.cpp`); `flashFailures()` is compared before and
-  after in `ConsoleCommands.cpp` (and `StorageScheduler.cpp`). Correct only with synchronous writes in one loop: to become return values.
-- **`PastCoffees` keeps addresses of the data flash**, given by `Journal::listCoffees()` and handed back to `Journal::readCoffee()` as opaque
-  handles: the sequence number of the coffee can replace them.
-- **The text of the journal can only leave through the USB.** `SerialConsole::nextJournalPiece()` is private, and `continueJournal()` writes
-  to `Serial` itself, beside `ConsoleOut`: lift the text maker out, and give `ConsoleOut` a destination.
-- **Interrupts outside `hw/platform/`.** `CJMCU111.cpp` calls `attachInterrupt()` and decodes in the interrupt; `CJMCU111` and `FlowSensor`
-  protect the data they share with it by `noInterrupts()`, which masks one core only on a dual-core ESP32: a "take the counts" function of
-  the platform, like `platformPressureTake()`.
+PLAN PROPOSED BY THE REVIEW of 2026-12-24, **not yet validated by the owner** (**OPEN 6**).
+
+| Task | What runs in it | What changes |
+|---|---|---|
+| control | `control/`, `pump/`, `boiler/`, `volume/`, `storage/`: the regulations and every write of what the machine keeps | the code is unchanged; the requests come in by a queue, a copy of the snapshot goes out with the samples of its curves |
+| interface | `ui/`, `display/`: the gestures and the screen | the code is unchanged; reads the copy |
+| link | `link/`, a new layer owned by `app/`: the scale, the Wi-Fi, the web server, the updates of the app and of the firmware | replaces the bridge |
+
+- **`link/`** may include `config model platform storage console`, never `control` or `ui` (a new line of `tools/check_layers.sh`). The scale
+  (`TimemoreDot`) hands stamped weights and its battery in and takes the tare, through a small interface of `model/`
+  (`scaleWeight()` and `scaleBatteryArrived()` are members of `MachineControl` today, in no interface). The web server uses
+  `ConsoleRequests`, `ConsoleHost` for the settings, the snapshot, the learned values and the text of the journal.
+- **The event log of the bridge** (`bridge/lib/EventLog`) goes to `platform/` and absorbs `storage/BootLog`. It is in RTC memory, which a power
+  cut clears, where `BootLog` is in the data flash. **OPEN 7:** must the causes of the last starts survive a power cut?
+- **What goes with the R4:** the USB host, the DFU, the console gateway and the pending image of the bridge.
+
+**On the R4, now** (no change of behaviour, tested on the machine in use):
+
+1. **The result of a write is returned.** `flashWriteFailed()` is read after the write in `ExtractionJournal.cpp` and
+   `ShotLearning.cpp` (and inside `storage/`: `Journal.cpp`, `BootLog.cpp`, `StorageScheduler.cpp`); `flashFailures()` is compared before and
+   after in `ConsoleCommands.cpp` (and `StorageScheduler.cpp`). Globals are correct only with synchronous writes in one loop.
+2. **The maker of the journal text leaves `SerialConsole`.** `nextJournalPiece()` is private, and `continueJournal()` writes to `Serial`
+   itself, beside `ConsoleOut`, which gets a destination.
+3. **"Take" functions in `platform/` for the pulses and the encoder**, like `platformPressureTake()`. `CJMCU111.cpp` calls `attachInterrupt()`
+   and decodes in the interrupt; `CJMCU111` and `FlowSensor` protect the data they share with it by `noInterrupts()`, which masks one
+   core only on a dual-core ESP32.
+4. **`PastCoffees` keeps sequence numbers**, not the addresses of the data flash that `Journal::listCoffees()` gives and
+   `Journal::readCoffee()` takes back.
+
+**On the board:**
+
+1. `platform/` and the drivers, still in one loop (after OPEN 3 and 4).
+2. The storage, with the curves away from the settings (`CURVES_IN_SETTINGS_BLOCK` is accepted on the R4 only).
+3. The ON/OFF contact (after OPEN 1 and 2).
+4. `link/`: the scale first, then the Wi-Fi and the web server (after OPEN 5).
+5. The interface in its own task, last, once the transactions of the shared SPI bus are short.
