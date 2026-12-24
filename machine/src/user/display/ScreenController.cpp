@@ -1135,6 +1135,9 @@ bool ScreenController::animating() const {
   if (backlight_.phase() != BacklightFade::STEADY && !(screenOff_ && backlight_.level() == 0)) {
     return true;   // the backlight fades at a big change of the screen (switched off in standby: once dark it stays at the end of its fade out)
   }
+  if (page() == PAGE_STANDBY) {
+    return false;   // nothing is drawn over the picture: what changed meanwhile (a roll asked for) comes with the screen, at the wake-up
+  }
   if (profile_.fading() || (profileScreen_ && profile_.moving())) {
     return true;   // the name of the profile screen is awaited or fades in, its number rolls
   }
@@ -1170,6 +1173,11 @@ void ScreenController::finishFades() {
       const RowLook look = lookOf((Row)row, shown_);
       makeRoomFor((Row)row, look);
       drawLook((Row)row, look, 255);
+      if (row == ROW_VOLUME) {   // the number is drawn: a roll asked for during the fade has nothing left to show
+        volumeRoll_ = DigitRoll();
+      } else if (row == ROW_DURATION) {
+        durationRoll_ = DigitRoll();
+      }
     }
   }
 }
@@ -1227,8 +1235,8 @@ bool ScreenController::stepFades(uint32_t now) {
       // the new row comes up, ease-out: fast first, slow at the end
       level = fadeInLevel(elapsed - FADE_OUT_MS, FADE_IN_MS, FADE_IN_START_LEVEL);
     }
-    // The look that comes in shows the number as it is now (the countdown of a phase goes on while its tag fades in). A new number has
-    // another width: that frame is drawn whole, erased first, like the first one of a phase.
+    // The look that comes in shows the number as it is now (the countdown of a phase goes on while its tag fades in, to the tenth: a new
+    // number in every frame). Its frame is drawn over the last one all the same: drawNumber() erases what a shorter or a longer number leaves.
     bool numberChanged = false;
     if (!dimming) {
       const RowLook now = lookOf((Row)row, shown_);
@@ -1241,10 +1249,10 @@ bool ScreenController::stepFades(uint32_t now) {
     if (dimming == fade.dimming && step < 8 && step > -8 && level != 0 && !numberChanged) {
       continue;   // hardly different from the last frame: nothing is drawn
     }
-    // The first frame of a phase is drawn whole, erased first: in the first one of the fade the screen may not show the old look yet (a value
+    // The first frame of a phase is drawn whole, erased first ("Off" and "Auto" too: they are no numbers): in the first one of the fade the screen may not show the old look yet (a value
     // that was set just before is still waiting to be drawn), and the first of the fade in replaces the (dark) old look by a new one. The next
     // frames of a phase are drawn over the last one.
-    const bool newPhase = (dimming != fade.dimming) || !fade.drawn || numberChanged;
+    const bool newPhase = (dimming != fade.dimming) || !fade.drawn || (numberChanged && fade.to.kind == LOOK_PREINFUSION);
     fade.drawn = true;
     fade.dimming = dimming;
     fade.level = level;

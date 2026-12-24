@@ -82,6 +82,18 @@ static int brightestIn(const Picture &p, const Zone &z) {
   return best;
 }
 
+// The pixels of the volume row sent more than once since the last clear: erased, then drawn again, which the eye sees blink
+static std::vector<uint8_t> timesSent;
+static void countPixel(int16_t x, int16_t y, uint16_t) {
+  if (y >= VOLUME_ZONE_Y && y < VOLUME_ZONE_Y + VOLUME_ZONE_HEIGHT) timesSent[y * 240 + x]++;
+}
+static int sentTwice() {
+  int n = 0;
+  for (uint8_t times : timesSent) n += times > 1;
+  timesSent.assign(240 * 240, 0);
+  return n;
+}
+
 // The brightest pixel sent to a zone, whatever was drawn over it since
 static Zone watched;
 static int brightestSent = 0;
@@ -728,6 +740,62 @@ int main() {
     run(sc, TOTAL + 200);
     sc.setSettingsMode(false); run(sc, TOTAL + 200);
     CHECK(snapshot() == rest);
+  }
+
+  // The standby: a value that changes behind the picture (the last drops) animates nothing, or the data flash would wait for the wake-up
+  {
+    ScreenRig sc; ready(sc);
+    sc.showExtractionStarted();
+    sc.showExtractionProgress(300, 27);
+    run(sc, TOTAL + 400);
+    sc.enterStandby();
+    run(sc, 1000);
+    sc.showExtractionProgress(312, 28);
+    run(sc, 1000);
+    CHECK(!sc.animating());
+    sc.leaveStandby();
+    run(sc, 1000);
+    CHECK(!sc.animating());
+  }
+
+  // The volume changes while its row fades (PRE has just gone), then a push finishes the fade at once (stopped at the start of the wait): the
+  // new number is drawn with it, no roll of it stays awaited, or the data flash would wait for the end of the result
+  {
+    ScreenRig sc; ready(sc);
+    sc.showExtractionStarted();
+    sc.showPreinfusion(20, 3); run(sc, TOTAL + 400);
+    sc.showPreinfusionWait(10, 5); run(sc, 100);
+    sc.showPreinfusionWait(12, 5); run(sc, 50);
+    CHECK(sc.animating());
+    sc.showExtractionProgress(12, 4); run(sc, TOTAL + 400);
+    CHECK(!sc.animating());
+  }
+
+  // The pre-infusion counts down in tenths while its row fades in: a new number in every frame. "PRE" and "ml" do not blink: nothing is erased
+  // before it is drawn, but in the frame where the number gets shorter (10.0 -> 9.9) and both move. The row ends as a fresh drawing of it.
+  for (int from : {80, 105}) {
+    ScreenRig sc; ready(sc);
+    timesSent.assign(240 * 240, 0);
+    pixelSent() = countPixel;
+    int tenths = from, frames = 0, erased = 0;
+    sc.showPreinfusion(tenths, 0);
+    for (unsigned long elapsed = 0; elapsed < TOTAL + 100; elapsed += 10) {
+      if (elapsed % 30 == 0) tenths--;
+      sc.showPreinfusion(tenths, 0);
+      sentTwice();
+      const long before = screenTraffic().pixels;
+      run(sc, 10);
+      if (screenTraffic().pixels > before && elapsed > FADE_OUT_MS + 2 * FADE_FRAME_MS) {   // (the first frame is drawn whole)
+        frames++;
+        erased += sentTwice() > 0;
+      }
+    }
+    pixelSent() = nullptr;
+    CHECK(frames > 10);
+    CHECK(erased == (from < 100 ? 0 : 1));
+    const Picture drawn = snapshot();
+    drawNewScreen(sc);
+    CHECK(snapshot() == drawn);
   }
 
   CHECK(unfinishedWindows() == 0);

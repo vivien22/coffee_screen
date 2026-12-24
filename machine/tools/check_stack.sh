@@ -1,7 +1,7 @@
 #!/bin/sh
 # The stack frame of every function of the firmware (src/ and the sketch, not the libraries): fails when one is over the limit.
 # Nothing on the board stops a stack that grows too far (docs/DECISIONS.md, 2026-12-24): a large local array must be seen here, at the build.
-#   ok:    stack frames: largest 1424 B (drawPressureGraph), limit 512 B (6 known over it)
+#   ok:    stack frames: largest 672 B (putText), limit 512 B (6 known over it)
 #   fails: DisplayText.cpp:150: putText has a frame of 700 B, its ceiling is 672 B
 # Run it after a build of the firmware (tools/check_flash.sh): ./tools/check_stack.sh   (POSIX sh, find and awk: nothing to install;
 # tools/check.sh and the CI run it). It builds nothing: it reads the .su files that -fstack-usage (platformio.ini) makes the compiler
@@ -17,8 +17,8 @@ LIMIT=512
 # either. A line that is no longer needed fails the check until it is removed. Make a frame smaller rather than adding a line.
 # file: function   ceiling   # why
 KNOWN='
-DisplayGraph.cpp: drawPressureGraph                        1424   # how much the line covers each pixel of a strip (36 x 23 B), the columns, the colors
 DisplayText.cpp: putText                                    672   # one row of the longest text (184 px), as levels then as colors
+DisplayGraph.cpp: drawPressureGraph                         664   # how much the line covers each pixel of a strip (36 x 8 B), the columns, the colors
 MachineControl.cpp: MachineControl::startExtraction         560   # a whole ShotProfile (520 B), made for "Manual" and "Time"
 ExtractionController.cpp: ExtractionController::start       552   # a whole ShotProfile, made with the settings of the menu
 Settings.cpp: usesFirstDrop                                 544   # the same

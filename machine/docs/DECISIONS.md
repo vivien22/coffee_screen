@@ -966,6 +966,13 @@ entries: add the new one and mark the old one superseded.
   simulator, against 160 to 220 and 0.4 to 0.5 ms without it. A
   curve is growing while it has fewer samples than its width stands for, so nothing more is kept or sent for it. Near 0 bar the dot goes up to 3 px
   under the graph (rows that nothing uses), rather than being half a dot there. `GRAPH_DOT_SIZE` 0 removes it.
+- **2026-12-24, found by a review, confirmed by tests.** "PRE" and "ml" no longer blink while the row of the pre-infusion fades in: since it counts
+  in tenths, a new number came in each frame, and each one erased the end of the row. A frame is drawn over the last one, whatever its
+  number; only a number that ends elsewhere (10.0 -> 9.9) erases. By the costs of the simulator (a guess), 7 ms a frame instead of 18, the pump on.
+- **2026-12-24, found by the random walk of `test_screen_walk`.** A volume that changed in the first 0.6 s of the wait, with a stop in the very next
+  pass (rare), left a roll awaited that nobody drew: the screen said it was animated until the end of the result (30 s), and the journal and the
+  settings waited for it. And in standby, `animating()` is false whatever was asked behind the picture (never reached on the machine: the standby
+  comes at least 1 min after an extraction, its drops are counted in a few seconds).
 - **2026-12-04.** The letters O, D, N of COOLDOWN were spliced into `FontTag` (a full regeneration changes other glyphs). D and N, the
   last two, were cut out on 2026-12-23 with the label (O is in PROFILE).
 - **Measured on the board.** 311 ms of black screen between the welcome picture and the real screen, 193 ms of which are the first
@@ -1198,6 +1205,11 @@ entries: add the new one and mark the old one superseded.
   functions over the limit that day are in a list, each with its own ceiling, so that they cannot grow either; the next largest frame has
   488 B. The check knows one function at a time, not the chains of calls. The answer to `p` uses one buffer for its three lines instead
   of two buffers (frame 744 B -> 488 B). Left for later: the monitor of the stack pointer of the RA4M1 (a stop by the hardware).
+- **2026-12-24, asked by the user: the graph of the pressure is drawn by strips of 8 px, no longer 23** (`STRIP_WIDTH`), to take 760 B off the
+  deepest stack: `drawPressureGraph()` 1424 B -> 664 B, read in what the compiler writes; not measured on the board yet. The largest frame
+  is now `putText()`, 672 B. Same picture, pixel for pixel (4000 random curves, with and without a tail, and the images of `docs/`). A whole graph
+  goes from 28 windows to 41, about 0.6 ms more (10.9 -> 11.4 ms by the cost model of the simulator, a guess); a new sample of the tail from
+  1.7 to 2.3 windows on average, 0.02 ms more, still in one pass. Nothing was tied to 23: the only rule is that the strips make the whole width.
 
 ## 14. Tried and dropped
 
