@@ -48,7 +48,8 @@ void drawTemperature(double v,TextSize s){L("temp",v,s);} void drawVolume(uint16
 void drawDuration(uint16_t v,TextSize s,PhaseTag g,bool r,uint8_t p){if(p==DISPLAY_ROLL_DONE)L("dur",v,s,g,r);}
 void clearTemperature(){} void clearVolume(){} void clearDuration(){} void setTextBrightness(uint8_t){} void forgetField(uint8_t){} void repaintField(uint8_t){} void drawHeaterIndicator(bool,bool){} void drawPhaseTag(PhaseTag g,bool v){L("tag",0,g,v);} void drawDrop(bool v,DropInside i,uint8_t n){L("drop",0,v,i,n);} uint8_t dropWaterRows(uint8_t p){return p;} void drawTopName(const char*,bool){}   void drawTemperatureError(){L("temperr");}
 void drawFlowLimit(uint16_t,bool){} void drawSteamIcon(){L("steamicon");} static bool arcOnScreen=false; static int arcsErased=0; static bool arcSlices[ARC_SEGMENTS];
-void drawArc(const ArcLook*looks,uint8_t){ for(int i=0;i<ARC_SEGMENTS;i++) if(looks[i]!=ARC_KEEP) arcSlices[i]=looks[i]!=ARC_OFF; arcOnScreen=false; for(bool slice:arcSlices) arcOnScreen|=slice; }
+bool arcDotCovers(uint8_t,uint8_t){ return false; }
+void drawArc(const ArcLook*looks,uint8_t,uint8_t){ for(int i=0;i<ARC_SEGMENTS;i++) if(looks[i]!=ARC_KEEP) arcSlices[i]=looks[i]!=ARC_OFF; arcOnScreen=false; for(bool slice:arcSlices) arcOnScreen|=slice; }
  void eraseArc(){arcOnScreen=false; memset(arcSlices,0,sizeof(arcSlices)); arcsErased++;} void clearScreen(){L("clearscreen");} void drawSteamTemperature(double v,bool e){L("steam",v,e);}
 // "Off" / "Auto" are logged as the volume 0 / 1 with the tag PRE: the volume shows it as before
 void drawPreinfusionSetting(uint16_t v,bool r){drawVolume(v,TEXT_SIZE_LARGE,PHASE_TAG_PREINFUSION,r,DISPLAY_ROLL_DONE);}

@@ -31,7 +31,14 @@ void ProgressRing::step(uint8_t most, bool settingsMode) {
   if (arcTarget_ > arcShown_) {   // the arc grows over the faint full circle, which comes with its first segments
     arcShown_ = (arcTarget_ - arcShown_ > most) ? arcShown_ + most : arcTarget_;
     drawChanges(false);
+  } else if (dotWanted() != dotShown_) {   // the ring goes from the hold to what runs, or back, without an erasure
+    drawChanges(false);
   }
+}
+
+// At the tip of the progress arc; the hold of the encoder is a gesture, not something that runs: it has none
+uint8_t ProgressRing::dotWanted() const {
+  return ARC_DOT_SIZE == 0 || holdArc_ || arcShown_ == 0 ? ARC_NO_DOT : arcShown_;
 }
 
 // The gauge goes to its value in SETTINGS_RING_GLIDE_MS, from where it was when the value changed
@@ -74,18 +81,23 @@ void ProgressRing::fadeLeftPart(uint8_t most) {
 // (unlitOnly: but those to be lit, which stay as they are until the next pass).
 void ProgressRing::drawChanges(bool settingsMode, bool unlitOnly) {
   ArcLook looks[ARC_SEGMENTS];
+  const uint8_t dot = settingsMode ? ARC_NO_DOT : dotWanted();
+  const bool dotMoves = dot != dotShown_;
   bool changes = false;
   for (uint8_t slice = 0; slice < ARC_SEGMENTS; slice++) {
     ArcLook look = settingsMode ? settingsLook(slice) : slice < arcShown_ ? ARC_LIT : ARC_FAINT;
     if (unlitOnly && look == ARC_LIT) {
       look = shown_[slice];
     }
-    looks[slice] = look == shown_[slice] ? ARC_KEEP : look;
-    changes = changes || look != shown_[slice];
+    // (the dot that moves: its old place becomes the arc again, in the very windows that draw the new one)
+    const bool draw = look != shown_[slice] || (dotMoves && (arcDotCovers(dotShown_, slice) || arcDotCovers(dot, slice)));
+    looks[slice] = draw ? look : ARC_KEEP;
+    changes = changes || draw;
     shown_[slice] = look;
   }
+  dotShown_ = dot;
   if (changes) {
-    drawArc(looks, leftLevel_);
+    drawArc(looks, leftLevel_, dot);
   }
 }
 
@@ -212,5 +224,6 @@ void ProgressRing::redrawn() {
 void ProgressRing::forget() {
   memset(shown_, ARC_OFF, sizeof(shown_));
   arcShown_ = 0;
+  dotShown_ = ARC_NO_DOT;
   settingsShown_ = false;
 }

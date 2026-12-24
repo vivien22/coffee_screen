@@ -73,8 +73,73 @@ static void arcShades(ArcLook look, uint8_t brightness, uint16_t *shades) {
   }
 }
 
+// The dot at the tip of the arc: a disc in the color of the digits, on the middle of the ring, with a contour of 1 px in the color of
+// the faint circle, which keeps it apart from the lit arc. Lengths in 1/8 px: whole numbers for each pixel, and the dot does not
+// tremble as it would with its middle rounded to a pixel (why it is not a mask kept in the flash).
+static const int16_t DOT_UNIT = 8;
+static const int16_t DOT_RADIUS = ARC_DOT_SIZE * DOT_UNIT / 2;
+static const int16_t DOT_CONTOUR_RADIUS = DOT_RADIUS + DOT_UNIT;
+static const uint8_t DOT_REACH = 2;   // the segments it touches on each side of its middle (5 px of 3 px each, its smooth edge included)
+static_assert(ARC_DOT_SIZE >= 0 && ARC_DOT_SIZE <= ARC_WIDTH, "the dot stays inside the ring");
+
+struct DotPlace {
+  bool shown;
+  int16_t x, y;   // its middle, from the top left corner of the screen
+};
+
+// The sine of a segment of the first quarter (0 to 90 degrees), right to 0.02 px on the ring. By hand: sinf() and cosf(), which nothing
+// else uses, would add 4.5 KB to the flash.
+static float quarterSine(uint8_t segment) {
+  const float x = segment * ARC_TWO_PI / ARC_SEGMENTS, x2 = x * x;
+  return x * (1.0f - x2 / 6.0f * (1.0f - x2 / 20.0f * (1.0f - x2 / 42.0f)));
+}
+
+static DotPlace dotPlace(uint8_t dot) {
+  if (dot == ARC_NO_DOT) {
+    return {false, 0, 0};
+  }
+
+  // From the middle of the screen, in the first quarter; each quarter more turns it by 90 degrees clockwise
+  const float radius = (ARC_OUTER_RADIUS - ARC_WIDTH / 2.0f) * DOT_UNIT;
+  const uint8_t inQuarter = dot % ARC_QUARTER_SEGMENTS;
+  int16_t x = (int16_t)(radius * quarterSine(inQuarter) + 0.5f);
+  int16_t y = -(int16_t)(radius * quarterSine(ARC_QUARTER_SEGMENTS - inQuarter) + 0.5f);
+  for (uint8_t quarter = dot / ARC_QUARTER_SEGMENTS; quarter > 0; quarter--) {
+    const int16_t right = -y;
+    y = x;
+    x = right;
+  }
+  const int16_t middle = (int16_t)ARC_CENTER * DOT_UNIT;
+  return {true, (int16_t)(middle + x), (int16_t)(middle + y)};
+}
+
+bool arcDotCovers(uint8_t dot, uint8_t segment) {
+  return dot != ARC_NO_DOT && (segment + ARC_SEGMENTS + DOT_REACH - dot) % ARC_SEGMENTS < 2 * DOT_REACH;
+}
+
+// How much of a pixel is in a disc, 0 to 16, from the square of its distance to the middle: an edge 1 px wide. Between the two squares
+// the ramp is straight, so there is no square root.
+static uint8_t discCoverage(int32_t squared, int16_t radius) {
+  const int32_t outer = radius + DOT_UNIT / 2, inner = radius - DOT_UNIT / 2;
+  if (squared >= outer * outer) {
+    return 0;
+  }
+  return squared <= inner * inner ? 16 : (outer * outer - squared) * 16 / (outer * outer - inner * inner);
+}
+
+// The color of a pixel of the ring under the dot; contour: the one of the faint circle there, so the edge of the ring stays smooth
+static uint16_t withDot(uint16_t color, uint16_t contour, const DotPlace &dot, uint8_t x, uint8_t y) {
+  const int32_t dx = x * DOT_UNIT + DOT_UNIT / 2 - dot.x, dy = y * DOT_UNIT + DOT_UNIT / 2 - dot.y;
+  const int32_t squared = dx * dx + dy * dy;
+  const uint8_t around = discCoverage(squared, DOT_CONTOUR_RADIUS);
+  if (around == 0) {
+    return color;
+  }
+  return mixColors(mixColors(color, contour, around), COLOR_TEXT, discCoverage(squared, DOT_RADIUS));
+}
+
 // One quarter: its segments go from its first one clockwise, or from its last one backwards (bottom right, top left: a mirror)
-static void drawArcQuarter(const ArcLook *looks, const uint16_t (*shades)[16], bool left, bool bottom) {
+static void drawArcQuarter(const ArcLook *looks, const uint16_t (*shades)[16], const DotPlace &dot, bool left, bool bottom) {
   const uint8_t base = left ? (bottom ? 2 * ARC_QUARTER_SEGMENTS : ARC_SEGMENTS - 1) : (bottom ? 2 * ARC_QUARTER_SEGMENTS - 1 : 0);
   const int8_t way = left == bottom ? 1 : -1;
   const ArcPixel *pixel = arcQuarter.pixels;
@@ -87,7 +152,12 @@ static void drawArcQuarter(const ArcLook *looks, const uint16_t (*shades)[16], b
     for (uint8_t i = 0; i <= r.count; i++) {
       const ArcLook look = i < r.count ? looks[base + way * pixel[i].segment] : ARC_KEEP;
       if (look != ARC_KEEP) {
-        colors[left ? ARC_ROW_MAX - 1 - count : count] = shades[look][pixel[i].opacity];
+        uint16_t color = shades[look][pixel[i].opacity];
+        if (dot.shown) {
+          const uint8_t column = r.first + i;   // from the middle
+          color = withDot(color, shades[ARC_FAINT][pixel[i].opacity], dot, left ? 119 - column : 120 + column, bottom ? 239 - row : row);
+        }
+        colors[left ? ARC_ROW_MAX - 1 - count : count] = color;
         count++;
       } else if (count > 0) {
         const uint8_t end = r.first + i;   // (from the middle, not included)
@@ -100,7 +170,8 @@ static void drawArcQuarter(const ArcLook *looks, const uint16_t (*shades)[16], b
   }
 }
 
-void drawArc(const ArcLook *looks, uint8_t fading) {
+void drawArc(const ArcLook *looks, uint8_t fading, uint8_t dot) {
+  const DotPlace place = dotPlace(dot);
   uint16_t shades[ARC_KEEP][16];
   for (uint8_t look = 0; look < ARC_KEEP; look++) {
     arcShades((ArcLook)look, look == ARC_FADING ? fading : 0, shades[look]);
@@ -113,7 +184,7 @@ void drawArc(const ArcLook *looks, uint8_t fading) {
       changes = changes || looks[quarter * ARC_QUARTER_SEGMENTS + i] != ARC_KEEP;
     }
     if (changes) {
-      drawArcQuarter(looks, shades, quarter >= 2, quarter == 1 || quarter == 2);
+      drawArcQuarter(looks, shades, place, quarter >= 2, quarter == 1 || quarter == 2);
     }
   }
   screen().endWrite();

@@ -109,8 +109,12 @@ enum ArcLook : uint8_t {
   ARC_FADING,  // between the two: the brightness given to drawArc()
   ARC_KEEP     // (for drawArc(): the segment is not drawn, it stays as it is)
 };
-// looks: ARC_SEGMENTS of them; fading: 0 (as ARC_FAINT) to 255 (as ARC_LIT)
-void drawArc(const ArcLook *looks, uint8_t fading = 0);
+// The dot at the tip of the arc (ARC_DOT_SIZE): its place is a number of segments from 12 o'clock, 1 to ARC_SEGMENTS
+const uint8_t ARC_NO_DOT = 0xFF;
+// Whether a dot there has pixels in that segment: those segments are to be drawn again when the dot moves
+bool arcDotCovers(uint8_t dot, uint8_t segment);
+// looks: ARC_SEGMENTS of them; fading: 0 (as ARC_FAINT) to 255 (as ARC_LIT); dot: where it is, drawn over the segments that are drawn
+void drawArc(const ArcLook *looks, uint8_t fading = 0, uint8_t dot = ARC_NO_DOT);
 void eraseArc();
 void prepareArc();
 
