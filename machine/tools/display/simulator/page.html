@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Screen simulator</title>
+<style>
+  body { margin: 0; background: #17171a; color: #d8d8dc; font: 14px/1.5 system-ui, sans-serif; display: flex; flex-wrap: wrap; gap: 32px; padding: 24px; }
+  #screen { width: 480px; height: 480px; border-radius: 50%; border: 6px solid #222226; background: #000; image-rendering: pixelated; flex: none; }
+  #panel { width: 540px; }
+  .row { display: flex; align-items: center; gap: 6px; margin-bottom: 8px; }
+  .row > span { width: 92px; flex: none; color: #9a9aa2; }
+  button { background: #2c2c32; color: inherit; border: 1px solid #44444c; border-radius: 6px; padding: 5px 10px; font: inherit; cursor: pointer; white-space: nowrap; }
+  button:hover { background: #38383f; }
+  button:active, button.on { background: #b86a1c; color: #fff; }
+  kbd { background: #2c2c32; border-radius: 4px; padding: 0 5px; }
+  p { color: #9a9aa2; }
+  table { margin-top: 16px; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+  th { font-weight: normal; color: #9a9aa2; }
+  th, td { text-align: right; padding: 1px 14px 1px 0; }
+  .late { color: #ff8a5c; }
+  form { margin-top: 16px; }
+  #journal { margin-top: 16px; }
+  select, #line { width: 100%; box-sizing: border-box; background: #222226; color: inherit; border: 1px solid #44444c; border-radius: 6px; padding: 5px 8px; font: inherit; }
+  select { min-width: 0; }
+  #journal p { margin: 0 0 6px; }
+  #replay { height: auto; }
+  pre { height: 130px; overflow: auto; margin: 6px 0 0; font-size: 12px; color: #9a9aa2; white-space: pre-wrap; }
+</style>
+</head>
+<body>
+<canvas id="screen" width="240" height="240"></canvas>
+<div id="panel">
+  <div class="row"><span>Encoder</span>
+    <button data-do="turn -1">&#8634; left</button><button data-do="turn 1">right &#8635;</button>
+    <button data-hold="encoder">push</button><button data-do="encoder long">long</button></div>
+  <div class="row"><span>Select</span>
+    <button data-hold="select">push</button><button data-do="select long">long</button><button data-do="select double">double</button></div>
+  <div class="row"><span>Start / stop</span> <button data-hold="start">push</button></div>
+  <div class="row"><span>Steam switch</span> <button id="steam">steam</button></div>
+  <div class="row"><span>Around it</span>
+    <button id="scale">scale</button><button id="water">water</button>
+    <button data-do="boiler 98">boiler hot</button><button data-do="boiler 21">cold</button></div>
+  <div class="row"><span>Tank sensor</span>
+    <button data-do="tank -1">none</button><button data-do="tank 72">72 %</button><button data-do="tank 0">empty</button></div>
+  <div class="row"><span>Coffee</span>
+    <button data-do="coffee flow">36 ml</button><button data-do="coffee scale">36 g, scale</button><button data-do="past 3">3 past coffees</button></div>
+  <div class="row"><span>Speed</span>
+    <button data-speed="0.1">x0.1</button><button data-speed="0.25">x0.25</button><button data-speed="1">x1</button><button data-speed="10">x10</button>
+    <button id="pause">pause</button><button data-do="pass">1 pass</button><button data-do="drawing">next drawing</button></div>
+  <div class="row"><span>Board</span> <button data-do="restart">restart</button><button data-do="blank">restart, blank flash</button></div>
+  <p>Wheel over the screen or <kbd>&larr;</kbd> <kbd>&rarr;</kbd>: turn. Click on the screen or <kbd>E</kbd>: push of the encoder. <kbd>S</kbd>: select.
+     <kbd>Space</kbd>: start / stop. <kbd>T</kbd>: steam switch. <kbd>P</kbd>: pause, <kbd>.</kbd>: next drawing, <kbd>,</kbd>: one pass. A button or a key held is a push held.</p>
+  <div class="row"><span>Drawing time</span> <button id="cost">as on the board (guess)</button></div>
+  <div id="plant"></div>
+  <div id="clock"></div>
+  <div id="journal">
+    <div class="row"><span>Journal</span>
+      <button id="read">read from the machine</button> <button id="choose">a file...</button><input id="file" type="file" accept=".txt" hidden></div>
+    <div class="row"><span>Kept here</span> <select id="files"></select></div>
+    <div class="row"><span>Coffee</span> <select id="coffees"></select> <button id="again">replay</button></div>
+    <p id="message"></p>
+    <pre id="replay"></pre>
+  </div>
+  <form id="ask"><input id="line" placeholder="console of the machine: s volume 40, p, j..." autocomplete="off"></form>
+  <pre id="console"></pre>
+  <table>
+    <thead><tr><th>at (s)</th><th>pass (ms)</th><th>pixels</th><th>windows</th><th>flash blocks</th></tr></thead>
+    <tbody><tr id="drawing"></tr></tbody>
+    <tbody id="long"></tbody>
+  </table>
+</div>
+<script>
+const SIZE = 240;
+const PIXEL_BYTES = SIZE * SIZE * 2;
+const element = id => document.getElementById(id);
+const screen = element("screen");
+const context = screen.getContext("2d");
+const image = context.createImageData(SIZE, SIZE);
+const text = new TextDecoder();
+let state = {};
+
+// ---------- What is asked to the simulator ----------
+
+// One after the other: a release must never arrive before its push
+let last = Promise.resolve();
+function ask(words) {
+  last = last.then(() => fetch("/do", {method: "POST", body: words})).catch(() => {});
+}
+
+// Pushed as long as the mouse or the key is
+const held = new Set();
+function press(what) {
+  if (!held.has(what)) { held.add(what); ask(what + " down"); }
+}
+function release(what) {
+  if (held.delete(what)) { ask(what + " up"); }
+}
+function releaseAll() { [...held].forEach(release); }
+
+const toggleSteam = () => ask(state.steam ? "steam off" : "steam on");
+
+document.querySelectorAll("[data-do]").forEach(button => button.onclick = () => ask(button.dataset.do));
+document.querySelectorAll("[data-hold]").forEach(button => button.onpointerdown = () => press(button.dataset.hold));
+screen.onpointerdown = () => press("encoder");
+element("steam").onclick = toggleSteam;
+const togglePause = () => ask(state.paused ? "run" : "pause");
+document.querySelectorAll("[data-speed]").forEach(button => button.onclick = () => ask("speed " + button.dataset.speed));
+element("pause").onclick = togglePause;
+element("ask").onsubmit = event => {
+  event.preventDefault();
+  ask("console " + element("line").value);
+  element("line").value = "";
+};
+element("scale").onclick = () => ask(state.scale ? "scale off" : "scale on");
+element("water").onclick = () => ask(state.water ? "water off" : "water on");
+element("cost").onclick = () => ask(state.cost ? "cost off" : "cost on");
+addEventListener("pointerup", releaseAll);
+addEventListener("blur", releaseAll);   // the release would go to another window
+
+// One detent per notch of the wheel; a touchpad sends many small moves, that add up to one
+let wheel = 0;
+screen.addEventListener("wheel", event => {
+  event.preventDefault();
+  wheel += event.deltaY;
+  const detents = Math.trunc(wheel / 100);
+  if (detents) { wheel -= detents * 100; ask("turn " + detents); }
+}, {passive: false});
+
+const HOLD_KEYS = {" ": "start", "s": "select", "e": "encoder"};
+const KEYS = {"ArrowLeft": () => ask("turn -1"), "ArrowRight": () => ask("turn 1"), ".": () => ask("drawing"), ",": () => ask("pass")};
+const ONCE_KEYS = {"t": toggleSteam, "p": togglePause};
+const keyOf = event => event.key.length === 1 ? event.key.toLowerCase() : event.key;
+addEventListener("keydown", event => {
+  const key = keyOf(event);
+  if (["INPUT", "SELECT"].includes(event.target.tagName) || event.ctrlKey || event.altKey || event.metaKey) return;
+  if (HOLD_KEYS[key]) press(HOLD_KEYS[key]);
+  else if (KEYS[key]) KEYS[key]();   // held, it repeats: a turn that goes on
+  else if (ONCE_KEYS[key]) { if (!event.repeat) ONCE_KEYS[key](); }
+  else return;
+  event.preventDefault();   // (the space would click the button that has the focus)
+});
+addEventListener("keyup", event => {
+  const what = HOLD_KEYS[keyOf(event)];
+  if (what) { release(what); event.preventDefault(); }
+});
+
+// ---------- The journals ----------
+
+// "journal_2026-12-24_10-15-30.txt": its date
+const dateOf = name => name.replace(/^journal_(.*?)(_(\d+)-(\d+)-\d+)?\.txt$/, (all, day, time, hour, minute) => time ? `${day} ${hour}:${minute}` : day);
+
+function options(list, texts) {
+  list.replaceChildren(...texts.map(([value, label]) => new Option(label, value)));
+}
+
+// Not through ask(): the machine takes some seconds to answer, and the buttons go on meanwhile
+async function journals(path, body) {
+  element("read").disabled = true;
+  try {
+    const answer = await (await fetch("/journals" + path, {method: "POST", body})).json();
+    options(element("files"), [["", answer.files.length ? "(none open)" : "(none yet)"], ...answer.files.map(name => [name, dateOf(name)])]);
+    element("files").value = answer.files.includes(answer.open) ? answer.open : "";
+    options(element("coffees"), answer.coffees.map((line, place) => [place, line]));
+    element("message").textContent = answer.message;
+  } catch (error) {
+    element("message").textContent = "The simulator does not answer.";
+  }
+  element("read").disabled = false;
+}
+
+element("read").onclick = () => {
+  element("message").textContent = "Reading the journal of the machine...";
+  journals("/read", "");
+};
+element("files").onchange = () => { if (element("files").value) journals("/open", element("files").value); };
+element("choose").onclick = () => element("file").click();
+element("file").onchange = async () => {
+  const [file] = element("file").files;
+  if (file) { journals("/text", await file.text()); }
+  element("file").value = "";   // (the same one can be chosen again)
+};
+element("again").onclick = () => { if (element("coffees").value) ask("replay " + element("coffees").value); };
+journals("", "");
+
+// ---------- What it shows ----------
+
+// RGB565 to the colors of the canvas, as tools/display/to_png.py does it
+function drawPixels(buffer) {
+  const pixels = new Uint16Array(buffer, 0, SIZE * SIZE);
+  for (let i = 0; i < pixels.length; i++) {
+    const p = pixels[i];
+    image.data[4 * i] = Math.floor((p >> 11) * 255 / 31);
+    image.data[4 * i + 1] = Math.floor(((p >> 5) & 63) * 255 / 63);
+    image.data[4 * i + 2] = Math.floor((p & 31) * 255 / 31);
+    image.data[4 * i + 3] = 255;
+  }
+  context.putImageData(image, 0, 0);
+}
+
+// Over the period of the pump regulation: with the pump on, a step of it would be late
+const LATE_MS = 50;
+
+// A pass: [at (ms), length (ms), pixels, windows, flash blocks]
+function passCells([at, length, pixels, windows, blocks]) {
+  const late = length >= LATE_MS ? ' class="late"' : "";
+  return `<td>${(at / 1000).toFixed(2)}</td><td${late}>${length.toFixed(1)}</td><td>${pixels}</td><td>${windows}</td><td>${blocks}</td>`;
+}
+
+// Passes per second of the board, over a second at least
+let rate = 0, rateFrom = null;
+function followRate() {
+  if (!rateFrom || state.ms < rateFrom.ms) { rateFrom = state; }
+  if (state.ms - rateFrom.ms >= 1000) {
+    rate = (state.passes - rateFrom.passes) * 1000 / (state.ms - rateFrom.ms);
+    rateFrom = state;
+  }
+}
+
+function show() {
+  // The PWM is a quantity of light, the colors of the page are not (gamma 2.2)
+  screen.style.filter = `brightness(${Math.pow(state.backlight / 255, 1 / 2.2)})`;
+  element("steam").classList.toggle("on", !!state.steam);
+  for (const name of ["scale", "water", "cost"]) { element(name).classList.toggle("on", !!state[name]); }
+  document.querySelectorAll("[data-speed]").forEach(button => button.classList.toggle("on", !state.paused && +button.dataset.speed === state.speed));
+  element("pause").classList.toggle("on", !!state.paused);
+  element("plant").textContent = state.plant;
+  if (element("console").textContent !== state.console) {
+    element("console").textContent = state.console;
+    element("console").scrollTop = element("console").scrollHeight;
+  }
+  element("replay").textContent = state.replay;
+  followRate();
+  element("clock").textContent = `${(state.ms / 1000).toFixed(1)} s, ${rate.toFixed(0)} passes per second, the longest ${state.longest.toFixed(1)} ms`;
+  element("drawing").innerHTML = passCells(state.drawing) + "<td>last drawing</td>";
+  element("long").innerHTML = state.long.map(pass => `<tr>${passCells(pass)}<td>long</td></tr>`).join("");
+}
+
+async function follow() {
+  try {
+    const buffer = await (await fetch("/frame")).arrayBuffer();
+    drawPixels(buffer);
+    state = JSON.parse(text.decode(new Uint8Array(buffer, PIXEL_BYTES)));
+    show();
+    requestAnimationFrame(follow);
+  } catch (error) {
+    element("clock").textContent = "The simulator does not answer.";
+    setTimeout(follow, 1000);
+  }
+}
+follow();
+</script>
+</body>
+</html>
