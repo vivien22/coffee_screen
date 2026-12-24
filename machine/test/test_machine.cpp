@@ -2472,16 +2472,15 @@ static void resultGraph(){
   calls.clear(); for(int i=0;i<(int)(EXTRACTION_RESULT_DISPLAY_MS/20)+10;i++) passWithPressure(m,0);
   CHECK(!resultShown(m) && rowDrawn() && graphsDrawn()==0);
 
-  // 4. the settings mode over another result: the temperature takes its row back at the entry (the ring of the mode comes first), and the
-  // graph does not come back, neither at the exit nor after a flush (asked by the user 2026-12-24)
+  // 4. the settings mode ends another result: the temperature takes its row back at the entry (the ring of the mode comes first), and nothing
+  // of the result comes back, neither at the exit nor after a flush (asked by the user 2026-12-24)
   pressStart(m); runWithPressure(m,60); flowOf(m).rate=0; for(int i=0;i<150;i++) passWithPressure(m,0);   // (3 s: the mode times out 5 s after the last activity)
   CHECK(resultShown(m) && graphsDrawn()>0);
-  calls.clear(); toggleSettings(m); for(int i=0;i<3;i++) passWithPressure(m,0); CHECK(rowDrawn() && graphsDrawn()==0);
-  gotoParam(m,PARAMETER_TEMPERATURE); for(int i=0;i<2;i++) passWithPressure(m,0);
-  toggleSettings(m); for(int i=0;i<10;i++) passWithPressure(m,0); CHECK(resultShown(m) && graphsDrawn()==0);
+  calls.clear(); toggleSettings(m); CHECK(inSettingsMode(m) && !resultShown(m));
+  for(int i=0;i<3;i++) passWithPressure(m,0); CHECK(rowDrawn() && graphsDrawn()==0);
+  toggleSettings(m); for(int i=0;i<10;i++) passWithPressure(m,0); CHECK(!resultShown(m) && graphsDrawn()==0);
   startFlush(m); for(int i=0;i<3000 && (i<5 || m.snapshot().active);i++) passWithPressure(m,1);
-  for(int i=0;i<10;i++) passWithPressure(m,0); CHECK(resultShown(m) && graphsDrawn()==0);
-  for(int i=0;i<(int)(EXTRACTION_RESULT_DISPLAY_MS/20)+10;i++) passWithPressure(m,0);
+  for(int i=0;i<10;i++) passWithPressure(m,0); CHECK(!resultShown(m) && graphsDrawn()==0);
 
   // 5. stopped by hand in the pre-infusion: no tail, the whole width at once, not in a pass that writes (its line is ready at once)
   setDraft(m,&Settings::preinfusion,30); saveDraft(m); for(int i=0;i<300;i++) passWithPressure(m,0);
@@ -2522,6 +2521,59 @@ static void resultGraph(){
   { memset(EEPROM.mem,0xFF,sizeof(EEPROM.mem)); SettingsStore s3; s3.load(); SAVE(s3,preinfusion,0); SAVE(s3,preinfusionWait,0);
     CoffeeMachine m3; t+=1000; m3.begin(); calls.clear(); runAuto(m3); CHECK(resultShown(m3) && graphsDrawn()==0 && m3.snapshot().pressureCurve.tenths==nullptr); }
   printf("graph of the result: ok\n");
+}
+
+// The settings mode entered 1 s after the stop ends the result on the screen only: the last drops are counted, the journal line, the curve,
+// what is learned and the offer of CAL are those of the same coffee left alone. A turn to the left after it starts from this last coffee.
+struct AfterCoffee { JournalEntry line; uint8_t curve[CURVE_BYTES]; uint16_t samples; float loss, barLoss, delay; int cal; };
+static AfterCoffee coffeeThenSettings(bool scale,bool settings){
+  memset(EEPROM.mem,0xFF,sizeof(EEPROM.mem)); SettingsStore st; st.load(); SAVE(st,preinfusion,0); SAVE(st,preinfusionWait,0); SAVE(st,volume,20);
+  Serial.in.clear(); Serial.out.clear(); probeAt(93);
+  CoffeeMachine m; t+=10000; t-=t%10000; m.begin(); flowOf(m).in=0; flowOf(m).rate=0;
+  float cup=0;
+  const auto pass=[&](float bar){ if(scale && t%100==0){ char s[24]; snprintf(s,24,"w %.1f\n",cup); Serial.in+=s; } passWithPressure(m,bar); };
+  for(int i=0;i<200;i++) pass(0);
+  pressStart(m);
+  for(int i=0;i<3000 && (i<5 || extractionOf(m).isActive());i++){ flowOf(m).in+=0.03f; flowOf(m).rate=150; cup+=0.02f; pass(9); }
+  CHECK(!extractionOf(m).isActive() && m.snapshot().settlePending && m.snapshot().weighed==scale);
+  flowOf(m).rate=0;
+  for(int i=0;i<50;i++){ cup+=0.02f; flowOf(m).in+=0.01f; pass(3); }
+  CHECK(resultShown(m) && m.snapshot().settlePending);
+
+  if(settings){ controlOf(m).activity(t); toggleSettings(m); CHECK(inSettingsMode(m) && !resultShown(m) && m.snapshot().settlePending); }
+  for(int i=0;i<50;i++){ cup+=0.01f; flowOf(m).in+=0.01f; pass(2); }
+  for(int i=0;i<175;i++) pass(0);   // (the longest count is over, not yet the 5 s of the mode)
+  CHECK(!m.snapshot().settlePending && inSettingsMode(m)==settings && resultShown(m)==!settings);
+
+  AfterCoffee a; memset(&a,0,sizeof a);
+  a.cal=calOffered(m) ? editor(m).calibrationValue() : -1;
+  CHECK(calOffered(m)==!scale && editor(m).calibrationAvailable()==!scale);
+  if(settings) toggleSettings(m);
+  for(int i=0;i<300;i++) pass(0);
+  Journal j; CHECK(j.read(0,a.line) && !journalOf(m).writePending() && !j.curvePending() && j.readCurve(a.line.sequence,a.curve,a.samples) && a.samples>5);
+  a.loss=inForce(m).loss; a.barLoss=barLossHeld(m); a.delay=cupOf(m).stopDelaySeconds();
+
+  if(settings){   // the turn to the left: the coffee just made; CAL: right after the volume, its weight counts, the volume comes back
+    CHECK(!resultShown(m)); encTurn(m,-1); for(int i=0;i<20;i++) pass(0);
+    CHECK(m.snapshot().pastCoffee.open && m.snapshot().pastCoffee.ready && m.snapshot().pastCoffee.number==a.line.sequence);
+    controlOf(m).pastCoffeesClosed(); for(int i=0;i<10;i++) pass(0);
+    if(!scale){
+      controlOf(m).activity(t); toggleSettings(m); navigate(m,1); pass(0); CHECK(activeParameter(m)==PARAMETER_CALIBRATION);
+      toggleEdit(m); turnActive(m,5); const int entered=editor(m).calibrationValue(); toggleEdit(m);
+      CHECK(entered==a.cal+5 && inSettingsMode(m) && activeParameter(m)==PARAMETER_VOLUME && journalHasCal(entered) && barLossHeld(m)<a.barLoss);
+    }
+  }
+  Serial.in.clear(); Serial.out.clear(); stubPressureCount=0; flowOf(m).in=0; flowOf(m).rate=0;
+  return a;
+}
+static void settingsDuringTheDrops(){
+  for(const bool scale:{false,true}){
+    const AfterCoffee alone=coffeeThenSettings(scale,false), entered=coffeeThenSettings(scale,true);
+    CHECK(memcmp(&alone.line,&entered.line,sizeof(JournalEntry))==0);
+    CHECK(alone.samples==entered.samples && memcmp(alone.curve,entered.curve,CURVE_BYTES)==0);
+    CHECK(alone.loss==entered.loss && alone.delay==entered.delay && alone.barLoss==entered.barLoss && (!scale || alone.delay!=STOP_DELAY_DEFAULT_S) && alone.cal==entered.cal);
+  }
+  printf("settings during the drops: ok\n");
 }
 
 // A weighed extraction with a pressure: its arc is erased before the graph is drawn, it does not wait for the drops (without a graph it
@@ -3645,4 +3697,4 @@ static void waterLevel(){
   printf("water level: ok\n");
 }
 
-int main(){ selectButton(); SPI.hook=answer; probeAt(93.0); waterLevel(); scenario(); water(); selectRefused(); autoSave(); noWater(); temperatureError(); startup(); manualMode(); calibration(); flushCutsSettle(); journalDelayBounded(); flashFailureRetried(); flashFailureLongAfterChange(); turnOverResult(); startButton(); journal(); coldBoiler(); remoteSettings(); steaming(); steamTimeout(); steamTimeoutMovingClock(); steamSwitch(); dimmerFaultThenSteam(); flashOutsideExtraction(); flowSensorEveryPass(); stopDelay(); weighed(); handStopBeforeMainPhase(); targetInPreinfusion(); unitAfterResult(true); unitAfterResult(false); weighedArc(); standby(); standbyActivityAhead(); boilerOff(); overpressure(); pauseEndsCurve(false); pauseEndsCurve(true); profiles(); ownValuesAndCycle(); manualAndTime(); pressureCalibration(); calibrationWaterInBoiler(); opvSeries(); valveByHand(); settingsNavigation(); settingsTimeoutMovingClock(); holdArc(); settingsRing(); tare(); startOnTare(); writesBeforeThePump(); calWithdrawnThenValidated(); calWithdrawnValidatedAtNextStart(); weightWithoutOffer(); weightDuringPressureCalibration(); scaleBattery(); regulationGrid(); screenOffNever(); journalNotified(); settledShownThenWritten(); journalKeepsItsSettings(); modesFollowed(); draftAndInForce(); startsSeen(); requestOrder(); gesturesOnSnapshot(); snapshot(); consoleOnSnapshot(); calibrationAtStart(); outputsAndStarts(); journalSentWhileWritten(); resultGraph(); setpointUnderGraph(); tailGrowsWithItsSamples(); pastCoffees(); onlyCompleteRecalled(); graphWithoutArc(false); graphWithoutArc(true); arcNeverGoesBack(23,-1,0); arcNeverGoesBack(23,12,0); arcNeverGoesBack(12,12,0); arcNeverGoesBack(8,-1,32); zeroNotStored(); dimmerFaultThenWater(PUSH_SHORT); dimmerFaultThenWater(PUSH_DOUBLE); curveEndsWithItsLine(); printf(fails?"%d FAIL\n":"ALL OK\n",fails); return fails!=0; }
+int main(){ selectButton(); SPI.hook=answer; probeAt(93.0); waterLevel(); scenario(); water(); selectRefused(); autoSave(); noWater(); temperatureError(); startup(); manualMode(); calibration(); flushCutsSettle(); journalDelayBounded(); flashFailureRetried(); flashFailureLongAfterChange(); turnOverResult(); startButton(); journal(); coldBoiler(); remoteSettings(); steaming(); steamTimeout(); steamTimeoutMovingClock(); steamSwitch(); dimmerFaultThenSteam(); flashOutsideExtraction(); flowSensorEveryPass(); stopDelay(); weighed(); handStopBeforeMainPhase(); targetInPreinfusion(); unitAfterResult(true); unitAfterResult(false); weighedArc(); standby(); standbyActivityAhead(); boilerOff(); overpressure(); pauseEndsCurve(false); pauseEndsCurve(true); profiles(); ownValuesAndCycle(); manualAndTime(); pressureCalibration(); calibrationWaterInBoiler(); opvSeries(); valveByHand(); settingsNavigation(); settingsTimeoutMovingClock(); holdArc(); settingsRing(); tare(); startOnTare(); writesBeforeThePump(); calWithdrawnThenValidated(); calWithdrawnValidatedAtNextStart(); weightWithoutOffer(); weightDuringPressureCalibration(); scaleBattery(); regulationGrid(); screenOffNever(); journalNotified(); settledShownThenWritten(); journalKeepsItsSettings(); modesFollowed(); draftAndInForce(); startsSeen(); requestOrder(); gesturesOnSnapshot(); snapshot(); consoleOnSnapshot(); calibrationAtStart(); outputsAndStarts(); journalSentWhileWritten(); resultGraph(); settingsDuringTheDrops(); setpointUnderGraph(); tailGrowsWithItsSamples(); pastCoffees(); onlyCompleteRecalled(); graphWithoutArc(false); graphWithoutArc(true); arcNeverGoesBack(23,-1,0); arcNeverGoesBack(23,12,0); arcNeverGoesBack(12,12,0); arcNeverGoesBack(8,-1,32); zeroNotStored(); dimmerFaultThenWater(PUSH_SHORT); dimmerFaultThenWater(PUSH_DOUBLE); curveEndsWithItsLine(); printf(fails?"%d FAIL\n":"ALL OK\n",fails); return fails!=0; }

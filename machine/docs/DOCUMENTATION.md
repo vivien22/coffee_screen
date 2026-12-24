@@ -396,14 +396,14 @@ The temperature row is kept instead of the graph:
 - after "Manual" and "Time", which are not recorded;
 - without a pressure to show (no transducer, a fault of it during the whole extraction, a curve of less than two samples);
 - on a fault of the temperature probe: "ERR" is more important;
-- once the settings mode has been entered, and in the steaming mode.
+- in the steaming mode.
 
-**The settings mode takes the place of the graph for good** (asked by the user 2026-12-24): at its entry the graph goes at once and the
-temperature row fades in, as at the end of the 30 s. When the mode is left the graph does not come back, even if the 30 s are not
-over. The numbers of the result (volume or weight, duration) stay in the mode and after it until the end of the 30 s; but as soon as the
-volume is selected again after another parameter (by a turn, or by the exit), it shows the target, beside the duration of the result. The coffee can still be [recalled](#the-past-coffees) with its graph.
+**The settings mode ends the result** (asked by the user 2026-12-24): at its entry the graph goes and the temperature, the target and 0 s come
+back, as at the end of the 30 s, so the mode looks the same as from the rest screen. Nothing of the result comes back at the exit. Only the
+screen changes: the last drops are still counted if they were, the journal, the curve and what is learned are the same, and CAL is offered.
+A turn to the left then recalls this coffee with its graph.
 
-A flush over the result shows its own rows, then the result comes back with its graph (without it if the settings mode was entered).
+A flush over the result shows its own rows, then the result comes back with its graph (not once the settings mode has ended it).
 
 ### The past coffees
 

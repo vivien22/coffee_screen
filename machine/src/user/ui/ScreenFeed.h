@@ -40,7 +40,7 @@ class ScreenFeed {
     // ----- What it is told -----
     void scaleBatteryArrived(uint32_t now);   // a battery line of the scale (it has just connected): shown SCALE_BATTERY_SHOW_MS
     void targetTurned(uint32_t now);          // the target was turned at rest: it stays on the screen, not the weight of the scale
-    // The result of the last extraction is no longer kept: a turn over it, the target comes back at once (nothing if it is not shown)
+    // The result of the last extraction is no longer kept: a turn over it or the settings mode, the target comes back at once (nothing if it is not shown)
     void endResult(const MachineSnapshot &s);
     // The settings were replaced (from the phone): their target, whatever was shown, a result or a past coffee
     void showTarget(const MachineSnapshot &s) { enter(SHOWN_TARGET, s); }
@@ -78,7 +78,6 @@ class ScreenFeed {
     Shown shown_ = SHOWN_TARGET;      // the target, the values of an extraction still on the screen, or a past coffee
     bool resultBeforeFlush_ = false;  // a result was shown when the flush started: it comes back at its end. Beside shown_, not in it:
                                       // while the flush runs nothing of the rest is shown, but its screen keeps that volume and unit
-    bool graphDropped_ = false;       // the settings mode was entered since the last extraction: its result has no graph any more
     uint32_t resultShownUntil_ = 0;   // end of that display (EXTRACTION_RESULT_DISPLAY_MS after the end)
     bool wasSettling_ = false;        // the water after the stop was still counted in the last pass shown: its end brings the final volume
     bool arcOnDrops_ = false;         // the arc of a weighed extraction without a graph stays after its stop, while the drops are measured

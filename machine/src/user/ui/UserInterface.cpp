@@ -180,6 +180,7 @@ void UserInterface::toggleSettingsMode() {
     if (!editor_.volumeAvailable()) {
       panel_.selectNextParameter();   // "Manual" has no volume to set: the first parameter it has
     }
+    feed_.endResult(snapshot_);   // the mode looks the same over a result as from the rest screen (asked by the user 2026-12-24)
   }
 }
 

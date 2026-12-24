@@ -7,6 +7,7 @@
 #include "src/user/ui/ScreenFeed.h"
 #include "src/user/ui/UserInterface.h"
 #include "ScreenRig.h"   // the screen with the editor of the machine
+#include "MachineTestAccess.h"
 #include "src/user/display/Layout.h"
 #include "TestSupport.h"
 
@@ -231,87 +232,52 @@ static void settingsOverWeighed(bool result, Rest look) {
   leavesWithItsUnit(m, look);
 }
 
-// ----- The settings mode over a graph (asked by the user 2026-12-24) -----
+// ----- The settings mode over a result or a past coffee (asked by the user 2026-12-24) -----
 
-enum Over { OVER_REST, OVER_RESULT, OVER_RESULT_WITHOUT_GRAPH, OVER_PAST_COFFEE };
-
-// The two halves of section 4 of a pass, one pass per millisecond
-static void passes(FedScreen &m, uint32_t ms) {
-  for (uint32_t i = 0; i < ms; i++) {
-    m.s.at = ++t;
-    m.feed.showExtraction(m.s);
-    m.feed.showStatus(m.s);
-    m.screen.update(t);
-  }
-}
+static void toggleSettings(FedInterface &m) { UserInterfaceTestAccess::toggleSettingsMode(m.ui); }
+static bool resultShown(FedInterface &m) { return UserInterfaceTestAccess::feed(m.ui).resultShown(); }
 
 static const uint8_t RESULT_TENTHS[] = {10, 50, 90, 90, 90, 90, 90, 40};
 
 // The curve recorded so far: another count is another version
-static void curve(FedScreen &m, uint16_t count) {
-  m.s.pressureCurve.tenths = RESULT_TENTHS;
-  m.s.pressureCurve.count = count;
-  m.s.pressureCurve.total = sizeof(RESULT_TENTHS);
-  m.s.pressureCurve.version = newCurveVersion();
-  m.s.pressureCurve.recording = 1000;
+static void curve(MachineSnapshot &s, uint16_t count) {
+  s.pressureCurve.tenths = RESULT_TENTHS;
+  s.pressureCurve.count = count;
+  s.pressureCurve.total = sizeof(RESULT_TENTHS);
+  s.pressureCurve.version = newCurveVersion();
+  s.pressureCurve.recording = 1000;
 }
 
-static void extraction(FedScreen &m, bool graph) {
+// An extraction and its result, 1 s after the stop: the last drops are still counted. Weighed without a pressure to show, its arc goes on
+// with these drops.
+static void extraction(FedInterface &m, bool graph) {
   m.s.active = true;
+  m.s.weighed = !graph;
   m.s.state = EXTRACTION_RUNNING;
-  m.s.volumeTenths = 424;
+  m.s.volumeTenths = 324;
   m.s.durationSeconds = 31;
+  m.s.cupWeighed = true;
+  m.s.cupGrams = 32.4f;
   m.s.pressureCurve = PressureCurve();
-  passes(m, 100);
+  m.run(100);
 
   m.s.active = false;
   m.s.state = EXTRACTION_FINISHED;
-  if (graph) curve(m, 5);
-  passes(m, 1000);
+  m.s.settlePending = true;
+  m.s.resultHasGraph = graph;
+  if (graph) curve(m.s, 5);
+  m.run(1000);
 }
 
-static void show(FedScreen &m, Over over) {
-  m.s.celsius = 92.4;
-  passes(m, 1000);
-  if (over == OVER_PAST_COFFEE) {
-    recall(m.s, false);
-    passes(m, 1000);
-  } else if (over != OVER_REST) {
-    extraction(m, over == OVER_RESULT);
-  }
-}
-
-static void enterMode(FedScreen &m) {
-  m.input.enterSettingsMode();
-  m.s.pastCoffee.open = m.s.pastCoffee.ready = false;   // (the gesture closes it: UserInterface::userEvent())
-}
-
-static Picture modePicture(Over over) {
-  FedScreen m;
-  show(m, over);
-  enterMode(m);
-  passes(m, 1000);
+// The mode entered from the rest screen, or left: what it must look like from anywhere
+static Picture modeFromRest(bool left) {
+  FedInterface m;
+  m.run(1000);
+  toggleSettings(m);
+  m.run(1000);
+  if (left) toggleSettings(m);
+  m.run(1000);
   return picture();
-}
-
-static Picture leftPicture(Over over) {
-  FedScreen m;
-  show(m, over);
-  enterMode(m);
-  passes(m, 1000);
-  m.input.endSettingsMode();
-  passes(m, 1000);
-  return picture();
-}
-
-// The same everywhere but in the rows of the volume and of the duration: the ring, the name, the temperature and its icon
-static bool sameAroundTheNumbers(const Picture &a, const Picture &b) {
-  for (int i = 0; i < 240 * 240; i++) {
-    const int y = i / 240;
-    const bool inside = (i % 240 - 120) * (i % 240 - 120) + (y - 120) * (y - 120) < CONTENT_RADIUS * CONTENT_RADIUS;
-    if (!(inside && y >= VOLUME_ZONE_Y) && a[i] != b[i]) return false;
-  }
-  return true;
 }
 
 // The dotted line of the graph, left of the thermometer: nothing else is ever drawn there
@@ -324,61 +290,78 @@ static bool graphOnScreen() {
   return false;
 }
 
-// The graph goes at the entry, the temperature row comes, and the exit does not bring the graph back: at no pass
-static void settingsOverResult() {
-  const Picture restMode = modePicture(OVER_REST);
-  const Picture resultMode = modePicture(OVER_RESULT_WITHOUT_GRAPH), resultLeft = leftPicture(OVER_RESULT_WITHOUT_GRAPH);
-
-  FedScreen m;
-  show(m, OVER_RESULT);
-  CHECK(graphOnScreen());
-
-  enterMode(m);
-  passes(m, 100);   // (the ring first, then the top)
-  for (uint16_t count = 6; count <= sizeof(RESULT_TENTHS); count++) {
-    curve(m, count);   // a sample of the tail: not drawn any more
-    for (int i = 0; i < 300; i++) { passes(m, 1); CHECK(!graphOnScreen()); }
+static void runWithoutGraph(FedInterface &m, uint32_t ms) {
+  for (uint32_t i = 0; i < ms; i++) {
+    m.run(1);
+    CHECK(!graphOnScreen());
   }
-  CHECK(!m.screen.animating());
-  CHECK(sameAroundTheNumbers(picture(), restMode));
-  CHECK(picture() == resultMode);   // the numbers of the result stay
+}
 
-  m.input.endSettingsMode();
-  for (int i = 0; i < 1000; i++) { passes(m, 1); CHECK(!graphOnScreen()); }
-  CHECK(m.feed.resultShown() && picture() == resultLeft);
+// The entry ends the whole result, its graph or its arc and its numbers, also while its drops are counted: what they give is not drawn
+static void settingsEndResult(bool graph) {
+  const Picture restMode = modeFromRest(false), restLeft = modeFromRest(true);
 
-  // A flush: the result comes back after it, still without its graph
+  FedInterface m;
+  m.run(1000);
+  extraction(m, graph);
+  CHECK(resultShown(m) && graphOnScreen() == graph);
+
+  toggleSettings(m);
+  CHECK(!resultShown(m));
+  m.run(100);   // (the ring first, then the top)
+  m.s.volumeTenths = 390;
+  m.s.cupGrams = 39.0f;
+  if (graph) curve(m.s, 7);
+  runWithoutGraph(m, 1000);
+  CHECK(!m.ui.animating() && picture() == restMode);
+
+  toggleSettings(m);
+  runWithoutGraph(m, 1000);
+  CHECK(picture() == restLeft);
+
+  m.s.settlePending = false;   // the last drops are counted, after the exit
+  m.s.volumeTenths = 400;
+  if (graph) curve(m.s, sizeof(RESULT_TENTHS));
+  runWithoutGraph(m, 1000);
+  CHECK(picture() == restLeft);
+
+  // A flush: the rest screen comes back after it, not the result
   m.s.active = true;
+  m.s.weighed = false;
   m.s.state = EXTRACTION_FLUSHING;
-  passes(m, 500);
+  m.run(500);
   m.s.active = false;
   m.s.state = EXTRACTION_FINISHED;
-  for (int i = 0; i < 1000; i++) { passes(m, 1); CHECK(!graphOnScreen()); }
-  CHECK(m.feed.resultShown() && picture() == resultLeft);
+  runWithoutGraph(m, 1000);
+  CHECK(!resultShown(m) && picture() == restLeft);
 
-  // The next extraction has its graph
+  // The next extraction has its result
   extraction(m, true);
-  CHECK(m.feed.resultShown() && graphOnScreen());
+  CHECK(resultShown(m) && graphOnScreen());
 }
 
 static void settingsOverPastCoffee() {
-  const Picture restMode = modePicture(OVER_REST), restLeft = leftPicture(OVER_REST);
+  const Picture restMode = modeFromRest(false), restLeft = modeFromRest(true);
 
-  FedScreen m;
-  show(m, OVER_PAST_COFFEE);
+  FedInterface m;
+  m.run(1000);
+  recall(m.s, false);
+  m.run(1000);
   CHECK(graphOnScreen());
 
-  enterMode(m);
-  passes(m, 1000);
+  m.pastCoffeesClosed();   // (what the gesture asks first: UserInterface::userEvent())
+  toggleSettings(m);
+  m.run(1000);
   CHECK(picture() == restMode);
 
-  m.input.endSettingsMode();
-  for (int i = 0; i < 1000; i++) { passes(m, 1); CHECK(!graphOnScreen()); }
+  toggleSettings(m);
+  runWithoutGraph(m, 1000);
   CHECK(picture() == restLeft);
 }
 
 int main() {
-  settingsOverResult();
+  settingsEndResult(true);
+  settingsEndResult(false);
   settingsOverPastCoffee();
   settingsOverWeighed(false, TARGET_ML);
   settingsOverWeighed(false, WEIGHT);

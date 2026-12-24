@@ -170,12 +170,12 @@ entries: add the new one and mark the old one superseded.
   one came over it. A turn now drops its fade too, whatever the row. `test_fade` reads the pixels sent within each pass, not only its end.
 - **2026-12-24, asked by the user** (seen on the simulator). The arc of the held encoder starts EMPTY when it appears, 150 ms after the press, and
   is full when the long push fires. It counted from the press, so it appeared with a fifth of the circle filled. No timing changes.
-- **2026-12-24, asked by the user after seeing it on the machine: the settings mode makes the graph of a result go away**, for the temperature
-  row, and the graph does not come back when the mode is left, even within the 30 s. It stayed during the mode (but with the temperature
-  selected) and after it. A past coffee was closed by the entry already: unchanged. A flush after the mode does not bring the graph back either
-  (choice of the assistant: it is the same result). Nothing changes for the numbers of the result (30 s, in the mode and after it, but the target
-  in place of the volume once another parameter was selected): the user
-  spoke of the curve only, what they should do is an open question.
+- **2026-12-24, decided by the user after seeing it on the machine: entering the settings mode ends the whole result**, its graph and its
+  numbers, as the end of its 30 s does; the recall of a past coffee did it already. Before, the graph stayed during the mode (but with the
+  temperature selected) and after it. A first version, the same day, dropped the graph alone and kept the numbers: the mode then showed the volume
+  of the result where the target is set, and "40 ml / 33 s" (the target beside the duration of the last coffee) once another
+  parameter had been selected. Accepted with it: a flush after the mode does not bring the result back, and a turn to the left starts from
+  the last coffee. Only the screen changes: the count of the last drops, the journal, the learning and CAL go on.
 
 ## 2. Profiles and the profile screen
 
