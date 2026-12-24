@@ -469,9 +469,10 @@ void MachineControl::startFlush() {
 }
 
 // The warm up replaces a flush that is running (the pump keeps running), or starts when nothing runs. It restarts the counters of the
-// water: not while the water of the last stop is still being counted (2 s).
+// water and clears the reason of the last end: not while the water of the last stop is still being counted (2 s), nor before the line of
+// the last extraction is made for the journal (a dimmer fault stops it after its step of the pass: the line comes in the next one).
 void MachineControl::startWarm() {
-  if (extraction_.settlePending() || !(extraction_.isFlush() || readyForWater())) {
+  if (extraction_.settlePending() || journal_.waiting() || !(extraction_.isFlush() || readyForWater())) {
     return;
   }
   calOffered_ = false;

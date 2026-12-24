@@ -474,6 +474,9 @@ entries: add the new one and mark the old one superseded.
   the one of the extraction, with its own reason and the volume at the stop (the count is cut, as by a flush), then `OVERPRESSURE` ended
   in `IDLE`. Before, the journal said `TARGET` only while the machine was locked. The first line and its curve are written in the pass of
   the overpressure, the pump being locked off already (up to 5 block operations), as when an overpressure comes at rest.
+- **2026-12-24, found by a review, confirmed by a test.** A warm up is refused until the line of the last extraction is made for the
+  journal. A dimmer fault ends an extraction after its step of the pass, so its line is made in the next one: a warm up asked in between
+  cleared the end of the coffee, and its own (0 s) was written in its place. A flush clears nothing: it is not refused.
 
 ## 7. Console, phone, bridge and app
 
