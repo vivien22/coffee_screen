@@ -1,5 +1,5 @@
 // MachineRig: the whole machine (app/CoffeeMachine) for the tests, with a screen that only logs what is drawn (calls), the probe it reads
-// and the helpers the bodies of the tests call. Shared by test_machine.cpp and test_machine_r4.cpp: a program includes it once, it
+// and the helpers the bodies of the tests call. Shared by the test_machine*.cpp: a program includes it once, it
 // DEFINES the drawing functions of display/Display.h.
 #pragma once
 #include <algorithm>
