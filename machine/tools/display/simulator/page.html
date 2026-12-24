@@ -55,7 +55,7 @@
   <div id="clock"></div>
   <div id="journal">
     <div class="row"><span>Journal</span>
-      <button id="choose">a file...</button><input id="file" type="file" accept=".txt" hidden></div>
+      <button id="read">read from the machine</button> <button id="choose">a file...</button><input id="file" type="file" accept=".txt" hidden></div>
     <div class="row"><span>Kept here</span> <select id="files"></select></div>
     <div class="row"><span>Coffee</span> <select id="coffees"></select> <button id="again">replay</button></div>
     <p id="message"></p>
@@ -153,7 +153,9 @@ function options(list, texts) {
   list.replaceChildren(...texts.map(([value, label]) => new Option(label, value)));
 }
 
+// Not through ask(): the machine takes some seconds to answer, and the buttons go on meanwhile
 async function journals(path, body) {
+  element("read").disabled = true;
   try {
     const answer = await (await fetch("/journals" + path, {method: "POST", body})).json();
     options(element("files"), [["", answer.files.length ? "(none open)" : "(none yet)"], ...answer.files.map(name => [name, dateOf(name)])]);
@@ -163,8 +165,13 @@ async function journals(path, body) {
   } catch (error) {
     element("message").textContent = "The simulator does not answer.";
   }
+  element("read").disabled = false;
 }
 
+element("read").onclick = () => {
+  element("message").textContent = "Reading the journal of the machine...";
+  journals("/read", "");
+};
 element("files").onchange = () => { if (element("files").value) journals("/open", element("files").value); };
 element("choose").onclick = () => element("file").click();
 element("file").onchange = async () => {

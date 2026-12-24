@@ -246,12 +246,15 @@ static std::string journalsText(const std::string &message) {
 
 // What is asked of the journals, by its path; the answer is always the list
 //   /journals              nothing more
+//   /journals/read         the machine is asked for its journal (some seconds), which is kept and opened
 //   /journals/open <name>  a copy
 //   /journals/text <text>  a file chosen in the page
 static HttpReply answerJournals(const std::string &path, const std::string &body) {
   std::string name = body, text, message;
   bool found = false;
-  if (path == "/journals/open") {
+  if (path == "/journals/read") {
+    found = readFromMachine(name, message) && openSavedJournal(name, text);   // without the lock: the machine goes on meanwhile
+  } else if (path == "/journals/open") {
     found = openSavedJournal(name, text);
   } else if (path == "/journals/text") {
     found = true;
@@ -386,7 +389,8 @@ int main(int argc, char **argv) {
   }
   pagePath = argv[2];
   flashPath = argc > 3 ? argv[3] : "";
-  journalFilesBegin(pagePath.substr(0, pagePath.find_last_of("/\\") + 1) + "journals");
+  const char *bridge = getenv("BRIDGE");
+  journalFilesBegin(pagePath.substr(0, pagePath.find_last_of("/\\") + 1) + "journals", bridge && *bridge ? bridge : "coffee-screen.local");
   if (argc > 4) {
     openJournal(argv[4], fileText(argv[4]));
   }

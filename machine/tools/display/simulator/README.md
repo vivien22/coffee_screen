@@ -65,6 +65,10 @@ of the replay and how far the two pressures are. The settings of the simulator s
 
 The journal comes from:
 
+- the machine: "read from the machine" asks its bridge on the Wi-Fi, by the route of the journal page (`/command?c=j`, which only
+  reads), and keeps a copy. `BRIDGE=192.168.1.20` before the command for another address than `coffee-screen.local`. It needs `curl`, that
+  Windows has. With the machine off, the bridge gives the journal it kept; no answer is said after 8 s. Not by USB: the
+  serial port may be in use, and a saved capture does the same;
 - a copy in the folder `journals/` beside this file, which git ignores (the journal is the data of the user): the page lists them;
 - a file: "a file..." in the page, or its path after the command: `simulator.sh docs/calibration/journal_2026-12-22.txt` (from `machine/`).
   It is a saved answer to the letter `j`: a capture of the console or of the journal page.
