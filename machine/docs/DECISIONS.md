@@ -273,8 +273,15 @@ entries: add the new one and mark the old one superseded.
 - **2026-12-05, asked by the user.** Pre-infusion Off / Auto: the setting is 0 = "Off", 1..50 = ml, 51 = "Auto"; the encoder goes
   Off, Auto, 1 ml... "Auto" ends when the puck resists: In - Out drops under 80 % of its peak for 0.3 s (60 % / 0.5 s until
   2026-12-09, changed because the end was often not detected; still guesses). Valid only if the OPV pressure is reached. The screen
-  counts the ml sent UP during "Auto". The words "Off" / "Auto" are drawn with their own font (`FontWord`). Later the pressure
-  transducer is meant to judge the end.
+  counts the ml sent UP during "Auto". The words "Off" / "Auto" are drawn with their own font (`FontWord`). (The flow judges the end only
+  without a pressure since 2026-12-24, next entry.)
+- **2026-12-24, decided by the user: the PRESSURE ends the "Auto" pre-infusion**, once it stays at `PREINFUSION_AUTO_PRESSURE_BAR` (2.0) or
+  more for 0.3 s. It measures what is wanted, and a change of the pump level does not deceive it as it does the flow. The flow criterion
+  stays for a pressure that cannot be trusted (no transducer, a fault), and only then: the two are never combined. The timeout
+  and the end on the target are unchanged. No setting in the menu.
+- **2026-12-24, choices of the assistant, to be tuned on the machine.** The 2 bar are a first guess from four "Adaptive" curves (1.2 to 3.5 bar
+  in 2.5 to 4.5 s; noise 0.01 bar). The first 2 s stay not judged with the pressure too: the valve has just opened and the pump starts, and
+  the weighed "Adaptive" coffees reached 1 bar at 7.5 to 9.5 s only (`tools/first_drop/compte_rendu.md`). The confirmation starts again when the signal changes during the phase.
 - **2026-12-06, asked by the user.** At the timeout of an "Auto" pre-infusion without resistance the extraction is NOT lost: it
   goes straight on to the main phase, the wait skipped, up to the target. It replaced "the WHOLE extraction stops".
 - **2026-12-06, asked by the user.** Such an extraction, and one paused for lack of water, is "degraded": no CAL offered and no loss

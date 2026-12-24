@@ -94,7 +94,7 @@ class ExtractionController {
 
     // The pressure of the transducer (drivers/PressureSensor.h), given by the machine on every pass before update(): filtered (bar),
     // its rate (bar/s), and whether it can be trusted (read, not faulty). Without it the pressure targets are never reached (the
-    // phases end on their duration), a PRESSURE pump runs at PUMP_LEVEL_FULL (the OPV limits the pressure, as on a machine without the transducer)
+    // phases end on their duration), an "Auto" pre-infusion is judged by the flow (PuckResistance.h), a PRESSURE pump runs at PUMP_LEVEL_FULL (the OPV limits the pressure, as on a machine without the transducer)
     // and the pressure limit of a FLOW pump is not applied.
     void setPressure(float bar, float rateBarPerS, bool valid) {
       pressureBar_ = bar;

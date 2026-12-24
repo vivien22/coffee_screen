@@ -496,7 +496,7 @@ bool ExtractionController::phaseOver(uint32_t now, uint8_t flags) const {
   return over;
 }
 
-// "Auto" pre-infusion: the puck resists (the flow In - Out has dropped, see PuckResistance.h). At its timeout without that, the
+// "Auto" pre-infusion: the puck resists (the pressure has risen, or without it the flow has dropped, see PuckResistance.h). At its timeout without that, the
 // extraction is NOT lost (asked by the user 2026-12-06): a puck that does not resist enough, a coarse grind or no
 // OPV pressure. It goes on at once with the extraction (the wait is skipped: nothing was soaked), up to the target volume.
 // puck_.tick() is called on EVERY pass of an "Auto" phase, even when the phase is already over. `phaseEnded` is the answer of phaseOver():
@@ -506,7 +506,7 @@ bool ExtractionController::puckTimedOut(uint32_t now, uint8_t &flags, bool &phas
   if ((flags & PHASE_FLUSH) || isWarming() || !profile_.phases[phaseIndex_].find(PROFILE_TARGET_RESISTANCE)) {
     return false;
   }
-  if (puck_.tick(now, cup_.source().waterRateMlPerSec())) {
+  if (puck_.tick(now, cup_.source().waterRateMlPerSec(), pressureBar_, pressureValid_)) {
     phaseEnded = true;
   } else if (phaseEnded) {
     outcome_.degraded = true;   // the puck did not resist: its loss is not a normal one, no CAL
@@ -727,7 +727,7 @@ uint32_t ExtractionController::resume(uint32_t now) {
   lastVolumeAt_ = now;
   noFlow_.restart(flow_.getVolumeIn(), now);
   if (state_ == EXTRACTION_PREINFUSION) {
-    puck_.begin(now);   // "Auto": the pump starts again, its flow is judged afresh
+    puck_.begin(now);   // "Auto": the pump starts again, the puck is judged afresh
   }
   startPhasePump(state_, now, (flagsOf(state_) & PHASE_VALVE) != 0, true);
   return pausedMs;
