@@ -109,6 +109,20 @@ About 40 s, Python with Pillow (`PYTHON=` chooses it). It reaches seven states b
 glass with the pictures of `docs/images`, checks that one second lasts one second, that the ring is erased in the time measured
 on the board, and that two coffees of `docs/calibration` replayed end as they did. It is not in `tools/check.sh`: it runs in real time.
 
+## The trials
+
+    sh machine/tools/display/simulator.sh --trials             all of them, about a minute
+    sh machine/tools/display/simulator.sh --trials err tank    those with one of these words in their name
+
+The checklist of the trials on the machine (2026-12-24), for what can be tried without it: `trials_simulator.py` pushes, turns and switches as
+the user does, and judges what the firmware shows (the pixels, also in the middle of a drawing), drives (the pins at each pass), prints
+and writes in its journal. The clock is the one of the board, as fast as the PC can: 30 minutes of standby take some seconds. One line per trial, `ok` or
+`FAIL` with what was seen instead.
+
+What a trial that is `ok` does NOT say: that the hardware does its part. The dimmer, the level sensor, the fault of the probe, the hand on the
+cup and the puck are simulated; the boiler is the very model that its regulator holds, so an overshoot here says nothing of the real one; and
+whether a change of the screen pleases the eye is seen on the machine.
+
 ## The files
 
 | | |
@@ -121,4 +135,5 @@ on the board, and that two coffees of `docs/calibration` replayed end as they di
 | `replay`, `journal_text`, `journal_files` | a recorded coffee, its text, where the text comes from |
 | `web_server`, `page.html` | the page |
 | `trace` | what changed in each pass, for a script |
+| `trials_simulator.py` | the trials |
 | `simulator_client.py` | the simulator driven by a script, step by step |
