@@ -98,7 +98,7 @@ What may differ from that day:
 
 - the time of the processor, beyond the guess above: a slow computation is not seen;
 - the I2C and SPI buses, the interrupts, the watchdog, the pulses of the dimmer, the electrical noise;
-- the real water: the pump, the puck, the boiler and the scale are simple models, good enough to go through the screens, not to tune a regulation;
+- the real water: the pump, the puck (`puck <x> <e>` in `simulator.cpp` makes it open as the water passes), the boiler and the scale are simple models, good enough to go through the screens, not to tune a regulation;
 - the bridge and the app: the scale is what the app would send, nothing else of them is here;
 - the colours and the light of the real screen: the page shows the values sent to it, the eye decides on the machine.
 

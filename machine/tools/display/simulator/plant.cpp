@@ -40,7 +40,9 @@ static double bar = 0;
 static double inMlS = 0, outMlS = 0;   // the pump, the OPV
 static bool puckOn = false;
 static double puckFactor = 1;          // a finer grind, or a coarser one
+static double puckErosion = 0;         // the water through it opens it: 0.03 = half of its resistance is lost after 33 ml
 static double puckWaterMl = 0;
+static double puckPassedMl = 0;        // what went through it once it was wet
 static double dripMl = 0;
 static double cupMl = 0;               // everything that fell from the grouphead
 
@@ -76,7 +78,7 @@ static double groupheadMlS() {
     return bar / NO_PUCK_BAR_PER_ML_S;
   }
   const double soaked = fmin(puckWaterMl / PUCK_SOAK_ML, 1.0);
-  return bar / (PUCK_DRY_BAR_PER_ML_S + (puckFactor * PUCK_BAR_PER_ML_S - PUCK_DRY_BAR_PER_ML_S) * pow(soaked, PUCK_FULL_SHARPNESS));
+  return bar / (PUCK_DRY_BAR_PER_ML_S + (puckFactor * PUCK_BAR_PER_ML_S / (1 + puckErosion * puckPassedMl) - PUCK_DRY_BAR_PER_ML_S) * pow(soaked, PUCK_FULL_SHARPNESS));
 }
 
 // The pulses of a sensor, for a flow it reads
@@ -122,6 +124,7 @@ static void stepOwnWater() {
     puckWaterMl += grouphead * STEP_S;
   } else if (puckOn) {
     dripMl += grouphead * STEP_S;
+    puckPassedMl += grouphead * STEP_S;
   }
   const double drops = dripMl * STEP_S / DRIP_S;
   dripMl -= drops;
@@ -301,12 +304,15 @@ void plantFollow(const MachineSnapshot &snapshot) {
   const ExtractionState state = snapshot.state;
   const bool wanted = state == EXTRACTION_PREINFUSION || state == EXTRACTION_PREINFUSION_WAIT || state == EXTRACTION_RUNNING || state == EXTRACTION_MANUAL;
   if (wanted && !puckOn) {
-    puckWaterMl = 0;   // a new coffee
+    puckWaterMl = puckPassedMl = 0;   // a new coffee
   }
   puckOn = wanted;
 }
 
-void plantSetPuck(double factor) { puckFactor = factor; }
+void plantSetPuck(double factor, double erosion) {
+  puckFactor = factor;
+  puckErosion = erosion;
+}
 void plantSetWater(bool on) { waterThere = on; }
 bool plantWater() { return waterThere; }
 

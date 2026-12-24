@@ -28,7 +28,7 @@ bool plantScale();
 void plantSetCup(bool there);           // an empty cup put on the scale, or the cup taken with its coffee
 bool plantCup();
 void plantSetHand(double grams);      // a hand on the cup: the scale reads that much more, or less when it is lifted (0: nobody)
-void plantSetPuck(double factor);     // how much the wet puck resists, 1: the usual one
+void plantSetPuck(double factor, double erosion);   // how much the wet puck resists, 1: the usual one; how fast the water opens it, 0: never
 void plantSetWater(bool on);          // false: the pump finds no water
 bool plantWater();
 void plantHoldProbe(double celsius);  // the probe stays there, whatever the heater does (0: the boiler decides again)
