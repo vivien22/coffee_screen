@@ -339,6 +339,9 @@ How to recover, at any step:
   written by itself; otherwise send the update again.
 - Still nothing: plug the R4 into the PC, double tap its reset, and run `pio run -t upload` in `machine/`.
 
+0. **Install the new bridge first.** `tools/check.sh deploy` writes the R4 BEFORE it updates the bridge: a new update sequence is
+   only used at the following write of the R4. Run `sh tools/check.sh deploy bridge app`, check the version of the bridge on `/status`,
+   then `sh tools/check.sh deploy r4` (or the page, as below) for step 1.
 1. **Normal update.** Machine on, send a firmware of another version. The page says "restarting the R4 into its bootloader", "writing"
    with a percentage that goes up to 100 %, "written, the R4 restarts", then "done: the R4 runs its new firmware". The version of
    the R4 is the new one, nothing is pending any more, the settings and the journal of the machine are unchanged.
