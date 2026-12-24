@@ -907,7 +907,8 @@ It is an LQG regulator. The results, the records and the limits are in `tools/mp
 How it works:
 
 - **The model** (`boiler/BoilerControl`) has four temperatures (element, block, probe, probe after its filter of 2 s) and follows the real
-  boiler every 250 ms with the power the relay really let through and the water that enters (In − Out, smoothed over 0.5 s, 4.1 s late). The
+  boiler every 250 ms with the power the relay really let through and the water that enters (In − Out, smoothed over 0.5 s, 4.0 s late: the 4.1 s
+  identified, rounded to 16 steps of 250 ms). The
   probe corrects it, and an unknown power (at most 400 W) takes what it does not explain, as the integral of a PID.
 - **While water runs** what the model does not explain is put on the heat the water takes, not on the unknown power: it leaves with the water
   instead of heating after it (the overshoot of a blank shot and of a warm up). From 10 ml of water until 90 s after it, this is learned at 0.4 times the
