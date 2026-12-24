@@ -97,6 +97,7 @@ def states(trace):
 TEMPERATURE_ROW, VOLUME_ROW, DURATION_ROW = (40, 97), (104, 153), (154, 200)   # y, display/Layout.h
 ROWS = (TEMPERATURE_ROW, VOLUME_ROW, DURATION_ROW)
 TEXT_X, TEXT_END_X = 84, 225                                                   # right of the icons and of the heater dot
+DURATION_TEXT_X = 94                                                           # (the clock is wider than the two other icons)
 CONTENT_RADIUS = 106                                                           # the ring is outside: its own fades are not those of a row
 INK = 63                                                                       # the brightest a text is
 
@@ -108,7 +109,8 @@ def brightness(pixel):
 class Row:
     def __init__(self, pixels, row):
         background = pixels[100 * SIZE + SIZE // 2]   # between two rows
-        lit = [(x, y, brightness(pixels[y * SIZE + x])) for y in range(*row) for x in range(TEXT_X, TEXT_END_X)
+        text_x = DURATION_TEXT_X if row == DURATION_ROW else TEXT_X
+        lit = [(x, y, brightness(pixels[y * SIZE + x])) for y in range(*row) for x in range(text_x, TEXT_END_X)
                if pixels[y * SIZE + x] != background and (x - SIZE / 2) ** 2 + (y - SIZE / 2) ** 2 < CONTENT_RADIUS ** 2]
         self.top = max([b for _, _, b in lit], default=0)
         self.light = sum(b for _, _, b in lit)
