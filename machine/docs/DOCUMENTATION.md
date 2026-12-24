@@ -1401,8 +1401,8 @@ reaches it), output on **A7**.
   the AUTO profile only.
 - **Pumps:** `pump.target = "pressure"` regulates the pressure (`pump/PressureControl`: feedforward `PRESSURE_FF_PERCENT_PER_BAR` +
   PID `PRESSURE_KP/KI/KD`, every `PRESSURE_CONTROL_PERIOD_MS`, a new level for the dimmer at most every `PUMP_LEVEL_HOLD_MS` because
-  each write is read back; the drive 0..100 % is mapped to the levels `PUMP_START_LEVEL`..100, the pump does not pump below about
-  50 %). `pump.target = "flow"` uses the flow limit of the extraction (window of 1 s, the In sensor), with the `pressure` of the JSON as a
+  each write is read back; the drive 0..100 % is mapped to the levels `PUMP_START_LEVEL`..100, the pump does not pump below
+  42 %, measured). `pump.target = "flow"` uses the flow limit of the extraction (window of 1 s, the In sensor), with the `pressure` of the JSON as a
   ceiling; -1 is a held flow (above). Transitions instant, linear and the eases, adaptive (from the value measured) or from the previous setpoint, as GaggiMate.
   A transition moves with the time, with what arrives in the cup or with the water pumped since the start of the phase (its `target`: `time`, `volumetric`,
   `pumped`), and never goes back within a phase; the rules are in [`profiles/ARCHITECTURE.md`](profiles/ARCHITECTURE.md). No profile of the menu uses
