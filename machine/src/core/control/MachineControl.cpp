@@ -163,7 +163,7 @@ void MachineControl::updateExtraction(uint32_t now) {
   const bool endedInPause = wasPaused && !extraction_.isActive();
   if (!extraction_.paused() && !endedInPause) {
     const float setpointBar = extraction_.pressureSetpoint(now);   // 0 outside a phase that regulates the pressure
-    const float celsius = temperature_.celsius() - settings_.tempOffset;
+    const float celsius = shownCelsius();
     journal_.record(now, extraction_.liveInMl(), extraction_.liveOutMl(), haveWeight ? &cupGrams : nullptr,
                     pressure_.present() ? &bar : nullptr, extraction_.pumpLevel(), setpointBar > 0.0f ? &setpointBar : nullptr,
                     temperature_.isValid() ? &celsius : nullptr, heater_.dutyPercent());
@@ -211,7 +211,7 @@ void MachineControl::checkPressure(uint32_t now) {
     captureJournal();   // it keeps its own reason, and the volume at the stop: the overpressure gets a line of its own
   }
   if (!journal_.waiting()) {   // (else an AUTO extraction was running: its line comes the usual way, with this reason)
-    const uint8_t temperature = (uint8_t)(int)(temperature_.celsius() - settings_.tempOffset);
+    const uint8_t temperature = (uint8_t)(int)shownCelsius();
     journal_.prepare();   // a line or a curve of the last extraction still waiting: written first (the pump is already off)
     journal_.start(now, temperature);
     journal_.capture(overpressureLine(settings_, stopped, (uint8_t)extraction_.durationSeconds(), extraction_.loss(), temperature));
@@ -233,7 +233,7 @@ void MachineControl::captureJournal() {
   v.lossMl = extraction_.loss();
   v.cupTenths = extraction_.volumeTenths();
   v.stopDelaySeconds = cup_.stopDelaySeconds();
-  v.tempEnd = (uint8_t)(int)(temperature_.celsius() - settings_.tempOffset);
+  v.tempEnd = (uint8_t)(int)shownCelsius();
   v.slowPassUs = slowPassUs_;
   journal_.capture(extractionLine(startSettings_, v));
 }
@@ -322,7 +322,7 @@ void MachineControl::takeSnapshot(uint32_t now) {
   s.at = now;
 
   s.temperatureValid = temperature_.isValid();
-  s.celsius = temperature_.celsius() - settings_.tempOffset;
+  s.celsius = shownCelsius();
   s.heaterOn = heater_.isOn();
 
   s.pressurePresent = pressure_.present();
@@ -541,7 +541,7 @@ void MachineControl::startExtraction(uint32_t pressTime) {
   }
   // The journal gets this extraction when its values are final (not a manual one: "Manual" and "Time" profiles)
   if (extraction_.isActive() && !extraction_.isManual()) {
-    journal_.start(pressTime, (uint8_t)(int)(temperature_.celsius() - settings_.tempOffset));
+    journal_.start(pressTime, (uint8_t)(int)shownCelsius());
   } else {
     journal_.forget();
   }

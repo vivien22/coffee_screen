@@ -164,6 +164,8 @@ class MachineControl : public MachineRequests, public ConsoleRequests, private M
     void updateCalibration(uint32_t now);        // the pump and the valve of a step of the calibration, its lines
     void storeOpvPressure();                     // the result of "c opv [count] save", if there is one, to the writes that wait
     void updateManualValve();                    // the valve held by hand is taken back when something starts
+    // The temperature the user sees: the probe is screwed on the boiler, hotter than the water at the grouphead by the offset
+    double shownCelsius() const { return temperature_.celsius() - settings_.tempOffset; }
     bool busy() const;   // something runs, or has just ended: the valve by hand and the calibration wait
     bool valveTaken() const { return busy() || calibration_.active() || extraction_.pressureLocked(); }   // not to be held by hand
     void writeJournalEntry();   // the entry that waits is written before a value it was made with changes
