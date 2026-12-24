@@ -208,7 +208,7 @@ void ConsoleCommands::handleCalibrationLine(const char *line, uint32_t now) {
   }
 
   if (strcmp(name, "zero") == 0) {
-    calibratePressureZero();
+    zeroPressure();
     return;
   }
   PressureCalibrationStep step = PRESSURE_CAL_NONE;
@@ -271,21 +271,20 @@ void ConsoleCommands::handleValveLine(const char *line) {
   consolePrintln(open ? "VALVE open" : "VALVE closed");
 }
 
-// The transducer reads 0 bar now (the user knows it: the machine at rest, the pressure let out by a flush): the ratio of its filtered
-// pressure becomes the zero, kept in the EEPROM. Refused out of 0.4..0.6 V (a pressure left in the circuit, or another transducer).
-void ConsoleCommands::calibratePressureZero() {
-  const float before = m_.control.pressureZero();
-  const float ratio = before + m_.control.pressureBar() * (PRESSURE_SPAN_RATIO / PRESSURE_FULL_SCALE_BAR);
+// "c zero": the control takes the zero or refuses it (MachineControl::zeroPressure()), what came of it is said here
+void ConsoleCommands::zeroPressure() {
+  const PressureZeroAnswer zero = m_.control.zeroPressure();
   char line[96], was[12], now[12], bar[12];
-  formatFixed(bar, sizeof(bar), m_.control.pressureBar(), 2);
-  if (!(ratio >= PRESSURE_ZERO_MIN_RATIO && ratio <= PRESSURE_ZERO_MAX_RATIO)) {
+  formatFixed(bar, sizeof(bar), zero.bar, 2);
+  formatFixed(was, sizeof(was), zero.before * 100.0f, 2);   // in % of the 5 V
+  formatFixed(now, sizeof(now), zero.ratio * 100.0f, 2);
+
+  if (!zero.accepted) {
     snprintf(line, sizeof(line), "ERR zero refused: it reads %s bar, out of 0.4..0.6 V (pressure left in the circuit?)", bar);
-    consolePrintln((const char *)line);
-    return;
+  } else if (!zero.stored) {
+    snprintf(line, sizeof(line), "ERR CAL ZERO not stored: the EEPROM did not take %s %% of 5 V", now);
+  } else {
+    snprintf(line, sizeof(line), "CAL ZERO %s %% of 5 V (was %s %%, it read %s bar)", now, was, bar);
   }
-  m_.control.setPressureZero(ratio);
-  formatFixed(was, sizeof(was), before * 100.0f, 2);   // in % of the 5 V
-  formatFixed(now, sizeof(now), ratio * 100.0f, 2);
-  snprintf(line, sizeof(line), "CAL ZERO %s %% of 5 V (was %s %%, it read %s bar)", now, was, bar);
   consolePrintln((const char *)line);
 }

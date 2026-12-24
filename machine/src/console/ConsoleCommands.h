@@ -63,7 +63,7 @@ class ConsoleCommands {
       const MachineSnapshot &s = m_.snapshot;
       return s.steaming || s.cooldown || s.active || s.settlePending || s.calibrating;
     }
-    void calibratePressureZero();   // "c zero": the transducer reads 0 bar now
+    void zeroPressure();   // "c zero": asked of the control, and what came of it is said
 
     Modules m_;
 };

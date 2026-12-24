@@ -228,8 +228,9 @@ float SettingsStore::loadPressureZero() const {
   return ratio >= PRESSURE_ZERO_MIN_RATIO && ratio <= PRESSURE_ZERO_MAX_RATIO ? ratio : PRESSURE_ZERO_RATIO;   // false for NaN (blank) too
 }
 
-void SettingsStore::savePressureZero(float ratio) const {
+bool SettingsStore::savePressureZero(float ratio) const {
   flashWrite(PRESSURE_ZERO_ADDRESS, &ratio, sizeof(ratio));
+  return !flashWriteFailed();
 }
 
 float SettingsStore::loadOpvPressure() const {

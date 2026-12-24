@@ -755,10 +755,21 @@ bool MachineControl::startCalibration(PressureCalibrationStep step, uint32_t now
   return true;
 }
 
-// Console line c zero: the transducer reads 0 bar now, the zero is kept in the EEPROM
-void MachineControl::setPressureZero(float ratio) {
-  pressure_.setZeroRatio(ratio);
-  store_.savePressureZero(ratio);
+// Console line c zero: the transducer reads 0 bar now (the user knows it: the machine at rest, the pressure let out by a flush). The ratio
+// of its filtered pressure becomes the zero, kept in the EEPROM. Refused out of 0.4..0.6 V: a pressure left in the circuit, or another
+// transducer.
+PressureZeroAnswer MachineControl::zeroPressure() {
+  PressureZeroAnswer answer = {};
+  answer.bar = pressure_.bar();
+  answer.before = pressure_.zeroRatio();
+  answer.ratio = answer.before + answer.bar * (PRESSURE_SPAN_RATIO / PRESSURE_FULL_SCALE_BAR);
+  answer.accepted = answer.ratio >= PRESSURE_ZERO_MIN_RATIO && answer.ratio <= PRESSURE_ZERO_MAX_RATIO;
+
+  if (answer.accepted) {
+    pressure_.setZeroRatio(answer.ratio);
+    answer.stored = store_.savePressureZero(answer.ratio);
+  }
+  return answer;
 }
 
 // Console line b: the line of the transducer, then the pressure of the OPV kept by "c opv [count] save" (shown only, nothing uses it)

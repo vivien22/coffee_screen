@@ -92,9 +92,7 @@ class MachineControl : public MachineRequests, public ConsoleRequests, private M
     bool startCalibration(PressureCalibrationStep step, uint32_t now, uint8_t value) override;   // checked again: false = refused
     bool stopCalibration(const char *why) override;   // true if one was running (stopped)
     bool openValve(bool open) override;   // checked again: false = refused (closing is always accepted)
-    float pressureBar() override { return pressure_.bar(); }
-    float pressureZero() override { return pressure_.zeroRatio(); }
-    void setPressureZero(float ratio) override;
+    PressureZeroAnswer zeroPressure() override;
     void pressureStatus(char *text, size_t size) override;   // with the pressure of the OPV that is stored
     void probeDiagnosis(char *text, size_t size) override { temperature_.takeDiagnosis(text, size); }
     bool probeOutOfRangeLine(uint8_t index, char *text, size_t size) override { return temperature_.outOfRangeLine(index, text, size); }
