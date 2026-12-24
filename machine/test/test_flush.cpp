@@ -72,7 +72,7 @@ int main(){
     float last=before; bool back=false;
     for(t=1050;t<60000;t+=50){ f.vol=(t-1000)/1000.0f*5; e.update(t,40); if(!e.isActive()) break;   // the counters restarted
       const float p=e.onDemandProgress(t); if(p<last-0.001f) back=true; last=p; }
-    CHECK(!back && last>0.97f && e.completed());
+    CHECK(!back && last>0.97f && e.state()==EXTRACTION_FINISHED && e.endReason()==END_NONE);   // its own end, nothing interrupted it
     CHECK(e.volumeMl()>=59 && e.volumeMl()<=60 && t>=12000 && t<=12200);   // 60 ml in all: 5 of the flush, 55 after it
     CHECK(e.durationSeconds()>=12 && e.durationSeconds()<=13); }
   // ---- the warm up without water: the no-water error, then nothing starts

@@ -206,10 +206,6 @@ class ExtractionController {
     bool isFlush() const { return state_ == EXTRACTION_FLUSHING; }
     bool isWarming() const { return state_ == EXTRACTION_WARMING; }
 
-    // The last thing that ran (extraction, flush or warm up) went to its own end: target volume, time or water reached. False when it was
-    // interrupted (a push, no water, maximum time, dimmer): the progress arc is then erased at once.
-    bool completed() const { return outcome_.completed; }   // read by the tests only
-
     // Values of the current (or last) extraction, final from the end of RUNNING. The duration is
     // counted from the push that started the extraction, so it includes the pre-infusion.
     uint16_t volumeTenths() const { return outcome_.tenths(); }   // the volume in the cup, or its weight (weighed())
@@ -263,9 +259,6 @@ class ExtractionController {
     // True while the water that comes after a stop is being measured (STOP_SETTLE_MS): the final volume is not known yet
     bool settlePending() const { return cup_.source().settlePending(); }
     uint32_t settleMs() const { return cup_.source().settleMs(); }   // how long it is measured, by the source of this extraction
-    // True once when that measure is over and volumeMl() / netVolumeMl() have been brought to the final values (for the tests: the
-    // screen sees it in the snapshot, by the end of settlePending(), see ScreenFeed)
-    bool takeSettled() { const bool was = outcome_.settled; outcome_.settled = false; return was; }   // read by the tests only
 
     // In - Out at the end of the extraction (final like volumeMl()), and whether this extraction can be
     // used to correct the loss: an AUTO extraction ended normally (finish()) that gave at least

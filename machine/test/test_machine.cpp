@@ -237,7 +237,7 @@ static void noWater(){
   CHECK(m.snapshot().durationSeconds>=pausedDuration+2 && m.snapshot().durationSeconds<=pausedDuration+4);   // the pause is not counted
   // the water comes: up to the target volume, as usual
   for(int i=0;i<600 && m.snapshot().active;i++){ t+=100; flowOf(m).in+=0.3f; m.update(); }
-  CHECK(!m.snapshot().active && extractionOf(m).endReason()==END_TARGET && extractionOf(m).completed());
+  CHECK(!m.snapshot().active && extractionOf(m).endReason()==END_TARGET);
   for(int i=0;i<40;i++){ t+=100; m.update(); }   // settled: a normal one would offer CAL now
   CHECK(extractionOf(m).degraded() && !editor(m).calibrationAvailable());
   // no water again, then the start button pushed twice: the second push ends it, as during any extraction
@@ -615,7 +615,7 @@ static void water(){
   pressStart(m); for(int i=0;i<30;i++){ t+=100; m.update(); } CHECK(resultShown(m) && arcWanted(screenOf(m))==0);   // interrupted: no arc
   // an extraction that reaches its target: its arc goes at once, the result stays without it (also once the last water is counted)
   pressStart(m); t0=t; for(int i=0;i<900 && extractionOf(m).isActive();i++){ t+=100; flowOf(m).in=(t-t0)*0.003f; m.update(); }
-  t+=100; m.update(); CHECK(extractionOf(m).completed() && resultShown(m) && arcWanted(screenOf(m))==0);
+  t+=100; m.update(); CHECK(extractionOf(m).endReason()==END_TARGET && resultShown(m) && arcWanted(screenOf(m))==0);
   for(int i=0;i<30;i++){ t+=100; flowOf(m).in=flowOf(m).in+0.05f; m.update(); } CHECK(resultShown(m) && arcWanted(screenOf(m))==0);
   // a flush over that result: its own arc, none afterwards
   pushSelect(m,PUSH_SHORT); for(int i=0;i<15;i++){ t+=100; m.update(); } CHECK(arcWanted(screenOf(m))>0);

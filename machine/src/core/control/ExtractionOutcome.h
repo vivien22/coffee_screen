@@ -27,13 +27,10 @@ struct ExtractionOutcome {
   uint8_t endPhase = 0;
 
   bool finishedNormally = false;  // it ended in its main phase, on the target volume or by the user (finish())
-  bool completed = false;         // what ran last (extraction, flush or warm up) went to its own end, not interrupted
   bool degraded = false;          // it had a pause for lack of water or an "Auto" pre-infusion at its timeout
   bool settleCut = false;         // a flush started before the water after the stop was counted
-  bool settled = false;           // the water after the stop is counted (given once to whoever asks)
 
-  // A new extraction starts. The phase of the last end and `settled` are LEFT as they are: the first is written with the next
-  // reason; the second is given once to whoever asks, and one that nobody took stays true across the start.
+  // A new extraction starts. The phase of the last end is LEFT as it is: it is written with the next reason.
   void begin() {
     volumeMl = 0.0f;
     durationSeconds = 0;
@@ -41,7 +38,6 @@ struct ExtractionOutcome {
     finalInMl = finalOutMl = 0.0f;
     endReason = END_NONE;
     finishedNormally = false;
-    completed = false;
     degraded = false;
     settleCut = false;
   }
