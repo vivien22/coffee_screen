@@ -1084,7 +1084,8 @@ function checkProfile(p, known = []) {
     keys(at, target, "target");
     if (!Object.hasOwn(TARGET_TYPES, target.type)) error(at, `the condition "${target.type}" is not supported`);
     if (target.type === "resistance") {
-      if ((target.operator ?? "gte") !== "gte" || (target.value ?? 0) !== 0) error(at, "this condition takes no operator and no value");
+      const { operator = "gte", value = 0 } = target;
+      if (operator !== "gte" || value !== 0) error(at, "this condition takes no operator and no value");
       if (repeated) warn(at, "a second condition of the same kind is not read by the machine");
       return;
     }

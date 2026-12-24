@@ -130,6 +130,7 @@ const REFUSED = {
   "the puck resists in the extraction": (p) => { p.phases[1].targets.push({ type: "resistance" }); },
   "the puck resists, pump off": (p) => { resists(p); p.phases[0].pump = 0; },
   "the puck resists at a value": (p) => resists(p, { operator: "gte", value: 2 }),
+  "the puck resists, an emptied value": (p) => resists(p, { value: null }),
   "the puck resists at most": (p) => resists(p, { operator: "lte" }),
   "the puck resists or a volume, settings of the menu": (p) => { resists(p); p.phases[0].targets.push({ type: "pumped", operator: "gte", value: 30 }); p.menu = true; },
   "unknown ramp": (p) => { p.phases[0].transition.type = "cubic"; },
