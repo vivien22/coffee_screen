@@ -201,7 +201,7 @@ button.icon { border: 0; background: none; padding: 4px 9px; color: var(--muted)
       <ol>
         <li>Put the file in <code>machine/docs/profiles/</code>.</li>
         <li>In <code>machine/</code>, run <code>tools/profile_to_header.py</code> with every JSON of that folder (the command is in its header): it writes <code>src/common/model/Profiles.h</code>.</li>
-        <li>A new profile: add its id and its slot to <code>test/test_profile_slots.cpp</code> (it also takes a slot without a profile as an example: if it is the new one, use another number there). The tests that count the profiles or their places in the menu expect one more too (<code>test_profile_menu</code>, <code>test_profile_run</code>, <code>test_constant_flow</code>), and <code>tools/mapping/flash_map.sh</code> draws the map of the data flash again.</li>
+        <li>A new profile: add its id and its slot to <code>test/test_profile_slots.cpp</code> (it also takes a slot without a profile as an example: if it is the new one, use another number there). The tests that count the profiles or their places in the menu expect one more too (<code>test_profile_menu</code>, <code>test_profile_run</code>, <code>test_constant_flow</code>, <code>test_machine</code>), and <code>tools/mapping/flash_map.sh</code> draws the map of the data flash again.</li>
         <li>At the root, run <code>sh tools/check.sh</code>, then flash the machine.</li>
       </ol>
       <p><b>Chart.</b> Every phase at its longest. Dashed end with ◂: it may end earlier, on a condition. "no limit": no duration, drawn with 30 s. Dashed line: a limit. A ramp from the measured value starts from a guess of it.</p>
