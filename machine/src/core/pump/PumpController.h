@@ -94,13 +94,15 @@ class PumpController {
 
     void setPump(uint8_t level);   // the SSR is on for any level above 0; never after lock()
     void setValve(bool open);
-    // The lower of this level and the one that holds the pressure limit of the command (if it has one and the pressure is valid)
-    uint8_t limitPressure(uint8_t level, const PumpCommand &command, const PumpMeasures &measures, float dtSeconds);
+    // The level that holds the pressure limit of the command; full without a limit, or without a pressure that can be trusted
+    uint8_t levelOfPressureLimit(const PumpCommand &command, const PumpMeasures &measures, float dtSeconds);
+    // A step of a pump that holds a flow (every mode but PUMP_HOLD_PRESSURE): its level, the pressure limit apart. mayClimb: see FlowLimit
+    uint8_t stepFlow(const PumpCommand &command, const PumpMeasures &measures, uint32_t now, bool mayClimb);
     // PUMP_HOLD_MEASURED_FLOW: the flow it holds, from what the phase before held, and the water that is compared with it
     void takeMeasuredFlow();
     float measuredFlowWaterMl(const PumpMeasures &measures) const { return previousHold_.held() ? measures.netMl : measures.inMl; }
     // A step of PUMP_HOLD_CONSTANT_FLOW: full pump, the measure, then the ceiling. Returns the level of the pump.
-    uint8_t stepConstantFlow(const PumpCommand &command, float netMl, uint32_t now);
+    uint8_t stepConstantFlow(const PumpCommand &command, float netMl, uint32_t now, bool mayClimb);
 
     DigitalOutput pump_;                // the SSR of the pump, active high
     DigitalOutput valve_;               // the relay of the 3-way valve, active high

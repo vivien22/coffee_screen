@@ -143,20 +143,11 @@ void PumpController::step(const PumpCommand &command, const PumpMeasures &measur
   lastControlAt_ = now;
 
   uint8_t level;
-  if (command.mode == PUMP_HOLD_CONSTANT_FLOW) {
-    level = limitPressure(stepConstantFlow(command, measures.netMl, now), command, measures, dt);
-  } else if (command.mode == PUMP_HOLD_FLOW) {
-    lastFlowSetpoint_ = command.setpoint;
-    flowLimit_.setLimit(command.setpoint);
-    level = limitPressure(flowLimit_.tick(now, measures.inMl), command, measures, dt);
-  } else if (command.mode == PUMP_HOLD_MEASURED_FLOW) {
-    lastFlowSetpoint_ = constantFlowMlPerS_;
-    // The pressure limit is where the puck was held: a puck that tightens meets it at once. While it is the lower of the two, the level of
-    // the flow does not climb, or the flow would stay over the one held for a long time when the puck opens. Not for the default flow,
-    // regulated as a FLOW pump.
-    const uint8_t pressureLevel = limitPressure(PUMP_LEVEL_FULL, command, measures, dt);
-    const bool mayClimb = !previousHold_.held() || pressureLevel >= flowLimit_.level();
-    const uint8_t flowLevel = flowLimit_.tick(now, measuredFlowWaterMl(measures), mayClimb);
+  if (command.mode != PUMP_HOLD_PRESSURE) {
+    // The lower of the level that holds the pressure limit and the one that holds the flow. While the first is the lower, the second does not
+    // climb behind it: when the puck opens, the flow would stay over the one asked for a long time.
+    const uint8_t pressureLevel = levelOfPressureLimit(command, measures, dt);
+    const uint8_t flowLevel = stepFlow(command, measures, now, pressureLevel >= flowLimit_.level());
     level = flowLevel < pressureLevel ? flowLevel : pressureLevel;
   } else {
     lastPressureSetpoint_ = command.setpoint;
@@ -181,13 +172,24 @@ void PumpController::step(const PumpCommand &command, const PumpMeasures &measur
 }
 
 // The pressure controller is here a ceiling that climbs to 100 % under the limit.
-uint8_t PumpController::limitPressure(uint8_t level, const PumpCommand &command, const PumpMeasures &measures, float dtSeconds) {
+uint8_t PumpController::levelOfPressureLimit(const PumpCommand &command, const PumpMeasures &measures, float dtSeconds) {
   if (command.pressureLimit <= 0.0f || !measures.pressureValid) {
-    return level;
+    return PUMP_LEVEL_FULL;
   }
-  const uint8_t pressureLevel =
-    pumpLevelOfDrive(pressureControl_.step(command.pressureLimit, measures.pressureBar, measures.pressureRate, dtSeconds));
-  return pressureLevel < level ? pressureLevel : level;
+  return pumpLevelOfDrive(pressureControl_.step(command.pressureLimit, measures.pressureBar, measures.pressureRate, dtSeconds));
+}
+
+uint8_t PumpController::stepFlow(const PumpCommand &command, const PumpMeasures &measures, uint32_t now, bool mayClimb) {
+  if (command.mode == PUMP_HOLD_CONSTANT_FLOW) {
+    return stepConstantFlow(command, measures.netMl, now, mayClimb);
+  }
+  if (command.mode == PUMP_HOLD_MEASURED_FLOW) {
+    lastFlowSetpoint_ = constantFlowMlPerS_;
+    return flowLimit_.tick(now, measuredFlowWaterMl(measures), mayClimb);
+  }
+  lastFlowSetpoint_ = command.setpoint;
+  flowLimit_.setLimit(command.setpoint);
+  return flowLimit_.tick(now, measures.inMl, mayClimb);
 }
 
 // A constant flow (the "Constant Flow" profile, asked by the user 2026-12-08). The flow through the puck is In - Out: the water that
@@ -196,9 +198,9 @@ uint8_t PumpController::limitPressure(uint8_t level, const PumpCommand &command,
 // straight to CONSTANT_FLOW_START_LEVEL (above it the level hardly changes the flow) and the measured flow is a
 // ceiling held by FlowLimit on In - Out: when the puck erodes and resists less, the flow would rise and the level of the pump is lowered
 // (the pressure drops, the OPV closes first); under it the level climbs back up to 100 %.
-uint8_t PumpController::stepConstantFlow(const PumpCommand &command, float netMl, uint32_t now) {
+uint8_t PumpController::stepConstantFlow(const PumpCommand &command, float netMl, uint32_t now, bool mayClimb) {
   if (constantFlowMlPerS_ > 0.0f) {
-    return flowLimit_.tick(now, netMl);
+    return flowLimit_.tick(now, netMl, mayClimb);
   }
 
   if ((uint32_t)(command.phaseMs - constantFlowSettleFromMs_) < CONSTANT_FLOW_SETTLE_MS) {
