@@ -61,15 +61,22 @@ static uint16_t level(uint16_t fg, int level) {
 // edge the eye sees is at half opacity: some letters have a last column at 1 / 15 (the "E" of PRE), which nobody sees.
 struct Columns { int first, last; };
 static Columns columnsOf(uint16_t color, int opacity) {
+  // It is called tens of thousands of times: the colors are computed once per call, a pixel like the one before it has the same answer, and
+  // a row is read only outside the columns already found
+  uint16_t levels[16];
+  for (int l = opacity; l < 16; l++) levels[l] = level(color, l);
+  const auto isLevel = [&](uint16_t pixel) { return std::find(levels + opacity, levels + 16, pixel) != levels + 16; };
+  uint16_t before = COLOR_BG;
+  bool answer = isLevel(before);
+  const auto isInk = [&](int x, int y) {
+    const uint16_t pixel = frameBuffer[y * 240 + x];
+    if (pixel != before) { before = pixel; answer = isLevel(pixel); }
+    return answer;
+  };
   Columns columns = {240, -1};
   for (int y = VOLUME_ZONE_Y; y < VOLUME_ZONE_Y + VOLUME_ZONE_HEIGHT; y++) {
-    for (int x = VOLUME_ZONE_X; x < 240; x++) {
-      bool ink = false;
-      for (int l = opacity; l < 16 && !ink; l++) ink = frameBuffer[y * 240 + x] == level(color, l);
-      if (!ink) continue;
-      columns.first = min(columns.first, x);
-      columns.last = max(columns.last, x);
-    }
+    for (int x = VOLUME_ZONE_X; x < columns.first; x++) if (isInk(x, y)) columns.first = x;
+    for (int x = 239; x >= VOLUME_ZONE_X && x > columns.last; x--) if (isInk(x, y)) columns.last = x;
   }
   return columns;
 }
