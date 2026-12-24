@@ -179,6 +179,9 @@ Extraction
   do not correct the loss. The same for one stopped by hand before the main phase (in the pre-infusion or its wait).
 - The target reached during the pre-infusion or its wait ends the extraction there (`TARGET`, by the rule of the main phase); it learns no
   stop delay, offers no CAL and does not correct the loss.
+- The cup of the flow sensors stays at 0 until the pressure has held 1 bar, only WHILE the extraction runs: once it has ended, its result
+  (screen and journal) is In - Out - loss. If 1 bar was never held, that result is an estimate: no CAL, nothing learned, not even the
+  stop delay (`FlowVolume::estimated()`).
 - The flush and the warm up are not part of an extraction. "Manual" and "Time" are profiles, not journalled.
 - The result stays 30 s, no blinking, then the target and 0 s come back. MANUAL: the volume at rest is 0.
 - With the result, the graph of the pressure of that extraction replaces the temperature row: without a fade, with the room of its tail,
