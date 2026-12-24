@@ -156,10 +156,10 @@ class MachineControl : public MachineRequests, public ConsoleRequests, private M
     void calibrateByWeight();     // the scale weighed the cup: the loss (or barloss: learning_) is corrected with the weight, no CAL offered
     void takePressureCurve(bool complete);   // (in takeSnapshot()) complete: the curve has just reached the stop, or the end of its tail
     void updateExtraction(uint32_t now);   // (in updateWater(), not in the steaming mode)
-    void saveSettings() override;   // (MachineModesHost) the settings in force are to be saved (written SETTINGS_SAVE_DELAY_MS after the last change) and the setpoint is applied
+    void saveSettings();       // the settings in force are to be saved (written SETTINGS_SAVE_DELAY_MS after the last change) and the setpoint is applied
     bool tankEmpty() override;   // (MachineModesHost) the sensor of the tank reads 0 %: nothing that needs water starts
     void saveSettingsNow();    // the same, written at once (before an extraction starts)
-    void applySetpoint();      // the temperature setpoint of the mode to the heater
+    void applySetpoint() override;   // (MachineModesHost) the temperature setpoint of the mode to the heater
     void applyCupSettings();   // the loss and the two learning gains of the settings to the cup counter (begin, start, phone)
     void updateCalibration(uint32_t now);        // the pump and the valve of a step of the calibration, its lines
     void storeOpvPressure();                     // the result of "c opv [count] save", if there is one, to the writes that wait

@@ -1027,6 +1027,10 @@ entries: add the new one and mark the old one superseded.
 - **2026-12-24, after a review of the whole architecture.** The control decides the zero of the transducer: `c zero` is ONE request
   (`MachineControl::zeroPressure()`), which answers what the console prints. The console used to compute the ratio and apply its range
   itself. Texts unchanged; a zero the data flash did not take is an `ERR` line, as for the OPV: it was announced as taken.
+- **2026-12-24, same review.** Entering or leaving the steaming mode saves nothing, it applies the setpoint of the mode. The two saves
+  around the change dated from the time when what was being set was in the settings in force: the first kept it, the second applied the
+  setpoint. The interface validates its draft itself now. Same writes, same bytes; what waits behind them no longer waits for the pass
+  of a save without a change.
 
 ## 14. Tried and dropped
 

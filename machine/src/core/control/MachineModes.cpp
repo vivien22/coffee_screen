@@ -46,9 +46,8 @@ void MachineModes::checkSteamTimeout(uint32_t now) {
 // is validated by the interface, which sees the mode start in the same pass (UserInterface::followMachine()).
 void MachineModes::enterSteaming() {
   stopCooldown();
-  m_.host.saveSettings();
   steaming_ = true;
-  m_.host.saveSettings();   // the setpoint of the mode that starts
+  m_.host.applySetpoint();   // the one of the mode that starts
 }
 
 // Back to the brewing through the cooldown: the boiler is at the steaming temperature, far above the brewing one. Cold water goes through it
@@ -60,9 +59,8 @@ void MachineModes::enterSteaming() {
 // same pass, and an action even 1 ms after `now` would look 49 days old (the subtraction wraps): the standby at once.
 void MachineModes::leaveSteaming(uint32_t now) {
   wakeUp();
-  m_.host.saveSettings();
   steaming_ = false;
-  m_.host.saveSettings();   // the brewing setpoint
+  m_.host.applySetpoint();   // the brewing one
   if (m_.host.tankEmpty()) {
     // No water for a cooldown: the boiler cools by itself, the heater being off as long as the probe is too far above the setpoint
     // (HEATER_OVERHEAT_C). The brewing screen comes back at once, its blinking drop says why. No standby right behind it.
