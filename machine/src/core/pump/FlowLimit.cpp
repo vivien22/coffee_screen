@@ -13,13 +13,15 @@ void FlowLimit::begin(float limitMlPerS, uint32_t now, float inMl, float startLe
   inAtWindow_ = inMl;
 }
 
-uint8_t FlowLimit::tick(uint32_t now, float inMl) {
+uint8_t FlowLimit::tick(uint32_t now, float inMl, bool mayClimb) {
   const uint32_t elapsed = now - windowStart_;
   if (elapsed >= FLOW_LIMIT_WINDOW_MS) {
     const float entered = inMl - inAtWindow_;
     if (entered >= 0.0f) {
       flow_ = entered * 1000.0f / (float)elapsed;
-      level_ = clampf(level_ + FLOW_LIMIT_GAIN * (limit_ - flow_), (float)FLOW_LIMIT_MIN_LEVEL, (float)PUMP_LEVEL_FULL);
+      if (mayClimb || flow_ > limit_) {
+        level_ = clampf(level_ + FLOW_LIMIT_GAIN * (limit_ - flow_), (float)FLOW_LIMIT_MIN_LEVEL, (float)PUMP_LEVEL_FULL);
+      }
     }
     windowStart_ = now;
     inAtWindow_ = inMl;

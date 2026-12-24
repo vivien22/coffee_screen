@@ -252,6 +252,34 @@ int main() {
       CHECK(p.constantFlow() == 0.0f && !p.previousHold().held());
     }
 
+    // The pressure limit is the lower of the two: the level of the flow does not climb behind it, not even with the pump at 0, and the pump
+    // is not over it when the limit lets go. Without a pressure there is no limit: it climbs. So does the default flow, as a FLOW pump
+    for (bool ofPuck : {true, false}) {
+      for (float bar : {9.3f, 14.0f, 0.0f}) {   // 0: a pressure that cannot be trusted
+        PumpController p(PUMP, VALVE);
+        p.begin();
+        p.newPhase();
+        const PumpCommand hold = command(PUMP_HOLD_PRESSURE, 9.0f), last = command(PUMP_HOLD_MEASURED_FLOW, 0.0f, 9.0f);
+        PumpMeasures m = measures(ofPuck ? 9.0f : 7.0f);
+        m.netMlPerS = 1.5f;
+        p.beginRegulation(true, hold, m, 0);
+        for (uint32_t now = 50; now <= 5000; now += 50) p.step(hold, m, now);
+        p.run(true, 70);
+        p.newPhase();
+        p.beginRegulation(true, last, m, 5000);
+        CHECK(p.previousHold().held() == ofPuck && p.level() == 70);
+        uint32_t now = 5000;
+        while (now < 9000) p.step(last, measures(bar, bar > 0.0f), now += 50);   // no water at all: far under the flow held
+        if (bar == 14.0f) CHECK(p.level() == 0);
+        const bool climbs = !ofPuck || bar == 0.0f;
+        while (now < 9900) p.step(last, measures(2.0f), now += 50);              // the limit lets go, before the next window of the flow
+        printf("%s, %.1f bar: %u %% once free\n", ofPuck ? "held flow" : "default flow", bar, p.level());
+        CHECK(climbs ? p.level() > 90 : p.level() == 70);
+        while (now < 13000) p.step(last, measures(2.0f), now += 50);
+        CHECK(p.level() > 85);                                                    // free again: it climbs
+      }
+    }
+
     // The end of the hold counts, not its beginning: the pressure that falls, the puck that opens
     PumpController p(PUMP, VALVE);
     p.begin();

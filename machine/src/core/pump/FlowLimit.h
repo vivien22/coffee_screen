@@ -26,7 +26,9 @@ class FlowLimit {
     void setLimit(float limitMlPerS) { limit_ = limitMlPerS; }
 
     // Called on every pass of RUNNING. Returns the level of the pump now (%).
-    uint8_t tick(uint32_t now, float inMl);
+    // mayClimb false: something else holds the pump lower, so a flow under the limit says nothing of this level. It does not climb (it
+    // would have to come all the way back once the pump is free again), but it still comes down.
+    uint8_t tick(uint32_t now, float inMl, bool mayClimb = true);
 
     uint8_t level() const { return (uint8_t)(level_ + 0.5f); }   // the level of the pump (%)
     float measuredFlow() const { return flow_; }                  // the flow In of the last window (ml/s) (read by the tests only)

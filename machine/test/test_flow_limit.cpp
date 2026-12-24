@@ -122,6 +122,15 @@ int main() {
     CHECK(limiter.level() == FLOW_LIMIT_START_LEVEL);
   }
 
+  // 7. something else holds the pump lower (mayClimb false): a flow under the limit does not make the level climb, a flow over it lowers it
+  {
+    FlowLimit limiter;
+    limiter.begin(2.0f, 0, 0.0f, 80.0f);
+    CHECK(limiter.tick(1000, 1.0f, false) == 80);   // 1 ml/s
+    CHECK(limiter.tick(2000, 5.0f, false) == 70);   // 4 ml/s
+    CHECK(limiter.tick(3000, 6.0f, true) == 75);    // 1 ml/s, free again
+  }
+
   if (fails == 0) printf("test_flow_limit: ALL OK\n");
   return fails ? 1 : 0;
 }

@@ -151,7 +151,13 @@ void PumpController::step(const PumpCommand &command, const PumpMeasures &measur
     level = limitPressure(flowLimit_.tick(now, measures.inMl), command, measures, dt);
   } else if (command.mode == PUMP_HOLD_MEASURED_FLOW) {
     lastFlowSetpoint_ = constantFlowMlPerS_;
-    level = limitPressure(flowLimit_.tick(now, measuredFlowWaterMl(measures)), command, measures, dt);
+    // The pressure limit is where the puck was held: a puck that tightens meets it at once. While it is the lower of the two, the level of
+    // the flow does not climb, or the flow would stay over the one held for a long time when the puck opens. Not for the default flow,
+    // regulated as a FLOW pump.
+    const uint8_t pressureLevel = limitPressure(PUMP_LEVEL_FULL, command, measures, dt);
+    const bool mayClimb = !previousHold_.held() || pressureLevel >= flowLimit_.level();
+    const uint8_t flowLevel = flowLimit_.tick(now, measuredFlowWaterMl(measures), mayClimb);
+    level = flowLevel < pressureLevel ? flowLevel : pressureLevel;
   } else {
     lastPressureSetpoint_ = command.setpoint;
     hold_.step(command.setpoint, measures.pressureValid ? measures.pressureBar : 0.0f, measures.netMlPerS, dt);

@@ -310,6 +310,10 @@ entries: add the new one and mark the old one superseded.
   line `HELD FLOW` on the console, the journal and its curves being unchanged.
   NOT validated with coffee: the taste, the length (the fine grinds above are estimated at 39 to 74 s in that phase), the loop of the flow
   limit on 0.5 to 0.9 ml/s, and the 0.5 bar since the OPV was set again (2026-12-23).
+  From the review of 2026-12-24, the fix asked by the user: while the pressure limit of the phase holds the pump lower, the level of the flow
+  does not climb behind it (it may come down). Else a puck that tightens, then opens, got up to 0.6 ml/s more than the flow held, for a long time.
+  Only for the flow of the puck, not for the 2.2 ml/s by default nor for the other profiles. On the made up pucks of `test_held_flow`, the
+  overshoot goes from 0.37 to 0.20 ml/s and from 0.49 to 0.27; what is left is the slowness of the loop. Not validated with coffee.
 - **2026-12-24, decided by the user: the JSON may do more than GaggiMate, but a GaggiMate profile must still be imported.** First use:
   the end condition of the "Auto" pre-infusion can be written in a JSON (`{ "type": "resistance" }`) and chosen in the profile editor.
   It must NOT bring an "Auto" choice into the settings of Adaptive: only `"menu": true` gives a pre-infusion setting, never the targets
