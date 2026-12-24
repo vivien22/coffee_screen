@@ -201,7 +201,7 @@ elif [ -z "$force" ] && [ "$running" = "$version" ] && ! dirty "$version"; then
   echo "ok   R4 already runs $version (not flashed)"
 else
   OTA=$(sed -n 's/.*OTA_PASSWORD *"\(.*\)".*/\1/p' bridge/src/bridge/wifi_secrets.h)
-  reply=$(curl -s -m 120 -u "admin:$OTA" -F firmware=@machine/.pio/build/nano_r4/firmware.bin "http://$BRIDGE/update")
+  reply=$(curl -s -m 120 --anyauth -u "admin:$OTA" -F firmware=@machine/.pio/build/nano_r4/firmware.bin "http://$BRIDGE/update")
   case "$reply" in
     STARTED*)
       # The bridge makes up to 3 tries of less than a minute each. "updating" is false once it has ended, but also before the first
@@ -260,7 +260,7 @@ else
     echo "ok   bridge already keeps this app"
   else
     OTA=$(sed -n 's/.*OTA_PASSWORD *"\(.*\)".*/\1/p' bridge/src/bridge/wifi_secrets.h)
-    reply=$(curl -s -m 300 -u "admin:$OTA" -F "apk=@$apk" "http://$BRIDGE/app")
+    reply=$(curl -s -m 300 --anyauth -u "admin:$OTA" -F "apk=@$apk" "http://$BRIDGE/app")
     case "$reply" in
       "OK $md5") echo "ok   app sent to the bridge (the phone app offers the update)${force:+ (forced)}" ;;
       *) echo "FAIL app to the bridge: $(echo "$reply" | head -1)"; status=1 ;;

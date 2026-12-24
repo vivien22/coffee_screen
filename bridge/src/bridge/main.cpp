@@ -206,6 +206,12 @@ class PieceWebServer : public WebServer {
     size_t _currentClientWrite_P(PGM_P data, size_t length) override {
       return _currentClientWrite(data, length);   // the flash is read like the RAM on the ESP32
     }
+
+  public:
+    // The number given with the last 401 is good for ONE request: an answer caught on the network cannot be sent again
+    void spendNonce() {
+      _snonce = "";
+    }
 };
 static PieceWebServer web(80);
 static char updateText[160] = "none since the start";
@@ -992,6 +998,23 @@ static const char *UPDATE_USER = "admin";
 
 // The core calls the upload handlers for any other body too (its "raw" mode, an empty body included), and web.upload() is then a null
 // reference: reading it restarts the bridge. To ask before web.upload(). The same test as the core's (Parsing.cpp).
+// The routes that write (the R4, the APK) want the user UPDATE_USER and the OTA password, by HTTP Digest: the client proves that it
+// knows the password (a hash of it with a number of the bridge, good once), the password itself never travels. Basic, which sends
+// it as it is, is refused even when right. Only the password is protected: what is sent stays readable on the network.
+static bool passwordProven() {
+  return web.header("Authorization").startsWith("Digest") && web.authenticate(UPDATE_USER, OTA_PASSWORD);
+}
+
+// For the handler that answers the request: asks for the proof (401, with a new number) when it is missing or wrong
+static bool updateAllowed() {
+  const bool proven = passwordProven();
+  web.spendNonce();   // (the pieces of the body are checked before, by passwordProven() alone)
+  if (!proven) {
+    web.requestAuthentication(DIGEST_AUTH);
+  }
+  return proven;
+}
+
 static bool isMultipart() {
   return web.header("Content-Type").startsWith("multipart/");
 }
@@ -1007,7 +1030,7 @@ static void handleUpdateUpload() {
   }
   loopWatch.alive(millis());
   HTTPUpload &upload = web.upload();
-  if (received == nullptr || !web.authenticate(UPDATE_USER, OTA_PASSWORD)) {
+  if (received == nullptr || !passwordProven()) {
     return;
   }
   lastUploadMs = millis() | 1;
@@ -1041,8 +1064,7 @@ static void sendPendingText(int code, const char *format, ...) {
 }
 
 static void handleUpdate() {
-  if (!web.authenticate(UPDATE_USER, OTA_PASSWORD)) {
-    web.requestAuthentication();
+  if (!updateAllowed()) {
     return;
   }
   if (!isMultipart()) {
@@ -1105,8 +1127,7 @@ static void handleUpdate() {
 }
 
 static void handleUpdateCancel() {
-  if (!web.authenticate(UPDATE_USER, OTA_PASSWORD)) {
-    web.requestAuthentication();
+  if (!updateAllowed()) {
     return;
   }
   if (updating) {
@@ -1167,7 +1188,7 @@ static void handleAppUpload() {
   }
   loopWatch.alive(millis());
   HTTPUpload &upload = web.upload();
-  if (!flashReady || updating || !web.authenticate(UPDATE_USER, OTA_PASSWORD)) {
+  if (!flashReady || updating || !passwordProven()) {
     return;
   }
   lastUploadMs = millis() | 1;
@@ -1214,8 +1235,7 @@ static void handleAppUpload() {
 }
 
 static void handleApp() {
-  if (!web.authenticate(UPDATE_USER, OTA_PASSWORD)) {
-    web.requestAuthentication();
+  if (!updateAllowed()) {
     return;
   }
   if (!isMultipart()) {

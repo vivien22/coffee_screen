@@ -253,7 +253,8 @@ bridge was a repository of its own (github.com/vivien22/esp32_bridge, archived) 
   written, the bridge updated, or the bytes of an upload, of the APK download or of any answer (page, journal, log) still pass.
 - **R4 update over the Wi-Fi:** send the `firmware.bin` of the machine (`machine/.pio/build/nano_r4/firmware.bin`), from the page (user
   `admin`, the OTA password) or with
-  `curl -u admin:<OTA password> -F firmware=@.pio/build/nano_r4/firmware.bin http://coffee-screen.local/update`.
+  `curl --anyauth -u admin:<OTA password> -F firmware=@.pio/build/nano_r4/firmware.bin http://coffee-screen.local/update`
+  (HTTP Digest: the password is proven, never sent; `--anyauth` makes curl ask the bridge first, so the file travels twice).
   The file must come as a multipart form (`-F`); any other body (`--data-binary`) is refused with 415, here and on `/app`.
   The bridge checks it is a Nano R4 sketch, restarts the R4 into its bootloader (1200 baud, DTR low) and writes it by DFU
   (`updateR4()` in `lib/UsbCdcHost/src/DfuProtocol.*`): about 10 s (8 s measured before the last checks were added); `/state` follows it (`update`, `updatePercent`, `usb`). It is
