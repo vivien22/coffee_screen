@@ -529,7 +529,8 @@ static void graphAndFades() {
   for (int x = 90; x < 206; x++) for (int y = GRAPH_Y; y < BOTTOM; y++) { line += pixel(x, y) != COLOR_BG; bright += pixel(x, y) == COLOR_TEXT; }
   CHECK(line > 0 && bright == 0);              // coming in
   settle(sc);
-  CHECK(differences(snapshot(), fresh(s)) == 0);
+  const Picture settled = snapshot();          // (taken BEFORE fresh() draws over the same screen: as arguments of one call, fresh() ran first)
+  CHECK(differences(settled, fresh(s)) == 0);
 }
 
 // The name of the profile in use is at the top of the main screen, but over the graph of a past coffee, which has its two lines there
