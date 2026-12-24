@@ -1711,6 +1711,13 @@ budget (`./tools/check_flash.sh`).
 buffer and writes the PNG files of `docs/images` (needs `g++` and Python with Pillow). Run it again after a
 change of the display code or of a font (`tools/display/generate_fonts.py`).
 
+**The orange on the real screen.** `tools/display/color_picker/color_picker.cpp` (`pio run -e color_picker` from `machine/`; `tools/check.sh` does
+not build it) takes the place of the firmware for a moment: on the left the orange of the icons (`COLOR_ICON`), on the right another one, on an
+icon, two tags and a patch. A turn of the encoder changes the value selected (hue, saturation, brightness, backlight), a short push
+selects the next one, a long push goes back to the reference. The number at the bottom is the RGB565 to write in `Layout.h`; each
+change is also a line `COLOR` on the serial. Heater, pump and valve stay off, the data flash is not touched. It goes to the R4 through
+the bridge as `flash_image` does (`curl`, with `.pio/build/color_picker/firmware.bin`); `sh tools/check.sh deploy r4` brings the firmware back.
+
 ---
 
 ## 🧱 Code architecture
@@ -1838,7 +1845,7 @@ src/
 test/                      host tests (run.sh, stubs, mocks)
 tools/                     size and RAM budget (check_flash.sh), layers (check_layers.sh), profiles (profile_to_header.py)
   display/                 screen pictures (render_screens), fonts (generate_fonts), icons and welcome picture (compress_icons, icons_raw.h,
-                           welcome_from_svg)
+                           welcome_from_svg), the orange chosen on the real screen (color_picker, a sketch flashed on the board)
   flow/                    the flow sensors and the pump: sketches flashed on the board (flow_calibration, pump_level), the correction of In
                            (flow_in_correction), the cup counted without the scale (no_scale_estimate)
   journal/                 the journal as a page (journal_view), erased (journal_clear), written back (journal_restore, its data, their generator)
