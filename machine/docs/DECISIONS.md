@@ -129,6 +129,8 @@ entries: add the new one and mark the old one superseded.
 - **2026-12-23, asked by the user: the row no longer blinks while its value is set.** In the edit it is large and steady, exactly as in the
   navigation; the ring alone tells the two apart (parts, or a gauge). Still blinking elsewhere: the drop (no water, tank at 0 %) and the
   tags FLUSH and WARM while the water runs.
+- **2026-12-24, confirmed by the user ("ok"):** the 70 ms wait before the fade in of the row reached in the settings mode
+  (`NAVIGATION_SETTLE_MS`, `UiConfig.h`).
 - **2026-12-23, TRIAL asked by the user ("try without the fade in on the arc").** The part of the parameter reached is lit at once, at the click, at the
   entry and at the end of an edit; the part that is left still fades out, from full brightness. Choice of the assistant: it starts at the
   click, no longer 130 ms after it (that wait was for the row to come up with the new part). To be confirmed, or reverted alone.
@@ -1047,6 +1049,8 @@ entries: add the new one and mark the old one superseded.
   that check what the machine does stay in `test_machine.cpp`. Two stay although they look like the R4: `flashOutsideExtraction` (no write
   while the pump may have to stop is kept on the ESP32) and `journalSentWhileWritten` (a journal read while a line is added gives no
   line twice, whatever sends it).
+- **2026-12-24, decided by the user: uploads and extractions on the ESP32.** No upload (firmware of the ESP32, APK) starts during an
+  extraction, and an upload in progress is DROPPED when the start button is pushed: it can be sent again, and the start is immediate.
 
 ## 14. Tried and dropped
 
