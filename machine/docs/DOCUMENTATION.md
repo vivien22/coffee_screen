@@ -568,6 +568,11 @@ one per profile (4.4 ml at first, then corrected by the scale or by CAL). Withou
 1 bar, the cup is In − Out − loss as before, with the loss of the settings. The journal keeps in `loss` all the water that is not in the
 cup.
 
+While the extraction runs and the pressure, though read, has not held 1 bar, the cup stays at 0 (up to 65 ml of water, with a loss of
+20 ml or more): no number that would go back at 1 bar. **From the stop of the pump** the result is In − Out − loss even if 1 bar was
+never held (a puck that does not resist), then the last drops are added as for any coffee, and the journal keeps that number
+(2026-12-24; it was 0 before). Such a result is an estimate: CAL is not offered, and neither the loss nor the stop delay is corrected.
+
 **The first drop** (`volume/FirstDrop.h`, 2026-12-19, from the study of `tools/first_drop/compte_rendu.md`). The first drop falls a
 fairly constant **delay** after 1 bar (1.7 s of standard deviation on 11 weighed coffees), not after a constant volume. The water pumped
 between 1 bar and that moment changes with the grind and the dose, and a constant loss cannot follow it: once the learned delay is
@@ -950,7 +955,8 @@ down): measured on 100 ml, **2 to 3 ml more** came after the target. So the mach
 - **the delay is learned.** After each extraction that ends in the main phase, the machine keeps measuring for 2 s
   (`STOP_SETTLE_MS`) and compares the water that really came after the stop with what it expected; the delay moves 30 % of the
   way toward the one that would have been right. It is saved in the EEPROM, so the next extractions (and the next days)
-  start from it. Nothing is learned from a weak flow (under 2 ml/s), from the pre-infusion, or when a flush starts inside the
+  start from it. Nothing is learned from a weak flow (under 2 ml/s), from the pre-infusion, from a coffee whose pressure never held 1 bar
+  (see "Water from 1 bar"), or when a flush starts inside the
   2 s;
 - once the 2 s have passed the final volume is brought up to date: the number on the screen is the volume that really
   came, **with** the water of the stop, and so is the one used by CAL.

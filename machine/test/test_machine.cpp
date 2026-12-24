@@ -1254,6 +1254,50 @@ static void targetInPreinfusion(){
   Serial.in.clear(); Serial.out.clear();
   printf("target reached in the pre-infusion: ok\n");
 }
+// A coffee without the scale whose pressure never holds 1 bar (a puck that does not resist): the cup stays at 0 while it runs, and its
+// result is In - Out - loss, on the screen as in the journal; nothing is learned from it. Beside it, 1 bar held late (the count from there)
+// and a machine without the transducer (the count since the start, shown all along, and CAL): as before.
+static void puckNeverFull(){
+  enum { NEVER, LATE, NO_TRANSDUCER };
+  for(int kind=NEVER;kind<=NO_TRANSDUCER;kind++){
+    memset(EEPROM.mem,0xFF,sizeof(EEPROM.mem)); SettingsStore st; st.load();
+    SAVE(st,preinfusion,0); SAVE(st,preinfusionWait,0); SAVE(st,loss,20.0f); SAVE(st,volume,36);
+    pins[PIN_START_BUTTON]=1; pins[PIN_STEAM_SWITCH]=1; Serial.in.clear(); Serial.out.clear(); stubPressureCount=0;
+    CoffeeMachine m; t+=1000; m.begin();
+    auto pass=[&](float ml,float bar){ flowOf(m).in+=ml; flowOf(m).rate=ml*3000;
+      if(kind==NO_TRANSDUCER) step(m,20); else pressureWindows(m,bar,1); };
+    for(int i=0;i<50;i++) pass(0,0.2f);
+    pressStart(m); const uint32_t t0=t; uint16_t shownMost=0, atStop=0;
+    for(int i=0;i<3000 && (i<5 || m.snapshot().active);i++){
+      pass(0.06f,kind==LATE && flowOf(m).in>=30 ? 3.0f : 0.4f);
+      if(m.snapshot().active) shownMost=max(shownMost,m.snapshot().volumeTenths); else atStop=m.snapshot().volumeTenths;
+    }
+    CHECK(!m.snapshot().active && !PUMPON && extractionOf(m).endReason()==END_TARGET && extractionOf(m).endPhase()==EXTRACTION_RUNNING);
+    const float waterAtStop=flowOf(m).in, lossUsed=extractionOf(m).loss();
+    if(kind==LATE) CHECK(lossUsed>32 && lossUsed<37); else CHECK(lossUsed==20);
+    CHECK(fabsf(atStop/10.0f-(waterAtStop-lossUsed))<0.11f && atStop>330 && atStop<=360);   // the value of the formula, from the stop on
+    CHECK(kind==NEVER ? shownMost==0 : shownMost>300);
+    CHECK(waterAtStop<(kind==LATE ? 75 : 57) && t-t0<30000);                                // the pump stops on the target as before
+
+    for(int i=0;i<400;i++) pass(i<50?0.02f:0,0.2f);   // the last drops: 1 ml
+    const uint16_t result=m.snapshot().volumeTenths;
+    CHECK(!m.snapshot().settlePending && result>=atStop+9 && result<=atStop+11);
+    { Journal j; JournalEntry e; CHECK(j.read(0,e) && e.reason==END_TARGET && e.cupTenths==result && e.cal==0); }
+
+    CHECK(calOffered(m)==(kind!=NEVER) && extractionOf(m).calibratable()==(kind!=NEVER));
+    if(kind==NEVER){
+      CHECK(cupOf(m).flowStopDelaySeconds()==STOP_DELAY_DEFAULT_S && inForce(m).loss==20);
+      Settings s=inForce(m); s.loss=10; controlOf(m).settingsValidated(s);   // another loss, a flush: still nothing
+      pushSelect(m,PUSH_SHORT); for(int i=0;i<1000;i++) pass(PUMPON?0.1f:0,0.2f);
+      CHECK(!calOffered(m) && !extractionOf(m).calibratable() && m.snapshot().volumeTenths==result);
+    } else {
+      CHECK(cupOf(m).flowStopDelaySeconds()!=STOP_DELAY_DEFAULT_S);
+    }
+    printf("1 bar %s: shown up to %.1f, %.1f at the stop, result and journal %.1f ml: ok\n",
+           kind==NEVER?"never held":kind==LATE?"held late":"not measured",shownMost/10.0,atStop/10.0,result/10.0);
+  }
+  Serial.in.clear(); Serial.out.clear(); stubPressureCount=0;
+}
 // Overpressure (PRESSURE_MAX_BAR): whatever runs stops for good, the drop blinks as for the no-water error but the start button does not
 // clear it, and it goes to the journal (an AUTO extraction with its own line, anything else with a line of its own)
 static void overpressure(){
@@ -3697,4 +3741,4 @@ static void waterLevel(){
   printf("water level: ok\n");
 }
 
-int main(){ selectButton(); SPI.hook=answer; probeAt(93.0); waterLevel(); scenario(); water(); selectRefused(); autoSave(); noWater(); temperatureError(); startup(); manualMode(); calibration(); flushCutsSettle(); journalDelayBounded(); flashFailureRetried(); flashFailureLongAfterChange(); turnOverResult(); startButton(); journal(); coldBoiler(); remoteSettings(); steaming(); steamTimeout(); steamTimeoutMovingClock(); steamSwitch(); dimmerFaultThenSteam(); flashOutsideExtraction(); flowSensorEveryPass(); stopDelay(); weighed(); handStopBeforeMainPhase(); targetInPreinfusion(); unitAfterResult(true); unitAfterResult(false); weighedArc(); standby(); standbyActivityAhead(); boilerOff(); overpressure(); pauseEndsCurve(false); pauseEndsCurve(true); profiles(); ownValuesAndCycle(); manualAndTime(); pressureCalibration(); calibrationWaterInBoiler(); opvSeries(); valveByHand(); settingsNavigation(); settingsTimeoutMovingClock(); holdArc(); settingsRing(); tare(); startOnTare(); writesBeforeThePump(); calWithdrawnThenValidated(); calWithdrawnValidatedAtNextStart(); weightWithoutOffer(); weightDuringPressureCalibration(); scaleBattery(); regulationGrid(); screenOffNever(); journalNotified(); settledShownThenWritten(); journalKeepsItsSettings(); modesFollowed(); draftAndInForce(); startsSeen(); requestOrder(); gesturesOnSnapshot(); snapshot(); consoleOnSnapshot(); calibrationAtStart(); outputsAndStarts(); journalSentWhileWritten(); resultGraph(); settingsDuringTheDrops(); setpointUnderGraph(); tailGrowsWithItsSamples(); pastCoffees(); onlyCompleteRecalled(); graphWithoutArc(false); graphWithoutArc(true); arcNeverGoesBack(23,-1,0); arcNeverGoesBack(23,12,0); arcNeverGoesBack(12,12,0); arcNeverGoesBack(8,-1,32); zeroNotStored(); dimmerFaultThenWater(PUSH_SHORT); dimmerFaultThenWater(PUSH_DOUBLE); curveEndsWithItsLine(); printf(fails?"%d FAIL\n":"ALL OK\n",fails); return fails!=0; }
+int main(){ selectButton(); SPI.hook=answer; probeAt(93.0); waterLevel(); scenario(); water(); selectRefused(); autoSave(); noWater(); temperatureError(); startup(); manualMode(); calibration(); flushCutsSettle(); journalDelayBounded(); flashFailureRetried(); flashFailureLongAfterChange(); turnOverResult(); startButton(); journal(); coldBoiler(); remoteSettings(); steaming(); steamTimeout(); steamTimeoutMovingClock(); steamSwitch(); dimmerFaultThenSteam(); flashOutsideExtraction(); flowSensorEveryPass(); stopDelay(); weighed(); handStopBeforeMainPhase(); targetInPreinfusion(); puckNeverFull(); unitAfterResult(true); unitAfterResult(false); weighedArc(); standby(); standbyActivityAhead(); boilerOff(); overpressure(); pauseEndsCurve(false); pauseEndsCurve(true); profiles(); ownValuesAndCycle(); manualAndTime(); pressureCalibration(); calibrationWaterInBoiler(); opvSeries(); valveByHand(); settingsNavigation(); settingsTimeoutMovingClock(); holdArc(); settingsRing(); tare(); startOnTare(); writesBeforeThePump(); calWithdrawnThenValidated(); calWithdrawnValidatedAtNextStart(); weightWithoutOffer(); weightDuringPressureCalibration(); scaleBattery(); regulationGrid(); screenOffNever(); journalNotified(); settledShownThenWritten(); journalKeepsItsSettings(); modesFollowed(); draftAndInForce(); startsSeen(); requestOrder(); gesturesOnSnapshot(); snapshot(); consoleOnSnapshot(); calibrationAtStart(); outputsAndStarts(); journalSentWhileWritten(); resultGraph(); settingsDuringTheDrops(); setpointUnderGraph(); tailGrowsWithItsSamples(); pastCoffees(); onlyCompleteRecalled(); graphWithoutArc(false); graphWithoutArc(true); arcNeverGoesBack(23,-1,0); arcNeverGoesBack(23,12,0); arcNeverGoesBack(12,12,0); arcNeverGoesBack(8,-1,32); zeroNotStored(); dimmerFaultThenWater(PUSH_SHORT); dimmerFaultThenWater(PUSH_DOUBLE); curveEndsWithItsLine(); printf(fails?"%d FAIL\n":"ALL OK\n",fails); return fails!=0; }

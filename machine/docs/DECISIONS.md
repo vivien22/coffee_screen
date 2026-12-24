@@ -400,6 +400,11 @@ entries: add the new one and mark the old one superseded.
   after the stop are measured after the main phase only, so its volume was the one at the push: a cup of 11.6 g at the push, 15.6 g in
   the end, moved the loss from 50.0 to 46.4 and put 12 in the `cal` field. Taken as a defect, under the rule that only an extraction
   that reached its main phase teaches something (the stop delay follows it already).
+- **2026-12-24, found by a review, confirmed by a test, decided by the user.** Without the scale, the cup kept at 0 until the pressure has
+  held 1 bar stayed at 0 in the RESULT when it never did (a puck that does not resist): a coffee ended on its target was "0 ml" on the
+  screen and in the journal. The 0 is for the extraction that runs only (no millilitres over an empty cup, no number that goes back); from
+  the stop of the pump the result is In - Out - loss, on the screen as in the journal. The moment the pump stops does not change. Such a
+  coffee teaches nothing: no CAL (already so, its cup being 0), and its stop delay, learned until then, no longer is.
 - **Open points (2026-12-06).** Flow pumps measure In (not In - Out); the stop delay of the scale is shared by all profiles;
   `PUMP_START_LEVEL` 45 is a guess (2026-12-08: the pump starts at 42 % without pressure).
 

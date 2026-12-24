@@ -39,8 +39,9 @@ class CupCounter {
     void watchPuck(uint32_t now, uint32_t elapsedMs, float bar, bool valid);
     // The water of the flow sensors (In - Out), also in a weighed extraction: what the regulation of the pump measures
     float sensorWaterMl() { return flowVolume_.waterMl(); }
-    // A weighed extraction whose result is an estimate (the cup was disturbed at its end): it calibrates nothing
-    bool estimated() const { return weighed() && scaleVolume_.estimated(); }
+    // The result is an estimate: weighed, the cup was disturbed at its end; not weighed, the pressure never said that the puck was full
+    // (FlowVolume::estimated()). It calibrates nothing.
+    bool estimated() const { return weighed() ? scaleVolume_.estimated() : flowVolume_.estimated(); }
 
     // ----- The source of the extraction in progress (or the last one) -----
     // Measured by the scale, to its end: its volume is the weight in the cup. False for an extraction started without the scale, one

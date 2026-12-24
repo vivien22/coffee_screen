@@ -53,7 +53,7 @@ struct ExtractionOutcome {
 
   // This extraction can be used to correct the loss: an AUTO extraction ended normally that gave at least CALIBRATION_MIN_ML.
   // Not a MANUAL one, not one that went on in a degraded way (its loss says nothing of a normal one), not one whose count after the
-  // stop was cut short (a few grams short of the cup), not one whose cup was estimated (the scale disturbed).
+  // stop was cut short (a few grams short of the cup), not one whose cup was estimated (CupCounter::estimated()).
   bool calibratable(bool manual, bool estimated) const {
     return finishedNormally && !manual && !degraded && !settleCut && !estimated && wholeMl() >= CALIBRATION_MIN_ML;
   }

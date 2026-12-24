@@ -9,6 +9,7 @@ void FlowVolume::begin() {
   flow_.startExtraction();
   stopDelay_.cancel();   // a new extraction ends the measure of the previous one
   puckFull_ = pressureRising_ = pressureSeen_ = false;
+  ended_ = estimated_ = false;
   firstDropOn_ = false;   // the extraction says it after begin()
   firstDrop_.begin();
 }
@@ -37,13 +38,20 @@ void FlowVolume::watchPressure(uint32_t elapsedMs, float bar, bool valid) {
 
 void FlowVolume::end() {
   flow_.stopExtraction();
+  ended_ = true;
+  estimated_ = puckInDoubt();   // judged once: the water of a flush or another loss does not change it
+}
+
+bool FlowVolume::puckInDoubt() {
+  return !puckFull_ && pressureSeen_ && lossMl_ >= PUCK_FULL_MIN_ML && waterMl() < PUCK_SHOW_MIN_ML;
 }
 
 // In - Out is the water that stays in the system; the part that does not end in the cup is removed.
 // MANUAL mode: the water that stays in the system, nothing is removed.
 float FlowVolume::cupMl(bool manual) {
-  // Before the puck is full the old count can be a few ml above 0, which the new one would take back: not shown
-  if (!manual && !puckFull_ && pressureSeen_ && lossMl_ >= PUCK_FULL_MIN_ML && waterMl() < PUCK_SHOW_MIN_ML) {
+  // Before the puck is full the old count can be a few ml above 0, which the new one would take back: not shown while the extraction
+  // runs. Once it has ended nothing will take it back: the result is the count there is.
+  if (!manual && !ended_ && puckInDoubt()) {
     return 0;
   }
   const float cup = waterMl() - (manual ? 0.0f : effectiveLossMl());

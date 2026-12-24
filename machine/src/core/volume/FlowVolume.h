@@ -26,6 +26,9 @@ class FlowVolume : public Volume {
     // extraction (its pauses left out), which the first drop counts in.
     void watchPressure(uint32_t elapsedMs, float bar, bool valid);
     bool countedFromPressure() const { return puckFull_; }
+    // The result of the extraction is an estimate: the pressure was read and never held 1 bar, and little water went through. The cup,
+    // kept at 0 until the stop, is then In - Out - loss (cupMl()); it calibrates nothing.
+    bool estimated() const { return estimated_; }
     // The water that was there at 1 bar, moved by the first drop (FirstDrop.h: a puck that took more water before the drop leaves less
     // in the cup)
     float pressureOffsetMl() const { return puckFull_ ? puckFullMl_ - firstDrop_.correctionMl() : 0.0f; }
@@ -61,9 +64,9 @@ class FlowVolume : public Volume {
     void setLossMl(float ml) { lossMl_ = ml; }
 
     float anticipationMl() override { return stopDelay_.anticipationMl(waterRateMlPerSec()); }
-    // Nothing is learned from a weak flow (STOP_LEARN_MIN_ML_PER_S): it is too noisy
+    // Nothing is learned from a weak flow (STOP_LEARN_MIN_ML_PER_S): it is too noisy; nor from an estimate
     void beginSettle(uint32_t now, float waterAtStop, float rateAtStop) override {
-      stopDelay_.beginSettle(now, waterAtStop, rateAtStop, rateAtStop >= STOP_LEARN_MIN_ML_PER_S);
+      stopDelay_.beginSettle(now, waterAtStop, rateAtStop, rateAtStop >= STOP_LEARN_MIN_ML_PER_S && !estimated_);
     }
     void cancelSettle() override { stopDelay_.cancel(); }
     bool settlePending() const override { return stopDelay_.pending(); }
@@ -75,6 +78,9 @@ class FlowVolume : public Volume {
     void setLearningGain(float gain) { stopDelay_.setGain(gain); }   // setting "flowgain"
 
   private:
+    // No sign that the puck is full, though the pressure is read: the count since the start less the loss is not to be trusted yet
+    bool puckInDoubt();
+
     FlowSensor &flow_;
     float lossMl_ = DEFAULT_LOSS_ML;   // water that does not end in the cup (setting)
     StopDelay stopDelay_;
@@ -82,6 +88,8 @@ class FlowVolume : public Volume {
     bool puckFull_ = false;
     bool pressureRising_ = false;   // 1 bar reached, not yet held PUCK_FULL_HOLD_MS
     bool pressureSeen_ = false;     // a pressure that can be trusted was given in this extraction
+    bool ended_ = false;            // the pump has stopped: the cup is a result
+    bool estimated_ = false;        // see estimated()
     float puckFullMl_ = 0.0f;       // the water when it reached 1 bar
     uint32_t pressureRoseAt_ = 0;
     bool firstDropOn_ = false;
