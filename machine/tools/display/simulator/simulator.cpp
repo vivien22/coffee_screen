@@ -10,13 +10,13 @@
 #include "board.h"
 #include "gestures.h"
 #include "pass_cost.h"
+#include "plant.h"
 #include "web_server.h"
 
 #include "src/app/CoffeeMachine.h"
 #include "src/common/config/Config.h"
 #include "src/hw/platform/Platform.h"
 #include "EEPROM.h"
-#include "SPI.h"
 #include "Adafruit_GFX.h"
 
 uint16_t frameBuffer[240 * 240];   // what the stub of the screen draws into
@@ -25,29 +25,6 @@ uint16_t frameBuffer[240 * 240];   // what the stub of the screen draws into
 void platformWatchdogPrepare() {}
 bool platformWatchdogStart() { return true; }
 void platformPulsesBegin() {}
-
-// ---------- The probe ----------
-
-// The register of the MAX31865 for that temperature of the probe (PT100, Callendar-Van Dusen), as the tests make it (MachineRig.h)
-static uint16_t rtdRegister = 0;
-
-static void setProbe(double celsius) {
-  const double ohms = RNOMINAL * (1 + 3.9083e-3 * celsius - 5.775e-7 * celsius * celsius);
-  rtdRegister = (uint16_t)((uint16_t)(ohms / RREF * 32768.0 + 0.5) << 1);
-}
-
-// One byte of the SPI bus: the address of the RTD register, then its two bytes. Every other register reads 0 (no fault).
-static uint8_t probeByte(uint8_t sent) {
-  static int next = -1;
-  if (sent != 0) {
-    next = sent == 0x01 ? 0 : -1;
-    return 0;
-  }
-  if (next < 0) {
-    return 0;
-  }
-  return next++ == 0 ? (uint8_t)(rtdRegister >> 8) : (uint8_t)rtdRegister;
-}
 
 // ---------- The page ----------
 
@@ -71,6 +48,7 @@ static std::string passText(const Pass &pass) {
 static std::string stateText() {
   std::ostringstream json;
   json << "{\"ms\":" << stubNow << ",\"backlight\":" << stubPins[PIN_TFT_BL] << ",\"steam\":" << steamSwitchClosed()
+       << ",\"scale\":" << plantScale() << ",\"water\":" << plantWater() << ",\"plant\":\"" << plantText() << "\""
        << ",\"passes\":" << passCount() << ",\"longest\":" << longestOfTheSecond() / 1000 << ",\"cost\":" << passCostOn()
        << ",\"drawing\":" << passText(lastDrawing()) << ",\"long\":[";
   const char *comma = "";
@@ -84,7 +62,10 @@ static std::string stateText() {
 
 // What the page asks for, one thing in words: a gesture (gestures.h), or
 //   console <line>     to the serial console of the machine (console/SerialConsole.h): "s volume 36" sets the volume
-//   probe <celsius>    the temperature of the probe
+//   scale on|off       the scale is there, or gone
+//   water on|off       the pump finds water, or not
+//   boiler <celsius>   the boiler is at that temperature now
+//   probe <celsius>    the probe stays at that one, whatever the heater does (0: it follows the boiler again)
 //   cost on|off        whether a drawing takes its time (pass_cost.h)
 static bool obey(const std::string &words) {
   const size_t space = words.find(' ');
@@ -95,7 +76,19 @@ static bool obey(const std::string &words) {
     return true;
   }
   if (what == "probe") {
-    setProbe(atof(value.c_str()));
+    plantHoldProbe(atof(value.c_str()));
+    return true;
+  }
+  if (what == "boiler") {
+    plantSetBoiler(atof(value.c_str()));
+    return true;
+  }
+  if (what == "scale") {
+    plantSetScale(value == "on");
+    return true;
+  }
+  if (what == "water") {
+    plantSetWater(value == "on");
     return true;
   }
   if (what == "cost") {
@@ -134,8 +127,7 @@ int main(int argc, char **argv) {
     stubPins[pin] = HIGH;
   }
   memset(EEPROM.mem, 0xFF, sizeof(EEPROM.mem));
-  setProbe(BREWING_TEMPERATURE_MAX);
-  SPI.hook = probeByte;
+  plantBegin();
   stubDelayHook = [](unsigned long ms) { boardSpend(ms * 1000.0); };
 
   if (!startWebServer(atoi(argv[1]), answerPage)) {
@@ -144,7 +136,10 @@ int main(int argc, char **argv) {
   }
 
   boardStart();
-  boardEveryMs(moveHand);
+  boardEveryMs([] {
+    moveHand();
+    plantStep();
+  });
   passCostBegin();
 
   // setup() and loop() of coffee_screen.ino
@@ -155,6 +150,8 @@ int main(int argc, char **argv) {
     passStart();
     machine.update();
     passEnd();
-    Serial.out.clear();   // nobody reads the console
+    plantFollow(machine.snapshot());
+    plantHears(Serial.out);
+    Serial.out.clear();
   }
 }
