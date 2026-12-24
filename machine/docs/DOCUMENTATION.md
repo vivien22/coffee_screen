@@ -204,8 +204,8 @@ first segment and erased with it.
 
 A small **cream dot** sits at the tip of the arc (`ARC_DOT_SIZE` = 7 px, 0 = none; asked by the user 2026-12-24): in the color of the digits, on the
 middle of the ring, with a contour of 1 px in the color of the faint circle that keeps it apart from the lit arc. It is there for all that has a
-progress arc (the extraction, the drops that complete a weighed one, the flush, the warm up, "Time"), from the first step to the full circle, and is erased with the arc.
-The hold of the encoder and the ring of the settings mode have none. When the arc moves, the segments under the old and the new
+progress arc (the extraction, the drops that complete a weighed one, the flush, the warm up, "Time", the hold of the encoder), from the first step to the full circle, and is erased with the arc.
+The gauge of the settings mode has the same one ([below](#the-ring-of-the-settings-mode)); the parts of its navigation have none. When the arc moves, the segments under the old and the new
 place of the dot are drawn again in the same windows (about 135 pixels in 15 windows a step, 27 in 7 without it); nothing is drawn while it does not move.
 
 #### The ring of the settings mode
@@ -219,7 +219,8 @@ In the settings mode the same ring says where the user is (2026-12-23), and it a
 - **Edit**: the whole circle faint, and the arc from 12 o'clock up to the value between its limits (those of the encoder,
   `ParameterEditor::limits()`); it follows each click. The pre-infusion counts in notches: Off is empty, Auto is the first one, then the
   millilitres. The flow limit is empty at 0.0 (none) and full at 8.0 ml/s, CAL has the scale of the volume (0 to 99). The temperature
-  goes from 85 to 100 °C.
+  goes from 85 to 100 °C. The cream dot of the progress arc sits at the tip of the gauge and follows its glide, up and down; at the lowest
+  value the gauge is empty and has no dot, at the highest one the dot is at 12 o'clock.
 
 The parts appear **at once**: at the entry, over the ring filled by the hold of the encoder, at each click of the navigation (two parts
 change) and when an edit ends. The part that is left **fades out**, from lit to faint in `SETTINGS_RING_FADE_MS` (300 ms, fast
@@ -1542,7 +1543,7 @@ and regulation in `Tuning.h`, the gestures, screen durations and animations in `
 | `SETTINGS_RING_FADE_MS` | 300 | The fade out of the part of the ring that is left in the navigation of the settings mode (ms) |
 | `ARC_WAIT_ML_PER_S` | 4.0 | How fast the progress arc goes on during the wait of the pre-infusion (ml of water counted per second of wait) |
 | `ARC_SEGMENTS` / `ARC_SEGMENTS_PER_UPDATE` | 240 / 12 | Steps of the progress arc, and how many are drawn by one `update()` (see [Icons and progress arc](#icons-and-progress-arc)) |
-| `ARC_DOT_SIZE` | 7 | Diameter of the dot at the tip of the progress arc, px (8 at most, the width of the ring; 0 = no dot) |
+| `ARC_DOT_SIZE` | 7 | Diameter of the dot at the tip of the progress arc and of the gauge of the settings mode, px (8 at most, the width of the ring; 0 = no dot) |
 | `ROLL_DURATION_MS` / `FADE_OUT_MS` / `FADE_IN_MS` | 260 / 60 / 550 | Rolling seconds, fade out and fade in of a change of parameter or of mode (0 = instant, see [Fonts and transitions](#fonts-and-transitions)) |
 | `HEATER_WINDOW_MS` | 1000 | The relay of the heater is on for a part of each window (the gains are in `boiler/BoilerModel.h`, generated: see [The regulation of the boiler](#the-regulation-of-the-boiler)) |
 | `HEATER_OVERHEAT_C` | 10 | No heat with the probe this many °C over the setpoint |
@@ -1618,7 +1619,7 @@ mock of the flow sensor in `test/mock`. The Arduino API that all the tests share
 `test_sim_*` tests use a flow simulator (`test/mock/FlowSimulator.h`, the simulated water follows the pump relay).
 
 The progress arc has `test_arc` (the ring between its two radii, each segment at its angle, the same pixels whatever the cuts, a clean erase),
-and its dot `test_arc_progress` (at the tip at every step, the ring drawn step by step equal to a fresh one, none on the hold nor in the settings mode, its cost),
+and its dot `test_arc_progress` (at the tip at every step, the ring drawn step by step equal to a fresh one, also on the hold and on the gauge of the settings mode in both ways, none on the parts, its cost),
 and the ring of the settings mode `test_settings_ring` (the parts and the gap for every count, the gauge of every parameter, the time of
 its glide, the fade out of the part that is left, the whole ring never in the same pass as the rows, and the ring drawn step by step equal to a fresh one).
 The screen animations have their own tests: `test_roll` (the rolling digits), `test_fade` (fade out / fade in of a parameter or of
