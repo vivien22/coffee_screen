@@ -504,7 +504,14 @@ the graph of the result alone, a part of `screen` (without the erasing of the ri
 once before the coffee (it starts the maxima again), the coffee, then `p` ONCE when the last drops are counted (2 s after the stop, 5 s
 with the scale): `graph` is the longest of its drawings, the whole graph at the stop (the steps of its tail are short). `recall` is the longest reading of the data flash for the [past coffees](#the-past-coffees)
 (its second number stays 0.0: never with the pump on), and their drawings count in `graph`: `p`, one turn to the left, `p` gives those of a recall. Through the bridge: `/send?c=p` may end at the line `PERF`; the line `TASKS`
-is then in `/console?since=0`, the last one. A further line says what the temperature probe gave since the previous `p`:
+is then in `/console?since=0`, the last one. The line after it says what the stack and the heap have used of the RAM since the start
+(`src/hw/platform/MemoryUse.h`; `p` does not start it again, only a reboot does):
+`STACK used 2480 B (reserved 1024) | heap 700 B (max 2100, reserved 8192) | free between 6868 B` (the figures are an example). **`free between`
+is the one to watch**: the bytes that neither the stack, which grows down, nor the heap, which grows up, has ever touched. At 0 they
+have met and the memory is corrupted. A stack over its `reserved` is not an error by itself: that number of the linker script limits
+nothing. `heap` is what is allocated now, `max` the highest it has been. It is a record of what HAS happened, not of the worst that can: to read it
+after the gestures that go deep (a coffee up to its graph, a past coffee, a settings change, a journal). The answer to `p` itself uses over 1 KB of
+stack. What ran before `setup()` is not seen. The host tests and the simulator measure nothing and have no such line. A further line says what the temperature probe gave since the previous `p`:
 `PROBE ok | config 0xC1 test 0x00 | 40 readings, 0 faults (bits 0x00), 0 out of range | 93.1 to 93.4 C | last rtd 0x2E4C` (config: the
 register of the MAX31865 read back, 0xC1 = bias, continuous conversion, 50 Hz filter; test: the result of its fault detection of the
 inputs, run at that moment, the next reading of the probe coming 250 ms after it; the raw temperatures, without the offset; the fault bits of the MAX31865: 0x80 RTD high, 0x40 RTD low, 0x20 / 0x10 REFIN-, 0x08 RTDIN-, 0x04 over / under voltage; a

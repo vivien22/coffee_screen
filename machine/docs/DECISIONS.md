@@ -1159,6 +1159,15 @@ entries: add the new one and mark the old one superseded.
   line twice, whatever sends it).
 - **2026-12-24, decided by the user: uploads and extractions on the ESP32.** No upload (firmware of the ESP32, APK) starts during an
   extraction, and an upload in progress is DROPPED when the start button is pushed: it can be sent again, and the start is immediate.
+- **2026-12-24, asked by the user: the stack and the heap are measured on the board** (line `STACK` of the command `p`, `platform/MemoryUse`).
+  Read in the linker script, the map and the disassembly of that day: the 32 KB are 21064 B of static data (all that "RAM" of
+  `check_flash.sh` counts), 8192 B reserved for the heap, 2232 B that nobody has, 1024 B reserved for the stack, 256 B of vectors. The two
+  reserves limit nothing: `_sbrk()` is the one of libnosys, without any limit, and the core turns the monitor of the stack pointer off
+  (`arduino_main()`). The interrupts use the same stack. So a stack over its 1 KB goes into the 2232 B of nobody, then into the end of the 8 KB of the
+  heap, and does harm only when it reaches what `malloc()` has really taken. It is over 1 KB at each drawing of the graph of the result
+  (`drawPressureGraph()` alone has 1424 B on the stack). Static estimates: at most about 2.6 KB for the deepest chain of calls, 3.6 KB
+  with every interrupt nested, for 11.4 KB shared by the stack and the heap. Not measured yet on the machine. Choices of the assistant: a
+  line only when asked, no alarm and no stop.
 
 ## 14. Tried and dropped
 

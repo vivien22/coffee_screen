@@ -2,6 +2,7 @@
 
 #include "SerialConsole.h"
 #include "../core/storage/JournalFormat.h"
+#include "../hw/platform/MemoryUse.h"
 #include "../hw/platform/Perf.h"
 #include "../hw/platform/Platform.h"
 #include "../hw/platform/ConsoleOut.h"
@@ -466,6 +467,9 @@ void SerialConsole::update(const Journal &journal, bool idle, bool journalTurn) 
       char tasks[400];
       perfTakeTaskLine(tasks, sizeof(tasks));   // the longest time of each task of a pass
       consolePrintln((const char *)tasks);
+      if (memoryLine(tasks, sizeof(tasks), platformMemoryUse()) > 0) {   // the same buffer: this answer is itself deep in the stack
+        consolePrintln((const char *)tasks);
+      }
     } else if (command == 'v' || command == 'V') {
       consoleStart(idle);
       consolePrint("VERSION ");

@@ -122,6 +122,10 @@ unsigned char traceRegister = 0;   // the register that a reset does not clear
 void platformTrace(TraceStep step) { traceRegister = (unsigned char)((traceRegister & 0xF0) | step); }
 void platformTraceCommand(TraceCommand command) { traceRegister = (unsigned char)((traceRegister & 0x0F) | (command << 4)); }
 uint8_t platformTraceRead() { return traceRegister; }
+#include "src/hw/platform/MemoryUse.h"
+MemoryUse stubMemory = {};   // not measured on the host: the command p has no line STACK, unless a test fills this
+void platformMemoryPaint() {}
+MemoryUse platformMemoryUse() { return stubMemory; }
 // the ADC of the pressure transducer (platform/Platform.h): a queue of windows that a test may fill (stubPressureWindows)
 PressureWindow stubPressureWindows[16];
 int stubPressureCount = 0;

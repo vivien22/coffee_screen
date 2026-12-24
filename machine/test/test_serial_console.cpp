@@ -11,10 +11,13 @@
 #include "src/core/control/ExtractionController.h"   // the phases of an entry
 #include "src/console/SerialConsole.h"
 #include "src/hw/platform/Perf.h"
+#include "src/hw/platform/MemoryUse.h"
 #include "CurveFlags.h"
 #include "TestSupport.h"
 #include "src/hw/platform/ConsoleOut.h"
 #include "src/Version.h"
+
+extern MemoryUse stubMemory;   // what the board would measure (ArduinoStubs.cpp)
 
 extern unsigned long watchdogKicks;   // ArduinoStubs.cpp
 
@@ -385,6 +388,17 @@ int main() {
     console.update(j);
     CHECK(Serial.out == std::string("VERSION ") + FIRMWARE_VERSION + "\nUPTIME 1 d 1 h 1 min 1 s (90061 s)\n");
     stubNow = before;
+  }
+
+  // ---- the command p on the board: the use of the memory on a line of its own, after TASKS (not measured here otherwise)
+  {
+    stubMemory = {true, 2480, 1024, 700, 2100, 8192, 6868};
+    Serial.out.clear(); Serial.in = "p";
+    console.update(j);
+    const std::string line = "\nSTACK used 2480 B (reserved 1024) | heap 700 B (max 2100, reserved 8192) | free between 6868 B\n";
+    CHECK(Serial.out.find("\nTASKS ") != std::string::npos);
+    CHECK(Serial.out.size() > line.size() && Serial.out.substr(Serial.out.size() - line.size()) == line);
+    stubMemory = {};
   }
 
   // ---- the command p: one line of the performance trace, then the maxima start again
