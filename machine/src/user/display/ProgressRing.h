@@ -11,7 +11,7 @@
   new place are drawn again.
   The settings mode: every slice has the look it should have (settingsLook()), and those that have another one are drawn again. The
   parts appear at once (at a click, just after the first step of the fade of the part that is left; over the ring filled by the hold
-  too) and the ring goes at once with the mode; the gauge grows from 12 o'clock when
+  too); when the mode is left, what is lit fades out and the rest goes at once (leaveSettings()); the gauge grows from 12 o'clock when
   an edit starts, then glides to each new value (SETTINGS_RING_GLIDE_MS).
 
   ScreenController owns it, says what the ring has to show and calls step() on every pass of the usual screen. This class knows nothing
@@ -33,7 +33,7 @@ class ProgressRing {
     void showWaterSent(const DraftView &draft, float netMl, float waitSeconds, float waitTotalSeconds, float lossMl);
     // done goes from 0 to 1. The arc only goes back for a real drop (a new extraction), not for the noise of the sensors.
     void showProgress(float done);
-    // No arc wanted: the end of what ran, or the ring emptied for what starts. Erased by the next step().
+    // No arc wanted: the end of what ran, or the ring emptied for what starts. Erased by the next step(), the fade of leaveSettings() too.
     void clear();
 
     // The hold of the encoder (nothing running): the ring fills with the time held. clearHold() empties it if it still shows the
@@ -53,14 +53,19 @@ class ProgressRing {
     // The edit: the whole circle faint, lit from 12 o'clock up to the value: "part" of SETTINGS_GAUGE_FULL. From 0 when the edit starts.
     void showGauge(uint16_t part);
 
+    // The settings mode is left: what is lit (a part, or the gauge) fades out, as the part that is left by a click but down to the background; the
+    // faint circle and the dot go at once, with its first step. Whatever wants the ring meanwhile ends the fade: clear(), an arc.
+    void leaveSettings();
+
     // What is missing is drawn, at most "most" slices (ARC_SEGMENTS or more: all of it now, no glide). settingsMode: the ring is the one
     // of the settings mode, else the progress arc.
     void step(uint8_t most, bool settingsMode);
     // The next step() changes the whole ring, in one go (erased, another ring in the settings mode): it is long, nothing else is drawn in
     // that pass
     bool changesAtOnce(bool settingsMode) const;
-    // A part fades out (settings mode)
-    bool fading() const { return settingsShown_ && !gauge_ && leftLevel_ > 0; }
+    // A part fades out (settings mode), or what was lit when the mode was left
+    bool fading() const { return settingsShown_ && (leaving_ || !gauge_) && leftLevel_ > 0; }
+    bool leaving() const { return leaving_; }
 
   private:
     friend struct ProgressRingTestAccess;   // the host tests (test/stubs/ScreenControllerTestAccess.h)
@@ -69,6 +74,7 @@ class ProgressRing {
     void fadeLeftPart(uint8_t most);
     void drawChanges(bool settingsMode, bool unlitOnly = false);
     ArcLook settingsLook(uint8_t slice) const;     // what the settings mode wants of a slice
+    ArcLook leavingLook(uint8_t slice) const;      // what the fade of leaveSettings() wants of it
     uint8_t dotWanted(bool settingsMode) const;    // the place of the dot at the tip of the arc or of the gauge, or ARC_NO_DOT
     void forget();                                 // nothing of the ring is on the screen
 
@@ -95,4 +101,5 @@ class ProgressRing {
     uint8_t leftLevel_ = 0;        // ...its brightness, 0 once it is faint...
     uint32_t leftAt_ = 0;          // ...and when it was left
     bool dimFirst_ = false;        // it is still lit on the screen: it is dimmed before the new part is lit
+    bool leaving_ = false;         // the mode is left: leftLevel_ and leftAt_ are those of all that was lit (see leaveSettings())
 };

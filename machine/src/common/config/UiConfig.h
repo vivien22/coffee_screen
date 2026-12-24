@@ -90,7 +90,7 @@
 // The gauge grows from 0 when an edit starts and glides to each new value, in this time whatever the distance (and never more than
 // ARC_SEGMENTS_PER_UPDATE slices in one pass). A proposal, to be tuned by the user on the machine.
 #define SETTINGS_RING_GLIDE_MS           250UL
-// The part of the ring that is left in the navigation of the settings mode fades out in this time, a frame every FADE_FRAME_MS: fast first, slow
+// The part of the ring that is left in the navigation of the settings mode, and what is lit when the mode is left, fade out in this time, a frame every FADE_FRAME_MS: fast first, slow
 // at the end, whose last steps are too small to be seen (it is faint at 180 ms). A proposal, to be tuned by the user on the machine.
 #define SETTINGS_RING_FADE_MS            (FADE_OUT_MS + FADE_IN_MS > 0 ? 300UL : 0UL)
 // The arc does not stop during the wait of the pre-infusion (no water flows then): it goes on as if the water kept coming at this rate (ml/s, about

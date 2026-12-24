@@ -261,6 +261,9 @@ void ScreenController::update(uint32_t now) {
   } else {
     rowDrawn = stepFades(now) || rowDrawn;
   }
+  if (ring_.leaving() && dirty_ != DIRTY_NONE) {
+    rowDrawn = true;   // drawn by render(): the fade of the ring waits for the next pass
+  }
   render(now);
   stepRolls(now);
   if (!rowDrawn) {   // (a row and a frame of the ring: not in the same pass)
@@ -910,7 +913,8 @@ ScreenController::Top ScreenController::topWanted(ActiveParameter active) const 
 void ScreenController::updateTop() {
   const Top wanted = topWanted(shown_);
   if (isGraph(wanted)) {
-    if (graph_.ready() && !fade_[ROW_TEMPERATURE].active) {   // (the row that fades out first is still on the screen)
+    // (the row that fades out first is still on the screen; the graph does not come next to the ring of a mode that is left)
+    if (graph_.ready() && !fade_[ROW_TEMPERATURE].active && !ring_.leaving()) {
       showTop(wanted);
     }
   } else if (wanted != topShown_) {
@@ -1129,7 +1133,7 @@ bool ScreenController::animating() const {
   if (profile_.fading() || (profileScreen_ && profile_.moving())) {
     return true;   // the name of the profile screen is awaited or fades in, its number rolls
   }
-  if (canDraw() && settingsMode_ && ring_.fading()) {
+  if (canDraw() && ring_.fading()) {
     return true;
   }
   for (uint8_t row = 0; row < ROW_COUNT; row++) {
@@ -1256,6 +1260,9 @@ void ScreenController::setSettingsMode(bool on) {
   const RowLook volumeBefore = lookOf(ROW_VOLUME, shown_);
   const RowLook durationBefore = lookOf(ROW_DURATION, shown_);
   settingsMode_ = on;
+  if (!on) {
+    ring_.leaveSettings();
+  }
   // "Time": the digits of the two rows change size with the mode (see timeBeingSet())
   resizeRow(ROW_VOLUME, volumeBefore);
   resizeRow(ROW_DURATION, durationBefore);

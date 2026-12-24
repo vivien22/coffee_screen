@@ -228,7 +228,10 @@ In the settings mode the same ring says where the user is (2026-12-23), and it a
 The parts appear **at once**: at the entry, over the ring filled by the hold of the encoder, at each click of the navigation (two parts
 change) and when an edit ends. The part that is left **fades out**, from lit to faint in `SETTINGS_RING_FADE_MS` (300 ms, fast
 first, slow at the end; the last steps, too small to be seen, are left out: it is over at 180 ms). Its first step is drawn first, and the part reached is lit in
-the next pass, a few ms later: two parts are never at full brightness, not even in the middle of a drawing (asked by the user 2026-12-24). Another click during the fade: that part is faint at once, and the one just left starts its own. Leaving the mode erases the ring at once. The gauge does not fade, it moves: when an edit starts it **grows from 12
+the next pass, a few ms later: two parts are never at full brightness, not even in the middle of a drawing (asked by the user 2026-12-24). Another click during the fade: that part is faint at once, and the one just left starts its own. Leaving the mode, the
+faint circle and the dot go at once, and what is lit (the part, or the gauge) **fades out** to the background with the same curve and duration, over at 180 ms too; the rows
+change meanwhile, never in the pass of a step of that fade, and the graph of a result comes back after it. The start button erases the ring at once: the progress arc needs it. With the
+steam switch the ring goes dark with the whole screen. While the mode is on the gauge does not fade, it moves: when an edit starts it **grows from 12
 o'clock** to the value, then it **glides** from where it is to each new value, always in `SETTINGS_RING_GLIDE_MS` (250 ms) whatever the
 distance, at most `ARC_SEGMENTS_PER_UPDATE` steps per pass. A new value during a glide starts the time again from where the gauge is.
 

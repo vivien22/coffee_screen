@@ -149,6 +149,12 @@ static int arcLength() {
   return -1;
 }
 
+// The first step of the fade of the exit: the faint circle and the dot are gone, nothing is at full brightness, what was lit is dimmed
+static bool onlyLitFades() {
+  const std::string slices = ring();
+  return slices.find_first_of("#-o") == std::string::npos && slices.find('?') != std::string::npos;
+}
+
 // Long enough for the longest glide and for the fade of a part and of a row
 static void settle(ScreenRig &sc) { pass(sc, (NAVIGATION_SETTLE_MS + FADE_OUT_MS + FADE_IN_MS) / 5 + 5); }
 
@@ -279,7 +285,7 @@ int main() {
     CHECK(ring() == before);
   }
 
-  // ---- the entry: the ring filled by the hold becomes the parts in one pass; the exit erases it in one pass, from the parts and from a gauge;
+  // ---- the entry: the ring filled by the hold becomes the parts in one pass; the exit lets what is lit fade out (below);
   // an extraction started from the mode has its arc right after
   {
     ScreenRig sc;
@@ -296,6 +302,8 @@ int main() {
     CHECK(std::count(parts.begin(), parts.end(), ' ') == 7 && std::count(parts.begin(), parts.end(), '#') == 33);
     sc.setSettingsMode(false);
     pass(sc);
+    CHECK(onlyLitFades());
+    settle(sc);
     CHECK(ringPixels() == none);
 
     sc.setSettingsMode(true);
@@ -395,6 +403,62 @@ int main() {
     CHECK(brightness(middleOf(from)) == lit && brightness(middleOf(from + 1)) == faint);
   }
 
+  // ---- the exit (asked and validated by the user 2026-12-24). What is lit fades out alone, step by step, a drawing of the ring never in the
+  // pass of a row; the ring is empty within SETTINGS_RING_FADE_MS. What starts, or the mode entered again, ends the fade at once
+  for (bool editing : {false, true}) {
+    enum After { NOTHING, START, START_LATER, AGAIN };
+    for (After after : {NOTHING, START, START_LATER, AGAIN}) {
+      ScreenRig sc;
+      ready(sc);
+      const std::vector<uint16_t> none = ringPixels();
+      sc.setSettingsMode(true);
+      sc.moveSelection(-1);   // the temperature: the rows change at the exit
+      const auto stay = [&] { for (int i = 0; i < 400; i++) { sc.showSettingsRing(editing); pass(sc); } };
+      stay();
+      const std::vector<uint16_t> inMode = ringPixels();
+      const std::string lit = ring();
+      const size_t middle = editing ? 40 : lit.find('#') + 10;
+      CHECK(lit[middle] == '#');
+
+      const auto level = [&] {
+        const double angle = (middle + 0.5) * 2 * 3.14159265358979 / ARC_SEGMENTS, radius = ARC_OUTER_RADIUS - ARC_WIDTH / 2;
+        return (frameBuffer[(int)floor(120 - radius * cos(angle)) * 240 + (int)floor(120 + radius * sin(angle))] >> 5) & 0x3F;
+      };
+      int before = level(), frames = 0;
+      sc.setSettingsMode(false);
+      sc.selectVolume();
+      if (after == START) {
+        sc.showExtractionStarted();
+        pass(sc);
+        CHECK(ringPixels() == none);
+        continue;
+      }
+
+      const unsigned long start = t;
+      while (ringPixels() != none && t - start < 1000) {
+        const std::vector<uint16_t> text = rowsPixels(), circle = ringPixels();
+        pass(sc);
+        CHECK(level() <= before && !(ringPixels() != circle && rowsPixels() != text));
+        CHECK(ring().find_first_of("#-o") == std::string::npos && (sc.animating() || ringPixels() == none));
+        frames += ringPixels() != circle;
+        before = level();
+        if (after != NOTHING && t - start >= 60) break;
+      }
+      if (after == NOTHING) {
+        CHECK(frames >= 5 && frames <= 11 && t - start >= SETTINGS_RING_FADE_MS / 2 && t - start <= SETTINGS_RING_FADE_MS);
+      } else if (after == START_LATER) {
+        sc.showExtractionStarted();
+        pass(sc);
+        CHECK(ringPixels() == none);
+      } else {
+        sc.setSettingsMode(true);
+        sc.moveSelection(-1);
+        stay();
+        CHECK(ringPixels() == inMode);
+      }
+    }
+  }
+
   // ---- two parts are never at full brightness, at any pixel sent to the screen (asked by the user 2026-12-24), whatever the time between two
   // clicks and their way, also when a click comes between the two passes of the one before
   {
@@ -470,7 +534,7 @@ int main() {
   }
 
   // ---- over a result with its graph: the mode is entered, the temperature reached (its row takes the place of the graph), the mode left. The
-  // ring goes first, the graph never meets it, and the screen ends as it was
+  // ring fades out first, a graph that comes back never meets it, and the screen ends as it was
   for (int steps : {0, -1, 2}) {
     ScreenRig sc;
     ready(sc);
@@ -493,7 +557,7 @@ int main() {
     sc.setSettingsMode(false);
     sc.selectVolume();
     pass(sc);
-    CHECK(ring() == repeated(' ', ARC_SEGMENTS));
+    CHECK(onlyLitFades());
     pass(sc, 400);
     CHECK(rest == std::vector<uint16_t>(frameBuffer, frameBuffer + 240 * 240));
 
@@ -526,11 +590,11 @@ int main() {
         sc.setSettingsMode(mode);
         if (mode) sc.showSettingsRing(editing);
         const std::string before = ring();
-        const std::vector<uint16_t> text = rowsPixels();
+        const std::vector<uint16_t> text = rowsPixels(), circle = ringPixels();
         screenTraffic() = ScreenTraffic();
         pass(sc);
         // (a frame of a cross-fade is of the ring too: with the 3 parts of "Manual" it is two thirds of it)
-        const bool whole = changed(before, ring()) > ARC_SEGMENTS_PER_UPDATE || (mode && !editing && rowsPixels() == text);
+        const bool whole = changed(before, ring()) > ARC_SEGMENTS_PER_UPDATE || (!editing && ringPixels() != circle && rowsPixels() == text);
         long &pixels = whole ? ringPixelsMost : rowsPixelsMost, &windows = whole ? ringWindowsMost : rowsWindowsMost;
         pixels = max(pixels, screenTraffic().pixels);
         windows = max(windows, screenTraffic().windows);
@@ -564,8 +628,9 @@ int main() {
           sc.setSettingsMode(false);
           sc.selectVolume();             // the exit, as UserInterface::leaveSettingsMode()
           passes(sc, 1, false, false);
-          CHECK(ring() == repeated(' ', ARC_SEGMENTS));
+          CHECK(onlyLitFades());
           passes(sc, 60, false, false);
+          CHECK(ring() == repeated(' ', ARC_SEGMENTS));
         }
       }
     }

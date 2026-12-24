@@ -180,6 +180,14 @@ static const Zone &rowOf(ActiveParameter parameter) {
          : parameter == PARAMETER_PREINFUSION_WAIT || parameter == PARAMETER_FLUSH ? DURATION_ROW : VOLUME_ROW;
 }
 
+// The ring around the rows has its own fade when the mode is left: the corners of the zones of the rows reach it
+static Picture insideRing(Picture p) {
+  for (int i = 0; i < 240 * 240; i++) {
+    if (hypot(i % 240 - 119.5, i / 240 - 119.5) > CONTENT_RADIUS) p[i] = COLOR_BG;
+  }
+  return p;
+}
+
 // The fade in of the parameter reached is interrupted, by a turn to another parameter or by the end of the mode: the row left stays as dim
 // as it is until its new look comes, it never shows the old one at full brightness (seen as a flash), not even within a pass
 enum Interruption { BY_A_TURN, BY_THE_ENCODER, BY_THE_START_BUTTON };
@@ -234,7 +242,8 @@ static void fadeInInterrupted(Interruption by) {
       }
       pixelSent() = nullptr;
       for (uint32_t i = 0; i < SETTLED; i++) pass();
-      const Picture last = snapshot();
+      const Picture last = insideRing(snapshot());
+      for (Picture &frame : frames) frame = insideRing(frame);
 
       if (by != BY_A_TURN || rowOf(sc.activeParameter()).y != left.y) {
         interrupted++;
@@ -243,7 +252,7 @@ static void fadeInInterrupted(Interruption by) {
       }
       clearScreen();
       drawNewScreen(sc);
-      for (const Zone &row : {TEMPERATURE_ROW, VOLUME_ROW, DURATION_ROW}) CHECK(sameIn(snapshot(), last, row));
+      for (const Zone &row : {TEMPERATURE_ROW, VOLUME_ROW, DURATION_ROW}) CHECK(sameIn(insideRing(snapshot()), last, row));
       if (by == BY_THE_START_BUTTON) { sc.showReady(); run(sc, SETTLED); }
     }
   }
