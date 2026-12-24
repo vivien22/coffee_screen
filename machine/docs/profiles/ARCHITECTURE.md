@@ -41,7 +41,7 @@ The R4 has no JSON parser: the converter writes C++ tables, and `test/run.sh` ch
 - **Targets:** `pumped` (In - Out since the start of the phase), `volumetric` (in the cup), `pressure`, `flow`, each `gte` or `lte`.
 - **`{ "type": "resistance" }`** (not GaggiMate): the phase ends when the puck resists, as the "Auto" pre-infusion of the menu. No threshold
   in the JSON (it is `PREINFUSION_AUTO_*` of `Tuning.h`); `"operator": "gte"` and `"value": 0` are tolerated. Only in a `preinfusion` phase whose
-  pump runs. With `"menu": true` it makes "Auto" the default of the pre-infusion setting, in place of `pumped` (not both).
+  pump runs, and with a `duration` over 0 (the puck may never resist). With `"menu": true` it makes "Auto" the default of the pre-infusion setting, in place of `pumped` (not both).
 - **Our extensions of the format:** `slot`, `menu`, the pump `constant-flow`, the target `resistance`. A GaggiMate file needs none but the
   `slot`; a file that uses the last two does not load on a GaggiMate.
 - **Ignored:** the `temperature` of the profile and of its phases, the keys that start with `_`, and any key the converter does not know
