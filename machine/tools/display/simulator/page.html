@@ -14,6 +14,10 @@
   button:active, button.on { background: #b86a1c; color: #fff; }
   kbd { background: #2c2c32; border-radius: 4px; padding: 0 5px; }
   p { color: #9a9aa2; }
+  table { border-collapse: collapse; font-variant-numeric: tabular-nums; }
+  th { font-weight: normal; color: #9a9aa2; }
+  th, td { text-align: right; padding: 1px 14px 1px 0; }
+  .late { color: #ff8a5c; }
 </style>
 </head>
 <body>
@@ -28,7 +32,13 @@
   <div class="row"><span>Steam switch</span> <button id="steam">steam</button></div>
   <p>Wheel over the screen or <kbd>&larr;</kbd> <kbd>&rarr;</kbd>: turn. Click on the screen or <kbd>E</kbd>: push of the encoder. <kbd>S</kbd>: select.
      <kbd>Space</kbd>: start / stop. <kbd>T</kbd>: steam switch. A button or a key held is a push held.</p>
+  <div class="row"><span>Drawing time</span> <button id="cost">as on the board (guess)</button></div>
   <div id="clock"></div>
+  <table>
+    <thead><tr><th>at (s)</th><th>pass (ms)</th><th>pixels</th><th>windows</th><th>flash blocks</th></tr></thead>
+    <tbody><tr id="drawing"></tr></tbody>
+    <tbody id="long"></tbody>
+  </table>
 </div>
 <script>
 const SIZE = 240;
@@ -64,6 +74,7 @@ document.querySelectorAll("[data-do]").forEach(button => button.onclick = () => 
 document.querySelectorAll("[data-hold]").forEach(button => button.onpointerdown = () => press(button.dataset.hold));
 screen.onpointerdown = () => press("encoder");
 element("steam").onclick = toggleSteam;
+element("cost").onclick = () => ask(state.cost ? "cost off" : "cost on");
 addEventListener("pointerup", releaseAll);
 addEventListener("blur", releaseAll);   // the release would go to another window
 
@@ -109,11 +120,34 @@ function drawPixels(buffer) {
   context.putImageData(image, 0, 0);
 }
 
+// Over the period of the pump regulation: with the pump on, a step of it would be late
+const LATE_MS = 50;
+
+// A pass: [at (ms), length (ms), pixels, windows, flash blocks]
+function passCells([at, length, pixels, windows, blocks]) {
+  const late = length >= LATE_MS ? ' class="late"' : "";
+  return `<td>${(at / 1000).toFixed(2)}</td><td${late}>${length.toFixed(1)}</td><td>${pixels}</td><td>${windows}</td><td>${blocks}</td>`;
+}
+
+// Passes per second of the board, over a second at least
+let rate = 0, rateFrom = null;
+function followRate() {
+  if (!rateFrom || state.ms < rateFrom.ms) { rateFrom = state; }
+  if (state.ms - rateFrom.ms >= 1000) {
+    rate = (state.passes - rateFrom.passes) * 1000 / (state.ms - rateFrom.ms);
+    rateFrom = state;
+  }
+}
+
 function show() {
   // The PWM is a quantity of light, the colors of the page are not (gamma 2.2)
   screen.style.filter = `brightness(${Math.pow(state.backlight / 255, 1 / 2.2)})`;
   element("steam").classList.toggle("on", !!state.steam);
-  element("clock").textContent = `${(state.ms / 1000).toFixed(1)} s, ${state.passes} passes`;
+  element("cost").classList.toggle("on", !!state.cost);
+  followRate();
+  element("clock").textContent = `${(state.ms / 1000).toFixed(1)} s, ${rate.toFixed(0)} passes per second, the longest ${state.longest.toFixed(1)} ms`;
+  element("drawing").innerHTML = passCells(state.drawing) + "<td>last drawing</td>";
+  element("long").innerHTML = state.long.map(pass => `<tr>${passCells(pass)}<td>long</td></tr>`).join("");
 }
 
 async function follow() {

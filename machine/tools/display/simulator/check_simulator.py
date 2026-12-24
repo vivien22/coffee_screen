@@ -92,6 +92,16 @@ def check_time(simulator):
            % (rate, (after["passes"] - before["passes"]) / seconds))
 
 
+# The ring of the hold, erased when the encoder is let go: the drawing whose time was measured on the board (about 30 ms)
+def check_cost(simulator):
+    simulator.do("encoder down")
+    time.sleep(0.6)
+    simulator.do("encoder up")
+    time.sleep(0.5)
+    rings = [length for _, length, _, windows, _ in simulator.state()["long"] if windows == 462]
+    report(bool(rings) and 28 < rings[0] < 34, "the ring erased in %s ms (guess, about 30 measured)" % (rings[:1] or "?"))
+
+
 def main():
     program, page, folder = sys.argv[1:4]
     simulator = Simulator(program, page)
@@ -119,6 +129,9 @@ def main():
         simulator.do("turn 1")
         expect_picture(simulator, folder, "set-warm", 4)
 
+        simulator.do("encoder short")
+        time.sleep(1)
+        check_cost(simulator)
         check_time(simulator)
     finally:
         simulator.process.kill()   # this process alone

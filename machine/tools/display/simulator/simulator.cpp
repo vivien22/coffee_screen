@@ -9,6 +9,7 @@
 #include <string>
 #include "board.h"
 #include "gestures.h"
+#include "pass_cost.h"
 #include "web_server.h"
 
 #include "src/app/CoffeeMachine.h"
@@ -24,13 +25,6 @@ uint16_t frameBuffer[240 * 240];   // what the stub of the screen draws into
 void platformWatchdogPrepare() {}
 bool platformWatchdogStart() { return true; }
 void platformPulsesBegin() {}
-
-// ---------- Time ----------
-
-// GUESS: a pass of the loop that draws nothing. docs/ARCHITECTURE.md only says "well under 1 ms".
-static const double PASS_MICROS = 400;
-
-static uint32_t passes = 0;
 
 // ---------- The probe ----------
 
@@ -66,17 +60,32 @@ static std::string fileText(const std::string &path) {
   return text.str();
 }
 
+// A pass: when it began (ms), its length (ms), its pixels, windows and blocks of the data flash
+static std::string passText(const Pass &pass) {
+  std::ostringstream json;
+  json << "[" << pass.at << "," << pass.micros / 1000 << "," << pass.pixels << "," << pass.windows << "," << pass.flashBlocks << "]";
+  return json.str();
+}
+
 // The state beside the picture, as JSON
 static std::string stateText() {
-  char text[200];
-  snprintf(text, sizeof(text), "{\"ms\":%lu,\"passes\":%lu,\"backlight\":%d,\"steam\":%d}", stubNow, (unsigned long)passes,
-           stubPins[PIN_TFT_BL], steamSwitchClosed());
-  return text;
+  std::ostringstream json;
+  json << "{\"ms\":" << stubNow << ",\"backlight\":" << stubPins[PIN_TFT_BL] << ",\"steam\":" << steamSwitchClosed()
+       << ",\"passes\":" << passCount() << ",\"longest\":" << longestOfTheSecond() / 1000 << ",\"cost\":" << passCostOn()
+       << ",\"drawing\":" << passText(lastDrawing()) << ",\"long\":[";
+  const char *comma = "";
+  for (const Pass &pass : longPasses()) {
+    json << comma << passText(pass);
+    comma = ",";
+  }
+  json << "]}";
+  return json.str();
 }
 
 // What the page asks for, one thing in words: a gesture (gestures.h), or
 //   console <line>     to the serial console of the machine (console/SerialConsole.h): "s volume 36" sets the volume
 //   probe <celsius>    the temperature of the probe
+//   cost on|off        whether a drawing takes its time (pass_cost.h)
 static bool obey(const std::string &words) {
   const size_t space = words.find(' ');
   const std::string what = words.substr(0, space), value = space == std::string::npos ? "" : words.substr(space + 1);
@@ -87,6 +96,10 @@ static bool obey(const std::string &words) {
   }
   if (what == "probe") {
     setProbe(atof(value.c_str()));
+    return true;
+  }
+  if (what == "cost") {
+    passCostSet(value == "on");
     return true;
   }
   return gesture(words);
@@ -132,15 +145,16 @@ int main(int argc, char **argv) {
 
   boardStart();
   boardEveryMs(moveHand);
+  passCostBegin();
 
   // setup() and loop() of coffee_screen.ino
   std::lock_guard<std::mutex> lock(boardLock);
   static CoffeeMachine machine;
   machine.begin();
   for (;;) {
+    passStart();
     machine.update();
-    passes++;
+    passEnd();
     Serial.out.clear();   // nobody reads the console
-    boardSpend(PASS_MICROS);
   }
 }
