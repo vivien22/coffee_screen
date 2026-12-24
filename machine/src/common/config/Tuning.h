@@ -484,3 +484,10 @@
 // The cause of a start (storage/BootLog.h) is written to the data flash this long after it, not at once: a supply that fails again and
 // again would erase the block of the profile values at every start.
 #define BOOT_LOG_WRITE_DELAY_MS   30000UL
+
+// ---------- Memory ----------
+// The line STACK of the command p (platform/MemoryUse.h) ends with "LOW" when fewer bytes than this were never touched between the stack
+// and the heap. A word on the console and nothing else: no stop, no reset. Why 2000: the deepest chain of calls with every interrupt
+// nested is estimated at 3.6 KB of stack, 1.6 KB more than the 2008 B measured on the board (2026-12-24). Under 2000 that worst case
+// has hardly any room left.
+#define MEMORY_LOW_BYTES   2000

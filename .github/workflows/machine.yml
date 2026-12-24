@@ -67,6 +67,10 @@ jobs:
           LABEL: ${{ matrix.name }}
           # the machine unless the entry of the matrix names another environment
           PIO_ENV: ${{ matrix.env }}
+      # the stack frame of each function, from the files that build has just written
+      - run: ./tools/check_stack.sh
+        env:
+          PIO_ENV: ${{ matrix.env }}
   cppcheck:
     runs-on: ubuntu-latest
     steps:

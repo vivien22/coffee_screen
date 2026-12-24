@@ -513,7 +513,8 @@ is then in `/console?since=0`, the last one. The line after it says what the sta
 (`src/hw/platform/MemoryUse.h`; `p` does not start it again, only a reboot does):
 `STACK used 2480 B (reserved 1024) | heap 700 B (max 2100, reserved 8192) | free between 6868 B` (the figures are an example). **`free between`
 is the one to watch**: the bytes that neither the stack, which grows down, nor the heap, which grows up, has ever touched. At 0 they
-have met and the memory is corrupted. A stack over its `reserved` is not an error by itself: that number of the linker script limits
+have met and the memory is corrupted. Under 2000 B (`MEMORY_LOW_BYTES`, `Tuning.h`) the line ends with ` | LOW`, at 0 with ` | LOW, THEY HAVE MET`:
+a word to be seen, nothing else reacts to it. A stack over its `reserved` is not an error by itself: that number of the linker script limits
 nothing. `heap` is what is allocated now, `max` the highest it has been. It is a record of what HAS happened, not of the worst that can: to read it
 after the gestures that go deep (a coffee up to its graph, a past coffee, a settings change, a journal). The answer to `p` itself uses over 1 KB of
 stack. What ran before `setup()` is not seen. The host tests and the simulator measure nothing and have no such line. A further line says what the temperature probe gave since the previous `p`:

@@ -460,15 +460,14 @@ void SerialConsole::update(const Journal &journal, bool idle, bool journalTurn) 
     } else if (command == 'p' || command == 'P') {
       platformTraceCommand(TRACE_COMMAND_PERF);
       consoleStart(idle);
-      char line[260];
+      char line[400];   // one buffer for the three lines: this answer is itself deep in the stack
       perfTakeLine(line, sizeof(line));   // the maxima start again from here
       perfAsked_ = true;
       consolePrintln((const char *)line);
-      char tasks[400];
-      perfTakeTaskLine(tasks, sizeof(tasks));   // the longest time of each task of a pass
-      consolePrintln((const char *)tasks);
-      if (memoryLine(tasks, sizeof(tasks), platformMemoryUse()) > 0) {   // the same buffer: this answer is itself deep in the stack
-        consolePrintln((const char *)tasks);
+      perfTakeTaskLine(line, sizeof(line));   // the longest time of each task of a pass
+      consolePrintln((const char *)line);
+      if (memoryLine(line, sizeof(line), platformMemoryUse()) > 0) {
+        consolePrintln((const char *)line);
       }
     } else if (command == 'v' || command == 'V') {
       consoleStart(idle);
