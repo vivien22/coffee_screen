@@ -9,7 +9,8 @@ import time
 
 SIZE = 240
 FRAME_BYTES = SIZE * SIZE * 2
-PORT = 8249   # not the one of a simulator that is being used
+# Not the port of a simulator that is being used. TRIALS_PORT gives another one: two runs at once on this PC must not share it
+PORT = int(os.environ.get("TRIALS_PORT", "8249"))
 
 failures = 0
 
