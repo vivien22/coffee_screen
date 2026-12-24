@@ -152,15 +152,6 @@ ProfileJsonValues profileJsonValues(const ShotProfile &profile) {
   return values;
 }
 
-uint16_t profilePressureBar() {
-  for (const ShotProfile *profile : PROFILE_LIST) {
-    if (profile->takesPressure()) {
-      return (uint16_t)(profile->heldPressureBar() + 0.5f);
-    }
-  }
-  return 0;
-}
-
 uint16_t profileTimeSeconds() {
   return PROFILE_TIME.phases[0].durationSeconds;
 }

@@ -18,7 +18,7 @@ static void pass(ExtractionController &e, uint32_t now, float bar, bool valid = 
 }
 
 int main() {
-  // ---- the list, alphabetical, every sensor fitted: Adaptive, Ascaso, Bloom, Const Flow, Flat 6 bar, Manual, Time; an index out of range gives the AUTO profile
+  // ---- the list, alphabetical, every sensor fitted: Adaptive, Ascaso, Bloom, Const Flow, Flat, Manual, Time; an index out of range gives the AUTO profile
   {
     CHECK(profileCount() == 7);
     CHECK(profileStyle(1) == PROFILE_STYLE_VOLUME && profileStyle(0) == PROFILE_STYLE_VOLUME);
@@ -37,9 +37,9 @@ int main() {
     CHECK(adaptive.phases[4].pump.mode == PROFILE_PUMP_FLOW && adaptive.phases[4].pump.pressureBar == 9.0f);   // the pressure limit
     CHECK(strcmp(profileAt(7).id, "current_auto") == 0);
 
-    // "Flat 6 bar" (slot 6): the pump holds 6 bar until the volume; the pre-infusion and the wait are those of the menu, none by default
+    // "Flat" (slot 6, flat_6_bar.json): the pump holds 6 bar until the volume; the pre-infusion and the wait are those of the menu, none by default
     const ShotProfile &flat = profileAt(4);
-    CHECK(strcmp(flat.id, "flat_6_bar") == 0 && strcmp(flat.shortName, "Flat 6 bar") == 0 && flat.slot == 6 && flat.menu == 1);
+    CHECK(strcmp(flat.id, "flat_6_bar") == 0 && strcmp(flat.shortName, "Flat") == 0 && flat.slot == 6 && flat.menu == 1);
     CHECK(flat.requiredSensors() == PROFILE_SENSOR_PRESSURE && profileStyle(4) == PROFILE_STYLE_VOLUME && flat.phaseCount == 3);
     CHECK(flat.phases[2].pump.mode == PROFILE_PUMP_PRESSURE && flat.phases[2].pump.pressureBar == 6.0f && flat.phases[2].durationSeconds == 0);
     CHECK(flat.phases[2].transition == PROFILE_TRANSITION_LINEAR && flat.phases[2].transitionSeconds == 3.0f && flat.phases[2].adaptive);
@@ -56,7 +56,7 @@ int main() {
     CHECK(automatic.phaseCount == 2 && automatic.phases[0].find(PROFILE_TARGET_RESISTANCE) != 0);
 
     // The pressure it holds is a setting (3 to 9 bar), for this profile only: its JSON gives the default
-    CHECK(flat.takesPressure() && flat.heldPressureBar() == 6.0f && profilePressureBar() == 6);
+    CHECK(flat.takesPressure() && flat.heldPressureBar() == 6.0f);
     CHECK(!adaptive.takesPressure() && !bloom.takesPressure() && !profileAt(1).takesPressure() && !profileAt(3).takesPressure());
     CHECK(!profileAt(5).takesPressure() && !profileAt(6).takesPressure());
 

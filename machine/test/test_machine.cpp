@@ -2598,7 +2598,7 @@ static void setpointUnderGraph(){
     if(lastGraph()!=s) printf("%s instead of %s\n",lastGraph().c_str(),s); return lastGraph()==s; };
 
   brew(0,12); CHECK(m.snapshot().pressureCurve.setpoints==nullptr && graphIs(0));   // "Ascaso": the pump at a level, nothing asked
-  brew(6,14); CHECK(graphIs(60) && asked[n/2]==60 && asked[n-1]==0);                // "Flat 6 bar", until the stop
+  brew(6,14); CHECK(graphIs(60) && asked[n/2]==60 && asked[n-1]==0);                // "Flat", until the stop
   brew(1,16); { int from=0; while(from<n && !asked[from]) from++;                   // "Adaptive": a flow, then the ramp to 9 bar
     CHECK(from>2 && from<n && graphIs(90) && asked[from]<90); for(int i=from;i+1<n && asked[i+1];i++) CHECK(asked[i+1]>=asked[i]); }
   // a flush over the result, then the graph again; and the same graph when it is recalled

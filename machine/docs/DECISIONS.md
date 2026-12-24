@@ -256,16 +256,19 @@ entries: add the new one and mark the old one superseded.
   with the user when that profile is made (seven profiles are in the menu today).
 - **2026-12-24, asked by the user.** The pressure "Flat 6 bar" holds is a setting, `pressure`: whole bar, 3 to 9, effective for
   that profile only. Why: the coffee at 6 bar (#255) showed that the scale no longer gets more than In - Out when the pressure does
-  not fall, and a coffee at a low constant pressure is wanted next. Choices made while coding, not asked: it is set from the phone
-  (no row on the screen of the machine, whose layout the user validates); it is ONE value of the machine in the byte that was free
-  after the boiler (as the duration of "Time"), not a ninth byte in the record of each profile, so `SETTINGS_MAGIC` stays; the
-  profile is recognised by its phases (`takesPressure()`), not by a key of its JSON; its name stays "Flat 6 bar" whatever the value.
+  not fall, and a coffee at a low constant pressure is wanted next. Decided by the user the same day: it is a value EACH profile
+  keeps, its byte right after the flow limit in the record of the profile (9 bytes now, `SETTINGS_MAGIC` 0xAA: the settings are
+  carried over with `flash_backup.py`), so that the map stays logical; a first version kept one value for the machine in the free
+  byte after the boiler. The profile is renamed "Flat" (file, id and slot 6 unchanged: the past lines of the journal take the new
+  name). Choices made while coding, not asked: it is set from the phone (no row on the screen of the machine, whose layout the
+  user validates); the profile is recognised by its phases (`takesPressure()`), not by a key of its JSON; a profile that holds no
+  pressure keeps 0.
 - **2026-12-23, asked by the user.** "Flat 6 bar" profile (slot 6, `flat_6_bar.json`): 6 bar held until the volume, with the
   pre-infusion (volume or "Auto") and the wait of the menu, none by default. Why: on the weighed coffees of "Adaptive" the scale gets
   about 0.36 ml/s more than In - Out during the main phase, and the user thinks water stored while the pressure rose comes out as it
   falls (9 to 2.5 bar in that profile); a coffee at a constant pressure tells that from an error that grows with time.
 - **2026-12-08, asked by the user.** EVERY profile keeps its own temperature, volume, pre-infusion, wait, limit, pump level,
-  pre-infusion timeout and loss (EEPROM 8000..8095 by slot); the phone sets any profile (`s @<slot> ...`). A setting a profile does
+  pre-infusion timeout and loss (by slot, in the zone of the settings); the phone sets any profile (`s @<slot> ...`). A setting a profile does
   not use is shown NOWHERE (screen and phone).
 - **2026-12-06, decided by the user.** One learned stop delay per profile (EEPROM 8140, 8 slots; the AUTO profile keeps byte 14
   and the flow limit rule).

@@ -9,14 +9,15 @@
 
   The SETTINGS, what the user set, written only when one is changed (SETTINGS_ADDRESS, 128 bytes):
      +0   the settings of the machine, 8 bytes: [marker][flush][warm][profile: its slot][steaming temperature][duration of "Time"]
-                                               [boiler off][pressure held by "Flat 6 bar"]
+                                               [boiler off][free]
      +8   the settings of the phone, 8 bytes:  [offset][standby][steaming timeout][scale gain][flow gain][screen off][free][checksum]
      +16  the calibrations, 8 bytes:           [zero of the pressure transducer: float][pressure of the OPV: float]
-     +24  the values of each profile, 9 records of 8 bytes by SLOT:
-                                               [temperature][volume][pre-infusion][wait][flow limit][pump][timeout][checksum]
-     +96  the water of the tank, 4 bytes:      [distance full: 1 byte, mm][look of the drop][distance empty: 2 bytes, mm]
+     +24  the values of each profile, 9 records of 9 bytes by SLOT:
+                                               [temperature][volume][pre-infusion][wait][flow limit][pressure held: bar, 0 = none]
+                                               [pump][timeout][checksum]
+     +105 the water of the tank, 4 bytes:     [distance full: 1 byte, mm][look of the drop][distance empty: 2 bytes, mm]
                                                no checksum: a blank or impossible value is its default
-     +100 free (28 bytes)
+     +109 free (19 bytes)
   The marker tells a written zone from a blank or older one: without it the whole zone takes its defaults. Change SETTINGS_MAGIC
   when the layout of the zone changes.
 
@@ -43,7 +44,7 @@
 // ----- The zone of the settings
 static const int MACHINE_SETTINGS_ADDRESS = SETTINGS_ADDRESS;
 static const int MACHINE_SETTINGS_SIZE = 8;
-enum MachineSettingsByte : uint8_t { MACHINE_MARKER, MACHINE_FLUSH, MACHINE_WARM, MACHINE_PROFILE, MACHINE_STEAMING, MACHINE_TIME, MACHINE_BOILER, MACHINE_PRESSURE };
+enum MachineSettingsByte : uint8_t { MACHINE_MARKER, MACHINE_FLUSH, MACHINE_WARM, MACHINE_PROFILE, MACHINE_STEAMING, MACHINE_TIME, MACHINE_BOILER };
 static const int BOILER_ADDRESS = MACHINE_SETTINGS_ADDRESS + MACHINE_BOILER;   // BOILER_OFF there, anything else (blank) = on
 static const uint8_t BOILER_OFF = 0xB0;
 
@@ -56,7 +57,7 @@ static const int PRESSURE_ZERO_ADDRESS = SETTINGS_REMOTE_ADDRESS + SETTINGS_REMO
 static const int OPV_PRESSURE_ADDRESS = PRESSURE_ZERO_ADDRESS + (int)sizeof(float);
 
 static const int PROFILE_VALUES_ADDRESS = OPV_PRESSURE_ADDRESS + (int)sizeof(float);
-static const int PROFILE_RECORD_SIZE = 8;
+static const int PROFILE_RECORD_SIZE = 9;
 static const int WATER_SETTINGS_ADDRESS = PROFILE_VALUES_ADDRESS + PROFILE_SLOTS * PROFILE_RECORD_SIZE;
 static const int WATER_SETTINGS_SIZE = 4;
 static_assert(WATER_SETTINGS_ADDRESS + WATER_SETTINGS_SIZE <= SETTINGS_ADDRESS + SETTINGS_ZONE_SIZE, "the settings fit in their zone");

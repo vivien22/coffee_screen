@@ -124,7 +124,7 @@ the pre-infusion** (Auto or a volume) or its wait, by the same rule as in the ma
 counted: the volume shown is the one at the stop, a little under the target. Mind `DURATION_MAX` (120 s from the push): a long Auto pre-infusion leaves less time for
 the extraction. The journal shows the setting as Off / Auto in the viewer (stored 0 / 51).
 
-**LIMIT** (the profiles that take it: "Ascaso", "Bloom" and "Flat 6 bar"; in the cycle after PRE and WARM) limits the flow of the pump during the main extraction, in ml/s with one decimal: `0.0` means no
+**LIMIT** (the profiles that take it: "Ascaso", "Bloom" and "Flat"; in the cycle after PRE and WARM) limits the flow of the pump during the main extraction, in ml/s with one decimal: `0.0` means no
 limit (the default), then 0.5 to 8.0. It does not apply to the pre-infusion nor to MANUAL. The pressure is not used: the flow of the
 pump is measured by the In sensor every second, and the power of the pump (the level of its dimmer, see "The pump dimmer") is
 corrected to bring it to the limit: it starts at 60 %, goes down when the flow is above the limit, up when it is below, never under 42 %
@@ -388,7 +388,7 @@ comes back fades in as the other rows do.
 
 Under the line, a **grey area** is the **setpoint of the pressure**: what the profile asked for, sample by sample, to see how the machine
 followed it (asked by the user 2026-12-23). It is there only while a phase regulates the pressure: during the ramp and the hold at 9 bar
-of "Adaptive" (its last phase regulates the flow), from the end of the filling to the stop with "Flat 6 bar", never with "Ascaso", "Bloom"
+of "Adaptive" (its last phase regulates the flow), from the end of the filling to the stop with "Flat", never with "Ascaso", "Bloom"
 and "Constant Flow". It is recorded with the curve, nothing is read for it.
 
 The temperature row is kept instead of the graph:
@@ -621,7 +621,7 @@ without a valid record takes the values of its JSON (the layouts of before the r
 | `prepump` | level of the pump dimmer in the pre-infusion, % | 0 (the profile) or 44 to 100 | 0 |
 | `pretimeout` | timeout of the pre-infusion (volume and Auto), s | 5 to 120 | the profile (30) |
 | `flowlimit` | flow limit of the extraction, ml/s | 0 (none) or 0.5 to 8.0 | 0 |
-| `pressure` | pressure held by the main extraction, bar ("Flat 6 bar" only) | 3 to 9 | the profile (6) |
+| `pressure` | pressure held by the main extraction, bar ("Flat" only) | 3 to 9 | the profile (6) |
 | `flush`, `warm` | flush (s), cup warming water (ml) | 1 to 10, 30 to 100 | 5, 60 |
 | `offset` | the probe reads this much above the water at the grouphead, °C | 0 to 15 | 5 |
 | `loss` | water that does not end in the cup, ml | 0 to 200 | 50 |
@@ -1279,7 +1279,7 @@ reaches it), output on **A7**.
 - **The profiles built in** are the JSON files of `docs/profiles/` (GaggiMate format) converted by `tools/profile_to_header.py` into
   `src/common/model/Profiles.h`: `current_auto.json` (the AUTO extraction as before, short name "Ascaso") then `adaptive.json` ("Adaptive": a fill at
   5 ml/s until 1.2 bar, a soak at 2 ml/s until 3.5 bar, a ramp to 9 bar in 3 s from the pressure measured, a hold, then 2.2 ml/s limited
-  at 9 bar until the volume). Then `manual.json` ("Manual"), `time.json` ("Time"), see below, `constant_flow.json` ("Const Flow"), `bloom.json` ("Bloom") and `flat_6_bar.json` ("Flat 6 bar").
+  at 9 bar until the volume). Then `manual.json` ("Manual"), `time.json` ("Time"), see below, `constant_flow.json` ("Const Flow"), `bloom.json` ("Bloom") and `flat_6_bar.json` ("Flat").
 - **What the menu holds** (2026-12-08): the profiles in **alphabetical order** of their short names (sorted by
   `tools/profile_to_header.py`), **only those the machine can run**. Each profile knows the sensors it needs from what its phases do
   (`ShotProfile::requiredSensors()`): the pressure transducer for a pressure pump, limit or target; the Out flow sensor for a constant
@@ -1287,7 +1287,7 @@ reaches it), output on **A7**.
   menu, and comes back by itself with it. The scale never changes the menu (it comes and goes during the day). A chosen profile that
   leaves the menu gives way to "Ascaso"; the lines of the journal keep its name. Test `test_profile_menu`.
 - **Data flash** (2026-12-08): it never holds a place in the menu but the
-  **slot** of the profile (`"slot"` of its JSON: Ascaso 0, Adaptive 1, Manual 2, Time 3, Constant Flow 4, Bloom 5, Flat 6 bar 6; 8 at most, nine profiles): the chosen profile
+  **slot** of the profile (`"slot"` of its JSON: Ascaso 0, Adaptive 1, Manual 2, Time 3, Constant Flow 4, Bloom 5, Flat 6; 8 at most, nine profiles): the chosen profile
   (in the settings of the machine), the learned stop delays and the profile of a journal line. A slot is never changed nor given to another profile.
   Test `test_profile_slots`.
 - **Flow of the pump by level** (measured 2026-12-08 with `tools/flow/pump_level.cpp`, env `pump_level`: valve open, no portafilter, so no
@@ -1307,16 +1307,16 @@ reaches it), output on **A7**.
 - **"Bloom"** (2026-12-08, for light roasts): a gentle pre-infusion (pump at 50 % until 10 ml, 30 s at most), a soak of **30 s** with the
   valve open, then the pump at 100 % up to the volume of the menu. Like every profile it keeps its own values, set on the
   machine and on the phone; those of `bloom.json` are their defaults. Not tried with coffee yet.
-- **"Flat 6 bar"** (2026-12-23, slot 6): the pump is regulated at **6 bar** up to the volume of the menu, the setpoint going from the
+- **"Flat"** (2026-12-23, slot 6, `flat_6_bar.json`; named "Flat 6 bar" until its pressure became a setting): the pump is regulated at **6 bar** up to the volume of the menu, the setpoint going from the
   pressure measured to 6 bar in 3 s; the pressure never decreases as it does in "Adaptive". The pre-infusion (a volume or "Auto") and
   the wait are those of the menu as for "Ascaso"; its default is NO pre-infusion (the pump goes straight to 6 bar), which is also
   the only case where the first drop is counted. A flow limit turns the extraction into a limited flow capped at 6 bar. The
-  pressure is a setting of the phone, `pressure` (2026-12-24): whole bar, 3 to 9, 6 by default; it is listed for this profile only
-  (a profile of the menu whose main extraction regulates a pressure, `ShotProfile::takesPressure()`) and is one value of the
-  machine, kept beside the duration of "Time". The name of the profile does not follow it. Asked by the
+  pressure is a setting of the phone, `pressure` (2026-12-24): whole bar, 3 to 9, 6 by default (its JSON), which replaces the 6 bar
+  above. It is one of the values each profile keeps (its byte follows the flow limit in the record of the profile), used and listed
+  only for a profile of the menu whose main extraction regulates a pressure (`ShotProfile::takesPressure()`): this one. Asked by the
   user to compare the scale with the flow sensors while the pressure does not fall. Not tried with coffee yet. Test `test_profile_run`.
 - **Only what the profile uses is in the settings mode** (2026-12-08): pre-infusion and wait only for "Ascaso", "Const Flow", "Bloom" and
-  "Flat 6 bar", the flow limit only for "Ascaso", "Bloom" and "Flat 6 bar"; the wait only with a pre-infusion; no volume for "Manual".
+  "Flat", the flow limit only for "Ascaso", "Bloom" and "Flat"; the wait only with a pre-infusion; no volume for "Manual".
 - **"Manual" and "Time"** (2026-12-07): no target volume; the pump runs at full power with the valve open while the volume (or the weight
   of the scale) and the time go on, until a push of the start button ("Manual" also stops with an error after `DURATION_MAX`, 120 s).
   "Time" also stops by itself at its duration, the arc around the screen following it. The duration (1 to 120 s, default 30) is shown at

@@ -267,7 +267,7 @@
 #define DEFAULT_FLOW_LIMIT_TENTHS         0      // default: 0 = no limit (0.0 ml/s on the screen), also when the EEPROM is blank
 #define FLOW_LIMIT_MIN_TENTHS             5      // 0.5 ml/s, the lowest limit: the no-flow safety needs 2 ml in 5 s
 #define FLOW_LIMIT_MAX_TENTHS             80     // 8.0 ml/s, the highest limit (the setting goes up in steps of 0.1 ml/s)
-// The pressure a profile holds in its main extraction, when it lets the user choose it (ShotProfile::takesPressure(): "Flat 6 bar"),
+// The pressure a profile holds in its main extraction, when it lets the user choose it (ShotProfile::takesPressure(): "Flat"),
 // in whole bar (asked by the user 2026-12-24). Its default is the pressure of the JSON.
 #define PRESSURE_TARGET_MIN_BAR           3
 #define PRESSURE_TARGET_MAX_BAR           9

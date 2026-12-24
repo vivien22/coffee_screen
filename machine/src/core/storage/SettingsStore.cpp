@@ -9,7 +9,7 @@
 
 // The marker only tells a written zone from a blank or an older one. There is no migration of older layouts: change the value when
 // the layout of the zone changes, the settings then take their defaults once (tools/mapping/flash_backup.py carries them over).
-static const uint8_t SETTINGS_MAGIC = 0xA9;   // 0xA9: the two zones of FlashMap.h
+static const uint8_t SETTINGS_MAGIC = 0xAA;   // 0xAA: the records of the profiles have 9 bytes (the pressure held)
 static const uint8_t LEARNED_SIGNATURE[LEARNED_SIGNATURE_SIZE] = {'L', 'R', 'N', '1'};
 
 static_assert(TEMPERATURE_MAX <= 255 && TIME_MAX_SECONDS <= 255 && STANDBY_MINUTES_MAX <= 255 && PREINFUSION_TIMEOUT_MAX_SECONDS <= 255 &&
@@ -44,15 +44,16 @@ static float readFloat(int address) {
 // ------------------------------------------------------------
 // The settings
 
-// The record of a profile: [temperature][volume][pre-infusion][wait][limit][pump][timeout][checksum]
+// The record of a profile: [temperature][volume][pre-infusion][wait][limit][pressure][pump][timeout][checksum]
 static void packProfile(uint8_t *record, const ProfileValues &values) {
   record[0] = (uint8_t)values.temperature;
   record[1] = (uint8_t)values.volume;
   record[2] = (uint8_t)values.preinfusion;
   record[3] = (uint8_t)values.preinfusionWait;
   record[4] = (uint8_t)values.flowLimit;
-  record[5] = (uint8_t)values.preinfusionPump;
-  record[6] = (uint8_t)values.preinfusionTimeout;
+  record[5] = (uint8_t)values.pressureBar;
+  record[6] = (uint8_t)values.preinfusionPump;
+  record[7] = (uint8_t)values.preinfusionTimeout;
   record[PROFILE_RECORD_SIZE - 1] = checksum(record, PROFILE_RECORD_SIZE);
 }
 
@@ -70,8 +71,13 @@ static bool loadProfile(uint8_t slot, ProfileValues &values, bool learned) {
   values.preinfusion = within(record[2], VALUE_MIN, PREINFUSION_AUTO, standard.preinfusion);
   values.preinfusionWait = within(record[3], VALUE_MIN, PREINFUSION_WAIT_MAX_SECONDS, standard.preinfusionWait);
   values.flowLimit = (record[4] == 0 || (record[4] >= FLOW_LIMIT_MIN_TENTHS && record[4] <= FLOW_LIMIT_MAX_TENTHS)) ? record[4] : standard.flowLimit;
-  values.preinfusionPump = pumpLevel(record[5]);
-  values.preinfusionTimeout = within(record[6], PREINFUSION_TIMEOUT_MIN_SECONDS, PREINFUSION_TIMEOUT_MAX_SECONDS, standard.preinfusionTimeout);
+  // A profile that holds no pressure keeps 0: its default, whatever is written
+  values.pressureBar = within(record[5], PRESSURE_TARGET_MIN_BAR, PRESSURE_TARGET_MAX_BAR, standard.pressureBar);
+  if (standard.pressureBar == 0) {
+    values.pressureBar = 0;
+  }
+  values.preinfusionPump = pumpLevel(record[6]);
+  values.preinfusionTimeout = within(record[7], PREINFUSION_TIMEOUT_MIN_SECONDS, PREINFUSION_TIMEOUT_MAX_SECONDS, standard.preinfusionTimeout);
   values.loss = learned ? readFloat(learnedAddress(slot, LEARNED_LOSS)) : standard.loss;
   if (!(values.loss >= 0.0f && values.loss <= LOSS_MAX_ML)) {   // false for NaN (blank) too
     values.loss = standard.loss;
@@ -126,8 +132,6 @@ Settings SettingsStore::load() const {
   settings.steamingTemperature = within(machine[MACHINE_STEAMING], VALUE_MIN, TEMPERATURE_MAX, DEFAULT_STEAMING_TEMPERATURE);
   settings.timeSeconds = within(machine[MACHINE_TIME], TIME_MIN_SECONDS, TIME_MAX_SECONDS, profileTimeSeconds());
   settings.boiler = machine[MACHINE_BOILER] == BOILER_OFF ? 0 : 1;
-  // Its byte was free, so blank or 0, before the setting existed: the marker of the zone stays the same, such a value is the default
-  settings.pressureBar = within(machine[MACHINE_PRESSURE], PRESSURE_TARGET_MIN_BAR, PRESSURE_TARGET_MAX_BAR, profilePressureBar());
 
   if (written) {
     loadRemote(settings);
@@ -190,7 +194,6 @@ void SettingsStore::write(const Settings &settings, bool freshSettings, bool fre
   machine[MACHINE_PROFILE] = settings.slot();
   machine[MACHINE_STEAMING] = (uint8_t)settings.steamingTemperature;
   machine[MACHINE_TIME] = (uint8_t)settings.timeSeconds;
-  machine[MACHINE_PRESSURE] = (uint8_t)settings.pressureBar;
 
   // The profiles: the one chosen from the fields, the others as kept. The loss of each goes with what the machine learned.
   memcpy(learned, LEARNED_SIGNATURE, sizeof(LEARNED_SIGNATURE));

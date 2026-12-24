@@ -86,13 +86,13 @@ int main(){
     CHECK(e.state()==EXTRACTION_ERROR && PUMP==0 && VALVE==0); }
   // ---- settings
   blankSettings(); SettingsStore st; Settings s=st.load();
-  CHECK(s.flush==DEFAULT_FLUSH_SECONDS && s.warm==DEFAULT_WARM_ML && s.preinfusion==10 && s.preinfusionWait==5 && EEPROM.mem[MACHINE_SETTINGS_ADDRESS]==0xA9);
+  CHECK(s.flush==DEFAULT_FLUSH_SECONDS && s.warm==DEFAULT_WARM_ML && s.preinfusion==10 && s.preinfusionWait==5 && EEPROM.mem[MACHINE_SETTINGS_ADDRESS]==0xAA);
   SAVE(st,flush,8); SAVE(st,preinfusion,2); SAVE(st,warm,100); s=st.load(); CHECK(s.flush==8 && s.preinfusion==2 && s.warm==100);
   EEPROM.mem[MACHINE_SETTINGS_ADDRESS+MACHINE_FLUSH]=0; EEPROM.mem[MACHINE_SETTINGS_ADDRESS+MACHINE_WARM]=0; s=st.load(); CHECK(s.flush==DEFAULT_FLUSH_SECONDS && s.warm==DEFAULT_WARM_ML);   // as the older firmware left them
   EEPROM.mem[MACHINE_SETTINGS_ADDRESS+MACHINE_FLUSH]=200; EEPROM.mem[MACHINE_SETTINGS_ADDRESS+MACHINE_WARM]=200; s=st.load(); CHECK(s.flush==DEFAULT_FLUSH_SECONDS && s.warm==DEFAULT_WARM_ML);
   // unknown magic (there is no migration of another layout): defaults
   blankSettings(); EEPROM.mem[MACHINE_SETTINGS_ADDRESS]=0xA8; EEPROM.mem[MACHINE_SETTINGS_ADDRESS+MACHINE_FLUSH]=7; EEPROM.mem[MACHINE_SETTINGS_ADDRESS+MACHINE_WARM]=90; memset(EEPROM.mem+PROFILE_VALUES_ADDRESS,36,PROFILE_RECORD_SIZE-1); EEPROM.mem[PROFILE_VALUES_ADDRESS+PROFILE_RECORD_SIZE-1]=(uint8_t)~(7*36);   // a valid record of another layout
-  s=st.load(); CHECK(s.temperature==DEFAULT_TEMPERATURE&&s.volume==profileVolumeMl()&&s.preinfusion==profilePreinfusionMl()&&s.preinfusionWait==profileWaitSeconds()&&s.flush==5&&EEPROM.mem[MACHINE_SETTINGS_ADDRESS]==0xA9);
+  s=st.load(); CHECK(s.temperature==DEFAULT_TEMPERATURE&&s.volume==profileVolumeMl()&&s.preinfusion==profilePreinfusionMl()&&s.preinfusionWait==profileWaitSeconds()&&s.flush==5&&EEPROM.mem[MACHINE_SETTINGS_ADDRESS]==0xAA);
   s=st.load(); CHECK(s.temperature==DEFAULT_TEMPERATURE&&s.flush==5);   // stable on the next boot
   SAVE(st,temperature,95); SAVE(st,volume,75); SAVE(st,preinfusion,7); SAVE(st,preinfusionWait,0); SAVE(st,flush,9);
   s=st.load(); CHECK(s.temperature==95&&s.volume==75&&s.preinfusion==7&&s.preinfusionWait==0&&s.flush==9);

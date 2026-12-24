@@ -1,10 +1,10 @@
 {
   "id": "flat_6_bar",
   "slot": 6,
-  "label": "Flat 6 bar",
-  "shortName": "Flat 6 bar",
+  "label": "Flat",
+  "shortName": "Flat",
   "type": "pro",
-  "description": "Extraction à pression constante : la pompe est régulée à 6 bar jusqu'au volume cible, sans pression dégressive. La pré-infusion (volume ou Auto) et l'attente sont celles du menu, comme pour Ascaso ; par défaut il n'y en a pas, la pompe monte directement à 6 bar. Demandé par l'utilisateur le 2026-12-23, pour comparer la balance et les débitmètres quand la pression ne baisse pas.",
+  "description": "Extraction à pression constante : la pompe est régulée à une pression réglable (3 à 9 bar, 6 par défaut : le réglage « pressure ») jusqu'au volume cible, sans pression dégressive. La pré-infusion (volume ou Auto) et l'attente sont celles du menu, comme pour Ascaso ; par défaut il n'y en a pas, la pompe monte directement à cette pression. Demandé par l'utilisateur le 2026-12-23, pour comparer la balance et les débitmètres quand la pression ne baisse pas.",
   "temperature": 93,
   "utility": false,
   "menu": true,

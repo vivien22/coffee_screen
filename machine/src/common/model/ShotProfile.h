@@ -139,7 +139,7 @@ struct ShotProfile {
   }
 
   // The pressure its main extraction holds, when the user may choose it (the setting "pressure", asked by the user 2026-12-24): a
-  // profile that takes the settings of the menu and whose main extraction regulates a pressure ("Flat 6 bar"). 0: not such a profile.
+  // profile that takes the settings of the menu and whose main extraction regulates a pressure ("Flat"). 0: not such a profile.
   // Read from the phases: nothing to declare in the JSON.
   float heldPressureBar() const {
     for (uint8_t i = 0; menu && i < phaseCount; i++) {
@@ -257,6 +257,4 @@ enum ProfileStyle : uint8_t { PROFILE_STYLE_VOLUME, PROFILE_STYLE_MANUAL, PROFIL
 ProfileStyle profileStyle(uint8_t index);
 
 ShotProfile makeTimeProfile(uint16_t seconds);   // the "Time" profile with its duration
-uint16_t profilePressureBar();                   // the pressure of the JSON of the profile that takes one (takesPressure()): the
-                                                 // default of the setting; 0 without such a profile
 uint16_t profileTimeSeconds();                   // the duration of the JSON: the default of the setting

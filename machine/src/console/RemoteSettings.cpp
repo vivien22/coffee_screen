@@ -177,7 +177,7 @@ static int16_t defaultOf(const Settings &settings, const RemoteItem &item) {
   if (item.field == &Settings::flowLimit) return profile.flowLimit;
   if (item.field == &Settings::preinfusionTimeout) return profile.preinfusionTimeout;
   if (item.field == &Settings::timeSeconds) return (int16_t)profileTimeSeconds();
-  if (item.field == &Settings::pressureBar) return (int16_t)profilePressureBar();
+  if (item.field == &Settings::pressureBar) return profile.pressureBar;
   if (item.field == &Settings::flush) return DEFAULT_FLUSH_SECONDS;
   if (item.field == &Settings::warm) return DEFAULT_WARM_ML;
   if (item.field == &Settings::steamingTemperature) return DEFAULT_STEAMING_TEMPERATURE;

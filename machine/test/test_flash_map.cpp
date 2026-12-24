@@ -138,7 +138,6 @@ static void buildSettings(const Settings &standard) {
   field("set", "Pr", "Profile chosen (its slot)", "1 byte", number(standard.slot()), [](Settings &x, int16_t v) { x.profile = v == ONE ? 0 : 1; });
   field("set", "Stm", "Steaming temperature", "1 byte, °C", number(standard.steamingTemperature), [](Settings &x, int16_t v) { x.steamingTemperature = v; });
   field("set", "Ti", "Duration of the profile Time", "1 byte, s", number(standard.timeSeconds), [](Settings &x, int16_t v) { x.timeSeconds = v; });
-  field("set", "Bar", "Pressure held by the profile Flat 6 bar", "1 byte, bar", number(standard.pressureBar), [](Settings &x, int16_t v) { x.pressureBar = v; });
 
   // The record of each profile, seen while another one is chosen. Its loss is with what the machine learned.
   for (int slot = 0; slot < PROFILE_SLOTS; slot++) {
@@ -148,6 +147,7 @@ static void buildSettings(const Settings &standard) {
       {"set", "Pre", "Pre-infusion (ml, or Auto)", "1 byte", [](ProfileValues &p, int16_t v) { p.preinfusion = v; }},
       {"set", "Wait", "Wait", "1 byte, s", [](ProfileValues &p, int16_t v) { p.preinfusionWait = v; }},
       {"set", "Lim", "Flow limit (0 = none)", "1 byte, 0.1 ml/s", [](ProfileValues &p, int16_t v) { p.flowLimit = v; }},
+      {"set", "Bar", "Pressure held (0 = none)", "1 byte, bar", [](ProfileValues &p, int16_t v) { p.pressureBar = v; }},
       {"set", "Pu", "Pump in the pre-infusion (0 = the profile's)", "1 byte, %", [](ProfileValues &p, int16_t v) { p.preinfusionPump = v; }},
       {"set", "Max", "Timeout of the pre-infusion", "1 byte, s", [](ProfileValues &p, int16_t v) { p.preinfusionTimeout = v; }},
     };
@@ -283,12 +283,13 @@ static void buildMap() {
 static void testReadBack() {
   memset(EEPROM.mem, 0xFF, sizeof(EEPROM.mem));
   Settings s = store.load();
-  s.flush = 7; s.warm = 77; s.steamingTemperature = 131; s.timeSeconds = 44; s.pressureBar = 4;
+  s.flush = 7; s.warm = 77; s.steamingTemperature = 131; s.timeSeconds = 44;
   s.tempOffset = 3; s.standbyMinutes = 41; s.steamTimeoutMinutes = 9; s.scaleStopGain = 6; s.flowStopGain = 4; s.screenOffMinutes = 12; s.boiler = 0;
   s.tankFullMm = 63; s.tankEmptyMm = 311; s.waterLook = WATER_LOOK_NUMBER;
   for (int i = 0; i < PROFILE_SLOTS; i++) {
     s.stored[i].temperature = 85 + i;
     s.stored[i].volume = 30 + i;
+    s.stored[i].pressureBar = profileDefaults(i).pressureBar ? 4 : 0;
     s.stored[i].loss = 20.5f + i;
   }
   s.apply(s.stored[s.slot()]);
@@ -311,12 +312,13 @@ static void testReadBack() {
   for (int i = 0; i < JOURNAL_COUNT; i++) journal.add(entry);
 
   const Settings r = store.load();
-  CHECK(r.flush == 7 && r.warm == 77 && r.steamingTemperature == 131 && r.timeSeconds == 44 && r.pressureBar == 4 && r.profile == s.profile);
+  CHECK(r.flush == 7 && r.warm == 77 && r.steamingTemperature == 131 && r.timeSeconds == 44 && r.profile == s.profile);
   CHECK(r.tempOffset == 3 && r.standbyMinutes == 41 && r.steamTimeoutMinutes == 9 && r.scaleStopGain == 6 && r.flowStopGain == 4);
   CHECK(r.screenOffMinutes == 12 && r.boiler == 0);
   CHECK(r.tankFullMm == 63 && r.tankEmptyMm == 311 && r.waterLook == WATER_LOOK_NUMBER);
   for (int i = 0; i < PROFILE_SLOTS; i++) {
     CHECK(r.stored[i].temperature == 85 + i && r.stored[i].volume == 30 + i && r.stored[i].loss == 20.5f + i);
+    CHECK(r.stored[i].pressureBar == (i == 6 ? 4 : 0));   // only "Flat" holds one
   }
   for (uint8_t i = 0; i < profileCount(); i++) {
     float delay, volume;

@@ -12,7 +12,7 @@
 
 // What each profile keeps for itself (asked by the user 2026-12-08), by SLOT. The others settings are those of the machine.
 struct ProfileValues {
-  int16_t temperature, volume, preinfusion, preinfusionWait, flowLimit, preinfusionPump, preinfusionTimeout;
+  int16_t temperature, volume, preinfusion, preinfusionWait, flowLimit, pressureBar, preinfusionPump, preinfusionTimeout;
   float loss;
 };
 // How the drop of the main screen shows the water of the tank (Settings::waterLook)
@@ -30,8 +30,8 @@ struct Settings {
   float loss;                // ml, water that does not end in the cup (puck, backflush), see Config.h
   int16_t steamingTemperature;   // degrees C (SteamingTemp: the setpoint of the steaming mode)
   int16_t flowLimit;             // tenths of ml/s, the flow limit of the main extraction, 0 = off (see pump/FlowLimit.h)
-  int16_t pressureBar;           // bar, the pressure the main extraction holds, for the profile that lets it be chosen
-                                 // (ShotProfile::takesPressure(): "Flat 6 bar"). One value for the machine, stored with timeSeconds.
+  int16_t pressureBar;           // * bar, the pressure the main extraction holds, for a profile that lets it be chosen
+                                 // (ShotProfile::takesPressure(): "Flat"); 0 for a profile that holds none
   int16_t warm;                  // ml, water of the warm up of the cup (long push of the select button)
   int16_t profile;               // the profile chosen by turning the encoder at rest (model/ShotProfile.h, profileAt()), the place in the menu
 
@@ -60,7 +60,7 @@ struct Settings {
 
   // The values of the chosen profile, out of the fields and back into them
   ProfileValues current() const {
-    return {temperature, volume, preinfusion, preinfusionWait, flowLimit, preinfusionPump, preinfusionTimeout, loss};
+    return {temperature, volume, preinfusion, preinfusionWait, flowLimit, pressureBar, preinfusionPump, preinfusionTimeout, loss};
   }
   void apply(const ProfileValues &values) {
     temperature = values.temperature;
@@ -68,6 +68,7 @@ struct Settings {
     preinfusion = values.preinfusion;
     preinfusionWait = values.preinfusionWait;
     flowLimit = values.flowLimit;
+    pressureBar = values.pressureBar;
     preinfusionPump = values.preinfusionPump;
     preinfusionTimeout = values.preinfusionTimeout;
     loss = values.loss;

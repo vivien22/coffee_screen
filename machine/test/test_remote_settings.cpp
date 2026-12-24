@@ -110,21 +110,28 @@ int main() {
   CHECK(setRemoteSetting(s, "pretimeout", "4") == REMOTE_OUT_OF_RANGE && s.preinfusionTimeout == 45);
   CHECK(setRemoteSetting(s, "pretimeout", "121") == REMOTE_OUT_OF_RANGE);
 
-  // the pressure "Flat 6 bar" holds: whole bar, 3 to 9, listed for that profile only
-  CHECK(s.pressureBar == 6);   // its JSON
-  CHECK(setRemoteSetting(s, "pressure", "3") == REMOTE_OK && s.pressureBar == 3);
-  CHECK(setRemoteSetting(s, "pressure", "9") == REMOTE_OK && s.pressureBar == 9);
-  CHECK(setRemoteSetting(s, "pressure", "2") == REMOTE_OUT_OF_RANGE && setRemoteSetting(s, "pressure", "10") == REMOTE_OUT_OF_RANGE);
-  CHECK(setRemoteSetting(s, "pressure", "4.5") == REMOTE_BAD_VALUE && s.pressureBar == 9);
+  // the pressure "Flat" holds: whole bar, 3 to 9, kept by the profile and listed for it only
   {
     Serial.out.clear();
     printRemoteSettings(s);
-    CHECK(Serial.out.find("SET pressure") == std::string::npos);   // the profile chosen does not hold a pressure
+    CHECK(Serial.out.find("SET pressure") == std::string::npos && s.pressureBar == 0);   // the profile chosen does not hold a pressure
     Settings flat = s;
     flat.switchProfile(profileIndexOfSlot(6));
+    CHECK(flat.pressureBar == 6);   // its JSON
+    CHECK(setRemoteSetting(flat, "pressure", "3") == REMOTE_OK && flat.pressureBar == 3);
+    CHECK(setRemoteSetting(flat, "pressure", "9") == REMOTE_OK && flat.pressureBar == 9);
+    CHECK(setRemoteSetting(flat, "pressure", "2") == REMOTE_OUT_OF_RANGE && setRemoteSetting(flat, "pressure", "10") == REMOTE_OUT_OF_RANGE);
+    CHECK(setRemoteSetting(flat, "pressure", "4.5") == REMOTE_BAD_VALUE && flat.pressureBar == 9);
     Serial.out.clear();
     printRemoteSettings(flat);
     CHECK(has("SET pressure 9 3 9 6 0"));
+
+    // each profile keeps its own, as its other values: 0 for those that hold none
+    CHECK(profileDefaults(6).pressureBar == 6 && profileDefaults(0).pressureBar == 0 && profileDefaults(1).pressureBar == 0);
+    flat.switchProfile(profileIndexOfSlot(1));
+    CHECK(flat.pressureBar == 0 && flat.usedPressure() == 0);
+    flat.switchProfile(profileIndexOfSlot(6));
+    CHECK(flat.pressureBar == 9 && flat.usedPressure() == 9);
   }
 
   // refused: nothing changes
