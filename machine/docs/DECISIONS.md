@@ -395,6 +395,8 @@ entries: add the new one and mark the old one superseded.
   (asked by the user 2026-12-14, to judge the regulation before any change of it) are recorded per sample. Older curves stay
   readable: no `journal_clear`.
 - **2026-12-17, asked by the user.** The curve stops with the extraction (`JOURNAL_CURVE_TAIL` 0; 1 = it goes on up to 90 s).
+- **2026-12-24, decided by the user.** The option `JOURNAL_CURVE_TAIL` is removed: unused since the entry above, and a curve that went on no
+  longer worked with the pauses left out. The size of a curve and its place in the data flash do not change.
 - **2026-11-25.** Writes to the data flash: the R4 "EEPROM" is the 8 KB data flash in blocks of 1 KB, and every change erases and
   programs a whole block while the loop waits. Hence `flashWrite()` (one operation per block touched), one block operation per pass,
   none during an extraction or an animation, the settings written 1.5 s after the last change.

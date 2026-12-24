@@ -75,8 +75,6 @@ for t in test/test_*.cpp; do
   case "$n" in test_roll) EXTRA="$EXTRA -DROLL_VOLUME_MS=160UL";; esac
   # the tests that follow the cup volume number by number were written for a loss of 30 ml: the default of the machine is free to change
   case "$n" in test_volume|test_pre|test_manual|test_sim_flow) EXTRA="$EXTRA -DDEFAULT_LOSS_ML=30.0f";; esac
-  # the curve stops with the extraction in the tests, which read it at once; test_journal_tail has the curve that goes on
-  case "$n" in test_journal_tail) EXTRA="$EXTRA -DJOURNAL_CURVE_TAIL=1";; *) EXTRA="$EXTRA -DJOURNAL_CURVE_TAIL=0";; esac
   # the three tests that draw thousands of screens are built with the optimiser: they run 4 to 5 s without it, and every other test
   # under 1 s, so that they alone decide how long the whole run lasts
   case "$n" in test_fade_random|test_fade_machine|test_compact) EXTRA="$EXTRA -O2";; esac
@@ -103,7 +101,6 @@ for t in test/test_*.cpp; do
     test_anticipation) C="$C $B/$d/src/common/model/Settings.cpp $B/$d/src/core/storage/SettingsStore.cpp $B/$d/src/core/storage/Flash.cpp $B/$d/src/hw/platform/Perf.cpp";;
     test_flash_map) C="$B/$d/src/common/model/Settings.cpp $B/$d/src/core/storage/SettingsStore.cpp $B/$d/src/core/storage/Flash.cpp $B/$d/src/core/storage/Journal.cpp $B/$d/src/core/storage/BootLog.cpp $B/$d/src/hw/platform/ConsoleOut.cpp $B/$d/src/hw/platform/Perf.cpp $B/$d/src/common/model/ShotProfile.cpp";;
     test_flash|test_flash_image) C="$B/$d/src/core/storage/Flash.cpp $B/$d/src/hw/platform/Perf.cpp";;
-    test_journal_tail) C="$B/$d/src/core/control/ExtractionJournal.cpp $B/$d/src/core/control/FlowRecorder.cpp $B/$d/src/core/storage/Journal.cpp $B/$d/src/core/storage/Flash.cpp $B/$d/src/hw/platform/Perf.cpp";;
     test_journal|test_journal_migration) C="$B/$d/src/core/storage/Journal.cpp $B/$d/src/core/storage/Flash.cpp $B/$d/src/hw/platform/Perf.cpp";;
     test_temperature) C="$B/$d/src/hw/drivers/TemperatureSensor.cpp";;
     test_encoder) C="$B/$d/src/hw/drivers/CJMCU111.cpp";;

@@ -157,8 +157,7 @@ void MachineControl::updateExtraction(uint32_t now) {
   const float bar = pressure_.bar();   // 0 while it cannot be trusted
 
   // No water: the curve does not record the pause. Nor the pass where the extraction ends in it (nobody came back, or an overpressure): the
-  // recorder would take at once every sample due since the pause began. Its line is made below in that same pass, which stops the recorder
-  // (with JOURNAL_CURVE_TAIL 1 it would go on: skipCurve() would then have to be given the length of that pause).
+  // recorder would take at once every sample due since the pause began. Its line is made below in that same pass, which stops the recorder.
   const bool wasPaused = snapshot_.active && snapshot_.noWaterError;   // (snapshot_: still the one of the last pass)
   const bool endedInPause = wasPaused && !extraction_.isActive();
   if (!extraction_.paused() && !endedInPause) {

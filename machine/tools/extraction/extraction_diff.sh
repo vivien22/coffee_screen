@@ -17,7 +17,7 @@ for v in old new; do
   B="$D/$v"
   cp test/stubs/EEPROM.h "$B/"
   cp test/mock/FlowSensor.h "$B/src/hw/drivers/FlowSensor.h"
-  g++ -std=c++11 -w -O1 -DBACKLIGHT_FADE_OUT_MS=0UL -DBACKLIGHT_FADE_IN_MS=0UL -DPRESSURE_SENSOR -DJOURNAL_CURVE_TAIL=0 \
+  g++ -std=c++11 -w -O1 -DBACKLIGHT_FADE_OUT_MS=0UL -DBACKLIGHT_FADE_IN_MS=0UL -DPRESSURE_SENSOR \
       -I"$B" -Itest/stubs tools/extraction/extraction_trace.cpp test/stubs/ArduinoStubs.cpp \
       "$B/src/core/control/ExtractionController.cpp" "$B/src/core/pump/FlowLimit.cpp" "$B/src/core/boiler/BoilerCooldown.cpp" \
       "$B/src/core/volume/StopDelay.cpp" "$B/src/core/volume/FlowVolume.cpp" "$B/src/core/volume/Scale.cpp" \

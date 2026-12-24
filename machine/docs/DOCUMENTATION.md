@@ -615,7 +615,7 @@ The answer of the machine is `JOURNAL`, one line per extraction, the last one fi
 
 **The flow curves.** For the last AUTO extractions (as many as fit, see below) the machine also keeps how the water flowed: every half second (`CURVE_SAMPLE_MS`,
 twice the period of the flow sensors) it records the water that went through the In sensor and through the Out sensor during that half
-second, in tenths of ml, from the push until the entry is written (the pre-infusion, the wait, the extraction and the water that comes
+second, in tenths of ml, from the push until its line is made (the pre-infusion, the wait, the extraction and the water that comes
 after the stop; at most `CURVE_SAMPLES` = 180 samples = 90 s: a longer extraction is recorded up to 90 s). They are in the answer of `j`, after the entries, one line per curve
 (the number is the one of its entry; the values are tenths of ml per sample):
 
