@@ -389,6 +389,9 @@ void ExtractionController::update(uint32_t now, uint16_t targetVolumeMl) {
   }
 
   if (pumpRegulated() && pump_.stepDue(now)) {
+    if (PhaseSetpoint::followsWater(phase())) {
+      setpoint_.follow(phase(), rampWater());
+    }
     pump_.step(pumpCommand(now), pumpMeasures(), now);   // the level that holds the flow or the pressure of the phase
   }
 
@@ -759,9 +762,19 @@ void ExtractionController::beginRegulation(uint32_t now, bool valveOpen, bool re
     const bool pressureMode = PhaseSetpoint::holdsPressure(phase());
     const float measured = pressureMode ? (pressureValid_ ? pressureBar_ : 0.0f) : cup_.source().waterRateMlPerSec();
     const float last = pressureMode ? pump_.lastPressureSetpoint() : pump_.lastFlowSetpoint();
-    setpoint_.begin(phase(), measured, last);
+    setpoint_.begin(phase(), measured, last, PhaseSetpoint::followsWater(phase()) ? rampWater() : 0.0f);
   }
   pump_.beginRegulation(valveOpen, pumpCommand(now), pumpMeasures(), now);
+}
+
+// The cup is the one of the volume target and of the screen, from the same source (the scale, else the flow sensors): never negative, and 0
+// until the pressure has held 1 bar. Not the live value of the end condition: the count made before 1 bar is taken back at 1 bar, and a
+// ramp that never goes back would keep it. The water pumped is the one of the "pumped" target (phaseOver()).
+float ExtractionController::rampWater() {
+  if (phase().rampOver == PROFILE_RAMP_CUP) {
+    return cup_.source().cupMl(manual_);
+  }
+  return cup_.source().waterMl() - phaseStartWaterMl_;
 }
 
 PumpCommand ExtractionController::pumpCommand(uint32_t now) const {

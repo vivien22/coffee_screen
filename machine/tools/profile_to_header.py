@@ -18,6 +18,11 @@ The target type "resistance" (not GaggiMate either; no threshold in the JSON) en
 the menu (control/PuckResistance.h): only in a "preinfusion" phase whose pump runs. In a profile with "menu": true it makes "Auto" the
 default of the setting, so it takes the place of "pumped": not both. The phase needs a "duration" over 0: the puck may never resist.
 The pump target "constant-flow" (not GaggiMate either) holds the flow In - Out measured at the start of the phase (ShotProfile.h).
+The "target" of a transition says what its "duration" is, as in GaggiMate: "time" (or no "target") seconds, "volumetric" g or ml arrived in
+the cup, "pumped" ml pumped, both since the start of the phase. With a duration of 0 the ramp lasts up to the target of the phase of the same
+kind, else (as with "time") as long as the phase (core/control/PhaseSetpoint.h). Another "target" is refused, and so is a ramp over the
+water that starts from a setpoint of 0: the pump would give no water, so the ramp would never move (check_ramp_start()). For the same reason
+a profile with "menu": true has none.
 Standard library only. Keys that start with "_" are notes and are ignored, and so is the "temperature" of a phase (decided by the user
 2026-12-06: the temperature is the setting of the machine). What the machine cannot do is refused with a message, not skipped: another
 target type, an unknown transition, more phases or targets than model/ShotProfile.h holds, a duration that is not whole.
@@ -35,7 +40,7 @@ MAX_SLOT = 8  # PROFILE_SLOTS - 1 of model/Settings.h: the 9 records of each zon
 SHORT_NAME_MAX = 11  # the characters the profile screen shows (see ScreenController::selectProfile; its width is checked by test_text)
 
 EMPTY_TARGET = "{ 0, 0, 0.0f }"
-EMPTY_PHASE = ("    { 0, PROFILE_KIND_BREW, 0, 0, PROFILE_TRANSITION_INSTANT, 0, 0.0f, { PROFILE_PUMP_LEVEL, 0, 0.0f, 0.0f }, 0, { "
+EMPTY_PHASE = ("    { 0, PROFILE_KIND_BREW, 0, 0, PROFILE_TRANSITION_INSTANT, 0, PROFILE_RAMP_TIME, 0.0f, { PROFILE_PUMP_LEVEL, 0, 0.0f, 0.0f }, 0, { "
                + ", ".join([EMPTY_TARGET] * MAX_TARGETS) + " } }")
 
 
@@ -116,16 +121,47 @@ def convert_target(target, where):
 def convert_transition(transition, where):
     types = {"instant": "PROFILE_TRANSITION_INSTANT", "linear": "PROFILE_TRANSITION_LINEAR", "ease-in": "PROFILE_TRANSITION_EASE_IN",
              "ease-out": "PROFILE_TRANSITION_EASE_OUT", "ease-in-out": "PROFILE_TRANSITION_EASE_IN_OUT"}
-    kind = transition.get("type", "instant")
+    ramps = {"time": "PROFILE_RAMP_TIME", "volumetric": "PROFILE_RAMP_CUP", "pumped": "PROFILE_RAMP_PUMPED"}
+    kind, over = transition.get("type", "instant"), transition.get("target", "time")
     if kind not in types:
         raise ValueError(f"{where}: the transition '{kind}' is not supported")
+    if over not in ramps:
+        raise ValueError(f"{where}: a transition over '{over}' is not supported (time, volumetric or pumped)")
     duration = float(checked(transition.get("duration", 0), where, "the duration of the transition"))
     if duration < 0:
         raise ValueError(f"{where}: negative transition duration")
     if kind == "instant":
-        duration = 0.0
+        duration, over = 0.0, "time"
     adaptive = 1 if transition.get("adaptive", False) else 0
-    return f"{types[kind]}, {adaptive}, {number(duration)}"
+    return f"{types[kind]}, {adaptive}, {ramps[over]}, {number(duration)}"
+
+
+def check_ramp_start(phases, index, menu=False):
+    """A ramp that follows the water needs water to start: from a setpoint of 0 the pump stays off (or its trickle is taken for a lack of
+    water) and the ramp never moves. Where the machine starts a ramp from (core/control/PhaseSetpoint.h): the last setpoint of the same
+    kind, 0 without one; adaptive, the measure: no pressure before any pump has run, no flow right after a phase with the pump off. With the settings of the menu nobody knows: they may
+    remove the phases before it, or turn its pump into a flow (makeMenuProfile())"""
+    phase, before = phases[index], phases[:index]
+    transition, pump = phase.get("transition", {}), phase["pump"]
+    kind = pump.get("target") if isinstance(pump, dict) and pump.get("flow") != -1 else None
+    over = transition.get("target", "time")
+    if transition.get("type", "instant") == "instant" or over == "time":
+        return
+    if transition.get("duration", 0) == 0 and not any(t["type"] == over for t in phase.get("targets", [])):
+        return  # nothing says how much water: it follows the time
+    if menu:
+        raise ValueError(f"phase {index} ({phase.get('name')}): no ramp over the water in a profile with \"menu\": true, its settings may leave "
+                         "it without water to start")
+    if kind not in ("pressure", "flow"):
+        return  # a pump without a setpoint has no ramp
+    if transition.get("adaptive", False):
+        starts = any(pump_runs(p) for p in (before if kind == "pressure" else before[-1:]))
+    else:
+        same = ("pressure",) if kind == "pressure" else ("flow", "constant-flow")
+        starts = any(isinstance(p["pump"], dict) and p["pump"].get("target") in same for p in before)
+    if not starts:
+        raise ValueError(f"phase {index} ({phase.get('name')}): a ramp over the water that starts from 0 would never move, the pump gives no "
+                         "water: put a phase whose pump runs before it and make it \"adaptive\", or make it a ramp over the time")
 
 
 def convert_phase(phase, index, before, menu=False):
@@ -172,6 +208,8 @@ def convert_profile(path):
         raise ValueError(f"{path}: {len(phases)} phases, PROFILE_MAX_PHASES is {MAX_PHASES}")
     menu = 1 if profile.get("menu", False) else 0
     rows = [convert_phase(phase, i, phases[i - 1] if i > 0 else None, menu) for i, phase in enumerate(phases)]
+    for i in range(len(phases)):
+        check_ramp_start(phases, i, menu)
     rows += [EMPTY_PHASE] * (MAX_PHASES - len(phases))
     ident = profile_id(profile, path)
     name = "PROFILE_" + ident.upper()
