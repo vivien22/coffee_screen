@@ -91,6 +91,15 @@ const REFUSED = {
   "601 s": (p) => { p.phases[0].duration = 601; },
   "negative duration": (p) => { p.phases[0].duration = -1; },
   "no pump": (p) => { delete p.phases[0].pump; },
+  "pump at true": (p) => { p.phases[1].pump = true; },
+  "pump as a text": (p) => { p.phases[1].pump = "50"; },
+  "an emptied limit": (p) => { p.phases[0].pump.pressure = null; },
+  "a flow as a text": (p) => { p.phases[0].pump.flow = "2"; },
+  "an emptied duration": (p) => { p.phases[0].duration = null; },
+  "an emptied ramp": (p) => { p.phases[0].transition.duration = null; },
+  "an emptied value": (p) => { p.phases[1].targets[0].value = null; },
+  "an emptied valve": (p) => { p.phases[0].valve = null; },
+  "slot true": (p) => { p.slot = true; },
   "pump at 101 %": (p) => { p.phases[1].pump = 101; },
   "pump at 50.5 %": (p) => { p.phases[1].pump = 50.5; },
   "pump on a power": (p) => { p.phases[0].pump.target = "power"; },
@@ -125,7 +134,7 @@ for (const c of cases) {
   check(c.taken ? !problems.length : problems.length > 0, `${c.name}: ${c.taken ? "refused by the editor, " + words(problems) : "taken by the editor"}`);
 }
 
-// ---- the same ones given to the converter, all in one run of Python. Any exception is a refusal
+// ---- the same ones given to the converter, all in one run of Python. A refusal is a message (ValueError, KeyError), never a crash
 const DRIVER = `
 import contextlib, io, json, os, sys
 sys.path.insert(0, sys.argv[1])
@@ -140,8 +149,10 @@ for text in json.load(open(sys.argv[3], encoding="utf-8")):
         with contextlib.redirect_stdout(io.StringIO()):
             converter.main([sys.argv[2], trial])
         answers.append("")
-    except Exception as error:
+    except (ValueError, KeyError) as error:
         answers.append(type(error).__name__ + ": " + str(error))
+    except Exception as error:
+        answers.append("CRASH " + type(error).__name__ + ": " + str(error))
 print(json.dumps(answers))
 `;
 const python = process.env.PYTHON || "python3";
@@ -153,7 +164,7 @@ if (spawnSync(python, ["-c", "import sys"]).status !== 0) {
   const run = spawnSync(python, ["-c", DRIVER, path.join(root, "machine/tools"), path.join(folder, "current_auto.json"), list], { encoding: "utf8" });
   fs.rmSync(temp, { recursive: true });
   if (run.status !== 0) check(false, "the converter did not run: " + run.stderr);
-  else JSON.parse(run.stdout).forEach((refusal, i) => check(cases[i].taken === !refusal, `${cases[i].name}: ${refusal || "taken"} by the converter`));
+  else JSON.parse(run.stdout).forEach((refusal, i) => check(cases[i].taken === !refusal && !refusal.startsWith("CRASH"), `${cases[i].name}: ${refusal || "taken"} by the converter`));
 }
 if (!fails) console.log(`ALL OK (${files.length} files, ${cases.length} profiles)`);
 process.exit(fails ? 1 : 0);
