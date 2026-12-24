@@ -16,11 +16,13 @@
 #include "src/hw/platform/Platform.h"
 #include "src/app/CoffeeMachine.h"
 #include "src/hw/platform/ConsoleOut.h"
+#include "src/hw/platform/MemoryUse.h"
 
 CoffeeMachine machine;
 
 void setup()
 {
+  platformMemoryPaint();       // first: what the stack and the heap use from here is seen by the command p
   platformWatchdogPrepare();   // nothing on the R4 (its watchdog does not run after a reset): kept as the hook of the board
 
   // The watchdog starts at the end of the setup (about 2.5 s with the welcome picture). If something hangs before, the outputs were
