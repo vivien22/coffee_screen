@@ -621,7 +621,8 @@ The tab **Profiles** of the same page (in a browser, from the disk or served by 
 setpoints. It works without the machine and **sends it nothing**: the profiles are compiled into the firmware. It offers what the
 firmware does and refuses what `tools/profile_to_header.py` refuses, beside the field at fault; what the converter takes but the
 machine would not do as expected is a warning. Open all the files of `docs/profiles` at once to have the next free slot proposed. The
-steps from the file to the machine are at the bottom of the tab. The tab is not in the Android app, by the user's decision.
+phases are a list under the chart, one of them open at a time (a click on it, or on the chart). The steps from the file to the machine
+are in the Help of the tab. The tab is not in the Android app, by the user's decision.
 Check: `node web/test_profile_editor.js` (at the root, run by `tools/check.sh`).
 
 #### Settings from the phone

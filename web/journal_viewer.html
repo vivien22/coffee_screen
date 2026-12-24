@@ -102,32 +102,48 @@ body.settings #heat { display: none; }
 /* The Profiles tab: the editor of the JSON files, nothing of the journal nor of the machine */
 body.profiles main > :not(#profiles-card) { display: none !important; }
 body.profiles .filter, body.profiles .status, body.profiles #heat, body.profiles #choose { display: none !important; }
-#profiles-card h2 { margin-top: 16px; }
-#profiles-card h2:first-child { margin-top: 0; }
-#profiles-card input, #profiles-card textarea { font: inherit; padding: 6px 8px; border-radius: 8px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); width: 100%; }
-#profiles-card input[type=checkbox] { width: auto; }
-#profiles-card textarea { font: 12px ui-monospace, Consolas, monospace; resize: vertical; }
-#profiles-card select { width: 100%; padding: 6px 8px; background: var(--bg); }
-.fields { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 10px 12px; align-items: start; }
-.fields .wide { grid-column: 1 / -1; margin: 0; }
-.field > span { display: block; font-size: 13px; color: var(--muted); margin-bottom: 3px; }
-.field .check { display: flex; gap: 8px; align-items: baseline; color: var(--ink); }
-.bad input, .bad select, .bad textarea { border-color: var(--warn) !important; }
-.why { font-size: 13px; }
-.why.error { color: var(--warn); font-weight: 600; }
-.phase { border: 1px solid var(--line); border-radius: 10px; padding: 12px; margin-top: 12px; }
-.phase .top { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 8px; }
-.phase .top b { flex: 1; min-width: 180px; }
-.phase .top button, .target button { padding: 4px 10px; }
-.target { display: grid; grid-template-columns: minmax(130px, 2fr) minmax(110px, 1.3fr) minmax(70px, 1fr) auto; gap: 6px 8px; max-width: 620px; margin-top: 6px; }
-.target .why { grid-column: 1 / -1; }
-#profile-chart { min-width: 600px; }
+#profiles-card input, #profiles-card textarea, #profiles-card select { font: inherit; padding: 6px 8px; border-radius: 8px; border: 1px solid var(--line); background: var(--panel); color: var(--ink); }
+#profiles-card input[type=checkbox] { margin: 0 6px 0 0; }
+#profiles-card textarea { width: 100%; font: 12px ui-monospace, Consolas, monospace; resize: vertical; }
+#profiles-card details { margin-top: 10px; }
+#profiles-card summary { cursor: pointer; color: var(--muted); }
+#profiles-card details.bad > summary { color: var(--warn); }
+#profile-chart { margin: 14px 0 10px; }
 #profile-chart svg { display: block; width: 100%; height: auto; }
+#profile-chart [data-phase] { cursor: pointer; }
+.row { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px 14px; }
+.row .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 19px 0 0 auto; }   /* level with the boxes, under their labels */
+.field > span { display: block; font-size: 13px; color: var(--muted); }
+.field input { width: 190px; }
+.field input.number { width: 84px; }
+.field.wide { flex-basis: 100%; }
+.field.wide input[type=text] { width: 100%; }
+.field.bad input, .field.bad select { border-color: var(--warn); }
+.why { font-size: 13px; max-width: 260px; }
+.why.error { color: var(--warn); }
+button.link { border: 0; background: none; padding: 7px 2px; color: var(--accent); }
+button.link.problem { color: var(--warn); }
+button.icon { border: 0; background: none; padding: 4px 9px; color: var(--muted); }
+/* the phases: a line each, the picked one opens under its line */
+.phase { border-top: 1px solid var(--line); }
+.phase.open { background: var(--bg); }
+.phase .line { display: flex; align-items: center; }
+.phase .pick { flex: 1; min-width: 0; display: grid; grid-template-columns: 1.4em minmax(130px, 220px) 100px 1fr auto; gap: 0 10px; border: 0; border-radius: 0; background: none; text-align: left; padding: 9px 8px; }
+.phase .flag { color: var(--warn); font-size: 13px; }
+.phase .edit { padding: 4px 8px 16px; display: grid; gap: 14px; }
+.phase .group { display: grid; grid-template-columns: 60px 1fr; }
+.phase .group > b { font-weight: 600; font-size: 13px; padding-top: 27px; }
 @media (max-width: 600px) {
   header { padding: 10px 12px; }
   header .spacer { flex-basis: 100%; height: 0; }
   main { padding: 10px 8px 24px; gap: 10px; }
   .card { padding: 12px; }
+  .row .actions { margin: 4px 0 0; }
+  .phase .pick { grid-template-columns: 1.4em 1fr auto; }
+  .phase .pick .kind { display: none; }
+  .phase .pick .sum { grid-column: 2 / -1; grid-row: 2; }
+  .phase .group { grid-template-columns: 1fr; }
+  .phase .group > b { padding-top: 0; }
 }
 </style>
 </head>
@@ -155,36 +171,44 @@ body.profiles .filter, body.profiles .status, body.profiles #heat, body.profiles
     <p><button id="settings-read">Read again</button></p>
   </section>
   <section class="card" id="profiles-card" hidden>
-    <h2>Profile editor</h2>
-    <p class="note">Makes the JSON file of a profile. <b>Nothing is sent to the machine</b>: its profiles are compiled into its firmware (see "How to put it in the machine" below).</p>
-    <div class="controls">
-      <button id="profile-new">Blank profile</button>
-      <button id="profile-open" title="One file: it is edited. Several (all of machine/docs/profiles): their slots are known, and one of them can be picked. Files can also be dropped on the page.">Open JSON files</button>
-      <input id="profile-files" type="file" accept=".json" multiple hidden>
-      <button id="profile-copy" title="The same phases under a new id and the next free slot">Copy as a new profile</button>
-      <label id="profile-known-row" hidden>Files read <select id="profile-known"></select></label>
+    <div class="row">
+      <div class="row" id="profile-head"></div>
+      <div class="actions">
+        <button id="profile-status" class="link" title="Go to the first one"></button>
+        <select id="profile-known" aria-label="Files read" hidden></select>
+        <button id="profile-open" title="One or several files. They can also be dropped on the page">Open</button>
+        <input id="profile-files" type="file" accept=".json" multiple hidden>
+        <button id="profile-new">New</button>
+        <button id="profile-copy" title="The same phases as a new profile">Copy as new</button>
+        <button id="profile-save" class="primary">Download JSON</button>
+      </div>
     </div>
-    <details><summary class="note">Open a JSON by pasting its text</summary>
-      <textarea id="profile-paste" rows="4" aria-label="JSON to open"></textarea><p><button id="profile-paste-open">Open this text</button></p></details>
+    <p class="note" id="profile-slot-rule" hidden><b>Never change the slot of a profile, nor take the one of another, even removed</b>: the machine keeps its settings and its journal under it. A new profile takes the next one: open all the files of machine/docs/profiles together and it is filled in.</p>
     <p class="msg" id="profile-message"></p>
-    <div class="fields" id="profile-general"></div>
-    <h2>Setpoint over time</h2>
-    <div class="scroll"><div id="profile-chart"></div></div>
-    <p class="note">Every phase is drawn with its longest duration. A dashed end with ◂: the phase may end earlier, on one of its conditions. "no limit": a phase without a duration, drawn with 30 s. Dashed line: a limit, not a setpoint. A ramp from the measured value is drawn from a guess of that value.</p>
-    <h2>Phases</h2>
+    <div id="profile-chart"></div>
     <div id="profile-phases"></div>
-    <p><button id="profile-add">+ Add a phase</button></p>
-    <h2>JSON</h2>
-    <p id="profile-verdict" role="status"></p>
-    <div class="controls"><button id="profile-save" class="primary">Download JSON</button><button id="profile-clip">Copy the text</button></div>
-    <textarea id="profile-json" rows="14" readonly aria-label="JSON of the profile"></textarea>
-    <h2>How to put it in the machine</h2>
-    <ol class="note">
-      <li>Put the file in <code>machine/docs/profiles/</code>.</li>
-      <li>In <code>machine/</code>, run <code>tools/profile_to_header.py</code> with every JSON of that folder (the command is in its header): it writes <code>src/common/model/Profiles.h</code>.</li>
-      <li>A new profile: add its id and its slot to <code>test/test_profile_slots.cpp</code> (it also takes a slot without a profile as an example: if it is the new one, use another number there). The tests that count the profiles or their places in the menu expect one more too (<code>test_profile_menu</code>, <code>test_profile_run</code>, <code>test_constant_flow</code>), and <code>tools/mapping/flash_map.sh</code> draws the map of the data flash again.</li>
-      <li>At the root, run <code>sh tools/check.sh</code>, then flash the machine.</li>
-    </ol>
+    <div data-field="phases"><div class="why"></div></div>
+    <button id="profile-add" class="link">+ Add a phase</button>
+    <details><summary>More</summary><div class="row" id="profile-more"></div></details>
+    <details><summary>JSON text</summary>
+      <p><button id="profile-clip">Copy the text</button></p>
+      <textarea id="profile-json" rows="14" readonly aria-label="JSON of the profile"></textarea>
+      <p class="note">Or open a JSON by pasting its text here:</p>
+      <textarea id="profile-paste" rows="3" aria-label="JSON to open"></textarea>
+      <p><button id="profile-paste-open">Open this text</button></p></details>
+    <details><summary>Help</summary><div class="note">
+      <p><b>Nothing is sent to the machine</b>: its profiles are compiled into its firmware. To add this one:</p>
+      <ol>
+        <li>Put the file in <code>machine/docs/profiles/</code>.</li>
+        <li>In <code>machine/</code>, run <code>tools/profile_to_header.py</code> with every JSON of that folder (the command is in its header): it writes <code>src/common/model/Profiles.h</code>.</li>
+        <li>A new profile: add its id and its slot to <code>test/test_profile_slots.cpp</code> (it also takes a slot without a profile as an example: if it is the new one, use another number there). The tests that count the profiles or their places in the menu expect one more too (<code>test_profile_menu</code>, <code>test_profile_run</code>, <code>test_constant_flow</code>), and <code>tools/mapping/flash_map.sh</code> draws the map of the data flash again.</li>
+        <li>At the root, run <code>sh tools/check.sh</code>, then flash the machine.</li>
+      </ol>
+      <p><b>Chart.</b> Every phase at its longest. Dashed end with ◂: it may end earlier, on a condition. "no limit": no duration, drawn with 30 s. Dashed line: a limit. A ramp from the measured value starts from a guess of it.</p>
+      <p><b>End of a phase.</b> Its longest duration, or the first condition reached. The volume in the cup ends the whole extraction; its value is only the default of the setting "volume", which replaces it.</p>
+      <p><b>Settings of the menu</b> (in More). The pre-infusion (volume, Off, Auto), its pump level and timeout, the wait, the flow limit and the pressure held that are set on the machine replace those of the phases, which are only their defaults.</p>
+      <p><b>Out of the list.</b> Converted, but nothing on the machine starts it today.</p>
+      <p><b>Temperature.</b> The machine reads none from the file, neither of the profile nor of a phase: it is a setting of each profile, on the machine.</p></div></details>
   </section>
   <section class="card" id="chart-flow" hidden>
     <h2>Flow during an extraction</h2>
@@ -1110,89 +1134,98 @@ function phaseEnd(phase) {
 // ==== END OF PROFILE LOGIC
 
 // ---- the tab Profiles: the form of the profile, its chart and its text. It works without the machine and sends it nothing.
-let edited = null;        // { profile, style, saved: its text when it was opened }
+// edited: { profile, style, saved: its text when it was opened, slot: its slot then, open: the phase being edited (-1: none),
+//           idFollows: a new profile, whose id is made from its name until one is typed }
+let edited = null;
 const knownFiles = [];    // the files read: { id, slot, name, utility, text }
 const esc = (v) => String(v ?? "").replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);   // what a file says is text, never HTML
 
 // at: the path of the value in the JSON ("phases.0.pump.flow"); data-kind: how what is typed is read
 const fieldBox = (at, label, control, wide) => `<div class="field${wide ? " wide" : ""}" data-field="${at}"><span>${label}</span>${control}<div class="why"></div></div>`;
 const textField = (at, label, value, wide) => fieldBox(at, label, `<input type="text" data-at="${at}" value="${esc(value)}" aria-label="${label}">`, wide);
-const numberInput = (at, label, value, step, max) => `<input type="number" data-kind="number" data-at="${at}" value="${esc(value)}" min="0" step="${step}"${max ? ` max="${max}"` : ""} aria-label="${label}">`;
-const numberField = (at, label, value, step, max) => fieldBox(at, label, numberInput(at, label, value ?? 0, step, max));
+// A text box and not type="number", which drops the comma or the point the browser does not expect: both are read here
+const numberInput = (at, label, value) => `<input type="text" inputmode="decimal" class="number" data-kind="number" data-at="${at}" value="${esc(value)}" aria-label="${label}">`;
+const numberField = (at, label, value) => fieldBox(at, label, numberInput(at, label, value ?? 0));
+// A value where 0 is "none": a link that adds it, then a box and its cross. first: the value it starts with
+function optionalField(at, label, value, first, link) {
+  if (value === undefined || value === 0) return fieldBox(at, "&nbsp;", `<button class="link" data-do="set" data-path="${at}" data-value="${first}">+ ${link}</button>`);
+  return fieldBox(at, label, numberInput(at, label, value) + `<button class="icon" data-do="set" data-path="${at}" data-value="0" title="None">✕</button>`);
+}
 // choices: [value, label]. A value of the file that is not one of them is shown as it is (its error says so)
 function choice(at, label, value, choices, kind = "text") {
   const all = choices.some(([v]) => String(v) === String(value ?? "")) ? choices : [[value ?? "", value ?? "choose..."], ...choices];
   return `<select data-kind="${kind}" data-at="${at}" aria-label="${label}">${all.map(([v, text]) => `<option value="${esc(v)}"${String(v) === String(value ?? "") ? " selected" : ""}>${esc(text)}</option>`).join("")}</select>`;
 }
 const choiceField = (at, label, value, choices, kind) => fieldBox(at, label, choice(at, label, value, choices, kind));
-const checkField = (at, label, value, help) => fieldBox(at, label, `<label class="check"><input type="checkbox" data-kind="check" data-at="${at}"${value ? " checked" : ""}> <span class="note">${help}</span></label>`, true);
+const checkField = (at, label, value) => fieldBox(at, "&nbsp;", `<label><input type="checkbox" data-kind="check" data-at="${at}"${value ? " checked" : ""}>${label}</label>`);
 
-function generalFields(p) {
+function headFields(p) {
   const slots = Array.from({ length: PROFILE_LIMITS.slot + 1 }, (_, n) => {
     const user = knownFiles.find((k) => k.slot === n && !k.utility);
-    return [n, `${n}: ${user ? user.name : n === 0 ? "current_auto only" : knownFiles.length ? "in no file read" : "?"}`];
+    return [n, `${n}${user ? ": " + user.name : n === 0 ? ": current_auto" : knownFiles.length ? ": in no file read" : ""}`];
   });
-  return textField("id", "Id, the name of the file", p.id) + textField("label", "Name", p.label) + textField("shortName", "Short name, on the screen", p.shortName)
-    + choiceField("slot", "Slot in the data flash", p.slot, slots, "number")
-    + `<p class="note wide">The machine keeps the settings, what it learned and the journal of a profile under its slot. <b>Never change a slot nor give the one of another profile, even removed</b>: a new profile takes the next one (${PROFILE_LIMITS.slot} at most). Open all the files of <code>machine/docs/profiles</code> at once to have the next one proposed.</p>`
-    + checkField("menu", "Settings of the menu", p.menu, "the pre-infusion (volume, Off or Auto), its pump level and timeout, the wait, the flow limit and the pressure held that are set on the machine replace those of the phases, which are only their defaults")
-    + checkField("utility", "Out of the list", p.utility, "converted, but not in the profiles of the machine: nothing starts it today")
-    + textField("description", "Description, only for the reader of the file", p.description, true)
-    + numberField("temperature", "Temperature, NOT read", p.temperature, 0.5)
-    + `<p class="note wide">The machine does not read the temperature of the file, of the profile nor of its phases: it is a setting of each profile, on the machine.</p>`;
+  return textField("label", "Name", p.label) + textField("shortName", "Name on the screen", p.shortName) + choiceField("slot", "Slot", p.slot, slots, "number");
+}
+function moreFields(p) {
+  return textField("id", "Id (name of the file)", p.id) + numberField("temperature", "Temperature (not read)", p.temperature)
+    + checkField("menu", "Settings of the menu", p.menu) + checkField("utility", "Out of the list", p.utility) + textField("description", "Description", p.description, true);
 }
 
-// The fields of a phase: only those that act with its pump
-function phaseFields(phase, i) {
-  const at = `phases.${i}`, mode = pumpMode(phase), pump = phase.pump, ramp = phase.transition || {};
-  let s = textField(`${at}.name`, "Name", phase.name) + choiceField(`${at}.phase`, "Kind", phase.phase, Object.entries(PHASE_KINDS))
-    + choiceField(`${at}.valve`, "Valve", phase.valve === undefined ? undefined : phase.valve ? 1 : 0, [[1, "Open"], [0, "Closed"]], "number")
-    + numberField(`${at}.duration`, "Longest (s), 0: no limit", phase.duration, 1, PROFILE_LIMITS.seconds)
-    + choiceField(`${at}.pump.target`, "Pump", mode, Object.entries(PUMP_MODES), "pump");
-  if (mode === "level") s += numberField(`${at}.pump`, "Power (%), 0: off", pump, 1, 100);
-  const bar = (label) => numberField(`${at}.pump.pressure`, label, pump.pressure, 0.1, PROFILE_LIMITS.bar), flow = (label) => numberField(`${at}.pump.flow`, label, pump.flow, 0.1);
-  if (mode === "pressure") s += bar("Pressure (bar)") + flow("Flow limit (ml/s), 0: none");
-  if (mode === "flow") s += flow("Flow (ml/s)") + bar("Pressure limit, 0: none");
-  if (mode === "constant-flow") s += flow("Highest flow, 0: measured") + bar("Pressure limit, 0: none");
+// The phase being edited, in three groups: only the fields that act with its pump
+function phaseEditor(phase, i) {
+  const at = `phases.${i}`, mode = pumpMode(phase), pump = phase.pump, ramp = phase.transition || {}, targets = phase.targets || [];
+  const group = (title, fields) => `<div class="group"><b>${title}</b><div class="row">${fields}</div></div>`;
+  const what = textField(`${at}.name`, "Name", phase.name) + choiceField(`${at}.phase`, "Kind", phase.phase, Object.entries(PHASE_KINDS))
+    + choiceField(`${at}.valve`, "Valve", phase.valve === undefined ? undefined : phase.valve ? 1 : 0, [[1, "Open"], [0, "Closed"]], "number");
+
+  let does = choiceField(`${at}.pump.target`, "Holds", mode, Object.entries(PUMP_MODES), "pump");
+  if (mode === "level") does += numberField(`${at}.pump`, "% (0: off)", pump);
+  if (mode === "pressure") does += numberField(`${at}.pump.pressure`, "bar", pump.pressure) + optionalField(`${at}.pump.flow`, "At most (ml/s)", pump.flow, 3, "flow limit");
+  if (mode === "flow") does += numberField(`${at}.pump.flow`, "ml/s", pump.flow);
+  if (mode === "constant-flow") does += optionalField(`${at}.pump.flow`, "At most (ml/s)", pump.flow, 3, "highest flow");
+  if (mode === "flow" || mode === "constant-flow") does += optionalField(`${at}.pump.pressure`, "At most (bar)", pump.pressure, 9, "pressure limit");
   if (mode === "pressure" || mode === "flow") {
-    s += choiceField(`${at}.transition.type`, "Ramp to the setpoint", ramp.type || "instant", Object.entries(RAMPS));
-    if ((ramp.type || "instant") !== "instant") {
-      s += numberField(`${at}.transition.duration`, "Ramp time (s)", ramp.duration, 0.5)
-        + choiceField(`${at}.transition.adaptive`, "Ramp from", ramp.adaptive ? 1 : 0, [[0, "last setpoint"], [1, "measured value"]], "yes");
+    if ((ramp.type || "instant") === "instant") does += fieldBox(`${at}.transition`, "&nbsp;", `<button class="link" data-do="ramp" data-i="${i}">+ ramp</button>`);
+    else {
+      does += fieldBox(`${at}.transition.type`, "Ramp", choice(`${at}.transition.type`, "Ramp", ramp.type, Object.entries(RAMPS)))
+        + numberField(`${at}.transition.duration`, "Ramp (s)", ramp.duration)
+        + choiceField(`${at}.transition.adaptive`, "From", ramp.adaptive ? 1 : 0, [[0, "last setpoint"], [1, "measured value"]], "yes");
     }
   }
-  return s;
-}
 
-function targetRow(target, i, j) {
+  const ends = optionalField(`${at}.duration`, "At most (s)", phase.duration, 30, "longest duration")
+    + targets.map((target, j) => targetFields(target, i, j, j === 0 && !phase.duration)).join("")
+    + (targets.length < PROFILE_LIMITS.targets ? fieldBox(`${at}.targets`, "&nbsp;", `<button class="link" data-do="target" data-i="${i}">+ condition</button>`) : `<div data-field="${at}.targets"><div class="why"></div></div>`);
+  return `<div class="edit">${group("Phase", what)}${group("Pump", does)}${group("Ends", ends)}<div data-field="${at}"><div class="why"></div></div></div>`;
+}
+function targetFields(target, i, j, first) {
   const at = `phases.${i}.targets.${j}`, types = Object.entries(TARGET_TYPES).map(([k, [label, unit]]) => [k, `${label} (${unit})`]);
-  return `<div class="target" data-field="${at}">${choice(`${at}.type`, "Condition", target.type, types)}${choice(`${at}.operator`, "Comparison", target.operator, Object.entries(OPERATORS))}`
-    + `${numberInput(`${at}.value`, "Value", target.value, 0.1)}<button data-do="untarget" data-i="${i}" data-j="${j}" title="Remove this condition">✕</button><div class="why"></div></div>`;
+  return fieldBox(at, first ? "On" : "or on", choice(`${at}.type`, "Condition", target.type, types) + " " + choice(`${at}.operator`, "Comparison", target.operator, [["gte", "≥"], ["lte", "≤"]]) + " "
+    + numberInput(`${at}.value`, "Value", target.value) + `<button class="icon" data-do="untarget" data-i="${i}" data-j="${j}" title="Remove this condition">✕</button>`);
 }
 
-function phaseCard(p, phase, i) {
-  const button = (action, text, title, off) => `<button data-do="${action}" data-i="${i}" title="${title}" aria-label="${title}"${off ? " disabled" : ""}>${text}</button>`;
-  const targets = phase.targets || [], full = p.phases.length >= PROFILE_LIMITS.phases, notes = [];
-  if (p.menu && phase.phase === "preinfusion") notes.push(pumpRuns(phase) ? "The settings \"pre-infusion\" (volume, Off, Auto), its pump level and its timeout replace the values of this phase." : "The setting \"wait\" replaces the duration of this phase.");
-  if (targets.some((t) => t.type === "volumetric")) notes.push("The volume in the cup ends the whole extraction. Its value is only the default of the setting \"volume\", which replaces it.");
-  return `<div class="phase"><div class="top"><b>Phase ${i + 1}: <span class="note" id="phase-end-${i}"></span></b>`
-    + button("up", "↑", "Move up", i === 0) + button("down", "↓", "Move down", i === p.phases.length - 1) + button("copy", "Duplicate", "Duplicate this phase", full) + button("delete", "Delete", "Delete this phase", p.phases.length === 1) + "</div>"
-    + `<div class="fields">${phaseFields(phase, i)}</div>`
-    + `<div data-field="phases.${i}"><div class="why"></div></div><div data-field="phases.${i}.targets"><p class="note" style="margin:10px 0 0">The phase ends at its duration, or before on the first of these conditions:</p><div class="why"></div></div>${targets.map((t, j) => targetRow(t, i, j)).join("")}`
-    + `<p style="margin:8px 0 0"><button data-do="target" data-i="${i}"${targets.length >= PROFILE_LIMITS.targets ? " disabled" : ""}>+ Add a condition</button></p>${notes.map((n) => `<p class="note" style="margin:8px 0 0">${n}</p>`).join("")}</div>`;
+// The line of a phase, its controls and its fields when it is the one being edited
+function phaseLine(p, phase, i) {
+  const open = edited.open === i, full = p.phases.length >= PROFILE_LIMITS.phases;
+  const icon = (action, text, title, off) => `<button class="icon" data-do="${action}" data-i="${i}" title="${title}" aria-label="${title}"${off ? " disabled" : ""}>${text}</button>`;
+  return `<div class="phase${open ? " open" : ""}"><div class="line"><button class="pick" data-do="pick" data-i="${i}" aria-expanded="${open}">`
+    + `<span class="note">${i + 1}</span><b id="phase-name-${i}"></b><span class="note kind">${esc(PHASE_KINDS[phase.phase] || phase.phase)}</span><span class="note sum" id="phase-sum-${i}"></span><span class="flag" id="phase-flag-${i}"></span></button>`
+    + (open ? icon("up", "↑", "Move up", i === 0) + icon("down", "↓", "Move down", i === p.phases.length - 1) + icon("copy", "⧉", "Duplicate", full) + icon("delete", "✕", "Delete", p.phases.length === 1) : "")
+    + `</div>${open ? phaseEditor(phase, i) : ""}</div>`;
 }
 
-// The chart: one band per unit that the profile uses (never two scales on one), on the same time axis
+// The chart: one band per unit that the profile uses (never two scales on one), on the same time axis. A click on a phase picks it
 function profileChart(p, W) {
-  const steps = profileTimeline(p), end = Math.max(1, ...steps.map((s) => s.to)), left = 44, right = 14, top = 34, hBand = 110, gap = 26;
+  const steps = profileTimeline(p), end = Math.max(1, ...steps.map((s) => s.to)), left = 34, right = 8, top = 34, gap = 26;
   const uses = (mode) => steps.some((s) => s.mode === mode || (s.limit > 0 && s.limitOf === mode));
-  const bands = [["pressure", "bar (pressure)", "var(--pressure)", 12], ["flow", "ml/s (flow)", "var(--flowin)", 0], ["level", "% (power of the pump)", "var(--pump)", 100]]
+  const bands = [["pressure", "bar", "var(--pressure)", 12], ["flow", "ml/s", "var(--flowin)", 0], ["level", "% of the pump", "var(--pump)", 100]]
     .filter(([mode]) => uses(mode) || (mode === "flow" && uses("constant-flow")));
+  const hBand = [0, 170, 115, 80][bands.length];   // about the same height, whatever the number of bands
   const bottom = top + bands.length * (hBand + gap) - gap, x = (t) => left + (t / end) * (W - left - right);
-  const tick = [1, 2, 5, 10, 15, 20, 30, 60, 120, 300, 600].find((s) => end / s <= 14) || 1200;
-  let s = `<svg role="img" aria-label="Setpoints of the phases over time" viewBox="0 0 ${W} ${bottom + 36}">`;
-  for (let t = 0; t <= end; t += tick) s += `<text x="${x(t)}" y="${bottom + 16}" text-anchor="middle">${t}</text>`;
-  s += `<text x="${W - right}" y="${bottom + 31}" text-anchor="end">time (s), every phase at its longest</text>`;
+  const tick = [1, 2, 5, 10, 15, 20, 30, 60, 120, 300, 600].find((s) => end / s <= W / 60) || 1200;
+  let s = `<svg role="img" aria-label="Setpoints of the phases over time" viewBox="0 0 ${W} ${bottom + 20}">`;
+  if (steps.length > 1 && steps[edited.open]) { const q = steps[edited.open]; s += `<rect x="${x(q.from)}" y="0" width="${x(q.to) - x(q.from)}" height="${bottom}" fill="var(--accent)" opacity=".13"/>`; }
+  for (let t = 0; t <= end; t += tick) s += `<text x="${x(t)}" y="${bottom + 16}" text-anchor="middle">${t}${t === 0 ? " s" : ""}</text>`;
   bands.forEach(([mode, title, color, fixed], b) => {
     const base = top + b * (hBand + gap) + hBand;
     const max = fixed || niceStep(Math.max(1, ...steps.flatMap((q) => [q.limitOf === mode ? q.limit : 0, ...(q.mode === mode ? q.points.map((v) => v[1]) : [])])) * 1.1);
@@ -1216,47 +1249,89 @@ function profileChart(p, W) {
     s += `<line x1="${x(q.to)}" x2="${x(q.to)}" y1="2" y2="${bottom}" stroke="var(--muted)" stroke-width="1"${dashed ? ' stroke-dasharray="3 4"' : ""}/>`;
     if (q.early) s += `<text x="${x(q.to) - 2}" y="${bottom - 3}" text-anchor="end">◂</text>`;
     if (q.open) s += `<text x="${x(q.to) - (q.early ? 14 : 4)}" y="${bottom - 4}" text-anchor="end">no limit</text>`;
-    s += `<rect x="${x(q.from)}" y="0" width="${x(q.to) - x(q.from)}" height="${bottom}" fill="transparent"><title>${esc(`${name}: ${phaseSetpoint(phase)}, ${phaseEnd(phase)}`)}</title></rect>`;
+    s += `<rect data-phase="${i}" x="${x(q.from)}" y="0" width="${x(q.to) - x(q.from)}" height="${bottom}" fill="transparent"><title>${esc(`${name}: ${phaseSetpoint(phase)}, ${phaseEnd(phase)}`)}</title></rect>`;
   });
   return s + "</svg>";
 }
-// What the pump does in a phase, in words (the tooltip of the chart, the title of the phase)
+// What the pump does in a phase, in words (the line of the phase, the tooltip of the chart)
 function phaseSetpoint(phase) {
-  const mode = pumpMode(phase), pump = phase.pump;
-  if (mode === "level") return pump > 0 ? `pump at ${pump} %` : "pump off";
+  const mode = pumpMode(phase), pump = phase.pump, closed = phase.valve ? "" : ", valve closed";
+  if (mode === "level") return (pump > 0 ? `pump at ${pump} %` : "pump off") + closed;
   const main = mode === "pressure" ? `${pump.pressure ?? 0} bar` : mode === "flow" ? `${pump.flow ?? 0} ml/s` : "constant flow";
-  const limit = mode === "pressure" ? (pump.flow > 0 ? `, ${pump.flow} ml/s at most` : "") : pump.pressure > 0 ? `, ${pump.pressure} bar at most` : "";
-  return main + limit;
+  const limits = (mode !== "pressure" && pump.pressure > 0 ? `, ${pump.pressure} bar at most` : "") + (mode !== "flow" && pump.flow > 0 ? `, ${pump.flow} ml/s at most` : "");
+  return main + limits + closed;
 }
 
-// The form is drawn again when its fields change (a phase added, another pump); a value typed only calls showProfileState()
+// The form is drawn again when its fields change (another phase picked, another pump); a value typed only calls showProfileState()
 function showProfile() {
-  const focused = (document.activeElement && document.activeElement.dataset.at) || "";
-  $("profile-general").innerHTML = generalFields(edited.profile);
-  $("profile-phases").innerHTML = edited.profile.phases.map((phase, i) => phaseCard(edited.profile, phase, i)).join("");
-  $("profile-add").disabled = edited.profile.phases.length >= PROFILE_LIMITS.phases;
-  $("profile-known-row").hidden = !knownFiles.length;
-  $("profile-known").replaceChildren(new Option("pick one to edit it", ""), ...knownFiles.map((k) => new Option(`${k.slot ?? "-"}: ${k.name}`, k.id)));
+  const p = edited.profile, focused = (document.activeElement && document.activeElement.dataset.at) || "";
+  $("profile-head").innerHTML = headFields(p);
+  $("profile-more").innerHTML = moreFields(p);
+  $("profile-phases").innerHTML = p.phases.map((phase, i) => phaseLine(p, phase, i)).join("");
+  $("profile-add").disabled = p.phases.length >= PROFILE_LIMITS.phases;
+  $("profile-known").hidden = knownFiles.length < 2;
+  $("profile-known").replaceChildren(new Option(`${knownFiles.length} files read`, ""), ...knownFiles.map((k) => new Option(`${k.slot ?? "-"}: ${k.name}`, k.id)));
   showProfileState();
-  const again = focused && $("profiles-card").querySelector(`[data-at="${focused}"]`);
-  if (again) again.focus();
+  if (focused) focusProfileField(focused);
+}
+function focusProfileField(at) {
+  const input = $("profiles-card").querySelector(`[data-at="${at}"]`);
+  if (input) input.focus();
+  return input;
+}
+
+// The problems told to the user: without a name, the id and the short name that come from it are not problems of their own
+function profileProblems() {
+  const p = edited.profile;
+  return checkProfile(p, knownFiles).filter((q) => p.label || !((q.at === "id" && edited.idFollows) || (q.at === "shortName" && !p.shortName)));
+}
+// The box of a path, or the nearest one around it (the field may not be shown). null: in a phase that is not open
+function problemBox(at) {
+  for (let path = at; path; path = path.slice(0, Math.max(0, path.lastIndexOf(".")))) {
+    if (/^phases\.\d+$/.test(path) && +path.split(".")[1] !== edited.open) return null;
+    const box = $("profiles-card").querySelector(`[data-field="${path}"]`);
+    if (box) return box;
+  }
+  return $("profiles-card").querySelector('[data-field="phases"]');
 }
 
 function showProfileState() {
-  const p = edited.profile, problems = checkProfile(p, knownFiles), errors = problems.filter((q) => !q.warn), left = [];
+  const p = edited.profile, problems = profileProblems(), errors = problems.filter((q) => !q.warn).length;
+  const count = (n, word) => `${n} ${word}${n > 1 ? "s" : ""}`;
   for (const box of $("profiles-card").querySelectorAll("[data-field]")) { box.classList.remove("bad"); box.querySelector(".why").replaceChildren(); }
-  for (const { at, text, warn } of problems) {   // beside its field, or above the text when it has none (too many phases)
-    const box = $("profiles-card").querySelector(`[data-field="${at}"]`), line = document.createElement("div");
+  for (const { at, text, warn } of problems) {
+    const box = problemBox(at), line = document.createElement("div");
+    if (!box) continue;   // its phase is flagged in the list
     line.className = warn ? "why note" : "why error";
-    line.textContent = (warn ? "Warning: " : "Error: ") + text;
-    if (box) { box.querySelector(".why").append(line); if (!warn) box.classList.add("bad"); } else left.push(line);
+    line.textContent = (warn ? "Warning: " : "") + text;
+    box.querySelector(".why").append(line);
+    if (!warn) box.classList.add("bad");
   }
-  p.phases.forEach((phase, i) => { $(`phase-end-${i}`).textContent = `${phaseSetpoint(phase)}, ${phaseEnd(phase)}`; });
-  $("profile-chart").innerHTML = profileChart(p, Math.max(600, chartWidth("profile-chart")));
+  for (const block of $("profiles-card").querySelectorAll("details")) block.classList.toggle("bad", !!block.querySelector(".bad"));
+
+  p.phases.forEach((phase, i) => {
+    const mine = problems.filter((q) => q.at === `phases.${i}` || q.at.startsWith(`phases.${i}.`)), wrong = mine.filter((q) => !q.warn).length;
+    $(`phase-name-${i}`).textContent = phase.name || "(no name)";
+    $(`phase-sum-${i}`).textContent = `${phaseSetpoint(phase)}, ${phaseEnd(phase)}` + (p.menu && phase.phase === "preinfusion" ? " (set on the machine)" : "");
+    $(`phase-flag-${i}`).textContent = wrong ? count(wrong, "error") : mine.length ? count(mine.length, "warning") : "";
+  });
+  $("profile-chart").innerHTML = profileChart(p, Math.max(320, chartWidth("profile-chart")));
   $("profile-json").value = profileText(p, edited.style);
-  $("profile-save").disabled = $("profile-clip").disabled = errors.length > 0;
-  $("profile-verdict").className = errors.length ? "msg" : "note";
-  $("profile-verdict").replaceChildren(errors.length ? `${errors.length} error${errors.length > 1 ? "s" : ""} to correct first (in red beside the fields): the file cannot be saved.` : `Ready: ${p.id}.json`, ...left);
+  $("profile-save").disabled = $("profile-clip").disabled = errors > 0;
+  $("profile-status").hidden = !problems.length;
+  $("profile-status").classList.toggle("problem", errors > 0);
+  $("profile-status").textContent = errors ? count(errors, "error") : count(problems.length, "warning");
+  $("profile-slot-rule").hidden = p.slot === edited.slot && !problems.some((q) => q.at === "slot");
+}
+
+// The first error (or warning): its phase or its block is opened, its field is focused
+function goToProblem() {
+  const problems = profileProblems(), { at } = problems.find((q) => !q.warn) || problems[0], phase = /^phases\.(\d+)/.exec(at);
+  if (phase && edited.open !== +phase[1]) { edited.open = +phase[1]; showProfile(); }
+  const box = problemBox(at), block = box.closest("details"), input = box.querySelector("input") || box.querySelector("select, button");
+  if (block) block.open = true;
+  box.scrollIntoView({ block: "center" });
+  if (input) input.focus();
 }
 
 function setProfileValue(path, value) {
@@ -1264,6 +1339,15 @@ function setProfileValue(path, value) {
   let holder = edited.profile;
   for (const key of keys) holder = holder[key] ??= {};
   holder[last] = value;
+}
+function readNumber(text) {
+  const typed = text.trim().replace(",", "."), value = Number(typed);
+  return typed === "" || Number.isNaN(value) ? null : value;   // null: "a number is needed"
+}
+// "Pré 9 bar" -> "pre_9_bar"
+function idOfName(name) {
+  const id = asciiText(name).toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "");
+  return /^\d/.test(id) ? "p_" + id : id;
 }
 
 // Something was typed or chosen in the form
@@ -1276,8 +1360,12 @@ function profileTyped(ev) {
     phase.pump = pumps[input.value];
     if (rampSeconds(phase) > 0) phase.transition.type = "instant";   // the ramp of the pump before
   } else {
-    const typed = input.value.trim();
-    setProfileValue(at, kind === "number" ? (typed === "" ? null : Number(typed)) : kind === "check" ? input.checked : kind === "yes" ? input.value === "1" : input.value);
+    setProfileValue(at, kind === "number" ? readNumber(input.value) : kind === "check" ? input.checked : kind === "yes" ? input.value === "1" : input.value);
+  }
+  if (at === "id") edited.idFollows = false;
+  if (at === "label" && edited.idFollows) {
+    edited.profile.id = idOfName(input.value);
+    $("profiles-card").querySelector('[data-at="id"]').value = edited.profile.id;
   }
   if (input.tagName === "SELECT" || kind === "check") showProfile(); else showProfileState();
 }
@@ -1286,19 +1374,27 @@ function profileAction(ev) {
   const button = ev.target.closest("[data-do]");
   if (!button) return;
   const phases = edited.profile.phases, i = +button.dataset.i, phase = phases[i];
+  let focus = "";
   switch (button.dataset.do) {
-    case "up": phases.splice(i - 1, 0, ...phases.splice(i, 1)); break;
-    case "down": phases.splice(i + 1, 0, ...phases.splice(i, 1)); break;
-    case "copy": phases.splice(i + 1, 0, structuredClone(phase)); break;
-    case "delete": phases.splice(i, 1); break;
-    case "target": (phase.targets ??= []).push({ type: Object.keys(TARGET_TYPES).find((type) => !(phase.targets || []).some((t) => t.type === type)), operator: "gte", value: 1 }); break;
+    case "pick": edited.open = edited.open === i ? -1 : i; break;
+    case "up": phases.splice(i - 1, 0, ...phases.splice(i, 1)); edited.open = i - 1; break;
+    case "down": phases.splice(i + 1, 0, ...phases.splice(i, 1)); edited.open = i + 1; break;
+    case "copy": phases.splice(i + 1, 0, structuredClone(phase)); edited.open = i + 1; break;
+    case "delete": phases.splice(i, 1); edited.open = -1; break;
+    case "set": setProfileValue(button.dataset.path, +button.dataset.value); focus = button.dataset.path; break;
+    case "ramp": phase.transition = { ...phase.transition, type: "linear", duration: 3, adaptive: !!(phase.transition || {}).adaptive }; focus = `phases.${i}.transition.duration`; break;
+    case "target":
+      (phase.targets ??= []).push({ type: Object.keys(TARGET_TYPES).find((type) => !(phase.targets || []).some((t) => t.type === type)), operator: "gte", value: 1 });
+      focus = `phases.${i}.targets.${phase.targets.length - 1}.type`;
+      break;
     case "untarget": phase.targets.splice(+button.dataset.j, 1); if (!phase.targets.length) delete phase.targets; break;
   }
   showProfile();
+  if (focus) focusProfileField(focus);
 }
 
-function editProfile(profile, style) {
-  edited = { profile, style, saved: profileText(profile, style) };
+function editProfile(profile, style, isNew = false) {
+  edited = { profile, style, saved: profileText(profile, style), slot: profile.slot, open: isNew ? 0 : -1, idFollows: isNew };
   $("profile-message").textContent = "";
   showProfile();
 }
@@ -1306,7 +1402,7 @@ function editProfile(profile, style) {
 function mayLeaveProfile() {
   return profileText(edited.profile, edited.style) === edited.saved || confirm("Leave the profile being edited? Its changes are lost.");
 }
-function blankProfileOpened() { editProfile(blankProfile(nextSlot(knownFiles)), jsonStyle("")); }
+function blankProfileOpened() { editProfile(blankProfile(nextSlot(knownFiles)), jsonStyle(""), true); }
 
 // files: [{ name, text }]. Each one is remembered with its slot; a single one is edited
 function openProfiles(files) {
@@ -1325,7 +1421,7 @@ function openProfiles(files) {
   else {
     // the blank profile gets its slot when the files are read after it was made
     const untouched = profileText(edited.profile, edited.style) === edited.saved;
-    if (edited.profile.slot === null) edited.profile.slot = nextSlot(knownFiles);
+    if (edited.profile.slot === null) edited.slot = edited.profile.slot = nextSlot(knownFiles);
     if (untouched) edited.saved = profileText(edited.profile, edited.style);
     showProfile();
   }
@@ -1351,8 +1447,11 @@ function startProfiles(inApp) {
   blankProfileOpened();
   $("profile-new").addEventListener("click", () => { if (mayLeaveProfile()) blankProfileOpened(); });
   $("profile-copy").addEventListener("click", () => {
-    Object.assign(edited.profile, { id: "", slot: nextSlot(knownFiles) });
+    const slot = nextSlot(knownFiles), label = `${edited.profile.label} copy`;
+    Object.assign(edited.profile, { id: idOfName(label), slot, label, shortName: "" });
+    Object.assign(edited, { slot, idFollows: true });
     showProfile();
+    focusProfileField("label").select();
   });
   $("profile-open").addEventListener("click", () => $("profile-files").click());
   $("profile-files").addEventListener("change", async () => { await openProfileFiles($("profile-files").files); $("profile-files").value = ""; });
@@ -1361,7 +1460,12 @@ function startProfiles(inApp) {
     const file = knownFiles.find((k) => k.id === $("profile-known").value);
     if (file && mayLeaveProfile()) { const { profile, style } = readProfile(file.text, file.id); editProfile(profile, style); } else $("profile-known").value = "";
   });
-  $("profile-add").addEventListener("click", () => { edited.profile.phases.push(newPhase()); showProfile(); });
+  $("profile-status").addEventListener("click", goToProblem);
+  $("profile-chart").addEventListener("click", (ev) => {
+    const area = ev.target.closest("[data-phase]");
+    if (area) { edited.open = +area.dataset.phase; showProfile(); }
+  });
+  $("profile-add").addEventListener("click", () => { edited.open = edited.profile.phases.push(newPhase()) - 1; showProfile(); });
   $("profiles-card").addEventListener("input", (ev) => profileTyped(ev));
   $("profile-phases").addEventListener("click", profileAction);
   $("profile-save").addEventListener("click", saveProfile);
@@ -1540,17 +1644,25 @@ function selfTest() {
   settingsReceived(profile(0).replace("Bloom", "X<img src=x>"));
   if (pick.querySelector("img") || pick.options[1].text !== "X<img src=x>") fails.push("profile name as HTML");
   // the tab Profiles: a blank profile cannot be saved; a file is written back as it was, and its text is never HTML
-  if (!$("profile-save").disabled || !$("profiles-card").querySelector('[data-field="id"].bad')) fails.push("blank profile");
+  if (!$("profile-save").disabled || !$("profiles-card").querySelector('[data-field="label"].bad') || $("profile-slot-rule").hidden) fails.push("blank profile");
   const file = JSON.stringify({ id: "x", slot: 7, label: "X", menu: false, phases: [{ name: "<img src=x>", phase: "preinfusion", valve: 1, duration: 8, pump: { target: "flow", pressure: 0, flow: 5 }, targets: [{ type: "pressure", operator: "gte", value: 1.2 }] }] }, null, 2) + "\n";
   openProfiles([{ name: "x.json", text: file }]);
-  if ($("profile-save").disabled || $("profile-json").value !== file || $("profiles-card").querySelector("img")) fails.push("profile opened " + $("profile-verdict").textContent);
+  if ($("profile-save").disabled || $("profile-json").value !== file || $("profiles-card").querySelector("img")) fails.push("profile opened " + $("profile-status").textContent);
   const type = (at, value) => { const input = $("profiles-card").querySelector(`[data-at="${at}"]`); input.value = value; input.dispatchEvent(new Event("input", { bubbles: true })); };
-  type("phases.0.pump.flow", "2.5");
+  if ($("profile-phases").querySelector("input") || !$("profile-status").hidden) fails.push("profile list");
+  $("profile-chart").querySelector('[data-phase="0"]').dispatchEvent(new MouseEvent("click", { bubbles: true }));   // the chart opens a phase
+  type("phases.0.pump.flow", "2,5");
   if (edited.profile.phases[0].pump.flow !== 2.5 || !$("profile-chart").innerHTML.includes("polyline")) fails.push("profile value");
   type("phases.0.pump.target", "pressure"); type("phases.0.pump.pressure", "12");
   if (!$("profile-save").disabled || !$("profiles-card").querySelector('[data-field="phases.0.pump.pressure"].bad')) fails.push("profile error");
+  $("profile-phases").querySelector('[data-do="pick"]').click();   // closed: its error is on its line, and the status opens it again
+  if ($("phase-flag-0").textContent !== "1 error" || $("profile-phases").querySelector("input")) fails.push("profile flag");
+  $("profile-status").click();
+  if (edited.open !== 0 || !$("profiles-card").querySelector('[data-at="phases.0.pump.pressure"]')) fails.push("profile status");
   $("profile-add").click(); $("profiles-card").querySelector('[data-do="up"][data-i="1"]').click();
   if (edited.profile.phases.length !== 2 || edited.profile.phases[1].pump.pressure !== 12) fails.push("profile phases");
+  $("profile-copy").click(); type("label", "Pré 9 bar");   // a new profile: its id follows its name
+  if (edited.profile.id !== "pre_9_bar" || $("profiles-card").querySelector('[data-at="id"]').value !== "pre_9_bar") fails.push("profile id " + edited.profile.id);
   $("tabs").querySelector('[data-tab="profiles"]').click();
   if (getComputedStyle($("profiles-card")).display === "none" || getComputedStyle($("log-card")).display !== "none") fails.push("profiles tab");
   $("tabs").querySelector('[data-tab="journal"]').click();
