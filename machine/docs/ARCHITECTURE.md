@@ -412,6 +412,17 @@ PLAN PROPOSED BY THE REVIEW of 2026-12-24, **not yet validated by the owner** (*
 - **The event log of the bridge** (`bridge/lib/EventLog`) goes to `platform/` and absorbs `storage/BootLog`. It is in RTC memory, which a power
   cut clears, where `BootLog` is in the data flash. **OPEN 7:** must the causes of the last starts survive a power cut?
 - **What goes with the R4:** the USB host, the DFU, the console gateway and the pending image of the bridge.
+- **The profiles are JSON files kept on the board** (decided by the owner 2026-12-24, not part of what OPEN 6 leaves to validate): the
+  machine reads them at run time to describe its profiles, and the tab Profiles of the journal page lists, writes and removes them, where
+  today it only downloads a file. `tools/profile_to_header.py` and the generated `Profiles.h` go with the R4. What follows from it:
+  - the rules that the converter and the page hold today (`checkProfile()`, kept the same by `web/test_profile_editor.js`) are checked by
+    the FIRMWARE, which refuses a file that breaks them: it cannot trust what the page sends;
+  - the machine keeps the rule of the slots itself (never change nor reuse one: the settings, the learned stop delay and the journal are
+    kept under it), and gives the next free one to a new profile;
+  - a profile is written and removed through `link/`, by routes protected like the other actions, never while an extraction runs, and by
+    the task that owns the storage;
+  - `makeMenuProfile()` stays the one layer that applies the settings of the menu to a profile marked `"menu": true`;
+  - a GaggiMate JSON must keep loading, within what the machine can do (`docs/profiles/ARCHITECTURE.md`).
 
 **On the R4, now** (no change of behaviour; each can be tried on the machine in use):
 
@@ -432,4 +443,5 @@ PLAN PROPOSED BY THE REVIEW of 2026-12-24, **not yet validated by the owner** (*
 2. The storage, with the curves away from the settings (`CURVES_IN_SETTINGS_BLOCK` is accepted on the R4 only).
 3. The ON/OFF contact (after OPEN 1 and 2).
 4. `link/`: the scale first, then the Wi-Fi and the web server (after OPEN 5).
+   Then the profiles read from their JSON files, with the checks of the converter in the firmware, and the tab Profiles that writes them.
 5. The interface in its own task, last, once the transactions of the shared SPI bus are short.
