@@ -40,7 +40,7 @@ class ScreenFeed {
     // ----- What it is told -----
     void scaleBatteryArrived(uint32_t now);   // a battery line of the scale (it has just connected): shown SCALE_BATTERY_SHOW_MS
     void targetTurned(uint32_t now);          // the target was turned at rest: it stays on the screen, not the weight of the scale
-    // The result of the last extraction is no longer kept: a turn over it, the target comes back at once (nothing if it is not shown)
+    // The result of the last extraction is no longer kept: a turn over it or the settings mode, the target comes back at once (nothing if it is not shown)
     void endResult(const MachineSnapshot &s);
     // The settings were replaced (from the phone): their target, whatever was shown, a result or a past coffee
     void showTarget(const MachineSnapshot &s) { enter(SHOWN_TARGET, s); }

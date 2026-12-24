@@ -101,6 +101,7 @@ void ScreenFeed::enter(Shown next, const MachineSnapshot &s) {
 
 void ScreenFeed::endResult(const MachineSnapshot &s) {
   if (shown_ == SHOWN_RESULT) {
+    arcOnDrops_ = false;   // (the drops may still be counted: the machine goes on, the screen no longer shows them)
     enter(SHOWN_TARGET, s);
   }
 }

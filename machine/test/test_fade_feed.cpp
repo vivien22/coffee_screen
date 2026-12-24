@@ -7,6 +7,7 @@
 #include "src/user/ui/ScreenFeed.h"
 #include "src/user/ui/UserInterface.h"
 #include "ScreenRig.h"   // the screen with the editor of the machine
+#include "MachineTestAccess.h"
 #include "src/user/display/Layout.h"
 #include "TestSupport.h"
 
@@ -231,7 +232,137 @@ static void settingsOverWeighed(bool result, Rest look) {
   leavesWithItsUnit(m, look);
 }
 
+// ----- The settings mode over a result or a past coffee (asked by the user 2026-12-24) -----
+
+static void toggleSettings(FedInterface &m) { UserInterfaceTestAccess::toggleSettingsMode(m.ui); }
+static bool resultShown(FedInterface &m) { return UserInterfaceTestAccess::feed(m.ui).resultShown(); }
+
+static const uint8_t RESULT_TENTHS[] = {10, 50, 90, 90, 90, 90, 90, 40};
+
+// The curve recorded so far: another count is another version
+static void curve(MachineSnapshot &s, uint16_t count) {
+  s.pressureCurve.tenths = RESULT_TENTHS;
+  s.pressureCurve.count = count;
+  s.pressureCurve.total = sizeof(RESULT_TENTHS);
+  s.pressureCurve.version = newCurveVersion();
+  s.pressureCurve.recording = 1000;
+}
+
+// An extraction and its result, 1 s after the stop: the last drops are still counted. Weighed without a pressure to show, its arc goes on
+// with these drops.
+static void extraction(FedInterface &m, bool graph) {
+  m.s.active = true;
+  m.s.weighed = !graph;
+  m.s.state = EXTRACTION_RUNNING;
+  m.s.volumeTenths = 324;
+  m.s.durationSeconds = 31;
+  m.s.cupWeighed = true;
+  m.s.cupGrams = 32.4f;
+  m.s.pressureCurve = PressureCurve();
+  m.run(100);
+
+  m.s.active = false;
+  m.s.state = EXTRACTION_FINISHED;
+  m.s.settlePending = true;
+  m.s.resultHasGraph = graph;
+  if (graph) curve(m.s, 5);
+  m.run(1000);
+}
+
+// The mode entered from the rest screen, or left: what it must look like from anywhere
+static Picture modeFromRest(bool left) {
+  FedInterface m;
+  m.run(1000);
+  toggleSettings(m);
+  m.run(1000);
+  if (left) toggleSettings(m);
+  m.run(1000);
+  return picture();
+}
+
+// The dotted line of the graph, left of the thermometer: nothing else is ever drawn there
+static bool graphOnScreen() {
+  for (int x = GRAPH_X + 4; x < ICON_THERMOMETER_X; x++) {
+    for (int y = GRAPH_Y; y < GRAPH_Y + GRAPH_HEIGHT; y++) {
+      if (frameBuffer[y * 240 + x] != COLOR_BG) return true;
+    }
+  }
+  return false;
+}
+
+static void runWithoutGraph(FedInterface &m, uint32_t ms) {
+  for (uint32_t i = 0; i < ms; i++) {
+    m.run(1);
+    CHECK(!graphOnScreen());
+  }
+}
+
+// The entry ends the whole result, its graph or its arc and its numbers, also while its drops are counted: what they give is not drawn
+static void settingsEndResult(bool graph) {
+  const Picture restMode = modeFromRest(false), restLeft = modeFromRest(true);
+
+  FedInterface m;
+  m.run(1000);
+  extraction(m, graph);
+  CHECK(resultShown(m) && graphOnScreen() == graph);
+
+  toggleSettings(m);
+  CHECK(!resultShown(m));
+  m.run(100);   // (the ring first, then the top)
+  m.s.volumeTenths = 390;
+  m.s.cupGrams = 39.0f;
+  if (graph) curve(m.s, 7);
+  runWithoutGraph(m, 1000);
+  CHECK(!m.ui.animating() && picture() == restMode);
+
+  toggleSettings(m);
+  runWithoutGraph(m, 1000);
+  CHECK(picture() == restLeft);
+
+  m.s.settlePending = false;   // the last drops are counted, after the exit
+  m.s.volumeTenths = 400;
+  if (graph) curve(m.s, sizeof(RESULT_TENTHS));
+  runWithoutGraph(m, 1000);
+  CHECK(picture() == restLeft);
+
+  // A flush: the rest screen comes back after it, not the result
+  m.s.active = true;
+  m.s.weighed = false;
+  m.s.state = EXTRACTION_FLUSHING;
+  m.run(500);
+  m.s.active = false;
+  m.s.state = EXTRACTION_FINISHED;
+  runWithoutGraph(m, 1000);
+  CHECK(!resultShown(m) && picture() == restLeft);
+
+  // The next extraction has its result
+  extraction(m, true);
+  CHECK(resultShown(m) && graphOnScreen());
+}
+
+static void settingsOverPastCoffee() {
+  const Picture restMode = modeFromRest(false), restLeft = modeFromRest(true);
+
+  FedInterface m;
+  m.run(1000);
+  recall(m.s, false);
+  m.run(1000);
+  CHECK(graphOnScreen());
+
+  m.pastCoffeesClosed();   // (what the gesture asks first: UserInterface::userEvent())
+  toggleSettings(m);
+  m.run(1000);
+  CHECK(picture() == restMode);
+
+  toggleSettings(m);
+  runWithoutGraph(m, 1000);
+  CHECK(picture() == restLeft);
+}
+
 int main() {
+  settingsEndResult(true);
+  settingsEndResult(false);
+  settingsOverPastCoffee();
   settingsOverWeighed(false, TARGET_ML);
   settingsOverWeighed(false, WEIGHT);
   settingsOverWeighed(true, TARGET_ML);
