@@ -37,9 +37,9 @@ int main() {
     CHECK(adaptive.phases[4].pump.mode == PROFILE_PUMP_FLOW && adaptive.phases[4].pump.pressureBar == 9.0f);   // the pressure limit
     CHECK(strcmp(profileAt(7).id, "current_auto") == 0);
 
-    // "Flat" (slot 6, flat_6_bar.json): the pump holds 6 bar until the volume; the pre-infusion and the wait are those of the menu, none by default
+    // "Flat" (slot 6, flat.json): the pump holds 6 bar until the volume; the pre-infusion and the wait are those of the menu, none by default
     const ShotProfile &flat = profileAt(4);
-    CHECK(strcmp(flat.id, "flat_6_bar") == 0 && strcmp(flat.shortName, "Flat") == 0 && flat.slot == 6 && flat.menu == 1);
+    CHECK(strcmp(flat.id, "flat") == 0 && strcmp(flat.shortName, "Flat") == 0 && flat.slot == 6 && flat.menu == 1);
     CHECK(flat.requiredSensors() == PROFILE_SENSOR_PRESSURE && profileStyle(4) == PROFILE_STYLE_VOLUME && flat.phaseCount == 3);
     CHECK(flat.phases[2].pump.mode == PROFILE_PUMP_PRESSURE && flat.phases[2].pump.pressureBar == 6.0f && flat.phases[2].durationSeconds == 0);
     CHECK(flat.phases[2].transition == PROFILE_TRANSITION_LINEAR && flat.phases[2].transitionSeconds == 3.0f && flat.phases[2].adaptive);

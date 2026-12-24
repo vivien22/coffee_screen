@@ -1279,7 +1279,7 @@ reaches it), output on **A7**.
 - **The profiles built in** are the JSON files of `docs/profiles/` (GaggiMate format) converted by `tools/profile_to_header.py` into
   `src/common/model/Profiles.h`: `current_auto.json` (the AUTO extraction as before, short name "Ascaso") then `adaptive.json` ("Adaptive": a fill at
   5 ml/s until 1.2 bar, a soak at 2 ml/s until 3.5 bar, a ramp to 9 bar in 3 s from the pressure measured, a hold, then 2.2 ml/s limited
-  at 9 bar until the volume). Then `manual.json` ("Manual"), `time.json` ("Time"), see below, `constant_flow.json` ("Const Flow"), `bloom.json` ("Bloom") and `flat_6_bar.json` ("Flat").
+  at 9 bar until the volume). Then `manual.json` ("Manual"), `time.json` ("Time"), see below, `constant_flow.json` ("Const Flow"), `bloom.json` ("Bloom") and `flat.json` ("Flat").
 - **What the menu holds** (2026-12-08): the profiles in **alphabetical order** of their short names (sorted by
   `tools/profile_to_header.py`), **only those the machine can run**. Each profile knows the sensors it needs from what its phases do
   (`ShotProfile::requiredSensors()`): the pressure transducer for a pressure pump, limit or target; the Out flow sensor for a constant
@@ -1307,7 +1307,7 @@ reaches it), output on **A7**.
 - **"Bloom"** (2026-12-08, for light roasts): a gentle pre-infusion (pump at 50 % until 10 ml, 30 s at most), a soak of **30 s** with the
   valve open, then the pump at 100 % up to the volume of the menu. Like every profile it keeps its own values, set on the
   machine and on the phone; those of `bloom.json` are their defaults. Not tried with coffee yet.
-- **"Flat"** (2026-12-23, slot 6, `flat_6_bar.json`; named "Flat 6 bar" until its pressure became a setting): the pump is regulated at **6 bar** up to the volume of the menu, the setpoint going from the
+- **"Flat"** (2026-12-23, slot 6, `flat.json`; named "Flat 6 bar", `flat_6_bar.json`, until its pressure became a setting): the pump is regulated at **6 bar** up to the volume of the menu, the setpoint going from the
   pressure measured to 6 bar in 3 s; the pressure never decreases as it does in "Adaptive". The pre-infusion (a volume or "Auto") and
   the wait are those of the menu as for "Ascaso"; its default is NO pre-infusion (the pump goes straight to 6 bar), which is also
   the only case where the first drop is counted. A flow limit turns the extraction into a limited flow capped at 6 bar. The

@@ -259,8 +259,8 @@ entries: add the new one and mark the old one superseded.
   not fall, and a coffee at a low constant pressure is wanted next. Decided by the user the same day: it is a value EACH profile
   keeps, its byte right after the flow limit in the record of the profile (9 bytes now, `SETTINGS_MAGIC` 0xAA: the settings are
   carried over with `flash_backup.py`), so that the map stays logical; a first version kept one value for the machine in the free
-  byte after the boiler. The profile is renamed "Flat" (file, id and slot 6 unchanged: the past lines of the journal take the new
-  name). Choices made while coding, not asked: it is set from the phone (no row on the screen of the machine, whose layout the
+  byte after the boiler. The profile is renamed "Flat" (`flat.json`, id `flat`; its slot 6 is unchanged, so it keeps its values and the past lines of the
+  journal take the new name). Choices made while coding, not asked: it is set from the phone (no row on the screen of the machine, whose layout the
   user validates); the profile is recognised by its phases (`takesPressure()`), not by a key of its JSON; a profile that holds no
   pressure keeps 0.
 - **2026-12-23, asked by the user.** "Flat 6 bar" profile (slot 6, `flat_6_bar.json`): 6 bar held until the volume, with the
