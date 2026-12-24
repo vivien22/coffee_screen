@@ -119,7 +119,7 @@ bool arcDotCovers(uint8_t dot, uint8_t segment) {
 
 // How much of a pixel is in a disc, 0 to 16, from the square of its distance to the middle: an edge 1 px wide. Between the two squares
 // the ramp is straight, so there is no square root.
-static uint8_t discCoverage(int32_t squared, int16_t radius) {
+uint8_t discCoverage(int32_t squared, int16_t radius) {
   const int32_t outer = radius + DOT_UNIT / 2, inner = radius - DOT_UNIT / 2;
   if (squared >= outer * outer) {
     return 0;

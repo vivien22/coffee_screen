@@ -920,6 +920,14 @@ entries: add the new one and mark the old one superseded.
   12 o'clock. By the costs of the simulator (a guess, see above), a pass of the glide of the gauge every 5 ms goes from 104 to 212
   pixels and from 13 to 21 windows, 0.7 to 1.2 ms (1.6 ms at most, 0.9 before); a hold of 650 ms, 87 to 152 ms of drawing in all, its first pass
   (the whole circle, 30 ms) unchanged. The longest pass of the settings mode is the same one, the whole ring.
+- **2026-12-24, asked by the user: a cream dot at the tip of the pressure curve while its tail grows**, on the last sample drawn. Decided by the
+  user from a mock-up: 5 px (7 px, as on the arc, was the other one), cut at 104 px as the rest of the graph, gone when the curve is finished; none on a finished
+  result nor on a past coffee. Choices of the assistant: no contour, unlike the dot of the arc (cream on a line of 2 px is seen without it, and
+  a contour would cut the grey area); the dot is part of the graph and not a drawing over it: a sample draws the columns from the old place
+  of the dot to the new one in one go, so what was under it comes back without a flash. The cost of a sample: about 270 to 390 pixels, 0.6 to 0.9 ms with the costs of the
+  simulator, against 160 to 220 and 0.4 to 0.5 ms without it. A
+  curve is growing while it has fewer samples than its width stands for, so nothing more is kept or sent for it. Near 0 bar the dot goes up to 3 px
+  under the graph (rows that nothing uses), rather than being half a dot there. `GRAPH_DOT_SIZE` 0 removes it.
 - **2026-12-04.** The letters O, D, N of COOLDOWN were spliced into `FontTag` (a full regeneration changes other glyphs). D and N, the
   last two, were cut out on 2026-12-23 with the label (O is in PROFILE).
 - **Measured on the board.** 311 ms of black screen between the welcome picture and the real screen, 193 ms of which are the first

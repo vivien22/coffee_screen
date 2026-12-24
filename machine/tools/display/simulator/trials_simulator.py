@@ -549,7 +549,12 @@ def tail_of_the_graph(sim, images):
                 check(columns[:kept] == shown[:kept], "%d ms after the stop what was drawn changes" % (now["ms"] - stop["ms"]))
                 steps.append((now["ms"] - stop["ms"], x))
                 shown, reached = columns, x
-        check(len(steps) == 1 + last_drops_ms / 500 and reached == GRAPH_RIGHT - 1, "steps (ms, x): %s" % steps)
+        # A sample every 500 ms, whose clock is not the one of the stop: when the first one comes before the first look above, it is in the
+        # graph already, one step less is seen, and the next one comes more than 500 ms after the stop
+        samples = last_drops_ms / 500
+        seen = len(steps) - 1
+        check(seen == samples or (seen == samples - 1 and steps[1][0] > 500), "steps (ms, x): %s" % steps)
+        check(reached == GRAPH_RIGHT - 1, "the line ends at x %d" % reached)
         sim.go(35000)
         sim.do("turn -1")
         sim.go(1500)

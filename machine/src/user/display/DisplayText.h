@@ -79,6 +79,10 @@ void eraseZone(int16_t x, int16_t y, int16_t width, int16_t height);
 // A color between two: amount 0 (from) to 16 (to). In Display.cpp.
 uint16_t mixColors(uint16_t from, uint16_t to, uint8_t amount);
 
+// How much of a pixel is in a disc with a smooth edge, 0 to 16. Lengths in 1/8 px; squared: of the distance from its middle to the one of the
+// pixel. In DisplayArc.cpp.
+uint8_t discCoverage(int32_t squared, int16_t radius);
+
 // A color moved toward COLOR_BG by the brightness of the texts (setTextBrightness; an icon at the brightness of a fade). At the full
 // brightness the color comes back as it is. The brightness itself is private to DisplayText.cpp.
 uint16_t dimColor(uint16_t color);

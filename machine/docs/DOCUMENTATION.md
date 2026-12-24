@@ -377,7 +377,9 @@ During these 30 s the temperature row gives its place to a small **graph of the 
 bar, 12 bar at the top, a dotted line at 9 bar), as wide as the round screen allows: it is cut by the circle of 104 px of radius
 of the content (`CONTENT_RADIUS`), 8 px from the ring, so its upper corners are missing (x 28 to 211, y 55 to 90). Its width is the whole recorded extraction, tail included (one sample every
 `CURVE_SAMPLE_MS`, 90 s at most). It is shown at the stop, with the room of the tail empty on the right. The tail then grows with each sample while
-the last drops are counted (2 s, 5 s with the scale), and what is already drawn does not move (asked by the user 2026-12-24); only a count
+the last drops are counted (2 s, 5 s with the scale), and what is already drawn does not move (asked by the user 2026-12-24). While it grows, a
+**cream dot** sits on its last sample (`GRAPH_DOT_SIZE` = 5 px, 0 = none, [picture](images/auto-result-tail.png)), cut by the same circle of 104 px; near 0 bar it goes up to 3 px under the graph.
+It goes when the curve is finished: a finished result and a past coffee have none. Only a count
 that ends early (the cup taken off the scale) has the graph drawn again, over the whole width. It does not fade: it is drawn, and erased, at once; the temperature row that
 comes back fades in as the other rows do.
 
@@ -1549,6 +1551,7 @@ and regulation in `Tuning.h`, the gestures, screen durations and animations in `
 | `ARC_WAIT_ML_PER_S` | 4.0 | How fast the progress arc goes on during the wait of the pre-infusion (ml of water counted per second of wait) |
 | `ARC_SEGMENTS` / `ARC_SEGMENTS_PER_UPDATE` | 240 / 12 | Steps of the progress arc, and how many are drawn by one `update()` (see [Icons and progress arc](#icons-and-progress-arc)) |
 | `ARC_DOT_SIZE` | 7 | Diameter of the dot at the tip of the progress arc and of the gauge of the settings mode, px (8 at most, the width of the ring; 0 = no dot) |
+| `GRAPH_DOT_SIZE` | 5 | Diameter of the dot at the tip of the graph of a result while its tail grows, px (0 = no dot) |
 | `ROLL_DURATION_MS` / `FADE_OUT_MS` / `FADE_IN_MS` | 260 / 60 / 550 | Rolling seconds, fade out and fade in of a change of parameter or of mode (0 = instant, see [Fonts and transitions](#fonts-and-transitions)) |
 | `HEATER_WINDOW_MS` | 1000 | The relay of the heater is on for a part of each window (the gains are in `boiler/BoilerModel.h`, generated: see [The regulation of the boiler](#the-regulation-of-the-boiler)) |
 | `HEATER_OVERHEAT_C` | 10 | No heat with the probe this many °C over the setpoint |
