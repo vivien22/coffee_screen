@@ -1655,7 +1655,7 @@ mock of the flow sensor in `test/mock`. The Arduino API that all the tests share
 
 The progress arc has `test_arc` (the ring between its two radii, each segment at its angle, the same pixels whatever the cuts, a clean erase),
 and its dot `test_arc_progress` (at the tip at every step, the ring drawn step by step equal to a fresh one, also on the hold and on the gauge of the settings mode in both ways, none on the parts, its cost),
-and the ring of the settings mode `test_settings_ring` (the parts and the gap for every count, the gauge of every parameter, the time of
+the whole interface in random walks `test_screen_walk` (the ring, the graph, the settings mode and what runs, mixed), and the ring of the settings mode `test_settings_ring` (the parts and the gap for every count, the gauge of every parameter, the time of
 its glide, the fade out of the part that is left, the whole ring never in the same pass as the rows, and the ring drawn step by step equal to a fresh one).
 The screen animations have their own tests: `test_roll` (the rolling digits), `test_fade` (fade out / fade in of a parameter or of
 the mode, frame by frame), `test_fade_random` (random pushes and phase changes, then the screen must equal the one of quiet ones) and
