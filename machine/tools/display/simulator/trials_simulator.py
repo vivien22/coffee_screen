@@ -617,6 +617,47 @@ def recall_without_the_scale(sim, images):
     return "a setting from the phone closes it: %s" % " > ".join(unit or "nothing" for unit in units)
 
 
+# Only the coffees that reached their target are recalled: the one shown is known by its pixels, its number over the graph among them
+def recall_of_the_targets(sim, images):
+    def stopped_by_hand():
+        sim.do("start short")
+        reach(sim, RUN, 20)
+        sim.go(15000)
+        sim.do("start short")
+        check(sim.go_until(lambda now: not running(now), 20), "the push does not end the coffee")
+        check(sim.go(3000)["graph"], "no graph with the result of a coffee stopped by hand")
+
+    def turned(steps):
+        sim.do("turn %d" % steps)
+        sim.go(1500)
+        return sim.go(100)["past"], sim.raw_frame()
+
+    fresh(sim)
+    stopped_by_hand()                                # 0
+    sim.go(35000)
+    check(not turned(-1)[0], "a coffee stopped by hand is recalled")
+    coffee(sim)                                      # 1
+    sim.go(35000)
+    past, first = turned(-1)
+    check(past, "a coffee that reached its target is not recalled")
+    sim.do("encoder short")
+    sim.go(2000)
+    stopped_by_hand()                                # 2
+    check(turned(-1) == (True, first), "over the result of #2, not #1")
+    check(not turned(1)[0], "back from #1: not the rest screen")
+    coffee(sim)                                      # 3
+    sim.go(35000)
+    past, last = turned(-1)
+    check(past and last != first, "not #3")
+    check(turned(-1) == (True, first), "before #3, not #1")
+    check(turned(-1) == (True, first), "the oldest one does not stay")
+    check(turned(1) == (True, last), "back from #1: not #3")
+    check(not turned(1)[0], "back from #3: not the rest screen")
+    ends = [line.split()[1] for line in journal(sim)[0]]
+    check(ends == ["TARGET", "USER", "TARGET", "USER"], "the journal: %s" % ends)
+    return "#0 and #2 stopped by hand, with their result and graph, are skipped both ways: #3, #1; the journal has the four"
+
+
 def err(sim, images):
     fresh(sim)
     wanted = picture(images, "error-temperature")
@@ -803,6 +844,7 @@ TRIALS = [
     ("1.1", standby_after_steam), ("1.2", standby), ("1.3", cal_during_calibration), ("1.4", cal), ("1.5", cold_water), ("1.7", dimmer),
     ("1.8", pressure_zero), ("2.1", stopped_in_the_wait), ("2.2", empty_tank), ("2.3", steam_in_a_coffee), ("2.4", adaptive_to_its_end),
     ("2.5", curves_kept), ("new", tail_of_the_graph), ("3.1", quick_turn), ("3.2", quick_exit), ("3.3", recall_with_the_scale), ("3.4", recall_without_the_scale),
+    ("new", recall_of_the_targets),
     ("3.5", err), ("3.6", power_up), ("4.1", right_profile), ("old", auto_preinfusion), ("old", bloom), ("old", first_drop),
     ("old", cup_moved), ("old", cup_lifted_after_the_stop), ("old", level_sensor),
 ]
