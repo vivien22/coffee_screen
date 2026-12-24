@@ -20,12 +20,15 @@ import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.provider.Settings;
+import android.view.View;
 import android.view.WindowInsets;
 import android.view.WindowManager;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.FrameLayout;
+import android.window.OnBackInvokedCallback;
+import android.window.OnBackInvokedDispatcher;
 
 import org.json.JSONObject;
 
@@ -49,7 +52,8 @@ import java.util.concurrent.atomic.AtomicBoolean;
  * Without the machine on the USB, the app uses the coffee bridge over the Wi-Fi (BridgeLink, an ESP32 plugged into the machine in
  * place of the phone): looked for when the page opens, and by Connect. The bridge holds the scale itself: the scale of the phone is
  * stopped meanwhile, and the state and the weight of the bridge are shown instead (polled); the Tare button tares through it. The
- * bridge also keeps an APK of this app: when it is not the one installed, the page offers to install it (AppUpdate).
+ * bridge also keeps an APK of this app: when it is not the one installed, the page offers to install it (AppUpdate). The page of the
+ * bridge itself is opened over the journal (BridgePage).
  */
 public class MainActivity extends Activity {
 
@@ -63,7 +67,10 @@ public class MainActivity extends Activity {
     private static final String SETTINGS = "s";
     private static final int ASK_BLUETOOTH = 1;
 
+    private FrameLayout root;
     private WebView web;
+    private BridgePage bridgePage;   // over the journal, null = not open (UI thread)
+    private Object backCallback;     // an OnBackInvokedCallback while bridgePage is open (a class of Android 13)
     private final ExecutorService serial = Executors.newSingleThreadExecutor();   // everything that touches the port
     private MachineLink link;        // null = not connected; used by the thread "serial" only
     private boolean busy = false;    // used by the UI thread only
@@ -142,7 +149,7 @@ public class MainActivity extends Activity {
         web.addJavascriptInterface(new Bridge(), "AndroidSerial");
 
         // Android 15 draws under the status and navigation bars: the page is kept between them
-        FrameLayout root = new FrameLayout(this);
+        root = new FrameLayout(this);
         root.addView(web);
         root.setOnApplyWindowInsetsListener((view, insets) -> {
             if (Build.VERSION.SDK_INT >= 30) {
@@ -304,6 +311,9 @@ public class MainActivity extends Activity {
         unregisterReceiver(installReceiver);
         serial.execute(this::closeLink);
         serial.shutdown();
+        if (bridgePage != null) {
+            bridgePage.destroy();
+        }
         web.destroy();
         super.onDestroy();
     }
@@ -608,6 +618,13 @@ public class MainActivity extends Activity {
     private void linkChanged(boolean connected, String message) {
         call("linkChanged(" + connected + ", " + JSONObject.quote(message) + ")");
         bridgeFooter(connected && polled != null);
+        if (bridgePage != null && polled == null) {
+            if (connected) {
+                closeBridgePage();   // the machine was plugged into the phone: the journal shows it
+            } else {
+                bridgePage.lost(message);
+            }
+        }
     }
 
     // The link to the page of the bridge itself (state, R4 update) at the bottom, as on the PC: only while the bridge is the link
@@ -616,6 +633,60 @@ public class MainActivity extends Activity {
                 + "if(!f){f=document.createElement('p');f.id='bridgeFoot';f.style.textAlign='center';"
                 + "f.innerHTML='<a href=\"#\" onclick=\"AndroidSerial.bridgePage();return false\">Coffee bridge: state and R4 update</a>';"
                 + "document.body.appendChild(f);}f.style.display=" + (shown ? "''" : "'none'") + ";})()");
+    }
+
+    // ------------------------------------------------------------ the page of the bridge, over the journal
+
+    private void openBridgePage() {
+        BridgeLink target = polled;
+        if (target == null || bridgePage != null) {
+            return;
+        }
+        bridgePage = new BridgePage(this, target.address(), this::closeBridgePage);
+        web.setVisibility(View.INVISIBLE);   // still there, and still told about the machine
+        root.addView(bridgePage);
+        if (Build.VERSION.SDK_INT >= 33) {
+            OnBackInvokedCallback callback = this::backOnBridgePage;
+            backCallback = callback;
+            getOnBackInvokedDispatcher().registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT, callback);
+        }
+        if (wifi.bind()) {
+            bridgePage.load();
+        } else {
+            bridgePage.lost("The phone is not on the Wi-Fi of the coffee bridge.");
+        }
+    }
+
+    private void closeBridgePage() {
+        if (bridgePage == null) {
+            return;
+        }
+        if (Build.VERSION.SDK_INT >= 33) {
+            getOnBackInvokedDispatcher().unregisterOnBackInvokedCallback((OnBackInvokedCallback) backCallback);
+            backCallback = null;
+        }
+        root.removeView(bridgePage);
+        bridgePage.destroy();
+        bridgePage = null;
+        web.setVisibility(View.VISIBLE);
+    }
+
+    private void backOnBridgePage() {
+        if (bridgePage != null) {
+            bridgePage.back();
+        }
+    }
+
+    // Before Android 16, which only calls the callback of openBridgePage() (and the versions before ignore that callback)
+    @SuppressLint("GestureBackNavigation")   // Android 16 is served by that callback
+    @SuppressWarnings("deprecation")
+    @Override
+    public void onBackPressed() {
+        if (bridgePage != null) {
+            backOnBridgePage();
+        } else {
+            super.onBackPressed();
+        }
     }
 
     // Before the page is loaded its functions do not exist: nothing is sent (the state of the scale is sent once it is there)
@@ -644,12 +715,7 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public void bridgePage() {
-            runOnUiThread(() -> {
-                BridgeLink target = polled;
-                if (target != null) {
-                    startActivity(new Intent(Intent.ACTION_VIEW, android.net.Uri.parse("http://" + target.address() + "/status")));
-                }
-            });
+            runOnUiThread(MainActivity.this::openBridgePage);
         }
 
         @JavascriptInterface
