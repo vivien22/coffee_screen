@@ -44,9 +44,10 @@ The R4 has no JSON parser: the converter writes C++ tables, and `test/run.sh` ch
   pump runs. With `"menu": true` it makes "Auto" the default of the pre-infusion setting, in place of `pumped` (not both).
 - **Our extensions of the format:** `slot`, `menu`, the pump `constant-flow`, the target `resistance`. A GaggiMate file needs none but the
   `slot`; a file that uses the last two does not load on a GaggiMate.
-- **Ignored:** the `temperature` of the profile and of its phases, and the keys that start with `_`.
+- **Ignored:** the `temperature` of the profile and of its phases, the keys that start with `_`, and any key the converter does not know
+  (the profile editor warns of them). So a GaggiMate ramp over a weight or a volume (`transition.target`) runs here as a ramp in seconds.
 
-Anything else (target type, transition, too many phases) is refused by the converter.
+A value it does not know (target type, transition, too many phases) is refused by the converter.
 
 ## The sequencer
 
@@ -64,14 +65,14 @@ what the screen and the rest of the machine see.
 
 ## Settings applied to a profile
 
-- **`"menu": true`** (`current_auto`, `constant_flow`, `bloom`): `makeMenuProfile()` puts in a copy of the profile the
+- **`"menu": true`** (`current_auto`, `constant_flow`, `bloom`, `flat`): `makeMenuProfile()` puts in a copy of the profile the
   pre-infusion, the wait, the flow limit, and the pre-infusion pump level and timeout set on the phone. A pre-infusion of 0 removes
   the pre-infusion and the wait; a wait of 0 removes the wait. A `constant-flow` pump takes no flow limit.
 - **Other profiles** run as their JSON says, with the volume of the settings.
 - **Per profile** (`Settings`, `ProfileValues`): temperature, volume, pre-infusion, wait, flow limit, pre-infusion pump level and
   timeout, loss. The defaults come from the JSON for the volume, pre-infusion, wait and timeout (from `current_auto` when a JSON
   does not say), and from the machine for the others.
-- **Slots:** the data flash keeps the `slot` of a profile (0 = AUTO, 7 at most), never its place in the menu. A slot is never
+- **Slots:** the data flash keeps the `slot` of a profile (0 = AUTO, 8 at most), never its place in the menu. A slot is never
   changed nor reused.
 
 ## The menu and the sensors
