@@ -1372,7 +1372,7 @@ reaches it), output on **A7**.
   ml/s: `docs/images/set-pressure.png`) and on the phone, `pressure` (2026-12-24): whole bar, 3 to 9, 6 by default (its JSON), which replaces the 6 bar
   above. It is one of the values each profile keeps (its byte follows the flow limit in the record of the profile), used and listed
   only for a profile of the menu whose main extraction regulates a pressure (`ShotProfile::takesPressure()`): this one. Asked by the
-  user to compare the scale with the flow sensors while the pressure does not fall. Not tried with coffee yet. Test `test_profile_run`.
+  user to compare the scale with the flow sensors while the pressure does not fall. Tried with one coffee, at 6 bar (#255, see `DECISIONS.md`). Test `test_profile_run`.
 - **Only what the profile uses is in the settings mode** (2026-12-08): pre-infusion and wait only for "Ascaso", "Const Flow", "Bloom" and
   "Flat", the flow limit only for "Ascaso", "Bloom" and "Flat"; the wait only with a pre-infusion; no volume for "Manual".
 - **"Manual" and "Time"** (2026-12-07): no target volume; the pump runs at full power with the valve open while the volume (or the weight
