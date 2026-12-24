@@ -1,5 +1,6 @@
 // The bootloader of the Nano R4, simulated for test_dfu.cpp. It follows the shipped binary (bootloaders/NANOR4/dfu_nano.hex,
 // disassembled) and its sources (arduino-renesas-bootloader, TinyUSB 0.17 dfu_device.c), oddities included:
+// - DETACH restarts the chip in any state: neither TinyUSB nor the callback looks at it (bridge/README.md, "Why DETACH is enough");
 // - a sketch is started if its first word looks like a stack (0x20......): nothing else is checked;
 // - blocks gather in a 2 KB buffer in their order of arrival. The NUMBER of the block that fills it says which page is written;
 // - a page is erased when the block that starts it arrives, and only then;
@@ -31,6 +32,7 @@ class FakeBootloader : public DfuTransport {
     bool bridgeDown = false;
     int failAtBlock = -1;         // an error status on that block
     bool neverEnds = false;       // busy for ever
+    int detachesIgnored = 0;      // that many DETACH are answered, without a restart
     uint32_t pollMs = 0;
 
     // What must never happen
@@ -75,7 +77,11 @@ class FakeBootloader : public DfuTransport {
 
     bool out(uint8_t request, uint16_t value, const uint8_t *data, uint16_t length) override {
       if (!arrives()) return false;
-      if (request == 0) { restart(); return true; }                          // DETACH, in any state
+      if (request == 0) {                                                    // DETACH, in any state
+        if (detachesIgnored > 0) detachesIgnored--;
+        else restart();
+        return true;
+      }
       if (request == 4 || request == 6) { state = 2; return true; }          // CLRSTATUS, ABORT: the buffer stays as it is
       if (request != 1 || length > 64 || (state != 2 && state != 5)) return false;
       if (length == 0) { state = 6; toDo_ = true; return true; }

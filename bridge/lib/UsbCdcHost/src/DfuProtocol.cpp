@@ -26,6 +26,7 @@ constexpr uint8_t STATE_ERROR = 10;
 constexpr uint32_t POLL_MAX_MS = 1000;    // the device asks for the wait on 24 bits: a wrong value would sleep for hours
 constexpr uint32_t BLOCK_MAX_MS = 5000;   // busy for longer than that with one block: a device that never ends
 
+constexpr int DETACH_ASKS = 3;            // the restart into a sketch written whole is asked that many times
 constexpr uint32_t LEAVE_MS = 3000;       // a device that restarts leaves the bus within that time...
 constexpr uint32_t BOOTLOADER_MS = 10000; // ...and its bootloader is there within that one
 constexpr uint32_t SKETCH_MS = 15000;     // the new sketch is on the USB
@@ -186,6 +187,8 @@ const char *dfuDownload(DfuTransport &transport, const DfuInterface &dfu, const 
   return error;
 }
 
+// The bootloader of the R4 takes DETACH in ANY state (no ABORT is needed after a write) and restarts the chip, which programs and
+// erases nothing. The evidence is in bridge/README.md, "Why DETACH is enough".
 bool dfuDetach(DfuTransport &transport, const DfuInterface &dfu) {
   return transport.out(REQUEST_DETACH, dfu.detachTimeoutMs, nullptr, 0);
 }
@@ -221,6 +224,8 @@ const char *dfuRestartBootloader(DfuTransport &transport, const DfuInterface &df
   return nullptr;
 }
 
+static const char *const NOT_RESTARTED = "written whole, but the R4 stays in its bootloader: switch the machine off and on";
+
 // One try, from the restart of the R4 to its new sketch: nullptr when it runs
 static const char *tryUpdate(R4Link &r4, DfuTransport &transport, const DfuInterface &dfu, const R4Image &image, DfuProgress progress) {
   if (transport.present()) {
@@ -246,7 +251,14 @@ static const char *tryUpdate(R4Link &r4, DfuTransport &transport, const DfuInter
     return error;
   }
   r4.say("written, the R4 restarts");
-  dfuDetach(transport, dfu);
+  bool left = false;
+  for (int asked = 0; asked < DETACH_ASKS && !left; asked++) {
+    dfuDetach(transport, dfu);
+    left = waitFor(transport, LEAVE_MS, [&] { return !transport.present(); });
+  }
+  if (!left) {
+    return NOT_RESTARTED;
+  }
   if (!waitFor(transport, SKETCH_MS, [&] { return r4.running(); })) {
     return "written, but the R4 did not start";
   }
@@ -274,6 +286,12 @@ bool updateR4(R4Link &r4, DfuTransport &transport, const DfuInterface &dfu, cons
     if (!error) {
       r4.say("done: the R4 runs its new firmware");
       return true;
+    }
+    if (error == NOT_RESTARTED) {
+      // Another try would begin by erasing the start of a sketch that is good: the next power-up starts it
+      tries = R4_UPDATE_TRIES;
+      r4.say(error);
+      return false;
     }
 
     // An error on the USB may take the bootloader away for a moment

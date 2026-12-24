@@ -289,6 +289,20 @@ bridge was a repository of its own (github.com/vivien22/esp32_bridge, archived) 
   - The bootloader keeps the blocks of a cut write in a buffer that only a restart empties. An R4 found in its bootloader has its
     first page erased and is restarted before the write.
   - The empty block that ends a DFU download is not sent: the bootloader would program its last page twice.
+  - A sketch written whole is never erased by a retry: the restart is asked up to 3 times, then the update ends with "switch the
+    machine off and on".
+- **Why DETACH is enough** (checked 2026-12-24). After the last block the bootloader is in the state dfuDNLOAD-IDLE, and DETACH is
+  sent from there, without an ABORT before it:
+  - TinyUSB 0.17.0, the version named by the README of arduino-renesas-bootloader, `src/class/dfu/dfu_device.c`,
+    `dfu_moded_control_xfer_cb()`, lines 253 to 262. No state is looked at (`DNLOAD`, below it, does: `TU_VERIFY(_dfu_ctx.state == ...)`):
+    `case DFU_REQUEST_DETACH: if ( stage == CONTROL_STAGE_SETUP ) { tud_control_status(rhport, request); }
+    else if ( stage == CONTROL_STAGE_ACK ) { if ( tud_dfu_detach_cb ) tud_dfu_detach_cb(); } break;`
+  - arduino-renesas-bootloader, `src/main.c`, `tud_dfu_detach_cb()`: it runs `tud_task()` for 100 ms, then `NVIC_SystemReset()`. It
+    neither programs nor erases, and looks at no state.
+  - The binary that ships for the Nano R4 (`bootloaders/NANOR4/dfu_nano.hex` of the Arduino core 1.6.0) does the same: the table of the
+    requests at 0x2716 sends DETACH to 0x2722, which answers at the setup stage and calls 0x16D8 at the ACK stage; 0x16D8 waits
+    100 ms and writes 0x05FA0004 (SYSRESETREQ) to the AIRCR register. No state is read on the way.
+  - Not proven without the board: that the R4 comes back on the USB of this bridge after it. That is step 1 of the trial below.
 - **The phone app over the Wi-Fi:** `POST /app` (user `admin`, the OTA password) keeps one APK in the flash (LittleFS,
   `/app.apk`, 3 MB at most with the other files), `GET /app.apk` gives it back and `/state` tells its MD5 (`appMd5`, empty without
   one). `tools/check.sh deploy app` sends it; the app offers to install it when it is not the one it runs. The web server answers
