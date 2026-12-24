@@ -2,7 +2,8 @@
 """The data flash of the machine, all its 8192 bytes, read into a file and written back, through the bridge (GET /command?c=...).
 
     python tools/mapping/flash_image.py save <image.bin>     reads the 8 blocks (an existing file is never overwritten)
-    python tools/mapping/flash_image.py write <image.bin>    writes the blocks that differ, then reads them back and compares
+    python tools/mapping/flash_image.py write <image.bin>    writes the blocks that differ, then reads them back and compares; what was
+                                                             there is first kept in <image>.before-<date>.bin
 
 The firmware of the machine gives no raw access: the sketch tools/mapping/flash_image.cpp must run on the R4 meanwhile (env flash_image; the
 machine does nothing then: screen off or frozen, heater, pump and valve off). The whole procedure is in docs/DOCUMENTATION.md.
@@ -68,13 +69,16 @@ def read_all():
     return b"".join(read_block(block) for block in range(SIZE // BLOCK))
 
 
+def save_as(path, image):
+    with open(path, "xb") as out:   # (x: never over an existing file)
+        out.write(image)
+    print("%s: %d bytes saved, crc32 %08x" % (path, len(image), binascii.crc32(image)))
+
+
 def save(path):
     if os.path.exists(path):
         sys.exit(path + " exists: it is not overwritten")
-    image = read_all()
-    with open(path, "wb") as out:
-        out.write(image)
-    print("%s: %d bytes, crc32 %08x" % (path, len(image), binascii.crc32(image)))
+    save_as(path, read_all())
 
 
 def write(path):
@@ -84,6 +88,8 @@ def write(path):
         sys.exit("%s: %d bytes, an image has %d" % (path, len(image), SIZE))
     now = read_all()
     changed = [b for b in range(SIZE // BLOCK) if now[b * BLOCK:(b + 1) * BLOCK] != image[b * BLOCK:(b + 1) * BLOCK]]
+    if changed:   # the only copy of what is about to be overwritten
+        save_as("%s.before-%s.bin" % (os.path.splitext(path)[0], time.strftime("%Y%m%d-%H%M%S")), now)
     for block in changed:
         data = image[block * BLOCK:(block + 1) * BLOCK]
         for offset in range(0, BLOCK, PIECE):

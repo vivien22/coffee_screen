@@ -8,6 +8,7 @@
 #   sh tools/check.sh deploy [parts]   the checks and the app, then every part whose running version differs from the one built here:
 #                                      r4 (flashed by the bridge), bridge (OTA), app (sent to the
 #                                      bridge, the app offers it; also installed by adb if a phone is there). [parts] limits it, e.g. "deploy bridge app".
+#                                      A build with uncommitted changes (+dirty) always counts as different.
 #                                      Machine off: the R4 is written later by the bridge (line WAIT, exit status 2 instead of 0)
 #
 # The paths of the PC come from the environment, or from tools/check.local.sh (not committed) if it exists, e.g.:
@@ -24,6 +25,7 @@ PIO=${PIO:-pio}
 CHROME=${CHROME:-chrome}
 ADB=${ADB:-adb}
 BRIDGE=${BRIDGE:-coffee-screen.local}
+R4_UPDATE_S=${R4_UPDATE_S:-180}   # how long deploy waits for the end of the update of the R4
 [ -n "$EXTRA_PATH" ] && export PATH="$PATH:$EXTRA_PATH"
 LOG=${TMPDIR:-/tmp}/coffee_check
 mkdir -p "$LOG"
@@ -31,11 +33,14 @@ status=0
 pending=0
 fail() { echo "FAIL $1"; [ -n "$2" ] && grep -E "$3" "$2" | head -${4:-15}; status=1; }
 
-# ---- versions: the one a part builds here (its generated header) and the one it runs (the /state of the bridge)
+# ---- versions: the one a part has just built here (its generated header), the one this tree would build (from git: a header may be
+#      older than the tree) and the one it runs (the /state of the bridge)
 built() { sed -n "s/.*$2 \"\(.*\)\".*/\1/p" "$1" 2>/dev/null; }
 r4_built() { built machine/src/version_generated.h FIRMWARE_VERSION; }
 bridge_built() { built bridge/src/bridge/version.h BRIDGE_VERSION; }
+tree_version() { python3 tools/version.py "$1" | tr -d '\r'; }
 state() { curl -s -m 5 "http://$BRIDGE/state"; }
+dirty() { case "$1" in *+dirty*) return 0 ;; esac; return 1; }   # two uncommitted changes have the SAME version
 field() { sed -n "s/.*\"$1\":\"\([^\"]*\)\".*/\1/p"; }
 
 # The pathspecs of a part, as its platformio.ini gives them to tools/version.py (custom_version_paths): one list for both
@@ -44,6 +49,7 @@ paths() { awk '/^custom_version_paths/ {on=1; next} on && /^[ \t]+[^ \t]/ {print
 # "up to date", or how many commits of that part the running firmware is behind (its hash taken from the version)
 compare() {   # name, running version, built version, part folder
   if [ -z "$2" ]; then echo "?    $1: the bridge does not say what runs (not answering at $BRIDGE?)"; return; fi
+  if [ "$2" = "$3" ] && dirty "$2"; then echo "?    $1 runs $2: uncommitted changes, maybe not the present ones"; return; fi
   if [ "$2" = "$3" ]; then echo "ok   $1 runs $2: up to date"; return; fi
   hash=${2%% *}; hash=${hash%+dirty}
   if git merge-base --is-ancestor "$hash" HEAD 2>/dev/null; then   # in the history of this tree (not a hash of the old repositories)
@@ -58,17 +64,14 @@ compare() {   # name, running version, built version, part folder
 }
 
 versions() {
-  # the headers are written by the builds: build first if they are missing
-  [ -f machine/src/version_generated.h ] || (cd machine && "$PIO" run -e nano_r4 >"$LOG/build.log" 2>&1)
-  [ -f bridge/src/bridge/version.h ] || (cd bridge && "$PIO" run -e esp32s3_bridge >"$LOG/bridge_build.log" 2>&1)
   s=$(state)
   # the R4 off (the machine switched off): the bridge only knows the version it saw last, "unknown" after its own restart
   if echo "$s" | grep -q '"r4":false'; then
-    echo "?    R4 not connected to the bridge (machine off?): last version seen $(echo "$s" | field r4Version), this tree builds $(r4_built)"
+    echo "?    R4 not connected to the bridge (machine off?): last version seen $(echo "$s" | field r4Version), this tree builds $(tree_version machine)"
   else
-    compare R4 "$(echo "$s" | field r4Version)" "$(r4_built)" machine
+    compare R4 "$(echo "$s" | field r4Version)" "$(tree_version machine)" machine
   fi
-  compare bridge "$(echo "$s" | field bridgeVersion)" "$(bridge_built)" bridge
+  compare bridge "$(echo "$s" | field bridgeVersion)" "$(tree_version bridge)" bridge
 }
 
 if [ "$1" = versions ]; then versions; exit 0; fi
@@ -84,6 +87,7 @@ step_tests() {
   # 1. host tests: the summary line of each failing test only
   if sh test/run.sh >"$LOG/tests.log" 2>&1; then
     echo "ok   tests ($(grep -c "ALL OK\|all passed" "$LOG/tests.log") files)"
+    grep "^skip " "$LOG/tests.log"   # what could not be checked on this PC
   else
     fail "tests" "$LOG/tests.log" "FAIL|BUILD FAILED|error" 30
     for exe in $(grep -oE "^test_[a-z_]+: .*FAIL" "$LOG/tests.log" | cut -d: -f1); do
@@ -101,11 +105,11 @@ step_tests() {
 
 step_builds() {
   cd "$ROOT/machine" || exit 1
-  # 2. firmware build: the size, or the errors
-  if "$PIO" run -e nano_r4 >"$LOG/build.log" 2>&1; then
-    echo "ok   build $(grep -E "^(RAM|Flash):" "$LOG/build.log" | sed 's/\[.*\]//' | tr -s ' ' | tr '\n' ' ')"
+  # 2. firmware build, as the CI does it, with its RAM budget: the size, or the errors
+  if PIO=$PIO sh tools/check_flash.sh >"$LOG/build.log" 2>&1; then
+    echo "ok   build $(tr -s ' \r\n' ' ' <"$LOG/build.log")"
   else
-    fail "build" "$LOG/build.log" "error" 20
+    fail "build" "$LOG/build.log" "error|OVER BUDGET|not found" 20
   fi
 
   # 2b. the tools that compile the drivers or the storage of the machine (a renamed function breaks them)
@@ -116,12 +120,16 @@ step_builds() {
 
 step_cppcheck() {
   cd "$ROOT/machine" || exit 1
-  # 3. cppcheck as the CI runs it (the known uninitMemberVarNoCtor warnings left out)
-  #    but on every processor thread (the CI uses one): the same findings, 4 s -> 1 s
-  cppcheck --enable=warning,performance,portability --inline-suppr --error-exitcode=1 --suppress=missingInclude \
-    --suppress=unusedFunction -DPROGMEM= -I src src -q -j "$(nproc 2>/dev/null || echo 4)" >"$LOG/cppcheck.log" 2>&1
-  n=$(grep -v uninitMemberVarNoCtor "$LOG/cppcheck.log" | grep -cE "error|warning")
-  if [ "$n" = 0 ]; then echo "ok   cppcheck"; else fail "cppcheck ($n)" "$LOG/cppcheck.log" "error|warning"; fi
+  # 3. cppcheck as the CI runs it, its exit status included (not installed = a failure too), but
+  #    - without uninitMemberVarNoCtor, a check of recent versions that the one of the CI does not have;
+  #    - on every processor thread (the CI uses one): the same findings, 4 s -> 1 s
+  if cppcheck --enable=warning,performance,portability --inline-suppr --error-exitcode=1 --suppress=missingInclude \
+    --suppress=unusedFunction --suppress=uninitMemberVarNoCtor -DPROGMEM= -I src src -q -j "$(nproc 2>/dev/null || echo 4)" \
+    >"$LOG/cppcheck.log" 2>&1; then
+    echo "ok   cppcheck"
+  else
+    fail "cppcheck" "$LOG/cppcheck.log" "error|warning|performance|portability|not found"
+  fi
 }
 
 step_page() {
@@ -178,27 +186,40 @@ s=$(state)
 #    written when it comes back). PENDING is not a failure but not a full success either: a line WAIT, and the exit status 2.
 version=$(r4_built)
 running=$(echo "$s" | field r4Version)
+why=; dirty "$version" && why=" (uncommitted changes: always written)"
 if ! wants r4; then
   echo "skip R4 (not asked)"
-elif [ "$running" = "$version" ]; then
+elif [ "$running" = "$version" ] && ! dirty "$version"; then
   echo "ok   R4 already runs $version (not flashed)"
 else
   OTA=$(sed -n 's/.*OTA_PASSWORD *"\(.*\)".*/\1/p' bridge/src/bridge/wifi_secrets.h)
   reply=$(curl -s -m 120 -u "admin:$OTA" -F firmware=@machine/.pio/build/nano_r4/firmware.bin "http://$BRIDGE/update")
   case "$reply" in
     STARTED*)
-      sleep 12
-      update=$(state | grep -o '"update":"[^"]*"')
+      # The bridge makes up to 3 tries of less than a minute each. "updating" is false once it has ended, but also before the first
+      # try, when the text still ends with "starting"
+      late=" (not ended after $R4_UPDATE_S s)"
+      end=$(($(date +%s) + R4_UPDATE_S))
+      while [ "$(date +%s)" -lt $end ]; do
+        sleep 2
+        now=$(state)
+        update=$(echo "$now" | field update)
+        running=$(echo "$now" | field r4Version)
+        case "$now" in *'"updating":false'*) ;; *) continue ;; esac
+        case "$update" in
+          *starting) continue ;;
+          done*) [ "$running" = unknown ] && continue ;;   # it is asked its version a moment later
+        esac
+        late=; break
+      done
       case "$update" in
-        *done*)
-          sleep 3   # the bridge asks the version 2 s after the R4 is back
-          running=$(state | field r4Version)
-          if [ "$running" = "$version" ]; then echo "ok   R4 flashed, it runs $running"
+        done*)
+          if [ "$running" = "$version" ]; then echo "ok   R4 flashed, it runs $running$why"
           else echo "FAIL R4 flashed but it says it runs '$running', not '$version'"; status=1; fi ;;
-        *) echo "FAIL R4 flash: $update"; status=1 ;;
+        *) echo "FAIL R4 flash: ${update:-the bridge does not answer}$late"; status=1 ;;
       esac ;;
     PENDING*)
-      echo "WAIT R4 absent (machine off?): $version kept by the bridge, written when the machine is switched on (see http://$BRIDGE/status)"
+      echo "WAIT R4 absent (machine off?): $version kept by the bridge, written when the machine is switched on (see http://$BRIDGE/status)$why"
       pending=1 ;;
     *)
       echo "FAIL R4 flash: the bridge did not take the firmware ($BRIDGE): $(echo "$reply" | head -1)"; status=1 ;;
@@ -208,12 +229,13 @@ fi
 # 7. the bridge itself (OTA), if it does not run this version: its code or the journal page changed
 version=$(bridge_built)
 running=$(echo "$s" | field bridgeVersion)
+why=; dirty "$version" && why=" (uncommitted changes: always written)"
 if ! wants bridge; then
   echo "skip bridge (not asked)"
-elif [ "$running" = "$version" ]; then
+elif [ "$running" = "$version" ] && ! dirty "$version"; then
   echo "ok   bridge already runs $version (not updated)"
 elif (cd bridge && "$PIO" run -e esp32s3_bridge_ota -t upload --upload-port "$BRIDGE" >"$LOG/bridge.log" 2>&1); then
-  echo "ok   bridge updated ($running -> $version)"
+  echo "ok   bridge updated ($running -> $version)$why"
 else
   fail "bridge OTA (often stops at 97 %: run again)" "$LOG/bridge.log" "Error|error" 5
 fi

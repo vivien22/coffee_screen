@@ -716,7 +716,7 @@ what the firmware really writes (`test/test_flash_map.cpp`), and only rewritten 
 **A new layout loses nothing:** there is no migration in the firmware (a zone of another layout takes its defaults), the values are
 carried through the console. `python tools/mapping/flash_backup.py save <folder>` before flashing (the settings and the learned values of
 every profile, the pressure of the OPV, and the journal as text), `python tools/mapping/flash_backup.py restore <folder>` after: it sets every
-value again, reads them back and says what differs. Not carried: the profile chosen (turn the encoder) and a zero of the pressure
+value again, reads them back and says what differs. An answer cut on the way stops both, with an error. Not carried: the profile chosen (turn the encoder) and a zero of the pressure
 other than the nominal one (`c zero` again). `s opv <bar>` sets the pressure of the OPV that `b` shows (it is not in the list of `s`).
 
 **A change of the layout of the ENTRIES** (2026-12-23: 49 entries of 20 bytes, the cup in tenths, in place of 50 of 19 bytes): the firmware
@@ -731,7 +731,8 @@ the bridge, the machine switched on and at rest, from the folder `machine/`:
    runs `flash_image`, the screen shows nothing useful and the buttons do nothing: that is expected.
 3. `python tools/mapping/flash_image.py save old.bin`: the 8192 bytes, each block checked by its CRC. **Keep that file.**
 4. `python tools/mapping/journal_migrate.py old.bin new.bin`: says which entries it kept; refuses what is not the old layout.
-5. `python tools/mapping/flash_image.py write new.bin`: writes the blocks that differ (one), reads everything back and compares. If it does not
+5. `python tools/mapping/flash_image.py write new.bin`: keeps what is there in `new.before-<date>.bin`, writes the blocks that differ (one),
+   reads everything back and compares. If it does not
    end with "the data flash is the image", run it again; do not go on.
 6. Flash the new firmware (`sh tools/check.sh deploy r4` from the root, or `curl` as above with `.pio/build/nano_r4/firmware.bin`), then read `j`.
 
@@ -743,8 +744,8 @@ by block; the settings and what the machine learned stay). The curves do not nee
 empty journal, in the new layout: `python tools/journal/journal_restore_gen.py <file>` writes `tools/journal/journal_restore_data.h`, then
 `pio run -e journal_restore -t upload` writes the entries (with their numbers) and the curves, and the machine is flashed again. It
 refuses a journal that is not empty. This text route does NOT keep everything: of a curve only In and Out come back (not the pressure,
-weight, pump, setpoint, temperature and heater, so these coffees cannot be recalled on the screen; the script warns), and an entry
-loses its profile, its `weighed` and `pressure` marks and its longest loop pass. To keep everything, save and write the bytes of the data
+weight, pump, setpoint, temperature and heater, so these coffees cannot be recalled on the screen), and an entry
+loses its profile (the script warns of both), its `weighed` and `pressure` marks and its longest loop pass. To keep everything, save and write the bytes of the data
 flash instead (`tools/mapping/flash_image.py`, as above; only into a firmware with the same layout). The journal of 2026-11-28 (`docs/calibration/journal_2026-11-28.txt`) was restored by the text route, the
 losses that had wrapped given with `--loss 4-11=64`. The EEPROM is written only at the
 end of an extraction (the entry and its next slot in ONE block operation, one more when CAL is validated, two to four for the curve), far
@@ -1573,7 +1574,7 @@ The USB serial of the R4 loses what is printed before a monitor has opened the p
 
 > [!TIP]
 > **Memory.** `./tools/check_flash.sh` builds the firmware, shows its size and fails over the budget of 24 000 bytes of RAM
-> (the CI runs it on every push). The flash has no budget: the linker already refuses a program over the 256 KB of the board
+> (the CI runs it on every push, `tools/check.sh` before every deploy). The flash has no budget: the linker already refuses a program over the 256 KB of the board
 > (`FLASH_BUDGET=<bytes>` gives an earlier alarm if you want one). Some code written to fit in the 30 KB of the Nano R3 is kept
 > because it works: the screen texts drawn by `putText()`, the compressed icons, `F()` and `pgm_read_*` (no-ops on the R4).
 

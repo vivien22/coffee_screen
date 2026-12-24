@@ -23,7 +23,7 @@ dated notes, no history here.
   is printed before a monitor has opened the port.
 - `master` is for the Nano R4 only (256 KB of flash, 32 KB of RAM). Do not port anything back to the branch `r3` unless asked.
 - No flash budget. RAM budget 24000 B: `./tools/check_flash.sh` builds, shows the sizes and fails over it (a stack overflow corrupts
-  the memory without any message); the CI runs it.
+  the memory without any message); the CI and `tools/check.sh` run it.
 - What is board specific lives in `src/hw/platform/` and nowhere else.
 - A new file of the firmware goes under `src/`, or the version would not follow it (root `CLAUDE.md`, Versions).
 
