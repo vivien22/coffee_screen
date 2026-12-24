@@ -1311,7 +1311,8 @@ reaches it), output on **A7**.
   pressure measured to 6 bar in 3 s; the pressure never decreases as it does in "Adaptive". The pre-infusion (a volume or "Auto") and
   the wait are those of the menu as for "Ascaso"; its default is NO pre-infusion (the pump goes straight to 6 bar), which is also
   the only case where the first drop is counted. A flow limit turns the extraction into a limited flow capped at 6 bar. The
-  pressure is a setting of the phone, `pressure` (2026-12-24): whole bar, 3 to 9, 6 by default (its JSON), which replaces the 6 bar
+  pressure is a setting, on the machine (the row **LIMIT** in **bar**, in the cycle right after the flow limit, which has the same tag in
+  ml/s: `docs/images/set-pressure.png`) and on the phone, `pressure` (2026-12-24): whole bar, 3 to 9, 6 by default (its JSON), which replaces the 6 bar
   above. It is one of the values each profile keeps (its byte follows the flow limit in the record of the profile), used and listed
   only for a profile of the menu whose main extraction regulates a pressure (`ShotProfile::takesPressure()`): this one. Asked by the
   user to compare the scale with the flow sensors while the pressure does not fall. Not tried with coffee yet. Test `test_profile_run`.

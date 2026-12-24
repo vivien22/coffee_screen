@@ -9,7 +9,7 @@ void ParameterEditor::begin(const Settings &settings) {
 }
 
 // A parameter the profile chosen does not use is not in the cycle (asked by the user 2026-12-08): pre-infusion and wait only for the
-// profiles that take them ("menu"), the flow limit not for "Const Flow" either, no wait without a pre-infusion, no volume for
+// profiles that take them ("menu"), the flow limit not for "Const Flow" either, the pressure only for the one that holds one ("Flat"), no wait without a pre-infusion, no volume for
 // "Manual". CAL only after an extraction.
 bool ParameterEditor::available(ActiveParameter parameter) const {
   const ShotProfile &profile = profileAt((uint8_t)settings_.profile);
@@ -17,6 +17,7 @@ bool ParameterEditor::available(ActiveParameter parameter) const {
     case PARAMETER_VOLUME:           return style() != PROFILE_STYLE_MANUAL;   // "Time": its duration is there
     case PARAMETER_PREINFUSION:      return profile.menu;
     case PARAMETER_FLOW_LIMIT:       return profile.takesFlowLimit();
+    case PARAMETER_PRESSURE:         return profile.takesPressure();
     case PARAMETER_PREINFUSION_WAIT: return settings_.usedPreinfusion() > 0;
     case PARAMETER_CALIBRATION:      return calibrationAvailable_;
     default:                         return true;
@@ -56,6 +57,7 @@ const int16_t &ParameterEditor::value(bool steaming) const {
     case PARAMETER_VOLUME:           return timed() ? settings_.timeSeconds : settings_.volume;   // "Time": its main parameter is its duration
     case PARAMETER_PREINFUSION:      return settings_.preinfusion;
     case PARAMETER_FLOW_LIMIT:       return settings_.flowLimit;
+    case PARAMETER_PRESSURE:         return settings_.pressureBar;
     case PARAMETER_PREINFUSION_WAIT: return settings_.preinfusionWait;
     case PARAMETER_WARM:             return settings_.warm;
     case PARAMETER_FLUSH:            return settings_.flush;
@@ -73,6 +75,7 @@ ParameterEditor::Limits ParameterEditor::limits(bool steaming) const {
       return {VALUE_MIN, VOLUME_MAX};
     case PARAMETER_PREINFUSION:      return {0, PREINFUSION_MAX_ML + 1};   // (notches: "Off", "Auto", then the volumes)
     case PARAMETER_FLOW_LIMIT:       return {VALUE_MIN, FLOW_LIMIT_MAX_TENTHS};
+    case PARAMETER_PRESSURE:         return {PRESSURE_TARGET_MIN_BAR, PRESSURE_TARGET_MAX_BAR};
     case PARAMETER_PREINFUSION_WAIT: return {VALUE_MIN, PREINFUSION_WAIT_MAX_SECONDS};
     case PARAMETER_WARM:             return {WARM_MIN_ML, WARM_MAX_ML};
     case PARAMETER_FLUSH:            return {FLUSH_MIN_SECONDS, FLUSH_MAX_SECONDS};

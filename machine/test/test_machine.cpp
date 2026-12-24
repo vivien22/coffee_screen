@@ -1415,6 +1415,7 @@ static void ownValuesAndCycle(){
     CoffeeMachine m; t=1000; m.begin();
     CHECK(settings(m).profile==2);
     CHECK(inCycle(m,PARAMETER_PREINFUSION) && inCycle(m,PARAMETER_PREINFUSION_WAIT) && inCycle(m,PARAMETER_FLOW_LIMIT));
+    CHECK(!inCycle(m,PARAMETER_PRESSURE));     // only the profile that holds a pressure has it
     editor(m).select(PARAMETER_PREINFUSION_WAIT); editor(m).adjust(-5,false);
     editor(m).select(PARAMETER_VOLUME); pressStart(m);
     CHECK(extractionOf(m).state()==EXTRACTION_PREINFUSION && extractionOf(m).waitTotalSeconds()==25.0f && extractionOf(m).pumpLevel()==50);
@@ -1443,6 +1444,8 @@ static void ownValuesAndCycle(){
     CHECK(inCycle(m,PARAMETER_PREINFUSION) && !inCycle(m,PARAMETER_FLOW_LIMIT));
     editor(m).setProfile(0);   // "Adaptive": none of the three
     CHECK(!inCycle(m,PARAMETER_PREINFUSION) && !inCycle(m,PARAMETER_PREINFUSION_WAIT) && !inCycle(m,PARAMETER_FLOW_LIMIT) && inCycle(m,PARAMETER_VOLUME));
+    editor(m).setProfile(4);   // "Flat": the pressure it holds, right after the flow limit
+    CHECK(inCycle(m,PARAMETER_FLOW_LIMIT) && inCycle(m,PARAMETER_PRESSURE) && editor(m).moved(PARAMETER_FLOW_LIMIT,1)==PARAMETER_PRESSURE);
     editor(m).setProfile(5);   // "Manual": no volume either, the settings mode starts elsewhere
     CHECK(!inCycle(m,PARAMETER_VOLUME));
     toggleSettings(m); step(m,50); CHECK(activeParameter(m)!=PARAMETER_VOLUME);

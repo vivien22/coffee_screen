@@ -535,6 +535,7 @@ uint8_t ScreenController::dirtyOfSetting(ActiveParameter parameter) const {
     case PARAMETER_PREINFUSION:
     case PARAMETER_WARM:
     case PARAMETER_FLOW_LIMIT:
+    case PARAMETER_PRESSURE:
     case PARAMETER_CALIBRATION:      return DIRTY_VOLUME_NUMBER;
     case PARAMETER_PREINFUSION_WAIT:
     case PARAMETER_FLUSH:            return DIRTY_DURATION_NUMBER;
@@ -1014,6 +1015,8 @@ ScreenController::RowLook ScreenController::lookOf(Row row, ActiveParameter acti
       look.kind = LOOK_WARM; look.size = TEXT_SIZE_LARGE; look.tag = PHASE_TAG_WARM; look.value = settings().warm;
     } else if (active == PARAMETER_FLOW_LIMIT) {
       look.kind = LOOK_FLOW_LIMIT; look.size = TEXT_SIZE_LARGE; look.tag = PHASE_TAG_LIMIT; look.value = settings().usedFlowLimit();
+    } else if (active == PARAMETER_PRESSURE) {
+      look.kind = LOOK_PRESSURE; look.size = TEXT_SIZE_LARGE; look.tag = PHASE_TAG_LIMIT; look.value = settings().usedPressure();
     } else if (active == PARAMETER_CALIBRATION) {
       look.kind = LOOK_CALIBRATION; look.size = TEXT_SIZE_LARGE; look.tag = PHASE_TAG_CALIBRATION; look.value = draft_->calibrationValue();
     } else {
@@ -1062,6 +1065,8 @@ void ScreenController::drawContent(Row row, const RowLook &look, bool redrawTag)
     drawTemperature(look.value, (TextSize)look.size);
   } else if (look.kind == LOOK_FLOW_LIMIT) {
     drawFlowLimit((uint16_t)look.value, redrawTag);
+  } else if (look.kind == LOOK_PRESSURE) {
+    drawPressureLimit((uint16_t)look.value, redrawTag);
   } else if (look.kind == LOOK_PREINFUSION) {
     drawPreinfusionSetting((uint16_t)look.value, redrawTag);   // "Off", "Auto" or the volume
   } else if (row == ROW_VOLUME) {

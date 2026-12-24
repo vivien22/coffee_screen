@@ -17,7 +17,7 @@
 
 // Parameter selected on the screen (large digits), adjusted by the encoder.
 // A turn in the settings mode moves to the next or the previous one, in the order of this enum (it loops), and a push of the select
-// button edits it. AUTO: volume, CAL (only after an extraction), pre-infusion, warm, limit, wait, flush, temperature; a parameter the
+// button edits it. AUTO: volume, CAL (only after an extraction), pre-infusion, warm, limit, pressure, wait, flush, temperature; a parameter the
 // profile does not use is skipped (MANUAL: warm, flush, temperature).
 // The warm up volume too, with the "WARM" tag.
 // The pre-infusion volume is shown in the volume field with the "PRE" tag; the wait and flush times
@@ -28,6 +28,7 @@ enum ActiveParameter {
   PARAMETER_PREINFUSION,        // pre-infusion volume (ml)
   PARAMETER_WARM,               // water of the warm up of the cup (ml)
   PARAMETER_FLOW_LIMIT,         // AUTO, after the pre-infusion: flow limit of the extraction (ml/s, 0.1 steps), 0 = none
+  PARAMETER_PRESSURE,           // "Flat": the pressure its main extraction holds (whole bar), with the tag LIMIT too
   PARAMETER_PREINFUSION_WAIT,   // wait time after the pre-infusion (s)
   PARAMETER_FLUSH,              // flush time (s)
   PARAMETER_TEMPERATURE,

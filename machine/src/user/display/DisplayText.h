@@ -14,7 +14,7 @@
 // ---------- Fonts (Poppins Bold, anti-aliased: 16 levels of opacity, see Fonts.h) ----------
 #define FONT_SMALL (&FontSmall)   // digits, small size
 #define FONT_LARGE (&FontLarge)   // digits, large size
-#define FONT_UNIT  (&FontUnit)    // units: C, ml/s, degree sign and heater dot (codes '0'..'6', see Fonts.h)
+#define FONT_UNIT  (&FontUnit)    // units: C, ml/s, degree sign, heater dot, g, %, bar (codes '0'..';', see Fonts.h)
 #define FONT_TAG   (&FontTag)     // phase tag: PRE, WAIT, mode letter (15 px capitals)
 #define FONT_ERROR_SMALL (&FontErrorSmall)   // "ERR" of a probe fault (30 px capitals)
 #define FONT_ERROR_LARGE (&FontErrorLarge)   // "ERR" of a probe fault in the steaming mode (45 px capitals)

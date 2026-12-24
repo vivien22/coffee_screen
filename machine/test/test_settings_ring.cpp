@@ -252,6 +252,9 @@ int main() {
     CHECK(partAt(PARAMETER_VOLUME, &Settings::volume, 33) == 333);
     CHECK(partAt(PARAMETER_WARM, &Settings::warm, 65) == 500);                                    // 30 to 100 ml
     CHECK(partAt(PARAMETER_FLOW_LIMIT, &Settings::flowLimit, 20) == 250);                         // 2.0 of 8.0 ml/s
+    CHECK(partAt(PARAMETER_PRESSURE, &Settings::pressureBar, 6) == 500);                          // 3 to 9 bar
+    CHECK(editor.adjust(20, false) && editor.settings().pressureBar == PRESSURE_TARGET_MAX_BAR && !editor.adjust(1, false));
+    CHECK(editor.adjust(-20, false) && editor.settings().pressureBar == PRESSURE_TARGET_MIN_BAR && !editor.adjust(-1, false));
     CHECK(partAt(PARAMETER_PREINFUSION, &Settings::preinfusion, PREINFUSION_AUTO) == 1000 / 51);  // the first notch after Off
     // the temperature of the coffee stays between its limits, however fast the turn; the steaming one does not have them
     CHECK(partAt(PARAMETER_TEMPERATURE, &Settings::temperature, 93) == 533);

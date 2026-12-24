@@ -136,6 +136,7 @@ void drawTemperatureError();
 // PHASE_TAG_PREINFUSION_TENTHS is the exception: right-aligned on the "ml", it moves with it, whatever redrawTag says.
 // The flow limit of the extraction, tenths of ml/s shown as "2:5 ml/s" in the volume field, with the tag LIMIT
 void drawFlowLimit(uint16_t tenths, bool redrawTag);
+void drawPressureLimit(uint16_t bar, bool redrawTag);   // the pressure a profile holds: "6 bar", with the tag LIMIT too
 // progress: DISPLAY_ROLL_DONE, or a frame of the roll from the number drawn last (the digits that change leave upward, the new ones come
 // from below); only when the field shows the same look (size, tag) as before.
 void drawVolume(uint16_t value, TextSize size, PhaseTag tag, bool redrawTag, uint8_t progress = DISPLAY_ROLL_DONE);

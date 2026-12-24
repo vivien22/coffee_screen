@@ -247,6 +247,9 @@ int main() {
   beginDisplay(); drawFlowLimit(25, true);                // "LIMIT"
   Ink limit = inkIn(VOLUME_TAG_X - 2, VOLUME_TAG_BASELINE - 16, 240, VOLUME_TAG_BASELINE + 1);
   CHECK(limit.valid && limit.x1 - limit.x0 <= 48 && farFromTheRing());
+  beginDisplay(); drawPressureLimit(9, true);             // "LIMIT" too, over "9 bar"
+  limit = inkIn(VOLUME_TAG_X - 2, VOLUME_TAG_BASELINE - 16, 240, VOLUME_TAG_BASELINE + 1);
+  CHECK(limit.valid && limit.x1 - limit.x0 <= 48 && farFromTheRing());
 
   // the profile screen: every short name is drawn (not too wide), centred, inside its zone (which a new name erases) and inside the round
   // screen; it replaces an older, longer one completely; "PROFILE" above it, the dots under it

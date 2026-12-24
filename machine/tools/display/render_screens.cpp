@@ -148,6 +148,10 @@ int main(int argc, char **argv) {
   { ScreenRig sc; ready(sc); sc.setSettingsMode(true); sc.selectNextParameter(); redraw(sc); sc.adjustActiveParameter(-10); redraw(sc); lightRing(sc, true); save("set-preinfusion-auto"); }
   { ScreenRig sc; ready(sc); sc.setSettingsMode(true); sc.selectNextParameter(); sc.selectNextParameter(); redraw(sc); lightRing(sc); save("set-warm"); }
   { ScreenRig sc; ready(sc); sc.setSettingsMode(true); for (int i = 0; i < 3; i++) sc.selectNextParameter(); sc.adjustActiveParameter(25); redraw(sc); lightRing(sc, true); save("set-flow-limit"); }
+  // The pressure "Flat" holds (the profile of the slot 6): the same tag LIMIT, in bar
+  { ScreenRig sc; Settings s = settings(); s.profile = profileIndexOfSlot(6); s.pressureBar = 6; sc.begin(s); sc.finishWelcome();
+    sc.showLiveTemperature(0, 92.4); sc.showHeaterState(true); now_ += 2000; sc.update(now_);
+    sc.setSettingsMode(true); for (int i = 0; i < 4; i++) sc.selectNextParameter(); redraw(sc); lightRing(sc); save("set-pressure"); }
   { ScreenRig sc; ready(sc); sc.setSettingsMode(true); for (int i = 0; i < 4; i++) sc.selectNextParameter(); redraw(sc); lightRing(sc); save("set-wait"); }
   { ScreenRig sc; ready(sc); sc.setSettingsMode(true); for (int i = 0; i < 5; i++) sc.selectNextParameter(); redraw(sc); lightRing(sc); save("set-flush"); }
   { ScreenRig sc; ready(sc); sc.setSettingsMode(true); for (int i = 0; i < 6; i++) sc.selectNextParameter(); redraw(sc); lightRing(sc); save("set-temperature"); }

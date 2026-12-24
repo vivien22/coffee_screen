@@ -260,8 +260,10 @@ entries: add the new one and mark the old one superseded.
   keeps, its byte right after the flow limit in the record of the profile (9 bytes now, `SETTINGS_MAGIC` 0xAA: the settings are
   carried over with `flash_backup.py`), so that the map stays logical; a first version kept one value for the machine in the free
   byte after the boiler. The profile is renamed "Flat" (`flat.json`, id `flat`; its slot 6 is unchanged, so it keeps its values and the past lines of the
-  journal take the new name). Choices made while coding, not asked: it is set from the phone (no row on the screen of the machine, whose layout the
-  user validates); the profile is recognised by its phases (`takesPressure()`), not by a key of its JSON; a profile that holds no
+  journal take the new name). It is set on the machine too, in the settings mode right after the flow limit: the user chose the same tag LIMIT for it
+  ("BAR" would repeat the unit under it), so "LIMIT 6 bar" beside "LIMIT 2.5 ml/s"; FontUnit got the letters b, a, r for it. Seen by
+  the user on a rendered picture only (`docs/images/set-pressure.png`), not on the screen yet. Choices made while coding, not
+  asked: the row has the size and the place of the flow limit; the profile is recognised by its phases (`takesPressure()`), not by a key of its JSON; a profile that holds no
   pressure keeps 0.
 - **2026-12-23, asked by the user.** "Flat 6 bar" profile (slot 6, `flat_6_bar.json`): 6 bar held until the volume, with the
   pre-infusion (volume or "Auto") and the wait of the menu, none by default. Why: on the weighed coffees of "Adaptive" the scale gets

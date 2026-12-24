@@ -445,6 +445,8 @@ void drawProfileNumber(int16_t x, uint8_t number, uint8_t previous, int8_t direc
 
 // The flow limit: tenths of ml/s, "2:5 ml/s" (the decimal point is the glyph ':' of FontSmall, as in drawTemperature), in the volume
 // field with the tag LIMIT. The tag is drawn only if redrawTag; the number is drawn again only when it changed (drawNumber).
+static void drawLimit(const char *text, Text unit, bool redrawTag);
+
 void drawFlowLimit(uint16_t tenths, bool redrawTag) {
   char text[6];
   itoa(tenths / 10, text, 10);
@@ -452,7 +454,18 @@ void drawFlowLimit(uint16_t tenths, bool redrawTag) {
   text[length] = ':';
   text[length + 1] = (char)('0' + (tenths % 10));
   text[length + 2] = 0;
+  drawLimit(text, F("2163"), redrawTag);   // m l / s
+}
 
+// The pressure the main extraction holds (asked by the user 2026-12-24): whole bar, "6 bar", in the same place and with the same tag
+// LIMIT as the flow limit; the unit tells them apart.
+void drawPressureLimit(uint16_t bar, bool redrawTag) {
+  char text[6];
+  itoa(bar, text, 10);
+  drawLimit(text, F("9:;"), redrawTag);    // b a r
+}
+
+static void drawLimit(const char *text, Text unit, bool redrawTag) {
   const bool keepTag = !redrawTag;
   int16_t zoneWidth = VOLUME_ZONE_WIDTH;
   if (keepTag) {
@@ -468,7 +481,7 @@ void drawFlowLimit(uint16_t tenths, bool redrawTag) {
                    VOLUME_ZONE_X + VOLUME_ZONE_WIDTH - VOLUME_TAG_X,
                    VOLUME_ZONE_Y + VOLUME_ZONE_HEIGHT - (VOLUME_TAG_BASELINE + 1));
     }
-    putText(FONT_UNIT, xNumberEnd + VOLUME_UNIT_DX, VOLUME_UNIT_BASELINE, COLOR_TEXT, F("2163"));   // m l / s
+    putText(FONT_UNIT, xNumberEnd + VOLUME_UNIT_DX, VOLUME_UNIT_BASELINE, COLOR_TEXT, unit);
   }
   if (redrawTag) {
     drawTag(PHASE_TAG_LIMIT, VOLUME_TAG_X, VOLUME_TAG_BASELINE);
