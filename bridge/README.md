@@ -267,7 +267,7 @@ bridge was a repository of its own (github.com/vivien22/esp32_bridge, archived) 
   `lib/EventLog` is pure C++ (`test/test_eventlog.cpp`).
 - **Frozen loop:** an upload whose sender goes silent holds the web server of the core for ever. When the loop has not advanced for
   60 s the bridge restarts, with a line in `/log` (`src/bridge/LoopWatch.h`, `test/test_loop_watch.cpp`). Never while the R4 is
-  written, the bridge updated, or the bytes of an upload or of the APK download still pass.
+  written, the bridge updated, or the bytes of an upload, of the APK download or of any answer (page, journal, log) still pass.
 - **R4 update over the Wi-Fi:** send the `firmware.bin` of the machine (`machine/.pio/build/nano_r4/firmware.bin`), from the page (user
   `admin`, the OTA password) or with
   `curl -u admin:<OTA password> -F firmware=@.pio/build/nano_r4/firmware.bin http://coffee-screen.local/update`.
