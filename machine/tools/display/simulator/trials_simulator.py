@@ -9,6 +9,7 @@
 # The machine is paused between two orders and its clock is its own (simulator_client.py): the result does not depend on the speed of the PC,
 # and 30 minutes of standby take some seconds. Each trial starts on a board with a blank data flash. One line each, with what it covers of the
 # checklist of 2026-12-24 ("2.3": the third of its section 2, "old": the older ones, at its end); README.md says what a trial here does not prove.
+import math
 import os
 import re
 import sys
@@ -96,8 +97,8 @@ def states(trace):
 
 TEMPERATURE_ROW, VOLUME_ROW, DURATION_ROW = (40, 97), (104, 153), (154, 200)   # y, display/Layout.h
 ROWS = (TEMPERATURE_ROW, VOLUME_ROW, DURATION_ROW)
-TEXT_X, TEXT_END_X = 84, 225                                                   # right of the icons and of the heater dot
 DURATION_TEXT_X = 94                                                           # (the clock is wider than the two other icons)
+TEXT_X, TEXT_END_X = 84, 225                                                   # right of the icons and of the heater dot
 CONTENT_RADIUS = 106                                                           # the ring is outside: its own fades are not those of a row
 INK = 63                                                                       # the brightest a text is
 
@@ -133,13 +134,33 @@ class Row:
         return "ml" if right - left < 8 and max(ys) - min(ys) > 18 else "?"
 
 
+# The ring of the settings mode: the parts at full brightness, by the pixels in the middle of some slices of each
+PARTS = 7                 # of the profile of a blank data flash
+SLICES = 240              # ARC_SEGMENTS
+RING_RADIUS = 116         # the middle of its width (display/Layout.h)
+RING_LIT = 58             # of 62, the color of the icons: the first step of a fade is at 48
+
+
+def slice_pixel(slice_):
+    angle = (slice_ + 0.5) * 2 * math.pi / SLICES
+    return int(120 - RING_RADIUS * math.cos(angle)) * SIZE + int(120 + RING_RADIUS * math.sin(angle))
+
+
+PART_PIXELS = [[slice_pixel((2 * part + 1) * SLICES // PARTS // 2 + away) for away in (-10, 0, 10)] for part in range(PARTS)]
+
+
+def lit_parts(pixels):
+    return [part for part in range(PARTS) if any(brightness(pixels[at]) >= RING_LIT for at in PART_PIXELS[part])]
+
+
 # The rows at each change of the picture, at the end of each drawing and also in the middle of one: [(ms, [the three rows])]
 FILM_MS = 2
 
 
 # `held`: a list that receives those that stay on the glass, without the ones of a drawing that is not over: there the new look already covers a
 # part of the old one, and the brightest pixel left of the old one can be any gray of its edges. A look is judged on these.
-def film(sim, ms, held=None):
+# `rings`: a list that receives [(ms, the parts of the ring at full brightness)] for each of them.
+def film(sim, ms, held=None, rings=None):
     seen, last, last_held = [], None, None
     at = sim.go(0)["clock"]
     end = at + ms
@@ -151,6 +172,8 @@ def film(sim, ms, held=None):
             last = data
             pixels = raw_pixels(data)
             seen.append((at, [Row(pixels, row) for row in ROWS]))
+            if rings is not None:
+                rings.append((at, lit_parts(pixels)))
         if held is not None and not now["halfDrawn"] and data != last_held:
             last_held = data
             held.append(seen[-1])
@@ -498,11 +521,11 @@ def quick_turn(sim, images):
             sim.go(2500)
             resting = resting_looks(sim)
             before = rows(sim)
-            seen, held = [], []
+            seen, held, rings = [], [], []
             for _ in range(8):
                 sim.do("turn %d" % way)
-                seen += film(sim, between, held)
-            seen += film(sim, 1000, held)
+                seen += film(sim, between, held, rings)
+            seen += film(sim, 1000, held, rings)
             found = flashes(seen, before, resting)
             check(not found, "%d ms between two detents: %s" % (between, found))
 
@@ -515,9 +538,21 @@ def quick_turn(sim, images):
                     check(row.top >= last.top or FADE_IN_START[0] <= row.top <= FADE_IN_START[1],
                           "%d ms: row %d fades out at %d ms (%d to %d)" % (between, index, at, last.top, row.top))
                     last = row
+
+            # A row in its fade in: the others are at rest already, small again, also in the middle of a drawing (asked by the user 2026-12-24)
+            for at, now in seen:
+                for index, row in enumerate(now):
+                    if row.top < INK - 2:
+                        late = [other for other in range(len(ROWS)) if other != index and not rests(now[other], resting[other])]
+                        check(not late, "%d ms: row %d fades in at %d ms, before row %s is at rest" % (between, index, at, late))
+
+            # The ring: never two parts at full brightness, also in the middle of a drawing (asked by the user 2026-12-24)
+            for at, lit in rings:
+                check(len(lit) <= 1, "%d ms: the parts %s of the ring are lit together at %d ms" % (between, lit, at))
+            check(len(rings[-1][1]) == 1, "no part of the ring is lit at the end")
             check(max(row.top for row in seen[-1][1]) >= INK - 2, "the row reached does not come up")
             pictures += len(seen)
-    return "8 detents, 20 to 160 ms apart, both ways: %d pictures, no flash, no fade out, the row reached fades in" % pictures
+    return "8 detents, 20 to 160 ms apart, both ways: %d pictures, no flash, no fade out, the row left at rest before the one reached fades in, one part of the ring lit" % pictures
 
 
 def quick_exit(sim, images):
