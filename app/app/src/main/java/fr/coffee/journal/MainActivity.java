@@ -170,6 +170,7 @@ public class MainActivity extends Activity {
             @Override
             public void onPageFinished(WebView view, String url) {
                 pageReady = true;
+                call("scaleChanged(" + JSONObject.quote(scaleState) + ", null, false)");   // the scale started before the page
                 if (!pluggedIn && MachineLink.find(MainActivity.this) == null) {
                     connectBridge(true);   // the machine is not on the USB: the bridge, if it is on this Wi-Fi
                 }
@@ -617,8 +618,9 @@ public class MainActivity extends Activity {
                 + "document.body.appendChild(f);}f.style.display=" + (shown ? "''" : "'none'") + ";})()");
     }
 
+    // Before the page is loaded its functions do not exist: nothing is sent (the state of the scale is sent once it is there)
     private void call(String javascript) {
-        if (!isDestroyed()) {
+        if (pageReady && !isDestroyed()) {
             web.evaluateJavascript(javascript, null);
         }
     }
