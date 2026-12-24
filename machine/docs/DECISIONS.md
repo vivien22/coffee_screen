@@ -718,7 +718,7 @@ entries: add the new one and mark the old one superseded.
 - **2026-11-24, chosen by the user.** Anti-aliased fonts, Poppins Bold. 16 levels since 2026-12-03 (4 before: steps on slanted
   edges). `Fonts.h` is GENERATED.
 - **2026-11-24, user.** The seconds roll; the volume does NOT roll (after trying the tens only).
-- **Validated by the user on the real screen.** A change of parameter or mode fades out (60 ms) then fades in (550 ms, from 20 %),
+- **Validated by the user on the real screen.** A change of parameter or mode fades out (60 ms) then fades in (550 ms, from 40 % since 2026-12-24: 20 % before, changed by the user after trying both on the simulator),
   uniform for every row, no zoom, old and new never drawn together. Ask before changing a timing.
 - **Rule (user).** The numbers never change colour; the tags (PRE, WAIT, FLUSH, CAL) use the icon orange. A tag keeps its place and
   is not redrawn when only the number changes; the units move as little as possible while a value is set (flicker).

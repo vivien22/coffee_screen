@@ -157,11 +157,11 @@ The screen moves a little when something changes, and never blinks:
   `ROLL_DURATION_MS` = 260 ms). The volume does not roll: its digits are replaced at once.
 - **Change of parameter** (a turn in the navigation of the settings mode): `NAVIGATION_SETTLE_MS` = 70 ms after the last turn, the row that is
   left goes back to its small size **at once**, in one drawing and without a fade out (decided by the user 2026-12-23); **only then**, from the next
-  pass of the loop, the row of the parameter reached **fades in** (`FADE_IN_MS` = 550 ms from `FADE_IN_START_PERCENT` = 20 % of the brightness,
+  pass of the loop, the row of the parameter reached **fades in** (`FADE_IN_MS` = 550 ms from `FADE_IN_START_PERCENT` = 40 % of the brightness,
   ease-out; this order asked by the user 2026-12-24). Two parameters of the same row: the new look replaces the old one, and fades in. A turn
   during the fade in: once it has settled, the row that was coming goes to its small size, and the sequence starts again for the one reached.
 - **Phase tags and return to ready** (extraction): a tag that appears or disappears (PRE, WAIT, FLUSH) fades the row it belongs to: out in
-  `FADE_OUT_MS`, then in in `FADE_IN_MS` = 550 ms, from `FADE_IN_START_PERCENT` = 20 % of the brightness to 100 % (ease-out;
+  `FADE_OUT_MS`, then in in `FADE_IN_MS` = 550 ms, from `FADE_IN_START_PERCENT` = 40 % of the brightness to 100 % (ease-out;
   no zoom, old and new never drawn together; started only when the look of the row changes). So does the return to ready after the result (`showReady()`: "27 s" -> "0 s", the volume of the extraction ->
   the target), whose rows fade when their tag or their number changes. The blinking of the FLUSH tag during the flush is unchanged (it
   waits while the tag fades in). A countdown goes on during the fade in: the look that comes in shows the number as it is.

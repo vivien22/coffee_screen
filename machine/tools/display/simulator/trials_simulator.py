@@ -185,9 +185,9 @@ def rows(sim):
     return [Row(pixels, row) for row in ROWS]
 
 
-# The brightness that a look may gain at once without being a flash: a fade starts at 20 % and has a frame every 30 ms
-FADE_STEP = 25
-FADE_IN_START = (10, 25)   # the brightness of its first picture
+# The brightness that a look may gain at once without being a flash: a fade starts at 40 % (FADE_IN_START_PERCENT) and has a frame every 30 ms
+FADE_STEP = 32
+FADE_IN_START = (20, 36)   # the brightness of its first picture (40 % of the 62 of a full row, and the next frame)
 
 
 # No flash: a row only becomes much brighter at once when it takes the look of a row that is not set, which it has once its drawing is over.
