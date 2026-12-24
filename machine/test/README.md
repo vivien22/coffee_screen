@@ -16,6 +16,10 @@ stubs.
 
 `./test/run.sh test_machine test_heater` runs only the tests named.
 
+`test_machine_r4.cpp` holds the scenarios that check a mechanism of the Nano R4 (one loop, its times, the blocks of its data flash):
+they go with the R4 at the ESP32 port. What the machine must do on any board is in `test_machine.cpp`. Both start with
+`test/stubs/MachineRig.h`: the machine, a screen that logs what is drawn, the helpers.
+
 ## How a test reaches the firmware
 
 No test redefines the keywords `private` or `protected` (`run.sh` refuses it): what a test may touch is explicit, small and named.
@@ -34,7 +38,7 @@ For each thing a test reads or does, in this order of preference:
    `HeaterControllerTestAccess.h`, `BoilerControlTestAccess.h`) or at the top of the only test that uses it (`CJMCU111TestAccess` in
    `test_encoder.cpp`). One small function per thing reached, with a comment that says why the public interface is not enough.
 
-The bodies of the tests never name a `...TestAccess`: they call helpers (at the top of `test_machine.cpp`: `extractionOf(m)`,
+The bodies of the tests never name a `...TestAccess`: they call helpers (those of the whole machine are in `test/stubs/MachineRig.h`: `extractionOf(m)`,
 `flowOf(m)`, `settings(m)`, `pressStart(m)`, `look(m)`...; under each struct in `test/stubs/`), and the helper decides how. When a
 value becomes visible from outside, only its helper changes.
 

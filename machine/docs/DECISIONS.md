@@ -1034,6 +1034,10 @@ entries: add the new one and mark the old one superseded.
 - **2026-12-24, same review: the split of the tasks on the ESP32.** No storage task: a write of the flash stalls both cores, so it needs
   the quiet moments the control knows, whoever makes it. The steaming mode and the standby stay with the control, as the cooldown: they
   drive the heater.
+- **2026-12-24, same review.** The scenarios of the whole machine that check a mechanism of the R4 are in `test/test_machine_r4.cpp`, those
+  that check what the machine does stay in `test_machine.cpp`. Two stay although they look like the R4: `flashOutsideExtraction` (no write
+  while the pump may have to stop is kept on the ESP32) and `journalSentWhileWritten` (a journal read while a line is added gives no
+  line twice, whatever sends it).
 
 ## 14. Tried and dropped
 
