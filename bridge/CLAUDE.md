@@ -18,9 +18,7 @@ repository esp32_bridge, archived), beside the machine in `machine/`. It is a Pl
   without `COFFEE_VERSION` (its version is then "unknown"), and a pending image is written when the R4 comes back even if a newer
   firmware was flashed from a PC meanwhile.
 - The demo (`src/main.cpp`) prints on the serial line: keep it a thin layer on top of the library API.
-- `lib/MirrorDisplay` + `src/ScaleScreen.*` (env `esp32s3_hmi`, `-DHMI_MIRROR=1`) draw a virtual 240 x 240 screen sent as `00 MIR` packets mixed with the text; `MirrorProtocol.*` is
-  pure C++ (tested by `test/test_mirror.cpp`) and `tools/hmi_view.html` must decode the same format. Keep `ScaleScreen` on plain Adafruit_GFX (the real GC9A01A later).
-- Before telling that something works: build it (`pio run -e esp32s3` and `-e esp32s3_hmi`) and run `./test/run.sh`. It has not been run against a real
+- Before telling that something works: build it (`pio run -e esp32s3`) and run `./test/run.sh`. It has not been run against a real
   Dot by the assistant: say so when it matters.
 - `src/bridge` (env `esp32s3_bridge`, started 2026-12-08): the board as USB HOST of the Nano R4 of the coffee machine (`machine/`),
   through its console (`j`, `s`, `w <grams>`), with a web page and updates over the Wi-Fi (env `esp32s3_bridge_ota`). `lib/UsbCdcHost`

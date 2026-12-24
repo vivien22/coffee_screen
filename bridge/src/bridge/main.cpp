@@ -62,7 +62,6 @@ static const uint32_t ANSWER_TIMEOUT_MS = 10000;
 
 static UsbCdcHost r4;
 static TimemoreDot dot;
-static WebServer web(80);
 
 static SemaphoreHandle_t r4WriteLock;   // the web page and the weight task both write to the R4
 
@@ -181,6 +180,34 @@ static volatile bool updating = false;
 static volatile uint32_t lastUploadMs = 0;      // the last piece of a POST /update or /app received (0: none): the Wi-Fi does not move then
 static volatile bool bridgeOtaRunning = false;  // the bridge itself is being updated (ArduinoOTA)
 static LoopWatch loopWatch;                     // restarts the bridge when loop() is frozen (loopWatchTask())
+
+// The core sends a whole answer in one call, which lasts as long as the browser goes on taking it: on a weak Wi-Fi the page or the
+// journal could look like a frozen loop. Sent piece by piece, each piece taken is a sign of life. A browser that takes nothing for 10 s
+// is given up by the core.
+class PieceWebServer : public WebServer {
+  public:
+    using WebServer::WebServer;
+
+  protected:
+    size_t _currentClientWrite(const char *data, size_t length) override {
+      static const size_t PIECE = 1024;
+      size_t sent = 0;
+      while (sent < length) {
+        const size_t piece = min(length - sent, PIECE);
+        const size_t taken = _currentClient.write(data + sent, piece);
+        sent += taken;
+        if (taken < piece) {
+          break;
+        }
+        loopWatch.alive(millis());
+      }
+      return sent;
+    }
+    size_t _currentClientWrite_P(PGM_P data, size_t length) override {
+      return _currentClientWrite(data, length);   // the flash is read like the RAM on the ESP32
+    }
+};
+static PieceWebServer web(80);
 static char updateText[160] = "none since the start";
 static volatile int updatePercent = -1;   // the writing, -1 outside it
 

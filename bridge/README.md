@@ -65,20 +65,6 @@ You can choose the time window (10 s to 10 min, or all), pause and resume the ch
 the timer commands with the buttons, and **download everything as a CSV**. The **Demo** button plays a simulated pour-over, to try the
 page without a board. The board may restart when the page opens the port (the library then connects again by itself).
 
-## Round screen on the PC (mirror, without a display)
-
-`pio run -e esp32s3_hmi -t upload` builds the demo with a **virtual 240 x 240 round screen**, the size of a GC9A01A. `src/ScaleScreen.*`
-draws on it with Adafruit GFX: the weight in large digits, the flow rate, the timer, the connection state, and the battery as a ring
-gauge. The library `lib/MirrorDisplay` is that virtual display: it keeps the picture in PSRAM and sends only the rectangle that changed
-(RGB565 pixels, CRC-16 checked) in the same USB serial line as the text, as packets that start with the bytes `00 'M' 'I' 'R'`.
-
-Open `tools/hmi_view.html` in **Chrome or Edge**, close the serial monitor, press **Connect**: the screen appears in a round bezel
-(1x to 3x, save as PNG, tare button, full redraw), and the text lines of the program go to a log pane. **Demo** shows a made-up screen
-without a board. The command `R` asks the board for the whole screen again.
-
-`ScaleScreen` only needs an `Adafruit_GFX`: with the real GC9A01A, give it that display instead of `MirrorDisplay` and the same code runs.
-Not tested yet on the real board with a switched-on scale (see the status of the Dot test above).
-
 ## Using the library in another project
 
 To use it in another project, copy the folder `lib/TimemoreDot` into its `lib` folder (since the bridge moved into a folder of this
@@ -207,7 +193,7 @@ bonding (nothing in its code: on Android the pairing may happen by itself when t
 
 ## Tests
 
-`./test/run.sh` builds and runs the tests of the protocol and of the mirror packets (CRC, rectangles, differences) on the PC (any `g++`): the command frames are compared with the published
+`./test/run.sh` builds and runs the tests of the protocol on the PC (any `g++`): the command frames are compared with the published
 ones byte for byte (which checks the CRC), the notifications are decoded, and the byte stream is cut, glued and filled with garbage.
 GitHub Actions runs them, and builds the firmware, on every push.
 
@@ -216,10 +202,7 @@ GitHub Actions runs them, and builds the firmware, on every push.
 ```
 lib/TimemoreDot/src/TimemoreDotProtocol.*   frames, CRC, parser, decoding (no Arduino: tested on the PC)
 lib/TimemoreDot/src/TimemoreDot.*           the Bluetooth client (NimBLE-Arduino): scan, connect, secure, subscribe, reconnect
-lib/MirrorDisplay/src/                      the virtual screen (Adafruit GFX) sent over the serial line (env esp32s3_hmi)
 src/main.cpp                                the demo: serial output and commands
-src/ScaleScreen.*                           the round 240 x 240 screen of the scale
-tools/hmi_view.html                         the viewer of that screen for the PC (Web Serial, one page)
 tools/dot_viewer.html                       the live viewer for the PC (Web Serial, one page)
 library.json                                makes the repository usable as a PlatformIO library (lib_deps = the git URL)
 test/                                       the host test
@@ -267,7 +250,7 @@ bridge was a repository of its own (github.com/vivien22/esp32_bridge, archived) 
   `lib/EventLog` is pure C++ (`test/test_eventlog.cpp`).
 - **Frozen loop:** an upload whose sender goes silent holds the web server of the core for ever. When the loop has not advanced for
   60 s the bridge restarts, with a line in `/log` (`src/bridge/LoopWatch.h`, `test/test_loop_watch.cpp`). Never while the R4 is
-  written, the bridge updated, or the bytes of an upload or of the APK download still pass.
+  written, the bridge updated, or the bytes of an upload, of the APK download or of any answer (page, journal, log) still pass.
 - **R4 update over the Wi-Fi:** send the `firmware.bin` of the machine (`machine/.pio/build/nano_r4/firmware.bin`), from the page (user
   `admin`, the OTA password) or with
   `curl -u admin:<OTA password> -F firmware=@.pio/build/nano_r4/firmware.bin http://coffee-screen.local/update`.
@@ -289,6 +272,20 @@ bridge was a repository of its own (github.com/vivien22/esp32_bridge, archived) 
   - The bootloader keeps the blocks of a cut write in a buffer that only a restart empties. An R4 found in its bootloader has its
     first page erased and is restarted before the write.
   - The empty block that ends a DFU download is not sent: the bootloader would program its last page twice.
+  - A sketch written whole is never erased by a retry: the restart is asked up to 3 times, then the update ends with "switch the
+    machine off and on".
+- **Why DETACH is enough** (checked 2026-12-24). After the last block the bootloader is in the state dfuDNLOAD-IDLE, and DETACH is
+  sent from there, without an ABORT before it:
+  - TinyUSB 0.17.0, the version named by the README of arduino-renesas-bootloader, `src/class/dfu/dfu_device.c`,
+    `dfu_moded_control_xfer_cb()`, lines 253 to 262. No state is looked at (`DNLOAD`, below it, does: `TU_VERIFY(_dfu_ctx.state == ...)`):
+    `case DFU_REQUEST_DETACH: if ( stage == CONTROL_STAGE_SETUP ) { tud_control_status(rhport, request); }
+    else if ( stage == CONTROL_STAGE_ACK ) { if ( tud_dfu_detach_cb ) tud_dfu_detach_cb(); } break;`
+  - arduino-renesas-bootloader, `src/main.c`, `tud_dfu_detach_cb()`: it runs `tud_task()` for 100 ms, then `NVIC_SystemReset()`. It
+    neither programs nor erases, and looks at no state.
+  - The binary that ships for the Nano R4 (`bootloaders/NANOR4/dfu_nano.hex` of the Arduino core 1.6.0) does the same: the table of the
+    requests at 0x2716 sends DETACH to 0x2722, which answers at the setup stage and calls 0x16D8 at the ACK stage; 0x16D8 waits
+    100 ms and writes 0x05FA0004 (SYSRESETREQ) to the AIRCR register. No state is read on the way.
+  - Not proven without the board: that the R4 comes back on the USB of this bridge after it. That is step 1 of the trial below.
 - **The phone app over the Wi-Fi:** `POST /app` (user `admin`, the OTA password) keeps one APK in the flash (LittleFS,
   `/app.apk`, 3 MB at most with the other files), `GET /app.apk` gives it back and `/state` tells its MD5 (`appMd5`, empty without
   one). `tools/check.sh deploy app` sends it; the app offers to install it when it is not the one it runs. The web server answers
@@ -325,6 +322,9 @@ How to recover, at any step:
   written by itself; otherwise send the update again.
 - Still nothing: plug the R4 into the PC, double tap its reset, and run `pio run -t upload` in `machine/`.
 
+0. **Install the new bridge first.** `tools/check.sh deploy` writes the R4 BEFORE it updates the bridge: a new update sequence is
+   only used at the following write of the R4. Run `sh tools/check.sh deploy bridge app`, check the version of the bridge on `/status`,
+   then `sh tools/check.sh deploy r4` (or the page, as below) for step 1.
 1. **Normal update.** Machine on, send a firmware of another version. The page says "restarting the R4 into its bootloader", "writing"
    with a percentage that goes up to 100 %, "written, the R4 restarts", then "done: the R4 runs its new firmware". The version of
    the R4 is the new one, nothing is pending any more, the settings and the journal of the machine are unchanged.

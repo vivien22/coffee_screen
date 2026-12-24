@@ -546,8 +546,8 @@ const SETTING_TEXT = {
   volume: ["Volume in the cup", "ml"],
   preml: ["Pre-infusion volume", "ml", "0 = Off (no pre-infusion), 51 = Auto (until the puck resists)"],
   prewait: ["Wait after the pre-infusion", "s", "0 = no wait"],
-  prepump: ["Pump level in the pre-infusion", "%", "0 = the level of the profile. A low level may not pump: no water error"],
-  pretimeout: ["Pre-infusion timeout", "s", "In ml: the extraction goes on. Auto: it stops if the puck did not resist"],
+  prepump: ["Pump level in the pre-infusion", "%", "0 = the level of the profile. A low level may not pump: the extraction then pauses for lack of water"],
+  pretimeout: ["Pre-infusion timeout", "s", "Reached in ml or in Auto, the extraction goes on (in Auto without the wait)"],
   flowlimit: ["Flow limit of the extraction", "ml/s", "0 = no limit"],
   flush: ["Flush", "s"],
   warm: ["Cup warming water", "ml"],
@@ -585,6 +585,9 @@ function parseSettings(text) {
 // The profile the rows were read from (null: the one chosen on the machine). Only a list read changes it, never the select: a row is
 // saved into this one.
 let editSlot = null;
+// The profile picked in the select and not listed yet (null: none). The end of another command puts the select back to editSlot before
+// the read that waited for it starts.
+let askedSlot = null;
 function showProfiles(text) {
   const profiles = [...text.matchAll(/^PROFILE (\d) ([01]) (.*?)\s*$/gm)], edit = /^EDIT (\d)/m.exec(text);
   if (edit) editSlot = edit[1];
@@ -649,6 +652,7 @@ function settingsReceived(text) {
   } else if (err) {
     settingsStatus(err[1] === "busy" ? "Not changed: the machine is busy (extraction, flush, steam or cooldown)." : `Not changed: ${err[1]}.`, true);
   } else {
+    askedSlot = null;
     const list = parseSettings(text);
     if (!list.length) {
       settingsStatus("No answer. The machine needs a firmware with the settings command.", true);
@@ -663,13 +667,17 @@ function settingsReceived(text) {
   }
   afterCommand();
 }
-function settingsFailed(message) { settingsBusy(false); settingsStatus(message, true); afterCommand(); }
+function settingsFailed(message) {
+  if (!settingsWaiting) askedSlot = null;   // otherwise the read that waits still has to ask for it
+  settingsBusy(false); settingsStatus(message, true); afterCommand();
+}
 // The app refused a command because another one is going on: that one will answer and end the busy state
 function settingsRefused(message) { settingsStatus(message, true); settingsWaiting = true; }
 
 function readSettings() {
   if (!connected) { settingsBusy(false); settingsStatus("not connected: push Connect"); return; }
-  settingsBusy(true); settingsStatus("reading..."); (APP || browserLink).settings($("settings-profile").value);
+  settingsBusy(true); settingsStatus("reading...");
+  (APP || browserLink).settings(askedSlot === null ? $("settings-profile").value : askedSlot);
 }
 
 function showTab(name) {
@@ -688,7 +696,7 @@ function startSettings() {
   for (const b of $("tabs").children) b.addEventListener("click", () => showTab(b.dataset.tab));
   settingsBusy(false);
   $("settings-read").addEventListener("click", readSettings);
-  $("settings-profile").addEventListener("change", readSettings);
+  $("settings-profile").addEventListener("change", () => { askedSlot = $("settings-profile").value; readSettings(); });
   $("settings-list").addEventListener("input", (ev) => rowChanged(ev.target.closest(".setting")));
   $("settings-list").addEventListener("click", (ev) => {
     const target = ev.target.closest("button");
@@ -954,11 +962,14 @@ function selfTest() {
   choose1(); settingsFailed("x"); save("95");
   if (pick.value !== "0") fails.push("select on a profile that was not read");
   settingsReceived("OK temp 95\n");
-  choose1(); settingsRefused("busy"); settingsReceived("OK boiler 1\n");   // the command that was going on ends: read again
+  // refused while another command goes on, which then ends (well or not): the profile picked is the one read; a read that fails forgets it
+  choose1(); settingsRefused("busy"); settingsReceived("OK boiler 1\n");
+  settingsFailed("x"); save("95.5"); settingsReceived("OK temp 95.5\n"); readSettings(); settingsReceived(profile(0));
+  choose1(); settingsRefused("busy"); settingsFailed("x");
   settingsReceived(profile(1)); save("96");
   settingsReceived(profile(1).replace("EDIT 1\n", "")); save("97");   // a list that lost its EDIT line is not shown
   settingsReceived(profile(0).replace(/PROFILE.*\n/g, "")); save("98");   // its EDIT line is enough
-  const wanted = "@0 temp 94,read 1,@0 temp 95,read 1,read 0,@1 temp 96,@1 temp 97,@0 temp 98";
+  const wanted = "@0 temp 94,read 1,@0 temp 95,read 1,read 1,@0 temp 95.5,read 0,read 1,read 1,@1 temp 96,@1 temp 97,@0 temp 98";
   if (sent.join() !== wanted) fails.push("settings sent " + sent);
   document.body.classList.remove("settings");
   // the name of a profile is text, never HTML

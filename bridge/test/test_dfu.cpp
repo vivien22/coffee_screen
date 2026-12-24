@@ -232,6 +232,20 @@ static void testTries() {
   tries = 0;
   CHECK(!update(mute, tries) && tries == 1 && says(mute, "double tap"));
 
+  // Written whole, but the restart is lost: it is asked again, the image is not written twice
+  FakeR4 lost = machineOn();
+  lost.detachesIgnored = 2;
+  tries = 0;
+  CHECK(update(lost, tries) && tries == 1 && lost.holds(lost.image));
+
+  // Never restarted: the good sketch is left as it is, and the next power-up starts it
+  FakeR4 stays = machineOn();
+  stays.detachesIgnored = 1000;
+  tries = 0;
+  CHECK(!update(stays, tries) && tries == 3 && stays.present() && stays.holds(stays.image) && says(stays, "off and on"));
+  stays.switchOn();
+  CHECK(stays.running());
+
   // Any image is accepted: without a version, or with a firmware that does not answer, the R4 back on the USB is enough
   FakeR4 noVersion = machineOn();
   tries = 0;

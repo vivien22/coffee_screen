@@ -65,7 +65,8 @@ struct R4Image {
 static const int R4_UPDATE_TRIES = 3;
 
 // Writes the image, again at once while the R4 waits in its bootloader, R4_UPDATE_TRIES tries in all (tries: those already used).
-// True once the R4 is back on the USB with its new sketch, unless it answers another version than the one of the image. dfu is read after the bootloader came: it may change until then.
+// True once the R4 is back on the USB with its new sketch, unless it answers another version than the one of the image. A sketch
+// written whole that the bootloader does not start is never written again: it ends there, all the tries used. dfu is read after the bootloader came: it may change until then.
 bool updateR4(R4Link &r4, DfuTransport &transport, const DfuInterface &dfu, const R4Image &image, int &tries, DfuProgress progress);
 
 // A sketch for the Nano R4 (RA4M1): placed at 0x4000 after its bootloader, its stack in the 32 KB of RAM. nullptr if it looks right,
