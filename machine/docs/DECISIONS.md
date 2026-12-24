@@ -859,6 +859,13 @@ entries: add the new one and mark the old one superseded.
   (`PressureCurve::recording`), beside its version. A block of the data flash that is due in the pass of a sample waits for the next one
   (`snapshotStale()`). What the journal records did not change. Kept as it was: a count that ends before its time (the cup taken off the
   scale), or in a late pass that takes one sample more, gives another width, and the graph is then drawn whole.
+- **2026-12-24, asked by the user: the recall shows only the coffees that reached their target**, as the filter "only target reached" of
+  the journal page. The others are skipped both ways and the numbers over the graph stay the real ones. This replaces "any extraction of 10 s
+  or more with a pressure curve" (2026-12-23); the 10 s and the curve are still needed. One rule on both sides, the end reason `TARGET`:
+  `reachedTarget()` (`storage/Journal.h`) and `render()` of the page. So a coffee whose last phase ends by its duration (`TIMER`: the
+  45 s of the last one of "Adaptive") is skipped too, as on the page. Choice of the assistant: always on, without a setting and without a link to the
+  box of the page, whose state is in the browser. The result of a coffee is not concerned. The list is still made once, by the same walk:
+  no byte more is read, and a turn only moves in it.
 - **2026-12-04.** The letters O, D, N of COOLDOWN were spliced into `FontTag` (a full regeneration changes other glyphs). D and N, the
   last two, were cut out on 2026-12-23 with the label (O is in PROFILE).
 - **Measured on the board.** 311 ms of black screen between the welcome picture and the real screen, 193 ms of which are the first

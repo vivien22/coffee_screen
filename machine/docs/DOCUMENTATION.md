@@ -384,8 +384,8 @@ A flush over the result shows its own rows, then the result comes back with its 
 
 ### The past coffees
 
-At rest, a **turn of the encoder to the left** shows the last coffee again as its result looked: its weight (g) or volume (ml), its
-duration, the graph of its pressure and, in grey, its setpoint (asked by the user 2026-12-23).
+At rest, a **turn of the encoder to the left** shows the last coffee that reached its target again as its result looked: its weight (g) or
+volume (ml), its duration, the graph of its pressure and, in grey, its setpoint (asked by the user 2026-12-23).
 
 <img src="images/past-coffee.png" width="200">
 
@@ -400,13 +400,19 @@ the profile in use at the top of the screen, which comes back when they go. The 
   recent, and one more from there goes back to the rest screen. The profile screen does not open in the same gesture: the turns to the
   right do nothing until they have paused for `PAST_COFFEE_TURN_END_MS` (500 ms).
 - Over the result of a coffee just made, that result is the first place of the list: a click to the left shows the coffee before it.
-  The result itself does not come back as such: to the right, it is shown as a past coffee.
+  The result itself does not come back as such: to the right, it is shown as a past coffee. A result that is not in the list (stopped by
+  hand, for example) has no place in it: the click to the left shows the most recent of the list, and to the right comes the rest screen.
 - It stays 30 s after the last action (`PAST_COFFEE_SHOW_MS`). A **short push of the encoder** closes it at once, without a tare.
 - Any other gesture closes it and does what it does at rest: the start button starts a coffee in the pass of the push, the select button
   the flush, a long push of the encoder opens the settings mode, the steam switch the steaming mode. Settings changed from the phone
   close it too.
-- The list: the extractions of the [journal](#the-journal-of-the-last-extractions) whose pressure curve is still in the data flash, of 10 s
-  or more (`PAST_COFFEE_MIN_SECONDS`), whatever the profile. Without any, a turn to the left does nothing.
+- The list: the extractions of the [journal](#the-journal-of-the-last-extractions) that **reached their target** (reason `TARGET`), whose
+  pressure curve is still in the data flash, of 10 s or more (`PAST_COFFEE_MIN_SECONDS`), whatever the profile. Without any, a turn to
+  the left does nothing.
+- The others (stopped by the button, no water, maximum time, timer, dimmer, overpressure) are skipped as if they were not there, so the
+  numbers may jump: #248, then #245. It is the rule of the box "only target reached" of the journal page, but always on: the machine has
+  no setting for it and does not follow the box. Such a coffee still shows its own result and graph for 30 s at its end, and stays in the
+  journal (asked by the user 2026-12-24).
 
 Its volume is to the tenth, as its result: "36.4 g" for a weighed coffee, "36.5 ml" for one counted by the flow sensors.
 Two things differ from the result: the unit is the one the extraction started with (a scale lost on the way still gives g), and the weight

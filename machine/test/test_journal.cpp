@@ -463,6 +463,28 @@ int main() {
     brew(25, 40, true, 7); for (int i = 0; i < 6; i++) brew(2, 0, true, 0);
     CHECK(j.listCoffees(10, list, newest) == 1 && coffee(0, 40, 7) && e.duration == 25);
   }
+  // only those that reached their target (asked by the user 2026-12-24); the walk is the same whatever it keeps, as long as it can be: a line
+  // for every place of the ring and as many curves as fit (10 s), after the longest one, which is read whole
+  {
+    long reads[2] = {0, 0}; uint8_t listed[2] = {0, 0}, curves = 0;
+    for (int kept = 0; kept < 2; kept++) {
+      memset(EEPROM.mem, 0xFF, sizeof(EEPROM.mem));
+      const auto brew = [&](uint8_t seconds, uint16_t samplesOf) {
+        JournalEntry line = entry(kept ? END_TARGET : END_USER, 1); line.duration = seconds;
+        const uint8_t sequence = j.add(line);
+        fill(3, CURVE_BYTES); j.beginCurve(sequence, samples, samplesOf, curveFlags(true, true, true, true, true)); j.flushCurve();
+      };
+      for (int i = 0; i < JOURNAL_COUNT - 1; i++) brew(10, 20);
+      brew(90, CURVE_SAMPLES);
+      uint16_t list[JOURNAL_COUNT]; uint8_t newest = 0;
+      curves = j.curveCount();
+      const long before = EEPROM.reads; const int ops = EEPROM.blockOps;
+      listed[kept] = j.listCoffees(10, list, newest); reads[kept] = EEPROM.reads - before;
+      CHECK(EEPROM.blockOps == ops);
+    }
+    CHECK(listed[0] == 0 && listed[1] == curves && reads[0] == reads[1]);
+    printf("  the list of the past coffees: %d curves looked at, %ld bytes read, kept or not\n", curves, reads[1]);
+  }
   // the entries of the journal are not touched by the curves
   memset(EEPROM.mem, 0xFF, sizeof(EEPROM.mem));
   j.add(entry(END_TARGET, 11)); fill(0, CURVE_BYTES); j.beginCurve(0, samples, CURVE_SAMPLES); j.flushCurve();
