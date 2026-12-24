@@ -297,8 +297,9 @@
 #define PUMP_START_LEVEL                  45     // % of the dimmer under which the pump does not pump (measured 2026-12-08 without pressure: it starts at 42 %, docs/calibration/)
 
 // ---------- Regulation of the pressure (pump/PressureControl.h): PRESSURE pumps and pressure limits of the profiles ----------
-// FIRST GUESSES, no transducer yet (2026-12-06): the calibration wizard is meant to measure them. The drive is 0..100 % of
-// PUMP_START_LEVEL..100 % of the dimmer.
+// Tuned on the machine 2026-12-12, with the transducer: PRESSURE_KP and the two limits of the integral (PRESSURE_KI_START_MIN,
+// PRESSURE_KI_RAMP_BAR_PER_S). The feedforward, PRESSURE_KI and PRESSURE_KD still have their first values, from a simulation (2026-12-06).
+// The drive is 0..100 % of PUMP_START_LEVEL..100 % of the dimmer.
 #define PRESSURE_FF_PERCENT_PER_BAR       6.0f   // drive for each bar of the setpoint (9 bar: 54 %), before any correction
 #define PRESSURE_KP                       20.0f  // % of drive per bar of error (at 12 the ramp lagged 1.5 bar: journal #184 of 2026-12-12)
 #define PRESSURE_KI                       10.0f  // % of drive per bar of error and per second
