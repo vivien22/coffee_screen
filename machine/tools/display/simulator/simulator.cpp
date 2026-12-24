@@ -8,6 +8,7 @@
 #include <sstream>
 #include <string>
 #include "board.h"
+#include "gestures.h"
 #include "web_server.h"
 
 #include "src/app/CoffeeMachine.h"
@@ -68,17 +69,40 @@ static std::string fileText(const std::string &path) {
 // The state beside the picture, as JSON
 static std::string stateText() {
   char text[200];
-  snprintf(text, sizeof(text), "{\"ms\":%lu,\"passes\":%lu,\"backlight\":%d}", stubNow, (unsigned long)passes, stubPins[PIN_TFT_BL]);
+  snprintf(text, sizeof(text), "{\"ms\":%lu,\"passes\":%lu,\"backlight\":%d,\"steam\":%d}", stubNow, (unsigned long)passes,
+           stubPins[PIN_TFT_BL], steamSwitchClosed());
   return text;
 }
 
-static HttpReply answerPage(const std::string &path, const std::string &) {
+// What the page asks for, one thing in words: a gesture (gestures.h), or
+//   console <line>     to the serial console of the machine (console/SerialConsole.h): "s volume 36" sets the volume
+//   probe <celsius>    the temperature of the probe
+static bool obey(const std::string &words) {
+  const size_t space = words.find(' ');
+  const std::string what = words.substr(0, space), value = space == std::string::npos ? "" : words.substr(space + 1);
+
+  if (what == "console") {
+    Serial.in += value + "\n";
+    return true;
+  }
+  if (what == "probe") {
+    setProbe(atof(value.c_str()));
+    return true;
+  }
+  return gesture(words);
+}
+
+static HttpReply answerPage(const std::string &path, const std::string &body) {
   if (path == "/") {
     return {"text/html; charset=utf-8", fileText(pagePath)};   // read each time: a change of the page is a reload
   }
   if (path == "/frame") {   // the pixels (RGB565, little endian), then the state of the same instant
     std::lock_guard<std::mutex> lock(boardLock);
     return {"application/octet-stream", std::string((const char *)frameBuffer, sizeof(frameBuffer)) + stateText()};
+  }
+  if (path == "/do") {
+    std::lock_guard<std::mutex> lock(boardLock);
+    return {"text/plain", obey(body) ? "ok" : "not understood"};
   }
   return {};
 }
@@ -107,6 +131,7 @@ int main(int argc, char **argv) {
   }
 
   boardStart();
+  boardEveryMs(moveHand);
 
   // setup() and loop() of coffee_screen.ino
   std::lock_guard<std::mutex> lock(boardLock);

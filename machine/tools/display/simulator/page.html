@@ -4,22 +4,97 @@
 <meta charset="utf-8">
 <title>Screen simulator</title>
 <style>
-  body { margin: 0; background: #17171a; color: #d8d8dc; font: 14px/1.5 system-ui, sans-serif; display: flex; gap: 32px; padding: 24px; }
+  body { margin: 0; background: #17171a; color: #d8d8dc; font: 14px/1.5 system-ui, sans-serif; display: flex; flex-wrap: wrap; gap: 32px; padding: 24px; }
   #screen { width: 480px; height: 480px; border-radius: 50%; border: 6px solid #222226; background: #000; image-rendering: pixelated; flex: none; }
+  #panel { width: 460px; }
+  .row { display: flex; align-items: center; gap: 6px; margin-bottom: 8px; }
+  .row > span { width: 92px; color: #9a9aa2; }
+  button { background: #2c2c32; color: inherit; border: 1px solid #44444c; border-radius: 6px; padding: 5px 10px; font: inherit; cursor: pointer; }
+  button:hover { background: #38383f; }
+  button:active, button.on { background: #b86a1c; color: #fff; }
+  kbd { background: #2c2c32; border-radius: 4px; padding: 0 5px; }
+  p { color: #9a9aa2; }
 </style>
 </head>
 <body>
 <canvas id="screen" width="240" height="240"></canvas>
-<div>
+<div id="panel">
+  <div class="row"><span>Encoder</span>
+    <button data-do="turn -1">&#8634; left</button><button data-do="turn 1">right &#8635;</button>
+    <button data-hold="encoder">push</button><button data-do="encoder long">long</button></div>
+  <div class="row"><span>Select</span>
+    <button data-hold="select">push</button><button data-do="select long">long</button><button data-do="select double">double</button></div>
+  <div class="row"><span>Start / stop</span> <button data-hold="start">push</button></div>
+  <div class="row"><span>Steam switch</span> <button id="steam">steam</button></div>
+  <p>Wheel over the screen or <kbd>&larr;</kbd> <kbd>&rarr;</kbd>: turn. Click on the screen or <kbd>E</kbd>: push of the encoder. <kbd>S</kbd>: select.
+     <kbd>Space</kbd>: start / stop. <kbd>T</kbd>: steam switch. A button or a key held is a push held.</p>
   <div id="clock"></div>
 </div>
 <script>
 const SIZE = 240;
 const PIXEL_BYTES = SIZE * SIZE * 2;
 const element = id => document.getElementById(id);
-const context = element("screen").getContext("2d");
+const screen = element("screen");
+const context = screen.getContext("2d");
 const image = context.createImageData(SIZE, SIZE);
 const text = new TextDecoder();
+let state = {};
+
+// ---------- What is asked to the simulator ----------
+
+// One after the other: a release must never arrive before its push
+let last = Promise.resolve();
+function ask(words) {
+  last = last.then(() => fetch("/do", {method: "POST", body: words})).catch(() => {});
+}
+
+// Pushed as long as the mouse or the key is
+const held = new Set();
+function press(what) {
+  if (!held.has(what)) { held.add(what); ask(what + " down"); }
+}
+function release(what) {
+  if (held.delete(what)) { ask(what + " up"); }
+}
+function releaseAll() { [...held].forEach(release); }
+
+const toggleSteam = () => ask(state.steam ? "steam off" : "steam on");
+
+document.querySelectorAll("[data-do]").forEach(button => button.onclick = () => ask(button.dataset.do));
+document.querySelectorAll("[data-hold]").forEach(button => button.onpointerdown = () => press(button.dataset.hold));
+screen.onpointerdown = () => press("encoder");
+element("steam").onclick = toggleSteam;
+addEventListener("pointerup", releaseAll);
+addEventListener("blur", releaseAll);   // the release would go to another window
+
+// One detent per notch of the wheel; a touchpad sends many small moves, that add up to one
+let wheel = 0;
+screen.addEventListener("wheel", event => {
+  event.preventDefault();
+  wheel += event.deltaY;
+  const detents = Math.trunc(wheel / 100);
+  if (detents) { wheel -= detents * 100; ask("turn " + detents); }
+}, {passive: false});
+
+const HOLD_KEYS = {" ": "start", "s": "select", "e": "encoder"};
+const KEYS = {"ArrowLeft": () => ask("turn -1"), "ArrowRight": () => ask("turn 1")};
+const ONCE_KEYS = {"t": toggleSteam};
+const keyOf = event => event.key.length === 1 ? event.key.toLowerCase() : event.key;
+addEventListener("keydown", event => {
+  const key = keyOf(event);
+  if (event.target.tagName === "INPUT" || event.ctrlKey || event.altKey || event.metaKey) return;
+  if (HOLD_KEYS[key]) press(HOLD_KEYS[key]);
+  else if (KEYS[key]) KEYS[key]();   // held, it repeats: a turn that goes on
+  else if (ONCE_KEYS[key]) { if (!event.repeat) ONCE_KEYS[key](); }
+  else return;
+  event.preventDefault();   // (the space would click the button that has the focus)
+});
+addEventListener("keyup", event => {
+  const what = HOLD_KEYS[keyOf(event)];
+  if (what) { release(what); event.preventDefault(); }
+});
+
+// ---------- What it shows ----------
 
 // RGB565 to the colors of the canvas, as tools/display/to_png.py does it
 function drawPixels(buffer) {
@@ -34,9 +109,10 @@ function drawPixels(buffer) {
   context.putImageData(image, 0, 0);
 }
 
-function show(state) {
+function show() {
   // The PWM is a quantity of light, the colors of the page are not (gamma 2.2)
-  element("screen").style.filter = `brightness(${Math.pow(state.backlight / 255, 1 / 2.2)})`;
+  screen.style.filter = `brightness(${Math.pow(state.backlight / 255, 1 / 2.2)})`;
+  element("steam").classList.toggle("on", !!state.steam);
   element("clock").textContent = `${(state.ms / 1000).toFixed(1)} s, ${state.passes} passes`;
 }
 
@@ -44,7 +120,8 @@ async function follow() {
   try {
     const buffer = await (await fetch("/frame")).arrayBuffer();
     drawPixels(buffer);
-    show(JSON.parse(text.decode(new Uint8Array(buffer, PIXEL_BYTES))));
+    state = JSON.parse(text.decode(new Uint8Array(buffer, PIXEL_BYTES)));
+    show();
     requestAnimationFrame(follow);
   } catch (error) {
     element("clock").textContent = "The simulator does not answer.";
