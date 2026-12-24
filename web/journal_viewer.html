@@ -15,6 +15,7 @@
   thing that writes anything. Close the serial monitors (PlatformIO, Arduino IDE) first: a port has one user.
 
   The tab Profiles makes the JSON files of machine/docs/profiles: it needs no machine and sends it nothing (#profiles opens it).
+  It is not in the Android app (decided by the user).
 
   #demo shows a made up example; #test runs a self test of the parser (the title says ALL OK).
 
@@ -101,7 +102,6 @@ body.settings #heat { display: none; }
 /* The Profiles tab: the editor of the JSON files, nothing of the journal nor of the machine */
 body.profiles main > :not(#profiles-card) { display: none !important; }
 body.profiles .filter, body.profiles .status, body.profiles #heat, body.profiles #choose { display: none !important; }
-body.app .files { display: none !important; }   /* the WebView of the phone app opens and saves no file */
 #profiles-card h2 { margin-top: 16px; }
 #profiles-card h2:first-child { margin-top: 0; }
 #profiles-card input, #profiles-card textarea { font: inherit; padding: 6px 8px; border-radius: 8px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); width: 100%; }
@@ -159,7 +159,7 @@ body.app .files { display: none !important; }   /* the WebView of the phone app 
     <p class="note">Makes the JSON file of a profile. <b>Nothing is sent to the machine</b>: its profiles are compiled into its firmware (see "How to put it in the machine" below).</p>
     <div class="controls">
       <button id="profile-new">Blank profile</button>
-      <button id="profile-open" class="files" title="One file: it is edited. Several (all of machine/docs/profiles): their slots are known, and one of them can be picked. Files can also be dropped on the page.">Open JSON files</button>
+      <button id="profile-open" title="One file: it is edited. Several (all of machine/docs/profiles): their slots are known, and one of them can be picked. Files can also be dropped on the page.">Open JSON files</button>
       <input id="profile-files" type="file" accept=".json" multiple hidden>
       <button id="profile-copy" title="The same phases under a new id and the next free slot">Copy as a new profile</button>
       <label id="profile-known-row" hidden>Files read <select id="profile-known"></select></label>
@@ -176,7 +176,7 @@ body.app .files { display: none !important; }   /* the WebView of the phone app 
     <p><button id="profile-add">+ Add a phase</button></p>
     <h2>JSON</h2>
     <p id="profile-verdict" role="status"></p>
-    <div class="controls"><button id="profile-save" class="primary files">Download JSON</button><button id="profile-clip">Copy the text</button></div>
+    <div class="controls"><button id="profile-save" class="primary">Download JSON</button><button id="profile-clip">Copy the text</button></div>
     <textarea id="profile-json" rows="14" readonly aria-label="JSON of the profile"></textarea>
     <h2>How to put it in the machine</h2>
     <ol class="note">
@@ -559,6 +559,7 @@ function journalDate(when) { return when.getTime() ? `journal of ${when.toLocale
 
 // ---- the Android app: it reads the serial line itself and calls these
 const APP = window.AndroidSerial || null;
+const IN_PHONE_APP = APP !== null && location.protocol === "file:";   // the phone, not the page of the bridge, which has the same link (bridge_shim.js)
 let connected = false;
 function journalBusy() { showError(""); setStatus("reading..."); $("read").disabled = true; }
 function journalReceived(text, time, copy) { $("read").disabled = !connected; showError(""); useAnswer(text, new Date(time), copy); afterCommand(); }
@@ -747,7 +748,8 @@ function readSettings() {
 }
 
 function showTab(name) {
-  if ($("tabs").querySelector(".on").dataset.tab === name) return;
+  const button = $("tabs").querySelector(`[data-tab="${name}"]`);
+  if (!button || button.classList.contains("on")) return;   // no button: the profiles in the app
   for (const tab of ["settings", "profiles"]) {
     document.body.classList.toggle(tab, name === tab);
     $(tab + "-card").hidden = name !== tab;
@@ -1300,9 +1302,9 @@ function editProfile(profile, style) {
   $("profile-message").textContent = "";
   showProfile();
 }
-// false: the user keeps what was typed (the phone app cannot ask)
+// false: the user keeps what was typed
 function mayLeaveProfile() {
-  return !edited || document.body.classList.contains("app") || profileText(edited.profile, edited.style) === edited.saved || confirm("Leave the profile being edited? Its changes are lost.");
+  return profileText(edited.profile, edited.style) === edited.saved || confirm("Leave the profile being edited? Its changes are lost.");
 }
 function blankProfileOpened() { editProfile(blankProfile(nextSlot(knownFiles)), jsonStyle("")); }
 
@@ -1344,7 +1346,8 @@ function saveProfile() {
   edited.saved = $("profile-json").value;
 }
 
-function startProfiles() {
+function startProfiles(inApp) {
+  if (inApp) { $("tabs").querySelector('[data-tab="profiles"]').remove(); return; }   // decided by the user: not in the Android app
   blankProfileOpened();
   $("profile-new").addEventListener("click", () => { if (mayLeaveProfile()) blankProfileOpened(); });
   $("profile-copy").addEventListener("click", () => {
@@ -1552,6 +1555,9 @@ function selfTest() {
   if (getComputedStyle($("profiles-card")).display === "none" || getComputedStyle($("log-card")).display !== "none") fails.push("profiles tab");
   $("tabs").querySelector('[data-tab="journal"]').click();
   if (document.body.className || !$("profiles-card").hidden || $("read").hidden) fails.push("back to the journal " + document.body.className);
+  // in the Android app: no tab, and nothing opens it (last: the button is gone)
+  startProfiles(true); showTab("profiles");
+  if ($("tabs").children.length !== 2 || document.body.className || !$("profiles-card").hidden) fails.push("profiles in the app");
   document.title = fails.length ? "FAIL " + fails.join(" ; ") : "ALL OK";
 }
 
@@ -1563,13 +1569,13 @@ if (!HAS_SERIAL && !APP) {
   $("tabs").querySelector('[data-tab="settings"]').hidden = true;
   startTabs();
 }
-startProfiles();
+startProfiles(IN_PHONE_APP);
 if (location.hash === "#test") selfTest();
 else if (location.hash === "#demo") loadExample();
 else if (APP) {
   // the app: no port to choose; the journal read last is shown while the machine is not there
   $("choose").hidden = true;
-  if (location.protocol === "file:") document.body.classList.add("app");   // the phone, not the page of the bridge
+  if (IN_PHONE_APP) document.body.classList.add("app");
   startApp();
   setStatus("not connected");
   $("log-card").hidden = true;   // the raw text is not shown on the phone
