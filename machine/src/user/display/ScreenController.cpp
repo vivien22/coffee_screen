@@ -1173,6 +1173,11 @@ void ScreenController::finishFades() {
       const RowLook look = lookOf((Row)row, shown_);
       makeRoomFor((Row)row, look);
       drawLook((Row)row, look, 255);
+      if (row == ROW_VOLUME) {   // the number is drawn: a roll asked for during the fade has nothing left to show
+        volumeRoll_ = DigitRoll();
+      } else if (row == ROW_DURATION) {
+        durationRoll_ = DigitRoll();
+      }
     }
   }
 }

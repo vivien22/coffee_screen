@@ -758,6 +758,19 @@ int main() {
     CHECK(!sc.animating());
   }
 
+  // The volume changes while its row fades (PRE has just gone), then a push finishes the fade at once (stopped at the start of the wait): the
+  // new number is drawn with it, no roll of it stays awaited, or the data flash would wait for the end of the result
+  {
+    ScreenRig sc; ready(sc);
+    sc.showExtractionStarted();
+    sc.showPreinfusion(20, 3); run(sc, TOTAL + 400);
+    sc.showPreinfusionWait(10, 5); run(sc, 100);
+    sc.showPreinfusionWait(12, 5); run(sc, 50);
+    CHECK(sc.animating());
+    sc.showExtractionProgress(12, 4); run(sc, TOTAL + 400);
+    CHECK(!sc.animating());
+  }
+
   // The pre-infusion counts down in tenths while its row fades in: a new number in every frame. "PRE" and "ml" do not blink: nothing is erased
   // before it is drawn, but in the frame where the number gets shorter (10.0 -> 9.9) and both move. The row ends as a fresh drawing of it.
   for (int from : {80, 105}) {
