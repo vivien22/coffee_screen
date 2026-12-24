@@ -14,6 +14,7 @@
 #include "journal_files.h"
 #include "pass_cost.h"
 #include "plant.h"
+#include "trace.h"
 #include "web_server.h"
 
 // Those of the firmware after the ones above: min and max are macros in Arduino.h
@@ -63,7 +64,25 @@ static void askStep(Step wanted) {
   boardPause(false);
 }
 
+// So many milliseconds of the machine, as fast as the speed allows, then paused: a script gets the same thing whatever the speed of the PC
+static unsigned long goUntil = 0;   // 0: not asked
+static bool goInside = false;       // it may stop in the middle of a pass: what a drawing shows on its way is on the glass too
+
+static void askGo(unsigned long ms, bool inside) {
+  goUntil = stubNow + ms;
+  goInside = inside;
+  boardPause(false);
+}
+
+static void endGo() {
+  if (goUntil && stubNow >= goUntil) {
+    goUntil = 0;
+    boardPause(true);
+  }
+}
+
 static void endStep() {
+  endGo();
   if (step == STEP_PASS || (step == STEP_DRAWING && lastPass().pixels)) {
     step = STEP_NONE;
     boardPause(true);
@@ -161,6 +180,8 @@ static void followReplay() {
 
 static const size_t CONSOLE_KEPT = 3000;   // the end of what it printed
 static std::string consoleText;
+static const size_t CONSOLE_FOR_SCRIPT = 1 << 20;   // a whole journal with its curves is 50 KB
+static std::string consoleForScript;                // all of it since a script last took it
 
 static void readConsole() {
   plantHears(Serial.out);
@@ -168,6 +189,9 @@ static void readConsole() {
     replayWritten();
   }
   consoleText += Serial.out;
+  if (consoleForScript.size() < CONSOLE_FOR_SCRIPT) {
+    consoleForScript += Serial.out;
+  }
   Serial.out.clear();
   if (consoleText.size() > CONSOLE_KEPT) {
     consoleText.erase(0, consoleText.size() - CONSOLE_KEPT);
@@ -277,6 +301,9 @@ static HttpReply answerJournals(const std::string &path, const std::string &body
 //   water on|off       the pump finds water, or not
 //   boiler <celsius>   the boiler is at that temperature now
 //   probe <celsius>    the probe stays at that one, whatever the heater does (0: it follows the boiler again)
+//   hand <grams>       a hand on the cup: the scale reads that much more (less than 0: the cup is lifted), until "hand 0"
+//   puck <x>           the resistance of the next pucks, 1: the usual one
+//   dimmer early       the dimmer had its 5 V before the mains: it answers 0 Hz until it is reset
 //   tank <percent>     the level its sensor sees, -1: no sensor. The firmware looks for the sensor at its start: it restarts
 //   cost on|off        whether a drawing takes its time (pass_cost.h)
 //   speed <x>          1: real time, 0.1: slow motion, 0: as fast as the PC can
@@ -307,6 +334,18 @@ static bool obey(const std::string &words) {
   }
   if (what == "water") {
     plantSetWater(value == "on");
+    return true;
+  }
+  if (what == "hand") {
+    plantSetHand(atof(value.c_str()));
+    return true;
+  }
+  if (what == "puck") {
+    plantSetPuck(atof(value.c_str()));
+    return true;
+  }
+  if (words == "dimmer early") {
+    stubDimmer.calibrated = false;
     return true;
   }
   if (what == "tank") {
@@ -370,6 +409,24 @@ static HttpReply answerPage(const std::string &path, const std::string &body) {
     std::lock_guard<std::mutex> lock(boardLock);
     return {"application/octet-stream", std::string((const char *)frameBuffer, sizeof(frameBuffer)) + stateText()};
   }
+  // For a script (trials_simulator.py): so many milliseconds of the machine (askGo), answered once they are over with the machine as it is then: at the end
+  // of a pass, or (/step) also in the middle of a drawing...
+  if (path == "/go" || path == "/step") {
+    std::lock_guard<std::mutex> lock(boardLock);
+    askGo(atoi(body.c_str()), path == "/step");
+    boardWaitForPause();
+    return {"application/json", traceNow(machine->snapshot())};
+  }
+  // ...what changed, and what was printed, since it last asked
+  if (path == "/trace" || path == "/console") {
+    std::lock_guard<std::mutex> lock(boardLock);
+    if (path == "/trace") {
+      return {"application/json", traceTake()};
+    }
+    std::string printed;
+    printed.swap(consoleForScript);
+    return {"text/plain", printed};
+  }
   if (path.compare(0, 9, "/journals") == 0) {
     return answerJournals(path, body);
   }
@@ -412,6 +469,9 @@ int main(int argc, char **argv) {
   boardEveryMs([] {
     moveHand();
     plantStep();
+    if (goInside) {
+      endGo();
+    }
   });
   passCostBegin();
 
@@ -420,6 +480,8 @@ int main(int argc, char **argv) {
   for (;;) {
     restartAsked = false;
     prepareReplay();
+    // The one before is there until the new one has started: the pulses of the water that still flows go to it until then
+    const std::unique_ptr<CoffeeMachine> before = std::move(machine);
     machine.reset(new CoffeeMachine);
     machine->begin();
     while (!restartAsked) {
@@ -428,6 +490,7 @@ int main(int argc, char **argv) {
       passEnd();
 
       plantFollow(machine->snapshot());
+      traceFollow(machine->snapshot());
       readConsole();
       saveFlash();
       makeCoffees();

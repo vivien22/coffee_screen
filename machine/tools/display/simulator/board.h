@@ -30,4 +30,5 @@ double boardSpeed();
 // Paused, the clock of the board stands still: spend() does not come back, in the middle of a drawing too
 void boardPause(bool paused);
 bool boardPaused();
+void boardWaitForPause();      // from another thread, which holds boardLock
 void boardWaitWhilePaused();   // for the end of a pass: spend() only looks at each millisecond

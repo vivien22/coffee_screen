@@ -5,54 +5,17 @@
 #   sh tools/display/simulator.sh --check
 #
 # usage: check_simulator.py <simulator.exe> <page.html> <docs/images> <journal>
-import http.client
-import json
 import os
 import re
-import struct
-import subprocess
 import sys
 import time
 
 from PIL import Image
 
-SIZE = 240
-FRAME_BYTES = SIZE * SIZE * 2
-PORT = 8249   # not the one of a simulator that is being used
+import simulator_client
+from simulator_client import SIZE, Simulator, report
+
 PICTURE_SCALE, PICTURE_BORDER = 2, 6   # as to_png.py draws them
-
-
-class Simulator:
-    def __init__(self, program, page, journal):
-        self.process = subprocess.Popen([program, str(PORT), page, "", journal])   # (no data flash kept)
-        for _ in range(100):
-            try:
-                self.connection = http.client.HTTPConnection("127.0.0.1", PORT, timeout=10)
-                self.connection.connect()
-                return
-            except OSError:
-                time.sleep(0.05)
-        raise SystemExit("the simulator does not answer")
-
-    def request(self, method, path, body=None):
-        self.connection.request(method, path, body)
-        return self.connection.getresponse().read()
-
-    def do(self, *things):
-        for words in things:
-            reply = self.request("POST", "/do", words)
-            if reply != b"ok":
-                raise SystemExit("%s: %s" % (words, reply))
-
-    # The colors of the pixels as to_png.py gives them, and the state
-    def frame(self):
-        data = self.request("GET", "/frame")
-        pixels = struct.unpack("<%dH" % (SIZE * SIZE), data[:FRAME_BYTES])
-        colors = [((p >> 11) * 255 // 31, ((p >> 5) & 0x3F) * 255 // 63, (p & 0x1F) * 255 // 31) for p in pixels]
-        return colors, json.loads(data[FRAME_BYTES:])
-
-    def state(self):
-        return json.loads(self.request("GET", "/frame")[FRAME_BYTES:])
 
 
 # The pixels of a picture of the documentation, and which ones the round glass shows whole (the edge of the picture is smoothed)
@@ -62,13 +25,6 @@ def picture(folder, name):
 
 
 INSIDE = [i for i in range(SIZE * SIZE) if (i % SIZE + 0.5 - SIZE / 2) ** 2 + (i // SIZE + 0.5 - SIZE / 2) ** 2 < (SIZE / 2 - 1.5) ** 2]
-failures = 0
-
-
-def report(good, text):
-    global failures
-    failures += not good
-    print(("ok   " if good else "FAIL ") + text)
 
 
 # The screen becomes that picture, to the pixel, within a few seconds (the heater dot blinks, a fade ends)
@@ -155,8 +111,8 @@ def main():
         check_replay(simulator, 0)
         check_replay(simulator, 3)
     finally:
-        simulator.process.kill()   # this process alone
-    sys.exit(failures != 0)
+        simulator.stop()
+    sys.exit(simulator_client.failures != 0)
 
 
 main()

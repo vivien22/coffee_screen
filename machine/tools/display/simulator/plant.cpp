@@ -39,6 +39,7 @@ static const double DRIP_S = 0.6;               // the drops that are still on t
 static double bar = 0;
 static double inMlS = 0, outMlS = 0;   // the pump, the OPV
 static bool puckOn = false;
+static double puckFactor = 1;          // a finer grind, or a coarser one
 static double puckWaterMl = 0;
 static double dripMl = 0;
 static double cupMl = 0;               // everything the cup received: the scale is tared, nobody empties it
@@ -75,7 +76,7 @@ static double groupheadMlS() {
     return bar / NO_PUCK_BAR_PER_ML_S;
   }
   const double soaked = fmin(puckWaterMl / PUCK_SOAK_ML, 1.0);
-  return bar / (PUCK_DRY_BAR_PER_ML_S + (PUCK_BAR_PER_ML_S - PUCK_DRY_BAR_PER_ML_S) * pow(soaked, PUCK_FULL_SHARPNESS));
+  return bar / (PUCK_DRY_BAR_PER_ML_S + (puckFactor * PUCK_BAR_PER_ML_S - PUCK_DRY_BAR_PER_ML_S) * pow(soaked, PUCK_FULL_SHARPNESS));
 }
 
 // The pulses of a sensor, for a flow it reads
@@ -215,6 +216,7 @@ static const unsigned long SCALE_PERIOD_MS = 100;
 static const unsigned long TARE_TAKES_MS = 300;   // the order goes through the bridge and Bluetooth
 static bool scaleOn = false;
 static double zeroMl = 0;
+static double handGrams = 0;           // what a hand adds to the cup, or takes off
 static unsigned long tareAt = 0;   // 0: none asked
 
 static void stepScale() {
@@ -222,12 +224,12 @@ static void stepScale() {
     return;
   }
   if (tareAt && stubNow >= tareAt) {
-    zeroMl = cupMl;
+    zeroMl = cupMl + handGrams;
     tareAt = 0;
   }
   if (stubNow % SCALE_PERIOD_MS == 0) {
     char line[24];
-    snprintf(line, sizeof(line), "w %.1f\n", cupMl - zeroMl);
+    snprintf(line, sizeof(line), "w %.1f\n", cupMl + handGrams - zeroMl);
     Serial.in += line;
   }
 }
@@ -244,6 +246,7 @@ void plantSetScale(bool on) {
   }
   scaleOn = on;
 }
+void plantSetHand(double grams) { handGrams = grams; }
 bool plantScale() { return scaleOn; }
 
 // ---------- The tank ----------
@@ -282,6 +285,7 @@ void plantFollow(const MachineSnapshot &snapshot) {
   puckOn = wanted;
 }
 
+void plantSetPuck(double factor) { puckFactor = factor; }
 void plantSetWater(bool on) { waterThere = on; }
 bool plantWater() { return waterThere; }
 

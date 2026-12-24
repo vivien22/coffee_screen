@@ -1,0 +1,783 @@
+# The trials of the machine that can be made without it: the real firmware on the simulator, pushed, turned and switched as by the user, and
+# judged on what it shows (the pixels), drives (the pins), prints and writes in its journal.
+#
+#   sh tools/display/simulator.sh --trials             all of them
+#   sh tools/display/simulator.sh --trials err tank    only those whose name has one of these words
+#
+# usage: trials_simulator.py <simulator.exe> <page.html> <docs/images> [<word>...]
+#
+# The machine is paused between two orders and its clock is its own (simulator_client.py): the result does not depend on the speed of the PC,
+# and 30 minutes of standby take some seconds. Each trial starts on a board with a blank data flash. One line each, with what it covers of the
+# checklist of 2026-12-24 ("2.3": the third of its section 2, "old": the older ones, at its end); README.md says what a trial here does not prove.
+import os
+import re
+import sys
+
+from PIL import Image
+
+import simulator_client
+from simulator_client import SIZE, Simulator, raw_pixels, report
+
+# common/model/ExtractionState.h
+IDLE, PRE, WAIT, RUN, WARMING, FLUSHING, MANUAL, FINISHED, ERROR, NO_WATER = range(10)
+
+ADAPTIVE, BLOOM, CONST_FLOW = 1, 5, 4   # the slots of the profiles (docs/profiles)
+CHOSEN = 40.0                           # ml or g, the volume of a blank data flash
+
+
+class Failed(Exception):
+    pass
+
+
+def check(good, what):
+    if not good:
+        raise Failed(what)
+
+
+# ---------- The board ----------
+
+def fresh(sim, *lines):
+    sim.do("speed 0", "hand 0", "puck 1", "water on", "scale off", "steam off", "tank -1", "boiler 98", "blank")
+    sim.go(5000)
+    for line in lines:
+        answer = sim.ask(line)
+        check("OK" in answer, "%s: %s" % (line, answer))
+    sim.go(3000)
+    sim.trace()
+
+
+def running(now):
+    return now["active"] or now["settling"]
+
+
+# The start button, then to the end of the coffee, its last drops counted, its line and its curve written
+def coffee(sim, seconds=130):
+    sim.do("start short")
+    check(sim.go_until(running, 2), "the coffee does not start")
+    check(sim.go_until(lambda now: not running(now), seconds, 100), "the coffee does not end")
+    return sim.go(3000)
+
+
+def reach(sim, state, seconds):
+    now = sim.go_until(lambda now: now["state"] == state, seconds, 20)
+    check(now, "the state %d is not reached in %d s" % (state, seconds))
+    return now
+
+
+# The lines of the journal, the last coffee first, and its curves by number: the lists by name ("in", "pressure"...)
+def journal(sim):
+    text = sim.ask("j", 4000)
+    lines = re.findall(r"^#\d+ .*", text, re.M)
+    curves = {}
+    for number, rest in re.findall(r"^CURVE #(\d+) \d+ ms \d+ \| (.*)", text, re.M):
+        curves[int(number)] = {part.split(" ", 1)[0]: part.split(" ", 1)[1].split(",") for part in rest.split(" | ") if " " in part}
+    return lines, curves
+
+
+def seconds_of(line):
+    return int(re.search(r"\| (\d+) s \|", line)[1])
+
+
+# The states one after the other
+def states(trace):
+    out = []
+    for line in trace:
+        if not out or out[-1] != line["state"]:
+            out.append(line["state"])
+    return out
+
+
+# ---------- The screen ----------
+
+TEMPERATURE_ROW, VOLUME_ROW, DURATION_ROW = (40, 97), (104, 153), (154, 200)   # y, display/Layout.h
+ROWS = (TEMPERATURE_ROW, VOLUME_ROW, DURATION_ROW)
+TEXT_X, TEXT_END_X = 84, 225                                                   # right of the icons and of the heater dot
+CONTENT_RADIUS = 106                                                           # the ring is outside: its own fades are not those of a row
+INK = 63                                                                       # the brightest a text is
+
+
+def brightness(pixel):
+    return max((pixel >> 11) * 2, (pixel >> 5) & 63, (pixel & 31) * 2)
+
+
+class Row:
+    def __init__(self, pixels, row):
+        background = pixels[100 * SIZE + SIZE // 2]   # between two rows
+        lit = [(x, y, brightness(pixels[y * SIZE + x])) for y in range(*row) for x in range(TEXT_X, TEXT_END_X)
+               if pixels[y * SIZE + x] != background and (x - SIZE / 2) ** 2 + (y - SIZE / 2) ** 2 < CONTENT_RADIUS ** 2]
+        self.top = max([b for _, _, b in lit], default=0)
+        self.light = sum(b for _, _, b in lit)
+        self.unit = self.unit_of(lit)
+
+    # "g" goes under the line of the digits, "ml" ends with a letter that is tall and thin; "" for an empty row, "?" for anything else
+    @staticmethod
+    def unit_of(lit):
+        if not lit:
+            return ""
+        columns = {}
+        for x, y, _ in lit:
+            columns.setdefault(x, []).append(y)
+        left = right = max(columns)
+        while left - 1 in columns:
+            left -= 1
+        ys = [y for x in range(left, right + 1) for y in columns[x]]
+        if max(ys) >= 150:
+            return "g"
+        return "ml" if right - left < 8 and max(ys) - min(ys) > 18 else "?"
+
+
+# The rows at each change of the picture, also in the middle of a drawing: [(ms, [the three rows])]
+FILM_MS = 2
+
+
+def film(sim, ms):
+    seen, last = [], None
+    begin = sim.go(0)["ms"]
+    for at in range(begin + FILM_MS, begin + ms + 1, FILM_MS):
+        sim.step(FILM_MS)
+        data = sim.raw_frame()
+        if data != last:
+            last = data
+            pixels = raw_pixels(data)
+            seen.append((at, [Row(pixels, row) for row in ROWS]))
+    return seen
+
+
+def rows(sim):
+    pixels = raw_pixels(sim.raw_frame())
+    return [Row(pixels, row) for row in ROWS]
+
+
+# The brightness that a look may gain at once without being a flash: a fade starts at 20 % and has a frame every 30 ms
+FADE_STEP = 25
+
+
+# No flash: a row only becomes much brighter at once when it takes the look of a row that is not set, which it has once its drawing is over.
+# `resting`: the light of those, for each row; the temperature moves by a tenth, and its light with it.
+DRAWN_MS = 40
+
+
+def rests(row, lights):
+    return any(abs(row.light - light) < 0.08 * light for light in lights)
+
+
+def flashes(seen, before, resting):
+    found = []
+    for index in range(len(ROWS)):
+        last = before[index]
+        for at, now in seen:
+            row = now[index]
+            if row.top - last.top > FADE_STEP and not any(rests(later[index], resting[index]) for when, later in seen if at <= when <= at + DRAWN_MS):
+                found.append("row %d at %d ms: %d to %d" % (index, at, last.top, row.top))
+            last = row
+    return found
+
+
+def picture(folder, name):
+    image = Image.open(os.path.join(folder, name + ".png")).convert("RGB")
+    return [image.getpixel((6 + 2 * x, 6 + 2 * y)) for y in range(SIZE) for x in range(SIZE)]   # (as to_png.py draws them)
+
+
+def same_zone(colors, wanted, x0, x1, y0, y1):
+    return all(colors[y * SIZE + x] == wanted[y * SIZE + x] for y in range(y0, y1) for x in range(x0, x1))
+
+
+# ---------- 1. Pump, heater and safeties ----------
+
+def standby_after_steam(sim, images):
+    welcome = picture(images, "welcome")
+
+    # The usual one, the switch opened; then the worst: a standby shorter than the steam, that comes first, and the steam that times out in it
+    for lines, by_hand in (((), True), (("s standby 1", "s steamtimeout 2"), False), (("s standby 1",), True)):
+        fresh(sim, *lines)
+        sim.do("steam on")
+        check(sim.go(1000)["steaming"], "no steaming mode")
+        sim.go(100000)
+        if by_hand:
+            sim.do("steam off")
+        check(sim.go_until(lambda now: now["cooldown"], 60), "no cooldown")
+        while sim.go(500)["cooldown"]:
+            colors, state = sim.frame()
+            check(state["backlight"] == 0 or not same_zone(colors, welcome, 60, 180, 60, 180), "the welcome picture during the cooldown")
+        sim.go(31 * 60000)
+        trace = sim.trace()
+        check(any(line["cooldown"] and line["pump"] for line in trace), "the cooldown did not pump")
+        check(not any(line["pump"] and line["standby"] for line in trace), "the pump on in the standby")
+        last = max(i for i, line in enumerate(trace) if line["cooldown"])
+        end = trace[last + 1]["ms"]
+        slept = [line["ms"] for line in trace if line["standby"] and line["ms"] > end]
+        after = 60 if lines else 1800
+        check(slept and abs((slept[0] - end) / 1000 - after) < 5, "the standby comes %s after the cooldown" % (slept and (slept[0] - end) / 1000))
+    return "3 cooldowns, no welcome picture and no standby in them; the standby its whole time after"
+
+
+def standby(sim, images):
+    welcome = picture(images, "welcome")
+    for gesture in ("start short", "select short", "encoder short", "turn 1", "steam on"):
+        fresh(sim)
+        sim.do("encoder short")   # the last action
+        began = sim.go(500)["ms"]
+        check(sim.go_until(lambda now: now["standby"], 1900, 500), "no standby")
+        slept = [line["ms"] for line in sim.trace() if line["standby"]][0]
+        check(abs((slept - began) / 1000 - 1800) < 2, "the standby after %.0f s" % ((slept - began) / 1000))
+        sim.go(2000)
+        colors, _ = sim.frame()
+        check(same_zone(colors, welcome, 60, 180, 60, 180), "no welcome picture")
+        sim.go(60000)
+        check(not any(line["heater"] for line in sim.trace()), "the heater on in the standby")
+        sim.do(gesture)
+        now = sim.go(2000)
+        check(not now["standby"], "%s does not wake" % gesture)
+        check(gesture == "steam on" or not any(line["pump"] or line["active"] or line["steaming"] for line in sim.trace()), "%s does more than wake" % gesture)
+    return "after 1800 s, picture shown, heater off; start, select, push and turn only wake (the steam switch also enters its mode)"
+
+
+# In the settings mode on CAL, its weight changed by that many grams
+def enter_cal(sim, grams):
+    sim.do("encoder long")
+    sim.go(1500)
+    sim.do("turn 1")
+    sim.go(1000)
+    sim.do("select short")
+    sim.go(600)
+    sim.do("turn %d" % grams)
+    sim.go(500)
+
+
+def cal_during_calibration(sim, images):
+    fresh(sim)
+    check(coffee(sim)["calOffered"], "CAL is not offered")
+    before = sim.settings()
+    enter_cal(sim, 6)
+    sim.do("console c filter")
+    now = sim.go(800)
+    check(now["calibrating"] and now["pump"], "c filter does not run")
+    sim.trace()
+    sim.do("encoder short")
+    now = sim.go(1000)
+    check(now["calibrating"] and now["pump"], "the push of the encoder stops the calibration")
+    trace = sim.trace()
+    check(all(line["pump"] for line in trace), "the pump stops")
+    sim.go(20000)
+    after = sim.settings()
+    check((after["loss"], after["barloss"]) == (before["loss"], before["barloss"]), "the loss changes: %s, %s" % (before, after))
+    check(" cal " not in journal(sim)[0][0], "a cal in the journal")
+    return "c filter goes on, loss %.1f and barloss %.1f as before, no cal" % (after["loss"], after["barloss"])
+
+
+def cal(sim, images):
+    out = []
+    for name, leave in (("push of select", "select short"), ("push of the encoder", "encoder short"), ("start", "start short")):
+        fresh(sim)
+        done = coffee(sim)
+        before = sim.settings()
+        enter_cal(sim, 5)
+        sim.do(leave)
+        sim.go(3000)
+        if leave == "start short":
+            sim.do(leave)
+            sim.go(8000)
+        after = sim.settings()
+        line = [line for line in journal(sim)[0] if line.startswith("#0 ")][0]
+        weight = int(re.search(r" cal (\d+)", line)[1]) if " cal " in line else 0
+        check(weight == round(done["volume"]) + 5, "%s: journal %s" % (name, line))
+        moved = after["barloss"] - before["barloss"]
+        wanted = -0.75 * (weight - done["volume"])
+        check(abs(moved - wanted) < 0.5, "%s: barloss moves by %.2f and not %.2f" % (name, moved, wanted))
+        out.append("%.1f" % moved)
+    return "validated by select, the encoder and start: cal in the journal, the loss counted from 1 bar moves by %s ml" % ", ".join(out)
+
+
+# The highest and the lowest temperature of the next 3 minutes and a half
+def after_water(sim):
+    celsius = [sim.go(1000)["celsius"] for _ in range(210)]
+    return max(celsius), min(celsius)
+
+
+def cold_water(sim, images):
+    fresh(sim)
+    sim.do("scale on")
+    sim.go(3000)
+    sim.trace()
+    sim.do("console c flow 90 open")
+    now = sim.go(5000)
+    check(now["calibrating"] and now["valve"] and now["level"] == 90, "c flow 90 open does not run")
+    peak, lowest = after_water(sim)
+    now = sim.go(100)
+    check(not now["calibrating"] and not now["pump"], "the step does not end")
+    check(any(line["heater"] and line["pump"] for line in sim.trace()), "the heater does not see the water")
+
+    # Judged against a warm up, whose water the regulator has always known: every cold water is followed by some overshoot
+    fresh(sim, "s warm 100")
+    sim.do("select long")
+    usual, _ = after_water(sim)
+    check(peak - usual < 1, "%.1f C, a warm up of 100 ml %.1f C" % (peak, usual))
+    return "down to %.1f C, then %.1f C at most for 93; a warm up of 100 ml gives %.1f (the model of the boiler is the one its regulator holds: no proof for the real one)" % (
+        lowest, peak, usual)
+
+
+def dimmer(sim, images):
+    fresh(sim)
+    sim.do("dimmer early", "restart")
+    sim.go(1000)
+    first = sim.ask("d")
+    sim.go(20000)
+    answer = sim.ask("d")
+    check("ready 1 | 50 Hz" in answer and " resets 1 " in answer, answer)
+    coffee(sim)
+    after = sim.ask("d")
+    check(" resets 1 " in after and "lost 0" in after, after)
+    return "started before the mains (%s): one reset, then 50 Hz; a coffee adds none (a simulated dimmer)" % re.search(r"\| ([^|]*?Hz)", first)[1].strip()
+
+
+def pressure_zero(sim, images):
+    fresh(sim)
+    sim.do("console c zero", "console c zero")
+    answer = sim.ask("b", 1000)
+    zeros = re.findall(r"CAL ZERO ([\d.]+) %", answer)
+    check(len(zeros) == 2 or "ERR" in answer, answer)
+    check(max(map(float, zeros)) - min(map(float, zeros)) <= 0.02, answer)
+    return "twice at once: %s %% (no electrical noise here)" % " and ".join(zeros)
+
+
+# ---------- 2. Extraction and journal ----------
+
+def stopped_in_the_wait(sim, images):
+    for scale in (True, False):
+        fresh(sim, "s prewait 15", "s preml 50", "s loss 20")   # enough in the cup by then for a CAL, were it an ordinary end
+        if scale:
+            sim.do("scale on")
+        sim.go(3000)
+        before = sim.settings()
+        sim.do("start short")
+        reach(sim, WAIT, 20)
+        sim.do("hand 3")
+        sim.go(3000)
+        cup = sim.go(1)["volume"]
+        check(cup > 10, "only %.1f in the cup" % cup)
+        sim.do("start short")
+        sim.go(10000)
+        after = sim.settings()
+        line = journal(sim)[0][0]
+        check("USER  ended in WAIT" in line and " cal " not in line, line)
+        check(not any(line["calOffered"] for line in sim.trace()), "CAL is offered")
+        changed = [name for name in before if before[name] != after[name]]
+        check(not changed, "changed: %s" % changed)
+    return "with the scale and without: USER in WAIT, no cal, no CAL offered, no loss nor delay changed"
+
+
+def empty_tank(sim, images):
+    fresh(sim)
+    sim.do("start short")
+    reach(sim, RUN, 20)
+    sim.go(15000)
+    sim.do("water off")
+    paused = sim.go_until(lambda now: now["noWater"], 10)
+    check(paused and paused["active"] and not paused["pump"], "no pause")
+    sim.go(280000)
+    now = sim.go(1000)
+    check(now["active"] and now["samples"] == paused["samples"], "the curve goes on in the pause: %d samples, then %d" % (paused["samples"], now["samples"]))
+    ended = sim.go_until(lambda now: not now["active"], 30)
+    check(ended and not ended["valve"], "the pause does not end after 5 min")
+    sim.go(5000)
+    lines, curves = journal(sim)
+    samples = len(curves[0]["in"])
+    check("NO_WATER" in lines[0], lines[0])
+    check(abs(samples / 2 - seconds_of(lines[0])) <= 1, "%d samples for %d s" % (samples, seconds_of(lines[0])))
+    flat = len(re.search(r"((?:,0)*)$", ",".join(curves[0]["in"]))[1]) // 2
+    check(flat <= 13, "%d samples without water at the end" % flat)
+
+    # The graph of the result goes to its right end, where the curve of the journal ends
+    check(sim.go(100)["graph"], "no graph")
+    return "ended by itself after 5 min: %d s, %d samples, the last %d without water (the 5 s that tell it)" % (seconds_of(lines[0]), samples, flat)
+
+
+def steam_in_a_coffee(sim, images):
+    for scale in (False, True):
+        fresh(sim)
+        if scale:
+            sim.do("scale on")
+            sim.go(3000)
+        sim.do("start short")
+        reach(sim, RUN, 20)
+        sim.go(8000)
+        sim.do("steam on")
+        check(sim.go_until(lambda now: now["steaming"], 60), "the steaming mode does not start")
+        trace = sim.trace()
+        end = [line for line in trace if line["state"] == FINISHED][0]
+        check(abs(end["volume"] - CHOSEN) < 5, "ended at %.1f" % end["volume"])
+        check(not any(line["steaming"] and (line["active"] or line["settling"] or line["pump"]) for line in trace), "the mode over the coffee")
+        check(sim.go(100000)["celsius"] > 120, "it does not heat")
+        lines, curves = journal(sim)
+        check(len(lines) == 1 and "TARGET  ended in RUN" in lines[0] and 0 in curves, "journal: %s" % lines)
+    return "with the scale and without: the coffee goes to its target, its line and its curve are kept, then the mode starts and heats"
+
+
+def adaptive_to_its_end(sim, images):
+    fresh(sim, "s @%d volume 99" % ADAPTIVE)
+    choose(sim, "Adaptive")
+    before = sim.settings(ADAPTIVE)
+    now = coffee(sim)
+    trace = sim.trace()
+    after = sim.settings(ADAPTIVE)
+    line = journal(sim)[0][0]
+    check("TIMER" in line and "Adaptive" in line, line)
+    check(not any(line["settling"] for line in trace), "the drops are counted")
+    check(not now["calOffered"], "CAL is offered")
+    check(before == after, "learned: %s" % {name: after[name] for name in after if after[name] != before[name]})
+    return "ended by its time (TIMER) at %.1f of 99 ml: no drops counted, nothing learned" % now["volume"]
+
+
+# With the encoder, as the user does, until the console says that this profile is the one in use
+def choose(sim, name):
+    for _ in range(7):
+        if re.search(r"^PROFILE \d+ 1 %s\s*$" % name, sim.ask("s"), re.M):
+            sim.go(4000)
+            return
+        sim.do("turn 2")   # the first one only opens the profile screen
+        sim.go(500)
+        sim.do("encoder short")
+        sim.go(1500)
+    raise Failed("the profile %s is not found" % name)
+
+
+def curves_kept(sim, images):
+    fresh(sim)
+    coffee(sim)
+    coffee(sim)
+    lines, old = journal(sim)
+    sim.do("scale on")
+    sim.go(3000)
+    coffee(sim)
+    new_lines, new = journal(sim)
+    check(new_lines[1:] == lines and all(new[number] == old[number] for number in old), "an old one is not read as before")
+    for line in new_lines:
+        number = int(line[1:line.index(" ")])
+        tail = len(new[number]["in"]) / 2 - seconds_of(line)
+        check(0 <= tail <= 6, "#%d: %.1f s of curve after the stop" % (number, tail))
+    sim.do("restart")
+    sim.go(8000)
+    check(journal(sim) == (new_lines, new), "not the same after a restart")
+    return "3 coffees: the first two unchanged by the third and by a restart, each curve ends with the last drops"
+
+
+# ---------- 3. The screen ----------
+
+# What the rows look like when they are not the one that is set: with another one selected
+def resting_looks(sim):
+    sim.do("turn -1")   # the temperature
+    sim.go(2000)
+    temperature = rows(sim)
+    sim.do("turn 1")    # the volume
+    sim.go(2000)
+    volume = rows(sim)
+    return [{volume[0].light, temperature[0].light}, {temperature[1].light, volume[1].light}, {temperature[2].light}]
+
+
+def quick_turn(sim, images):
+    pictures = 0
+    for between in (20, 60, 100, 160):   # ms from a detent to the next: from a flick to a hand that reads
+        for way in (1, -1):
+            fresh(sim)
+            sim.do("encoder long")
+            sim.go(2500)
+            resting = resting_looks(sim)
+            before = rows(sim)
+            seen = []
+            for _ in range(8):
+                sim.do("turn %d" % way)
+                seen += film(sim, between)
+            seen += film(sim, 1000)
+            found = flashes(seen, before, resting)
+            check(not found, "%d ms between two detents: %s" % (between, found))
+
+            # The row that is left goes at once: never a dimmer picture of a look that was there in full
+            for index in range(len(ROWS)):
+                last = before[index]
+                for at, now in seen:
+                    row = now[index]
+                    check(row.top >= last.top or row.top <= 25, "%d ms: row %d fades out at %d ms (%d to %d)" % (between, index, at, last.top, row.top))
+                    last = row
+            check(max(row.top for row in seen[-1][1]) >= INK - 2, "the row reached does not come up")
+            pictures += len(seen)
+    return "8 detents, 20 to 160 ms apart, both ways: %d pictures, no flash, no fade out, the row reached fades in" % pictures
+
+
+def quick_exit(sim, images):
+    delays = []
+    for steps in (1, -1):
+        for wait in (50, 130, 250, 450):   # not drawn yet, its fade just begun, half way, nearly over
+            fresh(sim)
+            sim.do("encoder long")
+            sim.go(2500)
+            resting = resting_looks(sim)
+            before = rows(sim)
+            sim.do("turn %d" % steps)
+            seen = film(sim, wait)
+            sim.trace()
+            pushed = sim.go(1)["ms"]
+            sim.do("start short")
+            seen += film(sim, 800)
+            started = [line["ms"] for line in sim.trace() if line["pump"]]
+            check(started, "no start")
+            delays.append(started[0] - pushed)
+            check(delays[-1] <= 150, "the pump starts %d ms after the push" % delays[-1])
+            found = [flash for flash in flashes(seen, before, resting) if not flash.startswith("row 0")]   # (row 0: the pressure takes its place at once, as at any start)
+            check(not found, "%d ms after the turn: %s" % (wait, found))
+    return "start 50 to 450 ms after the detent: the pump on in %d to %d ms, no flash" % (min(delays), max(delays))
+
+
+def recall(sim, scale_at_close):
+    sim.do("scale on", "hand 120")   # a cup of 120 g
+    sim.go(4000)
+    check(coffee(sim)["weighed"], "not weighed")
+    sim.do("hand 85.5")   # that cup taken, a lighter one in its place: not the weight of the coffee
+    sim.go(35000)
+    check(rows(sim)[1].unit == "g", "no weight at rest")
+    sim.do("turn -1")
+    sim.go(1500)
+    check(sim.go(100)["past"], "no past coffee")
+    if not scale_at_close:
+        sim.do("scale off")
+        sim.go(6000)
+    check(rows(sim)[1].unit == "g", "the coffee recalled is not in g")
+
+
+def recall_with_the_scale(sim, images):
+    fresh(sim)
+    recall(sim, True)
+    sim.do("encoder short")
+    volume = [(at, now[1]) for at, now in film(sim, 1500)]
+    units = [row.unit for _, row in volume]
+    check("ml" not in units, "ml on the way: %s" % units)
+    darkest = min(range(len(volume)), key=lambda i: volume[i][1].top)
+    out, back = [row.top for _, row in volume[:darkest + 1]], [row.top for _, row in volume[darkest:]]
+    check(out[-1] <= 5 and sorted(out, reverse=True) == out and sorted(back) == back and len(back) > 5 and back[-1] >= INK - 2, "no fade: %s, %s" % (out, back))
+    return "closed: the weight of the coffee fades out, then the one of the scale fades in, always in g"
+
+
+def recall_without_the_scale(sim, images):
+    fresh(sim)
+    recall(sim, False)
+    sim.do("console s temp 92")
+    units = []
+    for _, now in film(sim, 3000):
+        if now[1].unit == "?":
+            continue   # the number is drawn, its unit not yet
+        if now[1].unit != (units[-1] if units else None):
+            units.append(now[1].unit)
+    shown = [unit for unit in units if unit]
+    check(shown[-1] == "ml" and rows(sim)[1].unit == "ml" and "g" not in shown[shown.index("ml"):], "units: %s" % units)
+    return "a setting from the phone closes it: %s" % " > ".join(unit or "nothing" for unit in units)
+
+
+def err(sim, images):
+    fresh(sim)
+    wanted = picture(images, "error-temperature")
+    sim.do("probe 250")
+    sim.go(3000)
+    sim.trace()
+    for bad in (True, False):   # then the probe answers again: ERR stays until the restart
+        if not bad:
+            sim.do("probe 97")
+        for _ in range(20):
+            sim.go(1500)
+            colors, _ = sim.frame()
+            check(same_zone(colors, wanted, TEXT_X + 1, 200, *TEMPERATURE_ROW), "not the ERR of the documentation")
+    check(not any(line["heater"] or line["probeOk"] for line in sim.trace()), "the heater, or the probe, is back")
+    check("PROBE" in sim.ask("p"), "no PROBE line")
+    sim.do("restart")
+    check(sim.go(6000)["probeOk"], "the restart does not clear it")
+    return "ERR as in the documentation for 60 s, also once the probe is good again, heater off; a restart clears it"
+
+
+DROP = (49, 70, 117, 142)   # its inside: x, y (Layout.h, DROP_WATER)
+
+
+def power_up(sim, images):
+    fresh(sim)
+    ready = picture(images, "auto-ready")
+    for _ in range(12):
+        sim.go(1000)
+        colors, _ = sim.frame()
+        check(same_zone(colors, ready, *DROP), "something in the drop")
+    sim.do("tank 60", "restart")
+    sim.go(100)
+    booted = sim.go(100)["ms"]
+    known = sim.go_until(lambda now: now["tank"] >= 0, 20)
+    check(known, "the level never comes")
+    sim.go(500)
+    colors, _ = sim.frame()
+    check(not same_zone(colors, ready, *DROP), "no water in the drop")
+    return "without the sensor the drop stays empty; with a simulated one %d %% after %.0f s" % (known["tank"], (known["ms"] - booted) / 1000)
+
+
+# ---------- 4. The settings from the phone: the side of the R4 ----------
+
+def right_profile(sim, images):
+    fresh(sim)
+    slots = [int(slot) for slot in re.findall(r"^PROFILE (\d)", sim.ask("s"), re.M)]
+    before = {slot: sim.settings(slot) for slot in slots}
+    sim.do("console s @%d volume 33" % CONST_FLOW)
+    for _ in range(2):   # the profile of the machine changes meanwhile (the first detent only opens the profile screen)
+        sim.go(300)
+        sim.do("turn 1")
+    sim.do("console s @%d temp 90" % ADAPTIVE)
+    sim.go(3000)
+    sim.do("encoder short")
+    sim.go(2000)
+    check("EDIT 0" not in sim.ask("s"), "the profile of the machine has not changed")
+    changed = {}
+    for slot in slots:
+        now = sim.settings(slot)
+        changed.update({(slot, name): now[name] for name in now if now[name] != before[slot][name]})
+    check(changed == {(CONST_FLOW, "volume"): 33, (ADAPTIVE, "temp"): 90}, "changed: %s" % changed)
+    return "each value is in the profile that its line names, whatever the one of the machine (the page itself is not here)"
+
+
+# ---------- The older ones ----------
+
+def auto_preinfusion(sim, images):
+    fresh(sim, "s preml 51")
+    now = coffee(sim)
+    trace = sim.trace()
+    check(states(trace)[:4] == [PRE, WAIT, RUN, FINISHED] and now["calOffered"], "states %s" % states(trace))
+    first = [line["ms"] for line in trace if line["state"] == PRE][0]
+    full = [line["ms"] for line in trace if line["state"] == WAIT][0] - first
+
+    # So coarse that it does not resist. The water of these 30 s goes to the cup: a target that it does not reach before the main phase
+    sim.ask("s volume 99")
+    sim.do("puck 0.03")
+    now = coffee(sim)
+    trace = sim.trace()
+    check([state for state in states(trace) if state in (PRE, WAIT, RUN)] == [PRE, RUN] and not now["calOffered"], "coarse: states %s" % states(trace))
+    late = [line["ms"] for line in trace if line["state"] == RUN][0] - [line["ms"] for line in trace if line["state"] == PRE][0]
+    check(abs(late - 30000) < 500, "coarse: %d ms" % late)
+    return "a puck that resists ends it after %.1f s; one that does not, at 30 s, without the wait nor CAL (a puck of the model)" % (full / 1000)
+
+
+def bloom(sim, images):
+    fresh(sim)
+    choose(sim, "Bloom")
+    settings = sim.settings()
+    sim.trace()
+    coffee(sim)
+    trace = sim.trace()
+    check([state for state in states(trace) if state != IDLE] == [PRE, WAIT, RUN, FINISHED], "states %s" % states(trace))
+    entered = {state: [line for line in trace if line["state"] == state][0] for state in (PRE, WAIT, RUN)}
+    waited = (entered[RUN]["ms"] - entered[WAIT]["ms"]) / 1000
+    check(abs(waited - settings["prewait"]) < 0.5, "a wait of %.1f s" % waited)
+    line = journal(sim)[0][0]
+    check("TARGET" in line and "Bloom" in line, line)
+    return "gentle pre-infusion (pump at %d %%), %.0f s of rest, then the extraction to its target" % (entered[PRE]["level"], waited)
+
+
+def first_drop(sim, images):
+    fresh(sim, "s @%d volume 40" % ADAPTIVE)
+    choose(sim, "Adaptive")
+    sim.do("scale on")
+    sim.go(3000)
+    before = sim.settings()
+    check(coffee(sim)["weighed"], "not weighed")
+    after = sim.settings()
+    check(before["dropdelay"] == 0 and after["dropdelay"] > 0, "dropdelay %.2f, then %.2f" % (before["dropdelay"], after["dropdelay"]))
+    sim.do("scale off")
+    sim.go(5000)
+    now = coffee(sim)
+    check("TARGET" in journal(sim)[0][0] and abs(now["volume"] - 40) < 5, "without the scale: %.1f ml" % now["volume"])
+    return "learned from a weighed coffee: %.2f s and %.1f ml after 1 bar; the next one, not weighed, ends at %.1f ml (a puck of the model)" % (
+        after["dropdelay"], after["dropvolume"], now["volume"])
+
+
+# The cup touched in a weighed coffee: a hand on it, then lifted and put back
+def cup_moved(sim, images):
+    out = []
+    for name, hand, seconds in (("pressed", 45, 3), ("lifted", -150, 3), ("pressed long", 45, 12)):
+        fresh(sim)
+        sim.do("scale on")
+        sim.go(3000)
+        sim.do("start short")
+        check(sim.go_until(lambda now: now["state"] == RUN and now["volume"] > 8, 60), "no coffee")
+        sim.do("hand %d" % hand)
+        now = sim.go(seconds * 1000)
+        check(now["active"] or seconds > 3, "%s: the hand stops the coffee" % name)
+        sim.do("hand 0")
+        check(sim.go_until(lambda now: not running(now), 60), "no end")
+        cup = sim.go(3000)["grams"]
+        check(abs(cup - CHOSEN) < 5, "%s: %.1f g in the cup for %.0f" % (name, cup, CHOSEN))
+        out.append("%s %d s: %.1f g" % (name, seconds, cup))
+    return ", ".join(out) + " for 40"
+
+
+def cup_lifted_after_the_stop(sim, images):
+    out = []
+    for after in (500, 1500, 3000, 4500):
+        fresh(sim)
+        sim.do("scale on")
+        sim.go(3000)
+        sim.do("start short")
+        reach(sim, FINISHED, 90)
+        full = sim.go(after)["grams"]
+        for grams in (15, -10, -60, -200):   # a hand takes it: a weight more, then less and less
+            sim.do("hand %d" % grams)
+            sim.go(150)
+        sim.go(12000)
+        cup = float(re.search(r"cup ([\d.]+)", journal(sim)[0][0])[1])
+        out.append("%.1f s: %.1f of %.1f g" % (after / 1000, cup, full))
+        check(abs(cup - full) < 3, "lifted after " + ", ".join(out))
+    return "the journal keeps the cup, lifted after " + ", ".join(out)
+
+
+def level_sensor(sim, images):
+    fresh(sim)
+    sim.do("tank 0", "restart")
+    check(sim.go_until(lambda now: now["tank"] == 0, 20), "no level")
+    sim.trace()
+    for gesture in ("start short", "select short", "select double", "steam on"):
+        sim.do(gesture)
+        sim.go(3000)
+    ready = picture(images, "auto-ready")
+    shown = set()
+    for _ in range(20):
+        sim.go(150)
+        colors, _ = sim.frame()
+        shown.add(same_zone(colors, ready, 42, 72, 107, 147))
+    check(shown == {True, False}, "the drop does not blink")
+    check(not any(line["pump"] or line["steaming"] for line in sim.trace()), "something starts with an empty tank")
+    sim.do("steam off", "tank 60")
+    check(sim.go_until(lambda now: now["tank"] > 50, 20), "the level does not follow")
+    sim.do("start short")
+    reach(sim, RUN, 20)
+    sim.do("tank 0")
+    check(sim.go(5000)["active"], "the level stops a coffee")
+    return "0 %: the drop blinks, nothing starts; refilled, a coffee starts, and the level does not stop it (a simulated sensor)"
+
+
+TRIALS = [
+    ("1.1", standby_after_steam), ("1.2", standby), ("1.3", cal_during_calibration), ("1.4", cal), ("1.5", cold_water), ("1.7", dimmer),
+    ("1.8", pressure_zero), ("2.1", stopped_in_the_wait), ("2.2", empty_tank), ("2.3", steam_in_a_coffee), ("2.4", adaptive_to_its_end),
+    ("2.5", curves_kept), ("3.1", quick_turn), ("3.2", quick_exit), ("3.3", recall_with_the_scale), ("3.4", recall_without_the_scale),
+    ("3.5", err), ("3.6", power_up), ("4.1", right_profile), ("old", auto_preinfusion), ("old", bloom), ("old", first_drop),
+    ("old", cup_moved), ("old", cup_lifted_after_the_stop), ("old", level_sensor),
+]
+
+
+def main():
+    program, page, images = sys.argv[1:4]
+    words = sys.argv[4:]
+    simulator = Simulator(program, page)
+    try:
+        for item, trial in TRIALS:
+            name = trial.__name__.replace("_", " ")
+            if words and not any(word in name for word in words):
+                continue
+            try:
+                report(True, "%s %s: %s" % (item, name, trial(simulator, images)))
+            except Failed as reason:
+                report(False, "%s %s: %s" % (item, name, reason))
+    finally:
+        simulator.stop()
+    sys.exit(simulator_client.failures != 0)
+
+
+main()

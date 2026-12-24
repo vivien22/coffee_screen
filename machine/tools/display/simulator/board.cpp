@@ -1,6 +1,7 @@
 // board.cpp: see board.h
 
 #include <chrono>
+#include <condition_variable>
 #include <thread>
 #include <windows.h>   // (not with Arduino.h, see web_server.h: hence the declaration below)
 #include "board.h"
@@ -17,6 +18,7 @@ static void (*everyMs)() = nullptr;
 // The two clocks were together at this moment; the speed counts from there
 static double speed = 1;
 static bool paused = false;
+static std::condition_variable_any pauseChanged;   // (a sleep of 1 ms can last 15 on Windows: a script makes thousands of steps)
 static double anchorMicros = 0;
 static PcClock::time_point anchorPc = PcClock::now();
 
@@ -38,9 +40,18 @@ static void letThePageIn() {
 }
 
 void boardWaitWhilePaused() {
+  if (!paused) {
+    return;
+  }
   while (paused) {
-    letThePageIn();
-    anchor();
+    pauseChanged.wait(boardLock);   // the page has its turn meanwhile
+  }
+  anchor();
+}
+
+void boardWaitForPause() {
+  while (!paused) {
+    pauseChanged.wait(boardLock);
   }
 }
 
@@ -96,5 +107,8 @@ void boardSetSpeed(double newSpeed) {
 
 double boardSpeed() { return speed; }
 
-void boardPause(bool wanted) { paused = wanted; }
+void boardPause(bool wanted) {
+  paused = wanted;
+  pauseChanged.notify_all();
+}
 bool boardPaused() { return paused; }
