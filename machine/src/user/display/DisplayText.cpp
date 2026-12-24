@@ -262,8 +262,9 @@ int16_t drawNumber(NumberField &field, const char *text, TextSize size, PhaseTag
   const GFXfont *font = (size == TEXT_SIZE_SMALL) ? FONT_SMALL : FONT_LARGE;
   const bool sameLook = field.valid && !force && field.size == size && field.tag == tag && field.baseline == baseline;
   // A repainted field (the frames of a fade): the digits, the unit and the tag are opaque blocks that cover what they replace, so nothing
-  // is erased first. An erase followed by a drawing would show the unit and the tag blinking at every frame.
-  const bool repaint = field.repaint;
+  // is erased first. An erase followed by a drawing would show the unit and the tag blinking at every frame. Except when the number has
+  // changed and no longer ends where it did (9.9 -> 10.0): the unit and the tag move, their old place is erased (below).
+  bool repaint = field.repaint;
   field.repaint = false;
   const uint8_t length = strlen(text);
   const uint8_t oldLength = strlen(field.text);
@@ -293,6 +294,7 @@ int16_t drawNumber(NumberField &field, const char *text, TextSize size, PhaseTag
   }
 
   moved = !sameLook || xEnd != field.xEnd;
+  repaint = repaint && xEnd == field.xEnd && size == field.size;
 
   // Around the blocks: the left margin of the zone (new look), and the right of the number, up to the end of the
   // zone, if it moved (the old one was longer, the unit is going to be drawn again)
