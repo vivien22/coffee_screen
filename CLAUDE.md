@@ -40,7 +40,7 @@ The rules below apply to both; the rules of a part apply inside its folder.
 ## Checks (`tools/check.sh`, committed)
 - `sh tools/check.sh`: machine = host tests, layers, build with its RAM budget, stack frame of each function (`machine/tools/check_stack.sh`), builds of the tools, cppcheck (a finding fails, so does
   cppcheck not installed), self-test of the journal page, its profile editor against `profile_to_header.py` (`web/test_profile_editor.js`, node), the screens of the simulator against `docs/images` (`simulator.sh --check`, on the port `SCREENS_PORT`, 8239); bridge = host tests, build. A line `skip` is not a failure but something NOT
-  checked on this PC (without python3: `Profiles.h` against its JSON, the journal migration).
+  checked on this PC (without python3: `Profiles.h` against its JSON, the journal migration, the profile editor against the converter; without node: the profile editor).
 - Its arguments: `app` (+ the APK), `versions` (what runs against what this tree builds), `deploy [r4] [bridge] [app]` (updates only what differs, and always a build with uncommitted changes, whose version
   does not tell them apart; the word `force` after `deploy` writes what is named even if the version is the same, needed after a change of
   `wifi_secrets.h`, which does not move the version; exit 2 = the R4 is pending, machine off).
@@ -49,8 +49,8 @@ The rules below apply to both; the rules of a part apply inside its folder.
 - Run no hardware test (flash, OTA, heating, extraction) unless the user is present or asks for it.
 
 ## CI (`.github/workflows/`)
-- `machine.yml`, `bridge.yml` and `app.yml`, each in its folder and only for the paths that concern it (the bridge and the app also for
-  the journal page, both firmwares for `tools/version.py`). The firmwares check out the whole history (`fetch-depth: 0`) for the
+- `machine.yml`, `bridge.yml` and `app.yml`, each in its folder and only for the paths that concern it (all three also for
+  the journal page, the machine because it checks its profile editor, both firmwares for `tools/version.py`). The firmwares check out the whole history (`fetch-depth: 0`) for the
   versions. The APK artifact is `coffee-journal-debug-apk` (`app.yml`).
 
 ## Secrets

@@ -317,6 +317,8 @@ entries: add the new one and mark the old one superseded.
   whose pump runs only (the firmware watches the puck nowhere else); in a `menu` profile it is the default "Auto", refused beside `pumped`; when another
   target of the phase is reached first, that is a normal end, not the timeout of "Auto" (before, any other end counted as the
   timeout; the profiles of the menu have no other target in "Auto"). No profile was changed. Not tried with coffee.
+  Decided by the user the same day: such a phase without a longest duration is refused, by the editor and the converter. A puck that never
+  resists would run it to the target volume or to the error of 120 s.
 
 ## 3. Extraction, pre-infusion, flush and warm up
 

@@ -201,13 +201,13 @@ button.icon { border: 0; background: none; padding: 4px 9px; color: var(--muted)
       <ol>
         <li>Put the file in <code>machine/docs/profiles/</code>.</li>
         <li>In <code>machine/</code>, run <code>tools/profile_to_header.py</code> with every JSON of that folder (the command is in its header): it writes <code>src/common/model/Profiles.h</code>.</li>
-        <li>A new profile: add its id and its slot to <code>test/test_profile_slots.cpp</code> (it also takes a slot without a profile as an example: if it is the new one, use another number there). The tests that count the profiles or their places in the menu expect one more too (<code>test_profile_menu</code>, <code>test_profile_run</code>, <code>test_constant_flow</code>), and <code>tools/mapping/flash_map.sh</code> draws the map of the data flash again.</li>
+        <li>A new profile: add its id and its slot to <code>test/test_profile_slots.cpp</code> (it also takes a slot without a profile as an example: if it is the new one, use another number there). The tests that count the profiles or their places in the menu expect one more too (<code>test_profile_menu</code>, <code>test_profile_run</code>, <code>test_constant_flow</code>, <code>test_machine</code>), and <code>tools/mapping/flash_map.sh</code> draws the map of the data flash again.</li>
         <li>At the root, run <code>sh tools/check.sh</code>, then flash the machine.</li>
       </ol>
       <p><b>Chart.</b> Every phase at its longest. Dashed end with ◂: it may end earlier, on a condition. "no limit": no duration, drawn with 30 s. Dashed line: a limit. A ramp from the measured value starts from a guess of it.</p>
       <p><b>Flow of the phase before</b> (<code>"flow": -1</code>, "maintain flow" of GaggiMate), after a phase that holds a pressure only. The flow <b>through the puck</b> at the end of that phase is held (on a GaggiMate it is the flow of the pump), 0.5 ml/s at least. If its pressure was not held (more than 0.5 bar under), 2.2 ml/s of the pump are held instead.</p>
       <p><b>End of a phase.</b> Its longest duration, or the first condition reached. The volume in the cup ends the whole extraction; its value is only the default of the setting "volume", which replaces it.</p>
-      <p><b>Puck resists (Auto)</b> (<code>"type": "resistance"</code>), in a pre-infusion phase whose pump runs. The end of the "Auto" pre-infusion of the menu: the pressure stays at 2 bar or more for 0.3 s, the first 2 s left out (without a pressure that can be trusted: the flow In - Out drops). At the longest duration without it, the extraction goes on without the wait that follows, and offers no CAL. It is <b>not a GaggiMate condition</b>: a file that uses it will not load there. It adds no setting to the menu of the machine; with "Settings of the menu", it makes "Auto" the default of the pre-infusion.</p>
+      <p><b>Puck resists (Auto)</b> (<code>"type": "resistance"</code>), in a pre-infusion phase whose pump runs. It needs a longest duration: the puck may never resist. The end of the "Auto" pre-infusion of the menu: the pressure stays at 2 bar or more for 0.3 s, the first 2 s left out (without a pressure that can be trusted: the flow In - Out drops). At the longest duration without it, the extraction goes on without the wait that follows, and offers no CAL. It is <b>not a GaggiMate condition</b>: a file that uses it will not load there. It adds no setting to the menu of the machine; with "Settings of the menu", it makes "Auto" the default of the pre-infusion.</p>
       <p><b>Settings of the menu</b> (in More). The pre-infusion (volume, Off, Auto), its pump level and timeout, the wait, the flow limit and the pressure held that are set on the machine replace those of the phases, which are only their defaults.</p>
       <p><b>Out of the list.</b> Converted, but nothing on the machine starts it today.</p>
       <p><b>Temperature.</b> The machine reads none from the file, neither of the profile nor of a phase: it is a setting of each profile, on the machine.</p></div></details>
@@ -457,10 +457,15 @@ function flowChart(c, entry, smooth) {
 let curves = {}, entriesNow = [], chartState = null;
 function pickLabel(e, n) { return e ? `#${n}: ${e.profile ? e.profile + ", " : ""}${END_SHORT[e.reason] || e.reason}, ${e.dur} s, cup ${f1(e.cup)} ${curves[n] && curves[n].weight ? "g" : "ml"}` : `#${n}`; }
 
+// The charts of the journal at the width they have now
+function drawChartsAgain() {
+  if (!$("chart-flow").hidden && curves[+$("curve-pick").value]) showCurve();
+  if (!$("chart-water").hidden && entriesNow.length) $("water").innerHTML = waterChart(entriesNow);
+}
 let resizeTimer = null;
 addEventListener("resize", () => {
   clearTimeout(resizeTimer);
-  resizeTimer = setTimeout(() => { if (!$("chart-flow").hidden && curves[+$("curve-pick").value]) showCurve(); if (!$("chart-water").hidden && entriesNow.length) $("water").innerHTML = waterChart(entriesNow); }, 200);
+  resizeTimer = setTimeout(drawChartsAgain, 200);
 });
 
 function showCurve() {
@@ -782,6 +787,7 @@ function showTab(name) {
   }
   $("read").hidden = name !== "journal";
   for (const b of $("tabs").children) b.classList.toggle("on", b.dataset.tab === name);
+  if (name === "journal") drawChartsAgain();   // read, or the window resized, while another tab was shown: they had no width
   if (name === "settings") readSettings();
   if (name === "profiles") showProfileState();   // its chart has the width of the tab once it is shown
 }
@@ -1060,7 +1066,7 @@ function checkProfile(p, known = []) {
       const j = targets.findIndex((t) => t.type === "resistance");
       if (phase.phase !== "preinfusion" || !pumpRuns(phase)) error(`${at}.targets.${j}`, "only in a pre-infusion phase whose pump runs");
       if (p.menu && targets.some((t) => t.type === "pumped")) error(`${at}.targets.${j}`, "with the settings of the menu, the pre-infusion ends on the water pumped or on the puck: keep one of them");
-      if (duration === 0) warn(`${at}.duration`, "a puck that never resists does not end this phase: give it a longest duration");
+      if (duration === 0) error(`${at}.duration`, "a phase that ends when the puck resists needs a longest duration");
     }
     targets.forEach((target, j) => checkTarget(target, `${at}.targets.${j}`, targets.findIndex((t) => t.type === target.type) < j));
   }
@@ -1084,7 +1090,8 @@ function checkProfile(p, known = []) {
     keys(at, target, "target");
     if (!Object.hasOwn(TARGET_TYPES, target.type)) error(at, `the condition "${target.type}" is not supported`);
     if (target.type === "resistance") {
-      if ((target.operator ?? "gte") !== "gte" || (target.value ?? 0) !== 0) error(at, "this condition takes no operator and no value");
+      const { operator = "gte", value = 0 } = target;
+      if (operator !== "gte" || value !== 0) error(at, "this condition takes no operator and no value");
       if (repeated) warn(at, "a second condition of the same kind is not read by the machine");
       return;
     }
@@ -1111,7 +1118,8 @@ function profileTimeline(p) {
   const last = { pressure: 0, flow: 0 };   // the last setpoint of each kind: where a ramp starts
   let from = 0;
   return p.phases.map((phase, i) => {
-    const mode = pumpMode(phase), pump = phase.pump, long = phase.duration > 0 ? phase.duration : OPEN_PHASE_S, points = [];
+    const mode = pumpMode(phase), pump = phase.pump, points = [];
+    const long = phase.duration > 0 ? Math.min(phase.duration, PROFILE_LIMITS.seconds) : OPEN_PHASE_S;   // a longer one is an error
     if (mode === "level") points.push([from, +pump || 0], [from + long, +pump || 0]);
     if (mode === "pressure" || mode === "flow") {
       const end = +pump[mode] || 0, ramp = rampSeconds(phase);
@@ -1143,7 +1151,11 @@ function rampProgress(type, f) {
 
 // When a phase ends, in words
 function phaseEnd(phase) {
-  const ends = (phase.targets || []).map((t) => t.type === "resistance" ? "when the puck resists" : `${(TARGET_TYPES[t.type] || [t.type])[0].toLowerCase()} ${t.operator === "lte" ? "≤" : "≥"} ${t.value} ${(TARGET_TYPES[t.type] || ["", ""])[1]}`);
+  const ends = (phase.targets || []).map((t) => {
+    if (t.type === "resistance") return "when the puck resists";
+    const [label, unit] = Object.hasOwn(TARGET_TYPES, t.type) ? TARGET_TYPES[t.type] : [String(t.type), ""];
+    return `${label.toLowerCase()} ${t.operator === "lte" ? "≤" : "≥"} ${t.value} ${unit}`;
+  });
   if (phase.duration > 0) ends.unshift(`${phase.duration} s`);
   return ends.length ? (ends[0].startsWith("when") ? "ends " : "ends at ") + ends.join(", or ") : "no end";
 }
@@ -1153,7 +1165,7 @@ function phaseEnd(phase) {
 // edited: { profile, style, saved: its text when it was opened, slot: its slot then, open: the phase being edited (-1: none),
 //           idFollows: a new profile, whose id is made from its name until one is typed }
 let edited = null;
-const knownFiles = [];    // the files read: { id, slot, name, utility, text }
+const knownFiles = [];    // the files read or downloaded: { id, slot, name, utility, text }
 const esc = (v) => String(v ?? "").replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);   // what a file says is text, never HTML
 
 // at: the path of the value in the JSON ("phases.0.pump.flow"); data-kind: how what is typed is read
@@ -1430,6 +1442,12 @@ function mayLeaveProfile() {
 }
 function blankProfileOpened() { editProfile(blankProfile(nextSlot(knownFiles)), jsonStyle(""), true); }
 
+function rememberFile({ id, slot, label, shortName, utility }, text) {
+  const entry = { id, slot, name: String(shortName || label || id), utility: !!utility, text }, index = knownFiles.findIndex((k) => k.id === id);
+  if (index >= 0) knownFiles[index] = entry; else knownFiles.push(entry);
+  knownFiles.sort((a, b) => a.slot - b.slot);
+}
+
 // files: [{ name, text }]. Each one is remembered with its slot; a single one is edited
 function openProfiles(files) {
   const refused = [];
@@ -1437,12 +1455,9 @@ function openProfiles(files) {
   for (const { name, text } of files) {
     try {
       opened = readProfile(text, name);
-      const { id, slot, label, shortName, utility } = opened.profile;
-      const entry = { id, slot, name: String(shortName || label || id), utility: !!utility, text }, index = knownFiles.findIndex((k) => k.id === id);
-      if (index >= 0) knownFiles[index] = entry; else knownFiles.push(entry);
+      rememberFile(opened.profile, text);
     } catch (e) { refused.push(`${name}: ${e.message}`); }
   }
-  knownFiles.sort((a, b) => a.slot - b.slot);
   if (files.length === 1 && opened) editProfile(opened.profile, opened.style);
   else {
     // the blank profile gets its slot when the files are read after it was made
@@ -1466,6 +1481,8 @@ function saveProfile() {
   link.click();
   setTimeout(() => URL.revokeObjectURL(link.href), 10000);
   edited.saved = $("profile-json").value;
+  rememberFile(edited.profile, edited.saved);   // its slot is taken for the next new one, and the list of the files opens it as it is now
+  showProfile();
 }
 
 function startProfiles(inApp) {
@@ -1685,14 +1702,36 @@ function selfTest() {
   if ($("phase-flag-0").textContent !== "1 error" || $("profile-phases").querySelector("input")) fails.push("profile flag");
   $("profile-status").click();
   if (edited.open !== 0 || !$("profiles-card").querySelector('[data-at="phases.0.pump.pressure"]')) fails.push("profile status");
+  // "Puck resists" without a longest duration: an error beside the link that adds one, which is enough to correct it
+  edited.profile.phases[0].pump.pressure = 9; edited.profile.phases[0].duration = 0; showProfile();
+  type("phases.0.targets.0.type", "resistance");
+  const longest = $("profiles-card").querySelector('[data-field="phases.0.duration"]');
+  if (!longest.matches(".bad") || !$("profile-save").disabled) fails.push("puck resists without a longest duration");
+  longest.querySelector('[data-do="set"]').click();
+  if ($("profile-save").disabled || edited.profile.phases[0].duration !== 30) fails.push("longest duration added " + $("profile-status").textContent);
+  type("phases.0.targets.0.type", "pressure"); type("phases.0.pump.pressure", "12");
   $("profile-add").click(); $("profiles-card").querySelector('[data-do="up"][data-i="1"]').click();
   if (edited.profile.phases.length !== 2 || edited.profile.phases[1].pump.pressure !== 12) fails.push("profile phases");
   $("profile-copy").click(); type("label", "Pré 9 bar");   // a new profile: its id follows its name
   if (edited.profile.id !== "pre_9_bar" || $("profiles-card").querySelector('[data-at="id"]').value !== "pre_9_bar") fails.push("profile id " + edited.profile.id);
+  // once downloaded, it is one of the files read: its slot is taken, and its text is the one of the download
+  const linkClick = HTMLAnchorElement.prototype.click;
+  HTMLAnchorElement.prototype.click = () => {};   // no download in the test
+  edited.profile.phases[1].pump.pressure = 9; type("slot", "8");
+  $("profile-save").click();
+  HTMLAnchorElement.prototype.click = linkClick;
+  const mine = knownFiles.find((k) => k.id === "pre_9_bar");
+  if (!mine || mine.slot !== 8 || mine.text !== $("profile-json").value) fails.push("profile downloaded " + $("profile-status").textContent);
+  const chartNow = () => $("water").querySelector("svg").getAttribute("width");
+  render();
+  const chartShown = chartNow();
   $("tabs").querySelector('[data-tab="profiles"]').click();
   if (getComputedStyle($("profiles-card")).display === "none" || getComputedStyle($("log-card")).display !== "none") fails.push("profiles tab");
+  // a journal read meanwhile is drawn at no width: drawn again when its tab comes back
+  render();
   $("tabs").querySelector('[data-tab="journal"]').click();
   if (document.body.className || !$("profiles-card").hidden || $("read").hidden) fails.push("back to the journal " + document.body.className);
+  if (chartNow() !== chartShown) fails.push(`the chart of the journal ${chartNow()} wide, not ${chartShown}`);
   // in the Android app: no tab, and nothing opens it (last: the button is gone)
   startProfiles(true); showTab("profiles");
   if ($("tabs").children.length !== 2 || document.body.className || !$("profiles-card").hidden) fails.push("profiles in the app");

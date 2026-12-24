@@ -16,13 +16,14 @@ A flow of -1 (GaggiMate: "maintain flow") holds the flow through the puck (In - 
 phase that regulates a pressure, which gives that measure its meaning (ShotProfile.h, HELD_FLOW). A pressure of -1 is refused.
 The target type "resistance" (not GaggiMate either; no threshold in the JSON) ends a phase when the puck resists, as the "Auto" pre-infusion of
 the menu (control/PuckResistance.h): only in a "preinfusion" phase whose pump runs. In a profile with "menu": true it makes "Auto" the
-default of the setting, so it takes the place of "pumped": not both.
+default of the setting, so it takes the place of "pumped": not both. The phase needs a "duration" over 0: the puck may never resist.
 The pump target "constant-flow" (not GaggiMate either) holds the flow In - Out measured at the start of the phase (ShotProfile.h).
 Standard library only. Keys that start with "_" are notes and are ignored, and so is the "temperature" of a phase (decided by the user
 2026-12-06: the temperature is the setting of the machine). What the machine cannot do is refused with a message, not skipped: another
 target type, an unknown transition, more phases or targets than model/ShotProfile.h holds, a duration that is not whole.
 """
 import json
+import math
 import os
 import re
 import sys
@@ -47,23 +48,31 @@ def number(value):
     return repr(float(value)) + "f"
 
 
+def checked(value, where, what):
+    """A number of the JSON: not null, not a text, not true"""
+    if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
+        raise ValueError(f"{where}: {what} must be a number, not {json.dumps(value)}")
+    return value
+
+
 def holds_pressure(phase):
     return phase is not None and isinstance(phase["pump"], dict) and phase["pump"].get("target") == "pressure"
 
 
 def convert_pump(pump, where, before):
     """before: the phase before this one, None for the first"""
-    if isinstance(pump, int):
-        if not 0 <= pump <= 100:
-            raise ValueError(f"{where}: pump level {pump} is not in 0..100")
-        return f"{{ PROFILE_PUMP_LEVEL, {pump}, 0.0f, 0.0f }}"
+    if not isinstance(pump, dict):
+        level = checked(pump, where, "the pump level")
+        if not 0 <= level <= 100 or level != int(level):
+            raise ValueError(f"{where}: pump level {level} is not a whole number in 0..100")
+        return f"{{ PROFILE_PUMP_LEVEL, {int(level)}, 0.0f, 0.0f }}"
     target = pump.get("target")
-    flow, pressure = float(pump.get("flow", 0) or 0), float(pump.get("pressure", 0) or 0)
+    flow, pressure = float(checked(pump.get("flow", 0), where, "the flow")), float(checked(pump.get("pressure", 0), where, "the pressure"))
     held = target == "flow" and flow == -1
     if held and not holds_pressure(before):
         raise ValueError(f"{where}: a flow of -1 holds the flow of the phase before, which must be a phase that regulates a pressure")
     if (flow < 0 and not held) or pressure < 0 or pressure > 11:
-        raise ValueError(f"{where}: flow {flow} / pressure {pressure} out of range (pressure 0..11 bar, the safety is at 11)")
+        raise ValueError(f"{where}: flow {flow} / pressure {pressure} out of range (pressure 0..11 bar: the safety stops the machine at 12)")
     if held:
         return f"{{ PROFILE_PUMP_HELD_FLOW, 0, 0.0f, {number(pressure)} }}"
     if target == "flow":
@@ -83,6 +92,8 @@ def check_resistance(phase, where, menu):
     """The firmware watches the puck in a pre-infusion whose pump runs, nowhere else"""
     if phase["phase"] != "preinfusion" or not pump_runs(phase):
         raise ValueError(f"{where}: the target 'resistance' is for a pre-infusion phase whose pump runs")
+    if phase.get("duration", 0) == 0:
+        raise ValueError(f"{where}: a phase that ends when the puck resists needs a longest duration (the puck may never resist)")
     if menu and any(t["type"] == "pumped" for t in phase["targets"]):
         raise ValueError(f"{where}: 'pumped' and 'resistance' are the two choices of one setting of the menu: keep one of them")
 
@@ -99,7 +110,7 @@ def convert_target(target, where):
         raise ValueError(f"{where}: the target '{target['type']}' is not supported")
     if target["operator"] not in operators:
         raise ValueError(f"{where}: the operator '{target['operator']}' is not supported")
-    return f"{{ {types[target['type']]}, {operators[target['operator']]}, {number(target['value'])} }}"
+    return f"{{ {types[target['type']]}, {operators[target['operator']]}, {number(checked(target['value'], where, 'the value of a target'))} }}"
 
 
 def convert_transition(transition, where):
@@ -108,7 +119,7 @@ def convert_transition(transition, where):
     kind = transition.get("type", "instant")
     if kind not in types:
         raise ValueError(f"{where}: the transition '{kind}' is not supported")
-    duration = float(transition.get("duration", 0) or 0)
+    duration = float(checked(transition.get("duration", 0), where, "the duration of the transition"))
     if duration < 0:
         raise ValueError(f"{where}: negative transition duration")
     if kind == "instant":
@@ -123,9 +134,11 @@ def convert_phase(phase, index, before, menu=False):
     targets = phase.get("targets", [])
     if len(targets) > MAX_TARGETS:
         raise ValueError(f"{where}: {len(targets)} targets, PROFILE_MAX_TARGETS is {MAX_TARGETS}")
-    duration = phase.get("duration", 0)
+    duration = checked(phase.get("duration", 0), where, "the duration")
     if duration != int(duration) or duration < 0 or duration > 600:
         raise ValueError(f"{where}: the duration must be a whole number of seconds (0..600)")
+    if phase["valve"] is None:
+        raise ValueError(f"{where}: the valve must be 1 (open) or 0 (closed)")
     if any(t["type"] == "resistance" for t in targets):
         check_resistance(phase, where, menu)
     converted = [convert_target(t, where) for t in targets]
@@ -166,7 +179,7 @@ def convert_profile(path):
     slot = profile.get("slot")
     if slot is None and utility:
         slot = 0
-    if not isinstance(slot, int) or not 0 <= slot <= MAX_SLOT:
+    if not isinstance(slot, int) or isinstance(slot, bool) or not 0 <= slot <= MAX_SLOT:
         raise ValueError(f"{path}: a \"slot\" from 0 to {MAX_SLOT} is needed (its number in the data flash)")
     text = (f"// {path}\nstatic const ShotProfile {name} = {{\n"
             f"  \"{ident}\", \"{ascii_text(profile['label'])}\", \"{short_name(profile, path)}\", {menu}, {slot}, {len(phases)}, {{\n"
@@ -174,10 +187,18 @@ def convert_profile(path):
     return name, ident, utility, text, menu, slot, short_name(profile, path)
 
 
+def convert_file(path):
+    """A JSON that has not the shape of a profile (a text where a list is expected...) is refused with a message too"""
+    try:
+        return convert_profile(path)
+    except (AttributeError, TypeError) as error:
+        raise ValueError(f"{path}: not the shape of a profile ({error})")
+
+
 def main(paths):
     if not paths:
         sys.exit(__doc__)
-    converted = [convert_profile(p) for p in paths]
+    converted = [convert_file(p) for p in paths]
     listed = [c for c in converted if not c[2]]
     auto = [c for c in listed if c[1] == "current_auto"]
     if not auto or not auto[0][4] or auto[0][5] != 0:

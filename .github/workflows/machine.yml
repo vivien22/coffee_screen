@@ -1,15 +1,19 @@
 # The machine (machine/): host tests of the logic (no Arduino needed), the layers of the folders, static analysis, the build of the firmware for the Nano and
-# its size, on every push and pull request that touches the machine (the bridge has bridge.yml, the Android app app.yml)
+# its size, on every push and pull request that touches the machine or the journal page, whose profile editor is checked too (the bridge has bridge.yml, the Android app app.yml)
 name: machine
 on:
   push:
     paths:
       - "machine/**"
+      - "web/journal_viewer.html"
+      - "web/test_profile_editor.js"
       - "tools/version.py"
       - ".github/workflows/machine.yml"
   pull_request:
     paths:
       - "machine/**"
+      - "web/journal_viewer.html"
+      - "web/test_profile_editor.js"
       - "tools/version.py"
       - ".github/workflows/machine.yml"
 defaults:
@@ -39,6 +43,12 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: ./tools/check_layers.sh
+  profile-editor:
+    # The profile editor of the journal page against the JSON files and their converter (node and python3 are on the runner)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: node ../web/test_profile_editor.js
   firmware:
     # The firmware is built for the Nano R4 (the machine); tools/check_flash.sh shows the flash size and fails over the RAM budget.
     name: firmware (${{ matrix.name }})

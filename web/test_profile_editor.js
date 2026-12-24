@@ -31,6 +31,14 @@ for (const f of files) {
 }
 const highest = Math.max(...known.filter((k) => !k.utility).map((k) => k.slot));
 check(nextSlot(known) === (highest < 8 ? highest + 1 : null) && nextSlot([]) === null, "the next slot");
+check(nextSlot([{ slot: 0 }, { slot: 3 }]) === 4 && nextSlot([{ slot: 0 }, { slot: 8 }]) === null, "the next slot: never a hole, nor one after the last");
+
+// ---- the slot of another file read is an error, another slot than the one of its own file a warning (the converter sees one file only)
+{
+  const flat = JSON.parse(lines(path.join(folder, "flat.json"))), slot = (p, others = known) => checkProfile(p, others).filter((q) => q.at === "slot").map((q) => q.warn).join();
+  check(slot({ ...flat, id: "other" }) === "false", "the slot of another file is taken");
+  check(slot({ ...flat, slot: 8 }, known.filter((k) => k.id === "flat")) === "true", "no warning for a slot that changed");
+}
 
 // ---- a held flow has no line in the chart: nothing at -1, only its pressure limit
 const adaptive = profileTimeline(JSON.parse(lines(path.join(folder, "adaptive.json"))));
@@ -44,6 +52,19 @@ check(adaptive[4].mode === "held-flow" && adaptive[4].points.length === 0 && ada
   check(text.includes('"targets": [ { "type": "resistance" } ]') && profileText(read.profile, read.style) === text, "the puck resists: not written back as it was");
   check(!checkProfile(read.profile, known).length, "the puck resists: " + words(checkProfile(read.profile, known)));
   check(phaseEnd(p.phases[1]) === "ends at 15 s, or when the puck resists" && profileTimeline(p)[1].early, "the puck resists: " + phaseEnd(p.phases[1]));
+}
+
+// ---- a duration out of the limits is drawn at the limit: the chart has a time mark every so many seconds, without end for 1e999
+for (const duration of [601, 1e12, Infinity]) {
+  const [step] = profileTimeline({ phases: [{ duration, pump: 100 }] });
+  check(step.to === 600, `a duration of ${duration} drawn until ${step.to} s`);
+}
+
+// ---- a condition without a known type is an error, and still has words: a throw would leave the text of the file before in the form
+for (const type of [undefined, null, 5, "constructor"]) {
+  let words = "";
+  try { words = phaseEnd({ duration: 0, targets: [{ type, operator: "gte", value: 3 }] }); } catch (e) { words = e.message; }
+  check(words === `ends at ${type} ≥ 3 `, `a condition of the type ${type}: ${words}`);
 }
 
 // ---- one profile changed in many ways: does the converter take it?
@@ -91,6 +112,15 @@ const REFUSED = {
   "601 s": (p) => { p.phases[0].duration = 601; },
   "negative duration": (p) => { p.phases[0].duration = -1; },
   "no pump": (p) => { delete p.phases[0].pump; },
+  "pump at true": (p) => { p.phases[1].pump = true; },
+  "pump as a text": (p) => { p.phases[1].pump = "50"; },
+  "an emptied limit": (p) => { p.phases[0].pump.pressure = null; },
+  "a flow as a text": (p) => { p.phases[0].pump.flow = "2"; },
+  "an emptied duration": (p) => { p.phases[0].duration = null; },
+  "an emptied ramp": (p) => { p.phases[0].transition.duration = null; },
+  "an emptied value": (p) => { p.phases[1].targets[0].value = null; },
+  "an emptied valve": (p) => { p.phases[0].valve = null; },
+  "slot true": (p) => { p.slot = true; },
   "pump at 101 %": (p) => { p.phases[1].pump = 101; },
   "pump at 50.5 %": (p) => { p.phases[1].pump = 50.5; },
   "pump on a power": (p) => { p.phases[0].pump.target = "power"; },
@@ -106,8 +136,13 @@ const REFUSED = {
   "pressure -1 (GaggiMate: held)": (p) => { holdThenFlow(p); p.phases[1].pump = { target: "pressure", pressure: -1, flow: 0 }; },
   "held-flow as a target": (p) => { holdThenFlow(p); p.phases[1].pump = { target: "held-flow", pressure: 9 }; },
   "the puck resists in the extraction": (p) => { p.phases[1].targets.push({ type: "resistance" }); },
+  "the puck resists, without a longest duration": (p) => { resists(p); p.phases[0].duration = 0; },
+  "the puck resists, no duration given": (p) => { resists(p); delete p.phases[0].duration; },
+  "the puck resists or a pressure, without a longest duration": (p) => { p.phases[0].targets.push({ type: "resistance" }); p.phases[0].duration = 0; },
+  "the puck resists, settings of the menu, without a longest duration": (p) => { resists(p); p.menu = true; p.phases[0].duration = 0; },
   "the puck resists, pump off": (p) => { resists(p); p.phases[0].pump = 0; },
   "the puck resists at a value": (p) => resists(p, { operator: "gte", value: 2 }),
+  "the puck resists, an emptied value": (p) => resists(p, { value: null }),
   "the puck resists at most": (p) => resists(p, { operator: "lte" }),
   "the puck resists or a volume, settings of the menu": (p) => { resists(p); p.phases[0].targets.push({ type: "pumped", operator: "gte", value: 30 }); p.menu = true; },
   "unknown ramp": (p) => { p.phases[0].transition.type = "cubic"; },
@@ -125,7 +160,7 @@ for (const c of cases) {
   check(c.taken ? !problems.length : problems.length > 0, `${c.name}: ${c.taken ? "refused by the editor, " + words(problems) : "taken by the editor"}`);
 }
 
-// ---- the same ones given to the converter, all in one run of Python. Any exception is a refusal
+// ---- the same ones given to the converter, all in one run of Python. A refusal is a message (ValueError, KeyError), never a crash
 const DRIVER = `
 import contextlib, io, json, os, sys
 sys.path.insert(0, sys.argv[1])
@@ -140,8 +175,10 @@ for text in json.load(open(sys.argv[3], encoding="utf-8")):
         with contextlib.redirect_stdout(io.StringIO()):
             converter.main([sys.argv[2], trial])
         answers.append("")
-    except Exception as error:
+    except (ValueError, KeyError) as error:
         answers.append(type(error).__name__ + ": " + str(error))
+    except Exception as error:
+        answers.append("CRASH " + type(error).__name__ + ": " + str(error))
 print(json.dumps(answers))
 `;
 const python = process.env.PYTHON || "python3";
@@ -153,7 +190,7 @@ if (spawnSync(python, ["-c", "import sys"]).status !== 0) {
   const run = spawnSync(python, ["-c", DRIVER, path.join(root, "machine/tools"), path.join(folder, "current_auto.json"), list], { encoding: "utf8" });
   fs.rmSync(temp, { recursive: true });
   if (run.status !== 0) check(false, "the converter did not run: " + run.stderr);
-  else JSON.parse(run.stdout).forEach((refusal, i) => check(cases[i].taken === !refusal, `${cases[i].name}: ${refusal || "taken"} by the converter`));
+  else JSON.parse(run.stdout).forEach((refusal, i) => check(cases[i].taken === !refusal && !refusal.startsWith("CRASH"), `${cases[i].name}: ${refusal || "taken"} by the converter`));
 }
 if (!fails) console.log(`ALL OK (${files.length} files, ${cases.length} profiles)`);
 process.exit(fails ? 1 : 0);
