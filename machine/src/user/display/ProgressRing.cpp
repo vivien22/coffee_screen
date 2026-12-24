@@ -14,11 +14,12 @@ bool ProgressRing::changesAtOnce(bool settingsMode) const {
 void ProgressRing::step(uint8_t most, bool settingsMode) {
   if (settingsMode) {
     settingsShown_ = true;   // over whatever the ring shows: at the long push, the ring filled by the hold
-    changed_ = false;
     arcShown_ = 0;
     moveGauge(most);
     fadeLeftPart(most);
-    drawChanges(true);
+    changed_ = dimFirst_ && most < ARC_SEGMENTS;   // a click: this pass dims the part that is left, the next one lights the new part
+    dimFirst_ = false;
+    drawChanges(true, changed_);
     return;
   }
 
@@ -43,7 +44,8 @@ void ProgressRing::moveGauge(uint8_t most) {
   gaugeSlices_ += constrain(place - gaugeSlices_, -(int16_t)most, (int16_t)most);
 }
 
-// The part that was left goes from lit to faint in SETTINGS_RING_FADE_MS, fast first, slow at the end
+// The part that was left goes from lit to faint in SETTINGS_RING_FADE_MS, fast first, slow at the end. Its first frame is already a step down:
+// at full brightness it would be there with the new part (asked by the user 2026-12-24).
 void ProgressRing::fadeLeftPart(uint8_t most) {
   if (leftLevel_ == 0) {
     return;
@@ -53,7 +55,7 @@ void ProgressRing::fadeLeftPart(uint8_t most) {
   uint32_t elapsed = millis() - leftAt_;
   uint8_t level = 0;
   if (elapsed < SETTINGS_RING_FADE_MS && most < ARC_SEGMENTS) {
-    elapsed -= elapsed % FADE_FRAME_MS;
+    elapsed += FADE_FRAME_MS - elapsed % FADE_FRAME_MS;   // the frame shows the end of its 30 ms
     level = 255 - fadeInLevel(elapsed, SETTINGS_RING_FADE_MS, 0);
   }
   if (level < HARDLY_LIT) {
@@ -69,11 +71,15 @@ void ProgressRing::fadeLeftPart(uint8_t most) {
 }
 
 // The slices that are not what they should be, in ONE drawing: each one goes through the pixels of the ring, a long pass comes from several
-void ProgressRing::drawChanges(bool settingsMode) {
+// (unlitOnly: but those to be lit, which stay as they are until the next pass).
+void ProgressRing::drawChanges(bool settingsMode, bool unlitOnly) {
   ArcLook looks[ARC_SEGMENTS];
   bool changes = false;
   for (uint8_t slice = 0; slice < ARC_SEGMENTS; slice++) {
-    const ArcLook look = settingsMode ? settingsLook(slice) : slice < arcShown_ ? ARC_LIT : ARC_FAINT;
+    ArcLook look = settingsMode ? settingsLook(slice) : slice < arcShown_ ? ARC_LIT : ARC_FAINT;
+    if (unlitOnly && look == ARC_LIT) {
+      look = shown_[slice];
+    }
     looks[slice] = look == shown_[slice] ? ARC_KEEP : look;
     changes = changes || look != shown_[slice];
     shown_[slice] = look;
@@ -109,8 +115,15 @@ void ProgressRing::showParts(uint8_t count, uint8_t place) {
     return;
   }
 
-  // A click: the part that is left fades out (another one still in its fade is faint at once), the new one is lit at once
+  if (sameParts && changed_) {   // the part of the click before was never lit: nothing of it fades, the fade of the one that was goes on
+    place_ = place;
+    return;
+  }
+
+  // A click: the part that is left fades out (another one still in its fade is faint at once), the new one is lit at once. The first step of
+  // the fade is drawn before the new part is lit: two parts are never at full brightness, not even in the middle of a drawing.
   leftLevel_ = sameParts && SETTINGS_RING_FADE_MS > 0 ? 255 : 0;
+  dimFirst_ = leftLevel_ > 0;
   leftAt_ = millis();
   left_ = place_;
   changed_ = true;
@@ -122,6 +135,7 @@ void ProgressRing::showParts(uint8_t count, uint8_t place) {
 void ProgressRing::showGauge(uint16_t part) {
   const uint8_t slices = ((uint32_t)part * ARC_SEGMENTS + SETTINGS_GAUGE_FULL / 2) / SETTINGS_GAUGE_FULL;
   if (!gauge_) {
+    dimFirst_ = false;
     changed_ = gauge_ = true;   // an edit starts: the faint circle at once, the gauge grows from 12 o'clock
     gaugeSlices_ = gaugeTarget_ = 0;
   }

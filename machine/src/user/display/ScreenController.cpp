@@ -249,15 +249,18 @@ void ScreenController::update(uint32_t now) {
     drawDropNow();
   }
 
-  bool rowDrawn = laterRows_ != DIRTY_NONE;
-  dirty_ |= laterRows_;
-  laterRows_ = DIRTY_NONE;
+  bool rowDrawn = false;
   if (navPending_ && (uint32_t)(now - navAt_) >= NAVIGATION_SETTLE_MS) {
     rowDrawn = true;
     settleNavigation();   // the turning paused: the parameter reached is drawn
   }
   updateTop();   // before the rows: what they draw finds its place
-  rowDrawn = stepFades(now) || rowDrawn;
+  if (leftRowFirst_) {
+    leftRowFirst_ = false;   // render() draws the row that is left: the fades wait for the next pass
+    rowDrawn = true;
+  } else {
+    rowDrawn = stepFades(now) || rowDrawn;
+  }
   render(now);
   stepRolls(now);
   if (!rowDrawn) {   // (a row and a frame of the ring: not in the same pass)
@@ -386,20 +389,14 @@ void ScreenController::settleNavigation() {
     const Row left = rowOf(shown_);
     dropFade(left);   // the parameter left goes at once, on the same row too: nothing of it to finish
     activate(draft_->active(), true);
-    // Each fade starts at the end of its out phase: the eye follows the parameter reached, so its row comes up while the look it replaces
-    // goes at once (a fade out would only delay it)
+    // The row reached only fades in: the eye follows it, the fade out of the look it replaces would only delay it
     for (Fade &fade : fade_) {
-      fade.started = true;
-      fade.start = lastNow_ - FADE_OUT_MS;
-      fade.nextFrame = lastNow_;
+      fade.inOnly = true;
       fade.dimming = false;
     }
-    if (left != rowOf(shown_)) {   // the row reached first, the one that is left in the next pass: the two in one would be a long pass
-      // Added: the row left by a turn that has just settled may still wait (this can be called again before the next update())
-      const uint8_t later = dirty_ & dirtyOf(left);
-      laterRows_ |= later;
-      dirty_ &= ~later;
-    }
+    // The row that is left is small again before the first frame of that fade (asked by the user 2026-12-24): it has the pass for itself, the
+    // two rows in one would be a long pass too
+    leftRowFirst_ = leftRowFirst_ || left != rowOf(shown_);
   }
 }
 
@@ -1178,9 +1175,11 @@ bool ScreenController::stepFades(uint32_t now) {
     }
     if (!fade.started) {
       fade.started = true;
-      fade.start = now;
-      fade.nextFrame = now + FADE_FRAME_MS;
-      continue;
+      fade.start = fade.inOnly ? now - FADE_OUT_MS : now;
+      fade.nextFrame = fade.inOnly ? now : now + FADE_FRAME_MS;
+      if (!fade.inOnly) {
+        continue;
+      }
     }
     const uint32_t elapsed = now - fade.start;
     if (fade.to.kind == LOOK_GRAPH && elapsed >= FADE_OUT_MS) {

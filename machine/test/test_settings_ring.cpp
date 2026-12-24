@@ -90,6 +90,34 @@ static std::vector<uint16_t> rowsPixels() {
   return pixels;
 }
 
+// Watches every pixel on its way to the screen: how many times one lit a part of the ring while another part still had a slice at full brightness.
+// The slices are seen by the pixel in the middle of each.
+static int sliceAt[240 * 240];   // the slice whose middle is that pixel, from 1
+static bool sliceLit[ARC_SEGMENTS];
+static int partCount = 0, partsLitTogether = 0, partsWatched = 0;
+static int partOf(int slice) { return ((slice + 1) * partCount - 1) / ARC_SEGMENTS; }
+static void watchLitPart(int16_t x, int16_t y, uint16_t color) {
+  const int slice = sliceAt[y * 240 + x] - 1;
+  if (slice < 0) return;
+  const bool comes = color == COLOR_ICON && !sliceLit[slice];
+  sliceLit[slice] = color == COLOR_ICON;
+  if (!comes) return;
+  partsWatched++;
+  for (int other = 0; other < ARC_SEGMENTS; other++) {
+    if (sliceLit[other] && partOf(other) != partOf(slice)) { partsLitTogether++; return; }
+  }
+}
+static void watchParts(int count) {
+  partCount = count;
+  const std::string now = ring();
+  for (int k = 0; k < ARC_SEGMENTS; k++) {
+    const double angle = (k + 0.5) * 2 * 3.14159265358979 / ARC_SEGMENTS, radius = ARC_OUTER_RADIUS - ARC_WIDTH / 2;
+    sliceAt[(int)floor(120 - radius * cos(angle)) * 240 + (int)floor(120 + radius * sin(angle))] = k + 1;
+    sliceLit[k] = now[k] == '#';
+  }
+  pixelSent() = watchLitPart;
+}
+
 static int changed(const std::string &a, const std::string &b) {
   int n = 0;
   for (size_t i = 0; i < a.size(); i++) n += a[i] != b[i];
@@ -206,7 +234,7 @@ int main() {
     CHECK(editor.adjust(-90, true) && editor.settings().steamingTemperature == 60 && editor.settings().temperature == 93);
   }
 
-  // ---- a click of the navigation: in one pass, the two parts concerned only
+  // ---- a click of the navigation: in two passes, the two parts concerned only
   {
     ScreenRig sc;
     ready(sc);
@@ -216,7 +244,9 @@ int main() {
     const std::string before = ring();
     sc.showSettingsParts(7, 3);
     pass(sc);
-    CHECK(ring().substr(3 * ARC_SEGMENTS / 7, 33) == repeated('#', 33));   // the new part is lit at once
+    CHECK(ring().substr(3 * ARC_SEGMENTS / 7, 33) == repeated('-', 33) && ring().substr(2 * ARC_SEGMENTS / 7, 33) == repeated('?', 33));   // the old one is dimmed...
+    pass(sc);
+    CHECK(ring().substr(3 * ARC_SEGMENTS / 7, 33) == repeated('#', 33));   // ...then the new one is lit, in the very next pass
     settle(sc);
     const std::string after = ring();
     const int first = 2 * ARC_SEGMENTS / 7, last = 4 * ARC_SEGMENTS / 7;
@@ -260,7 +290,7 @@ int main() {
     CHECK(ring() == repeated('#', 9) + repeated('-', ARC_SEGMENTS - 9));
   }
 
-  // ---- a click: the new part is lit at once, the one that was left fades out from full brightness, alone, and never in the pass of a frame of a row
+  // ---- a click: the new part is lit at once, the one that was left fades out, alone, its first step drawn before the new one is lit, and never in the pass of a frame of a row
   {
     const auto brightness = [](int slice) {   // the green of the pixel in the middle of a slice, in the 64 levels of the screen
       const double angle = (slice + 0.5) * 2 * 3.14159265358979 / ARC_SEGMENTS, radius = ARC_OUTER_RADIUS - ARC_WIDTH / 2;
@@ -282,7 +312,9 @@ int main() {
       pass(sc);
       const unsigned long start = t;
       int oldBefore = brightness(old), frames = 0;
-      CHECK(brightness(middle) == lit && oldBefore == lit);
+      CHECK(brightness(middle) == faint && oldBefore < lit && oldBefore > (lit + faint) / 2);
+      pass(sc);
+      CHECK(brightness(middle) == lit && brightness(old) == oldBefore);
       unsigned long partOver = 0, lastFrame = start;
       int lastStep = lit;
       while (t - start < SETTINGS_RING_FADE_MS + 200) {
@@ -326,7 +358,7 @@ int main() {
     settle(sc);
     CHECK(ring().find('?') == std::string::npos);
 
-    // back in the middle of a fade: that part is lit at once, and the other one fades from full brightness
+    // back in the middle of a fade: that part is lit at once, and the other one is in its fade already
     const auto middleOf = [&](int part) { const int count = sc.editor.cycleCount(); return (2 * (part % count) + 1) * ARC_SEGMENTS / count / 2; };
     const int from = sc.editor.cyclePlace();
     sc.moveSelection(1);
@@ -335,10 +367,37 @@ int main() {
     CHECK(brightness(middleOf(from)) > faint && brightness(middleOf(from)) < lit);
     sc.moveSelection(-1);
     sc.showSettingsRing(false);
-    pass(sc);
-    CHECK(brightness(middleOf(from)) == lit && brightness(middleOf(from + 1)) == lit);
+    pass(sc, 2);
+    CHECK(brightness(middleOf(from)) == lit && brightness(middleOf(from + 1)) < lit && brightness(middleOf(from + 1)) > faint);
     settle(sc);
     CHECK(brightness(middleOf(from)) == lit && brightness(middleOf(from + 1)) == faint);
+  }
+
+  // ---- two parts are never at full brightness, at any pixel sent to the screen (asked by the user 2026-12-24), whatever the time between two
+  // clicks and their way, also when a click comes between the two passes of the one before
+  {
+    ScreenRig sc;
+    ready(sc);
+    sc.setSettingsMode(true);
+    sc.showSettingsRing(false);
+    settle(sc);
+    watchParts(sc.editor.cycleCount());
+    for (int gap = 1; gap <= 60; gap++) {
+      for (int steps : {1, 1, -1, 2, -1, -1, 3}) {
+        sc.moveSelection(steps);
+        for (int i = 0; i < gap; i++) {
+          sc.showSettingsRing(false);
+          t++;
+          sc.update(t);
+        }
+      }
+      sc.showSettingsRing(false);
+      settle(sc);
+      const std::string slices = ring();
+      CHECK(std::count(slices.begin(), slices.end(), '#') >= 32 && slices.find('?') == std::string::npos);
+    }
+    pixelSent() = nullptr;
+    CHECK(partsLitTogether == 0 && partsWatched > 400);
   }
 
   // ---- the gauge: the faint circle at once and nothing lit when an edit starts, then up to the value in SETTINGS_RING_GLIDE_MS; the same time

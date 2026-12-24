@@ -141,8 +141,9 @@ static void stepWater() {
 }
 
 // The transducer: a window of readings every PRESSURE_WINDOW_SAMPLES ms, in the queue of the stub (lost when nobody took the others)
+static int readings = 0;
+
 static void stepTransducer() {
-  static int readings = 0;
   if (++readings < PRESSURE_WINDOW_SAMPLES) {
     return;
   }
@@ -177,11 +178,12 @@ static uint8_t probeByte(uint8_t sent) {
   return next++ == 0 ? (uint8_t)(rtdRegister >> 8) : (uint8_t)rtdRegister;
 }
 
+static int steps = 0;
+static double heated = 0, water = 0;   // since the last step of the model
+
 static void stepBoiler() {
   using namespace BoilerModel;
   static const int STEPS = (int)(PERIOD_S / STEP_S + 0.5);
-  static int steps = 0;
-  static double heated = 0, water = 0;   // since the last step of the model
   heated += isOn(PIN_HEATER_RELAY);
   water += inMlS - outMlS;
   if (++steps < STEPS) {
@@ -289,6 +291,12 @@ void plantStep() {
   stepScale();
 }
 
+void plantRestart() {
+  readings = steps = 0;
+  heated = water = 0;
+  stubPressureCount = 0;
+}
+
 void plantFollow(const MachineSnapshot &snapshot) {
   const ExtractionState state = snapshot.state;
   const bool wanted = state == EXTRACTION_PREINFUSION || state == EXTRACTION_PREINFUSION_WAIT || state == EXTRACTION_RUNNING || state == EXTRACTION_MANUAL;
@@ -309,6 +317,8 @@ void plantHoldProbe(double celsius) {
 
 void plantSetBoiler(double celsius) {
   element = block = probe = celsius;
+  steps = 0;   // what was heated before is forgotten too
+  heated = water = 0;
   plantHoldProbe(0);
 }
 

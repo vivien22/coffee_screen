@@ -8,7 +8,8 @@
   It is made of ARC_SEGMENTS slices (see Config.h). The progress arc: arcTarget_ slices are wanted, arcShown_ are on the screen; a smaller
   target (or the end) erases the ring first. The arc grows a few slices at a time (step()), so that the loop goes on between two calls.
   The settings mode: every slice has the look it should have (settingsLook()), and those that have another one are drawn again. The
-  parts appear at once (over the ring filled by the hold too) and the ring goes at once with the mode; the gauge grows from 12 o'clock when
+  parts appear at once (at a click, just after the first step of the fade of the part that is left; over the ring filled by the hold
+  too) and the ring goes at once with the mode; the gauge grows from 12 o'clock when
   an edit starts, then glides to each new value (SETTINGS_RING_GLIDE_MS).
 
   ScreenController owns it, says what the ring has to show and calls step() on every pass of the usual screen. This class knows nothing
@@ -44,8 +45,8 @@ class ProgressRing {
 
     // The settings mode (decided by the user 2026-12-23): what the ring shows in it, drawn by step() while the mode is on.
     // The navigation: "count" equal parts, one per parameter, the first from 12 o'clock; the one at "place" (from 0) is lit, the others
-    // are faint, one slice of background between two. It is lit at once, the one it replaces
-    // fades out.
+    // are faint, one slice of background between two. It is lit at once, the one it replaces fades out. Two are never at full
+    // brightness: the first step of the fade has its pass, and the new part is lit in the next one.
     void showParts(uint8_t count, uint8_t place);
     // The edit: the whole circle faint, lit from 12 o'clock up to the value: "part" of SETTINGS_GAUGE_FULL. From 0 when the edit starts.
     void showGauge(uint16_t part);
@@ -64,7 +65,7 @@ class ProgressRing {
 
     void moveGauge(uint8_t most);
     void fadeLeftPart(uint8_t most);
-    void drawChanges(bool settingsMode);
+    void drawChanges(bool settingsMode, bool unlitOnly = false);
     ArcLook settingsLook(uint8_t slice) const;     // what the settings mode wants of a slice
     void forget();                                 // nothing of the ring is on the screen
 
@@ -89,4 +90,5 @@ class ProgressRing {
     uint8_t left_ = 0;             // the part that was lit before...
     uint8_t leftLevel_ = 0;        // ...its brightness, 0 once it is faint...
     uint32_t leftAt_ = 0;          // ...and when it was left
+    bool dimFirst_ = false;        // it is still lit on the screen: it is dimmed before the new part is lit
 };

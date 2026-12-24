@@ -311,8 +311,8 @@ Facts about the code as it stands, what the target board changes, then a propose
   the list of ESP-IDF for the auto-suspend, which leaves the PSRAM. The others (one block per pass, `animating()`, `snapshotStale()`) can be reconsidered;
 - the past coffees read a step per pass (`PastCoffees::step()`: the list, then one coffee) and drawn in a later one (`pastReadNow_`), and
   the two cases of `snapshotStale()` that go with long drawings: what ran has just stopped with a curve, a past coffee read or closed;
-- the drawings kept in separate passes: the whole ring alone in its pass (`ProgressRing::changesAtOnce()`), the row that is left after the
-  row reached (`ScreenController::laterRows_`);
+- the drawings kept in separate passes: the whole ring alone in its pass (`ProgressRing::changesAtOnce()`), the row that is left before the
+  row reached (`ScreenController::leftRowFirst_`; the order itself was asked by the user);
 - the times of the ring and of the graph, handed up to `CoffeeMachine` for the line `TASKS` (`takeRingMicros()`, `takeGraphMicros()`);
 - the console budget per pass (`platform/ConsoleOut`), because the USB write of the R4 waits for the host;
 - `platform/` itself: `PlatformRenesas.cpp`, `PressureAdcRenesas.cpp`, `I2cBusRenesas.cpp`, `nano_r4/wiring_private.h`.

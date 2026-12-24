@@ -86,7 +86,7 @@
 // ARC_SEGMENTS_PER_UPDATE slices in one pass). A proposal, to be tuned by the user on the machine.
 #define SETTINGS_RING_GLIDE_MS           250UL
 // The part of the ring that is left in the navigation of the settings mode fades out in this time, a frame every FADE_FRAME_MS: fast first, slow
-// at the end, whose last steps are too small to be seen (it is faint at 210 ms). A proposal, to be tuned by the user on the machine.
+// at the end, whose last steps are too small to be seen (it is faint at 180 ms). A proposal, to be tuned by the user on the machine.
 #define SETTINGS_RING_FADE_MS            (FADE_OUT_MS + FADE_IN_MS > 0 ? 300UL : 0UL)
 // The arc does not stop during the wait of the pre-infusion (no water flows then): it goes on as if the water kept coming at this rate (ml/s, about
 // the flow of the pump), so the whole circle is made of the target, the loss and the seconds of the wait at that rate
@@ -99,8 +99,8 @@
 // new look fades in in FADE_IN_MS (FADE_IN_START_PERCENT to 100 %, ease-out), each at its own size and place: no zoom, the old and the new looks are never drawn
 // together. The same two durations for all the fades. The rows that do not change are not touched. When the selection goes to another row
 // (temperature, volume or duration, not a sub-parameter of the same row), the row of the parameter that was selected goes back to its normal size
-// at once, without a fade. In the navigation of the settings mode there is no fade out: the look that is left goes at once and the row of the
-// parameter reached fades in, in FADE_IN_MS (decided by the user 2026-12-23); the part of the ring that is left has its own fade
+// at once, without a fade. In the navigation of the settings mode there is no fade out: the row that is left goes back to its normal size at once and,
+// only then, the row of the parameter reached fades in, in FADE_IN_MS (decided by the user 2026-12-23 and 24); the part of the ring that is left has its own fade
 // (SETTINGS_RING_FADE_MS). A frame is drawn at most every FADE_FRAME_MS. 0 and 0: the
 // rows change at once (the tests of the logic of the screen
 // are built so: test/run.sh).
@@ -113,7 +113,7 @@
 // The fade out goes down to 0 % of the brightness; the fade in starts from FADE_IN_START_PERCENT of it (the new look appears at once, already
 // visible, then comes up to 100 %).
 #ifndef FADE_IN_START_PERCENT
-#define FADE_IN_START_PERCENT    20UL
+#define FADE_IN_START_PERCENT    40UL
 #endif
 #define FADE_FRAME_MS            30UL
 

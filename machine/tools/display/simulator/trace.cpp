@@ -4,6 +4,7 @@
 #include <deque>
 #include <sstream>
 #include "Arduino.h"
+#include "pass_cost.h"
 #include "src/common/config/Config.h"
 
 // Hours of the heater that goes on and off; a page that never asks for the lines must not fill the memory
@@ -35,6 +36,10 @@ static std::string values(const MachineSnapshot &s) {
 }
 
 std::string traceNow(const MachineSnapshot &snapshot) { return "{" + values(snapshot) + "," + switches(snapshot) + "}"; }
+
+std::string traceStop(const MachineSnapshot &snapshot) {
+  return "{" + values(snapshot) + "," + switches(snapshot) + ",\"clock\":" + std::to_string(stubNow) + ",\"halfDrawn\":" + (passHalfDrawn() ? "true" : "false") + "}";
+}
 
 void traceFollow(const MachineSnapshot &snapshot) {
   static std::string before;

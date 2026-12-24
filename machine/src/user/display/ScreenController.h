@@ -59,8 +59,8 @@ class ScreenController {
     void showSelection(bool animate = false) { activate(draft_->active(), animate); }
 
     // Navigation of the settings mode: the selection of the editor moved by a turn (ParameterEditor::moved()). When the turns come
-    // fast only the parameter finally reached is drawn, NAVIGATION_SETTLE_MS after the last turn: its row fades in, what is left goes at
-    // once (no fade out). settleNavigation() starts that now (the machine calls it before an edit starts, and before any other change of the selection).
+    // fast only the parameter finally reached is drawn, NAVIGATION_SETTLE_MS after the last turn. The row that is left goes back to its
+    // normal size at once (no fade out), and only then the row reached fades in. settleNavigation() starts that now (the machine calls it before an edit starts, and before any other change of the selection).
     void selectionMoved();
     void settleNavigation();
 
@@ -337,7 +337,7 @@ class ScreenController {
     // Navigation: the selection of the editor has moved on, shown_ is still on the screen (see selectionMoved())
     bool navPending_ = false;
     uint32_t navAt_ = 0;
-    uint8_t laterRows_ = DIRTY_NONE;   // the rows that are left, drawn in the pass after the one of the row reached
+    bool leftRowFirst_ = false;   // the next pass draws the row that is left, small again; the row reached begins its fade in after it
 
     // Rolling digits (see DigitRoll.h): the number of the volume or of the duration that changes during an extraction rolls from the
     // old one to the new one. The frames are drawn by update().
@@ -365,6 +365,7 @@ class ScreenController {
     struct Fade {
       bool active = false;
       bool started = false;     // the start time is taken by the first update() after the change
+      bool inOnly = false;      // no out phase: the fade begins with the new look (navigation of the settings mode)
       bool dimming = true;      // out phase (the old look) or in phase (the new one)
       bool drawn = false;       // a frame of the fade has been drawn: the next one can be drawn over it without erasing
       uint8_t level = 255;      // brightness of the last frame drawn

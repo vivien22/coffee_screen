@@ -9,7 +9,8 @@ import time
 
 SIZE = 240
 FRAME_BYTES = SIZE * SIZE * 2
-PORT = 8249   # not the one of a simulator that is being used
+# Not the port of a simulator that is being used. TRIALS_PORT gives another one: two runs at once on this PC must not share it
+PORT = int(os.environ.get("TRIALS_PORT", "8249"))
 
 failures = 0
 
@@ -72,7 +73,7 @@ class Simulator:
     def go(self, ms):
         return json.loads(self.request("POST", "/go", str(ms)))
 
-    # The same, but it may stop in the middle of a drawing
+    # The same, but it may stop in the middle of a drawing ("halfDrawn"), and it stops sooner at the end of each pass that drew ("clock": where it is)
     def step(self, ms):
         return json.loads(self.request("POST", "/step", str(ms)))
 
