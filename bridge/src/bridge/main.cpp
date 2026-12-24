@@ -1059,6 +1059,7 @@ static void handleUpdateUpload() {
   } else if (upload.status == UPLOAD_FILE_END) {
     imageComplete = true;
   } else if (upload.status == UPLOAD_FILE_ABORTED) {
+    web.spendNonce();   // the handler that spends it is not called for a cut upload
     receivedLength = 0;
     imageComplete = false;
   } else if (upload.status == UPLOAD_FILE_WRITE) {
@@ -1243,6 +1244,7 @@ static void handleAppUpload() {
     }
     appComplete = true;
   } else if (upload.status == UPLOAD_FILE_ABORTED) {
+    web.spendNonce();   // the handler that spends it is not called for a cut upload
     if (appUpload) {
       appUpload.close();
     }
