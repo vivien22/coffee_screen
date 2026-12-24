@@ -2788,9 +2788,9 @@ static void pastCoffees(){
   printf("past coffees: ok (longest reading %d bytes)\n",longest);
 }
 
-// The recall shows only the coffees that reached their target (asked by the user 2026-12-24), as the box "only target reached" of the journal
-// page: the others are not there for the turns, whatever their place in the journal. The result of a coffee is not concerned.
-static void onlyTargetRecalled(){
+// The recall shows only the coffees that went to their end, TARGET or TIMER (asked by the user 2026-12-24), as the box "only complete coffees" of
+// the journal page: the others are not there for the turns, whatever their place in the journal. The result of a coffee is not concerned.
+static void onlyCompleteRecalled(){
   const auto blank=[](){ memset(EEPROM.mem,0xFF,sizeof(EEPROM.mem)); SettingsStore st; st.load(); SAVE(st,preinfusion,0); SAVE(st,preinfusionWait,0); SAVE(st,volume,20); };
   const auto pause=[](CoffeeMachine&m,int ms){ for(int i=0;i<ms/20;i++) passWithPressure(m,0); };
   // one detent, by the pins of the encoder: a gesture, for the time a recall lasts
@@ -2815,39 +2815,42 @@ static void onlyTargetRecalled(){
   for(int reason=END_TARGET;reason<=END_OVERPRESSURE;reason++){
     JournalEntry e; memset(&e,0,sizeof(e)); e.reason=(uint8_t)reason; char line[160], word[24]=""; int number=-1;
     formatJournalEntry(e,line,sizeof(line)); CHECK(sscanf(line,"#%d %23s",&number,word)==2);
-    CHECK(reachedTarget(e)==(strcmp(word,"TARGET")==0) && reachedTarget(e)==(reason==END_TARGET));
+    const bool complete=strcmp(word,"TARGET")==0 || strcmp(word,"TIMER")==0;
+    CHECK(wentToItsEnd(e)==complete && complete==(reason==END_TARGET || reason==END_TIMER));
   }
 
-  // ---- every reason in the journal, the last ones not to be shown: #5, #2 and #0 are, with their own numbers, both ways
+  // ---- every reason in the journal, the last ones not to be shown: #5, #4 (TIMER), #2 and #0 are, with their own numbers, both ways
   blank();
   const EndReason mixed[]={END_TARGET,END_USER,END_TARGET,END_OVERPRESSURE,END_TIMER,END_TARGET,END_NO_WATER,END_MAX_TIME,END_DIMMER};
   for(const EndReason reason:mixed) journalCoffee(25,50,20,300,false,0,reason);
   { CoffeeMachine m; t+=1000; m.begin(); pause(m,3000);
     static uint8_t before[sizeof(EEPROM.mem)]; memcpy(before,EEPROM.mem,sizeof(before)); const int ops=EEPROM.blockOps;
     turned(m,-1); CHECK(recalled(m,5,"past(#5 Ascaso)"));
+    turned(m,-1); CHECK(recalled(m,4,"past(#4 Ascaso)"));
     turned(m,-1); CHECK(recalled(m,2,"past(#2 Ascaso)"));
     turned(m,-1); CHECK(recalled(m,0,"past(#0 Ascaso)"));
     turned(m,-1); CHECK(m.snapshot().pastCoffee.open && m.snapshot().pastCoffee.number==0 && graphsDrawn()==0);   // the oldest one stays
     turned(m,1);  CHECK(recalled(m,2,"past(#2 Ascaso)"));
+    turned(m,1);  CHECK(recalled(m,4,"past(#4 Ascaso)"));
     turned(m,1);  CHECK(recalled(m,5,"past(#5 Ascaso)"));
     turned(m,1);  CHECK(atRest(m) && rowDrawn() && graphsDrawn()==0);
     CHECK(EEPROM.blockOps==ops && memcmp(before,EEPROM.mem,sizeof(before))==0);   // looked at, never written
     pause(m,1000);
 
-    // ---- a coffee stopped by hand: its own result and graph as ever; to the left the last one that reached its target, back: the rest screen
+    // ---- a coffee stopped by hand: its own result and graph as ever; to the left the last one that went to its end, back: the rest screen
     calls.clear(); stoppedByHand(m); CHECK(resultShown(m) && graphsDrawn()>0 && pastLines()=="");
     turned(m,-1); CHECK(recalled(m,5,"past(#5 Ascaso)"));
     turned(m,1);  CHECK(atRest(m)); pause(m,1000); }
 
-  // ---- none reached its target: as with an empty journal, from the rest screen and over a result
-  blank(); for(const EndReason reason:mixed) if(reason!=END_TARGET) journalCoffee(25,50,20,300,false,0,reason);
+  // ---- none went to its end: as with an empty journal, from the rest screen and over a result
+  blank(); for(const EndReason reason:mixed) if(reason!=END_TARGET && reason!=END_TIMER) journalCoffee(25,50,20,300,false,0,reason);
   { CoffeeMachine m; t+=1000; m.begin(); pause(m,3000);
     turned(m,-1); CHECK(atRest(m) && graphsDrawn()==0);
     stoppedByHand(m); turned(m,-1); CHECK(resultShown(m) && !m.snapshot().pastCoffee.open);
     pause(m,(int)EXTRACTION_RESULT_DISPLAY_MS+1000); CHECK(atRest(m));
     turned(m,1); CHECK(screenOf(m).profileScreen()); }
   stubPressureCount=0; Serial.in.clear(); Serial.out.clear();
-  printf("only the coffees that reached their target are recalled: ok\n");
+  printf("only the coffees that went to their end are recalled: ok\n");
 }
 
 // Run last: it moves the clock by hours after a console line
@@ -3606,4 +3609,4 @@ static void waterLevel(){
   printf("water level: ok\n");
 }
 
-int main(){ selectButton(); SPI.hook=answer; probeAt(93.0); waterLevel(); scenario(); water(); selectRefused(); autoSave(); noWater(); temperatureError(); startup(); manualMode(); calibration(); flushCutsSettle(); journalDelayBounded(); flashFailureRetried(); flashFailureLongAfterChange(); turnOverResult(); startButton(); journal(); coldBoiler(); remoteSettings(); steaming(); steamTimeout(); steamTimeoutMovingClock(); steamSwitch(); dimmerFaultThenSteam(); flashOutsideExtraction(); flowSensorEveryPass(); stopDelay(); weighed(); handStopBeforeMainPhase(); unitAfterResult(true); unitAfterResult(false); weighedArc(); standby(); standbyActivityAhead(); boilerOff(); overpressure(); pauseEndsCurve(false); pauseEndsCurve(true); profiles(); ownValuesAndCycle(); manualAndTime(); pressureCalibration(); calibrationWaterInBoiler(); opvSeries(); valveByHand(); settingsNavigation(); settingsTimeoutMovingClock(); holdArc(); settingsRing(); tare(); startOnTare(); writesBeforeThePump(); calWithdrawnThenValidated(); calWithdrawnValidatedAtNextStart(); weightWithoutOffer(); weightDuringPressureCalibration(); scaleBattery(); regulationGrid(); screenOffNever(); journalNotified(); settledShownThenWritten(); journalKeepsItsSettings(); modesFollowed(); draftAndInForce(); startsSeen(); requestOrder(); gesturesOnSnapshot(); snapshot(); consoleOnSnapshot(); calibrationAtStart(); outputsAndStarts(); journalSentWhileWritten(); resultGraph(); setpointUnderGraph(); tailGrowsWithItsSamples(); pastCoffees(); onlyTargetRecalled(); graphWithoutArc(false); graphWithoutArc(true); arcNeverGoesBack(23,-1,0); arcNeverGoesBack(23,12,0); arcNeverGoesBack(12,12,0); arcNeverGoesBack(8,-1,32); zeroNotStored(); dimmerFaultThenWater(PUSH_SHORT); dimmerFaultThenWater(PUSH_DOUBLE); curveEndsWithItsLine(); printf(fails?"%d FAIL\n":"ALL OK\n",fails); return fails!=0; }
+int main(){ selectButton(); SPI.hook=answer; probeAt(93.0); waterLevel(); scenario(); water(); selectRefused(); autoSave(); noWater(); temperatureError(); startup(); manualMode(); calibration(); flushCutsSettle(); journalDelayBounded(); flashFailureRetried(); flashFailureLongAfterChange(); turnOverResult(); startButton(); journal(); coldBoiler(); remoteSettings(); steaming(); steamTimeout(); steamTimeoutMovingClock(); steamSwitch(); dimmerFaultThenSteam(); flashOutsideExtraction(); flowSensorEveryPass(); stopDelay(); weighed(); handStopBeforeMainPhase(); unitAfterResult(true); unitAfterResult(false); weighedArc(); standby(); standbyActivityAhead(); boilerOff(); overpressure(); pauseEndsCurve(false); pauseEndsCurve(true); profiles(); ownValuesAndCycle(); manualAndTime(); pressureCalibration(); calibrationWaterInBoiler(); opvSeries(); valveByHand(); settingsNavigation(); settingsTimeoutMovingClock(); holdArc(); settingsRing(); tare(); startOnTare(); writesBeforeThePump(); calWithdrawnThenValidated(); calWithdrawnValidatedAtNextStart(); weightWithoutOffer(); weightDuringPressureCalibration(); scaleBattery(); regulationGrid(); screenOffNever(); journalNotified(); settledShownThenWritten(); journalKeepsItsSettings(); modesFollowed(); draftAndInForce(); startsSeen(); requestOrder(); gesturesOnSnapshot(); snapshot(); consoleOnSnapshot(); calibrationAtStart(); outputsAndStarts(); journalSentWhileWritten(); resultGraph(); setpointUnderGraph(); tailGrowsWithItsSamples(); pastCoffees(); onlyCompleteRecalled(); graphWithoutArc(false); graphWithoutArc(true); arcNeverGoesBack(23,-1,0); arcNeverGoesBack(23,12,0); arcNeverGoesBack(12,12,0); arcNeverGoesBack(8,-1,32); zeroNotStored(); dimmerFaultThenWater(PUSH_SHORT); dimmerFaultThenWater(PUSH_DOUBLE); curveEndsWithItsLine(); printf(fails?"%d FAIL\n":"ALL OK\n",fails); return fails!=0; }

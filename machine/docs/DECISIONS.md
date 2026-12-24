@@ -873,7 +873,12 @@ entries: add the new one and mark the old one superseded.
   `reachedTarget()` (`storage/Journal.h`) and `render()` of the page. So a coffee whose last phase ends by its duration (`TIMER`: the
   45 s of the last one of "Adaptive") is skipped too, as on the page. Choice of the assistant: always on, without a setting and without a link to the
   box of the page, whose state is in the browser. The result of a coffee is not concerned. The list is still made once, by the same walk:
-  no byte more is read, and a turn only moves in it.
+  no byte more is read, and a turn only moves in it. (`TIMER` skipped: superseded the same day, next entry.)
+- **2026-12-24, asked by the user: a coffee that ends with `TIMER` is a complete coffee, it is kept**, by the filter of the journal page and by
+  the recall of the machine. One rule on both sides, `TARGET` or `TIMER`: `wentToItsEnd()` (it was `reachedTarget()`) in
+  `storage/Journal.h` and in the page. In a line of the journal, `TIMER` says only that the last phase of the profile is over: "Manual" and "Time"
+  end with it too but have no line, a pre-infusion "Auto" at its timeout goes on with the next phase. Choice of the assistant: the box is
+  called "only complete coffees" (it was "only target reached"); its id and the choice kept by the browser did not change.
 - **2026-12-04.** The letters O, D, N of COOLDOWN were spliced into `FontTag` (a full regeneration changes other glyphs). D and N, the
   last two, were cut out on 2026-12-23 with the label (O is in PROFILE).
 - **Measured on the board.** 311 ms of black screen between the welcome picture and the real screen, 193 ms of which are the first

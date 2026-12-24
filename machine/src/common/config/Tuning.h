@@ -212,7 +212,7 @@
 #define CURVE_SAMPLE_MS              500UL
 #define CURVE_SAMPLES                180
 // The past coffees shown again at rest (asked by the user 2026-12-23): an extraction shorter than this is no coffee to look at (a false
-// start, a push by mistake), it is not in their list. Nor is one that did not reach its target (storage/Journal.h, reachedTarget())
+// start, a push by mistake), it is not in their list. Nor is one that did not go to its end (storage/Journal.h, wentToItsEnd())
 #define PAST_COFFEE_MIN_SECONDS      10
 
 // ---------- Extraction ----------

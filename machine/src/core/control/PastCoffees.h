@@ -4,8 +4,8 @@
       turns of the encoder ──> turn() ──> which coffee
       a pass at rest       ──> step() ──> ONE reading of the data flash ──> show() ──> the snapshot (model/PastCoffee.h)
 
-  The list holds the curves of the journal with a pressure, whose line says PAST_COFFEE_MIN_SECONDS or more and that the target was
-  reached (Journal.h, reachedTarget()): one stopped by hand or by an error is not a coffee to compare the next one with. It is made when
+  The list holds the curves of the journal with a pressure, whose line says PAST_COFFEE_MIN_SECONDS or more and that the coffee went
+  to its end (Journal.h, wentToItsEnd()): one stopped by hand or by an error is not a coffee to compare the next one with. It is made when
   the user starts to look (the addresses only), so a turn never searches: it moves in the list. The coffees are read one at a time, when
   they are selected.
 
