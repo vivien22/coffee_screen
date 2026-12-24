@@ -615,6 +615,15 @@ the phone. A debug APK is signed with the key of the computer that built it: one
 > Plug the phone with the machine **off and unplugged from the mains**. Never have the 5 V of the machine and the USB 5 V of the
 > phone in parallel (see the power supply note in the hardware section).
 
+#### Profile editor
+
+The tab **Profiles** of the same page (browser, app, bridge) makes the JSON file of a profile, phase by phase, with a chart of its
+setpoints. It works without the machine and **sends it nothing**: the profiles are compiled into the firmware. It offers what the
+firmware does and refuses what `tools/profile_to_header.py` refuses, beside the field at fault; what the converter takes but the
+machine would not do as expected is a warning. Open all the files of `docs/profiles` at once to have the next free slot proposed. The
+steps from the file to the machine are at the bottom of the tab. The page of the phone app can neither open nor save a file: there,
+the JSON is pasted and copied as text. Check: `node web/test_profile_editor.js` (at the root, run by `tools/check.sh`).
+
 #### Settings from the phone
 
 The tab **Settings** of the app, and of `web/journal_viewer.html` in Chrome or Edge on a PC, uses the command `s`. It is a line: `s` and a newline lists the settings, one `SET <name> <value> <min> <max> <default>
