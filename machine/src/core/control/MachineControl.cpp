@@ -153,6 +153,7 @@ void MachineControl::notePumpPass(uint32_t startedAtUs) {
 // In updateWater(): the extraction (phases, volume, safeties) and what follows from it.
 void MachineControl::updateExtraction(uint32_t now) {
   extraction_.update(now, settings_.volume);
+  tellHeldFlow();
   float cupGrams = 0.0f;
   const bool haveWeight = cup_.scaleCupGrams(now, cupGrams);
   // does nothing unless an AUTO extraction is being recorded
@@ -608,6 +609,28 @@ void MachineControl::startPushed() {
   if (tare && extraction_.isActive()) {
     cup_.expectTare(now);
   }
+}
+
+// What the last phase of "Adaptive" holds, and why: the flow of the puck at the end of the phase before, or the default one when that phase
+// did not hold its pressure. Only for whoever reads the console: no program waits for this line, and the journal does not keep it.
+void MachineControl::tellHeldFlow() {
+  if (extraction_.heldFlowCount() == heldFlowsTold_) {
+    return;
+  }
+  heldFlowsTold_ = extraction_.heldFlowCount();
+
+  const HoldMeasure &hold = extraction_.previousHold();
+  char flow[8], measured[8], bar[8], needed[8];
+  formatFixed(flow, sizeof(flow), extraction_.heldFlowMlPerS(), 2);
+  formatFixed(measured, sizeof(measured), hold.flowMlPerS(), 2);
+  formatFixed(bar, sizeof(bar), hold.bar(), 1);
+  formatFixed(needed, sizeof(needed), hold.neededBar(), 1);
+
+  char line[112];
+  snprintf(line, sizeof(line), "HELD FLOW %s ml/s %s | measured %s ml/s at %s bar, %s needed%s", flow,
+           hold.held() ? "In - Out" : "In (default)", measured, bar, needed, hold.interrupted() ? " | paused" : "");
+  consoleStart(false);   // the pump runs: the short wait
+  consolePrintln(line);
 }
 
 // The bridge (or the phone app) reads the line and tares the scale; nothing comes back but the weights. Nobody reading: dropped.

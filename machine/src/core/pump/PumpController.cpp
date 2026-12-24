@@ -51,11 +51,24 @@ void PumpController::lock() {
 void PumpController::newExtraction() {
   lastPressureSetpoint_ = 0.0f;
   lastFlowSetpoint_ = 0.0f;
+  hold_ = HoldMeasure();
 }
 
 void PumpController::newPhase() {
   constantFlowMlPerS_ = 0.0f;
   constantFlowStartMl_ = -1.0f;
+  previousHold_ = hold_;
+  hold_ = HoldMeasure();
+}
+
+// The flow of PUMP_HOLD_MEASURED_FLOW ("flow": -1 of a profile, decided by the user 2026-12-24). The phase before held its pressure: the
+// flow through the puck at its end, whatever it is (no upper limit), but never a flow so low that the extraction would not end. Else
+// that flow is only what the pump could give: a fixed flow of the pump (In), as a FLOW pump. This covers the pucks that let everything through.
+void PumpController::takeMeasuredFlow() {
+  const float measured = previousHold_.flowMlPerS();
+  const float held = measured > HELD_FLOW_MIN_ML_PER_S ? measured : HELD_FLOW_MIN_ML_PER_S;
+  constantFlowMlPerS_ = previousHold_.held() ? held : HELD_FLOW_DEFAULT_ML_PER_S;
+  measuredFlowCount_++;
 }
 
 // The level of the pump goes on as it is: no jump between two phases.
@@ -67,6 +80,16 @@ void PumpController::beginRegulation(bool valveOpen, const PumpCommand &command,
   const float startLevel = levelNow > 0 ? (float)levelNow : -1.0f;
   const float flowStart = command.mode == PUMP_HOLD_FLOW ? command.setpoint : command.flowLimit;
   flowLimit_.begin(flowStart > 0.0f ? flowStart : 1.0f, now, measures.inMl, startLevel);
+
+  if (command.mode == PUMP_HOLD_MEASURED_FLOW) {
+    if (constantFlowMlPerS_ == 0.0f) {
+      takeMeasuredFlow();   // a new phase; after a pause the flow it had is held again
+    }
+    // From the level the pump has, but not over the one from which it changes the flow: from 100 % the flow would climb first
+    const bool tooHigh = previousHold_.held() && startLevel > HELD_FLOW_START_LEVEL;
+    flowLimit_.begin(constantFlowMlPerS_, now, measuredFlowWaterMl(measures), tooHigh ? (float)HELD_FLOW_START_LEVEL : startLevel);
+  }
+
   // The pressure: a pump that holds a pressure goes on from the level it has (or, when it was off, from the feedforward of its setpoint).
   // A pressure limit is a ceiling that starts at the level the pump has (open when it was off): under the limit it opens at once (the
   // error is large), at the limit it holds the pressure without a jump.
@@ -126,8 +149,12 @@ void PumpController::step(const PumpCommand &command, const PumpMeasures &measur
     lastFlowSetpoint_ = command.setpoint;
     flowLimit_.setLimit(command.setpoint);
     level = limitPressure(flowLimit_.tick(now, measures.inMl), command, measures, dt);
+  } else if (command.mode == PUMP_HOLD_MEASURED_FLOW) {
+    lastFlowSetpoint_ = constantFlowMlPerS_;
+    level = limitPressure(flowLimit_.tick(now, measuredFlowWaterMl(measures)), command, measures, dt);
   } else {
     lastPressureSetpoint_ = command.setpoint;
+    hold_.step(command.setpoint, measures.pressureValid ? measures.pressureBar : 0.0f, measures.netMlPerS, dt);
     if (!measures.pressureValid) {
       level = PUMP_LEVEL_FULL;   // no transducer: full power, the OPV limits the pressure
     } else {

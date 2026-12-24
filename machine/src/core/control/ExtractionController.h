@@ -107,8 +107,13 @@ class ExtractionController {
     uint8_t phaseIndex() const { return phaseIndex_; }   // read by the tests only
 
     // The setpoint of the pump now, in a phase that regulates it (with its transition): bar for a PRESSURE pump, ml/s for a FLOW pump,
-    // the flow measured for a CONSTANT_FLOW pump (0 while it is measured); 0 otherwise
+    // the flow measured for a CONSTANT_FLOW pump (0 while it is measured) or a HELD_FLOW one; 0 otherwise
     float pumpSetpoint(uint32_t now) const;
+
+    // The flows taken by HELD_FLOW pumps so far (a count: each one is told once on the console), and what the last one was taken from
+    uint8_t heldFlowCount() const { return pump_.measuredFlowCount(); }
+    float heldFlowMlPerS() const { return pump_.constantFlow(); }
+    const HoldMeasure &previousHold() const { return pump_.previousHold(); }
 
     // The setpoint of the pressure now (bar): pumpSetpoint() in a phase with a PRESSURE pump, 0 otherwise (the journal records it)
     float pressureSetpoint(uint32_t now) const;

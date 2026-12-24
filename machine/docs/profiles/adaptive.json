@@ -52,12 +52,12 @@
       "name": "Adaptive Flow to 60g",
       "phase": "brew",
       "valve": 1,
-      "duration": 45,
+      "duration": 80,
       "temperature": 93,
       "transition": { "type": "instant", "duration": 0, "adaptive": true },
-      "pump": { "target": "flow", "pressure": 9, "flow": 2.2 },
+      "pump": { "target": "flow", "pressure": 9, "flow": -1 },
       "targets": [ { "type": "volumetric", "operator": "gte", "value": 60 } ]
     }
   ],
-  "_note": "Donné par l'utilisateur le 2026-12-06 (sans id ni shortName : ajoutés). Les températures des phases sont ignorées. La cible volumétrique (60) est remplacée par le volume du menu. Cible volumétrique aussi sur Ramp et Hold (2026-12-19, journal #227 : mouture grosse, cible passée avant la dernière phase)."
+  "_note": "Donné par l'utilisateur le 2026-12-06 (sans id ni shortName : ajoutés). Les températures des phases sont ignorées. La cible volumétrique (60) est remplacée par le volume du menu. Cible volumétrique aussi sur Ramp et Hold (2026-12-19, journal #227 : mouture grosse, cible passée avant la dernière phase). Dernière phase (2026-12-24) : flow -1 = le débit à travers la galette (In - Out) mesuré à la fin du palier à 9 bar est tenu, 0,5 ml/s au moins ; si les 9 bar n'étaient pas tenus, 2,2 ml/s de la pompe comme avant. 80 s au lieu de 45 : une mouture fine coule plus lentement."
 }

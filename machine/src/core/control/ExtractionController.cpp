@@ -775,5 +775,6 @@ PumpMeasures ExtractionController::pumpMeasures() {
   measures.pressureValid = pressureValid_;
   measures.inMl = flow_.getVolumeIn();
   measures.netMl = cup_.sensorWaterMl();   // the flow sensors, also in a weighed extraction
+  measures.netMlPerS = cup_.source().waterRateMlPerSec();   // (the flow sensors too, whatever the source)
   return measures;
 }

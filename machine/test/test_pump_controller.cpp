@@ -194,6 +194,79 @@ int main() {
     CHECK(fabsf(p.constantFlow() - (slow ? FLOW_LIMIT_MIN_TENTHS / 10.0f : 1.5f)) < 0.001f);
   }
 
+  // ---- the flow held from the phase before ("flow": -1): what the measure gives, for a hold of 5 s at this pressure and these flows
+  {
+    struct { float bar; bool valid; float net; bool pause; float flow; bool ofPuck; const char *what; } CASES[] = {
+      {9.0f, true, 0.7f, false, 0.7f, true, "the flow of the puck"},
+      {8.6f, true, 0.7f, false, 0.7f, true, "just over the margin"},
+      {8.4f, true, 0.7f, false, HELD_FLOW_DEFAULT_ML_PER_S, false, "the pressure not held"},
+      {9.0f, true, 0.1f, false, HELD_FLOW_MIN_ML_PER_S, true, "a choked puck: the lowest flow"},
+      {9.0f, true, 4.4f, false, 4.4f, true, "no upper limit when the pressure was held"},
+      {9.0f, false, 0.7f, false, HELD_FLOW_DEFAULT_ML_PER_S, false, "a pressure that cannot be trusted"},
+      {9.0f, true, 0.7f, true, HELD_FLOW_DEFAULT_ML_PER_S, false, "a pause during the hold"},
+    };
+    for (const auto &c : CASES) {
+      const PumpCommand hold = command(PUMP_HOLD_PRESSURE, 9.0f), last = command(PUMP_HOLD_MEASURED_FLOW, 0.0f, 9.0f);
+      PumpMeasures m = measures(c.bar, c.valid);
+      m.netMlPerS = c.net;
+      PumpController p(PUMP, VALVE);
+      p.begin();
+      p.newExtraction();
+      p.newPhase();
+      p.run(true, 100);
+      p.beginRegulation(true, hold, m, 0);
+      uint32_t now = 0;
+      while (now < 5000) {
+        now += 50;
+        if (c.pause && now == 1000) {
+          p.stopPump();
+          p.beginRegulation(true, hold, m, now);   // (after a pause: no newPhase())
+        }
+        p.step(hold, m, now);
+      }
+      p.run(true, 100);   // the hold ends with the pump at full power
+      const uint8_t told = p.measuredFlowCount();
+      p.newPhase();
+      p.beginRegulation(true, last, m, now);
+      printf("%s: %.2f ml/s from %u %%\n", c.what, p.constantFlow(), p.level());
+      CHECK(fabsf(p.constantFlow() - c.flow) < 0.01f && p.previousHold().held() == c.ofPuck);
+      CHECK(p.level() == (c.ofPuck ? HELD_FLOW_START_LEVEL : PUMP_LEVEL_FULL));   // the default flow starts as a FLOW pump does
+      CHECK(p.measuredFlowCount() == (uint8_t)(told + 1));
+
+      // Which water is compared with it: 3 ml/s of the pump, of which `net` goes through the puck; three windows of the limit
+      const uint8_t before = p.level();
+      for (uint32_t ms = 50; ms <= 3000; ms += 50) {
+        PumpMeasures w = measures(5.0f, true, ms * 0.003f, ms * c.flow / 1000.0f);   // In - Out just as asked
+        p.step(last, w, now + ms);
+      }
+      if (c.ofPuck) CHECK(p.level() == before);                                     // nothing to correct, whatever In is
+      else CHECK(p.level() < before);                                               // In (3) is over 2.2, although In - Out is not
+      CHECK(p.lastFlowSetpoint() == p.constantFlow());
+
+      // A pause in this phase keeps the flow; the next phase does not
+      const float held = p.constantFlow();
+      p.stopPump();
+      p.beginRegulation(true, last, measures(0.0f), now + 60000);
+      CHECK(p.constantFlow() == held && p.previousHold().held() == c.ofPuck && p.measuredFlowCount() == (uint8_t)(told + 1));
+      p.newPhase();
+      CHECK(p.constantFlow() == 0.0f && !p.previousHold().held());
+    }
+
+    // The end of the hold counts, not its beginning: the pressure that falls, the puck that opens
+    PumpController p(PUMP, VALVE);
+    p.begin();
+    p.newPhase();
+    const PumpCommand hold = command(PUMP_HOLD_PRESSURE, 9.0f);
+    p.beginRegulation(true, hold, measures(9.0f), 0);
+    for (uint32_t now = 50; now <= 10000; now += 50) {
+      PumpMeasures m = measures(now < 5000 ? 9.0f : 7.0f);
+      m.netMlPerS = now < 5000 ? 0.5f : 1.5f;
+      p.step(hold, m, now);
+    }
+    p.newPhase();
+    CHECK(fabsf(p.previousHold().flowMlPerS() - 1.5f) < 0.02f && !p.previousHold().held());
+  }
+
   printf(fails ? "%d FAILURES\n" : "ALL OK (pump controller)\n", fails);
   return fails != 0;
 }

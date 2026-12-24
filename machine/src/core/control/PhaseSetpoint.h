@@ -1,5 +1,5 @@
 /*
-  PhaseSetpoint: what a phase with a regulated pump (FLOW, PRESSURE or CONSTANT_FLOW in its profile) asks of the pump now: its
+  PhaseSetpoint: what a phase with a regulated pump (FLOW, PRESSURE, CONSTANT_FLOW or HELD_FLOW in its profile) asks of the pump now: its
   setpoint, with the transition of the phase, and the command given to pump/PumpController.h, which does it.
 
   The transition goes from a start value to the setpoint of the phase in transitionSeconds. The start is taken when the phase
@@ -28,9 +28,9 @@ class PhaseSetpoint {
     }
 
     // The setpoint phaseMs after the start of the phase (its pauses not counted): bar for a PRESSURE pump, ml/s for a FLOW pump;
-    // for a CONSTANT_FLOW pump the flow it measured (constantFlow, 0 while it is measured)
+    // for a CONSTANT_FLOW or a HELD_FLOW pump the flow it measured (constantFlow, 0 while it is measured): no transition
     float at(const ProfilePhase &phase, uint32_t phaseMs, float constantFlow) const {
-      if (phase.pump.mode == PROFILE_PUMP_CONSTANT_FLOW) {
+      if (phase.pump.mode == PROFILE_PUMP_CONSTANT_FLOW || phase.pump.mode == PROFILE_PUMP_HELD_FLOW) {
         return constantFlow;
       }
       const float target = holdsPressure(phase) ? phase.pump.pressureBar : phase.pump.flowMlPerS;
@@ -44,8 +44,7 @@ class PhaseSetpoint {
     // What the pump must do now
     PumpCommand command(const ProfilePhase &phase, uint32_t phaseMs, float constantFlow) const {
       PumpCommand command;
-      command.mode = holdsPressure(phase) ? PUMP_HOLD_PRESSURE :
-                     phase.pump.mode == PROFILE_PUMP_FLOW ? PUMP_HOLD_FLOW : PUMP_HOLD_CONSTANT_FLOW;
+      command.mode = modeOf(phase);
       command.setpoint = at(phase, phaseMs, constantFlow);
       command.pressureLimit = phase.pump.pressureBar;
       command.flowLimit = phase.pump.flowMlPerS;
@@ -54,5 +53,14 @@ class PhaseSetpoint {
     }
 
   private:
+    static PumpMode modeOf(const ProfilePhase &phase) {
+      switch (phase.pump.mode) {
+        case PROFILE_PUMP_PRESSURE:  return PUMP_HOLD_PRESSURE;
+        case PROFILE_PUMP_FLOW:      return PUMP_HOLD_FLOW;
+        case PROFILE_PUMP_HELD_FLOW: return PUMP_HOLD_MEASURED_FLOW;
+        default:                     return PUMP_HOLD_CONSTANT_FLOW;
+      }
+    }
+
     float start_ = 0.0f;   // where the transition of the phase starts
 };

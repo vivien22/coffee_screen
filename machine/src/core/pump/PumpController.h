@@ -15,13 +15,15 @@
 
 #include <Arduino.h>
 #include "FlowLimit.h"
+#include "HoldMeasure.h"
 #include "PressureControl.h"
 #include "../../hw/drivers/DigitalOutput.h"
 
 enum PumpMode : uint8_t {
   PUMP_HOLD_FLOW,            // the setpoint is a flow In (ml/s)
   PUMP_HOLD_PRESSURE,        // the setpoint is a pressure (bar)
-  PUMP_HOLD_CONSTANT_FLOW    // the flow In - Out measured at the start of the phase is held: no setpoint
+  PUMP_HOLD_CONSTANT_FLOW,   // the flow In - Out measured at the start of the phase is held: no setpoint
+  PUMP_HOLD_MEASURED_FLOW    // the flow In - Out at the end of the phase before is held, if that phase held its pressure: no setpoint
 };
 
 // What the phase in progress asks for
@@ -39,6 +41,7 @@ struct PumpMeasures {
   bool pressureValid;    // false: a pressure is not regulated (full pump, the OPV limits it) and a pressure limit is not applied
   float inMl;            // water that entered the boiler
   float netMl;           // In - Out
+  float netMlPerS;       // the flow In - Out now
 };
 
 class PumpController {
@@ -52,7 +55,10 @@ class PumpController {
     // The pump at this level (%) with the valve open or closed. 0, or after lock(): the pump stops, then the valve is set.
     void run(bool valveOpen, uint8_t level);
     // The pump stops, the valve stays as it is
-    void stopPump() { setPump(0); }
+    void stopPump() {
+      setPump(0);
+      hold_.interrupt();
+    }
     // The pump stops, then the valve closes
     void off();
     // off(), and the pump cannot start any more until the reboot (an overpressure)
@@ -62,7 +68,7 @@ class PumpController {
     uint8_t level() const { return level_; }
 
     // ----- The regulation -----
-    // A new phase: a constant flow will be measured again. Not called after a pause: the flow measured well before it is then held again.
+    // A new phase: a constant flow will be measured again, and what the phase that ends has held is kept for this one. Not called after a pause: the flow measured well before it is then held again.
     void newPhase();
     // The regulation starts (a phase, or after a pause): the valve, then the pump, from the level it has
     void beginRegulation(bool valveOpen, const PumpCommand &command, const PumpMeasures &measures, uint32_t now);
@@ -73,8 +79,12 @@ class PumpController {
 
     // A new extraction: the setpoints of the previous one are forgotten
     void newExtraction();
-    // The flow held by PUMP_HOLD_CONSTANT_FLOW (ml/s), 0 = not measured yet in this phase
+    // The flow held by PUMP_HOLD_CONSTANT_FLOW or PUMP_HOLD_MEASURED_FLOW (ml/s), 0 = not measured yet in this phase
     float constantFlow() const { return constantFlowMlPerS_; }
+
+    // How many times PUMP_HOLD_MEASURED_FLOW took its flow, and what it was taken from (the console tells it once: MachineControl)
+    uint8_t measuredFlowCount() const { return measuredFlowCount_; }
+    const HoldMeasure &previousHold() const { return previousHold_; }
     // The last setpoints of the steps that ran, kept from one phase to the next: where a transition that is not adaptive starts
     float lastPressureSetpoint() const { return lastPressureSetpoint_; }   // bar
     float lastFlowSetpoint() const { return lastFlowSetpoint_; }           // ml/s
@@ -86,6 +96,9 @@ class PumpController {
     void setValve(bool open);
     // The lower of this level and the one that holds the pressure limit of the command (if it has one and the pressure is valid)
     uint8_t limitPressure(uint8_t level, const PumpCommand &command, const PumpMeasures &measures, float dtSeconds);
+    // PUMP_HOLD_MEASURED_FLOW: the flow it holds, from what the phase before held, and the water that is compared with it
+    void takeMeasuredFlow();
+    float measuredFlowWaterMl(const PumpMeasures &measures) const { return previousHold_.held() ? measures.netMl : measures.inMl; }
     // A step of PUMP_HOLD_CONSTANT_FLOW: full pump, the measure, then the ceiling. Returns the level of the pump.
     uint8_t stepConstantFlow(const PumpCommand &command, float netMl, uint32_t now);
 
@@ -96,6 +109,9 @@ class PumpController {
 
     FlowLimit flowLimit_;
     PressureControl pressureControl_;
+    HoldMeasure hold_;                  // the phase in progress, if it regulates a pressure
+    HoldMeasure previousHold_;          // the phase before
+    uint8_t measuredFlowCount_ = 0;
     uint32_t controlAt_ = 0;            // when the last step was DUE: the steps are on a fixed grid (step())
     uint32_t lastControlAt_ = 0;        // when it really ran: the time step (dt) of the controllers
     uint32_t levelSentAt_ = 0;          // the last level given to the dimmer by the regulation
