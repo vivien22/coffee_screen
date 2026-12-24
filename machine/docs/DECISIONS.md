@@ -160,6 +160,11 @@ entries: add the new one and mark the old one superseded.
   lit in the next one (in one drawing, the one that comes first clockwise could be the new one). Same curve and same steps, begun one
   frame earlier: faint 180 ms after the click, 210 before. Choice of the assistant: a click that comes between these two passes keeps the
   fade that goes on, for the part it skips was never lit. The gauge of the edit is unchanged.
+- **2026-12-24, asked and validated by the user on the simulator: the ring fades out when the settings mode is left** (it was erased at once
+  since 2026-12-23). What is lit, a part or the gauge, goes to the background by the fade of the part that is left (`SETTINGS_RING_FADE_MS`, no new
+  timing). Choices of the assistant: the faint circle and the dot go at once, with the first step; no fade when an extraction
+  starts, the pump and the progress arc come first; the graph of a result waits for the end of the fade. By the costs of the simulator (a guess), the
+  first step takes 31 ms like the erasing before, the next ones 4 to 6 ms for a part and 25 ms for a gauge at 80 %.
 - **2026-12-23, noted by an agent, confirmed by a test: the same flash between two parameters of the SAME row.** The screen has no frame
   buffer: the parameter left, finished at full brightness, was really sent to it, for the few milliseconds before the first frame of the next
   one came over it. A turn now drops its fade too, whatever the row. `test_fade` reads the pixels sent within each pass, not only its end.

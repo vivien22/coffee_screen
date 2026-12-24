@@ -6,13 +6,23 @@
 
 // The ring is erased, or changes what it shows in the settings mode
 bool ProgressRing::changesAtOnce(bool settingsMode) const {
-  return settingsMode ? changed_ || !settingsShown_ : settingsShown_ || arcTarget_ < arcShown_;
+  if (settingsMode) {
+    return changed_ || !settingsShown_ || leaving_;
+  }
+  if (settingsShown_) {   // the mode is left: erased, or the first step of its fade, where the faint circle goes
+    return !leaving_ || leftLevel_ == 255 || arcTarget_ > 0;
+  }
+  return arcTarget_ < arcShown_;
 }
 
 // The segments of the arc that are missing are drawn, at most "most" of them (the loop goes on between two calls). A target smaller
 // than what is shown, or none, erases the ring first.
 void ProgressRing::step(uint8_t most, bool settingsMode) {
   if (settingsMode) {
+    if (leaving_) {   // entered again during the fade of the exit
+      leaving_ = dimFirst_ = false;
+      leftLevel_ = 0;
+    }
     settingsShown_ = true;   // over whatever the ring shows: at the long push, the ring filled by the hold
     arcShown_ = 0;
     moveGauge(most);
@@ -20,6 +30,15 @@ void ProgressRing::step(uint8_t most, bool settingsMode) {
     changed_ = dimFirst_ && most < ARC_SEGMENTS;   // a click: this pass dims the part that is left, the next one lights the new part
     dimFirst_ = false;
     drawChanges(true, changed_);
+    return;
+  }
+
+  if (leaving_ && arcTarget_ == 0) {
+    fadeLeftPart(most);
+    drawChanges(false);
+    if (leftLevel_ == 0) {
+      forget();   // it was the last step: the ring is empty
+    }
     return;
   }
 
@@ -51,7 +70,7 @@ void ProgressRing::moveGauge(uint8_t most) {
   gaugeSlices_ += constrain(place - gaugeSlices_, -(int16_t)most, (int16_t)most);
 }
 
-// The part that was left goes from lit to faint in SETTINGS_RING_FADE_MS, fast first, slow at the end. Its first frame is already a step down:
+// The part that was left (or all that was lit, when the mode is left) goes from lit to faint in SETTINGS_RING_FADE_MS, fast first, slow at the end. Its first frame is already a step down:
 // at full brightness it would be there with the new part (asked by the user 2026-12-24).
 void ProgressRing::fadeLeftPart(uint8_t most) {
   if (leftLevel_ == 0) {
@@ -73,7 +92,7 @@ void ProgressRing::fadeLeftPart(uint8_t most) {
   }
   leftLevel_ = level;
   for (ArcLook &look : shown_) {
-    look = look == ARC_FADING ? ARC_KEEP : look;   // at another brightness: to be drawn again
+    look = look == (leaving_ ? ARC_GOING : ARC_FADING) ? ARC_KEEP : look;   // at another brightness: to be drawn again
   }
 }
 
@@ -85,7 +104,7 @@ void ProgressRing::drawChanges(bool settingsMode, bool unlitOnly) {
   const bool dotMoves = dot != dotShown_;
   bool changes = false;
   for (uint8_t slice = 0; slice < ARC_SEGMENTS; slice++) {
-    ArcLook look = settingsMode ? settingsLook(slice) : slice < arcShown_ ? ARC_LIT : ARC_FAINT;
+    ArcLook look = settingsMode ? settingsLook(slice) : leaving_ ? leavingLook(slice) : slice < arcShown_ ? ARC_LIT : ARC_FAINT;
     if (unlitOnly && look == ARC_LIT) {
       look = shown_[slice];
     }
@@ -121,8 +140,24 @@ ArcLook ProgressRing::settingsLook(uint8_t slice) const {
   return part == left_ && leftLevel_ > 0 ? ARC_FADING : ARC_FAINT;
 }
 
+// From what is on the screen: what is lit fades, all the rest goes at once (a part still in the fade of a click too)
+ArcLook ProgressRing::leavingLook(uint8_t slice) const {
+  const ArcLook now = shown_[slice];
+  const bool wasLit = now == ARC_LIT || now == ARC_GOING || now == ARC_KEEP;   // (ARC_KEEP: it was ARC_GOING, at another brightness)
+  return wasLit && leftLevel_ > 0 ? ARC_GOING : ARC_OFF;
+}
+
+void ProgressRing::leaveSettings() {
+  if (!settingsShown_ || SETTINGS_RING_FADE_MS == 0) {
+    return;   // nothing of it is on the screen, or it goes at once
+  }
+  leaving_ = true;
+  leftLevel_ = 255;
+  leftAt_ = millis();
+}
+
 void ProgressRing::showParts(uint8_t count, uint8_t place) {
-  const bool sameParts = settingsShown_ && !gauge_ && count == parts_;
+  const bool sameParts = settingsShown_ && !leaving_ && !gauge_ && count == parts_;
   if (sameParts && place == place_) {
     return;
   }
@@ -194,6 +229,7 @@ void ProgressRing::showWaterSent(const DraftView &draft, float netMl, float wait
 
 void ProgressRing::clear() {
   arcTarget_ = 0;
+  leaving_ = false;   // (the settings ring, if it was fading out, is erased by the next step())
   waterPart_ = waterShown_ = 0.0f;
 }
 
@@ -226,4 +262,5 @@ void ProgressRing::forget() {
   arcShown_ = 0;
   dotShown_ = ARC_NO_DOT;
   settingsShown_ = false;
+  leaving_ = false;
 }

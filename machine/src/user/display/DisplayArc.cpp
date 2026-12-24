@@ -53,9 +53,10 @@ void prepareArc() {
   }
 }
 
-// The color of each of the 16 opacities of a pixel of the ring, for a look; brightness: from faint (0) to lit (255)
+// The color of each of the 16 opacities of a pixel of the ring, for a look; brightness: from faint (0), or from nothing (ARC_GOING), to lit (255)
 static void arcShades(ArcLook look, uint8_t brightness, uint16_t *shades) {
-  const int32_t percent = look == ARC_OFF ? 0 : ARC_TRACK_PERCENT + (100 - ARC_TRACK_PERCENT) * brightness / 255;
+  const int32_t darkest = look == ARC_OFF || look == ARC_GOING ? 0 : ARC_TRACK_PERCENT;
+  const int32_t percent = look == ARC_OFF ? 0 : darkest + (100 - darkest) * brightness / 255;
   for (uint8_t level = 0; level < 16; level++) {
     if (look == ARC_LIT) {
       shades[level] = BLEND_COLOR(level);
@@ -174,7 +175,7 @@ void drawArc(const ArcLook *looks, uint8_t fading, uint8_t dot) {
   const DotPlace place = dotPlace(dot);
   uint16_t shades[ARC_KEEP][16];
   for (uint8_t look = 0; look < ARC_KEEP; look++) {
-    arcShades((ArcLook)look, look == ARC_FADING ? fading : 0, shades[look]);
+    arcShades((ArcLook)look, look == ARC_FADING || look == ARC_GOING ? fading : 0, shades[look]);
   }
 
   screen().startWrite();
