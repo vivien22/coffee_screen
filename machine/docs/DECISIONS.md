@@ -969,8 +969,8 @@ entries: add the new one and mark the old one superseded.
 - **2026-12-24, found by a review, confirmed by tests.** "PRE" and "ml" no longer blink while the row of the pre-infusion fades in: since it counts
   in tenths, a new number came in each frame, and each one erased the end of the row. A frame is drawn over the last one, whatever its
   number; only a number that ends elsewhere (10.0 -> 9.9) erases. By the costs of the simulator (a guess), 7 ms a frame instead of 18, the pump on.
-- **2026-12-24, found by the random walk of `test_screen_walk`.** A volume that changed in the first 0.6 s of the wait, followed by a stop in that same
-  time, left a roll awaited that nobody drew: the screen said it was animated until the end of the result (30 s), and the journal and the
+- **2026-12-24, found by the random walk of `test_screen_walk`.** A volume that changed in the first 0.6 s of the wait, with a stop in the very next
+  pass (rare), left a roll awaited that nobody drew: the screen said it was animated until the end of the result (30 s), and the journal and the
   settings waited for it. And in standby, `animating()` is false whatever was asked behind the picture (never reached on the machine: the standby
   comes at least 1 min after an extraction, its drops are counted in a few seconds).
 - **2026-12-04.** The letters O, D, N of COOLDOWN were spliced into `FontTag` (a full regeneration changes other glyphs). D and N, the
