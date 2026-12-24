@@ -24,6 +24,8 @@ dated notes, no history here.
 - `master` is for the Nano R4 only (256 KB of flash, 32 KB of RAM). Do not port anything back to the branch `r3` unless asked.
 - No flash budget. RAM budget 24000 B: `./tools/check_flash.sh` builds, shows the sizes and fails over it (a stack overflow corrupts
   the memory without any message); the CI and `tools/check.sh` run it.
+- Stack frame of a function: 512 B at most (`tools/check_stack.sh`, after the build, same runs). The known larger ones are in its list
+  `KNOWN`, each with its own ceiling: make a frame smaller rather than adding a line or raising a ceiling.
 - What is board specific lives in `src/hw/platform/` and nowhere else.
 - A new file of the firmware goes under `src/`, or the version would not follow it (root `CLAUDE.md`, Versions).
 

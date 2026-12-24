@@ -1181,7 +1181,15 @@ entries: add the new one and mark the old one superseded.
   heap, and does harm only when it reaches what `malloc()` has really taken. It is over 1 KB at each drawing of the graph of the result
   (`drawPressureGraph()` alone has 1424 B on the stack). Static estimates: at most about 2.6 KB for the deepest chain of calls, 3.6 KB
   with every interrupt nested, for 11.4 KB shared by the stack and the heap. Not measured yet on the machine. Choices of the assistant: a
-  line only when asked, no alarm and no stop.
+  line only when asked, no alarm and no stop. (Measured, and a warning added, the same day: next entry.)
+- **2026-12-24, asked by the user: step 1 of the watch of the stack, be warned when the margin shrinks, with no risk of a false reset.** Measured
+  on the board after a few coffees: stack 2008 B, heap 1676 B at most, 7716 B never touched. Two warnings, nothing that stops or resets:
+  the line `STACK` of `p` ends with `LOW` under 2000 B (`MEMORY_LOW_BYTES`, value proposed by the assistant: the worst case estimated above is
+  1.6 KB deeper than what was measured), and `tools/check_stack.sh` fails when a function of `src/` has a stack frame over 512 B. It reads what
+  `-fstack-usage` makes the compiler write; the firmware is the same byte for byte with and without that option (compared). The six
+  functions over the limit that day are in a list, each with its own ceiling, so that they cannot grow either; the next largest frame has
+  488 B. The check knows one function at a time, not the chains of calls. The answer to `p` uses one buffer for its three lines instead
+  of two buffers (frame 744 B -> 488 B). Left for later: the monitor of the stack pointer of the RA4M1 (a stop by the hardware).
 
 ## 14. Tried and dropped
 
