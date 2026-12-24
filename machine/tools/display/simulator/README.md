@@ -120,3 +120,5 @@ on the board, and that two coffees of `docs/calibration` replayed end as they di
 | `plant` | the water, the boiler, the scale |
 | `replay`, `journal_text`, `journal_files` | a recorded coffee, its text, where the text comes from |
 | `web_server`, `page.html` | the page |
+| `trace` | what changed in each pass, for a script |
+| `simulator_client.py` | the simulator driven by a script, step by step |
