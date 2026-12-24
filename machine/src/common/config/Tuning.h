@@ -273,7 +273,7 @@
 #define PRESSURE_TARGET_MAX_BAR           9
 #define FLOW_LIMIT_WINDOW_MS              1000UL // the flow In is measured this often, and the level of the pump corrected
 #define FLOW_LIMIT_START_LEVEL            60     // level of the pump (%) at the start of RUNNING, before the first measure (to tune)
-#define FLOW_LIMIT_MIN_LEVEL              42     // the lowest level the limit uses (%): measured 2026-12-08, nothing up to 40 %, 0.14 ml/s at 42, 0.93 at 44
+#define FLOW_LIMIT_MIN_LEVEL              PUMP_START_LEVEL // the lowest level the limit uses (%), the one floor of the pump (asked by the user 2026-12-24): measured 2026-12-08, nothing up to 40 %, 0.14 ml/s at 42, 0.93 at 44
 #define FLOW_LIMIT_GAIN                   5.0f   // correction of the level per window: % per ml/s of difference with the limit
 // The "Constant Flow" profile (asked by the user 2026-12-08, FIRST GUESSES, to try on the machine): its extraction starts with the pump at
 // 100 %, the flow In - Out is measured once the puck has settled, and that flow is then a ceiling (FlowLimit on In - Out, the gain above)
@@ -294,7 +294,7 @@
 // ---------- The pump: SSR (pin PIN_PUMP_RELAY) after the dimmer (DimmerLink, I2C on D1 / D0), see drivers/PumpDimmer.h ----------
 #define PUMP_LEVEL_FULL                   100    // the level of the pump when it runs without a limit (%)
 // The levels of the pump in the phases of an extraction are not here: they are in the profiles (docs/profiles/*.json).
-#define PUMP_START_LEVEL                  45     // % of the dimmer under which the pump does not pump (measured 2026-12-08 without pressure: it starts at 42 %, docs/calibration/)
+#define PUMP_START_LEVEL                  42     // % of the dimmer under which the pump does not pump: measured 2026-12-08 without pressure (docs/calibration/). The one floor of the pump, also of the flow limit (it was 45 here, a guess, until 2026-12-24)
 
 // ---------- Regulation of the pressure (pump/PressureControl.h): PRESSURE pumps and pressure limits of the profiles ----------
 // Tuned on the machine 2026-12-12, with the transducer: PRESSURE_KP and the two limits of the integral (PRESSURE_KI_START_MIN,

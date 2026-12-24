@@ -3,7 +3,7 @@
   from the filtered pressure of the transducer (drivers/PressureSensor.h). Own code (not GaggiMate's nor Gaggiuino's).
 
   The controller works on a "drive" of 0..100 %, not on the level of the dimmer: the pump does not pump at all under some level
-  (PUMP_START_LEVEL, 45 % on this machine: measured 2026-12-08, it starts at 42 %), so the drive is spread over PUMP_START_LEVEL..100 % of
+  (PUMP_START_LEVEL, 42 % on this machine: measured 2026-12-08), so the drive is spread over PUMP_START_LEVEL..100 % of
   the dimmer and a drive of 0 stops the pump (pumpLevelOfDrive()). Then a pressure grows with the drive about in proportion.
 
       drive = feedforward (PRESSURE_FF_PERCENT_PER_BAR x setpoint)       what the pump needs, about, for that pressure

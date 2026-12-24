@@ -456,7 +456,7 @@ entries: add the new one and mark the old one superseded.
   the stop of the pump the result is In - Out - loss, on the screen as in the journal. The moment the pump stops does not change. Such a
   coffee teaches nothing: no CAL (already so, its cup being 0), and its stop delay, learned until then, no longer is.
 - **Open points (2026-12-06).** Flow pumps measure In (not In - Out); the stop delay of the scale is shared by all profiles;
-  `PUMP_START_LEVEL` 45 is a guess (2026-12-08: the pump starts at 42 % without pressure).
+  `PUMP_START_LEVEL` 45 was a guess (2026-12-08: the pump starts at 42 % without pressure); since 2026-12-24 it is the measured 42, and the flow limit uses the same constant: one floor for the pump (asked by the user).
 
 ## 5. Tare and scale
 
