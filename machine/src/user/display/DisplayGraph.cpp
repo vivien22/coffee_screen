@@ -20,8 +20,9 @@ static const int16_t NO_HEIGHT = -1;       // out of the curve: before its start
 static const int16_t PEN_REACH = SUBCOLUMNS;
 static const uint8_t PEN_HALF_HEIGHT[PEN_REACH + 1] = {16, 15, 14, 11, 0};
 
-// The graph is drawn strip by strip, each one a window of the screen: the cover of the whole graph would take 5 KB of the stack
-static const int16_t STRIP_WIDTH = 23;
+// The graph is drawn strip by strip, each one a window of the screen: the cover of the whole graph would take 5 KB of the stack. A narrow
+// strip costs a few windows more and takes less of the stack (docs/DECISIONS.md, 2026-12-24)
+static const int16_t STRIP_WIDTH = 8;
 static_assert(GRAPH_WIDTH % STRIP_WIDTH == 0, "the strips make the whole width");
 static_assert(2 * GRAPH_X + GRAPH_WIDTH == 240, "the graph is in the middle: the circle cuts as much on both sides");
 

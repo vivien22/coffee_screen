@@ -1198,6 +1198,11 @@ entries: add the new one and mark the old one superseded.
   functions over the limit that day are in a list, each with its own ceiling, so that they cannot grow either; the next largest frame has
   488 B. The check knows one function at a time, not the chains of calls. The answer to `p` uses one buffer for its three lines instead
   of two buffers (frame 744 B -> 488 B). Left for later: the monitor of the stack pointer of the RA4M1 (a stop by the hardware).
+- **2026-12-24, asked by the user: the graph of the pressure is drawn by strips of 8 px, no longer 23** (`STRIP_WIDTH`), to take 760 B off the
+  deepest stack: `drawPressureGraph()` 1424 B -> 664 B, read in what the compiler writes; not measured on the board yet. The largest frame
+  is now `putText()`, 672 B. Same picture, pixel for pixel (4000 random curves, with and without a tail, and the images of `docs/`). A whole graph
+  goes from 28 windows to 41, about 0.6 ms more (10.9 -> 11.4 ms by the cost model of the simulator, a guess); a new sample of the tail from
+  1.7 to 2.3 windows on average, 0.02 ms more, still in one pass. Nothing was tied to 23: the only rule is that the strips make the whole width.
 
 ## 14. Tried and dropped
 
