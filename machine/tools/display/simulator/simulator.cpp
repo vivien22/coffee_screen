@@ -420,6 +420,8 @@ int main(int argc, char **argv) {
   for (;;) {
     restartAsked = false;
     prepareReplay();
+    // The one before is there until the new one has started: the pulses of the water that still flows go to it until then
+    const std::unique_ptr<CoffeeMachine> before = std::move(machine);
     machine.reset(new CoffeeMachine);
     machine->begin();
     while (!restartAsked) {
