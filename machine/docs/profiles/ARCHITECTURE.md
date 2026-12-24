@@ -35,6 +35,18 @@ The R4 has no JSON parser: the converter writes C++ tables, and `test/run.sh` ch
   `ease-in-out`; `adaptive` = from the measured value), pump, targets.
 - **Pump:** a level (%), or `flow` (with a pressure limit) or `pressure` (with a flow limit). `constant-flow` is not GaggiMate: it
   measures the flow through the puck, then keeps it from climbing above it.
+- **What a transition follows** (`"target"` of the transition, GaggiMate's), from the start of the phase; `"duration"` is then its length:
+  - `time`, or no `target`: seconds;
+  - `volumetric`: what arrives in the cup, g on the scale, else ml of the flow sensors (the cup of the screen: 0 until the pressure has held
+    1 bar);
+  - `pumped`: the water pumped, ml (In - Out, as the target `pumped`).
+
+  A length of 0 goes up to the target of the phase of the same kind (`volumetric`: the volume of the settings), without one it is the
+  duration of the phase in seconds; a phase without a duration then has its setpoint at once. The setpoint never goes back
+  within a phase, and a pause keeps it (`control/PhaseSetpoint.h`).
+  Refused: another `target`; a ramp over the water that starts from 0 (the pump gives no water, so the ramp never moves): it needs a
+  setpoint of the same kind before it, or `adaptive` after a phase whose pump runs; a ramp over the water in a `"menu": true` profile
+  (its settings may remove what comes before it).
 - **A flow of -1** ("maintain flow" of GaggiMate): holds the flow the phase before ended with. Accepted only right after a phase whose pump
   regulates a `pressure`. Here it is the flow through the puck (In - Out), on a GaggiMate the one of the pump; if the pressure was
   not held, 2.2 ml/s of the pump instead (`PumpController::takeMeasuredFlow()`). A pressure of -1 is refused.
@@ -45,7 +57,7 @@ The R4 has no JSON parser: the converter writes C++ tables, and `test/run.sh` ch
 - **Our extensions of the format:** `slot`, `menu`, the pump `constant-flow`, the target `resistance`. A GaggiMate file needs none but the
   `slot`; a file that uses the last two does not load on a GaggiMate.
 - **Ignored:** the `temperature` of the profile and of its phases, the keys that start with `_`, and any key the converter does not know
-  (the profile editor warns of them). So a GaggiMate ramp over a weight or a volume (`transition.target`) runs here as a ramp in seconds.
+  (the profile editor warns of them).
 
 A value it does not know (target type, transition, too many phases) is refused by the converter.
 

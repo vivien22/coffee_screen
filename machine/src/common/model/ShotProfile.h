@@ -18,7 +18,8 @@
       hold its pressure, it holds HELD_FLOW_DEFAULT_ML_PER_S of the pump instead (pump/PumpController.h). Its "pressure" is a limit as for FLOW.
     - transition: how the setpoint of the pump goes from the value at the start of the phase to the one of the phase: INSTANT, or
       LINEAR / EASE_IN / EASE_OUT / EASE_IN_OUT over its duration (s). "adaptive": it starts from the MEASURED value (pressure or
-      flow), else from the setpoint of the previous phase.
+      flow), else from the setpoint of the previous phase. Its duration may be water instead of seconds ("target" of the transition,
+      see ProfileRamp): the ramp then moves with what arrives in the cup or with what is pumped, whatever the time it takes.
     - targets: PUMPED (the water that went into the boiler, In - Out, since the start of the phase), VOLUMETRIC (the volume in the
       cup), PRESSURE (bar, the filtered pressure) and FLOW (ml/s, In - Out), with an operator GTE or LTE. Not GaggiMate: RESISTANCE
     - duration: seconds, 0 = no limit of the phase
@@ -50,6 +51,12 @@ enum ProfileTransition : uint8_t {
   PROFILE_TRANSITION_INSTANT, PROFILE_TRANSITION_LINEAR, PROFILE_TRANSITION_EASE_IN, PROFILE_TRANSITION_EASE_OUT,
   PROFILE_TRANSITION_EASE_IN_OUT
 };
+// What makes a ramp move (the "target" of the GaggiMate transition), always counted from the start of the phase
+enum ProfileRamp : uint8_t {
+  PROFILE_RAMP_TIME,     // "time": the seconds
+  PROFILE_RAMP_CUP,      // "volumetric": what arrives in the cup (g on the scale, else ml of the flow sensors)
+  PROFILE_RAMP_PUMPED    // "pumped": the water that goes into the boiler (In - Out, ml)
+};
 
 struct ProfileTarget {
   uint8_t type;    // ProfileTargetType
@@ -71,7 +78,8 @@ struct ProfilePhase {
   uint16_t durationSeconds;   // 0 = no limit
   uint8_t transition;         // ProfileTransition
   uint8_t adaptive;           // 1 = the transition starts from the measured value
-  float transitionSeconds;    // 0 = instant
+  uint8_t rampOver;           // ProfileRamp
+  float transitionSeconds;    // the length of the ramp, in s, or in ml / g when it follows the water; 0 = see PhaseSetpoint::followsWater()
   ProfilePump pump;
   uint8_t targetCount;
   ProfileTarget targets[PROFILE_MAX_TARGETS];

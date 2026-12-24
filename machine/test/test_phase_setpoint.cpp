@@ -55,6 +55,30 @@ int main() {
     const float before = s.at(phase, 1000, 0);
     CHECK(near(before, 3) && near(s.at(phase, 1000, 0), before) && near(s.at(phase, 2000, 0), 5)); }
 
+  // over the water: the part of its length that came since begin(), eased as the time would be, never back, never over 1
+  { ProfilePhase phase = phaseOf(PROFILE_PUMP_PRESSURE, 9, 0, PROFILE_TRANSITION_EASE_OUT, 10, 0);
+    phase.rampOver = PROFILE_RAMP_CUP;
+    PhaseSetpoint s; s.begin(phase, 0, 1, 20);
+    CHECK(near(s.at(phase, 60000, 0), 1));                  // the time does nothing
+    s.follow(phase, 25); CHECK(near(s.at(phase, 0, 0), 7));  // half of the water: three quarters of the way
+    s.follow(phase, 21); CHECK(near(s.at(phase, 0, 0), 7));
+    s.follow(phase, 40); CHECK(near(s.at(phase, 0, 0), 9)); }
+
+  // without a length: up to the target of the phase, even one that changes on the way (the volume of the menu); at the target or past it: done
+  { ProfilePhase phase = phaseOf(PROFILE_PUMP_PRESSURE, 9, 0, PROFILE_TRANSITION_LINEAR, 0, 0);
+    phase.rampOver = PROFILE_RAMP_CUP;
+    CHECK(!PhaseSetpoint::followsWater(phase));
+    phase.targetCount = 1;
+    phase.targets[0] = {PROFILE_TARGET_VOLUMETRIC, PROFILE_OP_GTE, 40};
+    CHECK(PhaseSetpoint::followsWater(phase));
+    PhaseSetpoint s; s.begin(phase, 0, 1, 20);
+    s.follow(phase, 25); CHECK(near(s.at(phase, 0, 0), 3));
+    phase.targets[0].value = 60;
+    s.follow(phase, 25); CHECK(near(s.at(phase, 0, 0), 3));  // a longer way to go: it waits
+    s.follow(phase, 40); CHECK(near(s.at(phase, 0, 0), 5));
+    phase.targets[0].value = 20;
+    s.follow(phase, 40); CHECK(near(s.at(phase, 0, 0), 9)); }
+
   // a constant flow has no setpoint of its own: the flow the pump measured (0 while it measures)
   { ProfilePhase phase = phaseOf(PROFILE_PUMP_CONSTANT_FLOW, 9, 3, PROFILE_TRANSITION_LINEAR, 4, 0);
     PhaseSetpoint s; s.begin(phase, 5, 5);

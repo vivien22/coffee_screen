@@ -308,6 +308,8 @@ class ExtractionController {
     bool pumpRegulated() const;
     // The start of the regulation in a phase: the start value of its transition, then the pump. resumed: after a pause, not a new phase
     void beginRegulation(uint32_t now, bool valveOpen, bool resumed);
+    // The water that the ramp of the phase follows (PhaseSetpoint.h): the cup, or what was pumped since the phase began
+    float rampWater();
     // What the regulated pump of the phase must do now (PhaseSetpoint.h), and the measures it needs
     PumpCommand pumpCommand(uint32_t now) const;
     PumpMeasures pumpMeasures();

@@ -325,6 +325,23 @@ entries: add the new one and mark the old one superseded.
   timeout; the profiles of the menu have no other target in "Auto"). No profile was changed. Not tried with coffee.
   Decided by the user the same day: such a phase without a longest duration is refused, by the editor and the converter. A puck that never
   resists would run it to the target volume or to the error of 120 s.
+- **2026-12-24, decided by the user: a ramp may follow the weight in the cup or the water pumped instead of the time**, to import the
+  GaggiMate profiles faithfully. Before, `"target": "volumetric", "duration": 10` ran as 10 seconds instead of 10 g. The meaning is the one of GaggiMate (the
+  code is ours): what came since the start of the phase over the length of the ramp; a length of 0 goes up to the target of the phase, else the
+  ramp follows the time. No profile of the menu uses it.
+  Choices of the assistant:
+  - the cup is the one of the screen (`cupMl()`), without the water still expected after a stop, which only the end of the extraction adds. Not
+    the live value of the end condition: what is counted before 1 bar is taken back at 1 bar;
+  - the setpoint never goes back within a phase (on a GaggiMate it follows a weight that falls): a cup lifted must not lower the pressure;
+  - always possible, without the scale too (a GaggiMate follows the time when the brew does not aim at a volume);
+  - a ramp over the water that starts from a setpoint of 0 is refused by the converter and the editor. On a simulated puck the pump stayed
+    off to the end (pressure), or was paused for a lack of water (flow). So is any ramp over the water in a `"menu": true` profile (not a
+    GaggiMate key): a pre-infusion set to 0 or a flow limit would bring it to the same point;
+  - a ramp over the time without a length lasts as long as its phase, as on a GaggiMate (`auto.json` of theirs has one). Before, its setpoint
+    was reached at once; no profile of the menu has such a ramp.
+  Cost: 360 B of flash, 8 B of RAM; the size of a profile does not change (the field was padding), nor does the data flash.
+  NOT validated on the machine: the feel of such a ramp, the loop of a pressure that rises with the flow it makes, and a ramp from a very
+  low pressure without the scale (after a long soak): the cup stays at 0 until 1 bar has held, so the ramp waits for it.
 
 ## 3. Extraction, pre-infusion, flush and warm up
 

@@ -204,7 +204,8 @@ button.icon { border: 0; background: none; padding: 4px 9px; color: var(--muted)
         <li>A new profile: add its id and its slot to <code>test/test_profile_slots.cpp</code> (it also takes a slot without a profile as an example: if it is the new one, use another number there). The tests that count the profiles or their places in the menu expect one more too (<code>test_profile_menu</code>, <code>test_profile_run</code>, <code>test_constant_flow</code>, <code>test_machine</code>), and <code>tools/mapping/flash_map.sh</code> draws the map of the data flash again.</li>
         <li>At the root, run <code>sh tools/check.sh</code>, then flash the machine.</li>
       </ol>
-      <p><b>Chart.</b> Every phase at its longest. Dashed end with ◂: it may end earlier, on a condition. "no limit": no duration, drawn with 30 s. Dashed line: a limit. A ramp from the measured value starts from a guess of it.</p>
+      <p><b>Chart.</b> Every phase at its longest. Dashed end with ◂: it may end earlier, on a condition. "no limit": no duration, drawn with 30 s. Dashed line: a limit. A ramp from the measured value starts from a guess of it. A ramp over the weight or the water pumped is dashed and drawn over the whole phase: nobody knows the time it takes.</p>
+      <p><b>Ramp</b>: how the pump goes to its setpoint. It moves with the time (s), with <b>the weight in the cup</b> (g on the scale, else ml of the flow sensors) or with <b>the water pumped</b> (ml), always counted from the start of the phase; the setpoint never goes back. Length 0: up to the condition of the phase of the same kind (the volume set on the machine), without one over the duration of the phase. As <code>"target"</code> of a GaggiMate transition, so their files load. A ramp over the water cannot start from 0: the pump would give none. Nor is it possible with "Settings of the menu". Without the scale the cup stays at 0 until the pressure has held 1 bar.</p>
       <p><b>Flow of the phase before</b> (<code>"flow": -1</code>, "maintain flow" of GaggiMate), after a phase that holds a pressure only. The flow <b>through the puck</b> at the end of that phase is held (on a GaggiMate it is the flow of the pump), 0.5 ml/s at least. If its pressure was not held (more than 0.5 bar under), 2.2 ml/s of the pump are held instead.</p>
       <p><b>End of a phase.</b> Its longest duration, or the first condition reached. The volume in the cup ends the whole extraction; its value is only the default of the setting "volume", which replaces it.</p>
       <p><b>Puck resists (Auto)</b> (<code>"type": "resistance"</code>), in a pre-infusion phase whose pump runs. It needs a longest duration: the puck may never resist. The end of the "Auto" pre-infusion of the menu: the pressure stays at 2 bar or more for 0.3 s, the first 2 s left out (without a pressure that can be trusted: the flow In - Out drops). At the longest duration without it, the extraction goes on without the wait that follows, and offers no CAL. It is <b>not a GaggiMate condition</b>: a file that uses it will not load there. It adds no setting to the menu of the machine; with "Settings of the menu", it makes "Auto" the default of the pre-infusion.</p>
@@ -932,13 +933,15 @@ const OPEN_PHASE_S = 30;        // how long a phase without a duration is drawn
 const PUMP_MODES = { level: "Power (%)", pressure: "Pressure (bar)", flow: "Flow (ml/s)", "held-flow": "Flow of the phase before", "constant-flow": "Constant flow (measured)" };
 const PHASE_KINDS = { preinfusion: "Pre-infusion", brew: "Extraction" };
 const RAMPS = { instant: "None (at once)", linear: "Linear", "ease-in": "Ease in", "ease-out": "Ease out", "ease-in-out": "Ease in and out" };
+// What a ramp follows ("target" of the transition, as GaggiMate), always from the start of the phase: its name, the unit of its length
+const RAMP_OVERS = { time: ["the time", "s"], volumetric: ["the weight in the cup", "g"], pumped: ["the water pumped", "ml"] };
 const TARGET_TYPES = { pumped: ["Water pumped in the phase", "ml"], volumetric: ["Volume in the cup", "ml"], pressure: ["Pressure", "bar"], flow: ["Flow In - Out", "ml/s"], resistance: ["Puck resists (Auto)", ""] };
 const OPERATORS = { gte: "at least", lte: "at most" };
 // What the converter reads or knows it ignores; any other key without a leading _ is told to the user
 const PROFILE_KEYS = {
   profile: ["id", "slot", "label", "shortName", "type", "description", "temperature", "utility", "menu", "phases"],
   phase: ["name", "phase", "valve", "duration", "temperature", "transition", "pump", "targets"],
-  transition: ["type", "duration", "adaptive"], pump: ["target", "pressure", "flow"], target: ["type", "operator", "value"]
+  transition: ["type", "target", "duration", "adaptive"], pump: ["target", "pressure", "flow"], target: ["type", "operator", "value"]
 };
 
 const isObject = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
@@ -946,7 +949,23 @@ const isObject = (v) => v !== null && typeof v === "object" && !Array.isArray(v)
 const isHeldFlow = (pump) => pump.target === "flow" && pump.flow === -1;
 const pumpMode = (phase) => (!isObject(phase.pump) ? "level" : isHeldFlow(phase.pump) ? "held-flow" : phase.pump.target);
 const pumpRuns = (phase) => isObject(phase.pump) || phase.pump > 0;
-const rampSeconds = (phase) => { const r = phase.transition || {}; return (r.type || "instant") === "instant" ? 0 : +r.duration || 0; };
+// The ramp of a phase, null without one: { over, length }, as the machine runs it (PhaseSetpoint.h). Over the water without a length (0): up
+// to the condition of the same kind. Without that condition either, or over the time without a length: over the duration of the phase
+function rampOf(phase) {
+  const ramp = phase.transition || {}, length = +ramp.duration || 0;
+  if ((ramp.type || "instant") === "instant") return null;
+  const water = ramp.target === "volumetric" || ramp.target === "pumped";
+  if (water && (length > 0 || (phase.targets || []).some((t) => t.type === ramp.target))) return { over: ramp.target, length };
+  return { over: "time", length: length > 0 ? length : +phase.duration || 0 };
+}
+// A ramp over the water that starts from 0 never moves: the pump gives no water. Where it starts from: the last setpoint of the same kind, 0
+// without one; adaptive, the measure: no pressure before any pump has run, no flow right after a phase with the pump off
+function rampStarts(phases, i) {
+  const mode = pumpMode(phases[i]), ramp = rampOf(phases[i]), before = phases.slice(0, i);
+  if (!ramp || ramp.over === "time" || (mode !== "pressure" && mode !== "flow")) return true;
+  if (phases[i].transition.adaptive) return (mode === "pressure" ? before : before.slice(-1)).some(pumpRuns);
+  return before.some((phase) => (mode === "pressure" ? ["pressure"] : ["flow", "held-flow", "constant-flow"]).includes(pumpMode(phase)));
+}
 // The text the converter keeps: the accents removed (the font of the screen has none)
 const asciiText = (text) => text.normalize("NFKD").replace(/[^\x00-\x7f]/g, "").replace(/\\/g, "").replace(/"/g, "'");
 
@@ -1032,6 +1051,10 @@ function checkProfile(p, known = []) {
   // ---- its phases
   if (p.phases.length < 1 || p.phases.length > L.phases) error("phases", `${p.phases.length} phases: 1 to ${L.phases} are possible`);
   p.phases.forEach((phase, i) => checkPhase(phase, `phases.${i}`, i === p.phases.length - 1, p.phases[i - 1]));
+  p.phases.forEach((phase, i) => {
+    if (p.menu && rampOf(phase) && rampOf(phase).over !== "time") error(`phases.${i}.transition.target`, "not with the settings of the menu: they may remove the phases before it, or its pump, and leave the ramp without water to start");
+    else if (!rampStarts(p.phases, i)) error(`phases.${i}.transition.target`, "it would start from 0: the pump gives no water, so the ramp never moves. Start from the measured value after a phase whose pump runs, or follow the time");
+  });
   const longest = p.phases.reduce((sum, phase) => sum + (+phase.duration || 0), 0);
   if (longest > EXTRACTION_MAX_S) warn("phases", `the phases last up to ${longest} s: the machine stops with an error after ${EXTRACTION_MAX_S} s`);
   if (p.menu) checkMenu();
@@ -1057,9 +1080,14 @@ function checkProfile(p, known = []) {
 
     keys(`${at}.transition.type`, ramp, "transition");
     if (!Object.hasOwn(RAMPS, ramp.type === undefined ? "instant" : ramp.type)) error(`${at}.transition.type`, `"${ramp.type}" is not supported`);
-    const seconds = ramp.duration === undefined ? 0 : number(`${at}.transition.duration`, ramp.duration, 0, Infinity);
-    if (rampSeconds(phase) > 0 && mode !== "pressure" && mode !== "flow") warn(`${at}.pump.target`, "its ramp has no effect: only a pressure or a flow has one");
-    else if (rampSeconds(phase) > 0 && duration > 0 && seconds > duration) warn(`${at}.transition.duration`, "longer than the phase: the setpoint is not reached");
+    const over = ramp.target === undefined ? "time" : ramp.target;
+    if (typeof over !== "string" || !Object.hasOwn(RAMP_OVERS, over)) error(`${at}.transition.target`, `a ramp over "${over}" is not supported: time, volumetric or pumped`);
+    if (ramp.duration !== undefined) number(`${at}.transition.duration`, ramp.duration, 0, Infinity);
+    const run = rampOf(phase), end = run && targets.find((t) => t.type === run.over);
+    if (run && ramp.duration > 0 && mode !== "pressure" && mode !== "flow") warn(`${at}.pump.target`, "its ramp has no effect: only a pressure or a flow has one");
+    else if (run && run.over === "time" && duration > 0 && run.length > duration) warn(`${at}.transition.duration`, "longer than the phase: the setpoint is not reached");
+    else if (run && end && run.length > end.value) warn(`${at}.transition.duration`, "longer than the condition that ends the phase: the setpoint is not reached");
+    else if (run && run.over !== over) warn(`${at}.transition.target`, "no length and no condition of this kind: the ramp follows the time, over the duration of the phase");
 
     if (targets.length > L.targets) error(`${at}.targets`, `${targets.length} conditions: ${L.targets} at most`);
     if (targets.some((t) => t.type === "resistance")) {
@@ -1119,10 +1147,13 @@ function profileTimeline(p) {
   let from = 0;
   return p.phases.map((phase, i) => {
     const mode = pumpMode(phase), pump = phase.pump, points = [];
+    let water = false;
     const long = phase.duration > 0 ? Math.min(phase.duration, PROFILE_LIMITS.seconds) : OPEN_PHASE_S;   // a longer one is an error
     if (mode === "level") points.push([from, +pump || 0], [from + long, +pump || 0]);
     if (mode === "pressure" || mode === "flow") {
-      const end = +pump[mode] || 0, ramp = rampSeconds(phase);
+      const end = +pump[mode] || 0, run = rampOf(phase);
+      water = !!run && run.over !== "time";
+      const ramp = water ? long : run ? run.length : 0;   // over the water: nobody knows its time, so it is drawn over the whole phase
       let start = last[mode];
       if ((phase.transition || {}).adaptive && i > 0) {   // from the measure: guessed as what ended the phase before, if it was one
         const ended = (p.phases[i - 1].targets || []).find((t) => t.type === mode);
@@ -1136,7 +1167,7 @@ function profileTimeline(p) {
     }
     // the value of a regulated pump that is not its setpoint is a limit (0: none)
     const limitOf = mode === "pressure" ? "flow" : "pressure", limit = mode === "level" ? 0 : +pump[limitOf] || 0;
-    const step = { from, to: from + long, mode, points, limitOf, limit, open: !(phase.duration > 0), early: (phase.targets || []).length > 0 };
+    const step = { from, to: from + long, mode, points, water, limitOf, limit, open: !(phase.duration > 0), early: (phase.targets || []).length > 0 };
     from += long;
     return step;
   });
@@ -1147,6 +1178,13 @@ function rampProgress(type, f) {
   if (type === "ease-out") return 1 - (1 - f) * (1 - f);
   if (type === "ease-in-out") return f < 0.5 ? 2 * f * f : 1 - 2 * (1 - f) * (1 - f);
   return f;
+}
+
+// The ramp of a phase, in words ("" without one)
+function rampWords(phase) {
+  const ramp = rampOf(phase);
+  if (!ramp || (ramp.over === "time" && !ramp.length)) return "";
+  return ramp.length ? `ramp over ${ramp.length} ${RAMP_OVERS[ramp.over][1]}` : "ramp up to the end of the phase";
 }
 
 // When a phase ends, in words
@@ -1216,7 +1254,8 @@ function phaseEditor(phase, i) {
     if ((ramp.type || "instant") === "instant") does += fieldBox(`${at}.transition`, "&nbsp;", `<button class="link" data-do="ramp" data-i="${i}">+ ramp</button>`);
     else {
       does += fieldBox(`${at}.transition.type`, "Ramp", choice(`${at}.transition.type`, "Ramp", ramp.type, Object.entries(RAMPS)))
-        + numberField(`${at}.transition.duration`, "Ramp (s)", ramp.duration)
+        + choiceField(`${at}.transition.target`, "Over", ramp.target ?? "time", Object.entries(RAMP_OVERS).map(([k, [label]]) => [k, label]), "over")
+        + numberField(`${at}.transition.duration`, { volumetric: "g or ml", pumped: "ml" }[ramp.target] || "s", ramp.duration)
         + choiceField(`${at}.transition.adaptive`, "From", ramp.adaptive ? 1 : 0, [[0, "last setpoint"], [1, "measured value"]], "yes");
     }
   }
@@ -1267,7 +1306,11 @@ function profileChart(p, W) {
       if (q.mode === mode) {
         const points = q.points.map(([t, v]) => `${x(t).toFixed(1)},${y(v)}`);
         s += `<polygon fill="${color}" opacity=".12" points="${x(q.from).toFixed(1)},${base} ${points.join(" ")} ${x(q.to).toFixed(1)},${base}"/>`
-          + `<polyline fill="none" stroke="${color}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" points="${points.join(" ")}"/>`;
+          + `<polyline fill="none" stroke="${color}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"${q.water ? ' stroke-dasharray="5 6"' : ""} points="${points.join(" ")}"/>`;
+        if (q.water) {
+          const words = rampWords(p.phases[steps.indexOf(q)]), whole = words + ", time not known", room = (x(q.to) - x(q.from)) / 6.4;
+          s += `<text x="${x((q.from + q.to) / 2)}" y="${base - 6}" text-anchor="middle">${whole.length < room ? whole : words.length < room ? words : "ramp"}</text>`;
+        }
       }
       if (q.limitOf === mode && q.limit > 0) s += `<line x1="${x(q.from)}" x2="${x(q.to)}" y1="${y(q.limit)}" y2="${y(q.limit)}" stroke="var(--muted)" stroke-width="1.5" stroke-dasharray="6 4"/>`;
       if (mode === "flow" && q.mode === "constant-flow") s += `<text x="${x((q.from + q.to) / 2)}" y="${base - hBand / 2 - 5}" text-anchor="middle">measured, then held</text>`;
@@ -1294,7 +1337,8 @@ function phaseSetpoint(phase) {
   if (mode === "level") return (pump > 0 ? `pump at ${pump} %` : "pump off") + closed;
   const main = mode === "pressure" ? `${pump.pressure ?? 0} bar` : mode === "flow" ? `${pump.flow ?? 0} ml/s` : mode === "held-flow" ? "flow held: measured at the end of the previous phase" : "constant flow";
   const limits = (mode !== "pressure" && pump.pressure > 0 ? `, ${pump.pressure} bar at most` : "") + (mode !== "flow" && pump.flow > 0 ? `, ${pump.flow} ml/s at most` : "");
-  return main + limits + closed;
+  const ramp = (mode === "pressure" || mode === "flow") && rampWords(phase);
+  return main + (ramp ? ", " + ramp : "") + limits + closed;
 }
 
 // The form is drawn again when its fields change (another phase picked, another pump); a value typed only calls showProfileState()
@@ -1393,10 +1437,13 @@ function profileTyped(ev) {
     const pumps = { level: 100, pressure: { target: "pressure", pressure: 9, flow: 0 }, flow: { target: "flow", pressure: 9, flow: 2 }, "held-flow": { target: "flow", pressure: 9, flow: -1 }, "constant-flow": { target: "constant-flow", flow: 0, pressure: 0 } };
     const phase = edited.profile.phases[at.split(".")[1]];
     phase.pump = pumps[input.value];
-    if (rampSeconds(phase) > 0) phase.transition.type = "instant";   // the ramp of the pump before
+    if (rampOf(phase)) phase.transition.type = "instant";   // the ramp of the pump before
   } else if (kind === "condition") {   // "resistance" has neither operator nor value
     const [, i, , j] = at.split("."), targets = edited.profile.phases[i].targets, { operator = "gte", value = 1 } = targets[j];
     targets[j] = input.value === "resistance" ? { type: "resistance" } : { type: input.value, operator, value };
+  } else if (kind === "over") {   // "time" is what a ramp without "target" follows: written only if the file has it so (GaggiMate's do)
+    const ramp = edited.profile.phases[at.split(".")[1]].transition;
+    if (input.value !== "time" || /"target": "time"/.test(edited.saved)) ramp.target = input.value; else delete ramp.target;
   } else {
     setProfileValue(at, kind === "number" ? readNumber(input.value) : kind === "check" ? input.checked : kind === "yes" ? input.value === "1" : input.value);
   }
@@ -1420,7 +1467,11 @@ function profileAction(ev) {
     case "copy": phases.splice(i + 1, 0, structuredClone(phase)); edited.open = i + 1; break;
     case "delete": phases.splice(i, 1); edited.open = -1; break;
     case "set": setProfileValue(button.dataset.path, +button.dataset.value); focus = button.dataset.path; break;
-    case "ramp": phase.transition = { ...phase.transition, type: "linear", duration: 3, adaptive: !!(phase.transition || {}).adaptive }; focus = `phases.${i}.transition.duration`; break;
+    case "ramp":
+      phase.transition = { ...phase.transition, type: "linear", duration: 3, adaptive: !!(phase.transition || {}).adaptive };
+      if (phase.transition.target) phase.transition.target = "time";   // 3 s, whatever an "instant" of the file said
+      focus = `phases.${i}.transition.duration`;
+      break;
     case "target":
       (phase.targets ??= []).push({ type: Object.keys(TARGET_TYPES).find((type) => type !== "resistance" && !(phase.targets || []).some((t) => t.type === type)), operator: "gte", value: 1 });
       focus = `phases.${i}.targets.${phase.targets.length - 1}.type`;
@@ -1696,6 +1747,14 @@ function selfTest() {
   $("profile-chart").querySelector('[data-phase="0"]').dispatchEvent(new MouseEvent("click", { bubbles: true }));   // the chart opens a phase
   type("phases.0.pump.flow", "2,5");
   if (edited.profile.phases[0].pump.flow !== 2.5 || !$("profile-chart").innerHTML.includes("polyline")) fails.push("profile value");
+  // a ramp: what it follows changes the unit of its length and is written; the time is not, this file had no "target"
+  $("profiles-card").querySelector('[data-do="ramp"]').click();
+  const rampText = () => JSON.stringify(edited.profile.phases[0].transition), rampUnit = () => $("profiles-card").querySelector('[data-field="phases.0.transition.duration"] span').textContent;
+  type("phases.0.transition.target", "pumped");
+  if (!rampText().includes('"target":"pumped"') || rampUnit() !== "ml" || !$("profile-chart").innerHTML.includes("ramp")) fails.push("ramp over the water " + rampText());
+  type("phases.0.transition.target", "time");
+  if (rampText().includes("target") || rampUnit() !== "s") fails.push("ramp over the time " + rampText());
+  type("phases.0.transition.type", "instant");
   type("phases.0.pump.target", "pressure"); type("phases.0.pump.pressure", "12");
   if (!$("profile-save").disabled || !$("profiles-card").querySelector('[data-field="phases.0.pump.pressure"].bad')) fails.push("profile error");
   $("profile-phases").querySelector('[data-do="pick"]').click();   // closed: its error is on its line, and the status opens it again
