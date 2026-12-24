@@ -344,9 +344,11 @@ returns at once (accepted / refused, the zero of the transducer, status lines; t
   on: the probe fault (`TemperatureSensor::fail()`), the overpressure lock (`ExtractionController::pressureFault()`,
   `PumpController::lock()`) and the detection of the water level sensor, tried at the start only (`WaterLevel::update()`). The spec
   keeps the ESP32 powered with the machine off, and gives it a contact of the switch (AW9523 P0_3, closed = on).
-  - **OPEN 1:** do the electronics stay powered with the machine off (the spec says so, the owner "probably")?
-  - **OPEN 2:** what clears these states then? Proposal of the review: OFF = outputs off, no heating; the edge OFF to ON restarts the
-    ESP32, so "only a reboot clears it" keeps its meaning.
+  - **OPEN 1, answered 2026-12-24, for now:** the electronics PROBABLY stay powered with the machine off; the ESP32 switches the screen
+    off according to the state of the ON/OFF switch.
+  - **OPEN 2, answered 2026-12-24, for now:** the ON/OFF switch can be what clears the probe fault, the overpressure lock and the water
+    sensor detection. OFF = outputs off and no heating; the edge OFF to ON restarts the ESP32, so "only a reboot clears it" keeps its
+    meaning.
 - **Pressure: the rate falls.** Today: 1000 readings per second, windows of 20 ms (one period of the mains, which cancels the ripple of the
   pump), taken by `platformPressureTake()`; the Kalman filter is tuned for them, the level of the pump is computed every 50 ms
   (`PRESSURE_CONTROL_PERIOD_MS`), and the overpressure safety wants `PRESSURE_MAX_WINDOWS` = 5 windows in a row (100 ms). The spec: an ADS1115
