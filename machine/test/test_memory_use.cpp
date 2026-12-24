@@ -1,5 +1,7 @@
 // The search of the memory never used, on a block painted as the board does (platformMemoryPaint()), and the line of the command p.
 #include <string.h>
+#include <string>
+#include "src/common/config/Config.h"
 #include "src/hw/platform/MemoryUse.h"
 #include "TestSupport.h"
 
@@ -48,6 +50,24 @@ int main() {
 
   const MemoryUse largest = {true, 32768, 32768, 32768, 32768, 32768, 32768};
   CHECK(memoryLine(line, sizeof(line), largest) < sizeof(line) - 1);
+
+  // the warning at the end, the rest of the line unchanged: under the threshold, then when the two have met
+  char warned[140];
+  const std::string start = "STACK used 2480 B (reserved 1024) | heap 700 B (max 2100, reserved 8192) | free between ";
+  const auto lineWith = [&](uint32_t freeBetween) {
+    MemoryUse shrunk = use;
+    shrunk.freeBetween = freeBetween;
+    memoryLine(warned, sizeof(warned), shrunk);
+    return std::string(warned);
+  };
+  CHECK(MEMORY_LOW_BYTES == 2000);
+  CHECK(lineWith(2000) == start + "2000 B");
+  CHECK(lineWith(1999) == start + "1999 B | LOW");
+  CHECK(lineWith(4) == start + "4 B | LOW");
+  CHECK(lineWith(0) == start + "0 B | LOW, THEY HAVE MET");
+
+  const MemoryUse met = {true, 32768, 32768, 32768, 32768, 32768, 0};
+  CHECK(memoryLine(warned, sizeof(warned), met) < sizeof(warned) - 1);
 
   line[10] = '#';
   CHECK(memoryLine(line, 10, use) == 9 && strlen(line) == 9 && line[10] == '#');

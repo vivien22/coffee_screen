@@ -37,5 +37,6 @@ uint32_t untouchedBytes(const uint32_t *from, const uint32_t *to);
 
 // The line for the console, without a newline:
 //   STACK used 2480 B (reserved 1024) | heap 700 B (max 2100, reserved 8192) | free between 6868 B
-// Returns the length; never more than size bytes (size 120 is enough). Empty when nothing was measured.
+// It ends with " | LOW" under MEMORY_LOW_BYTES (Tuning.h), with " | LOW, THEY HAVE MET" at 0: the memory may be corrupted.
+// Returns the length; never more than size bytes (size 140 is enough). Empty when nothing was measured.
 size_t memoryLine(char *out, size_t size, const MemoryUse &use);
