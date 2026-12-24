@@ -5,10 +5,11 @@
 #                                      bridge: host tests and build
 #   sh tools/check.sh app              the same, then the Android app is built
 #   sh tools/check.sh versions         only what runs (asked to the bridge) against what this tree builds, for the R4 and the bridge
-#   sh tools/check.sh deploy [parts]   the checks and the app, then every part whose running version differs from the one built here:
+#   sh tools/check.sh deploy [parts] [force]   the checks and the app, then every part whose running version differs from the one built here:
 #                                      r4 (flashed by the bridge), bridge (OTA), app (sent to the
 #                                      bridge, the app offers it; also installed by adb if a phone is there). [parts] limits it, e.g. "deploy bridge app".
-#                                      A build with uncommitted changes (+dirty) always counts as different.
+#                                      A build with uncommitted changes (+dirty) always counts as different. "force", anywhere after
+#                                      deploy, writes what is named even if the version is the same.
 #                                      Machine off: the R4 is written later by the bridge (line WAIT, exit status 2 instead of 0)
 #
 # The paths of the PC come from the environment, or from tools/check.local.sh (not committed) if it exists, e.g.:
@@ -177,7 +178,13 @@ fi
 
 [ "$1" = deploy ] || exit 0
 shift
-parts=${*:-r4 bridge app}
+# "force": write even what runs the same version, because what a firmware is built from can change without moving the version
+# (wifi_secrets.h is ignored by git)
+force=; parts=
+for word in "$@"; do
+  if [ "$word" = force ]; then force=1; else parts="$parts $word"; fi
+done
+parts=${parts:-r4 bridge app}
 wants() { case " $parts " in *" $1 "*) return 0 ;; esac; return 1; }
 s=$(state)
 
@@ -187,9 +194,10 @@ s=$(state)
 version=$(r4_built)
 running=$(echo "$s" | field r4Version)
 why=; dirty "$version" && why=" (uncommitted changes: always written)"
+[ -n "$force" ] && why=" (forced)"
 if ! wants r4; then
   echo "skip R4 (not asked)"
-elif [ "$running" = "$version" ] && ! dirty "$version"; then
+elif [ -z "$force" ] && [ "$running" = "$version" ] && ! dirty "$version"; then
   echo "ok   R4 already runs $version (not flashed)"
 else
   OTA=$(sed -n 's/.*OTA_PASSWORD *"\(.*\)".*/\1/p' bridge/src/bridge/wifi_secrets.h)
@@ -230,9 +238,10 @@ fi
 version=$(bridge_built)
 running=$(echo "$s" | field bridgeVersion)
 why=; dirty "$version" && why=" (uncommitted changes: always written)"
+[ -n "$force" ] && why=" (forced)"
 if ! wants bridge; then
   echo "skip bridge (not asked)"
-elif [ "$running" = "$version" ] && ! dirty "$version"; then
+elif [ -z "$force" ] && [ "$running" = "$version" ] && ! dirty "$version"; then
   echo "ok   bridge already runs $version (not updated)"
 elif (cd bridge && "$PIO" run -e esp32s3_bridge_ota -t upload --upload-port "$BRIDGE" >"$LOG/bridge.log" 2>&1); then
   echo "ok   bridge updated ($running -> $version)$why"
@@ -247,13 +256,13 @@ if ! wants app; then
 else
   md5=$(md5sum "$apk" | cut -c1-32)
   for i in 1 2 3 4 5 6 7 8 9 10; do s=$(state); [ -n "$s" ] && break; sleep 3; done   # the bridge may be restarting
-  if [ "$(echo "$s" | field appMd5)" = "$md5" ]; then
+  if [ -z "$force" ] && [ "$(echo "$s" | field appMd5)" = "$md5" ]; then
     echo "ok   bridge already keeps this app"
   else
     OTA=$(sed -n 's/.*OTA_PASSWORD *"\(.*\)".*/\1/p' bridge/src/bridge/wifi_secrets.h)
     reply=$(curl -s -m 300 -u "admin:$OTA" -F "apk=@$apk" "http://$BRIDGE/app")
     case "$reply" in
-      "OK $md5") echo "ok   app sent to the bridge (the phone app offers the update)" ;;
+      "OK $md5") echo "ok   app sent to the bridge (the phone app offers the update)${force:+ (forced)}" ;;
       *) echo "FAIL app to the bridge: $(echo "$reply" | head -1)"; status=1 ;;
     esac
   fi

@@ -344,16 +344,19 @@ returns at once (accepted / refused, the zero of the transducer, status lines; t
   on: the probe fault (`TemperatureSensor::fail()`), the overpressure lock (`ExtractionController::pressureFault()`,
   `PumpController::lock()`) and the detection of the water level sensor, tried at the start only (`WaterLevel::update()`). The spec
   keeps the ESP32 powered with the machine off, and gives it a contact of the switch (AW9523 P0_3, closed = on).
-  - **OPEN 1:** do the electronics stay powered with the machine off (the spec says so, the owner "probably")?
-  - **OPEN 2:** what clears these states then? Proposal of the review: OFF = outputs off, no heating; the edge OFF to ON restarts the
-    ESP32, so "only a reboot clears it" keeps its meaning.
+  - **OPEN 1, answered 2026-12-24, for now:** the electronics PROBABLY stay powered with the machine off; the ESP32 switches the screen
+    off according to the state of the ON/OFF switch.
+  - **OPEN 2, answered 2026-12-24, for now:** the ON/OFF switch can be what clears the probe fault, the overpressure lock and the water
+    sensor detection. OFF = outputs off and no heating; the edge OFF to ON restarts the ESP32, so "only a reboot clears it" keeps its
+    meaning.
 - **Pressure: the rate falls.** Today: 1000 readings per second, windows of 20 ms (one period of the mains, which cancels the ripple of the
   pump), taken by `platformPressureTake()`; the Kalman filter is tuned for them, the level of the pump is computed every 50 ms
   (`PRESSURE_CONTROL_PERIOD_MS`), and the overpressure safety wants `PRESSURE_MAX_WINDOWS` = 5 windows in a row (100 ms). The spec: an ADS1115
-  on the I2C bus, "a few readings per second per channel at 128 SPS or more", two channels for one ratio (transducer and 5 V rail). At
-  5 windows per second the same safety takes 1 s, and the regulation gets one value for four computations. The function
-  `platformPressureTake()` stays the seam.
-  - **OPEN 3:** the rate of the pressure, and with it the delay accepted for the overpressure safety. To settle before any driver.
+  on the I2C bus, "a few readings per second per channel at 128 SPS or more", two channels for one ratio (transducer and 5 V rail). The
+  function `platformPressureTake()` stays the seam.
+  - **OPEN 3, answered 2026-12-24:** "a few readings per second" is a loose wording of the spec. The ADS1115 converts up to 860 times per
+    second, so the port keeps the 20 ms windows of today (50 per second), and with them the delay of the overpressure safety; it reads the
+    5 V rail, which moves slowly, rarely. **To measure on the board.**
 - **One I2C bus for more devices.** `PushButton` and `SteamSwitch` call `digitalRead()` in every pass; the bus carries the dimmer and, at rest,
   the water level sensor, one transaction per pass (`MachineControl::updateDimmer()`). The spec puts the start and select buttons, the
   steam switch and the ON/OFF contact on the AW9523 expander, on the same 100 kHz bus as the dimmer and the ADS1115: the "one
@@ -361,7 +364,9 @@ returns at once (accepted / refused, the zero of the transducer, status lines; t
   is read on a change, with a slow poll as a safety net. Its pins read low until it is configured, which is "pushed" and "closed" here:
   configure it before `PushButton::begin()` and `SteamSwitch::begin()`. A blocked bus also loses the button that stops the pump;
   the spec then switches the pump and boiler SSRs off, which are direct GPIOs.
-  - **OPEN 4:** the order of priority on the bus (start / stop button, pressure, dimmer).
+  - **OPEN 4, answered 2026-12-24, for now, to be seen on the board:** the order of priority on the bus is probably the pressure sensor,
+    then the pump (dimmer), then the I/O expander (start / stop button), which is possibly read on its interrupt. An exchange is about
+    1 ms at 100 kHz (estimate, to measure).
 - **The water level sensor leaves the bus** for Trig / Echo (GPIO 1 / 2): `WaterLevel` keeps its median and its percentage, not its two I2C
   transactions. No acknowledge says any more that the sensor is there: only an echo does.
 - **Flow pulses: the hardware counter (PCNT)**, no interrupt per pulse. The spec keeps the encoder on interrupts (its push comes on
@@ -381,7 +386,8 @@ returns at once (accepted / refused, the zero of the transducer, status lines; t
   (`bridge/src/bridge/LoopWatch.h`), and writes its flash for an app or firmware upload, the copy of the journal and the preferred access
   point. On one chip a restart would end an extraction and a write would suspend the control. The watchdog of the control itself does not wait: a
   frozen control cannot answer.
-  - **OPEN 5:** the start button pushed during an upload: the upload is paused, or dropped? (The start is immediate: invariant 5.)
+  - **OPEN 5, decided by the owner 2026-12-24:** no upload (firmware of the ESP32, APK) starts during an extraction, and an upload in
+    progress is DROPPED when the start button is pushed: it can be sent again, and the start is immediate (invariant 5).
 - **The lines the machine says by itself need a destination** other than the USB, since the scale and the page are in the same
   firmware: `TARE` (`MachineControl::askTare()`), the lines of a calibration (`updateCalibration()`, `stopCalibration()`), `NEWSHOT` and
   `CAL OPV stored` (`StorageScheduler::run()`).

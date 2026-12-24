@@ -173,7 +173,7 @@ Extraction
 - No water in an AUTO / profile extraction PAUSES it (valve as it was; the start button resumes); MANUAL and the warm up stop in
   error. A pump held at 0 by its own regulation is not "no water".
 - An "Auto" pre-infusion that reaches its timeout goes on to the main phase; such an extraction and a paused one offer no CAL and
-  do not correct the loss.
+  do not correct the loss. The same for one stopped by hand before the main phase (in the pre-infusion or its wait).
 - The flush and the warm up are not part of an extraction. "Manual" and "Time" are profiles, not journalled.
 - The result stays 30 s, no blinking, then the target and 0 s come back. MANUAL: the volume at rest is 0.
 - With the result, the graph of the pressure of that extraction replaces the temperature row: without a fade, with the room of its tail
