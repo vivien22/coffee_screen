@@ -49,8 +49,8 @@ The rules below apply to both; the rules of a part apply inside its folder.
 - Run no hardware test (flash, OTA, heating, extraction) unless the user is present or asks for it.
 
 ## CI (`.github/workflows/`)
-- `machine.yml`, `bridge.yml` and `app.yml`, each in its folder and only for the paths that concern it (the bridge and the app also for
-  the journal page, both firmwares for `tools/version.py`). The firmwares check out the whole history (`fetch-depth: 0`) for the
+- `machine.yml`, `bridge.yml` and `app.yml`, each in its folder and only for the paths that concern it (all three also for
+  the journal page, the machine because it checks its profile editor, both firmwares for `tools/version.py`). The firmwares check out the whole history (`fetch-depth: 0`) for the
   versions. The APK artifact is `coffee-journal-debug-apk` (`app.yml`).
 
 ## Secrets
