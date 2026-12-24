@@ -233,6 +233,8 @@ bridge was a repository of its own (github.com/vivien22/esp32_bridge, archived) 
   this repository (the only copy); `web/bridge_shim.js` links it to the bridge; `tools/embed_page.py` puts both, compressed, into the
   firmware at every build. A change of the page changes the version of the bridge: `tools/check.sh deploy` (at the root) updates it.
 - **Bridge page:** http://coffee-screen.local/status shows the R4, the scale, the Wi-Fi, the R4 update and the journal as text.
+  The phone app opens it inside itself (its link "Coffee bridge: state and R4 update"), on the Wi-Fi as below, with its console; what asks
+  for the update password (sending a firmware, cancelling a pending one) does not work there: from a PC.
 - **For the phone app** (`app/` of this repository, used when the R4 is not plugged into the phone; it calls the bridge on the Wi-Fi of the
   phone even when the mobile data is the default network of Android):
   - `GET /command?c=<cmd>`: a console command of the app (`j`, `s`, `s @N`, `s [@N ]name value`, and `p`: the performance line of the R4, `PERF loop max ... ms | screen max ... ms | ...`; it starts the maxima again), answered with the text of the R4
