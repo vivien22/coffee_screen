@@ -1396,6 +1396,9 @@ reaches it), output on **A7**.
   each write is read back; the drive 0..100 % is mapped to the levels `PUMP_START_LEVEL`..100, the pump does not pump below about
   50 %). `pump.target = "flow"` uses the flow limit of the extraction (window of 1 s, the In sensor), with the `pressure` of the JSON as a
   ceiling; -1 is a held flow (above). Transitions instant, linear and the eases, adaptive (from the value measured) or from the previous setpoint, as GaggiMate.
+  A transition moves with the time, with what arrives in the cup or with the water pumped since the start of the phase (its `target`: `time`, `volumetric`,
+  `pumped`), and never goes back within a phase; the rules are in [`profiles/ARCHITECTURE.md`](profiles/ARCHITECTURE.md). No profile of the menu uses
+  the last two, not tried with coffee.
   **All the gains are first guesses on a simulation**: the calibration below gives measured ones.
 - **Targets:** `pressure` and `flow` (judged after `PROFILE_TARGET_SETTLE_MS` = 1 s in the phase), `volumetric` (the menu volume),
   `pumped`, and the phase durations. Without a pressure that can be trusted (no transducer, fault) the pressure targets are never
@@ -1731,7 +1734,7 @@ src/
       ShotLearning           what is learned from the extractions outside the settings (stop delays, barloss, first drop), kept per profile and written when quiet
       MachineModes           the steaming mode, the cooldown of the boiler that follows it and the standby; whether the boiler may heat
       NoFlowWatch.h          the no-flow safety: the pump runs, no water enters (pure logic)
-      PhaseSetpoint.h        the setpoint of a regulated pump, with the transition of its phase (pure logic)
+      PhaseSetpoint.h        the setpoint of a regulated pump, with the transition of its phase, over the time or the water (pure logic)
       OnDemandWater.h        what the flush and the warm up count; a warm up that goes on from a flush (pure logic)
       ExtractionOutcome.h    what an extraction gave and how it ended; what makes it calibratable (data)
       PhaseProgress.h        the countdowns and the progress of a phase, for the screen (functions)
