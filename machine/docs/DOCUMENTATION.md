@@ -409,11 +409,12 @@ the profile in use at the top of the screen, which comes back when they go. The 
 - Any other gesture closes it and does what it does at rest: the start button starts a coffee in the pass of the push, the select button
   the flush, a long push of the encoder opens the settings mode, the steam switch the steaming mode. Settings changed from the phone
   close it too.
-- The list: the extractions of the [journal](#the-journal-of-the-last-extractions) that **reached their target** (reason `TARGET`), whose
+- The list: the extractions of the [journal](#the-journal-of-the-last-extractions) that **went to their end**: the target reached (reason `TARGET`), or the
+  last phase of the profile over (`TIMER`: the 45 s of the last one of "Adaptive"), whose
   pressure curve is still in the data flash, of 10 s or more (`PAST_COFFEE_MIN_SECONDS`), whatever the profile. Without any, a turn to
   the left does nothing.
-- The others (stopped by the button, no water, maximum time, timer, dimmer, overpressure) are skipped as if they were not there, so the
-  numbers may jump: #248, then #245. It is the rule of the box "only target reached" of the journal page, but always on: the machine has
+- The others (stopped by the button, no water, maximum time, dimmer, overpressure) are skipped as if they were not there, so the
+  numbers may jump: #248, then #245. It is the rule of the box "only complete coffees" of the journal page, but always on: the machine has
   no setting for it and does not follow the box. Such a coffee still shows its own result and graph for 30 s at its end, and stays in the
   journal (asked by the user 2026-12-24).
 
@@ -452,7 +453,7 @@ temperature at the end is the one of that moment), so a power cut in the middle 
 | Field | Meaning |
 |---|---|
 | #number | the sequence number of the extraction (it wraps at 256): it gives the order |
-| reason | why it ended: `TARGET` (the volume was reached), `USER` (the start / stop button), `NO_WATER` (no-flow safety), `MAX_TIME` (`DURATION_MAX`) |
+| reason | why it ended: `TARGET` (the volume was reached), `USER` (the start / stop button), `NO_WATER` (no-flow safety), `MAX_TIME` (`DURATION_MAX`), `TIMER` (the last phase of the profile is over: a complete coffee), `DIMMER` (the pump dimmer stopped answering), `OVERPRESSURE` (the pressure safety) |
 | phase | in which phase it ended: `PRE` (pre-infusion), `WAIT` or `RUN` (main extraction) |
 | tgt, pre, wait | the settings it used: the target volume, the pre-infusion volume and the wait time |
 | duration | seconds from the start |
@@ -526,8 +527,9 @@ rest of the journal.
 port itself (Web Serial API), sends `j`, and draws the journal: the water of each extraction,
 the **flow curves** (below), a table, and the text the machine sent. The first time it asks which port is the machine (then it remembers: the next time the journal is read
 as soon as the page opens). It closes the port after the answer, so nothing stays blocked; close the serial monitors before.
-Opened with `#demo` at the end of its address, the page shows made up extractions without a machine. The box **only target reached** hides, in the charts, the curves and the table, the
-extractions that ended otherwise (button, no water, maximum time); and the browser
+Opened with `#demo` at the end of its address, the page shows made up extractions without a machine. The box **only complete coffees** keeps, in the charts, the curves, the
+table and the note under it, the extractions that went to their end (`TARGET` or `TIMER`) and hides the others (button, no water, maximum time,
+dimmer, overpressure), as the [recall on the machine](#the-past-coffees); and the browser
 remembers the choice. It is checked until unchecked, and the chart of the water shows the
 most recent extraction on the left (2026-12-08).
 

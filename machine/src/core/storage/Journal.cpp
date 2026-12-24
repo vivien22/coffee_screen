@@ -322,7 +322,7 @@ uint8_t Journal::listCoffees(uint8_t minSeconds, uint16_t *addresses, uint8_t &n
   }
   walkCurves([&](int address, const CurveHeader &header) {
     JournalEntry line;
-    if (coffeeLine(*this, newest.sequence, header, minSeconds, line) && reachedTarget(line)) {
+    if (coffeeLine(*this, newest.sequence, header, minSeconds, line) && wentToItsEnd(line)) {
       if (coffees == 0) {
         newestSequence = header.sequence;
       }

@@ -145,7 +145,7 @@ public class MainActivity extends Activity {
 
         web = new WebView(this);
         web.getSettings().setJavaScriptEnabled(true);   // the only page is ours, from the assets
-        web.getSettings().setDomStorageEnabled(true);   // the "only target reached" filter
+        web.getSettings().setDomStorageEnabled(true);   // the "only complete coffees" filter
         web.addJavascriptInterface(new Bridge(), "AndroidSerial");
 
         // Android 15 draws under the status and navigation bars: the page is kept between them

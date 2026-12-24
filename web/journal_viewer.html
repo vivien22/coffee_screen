@@ -131,7 +131,7 @@ body.settings #heat { display: none; }
     <h2>Flow during an extraction</h2>
     <div class="controls">
       <label>Extraction <select id="curve-pick"></select></label>
-      <label class="filter" title="Hide the extractions stopped by the button, by the lack of water or by the maximum time"><input type="checkbox" id="only-target" checked> only target reached</label>
+      <label class="filter" title="Keep the coffees that went to their end: the target reached, or the last phase of the profile over (timer). Hide those stopped by the button, the lack of water, the maximum time, the dimmer or an overpressure"><input type="checkbox" id="only-target" checked> only complete coffees</label>
       <label><input type="checkbox" id="curve-smooth" checked> smooth over 1.5 s</label>
     </div>
     <div class="legend"><span><i style="background:var(--flowin)"></i>flow In (ml/s)</span><span><i style="background:var(--out)"></i>flow Out (ml/s)</span><span><i style="background:var(--cup)"></i>flow to the cup, In − Out (ml/s)</span><span id="pump-key" hidden><i style="background:var(--pump)"></i>pump (%)</span><span id="pressure-key" hidden><i style="background:var(--pressure)"></i>pressure (bar, right scale; dashed: setpoint)</span><span><i id="low-key" style="background:var(--out);height:3px;vertical-align:middle"></i><span id="low-name">volume Out (ml, lower chart)</span></span></div>
@@ -456,12 +456,18 @@ function show(entries) {
     `<td>${e.dur} s</td><td>${f1(e.inn)}</td><td>${f1(e.out)}</td><td>${f1(e.net)}</td>${fromCells(e)}<td>${f1(e.loss)}</td><td><b>${f1(e.cup)}</b></td><td>${e.cal || ""}</td><td>${e.delay.toFixed(2)}</td><td>${e.t0} → ${e.t1} °C</td></tr>`).join("");
 }
 
-// The journal read last, and the filter: only the extractions that reached their target (checked unless unchecked before: remembered by the browser)
+// Did the coffee go to its end: its target reached, or the last phase of its profile over (TIMER: the 45 s of "Adaptive")? The machine recalls
+// its past coffees by the same rule (wentToItsEnd() in machine/src/core/storage/Journal.h): to be changed on both sides.
+const COMPLETE_ENDS = ["TARGET", "TIMER"];
+const wentToItsEnd = (e) => COMPLETE_ENDS.includes(e.reason);
+
+// The journal read last, and the filter: only the coffees that went to their end (checked unless unchecked before: remembered by the browser,
+// under the name the box had when it kept TARGET only)
 let allEntries = [], allCurves = {};
 const ONLY_TARGET_KEY = "journal-only-target";
 try { $("only-target").checked = localStorage.getItem(ONLY_TARGET_KEY) !== "0"; } catch (e) { /* no storage: not remembered */ }
 function render() {
-  const list = $("only-target").checked ? allEntries.filter((e) => e.reason === "TARGET") : allEntries;
+  const list = $("only-target").checked ? allEntries.filter(wentToItsEnd) : allEntries;
   show(list);
   showCurves(list, allCurves);
 }
@@ -911,14 +917,18 @@ function selfTest() {
   const wasSmooth = $("curve-smooth").checked;
   $("curve-smooth").checked = true; showCurve(); $("curve-smooth").checked = wasSmooth;
   if (!$("flow").innerHTML.includes("polyline")) fails.push("smooth chart");
-  // the filter: only the extractions that reached their target in the table and the curves
-  allEntries = e; allCurves = found;
-  const targets = e.filter((x) => x.reason === "TARGET").length, wasChecked = $("only-target").checked;
+  // the filter: only the coffees that went to their end (TARGET, TIMER) in the table and the curves, whatever the other reasons
+  const ended = (n, reason) => `#${n} ${reason}  ended in RUN  tgt 99 pre 0 wait 0 | 72 s | in 150.0 out 40.0 net 110.0 loss 35.0 cup 75.0 | delay 0.40 | 93 -> 92 C | profile Adaptive\n`;
+  allEntries = parse(ended(10, "OVERPRESSURE") + ended(9, "DIMMER") + ended(8, "MAX_TIME") + ended(7, "NO_WATER") + ended(6, "TIMER")).concat(e);
+  allCurves = { ...found, 6: { ...found[2], n: 6 }, 7: { ...found[2], n: 7 } };
+  const wasChecked = $("only-target").checked;
+  const shownRows = () => [...$("rows").children].map((row) => row.firstElementChild.textContent).join(" ");
+  const shownCurves = () => [...$("curve-pick").children].map((o) => +o.value).sort((a, b) => b - a).join(" ");
   $("only-target").checked = true; render();
-  if ($("rows").children.length !== targets || targets === e.length) fails.push("filter rows " + $("rows").children.length);
-  if ([...$("curve-pick").children].some((o) => e.find((x) => x.n === +o.value && x.reason !== "TARGET"))) fails.push("filter curves");
+  if (shownRows() !== "#6 #5 #4") fails.push("filter rows " + shownRows());
+  if (shownCurves() !== "6 5 4") fails.push("filter curves " + shownCurves());
   $("only-target").checked = false; render();
-  if ($("rows").children.length !== 6) fails.push("filter off");
+  if (shownRows() !== "#10 #9 #8 #7 #6 #5 #4 #3 #2 #1 #0" || shownCurves() !== "7 6 5 4 2") fails.push("filter off " + shownRows() + ", " + shownCurves());
   $("only-target").checked = wasChecked;
   showCurves(e, {});
   if (!$("chart-flow").hidden) fails.push("no curve: card shown");

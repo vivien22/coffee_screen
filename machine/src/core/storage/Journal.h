@@ -75,9 +75,10 @@ struct __attribute__((packed)) JournalEntry {
 };
 static_assert(sizeof(JournalEntry) == 20, "the layout of the journal in the data flash");
 
-// Did it reach its target, the weight or the volume? The recall of the past coffees keeps these only (asked by the user 2026-12-24), as the box
-// "only target reached" of the journal page does (render() in web/journal_viewer.html, reason TARGET): one rule, to be changed on both sides.
-inline bool reachedTarget(const JournalEntry &line) { return line.reason == END_TARGET; }
+// Did the coffee go to its end: its target reached (the weight or the volume), or the last phase of its profile over (the 45 s of "Adaptive")?
+// The recall of the past coffees keeps these only (asked by the user 2026-12-24), as the box "only complete coffees" of the journal page does
+// (wentToItsEnd() in web/journal_viewer.html): one rule, to be changed on both sides.
+inline bool wentToItsEnd(const JournalEntry &line) { return line.reason == END_TARGET || line.reason == END_TIMER; }
 
 // The longest pass of the loop (CoffeeMachine::update(), the console included) while the pump ran, kept in the entry in steps of 2 ms (6 bits:
 // 0..126 ms, more is kept as 126). The line of the journal says it whenever it is not 0 (0 = no pump pass, or an entry before 2026-12-09).
@@ -156,7 +157,7 @@ class Journal {
     // does not hold it (overwritten by newer ones, never written, damaged).
     bool readCurve(uint8_t sequence, uint8_t *samples, uint16_t &count, uint8_t *flags = nullptr) const;
 
-    // The past coffees that can be shown again, those with a pressure whose line says that they reached their target (reachedTarget()) in
+    // The past coffees that can be shown again, those with a pressure whose line says that they went to their end (wentToItsEnd()) in
     // minSeconds or more, the newest first. Their addresses in the data flash for readCoffee(), into addresses (JOURNAL_COUNT places);
     // returns how many, newestSequence: the number of the first one. Reads only, but a lot of bytes one by one (the headers, the lines,
     // the newest record whole): some tens of milliseconds on the board, never with the pump on.

@@ -152,9 +152,9 @@ Gestures
 - Select button: the flush starts at the push; long push or double push = warm up of the cup; a push stops either.
 - Encoder: a turn to the RIGHT at rest (also over the result) opens the profile screen, the first turn without changing the profile
   (both directions choose there); a short push there validates, a long one does nothing. A turn to the LEFT at rest (also over the
-  result) recalls the last coffee that reached its target as its result looked, further left the ones before it, right back towards the
-  most recent, then the rest screen (not the profiles in the same gesture). The coffees that ended otherwise are skipped, by the rule of
-  the filter of the journal page (`reachedTarget()`: change both), but keep their own result at their end. Its number in the journal and the profile it ran are over its graph. A recall lasts 30 s after the last action; a short push closes it and does not
+  result) recalls the last coffee that went to its end as its result looked, further left the ones before it, right back towards the
+  most recent, then the rest screen (not the profiles in the same gesture). Only the end reasons `TARGET` and `TIMER` are kept, by the rule of
+  the filter of the journal page (`wentToItsEnd()` on both sides: change both); the others are skipped, but keep their own result at their end. Its number in the journal and the profile it ran are over its graph. A recall lasts 30 s after the last action; a short push closes it and does not
   tare; any other gesture closes it and does what it does at rest. A long push elsewhere enters / leaves the settings mode (only when nothing runs). A short push at rest
   tares the scale. During an extraction only the temperature can be changed, and a long or a double push does nothing.
 - Settings mode: navigation (a turn moves to the next / previous parameter, shown large; the ring has one part per

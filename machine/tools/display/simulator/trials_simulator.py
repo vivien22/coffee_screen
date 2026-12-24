@@ -669,8 +669,8 @@ def recall_without_the_scale(sim, images):
     return "a setting from the phone closes it: %s" % " > ".join(unit or "nothing" for unit in units)
 
 
-# Only the coffees that reached their target are recalled: the one shown is known by its pixels, its number over the graph among them
-def recall_of_the_targets(sim, images):
+# Only the coffees that went to their end (TARGET, TIMER) are recalled: the one shown is known by its pixels, its number over the graph among them
+def recall_of_the_complete_coffees(sim, images):
     def stopped_by_hand():
         sim.do("start short")
         reach(sim, RUN, 20)
@@ -684,7 +684,7 @@ def recall_of_the_targets(sim, images):
         sim.go(1500)
         return sim.go(100)["past"], sim.raw_frame()
 
-    fresh(sim)
+    fresh(sim, "s @%d volume 99" % ADAPTIVE)         # "Adaptive" then ends by its time, before its volume
     stopped_by_hand()                                # 0
     sim.go(35000)
     check(not turned(-1)[0], "a coffee stopped by hand is recalled")
@@ -705,9 +705,18 @@ def recall_of_the_targets(sim, images):
     check(turned(-1) == (True, first), "the oldest one does not stay")
     check(turned(1) == (True, last), "back from #1: not #3")
     check(not turned(1)[0], "back from #3: not the rest screen")
+    choose(sim, "Adaptive")
+    coffee(sim)                                      # 4
+    sim.go(35000)
+    past, timer = turned(-1)
+    check(past and timer != last, "a coffee that ended by its time is not recalled")
+    past, before = turned(-1)
+    check(past and before != timer, "nothing before #4")
+    check(turned(1) == (True, timer), "back from #3: not #4")
+    check(not turned(1)[0], "back from #4: not the rest screen")
     ends = [line.split()[1] for line in journal(sim)[0]]
-    check(ends == ["TARGET", "USER", "TARGET", "USER"], "the journal: %s" % ends)
-    return "#0 and #2 stopped by hand, with their result and graph, are skipped both ways: #3, #1; the journal has the four"
+    check(ends == ["TIMER", "TARGET", "USER", "TARGET", "USER"], "the journal: %s" % ends)
+    return "#0 and #2 stopped by hand, with their result and graph, are skipped both ways: #4 (ended by its time), #3, #1; the journal has the five"
 
 
 def err(sim, images):
@@ -896,7 +905,7 @@ TRIALS = [
     ("1.1", standby_after_steam), ("1.2", standby), ("1.3", cal_during_calibration), ("1.4", cal), ("1.5", cold_water), ("1.7", dimmer),
     ("1.8", pressure_zero), ("2.1", stopped_in_the_wait), ("2.2", empty_tank), ("2.3", steam_in_a_coffee), ("2.4", adaptive_to_its_end),
     ("2.5", curves_kept), ("new", tail_of_the_graph), ("3.1", quick_turn), ("3.2", quick_exit), ("3.3", recall_with_the_scale), ("3.4", recall_without_the_scale),
-    ("new", recall_of_the_targets),
+    ("new", recall_of_the_complete_coffees),
     ("3.5", err), ("3.6", power_up), ("4.1", right_profile), ("old", auto_preinfusion), ("old", bloom), ("old", first_drop),
     ("old", cup_moved), ("old", cup_lifted_after_the_stop), ("old", level_sensor),
 ]
