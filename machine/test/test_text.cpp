@@ -57,6 +57,23 @@ static uint16_t level(uint16_t fg, int level) {
   return color;
 }
 
+// The first and the last column of the ink of a text in the row of the volume, among its pixels of 'opacity' / 15 or more of its color. The
+// edge the eye sees is at half opacity: some letters have a last column at 1 / 15 (the "E" of PRE), which nobody sees.
+struct Columns { int first, last; };
+static Columns columnsOf(uint16_t color, int opacity) {
+  Columns columns = {240, -1};
+  for (int y = VOLUME_ZONE_Y; y < VOLUME_ZONE_Y + VOLUME_ZONE_HEIGHT; y++) {
+    for (int x = VOLUME_ZONE_X; x < 240; x++) {
+      bool ink = false;
+      for (int l = opacity; l < 16 && !ink; l++) ink = frameBuffer[y * 240 + x] == level(color, l);
+      if (!ink) continue;
+      columns.first = min(columns.first, x);
+      columns.last = max(columns.last, x);
+    }
+  }
+  return columns;
+}
+
 // Every pixel of the screen is the background or one of the 15 other colors of the text (an anti-aliased glyph has nothing else)
 static bool onlyColorsOf(uint16_t fg) {
   for (int i = 0; i < 240 * 240; i++) {
@@ -157,24 +174,35 @@ int main() {
     CHECK(std::equal(alone.begin(), alone.end(), frameBuffer));
   }
 
-  // The water left of the pre-infusion, "12.3 ml" with PRE over its tenth: the countdown from 50.0 ml (and the water sent by an "Auto" one, up
-  // to 200 ml), the tag kept. No pixel of the tag is sent again, not even for a moment, each number is the picture a fresh drawing gives,
-  // the digits, the point and the "ml" are where PHASE_TAG_TENTHS has them, and everything stays far from the ring.
+  // The water left of the pre-infusion, "12.3 ml" with PRE over its "ml", their right edges on the same column: a countdown from 120.0 ml,
+  // then the water sent by an "Auto" one, up to 200 ml. The tag moves with the "ml" (one digit more or less) and only then: when the digits
+  // alone change, none of its pixels is sent again, not even for a moment. Each number is the picture a fresh drawing gives, the digits, the
+  // point and the "ml" are where PHASE_TAG_TENTHS has them, the tag is clear of the digits, and everything stays far from the ring.
   for (const TextSize size : {TEXT_SIZE_LARGE, TEXT_SIZE_SMALL}) {
     static long inTag;
+    static int tagLeft;
+    int moves = 0;
     std::vector<uint16_t> counted(240 * 240);
-    beginDisplay(); drawVolume(500, size, PHASE_TAG_PREINFUSION_TENTHS, true);
-    for (int step = 1; step <= 2500; step++) {
-      const uint16_t tenths = (uint16_t)(step <= 500 ? 500 - step : step - 500);
+    beginDisplay(); drawVolume(1200, size, PHASE_TAG_PREINFUSION_TENTHS, true);
+    for (int step = 1; step <= 3200; step++) {
+      const uint16_t tenths = (uint16_t)(step <= 1200 ? 1200 - step : step - 1200);
+      const int unitBefore = columnsOf(COLOR_TEXT, 8).last;
+      tagLeft = columnsOf(COLOR_TAG, 1).first;
       inTag = 0;
       pixelSent() = [](int16_t x, int16_t y, uint16_t) {
-        inTag += x >= VOLUME_TAG_X && x < VOLUME_ZONE_X + VOLUME_ZONE_WIDTH && y >= VOLUME_ZONE_Y && y <= VOLUME_TAG_BASELINE;
+        inTag += x >= tagLeft && x < VOLUME_ZONE_X + VOLUME_ZONE_WIDTH && y >= VOLUME_ZONE_Y && y <= VOLUME_TAG_BASELINE;
       };
       drawVolume(tenths, size, PHASE_TAG_PREINFUSION_TENTHS, false);
       pixelSent() = nullptr;
-      CHECK(inTag == 0);
+      const int unitEdge = columnsOf(COLOR_TEXT, 8).last;
+      const Columns tag = columnsOf(COLOR_TAG, 1);
+      CHECK(columnsOf(COLOR_TAG, 8).last == unitEdge);   // the rule: the right edge of PRE is the one of the "l"
+      CHECK((inTag == 0) == (unitEdge == unitBefore));
+      moves += unitEdge != unitBefore;
+      CHECK(!inkIn(tag.first - 8, VOLUME_ZONE_Y, tag.first, VOLUME_TAG_BASELINE + 3).valid);          // 8 px free on its left: no digit near it
+      CHECK(!inkIn(tag.first, VOLUME_TAG_BASELINE + 1, tag.last + 1, VOLUME_TAG_BASELINE + 4).valid);   // 3 free rows over the "ml"
       CHECK(farFromTheRing());
-      if (step % 7 == 0 || tenths < 120) {
+      if (step % 7 == 0 || tenths < 120 || (tenths > 990 && tenths < 1010)) {
         std::copy(frameBuffer, frameBuffer + 240 * 240, counted.begin());
         beginDisplay(); drawVolume(tenths, size, PHASE_TAG_PREINFUSION_TENTHS, true);
         CHECK(std::equal(counted.begin(), counted.end(), frameBuffer));
@@ -182,8 +210,8 @@ int main() {
           beginDisplay(); drawVolume(tenths, size, PHASE_TAG_TENTHS, true);
           bool same = true;
           for (int y = 0; y < 240; y++) for (int x = 0; x < 240; x++) {
-            const bool tag = x >= VOLUME_TAG_X && y <= VOLUME_TAG_BASELINE;
-            same = same && (tag || frameBuffer[y * 240 + x] == counted[y * 240 + x]);
+            const bool inTheTag = x >= tag.first && y <= VOLUME_TAG_BASELINE;
+            same = same && (inTheTag || frameBuffer[y * 240 + x] == counted[y * 240 + x]);
           }
           CHECK(same);
         }
@@ -191,6 +219,7 @@ int main() {
         drawVolume(tenths, size, PHASE_TAG_PREINFUSION_TENTHS, true);
       }
     }
+    CHECK(moves == 4);   // 100.0 -> 99.9, 10.0 -> 9.9, 9.9 -> 10.0, 99.9 -> 100.0
   }
 
   // the phase tags: orange, nothing else on a screen without icons; each one fits in the round screen, with some margin, and is not

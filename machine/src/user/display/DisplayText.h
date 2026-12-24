@@ -59,12 +59,10 @@ void drawRolledDigits(int16_t left, int16_t top, uint8_t width, uint8_t height, 
 void drawDropNumber(uint8_t percent);
 void putText(const GFXfont *font, int16_t x, int16_t baseline, uint16_t color, Text text);
 
-// A number in a field (see DisplayText.cpp): returns the x position after it, where the unit goes; moved: the unit must be drawn again.
-// tagX, tagBottom: a digit that reaches the columns of the tag (from tagX) is drawn only on the rows from tagBottom, under the tag
+// A number in a field (see DisplayText.cpp): returns the x position after it, where the unit goes; moved: the unit must be drawn again
 int16_t drawNumber(NumberField &field, const char *text, TextSize size, PhaseTag tag, bool force,
                    int16_t zoneX, int16_t zoneY, int16_t zoneWidth, int16_t zoneHeight,
-                   int16_t x, int16_t baseline, bool &moved, bool threeLarge = false, uint8_t progress = DISPLAY_ROLL_DONE,
-                   int16_t tagX = 240, int16_t tagBottom = 0);
+                   int16_t x, int16_t baseline, bool &moved, bool threeLarge = false, uint8_t progress = DISPLAY_ROLL_DONE);
 
 // COLOR_ICON blended with COLOR_BG, opacity 0 (background) to 15 (full color), computed by the compiler: nothing is calculated on the
 // board (the icons, the progress arc). The colors are RGB565 (5 bits red, 6 green, 5 blue); each channel is

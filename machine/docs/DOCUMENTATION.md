@@ -356,7 +356,8 @@ The final volume is shown **to the tenth**, "36.5 ml" as "36.4 g" for a weighed 
 (`cup`), without another rounding. It has the same look while the water runs (pre-infusion, extraction, wait, warm up), so nothing moves at the stop; it is then
 counted, and so drawn, every `VOLUME_PERIOD_MS` (250 ms), and the last value is shown in the pass of the stop. What is set is in whole ml:
 the target at rest ("40 ml" becomes "0.0 ml" at the push), the settings. The water left to send in the pre-infusion (tag PRE) is rounded up to
-the tenth: 0.0 is not shown while some is still to come. From 10 ml its tenth is under the tag, which is not drawn again. "36.5 ml" is the widest
+the tenth: 0.0 is not shown while some is still to come. The right edge of PRE is
+the one of the "l" of "ml": the tag moves with the unit when the number gets a digit longer or shorter (10.0 -> 9.9), and is not drawn again otherwise. "36.5 ml" is the widest
 value of the row: its number starts 2 px further left and its unit is 3 px closer than those of a whole volume, so "99.9 ml" ends at
 96 px from the middle (`VOLUME_TENTHS_X`, `VOLUME_TENTHS_UNIT_DX`). From 100 ml on the whole number is in small digits.
 

@@ -250,11 +250,9 @@ void drawRolledDigits(int16_t left, int16_t top, uint8_t width, uint8_t height, 
 // drawn as it is. There is no roll when the field has not been drawn in the same look (size, tag), or when the number loses digits
 // (the leaving digit would be under the unit): the new number is then drawn as it is. field.text is the number of the last picture
 // drawn as it is, so the frames of a roll always start from the same old number.
-//
-// tagX, tagBottom: where the tag of the field is, for a number that goes under it ("12.3" with PRE); by default no digit does.
 int16_t drawNumber(NumberField &field, const char *text, TextSize size, PhaseTag tag, bool force,
                    int16_t zoneX, int16_t zoneY, int16_t zoneWidth, int16_t zoneHeight,
-                   int16_t x, int16_t baseline, bool &moved, bool threeLarge, uint8_t progress, int16_t tagX, int16_t tagBottom) {
+                   int16_t x, int16_t baseline, bool &moved, bool threeLarge, uint8_t progress) {
   // Three digits do not fit in large digits next to the other fields (the cells are wide): a long value is shown in small
   // digits (the steaming temperature has the whole screen)
   if (strlen(text) > 2 && !threeLarge) {
@@ -290,16 +288,8 @@ int16_t drawNumber(NumberField &field, const char *text, TextSize size, PhaseTag
     } else {
       glyphs[count++] = {text[i], 0};
     }
-    // Under the tag, the block of a (small) digit starts below it: the tag is never erased, not even for a moment
-    const int16_t cellEnd = xEnd + advanceOf(cellFont, text[i]);
-    const int16_t top = cellEnd > tagX ? tagBottom : zoneY;
-    drawCell(cellFont, glyphs, count, xEnd, top, zoneY + zoneHeight - top, baseline, palette);
-    // The rows above such a block may hold another look of the field: erased, up to the tag when it is kept (the zone stops there)
-    const int16_t clearEnd = min(cellEnd, (int16_t)(zoneX + zoneWidth));
-    if (top > zoneY && !sameLook && !repaint && clearEnd > xEnd) {
-      eraseZone(xEnd, zoneY, clearEnd - xEnd, top - zoneY);
-    }
-    xEnd = cellEnd;
+    drawCell(cellFont, glyphs, count, xEnd, zoneY, zoneHeight, baseline, palette);
+    xEnd += advanceOf(cellFont, text[i]);
   }
 
   moved = !sameLook || xEnd != field.xEnd;

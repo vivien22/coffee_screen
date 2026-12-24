@@ -203,9 +203,14 @@ inline int16_t profileDotX(uint8_t index, uint8_t count) { return 120 + (int16_t
 #define PROFILE_NUMBER_ZONE_Y         168
 #define PROFILE_NUMBER_ZONE_HEIGHT    19
 // "PRE" tag (pre-infusion volume): top right of the volume field, above the "ml". Fixed position,
-// small or large digits (up to "50", pre-infusion maximum).
+// small or large digits (up to "50", pre-infusion maximum). So are the other tags of the field (CAL, LIMIT, WARM), all of the settings mode.
 #define VOLUME_TAG_X                  153   // left edge of the tag
 #define VOLUME_TAG_BASELINE           119   // baseline of the tag
+// While the water of the pre-infusion runs ("12.3 ml"), PRE is not at VOLUME_TAG_X: its right edge is the one of the "l" of "ml", which it
+// follows (asked by the user 2026-12-24). From the x of the "ml" to the x of the tag: 38 - 30, the last columns of the "l" and of the "E"
+// counted from the x of their texts. The edge of a letter is its last column at half opacity or more: the "E" has one more column at 1/15,
+// which the eye does not see. test_text measures both on the picture: a new font that moves one of them fails there.
+#define VOLUME_TAG_UNIT_DX            8
 
 // ---------- Duration: "48 s" (left-aligned, up to 3 digits) ----------
 #define DURATION_X                    (ICON_CLOCK_X + 38)   // left edge of the number
