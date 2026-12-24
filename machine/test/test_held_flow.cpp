@@ -85,7 +85,7 @@ int main() {
     printf("fine grind: held %.2f ml/s, then In - Out %.2f to %.2f; %.1f -> %.1f bar, In %.2f -> %.2f\n", held, lowest, highest, barOfHold, c.bar,
            inOfHold, c.in);
     CHECK(c.e.isActive() && c.e.pumpSetpoint(t) == held);
-    CHECK(lowest > held - 0.15f && highest < held + 0.2f);
+    CHECK(lowest > held - 0.15f && highest < held + 0.25f);   // 0.25: the user's choice 2026-12-24 (0.199 with the floor at 45 %, 0.2004 at 42 %)
     CHECK(c.bar < barOfHold - 3.0f && c.in < inOfHold - 0.4f);
 
     // ---- a pause here (the tank empty): the same flow is held after it, and taken only once
