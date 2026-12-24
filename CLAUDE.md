@@ -41,7 +41,8 @@ The rules below apply to both; the rules of a part apply inside its folder.
   cppcheck not installed), self-test of the journal page; bridge = host tests, build. A line `skip` is not a failure but something NOT
   checked on this PC (without python3: `Profiles.h` against its JSON, the journal migration).
 - Its arguments: `app` (+ the APK), `versions` (what runs against what this tree builds), `deploy [r4] [bridge] [app]` (updates only what differs, and always a build with uncommitted changes, whose version
-  does not tell them apart; exit 2 = the R4 is pending, machine off).
+  does not tell them apart; the word `force` after `deploy` writes what is named even if the version is the same, needed after a change of
+  `wifi_secrets.h`, which does not move the version; exit 2 = the R4 is pending, machine off).
 - The paths of the PC are in `tools/check.local.sh` (ignored by git). The bridge is at `BRIDGE` (default `coffee-screen.local`).
 - Short outputs: one line per step, the details only of a failure. Prefer it to separate builds and test runs.
 - Run no hardware test (flash, OTA, heating, extraction) unless the user is present or asks for it.
