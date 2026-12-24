@@ -2,8 +2,10 @@ package fr.coffee.journal;
 
 import android.content.Context;
 import android.content.SharedPreferences;
+import android.net.Network;
 import android.net.nsd.NsdManager;
 import android.net.nsd.NsdServiceInfo;
+import android.os.Build;
 
 import org.json.JSONException;
 import org.json.JSONObject;
@@ -26,7 +28,7 @@ import java.util.concurrent.atomic.AtomicReference;
  * through it (/command?c=...), polls its state (/state) and asks it for a tare (POST /tare). Its methods block: never on the UI thread.
  *
  * Found by its address remembered from the last time, else by a search of the local network (the bridge announces _http._tcp under
- * the name coffee-screen), else by the name coffee-screen.local.
+ * the name coffee-screen), else by the name coffee-screen.local. Always on the Wi-Fi (HomeWifi), whatever the default network is.
  */
 final class BridgeLink {
 
@@ -35,34 +37,41 @@ final class BridgeLink {
     private static final String SERVICE_NAME = "coffee-screen";
     private static final long SEARCH_TIMEOUT_MS = 6000;
     private static final int CHECK_TIMEOUT_MS = 2000;
+    private static final int WIFI_TIMEOUT_MS = 2000;       // for a Wi-Fi that is coming (back)
     private static final int COMMAND_TIMEOUT_MS = 20000;   // the bridge waits 10 s at most for the R4
 
+    private final HomeWifi wifi;
     private final String base;   // http://192.168.1.163
 
-    private BridgeLink(String address) {
+    private BridgeLink(HomeWifi wifi, String address) {
+        this.wifi = wifi;
         base = "http://" + address;
     }
 
-    /** The bridge, or null if none answers on this network. */
-    static BridgeLink find(Context context, SharedPreferences preferences) {
+    /** The bridge, or null if there is no Wi-Fi or if none answers on it. */
+    static BridgeLink find(Context context, HomeWifi wifi, SharedPreferences preferences) {
+        Network network = wifi.await(WIFI_TIMEOUT_MS);
+        if (network == null) {
+            return null;
+        }
         String remembered = preferences.getString(KEY_ADDRESS, null);
-        if (remembered != null && answers(remembered)) {
-            return new BridgeLink(remembered);
+        if (remembered != null && answers(wifi, remembered)) {
+            return new BridgeLink(wifi, remembered);
         }
-        String found = search(context);
-        if (found != null && answers(found)) {
+        String found = search(context, network);
+        if (found != null && answers(wifi, found)) {
             preferences.edit().putString(KEY_ADDRESS, found).apply();
-            return new BridgeLink(found);
+            return new BridgeLink(wifi, found);
         }
-        if (answers(SERVICE_NAME + ".local")) {   // a phone that resolves the .local names itself
-            return new BridgeLink(SERVICE_NAME + ".local");
+        if (answers(wifi, SERVICE_NAME + ".local")) {   // a phone that resolves the .local names itself
+            return new BridgeLink(wifi, SERVICE_NAME + ".local");
         }
         return null;
     }
 
-    private static boolean answers(String address) {
+    private static boolean answers(HomeWifi wifi, String address) {
         try {
-            new BridgeLink(address).state(CHECK_TIMEOUT_MS);
+            new BridgeLink(wifi, address).state(CHECK_TIMEOUT_MS);
             return true;
         } catch (IOException e) {
             return false;
@@ -70,7 +79,7 @@ final class BridgeLink {
     }
 
     // The address of the bridge on the local network (mDNS), or null
-    private static String search(Context context) {
+    private static String search(Context context, Network network) {
         NsdManager nsd = (NsdManager) context.getSystemService(Context.NSD_SERVICE);
         AtomicReference<String> address = new AtomicReference<>();
         CountDownLatch done = new CountDownLatch(1);
@@ -104,7 +113,11 @@ final class BridgeLink {
             @Override public void onStopDiscoveryFailed(String serviceType, int errorCode) { }
         };
 
-        nsd.discoverServices(SERVICE_TYPE, NsdManager.PROTOCOL_DNS_SD, discovery);
+        if (Build.VERSION.SDK_INT >= 33) {
+            nsd.discoverServices(SERVICE_TYPE, NsdManager.PROTOCOL_DNS_SD, network, Runnable::run, discovery);
+        } else {   // no choice of the network yet
+            nsd.discoverServices(SERVICE_TYPE, NsdManager.PROTOCOL_DNS_SD, discovery);
+        }
         try {
             done.await(SEARCH_TIMEOUT_MS, TimeUnit.MILLISECONDS);
         } catch (InterruptedException e) {
@@ -146,7 +159,7 @@ final class BridgeLink {
 
     /** The APK the bridge keeps, written to out; returns its MD5. */
     String downloadApp(OutputStream out) throws IOException {
-        HttpURLConnection connection = (HttpURLConnection) URI.create(base + "/app.apk").toURL().openConnection();
+        HttpURLConnection connection = open("/app.apk");
         try {
             connection.setConnectTimeout(COMMAND_TIMEOUT_MS);
             connection.setReadTimeout(COMMAND_TIMEOUT_MS);
@@ -161,6 +174,15 @@ final class BridgeLink {
         }
     }
 
+    // On the Wi-Fi of this moment (the phone may have changed of access point); it also resolves the name there
+    private HttpURLConnection open(String path) throws IOException {
+        Network network = wifi.await(WIFI_TIMEOUT_MS);
+        if (network == null) {
+            throw new IOException("the phone is not on the Wi-Fi");
+        }
+        return (HttpURLConnection) network.openConnection(URI.create(base + path).toURL());
+    }
+
     void tare() throws IOException {
         request("POST", "/tare", CHECK_TIMEOUT_MS);
     }
@@ -171,7 +193,7 @@ final class BridgeLink {
 
     // The text of the answer; an error of the bridge (R4 absent, no answer) is thrown with its text
     private String request(String method, String path, int timeoutMs, long[] copyTime) throws IOException {
-        HttpURLConnection connection = (HttpURLConnection) URI.create(base + path).toURL().openConnection();
+        HttpURLConnection connection = open(path);
         try {
             connection.setRequestMethod(method);
             connection.setInstanceFollowRedirects(false);   // the tare answers with a redirection to its page

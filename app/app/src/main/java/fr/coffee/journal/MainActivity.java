@@ -84,6 +84,7 @@ public class MainActivity extends Activity {
     private static final long POLL_MS = 500;
     // Then the bridge is taken as gone: 14 s at least of 2 s timeouts, since it answers no poll while it waits 10 s for a silent R4
     private static final int POLL_FAILURES_MAX = 6;
+    private HomeWifi wifi;
     private BridgeLink bridge;                  // null = not through the bridge; used by the thread "serial" only
     private BridgeLink polled;                  // the same, for the UI thread
     private int pollFailures = 0;               // UI thread
@@ -131,6 +132,9 @@ public class MainActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+
+        wifi = new HomeWifi(this);
+        wifi.start();
 
         web = new WebView(this);
         web.getSettings().setJavaScriptEnabled(true);   // the only page is ours, from the assets
@@ -290,6 +294,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onDestroy() {
         scale.stop();
+        wifi.stop();
         polled = null;
         main.removeCallbacksAndMessages(null);
         poller.shutdown();
@@ -359,11 +364,15 @@ public class MainActivity extends Activity {
         }
         serial.execute(() -> {
             closeLink();
-            BridgeLink found = BridgeLink.find(this, preferences());
+            BridgeLink found = BridgeLink.find(this, wifi, preferences());
             if (found == null) {
                 if (!quiet) {
-                    runOnUiThread(() -> linkChanged(false, "No machine found. Plug the phone into the Arduino with a USB data cable, "
-                            + "or join the Wi-Fi of the coffee bridge (http://coffee-screen.local)."));
+                    String message = wifi.current() == null
+                            ? "No machine found. Plug the phone into the Arduino with a USB data cable, "
+                                    + "or join the Wi-Fi of the coffee bridge (http://coffee-screen.local)."
+                            : "The phone is on the Wi-Fi, but the coffee bridge does not answer: unplugged, out of range or on another "
+                                    + "Wi-Fi. Or plug the phone into the Arduino with a USB data cable.";
+                    runOnUiThread(() -> linkChanged(false, message));
                 }
                 return;
             }
