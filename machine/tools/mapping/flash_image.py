@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The data flash of the machine, all its 8192 bytes, read into a file and written back, through the bridge (GET /command?c=...).
+"""The data flash of the machine, all its 8192 bytes, read into a file and written back, through the bridge (POST /command?c=...).
 
     python tools/mapping/flash_image.py save <image.bin>     reads the 8 blocks (an existing file is never overwritten)
     python tools/mapping/flash_image.py write <image.bin>    writes the blocks that differ, then reads them back and compares; what was
@@ -28,8 +28,9 @@ TRIES = 5
 def command(text):
     """The answer of the R4, or "" when none came (the bridge may be busy with a question of its own: the caller asks again)"""
     url = "http://%s/command?c=%s" % (BRIDGE, urllib.parse.quote(text))
+    request = urllib.request.Request(url, data=b"", headers={"X-Coffee": "1"}, method="POST")
     try:
-        with urllib.request.urlopen(url, timeout=30) as answer:
+        with urllib.request.urlopen(request, timeout=30) as answer:
             return answer.read().decode("ascii", "replace").replace("\r", "")
     except (urllib.error.URLError, OSError):
         return ""

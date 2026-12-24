@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Carries the settings and what the machine learned over a change of the layout of the data flash (storage/FlashMap.h), through the
-console of the machine as the bridge gives it (GET /command?c=...): the firmware has no migration.
+console of the machine as the bridge gives it (POST /command?c=...): the firmware has no migration.
 
     python tools/mapping/flash_backup.py save <folder>      BEFORE flashing: the answers of the machine, as text files (a folder
                                                             that already holds a backup is refused)
@@ -37,8 +37,9 @@ def whole(name, text):
 def command(text):
     """The whole answer of the machine. The bridge also gives a cut one, with the status 206: it is refused like no answer."""
     url = "http://%s/command?c=%s" % (BRIDGE, urllib.parse.quote(text))
+    request = urllib.request.Request(url, data=b"", headers={"X-Coffee": "1"}, method="POST")
     try:
-        with urllib.request.urlopen(url, timeout=30) as answer:
+        with urllib.request.urlopen(request, timeout=30) as answer:
             if answer.status == 200:
                 return answer.read().decode("utf-8", "replace").replace("\r", "")
             problem = "cut, status %d" % answer.status

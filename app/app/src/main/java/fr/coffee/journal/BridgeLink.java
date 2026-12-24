@@ -25,7 +25,7 @@ import java.util.concurrent.atomic.AtomicReference;
 /**
  * The machine over the Wi-Fi: the ESP32 bridge (bridge/ of this repository) plugged into the R4 in place of the phone, at
  * http://coffee-screen.local. It holds the scale itself and sends its weights to the R4; the app reads the journal and the settings
- * through it (/command?c=...), polls its state (/state) and asks it for a tare (POST /tare). Its methods block: never on the UI thread.
+ * through it (POST /command?c=...), polls its state (/state) and asks it for a tare (POST /tare). Its methods block: never on the UI thread.
  *
  * Found by its address remembered from the last time, else by a search of the local network (the bridge announces _http._tcp under
  * the name coffee-screen), else by the name coffee-screen.local. Always on the Wi-Fi (HomeWifi), whatever the default network is.
@@ -141,7 +141,7 @@ final class BridgeLink {
      * unknown. It is left as it is for an answer of the R4.
      */
     String exchange(String command, long[] copyTime) throws IOException {
-        return request("GET", "/command?c=" + URLEncoder.encode(command, "UTF-8"), COMMAND_TIMEOUT_MS, copyTime);
+        return request("POST", "/command?c=" + URLEncoder.encode(command, "UTF-8"), COMMAND_TIMEOUT_MS, copyTime);
     }
 
     /** {"r4":true,"scale":"connected","grams":36.4,"battery":80,...}, grams null without a weight */
@@ -196,6 +196,9 @@ final class BridgeLink {
         HttpURLConnection connection = open(path);
         try {
             connection.setRequestMethod(method);
+            if (method.equals("POST")) {
+                connection.setRequestProperty("X-Coffee", "1");   // the bridge wants it of what acts (ActionRequest.h)
+            }
             connection.setInstanceFollowRedirects(false);   // the tare answers with a redirection to its page
             connection.setConnectTimeout(timeoutMs);
             connection.setReadTimeout(timeoutMs);

@@ -70,7 +70,7 @@ bool readFromMachine(std::string &name, std::string &message) {
     message = "BRIDGE is not an address: " + bridge;
     return false;
   }
-  const std::string answer = askBridge("/command?c=j");
+  const std::string answer = askBridge("/journal");
   const size_t headerEnd = answer.find("\r\n\r\n");
   if (headerEnd == std::string::npos) {
     message = "The bridge does not answer at " + bridge + " (Wi-Fi, or switched off).";

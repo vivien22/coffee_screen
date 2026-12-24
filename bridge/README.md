@@ -235,9 +235,14 @@ bridge was a repository of its own (github.com/vivien22/esp32_bridge, archived) 
 - **Bridge page:** http://coffee-screen.local/status shows the R4, the scale, the Wi-Fi, the R4 update and the journal as text.
   The phone app opens it inside itself (its link "Coffee bridge: state and R4 update"), on the Wi-Fi as below, with its console; what asks
   for the update password (sending a firmware, cancelling a pending one) does not work there: from a PC.
+- **What makes the machine or the scale act** (`/command`, `/send`, `/tare`) wants a `POST` with the header `X-Coffee: 1`, for example
+  `curl -X POST -H "X-Coffee: 1" "http://coffee-screen.local/command?c=v"`; else 405 (not a POST) or 403 (no header), with one line
+  that says so. No password: any program on the Wi-Fi can send it, but a page of another site opened in a browser cannot (the browser
+  would first ask the bridge, which never allows it). The rule is in `src/bridge/ActionRequest.h`; `test/test_action_request.cpp`
+  wants a rule for every route. The routes that only read stay plain `GET`; those that write a firmware or the app want the password.
 - **For the phone app** (`app/` of this repository, used when the R4 is not plugged into the phone; it calls the bridge on the Wi-Fi of the
   phone even when the mobile data is the default network of Android):
-  - `GET /command?c=<cmd>`: a console command of the app (`j`, `s`, `s @N`, `s [@N ]name value`, and `p`: the performance line of the R4, `PERF loop max ... ms | screen max ... ms | ...`; it starts the maxima again), answered with the text of the R4
+  - `POST /command?c=<cmd>`: a console command of the app (`j`, `s`, `s @N`, `s [@N ]name value`, and `p`: the performance line of the R4, `PERF loop max ... ms | screen max ... ms | ...`; it starts the maxima again), answered with the text of the R4
     (200; 206 if cut; 400 for any other command; 503 without the R4; 504 without an answer);
   - the last complete journal (`j`) read from the R4 is kept in the PSRAM and in the flash (LittleFS, `/journal.txt`). When the
     R4 is off or does not answer, `j` gets that copy (200) with the header `X-Journal-Time` (the time of the read, seconds since
@@ -245,7 +250,7 @@ bridge was a repository of its own (github.com/vivien22/esp32_bridge, archived) 
     connects and when it prints the line `NEWSHOT` (a line of the journal and its curve were written). The settings are not kept;
   - `GET /state`: JSON `{"r4":true,"scale":"connected","grams":36.4,"battery":80,"weightsSent":..,"weightsFailed":..,"rssi":-84}`,
     `grams` null without a weight, `battery` -1 without the scale;
-  - `POST /tare`; `GET /journal` (the same as `/command?c=j`).
+  - `POST /tare`; `GET /journal` (the same text as the command `j`).
 - **Event log:** `GET /log` (text, also linked from `/status`): the last 90 events, oldest first, each with its boot number and uptime:
   Wi-Fi association, IP, disconnections (with the reason, repeats counted), weak signal (< -82 dBm), scale Bluetooth messages (state
   changes, failed connections), USB state of the R4, failed weights, R4 update steps, low memory, and at each boot the reset reason
