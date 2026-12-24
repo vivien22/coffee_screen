@@ -13,6 +13,7 @@ struct ProgressRingTestAccess {
   static uint8_t arcTarget(const ProgressRing &ring) { return ring.arcTarget_; }
   static uint8_t arcShown(const ProgressRing &ring) { return ring.arcShown_; }
   static bool holdArc(const ProgressRing &ring) { return ring.holdArc_; }
+  static uint8_t gaugeSlices(const ProgressRing &ring) { return ring.gaugeSlices_; }   // segments of the gauge (settings mode), its glide included
   static ArcLook look(const ProgressRing &ring, uint8_t slice) { return ring.shown_[slice]; }   // what a slice is on the screen
 };
 

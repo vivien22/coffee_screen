@@ -912,8 +912,14 @@ entries: add the new one and mark the old one superseded.
   longest passes are the same ones, without a step of the arc in them. The computation is not counted by the simulator: to be read on the board
   (`ring` of the line `TASKS`). Choices of the assistant: a disc computed in whole numbers around a middle that is not rounded to a pixel, not a mask
   in the flash, with which the dot would tremble by half a pixel along the ring; the segments under the dot drawn again, not a square around it, so that
-  one drawing does both places; no dot on the hold of the encoder, which is a gesture. Its sine is made by hand: `sinf()` and
+  one drawing does both places; no dot on the hold of the encoder, which is a gesture (superseded the same day, next entry). Its sine is made by hand: `sinf()` and
   `cosf()` alone added 4.1 KB of flash (0.5 KB for the whole dot without them). `ARC_DOT_SIZE` 0 removes it.
+- **2026-12-24, asked by the user after seeing it on the real screen: the same dot in other places**, at the tip of the gauge while a parameter is
+  set, and on the arc of the held encoder. The parts of the navigation keep none: they are not the length of something. Choices of the assistant:
+  one look everywhere; an empty gauge (the lowest value) and an empty hold have no dot, as the progress arc before its first step; full, it is at
+  12 o'clock. By the costs of the simulator (a guess, see above), a pass of the glide of the gauge every 5 ms goes from 104 to 212
+  pixels and from 13 to 21 windows, 0.7 to 1.2 ms (1.6 ms at most, 0.9 before); a hold of 650 ms, 87 to 152 ms of drawing in all, its first pass
+  (the whole circle, 30 ms) unchanged. The longest pass of the settings mode is the same one, the whole ring.
 - **2026-12-04.** The letters O, D, N of COOLDOWN were spliced into `FontTag` (a full regeneration changes other glyphs). D and N, the
   last two, were cut out on 2026-12-23 with the label (O is in PROFILE).
 - **Measured on the board.** 311 ms of black screen between the welcome picture and the real screen, 193 ms of which are the first

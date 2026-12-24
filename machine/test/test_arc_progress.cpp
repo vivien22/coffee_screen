@@ -49,7 +49,7 @@ static void settle(ScreenRig &sc) {
   }
 }
 
-// ---------- The dot at the tip of the arc (ARC_DOT_SIZE) ----------
+// ---------- The dot at the tip of the arc, of the hold of the encoder and of the gauge of the settings mode (ARC_DOT_SIZE) ----------
 
 typedef std::vector<uint16_t> Picture;
 static Picture picture() { return Picture(frameBuffer, frameBuffer + 240 * 240); }
@@ -71,84 +71,165 @@ static bool dotOnlyAt(int tip) {
   return tip == 0 || ARC_DOT_SIZE == 0 ? cream == 0 : away == 0 && cream > 3.14159 * (radius - 1) * (radius - 1);
 }
 
-static void showArc(ProgressRing &ring, int segments) { ring.showProgress((segments + 0.4f) / ARC_SEGMENTS); }
+// The arc of what runs, or of the encoder held
+static void showArc(ProgressRing &ring, int segments, bool hold) {
+  const float done = (segments + 0.4f) / ARC_SEGMENTS;
+  if (hold) ring.showHold(done); else ring.showProgress(done);
+}
+
+static void showGauge(ProgressRing &ring, int segments) {
+  ring.showGauge((segments * SETTINGS_GAUGE_FULL + ARC_SEGMENTS / 2) / ARC_SEGMENTS);
+}
 
 // The ring as a screen that never had another one draws it, in one go
 static Picture freshRing(int segments, bool hold) {
   const Picture before = picture();
   eraseArc();
   ProgressRing ring;
-  if (hold) ring.showHold((segments + 0.4f) / ARC_SEGMENTS); else showArc(ring, segments);
+  showArc(ring, segments, hold);
   ring.step(ARC_SEGMENTS, false);
   const Picture fresh = picture();
   std::copy(before.begin(), before.end(), frameBuffer);
   return fresh;
 }
 
+static Picture freshGauge(int segments) {
+  const Picture before = picture();
+  eraseArc();
+  ProgressRing ring;
+  showGauge(ring, segments);
+  ring.step(ARC_SEGMENTS, true);
+  const Picture fresh = picture();
+  std::copy(before.begin(), before.end(), frameBuffer);
+  return fresh;
+}
+
+static bool onlyRingChanged(const Picture &clear) {
+  for (int i = 0; i < 240 * 240; i++) {
+    const double r = hypot(i % 240 + 0.5 - 120.0, i / 240 + 0.5 - 120.0);
+    if (frameBuffer[i] != clear[i] && r <= ARC_OUTER_RADIUS - ARC_WIDTH - 0.6) return false;
+  }
+  return true;
+}
+
 // The arc grows by "jump" segments at a time: at each step the dot is at the tip and the screen is the one of a fresh drawing, so nothing
 // is left of the dot of before; at the end the ring goes with it
-static void growWithDot(int jump) {
+static void growWithDot(int jump, bool hold) {
   eraseArc();
   const Picture clear = picture();
   ProgressRing ring;
-  bool atTip = true, asFresh = true, insideRing = true, short_ = true, still = true;
+  bool atTip = true, asFresh = true, short_ = true, still = true;
+  showArc(ring, 0, hold);   // empty: nothing yet, no dot alone at 12 o'clock
+  ring.step(ARC_SEGMENTS_PER_UPDATE, false);
+  CHECK(picture() == clear);
   for (int n = jump; n <= ARC_SEGMENTS; n += jump) {
     pixelsSent = 0;
     screenTraffic() = ScreenTraffic();
-    showArc(ring, n);
+    showArc(ring, n, hold);
     ring.step(ARC_SEGMENTS_PER_UPDATE, false);
     short_ = short_ && (jump > 1 || n == 1 || (pixelsSent <= 160 && screenTraffic().windows <= 20));   // what a step costs
     atTip = atTip && dotOnlyAt(n);
-    asFresh = asFresh && picture() == freshRing(n, false);
+    asFresh = asFresh && picture() == freshRing(n, hold);
 
     pixelsSent = 0;
     ring.step(ARC_SEGMENTS_PER_UPDATE, false);   // the arc does not move: nothing is drawn
     still = still && pixelsSent == 0;
   }
-  for (int i = 0; i < 240 * 240; i++) {
-    const double r = hypot(i % 240 + 0.5 - 120.0, i / 240 + 0.5 - 120.0);
-    insideRing = insideRing && (frameBuffer[i] == clear[i] || r > ARC_OUTER_RADIUS - ARC_WIDTH - 0.6);
-  }
   CHECK(atTip);
   CHECK(asFresh);
-  CHECK(insideRing);
+  CHECK(onlyRingChanged(clear));
   CHECK(short_);
   CHECK(still);
 
-  ring.clear();
+  if (hold) ring.clearHold(); else ring.clear();
   ring.step(ARC_SEGMENTS_PER_UPDATE, false);
   CHECK(picture() == clear);
 }
 
-// The hold of the encoder has no dot, also when it takes the ring of what ran without an erasure, or leaves it; nor has the settings mode
-static void dotOnlyOnWhatRuns() {
+// The gauge of an edit glides to each value, up and down: at every pass the dot is at its tip and the screen is the one of a fresh drawing.
+// Down is the hard way: the old dot reached over segments that were faint and stay faint, only the dot has them drawn again.
+static void glideWithDot() {
   eraseArc();
   const Picture clear = picture();
   ProgressRing ring;
-  ring.showHold(0.3f);
+  bool atTip = true, asFresh = true, short_ = true, still = true;
+  int down = 0;
+  for (int target : {0, 120, 240, 90, 91, 90, 3, 1, 0, 2, 240, 0, 60}) {
+    showGauge(ring, target);
+    int tip = ProgressRingTestAccess::gaugeSlices(ring);
+    for (unsigned long end = now_ + SETTINGS_RING_GLIDE_MS + 5; now_ < end; now_ += 5) {
+      const bool starts = ring.changesAtOnce(true);   // the faint circle, all of it
+      screenTraffic() = ScreenTraffic();
+      ring.step(ARC_SEGMENTS_PER_UPDATE, true);
+      short_ = short_ && (starts || (screenTraffic().pixels <= 600 && screenTraffic().windows <= 60 && screenTraffic().bursts <= 1));
+      const int before = tip;
+      tip = ProgressRingTestAccess::gaugeSlices(ring);
+      down += tip < before;
+      atTip = atTip && dotOnlyAt(tip);
+      asFresh = asFresh && picture() == freshGauge(tip);
+    }
+    CHECK(tip == target);
+
+    pixelsSent = 0;
+    ring.step(ARC_SEGMENTS_PER_UPDATE, true);   // the value does not move: nothing is drawn
+    still = still && pixelsSent == 0;
+  }
+  CHECK(down > 50);
+  CHECK(atTip);
+  CHECK(asFresh);
+  CHECK(onlyRingChanged(clear));
+  CHECK(short_);
+  CHECK(still);
+
+  ring.step(ARC_SEGMENTS_PER_UPDATE, false);   // out of the settings mode in the middle of the edit
+  CHECK(picture() == clear);
+}
+
+// The dot goes with what it was the tip of: the hold released early or taken over by what runs, the edit left for the navigation, the
+// navigation over the ring of the hold
+static void dotGoesWithItsArc() {
+  eraseArc();
+  const Picture clear = picture();
+  const int third = ARC_SEGMENTS / 3;
+  ProgressRing ring;
+  showArc(ring, third, true);
   for (int i = 0; i < 10; i++) ring.step(ARC_SEGMENTS_PER_UPDATE, false);
-  CHECK(dotOnlyAt(0));
-  CHECK(picture() == freshRing((int)(0.3f * ARC_SEGMENTS), true));
+  CHECK(dotOnlyAt(third));
+  CHECK(picture() == freshRing(third, false));   // one look for all
 
   ring.dropHold();                               // something else has taken the ring, and its arc is at the same place
+  pixelsSent = 0;
   ring.step(ARC_SEGMENTS_PER_UPDATE, false);
-  CHECK(dotOnlyAt((int)(0.3f * ARC_SEGMENTS)));
-  ring.showHold(0.3f);
-  ring.step(ARC_SEGMENTS_PER_UPDATE, false);
-  CHECK(dotOnlyAt(0));
+  CHECK(pixelsSent == 0 && dotOnlyAt(third));
 
-  ring.dropHold();
+  showArc(ring, third, true);
+  ring.clearHold();                              // released early
   ring.step(ARC_SEGMENTS_PER_UPDATE, false);
-  ring.showParts(7, 1);                          // the settings mode over the ring that has the dot
-  ring.step(ARC_SEGMENTS, true);
-  const Picture parts = picture();
-  CHECK(dotOnlyAt(0));
-  eraseArc();
+  CHECK(picture() == clear);
+
   ProgressRing fresh;
   fresh.showParts(7, 1);
   fresh.step(ARC_SEGMENTS, true);
-  CHECK(picture() == parts);
+  const Picture parts = picture();
+  CHECK(dotOnlyAt(0));                           // the navigation has no dot
+
   eraseArc();
+  ProgressRing held;
+  showArc(held, ARC_SEGMENTS - 1, true);
+  held.step(ARC_SEGMENTS, false);
+  held.clearHold();
+  held.showParts(7, 1);                          // the long push: the parts over the ring that has the dot
+  held.step(ARC_SEGMENTS_PER_UPDATE, true);
+  CHECK(picture() == parts);
+  for (int tip : {1, 34, 60, 205, ARC_SEGMENTS}) {   // in the lit part, in a faint one, on a gap, at the ends
+    showGauge(held, tip);
+    held.step(ARC_SEGMENTS, true);
+    CHECK(dotOnlyAt(tip));
+    held.showParts(7, 1);                        // the edit is over
+    held.step(ARC_SEGMENTS_PER_UPDATE, true);
+    CHECK(picture() == parts);
+  }
+  held.step(ARC_SEGMENTS_PER_UPDATE, false);
   CHECK(picture() == clear);
 }
 
@@ -156,10 +237,13 @@ static void testDot() {
   void (*const before)(int16_t, int16_t, uint16_t) = pixelSent();
   pixelSent() = countPixel;
   std::fill(frameBuffer, frameBuffer + 240 * 240, COLOR_BG);
-  growWithDot(1);
-  growWithDot(5);    // the old dot and the new one touch
-  growWithDot(12);   // they do not
-  dotOnlyOnWhatRuns();
+  for (bool hold : {false, true}) {
+    growWithDot(1, hold);
+    growWithDot(5, hold);    // the old dot and the new one touch
+    growWithDot(12, hold);   // they do not
+  }
+  glideWithDot();
+  dotGoesWithItsArc();
   pixelSent() = before;
 }
 

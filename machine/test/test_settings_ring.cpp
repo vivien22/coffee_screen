@@ -52,7 +52,8 @@ static void pass(ScreenRig &sc, int count = 1) {
 static const long RING_PIXELS_MAX = 8000, RING_WINDOWS_MAX = 620;
 static const long ROWS_PIXELS_MAX = 18000, ROWS_WINDOWS_MAX = 260;
 
-// The slices of the ring as the eye sees them, from the pixel in the middle of each: '#' lit, '-' faint, ' ' the background, '?' anything else
+// The slices of the ring as the eye sees them, from the pixel in the middle of each: '#' lit, '-' faint, ' ' the background, 'o' the cream of
+// the dot, '?' anything else
 static std::string ring() {
   static uint16_t faint = 0;
   if (faint == 0) {   // the look of the faint circle, taken from the circle itself
@@ -67,7 +68,7 @@ static std::string ring() {
   for (int k = 0; k < ARC_SEGMENTS; k++) {
     const double angle = (k + 0.5) * 2 * 3.14159265358979 / ARC_SEGMENTS, radius = ARC_OUTER_RADIUS - ARC_WIDTH / 2;
     const uint16_t pixel = frameBuffer[(int)floor(120 - radius * cos(angle)) * 240 + (int)floor(120 + radius * sin(angle))];
-    slices += pixel == COLOR_ICON ? '#' : pixel == faint ? '-' : pixel == COLOR_BG ? ' ' : '?';
+    slices += pixel == COLOR_ICON ? '#' : pixel == faint ? '-' : pixel == COLOR_BG ? ' ' : pixel == COLOR_TEXT ? 'o' : '?';
   }
   return slices;
 }
@@ -126,6 +127,27 @@ static int changed(const std::string &a, const std::string &b) {
 
 static std::string repeated(char c, int n) { return std::string(n, c); }
 
+// One arc from 12 o'clock over the faint circle, a progress arc or a gauge, with its dot at the tip (none on an empty ring). What the slices under
+// the edge of the dot look like: test_arc_progress
+static bool isArc(std::string shown, int lit) {
+  std::string wanted = repeated('#', lit) + repeated('-', ARC_SEGMENTS - lit);
+  if (ARC_DOT_SIZE > 0 && lit > 0) {
+    if (shown[lit - 1] != 'o' || shown[lit % ARC_SEGMENTS] != 'o') return false;
+    for (int k = 0; k < ARC_SEGMENTS; k++) {
+      if (arcDotCovers(lit, k)) shown[k] = wanted[k] = 'o';
+    }
+  }
+  return shown == wanted;
+}
+
+// Its slices, -1 if the ring is not such an arc
+static int arcLength() {
+  const std::string shown = ring();
+  for (int lit = 0; lit <= ARC_SEGMENTS; lit++) {
+    if (isArc(shown, lit)) return lit;
+  }
+  return -1;
+}
 
 // Long enough for the longest glide and for the fade of a part and of a row
 static void settle(ScreenRig &sc) { pass(sc, (NAVIGATION_SETTLE_MS + FADE_OUT_MS + FADE_IN_MS) / 5 + 5); }
@@ -163,7 +185,7 @@ int main() {
     sc.showSettingsGauge(part);
     settle(sc);
     const int lit = (int)floor((double)part * ARC_SEGMENTS / SETTINGS_GAUGE_FULL + 0.5);
-    CHECK(ring() == repeated('#', lit) + repeated('-', ARC_SEGMENTS - lit));
+    CHECK(isArc(ring(), lit));
   }
 
   // ---- the editor: how many parameters, the place of the selected one, by profile; CAL is one more, right after the volume
@@ -265,7 +287,7 @@ int main() {
     const std::vector<uint16_t> none = ringPixels();
     sc.showHoldArc(0.95f);
     pass(sc, 40);
-    CHECK(ring() == repeated('#', 228) + repeated('-', 12));
+    CHECK(isArc(ring(), 228));
     sc.clearHoldArc();
     sc.setSettingsMode(true);
     sc.showSettingsParts(7, 0);
@@ -287,11 +309,7 @@ int main() {
     pass(sc);
     CHECK(ringPixels() == none);
     pass(sc);
-    std::string progress = ring(), wanted = repeated('#', 9) + repeated('-', ARC_SEGMENTS - 9);
-    for (int k = 0; k < ARC_SEGMENTS; k++) {
-      if (ARC_DOT_SIZE > 0 && arcDotCovers(9, k)) progress[k] = wanted[k] = 'o';   // under the dot at the tip: test_arc_progress
-    }
-    CHECK(progress == wanted);
+    CHECK(isArc(ring(), 9));
   }
 
   // ---- a click: the new part is lit at once, the one that was left fades out, alone, its first step drawn before the new one is lit, and never in the pass of a frame of a row
@@ -360,7 +378,7 @@ int main() {
       }
     }
     settle(sc);
-    CHECK(ring().find('?') == std::string::npos);
+    CHECK(ring().find_first_of("?o") == std::string::npos);
 
     // back in the middle of a fade: that part is lit at once, and the other one is in its fade already
     const auto middleOf = [&](int part) { const int count = sc.editor.cycleCount(); return (2 * (part % count) + 1) * ARC_SEGMENTS / count / 2; };
@@ -398,7 +416,7 @@ int main() {
       sc.showSettingsRing(false);
       settle(sc);
       const std::string slices = ring();
-      CHECK(std::count(slices.begin(), slices.end(), '#') >= 32 && slices.find('?') == std::string::npos);
+      CHECK(std::count(slices.begin(), slices.end(), '#') >= 32 && slices.find_first_of("?o") == std::string::npos);
     }
     pixelSent() = nullptr;
     CHECK(partsLitTogether == 0 && partsWatched > 400);
@@ -407,8 +425,6 @@ int main() {
   // ---- the gauge: the faint circle at once and nothing lit when an edit starts, then up to the value in SETTINGS_RING_GLIDE_MS; the same time
   // for each change, from where it is, both ways, whatever the length of a pass
   {
-    const auto lit = [] { const std::string now = ring(); return (int)std::count(now.begin(), now.end(), '#'); };
-    const auto gauge = [](int slices) { return repeated('#', slices) + repeated('-', ARC_SEGMENTS - slices); };
     for (int passMs : {1, 5, 10}) {
       ScreenRig sc;
       ready(sc);
@@ -416,12 +432,13 @@ int main() {
       const auto go = [&](int target, unsigned long ms) {   // towards "target" slices, for that time at most; returns the time it took
         sc.showSettingsGauge(target * SETTINGS_GAUGE_FULL / ARC_SEGMENTS);
         const unsigned long start = t;
-        while (lit() != target && t - start < ms) {
-          const int before = lit();
+        for (int now = arcLength(); now != target && t - start < ms;) {
+          const int before = now;
           t += passMs;
           sc.update(t);
-          CHECK(ring() == gauge(lit()));   // one arc from 12 o'clock at any moment
-          CHECK(abs(lit() - before) <= ARC_SEGMENTS_PER_UPDATE && (lit() - before) * (target - before) >= 0);
+          now = arcLength();
+          CHECK(now >= 0);   // one arc from 12 o'clock at any moment, its dot at the tip
+          CHECK(abs(now - before) <= ARC_SEGMENTS_PER_UPDATE && (now - before) * (target - before) >= 0);
         }
         return (int)(t - start);
       };
@@ -432,14 +449,14 @@ int main() {
         pass(sc);
         sc.showSettingsGauge(target * SETTINGS_GAUGE_FULL / ARC_SEGMENTS);
         sc.update(t);
-        CHECK(ring() == gauge(0));
+        CHECK(arcLength() == 0);
         CHECK(onTime(go(target, 2000)));
       }
       CHECK(onTime(go(24, 2000)));
       CHECK(onTime(go(30, 2000)));
       CHECK(onTime(go(29, 2000)));
       go(210, 100);
-      const int middle = lit();
+      const int middle = arcLength();
       CHECK(abs(middle - 29 - 181 * 100 / (int)SETTINGS_RING_GLIDE_MS) <= 10);
       CHECK(onTime(go(24, 2000)));                    // turned back in the middle: from there
       t += 60000;
@@ -448,7 +465,7 @@ int main() {
       sc.showSettingsGauge(SETTINGS_GAUGE_FULL);
       t += 400;                                       // a very long pass in a glide: its share only
       sc.update(t);
-      CHECK(lit() == 120 + ARC_SEGMENTS_PER_UPDATE);
+      CHECK(arcLength() == 120 + ARC_SEGMENTS_PER_UPDATE);
     }
   }
 

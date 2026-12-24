@@ -196,7 +196,7 @@ Screen
   together; while the parameters are scrolled in the settings mode there is NO fade out: the row left goes back to its small size at once, THEN the row reached fades in, never before (the part of the ring that is left keeps its fade out). Every timing of `UiConfig.h` was validated by the user on the real screen: ask before changing one.
 - The progress arc moves from the start, does not stop during the wait of the pre-infusion and never goes back within an extraction
   (weighed: within a phase), whatever the estimate of the loss becomes; it is erased as soon as what ran
-  ends, with the cream dot at its tip (`ARC_DOT_SIZE`; none on the hold of the encoder nor in the settings mode). The ring must stay clear of everything (`eraseZone()` stops at its inner circle): everything stays 8 px from it, so within
+  ends, with the cream dot at its tip (`ARC_DOT_SIZE`; the same on the hold of the encoder and at the tip of the gauge of an edit, none on the parts of the navigation). The ring must stay clear of everything (`eraseZone()` stops at its inner circle): everything stays 8 px from it, so within
   104 px of the middle (`CONTENT_RADIUS`), without exception (decided by the user 2026-12-23); the graph of the result is cut there.
 - A window of the screen (`setAddrWindow()`) is always filled to its last pixel: after an unfinished one the board seems to lose the next (`unfinishedWindows()` in the tests).
 - The drop holds the level of the tank (the water that fills it, or a number: `waterlook`), nothing without the sensor. At 0 % it blinks as for the

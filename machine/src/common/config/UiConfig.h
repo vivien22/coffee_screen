@@ -80,7 +80,7 @@
 #define ARC_SEGMENTS             240
 #define ARC_SEGMENTS_PER_UPDATE  12
 // The dot at the tip of the progress arc (asked by the user 2026-12-24), in the cream of the digits: its diameter in px, at most the 8 px
-// of the ring; 0 = no dot, the arc alone. Not on the ring of the held encoder nor on the one of the settings mode.
+// of the ring; 0 = no dot, the arc alone. Also on the arc of the held encoder and on the gauge of the settings mode, not on its parts.
 #ifndef ARC_DOT_SIZE
 #define ARC_DOT_SIZE             7
 #endif

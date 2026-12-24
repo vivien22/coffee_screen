@@ -31,14 +31,14 @@ void ProgressRing::step(uint8_t most, bool settingsMode) {
   if (arcTarget_ > arcShown_) {   // the arc grows over the faint full circle, which comes with its first segments
     arcShown_ = (arcTarget_ - arcShown_ > most) ? arcShown_ + most : arcTarget_;
     drawChanges(false);
-  } else if (dotWanted() != dotShown_) {   // the ring goes from the hold to what runs, or back, without an erasure
-    drawChanges(false);
   }
 }
 
-// At the tip of the progress arc; the hold of the encoder is a gesture, not something that runs: it has none
-uint8_t ProgressRing::dotWanted() const {
-  return ARC_DOT_SIZE == 0 || holdArc_ || arcShown_ == 0 ? ARC_NO_DOT : arcShown_;
+// At the tip of whatever fills the ring from 12 o'clock: the progress arc (the hold of the encoder too), the gauge of an edit. None while
+// nothing is filled, nor on the parts of the navigation.
+uint8_t ProgressRing::dotWanted(bool settingsMode) const {
+  const uint8_t tip = !settingsMode ? arcShown_ : gauge_ ? gaugeSlices_ : 0;
+  return ARC_DOT_SIZE == 0 || tip == 0 ? ARC_NO_DOT : tip;
 }
 
 // The gauge goes to its value in SETTINGS_RING_GLIDE_MS, from where it was when the value changed
@@ -81,7 +81,7 @@ void ProgressRing::fadeLeftPart(uint8_t most) {
 // (unlitOnly: but those to be lit, which stay as they are until the next pass).
 void ProgressRing::drawChanges(bool settingsMode, bool unlitOnly) {
   ArcLook looks[ARC_SEGMENTS];
-  const uint8_t dot = settingsMode ? ARC_NO_DOT : dotWanted();
+  const uint8_t dot = dotWanted(settingsMode);
   const bool dotMoves = dot != dotShown_;
   bool changes = false;
   for (uint8_t slice = 0; slice < ARC_SEGMENTS; slice++) {
