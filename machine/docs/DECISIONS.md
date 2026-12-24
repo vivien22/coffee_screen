@@ -592,6 +592,9 @@ entries: add the new one and mark the old one superseded.
 - **2026-12-22 (review).** A console line longer than 31 characters is dropped WITH its tail, up to its newline (the tail was read
   as commands: an `o 1` in it opened the valve). The drop also ends 500 ms after the last character, because noise may never send
   a newline and the bridge sends `j`, `p` and `v` without one.
+- **2026-12-24, decided by the user.** What makes the machine or the scale act through the bridge (`/command`, `/send`, `/tare`) wants a
+  POST with the header `X-Coffee: 1`: before, any web page opened on the home Wi-Fi could start the pump with one link. Still no password
+  for the console (asked 2026-12-11). All the letters go by POST, also those that only read: no list of harmless letters to keep up to date.
 
 ## 8. Boiler regulation
 

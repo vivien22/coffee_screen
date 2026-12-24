@@ -17,6 +17,8 @@ repository esp32_bridge, archived), beside the machine in `machine/`. It is a Pl
 - Decided by the user 2026-12-24, do not change unasked: `/update` accepts EVERY image of the R4 that passes the checks in place, with or
   without `COFFEE_VERSION` (its version is then "unknown"), and a pending image is written when the R4 comes back even if a newer
   firmware was flashed from a PC meanwhile.
+- Decided by the user 2026-12-24: a route that makes the machine or the scale act begins with `actionAllowed()` (POST and the header
+  `X-Coffee: 1`, no password), never an `Access-Control-Allow` header. A new route is added to `test/test_action_request.cpp`.
 - The demo (`src/main.cpp`) prints on the serial line: keep it a thin layer on top of the library API.
 - Before telling that something works: build it (`pio run -e esp32s3`) and run `./test/run.sh`. It has not been run against a real
   Dot by the assistant: say so when it matters.
@@ -29,7 +31,7 @@ repository esp32_bridge, archived), beside the machine in `machine/`. It is a Pl
   weights to the R4, the tare on its line TARE, `/command` and `/state` for the phone app (README). `/command?c=...` accepts EVERY console line of the R4
   (asked by the user 2026-12-11: `b`, `d`, `e`, `c ...`, ...): those of the app and `p` keep their end marker (kinds 1 to 3), any other printable
   line is kind 4, answered when the R4 has been quiet for 400 ms (`commandKind`). The console of `/status` does NOT use it (2026-12-11, asked by the user: a test like `c filter` has silences): it
-  sends with `/send?c=` (answers at once) and follows `/console?since=N` (the last 16 KB the R4 said, in a ring with a count of the bytes; the
+  sends with `POST /send?c=` (answers at once) and follows `/console?since=N` (the last 16 KB the R4 said, in a ring with a count of the bytes; the
   answer carries `X-Next`, the position to ask next, and `X-Lost`), every 400 ms. R4 update by DFU over the Wi-Fi (POST /update),
   VALIDATED on the machine 2026-12-08 (twice, ~8 s, settings kept). The bootloader 2341:0374 has two alternate settings (CodeFlash,
   DataFlash): its DFU functional descriptor follows the second. The write order (first page last, bootloader restarted before a retry, `updateR4()`)

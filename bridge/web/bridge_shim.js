@@ -3,6 +3,7 @@
 // (tools/embed_page.py).
 (function () {
   const TEXT_KEY = "bridge-journal", TIME_KEY = "bridge-journal-time";
+  const ACTION = { method: "POST", headers: { "X-Coffee": "1" } };   // what the bridge wants of a request that acts (ActionRequest.h)
   const POLL_MS = 500, POLL_FAILURES_MAX = 6;
   let timer = null, session = 0, failures = 0;
 
@@ -11,7 +12,7 @@
   // A console command of the machine: its text, or the reason of the bridge as an error. copyTime: null for an answer of the machine,
   // the time of the read (ms, 0 if unknown) when the bridge answers with the journal it kept.
   async function exchange(text) {
-    const answer = await fetch("/command?c=" + encodeURIComponent(text), { cache: "no-store" });
+    const answer = await fetch("/command?c=" + encodeURIComponent(text), { ...ACTION, cache: "no-store" });
     const body = await answer.text();
     if (!answer.ok) throw new Error(body.trim() || "the bridge answered " + answer.status);
     const kept = answer.headers.get("X-Journal-Time");
@@ -72,7 +73,7 @@
     settings(slot) { settingsCommand(/^[0-8]$/.test(slot) ? "s @" + slot : "s"); },
     set(name, value) { settingsCommand("s " + name + " " + value); },
     heat() { command("h").then((body) => heatReceived(body), () => heatReceived("")); },
-    tare() { fetch("/tare", { method: "POST", redirect: "manual" }).catch(() => {}); },
+    tare() { fetch("/tare", { ...ACTION, redirect: "manual" }).catch(() => {}); },
     savedText() { return stored(TEXT_KEY) || ""; },
     savedTime() { return Number(stored(TIME_KEY)) || 0; }
   };

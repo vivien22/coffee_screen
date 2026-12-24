@@ -4,7 +4,8 @@
 // - Wi-Fi: http://coffee-screen.local shows the journal page of coffee_screen (curves, settings, weight, tare), /status the state of
 //   the bridge. Updates over the Wi-Fi too (env esp32s3_bridge_ota): the only USB port is taken by the R4.
 // - The phone app (app/ in this repository) talks to the R4 through it when the R4 is not plugged into the phone:
-//   /command?c=... (the console commands j, s and p, answered with the text of the R4), /state (JSON), POST /tare.
+//   POST /command?c=... (the console commands j, s and p, answered with the text of the R4), /state (JSON), POST /tare.
+//   What makes something act wants a POST with the header X-Coffee: 1 (ActionRequest.h).
 // - The last complete journal read from the R4 is kept (PSRAM and flash): when the R4 is off or silent, j is answered with that copy,
 //   marked by the header X-Journal-Time. The bridge reads it by itself when the R4 connects and on its line NEWSHOT (a line of the
 //   journal was written), so that the copy has the last curves.
@@ -36,6 +37,7 @@
 
 #include <EventLog.h>
 
+#include "ActionRequest.h"
 #include "CommandKind.h"
 #include "JournalReads.h"
 #include "ListAnswer.h"
@@ -813,9 +815,25 @@ static void refreshJournal() {
   }
 }
 
-// /send?c=line : sends one console line to the R4 and answers at once (200 "sent", 400 refused, 503 without the R4). What the R4 says
+// For the handler of a route that makes the machine or the scale act: answers itself when it says no
+static bool actionAllowed() {
+  const int refusal = actionRefusal(web.method() == HTTP_POST, web.header(ACTION_HEADER).c_str());
+  if (refusal == 0) {
+    return true;
+  }
+  if (refusal == 405) {
+    web.sendHeader("Allow", "POST");
+  }
+  web.send(refusal, "text/plain", "Use POST with the header X-Coffee: 1 (an old page or app: reload or update it).\n");
+  return false;
+}
+
+// POST /send?c=line : sends one console line to the R4 and answers at once (200 "sent", 400 refused, 503 without the R4). What the R4 says
 // is read from /console. The same lines as /command accept (commandKind), but nothing is awaited: a test may last minutes.
 static void handleSend() {
+  if (!actionAllowed()) {
+    return;
+  }
   const String command = web.arg("c");
   if (command.length() >= 40 || commandKind(command.c_str()) == 0) {
     web.send(400, "text/plain", "Not a console line: one printable line of 1 to 39 characters.\n");
@@ -924,7 +942,7 @@ static void handleStatus() {
     page += (unsigned long)weightsFailed;
     page += F(")");
   }
-  page += F("</p><form method=post action=/tare><button>Tare</button></form>"
+  page += F("</p><p><button onclick=\"fetch('/tare',{method:'POST',headers:{'X-Coffee':'1'},redirect:'manual'}).then(function(){location.reload();})\">Tare</button></p>"
             "<p>Wi-Fi ");
   page += WiFi.RSSI();
   page += F(" dBm<br>Bridge version " BRIDGE_VERSION ", built " __DATE__ " " __TIME__ "<br>Free memory ");
@@ -959,7 +977,7 @@ static void handleStatus() {
             ".catch(function(x){}).then(function(){busy=false;});}"
             "setInterval(poll,400);poll();"
             "cf.onsubmit=function(e){e.preventDefault();var c=ci.value.trim();if(!c)return;h.push(c);k=h.length;ci.value='';add('> '+c+'\\n');"
-            "fetch('/send?c='+encodeURIComponent(c)).then(function(r){if(r.status!=200)return r.text().then(function(t){add('['+r.status+'] '+t);});})"
+            "fetch('/send?c='+encodeURIComponent(c),{method:'POST',headers:{'X-Coffee':'1'}}).then(function(r){if(r.status!=200)return r.text().then(function(t){add('['+r.status+'] '+t);});})"
             ".catch(function(x){add('[no answer from the bridge]\\n');});};"
             "ci.onkeydown=function(e){if(e.key=='ArrowUp'&&k>0){k--;ci.value=h[k];e.preventDefault();}"
             "else if(e.key=='ArrowDown'&&k<h.length){k++;ci.value=h[k]||'';e.preventDefault();}};"
@@ -1041,6 +1059,7 @@ static void handleUpdateUpload() {
   } else if (upload.status == UPLOAD_FILE_END) {
     imageComplete = true;
   } else if (upload.status == UPLOAD_FILE_ABORTED) {
+    web.spendNonce();   // the handler that spends it is not called for a cut upload
     receivedLength = 0;
     imageComplete = false;
   } else if (upload.status == UPLOAD_FILE_WRITE) {
@@ -1225,6 +1244,7 @@ static void handleAppUpload() {
     }
     appComplete = true;
   } else if (upload.status == UPLOAD_FILE_ABORTED) {
+    web.spendNonce();   // the handler that spends it is not called for a cut upload
     if (appUpload) {
       appUpload.close();
     }
@@ -1292,8 +1312,11 @@ static void handleAppDownload() {
   file.close();
 }
 
-// 303: the tare is ASKED (the scale task sends it); 503: the scale is not connected
+// POST /tare. 303: the tare is ASKED (the scale task sends it); 503: the scale is not connected
 static void handleTare() {
+  if (!actionAllowed()) {
+    return;
+  }
   const bool done = dot.isConnected();
   if (done) {
     tareAsked = true;   // sent by the scale task
@@ -1306,8 +1329,11 @@ static void handleJournal() {
   exchange("j", 1);
 }
 
-// /command?c=s%20@2 : a console command of the phone app, answered with the text of the R4
+// POST /command?c=s%20@2 : a console command of the phone app, answered with the text of the R4
 static void handleCommand() {
+  if (!actionAllowed()) {
+    return;
+  }
   const String command = web.arg("c");
   const int kind = command.length() < 40 ? commandKind(command.c_str()) : 0;
   if (kind == 0) {
@@ -1799,13 +1825,13 @@ void setup() {
   web.on("/state", handleState);
   web.on("/log", handleLog);
   web.on("/memory", handleMemory);
-  web.on("/tare", HTTP_POST, handleTare);
+  web.on("/tare", handleTare);
   web.on("/update", HTTP_POST, handleUpdate, handleUpdateUpload);
   web.on("/update/cancel", HTTP_POST, handleUpdateCancel);
   web.on("/app", HTTP_POST, handleApp, handleAppUpload);
   web.on("/app.apk", HTTP_GET, handleAppDownload);
-  static const char *headers[] = {"Content-Type"};   // the core keeps only the headers asked for (isMultipart())
-  web.collectHeaders(headers, 1);
+  static const char *headers[] = {"Content-Type", ACTION_HEADER};   // the core keeps only the headers asked for
+  web.collectHeaders(headers, 2);
   web.begin();
 
   // Above the priority of loop() (1): the core reads the empty lines without ever sleeping

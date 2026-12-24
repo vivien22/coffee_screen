@@ -508,7 +508,7 @@ with the pump off). The next line gives the longest time of each task of the loo
 the graph of the result alone, a part of `screen` (without the erasing of the ring, nor the other rows); `ring` is the ring around the screen alone, in the same way (progress arc, settings mode). To read it after a coffee: `p`
 once before the coffee (it starts the maxima again), the coffee, then `p` ONCE when the last drops are counted (2 s after the stop, 5 s
 with the scale): `graph` is the longest of its drawings, the whole graph at the stop (the steps of its tail are short). `recall` is the longest reading of the data flash for the [past coffees](#the-past-coffees)
-(its second number stays 0.0: never with the pump on), and their drawings count in `graph`: `p`, one turn to the left, `p` gives those of a recall. Through the bridge: `/send?c=p` may end at the line `PERF`; the line `TASKS`
+(its second number stays 0.0: never with the pump on), and their drawings count in `graph`: `p`, one turn to the left, `p` gives those of a recall. Through the bridge: `POST /command?c=p` may end at the line `PERF`; the line `TASKS`
 is then in `/console?since=0`, the last one. The line after it says what the stack and the heap have used of the RAM since the start
 (`src/hw/platform/MemoryUse.h`; `p` does not start it again, only a reboot does):
 `STACK used 2480 B (reserved 1024) | heap 700 B (max 2100, reserved 8192) | free between 6868 B` (the figures are an example). **`free between`
@@ -777,7 +777,7 @@ the bridge, the machine switched on and at rest, from the folder `machine/`:
 
 1. `python tools/mapping/flash_backup.py save <folder>`: the settings, the learned values and the journal as text, in case of need.
 2. `pio run -e flash_image`, then
-   `curl -u admin:<OTA password> -F firmware=@.pio/build/flash_image/firmware.bin http://coffee-screen.local/update`. When `/state` says that the R4
+   `curl --anyauth -u admin:<OTA password> -F firmware=@.pio/build/flash_image/firmware.bin http://coffee-screen.local/update`. When `/state` says that the R4
    runs `flash_image`, the screen shows nothing useful and the buttons do nothing: that is expected.
 3. `python tools/mapping/flash_image.py save old.bin`: the 8192 bytes, each block checked by its CRC. **Keep that file.**
 4. `python tools/mapping/journal_migrate.py old.bin new.bin`: says which entries it kept; refuses what is not the old layout.
