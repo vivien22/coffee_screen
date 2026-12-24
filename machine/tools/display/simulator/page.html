@@ -38,7 +38,7 @@
   <div class="row"><span>Start / stop</span> <button data-hold="start">push</button></div>
   <div class="row"><span>Steam switch</span> <button id="steam">steam</button></div>
   <div class="row"><span>Around it</span>
-    <button id="scale">scale</button><button id="water">water</button>
+    <button id="scale">scale</button><button id="cup">cup on it</button><button id="water">water</button>
     <button data-do="boiler 98">boiler hot</button><button data-do="boiler 21">cold</button></div>
   <div class="row"><span>Tank sensor</span>
     <button data-do="tank -1">none</button><button data-do="tank 72">72 %</button><button data-do="tank 0">empty</button></div>
@@ -112,6 +112,7 @@ element("ask").onsubmit = event => {
   element("line").value = "";
 };
 element("scale").onclick = () => ask(state.scale ? "scale off" : "scale on");
+element("cup").onclick = () => ask(state.cup ? "cup off" : "cup on");
 element("water").onclick = () => ask(state.water ? "water off" : "water on");
 element("cost").onclick = () => ask(state.cost ? "cost off" : "cost on");
 addEventListener("pointerup", releaseAll);
@@ -220,7 +221,7 @@ function show() {
   // The PWM is a quantity of light, the colors of the page are not (gamma 2.2)
   screen.style.filter = `brightness(${Math.pow(state.backlight / 255, 1 / 2.2)})`;
   element("steam").classList.toggle("on", !!state.steam);
-  for (const name of ["scale", "water", "cost"]) { element(name).classList.toggle("on", !!state[name]); }
+  for (const name of ["scale", "cup", "water", "cost"]) { element(name).classList.toggle("on", !!state[name]); }
   document.querySelectorAll("[data-speed]").forEach(button => button.classList.toggle("on", !state.paused && +button.dataset.speed === state.speed));
   element("pause").classList.toggle("on", !!state.paused);
   element("plant").textContent = state.plant;

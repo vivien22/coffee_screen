@@ -235,7 +235,7 @@ static std::string quoted(const std::string &text) {
 static std::string stateText() {
   std::ostringstream json;
   json << "{\"ms\":" << stubNow << ",\"backlight\":" << stubPins[PIN_TFT_BL] << ",\"steam\":" << steamSwitchClosed()
-       << ",\"scale\":" << plantScale() << ",\"water\":" << plantWater() << ",\"plant\":" << quoted(plantText())
+       << ",\"scale\":" << plantScale() << ",\"cup\":" << plantCup() << ",\"water\":" << plantWater() << ",\"plant\":" << quoted(plantText())
        << ",\"tank\":" << plantTank() << ",\"speed\":" << boardSpeed() << ",\"paused\":" << boardPaused() << ",\"console\":" << quoted(consoleText)
        << ",\"replay\":" << quoted(replayResult())
        << ",\"passes\":" << passCount() << ",\"longest\":" << longestOfTheSecond() / 1000 << ",\"cost\":" << passCostOn()
@@ -298,6 +298,7 @@ static HttpReply answerJournals(const std::string &path, const std::string &body
 // What the page asks for, one thing in words: a gesture (gestures.h), or
 //   console <line>     to the serial console of the machine (console/SerialConsole.h): "s volume 36" sets the volume
 //   scale on|off       the scale is there, or gone
+//   cup on|off         an empty cup is put on the scale, or the cup is taken with its coffee
 //   water on|off       the pump finds water, or not
 //   boiler <celsius>   the boiler is at that temperature now
 //   probe <celsius>    the probe stays at that one, whatever the heater does (0: it follows the boiler again)
@@ -330,6 +331,10 @@ static bool obey(const std::string &words) {
   }
   if (what == "scale") {
     plantSetScale(value == "on");
+    return true;
+  }
+  if (what == "cup") {
+    plantSetCup(value == "on");
     return true;
   }
   if (what == "water") {

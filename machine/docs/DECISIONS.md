@@ -40,7 +40,7 @@ entries: add the new one and mark the old one superseded.
   navigation on the same parameter (CAL: back on the volume). It replaced "select button = next parameter" and the entry that blinked
   the row.
 - **2026-12-08, asked by the user.** While the encoder is held, the progress ring fills over `LONG_PUSH_MS`, shown after 150 ms of
-  hold (`ENCODER_HOLD_ARC_AFTER_MS`), only when nothing runs.
+  hold (`ENCODER_HOLD_ARC_AFTER_MS`), only when nothing runs. (Its start: superseded on 2026-12-24, end of this section.)
 - **2026-12-08, asked by the user** (after the encoder filter proved good). (The full ring: superseded on 2026-12-23, below.) The whole ring stays lit while in the settings mode
   (the visual confirmation of the entry that was missing), and a SHORT push of the encoder leaves the mode, like the long one.
   Outside the mode a short push does not enter it.
@@ -153,6 +153,8 @@ entries: add the new one and mark the old one superseded.
 - **2026-12-23, noted by an agent, confirmed by a test: the same flash between two parameters of the SAME row.** The screen has no frame
   buffer: the parameter left, finished at full brightness, was really sent to it, for the few milliseconds before the first frame of the next
   one came over it. A turn now drops its fade too, whatever the row. `test_fade` reads the pixels sent within each pass, not only its end.
+- **2026-12-24, asked by the user** (seen on the simulator). The arc of the held encoder starts EMPTY when it appears, 150 ms after the press, and
+  is full when the long push fires. It counted from the press, so it appeared with a fifth of the circle filled. No timing changes.
 
 ## 2. Profiles and the profile screen
 

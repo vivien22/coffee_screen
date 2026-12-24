@@ -42,7 +42,8 @@ coffees stay from one run to the next, in a file of the temporary folder; "resta
 | steam switch | `T` |
 | | `P` pause, `.` next pass that draws, `,` one pass |
 
-The buttons also put the scale and the water on or off, heat or cool the boiler at once, choose the level of the tank, run
+The buttons also put the scale and the water on or off, take the cup with its coffee off the scale or put an empty one there ("cup on it":
+while the scale is on, the screen shows its weight, so a coffee left on it stays shown; a push of the encoder tares), heat or cool the boiler at once, choose the level of the tank, run
 a whole coffee, slow the time down to a tenth or speed it up ten times. "3 past coffees" makes three at once, for the recall.
 The line at the bottom is the console of the machine: the same letters as over USB (`p`, `v`, `s volume 40`...).
 
