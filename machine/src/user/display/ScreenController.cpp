@@ -1135,6 +1135,9 @@ bool ScreenController::animating() const {
   if (backlight_.phase() != BacklightFade::STEADY && !(screenOff_ && backlight_.level() == 0)) {
     return true;   // the backlight fades at a big change of the screen (switched off in standby: once dark it stays at the end of its fade out)
   }
+  if (page() == PAGE_STANDBY) {
+    return false;   // nothing is drawn over the picture: what changed meanwhile (a roll asked for) comes with the screen, at the wake-up
+  }
   if (profile_.fading() || (profileScreen_ && profile_.moving())) {
     return true;   // the name of the profile screen is awaited or fades in, its number rolls
   }

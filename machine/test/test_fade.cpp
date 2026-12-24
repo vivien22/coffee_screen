@@ -742,6 +742,22 @@ int main() {
     CHECK(snapshot() == rest);
   }
 
+  // The standby: a value that changes behind the picture (the last drops) animates nothing, or the data flash would wait for the wake-up
+  {
+    ScreenRig sc; ready(sc);
+    sc.showExtractionStarted();
+    sc.showExtractionProgress(300, 27);
+    run(sc, TOTAL + 400);
+    sc.enterStandby();
+    run(sc, 1000);
+    sc.showExtractionProgress(312, 28);
+    run(sc, 1000);
+    CHECK(!sc.animating());
+    sc.leaveStandby();
+    run(sc, 1000);
+    CHECK(!sc.animating());
+  }
+
   // The pre-infusion counts down in tenths while its row fades in: a new number in every frame. "PRE" and "ml" do not blink: nothing is erased
   // before it is drawn, but in the frame where the number gets shorter (10.0 -> 9.9) and both move. The row ends as a fresh drawing of it.
   for (int from : {80, 105}) {
