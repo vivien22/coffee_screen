@@ -72,7 +72,7 @@ def convert_pump(pump, where, before):
     if held and not holds_pressure(before):
         raise ValueError(f"{where}: a flow of -1 holds the flow of the phase before, which must be a phase that regulates a pressure")
     if (flow < 0 and not held) or pressure < 0 or pressure > 11:
-        raise ValueError(f"{where}: flow {flow} / pressure {pressure} out of range (pressure 0..11 bar, the safety is at 11)")
+        raise ValueError(f"{where}: flow {flow} / pressure {pressure} out of range (pressure 0..11 bar: the safety stops the machine at 12)")
     if held:
         return f"{{ PROFILE_PUMP_HELD_FLOW, 0, 0.0f, {number(pressure)} }}"
     if target == "flow":
