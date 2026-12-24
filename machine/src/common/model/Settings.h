@@ -30,6 +30,8 @@ struct Settings {
   float loss;                // ml, water that does not end in the cup (puck, backflush), see Config.h
   int16_t steamingTemperature;   // degrees C (SteamingTemp: the setpoint of the steaming mode)
   int16_t flowLimit;             // tenths of ml/s, the flow limit of the main extraction, 0 = off (see pump/FlowLimit.h)
+  int16_t pressureBar;           // bar, the pressure the main extraction holds, for the profile that lets it be chosen
+                                 // (ShotProfile::takesPressure(): "Flat 6 bar"). One value for the machine, stored with timeSeconds.
   int16_t warm;                  // ml, water of the warm up of the cup (long push of the select button)
   int16_t profile;               // the profile chosen by turning the encoder at rest (model/ShotProfile.h, profileAt()), the place in the menu
 
@@ -51,9 +53,6 @@ struct Settings {
   int16_t waterLook;             // WaterLook: the drop that fills, or the percentage in it
 
   int16_t timeSeconds;           // s, the duration of the "Time" profile (set on the machine, stored apart: TIME_SECONDS_ADDRESS)
-
-  int16_t pressureBar;           // bar, the pressure the main extraction holds, for the profile that lets it be chosen
-                                 // (ShotProfile::takesPressure(): "Flat 6 bar"). One value for the machine, stored with timeSeconds.
 
   ProfileValues stored[PROFILE_SLOTS];   // those of the other profiles, by slot (the one of the chosen profile is stale)
 
