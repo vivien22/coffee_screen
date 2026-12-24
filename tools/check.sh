@@ -77,7 +77,7 @@ versions() {
 
 if [ "$1" = versions ]; then versions; exit 0; fi
 
-# ==== the checks. Each step is a function that reports in one or two lines; they run as four jobs at the same time (the steps that
+# ==== the checks. Each step is a function that reports in one or two lines; they run as five jobs at the same time (the steps that
 # would disturb each other are in the same job, one after the other) and the lines are shown at the end, in the order of the steps.
 # - the host tests copy machine/src when they start, cppcheck reads it, and the builds of the machine may rewrite its generated version
 #   header: the builds come after cppcheck, in the same job, so that nobody reads that header while it is written;
@@ -154,6 +154,17 @@ step_bridge() {
   "$PIO" run -e esp32s3_bridge >"$LOG/bridge_build.log" 2>&1 && echo "ok   bridge build" || fail "bridge build" "$LOG/bridge_build.log" "error" 10
 }
 
+step_screens() {
+  cd "$ROOT/machine" || exit 1
+  # 6. the screens of the simulator (the real firmware code on the PC) against the images of docs/images, and its replays of the journal.
+  # On a port of its own: a simulator the user looks at keeps the usual one.
+  if PORT=${SCREENS_PORT:-8239} sh tools/display/simulator.sh --check >"$LOG/screens.log" 2>&1; then
+    echo "ok   simulator screens ($(grep -c "^ok" "$LOG/screens.log") checks)"
+  else
+    fail "simulator screens" "$LOG/screens.log" "FAIL|rror" 10
+  fi
+}
+
 ( status=0; step_tests; exit $status ) >"$LOG/step1.out" 2>&1 &
 job1=$!
 ( status=0; step_cppcheck >"$LOG/step3.out" 2>&1; step_builds >"$LOG/step2.out" 2>&1; exit $status ) &
@@ -162,8 +173,10 @@ job2=$!
 job3=$!
 ( status=0; step_bridge; exit $status ) >"$LOG/step5.out" 2>&1 &
 job4=$!
-for job in $job1 $job2 $job3 $job4; do wait $job || status=1; done
-cat "$LOG/step1.out" "$LOG/step2.out" "$LOG/step3.out" "$LOG/step4.out" "$LOG/step5.out"
+( status=0; step_screens; exit $status ) >"$LOG/step6.out" 2>&1 &
+job5=$!
+for job in $job1 $job2 $job3 $job4 $job5; do wait $job || status=1; done
+cat "$LOG/step1.out" "$LOG/step2.out" "$LOG/step3.out" "$LOG/step4.out" "$LOG/step6.out" "$LOG/step5.out"
 
 cd "$ROOT" || exit 1
 [ "$1" = app ] || [ "$1" = deploy ] || exit $status
