@@ -430,7 +430,7 @@ the profile in use at the top of the screen, which comes back when they go. The 
   the flush, a long push of the encoder opens the settings mode, the steam switch the steaming mode. Settings changed from the phone
   close it too.
 - The list: the extractions of the [journal](#the-journal-of-the-last-extractions) that **went to their end**: the target reached (reason `TARGET`), or the
-  last phase of the profile over (`TIMER`: the 45 s of the last one of "Adaptive"), whose
+  last phase of the profile over (`TIMER`: the 80 s of the last one of "Adaptive"), whose
   pressure curve is still in the data flash, of 10 s or more (`PAST_COFFEE_MIN_SECONDS`), whatever the profile. Without any, a turn to
   the left does nothing.
 - The others (stopped by the button, no water, maximum time, dimmer, overpressure) are skipped as if they were not there, so the
@@ -1307,12 +1307,12 @@ reaches it), output on **A7**.
 
 - **The profiles built in** are the JSON files of `docs/profiles/` (GaggiMate format) converted by `tools/profile_to_header.py` into
   `src/common/model/Profiles.h`: `current_auto.json` (the AUTO extraction as before, short name "Ascaso") then `adaptive.json` ("Adaptive": a fill at
-  5 ml/s until 1.2 bar, a soak at 2 ml/s until 3.5 bar, a ramp to 9 bar in 3 s from the pressure measured, a hold, then 2.2 ml/s limited
-  at 9 bar until the volume). Then `manual.json` ("Manual"), `time.json` ("Time"), see below, `constant_flow.json` ("Const Flow"), `bloom.json` ("Bloom") and `flat.json` ("Flat").
+  5 ml/s until 1.2 bar, a soak at 2 ml/s until 3.5 bar, a ramp to 9 bar in 3 s from the pressure measured, a hold, then the flow through
+  the puck at the end of that hold, limited at 9 bar, until the volume: see "A held flow" below). Then `manual.json` ("Manual"), `time.json` ("Time"), see below, `constant_flow.json` ("Const Flow"), `bloom.json` ("Bloom") and `flat.json` ("Flat").
 - **What the menu holds** (2026-12-08): the profiles in **alphabetical order** of their short names (sorted by
   `tools/profile_to_header.py`), **only those the machine can run**. Each profile knows the sensors it needs from what its phases do
   (`ShotProfile::requiredSensors()`): the pressure transducer for a pressure pump, limit or target; the Out flow sensor for a constant
-  flow. The Out sensor is always there; the transducer is fitted or not in `Config.h` (`PRESSURE_SENSOR`): without the transducer "Adaptive" is not in the
+  or a held flow. The Out sensor is always there; the transducer is fitted or not in `Config.h` (`PRESSURE_SENSOR`): without the transducer "Adaptive" is not in the
   menu, and comes back by itself with it. The scale never changes the menu (it comes and goes during the day). A chosen profile that
   leaves the menu gives way to "Ascaso"; the lines of the journal keep its name. Test `test_profile_menu`.
 - **Data flash** (2026-12-08): it never holds a place in the menu but the
@@ -1333,6 +1333,22 @@ reaches it), output on **A7**.
   flow held is at least 0.5 ml/s (`FLOW_LIMIT_MIN_TENTHS`) and "Const Flow" has no flow limit to set (2026-12-08): it manages its flow by itself. The level never goes under
   `FLOW_LIMIT_MIN_LEVEL` (42 %, see below). Its stop delay is its own (slot 4). The times and the 85 % are FIRST GUESSES (the jump to 85 % is not tried yet).
   Test `test_constant_flow`.
+- **A held flow** (`"flow": -1`, 2026-12-24, decided by the user; the last phase of "Adaptive"): the phase holds the flow through the puck,
+  **In - Out**, that the phase before had at its end. That one must regulate a pressure (the converter refuses -1 anywhere else). While it runs
+  its pressure and In - Out go through a low-pass filter of 1 s (`pump/HoldMeasure.h`), which says the same as a mean over 2 s. Then
+  (`PumpController::takeMeasuredFlow()`):
+  - **the pressure was held** (at most `HELD_FLOW_PRESSURE_MARGIN_BAR`, 0.5 bar, under its setpoint: 8.5 bar for 9): In - Out is held by the
+    loop of the flow limit, from the level the pump has but 85 % at most (`HELD_FLOW_START_LEVEL`). 0.5 ml/s at least
+    (`HELD_FLOW_MIN_ML_PER_S`), no upper limit. As the puck erodes the pressure falls and the flow stays (a little over the value held while the
+    puck gives way: the loop follows);
+  - **it was not** (a coarse grind, a pressure that cannot be trusted, a pause for lack of water during that phase): `HELD_FLOW_DEFAULT_ML_PER_S`,
+    2.2 ml/s of the PUMP (In), as a plain flow.
+
+  The `pressure` of the phase stays a ceiling; a pause during the phase keeps the flow it had taken; a transition has no effect. An imported
+  GaggiMate profile therefore holds the flow of the puck here, not the one of the pump. The console says once what was taken (the journal
+  does not keep it): `HELD FLOW 0.75 ml/s In - Out | measured 0.75 ml/s at 8.8 bar, 8.5 needed`, or
+  `HELD FLOW 2.20 ml/s In (default) | measured 2.40 ml/s at 7.1 bar, 8.5 needed` (`| paused` at its end after a pause). Tests
+  `test_held_flow`, `test_pump_controller`. Not tried with coffee yet.
 - **"Bloom"** (2026-12-08, for light roasts): a gentle pre-infusion (pump at 50 % until 10 ml, 30 s at most), a soak of **30 s** with the
   valve open, then the pump at 100 % up to the volume of the menu. Like every profile it keeps its own values, set on the
   machine and on the phone; those of `bloom.json` are their defaults. Not tried with coffee yet.
@@ -1374,7 +1390,7 @@ reaches it), output on **A7**.
   PID `PRESSURE_KP/KI/KD`, every `PRESSURE_CONTROL_PERIOD_MS`, a new level for the dimmer at most every `PUMP_LEVEL_HOLD_MS` because
   each write is read back; the drive 0..100 % is mapped to the levels `PUMP_START_LEVEL`..100, the pump does not pump below about
   50 %). `pump.target = "flow"` uses the flow limit of the extraction (window of 1 s, the In sensor), with the `pressure` of the JSON as a
-  ceiling. Transitions instant, linear and the eases, adaptive (from the value measured) or from the previous setpoint, as GaggiMate.
+  ceiling; -1 is a held flow (above). Transitions instant, linear and the eases, adaptive (from the value measured) or from the previous setpoint, as GaggiMate.
   **All the gains are first guesses on a simulation**: the calibration below gives measured ones.
 - **Targets:** `pressure` and `flow` (judged after `PROFILE_TARGET_SETTLE_MS` = 1 s in the phase), `volumetric` (the menu volume),
   `pumped`, and the phase durations. Without a pressure that can be trusted (no transducer, fault) the pressure targets are never
@@ -1739,6 +1755,7 @@ src/
       PumpController         the pump (SSR and level) and the valve relay, the overpressure lock, the regulation
       PressureControl        the level of the pump that holds a pressure (pure logic)
       PressureCalibration    the calibration of the pressure from the console (pure logic)
+      HoldMeasure            the pressure and the flow a phase ends with, for a held flow (pure logic)
       FlowLimit              the flow limit of the main extraction: the level of the pump (pure logic)
     storage/
       SettingsStore          the settings and the learned values in the data flash: layout, addresses, validation of what is read back

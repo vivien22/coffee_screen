@@ -35,6 +35,9 @@ The R4 has no JSON parser: the converter writes C++ tables, and `test/run.sh` ch
   `ease-in-out`; `adaptive` = from the measured value), pump, targets.
 - **Pump:** a level (%), or `flow` (with a pressure limit) or `pressure` (with a flow limit). `constant-flow` is not GaggiMate: it
   measures the flow through the puck, then keeps it from climbing above it.
+- **A flow of -1** ("maintain flow" of GaggiMate): holds the flow the phase before ended with. Accepted only right after a phase whose pump
+  regulates a `pressure`. Here it is the flow through the puck (In - Out), on a GaggiMate the one of the pump; if the pressure was
+  not held, 2.2 ml/s of the pump instead (`PumpController::takeMeasuredFlow()`). A pressure of -1 is refused.
 - **Targets:** `pumped` (In - Out since the start of the phase), `volumetric` (in the cup), `pressure`, `flow`, each `gte` or `lte`.
 - **Keys that are not GaggiMate:** `slot`, `menu`.
 - **Ignored:** the `temperature` of the profile and of its phases, and the keys that start with `_`.
@@ -73,7 +76,7 @@ The profile screen (a turn of the encoder to the right at rest) shows the short 
 menu is `PROFILE_LIST`, in alphabetical order of the short names, without the profiles marked `"utility": true`.
 
 A profile needs the sensors its phases use (`ShotProfile::requiredSensors()`, nothing to declare): `PROFILE_SENSOR_PRESSURE` for a
-pressure pump, limit or target, `PROFILE_SENSOR_FLOW_OUT` for a constant flow. The Out sensor is always fitted; the transducer is
+pressure pump, limit or target, `PROFILE_SENSOR_FLOW_OUT` for a constant or a held flow. The Out sensor is always fitted; the transducer is
 declared by `PRESSURE_SENSOR`. A profile whose sensors are not all fitted is not in the menu. The scale is not a required sensor.
 
 ## The source of the cup volume

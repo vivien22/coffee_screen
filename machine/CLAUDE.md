@@ -174,6 +174,8 @@ Extraction
 - The pump stops BEFORE the target and the stop delay is learned after every extraction that ends in the main phase: do not remove
   the learning. No exception for a flow limit: one delay per
   profile, that follows the settings in use (decided by the user 2026-12-23).
+- The last phase of "Adaptive" (`"flow": -1`) holds the flow through the puck (In - Out) at the end of the hold at 9 bar, 0.5 ml/s at least and
+  without an upper limit; if the 9 bar were not held (more than 0.5 bar under), 2.2 ml/s of the pump. 80 s at most.
 - No water in an AUTO / profile extraction PAUSES it (valve as it was; the start button resumes); MANUAL and the warm up stop in
   error. A pump held at 0 by its own regulation is not "no water".
 - An "Auto" pre-infusion that reaches its timeout goes on to the main phase; such an extraction and a paused one offer no CAL and

@@ -321,7 +321,7 @@ Facts about the code as it stands, what the target board changes, then a propose
 
 - `storage/Flash` is the only file that includes `<EEPROM.h>`, reads included: another storage changes this module only;
 - board specific code is only in `platform/`;
-- the modules of pure logic (`BoilerControl`, `PressureFilter`, `PressureControl`, `FlowLimit`, `PuckResistance`, `NoFlowWatch`, `PhaseSetpoint`, `OnDemandWater`, `PhaseProgress`, `FirstDrop`,
+- the modules of pure logic (`BoilerControl`, `PressureFilter`, `PressureControl`, `FlowLimit`, `HoldMeasure`, `PuckResistance`, `NoFlowWatch`, `PhaseSetpoint`, `OnDemandWater`, `PhaseProgress`, `FirstDrop`,
   `StopDelay`, `ScaleVolume`, `LossCalibration`...) use no Arduino call beyond the types.
 
 **The seams that become queues or copies between tasks:**
