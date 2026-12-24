@@ -351,7 +351,7 @@ returns at once (accepted / refused, the zero of the transducer, status lines; t
   pump), taken by `platformPressureTake()`; the Kalman filter is tuned for them, the level of the pump is computed every 50 ms
   (`PRESSURE_CONTROL_PERIOD_MS`), and the overpressure safety wants `PRESSURE_MAX_WINDOWS` = 5 windows in a row (100 ms). The spec: an ADS1115
   on the I2C bus, "a few readings per second per channel at 128 SPS or more", two channels for one ratio (transducer and 5 V rail). At
-  5 windows per second the same safety takes 1 s, and the regulation gets one value for ten computations. The function
+  5 windows per second the same safety takes 1 s, and the regulation gets one value for four computations. The function
   `platformPressureTake()` stays the seam.
   - **OPEN 3:** the rate of the pressure, and with it the delay accepted for the overpressure safety. To settle before any driver.
 - **One I2C bus for more devices.** `PushButton` and `SteamSwitch` call `digitalRead()` in every pass; the bus carries the dimmer and, at rest,
@@ -406,7 +406,7 @@ PLAN PROPOSED BY THE REVIEW of 2026-12-24, **not yet validated by the owner** (*
   cut clears, where `BootLog` is in the data flash. **OPEN 7:** must the causes of the last starts survive a power cut?
 - **What goes with the R4:** the USB host, the DFU, the console gateway and the pending image of the bridge.
 
-**On the R4, now** (no change of behaviour, tested on the machine in use):
+**On the R4, now** (no change of behaviour; each can be tried on the machine in use):
 
 1. **The result of a write is returned.** `flashWriteFailed()` is read after the write in `ExtractionJournal.cpp` and
    `ShotLearning.cpp` (and inside `storage/`: `Journal.cpp`, `BootLog.cpp`, `StorageScheduler.cpp`); `flashFailures()` is compared before and
