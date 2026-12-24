@@ -30,7 +30,7 @@
 #include <stdint.h>
 #include "../config/Config.h"   // PREINFUSION_AUTO
 
-#define PROFILE_MAX_PHASES   6
+#define PROFILE_MAX_PHASES   9
 #define PROFILE_MAX_TARGETS  3
 
 enum ProfileKind : uint8_t { PROFILE_KIND_PREINFUSION, PROFILE_KIND_BREW };

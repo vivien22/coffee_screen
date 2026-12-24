@@ -276,6 +276,14 @@ entries: add the new one and mark the old one superseded.
   coded.
 - **Licence rule.** GaggiMate (CC BY-NC-SA) and Gaggiuino (CC BY-NC) are read for ideas only, never copied; GPL code
   (Beanconqueror) is never copied.
+- **2026-12-24, asked by the user: a profile may have 9 phases** (`PROFILE_MAX_PHASES`, `MAX_PHASES` of the converter), 6 before.
+  No profile uses more than 5 today ("Adaptive"), and none was added. Nothing in the data flash, the journal or the console depends
+  on the number. Measured on the R4: flash about +1.2 KB (the empty phases of the seven constant profiles, 56 B each), RAM +168 B (the
+  profile of the extraction in progress, `ShotProfile` 352 to 520 B; 21232 B used). Stack: the start of a profile of the menu holds
+  two temporary copies at once (`MachineControl::startExtraction()`, `ExtractionController::start()`), so 336 B more, about 1.4 KB
+  along that path (frames read in the disassembly, interrupts not counted). The linker reserves 1 KB (already passed before this
+  change); the core disables the stack monitor, so the stack goes on into the top of the 8 KB of heap. Nothing measures the
+  headroom.
 
 ## 3. Extraction, pre-infusion, flush and warm up
 
