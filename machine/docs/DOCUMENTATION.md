@@ -897,7 +897,14 @@ it stops: the pump never pushes against a closed valve.
 ### The regulation of the boiler
 
 Since 2026-12-14 the power of the heater comes from a model of the boiler, in place of a PID with a feedforward.
-Everything known of it so far is simulated: the results, the records and the limits are in `tools/mpc/README.md`.
+It is an LQG regulator. The results, the records and the limits are in `tools/mpc/README.md`:
+
+- **Measured on the machine** (2026-12-14, hood open, setpoint 90 °C shown): heat-ups, blank shots, the highest temperature of a warm up, and one
+  coffee (#209). After that coffee the highest temperature was 90.5 °C, against 93.5 °C with the PID (#198): one coffee against one, so a
+  strong sign, not a proof. It was made before the last change of the regulator (`7f26d2d`), which was measured on two blank shots and a heat-up.
+- **Simulated only**: the comparisons on many coffees and boilers, and the steaming temperature. The behaviour with the hood closed is still to be checked.
+
+How it works:
 
 - **The model** (`boiler/BoilerControl`) has four temperatures (element, block, probe, probe after its filter of 2 s) and follows the real
   boiler every 250 ms with the power the relay really let through and the water that enters (In − Out, smoothed over 0.5 s, 4.1 s late). The
