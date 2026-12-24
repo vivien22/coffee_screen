@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Screen simulator</title>
+<style>
+  body { margin: 0; background: #17171a; color: #d8d8dc; font: 14px/1.5 system-ui, sans-serif; display: flex; gap: 32px; padding: 24px; }
+  #screen { width: 480px; height: 480px; border-radius: 50%; border: 6px solid #222226; background: #000; image-rendering: pixelated; flex: none; }
+</style>
+</head>
+<body>
+<canvas id="screen" width="240" height="240"></canvas>
+<div>
+  <div id="clock"></div>
+</div>
+<script>
+const SIZE = 240;
+const PIXEL_BYTES = SIZE * SIZE * 2;
+const element = id => document.getElementById(id);
+const context = element("screen").getContext("2d");
+const image = context.createImageData(SIZE, SIZE);
+const text = new TextDecoder();
+
+// RGB565 to the colors of the canvas, as tools/display/to_png.py does it
+function drawPixels(buffer) {
+  const pixels = new Uint16Array(buffer, 0, SIZE * SIZE);
+  for (let i = 0; i < pixels.length; i++) {
+    const p = pixels[i];
+    image.data[4 * i] = Math.floor((p >> 11) * 255 / 31);
+    image.data[4 * i + 1] = Math.floor(((p >> 5) & 63) * 255 / 63);
+    image.data[4 * i + 2] = Math.floor((p & 31) * 255 / 31);
+    image.data[4 * i + 3] = 255;
+  }
+  context.putImageData(image, 0, 0);
+}
+
+function show(state) {
+  // The PWM is a quantity of light, the colors of the page are not (gamma 2.2)
+  element("screen").style.filter = `brightness(${Math.pow(state.backlight / 255, 1 / 2.2)})`;
+  element("clock").textContent = `${(state.ms / 1000).toFixed(1)} s, ${state.passes} passes`;
+}
+
+async function follow() {
+  try {
+    const buffer = await (await fetch("/frame")).arrayBuffer();
+    drawPixels(buffer);
+    show(JSON.parse(text.decode(new Uint8Array(buffer, PIXEL_BYTES))));
+    requestAnimationFrame(follow);
+  } catch (error) {
+    element("clock").textContent = "The simulator does not answer.";
+    setTimeout(follow, 1000);
+  }
+}
+follow();
+</script>
+</body>
+</html>

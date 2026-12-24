@@ -22,3 +22,9 @@ What was set aside:
   save the hundred lines of sockets that the program needs to answer the browser;
 - the drawing sent as a list of windows and pixels: a frame is 115 KB and never leaves the PC, so the whole buffer is sent every time and the page
   cannot be out of step with it.
+
+## How to start it
+
+    sh machine/tools/display/simulator.sh
+
+It builds (a few seconds), starts and opens the page; Ctrl+C in the terminal stops it.

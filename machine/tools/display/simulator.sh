@@ -1,0 +1,36 @@
+#!/bin/sh
+# The screen simulator (tools/display/simulator/README.md): builds the real firmware for the PC, starts it and opens its page.
+#   sh tools/display/simulator.sh             then Ctrl+C here to stop it
+#   PORT=8300 sh tools/display/simulator.sh   on another port
+#   sh tools/display/simulator.sh --build     only builds it
+set -e
+cd "$(dirname "$0")/../.."
+S=tools/display/simulator
+B=${TMPDIR:-/tmp}/coffee_simulator
+PORT=${PORT:-8240}
+mkdir -p "$B"
+
+# With ccache (if it is installed) only what changed is built again
+CXX=g++
+if command -v ccache >/dev/null 2>&1; then CXX="ccache g++"; fi
+
+# Every source of the firmware but those of the board: the stubs of the tests take their place
+SOURCES=$(find src -name '*.cpp' ! -name '*Renesas.cpp')
+OBJECTS=""
+rm -f "$B"/*.o "$B/failed"
+running=0
+for s in $SOURCES test/stubs/ArduinoStubs.cpp $S/*.cpp; do
+  o=$B/$(basename "$s" .cpp).o
+  OBJECTS="$OBJECTS $o"
+  { $CXX -std=c++11 -O2 -w -I. -Itest/stubs -c "$s" -o "$o" || echo "$s" >>"$B/failed"; } &
+  running=$((running + 1))
+  if [ $running -ge "$(nproc 2>/dev/null || echo 4)" ]; then wait; running=0; fi
+done
+wait
+if [ -f "$B/failed" ]; then echo "these did not build:"; cat "$B/failed"; exit 1; fi
+g++ $OBJECTS -o "$B/simulator" -lws2_32 -lwinmm
+[ "$1" = --build ] && exit 0
+
+echo "http://127.0.0.1:$PORT (Ctrl+C to stop)"
+( sleep 1; start "http://127.0.0.1:$PORT" ) &   # (start: the browser of Windows)
+exec "$B/simulator" "$PORT" $S/page.html
