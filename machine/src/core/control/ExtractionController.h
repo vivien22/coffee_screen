@@ -217,10 +217,10 @@ class ExtractionController {
     // other states. The screen shows it instead of the duration during these phases.
     uint16_t phaseSecondsLeft() const { return phaseSecondsLeft_; }
 
-    // Millilitres left to send in PREINFUSION, rounded up (10, 9, ... 1), updated by update(). In an "Auto" pre-infusion (no volume to
-    // reach) the millilitres sent so far instead, counting up. 0 in the other states. The screen shows it instead of the volume during the
-    // pre-infusion.
-    uint16_t preinfusionMlLeft() const { return preinfusionMlLeft_; }
+    // Tenths of ml left to send in PREINFUSION, rounded up (0 only once the phase is over), updated by update(). In an "Auto" pre-infusion
+    // (no volume to reach) the tenths of ml sent so far instead, counting up. 0 in the other states. The screen shows it instead of the
+    // volume during the pre-infusion.
+    uint16_t preinfusionTenths() const { return preinfusionTenths_; }
 
     // The seconds of the wait of the pre-infusion that went by, with sub-second steps: 0 before the wait, the whole wait after it (0 if there is
     // none). The progress arc of the screen goes on with it while no water flows. Only meaningful while the extraction is active.
@@ -344,7 +344,7 @@ class ExtractionController {
     float phaseStartWaterMl_;   // In - Out when the current phase started: the "pumped" target counts from there
     uint32_t lastVolumeAt_;
     uint16_t phaseSecondsLeft_;
-    uint16_t preinfusionMlLeft_;
+    uint16_t preinfusionTenths_;
     bool manual_;               // the extraction in progress (or the last one) is a MANUAL one
     NoFlowWatch noFlow_;        // the no-flow safety of the phases where the pump runs (waterMissing() decides what is done)
 

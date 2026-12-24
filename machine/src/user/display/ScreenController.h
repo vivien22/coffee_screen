@@ -155,9 +155,9 @@ class ScreenController {
     uint32_t takeGraphMicros() { return graph_.takeDrawMicros(); }
     uint32_t takeRingMicros();   // the same for the ring: all it took since the last call
 
-    // Pre-infusion: the volume field counts down the millilitres left to send, with the "PRE" tag;
+    // Pre-infusion: the volume field counts down the water left to send (tenths of ml), with the "PRE" tag;
     // the duration of the extraction runs as usual.
-    void showPreinfusion(uint16_t mlLeft, uint16_t durationSeconds);
+    void showPreinfusion(uint16_t volumeTenths, uint16_t durationSeconds);
 
     // Pre-infusion wait: the duration field counts down the seconds left, with the "WAIT" tag.
     void showPreinfusionWait(uint16_t volumeTenths, uint16_t secondsLeft);
@@ -259,7 +259,7 @@ class ScreenController {
 
     // What each field shows
     int16_t volumeShown_ = 0;                       // written by setVolume(), with its unit:
-    bool volumeInTenths_ = false;                   // a volume counted is in tenths; one that is set (target, setting) or left to send (PRE) is whole
+    bool volumeInTenths_ = false;                   // a volume counted is in tenths; one that is set (target, setting) is whole
     int16_t durationShown_ = 0;
     PhaseTag volumeTagShown_ = PHASE_TAG_NONE;     // tag drawn in the volume field
     bool volumeInGrams_ = false;                    // see showVolumeInGrams()

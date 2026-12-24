@@ -39,12 +39,13 @@ static const uint32_t preinfusionTimeoutMs = makeAutoProfile(10, 5, 0.0f).phases
 int main(){
   // ---- pre-infusion by volume: 10 ml, then 2 s of wait, then RUNNING
   { FlowSensor f; CupCounter c(f); ExtractionController e(4, 16, f, c); e.begin(); t=0; e.start(0,10,2);
-    CHECK(e.state()==EXTRACTION_PREINFUSION && PUMP==1 && VALVE==1 && e.preinfusionMlLeft()==10);
-    f.in=2.5f; t=250; e.update(t,40); CHECK(e.state()==EXTRACTION_PREINFUSION && e.preinfusionMlLeft()==8 && e.phaseSecondsLeft()==0);   // ceil(7.5)
-    f.in=9.0f; t=500; e.update(t,40); CHECK(e.preinfusionMlLeft()==1);
-    f.out=0.5f; t=750; e.update(t,40); CHECK(e.state()==EXTRACTION_PREINFUSION && e.preinfusionMlLeft()==2);   // Out is subtracted
+    CHECK(e.state()==EXTRACTION_PREINFUSION && PUMP==1 && VALVE==1 && e.preinfusionTenths()==100);
+    f.in=2.5f; t=250; e.update(t,40); CHECK(e.state()==EXTRACTION_PREINFUSION && e.preinfusionTenths()==75 && e.phaseSecondsLeft()==0);
+    f.in=9.0f; t=500; e.update(t,40); CHECK(e.preinfusionTenths()==10);
+    f.out=0.5f; t=750; e.update(t,40); CHECK(e.state()==EXTRACTION_PREINFUSION && e.preinfusionTenths()==15);   // Out is subtracted
+    f.in=10.49f; t=900; e.update(t,40); CHECK(e.state()==EXTRACTION_PREINFUSION && e.preinfusionTenths()==1);   // 9.99 net: not 0.0 yet
     f.in=10.5f; t=1000; e.update(t,40); CHECK(e.state()==EXTRACTION_PREINFUSION_WAIT && PUMP==0 && VALVE==1);   // 10.0 net
-    CHECK(e.preinfusionMlLeft()==0 && e.phaseSecondsLeft()==2);
+    CHECK(e.preinfusionTenths()==0 && e.phaseSecondsLeft()==2);
     t=2100; e.update(t,40); CHECK(e.state()==EXTRACTION_PREINFUSION_WAIT && e.phaseSecondsLeft()==1);
     t=3100; e.update(t,40); CHECK(e.state()==EXTRACTION_RUNNING && PUMP==1);
     CHECK(e.volumeMl()==0);                                                    // 10 ml entered: still nothing in the cup
@@ -97,10 +98,10 @@ int main(){
   }
   // ---- screen during an extraction
   { ScreenRig sc; Settings in={93,40,10,5,5}; in.profile=profileIndexOfSlot(0); sc.begin(in); sc.update(0); sc.showExtractionStarted(); sc.update(1);
-    sc.showPreinfusion(10,0); calls.clear(); sc.update(2);
-    CHECK(has("vol(10,1,1,1)")); CHECK(calls.size()==1);                 // countdown 10 with the PRE tag, large digits (volume selected)
-    sc.showPreinfusion(9,0); calls.clear(); sc.update(3); CHECK(calls.size()==1 && calls[0]=="vol(9,1,1,0)");   // number only
-    sc.showPreinfusion(9,1); calls.clear(); sc.update(4); CHECK(calls.size()==1 && calls[0]=="dur(1,0,0,0)");   // elapsed time runs, no tag
+    sc.showPreinfusion(100,0); calls.clear(); sc.update(2);
+    CHECK(has("vol(100,1,12,1)")); CHECK(calls.size()==1);               // countdown 10.0 with the PRE tag (in tenths: 12), large digits (volume selected)
+    sc.showPreinfusion(93,0); calls.clear(); sc.update(3); CHECK(calls.size()==1 && calls[0]=="vol(93,1,12,0)");   // number only
+    sc.showPreinfusion(93,1); calls.clear(); sc.update(4); CHECK(calls.size()==1 && calls[0]=="dur(1,0,0,0)");   // elapsed time runs, no tag
     sc.showPreinfusionWait(0,5); calls.clear(); sc.update(5);
     CHECK(has("vol(0,1,9,1)") && has("dur(5,0,2,1)"));                    // PRE tag gone (whole volume field, in tenths: 9), WAIT tag appears
     sc.showPreinfusionWait(0,4); calls.clear(); sc.update(6); CHECK(calls.size()==1 && calls[0]=="dur(4,0,2,0)");

@@ -98,15 +98,15 @@ int main() {
     e.begin();
     t = 0;
     e.startProfile(0, custom);
-    CHECK(e.state() == EXTRACTION_PREINFUSION && e.preinfusionMlLeft() == 10);
+    CHECK(e.state() == EXTRACTION_PREINFUSION && e.preinfusionTenths() == 100);
 
     f.in = 10.0f; t = 250; e.update(t, 40);                   // phase 1: 10 ml pumped
     CHECK(e.state() == EXTRACTION_PREINFUSION_WAIT);
     t = 5300; e.update(t, 40);                                // the wait is over (5 s)
-    CHECK(e.state() == EXTRACTION_PREINFUSION && e.preinfusionMlLeft() == 5);   // 5 left, not 0: 10 ml were already in
+    CHECK(e.state() == EXTRACTION_PREINFUSION && e.preinfusionTenths() == 50);   // 5 left, not 0: 10 ml were already in
 
     f.in = 14.0f; t = 5600; e.update(t, 40);                  // 4 ml in this phase
-    CHECK(e.state() == EXTRACTION_PREINFUSION && e.preinfusionMlLeft() == 1);
+    CHECK(e.state() == EXTRACTION_PREINFUSION && e.preinfusionTenths() == 10);
     f.in = 15.0f; t = 5900; e.update(t, 40);                  // 5 ml in this phase
     CHECK(e.state() == EXTRACTION_RUNNING);
   }

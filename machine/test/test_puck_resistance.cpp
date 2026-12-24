@@ -81,10 +81,10 @@ int main() {
     t = 0;
     e.setPreinfusionTimeout(60);
     e.start(0, PREINFUSION_AUTO, 3);
-    CHECK(e.state() == EXTRACTION_PREINFUSION && e.preinfusionMlLeft() == 0);
+    CHECK(e.state() == EXTRACTION_PREINFUSION && e.preinfusionTenths() == 0);
     run(e, f, 8000, 5.0f, 0.0f);                      // 8 s of free flow: the puck takes 40 ml
     CHECK(e.state() == EXTRACTION_PREINFUSION);
-    CHECK(e.preinfusionMlLeft() >= 38 && e.preinfusionMlLeft() <= 40);   // the water sent, counting up
+    CHECK(e.preinfusionTenths() >= 380 && e.preinfusionTenths() <= 400);   // the water sent, counting up
     run(e, f, 8300, 3.0f, 2.0f);                      // the puck resists: 1 ml/s stays, not yet confirmed
     CHECK(e.state() == EXTRACTION_PREINFUSION);
     run(e, f, 10000, 3.0f, 2.0f);

@@ -42,15 +42,24 @@ int main() {
     profile.phases[2] = preinfusion(0, 0); profile.phases[2].kind = PROFILE_KIND_BREW; profile.phaseCount = 3;
     CHECK(near(waitSecondsOf(profile), 8)); }                                 // a brew phase is never the wait
 
-  // a pre-infusion in volume: the millilitres left, rounded up, and how far it is
+  // a pre-infusion in volume: the tenths of ml left, rounded up, and how far it is
   { ProfilePhase phase = preinfusion(60, 20); addTarget(phase, PROFILE_TARGET_PUMPED, 10);
-    CHECK(preinfusionCountdownMl(phase, 0) == 10 && preinfusionCountdownMl(phase, 0.5f) == 10 && preinfusionCountdownMl(phase, 1.0f) == 9);
-    CHECK(preinfusionCountdownMl(phase, 9.5f) == 1 && preinfusionCountdownMl(phase, 10) == 0 && preinfusionCountdownMl(phase, 14) == 0);
+    CHECK(preinfusionTenthsShown(phase, 0) == 100 && preinfusionTenthsShown(phase, 0.5f) == 95 && preinfusionTenthsShown(phase, 1.0f) == 90);
+    CHECK(preinfusionTenthsShown(phase, 9.5f) == 5 && preinfusionTenthsShown(phase, 10) == 0 && preinfusionTenthsShown(phase, 14) == 0);
+    CHECK(preinfusionTenthsShown(phase, 0.05f) == 100 && preinfusionTenthsShown(phase, 2.34f) == 77 && preinfusionTenthsShown(phase, 9.91f) == 1);   // rounded up
+    // 0.0 when the phase is over (its volume is reached: phaseOver()) and never before, down to the last step of a float
+    CHECK(preinfusionTenthsShown(phase, 9.9999f) == 1 && preinfusionTenthsShown(phase, nextafterf(10.0f, 0.0f)) == 1);
+    int wrong = 0;
+    for (int i = 0; i <= 12000; i++) {
+      const float sent = i / 1000.0f;
+      wrong += (preinfusionTenthsShown(phase, sent) == 0) != (sent >= 10.0f);
+    }
+    CHECK(wrong == 0);
     CHECK(near(pumpedPart(phase, -1), 0) && near(pumpedPart(phase, 2.5f), 0.25f) && near(pumpedPart(phase, 10), 1) && near(pumpedPart(phase, 14), 1)); }
 
-  // an "Auto" pre-infusion: the millilitres sent count up, and nothing tells how far it is
+  // an "Auto" pre-infusion: the tenths of ml sent count up, and nothing tells how far it is
   { ProfilePhase phase = preinfusion(60, 30); addTarget(phase, PROFILE_TARGET_RESISTANCE, 0);
-    CHECK(preinfusionCountdownMl(phase, -0.5f) == 0 && preinfusionCountdownMl(phase, 0.9f) == 0 && preinfusionCountdownMl(phase, 7.8f) == 7);
+    CHECK(preinfusionTenthsShown(phase, -0.5f) == 0 && preinfusionTenthsShown(phase, 0.9f) == 9 && preinfusionTenthsShown(phase, 7.84f) == 78);
     CHECK(pumpedPart(phase, 5) < 0 && !pumpedPartKnown(phase)); }
   { ProfilePhase phase = preinfusion(60, 30); addTarget(phase, PROFILE_TARGET_RESISTANCE, 0); addTarget(phase, PROFILE_TARGET_PUMPED, 10);
     CHECK(pumpedPart(phase, 5) < 0 && !pumpedPartKnown(phase)); }   // a volume beside the resistance: still "Auto" for the arc

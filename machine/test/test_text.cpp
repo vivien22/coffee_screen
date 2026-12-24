@@ -157,6 +157,42 @@ int main() {
     CHECK(std::equal(alone.begin(), alone.end(), frameBuffer));
   }
 
+  // The water left of the pre-infusion, "12.3 ml" with PRE over its tenth: the countdown from 50.0 ml (and the water sent by an "Auto" one, up
+  // to 200 ml), the tag kept. No pixel of the tag is sent again, not even for a moment, each number is the picture a fresh drawing gives,
+  // the digits, the point and the "ml" are where PHASE_TAG_TENTHS has them, and everything stays far from the ring.
+  for (const TextSize size : {TEXT_SIZE_LARGE, TEXT_SIZE_SMALL}) {
+    static long inTag;
+    std::vector<uint16_t> counted(240 * 240);
+    beginDisplay(); drawVolume(500, size, PHASE_TAG_PREINFUSION_TENTHS, true);
+    for (int step = 1; step <= 2500; step++) {
+      const uint16_t tenths = (uint16_t)(step <= 500 ? 500 - step : step - 500);
+      inTag = 0;
+      pixelSent() = [](int16_t x, int16_t y, uint16_t) {
+        inTag += x >= VOLUME_TAG_X && x < VOLUME_ZONE_X + VOLUME_ZONE_WIDTH && y >= VOLUME_ZONE_Y && y <= VOLUME_TAG_BASELINE;
+      };
+      drawVolume(tenths, size, PHASE_TAG_PREINFUSION_TENTHS, false);
+      pixelSent() = nullptr;
+      CHECK(inTag == 0);
+      CHECK(farFromTheRing());
+      if (step % 7 == 0 || tenths < 120) {
+        std::copy(frameBuffer, frameBuffer + 240 * 240, counted.begin());
+        beginDisplay(); drawVolume(tenths, size, PHASE_TAG_PREINFUSION_TENTHS, true);
+        CHECK(std::equal(counted.begin(), counted.end(), frameBuffer));
+        if (size == TEXT_SIZE_LARGE && tenths < 1000) {   // (small digits are higher without a tag: VOLUME_SMALL_LIFT)
+          beginDisplay(); drawVolume(tenths, size, PHASE_TAG_TENTHS, true);
+          bool same = true;
+          for (int y = 0; y < 240; y++) for (int x = 0; x < 240; x++) {
+            const bool tag = x >= VOLUME_TAG_X && y <= VOLUME_TAG_BASELINE;
+            same = same && (tag || frameBuffer[y * 240 + x] == counted[y * 240 + x]);
+          }
+          CHECK(same);
+        }
+        std::copy(counted.begin(), counted.end(), frameBuffer);   // (the field remembers the same number: the count goes on)
+        drawVolume(tenths, size, PHASE_TAG_PREINFUSION_TENTHS, true);
+      }
+    }
+  }
+
   // the phase tags: orange, nothing else on a screen without icons; each one fits in the round screen, with some margin, and is not
   // wider than 88 % of what it was before the reduction of 2026-12-05
   struct { PhaseTag tag; bool inVolume; int maxWidth; } tags[4] = {

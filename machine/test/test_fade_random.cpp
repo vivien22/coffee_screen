@@ -76,7 +76,7 @@ static void apply(ScreenRig &sc, Op op) {
   } else {
     const int n = ++opNumber;   // the numbers shown depend on the operation only: both runs of a sequence show the same ones
     blinking = false;
-    if (op == PRE) sc.showPreinfusion(10 - n % 9, n % 20);
+    if (op == PRE) sc.showPreinfusion(1 + n * 37 % 510, n % 20);
     else if (op == WAIT) sc.showPreinfusionWait(100 + n * 7 % 90, 1 + n % 5);
     else if (op == MAIN) sc.showExtractionProgress(200 + n * 13 % 799, 10 + n % 20);
     else if (op == FLUSH_WAIT) sc.showFlush(30 + n % 30, 20 + n % 9, false);

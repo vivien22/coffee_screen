@@ -806,7 +806,17 @@ entries: add the new one and mark the old one superseded.
   de manière simple la fréquence d'affichage. Je veux du code simple."). One look from the push to the result: nothing moves at the stop. The
   limit was already there: the volume is counted again every `VOLUME_PERIOD_MS` (250 ms), so it is drawn 4 times per second at most, and in
   the pass of the stop. A constant for the screen (200 ms was proposed) would never have held a drawing back: not added. The weight of the scale has no limit of its own: it follows the scale, 10 values per second. The wait of the
-  pre-infusion and the warm up follow the same rule (choice of the assistant). Whole: the target, the countdown of PRE.
+  pre-infusion and the warm up follow the same rule (choice of the assistant). Whole: the target, and the countdown of PRE (that last one a choice
+  of the assistant too, superseded on 2026-12-24, next entry).
+- **2026-12-24, asked by the user: the tenth during the pre-infusion too**, "7.3 ml" with PRE, drawn as in the main phase (same digits, same
+  places). The user's idea for the room: the tenth is in small digits, so PRE stays where it is, above it (from 10.0 ml on; under 10 the
+  tag is over the "ml"). The block of that digit starts under the tag, which is never erased nor sent again.
+- **2026-12-24, choices of the assistant for it.** The water left is rounded UP to the tenth, as the whole number was: 0.0 only once the volume is
+  reached, and the phase is then over, so PRE never shows it. "Auto" and the first phases of "Adaptive" count the water sent, to the nearest
+  tenth as in the main phase. "Bloom" counts down as "Ascaso". The wait showed the tenths of the cup already: unchanged. Whole: the target
+  at rest and the settings. No limit of its own for the drawing: the sensors are read every 250 ms (`FLOW_UPDATE_MS`), about 1.1 ml a step at
+  full pump. The number may go back up by a tenth when hardly any water flows (simulator, pump at 44 %: 5 steps of 90), never at
+  the usual flows (simulator, and the pre-infusions of 40 ml of the journal of 2026-11-28): no filter was added.
 - **2026-12-23, decided by the user after a try on the machine: the grey area is the SETPOINT of the pressure** of the coffee shown,
   sample by sample, in place of the previous coffee, which is drawn nowhere any more (result and recall). Same look, under the dotted
   line and under the measured pressure. The time axis is the one of the coffee shown. No grey where no phase regulates the pressure: none

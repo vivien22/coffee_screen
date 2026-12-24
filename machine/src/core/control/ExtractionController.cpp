@@ -46,7 +46,7 @@ ExtractionController::ExtractionController(uint8_t pumpPin, uint8_t valvePin, Fl
   phaseStartWaterMl_(0.0f),
   lastVolumeAt_(0),
   phaseSecondsLeft_(0),
-  preinfusionMlLeft_(0),
+  preinfusionTenths_(0),
   manual_(false)
 {
 }
@@ -251,7 +251,7 @@ void ExtractionController::stop(ExtractionState finalState) {
 
   state_ = finalState;
   phaseSecondsLeft_ = 0;
-  preinfusionMlLeft_ = 0;
+  preinfusionTenths_ = 0;
 
   pump_.off();   // pump first, valve second
 
@@ -545,12 +545,12 @@ bool ExtractionController::nextPhaseOrEnd(uint32_t now, uint8_t &flags, bool pha
 }
 
 // ----- Countdowns shown on the screen (rounded up: 5, 4, 3...) -----
-// PREINFUSION: millilitres left to send. Phases with a countdown: seconds left.
+// PREINFUSION: tenths of ml left to send. Phases with a countdown: seconds left.
 void ExtractionController::updateCountdowns(uint32_t now, uint8_t flags) {
   phaseSecondsLeft_ = 0;
-  preinfusionMlLeft_ = 0;
+  preinfusionTenths_ = 0;
   if (state_ == EXTRACTION_PREINFUSION) {
-    preinfusionMlLeft_ = preinfusionCountdownMl(phase(), cup_.source().waterMl() - phaseStartWaterMl_);   // "Auto": the water sent, counting up
+    preinfusionTenths_ = preinfusionTenthsShown(phase(), cup_.source().waterMl() - phaseStartWaterMl_);   // "Auto": the water sent, counting up
   } else if (flags & PHASE_COUNTDOWN) {
     phaseSecondsLeft_ = secondsLeftRoundedUp(phaseLimitMs(), phaseMs(now));
   }
@@ -684,8 +684,7 @@ void ExtractionController::enterPhase(ExtractionState phase, uint32_t now) {
 
   // What the screen shows at once: the volume of the pre-infusion, the duration of a phase with a countdown
   if (phase == EXTRACTION_PREINFUSION) {
-    const ProfileTarget *pumped = profile_.phases[phaseIndex_].find(PROFILE_TARGET_PUMPED);
-    preinfusionMlLeft_ = pumped ? (uint16_t)pumped->value : 0;   // "Auto": 0 ml sent so far
+    preinfusionTenths_ = preinfusionTenthsShown(profile_.phases[phaseIndex_], 0.0f);   // nothing sent so far
     puck_.begin(now);                                          // (used only by a phase that ends when the puck resists)
   }
   if (flags & PHASE_COUNTDOWN) {
