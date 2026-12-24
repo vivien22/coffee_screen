@@ -165,7 +165,7 @@ step_screens() {
   cd "$ROOT/machine" || exit 1
   # 6. the screens of the simulator (the real firmware code on the PC) against the images of docs/images, and its replays of the journal.
   # On a port of its own: a simulator the user looks at keeps the usual one.
-  if PORT=${SCREENS_PORT:-8239} sh tools/display/simulator.sh --check >"$LOG/screens.log" 2>&1; then
+  if TRIALS_PORT=${SCREENS_PORT:-8239} sh tools/display/simulator.sh --check >"$LOG/screens.log" 2>&1; then
     echo "ok   simulator screens ($(grep -c "^ok" "$LOG/screens.log") checks)"
   else
     fail "simulator screens" "$LOG/screens.log" "FAIL|rror" 10
