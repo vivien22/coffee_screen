@@ -457,10 +457,15 @@ function flowChart(c, entry, smooth) {
 let curves = {}, entriesNow = [], chartState = null;
 function pickLabel(e, n) { return e ? `#${n}: ${e.profile ? e.profile + ", " : ""}${END_SHORT[e.reason] || e.reason}, ${e.dur} s, cup ${f1(e.cup)} ${curves[n] && curves[n].weight ? "g" : "ml"}` : `#${n}`; }
 
+// The charts of the journal at the width they have now
+function drawChartsAgain() {
+  if (!$("chart-flow").hidden && curves[+$("curve-pick").value]) showCurve();
+  if (!$("chart-water").hidden && entriesNow.length) $("water").innerHTML = waterChart(entriesNow);
+}
 let resizeTimer = null;
 addEventListener("resize", () => {
   clearTimeout(resizeTimer);
-  resizeTimer = setTimeout(() => { if (!$("chart-flow").hidden && curves[+$("curve-pick").value]) showCurve(); if (!$("chart-water").hidden && entriesNow.length) $("water").innerHTML = waterChart(entriesNow); }, 200);
+  resizeTimer = setTimeout(drawChartsAgain, 200);
 });
 
 function showCurve() {
@@ -782,6 +787,7 @@ function showTab(name) {
   }
   $("read").hidden = name !== "journal";
   for (const b of $("tabs").children) b.classList.toggle("on", b.dataset.tab === name);
+  if (name === "journal") drawChartsAgain();   // read, or the window resized, while another tab was shown: they had no width
   if (name === "settings") readSettings();
   if (name === "profiles") showProfileState();   // its chart has the width of the tab once it is shown
 }
@@ -1708,10 +1714,16 @@ function selfTest() {
   HTMLAnchorElement.prototype.click = linkClick;
   const mine = knownFiles.find((k) => k.id === "pre_9_bar");
   if (!mine || mine.slot !== 8 || mine.text !== $("profile-json").value) fails.push("profile downloaded " + $("profile-status").textContent);
+  const chartNow = () => $("water").querySelector("svg").getAttribute("width");
+  render();
+  const chartShown = chartNow();
   $("tabs").querySelector('[data-tab="profiles"]').click();
   if (getComputedStyle($("profiles-card")).display === "none" || getComputedStyle($("log-card")).display !== "none") fails.push("profiles tab");
+  // a journal read meanwhile is drawn at no width: drawn again when its tab comes back
+  render();
   $("tabs").querySelector('[data-tab="journal"]').click();
   if (document.body.className || !$("profiles-card").hidden || $("read").hidden) fails.push("back to the journal " + document.body.className);
+  if (chartNow() !== chartShown) fails.push(`the chart of the journal ${chartNow()} wide, not ${chartShown}`);
   // in the Android app: no tab, and nothing opens it (last: the button is gone)
   startProfiles(true); showTab("profiles");
   if ($("tabs").children.length !== 2 || document.body.className || !$("profiles-card").hidden) fails.push("profiles in the app");
