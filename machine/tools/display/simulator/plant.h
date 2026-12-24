@@ -22,6 +22,8 @@ void plantHears(const std::string &printed);
 
 void plantSetScale(bool on);          // connected, or gone
 bool plantScale();
+void plantSetCup(bool there);           // an empty cup put on the scale, or the cup taken with its coffee
+bool plantCup();
 void plantSetHand(double grams);      // a hand on the cup: the scale reads that much more, or less when it is lifted (0: nobody)
 void plantSetPuck(double factor);     // how much the wet puck resists, 1: the usual one
 void plantSetWater(bool on);          // false: the pump finds no water

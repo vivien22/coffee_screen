@@ -42,7 +42,7 @@ static bool puckOn = false;
 static double puckFactor = 1;          // a finer grind, or a coarser one
 static double puckWaterMl = 0;
 static double dripMl = 0;
-static double cupMl = 0;               // everything the cup received: the scale is tared, nobody empties it
+static double cupMl = 0;               // everything that fell from the grouphead
 
 static bool isOn(uint8_t pin) { return stubPins[pin] == HIGH; }
 
@@ -215,21 +215,26 @@ static void stepBoiler() {
 static const unsigned long SCALE_PERIOD_MS = 100;
 static const unsigned long TARE_TAKES_MS = 300;   // the order goes through the bridge and Bluetooth
 static bool scaleOn = false;
-static double zeroMl = 0;
+static const double CUP_GRAMS = 120;   // the empty cup
+static bool cupThere = true;
+static double emptiedMl = 0;           // what fell before this cup was put on the scale
+static double zeroGrams = CUP_GRAMS;
 static double handGrams = 0;           // what a hand adds to the cup, or takes off
 static unsigned long tareAt = 0;   // 0: none asked
+
+static double gramsOnScale() { return (cupThere ? CUP_GRAMS + cupMl - emptiedMl : 0) + handGrams; }
 
 static void stepScale() {
   if (!scaleOn) {
     return;
   }
   if (tareAt && stubNow >= tareAt) {
-    zeroMl = cupMl + handGrams;
+    zeroGrams = gramsOnScale();
     tareAt = 0;
   }
   if (stubNow % SCALE_PERIOD_MS == 0) {
     char line[24];
-    snprintf(line, sizeof(line), "w %.1f\n", cupMl + handGrams - zeroMl);
+    snprintf(line, sizeof(line), "w %.1f\n", gramsOnScale() - zeroGrams);
     Serial.in += line;
   }
 }
@@ -248,6 +253,14 @@ void plantSetScale(bool on) {
 }
 void plantSetHand(double grams) { handGrams = grams; }
 bool plantScale() { return scaleOn; }
+
+void plantSetCup(bool there) {
+  if (there && !cupThere) {
+    emptiedMl = cupMl;
+  }
+  cupThere = there;
+}
+bool plantCup() { return cupThere; }
 
 // ---------- The tank ----------
 
@@ -301,7 +314,8 @@ void plantSetBoiler(double celsius) {
 
 void plantReplay(bool weighed, double celsius) {
   plantSetScale(weighed);
-  zeroMl = cupMl;   // the cup is tared: the recorded weights start from 0
+  plantSetCup(true);
+  zeroGrams = gramsOnScale();   // the cup is tared: the recorded weights start from 0
   bar = 0;
   if (celsius) {
     plantHoldProbe(celsius + TEMPERATURE_OFFSET);
