@@ -253,7 +253,7 @@ int main() {
     }
 
     // The pressure limit is the lower of the two: the level of the flow does not climb behind it, not even with the pump at 0, and the pump
-    // is not over it when the limit lets go. Without a pressure there is no limit: it climbs. So does the default flow, as a FLOW pump
+    // is not over it when the limit lets go. Without a pressure there is no limit: it climbs. The same for the default flow, a FLOW pump
     for (bool ofPuck : {true, false}) {
       for (float bar : {9.3f, 14.0f, 0.0f}) {   // 0: a pressure that cannot be trusted
         PumpController p(PUMP, VALVE);
@@ -271,7 +271,7 @@ int main() {
         uint32_t now = 5000;
         while (now < 9000) p.step(last, measures(bar, bar > 0.0f), now += 50);   // no water at all: far under the flow held
         if (bar == 14.0f) CHECK(p.level() == 0);
-        const bool climbs = !ofPuck || bar == 0.0f;
+        const bool climbs = bar == 0.0f;
         while (now < 9900) p.step(last, measures(2.0f), now += 50);              // the limit lets go, before the next window of the flow
         printf("%s, %.1f bar: %u %% once free\n", ofPuck ? "held flow" : "default flow", bar, p.level());
         CHECK(climbs ? p.level() > 90 : p.level() == 70);
