@@ -207,6 +207,7 @@ button.icon { border: 0; background: none; padding: 4px 9px; color: var(--muted)
       <p><b>Chart.</b> Every phase at its longest. Dashed end with ◂: it may end earlier, on a condition. "no limit": no duration, drawn with 30 s. Dashed line: a limit. A ramp from the measured value starts from a guess of it.</p>
       <p><b>Flow of the phase before</b> (<code>"flow": -1</code>, "maintain flow" of GaggiMate), after a phase that holds a pressure only. The flow <b>through the puck</b> at the end of that phase is held (on a GaggiMate it is the flow of the pump), 0.5 ml/s at least. If its pressure was not held (more than 0.5 bar under), 2.2 ml/s of the pump are held instead.</p>
       <p><b>End of a phase.</b> Its longest duration, or the first condition reached. The volume in the cup ends the whole extraction; its value is only the default of the setting "volume", which replaces it.</p>
+      <p><b>Puck resists (Auto)</b> (<code>"type": "resistance"</code>), in a pre-infusion phase whose pump runs. The end of the "Auto" pre-infusion of the menu: the pressure stays at 2 bar or more for 0.3 s, the first 2 s left out (without a pressure that can be trusted: the flow In - Out drops). At the longest duration without it, the extraction goes on without the wait that follows, and offers no CAL. It is <b>not a GaggiMate condition</b>: a file that uses it will not load there. It adds no setting to the menu of the machine; with "Settings of the menu", it makes "Auto" the default of the pre-infusion.</p>
       <p><b>Settings of the menu</b> (in More). The pre-infusion (volume, Off, Auto), its pump level and timeout, the wait, the flow limit and the pressure held that are set on the machine replace those of the phases, which are only their defaults.</p>
       <p><b>Out of the list.</b> Converted, but nothing on the machine starts it today.</p>
       <p><b>Temperature.</b> The machine reads none from the file, neither of the profile nor of a phase: it is a setting of each profile, on the machine.</p></div></details>
@@ -925,7 +926,7 @@ const OPEN_PHASE_S = 30;        // how long a phase without a duration is drawn
 const PUMP_MODES = { level: "Power (%)", pressure: "Pressure (bar)", flow: "Flow (ml/s)", "held-flow": "Flow of the phase before", "constant-flow": "Constant flow (measured)" };
 const PHASE_KINDS = { preinfusion: "Pre-infusion", brew: "Extraction" };
 const RAMPS = { instant: "None (at once)", linear: "Linear", "ease-in": "Ease in", "ease-out": "Ease out", "ease-in-out": "Ease in and out" };
-const TARGET_TYPES = { pumped: ["Water pumped in the phase", "ml"], volumetric: ["Volume in the cup", "ml"], pressure: ["Pressure", "bar"], flow: ["Flow In - Out", "ml/s"] };
+const TARGET_TYPES = { pumped: ["Water pumped in the phase", "ml"], volumetric: ["Volume in the cup", "ml"], pressure: ["Pressure", "bar"], flow: ["Flow In - Out", "ml/s"], resistance: ["Puck resists (Auto)", ""] };
 const OPERATORS = { gte: "at least", lte: "at most" };
 // What the converter reads or knows it ignores; any other key without a leading _ is told to the user
 const PROFILE_KEYS = {
@@ -1055,6 +1056,12 @@ function checkProfile(p, known = []) {
     else if (rampSeconds(phase) > 0 && duration > 0 && seconds > duration) warn(`${at}.transition.duration`, "longer than the phase: the setpoint is not reached");
 
     if (targets.length > L.targets) error(`${at}.targets`, `${targets.length} conditions: ${L.targets} at most`);
+    if (targets.some((t) => t.type === "resistance")) {
+      const j = targets.findIndex((t) => t.type === "resistance");
+      if (phase.phase !== "preinfusion" || !pumpRuns(phase)) error(`${at}.targets.${j}`, "only in a pre-infusion phase whose pump runs");
+      if (p.menu && targets.some((t) => t.type === "pumped")) error(`${at}.targets.${j}`, "with the settings of the menu, the pre-infusion ends on the water pumped or on the puck: keep one of them");
+      if (duration === 0) warn(`${at}.duration`, "a puck that never resists does not end this phase: give it a longest duration");
+    }
     targets.forEach((target, j) => checkTarget(target, `${at}.targets.${j}`, targets.findIndex((t) => t.type === target.type) < j));
   }
 
@@ -1076,6 +1083,11 @@ function checkProfile(p, known = []) {
   function checkTarget(target, at, repeated) {
     keys(at, target, "target");
     if (!Object.hasOwn(TARGET_TYPES, target.type)) error(at, `the condition "${target.type}" is not supported`);
+    if (target.type === "resistance") {
+      if ((target.operator ?? "gte") !== "gte" || (target.value ?? 0) !== 0) error(at, "this condition takes no operator and no value");
+      if (repeated) warn(at, "a second condition of the same kind is not read by the machine");
+      return;
+    }
     if (!Object.hasOwn(OPERATORS, target.operator)) error(at, `the operator "${target.operator}" is not supported`);
     const value = number(at, target.value, -Infinity, Infinity);
     if (repeated) warn(at, "a second condition of the same kind is not read by the machine");
@@ -1087,9 +1099,9 @@ function checkProfile(p, known = []) {
   function checkMenu() {
     const pre = p.phases.filter((phase) => phase.phase === "preinfusion");
     const fills = pre.filter(pumpRuns), waits = pre.filter((phase) => !pumpRuns(phase));
-    const pumped = fills.length === 1 && (fills[0].targets || []).find((t) => t.type === "pumped");
-    if (fills.length !== 1 || waits.length !== 1 || !pumped || !p.phases.some((phase) => phase.phase === "brew")) {
-      warn("menu", "made for these phases: a pre-infusion that ends on the water pumped, a pre-infusion with the pump at 0 (the wait), then the extraction");
+    const ended = fills.length === 1 && (fills[0].targets || []).find((t) => t.type === "pumped" || t.type === "resistance");
+    if (fills.length !== 1 || waits.length !== 1 || !ended || !p.phases.some((phase) => phase.phase === "brew")) {
+      warn("menu", "made for these phases: a pre-infusion that ends on the water pumped (or when the puck resists), a pre-infusion with the pump at 0 (the wait), then the extraction");
     }
   }
 }
@@ -1131,9 +1143,9 @@ function rampProgress(type, f) {
 
 // When a phase ends, in words
 function phaseEnd(phase) {
-  const ends = (phase.targets || []).map((t) => `${(TARGET_TYPES[t.type] || [t.type])[0].toLowerCase()} ${t.operator === "lte" ? "≤" : "≥"} ${t.value} ${(TARGET_TYPES[t.type] || ["", ""])[1]}`);
+  const ends = (phase.targets || []).map((t) => t.type === "resistance" ? "when the puck resists" : `${(TARGET_TYPES[t.type] || [t.type])[0].toLowerCase()} ${t.operator === "lte" ? "≤" : "≥"} ${t.value} ${(TARGET_TYPES[t.type] || ["", ""])[1]}`);
   if (phase.duration > 0) ends.unshift(`${phase.duration} s`);
-  return ends.length ? "ends at " + ends.join(", or ") : "no end";
+  return ends.length ? (ends[0].startsWith("when") ? "ends " : "ends at ") + ends.join(", or ") : "no end";
 }
 // ==== END OF PROFILE LOGIC
 
@@ -1203,9 +1215,12 @@ function phaseEditor(phase, i) {
   return `<div class="edit">${group("Phase", what)}${group("Pump", does)}${group("Ends", ends)}<div data-field="${at}"><div class="why"></div></div></div>`;
 }
 function targetFields(target, i, j, first) {
-  const at = `phases.${i}.targets.${j}`, types = Object.entries(TARGET_TYPES).map(([k, [label, unit]]) => [k, `${label} (${unit})`]);
-  return fieldBox(at, first ? "On" : "or on", choice(`${at}.type`, "Condition", target.type, types) + " " + choice(`${at}.operator`, "Comparison", target.operator, [["gte", "≥"], ["lte", "≤"]]) + " "
-    + numberInput(`${at}.value`, "Value", target.value) + `<button class="icon" data-do="untarget" data-i="${i}" data-j="${j}" title="Remove this condition">✕</button>`);
+  const at = `phases.${i}.targets.${j}`, phase = edited.profile.phases[i], noValue = target.type === "resistance";
+  // "Puck resists" is offered where it is accepted only
+  const types = Object.entries(TARGET_TYPES).filter(([k]) => k !== "resistance" || noValue || (phase.phase === "preinfusion" && pumpRuns(phase)))
+    .map(([k, [label, unit]]) => [k, unit ? `${label} (${unit})` : label]);
+  return fieldBox(at, first ? "On" : "or on", choice(`${at}.type`, "Condition", target.type, types, "condition") + " " + (noValue ? "" : choice(`${at}.operator`, "Comparison", target.operator, [["gte", "≥"], ["lte", "≤"]]) + " "
+    + numberInput(`${at}.value`, "Value", target.value)) + `<button class="icon" data-do="untarget" data-i="${i}" data-j="${j}" title="Remove this condition">✕</button>`);
 }
 
 // The line of a phase, its controls and its fields when it is the one being edited
@@ -1367,6 +1382,9 @@ function profileTyped(ev) {
     const phase = edited.profile.phases[at.split(".")[1]];
     phase.pump = pumps[input.value];
     if (rampSeconds(phase) > 0) phase.transition.type = "instant";   // the ramp of the pump before
+  } else if (kind === "condition") {   // "resistance" has neither operator nor value
+    const [, i, , j] = at.split("."), targets = edited.profile.phases[i].targets, { operator = "gte", value = 1 } = targets[j];
+    targets[j] = input.value === "resistance" ? { type: "resistance" } : { type: input.value, operator, value };
   } else {
     setProfileValue(at, kind === "number" ? readNumber(input.value) : kind === "check" ? input.checked : kind === "yes" ? input.value === "1" : input.value);
   }
@@ -1392,7 +1410,7 @@ function profileAction(ev) {
     case "set": setProfileValue(button.dataset.path, +button.dataset.value); focus = button.dataset.path; break;
     case "ramp": phase.transition = { ...phase.transition, type: "linear", duration: 3, adaptive: !!(phase.transition || {}).adaptive }; focus = `phases.${i}.transition.duration`; break;
     case "target":
-      (phase.targets ??= []).push({ type: Object.keys(TARGET_TYPES).find((type) => !(phase.targets || []).some((t) => t.type === type)), operator: "gte", value: 1 });
+      (phase.targets ??= []).push({ type: Object.keys(TARGET_TYPES).find((type) => type !== "resistance" && !(phase.targets || []).some((t) => t.type === type)), operator: "gte", value: 1 });
       focus = `phases.${i}.targets.${phase.targets.length - 1}.type`;
       break;
     case "untarget": phase.targets.splice(+button.dataset.j, 1); if (!phase.targets.length) delete phase.targets; break;

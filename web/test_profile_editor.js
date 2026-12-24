@@ -10,11 +10,12 @@ const lines = (file) => fs.readFileSync(file, "utf8").replace(/\r\n/g, "\n");   
 
 // The part of the page that has no page in it
 const code = /\/\/ ==== PROFILE LOGIC[^]*\/\/ ==== END OF PROFILE LOGIC/.exec(lines(path.join(__dirname, "journal_viewer.html")))[0];
-const { readProfile, profileText, checkProfile, nextSlot, profileTimeline } =
-  new Function(code + "\nreturn { readProfile, profileText, checkProfile, nextSlot, profileTimeline };")();
+const { readProfile, profileText, checkProfile, nextSlot, profileTimeline, phaseEnd } =
+  new Function(code + "\nreturn { readProfile, profileText, checkProfile, nextSlot, profileTimeline, phaseEnd };")();
 
 let fails = 0;
 const check = (good, what) => { if (!good) { fails++; console.log("FAIL " + what); } };
+const resists = (p, more) => { p.phases[0].targets = [{ type: "resistance", ...more }]; };   // "Puck resists (Auto)"
 const words = (problems) => problems.map((q) => `${q.at}: ${q.text}`).join("; ");
 
 // ---- the files of the repository
@@ -35,6 +36,16 @@ check(nextSlot(known) === (highest < 8 ? highest + 1 : null) && nextSlot([]) ===
 const adaptive = profileTimeline(JSON.parse(lines(path.join(folder, "adaptive.json"))));
 check(adaptive[4].mode === "held-flow" && adaptive[4].points.length === 0 && adaptive[4].limitOf === "pressure" && adaptive[4].limit === 9, "the chart of a held flow");
 
+// ---- "the puck resists": written back as it was read, in words without a value, an end that may come earlier
+{
+  const p = JSON.parse(lines(path.join(folder, "adaptive.json")));
+  p.phases[1].targets = [{ type: "resistance" }];
+  const text = profileText(p, { inline: true, inlineTargets: true }), read = readProfile(text, "adaptive.json");
+  check(text.includes('"targets": [ { "type": "resistance" } ]') && profileText(read.profile, read.style) === text, "the puck resists: not written back as it was");
+  check(!checkProfile(read.profile, known).length, "the puck resists: " + words(checkProfile(read.profile, known)));
+  check(phaseEnd(p.phases[1]) === "ends at 15 s, or when the puck resists" && profileTimeline(p)[1].early, "the puck resists: " + phaseEnd(p.phases[1]));
+}
+
 // ---- one profile changed in many ways: does the converter take it?
 const base = () => ({ id: "trial", slot: 8, label: "Trial", type: "pro", utility: false, phases: [
   { name: "Fill", phase: "preinfusion", valve: 1, duration: 8, transition: { type: "linear", duration: 2, adaptive: true }, pump: { target: "flow", pressure: 3, flow: 2 }, targets: [{ type: "pressure", operator: "gte", value: 2 }] },
@@ -50,6 +61,11 @@ const TAKEN = {
   "constant flow": (p) => { p.phases[1].pump = { target: "constant-flow", flow: 0, pressure: 0 }; },
   "flow held after a pressure (GaggiMate: -1)": holdThenFlow,
   "flow held without a limit": (p) => { holdThenFlow(p); delete p.phases[1].pump.pressure; },
+  "the puck resists": (p) => resists(p),
+  "the puck resists, operator and value of nothing": (p) => resists(p, { operator: "gte", value: 0 }),
+  "the puck resists or a pressure": (p) => { p.phases[0].targets.push({ type: "resistance" }); },
+  "the puck resists or a volume pumped": (p) => { resists(p); p.phases[0].targets.push({ type: "pumped", operator: "gte", value: 30 }); },
+  "the puck resists, settings of the menu": (p) => { resists(p); p.menu = true; },
   "no limit given": (p) => { p.phases[0].pump = { target: "flow", flow: 2 }; delete p.phases[0].duration; delete p.phases[0].transition; },
   "a pump at 0": (p) => { p.phases[0].pump = 0; },
   "utility without a slot": (p) => { p.utility = true; delete p.slot; },
@@ -89,6 +105,11 @@ const REFUSED = {
   "constant flow -1": (p) => { holdThenFlow(p); p.phases[1].pump.target = "constant-flow"; },
   "pressure -1 (GaggiMate: held)": (p) => { holdThenFlow(p); p.phases[1].pump = { target: "pressure", pressure: -1, flow: 0 }; },
   "held-flow as a target": (p) => { holdThenFlow(p); p.phases[1].pump = { target: "held-flow", pressure: 9 }; },
+  "the puck resists in the extraction": (p) => { p.phases[1].targets.push({ type: "resistance" }); },
+  "the puck resists, pump off": (p) => { resists(p); p.phases[0].pump = 0; },
+  "the puck resists at a value": (p) => resists(p, { operator: "gte", value: 2 }),
+  "the puck resists at most": (p) => resists(p, { operator: "lte" }),
+  "the puck resists or a volume, settings of the menu": (p) => { resists(p); p.phases[0].targets.push({ type: "pumped", operator: "gte", value: 30 }); p.menu = true; },
   "unknown ramp": (p) => { p.phases[0].transition.type = "cubic"; },
   "negative ramp": (p) => { p.phases[0].transition.duration = -2; },
   "condition on the ratio": (p) => { p.phases[1].targets[0].type = "ratio"; },
