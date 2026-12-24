@@ -1227,6 +1227,33 @@ static void handStopBeforeMainPhase(){
   Serial.in.clear(); Serial.out.clear();
   printf("stop by hand before the main phase: ok\n");
 }
+// The target reached during the "Auto" pre-infusion (a puck that does not resist) ends the extraction there. With the scale and without:
+// no loss corrected, no CAL, no stop delay learned, and the line of the journal says TARGET, ended in the pre-infusion.
+static void targetInPreinfusion(){
+  for(int weighed=0;weighed<2;weighed++){
+    memset(EEPROM.mem,0xFF,sizeof(EEPROM.mem)); SettingsStore st; st.load();
+    SAVE(st,preinfusion,PREINFUSION_AUTO); SAVE(st,preinfusionWait,5); SAVE(st,loss,10.0f); SAVE(st,volume,40);
+    pins[PIN_START_BUTTON]=1; pins[PIN_STEAM_SWITCH]=1; Serial.in.clear(); Serial.out.clear();
+    CoffeeMachine m; t=1000; m.begin();
+    float cup=0;
+    auto pass=[&](float inMl,float grams){ flowOf(m).in+=inMl; flowOf(m).rate=inMl*600; cup+=grams;
+      if(weighed){ char s[24]; snprintf(s,24,"w %.1f\n",cup); Serial.in+=s; } step(m,100); };
+    for(int i=0;i<10;i++) pass(0,0);
+    pressStart(m); pass(0,0);
+    for(int i=0;i<290 && m.snapshot().active;i++) pass(0.4f,0.35f);   // under the 30 s of the timeout
+    CHECK(!m.snapshot().active && !PUMPON && pins[PIN_VALVE_RELAY]==0 && m.snapshot().weighed==(weighed==1));
+    CHECK(extractionOf(m).endReason()==END_TARGET && extractionOf(m).endPhase()==EXTRACTION_PREINFUSION);
+
+    const float delay=extractionOf(m).weighed()?SCALE_STOP_DELAY_DEFAULT_S:STOP_DELAY_DEFAULT_S;
+    for(int i=0;i<80;i++) pass(0,i<20?0.1f:0.0f);   // the last drops
+    CHECK(!extractionOf(m).calibratable() && inForce(m).loss==10.0f && !calOffered(m));
+    { Journal j; JournalEntry e;
+      CHECK(j.read(0,e) && e.reason==END_TARGET && e.phase==EXTRACTION_PREINFUSION && e.cal==0 && wentToItsEnd(e));
+      CHECK(e.delay100==(uint8_t)(delay*100+0.5f)); }
+  }
+  Serial.in.clear(); Serial.out.clear();
+  printf("target reached in the pre-infusion: ok\n");
+}
 // Overpressure (PRESSURE_MAX_BAR): whatever runs stops for good, the drop blinks as for the no-water error but the start button does not
 // clear it, and it goes to the journal (an AUTO extraction with its own line, anything else with a line of its own)
 static void overpressure(){
@@ -3609,4 +3636,4 @@ static void waterLevel(){
   printf("water level: ok\n");
 }
 
-int main(){ selectButton(); SPI.hook=answer; probeAt(93.0); waterLevel(); scenario(); water(); selectRefused(); autoSave(); noWater(); temperatureError(); startup(); manualMode(); calibration(); flushCutsSettle(); journalDelayBounded(); flashFailureRetried(); flashFailureLongAfterChange(); turnOverResult(); startButton(); journal(); coldBoiler(); remoteSettings(); steaming(); steamTimeout(); steamTimeoutMovingClock(); steamSwitch(); dimmerFaultThenSteam(); flashOutsideExtraction(); flowSensorEveryPass(); stopDelay(); weighed(); handStopBeforeMainPhase(); unitAfterResult(true); unitAfterResult(false); weighedArc(); standby(); standbyActivityAhead(); boilerOff(); overpressure(); pauseEndsCurve(false); pauseEndsCurve(true); profiles(); ownValuesAndCycle(); manualAndTime(); pressureCalibration(); calibrationWaterInBoiler(); opvSeries(); valveByHand(); settingsNavigation(); settingsTimeoutMovingClock(); holdArc(); settingsRing(); tare(); startOnTare(); writesBeforeThePump(); calWithdrawnThenValidated(); calWithdrawnValidatedAtNextStart(); weightWithoutOffer(); weightDuringPressureCalibration(); scaleBattery(); regulationGrid(); screenOffNever(); journalNotified(); settledShownThenWritten(); journalKeepsItsSettings(); modesFollowed(); draftAndInForce(); startsSeen(); requestOrder(); gesturesOnSnapshot(); snapshot(); consoleOnSnapshot(); calibrationAtStart(); outputsAndStarts(); journalSentWhileWritten(); resultGraph(); setpointUnderGraph(); tailGrowsWithItsSamples(); pastCoffees(); onlyCompleteRecalled(); graphWithoutArc(false); graphWithoutArc(true); arcNeverGoesBack(23,-1,0); arcNeverGoesBack(23,12,0); arcNeverGoesBack(12,12,0); arcNeverGoesBack(8,-1,32); zeroNotStored(); dimmerFaultThenWater(PUSH_SHORT); dimmerFaultThenWater(PUSH_DOUBLE); curveEndsWithItsLine(); printf(fails?"%d FAIL\n":"ALL OK\n",fails); return fails!=0; }
+int main(){ selectButton(); SPI.hook=answer; probeAt(93.0); waterLevel(); scenario(); water(); selectRefused(); autoSave(); noWater(); temperatureError(); startup(); manualMode(); calibration(); flushCutsSettle(); journalDelayBounded(); flashFailureRetried(); flashFailureLongAfterChange(); turnOverResult(); startButton(); journal(); coldBoiler(); remoteSettings(); steaming(); steamTimeout(); steamTimeoutMovingClock(); steamSwitch(); dimmerFaultThenSteam(); flashOutsideExtraction(); flowSensorEveryPass(); stopDelay(); weighed(); handStopBeforeMainPhase(); targetInPreinfusion(); unitAfterResult(true); unitAfterResult(false); weighedArc(); standby(); standbyActivityAhead(); boilerOff(); overpressure(); pauseEndsCurve(false); pauseEndsCurve(true); profiles(); ownValuesAndCycle(); manualAndTime(); pressureCalibration(); calibrationWaterInBoiler(); opvSeries(); valveByHand(); settingsNavigation(); settingsTimeoutMovingClock(); holdArc(); settingsRing(); tare(); startOnTare(); writesBeforeThePump(); calWithdrawnThenValidated(); calWithdrawnValidatedAtNextStart(); weightWithoutOffer(); weightDuringPressureCalibration(); scaleBattery(); regulationGrid(); screenOffNever(); journalNotified(); settledShownThenWritten(); journalKeepsItsSettings(); modesFollowed(); draftAndInForce(); startsSeen(); requestOrder(); gesturesOnSnapshot(); snapshot(); consoleOnSnapshot(); calibrationAtStart(); outputsAndStarts(); journalSentWhileWritten(); resultGraph(); setpointUnderGraph(); tailGrowsWithItsSamples(); pastCoffees(); onlyCompleteRecalled(); graphWithoutArc(false); graphWithoutArc(true); arcNeverGoesBack(23,-1,0); arcNeverGoesBack(23,12,0); arcNeverGoesBack(12,12,0); arcNeverGoesBack(8,-1,32); zeroNotStored(); dimmerFaultThenWater(PUSH_SHORT); dimmerFaultThenWater(PUSH_DOUBLE); curveEndsWithItsLine(); printf(fails?"%d FAIL\n":"ALL OK\n",fails); return fails!=0; }

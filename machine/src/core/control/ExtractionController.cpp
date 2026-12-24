@@ -12,6 +12,7 @@
 //                                   "Auto": the puck resists
 //                                   (at the timeout: RUNNING, the wait is skipped)
 //   PREINFUSION_WAIT   off   open   the wait time                RUNNING
+//                                   (both: the target volume, reached before the main phase: finish(), FINISHED)
 //   RUNNING            on    open   the target volume            finish(): FINISHED
 //   MANUAL             on    open   a push                       FINISHED
 //   WARMING            on    open   the warm up volume           FINISHED          (not in the profile)
@@ -181,7 +182,7 @@ void ExtractionController::pumpFault() {
   }
 }
 
-// Normal end of an AUTO extraction (target volume reached, or the user pushed).
+// Normal end of an AUTO extraction (target volume reached, or the user pushed), before its main phase too.
 void ExtractionController::finish(uint32_t now) {
   if (state_ != EXTRACTION_PREINFUSION &&
       state_ != EXTRACTION_PREINFUSION_WAIT &&
@@ -562,15 +563,15 @@ void ExtractionController::updateCountdowns(uint32_t now, uint8_t flags) {
 // The target is checked on EVERY pass, with the volume counted so far (the pulses not yet converted included), and the pump
 // stops a little BEFORE it: the water that still comes after the stop fills the rest (see StopDelay.h).
 // The volume target of the profile is the one of the settings, given on every pass. Any phase of a profile may have it (its value is
-// always the volume of the menu); the AUTO profile has it in RUNNING only. The volume is updated in every phase (the pre-infusion
-// water is counted), but only a phase that has a volumetric target ends on the target volume.
+// always the volume of the menu); a phase of the pre-infusion without one is watched with the one of the main phase that follows
+// (ShotProfile::volumeTarget()): a puck that lets everything through fills the cup before the main phase. finish() then learns nothing.
 bool ExtractionController::targetVolumeReached(uint32_t now, uint16_t targetVolumeMl, ProfileTarget *&volumetric) {
   if (isWarming() && onDemand_.warmDone(warmedMl())) {
     stop(EXTRACTION_FINISHED);
     return true;
   }
 
-  volumetric = manual_ ? 0 : profile_.phases[phaseIndex_].find(PROFILE_TARGET_VOLUMETRIC);
+  volumetric = manual_ ? 0 : profile_.volumeTarget(phaseIndex_);
   if (volumetric) {
     volumetric->value = (float)targetVolumeMl;
     if (targetReached(*volumetric, cup_.source().cupLiveMl(manual_) + cup_.source().anticipationMl())) {

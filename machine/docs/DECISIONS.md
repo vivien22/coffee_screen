@@ -279,6 +279,15 @@ entries: add the new one and mark the old one superseded.
   goes straight on to the main phase, the wait skipped, up to the target. It replaced "the WHOLE extraction stops".
 - **2026-12-06, asked by the user.** Such an extraction, and one paused for lack of water, is "degraded": no CAL offered and no loss
   correction by the scale.
+- **2026-12-24, asked by the user: the target reached during the pre-infusion ends the extraction.** Nothing watched the target there: with a
+  puck that does not resist, "Auto" ran to its timeout and the simulator gave 84 ml for a target of 40. The rule is the one of the main
+  phase (estimate or weight, plus what comes after the stop), in the pumping phase and in the wait, for "Auto" as for a volume and
+  for every profile: a phase of the pre-infusion without a volume target takes the one of the main phase that follows
+  (`ShotProfile::volumeTarget()`), so the fill and the soak of "Adaptive" are concerned too. End reason `TARGET`, ended in `PRE` or
+  `WAIT`: a complete coffee for the recall and for the filter of the journal page.
+- **2026-12-24, proposed by the assistant, accepted by the user.** Such an extraction is treated as one stopped by hand before its main
+  phase: no stop delay learned, no CAL, no loss corrected. The water that comes after the stop is therefore not counted: the volume shown and
+  journalled is the one at the stop, under the target by the anticipation.
 - **Asked by the user.** ONE timeout for the pre-infusion in volume and "Auto": `pretimeout` (phone setting, 5..120 s, default the
   30 s of the profile); in volume the timeout goes on to the next phase.
 - **2026-12-06, asked by the user ("do not waste the coffee").** No water in an AUTO / profile extraction PAUSES it: pump off, the
