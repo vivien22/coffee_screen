@@ -8,6 +8,7 @@
 #include "src/common/model/ShotProfile.h"
 #include "src/common/model/Settings.h"
 #include "src/core/control/ExtractionController.h"
+#include "src/core/control/PhaseProgress.h"
 #include "TestSupport.h"
 
 // One pass of the machine: the pressure, then the extraction
@@ -15,6 +16,34 @@ static void pass(ExtractionController &e, uint32_t now, float bar, bool valid = 
   t = now;
   e.setPressure(bar, 0.0f, valid);
   e.update(now, target);
+}
+
+// A profile with every phase a profile may have, made here (no profile of the machine has that many). Six short pre-infusion phases
+// (the fourth with the pump off), then the last three, each unlike its neighbours: a pre-infusion in volume (7th), a wait (8th) and a
+// main phase with a duration and a volume target (9th), the only one of the profile.
+static ShotProfile ninePhases() {
+  ShotProfile p = {};
+  p.id = p.label = p.shortName = "Nine";
+  p.phaseCount = 9;
+  const uint8_t level[9] = {30, 40, 50, 0, 60, 70, 45, 0, 90};
+  const uint8_t valve[9] = {1, 0, 1, 0, 1, 0, 1, 0, 1};
+  for (uint8_t i = 0; i < 9; i++) {
+    ProfilePhase &phase = p.phases[i];
+    phase.name = "phase";
+    phase.kind = i < 8 ? PROFILE_KIND_PREINFUSION : PROFILE_KIND_BREW;
+    phase.valve = valve[i];
+    phase.durationSeconds = 1;
+    phase.pump.mode = PROFILE_PUMP_LEVEL;
+    phase.pump.level = level[i];
+  }
+  p.phases[6].durationSeconds = 30;
+  p.phases[6].targetCount = 1;
+  p.phases[6].targets[0] = {PROFILE_TARGET_PUMPED, PROFILE_OP_GTE, 4.0f};
+  p.phases[7].durationSeconds = 4;
+  p.phases[8].durationSeconds = 10;
+  p.phases[8].targetCount = 1;
+  p.phases[8].targets[0] = {PROFILE_TARGET_VOLUMETRIC, PROFILE_OP_GTE, 60.0f};
+  return p;
 }
 
 int main() {
@@ -337,6 +366,79 @@ int main() {
     e.setPressure(0.0f, 0.0f, true);                         // the pressure fell during the pause
     e.resume(now);
     CHECK(fabsf(e.pumpSetpoint(now) - before) < 0.01f);
+  }
+
+  // ---- 9 phases, all that a profile may have: they run in order, the 7th, 8th and 9th included, and the last one ends the extraction
+  // on its duration or on its volume, as it says
+  for (int onVolume = 0; onVolume <= 1; onVolume++) {
+    CHECK(PROFILE_MAX_PHASES == 9);
+    ShotProfile nine = ninePhases();
+
+    // The volume target is the one of the 9th phase, for the main phase and for every pre-infusion phase before it
+    for (uint8_t i = 0; i < 9; i++) {
+      CHECK(nine.volumeTarget(i) == &nine.phases[8].targets[0]);
+    }
+    CHECK(waitSecondsOf(nine) == 4.0f);   // the last phase with the pump off
+    const ShotProfile copy = makeMenuProfile(nine, 4, 4, 0.0f);
+    CHECK(copy.phaseCount == 9 && copy.phases[8].pump.level == 90);
+
+    FlowSensor f;
+    CupCounter c(f); ExtractionController e(4, 16, f, c);
+    e.begin();
+    uint32_t now = 0;
+    t = now;
+    e.startProfile(now, nine);
+
+    // The first six, one second each: the pump and the valve of each
+    for (uint8_t i = 0; i < 6; i++) {
+      CHECK(e.phaseIndex() == i && e.pumpLevel() == nine.phases[i].pump.level && pins[16] == (nine.phases[i].valve ? HIGH : LOW));
+      now += 1000;
+      f.in += 1.0f;
+      pass(e, now, 0.0f, false, 36);
+    }
+
+    // The 7th: a pre-infusion in volume, whose water moves the arc
+    CHECK(e.phaseIndex() == 6 && e.state() == EXTRACTION_PREINFUSION && e.pumpLevel() == 45 && pins[16] == HIGH);
+    CHECK(e.preinfusionProgress(now) == 0.0f);
+    now += 500;
+    f.in += 2.0f;
+    pass(e, now, 0.0f, false, 36);
+    CHECK(e.phaseIndex() == 6 && fabsf(e.preinfusionProgress(now) - 0.5f) < 0.01f);
+    now += 500;
+    f.in += 2.0f;
+    pass(e, now, 0.0f, false, 36);
+
+    // The 8th: the wait (pump off, valve closed), whose time moves the arc
+    CHECK(e.phaseIndex() == 7 && e.state() == EXTRACTION_PREINFUSION_WAIT && e.pumpLevel() == 0 && pins[16] == LOW);
+    CHECK(e.waitTotalSeconds() == 4.0f);
+    now += 2000;
+    pass(e, now, 0.0f, false, 36);
+    CHECK(e.phaseIndex() == 7 && fabsf(e.preinfusionProgress(now) - 0.5f) < 0.01f && fabsf(e.waitElapsedSeconds(now) - 2.0f) < 0.01f);
+    now += 2000;
+    pass(e, now, 0.0f, false, 36);
+
+    // The 9th: the main phase
+    CHECK(e.phaseIndex() == 8 && e.state() == EXTRACTION_RUNNING && e.pumpLevel() == 90 && pins[16] == HIGH);
+    CHECK(e.waitElapsedSeconds(now) == 4.0f);
+    f.in += 2.0f;
+    now += 1000;
+    pass(e, now, 0.0f, false, 36);
+    CHECK(e.phaseIndex() == 8 && e.isActive());
+
+    if (onVolume) {
+      f.in = 36.0f + DEFAULT_LOSS_ML + 5.0f;
+      now += 1000;
+      pass(e, now, 0.0f, false, 36);
+      CHECK(e.profile().phases[8].targets[0].value == 36.0f);   // the volume of the menu, written in the 9th phase
+      CHECK(e.state() == EXTRACTION_FINISHED && e.endReason() == END_TARGET && e.pumpLevel() == 0);
+    } else {
+      while (e.isActive() && now < 60000) {
+        now += 1000;
+        f.in += 1.0f;
+        pass(e, now, 0.0f, false, 500);   // a target out of reach: its 10 s end it
+      }
+      CHECK(e.state() == EXTRACTION_FINISHED && e.endReason() == END_TIMER && e.pumpLevel() == 0 && e.phaseIndex() == 8);
+    }
   }
 
   if (fails == 0) {

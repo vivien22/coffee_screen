@@ -23,7 +23,7 @@ import re
 import sys
 import unicodedata
 
-MAX_PHASES = 6
+MAX_PHASES = 9
 MAX_TARGETS = 3
 MAX_SLOT = 8  # PROFILE_SLOTS - 1 of model/Settings.h: the 9 records of each zone of the data flash (storage/SettingsStore.h)
 SHORT_NAME_MAX = 11  # the characters the profile screen shows (see ScreenController::selectProfile; its width is checked by test_text)
