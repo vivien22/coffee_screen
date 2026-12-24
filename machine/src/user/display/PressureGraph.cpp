@@ -28,12 +28,17 @@ void PressureGraph::showPastCoffee(uint8_t number, const char *profile) {
 
 void PressureGraph::draw(bool eraseAround) {
   const uint32_t start = micros();
-  drawPressureGraph(curve_, eraseAround);
+  const bool sameCurve = curve_.recording != 0 && curve_.recording == drawnRecording_ && curve_.total == drawnTotal_;
+  const bool grows = sameCurve && !eraseAround;
+  drawPressureGraph(curve_, eraseAround, grows ? drawnCount_ : 0);
   if (past_) {
     drawPastCoffeeLines(pastNumber_, pastProfile_);
   }
   drawMicros_ = micros() - start;
   drawn_ = true;
+  drawnCount_ = curve_.count;
+  drawnTotal_ = curve_.total;
+  drawnRecording_ = curve_.recording;
 }
 
 uint32_t PressureGraph::takeDrawMicros() {

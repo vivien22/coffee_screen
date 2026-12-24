@@ -2,9 +2,10 @@
   PressureGraph: the graph of the pressure of the last extraction, on the result screen, in place of the temperature row.
 
   It knows what is wanted (the curve) and whether it is drawn as it is wanted, so that it is drawn
-  once per change and not in every pass: drawn in one go, without a fade (decided by the user 2026-12-23). Its first drawing shows the
-  extraction up to the stop, with the room of its tail empty on the right (the last drops are still counted, the pressure falls); a
-  second one, once the tail is known, fills it. The setpoint the profile asked for is a grey area under the line (asked by the user 2026-12-23).
+  once per change and not in every pass, without a fade (decided by the user 2026-12-23). Its first drawing shows the
+  extraction up to the stop, with the room of its tail empty on the right (the last drops are still counted, the pressure falls). The
+  tail then grows with each sample (asked by the user 2026-12-24): only the columns it adds are drawn, the rest of the graph stays as it
+  is. The setpoint the profile asked for is a grey area under the line (asked by the user 2026-12-23).
 
   Another curve is another version (model/PressureCurve.h), whatever its number of samples and its place in the memory.
 
@@ -34,7 +35,7 @@ class PressureGraph {
 
     // eraseAround: the place holds something else than a graph, which is erased first
     void draw(bool eraseAround);
-    void erased() { drawn_ = false; }   // the place was erased, or drawn as something else
+    void erased() { drawn_ = false; drawnCount_ = 0; }   // the place was erased, or drawn as something else
     uint32_t takeDrawMicros();   // the time of the last draw(), once: 0 until the next one
 
   private:
@@ -44,5 +45,9 @@ class PressureGraph {
     uint8_t pastNumber_ = 0;
     const char *pastProfile_ = nullptr;
     bool drawn_ = false;              // the screen shows the curve wanted, with its end (another one may be there, to be drawn over)
+    // What the last drawing has left on the screen, 0 samples for nothing: the same curve in the same width is drawn from there
+    uint16_t drawnCount_ = 0;
+    uint16_t drawnTotal_ = 0;
+    uint16_t drawnRecording_ = 0;
     uint32_t drawMicros_ = 0;
 };

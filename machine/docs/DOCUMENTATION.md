@@ -363,8 +363,9 @@ value of the row: its number starts 2 px further left and its unit is 3 px close
 During these 30 s the temperature row gives its place to a small **graph of the pressure** of the extraction (184 x 36 px, 3 px per
 bar, 12 bar at the top, a dotted line at 9 bar), as wide as the round screen allows: it is cut by the circle of 104 px of radius
 of the content (`CONTENT_RADIUS`), 8 px from the ring, so its upper corners are missing (x 28 to 211, y 55 to 90). Its width is the whole recorded extraction, tail included (one sample every
-`CURVE_SAMPLE_MS`, 90 s at most). It is shown at the stop, with the room of the tail empty on the right while the last drops are counted
-(2 s, 5 s with the scale), and drawn once more when they are. It does not fade: it is drawn, and erased, at once; the temperature row that
+`CURVE_SAMPLE_MS`, 90 s at most). It is shown at the stop, with the room of the tail empty on the right. The tail then grows with each sample while
+the last drops are counted (2 s, 5 s with the scale), and what is already drawn does not move (asked by the user 2026-12-24); only a count
+that ends early (the cup taken off the scale) has the graph drawn again, over the whole width. It does not fade: it is drawn, and erased, at once; the temperature row that
 comes back fades in as the other rows do.
 
 Under the line, a **grey area** is the **setpoint of the pressure**: what the profile asked for, sample by sample, to see how the machine
@@ -476,7 +477,7 @@ with the pump off). The next line gives the longest time of each task of the loo
 (`TaskScope` in `Perf.h` around each step of `CoffeeMachine::update()`; it shows which task makes a long pass). `graph` is the drawing of
 the graph of the result alone, a part of `screen` (without the erasing of the ring, nor the other rows); `ring` is the ring around the screen alone, in the same way (progress arc, settings mode). To read it after a coffee: `p`
 once before the coffee (it starts the maxima again), the coffee, then `p` ONCE when the last drops are counted (2 s after the stop, 5 s
-with the scale): `graph` is the longer of its two drawings. `recall` is the longest reading of the data flash for the [past coffees](#the-past-coffees)
+with the scale): `graph` is the longest of its drawings, the whole graph at the stop (the steps of its tail are short). `recall` is the longest reading of the data flash for the [past coffees](#the-past-coffees)
 (its second number stays 0.0: never with the pump on), and their drawings count in `graph`: `p`, one turn to the left, `p` gives those of a recall. Through the bridge: `/send?c=p` may end at the line `PERF`; the line `TASKS`
 is then in `/console?since=0`, the last one. A further line says what the temperature probe gave since the previous `p`:
 `PROBE ok | config 0xC1 test 0x00 | 40 readings, 0 faults (bits 0x00), 0 out of range | 93.1 to 93.4 C | last rtd 0x2E4C` (config: the

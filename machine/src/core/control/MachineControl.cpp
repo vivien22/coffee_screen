@@ -109,17 +109,19 @@ void MachineControl::checkDimmerFault() {
 //   - what ran has just stopped and there is a curve of the pressure: its graph comes, and this pass erases the arc. (From the
 //     next one on the screen says itself that it waits to draw: animating().) Wider than resultHasGraph on purpose, whatever the number
 //     of samples and the probe: at worst a write waits one pass more;
+//   - a new sample of the curve has come while the last drops are counted: the graph grows by it in this pass;
 //   - a past coffee has just been read, or is no longer looked at: the rows and the graph change;
 //   - a mode has changed (steaming, cooldown, standby): the screen follows at the end of this pass only.
 // The application keeps the data flash for the next pass (updateStorage()).
 bool MachineControl::snapshotStale() const {
   const bool justSettled = snapshot_.settlePending && !extraction_.settlePending();   // (snapshot_: still the one of the last pass)
   const bool stoppedWithCurve = snapshot_.active && !extraction_.isActive() && journal_.pressureCurve().tenths != nullptr;
+  const bool tailGrew = extraction_.settlePending() && journal_.pressureCurve().version != snapshot_.pressureCurve.version;
   const bool modeChanged = modes_.steaming() != snapshot_.steaming || modes_.cooldown() != snapshot_.cooldown ||
                            modes_.standby() != snapshot_.standby;
   const PastCoffee &past = snapshot_.pastCoffee;
   const bool pastChanged = pastCoffees_.isOpen() != past.open || (pastCoffees_.ready() && !past.ready);
-  return justSettled || stoppedWithCurve || pastChanged || modeChanged;
+  return justSettled || stoppedWithCurve || tailGrew || pastChanged || modeChanged;
 }
 
 bool MachineControl::readPastCoffee(uint32_t now) {
@@ -295,21 +297,20 @@ void MachineControl::calibrateByWeight() {
 }
 
 // The curve of the extraction in progress or of the last one. Its places are taken again in every pass: the samples move when the journal
-// takes them. After the stop the recorder goes on while the last drops are counted, but the snapshot gives new samples twice only
-// (complete: at the stop, then once the drops are counted): a graph is long to draw, and it is drawn again at each new version. The
-// curve of the stop has the room of the samples still to come, as many as the measure of the drops will last.
-void MachineControl::takePressureCurve(bool complete) {
+// takes them. After the stop the recorder goes on while the last drops are counted: the width of the graph is settled at the stop, with the
+// room of the samples that this measure will bring, and does not change while they come, so that nothing already drawn moves.
+void MachineControl::takePressureCurve(bool justStopped) {
   MachineSnapshot &s = snapshot_;
   PressureCurve curve = journal_.pressureCurve();
   s.resultHasGraph = curve.makesLine() && s.temperatureValid;
 
-  if (s.active || complete) {
-    const uint16_t tail = s.settlePending ? (uint16_t)(extraction_.settleMs() / CURVE_SAMPLE_MS) : 0;
+  if (!s.settlePending) {
+    curve.total = curve.count;   // whole, also when the measure ended before its time (the cup taken away)
+  } else if (justStopped) {
+    const uint16_t tail = (uint16_t)(extraction_.settleMs() / CURVE_SAMPLE_MS);
     curve.total = min((uint16_t)(curve.count + tail), (uint16_t)CURVE_SAMPLES);
   } else {
-    curve.count = s.pressureCurve.count;
     curve.total = s.pressureCurve.total;
-    curve.version = s.pressureCurve.version;
   }
   s.pressureCurve = curve;
 }
@@ -329,7 +330,6 @@ void MachineControl::takeSnapshot(uint32_t now) {
   s.bar = pressure_.bar();
 
   const bool justStopped = s.active && !extraction_.isActive();   // (s: still the one of the last pass)
-  const bool justSettled = s.settlePending && !extraction_.settlePending();
   const ExtractionState state = extraction_.state();
   s.state = state;
   s.active = extraction_.isActive();
@@ -353,7 +353,7 @@ void MachineControl::takeSnapshot(uint32_t now) {
     s.phaseProgress = extraction_.timedProgress(now);   // -1 but in "Time"
   }
 
-  takePressureCurve(justStopped || justSettled);
+  takePressureCurve(justStopped);
   pastCoffees_.show(s.pastCoffee);
   s.pastCoffee.ready = s.pastCoffee.ready && !pastReadNow_;   // drawn in the pass after its reading
 

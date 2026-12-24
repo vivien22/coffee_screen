@@ -122,6 +122,7 @@ static PressureCurve curveOf(const State &s) {
     curve.count = s.samples;
     curve.total = s.total;
     curve.version = versionOf(s);
+    curve.recording = (uint16_t)(1 + s.graph + 4 * (s.setpoint + 1));   // the samples of one are always the same: more of them are its end
   }
   return curve;
 }
@@ -352,6 +353,37 @@ static void graphPixels() {
   CHECK(differences(fresh(s), without) == 0);
 }
 
+// The tail grows on the graph of the stop, one or two samples at a time (two: a pass that came late): each drawing touches nothing of what is
+// before the last sample, leaves its windows full, and gives the graph drawn in one go, to the pixel. To the last sample, so the finished
+// graph too.
+static int leftmost = 240;
+static void watchLeft(int16_t x, int16_t, uint16_t) { leftmost = min(leftmost, (int)x); }
+
+static void tailGrows() {
+  const auto draw = [](const PressureCurve &curve, uint16_t drawn) { drawPressureGraph(curve, false, drawn); return snapshot(); };
+  for (int round = 0; round < 1500; round++) {
+    State s;
+    s.graph = rand() % 4; s.setpoint = rand() % 5 - 1;
+    s.samples = 2 + rand() % (rand() % 3 ? 100 : 6);   // (few: each sample is wider than a strip)
+    s.total = s.samples + (rand() % 2 ? 4 : 10);
+    PressureCurve curve = curveOf(s);
+    draw(curve, 0);
+    while (curve.count < curve.total) {
+      const uint16_t drawn = curve.count;
+      curve.count = min((uint16_t)(drawn + 1 + rand() % 2), curve.total);
+
+      leftmost = 240;
+      pixelSent() = watchLeft;
+      const Picture grown = draw(curve, drawn);
+      pixelSent() = nullptr;
+      CHECK(leftmost >= GRAPH_X + GRAPH_WIDTH * (drawn - 1) / (curve.total - 1) - 1);
+
+      CHECK(differences(grown, draw(curve, 0)) == 0);
+      for (int i = 0; i < 240 * 240; i++) frameBuffer[i] = grown[i];   // it goes on from its own pixels
+    }
+  }
+}
+
 // While another coffee is being read, then while the arc is still on the screen, the graph waits, and nothing may be written
 static void graphWaits() {
   ScreenRig sc;
@@ -489,6 +521,7 @@ int main() {
   srand(7);
   makeCurves();
   graphPixels();
+  tailGrows();
   topOfTheScreen();
   graphWaits();
   graphAndFades();

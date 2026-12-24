@@ -154,7 +154,7 @@ class MachineControl : public MachineRequests, public ConsoleRequests, private M
     void captureJournal();     // the extraction is over: its line for the journal is made (and the recording of its curve stops)
     void checkPressure(uint32_t now);   // the overpressure safety: stops everything for good, journalled
     void calibrateByWeight();     // the scale weighed the cup: the loss (or barloss: learning_) is corrected with the weight, no CAL offered
-    void takePressureCurve(bool complete);   // (in takeSnapshot()) complete: the curve has just reached the stop, or the end of its tail
+    void takePressureCurve(bool justStopped);   // (in takeSnapshot())
     void updateExtraction(uint32_t now);   // (in updateWater(), not in the steaming mode)
     void saveSettings();       // the settings in force are to be saved (written SETTINGS_SAVE_DELAY_MS after the last change) and the setpoint is applied
     bool tankEmpty() override;   // (MachineModesHost) the sensor of the tank reads 0 %: nothing that needs water starts

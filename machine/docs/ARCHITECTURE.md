@@ -204,7 +204,8 @@ the sensors started under it (ending with the first snapshot), the first screen.
    - NONE while the pump may have to stop: `MachineControl::flashQuiet()` (no extraction, flush, warm up, paused extraction,
      cooldown or calibration);
    - NONE while the screen would show it: `!ui_.animating() && !control_.snapshotStale()` (not in the pass where the final volume
-     after the stop or a change of mode is about to be drawn, nor from a stop to the drawing of its graph of the pressure), nor in
+     after the stop or a change of mode is about to be drawn, nor from a stop to the drawing of its graph of the pressure, nor in the pass where
+     a sample makes the tail of that graph grow), nor in
      a pass that reads or draws a past coffee (some tens of ms too, `PastCoffees`; a journal line that waits is written before the list is read);
    - the writes that cannot wait are done at once by their owner, with nothing running: at a start, the settings
      (`saveSettingsNow()`) and what the last extraction left (`ExtractionJournal::prepare()`, `ShotLearning::prepare()`) are
