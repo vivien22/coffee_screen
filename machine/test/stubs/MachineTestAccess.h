@@ -1,6 +1,6 @@
 // The test accesses of the machine and of its modules: what test/test_machine.cpp reaches inside the classes it runs as a whole. Each
 // class names ONE `friend struct <Class>TestAccess`, defined here, with one function per thing reached and why the public interface
-// is not enough for it. The bodies of the tests do not call these structs: they call the helpers at the top of test_machine.cpp,
+// is not enough for it. The bodies of the tests do not call these structs: they call the helpers of MachineRig.h,
 // which decide how a value is read or an action made (a pin, the snapshot, the console, or one of these).
 //
 // The order of preference (machine/CLAUDE.md, "Tests"): 1. what is seen from outside (pins[], the clock, Serial, EEPROM, the stub

@@ -14,13 +14,14 @@
   It does not know the screen: it only changes its state. The snapshot of the pass carries that state (steaming, cooldown,
   standby, screenOff), and ParameterPanel::followModes() makes the screen follow it.
 
-  What stays in MachineControl, through MachineModesHost: the settings saved with the setpoint of the mode (saveSettings() reads steaming()),
-  and whether the tank is empty (tankEmpty()): the steaming mode does not start then, and is left without a cooldown.
+  What stays in MachineControl, through MachineModesHost: the setpoint of the mode (applySetpoint() reads steaming()), and whether
+  the tank is empty (tankEmpty()): the steaming mode does not start then, and is left without a cooldown. Nothing is saved here: a mode
+  changes no setting.
   The settings mode is ended, and what was being set validated, by the interface when it sees the steaming mode start
   (UserInterface::followMachine()).
 
-  On the ESP32 the steaming mode and the standby belong with the interface (they follow the actions), the cooldown with the control (it
-  drives the pump): to be split then, if the tasks need it.
+  On the ESP32 the modes stay in the task of the control: the steaming mode and the standby drive the heater, the cooldown the pump. The
+  interface only sends the actions they follow.
 */
 
 #pragma once
@@ -36,7 +37,7 @@
 // What the modes ask of the control that owns them
 class MachineModesHost {
   public:
-    virtual void saveSettings() = 0;      // the settings in force are to be saved, and the setpoint of the mode (steaming() or not) applied
+    virtual void applySetpoint() = 0;     // the setpoint of the mode (steaming() or not) to the heater
 
     virtual bool tankEmpty() = 0;         // nothing that needs water may start
 

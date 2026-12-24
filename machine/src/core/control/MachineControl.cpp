@@ -157,13 +157,12 @@ void MachineControl::updateExtraction(uint32_t now) {
   const float bar = pressure_.bar();   // 0 while it cannot be trusted
 
   // No water: the curve does not record the pause. Nor the pass where the extraction ends in it (nobody came back, or an overpressure): the
-  // recorder would take at once every sample due since the pause began. Its line is made below in that same pass, which stops the recorder
-  // (with JOURNAL_CURVE_TAIL 1 it would go on: skipCurve() would then have to be given the length of that pause).
+  // recorder would take at once every sample due since the pause began. Its line is made below in that same pass, which stops the recorder.
   const bool wasPaused = snapshot_.active && snapshot_.noWaterError;   // (snapshot_: still the one of the last pass)
   const bool endedInPause = wasPaused && !extraction_.isActive();
   if (!extraction_.paused() && !endedInPause) {
     const float setpointBar = extraction_.pressureSetpoint(now);   // 0 outside a phase that regulates the pressure
-    const float celsius = temperature_.celsius() - settings_.tempOffset;
+    const float celsius = shownCelsius();
     journal_.record(now, extraction_.liveInMl(), extraction_.liveOutMl(), haveWeight ? &cupGrams : nullptr,
                     pressure_.present() ? &bar : nullptr, extraction_.pumpLevel(), setpointBar > 0.0f ? &setpointBar : nullptr,
                     temperature_.isValid() ? &celsius : nullptr, heater_.dutyPercent());
@@ -211,7 +210,7 @@ void MachineControl::checkPressure(uint32_t now) {
     captureJournal();   // it keeps its own reason, and the volume at the stop: the overpressure gets a line of its own
   }
   if (!journal_.waiting()) {   // (else an AUTO extraction was running: its line comes the usual way, with this reason)
-    const uint8_t temperature = (uint8_t)(int)(temperature_.celsius() - settings_.tempOffset);
+    const uint8_t temperature = (uint8_t)(int)shownCelsius();
     journal_.prepare();   // a line or a curve of the last extraction still waiting: written first (the pump is already off)
     journal_.start(now, temperature);
     journal_.capture(overpressureLine(settings_, stopped, (uint8_t)extraction_.durationSeconds(), extraction_.loss(), temperature));
@@ -233,7 +232,7 @@ void MachineControl::captureJournal() {
   v.lossMl = extraction_.loss();
   v.cupTenths = extraction_.volumeTenths();
   v.stopDelaySeconds = cup_.stopDelaySeconds();
-  v.tempEnd = (uint8_t)(int)(temperature_.celsius() - settings_.tempOffset);
+  v.tempEnd = (uint8_t)(int)shownCelsius();
   v.slowPassUs = slowPassUs_;
   journal_.capture(extractionLine(startSettings_, v));
 }
@@ -322,7 +321,7 @@ void MachineControl::takeSnapshot(uint32_t now) {
   s.at = now;
 
   s.temperatureValid = temperature_.isValid();
-  s.celsius = temperature_.celsius() - settings_.tempOffset;
+  s.celsius = shownCelsius();
   s.heaterOn = heater_.isOn();
 
   s.pressurePresent = pressure_.present();
@@ -469,9 +468,10 @@ void MachineControl::startFlush() {
 }
 
 // The warm up replaces a flush that is running (the pump keeps running), or starts when nothing runs. It restarts the counters of the
-// water: not while the water of the last stop is still being counted (2 s).
+// water and clears the reason of the last end: not while the water of the last stop is still being counted (2 s), nor before the line of
+// the last extraction is made for the journal (a dimmer fault stops it after its step of the pass: the line comes in the next one).
 void MachineControl::startWarm() {
-  if (extraction_.settlePending() || !(extraction_.isFlush() || readyForWater())) {
+  if (extraction_.settlePending() || journal_.waiting() || !(extraction_.isFlush() || readyForWater())) {
     return;
   }
   calOffered_ = false;
@@ -541,7 +541,7 @@ void MachineControl::startExtraction(uint32_t pressTime) {
   }
   // The journal gets this extraction when its values are final (not a manual one: "Manual" and "Time" profiles)
   if (extraction_.isActive() && !extraction_.isManual()) {
-    journal_.start(pressTime, (uint8_t)(int)(temperature_.celsius() - settings_.tempOffset));
+    journal_.start(pressTime, (uint8_t)(int)shownCelsius());
   } else {
     journal_.forget();
   }
@@ -755,10 +755,21 @@ bool MachineControl::startCalibration(PressureCalibrationStep step, uint32_t now
   return true;
 }
 
-// Console line c zero: the transducer reads 0 bar now, the zero is kept in the EEPROM
-void MachineControl::setPressureZero(float ratio) {
-  pressure_.setZeroRatio(ratio);
-  store_.savePressureZero(ratio);
+// Console line c zero: the transducer reads 0 bar now (the user knows it: the machine at rest, the pressure let out by a flush). The ratio
+// of its filtered pressure becomes the zero, kept in the EEPROM. Refused out of 0.4..0.6 V: a pressure left in the circuit, or another
+// transducer.
+PressureZeroAnswer MachineControl::zeroPressure() {
+  PressureZeroAnswer answer = {};
+  answer.bar = pressure_.bar();
+  answer.before = pressure_.zeroRatio();
+  answer.ratio = answer.before + answer.bar * (PRESSURE_SPAN_RATIO / PRESSURE_FULL_SCALE_BAR);
+  answer.accepted = answer.ratio >= PRESSURE_ZERO_MIN_RATIO && answer.ratio <= PRESSURE_ZERO_MAX_RATIO;
+
+  if (answer.accepted) {
+    pressure_.setZeroRatio(answer.ratio);
+    answer.stored = store_.savePressureZero(answer.ratio);
+  }
+  return answer;
 }
 
 // Console line b: the line of the transducer, then the pressure of the OPV kept by "c opv [count] save" (shown only, nothing uses it)

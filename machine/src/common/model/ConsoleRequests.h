@@ -22,6 +22,15 @@
 #include "PressureCalibrationStep.h"
 #include "Settings.h"
 
+// What came of "c zero": all the console has to say of it
+struct PressureZeroAnswer {
+  bool accepted;   // false: out of the range of a zero, nothing has changed
+  bool stored;     // false: the data flash did not take it, it holds until the restart only
+  float bar;       // what the transducer read, filtered, with the zero of before
+  float before;    // the zeros, as ratios of the 5 V
+  float ratio;
+};
+
 class ConsoleRequests {
   public:
     // Nothing that a long answer (or a block of the data flash) could delay is going on: no extraction, flush, warm up, cooldown or
@@ -40,9 +49,7 @@ class ConsoleRequests {
     virtual bool openValve(bool open) = 0;               // closing is always accepted
 
     // ----- The zero of the pressure transducer (c zero) -----
-    virtual float pressureBar() = 0;                 // what it reads now, filtered (0 while it cannot be trusted)...
-    virtual float pressureZero() = 0;                // ...with this zero (a ratio of the 5 V)
-    virtual void setPressureZero(float ratio) = 0;   // the new zero: applied and kept in the EEPROM
+    virtual PressureZeroAnswer zeroPressure() = 0;   // the transducer reads 0 bar now: accepted within PRESSURE_ZERO_MIN/MAX_RATIO only
 
     // ----- The status lines of the drivers the control owns (b, p, d): each "take" starts its counters again -----
     virtual void pressureStatus(char *text, size_t size) = 0;

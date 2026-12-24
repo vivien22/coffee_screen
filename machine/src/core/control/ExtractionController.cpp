@@ -198,7 +198,6 @@ void ExtractionController::finish(uint32_t now) {
   outcome_.finishedNormally = measureTail;   // stopped before its main phase, the cup still fills uncounted: it corrects no loss
 
   if (measureTail) {
-    outcome_.settled = false;
     // The stop delay is learned from it, on every profile and under a flow limit too: it follows the settings in use (decided by the user
     // 2026-12-23). Each source wants a flow strong enough to learn from (STOP_LEARN_MIN_ML_PER_S; the scale has its own, on the weight).
     cup_.source().beginSettle(now, netAtStop, rateAtStop);
@@ -209,7 +208,6 @@ void ExtractionController::startFlush(uint32_t now, uint16_t seconds) {
   if (isActive() || state_ == EXTRACTION_ERROR_NO_WATER || seconds == 0) {
     return;
   }
-  outcome_.completed = false;
   onDemand_.beginFlush(seconds, cup_.source().waterLiveMl());   // not a reset: the values of the last extraction are kept
   enterPhase(EXTRACTION_FLUSHING, now);
 }
@@ -542,7 +540,6 @@ bool ExtractionController::nextPhaseOrEnd(uint32_t now, uint8_t &flags, bool pha
   if (!(flags & PHASE_FLUSH)) {
     endedBy(END_TIMER);
   }
-  outcome_.completed = true;
   stop(EXTRACTION_FINISHED);
   return true;
 }
@@ -569,7 +566,6 @@ void ExtractionController::updateCountdowns(uint32_t now, uint8_t flags) {
 // water is counted), but only a phase that has a volumetric target ends on the target volume.
 bool ExtractionController::targetVolumeReached(uint32_t now, uint16_t targetVolumeMl, ProfileTarget *&volumetric) {
   if (isWarming() && onDemand_.warmDone(warmedMl())) {
-    outcome_.completed = true;
     stop(EXTRACTION_FINISHED);
     return true;
   }
@@ -579,7 +575,6 @@ bool ExtractionController::targetVolumeReached(uint32_t now, uint16_t targetVolu
     volumetric->value = (float)targetVolumeMl;
     if (targetReached(*volumetric, cup_.source().cupLiveMl(manual_) + cup_.source().anticipationMl())) {
       endedBy(END_TARGET);
-      outcome_.completed = true;
       finish(now);
       return true;
     }
@@ -663,7 +658,6 @@ void ExtractionController::settle(uint32_t now) {
   outcome_.volumeMl = cupVolumeMl();   // with the water that came after the stop (also brings outcome_.netMl up to date)
   outcome_.finalInMl = cup_.source().inMl();
   outcome_.finalOutMl = cup_.source().outMl();
-  outcome_.settled = true;
 }
 
 // Enter a phase: the profile gives the state of the pump and of the valve (PumpController keeps the order of the relays).

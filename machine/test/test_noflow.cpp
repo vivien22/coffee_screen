@@ -27,7 +27,7 @@ int main(){
     for(t+=250;t<r+NO_FLOW_TIMEOUT_MS;t+=250){ f.in+=1.0f; e.update(t,40); }
     CHECK(e.state()==EXTRACTION_RUNNING && !e.paused() && e.durationSeconds()>=d+4 && e.durationSeconds()<=d+5);
     for(;t<r+60000 && e.isActive();t+=250){ f.in+=1.0f; e.update(t,40); }   // 4 ml/s: the target ends it
-    CHECK(e.state()==EXTRACTION_FINISHED && e.endReason()==END_TARGET && e.completed() && PUMP==0);
+    CHECK(e.state()==EXTRACTION_FINISHED && e.endReason()==END_TARGET && PUMP==0);
     CHECK(e.degraded() && !e.calibratable());   // a pause: no CAL, no correction by the weight
     e.start(t,0,0); CHECK(!e.degraded()); e.stop(EXTRACTION_FINISHED); }
   // ---- stopped during the pause (the start button after a resume, or stop()): the pause is not in the duration

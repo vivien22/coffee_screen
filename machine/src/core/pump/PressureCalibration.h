@@ -5,7 +5,7 @@
   level and the valve it asks for.
 
   The steps (one at a time, each started by the user, the machine at rest; "filter" is the last, below):
-    - zero   (not here, no pump: ConsoleCommands::calibratePressureZero()): the transducer reads 0 bar now -> its zero ratio, kept in the EEPROM.
+    - zero   (not here, no pump: MachineControl::zeroPressure()): the transducer reads 0 bar now -> its zero ratio, kept in the EEPROM.
     - opv    valve CLOSED (the grouphead is shut: the water can only go back through the OPV), pump at 100 %: the pressure where the OPV
              opens, and the flow through it. Stopped at PRESSURE_CAL_STOP_BAR: the overpressure safety would lock the machine until a reboot.
              The plateau

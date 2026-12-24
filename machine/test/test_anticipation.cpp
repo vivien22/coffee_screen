@@ -69,9 +69,10 @@ int main() {
   {
     Water w;
     const float atStop = w.run(100);
-    CHECK(w.e.takeSettled());                              // the final volume was brought up to date, once
-    CHECK(!w.e.takeSettled());
-    CHECK(w.e.volumeMl() == 101);                           // round(98.0 + 2.7)
+    CHECK(w.e.endReason() == END_TARGET && !w.e.settlePending());
+    CHECK(w.e.volumeMl() == 101);                           // the final volume was brought up to date: round(98.0 + 2.7)...
+    for (int i = 0; i < 300; i++) w.step(100);
+    CHECK(w.e.volumeMl() == 101 && !w.e.settlePending());   // ...once
     CHECK(std::abs(w.e.netVolumeMl() - (atStop + 2.7f)) < 0.05f);
     CHECK(w.c.stopDelayLearned() && !w.c.stopDelayLearned());
     const float expected = STOP_DELAY_DEFAULT_S + STOP_DELAY_GAIN * (0.54f - STOP_DELAY_DEFAULT_S);
@@ -130,9 +131,9 @@ int main() {
   {
     Water w;
     w.rateMlPerMin = 60;
-    w.run(30);                                              // 30 ml at 1 ml/s: 30 s
+    const float atStop = w.run(30);                         // 30 ml at 1 ml/s: 30 s
     CHECK(!w.c.stopDelayLearned() && w.c.stopDelaySeconds() == STOP_DELAY_DEFAULT_S);
-    CHECK(w.e.takeSettled());                               // the final volume is still brought up to date
+    CHECK(!w.e.settlePending() && w.e.volumeMl() == (uint16_t)(atStop + w.tailMl + 0.5f));   // the final volume is still brought up to date
   }
 
   // ---- a flush asked inside the settle window: the pump runs again, nothing is learned

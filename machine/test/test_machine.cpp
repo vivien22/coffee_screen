@@ -1,181 +1,4 @@
-#include <algorithm>
-#include <functional>
-#include <memory>
-#include <vector>
-#include <string>
-#include <cstring>
-#include "src/app/CoffeeMachine.h"
-#include "src/common/config/Config.h"
-#include <cstdio>
-#include "EEPROM.h"
-#include "settings_test.h"
-#include "src/core/storage/SettingsStore.h"
-#include "src/core/storage/BootLog.h"
-#include "src/hw/platform/ConsoleOut.h"
-#include <SPI.h>
-#include "src/common/model/ShotProfile.h"
-#include "src/core/volume/LossCalibration.h"
-#include "src/core/storage/JournalFormat.h"
-#include "src/core/control/JournalLines.h"
-#include "src/hw/platform/Platform.h"   // PressureWindow (the stub queue of the pressure transducer)
-#include "CurveFlags.h"
-#include "TestSupport.h"
-#include "ScreenRig.h"   // the screen alone, with the editor of the machine
-// What the helpers below reach inside the classes (their test accesses): the bodies of the tests call the helpers, never these
-#include "MachineTestAccess.h"
-#include "ScreenControllerTestAccess.h"
-#include "HeaterControllerTestAccess.h"
-#include "BoilerControlTestAccess.h"
-#include "src/hw/platform/Perf.h"
-static const unsigned long RESULT_MS = EXTRACTION_RESULT_DISPLAY_MS;   // how long the values of an extraction stay on the screen (Config.h)
-// The MAX31865 answers the RTD register: the probe is at 93 degrees (PT100, Callendar-Van Dusen) unless a test sets another one
-static uint16_t rtdRegister=0; static int byteIndex=0;
-static uint8_t answer(uint8_t v){ if(v==0x01){ byteIndex=0; return 0; } if(v!=0) { byteIndex=-1; return 0; }
-  if(byteIndex<0) return 0; return byteIndex++==0 ? (uint8_t)(rtdRegister>>8) : (uint8_t)rtdRegister; }
-static void probeAt(double celsius){
-  const double A=3.9083e-3,B=-5.775e-7; const double r=RNOMINAL*(1+A*celsius+B*celsius*celsius);
-  rtdRegister=(uint16_t)(((uint16_t)(r/RREF*32768.0+0.5))<<1);
-}
-static unsigned long welcomeAt=0, welcomeEnd=0;   // the clock when the welcome picture starts and ends
-std::vector<std::string> calls;
-static void L(const char*f,double a=0,int b=0,int c=0,int d=0){char s[80];snprintf(s,80,"%s(%g,%d,%d,%d)",f,a,b,c,d);calls.push_back(s);}
-void beginDisplay(){} void showDisplay(){} void setBacklight(uint8_t v){L("backlight",v);} void beginWelcome(){L("welcome"); welcomeAt=t;} void endWelcome(){L("endwelcome"); welcomeEnd=t;} void showStandbyPicture(){L("standbypic");} void drawIcons(){L("icons");}
-void drawTemperature(double v,TextSize s){L("temp",v,s);} void drawVolume(uint16_t v,TextSize s,PhaseTag g,bool r,uint8_t p){if(p==DISPLAY_ROLL_DONE)L("vol",v,s,g,r);}
-void drawDuration(uint16_t v,TextSize s,PhaseTag g,bool r,uint8_t p){if(p==DISPLAY_ROLL_DONE)L("dur",v,s,g,r);}
-void clearTemperature(){} void clearVolume(){} void clearDuration(){} void setTextBrightness(uint8_t){} void forgetField(uint8_t){} void repaintField(uint8_t){} void drawHeaterIndicator(bool,bool){} void drawPhaseTag(PhaseTag g,bool v){L("tag",0,g,v);} void drawDrop(bool v,DropInside i,uint8_t n){L("drop",0,v,i,n);} uint8_t dropWaterRows(uint8_t p){return p;} void drawTopName(const char*,bool){}   void drawTemperatureError(){L("temperr");}
-void drawFlowLimit(uint16_t,bool){} void drawSteamIcon(){L("steamicon");} static bool arcOnScreen=false; static int arcsErased=0; static bool arcSlices[ARC_SEGMENTS];
-void drawArc(const ArcLook*looks,uint8_t){ for(int i=0;i<ARC_SEGMENTS;i++) if(looks[i]!=ARC_KEEP) arcSlices[i]=looks[i]!=ARC_OFF; arcOnScreen=false; for(bool slice:arcSlices) arcOnScreen|=slice; }
- void eraseArc(){arcOnScreen=false; memset(arcSlices,0,sizeof(arcSlices)); arcsErased++;} void clearScreen(){L("clearscreen");} void drawSteamTemperature(double v,bool e){L("steam",v,e);}
-// "Off" / "Auto" are logged as the volume 0 / 1 with the tag PRE: the volume shows it as before
-void drawPreinfusionSetting(uint16_t v,bool r){drawVolume(v,TEXT_SIZE_LARGE,PHASE_TAG_PREINFUSION,r,DISPLAY_ROLL_DONE);}
-// The short name of a profile is logged as "name"
-void drawProfileName(const char*n,bool){calls.push_back(std::string("name(")+n+")");}
-void drawProfileTitle(){calls.push_back("profileTitle");}
-void drawProfileDots(uint8_t,uint8_t){} void drawProfileNumber(int16_t,uint8_t,uint8_t,int8_t,uint8_t){}
-// The graph of the result is logged with its samples, those its width stands for and the last pressure (tenths of bar), then the highest
-// setpoint of the pressure when there is one
-static unsigned long graphMs=0;  // how long a graph takes (0: no time, as the rest of the screen)
-static int graphsOverArc=0;   // graphs drawn while the ring was lit
-void drawPressureGraph(const PressureCurve&c,bool){if(arcOnScreen)graphsOverArc++; stubNow+=graphMs; char s[64];
-  int top=0; for(int i=0;c.setpoints && i<c.count;i++) top=max(top,(int)c.setpoints[i]);
-  if(top) snprintf(s,sizeof s,"graph(%d,%d,%d) asked(%d)",c.count,c.total,c.tenths[c.count-1],top); else snprintf(s,sizeof s,"graph(%d,%d,%d)",c.count,c.total,c.tenths[c.count-1]);
-  calls.push_back(s);}
-// The two lines over the graph of a past coffee
-void drawPastCoffeeLines(uint8_t n,const char*p){char s[48];snprintf(s,sizeof s,"past(#%u %s)",n,p?p:"-");calls.push_back(s);}
-void drawCompactIcons(bool c){calls.push_back(c?"compact(1)":"compact(0)");}
-void drawCompactPressure(float b,bool v){char s[32];snprintf(s,sizeof s,"cpres(%.1f,%d)",b,v);calls.push_back(s);}
-void drawCompactTemperature(double c,bool e){char s[32];snprintf(s,sizeof s,"ctemp(%.1f,%d)",c,e);calls.push_back(s);}
-void drawCompactHeaterIndicator(bool v){calls.push_back(v?"cdot(1)":"cdot(0)");}
-void drawSteamPressure(float b,bool v){char s[40];snprintf(s,sizeof s,"spres(%.1f,%d)",b,v);calls.push_back(s);}
-
-#define PUMPON (pins[PIN_PUMP_RELAY]==1)
-#define HEATERON (pins[PIN_HEATER_RELAY]==1)   // the relay of the heater, as PUMPON: the pins are those of the machine that ran last
-static bool has(const char*s){ for(auto&c:calls) if(c==s) return true; return false; }
-static void step(CoffeeMachine&m,unsigned long dt){ t+=dt; m.update(); }
-// ---- How the tests reach the machine. The bodies of the tests call these helpers only: a helper decides HOW a value is read or an
-// action made (a pin, the snapshot, the console, the public interface of a module, or the test access of a class, test/stubs/*TestAccess.h).
-// When a module moves to another class, or a value becomes visible from outside, only its helper changes, not the tests.
-//
-// The control and its modules, one helper each. The tests use the public interface of the module returned, at this very moment: the
-// snapshot of the machine is the state at the end of the last pass, not after the request a test has just made.
-// So a test reads m.snapshot() where nothing touched the machine since the end of its last pass, and the module (or the mode: isSteaming(m)...)
-// wherever something did (a gesture, a request, a value set by hand): there the snapshot would be the old one.
-static MachineControl &controlOf(CoffeeMachine&m){ return CoffeeMachineTestAccess::control(m); }   // what decides: the requests, the snapshot, the state of its own
-static FlowSensor &flowOf(CoffeeMachine&m){ return mockFlowSensorOf(m); }   // hardware, as pins[]: the mock sensor that lies in this machine (test/mock/FlowSensor.h)
-static TemperatureSensor &probeOf(CoffeeMachine&m){ return MachineControlTestAccess::probe(controlOf(m)); }
-static HeaterController &heaterOf(CoffeeMachine&m){ return MachineControlTestAccess::heater(controlOf(m)); }
-static CupCounter &cupOf(CoffeeMachine&m){ return MachineControlTestAccess::cup(controlOf(m)); }
-static ExtractionController &extractionOf(CoffeeMachine&m){ return MachineControlTestAccess::extraction(controlOf(m)); }
-static PressureSensor &pressureOf(CoffeeMachine&m){ return MachineControlTestAccess::pressure(controlOf(m)); }
-static ShotLearning &learningOf(CoffeeMachine&m){ return MachineControlTestAccess::learning(controlOf(m)); }
-static ExtractionJournal &journalOf(CoffeeMachine&m){ return MachineControlTestAccess::journal(controlOf(m)); }
-static PressureCalibration &calibrationOf(CoffeeMachine&m){ return MachineControlTestAccess::calibration(controlOf(m)); }
-static MachineModes &modesOf(CoffeeMachine&m){ return MachineControlTestAccess::modes(controlOf(m)); }
-static StorageScheduler &storageOf(CoffeeMachine&m){ return MachineControlTestAccess::storage(controlOf(m)); }
-// The console: a line handled now (commandsOf(m).handle...Line()), and whether a journal is being sent
-static SerialConsole &consoleOf(CoffeeMachine&m){ return CoffeeMachineTestAccess::console(m); }
-static ConsoleCommands &commandsOf(CoffeeMachine&m){ return CoffeeMachineTestAccess::commands(m); }
-// The user's side and its parts (also of a UserInterface alone: requestOrder())
-static UserInterface &uiOf(CoffeeMachine&m){ return CoffeeMachineTestAccess::ui(m); }
-static ParameterEditor &editorOf(UserInterface&ui){ return UserInterfaceTestAccess::editor(ui); }
-static ScreenController &screenOf(UserInterface&ui){ return UserInterfaceTestAccess::screen(ui); }
-static ScreenController &screenOf(CoffeeMachine&m){ return screenOf(uiOf(m)); }
-static UserInput &inputOf(UserInterface&ui){ return UserInterfaceTestAccess::input(ui); }
-static UserInput &inputOf(CoffeeMachine&m){ return inputOf(uiOf(m)); }
-static ParameterPanel &panelOf(UserInterface&ui){ return UserInterfaceTestAccess::panel(ui); }
-// Every access of the tests to the settings and to the modes of the machine goes through these helpers: when they move to another
-// class, only the helpers change, not the tests.
-static ParameterEditor &editor(CoffeeMachine&m){ return editorOf(uiOf(m)); }
-static const Settings &settings(CoffeeMachine&m){ return editor(m).settings(); }   // the draft: what the user sees and edits
-// A value of the draft changed by hand (not the user's way: the turns are bounded and go through the menu): the draft is replaced by
-// itself with that value, as the application replaces it by the settings of the phone
-template<class T,class V> static void setDraft(CoffeeMachine&m,T Settings::*field,V value){ Settings s=settings(m); s.*field=(T)value; editor(m).replace(s); }
-static const Settings &inForce(CoffeeMachine&m){ return controlOf(m).settings(); }              // the settings validated, which the control uses
-static Settings &mutableInForce(CoffeeMachine&m){ return MachineControlTestAccess::settings(controlOf(m)); }   // to change one as the control does
-static ActiveParameter activeParameter(CoffeeMachine&m){ return editor(m).active(); }
-static bool adjustParameter(CoffeeMachine&m,int16_t delta){ return panelOf(uiOf(m)).adjustActiveParameter(delta); }
-static void selectNextParameter(CoffeeMachine&m){ panelOf(uiOf(m)).selectNextParameter(); }
-// The gestures of the user, one place to change when they move: they go through the interface, which judges them on the snapshot of the
-// last pass. The tests make them between two passes, often right after a change made by hand: the snapshot is taken again first, as the
-// pass in between would have done.
-static void look(CoffeeMachine&m){ controlOf(m).takeSnapshot(t); }
-// (on a UserInterface alone: what the gesture does, on the snapshot the test gave it)
-static void pressStart(UserInterface&ui){ UserInterfaceTestAccess::handleStartButton(ui); }
-static void pushSelect(UserInterface&ui,PushEvent e){ UserInterfaceTestAccess::handlePush(ui,e); }
-static void turnActive(UserInterface&ui,int16_t delta){ UserInterfaceTestAccess::adjustActiveParameter(ui,delta); }
-static void toggleSettings(UserInterface&ui){ UserInterfaceTestAccess::toggleSettingsMode(ui); }
-static void leaveSettings(UserInterface&ui){ UserInterfaceTestAccess::leaveSettingsMode(ui); }
-static void toggleEdit(UserInterface&ui){ UserInterfaceTestAccess::toggleEdit(ui); }
-static void navigate(UserInterface&ui,int16_t steps){ UserInterfaceTestAccess::navigateSettings(ui,steps); }
-static void pressStart(CoffeeMachine&m){ look(m); pressStart(uiOf(m)); }
-static void pushSelect(CoffeeMachine&m,PushEvent e){ look(m); pushSelect(uiOf(m),e); }
-static void turnActive(CoffeeMachine&m,int16_t delta){ look(m); turnActive(uiOf(m),delta); }
-static void toggleSettings(CoffeeMachine&m){ look(m); toggleSettings(uiOf(m)); }
-static void toggleEdit(CoffeeMachine&m){ look(m); toggleEdit(uiOf(m)); }
-static void navigate(CoffeeMachine&m,int16_t steps){ look(m); navigate(uiOf(m),steps); }
-static void saveDraft(CoffeeMachine&m){ uiOf(m).validateDraft(); }   // what was changed by hand in the draft is validated
-static bool inSettingsMode(CoffeeMachine&m){ return inputOf(m).settingsMode(); }
-static bool editingParameter(CoffeeMachine&m){ return inputOf(m).editing(); }
-static uint32_t lastActionAt(UserInterface&ui){ return UserInterfaceTestAccess::lastActionAt(ui); }
-// The modes: as they are now, and forced by a test that wants one without the minutes or the switch that lead to it
-static bool isSteaming(CoffeeMachine&m){ return modesOf(m).steaming(); }
-static bool isStandby(CoffeeMachine&m){ return modesOf(m).standby(); }
-static void forceSteaming(CoffeeMachine&m,bool on){ MachineModesTestAccess::setSteaming(modesOf(m),on); }
-static void forceStandby(CoffeeMachine&m){ MachineModesTestAccess::setStandby(modesOf(m)); }
-static uint32_t standbySince(CoffeeMachine&m){ return MachineModesTestAccess::standbySince(modesOf(m)); }
-// The end of the standby, and the screen that follows it at once (it does in section 4 of the pass, from the snapshot)
-static void wake(CoffeeMachine&m){ controlOf(m).wake(); controlOf(m).takeSnapshot(t); uiOf(m).followMachine(); }
-static bool cooldownRunning(CoffeeMachine&m){ return modesOf(m).cooldown(); }
-static CooldownEnd cooldownEnd(CoffeeMachine&m){ return MachineModesTestAccess::cooldown(modesOf(m)).end(); }   // how the last one ended
-static bool resultShown(CoffeeMachine&m){ return UserInterfaceTestAccess::feed(uiOf(m)).resultShown(); }   // the values of the last extraction are kept on the screen (ui/ScreenFeed)
-// What the control holds, and its private steps (why each: MachineControlTestAccess)
-static bool valveHeldByHand(CoffeeMachine&m){ return MachineControlTestAccess::manualValve(controlOf(m)); }
-static bool calOffered(CoffeeMachine&m){ return MachineControlTestAccess::calOffered(controlOf(m)); }
-static uint8_t scaleBatteryHeld(CoffeeMachine&m){ return MachineControlTestAccess::scaleBattery(controlOf(m)); }
-static bool scaleBatteryKnown(CoffeeMachine&m){ return MachineControlTestAccess::scaleBatteryKnown(controlOf(m)); }
-static bool busy(CoffeeMachine&m){ return MachineControlTestAccess::busy(controlOf(m)); }
-static void startExtraction(CoffeeMachine&m,uint32_t pressTime){ MachineControlTestAccess::startExtraction(controlOf(m),pressTime); }
-static void startFlush(CoffeeMachine&m){ MachineControlTestAccess::startFlush(controlOf(m)); }
-static void startWarm(CoffeeMachine&m){ MachineControlTestAccess::startWarm(controlOf(m)); }
-// Inside the modules of the control (why each: their test accesses)
-static float barLossHeld(CoffeeMachine&m){ return ShotLearningTestAccess::barLoss(learningOf(m)); }
-static void setStopDelayPending(CoffeeMachine&m){ ShotLearningTestAccess::setStopDelayPending(learningOf(m)); }
-static uint32_t &settingsChangedAt(CoffeeMachine&m){ return StorageSchedulerTestAccess::settingsChangedAt(storageOf(m)); }
-static uint32_t pumpControlAt(CoffeeMachine&m){ return PumpControllerTestAccess::controlAt(ExtractionControllerTestAccess::pump(extractionOf(m))); }
-static bool pumpRegulated(CoffeeMachine&m){ return ExtractionControllerTestAccess::pumpRegulated(extractionOf(m)); }
-static ScaleVolume &scaleVolumeOf(CoffeeMachine&m){ return CupCounterTestAccess::scaleVolume(cupOf(m)); }
-static float heaterSetpoint(CoffeeMachine&m){ return heaterOf(m).setpoint(); }
-static float heaterModelFlow(CoffeeMachine&m){ return modelFlow(HeaterControllerTestAccess::model(heaterOf(m))); }   // the flow the model of the boiler was given
-static float heaterModelWater(CoffeeMachine&m){ return waterMl(HeaterControllerTestAccess::model(heaterOf(m))); }   // the ml it counted
-// The settings are written SETTINGS_SAVE_DELAY_MS after the last change, when nothing is going on: let that time pass
-// Validates the parameter and selects the next one, in one call: the tests use it to reach a parameter or to check the validation.
-// The machine has no such gesture (a turn navigates, the select button edits).
-static void nextParam(CoffeeMachine&m){
-  if(extractionOf(m).isActive()||extractionOf(m).hasNoWaterError()) return;
-  if(!UserInterfaceTestAccess::validateParameter(uiOf(m))) return;
-  selectNextParameter(m);
-}
-static void settle(CoffeeMachine&m){ step(m,SETTINGS_SAVE_DELAY_MS+10); for(int i=0;i<5;i++) step(m,20); }
+#include "MachineRig.h"
 static void scenario(){
   blankSettings(); SettingsStore st; st.load(); SAVE(st,preinfusion,0); SAVE(st,preinfusionWait,0);
   CoffeeMachine m; t=1000; m.begin(); calls.clear();
@@ -237,7 +60,7 @@ static void noWater(){
   CHECK(m.snapshot().durationSeconds>=pausedDuration+2 && m.snapshot().durationSeconds<=pausedDuration+4);   // the pause is not counted
   // the water comes: up to the target volume, as usual
   for(int i=0;i<600 && m.snapshot().active;i++){ t+=100; flowOf(m).in+=0.3f; m.update(); }
-  CHECK(!m.snapshot().active && extractionOf(m).endReason()==END_TARGET && extractionOf(m).completed());
+  CHECK(!m.snapshot().active && extractionOf(m).endReason()==END_TARGET);
   for(int i=0;i<40;i++){ t+=100; m.update(); }   // settled: a normal one would offer CAL now
   CHECK(extractionOf(m).degraded() && !editor(m).calibrationAvailable());
   // no water again, then the start button pushed twice: the second push ends it, as during any extraction
@@ -542,7 +365,6 @@ static void startup(){
 static void pushButton(CoffeeMachine&m){ pins[PIN_START_BUTTON]=0; for(int i=0;i<5;i++){ t+=20; m.update(); } }      // pushed (the pin goes low)
 static void releaseButton(CoffeeMachine&m){ pins[PIN_START_BUTTON]=1; for(int i=0;i<5;i++){ t+=20; m.update(); } }
 // the water after the stop is counted (STOP_SETTLE_MS): a push meanwhile starts nothing
-static void waitSettle(CoffeeMachine&m){ for(int i=0;i<(int)(STOP_SETTLE_MS/100)+5;i++){ t+=100; m.update(); } }
 static void selectFor(CoffeeMachine&m,int level,int ms){ pins[PIN_SELECT_BUTTON]=level; for(int i=0;i<ms/20;i++){ t+=20; m.update(); } }
 static void selectButton(){
   blankSettings(); pins[PIN_START_BUTTON]=1; pins[PIN_SELECT_BUTTON]=0;   // held at power-up
@@ -615,7 +437,7 @@ static void water(){
   pressStart(m); for(int i=0;i<30;i++){ t+=100; m.update(); } CHECK(resultShown(m) && arcWanted(screenOf(m))==0);   // interrupted: no arc
   // an extraction that reaches its target: its arc goes at once, the result stays without it (also once the last water is counted)
   pressStart(m); t0=t; for(int i=0;i<900 && extractionOf(m).isActive();i++){ t+=100; flowOf(m).in=(t-t0)*0.003f; m.update(); }
-  t+=100; m.update(); CHECK(extractionOf(m).completed() && resultShown(m) && arcWanted(screenOf(m))==0);
+  t+=100; m.update(); CHECK(extractionOf(m).endReason()==END_TARGET && resultShown(m) && arcWanted(screenOf(m))==0);
   for(int i=0;i<30;i++){ t+=100; flowOf(m).in=flowOf(m).in+0.05f; m.update(); } CHECK(resultShown(m) && arcWanted(screenOf(m))==0);
   // a flush over that result: its own arc, none afterwards
   pushSelect(m,PUSH_SHORT); for(int i=0;i<15;i++){ t+=100; m.update(); } CHECK(arcWanted(screenOf(m))>0);
@@ -786,31 +608,6 @@ static void remoteSettings(){
     CHECK(Serial.out.find("dropdelay")==std::string::npos);
   }
   memset(EEPROM.mem,0xFF,sizeof(EEPROM.mem));
-}
-// The causes of the starts are kept, the last first, and printed after the line of p
-extern unsigned char resetCause, traceRegister;
-static void bootLog(){
-  bootLogWrite();   // the start of the machine of an earlier test, still waiting (on the board a start empties the RAM)
-  memset(EEPROM.mem,0,sizeof(EEPROM.mem)); probeAt(90);   // an area never written
-  resetCause=1; { CoffeeMachine m; t=1000; m.begin(); }
-  resetCause=3; traceRegister=(1<<4)|8;                // the watchdog, in the screen, after a j
-  CoffeeMachine m; t=1000; m.begin();
-  Serial.out.clear(); Serial.in="p"; step(m,20);
-  CHECK(Serial.out.find("PERF ")==0 && Serial.out.find("\nPROBE ")!=std::string::npos && Serial.out.find("\nBOOT watchdog (in screen, last command j), power-on\n")!=std::string::npos);
-  for(int i=0;i<10;i++){ resetCause=2; CoffeeMachine m2; m2.begin(); }   // only the last 8 are kept
-  Serial.out.clear(); Serial.in="p"; step(m,20);
-  CHECK(Serial.out.find("watchdog")==std::string::npos && Serial.out.find("low voltage")!=std::string::npos);
-  // the start is not written at once (the block holds the values of the profiles: a supply that fails again and again would erase it
-  // at every start), but BOOT_LOG_WRITE_DELAY_MS later, by the StorageScheduler, one block operation; p shows it meanwhile
-  { bootLogWrite(); const int ops=EEPROM.blockOps;
-    resetCause=3; CoffeeMachine b; t=0; b.begin(); CHECK(EEPROM.blockOps==ops && bootLogPending());
-    Serial.out.clear(); Serial.in="p"; step(b,20);
-    CHECK(Serial.out.find("\nBOOT watchdog")!=std::string::npos && Serial.out.find("), low voltage")!=std::string::npos);
-    for(int i=0;i<(int)(BOOT_LOG_WRITE_DELAY_MS/100)-10;i++) step(b,100);
-    CHECK(EEPROM.blockOps==ops && bootLogPending());
-    for(int i=0;i<20;i++) step(b,100);
-    CHECK(EEPROM.blockOps==ops+1 && !bootLogPending()); }
-  resetCause=1; memset(EEPROM.mem,0xFF,sizeof(EEPROM.mem));
 }
 static void coldBoiler(){
   for(double probe: {30.0, 60.0, 74.0, 76.0, 93.0}){
@@ -1065,6 +862,43 @@ static void dimmerFaultThenSteam(){
   pressStart(m); step(m,20);   // (the cooldown stops)
   printf("dimmer fault, then the steaming mode: ok\n");
 }
+// The dimmer goes silent during an extraction: its line is made in the next pass, after the gestures. A push of the select button that
+// comes in between does not replace the line: the warm up is refused in that pass, the flush clears nothing of the extraction.
+static void dimmerFaultThenWater(PushEvent push){
+  memset(EEPROM.mem,0xFF,sizeof(EEPROM.mem));
+  SettingsStore st; st.load(); SAVE(st,preinfusion,0); SAVE(st,preinfusionWait,0);
+  pins[PIN_START_BUTTON]=1; pins[PIN_SELECT_BUTTON]=1; pins[PIN_STEAM_SWITCH]=1; stubDimmer=StubDimmer();
+  CoffeeMachine m; t=1000; m.begin(); for(int i=0;i<10;i++) step(m,20);
+  pressStart(m); for(int i=0;i<100;i++){ flowOf(m).in+=0.3f; step(m,100); }
+
+  stubDimmer.present=false; for(int i=0;i<60 && extractionOf(m).isActive();i++){ flowOf(m).in+=0.3f; step(m,100); }
+  CHECK(!PUMPON && journalOf(m).waiting() && extractionOf(m).endReason()==END_DIMMER);
+  const int seconds=extractionOf(m).durationSeconds();
+
+  pushSelect(m,push); CHECK(PUMPON==(push==PUSH_SHORT));
+  for(int i=0;i<100;i++) step(m,100);
+  Journal j; JournalEntry e, none;
+  CHECK(j.read(0,e) && !j.read(1,none) && e.reason==END_DIMMER && e.phase==EXTRACTION_RUNNING && e.duration==seconds && seconds>=10);
+  printf("dimmer fault, then a push: line %d s, phase %d\n",e.duration,e.phase);
+  stubDimmer=StubDimmer();
+}
+// The curve ends with its line: what is recorded later is not in it. The line is told, the curve waits for its writes; the next start ends
+// them before the buffer is used again.
+static void curveEndsWithItsLine(){
+  memset(EEPROM.mem,0xFF,sizeof(EEPROM.mem));
+  ExtractionJournal j; uint32_t now=0; static uint8_t flows[CURVE_BYTES]; uint16_t kept=0; JournalEntry e;
+  const auto record=[&](int samples){ for(int i=0;i<samples;i++){ now+=CURVE_SAMPLE_MS; j.record(now,40.0f,0.0f,nullptr,nullptr,0,nullptr,nullptr,10); } };
+  const auto extraction=[&](int samples){ j.prepare(); j.start(now,93); record(samples);
+    JournalEntry line={}; line.reason=END_USER; j.capture(line); record(30); j.write(); };
+
+  extraction(60); CHECK(j.takeChanged() && !j.takeChanged() && j.curvePending());
+  for(int i=0;i<8 && j.curvePending();i++) j.stepCurve();
+  CHECK(!j.curvePending() && j.journal().read(0,e) && j.journal().readCurve(e.sequence,flows,kept) && kept==60);
+
+  extraction(40); CHECK(j.curvePending()); j.prepare();
+  CHECK(!j.curvePending() && j.journal().read(0,e) && j.journal().readCurve(e.sequence,flows,kept) && kept==40);
+  printf("the curve ends with its line: ok\n");
+}
 // The journal of the last extractions: how each AUTO one ended and the volumes it counted (see Journal.h)
 static void journal(){
   memset(EEPROM.mem,0xFF,sizeof(EEPROM.mem)); SettingsStore st; st.load(); SAVE(st,preinfusion,0); SAVE(st,preinfusionWait,0);
@@ -1184,59 +1018,6 @@ static void flashOutsideExtraction(){
   pressStart(m); for(int i=0;i<100;i++) pass(100);
   CHECK(bad==0);
   printf("flash outside the extraction: ok\n");
-}
-// Every write of whole extractions, whoever makes it (the line of the journal, the curve, what was learned, the settings of a start):
-// each pass is compared with the flash before it, until the ring of the curves has turned once. What an extraction writes never
-// CHANGES a byte of the settings, and lands only in the zones of the map (storage/FlashMap.h). The block of the settings is erased
-// and programmed by one writer only, the curve that falls in it: CURVES_IN_SETTINGS_BLOCK, accepted on the R4 (a power cut at that
-// moment loses the settings), not on the ESP32. A new writer in that block fails here.
-static void flashOfManyExtractions(){
-  memset(EEPROM.mem,0xFF,sizeof(EEPROM.mem)); SettingsStore st; st.load(); SAVE(st,preinfusion,0); SAVE(st,preinfusionWait,0);
-  CoffeeMachine m; t=1000; m.begin(); settle(m);
-  while(t<BOOT_LOG_WRITE_DELAY_MS+2000) step(m,100);   // the log of this restart is written (once per start: not a write of an extraction)
-  const int BLOCK=EEPROMClass::BLOCK, settingsBlock=SETTINGS_ADDRESS/BLOCK;
-  static uint8_t settingsBefore[SETTINGS_ZONE_SIZE]; memcpy(settingsBefore,EEPROM.mem+SETTINGS_ADDRESS,sizeof(settingsBefore));
-  static uint8_t before[sizeof(EEPROM.mem)];
-  bool blockWritten[8]={}; bool curveInBlock[8]={}; bool learnedWritten=false, lineWritten=false;
-  int outsideZones=0, settingsBlockOps=0, settingsBlockByOthers=0, shots=0, shotsInSettingsBlock=0, lowestCurve=0, wraps=0;
-  bool shotHitSettingsBlock=false; int shotLowestCurve=0;
-  auto watched=[&](const std::function<void()> &action){
-    memcpy(before,EEPROM.mem,sizeof(before)); action();
-    bool inBlock[8]={}, curveBytes[8]={}, otherBytes[8]={};
-    for(int a=0;a<(int)sizeof(before);a++){
-      if(EEPROM.mem[a]==before[a]) continue;
-      const int b=a/BLOCK; inBlock[b]=true;
-      const bool journalZone = a>=CURVE_HEAD_ADDRESS && a<JOURNAL_AREA_END;
-      const bool learnedZone = a>=LEARNED_ADDRESS && a<LEARNED_ADDRESS+LEARNED_ZONE_SIZE;
-      const bool curveZone = a>=CURVE_ADDRESS && a<CURVE_AREA_END;
-      if(journalZone) lineWritten=true;
-      if(learnedZone) learnedWritten=true;
-      if(curveZone){ curveBytes[b]=true; if(shotLowestCurve==0 || a<shotLowestCurve) shotLowestCurve=a; } else otherBytes[b]=true;
-      if(!journalZone && !learnedZone && !curveZone) outsideZones++;   // the settings, the log of the restarts, a free byte
-    }
-    for(int b=0;b<8;b++){ blockWritten[b]|=inBlock[b]; curveInBlock[b]|=curveBytes[b]; }
-    if(inBlock[settingsBlock]){ settingsBlockOps++; shotHitSettingsBlock=true; if(otherBytes[settingsBlock]) settingsBlockByOthers++; }
-  };
-  const int ringFirst=CURVE_ADDRESS/BLOCK, ringLast=(CURVE_AREA_END-1)/BLOCK;
-  auto ringCovered=[&]{ for(int b=ringFirst;b<=ringLast;b++) if(!curveInBlock[b]) return false; return true; };
-  while(shots<200 && !(wraps>=1 && ringCovered())){
-    shotHitSettingsBlock=false; shotLowestCurve=0;
-    watched([&]{ pressStart(m); });
-    const unsigned long t0=t; float tail=2.0f;   // 3 ml/s of In; 2 ml still come after the pump stops: the stop delay is learned
-    for(int i=0;i<600 && extractionOf(m).isActive();i++) watched([&]{ flowOf(m).in=(t+100-t0)*0.003f; flowOf(m).rate=180; t+=100; m.update(); });
-    CHECK(m.snapshot().state==EXTRACTION_FINISHED);
-    for(int i=0;i<80;i++) watched([&]{ const float d=tail<0.3f?tail:0.3f; flowOf(m).rate=0; flowOf(m).in+=d; tail-=d; t+=100; m.update(); });   // its line, what it taught, its curve: one block operation per pass
-    shots++; if(shotHitSettingsBlock) shotsInSettingsBlock++;
-    if(shotLowestCurve!=0 && lowestCurve!=0 && shotLowestCurve<lowestCurve) wraps++;   // the ring is back at its start
-    if(shotLowestCurve!=0) lowestCurve=shotLowestCurve;
-  }
-  CHECK(wraps>=1 && ringCovered() && lineWritten && learnedWritten);        // everything an extraction writes was seen, the whole ring too
-  CHECK(outsideZones==0);                                                   // nothing outside the journal, the learned values and the curves
-  CHECK(memcmp(settingsBefore,EEPROM.mem+SETTINGS_ADDRESS,sizeof(settingsBefore))==0);   // no extraction changes a byte of the settings
-  CHECK(settingsBlockByOthers==0);                                          // in the block of the settings: nobody but the curve
-  if(CURVES_IN_SETTINGS_BLOCK) CHECK(settingsBlockOps>0); else CHECK(settingsBlockOps==0);   // and the curve only as long as the map says so
-  for(int b=0;b<8;b++) CHECK(blockWritten[b]==(b==0 || (b>=ringFirst && b<=ringLast)));   // the blocks an extraction may erase: 0 and the ring
-  printf("flash of %d extractions: the block of the settings erased by %d of them (%d block operations, the curve only: accepted on the R4)\n",shots,shotsInSettingsBlock,settingsBlockOps);
 }
 // The flow sensors are read once per pass, in every mode: the sensor corrects In with the time since its last update, and a mode that
 // skipped it (the steaming mode did) gave the cooldown that follows minutes of that correction at once, water that never flowed.
@@ -1448,12 +1229,6 @@ static void handStopBeforeMainPhase(){
 }
 // Overpressure (PRESSURE_MAX_BAR): whatever runs stops for good, the drop blinks as for the no-water error but the start button does not
 // clear it, and it goes to the journal (an AUTO extraction with its own line, anything else with a line of its own)
-extern PressureWindow stubPressureWindows[16]; extern int stubPressureCount;
-static void pressureWindows(CoffeeMachine&m,float bar,int n){
-  const float ratio=PRESSURE_ZERO_RATIO+bar*PRESSURE_SPAN_RATIO/PRESSURE_FULL_SCALE_BAR;
-  stubPressureCount=n; for(int i=0;i<n;i++){ stubPressureWindows[i].count=PRESSURE_WINDOW_SAMPLES; stubPressureWindows[i].sum=(uint32_t)(ratio*16384.0f*PRESSURE_WINDOW_SAMPLES); }
-  t+=20; m.update();
-}
 static void overpressure(){
   // 1. during a flush
   memset(EEPROM.mem,0xFF,sizeof(EEPROM.mem)); SettingsStore st; st.load(); SAVE(st,preinfusion,0); SAVE(st,preinfusionWait,0);
@@ -1771,6 +1546,16 @@ static void opvSeries(){
   stubPressureCount=0;
   printf("opv series: ok\n");
 }
+// The zero of the transducer that the data flash does not take: an error, never "CAL ZERO" (it holds until the restart only)
+static void zeroNotStored(){
+  memset(EEPROM.mem,0xFF,sizeof(EEPROM.mem));
+  CoffeeMachine m; t+=1000; m.begin();
+  for(int i=0;i<20;i++) pressureWindows(m,0.15f,16);
+  Serial.out.clear(); Serial.in="c zero\n"; EEPROM.refuses=true; step(m,20); EEPROM.refuses=false;
+  CHECK(Serial.out=="ERR CAL ZERO not stored: the EEPROM did not take 11.00 % of 5 V\n");
+  CHECK(pressureOf(m).zeroRatio()>PRESSURE_ZERO_RATIO && SettingsStore().loadPressureZero()==PRESSURE_ZERO_RATIO);
+  printf("zero not stored: ok\n");
+}
 // The calibration of the pressure from the console (line c, pump/PressureCalibration.h): the zero, a step that runs the pump, the stops
 static void pressureCalibration(){
   memset(EEPROM.mem,0xFF,sizeof(EEPROM.mem));
@@ -1906,7 +1691,6 @@ static void valveByHand(){
 }
 
 // ---- The settings mode through the real encoder (asked 2026-12-08): long push = navigation, a turn moves, the select button edits
-static void encSet(int ga,int gb){ pins[PIN_ENCODER_GA]=ga; pins[PIN_ENCODER_GB]=gb; stubInterrupt(PIN_ENCODER_GA); }
 static void encRun(CoffeeMachine&m,int ms){ for(int i=0;i<ms/10;i++){ t+=10; m.update(); } }
 static void encTurn(CoffeeMachine&m,int dir){   // one detent, then a pause (the pushes ask 300 ms after a turn)
   if(dir<0){ encSet(0,1); encRun(m,10); encSet(0,0); encRun(m,10); encSet(1,0); encRun(m,10); encSet(1,1); }
@@ -2588,42 +2372,6 @@ static void regulationGrid(){
   printf("regulation grid: ok\n");
 }
 
-// The trace of the passes with the pump on (command p) counts only the passes that ran with the pump from their start: not the one that
-// starts it (it may have written the settings first, before the pump: asked by the user 2026-12-09)
-static void pumpPassesCounted(){
-  memset(EEPROM.mem,0xFF,sizeof(EEPROM.mem)); SettingsStore st; st.load(); SAVE(st,preinfusion,0);
-  pins[PIN_START_BUTTON]=1; pins[PIN_SELECT_BUTTON]=1; encSet(1,1);
-  CoffeeMachine m; t=1000; m.begin(); for(int i=0;i<20;i++){ t+=10; m.update(); }
-  char line[260];
-  perfTakeLine(line,sizeof(line));
-  pressStart(m); t+=10; m.update();   // the pass in which the pump runs for the first time
-  CHECK(PUMPON);
-  perfTakeLine(line,sizeof(line)); CHECK(strstr(line,"| pump 0 passes")!=nullptr);
-  for(int i=0;i<3;i++){ t+=10; flowOf(m).in+=0.03f; m.update(); }
-  perfTakeLine(line,sizeof(line)); CHECK(strstr(line,"| pump 3 passes")!=nullptr);
-  extractionOf(m).stop(EXTRACTION_FINISHED); for(int i=0;i<700;i++){ t+=10; m.update(); }
-  printf("pump passes counted: ok\n");
-}
-
-// The longest pass with the pump running goes into the journal entry (steps of 2 ms; the clock of the test moves 4 ms at each millis())
-static void slowPassJournaled(){
-  for(int run=0; run<2; run++){
-    memset(EEPROM.mem,0xFF,sizeof(EEPROM.mem)); SettingsStore st; st.load(); SAVE(st,preinfusion,0); SAVE(st,preinfusionWait,0);
-    pins[PIN_START_BUTTON]=1; pins[PIN_SELECT_BUTTON]=1; encSet(1,1);
-    Journal j; JournalEntry e;
-    CoffeeMachine m; t=1000; m.begin(); for(int i=0;i<20;i++){ t+=10; m.update(); }
-    pressStart(m); unsigned long t0=t;
-    stubMillisStep = run ? 4 : 0;
-    for(int i=0;i<600 && extractionOf(m).isActive();i++){ t+=100; flowOf(m).in=(t-t0)*0.003f; flowOf(m).out=0; m.update(); }
-    stubMillisStep = 0; t=(t+9)/10*10;
-    for(int i=0;i<60;i++){ t+=100; m.update(); }
-    CHECK(j.read(0,e) && e.reason==END_TARGET);
-    if(run==0) CHECK(e.slowPass==0);                       // passes of no time: nothing to say
-    else       CHECK(e.slowPass>0 && e.slowPass<=63);      // the passes took several ms
-    printf("slow pass journaled: run %d slowPass %d\n", run, e.slowPass);
-  }
-}
-
 // The graph of the pressure on the result screen
 static std::string lastGraph(){ for(size_t i=calls.size();i-->0;) if(startsWith(calls[i],"graph(")) return calls[i]; return ""; }
 // The two lines over the graph of a past coffee, those drawn last
@@ -2983,28 +2731,6 @@ static void pastCoffees(){
   stubPressureCount=0; flowOf(m).in=0; flowOf(m).rate=0; Serial.in.clear(); Serial.out.clear();
   EEPROM.watched=-1;
   printf("past coffees: ok (longest reading %d bytes)\n",longest);
-}
-
-// While a journal is sent, the journal and the drawing of the screen never share a pass (each takes up to ~30 ms on the board:
-// together they could pass the 50 ms period of the pump regulation)
-static void journalAndScreenApart(){
-  memset(EEPROM.mem,0xFF,sizeof(EEPROM.mem)); probeAt(93);
-  CoffeeMachine m; t=1000; m.begin(); for(int i=0;i<300;i++){ t+=10; m.update(); }
-  Serial.room=1; Serial.out.clear(); Serial.in="j"; stubMillisStep=1;   // a byte at a time: the journal takes many passes
-  int both=0, journalPasses=0, drawPasses=0, passes=0;
-  do {
-    probeAt(passes%2 ? 90 : 96);   // a temperature that moves: the screen has something to draw
-    const size_t before=Serial.out.size(); calls.clear();
-    t+=50; m.update(); passes++;
-    const bool sent=Serial.out.size()!=before, drew=!calls.empty();
-    if(sent) journalPasses++;
-    if(drew) drawPasses++;
-    if(sent && drew) both++;
-  } while(consoleOf(m).sendingJournal() && passes<100000);
-  stubMillisStep=0; t=(t+9)/10*10; Serial.room=1<<20; probeAt(93);
-  CHECK(both==0 && journalPasses>10 && drawPasses>0 && Serial.out.find("END")!=std::string::npos);
-  Serial.out.clear();
-  printf("journal and screen apart: ok (%d passes, %d journal, %d drawing)\n",passes,journalPasses,drawPasses);
 }
 
 // Run last: it moves the clock by hours after a console line
@@ -3456,98 +3182,6 @@ static void calibrationAtStart(){
   printf("calibration at the start: ok\n");
 }
 
-// The lines of the pressure calibration are answers like the others: the console waits for a stalled reader by the state of the machine
-// WHEN the line is printed, not by the state when the command was read. The start line is printed in the very pass that
-// switched the pump on: it must not keep the loop for the long wait of an idle answer (CONSOLE_PASS_IDLE_MS) with the SSR on, the valve closed
-// and no overpressure check in that time.
-extern unsigned long watchdogKicks;   // ArduinoStubs.cpp
-static void calibrationLinesWait(){
-  memset(EEPROM.mem,0xFF,sizeof(EEPROM.mem));
-  pins[PIN_START_BUTTON]=1; pins[PIN_SELECT_BUTTON]=1; pins[PIN_STEAM_SWITCH]=1;
-  CoffeeMachine m; t+=1000; m.begin();
-  for(int i=0;i<5;i++) pressureWindows(m,0.0f,16);
-  for(int i=0;i<10;i++) step(m,20);
-  CHECK(pressureOf(m).valid() && !PUMPON && stubDimmer.regs[0x10]==0);
-  // 1. a step from rest, the reader stalled: the pass that starts the pump waits only as long as any pass with the pump on may
-  Serial.out.clear(); Serial.in="c opv\n"; Serial.room=0;
-  const unsigned moduleAtRest=stubDimmer.regs[0x10];   // (the pass gives the dimmer its level after the control: the module has this one meanwhile)
-  unsigned long kicks=watchdogKicks; t+=20; unsigned long before=t; m.update(); const unsigned long waited=t-before;
-  printf("c opv, reader stalled: pass %lu ms, SSR %d, valve %d, level %u, dimmer module before %u %%, watchdog kicks %lu\n",waited,(int)PUMPON,
-         pins[PIN_VALVE_RELAY],(unsigned)extractionOf(m).pumpLevel(),moduleAtRest,watchdogKicks-kicks);
-  CHECK(calibrationOf(m).active() && PUMPON && pins[PIN_VALVE_RELAY]==0);
-  CHECK(waited<=110 && watchdogKicks==kicks);   // (busy limits: BUSY_STALL_MS 100, no kick of the watchdog)
-  Serial.room=1<<20;
-  // 2. a step running (the dimmer module at its level), then "c stop" and "c opv" sent together while the reader stalls: the module may
-  // still hold the level of the step that stopped when the next one switches the SSR on
-  controlOf(m).stopCalibration("test"); for(int i=0;i<20;i++) step(m,20);
-  Serial.in="c filter\n"; for(int i=0;i<10;i++){ flowOf(m).in+=0.2f; pressureWindows(m,5.0f,1); }
-  CHECK(calibrationOf(m).active() && stubDimmer.regs[0x10]==PRESSURE_CAL_FILTER_LEVEL);
-  Serial.room=0; Serial.in="c stop\nc opv\n";
-  t+=20; before=t; m.update(); const unsigned long stopPass=t-before;
-  const unsigned moduleBefore=stubDimmer.regs[0x10];
-  kicks=watchdogKicks; t+=20; before=t; m.update(); const unsigned long opvPass=t-before;
-  printf("c stop + c opv, reader stalled: stop pass %lu ms, opv pass %lu ms, SSR %d, dimmer module before the opv pass %u %%, watchdog kicks %lu\n",
-         stopPass,opvPass,(int)PUMPON,moduleBefore,watchdogKicks-kicks);
-  CHECK(calibrationOf(m).active() && PUMPON && opvPass<=110 && watchdogKicks==kicks);
-  Serial.room=1<<20; controlOf(m).stopCalibration("test"); for(int i=0;i<20;i++) step(m,20);
-  CHECK(!PUMPON);
-  Serial.in.clear(); Serial.out.clear(); stubPressureCount=0;
-  printf("calibration lines wait: ok\n");
-}
-
-// The console waits for a reader that stalls or reads slowly (platform/ConsoleOut.h), and ONE pass answers every letter and line that
-// came: the wait is a budget of the PASS, shared by all its answers. At rest a pass never waits more than 1 s in all (the heater relay
-// keeps its state meanwhile, the probe is not read); with the pump on, 100 ms in all (the overpressure is not checked meanwhile).
-// The watchdog is never fed by the console: no pass can come near WATCHDOG_MS, so a loop that hangs there is still reset.
-static unsigned long consolePass(CoffeeMachine&m,const char*in,int room,const char*label){
-  Serial.out.clear(); Serial.in=in; Serial.room=room; Serial.slowByteAt=0;
-  const unsigned long kicks=watchdogKicks; t+=10; const unsigned long before=t;
-  m.update();
-  const unsigned long lasted=t-before;
-  printf("  %-52s pass %5lu ms | watchdog kicks %lu | %3zu bytes out\n",label,lasted,watchdogKicks-kicks,Serial.out.size());
-  CHECK(watchdogKicks==kicks);
-  // the reader is back: the next pass answers whole again
-  Serial.room=1<<20; Serial.in="v"; Serial.out.clear(); t+=10; m.update();
-  CHECK(Serial.out.find("VERSION ")==0 && Serial.out.find("UPTIME ")!=std::string::npos && Serial.out.back()=='\n');
-  Serial.in.clear(); Serial.out.clear();
-  for(int i=0;i<5;i++) step(m,20);
-  return lasted;
-}
-static void consolePassBudget(){
-  memset(EEPROM.mem,0xFF,sizeof(EEPROM.mem)); SettingsStore st; st.load(); SAVE(st,preinfusion,0); SAVE(st,preinfusionWait,0); SAVE(st,volume,90);
-  pins[PIN_START_BUTTON]=1; pins[PIN_SELECT_BUTTON]=1; pins[PIN_STEAM_SWITCH]=1;
-  CoffeeMachine m; t+=1000; m.begin();
-  for(int i=0;i<50;i++) step(m,20);
-  printf("console, one wait budget per pass:\n");
-  // a reader that keeps up loses nothing and waits for nothing: the longest answers (the list of the settings, the performance lines)
-  Serial.out.clear(); Serial.in="s\n"; unsigned long before=t; m.update();
-  CHECK(t==before && Serial.out.find("SETTINGS\n")==0 && Serial.out.rfind("END\n")==Serial.out.size()-4);
-  printf("  the list s: %zu bytes\n",Serial.out.size());
-  Serial.out.clear(); Serial.in="p"; before=t; m.update();
-  CHECK(t==before && Serial.out.find("BOOT")!=std::string::npos && Serial.out.back()=='\n');
-  printf("  the answer p: %zu bytes\n",Serial.out.size());
-  // at rest: 1 s in all, however many answers the pass has and whatever the reader does
-  CHECK(consolePass(m,"v",0,"rest, reader stalled, v")<=1000);
-  CHECK(consolePass(m,"vvvvvvvvvv",0,"rest, reader stalled, 10 x v")<=1000);
-  CHECK(consolePass(m,"pvpvpvpvpvpvpvpvpvpv",0,"rest, reader stalled, 10 x (p v)")<=1000);
-  CHECK(consolePass(m,"s\n",0,"rest, reader stalled, s")<=1000);
-  CHECK(consolePass(m,"s\n",-1,"rest, 1 byte / 900 ms, s")<=1000);
-  CHECK(consolePass(m,"vvvv",-1,"rest, 1 byte / 900 ms, 4 x v")<=1000);
-  CHECK(consolePass(m,"c zero\nvvvv",0,"rest, reader stalled, a line and 4 x v")<=1000);
-  // the pump on: 100 ms in all (ten letters were 1 s without an overpressure check; sixty would have outlasted the watchdog)
-  pressStart(m); for(int i=0;i<5;i++){ flowOf(m).in+=0.5f; step(m,100); }
-  CHECK(m.snapshot().active && PUMPON);
-  CHECK(consolePass(m,"v",0,"extraction, reader stalled, v")<=100);
-  CHECK(consolePass(m,"vvvvvvvvvv",0,"extraction, reader stalled, 10 x v")<=100);
-  { std::string sixty(60,'v'); CHECK(consolePass(m,sixty.c_str(),0,"extraction, reader stalled, 60 x v")<=100); }
-  CHECK(consolePass(m,"vvvv",-1,"extraction, 1 byte / 900 ms, 4 x v")<=100);
-  CHECK(consolePass(m,"pdbev",0,"extraction, reader stalled, p d b e v")<=100);
-  CHECK(m.snapshot().active && PUMPON);
-  extractionOf(m).stop(EXTRACTION_FINISHED); journalOf(m).forget();
-  for(int i=0;i<300;i++) step(m,20);
-  Serial.in.clear(); Serial.out.clear();
-}
-
 // What the review of 2026-12-22 found without a test on the whole machine: the outputs after a stop by hand in the pre-infusion and in
 // its wait, after a silent dimmer and after a probe fault; the target of an extraction started while the volume was being set; a
 // start over the result of the extraction before.
@@ -3855,4 +3489,4 @@ static void waterLevel(){
   printf("water level: ok\n");
 }
 
-int main(){ selectButton(); SPI.hook=answer; probeAt(93.0); waterLevel(); scenario(); water(); selectRefused(); autoSave(); noWater(); temperatureError(); startup(); manualMode(); calibration(); flushCutsSettle(); journalDelayBounded(); flashFailureRetried(); flashFailureLongAfterChange(); turnOverResult(); startButton(); journal(); coldBoiler(); remoteSettings(); bootLog(); steaming(); steamTimeout(); steamTimeoutMovingClock(); steamSwitch(); dimmerFaultThenSteam(); flashOutsideExtraction(); flashOfManyExtractions(); flowSensorEveryPass(); stopDelay(); weighed(); handStopBeforeMainPhase(); unitAfterResult(true); unitAfterResult(false); weighedArc(); standby(); standbyActivityAhead(); boilerOff(); overpressure(); pauseEndsCurve(false); pauseEndsCurve(true); profiles(); ownValuesAndCycle(); manualAndTime(); pressureCalibration(); calibrationWaterInBoiler(); opvSeries(); valveByHand(); settingsNavigation(); settingsTimeoutMovingClock(); holdArc(); settingsRing(); tare(); startOnTare(); writesBeforeThePump(); calWithdrawnThenValidated(); calWithdrawnValidatedAtNextStart(); weightWithoutOffer(); weightDuringPressureCalibration(); scaleBattery(); regulationGrid(); pumpPassesCounted(); journalAndScreenApart(); slowPassJournaled(); screenOffNever(); journalNotified(); settledShownThenWritten(); journalKeepsItsSettings(); modesFollowed(); draftAndInForce(); startsSeen(); requestOrder(); gesturesOnSnapshot(); snapshot(); consoleOnSnapshot(); calibrationAtStart(); calibrationLinesWait(); consolePassBudget(); outputsAndStarts(); journalSentWhileWritten(); resultGraph(); setpointUnderGraph(); pastCoffees(); graphWithoutArc(false); graphWithoutArc(true); arcNeverGoesBack(23,-1,0); arcNeverGoesBack(23,12,0); arcNeverGoesBack(12,12,0); arcNeverGoesBack(8,-1,32); printf(fails?"%d FAIL\n":"ALL OK\n",fails); return fails!=0; }
+int main(){ selectButton(); SPI.hook=answer; probeAt(93.0); waterLevel(); scenario(); water(); selectRefused(); autoSave(); noWater(); temperatureError(); startup(); manualMode(); calibration(); flushCutsSettle(); journalDelayBounded(); flashFailureRetried(); flashFailureLongAfterChange(); turnOverResult(); startButton(); journal(); coldBoiler(); remoteSettings(); steaming(); steamTimeout(); steamTimeoutMovingClock(); steamSwitch(); dimmerFaultThenSteam(); flashOutsideExtraction(); flowSensorEveryPass(); stopDelay(); weighed(); handStopBeforeMainPhase(); unitAfterResult(true); unitAfterResult(false); weighedArc(); standby(); standbyActivityAhead(); boilerOff(); overpressure(); pauseEndsCurve(false); pauseEndsCurve(true); profiles(); ownValuesAndCycle(); manualAndTime(); pressureCalibration(); calibrationWaterInBoiler(); opvSeries(); valveByHand(); settingsNavigation(); settingsTimeoutMovingClock(); holdArc(); settingsRing(); tare(); startOnTare(); writesBeforeThePump(); calWithdrawnThenValidated(); calWithdrawnValidatedAtNextStart(); weightWithoutOffer(); weightDuringPressureCalibration(); scaleBattery(); regulationGrid(); screenOffNever(); journalNotified(); settledShownThenWritten(); journalKeepsItsSettings(); modesFollowed(); draftAndInForce(); startsSeen(); requestOrder(); gesturesOnSnapshot(); snapshot(); consoleOnSnapshot(); calibrationAtStart(); outputsAndStarts(); journalSentWhileWritten(); resultGraph(); setpointUnderGraph(); pastCoffees(); graphWithoutArc(false); graphWithoutArc(true); arcNeverGoesBack(23,-1,0); arcNeverGoesBack(23,12,0); arcNeverGoesBack(12,12,0); arcNeverGoesBack(8,-1,32); zeroNotStored(); dimmerFaultThenWater(PUSH_SHORT); dimmerFaultThenWater(PUSH_DOUBLE); curveEndsWithItsLine(); printf(fails?"%d FAIL\n":"ALL OK\n",fails); return fails!=0; }

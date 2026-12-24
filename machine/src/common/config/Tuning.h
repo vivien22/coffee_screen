@@ -208,18 +208,12 @@
 // The curve of the flow In and Out of each AUTO extraction, kept in the journal (see storage/Journal.h, control/FlowRecorder.h): one sample
 // every CURVE_SAMPLE_MS (twice the period of the sensors: the pulses of In are 0.08 ml each, so a sample is good to 0.2 ml/s), up to
 // CURVE_SAMPLES of them (90 s: an extraction lasts 40 to 50 s with its pre-infusion; a longer one is recorded up to 90 s).
+// It stops with the extraction, once its values are final (a few seconds after the stop of the pump).
 #define CURVE_SAMPLE_MS              500UL
 #define CURVE_SAMPLES                180
 // The past coffees shown again at rest (asked by the user 2026-12-23): an extraction shorter than this is no coffee to look at (a false
 // start, a push by mistake), it is not in their list
 #define PAST_COFFEE_MIN_SECONDS      10
-// 0 = the curve stops with the extraction, once its values are final (a few seconds after the stop of the pump).
-// 1 = made for the model of the boiler: it goes on up to CURVE_SAMPLES (90 s), to record how the temperature comes back; a flush
-// made meanwhile is in it. That curve is written when it is full, or at the next start; a machine switched off before loses it
-// (not the line).
-#ifndef JOURNAL_CURVE_TAIL            // (the host tests set it)
-#define JOURNAL_CURVE_TAIL           0
-#endif
 
 // ---------- Extraction ----------
 #define VOLUME_PERIOD_MS             250UL     // volume check / end of extraction

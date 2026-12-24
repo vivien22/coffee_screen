@@ -395,6 +395,8 @@ entries: add the new one and mark the old one superseded.
   (asked by the user 2026-12-14, to judge the regulation before any change of it) are recorded per sample. Older curves stay
   readable: no `journal_clear`.
 - **2026-12-17, asked by the user.** The curve stops with the extraction (`JOURNAL_CURVE_TAIL` 0; 1 = it goes on up to 90 s).
+- **2026-12-24, decided by the user.** The option `JOURNAL_CURVE_TAIL` is removed: unused since the entry above, and a curve that went on no
+  longer worked with the pauses left out. The size of a curve and its place in the data flash do not change.
 - **2026-11-25.** Writes to the data flash: the R4 "EEPROM" is the 8 KB data flash in blocks of 1 KB, and every change erases and
   programs a whole block while the loop waits. Hence `flashWrite()` (one operation per block touched), one block operation per pass,
   none during an extraction or an animation, the settings written 1.5 s after the last change.
@@ -474,6 +476,9 @@ entries: add the new one and mark the old one superseded.
   the one of the extraction, with its own reason and the volume at the stop (the count is cut, as by a flush), then `OVERPRESSURE` ended
   in `IDLE`. Before, the journal said `TARGET` only while the machine was locked. The first line and its curve are written in the pass of
   the overpressure, the pump being locked off already (up to 5 block operations), as when an overpressure comes at rest.
+- **2026-12-24, found by a review, confirmed by a test.** A warm up is refused until the line of the last extraction is made for the
+  journal. A dimmer fault ends an extraction after its step of the pass, so its line is made in the next one: a warm up asked in between
+  cleared the end of the coffee, and its own (0 s) was written in its place. A flush clears nothing: it is not refused.
 
 ## 7. Console, phone, bridge and app
 
@@ -1024,6 +1029,20 @@ entries: add the new one and mark the old one superseded.
   booleans went through eight of them, and the recorder, the journal and the console each knew the order. A new curve is a flag, a
   series, its label in `SerialConsole.cpp` and its sample in `FlowRecorder::update()`. Neither the bytes in the data flash nor the text of `j`
   change: compared byte for byte with the code before, for every combination of the values and every length from 0 to `CURVE_SAMPLES`.
+- **2026-12-24, after a review of the whole architecture.** The control decides the zero of the transducer: `c zero` is ONE request
+  (`MachineControl::zeroPressure()`), which answers what the console prints. The console used to compute the ratio and apply its range
+  itself. Texts unchanged; a zero the data flash did not take is an `ERR` line, as for the OPV: it was announced as taken.
+- **2026-12-24, same review.** Entering or leaving the steaming mode saves nothing, it applies the setpoint of the mode. The two saves
+  around the change dated from the time when what was being set was in the settings in force: the first kept it, the second applied the
+  setpoint. The interface validates its draft itself now. Same writes, same bytes; what waits behind them no longer waits for the pass
+  of a save without a change.
+- **2026-12-24, same review: the split of the tasks on the ESP32.** No storage task: a write of the flash stalls both cores, so it needs
+  the quiet moments the control knows, whoever makes it. The steaming mode and the standby stay with the control, as the cooldown: they
+  drive the heater.
+- **2026-12-24, same review.** The scenarios of the whole machine that check a mechanism of the R4 are in `test/test_machine_r4.cpp`, those
+  that check what the machine does stay in `test_machine.cpp`. Two stay although they look like the R4: `flashOutsideExtraction` (no write
+  while the pump may have to stop is kept on the ESP32) and `journalSentWhileWritten` (a journal read while a line is added gives no
+  line twice, whatever sends it).
 
 ## 14. Tried and dropped
 

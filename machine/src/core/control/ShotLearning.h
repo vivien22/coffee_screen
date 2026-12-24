@@ -13,7 +13,7 @@
   What stays in the machine: the loss of the settings (Settings::loss, owned by the editor, corrected by the same weights through
   volume/LossCalibration), the journal (the CAL weight goes into its line), the screen (CAL offered, closed).
 
-  On the ESP32 this belongs with the control (it reads the extraction) and hands its writes to the storage task.
+  On the ESP32 this belongs with the control (it reads the extraction), its writes too (storage/StorageScheduler.h).
 */
 
 #pragma once

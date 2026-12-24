@@ -92,9 +92,7 @@ class MachineControl : public MachineRequests, public ConsoleRequests, private M
     bool startCalibration(PressureCalibrationStep step, uint32_t now, uint8_t value) override;   // checked again: false = refused
     bool stopCalibration(const char *why) override;   // true if one was running (stopped)
     bool openValve(bool open) override;   // checked again: false = refused (closing is always accepted)
-    float pressureBar() override { return pressure_.bar(); }
-    float pressureZero() override { return pressure_.zeroRatio(); }
-    void setPressureZero(float ratio) override;
+    PressureZeroAnswer zeroPressure() override;
     void pressureStatus(char *text, size_t size) override;   // with the pressure of the OPV that is stored
     void probeDiagnosis(char *text, size_t size) override { temperature_.takeDiagnosis(text, size); }
     bool probeOutOfRangeLine(uint8_t index, char *text, size_t size) override { return temperature_.outOfRangeLine(index, text, size); }
@@ -158,14 +156,16 @@ class MachineControl : public MachineRequests, public ConsoleRequests, private M
     void calibrateByWeight();     // the scale weighed the cup: the loss (or barloss: learning_) is corrected with the weight, no CAL offered
     void takePressureCurve(bool complete);   // (in takeSnapshot()) complete: the curve has just reached the stop, or the end of its tail
     void updateExtraction(uint32_t now);   // (in updateWater(), not in the steaming mode)
-    void saveSettings() override;   // (MachineModesHost) the settings in force are to be saved (written SETTINGS_SAVE_DELAY_MS after the last change) and the setpoint is applied
+    void saveSettings();       // the settings in force are to be saved (written SETTINGS_SAVE_DELAY_MS after the last change) and the setpoint is applied
     bool tankEmpty() override;   // (MachineModesHost) the sensor of the tank reads 0 %: nothing that needs water starts
     void saveSettingsNow();    // the same, written at once (before an extraction starts)
-    void applySetpoint();      // the temperature setpoint of the mode to the heater
+    void applySetpoint() override;   // (MachineModesHost) the temperature setpoint of the mode to the heater
     void applyCupSettings();   // the loss and the two learning gains of the settings to the cup counter (begin, start, phone)
     void updateCalibration(uint32_t now);        // the pump and the valve of a step of the calibration, its lines
     void storeOpvPressure();                     // the result of "c opv [count] save", if there is one, to the writes that wait
     void updateManualValve();                    // the valve held by hand is taken back when something starts
+    // The temperature the user sees: the probe is screwed on the boiler, hotter than the water at the grouphead by the offset
+    double shownCelsius() const { return temperature_.celsius() - settings_.tempOffset; }
     bool busy() const;   // something runs, or has just ended: the valve by hand and the calibration wait
     bool valveTaken() const { return busy() || calibration_.active() || extraction_.pressureLocked(); }   // not to be held by hand
     void writeJournalEntry();   // the entry that waits is written before a value it was made with changes

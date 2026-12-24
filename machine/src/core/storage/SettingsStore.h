@@ -122,7 +122,7 @@ class SettingsStore {
 
     // The zero of the pressure transducer: PRESSURE_ZERO_RATIO when none was taken (or out of PRESSURE_ZERO_MIN/MAX_RATIO)
     float loadPressureZero() const;
-    void savePressureZero(float ratio) const;   // one block operation
+    bool savePressureZero(float ratio) const;   // one block operation; false: the flash did not take it
 
     // The pressure of the OPV measured last (bar), 0 when none was stored
     float loadOpvPressure() const;
