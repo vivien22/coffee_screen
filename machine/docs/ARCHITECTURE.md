@@ -198,8 +198,9 @@ the sensors started under it (ending with the first snapshot), the first screen.
    own clock. Every later step gets the same `now`.
 3. **The data flash.** A block operation erases and programs 1 KB and the loop waits (~50 ms):
    - ONE block operation per pass at most for the writes that can wait (`StorageScheduler::run()`), in this order: journal line,
-     learned values (one per pass), settings (`SETTINGS_SAVE_DELAY_MS` after the last change), pieces of the curve, then the line
-     `NEWSHOT`, then the boot log (`BOOT_LOG_WRITE_DELAY_MS` after the start);
+     learned values (all that wait, in one operation), pressure of the OPV (`c opv [count] save`), settings (`SETTINGS_SAVE_DELAY_MS`
+     after the last change), pieces of the curve, then the line `NEWSHOT` (no write), then the boot log (`BOOT_LOG_WRITE_DELAY_MS`
+     after the start);
    - NONE while the pump may have to stop: `MachineControl::flashQuiet()` (no extraction, flush, warm up, paused extraction,
      cooldown or calibration);
    - NONE while the screen would show it: `!ui_.animating() && !control_.snapshotStale()` (not in the pass where the final volume
@@ -248,7 +249,7 @@ the sensors started under it (ending with the first snapshot), the first screen.
   `settings_`. A value the machine LEARNS is not a setting: it goes to `ShotLearning` and has its own place in the flash.
 - **A new sensor**: its pins in `config/Pins.h`, what is board specific in `platform/`, its driver in `drivers/`, owned by
   `MachineControl`. If profiles need it, one more `ProfileSensor` bit, so that the menu only lists what the machine can run.
-- **A new profile**: a JSON in `docs/profiles/` with the next free `"slot"` (never a slot already used, 7 at most), then
+- **A new profile**: a JSON in `docs/profiles/` with the next free `"slot"` (never a slot already used, 8 at most: `PROFILE_SLOTS`), then
   `tools/profile_to_header.py`, and the slot added to `test_profile_slots`.
 - **A new delayed write to the data flash**: an entry of `StorageScheduler::run()` at its priority, ONE block operation per call,
   seen through a small interface declared in `storage/` (as `JournalWrites`, `LearnedWrites`) if its owner is in `control/`. Bytes
@@ -288,7 +289,7 @@ where a module is. Details: [`../test/README.md`](../test/README.md).
 
 ## 7. Towards the ESP32
 
-Facts about the code as it stands; the port itself is not designed here.
+Facts about the code as it stands, what the target board changes, then a proposed plan.
 
 **Mechanisms that exist because of the Nano R4** (one core, one cooperative loop, a data flash that blocks):
 
@@ -301,10 +302,12 @@ Facts about the code as it stands; the port itself is not designed here.
   `snapshotStale()`, `animating()`, the writes before the pump. ONE condition is KEPT at the port: no write while the pump may have to
   stop (`flashQuiet()`, and so the writes of a start before the pump). On an ESP32 a write or an erase of the INTERNAL flash suspends the
   flash cache by default: the other tasks are suspended, the other core polls in a busy loop, and only the interrupts registered
-  as IRAM-safe (`ESP_INTR_FLAG_IRAM`, code and data in RAM) run: the flow sensors and the encoder must be so, or pulses are lost
+  as IRAM-safe (`ESP_INTR_FLAG_IRAM`, code and data in RAM) run: the encoder must be so, or edges are lost (the flow pulses are
+  counted by the hardware on the target board, see below)
   (read 2026-12-24 in the ESP-IDF documentation of the ESP32-S3, "SPI Flash API", "Concurrency Constraints for Flash on SPI1";
   it gives no duration). Two options are said to avoid it and are NOT evaluated: the code run from the PSRAM
-  (`CONFIG_SPIRAM_XIP_FROM_PSRAM`) and the auto-suspend of some flash chips. The others (one block per pass, `animating()`, `snapshotStale()`) can be reconsidered;
+  (`CONFIG_SPIRAM_XIP_FROM_PSRAM`) and the auto-suspend of some flash chips; that of the board (Puya, JEDEC ID 0x852018) is not in
+  the list of ESP-IDF for the auto-suspend, which leaves the PSRAM. The others (one block per pass, `animating()`, `snapshotStale()`) can be reconsidered;
 - the past coffees read a step per pass (`PastCoffees::step()`: the list, then one coffee) and drawn in a later one (`pastReadNow_`), and
   the two cases of `snapshotStale()` that go with long drawings: what ran has just stopped with a curve, a past coffee read or closed;
 - the drawings kept in separate passes: the whole ring alone in its pass (`ProgressRing::changesAtOnce()`), the row that is left after the
@@ -334,17 +337,92 @@ Facts about the code as it stands; the port itself is not designed here.
 flash waits for the screen); `ui_.validateDraft()` and `ui_.settingsReplaced()` (`ConsoleHost`); and the values `ConsoleRequests`
 returns at once (accepted / refused, the zero of the transducer, status lines; the learned values are published, see section 3).
 
-**To do at the port, found by the review of 2026-12-23:**
+**What the target board changes.** The board is a Seeed XIAO ESP32-S3 Plus (the one the bridge runs on) on the carrier described in
+`hardware/board/docs/carrier_spec.md` of the repository esp32_coffee_screen ("the spec" below). **OPEN** = to be decided by the owner.
 
-- **The result of a write is read from globals.** `flashWriteFailed()` is read after the write in `ExtractionJournal.cpp` and
-  `ShotLearning.cpp` (and inside `storage/`: `Journal.cpp`, `BootLog.cpp`, `StorageScheduler.cpp`); `flashFailures()` is compared before and
-  after in `ConsoleCommands.cpp` (and `StorageScheduler.cpp`). Correct only with synchronous writes in one loop: to become return values.
-- **`PastCoffees` keeps addresses of the data flash**, given by `Journal::listCoffees()` and handed back to `Journal::readCoffee()` as opaque
-  handles: the sequence number of the coffee can replace them.
-- **The text of the journal can only leave through the USB.** `SerialConsole::nextJournalPiece()` is private, and `continueJournal()` writes
-  to `Serial` itself, beside `ConsoleOut`: lift the text maker out, and give `ConsoleOut` a destination.
-- **Interrupts outside `hw/platform/`.** `CJMCU111.cpp` calls `attachInterrupt()` and decodes in the interrupt; `CJMCU111` and `FlowSensor`
-  protect the data they share with it by `noInterrupts()`, which masks one core only on a dual-core ESP32: a "take the counts" function of
-  the platform, like `platformPressureTake()`.
-- **The probe (MAX31865) and the screen share one SPI bus**, and `drawArc()` holds its transaction for the whole ring (about 30 ms): with two
-  tasks the control would wait for the drawing. A second SPI bus or shorter transactions, to decide with the board.
+- **A reboot is no longer implied by the ON/OFF switch.** Three states last until a reboot, which today is the machine switched off and
+  on: the probe fault (`TemperatureSensor::fail()`), the overpressure lock (`ExtractionController::pressureFault()`,
+  `PumpController::lock()`) and the detection of the water level sensor, tried at the start only (`WaterLevel::update()`). The spec
+  keeps the ESP32 powered with the machine off, and gives it a contact of the switch (AW9523 P0_3, closed = on).
+  - **OPEN 1:** do the electronics stay powered with the machine off (the spec says so, the owner "probably")?
+  - **OPEN 2:** what clears these states then? Proposal of the review: OFF = outputs off, no heating; the edge OFF to ON restarts the
+    ESP32, so "only a reboot clears it" keeps its meaning.
+- **Pressure: the rate falls.** Today: 1000 readings per second, windows of 20 ms (one period of the mains, which cancels the ripple of the
+  pump), taken by `platformPressureTake()`; the Kalman filter is tuned for them, the level of the pump is computed every 50 ms
+  (`PRESSURE_CONTROL_PERIOD_MS`), and the overpressure safety wants `PRESSURE_MAX_WINDOWS` = 5 windows in a row (100 ms). The spec: an ADS1115
+  on the I2C bus, "a few readings per second per channel at 128 SPS or more", two channels for one ratio (transducer and 5 V rail). At
+  5 windows per second the same safety takes 1 s, and the regulation gets one value for four computations. The function
+  `platformPressureTake()` stays the seam.
+  - **OPEN 3:** the rate of the pressure, and with it the delay accepted for the overpressure safety. To settle before any driver.
+- **One I2C bus for more devices.** `PushButton` and `SteamSwitch` call `digitalRead()` in every pass; the bus carries the dimmer and, at rest,
+  the water level sensor, one transaction per pass (`MachineControl::updateDimmer()`). The spec puts the start and select buttons, the
+  steam switch and the ON/OFF contact on the AW9523 expander, on the same 100 kHz bus as the dimmer and the ADS1115: the "one
+  transaction" rule needs a budget (who goes first, how often). The expander signals a change by a line of its own (INT), so it
+  is read on a change, with a slow poll as a safety net. Its pins read low until it is configured, which is "pushed" and "closed" here:
+  configure it before `PushButton::begin()` and `SteamSwitch::begin()`. A blocked bus also loses the button that stops the pump;
+  the spec then switches the pump and boiler SSRs off, which are direct GPIOs.
+  - **OPEN 4:** the order of priority on the bus (start / stop button, pressure, dimmer).
+- **The water level sensor leaves the bus** for Trig / Echo (GPIO 1 / 2): `WaterLevel` keeps its median and its percentage, not its two I2C
+  transactions. No acknowledge says any more that the sensor is there: only an echo does.
+- **Flow pulses: the hardware counter (PCNT)**, no interrupt per pulse. The spec keeps the encoder on interrupts (its push comes on
+  the line GA, which the counter cannot tell from a turn): it is the one whose edges a write of the flash could lose. The Echo pulse, if it is timed by an
+  interrupt and not by the RMT receiver, would only give a wrong distance.
+- **One SPI bus, settled by the board:** the probe (MAX31865) and the screen share GPIO 11 to 13, and no pin is left for a second bus.
+  `drawArc()` holds its transaction for the whole ring (about 30 ms): with two tasks the control would wait for the drawing. Shorter
+  transactions, before the interface has its own task.
+
+**Rules the port adds:**
+
+- **Time across tasks.** `UserInput::settingsTimedOut()`, `MachineModes::checkSteamTimeout()` and `Scale::fresh()` subtract unsigned stamps: one
+  newer than `now` wraps to 49 days (the timeout comes at once, the weight is taken as lost). It cannot happen in one loop, since `now` is read
+  after the gestures and the console. With tasks: drain the requests, THEN read `now`, and compare a stamp that comes from another
+  task as a signed number (why, and its limit: [`DECISIONS.md`](DECISIONS.md), "a stamp compared with the `now` of the pass").
+- **Restarts and writes asked by the network respect `flashQuiet()`.** The bridge restarts its chip when its loop is frozen
+  (`bridge/src/bridge/LoopWatch.h`), and writes its flash for an app or firmware upload, the copy of the journal and the preferred access
+  point. On one chip a restart would end an extraction and a write would suspend the control. The watchdog of the control itself does not wait: a
+  frozen control cannot answer.
+  - **OPEN 5:** the start button pushed during an upload: the upload is paused, or dropped? (The start is immediate: invariant 5.)
+- **The lines the machine says by itself need a destination** other than the USB, since the scale and the page are in the same
+  firmware: `TARE` (`MachineControl::askTare()`), the lines of a calibration (`updateCalibration()`, `stopCalibration()`), `NEWSHOT` and
+  `CAL OPV stored` (`StorageScheduler::run()`).
+- **The control keeps its own snapshot and publishes a copy.** It reads the one of the pass before in `updateExtraction()`,
+  `snapshotStale()`, `busy()`, `readPastCoffee()` and `takePressureCurve()`.
+
+### Target module map and order of the steps
+
+PLAN PROPOSED BY THE REVIEW of 2026-12-24, **not yet validated by the owner** (**OPEN 6**).
+
+| Task | What runs in it | What changes |
+|---|---|---|
+| control | `control/`, `pump/`, `boiler/`, `volume/`, `storage/`: the regulations and every write of what the machine keeps | the code is unchanged but for the steps below; the requests come in by a queue, copies go out: the snapshot with the samples of its curves, the settings in force and the learned values (the console reads both by reference) |
+| interface | `ui/`, `display/`: the gestures and the screen | the code is unchanged but for the buttons and the steam switch, which `ui/UserInput` reads itself: on the expander they come from whoever owns the I2C bus; reads the copy |
+| link | `link/`, a new layer owned by `app/`: the scale, the Wi-Fi, the web server, the updates of the app and of the firmware | replaces the bridge |
+
+- **`link/`** may include `config model platform storage console`, never `control` or `ui` (a new line of `tools/check_layers.sh`). The scale
+  (`TimemoreDot`) hands stamped weights and its battery in and takes the tare, through a small interface of `model/`
+  (`scaleWeight()` and `scaleBatteryArrived()` are members of `MachineControl` today, in no interface). The web server uses
+  `ConsoleRequests`, `ConsoleHost` for the settings, the snapshot, the learned values and the text of the journal.
+- **The event log of the bridge** (`bridge/lib/EventLog`) goes to `platform/` and absorbs `storage/BootLog`. It is in RTC memory, which a power
+  cut clears, where `BootLog` is in the data flash. **OPEN 7:** must the causes of the last starts survive a power cut?
+- **What goes with the R4:** the USB host, the DFU, the console gateway and the pending image of the bridge.
+
+**On the R4, now** (no change of behaviour; each can be tried on the machine in use):
+
+1. **The result of a write is returned.** `flashWriteFailed()` is read after the write in `ExtractionJournal.cpp` and
+   `ShotLearning.cpp` (and inside `storage/`: `Journal.cpp`, `BootLog.cpp`, `StorageScheduler.cpp`); `flashFailures()` is compared before and
+   after in `ConsoleCommands.cpp` (and `StorageScheduler.cpp`). Globals are correct only with synchronous writes in one loop.
+2. **The maker of the journal text leaves `SerialConsole`.** `nextJournalPiece()` is private, and `continueJournal()` writes to `Serial`
+   itself, beside `ConsoleOut`, which gets a destination.
+3. **"Take" functions in `platform/` for the pulses and the encoder**, like `platformPressureTake()`. `CJMCU111.cpp` calls `attachInterrupt()`
+   and decodes in the interrupt; `CJMCU111` and `FlowSensor` protect the data they share with it by `noInterrupts()`, which masks one
+   core only on a dual-core ESP32.
+4. **`PastCoffees` keeps sequence numbers**, not the addresses of the data flash that `Journal::listCoffees()` gives and
+   `Journal::readCoffee()` takes back.
+
+**On the board:**
+
+1. `platform/` and the drivers, still in one loop (after OPEN 3 and 4).
+2. The storage, with the curves away from the settings (`CURVES_IN_SETTINGS_BLOCK` is accepted on the R4 only).
+3. The ON/OFF contact (after OPEN 1 and 2).
+4. `link/`: the scale first, then the Wi-Fi and the web server (after OPEN 5).
+5. The interface in its own task, last, once the transactions of the shared SPI bus are short.
