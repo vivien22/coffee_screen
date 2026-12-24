@@ -874,6 +874,15 @@ entries: add the new one and mark the old one superseded.
   45 s of the last one of "Adaptive") is skipped too, as on the page. Choice of the assistant: always on, without a setting and without a link to the
   box of the page, whose state is in the browser. The result of a coffee is not concerned. The list is still made once, by the same walk:
   no byte more is read, and a turn only moves in it.
+- **2026-12-24, asked by the user: a cream dot at the tip of the progress arc**, "to improve the graphic look of the arc". Variant B chosen from
+  four sketches (a cream head of 5 degrees, the dot, a comet, a thin line), on the condition that it does not cost too much. Measured on the simulator, whose costs are a
+  guess (1.5 us per pixel, 42 us per window): a step of one segment goes from 27 to 135 pixels and from 7 to 15 windows, 0.34 to 0.84 ms; the
+  drawing of a whole extraction grows by about 0.1 s (155 steps in 33 s) to 0.3 s (572 steps, weighed, 36 s), under 1 % of its time; the
+  longest passes are the same ones, without a step of the arc in them. The computation is not counted by the simulator: to be read on the board
+  (`ring` of the line `TASKS`). Choices of the assistant: a disc computed in whole numbers around a middle that is not rounded to a pixel, not a mask
+  in the flash, with which the dot would tremble by half a pixel along the ring; the segments under the dot drawn again, not a square around it, so that
+  one drawing does both places; no dot on the hold of the encoder, which is a gesture. Its sine is made by hand: `sinf()` and
+  `cosf()` alone added 4.1 KB of flash (0.5 KB for the whole dot without them). `ARC_DOT_SIZE` 0 removes it.
 - **2026-12-04.** The letters O, D, N of COOLDOWN were spliced into `FontTag` (a full regeneration changes other glyphs). D and N, the
   last two, were cut out on 2026-12-23 with the label (O is in PROFILE).
 - **Measured on the board.** 311 ms of black screen between the welcome picture and the real screen, 193 ms of which are the first

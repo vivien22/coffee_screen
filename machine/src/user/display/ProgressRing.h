@@ -7,6 +7,7 @@
 
   It is made of ARC_SEGMENTS slices (see Config.h). The progress arc: arcTarget_ slices are wanted, arcShown_ are on the screen; a smaller
   target (or the end) erases the ring first. The arc grows a few slices at a time (step()), so that the loop goes on between two calls.
+  A dot sits at its tip (ARC_DOT_SIZE), not on the hold: when it moves, the slices under its old and its new place are drawn again.
   The settings mode: every slice has the look it should have (settingsLook()), and those that have another one are drawn again. The
   parts appear at once (over the ring filled by the hold too) and the ring goes at once with the mode; the gauge grows from 12 o'clock when
   an edit starts, then glides to each new value (SETTINGS_RING_GLIDE_MS).
@@ -66,12 +67,14 @@ class ProgressRing {
     void fadeLeftPart(uint8_t most);
     void drawChanges(bool settingsMode);
     ArcLook settingsLook(uint8_t slice) const;     // what the settings mode wants of a slice
+    uint8_t dotWanted() const;                     // the place of the dot at the tip of the arc, or ARC_NO_DOT
     void forget();                                 // nothing of the ring is on the screen
 
     ArcLook shown_[ARC_SEGMENTS] = {};   // what each slice is on the screen (ARC_OFF at first)
 
     uint8_t arcTarget_ = 0;
     uint8_t arcShown_ = 0;
+    uint8_t dotShown_ = ARC_NO_DOT;   // where the dot is on the screen
     float waterPart_ = 0.0f;    // the part of the circle the water has filled (showWaterSent())...
     float waterShown_ = 0.0f;   // ...and that water, ml
     bool holdArc_ = false;      // the ring shows the hold of the encoder (see showHold())

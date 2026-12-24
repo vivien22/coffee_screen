@@ -257,7 +257,11 @@ int main() {
     pass(sc);
     CHECK(ringPixels() == none);
     pass(sc);
-    CHECK(ring() == repeated('#', 9) + repeated('-', ARC_SEGMENTS - 9));
+    std::string progress = ring(), wanted = repeated('#', 9) + repeated('-', ARC_SEGMENTS - 9);
+    for (int k = 0; k < ARC_SEGMENTS; k++) {
+      if (ARC_DOT_SIZE > 0 && arcDotCovers(9, k)) progress[k] = wanted[k] = 'o';   // under the dot at the tip: test_arc_progress
+    }
+    CHECK(progress == wanted);
   }
 
   // ---- a click: the new part is lit at once, the one that was left fades out from full brightness, alone, and never in the pass of a frame of a row

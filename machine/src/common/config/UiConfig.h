@@ -79,6 +79,11 @@
 // ARC_SEGMENTS_PER_UPDATE of them drawn by one update() (the loop goes on between two)
 #define ARC_SEGMENTS             240
 #define ARC_SEGMENTS_PER_UPDATE  12
+// The dot at the tip of the progress arc (asked by the user 2026-12-24), in the cream of the digits: its diameter in px, at most the 8 px
+// of the ring; 0 = no dot, the arc alone. Not on the ring of the held encoder nor on the one of the settings mode.
+#ifndef ARC_DOT_SIZE
+#define ARC_DOT_SIZE             7
+#endif
 // The same ring in the settings mode (decided by the user 2026-12-23): one part per parameter in the navigation, a gauge of the value between
 // its limits (ParameterEditor) in the edit, given as a part of SETTINGS_GAUGE_FULL
 #define SETTINGS_GAUGE_FULL              1000
