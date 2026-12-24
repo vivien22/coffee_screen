@@ -105,6 +105,20 @@ int main() {
       }
     }
   }
+  // The volume of the pre-infusion gets a digit shorter or longer: PRE moves with its "ml", nothing is left at its old place
+  for (const TextSize size : {TEXT_SIZE_LARGE, TEXT_SIZE_SMALL}) {
+    const int crossings[4][2] = {{1000, 999}, {100, 99}, {99, 100}, {999, 1000}};
+    for (const auto &crossing : crossings) {
+      beginDisplay();
+      drawVolume(crossing[0], size, PHASE_TAG_PREINFUSION_TENTHS, true);
+      drawVolume(crossing[1], size, PHASE_TAG_PREINFUSION_TENTHS, false);
+      const Picture incremental = snapshot();
+      beginDisplay();
+      drawVolume(crossing[1], size, PHASE_TAG_PREINFUSION_TENTHS, true);
+      CHECK(incremental == snapshot());
+    }
+  }
+
   printf("%d sequences: %s\n", sequences, fails ? "FAILED" : "ok");
   CHECK(unfinishedWindows() == 0);
   return fails != 0;

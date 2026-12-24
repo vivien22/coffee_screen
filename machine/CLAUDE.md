@@ -188,7 +188,8 @@ Extraction
 
 Screen
 - The numbers never change colour; the tags (PRE, WAIT, FLUSH, CAL...) use the icon orange. A tag keeps its place and is not redrawn
-  when only the number changes; the units move as little as possible while a value is set. A number of the settings mode changes size around its middle.
+  when only the number changes. One exception (asked by the user 2026-12-24): while the water of the pre-infusion runs, the right edge of PRE
+  is the one of the "l" of "ml"; it moves with the "ml", and is still not redrawn when only the digits change. The units move as little as possible while a value is set. A number of the settings mode changes size around its middle.
 - The seconds roll, the volume does NOT. A change of parameter or mode fades out then in, uniform, no zoom, old and new never drawn
   together; while the parameters are scrolled in the settings mode there is NO fade out: the row left goes at once, the row reached fades in (the part of the ring that is left keeps its fade out). Every timing of `UiConfig.h` was validated by the user on the real screen: ask before changing one.
 - The progress arc moves from the start, does not stop during the wait of the pre-infusion and never goes back within an extraction

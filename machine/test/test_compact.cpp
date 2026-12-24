@@ -473,11 +473,17 @@ static void topOfTheScreen() {
   }
 }
 
-// The pre-infusion, under the compact top: the water left goes down (now and then a little up: Out is subtracted) while the tag PRE fades in
-// and after. Once the tag is there none of its pixels is sent again, and the picture is the one of a fresh screen with that number.
+// The pre-infusion, under the compact top: the water left goes down (now and then a little up: Out is subtracted), or up ("Auto"), while the
+// tag PRE fades in and after. Once the tag is there its pixels are sent again only when the number gets a digit longer or shorter (it follows
+// the "ml"), and the picture is the one of a fresh screen with that number.
 static long sentInTag;
+static int preTagLeft;   // the first column of the tag on the screen
 static void preinfusionCountdown() {
-  for (int from : {500, 100, 32}) {
+  struct Count { int from, to; };
+  for (const Count count : {Count{500, 0}, Count{100, 0}, Count{32, 0}, Count{1100, 0}, Count{1, 1100}}) {
+    const int direction = count.to > count.from ? 1 : -1;
+    const int span = max(count.from, count.to);
+    const auto digits = [](int tenths) { return tenths < 100 ? 1 : (tenths < 1000 ? 2 : 3); };
     ScreenRig sc;
     State s;
     sc.begin(settings());
@@ -485,24 +491,33 @@ static void preinfusionCountdown() {
     std::vector<std::pair<int, Picture>> counted;
     s.extracting = s.ready = true;               // (ready: feed() does not show the main phase)
     sc.showExtractionStarted();
-    int tenths = from;
-    for (int i = 0; tenths > 0; i++) {
+    int tenths = count.from, before = count.from, crossings = 0;
+    for (int i = 0; (count.to - tenths) * direction > 0; i++) {
       const bool settled = !sc.animating() && i > 8;   // the fade of the tag is over
       sc.showPreinfusion((uint16_t)tenths, 3);
       feed(sc, s);
       sentInTag = 0;
+      preTagLeft = 240;
+      for (int y = VOLUME_ZONE_Y; y < VOLUME_TAG_BASELINE; y++) for (int x = VOLUME_ZONE_X + VOLUME_ZONE_WIDTH - 1; x >= VOLUME_ZONE_X; x--) {
+        const uint16_t pixel = frameBuffer[y * 240 + x];
+        if ((pixel >> 11) > (pixel & 0x1F) + 8 && x < preTagLeft) preTagLeft = x;   // orange: more red than blue (the digits are white)
+      }
       pixelSent() = [](int16_t x, int16_t y, uint16_t) {
-        sentInTag += x >= VOLUME_TAG_X && x < VOLUME_ZONE_X + VOLUME_ZONE_WIDTH && y >= VOLUME_ZONE_Y && y <= VOLUME_TAG_BASELINE;
+        sentInTag += x >= preTagLeft && x < VOLUME_ZONE_X + VOLUME_ZONE_WIDTH && y >= VOLUME_ZONE_Y && y <= VOLUME_TAG_BASELINE;
       };
       run(sc, 25);                               // the sensors are read every 250 ms
       pixelSent() = nullptr;
       if (settled) {
-        CHECK(sentInTag == 0);
+        CHECK(preTagLeft < 240 && (sentInTag == 0) == (digits(tenths) == digits(before)));
+        crossings += digits(tenths) != digits(before);
         counted.push_back({tenths, snapshot()});
       }
-      tenths += rand() % 8 == 0 ? 1 : -(rand() % max(from / 50, 3));
+      before = tenths;
+      tenths += direction * (rand() % 8 == 0 ? -1 : rand() % max(span / 50, 3));
+      if (tenths < 0) tenths = 0;
     }
     CHECK(counted.size() > 10);
+    CHECK(crossings >= (span > 1000 ? 2 : (span > 100 ? 1 : 0)));   // the tag did move
     for (const auto &one : counted) {            // (after the count: the two screens would share the frame buffer)
       ScreenRig ref;
       ref.begin(settings());

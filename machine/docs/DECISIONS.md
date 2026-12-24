@@ -711,7 +711,8 @@ entries: add the new one and mark the old one superseded.
 - **Validated by the user on the real screen.** A change of parameter or mode fades out (60 ms) then fades in (550 ms, from 20 %),
   uniform for every row, no zoom, old and new never drawn together. Ask before changing a timing.
 - **Rule (user).** The numbers never change colour; the tags (PRE, WAIT, FLUSH, CAL) use the icon orange. A tag keeps its place and
-  is not redrawn when only the number changes; the units move as little as possible while a value is set (flicker).
+  is not redrawn when only the number changes; the units move as little as possible while a value is set (flicker). Exception since
+  2026-12-24: PRE follows the "ml" while the water of the pre-infusion runs (below).
 - **2026-11-24, choices of the user.** Progress arc of an AUTO extraction: it must move from the start, not with the cup volume,
   and it must NOT stop during the wait of the pre-infusion (the wait counts as water).
 - **2026-11-25.** Big changes of the screen (steaming, standby) fade the backlight out (150 ms), draw in the dark, fade in (250 ms).
@@ -811,7 +812,14 @@ entries: add the new one and mark the old one superseded.
   of the assistant too, superseded on 2026-12-24, next entry).
 - **2026-12-24, asked by the user: the tenth during the pre-infusion too**, "7.3 ml" with PRE, drawn as in the main phase (same digits, same
   places). The user's idea for the room: the tenth is in small digits, so PRE stays where it is, above it (from 10.0 ml on; under 10 the
-  tag is over the "ml"). The block of that digit starts under the tag, which is never erased nor sent again.
+  tag is over the "ml"). The block of that digit starts under the tag, which is never erased nor sent again. (The place of PRE is superseded
+  the same day, next entry.)
+- **2026-12-24, asked by the user: the right edge of PRE is always aligned with the right edge of the "l" of "ml"** while the water of the
+  pre-infusion runs. The "ml" jumps by one large digit between 10.0 and 9.9, and the fixed tag was then no longer over it. The tag moves with
+  the "ml", in the same drawing (`VOLUME_TAG_UNIT_DX`): an exception to "a tag keeps its place", for this tag only; it is still not redrawn when
+  only the digits change. It is always over the "ml", never over a digit: the blocks cut under the tag are gone from `drawNumber()`.
+  Choice of the assistant: the edge of a letter is its last column at half opacity or more. The "E" has one more column at 1/15, which nobody
+  sees; counting it would put the visible edge 1 px left of the "l". The setting of the pre-infusion keeps its tag at its fixed place.
 - **2026-12-24, choices of the assistant for it.** The water left is rounded UP to the tenth, as the whole number was: 0.0 only once the volume is
   reached, and the phase is then over, so PRE never shows it. "Auto" and the first phases of "Adaptive" count the water sent, to the nearest
   tenth as in the main phase. "Bloom" counts down as "Ascaso". The wait showed the tenths of the cup already: unchanged. Whole: the target
