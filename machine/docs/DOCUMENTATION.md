@@ -897,10 +897,18 @@ it stops: the pump never pushes against a closed valve.
 ### The regulation of the boiler
 
 Since 2026-12-14 the power of the heater comes from a model of the boiler, in place of a PID with a feedforward.
-Everything known of it so far is simulated: the results, the records and the limits are in `tools/mpc/README.md`.
+It is an LQG regulator. The results, the records and the limits are in `tools/mpc/README.md`:
+
+- **Measured on the machine** (2026-12-14, hood open, setpoint 90 °C shown): heat-ups, blank shots, the highest temperature of a warm up, and one
+  coffee (#209). After that coffee the highest temperature was 90.5 °C, against 93.5 °C with the PID (#198): one coffee against one, so a
+  strong sign, not a proof. It was made before the last change of the regulator (`7f26d2d`), which was measured on two blank shots and a heat-up.
+- **Simulated only**: the comparisons on many coffees and boilers, and the steaming temperature. The behaviour with the hood closed is still to be checked.
+
+How it works:
 
 - **The model** (`boiler/BoilerControl`) has four temperatures (element, block, probe, probe after its filter of 2 s) and follows the real
-  boiler every 250 ms with the power the relay really let through and the water that enters (In − Out, smoothed over 0.5 s, 4.1 s late). The
+  boiler every 250 ms with the power the relay really let through and the water that enters (In − Out, smoothed over 0.5 s, 4.0 s late: the 4.1 s
+  identified, rounded to 16 steps of 250 ms). The
   probe corrects it, and an unknown power (at most 400 W) takes what it does not explain, as the integral of a PID.
 - **While water runs** what the model does not explain is put on the heat the water takes, not on the unknown power: it leaves with the water
   instead of heating after it (the overshoot of a blank shot and of a warm up). From 10 ml of water until 90 s after it, this is learned at 0.4 times the
@@ -1365,7 +1373,7 @@ reaches it), output on **A7**.
   ml/s: `docs/images/set-pressure.png`) and on the phone, `pressure` (2026-12-24): whole bar, 3 to 9, 6 by default (its JSON), which replaces the 6 bar
   above. It is one of the values each profile keeps (its byte follows the flow limit in the record of the profile), used and listed
   only for a profile of the menu whose main extraction regulates a pressure (`ShotProfile::takesPressure()`): this one. Asked by the
-  user to compare the scale with the flow sensors while the pressure does not fall. Not tried with coffee yet. Test `test_profile_run`.
+  user to compare the scale with the flow sensors while the pressure does not fall. Tried with one coffee, at 6 bar (#255, see `DECISIONS.md`). Test `test_profile_run`.
 - **Only what the profile uses is in the settings mode** (2026-12-08): pre-infusion and wait only for "Ascaso", "Const Flow", "Bloom" and
   "Flat", the flow limit only for "Ascaso", "Bloom" and "Flat"; the wait only with a pre-infusion; no volume for "Manual".
 - **"Manual" and "Time"** (2026-12-07): no target volume; the pump runs at full power with the valve open while the volume (or the weight
@@ -1399,7 +1407,7 @@ reaches it), output on **A7**.
   A transition moves with the time, with what arrives in the cup or with the water pumped since the start of the phase (its `target`: `time`, `volumetric`,
   `pumped`), and never goes back within a phase; the rules are in [`profiles/ARCHITECTURE.md`](profiles/ARCHITECTURE.md). No profile of the menu uses
   the last two, not tried with coffee.
-  **All the gains are first guesses on a simulation**: the calibration below gives measured ones.
+  The proportional gain and the two limits of the integral were tuned on the machine (2026-12-12); **the other gains are first guesses on a simulation**: the calibration below gives measured ones.
 - **Targets:** `pressure` and `flow` (judged after `PROFILE_TARGET_SETTLE_MS` = 1 s in the phase), `volumetric` (the menu volume),
   `pumped`, and the phase durations. Without a pressure that can be trusted (no transducer, fault) the pressure targets are never
   reached (the phases end on their duration) and a pressure pump runs at 100 %.
