@@ -440,6 +440,7 @@ int main() {
       const unsigned long start = t;
       while (ringPixels() != none && t - start < 1000) {
         const std::vector<uint16_t> text = rowsPixels(), circle = ringPixels();
+        sc.showHeaterState((t / 5) % 4 < 2);   // something of the rows is drawn in every other pass, also when a frame of the ring is due
         pass(sc);
         CHECK(level() <= before && !(ringPixels() != circle && rowsPixels() != text));
         CHECK(ring().find_first_of("#-o") == std::string::npos && (sc.animating() || ringPixels() == none));
@@ -561,7 +562,13 @@ int main() {
     sc.selectVolume();
     pass(sc);
     CHECK(onlyLitFades());
-    pass(sc, 400);
+    const auto dottedLine = [] { return frameBuffer[(GRAPH_Y + GRAPH_HEIGHT - 27) * 240 + GRAPH_X + 8] != COLOR_BG; };   // left of the thermometer
+    CHECK(dottedLine() == (steps != -1));   // (the temperature has taken the place of the graph)
+    for (int i = 0; i < 400; i++) {
+      pass(sc);
+      if (steps == -1 && dottedLine()) CHECK(ring() == repeated(' ', ARC_SEGMENTS));
+    }
+    CHECK(dottedLine());
     CHECK(rest == std::vector<uint16_t>(frameBuffer, frameBuffer + 240 * 240));
 
     // an arc that ends with a new graph (a flush, an extraction): erased first, in one pass, the graph in a later one
