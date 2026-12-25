@@ -25,6 +25,8 @@ mkdir -p "$B"
 # With ccache (if it is installed) only what changed is built again
 CXX=g++
 if command -v ccache >/dev/null 2>&1; then CXX="ccache g++"; fi
+# (ccache does not see that the header of the version has appeared, src/Version.h: its presence is one of the options, as in test/run.sh)
+if [ -f src/version_generated.h ]; then CXX="$CXX -DHOST_HAS_VERSION_GENERATED_H"; fi
 
 # Every source of the firmware but those of the board: the stubs of the tests take their place
 SOURCES=$(find src -name '*.cpp' ! -name '*Renesas.cpp')
