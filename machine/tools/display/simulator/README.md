@@ -105,10 +105,19 @@ What may differ from that day:
 ## The check
 
     sh machine/tools/display/simulator.sh --check
+    sh machine/tools/display/simulator.sh --check full
 
-About 20 s, Python with Pillow (`PYTHON=` chooses it). It reaches seven states by the gestures and compares each pixel inside the
-glass with the pictures of `docs/images`, checks that one second lasts one second, that the ring is erased in the time measured
-on the board, and that two coffees of `docs/calibration` replayed end as they did. It is not in `tools/check.sh`: it runs in real time.
+About 14 s, Python with Pillow (`PYTHON=` chooses it). It reaches seven states by the gestures and compares each pixel inside the
+glass with the pictures of `docs/images`, and checks that two coffees of `docs/calibration` replayed end as they did: 9 lines.
+`tools/check.sh` runs this one.
+
+`full` (about 21 s, 11 lines) adds two checks that are left out by default because they say little of the firmware:
+
+- one second of the machine lasts one second: it judges the simulator alone;
+- the ring is erased in the time measured on the board: that time comes from the costs guessed above, and `test/test_settings_ring.cpp`
+  already bounds the pixels and windows of a pass.
+
+Run `full` after a change of the simulator itself: its clock (`board`, the loop of `simulator.cpp`), its costs (`pass_cost.cpp`).
 
 ## The trials
 

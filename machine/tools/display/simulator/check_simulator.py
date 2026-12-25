@@ -1,14 +1,14 @@
 # Checks that the simulator shows the real thing, by its own page interface: the same states as pictures of docs/images (made by
-# render_screens from the same drawing code) reached with the gestures, one second of the machine that lasts one second, and two coffees of a
-# real journal replayed.
+# render_screens from the same drawing code) reached with the gestures, and two coffees of a real journal replayed. With "full", also the
+# drawing time of the ring and one second of the machine that lasts one second: they judge the simulator more than the firmware.
 #
-#   sh tools/display/simulator.sh --check
+#   sh tools/display/simulator.sh --check [full]
 #
 # They run in real time, so each replay has a simulator of its own, in a process of its own, at the same time as the pictures. The time of
 # the machine is measured after the pictures: just after the launch, with every simulator starting, it is off. The ports: TRIALS_PORT
 # (8249) for the pictures, that port + 200 and + 201 for the two replays (8449 and 8450; 8439 and 8440 from tools/check.sh).
 #
-# usage: check_simulator.py <simulator.exe> <page.html> <docs/images> <journal> [--replay <place>]   (--replay: that check alone)
+# usage: check_simulator.py <simulator.exe> <page.html> <docs/images> <journal> [full | --replay <place>]   (--replay: that check alone)
 import os
 import re
 import subprocess
@@ -84,8 +84,8 @@ def check_replay(simulator, place):
     report(good, "replay of #%s: %s s and %s g, that day %s s and %s g; pressure %s bar apart" % (number, seconds_now, cup_now, seconds, cup, apart[1]))
 
 
-# The pictures, the drawing time and the real time: one simulator, the gestures one after the other
-def check_screens(program, page, folder, journal):
+# The pictures (and with "full" the drawing time and the real time): one simulator, the gestures one after the other
+def check_screens(program, page, folder, journal, full):
     simulator = Simulator(program, page, journal)
     try:
         expect_picture(simulator, folder, "welcome")
@@ -111,10 +111,11 @@ def check_screens(program, page, folder, journal):
         simulator.do("turn 1")
         expect_picture(simulator, folder, "set-warm", 4)
 
-        simulator.do("encoder short")
-        time.sleep(1)
-        check_cost(simulator)
-        check_time(simulator)
+        if full:
+            simulator.do("encoder short")
+            time.sleep(1)
+            check_cost(simulator)
+            check_time(simulator)
     finally:
         simulator.stop()
 
@@ -147,7 +148,7 @@ def main():
         try:
             for i, place in enumerate(REPLAYS):
                 runs.append((place, start_replay(place, simulator_client.PORT + REPLAY_PORTS + i)))
-            check_screens(program, page, folder, journal)
+            check_screens(program, page, folder, journal, sys.argv[5:] == ["full"])
         finally:
             # waited for, also after a failure: each one stops its own simulator (killed, it would leave it running)
             for place, run in runs:

@@ -4,13 +4,21 @@
 #   PORT=8300 sh tools/display/simulator.sh   on another port
 #   sh tools/display/simulator.sh a_journal.txt   with that saved journal open (its path from machine/, or a whole one)
 #   sh tools/display/simulator.sh --build     only builds it
-#   sh tools/display/simulator.sh --check     builds it, then compares its screen with docs/images and replays two coffees (Python with Pillow; about 20 s)
+#   sh tools/display/simulator.sh --check     builds it, then compares its screen with docs/images and replays two coffees (Python with Pillow; about 14 s)
+#   sh tools/display/simulator.sh --check full   the same, and two checks of the simulator itself, left out by default because they say little
+#                                             of the firmware: one second of the machine lasts one second, and the estimated time of a drawing
+#                                             (test/test_settings_ring.cpp bounds what a pass draws). Run it after a change of the simulator:
+#                                             its clock, its costs
 #   sh tools/display/simulator.sh --trials [word...]   builds it, then makes the trials of trials_simulator.py (all, or those with a word in their name)
 set -e
 cd "$(dirname "$0")/../.."
 S=tools/display/simulator
 B=${TMPDIR:-/tmp}/coffee_simulator
 export PYTHONDONTWRITEBYTECODE=1   # (no folder of compiled Python among the sources)
+if [ "$1" = --check ] && { [ $# -gt 2 ] || { [ -n "$2" ] && [ "$2" != full ]; }; }; then
+  echo "FAIL: after --check, only the word full: simulator.sh --check [full]"
+  exit 1
+fi
 PORT=${PORT:-8240}
 mkdir -p "$B"
 
@@ -34,7 +42,7 @@ wait
 if [ -f "$B/failed" ]; then echo "these did not build:"; cat "$B/failed"; exit 1; fi
 g++ $OBJECTS -o "$B/simulator" -lws2_32 -lwinmm
 [ "$1" = --build ] && exit 0
-[ "$1" = --check ] && exec "${PYTHON:-python}" $S/check_simulator.py "$B/simulator.exe" $S/page.html docs/images docs/calibration/journal_2026-12-22.txt
+[ "$1" = --check ] && exec "${PYTHON:-python}" $S/check_simulator.py "$B/simulator.exe" $S/page.html docs/images docs/calibration/journal_2026-12-22.txt $2
 if [ "$1" = --trials ]; then
   shift
   exec "${PYTHON:-python}" $S/trials_simulator.py "$B/simulator.exe" $S/page.html docs/images "$@"
