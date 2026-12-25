@@ -27,6 +27,11 @@ def raw_pixels(data):
     return struct.unpack("<%dH" % (SIZE * SIZE), data)
 
 
+# The colors of pixels in RGB565 as to_png.py gives them
+def colors_of(data):
+    return [((p >> 11) * 255 // 31, ((p >> 5) & 0x3F) * 255 // 63, (p & 0x1F) * 255 // 31) for p in raw_pixels(data)]
+
+
 class Simulator:
     def __init__(self, program, page, journal=None):
         # Taken: the program would end, but this script would by then be driving the simulator that has the port
@@ -68,8 +73,7 @@ class Simulator:
     # The colors of the pixels as to_png.py gives them, and the state
     def frame(self):
         data = self.request("GET", "/frame")
-        pixels, state = raw_pixels(data[:FRAME_BYTES]), json.loads(data[FRAME_BYTES:])
-        return [((p >> 11) * 255 // 31, ((p >> 5) & 0x3F) * 255 // 63, (p & 0x1F) * 255 // 31) for p in pixels], state
+        return colors_of(data[:FRAME_BYTES]), json.loads(data[FRAME_BYTES:])
 
     def state(self):
         return json.loads(self.request("GET", "/frame")[FRAME_BYTES:])

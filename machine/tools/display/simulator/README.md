@@ -107,11 +107,12 @@ What may differ from that day:
     sh machine/tools/display/simulator.sh --check
     sh machine/tools/display/simulator.sh --check full
 
-About 14 s, Python with Pillow (`PYTHON=` chooses it). It reaches seven states by the gestures and compares each pixel inside the
+About 5 s, Python with Pillow (`PYTHON=` chooses it). The machine is paused between two orders and its clock goes as fast as the PC can, as for the
+trials. It reaches seven states by the gestures and compares each pixel inside the
 glass with the pictures of `docs/images`, and checks that two coffees of `docs/calibration` replayed end as they did: 9 lines.
 `tools/check.sh` runs this one.
 
-`full` (about 21 s, 11 lines) adds two checks that are left out by default because they say little of the firmware:
+`full` (about 10 s, 11 lines) adds two checks that are left out by default because they say little of the firmware:
 
 - one second of the machine lasts one second: it judges the simulator alone;
 - the ring is erased in the time measured on the board: that time comes from the costs guessed above, and `test/test_settings_ring.cpp`
