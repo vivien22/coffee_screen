@@ -318,6 +318,14 @@ entries: add the new one and mark the old one superseded.
   - Not after a pause: the pressure climbs back from about 0, and the term would add 3 % per bar to the level the pump restarts at.
   - Not for the 2.2 ml/s by default, "Constant Flow" (same structure, not simulated) nor any other mode.
   - A positive feedback: the simulation hunts at 5 %/bar.
+- **2026-12-25, decided by the user: a held flow stays the flow through the puck (In - Out), at the end of the hold.**
+  - Not the flow into the cup (the scale): it comes late (the puck, the fall, Bluetooth and the phone), the scale may be missing or disturbed, and
+    there is nothing to measure at the end of the hold (coffee #4: first drops at about 18 s, end of the hold at about 19.5 s), so the flow would have to be
+    fixed in advance. The scale stays for the stop and to judge the result. The cup gets more than In - Out at first (#3: 2.2 g/s for 1.5 ml/s; #4:
+    1.7 for 1.0), about the same at the end of #4; not fully explained. If the cup is ever wanted: a slow, bounded correction of the
+    flow held by the scale, over the loop on In - Out, which works alone without the scale.
+  - Not the mean over the hold (0.84 instead of 1.02 ml/s on #3, about the same on #4): the end is what the puck lets through now, and GaggiMate takes
+    the value at the change of phase too. To look at again if the coffees whose flow rises during the hold run too fast or taste worse.
 - **2026-12-24, decided by the user after a review: a flow does not climb behind a pressure limit**, whatever holds it (a flow of the pump, the LIMIT
   of the menu under the pressure of "Flat", a constant flow, a held flow and its 2.2 ml/s by default): while the limit gives the lower level of
   the pump, the level of the flow may come down, not climb (`PumpController::step()`). Else a fine puck that opens let up to 0.7 ml/s more than
