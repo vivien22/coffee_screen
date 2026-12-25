@@ -274,9 +274,12 @@ int main() {
         const bool climbs = bar == 0.0f;
         while (now < 9900) p.step(last, measures(2.0f), now += 50);              // the limit lets go, before the next window of the flow
         printf("%s, %.1f bar: %u %% once free\n", ofPuck ? "held flow" : "default flow", bar, p.level());
-        CHECK(climbs ? p.level() > 90 : p.level() == 70);
+        // The held flow of the puck also comes down with the pressure (HELD_FLOW_PERCENT_PER_BAR), here all at once: from 70 %, not from higher
+        const float down = ofPuck ? fmaxf(70.0f - HELD_FLOW_PERCENT_PER_BAR * (bar - 2.0f), (float)FLOW_LIMIT_MIN_LEVEL) : 70.0f;
+        const uint8_t freed = p.level();
+        CHECK(climbs ? freed > 90 : fabsf(freed - down) <= (ofPuck ? 1.0f : 0.0f));   // 1: the rise of 0.3 bar before the limit held
         while (now < 13000) p.step(last, measures(2.0f), now += 50);
-        CHECK(p.level() > 85);                                                    // free again: it climbs
+        CHECK(climbs ? p.level() > 85 : p.level() > freed + 15);                  // free again: it climbs
       }
     }
 
