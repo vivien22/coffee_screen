@@ -1,5 +1,6 @@
 /*
-  FlowLimit: limits the flow of the pump during the main extraction (RUNNING), from the flow sensor alone (the pressure is not used).
+  FlowLimit: limits the flow of the pump during the main extraction (RUNNING), from the flow sensor alone (the pressure is not used; only a held
+  flow also moves the level with it, through shift(): see PumpController).
   The limit is a setting of the user (menu LIMIT, after PRE and WARM); 0 means no limit.
 
   The pump runs through the dimmer (drivers/PumpDimmer.h): its power is a level from 0 to 100 %. The flow that a level gives is not
@@ -30,6 +31,9 @@ class FlowLimit {
     // mayClimb false: something else holds the pump lower, so a flow under the limit says nothing of this level. It does not climb (it
     // would have to come all the way back once the pump is free again), but it still comes down.
     uint8_t tick(uint32_t now, float inMl, bool mayClimb = true);
+
+    // Moves the level by this much (%), within its limits; the window of the measure goes on. mayClimb false: it does not move up.
+    void shift(float percent, bool mayClimb);
 
     uint8_t level() const { return (uint8_t)(level_ + 0.5f); }   // the level of the pump (%)
     float measuredFlow() const { return flow_; }                  // the flow In of the last window (ml/s) (read by the tests only)

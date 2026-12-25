@@ -1348,7 +1348,14 @@ reaches it), output on **A7**.
   - **the pressure was held** (at most `HELD_FLOW_PRESSURE_MARGIN_BAR`, 0.5 bar, under its setpoint: 8.5 bar for 9): In - Out is held by the
     loop of the flow limit, from the level the pump has but 85 % at most (`HELD_FLOW_START_LEVEL`). 0.5 ml/s at least
     (`HELD_FLOW_MIN_ML_PER_S`), no upper limit. As the puck erodes the pressure falls and the flow stays (a little over the value held while the
-    puck gives way: the loop follows);
+    puck gives way: the loop follows).
+    The level also **follows the measured pressure**, `HELD_FLOW_PERCENT_PER_BAR` (3 %) per bar, at every step of 50 ms (2026-12-25): when the
+    pressure falls, the same level gives more water and the OPV takes less back, so the level goes down with it, at once, without waiting for a
+    window of the flow. Only for this held In - Out, when the pump was already running as the phase began: not after a pause (the pressure
+    climbs back from about 0 and would push the level up), where the flow loop works alone for the rest of the phase. A pressure that cannot be
+    trusted moves nothing, and it comes back without a jump. It does not move the level up while the pressure limit holds the pump. It is a
+    positive feedback (a lower level lowers the pressure further), and it hunts at 5 %/bar in simulation: do not raise it without a new look.
+    SIMULATED on two real coffees (overshoot 0.66 -> 0.38 and 0.59 -> 0.21 ml/s), NOT YET TRIED on the machine;
   - **it was not** (a coarse grind, a pressure that cannot be trusted, a pause for lack of water during that phase): `HELD_FLOW_DEFAULT_ML_PER_S`,
     2.2 ml/s of the PUMP (In), as a plain flow.
 

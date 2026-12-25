@@ -116,6 +116,9 @@ class PumpController {
     HoldMeasure hold_;                  // the phase in progress, if it regulates a pressure
     HoldMeasure previousHold_;          // the phase before
     uint8_t measuredFlowCount_ = 0;
+    bool followsPressure_ = false;      // the held flow also follows the pressure (HELD_FLOW_PERCENT_PER_BAR), see beginRegulation()
+    float lastBar_ = 0.0f;              // the pressure of the last step, the reference of that
+    bool lastBarValid_ = false;
     uint32_t controlAt_ = 0;            // when the last step was DUE: the steps are on a fixed grid (step())
     uint32_t lastControlAt_ = 0;        // when it really ran: the time step (dt) of the controllers
     uint32_t levelSentAt_ = 0;          // the last level given to the dimmer by the regulation

@@ -310,6 +310,14 @@ entries: add the new one and mark the old one superseded.
   line `HELD FLOW` on the console, the journal and its curves being unchanged.
   NOT validated with coffee: the taste, the length (the fine grinds above are estimated at 39 to 74 s in that phase), the loop of the flow
   limit on 0.5 to 0.9 ml/s, and the 0.5 bar since the OPV was set again (2026-12-23).
+- **2026-12-25, decided by the user: the held flow also follows the measured pressure**, 3 % of pump level per bar (`HELD_FLOW_PERCENT_PER_BAR`,
+  `FlowLimit::shift()`). When the puck opens the pressure falls, the pump gives more and the OPV takes less back: the flow went 0.6 ml/s over the
+  value held for about 12 s, the flow loop being a slow integrator (5 % per ml/s per window of 1 s). On the plant identified from real curves the
+  overshoot goes from 0.66 to 0.38 ml/s on coffee #3 and from 0.59 to 0.21 on #4. **Simulated only, untried on a coffee.**
+  - The held flow only: in the soak of "Adaptive" the pressure rises, so the term would raise the level there, and makes it worse.
+  - Not after a pause: the pressure climbs back from about 0, and the term would add 3 % per bar to the level the pump restarts at.
+  - Not for the 2.2 ml/s by default, "Constant Flow" (same structure, not simulated) nor any other mode.
+  - A positive feedback: the simulation hunts at 5 %/bar.
 - **2026-12-24, decided by the user after a review: a flow does not climb behind a pressure limit**, whatever holds it (a flow of the pump, the LIMIT
   of the menu under the pressure of "Flat", a constant flow, a held flow and its 2.2 ml/s by default): while the limit gives the lower level of
   the pump, the level of the flow may come down, not climb (`PumpController::step()`). Else a fine puck that opens let up to 0.7 ml/s more than

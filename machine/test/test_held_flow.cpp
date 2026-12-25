@@ -110,6 +110,18 @@ int main() {
       c.pass();
       CHECK(c.bar < 9.8f && !c.e.paused());
     }
+    // settled: the level stays put (no hunting of the pressure term)
+    int low = 100, high = 0;
+    float barLow = 99, barHigh = 0;
+    for (int i = 0; i < 1500; i++) {
+      c.pass();
+      low = c.e.pumpLevel() < low ? c.e.pumpLevel() : low;
+      high = c.e.pumpLevel() > high ? c.e.pumpLevel() : high;
+      barLow = fminf(barLow, c.bar);
+      barHigh = fmaxf(barHigh, c.bar);
+    }
+    printf("choked puck: level %d to %d %%, %.2f to %.2f bar, In - Out %.2f\n", low, high, barLow, barHigh, c.in - c.out);
+    CHECK(high - low <= 2 && barHigh - barLow < 0.5f);
   }
 
   // ---- a puck that tightens for 15 s, or is choked, then opens: the pressure limit held the pump meanwhile, and the level of the flow did
@@ -134,6 +146,23 @@ int main() {
       printf("the puck opens after the limit: held %.2f ml/s, at most %.2f over it, %.1f bar\n", held, over, c.bar);
       CHECK(over < puck.most && c.bar < 6.0f && !c.e.paused());
     }
+  }
+
+  // ---- a puck that opens fast: the level follows the pressure down (HELD_FLOW_PERCENT_PER_BAR), the flow hardly goes over the one held
+  {
+    Coffee c(12.0f);
+    c.start();
+    c.runToPhase(LAST);
+    const float held = c.e.pumpSetpoint(t);
+    c.erosionPerS = 0.15f;
+    float over = 0;
+    for (int i = 0; i < 1200; i++) {
+      c.pass();
+      if (i == 600) c.erosionPerS = 0.0f;   // open: 2.5 times less resistance after 6 s
+      over = fmaxf(over, c.in - c.out - held);
+    }
+    printf("the puck opens fast: held %.2f ml/s, at most %.2f over it, %.1f bar\n", held, over, c.bar);
+    CHECK(over < 0.30f);   // 0.22 with the term, 0.45 without
   }
 
   // ---- a coarse grind: the pump cannot hold 9 bar, 2.2 ml/s of the PUMP are held, as before

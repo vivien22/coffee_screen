@@ -131,6 +131,25 @@ int main() {
     CHECK(limiter.tick(3000, 6.0f, true) == 75);    // 1 ml/s, free again
   }
 
+  // 8. shift(): moves the level within its limits, the window goes on; mayClimb false: down only
+  {
+    FlowLimit limiter;
+    limiter.begin(2.0f, 0, 0.0f, 80.0f);
+    limiter.shift(5.0f, true);
+    CHECK(limiter.level() == 85);
+    limiter.shift(5.0f, false);
+    CHECK(limiter.level() == 85);
+    limiter.shift(-5.0f, false);
+    CHECK(limiter.level() == 80);
+    limiter.shift(50.0f, true);
+    CHECK(limiter.level() == PUMP_LEVEL_FULL);
+    limiter.shift(-90.0f, true);
+    CHECK(limiter.level() == FLOW_LIMIT_MIN_LEVEL);
+    for (int i = 0; i < 4; i++) limiter.shift(0.4f, true);      // small steps add up (the level is kept as a float)
+    CHECK(limiter.level() == FLOW_LIMIT_MIN_LEVEL + 2);
+    CHECK(limiter.tick(1000, 1.0f) == FLOW_LIMIT_MIN_LEVEL + 7);   // the window from begin(): 1 ml/s, 5 % up
+  }
+
   if (fails == 0) printf("test_flow_limit: ALL OK\n");
   return fails ? 1 : 0;
 }

@@ -290,6 +290,11 @@
 #define HELD_FLOW_DEFAULT_ML_PER_S        2.2f   // ...else this flow of the pump (In) is held, whatever the puck lets through
 #define HELD_FLOW_MIN_ML_PER_S            0.5f   // a choked puck: the lowest flow held (the no-flow safety needs 0.4 ml/s)
 #define HELD_FLOW_START_LEVEL             85     // %, the most the phase starts with (the reason of CONSTANT_FLOW_START_LEVEL)
+// The level of the pump follows the measured pressure (% per bar), for the flow held In - Out only (decided by the user 2026-12-25): the
+// puck opens, the pressure falls, the same level gives more water and the OPV takes less back, faster than the flow is corrected.
+// SIMULATED on real coffees #3 and #4, NOT YET TRIED on the machine. It is a positive feedback (a falling level lowers the pressure
+// further): it hunts at 5 in simulation, do not raise it without a new look.
+#define HELD_FLOW_PERCENT_PER_BAR         3.0f
 
 // ---------- The pump: SSR (pin PIN_PUMP_RELAY) after the dimmer (DimmerLink, I2C on D1 / D0), see drivers/PumpDimmer.h ----------
 #define PUMP_LEVEL_FULL                   100    // the level of the pump when it runs without a limit (%)

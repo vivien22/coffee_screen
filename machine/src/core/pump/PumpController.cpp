@@ -89,6 +89,10 @@ void PumpController::beginRegulation(bool valveOpen, const PumpCommand &command,
     // From the level the pump has, but not over the one from which it changes the flow: from 100 % the flow would climb first
     const bool tooHigh = previousHold_.held() && startLevel > HELD_FLOW_START_LEVEL;
     flowLimit_.begin(constantFlowMlPerS_, volumeAt, measuredFlowWaterMl(measures), tooHigh ? (float)HELD_FLOW_START_LEVEL : startLevel);
+    // Not after a pause (the pump was off): the pressure climbs back from about 0 and would push the level up
+    followsPressure_ = previousHold_.held() && levelNow > 0;
+    lastBar_ = measures.pressureBar;
+    lastBarValid_ = measures.pressureValid;
   }
 
   // The pressure: a pump that holds a pressure goes on from the level it has (or, when it was off, from the feedforward of its setpoint).
@@ -190,6 +194,14 @@ uint8_t PumpController::stepFlow(const PumpCommand &command, const PumpMeasures 
   }
   if (command.mode == PUMP_HOLD_MEASURED_FLOW) {
     lastFlowSetpoint_ = constantFlowMlPerS_;
+    if (followsPressure_) {
+      // By the change since the last step; none from or to a pressure that cannot be trusted
+      if (measures.pressureValid && lastBarValid_) {
+        flowLimit_.shift(HELD_FLOW_PERCENT_PER_BAR * (measures.pressureBar - lastBar_), mayClimb);
+      }
+      lastBar_ = measures.pressureBar;
+      lastBarValid_ = measures.pressureValid;
+    }
     return flowLimit_.tick(volumeAt, measuredFlowWaterMl(measures), mayClimb);
   }
   lastFlowSetpoint_ = command.setpoint;

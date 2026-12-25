@@ -236,7 +236,7 @@ int main() {
       // Which water is compared with it: 3 ml/s of the pump, of which `net` goes through the puck; three windows of the limit
       const uint8_t before = p.level();
       for (uint32_t ms = 50; ms <= 3000; ms += 50) {
-        PumpMeasures w = measures(5.0f, true, ms * 0.003f, ms * c.flow / 1000.0f);   // In - Out just as asked
+        PumpMeasures w = measures(c.bar, true, ms * 0.003f, ms * c.flow / 1000.0f);   // In - Out just as asked
         p.step(last, w, now + ms);
       }
       if (c.ofPuck) CHECK(p.level() == before);                                     // nothing to correct, whatever In is
@@ -293,6 +293,70 @@ int main() {
     }
     p.newPhase();
     CHECK(fabsf(p.previousHold().flowMlPerS() - 1.5f) < 0.02f && !p.previousHold().held());
+  }
+
+  // ---- the held flow follows the pressure (HELD_FLOW_PERCENT_PER_BAR), with the pump running only; a lost pressure gives no jump
+  {
+    const PumpCommand hold = command(PUMP_HOLD_PRESSURE, 9.0f), last = command(PUMP_HOLD_MEASURED_FLOW, 0.0f);
+    PumpMeasures m = measures(9.0f);
+    m.netMlPerS = 1.0f;
+    PumpController p(PUMP, VALVE);
+    p.begin();
+    p.newPhase();
+    p.beginRegulation(true, hold, m, 0);
+    for (uint32_t now = 50; now <= 5000; now += 50) p.step(hold, m, now);
+    p.run(true, 70);
+    p.newPhase();
+    p.beginRegulation(true, last, m, 5000);
+    uint32_t now = 5000;
+    auto at = [&](float bar, bool valid) {   // half a second at this pressure, In - Out just as asked
+      for (int i = 0; i < 10; i++) {
+        now += 50;
+        p.step(last, measures(bar, valid, 0.0f, (now - 5000) * p.constantFlow() / 1000.0f), now);
+      }
+      return (int)p.level();
+    };
+    CHECK(at(9.0f, true) == 70);
+    CHECK(at(7.0f, true) == 64);    // 2 bar less, 6 % less
+    CHECK(at(0.0f, false) == 64);   // lost: nothing moves
+    CHECK(at(4.0f, true) == 64);    // back: the new reference, no jump
+    CHECK(at(5.0f, true) == 67);
+  }
+
+  // ---- and nothing else does: the same levels at every step whether the pressure moves or not (no pressure limit here)
+  {
+    enum Case { HELD_RUNNING, HELD_AFTER_PAUSE, DEFAULT_FLOW, FLOW_MODE, CONSTANT };
+    const char *NAMES[] = {"held flow", "held flow after a pause", "2.2 default", "flow mode (soak)", "constant flow"};
+    for (int k = HELD_RUNNING; k <= CONSTANT; k++) {
+      const PumpMode mode = k == FLOW_MODE ? PUMP_HOLD_FLOW : k == CONSTANT ? PUMP_HOLD_CONSTANT_FLOW : PUMP_HOLD_MEASURED_FLOW;
+      const PumpCommand hold = command(PUMP_HOLD_PRESSURE, 9.0f);
+      PumpController moving(PUMP, VALVE), still(PUMP, VALVE);
+      int differences = 0;
+      for (PumpController *p : {&moving, &still}) {
+        PumpMeasures m = measures(k == DEFAULT_FLOW ? 6.0f : 9.0f);
+        m.netMlPerS = 1.0f;
+        p->begin();
+        p->newPhase();
+        p->beginRegulation(true, hold, m, 0);
+        for (uint32_t now = 50; now <= 5000; now += 50) p->step(hold, m, now);
+        p->run(true, 70);
+        p->newPhase();
+        p->beginRegulation(true, command(mode, 2.0f), m, 5000);
+        if (k == HELD_AFTER_PAUSE) {
+          p->stopPump();
+          p->beginRegulation(true, command(mode, 2.0f), measures(0.0f), 5000);
+        }
+      }
+      for (uint32_t now = 5050; now <= 40000; now += 50) {
+        const float ml = (now - 5000) * 0.0015f, bar = fmaxf(0.5f, 9.0f - (now - 5000) / 2000.0f) + (now % 3000 < 1500 ? 0.4f : 0.0f);
+        const PumpCommand c = command(mode, 2.0f, 0.0f, 0.0f, now - 5000);
+        moving.step(c, measures(bar, true, ml, ml), now);
+        still.step(c, measures(5.0f, true, ml, ml), now);
+        if (moving.level() != still.level()) differences++;
+      }
+      printf("%s: %d steps differ with a moving pressure\n", NAMES[k], differences);
+      CHECK(k == HELD_RUNNING ? differences > 100 : differences == 0);
+    }
   }
 
   // The flow sensor counts its volumes every 250 ms or a little more, on its own clock: it drifts against the steps of the pump. A
