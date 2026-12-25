@@ -64,10 +64,19 @@ static std::string ring() {
     faint = frameBuffer[(int)(120 - (ARC_OUTER_RADIUS - ARC_WIDTH / 2)) * 240 + 120];
     std::copy(screen.begin(), screen.end(), frameBuffer);
   }
+  // where to look does not change: computed once (the sine and the cosine at each call made the test slow)
+  static int middles[ARC_SEGMENTS];
+  static bool placed = false;
+  if (!placed) {
+    for (int k = 0; k < ARC_SEGMENTS; k++) {
+      const double angle = (k + 0.5) * 2 * 3.14159265358979 / ARC_SEGMENTS, radius = ARC_OUTER_RADIUS - ARC_WIDTH / 2;
+      middles[k] = (int)floor(120 - radius * cos(angle)) * 240 + (int)floor(120 + radius * sin(angle));
+    }
+    placed = true;
+  }
   std::string slices;
   for (int k = 0; k < ARC_SEGMENTS; k++) {
-    const double angle = (k + 0.5) * 2 * 3.14159265358979 / ARC_SEGMENTS, radius = ARC_OUTER_RADIUS - ARC_WIDTH / 2;
-    const uint16_t pixel = frameBuffer[(int)floor(120 - radius * cos(angle)) * 240 + (int)floor(120 + radius * sin(angle))];
+    const uint16_t pixel = frameBuffer[middles[k]];
     slices += pixel == COLOR_ICON ? '#' : pixel == faint ? '-' : pixel == COLOR_BG ? ' ' : pixel == COLOR_TEXT ? 'o' : '?';
   }
   return slices;
@@ -75,12 +84,17 @@ static std::string ring() {
 
 // Every pixel of the ring, edges included
 static std::vector<uint16_t> ringPixels() {
-  std::vector<uint16_t> pixels;
-  for (int y = 0; y < 240; y++) {
-    for (int x = 0; x < 240; x++) {
-      if (hypot(x + 0.5 - 120.0, y + 0.5 - 120.0) > ARC_OUTER_RADIUS - ARC_WIDTH - 0.5) pixels.push_back(frameBuffer[y * 240 + x]);
+  // the places are found once: a distance for each of the 57600 pixels at each call made the test slow
+  static std::vector<int> places;
+  if (places.empty()) {
+    for (int y = 0; y < 240; y++) {
+      for (int x = 0; x < 240; x++) {
+        if (hypot(x + 0.5 - 120.0, y + 0.5 - 120.0) > ARC_OUTER_RADIUS - ARC_WIDTH - 0.5) places.push_back(y * 240 + x);
+      }
     }
   }
+  std::vector<uint16_t> pixels(places.size());
+  for (size_t i = 0; i < places.size(); i++) pixels[i] = frameBuffer[places[i]];
   return pixels;
 }
 
