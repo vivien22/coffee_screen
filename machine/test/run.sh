@@ -20,9 +20,10 @@ cp test/mock/FlowSensor.h "$B/mock/src/hw/drivers/FlowSensor.h"
 cp test/mock/FlowSimulator.h "$B/real/src/hw/drivers/FlowSensor.h"
 status=0
 # two steps, each in parallel: the sources of the firmware are built into objects, then each test is built, linked and run;
-# one job per processor thread, or JOBS=n ./test/run.sh (JOBS=1: one after the other)
+# one job per processor thread, or JOBS=n ./test/run.sh (JOBS=1: one after the other). Each step is a queue that xargs -P empties:
+# the next job starts as soon as one ends, so a long test holds one thread only
 JOBS=${JOBS:-$(nproc 2>/dev/null || echo 4)}
-names=""; seen=""; running=0
+names=""; seen=""; last=""
 # with ccache (if it is installed), what did not change since the last run is not built again: it compares the contents of the
 # source, of every header it includes and the options. The sources were copied a moment ago: their dates say nothing
 CXX=g++
@@ -54,8 +55,11 @@ if [ $PYTHON = yes ]; then
 else
   echo "skip profiles: no python3, Profiles.h is not compared with docs/profiles"
 fi
+# The two queues, filled by the loop below: the arguments of each job, ended by a NUL (no path nor option is read as shell code)
+: >"$B/objects.queue"
+: >"$B/tests.queue"
 for t in test/test_*.cpp; do
-  n=$(basename "$t" .cpp)
+  n=${t##*/}; n=${n%.cpp}   # (no process of its own: one is slow to start on Windows)
   if [ $# -gt 0 ]; then case " $* " in *" $n "*) ;; *) continue;; esac; fi
   if [ "$n" = test_journal_migration ] && [ $PYTHON = no ]; then
     echo "skip $n: no python3, no image is converted"
@@ -117,70 +121,76 @@ for t in test/test_*.cpp; do
   esac
   # the objects of this test: a source is built ONCE for a flavour and a set of options, and shared by every test that has both
   # (the object sits beside its source in the build folder, the flavour and the options in its name)
-  key=$d$(printf '%s' "$EXTRA" | cksum); key=${key%% *}
+  if [ "$d $EXTRA" != "$last" ]; then last="$d $EXTRA"; key=$d$(printf '%s' "$EXTRA" | cksum); key=${key%% *}; fi
   O=""
   for s in test/stubs/ArduinoStubs.cpp $C; do
     case "$s" in test/stubs/*) o="$B/ArduinoStubs.$key.o";; *) o="${s%.cpp}.$key.o";; esac
     O="$O $o"
     case " $seen " in *" $o "*) continue;; esac
     seen="$seen $o"
-    $CXX -std=c++11 -w $EXTRA -I"$B/$d" -Itest/stubs -c "$s" -o "$o" 2>"$o.log" &
-    running=$((running + 1))
-    if [ $running -ge "$JOBS" ]; then wait; running=0; fi
+    printf '%s\0' "$d" "$EXTRA" "$s" "$o" >>"$B/objects.queue"
   done
-  # kept for the second step, once every object is built
-  eval "objs_$n=\$O; d_$n=\$d; extra_$n=\$EXTRA"
+  # for the second step, once every object is built
+  printf '%s\0' "$n" "$d" "$EXTRA" "$O" >>"$B/tests.queue"
   names="$names $n"
 done
-wait
+export B CXX
+# an object that does not build is missing, and each test that needs it says so (-x: never a job with a part of its arguments)
+if [ -n "$names" ]; then
+  xargs -0 -x -n 4 -P "$JOBS" sh -c '$CXX -std=c++11 -w $2 -I"$B/$1" -Itest/stubs -c "$3" -o "$4" 2>"$4.log" || true' object \
+    <"$B/objects.queue" || status=1
+fi
 
-# one test = one background job (build of the test itself, link, run), its output kept in a file: the tests are shown in order at the end
-running=0
-for n in $names; do
-  eval "O=\$objs_$n; d=\$d_$n; EXTRA=\$extra_$n"
-  (
-    rc=0
-    missing=""
-    for o in $O; do [ -f "$o" ] || { missing=$o; break; }; done
-    if [ -n "$missing" ]; then
-      # a source of the firmware does not build: its own errors
-      echo "$n: BUILD FAILED"; head -5 "$missing.log"; rc=1
-    elif $CXX -std=c++11 -w $EXTRA -I"$B/$d" -Itest/stubs -c "test/$n.cpp" -o "$B/$n.o" 2>"$B/$n.log" &&
-         g++ "$B/$n.o" $O -o "$B/$n" 2>>"$B/$n.log"; then
-      # the images of the old layout it writes are converted by the tool, then it reads what came out
-      set --   # (the arguments of the test)
-      if [ "$n" = test_journal_migration ]; then
-        mkdir -p "$B/images" && "$B/$n" --old "$B/images"
-        for old in "$B"/images/*.old "$B/images/full.new"; do
-          name=$(basename "$old" .old); [ "$name" = full.new ] && name=again
-          python3 tools/mapping/journal_migrate.py "$old" "$B/images/$name.new" >"$B/images/$name.txt" 2>&1 || true   # (some are to be refused)
-        done
-        set -- "$B/images"
-      fi
-      # the status of the test itself (not the one of "tail"): a failing test fails the script
-      out=$("$B/$n" "$@") || rc=$?   # (set -e: a failing test must not stop the job before its status is written)
-      printf "%s: %s\n" "$n" "$(printf '%s\n' "$out" | tail -3)"
-      # docs/flash_map.html is generated from that test: it must be the map of this firmware
-      if [ "$n" = test_flash_map ] && [ $rc -eq 0 ]; then
-        "$B/$n" --page tools/mapping/flash_map_template.html | tr -d '\r' >"$B/flash_map.html"
-        if tr -d '\r' <docs/flash_map.html | cmp -s - "$B/flash_map.html"; then
-          echo "flash map: docs/flash_map.html is up to date"
-        else
-          echo "FAIL: docs/flash_map.html is not the map of this firmware: run ./tools/mapping/flash_map.sh and commit the page"
-          rc=1
-        fi
-      fi
-    else
-      echo "$n: BUILD FAILED"; head -5 "$B/$n.log"; rc=1
+# one test = one job of the queue (build of the test itself, link, run), its output kept in a file: the tests are shown in order at
+# the end. The job is a script of its own, for xargs to start
+cat >"$B/one.sh" <<'EOS'
+set -e
+n=$1; d=$2; EXTRA=$3; O=$4
+{
+  rc=0
+  missing=""
+  for o in $O; do [ -f "$o" ] || { missing=$o; break; }; done
+  if [ -n "$missing" ]; then
+    # a source of the firmware does not build: its own errors
+    echo "$n: BUILD FAILED"; head -5 "$missing.log"; rc=1
+  elif $CXX -std=c++11 -w $EXTRA -I"$B/$d" -Itest/stubs -c "test/$n.cpp" -o "$B/$n.o" 2>"$B/$n.log" &&
+       g++ "$B/$n.o" $O -o "$B/$n" 2>>"$B/$n.log"; then
+    # the images of the old layout it writes are converted by the tool, then it reads what came out
+    set --   # (the arguments of the test)
+    if [ "$n" = test_journal_migration ]; then
+      mkdir -p "$B/images" && "$B/$n" --old "$B/images"
+      for old in "$B"/images/*.old "$B/images/full.new"; do
+        name=$(basename "$old" .old); [ "$name" = full.new ] && name=again
+        python3 tools/mapping/journal_migrate.py "$old" "$B/images/$name.new" >"$B/images/$name.txt" 2>&1 || true   # (some are to be refused)
+      done
+      set -- "$B/images"
     fi
-    echo $rc >"$B/$n.rc"
-  ) >"$B/$n.out" 2>&1 &
-  running=$((running + 1))
-  if [ $running -ge "$JOBS" ]; then wait; running=0; fi
-done
-wait
+    # the status of the test itself (not the one of "tail"): a failing test fails the script
+    out=$("$B/$n" "$@") || rc=$?   # (set -e: a failing test must not stop the job before its status is written)
+    printf "%s: %s\n" "$n" "$(printf '%s\n' "$out" | tail -3)"
+    # docs/flash_map.html is generated from that test: it must be the map of this firmware
+    if [ "$n" = test_flash_map ] && [ $rc -eq 0 ]; then
+      "$B/$n" --page tools/mapping/flash_map_template.html | tr -d '\r' >"$B/flash_map.html"
+      if tr -d '\r' <docs/flash_map.html | cmp -s - "$B/flash_map.html"; then
+        echo "flash map: docs/flash_map.html is up to date"
+      else
+        echo "FAIL: docs/flash_map.html is not the map of this firmware: run ./tools/mapping/flash_map.sh and commit the page"
+        rc=1
+      fi
+    fi
+  else
+    echo "$n: BUILD FAILED"; head -5 "$B/$n.log"; rc=1
+  fi
+  echo $rc >"$B/$n.rc"
+} >"$B/$n.out" 2>&1
+EOS
+# (a job that ends badly, not a failing test, has written no status: it is counted below, and the others are still shown)
+if [ -n "$names" ]; then
+  xargs -0 -x -n 4 -P "$JOBS" sh "$B/one.sh" <"$B/tests.queue" || status=1
+fi
 outs=""
 for n in $names; do
+  [ -f "$B/$n.out" ] || echo "$n: BUILD FAILED (its job did not run)" >"$B/$n.out"
   outs="$outs $B/$n.out"
   rc=1; [ -f "$B/$n.rc" ] && read rc <"$B/$n.rc"
   [ "$rc" = 0 ] || status=1
