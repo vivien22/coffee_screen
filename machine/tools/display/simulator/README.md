@@ -106,7 +106,7 @@ What may differ from that day:
 
     sh machine/tools/display/simulator.sh --check
 
-About 40 s, Python with Pillow (`PYTHON=` chooses it). It reaches seven states by the gestures and compares each pixel inside the
+About 20 s, Python with Pillow (`PYTHON=` chooses it). It reaches seven states by the gestures and compares each pixel inside the
 glass with the pictures of `docs/images`, checks that one second lasts one second, that the ring is erased in the time measured
 on the board, and that two coffees of `docs/calibration` replayed end as they did. It is not in `tools/check.sh`: it runs in real time.
 

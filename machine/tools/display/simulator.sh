@@ -4,7 +4,7 @@
 #   PORT=8300 sh tools/display/simulator.sh   on another port
 #   sh tools/display/simulator.sh a_journal.txt   with that saved journal open (its path from machine/, or a whole one)
 #   sh tools/display/simulator.sh --build     only builds it
-#   sh tools/display/simulator.sh --check     builds it, then compares its screen with docs/images and replays two coffees (Python with Pillow; about 40 s)
+#   sh tools/display/simulator.sh --check     builds it, then compares its screen with docs/images and replays two coffees (Python with Pillow; about 20 s)
 #   sh tools/display/simulator.sh --trials [word...]   builds it, then makes the trials of trials_simulator.py (all, or those with a word in their name)
 set -e
 cd "$(dirname "$0")/../.."

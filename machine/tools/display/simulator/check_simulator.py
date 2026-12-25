@@ -4,9 +4,14 @@
 #
 #   sh tools/display/simulator.sh --check
 #
-# usage: check_simulator.py <simulator.exe> <page.html> <docs/images> <journal>
+# They run in real time, so each replay has a simulator of its own, in a process of its own, at the same time as the pictures. The time of
+# the machine is measured after the pictures: just after the launch, with every simulator starting, it is off. The ports: TRIALS_PORT
+# (8249) for the pictures, that port + 200 and + 201 for the two replays (8449 and 8450; 8439 and 8440 from tools/check.sh).
+#
+# usage: check_simulator.py <simulator.exe> <page.html> <docs/images> <journal> [--replay <place>]   (--replay: that check alone)
 import os
 import re
+import subprocess
 import sys
 import time
 
@@ -16,6 +21,8 @@ import simulator_client
 from simulator_client import SIZE, Simulator, report
 
 PICTURE_SCALE, PICTURE_BORDER = 2, 6   # as to_png.py draws them
+REPLAYS = (0, 3)   # the places in the journal of the coffees that are replayed
+REPLAY_PORTS = 200   # from the port of the pictures: clear of the one of the simulator being used (8240), which is next to 8239
 
 
 # The pixels of a picture of the documentation, and which ones the round glass shows whole (the edge of the picture is smoothed)
@@ -77,8 +84,8 @@ def check_replay(simulator, place):
     report(good, "replay of #%s: %s s and %s g, that day %s s and %s g; pressure %s bar apart" % (number, seconds_now, cup_now, seconds, cup, apart[1]))
 
 
-def main():
-    program, page, folder, journal = sys.argv[1:5]
+# The pictures, the drawing time and the real time: one simulator, the gestures one after the other
+def check_screens(program, page, folder, journal):
     simulator = Simulator(program, page, journal)
     try:
         expect_picture(simulator, folder, "welcome")
@@ -108,10 +115,43 @@ def main():
         time.sleep(1)
         check_cost(simulator)
         check_time(simulator)
-        check_replay(simulator, 0)
-        check_replay(simulator, 3)
     finally:
         simulator.stop()
+
+
+# This script again, for one replay: what it says is kept, to be shown in its turn
+def start_replay(place, port):
+    return subprocess.Popen([sys.executable, __file__] + sys.argv[1:5] + ["--replay", str(place)], env=dict(os.environ, TRIALS_PORT=str(port)),
+                            stdout=subprocess.PIPE, stderr=subprocess.STDOUT, universal_newlines=True)
+
+
+def end_replay(place, run):
+    said = run.communicate()[0]
+    print(said, end="", flush=True)
+    if run.returncode != 0:
+        simulator_client.failures += 1
+        if "FAIL " not in said:   # (it did not get as far as its check)
+            print("FAIL replay %d: its run ended with status %d" % (place, run.returncode), flush=True)
+
+
+def main():
+    program, page, folder, journal = sys.argv[1:5]
+    if sys.argv[5:6] == ["--replay"]:
+        simulator = Simulator(program, page, journal)
+        try:
+            check_replay(simulator, int(sys.argv[6]))
+        finally:
+            simulator.stop()
+    else:
+        runs = []
+        try:
+            for i, place in enumerate(REPLAYS):
+                runs.append((place, start_replay(place, simulator_client.PORT + REPLAY_PORTS + i)))
+            check_screens(program, page, folder, journal)
+        finally:
+            # waited for, also after a failure: each one stops its own simulator (killed, it would leave it running)
+            for place, run in runs:
+                end_replay(place, run)
     sys.exit(simulator_client.failures != 0)
 
 
