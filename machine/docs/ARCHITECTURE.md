@@ -254,7 +254,7 @@ the sensors started under it (ending with the first snapshot), the first screen.
   `tools/profile_to_header.py`, and the slot added to `test_profile_slots`.
 - **A new delayed write to the data flash**: an entry of `StorageScheduler::run()` at its priority, ONE block operation per call,
   seen through a small interface declared in `storage/` (as `JournalWrites`, `LearnedWrites`) if its owner is in `control/`. Bytes
-  go through `flashWrite()` of `storage/Flash` (build the ranges, one call), never `EEPROM.put/update`.
+  go through `flashWrite()` of `storage/Flash` (build the ranges, one call; what it returns decides whether the write still waits), never `EEPROM.put/update`.
 - **A new dependency between two folders**: change the table of `tools/check_layers.sh` and say why on its line.
 - **A new mode, or anything new that runs**: every function of the table below asks "does something run?" for its own purpose. Go through
   them one by one.
@@ -330,13 +330,13 @@ Facts about the code as it stands, what the target board changes, then a propose
   but its two curves (`pressureCurve`, `pastCoffee.curve`) are POINTERS into buffers the control moves or overwrites
   (`model/PressureCurve.h`): their samples must be copied with it. Their version (`PressureCurve::version`) already says when the samples
   are others, and stays valid for a copy;
-- `MachineRequests` and `ConsoleRequests`: calls that return nothing, or only accepted / refused, in an order that a queue keeps;
+- `MachineRequests` and `ConsoleRequests`: calls that return nothing, or only accepted / refused and saved / not saved, in an order that a queue keeps;
 - the weight and the battery of the scale, handed by the console step to the control (`scaleWeight()`,
   `scaleBatteryArrived()`).
 
 **What is still a direct call across the sides**, all in `CoffeeMachine`: the steps of the pass themselves; `ui_.animating()` (the
 flash waits for the screen); `ui_.validateDraft()` and `ui_.settingsReplaced()` (`ConsoleHost`); and the values `ConsoleRequests`
-returns at once (accepted / refused, the zero of the transducer, status lines; the learned values are published, see section 3).
+returns at once (accepted / refused, saved / not saved, the zero of the transducer, status lines; the learned values are published, see section 3).
 
 **What the target board changes.** The board is a Seeed XIAO ESP32-S3 Plus (the one the bridge runs on) on the carrier described in
 `hardware/board/docs/carrier_spec.md` of the repository esp32_coffee_screen ("the spec" below). **OPEN** = to be decided by the owner.
@@ -426,9 +426,9 @@ PLAN PROPOSED BY THE REVIEW of 2026-12-24, **not yet validated by the owner** (*
 
 **On the R4, now** (no change of behaviour; each can be tried on the machine in use):
 
-1. **The result of a write is returned.** `flashWriteFailed()` is read after the write in `ExtractionJournal.cpp` and
-   `ShotLearning.cpp` (and inside `storage/`: `Journal.cpp`, `BootLog.cpp`, `StorageScheduler.cpp`); `flashFailures()` is compared before and
-   after in `ConsoleCommands.cpp` (and `StorageScheduler.cpp`). Globals are correct only with synchronous writes in one loop.
+1. **Done 2026-12-26: the result of a write is returned.** `flashWrite()` gives a `FlashResult`, and what writes (`Journal`, `SettingsStore`,
+   `BootLog`, `ExtractionJournal`, `ShotLearning`, up to `ConsoleRequests` and `ConsoleHost`) returns whether all of it is in the flash. It
+   was read afterwards in two globals, correct only with synchronous writes in one loop.
 2. **The maker of the journal text leaves `SerialConsole`.** `nextJournalPiece()` is private, and `continueJournal()` writes to `Serial`
    itself, beside `ConsoleOut`, which gets a destination.
 3. **"Take" functions in `platform/` for the pulses and the encoder**, like `platformPressureTake()`. `CJMCU111.cpp` calls `attachInterrupt()`

@@ -1,7 +1,6 @@
 // ExtractionJournal.cpp: see ExtractionJournal.h
 
 #include "ExtractionJournal.h"
-#include "../storage/Flash.h"
 
 void ExtractionJournal::prepare() {
   if (writePending_) {
@@ -34,10 +33,11 @@ void ExtractionJournal::capture(const JournalEntry &entry) {
   writePending_ = true;
 }
 
-void ExtractionJournal::write() {
-  sequence_ = journal_.add(entry_);
-  if (flashWriteFailed()) {
-    return;                      // not written: the line still waits (asked again by the StorageScheduler, the same slot and sequence)
+bool ExtractionJournal::write() {
+  const Journal::Added added = journal_.add(entry_);
+  sequence_ = added.sequence;
+  if (!added.written) {
+    return false;                // not written: the line still waits (asked again by the StorageScheduler, the same slot and sequence)
   }
   writePending_ = false;
   changed_ = true;
@@ -47,6 +47,7 @@ void ExtractionJournal::write() {
                                   CURVE_FLAG_PUMP | CURVE_FLAG_SETPOINT | CURVE_FLAG_HEAT);
   recorder_.appendExtras(flags);
   journal_.beginCurve(sequence_, recorder_.samples(), recorder_.count(), flags);
+  return true;
 }
 
 void ExtractionJournal::setLastCal(uint8_t weight) {

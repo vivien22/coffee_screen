@@ -27,14 +27,14 @@ bool Journal::read(uint8_t age, JournalEntry &entry) const {
 
 // The entry and the position of the ring are in the same block of the data flash: ONE block operation (the next slot after the entry
 // in the same operation: a power cut during it can lose the block, which no order of the bytes changes)
-uint8_t Journal::add(JournalEntry entry) const {
+Journal::Added Journal::add(JournalEntry entry) const {
   JournalEntry last;
   entry.sequence = read(0, last) ? (uint8_t)(last.sequence + 1) : 0;
   const uint8_t slot = nextSlot();
   const uint8_t next = (uint8_t)((slot + 1) % JOURNAL_COUNT);
   const FlashRange ranges[] = {{slotAddress(slot), &entry, (uint16_t)ENTRY_SIZE}, {JOURNAL_ADDRESS, &next, 1}};
-  flashWrite(ranges, 2);
-  return entry.sequence;
+  const bool written = flashWrite(ranges, 2).written;
+  return {entry.sequence, written};
 }
 
 void Journal::setLastCal(uint8_t cal) const {
@@ -221,7 +221,7 @@ void Journal::beginCurve(uint8_t sequence, const uint8_t *samples, uint16_t coun
 
 // The bytes of the record (header, then data) that are at the addresses from..to-1, all in one block, and the head when asked (it must
 // be in the same block): ONE block operation
-void Journal::writePart(int from, int to, bool withHead) const {
+bool Journal::writePart(int from, int to, bool withHead) const {
   FlashRange ranges[3];
   uint8_t used = 0;
 
@@ -243,37 +243,37 @@ void Journal::writePart(int from, int to, bool withHead) const {
     ranges[used++] = {CURVE_HEAD_ADDRESS, head_, 2};
   }
 
-  flashWrite(ranges, used);
+  return flashWrite(ranges, used).written;
 }
 
-bool Journal::stepCurve() {
+Journal::CurveStep Journal::stepCurve() {
   const int end = address_ + CURVE_HEADER_SIZE + (int)bytes_;
   const bool headInHeaderBlock = address_ / FLASH_BLOCK_BYTES == CURVE_HEAD_ADDRESS / FLASH_BLOCK_BYTES;
   switch (stage_) {
     // (a part that could not be written stays the next one: the stage does not move)
     case STAGE_NEXT_BLOCKS: {
       const int partEnd = nextPart_ + FLASH_BLOCK_BYTES;   // never past the block: a part that spans two would be two operations
-      writePart(nextPart_, end < partEnd ? end : partEnd, false);
-      if (!flashWriteFailed()) {
-        nextPart_ = partEnd;
-        stage_ = (nextPart_ < end) ? STAGE_NEXT_BLOCKS : STAGE_FIRST_BLOCK;
+      if (!writePart(nextPart_, end < partEnd ? end : partEnd, false)) {
+        return CURVE_REFUSED;
       }
-      return true;
+      nextPart_ = partEnd;
+      stage_ = (nextPart_ < end) ? STAGE_NEXT_BLOCKS : STAGE_FIRST_BLOCK;
+      return CURVE_MORE;
     }
     case STAGE_FIRST_BLOCK:
-      writePart(address_, end < boundary_ ? end : boundary_, headInHeaderBlock);
-      if (!flashWriteFailed()) {
-        stage_ = headInHeaderBlock ? STAGE_NONE : STAGE_HEAD;
+      if (!writePart(address_, end < boundary_ ? end : boundary_, headInHeaderBlock)) {
+        return CURVE_REFUSED;
       }
-      return stage_ != STAGE_NONE;
+      stage_ = headInHeaderBlock ? STAGE_NONE : STAGE_HEAD;
+      return headInHeaderBlock ? CURVE_WRITTEN : CURVE_MORE;
     case STAGE_HEAD:
-      flashWrite(CURVE_HEAD_ADDRESS, head_, 2);
-      if (!flashWriteFailed()) {
-        stage_ = STAGE_NONE;
+      if (!flashWrite(CURVE_HEAD_ADDRESS, head_, 2).written) {
+        return CURVE_REFUSED;
       }
-      return stage_ != STAGE_NONE;
+      stage_ = STAGE_NONE;
+      return CURVE_WRITTEN;
     default:
-      return false;
+      return CURVE_WRITTEN;
   }
 }
 

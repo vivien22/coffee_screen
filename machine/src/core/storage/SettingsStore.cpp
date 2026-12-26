@@ -168,14 +168,14 @@ Settings SettingsStore::load() const {
   return settings;
 }
 
-void SettingsStore::save(const Settings &settings) const {
-  write(settings, false, false);
+bool SettingsStore::save(const Settings &settings) const {
+  return write(settings, false, false);
 }
 
 // The two zones are built in RAM and written together: ONE block operation of the data flash (an erase and a program of 1 KB, see
 // Flash.h) for each zone where something changed, none when nothing did. fresh: the zone is not read first, what this function does not
 // write is blank (the settings of the phone and the calibrations; every learned value but the losses).
-void SettingsStore::write(const Settings &settings, bool freshSettings, bool freshLearned) const {
+bool SettingsStore::write(const Settings &settings, bool freshSettings, bool freshLearned) const {
   uint8_t zone[SETTINGS_ZONE_SIZE];
   uint8_t learned[LEARNED_ZONE_SIZE];
   memset(zone, 0xFF, sizeof(zone));
@@ -207,11 +207,11 @@ void SettingsStore::write(const Settings &settings, bool freshSettings, bool fre
     {LEARNED_ADDRESS, learned, sizeof(learned)},
     {SETTINGS_ADDRESS, zone, sizeof(zone)},
   };
-  flashWrite(ranges, 2);
+  return flashWrite(ranges, 2).written;
 }
 
 // The boiler and the water of the tank are in the same block: ONE operation. On is left blank.
-void SettingsStore::saveRemote(const Settings &settings) const {
+bool SettingsStore::saveRemote(const Settings &settings) const {
   uint8_t record[SETTINGS_REMOTE_SIZE] = {
     (uint8_t)settings.tempOffset, (uint8_t)settings.standbyMinutes, (uint8_t)settings.steamTimeoutMinutes,
     (uint8_t)settings.scaleStopGain, (uint8_t)settings.flowStopGain, (uint8_t)settings.screenOffMinutes, 0xFF, 0
@@ -226,7 +226,7 @@ void SettingsStore::saveRemote(const Settings &settings) const {
     {BOILER_ADDRESS, &boiler, 1},
     {WATER_SETTINGS_ADDRESS, water, WATER_SETTINGS_SIZE},
   };
-  flashWrite(ranges, 3);
+  return flashWrite(ranges, 3).written;
 }
 
 float SettingsStore::loadPressureZero() const {
@@ -235,8 +235,7 @@ float SettingsStore::loadPressureZero() const {
 }
 
 bool SettingsStore::savePressureZero(float ratio) const {
-  flashWrite(PRESSURE_ZERO_ADDRESS, &ratio, sizeof(ratio));
-  return !flashWriteFailed();
+  return flashWrite(PRESSURE_ZERO_ADDRESS, &ratio, sizeof(ratio)).written;
 }
 
 float SettingsStore::loadOpvPressure() const {
@@ -245,11 +244,12 @@ float SettingsStore::loadOpvPressure() const {
 }
 
 bool SettingsStore::saveOpvPressure(float bar) const {
-  const float before = readFloat(OPV_PRESSURE_ADDRESS);
-  // No block operation is the right answer only when the value was already there
-  const bool written = flashWrite(OPV_PRESSURE_ADDRESS, &bar, sizeof(bar)) > 0 || memcmp(&before, &bar, sizeof(bar)) == 0;
-  const float after = readFloat(OPV_PRESSURE_ADDRESS);
-  return written && memcmp(&after, &bar, sizeof(bar)) == 0;
+  return flashWrite(OPV_PRESSURE_ADDRESS, &bar, sizeof(bar)).written;
+}
+
+bool SettingsStore::holdsOpvPressure(float bar) const {
+  const float held = readFloat(OPV_PRESSURE_ADDRESS);
+  return memcmp(&held, &bar, sizeof(bar)) == 0;
 }
 
 // ------------------------------------------------------------
@@ -287,7 +287,7 @@ float SettingsStore::loadScaleStopDelay() const {
 }
 
 // The values marked, in one call of flashWrite(): they are in the same block
-void SettingsStore::saveLearned(uint8_t profile, const LearnedUpdate &update) const {
+bool SettingsStore::saveLearned(uint8_t profile, const LearnedUpdate &update) const {
   const uint8_t slot = slotOf(profile);
   const uint8_t barLoss = (uint8_t)(constrain(update.barLossMl, 0.0f, BAR_LOSS_MAX_ML) * 10.0f + 0.5f);
   const uint8_t drop[2] = {
@@ -309,38 +309,38 @@ void SettingsStore::saveLearned(uint8_t profile, const LearnedUpdate &update) co
   if (update.scaleStopDelay) {
     ranges[count++] = {SCALE_STOP_DELAY_ADDRESS, &update.scaleStopDelaySeconds, sizeof(float)};
   }
-  flashWrite(ranges, count);
+  return flashWrite(ranges, count).written;
 }
 
-void SettingsStore::saveProfileStopDelay(uint8_t profile, float seconds) const {
+bool SettingsStore::saveProfileStopDelay(uint8_t profile, float seconds) const {
   LearnedUpdate update = {};
   update.stopDelay = true;
   update.stopDelaySeconds = seconds;
-  saveLearned(profile, update);
+  return saveLearned(profile, update);
 }
 
-void SettingsStore::saveStopDelay(float seconds) const {
-  saveProfileStopDelay(profileIndexOfSlot(0), seconds);
+bool SettingsStore::saveStopDelay(float seconds) const {
+  return saveProfileStopDelay(profileIndexOfSlot(0), seconds);
 }
 
-void SettingsStore::saveBarLoss(uint8_t profile, float ml) const {
+bool SettingsStore::saveBarLoss(uint8_t profile, float ml) const {
   LearnedUpdate update = {};
   update.barLoss = true;
   update.barLossMl = ml;
-  saveLearned(profile, update);
+  return saveLearned(profile, update);
 }
 
-void SettingsStore::saveFirstDrop(uint8_t profile, float delaySeconds, float typicalMl) const {
+bool SettingsStore::saveFirstDrop(uint8_t profile, float delaySeconds, float typicalMl) const {
   LearnedUpdate update = {};
   update.firstDrop = true;
   update.dropDelaySeconds = delaySeconds;
   update.dropTypicalMl = typicalMl;
-  saveLearned(profile, update);
+  return saveLearned(profile, update);
 }
 
-void SettingsStore::saveScaleStopDelay(float seconds) const {
+bool SettingsStore::saveScaleStopDelay(float seconds) const {
   LearnedUpdate update = {};
   update.scaleStopDelay = true;
   update.scaleStopDelaySeconds = seconds;
-  saveLearned(0, update);
+  return saveLearned(0, update);
 }

@@ -61,14 +61,14 @@ bool bootLogPending() {
   return pending;
 }
 
-void bootLogWrite() {
+bool bootLogWrite() {
   if (!pending) {
-    return;
+    return true;
   }
   uint8_t bytes[IMAGE_SIZE];
   image(bytes);
-  flashWrite(BOOT_LOG_ADDRESS, bytes, sizeof(bytes));
-  pending = flashWriteFailed();   // not written: asked again (StorageScheduler::run())
+  pending = !flashWrite(BOOT_LOG_ADDRESS, bytes, sizeof(bytes)).written;   // not written: asked again (StorageScheduler::run())
+  return !pending;
 }
 
 // " (in <step>, last command <letter>)"

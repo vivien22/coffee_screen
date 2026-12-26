@@ -88,7 +88,7 @@ class MachineControl : public MachineRequests, public ConsoleRequests, private M
 
     // ----- What the serial console asks (ConsoleRequests, sent by console/ConsoleCommands) -----
     bool flashQuiet() const override;   // nothing that a block operation of the flash could delay is going on
-    void setLearnedValue(const char *name, uint8_t profile, float seconds) override;   // the journal entry that waits is written first
+    bool setLearnedValue(const char *name, uint8_t profile, float seconds) override;   // the journal entry that waits is written first
     bool startCalibration(PressureCalibrationStep step, uint32_t now, uint8_t value) override;   // checked again: false = refused
     bool stopCalibration(const char *why) override;   // true if one was running (stopped)
     bool openValve(bool open) override;   // checked again: false = refused (closing is always accepted)
@@ -101,7 +101,7 @@ class MachineControl : public MachineRequests, public ConsoleRequests, private M
 
     // The settings changed from the phone replace those in force: applied and WRITTEN at once (the entry of the journal that waits
     // first). Asked by the application, which replaces the draft of the interface too: not a request of the console alone.
-    void replaceSettings(const Settings &settings, bool boilerSwitched);
+    bool replaceSettings(const Settings &settings, bool boilerSwitched);
 
     // ----- The steps of a pass, in the order the application calls them (app/CoffeeMachine.cpp: update()) -----
     // What came by the serial line
@@ -159,7 +159,7 @@ class MachineControl : public MachineRequests, public ConsoleRequests, private M
     void updateExtraction(uint32_t now);   // (in updateWater(), not in the steaming mode)
     void saveSettings();       // the settings in force are to be saved (written SETTINGS_SAVE_DELAY_MS after the last change) and the setpoint is applied
     bool tankEmpty() override;   // (MachineModesHost) the sensor of the tank reads 0 %: nothing that needs water starts
-    void saveSettingsNow();    // the same, written at once (before an extraction starts)
+    bool saveSettingsNow();    // the same, written at once (before an extraction starts)
     void applySetpoint() override;   // (MachineModesHost) the temperature setpoint of the mode to the heater
     void applyCupSettings();   // the loss and the two learning gains of the settings to the cup counter (begin, start, phone)
     void updateCalibration(uint32_t now);        // the pump and the valve of a step of the calibration, its lines
@@ -169,7 +169,7 @@ class MachineControl : public MachineRequests, public ConsoleRequests, private M
     double shownCelsius() const { return temperature_.celsius() - settings_.tempOffset; }
     bool busy() const;   // something runs, or has just ended: the valve by hand and the calibration wait
     bool valveTaken() const { return busy() || calibration_.active() || extraction_.pressureLocked(); }   // not to be held by hand
-    void writeJournalEntry();   // the entry that waits is written before a value it was made with changes
+    bool writeJournalEntry();   // the entry that waits is written before a value it was made with changes
 
     FlowSensor flow_;
     SettingsStore store_;

@@ -85,6 +85,7 @@ struct LearnedUpdate {
   float scaleStopDelaySeconds;   // one for the machine
 };
 
+// Every save returns true once all its bytes are in the data flash, false when a block could not be written (storage/Flash.h)
 class SettingsStore {
   public:
     // Reads the settings. A zone without its marker or signature is written again, with the defaults.
@@ -94,41 +95,42 @@ class SettingsStore {
     // ONE block operation per zone that changed, and none when nothing changed (storage/Flash.h): it can be called as often as wanted
     // without wearing the flash. The machine calls it a moment after the last change, never during an extraction (MachineControl,
     // StorageScheduler).
-    void save(const Settings &settings) const;
+    bool save(const Settings &settings) const;
 
     // The settings of the phone (the fields of Settings from tempOffset to waterLook but the pump and the timeout of the pre-infusion, which each profile keeps; load() reads them too). One block operation when they changed.
-    void saveRemote(const Settings &settings) const;
+    bool saveRemote(const Settings &settings) const;
 
     // The delay (seconds of flow) by which the pump stops before the target, learned by the machine for each profile, given by its
     // place in the menu (STOP_DELAY_* in Config.h). A blank flash gives the default.
     float loadProfileStopDelay(uint8_t profile) const;
-    void saveProfileStopDelay(uint8_t profile, float seconds) const;
+    bool saveProfileStopDelay(uint8_t profile, float seconds) const;
     // The one of the AUTO profile (the slot 0)
     float loadStopDelay() const;
-    void saveStopDelay(float seconds) const;
+    bool saveStopDelay(float seconds) const;
 
     // The loss counted from 1 bar of a profile, given by its place in the menu
     float loadBarLoss(uint8_t profile) const;
-    void saveBarLoss(uint8_t profile, float ml) const;
+    bool saveBarLoss(uint8_t profile, float ml) const;
     // The first drop of a profile: -1 for a value never learned
     void loadFirstDrop(uint8_t profile, float &delaySeconds, float &typicalMl) const;
-    void saveFirstDrop(uint8_t profile, float delaySeconds, float typicalMl) const;
+    bool saveFirstDrop(uint8_t profile, float delaySeconds, float typicalMl) const;
 
     // The delay learned on the weight of the scale
     float loadScaleStopDelay() const;
-    void saveScaleStopDelay(float seconds) const;
+    bool saveScaleStopDelay(float seconds) const;
 
     // Several learned values (those of a profile, given by its place in the menu, and the delay of the scale) in ONE block operation
-    void saveLearned(uint8_t profile, const LearnedUpdate &update) const;
+    bool saveLearned(uint8_t profile, const LearnedUpdate &update) const;
 
     // The zero of the pressure transducer: PRESSURE_ZERO_RATIO when none was taken (or out of PRESSURE_ZERO_MIN/MAX_RATIO)
     float loadPressureZero() const;
-    bool savePressureZero(float ratio) const;   // one block operation; false: the flash did not take it
+    bool savePressureZero(float ratio) const;   // one block operation
 
     // The pressure of the OPV measured last (bar), 0 when none was stored
     float loadOpvPressure() const;
-    bool saveOpvPressure(float bar) const;     // one block operation; false: the flash did not take it
+    bool saveOpvPressure(float bar) const;     // one block operation
+    bool holdsOpvPressure(float bar) const;    // the very bytes of this value are read back
 
   private:
-    void write(const Settings &settings, bool freshSettings, bool freshLearned) const;
+    bool write(const Settings &settings, bool freshSettings, bool freshLearned) const;
 };

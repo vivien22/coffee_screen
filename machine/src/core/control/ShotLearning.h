@@ -51,15 +51,16 @@ class ShotLearning : public LearnedWrites {
     // The writes to the data flash (storage/StorageScheduler.h): something waits; ONE block operation for all that waits
     // (stop delay, barloss, first drop, stop delay of the scale)
     bool writePending() const override { return stopDelayPending_ || barLossPending_ || firstDropPending_ || scaleStopDelayPending_; }
-    void writeNext() override;
+    bool writeNext() override;
 
 
     uint8_t profile() const { return profile_; }   // the profile of the last extraction (journal)
 
     // What the console reads: the values learned, published whenever one may have changed (model/LearnedValues.h)
     const LearnedValues &learned() const { return learned_; }
-    // What the console sets (through model/ConsoleRequests.h, which the machine answers): given to the extraction, written, published
-    void setLearnedValue(const char *name, uint8_t profile, float value);
+    // What the console sets (through model/ConsoleRequests.h, which the machine answers): given to the extraction, written, published.
+    // false: a block could not be written (the value applies all the same)
+    bool setLearnedValue(const char *name, uint8_t profile, float value);
 
   private:
     friend struct ShotLearningTestAccess;   // the host tests (test/stubs/MachineTestAccess.h)
@@ -70,11 +71,11 @@ class ShotLearning : public LearnedWrites {
     float barLoss(uint8_t profile);
     void firstDropValues(uint8_t profile, float &delaySeconds, float &typicalMl);
     void publish();        // learned_ filled again from them, for every profile of the menu
-    void flushProfile();   // the values of profile() that wait are written at once (the stop delay of the scale is not one of them)
+    bool flushProfile();   // the values of profile() that wait are written at once (the stop delay of the scale is not one of them); false: could not be
 
     void keepBarLoss(float before);   // barLoss_ corrected: bounded, given to the extraction, to be written
     void loadFirstDrop();
-    void writeWaiting(bool withScale);   // what waits, in ONE block operation
+    bool writeWaiting(bool withScale);   // what waits, in ONE block operation; false: it could not be written
     void learnFirstDrop(bool weighed);
 
     ExtractionController &extraction_;

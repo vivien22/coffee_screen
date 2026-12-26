@@ -108,7 +108,7 @@ static void oneBlockPerCall() {
 // The longest coffee, line and curve; its pressures are the sequence, so that a mix of two coffees is seen
 static uint8_t longCoffee(Journal &j, bool write) {
   const CurveKind everything = {true, true, true, true, true};
-  const uint8_t sequence = j.add(entry(END_TARGET, 1));
+  const uint8_t sequence = j.add(entry(END_TARGET, 1)).sequence;
   makeSamples(sequence);
   memset(curveOut + 2 * CURVE_SAMPLES, sequence + 1, CURVE_SAMPLES);
   begin(j, sequence, CURVE_SAMPLES, everything);
@@ -161,10 +161,23 @@ static void refusedBlock() {
     begin(j, 2, CURVE_SAMPLES, {true, true, true, true, true});
     for (int call = 0; call < 5; call++) {
       EEPROM.failOps = call == refused ? 1 : 0;
-      CHECK(j.stepCurve() == (call < 4));
+      CHECK(j.stepCurve() == (call == refused ? Journal::CURVE_REFUSED : call < 4 ? Journal::CURVE_MORE : Journal::CURVE_WRITTEN));
     }
     CHECK(!j.curvePending() && j.readCurve(2, curveBack, n) && n == CURVE_SAMPLES && memcmp(curveBack, curveOut, CURVE_BYTES) == 0);
   }
+}
+
+// A line that is refused leaves the ring as it was, and says so: asked again, it gets the slot and the number it would have had
+static void refusedLine() {
+  memset(EEPROM.mem, 0xFF, sizeof(EEPROM.mem));
+  Journal j; JournalEntry e;
+  for (int i = 0; i < 256; i++) j.add(entry(END_USER, (uint16_t)i));   // the next one wraps: 0
+  static uint8_t before[sizeof(EEPROM.mem)]; memcpy(before, EEPROM.mem, sizeof(before));
+  EEPROM.failOps = 1;
+  Journal::Added added = j.add(entry(END_TARGET, 777));
+  CHECK(!added.written && added.sequence == 0 && EEPROM.failOps == 0 && memcmp(before, EEPROM.mem, sizeof(before)) == 0);
+  added = j.add(entry(END_TARGET, 777));
+  CHECK(added.written && added.sequence == 0 && j.read(0, e) && e.inTenths == 777 && e.sequence == 0 && j.read(1, e) && e.sequence == 255);
 }
 
 // The flags are kept in the data flash: another value for one of them and the curves already there are read wrong
@@ -421,7 +434,7 @@ int main() {
     // a line of that duration and its curve, whose pressures are bar0, bar0 + 1... and the setpoints the same + 100 (askedToo)
     const auto brew = [&](uint8_t seconds, uint16_t samplesOf, bool pressure, uint8_t bar0, bool weighed = true, bool askedToo = true) {
       JournalEntry line = entry(END_TARGET, 1); line.duration = seconds;
-      const uint8_t sequence = j.add(line);
+      const uint8_t sequence = j.add(line).sequence;
       fill(3, CURVE_BYTES);
       if (pressure) for (uint16_t i = 0; i < samplesOf; i++) samples[2 * samplesOf + i] = bar0 ? (uint8_t)(bar0 + i % 50) : 0;
       for (uint16_t i = 0; i < samplesOf; i++) samples[(3 + pressure + weighed) * samplesOf + i] = (uint8_t)(100 + bar0 + i % 50);
@@ -472,7 +485,7 @@ int main() {
       memset(EEPROM.mem, 0xFF, sizeof(EEPROM.mem));
       const auto brew = [&](uint8_t seconds, uint16_t samplesOf) {
         JournalEntry line = entry(ends[end], 1); line.duration = seconds;
-        const uint8_t sequence = j.add(line);
+        const uint8_t sequence = j.add(line).sequence;
         fill(3, CURVE_BYTES); j.beginCurve(sequence, samples, samplesOf, curveFlags(true, true, true, true, true)); j.flushCurve();
       };
       for (int i = 0; i < JOURNAL_COUNT - 1; i++) brew(10, 20);
@@ -494,6 +507,7 @@ int main() {
   oneBlockPerCall();
   powerCutBetweenBlocks();
   refusedBlock();
+  refusedLine();
 
   printf(fails ? "%d FAIL\n" : "ALL OK\n", fails); return fails != 0;
 }

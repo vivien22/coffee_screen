@@ -16,9 +16,9 @@ static const uint8_t BOOT_LOG_COUNT = 8;
 // Call it once, at start-up, before the first platformTrace().
 void bootLogRecord(uint8_t cause, uint8_t trace);
 
-// The start is not written yet; bootLogWrite() writes it (one block operation)
+// The start is not written yet; bootLogWrite() writes it (one block operation). false: it could not be written, it still waits
 bool bootLogPending();
-void bootLogWrite();
+bool bootLogWrite();
 
 // Prints the line "BOOT <cause>, <cause>..."; a restart by the watchdog says where: "watchdog (in screen, last command j)"
 void bootLogPrint();

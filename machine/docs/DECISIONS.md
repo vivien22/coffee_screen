@@ -555,7 +555,8 @@ entries: add the new one and mark the old one superseded.
   cleared its pending flag). `flashWriteFailed()` / `flashFailures()` say it: the line of the journal, the learned values, the
   settings, the pieces of the curve and the cause of the start stay pending and the scheduler asks again every `FLASH_RETRY_MS`
   (1 s); `s <name> <value>` answers `ERR not saved` instead of `OK`. Not retried: what must be written just before a start or a
-  change of profile (one try, the pump does not wait), the CAL weight of a line already written, the zero of `c zero`.
+  change of profile (one try, the pump does not wait), the CAL weight of a line already written, the zero of `c zero`. (Since 2026-12-26
+  each write returns its result, in place of those two globals; the same retries.)
 
 - **2026-12-22, asked by the user ("not ugly, optimised, as long as the values are kept").** New map of the data flash
   (`storage/FlashMap.h`). Before: the settings at 0..21 and at 8000..8191 with the learned values in the holes between them, 2 free

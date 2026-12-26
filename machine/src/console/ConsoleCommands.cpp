@@ -4,7 +4,6 @@
 #include "../common/config/Config.h"
 #include "RemoteSettings.h"
 #include "../core/storage/BootLog.h"
-#include "../core/storage/Flash.h"
 #include "../hw/drivers/CJMCU111.h"
 #include "../hw/platform/FormatFixed.h"
 #include "../hw/platform/ConsoleOut.h"
@@ -125,9 +124,7 @@ void ConsoleCommands::handleSettingsLine(const char *line) {
       case REMOTE_OUT_OF_RANGE:  consolePrintln("ERR out of range");  return;
       default:                   break;
     }
-    const uint16_t failures = flashFailures();
-    m_.control.setLearnedValue(name, profile, seconds);
-    if (flashFailures() != failures) {
+    if (!m_.control.setLearnedValue(name, profile, seconds)) {
       consolePrintln("ERR not saved");   // applied, but a block of the data flash could not be written: to be sent again
       return;
     }
@@ -154,9 +151,7 @@ void ConsoleCommands::handleSettingsLine(const char *line) {
   setRemoteSetting(view, name, value);
   const Settings edited = view;
   view.switchProfile(chosen);   // back to the profile of the machine, with the change kept under the one edited
-  const uint16_t failures = flashFailures();
-  m_.host.applyRemoteSettings(view, strcmp(name, "boiler") == 0);
-  if (flashFailures() != failures) {
+  if (!m_.host.applyRemoteSettings(view, strcmp(name, "boiler") == 0)) {
     consolePrintln("ERR not saved");   // applied, but a block of the data flash could not be written: to be sent again
     return;
   }

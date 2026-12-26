@@ -228,7 +228,8 @@ const Settings &CoffeeMachine::settingsForChange() {
 
 // The control applies and writes them; then the draft is replaced too: what was being set on the machine is kept (it is in settings),
 // the settings mode is left and the volume is selected.
-void CoffeeMachine::applyRemoteSettings(const Settings &settings, bool boilerSwitched) {
-  control_.replaceSettings(settings, boilerSwitched);
+bool CoffeeMachine::applyRemoteSettings(const Settings &settings, bool boilerSwitched) {
+  const bool written = control_.replaceSettings(settings, boilerSwitched);
   ui_.settingsReplaced(settings);
+  return written;
 }

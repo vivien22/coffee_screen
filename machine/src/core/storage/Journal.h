@@ -130,8 +130,13 @@ static_assert(CURVE_SAMPLES < 255, "the number of samples is one byte and 255 (b
 
 class Journal {
   public:
-    // Writes an entry (the sequence is given here): the next slot of the ring. Returns the sequence.
-    uint8_t add(JournalEntry entry) const;
+    // Writes an entry (the sequence is given here): the next slot of the ring. Not written: the ring has not moved, the same entry asked
+    // again gets the same slot and the same sequence.
+    struct Added {
+      uint8_t sequence;
+      bool written;
+    };
+    Added add(JournalEntry entry) const;
 
     // The cup weight entered in CAL (validated, changed) goes to the last entry: the extraction CAL was offered for.
     void setLastCal(uint8_t cal) const;
@@ -142,15 +147,16 @@ class Journal {
     // ----- The curves -----
     // The curve of the extraction whose entry has this sequence number (count samples, see FlowRecorder: In and Out of each, then the
     // series of the flags) goes after the newest one. samples must stay as it is until
-    // stepCurve() has returned false (or flushCurve() was called). Nothing is written here: stepCurve() does it.
+    // stepCurve() has returned CURVE_WRITTEN (or flushCurve() was called). Nothing is written here: stepCurve() does it.
     void beginCurve(uint8_t sequence, const uint8_t *samples, uint16_t count, uint8_t flags = 0);
     // Writes the next part: ONE block operation of the data flash (the parts of the record in the blocks after the one of its header,
-    // one per call, then the block of its header, then the head when it is in another block). Returns true while there is
-    // more to write. A part that could not be written (storage/Flash.h, flashWriteFailed()) is still the next one.
-    bool stepCurve();
+    // one per call, then the block of its header, then the head when it is in another block). Not 0 while there is more to write: a
+    // part that could not be written (storage/Flash.h) is still the next one.
+    enum CurveStep : uint8_t { CURVE_WRITTEN = 0, CURVE_MORE, CURVE_REFUSED };
+    CurveStep stepCurve();
     // Writes what remains, at once (before the samples are needed for another curve): one try per part, and what could not be
     // written by then is dropped (the extraction that starts does not wait, and its curve takes the buffer)
-    void flushCurve() { for (uint8_t part = 0; part < CURVE_PARTS_MAX && stepCurve(); part++) {} stage_ = STAGE_NONE; }
+    void flushCurve() { for (uint8_t part = 0; part < CURVE_PARTS_MAX && stepCurve() != CURVE_WRITTEN; part++) {} stage_ = STAGE_NONE; }
     bool curvePending() const { return stage_ != STAGE_NONE; }
 
     // The curve of the extraction with this sequence number, into samples (CURVE_BYTES bytes), with its flags. Returns false if the chain
@@ -180,5 +186,5 @@ class Journal {
     int boundary_ = 0;                      // the first address of the next block after the header
     int nextPart_ = 0;                      // STAGE_NEXT_BLOCKS: the block to write now, from boundary_ up
     uint8_t head_[2] = {};                  // the new head (address_, little endian), written last
-    void writePart(int from, int to, bool withHead) const;   // the bytes of the record between these addresses (and the head)
+    bool writePart(int from, int to, bool withHead) const;   // the bytes of the record between these addresses (and the head); false: not written
 };

@@ -122,7 +122,7 @@ int main(int argc, char **argv) {
 
     // the next extraction takes the next number, and the place of the oldest entry when the ring is full
     memset(&e, 0, sizeof(e)); e.reason = END_TARGET; e.cupTenths = 364;
-    CHECK(j.add(e) == (uint8_t)(last + 1) && j.read(0, e) && e.cupTenths == 364);
+    CHECK(j.add(e).sequence == (uint8_t)(last + 1) && j.read(0, e) && e.cupTenths == 364);
     const int now = min(kept + 1, (int)JOURNAL_COUNT);
     for (int age = 1; age < now; age++) CHECK(j.read((uint8_t)age, e) && same(e, oldEntry(last + 1 - age)));
     CHECK(!j.read((uint8_t)now, e));
