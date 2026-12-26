@@ -48,12 +48,13 @@ class FastCurve {
     int number() const { return finishedNumber; }
     void done() { waiting = false; }
 
-  private:
+    // The USB task: what is gathered is forgotten (S DROP, or a new connection: see onR4Data() in main.cpp)
     void clear() {
       length = 0;
       full = false;
     }
 
+  private:
     bool finish(const char *digits, size_t count) {
       char text[4] = "";
       if (count == 0 || count > 3) {

@@ -61,6 +61,15 @@ int main() {
   add(curve, "S END 10");
   CHECK(text(curve) == "S 0 1\n");
 
+  // the machine switched off in the middle of a coffee, then a coffee whose S 0 was not sent: nothing of the first one is left
+  curve.done();
+  add(curve, "S 0 1");
+  add(curve, "S 100 2");
+  curve.clear();
+  add(curve, "S 200 3");
+  add(curve, "S END 11");
+  CHECK(curve.ready() && curve.number() == 11 && text(curve) == "S 200 3\n");
+
   // without the buffers (no PSRAM): nothing is kept
   FastCurve none;
   none.begin(nullptr, nullptr, 100);

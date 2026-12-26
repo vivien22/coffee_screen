@@ -353,6 +353,7 @@ static void onR4Data(const uint8_t *data, size_t length) {
     lineConnection = r4.connections();
     r4LineLength = 0;
     samples.reset();
+    fastCurve.clear();   // nor the samples of a coffee cut in the middle to those of the next one, whose "S 0" may be missing
   }
 
   while (length > 0) {
