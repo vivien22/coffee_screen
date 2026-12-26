@@ -10,8 +10,11 @@ cd "$(dirname "$0")/.."
 for n in "$@"; do
   [ -f "test/$n.cpp" ] || { echo "FAIL: there is no test test/$n.cpp"; exit 1; }
 done
-B=${TMPDIR:-/tmp}/coffee_screen_test
-rm -rf "$B" && mkdir -p "$B/mock" "$B/real"
+# a build folder per worktree (two of them may share $TMPDIR), the same from run to run; tools/check.sh makes the same name
+TREE=$(pwd -P | cksum); TREE=${TREE%% *}
+B=${TMPDIR:-/tmp}/coffee_screen_test_$TREE
+rm -rf "$B"   # (on its own line: set -e does not see a failure on the left of &&)
+mkdir -p "$B/mock" "$B/real"
 for d in mock real; do
   cp -r src "$B/$d/src"
   cp test/stubs/EEPROM.h "$B/$d/"
@@ -26,7 +29,7 @@ status=0
 # one job per processor thread, or JOBS=n ./test/run.sh (JOBS=1: one after the other). Each step is a queue that xargs -P empties:
 # the next job starts as soon as one ends, so a long test holds one thread only
 JOBS=${JOBS:-$(nproc 2>/dev/null || echo 4)}
-names=""; seen=""; last=""
+names=""; seen=""; last=""; skipped=""
 # with ccache (if it is installed), what did not change since the last run is not built again: it compares the contents of the
 # source, of every header it includes and the options. The sources were copied a moment ago: their dates say nothing
 CXX=g++
@@ -69,6 +72,7 @@ for t in test/test_*.cpp; do
   if [ $# -gt 0 ]; then case " $* " in *" $n "*) ;; *) continue;; esac; fi
   if [ "$n" = test_journal_migration ] && [ $PYTHON = no ]; then
     echo "skip $n: no python3, no image is converted"
+    skipped=$n
     continue
   fi
   case "$n" in test_sim_*) d=real;; *) d=mock;; esac
@@ -141,6 +145,8 @@ for t in test/test_*.cpp; do
   printf '%s\0' "$n" "$d" "$EXTRA" "$O" >>"$B/tests.queue"
   names="$names $n"
 done
+# a name that no test of the loop has (a path to another file of test/) must not pass for a success
+if [ -z "$names$skipped" ]; then echo "FAIL: no test was run (names of tests, without folder: test_encoder)"; exit 1; fi
 export B CXX
 # an object that does not build is missing, and each test that needs it says so (-x: never a job with a part of its arguments)
 if [ -n "$names" ]; then
@@ -200,12 +206,13 @@ EOS
 if [ -n "$names" ]; then
   xargs -0 -x -n 4 -P "$JOBS" sh "$B/one.sh" <"$B/tests.queue" || status=1
 fi
-outs=""
 for n in $names; do
   [ -f "$B/$n.out" ] || echo "$n: BUILD FAILED (its job did not run)" >"$B/$n.out"
-  outs="$outs $B/$n.out"
+  cat "$B/$n.out"
   rc=1; [ -f "$B/$n.rc" ] && read rc <"$B/$n.rc"
-  [ "$rc" = 0 ] || status=1
+  [ "$rc" = 0 ] && continue
+  status=1
+  # a test that crashes prints no line that says it failed
+  grep -q FAIL "$B/$n.out" || echo "$n: FAIL (exit $rc)"
 done
-[ -z "$outs" ] || cat $outs
 exit $status

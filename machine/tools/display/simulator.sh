@@ -13,14 +13,18 @@
 set -e
 cd "$(dirname "$0")/../.."
 S=tools/display/simulator
-B=${TMPDIR:-/tmp}/coffee_simulator
+# Built in a folder per worktree (two of them may share $TMPDIR), and another one for --check and --trials: a simulator that is running keeps
+# its program locked (Windows). Its settings and its past coffees are apart, where they have always been
+TREE=$(pwd -P | cksum); TREE=${TREE%% *}
+case "$1" in --check|--trials) B=${TMPDIR:-/tmp}/coffee_simulator_check_$TREE ;; *) B=${TMPDIR:-/tmp}/coffee_simulator_$TREE ;; esac
+KEPT=${TMPDIR:-/tmp}/coffee_simulator
 export PYTHONDONTWRITEBYTECODE=1   # (no folder of compiled Python among the sources)
 if [ "$1" = --check ] && { [ $# -gt 2 ] || { [ -n "$2" ] && [ "$2" != full ]; }; }; then
   echo "FAIL: after --check, only the word full: simulator.sh --check [full]"
   exit 1
 fi
 PORT=${PORT:-8240}
-mkdir -p "$B"
+mkdir -p "$B" "$KEPT"
 
 # What Windows and Linux do differently (in the program: simulator/pc.cpp)
 case "$(uname -s)" in
@@ -41,14 +45,14 @@ rm -f "$B"/*.o "$B/failed"
 running=0
 for s in $SOURCES test/stubs/ArduinoStubs.cpp $S/*.cpp; do
   o=$B/$(basename "$s" .cpp).o
-  OBJECTS="$OBJECTS $o"
+  OBJECTS="$OBJECTS ${o##*/}"   # (linked from the build folder: no path to split at a space)
   { $CXX -std=c++11 -O2 -w -I. -Itest/stubs -c "$s" -o "$o" || echo "$s" >>"$B/failed"; } &
   running=$((running + 1))
   if [ $running -ge "$(nproc 2>/dev/null || echo 4)" ]; then wait; running=0; fi
 done
 wait
 if [ -f "$B/failed" ]; then echo "these did not build:"; cat "$B/failed"; exit 1; fi
-g++ $OBJECTS -o "$PROGRAM" $LIBRARIES
+(cd "$B" && g++ $OBJECTS -o "${PROGRAM##*/}" $LIBRARIES)
 [ "$1" = --build ] && exit 0
 [ "$1" = --check ] && exec "$PYTHON" $S/check_simulator.py "$PROGRAM" $S/page.html docs/images docs/calibration/journal_2026-12-22.txt $2
 if [ "$1" = --trials ]; then
@@ -58,4 +62,4 @@ fi
 
 echo "http://127.0.0.1:$PORT (Ctrl+C to stop)"
 ( sleep 1; "$BROWSER" "http://127.0.0.1:$PORT" ) &
-exec "$PROGRAM" "$PORT" $S/page.html "$B/flash.bin" ${1:+"$1"}   # (its settings and its past coffees stay for the next time)
+exec "$PROGRAM" "$PORT" $S/page.html "$KEPT/flash.bin" ${1:+"$1"}   # (its settings and its past coffees stay for the next time)

@@ -1011,12 +1011,13 @@ TRIALS = [
 def main():
     program, page, images = sys.argv[1:4]
     words = sys.argv[4:]
+    named = [(item, trial, trial.__name__.replace("_", " ")) for item, trial in TRIALS]
+    chosen = [one for one in named if not words or any(word in one[2] for word in words)]
+    if not chosen:
+        raise SystemExit("FAIL no trial has one of these words in its name: %s" % " ".join(words))
     simulator = Simulator(program, page)
     try:
-        for item, trial in TRIALS:
-            name = trial.__name__.replace("_", " ")
-            if words and not any(word in name for word in words):
-                continue
+        for item, trial, name in chosen:
             try:
                 report(True, "%s %s: %s" % (item, name, trial(simulator, images)))
             except Failed as reason:

@@ -92,8 +92,9 @@ step_tests() {
     grep "^skip " "$LOG/tests.log"   # what could not be checked on this PC
   else
     fail "tests" "$LOG/tests.log" "FAIL|BUILD FAILED|error" 30
-    for exe in $(grep -oE "^test_[a-z_]+: .*FAIL" "$LOG/tests.log" | cut -d: -f1); do
-      "${TMPDIR:-/tmp}/coffee_screen_test/$exe" 2>&1 | grep "FAIL line" | head -10
+    tree=$(pwd -P | cksum)   # the build folder of test/run.sh, named after this worktree
+    for exe in $(grep -oE "^test_[a-z0-9_]+: .*FAIL" "$LOG/tests.log" | cut -d: -f1 | sort -u); do
+      "${TMPDIR:-/tmp}/coffee_screen_test_${tree%% *}/$exe" 2>&1 | grep "FAIL line" | head -10
     done
   fi
 
