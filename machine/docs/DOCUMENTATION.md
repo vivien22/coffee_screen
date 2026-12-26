@@ -136,7 +136,7 @@ under 2 ml/s (`STOP_LEARN_MIN_ML_PER_S`), so nothing from a limit below that; th
 
 <table>
 <tr>
-<td align="center"><img src="images/manual-running.png" width="200"><br><b>MANUAL, running</b><br>In − Out and time</td>
+<td align="center"><img src="images/manual-running.png" width="200"><br><b>MANUAL, running</b><br>In − Out and time, the pressure in live</td>
 </tr>
 <tr>
 <td align="center"><img src="images/error-temperature.png" width="200"><br><b>Probe fault</b><br>ERR, heater off</td>
@@ -389,12 +389,11 @@ comes back fades in as the other rows do.
 
 Under the line, a **grey area** is the **setpoint of the pressure**: what the profile asked for, sample by sample, to see how the machine
 followed it (asked by the user 2026-12-23). It is there only while a phase regulates the pressure: during the ramp and the hold at 9 bar
-of "Adaptive" (its last phase regulates the flow), from the end of the filling to the stop with "Flat", never with "Ascaso", "Bloom"
-and "Constant Flow". It is recorded with the curve, nothing is read for it.
+of "Adaptive" (its last phase regulates the flow), from the end of the filling to the stop with "Flat", never with "Ascaso", "Bloom",
+"Constant Flow", "Manual" and "Time". It is recorded with the curve, nothing is read for it.
 
 The temperature row is kept instead of the graph:
 
-- after "Manual" and "Time", which are not recorded;
 - without a pressure to show (no transducer, a fault of it during the whole extraction, a curve of less than two samples);
 - on a fault of the temperature probe: "ERR" is more important;
 - in the steaming mode.
@@ -1414,7 +1413,7 @@ reaches it), output on **A7**.
   of the scale) and the time go on, until a push of the start button ("Manual" also stops with an error after `DURATION_MAX`, 120 s).
   "Time" also stops by itself at its duration, the arc around the screen following it. The duration (1 to 120 s, default 30) is shown at
   rest in small digits under the large volume, as with the other profiles, and set in the settings mode in place of the volume (large digits meanwhile, small from 100 s), only there; it is saved (EEPROM 8184). Neither goes to
-  the journal; their settings mode has no pre-infusion, flow limit nor wait.
+  the journal, but the graph of their pressure is on the screen, in live and with the result (2026-12-26; whole at once at the stop: their last drops are not counted); their settings mode has no pre-infusion, flow limit nor wait.
 - **Choosing one:** at rest or over the result of an extraction (volume selected, nothing running), **turning the encoder to the right** shows the profile in use, then turning it either way goes from one profile to the
   next, on the **profile screen** (asked by the user 2026-12-06, variant B of the previews): the first turn fades the whole screen out
   with the backlight (`PROFILE_FADE_OUT_MS` 80 ms, faster than the steaming mode), draws "PROFILE" in orange, the short name of the
@@ -1449,7 +1448,7 @@ reaches it), output on **A7**.
 
 #### The screen with the pressure
 
-**During an extraction** with the transducer, the [graph of the result](#after-an-extraction) is already there and is drawn **in live** (asked by the user
+**During an extraction** with the transducer, whatever the profile ("Manual" and "Time" too), the [graph of the result](#after-an-extraction) is already there and is drawn **in live** (asked by the user
 2026-12-26): the line of the pressure with its cream dot, the grey area of its setpoint, the dotted line of 9 bar. Over it one row, "9.2 bar" and,
 small and dim, "92 °C" in whole degrees, takes the place of the name of the profile; there is no thermometer and no heater dot. The progress arc goes
 on around it. Nobody knows how long the extraction will last, so the width of the graph goes by steps: it stands for 30 s, then 45, 60 and
@@ -1477,12 +1476,12 @@ A turn does nothing, and is not kept for later, in the pre-infusion, the wait, a
 pressure is only its ceiling), and in every other profile. A phase allows it with `"adjustable": true` in its JSON
 ([format](profiles/ARCHITECTURE.md)); only `flat.json` has it. Tests: `test_pressure_turn`, `test_phase_setpoint`, `test_machine`, `test_compact`, and `flat turned` in the trials of the simulator.
 
-While anything else runs (flush, warm up, "Manual", "Time": their curve is not recorded), the top of the screen is **compact**: a gauge
+While a flush or a warm up runs (not extractions: their pressure is not recorded, and the curve of the last extraction stays as it is), the top of the screen is **compact**: a gauge
 and "9.2 bar", then a small thermometer, the heater dot and "92.4 °C", in the font `FontMini`, icons on the axis of the clock and values
 at the x of the duration; the volume and the duration rows do not change. At rest the usual screen comes back. In the steaming mode
 and its cooldown the pressure is under the temperature (nothing there without a transducer). "--" when the pressure cannot be trusted. Redrawn at most every `PRESSURE_DISPLAY_MS` (200 ms).
 
-!["Manual" with the pressure](images/pressure-running.png) ![pressure fault](images/pressure-fault.png) ![steaming with the pressure](images/steaming-pressure.png) ![cooldown with the pressure](images/cooldown-pressure.png)
+![warm up with the pressure](images/pressure-running.png) ![pressure fault](images/pressure-fault.png) ![steaming with the pressure](images/steaming-pressure.png) ![cooldown with the pressure](images/cooldown-pressure.png)
 
 #### The journal with the pressure
 

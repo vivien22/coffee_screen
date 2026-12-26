@@ -4,7 +4,10 @@
 
   The curve is recorded from the push. Once the extraction is over and its volumes are final, the machine gives its line (capture()). It
   is written to the data flash by write(), which the machine (storage/StorageScheduler.h) calls only when a block operation (some milliseconds) can delay nothing:
-  never while the pump may have to stop. The curve follows, one piece per pass (stepCurve()). MANUAL extractions are not kept.
+  never while the pump may have to stop. The curve follows, one piece per pass (stepCurve()).
+
+  "Manual" and "Time" are not kept: no line, no curve in the data flash, no number, no samples on the console. Their curve is recorded all the
+  same, in RAM, for the graph on the screen only (startUnkept(), asked by the user 2026-12-26).
 */
 
 #pragma once
@@ -27,7 +30,15 @@ class ExtractionJournal : public JournalWrites {
     // started; nothing is written here.
     void start(uint32_t pressTime, uint8_t tempStart);
 
-    // The extraction will not go to the journal (it became a MANUAL one)
+    // An extraction that the journal does not keep starts ("Manual", "Time"): its curve is only for the screen. After prepare() too: the
+    // recorder is the same, and the curve of the last coffee may still have been in it, waiting to be written.
+    void startUnkept(uint32_t pressTime);
+    // It is over (does nothing if the last extraction is one that is kept: capture() ends that one)
+    void endUnkept() {
+      if (!lastIsKept_) recorder_.stop();
+    }
+
+    // Nothing has started after all: no curve, and no line will come
     void forget();
 
     // Called on every pass: the flow In and Out (does nothing unless an extraction is recorded)
@@ -40,7 +51,7 @@ class ExtractionJournal : public JournalWrites {
     void record(uint32_t now, bool consoleFree, float inMl, float outMl, const float *weightG, const float *bar, uint8_t pumpLevel,
                 const float *setpointBar, const float *celsius, uint8_t heaterPercent) {
       recorder_.update(now, inMl, outMl, weightG, bar, pumpLevel, setpointBar, celsius, heaterPercent);
-      if (recorder_.recording()) {
+      if (recorder_.recording() && waiting_) {   // (the bridge keeps the samples of the coffees of the journal: none of the others)
         samples_.update(now, consoleFree, inMl, outMl, weightG, bar, pumpLevel, setpointBar, celsius, heaterPercent);
       }
     }
@@ -51,8 +62,8 @@ class ExtractionJournal : public JournalWrites {
       samples_.skip(ms);
     }
 
-    // The pressure of the extraction in progress or of the last one, and its setpoint, for the screen. Empty after one that is not journalled ("Manual",
-    // "Time"): the buffer still holds the curve of an OLDER extraction then, which must not pass for this one.
+    // The pressure of the extraction in progress or of the last one, and its setpoint, for the screen; the one of "Manual" and "Time"
+    // too. Empty after a start that was refused (forget()): the buffer still holds the curve of an OLDER extraction then, which must not pass for this one.
     PressureCurve pressureCurve() const {
       PressureCurve curve;
       if (curveIsOfLast_) {
@@ -66,7 +77,7 @@ class ExtractionJournal : public JournalWrites {
     }
 
     // The number of the line of the last extraction, once it is in the journal; -1 otherwise, and after one that is not journalled
-    int16_t lastSequence() const { return curveIsOfLast_ && !waiting_ && !writePending_ ? sequence_ : -1; }
+    int16_t lastSequence() const { return lastIsKept_ && !waiting_ && !writePending_ ? sequence_ : -1; }
 
     // The extraction started waits for its line
     bool waiting() const { return waiting_; }
@@ -115,5 +126,6 @@ class ExtractionJournal : public JournalWrites {
     bool samplesOpen_ = false;    // the end of the samples of entry_ is not told yet (tellSamplesOver())
     bool changed_ = false;        // the journal changed since takeChanged()
     bool curveIsOfLast_ = false;  // the recorder holds the curve of the last extraction started (see pressureCurve())
+    bool lastIsKept_ = false;     // the last extraction started is one for the journal: sequence_ is its number once its line is written
     uint8_t sequence_ = 0;        // of the line written, for its curve
 };

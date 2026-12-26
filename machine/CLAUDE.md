@@ -189,15 +189,15 @@ Extraction
 - The cup of the flow sensors stays at 0 until the pressure has held 1 bar, only WHILE the extraction runs: once it has ended, its result
   (screen and journal) is In - Out - loss. If 1 bar was never held, that result is an estimate: no CAL, nothing learned, not even the
   stop delay (`FlowVolume::estimated()`).
-- The flush and the warm up are not part of an extraction. "Manual" and "Time" are profiles, not journalled.
+- The flush and the warm up are not part of an extraction. "Manual" and "Time" are profiles, not journalled: their curve is recorded in RAM only, for the graph on the screen.
 - The result stays 30 s, no blinking, then the target and 0 s come back. MANUAL: the volume at rest is 0.
 - During an extraction with the transducer the graph of its pressure is drawn in live, its width by steps (30, 45, 60, 90 s), under one row (the pressure, then the
   temperature small and dim) that replaces the name of the profile; the arc is there too. With the pump on, never a whole graph in a pass: `PressureGraph::drawPart()`.
-  A flush, a warm up, "Manual" and "Time" keep the two compact rows.
+  "Manual" and "Time" too. A flush and a warm up keep the two compact rows.
 - With the result, the graph of the pressure of that extraction replaces the temperature row: without a fade, with the room of its tail,
   which grows with each sample until the last drops are counted (what is drawn does not move; a cream dot at its tip meanwhile, `GRAPH_DOT_SIZE`, none on a finished curve), over a grey area: the SETPOINT of its pressure (none where no phase regulates it). The arc erased and the
   graph of a result drawn are two different passes, never with the pump on. The progress arc is erased before it is drawn, never on the screen with it. The row
-  stays after "Manual" and "Time", without a pressure to trust, on a probe fault ("ERR"). Entering the settings mode ends the
+  stays without a pressure to trust, on a probe fault ("ERR"). Entering the settings mode ends the
   whole result, graph and numbers, as the end of its 30 s (the count of the drops, the journal and CAL go on).
 - CAL is set in the settings mode only, right after the volume; validating a weight goes back to the volume. A CAL withdrawn is
   never validated later.

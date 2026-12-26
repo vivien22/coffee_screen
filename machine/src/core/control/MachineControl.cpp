@@ -156,8 +156,14 @@ void MachineControl::updateExtraction(uint32_t now, bool consoleFree) {
   tellHeldFlow();
   float cupGrams = 0.0f;
   const bool haveWeight = cup_.scaleCupGrams(now, cupGrams);
-  // does nothing unless an AUTO extraction is being recorded
+  // does nothing unless an extraction is being recorded
   const float bar = pressure_.bar();   // 0 while it cannot be trusted
+
+  // "Manual" and "Time" have no measure of the last drops, and no line that would end their curve: it ends with their state. Before the sample of this
+  // pass: a flush may already run since the stop, and after the steaming mode every sample since the stop would be due.
+  if (extraction_.state() != EXTRACTION_MANUAL) {
+    journal_.endUnkept();
+  }
 
   // No water: the curve does not record the pause. Nor the pass where the extraction ends in it (nobody came back, or an overpressure): the
   // recorder would take at once every sample due since the pause began. Its line is made below in that same pass, which stops the recorder.
@@ -554,11 +560,13 @@ void MachineControl::startExtraction(uint32_t pressTime) {
   } else {
     extraction_.startProfile(pressTime, profileAt(profile));
   }
-  // The journal gets this extraction when its values are final (not a manual one: "Manual" and "Time" profiles)
-  if (extraction_.isActive() && !extraction_.isManual()) {
-    journal_.start(pressTime, (uint8_t)(int)shownCelsius());
-  } else {
+  // The journal gets this extraction when its values are final. Not "Manual" nor "Time": their curve is only for the screen
+  if (!extraction_.isActive()) {
     journal_.forget();
+  } else if (extraction_.isManual()) {
+    journal_.startUnkept(pressTime);
+  } else {
+    journal_.start(pressTime, (uint8_t)(int)shownCelsius());
   }
 }
 

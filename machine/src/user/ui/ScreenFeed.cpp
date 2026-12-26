@@ -292,10 +292,11 @@ void ScreenFeed::showPressureGraph(const MachineSnapshot &s) {
   screen_.showPressureGraph(shown ? s.pressureCurve : PressureCurve());
 }
 
-// What runs is an extraction, whose pressure is drawn in live (asked by the user 2026-12-26). Not a flush, a warm up, "Manual" nor "Time":
-// their pressure is not recorded, and the curve of the snapshot may still be the one of the last extraction.
+// What runs is an extraction, whose pressure is drawn in live, whatever its profile ("Manual" and "Time" too, asked by the user 2026-12-26). Not a
+// flush nor a warm up: their pressure is not recorded, and the curve of the snapshot is still the one of the last extraction.
 bool ScreenFeed::drawsLive(const MachineSnapshot &s) {
-  return s.active && s.pressurePresent && runOf(s.state) == RUN_SHOT;
+  const Run run = runOf(s.state);
+  return s.active && s.pressurePresent && (run == RUN_SHOT || run == RUN_MANUAL);
 }
 
 // The encoder has changed the pressure of the extraction: its setpoint takes the place of the measure for SETPOINT_DISPLAY_MS, again from each

@@ -22,11 +22,20 @@ void ExtractionJournal::start(uint32_t pressTime, uint8_t tempStart) {
   tempStart_ = tempStart;
   waiting_ = true;
   curveIsOfLast_ = true;
+  lastIsKept_ = true;
+}
+
+void ExtractionJournal::startUnkept(uint32_t pressTime) {
+  recorder_.begin(pressTime);
+  waiting_ = false;              // no line will come
+  curveIsOfLast_ = true;
+  lastIsKept_ = false;
 }
 
 void ExtractionJournal::forget() {
   waiting_ = false;
   curveIsOfLast_ = false;
+  lastIsKept_ = false;
   recorder_.stop();
 }
 

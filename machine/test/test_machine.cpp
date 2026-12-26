@@ -2538,15 +2538,18 @@ static void resultGraph(){
   for(int i=0;i<20;i++) passWithPressure(m,0);
   CHECK(!journalOf(m).writePending() && graphsDrawn()==1);
 
-  // 6. "Manual", then "Time", right after: not journalled, the curve of the older extraction is not theirs
+  // 6. "Manual", then "Time", right after: a graph of their own, whole at once (no drops are counted), though they are not journalled (asked by the
+  // user 2026-12-26)
   for(const uint8_t slot:{(uint8_t)2,(uint8_t)3}){
     editor(m).setProfile(profileIndexOfSlot(slot)); saveDraft(m); if(slot==3){ setDraft(m,&Settings::timeSeconds,5); saveDraft(m); }
     calls.clear(); pressStart(m); CHECK(extractionOf(m).isManual()); runWithPressure(m,8);
     if(extractionOf(m).isActive()) pressStart(m);
     flowOf(m).rate=0; for(int i=0;i<200;i++) passWithPressure(m,0);
-    CHECK(resultShown(m) && graphsDrawn()==0 && rowDrawn() && m.snapshot().pressureCurve.tenths==nullptr);
-    startFlush(m); for(int i=0;i<3000 && (i<5 || m.snapshot().active);i++) passWithPressure(m,1);   // nor after a flush over it
-    CHECK(resultShown(m) && graphsDrawn()==0);
+    const PressureCurve&c=m.snapshot().pressureCurve; const int own=c.count; const uint16_t version=c.version;
+    CHECK(resultShown(m) && graphsDrawn()==1 && !rowDrawn() && c.tenths!=nullptr && c.setpoints==nullptr && c.total==own);
+    CHECK(slot==2 ? own>=15 && own<=16 : own>=9 && own<=10);   // 8 s, and the 5 s of "Time"
+    startFlush(m); for(int i=0;i<3000 && (i<5 || m.snapshot().active);i++) passWithPressure(m,1);   // back after a flush over it, which adds nothing to it
+    passWithPressure(m,1); CHECK(resultShown(m) && graphsDrawn()==2 && c.count==own && c.version==version);
   }
   stubPressureCount=0; flowOf(m).in=0; flowOf(m).rate=0;
 
@@ -2614,6 +2617,60 @@ static void liveGraph(){
   for(int i=0;i<60;i++) passWithPressure(m,1); CHECK(livesDrawn()>=8);
   stubPressureCount=0; flowOf(m).in=0; flowOf(m).rate=0;
   printf("graph in live: ok\n");
+}
+
+// "Manual" and "Time" (asked by the user 2026-12-26): their graph in live and on the result, and still nothing of them in the journal. They use the
+// recorder of the coffees: the curve of the coffee before them, still waiting to be written at their start, is kept whole.
+static void graphOfManual(){
+  memset(EEPROM.mem,0xFF,sizeof(EEPROM.mem)); SettingsStore st; st.load(); SAVE(st,preinfusion,0); SAVE(st,preinfusionWait,0); SAVE(st,volume,20); SAVE(st,timeSeconds,6);
+  CoffeeMachine m; t+=1000; m.begin(); for(int i=0;i<300;i++) passWithPressure(m,0);
+  Journal j; JournalEntry e; static uint8_t before[CURVE_BYTES], after[CURVE_BYTES]; uint16_t n=0, n2=0; uint8_t flags=0;
+  const auto rest=[&](int passes,float bar=0){ flowOf(m).rate=0; for(int i=0;i<passes;i++) passWithPressure(m,bar); };
+  const auto choose=[&](uint8_t slot){ editor(m).setProfile(profileIndexOfSlot(slot)); saveDraft(m); };
+
+  uint8_t number=0;
+  for(const uint8_t slot:{(uint8_t)2,(uint8_t)3}){
+    // a coffee; its line and its curve still wait when the next extraction starts
+    choose(0); rest(200); pressStart(m); for(int i=0;i<800;i++){ flowOf(m).in+=0.02f; flowOf(m).rate=100; passWithPressure(m,min(i*0.04f,9.0f)); } fillCup(m,[&]{ passWithPressure(m,9); });   // (16 s: long enough to be recalled)
+    flowOf(m).rate=0; for(int i=0;i<500 && !journalOf(m).writePending();i++) passWithPressure(m,1.5f);
+    CHECK(journalOf(m).writePending() && m.snapshot().pressureCurve.count>10);
+    const int coffee=m.snapshot().pressureCurve.count; memcpy(before,m.snapshot().pressureCurve.tenths,coffee);
+
+    choose(slot); calls.clear(); pressStart(m); CHECK(extractionOf(m).isManual() && !journalOf(m).waiting() && !journalOf(m).writePending() && !journalOf(m).curvePending());
+    const int ops=EEPROM.blockOps;
+    // in live, under its row, from an empty graph: nothing of the curve of the coffee
+    passWithPressure(m,0); CHECK(m.snapshot().pressureCurve.count==0 && has("livetop") && !has("compact(1)"));
+    calls.clear(); int inPass=0; 
+    for(int i=0;i<250;i++){ const int lives=livesDrawn(); flowOf(m).in+=0.06f; flowOf(m).rate=300; passWithPressure(m,min(i*0.1f,9.0f)); inPass=max(inPass,livesDrawn()-lives); }
+    CHECK(m.snapshot().active && inPass==1 && livesDrawn()>=8+5 && graphsDrawn()==0 && !rowDrawn() && m.snapshot().pressureCurve.total==30000/CURVE_SAMPLE_MS);
+    CHECK(m.snapshot().pressureCurve.setpoints==nullptr);
+
+    // the result: whole at once, nothing written, no number
+    calls.clear(); if(slot==2) pressStart(m); else for(int i=0;i<100 && m.snapshot().active;i++) passWithPressure(m,9);
+    rest(300); CHECK(resultShown(m) && graphsDrawn()==1 && EEPROM.blockOps==ops && journalOf(m).lastSequence()==-1);
+
+    // the journal: the coffee alone, with its own curve
+    CHECK(j.read(0,e) && e.sequence==number && e.reason==END_TARGET && e.duration>PAST_COFFEE_MIN_SECONDS); { JournalEntry none; CHECK(!j.read(number+1,none)); }
+    CHECK(j.readCurve(number,after,n,&flags) && n==coffee && memcmp(after+curveSeriesStart(n,flags,SERIES_PRESSURE),before,n)==0);
+
+    // a turn to the left over that result: the last coffee of the journal, not the one before it
+    encTurn(m,-1); rest(50); CHECK(m.snapshot().pastCoffee.open && m.snapshot().pastCoffee.ready && m.snapshot().pastCoffee.number==number);
+    CHECK(m.snapshot().pastCoffee.curve.count==coffee); encTurn(m,1); rest(20); CHECK(!m.snapshot().pastCoffee.open);
+    number++;
+  }
+
+  // the steaming mode right after the stop, for a while: the curve does not go on when the mode is over
+  choose(2); rest(50); pressStart(m); runWithPressure(m,4); const uint16_t count=m.snapshot().pressureCurve.count;
+  pressStart(m); controlOf(m).steamSwitched(true); rest(500); CHECK(m.snapshot().steaming);
+  controlOf(m).steamSwitched(false); rest(200,1); CHECK(m.snapshot().pressureCurve.count==count);
+  // a flush pushed in the very pass of the stop: nothing of it either
+  for(int i=0;i<20000 && m.snapshot().cooldown;i++) rest(1);
+  pressStart(m); if(!extractionOf(m).isActive()) pressStart(m); runWithPressure(m,4); const uint16_t flushed=m.snapshot().pressureCurve.count;
+  pressStart(m); startFlush(m); CHECK(extractionOf(m).isFlush()); rest(150,1); CHECK(m.snapshot().active && flushed>5 && m.snapshot().pressureCurve.count==flushed);
+  for(int i=0;i<3000 && m.snapshot().active;i++) passWithPressure(m,0);
+  CHECK(j.read(0,e) && e.sequence==number-1 && j.readCurve(number-1,after,n2));
+  stubPressureCount=0; flowOf(m).in=0; flowOf(m).rate=0;
+  printf("graph of manual and time: ok\n");
 }
 
 // The encoder changes the pressure of "Flat" while it is held, for that extraction only; the screen shows the setpoint for 2 s, at once, then the
@@ -3895,7 +3952,7 @@ static void waterLevel(){
   printf("water level: ok\n");
 }
 
-int main(){ selectButton(); SPI.hook=answer; probeAt(93.0); waterLevel(); scenario(); water(); selectRefused(); autoSave(); noWater(); temperatureError(); startup(); manualMode(); calibration(); flushCutsSettle(); journalDelayBounded(); flashFailureRetried(); flashFailureOfWhatWaited(); flashFailureLongAfterChange(); turnOverResult(); startButton(); journal(); coldBoiler(); remoteSettings(); steaming(); steamTimeout(); steamTimeoutMovingClock(); steamSwitch(); dimmerFaultThenSteam(); flashOutsideExtraction(); flowSensorEveryPass(); stopDelay(); weighed(); handStopBeforeMainPhase(); targetInPreinfusion(); puckNeverFull(); unitAfterResult(true); unitAfterResult(false); weighedArc(); standby(); standbyActivityAhead(); boilerOff(); overpressure(); pauseEndsCurve(false); pauseEndsCurve(true); profiles(); ownValuesAndCycle(); manualAndTime(); pressureCalibration(); calibrationWaterInBoiler(); opvSeries(); valveByHand(); settingsNavigation(); settingsTimeoutMovingClock(); holdArc(); settingsRing(); tare(); startOnTare(); writesBeforeThePump(); calWithdrawnThenValidated(); calWithdrawnValidatedAtNextStart(); weightWithoutOffer(); weightDuringPressureCalibration(); scaleBattery(); regulationGrid(); screenOffNever(); journalNotified(); settledShownThenWritten(); journalKeepsItsSettings(); modesFollowed(); draftAndInForce(); startsSeen(); requestOrder(); gesturesOnSnapshot(); snapshot(); consoleOnSnapshot(); calibrationAtStart(); outputsAndStarts(); journalSentWhileWritten(); resultGraph(); liveGraph(); pressureTurnedInExtraction(); settingsDuringTheDrops(); setpointUnderGraph(); tailGrowsWithItsSamples(); pastCoffees(); onlyCompleteRecalled(); graphWithoutArc(false); graphWithoutArc(true); arcNeverGoesBack(23,-1,0); arcNeverGoesBack(23,12,0); arcNeverGoesBack(12,12,0); arcNeverGoesBack(8,-1,32);
+int main(){ selectButton(); SPI.hook=answer; probeAt(93.0); waterLevel(); scenario(); water(); selectRefused(); autoSave(); noWater(); temperatureError(); startup(); manualMode(); calibration(); flushCutsSettle(); journalDelayBounded(); flashFailureRetried(); flashFailureOfWhatWaited(); flashFailureLongAfterChange(); turnOverResult(); startButton(); journal(); coldBoiler(); remoteSettings(); steaming(); steamTimeout(); steamTimeoutMovingClock(); steamSwitch(); dimmerFaultThenSteam(); flashOutsideExtraction(); flowSensorEveryPass(); stopDelay(); weighed(); handStopBeforeMainPhase(); targetInPreinfusion(); puckNeverFull(); unitAfterResult(true); unitAfterResult(false); weighedArc(); standby(); standbyActivityAhead(); boilerOff(); overpressure(); pauseEndsCurve(false); pauseEndsCurve(true); profiles(); ownValuesAndCycle(); manualAndTime(); pressureCalibration(); calibrationWaterInBoiler(); opvSeries(); valveByHand(); settingsNavigation(); settingsTimeoutMovingClock(); holdArc(); settingsRing(); tare(); startOnTare(); writesBeforeThePump(); calWithdrawnThenValidated(); calWithdrawnValidatedAtNextStart(); weightWithoutOffer(); weightDuringPressureCalibration(); scaleBattery(); regulationGrid(); screenOffNever(); journalNotified(); settledShownThenWritten(); journalKeepsItsSettings(); modesFollowed(); draftAndInForce(); startsSeen(); requestOrder(); gesturesOnSnapshot(); snapshot(); consoleOnSnapshot(); calibrationAtStart(); outputsAndStarts(); journalSentWhileWritten(); resultGraph(); liveGraph(); graphOfManual(); pressureTurnedInExtraction(); settingsDuringTheDrops(); setpointUnderGraph(); tailGrowsWithItsSamples(); pastCoffees(); onlyCompleteRecalled(); graphWithoutArc(false); graphWithoutArc(true); arcNeverGoesBack(23,-1,0); arcNeverGoesBack(23,12,0); arcNeverGoesBack(12,12,0); arcNeverGoesBack(8,-1,32);
   heldFlowTold(9.0f,0.8f,"HELD FLOW 0.80 ml/s In - Out | measured 0.80 ml/s at 9.0 bar, 8.5 needed\n");
   heldFlowTold(9.0f,0.2f,"HELD FLOW 0.50 ml/s In - Out | measured 0.20 ml/s at 9.0 bar, 8.5 needed\n");
   heldFlowTold(7.0f,2.4f,"HELD FLOW 2.20 ml/s In (default) | measured 2.40 ml/s at 7.0 bar, 8.5 needed\n");

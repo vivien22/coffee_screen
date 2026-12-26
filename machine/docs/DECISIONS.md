@@ -893,7 +893,7 @@ entries: add the new one and mark the old one superseded.
   dotted line at 9 bar, a line of 2 px in the color of the icons with softened edges. Its corners are at 103 px from the middle, beyond
   the 100 px of the content: accepted, 9 px remain to the ring. The width is the whole extraction with its tail; the graph is shown AT ONCE
   at the stop, the room of the tail kept on the right. NO FADE on the graph for now (drawn and erased in one go, the pump is off); the
-  temperature row keeps its own. No graph after "Manual" and "Time" (the RAM still holds the curve of an older extraction) nor without a
+  temperature row keeps its own. No graph after "Manual" and "Time" (the RAM still holds the curve of an older extraction; they have theirs since 2026-12-26) nor without a
   pressure to trust; "ERR" goes before it. No gesture changes. First step of several: the previous coffee behind the curve and a mark on
   the ring come later. (The place, the width and the corners: superseded by the next entry.)
 - **2026-12-23, asked by the user after a try on the machine.** The graph uses the width of the screen as much as possible, in place of
@@ -1054,10 +1054,17 @@ entries: add the new one and mark the old one superseded.
   graph at the place and in the look of the one of the result, under one row, "9.2 bar" in cream and "92 °C" small and dim, in place of the name of
   the profile and of the two compact rows. The arc stays on the screen with it: the rule "the graph never shares the screen with the arc"
   (2026-12-23) is the one of the result only. The time scale goes by steps, 30, 45, 60 and 90 s, then the final width at the stop. A flush, a
-  warm up, "Manual" and "Time" keep the compact rows, as their curve is not recorded. The user worried about the time of a drawing with the pump on: a whole graph is about 26 ms on the board, and the
+  warm up, "Manual" and "Time" keep the compact rows, as their curve is not recorded ("Manual" and "Time": superseded by the next entry). The user worried about the time of a drawing with the pump on: a whole graph is about 26 ms on the board, and the
   pump is regulated every 50 ms. So it is never drawn whole then: a sample draws its own columns, a step draws 8 parts of 24 px, one per pass
   (3 to 4 ms each on the board, an estimate from the 26 ms). By the costs of the simulator (a guess), a part is 1.9 ms, the longest pass of an extraction goes from 46 to 35 ms (its first one:
   one row and no icons in place of two rows with theirs), and the longest one after it does not change (32 ms, the end of the pre-infusion). Not measured on the board yet.
+- **2026-12-26, asked by the user: the pressure curve for all the profiles,** so for "Manual" and "Time" too: in live, then with the result for the same
+  30 s. They stay out of the journal (2026-12-07): no line, no curve in the data flash, no number, no samples `S` for the bridge. They had no graph
+  only because nothing recorded them, the RAM keeping the curve of the coffee before. They now use the same recorder (`ExtractionJournal::startUnkept()`): the
+  pending line and curve of that coffee are written before the pump starts, as before any other extraction, and as was already done for them. No grey area: no phase asks for a pressure. No tail: their
+  last drops are not measured, so the graph is whole at the stop. A turn to the left over their result shows the last coffee of the journal. A flush
+  and a warm up are not profiles: they keep the compact rows. Left as it is: an overpressure in "Manual" or "Time" makes a line of its own in the
+  journal, without a curve, as before, and that line takes the recorder: no graph after it.
 - **2026-12-26, asked by the user: the encoder changes the pressure while "Flat" holds it.** 0.5 bar per notch, 1 to 9 bar, for the extraction in
   progress only (nothing is saved, the next coffee starts from the setting). "Flat" only: "Adaptive" and the others stay as they are. A phase says so in
   its JSON, `"adjustable": true`, refused where the pump does not hold a pressure. The minimum goes from 3 to 1 bar, for the setting too.
