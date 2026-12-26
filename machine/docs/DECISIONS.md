@@ -661,6 +661,11 @@ entries: add the new one and mark the old one superseded.
 - **2026-12-24, decided by the user.** What makes the machine or the scale act through the bridge (`/command`, `/send`, `/tare`) wants a
   POST with the header `X-Coffee: 1`: before, any web page opened on the home Wi-Fi could start the pump with one link. Still no password
   for the console (asked 2026-12-11). All the letters go by POST, also those that only read: no list of harmless letters to keep up to date.
+- **2026-12-26, chosen by the assistant** (the check itself asked by the user). The header does not stop DNS rebinding (a hostile name that leads
+  to the address of the bridge): every route of the bridge, those that read too, also refuses a `Host` that is not `coffee-screen`,
+  `coffee-screen.local` or a numeric address. ANY numeric address: rebinding needs a name, and the user is never locked out by an address that has
+  changed. No `Host` at all is accepted: no browser does that. The names made by a router (`coffee-screen.home`) are refused: nothing here uses them,
+  and some of these endings can be bought.
 
 ## 8. Boiler regulation
 

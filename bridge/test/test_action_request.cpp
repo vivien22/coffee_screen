@@ -58,7 +58,7 @@ int main() {
   assert(routes == rules.size());
 
   // The header is one that the web server keeps, and no other site is ever allowed
-  assert(has("headers[] = {\"Content-Type\", ACTION_HEADER}") && has("collectHeaders(headers, 2)"));
+  assert(has("headers[] = {\"Content-Type\", ACTION_HEADER, \"Host\"}") && has("collectHeaders(headers, 3)"));
   assert(!has("Access-Control") && !has("enableCORS") && !has("enableCrossOrigin"));
   printf("action requests: OK\n");
   return 0;

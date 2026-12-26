@@ -5,7 +5,8 @@
 //   the bridge. Updates over the Wi-Fi too (env esp32s3_bridge_ota): the only USB port is taken by the R4.
 // - The phone app (app/ in this repository) talks to the R4 through it when the R4 is not plugged into the phone:
 //   POST /command?c=... (the console commands j, s and p, answered with the text of the R4), /state (JSON), POST /tare.
-//   What makes something act wants a POST with the header X-Coffee: 1 (ActionRequest.h).
+//   What makes something act wants a POST with the header X-Coffee: 1 (ActionRequest.h). Every route wants to be asked by a name of the
+//   bridge or by its address (HostName.h).
 // - The last complete journal read from the R4 is kept (PSRAM and flash): when the R4 is off or silent, j is answered with that copy,
 //   marked by the header X-Journal-Time. The bridge reads it by itself when the R4 connects and on its line NEWSHOT (a line of the
 //   journal was written), so that the copy has the last curves.
@@ -39,6 +40,7 @@
 
 #include "ActionRequest.h"
 #include "CommandKind.h"
+#include "HostName.h"
 #include "JournalReads.h"
 #include "ListAnswer.h"
 #include "LoopWatch.h"
@@ -186,9 +188,34 @@ static LoopWatch loopWatch;                     // restarts the bridge when loop
 // The core sends a whole answer in one call, which lasts as long as the browser goes on taking it: on a weak Wi-Fi the page or the
 // journal could look like a frozen loop. Sent piece by piece, each piece taken is a sign of life. A browser that takes nothing for 10 s
 // is given up by the core.
+// Every route goes through its on(), which hides the one of the core: nothing is answered, nor kept of an upload, when the bridge is asked
+// by a name that is not its own (HostName.h).
 class PieceWebServer : public WebServer {
   public:
     using WebServer::WebServer;
+    typedef void (*Handler)();
+
+    void on(const char *path, Handler handler) { on(path, HTTP_ANY, handler); }
+    void on(const char *path, HTTPMethod method, Handler handler) {
+      WebServer::on(path, method, [this, handler] {
+        if (hostAllowed()) {
+          handler();
+        }
+      });
+    }
+    void on(const char *path, HTTPMethod method, Handler handler, Handler upload) {
+      WebServer::on(path, method, [this, handler] {
+        if (hostAllowed()) {
+          handler();
+        }
+      }, [this, upload] {   // each piece of the body: the core reads it all before the answer
+        if (hostKnown()) {
+          upload();
+        } else if (header("Content-Type").startsWith("multipart/")) {
+          loopWatch.alive(millis());   // (dropped, but the loop is not frozen: as an upload without the password)
+        }
+      });
+    }
 
   protected:
     size_t _currentClientWrite(const char *data, size_t length) override {
@@ -213,6 +240,18 @@ class PieceWebServer : public WebServer {
     // The number given with the last 401 is good for ONE request: an answer caught on the network cannot be sent again
     void spendNonce() {
       _snonce = "";
+    }
+
+  private:
+    bool hostKnown() { return hostIsBridge(header("Host").c_str(), HOST_NAME); }
+
+    // Answers itself when it says no; the name received is not repeated
+    bool hostAllowed() {
+      if (hostKnown()) {
+        return true;
+      }
+      send(403, "text/plain", String("Not a name of the coffee bridge: use http://") + HOST_NAME + ".local or http://" + WiFi.localIP().toString() + "\n");
+      return false;
     }
 };
 static PieceWebServer web(80);
@@ -1830,8 +1869,8 @@ void setup() {
   web.on("/update/cancel", HTTP_POST, handleUpdateCancel);
   web.on("/app", HTTP_POST, handleApp, handleAppUpload);
   web.on("/app.apk", HTTP_GET, handleAppDownload);
-  static const char *headers[] = {"Content-Type", ACTION_HEADER};   // the core keeps only the headers asked for
-  web.collectHeaders(headers, 2);
+  static const char *headers[] = {"Content-Type", ACTION_HEADER, "Host"};   // the core keeps only the headers asked for
+  web.collectHeaders(headers, 3);
   web.begin();
 
   // Above the priority of loop() (1): the core reads the empty lines without ever sleeping
