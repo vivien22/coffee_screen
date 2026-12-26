@@ -36,6 +36,8 @@ class Simulator:
     def __init__(self, program, page, journal=None):
         # Taken: the program would end, but this script would by then be driving the simulator that has the port
         with socket.socket() as probe:
+            if os.name == "posix":   # Linux refuses the port for a minute after a simulator that has ended (pc.cpp): only one that listens counts
+                probe.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
             try:
                 probe.bind(("127.0.0.1", PORT))
             except OSError:

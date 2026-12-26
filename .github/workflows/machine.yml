@@ -1,4 +1,4 @@
-# The machine (machine/): host tests of the logic (no Arduino needed), the layers of the folders, static analysis, the build of the firmware for the Nano and
+# The machine (machine/): host tests of the logic (no Arduino needed), the layers of the folders, the screens and the trials of the simulator, static analysis, the build of the firmware for the Nano and
 # its size, on every push and pull request that touches the machine or the journal page, whose profile editor is checked too (the bridge has bridge.yml, the Android app app.yml)
 name: machine
 on:
@@ -36,6 +36,30 @@ jobs:
         env:
           CCACHE_MAXSIZE: 100M
       # how many objects came from the cache
+      - run: ccache --show-stats
+  simulator:
+    # The real firmware on the simulator (tools/display/simulator/README.md): its screens against docs/images, to the pixel, two recorded coffees,
+    # then the trials. All of it blocks: the machine is stepped by the script on its own clock, so a slow runner changes nothing
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install Pillow
+      # as for the tests above, with a cache of its own
+      - run: sudo apt-get install -y ccache
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/ccache
+          key: ccache-machine-simulator-${{ github.sha }}
+          restore-keys: ccache-machine-simulator-
+      - run: sh tools/display/simulator.sh --check
+        env:
+          CCACHE_MAXSIZE: 100M
+      - run: sh tools/display/simulator.sh --trials
+        env:
+          CCACHE_MAXSIZE: 100M
       - run: ccache --show-stats
   layers:
     # Who includes whom between the folders of src/: the table of tools/check_layers.sh

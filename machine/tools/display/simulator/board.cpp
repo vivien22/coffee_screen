@@ -3,8 +3,8 @@
 #include <chrono>
 #include <condition_variable>
 #include <thread>
-#include <windows.h>   // (not with Arduino.h, see web_server.h: hence the declaration below)
 #include "board.h"
+#include "pc.h"
 
 extern unsigned long stubNow;   // what millis() returns (test/stubs/ArduinoStubs.cpp)
 
@@ -82,7 +82,7 @@ static void waitForPc() {
 double boardMicros() { return nowMicros; }
 
 void boardStart() {
-  timeBeginPeriod(1);   // else Windows sleeps 15 ms at a time: the passes would come in bursts, a frame of the page each
+  pcSleepsShort();
   anchor();
 }
 

@@ -4,8 +4,7 @@
 
 #include <cstdlib>
 #include <thread>
-#include <winsock2.h>
-#include <ws2tcpip.h>
+#include "pc.h"
 
 static HttpHandler answer;
 
@@ -13,9 +12,9 @@ static HttpHandler answer;
 static const size_t REQUEST_MAX = 1 << 21;
 
 // Adds what the browser sends to `received`; false once it has closed the connection
-static bool receiveMore(SOCKET browser, std::string &received) {
+static bool receiveMore(PcSocket browser, std::string &received) {
   char part[4096];
-  const int size = recv(browser, part, sizeof(part), 0);
+  const int size = pcReceive(browser, part, sizeof(part));
   if (size <= 0 || received.size() + size > REQUEST_MAX) {
     return false;
   }
@@ -23,10 +22,10 @@ static bool receiveMore(SOCKET browser, std::string &received) {
   return true;
 }
 
-static bool sendAll(SOCKET browser, const std::string &data) {
+static bool sendAll(PcSocket browser, const std::string &data) {
   size_t sent = 0;
   while (sent < data.size()) {
-    const int size = send(browser, data.data() + sent, (int)(data.size() - sent), 0);
+    const int size = pcSend(browser, data.data() + sent, (int)(data.size() - sent));
     if (size <= 0) {
       return false;
     }
@@ -47,18 +46,18 @@ static size_t bodyLength(const std::string &header) {
 }
 
 // One connection, kept open for the next requests: a new one for each frame would use up the ports of the PC
-static void serveConnection(SOCKET browser) {
+static void serveConnection(PcSocket browser) {
   std::string received;
   for (;;) {
     size_t headerEnd;
     while ((headerEnd = received.find("\r\n\r\n")) == std::string::npos) {
-      if (!receiveMore(browser, received)) { closesocket(browser); return; }
+      if (!receiveMore(browser, received)) { pcClose(browser); return; }
     }
     const std::string header = received.substr(0, headerEnd);
     const size_t bodyStart = headerEnd + 4;
     const size_t length = bodyLength(header);
     while (received.size() < bodyStart + length) {
-      if (!receiveMore(browser, received)) { closesocket(browser); return; }
+      if (!receiveMore(browser, received)) { pcClose(browser); return; }
     }
 
     // "GET /frame HTTP/1.1"
@@ -69,16 +68,14 @@ static void serveConnection(SOCKET browser) {
 
     std::string head = reply.type.empty() ? "HTTP/1.1 404 Not Found\r\n" : "HTTP/1.1 200 OK\r\nContent-Type: " + reply.type + "\r\n";
     head += "Cache-Control: no-store\r\nContent-Length: " + std::to_string(reply.body.size()) + "\r\n\r\n";
-    if (!sendAll(browser, head + reply.body)) { closesocket(browser); return; }
+    if (!sendAll(browser, head + reply.body)) { pcClose(browser); return; }
   }
 }
 
-static void acceptBrowsers(SOCKET listener) {
+static void acceptBrowsers(PcSocket listener) {
   for (;;) {
-    const SOCKET browser = accept(listener, nullptr, nullptr);
-    if (browser != INVALID_SOCKET) {
-      const BOOL noDelay = TRUE;   // a frame leaves at once
-      setsockopt(browser, IPPROTO_TCP, TCP_NODELAY, (const char *)&noDelay, sizeof(noDelay));
+    const PcSocket browser = pcAccept(listener);
+    if (browser != PC_NO_SOCKET) {
       std::thread(serveConnection, browser).detach();
     }
   }
@@ -86,18 +83,8 @@ static void acceptBrowsers(SOCKET listener) {
 
 bool startWebServer(int port, HttpHandler handler) {
   answer = handler;
-  WSADATA data;
-  if (WSAStartup(MAKEWORD(2, 2), &data) != 0) {
-    return false;
-  }
-
-  const SOCKET listener = socket(AF_INET, SOCK_STREAM, IPPROTO_TCP);
-  sockaddr_in address = {};
-  address.sin_family = AF_INET;
-  address.sin_port = htons((unsigned short)port);
-  address.sin_addr.s_addr = htonl(INADDR_LOOPBACK);   // this PC alone
-  if (bind(listener, (const sockaddr *)&address, sizeof(address)) != 0 || listen(listener, SOMAXCONN) != 0) {
-    closesocket(listener);
+  const PcSocket listener = pcListen(port);
+  if (listener == PC_NO_SOCKET) {
     return false;
   }
   std::thread(acceptBrowsers, listener).detach();
