@@ -183,10 +183,11 @@ interrupted (a few hundred ms at most, one pass of the loop).
 
 The short name of the profile in use is at the top of the main screen, small (12 px, `FontTopName`) and dim (9/16 of the way from the
 background to the color of the text), centred above the temperature row (2026-12-23; it replaced the number of the profile in the drop).
-It is there in every state of the main screen: at rest, during an extraction, a flush or a warm up, with the result and its graph,
-in the settings mode and with "ERR". Not over the graph of a [past coffee](#the-past-coffees), whose number and own profile take its
-place, nor on the profile screen, which has its own, nor in the steaming mode, its cooldown and the standby. It is drawn with the screen
-and after a past coffee: nothing else draws or erases on its rows (27 to 39), so it never blinks.
+It is there in every state of the main screen: at rest, during a flush or a warm up, with the result and its graph, in the settings
+mode and with "ERR"; during an extraction too without the pressure transducer. With it, the row of the pressure and the temperature
+over the graph in live takes its place while the extraction runs. Not over the graph of a [past coffee](#the-past-coffees), whose
+number and own profile take its place, nor on the profile screen, which has its own, nor in the steaming mode, its cooldown and the standby. It is drawn with the screen,
+after an extraction and after a past coffee: nothing else draws or erases on its rows (27 to 39), so it never blinks.
 
 ### Icons and progress arc
 

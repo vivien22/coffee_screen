@@ -219,7 +219,7 @@ Screen
   no-water error and nothing that needs water starts (`MachineControl::tankEmpty()`: extraction, flush, warm up, steaming mode,
   cooldown). The level never stops what runs, and refuses nothing without a valid reading.
 - The profile in use is shown by its NAME at the top of the main screen, never by a number in the drop. Nothing draws nor erases on the
-  rows of the name (27 to 39): `COMPACT_ZONE_Y`. Two exceptions: over the graph of a past coffee, its number and ITS profile replace the
+  rows of the name (27 to 39): `UNDER_NAME_Y`. Two exceptions: over the graph of a past coffee, its number and ITS profile replace the
   name (`drawPastCoffeeLines()`), and over the graph in live the row of its values does (`drawLiveTop()`); the name comes back when they go
   (`ScreenController::showTop()`).
 - Every text is drawn by `putText()` (no `tft.print()` / `setFont` / `setCursor`); digits are opaque fixed-width cells.
