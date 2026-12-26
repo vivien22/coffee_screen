@@ -333,10 +333,10 @@ void ScreenFeed::showStatus(const MachineSnapshot &s) {
       screen_.showSettingsParts(editor_.cycleCount(), editor_.cyclePlace());
     }
   }
-  // The pressure: over its graph during an extraction, the compact top of the screen during a flush or a warm up, under the temperature in the steaming mode
+  // The pressure: over its graph during an extraction, under the temperature in the steaming mode, nowhere during a flush or a warm up
   if (showsSetpoint(s)) {
-    screen_.showPressure(s.at, s.pressurePresent, s.active, s.pressureTargetBar, true, drawsLive(s), true);
+    screen_.showPressure(s.at, s.pressurePresent, drawsLive(s), s.pressureTargetBar, true, true);
   } else {
-    screen_.showPressure(s.at, s.pressurePresent, s.active, s.bar, s.pressureValid, drawsLive(s));
+    screen_.showPressure(s.at, s.pressurePresent, drawsLive(s), s.bar, s.pressureValid);
   }
 }

@@ -85,8 +85,7 @@ void showStandbyPicture();
 
 // Draw the three icons (thermometer, drop, clock)
 void drawIcons();
-// The icons of the top of the screen alone (the zone erased by the caller): the gauge and the small thermometer, or the big thermometer
-void drawTopIcons(bool compact);
+void drawThermometer();   // the first one alone
 
 // Show or hide the drop icon alone: at start-up, when the screen is drawn again and for the blinking after a no-flow error.
 // inside: nothing (value not used), the level of the tank as a number (value: %), or as water (value: rows, dropWaterRows()).
@@ -165,15 +164,9 @@ void drawDuration(uint16_t value, TextSize size, PhaseTag tag, bool redrawTag, u
 void drawPhaseTag(PhaseTag tag, bool visible);
 
 // ----- The pressure transducer -----
-// The layout of the top of the screen during a flush or a warm up: compact = the gauge and the small thermometer (the zone of the thermometer and
-// of the temperature is erased first), the rows are drawn by the next two; false = the zone erased and the big thermometer drawn again
-// (the temperature is drawn again by drawTemperature(), its field forgotten).
-void drawCompactIcons(bool compact);
-// The pressure row: "9.2 bar" (one decimal under 10 bar, whole bar above, never below 0), "-- bar" when it cannot be trusted
-void drawCompactPressure(float bar, bool valid);
-// The temperature row: "92.4 C" (one decimal under 100 degrees), "-- C" for a probe fault
-void drawCompactTemperature(double celsius, bool error);
-void drawCompactHeaterIndicator(bool visible);
+// The place of the temperature row, back after a graph: erased, with the thermometer drawn again (the temperature is drawn again by
+// drawTemperature(), its field forgotten).
+void drawTemperatureTop();
 // The top of the screen while an extraction draws its graph in live: the place of the graph and of the name of the profile erased, then one row
 // over the graph, the pressure ("9.2 bar") and the temperature in whole degrees, dim ("92 C"); "--" for a fault of either.
 void drawLiveTop();
@@ -194,7 +187,7 @@ void drawPressureGraphColumns(const PressureCurve &curve, int16_t first, int16_t
 void eraseUnderGraph();
 // The two lines over the graph of a past coffee, small and dim: its number in the journal ("#245"), the short name of the profile it ran
 // (nullptr: not known, no second line). They replace those of another coffee, or the name of the profile
-// in use; drawTopName() takes their place, after drawCompactIcons() has erased the graph.
+// in use; drawTopName() takes their place, after drawTemperatureTop() has erased the graph.
 void drawPastCoffeeLines(uint8_t number, const char *profile);
 // The pressure of the steaming screen and of its cooldown, centered under the temperature
 void drawSteamPressure(float bar, bool valid);

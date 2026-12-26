@@ -872,7 +872,7 @@ entries: add the new one and mark the old one superseded.
 - **2026-12-06, asked by the user.** The welcome picture (96 x 96, 2 s) is drawn from the Twemoji vector; the icon of the app is
   the same cup.
 - **2026-12-06, mockup validated by the user.** With the transducer, the top of the screen is compact during anything that runs: a
-  pressure row and a smaller temperature row.
+  pressure row and a smaller temperature row. (Removed on 2026-12-26: the graph in live, then the temperature row alone for a flush and a warm up.)
 - **Icons.** 4 bits per pixel since 2026-11-24 (thermometer, drop and clock smoothed from the 4-level ones), the steam and the
   welcome picture on 2026-12-03. `png_to_icon.ps1` (4 levels only) was removed on 2026-12-22: the welcome picture comes from
   `tools/display/welcome_from_svg.py`.
@@ -1054,7 +1054,7 @@ entries: add the new one and mark the old one superseded.
   graph at the place and in the look of the one of the result, under one row, "9.2 bar" in cream and "92 °C" small and dim, in place of the name of
   the profile and of the two compact rows. The arc stays on the screen with it: the rule "the graph never shares the screen with the arc"
   (2026-12-23) is the one of the result only. The time scale goes by steps, 30, 45, 60 and 90 s, then the final width at the stop. A flush, a
-  warm up, "Manual" and "Time" keep the compact rows, as their curve is not recorded ("Manual" and "Time": superseded by the next entry). The user worried about the time of a drawing with the pump on: a whole graph is about 26 ms on the board, and the
+  warm up, "Manual" and "Time" keep the compact rows, as their curve is not recorded ("Manual" and "Time": superseded by the next entry; a flush and a warm up: by the last one of this list). The user worried about the time of a drawing with the pump on: a whole graph is about 26 ms on the board, and the
   pump is regulated every 50 ms. So it is never drawn whole then: a sample draws its own columns, a step draws 8 parts of 24 px, one per pass
   (3 to 4 ms each on the board, an estimate from the 26 ms). By the costs of the simulator (a guess), a part is 1.9 ms, the longest pass of an extraction goes from 46 to 35 ms (its first one:
   one row and no icons in place of two rows with theirs), and the longest one after it does not change (32 ms, the end of the pre-infusion). Not measured on the board yet.
@@ -1063,7 +1063,7 @@ entries: add the new one and mark the old one superseded.
   only because nothing recorded them, the RAM keeping the curve of the coffee before. They now use the same recorder (`ExtractionJournal::startUnkept()`): the
   pending line and curve of that coffee are written before the pump starts, as before any other extraction, and as was already done for them. No grey area: no phase asks for a pressure. No tail: their
   last drops are not measured, so the graph is whole at the stop. A turn to the left over their result shows the last coffee of the journal. A flush
-  and a warm up are not profiles: they keep the compact rows. Left as it is: an overpressure in "Manual" or "Time" makes a line of its own in the
+  and a warm up are not profiles: they keep the compact rows (superseded the same day, end of this list). Left as it is: an overpressure in "Manual" or "Time" makes a line of its own in the
   journal, without a curve, as before, and that line takes the recorder: no graph after it.
 - **2026-12-26, asked by the user: the encoder changes the pressure while "Flat" holds it.** 0.5 bar per notch, 1 to 9 bar, for the extraction in
   progress only (nothing is saved, the next coffee starts from the setting). "Flat" only: "Adaptive" and the others stay as they are. A phase says so in
@@ -1073,6 +1073,11 @@ entries: add the new one and mark the old one superseded.
   Choices made while coding, not asked: the setpoint glides at 2 bar/s from where it is, which replaces what is left of the ramp of the phase (a ramp started again would
   fall back to its beginning); the row shows the value asked for, not the setpoint on its way; a turn at a limit shows it too, as an answer to the gesture;
   with a flow limit a turn does nothing, the pressure is only a ceiling there.
+- **2026-12-26, asked by the user: a flush and a warm up show the temperature only,** exactly as at rest, no pressure. From rest nothing of the top of the
+  screen is drawn at their start nor at their end. Nothing else used the two compact rows (what is active is a flush, a warm up, or an
+  extraction, paused or not, which has its graph in live): they are removed with the gauge and the small thermometer. The C of `FontMini` is left in
+  the font, drawn by nothing. Choice of the assistant, over a result: the graph goes at once and the row fades in, then the row fades out before
+  the graph comes back, as everywhere the two replace each other at rest (before, the compact rows came and went without a fade).
   At 1 bar, on the simulator only (a puck of the model): the filling is slow, the pump settles at 47 to 48 % for about 0.9 ml/s, the coffee of 40 ml is ended by the
   120 s; no pause for lack of water. That margin is thin (it is told by less than 2 ml in 5 s). Not tried on the machine.
 - **2026-12-04.** The letters O, D, N of COOLDOWN were spliced into `FontTag` (a full regeneration changes other glyphs). D and N, the
@@ -1238,7 +1243,7 @@ entries: add the new one and mark the old one superseded.
   `begin()` of the driver writes no level, so that each owner still sets its outputs low itself, in its order. No interface, no
   virtual, header only: one machine, and the host tests already replace Arduino by stubs. Not needed for the ESP32 port (the
   SSRs stay on plain GPIOs there).
-- **2026-12-23, asked for after a review of the architecture.** The top of the main screen (temperature row, compact rows, graph of a result, graph of
+- **2026-12-23, asked for after a review of the architecture.** The top of the main screen (temperature row, compact rows (removed on 2026-12-26), graph of a result, graph of
   a past coffee with its two lines) is ONE state in `ScreenController`: `topWanted()` says what it should hold, `topShown_` what it holds,
   `showTop()` goes from one to the other. It was spread over four flags of `PressureGraph` and a test repeated in five places. `PressureGraph`
   keeps one flag, `drawn_` (the curve on the screen is the one wanted, with its end). "ERR" is not a value of that state: it is a content

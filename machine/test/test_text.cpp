@@ -265,10 +265,10 @@ int main() {
     CHECK(farFromTheRing() && onlyColorsOf(COLOR_TEXT));   // (nothing of the longer name is left)
     {
       // The same name at the top of the main screen: centred, one colour, far from the ring, and clear of what the rows under it
-      // draw and erase (COMPACT_ZONE_Y, TEMPERATURE_ZONE_Y)
+      // draw and erase (UNDER_NAME_Y, TEMPERATURE_ZONE_Y)
       beginDisplay(); drawTopName(PROFILE_LIST[i]->shortName);
       const Ink top = inkIn();
-      CHECK(top.valid && top.y0 >= 20 && top.y1 <= COMPACT_ZONE_Y && top.y1 <= TEMPERATURE_ZONE_Y && abs(top.x0 + top.x1 - 240) <= 3);
+      CHECK(top.valid && top.y0 >= 20 && top.y1 <= UNDER_NAME_Y && top.y1 <= TEMPERATURE_ZONE_Y && abs(top.x0 + top.x1 - 240) <= 3);
       CHECK(top.x0 >= TOP_ZONE_X && top.x1 <= TOP_ZONE_X + TOP_ZONE_WIDTH);   // (a past coffee takes its place: nothing is left of it)
       CHECK(onlyColorsOf(mixColors(COLOR_BG, COLOR_TEXT, TOP_NAME_LEVEL)));
       CHECK(farFromTheRing());

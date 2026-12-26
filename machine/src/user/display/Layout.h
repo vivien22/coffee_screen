@@ -33,12 +33,12 @@
 #define DROP_WATER_X                  (ICON_DROP_X + 7)
 #define DROP_WATER_Y                  (ICON_DROP_Y + 10)
 // The name of the profile in use, at the top of the main screen (asked by the user 2026-12-23): FontTopName, 12 px, centred. Its ink is on
-// the rows 27 to 39 (36 without a tail), over everything that the temperature row, the pressure row or the graph draw or erase: it is drawn
-// once with the screen, and again only after the lines of a past coffee, which take its place. The rows of an extraction
-// are erased from the next row on (COMPACT_ZONE_Y): it cannot go lower.
+// the rows 27 to 39 (36 without a tail), over everything that the temperature row or the graph draw or erase: it is drawn
+// once with the screen, and again only after the lines of a past coffee, which take its place. What is under it
+// is erased from the next row on (UNDER_NAME_Y): it cannot go lower.
 #define TOP_NAME_BASELINE             37
 #define TOP_NAME_LEVEL                9     // its color: 9/16 of the way from the background to the text (7/16 was a little too dark for the user)
-// The place of the name and of the number of a past coffee (PAST_* below), erased around the one that comes. Down to COMPACT_ZONE_Y.
+// The place of the name and of the number of a past coffee (PAST_* below), erased around the one that comes. Down to UNDER_NAME_Y.
 // Its upper corners are at 107 px from the middle, inside the ring.
 #define TOP_ZONE_X                    80
 #define TOP_ZONE_Y                    21
@@ -99,33 +99,18 @@
 #define STEAM_ERROR_X                 67    // "ERR" (sensor fault), 40 px capitals, centered
 #define STEAM_ERROR_BASELINE          139
 
-// ---------- The pressure transducer: the top of the screen while something runs, and a row of the steaming screen ----------
-// During a flush, a warm up, "Manual" and "Time" (the mockup validated by the user): two small rows in the font FontMini, "9.2 bar" with a
-// gauge, then "92.4 C"
-// with a small thermometer and its heater dot, in place of the thermometer and the temperature. The icons are on the vertical axis of
-// the clock, the values start at the x of the duration. 8 empty rows under the name of
-// the profile (asked by the user 2026-12-23). At rest the usual temperature row comes back.
-#define COMPACT_ICON_AXIS             75    // the middle of the icons
-#define COMPACT_VALUE_X               DURATION_X   // left edge of both values (the x of the duration)
-#define COMPACT_GAUGE_Y               41    // top of the gauge (24 x 24)
-#define COMPACT_PRESSURE_BASELINE     61
-#define COMPACT_THERMOMETER_Y         72    // top of the small thermometer (15 x 25)
-#define COMPACT_TEMPERATURE_BASELINE  92
-#define COMPACT_DOT_X                 85    // the heater dot, right of the top of the small thermometer
-#define COMPACT_DOT_Y                 75
-#define COMPACT_UNIT_GAP              4     // between a number and its unit
-#define COMPACT_DEGREE_DX             5     // the degree sign (centered on the cursor) after the number
-#define COMPACT_CELSIUS_DX            10    // the C after the number
-// The zone of both rows and their icons, erased when the layout changes (the big thermometer and the temperature zone are in it too).
-// It starts under the name of the profile, which is never erased.
-#define COMPACT_ZONE_X                50
-#define COMPACT_ZONE_Y                40
-#define COMPACT_ZONE_WIDTH            155
-#define COMPACT_ZONE_HEIGHT           57
-// The zone of each row (from the value to the right end): the left part of what changed is drawn over, the rest erased
-#define COMPACT_ROW_TOP               17    // from the baseline to the top of the row (the strut glyph of FontMini)
-#define COMPACT_ROW_HEIGHT            19
-#define COMPACT_ROW_RIGHT             200
+// ---------- Under the name of the profile: the temperature row or a graph (the pressure transducer) ----------
+// The place erased when one replaces the other: the thermometer and the zone of the temperature are in it. A graph is wider (GRAPH_*). It starts
+// under the name of the profile, which is never erased with it.
+#define UNDER_NAME_X                  50
+#define UNDER_NAME_Y                  40
+#define UNDER_NAME_WIDTH              155
+#define UNDER_NAME_HEIGHT             57
+
+// ---------- A pressure in the font FontMini, "9.2 bar": over the graph in live, and on the steaming screen ----------
+#define MINI_UNIT_GAP                 4     // between the number and its unit
+#define MINI_ROW_TOP                  17    // from the baseline to the top of the row (the strut glyph of FontMini)
+#define MINI_ROW_HEIGHT               19
 
 // ---------- The graph of the pressure, of an extraction that runs or of a result, in place of the temperature row (asked by the user 2026-12-23) ----------
 // As wide as the round screen allows (asked by the user 2026-12-23): x 28 -> 211, y 55 -> 90, cut by the circle of CONTENT_RADIUS around the
@@ -146,7 +131,7 @@
 
 // ---------- The same graph while the extraction runs, in live, with one row of values over it (asked by the user 2026-12-26, variant C of the
 // animations) ----------
-// "9.2 bar" in the font of the small rows, then "92 C" smaller and dim (the font and the colour of the name of the profile), in place of
+// "9.2 bar" in FontMini, then "92 C" smaller and dim (the font and the colour of the name of the profile), in place of
 // that name. Fixed left edges: a number that changes width moves its unit alone. The upper corners of the zone are cut by the circle of
 // CONTENT_RADIUS, no ink goes there (test_compact).
 #define LIVE_BASELINE                 47
@@ -165,7 +150,7 @@
 #define PAST_NUMBER_BASELINE          31
 #define PAST_PROFILE_BASELINE         45
 // They replace the name of the profile in use: the number erases TOP_ZONE down to the line of the profile, which erases its own zone. Under
-// COMPACT_ZONE_Y that line is erased with the rows of the top of the screen.
+// UNDER_NAME_Y that line is erased with the rows of the top of the screen.
 #define PAST_PROFILE_ZONE_X           70
 #define PAST_PROFILE_ZONE_Y           33
 #define PAST_PROFILE_ZONE_WIDTH       100

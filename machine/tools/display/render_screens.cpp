@@ -162,7 +162,7 @@ int main(int argc, char **argv) {
   // The "Manual" profile: its graph in live as for the others, 14 s of the first 30; no arc, no setpoint
   { ScreenRig sc; ready(sc, true); sc.showExtractionStarted(); sc.showExtractionProgress(184, 14);
     PressureCurve curve = usualCurve(); curve.count = 28; curve.total = 60;
-    sc.showPressure(now_, true, true, 9.2f, true, true);
+    sc.showPressure(now_, true, true, 9.2f, true);
     for (int i = 0; i < 10; i++) { now_ += 20; sc.showPressureGraph(curve); sc.update(now_); }   // (it comes by parts)
     redraw(sc); save("manual-running"); }
 
@@ -194,14 +194,13 @@ int main(int argc, char **argv) {
   // of its values
   { ScreenRig sc; ready(sc); sc.showExtractionStarted(); sc.showExtractionProgress(263, 19); sc.showWaterSent(76, 5.0f);
     PressureCurve curve = usualCurve(); curve.setpoints = adaptiveSetpoints(); curve.count = 38; curve.total = 60;
-    sc.showPressure(now_, true, true, 9.2f, true, true);
+    sc.showPressure(now_, true, true, 9.2f, true);
     for (int i = 0; i < 10; i++) { now_ += 20; sc.showPressureGraph(curve); sc.update(now_); }   // (it comes by parts)
     redraw(sc); save("extraction-live"); }
-  // The compact top (a flush, a warm up: here a warm up), the pressure of the steaming screen
+  // A warm up of the cup: the temperature row, as at rest, whatever the pressure
   { ScreenRig sc; ready(sc); sc.showExtractionStarted(); sc.showWarm(263, 9); sc.showArcProgress(0.44f);
-    sc.showPressure(now_, true, true, 9.2f, true); redraw(sc); save("pressure-running"); }
-  { ScreenRig sc; ready(sc); sc.showExtractionStarted(); sc.showWarm(31, 2); sc.showArcProgress(0.05f);
-    sc.showPressure(now_, true, true, 0.0f, false); redraw(sc); save("pressure-fault"); }
+    sc.showPressure(now_, true, false, 1.2f, true); redraw(sc); save("warming"); }
+  // The pressure of the steaming screen and of its cooldown
   { ScreenRig sc; ready(sc); sc.enterSteaming(); sc.showLiveTemperature(now_, 131.0); redraw(sc);
     sc.showPressure(now_, true, false, 1.9f, true); redraw(sc); save("steaming-pressure");
     sc.leaveSteaming(true); sc.showLiveTemperature(now_, 118.0); redraw(sc); save("cooldown-pressure"); }

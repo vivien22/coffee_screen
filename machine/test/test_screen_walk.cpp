@@ -382,7 +382,7 @@ static void preparePlaces() {
         place = EDGE;       // the smooth edge of the ring and its dot
       } else if (radius > CONTENT_RADIUS + 0.01) {
         place = BEYOND;
-      } else if (y >= GRAPH_Y && y < GRAPH_Y + GRAPH_HEIGHT && x >= GRAPH_X && x < COMPACT_ZONE_X) {
+      } else if (y >= GRAPH_Y && y < GRAPH_Y + GRAPH_HEIGHT && x >= GRAPH_X && x < UNDER_NAME_X) {
         place = IN_GRAPH;   // the left end of the graph: no row goes there
       } else if (x >= ICON_DROP_X && x < VOLUME_ZONE_X && y >= VOLUME_ZONE_Y && y < VOLUME_ZONE_Y + VOLUME_ZONE_HEIGHT) {
         place = IN_DROP;    // it follows the tank, and blinks, whatever else is drawn

@@ -193,7 +193,7 @@ Extraction
 - The result stays 30 s, no blinking, then the target and 0 s come back. MANUAL: the volume at rest is 0.
 - During an extraction with the transducer the graph of its pressure is drawn in live, its width by steps (30, 45, 60, 90 s), under one row (the pressure, then the
   temperature small and dim) that replaces the name of the profile; the arc is there too. With the pump on, never a whole graph in a pass: `PressureGraph::drawPart()`.
-  "Manual" and "Time" too. A flush and a warm up keep the two compact rows.
+  "Manual" and "Time" too. During a flush and a warm up the temperature row stays exactly as at rest, and no pressure is shown.
 - With the result, the graph of the pressure of that extraction replaces the temperature row: without a fade, with the room of its tail,
   which grows with each sample until the last drops are counted (what is drawn does not move; a cream dot at its tip meanwhile, `GRAPH_DOT_SIZE`, none on a finished curve), over a grey area: the SETPOINT of its pressure (none where no phase regulates it). The arc erased and the
   graph of a result drawn are two different passes, never with the pump on. The progress arc is erased before it is drawn, never on the screen with it. The row

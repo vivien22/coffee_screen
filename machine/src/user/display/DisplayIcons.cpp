@@ -109,19 +109,13 @@ void showStandbyPicture() {
 
 // The fixed icons: thermometer, drop and clock.
 void drawIcons() {
-  drawIcon(ICON_THERMOMETER_X, ICON_THERMOMETER_Y, ICON_THERMOMETER, ICON_THERMOMETER_WIDTH, ICON_THERMOMETER_HEIGHT);
+  drawThermometer();
   drawIcon(ICON_DROP_X,        ICON_DROP_Y,        ICON_DROP,        ICON_DROP_WIDTH,        ICON_DROP_HEIGHT);
   drawIcon(ICON_CLOCK_X,       ICON_CLOCK_Y,       ICON_CLOCK,       ICON_CLOCK_WIDTH,       ICON_CLOCK_HEIGHT);
 }
 
-void drawTopIcons(bool compact) {
-  if (compact) {
-    drawIcon(COMPACT_ICON_AXIS - ICON_GAUGE_WIDTH / 2, COMPACT_GAUGE_Y, ICON_GAUGE, ICON_GAUGE_WIDTH, ICON_GAUGE_HEIGHT);
-    drawIcon(COMPACT_ICON_AXIS - ICON_THERMOMETER_SMALL_WIDTH / 2, COMPACT_THERMOMETER_Y, ICON_THERMOMETER_SMALL,
-             ICON_THERMOMETER_SMALL_WIDTH, ICON_THERMOMETER_SMALL_HEIGHT);
-  } else {
-    drawIcon(ICON_THERMOMETER_X, ICON_THERMOMETER_Y, ICON_THERMOMETER, ICON_THERMOMETER_WIDTH, ICON_THERMOMETER_HEIGHT);
-  }
+void drawThermometer() {
+  drawIcon(ICON_THERMOMETER_X, ICON_THERMOMETER_Y, ICON_THERMOMETER, ICON_THERMOMETER_WIDTH, ICON_THERMOMETER_HEIGHT);
 }
 
 // What dresses the steaming screen (drawn once, never touched by the temperature): the thermometer left of the temperature, the

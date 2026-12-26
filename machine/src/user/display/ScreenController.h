@@ -113,16 +113,15 @@ class ScreenController {
     // called again (the setpoint is still shown while it is edited). Call it on every pass.
     void showTemperatureError();
     void showHeaterState(bool on);
-    // The pressure transducer (PRESSURE_SENSOR): present = it is fitted and read; extracting = something runs (extraction, flush, warm up).
-    // While both are true the top of the screen is compact: a pressure row (gauge) and a smaller temperature row in place of the
-    // thermometer and the temperature (the mockup validated by the user, 2026-12-06); at rest the usual screen comes back. In the steaming
-    // mode and its cooldown the pressure is under the temperature when the transducer is present. valid false:
-    // "--" (fault, not filtered yet). Call it on every pass; the pressure is drawn again at most every PRESSURE_DISPLAY_MS, only when its text changes.
+    // The pressure transducer (PRESSURE_SENSOR): present = it is fitted and read. valid false: "--" (fault, not filtered yet).
     // live: what runs draws the graph of its pressure (an extraction, not a flush nor a warm up): the graph, with the pressure and the
-    // temperature in one row over it, in place of the two rows and of the name of the profile (asked by the user 2026-12-26).
+    // temperature in one row over it, in place of the temperature row and of the name of the profile (asked by the user 2026-12-26).
+    // In the steaming mode and its cooldown the pressure is under the temperature. Everywhere else it is not shown: at rest, during a
+    // flush and a warm up (asked by the user 2026-12-26). Call it on every pass; the pressure is drawn again at most every PRESSURE_DISPLAY_MS, only
+    // when its text changes.
     // setpoint: bar is not the measure but the setpoint the user is turning. It looks the same (decided by the user 2026-12-26); it is drawn at once, and so
     // is the measure that takes its place back.
-    void showPressure(uint32_t now, bool present, bool extracting, float bar, bool valid, bool live = false, bool setpoint = false);
+    void showPressure(uint32_t now, bool present, bool live, float bar, bool valid, bool setpoint = false);
 
     // The settings mode (a navigation and an edit, which look the same but for the ring): the ring is the one of the mode and "Time" shows
     // its duration large. Call it on every pass.
@@ -131,7 +130,7 @@ class ScreenController {
     // reached at "place" (from 0). The edit: where the value is between its limits, a part of SETTINGS_GAUGE_FULL. The gauge glides.
     void showSettingsParts(uint8_t count, uint8_t place) { ring_.showParts(count, place); }
     void showSettingsGauge(uint16_t part) { ring_.showGauge(part); }
-    bool compact() const { return compact_; }   // read by the tests only
+    bool live() const { return live_; }   // read by the tests only
     void showExtractionStarted(bool keepArc = false);   // keepArc: a warm up that goes on from a flush
     // What an extraction, a wait or a warm up has counted is in tenths, "36.5 ml" (or "36.4 g", see showVolumeInGrams()); its final value too
     void showExtractionProgress(uint16_t volumeTenths, uint16_t durationSeconds);
@@ -150,9 +149,9 @@ class ScreenController {
 
     // The graph of the pressure of the extraction that runs (see showPressure(), live) or that has just ended, in place of the temperature
     // row, with the setpoint it followed in grey; awaited: see PressureGraph::show().
-    // An empty curve: none, the temperature row comes back (it fades in; the graph itself never fades). While a flush or a warm up runs, while the
-    // temperature is selected, on a probe fault ("ERR") and in the steaming mode the row is shown all the same, and the graph is drawn
-    // again after it. Call it on every pass: it only draws a change.
+    // An empty curve: none, the temperature row comes back (it fades in; the graph itself never fades): what the caller gives while a flush or a
+    // warm up runs. While the temperature is selected, on a probe fault ("ERR") and in the steaming mode the row is shown all the same, and the
+    // graph is drawn again after it. Call it on every pass: it only draws a change.
     void showPressureGraph(const PressureCurve &curve, bool awaited = false);
     // How long the graph took to draw since the last call, 0 if it was not drawn (the display does not know the performance trace: the
     // application records it, console command p)
@@ -238,7 +237,7 @@ class ScreenController {
       DIRTY_DURATION_NUMBER = 1 << 4,   // the number only: the tag already on the screen is kept
       DIRTY_TAG         = 1 << 5,   // the tag of the duration only: it blinks
       DIRTY_VOLUME_NUMBER = 1 << 6,   // the number of the volume only: the tag already on the screen is kept
-      DIRTY_PRESSURE    = 1 << 7,   // the pressure row (compact top) or the pressure of the steaming screen
+      DIRTY_PRESSURE    = 1 << 7,   // the pressure over the graph in live, or the one of the steaming screen
       DIRTY_ALL_VALUES  = DIRTY_VOLUME | DIRTY_TEMPERATURE | DIRTY_DURATION
     };
 
@@ -304,8 +303,7 @@ class ScreenController {
 
     bool settingsMode_ = false;         // see setSettingsMode()
     // The pressure (see showPressure())
-    bool live_ = false;                 // ...and draws its graph (compact_ is true too)
-    bool compact_ = false;              // something runs, with a transducer: the top of the screen is to be compact (see topWanted())
+    bool live_ = false;                 // an extraction runs, with a transducer: the top of the screen is to be its graph (see topWanted())
     bool pressurePresent_ = false;
     bool setpointShown_ = false;        // the number is the setpoint, not the measure
     float pressureShown_ = 0.0f;
@@ -313,16 +311,15 @@ class ScreenController {
     int16_t pressureKey_ = -2;          // the text shown: tenths of bar, -1 = "--", -2 = none
     uint32_t lastPressureAt_ = 0;
     static int16_t pressureKeyOf(float bar, bool valid);
-    void setCompact(bool compact, bool live);
+    void setLive(bool live);
 
     PressureGraph graph_;
 
     // The top of the main screen: ONE place, for one of these at a time. topWanted() says which one it should hold, topShown_ which one its
     // pixels are, showTop() goes from one to the other: a new occupant is a value here and a case in these two.
-    // "ERR" is none of them: it is a content of the temperature row (big or small), with the same icon and the same dot.
+    // "ERR" is none of them: it is a content of the temperature row, with the same icon and the same dot.
     enum Top : uint8_t {
       TOP_TEMPERATURE,    // the big temperature row, under the name of the profile in use
-      TOP_COMPACT,        // the pressure and the temperature in small rows, under that name
       TOP_LIVE,           // the graph of the extraction that runs, under one row: the pressure and the temperature replace the name
       TOP_GRAPH,          // the graph of a result, under that name
       TOP_PAST_COFFEE     // the graph of a past coffee, under its two lines: they replace the name

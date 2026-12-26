@@ -22,7 +22,7 @@
 #define FONT_NAME  (&FontName)    // the short names of the profiles: 0-9 A-Z a-z at their ASCII codes, '@' = space
 #define FONT_TOP_NAME (&FontTopName)   // the same codes and ';' = #, small: the name at the top of the main screen, the lines over a past coffee
 #define FONT_DROP  (&FontDrop)    // the level of the tank inside the drop ("100" = ":;;")
-#define FONT_MINI  (&FontMini)    // the pressure and temperature rows of an extraction (codes in Fonts.h)
+#define FONT_MINI  (&FontMini)    // a pressure and the degree sign beside it (codes in Fonts.h)
 
 // The text of putText(): a string of flash on the board (F("...")), a plain pointer in the tests on the PC
 #ifdef ARDUINO_STUB

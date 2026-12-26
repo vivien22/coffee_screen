@@ -354,7 +354,7 @@ void drawProfileName(const char *name, bool erase) {
 
 // The two lines over a past coffee and the name of the profile in use replace each other
 void drawTopName(const char *name, bool erase) {
-  static const TextZone ZONE = {TOP_ZONE_X, TOP_ZONE_Y, TOP_ZONE_WIDTH, COMPACT_ZONE_Y - TOP_ZONE_Y};
+  static const TextZone ZONE = {TOP_ZONE_X, TOP_ZONE_Y, TOP_ZONE_WIDTH, UNDER_NAME_Y - TOP_ZONE_Y};
   const uint16_t color = mixColors(COLOR_BG, COLOR_TEXT, TOP_NAME_LEVEL);
   char codes[12];
   nameCodes(name, codes, sizeof(codes));
@@ -555,11 +555,9 @@ void drawHeaterIndicator(bool visible, bool steaming) {
 }
 
 // ------------------------------------------------------------
-// The pressure transducer: the compact rows of an extraction and the pressure of the steaming screen (FontMini codes: '0'..'9', ':' point,
-// ';' minus, '<' '=' '>' = b a r, '?' = C, '@' degree sign, 'A' strut)
+// The pressure transducer: the row over the graph of an extraction and the pressure of the steaming screen (FontMini codes: '0'..'9', ':' point,
+// ';' minus, '<' '=' '>' = b a r, '@' degree sign, 'A' strut)
 
-static int16_t pressureRowEnd = 0;      // where the text of each row ended: what is left of a longer text is erased
-static int16_t temperatureRowEnd = 0;
 static int16_t steamPressureLeft = 0, steamPressureRight = 0;
 
 // The width of a text of FontMini (its advances)
@@ -571,7 +569,7 @@ static int16_t miniWidth(const char *codes) {
   return width;
 }
 
-// The text of a pressure: the strut, the number and "bar" (a gap of COMPACT_UNIT_GAP: spaces of 1 px are not in the font, the unit is
+// The text of a pressure: the strut, the number and "bar" (a gap of MINI_UNIT_GAP: spaces of 1 px are not in the font, the unit is
 // drawn by a second putText)
 static void pressureNumber(float bar, bool valid, char *text) {
   text[0] = 'A';
@@ -591,7 +589,6 @@ static void pressureNumber(float bar, bool valid, char *text) {
   text[length + 2] = 0;
 }
 
-// A row: the number from x (drawn over what is there, its rectangle painted), then its unit; what is left of a longer row is erased
 // The right edge of the ink of a text of FontMini drawn from x (putText() paints up to there; it can be left or right of the advance):
 // what follows is erased from there, so that no pixel of an older text stays between the ink and the advance
 static int16_t miniInkRight(int16_t x, const char *codes) {
@@ -605,84 +602,26 @@ static int16_t miniInkRight(int16_t x, const char *codes) {
   return right;
 }
 
-// A row: the number from x (drawn over what is there, its rectangle painted), then its unit; what is left of a longer row is erased
-static void drawMiniRow(int16_t x, int16_t baseline, const char *number, const char *unit, int16_t unitDx, int16_t &rowEnd) {
-  const int16_t top = baseline - COMPACT_ROW_TOP;
-  const int16_t numberEnd = x + miniWidth(number);
-  const int16_t numberInk = miniInkRight(x, number);
-  putText(FONT_MINI, x, baseline, COLOR_TEXT, reinterpret_cast<Text>(number));
-  int16_t end;
-  if (unitDx == 0) {   // "bar": after a gap (erased), the strut first so that its rectangle is the height of the row
-    char text[6] = {'A', 0};
-    strcat(text, unit);
-    const int16_t unitX = numberEnd + COMPACT_UNIT_GAP;
-    if (unitX > numberInk) {
-      eraseZone(numberInk, top, unitX - numberInk, COMPACT_ROW_HEIGHT);
-    }
-    putText(FONT_MINI, unitX, baseline, COLOR_TEXT, reinterpret_cast<Text>(text));
-    end = miniInkRight(unitX, text);
-  } else {             // the degree sign and the C, in a zone erased first
-    const int16_t cX = numberEnd + unitDx;
-    end = miniInkRight(cX, "?");
-    eraseZone(numberInk, top, end - numberInk, COMPACT_ROW_HEIGHT);
-    putText(FONT_MINI, numberEnd + COMPACT_DEGREE_DX, baseline - 12, COLOR_TEXT, F("@"));
-    putText(FONT_MINI, cX, baseline, COLOR_TEXT, F("?"));
-  }
-  if (end < rowEnd) {
-    eraseZone(end, top, rowEnd - end, COMPACT_ROW_HEIGHT);
-  }
-  rowEnd = end;
-}
-
 // Everything under the name of the profile, whatever the top of the screen holds there
 static void eraseTop() {
-  eraseZone(COMPACT_ZONE_X, COMPACT_ZONE_Y, COMPACT_ZONE_WIDTH, COMPACT_ZONE_HEIGHT);
-  // The graph of the result, wider than the rows (the place may hold it)
-  eraseZone(GRAPH_X, GRAPH_Y, COMPACT_ZONE_X - GRAPH_X, GRAPH_HEIGHT + GRAPH_DOT_REACH);
-  eraseZone(COMPACT_ZONE_X + COMPACT_ZONE_WIDTH, GRAPH_Y, GRAPH_X + GRAPH_WIDTH - COMPACT_ZONE_X - COMPACT_ZONE_WIDTH,
+  eraseZone(UNDER_NAME_X, UNDER_NAME_Y, UNDER_NAME_WIDTH, UNDER_NAME_HEIGHT);
+  // The graph, wider than that (the place may hold it)
+  eraseZone(GRAPH_X, GRAPH_Y, UNDER_NAME_X - GRAPH_X, GRAPH_HEIGHT + GRAPH_DOT_REACH);
+  eraseZone(UNDER_NAME_X + UNDER_NAME_WIDTH, GRAPH_Y, GRAPH_X + GRAPH_WIDTH - UNDER_NAME_X - UNDER_NAME_WIDTH,
             GRAPH_HEIGHT + GRAPH_DOT_REACH);
 }
 
-void drawCompactIcons(bool compact) {
+void drawTemperatureTop() {
   eraseTop();
-  temperatureField.valid = false;   // the temperature is drawn again in full (big or small)
-  pressureRowEnd = temperatureRowEnd = COMPACT_VALUE_X;
-  drawTopIcons(compact);
-}
-
-void drawCompactPressure(float bar, bool valid) {
-  char number[8];
-  pressureNumber(bar, valid, number);
-  drawMiniRow(COMPACT_VALUE_X, COMPACT_PRESSURE_BASELINE, number, "<=>", 0, pressureRowEnd);
-}
-
-void drawCompactTemperature(double celsius, bool error) {
-  char number[8] = {'A', 0};
-  if (error) {
-    strcat(number, ";;");
-  } else {
-    const uint16_t tenths = (uint16_t)((celsius < 0.0 ? 0.0 : celsius) * 10.0 + 0.5);
-    if (tenths < 1000) {
-      itoa(tenths / 10, number + 1, 10);
-      const uint8_t length = strlen(number);
-      number[length] = ':';
-      number[length + 1] = (char)('0' + tenths % 10);
-      number[length + 2] = 0;
-    } else {
-      itoa((tenths + 5) / 10, number + 1, 10);
-    }
-  }
-  drawMiniRow(COMPACT_VALUE_X, COMPACT_TEMPERATURE_BASELINE, number, 0, COMPACT_CELSIUS_DX, temperatureRowEnd);
-}
-
-void drawCompactHeaterIndicator(bool visible) {
-  putText(FONT_UNIT, COMPACT_DOT_X, COMPACT_DOT_Y, visible ? COLOR_TEXT : COLOR_BG, F("5"));   // the dot of FontUnit (see drawHeaterIndicator)
+  temperatureField.valid = false;   // the temperature is drawn again in full
+  drawThermometer();
 }
 
 // The row over the graph of an extraction that runs. What the temperature shows, in whole degrees: the caller gives each tenth, the text is
 // drawn when it changes
 static const int16_t LIVE_NOTHING = -2, LIVE_FAULT = -1;
 static int16_t liveDegrees = LIVE_NOTHING;
+static int16_t livePressureEnd = LIVE_PRESSURE_X;   // where the text of the pressure ended: what is left of a longer one is erased
 
 void eraseLiveRow() {
   eraseZone(LIVE_ZONE_X, LIVE_ZONE_Y, LIVE_ZONE_WIDTH, LIVE_ZONE_HEIGHT);
@@ -690,16 +629,30 @@ void eraseLiveRow() {
 
 void drawLiveTop() {
   eraseTop();
-  eraseZone(TOP_ZONE_X, TOP_ZONE_Y, TOP_ZONE_WIDTH, COMPACT_ZONE_Y - TOP_ZONE_Y);   // the name of the profile
+  eraseZone(TOP_ZONE_X, TOP_ZONE_Y, TOP_ZONE_WIDTH, UNDER_NAME_Y - TOP_ZONE_Y);   // the name of the profile
   eraseLiveRow();
-  pressureRowEnd = LIVE_PRESSURE_X;
+  livePressureEnd = LIVE_PRESSURE_X;
   liveDegrees = LIVE_NOTHING;
 }
 
 void drawLivePressure(float bar, bool valid) {
-  char number[8];
+  const int16_t top = LIVE_BASELINE - MINI_ROW_TOP;
+  char number[8], unit[] = "A<=>";   // the strut first in both: the rectangle painted is the height of the row
   pressureNumber(bar, valid, number);
-  drawMiniRow(LIVE_PRESSURE_X, LIVE_BASELINE, number, "<=>", 0, pressureRowEnd);
+  const int16_t numberInk = miniInkRight(LIVE_PRESSURE_X, number);
+  const int16_t unitX = LIVE_PRESSURE_X + miniWidth(number) + MINI_UNIT_GAP;
+  const int16_t end = miniInkRight(unitX, unit);
+
+  // Drawn over what is there: the number, the gap (erased), the unit; then what is left of a longer text is erased
+  putText(FONT_MINI, LIVE_PRESSURE_X, LIVE_BASELINE, COLOR_TEXT, reinterpret_cast<Text>(number));
+  if (unitX > numberInk) {
+    eraseZone(numberInk, top, unitX - numberInk, MINI_ROW_HEIGHT);
+  }
+  putText(FONT_MINI, unitX, LIVE_BASELINE, COLOR_TEXT, reinterpret_cast<Text>(unit));
+  if (end < livePressureEnd) {
+    eraseZone(end, top, livePressureEnd - end, MINI_ROW_HEIGHT);
+  }
+  livePressureEnd = end;
 }
 
 void drawLiveTemperature(double celsius, bool error) {
@@ -727,23 +680,23 @@ void drawLiveTemperature(double celsius, bool error) {
 }
 
 void drawSteamPressure(float bar, bool valid) {
-  const int16_t top = STEAM_PRESSURE_BASELINE - COMPACT_ROW_TOP;
+  const int16_t top = STEAM_PRESSURE_BASELINE - MINI_ROW_TOP;
   char number[8], unit[6] = {'A', '<', '=', '>', 0};
   pressureNumber(bar, valid, number);
   const int16_t numberWidth = miniWidth(number);
-  const int16_t width = numberWidth + COMPACT_UNIT_GAP + miniWidth(unit);
+  const int16_t width = numberWidth + MINI_UNIT_GAP + miniWidth(unit);
   const int16_t left = 120 - width / 2;
-  const int16_t unitX = left + numberWidth + COMPACT_UNIT_GAP;
+  const int16_t unitX = left + numberWidth + MINI_UNIT_GAP;
   const int16_t right = miniInkRight(unitX, unit);   // the strut of the number is at left: the ink goes from left to there
   // the old text is erased where the new one does not paint (its rectangles: the number, then the gap and the unit)
   if (steamPressureRight > steamPressureLeft) {
-    if (steamPressureLeft < left) eraseZone(steamPressureLeft, top, left - steamPressureLeft, COMPACT_ROW_HEIGHT);
-    if (steamPressureRight > right) eraseZone(right, top, steamPressureRight - right, COMPACT_ROW_HEIGHT);
+    if (steamPressureLeft < left) eraseZone(steamPressureLeft, top, left - steamPressureLeft, MINI_ROW_HEIGHT);
+    if (steamPressureRight > right) eraseZone(right, top, steamPressureRight - right, MINI_ROW_HEIGHT);
   }
   putText(FONT_MINI, left, STEAM_PRESSURE_BASELINE, COLOR_TEXT, reinterpret_cast<Text>(number));
   const int16_t numberInk = miniInkRight(left, number);
   if (unitX > numberInk) {
-    eraseZone(numberInk, top, unitX - numberInk, COMPACT_ROW_HEIGHT);
+    eraseZone(numberInk, top, unitX - numberInk, MINI_ROW_HEIGHT);
   }
   putText(FONT_MINI, unitX, STEAM_PRESSURE_BASELINE, COLOR_TEXT, reinterpret_cast<Text>(unit));
   steamPressureLeft = left;

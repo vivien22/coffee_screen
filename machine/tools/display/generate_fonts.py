@@ -228,7 +228,7 @@ def main():
     large_names, name_names = name_glyphs(name)
     # The same characters, small (12 px, validated by the user on a picture 2026-12-23): the name of the profile in use at the top of the main
     # screen, and the lines over a past coffee, with ';' = the '#' of its number. The tails are 3 rows at most: the next one belongs to the
-    # row under the name (COMPACT_ZONE_Y in Layout.h). Without a tail nothing is under the baseline.
+    # row under the name (UNDER_NAME_Y in Layout.h). Without a tail nothing is under the baseline.
     top_names, top_name_names = name_glyphs(top_name)
     top_names[ord(";") - 0x30] = glyph_from_font(top_name, "#")
     top_name_names[ord(";") - 0x30] = "';' = #"
@@ -238,7 +238,8 @@ def main():
     for g in top_names:
         cut_tail(g, 3)
 
-    # The two small rows of an extraction with the pressure transducer: "9.2 bar" and "92.4 C" in 16 px digits.
+    # A pressure, "9.2 bar" in 16 px digits: over the graph of an extraction, on the steaming screen. The C is drawn by nothing (it was the one of
+    # the small temperature row, removed on 2026-12-26).
     # '0'..'9', ':' = decimal point, ';' = minus, '<' = b, '=' = a, '>' = r, '?' = C, '@' = degree sign (centered on the cursor)
     minis = [glyph_from_font(mini, c) for c in "0123456789"]
     minis += [disc(3.4, 4, 4, 0, -4, 4), bar(8, 3, -9, 10)]

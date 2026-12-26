@@ -28,10 +28,7 @@ void drawProfileTitle(){calls.push_back("profileTitle");}
 void drawProfileDots(uint8_t,uint8_t){} void drawProfileNumber(int16_t,uint8_t,uint8_t,int8_t,uint8_t){}
 void eraseUnderGraph(){} void drawPressureGraph(const PressureCurve&,bool,uint16_t){} void drawPastCoffeeLines(uint8_t,const char*){}
 void drawLiveTop(){} void drawLivePressure(float,bool){} void drawLiveTemperature(double,bool){} void eraseLiveRow(){} void drawPressureGraphColumns(const PressureCurve&,int16_t,int16_t){}
-void drawCompactIcons(bool c){calls.push_back(c?"compact(1)":"compact(0)");}
-void drawCompactPressure(float b,bool v){char s[32];snprintf(s,sizeof s,"cpres(%.1f,%d)",b,v);calls.push_back(s);}
-void drawCompactTemperature(double c,bool e){char s[32];snprintf(s,sizeof s,"ctemp(%.1f,%d)",c,e);calls.push_back(s);}
-void drawCompactHeaterIndicator(bool v){calls.push_back(v?"cdot(1)":"cdot(0)");}
+void drawTemperatureTop(){calls.push_back("temptop");}
 void drawSteamPressure(float b,bool v){char s[40];snprintf(s,sizeof s,"spres(%.1f,%d)",b,v);calls.push_back(s);}
 const char* nm[]={"IDLE","PRE","WAIT","RUN","WARM","FLUSHING","FIN","ERR"};
 #define PUMP pins[4]

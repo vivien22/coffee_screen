@@ -403,7 +403,8 @@ back, as at the end of the 30 s, so the mode looks the same as from the rest scr
 screen changes: the last drops are still counted if they were, the journal, the curve and what is learned are the same, and CAL is offered.
 A turn to the left then recalls this coffee with its graph.
 
-A flush over the result shows its own rows, then the result comes back with its graph (not once the settings mode has ended it).
+A flush over the result: the graph goes at once and the temperature row fades in, for the time of the flush. Then the row fades out and the result
+comes back with its graph (not once the settings mode has ended it).
 
 ### The past coffees
 
@@ -1476,12 +1477,16 @@ A turn does nothing, and is not kept for later, in the pre-infusion, the wait, a
 pressure is only its ceiling), and in every other profile. A phase allows it with `"adjustable": true` in its JSON
 ([format](profiles/ARCHITECTURE.md)); only `flat.json` has it. Tests: `test_pressure_turn`, `test_phase_setpoint`, `test_machine`, `test_compact`, and `flat turned` in the trials of the simulator.
 
-While a flush or a warm up runs (not extractions: their pressure is not recorded, and the curve of the last extraction stays as it is), the top of the screen is **compact**: a gauge
-and "9.2 bar", then a small thermometer, the heater dot and "92.4 °C", in the font `FontMini`, icons on the axis of the clock and values
-at the x of the duration; the volume and the duration rows do not change. At rest the usual screen comes back. In the steaming mode
-and its cooldown the pressure is under the temperature (nothing there without a transducer). "--" when the pressure cannot be trusted. Redrawn at most every `PRESSURE_DISPLAY_MS` (200 ms).
+**During a flush and a warm up** nothing of the pressure is shown (asked by the user 2026-12-26): the temperature row stays exactly as at rest, with its
+icon, its tenth and its heater dot, under the name of the profile. Nothing of it is drawn again at their start or at their end.
 
-![warm up with the pressure](images/pressure-running.png) ![pressure fault](images/pressure-fault.png) ![steaming with the pressure](images/steaming-pressure.png) ![cooldown with the pressure](images/cooldown-pressure.png)
+![warm up](images/warming.png)
+
+In the steaming mode and its cooldown the pressure is under the temperature (nothing there without a transducer).
+
+"--" when the pressure cannot be trusted. Redrawn at most every `PRESSURE_DISPLAY_MS` (200 ms).
+
+![steaming with the pressure](images/steaming-pressure.png) ![cooldown with the pressure](images/cooldown-pressure.png)
 
 #### The journal with the pressure
 

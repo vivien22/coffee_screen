@@ -75,10 +75,7 @@ void eraseUnderGraph(){} void drawPressureGraph(const PressureCurve&c,bool,uint1
   calls.push_back(s);}
 // The two lines over the graph of a past coffee
 void drawPastCoffeeLines(uint8_t n,const char*p){char s[48];snprintf(s,sizeof s,"past(#%u %s)",n,p?p:"-");calls.push_back(s);}
-void drawCompactIcons(bool c){calls.push_back(c?"compact(1)":"compact(0)");}
-void drawCompactPressure(float b,bool v){char s[32];snprintf(s,sizeof s,"cpres(%.1f,%d)",b,v);calls.push_back(s);}
-void drawCompactTemperature(double c,bool e){char s[32];snprintf(s,sizeof s,"ctemp(%.1f,%d)",c,e);calls.push_back(s);}
-void drawCompactHeaterIndicator(bool v){calls.push_back(v?"cdot(1)":"cdot(0)");}
+void drawTemperatureTop(){calls.push_back("temptop");}
 void drawSteamPressure(float b,bool v){char s[40];snprintf(s,sizeof s,"spres(%.1f,%d)",b,v);calls.push_back(s);}
 
 #define PUMPON (pins[PIN_PUMP_RELAY]==1)
