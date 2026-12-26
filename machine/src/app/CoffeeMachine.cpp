@@ -139,7 +139,7 @@ void CoffeeMachine::updateControl(uint32_t now) {
   platformTrace(TRACE_EXTRACTION);
   {
     TaskScope task(TASK_EXTRACTION);
-    control_.updateWater(now);
+    control_.updateWater(now, !console_.sendingJournal());
   }
 }
 

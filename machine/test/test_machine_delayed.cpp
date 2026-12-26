@@ -132,7 +132,7 @@ struct TwoSides : Bench {
     const uint32_t now = millis();
     ui_.checkSettingsTimeout(now); ui_.checkPastCoffeeTimeout(now);
 
-    control_.updatePressure(now); control_.updateWater(now);
+    control_.updatePressure(now); control_.updateWater(now, true);
     control_.updateDimmer(now); control_.checkDimmerFault(); control_.checkSteamTimeout(now);
     const bool hasRead = control_.readPastCoffee(now);
     control_.updateStorage(now, !hasRead && !ui_.animating() && !control_.snapshotStale());

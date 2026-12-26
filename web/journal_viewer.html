@@ -287,6 +287,63 @@ function parseCurves(text) {
   return curves;
 }
 
+// ---- the fast curves of the bridge: a sample every 100 ms, as the machine printed them during the extraction, one text file per coffee
+// (GET /fast?n=, bridge/README.md): "S <ms> <in> <out> <bar> <g> <pump> <setpoint> <celsius> <heat>", "-" for a value that does not exist.
+// in and out: hundredths of ml since the start; bar: hundredths; g: tenths of g since the start; setpoint and celsius: tenths.
+// Made into the object of parseCurves(), on a grid of 100 ms: a missing sample is filled in a straight line between its neighbours, so that
+// no water is lost nor invented. null: no curve in that text.
+const FAST_MS = 100;
+function parseFast(text, n) {
+  const rows = [];   // [place on the grid, the eight values]
+  for (const raw of text.split(/\r?\n/)) {
+    const m = /^S (\d+)((?: (?:-?\d+|-)){8})$/.exec(raw);
+    if (!m) continue;
+    const k = Math.round(+m[1] / FAST_MS);
+    if (k > 0 && (!rows.length || k > rows[rows.length - 1][0])) rows.push([k, m[2].trim().split(" ").map((v) => (v === "-" ? null : +v))]);
+  }
+  if (!rows.length) return null;
+  // the values of one column at each place, up to the last one known; before the first one known: `start`, else that first one
+  const column = (c, start = null) => {
+    const out = [];
+    let k0 = 0, v0 = start;
+    for (const [k, values] of rows) {
+      const v = values[c];
+      if (v === null) continue;
+      if (v0 === null) v0 = v;
+      for (let i = k0 + 1; i <= k; i++) out.push(v0 + ((v - v0) * (i - k0)) / (k - k0));
+      k0 = k; v0 = v;
+    }
+    return out.length ? out : null;
+  };
+  const changes = (a, scale) => a.map((v, i) => (v - (i ? a[i - 1] : 0)) / scale);   // from "since the start" to "during each sample"
+  const count = rows[rows.length - 1][0];
+  const volume = (c) => { const a = column(c, 0) || [0]; while (a.length < count) a.push(a[a.length - 1]); return changes(a, 10); };
+  const scaled = (a, scale) => a && a.map((v) => v / scale);
+  const whole = (a) => a && a.map(Math.round);
+  const weight = column(3, 0), temp = column(6);
+  if (temp) for (const [k, values] of rows) if (values[6] === null && k <= temp.length) temp[k - 1] = null;
+  for (const [, values] of rows) values[5] ??= 0;   // no setpoint: 0, as in the curve of the journal
+  return { n, ms: FAST_MS, inn: volume(0), out: volume(1), pressure: scaled(column(2), 100), weight: weight && changes(weight, 1), pump: whole(column(4)),
+    setpoint: scaled(column(5), 10), temp: temp && temp.map((v) => (v === null ? null : v / 10)), heat: whole(column(7)) };
+}
+
+// Is this fast curve of the same coffee as the curve of the journal (its number comes back after 256 coffees)? It lasts as long as the
+// extraction (the journal's `dur`), not longer than the curve of the journal (unless that one is full, 90 s), and the same water has gone
+// through In and Out at every moment they share, within 3 ml.
+function sameCoffee(fast, c, entry) {
+  if (!fast || !c) return false;
+  const lasts = (fast.inn.length * fast.ms) / 1000, recorded = (c.inn.length * c.ms) / 1000;
+  if (lasts < Math.min(recorded, entry ? entry.dur : recorded) - 2 || (lasts > recorded + 2 && recorded < 90)) return false;
+  const per = Math.round(c.ms / fast.ms);
+  let dIn = 0, dOut = 0;   // tenths of ml
+  for (let i = 0; i < c.inn.length && (i + 1) * per <= fast.inn.length; i++) {
+    dIn += c.inn[i]; dOut += c.out[i];
+    for (let k = i * per; k < (i + 1) * per; k++) { dIn -= fast.inn[k]; dOut -= fast.out[k]; }
+    if (Math.abs(dIn) > 30 || Math.abs(dOut) > 30) return false;
+  }
+  return true;
+}
+
 // The water counted from the moment the pressure passes FROM_BAR, a trial (2026-12-13): on a trial only, nothing stops on it. What
 // enters before (filling the group and the puck) changes from one extraction to the next. water: In - Out of the samples after the one
 // that ends at FROM_BAR or more. grams: the highest weight of the curve (the cup may be lifted afterwards), null without the scale or
@@ -359,13 +416,15 @@ function waterChart(entries) {
 const STEPS = [1, 2, 3, 4, 5, 6, 8, 10, 12, 15, 20, 25, 30, 40, 50, 60, 80, 100, 120, 150, 200, 250, 300];
 function niceStep(v) { return STEPS.find((s) => s >= v) || Math.ceil(v / 100) * 100; }
 
-// the series of a curve: times (s), flows (ml/s) In and Out, and the volume Out (ml); smooth = mean of 3 samples
+// the series of a curve: times (s), flows (ml/s) In and Out, and the volume Out (ml). The flows are a mean over 1.5 s when smoothed, else over
+// 0.5 s at least (the volumes of a fast curve only move every 250 ms)
 function curveSeries(c, smooth) {
   const dt = c.ms / 1000, n = c.inn.length;
   const flow = (a) => a.map((v) => v / 10 / dt);
   let fin = flow(c.inn), fout = flow(c.out);
-  if (smooth) {
-    const mean = (a) => a.map((_, i) => { const lo = Math.max(0, i - 1), hi = Math.min(a.length - 1, i + 1); let s = 0; for (let k = lo; k <= hi; k++) s += a[k]; return s / (hi - lo + 1); });
+  const half = Math.round(((smooth ? 1.5 : 0.5) / dt - 1) / 2);   // samples on each side
+  if (half > 0) {
+    const mean = (a) => a.map((_, i) => { const lo = Math.max(0, i - half), hi = Math.min(a.length - 1, i + half); let s = 0; for (let k = lo; k <= hi; k++) s += a[k]; return s / (hi - lo + 1); });
     fin = mean(fin); fout = mean(fout);
   }
   // what goes towards the cup: what the pump sends less what comes back by the OPV (it also fills the puck at the start)
@@ -469,10 +528,38 @@ addEventListener("resize", () => {
   resizeTimer = setTimeout(drawChartsAgain, 200);
 });
 
+// The fast curves of the bridge for the journal shown: the numbers it lists, and those fetched
+let fast = { numbers: new Set(), curves: {} };
+
+// Only the page of the bridge asks (the page of the app is a file: it has no such route). A bridge without it, or a failure: nothing changes.
+async function fetchText(url) {
+  try {
+    const answer = await fetch(url, { cache: "no-store" });
+    return answer.ok ? await answer.text() : null;
+  } catch (e) { return null; }
+}
+async function readFastList() {
+  const mine = (fast = { numbers: new Set(), curves: {} });
+  const list = await fetchText("/fast");
+  if (list === null || fast !== mine) return;
+  for (const line of list.split("\n")) if (line) mine.numbers.add(parseInt(line, 10));
+  if (!$("chart-flow").hidden) showCurve();
+}
+async function readFastCurve(n) {
+  const mine = fast;
+  mine.numbers.delete(n);   // asked once
+  const text = await fetchText("/fast?n=" + n);
+  if (text === null) return;
+  mine.curves[n] = parseFast(text, n);
+  if (fast === mine && +$("curve-pick").value === n) showCurve();
+}
+
 function showCurve() {
-  const pick = $("curve-pick"), n = +pick.value, c = curves[n];
-  if (!c) return;
+  const pick = $("curve-pick"), n = +pick.value, coarse = curves[n];
+  if (!coarse) return;
   const entry = entriesNow.find((e) => e.n === n);
+  if (fast.numbers.has(n)) readFastCurve(n);   // drawn again when it comes
+  const c = sameCoffee(fast.curves[n], coarse, entry) ? fast.curves[n] : coarse;
   const out = flowChart(c, entry, $("curve-smooth").checked);
   $("flow").innerHTML = out.svg + '<div id="tip" hidden></div>';
   $("low-key").style.background = out.d.weight ? "var(--cup)" : "var(--out)";
@@ -485,11 +572,12 @@ function showCurve() {
   const weighed = d.weight && d.weight.length ? `, ${f1(d.weight[d.weight.length - 1])} g in the cup` : "";
   $("curve-note").textContent = `From the curve: ${f1(sumIn)} ml in, ${f1(sumOut)} ml out${weighed}, in flow up to ${peak.toFixed(1)} ml/s, ${d.n} samples of ${c.ms} ms.` +
     (entry ? ` The journal says ${f1(entry.inn)} ml in and ${f1(entry.out)} ml out (the curve goes on a little after the end).` : "");
-  const from = fromPressure(c);
+  const from = fromPressure(coarse);   // the figures of the table, whatever is drawn
   if (from) {
     $("curve-note").textContent += ` From ${FROM_BAR} bar: ${f1(from.water)} ml (in - out)` +
       (from.grams === null ? "." : `, ${f1(from.water - from.grams)} ml above the ${f1(from.grams)} g weighed.`);
   }
+  if (c !== coarse) $("curve-note").insertAdjacentHTML("beforeend", ` <a href="/fast?n=${n}">Its samples as text</a>`);
 }
 
 function curveHover(ev) {
@@ -574,7 +662,7 @@ function showError(text) { $("error").hidden = !text; $("error").textContent = t
 // while the machine does not answer
 function useAnswer(text, when, copy) {
   $("log").textContent = text.replace(/\r/g, "") || "(no answer)";
-  if (!/\bEND\b/.test(text)) {
+  if (!/^END\r?$/m.test(text)) {
     setStatus("no answer");
     showError("The machine did not answer. Is it the machine on this port (not the programmer or another board), and does it run the version with the serial console?");
     return;
@@ -594,7 +682,10 @@ const APP = window.AndroidSerial || null;
 const IN_PHONE_APP = APP !== null && location.protocol === "file:";   // the phone, not the page of the bridge, which has the same link (bridge_shim.js)
 let connected = false;
 function journalBusy() { showError(""); setStatus("reading..."); $("read").disabled = true; }
-function journalReceived(text, time, copy) { $("read").disabled = !connected; showError(""); useAnswer(text, new Date(time), copy); afterCommand(); }
+function journalReceived(text, time, copy) {
+  $("read").disabled = !connected; showError(""); useAnswer(text, new Date(time), copy); afterCommand();
+  if (APP && !IN_PHONE_APP) readFastList();   // read from the bridge
+}
 function journalFailed(message) { $("read").disabled = !connected; setStatus("cannot read"); showError(message); afterCommand(); }
 // A settings command refused because another one was going on waits for its end: the settings are read again (the tab open), or the
 // buttons come back
@@ -903,7 +994,7 @@ async function run() {
   $("read").disabled = true;
   setStatus("reading...");
   try {
-    const text = await ask("j", /\bEND\b/);
+    const text = await ask("j", /^END\r?$/m);
     useAnswer(text, new Date());
   } catch (e) {
     setStatus("cannot read");
@@ -1669,6 +1760,36 @@ function selfTest() {
   const wasSmooth = $("curve-smooth").checked;
   $("curve-smooth").checked = true; showCurve(); $("curve-smooth").checked = wasSmooth;
   if (!$("flow").innerHTML.includes("polyline")) fails.push("smooth chart");
+  // the fast curve: on a grid of 100 ms; the two missing samples lose no water, "-" is no value
+  const quick = parseFast("S 0 0 0 5 - 60 - 900 30\nS 100 20 0 10 - 60 - - 30\nS 400 110 30 40 -3 80 90 910 35\nS 500 110 30 50 2 80 90 910 35\nS END 6\n", 6);
+  const sum = (a) => a.reduce((x, v) => x + v, 0);
+  if (!quick || quick.ms !== 100 || quick.inn.length !== 5 || Math.abs(sum(quick.inn) - 11) > 1e-9 || Math.abs(sum(quick.out) - 3) > 1e-9 || Math.abs(quick.inn[1] - 3) > 1e-9) fails.push("fast volumes " + JSON.stringify(quick));
+  else {
+    if (Math.abs(quick.pressure[4] - 0.5) > 1e-9 || Math.abs(sum(quick.weight) - 2) > 1e-9 || quick.weight[4] !== 5 || quick.setpoint[0] !== 0 || quick.setpoint[4] !== 9 || quick.temp[0] !== null || quick.temp[4] !== 91 || quick.pump[1] !== 67) fails.push("fast values " + JSON.stringify(quick));
+  }
+  const bare = parseFast("S 100 20 0 - - 60 - - 30\n", 1);
+  if (!bare || bare.pressure !== null || bare.weight !== null || bare.temp !== null || parseFast("S END 6\nnot found\n", 6) !== null) fails.push("fast without values");
+  // the same coffee as the journal's curve (10 s): its water at every moment, its duration
+  const lines = (ms, perSample) => { let t = ""; for (let i = 1; i <= ms / 100; i++) t += `S ${i * 100} ${i * perSample} ${i * 2} 900 ${i} 100 90 900 50\n`; return t; };
+  const coarse = parseCurves(`CURVE #5 500 ms 20 | in ${Array(20).fill(10)} | out ${Array(20).fill(1)} | pressure ${Array(20).fill(90)}\n`)[5];
+  const of5 = { n: 5, dur: 10 };
+  if (!sameCoffee(parseFast(lines(10000, 20), 5), coarse, of5)) fails.push("same coffee");
+  if (sameCoffee(parseFast(lines(10000, 25), 5), coarse, of5) || sameCoffee(parseFast(lines(6000, 20), 5), coarse, of5) || sameCoffee(parseFast(lines(20000, 20), 5), coarse, of5) || sameCoffee(null, coarse, of5)) fails.push("another coffee");
+  // the smoothing is the same time: 1.5 s; without it the flows are over 0.5 s
+  const steps = { ms: 100, inn: Array.from({ length: 40 }, (_, i) => (i === 20 ? 15 : 0)), out: Array(40).fill(0) };
+  const spread = (smooth) => curveSeries(steps, smooth).fin.filter((v) => v > 0).length;
+  if (spread(true) !== 15 || spread(false) !== 5) fails.push("fast smoothing " + spread(true) + " " + spread(false));
+  // shown in place of the curve of the journal, whose figures stay in the table
+  showCurves([of5].map((x) => ({ ...e[0], ...x })), { 5: coarse });
+  allCurves = { 5: coarse }; show(e);
+  const tableBefore = $("rows").innerHTML;
+  fast = { numbers: new Set(), curves: { 5: parseFast(lines(10000, 20), 5) } };
+  showCurve(); show(e);
+  if (!$("curve-note").textContent.includes("samples of 100 ms") || !$("curve-note").querySelector('a[href="/fast?n=5"]') || $("rows").innerHTML !== tableBefore) fails.push("fast curve shown " + $("curve-note").textContent);
+  fast = { numbers: new Set(), curves: { 5: parseFast(lines(10000, 25), 5) } };
+  showCurve();
+  if (!$("curve-note").textContent.includes("samples of 500 ms") || $("curve-note").querySelector("a")) fails.push("fast curve of another coffee");
+  fast = { numbers: new Set(), curves: {} };
   // the filter: only the coffees that went to their end (TARGET, TIMER) in the table and the curves, whatever the other reasons
   const ended = (n, reason) => `#${n} ${reason}  ended in RUN  tgt 99 pre 0 wait 0 | 72 s | in 150.0 out 40.0 net 110.0 loss 35.0 cup 75.0 | delay 0.40 | 93 -> 92 C | profile Adaptive\n`;
   allEntries = parse(ended(10, "OVERPRESSURE") + ended(9, "DIMMER") + ended(8, "MAX_TIME") + ended(7, "NO_WATER") + ended(6, "TIMER")).concat(e);

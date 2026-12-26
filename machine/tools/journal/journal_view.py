@@ -59,6 +59,11 @@ def parse(text):
     return entries
 
 
+# A line of its own: the machine may say "S END 12" meanwhile (the samples of an extraction)
+def journal_ended(text):
+    return re.search(r"^END\r?$", text, re.M) is not None
+
+
 def read_port(port):
     try:
         import serial
@@ -71,10 +76,10 @@ def read_port(port):
     s.reset_input_buffer()
     s.write(b"j\n")   # the command of the serial console: the machine answers with the journal
     text, end = "", time.time() + 10
-    while time.time() < end and "END" not in text:
+    while time.time() < end and not journal_ended(text):
         text += s.read(400).decode(errors="replace")
     s.close()
-    if "END" not in text:
+    if not journal_ended(text):
         sys.exit("No answer from %s: is it the machine (not another program) on this port, and is the port closed in the other tools?" % port)
     return text
 

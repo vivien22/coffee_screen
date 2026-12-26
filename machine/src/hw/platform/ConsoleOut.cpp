@@ -17,7 +17,21 @@ static ConsoleDestination *destination = &usb;
 static bool mayWait = true;       // the budget in force: the one of "nothing runs" (else the short one of a pump that may run)
 static uint32_t waitedMs = 0;     // what the pass has spent waiting for room in the USB buffer
 static bool dropped = false;      // the budget is spent: what is printed is dropped, until the next pass (or an answer with more budget)
+static bool lineOpen = false;     // the last character written did not end a line
 static void (*beforeAnswer)() = nullptr;
+
+#ifdef ARDUINO_STUB
+static const char NEWLINE[] = "\n";
+#else
+static const char NEWLINE[] = "\r\n";
+#endif
+
+// The one place that writes. Never more than room(): the write cannot wait
+static void send(const char *text, size_t size) {
+  platformTrace(TRACE_USB_WRITE);
+  destination->write((const uint8_t *)text, size);
+  lineOpen = text[size - 1] != '\n';
+}
 
 void consoleSetDestination(ConsoleDestination *other) {
   destination = other != nullptr ? other : &usb;
@@ -65,8 +79,7 @@ void consolePrint(const char *text) {
         full = false;
       }
       const size_t size = (size_t)room < left ? (size_t)room : left;   // never more than fits: the write cannot wait
-      platformTrace(TRACE_USB_WRITE);
-      destination->write((const uint8_t *)text, size);
+      send(text, size);
       text += size;
       left -= size;
       continue;
@@ -89,23 +102,47 @@ void consolePrint(const char *text) {
 
 void consolePrintln(const char *text) {
   consolePrint(text);
-#ifdef ARDUINO_STUB
-  consolePrint("\n");
-#else
-  consolePrint("\r\n");
-#endif
+  consolePrint(NEWLINE);
 }
 
 size_t consoleWriteNow(const char *text, size_t size) {
   platformTrace(TRACE_USB_ROOM);
   const int room = destination->room();
-  if (room <= 0) {
+  if (room <= 0 || size == 0) {
     return 0;
   }
   const size_t now = (size_t)room < size ? (size_t)room : size;
-  platformTrace(TRACE_USB_WRITE);
-  destination->write((const uint8_t *)text, now);
+  send(text, now);
   return now;
+}
+
+bool consoleWriteLineNow(const char *line) {
+  if (dropped) {
+    return false;   // the reader of this pass has stalled: not asked again
+  }
+  const size_t newline = sizeof(NEWLINE) - 1;
+  const size_t length = strlen(line);
+  platformTrace(TRACE_USB_ROOM);
+  const bool fits = destination->room() >= (int)((lineOpen ? newline : 0) + length + newline);
+  if (fits) {
+    if (lineOpen) {
+      send(NEWLINE, newline);
+    }
+    send(line, length);
+    send(NEWLINE, newline);
+  }
+  platformTrace(TRACE_CONSOLE);
+  return fits;
+}
+
+void consolePrintWholeLine(const char *line) {
+  const uint32_t since = millis();
+  while (!dropped && !consoleWriteLineNow(line)) {
+    dropped = waitedMs + (uint32_t)(millis() - since) >= budgetMs();
+    consoleFlush();
+  }
+  waitedMs += (uint32_t)(millis() - since);
+  platformTrace(TRACE_CONSOLE);
 }
 
 void consoleFlush() {

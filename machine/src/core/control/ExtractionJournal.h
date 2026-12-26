@@ -1,6 +1,6 @@
 /*
   ExtractionJournal: what the journal of the last extractions (storage/Journal.h) gets from the AUTO extraction in progress: its line
-  and the curve of its flow In and Out (FlowRecorder).
+  and the curve of its flow In and Out (FlowRecorder). Over the same time, its samples printed on the console (LiveSamples).
 
   The curve is recorded from the push. Once the extraction is over and its volumes are final, the machine gives its line (capture()). It
   is written to the data flash by write(), which the machine (storage/StorageScheduler.h) calls only when a block operation (some milliseconds) can delay nothing:
@@ -13,6 +13,7 @@
 #include "../storage/Journal.h"
 #include "../storage/StorageScheduler.h"
 #include "FlowRecorder.h"
+#include "LiveSamples.h"
 
 class ExtractionJournal : public JournalWrites {
   public:
@@ -30,18 +31,25 @@ class ExtractionJournal : public JournalWrites {
     void forget();
 
     // Called on every pass: the flow In and Out (does nothing unless an extraction is recorded)
+    // consoleFree: the console is not sending the journal (LiveSamples.h)
     // weightG: the weight in the cup since the start, nullptr without one
     // bar: the pressure now, nullptr without the transducer
     // pumpLevel: the level of the pump now (%)
     // setpointBar: the setpoint of the pressure now, nullptr when no phase regulates it
     // celsius: the temperature shown, nullptr without a valid one; heaterPercent: the power asked of the heater
-    void record(uint32_t now, float inMl, float outMl, const float *weightG, const float *bar, uint8_t pumpLevel,
+    void record(uint32_t now, bool consoleFree, float inMl, float outMl, const float *weightG, const float *bar, uint8_t pumpLevel,
                 const float *setpointBar, const float *celsius, uint8_t heaterPercent) {
       recorder_.update(now, inMl, outMl, weightG, bar, pumpLevel, setpointBar, celsius, heaterPercent);
+      if (recorder_.recording()) {
+        samples_.update(now, consoleFree, inMl, outMl, weightG, bar, pumpLevel, setpointBar, celsius, heaterPercent);
+      }
     }
 
     // The extraction paused this long (no water): the curve goes on after it, without it
-    void skipCurve(uint32_t ms) { recorder_.skip(ms); }
+    void skipCurve(uint32_t ms) {
+      recorder_.skip(ms);
+      samples_.skip(ms);
+    }
 
     // The pressure of the extraction in progress or of the last one, and its setpoint, for the screen. Empty after one that is not journalled ("Manual",
     // "Time"): the buffer still holds the curve of an OLDER extraction then, which must not pass for this one.
@@ -89,16 +97,22 @@ class ExtractionJournal : public JournalWrites {
       return changed;
     }
 
+    // The line that ends the samples of the last extraction on the console, once: "S END <number of its line>" if it went to its end,
+    // "S DROP" otherwise. After consoleStart(): it may wait, on the budget of the pass.
+    void tellSamplesOver() override;
+
     bool curvePending() const override { return journal_.curvePending(); }
     bool stepCurve() override { return journal_.stepCurve() != Journal::CURVE_REFUSED; }
 
   private:
     Journal journal_;
     FlowRecorder recorder_;
+    LiveSamples samples_;
     JournalEntry entry_ = {};
     uint8_t tempStart_ = 0;
     bool waiting_ = false;        // an AUTO extraction was started and is not in the journal yet
     bool writePending_ = false;   // its line is made (entry_) and waits for write()
+    bool samplesOpen_ = false;    // the end of the samples of entry_ is not told yet (tellSamplesOver())
     bool changed_ = false;        // the journal changed since takeChanged()
     bool curveIsOfLast_ = false;  // the recorder holds the curve of the last extraction started (see pressureCurve())
     uint8_t sequence_ = 0;        // of the line written, for its curve

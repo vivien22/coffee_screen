@@ -8,7 +8,8 @@
     3. the pressure of the OPV ("c opv [count] save"), then its line "CAL OPV stored": said once it is in the flash (else an ERR line);
     4. the settings, SETTINGS_SAVE_DELAY_MS after the last change, so that a series of changes is written once;
     5. the pieces of the curve of the journal;
-    6. (no write) the line "NEWSHOT" for the bridge, which reads the journal again;
+    6. (no write) the end of the samples of an extraction ("S END <n>" / "S DROP"), then the line "NEWSHOT" for the bridge, which reads
+       the journal again;
     7. the cause of this start (BootLog.h), BOOT_LOG_WRITE_DELAY_MS after it.
 
   The journal and the learning are in control/, which storage/ does not include: they are seen through the two interfaces below.
@@ -34,6 +35,7 @@ class JournalWrites {
     virtual bool curvePending() const = 0;   // pieces of a curve wait for stepCurve()
     virtual bool stepCurve() = 0;
     virtual bool takeChanged() = 0;          // true once after the journal changed
+    virtual void tellSamplesOver() = 0;      // a part of the answer that tells it: the line that ends the samples of the extraction, once
   protected:
     ~JournalWrites() {}
 };

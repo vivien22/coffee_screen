@@ -54,6 +54,7 @@ void StorageScheduler::run(uint32_t now, bool quiet) {
     written = journal_.stepCurve();
   } else if (journal_.takeChanged()) {   // the line and its curve are in the flash: whoever keeps a copy reads them now
     consoleStart(true);
+    journal_.tellSamplesOver();
     consolePrintln("NEWSHOT");
   } else if (bootLogPending() && now >= BOOT_LOG_WRITE_DELAY_MS) {
     written = bootLogWrite();   // the cause of this start, once the board has run a while (BootLog.h)

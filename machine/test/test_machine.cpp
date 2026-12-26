@@ -887,7 +887,7 @@ static void dimmerFaultThenWater(PushEvent push){
 static void curveEndsWithItsLine(){
   memset(EEPROM.mem,0xFF,sizeof(EEPROM.mem));
   ExtractionJournal j; uint32_t now=0; static uint8_t flows[CURVE_BYTES]; uint16_t kept=0; JournalEntry e;
-  const auto record=[&](int samples){ for(int i=0;i<samples;i++){ now+=CURVE_SAMPLE_MS; j.record(now,40.0f,0.0f,nullptr,nullptr,0,nullptr,nullptr,10); } };
+  const auto record=[&](int samples){ for(int i=0;i<samples;i++){ now+=CURVE_SAMPLE_MS; j.record(now,true,40.0f,0.0f,nullptr,nullptr,0,nullptr,nullptr,10); } };
   const auto extraction=[&](int samples){ j.prepare(); j.start(now,93); record(samples);
     JournalEntry line={}; line.reason=END_USER; j.capture(line); record(30); j.write(); };
 
@@ -2146,7 +2146,7 @@ static void tare(){
   for(;passes<20 && !PUMPON;passes++){
     const bool before=extractionOf(m).isActive() || Serial.out.size()>0;
     pass();
-    startedInOnePass=!before && PUMPON && pins[PIN_VALVE_RELAY]==1 && extractionOf(m).pumpLevel()>0 && Serial.out=="TARE\n" && m.snapshot().active;
+    startedInOnePass=!before && PUMPON && pins[PIN_VALVE_RELAY]==1 && extractionOf(m).pumpLevel()>0 && said()=="TARE\n" && m.snapshot().active;
   }
   CHECK(startedInOnePass && passes<=(int)(PUSH_BUTTON_DEBOUNCE_MS/10)+2);   // (the passes before it: the debounce of the button)
   CHECK(extractionOf(m).state()==EXTRACTION_RUNNING && cupOf(m).startedWeighed() && scale.tareGrams()==120.0f);
@@ -3701,8 +3701,8 @@ static void heldFlowTold(float mostBar,float net,const char*line){
     flowOf(m).in+=(net+1.8f)*0.02f; flowOf(m).out+=1.8f*0.02f; flowOf(m).rate=(net+1.8f)*60; flowOf(m).outRate=1.8f*60;   // 1.8 ml/s back through the OPV
     pressureWindows(m,min((t-t0)/1000.0f,mostBar),1);
   }
-  CHECK(m.snapshot().active && Serial.out==line);
-  if(Serial.out!=line) printf("said: %s",Serial.out.c_str());
+  CHECK(m.snapshot().active && said()==line);
+  if(said()!=line) printf("said: %s",said().c_str());
   Serial.out.clear(); stubPressureCount=0;
   printf("the flow held is told once: ok\n");
 }

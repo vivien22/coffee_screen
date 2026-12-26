@@ -62,6 +62,15 @@ void consolePrint(const char *text);
 void consolePrintln(const char *text);
 
 // For a text sent over many passes (the journal): what the destination takes at once. It never waits, so it neither draws on the budget
-// of the pass nor is dropped when that one is spent. Returns the bytes written, 0 when there is no room now. consoleFlush() sends them, does not wait.
+// of the pass nor is dropped when that one is spent. Returns the bytes written, 0 when there is no room now.
 size_t consoleWriteNow(const char *text, size_t size);
+
+// A line of its own (its newline is added), whole or not at all: never the start of one. If a text that was dropped left its line open,
+// that one is ended first. NOT to be called while the journal is sent piece by piece, unless consoleStart() has ended its line.
+//   Now: no wait, no budget. false: no room at this moment (or the budget of the pass is spent), nothing is written.
+//   consolePrintWholeLine(): a part of an answer, it waits for the room on the budget of the pass.
+bool consoleWriteLineNow(const char *line);
+void consolePrintWholeLine(const char *line);
+
+// Sends what consoleWriteNow() left in the buffer, does not wait
 void consoleFlush();

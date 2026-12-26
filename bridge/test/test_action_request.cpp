@@ -34,7 +34,7 @@ int main() {
       {"handleSend", ACTION},     {"handleCommand", ACTION}, {"handleTare", ACTION},
       {"handleUpdate", PASSWORD}, {"handleApp", PASSWORD},   {"handleUpdateCancel", PASSWORD},
       {"handlePage", READS},      {"handleStatus", READS},   {"handleJournal", READS},     {"handleConsole", READS},
-      {"handleState", READS},     {"handleLog", READS},      {"handleMemory", READS},      {"handleAppDownload", READS}};
+      {"handleState", READS},     {"handleLog", READS},      {"handleMemory", READS},      {"handleAppDownload", READS}, {"handleFast", READS}};
   size_t routes = 0;
   for (size_t at = 0; (at = source.find("web.on(", at)) != std::string::npos; at++) {
     const std::string route = source.substr(at, source.find(';', at) - at);

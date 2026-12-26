@@ -551,6 +551,25 @@ alternate: the journal goes on in one, the screen draws in the next (`CoffeeMach
 answer to `p`, a TARE) first ends the journal line being written, then the journal goes on. A host that reads nothing for 2 s drops the
 rest of the journal.
 
+**The samples of an extraction** (`src/core/control/LiveSamples.h`, 2026-12-26). Without being asked, the machine prints its measures every
+100 ms (`LIVE_SAMPLE_MS`) while an extraction that goes to the journal runs, for the bridge to keep; the R4 keeps nothing of them. They cover the
+span of the [flow curves](#the-journal-of-the-last-extractions): from the push to the end of the drops, 90 s at most, nothing during a pause. One line each, whole numbers:
+
+```
+S <ms> <in> <out> <bar> <g> <pump> <setpoint> <celsius> <heat>
+S 12300 5210 1874 902 184 85 90 931 40
+```
+
+`ms`: since the start, without the pauses (`S 0 ` = a new extraction); `in`, `out`: the water since the start, hundredths of ml (the sensors are
+read every 250 ms, `FLOW_UPDATE_MS`: these two move by steps); `bar`: hundredths of bar; `g`: the weight in the cup since the start, tenths of g, may be
+negative; `pump` and `heat`: %; `setpoint`: of the pressure, tenths of bar; `celsius`: tenths of a degree. `-` for a value that does not exist (no recent weight,
+no transducer, no phase that regulates the pressure, no valid temperature).
+
+A sample NEVER waits for the reader: the line goes out whole if the USB buffer has room for it, else it is lost and the `ms` of the next one jump.
+None is sent while the journal is (the first one, `S 0`, can be lost like any other). Once the line of the journal and its curve are written, just before `NEWSHOT`:
+`S END <n>` (`n`: the number of the coffee in the journal) if it went to its end (`TARGET` or `TIMER`), `S DROP` for any other. When the next
+extraction starts before that, the line comes at the start, before its `S 0`. These two may wait, on the budget of the pass, and go out whole or not at all.
+
 **The simplest way: double-click `web/read_journal.bat`** (at the root of the repository, or open `web/journal_viewer.html` in Chrome or Edge). The page reads the USB serial
 port itself (Web Serial API), sends `j`, and draws the journal: the water of each extraction,
 the **flow curves** (below), a table, and the text the machine sent. The first time it asks which port is the machine (then it remembers: the next time the journal is read
@@ -1765,6 +1784,7 @@ src/
       PastCoffees            the past coffees shown again at rest: the list, the one chosen, its readings of the data flash, one per pass
       JournalLines           the two places that make a line of the journal (extraction end, overpressure stop), pure functions
       FlowRecorder           the curve of the flow In and Out of an extraction
+      LiveSamples            the measures of an extraction printed on the console every 100 ms, for the bridge
       PuckResistance.h       the end of an "Auto" pre-infusion: the puck resists (pure logic)
     volume/
       Volume                 where the water of an extraction is counted (the interface the sequencer asks)
