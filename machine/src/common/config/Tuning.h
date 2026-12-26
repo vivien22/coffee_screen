@@ -218,6 +218,8 @@
 // It stops with the extraction, once its values are final (a few seconds after the stop of the pump).
 #define CURVE_SAMPLE_MS              500UL
 #define CURVE_SAMPLES                180
+// The same measures, printed on the console during the extraction for the bridge (control/LiveSamples.h): one line every LIVE_SAMPLE_MS
+#define LIVE_SAMPLE_MS               100UL
 // The past coffees shown again at rest (asked by the user 2026-12-23): an extraction shorter than this is no coffee to look at (a false
 // start, a push by mistake), it is not in their list. Nor is one that did not go to its end (storage/Journal.h, wentToItsEnd())
 #define PAST_COFFEE_MIN_SECONDS      10

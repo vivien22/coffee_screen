@@ -72,7 +72,7 @@ Three regulations (`pump/`, `boiler/`, `volume/`) do not know each other, and ne
 | `learning_` | `control/ShotLearning` | stop delays, barloss, first drop: learned per profile, outside the settings |
 | `modes_` | `control/MachineModes` | steaming, cooldown (`boiler/BoilerCooldown`), standby, time of the last action; tells the heater whether it may heat |
 | `calibration_` | `pump/PressureCalibration` | the steps of the console line `c` |
-| `journal_` | `control/ExtractionJournal` | the line and the curve of the extraction (`FlowRecorder`, `storage/Journal`) |
+| `journal_` | `control/ExtractionJournal` | the line and the curve of the extraction (`FlowRecorder`, `storage/Journal`), its samples on the console (`LiveSamples`) |
 | `store_`, `storage_` | `storage/SettingsStore`, `StorageScheduler` | where the settings are kept; the writes that can wait |
 | `settings_` | `model/Settings` | the settings IN FORCE |
 | `snapshot_` | `model/MachineSnapshot` | the one instance of the snapshot |
@@ -199,7 +199,7 @@ the sensors started under it (ending with the first snapshot), the first screen.
 3. **The data flash.** A block operation erases and programs 1 KB and the loop waits (~50 ms):
    - ONE block operation per pass at most for the writes that can wait (`StorageScheduler::run()`), in this order: journal line,
      learned values (all that wait, in one operation), pressure of the OPV (`c opv [count] save`), settings (`SETTINGS_SAVE_DELAY_MS`
-     after the last change), pieces of the curve, then the line `NEWSHOT` (no write), then the boot log (`BOOT_LOG_WRITE_DELAY_MS`
+     after the last change), pieces of the curve, then the lines `S END` / `S DROP` and `NEWSHOT` (no write), then the boot log (`BOOT_LOG_WRITE_DELAY_MS`
      after the start);
    - NONE while the pump may have to stop: `MachineControl::flashQuiet()` (no extraction, flush, warm up, paused extraction,
      cooldown or calibration);
@@ -390,7 +390,7 @@ returns at once (accepted / refused, saved / not saved, the zero of the transduc
   - **OPEN 5, decided by the owner 2026-12-24:** no upload (firmware of the ESP32, APK) starts during an extraction, and an upload in
     progress is DROPPED when the start button is pushed: it can be sent again, and the start is immediate (invariant 5).
 - **The lines the machine says by itself need a destination** other than the USB, since the scale and the page are in the same
-  firmware: `TARE` (`MachineControl::askTare()`), the lines of a calibration (`updateCalibration()`, `stopCalibration()`), `NEWSHOT` and
+  firmware: `TARE` (`MachineControl::askTare()`), the lines of a calibration (`updateCalibration()`, `stopCalibration()`), the samples `S ...` (`LiveSamples`, `ExtractionJournal::tellSamplesOver()`), `NEWSHOT` and
   `CAL OPV stored` (`StorageScheduler::run()`).
 - **The control keeps its own snapshot and publishes a copy.** It reads the one of the pass before in `updateExtraction()`,
   `snapshotStale()`, `busy()`, `readPastCoffee()` and `takePressureCurve()`.

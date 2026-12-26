@@ -74,10 +74,10 @@ void MachineControl::updatePressure(uint32_t now) {
 
 // The extraction and the cooldown of the boiler (not in the steaming mode: no extraction), then the calibration of
 // the pressure and the valve by hand.
-void MachineControl::updateWater(uint32_t now) {
+void MachineControl::updateWater(uint32_t now, bool consoleFree) {
   extraction_.setPressure(pressure_.bar(), pressure_.rate(), pressure_.valid());   // the regulation of the pump and the pressure targets
   if (!modes_.steaming()) {
-    updateExtraction(now);
+    updateExtraction(now, consoleFree);
     modes_.updateCooldown(now);
   }
   updateCalibration(now);
@@ -151,7 +151,7 @@ void MachineControl::notePumpPass(uint32_t startedAtUs) {
 }
 
 // In updateWater(): the extraction (phases, volume, safeties) and what follows from it.
-void MachineControl::updateExtraction(uint32_t now) {
+void MachineControl::updateExtraction(uint32_t now, bool consoleFree) {
   extraction_.update(now, settings_.volume);
   tellHeldFlow();
   float cupGrams = 0.0f;
@@ -166,7 +166,7 @@ void MachineControl::updateExtraction(uint32_t now) {
   if (!extraction_.paused() && !endedInPause) {
     const float setpointBar = extraction_.pressureSetpoint(now);   // 0 outside a phase that regulates the pressure
     const float celsius = shownCelsius();
-    journal_.record(now, extraction_.liveInMl(), extraction_.liveOutMl(), haveWeight ? &cupGrams : nullptr,
+    journal_.record(now, consoleFree, extraction_.liveInMl(), extraction_.liveOutMl(), haveWeight ? &cupGrams : nullptr,
                     pressure_.present() ? &bar : nullptr, extraction_.pumpLevel(), setpointBar > 0.0f ? &setpointBar : nullptr,
                     temperature_.isValid() ? &celsius : nullptr, heater_.dutyPercent());
   }

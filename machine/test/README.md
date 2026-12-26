@@ -20,7 +20,7 @@ stubs.
 `test_machine_r4.cpp` holds the scenarios that check a mechanism of the Nano R4 (one loop, its times, the blocks of its data flash):
 they go with the R4 at the ESP32 port. What the machine must do on any board is in `test_machine.cpp`. `test_machine_delayed.cpp`
 puts the control and the interface some passes apart, as two tasks will be: the usual sequences end the same, the hurried gestures that
-do not are written there. The three start with `test/stubs/MachineRig.h`: the machine, a screen that logs what is drawn, the helpers.
+do not are written there. `test_machine_samples.cpp` follows the samples of an extraction on the console. They start with `test/stubs/MachineRig.h`: the machine, a screen that logs what is drawn, the helpers.
 
 ## How a test reaches the firmware
 

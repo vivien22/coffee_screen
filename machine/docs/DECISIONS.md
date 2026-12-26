@@ -667,6 +667,11 @@ entries: add the new one and mark the old one superseded.
   `coffee-screen.local` or a numeric address. ANY numeric address: rebinding needs a name, and the user is never locked out by an address that has
   changed. No `Host` at all is accepted: no browser does that. The names made by a router (`coffee-screen.home`) are refused: nothing here uses them,
   and some of these endings can be bought.
+- **2026-12-26, asked by the owner.** 10 samples per second of each extraction, kept by the bridge, 10 coffees at most: the R4 prints one line
+  every 100 ms (`S ...`, `control/LiveSamples`) and keeps nothing. Choices of the assistant: a sample that finds no room in the USB buffer, or the
+  journal being sent, is lost, never sent later; its `ms` is the real time of the pass, not the one of a grid (a pass that draws is late by some tens
+  of ms, and a flow is computed from them); same span and same conditions as the 500 ms curve; `S END <n>` / `S DROP` go out with `NEWSHOT`, at
+  rest, on the budget of the pass, whole or not at all (a number cut in two would name another coffee).
 
 ## 8. Boiler regulation
 

@@ -109,7 +109,9 @@ class MachineControl : public MachineRequests, public ConsoleRequests, private M
     void scaleBatteryArrived(uint8_t percent, uint32_t at);   // its battery: the scale has just connected
 
     void updatePressure(uint32_t now);   // the transducer, filtered, and the overpressure safety
-    void updateWater(uint32_t now);      // what drives the pump and the valve: the extraction, the cooldown, the calibration, the valve by hand
+    // What drives the pump and the valve: the extraction, the cooldown, the calibration, the valve by hand. consoleFree: the console is not
+    // sending the journal, the samples of the extraction may be printed (LiveSamples.h)
+    void updateWater(uint32_t now, bool consoleFree);
 
     bool pumpOn() const { return extraction_.pumpLevel() > 0; }
     void updateDimmer(uint32_t now);     // the level of the extraction to the dimmer (drivers/PumpDimmer.h); at rest, the water of the tank
@@ -156,7 +158,7 @@ class MachineControl : public MachineRequests, public ConsoleRequests, private M
     void checkPressure(uint32_t now);   // the overpressure safety: stops everything for good, journalled
     void calibrateByWeight();     // the scale weighed the cup: the loss (or barloss: learning_) is corrected with the weight, no CAL offered
     void takePressureCurve(bool justStopped);   // (in takeSnapshot())
-    void updateExtraction(uint32_t now);   // (in updateWater(), not in the steaming mode)
+    void updateExtraction(uint32_t now, bool consoleFree);   // (in updateWater(), not in the steaming mode)
     void saveSettings();       // the settings in force are to be saved (written SETTINGS_SAVE_DELAY_MS after the last change) and the setpoint is applied
     bool tankEmpty() override;   // (MachineModesHost) the sensor of the tank reads 0 %: nothing that needs water starts
     bool saveSettingsNow();    // the same, written at once (before an extraction starts)

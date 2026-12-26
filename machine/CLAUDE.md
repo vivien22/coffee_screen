@@ -110,8 +110,9 @@ dated notes, no history here.
 
 - Console text goes through `platform/ConsoleOut` (`consoleStart()`, `consolePrint()`): do NOT use `Serial.print` for the console.
 - The wait for a slow reader is a budget of the PASS (`CONSOLE_PASS_IDLE_MS` / `CONSOLE_PASS_BUSY_MS`): do not add a wait of its own
-  to an answer; the console does not feed the watchdog.
-- The format of the lines (`j`, `s`, `v`, `TARE`, `NEWSHOT`, `VERSION <v>` and `COFFEE_VERSION=<v>` in the image) is read by the
+  to an answer; the console does not feed the watchdog. What is printed by itself while the pump runs does not wait at all
+  (`consoleWriteLineNow()`: a whole line or nothing), and never while the journal is sent.
+- The format of the lines (`j`, `s`, `v`, `TARE`, `NEWSHOT`, the samples `S ...`, `VERSION <v>` and `COFFEE_VERSION=<v>` in the image) is read by the
   bridge, the journal page (`../web/journal_viewer.html`) and the app: change every side in the same commit. A change of the `j` or
   `s` answers or of the page needs the app rebuilt (`./gradlew assembleDebug` in `../app`, `JAVA_HOME` = the `jbr` of Android
   Studio); a debug APK built elsewhere needs the app uninstalled first.
