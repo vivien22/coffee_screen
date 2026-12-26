@@ -3,7 +3,8 @@
   keeps them (its curves are finer than the one of the journal). Nothing is kept here: a line is sent when it is due or never.
 
     S <ms> <in> <out> <bar> <g> <pump> <setpoint> <celsius> <heat>      e.g. "S 12300 5210 1874 902 184 85 90 931 40"
-      ms        since the start of the extraction, without its pauses; 0 for the first sample, whenever it is taken: a new extraction
+      ms        since the start of the extraction, without its pauses; 0 for the first sample, whenever it is due: a new extraction.
+                It is lost like any other if the console is busy
       in, out   the water that went through each sensor since the start, hundredths of ml (the sensors are read every FLOW_UPDATE_MS)
       bar       hundredths of bar
       g         the weight in the cup since the start, tenths of g, may be negative
