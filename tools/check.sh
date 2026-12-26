@@ -6,9 +6,10 @@
 #                                      bridge: host tests and build
 #   sh tools/check.sh app              the same, then the Android app is built
 #   sh tools/check.sh versions         only what runs (asked to the bridge) against what this tree builds, for the R4 and the bridge
-#   sh tools/check.sh deploy [parts] [force]   the checks and the app, then every part whose running version differs from the one built here:
-#                                      r4 (flashed by the bridge), bridge (OTA), app (sent to the
-#                                      bridge, the app offers it; also installed by adb if a phone is there). [parts] limits it, e.g. "deploy bridge app".
+#   sh tools/check.sh deploy [parts] [force]   the checks, then every part whose running version differs from the one built here:
+#                                      r4 (flashed by the bridge), bridge (OTA), app (built, then sent to the
+#                                      bridge, the app offers it; also installed by adb if a phone is there). [parts] limits it, e.g. "deploy r4 bridge"
+#                                      (the app is then not even built); any other word is refused.
 #                                      A build with uncommitted changes (+dirty) always counts as different. "force", anywhere after
 #                                      deploy, writes what is named even if the version is the same.
 #                                      Machine off: the R4 is written later by the bridge (line WAIT, exit status 2 instead of 0)
@@ -77,6 +78,24 @@ versions() {
 }
 
 if [ "$1" = versions ]; then versions; exit 0; fi
+
+# the words after "deploy", read before the checks: a typo would deploy nothing, and the app is only built if it is wanted
+# "force": write even what runs the same version, because what a firmware is built from can change without moving the version
+# (wifi_secrets.h is ignored by git)
+mode=$1
+force=; parts=
+if [ "$mode" = deploy ]; then
+  shift
+  for word in "$@"; do
+    case "$word" in
+      force) force=1 ;;
+      r4|bridge|app) parts="$parts $word" ;;
+      *) echo "FAIL deploy: unknown word '$word' (r4, bridge, app, force)"; exit 1 ;;
+    esac
+  done
+  parts=${parts:-r4 bridge app}
+fi
+wants() { case " $parts " in *" $1 "*) return 0 ;; esac; return 1; }
 
 # ==== the checks. Each step is a function that reports in one or two lines; they run as five jobs at the same time (the steps that
 # would disturb each other are in the same job, one after the other) and the lines are shown at the end, in the order of the steps.
@@ -198,26 +217,19 @@ for job in $job1 $job2 $job3 $job4 $job5; do wait $job || status=1; done
 cat "$LOG/step1.out" "$LOG/step2.out" "$LOG/step3.out" "$LOG/step4.out" "$LOG/step6.out" "$LOG/step5.out"
 
 cd "$ROOT" || exit 1
-[ "$1" = app ] || [ "$1" = deploy ] || exit $status
+[ "$mode" = app ] || [ "$mode" = deploy ] || exit $status
 [ $status = 0 ] || { echo "not going further: fix the failures first"; exit 1; }
 
-# 5. the Android app (the page is copied into it by the build)
-if (cd app && JAVA_HOME="$JBR" ./gradlew assembleDebug --no-daemon ${JBR:+"-Dorg.gradle.java.home=$JBR"} -q >"$LOG/app.log" 2>&1); then
-  echo "ok   app built"
-else
-  fail "app" "$LOG/app.log" "error|FAIL|e: " 20; exit 1
+# 5. the Android app (the page is copied into it by the build), before anything is written: a failure stops here
+if [ "$mode" = app ] || wants app; then
+  if (cd app && JAVA_HOME="$JBR" ./gradlew assembleDebug --no-daemon ${JBR:+"-Dorg.gradle.java.home=$JBR"} -q >"$LOG/app.log" 2>&1); then
+    echo "ok   app built"
+  else
+    fail "app" "$LOG/app.log" "error|FAIL|e: " 20; exit 1
+  fi
 fi
 
-[ "$1" = deploy ] || exit 0
-shift
-# "force": write even what runs the same version, because what a firmware is built from can change without moving the version
-# (wifi_secrets.h is ignored by git)
-force=; parts=
-for word in "$@"; do
-  if [ "$word" = force ]; then force=1; else parts="$parts $word"; fi
-done
-parts=${parts:-r4 bridge app}
-wants() { case " $parts " in *" $1 "*) return 0 ;; esac; return 1; }
+[ "$mode" = deploy ] || exit 0
 s=$(state)
 
 # 6. the R4 over Wi-Fi through the bridge, if it does not run this version (the OTA password is in the bridge's wifi_secrets.h).
