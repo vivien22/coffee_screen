@@ -662,7 +662,7 @@ function showError(text) { $("error").hidden = !text; $("error").textContent = t
 // while the machine does not answer
 function useAnswer(text, when, copy) {
   $("log").textContent = text.replace(/\r/g, "") || "(no answer)";
-  if (!/\bEND\b/.test(text)) {
+  if (!/^END\r?$/m.test(text)) {
     setStatus("no answer");
     showError("The machine did not answer. Is it the machine on this port (not the programmer or another board), and does it run the version with the serial console?");
     return;
@@ -994,7 +994,7 @@ async function run() {
   $("read").disabled = true;
   setStatus("reading...");
   try {
-    const text = await ask("j", /\bEND\b/);
+    const text = await ask("j", /^END\r?$/m);
     useAnswer(text, new Date());
   } catch (e) {
     setStatus("cannot read");
