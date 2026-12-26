@@ -1,32 +1,60 @@
 #!/bin/sh
 # Host tests (no board, no Bluetooth needed): ./test/run.sh
-set -e
-cd "$(dirname "$0")/.."
-B=${TMPDIR:-/tmp}/timemore_dot_test
-mkdir -p "$B"
-g++ -std=c++11 -Wall -Wextra -Ilib/TimemoreDot/src test/test_protocol.cpp lib/TimemoreDot/src/TimemoreDotProtocol.cpp -o "$B/test_protocol"
-"$B/test_protocol"
-g++ -std=c++11 -Wall -Wextra -Ilib/UsbCdcHost/src test/test_cdc.cpp lib/UsbCdcHost/src/CdcDescriptor.cpp -o "$B/test_cdc"
-"$B/test_cdc"
-g++ -std=c++11 -Wall -Wextra -Ilib/UsbCdcHost/src test/test_dfu.cpp lib/UsbCdcHost/src/DfuProtocol.cpp -o "$B/test_dfu"
-"$B/test_dfu"
-g++ -std=c++11 -Wall -Wextra -Ilib/EventLog/src test/test_eventlog.cpp lib/EventLog/src/EventLog.cpp -o "$B/test_eventlog"
-"$B/test_eventlog"
-g++ -std=c++11 -Wall -Wextra -Isrc/bridge test/test_action_request.cpp -o "$B/test_action_request"
-"$B/test_action_request"
-g++ -std=c++11 -Wall -Wextra -Isrc/bridge test/test_host_name.cpp -o "$B/test_host_name"
-"$B/test_host_name"
-g++ -std=c++11 -Wall -Wextra -Isrc/bridge test/test_command_kind.cpp -o "$B/test_command_kind"
-"$B/test_command_kind"
-g++ -std=c++11 -Wall -Wextra -Isrc/bridge test/test_journal_reads.cpp -o "$B/test_journal_reads"
-"$B/test_journal_reads"
-g++ -std=c++11 -Wall -Wextra -Isrc/bridge test/test_loop_watch.cpp -o "$B/test_loop_watch"
-"$B/test_loop_watch"
-g++ -std=c++11 -Wall -Wextra -Isrc/bridge test/test_list_answer.cpp -o "$B/test_list_answer"
-"$B/test_list_answer"
-g++ -std=c++11 -Wall -Wextra -Isrc/bridge test/test_sample_split.cpp -o "$B/test_sample_split"
-"$B/test_sample_split"
-g++ -std=c++11 -Wall -Wextra -Isrc/bridge test/test_fast_curve.cpp -o "$B/test_fast_curve"
-"$B/test_fast_curve"
-g++ -std=c++11 -Wall -Wextra -Isrc/bridge test/test_fast_files.cpp -o "$B/test_fast_files"
-"$B/test_fast_files"
+#   JOBS=4 ./test/run.sh   at most 4 tests built and run at the same time (default: one per processor thread)
+cd "$(dirname "$0")/.." || exit 1
+# a build folder per worktree (two of them may share $TMPDIR), emptied: nothing of the last run can pass for this one
+TREE=$(pwd -P | cksum); TREE=${TREE%% *}
+B=${TMPDIR:-/tmp}/timemore_dot_test_$TREE
+rm -rf "$B"
+mkdir -p "$B" || exit 1
+# with ccache (if it is installed), what did not change since the last run is not compiled again
+CXX=g++
+command -v ccache >/dev/null 2>&1 && CXX="ccache g++"
+JOBS=${JOBS:-$(nproc 2>/dev/null || echo 4)}
+
+# one test: its own file and the sources it needs, each compiled apart (ccache does not keep a build that also links), then run
+one_test() {   # test, include folder, other sources
+  name=$1; inc=$2; shift 2
+  for s in "test/$name.cpp" "$@"; do
+    o=${s##*/}
+    $CXX -std=c++11 -Wall -Wextra -I"$inc" -c "$s" -o "$B/$name-${o%.cpp}.o" || { echo "$name: BUILD FAILED"; return 1; }
+  done
+  g++ "$B/$name"-*.o -o "$B/$name" || { echo "$name: BUILD FAILED"; return 1; }
+  "$B/$name"
+}
+
+# The tests (the list: test, include folder, sources), JOBS at a time, the output and the status of each in files of its own
+names=; count=0
+while read -r name inc sources; do
+  names="$names $name"
+  { one_test "$name" "$inc" $sources; echo $? >"$B/$name.rc"; } >"$B/$name.out" 2>&1 </dev/null &
+  count=$((count + 1))
+  [ $((count % JOBS)) != 0 ] || wait
+done <<LIST
+test_protocol       lib/TimemoreDot/src  lib/TimemoreDot/src/TimemoreDotProtocol.cpp
+test_cdc            lib/UsbCdcHost/src   lib/UsbCdcHost/src/CdcDescriptor.cpp
+test_dfu            lib/UsbCdcHost/src   lib/UsbCdcHost/src/DfuProtocol.cpp
+test_eventlog       lib/EventLog/src     lib/EventLog/src/EventLog.cpp
+test_action_request src/bridge
+test_host_name      src/bridge
+test_command_kind   src/bridge
+test_journal_reads  src/bridge
+test_loop_watch     src/bridge
+test_list_answer    src/bridge
+test_sample_split   src/bridge
+test_fast_curve     src/bridge
+test_fast_files     src/bridge
+LIST
+wait
+
+# the outputs, one test after the other in the order of the list
+status=0
+set --
+for name in $names; do
+  rc=; [ -f "$B/$name.rc" ] && read -r rc <"$B/$name.rc"
+  # a test that crashes says nothing of it itself
+  [ "$rc" = 0 ] || { status=1; echo "$name: FAIL (exit ${rc:-unknown})" >>"$B/$name.out"; }
+  set -- "$@" "$B/$name.out"
+done
+cat "$@"
+exit $status
