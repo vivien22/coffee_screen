@@ -436,8 +436,8 @@ PLAN PROPOSED BY THE REVIEW of 2026-12-24, **not yet validated by the owner** (*
    `platformEncoderTake()` (`PinInterrupts.cpp`). The interrupt of the encoder only notes each edge, its lines and its time; `CJMCU111` decodes
    them in the loop. No driver masks the interrupts any more: `noInterrupts()`, which masks one core only on a dual-core ESP32, is in
    `platform/` alone.
-4. **`PastCoffees` keeps sequence numbers**, not the addresses of the data flash that `Journal::listCoffees()` gives and
-   `Journal::readCoffee()` takes back.
+4. **Done 2026-12-26: `PastCoffees` keeps sequence numbers**, no longer addresses of the data flash: `Journal::listCoffees()` gives them,
+   `Journal::readCoffee()` looks for the number in the chain and refuses one whose line or curve has been overwritten since.
 
 **On the board:**
 

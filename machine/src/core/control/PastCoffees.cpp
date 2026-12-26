@@ -50,12 +50,11 @@ bool PastCoffees::step(uint32_t now, int16_t resultSequence) {
 }
 
 void PastCoffees::makeList(int16_t resultSequence) {
-  uint8_t newestSequence = 0;
-  count_ = journal_.listCoffees(PAST_COFFEE_MIN_SECONDS, addresses_, newestSequence);
+  count_ = journal_.listCoffees(PAST_COFFEE_MIN_SECONDS, sequences_);
 
   // From the rest screen, or from the result of an extraction that is not in the list (stopped by hand, "Manual"): the first turn
   // shows the most recent coffee. From a result that IS the most recent one: the coffee before it.
-  const bool fromFirst = overResult_ && count_ > 0 && newestSequence == resultSequence;
+  const bool fromFirst = overResult_ && count_ > 0 && sequences_[0] == resultSequence;
   const int16_t wanted = fromFirst ? turned_ : (int16_t)(turned_ - 1);
   const int16_t oldest = (int16_t)count_ - 1;
   selected_ = (uint8_t)max(min(wanted, oldest), (int16_t)0);
@@ -71,7 +70,7 @@ void PastCoffees::readSelected() {
   JournalEntry line;
   coffee_.curve.version = newCurveVersion();   // the buffers are written over, even by a reading that fails
   coffee_.curve.recording = coffee_.curve.version;
-  if (!journal_.readCoffee(addresses_[selected_], line, tenths_, setpoints_, coffee_.curve.count)) {
+  if (!journal_.readCoffee(sequences_[selected_], line, tenths_, setpoints_, coffee_.curve.count)) {
     dropSelected();   // the one before it is tried in the next pass
     return;
   }
@@ -88,7 +87,7 @@ void PastCoffees::readSelected() {
 void PastCoffees::dropSelected() {
   count_--;
   for (uint8_t i = selected_; i < count_; i++) {
-    addresses_[i] = addresses_[i + 1];
+    sequences_[i] = sequences_[i + 1];
   }
   if (count_ == 0) {
     close();

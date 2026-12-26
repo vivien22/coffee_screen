@@ -164,14 +164,14 @@ class Journal {
     bool readCurve(uint8_t sequence, uint8_t *samples, uint16_t &count, uint8_t *flags = nullptr) const;
 
     // The past coffees that can be shown again, those with a pressure whose line says that they went to their end (wentToItsEnd()) in
-    // minSeconds or more, the newest first. Their addresses in the data flash for readCoffee(), into addresses (JOURNAL_COUNT places);
-    // returns how many, newestSequence: the number of the first one. Reads only, but a lot of bytes one by one (the headers, the lines,
-    // the newest record whole): some tens of milliseconds on the board, never with the pump on.
-    uint8_t listCoffees(uint8_t minSeconds, uint16_t *addresses, uint8_t &newestSequence) const;
+    // minSeconds or more, the newest first. Their sequence numbers for readCoffee(), into sequences (JOURNAL_COUNT places); returns how
+    // many. Reads only, but a lot of bytes one by one (the headers, the lines, the newest record whole): some tens of milliseconds on the
+    // board, never with the pump on.
+    uint8_t listCoffees(uint8_t minSeconds, uint8_t *sequences) const;
     // One of them: its line, its pressures and their setpoints (CURVE_SAMPLES bytes each; the setpoints are all 0 in a coffee without
     // any, as in a curve of before they were recorded). Returns false if it can no longer be shown: damaged, overwritten since the
-    // list was made, or without any pressure (the list does not read them). About 30 ms at most on the board.
-    bool readCoffee(uint16_t address, JournalEntry &line, uint8_t *tenths, uint8_t *setpoints, uint16_t &count) const;
+    // list was made (its line or its curve), or without any pressure (the list does not read them). About 30 ms at most on the board.
+    bool readCoffee(uint8_t sequence, JournalEntry &line, uint8_t *tenths, uint8_t *setpoints, uint16_t &count) const;
 
     // The number of curves the chain holds now (the console, the tests)
     uint8_t curveCount() const;   // read by the tests only

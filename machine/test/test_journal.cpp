@@ -118,9 +118,9 @@ static uint8_t longCoffee(Journal &j, bool write) {
 
 // The coffees listed that can be shown, a bit each; a wrong one is a failure
 static uint32_t coffeesShown(const Journal &j) {
-  uint16_t list[JOURNAL_COUNT], n; uint8_t newest = 0, bar[CURVE_SAMPLES], asked[CURVE_SAMPLES]; JournalEntry line;
+  uint8_t list[JOURNAL_COUNT]; uint16_t n; uint8_t bar[CURVE_SAMPLES], asked[CURVE_SAMPLES]; JournalEntry line;
   uint32_t shown = 0;
-  const uint8_t listed = j.listCoffees(10, list, newest);
+  const uint8_t listed = j.listCoffees(10, list);
   for (uint8_t i = 0; i < listed; i++) {
     if (!j.readCoffee(list[i], line, bar, asked, n)) continue;
     CHECK(n == CURVE_SAMPLES && bar[0] == line.sequence + 1 && bar[CURVE_SAMPLES - 1] == line.sequence + 1);
@@ -441,40 +441,69 @@ int main() {
       if (samplesOf > 0) { j.beginCurve(sequence, samples, samplesOf, curveFlags(weighed, pressure, true, askedToo, askedToo)); j.flushCurve(); }
       return sequence;
     };
-    uint16_t list[JOURNAL_COUNT]; uint8_t newest = 0;
+    uint8_t list[JOURNAL_COUNT];
     const auto coffee = [&](uint8_t place, uint16_t samplesOf, uint8_t bar0, bool askedToo = true) {   // what is read at that place of the list
       n = 0;
       if (!j.readCoffee(list[place], e, bar, asked, n) || n != samplesOf) return false;
       for (uint16_t i = 0; i < n; i++) if (bar[i] != (uint8_t)(bar0 + i % 50) || asked[i] != (askedToo ? (uint8_t)(100 + bar0 + i % 50) : 0)) return false;
       return true;
     };
-    CHECK(j.listCoffees(10, list, newest) == 0);                        // blank
-    brew(9, 20, true, 100); CHECK(j.listCoffees(10, list, newest) == 0);   // too short
-    const uint8_t first = brew(10, 66, true, 1); CHECK(j.listCoffees(10, list, newest) == 1 && newest == first && coffee(0, 66, 1));   // long enough from 10 s
-    brew(40, CURVE_SAMPLES, true, 60); CHECK(j.listCoffees(10, list, newest) == 2 && coffee(0, CURVE_SAMPLES, 60) && e.duration == 40);
+    CHECK(j.listCoffees(10, list) == 0);                        // blank
+    brew(9, 20, true, 100); CHECK(j.listCoffees(10, list) == 0);   // too short
+    const uint8_t first = brew(10, 66, true, 1); CHECK(j.listCoffees(10, list) == 1 && list[0] == first && coffee(0, 66, 1));   // long enough from 10 s
+    brew(40, CURVE_SAMPLES, true, 60); CHECK(j.listCoffees(10, list) == 2 && coffee(0, CURVE_SAMPLES, 60) && e.duration == 40);
     CHECK(bar[CURVE_SAMPLES] == 0xEE && asked[CURVE_SAMPLES] == 0xEE);  // never past the buffers
     brew(3, 8, true, 100); brew(9, 20, true, 100);                      // the short ones are skipped
     brew(30, 60, false, 0);                                             // without a pressure
     brew(30, 60, true, 0);                                              // a transducer that gave nothing: found out when it is read
     brew(30, 0, true, 0);                                               // a line without its curve
     const int ops = EEPROM.blockOps;
-    CHECK(j.listCoffees(10, list, newest) == 3 && newest == (uint8_t)(first + 5));
+    CHECK(j.listCoffees(10, list) == 3 && list[0] == (uint8_t)(first + 5));
     CHECK(!j.readCoffee(list[0], e, bar, asked, n));
     CHECK(coffee(1, CURVE_SAMPLES, 60) && e.sequence == (uint8_t)(first + 1) && coffee(2, 66, 1) && e.sequence == first && e.duration == 10);
-    CHECK(!j.readCoffee(list[2] + 1, e, bar, asked, n) && !j.readCoffee(CURVE_NONE, e, bar, asked, n) && EEPROM.blockOps == ops);   // not the start of a record
+    CHECK(!j.readCoffee((uint8_t)(first - 2), e, bar, asked, n) && !j.readCoffee((uint8_t)(first + 6), e, bar, asked, n));   // numbers the journal does not have,
+    CHECK(!j.readCoffee((uint8_t)(first + 5), e, bar, asked, n) && EEPROM.blockOps == ops);                                 // and a line without its curve
     // the setpoints are after what the curve holds: not weighed, they are elsewhere; a curve of before they were kept has none
-    brew(30, 50, true, 5, false); CHECK(j.listCoffees(10, list, newest) == 4 && coffee(0, 50, 5));
-    brew(30, 50, true, 9, true, false); CHECK(j.listCoffees(10, list, newest) == 5 && coffee(0, 50, 9, false));
+    brew(30, 50, true, 5, false); CHECK(j.listCoffees(10, list) == 4 && coffee(0, 50, 5));
+    brew(30, 50, true, 9, true, false); CHECK(j.listCoffees(10, list) == 5 && coffee(0, 50, 9, false));
     // a damaged record is not shown
     for (int a = CURVE_ADDRESS; a < CURVE_AREA_END; a++) if (EEPROM.mem[a] == (uint8_t)(first + 1) && EEPROM.mem[a + 1] == CURVE_SAMPLES) { EEPROM.mem[a + 500] ^= 1; break; }
-    CHECK(j.listCoffees(10, list, newest) == 5 && !j.readCoffee(list[3], e, bar, asked, n) && coffee(4, 66, 1));
+    CHECK(j.listCoffees(10, list) == 5 && !j.readCoffee(list[3], e, bar, asked, n) && coffee(4, 66, 1));
     // the lines are gone from the ring, the curves are still there: nothing says how long those lasted
     for (int i = 0; i < JOURNAL_COUNT; i++) brew(30, 0, true, 0);
-    CHECK(j.curveCount() > 0 && j.listCoffees(10, list, newest) == 0);
+    CHECK(j.curveCount() > 0 && j.listCoffees(10, list) == 0);
     // the sequence wraps at 256
     for (int i = 0; i < 199; i++) brew(30, 0, true, 0);
     brew(25, 40, true, 7); for (int i = 0; i < 6; i++) brew(2, 0, true, 0);
-    CHECK(j.listCoffees(10, list, newest) == 1 && coffee(0, 40, 7) && e.duration == 25);
+    CHECK(j.listCoffees(10, list) == 1 && coffee(0, 40, 7) && e.duration == 25);
+
+    // ---- the list is made, then the journal goes on: a coffee of the list is read as it was, or refused, never another one in its place.
+    // Every number is met, 255 then 0 too; the pressures tell the coffees apart.
+    const auto barOf = [](uint8_t sequence) { return (uint8_t)(1 + sequence % 199); };
+    int kept = 0, refused = 0, acrossWrap = 0;
+    for (const uint16_t samplesOf : {(uint16_t)30, (uint16_t)CURVE_SAMPLES}) {   // short curves: the lines go first; the longest: the curves do
+      memset(EEPROM.mem, 0xFF, sizeof(EEPROM.mem));
+      uint8_t next = 0;
+      const auto one = [&]() { const uint8_t bar0 = barOf(next); CHECK(brew(30, samplesOf, true, bar0) == next); next++; };
+      for (int i = 0; i < 60; i++) one();
+      for (int turn = 0; turn < 260; turn++) {
+        const uint8_t listed = j.listCoffees(10, list);
+        CHECK(listed >= 3 && list[0] == (uint8_t)(next - 1));
+        uint8_t then[JOURNAL_COUNT]; memcpy(then, list, sizeof(then));
+        for (int i = turn % 7; i > 0; i--) one();
+        uint8_t now[JOURNAL_COUNT]; const uint8_t left = j.listCoffees(10, now);
+        for (uint8_t i = 0; i < listed; i++) {
+          bool still = false; for (uint8_t k = 0; k < left; k++) still = still || now[k] == then[i];
+          const bool read = j.readCoffee(then[i], e, bar, asked, n);
+          CHECK(read == still);
+          if (read) CHECK(e.sequence == then[i] && n == samplesOf && bar[0] == barOf(then[i]) && bar[n - 1] == (uint8_t)(barOf(then[i]) + (n - 1) % 50));
+          kept += read; refused += !read; acrossWrap += read && then[i] > now[0];
+        }
+        one();
+      }
+    }
+    CHECK(kept > 1000 && refused > 100 && acrossWrap > 50);
+    printf("  coffees read after the journal went on: %d as they were, %d refused\n", kept, refused);
   }
   // only those that went to their end, TARGET or TIMER (asked by the user 2026-12-24); the walk is the same whatever it keeps, as long as it can be: a line
   // for every place of the ring and as many curves as fit (10 s), after the longest one, which is read whole
@@ -490,10 +519,10 @@ int main() {
       };
       for (int i = 0; i < JOURNAL_COUNT - 1; i++) brew(10, 20);
       brew(90, CURVE_SAMPLES);
-      uint16_t list[JOURNAL_COUNT]; uint8_t newest = 0;
+      uint8_t list[JOURNAL_COUNT];
       curves = j.curveCount();
       const long before = EEPROM.reads; const int ops = EEPROM.blockOps;
-      listed[end] = j.listCoffees(10, list, newest); reads[end] = EEPROM.reads - before;
+      listed[end] = j.listCoffees(10, list); reads[end] = EEPROM.reads - before;
       CHECK(EEPROM.blockOps == ops);
     }
     CHECK(listed[0] == 0 && listed[1] == curves && listed[2] == curves && reads[0] == reads[1] && reads[0] == reads[2]);

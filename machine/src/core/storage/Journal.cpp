@@ -126,14 +126,17 @@ static uint16_t readHead() {
 //   - after the wrap, it starts at or after the end of the newest record (what is before was overwritten by the newer ones);
 //   - its sequence is older than that of the newer one (the distance to the newest grows: a newer record that overwrote this place, or
 //     an old one of before 256 extractions, does not match).
+//
+// The newest record is read whole first (its checksum), unless wholeNewest is false: for a visit that looks for one record and checks it
+// against its line, and does not wait for the bytes of another one.
 template <typename Visit>
-static void walkCurves(Visit visit) {
+static void walkCurves(Visit visit, bool wholeNewest = true) {
   if (!curvesFit()) {
     return;
   }
   int address = readHead();
   CurveHeader header;
-  if (!recordValid(address, header)) {
+  if (!(wholeNewest ? recordValid(address, header) : readHeader(address, header))) {
     return;   // no curve yet, erased, or the newest was damaged: the whole chain is lost (accepted by the user)
   }
   const uint8_t newestSequence = header.sequence;
@@ -314,29 +317,40 @@ static bool readSeries(int address, const CurveHeader &header, CurveSeries serie
   return some;
 }
 
-uint8_t Journal::listCoffees(uint8_t minSeconds, uint16_t *addresses, uint8_t &newestSequence) const {
+uint8_t Journal::listCoffees(uint8_t minSeconds, uint8_t *sequences) const {
   JournalEntry newest;
   uint8_t coffees = 0;
   if (!read(0, newest)) {
     return 0;
   }
-  walkCurves([&](int address, const CurveHeader &header) {
+  walkCurves([&](int, const CurveHeader &header) {
     JournalEntry line;
     if (coffeeLine(*this, newest.sequence, header, minSeconds, line) && wentToItsEnd(line)) {
-      if (coffees == 0) {
-        newestSequence = header.sequence;
-      }
-      addresses[coffees++] = (uint16_t)address;
+      sequences[coffees++] = header.sequence;
     }
     return coffees >= JOURNAL_COUNT;   // (never more: each has its line)
   });
   return coffees;
 }
 
-bool Journal::readCoffee(uint16_t address, JournalEntry &line, uint8_t *tenths, uint8_t *setpoints, uint16_t &count) const {
+bool Journal::readCoffee(uint8_t sequence, JournalEntry &line, uint8_t *tenths, uint8_t *setpoints, uint16_t &count) const {
   JournalEntry newest;
+  if (!read(0, newest)) {
+    return false;
+  }
+  int address = 0;
   CurveHeader header;
-  if (!read(0, newest) || !recordValid(address, header) || !coffeeLine(*this, newest.sequence, header, 0, line)) {
+  bool found = false;
+  walkCurves([&](int at, const CurveHeader &older) {
+    if (older.sequence != sequence) {
+      return false;
+    }
+    address = at;
+    header = older;
+    found = true;
+    return true;
+  }, false);
+  if (!found || !coffeeLine(*this, newest.sequence, header, 0, line) || recordChecksum(address, header, nullptr) != header.checksum) {
     return false;
   }
   count = header.count;

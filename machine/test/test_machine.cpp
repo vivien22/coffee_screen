@@ -2981,6 +2981,16 @@ static void onlyCompleteRecalled(){
     stoppedByHand(m); turned(m,-1); CHECK(resultShown(m) && !m.snapshot().pastCoffee.open);
     pause(m,(int)EXTRACTION_RESULT_DISPLAY_MS+1000); CHECK(atRest(m));
     turned(m,1); CHECK(screenOf(m).profileScreen()); }
+
+  // ---- the number of the lines goes from 255 back to 0: the coffees follow each other, by their numbers
+  blank(); for(int i=0;i<258;i++) journalCoffee(25,50,20,300);
+  { CoffeeMachine m; t+=1000; m.begin(); pause(m,3000);
+    for(const int number:{1,0,255,254}){ char line[24]; snprintf(line,sizeof(line),"past(#%d Ascaso)",number); turned(m,-1); CHECK(recalled(m,number,line)); }
+    turned(m,1); CHECK(recalled(m,255,"past(#255 Ascaso)")); turned(m,1); CHECK(recalled(m,0,"past(#0 Ascaso)"));
+    // the lines of the list overwritten while it is open (nothing of the machine does it): none is shown in their place, the recall ends
+    for(int i=0;i<JOURNAL_COUNT;i++) journalCoffee(30,60,30,400,false,1);
+    calls.clear(); turned(m,-1); pause(m,2000); CHECK(!m.snapshot().pastCoffee.open && pastLines()=="");
+    pause(m,1000); turned(m,-1); CHECK(recalled(m,50,"past(#50 Adaptive)")); }
   stubPressureCount=0; Serial.in.clear(); Serial.out.clear();
   printf("only the coffees that went to their end are recalled: ok\n");
 }
